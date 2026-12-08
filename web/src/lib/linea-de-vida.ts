@@ -28,6 +28,7 @@ import {
 import { VARIABLES_CLIMA, estadisticasCultivo, type VariableClima } from "./estadisticas";
 import { enlaceAGraficas } from "./explorador";
 import { fotosDeCultivo } from "./fotos";
+import { partirTextoFase } from "./nombre-fase";
 import { listarProgramaciones, type Programacion } from "./programaciones";
 import { etiquetaFase, lineaDeTiempo } from "./recetas";
 import { rutaPaginaCultivo } from "./secciones-cultivo";
@@ -111,6 +112,8 @@ export interface HitoVida {
   oleada: number | null;
   /** Fotos que lleva. */
   fotos: number;
+  /** La primera de sus fotos, con la dirección de su miniatura; `null` si no lleva. */
+  foto: { id: number; mini: string } | null;
   /** «Cosecha, oleada 2: 350 g», «Incidencia: moho verde», «Nota con 2 fotos: …». */
   etiqueta: string;
   /** La anotación en el diario. */
@@ -203,8 +206,11 @@ export interface EntradaLineaDeVida {
    * última estancia (lo que dice `cultivo.manda`).
    */
   mandos?: Pick<Mando, "estancia_id" | "desde" | "manda">[];
-  /** Fotos por anotación. */
-  fotos?: Map<number, unknown[]>;
+  /**
+   * Fotos por anotación. La miniatura sale de `GET /cultivos/fotos/<id>?miniatura=1`, salvo
+   * que la foto traiga la suya (`mini`, como las de muestra del catálogo).
+   */
+  fotos?: Map<number, readonly { id: number; mini?: string }[]>;
   tareas?: Pick<Tarea, "id" | "titulo" | "vence" | "hecha_en">[];
   /** Clima del cultivo en `[desde_s, hasta_s)`; sin ella no hay banda de clima. */
   clima?: (desde_s: number, hasta_s: number) => ClimaDia | null;
@@ -217,9 +223,9 @@ function corto(texto: string, largo = 120): string {
   return t.length > largo ? `${t.slice(0, largo - 1).trimEnd()}…` : t;
 }
 
-/** Nombre de una fase a partir del texto de una anotación de fase («Fructificación: Gírgola (programado)»). */
+/** Nombre corto de una fase a partir del texto de una anotación de fase («Fructificación: Gírgola (programado)» → «Fructificación»). */
 function nombreDeAnotacion(texto: string): string {
-  return corto(texto.replace(/[.,;:]+$/, ""), 60) || "Fase";
+  return partirTextoFase(texto).nombre;
 }
 
 function textoFase(f: Omit<FaseVida, "texto">): string {
@@ -454,7 +460,9 @@ export function construirLineaDeVida(entrada: EntradaLineaDeVida, ahora_s: numbe
     .filter((a) => a.ts >= suelo && a.ts <= techoHitos)
     .sort((a, b) => a.ts - b.ts || a.id - b.id)
     .map((a) => {
-      const fotos = entrada.fotos?.get(a.id)?.length ?? 0;
+      const suyas = entrada.fotos?.get(a.id) ?? [];
+      const fotos = suyas.length;
+      const primera = suyas[0];
       return {
         id: a.id,
         ts: a.ts,
@@ -463,6 +471,7 @@ export function construirLineaDeVida(entrada: EntradaLineaDeVida, ahora_s: numbe
         peso_g: a.peso_g,
         oleada: a.oleada,
         fotos,
+        foto: primera ? { id: primera.id, mini: primera.mini ?? `/cultivos/fotos/${primera.id}?miniatura=1` } : null,
         etiqueta: etiquetaHito(a, fotos),
         href: hrefDiario(a.id),
       };

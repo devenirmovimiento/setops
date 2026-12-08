@@ -36,6 +36,8 @@ import { posicionarMarcas } from "@/lib/grafica";
 import { crearCultivoConReceta } from "@/lib/recetas";
 import { programar } from "@/lib/programaciones";
 import { faseDelCultivo } from "@/lib/recetas";
+import { LARGO_NOMBRE_FASE } from "@/lib/nombre-fase";
+import { fotosDeCultivo, guardarFotos, validarFotos } from "@/lib/fotos";
 import {
   SECCIONES_CULTIVO,
   enlaceAnotar,
@@ -418,8 +420,18 @@ describe("fase de un cultivo en curso", () => {
     const c = crearCultivo(caja1, { nombre: "A", inicio: DIA1 }, db);
     anotar(c.id, { tipo: "fase", texto: "x".repeat(200), ts: DIA1 }, db);
     const { nombre } = faseDelCultivo(c, DIA1 + 3600, ZONA, db);
-    expect(nombre).toHaveLength(60);
+    expect(nombre).toHaveLength(LARGO_NOMBRE_FASE);
     expect(nombre.endsWith("…")).toBe(true);
+  });
+
+  it("de una fase anotada por el planificador, solo el nombre, sin el perfil ni por qué no cambió las consignas", () => {
+    const c = crearCultivo(caja1, { nombre: "A", inicio: DIA1 }, db);
+    anotar(
+      c.id,
+      { tipo: "fase", texto: "Fructificación: Fructificación de gírgola (programado, sin cambiar las consignas: en la caja manda «B»)", ts: DIA1 },
+      db,
+    );
+    expect(faseDelCultivo(c, DIA1 + 3600, ZONA, db).nombre).toBe("Fructificación");
   });
 });
 
@@ -500,6 +512,43 @@ describe("páginas de un cultivo, de /cultivos y de /cultivos/todos", () => {
     expect(comoVa).toContain("Actividad en aumento");
     expect(comoVa).toContain("es la actividad de la caja entera");
     expect(comoVa).toContain(`href="/cultivos/${c.id}/rendimiento#micelio"`);
+  });
+
+  it("la cabecera del resumen enseña la especie, la fase con su avance, lo siguiente y la última foto", async () => {
+    const ahora = Math.floor(Date.now() / 1000);
+    const { cultivo: c } = crearCultivoConReceta(
+      caja1,
+      { nombre: "Con foco", especie: "Pleurotus ostreatus", inicio: ahora - 3 * 86_400 },
+      "predefinida:girgola",
+      ZONA,
+      ahora,
+      db,
+    );
+    const PNG = Uint8Array.from(
+      atob("iVBORw0KGgoAAAANSUhEUgAAAAMAAAACCAIAAAASFvFNAAAAFUlEQVR4nGM8UaHBwMDAwMDAxAADABosAWwXscVVAAAAAElFTkSuQmCC"),
+      (ch) => ch.charCodeAt(0),
+    );
+    const vieja = anotar(c.id, { tipo: "nota", texto: "primera foto", ts: ahora - 7200 }, db);
+    guardarFotos(vieja.id, validarFotos([{ nombre: "a.png", bytes: PNG }]), db);
+    const nueva = anotar(c.id, { tipo: "nota", texto: "primordios", ts: ahora - 3600 }, db);
+    guardarFotos(nueva.id, validarFotos([{ nombre: "b.png", bytes: PNG }]), db);
+    anotar(c.id, { tipo: "nota", texto: "sin foto", ts: ahora - 600 }, db);
+    const ultima = fotosDeCultivo(c.id, db).get(nueva.id)![0].id;
+
+    const resumen = await paginaCultivo(c.id, {}, "resumen");
+    const foco = /<div [^>]*data-foco-cultivo="true">([\s\S]*?)<\/figure>/.exec(resumen)?.[1] ?? "";
+    expect(foco).toContain("Pleurotus ostreatus");
+    expect(foco).toContain('data-ilustracion="girgola"');
+    // La fase con su anillo de avance (día 4 de 14).
+    expect(foco).toMatch(/data-fase="Incubación"[\s\S]*data-progreso-fase="29"[\s\S]*<strong>Incubación<\/strong><span> · día 4 de 14<\/span>/);
+    expect(foco).toMatch(/Lo siguiente<\/span>Pasa a <strong>Fructificación<\/strong> el/);
+    // La última foto es la de la anotación más reciente que lleva alguna, y lleva a ella.
+    expect(foco).toContain(`src="/cultivos/fotos/${ultima}?miniatura=1"`);
+    expect(foco).toContain(`href="/cultivos/${c.id}/diario#anotacion-${nueva.id}"`);
+
+    // Sin fotos, el enlace para anotar una.
+    const { cultivo: sinFotos } = crearCultivoConReceta(caja2, { nombre: "Sin fotos", inicio: ahora - 86_400 }, "predefinida:girgola", ZONA, ahora, db);
+    expect(await paginaCultivo(sinFotos.id, {}, "resumen")).toMatch(/data-foco-foto="ninguna">Sin fotos todavía\. <a [^>]*href="\/cultivos\/\d+\?panel=anotar"/);
   });
 
   it("el resumen lleva «Cómo va»: su fase con el avance, lo último anotado y el estado de su caja; y Fases, su receta como flujo", async () => {

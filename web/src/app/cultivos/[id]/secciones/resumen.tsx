@@ -1,6 +1,7 @@
 // Secciones de «Resumen» de un cultivo: sus datos (con el linaje y lo que costó), sus tareas
 // y su caja. «Cómo va» está en como-va.tsx.
 
+import type { ReactNode } from "react";
 import Link from "@/app/componentes/enlace";
 import { AyudaTermino } from "@/app/componentes/ayuda-termino";
 import { BotonEnlace } from "@/app/componentes/boton";
@@ -10,16 +11,101 @@ import { MOTIVOS_CIERRE_CORTOS, diasTranscurridos, gramos } from "@/lib/cultivos
 import { ascendencia, avisoHermanos, descendencia, hermanos } from "@/lib/genealogia";
 import { costeDeCultivo, textoCantidad, textoCoste as textoCosteInsumos } from "@/lib/inventario";
 import { enlaceNuevoCultivo, rutaInformeCultivo, rutaPaginaCultivo } from "@/lib/secciones-cultivo";
+import { faseDelCultivo } from "@/lib/recetas";
 import { tareasPendientes } from "@/lib/tareas";
 import { Seccion } from "../../../componentes/compartidos";
 import { ArbolGenealogia, AvisoContaminacionHermanos } from "../../../componentes/genealogia";
 import { dias, porcentaje } from "../../../componentes/lista-cultivos";
-import { EnlacePanel } from "../../../componentes/panel-derecho";
+import { EnlacePanel, enlacePanel } from "../../../componentes/panel-derecho";
+import { FocoCultivo, type FaseFoco, type FotoFoco } from "../../../componentes/foco-cultivo";
 import { BloqueTareas } from "../../../componentes/tareas";
 import type { ContextoCultivo, PintoresCultivo } from "./contexto";
 
+/** La fase en la que va, para la cabecera: la de su receta o, sin ella, la última anotada. */
+function faseFoco(ctx: ContextoCultivo): FaseFoco | null {
+  const { cultivo, linea, enCurso, ahora_s, zona } = ctx;
+  if (!enCurso) return null;
+  const actual = linea?.actual;
+  if (actual) {
+    return {
+      nombre: actual.nombre,
+      dia: actual.dia,
+      de: actual.de,
+      // Sin un cambio programado detrás, sale por un hito o a mano: sus días son orientativos.
+      aproximado: actual.de !== null && linea.siguiente === null && linea.enEspera.length > 0,
+      aviso:
+        actual.estado === "pendiente"
+          ? "sus consignas aún no se han aplicado"
+          : actual.estado === "fallida"
+            ? "sus consignas no se pudieron aplicar"
+            : null,
+    };
+  }
+  const anotada = faseDelCultivo(cultivo, ahora_s, zona);
+  return { nombre: anotada.nombre, dia: anotada.dia, de: anotada.de, aproximado: false, aviso: null };
+}
+
+/** Lo siguiente que toca: el próximo cambio de fase, la salida que espera o su próxima tarea. */
+function loSiguiente(ctx: ContextoCultivo): ReactNode {
+  const { cultivo, linea, enCurso, fechaHora, fecha } = ctx;
+  if (!enCurso) return null;
+  if (linea?.siguiente) {
+    return (
+      <>
+        Pasa a <strong>{linea.siguiente.nombre}</strong> el{" "}
+        <time dateTime={new Date(linea.siguiente.cuando * 1000).toISOString()}>
+          {fechaHora.format(new Date(linea.siguiente.cuando * 1000))}
+        </time>
+        .
+      </>
+    );
+  }
+  const espera = linea?.enEspera[0];
+  if (espera) {
+    return (
+      <>
+        Pasa a <strong>{espera.fase}</strong> {espera.texto}.{" "}
+        <Link href={rutaPaginaCultivo(cultivo.id, "fases")}>Ver sus fases</Link>
+      </>
+    );
+  }
+  const tarea = tareasPendientes({ cultivoId: cultivo.id })[0];
+  if (tarea) {
+    return (
+      <>
+        <Link href={`/tareas#tarea-${tarea.id}`}>{tarea.titulo}</Link>
+        {tarea.vence !== null ? (
+          <>
+            , para el <time dateTime={new Date(tarea.vence * 1000).toISOString()}>{fecha.format(new Date(tarea.vence * 1000))}</time>
+          </>
+        ) : null}
+        .
+      </>
+    );
+  }
+  return linea?.actual ? "Es la última fase de la receta." : null;
+}
+
+/** Su foto más reciente: la primera de la última anotación que lleva alguna. */
+function ultimaFoto(ctx: ContextoCultivo): FotoFoco | null {
+  const { cultivo, anotaciones, fotos, fechaHora } = ctx;
+  // Las anotaciones vienen de la más nueva a la más vieja.
+  for (const a of anotaciones) {
+    const f = fotos.get(a.id)?.[0];
+    if (!f) continue;
+    return {
+      src: `/cultivos/fotos/${f.id}?miniatura=1`,
+      href: `${rutaPaginaCultivo(cultivo.id, "diario")}#anotacion-${a.id}`,
+      cuando: fechaHora.format(new Date(a.ts * 1000)),
+      fechaIso: new Date(a.ts * 1000).toISOString(),
+      texto: a.texto.length > 80 ? `${a.texto.slice(0, 79)}…` : a.texto,
+    };
+  }
+  return null;
+}
+
 export function SeccionResumen({ ctx }: { ctx: ContextoCultivo }) {
-  const { cultivo, linea, enCurso, fecha, fechaHora, zona, ahora_s } = ctx;
+  const { cultivo, enCurso, fecha, zona, ahora_s } = ctx;
   const eficiencia = porcentaje(cultivo.eficiencia_pct);
   // Lo que gastó del inventario y lo que costó; con el precio del kWh puesto, más la energía
   // estimada que le toca (src/lib/actividad-datos.ts).
@@ -43,41 +129,21 @@ export function SeccionResumen({ ctx }: { ctx: ContextoCultivo }) {
           </span>
         </p>
       )}
-      <p className="meta">
-        En <Link href={`/estaciones/${cultivo.estacion_id}`}>{cultivo.estacion_nombre}</Link>
-        {cultivo.especie ? ` · ${cultivo.especie}` : ""}
-        {cultivo.sustrato ? ` · ${cultivo.sustrato}` : ""}
-        {cultivo.sustrato_g !== null ? ` (${gramos(cultivo.sustrato_g)})` : ""}
-        {cultivo.receta ? ` · receta «${cultivo.receta}»` : ""}
-      </p>
-      {linea ? (
-        <p className="linea-de-tiempo" data-linea-de-tiempo>
-          {linea.actual ? (
-            <>
-              <strong>{linea.actual.nombre}</strong>, día {linea.actual.dia}
-              {linea.actual.de !== null ? ` de ${linea.actual.de}` : ""}
-              {linea.actual.estado === "pendiente"
-                ? " (sus consignas aún no se han aplicado)"
-                : linea.actual.estado === "fallida"
-                  ? " (sus consignas no se pudieron aplicar)"
-                  : ""}
-              .
-            </>
-          ) : null}
-          {linea.siguiente ? (
-            <>
-              {" "}
-              Siguiente: <strong>{linea.siguiente.nombre}</strong>, el{" "}
-              <time dateTime={new Date(linea.siguiente.cuando * 1000).toISOString()}>
-                {fechaHora.format(new Date(linea.siguiente.cuando * 1000))}
-              </time>
-              .
-            </>
-          ) : (
-            " Es la última fase de la receta."
-          )}
-        </p>
-      ) : null}
+      <FocoCultivo
+        especie={cultivo.especie || null}
+        donde={
+          <>
+            En <Link href={`/estaciones/${cultivo.estacion_id}`}>{cultivo.estacion_nombre}</Link>
+            {cultivo.sustrato ? ` · ${cultivo.sustrato}` : ""}
+            {cultivo.sustrato_g !== null ? ` (${gramos(cultivo.sustrato_g)})` : ""}
+            {cultivo.receta ? ` · receta «${cultivo.receta}»` : ""}
+          </>
+        }
+        fase={faseFoco(ctx)}
+        siguiente={loSiguiente(ctx)}
+        foto={ultimaFoto(ctx)}
+        anotar={enCurso ? enlacePanel(ctx.ruta, ctx.parametros, "anotar") : null}
+      />
       <dl className="datos-cultivo">
         <div>
           <dt>{enCurso ? "Día" : "Duración"}</dt>

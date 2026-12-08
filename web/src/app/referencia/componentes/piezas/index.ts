@@ -41,6 +41,7 @@ import { CatalogoGraficaExplorador } from "./grafica-explorador";
 import { CatalogoMapaCalor } from "./mapa-calor";
 import { CatalogoDistribucion } from "./distribucion";
 import { CatalogoLineaDeVida } from "./linea-de-vida";
+import { CatalogoFocoCultivo } from "./foco-cultivo";
 import { CatalogoActividad } from "./actividad";
 import { CatalogoMicelio } from "./micelio";
 import { CatalogoCiclo } from "./ciclo";
@@ -90,6 +91,7 @@ export const PIEZAS: Record<IdSeccion, ComponentType<PropsPieza>> = {
   "mapa-calor": CatalogoMapaCalor,
   distribucion: CatalogoDistribucion,
   "linea-de-vida": CatalogoLineaDeVida,
+  "foco-cultivo": CatalogoFocoCultivo,
   actividad: CatalogoActividad,
   micelio: CatalogoMicelio,
   ciclo: CatalogoCiclo,

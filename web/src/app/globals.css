@@ -91,6 +91,7 @@
 @import "./estilos/componentes/explorador.css" layer(componentes);
 @import "./estilos/componentes/arrastres.css" layer(componentes);
 @import "./estilos/componentes/ilustraciones.css" layer(componentes);
+@import "./estilos/componentes/foco-cultivo.css" layer(componentes);
 
 /* ==========================================================================
    5. Páginas. Lo que solo usa una página: portada, entrar, cableado, informes, comparar,

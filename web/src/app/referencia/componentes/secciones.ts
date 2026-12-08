@@ -43,6 +43,7 @@ export const SECCIONES_CATALOGO = [
   { id: "mapa-calor", titulo: "Mapa de calor por día y hora" },
   { id: "distribucion", titulo: "Distribución (histograma)" },
   { id: "linea-de-vida", titulo: "Línea de vida de un cultivo" },
+  { id: "foco-cultivo", titulo: "Cabecera de un cultivo y avance de fase" },
   { id: "actividad", titulo: "Actividad de las salidas" },
   { id: "micelio", titulo: "Actividad del micelio" },
   { id: "ciclo", titulo: "Ciclo día y noche" },

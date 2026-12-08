@@ -587,7 +587,8 @@ export function tramoFructificacion(
 ): { desde_s: number; hasta_s: number; origen: OrigenFructificacion } | null {
   const fases = fasesCultivo(cultivo, anotaciones, ahora_s);
   if (fases.length === 0) return null;
-  const fructificacion = fases.filter((f) => normalizar(f.nombre).includes("fructific"));
+  // Por el nombre o por su nota (el perfil que se aplicó), como cuando el nombre era el texto entero.
+  const fructificacion = fases.filter((f) => normalizar(`${f.nombre} ${f.nota ?? ""}`).includes("fructific"));
   if (fructificacion.length > 0) {
     return {
       desde_s: fructificacion[0].desde_s,

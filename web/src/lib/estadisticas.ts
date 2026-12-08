@@ -11,6 +11,7 @@ import { IDS_ACTUADOR, type IdActuador } from "./api-estacion/tipos";
 import type { Anotacion, Cultivo } from "./cultivos";
 import { db as dbCompartida } from "./db";
 import { HORA_S, inicioHora, primeraLecturaGuardada } from "./historico";
+import { partirTextoFase } from "./nombre-fase";
 
 export const VARIABLES_CLIMA = ["humedad", "temperatura", "co2"] as const;
 export type VariableClima = (typeof VARIABLES_CLIMA)[number];
@@ -460,7 +461,10 @@ export function estadisticasCultivo(
 export const FASE_INICIAL = "Inicio";
 
 export interface FaseCultivo {
+  /** Nombre corto (src/lib/nombre-fase.ts): «Fructificación», sin el perfil ni el porqué. */
   nombre: string;
+  /** El resto del texto de la anotación que la abre, si lo hay; el diario lo guarda entero. */
+  nota?: string | null;
   /** Segundos Unix: la fase es `[desde_s, hasta_s)`. */
   desde_s: number;
   hasta_s: number;
@@ -469,9 +473,9 @@ export interface FaseCultivo {
 /**
  * Fases de un cultivo: los intervalos entre anotaciones de tipo `fase` consecutivas, desde
  * el inicio hasta el cierre (o `ahora_s` si sigue en curso). La primera se llama «Inicio»;
- * las demás, como el texto de la anotación que las abre. Una anotación de fase fechada en
- * el inicio o antes da nombre a la primera; las posteriores al cierre no cuentan. Sin
- * duración (cultivo que aún no ha empezado) no hay fases.
+ * las demás, con el nombre corto del texto de la anotación que las abre (`partirTextoFase`).
+ * Una anotación de fase fechada en el inicio o antes da nombre a la primera; las posteriores
+ * al cierre no cuentan. Sin duración (cultivo que aún no ha empezado) no hay fases.
  */
 export function fasesCultivo(
   cultivo: Pick<Cultivo, "inicio" | "fin">,
@@ -486,13 +490,15 @@ export function fasesCultivo(
   const fases: FaseCultivo[] = [{ nombre: FASE_INICIAL, desde_s: cultivo.inicio, hasta_s: fin }];
   for (const c of cambios) {
     const actual = fases[fases.length - 1];
-    const nombre = c.texto.trim() || "Fase";
+    const { nombre, nota } = partirTextoFase(c.texto);
     if (c.ts <= actual.desde_s) {
       // Empieza a la vez que la anterior (o antes del inicio): la sustituye.
       actual.nombre = nombre;
+      if (nota) actual.nota = nota;
+      else delete actual.nota;
     } else {
       actual.hasta_s = c.ts;
-      fases.push({ nombre, desde_s: c.ts, hasta_s: fin });
+      fases.push({ nombre, ...(nota ? { nota } : {}), desde_s: c.ts, hasta_s: fin });
     }
   }
   return fases;
