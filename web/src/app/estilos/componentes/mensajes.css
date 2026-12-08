@@ -241,11 +241,6 @@
   margin: 0;
 }
 
-.filtros-rendimiento .meta {
-  flex-basis: 100%;
-  margin: 0;
-}
-
 .indicadores-rendimiento dd.meta {
   font-size: var(--letra-pequena);
   font-weight: var(--peso-normal);
@@ -339,6 +334,7 @@
   margin-left: var(--espacio-2);
 }
 
+/* La gravedad de un evento, el estado de una programación y el tipo de una anotación: un Chip. */
 .evento .chip {
   justify-self: start;
 }

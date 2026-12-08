@@ -320,7 +320,7 @@ describe("equipo de las estaciones y página", () => {
     });
     alta("caja2", "24:6F:28:AA:BB:02");
     const { default: Integraciones, metadata } = await import("@/app/sistema/integraciones/page");
-    expect(metadata.title).toBe("Integraciones");
+    expect(metadata.title).toBe("Integraciones · Sistema");
     const html = renderToStaticMarkup(await Integraciones());
     expect(html).not.toContain(TOKEN);
     expect(html).toContain('data-token-api="definido"');

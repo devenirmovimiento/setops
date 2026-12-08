@@ -4,10 +4,6 @@
    rasgos propios de la maqueta (`--direccion-rotulos` y `--direccion-espaciado-rotulos`) los
    da cada dirección; sin ninguna, valen lo de la web de hoy. */
 
-.direcciones-selector {
-  flex-wrap: wrap;
-}
-
 .muestra-direccion {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

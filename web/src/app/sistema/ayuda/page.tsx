@@ -3,7 +3,7 @@ import Link from "@/app/componentes/enlace";
 import { CabeceraSeccion } from "@/app/componentes/cabecera-seccion";
 import { COMO_SE_HACE, TERMINOS, URL_PROBLEMAS } from "@/lib/glosario";
 import { primerosPasosDescartados } from "@/lib/primeros-pasos";
-import { SUBSECCIONES_SISTEMA } from "@/lib/secciones-web";
+import { SUBSECCIONES_SISTEMA, tituloSubseccion, TITULO_SISTEMA } from "@/lib/secciones-web";
 import { cambiarPrimerosPasos } from "../../acciones-ayuda";
 import { TablaAtajos } from "@/app/componentes/atajos-teclado";
 import { Seccion } from "@/app/componentes/compartidos";
@@ -13,7 +13,7 @@ import { Boton, BotonEnlace } from "@/app/componentes/boton";
 // Lee si los primeros pasos están descartados en cada visita.
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = { title: "Ayuda" };
+export const metadata: Metadata = { title: tituloSubseccion(TITULO_SISTEMA, SUBSECCIONES_SISTEMA, "ayuda") };
 
 /**
  * Ayuda y glosario (`/sistema/ayuda`): los términos de la web, de la misma fuente que la
@@ -28,7 +28,7 @@ export default async function Ayuda() {
   return (
     <>
       <CabeceraSeccion
-        titulo="Ayuda"
+        titulo={TITULO_SISTEMA}
         pestanas={SUBSECCIONES_SISTEMA}
         actual="ayuda"
         etiqueta="Subsecciones de Sistema"

@@ -1,8 +1,7 @@
-/* 4. Componentes · Enlaces de tarjeta, exportar, `.panel` y el selector de rango (`.rangos`). */
+/* 4. Componentes · Enlaces de tarjeta, exportar, `.panel` y el selector de una opción (`SelectorSegmentado`). */
 
 .enlace-panel,
 .migas a,
-.subnavegacion a,
 .paginacion a,
 #eventos .titulo-seccion a {
   font-size: var(--letra-pequena);
@@ -32,25 +31,43 @@
   margin: 0;
 }
 
-.rangos {
+/* El selector de una opción (`SelectorSegmentado`, selector-segmentado.tsx): la única forma
+   de elegir el periodo, el tipo, la vista o el paso del zoom. Píldoras con borde; la elegida,
+   rellena de acento (como el botón primario); una inactiva, tenue y sin borde que la marque. */
+.selector-segmentado ul {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--espacio-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
-.rangos a {
+.selector-segmentado :is(a, [aria-disabled="true"]) {
+  display: inline-flex;
+  align-items: center;
   padding: var(--espacio-2) var(--espacio-4);
   border: var(--grosor-fino) solid var(--borde-sutil);
   border-radius: var(--radio-pildora);
-  color: var(--texto);
-  text-decoration: none;
-  font-size: var(--letra-pequena);
   background: var(--superficie-papel);
+  color: var(--texto);
+  font-size: var(--letra-pequena);
+  text-decoration: none;
 }
 
-/* Pantallas estrechas: los rangos parten en varias líneas (cada enlace, tan alto como la
-   zona táctil: componentes/botones.css). */
-@media (width <= 40rem) {
-  .rangos {
-    flex-wrap: wrap;
-  }
+.selector-segmentado a:hover {
+  border-color: var(--acento);
+}
+
+.selector-segmentado a[aria-current="page"] {
+  border-color: var(--acento);
+  background: var(--acento);
+  color: var(--sobre-acento);
+  font-weight: var(--peso-medio);
+}
+
+.selector-segmentado [aria-disabled="true"] {
+  background: transparent;
+  color: var(--texto-tenue);
+  cursor: not-allowed;
 }

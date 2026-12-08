@@ -4,7 +4,7 @@ import { CabeceraSeccion } from "@/app/componentes/cabecera-seccion";
 import { Ayuda, Seccion } from "@/app/componentes/compartidos";
 
 import { alternarOcultoVista, borrarVistaGuardada, crearVistaNueva, renombrarVistaGuardada, restablecerVistaGuardada } from "@/app/acciones-vistas";
-import { SUBSECCIONES_SISTEMA } from "@/lib/secciones-web";
+import { SUBSECCIONES_SISTEMA, tituloSubseccion, TITULO_SISTEMA } from "@/lib/secciones-web";
 import { cargarVista } from "@/lib/vista-activa";
 import { describirClave, enlaceEditarVista, LARGO_NOMBRE_VISTA, rutaDeVuelta, type VistaGuardada } from "@/lib/vistas-claves";
 import { cuentaOcultos, ocultosDe } from "@/lib/vistas";
@@ -16,7 +16,7 @@ import { Tarjeta } from "@/app/componentes/tarjeta";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = { title: "Vistas" };
+export const metadata: Metadata = { title: tituloSubseccion(TITULO_SISTEMA, SUBSECCIONES_SISTEMA, "vistas") };
 
 const TIPOS: Record<VistaGuardada["tipo"], string> = {
   todo: "De fábrica: lo enseña todo y no se edita",
@@ -47,7 +47,7 @@ export default async function PaginaVistas({ searchParams }: { searchParams: Pro
 
   return (
     <>
-      <CabeceraSeccion titulo="Vistas" pestanas={SUBSECCIONES_SISTEMA} actual="vistas" etiqueta="Subsecciones de Sistema" />
+      <CabeceraSeccion titulo={TITULO_SISTEMA} pestanas={SUBSECCIONES_SISTEMA} actual="vistas" etiqueta="Subsecciones de Sistema" />
 
       <Seccion
         id="vistas"

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { SUBSECCIONES_SISTEMA } from "@/lib/secciones-web";
+import { SUBSECCIONES_SISTEMA, TITULO_SISTEMA, tituloSubseccion } from "@/lib/secciones-web";
 import { CabeceraSeccion } from "@/app/componentes/cabecera-seccion";
 import { Ayuda, Seccion } from "@/app/componentes/compartidos";
 import Link from "@/app/componentes/enlace";
@@ -22,8 +22,9 @@ import { TAREAS } from "../piezas/tareas";
 import { VIDA } from "../piezas/linea-de-vida";
 import { AplicarDireccion } from "./aplicar-direccion";
 import { CuadroDeMandos } from "./cuadro-mandos";
+import { SelectorSegmentado } from "@/app/componentes/selector-segmentado";
 
-export const metadata: Metadata = { title: "Direcciones visuales · Catálogo de componentes" };
+export const metadata: Metadata = { title: tituloSubseccion(TITULO_SISTEMA, SUBSECCIONES_SISTEMA, "componentes", "Direcciones visuales") };
 
 const RUTA_DIRECCIONES = `${RUTA_CATALOGO}/direcciones`;
 
@@ -65,16 +66,15 @@ export default async function Direcciones({ searchParams }: { searchParams: Prom
           y en oscuro, escala, radios, sombras y densidad); las pantallas de abajo son los componentes de siempre. El
           tema claro u oscuro se cambia como en el resto de la web. <Link href={RUTA_CATALOGO}>← Todo el catálogo</Link>
         </p>
-        <nav className="rangos direcciones-selector" aria-label="Dirección visual">
-          <Link href={RUTA_DIRECCIONES} aria-current={id === null ? "page" : undefined} scroll={false}>
-            La de hoy
-          </Link>
-          {DIRECCIONES.map((d) => (
-            <Link key={d.id} href={`${RUTA_DIRECCIONES}?direccion=${d.id}`} aria-current={id === d.id ? "page" : undefined} scroll={false}>
-              {d.nombre}
-            </Link>
-          ))}
-        </nav>
+        <SelectorSegmentado
+          etiqueta="Dirección visual"
+          desplazar={false}
+          actual={id ?? "hoy"}
+          opciones={[
+            { id: "hoy", texto: "La de hoy", href: RUTA_DIRECCIONES },
+            ...DIRECCIONES.map((d) => ({ id: d.id, texto: d.nombre, href: `${RUTA_DIRECCIONES}?direccion=${d.id}` })),
+          ]}
+        />
       </section>
 
       <div className="muestra-direccion" data-muestra="direccion" data-direccion={id ?? undefined}>

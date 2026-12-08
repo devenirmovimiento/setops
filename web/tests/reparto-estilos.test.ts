@@ -26,7 +26,7 @@ const EXCEPCIONES: { clase: string; hoja: string; porque: string }[] = [
   ...["grafica", "tabla-caja", "eventos", "lv-desplazable", "galeria-foto", "barras-oleadas", "nodo-flujo", "opcion-asistente"].map(
     (clase) => ({ clase, hoja: "componentes/tarjetas.css", porque: CAJA_DE_PAPEL }),
   ),
-  ...["contador-alertas", "paso-inactivo"].map((clase) => ({
+  ...["contador-alertas"].map((clase) => ({
     clase,
     hoja: "componentes/botones.css",
     porque:

@@ -12,6 +12,7 @@ import { enlaceExplorador } from "@/lib/explorador";
 import { fechaHora } from "@/lib/grafica";
 import { BloqueActividad } from "../componentes/actividad";
 import { Seccion, Vacio } from "../componentes/compartidos";
+import { SelectorSegmentado } from "@/app/componentes/selector-segmentado";
 
 export function SeccionActividad({ datos, zona }: { datos: DatosActividadExplorador; zona: string }) {
   const { estado, visible, cultivo, consumoCultivo } = datos;
@@ -23,16 +24,14 @@ export function SeccionActividad({ datos, zona }: { datos: DatosActividadExplora
     );
   }
   return (
-    <Seccion id="graficas" className="explorador actividad" data-tipo="actividad" data-desde={visible.desde_s} data-hasta={visible.hasta_s} titulo={<>{cultivo ? `«${cultivo.nombre}»: ` : ""}actividad del {fechaHora(visible.desde_s, zona)} al {fechaHora(visible.hasta_s, zona)}</>} acciones={<><nav className="rangos" aria-label="Otras vistas de este periodo">
-          <Link href={enlaceExplorador(estado, { tipo: "lineas" })} scroll={false}>
-            Ver las líneas
-          </Link>
-          {estado.zoom !== null ? (
-            <Link href={enlaceExplorador(estado, { zoom: null })} scroll={false}>
-              Ver todo el periodo
-            </Link>
-          ) : null}
-        </nav></>}>
+    <Seccion id="graficas" className="explorador actividad" data-tipo="actividad" data-desde={visible.desde_s} data-hasta={visible.hasta_s} titulo={<>{cultivo ? `«${cultivo.nombre}»: ` : ""}actividad del {fechaHora(visible.desde_s, zona)} al {fechaHora(visible.hasta_s, zona)}</>} acciones={<SelectorSegmentado
+          etiqueta="Otras vistas de este periodo"
+          desplazar={false}
+          opciones={[
+            { id: "lineas", texto: "Ver las líneas", href: enlaceExplorador(estado, { tipo: "lineas" }) },
+            ...(estado.zoom !== null ? [{ id: "todo", texto: "Ver todo el periodo", href: enlaceExplorador(estado, { zoom: null }) }] : []),
+          ]}
+        />}>
       <p className="meta">
         Por día (medianoche a medianoche en la zona {zona}): cuánto tiempo estuvo encendida cada salida, cuántas veces se
         encendió y qué parte del tiempo con dato. La energía y el agua son estimaciones con la potencia y el caudal

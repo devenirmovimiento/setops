@@ -32,19 +32,6 @@
   margin-top: var(--espacio-4);
 }
 
-.zoom-explorador {
-  flex-wrap: wrap;
-}
-
-/* Un paso que ahora no se puede dar (ya está en el borde, o no hay nada acercado). */
-.zoom-explorador .paso-inactivo {
-  padding: var(--espacio-2) var(--espacio-4);
-  border: var(--grosor-fino) dashed var(--borde-sutil);
-  border-radius: var(--radio-pildora);
-  color: var(--texto-tenue);
-  font-size: var(--letra-pequena);
-}
-
 /* Marcas del periodo: una línea vertical y, arriba, una forma por tipo. */
 .marcas-explorador {
   margin-top: var(--espacio-5);

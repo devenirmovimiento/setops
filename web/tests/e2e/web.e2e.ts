@@ -651,7 +651,7 @@ describe("web contra el simulador", () => {
     // Una línea por caja en cada gráfica, y los pasos para acercar con teclado.
     expect(pagina).toContain("caja1 (línea continua, círculos)");
     expect(pagina).toContain("caja2 (línea discontinua, cuadrados)");
-    expect(pagina).toMatch(/<a href="\/graficas\?[^"]*&amp;z=\d+-\d+">Acercar/);
+    expect(pagina).toMatch(/<a [^>]*href="\/graficas\?[^"]*&amp;z=\d+-\d+">Acercar/);
     expect(pagina).not.toMatch(/SETOPS_[A-Z_]+/);
     // La cabecera dice lo que se ve; el formulario para cambiarlo, en el panel derecho, cerrado.
     expect(pagina).toMatch(/<p data-lo-que-se-ve="true">[^<]+</);
@@ -907,7 +907,7 @@ describe("web contra el simulador", () => {
 
   it("/sistema/componentes enseña el catálogo, con una sección por componente y sus ejemplos", async () => {
     const pagina = await html("/sistema/componentes");
-    expect(/<title>([^<]*)<\/title>/.exec(pagina)?.[1]).toBe("Catálogo de componentes · setops");
+    expect(/<title>([^<]*)<\/title>/.exec(pagina)?.[1]).toBe("Componentes · Sistema · setops");
     const secciones = [...pagina.matchAll(/<section id="([^"]+)" data-catalogo="/g)].map((m) => m[1]);
     expect(secciones).toEqual(SECCIONES_CATALOGO.map((s) => s.id));
     expect(secciones).toEqual(expect.arrayContaining(["botones", "insignias", "tabla", "tabla-datos", "campos", "confirmacion", "paleta", "grafica", "mapa-calor", "distribucion", "micelio"]));
@@ -940,7 +940,7 @@ describe("web contra el simulador", () => {
     // Cada sección tiene también su propia dirección, con solo esa sección (para mirarla o capturarla).
     const sola = await html("/sistema/componentes/fundamentos");
     expect([...sola.matchAll(/<section id="([^"]+)" data-catalogo="/g)].map((m) => m[1])).toEqual(["fundamentos"]);
-    expect(/<title>([^<]*)<\/title>/.exec(sola)?.[1]).toBe(`${SECCIONES_CATALOGO[0].titulo} · Catálogo de componentes · setops`);
+    expect(/<title>([^<]*)<\/title>/.exec(sola)?.[1]).toBe(`${SECCIONES_CATALOGO[0].titulo} · Componentes · Sistema · setops`);
     expect((await e.pedir("/sistema/componentes/no-existe")).status).toBe(404);
   });
 
@@ -985,7 +985,8 @@ describe("web contra el simulador", () => {
     expect(new URL(antigua.headers.get("location")!, e.url).pathname).toBe("/recetas");
     // «Especies y recetas» es una subsección de Cultivos: marca su entrada y su pestaña.
     expect([actual(cultivos), actual(recetas), actual(sistema)]).toEqual(["Cultivos", "Cultivos", "Sistema"]);
-    expect([h1(cultivos), h1(recetas), h1(sistema)]).toEqual(["Cultivos", "Especies y recetas", "Sistema"]);
+    // El <h1> es el de la sección en todas sus pestañas; la pestaña marcada dice dónde se está.
+    expect([h1(cultivos), h1(recetas), h1(sistema)]).toEqual(["Cultivos", "Cultivos", "Sistema"]);
     expect(pestana(cultivos)).toBe("En curso");
     expect(pestana(recetas)).toBe("Especies y recetas");
     // El alta de una receta es el panel derecho.
@@ -997,7 +998,7 @@ describe("web contra el simulador", () => {
     expect(cultivos).toMatch(/<datalist id="[^"]*especies[^"]*">/);
     expect([titulo(cultivos), titulo(recetas), titulo(sistema)]).toEqual([
       "Cultivos · setops",
-      "Especies y recetas · setops",
+      "Especies y recetas · Cultivos · setops",
       "Sistema · setops",
     ]);
   });
@@ -1138,7 +1139,7 @@ describe("web contra el simulador", () => {
     expect(await csv()).not.toContain("Primera oleada");
     // Está en la papelera, con «Recuperar» y «Borrar del todo» (este, con su confirmación).
     const papelera = await pedir("/sistema/papelera");
-    expect(/<title>([^<]*)<\/title>/.exec(papelera)?.[1]).toBe("Papelera · setops");
+    expect(/<title>([^<]*)<\/title>/.exec(papelera)?.[1]).toBe("Papelera · Sistema · setops");
     expect(papelera).toMatch(/data-papelera-grupo="anotacion"/);
     expect(papelera).toContain("120 g · Primera oleada");
     expect(papelera).toMatch(/<details[^>]*data-boton-confirmar[^>]*><summary aria-label="Borrar del todo la anotación del [^"]+">Borrar del todo…<\/summary>/);

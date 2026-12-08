@@ -144,10 +144,6 @@
   font-size: inherit;
 }
 
-.cal-filtros .campo {
-  flex: 0 1 14rem;
-}
-
 .formulario-prueba .campo {
   max-width: var(--ancho-lectura);
 }

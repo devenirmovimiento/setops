@@ -40,21 +40,6 @@
   margin: 0;
 }
 
-.cal-filtros {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: end;
-  gap: var(--espacio-4) var(--espacio-6);
-  margin-bottom: var(--espacio-6);
-}
-
-.cal-filtros fieldset {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--espacio-2) var(--espacio-5);
-  margin: 0;
-}
-
 .cal-leyenda {
   display: inline-flex;
   align-items: center;

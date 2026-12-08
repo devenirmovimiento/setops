@@ -17,7 +17,16 @@ publica: «Publicar una versión» en [README.md](README.md).
   sea ancha. Lo que comparten varias páginas sale de `paginas/` a `componentes/`, y cada clase
   tiene sus reglas en una sola hoja (`tests/reparto-estilos.test.ts`). A 1440 y a 390 px se ve
   igual que antes.
-
+- **Un concepto, una forma: fechas, selectores, filtros, acciones de tarjeta y títulos.** Todas
+  las fechas salen de un solo módulo (`src/lib/fechas.ts`): «7 dic 2026» para un día, «7 dic
+  2026, 23:12» para un suceso y «hace 3 h» para lo reciente de «Lo último», en vez de seis
+  formatos (Novedades ya no dice «2026-12-07»). Elegir periodo, tipo, vista o paso del zoom es
+  siempre un `SelectorSegmentado`, y filtrar una lista, una `BarraFiltros` con «Filtrar» y
+  «Quitar los filtros» (el diario deja «Buscar» por «Filtrar»). Las acciones de una tarea o una
+  anotación van tras un «⋯» (`MenuAcciones`), y «Borrar» se ve igual en toda la web. En
+  Cultivos y en Sistema el título de la página ya no cambia al cambiar de pestaña, y el de la
+  pestaña del navegador es «Pestaña · Sección». En el catálogo, sección nueva «Selectores,
+  filtros, acciones de tarjeta y fechas».
 - 0.21.1 (firmware). **El reinicio tras una actualización por WiFi espera lo que dice.** El
   firmware decía `reinicio_s: 2` tras un `POST /api/ota` pero se reiniciaba a los 1,5 s; ahora
   espera los 2 s que dice (`OTA_REINICIO_MS`).

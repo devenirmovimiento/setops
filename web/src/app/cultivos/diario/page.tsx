@@ -6,17 +6,19 @@ import { buscarAnotaciones, etiquetasUsadas } from "@/lib/diario";
 import { describirFiltro, hayFiltro, leerFiltroDiario, parametrosFiltro, textoResultado } from "@/lib/diario-filtro";
 import { medidasMiniatura } from "@/lib/fotos-formato";
 import { rutaPaginaCultivo } from "@/lib/secciones-cultivo";
-import { SUBSECCIONES_CULTIVOS } from "@/lib/secciones-web";
+import { SUBSECCIONES_CULTIVOS, tituloSubseccion, TITULO_CULTIVOS } from "@/lib/secciones-web";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { Ayuda, Seccion, Vacio } from "../../componentes/compartidos";
 import { EtiquetasAnotacion, FiltroDiarioFormulario } from "../../componentes/filtro-diario";
 import { CabeceraSeccion } from "../../componentes/cabecera-seccion";
 import { nombreOleada } from "../../componentes/rendimiento-cultivo";
 import { cargarVista } from "@/lib/vista-activa";
+import { formatoFecha } from "@/lib/fechas";
+import { InsigniaAnotacion } from "@/app/componentes/filtro-diario";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = { title: "Diario · Cultivos" };
+export const metadata: Metadata = { title: tituloSubseccion(TITULO_CULTIVOS, SUBSECCIONES_CULTIVOS, "diario") };
 
 const RUTA = "/cultivos/diario";
 /** Sin filtro, solo las últimas: la página es para buscar. */
@@ -43,7 +45,7 @@ export default async function DiarioDeTodos({
     .map((c) => ({ id: c.id, nombre: c.nombre }))
     .sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
   const cultivoElegido = filtro.cultivo === null ? null : (cultivos.find((c) => c.id === filtro.cultivo) ?? null);
-  const fechaHora = new Intl.DateTimeFormat("es-ES", { timeZone: zona, dateStyle: "medium", timeStyle: "short" });
+  const fechaHora = formatoFecha("fechaHora", zona);
   const enlaceEtiqueta = (e: string) => `${RUTA}?${parametrosFiltro({ ...filtro, etiqueta: e })}`;
   const descripcion = [describirFiltro(filtro, TIPOS_ANOTACION), cultivoElegido ? `de «${cultivoElegido.nombre}»` : ""]
     .filter(Boolean)
@@ -52,7 +54,7 @@ export default async function DiarioDeTodos({
   return (
     <>
       <CabeceraSeccion
-        titulo="Diario de todos los cultivos"
+        titulo={TITULO_CULTIVOS}
         pestanas={SUBSECCIONES_CULTIVOS}
         actual="diario"
         etiqueta="Subsecciones de Cultivos"
@@ -104,7 +106,7 @@ export default async function DiarioDeTodos({
               return (
                 <li key={a.id} className={`evento anotacion-${a.tipo}`} data-tipo={a.tipo} data-anotacion={a.id}>
                   <time dateTime={new Date(a.ts * 1000).toISOString()}>{cuando}</time>
-                  <span className="gravedad">{TIPOS_ANOTACION[a.tipo]}</span>
+                  <InsigniaAnotacion tipo={a.tipo} />
                   <span className="mensaje">
                     <Link href={`${rutaPaginaCultivo(a.cultivo_id, "diario")}#anotacion-${a.id}`}>
                       {a.cultivo_nombre}

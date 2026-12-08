@@ -22,6 +22,7 @@ import { AutoRefresco } from "../componentes/auto-refresco";
 import { ParedCliente } from "./pared-cliente";
 import { Tarjeta } from "@/app/componentes/tarjeta";
 import { Aviso } from "@/app/componentes/aviso";
+import { formatoFecha } from "@/lib/fechas";
 
 // Lee el estado del recolector y la base de datos en cada visita, como el panel.
 export const dynamic = "force-dynamic";
@@ -172,7 +173,7 @@ function ColumnaCaja({ caja, ahora_s, zona }: { caja: DatosCaja; ahora_s: number
 function Urgente({ urgencias, ultimoDato, zona }: { urgencias: UrgenciaPared[]; ultimoDato: number | null; zona: string }) {
   if (urgencias.length === 0) {
     const hora = ultimoDato
-      ? new Intl.DateTimeFormat("es-ES", { timeZone: zona, hour: "2-digit", minute: "2-digit" }).format(new Date(ultimoDato))
+      ? formatoFecha("hora", zona).format(new Date(ultimoDato))
       : null;
     return (
       <p className="pared-en-orden" data-en-orden>
@@ -252,7 +253,7 @@ export default async function Pared({
   const MAX_TAREAS = 4;
   const ids = new Set(estaciones.map((e) => e.id));
   const proximo = proximosPasos(50).find((p) => ids.has(p.estacion_id)) ?? null;
-  const fechaHora = new Intl.DateTimeFormat("es-ES", { timeZone: zona, weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  const fechaHora = formatoFecha("diaSemanaHora", zona);
 
   return (
     <div className="pared" data-tema-pared={tema}>

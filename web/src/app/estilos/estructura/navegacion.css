@@ -63,20 +63,6 @@
   margin-right: var(--espacio-2);
 }
 
-/* Subnavegación de una sección (Cultivos | Recetas): la página actual, en negrita y sin
-   enlace. */
-.subnavegacion {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--espacio-2) var(--espacio-5);
-}
-
-.subnavegacion a[aria-current="page"] {
-  color: var(--texto);
-  font-weight: var(--peso-fuerte);
-  text-decoration: none;
-}
-
 .panel-derecho-cuerpo > section > .titulo-seccion {
   display: none;
 }

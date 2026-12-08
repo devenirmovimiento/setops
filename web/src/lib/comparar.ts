@@ -11,6 +11,7 @@ import { estadisticasCultivo, tramosCultivo, type EstadisticasIntervalo, type Va
 import { textoOrigen } from "./etiquetas";
 import { ascendencia, linajes, type Linaje } from "./genealogia";
 import { inicioHora } from "./historico";
+import { formatoFecha } from "@/lib/fechas";
 
 export const MINIMO_COMPARAR = 2;
 export const MAXIMO_COMPARAR = 4;
@@ -197,7 +198,7 @@ export function compararCultivos(
     };
   }
   const linajeDe = linajes(db);
-  const fecha = new Intl.DateTimeFormat("es-ES", { timeZone: zona, dateStyle: "medium" });
+  const fecha = formatoFecha("fecha", zona);
   const incidencias = db.prepare(
     "SELECT COUNT(*) AS n FROM anotaciones WHERE cultivo_id = ? AND tipo = 'incidencia' AND borrada_en IS NULL",
   );

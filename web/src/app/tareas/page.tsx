@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "@/app/componentes/enlace";
 import { ahoraSegundos, listarCultivos } from "@/lib/cultivos";
 import { listarEstaciones } from "@/lib/estaciones";
 import {
@@ -22,6 +21,7 @@ import { ListaTareas, PREFIJO_HECHAS, TablaTareasHechas } from "../componentes/t
 import { cargarVista } from "@/lib/vista-activa";
 import { BotonEnlace } from "@/app/componentes/boton";
 import { Plegable } from "@/app/componentes/plegable";
+import { SelectorSegmentado } from "@/app/componentes/selector-segmentado";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Tareas" };
@@ -69,16 +69,19 @@ export default async function Tareas({
           </p>
         }
       />
-      <nav className="filtros-tareas fila" aria-label="Tipo de tarea">
-        <Link href="/tareas" aria-current={tipo === undefined ? "page" : undefined}>
-          {`Todas (${todas.length})`}
-        </Link>
-        {(Object.keys(TIPOS_TAREA) as TipoTarea[]).map((t) => (
-          <Link key={t} href={`/tareas?tipo=${t}`} aria-current={tipo === t ? "page" : undefined} data-filtro={t}>
-            {`${TIPOS_TAREA[t]} (${cuenta(t)})`}
-          </Link>
-        ))}
-      </nav>
+      <SelectorSegmentado
+        etiqueta="Tipo de tarea"
+        actual={tipo ?? "todas"}
+        opciones={[
+          { id: "todas", texto: `Todas (${todas.length})`, href: "/tareas" },
+          ...(Object.keys(TIPOS_TAREA) as TipoTarea[]).map((t) => ({
+            id: t,
+            texto: `${TIPOS_TAREA[t]} (${cuenta(t)})`,
+            href: `/tareas?tipo=${t}`,
+            datos: { "data-filtro": t },
+          })),
+        ]}
+      />
       <div className="tareas-rejilla">
         <div className="tareas-pendientes">
           {pendientes.length === 0 ? (

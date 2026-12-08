@@ -20,6 +20,7 @@ import { CatalogoComposicion } from "./composicion";
 import { CatalogoTabla } from "./tabla";
 import { CatalogoTablaDatos } from "./tabla-datos";
 import { CatalogoCampos } from "./campos";
+import { CatalogoSelectores } from "./selectores";
 import { CatalogoSeccionConsignas } from "./seccion-consignas";
 import { CatalogoFormularioTarea } from "./formulario-tarea";
 import { CatalogoPestanas } from "./pestanas";
@@ -65,6 +66,7 @@ export const PIEZAS: Record<IdSeccion, ComponentType<PropsPieza>> = {
   tabla: CatalogoTabla,
   "tabla-datos": CatalogoTablaDatos,
   campos: CatalogoCampos,
+  selectores: CatalogoSelectores,
   "seccion-consignas": CatalogoSeccionConsignas,
   "formulario-tarea": CatalogoFormularioTarea,
   pestanas: CatalogoPestanas,

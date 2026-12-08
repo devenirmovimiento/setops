@@ -3,6 +3,7 @@ import type { EstadoTabla, OpcionesTabla, PaginaTabla } from "@/lib/tabla";
 import { Tabla, type ColumnaTabla, type UrlTabla } from "./tabla";
 import { Chip } from "@/app/componentes/chip";
 import type { TonoChip } from "@/app/componentes/tono";
+import { formatoFecha } from "@/lib/fechas";
 
 const TEXTO_GRAVEDAD: Record<GravedadEvento, string> = {
   info: "info",
@@ -43,7 +44,7 @@ export const OPCIONES_TABLA_EVENTOS: OpcionesTabla = {
  * tabla: por eso `orden: true` y el filtro sin `valor`.
  */
 export function columnasEventos(zona: string): ColumnaTabla<Evento>[] {
-  const fecha = new Intl.DateTimeFormat("es-ES", { timeZone: zona, dateStyle: "short", timeStyle: "medium" });
+  const fecha = formatoFecha("fechaHoraSegundos", zona);
   return [
     {
       id: "fecha",

@@ -24,7 +24,7 @@ import {
   type Receta,
 } from "@/lib/recetas";
 import { enlaceNuevoCultivo } from "@/lib/secciones-cultivo";
-import { SUBSECCIONES_CULTIVOS } from "@/lib/secciones-web";
+import { SUBSECCIONES_CULTIVOS, tituloSubseccion, TITULO_CULTIVOS } from "@/lib/secciones-web";
 import { enlaceCon } from "@/lib/vista";
 import { TIPOS_TAREA } from "@/lib/tareas-formato";
 import { instanteLocal, zonaHoraria } from "@/lib/zona-horaria";
@@ -48,7 +48,7 @@ import { Tarjeta } from "@/app/componentes/tarjeta";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = { title: "Especies y recetas" };
+export const metadata: Metadata = { title: tituloSubseccion(TITULO_CULTIVOS, SUBSECCIONES_CULTIVOS, "recetas") };
 
 /** «día 3 · cultivo», «al entrar, cada 7 días · cultivo». */
 function textoPlantilla(t: PlantillaTarea): string {
@@ -290,12 +290,8 @@ export default async function Recetas({ searchParams }: { searchParams?: Promise
   return (
     <>
       <CabeceraSeccion
-        titulo={
-          <>
-            Especies y recetas
-            <AyudaTermino clave="receta" />
-          </>
-        }
+        titulo={TITULO_CULTIVOS}
+        junto={<AyudaTermino clave="receta" />}
         acciones={
           <EnlacePanel ruta={ruta} parametros={parametros} panel={PANEL_NUEVA_RECETA} variante="primario">
             Nueva receta

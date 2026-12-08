@@ -28,15 +28,6 @@
   font-size: var(--letra-pequena);
 }
 
-/* La de los eventos y las programaciones es una Insignia; la del diario, un texto en color. */
-.diario .anotacion-fase .gravedad,
-.diario .anotacion-cosecha .gravedad,
-.diario .anotacion-incidencia .gravedad {
-  font-size: var(--letra-minima);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-
 .evento-grave .mensaje {
   color: var(--peligro);
   font-weight: var(--peso-medio);
@@ -53,18 +44,6 @@
 
 .diario .evento {
   grid-template-columns: 8rem 7.5rem 1fr auto;
-}
-
-.diario .anotacion-fase .gravedad {
-  color: var(--acento);
-}
-
-.diario .anotacion-cosecha .gravedad {
-  color: var(--aviso);
-}
-
-.diario .anotacion-incidencia .gravedad {
-  color: var(--peligro);
 }
 
 .diario .mensaje {

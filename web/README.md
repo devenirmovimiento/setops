@@ -676,6 +676,16 @@ sus clases en las hojas de `src/app/estilos/componentes/`. No se vuelve a escrib
 | `Chip` (`chip.tsx`) | `.chip`, `.chip-info` / `-exito` / `-aviso` / `-peligro` / `-neutro` | Un estado en una píldora, siempre con texto además del color, con el mismo vocabulario de tonos que `Aviso` más `neutro` (el tipo es `TonoChip`, en `tono.ts`). Lo envuelven la conexión (`EstadoConexion`), el cultivo (`InsigniaCultivo`), la gravedad de un evento (`InsigniaGravedad`), una programación y «Fuera de servicio». El tono va en `data-tono`. |
 | `Tarjeta`, `CabeceraTarjeta` (`tarjeta.tsx`) | `.tarjeta`, `.tarjeta-cabecera`, `.tarjeta-acciones`, `.tarjeta-pie`; `.tarjeta-enlace`, `-caducada`, `-destacada`, `-aviso` | La única caja de papel: cabecera opcional (`titulo` con su `nivel`, lo que va `junto` y sus `acciones`), contenido y `pie`. Con `href`, la tarjeta entera lleva al enlace del título (lo demás que se pulsa queda por encima). `variante`: `caducada` (último estado conocido de algo que no responde), `destacada` (lo que está en curso) y `aviso` (lo que pide atención: borde completo del tono, no lateral). `CabeceraTarjeta` es la cabecera sola. Los marcos que no son tarjeta (gráfica, tabla, foto, nodo del flujo) comparten la caja de papel en `tarjetas.css`. |
 | `Plegable` (`plegable.tsx`) | `.plegable`, `.plegable-titulo`, `.plegable-discreto` | Lo único que pinta un `<details>`: `resumen` es el `<summary>` y lo demás, el contenido. `forma`: `enlace` (la de siempre), `titulo` (un bloque de formulario que casi no se toca) o `discreto` (lo que casi nadie necesita); `abierto`, `propsResumen` (un `aria-label`, un `onClick`) y `onToggle`. `SeccionPlegable` y `BotonConfirmar` lo usan por dentro. |
+| `SelectorSegmentado` (`selector-segmentado.tsx`) | `.selector-segmentado` | La única forma de elegir una opción que cambia lo que se ve: el periodo del histórico, el tipo de tarea, Mes/Semana/Agenda, cómo agrupar el rendimiento, el color de un mapa de calor, el preajuste del cableado o el paso del zoom de las gráficas. Cada opción es un enlace (sin JavaScript también) y la elegida lleva `aria-current`; una opción con `href: null` sale inactiva. `desplazar={false}` cuando está a media página. Las pestañas de la cabecera son otra cosa: cambian de subsección. |
+| `BarraFiltros` (`barra-filtros.tsx`) | `.barra-filtros` (con `.tabla-filtros`), `.barra-filtros-acciones` | La única barra con la que se filtra una lista (actividad, calendario, diario, rendimiento y toda `TablaDatos`): un formulario GET con sus campos (`Campo`, y los grupos de casillas en un `<fieldset>` con leyenda), y al final siempre «Filtrar» pequeño y secundario y, con `quitar`, «Quitar los filtros» (`data-quitar-filtro`). `ocultos` conserva lo demás de la URL. |
+| `MenuAcciones`, `BotonBorrar` (`menu-acciones.tsx`) | `.menu-acciones`, `.menu-acciones-lista`, `.boton-borrar` | Las acciones de una tarjeta o fila (posponer, borrar, cancelar) tras «⋯», un `Plegable` que se abre sin JavaScript, en vez de varios enlaces sueltos. `BotonBorrar` es el único «Borrar» de lo que va a la papelera (un formulario con su `Boton` discreto, `data-borrar`); lo irreversible sigue con `BotonConfirmar`, cuyo «Borrar…» tiene el mismo aspecto (discreto y del color de peligro). |
+| `Fecha` (`fecha.tsx`) | — | Una fecha en pantalla: un `<time datetime>` con el instante completo y el texto en uno de los estilos de `src/lib/fechas.ts` (`fecha` «7 dic 2026», `fechaHora` «7 dic 2026, 23:12», `corta` «7 dic»…); con `ahora`, relativa si es cercana («hace 3 h»). Si el texto abrevia, la fecha entera sale al pasar por encima. |
+
+**Fechas**: todas salen de `src/lib/fechas.ts`, con un conjunto cerrado de estilos
+(`ESTILOS_FECHA`), un formateador guardado por estilo y zona (`formatoFecha`) y la fecha
+relativa de lo cercano (`fechaRelativa`). Fuera de ese módulo no se crea un
+`Intl.DateTimeFormat` ni se llama a `toLocaleDateString`/`toLocaleTimeString`: lo comprueba
+`tests/fechas.test.ts`.
 
 No se escribe a mano un `<details>`, un `<summary>` ni las clases de estas cuatro primitivas
 (`aviso`, `tarjeta`, `chip`, `plegable` y sus partes): lo comprueba
@@ -1067,6 +1077,13 @@ a día, y lleva lo demás —más complejidad o más profundidad— a sus subsec
   (`teclas-pestanas.tsx`), salvo escribiendo en un campo, con un modal o el panel derecho
   abiertos, con una tecla modificadora o si el foco está en algo que usa las flechas (un
   deslizador, una tabla que se desplaza). A la derecha lleva siempre «Editar vista» («Vistas»).
+- **Títulos**: en cada pestaña el `<h1>` es el de la sección («Cultivos», «Sistema», el nombre
+  de la estación o del cultivo) y no cambia al cambiar de pestaña; la pestaña marcada dice
+  dónde se está. El `<title>` del navegador es «Pestaña · Sección», o solo «Sección» en la
+  primera (`tituloSubseccion`, `src/lib/secciones-web.ts`). Una página que cuelga de una
+  pestaña sin serlo (los eventos o quitar una estación, una sección del catálogo) lleva su
+  propio `<h1>`, con la pestaña de la que sale marcada y sin migas. Lo comprueba
+  `tests/titulos-seccion.test.ts`.
 - **La primera subsección es la del día a día.** Las páginas les pasan a sus componentes un
   nivel de detalle (`type Vista = "diario" | "profundo"`, `src/lib/vista.ts`): `diario` en la
   primera y `profundo` en las demás. Lo que no va se omite en el servidor, no se oculta con

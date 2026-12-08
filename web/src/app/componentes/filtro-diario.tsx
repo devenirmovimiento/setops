@@ -3,10 +3,12 @@
 // (src/lib/diario-filtro.ts). Lo resuelve el servidor (src/lib/diario.ts).
 
 import Link from "./enlace";
-import { Boton } from "./boton";
 import { Campo } from "./campo";
 import { TIPOS_ANOTACION, type TipoAnotacion } from "@/lib/cultivos";
 import { hayFiltro, type FiltroDiario } from "@/lib/diario-filtro";
+import { BarraFiltros } from "./barra-filtros";
+import { Chip } from "./chip";
+import type { TonoChip } from "./tono";
 
 export function FiltroDiarioFormulario({
   filtro,
@@ -37,15 +39,14 @@ export function FiltroDiarioFormulario({
   // La etiqueta pedida sale en el selector aunque ya no la use ninguna anotación.
   const opcionesEtiqueta = filtro.etiqueta && !etiquetas.includes(filtro.etiqueta) ? [filtro.etiqueta, ...etiquetas] : etiquetas;
   return (
-    <form
-      method="get"
-      action={ancla ? `${accion}#${ancla}` : accion}
-      className="tabla-filtros filtro-diario"
-      role="search"
-      aria-label="Buscar en el diario"
+    <BarraFiltros
+      accion={ancla ? `${accion}#${ancla}` : accion}
+      etiqueta="Filtrar el diario"
+      ocultos={Object.entries(ocultos).flatMap(([k, v]) => (v === undefined ? [] : [[k, v] as const]))}
+      quitar={hayFiltro(filtro) ? `${accion}${quitar ? `?${quitar}` : ""}${ancla ? `#${ancla}` : ""}` : null}
+      className="filtro-diario"
       data-filtro-diario
     >
-      {Object.entries(ocultos).map(([k, v]) => (v === undefined ? null : <input key={k} type="hidden" name={k} value={v} />))}
       <Campo etiqueta="Texto">
         <input id={id("q")} type="search" name="q" defaultValue={filtro.texto} maxLength={100} placeholder="moho, primordios…" />
       </Campo>
@@ -77,7 +78,7 @@ export function FiltroDiarioFormulario({
       <Campo etiqueta="Hasta">
         <input id={id("hasta")} type="date" name="hasta" defaultValue={filtro.hasta} />
       </Campo>
-      <fieldset className="filtro-tipos">
+      <fieldset>
         <legend>Tipo</legend>
         {(Object.keys(TIPOS_ANOTACION) as TipoAnotacion[]).map((t) => (
           <label key={t} className="casilla">
@@ -90,15 +91,7 @@ export function FiltroDiarioFormulario({
           Solo con fotos
         </label>
       </fieldset>
-      <Boton type="submit" variante="secundario" tamano="pequeno">
-        Buscar
-      </Boton>
-      {hayFiltro(filtro) ? (
-        <Link href={`${accion}${quitar ? `?${quitar}` : ""}${ancla ? `#${ancla}` : ""}`} data-quitar-filtro>
-          Quitar los filtros
-        </Link>
-      ) : null}
-    </form>
+    </BarraFiltros>
   );
 }
 
@@ -111,5 +104,16 @@ export function EtiquetasAnotacion({ etiquetas, enlace }: { etiquetas: string[];
         <li key={e}>{enlace ? <Link href={enlace(e)}>{e}</Link> : e}</li>
       ))}
     </ul>
+  );
+}
+
+const TONO_ANOTACION: Record<TipoAnotacion, TonoChip> = { nota: "neutro", fase: "info", cosecha: "exito", incidencia: "peligro" };
+
+/** El tipo de una anotación del diario, como la gravedad de un evento: un `Chip` con su tono. */
+export function InsigniaAnotacion({ tipo }: { tipo: TipoAnotacion }) {
+  return (
+    <Chip tono={TONO_ANOTACION[tipo]} className="gravedad">
+      {TIPOS_ANOTACION[tipo]}
+    </Chip>
   );
 }

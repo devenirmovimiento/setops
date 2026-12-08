@@ -12,6 +12,7 @@ import { Ayuda, Seccion } from "./compartidos";
 import { Boton } from "./boton";
 import { Aviso, ListaAvisos } from "./aviso";
 import { Tarjeta } from "./tarjeta";
+import { formatoFecha } from "@/lib/fechas";
 
 /**
  * La tarea de un aviso vencido: «Crear tarea» si aún no la hay, o el enlace a la que ya está
@@ -37,7 +38,7 @@ export function TareaDelAviso({ estacionId, tipo, tareaId }: { estacionId: numbe
 }
 
 function fecha(ts_s: number, zona: string): string {
-  return new Intl.DateTimeFormat("es-ES", { timeZone: zona, dateStyle: "medium" }).format(new Date(ts_s * 1000));
+  return formatoFecha("fecha", zona).format(new Date(ts_s * 1000));
 }
 
 function Falta({ e }: { e: EstadoMantenimiento }) {

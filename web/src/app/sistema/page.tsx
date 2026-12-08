@@ -6,7 +6,7 @@ import { fechaHoraFormulario } from "@/lib/cultivos";
 import { informeActivado } from "@/lib/informes";
 import { leerRetencion } from "@/lib/mantenimiento-historico";
 import { DIAS_PAPELERA, contarPapelera } from "@/lib/papelera";
-import { SUBSECCIONES_SISTEMA } from "@/lib/secciones-web";
+import { SUBSECCIONES_SISTEMA, tituloSubseccion, TITULO_SISTEMA } from "@/lib/secciones-web";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { listarEstaciones } from "@/lib/estaciones";
 import { carpetaFirmware, firmwareDisponible } from "@/lib/firmware-disponible";
@@ -35,7 +35,7 @@ import { BotonEnlace } from "@/app/componentes/boton";
 // Cuenta estaciones y alertas en cada visita.
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = { title: "Sistema" };
+export const metadata: Metadata = { title: tituloSubseccion(TITULO_SISTEMA, SUBSECCIONES_SISTEMA, "sistema") };
 
 /** «12 h» desde `t_s` (segundos Unix) hasta ahora. */
 function haceDesdeAhora(t_s: number): string {
@@ -82,7 +82,7 @@ export default async function Sistema({
   return (
     <>
       <CabeceraSeccion
-        titulo="Sistema"
+        titulo={TITULO_SISTEMA}
         pestanas={SUBSECCIONES_SISTEMA}
         actual="sistema"
         etiqueta="Subsecciones de Sistema"

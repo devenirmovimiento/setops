@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { SUBSECCIONES_SISTEMA } from "@/lib/secciones-web";
+import { SUBSECCIONES_SISTEMA, TITULO_SISTEMA, tituloSubseccion } from "@/lib/secciones-web";
 import { CabeceraSeccion } from "@/app/componentes/cabecera-seccion";
 import Link from "@/app/componentes/enlace";
 import { cargarVista } from "@/lib/vista-activa";
@@ -15,7 +15,7 @@ const seccionDe = (id: string) => SECCIONES_CATALOGO.find((s) => s.id === id);
 
 export async function generateMetadata({ params }: { params: Promise<{ seccion: string }> }): Promise<Metadata> {
   const seccion = seccionDe((await params).seccion);
-  return { title: seccion ? `${seccion.titulo} · Catálogo de componentes` : "Catálogo de componentes" };
+  return { title: tituloSubseccion(TITULO_SISTEMA, SUBSECCIONES_SISTEMA, "componentes", seccion?.titulo) };
 }
 
 /**

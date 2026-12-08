@@ -26,6 +26,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { MOTIVOS_CIERRE_CORTOS, esMotivoCierre } from "./cierre-cultivo";
 import { db as dbCompartida } from "./db";
 import { instanteLocal, partesLocales } from "./zona-horaria";
+import { formatearFecha } from "./fechas";
 
 export type TipoActividad =
   | "alerta"
@@ -558,13 +559,7 @@ export function tituloDia(dia: string, ahora_s: number, zona: string): string {
   const diferencia = Math.round((hoyMediodia - mediodia) / 86_400);
   if (diferencia === 0) return "Hoy";
   if (diferencia === 1) return "Ayer";
-  return new Intl.DateTimeFormat("es-ES", {
-    timeZone: zona,
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    ...(anio !== hoy.anio ? { year: "numeric" } : {}),
-  }).format(new Date(mediodia * 1000));
+  return formatearFecha(mediodia, anio !== hoy.anio ? "diaLargoAnio" : "diaLargo", zona);
 }
 
 /** Agrupa las entradas (ya ordenadas) por día de la zona, conservando el orden. */

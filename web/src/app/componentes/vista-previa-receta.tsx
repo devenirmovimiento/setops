@@ -5,6 +5,7 @@
 
 import { etiquetaFase, type VistaPrevia } from "@/lib/grafo-receta";
 import { Chip } from "@/app/componentes/chip";
+import { formatoFecha } from "@/lib/fechas";
 
 const ESPERA: Record<NonNullable<VistaPrevia["pasos"][number]["espera"]>["tipo"], string> = {
   hito: "espera un hito",
@@ -14,7 +15,7 @@ const ESPERA: Record<NonNullable<VistaPrevia["pasos"][number]["espera"]>["tipo"]
 };
 
 export function VistaPreviaReceta({ previa, zona }: { previa: VistaPrevia; zona: string }) {
-  const fecha = new Intl.DateTimeFormat("es-ES", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: zona });
+  const fecha = formatoFecha("diaSemana", zona);
   if (previa.pasos.length === 0) return <p className="meta">La receta aún no tiene fases.</p>;
   return (
     <ol className="vista-previa-receta" data-vista-previa>

@@ -9,6 +9,7 @@ import type { PuntoSerie } from "./grafica";
 import type { PuntoHistorico, RangoHistorico } from "./historico";
 import { puntoRocio_c, vpd_kPa } from "./psicrometria";
 import { partesLocales } from "./zona-horaria";
+import { formatoFecha } from "./fechas";
 
 /** Cajas que se pueden ver a la vez: una serie por caja, cada una con su trazo y su marcador. */
 export const MAX_ESTACIONES = 6;
@@ -558,14 +559,7 @@ export function tablaSeries(series: PuntoSerie[][], visible: Ventana, cubo_s: nu
       c.n[i] += 1;
     }
   });
-  const formato = new Intl.DateTimeFormat("es-ES", {
-    timeZone: zona,
-    ...(periodo === "hora"
-      ? { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }
-      : periodo === "dia"
-        ? { day: "numeric", month: "short", year: "numeric" }
-        : { month: "long", year: "numeric" }),
-  });
+  const formato = formatoFecha(periodo === "hora" ? "cortaHora" : periodo === "dia" ? "fecha" : "mes", zona);
   const filas = [...celdas.entries()]
     .sort(([a], [b]) => a - b)
     .map(([clave, c]) => ({

@@ -6,7 +6,7 @@ import { listarEstaciones } from "@/lib/estaciones";
 import { CATEGORIAS_DEL_CULTIVO, consumosDeRecetas, listarInsumos } from "@/lib/inventario";
 import { faseDelCultivo, listarRecetas, resumenReceta } from "@/lib/recetas";
 import { enlaceAsistente } from "@/lib/secciones-cultivo";
-import { SUBSECCIONES_CULTIVOS } from "@/lib/secciones-web";
+import { SUBSECCIONES_CULTIVOS, tituloSubseccion, TITULO_CULTIVOS } from "@/lib/secciones-web";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { Ayuda, NoDisponible, Seccion, Vacio } from "../componentes/compartidos";
 import { CabeceraSeccion } from "../componentes/cabecera-seccion";
@@ -19,7 +19,7 @@ import { cargarVista } from "@/lib/vista-activa";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = { title: "Cultivos" };
+export const metadata: Metadata = { title: tituloSubseccion(TITULO_CULTIVOS, SUBSECCIONES_CULTIVOS, "cultivos") };
 
 /**
  * Cultivos en curso de todas las estaciones: la subsección del día a día de «Cultivos», con
@@ -68,7 +68,7 @@ export default async function Cultivos({
   return (
     <>
       <CabeceraSeccion
-        titulo="Cultivos"
+        titulo={TITULO_CULTIVOS}
         acciones={
           libres.length > 0 ? (
             <span className="botones-panel">

@@ -11,6 +11,24 @@ export interface Subseccion {
 }
 
 /**
+ * Títulos de una sección con pestañas, iguales en todas (Cultivos, Sistema, una estación, un
+ * cultivo): el `<h1>` es el de la sección y no cambia al cambiar de pestaña (la pestaña marcada
+ * dice dónde se está), y el `<title>` del navegador es «Pestaña · Sección», o solo «Sección» en
+ * la primera, la del día a día. Una página que no es una pestaña sino que cuelga de una (una
+ * sección del catálogo, los eventos o quitar una estación) lleva su propio `<h1>`, con la pestaña
+ * de la que sale marcada y sin migas, y pone delante del `<title>` su nombre con `dentro`.
+ */
+export function tituloSubseccion(seccion: string, lista: readonly Subseccion[], id: string, dentro?: string): string {
+  const i = lista.findIndex((p) => p.id === id);
+  const partes = [dentro, i > 0 ? lista[i].titulo : null, seccion].filter((p): p is string => !!p);
+  return partes.join(" · ");
+}
+
+/** El `<h1>` de Cultivos y de Sistema en todas sus pestañas. */
+export const TITULO_CULTIVOS = "Cultivos";
+export const TITULO_SISTEMA = "Sistema";
+
+/**
  * Cultivos: los en curso, todos (con los cerrados, la comparación y el CSV), el diario de
  * todos, el flujo de fases, las especies con sus recetas y las etiquetas. Flujo y «Especies y
  * recetas» conservan sus rutas de siempre (/flujo, /recetas), que se enlazan desde muchos

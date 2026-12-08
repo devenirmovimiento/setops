@@ -16,6 +16,7 @@ import { BloqueActividad } from "../../../componentes/actividad";
 import { Boton } from "../../../componentes/boton";
 import { Seccion, Vacio } from "../../../componentes/compartidos";
 import { Grafica, type ActuadorFranja } from "../../../componentes/grafica";
+import { SelectorSegmentado } from "../../../componentes/selector-segmentado";
 import type { ContextoPanel, Pintores } from "./contexto";
 
 const ACTUADORES_FRANJA = {
@@ -89,18 +90,16 @@ export function SeccionHistorico({ ctx }: { ctx: ContextoPanel }) {
       titulo="Histórico"
       acciones={
         profundo ? (
-          <nav className="rangos" aria-label="Periodo">
-            {(Object.keys(RANGOS_HISTORICO) as RangoHistorico[]).map((r) => (
-              <Link
-                key={r}
-                href={enlaceCon(ruta, { rango: r === "24h" ? undefined : r })}
-                aria-current={r === rango ? "page" : undefined}
-                scroll={false}
-              >
-                {RANGOS_HISTORICO[r].etiqueta}
-              </Link>
-            ))}
-          </nav>
+          <SelectorSegmentado
+            etiqueta="Periodo"
+            desplazar={false}
+            actual={rango}
+            opciones={(Object.keys(RANGOS_HISTORICO) as RangoHistorico[]).map((r) => ({
+              id: r,
+              texto: RANGOS_HISTORICO[r].etiqueta,
+              href: enlaceCon(ruta, { rango: r === "24h" ? undefined : r }),
+            }))}
+          />
         ) : null
       }
       ayudaAbajo

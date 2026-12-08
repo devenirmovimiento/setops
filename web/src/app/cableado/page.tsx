@@ -9,7 +9,7 @@ import { AVISO_PROPUESTA } from "@/lib/cableado/tabla";
 import { aplicarAccion, leerConfigurador, parametrosDe, type Parametros } from "@/lib/cableado/configurador";
 import { armadoDeEstacion } from "@/lib/cableado/estacion";
 import { buscarEstacion, listarEstaciones } from "@/lib/estaciones";
-import { SUBSECCIONES_SISTEMA } from "@/lib/secciones-web";
+import { SUBSECCIONES_SISTEMA, tituloSubseccion, TITULO_SISTEMA } from "@/lib/secciones-web";
 import { CabeceraSeccion } from "../componentes/cabecera-seccion";
 import { ResultadoArmado } from "./armado";
 import { FormularioConfigurador } from "./formulario";
@@ -17,8 +17,9 @@ import { Seccion } from "@/app/componentes/compartidos";
 import { cargarVista } from "@/lib/vista-activa";
 import { Boton } from "@/app/componentes/boton";
 import { Aviso, ListaAvisos } from "@/app/componentes/aviso";
+import { SelectorSegmentado } from "@/app/componentes/selector-segmentado";
 
-export const metadata: Metadata = { title: "Cableado" };
+export const metadata: Metadata = { title: tituloSubseccion(TITULO_SISTEMA, SUBSECCIONES_SISTEMA, "cableado") };
 
 /** Dónde se lee `docs/hardware.md`: la web no lleva dentro la documentación del repositorio. */
 const URL_HARDWARE = "https://github.com/devenirmovimiento/setops/blob/main/docs/hardware.md";
@@ -62,7 +63,7 @@ export default async function Cableado({ searchParams }: { searchParams: Promise
 
   return (
     <>
-      <CabeceraSeccion titulo="Cableado de una caja" pestanas={SUBSECCIONES_SISTEMA} actual="cableado" etiqueta="Subsecciones de Sistema" />
+      <CabeceraSeccion titulo={TITULO_SISTEMA} pestanas={SUBSECCIONES_SISTEMA} actual="cableado" etiqueta="Subsecciones de Sistema" />
 
       <Seccion id="intro" className="no-imprimir" titulo="Sobre el configurador" tituloSoloLector ayuda={<p className="ayuda-seccion" data-ayuda-seccion>
           Elige las piezas que tienes (qué enciende cada salida, con qué se conmuta y en qué GPIO) y sale la lista de
@@ -89,13 +90,7 @@ export default async function Cableado({ searchParams }: { searchParams: Promise
       </Seccion>
 
       <Seccion id="preajustes" className="cableado no-imprimir" aria-labelledby="titulo-preajustes" titulo="Partir de un preajuste" idTitulo="titulo-preajustes">
-        <nav className="rangos" aria-label="Preajustes">
-          {VARIANTES.map((v) => (
-            <Link key={v.id} href={hrefPreajuste(v.id)} aria-current={v.id === preajuste ? "page" : undefined}>
-              {v.nombre}
-            </Link>
-          ))}
-        </nav>
+        <SelectorSegmentado etiqueta="Preajustes" actual={preajuste} opciones={VARIANTES.map((v) => ({ id: v.id, texto: v.nombre, href: hrefPreajuste(v.id) }))} />
         {preajuste ? <p className="ayuda-seccion" data-ayuda-seccion>{datosVariante(preajuste).descripcion}</p> : null}
         {estaciones.length > 0 ? (
           <form method="get" action="/cableado" className="fila partir-de-estacion" data-partir-de-estacion>
