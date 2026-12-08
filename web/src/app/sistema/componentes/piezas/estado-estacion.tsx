@@ -76,8 +76,10 @@ export function CatalogoEstadoEstacion() {
         <>
           <code>TarjetaEstado</code> (<code>tarjeta-estado.tsx</code>): la tarjeta principal de la web, con las medidas
           frente a su consigna, las salidas con la frase de qué hacen y por qué y, en la vista a fondo, VPD, rocío y el
-          pie de diagnóstico. En la cabecera, <code>EstadoConexion</code> (<code>avisos.tsx</code>) y, si la caja está
-          apagada a propósito, <code>InsigniaFueraDeServicio</code> (<code>seccion-servicio.tsx</code>).
+          pie de diagnóstico. En la cabecera, <code>EstadoConexion</code> (<code>avisos.tsx</code>), cuyo punto late
+          mientras está conectada, y, si la caja está apagada a propósito, <code>InsigniaFueraDeServicio</code>{" "}
+          (<code>seccion-servicio.tsx</code>). Cada cifra es un <code>ValorVivo</code> (<code>valor-vivo.tsx</code>): cuando
+          cambia con el refresco en vivo, destella un momento con el color de su magnitud.
         </>
       }
     >
