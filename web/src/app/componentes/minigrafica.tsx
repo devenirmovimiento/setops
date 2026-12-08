@@ -14,13 +14,13 @@ function fmt(v: number, decimales: number): string {
   return v.toLocaleString("es-ES", { maximumFractionDigits: decimales, minimumFractionDigits: decimales });
 }
 
-/** «últimas 24 h: de 86 a 93 %», o `null` si la serie no tiene ningún valor. */
-export function textoMinigrafica(serie: PuntoSerie[], unidad: string, decimales: number): string | null {
+/** «últimas 24 h: de 86 a 93 %» (o del `periodo` que se diga), o `null` si la serie no tiene ningún valor. */
+export function textoMinigrafica(serie: PuntoSerie[], unidad: string, decimales: number, periodo = "últimas 24 h"): string | null {
   const valores = serie.flatMap((p) => (p.v === null ? [] : [p.v]));
   if (valores.length === 0) return null;
   const min = fmt(Math.min(...valores), decimales);
   const max = fmt(Math.max(...valores), decimales);
-  return min === max ? `últimas 24 h: ${min} ${unidad}` : `últimas 24 h: de ${min} a ${max} ${unidad}`;
+  return min === max ? `${periodo}: ${min} ${unidad}` : `${periodo}: de ${min} a ${max} ${unidad}`;
 }
 
 export function Minigrafica(props: {
