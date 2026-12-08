@@ -706,6 +706,34 @@
   }
 }
 
+/* «Probar las salidas»: cada salida es una ficha (`tabla-fichas`, arriba) con sus botones debajo,
+   a la vista y a todo el ancho, en vez de una tabla que se desplaza con los botones al final. */
+@media (max-width: 40rem) {
+  .tabla-prueba.tabla-fichas {
+    overflow: visible;
+  }
+
+  .tabla-prueba.tabla-fichas caption {
+    display: block;
+    text-align: left;
+    margin-bottom: var(--espacio-3);
+  }
+
+  .tabla-prueba.tabla-fichas tbody td.celda-probar {
+    display: block;
+    padding-top: var(--espacio-3);
+  }
+
+  .tabla-prueba.tabla-fichas .fila {
+    flex-wrap: wrap;
+  }
+
+  .tabla-prueba.tabla-fichas .fila button {
+    flex: 1 1 8rem;
+    min-height: 44px;
+  }
+}
+
 /* «Placa y composición»: las tablas de salidas y sensores van en fichas (`tabla-fichas`, arriba)
    en vez de desplazarse en horizontal, para que el estado y el motivo de cada salida se vean
    sin arrastrar la tabla. */

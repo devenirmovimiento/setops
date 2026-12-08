@@ -3,6 +3,8 @@
 
 .promocion {
   display: grid;
+  /* La columna no crece con lo que no parte (las órdenes de instalar): eso se desplaza dentro. */
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--espacio-7);
 }
 

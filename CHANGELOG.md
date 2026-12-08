@@ -14,6 +14,14 @@ publica: «Publicar una versión» en [README.md](README.md).
   por estancia, con sus cambios (migración 43), y la banda «Cajas» y su tabla se parten en
   tramos cuando pasa a mandar o deja de hacerlo. Las estancias de antes siguen diciendo que
   no se sabe.
+- **Nada desborda en horizontal en el móvil.** A 390 px la portada de promoción se pintaba a
+  801 px (el bloque de las órdenes para instalar no se desplazaba dentro), Mantenimiento de una
+  estación a 489 px (el desplegable «Descontar del inventario» ensanchaba la tarjeta) y el panel
+  a 396 px (la insignia «Manda en las consignas»); ahora caben, y la insignia baja de línea si no
+  hay sitio. En «Probar las salidas», en el móvil, cada salida es una ficha con «Encender 5 s» y
+  «Parpadear 3 veces» a la vista, en vez de una tabla con los botones fuera de la pantalla. Lo
+  comprueba `tests/e2e/desbordes.e2e.ts`, que recorre todas las páginas de la barra y sus
+  subsecciones a 390 px.
 - **Registro de una estación: arranques y alertas resueltas en tablas de datos.** Los
   arranques de la placa se ordenan por número, motivo o duración y se filtran por motivo; las
   alertas resueltas pasan de las 10 últimas a las 200 últimas, 10 por página, con búsqueda,
