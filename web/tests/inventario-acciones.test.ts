@@ -1,5 +1,6 @@
 // El inventario en la web: descontar lo que gasta un cultivo al darlo de alta, «Hecha y
-// apuntar la compra» de una tarea de compra, el repuesto del mantenimiento y cómo se ven
+// apuntar la compra» de una tarea de compra, «Comprado» desde la lista de la compra (también
+// en la acción rápida), el repuesto del mantenimiento y cómo se ven
 // /inventario y la tarea de compra.
 
 import type { DatabaseSync } from "node:sqlite";
@@ -11,6 +12,7 @@ import { propuestaDeGasto } from "@/app/componentes/formularios-inventario";
 import { abrirBaseDeDatos } from "@/lib/db";
 import { consumosDeRecetas, crearInsumo, existencias, listarMovimientos, registrarMovimiento, tareaDeCompra } from "@/lib/inventario";
 import { buscarTarea, tareasPendientes } from "@/lib/tareas";
+import { COOKIE_AVISO, leerAviso } from "@/lib/aviso-temporal";
 
 const compartida = vi.hoisted(() => ({ db: null as DatabaseSync | null, cookies: new Map<string, string>() }));
 vi.mock("@/lib/db", async (original) => ({
@@ -150,6 +152,67 @@ describe("tarea de compra", () => {
   });
 });
 
+describe("«Comprado» desde la lista de la compra", () => {
+  const aviso = () => leerAviso(compartida.cookies.get(COOKIE_AVISO));
+
+  it("apunta la entrada con lo pagado, pone al día el precio y, si vuelve a su mínimo, sale de la lista", async () => {
+    const paja = crearInsumo({ nombre: "Paja", categoria: "sustrato", unidad: "kg", minimo: 4, precio: 0.5 }, { existenciasIniciales: 1, zona: ZONA }, db);
+    const tareaId = tareaDeCompra(paja.id, db)!;
+    const { comprar } = await import("@/app/inventario/acciones");
+    await comprar(formulario({ id: String(paja.id), cantidad: "5", precio: "3,5" }));
+    expect(existencias(paja.id, db)).toBe(6);
+    const [entrada] = listarMovimientos({ insumoId: paja.id }, 1, db);
+    expect(entrada).toMatchObject({ tipo: "entrada", cantidad: 5, coste: 3.5, motivo: "Compra (desde la lista de la compra)" });
+    expect((db.prepare("SELECT precio FROM insumos WHERE id = ?").get(paja.id) as { precio: number }).precio).toBe(0.7);
+    expect(buscarTarea(tareaId, db)!.hecha_en).not.toBeNull();
+    expect(aviso()?.texto).toBe("Apuntada la compra de Paja: quedan 6 kg. Ya llega a su mínimo: sale de la lista.");
+    expect(aviso()?.error).toBeFalsy();
+  });
+
+  it("sin precio no lo toca; si no llega a su mínimo, sigue en la lista con su tarea", async () => {
+    const paja = crearInsumo({ nombre: "Paja", categoria: "sustrato", unidad: "kg", minimo: 4, precio: 0.5 }, { existenciasIniciales: 1, zona: ZONA }, db);
+    const tareaId = tareaDeCompra(paja.id, db)!;
+    const { comprar } = await import("@/app/inventario/acciones");
+    await comprar(formulario({ id: String(paja.id), cantidad: "1", precio: "" }));
+    expect(existencias(paja.id, db)).toBe(2);
+    expect(listarMovimientos({ insumoId: paja.id }, 1, db)[0].coste).toBeNull();
+    expect((db.prepare("SELECT precio FROM insumos WHERE id = ?").get(paja.id) as { precio: number }).precio).toBe(0.5);
+    expect(tareaDeCompra(paja.id, db)).toBe(tareaId);
+    expect(aviso()?.texto).toContain("Aún no llega a su mínimo: sigue en la lista.");
+  });
+
+  it("una cantidad o un precio que no valen no apuntan nada y lo dicen", async () => {
+    const paja = crearInsumo({ nombre: "Paja", categoria: "sustrato", unidad: "kg", minimo: 4 }, { existenciasIniciales: 1, zona: ZONA }, db);
+    const { comprar } = await import("@/app/inventario/acciones");
+    const malos: Record<string, string>[] = [{ cantidad: "" }, { cantidad: "0" }, { cantidad: "dos" }, { cantidad: "2", precio: "-1" }];
+    for (const campos of malos) {
+      await comprar(formulario({ id: String(paja.id), ...campos }));
+      expect(aviso()).toMatchObject({ error: true });
+      expect(aviso()?.texto).toMatch(/^No se apuntó la compra: /);
+    }
+    await comprar(formulario({ id: "999", cantidad: "1" }));
+    expect(aviso()?.texto).toBe("No se apuntó la compra: Ese insumo ya no existe.");
+    expect(existencias(paja.id, db)).toBe(1);
+  });
+
+  it("la acción rápida «Lista de la compra» la enseña marcable, con «Comprado»", async () => {
+    const paja = crearInsumo({ nombre: "Paja", categoria: "sustrato", unidad: "kg", minimo: 4 }, { existenciasIniciales: 1, zona: ZONA }, db);
+    const { default: Rapido } = await import("@/app/rapido/page");
+    const pagina = html(await Rapido({ searchParams: Promise.resolve({ accion: "compra" }) }));
+    expect(pagina).toContain('data-pantalla-rapida="compra"');
+    expect(pagina).toContain(`data-compra="${paja.id}"`);
+    expect(pagina).toMatch(new RegExp(`<input type="checkbox"[^>]*data-marcar-compra="${paja.id}"`));
+    expect(pagina).toContain(`data-comprado="${paja.id}"`);
+    expect(pagina).toMatch(/name="cantidad"[^>]*value="3"/);
+    // En el móvil no se enlaza la tarea: se apunta ahí mismo.
+    expect(pagina).not.toContain("/tareas#tarea-");
+    // Sin nada que comprar, lo dice.
+    registrarMovimiento(paja.id, { tipo: "entrada", cantidad: 5 }, ZONA, undefined, db);
+    const vacia = html(await Rapido({ searchParams: Promise.resolve({ accion: "compra" }) }));
+    expect(vacia).toContain("No falta nada.");
+  });
+});
+
 describe("acciones del inventario", () => {
   it("una salida sin bastante pide marcar que se apunte igualmente", async () => {
     const paja = crearInsumo({ nombre: "Paja", categoria: "sustrato", unidad: "kg" }, { existenciasIniciales: 1, zona: ZONA }, db);
@@ -200,6 +263,10 @@ describe("/inventario", () => {
     expect(pagina).toContain(`/tareas#tarea-${tareaDeCompra(paja.id, db)}`);
     expect(pagina).toMatch(/data-insumo="\d+" data-falta="si"/);
     expect(pagina).toContain("Copiar la lista");
+    // Marcable: una casilla por insumo y «Comprado» con lo que falta de partida.
+    expect(pagina).toMatch(new RegExp(`<input type="checkbox"[^>]*data-marcar-compra="${paja.id}"`));
+    expect(pagina).toContain(`data-comprado="${paja.id}"`);
+    expect(pagina).toMatch(/name="cantidad"[^>]*value="2,5"/);
     expect(pagina).toContain('href="/inventario/insumos.csv"');
   });
 

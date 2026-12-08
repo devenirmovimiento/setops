@@ -1009,6 +1009,7 @@ navegación inferior, que abre una hoja (`<dialog>`) con las acciones:
 | Foto | un cultivo | Abre la cámara directamente (`capture="environment"` en `CampoFotos`) y guarda la foto en una nota del diario (`anotarEnDiario`), reducida en el navegador como siempre |
 | Cosecha | un cultivo | Peso (teclado decimal) y oleada (teclado numérico; propone la última) (`anotarEnDiario`) |
 | Tarea hecha | — | Las vencidas y las de hoy, cada una con «Hecha» (`completar`, o `completarConMantenimiento` si sale de un aviso de mantenimiento) |
+| Lista de la compra | — | Lo que está bajo su mínimo, marcable «en el carro», con «Comprado» por insumo (`comprar`) y compartir o copiar la lista |
 | Pausar la caja | una caja | La pausa de mantenimiento de siempre (`SeccionPausa` y `pausarCaja`): 10, 20 o 30 min, alargar y reanudar |
 | Rellené el depósito | una caja | «Hecho hoy» del mantenimiento (`marcarMantenimiento`); debajo, el filtro, los discos y la limpieza. Solo se ofrece si alguna caja tiene apuntado lo que aguanta su depósito, y el botón grande solo en esas |
 
@@ -2038,8 +2039,17 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
     pendiente; si una entrada lo devuelve a su mínimo, la tarea pendiente se da por hecha.
     En la lista de tareas lleva **Hecha y apuntar la compra** con la cantidad comprada: la
     marca hecha y apunta la entrada (si aún no llega al mínimo, queda otra). Arriba de
-    `/inventario` está lo que falta, con lo que hay que comprar para volver al mínimo y su
-    precio; se copia como texto o se imprime (la hoja de impresión deja solo la lista).
+    `/inventario` (y en la acción rápida «Lista de la compra») está lo que falta, con lo que
+    hay que comprar para volver al mínimo y su precio, como **lista marcable** pensada para el
+    móvil (`componentes/lista-compra.tsx`): una casilla grande por insumo para marcarlo «en el
+    carro» mientras se compra (se recuerda en el dispositivo, `localStorage`
+    `setops_lista_compra`, y no en la base), y **Comprado**, que pide cuánto (de partida, lo
+    que falta) y lo pagado en total (opcional) y apunta la entrada con ese coste
+    (`apuntarCompra`); si se escribe lo pagado, el precio del insumo pasa a ser el de esa
+    compra. Si vuelve a su mínimo sale de la lista y su tarea se da por hecha; si no, sigue.
+    La lista se **comparte** (la hoja de compartir del móvil, donde la hay) o se copia como
+    texto, con lo ya marcado como «(en el carro)», o se imprime (la hoja de impresión deja
+    solo la lista). «Comprado» pide sesión y en la demo se rechaza, como toda acción.
     Retirar un insumo que ya no se usa lo saca de la lista y manda su tarea a la papelera; se
     conserva con sus movimientos y se puede volver a usar.
   - **Gasto al cultivar**: el alta de un cultivo lleva «Insumos que gasta» (los de
@@ -2051,7 +2061,8 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
     hay bastante, pide marcar que se descuente igualmente. En el mantenimiento, «Hecho hoy»
     del filtro y de los discos ofrece **descontar un repuesto** (uno, de los insumos de esa
     categoría); si no queda ninguno lo dice y no lo deja en negativo.
-  - **Coste por cultivo**: cada salida guarda su coste al precio de ese momento. El resumen
+  - **Coste por cultivo**: cada salida guarda su coste al precio de ese momento (y cada
+    entrada apuntada con «Comprado», lo que se pagó; no cuenta en el coste de los cultivos). El resumen
     del cultivo dice lo que gastó y lo que costó y, con el precio del kWh puesto en
     `/sistema`, le suma la energía estimada que le toca.
   - Exportación en `GET /inventario/insumos.csv` y `GET /inventario/movimientos.csv`
@@ -3642,7 +3653,7 @@ vuelve a crear; las demás estaciones no se tocan. Mejor usarla con una base apa
 | `src/lib/aviso-temporal.ts`, `src/lib/aviso-servidor.ts` | El aviso temporal que deja una acción («Tarea borrada. Deshacer»): su cookie y cómo ponerlo |
 | `src/lib/exportar.ts`, `src/app/estaciones/[id]/exportar.csv/` | Exportación del histórico a CSV |
 | `src/lib/exportar-cultivos.ts`, `src/app/cultivos/cultivos.csv/`, `src/app/cultivos/anotaciones.csv/` | Exportación de los cultivos y su diario a CSV |
-| `src/lib/inventario.ts`, `src/lib/inventario-formato.ts`, `src/app/inventario/`, `src/app/componentes/formularios-inventario.tsx` | Inventario de insumos: existencias por movimientos, tarea de compra, gasto de los cultivos y del mantenimiento, coste por cultivo (`inventario-formato.ts`, sin base de datos: lo usa también el navegador) |
+| `src/lib/inventario.ts`, `src/lib/inventario-formato.ts`, `src/lib/lista-compra.ts`, `src/app/inventario/`, `src/app/componentes/formularios-inventario.tsx`, `lista-compra.tsx` | Inventario de insumos: existencias por movimientos, tarea de compra, lista de la compra marcable con «Comprado», gasto de los cultivos y del mantenimiento, coste por cultivo (`inventario-formato.ts` y `lista-compra.ts`, sin base de datos: los usa también el navegador) |
 | `src/lib/equipo.ts` | El equipo de las cajas en el inventario (migración 40): lo que monta cada estación (`equipo_montado`), sus filas de categoría `equipo` y su «en uso» |
 | `src/lib/vistas.ts`, `src/lib/vistas-claves.ts`, `src/lib/vistas-estado.ts`, `src/lib/vista-activa.ts`, `src/app/acciones-vistas.ts`, `src/app/vistas/usar/`, `src/app/sistema/vistas/`, `src/app/componentes/controles-vista.tsx`, `src/app/componentes/selector-vista.tsx` | Vistas (migración 41): las vistas y lo que oculta cada una, sus claves por patrón de página, la vista de la petición, sus acciones, el cambio de vista por GET, «Gestionar vistas», las casillas de «Editar vista» y el desplegable de la barra |
 | `src/lib/exportar-inventario.ts`, `src/app/inventario/insumos.csv/`, `src/app/inventario/movimientos.csv/` | Exportación del inventario a CSV |

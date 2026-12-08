@@ -17,12 +17,14 @@ import {
 } from "@/lib/acciones-rapidas";
 import { ahoraSegundos, listarCultivos, ultimaOleada } from "@/lib/cultivos";
 import { listarEstaciones, tieneCapacidad } from "@/lib/estaciones";
+import { articuloCompra, listaDeCompra } from "@/lib/inventario";
 import { duracionDeposito } from "@/lib/mantenimiento";
 import { recolector } from "@/lib/recolector";
 import { tareasQueTocan, textoVence, urgencia } from "@/lib/tareas";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { AnotarRapido, MantenimientoRapido, RecordarEleccion, TareasRapidas } from "../componentes/acciones-rapidas";
 import { NoDisponible, Vacio } from "../componentes/compartidos";
+import { ListaCompra } from "../componentes/lista-compra";
 import { rutaSeccion } from "@/lib/secciones-estacion";
 import { enlaceCon } from "@/lib/vista";
 import { SeccionPausa } from "../componentes/seccion-pausa";
@@ -68,9 +70,10 @@ function Elegir({ accion, sobre, opciones }: { accion: IdAccionRapida; sobre: "c
 
 /**
  * Acciones rápidas para el móvil, delante de las cajas: anotar, hacer una foto, apuntar una
- * cosecha, marcar una tarea, pausar la caja y apuntar el depósito. Sin `?accion=` es la lista
- * (lo mismo que la hoja del botón fijo, y lo que abre ese botón sin JavaScript); con ella, esa
- * acción en una sola pantalla, preguntando antes sobre qué cultivo o caja si hay más de uno.
+ * cosecha, marcar una tarea, la lista de la compra, pausar la caja y apuntar el depósito. Sin
+ * `?accion=` es la lista (lo mismo que la hoja del botón fijo, y lo que abre ese botón sin
+ * JavaScript); con ella, esa acción en una sola pantalla, preguntando antes sobre qué cultivo
+ * o caja si hay más de uno.
  */
 export default async function Rapido({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const p = await searchParams;
@@ -221,6 +224,19 @@ export default async function Rapido({ searchParams }: { searchParams: Promise<R
         );
       }
     }
+  } else if (accion.id === "compra") {
+    const compra = listaDeCompra();
+    cuerpo =
+      compra.length === 0 ? (
+        <Vacio accion={<BotonEnlace href="/inventario">Ver el inventario</BotonEnlace>}>No falta nada.</Vacio>
+      ) : (
+        <>
+          <ListaCompra articulos={compra.map(articuloCompra)} conTareas={false} />
+          <p className="meta">
+            <Link href="/inventario#compra">La lista en el inventario</Link>
+          </p>
+        </>
+      );
   } else {
     const zona = zonaHoraria();
     const ahora_s = ahoraSegundos();

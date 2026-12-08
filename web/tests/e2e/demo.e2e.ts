@@ -165,6 +165,7 @@ describe("modo demo", () => {
       "/cableado",
       "/pared",
       "/rapido",
+      "/rapido?accion=compra",
       "/buscar?q=girgola",
     ];
     const antes = recuento();
@@ -233,6 +234,25 @@ describe("modo demo", () => {
       expect(cuerpo).toMatch(/demo|demostración/);
     }
     for (const metodo of ["PUT", "DELETE", "PATCH"]) expect((await e.pedir("/tareas", { method: metodo })).status, metodo).toBe(403);
+    expect(recuento()).toEqual(antes);
+  });
+
+  it("«Comprado» en la lista de la compra se ve pero no apunta nada: su POST da 403", async () => {
+    const pagina = await html("/rapido?accion=compra");
+    const insumo = /data-comprado="(\d+)"/.exec(pagina)?.[1];
+    expect(insumo, "un insumo bajo mínimos en la demo").toBeTruthy();
+    expect(pagina).toContain(`data-marcar-compra="${insumo}"`);
+    const formulario = /<form[^>]*data-formulario="comprado"[\s\S]*?<\/form>/.exec(pagina)?.[0] ?? "";
+    const accion = /name="\$ACTION_ID_([0-9a-f]+)"/.exec(formulario)?.[1];
+    expect(accion, "id de la acción «Comprado»").toBeTruthy();
+    const antes = recuento();
+    const datos = new FormData();
+    datos.set(`$ACTION_ID_${accion}`, "");
+    datos.set("id", insumo!);
+    datos.set("cantidad", "1");
+    datos.set("precio", "2");
+    const r = await e.pedir("/rapido?accion=compra", { method: "POST", body: datos, headers: { "next-action": accion!, accept: "text/x-component" } });
+    expect(r.status).toBe(403);
     expect(recuento()).toEqual(antes);
   });
 

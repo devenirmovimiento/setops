@@ -24,6 +24,11 @@ publica: «Publicar una versión» en [README.md](README.md).
   manifiesto toman los colores nuevos. Se retiran las tres maquetas de
   `/sistema/componentes/direcciones` y sus letras; `docs/interfaz/direcciones/` queda como
   registro de la decisión.
+- **Lista de la compra marcable en el móvil.** En Inventario y en la acción rápida nueva
+  «Lista de la compra», cada insumo bajo su mínimo lleva lo que falta, una casilla grande para
+  marcarlo «en el carro» (se recuerda en el dispositivo) y «Comprado», que pide cuánto y lo
+  pagado y apunta la entrada (con lo pagado, pone al día su precio). La lista se comparte con
+  la hoja del móvil o se copia como texto.
 - (web) **Lo de pantallas estrechas, con cada pieza, y según el hueco que tiene.** `movil.css`
   desaparece: cada regla de pantallas estrechas vive en la hoja de su componente. Lo que se
   adapta a su hueco (tablas en fichas, la línea de vida, el flujo de fases, las tareas, la

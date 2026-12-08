@@ -67,7 +67,7 @@ const pagina = async (p: Record<string, string> = {}) => pintar(await Rapido({ s
 
 describe("acciones rápidas: lógica", () => {
   it("hay seis acciones; «Rellené el depósito» solo si alguna caja tiene apuntado su depósito", () => {
-    expect(ACCIONES_RAPIDAS.map((a) => a.id)).toEqual(["anotar", "foto", "cosecha", "tarea", "pausa", "deposito"]);
+    expect(ACCIONES_RAPIDAS.map((a) => a.id)).toEqual(["anotar", "foto", "cosecha", "tarea", "compra", "pausa", "deposito"]);
     expect(accionesDisponibles(false).map((a) => a.id)).not.toContain("deposito");
     expect(accionesDisponibles(true).map((a) => a.id)).toContain("deposito");
     expect(mantenimientosRapidos(true)[0]).toEqual({ tipo: "deposito", texto: "Rellené el depósito" });
@@ -129,7 +129,7 @@ describe("botón de acción y navegación de abajo", () => {
     const html = pintar(createElement(BotonAccionRapida, { hayDeposito: false }));
     expect(html).toMatch(/<a href="\/rapido\?cultivo=5"[^>]*data-boton-accion/);
     expect(html).toMatch(/<dialog [^>]*aria-labelledby="titulo-hoja-acciones"/);
-    for (const a of ["anotar", "foto", "cosecha", "tarea", "pausa"]) {
+    for (const a of ["anotar", "foto", "cosecha", "tarea", "compra", "pausa"]) {
       expect(html).toContain(`href="/rapido?accion=${a}&amp;cultivo=5"`);
     }
     expect(html).not.toContain('data-accion="deposito"');
@@ -168,7 +168,7 @@ describe("página /rapido", () => {
   it("sin acción, la lista de acciones (lo que abre el botón sin JavaScript), con el contexto en los enlaces", async () => {
     const html = await pagina({ cultivo: String(bloqueA.id) });
     expect(html).toContain("<h1>Acciones rápidas</h1>");
-    expect([...html.matchAll(/data-accion="([^"]+)"/g)].map((m) => m[1])).toEqual(["anotar", "foto", "cosecha", "tarea", "pausa"]);
+    expect([...html.matchAll(/data-accion="([^"]+)"/g)].map((m) => m[1])).toEqual(["anotar", "foto", "cosecha", "tarea", "compra", "pausa"]);
     expect(html).toContain(`href="/rapido?accion=cosecha&amp;cultivo=${bloqueA.id}"`);
     guardarDuracionDeposito(caja1.id, 40);
     expect(await pagina()).toContain('data-accion="deposito"');

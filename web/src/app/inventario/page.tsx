@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "@/app/componentes/enlace";
 import {
   CATEGORIAS_INSUMO,
+  articuloCompra,
   INSUMOS_SUGERIDOS,
   listaDeCompra,
   listarInsumos,
@@ -10,7 +11,6 @@ import {
   sugeridosQueFaltan,
   textoCantidad,
   textoCoste,
-  textoListaCompra,
   type CategoriaInsumo,
   type InsumoConExistencias,
 } from "@/lib/inventario";
@@ -20,7 +20,8 @@ import { parametrosDeTabla } from "@/lib/tabla";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { CabeceraSeccion } from "../componentes/cabecera-seccion";
 import { Ayuda, Seccion, Vacio } from "../componentes/compartidos";
-import { BotonCopiarLista, BotonImprimir, FormularioInsumo, FormularioMovimiento, FormularioSugeridos } from "../componentes/formularios-inventario";
+import { BotonImprimir, FormularioInsumo, FormularioMovimiento, FormularioSugeridos } from "../componentes/formularios-inventario";
+import { ListaCompra } from "../componentes/lista-compra";
 import { TablaDatos, type ColumnaTabla } from "../componentes/tabla";
 import { retirar } from "./acciones";
 import { Existencias, PREFIJO_MOVIMIENTOS, TablaMovimientos } from "./piezas";
@@ -34,8 +35,8 @@ export const metadata: Metadata = { title: "Inventario" };
 const MAXIMO_MOVIMIENTOS = 1000;
 
 /**
- * Inventario de insumos: arriba lo que falta (la lista de la compra, que se copia o se
- * imprime), al lado apuntar un movimiento; debajo los insumos con sus existencias, el equipo
+ * Inventario de insumos: arriba lo que falta (la lista de la compra, que se marca en la tienda,
+ * se apunta como comprada y se comparte, se copia o se imprime), al lado apuntar un movimiento; debajo los insumos con sus existencias, el equipo
  * de las cajas (lo que monta cada una, con sus repuestos), los últimos movimientos, el alta
  * (o la lista sugerida para empezar) y los retirados.
  */
@@ -166,44 +167,16 @@ export default async function Inventario({
           titulo={`Lista de la compra (${compra.length})`}
           className="inventario-compra pila hueco-4"
           data-lista-compra={compra.length}
-          acciones={
-            compra.length > 0 ? (
-              <div className="fila acciones-compra">
-                <BotonCopiarLista texto={textoListaCompra(compra)} />
-                <BotonImprimir />
-              </div>
-            ) : undefined
-          }
+          acciones={compra.length > 0 ? <BotonImprimir /> : undefined}
           ayuda={
             <Ayuda>
-              Lo que está por debajo de su mínimo, con lo que falta para volver a él. Cada uno tiene su tarea de compra en{" "}
-              <Link href="/tareas?tipo=compra">Tareas</Link>: al hacerla se apunta lo comprado.
+              Lo que está por debajo de su mínimo, con lo que falta para volver a él. En la tienda, marca lo que metes en el
+              carro; «Comprado» apunta la entrada (y, si lo escribes, lo que pagaste). Cada uno tiene también su tarea de
+              compra en <Link href="/tareas?tipo=compra">Tareas</Link>, que se da por hecha al volver a su mínimo.
             </Ayuda>
           }
         >
-          {compra.length === 0 ? (
-            <Vacio>No falta nada.</Vacio>
-          ) : (
-            <ul className="lista-compra">
-              {compra.map(({ insumo, cantidad }) => (
-                <li key={insumo.id} data-compra={insumo.id}>
-                  <strong>{insumo.nombre}</strong>: {textoCantidad(cantidad, insumo.unidad)}
-                  <span className="meta">
-                    {" "}
-                    · quedan {textoCantidad(insumo.existencias, insumo.unidad)}
-                    {insumo.precio !== null ? ` · unos ${textoCoste(insumo.precio * cantidad)}` : ""}
-                    {insumo.notas ? ` · ${insumo.notas}` : ""}
-                    {insumo.tarea_id !== null ? (
-                      <>
-                        {" · "}
-                        <Link href={`/tareas#tarea-${insumo.tarea_id}`}>su tarea</Link>
-                      </>
-                    ) : null}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
+          {compra.length === 0 ? <Vacio>No falta nada.</Vacio> : <ListaCompra articulos={compra.map(articuloCompra)} />}
         </Seccion>
 
         {todos.length > 0 ? (
