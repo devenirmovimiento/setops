@@ -1,4 +1,5 @@
 import { Minigrafica } from "@/app/componentes/minigrafica";
+import { GrupoMedidas, Medida } from "@/app/componentes/medida";
 import { AHORA_S, DIA_S, PUNTOS } from "../datos";
 import { Pieza } from "../pieza";
 
@@ -13,21 +14,23 @@ export function CatalogoMinigrafica() {
         </>
       }
     >
-      <dl className="medidas">
+      <GrupoMedidas tamano="compacta">
         {(
           [
-            ["Humedad", "humedad_pct", "%", 0, 4, "hr", "91,2"],
-            ["CO₂", "co2_ppm", "ppm", 0, 200, "co2", "720"],
-            ["Temperatura", "temperatura_c", "°C", 1, 2, "temp", "19,6"],
+            ["humedad", "Humedad", "humedad_pct", "%", 0, 4, "hr", 91.2],
+            ["co2", "CO₂", "co2_ppm", "ppm", 0, 200, "co2", 720],
+            ["temperatura", "Temperatura", "temperatura_c", "°C", 1, 2, "temp", 19.6],
           ] as const
-        ).map(([titulo, campo, unidad, decimales, minimoRango, tono, valor]) => (
-          <div key={campo}>
-            <dt>{titulo}</dt>
-            <dd>
-              {valor}
-              <small> {unidad}</small>
-            </dd>
-            <dd className="mini">
+        ).map(([magnitud, titulo, campo, unidad, decimales, minimoRango, tono, valor]) => (
+          <Medida
+            key={campo}
+            magnitud={magnitud}
+            titulo={titulo}
+            valor={valor}
+            unidad={unidad}
+            decimales={magnitud === "co2" ? 0 : 1}
+            tamano="compacta"
+            minigrafica={
               <Minigrafica
                 serie={PUNTOS.map((p) => ({ t: p.t, v: p[campo] }))}
                 desde_s={AHORA_S - DIA_S}
@@ -37,10 +40,10 @@ export function CatalogoMinigrafica() {
                 minimoRango={minimoRango}
                 tono={tono}
               />
-            </dd>
-          </div>
+            }
+          />
         ))}
-      </dl>
+      </GrupoMedidas>
       <p className="meta">
         Tonos: <code>hr</code>, <code>co2</code> y <code>temp</code>.
       </p>

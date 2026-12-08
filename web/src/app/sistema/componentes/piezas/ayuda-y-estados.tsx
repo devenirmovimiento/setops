@@ -1,4 +1,5 @@
 import { Ayuda, DetallesTecnicos, Explicacion, NoDisponible, EstadoVacio } from "@/app/componentes/compartidos";
+import { GrupoMedidas, Medida } from "@/app/componentes/medida";
 import { AyudaTermino } from "@/app/componentes/ayuda-termino";
 import { Ejemplo, Pieza } from "../pieza";
 import { BotonEnlace } from "@/app/componentes/boton";
@@ -65,17 +66,21 @@ export function CatalogoAyudaYEstados() {
           </div>
         </Ejemplo>
         <Ejemplo nombre={<code>AyudaTermino</code>}>
-          <dl className="medidas secundarias">
-            <div>
-              <dt>
-                VPD
-                <AyudaTermino clave="vpd" />
-              </dt>
-              <dd>
-                0,42<small> kPa</small>
-              </dd>
-            </div>
-          </dl>
+          <GrupoMedidas columnas={2} tamano="compacta" className="secundarias">
+            <Medida
+              magnitud="vpd"
+              titulo={
+                <>
+                  VPD
+                  <AyudaTermino clave="vpd" />
+                </>
+              }
+              valor={0.42}
+              unidad="kPa"
+              decimales={2}
+              tamano="compacta"
+            />
+          </GrupoMedidas>
         </Ejemplo>
         <Ejemplo nombre={<code>Explicacion resumen=&quot;Cómo leerla&quot;</code>}>
           <p>Cosecha de cada oleada, en gramos.</p>

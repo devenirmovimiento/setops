@@ -1,24 +1,25 @@
 import type { Metadata } from "next";
 import { alertasActivas } from "@/lib/alertas";
-import { nombreSalida, depositoSinAgua, fueraDeServicio, type Consignas, type EstadoEstacion } from "@/lib/api-estacion/tipos";
+import { depositoSinAgua, fueraDeServicio, type Consignas, type EstadoEstacion } from "@/lib/api-estacion/tipos";
 import { cultivosEnCurso, diasTranscurridos, type CultivoConTotales } from "@/lib/cultivos";
 import { listarEstaciones, type Estacion } from "@/lib/estaciones";
 import { progresoFase, proximosPasos } from "@/lib/panel-cultivos";
 import {
-  FORMA_FRENTE,
-  cifra,
   elegirCajas,
   leerParametrosPared,
   urgenciasPared,
   type UrgenciaPared,
 } from "@/lib/pared";
-import { frenteConsigna, objetivoMedida, type Magnitud } from "@/lib/portada";
+import { contextoDe } from "@/lib/explicacion";
+import type { Magnitud } from "@/lib/portada";
 import { listarProgramaciones } from "@/lib/programaciones";
 import { lineaDeTiempo, recetaPorNombre } from "@/lib/recetas";
 import { recolector, type Conexion } from "@/lib/recolector";
 import { inicioDelDia, tareasPendientes } from "@/lib/tareas";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { AutoRefresco } from "../componentes/auto-refresco";
+import { EstadoActuador } from "../componentes/estado-actuador";
+import { GrupoMedidas, Medida } from "../componentes/medida";
 import { ParedCliente } from "./pared-cliente";
 import { Tarjeta } from "@/app/componentes/tarjeta";
 import { Aviso } from "@/app/componentes/aviso";
@@ -31,7 +32,7 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = { title: "Vista de pared" };
 
-/** Las tres medidas grandes de cada caja. */
+/** Las tres medidas grandes de cada caja: en la pared, la HR sin decimales. */
 const MEDIDAS: { magnitud: Magnitud; titulo: string; campo: "humedad_pct" | "co2_ppm" | "temperatura_c"; unidad: string; decimales: number }[] = [
   { magnitud: "humedad", titulo: "Humedad", campo: "humedad_pct", unidad: "%", decimales: 0 },
   { magnitud: "co2", titulo: "CO₂", campo: "co2_ppm", unidad: "ppm", decimales: 0 },
@@ -57,47 +58,47 @@ interface DatosCaja {
   cultivos: CultivoConTotales[];
 }
 
-/** Las tres medidas en cifras grandes, cada una con su estado frente a la consigna en palabra y forma. */
+/**
+ * Las tres medidas en tamaño `enorme` (`Medida`), cada una con su estado frente a la
+ * consigna en palabra y forma y su indicador de franja. Fuera de servicio no se comparan.
+ */
 function Medidas({ estado, consignas }: { estado: EstadoEstacion; consignas: Consignas | null }) {
   const fuera = fueraDeServicio(estado);
-  const frente = fuera ? null : consignas;
   return (
-    <dl className="pared-medidas">
-      {MEDIDAS.map((m) => {
-        const v = estado.control[m.campo];
-        const f = frenteConsigna(m.magnitud, v, frente);
-        const objetivo = objetivoMedida(m.magnitud, frente);
-        return (
-          <div key={m.magnitud} data-medida={m.magnitud} data-frente={f ?? undefined}>
-            <dt>{m.titulo}</dt>
-            <dd className="pared-cifra">
-              {cifra(v, m.decimales)}
-              <span className="pared-unidad"> {m.unidad}</span>
-            </dd>
-            {f ? (
-              <dd className={f === "en consigna" ? "pared-frente" : "pared-frente fuera"}>
-                <span aria-hidden="true">{FORMA_FRENTE[f]}</span> {f}
-              </dd>
-            ) : (
-              <dd className="pared-frente sin-consigna">{fuera ? "sin consigna: fuera de servicio" : v === null ? "sin lectura" : "consignas sin leer"}</dd>
-            )}
-            {f && objetivo ? <dd className="pared-objetivo">{objetivo}</dd> : null}
-          </div>
-        );
-      })}
-    </dl>
+    <GrupoMedidas columnas={1} tamano="enorme">
+      {MEDIDAS.map((m) => (
+        <Medida
+          key={m.magnitud}
+          magnitud={m.magnitud}
+          titulo={m.titulo}
+          valor={estado.control[m.campo]}
+          unidad={m.unidad}
+          decimales={m.decimales}
+          consignas={fuera ? null : consignas}
+          tamano="enorme"
+          nota={fuera ? "sin consigna: fuera de servicio" : "consignas sin leer"}
+        />
+      ))}
+    </GrupoMedidas>
   );
 }
 
-/** Las salidas encendidas ahora, por su nombre. */
-function Salidas({ estado }: { estado: EstadoEstacion }) {
-  const encendidas = Object.entries(estado.actuadores)
-    .filter(([, a]) => a.instalado && a.encendido)
-    .map(([id, a]) => `${nombreSalida(id)}${a.potencia_pct !== undefined ? ` al ${a.potencia_pct} %` : ""}`);
+/** Las salidas instaladas, cada una en su punto compacto: icono, forma del estado y nombre. */
+function Salidas({ estado, consignas }: { estado: EstadoEstacion; consignas: Consignas | null }) {
+  const contexto = contextoDe(estado, consignas);
+  const instaladas = Object.entries(estado.actuadores).filter(([, a]) => a.instalado);
+  const encendidas = instaladas.filter(([, a]) => a.encendido).length;
   return (
-    <p className="pared-salidas" data-salidas={encendidas.length}>
-      <span className="pared-etiqueta">Encendido:</span> {encendidas.length > 0 ? encendidas.join(", ") : "nada"}
-    </p>
+    <div className="pared-salidas" data-salidas={encendidas}>
+      <h3 className="solo-lector">Salidas</h3>
+      <ul className="lista-limpia fila hueco-5">
+        {instaladas.map(([id, a]) => (
+          <li key={id}>
+            <EstadoActuador id={id} actuador={a} contexto={contexto} forma="punto" />
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 
@@ -159,7 +160,7 @@ function ColumnaCaja({ caja, ahora_s, zona }: { caja: DatosCaja; ahora_s: number
       {conDatos ? (
         <>
           <Medidas estado={estado} consignas={caja.consignas} />
-          <Salidas estado={estado} />
+          <Salidas estado={estado} consignas={caja.consignas} />
         </>
       ) : (
         <p className="pared-sin-datos" data-sin-datos>

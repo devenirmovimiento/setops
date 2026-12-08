@@ -174,15 +174,18 @@ describe("tarjeta de la portada", () => {
     expect(html).toContain('data-estacion="caja1"');
     const minis = html.match(/data-minigrafica="(hr|co2|temp)"/g) ?? [];
     expect(minis).toEqual(['data-minigrafica="hr"', 'data-minigrafica="co2"', 'data-minigrafica="temp"']);
-    expect(html.match(/<svg[^>]*aria-hidden="true"/g)).toHaveLength(3);
+    expect(html.match(/<svg[^>]*aria-hidden="true"/g)?.filter((s) => !s.includes("icono-salida"))).toHaveLength(3);
     expect(html).toMatch(/<path d="M[^"]+"/);
     expect(html).toContain('>últimas 24 h: de 86 a 93 %</span>');
     expect(html).toContain('>últimas 24 h: de 800 a 859 ppm</span>');
     expect(html).toContain('>últimas 24 h: 21,5 °C</span>');
     // HR 85 % con 90 ± 3: por debajo; CO₂ 1200 con máximo 1000: por encima; 22 °C: en consigna.
-    expect(html).toMatch(/<dd[^>]*data-frente-consigna[^>]*>por debajo<\/dd>/);
-    expect(html).toMatch(/<dd[^>]*data-frente-consigna[^>]*>por encima<\/dd>/);
-    expect(html).toMatch(/<dd[^>]*data-frente-consigna[^>]*>en consigna<\/dd>/);
+    // En palabra y con su forma, oculta al lector (▼ ▲ ●).
+    expect(html).toMatch(/<dd[^>]*data-frente-consigna[^>]*><span[^>]*aria-hidden="true">▼<\/span> por debajo<\/dd>/);
+    expect(html).toMatch(/<dd[^>]*data-frente-consigna[^>]*><span[^>]*aria-hidden="true">▲<\/span> por encima<\/dd>/);
+    expect(html).toMatch(/<dd[^>]*data-frente-consigna[^>]*><span[^>]*aria-hidden="true">●<\/span> en consigna<\/dd>/);
+    // Y el indicador de franja, una imagen con su texto.
+    expect(html).toContain('role="img" aria-label="Humedad: 85,0 %, por debajo (franja de 87 a 93 %, objetivo 90 %)"');
     // Y junto a cada una, su objetivo.
     expect(html).toMatch(/<dd[^>]*data-objetivo-medida[^>]*>objetivo 90 ± 3 %<\/dd>/);
     expect(html).toMatch(/<dd[^>]*data-objetivo-medida[^>]*>máx\. 1000 ppm<\/dd>/);
@@ -203,7 +206,7 @@ describe("tarjeta de la portada", () => {
   it("sin histórico (vacío o sin valores) no dibuja minigráfica ni falla", () => {
     const vacio = tarjeta({ historico: [] });
     expect(vacio).not.toContain("data-minigrafica");
-    expect(vacio).not.toContain("<svg");
+    expect(/<dl[^>]*data-medidas[\s\S]*?<\/dl>/.exec(vacio)?.[0]).not.toContain("<svg");
     expect(vacio).toContain("data-frente-consigna");
 
     const nulos = historico24h().map((p) => ({ ...p, humedad_pct: null, co2_ppm: null, temperatura_c: null }));

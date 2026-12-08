@@ -1,6 +1,14 @@
 import { Ejemplo, Pieza } from "../pieza";
 import { Chip } from "@/app/componentes/chip";
 import { CabeceraTarjeta, Tarjeta } from "@/app/componentes/tarjeta";
+import { EstadoActuador } from "@/app/componentes/estado-actuador";
+import { MedidasPrincipales } from "@/app/componentes/tarjeta-estado";
+import type { EstadoEstacion } from "@/lib/api-estacion/tipos";
+import { contextoDe } from "@/lib/explicacion";
+import { CONSIGNAS, ESTADO } from "./estado-estacion";
+
+/** El último estado conocido de una caja que ya no responde. */
+const CADUCADO: EstadoEstacion = { ...ESTADO, control: { humedad_pct: 88, co2_ppm: 640, temperatura_c: 18.9 } };
 
 export function CatalogoTarjetas() {
   return (
@@ -31,40 +39,10 @@ export function CatalogoTarjetas() {
           }
         >
           <p className="meta">192.168.1.40 · firmware 1.9.0</p>
-          <dl className="medidas">
-            <div>
-              <dt>Humedad</dt>
-              <dd>
-                91,2<small> %</small>
-              </dd>
-              <dd className="frente-consigna">en consigna</dd>
-              <dd className="objetivo-medida">objetivo 90 ± 3 %</dd>
-            </div>
-            <div>
-              <dt>CO₂</dt>
-              <dd>
-                860<small> ppm</small>
-              </dd>
-              <dd className="frente-consigna fuera">por encima</dd>
-              <dd className="objetivo-medida">máximo 800 ppm</dd>
-            </div>
-            <div>
-              <dt>Temperatura</dt>
-              <dd>
-                19,6<small> °C</small>
-              </dd>
-              <dd className="frente-consigna">en consigna</dd>
-              <dd className="objetivo-medida">objetivo 19,5 ± 1 °C</dd>
-            </div>
-          </dl>
+          <MedidasPrincipales estado={ESTADO} consignas={CONSIGNAS} tamano="compacta" />
           <ul className="actuadores lista-limpia pila hueco-2">
-            <li className="actuador encendido">
-              <span>Ventilador</span> <span className="estado">encendido</span>{" "}
-              <span className="detalle">renovando el aire</span>
-            </li>
-            <li className="actuador">
-              <span>Atomizador A</span> <span className="estado">apagado</span>
-            </li>
+            <EstadoActuador id="ventilador" actuador={ESTADO.actuadores.ventilador} contexto={contextoDe(ESTADO, CONSIGNAS)} />
+            <EstadoActuador id="calentador" actuador={ESTADO.actuadores.calentador} contexto={contextoDe(ESTADO, CONSIGNAS)} />
           </ul>
         </Tarjeta>
         <Tarjeta
@@ -75,26 +53,7 @@ export function CatalogoTarjetas() {
           junto={<Chip tono="peligro">sin conexión</Chip>}
         >
           <p className="meta">Último estado conocido, de hace 2 h.</p>
-          <dl className="medidas">
-            <div>
-              <dt>Humedad</dt>
-              <dd>
-                88,0<small> %</small>
-              </dd>
-            </div>
-            <div>
-              <dt>CO₂</dt>
-              <dd>
-                640<small> ppm</small>
-              </dd>
-            </div>
-            <div>
-              <dt>Temperatura</dt>
-              <dd>
-                18,9<small> °C</small>
-              </dd>
-            </div>
-          </dl>
+          <MedidasPrincipales estado={CADUCADO} tamano="compacta" />
         </Tarjeta>
         <Tarjeta como="li" nivel={3} titulo="Gírgola de ejemplo" href="#tarjetas" variante="destacada" junto={<Chip tono="exito">en curso</Chip>}>
           <p className="meta">Variante enlace y destacada: toda la tarjeta lleva al cultivo.</p>

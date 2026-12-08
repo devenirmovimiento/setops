@@ -1,4 +1,4 @@
-import { Actuador, EnConsigna, Medida } from "@/app/componentes/clima-cultivo";
+import { ActuadorResumen, EnConsignaResumen, MedidaResumen } from "@/app/componentes/clima-cultivo";
 import type { EstadisticaActuador, EstadisticaVariable } from "@/lib/estadisticas";
 import { Ejemplo, Pieza } from "../pieza";
 
@@ -27,7 +27,7 @@ export function CatalogoClimaCultivo() {
       id="clima-cultivo"
       origen={
         <>
-          <code>Medida</code>, <code>EnConsigna</code> y <code>Actuador</code> (<code>clima-cultivo.tsx</code>): las
+          <code>MedidaResumen</code>, <code>EnConsignaResumen</code> y <code>ActuadorResumen</code> (<code>clima-cultivo.tsx</code>): las
           celdas de la tabla «Clima del cultivo», del informe y de comparar cultivos. Sin dato, una raya; con la
           retención ya aplicada a parte del intervalo (<code>recortado</code>), «no disponible».
         </>
@@ -41,13 +41,13 @@ export function CatalogoClimaCultivo() {
               <tr>
                 <th scope="col">Caso</th>
                 <th scope="col">
-                  <code>Medida</code>
+                  <code>MedidaResumen</code>
                 </th>
                 <th scope="col">
-                  <code>EnConsigna</code>
+                  <code>EnConsignaResumen</code>
                 </th>
                 <th scope="col">
-                  <code>Actuador</code>
+                  <code>ActuadorResumen</code>
                 </th>
               </tr>
             </thead>
@@ -55,49 +55,49 @@ export function CatalogoClimaCultivo() {
               <tr data-caso="con-datos">
                 <th scope="row">Con datos</th>
                 <td>
-                  <Medida e={HUMEDAD} decimales={1} unidad="%" />
+                  <MedidaResumen e={HUMEDAD} decimales={1} unidad="%" />
                 </td>
                 <td>
-                  <EnConsigna e={HUMEDAD} recortado={false} />
+                  <EnConsignaResumen e={HUMEDAD} recortado={false} />
                 </td>
                 <td>
-                  <Actuador a={ATOMIZADOR} />
+                  <ActuadorResumen a={ATOMIZADOR} />
                 </td>
               </tr>
               <tr data-caso="poco">
                 <th scope="row">Menos del 10 % del tiempo (un decimal)</th>
                 <td>
-                  <Medida e={HUMEDAD} decimales={0} unidad="%" />
+                  <MedidaResumen e={HUMEDAD} decimales={0} unidad="%" />
                 </td>
                 <td>
-                  <EnConsigna e={HUMEDAD} recortado={false} />
+                  <EnConsignaResumen e={HUMEDAD} recortado={false} />
                 </td>
                 <td>
-                  <Actuador a={POCO} />
+                  <ActuadorResumen a={POCO} />
                 </td>
               </tr>
               <tr data-caso="recortado">
                 <th scope="row">Recortado por la retención</th>
                 <td>
-                  <Medida e={HUMEDAD} decimales={1} unidad="%" />
+                  <MedidaResumen e={HUMEDAD} decimales={1} unidad="%" />
                 </td>
                 <td>
-                  <EnConsigna e={HUMEDAD} recortado />
+                  <EnConsignaResumen e={HUMEDAD} recortado />
                 </td>
                 <td>
-                  <Actuador a={ATOMIZADOR} />
+                  <ActuadorResumen a={ATOMIZADOR} />
                 </td>
               </tr>
               <tr data-caso="sin-datos">
                 <th scope="row">Sin datos</th>
                 <td>
-                  <Medida e={SIN_DATOS} decimales={1} unidad="%" />
+                  <MedidaResumen e={SIN_DATOS} decimales={1} unidad="%" />
                 </td>
                 <td>
-                  <EnConsigna e={SIN_DATOS} recortado={false} />
+                  <EnConsignaResumen e={SIN_DATOS} recortado={false} />
                 </td>
                 <td>
-                  <Actuador a={SIN_ACTUADOR} />
+                  <ActuadorResumen a={SIN_ACTUADOR} />
                 </td>
               </tr>
             </tbody>

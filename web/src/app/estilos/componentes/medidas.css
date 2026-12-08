@@ -1,47 +1,71 @@
-/* 4. Componentes · Medidas (`.medidas`) y minigráficas (`.minigrafica`). */
+/* 4. Componentes · Medidas: el grupo (`.medidas`, un `<dl>`), la tesela de una lectura en
+   vivo (`.medida`, medida.tsx), su indicador de franja (`.franja`) y las minigráficas
+   (`.minigrafica`). Tres tamaños, en `data-tamano`: compacta (la tarjeta de una caja),
+   normal (la estación) y enorme (la vista de pared, que se lee a tres metros). */
 
 .medidas {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--espacio-3);
   margin: 0;
 }
 
+.medidas[data-columnas="2"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.medidas[data-columnas="1"] {
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--espacio-4);
+}
+
+/* Las secundarias (VPD y rocío, sustrato), debajo de las tres principales. */
+.medidas.secundarias {
+  margin-top: var(--espacio-3);
+}
+
 /* Cada medida lleva el color de su magnitud, el mismo que su serie en las gráficas y su fila
    en la línea de vida: en la cifra y en la muestra junto al rótulo. */
-.medidas div {
+.medida {
   --magnitud: var(--texto);
+  display: grid;
+  align-content: start;
+  gap: var(--espacio-1);
   min-width: 0;
   background: var(--superficie-hundida);
   border-radius: var(--radio-pequeno);
-  padding: var(--espacio-3) var(--espacio-3);
+  padding: var(--espacio-3);
 }
 
-.medidas div[data-medida="humedad"] {
+.medida[data-medida="humedad"] {
   --magnitud: var(--serie-hr);
 }
 
-.medidas div[data-medida="co2"] {
+.medida[data-medida="co2"] {
   --magnitud: var(--serie-co2);
 }
 
-.medidas div[data-medida="temperatura"] {
+.medida[data-medida="temperatura"] {
   --magnitud: var(--serie-temp);
 }
 
-.medidas div[data-medida="vpd"] {
+.medida[data-medida="vpd"] {
   --magnitud: var(--serie-vpd);
 }
 
-/* El rótulo, en versalitas pequeñas espaciadas. */
-.medidas dt {
+.medida dd {
+  margin: 0;
+}
+
+/* El rótulo, en versalitas pequeñas espaciadas, con la muestra del color de su magnitud. */
+.medida > dt {
   font-size: var(--letra-minima);
   color: var(--texto-secundario);
   text-transform: uppercase;
   letter-spacing: var(--espaciado-rotulo);
 }
 
-.medidas div[data-medida] > dt::before {
+.medida > dt::before {
   content: "";
   display: inline-block;
   width: 0.5rem;
@@ -52,8 +76,8 @@
   vertical-align: 0.05em;
 }
 
-.medidas dd {
-  margin: 0;
+/* La cifra: grande, en Plex Mono y del color de su magnitud. */
+.medida > dt + dd {
   font-size: var(--letra-cifra);
   font-weight: var(--peso-medio);
   font-family: var(--fuente-datos);
@@ -63,49 +87,215 @@
   color: var(--magnitud);
 }
 
-/* VPD y punto de rocío: debajo de las tres medidas principales, más pequeñas. */
-.medidas.secundarias {
-  grid-template-columns: repeat(2, 1fr);
-  margin-top: var(--espacio-3);
-}
-
-/* A este tamaño la cifra ya no es «texto grande»: en tinta, y la magnitud en su muestra. */
-.medidas.secundarias dd {
-  font-size: var(--letra-base);
-  color: var(--texto);
-}
-
-.medidas small {
+.medida > dt + dd small {
   font-size: var(--letra-pequena);
   font-weight: var(--peso-normal);
   color: var(--texto-secundario);
 }
 
-/* Junto a cada medida, si está en consigna (en texto, no solo con color) y su objetivo; en
-   la portada, además, la minigráfica de las últimas 24 h. */
-.medidas dd.frente-consigna {
-  font-family: var(--fuente-texto);
+/* El estado frente a la consigna: palabra y forma (● ▼ ▲ ○), nunca solo color. */
+.medida-estado {
   font-size: var(--letra-minima);
-  font-weight: var(--peso-normal);
   color: var(--texto-secundario);
 }
 
-.medidas dd.frente-consigna.fuera {
+.medida-estado[data-estado="en consigna"] {
+  color: var(--texto);
+}
+
+.medida-estado[data-estado="por debajo"],
+.medida-estado[data-estado="por encima"] {
   color: var(--aviso);
   font-weight: var(--peso-medio);
 }
 
-.medidas dd.objetivo-medida {
-  font-family: var(--fuente-texto);
-  font-size: var(--letra-minima);
-  font-weight: var(--peso-normal);
-  color: var(--texto-secundario);
-  white-space: normal;
+/* La forma de un estado (● ▼ ▲ ○ en una medida, ● ○ ‖ ◆ en una salida), en su hueco fijo. */
+.forma-estado {
+  display: inline-block;
+  min-width: 1em;
+  text-align: center;
 }
 
-.medidas dd.mini {
+.medida-objetivo {
+  font-size: var(--letra-minima);
+  color: var(--texto-secundario);
+}
+
+.medida-mini {
   font-size: 0;
   margin-top: var(--espacio-2);
+}
+
+/* Compacta (la tarjeta de una caja): la cifra un punto más pequeña. */
+.medida[data-tamano="compacta"] > dt + dd {
+  font-size: var(--letra-titulo);
+}
+
+/* Las secundarias, del tamaño del texto: a ese tamaño la cifra ya no es «texto grande», va en
+   tinta y la magnitud queda en su muestra. */
+.medidas.secundarias .medida > dt + dd {
+  font-size: var(--letra-base);
+  color: var(--texto);
+}
+
+/* Enorme (la vista de pared): sin tesela, cada medida en dos líneas (nombre y estado; cifra
+   y objetivo) con la franja debajo, en la letra de la pared. */
+.medida[data-tamano="enorme"] {
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  column-gap: var(--espacio-5);
+  row-gap: var(--espacio-2);
+  background: none;
+  padding: 0;
+}
+
+.medida[data-tamano="enorme"] > dt {
+  grid-area: 1 / 1;
+  font-size: inherit;
+  text-transform: none;
+  letter-spacing: normal;
+}
+
+.medida[data-tamano="enorme"] > dt + dd {
+  grid-area: 2 / 1;
+  font-size: var(--letra-pared-cifra);
+  font-weight: var(--peso-fuerte);
+  line-height: var(--interlinea-justa);
+}
+
+.medida[data-tamano="enorme"] > dt + dd small {
+  font-size: var(--letra-pared-titulo);
+  font-weight: var(--peso-medio);
+  color: inherit;
+}
+
+.medida[data-tamano="enorme"] .medida-estado {
+  grid-area: 1 / 2;
+  font-size: inherit;
+  font-weight: var(--peso-medio);
+  white-space: nowrap;
+}
+
+.medida[data-tamano="enorme"] .medida-objetivo {
+  grid-area: 2 / 2;
+  font-size: inherit;
+}
+
+.medida[data-tamano="enorme"] .medida-estado,
+.medida[data-tamano="enorme"] .medida-objetivo {
+  justify-self: end;
+  text-align: end;
+}
+
+.medida[data-tamano="enorme"] .medida-franja {
+  grid-area: 3 / 1 / 4 / -1;
+}
+
+/* Indicador de franja: la pista de la escala, la banda de la consigna, la raya del
+   objetivo y la marca del valor (un triángulo que apunta a la pista). Las posiciones llegan
+   en línea, de 0 a 100: --desde, --hasta, --meta y --valor. */
+.franja {
+  --alto-pista: 0.5rem;
+  --ancho-marca: 0.75rem;
+  display: grid;
+  gap: var(--espacio-1);
+  padding-top: var(--espacio-3);
+  margin-top: var(--espacio-1);
+}
+
+.franja-pista {
+  position: relative;
+  display: block;
+  height: var(--alto-pista);
+  background: var(--superficie-papel);
+  border: var(--grosor-fino) solid var(--borde-control);
+  border-radius: var(--radio-pildora);
+}
+
+.franja-banda {
+  position: absolute;
+  inset-block: 0;
+  left: calc(var(--desde) * 1%);
+  width: calc((var(--hasta) - var(--desde)) * 1%);
+  background: var(--consigna-fondo);
+  border-inline: var(--grosor-medio) solid var(--consigna);
+}
+
+/* CO₂: solo máximo; la banda empieza en el borde de la pista, sin raya a la izquierda. */
+.franja[data-solo-maximo] .franja-banda {
+  border-inline-start: none;
+  border-start-start-radius: inherit;
+  border-end-start-radius: inherit;
+}
+
+.franja-objetivo {
+  position: absolute;
+  inset-block: calc(-1 * var(--grosor-grueso));
+  left: calc(var(--meta) * 1%);
+  width: var(--grosor-medio);
+  transform: translateX(-50%);
+  background: var(--consigna);
+}
+
+/* La marca: un triángulo de tinta sobre la pista, que no depende del color. */
+.franja-marca {
+  position: absolute;
+  bottom: 100%;
+  left: calc(var(--valor) * 1%);
+  width: var(--ancho-marca);
+  height: calc(var(--ancho-marca) * 0.8);
+  transform: translateX(-50%);
+  background: var(--texto);
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+
+/* Fuera de la escala, la marca se pega al borde y apunta hacia fuera. */
+.franja[data-fuera-escala="abajo"] .franja-marca {
+  clip-path: polygon(100% 0, 100% 100%, 0 50%);
+}
+
+.franja[data-fuera-escala="arriba"] .franja-marca {
+  clip-path: polygon(0 0, 0 100%, 100% 50%);
+}
+
+/* Los límites de la banda en cifras, bajo sus rayas. */
+.franja-limites {
+  position: relative;
+  display: block;
+  height: calc(var(--interlinea-compacta) * 1em);
+  font-size: var(--letra-minima);
+  font-family: var(--fuente-datos);
+  font-variant-numeric: tabular-nums;
+  color: var(--texto-secundario);
+  line-height: var(--interlinea-compacta);
+}
+
+.franja-limite-bajo,
+.franja-limite-alto {
+  position: absolute;
+  top: 0;
+  white-space: nowrap;
+}
+
+.franja-limite-bajo {
+  left: calc(var(--desde) * 1%);
+  transform: translateX(-50%);
+}
+
+.franja-limite-alto {
+  left: calc(var(--hasta) * 1%);
+  transform: translateX(-50%);
+}
+
+/* En la pared, la pista y la marca más gruesas y los límites en la letra de la pared. */
+.medida[data-tamano="enorme"] .franja {
+  --alto-pista: 1rem;
+  --ancho-marca: 1.5rem;
+  padding-top: var(--espacio-5);
+}
+
+.medida[data-tamano="enorme"] .franja-limites {
+  font-size: var(--letra-pared-texto);
 }
 
 .minigrafica {
@@ -143,4 +333,11 @@
 
 .micelio-resumen .minigrafica {
   max-width: 16rem;
+}
+
+/* Al imprimir (el informe de un cultivo lleva su clima), la pista con borde y sin fondo. */
+@media print {
+  .franja-pista {
+    background: none;
+  }
 }

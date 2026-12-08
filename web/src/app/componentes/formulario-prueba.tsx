@@ -10,6 +10,8 @@ import { MensajeResultado } from "./compartidos";
 import { Boton } from "./boton";
 import { Campo } from "./campo";
 import { Plegable } from "./plegable";
+import { EstadoActuador } from "./estado-actuador";
+import type { ContextoExplicacion } from "@/lib/explicacion";
 
 const TEXTO_NIVEL = { alto: "alto (3,3 V)", bajo: "bajo (0 V)" } as const;
 
@@ -55,6 +57,14 @@ export function FormularioPrueba({
   const [resultado, accion, enviando] = useActionState<EstadoAccionPrueba | null, FormData>(probarSalida, null);
   // Las de siempre y, con la capacidad `salidas_extra`, las añadidas: las que tenga la estación.
   const instalados = salidasInstaladas(estado).filter((s) => estado.actuadores[s.id]);
+  // Aquí solo cuenta si cada salida está encendida, en prueba o parada: sin lecturas, la frase
+  // de su `title` no cita valores.
+  const contexto: ContextoExplicacion = {
+    control: { temperatura_c: null, humedad_pct: null, co2_ppm: null },
+    pausa: estado.pausa,
+    prueba: estado.prueba,
+    ...(estado.rellenado ? { rellenado: estado.rellenado } : {}),
+  };
 
   return (
     <form action={accion} className="formulario-prueba pila" data-prueba={estado.prueba?.activa ? "activa" : "no"}>
@@ -116,7 +126,7 @@ export function FormularioPrueba({
               <th scope="col">Pin</th>
               <th scope="col">Se activa a nivel</th>
               <th scope="col">Nivel ahora</th>
-              <th scope="col">Relé o MOSFET</th>
+              <th scope="col">Estado</th>
               <th scope="col">Probar</th>
             </tr>
           </thead>
@@ -130,7 +140,10 @@ export function FormularioPrueba({
                   <td data-titulo="Pin">{a.salida ? `GPIO ${a.salida.pin}` : "—"}</td>
                   <td data-titulo="Se activa a nivel">{a.salida ? (a.salida.activo_bajo ? "bajo" : "alto") : "—"}</td>
                   <td data-titulo="Nivel ahora" data-nivel={a.salida?.nivel}>{a.salida ? TEXTO_NIVEL[a.salida.nivel] : "—"}</td>
-                  <td data-titulo="Relé o MOSFET">{a.encendido ? "activado (LED encendido)" : "en reposo (LED apagado)"}</td>
+                  <td data-titulo="Estado">
+                    <EstadoActuador id={id} actuador={a} contexto={contexto} forma="punto" rotulo="estado" />
+                    <small className="ayuda">{a.encendido ? "LED del relé o MOSFET encendido" : "LED del relé o MOSFET apagado"}</small>
+                  </td>
                   <td className="celda-probar">
                     <div className="fila">
                       {(Object.keys(PRUEBAS_DEL_PANEL) as PruebaDelPanel[]).map((modo) => (

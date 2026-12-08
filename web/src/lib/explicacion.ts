@@ -72,13 +72,13 @@ export function contextoDe(
   };
 }
 
-type Clase = "atomizador" | "calentador" | "ventilador" | "luz" | "recirculacion" | "bomba" | "otro";
+export type Clase = "atomizador" | "calentador" | "ventilador" | "luz" | "recirculacion" | "bomba" | "otro";
 
 /**
  * Qué es la salida, por su función (`actuadores.<id>.funcion`, capacidad `salidas_extra`): un
  * atomizador añadido se explica como los de siempre. Sin función, por su id.
  */
-function clase(id: string, funcion?: string): Clase {
+export function clase(id: string, funcion?: string): Clase {
   if (funcion === "humedad") return "atomizador";
   if (funcion === "extraccion") return "ventilador";
   if (funcion === "calor") return "calentador";
@@ -276,6 +276,80 @@ function falloSensor(c: Clase, ctx: ContextoExplicacion): string {
  * La frase y el tono de una salida. Cubre todos los motivos del contrato (docs/api.md,
  * «Motivos»); uno que no conozca la web da una frase neutra con el motivo tal cual.
  */
+/**
+ * El estado de una salida en una palabra (`EstadoActuador`): `en prueba` mientras la prueba de
+ * salidas la maneja (encendida o entre dos repeticiones), `pausado` si está parada a propósito
+ * (pausa de mantenimiento o fuera de servicio), y si no `encendido` o `apagado`.
+ */
+export type EstadoSalida = "encendido" | "apagado" | "pausado" | "en prueba";
+
+export function estadoSalida(a: Pick<EstadoActuador, "encendido" | "motivo">): EstadoSalida {
+  if (a.motivo === "prueba") return "en prueba";
+  if (!a.encendido && (a.motivo === "pausa" || a.motivo === "fuera_de_servicio")) return "pausado";
+  return a.encendido ? "encendido" : "apagado";
+}
+
+/** La forma de cada estado, para leerlo sin color. */
+export const FORMA_ESTADO_SALIDA: Record<EstadoSalida, string> = {
+  encendido: "●",
+  apagado: "○",
+  pausado: "‖",
+  "en prueba": "◆",
+};
+
+/**
+ * El motivo en dos o tres palabras, junto al estado: «humedad baja», «tiempo máximo», «sin
+ * agua». La frase entera (`explicarActuador`) va en el detalle que se despliega.
+ */
+export function motivoBreve(id: string, a: Pick<EstadoActuador, "motivo" | "funcion" | "instalado">): string {
+  const c = clase(id, a.funcion);
+  if (!a.instalado) return "no instalada";
+  switch (a.motivo) {
+    case "en_consigna":
+      if (c === "recirculacion") return "entre ciclos";
+      if (c === "bomba") return "hay agua";
+      if (c === "ventilador") return "CO₂ en consigna";
+      return "en consigna";
+    case "bajo_consigna":
+      return c === "calentador" ? "temperatura baja" : c === "atomizador" ? "humedad baja" : "bajo consigna";
+    case "reposo":
+      return c === "bomba" ? "descansa entre llenados" : "reposo entre ráfagas";
+    case "renovacion":
+      return "renovación del aire";
+    case "co2_alto":
+      return "CO₂ alto";
+    case "tiempo_maximo":
+      return "tiempo máximo";
+    case "sin_efecto":
+      return c === "bomba" ? "bloqueada" : "sin efecto";
+    case "sin_agua":
+      return "sin agua";
+    case "pausa":
+      return "pausa de mantenimiento";
+    case "prueba":
+      return "prueba de salida";
+    case "fuera_de_servicio":
+      return "fuera de servicio";
+    case "fallo_sensor":
+      return "sensor caído";
+    case "no_instalado":
+      return "no instalada";
+    case "horario":
+      return "en su horario";
+    case "fuera_de_horario":
+      return "fuera de horario";
+    case "sin_hora":
+      return "sin hora";
+    case "recirculacion":
+      return "su ciclo";
+    case "niebla":
+      return "con la niebla";
+    case "rellenando":
+      return "llenando el depósito";
+  }
+  return String(a.motivo).replaceAll("_", " ");
+}
+
 export function explicarActuador(id: string, a: EstadoActuador, ctx: ContextoExplicacion): Explicacion {
   const c = clase(id, a.funcion);
   if (!a.instalado || a.motivo === "no_instalado") return { frase: "No está instalado en esta caja", tono: "detenido" };

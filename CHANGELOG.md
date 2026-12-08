@@ -9,6 +9,15 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+- (web) **Una sola forma de medida y de salida, con indicador de franja.** Toda lectura en vivo
+  (tarjeta de una caja, «Ahora» y «Diagnóstico» de la estación, el cultivo, la vista de pared) es
+  `Medida`: el valor con el color de su magnitud, su estado en palabra y forma (● ▼ ▲ y ○ sin
+  datos) y un indicador de franja con la banda de la consigna, el objetivo, los límites y la marca
+  del valor, con su texto alternativo; compacta, normal o enorme. Toda salida es `EstadoActuador`:
+  el icono de su función, encendido, apagado, pausado o en prueba con su forma, y el motivo breve
+  que despliega la frase entera; en fila o en punto compacto (la pared, la placa y la prueba de
+  salidas, donde sustituye a la insignia y al texto suelto). Los dos, con todos sus estados, en el
+  catálogo.
 - (web) **Ilustraciones de las especies y estados vacíos con acción.** Un dibujo a línea propio
   por especie del catálogo (gírgola, gírgola de verano, rosa y amarilla, cardo, shiitake, melena
   de león, reishi y seta de chopo), uno genérico, el de la caja y tres escenas (sin cultivos, sin

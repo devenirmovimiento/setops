@@ -249,7 +249,7 @@ describe("tarjeta de estado", () => {
     const e = conSonda();
     e.fallarSustrato(true);
     const html = tarjeta(e.estado());
-    expect(html).toMatch(/<dt>Sustrato<\/dt><dd>—<small> °C<\/small><\/dd><dd[^>]*data-frente-consigna[^>]*>sonda sin lectura<\/dd>/);
+    expect(html).toMatch(/<dt>Sustrato<\/dt><dd>—<small> °C<\/small><\/dd><dd[^>]*data-frente-consigna[^>]*><span[^>]*aria-hidden="true">○<\/span> sonda sin lectura<\/dd>/);
     expect(html).toMatch(/<dt>Sustrato frente al aire<\/dt><dd>—/);
   });
 

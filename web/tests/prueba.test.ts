@@ -518,7 +518,8 @@ describe("panel: sección, acción y evento", () => {
     expect(html).toContain("al probarla, pasa a «Se activa a nivel»");
     expect(fila("calentador")).toContain('<td data-titulo="Pin">GPIO 33</td><td data-titulo="Se activa a nivel">alto</td>');
     expect(fila("calentador")).toContain('data-nivel="bajo">bajo (0 V)</td>');
-    expect(fila("calentador")).toContain("en reposo (LED apagado)");
+    // Su estado con `EstadoActuador` (forma y palabra) y cómo debe estar el LED del relé.
+    expect(fila("calentador")).toMatch(/<td data-titulo="Estado"><span[^>]*data-estado-salida="apagado"[\s\S]*?>○<\/span><span[^>]*data-estado-texto[^>]*>apagado<\/span><\/span><small[^>]*>LED del relé o MOSFET apagado</);
     // Cada salida lleva en su fila sus botones de prueba.
     expect(fila("calentador")).toContain('value="calentador:encender" aria-label="Encender 5 s: Calentador"');
     expect(fila("calentador")).toContain('value="calentador:parpadear"');
@@ -539,7 +540,8 @@ describe("panel: sección, acción y evento", () => {
     const enPrueba = seccion(estacion);
     expect(enPrueba).toContain('data-prueba="activa"');
     expect(enPrueba.match(/En prueba ahora mismo\./g)).toHaveLength(1);
-    expect(enPrueba).toContain("activado (LED encendido)");
+    expect(enPrueba).toMatch(/data-estado-salida="en prueba"[\s\S]*?>◆<\/span><span[^>]*data-estado-texto[^>]*>en prueba/);
+    expect(enPrueba).toContain("LED del relé o MOSFET encendido");
     // Una prueba dura segundos y el estado puede ir con retraso: no desactiva nada.
     expect(enPrueba).not.toContain('disabled=""');
 

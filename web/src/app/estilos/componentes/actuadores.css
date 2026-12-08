@@ -1,51 +1,97 @@
-/* 4. Componentes · Actuadores (`.actuadores`, una `lista-limpia pila`). */
+/* 4. Componentes · Estado de una salida (`EstadoActuador`, estado-actuador.tsx): en fila
+   (`.estado-actuador`, una `<li>` de `.actuadores`) y en punto compacto
+   (`.estado-actuador-punto`). El estado va en palabra y forma (● ○ ‖ ◆); el color lo
+   refuerza: fondo de éxito encendida, de aviso parada por una salvaguarda. */
 
 .actuadores {
   font-size: var(--letra-pequena);
 }
 
-.actuador {
+/* Dos líneas en cualquier ancho: icono, nombre y estado arriba; el motivo debajo del nombre. */
+.estado-actuador {
   display: grid;
-  grid-template-columns: 8.5rem 5.5rem minmax(0, 1fr);
-  gap: var(--espacio-3);
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: baseline;
+  column-gap: var(--espacio-3);
+  row-gap: var(--espacio-1);
   padding: var(--espacio-2) var(--espacio-3);
   border-radius: var(--radio-pequeno);
 }
 
-.actuador .estado {
+.icono-salida {
+  width: 1.15em;
+  height: 1.15em;
+  flex: none;
+  align-self: center;
   color: var(--texto-secundario);
 }
 
-.actuador .detalle {
+.estado-actuador > .icono-salida {
+  grid-row: 1;
+}
+
+.estado-actuador .estado {
+  color: var(--texto-secundario);
+  white-space: nowrap;
+}
+
+/* El motivo breve, y al desplegarlo la frase entera de qué hace y por qué. */
+.estado-actuador .motivo {
+  grid-column: 2 / -1;
+  min-width: 0;
+  color: var(--texto-secundario);
+}
+
+.estado-actuador .detalle {
+  display: block;
+  margin-top: var(--espacio-1);
   color: var(--texto-secundario);
   font-size: var(--letra-pequena);
 }
 
-.actuador.encendido {
+.estado-actuador.tono-activo {
   background: var(--exito-fondo);
 }
 
-.actuador.encendido .estado {
+.estado-actuador.tono-activo .estado,
+.estado-actuador.tono-activo .icono-salida {
   color: var(--exito);
   font-weight: var(--peso-medio);
 }
 
-.actuador.alerta {
+.estado-actuador.tono-alerta {
   background: var(--aviso-fondo);
 }
 
 /* Parada a propósito (pausa, fuera de servicio, entre repeticiones de una prueba). */
-.actuador.detenido .detalle {
+.estado-actuador.tono-detenido .detalle {
   font-style: italic;
 }
 
-/* Contenido estrecho (hasta 30rem): el detalle del actuador baja a su propia línea. */
-@container contenido (width <= 30rem) {
-  .actuador {
-    grid-template-columns: 1fr auto;
-  }
+/* El punto compacto: icono, forma y nombre (o, en una tabla, la palabra del estado). */
+.estado-actuador-punto {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--espacio-2);
+  white-space: nowrap;
+}
 
-  .actuador .detalle {
-    grid-column: 1 / -1;
-  }
+.estado-actuador-punto[data-estado-salida="encendido"],
+.estado-actuador-punto[data-estado-salida="en prueba"] {
+  color: var(--exito);
+  font-weight: var(--peso-medio);
+}
+
+.estado-actuador-punto[data-estado-salida="encendido"] .icono-salida,
+.estado-actuador-punto[data-estado-salida="en prueba"] .icono-salida {
+  color: inherit;
+}
+
+.estado-actuador-punto[data-tono="alerta"] {
+  color: var(--aviso);
+}
+
+.estado-actuador-punto[data-estado-salida="apagado"],
+.estado-actuador-punto[data-estado-salida="pausado"] {
+  color: var(--texto-secundario);
 }

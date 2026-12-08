@@ -77,6 +77,7 @@ async function VistaEnVivo() {
           consignas={vivo.consignas}
           historico={{ puntos: historicoEnCache(estacion.id, "24h"), desde_s: ahora_s - 86_400, hasta_s: ahora_s }}
           vista="diario"
+          tamano="compacta"
         />
       ) : (
         <NoDisponible>La caja simulada está arrancando: en unos segundos se ven sus datos.</NoDisponible>
