@@ -1,0 +1,160 @@
+// «Rendimiento y clima» de un cultivo: su línea de vida, la actividad del micelio, lo
+// cosechado por oleada y el clima por fases. Cada una se calcula solo si se pinta.
+
+import Link from "@/app/componentes/enlace";
+import { AyudaTermino } from "@/app/componentes/ayuda-termino";
+import { gramos } from "@/lib/cultivos";
+import { climaCultivoEnCache } from "@/lib/estadisticas";
+import { enlaceAGraficas } from "@/lib/explorador";
+import { marcasExplorador } from "@/lib/explorador-datos";
+import { lineaDeVida } from "@/lib/linea-de-vida";
+import { micelioDeCultivo } from "@/lib/micelio-datos";
+import { TablaClima } from "../../../componentes/clima-cultivo";
+import { Ayuda, Seccion } from "../../../componentes/compartidos";
+import { LineaDeVidaCultivo } from "../../../componentes/linea-de-vida";
+import { SeccionMicelio } from "../../../componentes/micelio";
+import { BarrasOleadas, TablaRendimiento } from "../../../componentes/rendimiento-cultivo";
+import type { ContextoCultivo, PintoresCultivo } from "./contexto";
+
+/** Toda la historia del cultivo sobre un mismo eje (una consulta de clima por día vivido). */
+export function SeccionVida({ ctx }: { ctx: ContextoCultivo }) {
+  const vida = lineaDeVida(ctx.cultivo, ctx.ahora_s, ctx.zona);
+  return (
+    <Seccion
+      id="vida"
+      className="vida-cultivo"
+      titulo="Línea de vida"
+      ayuda={
+        <Ayuda larga vista={ctx.vista}>
+          Toda la historia del cultivo sobre un mismo eje de tiempo: sus fases (las que aún no han llegado, con
+          trazo discontinuo), las cajas por las que ha pasado, lo anotado en el diario, cuánto de cada día estuvo
+          cada magnitud en consigna y sus tareas. En un cultivo largo se puede acercar y desplazar; en el móvil se
+          lee de arriba abajo.
+        </Ayuda>
+      }
+    >
+      <LineaDeVidaCultivo linea={vida} zona={ctx.zona} />
+    </Seccion>
+  );
+}
+
+/** La serie entera de la actividad del micelio, con sus fases, cosechas y traslados marcados. */
+export function SeccionMicelioCultivo({ ctx }: { ctx: ContextoCultivo }) {
+  const { cultivo, ahora_s, zona } = ctx;
+  const micelio = micelioDeCultivo(cultivo, ahora_s, zona);
+  const marcasMicelio = marcasExplorador(
+    micelio.cajas.map((c) => ({
+      estacion: { id: c.estacion_id, nombre: c.nombre },
+      tramos: [{ desde_s: c.desde_s, hasta_s: c.hasta_s }],
+    })),
+    cultivo.id,
+  ).filter((m) => m.tipo === "fase" || m.tipo === "cosecha" || m.tipo === "traslado");
+  return (
+    <Seccion
+      id="micelio"
+      className="micelio-cultivo"
+      titulo={
+        <>
+          Actividad del micelio
+          <AyudaTermino clave="actividad-micelio" />
+        </>
+      }
+    >
+      <SeccionMicelio
+        cultivoId={cultivo.id}
+        datos={micelio}
+        visible={{ desde_s: cultivo.inicio, hasta_s: Math.max(cultivo.fin ?? ahora_s, cultivo.inicio + 3_600) }}
+        marcas={marcasMicelio}
+        zona={zona}
+        vista={ctx.vista}
+      />
+    </Seccion>
+  );
+}
+
+export function SeccionRendimiento({ ctx }: { ctx: ContextoCultivo }) {
+  const { cultivo, cosecha, profundo, vista, fecha } = ctx;
+  const ultima = cosecha.oleadas.find((o) => o.oleada !== null && o.oleada === cosecha.ultima_oleada) ?? null;
+  return (
+    <Seccion id="rendimiento" className="rendimiento-cultivo" titulo="Rendimiento">
+      <p data-rendimiento-resumen>
+        Cosechado: <strong>{gramos(cosecha.total_g)}</strong> en {cosecha.cosechas}{" "}
+        {cosecha.cosechas === 1 ? "cosecha" : "cosechas"}
+        {ultima ? (
+          <>
+            {" "}
+            · última oleada: <strong>la {ultima.oleada}</strong>, {gramos(ultima.gramos)} en {ultima.cosechas}{" "}
+            {ultima.cosechas === 1 ? "cosecha" : "cosechas"}
+          </>
+        ) : (
+          " · sin oleada apuntada"
+        )}
+        .
+      </p>
+      {profundo ? (
+        <>
+          <Ayuda larga vista={vista}>
+            Una oleada es una tanda de setas: tras cosecharla, el sustrato descansa y vuelve a fructificar. Los días
+            son de calendario. Las cosechas apuntadas antes de que hubiera oleadas salen como «sin oleada» y no
+            cuentan para los días entre oleadas.
+          </Ayuda>
+          <TablaRendimiento rendimiento={cosecha} nombre={cultivo.nombre} fecha={fecha} />
+          <BarrasOleadas oleadas={cosecha.oleadas} id={`barras-oleadas-${cultivo.id}`} />
+        </>
+      ) : null}
+      {/* Con el clima pintado debajo, el enlace a las gráficas va allí. */}
+      {ctx.pintadas.has("clima") ? null : (
+        <p className="meta" data-enlace-graficas>
+          <Link href={enlaceAGraficas({ cultivo: cultivo.id })}>Ver las gráficas de todo el cultivo</Link>, con sus
+          fases, cosechas y traslados marcados.
+        </p>
+      )}
+    </Seccion>
+  );
+}
+
+/** El clima por fases: consultas agregadas sobre sus lecturas, solo en su subpágina. */
+export function SeccionClima({ ctx }: { ctx: ContextoCultivo }) {
+  const { cultivo } = ctx;
+  const clima = climaCultivoEnCache(cultivo, ctx.anotaciones, ctx.ahora_s);
+  return (
+    <Seccion
+      id="clima"
+      className="clima-cultivo"
+      titulo="Clima del cultivo"
+      ayuda={
+        <p className="ayuda-seccion" data-ayuda-seccion>
+          Lo que ha medido la estación en cada fase (los tramos entre cambios de fase del diario) y en todo el
+          cultivo. «En consigna» es el tiempo con la humedad y la temperatura dentro de la banda que había puesta en
+          cada momento, y con el CO₂ sin pasar de su máximo; «cobertura», los minutos con lectura guardada sobre los
+          del tramo.
+        </p>
+      }
+    >
+      <TablaClima clima={clima} nombre={cultivo.nombre} fechaHora={ctx.fechaHora} />
+      <p className="meta" data-enlace-graficas>
+        <Link href={enlaceAGraficas({ cultivo: cultivo.id })}>Ver las gráficas de todo el cultivo</Link>: el clima de
+        cada caja durante su estancia, con las fases, las cosechas y los traslados marcados. También su{" "}
+        <Link href={enlaceAGraficas({ cultivo: cultivo.id, tipo: "calor" })} data-enlace-patron="calor">
+          mapa de calor por día y hora
+        </Link>{" "}
+        y la{" "}
+        <Link href={enlaceAGraficas({ cultivo: cultivo.id, tipo: "distribucion" })} data-enlace-patron="distribucion">
+          distribución de cada fase
+        </Link>
+        , y la{" "}
+        <Link href={enlaceAGraficas({ cultivo: cultivo.id, tipo: "actividad" })} data-enlace-patron="actividad">
+          actividad de las salidas
+        </Link>{" "}
+        con el agua y la energía que le tocan (estimadas, a partes iguales si compartía la caja).
+      </p>
+    </Seccion>
+  );
+}
+
+export const PINTORES_RENDIMIENTO: PintoresCultivo<"vida" | "micelio" | "rendimiento" | "clima"> = {
+  vida: (ctx) => <SeccionVida ctx={ctx} />,
+  micelio: (ctx) => <SeccionMicelioCultivo ctx={ctx} />,
+  rendimiento: (ctx) => <SeccionRendimiento ctx={ctx} />,
+  clima: (ctx) => <SeccionClima ctx={ctx} />,
+};
