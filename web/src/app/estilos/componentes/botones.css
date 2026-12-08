@@ -115,6 +115,7 @@
    acciones flotando bajo él, una por fila. */
 .menu-acciones {
   position: relative;
+  display: inline-block;
 }
 
 .menu-acciones > summary {
@@ -122,12 +123,10 @@
   align-items: center;
   justify-content: center;
   min-width: 2rem;
-  min-height: 1.75rem;
+  min-height: 2rem;
   padding: 0 var(--espacio-2);
   border-radius: var(--radio-pequeno);
   color: var(--texto-secundario);
-  font-size: var(--letra-base);
-  font-weight: var(--peso-fuerte);
   list-style: none;
   cursor: pointer;
 }
@@ -144,6 +143,7 @@
 
 .menu-acciones-lista {
   position: absolute;
+  top: 100%;
   inset-inline-end: 0;
   z-index: var(--capa-rotulo);
   min-width: 11rem;

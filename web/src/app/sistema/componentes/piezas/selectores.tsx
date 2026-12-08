@@ -43,7 +43,7 @@ export function CatalogoSelectores({ ruta }: PropsPieza) {
         </Ejemplo>
         <Ejemplo nombre={<code>SelectorSegmentado sin actual, con una opción inactiva</code>}>
           <SelectorSegmentado
-            etiqueta="Pasos de ejemplo"
+            etiqueta="Zoom de ejemplo"
             desplazar={false}
             opciones={[
               { id: "antes", texto: "← Antes", href: null },

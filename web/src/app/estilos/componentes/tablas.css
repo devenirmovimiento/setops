@@ -116,11 +116,13 @@
   margin: 0;
   padding: 0;
   border: 0;
+  background: none;
 }
 
 .barra-filtros legend {
   float: left;
   margin-right: var(--espacio-3);
+  padding: 0;
   font-weight: var(--peso-medio);
 }
 

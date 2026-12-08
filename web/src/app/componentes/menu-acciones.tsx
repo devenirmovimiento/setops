@@ -30,7 +30,13 @@ export function MenuAcciones({
     <Plegable
       className={clases("menu-acciones", className)}
       forma="discreto"
-      resumen={<span aria-hidden="true">⋯</span>}
+      resumen={
+        <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false">
+          <circle cx="3" cy="8" r="1.6" fill="currentColor" />
+          <circle cx="8" cy="8" r="1.6" fill="currentColor" />
+          <circle cx="13" cy="8" r="1.6" fill="currentColor" />
+        </svg>
+      }
       propsResumen={{ "aria-label": `Acciones de ${nombre}`, title: "Acciones" }}
       data-menu-acciones
       {...data}
