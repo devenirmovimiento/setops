@@ -1,0 +1,206 @@
+/* 4. Componentes · Esquema de conexión y armado (src/app/cableado/): el esquema y la tabla
+   de conexiones de /cableado, de /placas/<id> y del armado de cada estación, que se imprime. */
+
+/* main es una rejilla: sin esto, el esquema ensancha la página en el móvil en vez de
+   desplazarse. */
+.cableado {
+  min-width: 0;
+}
+
+.esquema {
+  margin: 0;
+  /* El SVG escala con el ancho (variables.css): con tope, para que en una pantalla ancha
+     no pase de 2000 px de alto. */
+  max-width: var(--ancho-max-esquema);
+  overflow-x: auto;
+  border: var(--grosor-fino) solid var(--borde-sutil);
+  border-radius: var(--radio);
+  background: var(--superficie-papel);
+}
+
+.esquema svg {
+  display: block;
+  width: 100%;
+  min-width: 46rem;
+  height: auto;
+}
+
+.conexiones {
+  overflow-x: auto;
+}
+
+.conexiones table {
+  font-size: var(--letra-pequena);
+  min-width: 100%;
+}
+
+.conexiones td.cable {
+  white-space: nowrap;
+}
+
+.conexiones .muestra {
+  display: inline-block;
+  width: 1.4rem;
+  height: 0.3rem;
+  margin-right: var(--espacio-3);
+  border-radius: var(--radio-pequeno);
+  vertical-align: middle;
+}
+
+/* Esquema de una estación (/placas/<id>): el dibujo, lo señalado en texto y la tabla, que se
+   resaltan a la vez (src/app/placas/esquema-enlazado.tsx). Dentro del SVG el resaltado es
+   más grosor (reglas de src/lib/cableado/svg.ts); en la tabla, fondo y contorno. */
+.esquema-enlazado {
+  min-width: 0;
+}
+
+.esquema-enlazado h3 {
+  margin: var(--espacio-3) 0 0;
+}
+
+.senalado-esquema {
+  margin: 0;
+  min-height: 1.5em;
+}
+
+.conexiones th.cable {
+  white-space: nowrap;
+  font-weight: var(--peso-normal);
+}
+
+.conexiones tr[data-resaltado] {
+  background: var(--acento-fondo);
+  outline: var(--grosor-medio) solid var(--acento);
+  outline-offset: -2px;
+}
+
+.conexiones tr[data-resaltado] th.cable {
+  font-weight: var(--peso-fuerte);
+}
+
+.discrepancias .mirar {
+  font-weight: var(--peso-normal);
+}
+
+.acciones-esquema {
+  gap: var(--espacio-2) var(--espacio-5);
+  font-size: var(--letra-pequena);
+}
+
+/* Lo que sale de una configuración (src/app/cableado/armado.tsx): materiales, presupuesto y
+   pasos. */
+.armado {
+  display: grid;
+  gap: var(--espacio-5);
+  min-width: 0;
+}
+
+.conexiones td.cantidad {
+  font-family: var(--fuente-datos);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.conexiones tr.grupo-material th {
+  padding-top: var(--espacio-4);
+  text-align: left;
+  color: var(--texto-secundario);
+  font-size: var(--letra-pequena);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.conexiones tbody th[scope="row"] {
+  font-weight: var(--peso-medio);
+  text-align: left;
+}
+
+.nota-material {
+  display: block;
+  margin-top: var(--espacio-1);
+  color: var(--texto-secundario);
+}
+
+.pasos-armado {
+  display: grid;
+  gap: var(--espacio-4);
+  margin: 0;
+  padding-left: var(--espacio-5);
+}
+
+.pasos-armado > li {
+  break-inside: avoid;
+}
+
+.pasos-armado h3 {
+  margin: 0 0 var(--espacio-2);
+  font-size: var(--letra-base);
+}
+
+.pasos-armado ul {
+  display: grid;
+  gap: var(--espacio-1);
+  margin: 0;
+  padding-left: var(--espacio-4);
+}
+
+.aviso-paso {
+  margin-top: var(--espacio-2);
+}
+
+.cables-paso {
+  margin: var(--espacio-2) 0 0;
+  font-size: var(--letra-pequena);
+  color: var(--texto-secundario);
+}
+
+.cables-paso .codigos {
+  font-family: var(--fuente-datos);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--peso-medio);
+  color: var(--texto);
+}
+
+.titulo-impresion {
+  display: none;
+}
+
+@container contenido (width <= 40rem) {
+  .pasos-armado {
+    padding-left: var(--espacio-4);
+  }
+}
+
+@media print {
+  .hoja-armado {
+    font-size: var(--letra-pequena);
+  }
+
+  .hoja-armado .titulo-impresion {
+    display: block;
+    font-size: var(--letra-grande);
+    font-weight: var(--peso-fuerte);
+    margin: 0 0 var(--espacio-3);
+  }
+
+  .hoja-armado .esquema {
+    overflow: visible;
+    border: none;
+  }
+
+  .hoja-armado .esquema svg {
+    min-width: 0;
+  }
+
+  .hoja-armado .salto-impresion {
+    break-before: page;
+  }
+
+  .hoja-armado .conexiones {
+    overflow: visible;
+  }
+
+  .hoja-armado tr {
+    break-inside: avoid;
+  }
+}

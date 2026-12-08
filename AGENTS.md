@@ -38,9 +38,11 @@
   irreversible, con el modal de confirmación.
 - Estilos de la web: `web/src/app/globals.css` es solo el índice; las reglas van en las hojas
   de `web/src/app/estilos/` (una por familia de componentes en `componentes/`, una por
-  página en `paginas/`), y lo de pantallas estrechas siempre en `movil.css`, la última. Un
-  componente reutilizable nuevo se enseña en el catálogo (`/sistema/componentes`). Detalle
-  en `web/README.md`, «Estilos».
+  página en `paginas/`; lo que usa más de una página va en `componentes/`). Una clase, una
+  hoja: lo que pinta una clase, también en pantallas estrechas (`@container contenido` o
+  `@media`, con los cortes de `variables.css`) y al imprimir, va en la hoja de esa clase
+  (`tests/reparto-estilos.test.ts`). Un componente reutilizable nuevo se enseña en el
+  catálogo (`/sistema/componentes`). Detalle en `web/README.md`, «Estilos».
 - Sin hardware en el sandbox: el firmware tiene que compilar (`pio run`) y su lógica de
   control tiene tests nativos (`pio test -e native`). La web, `npm run build` y tests.
 - Hardware, cableado y materiales: `docs/hardware.md`. Mantenlo al día.

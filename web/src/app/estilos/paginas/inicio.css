@@ -2,8 +2,7 @@
 
 /* Panel de inicio (/): los cultivos en marcha. Un bloque por caja con cultivo: su clima a
    un lado y sus cultivos al otro; en pantallas estrechas, uno debajo del otro. */
-.cabecera-panel h1,
-.cabecera-panel .resumen-portada {
+.cabecera-panel h1 {
   margin: 0;
 }
 
@@ -93,16 +92,7 @@
   cursor: grab;
 }
 
-body.arrastrando-cultivo [data-soltar-caja] {
-  outline: var(--grosor-medio) dashed var(--borde-control);
-  outline-offset: 2px;
-}
-
-body.arrastrando-cultivo [data-soltar-caja][data-plazas-libres="0"] {
-  outline-style: none;
-}
-
-[data-soltar-caja].soltar-aqui {
-  outline: var(--grosor-grueso) solid var(--acento);
-  background: var(--superficie-hundida);
+.opcion-asistente .cultivos-caja {
+  display: block;
+  margin-top: var(--espacio-2);
 }

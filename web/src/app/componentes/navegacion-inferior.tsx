@@ -4,7 +4,7 @@
 // Estaciones) y «Más», que abre la barra entera con lo demás. «Más» es la etiqueta de la misma
 // casilla que pliega la barra (componentes/navegacion.tsx): sin JavaScript también se abre, y
 // es la única forma de abrirla en el móvil (la barra de arriba ya no lleva «Menú»). Solo se ve
-// en pantallas estrechas (movil.css).
+// en pantallas estrechas (componentes/acciones-rapidas.css).
 
 import { usePathname } from "next/navigation";
 import { DESTINOS_INFERIORES, destinoInferior } from "@/lib/acciones-rapidas";

@@ -4,7 +4,7 @@
 // las acciones rápidas (src/lib/acciones-rapidas.ts). Si la página es la de un cultivo o una
 // caja (también al llegar desde el QR de su etiqueta), las acciones ya la llevan elegida. Sin
 // JavaScript es un enlace a /rapido, que tiene las mismas acciones. Solo se ve en pantallas
-// estrechas (movil.css).
+// estrechas (componentes/acciones-rapidas.css).
 
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, type MouseEvent } from "react";

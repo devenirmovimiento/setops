@@ -5,13 +5,6 @@
   max-width: 62rem;
 }
 
-.cabecera-informe > .meta {
-  margin: 0;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  font-size: var(--letra-minima);
-}
-
 .acciones-informe {
   display: flex;
   flex-wrap: wrap;
@@ -157,21 +150,6 @@
     break-inside: avoid-page;
   }
 
-  .informe-cultivo .tabla-desplazable {
-    overflow: visible;
-    border: none;
-  }
-
-  .informe-cultivo .linea-comparar {
-    stroke: var(--etiqueta-tinta);
-  }
-
-  .informe-cultivo .punto-comparar {
-    fill: var(--etiqueta-tinta);
-  }
-
-  .informe-cultivo .grafica,
-  .informe-cultivo .barras-oleadas,
   .valoracion-informe {
     background: var(--etiqueta-papel);
     print-color-adjust: exact;

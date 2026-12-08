@@ -126,3 +126,11 @@
   outline-offset: var(--espacio-2);
   border-radius: var(--radio-pequeno);
 }
+
+/* Pantallas táctiles: el «?» de la ayuda en su sitio, más fácil de acertar con el dedo. */
+@media (hover: none) {
+  .boton-ayuda {
+    width: 2rem;
+    height: 2rem;
+  }
+}

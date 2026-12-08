@@ -30,11 +30,6 @@
   background: var(--aviso-fondo);
 }
 
-.salida-composicion .campo {
-  display: grid;
-  gap: var(--espacio-2);
-}
-
 .notas-pieza {
   margin: 0;
   padding-left: var(--espacio-6);
@@ -50,12 +45,6 @@
   border-style: dashed;
   border-color: var(--peligro-borde);
   background: var(--peligro-fondo);
-}
-
-.salida-composicion .campos {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--espacio-3);
 }
 
 .tabla-composicion {

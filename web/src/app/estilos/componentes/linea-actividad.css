@@ -85,3 +85,26 @@
 .accion-actividad form {
   margin: 0;
 }
+
+/* Contenido estrecho (/actividad y «Lo último»): el tipo y la hora arriba, lo que pasó debajo. */
+@container contenido (width <= 40rem) {
+  .entrada-actividad,
+  .lista-actividad.compacta .entrada-actividad {
+    grid-template-columns: 1fr auto;
+    gap: var(--espacio-2) var(--espacio-4);
+  }
+
+  .que-actividad {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .lista-actividad.compacta .entrada-actividad[data-con-accion="1"] {
+    grid-template-columns: 1fr auto;
+  }
+
+  .accion-actividad {
+    grid-column: 1 / -1;
+    grid-row: 3;
+  }
+}

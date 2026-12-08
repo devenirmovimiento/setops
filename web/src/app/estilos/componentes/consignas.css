@@ -20,10 +20,6 @@
   gap: var(--espacio-3);
 }
 
-.formulario-consignas fieldset > .ayuda {
-  margin: 0;
-}
-
 /* Los tiempos máximos, plegados: casi nunca se tocan. Se abren solos con un error o un
    cambio sin aplicar (formulario-consignas.tsx). */
 .salvaguardas {
@@ -55,9 +51,7 @@
   border-top: var(--grosor-fino) solid var(--borde-sutil);
 }
 
-.bloque-perfiles-propios h3,
-.bloque-perfiles-propios .ayuda,
-.guardar-perfil .ayuda {
+.bloque-perfiles-propios h3 {
   margin: 0;
 }
 

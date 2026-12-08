@@ -22,7 +22,3 @@
   display: grid;
   gap: var(--espacio-2);
 }
-
-.micelio-resumen .minigrafica {
-  max-width: 16rem;
-}

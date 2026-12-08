@@ -93,11 +93,38 @@
   color: var(--acento);
 }
 
-.formulario-tarea .campo-ancho {
-  flex: 3 1 18rem;
-}
-
 /* «Hecha y apuntar el mantenimiento» de la tarea de un aviso: bajo su texto. */
 .tarea-mantenimiento {
   margin-top: var(--espacio-2);
+}
+
+/* A donde lleva un resultado: la tarea, la anotación, la receta o la especie quedan marcadas
+   al llegar, y no pegadas al borde de la ventana. */
+
+.tabla-tareas-hechas .tarea-titulo {
+  display: block;
+  text-decoration: line-through;
+  color: var(--texto-secundario);
+}
+
+.tabla-tareas-hechas .tarea-detalle {
+  display: block;
+  font-weight: var(--peso-normal);
+}
+
+/* Contenido estrecho: posponer y borrar van debajo del texto de la tarea. */
+@container contenido (width <= 40rem) {
+  .tarea {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .tarea-acciones {
+    grid-column: 2;
+    justify-content: flex-start;
+  }
+
+  .boton.marcar-tarea {
+    width: 2rem;
+    height: 2rem;
+  }
 }

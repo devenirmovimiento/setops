@@ -186,11 +186,10 @@ describe("escalas de los estilos", () => {
 
 describe("orden de las hojas", () => {
   it("los bloques del índice van en orden y cada uno importa alguna hoja", () => {
-    // El bloque de móvil puede no estar: lo de pantallas estrechas puede ir con su componente.
-    const BLOQUES = ["1. Variables", "2. Base", "3. Estructura", "4. Componentes", "5. Páginas", "6. Móvil"];
+    // Lo de pantallas estrechas va con su componente: no hay bloque de móvil.
+    const BLOQUES = ["1. Variables", "2. Base", "3. Estructura", "4. Componentes", "5. Páginas"];
     const titulos = [...INDICE.matchAll(/^ {3}(\d)\. (\S+)\./gm)].map((m) => `${m[1]}. ${m[2]}`);
-    expect(titulos).toEqual(BLOQUES.slice(0, titulos.length));
-    expect(titulos.length).toBeGreaterThanOrEqual(5);
+    expect(titulos).toEqual(BLOQUES);
     // Las hojas van agrupadas por bloque, en el orden de los títulos.
     expect([...new Set(hojas.map((h) => h.bloque))]).toEqual(titulos);
   });
@@ -202,7 +201,6 @@ describe("orden de las hojas", () => {
       "3. Estructura": /^estructura\/[\w-]+\.css$/,
       "4. Componentes": /^componentes\/[\w-]+\.css$/,
       "5. Páginas": /^paginas\/[\w-]+\.css$/,
-      "6. Móvil": /^movil(?:\/[\w-]+)?\.css$/,
     };
     for (const h of hojas) expect(h.ruta, `${h.ruta} en «${h.bloque}»`).toMatch(DONDE[h.bloque]);
   });
@@ -215,7 +213,6 @@ describe("orden de las hojas", () => {
       "3. Estructura": "componentes",
       "4. Componentes": "componentes",
       "5. Páginas": "paginas",
-      "6. Móvil": "movil",
     };
     for (const h of hojas) expect(h.capa, `${h.ruta} en «${h.bloque}»`).toBe(CAPA[h.bloque]);
     expect(ordenDeCapas()).toEqual([...new Set(hojas.map((h) => h.capa))]);

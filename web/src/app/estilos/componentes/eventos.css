@@ -28,11 +28,6 @@
   font-size: var(--letra-pequena);
 }
 
-/* La gravedad de un evento, el estado de una programación y el tipo de una anotación: un Chip. */
-.evento .chip {
-  justify-self: start;
-}
-
 .evento-grave .mensaje {
   color: var(--peligro);
   font-weight: var(--peso-medio);
@@ -45,4 +40,27 @@
   gap: var(--espacio-5);
   margin-top: var(--espacio-4);
   font-size: var(--letra-pequena);
+}
+
+.diario .evento {
+  grid-template-columns: 8rem 7.5rem 1fr auto;
+}
+
+.diario .mensaje {
+  white-space: pre-line;
+}
+
+/* Contenido estrecho (hasta 30rem): el mensaje del evento baja a su propia línea. */
+@container contenido (width <= 30rem) {
+  .evento {
+    grid-template-columns: 1fr auto;
+  }
+
+  .evento .mensaje {
+    grid-column: 1 / -1;
+  }
+
+  .diario .evento {
+    grid-template-columns: 1fr auto;
+  }
 }

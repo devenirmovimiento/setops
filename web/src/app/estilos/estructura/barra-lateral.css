@@ -158,7 +158,7 @@ a.marca {
 /* Barra plegada (src/lib/navegacion.ts): solo en pantallas anchas, quedan los iconos y las
    siglas; los nombres salen al pasar el ratón (title). Los conmutadores del pie se guardan:
    se despliega para usarlos. */
-@media (min-width: 56rem) {
+@media (width >= 56rem) {
   body.con-barra.barra-plegada {
     grid-template-columns: 4.5rem minmax(0, 1fr);
   }
@@ -212,4 +212,117 @@ a.marca {
   background: var(--acento);
   color: var(--sobre-acento);
   font-weight: var(--peso-fuerte);
+}
+
+.cabecera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espacio-4) var(--espacio-5);
+  padding: var(--espacio-5) var(--espacio-5);
+  border-bottom: var(--grosor-fino) solid var(--borde-sutil);
+  background: var(--superficie-papel);
+}
+
+.grupo-nav.vista-oculto .titulo-nav {
+  text-decoration: line-through;
+}
+
+/* La casilla de un grupo de la barra, a la altura de su título. */
+.grupo-nav {
+  position: relative;
+}
+
+.nav-inferior a[aria-current="page"] .icono-nav {
+  stroke-width: 2.25;
+}
+
+.nav-inferior .insignia-nav {
+  position: absolute;
+  top: var(--espacio-2);
+  left: calc(50% + var(--espacio-3));
+  margin-left: 0;
+}
+
+.contador-alertas {
+  color: var(--peligro);
+  background: var(--peligro-fondo);
+  border-radius: var(--radio-pildora);
+  padding: var(--espacio-1) var(--espacio-4);
+  font-size: var(--letra-pequena);
+  font-weight: var(--peso-medio);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+/* Pantallas estrechas: los enlaces de la navegación, tan altos como la zona táctil (el
+   contador de alertas, con los demás enlaces en componentes/botones.css). */
+@media (width <= 40rem) {
+  .navegacion a {
+    display: flex;
+    align-items: center;
+    min-height: var(--toque-min);
+  }
+}
+
+/* Hasta 56rem no hay sitio para la barra lateral: pasa arriba, con la marca y el botón «Menú»
+   a la vista y lo demás plegado hasta que se pulsa (una casilla: sin JavaScript). «Más» la
+   abre entera encima de la página, sobre la navegación de abajo y con su propio
+   desplazamiento. */
+@media (width < 56rem) {
+  body.con-barra .cabecera {
+    position: static;
+    height: auto;
+    overflow: visible;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--espacio-3) var(--espacio-4);
+    padding: var(--espacio-3) var(--espacio-5);
+    border-right: 0;
+    border-bottom: var(--grosor-fino) solid var(--borde-sutil);
+  }
+
+  body.con-barra .cabecera-marca {
+    flex: 1;
+    justify-content: flex-start;
+  }
+
+  .plegar-barra {
+    display: none;
+  }
+
+  body.con-barra .navegacion,
+  body.con-barra .cabecera-pie {
+    display: none;
+    flex-basis: 100%;
+  }
+
+  body.con-barra .menu-casilla:checked ~ .navegacion,
+  body.con-barra .menu-casilla:checked ~ .cabecera-pie {
+    display: flex;
+  }
+
+  body.con-barra .cabecera-pie {
+    margin-top: 0;
+    padding: var(--espacio-3) 0;
+  }
+
+  /* «Más» abre la barra entera encima de la página, sobre la navegación de abajo y con su
+     propio desplazamiento: se ve aunque se haya bajado por la página. */
+  body.con-barra:has(.menu-casilla:checked) .cabecera {
+    position: fixed;
+    inset: 0 0 var(--alto-nav-inferior);
+    z-index: var(--capa-cabecera-menu);
+    align-content: flex-start;
+    overflow-y: auto;
+    background: var(--superficie-fondo);
+  }
+}
+
+@media (width >= 56rem) {
+  html[data-demo] body.con-barra .cabecera {
+    top: var(--alto-leyenda-demo);
+    height: calc(100vh - var(--alto-leyenda-demo));
+  }
 }

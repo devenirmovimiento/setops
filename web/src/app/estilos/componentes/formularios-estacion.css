@@ -46,12 +46,6 @@
   font-family: var(--fuente-mono);
 }
 
-/* El botón suelto del nombre en la web, de su tamaño como el del nombre en la red (en la rejilla
-   se estiraba a todo el ancho). */
-.formulario-nombre > .boton {
-  justify-self: start;
-}
-
 /* «Nombre en la red», el segundo formulario de «Nombre de la estación»: separado del botón del
    primero, que si no parecía su título. */
 #nombre h3 {

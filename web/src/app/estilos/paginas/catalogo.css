@@ -76,15 +76,6 @@
   gap: var(--espacio-2) var(--espacio-4);
 }
 
-.muestra-color {
-  flex: none;
-  width: 2.5rem;
-  height: 1.75rem;
-  border-radius: var(--radio-pequeno);
-  border: var(--grosor-fino) solid var(--borde-sutil);
-  background: var(--muestra);
-}
-
 .muestra-espacio {
   display: inline-block;
   height: 1rem;

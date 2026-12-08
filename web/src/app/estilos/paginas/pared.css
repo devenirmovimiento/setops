@@ -72,12 +72,6 @@ html[data-demo] .pared {
   color: var(--acento);
 }
 
-.pared .refresco {
-  flex: 1;
-  font-size: var(--letra-pared-texto);
-  color: var(--texto-secundario);
-}
-
 .pared-boton {
   font-size: var(--letra-pared-texto);
   padding: var(--espacio-3) var(--espacio-5);
@@ -95,22 +89,6 @@ html[data-demo] .pared {
 }
 
 /* Lo urgente arriba y grande. */
-/* Lo urgente, en avisos (Aviso) a la medida de la pared: letra grande y a todo lo ancho. */
-.pared-urgente .aviso {
-  max-width: none;
-  padding: var(--espacio-3) var(--espacio-5);
-  border-width: var(--grosor-grueso);
-  border-radius: var(--radio);
-  font-size: var(--letra-pared-titulo);
-  font-weight: var(--peso-medio);
-}
-
-/* En la pared el icono de un aviso crece con su letra. */
-.pared-urgente .aviso-icono,
-.pared-sin-conexion .aviso-icono {
-  width: 1em;
-  height: 1em;
-}
 
 /* Sin conexión con la web no se sabe si todo va bien: la franja de «todo en orden» se calla. */
 .pared:has([data-sin-conexion]) .pared-en-orden {

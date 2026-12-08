@@ -1,23 +1,25 @@
 /* Índice de los estilos. Este archivo solo importa las hojas de `estilos/`, en el orden de
-   la cascada: los seis bloques de abajo, del más general al más concreto. Aquí no se
+   la cascada: los cinco bloques de abajo, del más general al más concreto. Aquí no se
    escriben reglas: cada una va en su hoja (web/README.md, «Estilos»).
 
    - Cada bloque va en una capa (`@layer`), declaradas aquí en su orden: variables, base,
      componentes (estructura y componentes comparten capa: se pisan entre ellas por orden y
-     especificidad, como siempre), páginas y móvil. Una regla de una capa posterior manda
-     sobre las de las anteriores sea cual sea su especificidad, así que una página o el móvil
-     no necesitan selectores más largos que el componente para ganarle; al revés, para que
-     algo de un componente no lo pise una página hay que excluirlo en la regla de la página.
+     especificidad, como siempre) y páginas. Una regla de una capa posterior manda sobre las
+     de las anteriores sea cual sea su especificidad, así que una página no necesita
+     selectores más largos que el componente para ganarle; al revés, para que algo de un
+     componente no lo pise una página hay que excluirlo en la regla de la página.
      Cada hoja se importa en la capa de su bloque; `tests/escalas.test.ts` lo comprueba.
-   - Una hoja nueva se añade aquí, dentro de su bloque: `componentes/` en el 4, `paginas/`
+   - Una hoja nueva se añade aquí, al final de su bloque: `componentes/` en el 4, `paginas/`
      en el 5. `tests/escalas.test.ts` falla si una hoja de `estilos/` no está importada.
-   - Lo de pantallas estrechas (`@media (max-width: …)`) va siempre en `estilos/movil.css`,
-     la última hoja, para que mande sobre todo lo anterior; ninguna otra hoja lo lleva. */
+   - Una clase, una hoja: lo que pinta una clase va en la hoja de su componente o de su
+     página, también lo de pantallas estrechas (`@container contenido (width <= 40rem)` o
+     `@media (width <= 40rem)`, con los cortes de variables.css) y lo de imprimir.
+     `tests/reparto-estilos.test.ts` lo comprueba. */
 
 /* ==========================================================================
    1. Variables. Colores de los dos temas y escalas de letra, espaciado y radio.
    ========================================================================== */
-@layer variables, base, componentes, paginas, movil;
+@layer variables, base, componentes, paginas;
 @import "./estilos/variables.css" layer(variables);
 
 /* ==========================================================================
@@ -77,15 +79,22 @@
 @import "./estilos/componentes/plegables.css" layer(componentes);
 @import "./estilos/componentes/demo.css" layer(componentes);
 @import "./estilos/componentes/vistas.css" layer(componentes);
+@import "./estilos/componentes/portada.css" layer(componentes);
+@import "./estilos/componentes/comparar.css" layer(componentes);
+@import "./estilos/componentes/tablero-rendimiento.css" layer(componentes);
+@import "./estilos/componentes/cableado.css" layer(componentes);
+@import "./estilos/componentes/cultivo.css" layer(componentes);
+@import "./estilos/componentes/recetas.css" layer(componentes);
+@import "./estilos/componentes/flujo.css" layer(componentes);
+@import "./estilos/componentes/explorador.css" layer(componentes);
+@import "./estilos/componentes/arrastres.css" layer(componentes);
 
 /* ==========================================================================
    5. Páginas. Lo que solo usa una página: portada, entrar, cableado, informes, comparar,
    rendimiento, cultivos, recetas, especies, tareas, calendario, inventario y reglas.
    ========================================================================== */
 @import "./estilos/paginas/entrar.css" layer(paginas);
-@import "./estilos/paginas/portada.css" layer(paginas);
 @import "./estilos/paginas/error.css" layer(paginas);
-@import "./estilos/paginas/comparar.css" layer(paginas);
 @import "./estilos/paginas/rendimiento.css" layer(paginas);
 @import "./estilos/paginas/informes.css" layer(paginas);
 @import "./estilos/paginas/cableado.css" layer(paginas);
@@ -107,14 +116,8 @@
 @import "./estilos/paginas/papelera.css" layer(paginas);
 @import "./estilos/paginas/integraciones.css" layer(paginas);
 @import "./estilos/paginas/graficas.css" layer(paginas);
-@import "./estilos/paginas/arrastres.css" layer(paginas);
 @import "./estilos/paginas/catalogo.css" layer(paginas);
 @import "./estilos/paginas/direcciones.css" layer(paginas);
 @import "./estilos/paginas/rapido.css" layer(paginas);
 @import "./estilos/paginas/promocion.css" layer(paginas);
 @import "./estilos/paginas/vistas.css" layer(paginas);
-
-/* ==========================================================================
-   6. Móvil. Pantallas estrechas. Siempre al final, para que manden sobre lo anterior.
-   ========================================================================== */
-@import "./estilos/movil.css" layer(movil);

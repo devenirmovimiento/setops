@@ -13,7 +13,11 @@ body.con-barra {
   transition: grid-template-columns var(--mov) var(--curva);
 }
 
+/* `main` es el contenedor `contenido`: lo que vive dentro se adapta al ancho que le queda
+   (`@container contenido (width <= 40rem)`), no al de la ventana. El cuerpo del panel derecho
+   es otro contenedor con el mismo nombre (estructura/panel-derecho.css). */
 main {
+  container: contenido / inline-size;
   max-width: 64rem;
   margin: 0 auto;
   padding: var(--espacio-6) var(--espacio-5) var(--espacio-7);
@@ -36,12 +40,29 @@ main li {
   max-width: 60rem;
 }
 
-.cabecera {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--espacio-4) var(--espacio-5);
-  padding: var(--espacio-5) var(--espacio-5);
-  border-bottom: var(--grosor-fino) solid var(--borde-sutil);
-  background: var(--superficie-papel);
+/* Al imprimir manda el papel: `main` deja de ser contenedor y nada se pone en estrecho por el
+   hueco (una tabla no pasa a fichas). */
+@media print {
+  main {
+    container-type: normal;
+  }
+}
+
+/* Hasta 56rem no hay sitio para la barra lateral (estructura/barra-lateral.css): la página es
+   una columna, `main` con menos relleno y, al final, el hueco de la barra de abajo y del botón
+   de las acciones rápidas, para que no tapen lo último. */
+@media (width < 56rem) {
+  body.con-barra {
+    display: block;
+  }
+
+  body.con-barra main {
+    padding: var(--espacio-5) var(--espacio-5) var(--espacio-7);
+  }
+
+  body.con-barra main::after {
+    content: "";
+    display: block;
+    height: calc(var(--alto-nav-inferior) + 5rem);
+  }
 }
