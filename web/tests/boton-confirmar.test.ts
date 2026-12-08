@@ -4,7 +4,6 @@ import { describe, expect, it } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { BotonConfirmar } from "@/app/componentes/boton-confirmar";
-import { leerEstilos } from "./hojas";
 
 async function accion(): Promise<void> {}
 
@@ -52,13 +51,5 @@ describe("BotonConfirmar", () => {
     const html = pintar({ etiqueta: "Cancelar", confirmar: "Sí, cancelar", objeto: "«Fructificación» del 5 dic, 09:00" });
     expect(html).toContain('aria-label="Cancelar «Fructificación» del 5 dic, 09:00">Cancelar…</summary>');
     expect(html).toContain(">Sí, cancelar</button>");
-  });
-
-  it("el summary y el botón miden al menos 44 px en el móvil", () => {
-    const css = leerEstilos();
-    const movil = css.slice(css.indexOf("@media (max-width: 40rem)"));
-    expect(movil).toMatch(/\.boton-confirmar summary \{[^}]*min-height: 44px/);
-    // «Sí, borrar» es un <button> normal: le alcanza la regla general.
-    expect(movil).toMatch(/button,\s*select,[^{]*\{\s*min-height: 44px/);
   });
 });

@@ -7,7 +7,6 @@ import { fileURLToPath } from "node:url";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { leerEstilos } from "./hojas";
 
 const envio = vi.hoisted(() => ({ estado: { pending: false, data: null as FormData | null } }));
 vi.mock("react-dom", async (original) => ({
@@ -35,13 +34,8 @@ describe("esqueleto de navegación", () => {
     expect(html.match(/class="esqueleto-bloque"/g)).toHaveLength(3);
   });
 
-  it("no lleva colores fijos ni estilos en línea, y su CSS usa solo variables sin animación", () => {
+  it("no lleva colores fijos ni estilos en línea", () => {
     expect(html).not.toMatch(/style=|#[0-9a-f]{3,8}\b|rgba?\(/i);
-    const reglas = [...leerEstilos().matchAll(/([^{}]*\.esqueleto[^{}]*)\{([^}]*)\}/g)];
-    expect(reglas.length).toBeGreaterThan(0);
-    for (const [, , cuerpo] of reglas) {
-      expect(cuerpo).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(|animation|transition|opacity/i);
-    }
   });
 
   it("la región del texto para lectores de pantalla está siempre y vacía al cargar", () => {

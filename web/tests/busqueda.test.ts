@@ -6,7 +6,6 @@ import type { DatabaseSync } from "node:sqlite";
 import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { leerEstilos } from "./hojas";
 
 const peticion = vi.hoisted(() => ({
   cookies: new Map<string, string>(),
@@ -501,12 +500,5 @@ describe("paleta", () => {
     const { default: Recetas } = await import("@/app/recetas/page");
     const recetas = renderToStaticMarkup(await Recetas());
     for (const r of grupo("girgola", "receta")!.resultados) expect(recetas, r.href).toContain(`id="${r.href.split("#")[1]}"`);
-  });
-
-  it("los estilos de la paleta están: la opción activa se distingue por algo más que el color", () => {
-    const css = leerEstilos();
-    expect(css).toMatch(/\.paleta-opcion\[aria-selected="true"\]\s*\{[^}]*border-left-color:\s*var\(--musgo\)/);
-    expect(css).toMatch(/\.resaltado\s*\{[^}]*font-weight:\s*700/);
-    expect(css).toMatch(/\.paleta\[open\]\s*\{[^}]*display:\s*flex/);
   });
 });

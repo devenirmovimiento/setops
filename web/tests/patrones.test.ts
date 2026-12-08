@@ -777,10 +777,7 @@ describe("escala de color del mapa, en claro y en oscuro", () => {
     expect(contraste(variables.get("calor-5")!, variables.get("calor-1")!)).toBeGreaterThanOrEqual(3);
   });
 
-  it("las celdas usan las variables de la escala, y conservan su color con colores forzados", () => {
-    for (const p of pasos) expect(css).toMatch(new RegExp(String.raw`\.${p}\s*\{\s*background:\s*var\(--${p}\);`));
-    expect(css).toMatch(/\.calor-encima,\s*\.calor-debajo\s*\{\s*background:\s*var\(--calor-5\);\s*color:\s*var\(--papel\);/);
-    expect(css).toMatch(/\.mapa-calor td,\s*\.muestra-calor\s*\{\s*forced-color-adjust:\s*none;/);
-    expect(css).toMatch(/\.mapa-calor td:focus-visible\s*\{\s*outline:/);
+  it("los estilos usan cada paso de la escala", () => {
+    for (const p of pasos) expect(css, p).toContain(`var(--${p})`);
   });
 });

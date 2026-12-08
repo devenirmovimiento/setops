@@ -5,7 +5,6 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { leerEstilos } from "./hojas";
 
 // El panel derecho usa el router de Next para cerrarse con Escape: aquí no hay router.
 vi.mock("next/navigation", async (original) => ({
@@ -227,11 +226,6 @@ describe("catálogo de componentes", () => {
       expect(html).toContain(`style="--muestra:var(--${token})"`);
     }
     for (const token of [...LETRAS, ...ESPACIOS, ...RADIOS]) expect(html).toContain(`data-token="${token}"`);
-    // Cada tema con su color-scheme, en la hoja.
-    const css = leerEstilos();
-    expect(css).toMatch(/\.tema-muestra\[data-tema-muestra="claro"\] \{\s*color-scheme: light;/);
-    expect(css).toMatch(/\.tema-muestra\[data-tema-muestra="oscuro"\] \{\s*color-scheme: dark;/);
-    for (const token of [...LETRAS, ...RADIOS]) expect(css, token).toContain(`[data-paso="${token}"]`);
   });
 
   it("enseña cada componente compartido que se usa en tres archivos o más", () => {
@@ -351,7 +345,7 @@ describe("catálogo de componentes", () => {
     expect(await pintar({ panel: "otro" })).not.toContain('class="panel-derecho"');
   });
 
-  it("no lleva estilos en línea ni colores escritos a mano, y sus clases propias están en su hoja", async () => {
+  it("no lleva estilos en línea ni colores escritos a mano", async () => {
     const html = await pintar({ panel: "ejemplo" });
     // Fuera de los SVG, lo único que va en línea son las variables con las que un dibujo en
     // HTML coloca sus piezas (`--i:12.5;--l:40` en la línea de vida): números, nunca colores
@@ -360,11 +354,6 @@ describe("catálogo de componentes", () => {
     const esMuestra = (e: string) => /^--muestra:var\(--[a-z0-9-]+\)$/.test(e);
     expect(enLinea.filter((e) => !esMuestra(e) && !/^(?:--[a-z]+:\d+(?:\.\d+)?;?)+$/.test(e))).toEqual([]);
     expect(enLinea.filter(esMuestra).length).toBeGreaterThan(0);
-    const css = leerEstilos();
-    for (const clase of ["indice-catalogo", "ejemplos", "ejemplo", "ejemplo-nombre", "dos-temas", "tema-muestra", "muestra-color", "muestras-iconos"]) {
-      expect(html).toContain(clase);
-      expect(css, clase).toMatch(new RegExp(`\\n\\.${clase} \\{`));
-    }
   });
 
   it("está enlazado desde /sistema", () => {

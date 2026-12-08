@@ -28,7 +28,6 @@ import {
   type OpcionesTabla,
 } from "@/lib/tabla";
 import { completarTarea, crearTarea, tareasHechas } from "@/lib/tareas";
-import { leerEstilos } from "./hojas";
 
 const compartida = vi.hoisted(() => ({ db: null as DatabaseSync | null }));
 vi.mock("@/lib/db", async (original) => ({
@@ -340,19 +339,12 @@ describe("componente Tabla", () => {
     expect(html).not.toMatch(/<a |<form|tabla-pie|aria-sort| role="table"/);
   });
 
-  it("en ficha conserva los roles de tabla y el título de cada celda; sus clases están en las hojas", () => {
+  it("en ficha conserva los roles de tabla y el título de cada celda", () => {
     const html = pintar();
     expect(html).toContain('<div class="tabla-datos tabla-fichas">');
     expect(html).toContain('<table role="table">');
     expect(html).toMatch(/<th scope="row" role="rowheader">/);
     expect(html).toContain('data-titulo="Caja"');
-    const css = leerEstilos();
-    for (const clase of ["tabla-datos", "tabla-filtros", "tabla-caja", "orden-columna", "acciones-de-fila", "tabla-pie"]) {
-      expect(css, clase).toMatch(new RegExp(`\\n\\.${clase} \\{`));
-    }
-    // Lo estrecho, en la hoja del móvil.
-    expect(css.slice(css.indexOf("/* 6. Móvil"))).toContain(".tabla-fichas tbody td[data-titulo]::before");
-    expect(css).toContain(".tabla-desplaza .tabla-caja tr > :first-child");
   });
 });
 

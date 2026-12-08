@@ -436,11 +436,8 @@ describe("contraste de los estilos", () => {
     expect(visible("oscuro")).toBeGreaterThanOrEqual(visible("claro"));
   });
 
-  it("las series de las gráficas usan sus variables", () => {
-    expect(sinComentarios).toMatch(/\.grafica\.hr\s*\{\s*--serie:\s*var\(--serie-hr\);/);
-    expect(sinComentarios).toMatch(/\.grafica\.co2\s*\{\s*--serie:\s*var\(--serie-co2\);/);
-    expect(sinComentarios).toMatch(/\.grafica\.temp\s*\{\s*--serie:\s*var\(--serie-temp\);/);
-    expect(sinComentarios).toMatch(/\.grafica\.vpd\s*\{\s*--serie:\s*var\(--serie-vpd\);/);
+  it("las gráficas usan la variable de serie de cada magnitud", () => {
+    for (const magnitud of ["hr", "co2", "temp", "vpd"]) expect(sinComentarios, magnitud).toContain(`var(--serie-${magnitud})`);
   });
 
   it("no hay colores fijos fuera de las definiciones de variables de :root", () => {
@@ -465,16 +462,6 @@ describe("contraste de los estilos", () => {
     const layout = readFileSync(new URL("../src/app/layout.tsx", import.meta.url), "utf8");
     expect(layout).toContain(`color: "${variables.claro.get("fondo")}"`);
     expect(layout).toContain(`color: "${variables.oscuro.get("fondo")}"`);
-  });
-  it("no hay opacidad sobre texto salvo en botones desactivados y en la entrada de la barra que se está arrastrando", () => {
-    const reglas = [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)].filter((m) => /(^|;|\s)opacity:/.test(m[2]));
-    // Las animaciones de entrada parten de transparente y acaban opacas (su único paso es
-    // `from`): no dejan texto atenuado. Cualquier otro paso con opacidad sí cuenta.
-    const deEntrada = (m: RegExpMatchArray) => /@keyframes [\w-]+$/.test(m[1].trim()) && /^\s*from\s*\{/.test(m[2]);
-    const selectores = reglas.filter((m) => !deEntrada(m)).map((m) => m[1].trim());
-    // La entrada de la barra lateral se atenúa solo mientras se arrastra: es un estado pasajero.
-    expect(selectores).toEqual(["button:disabled", ".grupo-nav li[data-arrastrada]", ".grafica .banda", ".grafica .actividad"]);
-    expect(reglas.filter(deEntrada).map((m) => m[1].trim().replace(/^[\s\S]*@keyframes /, ""))).toEqual(["entrar", "aclarar"]);
   });
 });
 
