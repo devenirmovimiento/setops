@@ -9,6 +9,11 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+- **La línea de vida dice si el cultivo mandaba en cada caja por la que pasó.** Hasta ahora
+  solo se sabía de la caja en la que está (o en la que estaba al cerrarse); ahora se guarda
+  por estancia, con sus cambios (migración 43), y la banda «Cajas» y su tabla se parten en
+  tramos cuando pasa a mandar o deja de hacerlo. Las estancias de antes siguen diciendo que
+  no se sabe.
 - **Registro de una estación: arranques y alertas resueltas en tablas de datos.** Los
   arranques de la placa se ordenan por número, motivo o duración y se filtran por motivo; las
   alertas resueltas pasan de las 10 últimas a las 200 últimas, 10 por página, con búsqueda,

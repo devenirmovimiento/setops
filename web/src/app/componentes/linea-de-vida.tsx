@@ -118,10 +118,7 @@ export function LineaDeVidaCultivo({
 
   const tituloFase = (f: FaseVida) =>
     `${f.texto}${f.aviso ? ` (${f.aviso})` : ""}, ${f.estado === "programada" || f.estado === "prevista" ? "previsto " : ""}${tramo(f)}`;
-  const mando = (c: CajaVida) =>
-    c.manda === null ? "" : c.manda ? (linea.enCurso ? "manda en sus consignas" : "mandaba en sus consignas") : linea.enCurso ? "no manda en sus consignas" : "no mandaba en sus consignas";
-  const mandoCorto = (c: CajaVida) =>
-    c.manda === null ? "" : `${c.manda ? "" : "no "}${linea.enCurso ? "manda" : "mandaba"}`;
+  const mando = (c: CajaVida) => (c.manda === null ? "" : `${mandoCorto(c, linea.enCurso)} en sus consignas`);
   const tituloCaja = (c: CajaVida) => `${c.nombre}${mando(c) ? `, ${mando(c)}` : ""}, ${tramo(c)}${c.abierta ? " (sigue en ella)" : ""}`;
 
   const bandas = (
@@ -177,13 +174,13 @@ export function LineaDeVidaCultivo({
       </Banda>
 
       <Banda id="cajas" titulo="Cajas">
-        {linea.cajas.map((c, i) => (
+        {linea.cajas.map((c) => (
           <Pieza
             key={`${c.estacion_id}-${c.desde_s}`}
             href={c.href}
             compacta={compacta}
             className="lv-tramo lv-caja"
-            data-par={i % 2 === 0 || undefined}
+            data-par={c.estancia % 2 === 0 || undefined}
             data-manda={c.manda === null ? "sin-dato" : c.manda ? "si" : "no"}
             style={sitio(pos(c.desde_s), largo(c.desde_s, c.hasta_s))}
             title={tituloCaja(c)}
@@ -191,7 +188,7 @@ export function LineaDeVidaCultivo({
           >
             <span className="lv-texto">
               <strong>{c.nombre}</strong>{" "}
-              <span className="lv-detalle">{mandoCorto(c)}</span>
+              <span className="lv-detalle">{mandoCorto(c, linea.enCurso)}</span>
             </span>
           </Pieza>
         ))}
@@ -299,7 +296,7 @@ export function LineaDeVidaCultivo({
     <div className="linea-de-vida" data-linea-de-vida={linea.cultivo_id} data-compacta={compacta || undefined} data-dias={dias}>
       <p className="lv-resumen" data-resumen-vida>
         {plural(vividos, "día", "días")} · {plural(ocurridas.length, "fase", "fases")}
-        {programadas > 0 ? ` y ${plural(programadas, "programada", "programadas")}` : ""} · {plural(linea.cajas.length, "caja", "cajas")} ·{" "}
+        {programadas > 0 ? ` y ${plural(programadas, "programada", "programadas")}` : ""} · {plural(new Set(linea.cajas.map((c) => c.estancia)).size, "caja", "cajas")} ·{" "}
         {plural(cuenta("cosecha"), "cosecha", "cosechas")}
         {cosechado > 0 ? ` (${cosechado >= 1000 ? `${(cosechado / 1000).toLocaleString("es-ES", { maximumFractionDigits: 2 })} kg` : `${cosechado.toLocaleString("es-ES", { maximumFractionDigits: 1 })} g`})` : ""} ·{" "}
         {plural(cuenta("incidencia"), "incidencia", "incidencias")}
@@ -361,7 +358,9 @@ export function LineaDeVidaCultivo({
             {linea.conClima
               ? "La barra de cada día es más alta cuanto más tiempo estuvo esa magnitud en consigna. "
               : "Todavía no hay clima que resumir. "}
-            {linea.cajas.length > 1 ? "De las cajas anteriores no se guarda si mandaba en sus consignas. " : ""}
+            {linea.cajas.some((c) => c.manda === null)
+              ? "De las estancias de antes de que se guardara no se sabe si mandaba en sus consignas. "
+              : ""}
             {linea.hitos_fuera > 0
               ? `${plural(linea.hitos_fuera, "anotación fechada", "anotaciones fechadas")} muy lejos del cultivo no ${linea.hitos_fuera === 1 ? "cabe" : "caben"} en el eje: ${linea.hitos_fuera === 1 ? "está" : "están"} en el diario. `
               : ""}
@@ -374,6 +373,12 @@ export function LineaDeVidaCultivo({
       )}
     </div>
   );
+}
+
+/** «manda», «no mandaba»…: en presente solo el tramo en el que sigue un cultivo en curso. */
+function mandoCorto(c: CajaVida, enCurso: boolean): string {
+  if (c.manda === null) return "";
+  return `${c.manda ? "" : "no "}${enCurso && c.abierta ? "manda" : "mandaba"}`;
 }
 
 function Pct({ dia, variable }: { dia: DiaVida; variable: VariableClima }) {
@@ -437,7 +442,7 @@ export function TablaVida({ linea, zona }: { linea: LineaDeVida; zona: string })
                           <span key={`${c.estacion_id}-${c.desde_s}`}>
                             {i > 0 ? " → " : ""}
                             <Link href={c.href}>{c.nombre}</Link>
-                            {c.manda === null ? "" : ` (${c.manda ? "" : "no "}${linea.enCurso ? "manda" : "mandaba"})`}
+                            {c.manda === null ? "" : ` (${mandoCorto(c, linea.enCurso)})`}
                           </span>
                         ))}
                   </td>

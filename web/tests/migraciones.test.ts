@@ -159,6 +159,35 @@ describe("migraciones", () => {
     db.close();
   });
 
+  it("la 43 da por sabido el mando solo en la última estancia de cada cultivo", () => {
+    const db = new DatabaseSync(":memory:");
+    db.exec("PRAGMA foreign_keys = ON");
+    aplicarMigraciones(db, MIGRACIONES.filter((m) => m.id < 43));
+    db.prepare("INSERT INTO estaciones (mac, nombre, direccion, origen) VALUES ('AA:BB:CC:DD:EE:FF', 'caja1', 'x', 'manual')").run();
+    db.prepare("INSERT INTO estaciones (mac, nombre, direccion, origen) VALUES ('AA:BB:CC:DD:EE:00', 'caja2', 'y', 'manual')").run();
+    // Uno trasladado que manda en caja2, otro que no manda en caja1 y uno cerrado que mandaba.
+    db.prepare("INSERT INTO cultivos (estacion_id, nombre, inicio, manda) VALUES (2, 'Viajero', 1000, 1)").run();
+    db.prepare("INSERT INTO cultivos (estacion_id, nombre, inicio, manda) VALUES (1, 'Segundo', 1500, 0)").run();
+    db.prepare("INSERT INTO cultivos (estacion_id, nombre, inicio, fin, manda) VALUES (1, 'Viejo', 100, 900, 1)").run();
+    const estancia = db.prepare("INSERT INTO estancias (cultivo_id, estacion_id, desde, hasta) VALUES (?, ?, ?, ?)");
+    estancia.run(1, 1, 1000, 2000);
+    estancia.run(1, 2, 2000, null);
+    estancia.run(2, 1, 1500, null);
+    estancia.run(3, 1, 100, 900);
+
+    expect(aplicarMigraciones(db)).toEqual(MIGRACIONES.filter((m) => m.id >= 43).map((m) => m.id));
+    expect(db.prepare("SELECT estancia_id, desde, manda FROM mandos ORDER BY estancia_id").all()).toEqual([
+      { estancia_id: 2, desde: 2000, manda: 1 },
+      { estancia_id: 3, desde: 1500, manda: 0 },
+      { estancia_id: 4, desde: 100, manda: 1 },
+    ]);
+    // Se borra con su estancia (y esta, con el cultivo).
+    db.prepare("DELETE FROM cultivos WHERE id = 1").run();
+    expect(db.prepare("SELECT COUNT(*) AS n FROM mandos").get()).toEqual({ n: 2 });
+    expect(() => db.prepare("INSERT INTO mandos (estancia_id, desde, manda) VALUES (3, 1, 2)").run()).toThrow(/CHECK/);
+    db.close();
+  });
+
   it("una migración que rehace una tabla con las claves foráneas apagadas falla entera si rompe alguna", () => {
     const db = new DatabaseSync(":memory:");
     db.exec("PRAGMA foreign_keys = ON");

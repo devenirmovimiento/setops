@@ -22,6 +22,8 @@ import {
   type Anotacion,
   type Cultivo,
   type EstanciaConNombre,
+  type Mando,
+  mandosDe,
 } from "./cultivos";
 import { VARIABLES_CLIMA, estadisticasCultivo, type VariableClima } from "./estadisticas";
 import { enlaceAGraficas } from "./explorador";
@@ -75,17 +77,22 @@ export interface FaseVida {
   texto: string;
 }
 
-/** Un tramo de la banda de cajas: una estancia. */
+/**
+ * Un tramo de la banda de cajas: una estancia, o un trozo de ella si mientras estuvo allí
+ * pasó a mandar o dejó de hacerlo.
+ */
 export interface CajaVida {
   estacion_id: number;
   nombre: string;
+  /** Qué estancia es, por orden desde 0 (los trozos de una misma estancia comparten número). */
+  estancia: number;
   desde_s: number;
   hasta_s: number;
-  /** Sigue en ella. */
+  /** Sigue en ella (solo el último trozo de la estancia abierta). */
   abierta: boolean;
   /**
-   * Si manda en sus consignas. Solo se sabe de la caja en la que está (o en la que estaba
-   * al cerrarse): de las anteriores no se guarda, y vale `null`.
+   * Si mandaba en sus consignas en este tramo. `null` si no se sabe: las estancias anteriores
+   * a que se empezara a guardar (migración 43), salvo la última, que se da por la de ahora.
    */
   manda: boolean | null;
   /** Explorador de gráficas con el cultivo y los días de la estancia. */
@@ -190,7 +197,12 @@ export interface EntradaLineaDeVida {
   programaciones: Programacion[];
   /** Del diario, en cualquier orden y sin las de la papelera. */
   anotaciones: Pick<Anotacion, "id" | "ts" | "tipo" | "texto" | "peso_g" | "oleada">[];
-  estancias: Pick<EstanciaConNombre, "estacion_id" | "estacion_nombre" | "desde" | "hasta">[];
+  estancias: (Pick<EstanciaConNombre, "estacion_id" | "estacion_nombre" | "desde" | "hasta"> & { id?: number })[];
+  /**
+   * Si mandaba en cada estancia y desde cuándo (`mandosDe`). Sin ellos, solo se sabe de la
+   * última estancia (lo que dice `cultivo.manda`).
+   */
+  mandos?: Pick<Mando, "estancia_id" | "desde" | "manda">[];
   /** Fotos por anotación. */
   fotos?: Map<number, unknown[]>;
   tareas?: Pick<Tarea, "id" | "titulo" | "vence" | "hecha_en">[];
@@ -317,30 +329,73 @@ function ultimoDia(desde_s: number, hasta_s: number, zona: string): string {
   return fechaFormulario(Math.max(desde_s, hasta_s - 1), zona);
 }
 
-/** Las cajas por las que pasó, por orden: una por estancia (sin estancias, la suya entera). */
+/**
+ * Si mandaba en una estancia `[desde_s, hasta_s)`, por trozos seguidos, con lo apuntado en
+ * ella (`mandos`). Lo de antes de la primera fila, o la estancia entera sin filas, vale
+ * `sinDato`. Dos trozos seguidos con el mismo valor se juntan.
+ */
+function trozosDeMando(
+  desde_s: number,
+  hasta_s: number,
+  filas: Pick<Mando, "desde" | "manda">[],
+  sinDato: boolean | null,
+): { desde_s: number; hasta_s: number; manda: boolean | null }[] {
+  const trozos: { desde_s: number; hasta_s: number; manda: boolean | null }[] = [{ desde_s, hasta_s, manda: sinDato }];
+  const ordenadas = [...filas].sort((a, b) => Number(a.desde) - Number(b.desde));
+  for (const f of ordenadas) {
+    const t = Math.max(desde_s, Number(f.desde));
+    if (t >= hasta_s && hasta_s > desde_s) continue;
+    const manda = Number(f.manda) === 1;
+    const ultimo = trozos[trozos.length - 1];
+    if (t <= ultimo.desde_s) ultimo.manda = manda;
+    else if (ultimo.manda !== manda) {
+      ultimo.hasta_s = t;
+      trozos.push({ desde_s: t, hasta_s, manda });
+    }
+  }
+  // Un cambio que deja a uno igual que el anterior (al pisar el primero) los junta.
+  return trozos.reduce<typeof trozos>((acc, x) => {
+    const prev = acc[acc.length - 1];
+    if (prev && prev.manda === x.manda) prev.hasta_s = x.hasta_s;
+    else acc.push({ ...x });
+    return acc;
+  }, []);
+}
+
+/**
+ * Las cajas por las que pasó, por orden: una por estancia (sin estancias, la suya entera),
+ * partida en trozos si mientras estuvo en ella pasó a mandar en sus consignas o dejó de hacerlo.
+ */
 export function cajasDeVida(
   cultivo: EntradaLineaDeVida["cultivo"],
   estancias: EntradaLineaDeVida["estancias"],
   ahora_s: number,
   zona: string,
+  mandos?: EntradaLineaDeVida["mandos"],
 ): CajaVida[] {
   const tope = Math.max(cultivo.fin ?? ahora_s, cultivo.inicio);
   const lista =
     estancias.length > 0
       ? [...estancias].sort((a, b) => a.desde - b.desde)
       : [{ estacion_id: cultivo.estacion_id, estacion_nombre: cultivo.estacion_nombre ?? "su caja", desde: cultivo.inicio, hasta: cultivo.fin }];
-  return lista.map((e, i) => {
+  return lista.flatMap((e, i) => {
     const desde_s = Number(e.desde);
     const hasta_s = Math.max(desde_s, e.hasta === null ? tope : Number(e.hasta));
-    return {
+    const id = "id" in e && e.id !== undefined ? Number(e.id) : null;
+    const filas = id === null ? [] : (mandos ?? []).filter((m) => Number(m.estancia_id) === id);
+    // Sin nada apuntado, de la última se sabe lo de ahora (o lo del cierre); de las demás, no.
+    const sinDato = filas.length === 0 && i === lista.length - 1 ? cultivo.manda === 1 : null;
+    const trozos = trozosDeMando(desde_s, hasta_s, filas, sinDato);
+    return trozos.map((t, j) => ({
       estacion_id: Number(e.estacion_id),
       nombre: e.estacion_nombre,
-      desde_s,
-      hasta_s,
-      abierta: e.hasta === null,
-      manda: i === lista.length - 1 ? cultivo.manda === 1 : null,
-      href: enlaceAGraficas({ cultivo: cultivo.id, desde: fechaFormulario(desde_s, zona), hasta: ultimoDia(desde_s, hasta_s, zona) }),
-    };
+      estancia: i,
+      desde_s: t.desde_s,
+      hasta_s: t.hasta_s,
+      abierta: e.hasta === null && j === trozos.length - 1,
+      manda: t.manda,
+      href: enlaceAGraficas({ cultivo: cultivo.id, desde: fechaFormulario(t.desde_s, zona), hasta: ultimoDia(t.desde_s, t.hasta_s, zona) }),
+    }));
   });
 }
 
@@ -386,7 +441,7 @@ export function construirLineaDeVida(entrada: EntradaLineaDeVida, ahora_s: numbe
   const inicio_s = cultivo.inicio;
   const fin_s = Math.max(cultivo.fin ?? ahora_s, inicio_s);
   const fases = fasesDeVida(cultivo, entrada.programaciones, entrada.anotaciones, ahora_s, zona);
-  const cajas = cajasDeVida(cultivo, entrada.estancias, ahora_s, zona);
+  const cajas = cajasDeVida(cultivo, entrada.estancias, ahora_s, zona, entrada.mandos);
   const hrefDiario = (id: number) => enlaceCon(rutaPaginaCultivo(cultivo.id, "diario"), {}, `anotacion-${id}`);
 
   // Hasta dónde puede alargarse el eje por lo que cae fuera de la vida del cultivo.
@@ -530,6 +585,7 @@ export function lineaDeVida(
       programaciones: listarProgramaciones(cultivo.id, db),
       anotaciones: listarAnotaciones(cultivo.id, db),
       estancias,
+      mandos: mandosDe(cultivo.id, db),
       fotos: fotosDeCultivo(cultivo.id, db),
       tareas: [...tareasHechas(filtro, TAREAS_HECHAS, db), ...tareasPendientes(filtro, db)],
       clima: (desde_s, hasta_s) => {

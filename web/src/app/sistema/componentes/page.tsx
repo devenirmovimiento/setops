@@ -107,8 +107,14 @@ const VIDA = construirLineaDeVida(
       { id: 5, ts: AHORA_S - 2 * DIA_S, tipo: "nota", texto: "Segunda tanda de primordios", peso_g: null, oleada: null },
     ],
     estancias: [
-      { estacion_id: 1, estacion_nombre: "caja1", desde: AHORA_S - 24 * DIA_S, hasta: AHORA_S - 15 * DIA_S },
-      { estacion_id: 2, estacion_nombre: "caja2", desde: AHORA_S - 15 * DIA_S, hasta: null },
+      { id: 1, estacion_id: 1, estacion_nombre: "caja1", desde: AHORA_S - 24 * DIA_S, hasta: AHORA_S - 15 * DIA_S },
+      { id: 2, estacion_id: 2, estacion_nombre: "caja2", desde: AHORA_S - 15 * DIA_S, hasta: null },
+    ],
+    // En caja1 mandaba; en caja2 llegó sin mandar y pasó a hacerlo al cerrarse el otro cultivo.
+    mandos: [
+      { estancia_id: 1, desde: AHORA_S - 24 * DIA_S, manda: 1 },
+      { estancia_id: 2, desde: AHORA_S - 15 * DIA_S, manda: 0 },
+      { estancia_id: 2, desde: AHORA_S - 8 * DIA_S, manda: 1 },
     ],
     fotos: new Map([[5, [1, 2]]]),
     tareas: [
