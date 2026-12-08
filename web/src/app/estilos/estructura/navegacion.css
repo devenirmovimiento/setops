@@ -22,17 +22,6 @@
   scroll-margin-top: var(--espacio-5);
 }
 
-.contador-alertas {
-  color: var(--peligro);
-  background: var(--peligro-fondo);
-  border-radius: var(--radio-pildora);
-  padding: var(--espacio-1) var(--espacio-4);
-  font-size: var(--letra-pequena);
-  font-weight: var(--peso-medio);
-  text-decoration: none;
-  white-space: nowrap;
-}
-
 .salir {
   align-self: center;
 }
@@ -44,21 +33,6 @@
   align-self: center;
   display: inline-flex;
   gap: var(--espacio-2);
-}
-
-/* También al pasar por encima: el hover de `secundario` no lo aclara. */
-.conmutador-tema .boton[aria-pressed="true"],
-.conmutador-atajos .boton[aria-pressed="true"],
-.conmutador-tema .boton[aria-pressed="true"]:hover,
-.conmutador-atajos .boton[aria-pressed="true"]:hover {
-  background: var(--acento);
-  color: var(--sobre-acento);
-}
-
-/* El botón de un conmutador que se está enviando, también a la vista. */
-.conmutador-tema .boton[aria-busy="true"],
-.conmutador-atajos .boton[aria-busy="true"] {
-  border-style: dashed;
 }
 
 .titulo-seccion {
@@ -76,7 +50,8 @@
   padding: 0;
   display: flex;
   flex-wrap: wrap;
-  /* En el móvil los enlaces miden 44 px de alto: el último nivel, que es texto, se centra con ellos. */
+  /* En el móvil los enlaces miden 44 px de alto: el último nivel, que es texto, se centra con
+     ellos. */
   align-items: center;
   gap: var(--espacio-2);
   font-size: var(--letra-pequena);
@@ -88,7 +63,8 @@
   margin-right: var(--espacio-2);
 }
 
-/* Subnavegación de una sección (Cultivos | Recetas): la página actual, en negrita y sin enlace. */
+/* Subnavegación de una sección (Cultivos | Recetas): la página actual, en negrita y sin
+   enlace. */
 .subnavegacion {
   display: flex;
   flex-wrap: wrap;
@@ -99,4 +75,8 @@
   color: var(--texto);
   font-weight: var(--peso-fuerte);
   text-decoration: none;
+}
+
+.panel-derecho-cuerpo > section > .titulo-seccion {
+  display: none;
 }

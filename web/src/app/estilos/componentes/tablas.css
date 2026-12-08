@@ -51,8 +51,7 @@
   color: var(--texto-secundario);
 }
 
-.tabla-clima .extremos,
-.tabla-clima .no-disponible {
+.tabla-clima .extremos {
   color: var(--texto-secundario);
 }
 
@@ -102,15 +101,6 @@
   align-items: end;
   gap: var(--espacio-3) var(--espacio-5);
   font-size: var(--letra-pequena);
-}
-
-.tabla-filtros .campo {
-  flex: 0 1 14rem;
-}
-
-.tabla-filtros .campo:first-of-type {
-  flex-grow: 1;
-  max-width: 22rem;
 }
 
 /* A la altura de los campos, no de sus etiquetas. */
@@ -222,10 +212,6 @@
   box-shadow: var(--sombra-marca-lateral);
 }
 
-.tabla-cultivos th .chip {
-  margin-left: var(--espacio-2);
-}
-
 .tabla-cultivos .especie-cultivo {
   display: block;
   font-weight: var(--peso-normal);
@@ -235,14 +221,154 @@
   color: var(--texto-secundario);
 }
 
-.tabla-tareas-hechas .tarea-titulo {
-  display: block;
-  text-decoration: line-through;
-  color: var(--texto-secundario);
-}
-
-.tabla-tareas-hechas .tarea-detalle,
 .tabla-tareas-hechas .tarea-datos {
   display: block;
   font-weight: var(--peso-normal);
+}
+
+/* Tabla de datos (`Tabla`) con las filas en ficha: en un hueco estrecho cada fila es una
+   tarjeta con su cabecera de fila como título y cada celda con el título de su columna
+   delante. De la cabecera quedan los enlaces para ordenar, en una línea que parte. */
+@container contenido (width <= 40rem) {
+  .tabla-fichas .tabla-caja {
+    overflow-x: visible;
+    background: none;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .tabla-fichas table,
+  .tabla-fichas thead,
+  .tabla-fichas tbody,
+  .tabla-fichas tbody tr,
+  .tabla-fichas tbody th {
+    display: block;
+  }
+
+  .tabla-fichas thead tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 var(--espacio-5);
+    margin-bottom: var(--espacio-3);
+  }
+
+  .tabla-fichas thead tr::before {
+    content: "Ordenar:";
+    color: var(--texto-secundario);
+  }
+
+  .tabla-fichas thead th {
+    padding: 0;
+    border: 0;
+  }
+
+  .tabla-fichas thead th:not(.ordenable),
+  .tabla-fichas thead tr:not(:has(.ordenable)) {
+    display: none;
+  }
+
+  .tabla-fichas .orden-columna {
+    align-items: center;
+    min-height: var(--toque-min);
+  }
+
+  .tabla-fichas tbody tr {
+    padding: var(--espacio-4) var(--espacio-5);
+    margin-bottom: var(--espacio-3);
+    background: var(--superficie-papel);
+    border: var(--grosor-fino) solid var(--borde-sutil);
+    border-radius: var(--radio);
+  }
+
+  .tabla-fichas tbody th,
+  .tabla-fichas tbody td,
+  .tabla-fichas tbody .numerica {
+    padding: var(--espacio-1) 0;
+    border: 0;
+    text-align: left;
+    white-space: normal;
+  }
+
+  .tabla-fichas tbody th {
+    font-size: var(--letra-base);
+  }
+
+  .tabla-fichas tbody td {
+    display: flex;
+    gap: var(--espacio-4);
+    width: auto;
+  }
+
+  .tabla-fichas tbody td:empty {
+    display: none;
+  }
+
+  .tabla-fichas tbody td[data-titulo]::before {
+    content: attr(data-titulo);
+    flex: 0 0 6.5rem;
+    color: var(--texto-secundario);
+  }
+
+  .tabla-fichas .acciones-de-fila {
+    justify-content: flex-start;
+  }
+
+  /* La franja de «en curso» pasa de la celda a la ficha entera. */
+  .tabla-cultivos tr.en-curso {
+    border-left: var(--grosor-marca) solid var(--acento);
+  }
+
+  .tabla-cultivos tr.en-curso > th {
+    box-shadow: none;
+  }
+}
+
+/* Pantallas estrechas: los enlaces de páginas, tamaños y filtros de una tabla, tan altos y
+   anchos como la zona táctil. */
+@media (width <= 40rem) {
+  .tabla-paginas a,
+  .tabla-tamanos a,
+  .tabla-filtros > a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: var(--toque-min);
+    min-width: var(--toque-min);
+  }
+}
+
+@media print {
+  .informe-cultivo .tabla-desplazable {
+    overflow: visible;
+    border: none;
+  }
+}
+
+.datos-informe .extremos {
+  color: var(--texto-secundario);
+}
+
+/* Tabla cronológica. */
+.tabla-vida .tabla-desplazable {
+  max-height: 28rem;
+  overflow-x: auto;
+}
+
+/* Informe semanal (/informes): una lista de términos por estación. */
+.datos-informe {
+  display: grid;
+  grid-template-columns: minmax(7rem, max-content) 1fr;
+  gap: var(--espacio-2) var(--espacio-5);
+  margin: var(--espacio-3) 0 0;
+  font-family: var(--fuente-datos);
+  font-variant-numeric: tabular-nums;
+}
+
+.datos-informe dt {
+  color: var(--texto-secundario);
+}
+
+.datos-informe dd {
+  margin: 0;
 }

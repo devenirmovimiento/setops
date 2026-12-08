@@ -16,7 +16,8 @@
   white-space: nowrap;
 }
 
-/* Lo buscado dentro de un resultado (`resaltado.tsx`): en negrita y subrayado, sin depender del color. */
+/* Lo buscado dentro de un resultado (`resaltado.tsx`): en negrita y subrayado, sin depender
+   del color. */
 .resaltado {
   background: transparent;
   color: inherit;
@@ -169,4 +170,24 @@
 
 .tabla-atajos td:first-child {
   white-space: nowrap;
+}
+
+/* Pantallas estrechas: la paleta más cerca del borde, opciones altas para el dedo y sin la
+   ayuda del teclado. */
+@media (width <= 40rem) {
+  /* La paleta de búsqueda: más cerca del borde, opciones altas para el dedo y sin la ayuda del
+     teclado. */
+  .paleta {
+    margin-top: var(--espacio-5);
+  }
+
+  .paleta-opcion {
+    align-content: center;
+    min-height: var(--toque-min);
+  }
+
+  .paleta-ayuda [aria-hidden="true"],
+  .buscar-nav .atajo {
+    display: none;
+  }
 }

@@ -78,23 +78,9 @@
   font-weight: var(--peso-medio);
 }
 
-.bloque-regla .ayuda {
-  margin: 0;
-}
-
 .accion-regla {
   display: grid;
   gap: var(--espacio-3);
-}
-
-.editor-regla .campo-ancho {
-  grid-column: 1 / -1;
-}
-
-/* La unidad del tiempo es un desplegable: con la letra y el color de los demás controles. */
-.editor-regla .unidad:has(select) {
-  color: inherit;
-  font-size: inherit;
 }
 
 .ensayo-regla {

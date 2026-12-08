@@ -64,3 +64,51 @@
   margin: var(--espacio-2) 0 var(--espacio-3);
   font-size: var(--letra-pequena);
 }
+
+/* Marcas del explorador de gráficas (grafica-explorador.tsx) y de su lista: el color va en
+   `--marca`, gris si el tipo no tiene uno propio. */
+.lista-marcas li {
+  --marca: var(--texto-secundario);
+}
+
+.grafica .marca-explorador {
+  --marca: var(--texto-secundario);
+}
+
+.grafica .marca-explorador .linea-marca {
+  stroke: var(--marca);
+  stroke-width: 1.2;
+  stroke-dasharray: 4 3;
+}
+
+.grafica .marca-explorador .zona-marca {
+  stroke: var(--marca);
+  stroke-width: 10;
+  stroke-opacity: 0;
+  pointer-events: stroke;
+}
+
+.grafica .marca-explorador .cabeza-marca {
+  fill: var(--marca);
+  stroke: var(--marca);
+  stroke-width: 1.2;
+}
+
+.grafica .marca-explorador.marca-fase,
+.lista-marcas .marca-fase {
+  --marca: var(--acento);
+}
+
+.grafica .marca-explorador.marca-cosecha,
+.lista-marcas .marca-cosecha,
+.grafica .marca-explorador.marca-traslado,
+.lista-marcas .marca-traslado {
+  --marca: var(--aviso);
+}
+
+.grafica .marca-explorador.marca-alerta,
+.lista-marcas .marca-alerta,
+.grafica .marca-explorador.marca-incidencia,
+.lista-marcas .marca-incidencia {
+  --marca: var(--peligro);
+}

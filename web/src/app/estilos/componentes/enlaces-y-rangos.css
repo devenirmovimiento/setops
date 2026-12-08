@@ -32,10 +32,6 @@
   margin: 0;
 }
 
-.panel > .meta {
-  margin: 0;
-}
-
 .rangos {
   display: flex;
   gap: var(--espacio-2);
@@ -49,4 +45,12 @@
   text-decoration: none;
   font-size: var(--letra-pequena);
   background: var(--superficie-papel);
+}
+
+/* Pantallas estrechas: los rangos parten en varias líneas (cada enlace, tan alto como la
+   zona táctil: componentes/botones.css). */
+@media (width <= 40rem) {
+  .rangos {
+    flex-wrap: wrap;
+  }
 }

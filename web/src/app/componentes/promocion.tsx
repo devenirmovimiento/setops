@@ -1,7 +1,7 @@
 // Página de promoción: la portada (`/`) en modo demo (src/lib/demo.ts). Qué es setops, una
 // vista en vivo de la propia demo (la primera caja simulada, con sus minigráficas de 24 h),
 // cómo instalarlo y el botón «Ver la demo», que lleva al panel (`/inicio`). Se pinta sin la
-// barra lateral (src/app/layout.tsx); estilos en src/app/estilos/paginas/promocion.css.
+// barra lateral (src/app/layout.tsx); estilos en src/app/estilos/componentes/promocion.css.
 //
 // «Ver la demo» y los enlaces a la web son `<a>` normales: el layout decide si hay barra y
 // solo se vuelve a pintar con una carga completa.

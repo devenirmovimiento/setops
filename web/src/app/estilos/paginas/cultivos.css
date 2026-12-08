@@ -2,108 +2,6 @@
 
 /* Cultivos (src/app/cultivos/) y el cultivo en curso del panel. */
 
-.datos-cultivo {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--espacio-3) var(--espacio-7);
-  margin: 0;
-}
-
-.datos-cultivo dt {
-  color: var(--texto-secundario);
-  font-size: var(--letra-pequena);
-}
-
-.datos-cultivo dd {
-  margin: 0;
-  font-family: var(--fuente-datos);
-  font-variant-numeric: tabular-nums;
-}
-
-.notas-cultivo {
-  margin: 0;
-  white-space: pre-line;
-  max-width: var(--ancho-lectura);
-}
-
-/* Rendimiento de un cultivo: gráfico de barras por oleada (componentes/rendimiento-cultivo.tsx). */
-.rendimiento-cultivo {
-  min-width: 0;
-}
-
-.barras-oleadas {
-  margin: var(--espacio-4) 0 0;
-  max-width: 24rem;
-  padding: var(--espacio-3) var(--espacio-4);
-}
-
-.barras-oleadas figcaption {
-  font-size: var(--letra-pequena);
-  color: var(--texto-secundario);
-}
-
-.barras-oleadas .base {
-  stroke: var(--borde-control);
-  stroke-width: 1;
-}
-
-.barras-oleadas .barra rect {
-  fill: var(--acento);
-}
-
-.barras-oleadas .barra.sin-oleada rect {
-  fill: var(--texto-secundario);
-}
-
-/* El tamaño de letra va en el atributo font-size del SVG: unidades del viewBox, que se escala con la figura. */
-.barras-oleadas .eje {
-  fill: var(--texto-secundario);
-}
-
-.formulario-cultivo {
-  max-width: var(--ancho-lectura);
-}
-
-.formulario-cultivo input.corto {
-  flex: 0 1 12rem;
-  min-width: 10rem;
-}
-
-.tipos-anotacion {
-  border: none;
-  padding: 0;
-  background: none;
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--espacio-3) var(--espacio-5);
-}
-
-.tipos-anotacion legend {
-  font-size: var(--letra-pequena);
-  padding: 0;
-  margin-bottom: var(--espacio-2);
-}
-
-.diario .evento {
-  grid-template-columns: 8rem 7.5rem 1fr auto;
-}
-
-.diario .anotacion-fase .gravedad {
-  color: var(--acento);
-}
-
-.diario .anotacion-cosecha .gravedad {
-  color: var(--aviso);
-}
-
-.diario .anotacion-incidencia .gravedad {
-  color: var(--peligro);
-}
-
-.diario .mensaje {
-  white-space: pre-line;
-}
-
 /* Fotos de una anotación (src/lib/fotos.ts): miniaturas en una fila propia bajo el texto,
    cada una con su «Borrar…». El campo del formulario es componentes/campo-fotos.tsx. */
 .evento > .fotos-anotacion {
@@ -138,18 +36,6 @@
   background: var(--superficie-papel);
 }
 
-.fotos-anotacion .boton-confirmar[open] {
-  max-width: 18rem;
-}
-
-.campo-fotos input[type="file"] {
-  max-width: 100%;
-}
-
-.campo-fotos .error-campo {
-  color: var(--peligro);
-}
-
 .programaciones {
   margin-bottom: var(--espacio-5);
 }
@@ -166,46 +52,6 @@
 .linaje-cultivo h3 {
   margin: 0;
   font-size: var(--letra-base);
-}
-
-.genealogia li {
-  position: relative;
-  padding-left: var(--espacio-5);
-  border-left: var(--grosor-medio) solid var(--borde-sutil);
-  padding-block: var(--espacio-1);
-}
-
-.genealogia .ascendencia > li:first-child {
-  border-left-color: transparent;
-}
-
-.genealogia ul {
-  margin-top: var(--espacio-1);
-}
-
-.genealogia .este-cultivo {
-  border-left-color: var(--acento);
-}
-
-.relacion-linaje {
-  color: var(--texto-secundario);
-  font-size: var(--letra-pequena);
-}
-
-.aviso-hermanos {
-  margin-bottom: var(--espacio-5);
-}
-
-.acciones-qr .meta {
-  flex-basis: 100%;
-  margin: 0;
-}
-
-/* Los tres del mismo tamaño (también la etiqueta «Hacer una foto»), grandes para el dedo. */
-.acciones-qr .boton {
-  font-size: var(--letra-base);
-  padding: var(--espacio-4) var(--espacio-6);
-  min-height: var(--toque-min);
 }
 
 .comparar-por-origen ul {

@@ -109,7 +109,6 @@
   margin-top: var(--espacio-2);
 }
 
-.opcion-asistente .cultivos-caja,
 .opcion-asistente .compatibilidad-caja {
   display: block;
   margin-top: var(--espacio-2);
@@ -174,4 +173,15 @@
   align-items: center;
   gap: var(--espacio-3);
   margin: 0 0 var(--espacio-5);
+}
+
+/* Contenido estrecho: los pasos del asistente en dos columnas, sin su detalle. */
+@container contenido (width <= 40rem) {
+  .pasos-asistente li {
+    flex-basis: 40%;
+  }
+
+  .pasos-asistente .detalle-paso {
+    display: none;
+  }
 }

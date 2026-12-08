@@ -9,6 +9,15 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+- (web) **Lo de pantallas estrechas, con cada pieza, y según el hueco que tiene.** `movil.css`
+  desaparece: cada regla de pantallas estrechas vive en la hoja de su componente. Lo que se
+  adapta a su hueco (tablas en fichas, la línea de vida, el flujo de fases, las tareas, la
+  actividad…) pregunta al contenedor `contenido` (`main` y el cuerpo del panel derecho) y no a
+  la ventana: con el panel derecho abierto, lo de dentro se pone en estrecho aunque la pantalla
+  sea ancha. Lo que comparten varias páginas sale de `paginas/` a `componentes/`, y cada clase
+  tiene sus reglas en una sola hoja (`tests/reparto-estilos.test.ts`). A 1440 y a 390 px se ve
+  igual que antes.
+
 - 0.21.1 (firmware). **El reinicio tras una actualización por WiFi espera lo que dice.** El
   firmware decía `reinicio_s: 2` tras un `POST /api/ota` pero se reiniciaba a los 1,5 s; ahora
   espera los 2 s que dice (`OTA_REINICIO_MS`).

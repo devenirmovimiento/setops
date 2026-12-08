@@ -1,7 +1,7 @@
 /* 4. Componentes · Acciones rápidas del móvil: el botón fijo (`boton-accion-rapida.tsx`), su hoja, la navegación de abajo (`navegacion-inferior.tsx`) y las opciones grandes. */
 
 /* El botón de acción y la navegación de abajo solo existen en pantallas estrechas: aquí se
-   esconden y movil.css los enseña. */
+   esconden y, hasta 56rem, se enseñan (al final de esta hoja). */
 .boton-accion,
 .nav-inferior {
   display: none;
@@ -139,13 +139,111 @@
   font-weight: var(--peso-fuerte);
 }
 
-.nav-inferior a[aria-current="page"] .icono-nav {
-  stroke-width: 2.25;
+.formulario-rapido {
+  display: grid;
+  gap: var(--espacio-5);
 }
 
-.nav-inferior .insignia-nav {
-  position: absolute;
-  top: var(--espacio-2);
-  left: calc(50% + var(--espacio-3));
-  margin-left: 0;
+.formulario-rapido textarea,
+.formulario-rapido input:not([type="radio"], [type="file"]) {
+  font-size: var(--letra-titulo);
+}
+
+/* Nota o incidencia: dos opciones grandes, una al lado de otra. */
+.opciones-rapidas {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--espacio-3);
+}
+
+/* El botón que termina la acción, a lo ancho. */
+.boton-enviar-rapido {
+  width: 100%;
+  min-height: 3.5rem;
+  font-size: var(--letra-titulo);
+}
+
+.otros-mantenimientos {
+  display: grid;
+  gap: var(--espacio-3);
+}
+
+/* La confirmación al terminar: grande, con «Deshacer» al lado. */
+.hecho-rapido {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espacio-3) var(--espacio-5);
+  padding: var(--espacio-4) var(--espacio-5);
+  border: var(--grosor-fino) solid var(--exito-borde);
+  border-left-width: var(--grosor-marca);
+  border-radius: var(--radio);
+  background: var(--exito-fondo);
+  color: var(--texto);
+  font-size: var(--letra-titulo);
+  animation: entrar var(--mov) var(--curva);
+}
+
+.hecho-rapido p,
+.hecho-rapido form {
+  margin: 0;
+}
+
+.tareas-rapidas li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--espacio-4);
+  padding: var(--espacio-3) var(--espacio-3) var(--espacio-3) var(--espacio-5);
+}
+
+.tareas-rapidas li[data-urgencia="vencida"] {
+  border-color: var(--peligro-borde);
+}
+
+.tareas-rapidas form {
+  margin: 0;
+}
+
+.texto-tarea-rapida {
+  display: grid;
+  gap: var(--espacio-1);
+}
+
+.vacio-rapido {
+  margin: 0;
+  color: var(--texto-secundario);
+}
+
+/* Hasta 56rem (sin barra lateral): la navegación de abajo y el botón de las acciones rápidas;
+   con el teclado en pantalla (un campo con el foco) se ocultan para no tapar el botón de
+   enviar. La hoja de las acciones, pegada al borde de abajo. */
+@media (width < 56rem) {
+  body.con-barra .nav-inferior {
+    display: block;
+  }
+
+  body.con-barra .boton-accion {
+    display: inline-flex;
+  }
+
+  body.con-barra:has(:is(input:not([type="checkbox"], [type="radio"], [type="file"]), textarea, select):focus) .nav-inferior,
+  body.con-barra:has(:is(input:not([type="checkbox"], [type="radio"], [type="file"]), textarea, select):focus) .boton-accion {
+    display: none;
+  }
+
+  body.con-barra:has(.menu-casilla:checked) .mas-nav {
+    color: var(--acento);
+    font-weight: var(--peso-fuerte);
+  }
+
+  body.con-barra:has(.menu-casilla:focus-visible) .mas-nav {
+    outline: var(--grosor-medio) solid var(--foco);
+    outline-offset: -2px;
+  }
+
+  .hoja-acciones {
+    max-width: none;
+  }
 }

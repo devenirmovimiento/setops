@@ -44,10 +44,6 @@
   gap: var(--espacio-2);
 }
 
-.tarjeta .meta {
-  margin: 0;
-}
-
 .tarjeta-cabecera a {
   color: inherit;
   text-decoration: none;
@@ -87,7 +83,8 @@
   z-index: var(--capa-resalte);
 }
 
-/* Último estado conocido de algo que ya no responde: atenuado sin bajar el contraste del texto. */
+/* Último estado conocido de algo que ya no responde: atenuado sin bajar el contraste del
+   texto. */
 .tarjeta-caducada {
   background: var(--superficie-hundida);
   border-style: dashed;
@@ -103,3 +100,12 @@
 .tarjeta-aviso {
   border-color: var(--aviso-borde);
 }
+
+/* Una receta con dibujo (las de ramas) o con el editor abierto ocupa todo el ancho de la
+   lista: en una ficha estrecha, el dibujo se quedaría casi entero fuera de la vista. */
+.recetas > .tarjeta:has(.flujo-grafo),
+.recetas > .tarjeta:has(.editar-receta[open]) {
+  grid-column: 1 / -1;
+  max-width: none;
+}
+

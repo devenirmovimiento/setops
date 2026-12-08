@@ -206,3 +206,159 @@
   color: var(--info);
   margin: 0;
 }
+
+/* Los retoques del texto secundario (.meta, .ayuda, .refresco, .vacio, .no-disponible), de los
+   avisos y de los chips según dónde van. Van aquí, con la pieza, y no en la hoja de quien la
+   contiene (web/README.md, «Estilos»: una clase, una hoja). */
+
+/* Dentro de una fase (de ancho fijo) nada la desborda: taparía las flechas de al lado. */
+.cultivo-flujo .chip {
+  white-space: normal;
+  border-radius: var(--radio-pequeno);
+}
+
+.acciones-qr .meta {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.cabecera-informe > .meta {
+  margin: 0;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  font-size: var(--letra-minima);
+}
+
+.tareas-fase > .ayuda {
+  margin: var(--espacio-3) 0;
+}
+
+.transiciones-receta > .ayuda {
+  margin: var(--espacio-3) 0;
+}
+
+.ficha-de-especie > .meta {
+  margin: 0;
+}
+
+.filtros-rendimiento .meta {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.indicadores-rendimiento dd.meta {
+  font-size: var(--letra-pequena);
+  font-weight: var(--peso-normal);
+}
+
+.pared .refresco {
+  flex: 1;
+  font-size: var(--letra-pared-texto);
+  color: var(--texto-secundario);
+}
+
+/* Lo urgente, en avisos (Aviso) a la medida de la pared: letra grande y a todo lo ancho. */
+.pared-urgente .aviso {
+  max-width: none;
+  padding: var(--espacio-3) var(--espacio-5);
+  border-width: var(--grosor-grueso);
+  border-radius: var(--radio);
+  font-size: var(--letra-pared-titulo);
+  font-weight: var(--peso-medio);
+}
+
+/* En la pared el icono de un aviso crece con su letra. */
+.pared-urgente .aviso-icono,
+.pared-sin-conexion .aviso-icono {
+  width: 1em;
+  height: 1em;
+}
+
+@media print {
+  .inventario-compra .ayuda-seccion {
+    display: none;
+  }
+}
+
+.datos-informe .no-disponible {
+  color: var(--texto-secundario);
+}
+
+.bloque-regla .ayuda {
+  margin: 0;
+}
+
+.muestra-cultivo > .meta {
+  margin: 0;
+}
+
+.tabla-prueba .ayuda {
+  display: block;
+  margin-top: var(--espacio-2);
+}
+
+.formulario-consignas fieldset > .ayuda {
+  margin: 0;
+}
+
+.bloque-perfiles-propios .ayuda,
+.guardar-perfil .ayuda {
+  margin: 0;
+}
+
+.gasto-insumos .ayuda {
+  margin: 0;
+}
+
+.tabla-sugeridos th[scope="row"] .meta {
+  font-weight: var(--peso-normal);
+}
+
+.tarjeta .meta {
+  margin: 0;
+}
+
+.panel > .meta {
+  margin: 0;
+}
+
+.bloque-actividad .meta,
+.bloque-actividad .vacio {
+  margin: 0;
+}
+
+.tabla-vida .no-disponible {
+  color: var(--texto-secundario);
+}
+
+.tabla-clima .no-disponible {
+  color: var(--texto-secundario);
+}
+
+.tabla-cultivos th .chip {
+  margin-left: var(--espacio-2);
+}
+
+.evento .chip {
+  justify-self: start;
+}
+
+.avisos > .aviso {
+  max-width: none;
+  padding: var(--espacio-2) var(--espacio-3);
+  gap: var(--espacio-2);
+}
+
+.avisos > .aviso .aviso-icono {
+  width: 1rem;
+  height: 1rem;
+}
+
+/* El tono va en el icono (IconoTono, aviso.tsx) y en el borde completo. */
+.aviso-temporal .aviso-icono {
+  color: var(--info);
+}
+
+.aviso-temporal-error .aviso-icono {
+  color: var(--peligro);
+}

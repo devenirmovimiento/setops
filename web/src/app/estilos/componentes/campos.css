@@ -109,3 +109,111 @@
 .grupo-opciones.invalido {
   border-color: var(--peligro-borde);
 }
+
+/* Los formularios de una columna (cultivo, receta, tarea, inventario…), el campo de fotos y
+   los retoques de `.campo`, `.campos`, `.unidad` y `.campo-ancho` según dónde van: aquí, con
+   el campo (web/README.md, «Estilos»: una clase, una hoja). */
+.formulario-cultivo {
+  max-width: var(--ancho-lectura);
+}
+
+.formulario-cultivo input.corto {
+  flex: 0 1 12rem;
+  min-width: 10rem;
+}
+
+.campo-fotos input[type="file"] {
+  max-width: 100%;
+}
+
+.campo-fotos .error-campo {
+  color: var(--peligro);
+}
+
+.salidas-editor .campos {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+}
+
+.editor-regla .campo-ancho {
+  grid-column: 1 / -1;
+}
+
+/* La unidad del tiempo es un desplegable: con la letra y el color de los demás controles. */
+.editor-regla .unidad:has(select) {
+  color: inherit;
+  font-size: inherit;
+}
+
+.cal-filtros .campo {
+  flex: 0 1 14rem;
+}
+
+.formulario-prueba .campo {
+  max-width: var(--ancho-lectura);
+}
+
+.salida-composicion .campo {
+  display: grid;
+  gap: var(--espacio-2);
+}
+
+.salida-composicion .campos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espacio-3);
+}
+
+.tabla-filtros .campo {
+  flex: 0 1 14rem;
+}
+
+.tabla-filtros .campo:first-of-type {
+  flex-grow: 1;
+  max-width: 22rem;
+}
+
+.formulario-tarea .campo-ancho {
+  flex: 3 1 18rem;
+}
+
+/* Pantallas estrechas: campos y casillas con la zona táctil entera (--toque-min); la etiqueta
+   de la casilla es la zona táctil. */
+@media (width <= 40rem) {
+  select,
+  input:not([type="checkbox"], [type="radio"]) {
+    min-height: var(--toque-min);
+  }
+
+  /* Casillas y opciones (también las del tipo de anotación): la etiqueta entera es la zona
+     táctil. */
+  .casilla input,
+  .tipos-anotacion input {
+    width: 1.35rem;
+    height: 1.35rem;
+  }
+
+  /* La casilla, a la altura de la primera línea de su etiqueta (que ya mide 44 px). */
+  .casilla input {
+    margin-top: calc((var(--toque-min) - 1.35rem) / 2);
+  }
+
+  .casilla label,
+  .tipos-anotacion label {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--espacio-3);
+    min-height: var(--toque-min);
+  }
+}
+
+@container contenido (width <= 40rem) {
+  .tarea-plantilla > .campo:first-child {
+    grid-column: 1 / -1;
+  }
+
+  .tabla-filtros .campo,
+  .tabla-filtros .campo:first-of-type {
+    flex: 1 1 100%;
+    max-width: none;
+  }
+}

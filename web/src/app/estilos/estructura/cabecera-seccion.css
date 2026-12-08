@@ -22,7 +22,8 @@ body.con-barra .cabecera-seccion {
   padding-inline: var(--espacio-7);
 }
 
-/* Enseñada dentro de otra página (el catálogo): no se queda pegada ni sale del ancho de su caja. */
+/* Enseñada dentro de otra página (el catálogo): no se queda pegada ni sale del ancho de su
+   caja. */
 .cabecera-seccion.no-pegada {
   position: static;
 }
@@ -105,4 +106,24 @@ body.con-barra .cabecera-seccion.no-pegada {
 /* Un ancla de la página no queda escondida bajo la cabecera pegada. */
 main :target {
   scroll-margin-top: calc(6 * var(--espacio-6));
+}
+
+html[data-demo] .cabecera-seccion {
+  top: var(--alto-leyenda-demo);
+}
+
+/* Hasta 56rem (sin barra lateral): la cabecera de cada sección sale del relleno de <main>, que
+   es más estrecho (la que se enseña dentro de otra página, no), y las pestañas son tan altas
+   como la zona táctil. */
+@media (width < 56rem) {
+  body.con-barra .cabecera-seccion:not(.no-pegada) {
+    margin-inline: calc(-1 * var(--espacio-5));
+    padding-inline: var(--espacio-5);
+  }
+
+  .pestanas a {
+    display: flex;
+    align-items: center;
+    min-height: var(--toque-min);
+  }
 }

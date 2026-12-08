@@ -394,7 +394,7 @@ export default async function Calendario({ searchParams }: { searchParams: Promi
               })}
             </ol>
           </section>
-          {/* En pantallas estrechas la rejilla no cabe: se ve esta agenda (movil.css). */}
+          {/* En pantallas estrechas la rejilla no cabe: se ve esta agenda (paginas/calendario.css). */}
           {listaAgenda("cal-agenda-movil")}
           <ArrastrarTareas />
           <p className="ayuda-seccion" data-ayuda-seccion>

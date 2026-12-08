@@ -7,11 +7,6 @@
   margin-top: var(--espacio-4);
 }
 
-.bloque-actividad .meta,
-.bloque-actividad .vacio {
-  margin: 0;
-}
-
 /* El dato del que sale una estimación («a 24 W»), debajo del valor y más discreto. */
 .dato-partida {
   display: block;

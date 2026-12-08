@@ -127,3 +127,103 @@
   color: inherit;
   text-align: inherit;
 }
+
+/* Los retoques de `.boton` según dónde va: aquí, con el botón, y no en la hoja de quien lo
+   contiene (web/README.md, «Estilos»: una clase, una hoja). */
+
+/* Los tres del QR, del mismo tamaño (también la etiqueta «Hacer una foto»), grandes para el
+   dedo. */
+.acciones-qr .boton {
+  font-size: var(--letra-base);
+  padding: var(--espacio-4) var(--espacio-6);
+  min-height: var(--toque-min);
+}
+
+.otros-mantenimientos .boton {
+  min-height: 3rem;
+}
+
+.tareas-rapidas .boton {
+  min-width: 5.5rem;
+  min-height: 3rem;
+}
+
+.salida-configurador > .boton {
+  justify-self: start;
+}
+
+.configurador > .boton {
+  justify-self: start;
+}
+
+/* También al pasar por encima: el hover de `secundario` no lo aclara. */
+.conmutador-tema .boton[aria-pressed="true"],
+.conmutador-atajos .boton[aria-pressed="true"],
+.conmutador-tema .boton[aria-pressed="true"]:hover,
+.conmutador-atajos .boton[aria-pressed="true"]:hover {
+  background: var(--acento);
+  color: var(--sobre-acento);
+}
+
+.tabla-prueba .boton {
+  white-space: nowrap;
+}
+
+/* El botón suelto del nombre en la web, de su tamaño como el del nombre en la red (en la rejilla
+   se estiraba a todo el ancho). */
+.formulario-nombre > .boton {
+  justify-self: start;
+}
+
+/* El botón de un conmutador que se está enviando, también a la vista. */
+.conmutador-tema .boton[aria-busy="true"],
+.conmutador-atajos .boton[aria-busy="true"] {
+  border-style: dashed;
+}
+
+/* Pantallas estrechas (el móvil, 360 px incluidos): todo lo que se toca mide al menos 44 px de
+   alto (--toque-min; WCAG 2.5.5 y la guía de Apple), sin cambiar cómo se ve en el escritorio. */
+@media (width <= 40rem) {
+  .boton {
+    min-height: var(--toque-min);
+  }
+
+  /* Lo que se toca y no es un botón, al menos tan alto como la zona táctil: enlaces de la
+     subnavegación, migas y rangos, el contador de alertas, los pasos inactivos del
+     explorador, los enlaces de una placa y los de la agenda del calendario. Una sola regla
+     para todos, aunque sean de otras hojas (tests/reparto-estilos.test.ts). */
+  .subnavegacion a,
+  .indice-estacion a,
+  .migas a,
+  .contador-alertas,
+  .rangos a,
+  .zoom-explorador .paso-inactivo,
+  .enlaces-placa a,
+  .tarjeta-placa .tarjeta-cabecera a,
+  .cal-agenda a,
+  .cal-fases-agenda a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--toque-min);
+  }
+
+  .boton:where(.pequeno) {
+    padding: var(--espacio-2) var(--espacio-4);
+  }
+
+  /* Los botones con aspecto de enlace («Borrar», «Quitar»): tan fáciles de tocar como los
+     demás. */
+  .boton:where(.discreto),
+  a.discreto {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--toque-min);
+    min-width: var(--toque-min);
+  }
+}
+
+@container contenido (width <= 40rem) {
+  .tabla-prueba.tabla-fichas .fila .boton {
+    flex: 1 1 8rem;
+  }
+}

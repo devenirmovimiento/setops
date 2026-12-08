@@ -12,9 +12,7 @@
 
 /* A donde lleva un resultado: la tarea, la anotación, la receta o la especie quedan marcadas
    al llegar, y no pegadas al borde de la ventana. */
-.tarea:target,
-.evento:target,
-.tarjeta:target {
+:is(.tarea, .evento, .tarjeta):target {
   outline: var(--grosor-medio) solid var(--foco);
   outline-offset: 2px;
   scroll-margin-top: var(--espacio-6);
