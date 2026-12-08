@@ -93,6 +93,47 @@
   color: var(--acento);
 }
 
+/* Al pulsarlo para marcarla hecha, mientras se envía: el círculo se rellena con un pequeño
+   latido y la marca se dibuja de un trazo. */
+.boton.marcar-tarea[data-hecha="no"][aria-busy="true"] {
+  border-color: var(--acento);
+  background: var(--acento);
+  color: var(--sobre-acento);
+  animation: latir var(--mov) var(--curva);
+}
+
+.boton.marcar-tarea[data-hecha="no"][aria-busy="true"] path {
+  stroke-dasharray: 1;
+  animation: trazar var(--mov) var(--curva) both;
+}
+
+@keyframes latir {
+  50% {
+    transform: scale(1.15);
+  }
+}
+
+@keyframes trazar {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+/* Cuando se va de la lista (hecha o borrada; `<ViewTransition exit>` en tareas.tsx), la
+   tarjeta se pliega hacia arriba y se apaga, y las de debajo (`.tarea`) suben a su sitio con
+   la duración y la curva de base.css. Solo con transiciones de vista. */
+::view-transition-old(.tarea-sale) {
+  transform-origin: top center;
+  animation: plegar var(--mov) var(--curva-salida) both;
+}
+
+@keyframes plegar {
+  to {
+    opacity: 0;
+    transform: scaleY(0);
+  }
+}
+
 /* «Hecha y apuntar el mantenimiento» de la tarea de un aviso: bajo su texto. */
 .tarea-mantenimiento {
   margin-top: var(--espacio-2);

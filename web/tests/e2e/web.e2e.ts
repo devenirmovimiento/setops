@@ -540,7 +540,9 @@ describe("web contra el simulador", () => {
     expect(resumen).not.toContain("Cerrar el cultivo");
     expect(resumen).not.toContain("Editar los datos del cultivo");
     const fases = await pagina("fases");
-    expect(fases).toContain('<section id="programadas">');
+    // Sin `>` detrás: lo de primer nivel de la página lleva además el `vt-update` de la
+    // transición de vista del layout.
+    expect(fases).toContain('<section id="programadas"');
     expect(fases).toContain('data-estado="pendiente"');
     // La línea de vida, con su tabla cronológica y sus enlaces, y el clima, en «Rendimiento y clima».
     const rendimiento = await pagina("rendimiento");
@@ -951,7 +953,7 @@ describe("web contra el simulador", () => {
     expect(await html("/")).toMatch(/<a[^>]*data-buscar="true"[^>]*href="\/buscar"/);
     const pagina = await html("/buscar?q=HISTORICO%20caja1");
     expect(/<title>([^<]*)<\/title>/.exec(pagina)?.[1]).toBe("Buscar · setops");
-    expect(pagina).toMatch(/<section[^>]*data-grupo="pagina"><h2>Páginas<\/h2>/);
+    expect(pagina).toMatch(/<section[^>]*data-grupo="pagina"[^>]*><h2>Páginas<\/h2>/);
     expect(pagina).toContain(`href="/estaciones/${e.estaciones.caja1.id}/historico"`);
     expect(pagina).toMatch(/<mark[^>]*>Histórico<\/mark>/);
     expect(await html("/buscar?q=zzzz")).toContain("Sin resultados para «zzzz».");

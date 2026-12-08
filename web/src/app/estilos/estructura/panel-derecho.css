@@ -26,6 +26,17 @@
   animation: entrar-por-la-derecha var(--mov) var(--curva);
 }
 
+/* Al cerrarse, con JavaScript y donde el navegador tiene transiciones de vista, el panel se
+   va por donde vino y el velo se apaga (`<ViewTransition exit>` en panel-derecho.tsx). La
+   entrada es la animación de arriba, que vale también sin JavaScript. */
+::view-transition-old(.panel-sale) {
+  animation: salir-por-la-derecha var(--mov) var(--curva-salida) both;
+}
+
+::view-transition-old(.velo-sale) {
+  animation: apagar var(--mov) var(--curva-salida) both;
+}
+
 /* El asa del borde izquierdo: se arrastra para cambiar el ancho del panel. */
 .panel-derecho-asa {
   position: absolute;

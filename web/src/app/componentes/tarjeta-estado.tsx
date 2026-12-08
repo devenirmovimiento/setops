@@ -79,6 +79,7 @@ export function MedidasPrincipales({
           decimales={m.decimales}
           consignas={fuera ? null : consignas}
           tamano={tamano}
+          vivo
           nota={fuera ? "fuera de servicio" : undefined}
           minigrafica={
             historico ? (
@@ -115,6 +116,7 @@ export function MedidasDerivadas({ control }: { control: EstadoEstacion["control
         unidad="kPa"
         decimales={2}
         tamano="compacta"
+        vivo
       />
       <Medida
         magnitud="rocio"
@@ -128,6 +130,7 @@ export function MedidasDerivadas({ control }: { control: EstadoEstacion["control
         unidad="°C"
         decimales={1}
         tamano="compacta"
+        vivo
       />
     </GrupoMedidas>
   );

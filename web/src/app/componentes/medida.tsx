@@ -9,6 +9,7 @@ import type { CSSProperties, ReactNode } from "react";
 import type { Consignas } from "@/lib/api-estacion/tipos";
 import { FORMA_ESTADO_MEDIDA, estadoMedida, indicadorFranja, type EstadoMedida } from "@/lib/medida";
 import { objetivoMedida, type Magnitud } from "@/lib/portada";
+import { ValorVivo } from "./valor-vivo";
 
 /** `compacta` en la tarjeta de una caja, `normal` en la estación y `enorme` en la pared. */
 export type TamanoMedida = "compacta" | "normal" | "enorme";
@@ -114,6 +115,7 @@ export function Medida({
   textoSinDatos,
   conIndicador = true,
   conSigno = false,
+  vivo = false,
 }: {
   magnitud: MagnitudMedida;
   /** El rótulo; puede llevar la «?» de su término (`AyudaTermino`). */
@@ -131,6 +133,8 @@ export function Medida({
   conIndicador?: boolean;
   /** Con «+» delante si es positivo (una diferencia). */
   conSigno?: boolean;
+  /** Lectura en vivo: la cifra destella al cambiar (`ValorVivo`). */
+  vivo?: boolean;
 }) {
   const conConsigna = MAGNITUDES_CON_CONSIGNA.includes(magnitud);
   const m = magnitud as Magnitud;
@@ -144,7 +148,7 @@ export function Medida({
     <div className="medida" data-medida={magnitud} data-frente={estado ?? undefined} data-tamano={tamano}>
       <dt>{titulo}</dt>
       <dd>
-        {cifra(leido, decimales, conSigno)}
+        {vivo ? <ValorVivo valor={cifra(leido, decimales, conSigno)} /> : cifra(leido, decimales, conSigno)}
         <small> {unidad}</small>
       </dd>
       {estado ? (

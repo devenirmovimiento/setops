@@ -1,0 +1,209 @@
+// Movimiento en un navegador de verdad (Chromium de Playwright, `playwright-core`), contra la
+// web compilada y una estación simulada: sin preferencia, cada microinteracción se anima con
+// sus fotogramas (el latido de «conectada», el destello de una lectura que cambia, la tarjeta de
+// una tarea que se pliega, el panel derecho que sale y la página que se funde al cambiar de
+// pestaña, estas con transiciones de vista); con «reducir movimiento» no corre ninguna
+// animación, tampoco en las transiciones de vista. Lo estático (tokens, reglas) está en
+// tests/movimiento.test.ts. Si no hay Chromium instalado, se salta.
+
+import { chromium, type Browser, type BrowserContext, type Page } from "playwright-core";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { crearCultivo } from "../../src/lib/cultivos";
+import { crearTarea } from "../../src/lib/tareas";
+import { arrancarEntorno, type EntornoE2E } from "./entorno";
+
+const navegador: Browser | null = await chromium.launch().catch(() => null);
+
+let e: EntornoE2E;
+let estacion = 0;
+
+beforeAll(async () => {
+  if (!navegador) return;
+  e = await arrancarEntorno([{ nombre: "caja1" }], (db, estaciones) => {
+    estacion = estaciones.caja1.id;
+    const ahora = Math.floor(Date.now() / 1000);
+    const cultivo = crearCultivo(estaciones.caja1.id, { nombre: "Bloque A", inicio: ahora - 86_400 }, db).id;
+    for (const titulo of ["Girar los bloques", "Revisar el filtro", "Rellenar el depósito", "Pesar la cosecha"]) {
+      crearTarea({ tipo: "cultivo", titulo, cultivo_id: cultivo, vence: ahora + 86_400 }, "Europe/Madrid", ahora, db);
+    }
+  });
+});
+
+afterAll(async () => {
+  await navegador?.close();
+  await e?.parar();
+});
+
+type Movimiento = "reduce" | "no-preference";
+
+interface AnimacionVista {
+  nombre: string;
+  pseudo: string;
+  duracion: number;
+}
+
+/**
+ * Un contexto que apunta cada transición de vista que empieza y, cuando está lista, las
+ * animaciones de sus pseudoelementos (`::view-transition-*`) con su duración.
+ */
+async function contexto(movimiento: Movimiento): Promise<BrowserContext> {
+  const ctx = await navegador!.newContext({ viewport: { width: 1280, height: 900 }, locale: "es-ES", reducedMotion: movimiento });
+  await ctx.addInitScript(() => {
+    const w = window as unknown as { __transiciones: { animaciones: unknown[] }[] };
+    w.__transiciones = [];
+    const original = document.startViewTransition?.bind(document);
+    if (!original) return;
+    document.startViewTransition = ((arg: Parameters<typeof original>[0]) => {
+      const t = original(arg);
+      const registro = { animaciones: [] as unknown[] };
+      w.__transiciones.push(registro);
+      t.ready
+        .then(() => {
+          registro.animaciones = document
+            .getAnimations()
+            .filter((a) => (a.effect as KeyframeEffect | null)?.pseudoElement?.startsWith("::view-transition"))
+            .map((a) => ({
+              nombre: (a as CSSAnimation).animationName ?? "",
+              pseudo: (a.effect as KeyframeEffect).pseudoElement ?? "",
+              duracion: Number(a.effect?.getComputedTiming().duration ?? 0),
+            }));
+        })
+        .catch(() => {});
+      return t;
+    }) as typeof document.startViewTransition;
+  });
+  return ctx;
+}
+
+async function abrir(ctx: BrowserContext, ruta: string): Promise<Page> {
+  const p = await ctx.newPage();
+  await p.goto(`${e.url}${ruta}`);
+  await p.waitForLoadState("networkidle");
+  return p;
+}
+
+/** Las transiciones de vista apuntadas desde la última vez, y las olvida. */
+async function transiciones(p: Page): Promise<AnimacionVista[][]> {
+  // Da tiempo a que `ready` se resuelva.
+  await p.waitForTimeout(100);
+  return p.evaluate(() => {
+    const w = window as unknown as { __transiciones: { animaciones: AnimacionVista[] }[] };
+    const hechas = w.__transiciones.map((t) => t.animaciones);
+    w.__transiciones = [];
+    return hechas;
+  });
+}
+
+/** Las animaciones de CSS que corren ahora en la página (fuera de las transiciones de vista), con su nombre. */
+async function animando(p: Page): Promise<{ nombre: string; duracion: number }[]> {
+  return p.evaluate(() =>
+    document
+      .getAnimations()
+      .filter((a) => a.playState === "running")
+      .map((a) => ({ nombre: (a as CSSAnimation).animationName ?? "", duracion: Number(a.effect?.getComputedTiming().duration ?? 0) })),
+  );
+}
+
+const nombres = (as: { nombre: string }[]) => [...new Set(as.map((a) => a.nombre))].sort();
+/** Lo que de verdad se mueve: más de un milisegundo (la regla de «reducir movimiento» deja 0,01 ms). */
+const queSeMueven = <T extends { duracion: number }>(as: T[]) => as.filter((a) => a.duracion > 1);
+
+/** Abre el panel de ejemplo del catálogo y lo cierra con su botón. */
+async function abrirYCerrarPanel(p: Page): Promise<AnimacionVista[][]> {
+  await p.locator('[data-abre-panel="ejemplo"]').click();
+  await p.locator('aside[data-panel="ejemplo"]').waitFor();
+  await p.waitForLoadState("networkidle");
+  await transiciones(p);
+  await p.locator("[data-cierra-panel]").click();
+  await p.locator('aside[data-panel="ejemplo"]').waitFor({ state: "detached" });
+  return transiciones(p);
+}
+
+/** Pasa a la segunda pestaña de la estación y devuelve las transiciones que hubo. */
+async function cambiarDePestana(p: Page): Promise<AnimacionVista[][]> {
+  await transiciones(p);
+  await p.locator("nav[data-pestanas] li:nth-child(2) a").click();
+  await expect.poll(() => p.locator('nav[data-pestanas] li:nth-child(2) a[aria-current="page"]').count(), { timeout: 10_000 }).toBe(1);
+  return transiciones(p);
+}
+
+/** Marca hecha la primera tarea pendiente de /tareas y devuelve las transiciones que hubo. */
+async function completarTarea(p: Page, titulo: string): Promise<AnimacionVista[][]> {
+  await transiciones(p);
+  await p.getByRole("button", { name: `Marcar como hecha: ${titulo}` }).click();
+  await expect.poll(() => p.getByRole("button", { name: `Marcar como hecha: ${titulo}` }).count(), { timeout: 10_000 }).toBe(0);
+  return transiciones(p);
+}
+
+describe.skipIf(!navegador)("movimiento sin preferencia", () => {
+  let ctx: BrowserContext;
+  beforeAll(async () => {
+    ctx = await contexto("no-preference");
+  });
+  afterAll(async () => ctx?.close());
+
+  it("el punto de «conectada» late y una lectura que cambia destella", async () => {
+    const p = await abrir(ctx, "/");
+    await p.locator('[data-conexion="conectada"]').first().waitFor();
+    expect(nombres(await animando(p))).toContain("latido");
+    // El simulador mueve las lecturas: en algún refresco una cifra cambia y destella.
+    await transiciones(p);
+    await p.locator("[data-medidas] [data-destello]").first().waitFor({ timeout: 25_000 });
+    // El refresco en vivo no es una transición de vista: la página no se funde cada pocos segundos.
+    expect(queSeMueven((await transiciones(p)).flat())).toEqual([]);
+    await p.close();
+  });
+
+  it("al cambiar de pestaña la página se funde con la siguiente", async () => {
+    const p = await abrir(ctx, `/estaciones/${estacion}`);
+    const hechas = await cambiarDePestana(p);
+    expect(hechas.length).toBeGreaterThanOrEqual(1);
+    expect(nombres(hechas.flat())).toEqual(expect.arrayContaining(["apagar", "entrar"]));
+    await p.close();
+  });
+
+  it("el panel derecho sale por la derecha al cerrarse", async () => {
+    const p = await abrir(ctx, "/sistema/componentes");
+    const hechas = await abrirYCerrarPanel(p);
+    expect(nombres(hechas.flat())).toEqual(expect.arrayContaining(["salir-por-la-derecha", "apagar"]));
+    await p.close();
+  });
+
+  it("al marcar una tarea hecha, su tarjeta se pliega", async () => {
+    const p = await abrir(ctx, "/tareas");
+    const hechas = await completarTarea(p, "Girar los bloques");
+    expect(nombres(hechas.flat())).toContain("plegar");
+    await p.close();
+  });
+});
+
+describe.skipIf(!navegador)("con «reducir movimiento» no se anima nada", () => {
+  let ctx: BrowserContext;
+  beforeAll(async () => {
+    ctx = await contexto("reduce");
+  });
+  afterAll(async () => ctx?.close());
+
+  it("en la portada, con una caja conectada, no corre ninguna animación", async () => {
+    const p = await abrir(ctx, "/");
+    await p.locator('[data-conexion="conectada"]').first().waitFor();
+    await p.waitForTimeout(200);
+    expect(queSeMueven(await animando(p))).toEqual([]);
+    await p.close();
+  });
+
+  it("ni al cambiar de pestaña, ni al cerrar el panel, ni al marcar una tarea hay transiciones de vista que se muevan", async () => {
+    const estacionP = await abrir(ctx, `/estaciones/${estacion}`);
+    expect(queSeMueven((await cambiarDePestana(estacionP)).flat())).toEqual([]);
+    await estacionP.close();
+
+    const panel = await abrir(ctx, "/sistema/componentes");
+    expect(queSeMueven((await abrirYCerrarPanel(panel)).flat())).toEqual([]);
+    await panel.close();
+
+    const tareas = await abrir(ctx, "/tareas");
+    expect(queSeMueven((await completarTarea(tareas, "Revisar el filtro")).flat())).toEqual([]);
+    expect(queSeMueven(await animando(tareas))).toEqual([]);
+    await tareas.close();
+  });
+});

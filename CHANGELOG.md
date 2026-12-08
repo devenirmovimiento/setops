@@ -18,6 +18,15 @@ publica: «Publicar una versión» en [README.md](README.md).
   que despliega la frase entera; en fila o en punto compacto (la pared, la placa y la prueba de
   salidas, donde sustituye a la insignia y al texto suelto). Los dos, con todos sus estados, en el
   catálogo.
+- (web) **Microinteracciones.** Una lectura en vivo que cambia destella un momento con el
+  color de su magnitud (en la tarjeta de la caja y en `/pared`), y el punto de «conectada» late
+  mientras lo está. Al marcar una tarea hecha, la casilla se rellena y dibuja la marca, y la
+  tarjeta se pliega mientras las de debajo suben a su sitio. El panel derecho sale por su borde
+  al cerrarse y, al pasar de pestaña (con el ratón o con ← y →), la página se funde con la
+  siguiente: transiciones de vista, solo donde el navegador las tiene; si no, de golpe. El
+  esqueleto de una página que tarda tiene la forma de lo que llega (pestañas y tarjetas con sus
+  teselas). Todo con tokens de duración y curva (`--mov-destello`, `--mov-pulso`,
+  `--curva-salida`, nuevos) y nada con «reducir movimiento», tampoco las transiciones de vista.
 - (web) **Ilustraciones de las especies y estados vacíos con acción.** Un dibujo a línea propio
   por especie del catálogo (gírgola, gírgola de verano, rosa y amarilla, cardo, shiitake, melena
   de león, reishi y seta de chopo), uno genérico, el de la caja y tres escenas (sin cultivos, sin

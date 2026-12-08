@@ -1,7 +1,8 @@
 /* 4. Componentes · El esqueleto de la página que está por llegar (`EsperaNavegacion`). */
 
 /* Esqueleto de la página que está por llegar (EsperaNavegacion): ocupa el sitio de la
-   anterior. Quieto: sin animación ni opacidad. */
+   anterior, con la forma de lo que suele llegar (título, pestañas, tarjetas con sus teselas de
+   medida). Entra apagándose y luego se queda quieto: no parpadea mientras se espera. */
 main:has(> .esqueleto) > :not(.esqueleto, .anuncio-navegacion) {
   display: none;
 }
@@ -9,21 +10,68 @@ main:has(> .esqueleto) > :not(.esqueleto, .anuncio-navegacion) {
 .esqueleto {
   display: grid;
   gap: var(--espacio-5);
+  animation: aclarar var(--mov) var(--curva);
 }
 
 .esqueleto-titulo,
-.esqueleto-bloque {
-  border-radius: var(--radio);
+.esqueleto-pestanas span,
+.esqueleto-linea {
+  border-radius: var(--radio-pequeno);
+  background: var(--borde-sutil);
 }
 
 .esqueleto-titulo {
   width: 40%;
   height: 2rem;
-  background: var(--borde-sutil);
 }
 
-.esqueleto-bloque {
-  height: 8rem;
+.esqueleto-pestanas {
+  display: flex;
+  gap: var(--espacio-4);
+  padding-bottom: var(--espacio-3);
+  border-bottom: var(--grosor-fino) solid var(--borde-sutil);
+}
+
+.esqueleto-pestanas span {
+  width: 5rem;
+  height: 1rem;
+}
+
+/* Las tarjetas, como las de las cajas del panel de inicio (paginas/inicio.css). */
+.esqueleto-tarjetas {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
+  gap: var(--espacio-5);
+}
+
+.esqueleto-tarjeta {
+  display: grid;
+  gap: var(--espacio-4);
+  padding: var(--espacio-5);
   background: var(--superficie-papel);
   border: var(--grosor-fino) solid var(--borde-sutil);
+  border-radius: var(--radio);
+}
+
+.esqueleto-linea {
+  width: 55%;
+  height: 1.25rem;
+}
+
+.esqueleto-linea.corta {
+  width: 30%;
+  height: 0.875rem;
+}
+
+/* Las teselas, del tamaño de las de `.medidas` (componentes/medidas.css): rótulo y cifra. */
+.esqueleto-teselas {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--espacio-3);
+}
+
+.esqueleto-tesela {
+  height: 4.5rem;
+  border-radius: var(--radio-pequeno);
+  background: var(--superficie-hundida);
 }

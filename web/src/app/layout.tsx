@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { ViewTransition } from "react";
 import { cookies, headers } from "next/headers";
 import Link from "@/app/componentes/enlace";
 import { AvisoDeLaAccion } from "./componentes/aviso-de-la-accion";
@@ -11,6 +12,7 @@ import { ConmutadorTema } from "./componentes/conmutador-tema";
 import { ConmutadorDensidad } from "./componentes/conmutador-densidad";
 import { ContadorAlertas } from "./componentes/contador-alertas";
 import { EsperaNavegacion } from "./componentes/espera-navegacion";
+import { TIPO_PESTANA } from "./componentes/transiciones-vista";
 import { Navegacion } from "./componentes/navegacion";
 import { SelectorVista } from "./componentes/selector-vista";
 import { leerVista } from "@/lib/vista-activa";
@@ -182,7 +184,12 @@ export default async function Layout({ children }: { children: React.ReactNode }
           {dentro && !demo && ruta !== "/sistema/novedades" ? <AvisoNovedades /> : null}
           {/* Una versión nueva publicada (src/lib/version-disponible.ts); nunca con la comprobación apagada. */}
           {dentro && !demo && ruta !== "/sistema" ? <AvisoVersion /> : null}
-          {children}
+          {/* Al pasar de una pestaña a otra (enlaces con `transitionTypes={["pestana"]}`), la
+              página se funde con la siguiente; cualquier otro cambio (otra sección, el refresco
+              en vivo, abrir el panel) es de golpe. Ver «Movimiento» en web/README.md. */}
+          <ViewTransition default="none" update={{ [TIPO_PESTANA]: "pestana", default: "none" }}>
+            {children}
+          </ViewTransition>
         </main>
         {/* En el móvil: la navegación de abajo y el botón de las acciones rápidas (movil.css). */}
         {dentro ? (

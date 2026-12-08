@@ -76,6 +76,7 @@ function Medidas({ estado, consignas }: { estado: EstadoEstacion; consignas: Con
           decimales={m.decimales}
           consignas={fuera ? null : consignas}
           tamano="enorme"
+          vivo
           nota={fuera ? "sin consigna: fuera de servicio" : "consignas sin leer"}
         />
       ))}
