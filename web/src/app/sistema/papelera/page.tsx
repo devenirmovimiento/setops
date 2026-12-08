@@ -12,6 +12,7 @@ import { SUBSECCIONES_SISTEMA } from "@/lib/secciones-web";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { borrarDefinitivamente, recuperar } from "./acciones";
 import { cargarVista } from "@/lib/vista-activa";
+import { Boton } from "@/app/componentes/boton";
 
 // Lo que hay en la papelera cambia con cada borrado.
 export const dynamic = "force-dynamic";
@@ -59,9 +60,9 @@ function Fila({
           <form action={recuperar}>
             <input type="hidden" name="tipo" value={tipo} />
             <input type="hidden" name="id" value={id} />
-            <button type="submit" className="secundario pequeno" aria-label={`Recuperar ${objeto}`}>
+            <Boton type="submit" variante="secundario" tamano="pequeno" aria-label={`Recuperar ${objeto}`}>
               Recuperar
-            </button>
+            </Boton>
           </form>
         )}
         <BotonConfirmar

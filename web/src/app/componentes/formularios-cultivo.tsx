@@ -26,6 +26,8 @@ import { CampoEtiquetas } from "./campo-etiquetas";
 import { CampoFotos } from "./campo-fotos";
 import { CamposGasto, propuestaDeGasto, type InsumoDelAlta } from "./formularios-inventario";
 import { MensajeResultado } from "./compartidos";
+import { Boton } from "./boton";
+import { Campo } from "./campo";
 import type { ValoresOrigen } from "@/lib/origen-formulario";
 
 export interface ValoresCultivo {
@@ -98,8 +100,7 @@ export function FormularioCultivo({
       {alta ? null : <input type="hidden" name="id" value={valores.id} />}
       <div className="campos">
         {estaciones ? (
-          <div className="campo">
-            <label htmlFor={id("estacion")}>Estación</label>
+          <Campo etiqueta="Estación">
             <select id={id("estacion")} name="estacion" defaultValue={valores.estacion ?? ""} required>
               <option value="" disabled>
                 Elige una
@@ -110,10 +111,9 @@ export function FormularioCultivo({
                 </option>
               ))}
             </select>
-          </div>
+          </Campo>
         ) : null}
-        <div className="campo">
-          <label htmlFor={id("nombre")}>Nombre</label>
+        <Campo etiqueta="Nombre">
           <input
             id={id("nombre")}
             name="nombre"
@@ -123,9 +123,26 @@ export function FormularioCultivo({
             placeholder="Gírgola, lote 3"
             autoComplete="off"
           />
-        </div>
-        <div className="campo">
-          <label htmlFor={id("especie")}>Especie</label>
+        </Campo>
+        <Campo
+          etiqueta="Especie"
+          ayuda={
+            <>
+              Texto libre. Las del catálogo tienen <Link href="/recetas">ficha</Link>
+              {alta && recetas ? " y proponen su receta" : ""}.
+            </>
+          }
+          extra={
+            // Sugerencias del catálogo (src/lib/especies.ts); se puede escribir cualquier otra.
+            <datalist id={id("especies")}>
+              {ESPECIES.map((e) => (
+                <option key={e.clave} value={e.cientifico}>
+                  {e.nombre}
+                </option>
+              ))}
+            </datalist>
+          }
+        >
           <input
             id={id("especie")}
             name="especie"
@@ -134,24 +151,10 @@ export function FormularioCultivo({
             placeholder="Pleurotus ostreatus"
             autoComplete="off"
             list={id("especies")}
-            aria-describedby={id("ayuda-especie")}
             onChange={(e) => alCambiarEspecie(e.target.value)}
           />
-          {/* Sugerencias del catálogo (src/lib/especies.ts); se puede escribir cualquier otra. */}
-          <datalist id={id("especies")}>
-            {ESPECIES.map((e) => (
-              <option key={e.clave} value={e.cientifico}>
-                {e.nombre}
-              </option>
-            ))}
-          </datalist>
-          <small className="ayuda" id={id("ayuda-especie")}>
-            Texto libre. Las del catálogo tienen <Link href="/recetas">ficha</Link>
-            {alta && recetas ? " y proponen su receta" : ""}.
-          </small>
-        </div>
-        <div className="campo">
-          <label htmlFor={id("sustrato")}>Sustrato</label>
+        </Campo>
+        <Campo etiqueta="Sustrato">
           <input
             id={id("sustrato")}
             name="sustrato"
@@ -161,32 +164,35 @@ export function FormularioCultivo({
             placeholder="Paja pasteurizada"
             autoComplete="off"
           />
-        </div>
-        <div className="campo">
-          <label htmlFor={id("sustrato_g")}>Peso del sustrato</label>
-          <span className="con-unidad">
-            <input
-              id={id("sustrato_g")}
-              name="sustrato_g"
-              defaultValue={valores.sustrato_g ?? ""}
-              onChange={(e) => setSustratoG(e.target.value)}
-              inputMode="decimal"
-              aria-describedby={id("ayuda-sustrato")}
-              autoComplete="off"
-            />
-            <span className="unidad">g</span>
-          </span>
-          <small className="ayuda" id={id("ayuda-sustrato")}>
-            Opcional. En seco, para calcular la eficiencia biológica.
-          </small>
-        </div>
-        <div className="campo">
-          <label htmlFor={id("inicio")}>Inicio</label>
+        </Campo>
+        <Campo etiqueta="Peso del sustrato" unidad="g" ayuda="Opcional. En seco, para calcular la eficiencia biológica.">
+          <input
+            id={id("sustrato_g")}
+            name="sustrato_g"
+            defaultValue={valores.sustrato_g ?? ""}
+            onChange={(e) => setSustratoG(e.target.value)}
+            inputMode="decimal"
+            autoComplete="off"
+          />
+        </Campo>
+        <Campo etiqueta="Inicio">
           <input id={id("inicio")} name="inicio" type="date" defaultValue={valores.inicio} required />
-        </div>
+        </Campo>
         {alta && recetas && recetas.length > 0 ? (
-          <div className="campo">
-            <label htmlFor={id("receta")}>Receta</label>
+          <Campo
+            etiqueta="Receta"
+            ayuda={
+              <>
+                Opcional. Programa sola el perfil de cada fase: la primera se aplica al momento y las siguientes a las
+                09:00 del día que les toca, contando desde el inicio.
+              </>
+            }
+            extra={
+              <small className="ayuda" id={id("propuesta-receta")} aria-live="polite">
+                {propuesta ?? ""}
+              </small>
+            }
+          >
             <select
               id={id("receta")}
               name="receta"
@@ -196,7 +202,7 @@ export function FormularioCultivo({
                 setRecetaAMano(true);
                 setPropuesta(null);
               }}
-              aria-describedby={`${id("propuesta-receta")} ${id("ayuda-receta")}`}
+              aria-describedby={id("propuesta-receta")}
             >
               <option value="">Sin receta</option>
               {recetas.map((r) => (
@@ -205,21 +211,13 @@ export function FormularioCultivo({
                 </option>
               ))}
             </select>
-            <small className="ayuda" id={id("propuesta-receta")} aria-live="polite">
-              {propuesta ?? ""}
-            </small>
-            <small className="ayuda" id={id("ayuda-receta")}>
-              Opcional. Programa sola el perfil de cada fase: la primera se aplica al momento y las siguientes a las
-              09:00 del día que les toca, contando desde el inicio.
-            </small>
-          </div>
+          </Campo>
         ) : null}
       </div>
       {valores.origen ? <CamposOrigen valores={valores.origen} origenes={origenes} sufijo={sufijo} /> : null}
-      <div className="campo">
-        <label htmlFor={id("notas")}>Notas</label>
+      <Campo etiqueta="Notas">
         <textarea id={id("notas")} name="notas" defaultValue={valores.notas} maxLength={2000} rows={3} />
-      </div>
+      </Campo>
       {alta ? (
         <CamposGasto
           insumos={insumos}
@@ -229,9 +227,9 @@ export function FormularioCultivo({
         />
       ) : null}
       <div className="fila">
-        <button type="submit" disabled={enviando}>
+        <Boton type="submit" disabled={enviando}>
           {enviando ? "Guardando…" : alta ? "Empezar el cultivo" : "Guardar cambios"}
-        </button>
+        </Boton>
       </div>
       <MensajeResultado resultado={estado} />
     </form>
@@ -280,15 +278,13 @@ function CamposOrigen({
       </div>
       {tipo === "cultivo" ? (
         <div className="campos">
-          <div className="campo">
-            <label htmlFor={id("origen-relacion")}>Cómo</label>
+          <Campo etiqueta="Cómo">
             <select id={id("origen-relacion")} name="origen_relacion" defaultValue={valores.relacion}>
               <option value="inoculo">Inoculado con</option>
               <option value="division">División de</option>
             </select>
-          </div>
-          <div className="campo">
-            <label htmlFor={id("origen-cultivo")}>Cultivo</label>
+          </Campo>
+          <Campo etiqueta="Cultivo">
             <select id={id("origen-cultivo")} name="origen_cultivo" defaultValue={valores.cultivo ?? ""} required>
               <option value="" disabled>
                 Elige uno
@@ -299,12 +295,11 @@ function CamposOrigen({
                 </option>
               ))}
             </select>
-          </div>
+          </Campo>
         </div>
       ) : tipo === "lote" ? (
         <div className="campos">
-          <div className="campo">
-            <label htmlFor={id("lote-proveedor")}>Proveedor</label>
+          <Campo etiqueta="Proveedor">
             <input
               id={id("lote-proveedor")}
               name="lote_proveedor"
@@ -313,9 +308,8 @@ function CamposOrigen({
               placeholder="Micelios del Norte"
               autoComplete="off"
             />
-          </div>
-          <div className="campo">
-            <label htmlFor={id("lote-referencia")}>Referencia</label>
+          </Campo>
+          <Campo etiqueta="Referencia">
             <input
               id={id("lote-referencia")}
               name="lote_referencia"
@@ -325,11 +319,10 @@ function CamposOrigen({
               autoComplete="off"
               aria-describedby={id("ayuda-lote")}
             />
-          </div>
-          <div className="campo">
-            <label htmlFor={id("lote-fecha")}>Fecha del lote</label>
+          </Campo>
+          <Campo etiqueta="Fecha del lote">
             <input id={id("lote-fecha")} name="lote_fecha" type="date" defaultValue={valores.fecha} />
-          </div>
+          </Campo>
         </div>
       ) : null}
       <small className="ayuda" id={id("ayuda-lote")}>
@@ -382,9 +375,9 @@ export function FormularioTraslado({
         </span>
       </label>
       <div className="fila">
-        <button type="submit" className="secundario" disabled={enviando}>
+        <Boton type="submit" variante="secundario" disabled={enviando}>
           {enviando ? "Trasladando…" : "Trasladar"}
-        </button>
+        </Boton>
       </div>
       <p className="meta" id={`cuando-ayuda-${id}`}>
         Sin fecha, el traslado es ahora. Pon la hora real si lo moviste antes: hasta ese momento su clima es el de la
@@ -426,9 +419,9 @@ export function FormularioCambioFase({
             </option>
           ))}
         </select>
-        <button type="submit" className="secundario" disabled={enviando}>
+        <Boton type="submit" variante="secundario" disabled={enviando}>
           {enviando ? "Cambiando…" : "Cambiar de fase"}
-        </button>
+        </Boton>
       </div>
       <p className="meta">
         La fase elegida empieza ahora: se cancelan los cambios de fase pendientes y se reprograman los siguientes. Con
@@ -461,16 +454,17 @@ export function FormularioSalidas({
       <ul className="salidas-fase">
         {salidas.map((s) => (
           <li key={s.transicion} data-salida={s.fase}>
-            <button
+            <Boton
               type="submit"
               name="transicion"
               value={s.transicion}
-              className={compacto ? "secundario pequeno" : "secundario"}
+              variante="secundario"
+              tamano={compacto ? "pequeno" : "normal"}
               disabled={enviando}
               aria-label={s.rama ? `${s.rama}: pasar a «${s.fase}»` : undefined}
             >
               {s.rama || `Pasar a «${s.fase}»`}
-            </button>
+            </Boton>
             {compacto ? null : (
               <>
                 {" "}
@@ -494,9 +488,9 @@ export function BotonMandar({ id }: { id: number }) {
   return (
     <form action={accion} className="formulario-cultivo" data-formulario="mandar">
       <input type="hidden" name="id" value={id} />
-      <button type="submit" className="secundario" disabled={enviando}>
+      <Boton type="submit" variante="secundario" disabled={enviando}>
         {enviando ? "Cambiando…" : "Hacer que mande este cultivo"}
-      </button>
+      </Boton>
       <MensajeResultado resultado={estado} />
     </form>
   );
@@ -517,9 +511,9 @@ export function FormularioPlazas({ estacionId, plazas: actuales, maximo }: { est
             </option>
           ))}
         </select>
-        <button type="submit" className="secundario" disabled={enviando}>
+        <Boton type="submit" variante="secundario" disabled={enviando}>
           {enviando ? "Guardando…" : "Guardar"}
-        </button>
+        </Boton>
       </div>
       <MensajeResultado resultado={estado} />
     </form>
@@ -530,8 +524,7 @@ export function FormularioPlazas({ estacionId, plazas: actuales, maximo }: { est
 function CamposCierre({ id, motivo, valoracion }: { id: string; motivo: string; valoracion: string }) {
   return (
     <>
-      <div className="campo">
-        <label htmlFor={`motivo-${id}`}>Por qué se cierra</label>
+      <Campo etiqueta="Por qué se cierra">
         <select id={`motivo-${id}`} name="motivo" defaultValue={motivo} required>
           <option value="" disabled>
             Elige uno
@@ -542,9 +535,8 @@ function CamposCierre({ id, motivo, valoracion }: { id: string; motivo: string; 
             </option>
           ))}
         </select>
-      </div>
-      <div className="campo">
-        <label htmlFor={`valoracion-${id}`}>Qué harías distinto</label>
+      </Campo>
+      <Campo etiqueta="Qué harías distinto" ayuda="Opcional. Una valoración breve: sale en el informe de cierre, para el próximo.">
         <textarea
           id={`valoracion-${id}`}
           name="valoracion"
@@ -552,12 +544,8 @@ function CamposCierre({ id, motivo, valoracion }: { id: string; motivo: string; 
           maxLength={2000}
           rows={3}
           placeholder="Más renovación en la fructificación; el sustrato, algo más húmedo"
-          aria-describedby={`ayuda-valoracion-${id}`}
         />
-        <small className="ayuda" id={`ayuda-valoracion-${id}`}>
-          Opcional. Una valoración breve: sale en el informe de cierre, para el próximo.
-        </small>
-      </div>
+      </Campo>
     </>
   );
 }
@@ -569,16 +557,15 @@ export function FormularioCierre({ id, hoy }: { id: number; hoy: string }) {
     <form action={accion} className="formulario-cultivo" data-formulario="cierre">
       <input type="hidden" name="id" value={id} />
       <div className="campos">
-        <div className="campo">
-          <label htmlFor={`fin-${id}`}>Fecha de cierre</label>
+        <Campo etiqueta="Fecha de cierre">
           <input id={`fin-${id}`} name="fin" type="date" defaultValue={hoy} max={hoy} required className="corto" />
-        </div>
+        </Campo>
         <CamposCierre id={String(id)} motivo="terminado" valoracion="" />
       </div>
       <div className="fila">
-        <button type="submit" className="secundario" disabled={enviando}>
+        <Boton type="submit" variante="secundario" disabled={enviando}>
           {enviando ? "Cerrando…" : "Cerrar el cultivo"}
-        </button>
+        </Boton>
       </div>
       <MensajeResultado resultado={estado} />
     </form>
@@ -595,9 +582,9 @@ export function FormularioValoracion({ id, motivo, valoracion }: { id: number; m
         <CamposCierre id={`valorar-${id}`} motivo={motivo} valoracion={valoracion} />
       </div>
       <div className="fila">
-        <button type="submit" className="secundario" disabled={enviando}>
+        <Boton type="submit" variante="secundario" disabled={enviando}>
           {enviando ? "Guardando…" : "Guardar la valoración"}
-        </button>
+        </Boton>
       </div>
       <MensajeResultado resultado={estado} />
     </form>
@@ -658,8 +645,7 @@ export function FormularioAnotacion({
   }
   const campos = CAMPOS_ANOTACION[tipo] ?? CAMPOS_ANOTACION.nota;
   const texto = (
-    <div className="campo" key="texto">
-      <label htmlFor="texto-anotacion">{campos.etiqueta}</label>
+    <Campo key="texto" etiqueta={campos.etiqueta} ayuda={campos.ayuda}>
       <textarea
         id="texto-anotacion"
         name="texto"
@@ -667,12 +653,8 @@ export function FormularioAnotacion({
         maxLength={2000}
         required={campos.obligatorio}
         placeholder={campos.ejemplo}
-        aria-describedby="ayuda-texto-anotacion"
       />
-      <small className="ayuda" id="ayuda-texto-anotacion">
-        {campos.ayuda}
-      </small>
-    </div>
+    </Campo>
   );
   return (
     <form action={accion} className="formulario-cultivo formulario-anotacion" data-tipo-anotacion={tipo}>
@@ -696,34 +678,26 @@ export function FormularioAnotacion({
       <div className="campos-anotacion" key={tipo}>
         {tipo === "cosecha" ? (
           <div className="campos">
-            <div className="campo">
-              <label htmlFor="peso-anotacion">Peso cosechado</label>
-              <span className="con-unidad">
-                <input id="peso-anotacion" name="peso_g" inputMode="decimal" autoComplete="off" placeholder="350" />
-                <span className="unidad">g</span>
-              </span>
-            </div>
+            <Campo etiqueta="Peso cosechado" unidad="g">
+              <input id="peso-anotacion" name="peso_g" inputMode="decimal" autoComplete="off" placeholder="350" />
+            </Campo>
             <CampoOleada ultima={ultimaOleada} />
           </div>
         ) : null}
         {texto}
       </div>
       <div className="campos">
-        <div className="campo">
-          <label htmlFor="ts-anotacion">Cuándo</label>
-          <input id="ts-anotacion" name="ts" type="datetime-local" aria-describedby="ayuda-ts-anotacion" />
-          <small className="ayuda" id="ayuda-ts-anotacion">
-            Vacío: ahora.
-          </small>
-        </div>
+        <Campo etiqueta="Cuándo" ayuda="Vacío: ahora.">
+          <input id="ts-anotacion" name="ts" type="datetime-local" />
+        </Campo>
       </div>
       {/* key: tras cada respuesta el formulario se vacía, y el estado del campo con él. */}
       <CampoEtiquetas key={`etiquetas-${estado?.ok ? estado.marca : 0}`} id="etiquetas-anotacion" usadas={etiquetasUsadas} />
       <CampoFotos key={estado?.marca ?? 0} alOcupado={setReduciendo} />
       <div className="fila">
-        <button type="submit" disabled={enviando || reduciendo}>
+        <Boton type="submit" disabled={enviando || reduciendo}>
           {enviando ? "Anotando…" : campos.boton}
-        </button>
+        </Boton>
       </div>
       <MensajeResultado resultado={estado} />
     </form>
@@ -736,26 +710,23 @@ export function CampoOleada({ ultima }: { ultima: number | null }) {
   const siguiente = ultima === null ? null : ultima + 1;
   const numeros = Array.from({ length: siguiente ?? actual }, (_, i) => i + 1);
   return (
-    <div className="campo">
-      <label htmlFor="oleada-anotacion">Oleada</label>
+    <Campo
+      etiqueta="Oleada"
+      ayuda={
+        ultima === null
+          ? "Es la primera cosecha con oleada: la 1."
+          : `La última apuntada es la ${ultima}. Elige la ${siguiente} cuando empiece otra tanda.`
+      }
+    >
       {/* key: al apuntar una oleada nueva, el selector vuelve a proponer la última. */}
-      <select
-        key={actual}
-        id="oleada-anotacion"
-        name="oleada"
-        defaultValue={String(actual)} aria-describedby="ayuda-oleada-anotacion">
+      <select key={actual} id="oleada-anotacion" name="oleada" defaultValue={String(actual)}>
         {numeros.map((n) => (
           <option key={n} value={n}>
             {n === siguiente ? `${n} (nueva)` : n === actual ? `${n} (actual)` : String(n)}
           </option>
         ))}
       </select>
-      <small className="ayuda" id="ayuda-oleada-anotacion">
-        {ultima === null
-          ? "Es la primera cosecha con oleada: la 1."
-          : `La última apuntada es la ${ultima}. Elige la ${siguiente} cuando empiece otra tanda.`}
-      </small>
-    </div>
+    </Campo>
   );
 }
 
@@ -781,8 +752,7 @@ export function FormularioProgramacion({
     <form action={accion} className="formulario-cultivo" id="programar">
       <input type="hidden" name="cultivo" value={cultivoId} />
       <div className="campos">
-        <div className="campo">
-          <label htmlFor="perfil-programado">Perfil</label>
+        <Campo etiqueta="Perfil">
           <select id="perfil-programado" name="perfil" defaultValue="" required>
             <option value="" disabled>
               Elige uno
@@ -793,9 +763,8 @@ export function FormularioProgramacion({
               </option>
             ))}
           </select>
-        </div>
-        <div className="campo">
-          <label htmlFor="cuando-programado">Cuándo</label>
+        </Campo>
+        <Campo etiqueta="Cuándo" ayuda={`Hora de ${zona}.`}>
           <input
             id="cuando-programado"
             name="cuando"
@@ -803,17 +772,13 @@ export function FormularioProgramacion({
             defaultValue={propuesta}
             min={minimo}
             required
-            aria-describedby="ayuda-cuando-programado"
           />
-          <small className="ayuda" id="ayuda-cuando-programado">
-            Hora de {zona}.
-          </small>
-        </div>
+        </Campo>
       </div>
       <div className="fila">
-        <button type="submit" disabled={enviando}>
+        <Boton type="submit" disabled={enviando}>
           {enviando ? "Programando…" : "Programar"}
-        </button>
+        </Boton>
       </div>
       <MensajeResultado resultado={estado} />
     </form>

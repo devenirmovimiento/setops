@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "@/app/componentes/enlace";
+import { Boton, BotonEnlace } from "@/app/componentes/boton";
 import {
   ANCLA_COMPARACION,
   MAXIMO_COMPARAR,
@@ -73,9 +74,7 @@ export default async function TodosLosCultivos({
         <Vacio
           para="Aquí salen todos los cultivos, en curso y cerrados, para ordenarlos, filtrarlos, compararlos y descargarlos."
           accion={
-            <Link href="/cultivos?panel=nuevo" className="boton">
-              Empezar un cultivo
-            </Link>
+            <BotonEnlace href="/cultivos?panel=nuevo">Empezar un cultivo</BotonEnlace>
           }
         >
           Todavía no hay ningún cultivo.
@@ -129,7 +128,7 @@ export default async function TodosLosCultivos({
                     <input key={`${clave}-${i}`} type="hidden" name={clave} value={v} />
                   )),
             )}
-            <button type="submit">Comparar</button>
+            <Boton type="submit">Comparar</Boton>
             <span className="meta">Marca de dos a cuatro cultivos, en curso o cerrados, para verlos lado a lado.</span>
           </form>
           <PorOrigen />

@@ -30,6 +30,7 @@ import { leerDireccionQr, origenDeCabeceras } from "@/lib/etiquetas";
 import { FormularioDireccionQr } from "../componentes/formularios-etiquetas";
 import { Seccion } from "@/app/componentes/compartidos";
 import { cargarVista } from "@/lib/vista-activa";
+import { BotonEnlace } from "@/app/componentes/boton";
 
 // Cuenta estaciones y alertas en cada visita.
 export const dynamic = "force-dynamic";
@@ -251,9 +252,9 @@ export default async function Sistema({
               data-direccion-ics
             />
             <CopiarDireccion texto={direccionIcs(tokenApi)} />
-            <Link href="/sistema#calendario" className="boton secundario pequeno">
+            <BotonEnlace href="/sistema#calendario" variante="secundario" tamano="pequeno">
               Ocultar
-            </Link>
+            </BotonEnlace>
           </div>
         ) : (
           <p className="meta" data-calendario-ics="oculto">
@@ -302,10 +303,10 @@ export default async function Sistema({
           aquí, solo en este dispositivo. La lista está también en la <Link href="/sistema/ayuda#atajos">ayuda</Link>.
         </p>}>
         <form action={cambiarAtajos} className="conmutador-atajos" aria-label="Atajos de teclado">
-          <BotonConmutador name="atajos" value="si" aria-pressed={atajos} className="secundario pequeno" data-atajos-si>
+          <BotonConmutador name="atajos" value="si" aria-pressed={atajos} variante="secundario" tamano="pequeno" data-atajos-si>
             Encendidos
           </BotonConmutador>
-          <BotonConmutador name="atajos" value="no" aria-pressed={!atajos} className="secundario pequeno" data-atajos-no>
+          <BotonConmutador name="atajos" value="no" aria-pressed={!atajos} variante="secundario" tamano="pequeno" data-atajos-no>
             Apagados
           </BotonConmutador>
         </form>

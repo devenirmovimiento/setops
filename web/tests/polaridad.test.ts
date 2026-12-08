@@ -159,7 +159,7 @@ describe("sección «Ajustes de la instalación»: polaridad de las salidas", ()
     const html = formulario(render(AJUSTES_DE_FABRICA));
     expect(html).not.toContain("polaridad-clave");
     expect(html).not.toContain("polaridad-confirmar");
-    expect(html).toMatch(/<button type="submit" disabled="">Guardar y reiniciar la estación<\/button>/);
+    expect(html).toMatch(/<button type="submit"[^>]* disabled="">Guardar y reiniciar la estación<\/button>/);
     expect(html).not.toMatch(/<input id="polaridad-[a-z_]+"[^>]* checked=""/);
   });
 

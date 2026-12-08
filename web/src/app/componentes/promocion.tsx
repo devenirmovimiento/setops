@@ -14,6 +14,7 @@ import { recolector } from "@/lib/recolector";
 import { EstadoConexion } from "./avisos";
 import { NoDisponible } from "./compartidos";
 import { TarjetaEstado } from "./tarjeta-estado";
+import { BotonEnlace } from "./boton";
 
 /** Lo que hace setops, en pocas líneas. */
 const QUE_HACE: readonly { titulo: string; texto: string; ruta: string }[] = [
@@ -91,12 +92,12 @@ export async function Promocion() {
           recetas y alertas. Todo corre en tu casa o en tu servidor, sin nube. Libre, con licencia MIT.
         </p>
         <p className="acciones-fila">
-          <a href={RUTA_PANEL_DEMO} className="boton" data-ver-demo>
+          <BotonEnlace nativo href={RUTA_PANEL_DEMO} data-ver-demo>
             Ver la demo
-          </a>
-          <a href="#instalar" className="boton secundario">
+          </BotonEnlace>
+          <BotonEnlace nativo href="#instalar" variante="secundario">
             Cómo instalarlo
-          </a>
+          </BotonEnlace>
         </p>
       </header>
 
@@ -137,9 +138,9 @@ export async function Promocion() {
       </section>
 
       <p className="promocion-pie">
-        <a href={RUTA_PANEL_DEMO} className="boton">
+        <BotonEnlace nativo href={RUTA_PANEL_DEMO}>
           Ver la demo
-        </a>
+        </BotonEnlace>
       </p>
     </div>
   );

@@ -15,6 +15,7 @@ import { useRef, useState, useSyncExternalStore, type PointerEvent, type ReactNo
 import { tramoArrastrado } from "@/lib/explorador";
 import { fechaHora, puntoMasCercano, type PuntoSerie } from "@/lib/grafica";
 import type { GeometriaLectura } from "./lectura-grafica";
+import { Boton } from "@/app/componentes/boton";
 
 interface Props {
   geometria: GeometriaLectura;
@@ -289,12 +290,12 @@ export function LienzoExplorador({ geometria: g, series, marcas, unidad, decimal
       </div>
       {conJs ? (
         <p className="descargar-grafica">
-          <button type="button" className="secundario" onClick={() => bajar("png")}>
+          <Boton type="button" variante="secundario" onClick={() => bajar("png")}>
             Descargar PNG
-          </button>
-          <button type="button" className="secundario" onClick={() => bajar("svg")}>
+          </Boton>
+          <Boton type="button" variante="secundario" onClick={() => bajar("svg")}>
             Descargar SVG
-          </button>
+          </Boton>
           {fallo ? <span role="alert">{fallo}</span> : null}
         </p>
       ) : null}

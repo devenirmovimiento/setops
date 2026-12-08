@@ -537,7 +537,7 @@ describe("subsección «Composición»: qué conmuta cada salida (y la potencia 
     expect(form).not.toContain("data-salida-nueva");
     // Sin cambios no pide la contraseña ni deja guardar, y no hay avisos de lo sin declarar.
     expect(form).not.toContain("composicion-clave");
-    expect(form).toMatch(/<button type="submit" disabled="">Guardar y reiniciar la estación<\/button>/);
+    expect(form).toMatch(/<button type="submit"[^>]* disabled="">Guardar y reiniciar la estación<\/button>/);
     expect(form).not.toContain("data-sin-declarar");
     expect(form).not.toContain("data-ventilador-pwm");
   });

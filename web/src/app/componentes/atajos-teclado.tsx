@@ -15,6 +15,7 @@ import { contextoDeRuta, enlaceRapido } from "@/lib/acciones-rapidas";
 import { ATAJOS, GRUPOS_ATAJOS, esCampo, nombreTecla, resolverAtajo, teclaDeAtajo, textoTeclas, type Atajo, type Secuencia } from "@/lib/atajos";
 import Link from "./enlace";
 import { useModal } from "./usar-modal";
+import { Boton } from "./boton";
 
 /** Las teclas de un atajo, como se ven (`G` `T`) y como se leen («G y luego T»). */
 export function TeclasAtajo({ atajo }: { atajo: Pick<Atajo, "teclas"> }) {
@@ -100,9 +101,9 @@ export function HojaAtajos({ alCerrar }: { alCerrar: () => void }) {
         </p>
         <TablaAtajos />
         <div className="dialogo-botones">
-          <button type="button" className="secundario" onClick={alCerrar} data-autofoco data-cerrar-atajos>
+          <Boton type="button" variante="secundario" onClick={alCerrar} data-autofoco data-cerrar-atajos>
             Cerrar
-          </button>
+          </Boton>
         </div>
       </div>
     </dialog>

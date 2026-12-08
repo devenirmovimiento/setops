@@ -8,6 +8,7 @@
 
 import { useId, useState } from "react";
 import { LARGO_ETIQUETA, MAX_ETIQUETAS, normalizarEtiqueta } from "@/lib/diario-filtro";
+import { Campo } from "./campo";
 
 /** Las opciones del autocompletado para lo escrito: lo anterior a la última coma más cada etiqueta que falta. */
 export function sugerenciasEtiquetas(escrito: string, usadas: string[], maximo = 12): string[] {
@@ -40,8 +41,18 @@ export function CampoEtiquetas({
   const [valor, setValor] = useState(valorInicial);
   const lista = useId();
   return (
-    <div className="campo campo-etiquetas">
-      <label htmlFor={id}>Etiquetas</label>
+    <Campo
+      etiqueta="Etiquetas"
+      className="campo-etiquetas"
+      ayuda={ayuda}
+      extra={
+        <datalist id={lista} data-etiquetas-usadas={usadas.length}>
+          {sugerenciasEtiquetas(valor, usadas).map((s) => (
+            <option key={s} value={s} />
+          ))}
+        </datalist>
+      }
+    >
       <input
         id={id}
         name={nombre}
@@ -51,16 +62,7 @@ export function CampoEtiquetas({
         autoComplete="off"
         maxLength={MAX_ETIQUETAS * (LARGO_ETIQUETA + 2)}
         placeholder="primordios, riego"
-        aria-describedby={`${id}-ayuda`}
       />
-      <datalist id={lista} data-etiquetas-usadas={usadas.length}>
-        {sugerenciasEtiquetas(valor, usadas).map((s) => (
-          <option key={s} value={s} />
-        ))}
-      </datalist>
-      <small className="ayuda" id={`${id}-ayuda`}>
-        {ayuda}
-      </small>
-    </div>
+    </Campo>
   );
 }

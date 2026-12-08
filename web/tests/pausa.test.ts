@@ -515,7 +515,7 @@ describe("lo que se ve en el panel", () => {
     const html = render([CAPACIDADES.pausa], { activa: false, restante_s: 0 });
     expect(html).toContain("Pausar la caja");
     for (const minutos of [10, 20, 30]) {
-      expect(html).toContain(`<button type="submit" value="${minutos}" name="minutos">Pausar ${minutos} min</button>`);
+      expect(html).toMatch(new RegExp(`<button type="submit" value="${minutos}"[^>]* name="minutos">Pausar ${minutos} min</button>`));
     }
     expect(html).not.toContain("Reanudar");
     expect(html).toContain('data-pausa="no"');

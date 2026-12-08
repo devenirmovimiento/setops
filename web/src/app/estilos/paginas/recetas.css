@@ -121,16 +121,15 @@
 
 .nodo-editor-boton {
   display: flex;
-  align-items: center;
+  justify-content: flex-start;
   gap: var(--espacio-3);
   width: 100%;
-  padding: 0;
-  background: none;
-  border: 0;
   color: var(--texto);
-  font: inherit;
   text-align: left;
-  cursor: pointer;
+}
+
+.nodo-editor:has(.nodo-editor-boton:hover) {
+  border-color: var(--acento);
 }
 
 .nodo-editor[data-seleccionada="si"] {

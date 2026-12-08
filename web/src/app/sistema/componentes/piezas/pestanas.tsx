@@ -2,6 +2,7 @@ import { CabeceraSeccion } from "@/app/componentes/cabecera-seccion";
 import { Insignia } from "@/app/componentes/compartidos";
 import { RUTA_CATALOGO } from "../datos";
 import { Ejemplo, Pieza } from "../pieza";
+import { BotonEnlace } from "@/app/componentes/boton";
 
 export function CatalogoPestanas() {
   return (
@@ -26,9 +27,9 @@ export function CatalogoPestanas() {
           pegada={false}
           junto={<Insignia tono="bien">En curso</Insignia>}
           acciones={
-            <a href="#pestanas" className="boton secundario pequeno">
+            <BotonEnlace nativo href="#pestanas" variante="secundario" tamano="pequeno">
               Una acción
-            </a>
+            </BotonEnlace>
           }
           pestanas={[
             { id: "resumen", titulo: "Resumen", href: `${RUTA_CATALOGO}#pestanas` },

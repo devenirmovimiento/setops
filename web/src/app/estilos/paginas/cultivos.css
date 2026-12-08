@@ -259,14 +259,11 @@
   margin: 0;
 }
 
-/* Los tres del mismo tamaño, grandes para el dedo (a.boton.secundario los haría pequeños). */
-.acciones-qr a.boton,
-.acciones-qr label.boton {
+/* Los tres del mismo tamaño (también la etiqueta «Hacer una foto»), grandes para el dedo. */
+.acciones-qr .boton {
   font-size: var(--letra-base);
   padding: var(--espacio-4) var(--espacio-6);
   min-height: var(--toque-min);
-  display: inline-flex;
-  align-items: center;
 }
 
 .comparar-por-origen ul {

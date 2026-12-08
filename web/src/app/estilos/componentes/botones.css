@@ -1,4 +1,4 @@
-/* 4. Componentes · Variantes de botón (secundario, discreto, peligro, enlace con aspecto de botón), `.fila`, `.error` y `.alta`. */
+/* 4. Componentes · Botones (`Boton`, `BotonEnlace` y `clasesBoton` de `componentes/boton.tsx`), `.fila`, `.error` y `.alta`. */
 
 .error {
   color: var(--peligro);
@@ -25,43 +25,119 @@
   min-width: 14rem;
 }
 
-button.secundario {
+/* Un botón: `.boton` más su variante (`primario`, `secundario`, `discreto`, `peligro` o
+   `plano`) y, si es pequeño, `pequeno`. La misma geometría para `<button>` y `<a>`: con la
+   misma variante y tamaño miden lo mismo. Las variantes van en `:where()` para no subir la
+   especificidad: un componente que retoca su botón (`.x .boton`) les gana sin más. */
+.boton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--espacio-2);
+  vertical-align: middle;
+  margin: 0;
+  padding: var(--espacio-3) var(--espacio-5);
+  border: var(--grosor-fino) solid transparent;
+  border-radius: var(--radio-pequeno);
+  font: inherit;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+/* `display` gana al `[hidden]` del navegador: un botón oculto se queda oculto. */
+.boton[hidden] {
+  display: none;
+}
+
+.boton:is(:active, [data-muestra="activo"]):not(:disabled, [aria-disabled="true"]) {
+  transform: translateY(1px);
+}
+
+/* `data-muestra` («hover», «activo», «foco») fija un estado para enseñarlo en el catálogo
+   (`/sistema/componentes/botones`) sin pasar el puntero ni el teclado. */
+.boton[data-muestra="foco"] {
+  outline: var(--grosor-grueso) solid var(--foco);
+  outline-offset: 2px;
+}
+
+.boton:disabled,
+.boton[aria-disabled="true"] {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Inactivo no es «ocupado»: el cursor de espera solo cuando el botón dice que está
+   trabajando, con aria-busy. */
+.boton[aria-busy="true"] {
+  cursor: progress;
+}
+
+.boton-icono {
+  display: inline-flex;
+  flex: none;
+}
+
+.boton:where(.pequeno) {
+  padding: var(--espacio-1) var(--espacio-3);
+  font-size: var(--letra-pequena);
+}
+
+/* Primario: la acción principal, relleno de acento. */
+.boton:where(.primario) {
+  border-color: var(--acento);
+  background: var(--acento);
+  color: var(--sobre-acento);
+}
+
+.boton:where(.primario):is(:hover, [data-muestra="hover"]):not(:disabled, [aria-disabled="true"]) {
+  border-color: var(--acento-hover);
+  background: var(--acento-hover);
+}
+
+/* Secundario: borde de acento y fondo transparente; al pasar por encima, el fondo de acento. */
+.boton:where(.secundario) {
+  border-color: var(--acento);
   background: transparent;
   color: var(--acento);
 }
 
-button.discreto,
-a.discreto {
-  background: transparent;
-  border: none;
+.boton:where(.secundario):is(:hover, [data-muestra="hover"]):not(:disabled, [aria-disabled="true"]) {
+  background: var(--acento-fondo);
+}
+
+/* Discreto: aspecto de enlace («Borrar», «Quitar», «Ver todas»), sin caja. */
+.boton:where(.discreto) {
   padding: 0;
+  border: none;
+  background: transparent;
   color: var(--texto-secundario);
   font-size: var(--letra-pequena);
   text-decoration: underline;
 }
 
-button.peligro {
-  background: var(--peligro);
+.boton:where(.discreto):is(:hover, [data-muestra="hover"]):not(:disabled, [aria-disabled="true"]) {
+  color: var(--texto);
+}
+
+/* Peligro: lo que borra o no se deshace. */
+.boton:where(.peligro) {
   border-color: var(--peligro-borde);
-}
-
-a.boton {
-  padding: var(--espacio-2) var(--espacio-5);
-  border-radius: var(--radio-pequeno);
-  background: var(--acento);
+  background: var(--peligro);
   color: var(--sobre-acento);
-  text-decoration: none;
-  font-size: var(--letra-pequena);
 }
 
-/* Un enlace con aspecto de botón secundario: el que abre un panel derecho, «Menú»… */
-a.boton.secundario,
-label.boton.secundario {
-  padding: var(--espacio-2) var(--espacio-4);
-  border: var(--grosor-fino) solid var(--acento);
-  border-radius: var(--radio-pequeno);
-  background: transparent;
-  color: var(--acento);
-  font-size: var(--letra-pequena);
-  cursor: pointer;
+.boton:where(.peligro):is(:hover, [data-muestra="hover"]):not(:disabled, [aria-disabled="true"]) {
+  border-color: var(--peligro-hover);
+  background: var(--peligro-hover);
+}
+
+/* Plano: sin aspecto. Lo pinta su componente (pestañas, la «?» de la ayuda, la casilla de
+   una tarea), que pone también su hover. */
+.boton:where(.plano) {
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  text-align: inherit;
 }

@@ -14,15 +14,16 @@
 import { useId } from "react";
 import { enlaceGlosario, terminoDe, type ClaveGlosario } from "@/lib/glosario";
 import Link from "./enlace";
+import { Boton } from "./boton";
 
 export function AyudaTermino({ clave }: { clave: ClaveGlosario }) {
   const t = terminoDe(clave);
   const id = `ayuda-${clave}-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
   return (
     <span className="termino-ayuda" data-ayuda-termino={clave}>
-      <button type="button" className="boton-ayuda" popoverTarget={id} aria-label={`Qué es «${t.termino}»`}>
+      <Boton type="button" variante="plano" className="boton-ayuda" popoverTarget={id} aria-label={`Qué es «${t.termino}»`}>
         ?
-      </button>
+      </Boton>
       <span id={id} popover="auto" className="ayuda-desplegada" role="note">
         <strong className="ayuda-desplegada-titulo">{t.termino}</strong>
         <span className="ayuda-desplegada-texto">{t.breve}</span>

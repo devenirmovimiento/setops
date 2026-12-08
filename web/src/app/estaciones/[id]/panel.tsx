@@ -88,6 +88,7 @@ import { SeccionPausa } from "../../componentes/seccion-pausa";
 import { SeccionPrueba } from "../../componentes/seccion-prueba";
 import { InsigniaFueraDeServicio, SeccionServicio } from "../../componentes/seccion-servicio";
 import { TarjetaEstado } from "../../componentes/tarjeta-estado";
+import { Boton, BotonEnlace } from "@/app/componentes/boton";
 
 /** Secciones de otras subpáginas que se pueden abrir en el panel derecho desde «Ahora» e «Histórico». */
 /** Cuántas alertas resueltas lee «Registro», de la última resuelta hacia atrás. */
@@ -381,9 +382,9 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
         <Seccion id="anotar" titulo="Diario de cultivo">
           <p className="acciones-fila">
             {cultivos.map((c) => (
-              <Link key={c.id} href={`/cultivos/${c.id}?panel=anotar`} className="boton">
+              <BotonEnlace key={c.id} href={`/cultivos/${c.id}?panel=anotar`}>
                 {cultivos.length === 1 ? "Anotar" : `Anotar en «${c.nombre}»`}
-              </Link>
+              </BotonEnlace>
             ))}
           </p>
           <p className="meta">
@@ -474,9 +475,9 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
           <Vacio
             para="El cultivo de la caja: su fase, su día y, si manda, las consignas que pone su receta."
             accion={
-              <Link href={enlaceNuevoCultivo(estacion.id)} className="boton secundario">
+              <BotonEnlace href={enlaceNuevoCultivo(estacion.id)} variante="secundario">
                 Empezar un cultivo aquí
-              </Link>
+              </BotonEnlace>
             }
           >
             No hay ningún cultivo en curso en esta estación.
@@ -666,9 +667,9 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
                   <label>
                     hasta <input type="date" name="hasta" required />
                   </label>
-                  <button type="submit" className="secundario">
+                  <Boton type="submit" variante="secundario">
                     Descargar CSV
-                  </button>
+                  </Boton>
                 </form>
               </div>
             </>

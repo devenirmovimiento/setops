@@ -71,6 +71,8 @@
   --acento: var(--musgo);
   --acento-fondo: var(--musgo-claro);
   --sobre-acento: var(--sobre-musgo);
+  /* El hover de lo relleno (botón principal y de peligro): el color, un poco hacia el texto. */
+  --acento-hover: color-mix(in srgb, var(--acento) 82%, var(--texto));
   --enlace: var(--musgo);
   --foco: var(--musgo);
   /* Estados: cada uno con su color (texto e iconos), su fondo y su borde. «Información» es
@@ -84,6 +86,7 @@
   --peligro: var(--rojo);
   --peligro-fondo: var(--rojo-claro);
   --peligro-borde: var(--rojo);
+  --peligro-hover: color-mix(in srgb, var(--peligro) 82%, var(--texto));
   --info: var(--musgo);
   --info-fondo: var(--musgo-claro);
   --info-borde: var(--musgo);

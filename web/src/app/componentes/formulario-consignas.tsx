@@ -28,6 +28,8 @@ import { BotonConfirmar } from "./boton-confirmar";
 import { MensajeResultado } from "./compartidos";
 import { useBaseEditable } from "./usar-base-editable";
 import { AyudaTermino } from "./ayuda-termino";
+import { Boton } from "./boton";
+import { Campo } from "./campo";
 
 /** Lo que necesita el navegador de un perfil (sin nada del servidor). */
 export interface PerfilFormulario {
@@ -184,25 +186,23 @@ export function FormularioConsignas({
               const idInput = `consigna-${c.ruta.replace(".", "-")}`;
               const cambiado = rutasCambiadas.has(c.ruta);
               return (
-                <div key={c.ruta} className={`campo${cambiado ? " cambiado" : ""}${errs.length ? " invalido" : ""}`}>
-                  <label htmlFor={idInput}>{c.etiqueta}</label>
-                  <div className="con-unidad">
-                    <input
-                      id={idInput}
-                      name={c.ruta}
-                      inputMode="decimal"
-                      autoComplete="off"
-                      value={valores[c.ruta] ?? ""}
-                      onChange={(e) => cambiarValor(c.ruta, e.target.value)}
-                      aria-invalid={errs.length > 0 || undefined}
-                      aria-describedby={`${idInput}-ayuda`}
-                    />
-                    <span className="unidad">{c.unidad}</span>
-                  </div>
-                  <small id={`${idInput}-ayuda`} className={errs.length ? "error" : "ayuda"}>
-                    {errs.length ? errs.join(" · ") : c.ayuda ? `${textoRango(c.ruta)}. ${c.ayuda}` : textoRango(c.ruta)}
-                  </small>
-                </div>
+                <Campo
+                  key={c.ruta}
+                  etiqueta={c.etiqueta}
+                  unidad={c.unidad}
+                  estado={cambiado ? "cambiado" : undefined}
+                  error={errs.length ? errs.join(" · ") : undefined}
+                  ayuda={errs.length ? undefined : c.ayuda ? `${textoRango(c.ruta)}. ${c.ayuda}` : textoRango(c.ruta)}
+                >
+                  <input
+                    id={idInput}
+                    name={c.ruta}
+                    inputMode="decimal"
+                    autoComplete="off"
+                    value={valores[c.ruta] ?? ""}
+                    onChange={(e) => cambiarValor(c.ruta, e.target.value)}
+                  />
+                </Campo>
               );
             })}
         </div>
@@ -290,12 +290,12 @@ export function FormularioConsignas({
         </div>
 
         <div className="fila acciones-consignas">
-          <button type="submit" disabled={cambiando || guardando}>
+          <Boton type="submit" disabled={cambiando || guardando}>
             {cambiando ? "Aplicando…" : "Aplicar a la estación"}
-          </button>
-          <button type="button" className="secundario" onClick={deshacer} disabled={!modificado}>
+          </Boton>
+          <Boton type="button" variante="secundario" onClick={deshacer} disabled={!modificado}>
             Deshacer cambios
-          </button>
+          </Boton>
         </div>
 
         <MensajeResultado resultado={cambio} />
@@ -335,8 +335,7 @@ export function FormularioConsignas({
               Usar la variante de noche
             </label>
             <div className="campos">
-              <div className="campo">
-                <label htmlFor="noche-dia-desde">Empieza el día</label>
+              <Campo etiqueta="Empieza el día">
                 <input
                   id="noche-dia-desde"
                   name="noche.dia_desde"
@@ -344,9 +343,8 @@ export function FormularioConsignas({
                   value={noche.dia_desde}
                   onChange={(e) => setNoche((n) => ({ ...n, dia_desde: e.target.value }))}
                 />
-              </div>
-              <div className="campo">
-                <label htmlFor="noche-noche-desde">Empieza la noche</label>
+              </Campo>
+              <Campo etiqueta="Empieza la noche">
                 <input
                   id="noche-noche-desde"
                   name="noche.noche_desde"
@@ -354,31 +352,33 @@ export function FormularioConsignas({
                   value={noche.noche_desde}
                   onChange={(e) => setNoche((n) => ({ ...n, noche_desde: e.target.value }))}
                 />
-              </div>
+              </Campo>
               {CAMPOS.filter(esDePerfil).map((c) => {
                 const idInput = `noche-${c.ruta.replace(".", "-")}`;
                 return (
-                  <div key={c.ruta} className="campo">
-                    <label htmlFor={idInput}>
-                      {c.etiqueta}
-                      <span className="solo-lector"> de noche</span>
-                    </label>
-                    <div className="con-unidad">
-                      <input
-                        id={idInput}
-                        name={`noche.${c.ruta}`}
-                        inputMode="decimal"
-                        autoComplete="off"
-                        value={noche.valores[c.ruta] ?? ""}
-                        onChange={(e) => {
-                          const texto = e.target.value;
-                          setNoche((n) => ({ ...n, valores: { ...n.valores, [c.ruta]: texto } }));
-                        }}
-                      />
-                      <span className="unidad">{c.unidad}</span>
-                    </div>
-                    <small className="ayuda">{textoRango(c.ruta)}</small>
-                  </div>
+                  <Campo
+                    key={c.ruta}
+                    etiqueta={
+                      <>
+                        {c.etiqueta}
+                        <span className="solo-lector"> de noche</span>
+                      </>
+                    }
+                    unidad={c.unidad}
+                    ayuda={textoRango(c.ruta)}
+                  >
+                    <input
+                      id={idInput}
+                      name={`noche.${c.ruta}`}
+                      inputMode="decimal"
+                      autoComplete="off"
+                      value={noche.valores[c.ruta] ?? ""}
+                      onChange={(e) => {
+                        const texto = e.target.value;
+                        setNoche((n) => ({ ...n, valores: { ...n.valores, [c.ruta]: texto } }));
+                      }}
+                    />
+                  </Campo>
                 );
               })}
             </div>
@@ -391,9 +391,9 @@ export function FormularioConsignas({
               placeholder="Nombre, p. ej. Gírgola rosa invierno"
               maxLength={60}
             />
-            <button type="submit" className="secundario" disabled={cambiando || guardando}>
+            <Boton type="submit" variante="secundario" disabled={cambiando || guardando}>
               {guardando ? "Guardando…" : "Guardar"}
-            </button>
+            </Boton>
           </div>
           <p className="ayuda">
             Se queda en la web, no se manda a la estación. Guarda humedad, CO₂, temperatura y renovación tal como

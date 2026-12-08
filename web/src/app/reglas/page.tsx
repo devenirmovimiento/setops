@@ -1,3 +1,4 @@
+import { Boton, BotonEnlace } from "@/app/componentes/boton";
 import type { Metadata } from "next";
 import Link from "@/app/componentes/enlace";
 import { fechaHora } from "@/lib/grafica";
@@ -37,9 +38,9 @@ export default async function Reglas() {
         id="lista"
         titulo={`Tus reglas (${reglas.length})`}
         acciones={
-          <Link className="boton" href="/reglas/nueva">
+          <BotonEnlace href="/reglas/nueva">
             Nueva regla
-          </Link>
+          </BotonEnlace>
         }
       >
         {reglas.length === 0 ? (
@@ -48,12 +49,12 @@ export default async function Reglas() {
             para="Una regla hace algo sola cuando pasa algo: crear una tarea, avisar o anotar en el diario."
             accion={
               <>
-                <a href="#plantillas" className="boton">
+                <BotonEnlace nativo href="#plantillas">
                   Ver las plantillas
-                </a>
-                <Link href="/reglas/nueva" className="boton secundario">
+                </BotonEnlace>
+                <BotonEnlace href="/reglas/nueva" variante="secundario">
                   Crear una desde cero
-                </Link>
+                </BotonEnlace>
               </>
             }
           >
@@ -85,12 +86,12 @@ export default async function Reglas() {
                 <form action={activar} className="fila">
                   <input type="hidden" name="id" value={r.id} />
                   <input type="hidden" name="activa" value={r.activa ? "0" : "1"} />
-                  <button type="submit" className="secundario" aria-label={`${r.activa ? "Pausar" : "Reanudar"} «${r.nombre}»`}>
+                  <Boton type="submit" variante="secundario" aria-label={`${r.activa ? "Pausar" : "Reanudar"} «${r.nombre}»`}>
                     {r.activa ? "Pausar" : "Reanudar"}
-                  </button>
-                  <Link href={`/reglas/${r.id}`} className="boton secundario" aria-label={`Ver, editar y probar «${r.nombre}»`}>
+                  </Boton>
+                  <BotonEnlace href={`/reglas/${r.id}`} variante="secundario" aria-label={`Ver, editar y probar «${r.nombre}»`}>
                     Ver y editar
-                  </Link>
+                  </BotonEnlace>
                 </form>
               </li>
             ))}

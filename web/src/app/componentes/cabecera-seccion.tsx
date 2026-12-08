@@ -21,6 +21,7 @@ import { editandoVista, estadoVista, type EstadoVista } from "@/lib/vistas-estad
 import { CasillaVista } from "./controles-vista";
 import Link from "./enlace";
 import { TeclasPestanas } from "./teclas-pestanas";
+import { BotonEnlace } from "./boton";
 
 export interface Pestana {
   id: string;
@@ -76,13 +77,15 @@ export function CabeceraSeccion({
   const conTeclas = nivel === 1;
   const clases = ["cabecera-seccion", pegada ? null : "no-pegada", className].filter(Boolean).join(" ");
   const botonVista = conVista ? (
-    <Link
+    <BotonEnlace
       href={enlaceEditarVista(estado.url, !estado.editando)}
-      className="boton secundario pequeno boton-editar-vista"
+      variante="secundario"
+      tamano="pequeno"
+      className="boton-editar-vista"
       data-editar-vista
     >
       {estado.editando ? "Terminar de editar" : "Editar vista"}
-    </Link>
+    </BotonEnlace>
   ) : null;
   return (
     <header className={clases} data-cabecera-seccion data-pegada={pegada ? undefined : "no"} {...datos}>
@@ -145,15 +148,19 @@ function FranjaEdicion({ estado }: { estado: EstadoVista }) {
         </p>
         <p className="acciones-fila">
           {/* Cambiar de vista es un GET con cookie: una carga completa, para que la barra también cambie. */}
-          <a className="boton pequeno" href={`/vistas/usar?id=defecto&volver=${encodeURIComponent(aqui)}`} data-editar-defecto>
+          <BotonEnlace nativo tamano="pequeno" href={`/vistas/usar?id=defecto&volver=${encodeURIComponent(aqui)}`} data-editar-defecto>
             Editar «Por defecto»
-          </a>
-          <Link className="boton secundario pequeno" href={`/sistema/vistas?desde=${vista.id}&volver=${encodeURIComponent(estado.url)}#crear`}>
+          </BotonEnlace>
+          <BotonEnlace
+            variante="secundario"
+            tamano="pequeno"
+            href={`/sistema/vistas?desde=${vista.id}&volver=${encodeURIComponent(estado.url)}#crear`}
+          >
             Crear una vista nueva
-          </Link>
-          <Link className="boton secundario pequeno" href={terminar}>
+          </BotonEnlace>
+          <BotonEnlace variante="secundario" tamano="pequeno" href={terminar}>
             Terminar
-          </Link>
+          </BotonEnlace>
         </p>
       </div>
     );
@@ -165,12 +172,12 @@ function FranjaEdicion({ estado }: { estado: EstadoVista }) {
         en la barra. Lo oculto sale rayado y solo se ve mientras editas.
       </p>
       <p className="acciones-fila">
-        <Link className="boton pequeno" href={terminar}>
+        <BotonEnlace tamano="pequeno" href={terminar}>
           Terminar
-        </Link>
-        <Link className="boton secundario pequeno" href="/sistema/vistas">
+        </BotonEnlace>
+        <BotonEnlace variante="secundario" tamano="pequeno" href="/sistema/vistas">
           Gestionar vistas
-        </Link>
+        </BotonEnlace>
       </p>
     </div>
   );

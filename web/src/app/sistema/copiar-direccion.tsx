@@ -3,14 +3,16 @@
 // Botón «Copiar» de la dirección del calendario en iCal (/sistema#calendario).
 
 import { useState } from "react";
+import { Boton } from "@/app/componentes/boton";
 
 export function CopiarDireccion({ texto }: { texto: string }) {
   const [copiada, setCopiada] = useState<boolean | null>(null);
   return (
     <>
-      <button
+      <Boton
         type="button"
-        className="secundario pequeno"
+        variante="secundario"
+        tamano="pequeno"
         data-copiar-calendario
         onClick={async () => {
           try {
@@ -22,7 +24,7 @@ export function CopiarDireccion({ texto }: { texto: string }) {
         }}
       >
         Copiar
-      </button>
+      </Boton>
       <span role="status" className="meta">
         {copiada === true ? "Copiada." : copiada === false ? "No se pudo copiar: selecciona la dirección a mano." : ""}
       </span>

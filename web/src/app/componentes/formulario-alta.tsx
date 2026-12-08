@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 import { buscar, darDeAlta, type EstadoFormulario } from "../acciones";
 import { MensajeResultado } from "./compartidos";
+import { Boton } from "./boton";
 
 export function FormularioAlta() {
   const [alta, accionAlta, dandoDeAlta] = useActionState<EstadoFormulario | null, FormData>(darDeAlta, null);
@@ -20,17 +21,17 @@ export function FormularioAlta() {
           autoComplete="off"
           spellCheck={false}
         />
-        <button type="submit" disabled={dandoDeAlta}>
+        <Boton type="submit" disabled={dandoDeAlta}>
           {dandoDeAlta ? "Comprobando…" : "Dar de alta"}
-        </button>
+        </Boton>
       </form>
       <MensajeResultado resultado={alta} />
 
       <form action={accionBuscar} className="fila">
         <span className="ayuda">O busca las que se anuncian en la red local (<code>_setops._tcp</code>):</span>
-        <button type="submit" disabled={buscando} className="secundario">
+        <Boton type="submit" disabled={buscando} variante="secundario">
           {buscando ? "Buscando…" : "Buscar en la red"}
-        </button>
+        </Boton>
       </form>
       <MensajeResultado resultado={busqueda} />
     </div>

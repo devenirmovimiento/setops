@@ -9,6 +9,7 @@
 
 import { useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { pasoEje } from "@/lib/linea-de-vida-eje";
+import { Boton } from "@/app/componentes/boton";
 
 const sinSuscripcion = () => () => {};
 
@@ -50,20 +51,21 @@ export function ZoomLineaDeVida({
     <div className="lv-marco">
       {hidratado && niveles.length > 1 ? (
         <div className="lv-zoom" role="group" aria-label="Acercar la línea de vida">
-          <button type="button" className="secundario pequeno" onClick={() => cambiar(indice - 1)} disabled={indice === 0}>
+          <Boton type="button" variante="secundario" tamano="pequeno" onClick={() => cambiar(indice - 1)} disabled={indice === 0}>
             Alejar
-          </button>
-          <button
+          </Boton>
+          <Boton
             type="button"
-            className="secundario pequeno"
+            variante="secundario"
+            tamano="pequeno"
             onClick={() => cambiar(indice + 1)}
             disabled={indice >= niveles.length - 1}
           >
             Acercar
-          </button>
-          <button type="button" className="discreto pequeno" onClick={() => cambiar(0)} disabled={indice === 0}>
+          </Boton>
+          <Boton type="button" variante="discreto" tamano="pequeno" onClick={() => cambiar(0)} disabled={indice === 0}>
             Ver entera
-          </button>
+          </Boton>
           <output className="meta" aria-live="polite" data-zoom={zoom}>
             {zoom === 1 ? "Entera" : `×${zoom}: unos ${Math.round(dias / zoom)} días a la vista`}
           </output>

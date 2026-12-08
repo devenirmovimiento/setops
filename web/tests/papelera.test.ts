@@ -578,7 +578,7 @@ describe("en pantalla", () => {
     expect(html).toContain("se borra del todo en 28 días");
     expect(html).toContain("se borra del todo en 30 días");
     // Recuperar: un formulario por fila, sin preguntar. Borrar del todo: con su confirmación.
-    expect(html.match(/<button type="submit"[^>]*aria-label="Recuperar [^"]+">Recuperar<\/button>/g)).toHaveLength(3);
+    expect(html.match(/<button type="submit"[^>]*aria-label="Recuperar [^"]+"[^>]*>Recuperar<\/button>/g)).toHaveLength(3);
     expect(html).toContain('aria-label="Recuperar la tarea «Comprar paja»"');
     expect(html.match(/<details[^>]*data-boton-confirmar[^>]*><summary aria-label="Borrar del todo [^"]+">Borrar del todo…<\/summary>/g)).toHaveLength(3);
     expect(html).toContain("La anotación se borra de verdad, con su foto. No se puede deshacer.");

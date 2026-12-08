@@ -1,6 +1,7 @@
 import { Ayuda, NoDisponible, Vacio } from "@/app/componentes/compartidos";
 import { AyudaTermino } from "@/app/componentes/ayuda-termino";
 import { Ejemplo, Pieza } from "../pieza";
+import { BotonEnlace } from "@/app/componentes/boton";
 
 export function CatalogoAyudaYEstados() {
   return (
@@ -32,9 +33,9 @@ export function CatalogoAyudaYEstados() {
             <Vacio
               para="Cada cultivo es un lote en una caja, de su inicio a su cierre."
               accion={
-                <a href="#ayuda-y-estados" className="boton">
+                <BotonEnlace nativo href="#ayuda-y-estados">
                   Empezar un cultivo
-                </a>
+                </BotonEnlace>
               }
             >
               Ninguna estación tiene un cultivo en curso.

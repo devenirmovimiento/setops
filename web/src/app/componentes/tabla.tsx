@@ -32,6 +32,8 @@ import {
 } from "@/lib/tabla";
 import { Vacio } from "./compartidos";
 import Link from "./enlace";
+import { Boton } from "@/app/componentes/boton";
+import { Campo } from "@/app/componentes/campo";
 
 /** Atributos `data-*` que se pasan tal cual al elemento (los usan los tests y el e2e). */
 type AtributosData = { [k: `data-${string}`]: string | number | boolean | undefined };
@@ -301,15 +303,13 @@ function FiltrosTabla<F>({
         <input key={`${clave}-${i}`} type="hidden" name={clave} value={valor} />
       ))}
       {buscar !== false ? (
-        <div className="campo">
-          <label htmlFor={id("buscar")}>{typeof buscar === "string" ? buscar : "Buscar"}</label>
+        <Campo etiqueta={typeof buscar === "string" ? buscar : "Buscar"}>
           <input id={id("buscar")} type="search" name={claves.buscar} defaultValue={estado.texto} maxLength={100} />
-        </div>
+        </Campo>
       ) : null}
       {columnas.map((c) =>
         c.filtro ? (
-          <div className="campo" key={c.id}>
-            <label htmlFor={id(`filtro-${c.id}`)}>{c.titulo}</label>
+          <Campo etiqueta={c.titulo} key={c.id}>
             <select id={id(`filtro-${c.id}`)} name={claves.filtro(c.id)} defaultValue={estado.filtros[c.id] ?? ""}>
               <option value="">{c.filtro.todos ?? "Todos"}</option>
               {c.filtro.opciones.map((o) => (
@@ -318,12 +318,12 @@ function FiltrosTabla<F>({
                 </option>
               ))}
             </select>
-          </div>
+          </Campo>
         ) : null,
       )}
-      <button type="submit" className="secundario pequeno">
+      <Boton type="submit" variante="secundario" tamano="pequeno">
         Filtrar
-      </button>
+      </Boton>
       {quitar ? (
         <Link href={quitar} scroll={false} data-quitar-filtro>
           Quitar el filtro

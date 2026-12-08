@@ -11,6 +11,8 @@
 // Necesita JavaScript: sin él no pinta nada más que un aviso, y la receta se edita con el
 // formulario (formulario-receta.tsx), que hace lo mismo.
 
+import { Boton } from "./boton";
+import { Campo } from "./campo";
 import { useActionState, useState, useSyncExternalStore, type CSSProperties } from "react";
 import {
   anadirFase,
@@ -150,8 +152,7 @@ export function EditorReceta({
       {id === undefined ? null : <input type="hidden" name="id" value={id} />}
       <input type="hidden" name="receta" value={JSON.stringify(borrador)} />
       <div className="campos">
-        <div className="campo">
-          <label htmlFor={campo("nombre")}>Nombre</label>
+        <Campo etiqueta="Nombre">
           <input
             id={campo("nombre")}
             value={borrador.nombre}
@@ -161,9 +162,8 @@ export function EditorReceta({
             placeholder="Gírgola de invierno"
             autoComplete="off"
           />
-        </div>
-        <div className="campo">
-          <label htmlFor={campo("descripcion")}>Descripción</label>
+        </Campo>
+        <Campo etiqueta="Descripción">
           <input
             id={campo("descripcion")}
             value={borrador.descripcion}
@@ -171,13 +171,13 @@ export function EditorReceta({
             maxLength={300}
             autoComplete="off"
           />
-        </div>
+        </Campo>
       </div>
 
       <div className="fila barra-editor">
-        <button
+        <Boton
           type="button"
-          className="secundario"
+          variante="secundario"
           disabled={fases.length >= maximoFases}
           onClick={() => {
             const nuevo = anadirFase(borrador, sel !== null ? fases[sel].perfil : (perfiles[0]?.id ?? ""), sel, maximoFases);
@@ -186,10 +186,10 @@ export function EditorReceta({
           }}
         >
           {sel !== null ? `Añadir una fase después de «${nombreDe(sel)}»` : "Añadir una fase"}
-        </button>
-        <button type="button" className="secundario" disabled={historial.length === 0} onClick={deshacer} data-deshacer>
+        </Boton>
+        <Boton type="button" variante="secundario" disabled={historial.length === 0} onClick={deshacer} data-deshacer>
           Deshacer el último cambio
-        </button>
+        </Boton>
         {fases.length >= maximoFases ? <span className="meta">Una receta tiene como mucho {maximoFases} fases.</span> : null}
       </div>
 
@@ -200,9 +200,9 @@ export function EditorReceta({
       {uniendo !== null ? (
         <p className="aviso-union" role="status">
           Pulsa la fase a la que lleva «{nombreDe(uniendo)}».{" "}
-          <button type="button" className="discreto pequeno" onClick={() => setUniendo(null)}>
+          <Boton type="button" variante="discreto" tamano="pequeno" onClick={() => setUniendo(null)}>
             Cancelar
-          </button>
+          </Boton>
         </p>
       ) : null}
 
@@ -245,13 +245,13 @@ export function EditorReceta({
                   setArrastrada(null);
                 }}
               >
-                <button type="button" className="nodo-editor-boton" aria-pressed={sel === i} onClick={() => pulsar(i)}>
+                <Boton type="button" variante="plano" className="nodo-editor-boton" aria-pressed={sel === i} onClick={() => pulsar(i)}>
                   <span className="nodo-flujo-paso" aria-hidden="true">
                     {i + 1}
                   </span>
                   <strong>{nombreDe(i)}</strong>
                   {uniendo !== null && uniendo !== i ? <span className="solo-lector"> (unir aquí)</span> : null}
-                </button>
+                </Boton>
                 <span className="meta">
                   {f.dias === null ? "sin duración" : f.dias === 1 ? "1 día" : `${f.dias} días`} · perfil «
                   {nombrePerfil.get(f.perfil) ?? "elige uno"}»
@@ -275,8 +275,7 @@ export function EditorReceta({
             Fase {sel + 1}: {nombreDe(sel)}
           </legend>
           <div className="campos">
-            <div className="campo">
-              <label htmlFor={campo(`fase-${sel}-nombre`)}>Nombre</label>
+            <Campo etiqueta="Nombre">
               <input
                 id={campo(`fase-${sel}-nombre`)}
                 value={fases[sel].nombre}
@@ -284,9 +283,8 @@ export function EditorReceta({
                 autoComplete="off"
                 onChange={(e) => cambiar(cambiarFaseBorrador(borrador, sel, { nombre: e.target.value }), `nombre-${sel}`)}
               />
-            </div>
-            <div className="campo">
-              <label htmlFor={campo(`fase-${sel}-perfil`)}>Perfil</label>
+            </Campo>
+            <Campo etiqueta="Perfil">
               <select
                 id={campo(`fase-${sel}-perfil`)}
                 value={perfiles.some((p) => p.id === fases[sel].perfil) ? fases[sel].perfil : ""}
@@ -299,29 +297,25 @@ export function EditorReceta({
                   </option>
                 ))}
               </select>
-            </div>
-            <div className="campo">
-              <label htmlFor={campo(`fase-${sel}-dias`)}>Duración</label>
-              <span className="con-unidad">
-                <input
-                  id={campo(`fase-${sel}-dias`)}
-                  type="number"
-                  min={diasMin}
-                  max={diasMax}
-                  step={1}
-                  inputMode="numeric"
-                  value={fases[sel].dias ?? ""}
-                  aria-describedby={campo("ayuda-dias")}
-                  onChange={(e) =>
-                    cambiar(
-                      cambiarFaseBorrador(borrador, sel, { dias: e.target.value === "" ? null : Number(e.target.value) }),
-                      `dias-${sel}`,
-                    )
-                  }
-                />
-                <span className="unidad">días</span>
-              </span>
-            </div>
+            </Campo>
+            <Campo etiqueta="Duración" unidad="días">
+              <input
+                id={campo(`fase-${sel}-dias`)}
+                type="number"
+                min={diasMin}
+                max={diasMax}
+                step={1}
+                inputMode="numeric"
+                value={fases[sel].dias ?? ""}
+                aria-describedby={campo("ayuda-dias")}
+                onChange={(e) =>
+                  cambiar(
+                    cambiarFaseBorrador(borrador, sel, { dias: e.target.value === "" ? null : Number(e.target.value) }),
+                    `dias-${sel}`,
+                  )
+                }
+              />
+            </Campo>
           </div>
           <p className="ayuda" id={campo("ayuda-dias")}>
             De {diasMin} a {diasMax} días. En blanco, sin duración: dura hasta que salga por un hito, a mano o hasta el
@@ -331,12 +325,13 @@ export function EditorReceta({
               : ""}
           </p>
           <div className="fila">
-            <button type="button" className="secundario pequeno" onClick={() => setUniendo(sel)} disabled={fases.length < 2}>
+            <Boton type="button" variante="secundario" tamano="pequeno" onClick={() => setUniendo(sel)} disabled={fases.length < 2}>
               Unir con otra fase
-            </button>
-            <button
+            </Boton>
+            <Boton
               type="button"
-              className="secundario pequeno"
+              variante="secundario"
+              tamano="pequeno"
               disabled={sel === 0}
               onClick={() => {
                 cambiar(moverFase(borrador, sel, -1));
@@ -344,10 +339,11 @@ export function EditorReceta({
               }}
             >
               Mover antes
-            </button>
-            <button
+            </Boton>
+            <Boton
               type="button"
-              className="secundario pequeno"
+              variante="secundario"
+              tamano="pequeno"
               disabled={sel === fases.length - 1}
               onClick={() => {
                 cambiar(moverFase(borrador, sel, 1));
@@ -355,10 +351,11 @@ export function EditorReceta({
               }}
             >
               Mover después
-            </button>
-            <button
+            </Boton>
+            <Boton
               type="button"
-              className="peligro pequeno"
+              variante="peligro"
+              tamano="pequeno"
               disabled={fases.length <= 1}
               onClick={() => {
                 cambiar(quitarFase(borrador, sel));
@@ -367,7 +364,7 @@ export function EditorReceta({
               }}
             >
               Quitar la fase
-            </button>
+            </Boton>
           </div>
 
           <h4>Salidas</h4>
@@ -377,8 +374,7 @@ export function EditorReceta({
                 t.desde !== sel ? null : (
                   <li key={k} data-salida-editor={nombreDe(t.a)}>
                     <div className="campos" role="group" aria-label={`Salida hacia ${nombreDe(t.a)}`}>
-                      <div className="campo">
-                        <label htmlFor={campo(`t-${k}-a`)}>Lleva a</label>
+                      <Campo etiqueta="Lleva a">
                         <select
                           id={campo(`t-${k}-a`)}
                           value={t.a}
@@ -392,9 +388,8 @@ export function EditorReceta({
                             ),
                           )}
                         </select>
-                      </div>
-                      <div className="campo">
-                        <label htmlFor={campo(`t-${k}-condicion`)}>Cuándo</label>
+                      </Campo>
+                      <Campo etiqueta="Cuándo">
                         <select
                           id={campo(`t-${k}-condicion`)}
                           value={t.condicion}
@@ -404,11 +399,10 @@ export function EditorReceta({
                           <option value="manual">A mano</option>
                           <option value="hito">Al anotar</option>
                         </select>
-                      </div>
+                      </Campo>
                       {t.condicion === "hito" ? (
                         <>
-                          <div className="campo">
-                            <label htmlFor={campo(`t-${k}-tipo`)}>Qué anotar</label>
+                          <Campo etiqueta="Qué anotar">
                             <select
                               id={campo(`t-${k}-tipo`)}
                               value={t.hito?.tipo ?? ""}
@@ -421,9 +415,8 @@ export function EditorReceta({
                               <option value="nota">Una nota</option>
                               <option value="incidencia">Una incidencia</option>
                             </select>
-                          </div>
-                          <div className="campo">
-                            <label htmlFor={campo(`t-${k}-marca`)}>Con la palabra o la etiqueta</label>
+                          </Campo>
+                          <Campo etiqueta="Con la palabra o la etiqueta">
                             <input
                               id={campo(`t-${k}-marca`)}
                               title="Vale que la diga el texto de la anotación o que la lleve como etiqueta del diario."
@@ -434,11 +427,10 @@ export function EditorReceta({
                                 cambiar(cambiarTransicion(borrador, k, { hito: { marca: e.target.value || null } }), `marca-${k}`)
                               }
                             />
-                          </div>
+                          </Campo>
                         </>
                       ) : null}
-                      <div className="campo">
-                        <label htmlFor={campo(`t-${k}-vueltas`)}>Vueltas máx.</label>
+                      <Campo etiqueta="Vueltas máx.">
                         <input
                           id={campo(`t-${k}-vueltas`)}
                           type="number"
@@ -454,9 +446,8 @@ export function EditorReceta({
                             )
                           }
                         />
-                      </div>
-                      <div className="campo">
-                        <label htmlFor={campo(`t-${k}-nombre`)}>Nombre de la rama</label>
+                      </Campo>
+                      <Campo etiqueta="Nombre de la rama">
                         <input
                           id={campo(`t-${k}-nombre`)}
                           value={t.nombre}
@@ -465,18 +456,18 @@ export function EditorReceta({
                           autoComplete="off"
                           onChange={(e) => cambiar(cambiarTransicion(borrador, k, { nombre: e.target.value }), `rama-${k}`)}
                         />
-                      </div>
+                      </Campo>
                     </div>
                     <div className="fila">
-                      <button type="button" className="discreto pequeno" onClick={() => cambiar(moverSalida(borrador, k, -1))}>
+                      <Boton type="button" variante="discreto" tamano="pequeno" onClick={() => cambiar(moverSalida(borrador, k, -1))}>
                         Antes
-                      </button>
-                      <button type="button" className="discreto pequeno" onClick={() => cambiar(moverSalida(borrador, k, 1))}>
+                      </Boton>
+                      <Boton type="button" variante="discreto" tamano="pequeno" onClick={() => cambiar(moverSalida(borrador, k, 1))}>
                         Después
-                      </button>
-                      <button type="button" className="discreto pequeno" onClick={() => cambiar(quitarTransicion(borrador, k))}>
+                      </Boton>
+                      <Boton type="button" variante="discreto" tamano="pequeno" onClick={() => cambiar(quitarTransicion(borrador, k))}>
                         Quitar la salida
-                      </button>
+                      </Boton>
                     </div>
                   </li>
                 ),
@@ -532,9 +523,9 @@ export function EditorReceta({
       </details>
 
       <div className="fila">
-        <button type="submit" disabled={enviando || graves.length > 0}>
+        <Boton type="submit" disabled={enviando || graves.length > 0}>
           {enviando ? "Guardando…" : id === undefined ? "Guardar la receta" : "Guardar cambios"}
-        </button>
+        </Boton>
         {historial.length > 0 ? <span className="meta">Hay cambios sin guardar.</span> : null}
       </div>
       <MensajeResultado resultado={estado} />

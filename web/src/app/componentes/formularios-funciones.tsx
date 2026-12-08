@@ -4,7 +4,7 @@
 // de rellenado (`POST /api/rellenado/rearmar`). Cada grupo va en su formulario: se aplica sin
 // reiniciar la estación. La lógica (leer, validar, mensajes) está en src/lib/funciones-formulario.ts.
 
-import { useActionState, useState, type ReactNode } from "react";
+import { useActionState, useState, type ReactElement, type ReactNode } from "react";
 import { duracion } from "@/lib/duracion";
 import { revisarAntesDeRearmar, textoCausaBloqueo } from "@/lib/api-estacion/rellenado";
 import type { EstadoRellenado, FuncionesEstacion, NivelDeposito } from "@/lib/api-estacion/tipos";
@@ -23,6 +23,8 @@ import {
   type EstadoAccionRearme,
 } from "../estaciones/[id]/acciones";
 import { MensajeResultado } from "./compartidos";
+import { Boton } from "./boton";
+import { Campo as CampoPrimitiva, CampoCasilla } from "./campo";
 import { DialogoConfirmar } from "./dialogo-confirmar";
 import { useBaseEditable } from "./usar-base-editable";
 
@@ -48,6 +50,7 @@ function useFormularioGrupo<G extends GrupoFuncion>(grupo: G, funciones: Funcion
   return { resultado, accion, enviando, ...editable, errorDe, hayErrores: erroresLocales.length > 0 };
 }
 
+/** Un campo del grupo: el error (de la estación o de la validación espejo) sustituye a la ayuda. */
 function Campo({
   id,
   etiqueta,
@@ -63,35 +66,31 @@ function Campo({
   ayuda: ReactNode;
   errores: string[];
   cambiado: boolean;
-  children: ReactNode;
+  children: ReactElement;
 }) {
   return (
-    <div className={`campo${cambiado ? " cambiado" : ""}${errores.length ? " invalido" : ""}`}>
-      <label htmlFor={id}>{etiqueta}</label>
-      {unidad ? (
-        <div className="con-unidad">
-          {children}
-          <span className="unidad">{unidad}</span>
-        </div>
-      ) : (
-        children
-      )}
-      <small id={`${id}-ayuda`} className={errores.length ? "error" : "ayuda"}>
-        {errores.length ? errores.join(" · ") : ayuda}
-      </small>
-    </div>
+    <CampoPrimitiva
+      id={id}
+      etiqueta={etiqueta}
+      unidad={unidad}
+      ayuda={errores.length ? undefined : ayuda}
+      error={errores.length ? errores.join(" · ") : undefined}
+      estado={cambiado ? "cambiado" : undefined}
+    >
+      {children}
+    </CampoPrimitiva>
   );
 }
 
 function Botones({ enviando, modificado, hayErrores, deshacer }: { enviando: boolean; modificado: boolean; hayErrores: boolean; deshacer: () => void }) {
   return (
     <div className="fila acciones-consignas">
-      <button type="submit" disabled={enviando || !modificado || hayErrores}>
+      <Boton type="submit" disabled={enviando || !modificado || hayErrores}>
         {enviando ? "Aplicando…" : "Aplicar a la estación"}
-      </button>
-      <button type="button" className="secundario" onClick={deshacer} disabled={!modificado}>
+      </Boton>
+      <Boton type="button" variante="secundario" onClick={deshacer} disabled={!modificado}>
         Deshacer cambios
-      </button>
+      </Boton>
       <span className="ayuda">{modificado ? "Hay cambios sin aplicar." : "El formulario muestra lo que tiene la estación."}</span>
     </div>
   );
@@ -117,7 +116,6 @@ export function FormularioLuz({ estacionId, funciones }: { estacionId: number; f
               step={60}
               value={v.encender}
               onChange={(e) => f.setValores((x) => ({ ...x, encender: e.target.value }))}
-              aria-describedby="luz-encender-ayuda"
             />
           </Campo>
           <Campo id="luz-apagar" etiqueta="Apaga a las" ayuda={AYUDAS_FUNCIONES.luz} errores={f.errorDe("luz.apagar_min")} cambiado={v.apagar !== f.valoresBase.apagar}>
@@ -128,7 +126,6 @@ export function FormularioLuz({ estacionId, funciones }: { estacionId: number; f
               step={60}
               value={v.apagar}
               onChange={(e) => f.setValores((x) => ({ ...x, apagar: e.target.value }))}
-              aria-describedby="luz-apagar-ayuda"
             />
           </Campo>
         </div>
@@ -174,7 +171,6 @@ export function FormularioRecirculacion({
               autoComplete="off"
               value={v.periodo_min}
               onChange={(e) => f.setValores((x) => ({ ...x, periodo_min: e.target.value }))}
-              aria-describedby="recirculacion-periodo-ayuda"
             />
           </Campo>
           <Campo
@@ -196,26 +192,22 @@ export function FormularioRecirculacion({
               autoComplete="off"
               value={v.duracion_s}
               onChange={(e) => f.setValores((x) => ({ ...x, duracion_s: e.target.value }))}
-              aria-describedby="recirculacion-duracion-ayuda"
             />
           </Campo>
         </div>
-        <div className={`casilla${v.con_niebla !== f.valoresBase.con_niebla ? " cambiado" : ""}`}>
+        <CampoCasilla
+          etiqueta="También mientras nebulizan los atomizadores"
+          ayuda="Reparte la niebla por la caja. No depende de ningún sensor; se apaga en la pausa y fuera de servicio."
+          estado={v.con_niebla !== f.valoresBase.con_niebla ? "cambiado" : undefined}
+        >
           <input
             id="recirculacion-niebla"
             type="checkbox"
             name="con_niebla"
             checked={v.con_niebla}
             onChange={(e) => f.setValores((x) => ({ ...x, con_niebla: e.target.checked }))}
-            aria-describedby="recirculacion-niebla-ayuda"
           />
-          <div>
-            <label htmlFor="recirculacion-niebla">También mientras nebulizan los atomizadores</label>
-            <small id="recirculacion-niebla-ayuda" className="ayuda">
-              Reparte la niebla por la caja. No depende de ningún sensor; se apaga en la pausa y fuera de servicio.
-            </small>
-          </div>
-        </div>
+        </CampoCasilla>
       </fieldset>
       <Botones enviando={f.enviando} modificado={f.modificado} hayErrores={f.hayErrores} deshacer={() => f.setValores(f.valoresBase)} />
       <MensajeResultado resultado={f.resultado} />
@@ -243,7 +235,6 @@ export function FormularioRellenado({ estacionId, funciones }: { estacionId: num
               autoComplete="off"
               value={v.max_s}
               onChange={(e) => f.setValores((x) => ({ ...x, max_s: e.target.value }))}
-              aria-describedby="rellenado-max-ayuda"
             />
           </Campo>
           <Campo id="rellenado-pausa" etiqueta="Pausa entre llenados" unidad="min" ayuda={AYUDAS_FUNCIONES.pausa} errores={f.errorDe("rellenado.pausa_s")} cambiado={v.pausa_min !== f.valoresBase.pausa_min}>
@@ -254,7 +245,6 @@ export function FormularioRellenado({ estacionId, funciones }: { estacionId: num
               autoComplete="off"
               value={v.pausa_min}
               onChange={(e) => f.setValores((x) => ({ ...x, pausa_min: e.target.value }))}
-              aria-describedby="rellenado-pausa-ayuda"
             />
           </Campo>
           <Campo id="rellenado-dia" etiqueta="Llenados al día" ayuda={AYUDAS_FUNCIONES.dia} errores={f.errorDe("rellenado.rellenados_dia_max")} cambiado={v.dia_max !== f.valoresBase.dia_max}>
@@ -265,7 +255,6 @@ export function FormularioRellenado({ estacionId, funciones }: { estacionId: num
               autoComplete="off"
               value={v.dia_max}
               onChange={(e) => f.setValores((x) => ({ ...x, dia_max: e.target.value }))}
-              aria-describedby="rellenado-dia-ayuda"
             />
           </Campo>
         </div>
@@ -310,9 +299,9 @@ export function RearmarBomba({
   const sinFlotador = !deposito?.instalado;
   return (
     <div className="rearmar-bomba" data-rearmar>
-      <button type="button" className="peligro" onClick={() => setAbierto(true)} disabled={enviando || sinFlotador}>
+      <Boton type="button" variante="peligro" onClick={() => setAbierto(true)} disabled={enviando || sinFlotador}>
         Rearmar la bomba
-      </button>
+      </Boton>
       {sinFlotador ? (
         <p className="ayuda">Activa antes el flotador del depósito en «Ajustes de la instalación»: sin él no se rearma.</p>
       ) : null}

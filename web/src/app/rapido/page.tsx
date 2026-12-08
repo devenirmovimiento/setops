@@ -26,6 +26,7 @@ import { NoDisponible, Vacio } from "../componentes/compartidos";
 import { rutaSeccion } from "@/lib/secciones-estacion";
 import { enlaceCon } from "@/lib/vista";
 import { SeccionPausa } from "../componentes/seccion-pausa";
+import { BotonEnlace } from "@/app/componentes/boton";
 
 export const dynamic = "force-dynamic";
 
@@ -119,9 +120,9 @@ export default async function Rapido({ searchParams }: { searchParams: Promise<R
       cuerpo = (
         <Vacio
           accion={
-            <Link href="/cultivos/nuevo" className="boton">
+            <BotonEnlace href="/cultivos/nuevo">
               Empezar un cultivo
-            </Link>
+            </BotonEnlace>
           }
         >
           No hay ningún cultivo en curso al que anotar.
@@ -163,9 +164,9 @@ export default async function Rapido({ searchParams }: { searchParams: Promise<R
       cuerpo = (
         <Vacio
           accion={
-            <Link href="/estaciones" className="boton">
+            <BotonEnlace href="/estaciones">
               Dar de alta una estación
-            </Link>
+            </BotonEnlace>
           }
         >
           No hay ninguna estación dada de alta.

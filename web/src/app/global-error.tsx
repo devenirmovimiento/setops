@@ -5,6 +5,7 @@
 /* eslint-disable @next/next/no-html-link-for-pages */
 
 import "./globals.css";
+import { Boton } from "./componentes/boton";
 
 /**
  * Error en la propia plantilla de la web (layout.tsx): sustituye a toda la página, así que
@@ -31,9 +32,9 @@ export default function ErrorGlobal({ reset }: { error: Error & { digest?: strin
               no en la web. Prueba otra vez dentro de un momento; si se repite, mira el registro del servidor.
             </p>
             <p className="botones-confirmar">
-              <button type="button" onClick={() => reset()}>
+              <Boton type="button" onClick={() => reset()}>
                 Reintentar
-              </button>
+              </Boton>
               <a href="/" className="enlace-panel">
                 Ir a la portada
               </a>
