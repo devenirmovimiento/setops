@@ -17,6 +17,7 @@ import {
   diasDemo,
   metodoQueEscribe,
   modoDemo,
+  demoCongelada,
   puertoDemo,
   reinicioDemo,
   rutaInicio,
@@ -53,6 +54,11 @@ describe("la variable y sus parámetros", () => {
   it("SETOPS_DEMO solo se enciende con si, sí, 1 o true", () => {
     for (const v of ["si", "SI", " sí ", "1", "true", "True"]) expect(modoDemo({ SETOPS_DEMO: v }), v).toBe(true);
     for (const v of [undefined, "", "no", "0", "false", "demo", "yes"]) expect(modoDemo({ SETOPS_DEMO: v }), String(v)).toBe(false);
+  });
+
+  it("SETOPS_DEMO_CONGELADA congela las cajas simuladas solo si vale si, 1 o true", () => {
+    for (const v of ["si", "Sí", "1", "true"]) expect(demoCongelada({ SETOPS_DEMO_CONGELADA: v }), v).toBe(true);
+    for (const v of [undefined, "", "no", "0"]) expect(demoCongelada({ SETOPS_DEMO_CONGELADA: v }), String(v)).toBe(false);
   });
 
   it("días, puerto y hora del reinicio, con sus valores por defecto y sus errores", () => {

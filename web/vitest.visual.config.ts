@@ -1,0 +1,19 @@
+// Regresión visual (`npm run test:visual`, web/README.md, «Regresión visual»): capturas del
+// catálogo y de las pantallas principales comparadas con las de `tests/visual/referencias/`.
+// Compila si hace falta y arranca la web en modo demo con el reloj parado. Fuera de `npm test`
+// y de `npm run test:e2e`.
+
+import { defineConfig } from "vitest/config";
+import { fileURLToPath } from "node:url";
+
+export default defineConfig({
+  resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
+  test: {
+    include: ["tests/visual/**/*.visual.ts"],
+    environment: "node",
+    fileParallelism: false,
+    // beforeAll puede incluir `next build` y la siembra de la demo.
+    hookTimeout: 300_000,
+    testTimeout: 60_000,
+  },
+});

@@ -15,7 +15,7 @@ import { ESTACIONES_DEMOSTRACION, opcionesSimuladorDemostracion, sembrar } from 
 import { arrancarSimulador, type SimuladorEnMarcha } from "../../simulador/estacion-simulada";
 import { horaDeLaWeb } from "./api-estacion/hora";
 import { db, rutaBaseDemo } from "./db";
-import { diasDemo, puertoDemo, reinicioDemo } from "./demo";
+import { demoCongelada, diasDemo, puertoDemo, reinicioDemo } from "./demo";
 import { instanteLocal, partesLocales, zonaHoraria } from "./zona-horaria";
 
 type Entorno = Record<string, string | undefined>;
@@ -68,6 +68,7 @@ export async function prepararDemo(
   const reinicio = reinicioDemo(env);
   const ruta = rutaBaseDemo(env);
   const zona = zonaHoraria();
+  const congelada = demoCongelada(env);
 
   console.log(`[setops] Modo demo: base desechable en ${ruta}, sin contraseña y de solo lectura.`);
   if (env.SETOPS_CLAVE) console.warn("[setops] Modo demo: SETOPS_CLAVE se ignora; se entra sin contraseña.");
@@ -96,6 +97,10 @@ export async function prepararDemo(
       ...opcionesSimuladorDemostracion(d),
       host: "127.0.0.1",
       puerto: puerto === 0 ? 0 : puerto + i,
+      // Congelada (las capturas de `npm run test:visual`): sin el tic de cada segundo y sin
+      // ruido en las medidas, que con semilla cambiaría según cuántas veces se le pregunte.
+      reloj: !congelada,
+      ...(congelada ? { aleatorio: () => 0.5 } : {}),
     });
     sim.estacion.reloj_s = p.hora * 3600 + p.minuto * 60 + p.segundo;
     sim.estacion.reloj.poner(horaDeLaWeb(ahora_ms, zona), sim.estacion.uptime_s);

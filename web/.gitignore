@@ -3,3 +3,5 @@ next-env.d.ts
 *.tsbuildinfo
 # Copia de ../CHANGELOG.md que hace scripts/publicar.sh para la imagen Docker.
 /CHANGELOG.md
+# Lo que deja `npm run test:visual` cuando una captura no coincide.
+/tests/visual/resultados/
