@@ -17,39 +17,39 @@
   align-items: start;
   max-width: none;
   padding: var(--espacio-4) var(--espacio-5);
-  background: var(--papel);
-  border: 1px solid var(--borde);
-  border-left: 4px solid var(--borde-campo);
+  background: var(--superficie-papel);
+  border: var(--grosor-fino) solid var(--borde-sutil);
+  border-left: var(--grosor-marca) solid var(--borde-control);
   border-radius: var(--radio-pequeno);
   animation: entrar var(--mov) var(--curva);
   transition: border-color var(--mov) var(--curva);
 }
 
 .tarea[data-urgencia="vencida"] {
-  border-left-color: var(--rojo);
+  border-left-color: var(--peligro-borde);
 }
 
 .tarea[data-urgencia="vencida"] .tarea-vence {
-  color: var(--rojo);
-  font-weight: 700;
+  color: var(--peligro);
+  font-weight: var(--peso-fuerte);
 }
 
 .tarea[data-urgencia="hoy"] {
-  border-left-color: var(--ambar);
+  border-left-color: var(--aviso-borde);
 }
 
 .tarea[data-urgencia="hoy"] .tarea-vence {
-  color: var(--ambar);
-  font-weight: 700;
+  color: var(--aviso);
+  font-weight: var(--peso-fuerte);
 }
 
 .tarea[data-urgencia="proxima"] {
-  border-left-color: var(--musgo);
+  border-left-color: var(--acento);
 }
 
 .tarea[data-urgencia="hecha"] .tarea-titulo {
   text-decoration: line-through;
-  color: var(--suave);
+  color: var(--texto-secundario);
 }
 
 /* Mientras se envía «hecha», la tarea se tacha: se ve que se va. */
@@ -69,7 +69,7 @@
 }
 
 .tarea-titulo {
-  font-weight: 600;
+  font-weight: var(--peso-medio);
 }
 
 .tarea-detalle {
@@ -90,9 +90,9 @@ button.marcar-tarea {
   width: 1.6rem;
   height: 1.6rem;
   padding: 0;
-  border: 2px solid var(--borde-campo);
+  border: var(--grosor-medio) solid var(--borde-control);
   border-radius: var(--radio-pildora);
-  background: var(--papel);
+  background: var(--superficie-papel);
   color: transparent;
 }
 
@@ -100,9 +100,9 @@ button.marcar-tarea:hover,
 button.marcar-tarea:focus-visible,
 button.marcar-tarea[aria-busy="true"],
 button.marcar-tarea[data-hecha="si"] {
-  border-color: var(--musgo);
-  background: var(--musgo-claro);
-  color: var(--musgo);
+  border-color: var(--acento);
+  background: var(--acento-fondo);
+  color: var(--acento);
 }
 
 .nueva-tarea,
@@ -116,7 +116,7 @@ button.marcar-tarea[data-hecha="si"] {
 .tareas-hechas summary,
 .mas-campos summary {
   cursor: pointer;
-  color: var(--musgo);
+  color: var(--enlace);
 }
 
 .tareas-hechas[open] summary,

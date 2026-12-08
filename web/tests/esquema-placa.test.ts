@@ -348,7 +348,8 @@ describe("SVG con estado y marcas", () => {
     const css = leerEstilos();
     const svg = esquemaSvgDe(e, { ...OPCIONES, estados: { sht45: { texto: "✓", tono: "bien" } } });
     for (const [nombre, respaldo] of Object.values(COLORES_ESTADO)) {
-      expect(css, nombre).toMatch(new RegExp(`\\n  ${nombre}: ${respaldo};`));
+      // La variable existe en los estilos; que lleve al tono de su respaldo lo dice tests/paleta.test.ts.
+      expect(css, nombre).toMatch(new RegExp(`\\n  ${nombre}: `));
       expect(svg).toContain(`var(${nombre}, ${respaldo})`);
     }
     expect(svg.replace(/var\(--[\w-]+, #[0-9a-f]{6}\)/g, "")).not.toMatch(/#[0-9a-fA-F]{3,6}\b|rgb\(/);

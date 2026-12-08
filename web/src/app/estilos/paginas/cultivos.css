@@ -16,7 +16,7 @@
 }
 
 .tarjeta.en-curso {
-  border-left: 4px solid var(--musgo);
+  border-left: var(--grosor-marca) solid var(--acento);
 }
 
 .datos-cultivo {
@@ -27,19 +27,20 @@
 }
 
 .datos-cultivo dt {
-  color: var(--suave);
+  color: var(--texto-secundario);
   font-size: var(--letra-pequena);
 }
 
 .datos-cultivo dd {
   margin: 0;
+  font-family: var(--fuente-datos);
   font-variant-numeric: tabular-nums;
 }
 
 .notas-cultivo {
   margin: 0;
   white-space: pre-line;
-  max-width: 44rem;
+  max-width: var(--ancho-lectura);
 }
 
 /* Rendimiento de un cultivo: gráfico de barras por oleada (componentes/rendimiento-cultivo.tsx). */
@@ -50,15 +51,15 @@
 .barras-oleadas {
   margin: var(--espacio-4) 0 0;
   max-width: 24rem;
-  background: var(--papel);
-  border: 1px solid var(--borde);
+  background: var(--superficie-papel);
+  border: var(--grosor-fino) solid var(--borde-sutil);
   border-radius: var(--radio);
   padding: var(--espacio-3) var(--espacio-4);
 }
 
 .barras-oleadas figcaption {
   font-size: var(--letra-pequena);
-  color: var(--suave);
+  color: var(--texto-secundario);
 }
 
 .barras-oleadas svg {
@@ -68,32 +69,33 @@
 }
 
 .barras-oleadas .base {
-  stroke: var(--borde-campo);
+  stroke: var(--borde-control);
   stroke-width: 1;
 }
 
 .barras-oleadas .barra rect {
-  fill: var(--musgo);
+  fill: var(--acento);
 }
 
 .barras-oleadas .barra.sin-oleada rect {
-  fill: var(--suave);
+  fill: var(--texto-secundario);
 }
 
 /* El tamaño de letra va en el atributo font-size del SVG: unidades del viewBox, que se escala con la figura. */
 .barras-oleadas text {
-  fill: var(--tinta);
+  fill: var(--texto);
+  font-family: var(--fuente-datos);
   font-variant-numeric: tabular-nums;
 }
 
 .barras-oleadas .eje {
-  fill: var(--suave);
+  fill: var(--texto-secundario);
 }
 
 .formulario-cultivo {
   display: grid;
   gap: var(--espacio-4);
-  max-width: 44rem;
+  max-width: var(--ancho-lectura);
 }
 
 .formulario-cultivo input.corto {
@@ -121,15 +123,15 @@
 }
 
 .diario .anotacion-fase .gravedad {
-  color: var(--musgo);
+  color: var(--acento);
 }
 
 .diario .anotacion-cosecha .gravedad {
-  color: var(--ambar);
+  color: var(--aviso);
 }
 
 .diario .anotacion-incidencia .gravedad {
-  color: var(--rojo);
+  color: var(--peligro);
 }
 
 .diario .mensaje {
@@ -158,16 +160,16 @@
 
 .fotos-anotacion a {
   display: block;
-  line-height: 0;
+  line-height: var(--interlinea-nula);
 }
 
 .fotos-anotacion img {
   display: block;
   max-width: 100%;
   height: auto;
-  border: 1px solid var(--borde);
+  border: var(--grosor-fino) solid var(--borde-sutil);
   border-radius: var(--radio-pequeno);
-  background: var(--papel);
+  background: var(--superficie-papel);
 }
 
 .fotos-anotacion .boton-confirmar[open] {
@@ -179,7 +181,7 @@
 }
 
 .campo-fotos .error-campo {
-  color: var(--rojo);
+  color: var(--peligro);
 }
 
 .programaciones {
@@ -214,7 +216,7 @@
 .genealogia li {
   position: relative;
   padding-left: var(--espacio-5);
-  border-left: 2px solid var(--borde);
+  border-left: var(--grosor-medio) solid var(--borde-sutil);
   padding-block: var(--espacio-1);
 }
 
@@ -227,11 +229,11 @@
 }
 
 .genealogia .este-cultivo {
-  border-left-color: var(--musgo);
+  border-left-color: var(--acento);
 }
 
 .relacion-linaje {
-  color: var(--suave);
+  color: var(--texto-secundario);
   font-size: var(--letra-pequena);
 }
 
@@ -262,7 +264,7 @@
 .acciones-qr label.boton {
   font-size: var(--letra-base);
   padding: var(--espacio-4) var(--espacio-6);
-  min-height: 44px;
+  min-height: var(--toque-min);
   display: inline-flex;
   align-items: center;
 }

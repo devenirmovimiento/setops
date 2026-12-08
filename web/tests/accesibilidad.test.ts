@@ -5,6 +5,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { leerTema } from "@/lib/tema";
+import { valorEn } from "@/lib/paleta";
 import { leerEstilos } from "./hojas";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -458,9 +459,12 @@ describe("contraste de los estilos", () => {
   });
 
   it("la barra del navegador (themeColor) usa los --fondo de los dos temas", () => {
+    // Los toma de la paleta, la misma de la que sale variables.css (tests/paleta.test.ts).
     const layout = readFileSync(new URL("../src/app/layout.tsx", import.meta.url), "utf8");
-    expect(layout).toContain(`color: "${variables.claro.get("fondo")}"`);
-    expect(layout).toContain(`color: "${variables.oscuro.get("fondo")}"`);
+    expect(layout).toContain('color: valorEn("fondo", "claro")');
+    expect(layout).toContain('color: valorEn("fondo", "oscuro")');
+    expect(valorEn("fondo", "claro")).toBe(variables.claro.get("fondo"));
+    expect(valorEn("fondo", "oscuro")).toBe(variables.oscuro.get("fondo"));
   });
 });
 

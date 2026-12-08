@@ -7,8 +7,8 @@
 // Es un esquema de CONEXIÓN: no dibuja la posición física de los pines. Cada cable lleva su
 // código (el de la tabla de conexiones) además del color. Los colores son variables CSS
 // con valor de respaldo: suelto se ve en claro, con su propio fondo; dentro de la web
-// sigue el tema (las variables están en src/app/globals.css y un test comprueba que los
-// respaldos son sus valores claros).
+// sigue el tema (las variables están en src/app/estilos/variables.css y los respaldos salen
+// de la paleta, src/lib/paleta.ts, de la que sale también esa hoja).
 
 import {
   buscarBorne,
@@ -27,39 +27,47 @@ import {
   type SalidaDeCaja,
   type Variante,
 } from "./datos";
+import { type NombreColor, valorEn } from "../paleta";
 import { AVISO_PROPUESTA } from "./tabla";
 
-/** Variable de globals.css y su valor de respaldo (el del tema claro). */
+/**
+ * Variable de los estilos (de la capa semántica de variables.css) y su valor de respaldo: el
+ * del tema claro del tono de la paleta (src/lib/paleta.ts) al que apunta. Un test comprueba
+ * que la variable sigue apuntando a ese tono.
+ */
+const deLaPaleta = (variable: string, tono: NombreColor) => [variable, valorEn(tono, "claro")] as const;
+
+/** Colores del dibujo: variable de los estilos y su valor de respaldo. */
 export const COLORES = {
-  papel: ["--papel", "#fffdf8"],
-  caja: ["--fondo", "#f4f1ea"],
-  tinta: ["--tinta", "#2b2721"],
-  suave: ["--suave", "#6f675b"],
-  borde: ["--borde-campo", "#8a8070"],
+  papel: deLaPaleta("--superficie-papel", "papel"),
+  caja: deLaPaleta("--superficie-hundida", "fondo"),
+  tinta: deLaPaleta("--texto", "tinta"),
+  suave: deLaPaleta("--texto-secundario", "suave"),
+  borde: deLaPaleta("--borde-control", "borde-campo"),
 } as const;
 
-/** Color de cada cable: variable de globals.css y su valor de respaldo. */
+/** Color de cada cable: variable de los estilos y su valor de respaldo. */
 export const COLORES_CABLE: Record<ColorCable, readonly [variable: string, respaldo: string]> = {
-  rojo: ["--cable-rojo", "#c0392b"],
-  negro: ["--cable-negro", "#2b2721"],
-  naranja: ["--cable-naranja", "#b85a0b"],
-  azul: ["--cable-azul", "#2563a8"],
-  amarillo: ["--cable-amarillo", "#8f7400"],
-  verde: ["--cable-verde", "#2e7d4f"],
-  violeta: ["--cable-violeta", "#7a4ea3"],
-  gris: ["--cable-gris", "#6f675b"],
-  marron: ["--cable-marron", "#7a4a2b"],
+  rojo: deLaPaleta("--cable-rojo", "cable-rojo"),
+  negro: deLaPaleta("--cable-negro", "cable-negro"),
+  naranja: deLaPaleta("--cable-naranja", "cable-naranja"),
+  azul: deLaPaleta("--cable-azul", "cable-azul"),
+  amarillo: deLaPaleta("--cable-amarillo", "cable-amarillo"),
+  verde: deLaPaleta("--cable-verde", "cable-verde"),
+  violeta: deLaPaleta("--cable-violeta", "cable-violeta"),
+  gris: deLaPaleta("--cable-gris", "cable-gris"),
+  marron: deLaPaleta("--cable-marron", "cable-marron"),
 };
 
 /** Tono del estado de un componente: cada uno lleva además su símbolo en el texto. */
 export type TonoEstado = "bien" | "aviso" | "grave" | "neutro";
 
-/** Color del borde de la píldora de estado: variable de globals.css y su valor de respaldo. */
+/** Color del borde de la píldora de estado: variable de los estilos y su valor de respaldo. */
 export const COLORES_ESTADO: Record<TonoEstado, readonly [variable: string, respaldo: string]> = {
-  bien: ["--musgo", "#4d6b3c"],
-  aviso: ["--ambar", "#8c5316"],
-  grave: ["--rojo", "#a23b2a"],
-  neutro: ["--suave", "#6f675b"],
+  bien: deLaPaleta("--exito", "musgo"),
+  aviso: deLaPaleta("--aviso", "ambar"),
+  grave: deLaPaleta("--peligro", "rojo"),
+  neutro: deLaPaleta("--texto-secundario", "suave"),
 };
 
 /** Lo que el dibujo dice de un componente en este momento. */

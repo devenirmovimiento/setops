@@ -48,7 +48,7 @@
   gap: var(--espacio-3);
   align-content: start;
   padding: var(--espacio-5);
-  background: var(--fondo);
+  background: var(--superficie-hundida);
   border-radius: var(--radio-pequeno);
   min-width: 0;
 }
@@ -71,7 +71,7 @@
 .fase-en-marcha progress {
   width: 100%;
   height: 0.5rem;
-  accent-color: var(--musgo);
+  accent-color: var(--acento);
 }
 
 .panel-secundario {
@@ -94,12 +94,13 @@
   justify-content: space-between;
   gap: var(--espacio-2) var(--espacio-5);
   padding: var(--espacio-3) 0;
-  border-bottom: 1px solid var(--borde);
+  border-bottom: var(--grosor-fino) solid var(--borde-sutil);
 }
 
 .lista-pasos time {
-  color: var(--suave);
+  color: var(--texto-secundario);
   font-size: var(--letra-pequena);
+  font-family: var(--fuente-datos);
   font-variant-numeric: tabular-nums;
 }
 
@@ -110,7 +111,7 @@
 }
 
 body.arrastrando-cultivo [data-soltar-caja] {
-  outline: 2px dashed var(--borde-campo);
+  outline: var(--grosor-medio) dashed var(--borde-control);
   outline-offset: 2px;
 }
 
@@ -119,14 +120,14 @@ body.arrastrando-cultivo [data-soltar-caja][data-plazas-libres="0"] {
 }
 
 [data-soltar-caja].soltar-aqui {
-  outline: 3px solid var(--musgo);
-  background: var(--fondo);
+  outline: var(--grosor-grueso) solid var(--acento);
+  background: var(--superficie-hundida);
 }
 
 .resultado-arrastre {
   margin: 0;
   padding: var(--espacio-3) var(--espacio-4);
-  border: 1px solid var(--borde);
+  border: var(--grosor-fino) solid var(--borde-sutil);
   border-radius: var(--radio-pequeno);
-  background: var(--papel);
+  background: var(--superficie-papel);
 }

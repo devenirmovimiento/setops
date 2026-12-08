@@ -21,14 +21,15 @@
   border-spacing: 1px;
   table-layout: fixed;
   font-size: var(--letra-minima);
+  font-family: var(--fuente-datos);
   font-variant-numeric: tabular-nums;
 }
 
 .mapa-calor th {
   padding: 0;
   border: 0;
-  color: var(--suave);
-  font-weight: 400;
+  color: var(--texto-secundario);
+  font-weight: var(--peso-normal);
   text-align: center;
   white-space: nowrap;
 }
@@ -52,12 +53,12 @@
   padding: 0;
   border: 0;
   text-align: center;
-  line-height: 1;
+  line-height: var(--interlinea-justa);
 }
 
 .mapa-calor td:hover,
 .mapa-calor td:focus-visible {
-  outline: 2px solid var(--tinta);
+  outline: var(--grosor-medio) solid var(--texto);
   outline-offset: -1px;
 }
 
@@ -90,23 +91,23 @@
 .calor-encima,
 .calor-debajo {
   background: var(--calor-5);
-  color: var(--papel);
+  color: var(--texto-invertido);
 }
 
 .calor-sin-consigna {
-  background: var(--papel);
-  box-shadow: inset 0 0 0 1px var(--borde-campo);
-  color: var(--tinta);
+  background: var(--superficie-papel);
+  box-shadow: var(--sombra-anillo-control);
+  color: var(--texto);
 }
 
 .calor-sin-dato {
-  background: var(--papel);
-  box-shadow: inset 0 0 0 1px var(--borde);
+  background: var(--superficie-papel);
+  box-shadow: var(--sombra-anillo);
 }
 
 /* La hora que el reloj se saltó: rayada. */
 .calor-no-existe {
-  background: repeating-linear-gradient(135deg, var(--borde) 0 2px, var(--papel) 2px 5px);
+  background: repeating-linear-gradient(135deg, var(--borde-sutil) 0 2px, var(--superficie-papel) 2px 5px);
 }
 
 .leyenda-calor {
@@ -116,17 +117,17 @@
   margin: var(--espacio-3) 0 0;
   padding: 0;
   list-style: none;
-  color: var(--suave);
+  color: var(--texto-secundario);
   font-size: var(--letra-pequena);
 }
 
 .muestra-calor {
   display: inline-block;
   width: 1.4rem;
-  height: 1rem;
+  height: var(--alto-muestra-calor);
   border-radius: var(--radio-pequeno);
   font-size: var(--letra-minima);
-  line-height: 1rem;
+  line-height: var(--alto-muestra-calor);
   text-align: center;
   vertical-align: text-bottom;
 }
@@ -134,6 +135,7 @@
 .lectura-celda {
   min-height: 1.5em;
   margin: var(--espacio-2) 0 0;
+  font-family: var(--fuente-datos);
   font-variant-numeric: tabular-nums;
 }
 
@@ -154,22 +156,22 @@
 }
 
 .grafica .base-distribucion {
-  stroke: var(--borde-campo);
+  stroke: var(--borde-control);
 }
 
 .grafica .linea-mediana line {
-  stroke: var(--tinta);
+  stroke: var(--texto);
   stroke-width: 1.6;
 }
 
 .grafica .linea-percentil line {
-  stroke: var(--tinta);
+  stroke: var(--texto);
   stroke-width: 1.2;
   stroke-dasharray: 4 3;
 }
 
 .grafica .rotulo-percentil {
-  fill: var(--tinta);
+  fill: var(--texto);
 }
 
 .comparar-distribuciones h3 {

@@ -42,6 +42,6 @@ main li {
   align-items: center;
   gap: var(--espacio-4) var(--espacio-5);
   padding: var(--espacio-5) var(--espacio-5);
-  border-bottom: 1px solid var(--borde);
-  background: var(--papel);
+  border-bottom: var(--grosor-fino) solid var(--borde-sutil);
+  background: var(--superficie-papel);
 }

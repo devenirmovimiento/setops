@@ -9,9 +9,9 @@
 }
 
 .selector-vista-etiqueta {
-  color: var(--suave);
+  color: var(--texto-secundario);
   font-size: var(--letra-minima);
-  font-weight: 700;
+  font-weight: var(--peso-fuerte);
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
@@ -49,9 +49,9 @@
   gap: var(--espacio-3) var(--espacio-5);
   margin-top: var(--espacio-3);
   padding: var(--espacio-3) var(--espacio-4);
-  border: 1px dashed var(--musgo);
+  border: var(--grosor-fino) dashed var(--acento);
   border-radius: var(--radio-pequeno);
-  background: var(--musgo-claro);
+  background: var(--acento-fondo);
 }
 
 .franja-vista p {
@@ -78,37 +78,37 @@
   align-items: center;
   gap: var(--espacio-2);
   padding: var(--espacio-1) var(--espacio-3);
-  border: 1px solid var(--borde-campo);
+  border: var(--grosor-fino) solid var(--borde-control);
   border-radius: var(--radio-pildora);
-  background: var(--papel);
-  color: var(--tinta);
+  background: var(--superficie-papel);
+  color: var(--texto);
   font-size: var(--letra-pequena);
-  font-weight: 400;
+  font-weight: var(--peso-normal);
 }
 
 .casilla-vista::before {
   content: "";
   width: 0.9em;
   height: 0.9em;
-  border: 1px solid currentColor;
+  border: var(--grosor-fino) solid currentColor;
   border-radius: var(--radio-pequeno);
   flex: none;
 }
 
 .casilla-vista[aria-pressed="true"] {
-  border-color: var(--musgo);
-  color: var(--musgo);
+  border-color: var(--acento);
+  color: var(--acento);
 }
 
 .casilla-vista[aria-pressed="true"]::before {
   content: "✓";
   display: grid;
   place-items: center;
-  line-height: 1;
+  line-height: var(--interlinea-justa);
   font-size: var(--letra-minima);
-  background: var(--musgo);
-  color: var(--sobre-musgo);
-  border-color: var(--musgo);
+  background: var(--acento);
+  color: var(--sobre-acento);
+  border-color: var(--acento);
 }
 
 /* Junto a una pestaña o una entrada de la barra: solo la casilla, en su zona táctil. */
@@ -118,22 +118,22 @@
 }
 
 .casilla-vista[aria-pressed="false"] {
-  color: var(--suave);
+  color: var(--texto-secundario);
   text-decoration: line-through;
 }
 
 /* Al editar, cada sección se ve como un bloque que se puede marcar. */
 .vista-editable {
-  outline: 1px dashed var(--borde-campo);
+  outline: var(--grosor-fino) dashed var(--borde-control);
   outline-offset: var(--espacio-3);
 }
 
 /* Lo que la vista oculta, mientras se edita (fuera de «Editar vista» no se pinta): rayado y con
    su letrero, sin bajar el contraste del texto (nada de opacidad: tests/accesibilidad.test.ts). */
 .vista-oculto {
-  outline: 2px dashed var(--ambar);
+  outline: var(--grosor-medio) dashed var(--aviso-borde);
   outline-offset: var(--espacio-2);
-  background: repeating-linear-gradient(135deg, transparent 0 0.75rem, var(--ambar-claro) 0.75rem 1.5rem);
+  background: repeating-linear-gradient(135deg, transparent 0 0.75rem, var(--aviso-fondo) 0.75rem 1.5rem);
 }
 
 section.vista-oculto::before,
@@ -143,10 +143,10 @@ div.vista-oculto::before {
   margin-bottom: var(--espacio-2);
   padding: var(--espacio-1) var(--espacio-3);
   border-radius: var(--radio-pildora);
-  background: var(--ambar-claro);
-  color: var(--tinta);
+  background: var(--aviso-fondo);
+  color: var(--texto);
   font-size: var(--letra-minima);
-  font-weight: 700;
+  font-weight: var(--peso-fuerte);
 }
 
 li.vista-oculto > a,

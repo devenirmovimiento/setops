@@ -40,7 +40,7 @@
 }
 
 .nuevo-actividad > h2 {
-  color: var(--musgo);
+  color: var(--acento);
 }
 
 .dia-actividad {
@@ -51,7 +51,7 @@
 .dia-actividad h3 {
   margin: 0;
   font-size: var(--letra-base);
-  color: var(--suave);
+  color: var(--texto-secundario);
 }
 
 .dia-actividad h3::first-letter {

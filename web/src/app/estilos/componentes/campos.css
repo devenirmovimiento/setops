@@ -28,11 +28,12 @@
 
 .con-unidad input {
   width: 100%;
+  font-family: var(--fuente-datos);
   font-variant-numeric: tabular-nums;
 }
 
 .unidad {
-  color: var(--suave);
+  color: var(--texto-secundario);
   font-size: var(--letra-pequena);
   min-width: 2rem;
 }
@@ -42,13 +43,13 @@
 }
 
 .campo.cambiado input {
-  border-color: var(--ambar);
-  background: var(--ambar-claro);
+  border-color: var(--aviso-borde);
+  background: var(--aviso-fondo);
 }
 
 .campo.invalido input {
-  border-color: var(--rojo);
-  background: var(--rojo-claro);
+  border-color: var(--peligro-borde);
+  background: var(--peligro-fondo);
 }
 
 /* Casillas de los ajustes de la instalación y de la calibración: la casilla a la izquierda
@@ -63,7 +64,7 @@
   width: 1.1rem;
   height: 1.1rem;
   margin: var(--espacio-1) 0 0;
-  accent-color: var(--musgo);
+  accent-color: var(--acento);
 }
 
 .casilla > div {
@@ -76,7 +77,7 @@
 }
 
 .casilla.cambiado label {
-  background: var(--ambar-claro);
+  background: var(--aviso-fondo);
 }
 
 .pasos-calibracion-plegados[open] > summary {

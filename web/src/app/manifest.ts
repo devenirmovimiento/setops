@@ -4,9 +4,10 @@
 
 import type { MetadataRoute } from "next";
 import { ICONOS_MANIFIESTO } from "@/lib/icono";
+import { valorEn } from "@/lib/paleta";
 
-/** --fondo del tema claro en globals.css: fondo de la pantalla de arranque y color de la barra. */
-export const COLOR_FONDO = "#f4f1ea";
+/** --fondo del tema claro (src/lib/paleta.ts): fondo de la pantalla de arranque y color de la barra. */
+export const COLOR_FONDO = valorEn("fondo", "claro");
 
 export default function manifest(): MetadataRoute.Manifest {
   return {

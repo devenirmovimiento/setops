@@ -5,26 +5,26 @@
 /* La casilla que hay que marcar para apuntar una salida aunque quede en negativo. */
 .aviso-negativo {
   padding: var(--espacio-3) var(--espacio-4);
-  border: 1px solid var(--ambar);
+  border: var(--grosor-fino) solid var(--aviso-borde);
   border-radius: var(--radio-pequeno);
-  background: var(--ambar-claro);
-  color: var(--tinta);
+  background: var(--aviso-fondo);
+  color: var(--texto);
 }
 
 /* Existencias por debajo de cero: en rojo, y siempre con su cifra. */
 .existencias-negativas {
-  color: var(--rojo);
-  font-weight: 600;
+  color: var(--peligro);
+  font-weight: var(--peso-medio);
 }
 
 .insumo-falta {
-  color: var(--ambar);
+  color: var(--aviso);
   font-size: var(--letra-pequena);
 }
 
 .insumo-notas {
   display: block;
-  font-weight: 400;
+  font-weight: var(--peso-normal);
 }
 
 /* «Insumos que gasta» en el alta de un cultivo. */
@@ -43,12 +43,12 @@
 }
 
 .tabla-sugeridos th[scope="row"] {
-  font-weight: 600;
+  font-weight: var(--peso-medio);
   text-align: left;
 }
 
 .tabla-sugeridos th[scope="row"] .meta {
-  font-weight: 400;
+  font-weight: var(--peso-normal);
 }
 
 .tabla-sugeridos .con-unidad input {

@@ -8,20 +8,21 @@
 }
 
 .medidas div {
-  background: var(--fondo);
+  background: var(--superficie-hundida);
   border-radius: var(--radio-pequeno);
   padding: var(--espacio-3) var(--espacio-3);
 }
 
 .medidas dt {
   font-size: var(--letra-minima);
-  color: var(--suave);
+  color: var(--texto-secundario);
 }
 
 .medidas dd {
   margin: 0;
   font-size: var(--letra-grande);
-  font-weight: 600;
+  font-weight: var(--peso-medio);
+  font-family: var(--fuente-datos);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -38,27 +39,27 @@
 
 .medidas small {
   font-size: var(--letra-pequena);
-  font-weight: 400;
-  color: var(--suave);
+  font-weight: var(--peso-normal);
+  color: var(--texto-secundario);
 }
 
 /* Junto a cada medida, si está en consigna (en texto, no solo con color) y su objetivo; en
    la portada, además, la minigráfica de las últimas 24 h. */
 .medidas dd.frente-consigna {
   font-size: var(--letra-minima);
-  font-weight: 400;
-  color: var(--suave);
+  font-weight: var(--peso-normal);
+  color: var(--texto-secundario);
 }
 
 .medidas dd.frente-consigna.fuera {
-  color: var(--ambar);
-  font-weight: 600;
+  color: var(--aviso);
+  font-weight: var(--peso-medio);
 }
 
 .medidas dd.objetivo-medida {
   font-size: var(--letra-minima);
-  font-weight: 400;
-  color: var(--suave);
+  font-weight: var(--peso-normal);
+  color: var(--texto-secundario);
   white-space: normal;
 }
 
@@ -69,7 +70,7 @@
 
 .minigrafica {
   display: block;
-  --serie: var(--tinta);
+  --serie: var(--texto);
 }
 
 .minigrafica.hr {

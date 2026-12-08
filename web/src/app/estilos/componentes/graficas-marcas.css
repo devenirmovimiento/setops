@@ -1,7 +1,7 @@
 /* 4. Componentes · Gráficas, segunda parte: franjas de actividad, marcas del diario, resumen y tabla desplegable. */
 
 .grafica .fondo-franja {
-  fill: var(--fondo);
+  fill: var(--superficie-hundida);
 }
 
 .grafica .actividad {
@@ -17,42 +17,42 @@
 }
 
 .grafica .marca-fase line {
-  stroke: var(--musgo);
+  stroke: var(--acento);
 }
 
 .grafica .marca-fase path {
-  fill: var(--musgo);
+  fill: var(--acento);
 }
 
 .grafica .marca-cosecha line {
-  stroke: var(--ambar);
+  stroke: var(--aviso);
 }
 
 .grafica .marca-cosecha circle {
-  fill: var(--ambar);
+  fill: var(--aviso);
 }
 
 .grafica .marca-reinicio line {
-  stroke: var(--suave);
+  stroke: var(--texto-secundario);
 }
 
 .grafica .marca-reinicio path {
-  fill: var(--suave);
+  fill: var(--texto-secundario);
 }
 
 .resumen-marcas li::before {
   content: "▼ ";
-  color: var(--musgo);
+  color: var(--acento);
 }
 
 .resumen-marcas li.marca-cosecha::before {
   content: "● ";
-  color: var(--ambar);
+  color: var(--aviso);
 }
 
 .resumen-marcas li.marca-reinicio::before {
   content: "◆ ";
-  color: var(--suave);
+  color: var(--texto-secundario);
 }
 
 .resumen-serie {

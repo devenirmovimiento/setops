@@ -23,12 +23,12 @@
 }
 
 .contador-alertas {
-  color: var(--rojo);
-  background: var(--rojo-claro);
+  color: var(--peligro);
+  background: var(--peligro-fondo);
   border-radius: var(--radio-pildora);
   padding: var(--espacio-1) var(--espacio-4);
   font-size: var(--letra-pequena);
-  font-weight: 600;
+  font-weight: var(--peso-medio);
   text-decoration: none;
   white-space: nowrap;
 }
@@ -48,8 +48,8 @@
 
 .conmutador-tema button[aria-pressed="true"],
 .conmutador-atajos button[aria-pressed="true"] {
-  background: var(--musgo);
-  color: var(--sobre-musgo);
+  background: var(--acento);
+  color: var(--sobre-acento);
 }
 
 /* El botón de un conmutador que se está enviando, también a la vista. */
@@ -77,7 +77,7 @@
   align-items: center;
   gap: var(--espacio-2);
   font-size: var(--letra-pequena);
-  color: var(--suave);
+  color: var(--texto-secundario);
 }
 
 .migas li + li::before {
@@ -93,7 +93,7 @@
 }
 
 .subnavegacion a[aria-current="page"] {
-  color: var(--tinta);
-  font-weight: 700;
+  color: var(--texto);
+  font-weight: var(--peso-fuerte);
   text-decoration: none;
 }

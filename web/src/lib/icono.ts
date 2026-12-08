@@ -3,18 +3,19 @@
 // public/icono-192.png, public/icono-512.png), dibujados aquí mismo, sin dependencias.
 // `npm run iconos` escribe los archivos; tests/icono.test.ts falla si dejan de coincidir.
 //
-// Los colores son valores de las variables de src/app/globals.css (el test lo comprueba):
-// un icono no puede leer variables CSS.
+// Un icono no puede leer variables CSS: sus colores salen de la paleta (src/lib/paleta.ts),
+// la misma de la que salen los de los estilos.
 
 import { crc32, deflateSync } from "node:zlib";
+import { valorEn } from "./paleta";
 
 export const COLORES_ICONO = {
   /** --musgo del tema claro. */
-  fondo: "#4d6b3c",
+  fondo: valorEn("musgo", "claro"),
   /** --ambar del tema oscuro. */
-  sombrero: "#e0a55c",
+  sombrero: valorEn("ambar", "oscuro"),
   /** --papel del tema claro. */
-  pie: "#fffdf8",
+  pie: valorEn("papel", "claro"),
 } as const;
 
 const LADO = 512;

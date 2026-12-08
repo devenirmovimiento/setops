@@ -23,7 +23,7 @@
 .tarea:target,
 .evento:target,
 .tarjeta:target {
-  outline: 2px solid var(--musgo);
+  outline: var(--grosor-medio) solid var(--foco);
   outline-offset: 2px;
   scroll-margin-top: var(--espacio-6);
 }

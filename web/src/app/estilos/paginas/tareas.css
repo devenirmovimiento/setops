@@ -44,21 +44,21 @@
 
 .filtros-tareas a {
   padding: var(--espacio-2) var(--espacio-5);
-  border: 1px solid var(--borde);
+  border: var(--grosor-fino) solid var(--borde-sutil);
   border-radius: var(--radio-pildora);
-  background: var(--papel);
-  color: var(--tinta);
+  background: var(--superficie-papel);
+  color: var(--texto);
   text-decoration: none;
   font-size: var(--letra-pequena);
 }
 
 .filtros-tareas a:hover {
-  border-color: var(--musgo);
+  border-color: var(--acento);
 }
 
 .filtros-tareas a[aria-current="page"] {
-  background: var(--musgo);
-  border-color: var(--musgo);
-  color: var(--papel);
-  font-weight: 600;
+  background: var(--acento);
+  border-color: var(--acento);
+  color: var(--texto-invertido);
+  font-weight: var(--peso-medio);
 }

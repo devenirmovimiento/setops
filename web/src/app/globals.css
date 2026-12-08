@@ -2,6 +2,13 @@
    la cascada: los seis bloques de abajo, del más general al más concreto. Aquí no se
    escriben reglas: cada una va en su hoja (web/README.md, «Estilos»).
 
+   - Cada bloque va en una capa (`@layer`), declaradas aquí en su orden: variables, base,
+     componentes (estructura y componentes comparten capa: se pisan entre ellas por orden y
+     especificidad, como siempre), páginas y móvil. Una regla de una capa posterior manda
+     sobre las de las anteriores sea cual sea su especificidad, así que una página o el móvil
+     no necesitan selectores más largos que el componente para ganarle; al revés, para que
+     algo de un componente no lo pise una página hay que excluirlo en la regla de la página.
+     Cada hoja se importa en la capa de su bloque; `tests/escalas.test.ts` lo comprueba.
    - Una hoja nueva se añade aquí, dentro de su bloque: `componentes/` en el 4, `paginas/`
      en el 5. `tests/escalas.test.ts` falla si una hoja de `estilos/` no está importada.
    - Lo de pantallas estrechas (`@media (max-width: …)`) va siempre en `estilos/movil.css`,
@@ -10,101 +17,102 @@
 /* ==========================================================================
    1. Variables. Colores de los dos temas y escalas de letra, espaciado y radio.
    ========================================================================== */
-@import "./estilos/variables.css";
+@layer variables, base, componentes, paginas, movil;
+@import "./estilos/variables.css" layer(variables);
 
 /* ==========================================================================
    2. Base. Elementos HTML sin clase: lo que vale en toda la web si nadie dice otra cosa.
    ========================================================================== */
-@import "./estilos/base.css";
+@import "./estilos/base.css" layer(base);
 
 /* ==========================================================================
    3. Estructura. Página, cabecera, pie, navegación y lo que ordena el panel de una estación.
    ========================================================================== */
-@import "./estilos/estructura/pagina.css";
-@import "./estilos/estructura/barra-lateral.css";
-@import "./estilos/estructura/panel-estacion.css";
-@import "./estilos/estructura/panel-derecho.css";
-@import "./estilos/estructura/navegacion.css";
-@import "./estilos/estructura/cabecera-seccion.css";
+@import "./estilos/estructura/pagina.css" layer(componentes);
+@import "./estilos/estructura/barra-lateral.css" layer(componentes);
+@import "./estilos/estructura/panel-estacion.css" layer(componentes);
+@import "./estilos/estructura/panel-derecho.css" layer(componentes);
+@import "./estilos/estructura/navegacion.css" layer(componentes);
+@import "./estilos/estructura/cabecera-seccion.css" layer(componentes);
 
 /* ==========================================================================
    4. Componentes. Piezas que se repiten entre páginas: tarjetas, avisos, medidas, botones,
    gráficas, tablas y formularios.
    ========================================================================== */
-@import "./estilos/componentes/mensajes.css";
-@import "./estilos/componentes/esqueleto.css";
-@import "./estilos/componentes/tarjetas.css";
-@import "./estilos/componentes/avisos.css";
-@import "./estilos/componentes/medidas.css";
-@import "./estilos/componentes/actuadores.css";
-@import "./estilos/componentes/botones.css";
-@import "./estilos/componentes/confirmacion.css";
-@import "./estilos/componentes/aviso-temporal.css";
-@import "./estilos/componentes/paleta.css";
-@import "./estilos/componentes/enlaces-y-rangos.css";
-@import "./estilos/componentes/graficas.css";
-@import "./estilos/componentes/eventos.css";
-@import "./estilos/componentes/linea-actividad.css";
-@import "./estilos/componentes/graficas-marcas.css";
-@import "./estilos/componentes/patrones.css";
-@import "./estilos/componentes/actividad.css";
-@import "./estilos/componentes/linea-de-vida.css";
-@import "./estilos/componentes/tablas.css";
-@import "./estilos/componentes/consignas.css";
-@import "./estilos/componentes/ciclo.css";
-@import "./estilos/componentes/campos.css";
-@import "./estilos/componentes/formularios-estacion.css";
-@import "./estilos/componentes/mantenimiento.css";
-@import "./estilos/componentes/prueba.css";
-@import "./estilos/componentes/perfiles-propios.css";
-@import "./estilos/componentes/tareas.css";
-@import "./estilos/componentes/anotacion.css";
-@import "./estilos/componentes/galeria.css";
-@import "./estilos/componentes/inventario.css";
-@import "./estilos/componentes/etiquetas.css";
-@import "./estilos/componentes/acciones-rapidas.css";
-@import "./estilos/componentes/ayuda.css";
-@import "./estilos/componentes/composicion.css";
-@import "./estilos/componentes/seccion-plegable.css";
-@import "./estilos/componentes/demo.css";
-@import "./estilos/componentes/vistas.css";
+@import "./estilos/componentes/mensajes.css" layer(componentes);
+@import "./estilos/componentes/esqueleto.css" layer(componentes);
+@import "./estilos/componentes/tarjetas.css" layer(componentes);
+@import "./estilos/componentes/avisos.css" layer(componentes);
+@import "./estilos/componentes/medidas.css" layer(componentes);
+@import "./estilos/componentes/actuadores.css" layer(componentes);
+@import "./estilos/componentes/botones.css" layer(componentes);
+@import "./estilos/componentes/confirmacion.css" layer(componentes);
+@import "./estilos/componentes/aviso-temporal.css" layer(componentes);
+@import "./estilos/componentes/paleta.css" layer(componentes);
+@import "./estilos/componentes/enlaces-y-rangos.css" layer(componentes);
+@import "./estilos/componentes/graficas.css" layer(componentes);
+@import "./estilos/componentes/eventos.css" layer(componentes);
+@import "./estilos/componentes/linea-actividad.css" layer(componentes);
+@import "./estilos/componentes/graficas-marcas.css" layer(componentes);
+@import "./estilos/componentes/patrones.css" layer(componentes);
+@import "./estilos/componentes/actividad.css" layer(componentes);
+@import "./estilos/componentes/linea-de-vida.css" layer(componentes);
+@import "./estilos/componentes/tablas.css" layer(componentes);
+@import "./estilos/componentes/consignas.css" layer(componentes);
+@import "./estilos/componentes/ciclo.css" layer(componentes);
+@import "./estilos/componentes/campos.css" layer(componentes);
+@import "./estilos/componentes/formularios-estacion.css" layer(componentes);
+@import "./estilos/componentes/mantenimiento.css" layer(componentes);
+@import "./estilos/componentes/prueba.css" layer(componentes);
+@import "./estilos/componentes/perfiles-propios.css" layer(componentes);
+@import "./estilos/componentes/tareas.css" layer(componentes);
+@import "./estilos/componentes/anotacion.css" layer(componentes);
+@import "./estilos/componentes/galeria.css" layer(componentes);
+@import "./estilos/componentes/inventario.css" layer(componentes);
+@import "./estilos/componentes/etiquetas.css" layer(componentes);
+@import "./estilos/componentes/acciones-rapidas.css" layer(componentes);
+@import "./estilos/componentes/ayuda.css" layer(componentes);
+@import "./estilos/componentes/composicion.css" layer(componentes);
+@import "./estilos/componentes/seccion-plegable.css" layer(componentes);
+@import "./estilos/componentes/demo.css" layer(componentes);
+@import "./estilos/componentes/vistas.css" layer(componentes);
 
 /* ==========================================================================
    5. Páginas. Lo que solo usa una página: portada, entrar, cableado, informes, comparar,
    rendimiento, cultivos, recetas, especies, tareas, calendario, inventario y reglas.
    ========================================================================== */
-@import "./estilos/paginas/entrar.css";
-@import "./estilos/paginas/portada.css";
-@import "./estilos/paginas/error.css";
-@import "./estilos/paginas/comparar.css";
-@import "./estilos/paginas/rendimiento.css";
-@import "./estilos/paginas/informes.css";
-@import "./estilos/paginas/cableado.css";
-@import "./estilos/paginas/placas.css";
-@import "./estilos/paginas/cultivos.css";
-@import "./estilos/paginas/asistente.css";
-@import "./estilos/paginas/informe-cultivo.css";
-@import "./estilos/paginas/recetas.css";
-@import "./estilos/paginas/inicio.css";
-@import "./estilos/paginas/pared.css";
-@import "./estilos/paginas/actividad.css";
-@import "./estilos/paginas/flujo.css";
-@import "./estilos/paginas/como-va.css";
-@import "./estilos/paginas/tareas.css";
-@import "./estilos/paginas/calendario.css";
-@import "./estilos/paginas/inventario.css";
-@import "./estilos/paginas/reglas.css";
-@import "./estilos/paginas/buscar.css";
-@import "./estilos/paginas/papelera.css";
-@import "./estilos/paginas/integraciones.css";
-@import "./estilos/paginas/graficas.css";
-@import "./estilos/paginas/arrastres.css";
-@import "./estilos/paginas/catalogo.css";
-@import "./estilos/paginas/rapido.css";
-@import "./estilos/paginas/promocion.css";
-@import "./estilos/paginas/vistas.css";
+@import "./estilos/paginas/entrar.css" layer(paginas);
+@import "./estilos/paginas/portada.css" layer(paginas);
+@import "./estilos/paginas/error.css" layer(paginas);
+@import "./estilos/paginas/comparar.css" layer(paginas);
+@import "./estilos/paginas/rendimiento.css" layer(paginas);
+@import "./estilos/paginas/informes.css" layer(paginas);
+@import "./estilos/paginas/cableado.css" layer(paginas);
+@import "./estilos/paginas/placas.css" layer(paginas);
+@import "./estilos/paginas/cultivos.css" layer(paginas);
+@import "./estilos/paginas/asistente.css" layer(paginas);
+@import "./estilos/paginas/informe-cultivo.css" layer(paginas);
+@import "./estilos/paginas/recetas.css" layer(paginas);
+@import "./estilos/paginas/inicio.css" layer(paginas);
+@import "./estilos/paginas/pared.css" layer(paginas);
+@import "./estilos/paginas/actividad.css" layer(paginas);
+@import "./estilos/paginas/flujo.css" layer(paginas);
+@import "./estilos/paginas/como-va.css" layer(paginas);
+@import "./estilos/paginas/tareas.css" layer(paginas);
+@import "./estilos/paginas/calendario.css" layer(paginas);
+@import "./estilos/paginas/inventario.css" layer(paginas);
+@import "./estilos/paginas/reglas.css" layer(paginas);
+@import "./estilos/paginas/buscar.css" layer(paginas);
+@import "./estilos/paginas/papelera.css" layer(paginas);
+@import "./estilos/paginas/integraciones.css" layer(paginas);
+@import "./estilos/paginas/graficas.css" layer(paginas);
+@import "./estilos/paginas/arrastres.css" layer(paginas);
+@import "./estilos/paginas/catalogo.css" layer(paginas);
+@import "./estilos/paginas/rapido.css" layer(paginas);
+@import "./estilos/paginas/promocion.css" layer(paginas);
+@import "./estilos/paginas/vistas.css" layer(paginas);
 
 /* ==========================================================================
    6. Móvil. Pantallas estrechas. Siempre al final, para que manden sobre lo anterior.
    ========================================================================== */
-@import "./estilos/movil.css";
+@import "./estilos/movil.css" layer(movil);

@@ -11,7 +11,7 @@ body.con-barra .cabecera {
   align-items: stretch;
   gap: var(--espacio-6);
   border-bottom: 0;
-  border-right: 1px solid var(--borde);
+  border-right: var(--grosor-fino) solid var(--borde-sutil);
 }
 
 .cabecera-marca {
@@ -37,13 +37,13 @@ body.con-barra .cabecera-pie {
 }
 
 .marca {
-  font-weight: 700;
+  font-weight: var(--peso-fuerte);
   font-size: var(--letra-titulo);
-  color: var(--musgo);
+  color: var(--acento);
 }
 
 .lema {
-  color: var(--suave);
+  color: var(--texto-secundario);
   font-size: var(--letra-pequena);
 }
 
@@ -69,9 +69,9 @@ a.marca {
 .titulo-nav {
   cursor: grab;
   margin: 0 0 var(--espacio-2);
-  color: var(--suave);
+  color: var(--texto-secundario);
   font-size: var(--letra-minima);
-  font-weight: 700;
+  font-weight: var(--peso-fuerte);
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
@@ -82,13 +82,13 @@ a.marca {
   gap: var(--espacio-3);
   padding: var(--espacio-3) var(--espacio-4);
   border-radius: var(--radio-pequeno);
-  color: var(--tinta);
+  color: var(--texto);
   text-decoration: none;
   overflow-wrap: anywhere;
 }
 
 .navegacion a:hover {
-  background: var(--fondo);
+  background: var(--superficie-hundida);
 }
 
 /* Reordenar la barra (componentes/navegacion.tsx): lo que se arrastra queda tenue y donde se
@@ -102,16 +102,16 @@ a.marca {
 }
 
 .grupo-nav li[data-destino] {
-  box-shadow: 0 -2px 0 var(--musgo);
+  box-shadow: var(--sombra-marca-encima);
 }
 
 .navegacion[data-arrastrando] .grupo-nav {
   border-radius: var(--radio-pequeno);
-  outline: 1px dashed transparent;
+  outline: var(--grosor-fino) dashed transparent;
 }
 
 .navegacion[data-arrastrando] .grupo-nav[data-destino] {
-  outline-color: var(--musgo);
+  outline-color: var(--acento);
 }
 
 /* Un grupo que se ha quedado vacío solo se ve mientras se arrastra: es donde soltar. */
@@ -137,31 +137,31 @@ a.marca {
   justify-content: center;
   width: 1.5rem;
   height: 1.5rem;
-  border: 1px solid currentColor;
+  border: var(--grosor-fino) solid currentColor;
   border-radius: var(--radio-pequeno);
   font-size: var(--letra-minima);
-  font-weight: 700;
-  line-height: 1;
+  font-weight: var(--peso-fuerte);
+  line-height: var(--interlinea-justa);
 }
 
 /* Contador de una entrada (el de «Tareas»: vencidas o para hoy), al final de su fila. Rojo si
    alguna está vencida; ámbar si solo hay de hoy. */
 .insignia-nav {
   margin-left: auto;
-  min-width: 1.5rem;
+  min-width: var(--alto-contador);
   padding: 0 var(--espacio-2);
   border-radius: var(--radio-pildora);
-  background: var(--ambar-claro);
-  color: var(--ambar);
+  background: var(--aviso-fondo);
+  color: var(--aviso);
   font-size: var(--letra-minima);
-  font-weight: 700;
-  line-height: 1.5rem;
+  font-weight: var(--peso-fuerte);
+  line-height: var(--alto-contador);
   text-align: center;
 }
 
 .insignia-nav[data-insignia="urgente"] {
-  background: var(--rojo-claro);
-  color: var(--rojo);
+  background: var(--peligro-fondo);
+  color: var(--peligro);
 }
 
 /* El botón que pliega la barra, junto a la marca. */
@@ -201,7 +201,7 @@ a.marca {
 
   body.barra-plegada .grupo-nav + .grupo-nav {
     padding-top: var(--espacio-4);
-    border-top: 1px solid var(--borde);
+    border-top: var(--grosor-fino) solid var(--borde-sutil);
   }
 
   body.barra-plegada .navegacion a {
@@ -215,17 +215,17 @@ a.marca {
     position: absolute;
     top: 0;
     right: 0;
-    min-width: 1.25rem;
+    min-width: var(--alto-contador-plegado);
     padding: 0 var(--espacio-1);
-    line-height: 1.25rem;
+    line-height: var(--alto-contador-plegado);
   }
 }
 
 /* La entrada de la página actual: rellena y en negrita, no solo de otro color. */
 .navegacion a[aria-current="page"] {
-  background: var(--musgo);
-  color: var(--sobre-musgo);
-  font-weight: 700;
+  background: var(--acento);
+  color: var(--sobre-acento);
+  font-weight: var(--peso-fuerte);
 }
 
 .acciones-cabecera {
@@ -238,8 +238,8 @@ a.marca {
 .franja-aviso {
   margin: 0 0 var(--espacio-5);
   padding: var(--espacio-3) var(--espacio-4);
-  border: 1px solid var(--borde);
+  border: var(--grosor-fino) solid var(--borde-sutil);
   border-radius: var(--radio-pequeno);
-  background: var(--papel);
+  background: var(--superficie-papel);
   font-size: var(--letra-pequena);
 }

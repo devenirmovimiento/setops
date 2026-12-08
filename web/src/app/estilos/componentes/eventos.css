@@ -4,8 +4,8 @@
   list-style: none;
   padding: 0;
   margin: 0;
-  background: var(--papel);
-  border: 1px solid var(--borde);
+  background: var(--superficie-papel);
+  border: var(--grosor-fino) solid var(--borde-sutil);
   border-radius: var(--radio);
   font-size: var(--letra-pequena);
 }
@@ -16,7 +16,7 @@
   gap: var(--espacio-4);
   align-items: baseline;
   padding: var(--espacio-3) var(--espacio-5);
-  border-top: 1px solid var(--borde);
+  border-top: var(--grosor-fino) solid var(--borde-sutil);
 }
 
 .evento:first-child {
@@ -24,7 +24,8 @@
 }
 
 .evento time {
-  color: var(--suave);
+  color: var(--texto-secundario);
+  font-family: var(--fuente-datos);
   font-variant-numeric: tabular-nums;
   font-size: var(--letra-pequena);
 }
@@ -43,8 +44,8 @@
 }
 
 .evento-grave .mensaje {
-  color: var(--rojo);
-  font-weight: 600;
+  color: var(--peligro);
+  font-weight: var(--peso-medio);
 }
 
 .paginacion {

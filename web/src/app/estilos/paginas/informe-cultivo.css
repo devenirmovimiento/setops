@@ -22,8 +22,8 @@
 
 .aviso-informe {
   padding: var(--espacio-3) var(--espacio-4);
-  border-left: 4px solid var(--ambar);
-  background: var(--ambar-claro);
+  border-left: var(--grosor-marca) solid var(--aviso-borde);
+  background: var(--aviso-fondo);
   border-radius: var(--radio-pequeno);
 }
 
@@ -32,7 +32,7 @@
 }
 
 .bloque-informe h2 {
-  border-bottom: 1px solid var(--borde);
+  border-bottom: var(--grosor-fino) solid var(--borde-sutil);
   padding-bottom: var(--espacio-2);
 }
 
@@ -43,7 +43,7 @@
 
 .cifras-informe dd {
   font-size: var(--letra-titulo);
-  font-weight: 600;
+  font-weight: var(--peso-medio);
 }
 
 .rendimiento-informe {
@@ -62,11 +62,11 @@
 }
 
 .cronologia-informe .tipo-cronologia {
-  font-weight: 600;
+  font-weight: var(--peso-medio);
 }
 
 .cronologia-informe [data-tipo="incidencia"] .tipo-cronologia {
-  color: var(--rojo);
+  color: var(--peligro);
 }
 
 .notas-informe {
@@ -106,8 +106,8 @@
 .valoracion-informe {
   margin: 0;
   padding: var(--espacio-4) var(--espacio-5);
-  border-left: 4px solid var(--musgo);
-  background: var(--papel);
+  border-left: var(--grosor-marca) solid var(--acento);
+  background: var(--superficie-papel);
   white-space: pre-line;
   font-size: var(--letra-titulo);
 }
@@ -118,7 +118,7 @@
 
 .pie-informe {
   margin-top: var(--espacio-7);
-  border-top: 1px solid var(--borde);
+  border-top: var(--grosor-fino) solid var(--borde-sutil);
 }
 
 /* Impreso: solo el informe, en el tema claro (las variables de color llevan light-dark(), así

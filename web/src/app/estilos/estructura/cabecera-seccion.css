@@ -6,15 +6,15 @@
 .cabecera-seccion {
   position: sticky;
   top: 0;
-  z-index: 20;
+  z-index: var(--capa-cabecera);
   display: grid;
   /* Una columna que no crece con las pestañas: si no caben, se desplazan ellas. */
   grid-template-columns: minmax(0, 1fr);
   gap: var(--espacio-3);
   margin-inline: calc(-1 * var(--espacio-5));
   padding: var(--espacio-4) var(--espacio-5) 0;
-  background: var(--fondo);
-  border-bottom: 1px solid var(--borde);
+  background: var(--superficie-fondo);
+  border-bottom: var(--grosor-fino) solid var(--borde-sutil);
 }
 
 body.con-barra .cabecera-seccion {
@@ -68,7 +68,7 @@ body.con-barra .cabecera-seccion.no-pegada {
 }
 
 .cabecera-seccion-debajo {
-  color: var(--suave);
+  color: var(--texto-secundario);
   font-size: var(--letra-pequena);
 }
 
@@ -91,22 +91,22 @@ body.con-barra .cabecera-seccion.no-pegada {
 .pestanas a {
   display: block;
   padding: var(--espacio-3) var(--espacio-4);
-  border-bottom: 3px solid transparent;
-  color: var(--suave);
+  border-bottom: var(--grosor-grueso) solid transparent;
+  color: var(--texto-secundario);
   text-decoration: none;
   white-space: nowrap;
-  line-height: 1.25;
+  line-height: var(--interlinea-compacta);
 }
 
 .pestanas a:hover {
-  color: var(--tinta);
-  border-bottom-color: var(--borde-campo);
+  color: var(--texto);
+  border-bottom-color: var(--borde-control);
 }
 
 .pestanas a[aria-current="page"] {
-  color: var(--tinta);
-  font-weight: 700;
-  border-bottom-color: var(--musgo);
+  color: var(--texto);
+  font-weight: var(--peso-fuerte);
+  border-bottom-color: var(--acento);
 }
 
 /* Un ancla de la página no queda escondida bajo la cabecera pegada. */

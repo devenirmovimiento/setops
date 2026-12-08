@@ -15,7 +15,7 @@
 
 .flujo {
   position: relative;
-  z-index: 1;
+  z-index: var(--capa-resalte);
   list-style: none;
   margin: 0;
   padding: 0;
@@ -43,8 +43,8 @@
   align-content: start;
   max-width: none;
   padding: var(--espacio-4) var(--espacio-5);
-  background: var(--papel);
-  border: 1px solid var(--borde);
+  background: var(--superficie-papel);
+  border: var(--grosor-fino) solid var(--borde-sutil);
   border-radius: var(--radio);
   min-width: 0;
 }
@@ -57,7 +57,7 @@
   top: var(--espacio-4);
   width: calc(4 * var(--espacio-7));
   text-align: center;
-  color: var(--suave);
+  color: var(--texto-secundario);
 }
 
 /* Las flechas: avance continuo, vuelta discontinua (y ↺ en su etiqueta), salto punteado. */
@@ -65,14 +65,14 @@
   position: absolute;
   top: 0;
   left: 0;
-  z-index: 0;
+  z-index: var(--capa-base);
   overflow: visible;
   pointer-events: none;
 }
 
 .arista-flujo path {
   fill: none;
-  stroke: var(--suave);
+  stroke: var(--texto-secundario);
   stroke-width: 1.5;
 }
 
@@ -85,14 +85,14 @@
 }
 
 .punta-flujo {
-  fill: var(--suave);
+  fill: var(--texto-secundario);
 }
 
 .arista-flujo text {
-  fill: var(--tinta);
+  fill: var(--texto);
   font-size: var(--letra-minima);
   paint-order: stroke;
-  stroke: var(--fondo);
+  stroke: var(--superficie-fondo);
   stroke-width: 4px;
   stroke-linejoin: round;
 }
@@ -108,8 +108,8 @@
 }
 
 .nodo-flujo[data-fase-actual="si"] {
-  border-color: var(--musgo);
-  outline: 2px solid var(--musgo);
+  border-color: var(--acento);
+  outline: var(--grosor-medio) solid var(--acento);
 }
 
 .nodo-flujo-cabecera {
@@ -125,9 +125,9 @@
   width: 1.5rem;
   height: 1.5rem;
   border-radius: var(--radio-pildora);
-  background: var(--fondo);
+  background: var(--superficie-hundida);
   font-size: var(--letra-minima);
-  font-weight: 700;
+  font-weight: var(--peso-fuerte);
 }
 
 /* Receta con ramas: las salidas de cada paso, en lista bajo su duración. */
@@ -161,7 +161,7 @@
   gap: var(--espacio-1);
   max-width: none;
   padding: var(--espacio-3) var(--espacio-4);
-  background: var(--fondo);
+  background: var(--superficie-hundida);
   border-radius: var(--radio-pequeno);
 }
 
@@ -195,20 +195,20 @@
 }
 
 body.arrastrando-fase [data-soltar-fase] {
-  outline: 2px dashed var(--borde-campo);
+  outline: var(--grosor-medio) dashed var(--borde-control);
   outline-offset: 2px;
 }
 
 [data-soltar-fase].soltar-aqui {
-  outline: 3px solid var(--musgo);
-  background: var(--fondo);
+  outline: var(--grosor-grueso) solid var(--acento);
+  background: var(--superficie-hundida);
 }
 
 /* Al arrastrar un cultivo, las fases a las que su fase tiene transición en la receta: borde
    continuo y un texto, para que no dependa del color. Las demás siguen admitiendo el
    arrastre (con aviso de que se salta el flujo). */
 body.arrastrando-fase [data-soltar-fase].destino-valido {
-  outline: 2px solid var(--musgo);
+  outline: var(--grosor-medio) solid var(--acento);
 }
 
 [data-soltar-fase].destino-valido > .nodo-flujo-cabecera::after {
@@ -216,8 +216,8 @@ body.arrastrando-fase [data-soltar-fase].destino-valido {
   margin-left: auto;
   padding: 0 var(--espacio-3);
   border-radius: var(--radio-pildora);
-  background: var(--musgo-claro);
-  color: var(--tinta);
+  background: var(--acento-fondo);
+  color: var(--texto);
   font-size: var(--letra-minima);
 }
 

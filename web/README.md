@@ -518,11 +518,17 @@ son lo único que se puede abusar.
 
 El aspecto está repartido en hojas, en `src/app/estilos/`. `src/app/globals.css` es solo el
 índice: las importa en el orden de la cascada, en seis bloques con su cabecera de
-comentario, y no lleva reglas propias.
+comentario, y no lleva reglas propias. Cada bloque va en una capa (`@layer`), declaradas al
+principio del índice en este orden: `variables`, `base`, `componentes` (la de estructura y
+componentes, que comparten capa y entre ellas mandan el orden y la especificidad de siempre),
+`paginas` y `movil`. Una regla de una capa posterior gana a las de las anteriores sea cual sea
+su especificidad: una página o el móvil no necesitan alargar el selector para pisar un
+componente, y si una página no debe pisar algo de un componente, lo excluye en su regla
+(`.resumen-portada:not(.cabecera-seccion-debajo *)`).
 
 | Bloque | Hojas | Qué va |
 |---|---|---|
-| **1. Variables** | `variables.css` | Colores de los dos temas y escalas. |
+| **1. Variables** | `variables.css` | Los tokens: la paleta (de `src/lib/paleta.ts`) y la capa semántica. |
 | **2. Base** | `base.css` | Elementos HTML sin clase: títulos, enlaces, tablas, `label`, `fieldset`/`legend`, `summary`, campos, botones y animaciones. |
 | **3. Estructura** | `estructura/*.css` | Página, barra lateral, panel de una estación, panel derecho, migas y subnavegación. |
 | **4. Componentes** | `componentes/*.css` | Lo que se repite entre páginas, una hoja por familia: mensajes, tarjetas, avisos, medidas, botones, confirmación, gráficas, tablas, campos, tareas… |
@@ -545,9 +551,41 @@ Dónde va lo nuevo:
 
 Los tests leen todas las hojas, en el orden del índice (`tests/hojas.ts`), y
 `tests/escalas.test.ts` comprueba además lo de arriba: el orden de los bloques, que cada
-hoja está en el directorio de su bloque y que el índice importa todas las de `estilos/` una
-vez y no lleva reglas. No fija cuántos pasos tiene cada escala ni en qué hoja va lo de
+hoja está en el directorio y en la capa de su bloque y que el índice importa todas las de
+`estilos/` una vez y no lleva reglas. No fija cuántos pasos tiene cada escala ni en qué hoja va lo de
 pantallas estrechas: eso lo vigila la regresión visual.
+
+**Tokens: paleta y capa semántica.** Los colores tienen una sola fuente,
+`src/lib/paleta.ts`. De ahí salen los dos bloques de paleta de `variables.css` (los escribe
+`npm run paleta`; `tests/paleta.test.ts` falla si no coinciden) y los colores de lo que no
+puede leer variables CSS: el icono (`src/lib/icono.ts`), la barra del navegador
+(`src/app/layout.tsx`), el manifiesto (`src/app/manifest.ts`) y los respaldos de los esquemas
+SVG (`src/lib/cableado/svg.ts`). Un color se cambia en `paleta.ts` y luego `npm run paleta`
+(y `npm run iconos` y `npm run esquemas` si cambia uno de los suyos).
+
+En la paleta, los **tonos crudos** llevan nombre de color (`--musgo`, `--ambar`, `--rojo`,
+`--papel`, `--tinta`, `--suave`, `--borde`…) y **solo los usa `variables.css`**, para definir
+encima la **capa semántica**, que es lo que usan las hojas y los SVG. Hoy cada token
+semántico es un alias (no cambia un píxel); cambiar la identidad es cambiar a qué apunta cada
+uno:
+
+| Grupo | Tokens |
+|---|---|
+| Acento | `--acento` (marca, lo elegido o activo, botón principal) · `--acento-fondo` · `--sobre-acento` (texto encima) · `--enlace` · `--foco` (anillo de foco) |
+| Estados | `--exito`, `--aviso`, `--peligro` e `--info` (información: una versión nueva, un aviso que se va solo), cada uno con su `-fondo` y su `-borde` |
+| Superficies | `--superficie-fondo` (la página) · `--superficie-papel` (tarjetas, campos, gráficas) · `--superficie-hundida` (lo hundido dentro de una tarjeta) · `--superficie-elevada` (diálogos, menús, avisos temporales, panel derecho) · `--superficie-invertida` · `--velo` y `--velo-ligero` (detrás de un diálogo o del panel) |
+| Texto y bordes | `--texto` · `--texto-secundario` (meta, ayudas, ejes) · `--texto-tenue` (lo desactivado) · `--texto-invertido` · `--borde-sutil` · `--borde-control` (campos y botones, 3:1) |
+| Series y demás | `--serie-hr`, `--serie-co2`, `--serie-temp` y `--serie-vpd` (un color por magnitud), `--calor-1…5`, `--cable-*` y `--etiqueta-*`: ya tienen nombre de función y se usan tal cual |
+| Sombras | `--sombra-1`, `-2` y `-3` (elevación, de menos a más) · anillos y marcas dibujados con sombra: `--sombra-anillo`, `-anillo-control`, `-anillo-acento`, `--sombra-seleccion`, `--sombra-marca-lateral`, `--sombra-marca-encima` |
+| Capas | `z-index` con nombre: dentro de un componente `--capa-base`, `-resalte`, `-linea`, `-rotulo`; de la página, de abajo arriba, `--capa-saltar`, `-cabecera`, `-nav-inferior`, `-accion`, `-cabecera-menu`, `-avisos`, `-demo`, `-demo-guarda`, `-velo`, `-panel` |
+| Letra | `--fuente-texto`, `--fuente-titulos` (los `h1`–`h3`), `--fuente-datos` (las cifras con `tabular-nums`), `--fuente-mono` · `--peso-normal`, `-medio`, `-fuerte` · `--interlinea-nula`, `-justa`, `-titulo`, `-compacta`, `-media`, `-lectura`, `-texto`, `-holgada` |
+| Medidas | `--grosor-fino`, `-medio`, `-grueso`, `-marca` (bordes) · `--toque-min` (44 px, zona táctil) · `--ancho-lectura` (44rem: un párrafo, un aviso, un formulario) · `--ancho-datos` (64rem: una gráfica) |
+
+**Fuera de `variables.css` no se escriben** colores, sombras, `z-index`, pesos,
+interlineados ni familias, ni se usa un tono crudo: `tests/paleta.test.ts` lo comprueba en
+todas las hojas. Todos los tokens se enseñan en «Fundamentos» del catálogo
+(`/sistema/componentes/fundamentos`), los colores en los dos temas; `tests/catalogo.test.ts`
+falla si falta alguno.
 
 Los tamaños de letra, los espaciados (`gap`, `padding`, `margin`) y los radios salen de
 estas escalas de `:root`:
@@ -563,15 +601,15 @@ estas escalas de `:root`:
 (`calc(-1 * var(--espacio-5))`). `tests/escalas.test.ts` lo comprueba en todas las reglas,
 también las de `@media`; las pocas excepciones (el texto de dentro de los SVG de las
 gráficas, en unidades del `viewBox`, el `-1px` de `.solo-lector` y el centrado de la casilla
-en su zona táctil de 44 px) están listadas en el propio test con su porqué. Anchos máximos,
+en su zona táctil de `--toque-min`) están listadas en el propio test con su porqué. Anchos máximos,
 alturas y columnas de rejilla no entran en la regla.
 
 **Gráficas y esquemas con tope de ancho.** Sus SVG llevan `viewBox` y ocupan el ancho que les
 dan (`width: 100%; height: auto`), así que crecen a escala: en alto y también en letra. Sin
 tope, en un monitor de 2560 px una gráfica sola en su fila (las de `/graficas`, las de
 `/rendimiento`, la de salud de `/placas/<id>`) llegaba a 2200 × 800 px con letra de 35 px y el
-esquema de conexión a 2250 × 2500. Por eso `.grafica` no pasa de `--ancho-max-grafica` (64rem:
-la gráfica escala como mucho ×1,4) y `.esquema` de `--ancho-max-esquema` (72rem). Se pone
+esquema de conexión a 2250 × 2500. Por eso `.grafica` no pasa de `--ancho-max-grafica` (el
+`--ancho-datos`, 64rem: la gráfica escala como mucho ×1,4) y `.esquema` de `--ancho-max-esquema` (72rem). Se pone
 tope al ancho y no al alto para no deformar nada: nada de `preserveAspectRatio="none"` en una
 gráfica con texto (solo la minigráfica, que no lleva). Una gráfica nueva usa `.grafica` y
 hereda el tope.

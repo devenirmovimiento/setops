@@ -36,14 +36,14 @@
   max-height: 28rem;
   overflow: auto;
   padding: var(--espacio-4) var(--espacio-5);
-  background: var(--papel);
-  border: 1px solid var(--borde);
+  background: var(--superficie-papel);
+  border: var(--grosor-fino) solid var(--borde-sutil);
   border-radius: var(--radio-pequeno);
   font-size: var(--letra-pequena);
-  line-height: 1.45;
+  line-height: var(--interlinea-lectura);
 }
 
 .integracion-codigo:focus-visible {
-  outline: 2px solid var(--musgo);
+  outline: var(--grosor-medio) solid var(--foco);
   outline-offset: 2px;
 }

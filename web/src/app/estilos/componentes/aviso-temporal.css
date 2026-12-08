@@ -7,7 +7,7 @@
   left: 0;
   right: 0;
   bottom: var(--espacio-5);
-  z-index: 30;
+  z-index: var(--capa-avisos);
   display: grid;
   justify-items: center;
   padding: 0 var(--espacio-5);
@@ -22,18 +22,18 @@
   gap: var(--espacio-3) var(--espacio-4);
   max-width: min(100%, 34rem);
   padding: var(--espacio-3) var(--espacio-3) var(--espacio-3) var(--espacio-5);
-  background: var(--papel);
-  color: var(--tinta);
-  border: 1px solid var(--borde-campo);
-  border-left: 4px solid var(--musgo);
+  background: var(--superficie-elevada);
+  color: var(--texto);
+  border: var(--grosor-fino) solid var(--borde-control);
+  border-left: var(--grosor-marca) solid var(--info-borde);
   border-radius: var(--radio);
-  box-shadow: 0 2px 6px color-mix(in srgb, var(--tinta) 14%, transparent);
+  box-shadow: var(--sombra-1);
   font-size: var(--letra-pequena);
   animation: entrar var(--mov) var(--curva);
 }
 
 .aviso-temporal-error {
-  border-left-color: var(--rojo);
+  border-left-color: var(--peligro-borde);
 }
 
 .aviso-temporal p,
@@ -47,7 +47,7 @@
 
 .aviso-temporal button.aviso-temporal-cerrar {
   font-size: var(--letra-base);
-  line-height: 1;
+  line-height: var(--interlinea-justa);
   text-decoration: none;
 }
 

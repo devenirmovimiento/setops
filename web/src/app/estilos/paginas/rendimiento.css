@@ -19,31 +19,32 @@
 }
 
 .indicadores-rendimiento > div {
-  background: var(--papel);
-  border: 1px solid var(--borde);
+  background: var(--superficie-papel);
+  border: var(--grosor-fino) solid var(--borde-sutil);
   border-radius: var(--radio);
   padding: var(--espacio-4) var(--espacio-5);
 }
 
 .indicadores-rendimiento dt {
   font-size: var(--letra-pequena);
-  color: var(--suave);
+  color: var(--texto-secundario);
 }
 
 .indicadores-rendimiento dd {
   margin: var(--espacio-1) 0 0;
   font-size: var(--letra-grande);
-  font-weight: 600;
+  font-weight: var(--peso-medio);
+  font-family: var(--fuente-datos);
   font-variant-numeric: tabular-nums;
 }
 
 .indicadores-rendimiento dd.meta {
   font-size: var(--letra-pequena);
-  font-weight: 400;
+  font-weight: var(--peso-normal);
 }
 
 .poco-para-comparar {
-  color: var(--suave);
+  color: var(--texto-secundario);
   font-style: italic;
 }
 
@@ -61,16 +62,17 @@
 }
 
 .barras-grupos .barra-grupo {
-  fill: var(--musgo);
+  fill: var(--acento);
 }
 
 .barras-grupos .valor {
-  fill: var(--tinta);
+  fill: var(--texto);
+  font-family: var(--fuente-datos);
   font-variant-numeric: tabular-nums;
 }
 
 .barras-grupos .poco {
-  fill: var(--suave);
+  fill: var(--texto-secundario);
   font-style: italic;
 }
 
@@ -80,13 +82,13 @@
 
 /* Número al final de cada curva de cosecha acumulada. */
 .curvas-cosecha .numero-curva {
-  fill: var(--tinta);
-  font-weight: 600;
+  fill: var(--texto);
+  font-weight: var(--peso-medio);
 }
 
 /* Cosechas apiladas por especie: cada especie, un color de serie; separadas por una raya del color del papel. */
 .cosechas-tiempo .segmento {
-  stroke: var(--papel);
+  stroke: var(--superficie-papel);
   stroke-width: 1;
 }
 
@@ -107,7 +109,7 @@
 }
 
 .cosechas-tiempo .apilada-otras {
-  fill: var(--suave);
+  fill: var(--texto-secundario);
 }
 
 .cosechas-tiempo .muestra-color {
@@ -119,7 +121,7 @@
 /* Nube de clima y rendimiento: el color de la magnitud (.grafica.hr, .temp, .co2). */
 .nube-clima .punto-nube {
   fill: var(--serie);
-  stroke: var(--papel);
+  stroke: var(--superficie-papel);
   stroke-width: 1.5;
 }
 
@@ -132,8 +134,8 @@
 }
 
 .lista-proximas li {
-  background: var(--papel);
-  border: 1px solid var(--borde);
+  background: var(--superficie-papel);
+  border: var(--grosor-fino) solid var(--borde-sutil);
   border-radius: var(--radio);
   padding: var(--espacio-4) var(--espacio-5);
 }

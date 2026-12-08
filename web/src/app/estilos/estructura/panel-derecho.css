@@ -5,8 +5,8 @@
 .panel-derecho-fondo {
   position: fixed;
   inset: 0;
-  z-index: 40;
-  background: color-mix(in srgb, var(--tinta) 35%, transparent);
+  z-index: var(--capa-velo);
+  background: var(--velo-ligero);
   animation: aclarar var(--mov) var(--curva);
 }
 
@@ -15,13 +15,13 @@
   top: 0;
   right: 0;
   bottom: 0;
-  z-index: 41;
+  z-index: var(--capa-panel);
   width: min(100vw, 38rem);
   max-width: 100vw;
   display: flex;
   flex-direction: column;
-  background: var(--papel);
-  border-left: 1px solid var(--borde);
+  background: var(--superficie-elevada);
+  border-left: var(--grosor-fino) solid var(--borde-sutil);
   /* Entra desde su borde: se ve de dónde sale y que tapa, no sustituye, la pantalla. */
   animation: entrar-por-la-derecha var(--mov) var(--curva);
 }
@@ -40,7 +40,7 @@
 .panel-derecho-asa:hover,
 .panel-derecho-asa:focus-visible,
 body.cambiando-ancho .panel-derecho-asa {
-  background: var(--musgo);
+  background: var(--acento);
 }
 
 body.cambiando-ancho {
@@ -54,7 +54,7 @@ body.cambiando-ancho {
   justify-content: space-between;
   gap: var(--espacio-4);
   padding: var(--espacio-5) var(--espacio-6);
-  border-bottom: 1px solid var(--borde);
+  border-bottom: var(--grosor-fino) solid var(--borde-sutil);
 }
 
 .panel-derecho-cabecera h2,

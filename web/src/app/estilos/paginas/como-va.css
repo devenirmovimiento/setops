@@ -13,8 +13,8 @@
   gap: var(--espacio-3);
   align-content: start;
   padding: var(--espacio-5);
-  background: var(--papel);
-  border: 1px solid var(--borde);
+  background: var(--superficie-papel);
+  border: var(--grosor-fino) solid var(--borde-sutil);
   border-radius: var(--radio);
   min-width: 0;
 }

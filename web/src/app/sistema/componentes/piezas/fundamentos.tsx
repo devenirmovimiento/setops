@@ -4,10 +4,15 @@ import { Ejemplo, Pieza } from "../pieza";
 // Los tokens de src/app/estilos/variables.css, en grupos. `tests/catalogo.test.ts` comprueba
 // que aquí están todos los de :root: uno nuevo en la hoja se añade también aquí.
 
-/** Colores, por grupos, con para qué sirve cada uno. */
-export const GRUPOS_COLOR: readonly { titulo: string; tokens: readonly (readonly [string, string])[] }[] = [
+type Grupo = { titulo: string; tokens: readonly (readonly [string, string])[] };
+
+/**
+ * La paleta (src/lib/paleta.ts), por grupos, con para qué sirve cada color. Los tonos crudos
+ * (los dos primeros grupos) solo los usa variables.css; las hojas usan la capa semántica.
+ */
+export const GRUPOS_COLOR: readonly Grupo[] = [
   {
-    titulo: "Superficies y texto",
+    titulo: "Paleta: superficies y texto",
     tokens: [
       ["fondo", "fondo de la página"],
       ["papel", "tarjetas, secciones y campos"],
@@ -18,9 +23,9 @@ export const GRUPOS_COLOR: readonly { titulo: string; tokens: readonly (readonly
     ],
   },
   {
-    titulo: "Acento y estados",
+    titulo: "Paleta: acento y estados",
     tokens: [
-      ["musgo", "acento, botón principal y «bien»"],
+      ["musgo", "acento, enlace, foco, «bien» e información"],
       ["musgo-claro", "fondo de lo que va bien"],
       ["sobre-musgo", "texto sobre musgo"],
       ["ambar", "aviso"],
@@ -71,6 +76,114 @@ export const GRUPOS_COLOR: readonly { titulo: string; tokens: readonly (readonly
   },
 ];
 
+/** La capa semántica de colores: lo que usan las hojas, cada uno un alias de la paleta. */
+export const GRUPOS_SEMANTICOS: readonly Grupo[] = [
+  {
+    titulo: "Acento",
+    tokens: [
+      ["acento", "marca, lo elegido o activo, botón principal"],
+      ["acento-fondo", "fondo de lo elegido"],
+      ["sobre-acento", "texto sobre el acento"],
+      ["enlace", "enlaces"],
+      ["foco", "anillo de foco"],
+    ],
+  },
+  {
+    titulo: "Estados",
+    tokens: [
+      ["exito", "bien, encendido, hecho"],
+      ["exito-fondo", "fondo de lo que va bien"],
+      ["exito-borde", "borde de lo que va bien"],
+      ["aviso", "aviso"],
+      ["aviso-fondo", "fondo de un aviso"],
+      ["aviso-borde", "borde de un aviso"],
+      ["peligro", "grave, error, peligro"],
+      ["peligro-fondo", "fondo de lo grave"],
+      ["peligro-borde", "borde de lo grave"],
+      ["info", "información"],
+      ["info-fondo", "fondo de una información"],
+      ["info-borde", "borde de una información"],
+    ],
+  },
+  {
+    titulo: "Superficies",
+    tokens: [
+      ["superficie-fondo", "la página"],
+      ["superficie-papel", "tarjetas, campos, gráficas"],
+      ["superficie-hundida", "lo hundido dentro de una tarjeta"],
+      ["superficie-elevada", "diálogos, menús, avisos temporales"],
+      ["superficie-invertida", "la franja de la demo"],
+      ["velo", "detrás de un diálogo"],
+      ["velo-ligero", "detrás del panel derecho"],
+    ],
+  },
+  {
+    titulo: "Texto y bordes",
+    tokens: [
+      ["texto", "texto principal"],
+      ["texto-secundario", "meta, ayudas, ejes"],
+      ["texto-tenue", "lo desactivado"],
+      ["texto-invertido", "sobre un color oscuro o saturado"],
+      ["borde-sutil", "tarjetas y separadores"],
+      ["borde-control", "campos y botones (3:1)"],
+    ],
+  },
+];
+
+/** Sombras: de elevación, de menos a más, y los anillos y marcas que se dibujan con sombra. */
+export const SOMBRAS: readonly (readonly [string, string])[] = [
+  ["sombra-1", "lo que se arrastra y el aviso temporal"],
+  ["sombra-2", "la ayuda desplegada de un «?»"],
+  ["sombra-3", "el botón de acción del móvil"],
+  ["sombra-anillo", "anillo fino (una etiqueta, una celda sin dato)"],
+  ["sombra-anillo-control", "anillo del color de los controles"],
+  ["sombra-anillo-acento", "anillo de lo elegido"],
+  ["sombra-seleccion", "anillo ancho de lo elegido (una foto)"],
+  ["sombra-marca-lateral", "raya a la izquierda (el cultivo en curso)"],
+  ["sombra-marca-encima", "raya encima (dónde se suelta)"],
+];
+
+/** Capas (z-index) con nombre, de abajo arriba. */
+export const CAPAS: readonly (readonly [string, string])[] = [
+  ["capa-base", "dentro de un componente: lo de debajo"],
+  ["capa-resalte", "dentro de un componente: lo resaltado"],
+  ["capa-linea", "dentro de un componente: la línea de hoy"],
+  ["capa-rotulo", "dentro de un componente: el rótulo fijo"],
+  ["capa-saltar", "«Saltar al contenido»"],
+  ["capa-cabecera", "la cabecera de sección pegada arriba"],
+  ["capa-nav-inferior", "la navegación de abajo del móvil"],
+  ["capa-accion", "el botón de acción del móvil"],
+  ["capa-cabecera-menu", "la cabecera con el menú del móvil abierto"],
+  ["capa-avisos", "los avisos temporales"],
+  ["capa-demo", "la leyenda de la demo"],
+  ["capa-demo-guarda", "la guarda de la demo"],
+  ["capa-velo", "el velo del panel derecho"],
+  ["capa-panel", "el panel derecho"],
+];
+
+/** Familias de letra. */
+export const FUENTES: readonly (readonly [string, string])[] = [
+  ["fuente-texto", "el texto"],
+  ["fuente-titulos", "los títulos"],
+  ["fuente-datos", "las cifras"],
+  ["fuente-mono", "código y nombres de red"],
+];
+
+export const PESOS = ["peso-normal", "peso-medio", "peso-fuerte"] as const;
+
+export const INTERLINEAS = [
+  "interlinea-nula",
+  "interlinea-justa",
+  "interlinea-titulo",
+  "interlinea-compacta",
+  "interlinea-media",
+  "interlinea-lectura",
+  "interlinea-texto",
+  "interlinea-holgada",
+] as const;
+
+export const GROSORES = ["grosor-fino", "grosor-medio", "grosor-grueso", "grosor-marca"] as const;
+
 /** Escala de letra: la de siempre y la de la vista de pared, que crece con la ventana. */
 export const LETRAS = [
   "letra-minima",
@@ -89,22 +202,21 @@ export const RADIOS = ["radio-pequeno", "radio", "radio-pildora"] as const;
 
 /** Medidas sueltas y movimiento: se enseñan con su nombre y para qué sirven. */
 export const OTROS_TOKENS: readonly (readonly [string, string])[] = [
-  ["alto-nav-inferior", "alto de la navegación de abajo del móvil"],
+  ["toque-min", "zona táctil mínima"],
+  ["ancho-lectura", "ancho máximo de un párrafo, un aviso o un formulario"],
+  ["ancho-datos", "ancho máximo de los datos (una gráfica)"],
   ["ancho-max-grafica", "ancho máximo de una gráfica"],
   ["ancho-max-esquema", "ancho máximo de un esquema de conexión"],
+  ["alto-nav-inferior", "alto de la navegación de abajo del móvil"],
+  ["alto-contador", "alto del contador de la barra"],
+  ["alto-contador-plegado", "alto del contador con la barra plegada"],
+  ["alto-muestra-calor", "alto de la muestra de la leyenda del mapa de calor"],
   ["mov-rapido", "duración corta (un botón, un resaltado)"],
   ["mov", "duración normal (algo que entra o sale)"],
   ["curva", "curva de todas las transiciones"],
 ];
 
-/** Las sombras que usa la web: todavía sin token propio, cada una escrita en su hoja. */
-const SOMBRAS: readonly (readonly [string, string])[] = [
-  ["baja", "el aviso temporal y lo que se puede arrastrar (14 %)"],
-  ["media", "la ayuda desplegada de un «?» (18 %)"],
-  ["alta", "el botón de acción del móvil (24 %)"],
-];
-
-/** Un estilo en línea que solo apunta a un token: `--muestra: var(--musgo)`. */
+/** Un estilo en línea que solo apunta a un token: `--muestra: var(--acento)`. */
 const muestra = (token: string) => ({ "--muestra": `var(--${token})` }) as CSSProperties;
 
 /** Lo mismo en los dos temas, uno al lado del otro, sea cual sea el de la página. */
@@ -127,14 +239,16 @@ export function CatalogoFundamentos() {
       id="fundamentos"
       origen={
         <>
-          Los tokens de <code>estilos/variables.css</code>: los colores (cada uno con su par claro y oscuro, por{" "}
-          <code>light-dark()</code>) y las escalas de letra, espacio y radio. Fuera de esa hoja no se escriben colores
-          ni medidas de esas tres cosas a mano (<code>tests/escalas.test.ts</code>). Las muestras de cada tema se pintan
-          con su <code>color-scheme</code>, así que se ven las dos sea cual sea el tema de la página.
+          Los tokens de <code>estilos/variables.css</code>, en dos capas. La paleta (<code>src/lib/paleta.ts</code>,
+          cada color con su par claro y oscuro, por <code>light-dark()</code>) y, encima, la capa semántica que usan
+          las hojas: colores por función, sombras, capas, letra, grosores y medidas. Fuera de esa hoja no se escriben
+          colores, sombras, capas, pesos ni interlineados (<code>tests/paleta.test.ts</code>) ni medidas de letra,
+          espacio y radio (<code>tests/escalas.test.ts</code>). Las muestras de cada tema se pintan con su{" "}
+          <code>color-scheme</code>, así que se ven las dos sea cual sea el tema de la página.
         </>
       }
     >
-      {GRUPOS_COLOR.map((g) => (
+      {[...GRUPOS_SEMANTICOS, ...GRUPOS_COLOR].map((g) => (
         <Ejemplo key={g.titulo} nombre={g.titulo}>
           <DosTemas>
             {(tema) => (
@@ -185,19 +299,70 @@ export function CatalogoFundamentos() {
             ))}
           </ul>
         </Ejemplo>
-        <Ejemplo nombre="Sombras (sin token todavía)">
+        <Ejemplo nombre="Sombras">
           <DosTemas>
             {() => (
               <ul className="muestras-sombra">
-                {SOMBRAS.map(([paso, uso]) => (
-                  <li key={paso} className="muestra-sombra" data-paso={paso}>
-                    <strong>{paso}</strong>
+                {SOMBRAS.map(([token, uso]) => (
+                  <li key={token} className="muestra-sombra" data-token={token} style={muestra(token)}>
+                    <code>--{token}</code>
                     <span className="meta">{uso}</span>
                   </li>
                 ))}
               </ul>
             )}
           </DosTemas>
+        </Ejemplo>
+        <Ejemplo nombre="Familias, pesos e interlineados">
+          <ul className="muestras-escala">
+            {FUENTES.map(([token, uso]) => (
+              <li key={token} data-token={token}>
+                <code>--{token}</code>
+                <span className="muestra-fuente" style={muestra(token)}>
+                  Humedad 92 %
+                </span>
+                <span className="meta">{uso}</span>
+              </li>
+            ))}
+            {PESOS.map((token) => (
+              <li key={token} data-token={token}>
+                <code>--{token}</code>
+                <span className="muestra-peso" style={muestra(token)}>
+                  Humedad 92 %
+                </span>
+              </li>
+            ))}
+            {INTERLINEAS.map((token) => (
+              <li key={token} data-token={token}>
+                <code>--{token}</code>
+                <span className="muestra-interlinea" style={muestra(token)}>
+                  Humedad 92 %
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Ejemplo>
+        <Ejemplo nombre="Grosores de borde">
+          <ul className="muestras-escala">
+            {GROSORES.map((token) => (
+              <li key={token} data-token={token}>
+                <code>--{token}</code>
+                <span className="muestra-grosor" style={muestra(token)} aria-hidden="true" />
+              </li>
+            ))}
+          </ul>
+        </Ejemplo>
+        <Ejemplo nombre="Capas">
+          <dl className="muestras-otros">
+            {CAPAS.map(([token, uso]) => (
+              <div key={token} data-token={token}>
+                <dt>
+                  <code>--{token}</code>
+                </dt>
+                <dd className="meta">{uso}</dd>
+              </div>
+            ))}
+          </dl>
         </Ejemplo>
         <Ejemplo nombre="Medidas y movimiento">
           <dl className="muestras-otros">

@@ -9,6 +9,14 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+- **Capa semántica de tokens y `@layer` en los estilos.** Los colores tienen una sola fuente,
+  `web/src/lib/paleta.ts`, de la que salen `variables.css` (`npm run paleta`), el icono, la
+  barra del navegador, el manifiesto y los esquemas SVG. Sobre la paleta, una capa semántica
+  (acento, enlace, foco, éxito, aviso, peligro, información, superficies, texto, bordes,
+  sombras, capas, familias, pesos, interlineados, grosores, toque mínimo y anchos de lectura y
+  de datos) que es lo único que usan las hojas, y la cascada ordenada en capas (`@layer`
+  variables, base, componentes, páginas y móvil). Se ven en «Fundamentos» del catálogo. Las
+  páginas no cambian.
 - 0.21.1 (firmware) y web. **Pequeñas incoherencias de las dos API.** El firmware decía
   `reinicio_s: 2` tras un `POST /api/ota` pero se reiniciaba a los 1,5 s; ahora espera los
   2 s que dice (`OTA_REINICIO_MS`). En la web, las rutas de `/api/v1` responden `405` a

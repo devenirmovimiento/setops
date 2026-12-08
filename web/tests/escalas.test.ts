@@ -4,7 +4,7 @@
 // globals.css (tests/hojas.ts).
 
 import { describe, expect, it } from "vitest";
-import { INDICE, cssDelFuente, hojasEnDisco, leerEstilos, leerHojas, reglasEnElIndice } from "./hojas";
+import { INDICE, cssDelFuente, hojasEnDisco, leerEstilos, leerHojas, ordenDeCapas, reglasEnElIndice } from "./hojas";
 
 const hojas = leerHojas();
 const css = leerEstilos();
@@ -47,7 +47,7 @@ const EXCEPCIONES: { selector: string; propiedad: string; valor: string; porque:
   {
     selector: ".casilla input",
     propiedad: "margin-top",
-    valor: "calc((44px - 1.35rem) / 2)",
+    valor: "calc((var(--toque-min) - 1.35rem) / 2)",
     porque: "en el móvil centra la casilla en la zona táctil de 44 px de su etiqueta",
   },
 ];
@@ -207,6 +207,22 @@ describe("orden de las hojas", () => {
     for (const h of hojas) expect(h.ruta, `${h.ruta} en «${h.bloque}»`).toMatch(DONDE[h.bloque]);
   });
 
+  it("cada hoja va en la capa de su bloque, y las capas se declaran antes, en el orden de los bloques", () => {
+    // Estructura y componentes comparten capa: entre ellas mandan el orden y la especificidad.
+    const CAPA: Record<string, string> = {
+      "1. Variables": "variables",
+      "2. Base": "base",
+      "3. Estructura": "componentes",
+      "4. Componentes": "componentes",
+      "5. Páginas": "paginas",
+      "6. Móvil": "movil",
+    };
+    for (const h of hojas) expect(h.capa, `${h.ruta} en «${h.bloque}»`).toBe(CAPA[h.bloque]);
+    expect(ordenDeCapas()).toEqual([...new Set(hojas.map((h) => h.capa))]);
+    const sinComentarios = INDICE.replace(/\/\*[\s\S]*?\*\//g, "");
+    expect(sinComentarios.indexOf("@layer ")).toBeLessThan(sinComentarios.indexOf("@import "));
+  });
+
   it("el índice importa todas las hojas, una vez cada una, y no lleva reglas propias", () => {
     const importadas = hojas.map((h) => h.ruta);
     expect(importadas.length).toBeGreaterThan(20);
@@ -228,9 +244,14 @@ describe("orden de las hojas", () => {
   });
 
   it("el lector del índice detecta una regla suelta, una hoja sin importar y el bloque de cada hoja", () => {
-    const indice = '/* ===\n   4. Componentes. Piezas.\n   === */\n@import "./estilos/componentes/tarjetas.css";\n.suelta { color: var(--tinta); }\n';
-    expect(reglasEnElIndice(indice)).toEqual([".suelta { color: var(--tinta); }"]);
-    expect(leerHojas(indice).map((h) => [h.bloque, h.ruta])).toEqual([["4. Componentes", "componentes/tarjetas.css"]]);
+    const indice =
+      '/* ===\n   4. Componentes. Piezas.\n   === */\n@layer base, componentes;\n@import "./estilos/componentes/tarjetas.css" layer(componentes);\n' +
+      '@import "./estilos/componentes/sin-capa.css";\n.suelta { color: var(--texto); }\n';
+    expect(reglasEnElIndice(indice)).toEqual(['@import "./estilos/componentes/sin-capa.css";', ".suelta { color: var(--texto); }"]);
+    expect(ordenDeCapas(indice)).toEqual(["base", "componentes"]);
+    expect(leerHojas(indice.replace(/@import "[^"]*sin-capa[^\n]*\n/, "")).map((h) => [h.bloque, h.ruta, h.capa])).toEqual([
+      ["4. Componentes", "componentes/tarjetas.css", "componentes"],
+    ]);
     expect(hojasEnDisco()).toContain("componentes/tarjetas.css");
   });
 });

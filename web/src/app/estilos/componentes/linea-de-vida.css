@@ -21,9 +21,9 @@
 
 .lv-desplazable {
   overflow-x: auto;
-  border: 1px solid var(--borde);
+  border: var(--grosor-fino) solid var(--borde-sutil);
   border-radius: var(--radio);
-  background: var(--papel);
+  background: var(--superficie-papel);
 }
 
 .lv-lienzo {
@@ -39,7 +39,7 @@
 .lv-banda {
   display: flex;
   align-items: stretch;
-  border-bottom: 1px solid var(--borde);
+  border-bottom: var(--grosor-fino) solid var(--borde-sutil);
 }
 
 .lv-banda:last-child {
@@ -51,15 +51,15 @@
   box-sizing: border-box;
   position: sticky;
   left: 0;
-  z-index: 3;
+  z-index: var(--capa-rotulo);
   display: flex;
   align-items: center;
   padding: var(--espacio-2) var(--espacio-3);
-  border-right: 1px solid var(--borde);
-  background: var(--papel);
-  color: var(--suave);
+  border-right: var(--grosor-fino) solid var(--borde-sutil);
+  background: var(--superficie-papel);
+  color: var(--texto-secundario);
   font-size: var(--letra-pequena);
-  line-height: 1.2;
+  line-height: var(--interlinea-titulo);
   min-width: 0;
 }
 
@@ -82,10 +82,10 @@
 .lv-marca {
   width: calc(var(--l) * 1%);
   padding: var(--espacio-1) var(--espacio-2);
-  border-left: 1px solid var(--borde-campo);
-  color: var(--suave);
+  border-left: var(--grosor-fino) solid var(--borde-control);
+  color: var(--texto-secundario);
   font-size: var(--letra-minima);
-  line-height: 1.25;
+  line-height: var(--interlinea-compacta);
   white-space: nowrap;
 }
 
@@ -94,7 +94,7 @@
 }
 
 .lv-marca .lv-fecha {
-  color: var(--tinta);
+  color: var(--texto);
 }
 
 .lv-lienzo[data-paso="2"] .lv-marca:not(.p2),
@@ -108,8 +108,8 @@
 
 .lv-hoy {
   width: 0;
-  border-left: 2px dashed var(--tinta);
-  z-index: 2;
+  border-left: var(--grosor-medio) dashed var(--texto);
+  z-index: var(--capa-linea);
   pointer-events: none;
 }
 
@@ -119,28 +119,28 @@
   min-width: var(--espacio-2);
   margin: var(--espacio-2) 0;
   overflow: clip;
-  border: 1px solid var(--borde-campo);
+  border: var(--grosor-fino) solid var(--borde-control);
   border-radius: var(--radio-pequeno);
-  background: var(--fondo);
-  color: var(--tinta);
+  background: var(--superficie-hundida);
+  color: var(--texto);
   font-size: var(--letra-pequena);
-  line-height: 1.6;
+  line-height: var(--interlinea-holgada);
   text-decoration: none;
   white-space: nowrap;
 }
 
 .lv-tramo[data-par] {
-  background: var(--musgo-claro);
+  background: var(--acento-fondo);
 }
 
 .lv-caja[data-par] {
-  background: var(--ambar-claro);
+  background: var(--aviso-fondo);
 }
 
 a.lv-tramo:hover,
 a.lv-tramo:focus-visible {
-  border-color: var(--tinta);
-  z-index: 1;
+  border-color: var(--texto);
+  z-index: var(--capa-resalte);
 }
 
 .lv-texto {
@@ -151,14 +151,14 @@ a.lv-tramo:focus-visible {
 }
 
 .lv-detalle {
-  color: var(--suave);
+  color: var(--texto-secundario);
 }
 
 /* La fase en curso, con el borde grueso; lo que aún no ha llegado, discontinuo y sin relleno. */
 .lv-fase[data-momento="actual"] {
-  border-width: 2px;
-  border-color: var(--musgo);
-  line-height: 1.5;
+  border-width: var(--grosor-medio);
+  border-color: var(--acento);
+  line-height: var(--interlinea-texto);
 }
 
 .lv-fase[data-momento="prevista"],
@@ -168,7 +168,7 @@ a.lv-tramo:focus-visible {
 }
 
 .lv-fase[data-aviso] {
-  border-color: var(--ambar);
+  border-color: var(--aviso-borde);
 }
 
 /* Hitos y tareas: un símbolo por día, centrado en él. */
@@ -178,55 +178,55 @@ a.lv-tramo:focus-visible {
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--tinta);
+  color: var(--texto);
   font-size: var(--letra-base);
-  line-height: 1;
+  line-height: var(--interlinea-justa);
   text-decoration: none;
 }
 
 .lv-hito[data-tipo="cosecha"] {
-  color: var(--musgo);
+  color: var(--exito);
 }
 
 .lv-hito[data-tipo="incidencia"],
 .lv-tarea[data-momento="vencida"] {
-  color: var(--rojo);
-  font-weight: 700;
+  color: var(--peligro);
+  font-weight: var(--peso-fuerte);
 }
 
 .lv-hito[data-tipo="nota"] {
-  color: var(--suave);
+  color: var(--texto-secundario);
   font-size: var(--letra-pequena);
 }
 
 /* Con fotos, el símbolo va dentro de un marco. */
 .lv-hito[data-fotos] > span:first-child {
   padding: var(--espacio-1);
-  border: 1px solid currentcolor;
+  border: var(--grosor-fino) solid currentcolor;
   border-radius: var(--radio-pequeno);
 }
 
 .lv-tarea[data-momento="hecha"] {
-  color: var(--musgo);
+  color: var(--exito);
 }
 
 .lv-cuenta {
   font-size: var(--letra-minima);
-  color: var(--tinta);
+  color: var(--texto);
   vertical-align: super;
 }
 
 a.lv-hito:hover,
 a.lv-hito:focus-visible {
-  z-index: 1;
-  background: var(--fondo);
+  z-index: var(--capa-resalte);
+  background: var(--superficie-hundida);
   border-radius: var(--radio-pequeno);
 }
 
 /* Clima: una celda por día, con una barra tan alta como el % del día en consigna. */
 .lv-celda {
   width: calc(var(--l) * 1%);
-  border-left: 1px solid var(--papel);
+  border-left: var(--grosor-fino) solid var(--superficie-papel);
 }
 
 .lv-celda::before {
@@ -236,26 +236,26 @@ a.lv-hito:focus-visible {
   right: 0;
   bottom: 0;
   height: calc(var(--pct) * 1%);
-  background: var(--musgo);
+  background: var(--acento);
 }
 
 .lv-celda[data-nivel="regular"]::before {
-  background: var(--ambar);
+  background: var(--aviso);
 }
 
 .lv-celda[data-nivel="mal"]::before {
-  background: var(--rojo);
+  background: var(--peligro);
 }
 
 .lv-celda[data-nivel="sin-dato"]::before {
   height: 100%;
-  background: repeating-linear-gradient(135deg, var(--borde) 0 2px, transparent 2px 6px);
+  background: repeating-linear-gradient(135deg, var(--borde-sutil) 0 2px, transparent 2px 6px);
 }
 
 a.lv-celda:hover {
-  background: var(--fondo);
-  outline: 1px solid var(--tinta);
-  z-index: 1;
+  background: var(--superficie-hundida);
+  outline: var(--grosor-fino) solid var(--texto);
+  z-index: var(--capa-resalte);
 }
 
 /* Leyenda y notas. */
@@ -266,7 +266,7 @@ a.lv-celda:hover {
   margin: var(--espacio-3) 0 0;
   padding: 0;
   list-style: none;
-  color: var(--suave);
+  color: var(--texto-secundario);
   font-size: var(--letra-pequena);
 }
 
@@ -302,7 +302,7 @@ a.lv-celda:hover {
 
 .lv-muestra-hoy {
   width: 0;
-  border-left: 2px dashed var(--tinta);
+  border-left: var(--grosor-medio) dashed var(--texto);
 }
 
 .lv-notas {
@@ -332,7 +332,7 @@ details.tabla-vida .lv-numero {
 
 .tabla-vida .lv-dia,
 .tabla-vida .no-disponible {
-  color: var(--suave);
+  color: var(--texto-secundario);
 }
 
 .tabla-vida tr[data-futuro] th,
@@ -360,7 +360,7 @@ details.tabla-vida .lv-numero {
 .linea-de-vida[data-compacta] .lv-tramo,
 .linea-de-vida[data-compacta] .lv-hito {
   font-size: var(--letra-minima);
-  line-height: 1.2;
+  line-height: var(--interlinea-titulo);
 }
 
 .linea-de-vida[data-compacta] .lv-tramo {

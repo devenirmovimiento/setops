@@ -7,15 +7,15 @@
 .dialogo {
   width: min(calc(100vw - var(--espacio-7)), 30rem);
   padding: 0;
-  border: 1px solid var(--borde);
+  border: var(--grosor-fino) solid var(--borde-sutil);
   border-radius: var(--radio);
-  background: var(--papel);
-  color: var(--tinta);
+  background: var(--superficie-elevada);
+  color: var(--texto);
   animation: entrar var(--mov) var(--curva);
 }
 
 .dialogo::backdrop {
-  background: color-mix(in srgb, var(--tinta) 45%, transparent);
+  background: var(--velo);
   animation: aclarar var(--mov) var(--curva);
 }
 
@@ -39,7 +39,7 @@
 .dialogo-texto {
   display: grid;
   gap: var(--espacio-3);
-  color: var(--suave);
+  color: var(--texto-secundario);
 }
 
 .dialogo-botones {
@@ -52,7 +52,7 @@
 
 .otra-clave summary {
   cursor: pointer;
-  color: var(--suave);
+  color: var(--texto-secundario);
   font-size: var(--letra-pequena);
 }
 
@@ -62,7 +62,7 @@
 
 .boton-confirmar summary {
   cursor: pointer;
-  color: var(--suave);
+  color: var(--texto-secundario);
   font-size: var(--letra-pequena);
   text-decoration: underline;
   list-style: none;
@@ -73,7 +73,7 @@
 }
 
 .boton-confirmar[open] summary {
-  color: var(--tinta);
+  color: var(--texto);
 }
 
 .boton-confirmar .confirmacion {
@@ -83,7 +83,7 @@
   gap: var(--espacio-3) var(--espacio-4);
   margin-top: var(--espacio-3);
   padding: var(--espacio-3) var(--espacio-4);
-  border: 1px solid var(--rojo);
+  border: var(--grosor-fino) solid var(--peligro-borde);
   border-radius: var(--radio);
   font-size: var(--letra-pequena);
 }

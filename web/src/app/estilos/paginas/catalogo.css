@@ -43,7 +43,7 @@
 }
 
 /* Fundamentos: cada muestra de color o de espacio lleva en línea solo a qué token apunta
-   (`--muestra: var(--musgo)`); la letra y los radios, un paso por regla, porque esas
+   (`--muestra: var(--acento)`); la letra y los radios, un paso por regla, porque esas
    propiedades solo admiten variables de su escala (tests/escalas.test.ts). */
 .dos-temas {
   display: grid;
@@ -53,9 +53,9 @@
 
 /* Cada tema con su color-scheme: los light-dark() de variables.css se resuelven aquí dentro. */
 .tema-muestra {
-  background: var(--fondo);
-  color: var(--tinta);
-  border: 1px solid var(--borde);
+  background: var(--superficie-fondo);
+  color: var(--texto);
+  border: var(--grosor-fino) solid var(--borde-sutil);
   border-radius: var(--radio);
   padding: var(--espacio-4);
   display: grid;
@@ -93,7 +93,7 @@
   width: 2.5rem;
   height: 1.75rem;
   border-radius: var(--radio-pequeno);
-  border: 1px solid var(--borde);
+  border: var(--grosor-fino) solid var(--borde-sutil);
   background: var(--muestra);
 }
 
@@ -101,11 +101,33 @@
   display: inline-block;
   height: 1rem;
   width: var(--muestra);
-  background: var(--musgo);
+  background: var(--acento);
 }
 
 .muestra-letra {
-  line-height: 1.2;
+  line-height: var(--interlinea-titulo);
+}
+
+/* Familias, pesos, interlineados y grosores: el token va en línea, en `--muestra`. */
+.muestra-fuente {
+  font-family: var(--muestra);
+}
+
+.muestra-peso {
+  font-weight: var(--muestra);
+}
+
+/* El interlineado se ve en el alto de la caja de la línea, marcada con un trazo. */
+.muestra-interlinea {
+  display: inline-block;
+  line-height: var(--muestra);
+  outline: var(--grosor-fino) dashed var(--borde-control);
+}
+
+.muestra-grosor {
+  display: inline-block;
+  width: 4rem;
+  border-top: var(--muestra) solid var(--texto);
 }
 
 .muestra-letra[data-paso="letra-minima"] {
@@ -144,8 +166,8 @@
   display: inline-block;
   width: 4rem;
   height: 2.5rem;
-  background: var(--musgo-claro);
-  border: 1px solid var(--musgo);
+  background: var(--acento-fondo);
+  border: var(--grosor-fino) solid var(--acento);
 }
 
 .muestra-radio[data-paso="radio-pequeno"] {
@@ -160,25 +182,14 @@
   border-radius: var(--radio-pildora);
 }
 
-/* Las sombras que hay hoy, con los mismos valores que en sus hojas. */
+/* Cada sombra, en línea solo a qué token apunta (`--muestra: var(--sombra-1)`). */
 .muestra-sombra {
   display: grid;
   gap: var(--espacio-1);
-  background: var(--papel);
+  background: var(--superficie-papel);
   border-radius: var(--radio);
   padding: var(--espacio-4);
-}
-
-.muestra-sombra[data-paso="baja"] {
-  box-shadow: 0 2px 6px color-mix(in srgb, var(--tinta) 14%, transparent);
-}
-
-.muestra-sombra[data-paso="media"] {
-  box-shadow: 0 2px 6px color-mix(in srgb, var(--tinta) 18%, transparent);
-}
-
-.muestra-sombra[data-paso="alta"] {
-  box-shadow: 0 2px 6px color-mix(in srgb, var(--tinta) 24%, transparent);
+  box-shadow: var(--muestra);
 }
 
 .muestras-otros {

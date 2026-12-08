@@ -16,12 +16,12 @@
 }
 
 .mantenimientos .vencido {
-  border-color: var(--ambar);
-  border-left-width: 4px;
+  border-color: var(--aviso-borde);
+  border-left-width: var(--grosor-marca);
 }
 
 .mantenimientos .vencido strong {
-  color: var(--ambar);
+  color: var(--aviso);
 }
 
 .formulario-mantenimiento {
@@ -39,9 +39,9 @@
 }
 
 .aviso-nombre {
-  background: var(--ambar-claro);
-  color: var(--ambar);
-  border-left: 4px solid var(--ambar);
+  background: var(--aviso-fondo);
+  color: var(--aviso);
+  border-left: var(--grosor-marca) solid var(--aviso-borde);
   border-radius: var(--radio-pequeno);
   padding: var(--espacio-3) var(--espacio-4);
   margin: 0;

@@ -4,7 +4,7 @@
 
 .seccion-plegable {
   margin-top: var(--espacio-5);
-  border-top: 1px solid var(--borde);
+  border-top: var(--grosor-fino) solid var(--borde-sutil);
   padding-top: var(--espacio-3);
 }
 
@@ -18,7 +18,7 @@
 /* El triángulo del <summary> se pierde al ponerle display: flex: se dibuja aquí. */
 .seccion-plegable > summary::before {
   content: "▸";
-  color: var(--musgo);
+  color: var(--acento);
 }
 
 .seccion-plegable[open] > summary::before {

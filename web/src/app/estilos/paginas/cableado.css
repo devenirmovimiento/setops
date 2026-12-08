@@ -12,9 +12,9 @@
      no pase de 2000 px de alto. */
   max-width: var(--ancho-max-esquema);
   overflow-x: auto;
-  border: 1px solid var(--borde);
+  border: var(--grosor-fino) solid var(--borde-sutil);
   border-radius: var(--radio);
-  background: var(--papel);
+  background: var(--superficie-papel);
 }
 
 .esquema svg {
@@ -66,21 +66,21 @@
 
 .conexiones th.cable {
   white-space: nowrap;
-  font-weight: 400;
+  font-weight: var(--peso-normal);
 }
 
 .conexiones tr[data-resaltado] {
-  background: var(--musgo-claro);
-  outline: 2px solid var(--musgo);
+  background: var(--acento-fondo);
+  outline: var(--grosor-medio) solid var(--acento);
   outline-offset: -2px;
 }
 
 .conexiones tr[data-resaltado] th.cable {
-  font-weight: 700;
+  font-weight: var(--peso-fuerte);
 }
 
 .discrepancias .mirar {
-  font-weight: 400;
+  font-weight: var(--peso-normal);
 }
 
 .acciones-esquema {
@@ -100,13 +100,13 @@
   min-width: 0;
   margin: 0;
   padding: var(--espacio-3) var(--espacio-4) var(--espacio-4);
-  border: 1px solid var(--borde);
+  border: var(--grosor-fino) solid var(--borde-sutil);
   border-radius: var(--radio);
 }
 
 .salida-configurador legend {
   padding: 0 var(--espacio-2);
-  font-weight: 700;
+  font-weight: var(--peso-fuerte);
 }
 
 .salida-configurador > button {
@@ -118,13 +118,13 @@
 }
 
 .casilla.invalido label {
-  color: var(--rojo);
+  color: var(--peligro);
 }
 
 .errores-configurador {
   padding: var(--espacio-3) var(--espacio-4);
-  border-left: 4px solid var(--rojo);
-  background: var(--rojo-claro);
+  border-left: var(--grosor-marca) solid var(--peligro-borde);
+  background: var(--peligro-fondo);
   border-radius: var(--radio-pequeno);
   margin-bottom: var(--espacio-4);
 }
@@ -145,6 +145,7 @@
 }
 
 .conexiones td.cantidad {
+  font-family: var(--fuente-datos);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -152,21 +153,21 @@
 .conexiones tr.grupo-material th {
   padding-top: var(--espacio-4);
   text-align: left;
-  color: var(--suave);
+  color: var(--texto-secundario);
   font-size: var(--letra-pequena);
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
 
 .conexiones tbody th[scope="row"] {
-  font-weight: 600;
+  font-weight: var(--peso-medio);
   text-align: left;
 }
 
 .nota-material {
   display: block;
   margin-top: var(--espacio-1);
-  color: var(--suave);
+  color: var(--texto-secundario);
 }
 
 .pasos-armado {
@@ -195,21 +196,22 @@
 .aviso-paso {
   margin: var(--espacio-2) 0 0;
   padding: var(--espacio-2) var(--espacio-3);
-  border-left: 4px solid var(--ambar);
-  background: var(--ambar-claro);
+  border-left: var(--grosor-marca) solid var(--aviso-borde);
+  background: var(--aviso-fondo);
   border-radius: var(--radio-pequeno);
 }
 
 .cables-paso {
   margin: var(--espacio-2) 0 0;
   font-size: var(--letra-pequena);
-  color: var(--suave);
+  color: var(--texto-secundario);
 }
 
 .cables-paso .codigos {
+  font-family: var(--fuente-datos);
   font-variant-numeric: tabular-nums;
-  font-weight: 600;
-  color: var(--tinta);
+  font-weight: var(--peso-medio);
+  color: var(--texto);
 }
 
 .titulo-impresion {
@@ -248,7 +250,7 @@
   .hoja-armado .titulo-impresion {
     display: block;
     font-size: var(--letra-grande);
-    font-weight: 700;
+    font-weight: var(--peso-fuerte);
     margin: 0 0 var(--espacio-3);
   }
 

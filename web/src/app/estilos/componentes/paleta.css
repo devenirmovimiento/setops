@@ -8,9 +8,9 @@
 /* Una tecla o un atajo de teclado (`<kbd class="atajo">`). */
 .atajo {
   padding: 0 var(--espacio-2);
-  border: 1px solid var(--borde-campo);
+  border: var(--grosor-fino) solid var(--borde-control);
   border-radius: var(--radio-pequeno);
-  color: var(--suave);
+  color: var(--texto-secundario);
   font-family: inherit;
   font-size: var(--letra-minima);
   white-space: nowrap;
@@ -20,7 +20,7 @@
 .resaltado {
   background: transparent;
   color: inherit;
-  font-weight: 700;
+  font-weight: var(--peso-fuerte);
   text-decoration: underline;
   text-decoration-thickness: 2px;
   text-underline-offset: 2px;
@@ -43,7 +43,7 @@
 .paleta-campo {
   margin: 0;
   padding: var(--espacio-4);
-  border-bottom: 1px solid var(--borde);
+  border-bottom: var(--grosor-fino) solid var(--borde-sutil);
 }
 
 .paleta-campo input {
@@ -63,15 +63,15 @@
 
 .paleta-titulo {
   padding: var(--espacio-2) var(--espacio-4);
-  color: var(--suave);
+  color: var(--texto-secundario);
   font-size: var(--letra-minima);
-  font-weight: 700;
+  font-weight: var(--peso-fuerte);
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
 
 .paleta-cuenta {
-  font-weight: 400;
+  font-weight: var(--peso-normal);
   letter-spacing: 0;
   text-transform: none;
 }
@@ -80,9 +80,9 @@
   display: grid;
   gap: var(--espacio-1);
   padding: var(--espacio-3) var(--espacio-4);
-  border-left: 3px solid transparent;
+  border-left: var(--grosor-grueso) solid transparent;
   border-radius: var(--radio-pequeno);
-  color: var(--tinta);
+  color: var(--texto);
   text-decoration: none;
   overflow-wrap: anywhere;
   scroll-margin: var(--espacio-6);
@@ -90,17 +90,17 @@
 
 /* La opción activa (la que abre Intro): fondo y una marca a la izquierda, no solo el color. */
 .paleta-opcion[aria-selected="true"] {
-  background: var(--musgo-claro);
-  border-left-color: var(--musgo);
+  background: var(--acento-fondo);
+  border-left-color: var(--acento);
 }
 
 .paleta-opcion-detalle {
-  color: var(--suave);
+  color: var(--texto-secundario);
   font-size: var(--letra-pequena);
 }
 
 .paleta-opcion[aria-selected="true"] .paleta-opcion-detalle {
-  color: var(--tinta);
+  color: var(--texto);
 }
 
 .paleta-pie {
@@ -110,8 +110,8 @@
   justify-content: space-between;
   gap: var(--espacio-2) var(--espacio-5);
   padding: var(--espacio-3) var(--espacio-5);
-  border-top: 1px solid var(--borde);
-  color: var(--suave);
+  border-top: var(--grosor-fino) solid var(--borde-sutil);
+  color: var(--texto-secundario);
   font-size: var(--letra-pequena);
 }
 
@@ -156,15 +156,15 @@
 .tabla-atajos th,
 .tabla-atajos td {
   padding: var(--espacio-2) var(--espacio-3);
-  border-bottom: 1px solid var(--borde);
+  border-bottom: var(--grosor-fino) solid var(--borde-sutil);
   text-align: left;
   vertical-align: top;
 }
 
 .tabla-atajos th {
-  color: var(--suave);
+  color: var(--texto-secundario);
   font-size: var(--letra-pequena);
-  font-weight: 600;
+  font-weight: var(--peso-medio);
 }
 
 .tabla-atajos td:first-child {

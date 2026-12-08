@@ -1,11 +1,22 @@
-/* 1. Variables · Colores de los dos temas y escalas de letra, espaciado, radio y movimiento. */
+/* 1. Variables · Los tokens de la web, en dos capas (web/README.md, «Estilos»):
+   - la paleta: los colores con su valor, que salen de src/lib/paleta.ts (`npm run paleta`
+     escribe aquí sus dos bloques). Los tonos crudos (--musgo, --papel, --tinta…) solo los
+     usa esta hoja;
+   - la capa semántica: lo que usan las hojas. Colores por función (--acento, --exito,
+     --superficie-papel, --texto-secundario…), sombras, capas, pesos, interlineados, grosores,
+     anchos y familias, y las escalas de letra, espaciado, radio y movimiento.
+   tests/paleta.test.ts comprueba que las hojas solo usan la capa semántica y que fuera de
+   aquí no se escriben colores, sombras, capas, pesos ni interlineados a mano. */
 
 /* Tema: los valores de :root son los del tema claro y el respaldo de los navegadores sin
    light-dark(). Dentro de @supports cada color lleva su par claro/oscuro, y manda
    color-scheme: el del sistema (prefers-color-scheme) o el que fija data-tema en <html>
    (cookie setops_tema, src/lib/tema.ts). Contraste de los dos temas comprobado en
-   tests/accesibilidad.test.ts. Fuera de estos bloques no se escriben colores a mano. */
+   tests/accesibilidad.test.ts. Los alias de la capa semántica se resuelven donde se usan,
+   así que siguen al tema y a «más contraste» sin repetirse aquí. */
 :root {
+  /* Paleta (src/lib/paleta.ts). La escribe `npm run paleta`: no se edita a mano. */
+  /* Tonos crudos: solo los usa esta hoja, para la capa semántica de más abajo. */
   --fondo: #f4f1ea;
   --papel: #fffdf8;
   --tinta: #2b2721;
@@ -17,20 +28,20 @@
   --musgo-claro: #e3ecd9;
   /* Texto sobre fondo musgo (botón principal, rango activo, «Saltar al contenido»). */
   --sobre-musgo: #fff;
-  /* Contraste de texto comprobado en tests/accesibilidad.test.ts (AA, 4,5:1). */
+  /* Contraste de texto comprobado (AA, 4,5:1). */
   --ambar: #8c5316;
   --ambar-claro: #f6e7d2;
   --rojo: #a23b2a;
   --rojo-claro: #f5ddd7;
-  /* Series de las gráficas: 3:1 sobre papel. */
+  /* Series de las gráficas, una por magnitud: 3:1 sobre papel. */
   --serie-hr: #2f6f8f;
   --serie-co2: #6b5a3c;
   --serie-temp: #a3452a;
   --serie-vpd: #6a4c93;
   /* Mapa de calor (componentes/patrones.css): un solo tono en cinco pasos, del valor más
      bajo al más alto. Cada paso se distingue del anterior (y el primero del papel) por
-     luminosidad, no por tono, así que se lee igual con daltonismo; el último lleva texto
-     del color del papel encima. Comprobado en tests/patrones.test.ts. */
+     luminosidad, no por tono, así que se lee igual con daltonismo; el último lleva texto del
+     color del papel encima. Comprobado en tests/patrones.test.ts. */
   --calor-1: #cbdfe9;
   --calor-2: #a2c5d6;
   --calor-3: #6ca3be;
@@ -52,6 +63,111 @@
      móviles, y la hoja es una vista previa de lo que sale de la impresora. */
   --etiqueta-papel: #fff;
   --etiqueta-tinta: #000;
+  /* Fin de la paleta. */
+
+  /* --- Capa semántica: colores ------------------------------------------------------ */
+  /* Acento: la marca, lo elegido o activo y el botón principal. El enlace y el anillo de
+     foco tienen el suyo aunque hoy valgan lo mismo. */
+  --acento: var(--musgo);
+  --acento-fondo: var(--musgo-claro);
+  --sobre-acento: var(--sobre-musgo);
+  --enlace: var(--musgo);
+  --foco: var(--musgo);
+  /* Estados: cada uno con su color (texto e iconos), su fondo y su borde. «Información» es
+     lo que se cuenta sin que nada vaya mal (una versión nueva, un aviso que se va solo). */
+  --exito: var(--musgo);
+  --exito-fondo: var(--musgo-claro);
+  --exito-borde: var(--musgo);
+  --aviso: var(--ambar);
+  --aviso-fondo: var(--ambar-claro);
+  --aviso-borde: var(--ambar);
+  --peligro: var(--rojo);
+  --peligro-fondo: var(--rojo-claro);
+  --peligro-borde: var(--rojo);
+  --info: var(--musgo);
+  --info-fondo: var(--musgo-claro);
+  --info-borde: var(--musgo);
+  /* Superficies: la página (fondo), lo que va encima (papel: tarjetas, campos, gráficas),
+     lo hundido dentro de una tarjeta (una celda, un paso, una zona donde soltar), lo que
+     flota sobre todo (diálogos, menús, avisos temporales, el panel derecho) y lo invertido
+     (la franja de la demo). */
+  --superficie-fondo: var(--fondo);
+  --superficie-papel: var(--papel);
+  --superficie-hundida: var(--fondo);
+  --superficie-elevada: var(--papel);
+  --superficie-invertida: var(--tinta);
+  /* Texto: principal, secundario (meta, ayudas, ejes), tenue (lo desactivado) e invertido
+     (sobre un color oscuro o saturado). También para las líneas del color de la tinta. */
+  --texto: var(--tinta);
+  --texto-secundario: var(--suave);
+  --texto-tenue: var(--suave);
+  --texto-invertido: var(--papel);
+  /* Bordes: el fino de tarjetas y separadores, y el de los controles (3:1). */
+  --borde-sutil: var(--borde);
+  --borde-control: var(--borde-campo);
+  /* Velo: lo que oscurece la página detrás de un diálogo o de un panel. */
+  --velo: color-mix(in srgb, var(--tinta) 45%, transparent);
+  --velo-ligero: color-mix(in srgb, var(--tinta) 35%, transparent);
+
+  /* --- Sombras ------------------------------------------------------------------------ */
+  /* Elevación, de menos a más: lo que se arrastra y el aviso temporal; la ayuda desplegada;
+     el botón de acción del móvil. */
+  --sombra-1: 0 2px 6px color-mix(in srgb, var(--tinta) 14%, transparent);
+  --sombra-2: 0 2px 6px color-mix(in srgb, var(--tinta) 18%, transparent);
+  --sombra-3: 0 2px 6px color-mix(in srgb, var(--tinta) 24%, transparent);
+  /* Anillos y marcas dibujados con sombra (no ocupan sitio, a diferencia de un borde). */
+  --sombra-anillo: inset 0 0 0 1px var(--borde-sutil);
+  --sombra-anillo-control: inset 0 0 0 1px var(--borde-control);
+  --sombra-anillo-acento: inset 0 0 0 1px var(--acento);
+  --sombra-seleccion: 0 0 0 2px var(--acento);
+  --sombra-marca-lateral: inset 4px 0 0 var(--acento);
+  --sombra-marca-encima: 0 -2px 0 var(--acento);
+
+  /* --- Capas (z-index) ---------------------------------------------------------------- */
+  /* Dentro de un componente (la línea de vida, el flujo): orden local. */
+  --capa-base: 0;
+  --capa-resalte: 1;
+  --capa-linea: 2;
+  --capa-rotulo: 3;
+  /* De la página, de abajo arriba. */
+  --capa-saltar: 10;
+  --capa-cabecera: 20;
+  --capa-nav-inferior: 24;
+  --capa-accion: 25;
+  --capa-cabecera-menu: 26;
+  --capa-avisos: 30;
+  --capa-demo: 35;
+  --capa-demo-guarda: 36;
+  --capa-velo: 40;
+  --capa-panel: 41;
+
+  /* --- Letra: familias, pesos e interlineados ------------------------------------------- */
+  /* Hoy las tres de texto son la del sistema; --fuente-datos es la de las cifras. */
+  --fuente-texto: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --fuente-titulos: var(--fuente-texto);
+  --fuente-datos: var(--fuente-texto);
+  --fuente-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --peso-normal: 400;
+  --peso-medio: 600;
+  --peso-fuerte: 700;
+  /* De más justo a más holgado. Cero, en los envoltorios de una imagen (sin hueco debajo). */
+  --interlinea-nula: 0;
+  --interlinea-justa: 1;
+  --interlinea-titulo: 1.2;
+  --interlinea-compacta: 1.25;
+  --interlinea-media: 1.3;
+  --interlinea-lectura: 1.45;
+  --interlinea-texto: 1.5;
+  --interlinea-holgada: 1.6;
+
+  /* --- Grosores de borde ---------------------------------------------------------------- */
+  --grosor-fino: 1px;
+  --grosor-medio: 2px;
+  --grosor-grueso: 3px;
+  /* La raya de color del lado izquierdo (una tarjeta en curso, un aviso). */
+  --grosor-marca: 4px;
+
+  /* --- Medidas -------------------------------------------------------------------------- */
   /* Escalas de letra, espaciado y radio (web/README.md, «Estilos»). Fuera de :root no se
      escriben medidas sueltas de esas tres cosas: lo comprueba tests/escalas.test.ts. */
   --letra-minima: 0.75rem;
@@ -75,16 +191,27 @@
   --radio-pequeno: 6px;
   --radio: 10px;
   --radio-pildora: 999px;
+  /* Zona táctil mínima (WCAG 2.5.5): lo que se toca en el móvil no baja de aquí. */
+  --toque-min: 44px;
+  /* Ancho de lectura: el tope de un párrafo, un aviso o un formulario de una columna. */
+  --ancho-lectura: 44rem;
+  /* Ancho de datos: el tope de una gráfica (componentes/graficas.css). Sus SVG tienen viewBox
+     y ocupan el ancho que les dan, así que crecen a escala, en alto y en letra: sin tope, en
+     un monitor de 2560 px una gráfica de viewBox 720 se iba a 800 px de alto con letra de
+     35 px. Con el tope, escala como mucho ×1,4 (letra de 11 → 15 px). El de un esquema de
+     conexión (paginas/cableado.css) es algo mayor: el de /placas se iba a 2500 px y con el
+     tope escala ×1,1. */
+  --ancho-datos: 64rem;
+  --ancho-max-grafica: var(--ancho-datos);
+  --ancho-max-esquema: 72rem;
   /* Alto de la navegación de abajo del móvil (componentes/acciones-rapidas.css): el botón de
      acción va encima y el contenido deja ese hueco al final. */
   --alto-nav-inferior: 3.5rem;
-  /* Ancho máximo de una gráfica (componentes/graficas.css) y de un esquema de conexión
-     (paginas/cableado.css). Sus SVG tienen viewBox y ocupan el ancho que les dan, así que
-     crecen a escala, en alto y en letra: sin tope, en un monitor de 2560 px una gráfica de
-     viewBox 720 se iba a 800 px de alto con letra de 35 px y el esquema de /placas a 2500.
-     Con el tope, la gráfica escala como mucho ×1,4 (letra de 11 → 15 px) y el esquema ×1,1. */
-  --ancho-max-grafica: 64rem;
-  --ancho-max-esquema: 72rem;
+  /* El contador de una entrada de la barra (el de «Tareas»), normal y con la barra plegada,
+     y la muestra de color de la leyenda del mapa de calor: alto y ancho mínimo a la vez. */
+  --alto-contador: 1.5rem;
+  --alto-contador-plegado: 1.25rem;
+  --alto-muestra-calor: 1rem;
   /* Movimiento: dos duraciones y una curva para todas las transiciones y animaciones. Son
      cortas y sirven para explicar un cambio (algo entra, algo se ha guardado, dónde se puede
      soltar), no para adornar. Con «reducir movimiento» en el sistema no se ve ninguna. */
@@ -92,14 +219,15 @@
   --mov: 220ms;
   --curva: cubic-bezier(0.2, 0.7, 0.2, 1);
   color-scheme: light;
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  color: var(--tinta);
-  background: var(--fondo);
+  font-family: var(--fuente-texto);
+  color: var(--texto);
+  background: var(--superficie-fondo);
 }
 
 @supports (color: light-dark(#000, #fff)) {
   :root {
     color-scheme: light dark;
+    /* Paleta (src/lib/paleta.ts). La escribe `npm run paleta`: no se edita a mano. */
     --fondo: light-dark(#f4f1ea, #171613);
     --papel: light-dark(#fffdf8, #211f1b);
     --tinta: light-dark(#2b2721, #ece7dc);
@@ -131,6 +259,7 @@
     --cable-violeta: light-dark(#7a4ea3, #c3a1e6);
     --cable-gris: light-dark(#6f675b, #a89f90);
     --cable-marron: light-dark(#7a4a2b, #c99672);
+    /* Fin de la paleta. */
   }
 
   :root[data-tema="claro"] {

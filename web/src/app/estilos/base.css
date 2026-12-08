@@ -6,12 +6,12 @@
 
 body {
   margin: 0;
-  line-height: 1.5;
+  line-height: var(--interlinea-texto);
 }
 
 /* Foco visible en todo lo que se puede activar con el teclado. */
 :focus-visible {
-  outline: 3px solid var(--musgo);
+  outline: var(--grosor-grueso) solid var(--foco);
   outline-offset: 2px;
 }
 
@@ -38,12 +38,12 @@ main:focus {
   position: absolute;
   left: 0.75rem;
   top: -10rem;
-  z-index: 10;
+  z-index: var(--capa-saltar);
   padding: var(--espacio-3) var(--espacio-5);
   border-radius: var(--radio-pequeno);
-  background: var(--musgo);
-  color: var(--sobre-musgo);
-  font-weight: 600;
+  background: var(--acento);
+  color: var(--sobre-acento);
+  font-weight: var(--peso-medio);
 }
 
 .saltar:focus {
@@ -106,14 +106,15 @@ details[open] > :not(summary) {
 }
 
 code {
-  font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  font-family: var(--fuente-mono);
   font-size: 90%;
 }
 
 h1,
 h2,
 h3 {
-  line-height: 1.2;
+  font-family: var(--fuente-titulos);
+  line-height: var(--interlinea-titulo);
   margin: 0 0 var(--espacio-4);
 }
 
@@ -130,7 +131,7 @@ h3 {
 }
 
 a {
-  color: var(--musgo);
+  color: var(--enlace);
 }
 
 /* Tablas: sin bordes verticales, cifras alineadas y el título encima, a la izquierda. */
@@ -142,14 +143,14 @@ table {
 caption {
   caption-side: top;
   text-align: left;
-  color: var(--suave);
+  color: var(--texto-secundario);
   padding-bottom: var(--espacio-2);
 }
 
 th,
 td {
   padding: var(--espacio-2) var(--espacio-5) var(--espacio-2) 0;
-  border-bottom: 1px solid var(--borde);
+  border-bottom: var(--grosor-fino) solid var(--borde-sutil);
   text-align: left;
   vertical-align: top;
 }
@@ -163,20 +164,20 @@ fieldset {
   margin: 0;
   min-width: 0;
   padding: var(--espacio-3) var(--espacio-5) var(--espacio-5);
-  border: 1px solid var(--borde);
+  border: var(--grosor-fino) solid var(--borde-sutil);
   border-radius: var(--radio);
-  background: var(--papel);
+  background: var(--superficie-papel);
 }
 
 legend {
-  font-weight: 600;
+  font-weight: var(--peso-medio);
   padding: 0 var(--espacio-2);
 }
 
 /* Lo que se despliega («Ver los datos en una tabla», «Editar…») se lee como un enlace. */
 summary {
   cursor: pointer;
-  color: var(--musgo);
+  color: var(--enlace);
 }
 
 input,
@@ -184,9 +185,9 @@ select,
 textarea {
   font: inherit;
   padding: var(--espacio-3) var(--espacio-3);
-  border: 1px solid var(--borde-campo);
+  border: var(--grosor-fino) solid var(--borde-control);
   border-radius: var(--radio-pequeno);
-  background: var(--papel);
+  background: var(--superficie-papel);
 }
 
 /* Un texto de opción largo no ensancha la página: el desplegable se queda en su caja. */
@@ -203,9 +204,9 @@ button {
   font: inherit;
   padding: var(--espacio-3) var(--espacio-5);
   border-radius: var(--radio-pequeno);
-  border: 1px solid var(--musgo);
-  background: var(--musgo);
-  color: var(--sobre-musgo);
+  border: var(--grosor-fino) solid var(--acento);
+  background: var(--acento);
+  color: var(--sobre-acento);
   cursor: pointer;
 }
 

@@ -28,8 +28,8 @@
 
 .tabla-clima thead th {
   font-size: var(--letra-pequena);
-  color: var(--suave);
-  font-weight: 600;
+  color: var(--texto-secundario);
+  font-weight: var(--peso-medio);
   vertical-align: bottom;
   min-width: 5.5rem;
 }
@@ -41,24 +41,24 @@
 /* Alertas resueltas: el mensaje de cada una, debajo de su título. */
 .alertas-resueltas .mensaje-alerta {
   display: block;
-  font-weight: 400;
+  font-weight: var(--peso-normal);
 }
 
 .tabla-clima th .desde {
   display: block;
-  font-weight: 400;
+  font-weight: var(--peso-normal);
   font-size: var(--letra-pequena);
-  color: var(--suave);
+  color: var(--texto-secundario);
 }
 
 .tabla-clima .extremos,
 .tabla-clima .no-disponible {
-  color: var(--suave);
+  color: var(--texto-secundario);
 }
 
 .tabla-clima tfoot th,
 .tabla-clima tfoot td {
-  font-weight: 600;
+  font-weight: var(--peso-medio);
   border-bottom: 0;
 }
 
@@ -77,14 +77,14 @@
 }
 
 .tabla-grafica th[scope="row"] {
-  font-weight: 400;
+  font-weight: var(--peso-normal);
 }
 
 .resumen-actividad {
   margin: var(--espacio-2) 0 var(--espacio-2);
   padding: 0;
   list-style: none;
-  color: var(--suave);
+  color: var(--texto-secundario);
   font-size: var(--letra-pequena);
 }
 
@@ -122,8 +122,8 @@
 .tabla-caja {
   min-width: 0;
   overflow-x: auto;
-  background: var(--papel);
-  border: 1px solid var(--borde);
+  background: var(--superficie-papel);
+  border: var(--grosor-fino) solid var(--borde-sutil);
   border-radius: var(--radio);
 }
 
@@ -143,14 +143,14 @@
 }
 
 .tabla-caja thead th {
-  color: var(--suave);
-  font-weight: 600;
+  color: var(--texto-secundario);
+  font-weight: var(--peso-medio);
   white-space: nowrap;
   vertical-align: bottom;
 }
 
 .tabla-caja tbody th {
-  font-weight: 600;
+  font-weight: var(--peso-medio);
 }
 
 .tabla-caja .numerica {
@@ -173,7 +173,7 @@
 
 .orden-columna:hover,
 [aria-sort] > .orden-columna {
-  color: var(--musgo);
+  color: var(--acento);
 }
 
 .orden-columna .flecha {
@@ -200,7 +200,7 @@
 .tabla-desplaza .tabla-caja tr > :first-child {
   position: sticky;
   left: 0;
-  background: var(--papel);
+  background: var(--superficie-papel);
 }
 
 .tabla-pie {
@@ -224,12 +224,12 @@
 }
 
 .tabla-pie .inactivo {
-  color: var(--suave);
+  color: var(--texto-tenue);
 }
 
 /* Listas que ya usan la tabla: cultivos, eventos y tareas hechas. */
 .tabla-cultivos tr.en-curso > th {
-  box-shadow: inset 4px 0 0 var(--musgo);
+  box-shadow: var(--sombra-marca-lateral);
 }
 
 .tabla-cultivos th .insignia {
@@ -238,21 +238,21 @@
 
 .tabla-cultivos .especie-cultivo {
   display: block;
-  font-weight: 400;
+  font-weight: var(--peso-normal);
 }
 
 .eventos-tabla time {
-  color: var(--suave);
+  color: var(--texto-secundario);
 }
 
 .tabla-tareas-hechas .tarea-titulo {
   display: block;
   text-decoration: line-through;
-  color: var(--suave);
+  color: var(--texto-secundario);
 }
 
 .tabla-tareas-hechas .tarea-detalle,
 .tabla-tareas-hechas .tarea-datos {
   display: block;
-  font-weight: 400;
+  font-weight: var(--peso-normal);
 }

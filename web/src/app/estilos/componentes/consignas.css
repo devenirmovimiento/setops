@@ -46,7 +46,8 @@
   padding-left: var(--espacio-6);
   display: grid;
   gap: var(--espacio-1);
-  color: var(--ambar);
+  color: var(--aviso);
+  font-family: var(--fuente-datos);
   font-variant-numeric: tabular-nums;
 }
 
@@ -55,7 +56,7 @@
   display: grid;
   gap: var(--espacio-3);
   padding-top: var(--espacio-4);
-  border-top: 1px solid var(--borde);
+  border-top: var(--grosor-fino) solid var(--borde-sutil);
 }
 
 .bloque-perfiles-propios h3,
@@ -87,7 +88,7 @@
 .aviso-ciclo {
   padding: var(--espacio-3);
   border-radius: var(--radio-pequeno);
-  background: var(--ambar-claro);
-  color: var(--ambar);
+  background: var(--aviso-fondo);
+  color: var(--aviso);
   font-size: var(--letra-pequena);
 }
