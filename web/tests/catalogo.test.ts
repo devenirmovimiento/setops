@@ -176,7 +176,7 @@ describe("catálogo de componentes", () => {
     expect(html).toContain('class="maximo"');
     expect(html).toContain("Sin datos en este periodo.");
     // Modal de confirmación: sin JavaScript, el desplegable de BotonConfirmar.
-    expect(html).toContain('<details class="boton-confirmar">');
+    expect(html).toMatch(/<details[^>]*data-boton-confirmar/);
     expect(html.match(/data-ejemplo-confirmar=/g)).toHaveLength(2);
   });
 
@@ -275,7 +275,7 @@ describe("catálogo de componentes", () => {
     expect(html).toContain('class="insignia insignia-aviso insignia-servicio" data-servicio="fuera"');
     // TarjetaEstado: diaria, a fondo (con VPD y el último reinicio), fuera de servicio y en pausa.
     const tarjetas = /<section id="estado-estacion"[\s\S]*?<\/section>/.exec(html)?.[0] ?? "";
-    expect(tarjetas.match(/<dl class="medidas">/g)).toHaveLength(4);
+    expect(tarjetas.match(/<dl[^>]*data-medidas/g)).toHaveLength(4);
     expect(tarjetas).toContain("Último reinicio:");
     expect(tarjetas).toContain('data-servicio="fuera"');
     expect(tarjetas).toContain("En pausa de mantenimiento");

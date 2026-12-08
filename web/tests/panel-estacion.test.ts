@@ -246,7 +246,7 @@ describe("panel contra el simulador", () => {
     const html = await panel();
     expect(secciones(html)).toEqual(DE_CADA_PAGINA.ahora);
     expect(html).toContain("<h1>caja1</h1>");
-    expect(html).toContain('<dl class="medidas">');
+    expect(html).toContain("data-medidas");
     expect(html).toContain('<ul class="actuadores">');
     // Acciones: pausar sin el párrafo que lo explica, el interruptor de servicio y «Anotar»,
     // que abre el panel de anotar del cultivo.

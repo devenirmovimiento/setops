@@ -780,7 +780,7 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
       ) : null}
 
       {clima ? (
-        <Seccion id="clima" className="clima-cultivo" titulo="Clima del cultivo" ayuda={<p className="ayuda-seccion">
+        <Seccion id="clima" className="clima-cultivo" titulo="Clima del cultivo" ayuda={<p className="ayuda-seccion" data-ayuda-seccion>
             Lo que ha medido la estación en cada fase (los tramos entre cambios de fase del diario) y en todo el
             cultivo. «En consigna» es el tiempo con la humedad y la temperatura dentro de la banda que había puesta en
             cada momento, y con el CO₂ sin pasar de su máximo; «cobertura», los minutos con lectura guardada sobre los
@@ -865,7 +865,7 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
             la estación.
           </Vacio>
         ) : anotacionesVistas.length === 0 ? null : (
-          <ol className="eventos diario">
+          <ol className="eventos diario" data-diario>
             {anotacionesVistas.map((a) => {
               const suyas = fotos.get(a.id) ?? [];
               const cuando = fechaHora.format(new Date(a.ts * 1000));
@@ -1027,7 +1027,7 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
             <Vacio>No hay otra caja dada de alta a la que trasladarlo.</Vacio>
           ) : (
             <>
-              <p className="ayuda-seccion">
+              <p className="ayuda-seccion" data-ayuda-seccion>
                 Por ejemplo, si esta caja se avería. El cultivo conserva su diario, sus cosechas y el clima que tuvo
                 aquí; desde el traslado, su clima es el de la caja nueva.
               </p>
@@ -1038,7 +1038,7 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
       ) : null}
 
       {pintadas.has("cerrar") ? (
-        <Seccion id="cerrar" titulo="Cerrar el cultivo" ayuda={<p className="ayuda-seccion">
+        <Seccion id="cerrar" titulo="Cerrar el cultivo" ayuda={<p className="ayuda-seccion" data-ayuda-seccion>
             Al cerrarlo, deja libre su plaza en la estación y lleva a su informe de cierre, con el motivo y la valoración
             que escribas aquí. El diario se conserva y se puede seguir anotando.
           </p>}>
@@ -1068,7 +1068,7 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
       ) : null}
 
       {pintadas.has("borrar") ? (
-        <Seccion id="borrar" className="zona-peligro" titulo="Borrar el cultivo" ayuda={<p className="ayuda-seccion">
+        <Seccion id="borrar" className="zona-peligro" titulo="Borrar el cultivo" ayuda={<p className="ayuda-seccion" data-ayuda-seccion>
             Para limpiar un cultivo de prueba o uno dado de alta por error. Se borra con su diario, sus fotos y sus
             cambios de fase programados, y no se puede deshacer. Las lecturas de la caja no se tocan. Si solo ha
             terminado, mejor ciérralo: así se conserva.
@@ -1100,7 +1100,7 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
       {cajaEnPanel ? (
         <PanelDerecho id="consignas" titulo="Consignas" subtitulo={cajaEnPanel.nombre} ruta={ruta} parametros={parametros}>
           {cultivo.manda !== 1 ? (
-            <p className="ayuda-seccion">
+            <p className="ayuda-seccion" data-ayuda-seccion>
               Este cultivo comparte la caja y no manda en sus consignas: lo que cambies aquí vale para todos los que
               están en ella.
             </p>

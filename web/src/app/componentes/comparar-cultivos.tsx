@@ -113,7 +113,7 @@ export function TablaComparar({ cultivos }: { cultivos: CultivoComparado[] }) {
         </table>
       </div>
       {recortado ? (
-        <p className="ayuda-seccion nota-clima">
+        <p className="ayuda-seccion nota-clima" data-ayuda-seccion>
           Las lecturas por minuto de parte de algún cultivo ya se han borrado (retención del histórico): ahí las medias y
           las horas de actuador salen de los resúmenes por hora, y el tiempo en consigna no está disponible.
         </p>

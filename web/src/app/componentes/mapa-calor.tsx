@@ -66,7 +66,7 @@ export function MapaCalor({ id, titulo, mapa, escala, color, zona }: Props) {
   const pct = (n: number) => formatoNumero((n / evaluadas) * 100, 0);
 
   return (
-    <figure className="grafica mapa-de-calor" data-magnitud={mapa.magnitud} data-grafica={id} data-color={porConsigna ? "consigna" : "valor"}>
+    <figure className="grafica mapa-de-calor" data-mapa-calor data-magnitud={mapa.magnitud} data-grafica={id} data-color={porConsigna ? "consigna" : "valor"}>
       <figcaption>
         <span className="titulo-grafica">{titulo}</span>
         <span className="meta">{mag.unidad}</span>

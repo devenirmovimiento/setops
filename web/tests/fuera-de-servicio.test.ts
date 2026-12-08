@@ -775,10 +775,10 @@ describe("lo que se ve", () => {
     e.cambiarServicio(true);
     const html = renderToStaticMarkup(createElement(TarjetaEstado, { estado: e.estado(), consignas }));
     expect(html).toMatch(/<strong>Fuera de servicio:<\/strong> la caja no regula nada/);
-    expect(html.match(/<span class="detalle">Fuera de servicio: la caja no regula nada</g)).toHaveLength(4);
+    expect(html.match(/<span[^>]*data-detalle-salida[^>]*>Fuera de servicio: la caja no regula nada</g)).toHaveLength(4);
     // Ni objetivo junto a las medidas: nadie lo persigue.
-    expect(antes).toContain('class="objetivo-medida"');
-    expect(html).not.toContain('class="objetivo-medida"');
+    expect(antes).toContain("data-objetivo-medida");
+    expect(html).not.toContain("data-objetivo-medida");
     expect(html).not.toContain(">encendido<");
     expect(html).not.toContain("por debajo");
     // Las medidas siguen ahí.

@@ -39,7 +39,7 @@ describe("modal de confirmación", () => {
     const html = renderToStaticMarkup(
       createElement(BotonConfirmar, { accion: nada, campos: { id: 3 }, objeto: "la anotación del 3 dic", aviso: "Se pierde el texto." }),
     );
-    expect(html).toMatch(/^<details class="boton-confirmar"><summary aria-label="Borrar la anotación del 3 dic">Borrar…<\/summary>/);
+    expect(html).toMatch(/^<details[^>]*data-boton-confirmar[^>]*><summary aria-label="Borrar la anotación del 3 dic">Borrar…<\/summary>/);
     expect(html).toContain('<input type="hidden" name="id" value="3"/>');
     expect(html).toContain('aria-label="Sí, borrar: la anotación del 3 dic"');
     expect(html).not.toContain("<dialog");

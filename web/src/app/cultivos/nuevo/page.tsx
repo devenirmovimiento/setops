@@ -215,7 +215,7 @@ function PasoComo({ estado, zona }: { estado: EstadoAsistente; zona: string }) {
   return (
     <fieldset className="paso-asistente">
       <legend>Con qué receta</legend>
-      <p className="ayuda-seccion">
+      <p className="ayuda-seccion" data-ayuda-seccion>
         Una <Link href="/recetas">receta</Link> programa sola el perfil de cada fase y crea sus tareas.
         {especie ? ` Primero, las que encajan con ${especie.nombre.toLowerCase()}.` : " Sin especie del catálogo, no hay ninguna recomendada."}
       </p>

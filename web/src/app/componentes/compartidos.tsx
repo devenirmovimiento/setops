@@ -91,7 +91,7 @@ export function Ayuda({
 } & AtributosData) {
   if (larga && vista === "diario") return null;
   return (
-    <p className="ayuda-seccion" {...data}>
+    <p className="ayuda-seccion" data-ayuda-seccion {...data}>
       {children}
     </p>
   );

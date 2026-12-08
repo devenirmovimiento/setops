@@ -120,7 +120,7 @@ export default async function Layout({ children }: { children: React.ReactNode }
         </a>
         {demo ? <LeyendaDemo /> : null}
         {/* La barra lateral: a la izquierda en pantallas anchas; arriba, plegada tras «Menú», en el móvil. */}
-        <header className="cabecera">
+        <header className="cabecera" data-barra-lateral>
           <div className="cabecera-marca">
             <Link href={rutaInicio()} className="marca">
               setops

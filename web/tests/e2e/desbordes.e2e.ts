@@ -73,8 +73,9 @@ async function medir(p: Page): Promise<{ ancho: number; ventana: number; culpabl
         const padre = el.parentElement;
         if (padre && padre !== document.body && padre.getBoundingClientRect().right > ventana + 0.5) continue;
         if (recortado(el)) continue;
-        const clase = typeof el.className === "string" && el.className ? `.${el.className.trim().split(/\s+/).join(".")}` : "";
-        culpables.push(`${el.tagName.toLowerCase()}${clase} «${(el.textContent ?? "").trim().slice(0, 40)}» hasta x=${Math.round(r.right)}`);
+        // Para localizarlo: su id y sus atributos data-*, que no cambian con el diseño.
+        const marcas = [el.id ? `#${el.id}` : "", ...[...el.attributes].filter((at) => at.name.startsWith("data-")).map((at) => `[${at.name}]`)].join("");
+        culpables.push(`${el.tagName.toLowerCase()}${marcas} «${(el.textContent ?? "").trim().slice(0, 40)}» hasta x=${Math.round(r.right)}`);
         if (culpables.length >= 5) break;
       }
     }
@@ -84,7 +85,7 @@ async function medir(p: Page): Promise<{ ancho: number; ventana: number; culpabl
 
 /** Las rutas internas (sin consulta) de los enlaces de la barra y de las pestañas de la página. */
 async function enlacesDeNavegacion(p: Page): Promise<string[]> {
-  return p.$$eval("header.cabecera nav a[href], [data-pestanas] a[href]", (as) =>
+  return p.$$eval("[data-barra-lateral] nav a[href], [data-pestanas] a[href]", (as) =>
     as.map((a) => new URL((a as HTMLAnchorElement).href)).filter((u) => u.origin === location.origin).map((u) => u.pathname),
   );
 }

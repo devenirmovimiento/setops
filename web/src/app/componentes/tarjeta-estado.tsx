@@ -41,8 +41,10 @@ function Salida({ id, a, contexto }: { id: string; a: EstadoActuador; contexto: 
   return (
     <li className={CLASE_TONO[tono]} data-salida={id} data-motivo={a.motivo}>
       <span className="nombre">{nombreSalida(id)}</span>
-      <span className="estado">{a.encendido ? "encendido" : "apagado"}</span>
-      <span className="detalle">
+      <span className="estado" data-estado-salida={a.encendido ? "encendido" : "apagado"}>
+        {a.encendido ? "encendido" : "apagado"}
+      </span>
+      <span className="detalle" data-detalle-salida>
         {frase}
         {potencia}
       </span>
@@ -93,7 +95,7 @@ export function MedidasPrincipales({
   const { control } = estado;
   const frente = fueraDeServicio(estado) ? null : consignas;
   return (
-    <dl className="medidas">
+    <dl className="medidas" data-medidas>
       {MEDIDAS.map((m) => {
         const v = control[m.campo];
         const estadoMedida = frenteConsigna(m.magnitud, v, frente);
@@ -106,11 +108,13 @@ export function MedidasPrincipales({
               <small> {m.unidad}</small>
             </dd>
             {estadoMedida ? (
-              <dd className={estadoMedida === "en consigna" ? "frente-consigna" : "frente-consigna fuera"}>
+              <dd className={estadoMedida === "en consigna" ? "frente-consigna" : "frente-consigna fuera"} data-frente-consigna>
                 {estadoMedida}
               </dd>
             ) : null}
-            {objetivo ? <dd className="objetivo-medida">{objetivo}</dd> : null}
+            {objetivo ? <dd className="objetivo-medida" data-objetivo-medida>
+                {objetivo}
+              </dd> : null}
             {historico ? (
               <dd className="mini">
                 <Minigrafica
@@ -178,7 +182,9 @@ export function MedidaSustrato({ estado }: { estado: EstadoEstacion }) {
           {numero(sustrato, 1)}
           <small> °C</small>
         </dd>
-        {sustrato === null ? <dd className="frente-consigna fuera">sonda sin lectura</dd> : null}
+        {sustrato === null ? <dd className="frente-consigna fuera" data-frente-consigna>
+            sonda sin lectura
+          </dd> : null}
       </div>
       <div>
         <dt>Sustrato frente al aire</dt>

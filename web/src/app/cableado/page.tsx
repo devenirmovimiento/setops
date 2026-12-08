@@ -62,7 +62,7 @@ export default async function Cableado({ searchParams }: { searchParams: Promise
     <>
       <CabeceraSeccion titulo="Cableado de una caja" pestanas={SUBSECCIONES_SISTEMA} actual="cableado" etiqueta="Subsecciones de Sistema" />
 
-      <Seccion id="intro" className="no-imprimir" titulo="Sobre el configurador" tituloSoloLector ayuda={<p className="ayuda-seccion">
+      <Seccion id="intro" className="no-imprimir" titulo="Sobre el configurador" tituloSoloLector ayuda={<p className="ayuda-seccion" data-ayuda-seccion>
           Elige las piezas que tienes (qué enciende cada salida, con qué se conmuta y en qué GPIO) y sale la lista de
           materiales, el esquema, la tabla de cables y los pasos de montaje. {NOTA_SERIGRAFIA}
         </p>}>
@@ -70,7 +70,7 @@ export default async function Cableado({ searchParams }: { searchParams: Promise
           <li>{AVISO_PROPUESTA}</li>
         </ul>
         {estaciones.length > 0 ? (
-          <p className="ayuda-seccion" data-esquemas-de-estaciones>
+          <p className="ayuda-seccion" data-ayuda-seccion data-esquemas-de-estaciones>
             El esquema de cada estación tal como está montada, con sus pines, su polaridad y lo que hace ahora, está en su
             ficha:{" "}
             {estaciones.map((e, i) => (
@@ -92,7 +92,7 @@ export default async function Cableado({ searchParams }: { searchParams: Promise
             </Link>
           ))}
         </nav>
-        {preajuste ? <p className="ayuda-seccion">{datosVariante(preajuste).descripcion}</p> : null}
+        {preajuste ? <p className="ayuda-seccion" data-ayuda-seccion>{datosVariante(preajuste).descripcion}</p> : null}
         {estaciones.length > 0 ? (
           <form method="get" action="/cableado" className="fila partir-de-estacion" data-partir-de-estacion>
             <label htmlFor="cfg-estacion">Estación</label>
@@ -142,7 +142,7 @@ export default async function Cableado({ searchParams }: { searchParams: Promise
         <>
           <div className="acciones-informe no-imprimir">
             <BotonImprimirInforme />
-            <p className="ayuda-seccion">
+            <p className="ayuda-seccion" data-ayuda-seccion>
               Para tenerlo junto a la caja: imprime la página (sin el formulario) o guárdala como PDF desde el menú del navegador.
             </p>
           </div>
@@ -157,10 +157,10 @@ export default async function Cableado({ searchParams }: { searchParams: Promise
           </div>
         </>
       ) : (
-        <p className="ayuda-seccion">Corrige lo de arriba para ver la lista de materiales, el esquema y los pasos.</p>
+        <p className="ayuda-seccion" data-ayuda-seccion>Corrige lo de arriba para ver la lista de materiales, el esquema y los pasos.</p>
       )}
 
-      <Seccion id="antes" className="no-imprimir" titulo="Antes de cablear" ayuda={<p className="ayuda-seccion">
+      <Seccion id="antes" className="no-imprimir" titulo="Antes de cablear" ayuda={<p className="ayuda-seccion" data-ayuda-seccion>
           Qué MOSFET sirve, las protecciones (diodo, fusible, condensador), cómo alimentar el ESP32 y el presupuesto de
           corriente están en <a href={URL_HARDWARE}>docs/hardware.md</a>, «Etapa de potencia y alimentación». Los
           preajustes, como archivos SVG, están en <code>docs/esquemas/</code> del repositorio.

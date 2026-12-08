@@ -402,7 +402,7 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
         {cultivos.length > 0 ? (
           <>
             {cultivos.length > 1 ? (
-              <p className="ayuda-seccion" data-comparten-caja>
+              <p className="ayuda-seccion" data-ayuda-seccion data-comparten-caja>
                 {cultivos.length} cultivos comparten esta caja y su clima. Las consignas las lleva el que manda: sus
                 cambios de fase programados aplican su perfil; los de los demás solo se anotan en su diario.
               </p>
@@ -618,7 +618,7 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
           {profundo ? (
             <div className="bloque-actividad-estacion" id="actividad">
               <h3>Actividad</h3>
-              <p className="ayuda-seccion">
+              <p className="ayuda-seccion" data-ayuda-seccion>
                 Cuánto trabajó cada salida en este periodo y, con la potencia y el caudal puestos en «Placa y composición»,
                 la energía y el agua que gastó (estimadas).
               </p>
@@ -920,7 +920,7 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
                 </p>
               )}
               <h3>Actualizaciones automáticas</h3>
-              <p className="ayuda-seccion">
+              <p className="ayuda-seccion" data-ayuda-seccion>
                 {estacion.ota_auto
                   ? "La web actualiza sola esta estación cuando hay un firmware nuevo."
                   : estacion.tiene_clave_ota

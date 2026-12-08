@@ -46,7 +46,7 @@ async function marcar(p: Page, clave: string): Promise<void> {
 describe.skipIf(!navegador)("vistas sin JavaScript", () => {
   it("«Editar vista» está en la cabecera y pone la página en modo edición con su franja", async () => {
     const p = await ir(`/estaciones/${caja1}/configuracion`);
-    expect(await p.locator(".cabecera-seccion [data-editar-vista]").textContent()).toBe("Editar vista");
+    expect(await p.locator("[data-cabecera-seccion] [data-editar-vista]").textContent()).toBe("Editar vista");
     // Sin editar no hay casillas.
     expect(await p.locator("[data-casilla-vista]").count()).toBe(0);
     await Promise.all([p.waitForLoadState("load"), p.locator("[data-editar-vista]").click()]);
@@ -65,7 +65,7 @@ describe.skipIf(!navegador)("vistas sin JavaScript", () => {
     for (const caja of [caja1, caja2]) {
       await ir(`/estaciones/${caja}/configuracion`);
       expect(await pagina.locator("#plazas").count()).toBe(1);
-      expect(await pagina.locator("#plazas .ayuda-seccion").count(), `caja ${caja}`).toBe(0);
+      expect(await pagina.locator("#plazas").getByText("Cuántos cultivos caben").count(), `caja ${caja}`).toBe(0);
       // Los datos (el formulario) siguen.
       expect(await pagina.locator("#plazas form").count()).toBeGreaterThan(0);
     }
@@ -76,13 +76,13 @@ describe.skipIf(!navegador)("vistas sin JavaScript", () => {
     await marcar(p, "pestana:estacion/diagnostico");
     await marcar(p, "nav:actividad");
     await ir(`/estaciones/${caja2}`);
-    expect(await pagina.locator('.pestanas [data-pestana="diagnostico"]').count()).toBe(0);
-    expect(await pagina.locator('.pestanas [data-pestana="historico"]').count()).toBe(1);
-    expect(await pagina.locator('.navegacion [data-entrada="actividad"]').count()).toBe(0);
-    expect(await pagina.locator('.navegacion [data-entrada="tareas"]').count()).toBe(1);
+    expect(await pagina.locator('[data-pestanas] [data-pestana="diagnostico"]').count()).toBe(0);
+    expect(await pagina.locator('[data-pestanas] [data-pestana="historico"]').count()).toBe(1);
+    expect(await pagina.locator('nav[aria-label="Secciones"] [data-entrada="actividad"]').count()).toBe(0);
+    expect(await pagina.locator('nav[aria-label="Secciones"] [data-entrada="tareas"]').count()).toBe(1);
     // La página de la pestaña oculta sigue abriéndose, con su pestaña marcada.
     await ir(`/estaciones/${caja2}/diagnostico`);
-    expect(await pagina.locator('.pestanas [data-pestana="diagnostico"] a').getAttribute("aria-current")).toBe("page");
+    expect(await pagina.locator('[data-pestanas] [data-pestana="diagnostico"] a').getAttribute("aria-current")).toBe("page");
   });
 
   it("ocultar una sección entera la quita de la página", async () => {
@@ -106,14 +106,14 @@ describe.skipIf(!navegador)("vistas sin JavaScript", () => {
     expect(await p.locator('[data-vista="Mínima"] [data-en-uso]').count()).toBe(1);
     expect(await p.locator('[data-selector-vista] select option:checked').textContent()).toBe("Mínima");
     await ir(`/estaciones/${caja1}`);
-    expect(await pagina.locator('.navegacion [data-entrada="actividad"]').count()).toBe(0);
+    expect(await pagina.locator('nav[aria-label="Secciones"] [data-entrada="actividad"]').count()).toBe(0);
 
     // Cambiar a «Todo» con el desplegable (un formulario GET con el botón «Usar»).
     await pagina.selectOption("[data-selector-vista] select", { label: "Todo" });
     await Promise.all([pagina.waitForLoadState("load"), pagina.locator("[data-selector-vista] button[type=submit]").click()]);
     expect(pagina.url()).toBe(`${e.url}/estaciones/${caja1}`);
-    expect(await pagina.locator('.navegacion [data-entrada="actividad"]').count()).toBe(1);
-    expect(await pagina.locator('.pestanas [data-pestana="diagnostico"]').count()).toBe(1);
+    expect(await pagina.locator('nav[aria-label="Secciones"] [data-entrada="actividad"]').count()).toBe(1);
+    expect(await pagina.locator('[data-pestanas] [data-pestana="diagnostico"]').count()).toBe(1);
   });
 
   it("«Todo» no se edita: ofrece editar «Por defecto» o crear una vista", async () => {

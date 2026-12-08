@@ -110,7 +110,7 @@ export function GeneradorIntegraciones({
 
       <h3 className="integracion-subtitulo">Home Assistant</h3>
       {equipos.length === 0 ? (
-        <p className="ayuda-seccion" data-sin-estaciones>
+        <p className="ayuda-seccion" data-ayuda-seccion data-sin-estaciones>
           Todavía no hay estaciones dadas de alta: el paquete solo lleva los sensores generales (resumen, alertas y
           tareas). Vuelve cuando des de alta alguna.
         </p>
@@ -154,7 +154,7 @@ export function GeneradorIntegraciones({
       ) : null}
 
       <h3 className="integracion-subtitulo">Prometheus</h3>
-      <p className="ayuda-seccion">
+      <p className="ayuda-seccion" data-ayuda-seccion>
         En <code>prometheus.yml</code>.
         {conToken ? (
           <>

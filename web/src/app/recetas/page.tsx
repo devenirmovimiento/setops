@@ -307,7 +307,7 @@ export default async function Recetas({ searchParams }: { searchParams?: Promise
       />
       <AbrirPlegada />
 
-      <Seccion id="intro" titulo="Especies y recetas" tituloSoloLector ayuda={<p className="ayuda-seccion">
+      <Seccion id="intro" titulo="Especies y recetas" tituloSoloLector ayuda={<p className="ayuda-seccion" data-ayuda-seccion>
           Cada especie con su ficha y sus recetas: la predefinida, que no se cambia, y las tuyas que usan su perfil de
           fructificación. Para adaptar una, «Crear una receta a partir de esta» y edita la copia. Las tuyas con perfiles
           propios van al final, en «Recetas sin especie».
@@ -368,7 +368,7 @@ export default async function Recetas({ searchParams }: { searchParams?: Promise
         ) : (
           <ul className="cultivos recetas">{sinEspecie.map((r) => tarjeta(r, null))}</ul>
         )}
-        <p className="ayuda-seccion">
+        <p className="ayuda-seccion" data-ayuda-seccion>
           Editar o borrar una receta no cambia los cultivos que ya se empezaron con ella: sus cambios de fase están en
           la página de cada cultivo.
         </p>
@@ -376,7 +376,7 @@ export default async function Recetas({ searchParams }: { searchParams?: Promise
 
       <details className="como-funcionan-recetas" data-como-funcionan>
         <summary>Cómo funciona una receta y de dónde salen los valores</summary>
-        <p className="ayuda-seccion">
+        <p className="ayuda-seccion" data-ayuda-seccion>
           Una receta es una serie de fases, cada una con un perfil de consignas y una duración. De una fase se pasa a la
           siguiente al cumplir sus días, o, en las recetas con ramas, al anotar un hito (una cosecha) o a mano, y se
           puede volver a una anterior para otra oleada. Al{" "}

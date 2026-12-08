@@ -70,7 +70,7 @@ export default async function Flujo() {
       {conCultivos.map((c) => (
         <section key={c.receta.id} className="carril-flujo" data-carril={c.receta.nombre}>
           <h2>{c.receta.nombre}</h2>
-          {c.receta.descripcion ? <p className="ayuda-seccion">{c.receta.descripcion}</p> : null}
+          {c.receta.descripcion ? <p className="ayuda-seccion" data-ayuda-seccion>{c.receta.descripcion}</p> : null}
           {c.sinFase.length > 0 ? (
             <div className="sin-fase" data-sin-fase>
               <p className="meta">Todavía en ninguna fase de la receta (arrástralos a la que toque):</p>
@@ -88,7 +88,7 @@ export default async function Flujo() {
       {sinReceta.length > 0 ? (
         <section className="carril-flujo" data-carril-sin-receta>
           <h2>Sin receta</h2>
-          <p className="ayuda-seccion">
+          <p className="ayuda-seccion" data-ayuda-seccion>
             Estos cultivos no siguen ninguna receta: sus fases se anotan a mano. Arrastra uno a una fase de una receta
             (abajo, en «Otras recetas», están todas) para que la siga desde ahí.
           </p>

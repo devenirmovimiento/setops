@@ -213,7 +213,7 @@ export function Grafica(props: Props) {
   const etiquetaMarcas = marcas.length ? `. ${props.tituloMarcas ?? "Diario"}: ${marcas.map((m) => m.texto).join(". ")}` : "";
 
   return (
-    <figure className={`grafica ${tono}`}>
+    <figure className={`grafica ${tono}`} data-grafica-lineas={tono}>
       <figcaption>
         <span className="titulo-grafica">{titulo}</span>
         {ultimo ? (
@@ -296,7 +296,7 @@ export function Grafica(props: Props) {
             tr.length === 1 ? (
               <circle key={`s${i}`} className="punto-serie" cx={xc(tr[0].t)} cy={py(tr[0].v as number)} r={2} />
             ) : (
-              <path key={`s${i}`} className="serie" d={linea(tr)} />
+              <path key={`s${i}`} className="serie" d={linea(tr)} data-serie />
             ),
           )}
 

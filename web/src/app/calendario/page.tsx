@@ -398,7 +398,7 @@ export default async function Calendario({ searchParams }: { searchParams: Promi
           {/* En pantallas estrechas la rejilla no cabe: se ve esta agenda (movil.css). */}
           {listaAgenda("cal-agenda-movil")}
           <ArrastrarTareas />
-          <p className="ayuda-seccion">
+          <p className="ayuda-seccion" data-ayuda-seccion>
             Pulsa «+» en un día para apuntar una tarea. Una tarea se cambia de día arrastrándola, o abriéndola y usando «Mover
             a». Los cambios de fase se reprograman desde su cultivo.
           </p>

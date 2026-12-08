@@ -118,9 +118,9 @@ describe("web contra el simulador", () => {
       expect(trozo).toContain(">conectada<");
     }
     // Cada tarjeta lleva sus salidas, cada una con su frase.
-    expect(pagina.match(/data-salida="ventilador"[^>]*>[\s\S]*?<span class="detalle">[A-Z][^<]{15,}</g)).toHaveLength(2);
+    expect(pagina.match(/data-salida="ventilador"[^>]*>[\s\S]*?<span[^>]*data-detalle-salida[^>]*>[A-Z][^<]{15,}</g)).toHaveLength(2);
     // Resumen de todas las estaciones encima de las tarjetas.
-    expect(pagina).toMatch(/<p class="resumen-portada"[^>]*>2 estaciones, 2 conectadas · \d+ alertas? activas? · \d+ cultivos? en curso<\/p>/);
+    expect(pagina).toMatch(/<p[^>]*data-resumen[^>]*>2 estaciones, 2 conectadas · \d+ alertas? activas? · \d+ cultivos? en curso<\/p>/);
   });
 
   it("/estaciones enseña lo del día a día; la MAC y el VPD están en «Diagnóstico» de cada caja y el CSV en «Histórico»", async () => {
@@ -153,7 +153,7 @@ describe("web contra el simulador", () => {
     const ahora = await html(`/estaciones/${id}`);
     expect(ahora).toContain("<h1>caja1</h1>");
     expect(ahora).toContain("<title>caja1 · Estaciones · setops</title>");
-    expect(ahora).toContain('<dl class="medidas">');
+    expect(ahora).toContain("data-medidas");
     expect(ahora).toContain('<section id="pausa">');
     expect(ahora).toContain(">Pausar 10 min</button>");
     expect(ahora).toContain('<section id="servicio">');
@@ -161,7 +161,7 @@ describe("web contra el simulador", () => {
     expect(ahora).toContain('data-cultivo="Gírgola de prueba"');
     // Anotar en su cultivo abre el panel derecho del cultivo.
     expect(ahora).toContain(`href="/cultivos/${cultivoId}?panel=anotar"`);
-    expect(ahora).not.toContain('<figure class="grafica ');
+    expect(ahora).not.toMatch(/<figure[^>]*data-grafica/);
     expect(ahora).not.toContain("Déficit de presión de vapor");
     for (const seccion of ["historico", "diagnostico", "consignas", "instalacion", "plazas", "firmware", "nombre", "prueba", "eventos", "alertas", "quitar"]) {
       expect(ahora, seccion).not.toContain(`<section id="${seccion}"`);
@@ -171,25 +171,22 @@ describe("web contra el simulador", () => {
     // La cabecera de la sección: sticky, con su <h1> y las pestañas de sus subsecciones, y
     // la de la página, marcada (la placa ya no tiene pestaña: es «Placa y composición»).
     const pestanas = (h: string) =>
-      [...(/<nav class="pestanas"[^>]*data-pestanas[^>]*>([\s\S]*?)<\/nav>/.exec(h)?.[1] ?? "").matchAll(/<li data-pestana="[^"]+"><a([^>]*)href="([^"]+)"/g)].map(
+      [...(/<nav[^>]*data-pestanas[^>]*>([\s\S]*?)<\/nav>/.exec(h)?.[1] ?? "").matchAll(/<li data-pestana="[^"]+"><a([^>]*)href="([^"]+)"/g)].map(
         (m) => ({ href: m[2], actual: m[1].includes('aria-current="page"') }),
       );
     const esperadas = PAGINAS_ESTACION.map((p) => rutaPagina(id, p.id));
     expect(esperadas).toContain(`/estaciones/${id}/diagnostico`);
     for (const [i, ruta] of esperadas.entries()) {
       const pagina = await html(ruta);
-      expect(pagina, ruta).toMatch(/<header class="cabecera-seccion[^"]*"[^>]*data-cabecera-seccion/);
+      expect(pagina, ruta).toMatch(/<header[^>]*data-cabecera-seccion/);
       expect(pestanas(pagina).map((p) => p.href), ruta).toEqual(esperadas);
       expect(pestanas(pagina).findIndex((p) => p.actual), ruta).toBe(i);
       // Una sola entrada por estación en la barra lateral, marcada en todas sus subsecciones.
-      const barra = /<nav class="navegacion"[^>]*>([\s\S]*?)<\/nav>/.exec(pagina)?.[1] ?? "";
+      const barra = /<nav[^>]*aria-label="Secciones"[^>]*>([\s\S]*?)<\/nav>/.exec(pagina)?.[1] ?? "";
       expect(barra, ruta).toMatch(new RegExp(`<a[^>]*aria-current="page"[^>]*data-entrada="estacion-${id}"`));
       expect(barra, ruta).not.toContain(`data-entrada="mantenimiento-${id}"`);
       expect(barra, ruta).not.toContain(`href="/estaciones/${id}/mantenimiento"`);
     }
-    // Ni la navegación lateral de la estación ni el enlace «a la otra mitad» de antes.
-    expect(ahora).not.toContain('class="nav-lateral"');
-    expect(ahora).not.toContain('class="barra-pestanas"');
 
     // «Registro», con los últimos 20 eventos como mucho.
     const registro = await html(rutaPagina(id, "registro"));
@@ -204,7 +201,7 @@ describe("web contra el simulador", () => {
     expect(composicion).toContain('<section id="salidas"');
     expect(composicion).toContain('<section id="piezas"');
     expect(composicion).toContain('<section id="cambios"');
-    expect(composicion).toContain('<details class="seccion-plegable" data-plegable="piezas"');
+    expect(composicion).toMatch(/<details[^>]*data-plegable="piezas"/);
     expect(composicion).toContain('name="pin_ventilador"');
     expect(composicion).toContain("data-salida-nueva");
   });
@@ -220,13 +217,13 @@ describe("web contra el simulador", () => {
     // Desde el control, los botones que abren una sección en el panel derecho.
     expect(pagina).toContain(`href="/estaciones/${id}?panel=consignas"`);
     const conPanel = await html(`/estaciones/${id}?panel=consignas`);
-    expect(conPanel).toMatch(/<aside class="panel-derecho"[^>]*data-panel="consignas"/);
+    expect(conPanel).toMatch(/<aside[^>]*data-panel="consignas"/);
     expect(pagina).toContain(`href="/estaciones/${id}/quitar"`);
     expect(pagina).toContain('data-conexion="conectada"');
 
     // Las medidas y las salidas, en «Ahora» (y repetidas, con lo derivado, en «Diagnóstico»).
     const ahora = await html(rutaPagina(id, "ahora"));
-    const medidas = /<dl class="medidas">([\s\S]*?)<\/dl>/.exec(ahora)?.[1] ?? "";
+    const medidas = /<dl[^>]*data-medidas[^>]*>([\s\S]*?)<\/dl>/.exec(ahora)?.[1] ?? "";
     for (const medida of ["Humedad", "CO₂", "Temperatura"]) {
       const dd = new RegExp(`<dt>${medida}</dt><dd>([^<]*)<`).exec(medidas)?.[1];
       expect(dd, `valor de ${medida}`).toBeDefined();
@@ -237,24 +234,24 @@ describe("web contra el simulador", () => {
     const bloques = [...medidas.matchAll(/<div data-medida="([^"]+)">([\s\S]*?)<\/div>/g)];
     expect(bloques.map((b) => b[1])).toEqual(["humedad", "co2", "temperatura"]);
     for (const [, magnitud, bloque] of bloques) {
-      expect(bloque, `estado de ${magnitud}`).toMatch(/class="frente-consigna[^"]*">(en consigna|por debajo|por encima)</);
-      expect(bloque, `objetivo de ${magnitud}`).toMatch(/class="objetivo-medida">(objetivo \d[\d,]* ± \d[\d,]* (%|°C)|máx\. \d+ ppm)</);
+      expect(bloque, `estado de ${magnitud}`).toMatch(/data-frente-consigna[^>]*>(en consigna|por debajo|por encima)</);
+      expect(bloque, `objetivo de ${magnitud}`).toMatch(/data-objetivo-medida[^>]*>(objetivo \d[\d,]* ± \d[\d,]* (%|°C)|máx\. \d+ ppm)</);
     }
     // Cada salida dice qué hace y por qué con una frase, no con el motivo de dos palabras.
-    const salidas = [...ahora.matchAll(/data-salida="([^"]+)"[^>]*>[\s\S]*?<span class="detalle">([^<]+)</g)];
+    const salidas = [...ahora.matchAll(/data-salida="([^"]+)"[^>]*>[\s\S]*?<span[^>]*data-detalle-salida[^>]*>([^<]+)</g)];
     expect(salidas.map((s) => s[1])).toEqual(["atomizador_a", "atomizador_b", "ventilador", "calentador"]);
     for (const [, id, frase] of salidas) expect(frase, `frase de ${id}`).toMatch(/^[A-ZÁÉÍÓÚ].{15,}/);
 
     // Las cuatro del histórico (en «Placa y composición» está además la de la salud de la placa).
     const historico = await html(rutaPagina(id, "historico"));
-    const graficas = historico.match(/<figure class="grafica [^"]*"/g) ?? [];
+    const graficas = historico.match(/<figure[^>]*data-grafica-lineas=/g) ?? [];
     expect(graficas).toHaveLength(4);
     for (const titulo of ["Humedad relativa", "CO₂", "Temperatura", "Déficit de presión de vapor"]) {
-      expect(pagina).toContain(`<span class="titulo-grafica">${titulo}</span>`);
+      expect(pagina).toMatch(new RegExp(`<figcaption><span[^>]*>${titulo}</span>`));
     }
     // La estación sana no tiene avisos. El de condensación sí puede salir: el simulador
     // pasa ratos por encima del 94 % de humedad, con el rocío a menos de 1 °C.
-    const avisos = /<ul class="avisos"[^>]*>([\s\S]*?)<\/ul>/.exec(pagina)?.[1] ?? "";
+    const avisos = /<ul[^>]*aria-label="Avisos"[^>]*>([\s\S]*?)<\/ul>/.exec(pagina)?.[1] ?? "";
     const textos = [...avisos.matchAll(/<li[^>]*>([^<]*)<\/li>/g)].map((m) => m[1]);
     expect(textos.filter((t) => !t.startsWith("Riesgo de condensación"))).toEqual([]);
   });
@@ -272,13 +269,13 @@ describe("web contra el simulador", () => {
     expect(seccion).not.toContain("data-sin-capacidad");
     // Los ajustes se mandan a la placa; los pasos de la calibración van plegados.
     expect(seccion).toMatch(/<button type="submit"[^>]*>Aplicar a la estación<\/button>/);
-    expect(seccion).toMatch(/<details class="pasos-calibracion-plegados" data-pasos-calibracion="true">/);
+    expect(seccion).toMatch(/<details[^>]*data-pasos-calibracion="true">/);
   });
 
   it("el formulario de consignas pliega las salvaguardas y separa los perfiles propios", async () => {
     const pagina = await panelEntero(e.estaciones.caja1.id);
     const seccion = /<section id="consignas">([\s\S]*?)<\/section>/.exec(pagina)?.[1] ?? "";
-    const salvaguardas = /<details class="salvaguardas"[^>]*>[\s\S]*?<\/details>/.exec(seccion)?.[0] ?? "";
+    const salvaguardas = /<details[^>]*data-salvaguardas[^>]*>[\s\S]*?<\/details>/.exec(seccion)?.[0] ?? "";
     expect(salvaguardas).toContain('name="tiempos_maximos.pausa_s"');
     expect(salvaguardas).not.toMatch(/^<details[^>]* open/);
     const aplicar = /<form[^>]*data-formulario="aplicar"[\s\S]*?<\/form>/.exec(seccion)?.[0] ?? "";
@@ -324,7 +321,7 @@ describe("web contra el simulador", () => {
   it("con el SHT45 en fallo, el panel y la portada avisan", async () => {
     const { id } = e.estaciones.caja2;
     const panel = await html(`/estaciones/${id}`);
-    const avisos = /<ul class="avisos" aria-label="Avisos">([\s\S]*?)<\/ul>/.exec(panel)?.[1];
+    const avisos = /<ul[^>]*aria-label="Avisos">([\s\S]*?)<\/ul>/.exec(panel)?.[1];
     expect(avisos, "lista de avisos del panel").toBeDefined();
     expect(avisos).toContain("SHT45: El SHT45 no responde en 0x44");
     // Sin SHT45 no hay humedad ni temperatura que mostrar.
@@ -355,8 +352,8 @@ describe("web contra el simulador", () => {
       expect(seccion(pagina)).toContain("La caja está en pausa:");
       expect(seccion(pagina)).toMatch(/<button[^>]*name="reanudar"[^>]*>Reanudar<\/button>/);
       expect(pagina).toContain("En pausa de mantenimiento: todo apagado");
-      expect(pagina).toContain('<span class="detalle">Parado por la pausa de mantenimiento');
-      expect(pagina).not.toContain('<span class="estado">encendido</span>');
+      expect(pagina).toMatch(/<span[^>]*data-detalle-salida[^>]*>Parado por la pausa de mantenimiento/);
+      expect(pagina).not.toContain('data-estado-salida="encendido"');
     } finally {
       sim.estacion.reanudar();
     }
@@ -383,9 +380,9 @@ describe("web contra el simulador", () => {
       expect(seccion(pagina)).toMatch(/Estado: <strong>Fuera de servicio<\/strong>/);
       expect(seccion(pagina)).toContain(">Poner en servicio…</button>");
       // En la cabecera, con texto; todo apagado con su motivo; y las medidas siguen.
-      expect(pagina).toMatch(/<h1>caja1<\/h1><span class="insignia insignia-aviso insignia-servicio"[^>]*>Fuera de servicio<\/span>/);
-      expect(pagina.match(/<span class="detalle">Fuera de servicio: la caja no regula nada/g)).toHaveLength(4);
-      expect(pagina).not.toContain('<span class="estado">encendido</span>');
+      expect(pagina).toMatch(/<h1>caja1<\/h1><span[^>]*data-servicio="fuera"[^>]*>Fuera de servicio<\/span>/);
+      expect(pagina.match(/<span[^>]*data-detalle-salida[^>]*>Fuera de servicio: la caja no regula nada/g)).toHaveLength(4);
+      expect(pagina).not.toContain('data-estado-salida="encendido"');
       expect(pagina).toMatch(/<dt>Humedad<\/dt><dd>\d/);
       // Ni pausa ni prueba mientras dure.
       expect(/<section id="pausa">([\s\S]*?)<\/section>/.exec(pagina)?.[1]).not.toContain("<form");
@@ -394,11 +391,11 @@ describe("web contra el simulador", () => {
 
       const portada = await html("/estaciones");
       const tarjeta = /<li[^>]*data-estacion="caja1"[\s\S]*?<\/li>\s*(?=<li[^>]*data-estacion|<\/ul>)/.exec(portada)?.[0] ?? "";
-      expect(tarjeta).toContain('<span class="insignia insignia-aviso insignia-servicio" data-servicio="fuera">Fuera de servicio</span>');
+      expect(tarjeta).toMatch(/<span[^>]*data-servicio="fuera"[^>]*>Fuera de servicio<\/span>/);
       expect(portada).toContain(`href="/estaciones/${id}#servicio"`);
-      expect(portada).toMatch(/<p class="resumen-portada"[^>]*>2 estaciones, 2 conectadas, 1 fuera de servicio · /);
+      expect(portada).toMatch(/<p[^>]*data-resumen[^>]*>2 estaciones, 2 conectadas, 1 fuera de servicio · /);
       // La otra caja no lleva la etiqueta.
-      expect(portada.match(/<span class="insignia insignia-aviso insignia-servicio"/g)).toHaveLength(1);
+      expect(portada.match(/<span[^>]*data-servicio="fuera"/g)).toHaveLength(1);
     } finally {
       sim.estacion.cambiarServicio(false);
     }
@@ -424,7 +421,7 @@ describe("web contra el simulador", () => {
     const { id } = e.estaciones.caja1;
     const pagina = await html(`/estaciones/${id}/historico?rango=7d`);
     const historico = /<section id="historico">([\s\S]*?)<\/section>/.exec(pagina)?.[1] ?? "";
-    const rangos = /<nav class="rangos"[^>]*>([\s\S]*?)<\/nav>/.exec(historico)?.[1] ?? "";
+    const rangos = /<nav[^>]*aria-label="Periodo"[^>]*>([\s\S]*?)<\/nav>/.exec(historico)?.[1] ?? "";
     const enlaces = [...rangos.matchAll(/href="([^"]+)"/g)].map((m) => m[1].replace(/&amp;/g, "&"));
     expect(enlaces).toEqual([
       `/estaciones/${id}/historico`,
@@ -433,7 +430,7 @@ describe("web contra el simulador", () => {
     expect(rangos).toMatch(/<a[^>]*aria-current="page"[^>]*>7 días</);
     expect(pagina).not.toContain("Volver a la vista día a día");
     // `?rango=` solo cuenta en «Histórico»: en «Ahora» no hay selector.
-    expect(await html(`/estaciones/${id}?rango=7d`)).not.toContain('class="rangos"');
+    expect(await html(`/estaciones/${id}?rango=7d`)).not.toContain('aria-label="Periodo"');
   });
 
   it("eventos y quitar llevan la cabecera de la estación (sin migas) y su nombre en el título", async () => {
@@ -441,16 +438,16 @@ describe("web contra el simulador", () => {
     // Sin migas: la cabecera de la estación, con la pestaña de la que se viene marcada, lleva de vuelta.
     const marcada = (pagina: string) => /<li data-pestana="([a-z]+)"><a[^>]*aria-current="page"/.exec(pagina)?.[1];
     const eventos = await html(`/estaciones/${id}/eventos`);
-    expect(eventos).not.toContain('class="migas"');
+    expect(eventos).not.toContain('aria-label="Migas de pan"');
     expect(marcada(eventos)).toBe("registro");
     expect(eventos).toContain("<title>Eventos · caja1 · Estaciones · setops</title>");
     const quitar = await html(`/estaciones/${id}/quitar`);
-    expect(quitar).not.toContain('class="migas"');
+    expect(quitar).not.toContain('aria-label="Migas de pan"');
     expect(marcada(quitar)).toBe("configuracion");
     expect(quitar).toContain("<title>Quitar · caja1 · Estaciones · setops</title>");
     // «Cancelar» vuelve a «Configuración», a la zona de peligro de la que se viene.
     expect(quitar).toMatch(new RegExp(`<a[^>]*href="/estaciones/${id}/configuracion#quitar"[^>]*>Cancelar</a>`));
-    expect(await html(`/estaciones/${id}`)).not.toContain('class="migas"');
+    expect(await html(`/estaciones/${id}`)).not.toContain('aria-label="Migas de pan"');
   });
 
   it("la página de recetas lista las predefinidas y el alta de cultivos las ofrece", async () => {
@@ -460,7 +457,7 @@ describe("web contra el simulador", () => {
     // Empezar un cultivo es el panel derecho de /cultivos, y allí lleva la receta.
     expect(recetas).toContain('href="/cultivos?panel=nuevo"');
     const alta = await html("/cultivos?panel=nuevo");
-    expect(alta).toMatch(/<aside class="panel-derecho"[^>]*data-panel="nuevo"/);
+    expect(alta).toMatch(/<aside[^>]*data-panel="nuevo"/);
     expect(alta).toContain('href="/recetas"');
     expect(alta).toMatch(/<select[^>]*name="receta"[\s\S]*?predefinida:girgola/);
   });
@@ -469,15 +466,15 @@ describe("web contra el simulador", () => {
     const enCurso = await html("/cultivos");
     expect(enCurso).toMatch(/<tr[^>]*data-cultivo="Gírgola de prueba"[\s\S]*?<span data-fase="true">Fase: <strong>Inicio<\/strong>\.<\/span>/);
     // El alta no está en la página: se abre en el panel derecho.
-    expect(enCurso).not.toContain('class="panel-derecho"');
+    expect(enCurso).not.toMatch(/<aside[^>]*data-panel=/);
     expect(enCurso).not.toContain('<section id="nuevo">');
-    expect(enCurso).toMatch(/<a class="boton secundario pequeno" data-empezar-cultivo="true" href="\/cultivos\/nuevo">/);
+    expect(enCurso).toMatch(/<a[^>]*data-empezar-cultivo="true"[^>]*href="\/cultivos\/nuevo">/);
     expect(abrePanel(enCurso, "/cultivos?panel=nuevo")).toBe("nuevo");
     expect(enCurso).not.toContain("cultivos.csv");
-    for (const resto of ["pie-profundidad", "franja-vista", 'class="subnavegacion"']) expect(enCurso).not.toContain(resto);
+    for (const resto of ["pie-profundidad", "franja-vista"]) expect(enCurso).not.toContain(resto);
     // Las pestañas de Cultivos, con «En curso» marcada.
     const pestanas = (h: string) =>
-      [...(/<nav class="pestanas"[^>]*>([\s\S]*?)<\/nav>/.exec(h)?.[1] ?? "").matchAll(/<a([^>]*)href="([^"]+)"/g)].map((m) => [m[2], m[1].includes('aria-current="page"')]);
+      [...(/<nav[^>]*data-pestanas[^>]*>([\s\S]*?)<\/nav>/.exec(h)?.[1] ?? "").matchAll(/<a([^>]*)href="([^"]+)"/g)].map((m) => [m[2], m[1].includes('aria-current="page"')]);
     expect(pestanas(enCurso)).toEqual(SUBSECCIONES_CULTIVOS.map((s, i) => [s.href, i === 0]));
     // «Todos»: los en curso (y los cerrados), comparar y el CSV.
     const todos = await html("/cultivos/todos");
@@ -559,13 +556,13 @@ describe("web contra el simulador", () => {
     // El panel de anotar, desde cualquier subsección; el formulario va dentro.
     for (const ruta of [`/cultivos/${cultivoId}?panel=anotar`, `/cultivos/${cultivoId}/diario?panel=anotar`]) {
       const conPanel = await html(ruta);
-      const aside = /<aside class="panel-derecho"[^>]*data-panel="anotar"[\s\S]*<\/aside>/.exec(conPanel)?.[0] ?? "";
+      const aside = /<aside[^>]*data-panel="anotar"[\s\S]*<\/aside>/.exec(conPanel)?.[0] ?? "";
       expect(aside, ruta).toContain('name="tipo"');
-      expect(aside, ruta).toContain("formulario-anotacion");
+      expect(aside, ruta).toContain("data-tipo-anotacion");
     }
     // Desde la etiqueta con QR: el panel abierto, y los botones de la llegada por QR.
     const qr = await html(`/cultivos/${cultivoId}?desde=qr&panel=anotar`);
-    expect(qr).toMatch(/<aside class="panel-derecho"[^>]*data-panel="anotar"/);
+    expect(qr).toMatch(/<aside[^>]*data-panel="anotar"/);
     expect(qr).toContain('data-accion-qr="anotar"');
   });
 
@@ -598,7 +595,7 @@ describe("web contra el simulador", () => {
       for (const { nombre, rutas } of secciones()) {
         for (const [i, ruta] of rutas.entries()) {
           const pagina = await html(ruta);
-          const enlaces = [...(/<nav class="pestanas"[^>]*>([\s\S]*?)<\/nav>/.exec(pagina)?.[1] ?? "").matchAll(/<a([^>]*)href="([^"]+)"([^>]*)>/g)].map(
+          const enlaces = [...(/<nav[^>]*data-pestanas[^>]*>([\s\S]*?)<\/nav>/.exec(pagina)?.[1] ?? "").matchAll(/<a([^>]*)href="([^"]+)"([^>]*)>/g)].map(
             (m) => [m[0], m[2]] as const,
           );
           const atajo = (href: string) => /aria-keyshortcuts="([^"]+)"/.exec(enlaces.find((m) => m[1] === href)?.[0] ?? "")?.[1];
@@ -610,7 +607,7 @@ describe("web contra el simulador", () => {
           if (i > 0) expect(atajo(rutas[i - 1]), `${ruta}: la anterior`).toBe("ArrowLeft");
           if (i < rutas.length - 1) expect(atajo(rutas[i + 1]), `${ruta}: la siguiente`).toBe("ArrowRight");
           expect(pagina, ruta).not.toMatch(/<html[^>]*\sdata-vista=/);
-          for (const resto of ["conmutador-vista", "pie-profundidad", "data-vista-forzada", 'class="nav-lateral"', "subnavegacion"]) {
+          for (const resto of ["pie-profundidad", "data-vista-forzada"]) {
             expect(pagina, `${ruta}: ${resto}`).not.toContain(resto);
           }
         }
@@ -620,7 +617,7 @@ describe("web contra el simulador", () => {
     it("en la primera subsección, ninguna ayuda larga; y en ninguna, nombres de variables de entorno", async () => {
       for (const { nombre, rutas } of [...secciones().slice(0, 4), { nombre: "estaciones", rutas: ["/estaciones"] }]) {
         const primera = await html(rutas[0]);
-        const ayudas = [...primera.matchAll(/<p class="ayuda-seccion"[^>]*>([\s\S]*?)<\/p>/g)].map((m) =>
+        const ayudas = [...primera.matchAll(/<p[^>]*data-ayuda-seccion[^>]*>([\s\S]*?)<\/p>/g)].map((m) =>
           m[1].replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim(),
         );
         for (const a of ayudas) expect(a.length, `${nombre}: «${a.slice(0, 60)}…»`).toBeLessThanOrEqual(200);
@@ -646,8 +643,8 @@ describe("web contra el simulador", () => {
     // Sin los comentarios con los que React separa los trozos de texto.
     const pagina = (await html(`/graficas?e=${e.estaciones.caja1.id},${e.estaciones.caja2.id}&m=humedad,vpd&r=24h`)).replaceAll("<!-- -->", "");
     expect(pagina).toContain("<h1>Gráficas</h1>");
-    expect(pagina).toMatch(/<a[^>]*aria-current="page"[^>]*>[\s\S]*?<span class="texto-nav">Gráficas</);
-    expect([...pagina.matchAll(/<figure class="grafica grafica-explorador" data-magnitud="([^"]+)"/g)].map((m) => m[1])).toEqual([
+    expect(pagina).toMatch(/<a[^>]*aria-current="page"[^>]*title="Gráficas"/);
+    expect([...pagina.matchAll(/<figure[^>]*data-grafica-explorador[^>]*data-magnitud="([^"]+)"/g)].map((m) => m[1])).toEqual([
       "humedad",
       "vpd",
     ]);
@@ -658,10 +655,10 @@ describe("web contra el simulador", () => {
     expect(pagina).not.toMatch(/SETOPS_[A-Z_]+/);
     // La cabecera dice lo que se ve; el formulario para cambiarlo, en el panel derecho, cerrado.
     expect(pagina).toMatch(/<p data-lo-que-se-ve="true">[^<]+</);
-    expect(pagina).not.toContain('class="panel-derecho"');
+    expect(pagina).not.toMatch(/<aside[^>]*data-panel=/);
     expect(abrePanel(pagina, `/graficas?e=${e.estaciones.caja1.id}%2C${e.estaciones.caja2.id}&m=humedad%2Cvpd&r=24h&panel=configurar`)).toBe("configurar");
     const conPanel = await html(`/graficas?e=${e.estaciones.caja1.id},${e.estaciones.caja2.id}&m=humedad,vpd&r=24h&panel=configurar`);
-    expect(conPanel).toMatch(/<aside class="panel-derecho"[^>]*data-panel="configurar"/);
+    expect(conPanel).toMatch(/<aside[^>]*data-panel="configurar"/);
     // Con el panel abierto, la gráfica sigue debajo.
     expect(conPanel).toContain('data-magnitud="vpd"');
     const csv = await e.pedir(`/graficas/exportar.csv?e=${id}&m=humedad,vpd&r=24h`);
@@ -672,13 +669,13 @@ describe("web contra el simulador", () => {
 
   it("la cabecera marca la sección actual y la portada no lleva administración", async () => {
     const actual = (pagina: string) =>
-      /<nav class="navegacion"[^>]*>([\s\S]*?)<\/nav>/
+      /<nav[^>]*aria-label="Secciones"[^>]*>([\s\S]*?)<\/nav>/
         .exec(pagina)?.[1]
-        .match(/<a[^>]*aria-current="page"[^>]*>[\s\S]*?<span class="texto-nav">([^<]*)</)?.[1];
+        .match(/<a[^>]*aria-current="page"[^>]*title="([^"(]*?)(?: \([^"]*\))?"/)?.[1];
     const portada = await html("/estaciones");
     // Cada entrada lleva su icono, y el botón de plegar la barra está junto a la marca.
-    expect(portada).toMatch(/<svg class="icono-nav" data-icono="panel"/);
-    expect(portada).toMatch(/<form[^>]*class="plegar-barra"/);
+    expect(portada).toMatch(/<svg[^>]*data-icono="panel"/);
+    expect(portada).toMatch(/<button[^>]*name="barra"/);
     // Con dos cajas, cada una tiene su entrada y «Todas» no sale en la barra (la página sigue).
     expect(actual(portada)).toBeUndefined();
     expect(portada).not.toContain('data-entrada="todas"');
@@ -687,7 +684,7 @@ describe("web contra el simulador", () => {
     expect(portada).not.toContain("Añadir una estación");
     expect(portada).not.toMatch(/SETOPS_[A-Z_]+/);
     // Lema y conmutador de tema, al pie de la barra lateral.
-    expect(portada).toMatch(/<div class="cabecera-pie">[\s\S]*class="conmutador-tema"[\s\S]*class="lema"/);
+    expect(/<header[^>]*data-barra-lateral[^>]*>([\s\S]*?)<\/header>/.exec(portada)?.[1]).toMatch(/aria-label="Secciones"[\s\S]*aria-label="Tema de colores"[\s\S]*>estaciones de fructificación</);
     // Flujo y «Especies y recetas» son subsecciones de Cultivos.
     expect(actual(await html("/recetas"))).toBe("Cultivos");
     expect(actual(await html("/flujo"))).toBe("Cultivos");
@@ -695,30 +692,29 @@ describe("web contra el simulador", () => {
     // El panel de inicio: los cultivos en marcha, con su caja.
     const panel = await html("/");
     expect(panel).toContain("<h1>Cultivos en marcha</h1>");
-    expect(panel).toMatch(/<li class="cultivo-en-marcha" data-cultivo="Gírgola de prueba"/);
+    expect(panel).toMatch(/<li[^>]*data-cultivo="Gírgola de prueba"/);
     expect(panel).not.toContain("Añadir una estación");
   });
 
   it("/pared va sin barra lateral, con una columna por caja, y el panel la enlaza con una carga completa", async () => {
     const pared = await html("/pared");
-    expect(pared).toContain('class="sin-barra"');
-    expect(pared).not.toContain('<nav class="navegacion"');
-    expect(pared).not.toContain('class="cabecera"');
+    expect(pared).not.toContain('aria-label="Secciones"');
+    expect(pared).not.toContain("data-barra-lateral");
     expect(pared).toContain('data-tema-pared="oscuro"');
-    expect(pared.match(/<section class="pared-caja"/g)?.length).toBe(2);
+    expect(pared.match(/<section[^>]*data-caja=/g)?.length).toBe(2);
     expect(pared).toContain('data-pantalla-completa');
     // La barra sigue en el resto de páginas, y el enlace del panel es un <a> normal.
     const panel = await html("/");
-    expect(panel).toContain('<nav class="navegacion"');
-    expect(panel).toMatch(/<a href="\/pared" class="enlace-panel" data-enlace-pared="true">Vista de pared<\/a>/);
+    expect(panel).toContain('aria-label="Secciones"');
+    expect(panel).toMatch(/<a href="\/pared"[^>]*data-enlace-pared="true">Vista de pared<\/a>/);
     expect(await html("/pared?tema=claro")).toContain('data-tema-pared="claro"');
   });
 
   it("/placas redirige a /estaciones y /placas/<id> a «Placa y composición», con la placa, sus sensores y sus salidas", async () => {
     const actual = (pagina: string) =>
-      /<nav class="navegacion"[^>]*>([\s\S]*?)<\/nav>/
+      /<nav[^>]*aria-label="Secciones"[^>]*>([\s\S]*?)<\/nav>/
         .exec(pagina)?.[1]
-        .match(/<a[^>]*aria-current="page"[^>]*>[\s\S]*?<span class="texto-nav">([^<]*)</)?.[1];
+        .match(/<a[^>]*aria-current="page"[^>]*title="([^"(]*?)(?: \([^"]*\))?"/)?.[1];
     // La lista de todas las placas ya no existe: la placa de cada estación es una subsección suya.
     const lista = await e.pedir("/placas", { redirect: "manual" });
     expect(lista.status).toBe(308);
@@ -925,21 +921,22 @@ describe("web contra el simulador", () => {
     // Tres gráficas de una serie, la de varias cajas del explorador, la de la actividad del micelio,
     // dos mapas de calor y un histograma; aparte, las barras por día de la actividad (tres
     // salidas, la energía y el agua).
-    expect(pagina.match(/<figure class="grafica (?!grafica-barras)[^"]*"/g)).toHaveLength(8);
-    expect(pagina.match(/<figure class="grafica grafica-barras[^"]*"/g)).toHaveLength(5);
-    expect(pagina.match(/<figure class="grafica mapa-de-calor"/g)).toHaveLength(2);
-    expect(pagina.match(/<figure class="grafica grafica-distribucion[^"]*"/g)).toHaveLength(1);
-    expect(pagina).toContain('<details class="boton-confirmar">');
+    expect(pagina.match(/<figure[^>]*data-grafica-lineas=/g)).toHaveLength(3);
+    expect(pagina.match(/<figure[^>]*data-grafica-explorador/g)).toHaveLength(2);
+    expect(pagina.match(/<figure[^>]*data-grafica-barras/g)).toHaveLength(5);
+    expect(pagina.match(/<figure[^>]*data-mapa-calor/g)).toHaveLength(2);
+    expect(pagina.match(/<figure[^>]*data-grafica-distribucion/g)).toHaveLength(1);
+    expect(pagina).toMatch(/<details[^>]*data-boton-confirmar/);
     // La cabecera de sección, de ejemplo: un <h3> con sus pestañas (enlaces) y la actual marcada.
     const pieza = /<section id="pestanas" data-catalogo="[^"]*"[^>]*>([\s\S]*?)<\/section>/.exec(pagina)?.[1] ?? "";
-    expect(pieza).toMatch(/<header class="cabecera-seccion no-pegada"[^>]*data-cabecera-seccion[^>]*><div class="cabecera-seccion-fila"><div class="cabecera-seccion-titulo"><h3>/);
+    expect(pieza).toMatch(/<header[^>]*data-cabecera-seccion[^>]*>(?:<div[^>]*>)*<h3>/);
     expect(pieza).toMatch(/<li data-pestana="resumen"><a[^>]*aria-current="page"/);
     // Las de ejemplo no llevan las flechas: son de la cabecera de la página.
     expect(pieza).not.toContain("aria-keyshortcuts");
     expect(pagina).not.toContain("data-pestana-actual");
     // El panel derecho va por la URL: funciona sin JavaScript.
-    expect(pagina).not.toContain('class="panel-derecho"');
-    expect(await html("/sistema/componentes?panel=ejemplo")).toMatch(/<aside class="panel-derecho"[^>]*data-panel="ejemplo"/);
+    expect(pagina).not.toMatch(/<aside[^>]*data-panel=/);
+    expect(await html("/sistema/componentes?panel=ejemplo")).toMatch(/<aside[^>]*data-panel="ejemplo"/);
     // Cada sección tiene también su propia dirección, con solo esa sección (para mirarla o capturarla).
     const sola = await html("/sistema/componentes/fundamentos");
     expect([...sola.matchAll(/<section id="([^"]+)" data-catalogo="/g)].map((m) => m[1])).toEqual(["fundamentos"]);
@@ -952,9 +949,9 @@ describe("web contra el simulador", () => {
     expect(await html("/")).toMatch(/<a[^>]*data-buscar="true"[^>]*href="\/buscar"/);
     const pagina = await html("/buscar?q=HISTORICO%20caja1");
     expect(/<title>([^<]*)<\/title>/.exec(pagina)?.[1]).toBe("Buscar · setops");
-    expect(pagina).toMatch(/<section class="buscar-grupo" data-grupo="pagina"><h2>Páginas<\/h2>/);
+    expect(pagina).toMatch(/<section[^>]*data-grupo="pagina"><h2>Páginas<\/h2>/);
     expect(pagina).toContain(`href="/estaciones/${e.estaciones.caja1.id}/historico"`);
-    expect(pagina).toContain('<mark class="resaltado">Histórico</mark>');
+    expect(pagina).toMatch(/<mark[^>]*>Histórico<\/mark>/);
     expect(await html("/buscar?q=zzzz")).toContain("Sin resultados para «zzzz».");
     // Sin consulta, los atajos.
     expect(await html("/buscar")).toContain('data-resultado="accion-cultivo"');
@@ -973,11 +970,11 @@ describe("web contra el simulador", () => {
 
   it("/cultivos, /recetas y /sistema llevan su cabecera de sección, con su entrada de la barra marcada, y cada página su título", async () => {
     const actual = (pagina: string) =>
-      /<nav class="navegacion"[^>]*>([\s\S]*?)<\/nav>/.exec(pagina)?.[1].match(/<a[^>]*aria-current="page"[^>]*>[\s\S]*?<span class="texto-nav">([^<]*)</)?.[1];
+      /<nav[^>]*aria-label="Secciones"[^>]*>([\s\S]*?)<\/nav>/.exec(pagina)?.[1].match(/<a[^>]*aria-current="page"[^>]*title="([^"(]*?)(?: \([^"]*\))?"/)?.[1];
     const pestana = (pagina: string) =>
-      /<nav class="pestanas"[^>]*>([\s\S]*?)<\/nav>/.exec(pagina)?.[1].match(/<a[^>]*aria-current="page"[^>]*>([^<]*)</)?.[1];
+      /<nav[^>]*data-pestanas[^>]*>([\s\S]*?)<\/nav>/.exec(pagina)?.[1].match(/<a[^>]*aria-current="page"[^>]*>([^<]*)</)?.[1];
     const titulo = (pagina: string) => /<title>([^<]*)<\/title>/.exec(pagina)?.[1];
-    const h1 = (pagina: string) => /<header class="cabecera-seccion[^"]*"[^>]*data-cabecera-seccion[^>]*>[\s\S]*?<h1>([\s\S]*?)<\/h1>/.exec(pagina)?.[1].replace(/<[\s\S]*$/, "");
+    const h1 = (pagina: string) => /<header[^>]*data-cabecera-seccion[^>]*>[\s\S]*?<h1>([\s\S]*?)<\/h1>/.exec(pagina)?.[1].replace(/<[\s\S]*$/, "");
     // El formulario de alta (con su lista de especies) está en el panel derecho.
     const cultivos = await html("/cultivos?panel=nuevo");
     const recetas = await html("/recetas");
@@ -992,11 +989,10 @@ describe("web contra el simulador", () => {
     expect(pestana(cultivos)).toBe("En curso");
     expect(pestana(recetas)).toBe("Especies y recetas");
     // El alta de una receta es el panel derecho.
-    expect(recetas).not.toContain('class="panel-derecho"');
+    expect(recetas).not.toMatch(/<aside[^>]*data-panel=/);
     expect(recetas).toContain('href="/recetas?panel=nueva-receta"');
-    expect(await html("/recetas?panel=nueva-receta")).toMatch(/<aside class="panel-derecho"[^>]*data-panel="nueva-receta"/);
+    expect(await html("/recetas?panel=nueva-receta")).toMatch(/<aside[^>]*data-panel="nueva-receta"/);
     expect(pestana(sistema)).toBe("Ajustes");
-    for (const pagina of [cultivos, recetas, sistema]) expect(pagina).not.toContain('class="subnavegacion"');
     expect(recetas.match(/data-especie="/g)).toHaveLength(9);
     expect(cultivos).toMatch(/<datalist id="[^"]*especies[^"]*">/);
     expect([titulo(cultivos), titulo(recetas), titulo(sistema)]).toEqual([
@@ -1007,9 +1003,9 @@ describe("web contra el simulador", () => {
   });
 
   it("lo que no se puede deshacer pide confirmar (el envío va dentro de un <details> cerrado); lo que va a la papelera, no", async () => {
-    // Cada formulario de esas acciones, dentro de su <details class="boton-confirmar"> sin abrir.
+    // Cada formulario de esas acciones, dentro de su <details> de BotonConfirmar sin abrir.
     const dentroDeConfirmacion = (pagina: string, campo: string) => {
-      const bloques = pagina.match(/<details class="boton-confirmar">[\s\S]*?<\/details>/g) ?? [];
+      const bloques = pagina.match(/<details[^>]*data-boton-confirmar[^>]*>[\s\S]*?<\/details>/g) ?? [];
       return bloques.filter((b) => b.includes(`name="${campo}"`) && b.includes('type="submit"'));
     };
     const cultivo = await cultivoEntero(cultivoId);
@@ -1017,10 +1013,10 @@ describe("web contra el simulador", () => {
     // Borrar una anotación y cancelar un cambio de fase van a la papelera: un botón, sin preguntar.
     expect(enCultivo.some((b) => b.includes("Borrar la anotación del"))).toBe(false);
     expect(enCultivo.some((b) => b.includes("Cancelar"))).toBe(false);
-    expect(cultivo).toMatch(/<form[^>]*class="accion-fila"[^>]*>(?:(?!<\/form>)[\s\S])*aria-label="Borrar la anotación del [^"]+"[^>]*>Borrar<\/button><\/form>/);
-    expect(cultivo).toMatch(/<form[^>]*class="accion-fila"[^>]*>(?:(?!<\/form>)[\s\S])*aria-label="Cancelar «[^"]+"[^>]*>Cancelar<\/button><\/form>/);
+    expect(cultivo).toMatch(/<form[^>]*>(?:(?!<\/form>)[\s\S])*aria-label="Borrar la anotación del [^"]+"[^>]*>Borrar<\/button><\/form>/);
+    expect(cultivo).toMatch(/<form[^>]*>(?:(?!<\/form>)[\s\S])*aria-label="Cancelar «[^"]+"[^>]*>Cancelar<\/button><\/form>/);
     // Borrar el cultivo entero sí pregunta.
-    expect((await cultivoEntero(cultivoId)).match(/<details class="boton-confirmar">[\s\S]*?<\/details>/g)?.some((b) => b.includes("Sí, borrar el cultivo"))).toBe(true);
+    expect((await cultivoEntero(cultivoId)).match(/<details[^>]*data-boton-confirmar[^>]*>[\s\S]*?<\/details>/g)?.some((b) => b.includes("Sí, borrar el cultivo"))).toBe(true);
     expect(cultivo).toContain("120 g");
 
     const recetas = await html("/recetas");
@@ -1030,7 +1026,7 @@ describe("web contra el simulador", () => {
     expect(dentroDeConfirmacion(panel, "perfil_id").some((b) => b.includes("Borrar el perfil «Perfil propio»"))).toBe(true);
 
     for (const pagina of [cultivo, recetas, panel]) {
-      expect(pagina).not.toMatch(/<details class="boton-confirmar" open/);
+      expect(pagina).not.toMatch(/<details[^>]*data-boton-confirmar[^>]*\sopen/);
     }
   });
 
@@ -1057,7 +1053,7 @@ describe("web contra el simulador", () => {
   it("con sensor de nivel, el aviso de depósito sin agua aparece en día a día y desaparece al rellenar", async () => {
     const { id, sim } = e.estaciones.caja1;
     const AVISO = "Depósito: El flotador no detecta agua; los atomizadores quedan apagados hasta rellenarlo";
-    const avisos = (pagina: string) => /<ul class="avisos" aria-label="Avisos">([\s\S]*?)<\/ul>/.exec(pagina)?.[1] ?? "";
+    const avisos = (pagina: string) => /<ul[^>]*aria-label="Avisos">([\s\S]*?)<\/ul>/.exec(pagina)?.[1] ?? "";
     /** Recarga el panel (sin cookie: día a día) hasta que se cumpla `listo`, 30 s como mucho. */
     const panelHasta = async (listo: (pagina: string) => boolean) => {
       let pagina = await html(`/estaciones/${id}`);
@@ -1075,7 +1071,7 @@ describe("web contra el simulador", () => {
     try {
       const sinAgua = await panelHasta((p) => avisos(p).includes(AVISO));
       expect(avisos(sinAgua)).toContain(AVISO);
-      expect(sinAgua.match(/<span class="detalle">Apagado: el flotador no detecta agua en el depósito/g)).toHaveLength(2);
+      expect(sinAgua.match(/<span[^>]*data-detalle-salida[^>]*>Apagado: el flotador no detecta agua en el depósito/g)).toHaveLength(2);
       expect(await html("/estaciones")).toContain(AVISO);
 
       // Al rellenar, la estación espera 30 s seguidos con agua: se adelantan aquí.
@@ -1122,7 +1118,7 @@ describe("web contra el simulador", () => {
       return datos;
     };
     const aviso = (pagina: string) =>
-      (/<div class="avisos-temporales" role="status"[^>]*>([\s\S]*?)<\/div>(?=<script|<\/body|<!--|<div hidden)/.exec(pagina)?.[1] ?? "SIN REGIÓN")
+      (/<div[^>]*data-avisos-temporales[^>]*>([\s\S]*?)<\/div>(?=<script|<\/body|<!--|<div hidden)/.exec(pagina)?.[1] ?? "SIN REGIÓN")
         .replace(/<[^>]+>/g, " ")
         .replace(/\s+/g, " ")
         .trim();
@@ -1145,7 +1141,7 @@ describe("web contra el simulador", () => {
     expect(/<title>([^<]*)<\/title>/.exec(papelera)?.[1]).toBe("Papelera · setops");
     expect(papelera).toMatch(/data-papelera-grupo="anotacion"/);
     expect(papelera).toContain("120 g · Primera oleada");
-    expect(papelera).toMatch(/<details class="boton-confirmar"><summary aria-label="Borrar del todo la anotación del [^"]+">Borrar del todo…<\/summary>/);
+    expect(papelera).toMatch(/<details[^>]*data-boton-confirmar[^>]*><summary aria-label="Borrar del todo la anotación del [^"]+">Borrar del todo…<\/summary>/);
     expect(await pedir("/sistema")).toContain('href="/sistema/papelera"');
 
     // «Deshacer» es un formulario más: la anotación vuelve a su sitio.

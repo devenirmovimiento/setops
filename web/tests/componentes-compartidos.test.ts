@@ -75,7 +75,7 @@ describe("MensajeResultado", () => {
 
 describe("Ayuda, Vacio y NoDisponible", () => {
   it("cada una tiene su clase, distinta de las otras", () => {
-    expect(pintar(createElement(Ayuda, null, "Para qué sirve"))).toBe('<p class="ayuda-seccion">Para qué sirve</p>');
+    expect(pintar(createElement(Ayuda, null, "Para qué sirve"))).toBe('<p class="ayuda-seccion" data-ayuda-seccion="true">Para qué sirve</p>');
     expect(pintar(createElement(Vacio, null, "No hay nada"))).toBe('<p class="vacio" data-vacio="todavia">No hay nada</p>');
     expect(pintar(createElement(NoDisponible, { "data-sin-capacidad": "nombre" }, "No se puede"))).toBe(
       '<p class="no-disponible" data-sin-capacidad="nombre">No se puede</p>',
@@ -108,7 +108,7 @@ describe("Seccion", () => {
     const html = pintar(
       createElement(Seccion, { id: "token", titulo: "Token", ayuda: createElement(Ayuda, null, "Qué es") }, "contenido"),
     );
-    expect(html).toBe('<section id="token"><h2>Token</h2><p class="ayuda-seccion">Qué es</p>contenido</section>');
+    expect(html).toBe('<section id="token"><h2>Token</h2><p class="ayuda-seccion" data-ayuda-seccion="true">Qué es</p>contenido</section>');
   });
 
   it("con acciones, el título y las acciones van juntos en .titulo-seccion", () => {
@@ -153,9 +153,7 @@ describe("insignias", () => {
       '<span class="insignia insignia-aviso gravedad">aviso</span>',
     );
     expect(pintar(createElement(InsigniaGravedad, { gravedad: "info" }))).toContain("insignia-neutro");
-    expect(pintar(createElement(InsigniaCultivo, { enCurso: true }))).toBe(
-      '<span class="insignia insignia-bien estado-cultivo">en curso</span>',
-    );
+    expect(pintar(createElement(InsigniaCultivo, { enCurso: true }))).toMatch(/^<span[^>]*data-estado-cultivo="en-curso"[^>]*>en curso<\/span>$/);
     expect(pintar(createElement(InsigniaCultivo, { enCurso: false }))).toContain(">cerrado<");
     expect(pintar(createElement(InsigniaFueraDeServicio))).toBe(
       '<span class="insignia insignia-aviso insignia-servicio" data-servicio="fuera">Fuera de servicio</span>',

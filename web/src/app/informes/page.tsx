@@ -219,7 +219,7 @@ export default async function Informes({ searchParams }: { searchParams: Promise
         informes.map((i) => <Informe key={i.estacion.id} informe={i} fechaHora={fechaHora} />)
       )}
 
-      <Seccion id="envio" titulo="Envío" ayuda={<p className="ayuda-seccion">
+      <Seccion id="envio" titulo="Envío" ayuda={<p className="ayuda-seccion" data-ayuda-seccion>
           {!informeActivado() ? (
             <>
               El envío está apagado en la configuración del servidor (ver <Link href="/sistema#informe">Sistema</Link>).

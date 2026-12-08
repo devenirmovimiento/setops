@@ -184,12 +184,12 @@ describe("recorridos de las olas 12 a 17 con los datos de demostración", () => 
       const p = await contexto.newPage();
       // Anotar es el panel derecho de cualquier subsección del cultivo.
       await p.goto(`${e.url}${rutaPaginaCultivo(id, "resumen")}?panel=anotar`);
-      const formulario = p.locator('aside[data-panel="anotar"] form.formulario-anotacion');
+      const formulario = p.locator('aside[data-panel="anotar"] form[data-tipo-anotacion]');
       await formulario.locator('label[data-tipo="cosecha"]').click();
       await formulario.locator("#peso-anotacion").fill("410");
       await formulario.locator("#texto-anotacion").fill("Segunda oleada: más pequeña.");
       await formulario.locator('button[type="submit"]').click();
-      const resultado = formulario.locator(".region-resultado").last();
+      const resultado = formulario.getByRole("status").last();
       await expect.poll(() => resultado.textContent(), { timeout: 15_000 }).toMatch(/\S/);
       expect(await resultado.locator("[data-resultado]").first().getAttribute("data-resultado")).toBe("bien");
       await contexto.close();

@@ -167,7 +167,7 @@ describe("lo del día a día primero; lo demás, en las subsecciones", () => {
     expect(html).not.toContain("<dt>VPD<");
     expect(html).not.toContain("<dt>Punto de rocío<");
     expect(html).not.toContain("exportar.csv");
-    const medidas = html.indexOf('<dl class="medidas">');
+    const medidas = html.indexOf("data-medidas");
     const salidas = html.indexOf('<ul class="actuadores">');
     const panel = html.indexOf("Panel e histórico");
     expect(medidas).toBeGreaterThan(-1);

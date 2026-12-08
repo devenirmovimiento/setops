@@ -84,8 +84,8 @@ async function pequenos(p: Page, selector: string): Promise<string[]> {
 /** Abre la hoja con el botón fijo y elige una acción. */
 async function desdeElBoton(p: Page, accion: string) {
   await p.locator("[data-boton-accion]").click();
-  await expect.poll(() => p.locator("dialog.hoja-acciones").evaluate((d: HTMLDialogElement) => d.open)).toBe(true);
-  await p.locator(`dialog.hoja-acciones [data-accion="${accion}"]`).click();
+  await expect.poll(() => p.locator(`dialog[aria-labelledby="titulo-hoja-acciones"]`).evaluate((d: HTMLDialogElement) => d.open)).toBe(true);
+  await p.locator(`dialog[aria-labelledby="titulo-hoja-acciones"] [data-accion="${accion}"]`).click();
   await p.waitForURL(new RegExp(`/rapido\\?accion=${accion}`));
 }
 
@@ -98,11 +98,11 @@ describe.skipIf(!navegador)("acciones rápidas en el móvil", () => {
     expect(caja.x).toBeGreaterThan(390 / 2);
     expect(caja.x + caja.width).toBeLessThanOrEqual(390);
     expect(caja.y + caja.height).toBeLessThanOrEqual(844 - 56);
-    expect(await p.locator(".nav-inferior [data-destino]").count()).toBe(5);
-    expect(await p.locator('.nav-inferior [data-destino="panel"]').getAttribute("aria-current")).toBe("page");
+    expect(await p.locator('nav[aria-label="Principal"] [data-destino]').count()).toBe(5);
+    expect(await p.locator('nav[aria-label="Principal"] [data-destino="panel"]').getAttribute("aria-current")).toBe("page");
     // La barra de arriba ya no lleva «Menú»: lo demás está tras «Más».
     expect(await p.getByText("Menú", { exact: true }).count()).toBe(0);
-    expect(await pequenos(p, ".nav-inferior a, .nav-inferior label, [data-boton-accion]")).toEqual([]);
+    expect(await pequenos(p, 'nav[aria-label="Principal"] a, nav[aria-label="Principal"] label, [data-boton-accion]')).toEqual([]);
     // El arrastre no va con el dedo: «Trasladar» está a la vista en cada cultivo.
     expect(await p.locator("[data-trasladar]").first().isVisible()).toBe(true);
     await p.close();
@@ -111,12 +111,12 @@ describe.skipIf(!navegador)("acciones rápidas en el móvil", () => {
   it("«Más» abre la barra entera encima de la página, aunque se haya bajado", async () => {
     const p = await abrir("/");
     await p.mouse.wheel(0, 2000);
-    expect(await p.locator('.navegacion a[href="/rendimiento"]').isVisible()).toBe(false);
-    await p.locator('.nav-inferior [data-destino="mas"]').click();
-    await expect.poll(() => p.locator('.navegacion a[href="/rendimiento"]').isVisible()).toBe(true);
-    await p.locator('.navegacion a[href="/rendimiento"]').click();
+    expect(await p.locator('nav[aria-label="Secciones"] a[href="/rendimiento"]').isVisible()).toBe(false);
+    await p.locator('nav[aria-label="Principal"] [data-destino="mas"]').click();
+    await expect.poll(() => p.locator('nav[aria-label="Secciones"] a[href="/rendimiento"]').isVisible()).toBe(true);
+    await p.locator('nav[aria-label="Secciones"] a[href="/rendimiento"]').click();
     await p.waitForURL(/\/rendimiento$/);
-    await expect.poll(() => p.locator('.navegacion a[href="/rendimiento"]').isVisible()).toBe(false);
+    await expect.poll(() => p.locator('nav[aria-label="Secciones"] a[href="/rendimiento"]').isVisible()).toBe(false);
     await p.close();
   });
 
@@ -124,19 +124,19 @@ describe.skipIf(!navegador)("acciones rápidas en el móvil", () => {
     const p = await abrir("/");
     await desdeElBoton(p, "anotar");
     expect(await p.getByText("¿En qué cultivo?").isVisible()).toBe(true);
-    expect(await pequenos(p, ".opcion-grande")).toEqual([]);
-    await p.locator(".opciones-grandes a", { hasText: "Bloque A" }).click();
+    expect(await pequenos(p, "[data-elegir] a")).toEqual([]);
+    await p.locator("[data-elegir] a", { hasText: "Bloque A" }).click();
     await p.waitForURL(/cultivo=\d+/);
     await p.getByText("Incidencia", { exact: true }).click();
     await p.locator("#texto-rapido").fill("Una esquina con moho verde");
-    expect(await pequenos(p, ".formulario-rapido button, .formulario-rapido .tipo-anotacion")).toEqual([]);
+    expect(await pequenos(p, "[data-accion-rapida] button, [data-accion-rapida] fieldset label")).toEqual([]);
     await p.getByRole("button", { name: "Anotar", exact: true }).click();
     await expect.poll(() => p.locator("[data-hecho-rapido]").textContent()).toContain("Anotado en Bloque A.");
     await p.locator("[data-deshacer-rapido]").click();
     await expect.poll(() => p.locator("[data-hecho-rapido]").getAttribute("data-hecho-rapido")).toBe("deshecho");
     // El último usado va primero la próxima vez.
     await p.goto(`${e.url}/rapido?accion=anotar`);
-    expect(await p.locator(".opciones-grandes .titulo-opcion").first().textContent()).toBe("Bloque A");
+    expect(await p.locator("[data-elegir] [data-titulo-opcion]").first().textContent()).toBe("Bloque A");
     await p.close();
   });
 
@@ -171,7 +171,7 @@ describe.skipIf(!navegador)("acciones rápidas en el móvil", () => {
     await desdeElBoton(p, "tarea");
     const fila = p.locator("[data-tarea-rapida]", { hasText: "Girar los bloques" });
     expect(await fila.getAttribute("data-urgencia")).toBe("vencida");
-    expect(await pequenos(p, ".tareas-rapidas button")).toEqual([]);
+    expect(await pequenos(p, "[data-tarea-rapida] button")).toEqual([]);
     await fila.getByRole("button", { name: "Marcar hecha: Girar los bloques" }).click();
     await expect.poll(() => p.locator("[data-hecho-rapido]").textContent()).toContain("Hecha: «Girar los bloques».");
     await expect.poll(() => fila.count()).toBe(0);
@@ -183,13 +183,13 @@ describe.skipIf(!navegador)("acciones rápidas en el móvil", () => {
   it("pausar la caja: elige la caja, la pausa y la reanuda", async () => {
     const p = await abrir("/");
     await desdeElBoton(p, "pausa");
-    await p.locator(".opciones-grandes a", { hasText: "caja1" }).click();
+    await p.locator("[data-elegir] a", { hasText: "caja1" }).click();
     await p.waitForURL(/estacion=\d+/);
     await p.getByRole("button", { name: "Pausar 10 min" }).click();
-    await expect.poll(() => p.locator(".formulario-pausa [data-resultado]").textContent(), { timeout: 15_000 }).toContain("en pausa");
+    await expect.poll(() => p.locator("[data-pausa] [data-resultado]").textContent(), { timeout: 15_000 }).toContain("en pausa");
     await p.reload();
     await p.getByRole("button", { name: "Reanudar" }).click();
-    await expect.poll(() => p.locator(".formulario-pausa [data-resultado]").textContent(), { timeout: 15_000 }).toContain("vuelve a regular");
+    await expect.poll(() => p.locator("[data-pausa] [data-resultado]").textContent(), { timeout: 15_000 }).toContain("vuelve a regular");
     await p.close();
   });
 
@@ -204,9 +204,9 @@ describe.skipIf(!navegador)("acciones rápidas en el móvil", () => {
 
   it("con el teclado abierto (un campo con el foco) la navegación de abajo y el botón se apartan", async () => {
     const p = await abrir(`/rapido?accion=anotar&cultivo=${bloqueA}`);
-    expect(await p.locator(".nav-inferior").isVisible()).toBe(true);
+    expect(await p.locator('nav[aria-label="Principal"]').isVisible()).toBe(true);
     await p.locator("#texto-rapido").focus();
-    expect(await p.locator(".nav-inferior").isVisible()).toBe(false);
+    expect(await p.locator('nav[aria-label="Principal"]').isVisible()).toBe(false);
     expect(await p.getByRole("button", { name: "Anotar", exact: true }).isVisible()).toBe(true);
     await p.close();
   });

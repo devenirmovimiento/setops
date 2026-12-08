@@ -102,7 +102,7 @@ describe("tarjeta de estado", () => {
     const html = renderToStaticMarkup(createElement(TarjetaEstado, { estado: estado(20, 50) }));
     expect(medida(html, "VPD")).toEqual(["1,17", "kPa"]);
     expect(medida(html, "Punto de rocío")).toEqual(["9,3", "°C"]);
-    const principales = /<dl class="medidas">([\s\S]*?)<\/dl>/.exec(html)?.[1] ?? "";
+    const principales = /<dl[^>]*data-medidas[^>]*>([\s\S]*?)<\/dl>/.exec(html)?.[1] ?? "";
     expect(principales).not.toContain("VPD");
     // La pieza suelta de las derivadas da lo mismo y nada más.
     const derivadas = renderToStaticMarkup(createElement(MedidasDerivadas, { control: estado(20, 50).control }));

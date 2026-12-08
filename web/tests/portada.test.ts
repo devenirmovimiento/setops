@@ -180,31 +180,31 @@ describe("tarjeta de la portada", () => {
     expect(html).toContain('<span class="solo-lector">últimas 24 h: de 800 a 859 ppm</span>');
     expect(html).toContain('<span class="solo-lector">últimas 24 h: 21,5 °C</span>');
     // HR 85 % con 90 ± 3: por debajo; CO₂ 1200 con máximo 1000: por encima; 22 °C: en consigna.
-    expect(html).toContain('<dd class="frente-consigna fuera">por debajo</dd>');
-    expect(html).toContain('<dd class="frente-consigna fuera">por encima</dd>');
-    expect(html).toContain('<dd class="frente-consigna">en consigna</dd>');
+    expect(html).toMatch(/<dd[^>]*data-frente-consigna[^>]*>por debajo<\/dd>/);
+    expect(html).toMatch(/<dd[^>]*data-frente-consigna[^>]*>por encima<\/dd>/);
+    expect(html).toMatch(/<dd[^>]*data-frente-consigna[^>]*>en consigna<\/dd>/);
     // Y junto a cada una, su objetivo.
-    expect(html).toContain('<dd class="objetivo-medida">objetivo 90 ± 3 %</dd>');
-    expect(html).toContain('<dd class="objetivo-medida">máx. 1000 ppm</dd>');
-    expect(html).toContain('<dd class="objetivo-medida">objetivo 22 ± 1 °C</dd>');
+    expect(html).toMatch(/<dd[^>]*data-objetivo-medida[^>]*>objetivo 90 ± 3 %<\/dd>/);
+    expect(html).toMatch(/<dd[^>]*data-objetivo-medida[^>]*>máx\. 1000 ppm<\/dd>/);
+    expect(html).toMatch(/<dd[^>]*data-objetivo-medida[^>]*>objetivo 22 ± 1 °C<\/dd>/);
     // El valor sigue solo en su <dd>, como lo leen las pruebas de extremo a extremo.
     expect(html).toMatch(/<dt>Humedad<\/dt><dd>85,0<small>/);
   });
 
   it("cada salida dice qué hace y por qué, con los umbrales de sus consignas", () => {
     const html = tarjeta({});
-    const salidas = [...html.matchAll(/<li class="actuador[^"]*" data-salida="([^"]+)"[^>]*>.*?<span class="detalle">([^<]+)</g)];
+    const salidas = [...html.matchAll(/<li[^>]*data-salida="([^"]+)"[^>]*>.*?<span[^>]*data-detalle-salida[^>]*>([^<]+)</g)];
     expect(salidas.map((s) => s[1])).toEqual(["atomizador_a", "atomizador_b", "ventilador", "calentador"]);
     for (const [, , frase] of salidas) expect(frase.length).toBeGreaterThan(15);
     // Ninguna se queda en el motivo de dos palabras de antes.
-    expect(html).not.toMatch(/<span class="detalle">(bajo consigna|en consigna|renovación)/);
+    expect(html).not.toMatch(/<span[^>]*data-detalle-salida[^>]*>(bajo consigna|en consigna|renovación)/);
   });
 
   it("sin histórico (vacío o sin valores) no dibuja minigráfica ni falla", () => {
     const vacio = tarjeta({ historico: [] });
     expect(vacio).not.toContain("data-minigrafica");
     expect(vacio).not.toContain("<svg");
-    expect(vacio).toContain("frente-consigna");
+    expect(vacio).toContain("data-frente-consigna");
 
     const nulos = historico24h().map((p) => ({ ...p, humedad_pct: null, co2_ppm: null, temperatura_c: null }));
     expect(tarjeta({ historico: nulos })).not.toContain("data-minigrafica");
@@ -216,7 +216,7 @@ describe("tarjeta de la portada", () => {
     expect(html).toContain('data-estacion="caja1"');
     expect(html).toContain('data-conexion="desconectada"');
     expect(html).not.toContain("data-minigrafica");
-    expect(html).not.toContain("frente-consigna");
+    expect(html).not.toContain("data-frente-consigna");
     // Aunque llegara histórico, sin conexión no se dibuja.
     expect(tarjeta({ conexion: "desconectada" })).not.toContain("data-minigrafica");
     // Tampoco falla sin ningún estado leído.
@@ -225,9 +225,9 @@ describe("tarjeta de la portada", () => {
 
   it("sin consignas leídas no dice nada frente a la consigna ni cita umbrales", () => {
     const html = tarjeta({ vivo: vivo(estado(85, 1200, 22), null) });
-    expect(html).not.toContain("frente-consigna");
-    expect(html).not.toContain("objetivo-medida");
-    expect(html).toMatch(/<span class="detalle">[^<]+/);
+    expect(html).not.toContain("data-frente-consigna");
+    expect(html).not.toContain("data-objetivo-medida");
+    expect(html).toMatch(/<span[^>]*data-detalle-salida[^>]*>[^<]+/);
   });
 
   it("muestra el cultivo en curso con su día, lo cosechado y el enlace", () => {

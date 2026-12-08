@@ -49,7 +49,7 @@ export default async function ArmadoEstacion({ params }: { params: Promise<{ id:
       />
 
       <section className="no-imprimir" data-armado-estacion={estacion.nombre}>
-        <p className="ayuda-seccion">
+        <p className="ayuda-seccion" data-ayuda-seccion>
           Lo que hace falta para montar esta caja tal como dice su composición, y cómo: lista de materiales, esquema,
           cables y pasos. Para cambiar una pieza o añadir una salida, en <Link href={composicion}>Placa y composición</Link>; el
           esquema con lo que hace ahora cada salida, en <Link href={`${rutaPlaca(estacion.id)}#esquema`}>su «Placa y composición»</Link>.
@@ -80,7 +80,7 @@ export default async function ArmadoEstacion({ params }: { params: Promise<{ id:
           </div>
         </>
       ) : (
-        <p className="ayuda-seccion" data-armado-sin-datos>
+        <p className="ayuda-seccion" data-ayuda-seccion data-armado-sin-datos>
           No se ha podido leer la composición de la estación{error ? ` (${error})` : ""}: sin ella no se inventa un armado.
           Mientras tanto, el <Link href="/cableado">configurador de Cableado</Link> sirve con cualquier caja.
         </p>

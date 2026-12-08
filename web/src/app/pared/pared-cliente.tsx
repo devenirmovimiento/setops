@@ -206,7 +206,7 @@ export function ParedCliente({
 
   return (
     <div className="pared-contenido" style={paso > 0 ? { transform: `translate(${x}px, ${y}px)` } : undefined} data-bloqueo={bloqueo}>
-      <div className="pared-barra">
+      <div className="pared-barra" data-pared-barra>
         {barra}
         <BotonPantallaCompleta />
       </div>

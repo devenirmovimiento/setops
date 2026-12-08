@@ -151,7 +151,7 @@ export function TablaClima({
         </table>
       </div>
       {recortado ? (
-        <p className="ayuda-seccion nota-clima">
+        <p className="ayuda-seccion nota-clima" data-ayuda-seccion>
           Las lecturas por minuto del principio de este cultivo ya se han borrado (retención del histórico). En las filas
           afectadas, las medias, los extremos y las horas de actuador salen de los resúmenes por hora, y el tiempo en
           consigna no está disponible.

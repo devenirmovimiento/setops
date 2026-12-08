@@ -436,8 +436,8 @@ describe("bloque «Actividad»", () => {
     );
     // 18 h a 24 W = 0,43 kWh; 432 min de atomizador a 300 ml/h = 2,16 L.
     expect(html).toContain("≈ 0,43 kWh");
-    expect(html).toContain('<small class="dato-partida">a 24 W a plena potencia, proporcional a la del PWM</small>');
-    expect(html).toContain('<small class="dato-partida">a 300 ml/h</small>');
+    expect(html).toMatch(/<small[^>]*data-dato-partida[^>]*>a 24 W a plena potencia, proporcional a la del PWM<\/small>/);
+    expect(html).toMatch(/<small[^>]*data-dato-partida[^>]*>a 300 ml\/h<\/small>/);
     expect(html).toContain("Estimación del periodo:");
     expect(html).toContain("Energía estimada por día");
     expect(html).toContain("Agua estimada por día");

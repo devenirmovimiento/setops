@@ -22,7 +22,7 @@ function pintar(extra: Partial<Parameters<typeof BotonConfirmar>[0]> = {}) {
 describe("BotonConfirmar", () => {
   it("deja el envío dentro de un <details> cerrado", () => {
     const html = pintar();
-    expect(html).toMatch(/^<details class="boton-confirmar">/);
+    expect(html).toMatch(/^<details[^>]*data-boton-confirmar[^>]*>/);
     expect(html).not.toMatch(/<details[^>]*\sopen/);
     const summary = html.indexOf("<summary");
     const boton = html.indexOf('<button type="submit"');

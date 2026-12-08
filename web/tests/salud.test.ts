@@ -442,7 +442,7 @@ describe("con la base de datos", () => {
     expect(filaSensor(html, "bus").slice(1)).toEqual(["—", "0", "0", "—", "—"]);
     expect(html).not.toContain('data-salud-sensor="sustrato"');
     // La gráfica es la compartida, con su tabla alternativa y los reinicios como marcas.
-    expect(html).toContain('<figure class="grafica wifi">');
+    expect(html).toContain('data-grafica-lineas="wifi"');
     expect(html).toContain("Ver los datos en una tabla (media de cada hora)");
     expect(html).toMatch(/aria-label="Señal WiFi: histórico\. Reinicios: Reinicio: caída de tensión, /);
     expect(html).toContain('class="marca-cultivo marca-reinicio"');

@@ -86,9 +86,9 @@ export default async function Sistema({
         actual="sistema"
         etiqueta="Subsecciones de Sistema"
       />
-      <Seccion id="intro" titulo="Sobre Sistema" tituloSoloLector ayuda={<p className="ayuda-seccion">Lo que no hace falta en el día a día: altas, avisos fuera de la web, copias y montaje.</p>} />
+      <Seccion id="intro" titulo="Sobre Sistema" tituloSoloLector ayuda={<p className="ayuda-seccion" data-ayuda-seccion>Lo que no hace falta en el día a día: altas, avisos fuera de la web, copias y montaje.</p>} />
 
-      <Seccion id="estaciones" data-seccion-sistema="estaciones" titulo="Estaciones" ayuda={<p className="ayuda-seccion">
+      <Seccion id="estaciones" data-seccion-sistema="estaciones" titulo="Estaciones" ayuda={<p className="ayuda-seccion" data-ayuda-seccion>
           {estaciones === 0
             ? "Todavía no hay estaciones."
             : estaciones === 1
@@ -99,7 +99,7 @@ export default async function Sistema({
           «Configuración».
         </p>}>
         <FormularioAlta />
-        <p className="ayuda-seccion" data-firmware-disponible={firmware?.version ?? ""}>
+        <p className="ayuda-seccion" data-ayuda-seccion data-firmware-disponible={firmware?.version ?? ""}>
           {firmware ? (
             <>
               Firmware disponible para las estaciones: <strong>{firmware.version}</strong> (<code>{firmware.archivo}</code>,
@@ -121,7 +121,7 @@ export default async function Sistema({
         </p>
       </Seccion>
 
-      <Seccion id="alertas" data-seccion-sistema="alertas" titulo="Alertas" ayuda={<p className="ayuda-seccion">
+      <Seccion id="alertas" data-seccion-sistema="alertas" titulo="Alertas" ayuda={<p className="ayuda-seccion" data-ayuda-seccion>
           {alertas === 0
             ? "Ahora no hay ninguna alerta activa."
             : alertas === 1
@@ -150,7 +150,7 @@ export default async function Sistema({
         <FormularioResumenTareas hora={leerHoraResumen()} hayCanales={canales.length > 0} />
       </Seccion>
 
-      <Seccion id="informe" data-seccion-sistema="informe" titulo="Informe semanal" ayuda={<p className="ayuda-seccion">
+      <Seccion id="informe" data-seccion-sistema="informe" titulo="Informe semanal" ayuda={<p className="ayuda-seccion" data-ayuda-seccion>
           <Link href="/informes">Informe de la última semana</Link> de cada estación: tiempo en consigna, medias,
           horas de cada actuador con el agua y la energía estimadas, alertas, reinicios y el cultivo.{" "}
           {!informeActivado() ? (
@@ -167,7 +167,7 @@ export default async function Sistema({
           )}
         </p>} />
 
-      <Seccion id="consumo" data-seccion-sistema="consumo" titulo="Agua y energía" ayuda={<p className="ayuda-seccion">
+      <Seccion id="consumo" data-seccion-sistema="consumo" titulo="Agua y energía" ayuda={<p className="ayuda-seccion" data-ayuda-seccion>
           La actividad de cada estación (en su histórico, en el explorador de gráficas y en el informe semanal) estima
           la energía y el agua que gastan sus salidas con la potencia y el caudal puestos en «Placa y composición» de cada{" "}
           <Link href="/estaciones">estación</Link>. Con el precio del kWh, también el coste.
@@ -185,7 +185,7 @@ export default async function Sistema({
           (estaciones, histórico y perfiles en un archivo SQLite). Se hace en caliente: la web sigue guardando
           lecturas mientras tanto.
         </p>
-        <p className="ayuda-seccion" data-copias={copias.configuradas ? (copias.ok === false ? "fallo" : "ok") : "sin-configurar"}>
+        <p className="ayuda-seccion" data-ayuda-seccion data-copias={copias.configuradas ? (copias.ok === false ? "fallo" : "ok") : "sin-configurar"}>
           {!copias.configuradas ? (
             <>
               Las copias automáticas no están configuradas. Para tener una cada día en una carpeta, define{" "}
@@ -216,7 +216,7 @@ export default async function Sistema({
         ) : null}
       </Seccion>
 
-      <Seccion id="acceso" data-seccion-sistema="acceso" titulo="Contraseña de acceso" ayuda={<p className="ayuda-seccion" data-clave={claveConfigurada() ? "definida" : "sin-definir"}>
+      <Seccion id="acceso" data-seccion-sistema="acceso" titulo="Contraseña de acceso" ayuda={<p className="ayuda-seccion" data-ayuda-seccion data-clave={claveConfigurada() ? "definida" : "sin-definir"}>
           {claveConfigurada() ? (
             <>
               La web <strong>pide contraseña</strong> (<code>SETOPS_CLAVE</code>): sin ella solo se ve la pantalla de
@@ -231,13 +231,13 @@ export default async function Sistema({
           )}
         </p>} />
 
-      <Seccion id="calendario" data-seccion-sistema="calendario" titulo="Calendario en otras aplicaciones" ayuda={<p className="ayuda-seccion">
+      <Seccion id="calendario" data-seccion-sistema="calendario" titulo="Calendario en otras aplicaciones" ayuda={<p className="ayuda-seccion" data-ayuda-seccion>
           Lo del <Link href="/calendario">calendario</Link> (cambios de fase, tareas, cosechas, mantenimientos e inicio y
           cierre de cultivos) se puede ver en el calendario del móvil o del ordenador suscribiéndose a su dirección iCal,
           que se actualiza sola.
         </p>}>
         {tokenApi === null ? (
-          <p className="ayuda-seccion" data-calendario-ics="sin-token">
+          <p className="ayuda-seccion" data-ayuda-seccion data-calendario-ics="sin-token">
             Para suscribirse hace falta el token de la API: define <code>SETOPS_API_TOKEN</code> (web/README.md, «API de
             lectura») y vuelve aquí a por la dirección.
           </p>
@@ -270,12 +270,12 @@ export default async function Sistema({
         </p>
       </Seccion>
 
-      <Seccion id="integraciones" data-seccion-sistema="integraciones" titulo="Integraciones" ayuda={<p className="ayuda-seccion">
+      <Seccion id="integraciones" data-seccion-sistema="integraciones" titulo="Integraciones" ayuda={<p className="ayuda-seccion" data-ayuda-seccion>
           Para ver las cajas en Home Assistant o Prometheus: el estado de la API de lectura y la configuración generada
           para copiar, en <Link href="/sistema/integraciones">Integraciones</Link>.
         </p>} />
 
-      <Seccion id="etiquetas" data-seccion-sistema="etiquetas" titulo="Etiquetas con QR" ayuda={<p className="ayuda-seccion">
+      <Seccion id="etiquetas" data-seccion-sistema="etiquetas" titulo="Etiquetas con QR" ayuda={<p className="ayuda-seccion" data-ayuda-seccion>
           Cada cultivo y cada caja tiene una etiqueta imprimible con un QR que abre su página (
           <Link href="/cultivos/etiquetas">hoja de etiquetas</Link>). El QR se genera en la propia web, sin servicios de
           fuera, y lleva esta dirección:
@@ -283,19 +283,19 @@ export default async function Sistema({
         <FormularioDireccionQr guardada={leerDireccionQr()} actual={origen} />
       </Seccion>
 
-      <Seccion id="papelera" data-seccion-sistema="papelera" titulo="Papelera" ayuda={<p className="ayuda-seccion" data-papelera-total={enPapelera}>
+      <Seccion id="papelera" data-seccion-sistema="papelera" titulo="Papelera" ayuda={<p className="ayuda-seccion" data-ayuda-seccion data-papelera-total={enPapelera}>
           Las tareas, las anotaciones del diario y los cambios de fase cancelados no se borran al momento: van a la{" "}
           <Link href="/sistema/papelera">papelera</Link>, de donde se recuperan durante {DIAS_PAPELERA} días.{" "}
           {enPapelera === 0 ? "Ahora está vacía." : enPapelera === 1 ? "Ahora tiene 1 cosa." : `Ahora tiene ${enPapelera} cosas.`}
         </p>} />
 
-      <Seccion id="ayuda" data-seccion-sistema="ayuda" titulo="Ayuda y novedades" ayuda={<p className="ayuda-seccion">
+      <Seccion id="ayuda" data-seccion-sistema="ayuda" titulo="Ayuda y novedades" ayuda={<p className="ayuda-seccion" data-ayuda-seccion>
           Qué significa cada término (VPD, banda, oleada…) y cómo se hacen las tareas de siempre, en la{" "}
           <Link href="/sistema/ayuda">ayuda</Link>. Lo que ha cambiado en esta versión de la web, en{" "}
           <Link href="/sistema/novedades">novedades</Link>.
         </p>} />
 
-      <Seccion id="atajos" data-seccion-sistema="atajos" titulo="Atajos de teclado" ayuda={<p className="ayuda-seccion">
+      <Seccion id="atajos" data-seccion-sistema="atajos" titulo="Atajos de teclado" ayuda={<p className="ayuda-seccion" data-ayuda-seccion>
           Teclas sueltas para ir a las secciones (<kbd className="atajo">G</kbd> y luego <kbd className="atajo">C</kbd>,
           Cultivos), buscar, anotar o apuntar una tarea; <kbd className="atajo">?</kbd> enseña todos. No actúan mientras
           se escribe en un campo. Si molestan (por ejemplo, con un lector de pantalla o un programa de dictado), se apagan
@@ -311,12 +311,12 @@ export default async function Sistema({
         </form>
       </Seccion>
 
-      <Seccion id="montaje" data-seccion-sistema="montaje" titulo="Montaje" ayuda={<p className="ayuda-seccion">
+      <Seccion id="montaje" data-seccion-sistema="montaje" titulo="Montaje" ayuda={<p className="ayuda-seccion" data-ayuda-seccion>
           Para montar o revisar una caja: el esquema de conexión y la tabla de cables están en{" "}
           <Link href="/cableado">Cableado</Link>.
         </p>} />
 
-      <Seccion id="desarrollo" data-seccion-sistema="desarrollo" titulo="Para tocar el código" ayuda={<p className="ayuda-seccion">
+      <Seccion id="desarrollo" data-seccion-sistema="desarrollo" titulo="Para tocar el código" ayuda={<p className="ayuda-seccion" data-ayuda-seccion>
           Las piezas de la interfaz (botones, insignias, tarjetas, campos, gráficas…) con sus variantes están en el{" "}
           <Link href="/sistema/componentes">catálogo de componentes</Link>.
         </p>} />

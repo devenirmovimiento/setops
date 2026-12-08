@@ -7,7 +7,7 @@ import { TablaDatos, type ColumnaTabla, type UrlTabla } from "./tabla";
 /** Insignia «en curso» o «cerrado» de un cultivo. */
 export function InsigniaCultivo({ enCurso }: { enCurso: boolean }) {
   return (
-    <Insignia tono={enCurso ? "bien" : "neutro"} className="estado-cultivo">
+    <Insignia tono={enCurso ? "bien" : "neutro"} className="estado-cultivo" data-estado-cultivo={enCurso ? "en-curso" : "cerrado"}>
       {enCurso ? "en curso" : "cerrado"}
     </Insignia>
   );

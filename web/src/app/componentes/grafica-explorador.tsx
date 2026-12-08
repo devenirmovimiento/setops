@@ -151,7 +151,7 @@ export function GraficaExplorador(props: Props) {
   const conValor = (serie: PuntoSerie[]) => serie.filter((p) => p.v !== null);
 
   return (
-    <figure className="grafica grafica-explorador" data-magnitud={magnitud} data-grafica={id}>
+    <figure className="grafica grafica-explorador" data-grafica-explorador data-magnitud={magnitud} data-grafica={id}>
       <figcaption>
         <span className="titulo-grafica">{titulo}</span>
         <span className="meta">{mag.unidad}</span>

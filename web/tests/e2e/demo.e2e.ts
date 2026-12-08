@@ -112,7 +112,7 @@ describe("modo demo", () => {
     expect(pagina).toContain("data-leyenda-demo");
     expect(pagina).toContain("data-demo");
     // Sin barra lateral; solo esta página se deja indexar.
-    expect(pagina).not.toContain('class="cabecera"');
+    expect(pagina).not.toContain("data-barra-lateral");
     expect(pagina).toMatch(/<meta name="robots" content="index, follow"/);
   });
 
@@ -262,7 +262,7 @@ describe("modo demo", () => {
       await p.goto(`${e.url}/inicio`);
       const medidas = await p.evaluate(() => ({
         alto: window.innerHeight,
-        cabecera: document.querySelector("header.cabecera")!.getBoundingClientRect().height,
+        cabecera: document.querySelector("[data-barra-lateral]")!.getBoundingClientRect().height,
         contenido: document.querySelector("#contenido")!.getBoundingClientRect().top,
       }));
       expect(medidas.contenido, `${ancho} px: el contenido`).toBeLessThan(medidas.alto / 2);
@@ -279,15 +279,15 @@ describe("modo demo", () => {
       const contexto = await navegador!.newContext({ locale: "es-ES", viewport });
       const p = await contexto.newPage();
       await p.goto(`${e.url}/pared`);
-      await p.locator(".pared-barra").waitFor();
+      await p.locator("[data-pared-barra]").waitFor();
       const { leyenda, barra } = await p.evaluate(() => ({
         leyenda: document.querySelector("[data-leyenda-demo]")!.getBoundingClientRect().bottom,
-        barra: document.querySelector(".pared-barra")!.getBoundingClientRect().top,
+        barra: document.querySelector("[data-pared-barra]")!.getBoundingClientRect().top,
       }));
       expect(barra, `${viewport.width} px`).toBeGreaterThanOrEqual(leyenda);
       // Y lo que hay en el centro de la barra es la propia barra, no la leyenda encima.
       const tapada = await p.evaluate(() => {
-        const r = document.querySelector(".pared-barra")!.getBoundingClientRect();
+        const r = document.querySelector("[data-pared-barra]")!.getBoundingClientRect();
         const arriba = document.elementFromPoint(r.left + 4, r.top + r.height / 2);
         return arriba?.closest("[data-leyenda-demo]") !== null;
       });
@@ -307,7 +307,7 @@ describe("modo demo", () => {
     });
     const url = `${e.url}${rutaPaginaCultivo(cultivo, "resumen")}?panel=anotar`;
     await p.goto(url);
-    const formulario = p.locator('aside[data-panel="anotar"] form.formulario-anotacion');
+    const formulario = p.locator('aside[data-panel="anotar"] form[data-tipo-anotacion]');
     await formulario.locator("#texto-anotacion").fill("No se guarda");
     await formulario.locator('button[type="submit"]').click();
     await expect.poll(() => p.locator("[data-aviso-demo]").count(), { timeout: 10_000 }).toBe(1);

@@ -51,7 +51,7 @@ export function SeccionNombre({
         maximo={LONGITUD_NOMBRE_WEB}
       />
       <h3>Nombre en la red</h3>
-      <p className="ayuda-seccion">
+      <p className="ayuda-seccion" data-ayuda-seccion>
         La placa se anuncia como <code>{`setops-${estacion.nombre_red}.local`}</code>: solo letras minúsculas, cifras y
         guiones. Si la diste de alta por ese nombre, al cambiarlo la web apunta también la dirección nueva.
       </p>
