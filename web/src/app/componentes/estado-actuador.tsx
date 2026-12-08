@@ -20,8 +20,8 @@ import {
 import { Plegable } from "./plegable";
 import { clases } from "./tono";
 
-/** Los trazos del icono de cada clase de salida, en una caja de 20 × 20. */
-const TRAZOS: Record<Clase, ReactNode> = {
+/** Los trazos del icono de cada clase de salida, en una caja de 20 × 20 (también en `EsquemaCaja`). */
+export const TRAZOS_SALIDA: Record<Clase, ReactNode> = {
   // Atomizador: una gota con su niebla.
   atomizador: (
     <>
@@ -91,7 +91,7 @@ export function IconoSalida({ id, funcion }: { id: string; funcion?: string }) {
       aria-hidden="true"
       focusable="false"
     >
-      {TRAZOS[c]}
+      {TRAZOS_SALIDA[c]}
     </svg>
   );
 }

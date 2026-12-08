@@ -8,6 +8,8 @@
 import type { ReactNode } from "react";
 import Link from "@/app/componentes/enlace";
 import { EstadoConexion } from "@/app/componentes/avisos";
+import { EsquemaCaja } from "@/app/componentes/esquema-caja";
+import { esquemaDePlaca } from "@/lib/esquema-caja";
 import { Ayuda, Explicacion, NoDisponible, Seccion, EstadoVacio } from "@/app/componentes/compartidos";
 
 import { textoMotivo } from "@/lib/arranques";
@@ -551,6 +553,9 @@ export function BloqueSalidas({
         </Ayuda>
       }
     >
+      {/* La caja dibujada con lo que lleva montado, en estático: el estado de cada salida va en
+          «Ahora» y en la tabla. */}
+      {datos.salidas.length > 0 && (placa.ficha || vivo.estado) ? <EsquemaCaja esquema={esquemaDePlaca(datos)} /> : null}
       <div className="tabla-placa tabla-fichas" tabIndex={0} role="region" aria-label="Salidas de la placa">
         <table data-salidas>
           <caption>

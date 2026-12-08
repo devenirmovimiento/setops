@@ -1,9 +1,16 @@
-// Secciones del panel de una estación: «Ahora» (el día a día), «Diagnóstico» y las acciones
+// Secciones del panel de una estación: «Ahora» (el día a día: medidas con su última hora, la
+// caja dibujada con sus salidas y, al lado, lo que se puede hacer con ella), «Diagnóstico» y las acciones
 // (pausa, servicio y anotar en el diario de sus cultivos).
 
 import Link from "@/app/componentes/enlace";
+import { CAPACIDADES, bombaBloqueada } from "@/lib/api-estacion/tipos";
+import { diasTranscurridos } from "@/lib/cultivos";
 import { duracion } from "@/lib/duracion";
-import { ventiladorCitaRenovacion } from "@/lib/explicacion";
+import { esquemaDeEstado, type EsquemaCaja as DatosEsquemaCaja } from "@/lib/esquema-caja";
+import { tieneCapacidad } from "@/lib/estaciones";
+import { contextoDe, ventiladorCitaRenovacion } from "@/lib/explicacion";
+import { historicoEnCache } from "@/lib/historico";
+import { enlaceNuevoCultivo } from "@/lib/secciones-cultivo";
 import { rutaPlaca, rutaSeccion } from "@/lib/secciones-estacion";
 import { enlaceCon } from "@/lib/vista";
 import { AlertasActivas } from "../../../componentes/alertas";
@@ -15,27 +22,136 @@ import { AvisosMantenimiento } from "../../../componentes/seccion-mantenimiento"
 import { SeccionPausa } from "../../../componentes/seccion-pausa";
 import { SeccionServicio } from "../../../componentes/seccion-servicio";
 import { Tarjeta } from "../../../componentes/tarjeta";
-import { TarjetaEstado } from "../../../componentes/tarjeta-estado";
+import { EsquemaCaja } from "../../../componentes/esquema-caja";
+import { ListaSalidas, MedidaSustrato, MedidasPrincipales, TarjetaEstado } from "../../../componentes/tarjeta-estado";
 import type { ContextoPanel, Pintores } from "./contexto";
 
 function n(v: number): string {
   return v.toLocaleString("es-ES", { maximumFractionDigits: 1 });
 }
 
+/** Las medidas de «Ahora» llevan la minigráfica de la última hora, minuto a minuto. */
+const HORA_S = 3_600;
+
+/** «08:00» de un minuto del día. */
+function hora(minuto: number): string {
+  return `${String(Math.floor(minuto / 60) % 24).padStart(2, "0")}:${String(minuto % 60).padStart(2, "0")}`;
+}
+
+/**
+ * Lo que se puede hacer con la caja, junto a su esquema: pausarla, el depósito, la luz y el
+ * cultivo en curso. Cada una con su estado en una línea y un enlace a donde se hace. Ninguna
+ * enciende nada: llevan a la pausa, al mantenimiento, a los horarios o al cultivo.
+ */
+export function AccionesCaja({ ctx, esquema }: { ctx: ContextoPanel; esquema: DatosEsquemaCaja }) {
+  const { estacion, vivo, fuera, cultivo, mantenimiento, hasta_s, zona } = ctx;
+  const estado = vivo.estado;
+  const filas: { clave: string; titulo: string; estado: string; enlace: { href: string; texto: string } }[] = [];
+  if (tieneCapacidad(estacion, CAPACIDADES.pausa) || fuera) {
+    const pausa = estado?.pausa;
+    filas.push({
+      clave: "pausa",
+      titulo: "Pausa",
+      estado: fuera ? "Fuera de servicio: no regula nada." : pausa?.activa ? `En pausa: vuelve a regular en unos ${duracion(pausa.restante_s)}.` : "Regulando.",
+      enlace: fuera
+        ? { href: "#servicio", texto: "Ponerla en servicio" }
+        : { href: "#pausa", texto: pausa?.activa ? "Reanudar o alargar la pausa" : "Pausar para abrir la caja" },
+    });
+  }
+  if (esquema.deposito) {
+    const bloqueada = bombaBloqueada(estado);
+    const vencido = mantenimiento.find((m) => m.tipo === "deposito")?.vencido ?? false;
+    const { agua } = esquema.deposito;
+    filas.push({
+      clave: "deposito",
+      titulo: "Depósito",
+      estado: bloqueada
+        ? "La bomba de rellenado está bloqueada."
+        : agua === false
+          ? "Sin agua: los atomizadores no nebulizan."
+          : vencido
+            ? "Toca rellenarlo."
+            : agua === true
+              ? "Con agua."
+              : "Sin aviso de rellenarlo.",
+      enlace: bloqueada
+        ? { href: enlaceCon(rutaSeccion(estacion.id, "funciones"), {}, "funciones"), texto: "Rearmar la bomba" }
+        : { href: enlaceCon(rutaSeccion(estacion.id, "mantenimiento"), {}, "mantenimiento"), texto: "Apuntar que lo has rellenado" },
+    });
+  }
+  const luces = esquema.piezas.filter((p) => p.clase === "luz");
+  if (luces.length > 0) {
+    const encendidas = luces.filter((p) => p.estado === "encendido").length;
+    const tramo = vivo.funciones?.luz;
+    filas.push({
+      clave: "luz",
+      titulo: luces.length > 1 ? "Luces" : "Luz",
+      estado: `${encendidas === 0 ? (luces.length > 1 ? "Apagadas" : "Apagada") : encendidas === luces.length ? (luces.length > 1 ? "Encendidas" : "Encendida") : `${encendidas} de ${luces.length} encendidas`}${tramo ? `; horario de ${hora(tramo.encender_min)} a ${hora(tramo.apagar_min)}` : ""}.`,
+      enlace: { href: enlaceCon(rutaSeccion(estacion.id, "funciones"), {}, "funciones"), texto: "Cambiar su horario" },
+    });
+  }
+  filas.push(
+    cultivo
+      ? {
+          clave: "cultivo",
+          titulo: "Cultivo",
+          estado: `«${cultivo.nombre}», día ${diasTranscurridos(cultivo.inicio, hasta_s, zona)}${ctx.cultivos.length > 1 ? ` (y ${ctx.cultivos.length - 1} más)` : ""}.`,
+          enlace: { href: `/cultivos/${cultivo.id}`, texto: "Ver el cultivo" },
+        }
+      : {
+          clave: "cultivo",
+          titulo: "Cultivo",
+          estado: "Ninguno en curso.",
+          enlace: { href: enlaceNuevoCultivo(estacion.id), texto: "Empezar un cultivo" },
+        },
+  );
+  return (
+    <ul className="acciones-caja lista-limpia pila hueco-2" aria-label="Qué hacer con la caja" data-acciones-caja>
+      {filas.map((f) => (
+        <li key={f.clave} data-accion-caja={f.clave}>
+          <span className="accion-caja-titulo">{f.titulo}</span>
+          <span className="accion-caja-estado">{f.estado}</span>
+          <Link href={f.enlace.href}>{f.enlace.texto}</Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export function SeccionAhora({ ctx }: { ctx: ContextoPanel }) {
-  const { estacion, vivo, conexion, consignas: c, ciclo, zona, fuera } = ctx;
+  const { estacion, vivo, conexion, consignas: c, ciclo, zona, fuera, hasta_s } = ctx;
+  const estado = vivo.estado;
+  const contexto = estado ? contextoDe(estado, c, vivo.funciones) : null;
+  const esquema = estado && contexto ? esquemaDeEstado(estado, contexto) : null;
+  const ultimaHora = estado
+    ? {
+        puntos: historicoEnCache(estacion.id, "24h", hasta_s, zona).filter((p) => p.t >= hasta_s - HORA_S),
+        desde_s: hasta_s - HORA_S,
+        hasta_s,
+        cubo_s: 60,
+        periodo: "última hora",
+      }
+    : undefined;
   return (
     <Seccion id="ahora" titulo="Ahora" tituloSoloLector className="panel" data-estacion={estacion.nombre}>
       <AlertasActivas alertas={ctx.alertasArriba} ahora={ctx.ahora} />
       <Avisos avisos={ctx.avisos} />
       <AvisosMantenimiento estacionId={estacion.id} estado={ctx.mantenimiento} enlace={enlaceCon(rutaSeccion(estacion.id, "mantenimiento"), {}, "mantenimiento")} />
 
-      {vivo.estado ? (
+      {estado && esquema ? (
         <Tarjeta variante={conexion === "desconectada" ? "caducada" : "normal"}>
           {conexion === "desconectada" ? (
             <p className="meta">Último estado conocido, ya no es actual:</p>
           ) : null}
-          <TarjetaEstado estado={vivo.estado} consignas={c} funciones={vivo.funciones} vista="diario" />
+          <MedidasPrincipales estado={estado} consignas={c} historico={ultimaHora} />
+          <MedidaSustrato estado={estado} />
+          {/* La caja dibujada y, a su lado, lo que se puede hacer con ella. Lo que dice el
+              dibujo está en su pie y en la lista de salidas de debajo. */}
+          <div className="ahora-caja" data-ahora-caja>
+            <EsquemaCaja esquema={esquema} />
+            <AccionesCaja ctx={ctx} esquema={esquema} />
+          </div>
+          <ListaSalidas estado={estado} consignas={c} funciones={vivo.funciones} />
         </Tarjeta>
       ) : null}
 

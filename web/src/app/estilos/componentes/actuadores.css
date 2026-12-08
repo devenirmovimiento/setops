@@ -95,3 +95,295 @@
 .estado-actuador-punto[data-estado-salida="pausado"] {
   color: var(--texto-secundario);
 }
+
+/* La caja dibujada (`EsquemaCaja`, esquema-caja.tsx): la estación de frente con sus salidas,
+   sus sensores y el depósito. En vivo, cada pieza se ilumina según su estado (con su forma,
+   ● ○ ‖ ◆, al lado) y se anima lo que se mueve; al pasar por encima o enfocarla, su motivo sale
+   en la franja de abajo. En estático, todas igual. Con «reducir movimiento» no se anima nada
+   (base.css). Todo con los colores de los dos temas: vale en claro y en oscuro. */
+.esquema-caja {
+  margin: 0;
+  max-width: 34rem;
+}
+
+.esquema-caja > svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  font-family: var(--fuente-texto);
+}
+
+.esquema-caja figcaption {
+  margin-top: var(--espacio-1);
+}
+
+.caja-camara {
+  fill: var(--superficie-hundida);
+  stroke: var(--borde-control);
+  stroke-width: 1.5;
+}
+
+.caja-tapa {
+  stroke: var(--texto-secundario);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+.caja-sustrato {
+  fill: color-mix(in srgb, var(--aviso) 18%, var(--superficie-papel));
+  stroke: var(--borde-control);
+}
+
+.caja-tubo {
+  fill: none;
+  stroke: var(--serie-hr);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  opacity: 0.6;
+}
+
+.deposito-vaso {
+  fill: var(--superficie-papel);
+  stroke: var(--borde-control);
+  stroke-width: 1.5;
+}
+
+.deposito-agua {
+  fill: color-mix(in srgb, var(--serie-hr) 28%, transparent);
+}
+
+.caja-deposito[data-deposito="sin-agua"] .deposito-vaso {
+  fill: var(--aviso-fondo);
+  stroke: var(--aviso);
+  stroke-dasharray: 4 3;
+}
+
+/* El tamaño de letra de los rótulos va en el atributo font-size del SVG: unidades del viewBox,
+   que se escala con la figura. */
+.deposito-rotulo,
+.sensor-rotulo,
+.pieza-rotulo {
+  fill: var(--texto-secundario);
+}
+
+.caja-deposito[data-deposito="sin-agua"] .deposito-rotulo {
+  fill: var(--aviso);
+  font-weight: var(--peso-medio);
+}
+
+.deposito-flotador,
+.sensor-chip {
+  fill: var(--superficie-papel);
+  stroke: var(--texto-secundario);
+  stroke-width: 1.5;
+}
+
+.sensor-sonda {
+  stroke: var(--texto-secundario);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.sensor-caja[data-responde="false"] .sensor-chip {
+  fill: var(--peligro-fondo);
+  stroke: var(--peligro);
+}
+
+.sensor-caja[data-responde="false"] .sensor-rotulo {
+  fill: var(--peligro);
+  font-weight: var(--peso-medio);
+}
+
+/* Cada salida: un círculo con el icono de su función, su rótulo y, en vivo, su forma. */
+.pieza-caja {
+  color: var(--texto-secundario);
+  outline: none;
+}
+
+.pieza-fondo {
+  fill: var(--superficie-papel);
+  stroke: var(--borde-control);
+  stroke-width: 1.5;
+  transition: fill var(--mov-rapido) var(--curva), stroke var(--mov-rapido) var(--curva);
+}
+
+.pieza-forma {
+  fill: currentColor;
+}
+
+.pieza-niebla,
+.pieza-haz {
+  display: none;
+  pointer-events: none;
+}
+
+.pieza-giro {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.esquema-caja[data-esquema-caja="vivo"] .pieza-caja {
+  cursor: help;
+}
+
+.pieza-caja[data-estado-salida="encendido"],
+.pieza-caja[data-estado-salida="en prueba"] {
+  color: var(--exito);
+}
+
+.pieza-caja[data-estado-salida="encendido"] .pieza-fondo,
+.pieza-caja[data-estado-salida="en prueba"] .pieza-fondo {
+  fill: var(--exito-fondo);
+  stroke: var(--exito);
+  stroke-width: 2;
+}
+
+.pieza-caja[data-estado-salida="en prueba"] .pieza-fondo {
+  stroke-dasharray: 3 2;
+}
+
+.pieza-caja[data-estado-salida="encendido"] .pieza-rotulo,
+.pieza-caja[data-estado-salida="en prueba"] .pieza-rotulo {
+  fill: var(--exito);
+  font-weight: var(--peso-medio);
+}
+
+.pieza-caja[data-clase="calentador"][data-estado-salida="encendido"] {
+  color: var(--serie-temp);
+}
+
+.pieza-caja[data-clase="calentador"][data-estado-salida="encendido"] .pieza-fondo {
+  fill: color-mix(in srgb, var(--serie-temp) 18%, var(--superficie-papel));
+  stroke: var(--serie-temp);
+}
+
+.pieza-caja[data-tono="alerta"] {
+  color: var(--aviso);
+}
+
+.pieza-caja[data-tono="alerta"] .pieza-fondo {
+  fill: var(--aviso-fondo);
+  stroke: var(--aviso);
+}
+
+.pieza-caja[data-estado-salida="pausado"] .pieza-fondo {
+  stroke-dasharray: 4 3;
+}
+
+/* Lo que se mueve cuando está encendida: la niebla sube, las aspas giran, la luz alumbra. */
+.pieza-caja[data-clase="atomizador"][data-estado-salida="encendido"] .pieza-niebla,
+.pieza-caja[data-clase="atomizador"][data-estado-salida="en prueba"] .pieza-niebla {
+  display: inline;
+  fill: color-mix(in srgb, var(--serie-hr) 45%, transparent);
+  animation: niebla var(--mov-pulso) var(--curva) infinite;
+}
+
+.pieza-caja[data-clase="luz"][data-estado-salida="encendido"] .pieza-haz,
+.pieza-caja[data-clase="luz"][data-estado-salida="en prueba"] .pieza-haz {
+  display: inline;
+  fill: color-mix(in srgb, var(--aviso) 22%, transparent);
+}
+
+.pieza-caja[data-clase="luz"][data-estado-salida="encendido"],
+.pieza-caja[data-clase="luz"][data-estado-salida="en prueba"] {
+  color: var(--aviso);
+}
+
+.pieza-caja:is([data-clase="ventilador"], [data-clase="recirculacion"]):is([data-estado-salida="encendido"], [data-estado-salida="en prueba"]) .pieza-giro {
+  animation: girar var(--mov-pulso) var(--curva) infinite;
+}
+
+@keyframes niebla {
+  from {
+    opacity: 0.2;
+    transform: translateY(4px);
+  }
+  50% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes girar {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* El motivo de la pieza enfocada o bajo el puntero, en la franja de abajo; sin ninguna, la pista. */
+.pieza-motivo,
+.esquema-caja-pista {
+  pointer-events: none;
+}
+
+.pieza-motivo {
+  fill: var(--texto);
+  font-weight: var(--peso-medio);
+  opacity: 0;
+}
+
+.esquema-caja-pista {
+  fill: var(--texto-secundario);
+}
+
+.pieza-caja:is(:hover, :focus) .pieza-motivo {
+  opacity: 1;
+}
+
+.esquema-caja:has(.pieza-caja:is(:hover, :focus)) .esquema-caja-pista {
+  opacity: 0;
+}
+
+.pieza-caja:focus-visible .pieza-fondo {
+  stroke: var(--acento);
+  stroke-width: 3;
+}
+
+/* «Ahora»: el esquema y, a su lado, lo que se puede hacer con la caja; en estrecho, debajo. */
+.ahora-caja {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(12rem, 2fr);
+  gap: var(--espacio-4);
+  align-items: start;
+}
+
+.acciones-caja {
+  font-size: var(--letra-pequena);
+}
+
+.acciones-caja > li {
+  display: grid;
+  gap: var(--espacio-1);
+  padding: var(--espacio-2) var(--espacio-3);
+  border-radius: var(--radio-pequeno);
+  background: var(--superficie-papel);
+  box-shadow: var(--sombra-anillo);
+}
+
+.acciones-caja .accion-caja-titulo {
+  font-weight: var(--peso-medio);
+}
+
+.acciones-caja .accion-caja-estado {
+  color: var(--texto-secundario);
+}
+
+@container contenido (width <= 40rem) {
+  .ahora-caja {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* En estrecho el dibujo se encoge: los rótulos crecen en unidades del viewBox (un valor de
+     CSS pisa el atributo font-size) para seguir leyéndose. */
+  .deposito-rotulo,
+  .sensor-rotulo,
+  .pieza-rotulo,
+  .pieza-motivo,
+  .esquema-caja-pista {
+    font-size: var(--letra-minima);
+  }
+}

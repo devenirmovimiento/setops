@@ -13,7 +13,7 @@ import { contextoDe, type ContextoExplicacion } from "@/lib/explicacion";
 import type { PuntoHistorico } from "@/lib/historico";
 import type { Magnitud } from "@/lib/portada";
 import type { Vista } from "@/lib/vista";
-import { Minigrafica } from "./minigrafica";
+import { Minigrafica, textoMinigrafica } from "./minigrafica";
 import { AyudaTermino } from "./ayuda-termino";
 import { Aviso } from "./aviso";
 import { EstadoActuador } from "./estado-actuador";
@@ -46,7 +46,29 @@ const MEDIDAS = [
   tono: "hr" | "co2" | "temp";
 }[];
 
-type Historico24h = { puntos: PuntoHistorico[]; desde_s: number; hasta_s: number };
+/**
+ * La serie de las minigráficas: por defecto las últimas 24 h; con `cubo_s` y `periodo`, otra
+ * (en «Ahora» de la estación, la última hora, minuto a minuto).
+ */
+type Historico24h = { puntos: PuntoHistorico[]; desde_s: number; hasta_s: number; cubo_s?: number; periodo?: string };
+
+function MinigraficaMedida({ historico, medida: m }: { historico: Historico24h; medida: (typeof MEDIDAS)[number] }) {
+  const serie = historico.puntos.map((p) => ({ t: p.t, v: p[m.campo] }));
+  const texto = historico.periodo ? textoMinigrafica(serie, m.unidad, m.decimalesMini, historico.periodo) : null;
+  return (
+    <Minigrafica
+      serie={serie}
+      desde_s={historico.desde_s}
+      hasta_s={historico.hasta_s}
+      unidad={m.unidad}
+      decimales={m.decimalesMini}
+      minimoRango={m.minimoRango}
+      tono={m.tono}
+      {...(historico.cubo_s ? { cubo_s: historico.cubo_s } : {})}
+      {...(texto ? { texto } : {})}
+    />
+  );
+}
 
 /**
  * Las tres medidas principales, cada una una `Medida`. Con `consignas`, su estado frente a
@@ -81,19 +103,7 @@ export function MedidasPrincipales({
           tamano={tamano}
           vivo
           nota={fuera ? "fuera de servicio" : undefined}
-          minigrafica={
-            historico ? (
-              <Minigrafica
-                serie={historico.puntos.map((p) => ({ t: p.t, v: p[m.campo] }))}
-                desde_s={historico.desde_s}
-                hasta_s={historico.hasta_s}
-                unidad={m.unidad}
-                decimales={m.decimalesMini}
-                minimoRango={m.minimoRango}
-                tono={m.tono}
-              />
-            ) : undefined
-          }
+          minigrafica={historico ? <MinigraficaMedida historico={historico} medida={m} /> : undefined}
         />
       ))}
     </GrupoMedidas>
