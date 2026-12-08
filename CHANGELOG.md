@@ -9,6 +9,12 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+- 0.21.1 (firmware). **El reinicio tras una actualización por WiFi espera lo que dice.** El
+  firmware decía `reinicio_s: 2` tras un `POST /api/ota` pero se reiniciaba a los 1,5 s; ahora
+  espera los 2 s que dice (`OTA_REINICIO_MS`).
+
+## Web 0.5.0 — 2026-12-08
+
 - **La imagen de la web vuelve a compilar.** `scripts/capturas-direcciones.ts` importa de
   `tests/`, que no entra en la imagen, y `next build` fallaba en la comprobación de tipos: los
   dos últimos despliegues de atlas se cayeron así. El script queda fuera de la imagen y un test
@@ -48,11 +54,9 @@ publica: «Publicar una versión» en [README.md](README.md).
   de datos) que es lo único que usan las hojas, y la cascada ordenada en capas (`@layer`
   variables, base, componentes, páginas y móvil). Se ven en «Fundamentos» del catálogo. Las
   páginas no cambian.
-- 0.21.1 (firmware) y web. **Pequeñas incoherencias de las dos API.** El firmware decía
-  `reinicio_s: 2` tras un `POST /api/ota` pero se reiniciaba a los 1,5 s; ahora espera los
-  2 s que dice (`OTA_REINICIO_MS`). En la web, las rutas de `/api/v1` responden `405` a
-  `OPTIONS` (Next daba `204`), el `401` con que el proxy corta esas rutas es el mismo que el de
-  las rutas (con `WWW-Authenticate` y, en el calendario, el mensaje de lo que falta), y
+- **Pequeñas incoherencias de la API.** Las rutas de `/api/v1` responden `405` a `OPTIONS`
+  (Next daba `204`), el `401` con que el proxy corta esas rutas es el mismo que el de las rutas
+  (con `WWW-Authenticate` y, en el calendario, el mensaje de lo que falta), y
   `/graficas/exportar.csv` comprueba la sesión por su cuenta, como las demás exportaciones.
 - **Regresión visual por capturas.** `npm run test:visual` (en `web/`) captura cada sección
   del catálogo de componentes en claro y oscuro a 1440 y 390 px, y nueve pantallas de la demo
