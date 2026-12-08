@@ -2670,7 +2670,8 @@ histórico. No cambia el control ni las alertas.
   frase («Actividad en aumento», «estable» o «a la baja»: la mediana de los 3 últimos días
   frente a la de los 4 anteriores, con al menos 2 días con dato a cada lado; hay tendencia
   si cambia más del 15 % y de 0,2 ppm/min) y una minigráfica de los últimos 7 días en tramos
-  de 6 h. Y como magnitud del explorador (`/graficas?m=micelio`).
+  de 6 h. Y como magnitud del explorador (`/graficas?m=micelio`). La base de `npm run sembrar` y el
+  modo demo ya traen esa serie: el simulador sube el CO₂ lo bastante despacio para que haya tramos.
 - **Lo que es y lo que no.** La pantalla lo explica junto a cada gráfica: depende del volumen
   y de lo estanca que sea la caja, de la temperatura y de cuánto sustrato hay; sirve para
   comparar un cultivo consigo mismo en el tiempo, no como medida absoluta ni para comparar
@@ -3239,7 +3240,7 @@ es la misma:
 | --- | --- |
 | `--ambiente ciclo` | El aire de fuera sigue un ciclo diario: 15 °C y 65 % a las 3:00, 22 °C y 45 % a las 15:00. La hora es la del reloj de la simulación, que empieza a medianoche y no depende de la hora real |
 | `--fisica realista` | El aire guarda humedad absoluta (gramos de agua), no un porcentaje: calentar baja la humedad relativa, ventilar acerca temperatura, humedad y CO₂ a los de fuera y lo que no cabe condensa (99,5 % como mucho). El depósito tiene 2000 ml si no se dice otro volumen |
-| `--micelio bajo\|medio\|alto` | CO₂ que produce el micelio: 0,4, 1,2 (por defecto, lo de siempre) o 3 ppm por segundo |
+| `--micelio bajo\|medio\|alto` | CO₂ que produce el micelio: 0,1, 0,22 (por defecto) o 0,5 ppm por segundo, es decir, unos 6, 13 o 30 ppm por minuto, lo que sube una caja de unos 60 l. Así la caja pasa varios minutos cerrada entre ventilaciones y salen tramos útiles para la actividad del micelio |
 | `--deposito-ml ML` | Agua del depósito. Cada atomizador encendido gasta unos 250 ml por hora; al acabarse es como `--sin-agua`, y `r agua` en la terminal lo rellena. Sin esta opción el depósito no se acaba (salvo con `--fisica realista` y con el escenario `deposito-que-se-vacia`) |
 | `--velocidad N` | N segundos simulados por cada segundo real (de 1 a 3600): con `--velocidad 30`, una salvaguarda de 30 minutos se ve en uno. Corren igual de deprisa el `uptime_s` y los tiempos de los actuadores; la web sigue fechando sus lecturas con la hora real, y los segundos sin responder tras una OTA son reales |
 | `--semilla N` | Semilla del ruido de las medidas: con la misma, dos ejecuciones dan la misma serie (la estación número *k* usa N + *k* − 1). Sin ella, el ruido cambia cada vez |

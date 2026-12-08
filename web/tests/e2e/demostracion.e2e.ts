@@ -100,6 +100,15 @@ describe("web con una base sembrada", () => {
     expect(await html(rutaPaginaCultivo(siembra.cultivos.enCurso, "ajustes"))).toContain("<h2>Cerrar el cultivo</h2>");
   });
 
+  it("«Rendimiento y clima» del cultivo en curso enseña la gráfica de la actividad del micelio, no su estado vacío", async () => {
+    const rendimiento = await html(rutaPaginaCultivo(siembra.cultivos.enCurso, "rendimiento"));
+    const seccion = /<section id="micelio"[^>]*>([\s\S]*?)<\/section>/.exec(rendimiento)?.[1] ?? "";
+    expect(seccion).toMatch(/<h2>Actividad del micelio/);
+    expect(seccion).toContain("<figure");
+    expect(seccion).toContain("data-micelio-resumen");
+    expect(seccion).not.toContain("data-micelio-vacio");
+  });
+
   for (const [rango, etiqueta] of [
     ["90d", "90 días"],
     ["1a", "1 año"],

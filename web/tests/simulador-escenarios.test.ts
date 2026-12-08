@@ -467,7 +467,7 @@ describe("escenarios", () => {
       expect(abierta_s).toBe(180);
       // Con la puerta abierta ni los atomizadores sostienen la humedad, y el CO₂ es el de la calle.
       expect(e.humedad_pct).toBeLessThan(c.humedad.objetivo_pct - c.humedad.banda_pct - 10);
-      expect(e.co2_ppm).toBeLessThan(antes.co2 - 150);
+      expect(e.co2_ppm).toBeLessThan(antes.co2 - 100);
       expect(e.co2_ppm).toBeLessThan(500);
       expect(e.temperatura_c).toBeLessThan(antes.temperatura);
 
