@@ -229,9 +229,9 @@ export default async function Graficas({ searchParams }: { searchParams: Promise
           </div>
         </Seccion>
       ) : datos.estaciones.length > 0 ? (
-        <section>
+        <Seccion id="graficas" titulo="Gráficas" tituloSoloLector>
           <Vacio>No hay nada que enseñar con lo elegido.</Vacio>
-        </section>
+        </Seccion>
       ) : null}
     </>
   );

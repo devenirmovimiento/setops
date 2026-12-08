@@ -814,7 +814,7 @@ describe("enlaces al explorador desde otras páginas", () => {
   const fuente = async (ruta: string) => (await import("node:fs")).readFileSync(new URL(`../src/app/${ruta}`, import.meta.url), "utf8");
 
   it("el histórico de una estación enlaza con su caja y su rango, y el cultivo con su tramo", async () => {
-    expect(await fuente("estaciones/[id]/panel.tsx")).toContain("enlaceAGraficas({ estaciones: [estacion.id], rango })");
-    expect(await fuente("cultivos/[id]/cultivo.tsx")).toContain("enlaceAGraficas({ cultivo: cultivo.id })");
+    expect(await fuente("estaciones/[id]/secciones/historico.tsx")).toContain("enlaceAGraficas({ estaciones: [estacion.id], rango })");
+    expect(await fuente("cultivos/[id]/secciones/rendimiento.tsx")).toContain("enlaceAGraficas({ cultivo: cultivo.id })");
   });
 });

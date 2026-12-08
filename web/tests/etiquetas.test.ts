@@ -243,7 +243,7 @@ describe("páginas de etiquetas", () => {
     const { readFileSync } = await import("node:fs");
     const fuente = (ruta: string) => readFileSync(new URL(`../src/app/${ruta}`, import.meta.url), "utf8");
     expect(fuente("cultivos/page.tsx")).toContain('href="/cultivos/etiquetas"');
-    expect(fuente("cultivos/[id]/cultivo.tsx")).toContain("href={`/cultivos/${cultivo.id}/etiqueta`}");
+    expect(fuente("cultivos/[id]/secciones/resumen.tsx")).toContain("href={`/cultivos/${cultivo.id}/etiqueta`}");
     expect(fuente("estaciones/[id]/panel.tsx")).toContain("href={`/estaciones/${estacion.id}/etiqueta`}");
     expect(fuente("sistema/page.tsx")).toContain('<Seccion id="etiquetas" data-seccion-sistema="etiquetas"');
   });

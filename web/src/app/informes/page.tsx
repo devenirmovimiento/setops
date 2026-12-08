@@ -201,11 +201,11 @@ export default async function Informes({ searchParams }: { searchParams: Promise
       </Seccion>
 
       {futura ? (
-        <section>
+        <Seccion id="estaciones" titulo="Informes de cada estación" tituloSoloLector>
           <NoDisponible>Esa semana todavía no ha empezado.</NoDisponible>
-        </section>
+        </Seccion>
       ) : informes.length === 0 ? (
-        <section>
+        <Seccion id="estaciones" titulo="Informes de cada estación" tituloSoloLector>
           <Vacio
             para="El informe de cada semana resume, por caja, el clima frente a sus consignas, las alertas y lo anotado."
             accion={
@@ -216,7 +216,7 @@ export default async function Informes({ searchParams }: { searchParams: Promise
           >
             Todavía no hay estaciones.
           </Vacio>
-        </section>
+        </Seccion>
       ) : (
         informes.map((i) => <Informe key={i.estacion.id} informe={i} fechaHora={fechaHora} />)
       )}

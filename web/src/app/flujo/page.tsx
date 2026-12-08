@@ -13,6 +13,7 @@ import { AyudaTermino } from "@/app/componentes/ayuda-termino";
 import { cargarVista } from "@/lib/vista-activa";
 import { BotonEnlace } from "@/app/componentes/boton";
 import { Plegable } from "@/app/componentes/plegable";
+import { Bloque, claveBloque } from "@/app/componentes/bloque";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Flujo de fases" };
@@ -70,9 +71,14 @@ export default async function Flujo() {
       ) : null}
 
       {conCultivos.map((c) => (
-        <section key={c.receta.id} className="carril-flujo" data-carril={c.receta.nombre}>
-          <h2>{c.receta.nombre}</h2>
-          {c.receta.descripcion ? <p className="ayuda-seccion" data-ayuda-seccion>{c.receta.descripcion}</p> : null}
+        <Bloque
+          key={c.receta.id}
+          clave={claveBloque("carril", c.receta.id)}
+          titulo={c.receta.nombre}
+          ayuda={c.receta.descripcion ? <p className="ayuda-seccion" data-ayuda-seccion>{c.receta.descripcion}</p> : null}
+          className="carril-flujo"
+          data-carril={c.receta.nombre}
+        >
           {c.sinFase.length > 0 ? (
             <div className="sin-fase" data-sin-fase>
               <p className="meta">Todavía en ninguna fase de la receta (arrástralos a la que toque):</p>
@@ -84,31 +90,36 @@ export default async function Flujo() {
             </div>
           ) : null}
           <FlujoReceta recetaId={c.receta.id} nombre={c.receta.nombre} nodos={c.nodos} transiciones={c.receta.transiciones} arrastrable />
-        </section>
+        </Bloque>
       ))}
 
       {sinReceta.length > 0 ? (
-        <section className="carril-flujo" data-carril-sin-receta>
-          <h2>Sin receta</h2>
-          <p className="ayuda-seccion" data-ayuda-seccion>
-            Estos cultivos no siguen ninguna receta: sus fases se anotan a mano. Arrastra uno a una fase de una receta
-            (abajo, en «Otras recetas», están todas) para que la siga desde ahí.
-          </p>
+        <Bloque
+          clave="carril-sin-receta"
+          titulo="Sin receta"
+          ayuda={
+            <p className="ayuda-seccion" data-ayuda-seccion>
+              Estos cultivos no siguen ninguna receta: sus fases se anotan a mano. Arrastra uno a una fase de una receta
+              (abajo, en «Otras recetas», están todas) para que la siga desde ahí.
+            </p>
+          }
+          className="carril-flujo"
+          data-carril-sin-receta
+        >
           <ul className="cultivos-flujo">
             {sinReceta.map((cultivo) => (
               <TarjetaCultivoFlujo key={cultivo.id} cultivo={cultivo} recetaId={null} indice={null} arrastrable />
             ))}
           </ul>
-        </section>
+        </Bloque>
       ) : null}
 
       {sinCultivos.length > 0 ? (
         <Plegable className="otras-recetas" data-otras-recetas abierto={!hayCultivos || conCultivos.length === 0} resumen={`Otras recetas (${sinCultivos.length})`}>
           {sinCultivos.map((c) => (
-            <section key={c.receta.id} className="carril-flujo" data-carril={c.receta.nombre}>
-              <h3>{c.receta.nombre}</h3>
+            <Bloque key={c.receta.id} clave={claveBloque("carril", c.receta.id)} titulo={c.receta.nombre} nivel={3} className="carril-flujo" data-carril={c.receta.nombre}>
               <FlujoReceta recetaId={c.receta.id} nombre={c.receta.nombre} nodos={c.nodos} transiciones={c.receta.transiciones} arrastrable />
-            </section>
+            </Bloque>
           ))}
           <p className="meta">
             Las recetas se crean y se editan en <Link href="/recetas">Recetas</Link>.

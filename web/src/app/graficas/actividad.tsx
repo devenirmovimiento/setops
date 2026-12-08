@@ -17,9 +17,9 @@ export function SeccionActividad({ datos, zona }: { datos: DatosActividadExplora
   const { estado, visible, cultivo, consumoCultivo } = datos;
   if (datos.cajas.length === 0) {
     return (
-      <section>
+      <Seccion id="graficas" titulo="Gráficas" tituloSoloLector>
         <Vacio>No hay nada que enseñar con lo elegido.</Vacio>
-      </section>
+      </Seccion>
     );
   }
   return (

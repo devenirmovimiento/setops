@@ -1,0 +1,254 @@
+// Secciones de «Resumen» de un cultivo: sus datos (con el linaje y lo que costó), sus tareas
+// y su caja. «Cómo va» está en como-va.tsx.
+
+import Link from "@/app/componentes/enlace";
+import { AyudaTermino } from "@/app/componentes/ayuda-termino";
+import { BotonEnlace } from "@/app/componentes/boton";
+import { consumoDeCultivo, leerPrecioKwh } from "@/lib/actividad-datos";
+import { enlaceComparar } from "@/lib/comparar";
+import { MOTIVOS_CIERRE_CORTOS, diasTranscurridos, gramos } from "@/lib/cultivos";
+import { ascendencia, avisoHermanos, descendencia, hermanos } from "@/lib/genealogia";
+import { costeDeCultivo, textoCantidad, textoCoste as textoCosteInsumos } from "@/lib/inventario";
+import { enlaceNuevoCultivo, rutaInformeCultivo, rutaPaginaCultivo } from "@/lib/secciones-cultivo";
+import { tareasPendientes } from "@/lib/tareas";
+import { Seccion } from "../../../componentes/compartidos";
+import { ArbolGenealogia, AvisoContaminacionHermanos } from "../../../componentes/genealogia";
+import { dias, porcentaje } from "../../../componentes/lista-cultivos";
+import { EnlacePanel } from "../../../componentes/panel-derecho";
+import { BloqueTareas } from "../../../componentes/tareas";
+import type { ContextoCultivo, PintoresCultivo } from "./contexto";
+
+export function SeccionResumen({ ctx }: { ctx: ContextoCultivo }) {
+  const { cultivo, linea, enCurso, fecha, fechaHora, zona, ahora_s } = ctx;
+  const eficiencia = porcentaje(cultivo.eficiencia_pct);
+  // Lo que gastó del inventario y lo que costó; con el precio del kWh puesto, más la energía
+  // estimada que le toca (src/lib/actividad-datos.ts).
+  const gastoInsumos = costeDeCultivo(cultivo.id);
+  const costeEnergia =
+    gastoInsumos.coste != null && leerPrecioKwh() !== null ? consumoDeCultivo(cultivo.id, { zona, ahora_s }).coste : null;
+  // Trazabilidad (src/lib/genealogia.ts): de dónde viene, qué ha salido de él, sus hermanos
+  // y, si se ha contaminado, los hermanos en curso que conviene revisar.
+  const linaje = { asc: ascendencia(cultivo.id)!, desc: descendencia(cultivo.id), hermanos: hermanos(cultivo.id) };
+  const contaminacion = avisoHermanos(cultivo.id);
+  return (
+    <Seccion id="resumen" className="panel" data-cultivo={cultivo.nombre} titulo="Resumen" tituloSoloLector>
+      {contaminacion ? <AvisoContaminacionHermanos cultivoId={cultivo.id} aviso={contaminacion} fecha={fecha} /> : null}
+      {enCurso ? null : (
+        // Cerrado, su resumen es el informe de cierre: lo primero que se ofrece.
+        <p className="enlace-informe" data-enlace-informe>
+          <BotonEnlace href={rutaInformeCultivo(cultivo.id)}>Ver el informe de cierre</BotonEnlace>{" "}
+          <span className="meta">
+            {cultivo.cierre_motivo ? `Cerrado: ${MOTIVOS_CIERRE_CORTOS[cultivo.cierre_motivo]}. ` : ""}Ficha, cosechas, clima
+            por fase, fotos y la valoración, en una página para imprimir o guardar como PDF.
+          </span>
+        </p>
+      )}
+      <p className="meta">
+        En <Link href={`/estaciones/${cultivo.estacion_id}`}>{cultivo.estacion_nombre}</Link>
+        {cultivo.especie ? ` · ${cultivo.especie}` : ""}
+        {cultivo.sustrato ? ` · ${cultivo.sustrato}` : ""}
+        {cultivo.sustrato_g !== null ? ` (${gramos(cultivo.sustrato_g)})` : ""}
+        {cultivo.receta ? ` · receta «${cultivo.receta}»` : ""}
+      </p>
+      {linea ? (
+        <p className="linea-de-tiempo" data-linea-de-tiempo>
+          {linea.actual ? (
+            <>
+              <strong>{linea.actual.nombre}</strong>, día {linea.actual.dia}
+              {linea.actual.de !== null ? ` de ${linea.actual.de}` : ""}
+              {linea.actual.estado === "pendiente"
+                ? " (sus consignas aún no se han aplicado)"
+                : linea.actual.estado === "fallida"
+                  ? " (sus consignas no se pudieron aplicar)"
+                  : ""}
+              .
+            </>
+          ) : null}
+          {linea.siguiente ? (
+            <>
+              {" "}
+              Siguiente: <strong>{linea.siguiente.nombre}</strong>, el{" "}
+              <time dateTime={new Date(linea.siguiente.cuando * 1000).toISOString()}>
+                {fechaHora.format(new Date(linea.siguiente.cuando * 1000))}
+              </time>
+              .
+            </>
+          ) : (
+            " Es la última fase de la receta."
+          )}
+        </p>
+      ) : null}
+      <dl className="datos-cultivo">
+        <div>
+          <dt>{enCurso ? "Día" : "Duración"}</dt>
+          <dd>
+            {enCurso
+              ? `${diasTranscurridos(cultivo.inicio, ahora_s, zona)}, desde el ${fecha.format(new Date(cultivo.inicio * 1000))}`
+              : `${dias(diasTranscurridos(cultivo.inicio, cultivo.fin!, zona))}, del ${fecha.format(
+                  new Date(cultivo.inicio * 1000),
+                )} al ${fecha.format(new Date(cultivo.fin! * 1000))}`}
+          </dd>
+        </div>
+        <div>
+          <dt>Cosechado</dt>
+          <dd>
+            {gramos(cultivo.cosechado_g)} en {cultivo.cosechas} {cultivo.cosechas === 1 ? "cosecha" : "cosechas"}
+          </dd>
+        </div>
+        <div>
+          <dt>
+            Eficiencia biológica
+            <AyudaTermino clave="eficiencia-biologica" />
+          </dt>
+          <dd>{eficiencia ?? "sin peso del sustrato"}</dd>
+        </div>
+        {gastoInsumos.lineas.length > 0 ? (
+          <div data-coste-insumos={gastoInsumos.coste ?? ""}>
+            <dt>Insumos</dt>
+            <dd>
+              {gastoInsumos.lineas.map((l) => `${textoCantidad(l.cantidad, l.unidad)} de ${l.nombre}`).join(", ")}
+              {gastoInsumos.coste !== null ? (
+                <span className="meta">
+                  {" "}
+                  · coste {textoCosteInsumos(gastoInsumos.coste)}
+                  {gastoInsumos.incompleto ? " (alguno sin precio)" : ""}
+                  {costeEnergia !== null
+                    ? ` + ${textoCosteInsumos(costeEnergia)} de energía estimada = ${textoCosteInsumos(gastoInsumos.coste + costeEnergia)}`
+                    : ""}
+                </span>
+              ) : null}
+              <span className="meta">
+                {" · "}
+                <Link href="/inventario">ver el inventario</Link>
+              </span>
+            </dd>
+          </div>
+        ) : null}
+      </dl>
+      {cultivo.notas ? <p className="notas-cultivo">{cultivo.notas}</p> : null}
+      <div className="linaje-cultivo" data-linaje>
+        <h3>Origen y linaje</h3>
+        <ArbolGenealogia
+          cultivo={{ id: cultivo.id, nombre: cultivo.nombre, relacion: cultivo.origen_cultivo_id === null ? null : cultivo.origen_relacion }}
+          ascendencia={linaje.asc}
+          descendencia={linaje.desc}
+          hermanos={linaje.hermanos}
+          fecha={fecha}
+        />
+        <p className="fila hueco-2">
+          <BotonEnlace href={`/cultivos/${cultivo.id}/etiqueta`} variante="secundario" tamano="pequeno" data-enlace-etiqueta>
+            Etiqueta con QR
+          </BotonEnlace>
+          <BotonEnlace
+            href={enlaceNuevoCultivo(undefined, cultivo.id)}
+            variante="secundario"
+            tamano="pequeno"
+            data-enlace-derivar
+          >
+            Empezar uno que salga de este
+          </BotonEnlace>
+          {linaje.hermanos.length > 0 ? (
+            <BotonEnlace
+              href={enlaceComparar([cultivo.id, ...linaje.hermanos.slice(0, 3).map((h) => h.id)])}
+              variante="secundario"
+              tamano="pequeno"
+              data-comparar-hermanos
+            >
+              Comparar con sus hermanos
+            </BotonEnlace>
+          ) : null}
+        </p>
+      </div>
+    </Seccion>
+  );
+}
+
+export function SeccionTareasCultivo({ ctx }: { ctx: ContextoCultivo }) {
+  return (
+    <Seccion id="tareas" titulo="Tareas">
+      <BloqueTareas
+        tareas={tareasPendientes({ cultivoId: ctx.cultivo.id })}
+        ahora_s={ctx.ahora_s}
+        zona={ctx.zona}
+        tipo="cultivo"
+        cultivoId={ctx.cultivo.id}
+        vacio="No hay tareas pendientes para este cultivo."
+      />
+    </Seccion>
+  );
+}
+
+export function SeccionCaja({ ctx }: { ctx: ContextoCultivo }) {
+  const { cultivo, enCurso, companeros, queManda, estancias, fechaHora, ruta, parametros } = ctx;
+  return (
+    <Seccion id="caja" data-caja={cultivo.estacion_nombre} titulo="Caja">
+      {enCurso ? (
+        <p className="fila hueco-2">
+          <EnlacePanel ruta={ruta} parametros={parametros} panel="consignas">
+            Consignas de la caja
+          </EnlacePanel>
+          <BotonEnlace href={`/estaciones/${cultivo.estacion_id}`} variante="secundario" tamano="pequeno">
+            Ver la caja
+          </BotonEnlace>
+        </p>
+      ) : null}
+      {enCurso ? (
+        <p data-en-caja>
+          Está en <Link href={`/estaciones/${cultivo.estacion_id}`}>{cultivo.estacion_nombre}</Link>
+          {companeros.length === 0 ? (
+            ", sin compartirla: manda en sus consignas."
+          ) : (
+            <>
+              , que comparte con{" "}
+              {companeros.map((c, i) => (
+                <span key={c.id}>
+                  {i > 0 ? (i === companeros.length - 1 ? " y " : ", ") : ""}
+                  <Link href={`/cultivos/${c.id}`}>{c.nombre}</Link>
+                </span>
+              ))}
+              .{" "}
+              {cultivo.manda === 1 ? (
+                <strong data-manda="si">Este cultivo manda en las consignas de la caja.</strong>
+              ) : (
+                <span data-manda="no">
+                  En las consignas manda «{queManda?.nombre ?? "otro cultivo"}»: los cambios de fase de este solo se
+                  anotan en su diario.
+                </span>
+              )}
+              <AyudaTermino clave="manda" />
+            </>
+          )}
+        </p>
+      ) : null}
+      {estancias.length > 1 ? (
+        <>
+          <h3>Cajas por las que ha pasado</h3>
+          <ol className="estancias" data-estancias>
+            {estancias.map((e) => (
+              <li key={e.id}>
+                <Link href={`/estaciones/${e.estacion_id}`}>{e.estacion_nombre}</Link>: del{" "}
+                {fechaHora.format(new Date(e.desde * 1000))}{" "}
+                {e.hasta === null ? "hasta hoy" : `al ${fechaHora.format(new Date(e.hasta * 1000))}`}
+              </li>
+            ))}
+          </ol>
+          <p className="meta">
+            El clima y la comparación de este cultivo salen de las lecturas de cada caja mientras estuvo en ella.
+          </p>
+        </>
+      ) : null}
+      {enCurso ? (
+        <p className="meta">
+          Para mandar en las consignas o trasladarlo a otra caja:{" "}
+          <Link href={`${rutaPaginaCultivo(cultivo.id, "ajustes")}#traslado`}>Ajustes</Link>.
+        </p>
+      ) : null}
+    </Seccion>
+  );
+}
+
+export const PINTORES_RESUMEN: PintoresCultivo<"resumen" | "tareas" | "caja"> = {
+  resumen: (ctx) => <SeccionResumen ctx={ctx} />,
+  tareas: (ctx) => <SeccionTareasCultivo ctx={ctx} />,
+  caja: (ctx) => <SeccionCaja ctx={ctx} />,
+};

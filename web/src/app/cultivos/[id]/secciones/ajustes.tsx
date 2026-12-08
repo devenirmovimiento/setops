@@ -1,0 +1,127 @@
+// «Ajustes» de un cultivo: mandar en la caja o trasladarlo, cerrarlo, editar sus datos y
+// borrarlo.
+
+import Link from "@/app/componentes/enlace";
+import { Plegable } from "@/app/componentes/plegable";
+import { cultivosEnCurso, fechaFormulario, fechaHoraFormulario, gramos } from "@/lib/cultivos";
+import { listarEstaciones } from "@/lib/estaciones";
+import { opcionesOrigen } from "@/lib/genealogia";
+import { valoresOrigen } from "@/lib/origen-formulario";
+import { borrar } from "../../acciones";
+import { BotonConfirmar } from "../../../componentes/boton-confirmar";
+import { Seccion, Vacio } from "../../../componentes/compartidos";
+import { BotonMandar, FormularioCierre, FormularioCultivo, FormularioTraslado } from "../../../componentes/formularios-cultivo";
+import type { ContextoCultivo, PintoresCultivo } from "./contexto";
+
+export function SeccionTraslado({ ctx }: { ctx: ContextoCultivo }) {
+  const { cultivo, companeros, queManda, enCurso, ahora_s, zona } = ctx;
+  const destinos = enCurso
+    ? listarEstaciones()
+        .filter((e) => e.id !== cultivo.estacion_id)
+        .map((e) => {
+          const ocupadas = cultivosEnCurso(e.id).length;
+          return { id: e.id, nombre: e.nombre, llena: ocupadas >= e.plazas ? "sin plazas libres" : null };
+        })
+    : [];
+  return (
+    <Seccion id="traslado" titulo="Caja y traslado">
+      {companeros.length > 0 && cultivo.manda !== 1 ? <BotonMandar id={cultivo.id} /> : null}
+      <p className="meta">
+        En <Link href={`/estaciones/${cultivo.estacion_id}`}>{cultivo.estacion_nombre}</Link>
+        {companeros.length === 0
+          ? ", sin compartirla."
+          : cultivo.manda === 1
+            ? ": manda en sus consignas."
+            : `: en sus consignas manda «${queManda?.nombre ?? "otro cultivo"}».`}
+      </p>
+      <h3>Trasladar a otra caja</h3>
+      {destinos.length === 0 ? (
+        <Vacio>No hay otra caja dada de alta a la que trasladarlo.</Vacio>
+      ) : (
+        <>
+          <p className="ayuda-seccion" data-ayuda-seccion>
+            Por ejemplo, si esta caja se avería. El cultivo conserva su diario, sus cosechas y el clima que tuvo
+            aquí; desde el traslado, su clima es el de la caja nueva.
+          </p>
+          <FormularioTraslado id={cultivo.id} destinos={destinos} ahora={fechaHoraFormulario(ahora_s, zona)} />
+        </>
+      )}
+    </Seccion>
+  );
+}
+
+export function SeccionCerrar({ ctx }: { ctx: ContextoCultivo }) {
+  return (
+    <Seccion
+      id="cerrar"
+      titulo="Cerrar el cultivo"
+      ayuda={
+        <p className="ayuda-seccion" data-ayuda-seccion>
+          Al cerrarlo, deja libre su plaza en la estación y lleva a su informe de cierre, con el motivo y la valoración
+          que escribas aquí. El diario se conserva y se puede seguir anotando.
+        </p>
+      }
+    >
+      <FormularioCierre id={ctx.cultivo.id} hoy={fechaFormulario(ctx.ahora_s, ctx.zona)} />
+    </Seccion>
+  );
+}
+
+export function SeccionEditar({ ctx }: { ctx: ContextoCultivo }) {
+  const { cultivo, zona } = ctx;
+  return (
+    <Seccion id="editar" titulo="Editar los datos del cultivo" tituloSoloLector>
+      <Plegable resumen="Editar los datos del cultivo">
+        <FormularioCultivo
+          valores={{
+            id: cultivo.id,
+            nombre: cultivo.nombre,
+            especie: cultivo.especie,
+            sustrato: cultivo.sustrato,
+            sustrato_g: cultivo.sustrato_g,
+            inicio: fechaFormulario(cultivo.inicio, zona),
+            notas: cultivo.notas,
+            origen: valoresOrigen(cultivo, (t) => fechaFormulario(t, zona)),
+          }}
+          origenes={opcionesOrigen(cultivo.id)}
+        />
+      </Plegable>
+    </Seccion>
+  );
+}
+
+export function SeccionBorrar({ ctx }: { ctx: ContextoCultivo }) {
+  const { cultivo, anotaciones, programaciones } = ctx;
+  return (
+    <Seccion
+      id="borrar"
+      className="zona-peligro"
+      titulo="Borrar el cultivo"
+      ayuda={
+        <p className="ayuda-seccion" data-ayuda-seccion>
+          Para limpiar un cultivo de prueba o uno dado de alta por error. Se borra con su diario, sus fotos y sus
+          cambios de fase programados, y no se puede deshacer. Las lecturas de la caja no se tocan. Si solo ha
+          terminado, mejor ciérralo: así se conserva.
+        </p>
+      }
+    >
+      <BotonConfirmar
+        accion={borrar}
+        campos={{ id: cultivo.id }}
+        etiqueta="Borrar el cultivo"
+        confirmar="Sí, borrar el cultivo"
+        objeto={`el cultivo «${cultivo.nombre}»`}
+        aviso={`Se borran sus ${anotaciones.length} ${anotaciones.length === 1 ? "anotación" : "anotaciones"}${
+          cultivo.cosechas > 0 ? ` (${gramos(cultivo.cosechado_g)} cosechados)` : ""
+        } y sus ${programaciones.length} ${programaciones.length === 1 ? "cambio de fase" : "cambios de fase"}. No se puede deshacer.`}
+      />
+    </Seccion>
+  );
+}
+
+export const PINTORES_AJUSTES: PintoresCultivo<"traslado" | "cerrar" | "editar" | "borrar"> = {
+  traslado: (ctx) => <SeccionTraslado ctx={ctx} />,
+  cerrar: (ctx) => <SeccionCerrar ctx={ctx} />,
+  editar: (ctx) => <SeccionEditar ctx={ctx} />,
+  borrar: (ctx) => <SeccionBorrar ctx={ctx} />,
+};
