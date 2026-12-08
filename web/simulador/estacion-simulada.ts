@@ -1153,12 +1153,12 @@ export class EstacionSimulada {
     const no = (codigo: string, mensaje: string): RechazoPrueba => ({ ok: false, codigo, mensaje });
     const a = this.actuadorDe(actuador);
     if (!a) return no("no_instalado", "Esta caja no lleva ese actuador");
-    if (this.pruebaVigente()) return no("prueba_en_curso", "Ya hay una prueba en marcha; espera a que termine");
+    // Solo un firmware sin `prueba_fuera_de_servicio` rechaza la caja fuera de servicio.
     if (this.fueraDeServicio && !this.conPruebaFuera) {
       return no("fuera_de_servicio", "La caja está fuera de servicio; ponla en servicio antes de probar");
     }
-    if (!a.instalado) return no("no_instalado", "Esta caja no lleva ese actuador");
-    if (this.pausa().activa) return no("en_pausa", "La caja está en pausa de mantenimiento; reanúdala antes de probar");
+    // El orden de los 409 es el de `probar_salida` en api.cpp: el depósito y la bomba
+    // bloqueada se miran antes que la prueba en curso, la instalación y la pausa.
     if (this.depositoSinAgua() && this.funcionDe(actuador) === "humedad") {
       return no("sin_agua", "El flotador no detecta agua en el depósito; no se ha encendido nada");
     }
@@ -1169,6 +1169,9 @@ export class EstacionSimulada {
         "La bomba de rellenado está bloqueada; revisa el depósito y rearmala antes de probarla. No se ha encendido nada",
       );
     }
+    if (this.pruebaVigente()) return no("prueba_en_curso", "Ya hay una prueba en marcha; espera a que termine");
+    if (!a.instalado) return no("no_instalado", "Esta caja no lleva ese actuador");
+    if (this.pausa().activa) return no("en_pausa", "La caja está en pausa de mantenimiento; reanúdala antes de probar");
     if (a.bloqueo_restante_s > 0) {
       return no("bloqueado", `Ese actuador está en pausa de seguridad; faltan ${Math.ceil(a.bloqueo_restante_s)} s`);
     }
@@ -2461,14 +2464,15 @@ function manejarOta(estacion: EstacionSimulada, req: http.IncomingMessage, res: 
       { campo: "Content-Length", motivo: "obligatoria" },
     ]);
   }
-  if (longitud > TAMANO_MAXIMO_OTA) {
-    return rechazar(413, "cuerpo_demasiado_grande", `El firmware no cabe: como mucho ${TAMANO_MAXIMO_OTA} bytes`);
-  }
   const md5 = String(req.headers["x-md5"] ?? "").toLowerCase();
   if (!/^[0-9a-f]{32}$/.test(md5)) {
     return rechazar(400, "cabecera_invalida", "Falta X-MD5 o no vale", [
       { campo: "X-MD5", motivo: "32 dígitos hexadecimales" },
     ]);
+  }
+  // Como ota.cpp: el tamaño se compara con la partición después de mirar las cabeceras.
+  if (longitud > TAMANO_MAXIMO_OTA) {
+    return rechazar(413, "cuerpo_demasiado_grande", `El firmware no cabe: como mucho ${TAMANO_MAXIMO_OTA} bytes`);
   }
   if (estacion.otaAPrueba || estacion.reiniciando) {
     return rechazar(503, "ocupado", "El firmware en marcha aún está a prueba");
@@ -2627,8 +2631,12 @@ export function manejador(estacion: EstacionSimulada): http.RequestListener {
       if (!estacion.bombaMontada()) return error(res, 409, "sin_rellenado", "Esta caja no tiene bomba de rellenado montada");
       return enviar(res, 200, estacion.rearmarBomba());
     }
-    if (!(req.headers["content-type"] ?? "").toLowerCase().startsWith("application/json")) {
-      return error(res, 415, "tipo_no_soportado", "El cuerpo debe ser application/json");
+    // Como `leer_objeto_json` en api.cpp: primero el tamaño (413) y luego el tipo (415).
+    const esJson = (req.headers["content-type"] ?? "").toLowerCase().startsWith("application/json");
+    const longitudDeclarada = Number(req.headers["content-length"] ?? 0);
+    if (longitudDeclarada > LIMITE_CUERPO) {
+      req.resume();
+      return error(res, 413, "cuerpo_demasiado_grande", "El cuerpo pasa de 2 KiB");
     }
     const trozos: Buffer[] = [];
     let tamano = 0;
@@ -2640,6 +2648,7 @@ export function manejador(estacion: EstacionSimulada): http.RequestListener {
     });
     req.on("end", () => {
       if (demasiado) return error(res, 413, "cuerpo_demasiado_grande", "El cuerpo pasa de 2 KiB");
+      if (!esJson) return error(res, 415, "tipo_no_soportado", "El cuerpo debe ser application/json");
       let cuerpo: unknown;
       try {
         cuerpo = JSON.parse(Buffer.concat(trozos).toString("utf8"));
@@ -2878,7 +2887,7 @@ export function manejador(estacion: EstacionSimulada): http.RequestListener {
       }
       const r = combinarYValidar(estacion.consignas, cuerpo);
       if (!r.ok) {
-        return error(res, 422, "consigna_invalida", "Hay consignas fuera de rango; no se ha cambiado nada", r.detalles);
+        return error(res, 422, "consigna_invalida", "Hay consignas que no valen; no se ha cambiado nada", r.detalles);
       }
       try {
         estacion.aplicarConsignas(r.consignas);
