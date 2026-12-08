@@ -8,7 +8,7 @@
 import type { ReactNode } from "react";
 import Link from "@/app/componentes/enlace";
 import { EstadoConexion } from "@/app/componentes/avisos";
-import { Ayuda, NoDisponible, Seccion, EstadoVacio } from "@/app/componentes/compartidos";
+import { Ayuda, Explicacion, NoDisponible, Seccion, EstadoVacio } from "@/app/componentes/compartidos";
 
 import { textoMotivo } from "@/lib/arranques";
 import { duracion } from "@/lib/duracion";
@@ -414,8 +414,8 @@ export function BloqueSensores({
         <table data-sensores>
           <caption>
             {enVivo
-              ? "Una fila por sensor, con su última lectura."
-              : "Una fila por sensor. La estación no está dando datos ahora: las lecturas son las últimas que guardó la web."}
+              ? "Cada sensor y su última lectura."
+              : "Cada sensor y su última lectura guardada: la estación no está dando datos ahora."}
           </caption>
           <thead>
             <tr>
@@ -476,6 +476,7 @@ export function BloqueSensores({
             </p>
           ) : null}
           {profundo ? (
+            <Explicacion resumen="Bus I²C">
             <p className="meta" data-i2c>
               Bus I²C en los GPIO {ficha.i2c.sda} (SDA) y {ficha.i2c.scl} (SCL), a{" "}
               {(ficha.i2c.frecuencia_hz / 1000).toLocaleString("es-ES")} kHz.{" "}
@@ -485,6 +486,7 @@ export function BloqueSensores({
                     escaneo.completo ? "" : ", sin terminar (que falte una dirección no quiere decir que no haya nadie)"
                   }: ${escaneo.direcciones.length === 0 ? "no contestó ninguna dirección" : `contestaron ${escaneo.direcciones.join(", ")}`}.`}
             </p>
+            </Explicacion>
           ) : null}
         </>
       ) : (
@@ -551,11 +553,11 @@ export function BloqueSalidas({
           <caption>
             {caducado && vivo.ultimaRespuesta !== null ? (
               <>
-                Una fila por actuador. El estado es el último conocido, del{" "}
+                Cada actuador y su último estado conocido, del{" "}
                 <Hora ms={vivo.ultimaRespuesta} formato={formatoHora(zona, true)} />: ya no es actual.
               </>
             ) : (
-              "Una fila por actuador, con lo que hace ahora y por qué."
+              "Cada actuador y lo que hace ahora."
             )}
           </caption>
           <thead>
@@ -565,7 +567,7 @@ export function BloqueSalidas({
               {conPieza ? <th scope="col">Pieza</th> : null}
               <th scope="col">Pin</th>
               {conConmutador ? <th scope="col">Conmutador</th> : null}
-              {profundo ? <th scope="col">Polaridad</th> : null}
+              {profundo ? <th scope="col">Nivel activo</th> : null}
               {profundo ? <th scope="col">PWM</th> : null}
               <th scope="col">Instalada</th>
               {/* Qué hace y por qué, en una sola columna: con el motivo aparte la tabla no cabía y lo
@@ -596,7 +598,7 @@ export function BloqueSalidas({
                   </td>
                 ) : null}
                 {profundo ? (
-                  <td data-titulo="Polaridad">{s.activoBajo === null ? "—" : s.activoBajo ? "activa a nivel bajo" : "activa a nivel alto"}</td>
+                  <td data-titulo="Nivel activo">{s.activoBajo === null ? "—" : s.activoBajo ? "bajo" : "alto"}</td>
                 ) : null}
                 {profundo ? (
                   <td data-titulo="PWM" className="sin-partir">{s.pwm === null ? "—" : s.pwm ? `sí${s.canal !== null ? ` (canal ${s.canal})` : ""}` : "no"}</td>
@@ -610,7 +612,12 @@ export function BloqueSalidas({
                       {s.encendida ? `encendida${s.potencia_pct !== null ? ` al ${s.potencia_pct} %` : ""}` : "apagada"}
                     </Chip>
                   )}
-                  {s.frase ? <span className="detalle-fila">{s.frase}</span> : null}
+                  {/* El motivo, tras su «?» en la vista «Por defecto»: la insignia ya dice qué hace. */}
+                  {s.frase ? (
+                    <Explicacion resumen="Por qué">
+                      <span className="detalle-fila">{s.frase}</span>
+                    </Explicacion>
+                  ) : null}
                 </td>
               </tr>
             ))}

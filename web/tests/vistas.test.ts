@@ -9,6 +9,7 @@ import path from "node:path";
 import type { DatabaseSync } from "node:sqlite";
 import { NextRequest } from "next/server";
 import { createElement, type ReactNode } from "react";
+import { DatabaseSync as BaseSqlite } from "node:sqlite";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -61,10 +62,11 @@ vi.mock("next/navigation", async (original) => ({
 }));
 
 const { abrirBaseDeDatos } = await import("@/lib/db");
+const migraciones = await import("@/lib/db/migraciones");
 const vistas = await import("@/lib/vistas");
 const claves = await import("@/lib/vistas-claves");
 const estado = await import("@/lib/vistas-estado");
-const { Seccion, Ayuda } = await import("@/app/componentes/compartidos");
+const { Seccion, Ayuda, Explicacion } = await import("@/app/componentes/compartidos");
 const { CabeceraSeccion } = await import("@/app/componentes/cabecera-seccion");
 const { SeccionPlegable } = await import("@/app/componentes/seccion-plegable");
 const { Bloque, claveBloque } = await import("@/app/componentes/bloque");
@@ -87,6 +89,53 @@ describe("datos", () => {
       ["Por defecto", "defecto"],
     ]);
     expect(vistas.ocultosDe(vistas.vistaFija("defecto", db), db).size).toBe(0);
+  });
+
+  it("en una instalación nueva, «Por defecto» pliega las explicaciones y «Todo» las enseña abiertas", () => {
+    const todo = vistas.vistaFija("todo", db);
+    const defecto = vistas.vistaFija("defecto", db);
+    expect(defecto.explicaciones).toBe("plegadas");
+    expect(claves.plegaExplicaciones(defecto)).toBe(true);
+    // «Todo» nunca pliega, diga lo que diga su fila.
+    db.prepare("UPDATE vistas SET explicaciones = 'plegadas' WHERE id = ?").run(todo.id);
+    expect(claves.plegaExplicaciones(vistas.vistaFija("todo", db))).toBe(false);
+    expect(() => vistas.ponerExplicaciones(todo.id, "abiertas", db)).toThrow(/no se edita/);
+    // Si faltara «Por defecto» (una base tocada a mano), vuelve como de fábrica.
+    db.prepare("DELETE FROM vistas WHERE tipo = 'defecto'").run();
+    expect(vistas.vistaFija("defecto", db).explicaciones).toBe("plegadas");
+  });
+
+  it("la migración 44 no pisa una vista ya editada: la «Por defecto» que ocultaba algo sigue con las explicaciones abiertas", () => {
+    const { aplicarMigraciones, MIGRACIONES } = migraciones;
+    const crear = (ocultar: string[]) => {
+      const vieja = new BaseSqlite(":memory:");
+      aplicarMigraciones(vieja, MIGRACIONES.filter((m) => m.id < 44));
+      for (const clave of ocultar) vieja.prepare("INSERT INTO vistas_ocultos (vista_id, clave) VALUES (2, ?)").run(clave);
+      vieja.prepare("INSERT INTO vistas (nombre, tipo, creada_en) VALUES ('Mía', 'propia', 0)").run();
+      aplicarMigraciones(vieja);
+      return vieja;
+    };
+    const editada = crear(["seccion:estacion/ahora/pausa#explicacion"]);
+    expect(vistas.vistaFija("defecto", editada).explicaciones).toBe("abiertas");
+    // Lo que ocultaba, intacto.
+    expect([...vistas.ocultosDe(vistas.vistaFija("defecto", editada), editada)]).toEqual(["seccion:estacion/ahora/pausa#explicacion"]);
+    expect(vistas.listarVistas(editada).find((v) => v.nombre === "Mía")?.explicaciones).toBe("abiertas");
+    editada.close();
+    const sinTocar = crear([]);
+    expect(vistas.vistaFija("defecto", sinTocar).explicaciones).toBe("plegadas");
+    sinTocar.close();
+  });
+
+  it("cambiar las explicaciones de una vista no toca lo que oculta; duplicar copia el modo, y una nueva sin origen nace plegada", () => {
+    const defecto = vistas.vistaFija("defecto", db);
+    vistas.ponerOculto(defecto.id, "nav:actividad", true, db);
+    expect(vistas.ponerExplicaciones(defecto.id, "abiertas", db).explicaciones).toBe("abiertas");
+    expect([...vistas.ocultosDe(defecto, db)]).toEqual(["nav:actividad"]);
+    expect(vistas.crearVista("Copia", defecto.id, db).explicaciones).toBe("abiertas");
+    expect(vistas.crearVista("De todo", vistas.vistaFija("todo", db).id, db).explicaciones).toBe("abiertas");
+    expect(vistas.crearVista("Nueva", null, db).explicaciones).toBe("plegadas");
+    expect(claves.leerModoExplicaciones("plegadas")).toBe("plegadas");
+    for (const otro of ["", "abiertas", "PLEGADAS", null]) expect(claves.leerModoExplicaciones(otro)).toBe("abiertas");
   });
 
   it("crear, renombrar, duplicar (copia lo oculto) y borrar una vista propia", () => {
@@ -194,7 +243,7 @@ describe("claves", () => {
 });
 
 /** Deja la vista de la «petición» como la dejaría `cargarVista` en una página con ese ámbito. */
-function conVista(ocultos: string[], opciones: { editando?: boolean; tipo?: "todo" | "defecto"; url?: string } = {}) {
+function conVista(ocultos: string[], opciones: { editando?: boolean; tipo?: "todo" | "defecto"; url?: string; plegar?: boolean } = {}) {
   const v = vistas.vistaFija(opciones.tipo ?? "defecto", db);
   const url = opciones.url ?? "/estaciones/3";
   estado.fijarEstadoVista({
@@ -204,6 +253,7 @@ function conVista(ocultos: string[], opciones: { editando?: boolean; tipo?: "tod
     ocultos: new Set(ocultos),
     editando: opciones.editando ?? false,
     editable: v.tipo !== "todo",
+    plegarExplicaciones: opciones.plegar ?? false,
     ambito: claves.ambitoDeRuta(url),
     url,
   });
@@ -240,6 +290,44 @@ describe("lo oculto no se pinta", () => {
     expect(estado.seccionOculta("pausa")).toBe(false);
     conVista(["seccion:estacion/ahora/pausa"]);
     expect(estado.seccionOculta("pausa")).toBe(true);
+  });
+
+  it("con las explicaciones plegadas, la ayuda va tras el «?» del título, en el HTML (sin JavaScript) y en su sitio", () => {
+    conVista([], { plegar: true });
+    const html = seccion();
+    expect(html).toContain("data-ayuda-plegable");
+    expect(html).toMatch(
+      /<details[^>]* data-interruptor-ayuda=""><summary aria-controls="pausa-explicacion"><span[^>]* aria-hidden="true">\?<\/span><span[^>]*>Explicación de «Pausa»<\/span><\/summary><\/details>/,
+    );
+    // El «?» va en la fila del título; la explicación, entera, justo debajo y antes de los datos.
+    expect(html).toMatch(/<h2>Pausa<\/h2><details[^>]* data-interruptor-ayuda/);
+    expect(html).toMatch(/<div[^>]* id="pausa-explicacion" data-ayuda-plegable=""><p[^>]*>Cómo leerla<\/p><\/div><p data-datos="">/);
+    // Oculta en la vista, ni «?»; sin ayuda, tampoco.
+    conVista(["seccion:estacion/ahora/pausa#explicacion"], { plegar: true });
+    expect(seccion()).not.toContain("data-interruptor-ayuda");
+    expect(pintar(createElement(Seccion, { id: "pausa", titulo: "Pausa" }, "datos"))).not.toContain("data-interruptor-ayuda");
+    // Sin plegar (la vista «Todo», o una que las tiene abiertas), como siempre.
+    conVista([], { plegar: false });
+    expect(seccion()).not.toContain("data-interruptor-ayuda");
+    expect(seccion()).toContain("Cómo leerla");
+    // Al editar la vista, abierta, para ver su casilla.
+    conVista([], { plegar: true, editando: true });
+    expect(seccion()).not.toContain("data-interruptor-ayuda");
+    expect(seccion()).toContain("Cómo leerla");
+  });
+
+  it("una sección sin título a la vista lleva el «?» con texto", () => {
+    conVista([], { plegar: true });
+    const html = pintar(createElement(Seccion, { id: "intro", titulo: "Sobre esto", tituloSoloLector: true, ayuda: createElement(Ayuda, null, "Qué es") }));
+    expect(html).toContain('aria-hidden="true">?</span><span>Cómo funciona</span>');
+    expect(html).toContain("Qué es");
+  });
+
+  it("una explicación de un bloque (`Explicacion`) va siempre en el HTML, con su «?»: la vista del <html> decide si se pliega", () => {
+    const html = pintar(createElement(Explicacion, { resumen: "Cómo se reparte" }, createElement("p", null, "El detalle")));
+    expect(html).toMatch(/<div[^>]* data-explicacion=""><details[^>]* data-interruptor-ayuda="">/);
+    expect(html).toContain("<span>Cómo se reparte</span>");
+    expect(html).toMatch(/<\/details><div[^>]*><p>El detalle<\/p><\/div><\/div>/);
   });
 
   it("al editar, todo sale con sus casillas y lo oculto marcado", () => {

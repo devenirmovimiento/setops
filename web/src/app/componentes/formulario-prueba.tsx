@@ -1,7 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
-import { PRUEBAS_DEL_PANEL, nivelDe, type PruebaDelPanel } from "@/lib/api-estacion/prueba";
+import { PRUEBAS_DEL_PANEL, type PruebaDelPanel } from "@/lib/api-estacion/prueba";
 import { salidasInstaladas } from "@/lib/api-estacion/salidas";
 import type { EstadoEstacion } from "@/lib/api-estacion/tipos";
 import { probarSalida, type EstadoAccionPrueba } from "../estaciones/[id]/acciones";
@@ -85,7 +85,7 @@ export function FormularioPrueba({
         <div className="aparece" data-clave="pedida">
           <Campo
             etiqueta="Contraseña de actualización de la estación"
-            ayuda="La que se puso en el portal de configuración de la caja: la estación la pide en cada prueba."
+            ayuda="La del portal de configuración de la caja."
           >
             <input
               id="prueba-clave"
@@ -99,15 +99,17 @@ export function FormularioPrueba({
             />
           </Campo>
           <label className="casilla">
-            <input type="checkbox" name="recordar" value="si" defaultChecked /> Recordarla en la web, para no volver a
-            escribirla (ni aquí ni al actualizar el firmware)
+            <input type="checkbox" name="recordar" value="si" defaultChecked /> Recordarla en la web (también para el
+            firmware)
           </label>
         </div>
       )}
       {/* `tabla-fichas` y `data-titulo`: en el móvil cada salida es una ficha con sus botones a la vista. */}
       <div className="tabla-desplazable tabla-prueba tabla-fichas">
         <table>
-          <caption>Salidas de la placa y lo que el firmware pone ahora en cada pin</caption>
+          <caption>
+            Cada salida y su pin ahora; al probarla, pasa a «Se activa a nivel»
+          </caption>
           <thead>
             <tr>
               <th scope="col">Salida</th>
@@ -128,7 +130,7 @@ export function FormularioPrueba({
                   <td data-titulo="Pin">{a.salida ? `GPIO ${a.salida.pin}` : "—"}</td>
                   <td data-titulo="Se activa a nivel">{a.salida ? (a.salida.activo_bajo ? "bajo" : "alto") : "—"}</td>
                   <td data-titulo="Nivel ahora" data-nivel={a.salida?.nivel}>{a.salida ? TEXTO_NIVEL[a.salida.nivel] : "—"}</td>
-                  <td data-titulo="Relé o MOSFET">{a.encendido ? "activado: su LED, encendido" : "en reposo: su LED, apagado"}</td>
+                  <td data-titulo="Relé o MOSFET">{a.encendido ? "activado (LED encendido)" : "en reposo (LED apagado)"}</td>
                   <td className="celda-probar">
                     <div className="fila">
                       {(Object.keys(PRUEBAS_DEL_PANEL) as PruebaDelPanel[]).map((modo) => (
@@ -148,10 +150,6 @@ export function FormularioPrueba({
                     {pega ? <small className="ayuda">No ahora: {pega}.</small> : null}
                     {!pega && estado.prueba?.activa && estado.prueba.actuador === id ? (
                       <small className="ayuda">En prueba ahora mismo.</small>
-                    ) : a.salida && !pega ? (
-                      <small className="ayuda">
-                        Durante la prueba el pin pasa a nivel {nivelDe(a.salida, true)}.
-                      </small>
                     ) : null}
                   </td>
                 </tr>

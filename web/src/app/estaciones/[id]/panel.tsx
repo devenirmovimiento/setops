@@ -206,10 +206,11 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
             </>
           ) : null}
           {pagina === "mantenimiento" ? (
-            <p className="meta" data-enlace-placa>
-              El hardware de esta caja (la placa, sus sensores y sus salidas):{" "}
-              <Link href={rutaPlaca(estacion.id)}>Placa y composición</Link>. Para pegar en
-              la caja, su <Link href={`/estaciones/${estacion.id}/etiqueta`} data-enlace-etiqueta>etiqueta con QR</Link>.
+            <p className="meta fila hueco-2" data-enlace-placa>
+              <Link href={rutaPlaca(estacion.id)}>Placa y composición</Link>
+              <Link href={`/estaciones/${estacion.id}/etiqueta`} data-enlace-etiqueta>
+                Etiqueta con QR
+              </Link>
             </p>
           ) : null}
       {pintados.map((g) => (
@@ -233,7 +234,6 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
                 key={s.id}
                 id={s.id}
                 titulo={s.titulo}
-                abierta={s.id === "cambios" && sinProbar.length > 0}
                 resumen={resumenPlegada(s.id as IdSeccionEstacion, sinProbar.length)}
               >
                 {g.nodos[i]}

@@ -250,8 +250,17 @@ export default async function Recetas({ searchParams }: { searchParams?: Promise
     return (
       <Tarjeta como="li" key={r.id} id={anclaReceta(r.id)} data-receta={r.nombre} data-propia={r.propia ? "" : undefined} titulo={r.nombre} nivel={3}>
         <p className="meta">{r.propia ? "Propia" : "Predefinida"}{r.descripcion ? ` · ${r.descripcion}` : ""}</p>
-        <Dibujo receta={r} perfiles={nombres} />
-        <Fases receta={r} perfiles={nombres} />
+        {/* Las fases en una línea; el dibujo, sus salidas y sus tareas, al desplegarla. */}
+        <Plegable
+          className="fases-de-receta"
+          forma="titulo"
+          abierto={pedida(r)}
+          data-fases-de={r.nombre}
+          resumen={`Fases: ${r.fases.map((f) => f.nombre).join(" → ")}`}
+        >
+          <Dibujo receta={r} perfiles={nombres} />
+          <Fases receta={r} perfiles={nombres} />
+        </Plegable>
         <PreviaDeReceta receta={r} desde={desdeDe(r)} abierta={previaPedida === r.id} zona={zona} />
         {id !== null && valores ? (
           <Plegable className="editar-receta" abierto={editar === String(id)} data-editar-receta={id} resumen="Editar">

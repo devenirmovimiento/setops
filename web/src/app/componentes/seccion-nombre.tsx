@@ -8,7 +8,7 @@ import { LONGITUD_NOMBRE_WEB, avisoIncompatible, tieneCapacidad, type Estacion }
 import type { Conexion } from "@/lib/recolector";
 import { FormularioNombre } from "./formulario-nombre";
 import { FormularioNombreWeb } from "./formulario-nombre-web";
-import { Ayuda, NoDisponible, Seccion } from "./compartidos";
+import { Ayuda, Explicacion, NoDisponible, Seccion } from "./compartidos";
 
 /** Cómo se cambia el nombre en el portal de configuración de la placa. */
 export function ComoCambiarEnElPortal({ nombre }: { nombre: string }) {
@@ -52,9 +52,14 @@ export function SeccionNombre({
       />
       <h3>Nombre en la red</h3>
       <p className="ayuda-seccion" data-ayuda-seccion>
-        La placa se anuncia como <code>{`setops-${estacion.nombre_red}.local`}</code>: solo letras minúsculas, cifras y
-        guiones. Si la diste de alta por ese nombre, al cambiarlo la web apunta también la dirección nueva.
+        La placa se anuncia como <code>{`setops-${estacion.nombre_red}.local`}</code>.
       </p>
+      <Explicacion>
+        <p className="ayuda">
+          Solo letras minúsculas, cifras y guiones. Si la diste de alta por ese nombre, al cambiarlo la web apunta también
+          la dirección nueva.
+        </p>
+      </Explicacion>
       {/* `capacidades` null = aún sin leer (alta anterior): no se sabe si se puede cambiar desde aquí. */}
       {estacion.capacidades === null ? null : !tieneCapacidad(estacion, CAPACIDADES.nombre) ? (
         <NoDisponible data-sin-capacidad="nombre">

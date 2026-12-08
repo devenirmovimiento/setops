@@ -8,6 +8,7 @@ import { PERFILES_PREDEFINIDOS, type Perfil } from "@/lib/perfiles";
 import { Aviso } from "@/app/componentes/aviso";
 import { Tarjeta } from "@/app/componentes/tarjeta";
 import { IlustracionEspecie } from "@/app/componentes/ilustracion";
+import { Plegable } from "@/app/componentes/plegable";
 
 const FASES = [
   { clave: "incubacion", texto: "Incubación" },
@@ -88,21 +89,25 @@ export function FichaEspecie({ especie }: { especie: Especie }) {
             </div>
           );
         })}
-        <div>
-          <dt>Con CO₂ alto</dt>
-          <dd>{especie.notas.co2Alto}</dd>
-        </div>
-        <div>
-          <dt>Luz</dt>
-          <dd>{especie.notas.luz}</dd>
-        </div>
-        {especie.notas.otras ? (
-          <div>
-            <dt>Además</dt>
-            <dd>{especie.notas.otras}</dd>
-          </div>
-        ) : null}
       </dl>
+      <Plegable forma="titulo" resumen="Notas de cultivo: CO₂ alto, luz y más" data-notas-especie={especie.clave}>
+        <dl className="ficha-especie pila">
+          <div>
+            <dt>Con CO₂ alto</dt>
+            <dd>{especie.notas.co2Alto}</dd>
+          </div>
+          <div>
+            <dt>Luz</dt>
+            <dd>{especie.notas.luz}</dd>
+          </div>
+          {especie.notas.otras ? (
+            <div>
+              <dt>Además</dt>
+              <dd>{especie.notas.otras}</dd>
+            </div>
+          ) : null}
+        </dl>
+      </Plegable>
     </Tarjeta>
   );
 }

@@ -109,7 +109,9 @@ los movimientos); `aplicarMigraciones` las apaga antes de su transacción, compr
 La 41 crea las **vistas** (`src/lib/vistas.ts`, ver «Vistas»): `vistas` (nombre único sin
 mirar mayúsculas, tipo `todo`, `defecto` o `propia`; solo una de cada tipo fijo) con «Todo»
 (id 1) y «Por defecto» (id 2) ya dentro, y `vistas_ocultos` (la clave de lo que oculta cada
-una; se borra con su vista).
+una; se borra con su vista). La 44 añade a `vistas` la columna `explicaciones` (`abiertas` o
+`plegadas`, ver «Vistas») y pliega «Por defecto» solo si no ocultaba nada: una vista que alguien
+ya había editado se queda como estaba.
 
 **Papelera** (`src/lib/papelera.ts`, `/sistema/papelera`, enlazada desde «Sistema»). Lo que
 se puede recuperar no se borra al momento ni pregunta antes: las **tareas**, las
@@ -687,6 +689,8 @@ sus clases en las hojas de `src/app/estilos/componentes/`. No se vuelve a escrib
 | `MensajeResultado` | `.region-resultado` y dentro un `Aviso` (`exito` o `peligro`) | El resultado de una acción (lo que devuelve un `useActionState`). Es una región `role="status"` que está siempre en la página, vacía hasta que llega algo, así que el lector de pantalla lo anuncia al llegar. Lleva la lista de errores si la hay, no enseña el resultado anterior mientras se envía y, con `esperando`, dice lo que pasa mientras tanto. |
 | `Ayuda` | `.ayuda-seccion` | Qué es una sección y para qué sirve. Con `larga` y `vista="diario"` (la subsección del día a día), no sale. La ayuda de un campo es la de `Campo`. |
 | `EstadoVacio` | `.vacio` (recuadro discontinuo), `.vacio-completo` | Solo «no hay nada»: sin datos, sin cultivos, sin eventos… Con `motivo` dice si no hay nada **todavía** (por defecto) o nada **con este filtro** (`data-vacio="filtro"`, con el botón para quitarlo); lo que **no se puede ahora** no es un `EstadoVacio`, es `NoDisponible`. En una pantalla o un bloque principal lleva además `para` (para qué sirve), `accion` (la primera acción, un `BotonEnlace`: si hay algo que hacer para salir del vacío, va) y `dibujo` (una escena o una especie de `ilustracion.tsx`; por defecto «sin datos», ninguno con el filtro): entonces es un bloque con el dibujo y al lado los tres textos, en ese orden. `TablaDatos` lo pasa con `vacioAccion`. |
+| `Explicacion` | `.explicacion`, `.ayuda-plegable`; el «?», `.plegable-ayuda` | El cómo se lee de un bloque (una leyenda, de dónde sale una cifra, por qué está así una salida), con un `resumen` de dos o tres palabras. Tras su «?» en las vistas que pliegan las explicaciones; abierto, sin «?», en las demás. Lo que dice qué es el bloque va fuera, a la vista, en una frase. |
+| `DetallesTecnicos` | `.detalles-tecnicos` (un `Plegable` discreto) | Variables de entorno, rutas y lo que solo necesita quien instala la web: plegado en cualquier vista, nunca en mitad de una página de ajustes. |
 | `NoDisponible` | `.no-disponible` | Lo que la sección haría y ahora no se puede, con el porqué (firmware sin la capacidad, estación que no responde). |
 | `Ilustracion`, `IlustracionEspecie` | `.ilustracion` | Dibujos a línea propios (`ilustracion.tsx`): uno por especie del catálogo, el genérico, el de la caja y tres escenas de estado vacío, con `currentColor` para los dos temas. Decorativos salvo con `titulo`. Tres tamaños: `pequena` (barra y listas, sin los trazos de detalle), `media` (tarjetas) y `grande` (escenas). Una especie nueva del catálogo necesita su dibujo (`tests/ilustraciones.test.ts`). |
 | `AyudaTermino` (`ayuda-termino.tsx`) | `.termino-ayuda`, `.boton-ayuda`, `.ayuda-desplegada` | El «?» junto a un término o un control (VPD, banda, «manda en la caja», oleada…): un botón que despliega la definición breve del glosario y «Más en el glosario». Ver «Ayuda, glosario y novedades». |
@@ -1269,6 +1273,17 @@ cosa hasta diciembre de 2026 y no se reutiliza).
   enseñarlo; una sección oculta entera se queda en su título y sus casillas. Las pestañas
   siguen en modo edición al pasar de una a otra. Con «Todo» en uso no hay casillas: la franja
   ofrece «Editar «Por defecto»» (cambia a ella y sigue editando) o «Crear una vista nueva».
+- **Explicaciones plegadas o abiertas** (columna `explicaciones`, migración 44;
+  `plegaExplicaciones`). En una vista que las pliega (de fábrica, «Por defecto»; una nueva copia
+  lo que tenga su origen) la explicación de cada `Seccion` sigue en el HTML, pero tras un «?»
+  junto al título (`InterruptorAyuda`, un `Plegable` de forma `ayuda`) que la abre en su sitio
+  sin JavaScript (`ayuda.css`, con `:has()`; sin `:has()` se ve abierta). «Todo» las enseña
+  siempre abiertas, y al editar la vista también. El layout pone `data-explicaciones="plegadas"`
+  en `<html>` para lo que no es una sección: `Explicacion` (el cómo se lee de un bloque, tras su
+  propio «?») y los resúmenes de las gráficas que repiten su tabla (`data-resumen-lista`), que
+  quedan solo para lectores de pantalla. Se cambia por vista en Sistema › Vistas
+  (`cambiarExplicacionesVista`). Lo que solo sirve a quien instala la web (variables de entorno,
+  rutas) va siempre en `DetallesTecnicos`, plegado en cualquier vista.
 - **Lo oculto no se pinta**: no se esconde con CSS. Una pestaña oculta no sale (salvo la de la
   página en la que se está, que sigue abriéndose por su enlace) y las flechas ← → se la saltan;
   una entrada oculta no sale en la barra y un grupo sin entradas tampoco. El panel de una
@@ -1717,6 +1732,11 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   `light-dark(<claro>, <oscuro>)`; `color-scheme` decide cuál se usa. Un navegador sin
   `light-dark()` se queda en claro. Los tests comprueban el contraste de los dos temas y
   que no haya colores escritos a mano fuera de esas variables.
+- **Densidad cómoda o compacta**: junto al tema, el mismo tipo de formulario guarda la cookie
+  `setops_densidad` (`compacta`, un año; «Cómoda» la borra) y el servidor pinta
+  `data-densidad="compacta"` en `<html>`. Solo cambia tokens de `variables.css` (los pasos de
+  espacio desde `--espacio-3` y los interlineados), así que todo lo que se maqueta con ellos se
+  aprieta a la vez, filas de tabla y tarjetas incluidas.
 - **En el móvil**: la web se adapta a pantallas de 360 px de ancho (nada ensancha la
   página; las tablas se desplazan dentro de su caja) y en pantallas de hasta 40rem todo lo
   que se toca mide al menos 44 px de alto. Tiene icono (una seta, `src/app/icon.svg` y

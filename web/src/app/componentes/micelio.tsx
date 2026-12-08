@@ -9,7 +9,7 @@ import { ESTILOS_SERIE, enlaceAGraficas, type MarcaExplorador } from "@/lib/expl
 import { fechaHora } from "@/lib/grafica";
 import { TEXTOS_TENDENCIA, textoPendiente } from "@/lib/micelio";
 import { puntosParaGrafica, type CompanieroMicelio, type MicelioCultivo, type ResumenMicelio } from "@/lib/micelio-datos";
-import { EstadoVacio } from "./compartidos";
+import { Explicacion, EstadoVacio } from "./compartidos";
 import { GraficaExplorador, type SerieGrafica } from "./grafica-explorador";
 import type { Vista } from "@/lib/vista";
 import { Minigrafica, textoMinigrafica } from "./minigrafica";
@@ -72,6 +72,8 @@ export function SeccionMicelio(props: {
   zona: string;
   /** En día a día, la explicación va en una línea. */
   vista?: Vista;
+  /** La explicación va aquí, delante de la serie; `false` si la lleva la sección como su `ayuda`. */
+  conExplicacion?: boolean;
 }) {
   const { cultivoId, datos, visible, marcas, zona } = props;
   // Una serie por caja (si volvió a una caja, sus estancias van en la misma serie).
@@ -88,7 +90,7 @@ export function SeccionMicelio(props: {
 
   return (
     <>
-      <ExplicacionMicelio vista={props.vista} />
+      {props.conExplicacion === false ? null : <ExplicacionMicelio vista={props.vista} />}
       <AvisoCompartida companeros={datos.compartida} />
       {conDato.length === 0 ? (
         <EstadoVacio data-micelio-vacio>
@@ -111,18 +113,19 @@ export function SeccionMicelio(props: {
             marcas={marcas}
             consigna={false}
           />
-          <p className="meta" data-micelio-resumen>
-            Cada punto: la mediana de {cubo}. {datos.tramos} {datos.tramos === 1 ? "tramo útil" : "tramos útiles"}
-            {datos.descartados > 0 ? ` (y ${datos.descartados} que no sirvieron: cortos, con huecos…)` : ""} en toda su vida, del {fechaHora(conDato[0].t, zona)} al {fechaHora(conDato[conDato.length - 1].t, zona)}. Las líneas
-            verticales son sus cambios de fase, cosechas y traslados.
-          </p>
+          <Explicacion resumen="De dónde sale">
+            <p className="meta" data-micelio-resumen>
+              Cada punto: la mediana de {cubo}. {datos.tramos} {datos.tramos === 1 ? "tramo útil" : "tramos útiles"}
+              {datos.descartados > 0 ? ` (y ${datos.descartados} que no sirvieron: cortos, con huecos…)` : ""} en toda su vida, del {fechaHora(conDato[0].t, zona)} al {fechaHora(conDato[conDato.length - 1].t, zona)}. Las líneas
+              verticales son sus cambios de fase, cosechas y traslados.
+            </p>
+          </Explicacion>
         </>
       )}
       <p className="meta">
         <Link href={enlaceAGraficas({ cultivo: cultivoId, magnitudes: ["co2", "micelio"] })} data-enlace-micelio>
-          Verla en el explorador de gráficas
+          Verla en el explorador, junto al CO₂
         </Link>
-        , junto al CO₂ de cada caja.
       </p>
     </>
   );

@@ -5,6 +5,8 @@
 // - `titulo`: en negrita y del color del texto, para un bloque de un formulario que casi no
 //   se toca («Tareas de la fase», «Cómo funcionan las recetas»).
 // - `discreto`: pequeño y gris, para lo que casi nadie necesita («Usar otra contraseña»).
+// - `ayuda`: el «?» que abre la explicación de una sección o de un bloque (`Seccion` y
+//   `Explicacion`, compartidos.tsx). Su `resumen` lleva el círculo (`.boton-ayuda`) y el texto.
 //
 // `SeccionPlegable` (una sección entera de página) y `BotonConfirmar` lo usan por dentro.
 // Sin hooks: sirve en el servidor y en el navegador. Estilos en
@@ -13,7 +15,7 @@
 import type { HTMLAttributes, ReactEventHandler, ReactNode } from "react";
 import { clases, type AtributosData } from "./tono";
 
-export type FormaPlegable = "enlace" | "titulo" | "discreto";
+export type FormaPlegable = "enlace" | "titulo" | "discreto" | "ayuda";
 
 export function Plegable({
   resumen,

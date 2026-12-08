@@ -22,7 +22,7 @@ import {
   type EstadoAccionFunciones,
   type EstadoAccionRearme,
 } from "../estaciones/[id]/acciones";
-import { MensajeResultado } from "./compartidos";
+import { Explicacion, MensajeResultado } from "./compartidos";
 import { Boton } from "./boton";
 import { Campo as CampoPrimitiva, CampoCasilla } from "./campo";
 import { DialogoConfirmar } from "./dialogo-confirmar";
@@ -91,7 +91,7 @@ function Botones({ enviando, modificado, hayErrores, deshacer }: { enviando: boo
       <Boton type="button" variante="secundario" onClick={deshacer} disabled={!modificado}>
         Deshacer cambios
       </Boton>
-      <span className="ayuda">{modificado ? "Hay cambios sin aplicar." : "El formulario muestra lo que tiene la estación."}</span>
+      <span className="ayuda">{modificado ? "Hay cambios sin aplicar." : "Lo que tiene la estación."}</span>
     </div>
   );
 }
@@ -129,12 +129,14 @@ export function FormularioLuz({ estacionId, funciones }: { estacionId: number; f
             />
           </Campo>
         </div>
-        <p className="ayuda">
-          El horario lo guarda la placa y lo sigue aunque la web esté parada. Necesita la hora, que le pone la web: tras
-          un reinicio, <strong>sin hora la luz queda apagada</strong> hasta el siguiente sondeo. En la pausa de
-          mantenimiento <strong>sigue encendida</strong> (quien abre la caja necesita ver); fuera de servicio, no. Nunca
-          pasa de 20 h seguidas.
-        </p>
+        <p className="ayuda">La placa sigue el horario aunque la web esté parada.</p>
+        <Explicacion>
+          <p className="ayuda">
+            Necesita la hora, que le pone la web: tras un reinicio, <strong>sin hora la luz queda apagada</strong> hasta el
+            siguiente sondeo. En la pausa de mantenimiento <strong>sigue encendida</strong> (quien abre la caja necesita
+            ver); fuera de servicio, no. Nunca pasa de 20 h seguidas.
+          </p>
+        </Explicacion>
       </fieldset>
       <Botones enviando={f.enviando} modificado={f.modificado} hayErrores={f.hayErrores} deshacer={() => f.setValores(f.valoresBase)} />
       <MensajeResultado resultado={f.resultado} />
@@ -197,7 +199,7 @@ export function FormularioRecirculacion({
         </div>
         <CampoCasilla
           etiqueta="También mientras nebulizan los atomizadores"
-          ayuda="Reparte la niebla por la caja. No depende de ningún sensor; se apaga en la pausa y fuera de servicio."
+          ayuda="Reparte la niebla. Se apaga en la pausa y fuera de servicio."
           estado={v.con_niebla !== f.valoresBase.con_niebla ? "cambiado" : undefined}
         >
           <input
@@ -259,10 +261,14 @@ export function FormularioRellenado({ estacionId, funciones }: { estacionId: num
           </Campo>
         </div>
         <p className="ayuda">
-          Lo único de la caja que puede inundar. Llena cuando el flotador dice que falta agua y para en cuanto la
-          detecta. Si agota el tiempo máximo sin que el flotador diga agua, o pasa de los llenados al día, <strong>se
-          bloquea hasta que la rearmes</strong>, también tras un reinicio.
+          Lo único de la caja que puede inundar: si algo falla, <strong>se bloquea hasta que la rearmes</strong>.
         </p>
+        <Explicacion>
+          <p className="ayuda">
+            Llena cuando el flotador dice que falta agua y para en cuanto la detecta. Si agota el tiempo máximo sin que el
+            flotador diga agua, o pasa de los llenados al día, se bloquea hasta que la rearmes, también tras un reinicio.
+          </p>
+        </Explicacion>
       </fieldset>
       <Botones enviando={f.enviando} modificado={f.modificado} hayErrores={f.hayErrores} deshacer={() => f.setValores(f.valoresBase)} />
       <MensajeResultado resultado={f.resultado} />

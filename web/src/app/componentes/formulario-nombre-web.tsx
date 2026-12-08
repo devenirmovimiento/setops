@@ -32,8 +32,7 @@ export function FormularioNombreWeb({
         etiqueta="Nombre en la web"
         ayuda={
           <>
-            Hasta {maximo} caracteres, con mayúsculas, espacios, acentos o símbolos: «Caja 1 · Gírgola». Vacío, se ve
-            con el nombre de la placa («{nombreRed}»).
+            Hasta {maximo} caracteres, los que sean: «Caja 1 · Gírgola». Vacío, el de la placa («{nombreRed}»).
           </>
         }
       >

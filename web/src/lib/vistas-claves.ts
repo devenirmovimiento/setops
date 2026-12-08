@@ -32,11 +32,29 @@ export const LARGO_NOMBRE_VISTA = 40;
 
 export type TipoVista = "todo" | "defecto" | "propia";
 
+/**
+ * Cómo enseña una vista las explicaciones (la `ayuda` de cada sección): `abiertas`, debajo del
+ * título, o `plegadas`, tras el «?» de la sección, que las despliega en su sitio. «Por defecto»
+ * nace con ellas plegadas; «Todo», siempre abiertas.
+ */
+export type ModoExplicaciones = "abiertas" | "plegadas";
+
 export interface VistaGuardada {
   id: number;
   nombre: string;
   tipo: TipoVista;
   creada_en: number;
+  explicaciones: ModoExplicaciones;
+}
+
+/** Lo que llega de la base o de un formulario, como modo de las explicaciones: cualquier otra cosa es `abiertas`. */
+export function leerModoExplicaciones(valor: unknown): ModoExplicaciones {
+  return valor === "plegadas" ? "plegadas" : "abiertas";
+}
+
+/** ¿Pliega esta vista las explicaciones tras su «?»? «Todo» nunca. */
+export function plegaExplicaciones(vista: Pick<VistaGuardada, "tipo" | "explicaciones"> | null | undefined): boolean {
+  return vista !== null && vista !== undefined && vista.tipo !== "todo" && vista.explicaciones === "plegadas";
 }
 
 /** Las dos partes de una sección que se pueden ocultar por separado. */

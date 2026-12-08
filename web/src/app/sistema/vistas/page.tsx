@@ -3,7 +3,15 @@ import { BotonConfirmar } from "@/app/componentes/boton-confirmar";
 import { CabeceraSeccion } from "@/app/componentes/cabecera-seccion";
 import { Ayuda, Seccion } from "@/app/componentes/compartidos";
 
-import { alternarOcultoVista, borrarVistaGuardada, crearVistaNueva, renombrarVistaGuardada, restablecerVistaGuardada } from "@/app/acciones-vistas";
+import {
+  alternarOcultoVista,
+  borrarVistaGuardada,
+  cambiarExplicacionesVista,
+  crearVistaNueva,
+  renombrarVistaGuardada,
+  restablecerVistaGuardada,
+} from "@/app/acciones-vistas";
+import { BotonConmutador } from "@/app/componentes/boton-conmutador";
 import { SUBSECCIONES_SISTEMA, tituloSubseccion, TITULO_SISTEMA } from "@/lib/secciones-web";
 import { cargarVista } from "@/lib/vista-activa";
 import { describirClave, enlaceEditarVista, LARGO_NOMBRE_VISTA, rutaDeVuelta, type VistaGuardada } from "@/lib/vistas-claves";
@@ -55,8 +63,9 @@ export default async function PaginaVistas({ searchParams }: { searchParams: Pro
         ayuda={
           <Ayuda>
             Una vista dice qué partes de la web se ven: secciones (enteras, o solo sus datos o su explicación), pestañas y
-            entradas de la barra. Lo que oculta se elige en cada página con «Editar vista». Las vistas son de la web y se
-            ven desde cualquier dispositivo; cada navegador recuerda cuál usa (se cambia en la barra lateral).
+            entradas de la barra, y si las explicaciones salen abiertas o tras el «?» de cada sección. Lo que oculta se
+            elige en cada página con «Editar vista». Las vistas son de la web y se ven desde cualquier dispositivo; cada
+            navegador recuerda cuál usa (se cambia en la barra lateral).
           </Ayuda>
         }
       >
@@ -84,7 +93,37 @@ export default async function PaginaVistas({ searchParams }: { searchParams: Pro
               >
                 <p className="meta">
                   {TIPOS[v.tipo]} · {v.tipo === "todo" ? "no oculta nada" : n === 0 ? "no oculta nada todavía" : n === 1 ? "oculta 1 cosa" : `oculta ${n} cosas`}
+                  {v.tipo === "todo" ? " · las explicaciones, abiertas" : null}
                 </p>
+                {v.tipo === "todo" ? null : (
+                  // Cómo enseña las explicaciones de las secciones: tras su «?» o abiertas.
+                  <form action={cambiarExplicacionesVista} className="conmutador-explicaciones fila hueco-2" data-explicaciones-de={v.nombre}>
+                    <input type="hidden" name="vista" value={v.id} />
+                    <span className="meta" id={`explicaciones-${v.id}`}>
+                      Explicaciones de las secciones:
+                    </span>
+                    <span role="group" aria-labelledby={`explicaciones-${v.id}`} className="fila hueco-2">
+                      <BotonConmutador
+                        name="explicaciones"
+                        value="plegadas"
+                        aria-pressed={v.explicaciones === "plegadas"}
+                        variante="secundario"
+                        tamano="pequeno"
+                      >
+                        Tras su «?»
+                      </BotonConmutador>
+                      <BotonConmutador
+                        name="explicaciones"
+                        value="abiertas"
+                        aria-pressed={v.explicaciones === "abiertas"}
+                        variante="secundario"
+                        tamano="pequeno"
+                      >
+                        Abiertas
+                      </BotonConmutador>
+                    </span>
+                  </form>
+                )}
                 <p className="fila hueco-2">
                   {enUso?.id === v.id ? null : (
                     <BotonEnlace nativo variante="secundario" tamano="pequeno" href={enlaceUsar(v.id, "/sistema/vistas")} data-usar-vista>
