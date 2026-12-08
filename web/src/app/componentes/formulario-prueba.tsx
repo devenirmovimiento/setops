@@ -103,7 +103,8 @@ export function FormularioPrueba({
           </label>
         </div>
       )}
-      <div className="tabla-desplazable tabla-prueba">
+      {/* `tabla-fichas` y `data-titulo`: en el móvil cada salida es una ficha con sus botones a la vista. */}
+      <div className="tabla-desplazable tabla-prueba tabla-fichas">
         <table>
           <caption>Salidas de la placa y lo que el firmware pone ahora en cada pin</caption>
           <thead>
@@ -123,11 +124,11 @@ export function FormularioPrueba({
               return (
                 <tr key={id} data-salida={id} data-encendido={a.encendido ? "si" : "no"} id={`prueba-${id}`}>
                   <th scope="row">{nombre}</th>
-                  <td>{a.salida ? `GPIO ${a.salida.pin}` : "—"}</td>
-                  <td>{a.salida ? (a.salida.activo_bajo ? "bajo" : "alto") : "—"}</td>
-                  <td data-nivel={a.salida?.nivel}>{a.salida ? TEXTO_NIVEL[a.salida.nivel] : "—"}</td>
-                  <td>{a.encendido ? "activado: su LED, encendido" : "en reposo: su LED, apagado"}</td>
-                  <td>
+                  <td data-titulo="Pin">{a.salida ? `GPIO ${a.salida.pin}` : "—"}</td>
+                  <td data-titulo="Se activa a nivel">{a.salida ? (a.salida.activo_bajo ? "bajo" : "alto") : "—"}</td>
+                  <td data-titulo="Nivel ahora" data-nivel={a.salida?.nivel}>{a.salida ? TEXTO_NIVEL[a.salida.nivel] : "—"}</td>
+                  <td data-titulo="Relé o MOSFET">{a.encendido ? "activado: su LED, encendido" : "en reposo: su LED, apagado"}</td>
+                  <td className="celda-probar">
                     <div className="fila">
                       {(Object.keys(PRUEBAS_DEL_PANEL) as PruebaDelPanel[]).map((modo) => (
                         <button
