@@ -60,6 +60,8 @@ afterAll(async () => {
 async function abrir(ruta: string): Promise<Page> {
   const p = await contexto.newPage();
   await p.goto(`${e.url}${ruta}`);
+  // Hidratada: antes, el botón «+» todavía es solo un enlace a /rapido y no abre la hoja.
+  await p.waitForLoadState("networkidle");
   return p;
 }
 
