@@ -434,11 +434,18 @@ describe("panel contra el simulador", () => {
     expect(secciones(html)).toContain("arranques");
     await recolector().registrosLeidos();
     html = await panel({}, "registro");
-    const tabla = /<table data-arranques[^>]*>([\s\S]*?)<\/table>/.exec(html)?.[1] ?? "";
-    expect([...tabla.matchAll(/data-arranque="(\d+)"/g)].map((m) => m[1])).toEqual(["2", "1"]);
-    expect(tabla).toContain("perro guardián (el firmware se colgó)");
-    expect(tabla).toContain("en marcha");
-    expect(tabla).toContain("2 h o más");
+    const tabla = (h: string) => /data-arranques="true"[^>]*>([\s\S]*?)<\/table>/.exec(h)?.[1] ?? "";
+    const numeros = (h: string) => [...tabla(h).matchAll(/data-arranque="(\d+)"/g)].map((m) => m[1]);
+    expect(numeros(html)).toEqual(["2", "1"]);
+    expect(tabla(html)).toContain("perro guardián (el firmware se colgó)");
+    expect(tabla(html)).toContain("en marcha");
+    expect(tabla(html)).toContain("2 h o más");
+    expect(html).toContain("2 arranques desde que guarda el registro.");
+    // Es una tabla de datos: se ordena y se filtra por motivo desde la URL, con el prefijo `arranques-`.
+    expect(tabla(html)).toContain(`href="/estaciones/${estacion.id}/registro?arranques-orden=n.asc#arranques"`);
+    expect(html).toMatch(/<select[^>]*name="arranques-filtro-motivo"/);
+    expect(numeros(await panel({ "arranques-orden": "n.asc" }, "registro"))).toEqual(["1", "2"]);
+    expect(numeros(await panel({ "arranques-filtro-motivo": "perro_guardian" }, "registro"))).toEqual(["2"]);
     // Solo en su subsección.
     expect(secciones(await panel())).not.toContain("arranques");
   });
@@ -489,6 +496,42 @@ describe("panel contra el simulador", () => {
     peticiones.length = 0;
     await panel({}, "composicion");
     expect(peticiones).toEqual([]);
+  });
+
+  it("Registro: las alertas resueltas, en una tabla de 10 por página que se busca, se filtra por gravedad y se ordena", async () => {
+    const insertar = db.prepare(
+      "INSERT INTO alertas (estacion_id, regla, clave, estado, gravedad, titulo, mensaje, desde, activada_en, resuelta_en) VALUES (?, ?, '', 'resuelta', ?, ?, ?, ?, ?, ?)",
+    );
+    const T = 1_790_000_000;
+    // 12 resueltas: la n-ésima, activada a las T + n h y resuelta n min después; las pares, graves.
+    for (let n = 1; n <= 12; n++) {
+      const regla = n % 2 === 0 ? "reinicio" : "humedad";
+      const titulo = n % 2 === 0 ? `reinicio por perro guardián ${n}` : `humedad fuera de consigna ${n}`;
+      insertar.run(estacion.id, regla, n % 2 === 0 ? "grave" : "aviso", titulo, `Mensaje ${n}`, T + n * 3600, T + n * 3600, T + n * 3600 + n * 60);
+    }
+    const seccion = (h: string) => /<section[^>]*\sid="alertas"[^>]*>([\s\S]*?)<\/section>/.exec(h)?.[1] ?? "";
+    const filas = (h: string) => [...h.matchAll(/data-alerta="(\d+)"/g)].map((m) => Number(m[1]));
+    const registro = async (p: Record<string, string>) => seccion(await panel(p, "registro"));
+    const html = await registro({});
+    // Lo que enseñaba la lista: el título, el mensaje, cuándo saltó y cuándo se resolvió; ahora también cuánto duró.
+    expect(html).toContain('<caption class="solo-lector">Alertas resueltas</caption>');
+    expect(html).toMatch(/humedad fuera de consigna 11<span class="meta mensaje-alerta">Mensaje 11<\/span>/);
+    expect(html).toContain(`<time dateTime="${new Date((T + 11 * 3600) * 1000).toISOString()}">`);
+    expect(html).toContain(`<time dateTime="${new Date((T + 11 * 3600 + 660) * 1000).toISOString()}">`);
+    expect(html).toContain(">11 min<");
+    expect(html).toContain('data-regla="humedad"');
+    // De la última resuelta a la primera, 10 por página.
+    expect(filas(html)).toEqual([12, 11, 10, 9, 8, 7, 6, 5, 4, 3]);
+    expect(html).toContain("Del 1 al 10 de 12");
+    expect(html).toContain(`href="/estaciones/${estacion.id}/registro?alertas-pagina=2#alertas"`);
+    expect(filas(await registro({ "alertas-pagina": "2" }))).toEqual([2, 1]);
+    expect(filas(await registro({ "alertas-orden": "duracion.asc" })).slice(0, 3)).toEqual([1, 2, 3]);
+    expect(filas(await registro({ "alertas-filtro-gravedad": "grave" }))).toEqual([12, 10, 8, 6, 4, 2]);
+    expect(filas(await registro({ "alertas-buscar": "mensaje 7" }))).toEqual([7]);
+    // Sus parámetros no tocan los de la tabla de arranques, y al revés.
+    const conOtra = await registro({ "arranques-orden": "n.asc" });
+    expect(conOtra).toContain(`href="/estaciones/${estacion.id}/registro?arranques-orden=n.asc&amp;alertas-pagina=2#alertas"`);
+    expect(conOtra).toMatch(/<input type="hidden" name="arranques-orden" value="n.asc"\/>/);
   });
 
   it("solo Registro consulta las alertas resueltas", async () => {
