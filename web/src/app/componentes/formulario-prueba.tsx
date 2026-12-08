@@ -7,6 +7,8 @@ import type { EstadoEstacion } from "@/lib/api-estacion/tipos";
 import { probarSalida, type EstadoAccionPrueba } from "../estaciones/[id]/acciones";
 import { duracion } from "@/lib/duracion";
 import { MensajeResultado } from "./compartidos";
+import { Boton } from "./boton";
+import { Campo } from "./campo";
 
 const TEXTO_NIVEL = { alto: "alto (3,3 V)", bajo: "bajo (0 V)" } as const;
 
@@ -59,44 +61,43 @@ export function FormularioPrueba({
       {tieneClave ? (
         <details className="otra-clave" data-clave="guardada">
           <summary>La web usa la contraseña de la estación que tiene guardada</summary>
-          <div className="campo">
-          <label htmlFor="prueba-clave">Contraseña de actualización de la estación</label>
-          <input
-            id="prueba-clave"
-            name="clave"
-            type="password"
-            
-            minLength={8}
-            maxLength={64}
-            autoComplete="off"
-            disabled={enviando}
-            aria-describedby="prueba-clave-ayuda"
-          />
-          <small id="prueba-clave-ayuda" className="ayuda">
-            Solo si la guardada ya no vale (la estación responde que no es correcta): escribe la nueva y la web la
-            usará en esta prueba.
-          </small>
-          </div>
+          <Campo
+            etiqueta="Contraseña de actualización de la estación"
+            ayuda={
+              <>
+                Solo si la guardada ya no vale (la estación responde que no es correcta): escribe la nueva y la web la
+                usará en esta prueba.
+              </>
+            }
+          >
+            <input
+              id="prueba-clave"
+              name="clave"
+              type="password"
+              minLength={8}
+              maxLength={64}
+              autoComplete="off"
+              disabled={enviando}
+            />
+          </Campo>
         </details>
       ) : (
         <div className="aparece" data-clave="pedida">
-          <div className="campo">
-          <label htmlFor="prueba-clave">Contraseña de actualización de la estación</label>
-          <input
-            id="prueba-clave"
-            name="clave"
-            type="password"
-            required
-            minLength={8}
-            maxLength={64}
-            autoComplete="off"
-            disabled={enviando}
-            aria-describedby="prueba-clave-ayuda"
-          />
-          <small id="prueba-clave-ayuda" className="ayuda">
-            La que se puso en el portal de configuración de la caja: la estación la pide en cada prueba.
-          </small>
-          </div>
+          <Campo
+            etiqueta="Contraseña de actualización de la estación"
+            ayuda="La que se puso en el portal de configuración de la caja: la estación la pide en cada prueba."
+          >
+            <input
+              id="prueba-clave"
+              name="clave"
+              type="password"
+              required
+              minLength={8}
+              maxLength={64}
+              autoComplete="off"
+              disabled={enviando}
+            />
+          </Campo>
           <label className="casilla">
             <input type="checkbox" name="recordar" value="si" defaultChecked /> Recordarla en la web, para no volver a
             escribirla (ni aquí ni al actualizar el firmware)
@@ -131,17 +132,17 @@ export function FormularioPrueba({
                   <td className="celda-probar">
                     <div className="fila">
                       {(Object.keys(PRUEBAS_DEL_PANEL) as PruebaDelPanel[]).map((modo) => (
-                        <button
+                        <Boton
                           key={modo}
                           type="submit"
                           name="prueba"
                           value={`${id}:${modo}`}
-                          className={modo === "parpadear" ? "secundario" : undefined}
+                          variante={modo === "parpadear" ? "secundario" : "primario"}
                           disabled={enviando || pega !== null}
                           aria-label={`${PRUEBAS_DEL_PANEL[modo].texto}: ${nombre}`}
                         >
                           {PRUEBAS_DEL_PANEL[modo].texto}
-                        </button>
+                        </Boton>
                       ))}
                     </div>
                     {pega ? <small className="ayuda">No ahora: {pega}.</small> : null}

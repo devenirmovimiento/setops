@@ -6,6 +6,7 @@
 // navegador.
 
 import { useSyncExternalStore } from "react";
+import { Boton } from "./boton";
 
 const nada = () => () => {};
 
@@ -14,8 +15,8 @@ export function BotonImprimirInforme() {
   const enNavegador = useSyncExternalStore(nada, () => true, () => false);
   if (!enNavegador) return null;
   return (
-    <button type="button" className="secundario" data-imprimir-informe onClick={() => window.print()}>
+    <Boton type="button" variante="secundario" data-imprimir-informe onClick={() => window.print()}>
       Imprimir o guardar como PDF
-    </button>
+    </Boton>
   );
 }

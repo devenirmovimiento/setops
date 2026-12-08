@@ -1,4 +1,6 @@
-/* 4. Componentes · Campos de formulario: `.campos`, `.campo`, la unidad, lo cambiado, lo inválido y las casillas. */
+/* 4. Componentes · Campos de formulario (`Campo`, `CampoCasilla`, `GrupoOpciones` y `Opcion` de
+   `componentes/campo.tsx`): `.campos`, `.campo`, la unidad, lo cambiado, lo inválido, las casillas
+   y los grupos de opciones. */
 
 .campos {
   display: grid;
@@ -42,12 +44,22 @@
   font-size: var(--letra-pequena);
 }
 
+/* La etiqueta de un control que no es etiquetable (Campo con etiquetaComo="texto"). */
+.campo-etiqueta {
+  font-size: var(--letra-pequena);
+}
+
+/* El asterisco de lo obligatorio. */
+.campo-obligatorio {
+  color: var(--peligro);
+}
+
 .campo.cambiado input {
   border-color: var(--aviso-borde);
   background: var(--aviso-fondo);
 }
 
-.campo.invalido input {
+.campo.invalido :is(input, select, textarea) {
   border-color: var(--peligro-borde);
   background: var(--peligro-fondo);
 }
@@ -78,6 +90,30 @@
 
 .casilla.cambiado label {
   background: var(--aviso-fondo);
+}
+
+.casilla.invalido input {
+  outline: var(--grosor-medio) solid var(--peligro-borde);
+}
+
+/* Un grupo de opciones (GrupoOpciones): la leyenda, las opciones en fila y la ayuda debajo. */
+.grupo-opciones {
+  display: grid;
+  gap: var(--espacio-3);
+}
+
+.grupo-opciones .opciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espacio-3) var(--espacio-5);
+}
+
+.grupo-opciones small {
+  font-size: var(--letra-pequena);
+}
+
+.grupo-opciones.invalido {
+  border-color: var(--peligro-borde);
 }
 
 .pasos-calibracion-plegados[open] > summary {

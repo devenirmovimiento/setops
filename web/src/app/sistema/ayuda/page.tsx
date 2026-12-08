@@ -8,6 +8,7 @@ import { cambiarPrimerosPasos } from "../../acciones-ayuda";
 import { TablaAtajos } from "@/app/componentes/atajos-teclado";
 import { Seccion } from "@/app/componentes/compartidos";
 import { cargarVista } from "@/lib/vista-activa";
+import { Boton, BotonEnlace } from "@/app/componentes/boton";
 
 // Lee si los primeros pasos están descartados en cada visita.
 export const dynamic = "force-dynamic";
@@ -97,9 +98,9 @@ export default async function Ayuda() {
           falla, los huecos en las gráficas…
         </p>}>
         <p>
-          <a href={URL_PROBLEMAS} className="boton secundario" rel="noreferrer" target="_blank">
+          <BotonEnlace nativo href={URL_PROBLEMAS} variante="secundario" rel="noreferrer" target="_blank">
             Abrir la guía de problemas (docs/problemas.md)
-          </a>
+          </BotonEnlace>
         </p>
       </Seccion>
 
@@ -168,9 +169,9 @@ export default async function Ayuda() {
         </p>}>
         {descartados ? (
           <form action={cambiarPrimerosPasos}>
-            <button type="submit" name="pasos" value="ensenar" className="secundario">
+            <Boton type="submit" name="pasos" value="ensenar" variante="secundario">
               Volver a enseñar los primeros pasos
-            </button>
+            </Boton>
           </form>
         ) : null}
       </Seccion>

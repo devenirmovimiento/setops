@@ -10,6 +10,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { useId, useSyncExternalStore } from "react";
 import type { VistaGuardada } from "@/lib/vistas-claves";
 import Link from "./enlace";
+import { Boton } from "./boton";
 
 const nada = () => () => {};
 
@@ -46,9 +47,9 @@ export function SelectorVista({ vistas, actual, volverInicial }: { vistas: reado
         </select>
         <input type="hidden" name="volver" value={volver} />
         {conJs ? null : (
-          <button type="submit" className="secundario pequeno">
+          <Boton type="submit" variante="secundario" tamano="pequeno">
             Usar
-          </button>
+          </Boton>
         )}
       </div>
       <Link href="/sistema/vistas" className="selector-vista-gestionar" data-gestionar-vistas>

@@ -23,6 +23,7 @@ import { claveGrupoNav, claveNav, editandoEn } from "@/lib/vistas-claves";
 import { CasillaVista } from "./controles-vista";
 import { IconoNav } from "./icono-nav";
 import { Paleta } from "./paleta";
+import { Boton } from "./boton";
 
 /** Tipo de dato propio del arrastre de la barra: no se confunde con soltar un enlace o un archivo. */
 const TIPO_ARRASTRE = "application/x-setops-nav";
@@ -235,14 +236,15 @@ export function Navegacion({
           );
         })}
         {personalizado ? (
-          <button
+          <Boton
             type="button"
-            className="discreto restablecer-nav"
+            variante="discreto"
+            className="restablecer-nav"
             data-restablecer-nav
             onClick={() => cambiar(ordenarNav(entradas), "Orden de la barra restablecido.")}
           >
             Restablecer el orden
-          </button>
+          </Boton>
         ) : null}
         <p className="solo-lector" aria-live="polite" data-anuncio-nav>
           {anuncio}

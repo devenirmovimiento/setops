@@ -4,6 +4,8 @@
 // desde la lista sugerida, apuntar un movimiento (entrada, salida o ajuste) y los botones
 // de copiar e imprimir la lista de la compra. Validan en el servidor (src/app/inventario/acciones.ts).
 
+import { Boton } from "./boton";
+import { Campo } from "./campo";
 import { useActionState, useState } from "react";
 import {
   CATEGORIAS_INSUMO,
@@ -45,8 +47,7 @@ export function FormularioInsumo({ valores }: { valores?: ValoresInsumo }) {
     <form action={accion} className="formulario-cultivo formulario-insumo" data-formulario={alta ? "insumo" : "editar-insumo"}>
       {alta ? null : <input type="hidden" name="id" value={valores!.id} />}
       <div className="campos">
-        <div className="campo campo-ancho">
-          <label htmlFor={id("nombre")}>Nombre</label>
+        <Campo etiqueta="Nombre" className="campo-ancho">
           <input
             id={id("nombre")}
             name="nombre"
@@ -56,9 +57,8 @@ export function FormularioInsumo({ valores }: { valores?: ValoresInsumo }) {
             autoComplete="off"
             placeholder="Paja picada"
           />
-        </div>
-        <div className="campo">
-          <label htmlFor={id("categoria")}>Categoría</label>
+        </Campo>
+        <Campo etiqueta="Categoría">
           <select id={id("categoria")} name="categoria" defaultValue={valores?.categoria ?? "sustrato"}>
             {(Object.keys(CATEGORIAS_INSUMO) as CategoriaInsumo[]).map((c) => (
               <option key={c} value={c}>
@@ -66,9 +66,8 @@ export function FormularioInsumo({ valores }: { valores?: ValoresInsumo }) {
               </option>
             ))}
           </select>
-        </div>
-        <div className="campo">
-          <label htmlFor={id("unidad")}>Unidad</label>
+        </Campo>
+        <Campo etiqueta="Unidad">
           <select id={id("unidad")} name="unidad" value={unidad} onChange={(e) => setUnidad(e.target.value as UnidadInsumo)}>
             {(Object.keys(UNIDADES_INSUMO) as UnidadInsumo[]).map((u) => (
               <option key={u} value={u}>
@@ -76,52 +75,37 @@ export function FormularioInsumo({ valores }: { valores?: ValoresInsumo }) {
               </option>
             ))}
           </select>
-        </div>
+        </Campo>
       </div>
       <div className="campos">
         {alta ? (
-          <div className="campo">
-            <label htmlFor={id("existencias")}>Hay ahora</label>
-            <span className="con-unidad">
-              <input id={id("existencias")} name="existencias" inputMode="decimal" autoComplete="off" />
-              <span className="unidad">{abreviaturaUnidad(unidad)}</span>
-            </span>
-          </div>
+          <Campo etiqueta="Hay ahora" unidad={abreviaturaUnidad(unidad)}>
+            <input id={id("existencias")} name="existencias" inputMode="decimal" autoComplete="off" />
+          </Campo>
         ) : null}
-        <div className="campo">
-          <label htmlFor={id("minimo")}>Mínimo</label>
-          <span className="con-unidad">
-            <input
-              id={id("minimo")}
-              name="minimo"
-              inputMode="decimal"
-              defaultValue={paraCampo(valores?.minimo)}
-              autoComplete="off"
-              aria-describedby={id("ayuda-minimo")}
-            />
-            <span className="unidad">{abreviaturaUnidad(unidad)}</span>
-          </span>
-          <small className="ayuda" id={id("ayuda-minimo")}>
-            Por debajo, a la lista de la compra.
-          </small>
-        </div>
-        <div className="campo">
-          <label htmlFor={id("precio")}>Precio por {unidad === "unidades" ? "unidad" : unidad}</label>
+        <Campo etiqueta="Mínimo" unidad={abreviaturaUnidad(unidad)} ayuda="Por debajo, a la lista de la compra.">
+          <input
+            id={id("minimo")}
+            name="minimo"
+            inputMode="decimal"
+            defaultValue={paraCampo(valores?.minimo)}
+            autoComplete="off"
+          />
+        </Campo>
+        <Campo
+          etiqueta={<>Precio por {unidad === "unidades" ? "unidad" : unidad}</>}
+          ayuda="Opcional y orientativo: da el coste de cada cultivo."
+        >
           <input
             id={id("precio")}
             name="precio"
             inputMode="decimal"
             defaultValue={paraCampo(valores?.precio)}
             autoComplete="off"
-            aria-describedby={id("ayuda-precio")}
           />
-          <small className="ayuda" id={id("ayuda-precio")}>
-            Opcional y orientativo: da el coste de cada cultivo.
-          </small>
-        </div>
+        </Campo>
       </div>
-      <div className="campo">
-        <label htmlFor={id("notas")}>Notas</label>
+      <Campo etiqueta="Notas">
         <input
           id={id("notas")}
           name="notas"
@@ -130,11 +114,11 @@ export function FormularioInsumo({ valores }: { valores?: ValoresInsumo }) {
           autoComplete="off"
           placeholder="Dónde se compra, marca, formato"
         />
-      </div>
+      </Campo>
       <div className="fila">
-        <button type="submit" disabled={enviando}>
+        <Boton type="submit" disabled={enviando}>
           {enviando ? "Guardando…" : alta ? "Dar de alta" : "Guardar cambios"}
-        </button>
+        </Boton>
       </div>
       <MensajeResultado resultado={estado} enviando={enviando} />
     </form>
@@ -187,8 +171,7 @@ export function FormularioMovimiento({ insumos }: { insumos: InsumoElegible[] })
       {fijo ? <input type="hidden" name="id" value={fijo.id} /> : null}
       <div className="campos">
         {fijo ? null : (
-          <div className="campo">
-            <label htmlFor={id("insumo")}>Insumo</label>
+          <Campo etiqueta="Insumo">
             <select id={id("insumo")} name="id" required value={insumoId} onChange={(e) => setInsumoId(e.target.value)}>
               <option value="" disabled>
                 Elige uno
@@ -199,10 +182,9 @@ export function FormularioMovimiento({ insumos }: { insumos: InsumoElegible[] })
                 </option>
               ))}
             </select>
-          </div>
+          </Campo>
         )}
-        <div className="campo">
-          <label htmlFor={id("tipo")}>Movimiento</label>
+        <Campo etiqueta="Movimiento">
           <select id={id("tipo")} name="tipo" value={tipo} onChange={(e) => setTipo(e.target.value as TipoMovimiento)}>
             {(Object.keys(TIPOS_MOVIMIENTO) as TipoMovimiento[]).map((t) => (
               <option key={t} value={t}>
@@ -210,29 +192,28 @@ export function FormularioMovimiento({ insumos }: { insumos: InsumoElegible[] })
               </option>
             ))}
           </select>
-        </div>
-        <div className="campo">
-          <label htmlFor={id("cantidad")}>{ETIQUETA_CANTIDAD[tipo]}</label>
-          <span className="con-unidad">
-            <input
-              id={id("cantidad")}
-              name="cantidad"
-              inputMode="decimal"
-              required
-              value={cantidad}
-              onChange={(e) => setCantidad(e.target.value)}
-              autoComplete="off"
-              aria-describedby={id("ayuda-cantidad")}
-            />
-            <span className="unidad">{abreviaturaUnidad(insumo?.unidad)}</span>
-          </span>
-          <small className="ayuda" id={id("ayuda-cantidad")}>
-            {insumo ? `Ahora constan ${textoCantidad(insumo.existencias, insumo.unidad)}.` : "Elige el insumo."}
-            {tipo === "ajuste" ? " Se apunta la diferencia." : ""}
-          </small>
-        </div>
-        <div className="campo campo-ancho">
-          <label htmlFor={id("motivo")}>Motivo</label>
+        </Campo>
+        <Campo
+          etiqueta={ETIQUETA_CANTIDAD[tipo]}
+          unidad={abreviaturaUnidad(insumo?.unidad)}
+          ayuda={
+            <>
+              {insumo ? `Ahora constan ${textoCantidad(insumo.existencias, insumo.unidad)}.` : "Elige el insumo."}
+              {tipo === "ajuste" ? " Se apunta la diferencia." : ""}
+            </>
+          }
+        >
+          <input
+            id={id("cantidad")}
+            name="cantidad"
+            inputMode="decimal"
+            required
+            value={cantidad}
+            onChange={(e) => setCantidad(e.target.value)}
+            autoComplete="off"
+          />
+        </Campo>
+        <Campo etiqueta="Motivo" className="campo-ancho">
           <input
             id={id("motivo")}
             name="motivo"
@@ -240,7 +221,7 @@ export function FormularioMovimiento({ insumos }: { insumos: InsumoElegible[] })
             autoComplete="off"
             placeholder={EJEMPLO_MOTIVO[tipo]}
           />
-        </div>
+        </Campo>
       </div>
       {negativo ? (
         <label className="casilla aviso-negativo" data-aviso-negativo>
@@ -251,9 +232,9 @@ export function FormularioMovimiento({ insumos }: { insumos: InsumoElegible[] })
         </label>
       ) : null}
       <div className="fila">
-        <button type="submit" disabled={enviando}>
+        <Boton type="submit" disabled={enviando}>
           {enviando ? "Apuntando…" : "Apuntar"}
-        </button>
+        </Boton>
       </div>
       <MensajeResultado resultado={estado} enviando={enviando} />
     </form>
@@ -325,9 +306,9 @@ export function FormularioSugeridos({ sugeridos }: { sugeridos: Sugerido[] }) {
         </tbody>
       </table>
       <div className="fila">
-        <button type="submit" disabled={enviando}>
+        <Boton type="submit" disabled={enviando}>
           {enviando ? "Dando de alta…" : "Dar de alta los marcados"}
-        </button>
+        </Boton>
       </div>
       <MensajeResultado resultado={estado} enviando={enviando} />
     </form>
@@ -339,9 +320,10 @@ export function BotonCopiarLista({ texto }: { texto: string }) {
   const [copiada, setCopiada] = useState<boolean | null>(null);
   return (
     <>
-      <button
+      <Boton
         type="button"
-        className="secundario pequeno"
+        variante="secundario"
+        tamano="pequeno"
         data-copiar-lista
         onClick={async () => {
           try {
@@ -353,7 +335,7 @@ export function BotonCopiarLista({ texto }: { texto: string }) {
         }}
       >
         Copiar la lista
-      </button>
+      </Boton>
       <span role="status" className="meta">
         {copiada === true ? "Copiada." : copiada === false ? "No se pudo copiar: selecciona el texto a mano." : ""}
       </span>
@@ -364,9 +346,9 @@ export function BotonCopiarLista({ texto }: { texto: string }) {
 /** Imprime la página: la hoja de impresión deja solo la lista de la compra. */
 export function BotonImprimir() {
   return (
-    <button type="button" className="secundario pequeno" data-imprimir-lista onClick={() => window.print()}>
+    <Boton type="button" variante="secundario" tamano="pequeno" data-imprimir-lista onClick={() => window.print()}>
       Imprimir
-    </button>
+    </Boton>
   );
 }
 
@@ -419,24 +401,21 @@ export function CamposGasto({
         {insumos.map((i) => {
           const idCampo = `gasto-${i.id}-${sufijo}`;
           return (
-            <div className="campo" key={i.id}>
-              <label htmlFor={idCampo}>{i.nombre}</label>
-              <span className="con-unidad">
-                <input
-                  id={idCampo}
-                  name={`gasto-${i.id}`}
-                  inputMode="decimal"
-                  autoComplete="off"
-                  value={valor(i)}
-                  onChange={(e) => setManual((m) => ({ ...m, [i.id]: e.target.value }))}
-                  aria-describedby={`${idCampo}-hay`}
-                />
-                <span className="unidad">{abreviaturaUnidad(i.unidad)}</span>
-              </span>
-              <small className="ayuda" id={`${idCampo}-hay`}>
-                Hay {textoCantidad(i.existencias, i.unidad)}.
-              </small>
-            </div>
+            <Campo
+              key={i.id}
+              etiqueta={i.nombre}
+              unidad={abreviaturaUnidad(i.unidad)}
+              ayuda={`Hay ${textoCantidad(i.existencias, i.unidad)}.`}
+            >
+              <input
+                id={idCampo}
+                name={`gasto-${i.id}`}
+                inputMode="decimal"
+                autoComplete="off"
+                value={valor(i)}
+                onChange={(e) => setManual((m) => ({ ...m, [i.id]: e.target.value }))}
+              />
+            </Campo>
           );
         })}
       </div>

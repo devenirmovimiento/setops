@@ -6,6 +6,7 @@ import type { Pausa } from "@/lib/api-estacion/tipos";
 import { pausarCaja, type EstadoAccionPausa } from "../estaciones/[id]/acciones";
 import { duracion } from "@/lib/duracion";
 import { MensajeResultado } from "./compartidos";
+import { Boton } from "./boton";
 
 /**
  * Botones de la pausa de mantenimiento (`POST` y `DELETE /api/pausa`): 10, 20 o 30
@@ -25,22 +26,22 @@ export function FormularioPausa({ estacionId, pausa }: { estacionId: number; pau
       ) : null}
       <div className="fila" role="group" aria-label={pausa.activa ? "Alargar la pausa o reanudar" : "Duración de la pausa"}>
         {pausa.activa ? (
-          <button type="submit" name="reanudar" value="1" disabled={enviando}>
+          <Boton type="submit" name="reanudar" value="1" disabled={enviando}>
             Reanudar
-          </button>
+          </Boton>
         ) : null}
         {MINUTOS_DE_PAUSA.map((minutos) => (
-          <button
+          <Boton
             key={minutos}
             type="submit"
             name="minutos"
             value={minutos}
-            className={pausa.activa ? "secundario" : undefined}
+            variante={pausa.activa ? "secundario" : "primario"}
             // Pedir menos de lo que queda no la acorta: para eso está «Reanudar».
             disabled={enviando || (pausa.activa && minutos * 60 <= pausa.restante_s)}
           >
             {pausa.activa ? `Alargar a ${minutos} min` : `Pausar ${minutos} min`}
-          </button>
+          </Boton>
         ))}
       </div>
       <MensajeResultado resultado={resultado} enviando={enviando} />

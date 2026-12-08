@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import { Boton } from "./boton";
 import { DialogoConfirmar } from "./dialogo-confirmar";
 
 /**
@@ -54,9 +55,9 @@ export function BotonConfirmar({
             {Object.entries(campos).map(([nombre, valor]) => (
               <input key={nombre} type="hidden" name={nombre} value={valor} />
             ))}
-            <button type="submit" className="peligro pequeno" aria-label={`${confirmar}: ${objeto}`}>
+            <Boton type="submit" variante="peligro" tamano="pequeno" aria-label={`${confirmar}: ${objeto}`}>
               {confirmar}
-            </button>
+            </Boton>
           </form>
         </div>
       </details>

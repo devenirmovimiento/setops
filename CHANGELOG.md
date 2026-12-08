@@ -9,6 +9,14 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+- **Botones y campos con sus primitivas.** Todo botón es `Boton` o `BotonEnlace` (variantes
+  primario, secundario, discreto, peligro y plano; tamaños normal y pequeño; icono; ocupado), y
+  todo campo `Campo`, `CampoCasilla` o `GrupoOpciones`: un test falla si vuelve un `<button>`,
+  un `className="boton…"` o un `className="campo"` a mano. Lo que se ve: los botones tienen
+  hover; un enlace con aspecto de botón mide lo mismo que un botón de su variante (los
+  enlaces-botón pequeños son algo más bajos y los normales, más grandes); cada error de campo
+  marca `aria-invalid` y se lee con el campo; y «Dejar de comparar» de las fotos sale discreto,
+  como pedía su código.
 - **Capa semántica de tokens y `@layer` en los estilos.** Los colores tienen una sola fuente,
   `web/src/lib/paleta.ts`, de la que salen `variables.css` (`npm run paleta`), el icono, la
   barra del navegador, el manifiesto y los esquemas SVG. Sobre la paleta, una capa semántica

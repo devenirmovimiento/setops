@@ -50,7 +50,8 @@ main:focus {
   top: 0.75rem;
 }
 
-/* Lo que se pulsa cambia de color sin saltos, y los botones ceden un poco al pulsarlos. */
+/* Lo que se pulsa cambia de color sin saltos (los botones, además, ceden un poco al pulsarlos:
+   `.boton:active`, en `componentes/botones.css`). */
 a,
 button,
 summary,
@@ -63,10 +64,6 @@ textarea {
     color var(--mov-rapido) var(--curva),
     outline-color var(--mov-rapido) var(--curva),
     opacity var(--mov-rapido) var(--curva);
-}
-
-button:active:not(:disabled) {
-  transform: translateY(1px);
 }
 
 /* Entradas: lo que aparece en pantalla por algo que se acaba de hacer. */
@@ -200,23 +197,14 @@ textarea {
   resize: vertical;
 }
 
+/* Un `<button>` sin clase no tiene aspecto: el de los botones es `.boton` (componente
+   `Boton`, `estilos/componentes/botones.css`). Aquí solo lo que hereda y el cursor. */
 button {
   font: inherit;
-  padding: var(--espacio-3) var(--espacio-5);
-  border-radius: var(--radio-pequeno);
-  border: var(--grosor-fino) solid var(--acento);
-  background: var(--acento);
-  color: var(--sobre-acento);
+  color: inherit;
   cursor: pointer;
 }
 
 button:disabled {
-  opacity: 0.6;
   cursor: not-allowed;
-}
-
-/* Inactivo no es «ocupado» (arriba, «no disponible»): el cursor de espera solo cuando el
-   botón dice que está trabajando, con aria-busy. */
-button[aria-busy="true"] {
-  cursor: progress;
 }

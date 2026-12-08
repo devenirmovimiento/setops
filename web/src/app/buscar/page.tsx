@@ -7,6 +7,7 @@ import { CabeceraSeccion } from "../componentes/cabecera-seccion";
 import { Vacio } from "../componentes/compartidos";
 import { EnlaceResultado, Resaltado } from "../componentes/resaltado";
 import { cargarVista } from "@/lib/vista-activa";
+import { Boton } from "@/app/componentes/boton";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Buscar" };
@@ -44,7 +45,7 @@ export default async function Buscar({
           Qué buscar
         </label>
         <input id="buscar-q" type="search" name="q" defaultValue={consulta} maxLength={LONGITUD_CONSULTA} autoComplete="off" />
-        <button type="submit">Buscar</button>
+        <Boton type="submit">Buscar</Boton>
       </form>
       {consulta ? (
         <p className="meta" role="status" data-buscar-total>

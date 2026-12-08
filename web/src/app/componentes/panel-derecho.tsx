@@ -9,6 +9,7 @@
 
 import type { ReactNode } from "react";
 import Link from "./enlace";
+import { BotonEnlace, type TamanoBoton, type VarianteBoton } from "./boton";
 import { enlaceCon } from "@/lib/vista";
 import { AsaAncho, CerrarConEscape, FocoPanel } from "./panel-derecho-cliente";
 
@@ -32,24 +33,41 @@ export function enlacePanel(ruta: string, parametros: Parametros, panel: string 
   return enlaceCon(ruta, { ...sinPanel(parametros), [PARAMETRO_PANEL]: panel ?? undefined });
 }
 
-/** Botón que abre un panel derecho sin moverse de sitio. */
+/**
+ * Botón que abre un panel derecho sin moverse de sitio. Por defecto, un botón secundario
+ * pequeño; con `comoEnlace`, un enlace de texto con la clase que se le dé.
+ */
 export function EnlacePanel({
   ruta,
   parametros,
   panel,
-  className = "boton secundario pequeno",
+  variante = "secundario",
+  tamano = "pequeno",
+  comoEnlace,
+  className,
   children,
 }: {
   ruta: string;
   parametros: Parametros;
   panel: string;
+  variante?: VarianteBoton;
+  tamano?: TamanoBoton;
+  comoEnlace?: boolean;
   className?: string;
   children: ReactNode;
 }) {
+  const href = enlacePanel(ruta, parametros, panel);
+  if (comoEnlace) {
+    return (
+      <Link href={href} className={className} scroll={false} data-abre-panel={panel}>
+        {children}
+      </Link>
+    );
+  }
   return (
-    <Link href={enlacePanel(ruta, parametros, panel)} className={className} scroll={false} data-abre-panel={panel}>
+    <BotonEnlace href={href} variante={variante} tamano={tamano} className={className} scroll={false} data-abre-panel={panel}>
       {children}
-    </Link>
+    </BotonEnlace>
   );
 }
 
@@ -84,9 +102,9 @@ export function PanelDerecho({
             <h2 id="panel-derecho-titulo">{titulo}</h2>
             {subtitulo ? <p className="meta">{subtitulo}</p> : null}
           </div>
-          <Link href={cerrar} className="boton secundario pequeno" scroll={false} data-cierra-panel>
+          <BotonEnlace href={cerrar} variante="secundario" tamano="pequeno" scroll={false} data-cierra-panel>
             Cerrar
-          </Link>
+          </BotonEnlace>
         </header>
         <div className="panel-derecho-cuerpo">{children}</div>
       </aside>

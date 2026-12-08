@@ -5,6 +5,7 @@
 // formulario del paso con `name="paso"`. Lo usa el asistente de /cultivos/nuevo.
 
 import Link from "./enlace";
+import { Boton } from "./boton";
 
 export interface PasoVisible {
   id: string;
@@ -71,14 +72,14 @@ export function BotonesPaso({
   return (
     <div className="botones-paso">
       {siguiente ? (
-        <button type="submit" name="paso" value={siguiente.id} data-siguiente={siguiente.id}>
+        <Boton type="submit" name="paso" value={siguiente.id} data-siguiente={siguiente.id}>
           {textoSiguiente ?? `Siguiente: ${siguiente.titulo}`}
-        </button>
+        </Boton>
       ) : null}
       {anterior ? (
-        <button type="submit" name="paso" value={anterior.id} className="secundario" data-anterior={anterior.id} formNoValidate>
+        <Boton type="submit" name="paso" value={anterior.id} variante="secundario" data-anterior={anterior.id} formNoValidate>
           Atrás: {anterior.titulo}
-        </button>
+        </Boton>
       ) : null}
     </div>
   );

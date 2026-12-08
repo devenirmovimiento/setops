@@ -45,7 +45,7 @@
   flex: 1 1 auto;
 }
 
-.aviso-temporal button.aviso-temporal-cerrar {
+.aviso-temporal .aviso-temporal-cerrar {
   font-size: var(--letra-base);
   line-height: var(--interlinea-justa);
   text-decoration: none;

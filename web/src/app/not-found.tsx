@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "@/app/componentes/enlace";
+import { BotonEnlace } from "@/app/componentes/boton";
 
 export const metadata: Metadata = { title: "Página no encontrada" };
 
@@ -20,9 +21,7 @@ export default function NoEncontrado() {
           quitado, o que el enlace esté mal escrito.
         </p>
         <p className="botones-confirmar">
-          <Link href="/" className="boton">
-            Ir a la portada
-          </Link>
+          <BotonEnlace href="/">Ir a la portada</BotonEnlace>
         </p>
       </section>
     </>

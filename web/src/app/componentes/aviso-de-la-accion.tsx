@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { COOKIE_AVISO, leerAviso } from "@/lib/aviso-temporal";
 import { cerrarAviso, deshacer } from "../sistema/papelera/acciones";
 import { AvisoTemporal, RegionAvisos } from "./aviso-temporal";
+import { Boton } from "./boton";
 
 /**
  * El aviso que dejó la última acción (src/lib/aviso-temporal.ts), en la región de avisos del
@@ -18,9 +19,9 @@ export async function AvisoDeLaAccion() {
             <form action={deshacer}>
               <input type="hidden" name="tipo" value={aviso.deshacer.tipo} />
               <input type="hidden" name="id" value={aviso.deshacer.id} />
-              <button type="submit" className="secundario pequeno" data-deshacer>
+              <Boton type="submit" variante="secundario" tamano="pequeno" data-deshacer>
                 Deshacer
-              </button>
+              </Boton>
             </form>
           ) : null}
         </AvisoTemporal>

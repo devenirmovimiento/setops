@@ -9,6 +9,8 @@ import { useFormStatus } from "react-dom";
 import { EJEMPLOS_TAREA, LONGITUD_TAREA, TIPOS_TAREA, type TipoTarea } from "@/lib/tareas-formato";
 import { crear, type EstadoTarea } from "../tareas/acciones";
 import { MensajeResultado } from "./compartidos";
+import { Boton } from "@/app/componentes/boton";
+import { Campo, CampoCasilla } from "@/app/componentes/campo";
 
 export function FormularioTarea({
   tipo: tipoInicial = "general",
@@ -46,8 +48,7 @@ export function FormularioTarea({
       {cultivoId !== undefined ? <input type="hidden" name="cultivo" value={cultivoId} /> : null}
       {cultivoId === undefined && estacionId !== undefined ? <input type="hidden" name="estacion" value={estacionId} /> : null}
       <div className="campos">
-        <div className="campo">
-          <label htmlFor={`tipo-tarea-${sufijo}`}>Tipo</label>
+        <Campo etiqueta="Tipo">
           <select id={`tipo-tarea-${sufijo}`} name="tipo" value={tipo} onChange={(e) => setTipo(e.target.value as TipoTarea)}>
             {(Object.keys(TIPOS_TAREA) as TipoTarea[]).map((t) => (
               <option key={t} value={t}>
@@ -55,9 +56,8 @@ export function FormularioTarea({
               </option>
             ))}
           </select>
-        </div>
-        <div className="campo campo-ancho">
-          <label htmlFor={`titulo-tarea-${sufijo}`}>Qué hay que hacer</label>
+        </Campo>
+        <Campo etiqueta="Qué hay que hacer" className="campo-ancho">
           <input
             id={`titulo-tarea-${sufijo}`}
             name="titulo"
@@ -66,19 +66,14 @@ export function FormularioTarea({
             autoComplete="off"
             placeholder={EJEMPLOS_TAREA[tipo]}
           />
-        </div>
-        <div className="campo">
-          <label htmlFor={`vence-tarea-${sufijo}`}>Para cuándo</label>
-          <input id={`vence-tarea-${sufijo}`} name="vence" type="date" defaultValue={vence} required={repite} aria-describedby={`ayuda-vence-${sufijo}`} />
-          <small className="ayuda" id={`ayuda-vence-${sufijo}`}>
-            {repite ? "La primera vez." : "Vacío: sin fecha."}
-          </small>
-        </div>
+        </Campo>
+        <Campo etiqueta="Para cuándo" ayuda={repite ? "La primera vez." : "Vacío: sin fecha."}>
+          <input id={`vence-tarea-${sufijo}`} name="vence" type="date" defaultValue={vence} required={repite} />
+        </Campo>
       </div>
       <div className="campos">
         {cultivoId === undefined && estacionId === undefined && cultivos.length > 0 ? (
-          <div className="campo">
-            <label htmlFor={`cultivo-tarea-${sufijo}`}>Cultivo</label>
+          <Campo etiqueta="Cultivo">
             <select id={`cultivo-tarea-${sufijo}`} name="cultivo" defaultValue="">
               <option value="">Ninguno</option>
               {cultivos.map((c) => (
@@ -87,11 +82,10 @@ export function FormularioTarea({
                 </option>
               ))}
             </select>
-          </div>
+          </Campo>
         ) : null}
         {cultivoId === undefined && estacionId === undefined && estaciones.length > 0 ? (
-          <div className="campo">
-            <label htmlFor={`estacion-tarea-${sufijo}`}>Estación</label>
+          <Campo etiqueta="Estación">
             <select id={`estacion-tarea-${sufijo}`} name="estacion" defaultValue="">
               <option value="">Ninguna</option>
               {estaciones.map((e) => (
@@ -100,32 +94,33 @@ export function FormularioTarea({
                 </option>
               ))}
             </select>
-          </div>
+          </Campo>
         ) : null}
-        <div className="campo">
-          <label className="casilla">
-            <input type="checkbox" checked={repite} onChange={(e) => setRepite(e.target.checked)} /> Se repite
-          </label>
-          {repite ? (
-            <span className="con-unidad aparece">
-              <span className="unidad">cada</span>
-              <input
-                name="repetir_dias"
-                inputMode="numeric"
-                required
-                defaultValue="7"
-                aria-label="Cada cuántos días se repite"
-                autoComplete="off"
-              />
-              <span className="unidad">días</span>
-            </span>
-          ) : null}
-        </div>
+        <CampoCasilla
+          etiqueta="Se repite"
+          extra={
+            repite ? (
+              <span className="con-unidad aparece">
+                <span className="unidad">cada</span>
+                <input
+                  name="repetir_dias"
+                  inputMode="numeric"
+                  required
+                  defaultValue="7"
+                  aria-label="Cada cuántos días se repite"
+                  autoComplete="off"
+                />
+                <span className="unidad">días</span>
+              </span>
+            ) : null
+          }
+        >
+          <input type="checkbox" checked={repite} onChange={(e) => setRepite(e.target.checked)} />
+        </CampoCasilla>
       </div>
       <details className="mas-campos">
         <summary>Añadir detalle</summary>
-        <div className="campo">
-          <label htmlFor={`detalle-tarea-${sufijo}`}>Detalle</label>
+        <Campo etiqueta="Detalle">
           <textarea
             id={`detalle-tarea-${sufijo}`}
             name="detalle"
@@ -133,12 +128,12 @@ export function FormularioTarea({
             maxLength={LONGITUD_TAREA.detalle}
             placeholder={tipo === "compra" ? "Cantidad, dónde comprarlo, enlace…" : undefined}
           />
-        </div>
+        </Campo>
       </details>
       <div className="fila">
-        <button type="submit" disabled={enviando}>
+        <Boton type="submit" disabled={enviando}>
           {enviando ? "Apuntando…" : "Apuntar la tarea"}
-        </button>
+        </Boton>
       </div>
       <MensajeResultado resultado={estado} />
     </form>
@@ -149,8 +144,9 @@ export function FormularioTarea({
 export function BotonHecha({ titulo, hecha = false }: { titulo: string; hecha?: boolean }) {
   const { pending } = useFormStatus();
   return (
-    <button
+    <Boton
       type="submit"
+      variante="plano"
       className="marcar-tarea"
       aria-busy={pending || undefined}
       aria-label={hecha ? `Volver a dejar pendiente: ${titulo}` : `Marcar como hecha: ${titulo}`}
@@ -160,6 +156,6 @@ export function BotonHecha({ titulo, hecha = false }: { titulo: string; hecha?: 
       <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false">
         <path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
-    </button>
+    </Boton>
   );
 }

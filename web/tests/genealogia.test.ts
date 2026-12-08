@@ -396,8 +396,8 @@ describe("página del cultivo", () => {
     const html = await paginaCultivo(c.id, { desde: "qr" });
     expect(html.indexOf("data-desde-qr")).toBeLessThan(html.indexOf('id="resumen"'));
     expect([...html.matchAll(/data-accion-qr="(\w+)"/g)].map((m) => m[1])).toEqual(["anotar", "foto", "cosecha"]);
-    expect(html).toMatch(new RegExp(`href="/cultivos/${c.id}\\?desde=qr&amp;panel=anotar"[^>]*data-accion-qr="anotar"`));
-    expect(html).toMatch(new RegExp(`href="/cultivos/${c.id}\\?desde=qr&amp;panel=anotar&amp;anotar=cosecha"[^>]*data-accion-qr="cosecha"`));
+    expect(html).toMatch(new RegExp(`<a(?=[^>]*href="/cultivos/${c.id}\\?desde=qr&amp;panel=anotar")[^>]*data-accion-qr="anotar"`));
+    expect(html).toMatch(new RegExp(`<a(?=[^>]*href="/cultivos/${c.id}\\?desde=qr&amp;panel=anotar&amp;anotar=cosecha")[^>]*data-accion-qr="cosecha"`));
     expect(html).not.toContain('id="fotos-anotacion"');
     // Con el panel abierto, «Hacer una foto» es la etiqueta del campo de fotos del formulario.
     const conPanel = await paginaCultivo(c.id, { desde: "qr", panel: "anotar" });

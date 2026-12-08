@@ -3,6 +3,7 @@
 import { useActionState, useState } from "react";
 import { cambiarServicio, type EstadoAccionServicio } from "../estaciones/[id]/acciones";
 import { MensajeResultado } from "./compartidos";
+import { Boton } from "./boton";
 
 /**
  * Interruptor «En servicio / Fuera de servicio» (`PUT /api/servicio`). En dos pasos: el
@@ -48,25 +49,25 @@ export function FormularioServicio({ estacionId, fuera }: { estacionId: number; 
             )}
           </p>
           <div className="fila">
-            <button type="submit" disabled={enviando} data-confirmar-servicio>
+            <Boton type="submit" disabled={enviando} data-confirmar-servicio>
               {fuera ? "Sí, poner en servicio" : "Sí, poner fuera de servicio"}
-            </button>
-            <button type="button" className="secundario" onClick={() => setConfirmando(false)}>
+            </Boton>
+            <Boton type="button" variante="secundario" onClick={() => setConfirmando(false)}>
               Cancelar
-            </button>
+            </Boton>
           </div>
         </div>
       ) : (
         <div className="fila">
-          <button
+          <Boton
             type="button"
-            className={fuera ? undefined : "secundario"}
+            variante={fuera ? "primario" : "secundario"}
             disabled={enviando}
             onClick={() => setConfirmando(true)}
             data-cambiar-servicio
           >
             {enviando ? "Cambiando…" : fuera ? "Poner en servicio…" : "Poner fuera de servicio…"}
-          </button>
+          </Boton>
         </div>
       )}
       <MensajeResultado resultado={confirmando ? null : resultado} enviando={enviando} />

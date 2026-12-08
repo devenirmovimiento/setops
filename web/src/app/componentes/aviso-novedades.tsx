@@ -5,6 +5,7 @@
 
 import { VERSION_WEB, hayNovedadesSinVer, leerNovedades } from "@/lib/novedades";
 import { cerrarAvisoNovedades } from "../acciones-ayuda";
+import { Boton } from "./boton";
 
 export function AvisoNovedades() {
   if (!hayNovedadesSinVer(leerNovedades().huella)) return null;
@@ -12,12 +13,12 @@ export function AvisoNovedades() {
     <div className="aviso-novedades" role="note" data-aviso-novedades>
       <span>La web se ha actualizado (versión {VERSION_WEB}).</span>
       <form action={cerrarAvisoNovedades}>
-        <button type="submit" name="ir" value="1" className="secundario pequeno">
+        <Boton type="submit" name="ir" value="1" variante="secundario" tamano="pequeno">
           Ver las novedades
-        </button>
-        <button type="submit" name="ir" value="0" className="secundario pequeno" aria-label="Cerrar el aviso de novedades">
+        </Boton>
+        <Boton type="submit" name="ir" value="0" variante="secundario" tamano="pequeno" aria-label="Cerrar el aviso de novedades">
           Cerrar
-        </button>
+        </Boton>
       </form>
     </div>
   );

@@ -10,6 +10,7 @@ import { BotonConfirmar } from "@/app/componentes/boton-confirmar";
 import { DialogoConfirmar, useConfirmacion } from "@/app/componentes/dialogo-confirmar";
 import { DialogoPaleta } from "@/app/componentes/paleta";
 import { accionDeEjemplo } from "./acciones";
+import { Boton } from "@/app/componentes/boton";
 
 /** `useConfirmacion()`: el modal dentro de un manejador, y lo que se respondió. */
 export function EjemploConfirmacion() {
@@ -36,12 +37,12 @@ export function EjemploConfirmacion() {
   return (
     <>
       <div className="fila">
-        <button type="button" className="secundario" onClick={() => preguntar(false)} data-ejemplo-confirmar="normal">
+        <Boton type="button" variante="secundario" onClick={() => preguntar(false)} data-ejemplo-confirmar="normal">
           Abrir el modal
-        </button>
-        <button type="button" className="secundario" onClick={() => preguntar(true)} data-ejemplo-confirmar="peligro">
+        </Boton>
+        <Boton type="button" variante="secundario" onClick={() => preguntar(true)} data-ejemplo-confirmar="peligro">
           Abrir el modal de algo que no se deshace
-        </button>
+        </Boton>
       </div>
       <p className="meta" role="status" data-ejemplo-respuesta>
         {respuesta}
@@ -62,9 +63,9 @@ export function EjemploDialogoConfirmar() {
   return (
     <>
       <div className="fila">
-        <button type="button" className="secundario" onClick={() => setAbierto(true)} data-ejemplo-dialogo>
+        <Boton type="button" variante="secundario" onClick={() => setAbierto(true)} data-ejemplo-dialogo>
           Abrir DialogoConfirmar
-        </button>
+        </Boton>
       </div>
       <p className="meta" role="status" data-ejemplo-respuesta-dialogo>
         {respuesta}
@@ -110,28 +111,28 @@ export function EjemploAvisoTemporal() {
   return (
     <>
       <div className="fila">
-        <button type="button" className="secundario" onClick={() => mostrar("Tarea borrada.", false, true)} data-ejemplo-aviso="deshacer">
+        <Boton type="button" variante="secundario" onClick={() => mostrar("Tarea borrada.", false, true)} data-ejemplo-aviso="deshacer">
           Borrar algo que se puede recuperar
-        </button>
-        <button type="button" className="secundario" onClick={() => mostrar("Tarea recuperada.", false, false)} data-ejemplo-aviso="normal">
+        </Boton>
+        <Boton type="button" variante="secundario" onClick={() => mostrar("Tarea recuperada.", false, false)} data-ejemplo-aviso="normal">
           Un aviso sin botón
-        </button>
-        <button
+        </Boton>
+        <Boton
           type="button"
-          className="secundario"
+          variante="secundario"
           onClick={() => mostrar("No se ha recuperado. El cultivo está cerrado.", true, false)}
           data-ejemplo-aviso="error"
         >
           Uno de error
-        </button>
+        </Boton>
       </div>
       <RegionAvisos enLinea>
         {aviso ? (
           <AvisoTemporal clave={aviso.clave} texto={aviso.texto} error={aviso.error}>
             {aviso.deshacer ? (
-              <button type="button" className="secundario pequeno" onClick={() => mostrar("Deshecho (es un ejemplo).", false, false)}>
+              <Boton type="button" variante="secundario" tamano="pequeno" onClick={() => mostrar("Deshecho (es un ejemplo).", false, false)}>
                 Deshacer
-              </button>
+              </Boton>
             ) : null}
           </AvisoTemporal>
         ) : null}
@@ -146,9 +147,9 @@ export function EjemploPaleta() {
   return (
     <>
       <div className="fila">
-        <button type="button" className="secundario" onClick={() => setAbierta(true)} data-ejemplo-paleta>
+        <Boton type="button" variante="secundario" onClick={() => setAbierta(true)} data-ejemplo-paleta>
           Abrir la paleta
-        </button>
+        </Boton>
       </div>
       {abierta ? <DialogoPaleta alCerrar={() => setAbierta(false)} /> : null}
     </>

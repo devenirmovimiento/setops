@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import Link from "@/app/componentes/enlace";
+import { Boton } from "@/app/componentes/boton";
+import { Campo } from "@/app/componentes/campo";
 import {
   PASOS_ASISTENTE,
   cajasAsistente,
@@ -122,13 +124,13 @@ export default async function NuevoCultivo({ searchParams }: { searchParams: Pro
             <div className="botones-paso">
               <form action={crearConAsistente} data-formulario="asistente-alta">
                 {ocultos()}
-                <button type="submit">Empezar el cultivo</button>
+                <Boton type="submit">Empezar el cultivo</Boton>
               </form>
               <form method="get" action="/cultivos/nuevo">
                 {ocultos()}
-                <button type="submit" name="paso" value="con-que" className="secundario" data-anterior="con-que">
+                <Boton type="submit" name="paso" value="con-que" variante="secundario" data-anterior="con-que">
                   Atrás: Con qué
-                </button>
+                </Boton>
               </form>
             </div>
           </Resumen>
@@ -157,8 +159,24 @@ function PasoQue({ estado }: { estado: EstadoAsistente }) {
     <fieldset className="paso-asistente">
       <legend>Qué vas a cultivar</legend>
       <div className="campos">
-        <div className="campo">
-          <label htmlFor="especie-asistente">Especie</label>
+        <Campo
+          etiqueta="Especie"
+          ayuda={
+            <>
+              Una del <Link href="/recetas">catálogo</Link> propone su receta en el paso siguiente. Se puede escribir
+              cualquier otra.
+            </>
+          }
+          extra={
+            <datalist id="especies-asistente">
+              {ESPECIES.map((e) => (
+                <option key={e.clave} value={e.cientifico}>
+                  {e.nombre}
+                </option>
+              ))}
+            </datalist>
+          }
+        >
           <input
             id="especie-asistente"
             name="especie"
@@ -167,22 +185,9 @@ function PasoQue({ estado }: { estado: EstadoAsistente }) {
             list="especies-asistente"
             autoComplete="off"
             placeholder="Pleurotus ostreatus"
-            aria-describedby="ayuda-especie-asistente"
           />
-          <datalist id="especies-asistente">
-            {ESPECIES.map((e) => (
-              <option key={e.clave} value={e.cientifico}>
-                {e.nombre}
-              </option>
-            ))}
-          </datalist>
-          <small className="ayuda" id="ayuda-especie-asistente">
-            Una del <Link href="/recetas">catálogo</Link> propone su receta en el paso siguiente. Se puede escribir
-            cualquier otra.
-          </small>
-        </div>
-        <div className="campo">
-          <label htmlFor="nombre-asistente">Nombre</label>
+        </Campo>
+        <Campo etiqueta="Nombre" ayuda={<>Vacío: «{propuesta}» (la especie y su número de lote).</>}>
           <input
             id="nombre-asistente"
             name="nombre"
@@ -190,16 +195,11 @@ function PasoQue({ estado }: { estado: EstadoAsistente }) {
             maxLength={80}
             autoComplete="off"
             placeholder={propuesta}
-            aria-describedby="ayuda-nombre-asistente"
           />
-          <small className="ayuda" id="ayuda-nombre-asistente">
-            Vacío: «{propuesta}» (la especie y su número de lote).
-          </small>
-        </div>
-        <div className="campo">
-          <label htmlFor="inicio-asistente">Inicio</label>
+        </Campo>
+        <Campo etiqueta="Inicio">
           <input id="inicio-asistente" name="inicio" type="date" defaultValue={estado.inicio} required />
-        </div>
+        </Campo>
       </div>
       <p className="meta">Catálogo: {ESPECIES.map((e) => `${e.nombre} (${e.cientifico})`).join(", ")}.</p>
     </fieldset>
@@ -254,9 +254,9 @@ function PasoComo({ estado, zona }: { estado: EstadoAsistente; zona: string }) {
         </div>
       ) : null}
       <p>
-        <button type="submit" name="paso" value="como" className="secundario pequeno" formNoValidate>
+        <Boton type="submit" name="paso" value="como" variante="secundario" tamano="pequeno" formNoValidate>
           Ver el calendario de la elegida
-        </button>
+        </Boton>
       </p>
     </fieldset>
   );
@@ -388,8 +388,7 @@ function PasoConQue({
         </div>
         {/* Sin JavaScript se ven los dos grupos; con :has(), solo el del tipo marcado. */}
         <div className="campos origen-de-cultivo">
-          <div className="campo">
-            <label htmlFor="origen-relacion-asistente">Cómo</label>
+          <Campo etiqueta="Cómo">
             <select id="origen-relacion-asistente" name="origen_relacion" defaultValue={o.relacion}>
               {Object.entries(RELACIONES_ORIGEN).map(([v, t]) => (
                 <option key={v} value={v}>
@@ -397,9 +396,8 @@ function PasoConQue({
                 </option>
               ))}
             </select>
-          </div>
-          <div className="campo">
-            <label htmlFor="origen-cultivo-asistente">Cultivo</label>
+          </Campo>
+          <Campo etiqueta="Cultivo">
             <select id="origen-cultivo-asistente" name="origen_cultivo" defaultValue={o.cultivo ?? ""}>
               <option value="">Elige uno</option>
               {origenes.map((x) => (
@@ -408,21 +406,18 @@ function PasoConQue({
                 </option>
               ))}
             </select>
-          </div>
+          </Campo>
         </div>
         <div className="campos origen-de-lote">
-          <div className="campo">
-            <label htmlFor="lote-proveedor-asistente">Proveedor</label>
+          <Campo etiqueta="Proveedor">
             <input id="lote-proveedor-asistente" name="lote_proveedor" defaultValue={o.proveedor} maxLength={80} placeholder="Micelios del Norte" autoComplete="off" />
-          </div>
-          <div className="campo">
-            <label htmlFor="lote-referencia-asistente">Referencia</label>
+          </Campo>
+          <Campo etiqueta="Referencia">
             <input id="lote-referencia-asistente" name="lote_referencia" defaultValue={o.referencia} maxLength={80} placeholder="Grano PO-2211, cepa HK35" autoComplete="off" />
-          </div>
-          <div className="campo">
-            <label htmlFor="lote-fecha-asistente">Fecha del lote</label>
+          </Campo>
+          <Campo etiqueta="Fecha del lote">
             <input id="lote-fecha-asistente" name="lote_fecha" type="date" defaultValue={o.fecha} />
-          </div>
+          </Campo>
         </div>
         <small className="ayuda">
           Opcional: de qué cultivo o de qué lote comprado viene, para seguir su linaje y, si uno se contamina, avisar de
@@ -434,10 +429,9 @@ function PasoConQue({
           No hay insumos de cultivo en el <Link href="/inventario">inventario</Link>: no se descuenta nada.
         </p>
       ) : null}
-      <div className="campo">
-        <label htmlFor="notas-asistente">Notas</label>
+      <Campo etiqueta="Notas">
         <textarea id="notas-asistente" name="notas" defaultValue={estado.notas} maxLength={2000} rows={3} />
-      </div>
+      </Campo>
     </fieldset>
   );
 }

@@ -8,6 +8,8 @@ import { FUNCIONES_SALIDA, NOMBRES_FUNCION, esIdFijo, nombreSalida } from "@/lib
 import { PIEZAS_CONMUTADOR, cargasDeFuncion, piezaDe, textoConsumo } from "@/lib/componentes/catalogo";
 import type { ErrorCampo } from "@/lib/cableado/configurador";
 import { pinSensor, type Configuracion, type PinSensor } from "@/lib/cableado/datos";
+import { Boton } from "@/app/componentes/boton";
+import { Campo } from "@/app/componentes/campo";
 
 function Pin({
   nombre,
@@ -28,14 +30,8 @@ function Pin({
   // Un GPIO que no es de la tabla (de una estación) se enseña igual, para que se vea el error.
   const opciones = valor !== null && valor >= 0 && !(PINES_LIBRES as readonly number[]).includes(valor) ? [valor, ...PINES_LIBRES] : [...PINES_LIBRES];
   return (
-    <div className={`campo${suyos.length ? " invalido" : ""}`}>
-      <label htmlFor={id}>{etiqueta}</label>
-      <select
-        id={id}
-        name={nombre}
-        defaultValue={valor === null || valor < 0 ? "" : String(valor)}
-        {...(suyos.length ? { "aria-invalid": true, "aria-describedby": `${id}-error` } : {})}
-      >
+    <Campo etiqueta={etiqueta} error={suyos.length ? suyos.map((e) => e.mensaje).join(" ") : undefined}>
+      <select id={id} name={nombre} defaultValue={valor === null || valor < 0 ? "" : String(valor)}>
         {vacio !== undefined || valor === null || valor < 0 ? <option value="">{vacio ?? "Elige un GPIO"}</option> : null}
         {opciones.map((p) => (
           <option key={p} value={p}>
@@ -43,12 +39,7 @@ function Pin({
           </option>
         ))}
       </select>
-      {suyos.length ? (
-        <small className="error" id={`${id}-error`}>
-          {suyos.map((e) => e.mensaje).join(" ")}
-        </small>
-      ) : null}
-    </div>
+    </Campo>
   );
 }
 
@@ -89,8 +80,7 @@ export function FormularioConfigurador({
               </>
             ) : null}
             <div className="campos">
-              <div className="campo">
-                <label htmlFor={`cfg-c${k}`}>Carga</label>
+              <Campo etiqueta="Carga">
                 <select id={`cfg-c${k}`} name={`c${k}`} defaultValue={s.carga}>
                   {cargas.map((p) => (
                     <option key={p.id} value={p.id}>
@@ -98,9 +88,8 @@ export function FormularioConfigurador({
                     </option>
                   ))}
                 </select>
-              </div>
-              <div className="campo">
-                <label htmlFor={`cfg-m${k}`}>Lo que la conmuta</label>
+              </Campo>
+              <Campo etiqueta="Lo que la conmuta">
                 <select id={`cfg-m${k}`} name={`m${k}`} defaultValue={modulo}>
                   {PIEZAS_CONMUTADOR.map((p) => (
                     <option key={p.id} value={p.id}>
@@ -108,7 +97,7 @@ export function FormularioConfigurador({
                     </option>
                   ))}
                 </select>
-              </div>
+              </Campo>
               <Pin nombre={`p${k}`} etiqueta="GPIO" valor={s.pin} errores={errores} />
               {s.funcion === "humedad" ? (
                 <Pin nombre={`u${k}`} etiqueta="GPIO del pulso (solo con el atomizador por pulso)" valor={s.pinPulso} errores={errores} vacio="Sin pulso" />
@@ -121,9 +110,9 @@ export function FormularioConfigurador({
               </div>
             ) : null}
             {!fija ? (
-              <button type="submit" name="accion" value={`quitar-${k}`} className="secundario pequeno">
+              <Boton type="submit" name="accion" value={`quitar-${k}`} variante="secundario" tamano="pequeno">
                 Quitar {nombreSalida(s.id)}
-              </button>
+              </Boton>
             ) : null}
           </fieldset>
         );
@@ -145,9 +134,9 @@ export function FormularioConfigurador({
                 </option>
               ))}
             </select>
-            <button type="submit" name="accion" value="anadir" className="secundario">
+            <Boton type="submit" name="accion" value="anadir" variante="secundario">
               Añadir
-            </button>
+            </Boton>
           </div>
         )}
         <p className="ayuda">
@@ -188,9 +177,9 @@ export function FormularioConfigurador({
         </div>
       </fieldset>
 
-      <button type="submit">
+      <Boton type="submit">
         Ver el resultado
-      </button>
+      </Boton>
     </form>
   );
 }

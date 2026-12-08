@@ -15,6 +15,7 @@ import { borrar, completar, completarConMantenimiento, posponer, reabrir } from 
 import { Vacio } from "./compartidos";
 import { BotonHecha, FormularioTarea } from "./formulario-tarea";
 import { TablaDatos, type ColumnaTabla, type UrlTabla } from "./tabla";
+import { Boton } from "@/app/componentes/boton";
 
 const fechaHecha = new Intl.DateTimeFormat("es-ES", { day: "numeric", month: "short" });
 
@@ -76,9 +77,9 @@ export function ListaTareas({
                 // Hacer la tarea de un aviso ofrece apuntar el mantenimiento a la vez.
                 <form action={completarConMantenimiento} className="tarea-mantenimiento">
                   <input type="hidden" name="id" value={t.id} />
-                  <button type="submit" className="secundario pequeno" data-hecha-y-apuntada>
+                  <Boton type="submit" variante="secundario" tamano="pequeno" data-hecha-y-apuntada>
                     Hecha y apuntar el mantenimiento
-                  </button>
+                  </Boton>
                 </form>
               ) : null}
               {!compacta && !hecha && t.insumo_id !== null ? (
@@ -95,9 +96,9 @@ export function ListaTareas({
                     />
                     <span className="unidad">{abreviaturaUnidad(t.insumo_unidad)}</span>
                   </span>
-                  <button type="submit" className="secundario pequeno" data-hecha-y-apuntada>
+                  <Boton type="submit" variante="secundario" tamano="pequeno" data-hecha-y-apuntada>
                     Hecha y apuntar la compra
-                  </button>
+                  </Boton>
                   <Link href={`/inventario/${t.insumo_id}`} className="meta">
                     Ver en el inventario
                   </Link>
@@ -111,24 +112,24 @@ export function ListaTareas({
                     <form action={posponer}>
                       <input type="hidden" name="id" value={t.id} />
                       <input type="hidden" name="dias" value="1" />
-                      <button type="submit" className="discreto pequeno" title="Pasarla a mañana (o un día más)">
+                      <Boton type="submit" variante="discreto" tamano="pequeno" title="Pasarla a mañana (o un día más)">
                         +1 día
-                      </button>
+                      </Boton>
                     </form>
                     <form action={posponer}>
                       <input type="hidden" name="id" value={t.id} />
                       <input type="hidden" name="dias" value="7" />
-                      <button type="submit" className="discreto pequeno" title="Pasarla una semana">
+                      <Boton type="submit" variante="discreto" tamano="pequeno" title="Pasarla una semana">
                         +1 semana
-                      </button>
+                      </Boton>
                     </form>
                   </>
                 )}
                 <form action={borrar}>
                   <input type="hidden" name="id" value={t.id} />
-                  <button type="submit" className="discreto pequeno" aria-label={`Borrar la tarea: ${t.titulo}`}>
+                  <Boton type="submit" variante="discreto" tamano="pequeno" aria-label={`Borrar la tarea: ${t.titulo}`}>
                     Borrar
-                  </button>
+                  </Boton>
                 </form>
               </div>
             )}
@@ -205,9 +206,9 @@ export function TablaTareasHechas({ tareas, url }: { tareas: TareaConNombres[]; 
           </form>
           <form action={borrar}>
             <input type="hidden" name="id" value={t.id} />
-            <button type="submit" className="discreto pequeno" aria-label={`Borrar la tarea: ${t.titulo}`}>
+            <Boton type="submit" variante="discreto" tamano="pequeno" aria-label={`Borrar la tarea: ${t.titulo}`}>
               Borrar
-            </button>
+            </Boton>
           </form>
         </>
       )}

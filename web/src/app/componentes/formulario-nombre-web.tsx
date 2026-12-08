@@ -3,6 +3,8 @@
 import { useActionState } from "react";
 import { cambiarNombreWeb, type EstadoAccionNombre } from "../estaciones/[id]/acciones";
 import { MensajeResultado } from "./compartidos";
+import { Boton } from "./boton";
+import { Campo } from "./campo";
 
 /**
  * Campo para poner a mano el nombre con el que la estación se ve en la web: texto libre
@@ -26,8 +28,15 @@ export function FormularioNombreWeb({
   return (
     <form action={accion} className="formulario-nombre" data-formulario="nombre-web">
       <input type="hidden" name="estacion_id" value={estacionId} />
-      <div className="campo">
-        <label htmlFor="nombre-web-estacion">Nombre en la web</label>
+      <Campo
+        etiqueta="Nombre en la web"
+        ayuda={
+          <>
+            Hasta {maximo} caracteres, con mayúsculas, espacios, acentos o símbolos: «Caja 1 · Gírgola». Vacío, se ve
+            con el nombre de la placa («{nombreRed}»).
+          </>
+        }
+      >
         <input
           id="nombre-web-estacion"
           name="nombre"
@@ -38,16 +47,11 @@ export function FormularioNombreWeb({
           maxLength={maximo}
           placeholder={nombreRed}
           autoComplete="off"
-          aria-describedby="nombre-web-ayuda"
         />
-        <p className="ayuda" id="nombre-web-ayuda">
-          Hasta {maximo} caracteres, con mayúsculas, espacios, acentos o símbolos: «Caja 1 · Gírgola». Vacío, se ve con
-          el nombre de la placa («{nombreRed}»).
-        </p>
-      </div>
-      <button type="submit" disabled={enviando}>
+      </Campo>
+      <Boton type="submit" disabled={enviando}>
         {enviando ? "Guardando…" : "Guardar el nombre"}
-      </button>
+      </Boton>
       <MensajeResultado resultado={resultado} />
     </form>
   );

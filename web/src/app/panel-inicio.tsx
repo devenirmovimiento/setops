@@ -38,6 +38,7 @@ import { CabeceraSeccion } from "./componentes/cabecera-seccion";
 import { cargarVista } from "@/lib/vista-activa";
 import { marcarEntradaVista, marcarLoUltimoVisto } from "./acciones-actividad";
 import { resumenTareas, sumarDias, tareasPendientes, textoResumenTareas } from "@/lib/tareas";
+import { Boton, BotonEnlace } from "@/app/componentes/boton";
 
 
 /** La hora (ms) de los datos que se ven: la de la instantánea más reciente del recolector. */
@@ -138,9 +139,9 @@ export async function PanelInicio({
           data-sin-estaciones
           para="Aquí se siguen los cultivos en marcha de cada caja: su clima, su fase y lo que viene."
           accion={
-            <Link href="/estaciones" className="boton">
+            <BotonEnlace href="/estaciones">
               Dar de alta una estación
-            </Link>
+            </BotonEnlace>
           }
         >
           Todavía no hay ninguna estación dada de alta: sin ella no hay cajas ni cultivos que seguir.
@@ -150,9 +151,9 @@ export async function PanelInicio({
           data-sin-cultivos
           para="Aquí se siguen los cultivos en marcha de cada caja: su clima, su fase y lo que viene."
           accion={
-            <Link href={enlaceNuevoCultivo()} className="boton">
+            <BotonEnlace href={enlaceNuevoCultivo()}>
               Empezar un cultivo
-            </Link>
+            </BotonEnlace>
           }
         >
           {cajas.length === 1 ? "La estación está dada de alta" : `Las ${cajas.length} estaciones están dadas de alta`}, pero
@@ -192,9 +193,9 @@ export async function PanelInicio({
               <form action={marcarLoUltimoVisto} className="marcar-todo-visto">
                 <input type="hidden" name="ts" value={ultimo[0].ts} />
                 <input type="hidden" name="clave" value={ultimo[0].clave} />
-                <button type="submit" className="secundario pequeno" data-marcar-todo-visto>
+                <Boton type="submit" variante="secundario" tamano="pequeno" data-marcar-todo-visto>
                   Marcar todo como visto
-                </button>
+                </Boton>
               </form>
               <Link href="/actividad">Ver toda la actividad</Link>
             </>
@@ -207,14 +208,15 @@ export async function PanelInicio({
               <form action={marcarEntradaVista}>
                 <input type="hidden" name="ts" value={e.ts} />
                 <input type="hidden" name="clave" value={e.clave} />
-                <button
+                <Boton
                   type="submit"
-                  className="secundario pequeno"
+                  variante="secundario"
+                  tamano="pequeno"
                   data-marcar-visto={e.clave}
                   aria-label={`Marcar como visto: ${e.nombre}, ${e.texto}`}
                 >
                   Marcar como visto
-                </button>
+                </Boton>
               </form>
             )}
           />
@@ -280,7 +282,7 @@ export async function PanelInicio({
                     <Link href={`/estaciones/${c.estacion.id}/historico`} className="enlace-panel">
                       Histórico
                     </Link>
-                    <EnlacePanel ruta={rutaInicio()} parametros={parametros} panel={`consignas-${c.estacion.id}`} className="enlace-panel">
+                    <EnlacePanel ruta={rutaInicio()} parametros={parametros} panel={`consignas-${c.estacion.id}`} comoEnlace className="enlace-panel">
                       Cambiar consignas
                     </EnlacePanel>
                   </p>
@@ -388,19 +390,19 @@ export async function PanelInicio({
                           </div>
                         </dl>
                         <p className="acciones-fila">
-                          <Link href={`/cultivos/${cultivo.id}?panel=anotar`} className="boton">
+                          <BotonEnlace href={`/cultivos/${cultivo.id}?panel=anotar`}>
                             Anotar
-                          </Link>
-                          <Link href={`/cultivos/${cultivo.id}`} className="boton secundario">
+                          </BotonEnlace>
+                          <BotonEnlace href={`/cultivos/${cultivo.id}`} variante="secundario">
                             Abrir el cultivo
-                          </Link>
+                          </BotonEnlace>
                           {/* La alternativa al arrastre, a la vista: con el teclado o con el dedo (el
                               arrastre de HTML no funciona en una pantalla táctil), el formulario de
                               traslado de su página («Caja»). */}
                           {cajas.length > 1 ? (
-                            <Link href={`/cultivos/${cultivo.id}/ajustes#traslado`} className="boton secundario" data-trasladar>
+                            <BotonEnlace href={`/cultivos/${cultivo.id}/ajustes#traslado`} variante="secundario" data-trasladar>
                               Trasladar
-                            </Link>
+                            </BotonEnlace>
                           ) : null}
                         </p>
                       </li>
@@ -421,9 +423,9 @@ export async function PanelInicio({
                 <Vacio
                   para="Los cambios de fase que vienen, de todos los cultivos: cuándo cambiarán las consignas de cada caja."
                   accion={
-                    <Link href="/flujo" className="boton secundario">
+                    <BotonEnlace href="/flujo" variante="secundario">
                       Abrir el flujo de fases
-                    </Link>
+                    </BotonEnlace>
                   }
                 >
                   No hay ningún cambio de fase programado. Se programan solos al empezar un cultivo con receta, o a mano

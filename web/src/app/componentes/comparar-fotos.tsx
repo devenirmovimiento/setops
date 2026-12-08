@@ -6,7 +6,7 @@
 // enlazar. Sin JavaScript se ven lado a lado.
 
 import { useState, useSyncExternalStore, type CSSProperties } from "react";
-import Link from "./enlace";
+import { Boton, BotonEnlace } from "./boton";
 import { altFoto, sinSuscripcion, type FotoVista } from "./galeria-diario";
 
 type Modo = "lado" | "deslizador";
@@ -44,27 +44,29 @@ export function CompararFotos({ a, b, quitar }: { a: FotoVista; b: FotoVista; qu
         </h3>
         <div className="acciones-fila">
           <div className="conmutador-comparar" role="group" aria-label="Cómo comparar" hidden={!conJs}>
-            <button
+            <Boton
               type="button"
-              className="secundario pequeno"
+              variante="secundario"
+              tamano="pequeno"
               aria-pressed={modo === "lado"}
               onClick={() => setModo("lado")}
             >
               Lado a lado
-            </button>
-            <button
+            </Boton>
+            <Boton
               type="button"
-              className="secundario pequeno"
+              variante="secundario"
+              tamano="pequeno"
               aria-pressed={modo === "deslizador"}
               onClick={() => setModo("deslizador")}
               data-modo-deslizador
             >
               Deslizador
-            </button>
+            </Boton>
           </div>
-          <Link href={quitar} scroll={false} className="boton discreto pequeno" data-quitar-comparacion>
+          <BotonEnlace href={quitar} scroll={false} variante="discreto" tamano="pequeno" data-quitar-comparacion>
             Dejar de comparar
-          </Link>
+          </BotonEnlace>
         </div>
       </div>
       {modo === "lado" ? (

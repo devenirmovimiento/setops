@@ -12,6 +12,7 @@
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type PointerEvent } from "react";
 import Link from "./enlace";
+import { Boton } from "./boton";
 import { useModal } from "./usar-modal";
 
 /** Lo que la galería sabe de cada foto, ya listo para pintar. */
@@ -91,9 +92,16 @@ export function GaleriaDiario({ fotos, tramos }: { fotos: FotoVista[]; tramos: T
     <div className="galeria-diario" data-galeria={fotos.length} ref={caja}>
       {fotos.length > 1 ? (
         <p className="acciones-fila">
-          <button type="button" className="secundario pequeno" hidden={!conJs} onClick={() => abrir(0, true)} data-ver-evolucion>
+          <Boton
+            type="button"
+            variante="secundario"
+            tamano="pequeno"
+            hidden={!conJs}
+            onClick={() => abrir(0, true)}
+            data-ver-evolucion
+          >
             Ver la evolución
-          </button>
+          </Boton>
         </p>
       ) : null}
       {tramos.map((t) => (
@@ -274,22 +282,31 @@ export function VisorFotos({
           Foto {indice + 1} de {total} · día {f.dia}
         </p>
         <div className="visor-botones">
-          <button type="button" className="secundario pequeno" onClick={() => ir(-1)} disabled={indice === 0} data-anterior>
-            <span aria-hidden="true">←</span> Anterior
-          </button>
-          <button
+          <Boton
             type="button"
-            className="secundario pequeno"
+            variante="secundario"
+            tamano="pequeno"
+            onClick={() => ir(-1)}
+            disabled={indice === 0}
+            data-anterior
+          >
+            <span aria-hidden="true">←</span> Anterior
+          </Boton>
+          <Boton
+            type="button"
+            variante="secundario"
+            tamano="pequeno"
             onClick={() => ir(1)}
             disabled={indice === total - 1}
             data-siguiente
           >
             Siguiente <span aria-hidden="true">→</span>
-          </button>
+          </Boton>
           {total > 1 ? (
-            <button
+            <Boton
               type="button"
-              className="secundario pequeno"
+              variante="secundario"
+              tamano="pequeno"
               aria-pressed={reproduciendo}
               onClick={() => {
                 // Desde la última, vuelve a empezar.
@@ -299,11 +316,11 @@ export function VisorFotos({
               data-reproducir
             >
               {reproduciendo ? "Pausar" : "Reproducir"}
-            </button>
+            </Boton>
           ) : null}
-          <button type="button" className="pequeno" onClick={() => alCerrar(indice)} ref={cerrar} data-cerrar-visor>
+          <Boton type="button" tamano="pequeno" onClick={() => alCerrar(indice)} ref={cerrar} data-cerrar-visor>
             Cerrar
-          </button>
+          </Boton>
         </div>
       </div>
       <figure className="visor-figura" onPointerDown={empezarToque} onPointerUp={acabarToque} onPointerCancel={() => (inicioToque.current = null)}>

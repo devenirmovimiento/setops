@@ -7,6 +7,7 @@
 
 import { useActionState, useEffect, useState } from "react";
 import { MensajeResultado } from "./compartidos";
+import { Boton } from "./boton";
 
 interface ResultadoVersion {
   ok: boolean;
@@ -90,9 +91,9 @@ export function FormularioVersion({
   const esperandoVersion = resultado?.ok && resultado.version ? resultado.version : null;
   return (
     <form action={enviar} className="formulario-version" data-formulario-version={nombre}>
-      <button type="submit" className={peligro ? "peligro pequeno" : "secundario pequeno"} disabled={enviando || esperandoVersion !== null}>
+      <Boton type="submit" variante={peligro ? "peligro" : "secundario"} tamano="pequeno" disabled={enviando || esperandoVersion !== null}>
         {etiqueta}
-      </button>
+      </Boton>
       <MensajeResultado resultado={resultado} enviando={enviando} esperando={esperando} />
       {esperandoVersion ? <EsperaActualizacion hacia={esperandoVersion} /> : null}
     </form>

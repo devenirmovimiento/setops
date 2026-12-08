@@ -11,6 +11,7 @@ import { Vacio } from "../componentes/compartidos";
 import { FlujoReceta, TarjetaCultivoFlujo } from "../componentes/flujo-receta";
 import { AyudaTermino } from "@/app/componentes/ayuda-termino";
 import { cargarVista } from "@/lib/vista-activa";
+import { BotonEnlace } from "@/app/componentes/boton";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Flujo de fases" };
@@ -58,9 +59,9 @@ export default async function Flujo() {
           data-sin-cultivos
           para="El flujo enseña en qué fase de su receta está cada cultivo en marcha y deja pasarlo a la siguiente."
           accion={
-            <Link href={enlaceNuevoCultivo()} className="boton">
+            <BotonEnlace href={enlaceNuevoCultivo()}>
               Empezar un cultivo
-            </Link>
+            </BotonEnlace>
           }
         >
           No hay ningún cultivo en marcha.

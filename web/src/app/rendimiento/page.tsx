@@ -40,6 +40,8 @@ import {
 } from "../componentes/tablero-rendimiento";
 import { AyudaTermino } from "@/app/componentes/ayuda-termino";
 import { cargarVista } from "@/lib/vista-activa";
+import { Boton, BotonEnlace } from "@/app/componentes/boton";
+import { Campo } from "@/app/componentes/campo";
 
 export const dynamic = "force-dynamic";
 
@@ -87,9 +89,9 @@ export default async function Rendimiento({ searchParams }: { searchParams: Prom
           data-rendimiento-vacio
           para="El rendimiento compara lo cosechado por cultivo, especie, receta y caja, y lo relaciona con el clima."
           accion={
-            <Link href="/cultivos/nuevo" className="boton">
+            <BotonEnlace href="/cultivos/nuevo">
               Empezar un cultivo
-            </Link>
+            </BotonEnlace>
           }
         >
           Todavía no hay cultivos: sus cosechas saldrán aquí.
@@ -99,9 +101,9 @@ export default async function Rendimiento({ searchParams }: { searchParams: Prom
           data-rendimiento-vacio="filtro"
           motivo="filtro"
           accion={
-            <Link href={RUTA} className="boton secundario">
+            <BotonEnlace href={RUTA} variante="secundario">
               Quitar los filtros
-            </Link>
+            </BotonEnlace>
           }
         >
           Ningún cultivo pasa el filtro.
@@ -214,16 +216,13 @@ function FiltrosRendimiento({ t }: { t: Tablero }) {
     <form method="get" action={RUTA} className="tabla-filtros filtros-rendimiento" role="search" aria-label="Filtrar los cultivos del tablero">
       {agrupar !== "especie" ? <input type="hidden" name="agrupar" value={agrupar} /> : null}
       {periodo ? <input type="hidden" name="periodo" value={periodo} /> : null}
-      <div className="campo">
-        <label htmlFor="rendimiento-desde">Desde</label>
+      <Campo etiqueta="Desde">
         <input id="rendimiento-desde" type="date" name="desde" defaultValue={filtros.desde ?? ""} />
-      </div>
-      <div className="campo">
-        <label htmlFor="rendimiento-hasta">Hasta</label>
+      </Campo>
+      <Campo etiqueta="Hasta">
         <input id="rendimiento-hasta" type="date" name="hasta" defaultValue={filtros.hasta ?? ""} />
-      </div>
-      <div className="campo">
-        <label htmlFor="rendimiento-especie">Especie</label>
+      </Campo>
+      <Campo etiqueta="Especie">
         <select id="rendimiento-especie" name="especie" defaultValue={filtros.especie ?? ""}>
           <option value="">Todas</option>
           {t.opciones.especies.map((o) => (
@@ -232,9 +231,8 @@ function FiltrosRendimiento({ t }: { t: Tablero }) {
             </option>
           ))}
         </select>
-      </div>
-      <div className="campo">
-        <label htmlFor="rendimiento-caja">Caja</label>
+      </Campo>
+      <Campo etiqueta="Caja">
         <select id="rendimiento-caja" name="caja" defaultValue={filtros.caja === null ? "" : String(filtros.caja)}>
           <option value="">Todas</option>
           {t.opciones.cajas.map((o) => (
@@ -243,10 +241,10 @@ function FiltrosRendimiento({ t }: { t: Tablero }) {
             </option>
           ))}
         </select>
-      </div>
-      <button type="submit" className="secundario pequeno">
+      </Campo>
+      <Boton type="submit" variante="secundario" tamano="pequeno">
         Filtrar
-      </button>
+      </Boton>
       {hayFiltrosRendimiento(filtros) ? (
         <Link href={enlaceCon(RUTA, { agrupar: agrupar === "especie" ? undefined : agrupar, periodo: periodo ?? undefined })} data-quitar-filtro>
           Quitar los filtros

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "@/app/componentes/enlace";
+import { Boton } from "@/app/componentes/boton";
 
 /**
  * Error inesperado al dibujar una página. Se muestra dentro de la cabecera de siempre, sin
@@ -16,9 +17,9 @@ export default function ErrorPagina({ reset }: { error: Error & { digest?: strin
         en la web. Prueba otra vez dentro de un momento; si se repite, mira el registro del servidor.
       </p>
       <p className="botones-confirmar">
-        <button type="button" onClick={() => reset()}>
+        <Boton type="button" onClick={() => reset()}>
           Reintentar
-        </button>
+        </Boton>
         <Link href="/" className="enlace-panel">
           Ir a la portada
         </Link>

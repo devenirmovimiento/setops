@@ -1,3 +1,4 @@
+import { Boton } from "@/app/componentes/boton";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "@/app/componentes/enlace";
@@ -154,9 +155,9 @@ export default async function FichaInsumo({ params, searchParams }: Parametros) 
         <form action={retirar}>
           <input type="hidden" name="id" value={insumo.id} />
           {insumo.retirado_en !== null ? <input type="hidden" name="volver" value="1" /> : null}
-          <button type="submit" className="secundario">
+          <Boton type="submit" variante="secundario">
             {insumo.retirado_en === null ? "Retirar el insumo" : "Volver a usarlo"}
-          </button>
+          </Boton>
         </form>
       </Seccion>
       )}

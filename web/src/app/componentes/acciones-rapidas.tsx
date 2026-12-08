@@ -20,6 +20,8 @@ import { marcarMantenimiento, type EstadoAccionMantenimiento } from "../estacion
 import { CampoFotos } from "./campo-fotos";
 import { MensajeResultado } from "./compartidos";
 import { AyudaTermino } from "./ayuda-termino";
+import { Boton } from "@/app/componentes/boton";
+import { Campo } from "@/app/componentes/campo";
 
 const UN_ANO_S = 365 * 24 * 3600;
 
@@ -54,9 +56,9 @@ function Hecho({ mensaje, deshacer }: { mensaje: string; deshacer?: { accion: (d
       {deshacer && !deshecho ? (
         <form action={deshacer.accion} onSubmit={() => setDeshecho(true)}>
           <input type="hidden" name="id" value={deshacer.id} />
-          <button type="submit" className="secundario" data-deshacer-rapido>
+          <Boton type="submit" variante="secundario" data-deshacer-rapido>
             Deshacer
-          </button>
+          </Boton>
         </form>
       ) : null}
     </div>
@@ -97,19 +99,17 @@ export function AnotarRapido({
                 <span>Incidencia</span>
               </label>
             </fieldset>
-            <div className="campo">
-              <label htmlFor="texto-rapido">Qué ves</label>
+            <Campo etiqueta="Qué ves">
               <textarea id="texto-rapido" name="texto" rows={3} maxLength={2000} required enterKeyHint="done" />
-            </div>
+            </Campo>
           </>
         ) : accion === "foto" ? (
           <>
             <input type="hidden" name="tipo" value="nota" />
             {/* key: tras guardar, el campo vuelve vacío (y su estado con él). */}
             <CampoFotos key={estado?.marca ?? 0} alOcupado={setReduciendo} camara />
-            <div className="campo">
-              <label htmlFor="texto-rapido">Comentario</label>
-              {/* Una anotación lleva siempre texto: «Foto» si no se dice nada más. */}
+            {/* Una anotación lleva siempre texto: «Foto» si no se dice nada más. */}
+            <Campo etiqueta="Comentario">
               <input
                 id="texto-rapido"
                 name="texto"
@@ -120,31 +120,29 @@ export function AnotarRapido({
                 autoComplete="off"
                 enterKeyHint="send"
               />
-            </div>
+            </Campo>
           </>
         ) : (
           <>
             <input type="hidden" name="tipo" value="cosecha" />
             <div className="campos">
-              <div className="campo">
-                <label htmlFor="peso-rapido">Peso</label>
-                <span className="con-unidad">
-                  <input
-                    id="peso-rapido"
-                    name="peso_g"
-                    inputMode="decimal"
-                    pattern="[0-9]+([.,][0-9]+)?"
-                    autoComplete="off"
-                    enterKeyHint="next"
-                    required
-                    placeholder="350"
-                  />
-                  <span className="unidad">g</span>
-                </span>
-              </div>
-              <div className="campo">
-                <label htmlFor="oleada-rapido">Oleada</label>
-                <AyudaTermino clave="oleada" />
+              <Campo etiqueta="Peso" unidad="g">
+                <input
+                  id="peso-rapido"
+                  name="peso_g"
+                  inputMode="decimal"
+                  pattern="[0-9]+([.,][0-9]+)?"
+                  autoComplete="off"
+                  enterKeyHint="next"
+                  required
+                  placeholder="350"
+                />
+              </Campo>
+              <Campo
+                etiqueta="Oleada"
+                ayuda={ultimaOleada === null ? "La primera: 1." : `La última apuntada es la ${ultimaOleada}.`}
+                trasEtiqueta={<AyudaTermino clave="oleada" />}
+              >
                 <input
                   // key: tras apuntar una oleada nueva, propone esa.
                   key={ultimaOleada ?? 0}
@@ -155,16 +153,12 @@ export function AnotarRapido({
                   autoComplete="off"
                   enterKeyHint="send"
                   defaultValue={String(ultimaOleada ?? 1)}
-                  aria-describedby="ayuda-oleada-rapido"
                 />
-                <small className="ayuda" id="ayuda-oleada-rapido">
-                  {ultimaOleada === null ? "La primera: 1." : `La última apuntada es la ${ultimaOleada}.`}
-                </small>
-              </div>
+              </Campo>
             </div>
           </>
         )}
-        <button type="submit" className="boton-enviar-rapido" disabled={enviando || reduciendo}>
+        <Boton type="submit" className="boton-enviar-rapido" disabled={enviando || reduciendo}>
           {enviando
             ? "Guardando…"
             : accion === "anotar"
@@ -172,7 +166,7 @@ export function AnotarRapido({
               : accion === "foto"
                 ? "Guardar la foto"
                 : "Apuntar la cosecha"}
-        </button>
+        </Boton>
         {estado && !estado.ok ? <MensajeResultado resultado={estado} /> : null}
       </form>
       {hecho ? (
@@ -225,9 +219,9 @@ export function TareasRapidas({ tareas }: { tareas: TareaRapida[] }) {
                 onSubmit={() => setHecha({ id: t.id, titulo: t.titulo, marca: Date.now() })}
               >
                 <input type="hidden" name="id" value={t.id} />
-                <button type="submit" aria-label={`Marcar hecha: ${t.titulo}`}>
+                <Boton type="submit" aria-label={`Marcar hecha: ${t.titulo}`}>
                   Hecha
-                </button>
+                </Boton>
               </form>
             </li>
           ))}
@@ -257,17 +251,17 @@ export function MantenimientoRapido({
     <form action={enviar} className="formulario-rapido" data-accion-rapida="deposito">
       <input type="hidden" name="estacion_id" value={estacion.id} />
       {principal ? (
-        <button type="submit" name="tipo" value={principal.tipo} className="boton-enviar-rapido" disabled={enviando}>
+        <Boton type="submit" name="tipo" value={principal.tipo} className="boton-enviar-rapido" disabled={enviando}>
           {principal.texto}
-        </button>
+        </Boton>
       ) : null}
       {otros.length > 0 ? (
         <fieldset className="otros-mantenimientos">
           <legend>Otro mantenimiento, hecho hoy</legend>
           {otros.map((t) => (
-            <button key={t.tipo} type="submit" name="tipo" value={t.tipo} className="secundario" disabled={enviando}>
+            <Boton key={t.tipo} type="submit" name="tipo" value={t.tipo} variante="secundario" disabled={enviando}>
               {t.texto}
-            </button>
+            </Boton>
           ))}
         </fieldset>
       ) : null}

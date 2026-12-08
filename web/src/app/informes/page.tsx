@@ -24,6 +24,7 @@ import { Actuador, EnConsigna, Medida, SIN_DATO, numero } from "../componentes/c
 import { CabeceraSeccion } from "../componentes/cabecera-seccion";
 import { NoDisponible, Seccion, Vacio } from "@/app/componentes/compartidos";
 import { cargarVista } from "@/lib/vista-activa";
+import { BotonEnlace } from "@/app/componentes/boton";
 
 // Calcula el informe en cada visita: la semana en curso cambia cada minuto.
 export const dynamic = "force-dynamic";
@@ -207,9 +208,9 @@ export default async function Informes({ searchParams }: { searchParams: Promise
           <Vacio
             para="El informe de cada semana resume, por caja, el clima frente a sus consignas, las alertas y lo anotado."
             accion={
-              <Link href="/estaciones" className="boton">
+              <BotonEnlace href="/estaciones">
                 Dar de alta una estación
-              </Link>
+              </BotonEnlace>
             }
           >
             Todavía no hay estaciones.

@@ -1,6 +1,23 @@
+import { Boton, BotonEnlace, type VarianteBoton } from "@/app/componentes/boton";
 import { BotonConmutador } from "@/app/componentes/boton-conmutador";
 import { BotonImprimirInforme } from "@/app/componentes/boton-imprimir-informe";
+import { IconoNav } from "@/app/componentes/icono-nav";
 import { Ejemplo, Pieza, type PropsPieza } from "../pieza";
+
+const VARIANTES: { variante: VarianteBoton; texto: string }[] = [
+  { variante: "primario", texto: "Aplicar a la estación" },
+  { variante: "secundario", texto: "Guardar como perfil" },
+  { variante: "discreto", texto: "Descartar los cambios" },
+  { variante: "peligro", texto: "Sí, borrar" },
+];
+
+/** Los estados que se fijan con `data-muestra` para verlos sin puntero ni teclado. */
+const ESTADOS = [
+  { muestra: undefined, nombre: "normal" },
+  { muestra: "hover", nombre: "hover" },
+  { muestra: "activo", nombre: "activo" },
+  { muestra: "foco", nombre: "foco" },
+] as const;
 
 export function CatalogoBotones({ ruta, parametros }: PropsPieza) {
   // El conmutador de ejemplo manda un GET a esta misma página: lo pulsado queda en la dirección.
@@ -10,100 +27,91 @@ export function CatalogoBotones({ ruta, parametros }: PropsPieza) {
       id="botones"
       origen={
         <>
-          Un <code>&lt;button&gt;</code> sin clase es el principal. Las variantes son clases:{" "}
-          <code>secundario</code>, <code>discreto</code>, <code>peligro</code> y <code>pequeno</code>. Un enlace
-          con aspecto de botón lleva <code>boton</code>.
+          Todo botón es <code>Boton</code> (un <code>&lt;button&gt;</code>) o <code>BotonEnlace</code> (un enlace), de{" "}
+          <code>boton.tsx</code>: nunca un <code>&lt;button&gt;</code> ni una clase a mano. <code>variante</code>:{" "}
+          <code>primario</code> (por defecto), <code>secundario</code>, <code>discreto</code>, <code>peligro</code> o{" "}
+          <code>plano</code> (lo pinta su componente); <code>tamano</code>: <code>normal</code> o <code>pequeno</code>;{" "}
+          <code>icono</code> opcional; <code>ocupado</code> mientras trabaja. Un botón y un enlace con la misma variante
+          miden lo mismo.
         </>
       }
     >
       <div className="ejemplos">
-        <Ejemplo nombre={<code>&lt;button&gt;</code>}>
-          <div className="fila">
-            <button type="button">Aplicar a la estación</button>
-          </div>
-        </Ejemplo>
-        <Ejemplo nombre={<code>button.secundario</code>}>
-          <div className="fila">
-            <button type="button" className="secundario">
-              Guardar como perfil
-            </button>
-          </div>
-        </Ejemplo>
-        <Ejemplo nombre={<code>button.discreto</code>}>
-          <div className="fila">
-            <button type="button" className="discreto">
-              Descartar los cambios
-            </button>
-          </div>
-        </Ejemplo>
-        <Ejemplo nombre={<code>button.peligro</code>}>
-          <div className="fila">
-            <button type="button" className="peligro">
-              Sí, borrar
-            </button>
-          </div>
-        </Ejemplo>
+        {VARIANTES.map(({ variante, texto }) => (
+          <Ejemplo
+            key={variante}
+            nombre={
+              <>
+                <code>variante=&quot;{variante}&quot;</code>: normal, hover, activo y foco; pequeño; enlace
+              </>
+            }
+          >
+            <div className="fila">
+              {ESTADOS.map((e) => (
+                <Boton key={e.nombre} type="button" variante={variante} data-muestra={e.muestra}>
+                  {e.nombre === "normal" ? texto : e.nombre}
+                </Boton>
+              ))}
+            </div>
+            <div className="fila">
+              <Boton type="button" variante={variante} tamano="pequeno">
+                Pequeño
+              </Boton>
+              <BotonEnlace href="#botones" nativo variante={variante}>
+                Enlace
+              </BotonEnlace>
+              <BotonEnlace href="#botones" nativo variante={variante} tamano="pequeno">
+                Enlace pequeño
+              </BotonEnlace>
+            </div>
+          </Ejemplo>
+        ))}
         <Ejemplo
           nombre={
             <>
-              <code>.pequeno</code>, con cualquiera de las anteriores
+              <code>disabled</code> (no disponible), <code>ocupado</code> (trabajando) y <code>BotonEnlace</code> con{" "}
+              <code>deshabilitado</code>
             </>
           }
         >
           <div className="fila">
-            <button type="button" className="pequeno">
-              Hecho hoy
-            </button>
-            <button type="button" className="secundario pequeno">
-              Editar
-            </button>
-            <button type="button" className="discreto pequeno">
-              +1 día
-            </button>
-            <button type="button" className="peligro pequeno">
-              Sí, borrar
-            </button>
-          </div>
-        </Ejemplo>
-        <Ejemplo
-          nombre={
-            <>
-              <code>disabled</code> (no disponible) y <code>aria-busy</code> (trabajando)
-            </>
-          }
-        >
-          <div className="fila">
-            <button type="button" disabled>
+            <Boton type="button" disabled>
               Sin cambios que aplicar
-            </button>
-            <button type="button" disabled aria-busy="true">
+            </Boton>
+            <Boton type="button" variante="secundario" disabled>
+              Secundario
+            </Boton>
+            <Boton type="button" variante="peligro" tamano="pequeno" disabled>
+              Peligro
+            </Boton>
+            <Boton type="button" ocupado>
               Aplicando…
-            </button>
+            </Boton>
+            <BotonEnlace href="#botones" variante="secundario" deshabilitado>
+              Enlace sin destino
+            </BotonEnlace>
           </div>
         </Ejemplo>
         <Ejemplo
           nombre={
             <>
-              <code>a.boton</code> y <code>a.boton.secundario</code>: enlaces que parecen botones
+              <code>icono</code>: delante del texto, decorativo
             </>
           }
         >
           <div className="fila">
-            <a href="#botones" className="boton">
-              Empezar un cultivo
-            </a>
-            <a href="#botones" className="boton secundario">
-              Cambiar consignas
-            </a>
-            <a href="#botones" className="boton secundario pequeno">
-              Cerrar
-            </a>
+            <Boton type="button" icono={<IconoNav entrada="tareas" />}>
+              Nueva tarea
+            </Boton>
+            <BotonEnlace href="#botones" nativo variante="secundario" tamano="pequeno" icono={<IconoNav entrada="graficas" />}>
+              Ver las gráficas
+            </BotonEnlace>
           </div>
         </Ejemplo>
         <Ejemplo
           nombre={
             <>
-              <code>a.enlace-panel</code> y <code>a.discreto</code>: enlaces de acción
+              <code>a.enlace-panel</code> y <code>a.discreto</code>: enlaces de acción, no botones
             </>
           }
         >
@@ -125,10 +133,10 @@ export function CatalogoBotones({ ruta, parametros }: PropsPieza) {
           }
         >
           <form action={`${ruta}#botones`} method="get" className="fila" aria-label="Conmutador de ejemplo">
-            <BotonConmutador name="ejemplo-conmutador" value="si" aria-pressed={encendido} className="secundario pequeno">
+            <BotonConmutador name="ejemplo-conmutador" value="si" aria-pressed={encendido} variante="secundario" tamano="pequeno">
               Encendidos
             </BotonConmutador>
-            <BotonConmutador name="ejemplo-conmutador" value="no" aria-pressed={!encendido} className="secundario pequeno">
+            <BotonConmutador name="ejemplo-conmutador" value="no" aria-pressed={!encendido} variante="secundario" tamano="pequeno">
               Apagados
             </BotonConmutador>
           </form>

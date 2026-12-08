@@ -95,6 +95,10 @@
   flex: none;
 }
 
+.casilla-vista:hover {
+  border-color: var(--acento);
+}
+
 .casilla-vista[aria-pressed="true"] {
   border-color: var(--acento);
   color: var(--acento);

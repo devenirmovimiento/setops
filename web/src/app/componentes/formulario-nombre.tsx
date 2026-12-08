@@ -4,6 +4,8 @@ import { useActionState, useState } from "react";
 import { avisoNombreRepetido, normalizarNombre, validarNombre } from "@/lib/api-estacion/nombre";
 import { cambiarNombre, type EstadoAccionNombre } from "../estaciones/[id]/acciones";
 import { MensajeResultado } from "./compartidos";
+import { Boton } from "./boton";
+import { Campo } from "./campo";
 
 /**
  * Campo para cambiar el nombre de la estación (`PUT /api/nombre`). Valida mientras se
@@ -51,8 +53,17 @@ export function FormularioNombre({
       noValidate
     >
       <input type="hidden" name="estacion_id" value={estacionId} />
-      <div className={`campo${mostrarError ? " invalido" : ""}`}>
-        <label htmlFor="nombre-estacion">Nombre</label>
+      <Campo
+        etiqueta="Nombre"
+        error={mostrarError && !validacion.ok ? validacion.mensaje : undefined}
+        ayuda={
+          mostrarError
+            ? undefined
+            : validacion.ok && !sinCambios
+              ? `Se anunciará en la red como setops-${validacion.nombre}.local.`
+              : "De 1 a 24 letras minúsculas, números o guiones, sin guion al principio ni al final."
+        }
+      >
         <input
           id="nombre-estacion"
           name="nombre"
@@ -64,29 +75,20 @@ export function FormularioNombre({
           autoComplete="off"
           autoCapitalize="none"
           spellCheck={false}
-          aria-invalid={mostrarError || undefined}
-          aria-describedby="nombre-estacion-ayuda"
         />
-        <small id="nombre-estacion-ayuda" className={mostrarError ? "error" : "ayuda"}>
-          {mostrarError && !validacion.ok
-            ? validacion.mensaje
-            : validacion.ok && !sinCambios
-              ? `Se anunciará en la red como setops-${validacion.nombre}.local.`
-              : "De 1 a 24 letras minúsculas, números o guiones, sin guion al principio ni al final."}
-        </small>
-      </div>
+      </Campo>
       {avisoRepetido ? (
         <p className="aviso-nombre" data-nombre-repetido>
           {avisoRepetido}
         </p>
       ) : null}
       <div className="fila">
-        <button type="submit" disabled={enviando || !validacion.ok || sinCambios}>
+        <Boton type="submit" disabled={enviando || !validacion.ok || sinCambios}>
           {enviando ? "Cambiando…" : "Cambiar nombre"}
-        </button>
-        <button
+        </Boton>
+        <Boton
           type="button"
-          className="secundario"
+          variante="secundario"
           onClick={() => {
             setValor(nombre);
             setTocado(false);
@@ -94,7 +96,7 @@ export function FormularioNombre({
           disabled={enviando || valor === nombre}
         >
           Deshacer
-        </button>
+        </Boton>
       </div>
       <MensajeResultado resultado={resultado} enviando={enviando}>
         {resultado?.aviso ? <p className="aviso-nombre">{resultado.aviso}</p> : null}

@@ -14,6 +14,7 @@
 import { useCallback, useId, useState, type ReactNode } from "react";
 import { useFormStatus } from "react-dom";
 import { useModal } from "./usar-modal";
+import { Boton } from "./boton";
 
 export interface OpcionesConfirmacion {
   /** La pregunta: «¿Borrar la anotación?». */
@@ -30,9 +31,9 @@ export interface OpcionesConfirmacion {
 function BotonEnviar({ texto, peligro }: { texto: string; peligro: boolean }) {
   const { pending } = useFormStatus();
   return (
-    <button type="submit" className={peligro ? "peligro" : undefined} data-peligro={peligro || undefined} disabled={pending} aria-busy={pending || undefined} data-confirmar>
+    <Boton type="submit" variante={peligro ? "peligro" : "primario"} data-peligro={peligro || undefined} ocupado={pending} data-confirmar>
       {texto}
-    </button>
+    </Boton>
   );
 }
 
@@ -64,15 +65,15 @@ export function DialogoConfirmar({
   const botones = (
     <div className="dialogo-botones">
       {/* Cancelar va primero y recibe el foco: Intro no confirma por accidente. */}
-      <button type="button" className="secundario" onClick={alCancelar} autoFocus data-autofoco data-cancelar>
+      <Boton type="button" variante="secundario" onClick={alCancelar} autoFocus data-autofoco data-cancelar>
         {cancelar}
-      </button>
+      </Boton>
       {accion ? (
         <BotonEnviar texto={confirmar} peligro={peligro} />
       ) : (
-        <button type="button" className={peligro ? "peligro" : undefined} data-peligro={peligro || undefined} onClick={alConfirmar} data-confirmar>
+        <Boton type="button" variante={peligro ? "peligro" : "primario"} data-peligro={peligro || undefined} onClick={alConfirmar} data-confirmar>
           {confirmar}
-        </button>
+        </Boton>
       )}
     </div>
   );

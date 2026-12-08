@@ -7,6 +7,8 @@
 // editor visual (editor-receta.tsx), sin arrastrar nada, y funciona sin JavaScript: es un
 // formulario con una acción de servidor, y tras un error vuelve con lo que se había escrito.
 
+import { Boton } from "./boton";
+import { Campo } from "./campo";
 import { useActionState } from "react";
 import { TIPOS_TAREA } from "@/lib/tareas-formato";
 import { guardar, type EstadoReceta, type TareaEscrita, type TransicionEscrita, type ValoresReceta } from "../recetas/acciones";
@@ -47,8 +49,7 @@ export function FormularioReceta({
     <form action={accion} className="formulario-cultivo formulario-receta" key={estado?.marca ?? 0}>
       {id === undefined ? null : <input type="hidden" name="id" value={id} />}
       <div className="campos">
-        <div className="campo">
-          <label htmlFor={campo("nombre")}>Nombre</label>
+        <Campo etiqueta="Nombre">
           <input
             id={campo("nombre")}
             name="nombre"
@@ -58,9 +59,8 @@ export function FormularioReceta({
             placeholder="Gírgola de invierno"
             autoComplete="off"
           />
-        </div>
-        <div className="campo">
-          <label htmlFor={campo("descripcion")}>Descripción</label>
+        </Campo>
+        <Campo etiqueta="Descripción">
           <input
             id={campo("descripcion")}
             name="descripcion"
@@ -68,7 +68,7 @@ export function FormularioReceta({
             maxLength={300}
             autoComplete="off"
           />
-        </div>
+        </Campo>
       </div>
       <p className="ayuda" id={campo("ayuda")}>
         Deja en blanco las filas que sobren. La duración va de {diasMin} a {diasMax} días. Sin transiciones (abajo), las
@@ -81,8 +81,7 @@ export function FormularioReceta({
           <fieldset key={i} className="fase-receta">
             <legend>Fase {i + 1}</legend>
             <div className="campos">
-              <div className="campo">
-                <label htmlFor={campo(`fase-nombre-${i}`)}>Nombre</label>
+              <Campo etiqueta="Nombre">
                 <input
                   id={campo(`fase-nombre-${i}`)}
                   name={`fase_nombre_${i}`}
@@ -92,9 +91,8 @@ export function FormularioReceta({
                   placeholder={i === 0 ? "Incubación" : i === 1 ? "Fructificación" : undefined}
                   autoComplete="off"
                 />
-              </div>
-              <div className="campo">
-                <label htmlFor={campo(`fase-perfil-${i}`)}>Perfil</label>
+              </Campo>
+              <Campo etiqueta="Perfil">
                 <select
                   id={campo(`fase-perfil-${i}`)}
                   name={`fase_perfil_${i}`}
@@ -108,25 +106,21 @@ export function FormularioReceta({
                     </option>
                   ))}
                 </select>
-              </div>
-              <div className="campo">
-                <label htmlFor={campo(`fase-dias-${i}`)}>Duración</label>
-                <span className="con-unidad">
-                  <input
-                    id={campo(`fase-dias-${i}`)}
-                    name={`fase_dias_${i}`}
-                    type="number"
-                    min={diasMin}
-                    max={diasMax}
-                    step={1}
-                    defaultValue={f.dias}
-                    inputMode="numeric"
-                    aria-describedby={campo("ayuda")}
-                    autoComplete="off"
-                  />
-                  <span className="unidad">días</span>
-                </span>
-              </div>
+              </Campo>
+              <Campo etiqueta="Duración" unidad="días">
+                <input
+                  id={campo(`fase-dias-${i}`)}
+                  name={`fase_dias_${i}`}
+                  type="number"
+                  min={diasMin}
+                  max={diasMax}
+                  step={1}
+                  defaultValue={f.dias}
+                  inputMode="numeric"
+                  aria-describedby={campo("ayuda")}
+                  autoComplete="off"
+                />
+              </Campo>
             </div>
             <TareasDeLaFase
               fase={i}
@@ -145,9 +139,9 @@ export function FormularioReceta({
         campo={campo}
       />
       <div className="fila">
-        <button type="submit" disabled={enviando}>
+        <Boton type="submit" disabled={enviando}>
           {enviando ? "Guardando…" : id === undefined ? "Guardar la receta" : "Guardar cambios"}
-        </button>
+        </Boton>
       </div>
       <MensajeResultado resultado={estado} />
     </form>
@@ -188,8 +182,7 @@ function TareasDeLaFase({
         const nombre = (n: string) => `fase_${fase}_tarea_${j}_${n}`;
         return (
           <div key={j} className="campos tarea-plantilla" role="group" aria-label={`Tarea ${j + 1} de la fase ${fase + 1}`}>
-            <div className="campo">
-              <label htmlFor={id("titulo")}>Tarea</label>
+            <Campo etiqueta="Tarea">
               <input
                 id={id("titulo")}
                 name={nombre("titulo")}
@@ -199,9 +192,8 @@ function TareasDeLaFase({
                 aria-describedby={ayuda}
                 autoComplete="off"
               />
-            </div>
-            <div className="campo">
-              <label htmlFor={id("tipo")}>Tipo</label>
+            </Campo>
+            <Campo etiqueta="Tipo">
               <select id={id("tipo")} name={nombre("tipo")} defaultValue={t.tipo || "cultivo"}>
                 {Object.entries(TIPOS_TAREA).map(([valor, texto]) => (
                   <option key={valor} value={valor}>
@@ -209,9 +201,8 @@ function TareasDeLaFase({
                   </option>
                 ))}
               </select>
-            </div>
-            <div className="campo">
-              <label htmlFor={id("dia")}>Día</label>
+            </Campo>
+            <Campo etiqueta="Día">
               <input
                 id={id("dia")}
                 name={nombre("dia")}
@@ -224,24 +215,20 @@ function TareasDeLaFase({
                 inputMode="numeric"
                 autoComplete="off"
               />
-            </div>
-            <div className="campo">
-              <label htmlFor={id("repetir")}>Repetir cada</label>
-              <span className="con-unidad">
-                <input
-                  id={id("repetir")}
-                  name={nombre("repetir")}
-                  type="number"
-                  min={1}
-                  max={365}
-                  step={1}
-                  defaultValue={t.repetir}
-                  inputMode="numeric"
-                  autoComplete="off"
-                />
-                <span className="unidad">días</span>
-              </span>
-            </div>
+            </Campo>
+            <Campo etiqueta="Repetir cada" unidad="días">
+              <input
+                id={id("repetir")}
+                name={nombre("repetir")}
+                type="number"
+                min={1}
+                max={365}
+                step={1}
+                defaultValue={t.repetir}
+                inputMode="numeric"
+                autoComplete="off"
+              />
+            </Campo>
           </div>
         );
       })}
@@ -289,39 +276,34 @@ function Transiciones({
         ));
         return (
           <div key={k} className="campos transicion-escrita" role="group" aria-label={`Transición ${k + 1}`}>
-            <div className="campo">
-              <label htmlFor={id("desde")}>Sale de</label>
+            <Campo etiqueta="Sale de">
               <select id={id("desde")} name={nombre("desde")} defaultValue={t.desde} aria-describedby={ayuda}>
                 <option value="">—</option>
                 {opciones}
               </select>
-            </div>
-            <div className="campo">
-              <label htmlFor={id("a")}>Llega a</label>
+            </Campo>
+            <Campo etiqueta="Llega a">
               <select id={id("a")} name={nombre("a")} defaultValue={t.a}>
                 <option value="">—</option>
                 {opciones}
               </select>
-            </div>
-            <div className="campo">
-              <label htmlFor={id("condicion")}>Cuándo</label>
+            </Campo>
+            <Campo etiqueta="Cuándo">
               <select id={id("condicion")} name={nombre("condicion")} defaultValue={t.condicion || "dias"}>
                 <option value="dias">Por días</option>
                 <option value="manual">A mano</option>
                 <option value="hito">Al anotar</option>
               </select>
-            </div>
-            <div className="campo">
-              <label htmlFor={id("hito-tipo")}>Qué anotar</label>
+            </Campo>
+            <Campo etiqueta="Qué anotar">
               <select id={id("hito-tipo")} name={nombre("hito_tipo")} defaultValue={t.hito_tipo}>
                 <option value="">Cualquier anotación</option>
                 <option value="cosecha">Una cosecha</option>
                 <option value="nota">Una nota</option>
                 <option value="incidencia">Una incidencia</option>
               </select>
-            </div>
-            <div className="campo">
-              <label htmlFor={id("hito-marca")}>Con la palabra o la etiqueta</label>
+            </Campo>
+            <Campo etiqueta="Con la palabra o la etiqueta">
               <input
                 id={id("hito-marca")}
                 name={nombre("hito_marca")}
@@ -330,9 +312,8 @@ function Transiciones({
                 autoComplete="off"
                 title="Vale que la diga el texto de la anotación o que la lleve como etiqueta del diario."
               />
-            </div>
-            <div className="campo">
-              <label htmlFor={id("vueltas")}>Vueltas máx.</label>
+            </Campo>
+            <Campo etiqueta="Vueltas máx.">
               <input
                 id={id("vueltas")}
                 name={nombre("vueltas")}
@@ -344,9 +325,8 @@ function Transiciones({
                 inputMode="numeric"
                 autoComplete="off"
               />
-            </div>
-            <div className="campo">
-              <label htmlFor={id("nombre")}>Nombre de la rama</label>
+            </Campo>
+            <Campo etiqueta="Nombre de la rama">
               <input
                 id={id("nombre")}
                 name={nombre("nombre")}
@@ -355,7 +335,7 @@ function Transiciones({
                 placeholder={k === 0 ? "Otra oleada" : undefined}
                 autoComplete="off"
               />
-            </div>
+            </Campo>
           </div>
         );
       })}

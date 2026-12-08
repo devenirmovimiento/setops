@@ -7,6 +7,7 @@ import { textoAvance } from "@/lib/primeros-pasos";
 import { cambiarPrimerosPasos } from "../acciones-ayuda";
 import { Insignia, Seccion } from "./compartidos";
 import Link from "./enlace";
+import { Boton, BotonEnlace } from "./boton";
 
 export function PrimerosPasos({ pasos }: { pasos: readonly PasoPrimerUso[] }) {
   return (
@@ -35,17 +36,17 @@ export function PrimerosPasos({ pasos }: { pasos: readonly PasoPrimerUso[] }) {
               <span className="meta paso-detalle">{p.detalle}</span>
             </span>
             {p.hecho ? null : (
-              <Link href={p.enlace.href} className="boton secundario">
+              <BotonEnlace href={p.enlace.href} variante="secundario">
                 {p.enlace.texto}
-              </Link>
+              </BotonEnlace>
             )}
           </li>
         ))}
       </ol>
       <form action={cambiarPrimerosPasos}>
-        <button type="submit" name="pasos" value="descartar" className="secundario pequeno">
+        <Boton type="submit" name="pasos" value="descartar" variante="secundario" tamano="pequeno">
           Descartar los primeros pasos
-        </button>
+        </Boton>
         <span className="meta"> Se pueden volver a enseñar desde la ayuda.</span>
       </form>
     </Seccion>

@@ -3,6 +3,8 @@
 
 import type { CSSProperties, ReactNode } from "react";
 import { BotonImprimir } from "./formularios-inventario";
+import { Boton } from "./boton";
+import { Campo } from "./campo";
 import { MARGEN_QR, generarQr, trazadoQr } from "@/lib/qr";
 import { porHoja, type DatosEtiqueta, type FormatoEtiqueta } from "@/lib/etiquetas";
 
@@ -107,22 +109,17 @@ export function OpcionesImpresion({
       ))}
       {children}
       <div className="campos">
-        <div className="campo">
-          <label htmlFor="formato-etiqueta">Formato</label>
-          <select id="formato-etiqueta" name="formato" defaultValue={formato.id} aria-describedby="ayuda-formato-etiqueta">
+        <Campo etiqueta="Formato" ayuda={formato.descripcion}>
+          <select id="formato-etiqueta" name="formato" defaultValue={formato.id}>
             {formatos.map((f) => (
               <option key={f.id} value={f.id}>
                 {f.nombre}
               </option>
             ))}
           </select>
-          <small className="ayuda" id="ayuda-formato-etiqueta">
-            {formato.descripcion}
-          </small>
-        </div>
+        </Campo>
         {copias !== undefined ? (
-          <div className="campo">
-            <label htmlFor="copias-etiqueta">Copias</label>
+          <Campo etiqueta="Copias" ayuda={`Hasta ${porHoja(formato)}, una hoja.`}>
             <input
               id="copias-etiqueta"
               name="copias"
@@ -131,18 +128,14 @@ export function OpcionesImpresion({
               max={porHoja(formato)}
               defaultValue={copias}
               className="corto"
-              aria-describedby="ayuda-copias-etiqueta"
             />
-            <small className="ayuda" id="ayuda-copias-etiqueta">
-              Hasta {porHoja(formato)}, una hoja.
-            </small>
-          </div>
+          </Campo>
         ) : null}
       </div>
       <div className="fila">
-        <button type="submit" className="secundario">
+        <Boton type="submit" variante="secundario">
           Ver la hoja
-        </button>
+        </Boton>
         <BotonImprimir />
       </div>
     </form>

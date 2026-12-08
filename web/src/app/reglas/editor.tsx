@@ -6,6 +6,8 @@
 // guardarla. Las acciones son solo tres (crear una tarea, mandar un aviso, anotar): ninguna
 // regla enciende, apaga ni cambia consignas.
 
+import { Boton } from "@/app/componentes/boton";
+import { Campo, CampoCasilla } from "@/app/componentes/campo";
 import { useActionState, useState } from "react";
 import {
   ACTUADORES_REGLA,
@@ -67,12 +69,10 @@ export function EditorRegla({
     <form action={accionGuardar} className="formulario-cultivo editor-regla" data-formulario="regla">
       {id !== undefined ? <input type="hidden" name="id" value={id} /> : null}
       <div className="campos">
-        <div className="campo campo-ancho">
-          <label htmlFor="regla-nombre">Nombre</label>
+        <Campo etiqueta="Nombre" className="campo-ancho">
           <input id="regla-nombre" name="nombre" required maxLength={LIMITES_REGLA.nombre} defaultValue={inicial.nombre} autoComplete="off" placeholder="CO₂ alto en la caja 1" />
-        </div>
-        <div className="campo">
-          <label htmlFor="regla-ambito">Dónde</label>
+        </Campo>
+        <Campo etiqueta="Dónde">
           <select id="regla-ambito" name="ambito" defaultValue={inicial.ambito}>
             <option value="todos">Todas las cajas y cultivos</option>
             {cajas.length > 0 ? (
@@ -94,22 +94,20 @@ export function EditorRegla({
               </optgroup>
             ) : null}
           </select>
-        </div>
+        </Campo>
       </div>
 
       <fieldset className="bloque-regla" data-bloque="cuando">
         <legend>Cuando…</legend>
         <div className="campos">
-          <div className="campo">
-            <label htmlFor="regla-tipo">Qué tiene que pasar</label>
+          <Campo etiqueta="Qué tiene que pasar">
             <select id="regla-tipo" name="cond_tipo" value={tipo} onChange={(e) => setTipo(e.target.value as TipoCondicion)}>
               {opciones(TIPOS_CONDICION)}
             </select>
-          </div>
+          </Campo>
           {tipo === "medida" ? (
             <>
-              <div className="campo">
-                <label htmlFor="regla-medida">Medida</label>
+              <Campo etiqueta="Medida">
                 <select id="regla-medida" name="medida" value={medida} onChange={(e) => {
                     const nueva = e.target.value as Medida;
                     setMedida(nueva);
@@ -121,9 +119,8 @@ export function EditorRegla({
                     </option>
                   ))}
                 </select>
-              </div>
-              <div className="campo">
-                <label htmlFor="regla-comparacion">Está</label>
+              </Campo>
+              <Campo etiqueta="Está">
                 <select id="regla-comparacion" name="comparacion" value={comparacion} onChange={(e) => setComparacion(e.target.value)}>
                   {Object.entries(COMPARACIONES)
                     .filter(([k]) => k !== "fuera_consigna" || m.consigna)
@@ -133,92 +130,77 @@ export function EditorRegla({
                       </option>
                     ))}
                 </select>
-              </div>
+              </Campo>
               {!fueraConsigna ? (
-                <div className="campo">
-                  <label htmlFor="regla-valor">Valor</label>
-                  <span className="con-unidad">
-                    <input id="regla-valor" name="valor" inputMode="decimal" required defaultValue={inicial.valor} autoComplete="off" />
-                    <span className="unidad">{m.unidad}</span>
-                  </span>
-                </div>
+                <Campo etiqueta="Valor" unidad={m.unidad}>
+                  <input id="regla-valor" name="valor" inputMode="decimal" required defaultValue={inicial.valor} autoComplete="off" />
+                </Campo>
               ) : null}
             </>
           ) : null}
           {tipo === "actuador" ? (
             <>
-              <div className="campo">
-                <label htmlFor="regla-actuador">Salida</label>
+              <Campo etiqueta="Salida">
                 <select id="regla-actuador" name="actuador" defaultValue={inicial.actuador}>
                   {opciones(ACTUADORES_REGLA)}
                 </select>
-              </div>
-              <div className="campo">
-                <label htmlFor="regla-modo">Está</label>
+              </Campo>
+              <Campo etiqueta="Está">
                 <select id="regla-modo" name="modo" defaultValue={inicial.modo}>
                   {opciones(MODOS_ACTUADOR)}
                 </select>
-              </div>
+              </Campo>
             </>
           ) : null}
           {tipo === "suceso" ? (
-            <div className="campo">
-              <label htmlFor="regla-suceso">Suceso</label>
+            <Campo etiqueta="Suceso">
               <select id="regla-suceso" name="suceso" value={suceso} onChange={(e) => setSuceso(e.target.value)}>
                 {opciones(SUCESOS)}
               </select>
-            </div>
+            </Campo>
           ) : null}
           {tipo === "fecha" ? (
-            <div className="campo">
-              <label htmlFor="regla-desde">Contando desde</label>
+            <Campo etiqueta="Contando desde">
               <select id="regla-desde" name="desde" value={desde} onChange={(e) => setDesde(e.target.value)}>
                 {opciones(DESDE_FECHA)}
               </select>
-            </div>
+            </Campo>
           ) : null}
           {pideFase ? (
-            <div className="campo">
-              <label htmlFor="regla-fase">Fase</label>
-              <input id="regla-fase" name="fase" maxLength={LIMITES_REGLA.fase} defaultValue={inicial.fase} autoComplete="off" placeholder="Incubación" aria-describedby="ayuda-regla-fase" />
-              <small className="ayuda" id="ayuda-regla-fase">
-                Parte del nombre de la fase, sin importar tildes ni mayúsculas. Vacío: cualquiera.
-              </small>
-            </div>
+            <Campo
+              etiqueta="Fase"
+              ayuda="Parte del nombre de la fase, sin importar tildes ni mayúsculas. Vacío: cualquiera."
+            >
+              <input id="regla-fase" name="fase" maxLength={LIMITES_REGLA.fase} defaultValue={inicial.fase} autoComplete="off" placeholder="Incubación" />
+            </Campo>
           ) : null}
           {pideDias ? (
-            <div className="campo">
-              <label htmlFor="regla-dias">{tipo === "dias_en_fase" ? "Lleva" : "Pasados"}</label>
-              <span className="con-unidad">
-                <input id="regla-dias" name="dias" inputMode="numeric" required defaultValue={inicial.dias} autoComplete="off" />
-                <span className="unidad">días</span>
-              </span>
-            </div>
+            <Campo etiqueta={tipo === "dias_en_fase" ? "Lleva" : "Pasados"} unidad="días">
+              <input id="regla-dias" name="dias" inputMode="numeric" required defaultValue={inicial.dias} autoComplete="off" />
+            </Campo>
           ) : null}
           {pideDuracion ? (
-            <div className="campo">
-              <label htmlFor="regla-duracion">{tipo === "medida" ? "Durante" : "Tiempo"}</label>
-              <span className="con-unidad">
-                <input id="regla-duracion" name="duracion" inputMode="decimal" required defaultValue={inicial.duracion} autoComplete="off" />
+            <Campo
+              etiqueta={tipo === "medida" ? "Durante" : "Tiempo"}
+              unidad={
                 <select name="duracion_unidad" defaultValue={inicial.duracion_unidad} aria-label="Unidad del tiempo">
                   <option value="min">min</option>
                   <option value="h">horas</option>
                   <option value="d">días</option>
                 </select>
-              </span>
-            </div>
+              }
+            >
+              <input id="regla-duracion" name="duracion" inputMode="decimal" required defaultValue={inicial.duracion} autoComplete="off" />
+            </Campo>
           ) : null}
           {tipo === "medida" ? (
-            <div className="campo">
-              <label htmlFor="regla-margen">Margen para rearmarse</label>
-              <span className="con-unidad">
-                <input id="regla-margen" name="margen" inputMode="decimal" defaultValue={inicial.margen} placeholder={String(m.margen).replace(".", ",")} autoComplete="off" aria-describedby="ayuda-regla-margen" />
-                <span className="unidad">{m.unidad}</span>
-              </span>
-              <small className="ayuda" id="ayuda-regla-margen">
-                Cuánto tiene que volver al lado bueno para que pueda dispararse otra vez.
-              </small>
-            </div>
+            <Campo
+              etiqueta="Margen para rearmarse"
+              unidad={m.unidad}
+              ayuda="Cuánto tiene que volver al lado bueno para que pueda dispararse otra vez."
+            >
+              <input id="regla-margen" name="margen" inputMode="decimal" defaultValue={inicial.margen} placeholder={String(m.margen).replace(".", ",")} autoComplete="off" />
+            </Campo>
           ) : null}
         </div>
       </fieldset>
@@ -234,26 +216,17 @@ export function EditorRegla({
           </label>
           {conTarea ? (
             <div className="campos aparece">
-              <div className="campo campo-ancho">
-                <label htmlFor="regla-tarea-titulo">Qué hay que hacer</label>
+              <Campo etiqueta="Qué hay que hacer" className="campo-ancho">
                 <input id="regla-tarea-titulo" name="tarea_titulo" required maxLength={LIMITES_REGLA.texto} defaultValue={inicial.tarea_titulo} autoComplete="off" placeholder="Revisar {cultivo}" />
-              </div>
-              <div className="campo">
-                <label htmlFor="regla-tarea-tipo">Tipo</label>
+              </Campo>
+              <Campo etiqueta="Tipo">
                 <select id="regla-tarea-tipo" name="tarea_tipo" defaultValue={inicial.tarea_tipo}>
                   {opciones(TIPOS_TAREA)}
                 </select>
-              </div>
-              <div className="campo">
-                <label htmlFor="regla-tarea-plazo">Para dentro de</label>
-                <span className="con-unidad">
-                  <input id="regla-tarea-plazo" name="tarea_plazo" inputMode="numeric" defaultValue={inicial.tarea_plazo} autoComplete="off" aria-describedby="ayuda-regla-plazo" />
-                  <span className="unidad">días</span>
-                </span>
-                <small className="ayuda" id="ayuda-regla-plazo">
-                  0: el mismo día. Vacío: sin fecha.
-                </small>
-              </div>
+              </Campo>
+              <Campo etiqueta="Para dentro de" unidad="días" ayuda="0: el mismo día. Vacío: sin fecha.">
+                <input id="regla-tarea-plazo" name="tarea_plazo" inputMode="numeric" defaultValue={inicial.tarea_plazo} autoComplete="off" />
+              </Campo>
             </div>
           ) : null}
         </div>
@@ -262,13 +235,13 @@ export function EditorRegla({
             <input type="checkbox" name="acc_aviso" value="1" checked={conAviso} onChange={(e) => setConAviso(e.target.checked)} /> Mandar un aviso
           </label>
           {conAviso ? (
-            <div className="campo aparece">
-              <label htmlFor="regla-aviso-texto">Texto del aviso</label>
-              <input id="regla-aviso-texto" name="aviso_texto" maxLength={LIMITES_REGLA.texto} defaultValue={inicial.aviso_texto} autoComplete="off" placeholder="{caja}: {valor}" aria-describedby="ayuda-regla-aviso" />
-              <small className="ayuda" id="ayuda-regla-aviso">
-                Sale por los canales de aviso configurados (los de las alertas). Vacío: lo que ha pasado.
-              </small>
-            </div>
+            <Campo
+              etiqueta="Texto del aviso"
+              ayuda="Sale por los canales de aviso configurados (los de las alertas). Vacío: lo que ha pasado."
+              className="aparece"
+            >
+              <input id="regla-aviso-texto" name="aviso_texto" maxLength={LIMITES_REGLA.texto} defaultValue={inicial.aviso_texto} autoComplete="off" placeholder="{caja}: {valor}" />
+            </Campo>
           ) : null}
         </div>
         <div className="accion-regla" data-accion-regla="anotar">
@@ -276,42 +249,37 @@ export function EditorRegla({
             <input type="checkbox" name="acc_anotar" value="1" checked={conAnotar} onChange={(e) => setConAnotar(e.target.checked)} /> Anotar en el diario
           </label>
           {conAnotar ? (
-            <div className="campo aparece">
-              <label htmlFor="regla-anotar-texto">Texto de la anotación</label>
-              <input id="regla-anotar-texto" name="anotar_texto" required maxLength={LIMITES_REGLA.texto} defaultValue={inicial.anotar_texto} autoComplete="off" placeholder="{valor}" aria-describedby="ayuda-regla-anotar" />
-              <small className="ayuda" id="ayuda-regla-anotar">
-                Una nota en el diario del cultivo (o de los cultivos en curso de la caja), con la etiqueta «regla».
-              </small>
-            </div>
+            <Campo
+              etiqueta="Texto de la anotación"
+              ayuda="Una nota en el diario del cultivo (o de los cultivos en curso de la caja), con la etiqueta «regla»."
+              className="aparece"
+            >
+              <input id="regla-anotar-texto" name="anotar_texto" required maxLength={LIMITES_REGLA.texto} defaultValue={inicial.anotar_texto} autoComplete="off" placeholder="{valor}" />
+            </Campo>
           ) : null}
         </div>
       </fieldset>
 
       <div className="campos">
-        <div className="campo">
-          <label htmlFor="regla-espera">Tiempo mínimo entre disparos</label>
-          <span className="con-unidad">
-            <input id="regla-espera" name="espera_min" inputMode="numeric" defaultValue={inicial.espera_min} autoComplete="off" aria-describedby="ayuda-regla-espera" />
-            <span className="unidad">min</span>
-          </span>
-          <small className="ayuda" id="ayuda-regla-espera">
-            Para la misma caja o cultivo, aunque la condición vuelva a cumplirse antes.
-          </small>
-        </div>
-        <div className="campo">
-          <label className="casilla">
-            <input type="checkbox" name="activa" value="1" defaultChecked={inicial.activa} /> Activa
-          </label>
-        </div>
+        <Campo
+          etiqueta="Tiempo mínimo entre disparos"
+          unidad="min"
+          ayuda="Para la misma caja o cultivo, aunque la condición vuelva a cumplirse antes."
+        >
+          <input id="regla-espera" name="espera_min" inputMode="numeric" defaultValue={inicial.espera_min} autoComplete="off" />
+        </Campo>
+        <CampoCasilla etiqueta="Activa">
+          <input id="regla-activa" type="checkbox" name="activa" value="1" defaultChecked={inicial.activa} />
+        </CampoCasilla>
       </div>
 
       <div className="fila">
-        <button type="submit" disabled={guardando}>
+        <Boton type="submit" disabled={guardando}>
           {guardando ? "Guardando…" : id === undefined ? "Crear la regla" : "Guardar los cambios"}
-        </button>
-        <button type="submit" className="secundario" formAction={accionProbar} formNoValidate disabled={probando}>
+        </Boton>
+        <Boton type="submit" variante="secundario" formAction={accionProbar} formNoValidate disabled={probando}>
           {probando ? "Probando…" : "Probar con los últimos 7 días"}
-        </button>
+        </Boton>
       </div>
       <MensajeResultado resultado={estado} enviando={guardando} />
       <MensajeResultado resultado={ensayo} enviando={probando} esperando="Probando contra el histórico…">

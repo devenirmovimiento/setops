@@ -109,11 +109,11 @@
   font-weight: var(--peso-fuerte);
 }
 
-.salida-configurador > button {
+.salida-configurador > .boton {
   justify-self: start;
 }
 
-.configurador > button {
+.configurador > .boton {
   justify-self: start;
 }
 

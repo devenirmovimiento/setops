@@ -7,6 +7,7 @@
 import type { ReactNode } from "react";
 import { alternarOcultoVista } from "../acciones-vistas";
 import { claveParte, type VisibilidadSeccion } from "@/lib/vistas-claves";
+import { Boton } from "./boton";
 
 /** Una casilla: se ve (marcada) o no. Pulsarla cambia lo guardado en la vista. */
 function Casilla({
@@ -24,10 +25,11 @@ function Casilla({
   sola?: boolean;
 }) {
   return (
-    <button
+    <Boton
       type="submit"
       name="clave"
       value={clave}
+      variante="plano"
       className={sola ? "casilla-vista casilla-vista-sola" : "casilla-vista"}
       title={etiqueta}
       aria-pressed={visible}
@@ -35,7 +37,7 @@ function Casilla({
       data-casilla-vista={clave}
     >
       {children}
-    </button>
+    </Boton>
   );
 }
 

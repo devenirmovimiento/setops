@@ -1,3 +1,4 @@
+import { Boton, BotonEnlace } from "@/app/componentes/boton";
 import type { Metadata } from "next";
 import Link from "@/app/componentes/enlace";
 import {
@@ -230,13 +231,13 @@ export default async function Inventario({
             accion={
               <>
                 {sugeridos.length > 0 ? (
-                  <a href="#sugeridos" className="boton">
+                  <BotonEnlace nativo href="#sugeridos">
                     Empezar con la lista sugerida
-                  </a>
+                  </BotonEnlace>
                 ) : null}
-                <a href="#nuevo" className="boton secundario">
+                <BotonEnlace nativo href="#nuevo" variante="secundario">
                   Dar de alta un insumo
-                </a>
+                </BotonEnlace>
               </>
             }
           >
@@ -345,9 +346,9 @@ export default async function Inventario({
                 <form action={retirar}>
                   <input type="hidden" name="id" value={i.id} />
                   <input type="hidden" name="volver" value="1" />
-                  <button type="submit" className="discreto pequeno">
+                  <Boton type="submit" variante="discreto" tamano="pequeno">
                     Volver a usar
-                  </button>
+                  </Boton>
                 </form>
               </li>
             ))}

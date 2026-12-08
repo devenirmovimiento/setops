@@ -21,7 +21,8 @@ export function ConmutadorTema({ tema }: { tema: Tema }) {
           name="tema"
           value={o.valor}
           aria-pressed={tema === o.valor}
-          className="secundario pequeno"
+          variante="secundario"
+          tamano="pequeno"
         >
           {o.texto}
         </BotonConmutador>

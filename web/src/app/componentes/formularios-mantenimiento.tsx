@@ -6,6 +6,8 @@ import type { TipoMantenimiento } from "@/lib/mantenimiento";
 import { textoCantidad, type UnidadInsumo } from "@/lib/inventario-formato";
 import { guardarDeposito, marcarMantenimiento, type EstadoAccionMantenimiento } from "../estaciones/[id]/acciones-mantenimiento";
 import { MensajeResultado } from "./compartidos";
+import { Boton } from "./boton";
+import { Campo } from "./campo";
 
 /** La acción recorta la nota a `NOTA_MAXIMA` de src/lib/mantenimiento.ts: el mismo valor. */
 const NOTA_MAXIMA = 200;
@@ -49,9 +51,9 @@ export function FormularioHechoHoy({
           aria-label={`Nota sobre «${nombre}» (opcional)`}
           autoComplete="off"
         />
-        <button type="submit" className="secundario" disabled={enviando}>
+        <Boton type="submit" variante="secundario" disabled={enviando}>
           {enviando ? "Apuntando…" : "Hecho hoy"}
-        </button>
+        </Boton>
       </div>
       {repuestos.length > 0 ? (
         <div className="fila repuesto-mantenimiento">
@@ -77,27 +79,29 @@ export function FormularioDeposito({ estacionId, horas }: { estacionId: number; 
   return (
     <form action={accion} className="formulario-mantenimiento">
       <input type="hidden" name="estacion_id" value={estacionId} />
-      <div className="campo">
-        <label htmlFor="mantenimiento-deposito">Horas de atomizador que aguanta el depósito</label>
-        <div className="fila">
-          <input
-            id="mantenimiento-deposito"
-            name="deposito_horas"
-            inputMode="decimal"
-            defaultValue={horas === null ? "" : String(horas).replace(".", ",")}
-            key={horas ?? "vacio"}
-            aria-describedby="mantenimiento-deposito-ayuda"
-            autoComplete="off"
-          />
-          <button type="submit" className="secundario" disabled={enviando}>
+      <Campo
+        etiqueta="Horas de atomizador que aguanta el depósito"
+        ayuda={
+          <>
+            Lo que dura un depósito lleno en esta caja, contado en horas con algún atomizador encendido. Vacío: sin
+            recordatorio del depósito.
+          </>
+        }
+        accion={
+          <Boton type="submit" variante="secundario" disabled={enviando}>
             {enviando ? "Guardando…" : "Guardar"}
-          </button>
-        </div>
-        <small id="mantenimiento-deposito-ayuda" className="ayuda">
-          Lo que dura un depósito lleno en esta caja, contado en horas con algún atomizador encendido. Vacío: sin
-          recordatorio del depósito.
-        </small>
-      </div>
+          </Boton>
+        }
+      >
+        <input
+          id="mantenimiento-deposito"
+          name="deposito_horas"
+          inputMode="decimal"
+          defaultValue={horas === null ? "" : String(horas).replace(".", ",")}
+          key={horas ?? "vacio"}
+          autoComplete="off"
+        />
+      </Campo>
       <MensajeResultado resultado={resultado} enviando={enviando} />
     </form>
   );
