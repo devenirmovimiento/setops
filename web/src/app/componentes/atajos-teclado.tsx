@@ -36,11 +36,11 @@ export function TeclasAtajo({ atajo }: { atajo: Pick<Atajo, "teclas"> }) {
 
 /**
  * La lista de atajos por grupos, en tablas (tecla y lo que hace). La usan la hoja de `?` y
- * /sistema/ayuda. `nivel`: el de los títulos de cada grupo.
+ * /referencia/ayuda. `nivel`: el de los títulos de cada grupo.
  */
 export function TablaAtajos({ nivel = 3 }: { nivel?: 2 | 3 }) {
   const Titulo = nivel === 2 ? "h2" : "h3";
-  // La tabla sale en /sistema/ayuda y en la hoja: con la hoja abierta allí, los id no se repiten.
+  // La tabla sale en /referencia/ayuda y en la hoja: con la hoja abierta allí, los id no se repiten.
   const id = useId();
   return (
     <div className="tablas-atajos" data-tablas-atajos>

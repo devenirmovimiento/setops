@@ -118,12 +118,13 @@ const PAGINAS: readonly Pagina[] = [
   { titulo: "Inventario", href: "/inventario", claves: "insumos compra existencias sustrato grano bolsas filtros repuestos" },
   { titulo: "Reglas", href: "/reglas", claves: "automatizar cuando avisar condición disparo plantilla" },
   { titulo: "Informes", href: "/informes", claves: "semanal" },
-  { titulo: "Sistema", href: "/sistema", claves: "copia de seguridad ajustes alertas avisos" },
-  { titulo: "Cableado", href: "/cableado", claves: "esquema conexiones", detalle: "Sistema" },
-  { titulo: "Catálogo de componentes", href: "/sistema/componentes", detalle: "Sistema" },
+  { titulo: "Sistema", href: "/sistema", claves: "copia de seguridad ajustes alertas avisos variables de entorno despliegue" },
+  { titulo: "Versión", href: "/sistema/version", detalle: "Sistema", claves: "actualizar actualización versión nueva firmware" },
   { titulo: "Papelera", href: "/sistema/papelera", detalle: "Sistema", claves: "borrado recuperar deshacer" },
-  { titulo: "Ayuda", href: "/sistema/ayuda", detalle: "Sistema", claves: "glosario términos cómo se hace vpd rocío banda oleada problemas" },
-  { titulo: "Novedades", href: "/sistema/novedades", detalle: "Sistema", claves: "cambios versión actualización changelog" },
+  { titulo: "Ayuda", href: "/referencia/ayuda", detalle: "Referencia", claves: "referencia documentación glosario términos cómo se hace vpd rocío banda oleada problemas" },
+  { titulo: "Novedades", href: "/referencia/novedades", detalle: "Referencia", claves: "cambios changelog" },
+  { titulo: "Cableado", href: "/referencia/cableado", claves: "esquema conexiones montaje", detalle: "Referencia" },
+  { titulo: "Catálogo de componentes", href: "/referencia/componentes", detalle: "Referencia" },
 ];
 
 interface FilaCultivo {

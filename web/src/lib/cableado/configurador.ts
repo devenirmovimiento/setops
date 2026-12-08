@@ -1,4 +1,4 @@
-// El configurador de /cableado: una caja elegida pieza a pieza, con su estado en la URL
+// El configurador de /referencia/cableado: una caja elegida pieza a pieza, con su estado en la URL
 // (formulario GET, sin JavaScript), validada con las mismas reglas que la composición de la
 // placa (src/lib/api-estacion/composicion.ts: tabla de pines de la DevKit, 10 salidas, 4 con
 // PWM) y convertida en la `Configuracion` que dibujan el esquema, la lista de materiales y

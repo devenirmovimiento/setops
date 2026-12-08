@@ -9,7 +9,7 @@
 // pide atención, como un mantenimiento vencido: borde del aviso, y el porqué en el texto).
 //
 // Sin hooks: sirve en el servidor y en el navegador. Estilos en
-// `estilos/componentes/tarjetas.css`; se enseña en el catálogo (/sistema/componentes/tarjetas).
+// `estilos/componentes/tarjetas.css`; se enseña en el catálogo (/referencia/componentes/tarjetas).
 
 import type { ReactNode } from "react";
 import Link from "./enlace";

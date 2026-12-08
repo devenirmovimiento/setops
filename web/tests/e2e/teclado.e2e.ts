@@ -204,7 +204,7 @@ describe.skipIf(!navegador)("teclado y accesibilidad en el navegador", () => {
   });
 
   it("el panel derecho recibe el foco al abrirse y, al cerrarlo con Escape, vuelve al botón que lo abrió", async () => {
-    const p = await abrir("/sistema/componentes");
+    const p = await abrir("/referencia/componentes");
     const boton = p.locator('[data-abre-panel="ejemplo"]');
     await boton.focus();
     await p.keyboard.press("Enter");
@@ -271,7 +271,7 @@ describe.skipIf(!navegador)("teclado y accesibilidad en el navegador", () => {
 
   it("con el texto al 200 % nada se sale por los lados", async () => {
     const anchas: string[] = [];
-    for (const ruta of ["/", "/cultivos", `/cultivos/${cultivo}`, `/estaciones/${estacion}`, "/tareas", "/sistema", "/sistema/ayuda", "/calendario"]) {
+    for (const ruta of ["/", "/cultivos", `/cultivos/${cultivo}`, `/estaciones/${estacion}`, "/tareas", "/sistema", "/referencia/ayuda", "/calendario"]) {
       const p = await abrir(ruta);
       await p.addStyleTag({ content: "html { font-size: 200% !important; }" });
       const sobra = await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -299,7 +299,7 @@ describe.skipIf(!navegador)("teclado y accesibilidad en el navegador", () => {
         "/calendario",
         "/actividad",
         "/sistema",
-        "/sistema/ayuda",
+        "/referencia/ayuda",
       ]) {
         const p = await abrir(ruta, ctx);
         const graves = (await auditar(p)).filter(esGrave);

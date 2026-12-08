@@ -3,7 +3,7 @@ import Link from "@/app/componentes/enlace";
 import { CabeceraSeccion } from "@/app/componentes/cabecera-seccion";
 import { COMO_SE_HACE, TERMINOS, URL_PROBLEMAS } from "@/lib/glosario";
 import { primerosPasosDescartados } from "@/lib/primeros-pasos";
-import { SUBSECCIONES_SISTEMA, tituloSubseccion, TITULO_SISTEMA } from "@/lib/secciones-web";
+import { SUBSECCIONES_REFERENCIA, tituloSubseccion, TITULO_REFERENCIA } from "@/lib/secciones-web";
 import { cambiarPrimerosPasos } from "../../acciones-ayuda";
 import { TablaAtajos } from "@/app/componentes/atajos-teclado";
 import { Seccion } from "@/app/componentes/compartidos";
@@ -13,10 +13,10 @@ import { Boton, BotonEnlace } from "@/app/componentes/boton";
 // Lee si los primeros pasos están descartados en cada visita.
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = { title: tituloSubseccion(TITULO_SISTEMA, SUBSECCIONES_SISTEMA, "ayuda") };
+export const metadata: Metadata = { title: tituloSubseccion(TITULO_REFERENCIA, SUBSECCIONES_REFERENCIA, "ayuda") };
 
 /**
- * Ayuda y glosario (`/sistema/ayuda`): los términos de la web, de la misma fuente que la
+ * Ayuda y glosario (`/referencia/ayuda`): los términos de la web, de la misma fuente que la
  * ayuda en su sitio (src/lib/glosario.ts), cómo se hacen las tareas frecuentes y la guía de
  * problemas. Cada término tiene su ancla (`#vpd`), que es a donde lleva «Más en el glosario».
  */
@@ -29,10 +29,10 @@ export default async function Ayuda() {
     <>
       <CabeceraSeccion
         ancho="lectura"
-        titulo={TITULO_SISTEMA}
-        pestanas={SUBSECCIONES_SISTEMA}
+        titulo={TITULO_REFERENCIA}
+        pestanas={SUBSECCIONES_REFERENCIA}
         actual="ayuda"
-        etiqueta="Subsecciones de Sistema"
+        etiqueta="Subsecciones de Referencia"
       />
 
       <Seccion id="intro" titulo="Sobre la ayuda" tituloSoloLector ayuda={<p className="ayuda-seccion" data-ayuda-seccion>
@@ -43,7 +43,7 @@ export default async function Ayuda() {
           <p className="meta enlaces-tarjeta">
             <a href="#glosario">Glosario</a> <a href="#como-se-hace">Cómo se hace</a> <a href="#problemas">Si algo falla</a>{" "}
             <a href="#atajos">Atajos de teclado</a> <a href="#accesibilidad">Accesibilidad</a>{" "}
-            <Link href="/sistema/novedades">Novedades de esta versión</Link>
+            <Link href="/referencia/novedades">Novedades de esta versión</Link>
           </p>
         </nav>
       </Seccion>

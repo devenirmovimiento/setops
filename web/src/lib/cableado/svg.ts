@@ -1,6 +1,6 @@
 // Esquema de conexión de una caja en SVG, generado de los datos de datos.ts. Función pura
 // y sin dependencias: el mismo texto va a docs/esquemas/<variante>.svg y en línea a la
-// página /cableado. `esquemaSvgDe` dibuja cualquier configuración (la de una estación, en
+// página /referencia/cableado. `esquemaSvgDe` dibuja cualquier configuración (la de una estación, en
 // /placas/<id>), con el estado en vivo de cada componente y las marcas que enlazan el dibujo
 // con la tabla de conexiones; `esquemaSvg` es el caso de una variante, sin nada de eso.
 //

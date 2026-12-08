@@ -143,7 +143,7 @@ al actualizar, las salidas quedan «sin declarar» (todo o nada, sin PWM) hasta 
 qué hay montado.
 
 La web genera, para la composición de cada estación, la lista de materiales, el esquema y
-los pasos de montaje (subsección «Composición» → «Armado», y `/cableado` para elegir
+los pasos de montaje (subsección «Composición» → «Armado», y `/referencia/cableado` para elegir
 piezas antes de tener estación).
 
 ### Cada salida
@@ -401,7 +401,7 @@ Cómo medir el consumo:
 ### Lista de la compra por caja
 
 La lista de materiales de una caja con otras piezas (relés en vez de MOSFET, más
-atomizadores, luz, bomba…) la genera la web en el configurador `/cableado`. La de abajo es la
+atomizadores, luz, bomba…) la genera la web en el configurador `/referencia/cableado`. La de abajo es la
 de la caja base.
 
 
@@ -595,7 +595,7 @@ hay un punto, y cada uno lleva un código que lo identifica en la tabla de conex
   [esquemas/conexiones.md](esquemas/conexiones.md).
 
 Esos esquemas son la referencia genérica, por variantes. Para **otra combinación de
-piezas**, la web tiene un **configurador** en `/cableado`: se elige por salida la carga, qué
+piezas**, la web tiene un **configurador** en `/referencia/cableado`: se elige por salida la carga, qué
 la conmuta (MOSFET, KY-019, relé activo a nivel bajo, SSR) y el pin, se añaden salidas
 (un tercer atomizador, una luz, un ventilador interior, una bomba) y sensores, y da la
 **lista de materiales**, el presupuesto de corriente con la fuente y el fusible
@@ -624,4 +624,4 @@ cd web && npm run esquemas
 Un test de la web (`tests/cableado.test.ts`) falla si lo versionado no coincide con lo que
 produce el generador, o si un GPIO de esos datos deja de coincidir con
 `firmware/include/config.h`. La web muestra los mismos esquemas, con los pines por defecto,
-en su página «Cableado» (`/cableado`), que enlaza a la ficha de cada estación dada de alta.
+en su página «Cableado» (`/referencia/cableado`), que enlaza a la ficha de cada estación dada de alta.

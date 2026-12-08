@@ -173,7 +173,7 @@ section:not(.panel-derecho-cuerpo > *):has(> :first-child > .plegable-ayuda:not(
   color: var(--texto);
 }
 
-/* Glosario (/sistema/ayuda) y novedades (/sistema/novedades). */
+/* Glosario (/referencia/ayuda) y novedades (/referencia/novedades). */
 .glosario dt {
   font-weight: var(--peso-fuerte);
   margin-top: var(--espacio-5);

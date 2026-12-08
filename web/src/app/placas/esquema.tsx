@@ -85,7 +85,7 @@ function TablaConexiones({ filas, idSvg }: { filas: readonly FilaConexion[]; idS
 
 /**
  * Bloque «Esquema de conexión». Sin ficha ni estado no dibuja nada inventado: lo dice y
- * enlaza al esquema genérico de /cableado.
+ * enlaza al esquema genérico de /referencia/cableado.
  */
 export function BloqueEsquema({ datos, vista, zona }: { datos: DatosPlaca; vista: Vista; zona: string }) {
   const { estacion } = datos;
@@ -124,7 +124,7 @@ export function BloqueEsquema({ datos, vista, zona }: { datos: DatosPlaca; vista
       {!dibujo ? (
         <NoDisponible data-sin-esquema>
           La web todavía no sabe cómo está montada esta estación (no tiene ni su ficha ni un estado suyo), así que no
-          puede dibujar su esquema. Mientras tanto, el <Link href="/cableado">esquema genérico de una caja</Link>.
+          puede dibujar su esquema. Mientras tanto, el <Link href="/referencia/cableado">esquema genérico de una caja</Link>.
         </NoDisponible>
       ) : (
         <>
@@ -169,7 +169,7 @@ export function BloqueEsquema({ datos, vista, zona }: { datos: DatosPlaca; vista
             }
           />
           <p className="meta">
-            El mismo esquema para una caja cualquiera, por variantes, está en <Link href="/cableado">Cableado</Link>.
+            El mismo esquema para una caja cualquiera, por variantes, está en <Link href="/referencia/cableado">Cableado</Link>.
           </p>
         </>
       )}

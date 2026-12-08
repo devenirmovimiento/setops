@@ -87,7 +87,6 @@ const AMBITOS_FIJOS: Record<string, string> = {
   recetas: "cultivos/recetas",
   especies: "cultivos/recetas",
   sistema: "sistema/ajustes",
-  cableado: "sistema/cableado",
   "inventario/:id": "inventario/insumo",
   "reglas/:id": "reglas/regla",
   "placas/:id": "estacion/composicion",
@@ -104,6 +103,9 @@ export function ambitoDeRuta(ruta: string | null | undefined): string {
   const segmentos = limpia.split("/").filter(Boolean).map((s) => (/^\d+$/.test(s) ? ":id" : s));
   const patron = segmentos.join("/");
   if (patron in AMBITOS_FIJOS) return AMBITOS_FIJOS[patron];
+  // Referencia (ayuda, novedades, cableado y componentes) fue de Sistema hasta diciembre de
+  // 2026: conserva su ámbito de entonces, para que lo que ya ocultaba una vista lo siga ocultando.
+  if (segmentos[0] === "referencia" && segmentos.length > 1) return ["sistema", ...segmentos.slice(1)].join("/");
   // Lo que cuelga de una estación o de un cultivo concretos: «estacion/<subsección>».
   if (segmentos[0] === "estaciones" && segmentos[1] === ":id") return ["estacion", ...segmentos.slice(2)].join("/");
   if (segmentos[0] === "cultivos" && segmentos[1] === ":id") return ["cultivo", ...segmentos.slice(2)].join("/");

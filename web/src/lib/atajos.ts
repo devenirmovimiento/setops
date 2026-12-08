@@ -1,5 +1,5 @@
 // Atajos de teclado de la web: la única lista, de la que salen el comportamiento
-// (componentes/atajos-teclado.tsx), la hoja de ayuda que abre `?` y la tabla de /sistema/ayuda.
+// (componentes/atajos-teclado.tsx), la hoja de ayuda que abre `?` y la tabla de /referencia/ayuda.
 // Sin React ni Next: lo usan el componente y los tests.
 //
 // Reglas (WCAG 2.1.4, atajos de una sola tecla):
@@ -65,7 +65,7 @@ export const ATAJOS: readonly Atajo[] = [
   ir("ir-graficas", "f", "Gráficas", "/graficas"),
   ir("ir-inventario", "v", "Inventario", "/inventario"),
   ir("ir-sistema", "s", "Sistema", "/sistema"),
-  ir("ir-ayuda", "y", "Ayuda", "/sistema/ayuda"),
+  ir("ir-ayuda", "y", "Ayuda", "/referencia/ayuda"),
   { id: "buscar", teclas: ["b"], texto: "Buscar (también Ctrl+K o ⌘K)", grupo: "hacer", accion: { tipo: "buscar" } },
   { id: "anotar", teclas: ["n"], texto: "Anotar en el diario (del cultivo que se está viendo)", grupo: "hacer", accion: { tipo: "anotar" } },
   { id: "tarea", teclas: ["t"], texto: "Apuntar una tarea", grupo: "hacer", accion: { tipo: "tarea" } },

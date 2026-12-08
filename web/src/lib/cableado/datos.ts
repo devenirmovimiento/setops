@@ -1,14 +1,14 @@
 // Fuente única del cableado de una caja: componentes, bornes y conexiones. De aquí salen
 // los esquemas SVG (svg.ts), la tabla de conexiones (tabla.ts), la lista de materiales
 // (materiales.ts), los pasos de montaje (pasos.ts), los archivos de docs/esquemas/
-// (archivos.ts, `npm run esquemas`), el configurador de /cableado y el «Armado» de cada
+// (archivos.ts, `npm run esquemas`), el configurador de /referencia/cableado y el «Armado» de cada
 // estación.
 //
 // Una caja se describe con una `Configuracion`: una lista de salidas (función, carga del
 // catálogo, conmutador, polaridad, pin y pin del pulso) y los sensores opcionales. Cada
 // salida se dibuja con la plantilla de su carga (atomizador con su placa y su disco; motor
 // con su diodo; carga resistiva) y con lo que la conmuta (`montajeDe`). Las variantes de
-// /cableado y de docs/esquemas/ son preajustes: configuraciones concretas (`configuracionDe`).
+// /referencia/cableado y de docs/esquemas/ son preajustes: configuraciones concretas (`configuracionDe`).
 //
 // Es una PROPUESTA a confirmar con la placa de expansión y los módulos reales, igual que
 // la tabla de pines de docs/hardware.md. Refleja su sección «Etapa de potencia y
@@ -409,7 +409,7 @@ export interface Conexion {
 }
 
 export interface Esquema {
-  /** El preajuste de /cableado que dibuja; falta en el esquema de una estación o de una configuración elegida. */
+  /** El preajuste de /referencia/cableado que dibuja; falta en el esquema de una estación o de una configuración elegida. */
   variante?: Variante;
   configuracion: Configuracion;
   componentes: Componente[];

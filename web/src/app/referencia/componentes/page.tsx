@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { SUBSECCIONES_SISTEMA, tituloSubseccion, TITULO_SISTEMA } from "@/lib/secciones-web";
+import { SUBSECCIONES_REFERENCIA, tituloSubseccion, TITULO_REFERENCIA } from "@/lib/secciones-web";
 import { CabeceraSeccion } from "@/app/componentes/cabecera-seccion";
 import { EstadoVacio } from "@/app/componentes/compartidos";
 import { PanelDerecho, panelPedido } from "@/app/componentes/panel-derecho";
@@ -9,7 +9,7 @@ import { SECCIONES_CATALOGO } from "./secciones";
 import { PIEZAS } from "./piezas";
 import { RUTA_CATALOGO } from "./datos";
 
-export const metadata: Metadata = { title: tituloSubseccion(TITULO_SISTEMA, SUBSECCIONES_SISTEMA, "componentes") };
+export const metadata: Metadata = { title: tituloSubseccion(TITULO_REFERENCIA, SUBSECCIONES_REFERENCIA, "componentes") };
 
 type Parametros = Record<string, string | string[] | undefined>;
 
@@ -33,7 +33,7 @@ export function PanelEjemplo({ ruta, parametros }: { ruta: string; parametros: P
  * Catálogo de componentes: cada pieza compartida de la interfaz con sus variantes, con datos
  * de ejemplo fijos. Es la referencia al hacer una pantalla nueva; lo que se añada y sea
  * reutilizable se enseña aquí (web/README.md, «Estilos»). Cada sección vive en su archivo de
- * `piezas/` y se ve también sola en `/sistema/componentes/<id>` (`[seccion]/page.tsx`).
+ * `piezas/` y se ve también sola en `/referencia/componentes/<id>` (`[seccion]/page.tsx`).
  */
 export default async function Catalogo({ searchParams }: { searchParams: Promise<Parametros> }) {
   // La vista de este navegador (src/lib/vista-activa.ts), para sus secciones y su «Editar vista».
@@ -43,10 +43,10 @@ export default async function Catalogo({ searchParams }: { searchParams: Promise
   return (
     <>
       <CabeceraSeccion
-        titulo={TITULO_SISTEMA}
-        pestanas={SUBSECCIONES_SISTEMA}
+        titulo={TITULO_REFERENCIA}
+        pestanas={SUBSECCIONES_REFERENCIA}
         actual="componentes"
-        etiqueta="Subsecciones de Sistema"
+        etiqueta="Subsecciones de Referencia"
       />
 
       <section>

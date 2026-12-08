@@ -11,7 +11,8 @@
 // - «Estaciones»: cada caja (una sola entrada por caja: su control, su mantenimiento, su
 //   configuración y su placa son subsecciones de su página, src/lib/secciones-estacion.ts),
 //   «Todas» solo cuando no hay ninguna o son muchas, el explorador de gráficas y las reglas.
-// - «Gestión»: el inventario de insumos, los informes y lo del sistema.
+// - «Gestión»: el inventario de insumos, los informes, lo del sistema y la referencia (ayuda,
+//   novedades, cableado y catálogo de componentes, src/lib/secciones-web.ts).
 //
 // Cada dispositivo puede reordenarla arrastrando (entradas y grupos, también de un grupo a
 // otro): el orden va en una cookie (`COOKIE_ORDEN_NAV`) para que el servidor la pinte ya
@@ -103,6 +104,7 @@ export function entradasNav(
     { id: "inventario", texto: "Inventario", href: "/inventario", grupo: "gestion" },
     { id: "informes", texto: "Informes", href: "/informes", grupo: "gestion" },
     { id: "sistema", texto: "Sistema", href: "/sistema", grupo: "gestion" },
+    { id: "referencia", texto: "Referencia", href: "/referencia/ayuda", grupo: "gestion" },
   ];
 }
 
@@ -309,7 +311,11 @@ export function entradaActiva(ruta: string | null | undefined, entradas: readonl
   // La ficha de una placa es una subsección de su estación.
   const placa = /^\/placas\/(\d+)(?:\/|$)/.exec(limpia);
   if (placa) return `estacion-${placa[1]}`;
-  if (bajo(limpia, "/sistema") || bajo(limpia, "/cableado")) return "sistema";
+  // Lo que fue de Sistema y redirige a Referencia (next.config.ts) marca ya su destino.
+  if (bajo(limpia, "/referencia") || bajo(limpia, "/cableado") || ["/sistema/ayuda", "/sistema/novedades"].includes(limpia) || bajo(limpia, "/sistema/componentes")) {
+    return "referencia";
+  }
+  if (bajo(limpia, "/sistema")) return "sistema";
   if (limpia === "/estaciones") return "todas";
   // Todo lo que cuelga de una estación es de su única entrada.
   const estacion = /^\/estaciones\/(\d+)(?:\/|$)/.exec(limpia);

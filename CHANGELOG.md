@@ -9,6 +9,17 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+- (web) **Configuración y Sistema con índice lateral, y un grupo «Referencia».** Sistema ›
+  Ajustes y la Configuración de una estación llevan un índice fijo a la izquierda en escritorio,
+  con un enlace a cada grupo y el que se está viendo marcado; en el móvil, cada grupo es un
+  acordeón (el primero, abierto). Ajustes enseña cada grupo con su estado y sus controles, y lo
+  que solo se cambia al desplegar (las variables de entorno, sin el valor de lo secreto) va en una
+  tabla plegada, «Solo desde el despliegue». Sistema queda en Ajustes, Vistas, Integraciones,
+  Versión (pestaña nueva, `/sistema/version`) y Papelera; la ayuda, las novedades, el cableado y
+  el catálogo de componentes pasan a **Referencia** (`/referencia/…`), con su entrada en la barra.
+  Las direcciones de antes (`/sistema/ayuda`, `/sistema/novedades`, `/cableado`,
+  `/sistema/componentes/…` y anclas como `/sistema#version`) llevan a su sitio nuevo, y lo que
+  una vista ocultaba allí lo sigue ocultando.
 - (web) **Microinteracciones.** Una lectura en vivo que cambia destella un momento con el
   color de su magnitud (en la tarjeta de la caja y en `/pared`), y el punto de «conectada» late
   mientras lo está. Al marcar una tarea hecha, la casilla se rellena y dibuja la marca, y la

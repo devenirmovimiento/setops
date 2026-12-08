@@ -7,7 +7,7 @@
 // Cada opción es un enlace (funciona sin JavaScript) y la elegida lleva `aria-current`. Una
 // opción sin `href` sale inactiva: se ve, pero no se puede pulsar (el «Alejar» del zoom
 // cuando no hay nada acercado). Estilos en `estilos/componentes/enlaces-y-rangos.css`; se
-// enseña en el catálogo (/sistema/componentes/selectores).
+// enseña en el catálogo (/referencia/componentes/selectores).
 
 import type { ReactNode } from "react";
 import Link from "./enlace";

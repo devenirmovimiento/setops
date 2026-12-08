@@ -1,4 +1,4 @@
-// Formulario del configurador de /cableado: las piezas de la caja, salida a salida, con su
+// Formulario del configurador de /referencia/cableado: las piezas de la caja, salida a salida, con su
 // carga, lo que la conmuta y su GPIO; los sensores opcionales; y añadir o quitar salidas
 // hasta el límite de la placa. Es un formulario GET a la propia página: el estado vive en la
 // URL y funciona sin JavaScript (src/lib/cableado/configurador.ts lo lee y lo valida).
@@ -59,7 +59,7 @@ export function FormularioConfigurador({
   ];
   const errorDe = (campo: string) => errores.filter((e) => e.campo === campo);
   return (
-    <form method="get" action="/cableado" className="configurador" data-configurador>
+    <form method="get" action="/referencia/cableado" className="configurador" data-configurador>
       <input type="hidden" name="e" value="1" />
       <input type="hidden" name="n" value={c.salidas.length} />
 

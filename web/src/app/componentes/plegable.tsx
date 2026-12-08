@@ -10,7 +10,7 @@
 //
 // `SeccionPlegable` (una sección entera de página) y `BotonConfirmar` lo usan por dentro.
 // Sin hooks: sirve en el servidor y en el navegador. Estilos en
-// `estilos/componentes/plegables.css`; se enseña en el catálogo (/sistema/componentes/plegables).
+// `estilos/componentes/plegables.css`; se enseña en el catálogo (/referencia/componentes/plegables).
 
 import type { HTMLAttributes, ReactEventHandler, ReactNode } from "react";
 import { clases, type AtributosData } from "./tono";

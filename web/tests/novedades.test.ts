@@ -1,4 +1,4 @@
-// Novedades de la web (src/lib/novedades.ts y /sistema/novedades): las entradas de la web del
+// Novedades de la web (src/lib/novedades.ts y /referencia/novedades): las entradas de la web del
 // CHANGELOG hasta la versión instalada, el aviso solo tras una actualización y la página.
 
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -16,7 +16,7 @@ vi.mock("@/lib/db", async (original) => ({
 }));
 vi.mock("next/navigation", async (original) => ({
   ...(await original<typeof import("next/navigation")>()),
-  usePathname: () => "/sistema/novedades",
+  usePathname: () => "/referencia/novedades",
   useRouter: () => ({ refresh: () => {}, push: () => {}, replace: () => {} }),
 }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
@@ -42,7 +42,7 @@ Texto de cabecera.
 
 ### Web
 
-- Glosario en \`/sistema/ayuda\`, con **todos** los términos
+- Glosario en \`/referencia/ayuda\`, con **todos** los términos
   y su explicación.
 - Novedades tras actualizar.
 
@@ -87,14 +87,14 @@ describe("entradasWeb", () => {
   it("lo «Sin publicar» de la web y cada «Web X.Y.Z» hasta la instalada; nada del firmware", () => {
     const e = entradasWeb(CHANGELOG, "0.1.0");
     expect(e.map((x) => x.version)).toEqual([null, "0.1.0", "0.0.9"]);
-    expect(e[0].cambios).toEqual(["Glosario en `/sistema/ayuda`, con **todos** los términos y su explicación.", "Novedades tras actualizar."]);
+    expect(e[0].cambios).toEqual(["Glosario en `/referencia/ayuda`, con **todos** los términos y su explicación.", "Novedades tras actualizar."]);
     expect(e[1]).toEqual({ version: "0.1.0", nota: "2026-12-01", cambios: ["Alta de estaciones.", "Gráficas."] });
     expect(JSON.stringify(e)).not.toContain("firmware");
     expect(JSON.stringify(e)).not.toContain("placa");
   });
 
   it("sin nada de la web en «Sin publicar», empieza por la última versión", () => {
-    const e = entradasWeb(CHANGELOG.replace("### Web\n\n- Glosario en `/sistema/ayuda`, con **todos** los términos\n  y su explicación.\n- Novedades tras actualizar.\n\n", ""), "0.3.0");
+    const e = entradasWeb(CHANGELOG.replace("### Web\n\n- Glosario en `/referencia/ayuda`, con **todos** los términos\n  y su explicación.\n- Novedades tras actualizar.\n\n", ""), "0.3.0");
     expect(e.map((x) => x.version)).toEqual(["0.3.0", "0.1.0", "0.0.9"]);
   });
 
@@ -134,9 +134,9 @@ describe("aviso tras una actualización", () => {
   });
 });
 
-describe("/sistema/novedades", () => {
+describe("/referencia/novedades", () => {
   it("enseña la versión instalada y sus cambios, y las da por vistas", async () => {
-    const { default: Novedades } = await import("@/app/sistema/novedades/page");
+    const { default: Novedades } = await import("@/app/referencia/novedades/page");
     const html = renderToStaticMarkup(await Novedades());
     expect(html).toContain(`<strong data-version-web="true">${VERSION_WEB}</strong>`);
     expect(html).toMatch(/data-novedades="/);

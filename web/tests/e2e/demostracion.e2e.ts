@@ -278,8 +278,8 @@ describe("web con una base sembrada", () => {
     }
   });
 
-  it("/cableado responde con su página", async () => {
-    const pagina = await html("/cableado");
+  it("/referencia/cableado responde con su página", async () => {
+    const pagina = await html("/referencia/cableado");
     expect(pagina).toMatch(/<title>[^<]+ · setops<\/title>/);
     expect(pagina).toContain("GPIO");
   });

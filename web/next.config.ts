@@ -1,5 +1,6 @@
 import type { NextConfig } from "next";
 import { cabecerasSeguridad } from "./src/lib/cabeceras-seguridad";
+import { REDIRECCIONES_REFERENCIA } from "./src/lib/secciones-web";
 
 const nextConfig: NextConfig = {
   // Servidor autocontenido en .next/standalone para la imagen Docker (Dockerfile).
@@ -13,6 +14,11 @@ const nextConfig: NextConfig = {
   // de contenido es la estricta salvo en `next dev`, que necesita 'unsafe-eval'.
   async headers() {
     return [{ source: "/:ruta*", headers: cabecerasSeguridad(process.env.NODE_ENV === "development") }];
+  },
+  // Las páginas que pasaron de Sistema a Referencia: sus direcciones de antes siguen valiendo
+  // (enlaces guardados, marcadores, el QR de una hoja impresa). La consulta se conserva.
+  async redirects() {
+    return REDIRECCIONES_REFERENCIA.map((r) => ({ ...r, permanent: true }));
   },
 };
 

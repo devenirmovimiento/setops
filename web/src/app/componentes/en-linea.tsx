@@ -1,4 +1,4 @@
-// Markdown en línea de los textos del CHANGELOG (/sistema/novedades): `código`, **negrita** y
+// Markdown en línea de los textos del CHANGELOG (/referencia/novedades): `código`, **negrita** y
 // [enlaces](…) a direcciones de fuera; un enlace relativo (a un archivo del repositorio) se
 // queda en su texto. Lo demás, tal cual: sin HTML crudo.
 

@@ -3,7 +3,7 @@
    general, y la regla de un componente con la misma especificidad la puede afinar (un
    `gap` propio, un `align-items`) sin pelearse con ella. Se combinan en el marcado
    (`className="lista-limpia pila hueco-2"`) en vez de repetir sus declaraciones en una
-   regla con nombre propio. Se enseñan en el catálogo (/sistema/componentes/composicion). */
+   regla con nombre propio. Se enseñan en el catálogo (/referencia/componentes/composicion). */
 
 /* Pila: uno debajo de otro, con hueco. */
 .pila {

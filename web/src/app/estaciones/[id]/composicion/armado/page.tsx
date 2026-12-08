@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import Link from "@/app/componentes/enlace";
 import { BotonImprimirInforme } from "@/app/componentes/boton-imprimir-informe";
 import { CabeceraSeccion } from "@/app/componentes/cabecera-seccion";
-import { ResultadoArmado } from "@/app/cableado/armado";
+import { ResultadoArmado } from "@/app/referencia/cableado/armado";
 import { avisosDe, parametrosDe } from "@/lib/cableado/configurador";
 import { armadoDeEstacion } from "@/lib/cableado/estacion";
 import { AVISO_PROPUESTA } from "@/lib/cableado/tabla";
@@ -78,7 +78,7 @@ export default async function ArmadoEstacion({ params }: { params: Promise<{ id:
         <>
           <div className="acciones-informe no-imprimir">
             <BotonImprimirInforme />
-            <Link href={`/cableado?${parametrosDe(resultado.configuracion).toString()}`}>Probar otras piezas en el configurador</Link>
+            <Link href={`/referencia/cableado?${parametrosDe(resultado.configuracion).toString()}`}>Probar otras piezas en el configurador</Link>
           </div>
           <div className="hoja-armado hoja-impresion">
             <p className="titulo-impresion">Armado de {estacion.nombre}</p>
@@ -93,7 +93,7 @@ export default async function ArmadoEstacion({ params }: { params: Promise<{ id:
       ) : (
         <p className="ayuda-seccion" data-ayuda-seccion data-armado-sin-datos>
           No se ha podido leer la composición de la estación{error ? ` (${error})` : ""}: sin ella no se inventa un armado.
-          Mientras tanto, el <Link href="/cableado">configurador de Cableado</Link> sirve con cualquier caja.
+          Mientras tanto, el <Link href="/referencia/cableado">configurador de Cableado</Link> sirve con cualquier caja.
         </p>
       )}
     </>

@@ -1,6 +1,6 @@
 // Aviso discreto tras una actualización de la web (src/lib/novedades.ts): una línea arriba
 // del contenido con «Ver las novedades» y «Cerrar». Los dos son botones de un formulario que
-// apunta las novedades como vistas: funciona sin JavaScript. No sale en /sistema/novedades,
+// apunta las novedades como vistas: funciona sin JavaScript. No sale en /referencia/novedades,
 // que ya las da por vistas al abrirse.
 
 import { VERSION_WEB, hayNovedadesSinVer, leerNovedades } from "@/lib/novedades";

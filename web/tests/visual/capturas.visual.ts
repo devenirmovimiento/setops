@@ -1,6 +1,6 @@
 // Regresión visual (`npm run test:visual`, web/README.md, «Regresión visual»). Con Chromium de
 // Playwright (`playwright-core`) sobre la web en modo demo, captura:
-// - cada sección del catálogo (`/sistema/componentes/<id>`, solo el contenido, sin la barra),
+// - cada sección del catálogo (`/referencia/componentes/<id>`, solo el contenido, sin la barra),
 //   en claro y en oscuro, a 1440 y a 390 px;
 // - las pantallas principales (inicio, una estación en Ahora, Configuración y Placa y
 //   composición, un cultivo, cultivos, gráficas, tareas y sistema), enteras, en claro, a 1440
@@ -24,7 +24,7 @@ import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { chromium, type Browser, type BrowserContext, type Page } from "playwright-core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { SECCIONES_CATALOGO } from "@/app/sistema/componentes/secciones";
+import { SECCIONES_CATALOGO } from "@/app/referencia/componentes/secciones";
 import { arrancarEntorno, type EntornoE2E } from "../e2e/entorno";
 import { comparar, MAXIMO_DISTINTOS, TOLERANCIA_CANAL } from "./comparar";
 import { escribirPng, leerPng } from "./png";
@@ -265,7 +265,7 @@ describe.skipIf(!navegador)("regresión visual", () => {
           it(id, async () => {
             const p = await (await contexto(tema, ancho)).newPage();
             try {
-              await abrir(p, `/sistema/componentes/${id}`);
+              await abrir(p, `/referencia/componentes/${id}`);
               await capturar(`catalogo-${id}-${tema}-${ANCHOS[ancho]}`, p, "main#contenido");
             } finally {
               await p.close();

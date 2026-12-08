@@ -7,7 +7,7 @@
 //
 // El tono se lee por el icono, el fondo y el borde completo, y siempre hay texto: nunca solo
 // un borde lateral de color. Sin hooks: sirve en el servidor y en el navegador. Estilos en
-// `estilos/componentes/mensajes.css`; se enseña en el catálogo (/sistema/componentes/avisos).
+// `estilos/componentes/mensajes.css`; se enseña en el catálogo (/referencia/componentes/avisos).
 
 import type { ReactNode } from "react";
 import { clases, type AtributosData, type Tono } from "./tono";

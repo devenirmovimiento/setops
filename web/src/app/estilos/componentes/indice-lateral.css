@@ -1,0 +1,61 @@
+/* 4. Componentes · Índice lateral (`ConIndice`, indice-lateral.tsx): una página de ajustes con
+   su índice a la izquierda, fijo al desplazarse, y el grupo que se ve marcado. Sin sitio para
+   él (hasta 56rem de contenido) no se pinta: los grupos son un acordeón (plegables.css,
+   `.plegable-estrecho`). */
+/* El contenido: los grupos uno debajo de otro, con el aire entre secciones de la página. Sin
+   índice a la vista, `.con-indice` es solo su caja. */
+.con-indice-contenido {
+  display: grid;
+  gap: var(--espacio-7);
+  min-width: 0;
+}
+
+.indice-lateral {
+  display: none;
+}
+
+@container contenido (width > 56rem) {
+  .con-indice {
+    display: grid;
+    grid-template-columns: 12rem minmax(0, 1fr);
+    gap: var(--espacio-7);
+    align-items: start;
+  }
+
+  .indice-lateral {
+    display: block;
+    position: sticky;
+    top: calc(6 * var(--espacio-6));
+  }
+}
+
+/* Una raya a la izquierda de todo el índice, hecha con la de cada enlace: la del marcado, del
+   color de acento. */
+.indice-lateral-lista a {
+  display: block;
+  padding: var(--espacio-1) var(--espacio-3);
+  border-left: var(--grosor-medio) solid var(--borde-sutil);
+  color: var(--texto-secundario);
+  text-decoration: none;
+}
+
+.indice-lateral-lista a:hover {
+  color: var(--texto);
+  text-decoration: underline;
+}
+
+.indice-lateral-lista a[aria-current] {
+  border-left-color: var(--acento);
+  color: var(--texto);
+  font-weight: var(--peso-medio);
+}
+
+@media print {
+  .con-indice {
+    display: block;
+  }
+
+  .indice-lateral {
+    display: none;
+  }
+}

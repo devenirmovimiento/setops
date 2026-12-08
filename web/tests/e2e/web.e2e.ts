@@ -1,10 +1,10 @@
 // Pruebas de humo de extremo a extremo: la web compilada de verdad (`next start`) contra
 // estaciones simuladas, comprobadas por HTTP. Se ejecutan con `npm run test:e2e`.
 
-import { SECCIONES_CATALOGO } from "../../src/app/sistema/componentes/secciones";
+import { SECCIONES_CATALOGO } from "../../src/app/referencia/componentes/secciones";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { PAGINAS_CULTIVO, SECCIONES_CULTIVO, rutaPaginaCultivo } from "@/lib/secciones-cultivo";
-import { SUBSECCIONES_CULTIVOS, SUBSECCIONES_SISTEMA } from "@/lib/secciones-web";
+import { REDIRECCIONES_REFERENCIA, SUBSECCIONES_CULTIVOS, SUBSECCIONES_REFERENCIA, SUBSECCIONES_SISTEMA } from "@/lib/secciones-web";
 import { EVENTOS_EN_PANEL, PAGINAS_ESTACION, rutaPagina } from "@/lib/secciones-estacion";
 import { anotar, crearCultivo } from "../../src/lib/cultivos";
 import { PERFILES_PREDEFINIDOS, guardarPerfil } from "../../src/lib/perfiles";
@@ -576,6 +576,7 @@ describe("web contra el simulador", () => {
       { nombre: "un cultivo", rutas: PAGINAS_CULTIVO.map((p) => rutaPaginaCultivo(cultivoId, p.id)) },
       { nombre: "Cultivos", rutas: SUBSECCIONES_CULTIVOS.map((s) => s.href) },
       { nombre: "Sistema", rutas: SUBSECCIONES_SISTEMA.map((s) => s.href) },
+      { nombre: "Referencia", rutas: SUBSECCIONES_REFERENCIA.map((s) => s.href) },
     ];
     const idsDeSecciones = (pagina: string) => [...pagina.matchAll(/<section[^>]*\sid="([^"]+)"/g)].map((m) => m[1]);
 
@@ -630,7 +631,7 @@ describe("web contra el simulador", () => {
         }
       }
       // Fuera de esas pantallas, tampoco; solo en /sistema.
-      for (const ruta of ["/recetas", "/cableado", "/informes", `/estaciones/${e.estaciones.caja1.id}/eventos`]) {
+      for (const ruta of ["/recetas", "/referencia/cableado", "/informes", `/estaciones/${e.estaciones.caja1.id}/eventos`]) {
         expect(await html(ruta), ruta).not.toMatch(/SETOPS_[A-Z_]+/);
       }
       expect(await html("/sistema")).toMatch(/SETOPS_RETENCION_DIAS/);
@@ -690,7 +691,7 @@ describe("web contra el simulador", () => {
     // Flujo y «Especies y recetas» son subsecciones de Cultivos.
     expect(actual(await html("/recetas"))).toBe("Cultivos");
     expect(actual(await html("/flujo"))).toBe("Cultivos");
-    expect(actual(await html("/cableado"))).toBe("Sistema");
+    expect(actual(await html("/referencia/cableado"))).toBe("Referencia");
     // El panel de inicio: los cultivos en marcha, con su caja.
     const panel = await html("/");
     expect(panel).toContain("<h1>Cultivos en marcha</h1>");
@@ -773,10 +774,10 @@ describe("web contra el simulador", () => {
     expect(archivo.headers.get("content-type")).toBe("image/svg+xml; charset=utf-8");
     expect(archivo.headers.get("content-disposition")).toBe('attachment; filename="esquema-caja2.svg"');
     expect(await archivo.text()).toContain("Esquema de conexión de caja2");
-    expect(await html("/cableado")).toContain(`href="/estaciones/${id}/composicion#esquema"`);
+    expect(await html("/referencia/cableado")).toContain(`href="/estaciones/${id}/composicion#esquema"`);
   });
 
-  it("el configurador de /cableado funciona sin JavaScript: preajuste, añadir y quitar, partir de una estación y el «Armado»", async () => {
+  it("el configurador de /referencia/cableado funciona sin JavaScript: preajuste, añadir y quitar, partir de una estación y el «Armado»", async () => {
     // Sigue las redirecciones como un navegador, y devuelve la ruta final y su HTML.
     const ir = async (ruta: string): Promise<{ ruta: string; pagina: string }> => {
       const r = await e.pedir(ruta, { redirect: "manual" });
@@ -799,11 +800,11 @@ describe("web contra el simulador", () => {
         if (elegida) q.set(m[1], elegida[1]);
       }
       for (const [k, v] of Object.entries(boton)) q.set(k, v);
-      return `/cableado?${q.toString()}`;
+      return `/referencia/cableado?${q.toString()}`;
     };
 
     // El preajuste de las cajas del proyecto: cuatro KY-019, con S, + y −.
-    const ky = await html("/cableado?preajuste=con-reles-ky019");
+    const ky = await html("/referencia/cableado?preajuste=con-reles-ky019");
     expect(ky).toMatch(/<a[^>]*aria-current="page"[^>]*>Con relés KY-019<\/a>/);
     expect(ky).toContain("Relé atomizador A · S");
     expect(ky).toContain('data-material="conmutador-ky-019"');
@@ -827,10 +828,10 @@ describe("web contra el simulador", () => {
     // «Partir de mi estación»: su composición, a la URL del configurador.
     const { id } = e.estaciones.caja1;
     expect(ky).toContain("data-partir-de-estacion");
-    const deEstacion = await ir(`/cableado?estacion=${id}`);
-    expect(deEstacion.ruta).toMatch(/^\/cableado\?n=\d+&/);
+    const deEstacion = await ir(`/referencia/cableado?estacion=${id}`);
+    expect(deEstacion.ruta).toMatch(/^\/referencia\/cableado\?n=\d+&/);
     expect(deEstacion.pagina).toContain('data-salida="ventilador"');
-    expect((await html("/cableado?estacion=999")).includes("data-error-estacion")).toBe(true);
+    expect((await html("/referencia/cableado?estacion=999")).includes("data-error-estacion")).toBe(true);
 
     // El «Armado» de la estación, enlazado desde su subsección «Placa y composición».
     const composicion = await html(rutaPagina(id, "composicion"));
@@ -879,44 +880,58 @@ describe("web contra el simulador", () => {
     expect((await e.pedir("/api/v1/alertas")).status).toBe(200);
   });
 
-  it("ayuda, glosario y novedades: /sistema/ayuda con cada término, /sistema/novedades con la versión, y el «?» enlaza a su término", async () => {
-    const ayuda = await html("/sistema/ayuda");
+  it("ayuda, glosario y novedades: /referencia/ayuda con cada término, /referencia/novedades con la versión, y el «?» enlaza a su término", async () => {
+    const ayuda = await html("/referencia/ayuda");
     for (const termino of ["vpd", "punto-de-rocio", "banda", "rafagas", "manda", "eficiencia-biologica", "oleada", "autocalibracion-co2", "pausa", "fuera-de-servicio"]) {
       expect(ayuda).toContain(`<dt id="${termino}"`);
     }
     expect(ayuda).toContain("docs/problemas.md");
-    const novedades = await html("/sistema/novedades");
+    const novedades = await html("/referencia/novedades");
     expect(novedades).toMatch(/data-version-web="true">\d+\.\d+\.\d+</);
     // «Diagnóstico» de una estación lleva el «?» del VPD, que lleva a su término.
     const diagnostico = await html(rutaPagina(e.estaciones.caja1.id, "diagnostico"));
     expect(diagnostico).toContain('data-ayuda-termino="vpd"');
-    expect(diagnostico).toContain('href="/sistema/ayuda#vpd"');
+    expect(diagnostico).toContain('href="/referencia/ayuda#vpd"');
   });
 
-  it("/sistema tiene sus quince secciones", async () => {
+  it("/sistema son los ajustes con su índice, y lo que fue de Sistema redirige a Referencia", async () => {
     const pagina = await html("/sistema");
     const titulos = [...pagina.matchAll(/<h2>([^<]*)<\/h2>/g)].map((m) => m[1]);
-    expect(titulos).toEqual(["Estaciones", "Alertas", "Informe semanal", "Agua y energía", "Versión", "Copia de seguridad", "Contraseña de acceso", "Calendario en otras aplicaciones", "Integraciones", "Etiquetas con QR", "Papelera", "Ayuda y novedades", "Atajos de teclado", "Montaje", "Para tocar el código"]);
-    expect(pagina).toContain('href="/sistema/integraciones"');
+    expect(titulos).toEqual(["Estaciones", "Alertas e informe", "Agua y energía", "Etiquetas con QR", "Calendario en otras aplicaciones", "Copia de seguridad", "Atajos de teclado", "Acceso", "Solo desde el despliegue"]);
+    expect(pagina).toMatch(/<nav[^>]*aria-label="Grupos de ajustes"/);
+    // Las pestañas: Ajustes, Vistas, Integraciones, Versión y Papelera.
+    const pestanas = /<nav[^>]*data-pestanas[^>]*>([\s\S]*?)<\/nav>/.exec(pagina)?.[1] ?? "";
+    expect([...pestanas.matchAll(/<a[^>]*href="([^"]+)"/g)].map((m) => m[1])).toEqual(["/sistema", "/sistema/vistas", "/sistema/integraciones", "/sistema/version", "/sistema/papelera"]);
     // Sin SETOPS_API_TOKEN, el calendario en iCal no responde.
     expect(pagina).toContain('data-calendario-ics="sin-token"');
     expect((await e.pedir("/api/v1/calendario.ics")).status).toBe(401);
-    expect(pagina).toContain('href="/sistema/componentes"');
     expect(pagina).toContain("Hay 2 estaciones dadas de alta.");
     expect(pagina).toContain('href="/api/copia"');
-    expect(pagina).toContain('href="/cableado"');
+    // La versión tiene su pestaña.
+    expect(await html("/sistema/version")).toMatch(/<section id="version"/);
+    // Las direcciones de antes llevan a Referencia, con su consulta.
+    for (const { source, destination } of REDIRECCIONES_REFERENCIA) {
+      const desde = source.replace(":resto*", "botones");
+      const r = await e.pedir(`${desde}?x=1`, { redirect: "manual" });
+      expect(r.status, desde).toBe(308);
+      expect(r.headers.get("location"), desde).toBe(`${destination.replace(":resto*", "botones")}?x=1`);
+    }
+    const raiz = await e.pedir("/referencia", { redirect: "manual" });
+    expect(new URL(raiz.headers.get("location")!, e.url).pathname).toBe("/referencia/ayuda");
+    const cableado = await html("/referencia/cableado");
+    expect(/<nav[^>]*data-pestanas[^>]*>([\s\S]*?)<\/nav>/.exec(cableado)?.[1]).toContain('href="/referencia/componentes"');
   });
 
-  it("/sistema/componentes enseña el catálogo, con una sección por componente y sus ejemplos", async () => {
-    const pagina = await html("/sistema/componentes");
-    expect(/<title>([^<]*)<\/title>/.exec(pagina)?.[1]).toBe("Componentes · Sistema · setops");
+  it("/referencia/componentes enseña el catálogo, con una sección por componente y sus ejemplos", async () => {
+    const pagina = await html("/referencia/componentes");
+    expect(/<title>([^<]*)<\/title>/.exec(pagina)?.[1]).toBe("Componentes · Referencia · setops");
     const secciones = [...pagina.matchAll(/<section id="([^"]+)" data-catalogo="/g)].map((m) => m[1]);
     expect(secciones).toEqual(SECCIONES_CATALOGO.map((s) => s.id));
     expect(secciones).toEqual(expect.arrayContaining(["botones", "insignias", "tabla", "tabla-datos", "campos", "confirmacion", "paleta", "grafica", "mapa-calor", "distribucion", "micelio"]));
     // La tabla de datos se ordena, se filtra y se pagina desde la URL, sin JavaScript.
     const lotes = (h: string) => [...h.matchAll(/<tr[^>]*data-lote="(\d+)"/g)].map((m) => Number(m[1]));
     expect(lotes(pagina)).toEqual([1, 2, 3, 4, 5]);
-    const ordenada = await html("/sistema/componentes?lotes-orden=cosechado&lotes-filtro-caja=caja2&lotes-pagina=2");
+    const ordenada = await html("/referencia/componentes?lotes-orden=cosechado&lotes-filtro-caja=caja2&lotes-pagina=2");
     expect(ordenada).toMatch(/aria-sort="descending" data-columna="cosechado"/);
     expect(lotes(ordenada)).toEqual([10]);
     expect(ordenada).toContain("Del 6 al 6 de 6");
@@ -938,12 +953,12 @@ describe("web contra el simulador", () => {
     expect(pagina).not.toContain("data-pestana-actual");
     // El panel derecho va por la URL: funciona sin JavaScript.
     expect(pagina).not.toMatch(/<aside[^>]*data-panel=/);
-    expect(await html("/sistema/componentes?panel=ejemplo")).toMatch(/<aside[^>]*data-panel="ejemplo"/);
+    expect(await html("/referencia/componentes?panel=ejemplo")).toMatch(/<aside[^>]*data-panel="ejemplo"/);
     // Cada sección tiene también su propia dirección, con solo esa sección (para mirarla o capturarla).
-    const sola = await html("/sistema/componentes/fundamentos");
+    const sola = await html("/referencia/componentes/fundamentos");
     expect([...sola.matchAll(/<section id="([^"]+)" data-catalogo="/g)].map((m) => m[1])).toEqual(["fundamentos"]);
-    expect(/<title>([^<]*)<\/title>/.exec(sola)?.[1]).toBe(`${SECCIONES_CATALOGO[0].titulo} · Componentes · Sistema · setops`);
-    expect((await e.pedir("/sistema/componentes/no-existe")).status).toBe(404);
+    expect(/<title>([^<]*)<\/title>/.exec(sola)?.[1]).toBe(`${SECCIONES_CATALOGO[0].titulo} · Componentes · Referencia · setops`);
+    expect((await e.pedir("/referencia/componentes/no-existe")).status).toBe(404);
   });
 
   it("la búsqueda global encuentra por nombre sin mirar acentos, en /buscar (sin JavaScript) y en la ruta de la paleta", async () => {
