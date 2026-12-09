@@ -22,6 +22,24 @@
   --color-evento: var(--categoria-1);
 }
 
+/* Cada cultivo con fases a la vista, su color (por orden de aparición, `data-color` 1–4): lo
+   toman su barra y su tramo en la agenda. El texto va en --tinta sobre un tinte claro. */
+[data-color="1"] {
+  --color-cultivo: var(--categoria-1);
+}
+
+[data-color="2"] {
+  --color-cultivo: var(--categoria-2);
+}
+
+[data-color="3"] {
+  --color-cultivo: var(--categoria-3);
+}
+
+[data-color="4"] {
+  --color-cultivo: var(--categoria-4);
+}
+
 .icono-calendario {
   flex: none;
   color: var(--color-evento, var(--texto-secundario));
@@ -46,7 +64,16 @@
   gap: var(--espacio-2);
 }
 
-/* La rejilla: siete columnas que empiezan en lunes. */
+/* La rejilla: una fila por semana, de siete columnas que empiezan en lunes. Encima de los
+   días de cada semana, las barras de las fases (.cal-carriles), cada una en su carril: el
+   día reserva bajo su fecha el alto de los carriles (.cal-hueco-barras, con `--carriles`,
+   que pone la página). */
+.cal-rejilla {
+  --alto-fecha-dia: 1.5rem;
+  --alto-barra: 1.375rem;
+  --paso-barra: calc(var(--alto-barra) + var(--espacio-1));
+}
+
 .cal-cabecera,
 .cal-dias {
   list-style: none;
@@ -65,12 +92,118 @@
 }
 
 /* Las líneas entre días: borde derecho e inferior de cada uno, y el de arriba y la izquierda
-   de la rejilla. */
-.cal-dias {
+   de la rejilla. Sin `overflow: hidden`, para que el detalle de un evento salga de su día:
+   las esquinas se redondean en los días de las esquinas. */
+.cal-semanas {
+  list-style: none;
+  margin: 0;
+  padding: 0;
   border-top: var(--grosor-fino) solid var(--borde-sutil);
   border-left: var(--grosor-fino) solid var(--borde-sutil);
   border-radius: var(--radio-pequeno);
+}
+
+.cal-semana {
+  position: relative;
+}
+
+.cal-semana:first-child .cal-dia:last-child {
+  border-top-right-radius: var(--radio-pequeno);
+}
+
+.cal-semana:last-child .cal-dia:first-child {
+  border-bottom-left-radius: var(--radio-pequeno);
+}
+
+.cal-semana:last-child .cal-dia:last-child {
+  border-bottom-right-radius: var(--radio-pequeno);
+}
+
+.cal-semana:first-child .cal-dia:first-child {
+  border-top-left-radius: var(--radio-pequeno);
+}
+
+/* Las barras: una capa encima de la semana, justo bajo la fecha de los días. Solo las barras
+   reciben el puntero; mientras se arrastra una tarea, tampoco ellas (se suelta en el día). */
+.cal-carriles {
+  position: absolute;
+  inset-inline: 0;
+  top: calc(2 * var(--espacio-2) + var(--alto-fecha-dia));
+  z-index: var(--capa-resalte);
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  grid-auto-rows: var(--alto-barra);
+  row-gap: var(--espacio-1);
+  pointer-events: none;
+}
+
+.cal-fase {
+  grid-column: var(--desde) / span var(--dias);
+  grid-row: var(--carril);
+  min-width: 0;
+  margin-inline: var(--espacio-2);
+  border-radius: var(--radio-pildora);
+  background: color-mix(in srgb, var(--color-cultivo, var(--categoria-4)) 18%, var(--superficie-papel));
+  pointer-events: auto;
+}
+
+/* Prevista: a rayas, como toda previsión. */
+.cal-fase[data-estado="prevision"] {
+  background: repeating-linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--color-cultivo, var(--categoria-4)) 18%, var(--superficie-papel)) 0 6px,
+    var(--superficie-papel) 6px 10px
+  );
+}
+
+/* Si viene de la semana anterior o sigue en la siguiente, llega al borde sin redondear. */
+.cal-fase[data-sigue-antes="si"] {
+  margin-inline-start: 0;
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+}
+
+.cal-fase[data-sigue-despues="si"] {
+  margin-inline-end: 0;
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+}
+
+.arrastrando-tarea .cal-fase {
+  pointer-events: none;
+}
+
+.cal-fase a {
+  display: flex;
+  align-items: center;
+  gap: var(--espacio-2);
+  height: 100%;
+  padding: 0 var(--espacio-3);
+  border-radius: inherit;
+  color: var(--texto);
+  font-size: var(--letra-minima);
+  text-decoration: none;
+}
+
+.cal-fase a:hover .cal-fase-texto {
+  text-decoration: underline;
+}
+
+/* La especie del cultivo (componentes/ilustracion.tsx), en su color. */
+.cal-ilustracion {
+  color: var(--color-cultivo, var(--categoria-4));
+}
+
+.cal-fase .cal-ilustracion {
+  width: 1rem;
+  height: 1rem;
+}
+
+.cal-fase-texto {
+  min-width: 0;
   overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .cal-dia {
@@ -108,7 +241,13 @@
   color: var(--sobre-acento);
 }
 
+.cal-hueco-barras {
+  flex: none;
+  height: calc(var(--carriles, 0) * var(--paso-barra));
+}
+
 .cal-dia-cabecera {
+  height: var(--alto-fecha-dia);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -128,12 +267,15 @@
   color: var(--texto-secundario);
   text-decoration: none;
   font-weight: var(--peso-fuerte);
+}
+
+.cal-dia .cal-apuntar {
   visibility: hidden;
 }
 
 .cal-dia:hover .cal-apuntar,
 .cal-dia[data-vacio="si"] .cal-apuntar,
-.cal-apuntar:focus-visible {
+.cal-dia .cal-apuntar:focus-visible {
   visibility: visible;
 }
 
@@ -142,43 +284,111 @@
   color: var(--texto);
 }
 
-/* La fase en la que está cada cultivo: una franja de fondo, sin borde, detrás de lo demás. */
-
-.cal-fondo li {
-  overflow: hidden;
-  padding: 0 var(--espacio-2);
-  border-radius: var(--radio-pequeno);
-  background: color-mix(in srgb, var(--categoria-4) 14%, var(--superficie-papel));
-  font-size: var(--letra-minima);
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.cal-fondo li[data-estado="prevision"] {
-  background: repeating-linear-gradient(
-    135deg,
-    color-mix(in srgb, var(--categoria-4) 12%, var(--superficie-papel)) 0 6px,
-    var(--superficie-papel) 6px 10px
-  );
-}
-
-.cal-fondo a {
-  color: var(--texto);
-  text-decoration: none;
-}
-
+/* Un evento: un punto compacto, su icono y su nombre en una línea. Los hitos (cambio de fase,
+   oleada estimada) llevan un rombo de su color en vez del icono; previsto, el rombo hueco. */
 .cal-evento {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   gap: var(--espacio-2);
   min-width: 0;
-  padding: var(--espacio-1) var(--espacio-2);
-  border-left: var(--grosor-grueso) solid var(--color-evento, var(--borde-control));
-  border-radius: var(--radio-pequeno);
-  background: var(--superficie-papel);
   font-size: var(--letra-pequena);
   line-height: var(--interlinea-media);
+}
+
+.cal-evento[data-hito="si"]::before {
+  content: "";
+  flex: none;
+  align-self: center;
+  width: 0.6rem;
+  height: 0.6rem;
+  margin-inline: var(--espacio-1);
+  rotate: 45deg;
+  border: var(--grosor-medio) solid var(--color-evento);
+  background: var(--color-evento);
+}
+
+.cal-evento[data-hito="si"][data-estado="prevision"]::before {
+  background: var(--superficie-papel);
+}
+
+.cal-evento[data-hito="si"] > .icono-calendario {
+  display: none;
+}
+
+/* En la rejilla, una sola línea: el nombre se corta y el detalle sale al pasar por encima o
+   al enfocar el enlace (en la agenda va debajo, entero). */
+.cal-rejilla .cal-evento {
+  flex-wrap: nowrap;
+  padding: 0 var(--espacio-1);
+  border-radius: var(--radio-pequeno);
+}
+
+.cal-rejilla .cal-evento a {
+  flex: 1;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.cal-rejilla .cal-evento:is(:hover, :focus-within) {
+  background: var(--superficie-hundida);
+}
+
+.cal-detalle strong {
+  display: block;
+}
+
+/* En la agenda: el texto del evento, en un bloque que fluye junto al icono o al rombo. */
+.cal-evento-cuerpo {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Su detalle, en una línea propia al pasar por encima o al enfocar el enlace; mientras, solo
+   para lectores de pantalla. */
+.cal-agenda .cal-detalle {
+  display: block;
+  color: var(--texto-secundario);
+  font-size: var(--letra-minima);
+}
+
+.cal-agenda .cal-evento:not(:hover, :focus-within) .cal-detalle {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Fuera de la vista hasta que se pide, pero legible para lectores de pantalla. */
+.cal-rejilla .cal-detalle {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: var(--capa-linea);
+  width: 16rem;
+  padding: var(--espacio-3) var(--espacio-4);
+  border: var(--grosor-fino) solid var(--borde-sutil);
+  border-radius: var(--radio-pequeno);
+  background: var(--superficie-papel);
+  box-shadow: var(--sombra-2);
+  color: var(--texto);
+  white-space: normal;
+  clip-path: inset(50%);
+  pointer-events: none;
+}
+
+.cal-rejilla .cal-evento:is(:hover, :focus-within) .cal-detalle {
+  clip-path: none;
+}
+
+/* En los tres últimos días de la semana, el detalle se abre hacia la izquierda. */
+.cal-dia:nth-child(n + 5) .cal-detalle {
+  right: 0;
+  left: auto;
 }
 
 .cal-evento .icono-calendario {
@@ -197,17 +407,9 @@
 }
 
 /* Vencida: en rojo y en negrita (y «vencida» en el texto). Prevista: borde a rayas y cursiva. */
-.cal-evento[data-estado="vencida"] {
-  border-left-color: var(--peligro-borde);
-  background: var(--peligro-fondo);
-}
-
 .cal-evento[data-estado="vencida"] a {
+  color: var(--peligro);
   font-weight: var(--peso-fuerte);
-}
-
-.cal-evento[data-estado="prevision"] {
-  border-left-style: dashed;
 }
 
 .cal-evento[data-estado="prevision"] a {
@@ -261,7 +463,19 @@
 
 .cal-agenda > li {
   display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
   gap: var(--espacio-3);
+}
+
+.cal-agenda > li > .cal-lista {
+  grid-column: 1 / -1;
+}
+
+/* «+» del día, en la línea de su fecha. */
+.cal-agenda > li > .cal-apuntar {
+  grid-row: 1;
+  grid-column: 2;
 }
 
 .cal-agenda h3,
@@ -288,12 +502,44 @@
   margin-bottom: var(--espacio-6);
 }
 
-.cal-tramo-agenda {
+/* Las fases en la agenda: cada una con su tramo sobre una pista que es el periodo entero
+   (`--desde`, `--hasta` y `--total` en días, que pone la página). Sin anchos fijos: cabe en
+   cualquier pantalla. */
+.cal-escala {
   display: flex;
-  flex-wrap: wrap;
+  justify-content: space-between;
+}
+
+.cal-tramo-agenda {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
-  gap: var(--espacio-2);
-  --color-evento: var(--categoria-4);
+  column-gap: var(--espacio-3);
+}
+
+.cal-tramo-fechas {
+  grid-column: 2;
+}
+
+.cal-pista {
+  position: relative;
+  grid-column: 1 / -1;
+  height: 0.5rem;
+  border-radius: var(--radio-pildora);
+  background: var(--superficie-hundida);
+}
+
+.cal-pista > span {
+  position: absolute;
+  inset-block: 0;
+  left: calc(var(--desde) / var(--total) * 100%);
+  width: max(0.5rem, calc((var(--hasta) - var(--desde)) / var(--total) * 100%));
+  border-radius: inherit;
+  background: var(--color-cultivo, var(--categoria-4));
+}
+
+.cal-tramo-agenda[data-estado="prevision"] .cal-pista > span {
+  background: repeating-linear-gradient(135deg, var(--color-cultivo, var(--categoria-4)) 0 4px, transparent 4px 7px);
 }
 
 .cal-panel-tarea {
