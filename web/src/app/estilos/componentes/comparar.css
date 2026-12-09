@@ -1,5 +1,6 @@
 /* 4. Componentes · Comparar cultivos (comparar-cultivos.tsx): en /cultivos/comparar, en el
-   tablero de rendimiento y en el informe de un cultivo. */
+   tablero de rendimiento y en el informe de un cultivo. Y comparar cajas en vivo
+   (comparar-cajas.tsx, en /estaciones), que usa los mismos trazos. */
 
 /* Comparar cultivos (/cultivos/comparar): una línea por cultivo, distinta por el trazo y
    por el color; la leyenda repite el mismo trazo en pequeño. */
@@ -65,6 +66,44 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--espacio-3) var(--espacio-5);
+}
+
+/* Comparar cajas (/estaciones#comparar): una columna por caja, todas del mismo ancho, en
+   una fila mientras quepan a 18rem; en el móvil, apiladas. Las gráficas de la última hora,
+   debajo, una por magnitud. */
+.comparar-cajas {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: var(--espacio-5);
+  margin-top: var(--espacio-5);
+}
+
+.graficas-cajas {
+  display: grid;
+  gap: var(--espacio-6);
+  margin-top: var(--espacio-6);
+}
+
+.elegir-cajas {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espacio-3) var(--espacio-5);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.elegir-cajas legend {
+  float: left;
+  margin-right: var(--espacio-3);
+  font-weight: var(--peso-medio);
+}
+
+@container contenido (width <= 40rem) {
+  .comparar-cajas {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 @media print {

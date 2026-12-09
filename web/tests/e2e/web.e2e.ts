@@ -79,6 +79,11 @@ function abrePanel(pagina: string, href: string): string | undefined {
   return etiqueta ? /data-abre-panel="([^"]+)"/.exec(etiqueta)?.[1] : undefined;
 }
 
+/** La página sin la sección «Comparar cajas» de /estaciones, que repite las medidas y las salidas de cada caja. */
+function sinComparacion(pagina: string): string {
+  return pagina.replace(/<section[^>]*id="comparar"[\s\S]*?<\/section>/, "");
+}
+
 describe("web contra el simulador", () => {
   it("GET /api/salud responde 200 con las migraciones aplicadas y las dos estaciones", async () => {
     const r = await e.pedir("/api/salud");
@@ -117,8 +122,11 @@ describe("web contra el simulador", () => {
       expect(trozo).toContain('data-conexion="conectada"');
       expect(trozo).toContain(">conectada<");
     }
-    // Cada tarjeta lleva sus salidas, cada una con su frase.
-    expect(pagina.match(/data-salida="ventilador"[^>]*>[\s\S]*?<span[^>]*data-detalle-salida[^>]*>[A-Z][^<]{15,}</g)).toHaveLength(2);
+    // Cada tarjeta lleva sus salidas, cada una con su frase; y otra vez cada caja en la comparación de arriba.
+    const salidas = /data-salida="ventilador"[^>]*>[\s\S]*?<span[^>]*data-detalle-salida[^>]*>[A-Z][^<]{15,}</g;
+    expect(sinComparacion(pagina).match(salidas)).toHaveLength(2);
+    expect(pagina.match(salidas)).toHaveLength(4);
+    expect(pagina.match(/<li[^>]*data-caja-comparada=/g)).toHaveLength(2);
     // Resumen de todas las estaciones encima de las tarjetas.
     expect(pagina).toMatch(/<p[^>]*data-resumen[^>]*>2 estaciones, 2 conectadas · \d+ alertas? activas? · \d+ cultivos? en curso<\/p>/);
   });
@@ -396,8 +404,9 @@ describe("web contra el simulador", () => {
       expect(tarjeta).toMatch(/<span[^>]*data-servicio="fuera"[^>]*>Fuera de servicio<\/span>/);
       expect(portada).toContain(`href="/estaciones/${id}#servicio"`);
       expect(portada).toMatch(/<p[^>]*data-resumen[^>]*>2 estaciones, 2 conectadas, 1 fuera de servicio · /);
-      // La otra caja no lleva la etiqueta.
-      expect(portada.match(/<span[^>]*data-servicio="fuera"/g)).toHaveLength(1);
+      // La otra caja no lleva la etiqueta (la de caja1 sale en su tarjeta y en su columna de la comparación).
+      expect(sinComparacion(portada).match(/<span[^>]*data-servicio="fuera"/g)).toHaveLength(1);
+      expect(portada.match(/<span[^>]*data-servicio="fuera"/g)).toHaveLength(2);
     } finally {
       sim.estacion.cambiarServicio(false);
     }

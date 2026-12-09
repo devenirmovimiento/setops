@@ -13,7 +13,9 @@ import { AutoRefresco } from "../componentes/auto-refresco";
 import { FormularioAlta } from "../componentes/formulario-alta";
 import { TarjetaPortada } from "../componentes/tarjeta-portada";
 import { CabeceraSeccion } from "../componentes/cabecera-seccion";
-import { Seccion, EstadoVacio } from "@/app/componentes/compartidos";
+import { Ayuda, Seccion, EstadoVacio } from "@/app/componentes/compartidos";
+import { ComparacionCajas } from "@/app/componentes/comparar-cajas";
+import { ANCLA_COMPARAR_CAJAS, MAXIMO_CAJAS, PARAMETRO_CAJAS, elegirCajas } from "@/lib/comparar-cajas";
 import { cargarVista } from "@/lib/vista-activa";
 
 // Lee la base de datos y el estado de las estaciones en cada visita: nada se genera al
@@ -35,7 +37,7 @@ export default async function Estaciones({
 }) {
   // La vista de este navegador (src/lib/vista-activa.ts), para sus secciones y su «Editar vista».
   await cargarVista();
-  await searchParams;
+  const parametros = await searchParams;
   const estaciones = listarEstaciones();
   const r = recolector();
   const lecturas = await Promise.all(
@@ -53,6 +55,40 @@ export default async function Estaciones({
   const alertas = alertasPendientes();
   const zona = zonaHoraria();
   const datos = horaDeLosDatos(lecturas);
+  const hasta_s = Math.floor(datos / 1000);
+  // Comparar cajas: de dos a cuatro lado a lado. Con pocas (hasta cuatro) es lo primero de la
+  // página y van todas; con más, va detrás de la lista y se eligen.
+  const eleccion = elegirCajas(
+    parametros[PARAMETRO_CAJAS],
+    lecturas.map((l) => l.estacion.id),
+  );
+  const cajas = eleccion.ids.flatMap((id) => {
+    const l = lecturas.find((x) => x.estacion.id === id);
+    // La última hora sale de la misma caché de 24 h (como «Ahora» de la estación).
+    return l ? [{ estacion: l.estacion, conexion: l.conexion, vivo: l.vivo, historico: historicoEnCache(id, "24h", hasta_s, zona) }] : [];
+  });
+  const pocas = lecturas.length <= MAXIMO_CAJAS;
+  const comparacion =
+    cajas.length > 0 ? (
+      <Seccion
+        id={ANCLA_COMPARAR_CAJAS}
+        titulo="Comparar cajas"
+        ayuda={
+          <Ayuda>
+            Lado a lado y con las mismas escalas: una misma cifra cae en el mismo sitio de la franja en todas. Debajo, la
+            última hora de cada magnitud, una línea por caja.
+          </Ayuda>
+        }
+      >
+        <ComparacionCajas
+          cajas={cajas}
+          todas={lecturas.map((l) => l.estacion)}
+          eleccion={eleccion}
+          hasta_s={hasta_s}
+          zona={zona}
+        />
+      </Seccion>
+    ) : null;
   const resumen = resumenPortada({
     estaciones: lecturas.length,
     conectadas: lecturas.filter((l) => l.conexion === "conectada").length,
@@ -64,6 +100,7 @@ export default async function Estaciones({
   return (
     <>
       <CabeceraSeccion titulo="Estaciones" junto={<AutoRefresco segundos={5} datos={datos} zona={zona} />} />
+      {pocas ? comparacion : null}
       <Seccion id="estaciones" titulo="Las estaciones" tituloSoloLector>
         {lecturas.length > 0 ? (
           <p className="resumen-portada" data-resumen>
@@ -111,6 +148,8 @@ export default async function Estaciones({
           </p>
         ) : null}
       </Seccion>
+
+      {pocas ? null : comparacion}
 
       {lecturas.length === 0 ? (
         <Seccion id="alta" titulo="Añadir una estación">
