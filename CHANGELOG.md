@@ -9,6 +9,8 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+## Firmware 0.21.1 — 2026-12-09
+
 - (firmware) **Instalador del firmware desde el navegador.** Página estática en `docs/instalar/`, servida
   con GitHub Pages, que escribe la imagen completa de la última versión publicada en una placa
   nueva con ESP Web Tools (Web Serial; Chrome o Edge de escritorio), sin PlatformIO ni
