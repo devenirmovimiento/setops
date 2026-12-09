@@ -9,6 +9,12 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+- (web) **Anotar en un toque desde el panel.** «Anotar» en la tarjeta de cada cultivo de la
+  tesela de su caja abre la anotación mínima en un modal, sin pasar por el panel derecho: una
+  foto (en el móvil el toque abre la cámara directamente), el peso cosechado si lo hay y una
+  línea de texto, y «Anotar» la guarda. Con peso se apunta como cosecha y sin él como nota. La
+  confirmación queda junto al botón con «Deshacer», que la manda a la papelera; «Más campos»
+  lleva al formulario entero, que sigue siendo lo que abre el enlace sin JavaScript.
 - (web) **Comparar cajas en vivo.** En Estaciones (`/estaciones#comparar`), de dos a cuatro cajas
   lado a lado con las mismas escalas: sus medidas con la franja en una escala común (la misma
   cifra cae en el mismo sitio en todas), su objetivo de consigna y sus salidas, y debajo la

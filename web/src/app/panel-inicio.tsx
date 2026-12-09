@@ -34,6 +34,7 @@ import { normalizar } from "@/lib/tabla";
 import { enlaceNuevoCultivo } from "@/lib/secciones-cultivo";
 import { rutaPlaca, rutaSeccion } from "@/lib/secciones-estacion";
 import { zonaHoraria } from "@/lib/zona-horaria";
+import { AnotarUnToque } from "./componentes/anotar-un-toque";
 import { ArrastrarCultivos } from "./componentes/arrastrar-cultivos";
 import { AutoRefresco } from "./componentes/auto-refresco";
 import { AyudaTermino } from "./componentes/ayuda-termino";
@@ -228,7 +229,7 @@ function CuentaOleadaCultivo({ cuenta, cultivoId }: { cuenta: CuentaOleada; cult
 
 /**
  * Un cultivo dentro de la tesela de su caja: su nombre, la fase con su día y su avance, sus
- * dos acciones (anotar y, con más de una caja, trasladar) y, si tiene fotos, su foto de
+ * dos acciones (anotar en un toque y, con más de una caja, trasladar) y, si tiene fotos, su foto de
  * portada (src/lib/fotos.ts: la elegida en su pestaña Fotos o la más reciente). Se arrastra
  * a otra caja.
  */
@@ -289,10 +290,9 @@ function CultivoEnTesela({
       </p>
       {avance !== null ? <progress max={100} value={avance} aria-label={`Avance de la fase de ${cultivo.nombre}: ${avance} %`} /> : null}
       {cuenta ? <CuentaOleadaCultivo cuenta={cuenta} cultivoId={cultivo.id} /> : null}
-      <p className="cultivo-en-marcha-acciones meta">
-        <Link href={`/cultivos/${cultivo.id}?panel=anotar`} aria-label={`Anotar en ${cultivo.nombre}`}>
-          Anotar
-        </Link>
+      <div className="cultivo-en-marcha-acciones fila meta">
+        {/* La anotación mínima (foto, peso y una línea) en un modal, sin pasar por el panel derecho. */}
+        <AnotarUnToque cultivo={{ id: cultivo.id, nombre: cultivo.nombre }} />
         {/* La alternativa al arrastre, a la vista: con el teclado o con el dedo (el arrastre de
             HTML no funciona en una pantalla táctil), el formulario de traslado del cultivo. */}
         {arrastrable ? (
@@ -300,7 +300,7 @@ function CultivoEnTesela({
             Trasladar
           </Link>
         ) : null}
-      </p>
+      </div>
       {portada ? (
         // Decorativa: el nombre ya enlaza al cultivo. No se arrastra sola (se arrastra la tarjeta).
         // eslint-disable-next-line @next/next/no-img-element -- foto servida por la propia web, con sesión
