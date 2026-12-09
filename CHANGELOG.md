@@ -9,6 +9,12 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+- (web) **Instalable como aplicación.** Por HTTPS o en `localhost`, la web se instala con su
+  icono (normal y enmascarable) y sus accesos directos a Panel, Anotar y Tareas. Al tocar el
+  icono abre el panel o las acciones rápidas, según se elija en Ajustes → «Como aplicación».
+  Sin conexión enseña una página propia («no llego a la web; es local: comprueba que estás en
+  la red de casa») y nunca datos viejos: el service worker solo guarda esa página. Por HTTP en
+  la red de casa el navegador no ofrece instalarla; el README explica qué hace falta.
 - (web) **Anotar en un toque desde el panel.** «Anotar» en la tarjeta de cada cultivo de la
   tesela de su caja abre la anotación mínima en un modal, sin pasar por el panel derecho: una
   foto (en el móvil el toque abre la cámara directamente), el peso cosechado si lo hay y una

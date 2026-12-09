@@ -20,6 +20,7 @@ import { editandoVista } from "@/lib/vistas-estado";
 import { NavegacionInferior } from "./componentes/navegacion-inferior";
 import { BotonAccionRapida } from "./componentes/boton-accion-rapida";
 import { AtajosTeclado } from "./componentes/atajos-teclado";
+import { RegistroServiceWorker } from "./componentes/registro-service-worker";
 import { COOKIE_ATAJOS, atajosActivos } from "@/lib/atajos";
 import { ahoraSegundos, listarCultivos } from "@/lib/cultivos";
 import { listarEstaciones } from "@/lib/estaciones";
@@ -80,6 +81,7 @@ export default async function Layout({ children }: { children: React.ReactNode }
           <main id="contenido" tabIndex={-1}>
             {children}
           </main>
+          <RegistroServiceWorker />
         </body>
       </html>
     );
@@ -203,6 +205,8 @@ export default async function Layout({ children }: { children: React.ReactNode }
         {/* Lo que dejó dicho la última acción («Tarea borrada. Deshacer»); solo con sesión. */}
         {dentro ? <AvisoDeLaAccion /> : null}
         {demo ? <GuardaDemo /> : null}
+        {/* Con HTTPS o en localhost, la página propia cuando no se llega a la web (src/lib/aplicacion.ts). */}
+        <RegistroServiceWorker />
       </body>
     </html>
   );

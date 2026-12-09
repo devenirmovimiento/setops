@@ -570,7 +570,7 @@ describe("estaciones, panel de cultivos y Sistema", () => {
     guardarEstacion(new EstacionSimulada({ nombre: "caja1" }).info(), "10.0.0.9", "manual");
     const html = pintar(await Sistema());
     const titulos = [...html.matchAll(/<h2>([^<]*)<\/h2>/g)].map((m) => m[1]);
-    const grupos = ["Estaciones", "Alertas e informe", "Agua y energía", "Etiquetas con QR", "Calendario en otras aplicaciones", "Copia de seguridad", "Atajos de teclado", "Acceso", "Solo desde el despliegue"];
+    const grupos = ["Estaciones", "Alertas e informe", "Agua y energía", "Etiquetas con QR", "Calendario en otras aplicaciones", "Copia de seguridad", "Atajos de teclado", "Como aplicación", "Acceso", "Solo desde el despliegue"];
     expect(titulos).toEqual(grupos);
     // El índice lateral, con un enlace al ancla de cada grupo, en su orden.
     const indice = /<nav[^>]*aria-label="Grupos de ajustes"[^>]*>([\s\S]*?)<\/nav>/.exec(html)?.[1] ?? "";
@@ -584,6 +584,7 @@ describe("estaciones, panel de cultivos y Sistema", () => {
       ["calendario", false],
       ["copia", false],
       ["atajos", false],
+      ["aplicacion", false],
       ["acceso", false],
       ["despliegue", false],
     ]);

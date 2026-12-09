@@ -8,6 +8,7 @@ import { motorAlertas } from "@/lib/alertas";
 import { ErrorEstacion } from "@/lib/api-estacion/cliente";
 import { DireccionInvalida } from "@/lib/api-estacion/direccion";
 import { buscarEnLaRed } from "@/lib/descubrimiento";
+import { COOKIE_AL_ABRIR, DURACION_AL_ABRIR_S, leerAlAbrir } from "@/lib/aplicacion";
 import { COOKIE_ATAJOS } from "@/lib/atajos";
 import { COOKIE_BARRA, leerBarra } from "@/lib/navegacion";
 import { COOKIE_TEMA, DURACION_TEMA_S, TEMAS, type Tema } from "@/lib/tema";
@@ -189,4 +190,21 @@ export async function cambiarAtajos(datos: FormData): Promise<void> {
     almacen.set(COOKIE_ATAJOS, "no", { path: "/", sameSite: "lax", maxAge: DURACION_TEMA_S, httpOnly: true });
   }
   revalidatePath("/", "layout");
+}
+
+/**
+ * Qué abre el icono de la web instalada en este dispositivo (src/lib/aplicacion.ts): el panel,
+ * el de fábrica, borra la cookie. Pide sesión: es un ajuste de la web, no de presentación.
+ */
+export async function cambiarAlAbrir(datos: FormData): Promise<void> {
+  await exigirSesion();
+  const valor = datos.get("al_abrir");
+  if (valor !== "panel" && valor !== "rapido") return;
+  const almacen = await cookies();
+  if (leerAlAbrir(valor) === "panel") {
+    almacen.delete(COOKIE_AL_ABRIR);
+  } else {
+    almacen.set(COOKIE_AL_ABRIR, valor, { path: "/", sameSite: "lax", maxAge: DURACION_AL_ABRIR_S, httpOnly: true });
+  }
+  revalidatePath("/sistema");
 }

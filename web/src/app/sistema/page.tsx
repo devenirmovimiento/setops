@@ -18,7 +18,8 @@ import { PruebaAlertas } from "../componentes/prueba-alertas";
 import { FormularioResumenTareas } from "../componentes/formulario-resumen-tareas";
 import { leerHoraResumen } from "@/lib/resumen-tareas";
 import { cookies, headers } from "next/headers";
-import { cambiarAtajos } from "../acciones";
+import { cambiarAlAbrir, cambiarAtajos } from "../acciones";
+import { ACCESOS_DIRECTOS, COOKIE_AL_ABRIR, OPCIONES_AL_ABRIR, esOrigenSeguro, leerAlAbrir } from "@/lib/aplicacion";
 import { BotonConmutador } from "../componentes/boton-conmutador";
 import { COOKIE_ATAJOS, atajosActivos } from "@/lib/atajos";
 import { RUTA_CALENDARIO_ICS, tokenApiConfigurado } from "@/lib/api-v1-acceso";
@@ -61,6 +62,7 @@ const GRUPOS_AJUSTES = [
   { id: "calendario", titulo: "Calendario en otras aplicaciones" },
   { id: "copia", titulo: "Copia de seguridad" },
   { id: "atajos", titulo: "Atajos de teclado" },
+  { id: "aplicacion", titulo: "Como aplicación" },
   { id: "acceso", titulo: "Acceso" },
   { id: "despliegue", titulo: "Solo desde el despliegue" },
 ] as const;
@@ -96,7 +98,11 @@ export default async function Sistema({
   const tokenApi = tokenApiConfigurado();
   const origen = await origenDeLaPeticion();
   const direccionIcs = (token: string) => `${origen ?? ""}${RUTA_CALENDARIO_ICS}?token=${encodeURIComponent(token)}`;
-  const atajos = atajosActivos((await cookies()).get(COOKIE_ATAJOS)?.value);
+  const almacen = await cookies();
+  const atajos = atajosActivos(almacen.get(COOKIE_ATAJOS)?.value);
+  const alAbrir = leerAlAbrir(almacen.get(COOKIE_AL_ABRIR)?.value);
+  // Los navegadores solo instalan la web (y registran su service worker) por HTTPS o en localhost.
+  const instalable = origen === null || esOrigenSeguro(origen);
   const estaciones = listarEstaciones().length;
   const firmware = firmwareDisponible();
   const alertas = alertasActivas().length;
@@ -335,6 +341,40 @@ export default async function Sistema({
               <BotonConmutador name="atajos" value="no" aria-pressed={!atajos} variante="secundario" tamano="pequeno" data-atajos-no>
                 Apagados
               </BotonConmutador>
+            </form>
+          </Seccion>,
+        )}
+
+        {grupo(
+          "aplicacion",
+          <Seccion id="aplicacion" data-seccion-sistema="aplicacion" titulo={titulo("aplicacion")} ayuda={<p className="ayuda-seccion" data-ayuda-seccion>
+              Instalada desde el navegador, la web se abre con su icono en su propia ventana, con accesos directos a{" "}
+              {ACCESOS_DIRECTOS.map((a) => a.nombre).join(", ").replace(/, ([^,]*)$/, " y $1")} (mantén pulsado el icono). Sin
+              conexión enseña una página que lo dice, nunca datos viejos. Se instala desde el menú del navegador (en Android,
+              ⋮ → «Instalar aplicación»; en iPhone, Compartir → «Añadir a pantalla de inicio»), y solo si la web se abre por
+              HTTPS o en <code>localhost</code>.
+            </p>}>
+            {instalable ? null : (
+              <p className="meta" data-no-instalable>
+                Esta web se abre por HTTP: el navegador no ofrecerá instalarla, solo añadir un acceso directo que se abre en el
+                navegador.
+              </p>
+            )}
+            <p>Al tocar el icono, en este dispositivo, se abre:</p>
+            <form action={cambiarAlAbrir} className="conmutador-al-abrir" aria-label="Qué abre el icono de la aplicación">
+              {OPCIONES_AL_ABRIR.map((o) => (
+                <BotonConmutador
+                  key={o.valor}
+                  name="al_abrir"
+                  value={o.valor}
+                  aria-pressed={alAbrir === o.valor}
+                  variante="secundario"
+                  tamano="pequeno"
+                  data-al-abrir={o.valor}
+                >
+                  {o.texto}
+                </BotonConmutador>
+              ))}
             </form>
           </Seccion>,
         )}

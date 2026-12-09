@@ -1,7 +1,7 @@
-// Icono y manifiesto para añadir la web a la pantalla de inicio (web/README.md, «En el
-// móvil»): el manifiesto es JSON válido con los campos que piden los navegadores, los
-// archivos del icono coinciden con src/lib/icono.ts, sus colores son los de globals.css y
-// no hay service worker.
+// Icono y manifiesto para instalar la web (web/README.md, «Como aplicación»): el manifiesto es
+// JSON válido con los campos que piden los navegadores, los archivos del icono coinciden con
+// src/lib/icono.ts, sus colores son los de globals.css y el único service worker es el de la
+// página sin conexión (tests/aplicacion.test.ts).
 
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
@@ -47,19 +47,24 @@ function cabeceraPng(png: Buffer) {
   return { ancho: png.readUInt32BE(16), alto: png.readUInt32BE(20), bits: png[24], tipo: png[25] };
 }
 
-/** Píxeles RGB de un PNG de los nuestros (un solo IDAT, sin filtros). */
-function pixeles(png: Buffer): { lado: number; en: (x: number, y: number) => string } {
-  const { ancho } = cabeceraPng(png);
+/**
+ * Píxeles de un PNG de los nuestros (un solo IDAT, sin filtros), RGB o RGBA: su color y su
+ * opacidad (255 en los RGB).
+ */
+function pixeles(png: Buffer): { lado: number; en: (x: number, y: number) => string; alfa: (x: number, y: number) => number } {
+  const { ancho, tipo } = cabeceraPng(png);
+  const canales = tipo === 6 ? 4 : 3;
   const largo = png.readUInt32BE(33);
   expect(png.toString("ascii", 37, 41)).toBe("IDAT");
   const crudo = inflateSync(png.subarray(41, 41 + largo));
-  const fila = 1 + ancho * 3;
+  const fila = 1 + ancho * canales;
   return {
     lado: ancho,
     en: (x, y) => {
-      const i = y * fila + 1 + x * 3;
+      const i = y * fila + 1 + x * canales;
       return "#" + [crudo[i], crudo[i + 1], crudo[i + 2]].map((c) => c.toString(16).padStart(2, "0")).join("");
     },
+    alfa: (x, y) => (canales === 4 ? crudo[y * fila + 1 + x * canales + 3] : 255),
   };
 }
 
@@ -72,21 +77,20 @@ describe("manifiesto", () => {
       short_name: "setops",
       lang: "es",
       display: "standalone",
-      start_url: "/",
+      start_url: "/abrir",
       background_color: COLOR_FONDO,
       theme_color: COLOR_FONDO,
     });
     expect((m.short_name as string).length).toBeLessThanOrEqual(12);
   });
 
-  it("trae iconos PNG de 192 y 512 px, que existen en public/ y responden sin sesión", () => {
+  it("trae iconos PNG de 192 y 512 px, normales y enmascarables, que existen en public/ y responden sin sesión", () => {
     const iconos = m.icons as { src: string; sizes: string; type: string; purpose: string }[];
     for (const lado of [192, 512]) {
-      for (const purpose of ["any", "maskable"]) {
-        expect(iconos).toContainEqual({ src: `/icono-${lado}.png`, sizes: `${lado}x${lado}`, type: "image/png", purpose });
-      }
+      expect(iconos).toContainEqual({ src: `/icono-${lado}.png`, sizes: `${lado}x${lado}`, type: "image/png", purpose: "any" });
+      expect(iconos).toContainEqual({ src: `/icono-mascara-${lado}.png`, sizes: `${lado}x${lado}`, type: "image/png", purpose: "maskable" });
     }
-    for (const { src, sizes } of iconos) {
+    for (const { src, sizes } of iconos.filter((i) => i.type === "image/png")) {
       const png = readFileSync(path.join(WEB, "public", src));
       const { ancho, alto } = cabeceraPng(png);
       expect(`${ancho}x${alto}`, src).toBe(sizes);
@@ -95,6 +99,17 @@ describe("manifiesto", () => {
     expect(rutaLibre("/manifest.webmanifest")).toBe(true);
     expect(rutaLibre("/icon.svg")).toBe(true);
     expect(rutaLibre("/apple-icon.png")).toBe(true);
+  });
+
+  it("los normales llevan las esquinas transparentes; los enmascarables, a sangre", () => {
+    const normal = pixeles(readFileSync(path.join(WEB, "public/icono-192.png")));
+    expect(normal.alfa(0, 0)).toBe(0);
+    expect(normal.alfa(96, 3)).toBe(255);
+    expect(normal.en(96, 3)).toBe(COLORES_ICONO.fondo);
+    expect(normal.en(96, 75)).toBe(COLORES_ICONO.sombrero);
+    const mascara = pixeles(readFileSync(path.join(WEB, "public/icono-mascara-192.png")));
+    expect(mascara.alfa(0, 0)).toBe(255);
+    expect(mascara.en(0, 0)).toBe(COLORES_ICONO.fondo);
   });
 
   it("las letras de la web se sirven sin sesión (las pide la página de entrar) y existen en public/", () => {
@@ -163,7 +178,7 @@ describe("icono", () => {
   });
 });
 
-describe("sin service worker", () => {
+describe("un solo service worker", () => {
   function archivos(carpeta: string): string[] {
     return readdirSync(carpeta).flatMap((e) => {
       const ruta = path.join(carpeta, e);
@@ -171,11 +186,12 @@ describe("sin service worker", () => {
     });
   }
 
-  it("no hay archivo de service worker ni llamada a serviceWorker.register", () => {
+  it("el de la página sin conexión (src/app/sw.js), registrado en un solo componente", () => {
     const todos = [...archivos(path.join(WEB, "src")), ...(existsSync(path.join(WEB, "public")) ? archivos(path.join(WEB, "public")) : [])];
+    // Ni un service worker suelto en public/ ni otro en src/.
     expect(todos.filter((a) => /(^|[/\\])(sw|service-?worker)\.[a-z]+$/i.test(a))).toEqual([]);
-    for (const a of todos.filter((a) => /\.(ts|tsx|js|mjs)$/.test(a))) {
-      expect(readFileSync(a, "utf8"), a).not.toMatch(/serviceWorker\s*\.\s*register/);
-    }
+    expect(todos.filter((a) => /[/\\]sw\.js[/\\]/.test(a)).map((a) => path.relative(WEB, a))).toEqual([path.join("src", "app", "sw.js", "route.ts")]);
+    const registran = todos.filter((a) => /\.(ts|tsx|js|mjs)$/.test(a) && /serviceWorker\s*\.\s*register/.test(readFileSync(a, "utf8")));
+    expect(registran.map((a) => path.relative(WEB, a))).toEqual([path.join("src", "app", "componentes", "registro-service-worker.tsx")]);
   });
 });

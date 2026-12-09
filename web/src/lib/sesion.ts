@@ -31,6 +31,12 @@ const RUTAS_LIBRES = new Set([
   "/apple-icon.png",
   "/icono-192.png",
   "/icono-512.png",
+  "/icono-mascara-192.png",
+  "/icono-mascara-512.png",
+  // El service worker y la página sin conexión (src/lib/aplicacion.ts): el navegador los pide
+  // por su cuenta y la página no dice nada de las estaciones.
+  "/sw.js",
+  "/sin-conexion",
 ]);
 
 /**
