@@ -1,7 +1,8 @@
 // Las fases de una receta como un flujo: sus fases son los pasos, en orden, y cada cultivo
-// en curso está en uno de ellos. De aquí salen el tablero de `/flujo` (un carril por receta,
-// con sus cultivos colocados en su fase), el flujo de la página de un cultivo y el cambio de
-// fase a mano, que es mover el cultivo a otro paso.
+// en curso está en uno de ellos. De aquí salen la vista «Por receta» de `/flujo` (un carril
+// por receta, con sus cultivos colocados en su fase), su tablero por columnas
+// (src/lib/tablero-fases.ts), el flujo de la página de un cultivo y el cambio de fase a mano,
+// que es mover el cultivo a otro paso.
 //
 // En qué fase está un cultivo lo dicen sus programaciones (`lineaDeTiempo`): la última fase
 // de receta cuya hora ya llegó. Moverlo a otro paso es reprogramar: se cancelan sus cambios
@@ -36,6 +37,8 @@ export interface CultivoEnFlujo {
   nombre: string;
   estacion_id: number;
   estacion_nombre: string;
+  /** Lo escrito en su campo «especie», para su ilustración (el tablero de `/flujo`). */
+  especie?: string;
   /** Día del cultivo, desde 0. */
   dia: number;
   manda: boolean;
@@ -143,6 +146,7 @@ export function flujoDeCultivos(ahora_s: number, zona: string, db: DatabaseSync 
       nombre: c.nombre,
       estacion_id: c.estacion_id,
       estacion_nombre: c.estacion_nombre,
+      especie: c.especie,
       dia: diasTranscurridos(c.inicio, ahora_s, zona),
       manda: c.manda === 1,
       fase:

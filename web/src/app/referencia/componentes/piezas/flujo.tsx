@@ -1,5 +1,7 @@
 import { FlujoReceta } from "@/app/componentes/flujo-receta";
 import { FormularioSalidas } from "@/app/componentes/formularios-cultivo";
+import { TableroFases } from "@/app/componentes/tablero-fases";
+import { tableroDeFlujo } from "@/lib/tablero-fases";
 import type { NodoFlujo } from "@/lib/flujo";
 import { previsualizar } from "@/lib/grafo-receta";
 import type { TransicionReceta } from "@/lib/recetas";
@@ -99,6 +101,44 @@ const TRANSICIONES_OLEADAS: TransicionReceta[] = [
   { desde: 2, a: 1, condicion: "dias", hito: null, max_vueltas: null, nombre: "Otra oleada" },
 ];
 
+/** El tablero de la receta de oleadas, con un cultivo más en incubación. */
+const TABLERO = tableroDeFlujo({
+  carriles: [
+    {
+      receta: {
+        id: "ejemplo-oleadas",
+        nombre: "Gírgola por oleadas",
+        descripcion: "",
+        propia: false,
+        fases: NODOS_OLEADAS.map((n) => ({ nombre: n.nombre, perfil: n.perfil, dias: n.dias })),
+        transiciones: TRANSICIONES_OLEADAS,
+      },
+      nodos: NODOS_OLEADAS.map((n) =>
+        n.indice === 0
+          ? {
+              ...n,
+              cultivos: [
+                {
+                  id: -4,
+                  nombre: "Shiitake en incubación",
+                  especie: "Shiitake",
+                  estacion_id: -1,
+                  estacion_nombre: "caja1",
+                  dia: 5,
+                  manda: true,
+                  fase: { dia: 6, de: 14, estado: "aplicada" as const, vuelta: 1, hasta: null },
+                },
+              ],
+            }
+          : n,
+      ),
+      sinFase: [],
+      cultivos: 2,
+    },
+  ],
+  sinReceta: [],
+});
+
 export function CatalogoFlujo() {
   return (
     <Pieza
@@ -138,6 +178,15 @@ export function CatalogoFlujo() {
             { transicion: 3, fase: "Bloque agotado", rama: "Terminar ya", condicion: "manual", texto: "a mano" },
           ]}
         />
+      </div>
+      <p className="meta">
+        <code>TableroFases</code> (<code>tablero-fases.tsx</code>), la vista por defecto de <code>/flujo</code>: una
+        columna por clase de fase (<code>columnaDeFase</code>, en <code>src/lib/tablero-fases.ts</code>) con una
+        tarjeta ilustrada por cultivo, con su caja, su fase y su avance. Se cambia de fase arrastrando la tarjeta a
+        otra columna o con su «Pasar a…» (<code>pasar-a-fase.tsx</code>), que va también sin JavaScript.
+      </p>
+      <div inert>
+        <TableroFases tablero={TABLERO} idBase="ejemplo-tablero" />
       </div>
       <p className="meta">
         <code>VistaPreviaReceta</code> (<code>vista-previa-receta.tsx</code>): el calendario de una receta empezada un

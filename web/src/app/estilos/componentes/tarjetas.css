@@ -23,6 +23,7 @@
 .galeria-foto,
 .barras-oleadas,
 .nodo-flujo,
+.tarjeta-tablero,
 .opcion-asistente,
 .indicadores-rendimiento > div {
   background: var(--superficie-papel);

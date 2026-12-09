@@ -9,6 +9,12 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+- (web) **Tablero de cultivos por fase.** «Flujo de fases» (`/flujo`) abre ahora en un tablero:
+  una columna por fase (incubación, fructificación, reposo y cosechado) con una tarjeta por
+  cultivo en curso, con su dibujo, su caja, su fase y su avance. Se cambia de fase arrastrando
+  la tarjeta a otra columna o, sin ratón y sin JavaScript, con su «Pasar a…»; pasa a la fase de
+  su receta que cae en esa columna, con la misma confirmación y las mismas consecuencias que el
+  cambio de fase de siempre. El flujo de cada receta con sus flechas sigue en «Por receta».
 - (web) **Resumen del día y cuentas atrás en el panel.** Arriba del panel, una frase con lo de
   hoy y un enlace por cosa: las tareas, los cambios de fase de la semana, las cajas que
   estuvieron fuera de consigna en las últimas 24 h («caja2 estuvo fría 3 h esta noche») y las

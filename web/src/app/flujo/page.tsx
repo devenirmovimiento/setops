@@ -14,23 +14,74 @@ import { cargarVista } from "@/lib/vista-activa";
 import { BotonEnlace } from "@/app/componentes/boton";
 import { Plegable } from "@/app/componentes/plegable";
 import { Bloque, claveBloque } from "@/app/componentes/bloque";
+import { SelectorSegmentado } from "@/app/componentes/selector-segmentado";
+import { TableroFases } from "@/app/componentes/tablero-fases";
+import { tableroDeFlujo } from "@/lib/tablero-fases";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: tituloSubseccion(TITULO_CULTIVOS, SUBSECCIONES_CULTIVOS, "flujo") };
 
+/** Las dos formas de ver los cultivos en curso por fase. */
+const VISTAS = [
+  { id: "tablero", texto: "Tablero", href: "/flujo" },
+  { id: "receta", texto: "Por receta", href: "/flujo?vista=receta" },
+] as const;
+
 /**
- * El flujo de fases: cada receta dibujada como su grafo de fases (con ramas y vueltas), con
- * los cultivos en curso colocados en la fase en la que están (src/lib/flujo.ts). Un cultivo
- * cambia de fase arrastrándolo a otra, de su receta o de otra, o con los botones de las
- * salidas a mano de su fase.
+ * Los cultivos en curso por fase, de dos formas (`?vista=`):
+ * - **Tablero** (por defecto, src/lib/tablero-fases.ts): una columna por clase de fase
+ *   (incubación, fructificación, reposo, cosechado) con una tarjeta por cultivo. Se cambia de
+ *   fase llevando la tarjeta a otra columna o con su «Pasar a…».
+ * - **Por receta** (`receta`): cada receta dibujada como su grafo de fases (con ramas y
+ *   vueltas), con los cultivos en curso colocados en la fase en la que están
+ *   (src/lib/flujo.ts). Un cultivo cambia de fase arrastrándolo a otra, de su receta o de
+ *   otra, o con los botones de las salidas a mano de su fase.
+ * Las dos llaman a la misma acción (`cambiarDeFase`) con la misma confirmación.
  */
-export default async function Flujo() {
+export default async function Flujo({ searchParams }: { searchParams?: Promise<{ vista?: string | string[] }> } = {}) {
   // La vista de este navegador (src/lib/vista-activa.ts), para sus secciones y su «Editar vista».
   await cargarVista();
-  const { carriles, sinReceta } = flujoDeCultivos(ahoraSegundos(), zonaHoraria());
+  const vista = (await searchParams)?.vista === "receta" ? "receta" : "tablero";
+  const flujo = flujoDeCultivos(ahoraSegundos(), zonaHoraria());
+  const { carriles, sinReceta } = flujo;
   const conCultivos = carriles.filter((c) => c.cultivos > 0);
   const sinCultivos = carriles.filter((c) => c.cultivos === 0);
   const hayCultivos = conCultivos.length > 0 || sinReceta.length > 0;
+  const selector = <SelectorSegmentado etiqueta="Cómo ver las fases" opciones={VISTAS} actual={vista} data-vista-flujo={vista} />;
+
+  if (vista === "tablero") {
+    return (
+      <>
+        <CabeceraSeccion
+          titulo={TITULO_CULTIVOS}
+          junto={<AyudaTermino clave="fase" />}
+          pestanas={SUBSECCIONES_CULTIVOS}
+          actual="flujo"
+          etiqueta="Subsecciones de Cultivos"
+          debajo={
+            <p className="resumen-portada">
+              Cada cultivo en curso, en la columna de su fase. Para cambiarlo de fase, arrástralo a otra columna o usa su
+              «Pasar a…»: pasa a la fase de su receta que cae en esa columna, con la misma confirmación y las mismas
+              consignas que desde su página. «Por receta» enseña cada receta con sus flechas.
+            </p>
+          }
+        />
+        {selector}
+        <ArrastrarFases />
+        {!hayCultivos ? (
+          <EstadoVacio
+            data-sin-cultivos
+            para="El tablero enseña en qué fase está cada cultivo en marcha y deja pasarlo a otra."
+            accion={<BotonEnlace href={enlaceNuevoCultivo()}>Empezar un cultivo</BotonEnlace>}
+          >
+            No hay ningún cultivo en marcha.
+          </EstadoVacio>
+        ) : (
+          <TableroFases tablero={tableroDeFlujo(flujo)} />
+        )}
+      </>
+    );
+  }
 
   return (
     <>
@@ -50,6 +101,7 @@ export default async function Flujo() {
           </p>
         }
       />
+      {selector}
       <ArrastrarFases />
 
       {!hayCultivos ? (

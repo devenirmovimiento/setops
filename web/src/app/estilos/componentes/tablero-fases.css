@@ -1,0 +1,106 @@
+/* 4. Componentes · Tablero de cultivos por fase (`tablero-fases.tsx`, `pasar-a-fase.tsx`), en
+   /flujo: una columna por clase de fase con una tarjeta por cultivo. La caja de papel de la
+   tarjeta está en componentes/tarjetas.css; los destinos del arrastre, en
+   componentes/arrastres.css. */
+
+/* Las columnas, una al lado de otra mientras quepan (de 14 rem como poco); en un hueco
+   estrecho, una debajo de otra. */
+.tablero-fases {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: var(--espacio-5);
+  align-items: start;
+}
+
+.columna-tablero {
+  display: grid;
+  gap: var(--espacio-3);
+  align-content: start;
+  min-width: 0;
+  min-height: 8rem;
+  padding: var(--espacio-4);
+  background: var(--superficie-hundida);
+  border-radius: var(--radio);
+}
+
+.columna-tablero h2,
+.sin-fase-tablero h2 {
+  margin: 0;
+  font-size: var(--letra-base);
+}
+
+/* A la derecha del título (la línea del arrastre, vacía, va detrás: arrastres.css). */
+.columna-tablero-cuenta {
+  margin-left: auto;
+  min-width: 1.75rem;
+  padding: 0 var(--espacio-2);
+  border-radius: var(--radio-pildora);
+  background: var(--superficie-papel);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--peso-medio);
+  text-align: center;
+}
+
+.columna-tablero p,
+.sin-fase-tablero p {
+  margin: 0;
+}
+
+.sin-fase-tablero {
+  display: grid;
+  gap: var(--espacio-3);
+}
+
+.sin-fase-tablero .tarjetas-tablero {
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+}
+
+.tarjetas-tablero {
+  display: grid;
+  gap: var(--espacio-3);
+}
+
+.tarjeta-tablero {
+  display: grid;
+  gap: var(--espacio-2);
+  min-width: 0;
+  padding: var(--espacio-3) var(--espacio-4);
+  overflow-wrap: anywhere;
+  animation: entrar var(--mov) var(--curva);
+}
+
+.tarjeta-tablero[draggable="true"] {
+  cursor: grab;
+}
+
+.tarjeta-tablero-titulo {
+  display: grid;
+  min-width: 0;
+}
+
+.tarjeta-tablero-titulo a {
+  font-weight: var(--peso-medio);
+}
+
+.tarjeta-tablero-dibujo {
+  flex: none;
+  color: var(--acento);
+}
+
+.columna-tablero-vacia {
+  font-style: italic;
+}
+
+.pasar-a-fase form {
+  margin-top: var(--espacio-2);
+}
+
+.pasar-a-fase select {
+  width: 100%;
+}
+
+@media print {
+  .pasar-a-fase {
+    display: none;
+  }
+}
