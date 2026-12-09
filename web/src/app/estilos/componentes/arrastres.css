@@ -4,7 +4,8 @@
 /* Arrastres: los destinos se anuncian y el elegido se marca sin saltos; lo que se puede
    arrastrar se levanta un poco al pasar por encima. */
 [data-soltar-caja],
-[data-soltar-fase] {
+[data-soltar-fase],
+[data-soltar-columna] {
   transition:
     outline-color var(--mov-rapido) var(--curva),
     background-color var(--mov-rapido) var(--curva);
@@ -37,6 +38,41 @@ body.arrastrando-fase [data-soltar-fase] {
   background: var(--superficie-hundida);
 }
 
+/* El tablero de fases (tablero-fases.tsx): las columnas son destinos; la que no tiene fase
+   de la receta del cultivo no lo admite y pierde el borde (y lo dice con un texto, abajo). */
+body.arrastrando-fase [data-soltar-columna] {
+  outline: var(--grosor-medio) dashed var(--borde-control);
+  outline-offset: 2px;
+}
+
+body.arrastrando-fase [data-soltar-columna].destino-valido,
+[data-soltar-columna].soltar-aqui {
+  outline: var(--grosor-grueso) solid var(--acento);
+}
+
+body.arrastrando-fase [data-soltar-columna].destino-imposible,
+body.arrastrando-fase [data-soltar-columna].destino-sin-receta {
+  outline-style: none;
+}
+
+/* Lo que dice la cabecera de cada columna al arrastrar, en una línea propia bajo el título: si
+   sigue la receta (con la regla de las fases, arriba), si la receta del cultivo no tiene esa
+   fase o si el cultivo no sigue ninguna. Sin arrastre, nada. */
+[data-soltar-columna]:is(.destino-valido, .destino-imposible, .destino-sin-receta) .destino-columna {
+  flex-basis: 100%;
+}
+
+[data-soltar-columna].destino-imposible .destino-columna::after,
+[data-soltar-columna].destino-sin-receta .destino-columna::after {
+  content: "su receta no tiene esta fase";
+  font-size: var(--letra-minima);
+  color: var(--texto-secundario);
+}
+
+[data-soltar-columna].destino-sin-receta .destino-columna::after {
+  content: "sin receta: elige su fase con «Pasar a…»";
+}
+
 /* Al arrastrar un cultivo, las fases a las que su fase tiene transición en la receta: borde
    continuo y un texto, para que no dependa del color. Las demás siguen admitiendo el
    arrastre (con aviso de que se salta el flujo). */
@@ -44,7 +80,8 @@ body.arrastrando-fase [data-soltar-fase].destino-valido {
   outline: var(--grosor-medio) solid var(--acento);
 }
 
-[data-soltar-fase].destino-valido > .nodo-flujo-cabecera::after {
+[data-soltar-fase].destino-valido > .nodo-flujo-cabecera::after,
+[data-soltar-columna].destino-valido .destino-columna::after {
   content: "sigue la receta";
   margin-left: auto;
   padding: 0 var(--espacio-3);

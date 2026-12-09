@@ -1219,7 +1219,7 @@ a día, y lleva lo demás —más complejidad o más profundidad— a sus subsec
 |---|---|---|
 | Una estación (`/estaciones/<id>`) | **Ahora**: `#ahora` (medidas frente a su consigna con la minigráfica de la última hora, la caja dibujada con, a su lado, pausa, depósito, luz y cultivo en curso, y los actuadores), `#pausa`, `#servicio`, `#anotar` (con cultivo en curso) y `#cultivo` | **Histórico** (`/historico`: periodo de 24 h a 1 año, VPD, actividad de las salidas, CSV), **Diagnóstico** (`/diagnostico`: dirección · MAC · firmware · origen, punto de rocío, VPD, tiempo en marcha, WiFi y último reinicio), **Mantenimiento** (`#mantenimiento`, `#tareas`, `#prueba`, `#firmware`), **Configuración** (`#consignas`, `#funciones` —luz, recirculación y bomba, con sus capacidades—, `#plazas`, `#instalacion` —plegada—, `#nombre`, `#token`, `#quitar`), **Placa y composición** (`/composicion`; arriba `#salidas` y `#sensores`, cada una con su pieza, su pin, su conmutador y su estado; debajo, plegados, `#piezas` —el formulario para cambiar la composición—, `#cambios`, `#correccion`, `#consumo`, `#esquema`, `#placa` —chip, red, diagnóstico y pines— y `#salud`) y **Registro** (`#eventos` —los 20 últimos—, `#arranques`, `#alertas`, `#informe`) |
 | Un cultivo (`/cultivos/<id>`) | **Resumen**: `#resumen`, `#estado` («Cómo va»), `#tareas` y `#caja` | **Diario** (`#galeria` y todas las anotaciones en `#diario`), **Fases** (`#programadas`: todos los cambios y el formulario para programar otro), **Rendimiento y clima** (`#vida`, `#micelio`, `#rendimiento` con su tabla y sus barras, `#clima`) y **Ajustes** (`#traslado`, `#cerrar`, `#editar`, `#borrar`) |
-| Cultivos (`/cultivos`) | **En curso**: los cultivos en curso con su fase y su día | **Todos** (`/cultivos/todos`: en curso y cerrados, tablas que se ordenan, filtran y paginan, casillas para comparar —con 2 a 4 marcados la comparación sale arriba, en `#comparacion`— y el CSV), **Diario**, **Flujo de fases** (`/flujo`), **Especies y recetas** (`/recetas`, cada especie plegada con su ficha y sus recetas, y el alta de una receta en el panel derecho; `/especies` redirige aquí) y **Etiquetas** |
+| Cultivos (`/cultivos`) | **En curso**: los cultivos en curso con su fase y su día | **Todos** (`/cultivos/todos`: en curso y cerrados, tablas que se ordenan, filtran y paginan, casillas para comparar —con 2 a 4 marcados la comparación sale arriba, en `#comparacion`— y el CSV), **Diario**, **Flujo de fases** (`/flujo`: el tablero por fase y, en «Por receta», el flujo de cada receta), **Especies y recetas** (`/recetas`, cada especie plegada con su ficha y sus recetas, y el alta de una receta en el panel derecho; `/especies` redirige aquí) y **Etiquetas** |
 | Sistema (`/sistema`) | **Ajustes**: cada grupo con su estado y sus controles, que se guarda por separado, con índice lateral en escritorio y acordeón en el móvil (`ConIndice`); lo que solo se cambia al desplegar, en la tabla plegada «Solo desde el despliegue» (`src/lib/variables-despliegue.ts`) | Vistas, Integraciones, **Versión** (`/sistema/version`; antes, `/sistema#version`) y Papelera |
 | Referencia (`/referencia/ayuda`; `/referencia` lleva aquí) | **Ayuda** | Novedades, Cableado y Componentes. Fueron pestañas de Sistema: `/sistema/ayuda`, `/sistema/novedades`, `/cableado` y `/sistema/componentes/…` redirigen (308, con la consulta) a su sitio (`REDIRECCIONES_REFERENCIA`, next.config.ts), y en las vistas conservan su clave de entonces (`seccion:sistema/cableado/…`) |
 | Estaciones (`/estaciones`) | Comparar cajas (`#comparar`, con dos o más) y, por caja, lo del día a día (lo demás, en las subsecciones de cada estación, también su placa) | — |
@@ -2290,7 +2290,8 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   animaciones apagadas, así que no depende de ellas.
 - **Las fases como un flujo** (`src/lib/flujo.ts`, `flujo-receta.tsx`). Una receta es un
   flujo: sus fases, cada una con lo que dura y su perfil, y las transiciones entre ellas.
-  **`/flujo`** (pestaña «Flujo de fases» de Cultivos) dibuja un carril por receta y coloca cada
+  **`/flujo?vista=receta`** («Por receta» en la pestaña «Flujo de fases» de Cultivos; la vista por
+  defecto es el tablero, abajo) dibuja un carril por receta y coloca cada
   cultivo en curso en la fase en la que está (la última fase de su receta cuya hora ya
   llegó, según sus programaciones), con su vuelta («2.ª vuelta») y, si la fase no tiene fin,
   hasta cuándo («hasta la cosecha»); los que no siguen ninguna receta van aparte, y las
@@ -2317,6 +2318,29 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   siguiente vuelta si el cultivo manda en su caja; si no, solo se anota) y las siguientes a
   las 9:00 del día que toque contando desde hoy. Vale hacia delante y hacia atrás, y a una
   fase de otra receta: entonces el cultivo pasa a seguir esa receta.
+- **Tablero de cultivos por fase** (`src/lib/tablero-fases.ts`, `tablero-fases.tsx`,
+  `pasar-a-fase.tsx`): la vista por defecto de `/flujo`. Una columna por clase de fase
+  (incubación, fructificación, reposo y cosechado) con una tarjeta por cultivo en curso: el
+  dibujo de su especie, su caja, su día, su fase con su avance y su receta. Como las fases de una
+  receta se llaman como quiera quien la escribe, `columnaDeFase` deduce la columna por el nombre
+  («Reposo», «Bloque agotado», «Colonización», «Inducción»…) y, si no dice nada, por el perfil
+  (el de incubación fuera de la primera fase es un reposo) y el sitio (la primera fase es
+  incubación; las demás, fructificación). Los que no están en ninguna fase de receta (sin
+  receta, o aún sin empezar la suya) van aparte, en «Sin fase». **Cambiar de columna es
+  `cambiarFase`**, lo mismo que arrastrar en el flujo: cada tarjeta trae en
+  `data-destinos-columna` a qué fase de su receta va en cada columna (`elegirDestino`: la que
+  sigue el flujo desde la suya, si no la primera por delante, si no la primera), y una columna
+  sin fase de su receta no lo admite y lo dice al arrastrar. Sin ratón, el «Pasar a…» de la
+  tarjeta (un plegable con las fases de su receta, o las de todas si no tiene) pide la misma
+  confirmación (`confirmacionCambioFase`, en `arrastrar-fases.tsx`) y cuenta el resultado en la
+  misma región viva; sin JavaScript envía `destino` («<receta>#<fase>») a la acción
+  `cambiarDeFase`, que lo acepta igual que la receta y la fase por separado. Lo comprueban
+  `tests/flujo.test.ts` (las mismas programaciones por los dos caminos) y
+  `tests/e2e/tablero-fases.e2e.ts` (arrastrando, con el teclado y sin JavaScript, en Chromium).
+  **Convive como pestaña, no sustituye a «En curso»**: «En curso» es el día a día de cada
+  cultivo (clima de su caja, tareas, cosechas, oleadas) y el tablero solo dice en qué fase está
+  cada uno y deja moverlo; mirar la fase es lo de menos cada día y moverla, lo de vez en cuando,
+  y «En curso» ya enseña la fase y su avance en cada fila.
 - **Cabecera del Resumen de un cultivo** (`FocoCultivo`, `src/app/componentes/foco-cultivo.tsx`):
   lo primero que se ve. La ilustración de su especie, la especie y dónde está, la fase en la
   que va con un anillo de avance («día 3 de 7»; con «~» si la duración es orientativa porque
