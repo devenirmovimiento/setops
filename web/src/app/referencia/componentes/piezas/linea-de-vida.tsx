@@ -4,6 +4,11 @@ import type { Programacion } from "@/lib/programaciones";
 import { AHORA_S, DIA_S, HOY_S, ZONA } from "../datos";
 import { Pieza } from "../pieza";
 
+/** Una foto de muestra para la banda de fotos, sin pasar por la base: un SVG liso. */
+const MINIATURA_EJEMPLO = `data:image/svg+xml,${encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="90"><rect width="120" height="90" fill="#8a7350"/><circle cx="60" cy="50" r="22" fill="#d9c8a6"/></svg>',
+)}`;
+
 /** Un cambio de fase de receta, para la línea de vida de ejemplo. */
 function faseDeEjemplo(id: number, fase: string, cuando: number, dias: number | null, estado: Programacion["estado"]): Programacion {
   return {
@@ -51,7 +56,7 @@ export const VIDA = construirLineaDeVida(
       { estancia_id: 2, desde: AHORA_S - 15 * DIA_S, manda: 0 },
       { estancia_id: 2, desde: AHORA_S - 8 * DIA_S, manda: 1 },
     ],
-    fotos: new Map([[5, [1, 2]]]),
+    fotos: new Map([[5, [{ id: 9001, mini: MINIATURA_EJEMPLO }, { id: 9002, mini: MINIATURA_EJEMPLO }]]]),
     tareas: [
       { id: 1, titulo: "Abrir las bolsas", vence: null, hecha_en: AHORA_S - 10 * DIA_S },
       { id: 2, titulo: "Limpiar el filtro", vence: HOY_S - 2 * DIA_S, hecha_en: null },

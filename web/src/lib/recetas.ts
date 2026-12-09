@@ -32,6 +32,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import { crearCultivo, diasTranscurridos, type Cultivo, type DatosCultivo } from "./cultivos";
 import { db as dbCompartida } from "./db";
+import { partirTextoFase } from "./nombre-fase";
 import { listarPerfiles } from "./perfiles";
 import { listarProgramaciones, programar, type Programacion } from "./programaciones";
 import { crearTareasDeFase } from "./tareas-receta";
@@ -921,9 +922,6 @@ export interface FaseCultivo {
   hasta?: string | null;
 }
 
-/** Largo máximo del nombre de una fase sacado de una anotación libre. */
-const LARGO_FASE = 60;
-
 /**
  * Fase en la que está un cultivo: la de su receta si ya ha empezado alguna
  * (`lineaDeTiempo`); si no, el último cambio de fase anotado en el diario; y si tampoco
@@ -944,9 +942,8 @@ export function faseDelCultivo(
     )
     .get(cultivo.id, ahora_s) as { ts: number; texto: string } | undefined;
   if (anotada) {
-    // Sin la puntuación final: detrás va «, día N.».
-    const texto = anotada.texto.trim().replace(/\s+/g, " ").replace(/[.,;:]+$/, "");
-    const nombre = texto.length > LARGO_FASE ? `${texto.slice(0, LARGO_FASE - 1).trimEnd()}…` : texto;
+    // Solo el nombre corto, sin la puntuación final (detrás va «, día N.») ni la nota.
+    const { nombre } = partirTextoFase(anotada.texto);
     return { nombre, dia: diasTranscurridos(anotada.ts, ahora_s, zona) + 1, de: null };
   }
   return { nombre: "Inicio", dia: null, de: null };

@@ -1,0 +1,138 @@
+/* 4. Componentes · Cabecera de un cultivo (`FocoCultivo`, componentes/foco-cultivo.tsx): su
+   especie, la fase con su anillo de avance, lo siguiente y su última foto; y el avance de una
+   fase en barra (`ProgresoFase`), que llevan también las listas de cultivos. */
+
+.foco-cultivo {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--espacio-4) var(--espacio-6);
+  align-items: center;
+  margin-bottom: var(--espacio-5);
+  padding-bottom: var(--espacio-5);
+  border-bottom: var(--grosor-fino) solid var(--borde-sutil);
+}
+
+.foco-cultivo-ilustracion {
+  color: var(--acento);
+}
+
+.foco-cultivo-datos {
+  display: grid;
+  gap: var(--espacio-2);
+  min-width: 0;
+}
+
+.foco-cultivo-datos > p {
+  margin: 0;
+}
+
+.foco-cultivo-especie {
+  font-size: var(--letra-titulo);
+  line-height: var(--interlinea-titulo);
+}
+
+.foco-cultivo-fase {
+  display: flex;
+  align-items: center;
+  gap: var(--espacio-4);
+}
+
+.foco-cultivo-fase p {
+  margin: 0;
+}
+
+/* «Fase», «Lo siguiente»: un rótulo pequeño encima de cada dato (color y tamaño, de `.meta`). */
+.foco-cultivo-rotulo {
+  display: block;
+}
+
+.foco-cultivo-siguiente {
+  max-width: var(--ancho-lectura);
+}
+
+.foco-cultivo-foto {
+  margin: 0;
+  width: 10rem;
+}
+
+.foco-cultivo-foto img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border: var(--grosor-fino) solid var(--borde-sutil);
+  border-radius: var(--radio);
+  background: var(--superficie-hundida);
+}
+
+.foco-cultivo-foto a:hover img,
+.foco-cultivo-foto a:focus-visible img {
+  border-color: var(--texto);
+}
+
+.foco-cultivo-foto figcaption {
+  margin-top: var(--espacio-1);
+}
+
+.foco-cultivo-sin-foto {
+  align-self: center;
+}
+
+/* Anillo de avance de una fase: la pista tenue y lo hecho en el color del acento. */
+.anillo-fase {
+  flex: none;
+  width: 3.5rem;
+  height: 3.5rem;
+}
+
+.anillo-fase circle {
+  fill: none;
+  stroke-width: 4;
+}
+
+.anillo-fase-pista {
+  stroke: var(--borde-sutil);
+}
+
+.anillo-fase-hecho {
+  stroke: var(--acento);
+  stroke-linecap: round;
+}
+
+.anillo-fase text {
+  fill: var(--texto);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Barra de avance de una fase, bajo su nombre en las listas. */
+.progreso-fase {
+  display: block;
+  width: 100%;
+  max-width: 10rem;
+  height: 0.4rem;
+  margin-top: var(--espacio-1);
+  accent-color: var(--acento);
+}
+
+@container contenido (width <= 40rem) {
+  .foco-cultivo {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .foco-cultivo-ilustracion {
+    width: 4rem;
+    height: 3rem;
+  }
+
+  .foco-cultivo-foto {
+    grid-column: 1 / -1;
+    width: 100%;
+    max-width: 16rem;
+  }
+}
+
+@media print {
+  .foco-cultivo-sin-foto {
+    display: none;
+  }
+}

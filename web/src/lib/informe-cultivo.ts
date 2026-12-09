@@ -26,6 +26,7 @@ import { climaCultivo, type ClimaCultivo } from "./estadisticas";
 import { textoOrigen } from "./etiquetas";
 import { ascendencia } from "./genealogia";
 import { costeDeCultivo, type CosteDeCultivo } from "./inventario";
+import { partirTextoFase } from "./nombre-fase";
 import type { ConsumoCultivo } from "./actividad";
 import { formatoFecha } from "@/lib/fechas";
 
@@ -125,7 +126,7 @@ export function informeCultivo(
     { ts: cultivo.inicio, tipo: "inicio", texto: `Empieza en ${estancias[0]?.estacion_nombre ?? cultivo.estacion_nombre}` },
   ];
   for (const a of conEtiquetas) {
-    if (a.tipo === "fase") cronologia.push({ ts: a.ts, tipo: "fase", texto: `Pasa a «${a.texto.trim() || "otra fase"}»` });
+    if (a.tipo === "fase") cronologia.push({ ts: a.ts, tipo: "fase", texto: `Pasa a «${partirTextoFase(a.texto, "otra fase").nombre}»` });
     if (a.tipo === "cosecha") {
       cronologia.push({
         ts: a.ts,

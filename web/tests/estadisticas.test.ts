@@ -269,6 +269,16 @@ describe("fasesCultivo", () => {
     ]);
   });
 
+  it("las fases del planificador se nombran por su fase y el resto va a su nota", () => {
+    const [, f] = fasesCultivo(
+      { inicio: INICIO, fin: null },
+      [fase(1, INICIO + DIA, "Fructificación: Fructificación de gírgola (Pleurotus) (programado, sin cambiar las consignas: en la caja manda «B»)")],
+      AHORA,
+    );
+    expect(f.nombre).toBe("Fructificación");
+    expect(f.nota).toContain("sin cambiar las consignas");
+  });
+
   it("un cultivo que aún no ha empezado no tiene fases", () => {
     expect(fasesCultivo({ inicio: AHORA + DIA, fin: null }, [], AHORA)).toEqual([]);
   });

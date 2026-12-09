@@ -5,6 +5,7 @@ import { TablaDatos, type ColumnaTabla, type UrlTabla } from "./tabla";
 import { Chip } from "@/app/componentes/chip";
 import { formatoFecha } from "@/lib/fechas";
 import { IlustracionEspecie } from "./ilustracion";
+import { ProgresoFase } from "./foco-cultivo";
 
 /** Insignia «en curso» o «cerrado» de un cultivo. */
 export function InsigniaCultivo({ enCurso }: { enCurso: boolean }) {
@@ -123,9 +124,14 @@ export function ListaCultivos({
             sinEtiqueta: true,
             celda: (c: CultivoConTotales) =>
               c.fin === null && fases.has(c.id) ? (
-                <span data-fase>
-                  <TextoFase fase={fases.get(c.id)!} />
-                </span>
+                <>
+                  <span data-fase>
+                    <TextoFase fase={fases.get(c.id)!} />
+                  </span>
+                  {fases.get(c.id)!.dia !== null ? (
+                    <ProgresoFase dia={fases.get(c.id)!.dia!} de={fases.get(c.id)!.de} fase={`${fases.get(c.id)!.nombre} de ${c.nombre}`} />
+                  ) : null}
+                </>
               ) : null,
           },
         ]

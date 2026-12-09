@@ -29,6 +29,7 @@ import {
 import { celda, isoConZona, nombreParaArchivo, rangoExportacion } from "./exportar";
 import { RANGOS_HISTORICO, leerHistoricoEntre, rangoRecortado, type PuntoHistorico } from "./historico";
 import { anadirMicelio } from "./micelio-datos";
+import { partirTextoFase } from "./nombre-fase";
 import { zonaHoraria } from "./zona-horaria";
 
 /** Lo que se ve de una caja: sus puntos en el tramo, y en qué ratos cuenta. */
@@ -108,7 +109,7 @@ function resolverRango(
 /** Texto de una anotación del diario como marca. */
 function textoAnotacion(f: { tipo: string; texto: string; peso_g: number | null; cultivo: string }, conCultivo: boolean): string {
   const de = conCultivo ? ` de «${f.cultivo}»` : "";
-  if (f.tipo === "fase") return `Fase${de}: ${f.texto}`;
+  if (f.tipo === "fase") return `Fase${de}: ${partirTextoFase(f.texto).nombre}`;
   if (f.tipo === "cosecha") {
     return `Cosecha${de}${f.peso_g !== null ? `: ${gramos(f.peso_g)}` : ""}${f.texto ? ` (${f.texto})` : ""}`;
   }
