@@ -44,6 +44,7 @@ import {
 } from "@/lib/inventario";
 import { anotarCambioConsignas, anotarEvento } from "@/lib/eventos";
 import { cambiarFase } from "@/lib/flujo";
+import { partirDestino } from "@/lib/tablero-fases";
 import { pasarPorHito, seguirTransicion, type CambioDeFase } from "@/lib/transiciones";
 import { FotoInvalida, anotarConFotos, elegirPortada, eliminarFoto, type ArchivoFoto } from "@/lib/fotos";
 import { MAX_FOTOS_POR_ANOTACION } from "@/lib/fotos-formato";
@@ -269,9 +270,13 @@ export async function valorar(_previo: EstadoCultivo | null, datos: FormData): P
 export async function cambiarDeFase(_previo: EstadoCultivo | null, datos: FormData): Promise<EstadoCultivo> {
   await exigirSesion();
   try {
-    const receta = texto(datos, "receta").trim();
+    // La receta y la fase por separado (el arrastre y «Pasar a la fase»), o juntas en `destino`
+    // («<receta>#<fase>», el «Pasar a…» del tablero de /flujo, que puede ofrecer varias recetas).
+    const destino = datos.has("destino") ? partirDestino(texto(datos, "destino")) : null;
+    if (datos.has("destino") && !destino) return mal("Elige la fase.");
+    const receta = destino ? destino.receta : texto(datos, "receta").trim();
     if (!receta) return mal("Elige la fase.");
-    const cambio = cambiarFase(entero(datos, "cultivo"), receta, entero(datos, "fase"), zonaHoraria());
+    const cambio = cambiarFase(entero(datos, "cultivo"), receta, destino ? destino.fase : entero(datos, "fase"), zonaHoraria());
     revalidatePath("/", "layout");
     return bien(textoCambio(cambio));
   } catch (e) {

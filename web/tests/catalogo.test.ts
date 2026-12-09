@@ -146,7 +146,9 @@ describe("catálogo de componentes", () => {
     // fases, salidas en lista y un cultivo en su segunda vuelta), con los botones de salida.
     expect(html.match(/<li[^>]*data-nodo-grafo=/g)).toHaveLength(7);
     expect(html).toMatch(/data-fase="Inducción" data-fase-actual="si" aria-current="step"/);
-    expect(html.match(/<li[^>]*data-cultivo-fase-id=/g)).toHaveLength(3);
+    // Más las dos tarjetas del tablero de fases de ejemplo.
+    expect(html.match(/<li[^>]*data-cultivo-fase-id=/g)).toHaveLength(5);
+    expect(html.match(/<section[^>]*data-soltar-columna=/g)).toHaveLength(4);
     expect(html.match(/<ul[^>]*aria-label="Salidas de [^"]+"/g)).toHaveLength(3);
     expect(html).toContain("2.ª vuelta");
     expect(html).toContain('data-formulario="salidas"');
@@ -336,15 +338,16 @@ describe("catálogo de componentes", () => {
   it("lo que actuaría sobre datos reales no se puede pulsar", async () => {
     const html = await pintar();
     const inertes = html.split(/<div inert="">/).slice(1);
-    // Las tareas, los dos flujos, los dos estados vacíos con su botón de ejemplo, el formulario
-    // de consignas y los dos de tarea.
-    expect(inertes).toHaveLength(9);
+    // Las tareas, los dos flujos, el tablero de fases, los dos estados vacíos con su botón de
+    // ejemplo, el formulario de consignas y los dos de tarea.
+    expect(inertes).toHaveLength(10);
     const empieza = (patron: RegExp) => inertes.filter((t) => patron.test(/^<[^>]*>/.exec(t)?.[0] ?? "")).length;
     expect(empieza(/^<form[^>]* data-formulario="tarea"/)).toBe(2);
     expect(inertes.filter((t) => t.startsWith('<section id="ejemplo-consignas"'))).toHaveLength(1);
     expect(empieza(/^<div[^>]* data-vacio=/)).toBe(2);
     expect(empieza(/^<ul[^>]* data-tareas=/)).toBe(2);
     expect(empieza(/^<div[^>]* data-flujo=/)).toBe(2);
+    expect(empieza(/^<div[^>]* data-tablero-fases=/)).toBe(1);
     // Fuera de esos bloques no hay tareas ni cultivos de ejemplo.
     expect(html.split(/<div inert="">/)[0]).not.toMatch(/data-tarea=|data-cultivo-fase-id=/);
   });

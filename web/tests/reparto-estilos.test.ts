@@ -23,7 +23,7 @@ import { leerHojas } from "./hojas";
 const CAJA_DE_PAPEL =
   "comparte la caja de papel (fondo, borde y radio), que se declara una sola vez en componentes/tarjetas.css para todos los marcos que no son una tarjeta";
 const EXCEPCIONES: { clase: string; hoja: string; porque: string }[] = [
-  ...["grafica", "tabla-caja", "eventos", "lv-desplazable", "galeria-foto", "barras-oleadas", "nodo-flujo", "opcion-asistente"].map(
+  ...["grafica", "tabla-caja", "eventos", "lv-desplazable", "galeria-foto", "barras-oleadas", "nodo-flujo", "tarjeta-tablero", "opcion-asistente"].map(
     (clase) => ({ clase, hoja: "componentes/tarjetas.css", porque: CAJA_DE_PAPEL }),
   ),
   ...["contador-alertas"].map((clase) => ({
