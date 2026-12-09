@@ -10,3 +10,5 @@ docker-compose.yml
 Dockerfile
 .dockerignore
 *.tsbuildinfo
+# Se corre a mano en desarrollo (arranca la demo con el entorno de tests/e2e): no va en la imagen.
+scripts/capturas-portada.ts

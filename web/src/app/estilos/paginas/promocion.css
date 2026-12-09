@@ -1,67 +1,193 @@
-/* 5. Páginas · Promoción (`/` en modo demo, src/app/componentes/promocion.tsx): qué es setops,
-   una caja en vivo, cómo instalarlo y «Ver la demo». Sin barra lateral. */
+/* 5. Páginas · Promoción (`/` en modo demo, src/app/componentes/promocion.tsx): titular, una
+   caja en vivo a tamaño grande, capturas reales de la web, cuatro mensajes con su dibujo,
+   cómo instalarlo (con el bloque de órdenes de copiar-ordenes.tsx) y «Ver la demo». Sin
+   barra lateral. */
 
 .promocion {
   display: grid;
-  /* La columna no crece con lo que no parte (las órdenes de instalar): eso se desplaza dentro. */
+  /* La columna no crece con lo que no parte: nada empuja la página de lado. */
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--espacio-7);
+  gap: var(--espacio-9);
+  padding-bottom: var(--espacio-8);
 }
 
+.promocion h2 {
+  margin: 0 0 var(--espacio-5);
+  font-size: var(--letra-cifra);
+  line-height: var(--interlinea-titulo);
+}
+
+/* Titular: la marca en tinta, el h1 grande con la letra de la web y el lema a ancho de lectura. */
 .promocion-cabecera {
   display: grid;
-  gap: var(--espacio-4);
-  padding-top: var(--espacio-6);
+  gap: var(--espacio-5);
+  justify-items: start;
+  padding-top: var(--espacio-8);
 }
 
 .promocion-cabecera h1 {
   margin: 0;
-  font-size: var(--letra-grande);
-  line-height: var(--interlinea-compacta);
+  font-size: calc(var(--letra-grande) * 1.6);
+  line-height: var(--interlinea-titulo);
+  text-wrap: balance;
 }
 
 .promocion-marca {
+  display: flex;
+  align-items: center;
+  gap: var(--espacio-3);
   margin: 0;
-  color: var(--acento);
+  color: var(--texto);
   font-weight: var(--peso-fuerte);
   font-size: var(--letra-titulo);
 }
 
+.promocion-marca img {
+  width: 2.5rem;
+  height: 2.5rem;
+}
+
 .promocion-lema {
   margin: 0;
+  max-width: var(--ancho-lectura);
   color: var(--texto-secundario);
+  font-size: var(--letra-base);
+  line-height: var(--interlinea-lectura);
 }
 
-.promocion-rasgos {
-  list-style: none;
-  margin: 0;
-  padding: 0;
+/* La caja en vivo: sus medidas arriba y la humedad de 24 h a todo el ancho debajo. */
+.promocion-vivo-datos {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
-  gap: var(--espacio-5);
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--espacio-6);
 }
 
-.promocion-rasgos li {
-  padding: var(--espacio-4) var(--espacio-5);
+/* Capturas: el panel grande, la caja y el cultivo debajo y el móvil al lado, de alto. */
+.promocion-capturas-rejilla {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--espacio-6);
+  align-items: start;
 }
 
-.promocion-rasgos h3 {
-  margin: 0 0 var(--espacio-2);
-}
-
-.promocion-rasgos p {
+.promocion-captura {
+  display: grid;
+  gap: var(--espacio-3);
   margin: 0;
+}
+
+.promocion-captura img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: var(--grosor-fino) solid var(--borde-sutil);
+  border-radius: var(--radio);
+  box-shadow: var(--sombra-2);
+  background: var(--superficie-papel);
+}
+
+.promocion-captura figcaption {
   color: var(--texto-secundario);
   font-size: var(--letra-pequena);
 }
 
-.promocion-ordenes {
+.promocion-captura-movil {
+  justify-self: center;
+  width: min(100%, 17rem);
+}
+
+/* Por debajo de 56rem una captura de escritorio no se lee: el móvil primero, el panel
+   después y las otras dos fuera (son diferidas: escondidas, ni se descargan). */
+@media (width < 56rem) {
+  .promocion-captura-movil {
+    order: -1;
+  }
+
+  .promocion-captura:is([data-captura="estacion"], [data-captura="cultivo"]) {
+    display: none;
+  }
+}
+
+@media (width >= 56rem) {
+  .promocion-capturas-rejilla {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 3fr) minmax(0, 2fr);
+  }
+
+  .promocion-captura[data-captura="inicio"] {
+    grid-column: 1 / 3;
+  }
+
+  .promocion-captura-movil {
+    grid-column: 3;
+    grid-row: 1 / 3;
+    width: 100%;
+  }
+}
+
+/* Los cuatro mensajes: dibujo y texto, sin tarjeta, de dos en dos donde caben. */
+.promocion-mensajes {
+  list-style: none;
   margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
+  gap: var(--espacio-7) var(--espacio-8);
+}
+
+.promocion-mensajes li {
+  display: flex;
+  gap: var(--espacio-5);
+  align-items: flex-start;
+}
+
+.promocion-mensajes h3 {
+  margin: 0 0 var(--espacio-2);
+  font-size: var(--letra-titulo);
+  line-height: var(--interlinea-titulo);
+}
+
+.promocion-mensajes p {
+  margin: 0;
+  color: var(--texto-secundario);
+  line-height: var(--interlinea-lectura);
+}
+
+/* Cómo instalarlo: a ancho de lectura, con el bloque de órdenes que parte y se copia. */
+.promocion-instalar {
+  display: grid;
+  gap: var(--espacio-4);
+  max-width: var(--ancho-lectura);
+}
+
+.promocion-instalar h2,
+.promocion-instalar p {
+  margin: 0;
+}
+
+.copiar-ordenes {
+  display: grid;
+  gap: var(--espacio-3);
   padding: var(--espacio-4) var(--espacio-5);
-  overflow-x: auto;
-  border-radius: var(--radio-pequeno);
-  background: var(--superficie-papel);
+  border-radius: var(--radio);
+  background: var(--superficie-hundida);
   border: var(--grosor-fino) solid var(--borde-sutil);
+}
+
+.copiar-ordenes pre {
+  margin: 0;
+  /* Las órdenes parten de línea (la dirección del instalador es larga) en vez de desbordar. */
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-family: var(--fuente-mono);
+  font-size: var(--letra-pequena);
+  line-height: var(--interlinea-media);
+}
+
+.copiar-ordenes-pie {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--espacio-4);
 }
 
 .promocion-pie {
@@ -71,7 +197,34 @@
 
 /* Pantallas estrechas: la portada de promoción, más ceñida. */
 @media (width <= 40rem) {
+  .promocion {
+    gap: var(--espacio-8);
+  }
+
+  .promocion h2 {
+    font-size: var(--letra-titulo);
+  }
+
   .promocion-cabecera {
-    padding-top: var(--espacio-3);
+    padding-top: var(--espacio-5);
+  }
+
+  .promocion-cabecera h1 {
+    font-size: calc(var(--letra-grande) * 1.25);
+  }
+
+  .promocion-mensajes h3 {
+    font-size: var(--letra-base);
+  }
+}
+
+/* Al imprimir, las capturas sin sombra. */
+@media print {
+  .promocion-captura img {
+    box-shadow: none;
+  }
+
+  .copiar-ordenes-pie {
+    display: none;
   }
 }

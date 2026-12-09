@@ -9,6 +9,11 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+- (web) **Portada de la demo nueva.** Titular grande, la primera caja en vivo con sus tres
+  medidas y su humedad de las últimas 24 h, capturas reales de la web en el tema de quien mira
+  (se regeneran con `npm run capturas-portada`), cuatro mensajes con las ilustraciones en vez
+  de seis tarjetas iguales y las órdenes para instalar en un bloque que no desborda en el móvil,
+  con botón «Copiar».
 - (web) **Gráficas legibles con varias cajas.** En `/graficas`, cada caja es por defecto su
   media con una banda tenue del mínimo al máximo de sus lecturas (medias de 10 minutos en 24 h,
   horarias en 7 días…), calculadas en la consulta: la página pesa menos de la mitad y sale en la

@@ -2,7 +2,7 @@
 // Playwright (`playwright-core`) sobre la web en modo demo, captura:
 // - cada sección del catálogo (`/referencia/componentes/<id>`, solo el contenido, sin la barra),
 //   en claro y en oscuro, a 1440 y a 390 px;
-// - las pantallas principales (inicio, una estación en Ahora, Configuración y Placa y
+// - las pantallas principales (la portada de promoción, inicio, una estación en Ahora, Configuración y Placa y
 //   composición, un cultivo, cultivos, gráficas, tareas y sistema), enteras, en claro, a 1440
 //   y a 390 px, y también a 1920 y a 2560 (los dos anchos de página, el lateral del panel y
 //   las dos columnas de los formularios en pantallas anchas);
@@ -244,6 +244,7 @@ const ANCHOS_PANTALLAS = Object.keys(ANCHOS) as Ancho[];
 
 /** Las pantallas reales, en claro y a los dos anchos. `ruta` recibe los id de la demo. */
 const PANTALLAS: { nombre: string; ruta: (ids: { estacion: number; cultivo: number }) => string }[] = [
+  { nombre: "promocion", ruta: () => "/" },
   { nombre: "inicio", ruta: () => "/inicio" },
   { nombre: "estacion-ahora", ruta: ({ estacion }) => `/estaciones/${estacion}` },
   { nombre: "estacion-configuracion", ruta: ({ estacion }) => `/estaciones/${estacion}/configuracion` },
