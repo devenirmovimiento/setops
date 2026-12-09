@@ -9,6 +9,12 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+- (firmware) **Instalador del firmware desde el navegador.** Página estática en `docs/instalar/`, servida
+  con GitHub Pages, que escribe la imagen completa de la última versión publicada en una placa
+  nueva con ESP Web Tools (Web Serial; Chrome o Edge de escritorio), sin PlatformIO ni
+  descargas. Explica los requisitos (cable de datos, controlador del CP2102), qué hacer si no
+  conecta (BOOT) y el portal `setops-<nombre>` de después. `scripts/publicar.sh` la pone al día
+  al publicar un firmware. Enlazada desde el README del firmware y la guía de construcción.
 - (web) **Guía de construcción de una estación.** Nueva pestaña «Construir» en Referencia
   (`/construir`): de la caja vacía a la estación en marcha, en nueve pasos. Material y
   herramientas, perforado de la caja con su plano (entrada con el ventilador y el filtro HEPA,

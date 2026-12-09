@@ -9,7 +9,8 @@
 #   imagen completa para flashear desde cero (firmware/tools/imagen-completa.sh), los
 #   avisos de licencias de terceros con la fuente del núcleo Arduino (LGPL,
 #   firmware/tools/avisos-terceros.mjs), LICENSE y SHA256SUMS, y crea la GitHub Release con `gh release create` y las notas de esa
-#   versión en CHANGELOG.md.
+#   versión en CHANGELOG.md. Después pone la imagen completa en el instalador desde el
+#   navegador (docs/instalar/, con scripts/instalador-web.mjs) y dice cómo subirlo a main.
 # web-v*: construye con `docker buildx` para linux/amd64 y linux/arm64 la imagen de web/
 #   (lleva LICENSE y los avisos de terceros en /app) y la del actualizador (actualizador/),
 #   las sube a GHCR con la versión y `latest` (ghcr.io/<dueño>/setops-web y
@@ -171,6 +172,7 @@ EOF
     echo "Se crearía la release $etiqueta («Firmware $version») con:"
     ls -l "$dist"
     echo "Comando: gh release create $etiqueta --verify-tag --title \"Firmware $version\" --notes-file $dist/NOTAS.md$(printf ' %s' "${archivos[@]/#/$dist/}") $dist/SHA256SUMS"
+    node scripts/instalador-web.mjs --en-seco "$version" "$dist/$completa"
     exit 0
   fi
 
@@ -178,6 +180,14 @@ EOF
   gh release create "$etiqueta" --verify-tag --title "Firmware $version" --notes-file "$dist/NOTAS.md" \
     "${archivos[@]/#/$dist/}" "$dist/SHA256SUMS"
   echo "Publicada: $(gh release view "$etiqueta" --json url --jq .url)"
+
+  paso "Instalador desde el navegador (docs/instalar)"
+  # La misma imagen completa que la release, junto a la página que sirve GitHub Pages.
+  node scripts/instalador-web.mjs "$version" "$dist/$completa"
+  if [ -n "$(git status --porcelain -- docs/instalar)" ]; then
+    echo "Súbelo a main para que lo sirva GitHub Pages:"
+    echo "  git add docs/instalar && git commit -m \"Instalador: firmware $version\" && git push origin main"
+  fi
 else
   # dueño/repo de origin: da el nombre de las imágenes y las enlaza con el repositorio.
   origen="$(git remote get-url origin 2>/dev/null || true)"

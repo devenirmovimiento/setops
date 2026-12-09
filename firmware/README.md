@@ -92,7 +92,10 @@ sha256sum -c SHA256SUMS                                              # shasum -a
 ```
 
 **Placa nueva**, con la imagen completa (borra lo que haya en la flash, también la WiFi y
-las consignas guardadas):
+las consignas guardadas). Sin PlatformIO ni descargas, desde el navegador, con el
+**[instalador web](https://devenirmovimiento.github.io/setops/instalar/)** (`docs/instalar/`, ESP Web Tools): en Chrome o Edge de
+escritorio, «Conectar e instalar» escribe la imagen completa de la última versión publicada y
+la página explica los requisitos, qué hacer si no conecta y el portal de después. Con esptool:
 
 ```sh
 pio pkg exec -p platformio/tool-esptool -- esptool --chip esp32 --port /dev/ttyUSB0 \

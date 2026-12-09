@@ -113,6 +113,8 @@ El mismo esquema, con la lista, el presupuesto de corriente y los pasos, se impr
 
 Con **solo el USB del ESP32** enchufado (la fuente de las cargas, todavía no):
 
+Lo más sencillo es el [instalador desde el navegador](https://devenirmovimiento.github.io/setops/instalar/): en Chrome o Edge en un ordenador, «Conectar e instalar», elige el puerto de la placa y escribe la última versión publicada, sin bajar nada ni instalar programas. Explica también qué hacer si no conecta. A mano:
+
 1. Baja la última versión publicada del firmware, el archivo `setops-firmware-X.Y.Z-completo.bin` de las [versiones del repositorio](https://github.com/devenirmovimiento/setops/releases), y comprueba la descarga con el `SHA256SUMS` que la acompaña.
 2. Escríbelo en la placa en la dirección `0x0`. Sin instalar nada, con el [flasheador web de Espressif](https://espressif.github.io/esptool-js/) en Chrome o Edge: «Connect», elige el puerto de la placa, dirección `0x0`, el archivo y «Program». Con esptool: `esptool --chip esp32 --port /dev/ttyUSB0 write-flash 0x0 setops-firmware-X.Y.Z-completo.bin`.
 3. Si se queda en `Connecting...`, mantén pulsado **BOOT** en la placa hasta que empiece a escribir.

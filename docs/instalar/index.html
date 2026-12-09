@@ -1,0 +1,321 @@
+<!doctype html>
+<!--
+  Instalador del firmware de setops desde el navegador, con ESP Web Tools (Web Serial).
+  Se sirve con GitHub Pages desde la carpeta docs/ de main; no lleva paso de compilación.
+
+  - manifest.json lo reescribe scripts/instalador-web.mjs, que llama scripts/publicar.sh
+    al publicar un firmware; la imagen completa va al lado, en firmware/. No se apunta a
+    la descarga de la GitHub Release porque esa descarga no manda cabeceras CORS y el
+    navegador no la dejaría leer.
+  - ESP Web Tools va fijado a una versión y cargado con integridad de subrecurso: el
+    script de entrada con su atributo integrity, y los módulos que carga después (import()
+    relativos) con el campo integrity del mapa de importación. Para cambiar de versión:
+    `npm pack esp-web-tools@X.Y.Z`, y por cada archivo de package/dist/web/
+    `openssl dgst -sha384 -binary <archivo> | openssl base64 -A`; cambia aquí la versión,
+    los nombres y las sumas (web/tests/instalador-web.test.ts comprueba que cuadran).
+-->
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Instalar el firmware de setops</title>
+    <meta
+      name="description"
+      content="Instala el firmware de setops en un ESP32 desde el navegador, sin instalar nada más."
+    />
+    <script type="importmap">
+      {
+        "integrity": {
+          "https://cdn.jsdelivr.net/npm/esp-web-tools@10.5.2/dist/web/cdc-acm-CgpHa-zp.js": "sha384-7L34deGFynIUtbsxVfdJ97rxq/9K7QIRgfVn2HJeMMsuZrRiJk/bf1z3KTD5JlPa",
+          "https://cdn.jsdelivr.net/npm/esp-web-tools@10.5.2/dist/web/ch34x-O7hnS6Rn.js": "sha384-5QZ6N0yFF3VCb/hNnL0QPjQtR4A53136pYDv1ASHc08EJnqJvC2sT0OZ0gKzokPe",
+          "https://cdn.jsdelivr.net/npm/esp-web-tools@10.5.2/dist/web/cp210x-CD3hAcBr.js": "sha384-C/qzBxaFXrsLh/+mXQDEfPKom+B3QPqMtjUOZ9O+2ziNNhm0BjBZtZd3WFmL/hIR",
+          "https://cdn.jsdelivr.net/npm/esp-web-tools@10.5.2/dist/web/esp32-BlyKoTgy.js": "sha384-T8auAD9pPFAUr2JZbZKXBCf3Gnbh4knCHlUF5oA3GJYmb0uN7/BP2bFD7uBgGfNg",
+          "https://cdn.jsdelivr.net/npm/esp-web-tools@10.5.2/dist/web/esp32c2-Bmu-jpVE.js": "sha384-l8S0zCYcWsHLZMXZ3b1dCGsK4UEFzLWxXXd5qXnut5A+5CIO32VDwNrLjhRfPzUo",
+          "https://cdn.jsdelivr.net/npm/esp-web-tools@10.5.2/dist/web/esp32c3-81Rr-aQE.js": "sha384-LJ8FI3KaaJwvuohYMnEIH54Tw6haLZJ/BYbDG+/BnyGMc1g94D+JCOTeIWmHkBrL",
+          "https://cdn.jsdelivr.net/npm/esp-web-tools@10.5.2/dist/web/esp32c5-Bq6mXcb5.js": "sha384-LPSg00huU4CYgDaBRq1+8U3a0KcVuFRycxY8AEL9yeXaWq1zYzMh0/w6fc2pKZAo",
+          "https://cdn.jsdelivr.net/npm/esp-web-tools@10.5.2/dist/web/esp32c61-DmDn041x.js": "sha384-jljUQxe4KkNe590iSHftYD2GrtK3S4uVb/SzoweCpAq8US6c1KPg9aDxbae4Qy8p",
+          "https://cdn.jsdelivr.net/npm/esp-web-tools@10.5.2/dist/web/esp32c6-yQoBKrxY.js": "sha384-54uGeQPNqAlvwmj3NTccTjCAvJNUvCSs+Px7Fkh4XEjbLmtUgTQGb2e33AuAGiOk",
+          "https://cdn.jsdelivr.net/npm/esp-web-tools@10.5.2/dist/web/esp32h2-B8bZhHv5.js": "sha384-LcnBcymBPsk+ijqb9297O58BCPO1xaI7U8ooXna5bQIOj7HNKrBiBJPqXGQcTKn1",
+          "https://cdn.jsdelivr.net/npm/esp-web-tools@10.5.2/dist/web/esp32h4-KyNsS-mo.js": "sha384-o+4F88xN2LErh+AdfyMtAM2xlZqgEotxjubeskv3eRNzxQmjc9MrgnE9sLLQywhL",
+          "https://cdn.jsdelivr.net/npm/esp-web-tools@10.5.2/dist/web/esp32p4-o74i42i3.js": "sha384-Q04V2siv2/5izPV4e2ZQXjYeMye4K21LHojYPWbCNn6EQTLQmcRZs23ft7mxaRFE",
+          "https://cdn.jsdelivr.net/npm/esp-web-tools@10.5.2/dist/web/esp32p4-rev1-DEdUM_9Q.js": "sha384-OqAQdtLQaD3hrpv/PoLThuOJjRNZH34n8NUKvH8c8TMfb+CR6VueWiUs4dEmD7cm",
+          "https://cdn.jsdelivr.net/npm/esp-web-tools@10.5.2/dist/web/esp32s2-O1Tyu6IT.js": "sha384-r1XV7VDVmqbpcP23kBpW9WKfAbXXwHJGlIRz0OMwP6546mWV1nRMXy0BYJNIVdFp",
+          "https://cdn.jsdelivr.net/npm/esp-web-tools@10.5.2/dist/web/esp32s31-Ef8NLP2_.js": "sha384-1s+V0LveXQ13TA1JIz+miJUTQKQzKOS34St5ZuXd/Y9mGlcDkYyduz7yP4kM9CdZ",
+          "https://cdn.jsdelivr.net/npm/esp-web-tools@10.5.2/dist/web/esp32s3-WXxMoV8x.js": "sha384-ufO/2H2b/s4KxR2FQfkosdmz0ramcTwvP07H1aqQibuVfgljwsqZmVWBmlaU3C+1",
+          "https://cdn.jsdelivr.net/npm/esp-web-tools@10.5.2/dist/web/esp8266-DsDItw_h.js": "sha384-/svPGSJT7KQLL6qsUL91sb0My7ENUzA3z+SAbBxRL/EOaom+Ux0pBQbkLTFEKRiK",
+          "https://cdn.jsdelivr.net/npm/esp-web-tools@10.5.2/dist/web/ftdi-E6n0R6W9.js": "sha384-ULcH6sX1q8fP10NOOS5nUUpXe0BD/QQLa4pN6ZGj+1DwRl9QZhI2pQf6whBSLWyY",
+          "https://cdn.jsdelivr.net/npm/esp-web-tools@10.5.2/dist/web/index-rScOpSrP.js": "sha384-GF/PgGP7SvuWLE1GkfPuXDyrGTRNRv6J/n8Mg263mPglB3tLpDX/y7308z4gTgBo",
+          "https://cdn.jsdelivr.net/npm/esp-web-tools@10.5.2/dist/web/install-button.js": "sha384-dJtpioB8K6UOxkehuzawNzjwLqw86zfDAmOtfyjUBzX2XqmuAL6lzGb3m/gxPB1u",
+          "https://cdn.jsdelivr.net/npm/esp-web-tools@10.5.2/dist/web/install-dialog-ChRWE6GU.js": "sha384-3AjGgVqJdAIL1ZxSI2S+GZqgTj64z7O8md69rMcf9slmRoxsjZs9XmA20Xki2/8s",
+          "https://cdn.jsdelivr.net/npm/esp-web-tools@10.5.2/dist/web/no-port-picked-DPUnbpty.js": "sha384-0Udt8jB5c4c1moTmeCPw0j8oUdZS98+k29woL86Kmi6WqLUEJHFL/ssPfbcffCSP",
+          "https://cdn.jsdelivr.net/npm/esp-web-tools@10.5.2/dist/web/port-3AmrEwYL.js": "sha384-cnE3ggIJ2XHM8PzMRHuKultrwBvXN0fyqki6r1X5dDzESGri1M2yzjqzMeVHIsQZ",
+          "https://cdn.jsdelivr.net/npm/esp-web-tools@10.5.2/dist/web/styles-BiOOVrm2.js": "sha384-qmnNilCr/vqhv30kSGODtsdT2498fkqWsYSVbJbhV8zFuFzwFf1zj8ojXebTsszE"
+        }
+      }
+    </script>
+    <script
+      type="module"
+      src="https://cdn.jsdelivr.net/npm/esp-web-tools@10.5.2/dist/web/install-button.js"
+      integrity="sha384-dJtpioB8K6UOxkehuzawNzjwLqw86zfDAmOtfyjUBzX2XqmuAL6lzGb3m/gxPB1u"
+      crossorigin="anonymous"
+    ></script>
+    <style>
+      :root {
+        --fondo: #f7f6f2;
+        --texto: #1f2421;
+        --suave: #5a625d;
+        --linea: #d9d6cc;
+        --acento: #2f6b4f;
+        --acento-texto: #ffffff;
+        --aviso: #fff3d6;
+        --aviso-linea: #e0b84f;
+        font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        line-height: 1.55;
+        color: var(--texto);
+        background: var(--fondo);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --fondo: #161a18;
+          --texto: #e6e8e3;
+          --suave: #a5ada7;
+          --linea: #343b37;
+          --acento: #7cc19c;
+          --acento-texto: #10231a;
+          --aviso: #2e2816;
+          --aviso-linea: #8a6d1f;
+        }
+      }
+      body {
+        margin: 0;
+      }
+      main {
+        max-width: 44rem;
+        margin: 0 auto;
+        padding: 2rem 1.25rem 3rem;
+      }
+      h1 {
+        font-size: 1.8rem;
+        line-height: 1.2;
+        margin: 0 0 0.5rem;
+      }
+      h2 {
+        font-size: 1.2rem;
+        margin: 2.25rem 0 0.5rem;
+      }
+      a {
+        color: var(--acento);
+      }
+      code {
+        font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+        font-size: 0.92em;
+      }
+      .entradilla {
+        color: var(--suave);
+        margin: 0 0 1.5rem;
+      }
+      .instalar {
+        border: 1px solid var(--linea);
+        border-radius: 0.75rem;
+        padding: 1.25rem;
+      }
+      .instalar p {
+        margin: 0 0 1rem;
+      }
+      .instalar p:last-child {
+        margin-bottom: 0;
+      }
+      .boton {
+        font: inherit;
+        font-weight: 600;
+        background: var(--acento);
+        color: var(--acento-texto);
+        border: 0;
+        border-radius: 0.5rem;
+        padding: 0.7rem 1.4rem;
+        cursor: pointer;
+      }
+      .boton:focus-visible {
+        outline: 3px solid var(--texto);
+        outline-offset: 2px;
+      }
+      .aviso {
+        background: var(--aviso);
+        border-left: 4px solid var(--aviso-linea);
+        padding: 0.75rem 1rem;
+        border-radius: 0.25rem;
+      }
+      .no-disponible {
+        display: block;
+        color: var(--suave);
+      }
+      li + li {
+        margin-top: 0.4rem;
+      }
+      footer {
+        margin-top: 3rem;
+        font-size: 0.9rem;
+        color: var(--suave);
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Instalar el firmware de setops</h1>
+      <p class="entradilla">
+        Para una placa nueva (ESP32 DevKit de 38 pines) o para recuperar una que no arranca, desde
+        el navegador y sin instalar nada. Escribe la imagen completa de la última versión publicada
+        del firmware.
+      </p>
+
+      <section class="instalar" aria-labelledby="titulo-instalar">
+        <h2 id="titulo-instalar" style="margin-top: 0">Instalar</h2>
+        <p id="estado" role="status">Buscando la última versión publicada…</p>
+        <p class="aviso">
+          <strong>Borra todo lo que haya en la placa</strong>, también la WiFi, el nombre y las
+          consignas guardadas. Para actualizar una estación que ya funciona no hace falta: se
+          actualiza sin cable desde la web de setops, en «Firmware» de la estación.
+        </p>
+        <p>
+          <esp-web-install-button id="instalador" hidden>
+            <button slot="activate" class="boton" type="button">Conectar e instalar</button>
+            <span slot="unsupported" class="no-disponible">
+              Este navegador no puede hablar con el puerto USB. Abre esta página en
+              <strong>Chrome o Edge</strong> en un ordenador.
+            </span>
+            <span slot="not-allowed" class="no-disponible">
+              Solo funciona en una página servida por HTTPS (o desde <code>localhost</code>).
+            </span>
+          </esp-web-install-button>
+        </p>
+        <p>
+          La ventana de instalación está en inglés: elige la placa, pulsa «Install» y espera a que
+          diga que ha terminado (un par de minutos).
+        </p>
+      </section>
+
+      <h2>Qué hace falta</h2>
+      <ul>
+        <li>
+          <strong>Chrome o Edge en un ordenador</strong> (Windows, macOS o Linux): usan Web Serial
+          para hablar con la placa por USB. Safari no lo tiene.
+        </li>
+        <li>
+          Un <strong>cable USB de datos</strong>. Muchos cables solo cargan: si la placa no aparece
+          en la lista de puertos, prueba con otro.
+        </li>
+        <li>
+          El <strong>controlador del CP2102</strong>, el chip USB de la placa: en Windows y macOS,
+          el de
+          <a href="https://www.silabs.com/developers/usb-to-uart-bridge-vcp-drivers"
+            >Silicon Labs</a
+          >. En Linux no hace falta controlador, pero tu usuario tiene que estar en el grupo
+          <code>dialout</code> (<code>sudo usermod -aG dialout $USER</code> y vuelve a entrar en la
+          sesión).
+        </li>
+        <li>
+          Solo el USB del ESP32 enchufado: la fuente de las cargas (atomizadores, ventilador,
+          calentador), todavía no.
+        </li>
+      </ul>
+
+      <h2>Pasos</h2>
+      <ol>
+        <li>Conecta la placa al ordenador con el cable USB.</li>
+        <li>
+          Pulsa «Conectar e instalar» y elige el puerto de la placa: suele llamarse
+          <em>CP2102 USB to UART Bridge</em> (<code>COM3</code> o parecido en Windows,
+          <code>/dev/ttyUSB0</code> en Linux, <code>cu.usbserial-…</code> en macOS).
+        </li>
+        <li>Pulsa «Install» y confirma. No desconectes la placa hasta que termine.</li>
+      </ol>
+
+      <h2>Si no conecta</h2>
+      <ul>
+        <li>
+          <strong>Se queda conectando o da un error al empezar</strong>: mantén pulsado el botón
+          <strong>BOOT</strong> de la placa, pulsa otra vez «Conectar e instalar» y suéltalo cuando
+          empiece a escribir. Si sigue sin entrar, con BOOT pulsado da un toque a
+          <strong>EN</strong> (reinicio) y suelta BOOT.
+        </li>
+        <li>
+          <strong>La placa no aparece en la lista</strong>: el cable es de solo carga, falta el
+          controlador del CP2102 o, en Linux, el grupo <code>dialout</code>.
+        </li>
+        <li>
+          <strong>El puerto está ocupado</strong>: cierra lo que lo tenga abierto (el monitor serie
+          de PlatformIO o del IDE de Arduino, otra pestaña con un flasheador).
+        </li>
+      </ul>
+
+      <h2>Después: el portal WiFi</h2>
+      <p>
+        Al terminar, la placa se reinicia sin WiFi configurada y abre su propia red,
+        <code>setops-&lt;nombre&gt;</code>: de fábrica, <code>setops-</code> y los cuatro últimos
+        dígitos de su MAC (por ejemplo <code>setops-b2c3</code>). Conéctate a ella con el móvil o
+        el portátil; si no se abre sola la página de configuración, ve a
+        <code>http://192.168.4.1/</code>. Rellena la red WiFi y su contraseña, el nombre de la
+        estación (p. ej. <code>caja1</code>), si lleva calentador y, si quieres actualizarla sin
+        cable, la contraseña de actualización. Pulsa «Guardar y reiniciar»: la estación responde
+        después en <code>http://setops-&lt;nombre&gt;.local/api/info</code>.
+      </p>
+      <p>
+        Detalle de cada campo en
+        <a href="https://github.com/devenirmovimiento/setops/blob/main/firmware/README.md#configurar-la-wifi"
+          >«Configurar la WiFi»</a
+        >
+        del README del firmware.
+      </p>
+
+      <h2>Otras formas de instalarlo</h2>
+      <p>
+        La misma imagen (<code>setops-firmware-X.Y.Z-completo.bin</code>, en la dirección
+        <code>0x0</code>) está en las
+        <a href="https://github.com/devenirmovimiento/setops/releases">versiones publicadas</a>, con
+        su <code>SHA256SUMS</code>, para escribirla con <code>esptool</code>; o compila y flashea
+        desde el código con PlatformIO. Las dos, en
+        <a href="https://github.com/devenirmovimiento/setops/blob/main/firmware/README.md"
+          >firmware/README.md</a
+        >.
+      </p>
+
+      <footer>
+        <p>
+          <a href="https://github.com/devenirmovimiento/setops">setops</a>: código con licencia MIT,
+          documentación con CC BY-SA 4.0. El instalador usa
+          <a href="https://esphome.github.io/esp-web-tools/">ESP Web Tools</a> 10.5.2 (Apache-2.0),
+          cargado desde jsDelivr con comprobación de integridad.
+        </p>
+      </footer>
+    </main>
+
+    <script>
+      // Dice qué versión se instala y solo enseña el botón si la imagen está publicada aquí.
+      (async () => {
+        const estado = document.getElementById("estado");
+        const instalador = document.getElementById("instalador");
+        try {
+          const respuesta = await fetch("manifest.json", { cache: "no-cache" });
+          if (!respuesta.ok) throw new Error(`manifest.json: ${respuesta.status}`);
+          const manifiesto = await respuesta.json();
+          const parte = manifiesto.builds?.[0]?.parts?.[0];
+          if (!parte) throw new Error("manifest.json sin imagen");
+          const imagen = await fetch(new URL(parte.path, respuesta.url), { method: "HEAD", cache: "no-cache" });
+          if (!imagen.ok) {
+            estado.textContent =
+              "Todavía no hay ninguna versión del firmware publicada en el instalador. Mientras tanto, usa una de las otras formas de abajo.";
+            return;
+          }
+          const bytes = Number(imagen.headers.get("content-length"));
+          const tamano = bytes > 0 ? ` (${(bytes / 1048576).toLocaleString("es", { maximumFractionDigits: 1 })} MB)` : "";
+          estado.textContent = `Se instalará el firmware ${manifiesto.version}${tamano}.`;
+          instalador.setAttribute("manifest", "manifest.json");
+          instalador.hidden = false;
+        } catch (error) {
+          estado.textContent = `No se ha podido leer qué versión instalar (${error.message}). Recarga la página o usa una de las otras formas de abajo.`;
+        }
+      })();
+    </script>
+  </body>
+</html>
