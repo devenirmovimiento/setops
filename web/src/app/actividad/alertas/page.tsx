@@ -1,0 +1,348 @@
+import type { Metadata } from "next";
+import Link from "@/app/componentes/enlace";
+import { AutoRefresco } from "@/app/componentes/auto-refresco";
+import { Boton } from "@/app/componentes/boton";
+import { CabeceraSeccion } from "@/app/componentes/cabecera-seccion";
+import { Chip } from "@/app/componentes/chip";
+import { Ayuda, EstadoVacio, Seccion } from "@/app/componentes/compartidos";
+import { Fecha } from "@/app/componentes/fecha";
+import { Plegable } from "@/app/componentes/plegable";
+import { TablaDatos, type ColumnaTabla } from "@/app/componentes/tabla";
+import { Tarjeta } from "@/app/componentes/tarjeta";
+import { crearTareaMantenimiento } from "@/app/estaciones/[id]/acciones-mantenimiento";
+import { haceCuanto, motorAlertas, type GravedadAlerta } from "@/lib/alertas";
+import {
+  HORA_VUELTA,
+  NOMBRE_ESTADO_ALERTA,
+  POSPONER_MAXIMO_DIAS,
+  centroAlertas,
+  duracionAlerta,
+  estadoAlerta,
+  historialAlertas,
+  mantenimientoDeAlerta,
+  textoResumenCentro,
+  type AlertaDelCentro,
+} from "@/lib/centro-alertas";
+import { ahoraSegundos } from "@/lib/cultivos";
+import { duracion } from "@/lib/duracion";
+import { SUBSECCIONES_ACTIVIDAD, tituloSubseccion } from "@/lib/secciones-web";
+import type { OpcionesTabla } from "@/lib/tabla";
+import { tareaDeMantenimiento } from "@/lib/tareas";
+import { cargarVista } from "@/lib/vista-activa";
+import { partesLocales, zonaHoraria } from "@/lib/zona-horaria";
+import { apuntarMantenimiento, marcarVista, marcarVistas, posponer, reanudar } from "./acciones";
+
+// Las alertas cambian con cada vuelta del recolector y con la hora (una pospuesta vuelve sola).
+export const dynamic = "force-dynamic";
+export const metadata: Metadata = { title: tituloSubseccion("Actividad", SUBSECCIONES_ACTIVIDAD, "alertas") };
+
+/** Cuántas resueltas lee el historial, de la última hacia atrás. */
+const HISTORIAL = 200;
+
+const OPCIONES_HISTORIAL: OpcionesTabla = {
+  prefijo: "resueltas",
+  ordenInicial: { columna: "resuelta", sentido: "desc" },
+  porPagina: 10,
+  tamanos: [10, 25, 50],
+};
+
+const GRAVEDADES: readonly { valor: GravedadAlerta; texto: string }[] = [
+  { valor: "grave", texto: "Grave" },
+  { valor: "aviso", texto: "Aviso" },
+];
+
+function ChipGravedad({ gravedad }: { gravedad: GravedadAlerta }) {
+  return <Chip tono={gravedad === "grave" ? "peligro" : "aviso"}>{gravedad === "grave" ? "Grave" : "Aviso"}</Chip>;
+}
+
+/** `AAAA-MM-DD` del día `dias` después de hoy en la zona de la web: los límites del campo de fecha. */
+function diaLocal(ahora_s: number, dias: number, zona: string): string {
+  const p = partesLocales(ahora_s + dias * 86_400, zona);
+  return `${p.anio}-${String(p.mes).padStart(2, "0")}-${String(p.dia).padStart(2, "0")}`;
+}
+
+/** «Posponer»: tres plazos en un formulario plegado. Cada botón envía su `plazo`; sin JavaScript, igual. */
+function Posponer({ alerta, ahora_s, zona, hayCanales }: { alerta: AlertaDelCentro; ahora_s: number; zona: string; hayCanales: boolean }) {
+  return (
+    <Plegable resumen="Posponer" propsResumen={{ "aria-label": `Posponer la alerta «${alerta.titulo}» de ${alerta.estacion_nombre}` }} data-posponer={alerta.id}>
+      <form action={posponer} className="formulario-posponer">
+        <input type="hidden" name="id" value={alerta.id} />
+        <div className="fila">
+          <Boton variante="secundario" tamano="pequeno" name="plazo" value="1h">
+            1 hora
+          </Boton>
+          <Boton variante="secundario" tamano="pequeno" name="plazo" value="manana">
+            Hasta mañana
+          </Boton>
+        </div>
+        <div className="fila">
+          <label htmlFor={`posponer-fecha-${alerta.id}`}>Hasta el día</label>
+          <input
+            id={`posponer-fecha-${alerta.id}`}
+            type="date"
+            name="fecha"
+            min={diaLocal(ahora_s, 1, zona)}
+            max={diaLocal(ahora_s, POSPONER_MAXIMO_DIAS, zona)}
+          />
+          <Boton variante="secundario" tamano="pequeno" name="plazo" value="fecha">
+            Posponer hasta ese día
+          </Boton>
+        </div>
+        {alerta.gravedad === "grave" && hayCanales ? (
+          <label className="casilla">
+            <input type="checkbox" name="silenciar" value="1" />
+            Silenciar también los recordatorios por el canal de aviso (es grave: si no, se sigue recordando)
+          </label>
+        ) : null}
+        <p className="meta">«Hasta mañana» y «hasta el día» vuelven a las {HORA_VUELTA}:00. Si se arregla antes, se resuelve sola.</p>
+      </form>
+    </Plegable>
+  );
+}
+
+/** «Apuntarlo» y «Crear tarea» de una alerta de mantenimiento. */
+function AccionesMantenimiento({ alerta }: { alerta: AlertaDelCentro }) {
+  const tipo = mantenimientoDeAlerta(alerta);
+  if (!tipo) return null;
+  const tarea = tareaDeMantenimiento(alerta.estacion_id, tipo);
+  return (
+    <>
+      <form action={apuntarMantenimiento}>
+        <input type="hidden" name="estacion_id" value={alerta.estacion_id} />
+        <input type="hidden" name="tipo" value={tipo} />
+        <Boton tamano="pequeno" aria-label={`Apuntarlo: ${alerta.titulo} en ${alerta.estacion_nombre}, hecho hoy`} data-apuntar={alerta.id}>
+          Apuntarlo
+        </Boton>
+      </form>
+      {tarea ? (
+        <Link href="/tareas" className="meta" data-tarea-de-alerta={tarea.id}>
+          Ya tiene su tarea
+        </Link>
+      ) : (
+        <form action={crearTareaMantenimiento}>
+          <input type="hidden" name="estacion_id" value={alerta.estacion_id} />
+          <input type="hidden" name="tipo" value={tipo} />
+          <Boton variante="secundario" tamano="pequeno" aria-label={`Crear tarea: ${alerta.titulo} en ${alerta.estacion_nombre}`} data-crear-tarea={alerta.id}>
+            Crear tarea
+          </Boton>
+        </form>
+      )}
+    </>
+  );
+}
+
+function TarjetaAlerta({ alerta, ahora_s, zona, hayCanales }: { alerta: AlertaDelCentro; ahora_s: number; zona: string; hayCanales: boolean }) {
+  const estado = estadoAlerta(alerta, ahora_s);
+  const pospuesta = estado === "pospuesta";
+  const de = `la alerta «${alerta.titulo}» de ${alerta.estacion_nombre}`;
+  return (
+    <Tarjeta
+      como="li"
+      nivel={3}
+      className="alerta-centro"
+      variante={!pospuesta && alerta.gravedad === "grave" ? "aviso" : "normal"}
+      titulo={alerta.titulo}
+      junto={
+        <>
+          <ChipGravedad gravedad={alerta.gravedad} />
+          <Chip tono={estado === "activa" ? "info" : "neutro"} data-estado-chip>
+            {NOMBRE_ESTADO_ALERTA[estado]}
+          </Chip>
+        </>
+      }
+      data-alerta={alerta.id}
+      data-regla={alerta.regla}
+      data-estado={estado}
+      pie={
+        <div className="fila acciones-alerta">
+          {pospuesta ? (
+            <form action={reanudar}>
+              <input type="hidden" name="id" value={alerta.id} />
+              <Boton variante="secundario" tamano="pequeno" aria-label={`Reanudar ${de}`} data-reanudar={alerta.id}>
+                Reanudar
+              </Boton>
+            </form>
+          ) : (
+            <>
+              <AccionesMantenimiento alerta={alerta} />
+              {estado === "activa" ? (
+                <form action={marcarVista}>
+                  <input type="hidden" name="id" value={alerta.id} />
+                  <Boton variante="secundario" tamano="pequeno" aria-label={`Marcar vista ${de}`} data-marcar-vista={alerta.id}>
+                    Marcar vista
+                  </Boton>
+                </form>
+              ) : null}
+              <Posponer alerta={alerta} ahora_s={ahora_s} zona={zona} hayCanales={hayCanales} />
+            </>
+          )}
+        </div>
+      }
+    >
+      <p className="mensaje-alerta-centro">{alerta.mensaje}</p>
+      <p className="meta">
+        <Link href={`/estaciones/${alerta.estacion_id}`}>{alerta.estacion_nombre}</Link> · desde hace{" "}
+        {haceCuanto(alerta.desde, ahora_s * 1000)}
+        {pospuesta ? (
+          <>
+            {" "}
+            · pospuesta hasta el <Fecha t={alerta.pospuesta_hasta!} estilo="diaSemanaHora" zona={zona} />
+            {alerta.gravedad === "grave" && alerta.silenciada !== 1 && hayCanales ? " (es grave: se sigue recordando por el canal de aviso)" : ""}
+          </>
+        ) : null}
+      </p>
+    </Tarjeta>
+  );
+}
+
+function columnasHistorial(zona: string): ColumnaTabla<AlertaDelCentro>[] {
+  return [
+    {
+      id: "alerta",
+      titulo: "Alerta",
+      cabeceraDeFila: true,
+      orden: (a) => a.titulo,
+      texto: (a) => `${a.titulo} ${a.mensaje} ${a.estacion_nombre}`,
+      celda: (a) => (
+        <>
+          {a.titulo}
+          <span className="meta mensaje-alerta">{a.mensaje}</span>
+        </>
+      ),
+    },
+    {
+      id: "caja",
+      titulo: "Caja",
+      orden: (a) => a.estacion_nombre,
+      celda: (a) => <Link href={`/estaciones/${a.estacion_id}`}>{a.estacion_nombre}</Link>,
+    },
+    {
+      id: "gravedad",
+      titulo: "Gravedad",
+      primero: "desc",
+      orden: (a) => (a.gravedad === "grave" ? 1 : 0),
+      filtro: { valor: (a) => a.gravedad, opciones: GRAVEDADES, todos: "Todas" },
+      celda: (a) => <ChipGravedad gravedad={a.gravedad} />,
+    },
+    {
+      id: "resuelta",
+      titulo: "Resuelta",
+      primero: "desc",
+      orden: (a) => a.resuelta_en,
+      celda: (a) => (a.resuelta_en === null ? "?" : <Fecha t={a.resuelta_en} estilo="fechaHora" zona={zona} />),
+    },
+    {
+      id: "duracion",
+      titulo: "Duró",
+      numerica: true,
+      primero: "desc",
+      orden: (a) => duracionAlerta(a),
+      celda: (a) => {
+        const s = duracionAlerta(a);
+        return s === null ? "?" : duracion(s);
+      },
+    },
+  ];
+}
+
+type Parametros = Record<string, string | string[] | undefined>;
+
+/**
+ * Centro de alertas: todas las alertas de todas las cajas en un sitio, con su estado (nueva,
+ * vista, pospuesta, resuelta) y lo que se puede hacer con cada una (src/lib/centro-alertas.ts).
+ * Arriba las que cuentan, después las pospuestas y al final el historial de las resueltas con
+ * lo que duró cada una. La insignia de la barra lleva aquí.
+ */
+export default async function Alertas({ searchParams }: { searchParams: Promise<Parametros> }) {
+  await cargarVista();
+  const parametros = await searchParams;
+  const zona = zonaHoraria();
+  const ahora_s = ahoraSegundos();
+  const centro = centroAlertas(ahora_s);
+  const resueltas = historialAlertas(HISTORIAL);
+  const hayCanales = motorAlertas().canales().length > 0;
+
+  return (
+    <>
+      <CabeceraSeccion
+        titulo="Actividad"
+        pestanas={SUBSECCIONES_ACTIVIDAD}
+        actual="alertas"
+        etiqueta="Subsecciones de Actividad"
+        junto={<AutoRefresco segundos={10} datos={ahora_s * 1000} zona={zona} />}
+        debajo={
+          <p className="resumen-portada" data-resumen-alertas>
+            {textoResumenCentro(centro)}.
+          </p>
+        }
+      />
+
+      <Seccion
+        id="activas"
+        className="centro-alertas"
+        titulo={<>Activas ({centro.pendientes.length})</>}
+        data-alertas-pendientes={centro.pendientes.length}
+        acciones={
+          centro.nuevas > 0 ? (
+            <form action={marcarVistas}>
+              <Boton variante="secundario" tamano="pequeno" data-marcar-vistas>
+                Marcar todas vistas
+              </Boton>
+            </form>
+          ) : undefined
+        }
+        ayuda={
+          <Ayuda>
+            Lo que lleva mal más que su espera en alguna caja, lo grave primero. «Marcar vista» solo dice que ya lo sabes:
+            la alerta sigue contando. «Posponer» la saca de la insignia de la barra y de «Qué toca ahora» hasta la hora
+            que elijas; al llegar vuelve sola, y si lo que la causaba desaparece antes, pasa a resuelta. Posponer aquí
+            calla los recordatorios por el canal de aviso de las alertas de gravedad «aviso»; una grave se sigue
+            recordando salvo que lo pidas al posponerla.
+          </Ayuda>
+        }
+      >
+        {centro.pendientes.length === 0 ? (
+          <EstadoVacio data-sin-alertas>
+            Ninguna alerta activa{centro.pospuestas.length > 0 ? " sin posponer" : ""}: las cajas van bien.
+          </EstadoVacio>
+        ) : (
+          <ul className="lista-limpia lista-alertas-centro">
+            {centro.pendientes.map((a) => (
+              <TarjetaAlerta key={a.id} alerta={a} ahora_s={ahora_s} zona={zona} hayCanales={hayCanales} />
+            ))}
+          </ul>
+        )}
+      </Seccion>
+
+      {centro.pospuestas.length > 0 ? (
+        <Seccion
+          id="pospuestas"
+          className="centro-alertas"
+          titulo={<>Pospuestas ({centro.pospuestas.length})</>}
+          data-alertas-pospuestas={centro.pospuestas.length}
+        >
+          <ul className="lista-limpia lista-alertas-centro">
+            {centro.pospuestas.map((a) => (
+              <TarjetaAlerta key={a.id} alerta={a} ahora_s={ahora_s} zona={zona} hayCanales={hayCanales} />
+            ))}
+          </ul>
+        </Seccion>
+      ) : null}
+
+      <Seccion id="resueltas" className="centro-alertas" titulo="Resueltas">
+        <TablaDatos
+          titulo="Alertas resueltas de todas las cajas"
+          className="alertas-resueltas"
+          columnas={columnasHistorial(zona)}
+          filas={resueltas}
+          clave={(a) => a.id}
+          fila={(a) => ({ "data-regla": a.regla, "data-alerta": a.id })}
+          url={{ ruta: "/actividad/alertas", parametros, ancla: "resueltas" }}
+          opciones={OPCIONES_HISTORIAL}
+          buscar="Buscar en las alertas resueltas"
+          vacio="Ninguna alerta resuelta todavía."
+        />
+      </Seccion>
+    </>
+  );
+}

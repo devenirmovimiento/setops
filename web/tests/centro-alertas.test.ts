@@ -1,0 +1,444 @@
+// Centro de alertas (src/lib/centro-alertas.ts y /actividad/alertas): los estados de una alerta
+// (nueva, vista, pospuesta, resuelta), posponer con un reloj simulado (deja de contar, vuelve
+// sola al vencer y se resuelve si la condición desaparece), lo que posponer calla y no calla en
+// los canales de aviso, y las acciones de servidor (sesión, demo y mantenimiento).
+
+import type { DatabaseSync } from "node:sqlite";
+import { renderToStaticMarkup } from "react-dom/server";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { MotorAlertas, alertasActivas, alertasPendientes } from "@/lib/alertas";
+import { CONSIGNAS_DE_FABRICA } from "@/lib/api-estacion/consignas";
+import type { EstadoEstacion } from "@/lib/api-estacion/tipos";
+import {
+  HORA_VUELTA,
+  centroAlertas,
+  duracionAlerta,
+  estadoAlerta,
+  historialAlertas,
+  mantenimientoDeAlerta,
+  marcarAlertaVista,
+  marcarTodasVistas,
+  plazoPosponer,
+  posponerAlerta,
+  reanudarAlerta,
+  textoResumenCentro,
+} from "@/lib/centro-alertas";
+import { abrirBaseDeDatos } from "@/lib/db";
+import { guardarEstacion, type Estacion } from "@/lib/estaciones";
+import { conexionDe, type EstadoVivo } from "@/lib/recolector";
+import { tareaDeMantenimiento } from "@/lib/tareas";
+import { partesLocales } from "@/lib/zona-horaria";
+import { EstacionSimulada } from "../simulador/estacion-simulada";
+
+// Las acciones de servidor usan la base compartida y las cabeceras de Next.
+const compartida = vi.hoisted(() => ({ db: null as DatabaseSync | null, cookies: new Map<string, string>() }));
+vi.mock("@/lib/db", async (original) => ({
+  ...(await original<typeof import("@/lib/db")>()),
+  db: () => compartida.db!,
+}));
+vi.mock("next/headers", () => ({
+  cookies: async () => ({
+    get: (k: string) => (compartida.cookies.has(k) ? { value: compartida.cookies.get(k)! } : undefined),
+    set: (k: string, v: string) => void compartida.cookies.set(k, v),
+    delete: (k: string) => void compartida.cookies.delete(k),
+  }),
+}));
+vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
+
+const INICIO = Date.UTC(2026, 11, 1, 10, 0, 0);
+const MIN = 60_000;
+const HORA = 60 * MIN;
+const ZONA = "Europe/Madrid";
+
+let db: DatabaseSync;
+let reloj: number;
+let estacion: Estacion;
+let sim: EstacionSimulada;
+let vivo: EstadoVivo;
+
+const s = () => Math.floor(reloj / 1000);
+/** El motor compartido del proceso (`motorAlertas()`), que las acciones consultan para saber si hay canales. */
+const del_proceso = globalThis as unknown as { __setopsAlertas?: MotorAlertas };
+
+beforeEach(() => {
+  delete process.env.SETOPS_CLAVE;
+  delete process.env.SETOPS_DEMO;
+  db = abrirBaseDeDatos(":memory:");
+  compartida.db = db;
+  compartida.cookies.clear();
+  sim = new EstacionSimulada({ nombre: "caja1", aleatorio: () => 0.5 });
+  estacion = guardarEstacion(sim.info(), "10.0.0.9", "manual", db).estacion;
+  reloj = INICIO;
+  vivo = {
+    estacionId: estacion.id,
+    estado: null,
+    consignas: structuredClone(CONSIGNAS_DE_FABRICA),
+    ultimaRespuesta: null,
+    consignasLeidas: null,
+    ultimoIntento: null,
+    error: null,
+    avisoGrave: null,
+  };
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(reloj);
+});
+afterEach(() => {
+  vi.useRealTimers();
+  db.close();
+  compartida.db = null;
+  delete del_proceso.__setopsAlertas;
+  delete process.env.SETOPS_CLAVE;
+  delete process.env.SETOPS_DEMO;
+  vi.restoreAllMocks();
+});
+
+/** Estado en consigna, con los cambios que se pidan. */
+function estadoBueno(cambios: Partial<EstadoEstacion["control"]> = {}): EstadoEstacion {
+  const e = sim.estado();
+  e.uptime_s = 86_400;
+  e.fallos = [];
+  e.control = {
+    humedad_pct: CONSIGNAS_DE_FABRICA.humedad.objetivo_pct,
+    temperatura_c: CONSIGNAS_DE_FABRICA.temperatura.objetivo_c,
+    co2_ppm: CONSIGNAS_DE_FABRICA.co2.maximo_ppm - 100,
+    ...cambios,
+  };
+  return e;
+}
+
+function motorCon(opciones: ConstructorParameters<typeof MotorAlertas>[0] = {}) {
+  return new MotorAlertas({ db, ahora: () => reloj, env: {}, mantenimiento: { filtro_h: null, discos_h: null, calibracion_dias: null, limpieza_dias: null }, ...opciones });
+}
+
+/** Una vuelta del recolector: pasan `ms`, la estación responde `estado` (o no responde si es `null`). */
+async function vuelta(motor: MotorAlertas, estado: EstadoEstacion | null, ms = 10_000) {
+  reloj += ms;
+  vi.setSystemTime(reloj);
+  vivo.ultimoIntento = reloj;
+  if (estado) {
+    vivo.estado = estado;
+    vivo.ultimaRespuesta = reloj;
+    vivo.error = null;
+  } else {
+    vivo.error = "sin respuesta";
+  }
+  motor.evaluar([{ estacion, vivo, conexion: conexionDe(vivo, reloj) }], reloj);
+  await motor.despachar(reloj);
+}
+
+async function durante(motor: MotorAlertas, ms: number, estado: () => EstadoEstacion | null, paso = 10_000) {
+  for (let t = 0; t < ms; t += paso) await vuelta(motor, estado(), paso);
+}
+
+const seca = () => estadoBueno({ humedad_pct: 70 });
+
+/** Deja activa la alerta de humedad (gravedad «aviso») y devuelve su id. */
+async function activarHumedad(motor: MotorAlertas): Promise<number> {
+  await vuelta(motor, estadoBueno());
+  await durante(motor, 31 * MIN, seca, MIN);
+  const [a] = alertasActivas(estacion.id, db);
+  expect(a).toMatchObject({ regla: "humedad", gravedad: "aviso" });
+  return a.id;
+}
+
+/** Deja activa la alerta de desconexión (grave) y devuelve su id. */
+async function activarDesconexion(motor: MotorAlertas): Promise<number> {
+  await vuelta(motor, estadoBueno());
+  await durante(motor, 6 * MIN, () => null);
+  const [a] = alertasActivas(estacion.id, db);
+  expect(a).toMatchObject({ regla: "desconectada", gravedad: "grave" });
+  return a.id;
+}
+
+const estado = (id: number) => estadoAlerta(db.prepare("SELECT * FROM alertas WHERE id = ?").get(id) as never, s());
+
+describe("estados de una alerta", () => {
+  it("nace nueva, pasa a vista al marcarla y sigue contando", async () => {
+    const id = await activarHumedad(motorCon());
+    expect(estado(id)).toBe("activa");
+    expect(centroAlertas(s(), db)).toMatchObject({ nuevas: 1, pospuestas: [] });
+    expect(marcarAlertaVista(id, s(), db)).toBe(true);
+    expect(estado(id)).toBe("vista");
+    const centro = centroAlertas(s(), db);
+    expect(centro.nuevas).toBe(0);
+    expect(centro.pendientes.map((a) => a.id)).toEqual([id]);
+    expect(centro.pendientes[0].estacion_nombre).toBe("caja1");
+    // Verla no la quita de la insignia: la condición sigue.
+    expect(alertasPendientes(undefined, reloj, db)).toHaveLength(1);
+    expect(textoResumenCentro(centro)).toBe("1 alerta activa");
+  });
+
+  it("«marcar todas vistas» marca solo las que no lo estaban", async () => {
+    await activarHumedad(motorCon());
+    expect(textoResumenCentro(centroAlertas(s(), db))).toBe("1 alerta activa, 1 sin ver");
+    expect(marcarTodasVistas(s(), db)).toBe(1);
+    expect(marcarTodasVistas(s() + 60, db)).toBe(0);
+    expect(centroAlertas(s(), db).nuevas).toBe(0);
+  });
+
+  it("una que no existe o ya está resuelta ni se marca ni se pospone", async () => {
+    const motor = motorCon();
+    const id = await activarHumedad(motor);
+    await vuelta(motor, estadoBueno());
+    expect(estado(id)).toBe("resuelta");
+    expect(marcarAlertaVista(id, s(), db)).toBe(false);
+    expect(posponerAlerta(id, s() + 3600, { ahora_s: s(), db })).toBeNull();
+    expect(posponerAlerta(9999, s() + 3600, { ahora_s: s(), db })).toBeNull();
+    expect(reanudarAlerta(id, db)).toBe(false);
+  });
+});
+
+describe("posponer", () => {
+  it("deja de contar hasta su hora y vuelve sola al vencer, como nueva", async () => {
+    const motor = motorCon();
+    const id = await activarHumedad(motor);
+    marcarAlertaVista(id, s(), db);
+    const hasta = s() + 3600;
+    expect(posponerAlerta(id, hasta, { ahora_s: s(), db })).toMatchObject({ pospuesta_hasta: hasta, silenciada: 1 });
+    expect(estado(id)).toBe("pospuesta");
+    // Sigue activa para el motor y la API, pero no cuenta en la insignia ni en «Qué toca ahora».
+    expect(alertasActivas(estacion.id, db)).toHaveLength(1);
+    expect(alertasPendientes(undefined, reloj, db)).toEqual([]);
+    expect(alertasPendientes(estacion.id, reloj, db)).toEqual([]);
+    const centro = centroAlertas(s(), db);
+    expect(centro.pendientes).toEqual([]);
+    expect(centro.pospuestas.map((a) => a.id)).toEqual([id]);
+    expect(textoResumenCentro(centro)).toBe("Ninguna alerta activa · 1 pospuesta");
+
+    // La condición sigue: a los 59 min sigue pospuesta; al cumplirse la hora vuelve sin que nadie toque nada.
+    await durante(motor, 59 * MIN, seca, MIN);
+    expect(estado(id)).toBe("pospuesta");
+    await durante(motor, 2 * MIN, seca, MIN);
+    expect(estado(id)).toBe("activa");
+    expect(alertasPendientes(undefined, reloj, db).map((a) => a.id)).toEqual([id]);
+    expect(centroAlertas(s(), db)).toMatchObject({ nuevas: 1, pospuestas: [] });
+  });
+
+  it("si la condición desaparece estando pospuesta, pasa sola a resuelta y queda en el historial con lo que duró", async () => {
+    const motor = motorCon();
+    const id = await activarHumedad(motor);
+    posponerAlerta(id, s() + 24 * 3600, { ahora_s: s(), db });
+    await durante(motor, 10 * MIN, seca, MIN);
+    expect(estado(id)).toBe("pospuesta");
+    await vuelta(motor, estadoBueno());
+    expect(estado(id)).toBe("resuelta");
+    expect(centroAlertas(s(), db)).toMatchObject({ pendientes: [], pospuestas: [] });
+    const [h] = historialAlertas(10, db);
+    expect(h).toMatchObject({ id, estado: "resuelta", estacion_nombre: "caja1", pospuesta_hasta: null, silenciada: 0 });
+    expect(duracionAlerta(h)).toBe(h.resuelta_en! - h.desde);
+    expect(duracionAlerta(h)).toBeGreaterThan(40 * 60);
+    // Si la condición vuelve, es una alerta nueva: no hereda la posposición.
+    await durante(motor, 31 * MIN, seca, MIN);
+    const [nueva] = alertasPendientes(estacion.id, reloj, db);
+    expect(nueva.id).not.toBe(id);
+    expect(estadoAlerta(nueva, s())).toBe("activa");
+  });
+
+  it("«reanudar» la devuelve a la cuenta antes de su hora", async () => {
+    const id = await activarHumedad(motorCon());
+    posponerAlerta(id, s() + 3600, { ahora_s: s(), db });
+    expect(reanudarAlerta(id, db)).toBe(true);
+    expect(estado(id)).toBe("activa");
+    expect(alertasPendientes(undefined, reloj, db)).toHaveLength(1);
+    expect(reanudarAlerta(id, db)).toBe(false);
+  });
+
+  it("no se pospone al pasado", async () => {
+    const id = await activarHumedad(motorCon());
+    expect(posponerAlerta(id, s(), { ahora_s: s(), db })).toBeNull();
+    expect(estado(id)).toBe("activa");
+  });
+
+  it("plazos: una hora, mañana a las 8:00 de la web y un día concreto", () => {
+    // 1 dic 2026, 11:00 en Madrid.
+    const ahora = INICIO / 1000;
+    expect(plazoPosponer("1h", null, ahora, ZONA)).toEqual({ ok: true, hasta: ahora + 3600 });
+    const manana = plazoPosponer("manana", null, ahora, ZONA);
+    expect(manana.ok && partesLocales(manana.hasta, ZONA)).toMatchObject({ anio: 2026, mes: 12, dia: 2, hora: HORA_VUELTA, minuto: 0 });
+    // El 31 de diciembre, mañana es el 1 de enero.
+    const finDeAnio = plazoPosponer("manana", null, Date.UTC(2026, 11, 31, 22) / 1000, ZONA);
+    expect(finDeAnio.ok && partesLocales(finDeAnio.hasta, ZONA)).toMatchObject({ anio: 2027, mes: 1, dia: 1, hora: HORA_VUELTA });
+    const fecha = plazoPosponer("fecha", "2026-12-20", ahora, ZONA);
+    expect(fecha.ok && partesLocales(fecha.hasta, ZONA)).toMatchObject({ mes: 12, dia: 20, hora: HORA_VUELTA });
+    expect(plazoPosponer("fecha", "", ahora, ZONA)).toMatchObject({ ok: false });
+    expect(plazoPosponer("fecha", "2026-02-31", ahora, ZONA)).toEqual({ ok: false, mensaje: "Esa fecha no existe." });
+    expect(plazoPosponer("fecha", "2026-12-01", ahora, ZONA)).toMatchObject({ ok: false, mensaje: expect.stringMatching(/ya ha pasado/) });
+    expect(plazoPosponer("fecha", "2027-12-01", ahora, ZONA)).toMatchObject({ ok: false, mensaje: expect.stringMatching(/90 días/) });
+    expect(plazoPosponer("siempre", null, ahora, ZONA)).toMatchObject({ ok: false });
+    expect(plazoPosponer(null, null, ahora, ZONA)).toMatchObject({ ok: false });
+  });
+});
+
+describe("posponer y los canales de aviso", () => {
+  const conWebhook = () => {
+    const tipos: string[] = [];
+    const fetch = (async (_url: unknown, init?: RequestInit) => {
+      tipos.push((JSON.parse(String(init?.body)) as { tipo: string }).tipo);
+      return new Response("ok");
+    }) as typeof globalThis.fetch;
+    return { tipos, motor: motorCon({ env: { SETOPS_WEBHOOK_URL: "http://10.0.0.5/gancho" }, fetch }) };
+  };
+
+  it("una alerta de gravedad «aviso» pospuesta no se recuerda hasta que vence; al vencer, sí, y al resolverse, también", async () => {
+    const { tipos, motor } = conWebhook();
+    const id = await activarHumedad(motor);
+    expect(tipos).toEqual(["activada"]);
+    posponerAlerta(id, s() + 8 * 3600, { ahora_s: s(), db });
+    // Pasan las 6 h del recordatorio con la alerta pospuesta: nada.
+    await durante(motor, 7 * HORA, seca, 5 * MIN);
+    expect(tipos).toEqual(["activada"]);
+    // Vence a las 8 h: el recordatorio que tocaba sale entonces.
+    await durante(motor, HORA + 5 * MIN, seca, 5 * MIN);
+    expect(tipos).toEqual(["activada", "recordatorio"]);
+    await vuelta(motor, estadoBueno());
+    expect(tipos).toEqual(["activada", "recordatorio", "resuelta"]);
+  });
+
+  it("el aviso de que se ha resuelto sale aunque esté pospuesta", async () => {
+    const { tipos, motor } = conWebhook();
+    const id = await activarHumedad(motor);
+    posponerAlerta(id, s() + 24 * 3600, { ahora_s: s(), db });
+    await vuelta(motor, estadoBueno());
+    expect(tipos).toEqual(["activada", "resuelta"]);
+  });
+
+  it("una grave pospuesta se sigue recordando por el canal, salvo que se pida silenciarla", async () => {
+    const { tipos, motor } = conWebhook();
+    const id = await activarDesconexion(motor);
+    expect(tipos).toEqual(["activada"]);
+    expect(posponerAlerta(id, s() + 24 * 3600, { ahora_s: s(), db })).toMatchObject({ silenciada: 0 });
+    // Pospuesta en la web: no cuenta en la insignia…
+    expect(alertasPendientes(undefined, reloj, db)).toEqual([]);
+    // …pero a las 6 h el canal la recuerda.
+    await durante(motor, 6 * HORA + 5 * MIN, () => null, 5 * MIN);
+    expect(tipos).toEqual(["activada", "recordatorio"]);
+    // Pidiéndolo, también calla en el canal.
+    expect(posponerAlerta(id, s() + 24 * 3600, { ahora_s: s(), db, silenciar: true })).toMatchObject({ silenciada: 1 });
+    await durante(motor, 7 * HORA, () => null, 5 * MIN);
+    expect(tipos).toEqual(["activada", "recordatorio"]);
+  });
+});
+
+describe("acciones del centro", () => {
+  const formulario = (campos: Record<string, string>) => {
+    const f = new FormData();
+    for (const [k, v] of Object.entries(campos)) f.set(k, v);
+    return f;
+  };
+  const acciones = () => import("../src/app/actividad/alertas/acciones");
+  const aviso = async () => {
+    const { leerAviso, COOKIE_AVISO } = await import("@/lib/aviso-temporal");
+    return leerAviso(compartida.cookies.get(COOKIE_AVISO));
+  };
+
+  it("marcar vista, posponer y reanudar desde sus formularios", async () => {
+    const id = await activarHumedad(motorCon());
+    const { marcarVista, posponer, reanudar, marcarVistas } = await acciones();
+    await marcarVista(formulario({ id: String(id) }));
+    expect(estado(id)).toBe("vista");
+    await posponer(formulario({ id: String(id), plazo: "1h" }));
+    expect(estado(id)).toBe("pospuesta");
+    expect((await aviso())?.texto).toMatch(/^Pospuesta hasta el /);
+    expect((await aviso())?.error).toBeFalsy();
+    await reanudar(formulario({ id: String(id) }));
+    expect(estado(id)).toBe("activa");
+    await marcarVistas();
+    expect(estado(id)).toBe("vista");
+  });
+
+  it("un plazo que no vale no pospone y lo dice", async () => {
+    const id = await activarHumedad(motorCon());
+    const { posponer } = await acciones();
+    await posponer(formulario({ id: String(id), plazo: "fecha", fecha: "" }));
+    expect(estado(id)).toBe("activa");
+    expect(await aviso()).toMatchObject({ error: true, texto: expect.stringMatching(/^No se ha pospuesto/) });
+    await posponer(formulario({ id: String(id), plazo: "fecha", fecha: "2026-12-05" }));
+    expect(estado(id)).toBe("pospuesta");
+  });
+
+  it("al posponer una grave avisa de que el canal la sigue recordando (si hay canal); con la casilla, la silencia", async () => {
+    const id = await activarDesconexion(motorCon());
+    const { posponer } = await acciones();
+    // Sin canales no hay nada que recordar: no lo dice.
+    del_proceso.__setopsAlertas = motorCon();
+    await posponer(formulario({ id: String(id), plazo: "manana" }));
+    expect((await aviso())?.texto).toMatch(/^Pospuesta hasta el [^.]*\.$/);
+    del_proceso.__setopsAlertas = motorCon({ env: { SETOPS_WEBHOOK_URL: "http://10.0.0.5/gancho" } });
+    await posponer(formulario({ id: String(id), plazo: "manana" }));
+    expect((await aviso())?.texto).toMatch(/Es grave: se sigue recordando por el canal de aviso\.$/);
+    expect(alertasActivas(estacion.id, db)[0].silenciada).toBe(0);
+    await posponer(formulario({ id: String(id), plazo: "manana", silenciar: "1" }));
+    expect((await aviso())?.texto).not.toMatch(/Es grave/);
+    expect(alertasActivas(estacion.id, db)[0].silenciada).toBe(1);
+  });
+
+  it("piden sesión: con contraseña y sin sesión no hacen nada", async () => {
+    const id = await activarHumedad(motorCon());
+    process.env.SETOPS_CLAVE = "una-clave-larga";
+    const a = await acciones();
+    const f = () => formulario({ id: String(id), plazo: "1h", estacion_id: String(estacion.id), tipo: "limpieza" });
+    for (const accion of [a.marcarVista, a.posponer, a.reanudar, a.apuntarMantenimiento]) {
+      await expect(accion(f())).rejects.toMatchObject({ name: "SinSesion" });
+    }
+    await expect(a.marcarVistas()).rejects.toMatchObject({ name: "SinSesion" });
+    expect(estado(id)).toBe("activa");
+  });
+
+  it("se rechazan en la demo", async () => {
+    const id = await activarHumedad(motorCon());
+    process.env.SETOPS_DEMO = "si";
+    const a = await acciones();
+    const f = () => formulario({ id: String(id), plazo: "1h", estacion_id: String(estacion.id), tipo: "limpieza" });
+    for (const accion of [a.marcarVista, a.posponer, a.reanudar, a.apuntarMantenimiento]) {
+      await expect(accion(f())).rejects.toMatchObject({ name: "SoloLectura" });
+    }
+    await expect(a.marcarVistas()).rejects.toMatchObject({ name: "SoloLectura" });
+    expect(estado(id)).toBe("activa");
+    expect(db.prepare("SELECT COUNT(*) AS n FROM mantenimientos").get()).toEqual({ n: 0 });
+  });
+
+  it("un aviso de mantenimiento entra en el centro, con «Crear tarea» y «Apuntarlo», que lo resuelve", async () => {
+    // La limpieza vence a los 30 días del alta.
+    const motor = motorCon({ mantenimiento: { filtro_h: null, discos_h: null, calibracion_dias: null, limpieza_dias: 30 } });
+    reloj += 40 * 24 * HORA;
+    await vuelta(motor, estadoBueno());
+    const [alerta] = centroAlertas(s(), db).pendientes;
+    expect(alerta).toMatchObject({ regla: "mantenimiento", clave: "limpieza", titulo: "toca limpiar la caja" });
+    expect(mantenimientoDeAlerta(alerta)).toBe("limpieza");
+    expect(mantenimientoDeAlerta({ regla: "humedad", clave: "" })).toBeNull();
+
+    const { crearTareaMantenimiento } = await import("../src/app/estaciones/[id]/acciones-mantenimiento");
+    await crearTareaMantenimiento(formulario({ estacion_id: String(estacion.id), tipo: "limpieza" }));
+    expect(tareaDeMantenimiento(estacion.id, "limpieza", db)).toMatchObject({ titulo: "Limpiar la caja" });
+
+    const { apuntarMantenimiento } = await acciones();
+    await apuntarMantenimiento(formulario({ estacion_id: String(estacion.id), tipo: "limpieza" }));
+    expect(estado(alerta.id)).toBe("resuelta");
+    expect(tareaDeMantenimiento(estacion.id, "limpieza", db)).toBeNull();
+    expect((await aviso())?.texto).toBe("Apuntado en caja1: limpiar la caja, hoy.");
+    expect(historialAlertas(10, db).map((a) => a.id)).toEqual([alerta.id]);
+  });
+});
+
+describe("la insignia de la barra", () => {
+  it("cuenta solo las activas no pospuestas y lleva al centro de alertas", async () => {
+    const { ContadorAlertas } = await import("../src/app/componentes/contador-alertas");
+    const html = async () => {
+      const nodo = await ContadorAlertas();
+      return nodo ? renderToStaticMarkup(nodo) : "";
+    };
+    expect(await html()).toBe("");
+    const id = await activarHumedad(motorCon());
+    expect(await html()).toContain("1 alerta activa");
+    expect(await html()).toContain('href="/actividad/alertas"');
+    marcarAlertaVista(id, s(), db);
+    expect(await html()).toContain("1 alerta activa");
+    posponerAlerta(id, s() + 3600, { ahora_s: s(), db });
+    expect(await html()).toBe("");
+    // Al vencer vuelve a contar sola.
+    reloj += HORA + 1000;
+    vi.setSystemTime(reloj);
+    expect(await html()).toContain("1 alerta activa");
+  });
+});

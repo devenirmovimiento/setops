@@ -163,7 +163,8 @@ Estado en vivo de una estación. `404` (`{"error":"no_encontrada",…}`) si no e
       "titulo": "Humedad baja",
       "mensaje": "La humedad lleva 30 min por debajo de la consigna",
       "desde": "2026-12-04T11:30:00.000Z",
-      "activada_en": "2026-12-04T11:50:00.000Z"
+      "activada_en": "2026-12-04T11:50:00.000Z",
+      "pospuesta_hasta": null
     }
   ],
   "cultivo": {
@@ -396,6 +397,7 @@ estación y su `estacion` (`id` y `nombre`).
       "mensaje": "La humedad lleva 30 min por debajo de la consigna",
       "desde": "2026-12-04T11:30:00.000Z",
       "activada_en": "2026-12-04T11:50:00.000Z",
+      "pospuesta_hasta": null,
       "estacion": { "id": 1, "nombre": "caja1" }
     }
   ]
@@ -405,6 +407,10 @@ estación y su `estacion` (`id` y `nombre`).
 - `gravedad`: `aviso` o `grave`. `resumen.graves` cuenta las graves.
 - `desde`: desde cuándo se cumple la condición; `activada_en`: cuándo pasó la espera y se dio
   la alerta.
+- `pospuesta_hasta`: si alguien la pospuso en el centro de alertas de la web, hasta cuándo;
+  `null` si no. Una alerta pospuesta sigue activa y sigue saliendo aquí, en `alertas_activas`,
+  en `resumen` y en las métricas: lo que deja de contarla hasta esa hora es la insignia de la
+  web y «Qué toca ahora». Pasada la hora vuelve a ser `null`.
 
 ## `GET /api/v1/resumen`
 

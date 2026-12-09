@@ -3,7 +3,7 @@
 // Las dos páginas son `force-dynamic`: lee la base y el recolector en cada visita.
 
 import Link from "@/app/componentes/enlace";
-import { alertasActivas } from "@/lib/alertas";
+import { alertasPendientes } from "@/lib/alertas";
 import { loUltimo, LO_ULTIMO_LIMITE } from "@/lib/lo-ultimo-visto";
 import { depositoSinAgua, fueraDeServicio, type Consignas, type EstadoEstacion } from "@/lib/api-estacion/tipos";
 import { modoDemo, rutaInicio } from "@/lib/demo";
@@ -380,7 +380,8 @@ export async function PanelInicio({
   await cargarVista();
   const zona = zonaHoraria();
   const r = recolector();
-  const alertas = alertasActivas();
+  // Sin las pospuestas en el centro de alertas: vuelven solas al vencer su plazo.
+  const alertas = alertasPendientes();
   const estaciones = listarEstaciones();
   // Primeros pasos: con la web recién instalada, lo que falta por hacer (src/lib/primeros-pasos.ts).
   const pasosPrimerUso = primerosPasos(datosPrimerosPasos(estaciones));

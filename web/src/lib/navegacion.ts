@@ -56,7 +56,7 @@ export const CULTIVOS_EN_LA_BARRA = 5;
 /**
  * Con al menos una estación y menos que estas, cada una tiene su entrada y la lista de todas
  * (`/estaciones`) sobra en la barra: «Todas» solo sale sin ninguna (para darla de alta) o con
- * estas o más. La página sigue existiendo (la enlazan el contador de alertas y otras).
+ * estas o más. La página sigue existiendo (la enlazan las migas y otras páginas).
  */
 export const ESTACIONES_SIN_TODAS = 5;
 

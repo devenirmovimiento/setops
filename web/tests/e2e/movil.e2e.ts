@@ -55,6 +55,7 @@ beforeAll(async () => {
   paginas = [
     "/inicio",
     "/actividad",
+    "/actividad/alertas",
     "/tareas",
     "/calendario",
     "/cultivos",

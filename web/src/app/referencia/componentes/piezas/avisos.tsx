@@ -24,6 +24,10 @@ const alerta = (id: number, datos: Pick<Alerta, "regla" | "gravedad" | "titulo" 
   aviso_pendiente: null,
   aviso_desde: null,
   canales_hechos: null,
+  vista_en: null,
+  pospuesta_hasta: null,
+  pospuesta_en: null,
+  silenciada: 0,
   ...datos,
 });
 

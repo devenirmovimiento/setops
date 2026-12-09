@@ -40,6 +40,14 @@
 // en cada sondeo, así que si dura es que el `PUT /api/hora` falla. Las dos salen de `fallos` y
 // no se repiten como «fallo de sensor».
 //
+// Vista y pospuesta (src/lib/centro-alertas.ts): lo que la persona hace con una alerta activa
+// en el centro de alertas. No cambian `estado`, que solo dice si la condición se cumple: una
+// pospuesta cuya condición desaparece se resuelve como cualquier otra, y al vencer el plazo
+// vuelve sola porque «pospuesta» es solo `pospuesta_hasta` en el futuro. Posponer saca la
+// alerta de la insignia y de «Qué toca ahora» (`alertasPendientes`); en los canales solo calla
+// el recordatorio de cada 6 h de las que llevan `silenciada` (las de gravedad «aviso» siempre;
+// una grave, solo si se pidió al posponerla). El aviso de que se ha resuelto sale siempre.
+//
 // Con la caja fuera de servicio (`fuera_de_servicio` en /api/estado) no hay alertas de
 // clima (humedad, temperatura, CO₂) ni de actuadores (tiempo máximo, sin efecto): no
 // regula a propósito, y las que estuvieran activas se dan por resueltas para que no se
@@ -125,6 +133,13 @@ export interface Alerta {
   aviso_pendiente: Exclude<TipoNotificacion, "prueba" | "informe" | "tareas" | "regla"> | null;
   aviso_desde: number | null;
   canales_hechos: string | null;
+  /** Segundos Unix en que se marcó como vista en el centro de alertas; `null` si no. */
+  vista_en: number | null;
+  /** Pospuesta hasta ese instante (segundos Unix); pasado, vuelve sola. `null` si no se ha pospuesto. */
+  pospuesta_hasta: number | null;
+  pospuesta_en: number | null;
+  /** 1: mientras esté pospuesta, tampoco se repite por los canales de aviso. */
+  silenciada: number;
 }
 
 // ------------------------------------------------------------ configuración
@@ -1047,7 +1062,7 @@ export class MotorAlertas {
       if (!evaluadas.has(a.regla) || cumplidas.has(`${prefijo}${a.regla}|${a.clave}`)) continue;
       db.prepare(
         `UPDATE alertas SET estado = 'resuelta', resuelta_en = ?, aviso_pendiente = 'resuelta', aviso_desde = ?,
-                            canales_hechos = NULL
+                            canales_hechos = NULL, pospuesta_hasta = NULL, pospuesta_en = NULL, silenciada = 0
           WHERE id = ?`,
       ).run(ahora_s, ahora_s, a.id);
       this.mensajes.delete(a.id);
@@ -1084,9 +1099,11 @@ export class MotorAlertas {
       const viejas = db
         .prepare(
           `SELECT id FROM alertas
-            WHERE estado = 'activa' AND aviso_pendiente IS NULL AND notificada_en IS NOT NULL AND notificada_en <= ?`,
+            WHERE estado = 'activa' AND aviso_pendiente IS NULL AND notificada_en IS NOT NULL AND notificada_en <= ?
+              -- Pospuesta y silenciada: el recordatorio espera a que venza el plazo.
+              AND NOT (silenciada = 1 AND pospuesta_hasta IS NOT NULL AND pospuesta_hasta > ?)`,
         )
-        .all(Math.floor((ahora - this.config.repetirMs) / 1000)) as { id: number }[];
+        .all(Math.floor((ahora - this.config.repetirMs) / 1000), ahora_s) as { id: number }[];
       for (const { id } of viejas) {
         db.prepare(
           `UPDATE alertas SET aviso_pendiente = 'recordatorio', aviso_desde = ?, canales_hechos = NULL,
@@ -1248,6 +1265,21 @@ export function alertasActivas(estacionId?: number, db: DatabaseSync = dbCompart
       ? db.prepare("SELECT * FROM alertas WHERE estado = 'activa' ORDER BY activada_en, id").all()
       : db.prepare("SELECT * FROM alertas WHERE estado = 'activa' AND estacion_id = ? ORDER BY activada_en, id").all(estacionId)
   ) as unknown as Alerta[];
+}
+
+/** ¿Está pospuesta ahora mismo? (`ahora_s`, segundos Unix). */
+export function estaPospuesta(a: Pick<Alerta, "estado" | "pospuesta_hasta">, ahora_s: number): boolean {
+  return a.estado === "activa" && a.pospuesta_hasta !== null && a.pospuesta_hasta > ahora_s;
+}
+
+/**
+ * Alertas activas que no están pospuestas: las que cuentan en la insignia de la barra, en
+ * «Qué toca ahora» y en las tarjetas de las cajas. Las pospuestas siguen en el centro de
+ * alertas (/actividad/alertas) y vuelven aquí solas al vencer su plazo.
+ */
+export function alertasPendientes(estacionId?: number, ahora: number = Date.now(), db: DatabaseSync = dbCompartida()): Alerta[] {
+  const ahora_s = Math.floor(ahora / 1000);
+  return alertasActivas(estacionId, db).filter((a) => !estaPospuesta(a, ahora_s));
 }
 
 /** Las últimas alertas ya resueltas de una estación, de la más nueva a la más vieja. */

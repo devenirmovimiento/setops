@@ -489,6 +489,7 @@ describe("cultivos, alertas y resumen", () => {
       mensaje: "La humedad lleva 30 min por debajo de la consigna",
       desde: new Date(AHORA - 1_800_000).toISOString(),
       activada_en: new Date(AHORA - 600_000).toISOString(),
+      pospuesta_hasta: null,
       estacion: { id: estacion.id, nombre: "caja1" },
     });
   });

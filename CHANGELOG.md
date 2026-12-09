@@ -9,6 +9,16 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+- (web) **Centro de alertas con estados y «posponer».** Las alertas de todas las cajas están en
+  un sitio, `/actividad/alertas` (la pestaña «Alertas» de Actividad; la insignia de la barra
+  lleva ahí), cada una como nueva, vista, pospuesta o resuelta. Posponer (1 hora, hasta mañana
+  o hasta un día) la saca de la insignia, de «Qué toca ahora» y de las tarjetas de las cajas
+  hasta esa hora; al llegar vuelve sola, y si lo que la causaba desaparece antes pasa a
+  resuelta. En los canales de aviso, posponer calla los recordatorios de las de gravedad
+  «aviso»; una grave se sigue recordando salvo que se pida al posponerla. Los avisos de
+  mantenimiento salen ahí con «Apuntarlo» y «Crear tarea», y abajo queda el historial de las
+  resueltas con lo que duró cada una. La API de lectura añade `pospuesta_hasta` a cada alerta.
+  Migración 45.
 - (web) **Foco y alto contraste.** El anillo de foco se distingue sobre cualquier botón: sobre
   el principal y el de borrar lleva además una línea interior del color de su texto. Con los
   colores forzados del sistema (el alto contraste de Windows), las gráficas, el botón

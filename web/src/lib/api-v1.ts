@@ -84,6 +84,8 @@ function alertaDe(a: Alerta) {
     mensaje: a.mensaje,
     desde: iso(a.desde * 1000),
     activada_en: iso(a.activada_en * 1000),
+    // Pospuesta en el centro de alertas hasta entonces (sigue activa); `null` si no lo está o ya venció.
+    pospuesta_hasta: a.pospuesta_hasta !== null && a.pospuesta_hasta * 1000 > Date.now() ? iso(a.pospuesta_hasta * 1000) : null,
   };
 }
 
