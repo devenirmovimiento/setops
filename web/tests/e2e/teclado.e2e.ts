@@ -27,6 +27,11 @@ beforeAll(async () => {
     const ahora = Math.floor(Date.now() / 1000);
     cultivo = crearCultivo(estaciones.caja1.id, { nombre: "Bloque A", inicio: ahora - 86_400 }, db).id;
     crearTarea({ tipo: "cultivo", titulo: "Girar los bloques", cultivo_id: cultivo, vence: ahora - 86_400 }, "Europe/Madrid", ahora, db);
+    // Seis horas de histórico (hasta hace diez minutos, que lo demás lo escribe el recolector):
+    // las gráficas apiladas de /graficas tienen qué leer.
+    const insertar = db.prepare("INSERT INTO lecturas (estacion_id, ts, humedad_pct, temperatura_c, co2_ppm) VALUES (?, ?, ?, ?, ?)");
+    const inicio = Math.floor((ahora - 6 * 3_600) / 60) * 60;
+    for (let t = inicio; t < ahora - 600; t += 60) insertar.run(estacion, t, 88 + Math.sin(t / 900) * 3, 20 + Math.sin(t / 1_800), 700);
   });
   contexto = await navegador.newContext({ viewport: { width: 1280, height: 900 }, locale: "es-ES" });
 });
@@ -347,5 +352,27 @@ describe.skipIf(!navegador)("teclado y accesibilidad en el navegador", () => {
     const graficas = await abrir("/referencia/componentes/grafica");
     expect(await graficas.getByRole("slider").count()).toBe(2);
     await graficas.close();
+  });
+
+  it("el cursor es común: leer un instante en una gráfica de /graficas lo marca en las demás", async () => {
+    const p = await abrir(`/graficas?e=${estacion}&m=humedad,temperatura,co2&r=24h`);
+    const humedad = p.getByRole("slider", { name: "Leer los valores de Humedad relativa" });
+    await humedad.focus();
+    await p.keyboard.press("ArrowLeft");
+    const hora = (await humedad.getAttribute("aria-valuetext"))!.split(": ")[0];
+    expect(hora).toMatch(/^\d+ \p{L}+, \d\d:\d\d$/u);
+    // Las otras dos marcan el mismo instante (a rayas), con su hora y su valor.
+    for (const magnitud of ["temperatura", "co2"]) {
+      const figura = p.locator(`[data-magnitud="${magnitud}"]`);
+      const reflejo = figura.locator("[data-cursor-compartido]");
+      await expect.poll(() => reflejo.count()).toBe(1);
+      await expect.poll(() => reflejo.getByText(hora, { exact: true }).isVisible()).toBe(true);
+    }
+    // En la propia no hay reflejo: es su lectura.
+    expect(await p.locator('[data-magnitud="humedad"] [data-cursor-compartido]').count()).toBe(0);
+    // Al soltarla se quita en todas.
+    await p.keyboard.press("Escape");
+    await expect.poll(() => p.locator("[data-cursor-compartido]").count()).toBe(0);
+    await p.close();
   });
 });

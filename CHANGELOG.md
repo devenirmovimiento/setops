@@ -18,6 +18,13 @@ publica: «Publicar una versión» en [README.md](README.md).
   largas salen con lo que menos se mira plegado (Rendimiento, Ayuda, el equipo de Inventario y
   los filtros del calendario) y Novedades, plegada por versión. Una prueba de extremo a extremo
   lo vigila en las páginas principales.
+- (web) **Gráficas legibles con varias cajas.** En `/graficas`, cada caja es por defecto su
+  media con una banda tenue del mínimo al máximo de sus lecturas (medias de 10 minutos en 24 h,
+  horarias en 7 días…), calculadas en la consulta: la página pesa menos de la mitad y sale en la
+  mitad de tiempo. Al acercar se llega solo al minuto a minuto, y «Minuto a minuto» lo pide
+  siempre. Leer un instante en una gráfica lo marca en todas las de la página (también en el
+  histórico de una estación), con una gráfica por caja todas tienen la misma escala, y las
+  franjas de las salidas bajo el histórico llevan su nombre entero.
 - (web) **Calendario con las fases como barras continuas.** En el mes y la semana, la fase de
   cada cultivo es una barra que cruza los días (con la ilustración de su especie y un color por
   cultivo) en vez de una franja repetida y cortada en cada día; los cambios de fase y la

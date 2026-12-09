@@ -41,12 +41,11 @@ import {
   BandaConsigna,
   EjeX,
   EjeY,
-  FRANJA,
+  ALTO_FRANJA,
   FranjasActuador,
   Leyenda,
   MarcasVerticales,
   MuestraTrazo,
-  SEP_FRANJA,
   SerieLinea,
   SinDatos,
   TablaGrafica,
@@ -71,10 +70,8 @@ type CampoActividad = "atomizador_a_on" | "atomizador_b_on" | "ventilador_on" | 
 export interface ActuadorFranja {
   campo?: CampoActividad;
   salida?: string;
-  /** Nombre completo, para el resumen: «Atomizador A». */
+  /** Nombre completo, para el rótulo de la franja y el resumen: «Atomizador A». */
   nombre: string;
-  /** Etiqueta corta del margen izquierdo: «Atom. A». */
-  corto: string;
   /** Verbo en pasado: «ha nebulizado». */
   verbo: string;
 }
@@ -117,6 +114,8 @@ type Props = Datos & {
    * caja no lleva esa sonda) no sale ni la línea ni la leyenda.
    */
   segunda?: { campo: "sustrato_c"; nombre: string; nombrePrincipal: string };
+  /** Grupo del cursor compartido: las gráficas apiladas de la sección marcan el mismo instante. */
+  cursor?: string;
 };
 
 /** Solo los puntos con dato. */
@@ -173,10 +172,10 @@ export function Grafica(props: Props) {
     const texto =
       `${a.nombre}: ${a.verbo} el ${porcentajeActividad(resumen.fraccion)} del tiempo` +
       (resumen.ciclos === null ? "" : `; ${resumen.ciclos} ${resumen.ciclos === 1 ? "ciclo" : "ciclos"}`);
-    return [{ clave: (a.campo ?? a.salida)!, corto: a.corto, tramos: tramosActividad(fracciones, cubo_s), texto }];
+    return [{ clave: (a.campo ?? a.salida)!, nombre: a.nombre, tramos: tramosActividad(fracciones, cubo_s), texto }];
   });
   // Las franjas van entre el área de la gráfica y las etiquetas del eje X: agrandan el margen de abajo.
-  const geo = geometria({ alto: ALTO_GRAFICA + franjas.length * (FRANJA + SEP_FRANJA), margenes: { aba: MARGENES.aba + franjas.length * (FRANJA + SEP_FRANJA) } });
+  const geo = geometria({ alto: ALTO_GRAFICA + franjas.length * ALTO_FRANJA, margenes: { aba: MARGENES.aba + franjas.length * ALTO_FRANJA } });
   const px = escalaX(geo, desde_s, hasta_s);
   const py = escalaVertical(geo, y.min, y.max);
   // Cada punto representa su cubo: se dibuja en el centro.
@@ -255,6 +254,7 @@ export function Grafica(props: Props) {
         nombre: `Leer los valores de ${titulo}`,
         inicio: "ultimo",
         marcas: marcas.map((m) => ({ x: redondear(m.x), texto: m.texto })),
+        cursor: props.cursor ? { grupo: props.cursor, desde_s, hasta_s } : undefined,
       }}
       despues={
         <>

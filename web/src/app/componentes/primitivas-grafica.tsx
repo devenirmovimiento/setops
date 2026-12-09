@@ -186,6 +186,48 @@ export function BandaConsigna({
   );
 }
 
+/** Un punto de una banda mín–máx: la media (`null` sin dato, corta la banda) y sus extremos. */
+export interface PuntoBanda {
+  t: number;
+  v: number | null;
+  abajo: number;
+  arriba: number;
+}
+
+/**
+ * La banda mín–máx de una serie: el área entre el mínimo y el máximo de cada cubo, con cada
+ * punto en el centro de su cubo como la línea de la media que va encima. Un tramo de un solo
+ * punto es una raya vertical. El color, el de la serie (`--serie`) muy tenue.
+ */
+export function BandaExtremos({
+  tramos,
+  x,
+  y,
+  className,
+  datos,
+}: {
+  tramos: PuntoBanda[][];
+  x: (t: number) => number;
+  y: (v: number) => number;
+  className: string;
+  datos?: Record<`data-${string}`, string | number>;
+}) {
+  return (
+    <>
+      {tramos.map((tr, i) => {
+        const arriba = tr.map((p) => ({ x: x(p.t), y: y(p.arriba) }));
+        const abajo = tr.map((p) => ({ x: x(p.t), y: y(p.abajo) })).reverse();
+        // Un punto suelto: una raya del mínimo al máximo, con algo de ancho para que se vea.
+        const d =
+          tr.length === 1
+            ? `M${(arriba[0].x - 1).toFixed(1)},${arriba[0].y.toFixed(1)}h2V${abajo[0].y.toFixed(1)}h-2Z`
+            : `${caminoLinea(arriba)}${caminoLinea(abajo).replace(/^M/, "L")}Z`;
+        return <path key={i} className={`banda-extremos ${className}`} d={d} {...datos} />;
+      })}
+    </>
+  );
+}
+
 /** Una barra (vertical u horizontal): su caja en unidades del viewBox. */
 export interface Barra {
   clave: string | number;
@@ -221,21 +263,26 @@ export function Barras({ barras, className, rx }: { barras: readonly Barra[]; cl
   );
 }
 
-/** Alto de cada franja de actuador y separación entre franjas. */
+/** Alto de cada franja de actuador, de su rótulo encima y separación entre franjas. */
 export const FRANJA = 16;
+export const ROTULO_FRANJA = 13;
 export const SEP_FRANJA = 6;
+/** Lo que ocupa cada franja con su rótulo: lo que agranda el margen de abajo de la gráfica. */
+export const ALTO_FRANJA = ROTULO_FRANJA + FRANJA + SEP_FRANJA;
 
-/** Una franja de actuador ya calculada: su nombre corto, su texto y los tramos encendidos. */
+/** Una franja de actuador ya calculada: su nombre, su texto y los tramos encendidos. */
 export interface Franja {
   clave: string;
-  corto: string;
+  /** Nombre entero, el rótulo de la franja: «Atomizador A». */
+  nombre: string;
   texto: string;
   tramos: TramoActividad[];
 }
 
 /**
  * Franjas de actuador bajo el área: una fila por actuador con la fracción de cada cubo en que
- * estuvo encendido (la altura de la barra). Van entre el área y los rótulos del eje X.
+ * estuvo encendido (la altura de la barra). Van entre el área y los rótulos del eje X, cada
+ * una con su nombre entero encima, alineado con el área (en el margen izquierdo no cabe).
  */
 export function FranjasActuador({
   geo,
@@ -253,12 +300,12 @@ export function FranjasActuador({
   return (
     <>
       {franjas.map((f, i) => {
-        const y0 = geo.y1 + SEP_FRANJA + i * (FRANJA + SEP_FRANJA);
+        const y0 = geo.y1 + SEP_FRANJA + ROTULO_FRANJA + i * ALTO_FRANJA;
         return (
           <g key={f.clave} className="franja-actividad" data-franja-actividad={f.clave}>
             <title>{f.texto}</title>
-            <text className="eje" x={geo.m.izq - 6} y={y0 + FRANJA - 4} textAnchor="end">
-              {f.corto}
+            <text className="eje rotulo-franja" x={geo.x0} y={y0 - 3}>
+              {f.nombre}
             </text>
             <rect className="fondo-franja" x={geo.x0} y={y0} width={geo.anchoArea} height={FRANJA} />
             {f.tramos.map((tr) => {

@@ -219,3 +219,32 @@ describe("todas las gráficas usan el marco común", () => {
     expect(salida).toContain('id="resumen-hr"');
   });
 });
+
+describe("cursor compartido entre gráficas apiladas", () => {
+  it("lleva el instante de una gráfica a las demás del grupo, cada una en su eje", async () => {
+    const { instanteDeX, leerCursor, publicarCursor, suscribirCursor, xDeInstante } = await import("@/app/componentes/cursor-compartido");
+    const eje = { x0: 52, x1: 708, desde_s: 1_000, hasta_s: 1_000 + 86_400 };
+    expect(instanteDeX(380, eje)).toBe(1_000 + 43_200);
+    expect(xDeInstante(1_000 + 43_200, eje)).toBe(380);
+    // Fuera del eje (otra gráfica con otro tramo), no se marca.
+    expect(xDeInstante(500, eje)).toBeNull();
+
+    let avisos = 0;
+    const dejar = suscribirCursor("prueba", () => (avisos += 1));
+    publicarCursor("prueba", { origen: "a", t: 5 });
+    expect(leerCursor("prueba")).toEqual({ origen: "a", t: 5 });
+    // El mismo instante otra vez no avisa; otro grupo, tampoco.
+    publicarCursor("prueba", { origen: "a", t: 5 });
+    publicarCursor("otro", { origen: "c", t: 9 });
+    expect(avisos).toBe(1);
+    // Solo quien lo puso lo quita: «b» soltando su lectura no borra la de «a».
+    publicarCursor("prueba", null, "b");
+    expect(leerCursor("prueba")).toEqual({ origen: "a", t: 5 });
+    publicarCursor("prueba", null, "a");
+    expect(leerCursor("prueba")).toBeNull();
+    expect(avisos).toBe(2);
+    dejar();
+    publicarCursor("prueba", { origen: "a", t: 6 });
+    expect(avisos).toBe(2);
+  });
+});

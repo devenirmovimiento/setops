@@ -98,6 +98,11 @@
   vector-effect: non-scaling-stroke;
 }
 
+/* El instante que se lee en otra gráfica del grupo (cursor compartido): la misma línea, a rayas. */
+.lectura-compartida .linea-lectura {
+  stroke-dasharray: 3 3;
+}
+
 .anillo-lectura {
   fill: none;
   stroke: var(--texto);
@@ -222,6 +227,14 @@
 .grafica .banda {
   fill: var(--consigna-fondo);
   opacity: 0.8;
+}
+
+/* Banda mín–máx de una serie (`BandaExtremos`): su color, tan tenue que dos cajas superpuestas
+   se siguen viendo y la consigna, detrás, también. */
+.grafica .banda-extremos {
+  fill: var(--serie);
+  fill-opacity: 0.16;
+  stroke: none;
 }
 
 .grafica .objetivo {
