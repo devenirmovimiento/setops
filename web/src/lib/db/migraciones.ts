@@ -1183,6 +1183,24 @@ export const MIGRACIONES: Migracion[] = [
        WHERE tipo = 'defecto' AND NOT EXISTS (SELECT 1 FROM vistas_ocultos o WHERE o.vista_id = vistas.id);
     `,
   },
+  {
+    id: 45,
+    nombre: "alertas vistas y pospuestas",
+    sql: `
+      -- Centro de alertas (src/lib/centro-alertas.ts): lo que la persona hace con una alerta
+      -- activa. \`estado\` sigue diciendo solo si la condición se cumple (activa o resuelta);
+      -- vista y pospuesta salen de estas columnas, en segundos Unix.
+      -- Cuándo se marcó como vista (NULL: nueva).
+      ALTER TABLE alertas ADD COLUMN vista_en INTEGER;
+      -- Pospuesta hasta ese instante y cuándo se pospuso: mientras no llegue, no cuenta en la
+      -- insignia ni en «Qué toca ahora». Al vencer vuelve sola, sin tocar la fila.
+      ALTER TABLE alertas ADD COLUMN pospuesta_hasta INTEGER;
+      ALTER TABLE alertas ADD COLUMN pospuesta_en INTEGER;
+      -- 1: mientras esté pospuesta tampoco se repite por los canales de aviso. Una grave solo
+      -- se silencia si la persona lo pide al posponerla.
+      ALTER TABLE alertas ADD COLUMN silenciada INTEGER NOT NULL DEFAULT 0 CHECK (silenciada IN (0, 1));
+    `,
+  },
 ];
 
 /**

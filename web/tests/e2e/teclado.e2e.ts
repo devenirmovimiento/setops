@@ -303,6 +303,7 @@ describe.skipIf(!navegador)("teclado y accesibilidad en el navegador", () => {
         "/tareas",
         "/calendario",
         "/actividad",
+        "/actividad/alertas",
         "/sistema",
         "/referencia/ayuda",
       ]) {

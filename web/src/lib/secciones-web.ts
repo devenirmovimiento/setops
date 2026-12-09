@@ -44,6 +44,15 @@ export const SUBSECCIONES_CULTIVOS = [
   { id: "etiquetas", titulo: "Etiquetas", href: "/cultivos/etiquetas" },
 ] as const satisfies readonly Subseccion[];
 
+/**
+ * Actividad: la línea de tiempo de lo que ha pasado y el centro de alertas (lo que pasa ahora
+ * y lo que la persona hace con ello, src/lib/centro-alertas.ts).
+ */
+export const SUBSECCIONES_ACTIVIDAD = [
+  { id: "actividad", titulo: "Lo que ha pasado", href: "/actividad" },
+  { id: "alertas", titulo: "Alertas", href: "/actividad/alertas" },
+] as const satisfies readonly Subseccion[];
+
 export type SubseccionCultivos = (typeof SUBSECCIONES_CULTIVOS)[number]["id"];
 
 /**

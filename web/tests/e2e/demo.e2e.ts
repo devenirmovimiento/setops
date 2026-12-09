@@ -144,6 +144,7 @@ describe("modo demo", () => {
     const paginas = [
       "/inicio",
       "/actividad",
+      "/actividad/alertas",
       "/tareas",
       "/calendario",
       "/cultivos",

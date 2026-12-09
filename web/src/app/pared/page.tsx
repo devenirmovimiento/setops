@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { alertasActivas } from "@/lib/alertas";
+import { alertasPendientes } from "@/lib/alertas";
 import { depositoSinAgua, fueraDeServicio, type Consignas, type EstadoEstacion } from "@/lib/api-estacion/tipos";
 import { cultivosEnCurso, diasTranscurridos, type CultivoConTotales } from "@/lib/cultivos";
 import { listarEstaciones, type Estacion } from "@/lib/estaciones";
@@ -216,7 +216,7 @@ export default async function Pared({
   const { tema, cajas: pedidas } = leerParametrosPared(await searchParams);
   const zona = zonaHoraria();
   const r = recolector();
-  const alertas = alertasActivas();
+  const alertas = alertasPendientes();
   const estaciones = elegirCajas(listarEstaciones(), pedidas);
   const instantaneas = await Promise.all(estaciones.map(async (estacion) => ({ estacion, ...(await r.instantanea(estacion)) })));
   const ahora = horaDeLosDatos(instantaneas);

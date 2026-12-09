@@ -113,6 +113,12 @@ una; se borra con su vista). La 44 añade a `vistas` la columna `explicaciones` 
 `plegadas`, ver «Vistas») y pliega «Por defecto» solo si no ocultaba nada: una vista que alguien
 ya había editado se queda como estaba.
 
+La 45 añade a `alertas` lo que la persona hace con una alerta en el **centro de alertas**
+(`src/lib/centro-alertas.ts`, ver «Alertas y notificaciones»): `vista_en`, `pospuesta_hasta`,
+`pospuesta_en` y `silenciada`. La columna `estado` sigue diciendo solo si la condición se cumple
+(`activa` o `resuelta`); las alertas no tienen papelera porque nadie las borra: se resuelven
+solas y quedan como historial.
+
 **Papelera** (`src/lib/papelera.ts`, `/sistema/papelera`, una pestaña de «Sistema»). Lo que
 se puede recuperar no se borra al momento ni pregunta antes: las **tareas**, las
 **anotaciones del diario** (con sus fotos) y los **cambios de fase que se cancelan** desde
@@ -889,8 +895,8 @@ página»): lo que se ensancha son las rejillas (los bloques del panel, las grá
 secciones de un grupo), no las líneas de texto, que no pasan del ancho de lectura. Sin
 sesión en una web con contraseña (`/entrar`) no hay barra.
 
-La barra lleva la marca y el contador de alertas activas (enlaza a `/estaciones`, donde
-cada alerta sale en la tarjeta de su estación), el desplegable de la **vista** con
+La barra lleva la marca y el contador de alertas activas sin posponer (enlaza al centro de
+alertas, `/actividad/alertas`), el desplegable de la **vista** con
 «Gestionar vistas» (ver «Vistas»), las entradas por grupos y, al pie, el
 conmutador de tema, **Salir** si la web tiene contraseña y el lema. La entrada de la página
 actual va marcada (`aria-current="page"`); qué ruta es de qué entrada lo decide
@@ -900,7 +906,7 @@ configuración son subsecciones de su página («Secciones y subsecciones», aba
 
 | Grupo | Entradas | Qué hay |
 |---|---|---|
-| **Día a día** | Panel (`/`), Actividad (`/actividad`), Tareas (`/tareas`) y Calendario (`/calendario`) | Lo que se mira a diario: los cultivos en marcha, lo que ha pasado en todas las cajas y cultivos, lo que hay que hacer y cuándo |
+| **Día a día** | Panel (`/`), Actividad (`/actividad`, con su pestaña Alertas en `/actividad/alertas`), Tareas (`/tareas`) y Calendario (`/calendario`) | Lo que se mira a diario: los cultivos en marcha, lo que ha pasado en todas las cajas y cultivos, lo que hay que hacer y cuándo |
 | **Cultivos** | Cultivos (`/cultivos/*`, y también `/flujo` y `/recetas`; `/especies` redirige a `/recetas`), cada cultivo en curso si son menos de cinco (`/cultivos/<id>`) y Rendimiento (`/rendimiento`) | Todo lo del cultivo; Cultivos tiene sus subsecciones En curso, Todos (`/cultivos/todos`, con la comparación), Diario (`/cultivos/diario`), Flujo de fases (`/flujo`), Especies y recetas (`/recetas`) y Etiquetas |
 | **Estaciones** | Todas (`/estaciones`, solo sin estaciones o con cinco o más), una por estación (`/estaciones/<id>`, todas sus subsecciones, sus `/eventos`, `/quitar` y `/etiqueta`; `/placas/<id>` redirige a su «Placa y composición»), Gráficas (`/graficas`) y Reglas (`/reglas`, `/reglas/nueva` y `/reglas/<id>`) | Cómo está cada caja, su histórico, su diagnóstico, su mantenimiento, su configuración, su placa y su registro; el explorador de gráficas y las reglas («cuando pase esto, haz esto») |
 
@@ -913,7 +919,7 @@ rutas, que se enlazan desde muchos sitios (y los atajos, como «G R», siguen ye
 su estación. Después, Recetas y Especies se juntaron en una sola pestaña, «Especies y recetas»
 (`/recetas`; `/especies` redirige a ella con su ancla). «Todas» (`/estaciones`) solo sale en la barra sin ninguna estación (para dar
 de alta la primera) o con `ESTACIONES_SIN_TODAS` (5) o más; con menos, cada caja ya tiene
-su entrada y la página sigue existiendo (la enlazan el contador de alertas y otras).
+su entrada y la página sigue existiendo (la enlazan las migas y otras páginas).
 | **Gestión** | Inventario (`/inventario` y `/inventario/<id>`), Informes (`/informes`), Sistema (`/sistema`, `/sistema/vistas`, `/sistema/integraciones`, `/sistema/version`, `/sistema/papelera`) y Referencia (`/referencia/ayuda`, `/referencia/novedades`, `/referencia/cableado`, `/referencia/componentes`) | Los insumos y la lista de la compra, los informes semanales, los ajustes de la web (altas, canales de alerta, copias, versión) y lo que se consulta (ayuda, novedades, montaje y el catálogo) |
 
 **Orden propio.** Cada dispositivo puede reordenar la barra **arrastrando** las entradas
@@ -939,7 +945,7 @@ ninguna.
 | Asistente para empezar un cultivo (`/cultivos/nuevo`) | «Empezar un cultivo» en Cultivos, en Etiquetas y en las acciones rápidas, y los enlaces al alta de otras páginas | Cultivos |
 | Informe de cierre (`/cultivos/<id>/informe`) y etiqueta de un cultivo (`/cultivos/<id>/etiqueta`) | La página del cultivo (el informe, también la comparación y Rendimiento) | Cultivos (o el cultivo, si tiene entrada) |
 | Todos (`/cultivos/todos`, con la comparación), Diario de todos (`/cultivos/diario`), Flujo de fases (`/flujo`), Especies y recetas (`/recetas`) y Etiquetas (`/cultivos/etiquetas`) | Las pestañas de Cultivos (y los atajos, la búsqueda y los enlaces de otras páginas) | Cultivos |
-| Estaciones (`/estaciones`), con menos de cinco | El contador de alertas, las migas y los enlaces de otras páginas | Ninguna (con «Todas» en la barra, «Todas») |
+| Estaciones (`/estaciones`), con menos de cinco | Las migas y los enlaces de otras páginas | Ninguna (con «Todas» en la barra, «Todas») |
 | Etiqueta de una caja (`/estaciones/<id>/etiqueta`) | La subsección «Mantenimiento» de la estación | La estación |
 | Vistas, integraciones, versión y papelera (`/sistema/…`) | Las pestañas de Sistema (la versión, también el aviso de versión nueva) | Sistema |
 | Ayuda, novedades, cableado y componentes (`/referencia/…`) | Las pestañas de Referencia (la ayuda, también cada «?» y la tecla `G` `Y`; las novedades, el aviso tras actualizar) | Referencia |
@@ -1038,7 +1044,7 @@ formulario de traslado de su página, llevándose las consignas si va a mandar a
 pantalla táctil se usa «Trasladar».
 
 Debajo, **«Qué toca ahora»**: una sola cola con las tareas vencidas y las de hoy y lo que pasa
-ahora en las cajas (alertas activas, caja que no responde, depósito sin agua, avisos del
+ahora en las cajas (alertas activas sin posponer, caja que no responde, depósito sin agua, avisos del
 recolector, pausa y fuera de servicio), priorizada: lo grave, las tareas vencidas, los avisos y
 mantenimientos, las tareas de hoy y lo que solo informa. Cada cosa sale **una vez**: la caja
 caída es un solo elemento aunque estén su alerta y su aviso de desconexión, el depósito vacío
@@ -3069,7 +3075,7 @@ nombre de su tipo, qué pasó, dónde (cultivo y caja, enlazados) y la hora.
   últimas 24 h) y deja de enseñarlo al abrir la página. La página separa «Nuevo desde tu
   última visita» del resto, con el mismo corte mientras dure la visita (refrescos y vueltas
   antes de 30 min). No es el contador de alertas activas de la cabecera, que sigue contando
-  solo las que están activas.
+  solo las que están activas y sin posponer (ver «Centro de alertas» en «Alertas y notificaciones»).
 - **Arriba**, el resumen de las últimas 24 h: cuántas alertas y desconexiones, qué fases han
   cambiado y qué se ha cosechado. En el **panel de inicio**, el bloque «Lo último» enseña las
   cinco entradas importantes más recientes que no se hayan marcado como vistas (sin las alertas que
@@ -3139,9 +3145,44 @@ tablet o un monitor junto a las cajas y leerla de lejos sin tocar nada. Se entra
 Un **aviso** dice cómo está la estación ahora mismo; una **alerta** salta cuando algo lleva
 mal más que su espera, para no avisar por un parpadeo. Las evalúa el motor de
 `src/lib/alertas.ts` en cada vuelta del recolector (cada 10 s) y las guarda en la tabla
-`alertas` del SQLite con su estado, **activa** o **resuelta**. Las activas salen en la
-tarjeta de la estación en la portada y arriba en su panel; el panel lista además las
-últimas resueltas. Se borran con la estación.
+`alertas` del SQLite con su estado, **activa** o **resuelta**. Las activas salen en el
+centro de alertas, en la tarjeta de la estación y arriba en su panel; el panel lista además
+las últimas resueltas. Se borran con la estación.
+
+**Centro de alertas** (`/actividad/alertas`, la pestaña «Alertas» de Actividad;
+`src/lib/centro-alertas.ts`). Todas las alertas de todas las cajas en un sitio; la insignia de
+la barra lleva a él. Cada alerta tiene uno de cuatro estados:
+
+| Estado | Qué es | Cuenta en la insignia y en «Qué toca ahora» |
+|---|---|---|
+| **Nueva** (`activa`) | La condición se cumple y nadie la ha marcado | Sí |
+| **Vista** | Alguien pulsó «Marcar vista» (o «Marcar todas vistas»). Solo dice que ya se sabe: verla no la arregla | Sí |
+| **Pospuesta** | Se pospuso y aún no ha llegado su hora (`pospuesta_hasta`) | No, hasta esa hora |
+| **Resuelta** | La condición ha desaparecido. Lo decide el motor, nunca un botón | No |
+
+- **Posponer**: 1 hora, hasta mañana o hasta un día (las dos últimas vuelven a las 8:00 de
+  `SETOPS_TZ`; como mucho 90 días). Mientras dura, la alerta no cuenta en la insignia de la
+  barra ni en «Qué toca ahora», ni sale en la tarjeta de su caja, en su panel, en la pared ni
+  en «Cómo va» del cultivo. Al llegar la hora **vuelve sola** como nueva: «pospuesta» es solo
+  una fecha en el futuro, no hay nada que ejecutar. Si lo que la causaba desaparece antes,
+  **pasa a resuelta** como cualquier otra. «Reanudar» la devuelve antes de tiempo.
+- **Posponer y los canales de aviso.** Posponer en la web calla el recordatorio de cada 6 h de
+  una alerta de gravedad «aviso» mientras dure el plazo (al vencer, el recordatorio que
+  tocaba sale entonces). Una alerta **grave se sigue recordando por el canal** aunque se
+  posponga, salvo que se marque «Silenciar también los recordatorios por el canal de aviso»
+  al posponerla (la casilla solo sale en las graves y con algún canal configurado). El aviso
+  de que se ha resuelto sale siempre.
+- **Mantenimiento.** Los avisos de mantenimiento («toca limpiar la caja») son alertas de la
+  regla `mantenimiento` y salen aquí con **Apuntarlo** (lo apunta como hecho hoy, lo que
+  resuelve la alerta y da por hecha su tarea) y **Crear tarea** (una por aviso; si ya la
+  tiene, enlaza a Tareas). La nota y el repuesto del inventario siguen en «Mantenimiento» de
+  la estación.
+- **Resueltas**: el historial de las últimas 200 de todas las cajas en una tabla que se
+  busca, se filtra por gravedad y se ordena, con lo que **duró** cada una (desde que empezó
+  la condición hasta que desapareció).
+- Las acciones son formularios (funcionan sin JavaScript), piden sesión y en la demo no
+  escriben. La API de lectura y las métricas siguen contando las pospuestas como activas y
+  dicen hasta cuándo lo están en `pospuesta_hasta` (`docs/api-web.md`).
 
 | Regla | Salta cuando… | Se resuelve cuando… | Variable (por defecto) |
 |---|---|---|---|

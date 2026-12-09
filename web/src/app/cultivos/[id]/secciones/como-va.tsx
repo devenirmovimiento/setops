@@ -6,7 +6,7 @@ import Link from "@/app/componentes/enlace";
 import { AyudaTermino } from "@/app/componentes/ayuda-termino";
 import { CicloDiaNoche } from "@/app/componentes/ciclo-dia-noche";
 import { CabeceraTarjeta, Tarjeta } from "@/app/componentes/tarjeta";
-import { alertasActivas } from "@/lib/alertas";
+import { alertasPendientes } from "@/lib/alertas";
 import { TIPOS_ANOTACION, gramos } from "@/lib/cultivos";
 import { buscarEstacion } from "@/lib/estaciones";
 import { estadisticasCultivo } from "@/lib/estadisticas";
@@ -30,7 +30,7 @@ export function SeccionComoVa({ ctx, vivoCaja }: { ctx: ContextoCultivo; vivoCaj
   const { cultivo, enCurso, ahora_s, zona, linea, fechaHora, anotaciones, cicloCaja, companeros } = ctx;
   const caja = vivoCaja !== null;
   const historicoCaja = caja && vivoCaja?.conexion === "conectada" && vivoCaja.vivo.estado ? historicoEnCache(cultivo.estacion_id, "24h") : null;
-  const alertasCaja = caja ? alertasActivas(cultivo.estacion_id).filter((a) => a.regla !== "mantenimiento") : [];
+  const alertasCaja = caja ? alertasPendientes(cultivo.estacion_id).filter((a) => a.regla !== "mantenimiento") : [];
   const ultimoDia = enCurso ? estadisticasCultivo(cultivo, Math.max(cultivo.inicio, ahora_s - 86_400), ahora_s) : null;
   const progreso = linea?.actual ? progresoFase(linea.actual.dia, linea.actual.de) : null;
   // La tendencia del micelio de su caja en los últimos días.
