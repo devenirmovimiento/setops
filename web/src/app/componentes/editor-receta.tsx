@@ -209,7 +209,7 @@ export function EditorReceta({
       ) : null}
 
       <div
-        className="flujo-grafo editor-grafo"
+        className="flujo-grafo"
         data-vueltas={aristas.some((a) => a.tipo === "vuelta") ? "si" : undefined}
         data-saltos={aristas.some((a) => a.tipo === "salto") ? "si" : undefined}
         data-arcos-vertical={aristas.some((a) => a.tipoVertical !== "avance") ? "si" : undefined}
@@ -418,10 +418,9 @@ export function EditorReceta({
                               <option value="incidencia">Una incidencia</option>
                             </select>
                           </Campo>
-                          <Campo etiqueta="Con la palabra o la etiqueta">
+                          <Campo etiqueta="Con la palabra o la etiqueta" ayuda="En el texto de la anotación o como etiqueta del diario.">
                             <input
                               id={campo(`t-${k}-marca`)}
-                              title="Vale que la diga el texto de la anotación o que la lleve como etiqueta del diario."
                               value={t.hito?.marca ?? ""}
                               maxLength={40}
                               autoComplete="off"

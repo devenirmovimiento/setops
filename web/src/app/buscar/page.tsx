@@ -42,7 +42,7 @@ export default async function Buscar({
           </p>
         }
       />
-      <form className="fila buscar-formulario" action="/buscar" method="get" role="search">
+      <form className="fila" action="/buscar" method="get" role="search">
         <label htmlFor="buscar-q" className="solo-lector">
           Qué buscar
         </label>
@@ -60,7 +60,7 @@ export default async function Buscar({
         </EstadoVacio>
       ) : null}
       {grupos.map((g) => (
-        <Bloque key={g.tipo} clave={claveBloque("grupo", g.tipo)} titulo={g.titulo} className="buscar-grupo" data-grupo={g.tipo}>
+        <Bloque key={g.tipo} clave={claveBloque("grupo", g.tipo)} titulo={g.titulo} data-grupo={g.tipo}>
           <ul className="buscar-resultados lista-limpia pila">
             {g.resultados.map((r) => (
               <li key={r.id} data-resultado={r.id}>

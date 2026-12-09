@@ -167,7 +167,7 @@ function Comparacion({
   comparados: CultivoComparado[] | null;
 }) {
   return (
-    <Seccion id={ANCLA_COMPARACION} className="comparacion-cultivos" titulo="Comparar" ayuda={<p className="ayuda-seccion" data-ayuda-seccion>
+    <Seccion id={ANCLA_COMPARACION} titulo="Comparar" ayuda={<p className="ayuda-seccion" data-ayuda-seccion>
         De dos a cuatro cultivos lado a lado: lo cosechado, cuánto duraron y el clima que tuvieron. Las gráficas ponen a
         todos en el mismo punto de partida: el eje horizontal son los días desde el inicio de cada cultivo.
       </p>}>

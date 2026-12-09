@@ -203,7 +203,7 @@ export function FormularioCorreccion({
         )}
       </fieldset>
 
-      <div className="fila acciones-consignas">
+      <div className="fila">
         <Boton type="submit" disabled={enviando}>
           {enviando ? "Aplicando…" : "Aplicar la corrección"}
         </Boton>

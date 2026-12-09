@@ -9,6 +9,13 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+- (web) **Foco y alto contraste.** El anillo de foco se distingue sobre cualquier botón: sobre
+  el principal y el de borrar lleva además una línea interior del color de su texto. Con los
+  colores forzados del sistema (el alto contraste de Windows), las gráficas, el botón
+  principal, el selector de periodo y las pestañas siguen leyéndose. Lo que solo se decía al
+  pasar el ratón (el motivo de una salida, la nota de una fase, el detalle de una barra del
+  calendario, el tipo de una marca) llega también al teclado y al lector de pantalla. La
+  impresión del informe de cierre ya no parte la línea de vida entre dos páginas.
 - (web) **Portada de la demo nueva.** Titular grande, la primera caja en vivo con sus tres
   medidas y su humedad de las últimas 24 h, capturas reales de la web en el tema de quien mira
   (se regeneran con `npm run capturas-portada`), cuatro mensajes con las ilustraciones en vez

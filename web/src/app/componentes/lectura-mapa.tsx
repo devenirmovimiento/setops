@@ -47,7 +47,7 @@ export function LecturaMapa({ ayuda, children }: { ayuda: string; children: Reac
   };
 
   return (
-    <div className="lectura-mapa" onMouseOver={leer} onClick={leer} onFocus={leer} onKeyDown={mover}>
+    <div onMouseOver={leer} onClick={leer} onFocus={leer} onKeyDown={mover}>
       {children}
       {/* El lector de pantalla ya lee la celda enfocada: esto es para quien la mira. */}
       <p className="meta lectura-celda" aria-hidden="true">

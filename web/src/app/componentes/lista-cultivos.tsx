@@ -10,7 +10,7 @@ import { ProgresoFase } from "./foco-cultivo";
 /** Insignia «en curso» o «cerrado» de un cultivo. */
 export function InsigniaCultivo({ enCurso }: { enCurso: boolean }) {
   return (
-    <Chip tono={enCurso ? "exito" : "neutro"} className="estado-cultivo" data-estado-cultivo={enCurso ? "en-curso" : "cerrado"}>
+    <Chip tono={enCurso ? "exito" : "neutro"} data-estado-cultivo={enCurso ? "en-curso" : "cerrado"}>
       {enCurso ? "en curso" : "cerrado"}
     </Chip>
   );

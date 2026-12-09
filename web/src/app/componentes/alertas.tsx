@@ -75,7 +75,7 @@ export function columnasAlertasResueltas(zona: string): ColumnaTabla<Alerta>[] {
       orden: (a) => (a.gravedad === "grave" ? 1 : 0),
       filtro: { valor: (a) => a.gravedad, opciones: GRAVEDADES_ALERTA, todos: "Todas" },
       celda: (a) => (
-        <Chip tono={a.gravedad === "grave" ? "peligro" : "aviso"} className="gravedad">
+        <Chip tono={a.gravedad === "grave" ? "peligro" : "aviso"}>
           {a.gravedad}
         </Chip>
       ),

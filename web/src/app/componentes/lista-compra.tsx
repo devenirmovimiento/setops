@@ -154,7 +154,7 @@ export function ListaCompra({ articulos, conTareas = true }: { articulos: Articu
   const texto = textoCompra(articulos, enCarro);
 
   return (
-    <div className="lista-compra pila hueco-4" data-en-carro={enCarro.size}>
+    <div className="pila hueco-4" data-en-carro={enCarro.size}>
       <p className="meta progreso-compra" aria-live="polite">
         {enCarro.size === 0
           ? "Marca lo que vas metiendo en el carro; al volver, «Comprado» lo apunta en el inventario."

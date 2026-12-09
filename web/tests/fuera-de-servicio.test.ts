@@ -821,13 +821,13 @@ describe("lo que se ve", () => {
           zona: "Europe/Madrid",
         }),
       );
-    expect(tarjeta("conectada")).not.toContain("insignia-servicio");
+    expect(tarjeta("conectada")).not.toContain("data-insignia-servicio");
     e.cambiarServicio(true);
     const html = tarjeta("conectada");
     expect(html).toMatch(/<span[^>]*data-tono="aviso"[^>]*data-servicio="fuera">Fuera de servicio<\/span>/);
     expect(html).toContain('href="/estaciones/7#servicio"');
     // Sin conexión se sigue diciendo: fuera de servicio no cambia sola.
-    expect(tarjeta("desconectada")).toContain("insignia-servicio");
+    expect(tarjeta("desconectada")).toContain("data-insignia-servicio");
   });
 
   it("el resumen de la portada cuenta las que están fuera de servicio, si hay alguna", () => {

@@ -24,7 +24,7 @@ export function SeccionActividad({ datos, zona }: { datos: DatosActividadExplora
     );
   }
   return (
-    <Seccion id="graficas" className="explorador actividad" data-tipo="actividad" data-desde={visible.desde_s} data-hasta={visible.hasta_s} titulo={<>{cultivo ? `«${cultivo.nombre}»: ` : ""}actividad del {fechaHora(visible.desde_s, zona)} al {fechaHora(visible.hasta_s, zona)}</>} acciones={<SelectorSegmentado
+    <Seccion id="graficas" className="actividad" data-tipo="actividad" data-desde={visible.desde_s} data-hasta={visible.hasta_s} titulo={<>{cultivo ? `«${cultivo.nombre}»: ` : ""}actividad del {fechaHora(visible.desde_s, zona)} al {fechaHora(visible.hasta_s, zona)}</>} acciones={<SelectorSegmentado
           etiqueta="Otras vistas de este periodo"
           desplazar={false}
           opciones={[
@@ -52,7 +52,7 @@ export function SeccionActividad({ datos, zona }: { datos: DatosActividadExplora
         </p>
       ) : null}
       {datos.cajas.map((c) => (
-        <div key={c.id} className="actividad-caja" data-actividad-caja={c.id}>
+        <div key={c.id} data-actividad-caja={c.id}>
           <h3>
             <Link href={`/estaciones/${c.id}/historico#actividad`}>{c.nombre}</Link>
           </h3>

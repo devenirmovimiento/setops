@@ -11,7 +11,7 @@ export const metadata: Metadata = { title: "Página no encontrada" };
 export default function NoEncontrado() {
   return (
     <>
-      <p className="migas">
+      <p className="volver-portada">
         <Link href="/">← Portada</Link>
       </p>
       <section className="panel pagina-error" data-ancho-pagina="lectura" data-pagina-error="404">

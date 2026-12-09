@@ -71,7 +71,7 @@ export function ArbolGenealogia({
     <div className="genealogia" data-genealogia>
       <ol className="ascendencia lista-limpia" aria-label="Ascendencia, del origen a este cultivo">
         {lote ? (
-          <li className="lote-origen" data-lote>
+          <li data-lote>
             <span className="relacion-linaje">Lote externo:</span> {textoLote(lote)}
             {lote.fecha !== null ? <span className="meta"> · {fecha.format(new Date(lote.fecha * 1000))}</span> : null}
           </li>

@@ -252,7 +252,6 @@ export default async function Recetas({ searchParams }: { searchParams?: Promise
         <p className="meta">{r.propia ? "Propia" : "Predefinida"}{r.descripcion ? ` · ${r.descripcion}` : ""}</p>
         {/* Las fases en una línea; el dibujo, sus salidas y sus tareas, al desplegarla. */}
         <Plegable
-          className="fases-de-receta"
           forma="titulo"
           abierto={pedida(r)}
           data-fases-de={r.nombre}
@@ -349,7 +348,7 @@ export default async function Recetas({ searchParams }: { searchParams?: Promise
           >
             <Seccion id={e.clave} titulo={e.nombre} data-especie={e.nombre}>
               <FichaEspecie especie={e} />
-              <ul className="cultivos lista-limpia rejilla rejilla-ancha recetas" aria-label={`Recetas de ${e.nombre}`}>
+              <ul className="lista-limpia rejilla rejilla-ancha recetas" aria-label={`Recetas de ${e.nombre}`}>
                 {recetas.map((r) => tarjeta(r, e))}
               </ul>
             </Seccion>
@@ -357,7 +356,7 @@ export default async function Recetas({ searchParams }: { searchParams?: Promise
         );
       })}
 
-      <Seccion id="propias" titulo="Recetas sin especie" className="recetas-sin-especie">
+      <Seccion id="propias" titulo="Recetas sin especie">
         {propias.length === 0 ? (
           <EstadoVacio
             para="Una receta propia guarda tus fases, con sus consignas y su duración, para usarla al empezar un cultivo."
@@ -372,7 +371,7 @@ export default async function Recetas({ searchParams }: { searchParams?: Promise
         ) : sinEspecie.length === 0 ? (
           <p className="meta">Todas tus recetas usan el perfil de una especie: están con ella, más arriba.</p>
         ) : (
-          <ul className="cultivos lista-limpia rejilla rejilla-ancha recetas">{sinEspecie.map((r) => tarjeta(r, null))}</ul>
+          <ul className="lista-limpia rejilla rejilla-ancha recetas">{sinEspecie.map((r) => tarjeta(r, null))}</ul>
         )}
         <p className="ayuda-seccion" data-ayuda-seccion>
           Editar o borrar una receta no cambia los cultivos que ya se empezaron con ella: sus cambios de fase están en

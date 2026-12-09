@@ -24,7 +24,7 @@ export function SeccionPatrones({ datos, zona }: { datos: DatosPatrones; zona: s
   const calor = estado.tipo === "calor";
   const acercado = estado.zoom !== null;
   return (
-    <Seccion id="graficas" className="explorador patrones" data-tipo={estado.tipo} data-desde={visible.desde_s} data-hasta={visible.hasta_s} titulo={<>{cultivo ? `«${cultivo.nombre}»: ` : ""}del {fechaHora(visible.desde_s, zona)} al {fechaHora(visible.hasta_s, zona)}</>} acciones={<>
+    <Seccion id="graficas" data-tipo={estado.tipo} data-desde={visible.desde_s} data-hasta={visible.hasta_s} titulo={<>{cultivo ? `«${cultivo.nombre}»: ` : ""}del {fechaHora(visible.desde_s, zona)} al {fechaHora(visible.hasta_s, zona)}</>} acciones={<>
           {calor ? (
             <SelectorSegmentado
               etiqueta="Color de las celdas"

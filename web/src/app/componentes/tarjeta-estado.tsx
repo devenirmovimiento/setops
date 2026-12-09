@@ -217,7 +217,7 @@ export function PieDiagnostico({ estado }: { estado: EstadoEstacion }) {
         En marcha desde hace {duracion(estado.uptime_s)}
         {estado.wifi_rssi_dbm !== null ? ` · WiFi ${estado.wifi_rssi_dbm} dBm` : ""}
       </p>
-      {reinicio ? <p className="meta reinicio">{reinicio}</p> : null}
+      {reinicio ? <p className="meta">{reinicio}</p> : null}
     </>
   );
 }

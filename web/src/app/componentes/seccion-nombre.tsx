@@ -50,7 +50,7 @@ export function SeccionNombre({
         nombreRed={estacion.nombre_red}
         maximo={LONGITUD_NOMBRE_WEB}
       />
-      <h3>Nombre en la red</h3>
+      <h3 className="titulo-nombre-red">Nombre en la red</h3>
       <p className="ayuda-seccion" data-ayuda-seccion>
         La placa se anuncia como <code>{`setops-${estacion.nombre_red}.local`}</code>.
       </p>

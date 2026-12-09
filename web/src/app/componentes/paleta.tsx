@@ -232,7 +232,7 @@ export function DialogoPaleta({ alCerrar, inicial }: { alCerrar: () => void; ini
                     if (esta !== indice) setActiva(esta);
                   }}
                 >
-                  <span className="paleta-opcion-titulo">
+                  <span>
                     <Resaltado texto={r.titulo} terminos={terminos} />
                   </span>
                   {r.detalle ? (
@@ -247,7 +247,7 @@ export function DialogoPaleta({ alCerrar, inicial }: { alCerrar: () => void; ini
         ))}
       </div>
       <div className="paleta-pie">
-        <p id={idEstado} role="status" className="paleta-estado" data-paleta-estado>
+        <p id={idEstado} role="status" data-paleta-estado>
           {mensaje}
         </p>
         <p className="paleta-ayuda">

@@ -138,6 +138,20 @@ body.con-barra .cabecera-seccion.no-pegada {
   border-bottom-color: var(--acento);
 }
 
+/* Colores forzados: el sistema pintaría el borde transparente de todas y el subrayado no
+   diría cuál es la actual. Con colores del sistema (variables.css): solo la actual, subrayada
+   con el de la selección. */
+@media (forced-colors: active) {
+  .pestanas a {
+    forced-color-adjust: none;
+    --texto: var(--sistema-texto);
+    --texto-secundario: var(--sistema-texto);
+    --borde-control: var(--sistema-texto);
+    --acento: var(--sistema-seleccion);
+    --foco: var(--sistema-seleccion);
+  }
+}
+
 /* Al pasar de una pestaña a otra (TIPO_PESTANA, componentes/transiciones-vista.ts) la página que
    se va se apaga deprisa y la que llega aparece subiendo un poco: se ve que es otra
    subsección de la misma sección. Solo con transiciones de vista; si no, de golpe. */

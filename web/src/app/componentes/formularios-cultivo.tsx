@@ -253,9 +253,9 @@ function CamposOrigen({
   const [tipo, setTipo] = useState(valores.tipo);
   const id = (campo: string) => `${campo}-${sufijo}`;
   return (
-    <fieldset className="campos-origen" data-origen={tipo || "sin"}>
+    <fieldset data-origen={tipo || "sin"}>
       <legend>Origen</legend>
-      <div className="tipos-origen">
+      <div>
         {(
           [
             ["", "Sin indicar"],
@@ -657,7 +657,7 @@ export function FormularioAnotacion({
     </Campo>
   );
   return (
-    <form action={accion} className="formulario-cultivo pila hueco-4 formulario-anotacion" data-tipo-anotacion={tipo}>
+    <form action={accion} className="formulario-cultivo pila hueco-4" data-tipo-anotacion={tipo}>
       <input type="hidden" name="cultivo" value={cultivoId} />
       <fieldset className="tipos-anotacion">
         <legend>Qué anotas</legend>

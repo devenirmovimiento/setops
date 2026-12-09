@@ -41,7 +41,7 @@ export default async function EtiquetaCultivo({ params, searchParams }: Parametr
 
   return (
     <>
-      <section className="pantalla-etiquetas">
+      <section>
         <h1>Etiqueta de «{cultivo.nombre}»</h1>
         <Ayuda>
           Al escanear el QR con el móvil se abre este cultivo, con lo que se hace con el bloque delante: anotar, hacer

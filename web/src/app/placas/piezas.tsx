@@ -97,7 +97,6 @@ export function TarjetaPlaca({ datos, vista }: { datos: DatosPlaca; vista: Vista
   return (
     <Tarjeta
       como="li"
-      className="tarjeta-placa"
       data-placa={estacion.nombre}
       titulo={<Link href={rutaPlaca(estacion.id)}>{estacion.nombre}</Link>}
       junto={<EstadoConexion conexion={conexion} />}

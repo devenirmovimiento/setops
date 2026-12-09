@@ -96,13 +96,13 @@ export function TarjetaPortada(props: {
         </p>
       ) : null}
       {cultivo ? (
-        <p className="meta cultivo-portada" data-cultivo={cultivo.nombre}>
+        <p className="meta" data-cultivo={cultivo.nombre}>
           Cultivo en curso: <Link href={`/cultivos/${cultivo.id}`}>{cultivo.nombre}</Link> · día{" "}
           {diasTranscurridos(cultivo.inicio, ahora_s, zona)} · {resumenCosecha(cultivo)}
         </p>
       ) : null}
       {otrosCultivos.map((c) => (
-        <p className="meta cultivo-portada" data-cultivo={c.nombre} key={c.id}>
+        <p className="meta" data-cultivo={c.nombre} key={c.id}>
           Comparte la caja: <Link href={`/cultivos/${c.id}`}>{c.nombre}</Link> · día{" "}
           {diasTranscurridos(c.inicio, ahora_s, zona)} · {resumenCosecha(c)}
         </p>

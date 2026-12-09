@@ -149,9 +149,10 @@ export function TablaClima({
             {clima.fases.map(({ fase, estadisticas }) => (
               <tr key={fase.desde_s} data-fase={fase.nombre}>
                 {/* Solo el nombre corto; lo demás de su anotación (el perfil, por qué no cambió las
-                    consignas) está en el diario y, al pasar por encima, aquí. */}
+                    consignas) está en el diario, al pasar por encima y para el lector, aquí. */}
                 <th scope="row" title={fase.nota ?? undefined}>
                   {fase.nombre}
+                  {fase.nota ? <span className="solo-lector">{`. ${fase.nota}`}</span> : null}
                   <span className="desde">
                     desde el{" "}
                     <time dateTime={new Date(fase.desde_s * 1000).toISOString()}>

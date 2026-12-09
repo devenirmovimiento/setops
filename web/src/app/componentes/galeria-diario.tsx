@@ -277,7 +277,7 @@ export function VisorFotos({
       data-visor
       data-indice={indice}
     >
-      <div className="visor-barra fila fila-extremos">
+      <div className="fila fila-extremos">
         <p className="visor-posicion" aria-live="polite" data-posicion>
           Foto {indice + 1} de {total} · día {f.dia}
         </p>

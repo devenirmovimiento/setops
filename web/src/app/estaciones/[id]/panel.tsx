@@ -178,7 +178,6 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
   return (
     <>
       <CabeceraSeccion
-        className="cabecera-estacion"
         data-estacion={estacion.nombre}
         data-pagina={pagina}
         titulo={estacion.nombre}

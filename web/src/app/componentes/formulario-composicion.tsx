@@ -134,7 +134,7 @@ export function FormularioComposicion({
   const enlacePrueba = (id: string) => enlaceCon(rutaSeccion(estacionId, "prueba"), {}, `prueba-${id}`);
 
   return (
-    <form ref={formulario} action={accion} className="formulario-consignas formulario-composicion" data-composicion>
+    <form ref={formulario} action={accion} className="formulario-consignas" data-composicion>
       <input type="hidden" name="estacion_id" value={estacionId} />
       <fieldset>
         <legend>Qué conmuta cada salida</legend>
@@ -528,7 +528,7 @@ export function FormularioComposicion({
         </>
       ) : null}
 
-      <div className="fila acciones-consignas">
+      <div className="fila">
         <Boton type="submit" disabled={enviando || !modificado || errores.length > 0 || (cambiaPlaca && !confirmado)}>
           {enviando ? "Guardando…" : cambiaPlaca || !modificado ? "Guardar y reiniciar la estación" : "Guardar"}
         </Boton>

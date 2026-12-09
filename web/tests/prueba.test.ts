@@ -519,7 +519,7 @@ describe("panel: sección, acción y evento", () => {
     expect(fila("calentador")).toContain('<td data-titulo="Pin">GPIO 33</td><td data-titulo="Se activa a nivel">alto</td>');
     expect(fila("calentador")).toContain('data-nivel="bajo">bajo (0 V)</td>');
     // Su estado con `EstadoActuador` (forma y palabra) y cómo debe estar el LED del relé.
-    expect(fila("calentador")).toMatch(/<td data-titulo="Estado"><span[^>]*data-estado-salida="apagado"[\s\S]*?>○<\/span><span[^>]*data-estado-texto[^>]*>apagado<\/span><\/span><small[^>]*>LED del relé o MOSFET apagado</);
+    expect(fila("calentador")).toMatch(/<td data-titulo="Estado"><span[^>]*data-estado-salida="apagado"[\s\S]*?>○<\/span><span[^>]*data-estado-texto[^>]*>apagado<\/span><span[^>]*>[^<]*<\/span><\/span><small[^>]*>LED del relé o MOSFET apagado</);
     // Cada salida lleva en su fila sus botones de prueba.
     expect(fila("calentador")).toContain('value="calentador:encender" aria-label="Encender 5 s: Calentador"');
     expect(fila("calentador")).toContain('value="calentador:parpadear"');

@@ -76,7 +76,7 @@ export default async function Flujo() {
           data-carril={c.receta.nombre}
         >
           {c.sinFase.length > 0 ? (
-            <div className="sin-fase" data-sin-fase>
+            <div data-sin-fase>
               <p className="meta">Todavía en ninguna fase de la receta (arrástralos a la que toque):</p>
               <ul className="cultivos-flujo">
                 {c.sinFase.map((cultivo) => (

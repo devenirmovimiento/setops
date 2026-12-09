@@ -38,7 +38,6 @@ export function SeccionComoVa({ ctx, vivoCaja }: { ctx: ContextoCultivo; vivoCaj
   return (
     <Seccion
       id="estado"
-      className="como-va"
       data-como-va
       titulo="Cómo va"
       acciones={
@@ -89,7 +88,7 @@ export function SeccionComoVa({ ctx, vivoCaja }: { ctx: ContextoCultivo; vivoCaj
           <Tarjeta className="como-va-bloque" data-bloque="evaluacion">
             <h3>Fase</h3>
             {linea?.actual ? (
-              <div className="fase-en-marcha" data-fase={linea.actual.nombre}>
+              <div data-fase={linea.actual.nombre}>
                 <p>
                   <strong>{linea.actual.nombre}</strong>, día {linea.actual.dia}
                   {linea.actual.de !== null ? ` de ${linea.actual.de}` : ""}
@@ -150,7 +149,7 @@ export function SeccionComoVa({ ctx, vivoCaja }: { ctx: ContextoCultivo; vivoCaj
             {anotaciones.length === 0 ? (
               <p className="meta">Nada todavía.</p>
             ) : (
-              <ul className="ultimas-anotaciones lista-limpia pila" data-ultimas-anotaciones>
+              <ul className="lista-limpia pila" data-ultimas-anotaciones>
                 {anotaciones.slice(0, 3).map((a) => (
                   <li key={a.id}>
                     <span className="meta">

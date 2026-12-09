@@ -63,7 +63,7 @@ export function BotonBorrar({
   texto?: string;
 }) {
   return (
-    <form action={accion} className="formulario-borrar">
+    <form action={accion}>
       {Object.entries(campos).map(([k, v]) => (
         <input key={k} type="hidden" name={k} value={v} />
       ))}

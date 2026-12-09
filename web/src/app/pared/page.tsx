@@ -90,7 +90,7 @@ function Salidas({ estado, consignas }: { estado: EstadoEstacion; consignas: Con
   const instaladas = Object.entries(estado.actuadores).filter(([, a]) => a.instalado);
   const encendidas = instaladas.filter(([, a]) => a.encendido).length;
   return (
-    <div className="pared-salidas" data-salidas={encendidas}>
+    <div data-salidas={encendidas}>
       <h3 className="solo-lector">Salidas</h3>
       <ul className="lista-limpia fila hueco-5">
         {instaladas.map(([id, a]) => (
@@ -151,7 +151,7 @@ function ColumnaCaja({ caja, ahora_s, zona }: { caja: DatosCaja; ahora_s: number
   const conDatos = conexion === "conectada" && estado !== null;
   return (
     <Tarjeta como="section" className="pared-caja" data-caja={estacion.nombre} data-conexion={conexion} aria-labelledby={`pared-caja-${estacion.id}`}>
-      <header className="pared-caja-cabecera fila fila-extremos alinear-base">
+      <header className="fila fila-extremos alinear-base">
         <h2 id={`pared-caja-${estacion.id}`}>{estacion.nombre}</h2>
         <span className={`pared-conexion ${conexion}`}>
           <span aria-hidden="true">{conexion === "conectada" ? "●" : conexion === "desconectada" ? "■" : "○"}</span>{" "}
@@ -292,7 +292,7 @@ export default async function Pared({
         }
         pie={
           <>
-            <div className="pared-tareas" data-tareas={tareas.length}>
+            <div data-tareas={tareas.length}>
               <h2>Tareas de hoy</h2>
               {tareas.length === 0 ? (
                 <p>Nada pendiente para hoy.</p>
@@ -313,7 +313,7 @@ export default async function Pared({
                 </ul>
               )}
             </div>
-            <div className="pared-proximo" data-proximo={proximo ? proximo.programacion : undefined}>
+            <div data-proximo={proximo ? proximo.programacion : undefined}>
               <h2>Próximo cambio de fase</h2>
               {proximo ? (
                 <p>

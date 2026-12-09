@@ -95,7 +95,6 @@ export function SeccionBorrar({ ctx }: { ctx: ContextoCultivo }) {
   return (
     <Seccion
       id="borrar"
-      className="zona-peligro"
       titulo="Borrar el cultivo"
       ayuda={
         <p className="ayuda-seccion" data-ayuda-seccion>

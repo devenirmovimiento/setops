@@ -35,7 +35,7 @@ export function TablaComparar({ cultivos }: { cultivos: CultivoComparado[] }) {
   const recortado = cultivos.some((c) => c.clima.recortado);
   return (
     <>
-      <div className="tabla-desplazable tabla-clima tabla-comparar" tabIndex={0} role="region" aria-label="Tabla comparativa">
+      <div className="tabla-desplazable tabla-clima" tabIndex={0} role="region" aria-label="Tabla comparativa">
         <table>
           <caption>
             Cultivos lado a lado: rendimiento, duración y clima de todo el cultivo (media y, entre paréntesis, mínimo y
@@ -181,7 +181,6 @@ export function GraficaComparar({
 
   return (
     <MarcoGrafica
-      className="grafica-comparar"
       data-grafica-comparar
       data-variable={variable}
       titulo={titulo}

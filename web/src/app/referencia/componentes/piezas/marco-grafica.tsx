@@ -117,7 +117,6 @@ function EjemploBarras() {
   const centro = (i: number) => geo.x0 + i * paso + paso / 2;
   return (
     <MarcoGrafica
-      className="grafica-barras"
       data-ejemplo-marco="barras"
       titulo="Cosecha por día"
       meta="g"

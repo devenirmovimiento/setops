@@ -233,7 +233,7 @@ export function FormularioConsignas({
         <input type="hidden" name="estacion_id" value={estacionId} />
         <input type="hidden" name="original" value={JSON.stringify(base)} />
 
-        <div className="fila perfiles">
+        <div className="fila">
           <label htmlFor="perfil">Perfil de cultivo</label>
           <select id="perfil" value={perfilElegido} onChange={(e) => cargarPerfil(e.target.value)}>
             <option value="">Elige un perfil para rellenar las consignas…</option>
@@ -300,7 +300,7 @@ export function FormularioConsignas({
           )}
         </div>
 
-        <div className="fila acciones-consignas">
+        <div className="fila">
           <Boton type="submit" disabled={cambiando || guardando}>
             {cambiando ? "Aplicando…" : "Aplicar a la estación"}
           </Boton>

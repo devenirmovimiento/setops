@@ -1,9 +1,7 @@
 /* 4. Componentes · Enlaces de tarjeta, exportar, `.panel` y el selector de una opción (`SelectorSegmentado`). */
 
 .enlace-panel,
-.migas a,
-.paginacion a,
-#eventos .titulo-seccion a {
+.paginacion a {
   font-size: var(--letra-pequena);
 }
 
@@ -70,4 +68,21 @@
   background: transparent;
   color: var(--texto-tenue);
   cursor: not-allowed;
+}
+
+/* Colores forzados: la elegida conserva su relleno, del color de la selección (variables.css),
+   y la inactiva su gris; si no, el sistema se los quitaría y se confundirían con las demás. */
+@media (forced-colors: active) {
+  .selector-segmentado a[aria-current="page"] {
+    forced-color-adjust: none;
+    --acento: var(--sistema-seleccion);
+    --sobre-acento: var(--sistema-sobre-seleccion);
+    --foco: var(--sistema-texto);
+  }
+
+  .selector-segmentado [aria-disabled="true"] {
+    forced-color-adjust: none;
+    --texto-tenue: var(--sistema-tenue);
+    --borde-sutil: var(--sistema-tenue);
+  }
 }

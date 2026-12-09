@@ -121,7 +121,7 @@ export function SeccionResumen({ ctx }: { ctx: ContextoCultivo }) {
       {contaminacion ? <AvisoContaminacionHermanos cultivoId={cultivo.id} aviso={contaminacion} fecha={fecha} /> : null}
       {enCurso ? null : (
         // Cerrado, su resumen es el informe de cierre: lo primero que se ofrece.
-        <p className="enlace-informe" data-enlace-informe>
+        <p data-enlace-informe>
           <BotonEnlace href={rutaInformeCultivo(cultivo.id)}>Ver el informe de cierre</BotonEnlace>{" "}
           <span className="meta">
             {cultivo.cierre_motivo ? `Cerrado: ${MOTIVOS_CIERRE_CORTOS[cultivo.cierre_motivo]}. ` : ""}Ficha, cosechas, clima
@@ -289,7 +289,7 @@ export function SeccionCaja({ ctx }: { ctx: ContextoCultivo }) {
       {estancias.length > 1 ? (
         <>
           <h3>Cajas por las que ha pasado</h3>
-          <ol className="estancias" data-estancias>
+          <ol data-estancias>
             {estancias.map((e) => (
               <li key={e.id}>
                 <Link href={`/estaciones/${e.estacion_id}`}>{e.estacion_nombre}</Link>: del{" "}

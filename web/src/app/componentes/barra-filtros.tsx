@@ -77,7 +77,7 @@ export function BarraFiltros({
   );
   if (!plegarEnEstrecho) return formulario;
   return (
-    <Plegable className="plegable-estrecho filtros-plegables" abierto={quitar !== null} resumen={quitar ? "Filtros (hay algo filtrado)" : "Filtros"} data-filtros-plegables>
+    <Plegable className="plegable-estrecho" abierto={quitar !== null} resumen={quitar ? "Filtros (hay algo filtrado)" : "Filtros"} data-filtros-plegables>
       {formulario}
     </Plegable>
   );

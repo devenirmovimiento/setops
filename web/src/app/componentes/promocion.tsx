@@ -80,7 +80,6 @@ async function VistaEnVivo() {
   return (
     <Tarjeta
       como="section"
-      className="promocion-vivo"
       idTitulo="titulo-promocion-vivo"
       data-promocion-vivo={estacion.nombre}
       titulo={
@@ -189,7 +188,7 @@ export async function Promocion() {
 
       <VistaEnVivo />
 
-      <section className="promocion-capturas" aria-labelledby="titulo-capturas">
+      <section aria-labelledby="titulo-capturas">
         <h2 id="titulo-capturas">Así es la web</h2>
         <div className="promocion-capturas-rejilla">
           {CAPTURAS_PORTADA.map((c, i) => (
