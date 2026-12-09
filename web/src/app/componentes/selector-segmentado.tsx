@@ -19,8 +19,6 @@ export interface OpcionSelector {
   texto: ReactNode;
   /** A dónde lleva; sin él, la opción sale inactiva. */
   href: string | null;
-  /** Al pasar por encima. */
-  title?: string;
   /** Atributos `data-*` propios de la opción (para los tests). */
   datos?: AtributosData;
 }
@@ -48,7 +46,7 @@ export function SelectorSegmentado({
         {opciones.map((o) => (
           <li key={o.id}>
             {o.href === null ? (
-              <span aria-disabled="true" data-opcion={o.id} title={o.title} {...o.datos}>
+              <span aria-disabled="true" data-opcion={o.id} {...o.datos}>
                 {o.texto}
               </span>
             ) : (
@@ -57,7 +55,6 @@ export function SelectorSegmentado({
                 scroll={desplazar ? undefined : false}
                 aria-current={o.id === actual ? "page" : undefined}
                 data-opcion={o.id}
-                title={o.title}
                 {...o.datos}
               >
                 {o.texto}

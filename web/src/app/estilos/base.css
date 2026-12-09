@@ -16,6 +16,42 @@ body {
   outline-offset: 2px;
 }
 
+/* Colores forzados: dentro de un SVG (gráficas, iconos) los tokens de color pasan a los del
+   sistema (variables.css), porque el navegador no fuerza `fill` ni `stroke`. Lo que dibuja una
+   serie o una categoría, del color del texto: se distinguen por el trazo, la marca y la leyenda
+   en texto, nunca solo por el color. La consigna y lo elegido, del de la selección. */
+@media (forced-colors: active) {
+  svg {
+    --serie-hr: var(--sistema-texto);
+    --serie-co2: var(--sistema-texto);
+    --serie-temp: var(--sistema-texto);
+    --serie-vpd: var(--sistema-texto);
+    --categoria-1: var(--sistema-texto);
+    --categoria-2: var(--sistema-texto);
+    --categoria-3: var(--sistema-texto);
+    --categoria-4: var(--sistema-texto);
+    --texto: var(--sistema-texto);
+    --texto-secundario: var(--sistema-texto);
+    --texto-tenue: var(--sistema-tenue);
+    --texto-invertido: var(--sistema-fondo);
+    --superficie-fondo: var(--sistema-fondo);
+    --superficie-papel: var(--sistema-fondo);
+    --superficie-hundida: var(--sistema-fondo);
+    --superficie-elevada: var(--sistema-fondo);
+    --superficie-invertida: var(--sistema-texto);
+    --borde-sutil: var(--sistema-tenue);
+    --borde-control: var(--sistema-texto);
+    --acento: var(--sistema-seleccion);
+    --sobre-acento: var(--sistema-sobre-seleccion);
+    --consigna: var(--sistema-seleccion);
+    --consigna-fondo: var(--sistema-seleccion);
+    --exito: var(--sistema-texto);
+    --aviso: var(--sistema-texto);
+    --peligro: var(--sistema-texto);
+    --info: var(--sistema-texto);
+  }
+}
+
 /* El destino del enlace «Saltar al contenido» recibe el foco, pero no hace falta marcarlo. */
 main:focus {
   outline: none;

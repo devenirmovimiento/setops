@@ -20,7 +20,7 @@ const TONO_GRAVEDAD: Record<GravedadEvento, TonoChip> = {
 /** Insignia con la gravedad de un evento. */
 export function InsigniaGravedad({ gravedad }: { gravedad: GravedadEvento }) {
   return (
-    <Chip tono={TONO_GRAVEDAD[gravedad] ?? "neutro"} className="gravedad">
+    <Chip tono={TONO_GRAVEDAD[gravedad] ?? "neutro"}>
       {TEXTO_GRAVEDAD[gravedad] ?? gravedad}
     </Chip>
   );

@@ -47,7 +47,7 @@ export function FormularioReceta({
   const sufijo = id === undefined ? "alta" : `edicion-${id}`;
   const campo = (nombre: string) => `${nombre}-receta-${sufijo}`;
   return (
-    <form action={accion} className="formulario-cultivo pila hueco-4 formulario-receta" key={estado?.marca ?? 0}>
+    <form action={accion} className="formulario-cultivo pila hueco-4" key={estado?.marca ?? 0}>
       {id === undefined ? null : <input type="hidden" name="id" value={id} />}
       <div className="campos">
         <Campo etiqueta="Nombre">
@@ -79,7 +79,7 @@ export function FormularioReceta({
       {Array.from({ length: filas }, (_, i) => {
         const f = v.fases[i] ?? { nombre: "", perfil: "", dias: "" };
         return (
-          <fieldset key={i} className="fase-receta">
+          <fieldset key={i}>
             <legend>Fase {i + 1}</legend>
             <div className="campos">
               <Campo etiqueta="Nombre">
@@ -312,14 +312,13 @@ function Transiciones({
                 <option value="incidencia">Una incidencia</option>
               </select>
             </Campo>
-            <Campo etiqueta="Con la palabra o la etiqueta">
+            <Campo etiqueta="Con la palabra o la etiqueta" ayuda="En el texto de la anotación o como etiqueta del diario.">
               <input
                 id={id("hito-marca")}
                 name={nombre("hito_marca")}
                 defaultValue={t.hito_marca}
                 maxLength={40}
                 autoComplete="off"
-                title="Vale que la diga el texto de la anotación o que la lleve como etiqueta del diario."
               />
             </Campo>
             <Campo etiqueta="Vueltas máx.">

@@ -33,7 +33,7 @@ export function FormularioConsumo({
   const errorDe = (campo: string) => resultado?.errores.find((e) => e.campo === campo)?.mensaje;
   const marca = resultado?.marca ?? 0;
   return (
-    <form action={accion} className="formulario-consumo" data-formulario-consumo>
+    <form action={accion} data-formulario-consumo>
       <input type="hidden" name="estacion_id" value={estacionId} />
       {lista
         .filter((s) => !esIdFijo(s.id))

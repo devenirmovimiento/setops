@@ -77,7 +77,6 @@ export default async function Novedades() {
               </>
             }
             data-novedades={e.version ?? "sin-publicar"}
-            className="novedades-version"
           >
             {e.version === null ? (
               <p className="meta">Cambios que ya trae esta instalación y saldrán en la próxima versión publicada.</p>

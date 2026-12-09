@@ -44,7 +44,6 @@ export function FiltroDiarioFormulario({
       etiqueta="Filtrar el diario"
       ocultos={Object.entries(ocultos).flatMap(([k, v]) => (v === undefined ? [] : [[k, v] as const]))}
       quitar={hayFiltro(filtro) ? `${accion}${quitar ? `?${quitar}` : ""}${ancla ? `#${ancla}` : ""}` : null}
-      className="filtro-diario"
       data-filtro-diario
     >
       <Campo etiqueta="Texto">
@@ -112,7 +111,7 @@ const TONO_ANOTACION: Record<TipoAnotacion, TonoChip> = { nota: "neutro", fase: 
 /** El tipo de una anotación del diario, como la gravedad de un evento: un `Chip` con su tono. */
 export function InsigniaAnotacion({ tipo }: { tipo: TipoAnotacion }) {
   return (
-    <Chip tono={TONO_ANOTACION[tipo]} className="gravedad">
+    <Chip tono={TONO_ANOTACION[tipo]}>
       {TIPOS_ANOTACION[tipo]}
     </Chip>
   );

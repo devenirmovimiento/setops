@@ -492,7 +492,7 @@ export function TablaVida({ linea, zona }: { linea: LineaDeVida; zona: string })
                     {entradas(x).length === 0 ? (
                       "—"
                     ) : (
-                      <ul className="lv-lista lista-limpia">
+                      <ul className="lista-limpia">
                         {entradas(x).map((e) => (
                           <li key={`${"tipo" in e ? "a" : "t"}${e.id}`}>
                             <Link href={e.href}>{e.etiqueta}</Link>

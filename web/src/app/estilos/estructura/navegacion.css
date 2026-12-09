@@ -1,21 +1,4 @@
-/* 3. Estructura · Índice de anclas, contador de alertas, conmutador de tema, migas y subnavegación. */
-
-/* Índice de anclas del panel en profundidad: en una línea que se desplaza en horizontal
-   cuando no cabe (el móvil), sin ensanchar la página. */
-.indice-estacion {
-  overflow-x: auto;
-  scrollbar-width: thin;
-}
-
-.indice-estacion ul {
-  list-style: none;
-  margin: 0;
-  padding: 0 0 var(--espacio-2);
-  display: flex;
-  gap: var(--espacio-2) var(--espacio-5);
-  white-space: nowrap;
-  font-size: var(--letra-pequena);
-}
+/* 3. Estructura · Anclas del panel, conmutador de tema, títulos de sección y subnavegación. */
 
 /* Al saltar a un ancla, la sección no queda pegada al borde de la ventana. */
 .grupo-estacion section[id] {
@@ -41,26 +24,6 @@
   align-items: baseline;
   justify-content: space-between;
   gap: var(--espacio-3);
-}
-
-/* Migas de pan: «Cultivos › Gírgola otoño», todos los niveles en una línea que puede partirse. */
-.migas ol {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-wrap: wrap;
-  /* En el móvil los enlaces miden 44 px de alto: el último nivel, que es texto, se centra con
-     ellos. */
-  align-items: center;
-  gap: var(--espacio-2);
-  font-size: var(--letra-pequena);
-  color: var(--texto-secundario);
-}
-
-.migas li + li::before {
-  content: "›";
-  margin-right: var(--espacio-2);
 }
 
 .panel-derecho-cuerpo > section > .titulo-seccion {

@@ -85,7 +85,7 @@ export default async function Estaciones({
             están en <Link href="/sistema">Sistema</Link>.
           </EstadoVacio>
         ) : (
-          <ul className="estaciones lista-limpia rejilla rejilla-ancha">
+          <ul className="lista-limpia rejilla rejilla-ancha">
             {lecturas.map((l) => (
               <TarjetaPortada
                 key={l.estacion.id}

@@ -148,7 +148,7 @@ export function GraficaDistribucion(props: Props) {
       ) : null}
 
       {conDatos && franja?.tipo === "banda" ? (
-        <g className="franja-consigna" data-franja-consigna>
+        <g data-franja-consigna>
           <rect className="banda" data-consigna="banda" x={px(franja.abajo)} y={geo.y0} width={Math.max(0, px(franja.arriba) - px(franja.abajo))} height={geo.altoArea} />
           <line className="objetivo" data-consigna="objetivo" x1={px(franja.abajo)} x2={px(franja.abajo)} y1={geo.y0} y2={geo.y1} />
           <line className="objetivo" data-consigna="objetivo" x1={px(franja.arriba)} x2={px(franja.arriba)} y1={geo.y0} y2={geo.y1} />

@@ -189,7 +189,6 @@ export function GraficaExplorador(props: Props) {
 
   return (
     <MarcoGrafica
-      className="grafica-explorador"
       data-grafica-explorador
       data-magnitud={magnitud}
       data-grafica={id}
@@ -264,7 +263,7 @@ export function GraficaExplorador(props: Props) {
         const x = geo.x0 + (i % POR_FILA) * (geo.anchoArea / POR_FILA);
         const yL = 12 + Math.floor(i / POR_FILA) * FILA_LEYENDA;
         return (
-          <g key={`l${d.indice}`} className="leyenda-serie">
+          <g key={`l${d.indice}`}>
             {d.banda ? <rect className={`banda-extremos serie-e${d.indice}`} x={x} y={yL - 5} width={30} height={10} /> : null}
             <path className={`serie-explorador serie-e${d.indice}`} data-indice-serie={d.indice} d={`M${x},${yL}h30`} />
             <path className={`marcador-explorador serie-e${d.indice}`} d={trazoMarcador(d.indice, x + 15, yL)} />

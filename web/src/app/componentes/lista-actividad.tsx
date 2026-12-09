@@ -159,7 +159,7 @@ export function EntradaActividadFila({
         <span>{e.nombre}</span>
       </span>
       <span className="que-actividad">
-        <span className="texto-actividad">{e.texto}</span>
+        <span>{e.texto}</span>
         {e.estacion || e.cultivo || e.enlace ? (
           <span className="donde-actividad">
             {e.cultivo ? <Link href={`/cultivos/${e.cultivo.id}`}>{e.cultivo.nombre}</Link> : null}

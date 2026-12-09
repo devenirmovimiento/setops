@@ -84,7 +84,7 @@ function Campo({
 
 function Botones({ enviando, modificado, hayErrores, deshacer }: { enviando: boolean; modificado: boolean; hayErrores: boolean; deshacer: () => void }) {
   return (
-    <div className="fila acciones-consignas">
+    <div className="fila">
       <Boton type="submit" disabled={enviando || !modificado || hayErrores}>
         {enviando ? "Aplicando…" : "Aplicar a la estación"}
       </Boton>
@@ -101,7 +101,7 @@ export function FormularioLuz({ estacionId, funciones }: { estacionId: number; f
   const f = useFormularioGrupo("luz", funciones);
   const v = f.valores;
   return (
-    <form action={f.accion} className="formulario-consignas formulario-funciones" data-funcion="luz" noValidate>
+    <form action={f.accion} className="formulario-consignas" data-funcion="luz" noValidate>
       <input type="hidden" name="estacion_id" value={estacionId} />
       <input type="hidden" name="grupo" value="luz" />
       <input type="hidden" name="original" value={JSON.stringify(f.base)} />
@@ -158,7 +158,7 @@ export function FormularioRecirculacion({
   const f = useFormularioGrupo("recirculacion", funciones, maxVentilador_s);
   const v = f.valores;
   return (
-    <form action={f.accion} className="formulario-consignas formulario-funciones" data-funcion="recirculacion" noValidate>
+    <form action={f.accion} className="formulario-consignas" data-funcion="recirculacion" noValidate>
       <input type="hidden" name="estacion_id" value={estacionId} />
       <input type="hidden" name="grupo" value="recirculacion" />
       <input type="hidden" name="original" value={JSON.stringify(f.base)} />
@@ -222,7 +222,7 @@ export function FormularioRellenado({ estacionId, funciones }: { estacionId: num
   const f = useFormularioGrupo("rellenado", funciones);
   const v = f.valores;
   return (
-    <form action={f.accion} className="formulario-consignas formulario-funciones" data-funcion="rellenado" noValidate>
+    <form action={f.accion} className="formulario-consignas" data-funcion="rellenado" noValidate>
       <input type="hidden" name="estacion_id" value={estacionId} />
       <input type="hidden" name="grupo" value="rellenado" />
       <input type="hidden" name="original" value={JSON.stringify(f.base)} />

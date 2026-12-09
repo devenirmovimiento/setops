@@ -15,7 +15,7 @@ type Modo = "lado" | "deslizador";
 
 function Pie({ f }: { f: FotoVista }) {
   return (
-    <span className="pie-foto">
+    <span>
       <strong>Día {f.dia}</strong> · {f.fase}
       <br />
       <time dateTime={f.fechaIso} className="meta">

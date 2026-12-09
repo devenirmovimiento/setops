@@ -190,7 +190,7 @@ export function SeccionHistorico({ ctx }: { ctx: ContextoPanel }) {
         </Link>
       </p>
       {actividad ? (
-        <div className="bloque-actividad-estacion" id="actividad">
+        <div id="actividad">
           <h3>Actividad</h3>
           <Explicacion>
             <p className="ayuda-seccion" data-ayuda-seccion>

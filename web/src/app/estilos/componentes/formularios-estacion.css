@@ -48,7 +48,7 @@
 
 /* «Nombre en la red», el segundo formulario de «Nombre de la estación»: separado del botón del
    primero, que si no parecía su título. */
-#nombre h3 {
+.titulo-nombre-red {
   margin-top: var(--espacio-6);
   padding-top: var(--espacio-4);
   border-top: var(--grosor-fino) solid var(--borde-sutil);

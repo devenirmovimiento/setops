@@ -45,6 +45,14 @@
   outline-offset: 2px;
 }
 
+/* El anillo de foco (base.css) va en sepia, pegado a un botón relleno de musgo o de rojo, que
+   de lejos se le parecen (y en el tema oscuro, el sepia y el rojo casi son el mismo). Sobre lo
+   relleno, el foco lleva además una línea interior del color del texto del botón: un cambio en
+   el propio botón, que ningún otro estado tiene, y que se ve sea cual sea el relleno. */
+.boton:where(.primario, .peligro):is(:focus-visible, [data-muestra="foco"]) {
+  box-shadow: var(--sombra-foco-relleno);
+}
+
 .boton:disabled,
 .boton[aria-disabled="true"] {
   opacity: 0.6;
@@ -180,6 +188,25 @@
   background: var(--peligro-hover);
 }
 
+/* Colores forzados: el sistema pinta el borde (también el transparente) de todos los botones
+   y les quita el relleno. El principal conserva el suyo, del color de la selección
+   (variables.css), para seguir siendo la acción principal; inactivo, en gris. Su foco, del
+   color del texto, para no confundirse con el relleno. */
+@media (forced-colors: active) {
+  .boton:where(.primario) {
+    forced-color-adjust: none;
+    --acento: var(--sistema-seleccion);
+    --acento-hover: var(--sistema-seleccion);
+    --sobre-acento: var(--sistema-sobre-seleccion);
+    --foco: var(--sistema-texto);
+  }
+
+  .boton:where(.primario):is(:disabled, [aria-disabled="true"]) {
+    --acento: var(--sistema-tenue);
+    --sobre-acento: var(--sistema-fondo);
+  }
+}
+
 /* Plano: sin aspecto. Lo pinta su componente (pestañas, la «?» de la ayuda, la casilla de
    una tarea), que pone también su hover. */
 .boton:where(.plano) {
@@ -256,12 +283,11 @@
   }
 
   /* Lo que se toca y no es un botón, al menos tan alto y tan ancho como la zona táctil:
-     enlaces de las migas, el contador de alertas, las opciones de un selector (activas o no),
+     el «← Portada» de la página de «no encontrado», el contador de alertas, las opciones de un selector (activas o no),
      los enlaces de una placa y los de la agenda del calendario. Una sola regla para todos,
      aunque sean de otras hojas (tests/reparto-estilos.test.ts); la prueba de extremo a extremo
      `tests/e2e/movil.e2e.ts` dice qué falta en las páginas principales. */
-  .indice-estacion a,
-  .migas a,
+  .volver-portada a,
   .contador-alertas,
   .selector-segmentado :is(a, [aria-disabled="true"]),
   .enlaces-placa a,

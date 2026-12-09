@@ -57,7 +57,7 @@ export function BotonAccionRapida({ hayDeposito }: { hayDeposito: boolean }) {
               </Boton>
             </form>
           </div>
-          <ul className="acciones-rapidas lista-limpia pila">
+          <ul className="lista-limpia pila">
             {accionesDisponibles(hayDeposito).map((a) => (
               <li key={a.id}>
                 <Link

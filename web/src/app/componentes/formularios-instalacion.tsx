@@ -96,7 +96,7 @@ export function FormularioAjustes({
   const sinPwm = ventilador !== undefined && !ventilador.admite_pwm;
 
   return (
-    <form action={accion} className="formulario-consignas formulario-ajustes" noValidate>
+    <form action={accion} className="formulario-consignas" noValidate>
       <input type="hidden" name="estacion_id" value={estacionId} />
       <input type="hidden" name="original" value={JSON.stringify(base)} />
       <fieldset>
@@ -252,7 +252,7 @@ export function FormularioAjustes({
         )}
       </fieldset>
 
-      <div className="fila acciones-consignas">
+      <div className="fila">
         <Boton type="submit" disabled={enviando}>
           {enviando ? "Aplicando…" : "Aplicar a la estación"}
         </Boton>
@@ -299,7 +299,7 @@ export function FormularioPolaridad({ estacionId, salidas }: { estacionId: numbe
     setValores((v) => IDS_ACTUADOR.filter((otra) => (otra === id ? marcada : v.includes(otra))));
 
   return (
-    <form action={accion} className="formulario-consignas formulario-polaridad" data-polaridad>
+    <form action={accion} className="formulario-consignas" data-polaridad>
       <input type="hidden" name="estacion_id" value={estacionId} />
       <fieldset>
         <legend>Polaridad de las salidas</legend>
@@ -370,7 +370,7 @@ export function FormularioPolaridad({ estacionId, salidas }: { estacionId: numbe
         ) : null}
       </fieldset>
 
-      <div className="fila acciones-consignas">
+      <div className="fila">
         <Boton type="submit" disabled={enviando || !modificado || !confirmado}>
           {enviando ? "Guardando…" : "Guardar y reiniciar la estación"}
         </Boton>
@@ -411,7 +411,7 @@ export function FormularioCalibracion({ estacionId }: { estacionId: number }) {
   const erroresReferencia = validacion.ok ? [] : validacion.detalles.map(mensajeDeDetalleCalibracion);
 
   return (
-    <form action={accion} className="formulario-consignas formulario-calibracion" noValidate>
+    <form action={accion} className="formulario-consignas" noValidate>
       <input type="hidden" name="estacion_id" value={estacionId} />
       <fieldset>
         <legend>Calibrar el sensor de CO₂</legend>
@@ -466,7 +466,7 @@ export function FormularioCalibracion({ estacionId }: { estacionId: number }) {
         </div>
       </fieldset>
 
-      <div className="fila acciones-consignas">
+      <div className="fila">
         <Boton type="submit" disabled={enviando || !confirmado}>
           {enviando ? "Calibrando…" : "Calibrar"}
         </Boton>

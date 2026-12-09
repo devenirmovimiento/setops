@@ -302,7 +302,7 @@ export function FranjasActuador({
       {franjas.map((f, i) => {
         const y0 = geo.y1 + SEP_FRANJA + ROTULO_FRANJA + i * ALTO_FRANJA;
         return (
-          <g key={f.clave} className="franja-actividad" data-franja-actividad={f.clave}>
+          <g key={f.clave} data-franja-actividad={f.clave}>
             <title>{f.texto}</title>
             <text className="eje rotulo-franja" x={geo.x0} y={y0 - 3}>
               {f.nombre}

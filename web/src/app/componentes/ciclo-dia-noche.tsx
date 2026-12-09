@@ -61,7 +61,6 @@ export function CicloDiaNoche({
         <Aviso
           tono="aviso"
           enLinea
-          className="ciclo-manual"
           data-ciclo-manual
           acciones={
             <form action={volverAlCicloAhora}>

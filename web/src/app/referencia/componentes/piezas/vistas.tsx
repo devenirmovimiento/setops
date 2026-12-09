@@ -28,7 +28,7 @@ export function CatalogoVistas() {
           />
         </Ejemplo>
         <Ejemplo nombre={<code>CasillaVista</code>}>
-          <ul className="lista-ejemplo-vistas lista-limpia pila hueco-2">
+          <ul className="lista-limpia pila hueco-2">
             <li className="fila fila-continua">
               Diagnóstico <CasillaVista vista={0} clave="pestana:ejemplo/diagnostico" visible nombre="Diagnóstico" />
             </li>

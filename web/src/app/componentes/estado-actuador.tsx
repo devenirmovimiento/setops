@@ -148,15 +148,18 @@ export function EstadoActuador({
         <IconoSalida id={id} funcion={a.funcion} />
         {forma_}
         {rotulo === "estado" ? (
-          <span className="estado" data-estado-texto>
-            {textoEstado(a)}
-          </span>
+          <>
+            <span className="estado" data-estado-texto>
+              {textoEstado(a)}
+            </span>
+            <span className="solo-lector">{`. ${frase}`}</span>
+          </>
         ) : (
           <>
-            <span className="nombre" data-nombre-salida>
+            <span data-nombre-salida>
               {nombre}
             </span>
-            <span className="solo-lector">{`: ${textoEstado(a)}`}</span>
+            <span className="solo-lector">{`: ${textoEstado(a)}. ${frase}`}</span>
           </>
         )}
       </span>
@@ -165,7 +168,7 @@ export function EstadoActuador({
   return (
     <li className={clases("estado-actuador", `tono-${tono}`)} data-fila-salida {...datos}>
       <IconoSalida id={id} funcion={a.funcion} />
-      <span className="nombre" data-nombre-salida>
+      <span data-nombre-salida>
         {nombre}
       </span>
       <span className="estado" data-estado-texto>

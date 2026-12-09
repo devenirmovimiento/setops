@@ -160,13 +160,13 @@ export function SeccionAhora({ ctx }: { ctx: ContextoPanel }) {
       {/* Cada medida ya lleva su objetivo y la frase del ventilador dice cada cuánto renueva
           el aire; aquí solo queda lo que no diga ninguna de las dos. */}
       {c && !vivo.estado ? (
-        <p className="meta consignas-resumen">
+        <p className="meta">
           Consignas: HR {n(c.humedad.objetivo_pct)} ± {n(c.humedad.banda_pct)} % · CO₂ máx.{" "}
           {n(c.co2.maximo_ppm)} ppm · {n(c.temperatura.objetivo_c)} ± {n(c.temperatura.banda_c)} °C · renovación{" "}
           {duracion(c.renovacion.duracion_s)} cada {duracion(c.renovacion.periodo_s)}
         </p>
       ) : c && !fuera && !ventiladorCitaRenovacion(vivo.estado?.actuadores.ventilador, c) ? (
-        <p className="meta consignas-resumen">
+        <p className="meta">
           Renovación del aire: {duracion(c.renovacion.duracion_s)} cada {duracion(c.renovacion.periodo_s)}
         </p>
       ) : null}

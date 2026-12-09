@@ -42,7 +42,6 @@ export default async function ArmadoEstacion({ params }: { params: Promise<{ id:
   return (
     <>
       <CabeceraSeccion
-        className="cabecera-estacion"
         titulo={`Armado de ${estacion.nombre}`}
         pestanas={pestanasEstacion(estacion.id)}
         actual="composicion"

@@ -63,7 +63,7 @@ export default async function HojaDeEtiquetas({
         actual="etiquetas"
         etiqueta="Subsecciones de Cultivos"
       />
-      <section className="pantalla-etiquetas">
+      <section>
         <Ayuda>
           Marca los cultivos y las cajas, elige el formato de la hoja y dale a «Ver la hoja»; luego, a imprimir (en el
           diálogo de impresión, a tamaño real, sin ajustar a la página y sin márgenes). Cada QR abre la página de lo

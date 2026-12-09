@@ -76,7 +76,7 @@ export function MarcoGrafica({
   );
   if (como === "span") {
     return (
-      <span className={clases("marco-grafica", className)} {...data}>
+      <span className={clases(className)} {...data}>
         {dibujo}
         {despues}
       </span>

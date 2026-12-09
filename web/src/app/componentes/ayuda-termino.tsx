@@ -26,8 +26,8 @@ export function AyudaTermino({ clave }: { clave: ClaveGlosario }) {
       </Boton>
       <span id={id} popover="auto" className="ayuda-desplegada" role="note">
         <strong className="ayuda-desplegada-titulo">{t.termino}</strong>
-        <span className="ayuda-desplegada-texto">{t.breve}</span>
-        <Link href={enlaceGlosario(clave)} className="ayuda-desplegada-enlace">
+        <span>{t.breve}</span>
+        <Link href={enlaceGlosario(clave)}>
           Más en el glosario
         </Link>
       </span>

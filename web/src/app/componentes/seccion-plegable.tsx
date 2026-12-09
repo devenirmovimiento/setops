@@ -51,7 +51,7 @@ export function SeccionPlegable({
       resumen={
         <>
           <h2 className="titulo-plegable">{titulo}</h2>
-          {resumen ? <span className="meta resumen-plegable">{resumen}</span> : null}
+          {resumen ? <span className="meta">{resumen}</span> : null}
         </>
       }
     >

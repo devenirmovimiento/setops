@@ -96,11 +96,11 @@ export function SeccionFases({ ctx }: { ctx: ContextoCultivo }) {
         {programaciones.length > 0 ? (
           <ol className="eventos diario programaciones">
             {programaciones.map((p) => (
-              <li key={p.id} className={`evento programacion-${p.estado}`} data-estado={p.estado}>
+              <li key={p.id} className="evento" data-estado={p.estado}>
                 <time dateTime={new Date(p.cuando * 1000).toISOString()}>
                   {fechaHora.format(new Date(p.cuando * 1000))}
                 </time>
-                <Chip tono={TONO_PROGRAMACION[p.estado]} className="gravedad">
+                <Chip tono={TONO_PROGRAMACION[p.estado]}>
                   {ESTADOS_PROGRAMACION[p.estado]}
                 </Chip>
                 <span className="mensaje">

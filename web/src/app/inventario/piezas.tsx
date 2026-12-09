@@ -111,7 +111,6 @@ export function TablaMovimientos({
   return (
     <TablaDatos
       titulo="Movimientos del inventario"
-      className="tabla-movimientos"
       columnas={columnas}
       filas={movimientos}
       clave={(m) => m.id}

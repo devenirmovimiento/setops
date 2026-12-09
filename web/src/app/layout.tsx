@@ -74,7 +74,7 @@ export default async function Layout({ children }: { children: React.ReactNode }
     const temaPared = leerTema(almacen.get(COOKIE_TEMA)?.value);
     return (
       <html lang="es" data-tema={atributoTema(temaPared)} data-densidad={atributoDensidad(leerDensidad(almacen.get(COOKIE_DENSIDAD)?.value))} {...atributosDemo}>
-        <body className="sin-barra">
+        <body>
           {demo ? <LeyendaDemo /> : null}
           {demo ? <GuardaDemo /> : null}
           <main id="contenido" tabIndex={-1}>
@@ -172,7 +172,7 @@ export default async function Layout({ children }: { children: React.ReactNode }
           <div className="cabecera-pie fila hueco-4">
             <ConmutadorTema tema={tema} />
             <ConmutadorDensidad densidad={densidad} />
-            <div className="acciones-cabecera fila fila-continua hueco-4">
+            <div className="fila fila-continua hueco-4">
               <BotonSalir />
             </div>
             <span className="lema">estaciones de fructificación</span>

@@ -165,14 +165,14 @@ describe("EstadoActuador", () => {
     expect(html).toMatch(/<details[^>]*data-motivo-breve="true"><summary>renovación del aire<\/summary><span[^>]*data-detalle-salida="true">Renovando el aire/);
   });
 
-  it("en punto: icono, forma y nombre, con el estado para el lector; o la palabra del estado", () => {
+  it("en punto: icono, forma y nombre, con el estado y la frase para el lector; o la palabra del estado", () => {
     const punto = renderToStaticMarkup(createElement(EstadoActuador, { id: "calentador", actuador: salida(false, "pausa"), contexto, forma: "punto" }));
     expect(punto).toMatch(/^<span[^>]* data-punto-salida="true" title="Calentador: pausado\. [^"]+"[^>]*data-estado-salida="pausado">/);
-    expect(punto).toMatch(/>‖<\/span><span[^>]*data-nombre-salida="true">Calentador<\/span><span[^>]*>: pausado<\/span><\/span>$/);
+    expect(punto).toMatch(/>‖<\/span><span[^>]*data-nombre-salida="true">Calentador<\/span><span[^>]*>: pausado\. [^<]+<\/span><\/span>$/);
     const tabla = renderToStaticMarkup(
       createElement(EstadoActuador, { id: "ventilador", actuador: salida(true, "prueba"), contexto, forma: "punto", rotulo: "estado" }),
     );
-    expect(tabla).toMatch(/>◆<\/span><span[^>]*data-estado-texto="true">en prueba<\/span><\/span>$/);
+    expect(tabla).toMatch(/>◆<\/span><span[^>]*data-estado-texto="true">en prueba<\/span><span[^>]*>\. [^<]+<\/span><\/span>$/);
   });
 
   it("una salida no instalada no se pinta", () => {

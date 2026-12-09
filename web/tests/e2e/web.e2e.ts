@@ -368,7 +368,7 @@ describe("web contra el simulador", () => {
     expect(seccion(antes)).toContain('data-servicio="en-servicio"');
     expect(seccion(antes)).toMatch(/Estado: <strong>En servicio<\/strong>/);
     expect(seccion(antes)).toContain(">Poner fuera de servicio…</button>");
-    expect(antes).not.toContain("insignia-servicio");
+    expect(antes).not.toContain("data-insignia-servicio");
 
     sim.estacion.cambiarServicio(true);
     try {
