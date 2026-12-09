@@ -37,6 +37,7 @@ export const SECCIONES_CATALOGO = [
   { id: "tareas", titulo: "Lista de tareas" },
   { id: "linea-actividad", titulo: "Línea de actividad" },
   { id: "flujo", titulo: "Flujo de fases" },
+  { id: "marco-grafica", titulo: "Marco y primitivas de las gráficas" },
   { id: "minigrafica", titulo: "Minigráfica" },
   { id: "grafica", titulo: "Gráfica" },
   { id: "grafica-explorador", titulo: "Gráfica de varias cajas" },

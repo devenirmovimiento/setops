@@ -33,13 +33,14 @@
   min-width: 0;
 }
 
-.barras-oleadas {
+.grafica.barras-oleadas {
   margin: var(--espacio-4) 0 0;
   max-width: 24rem;
   padding: var(--espacio-3) var(--espacio-4);
 }
 
 .barras-oleadas figcaption {
+  display: block;
   font-size: var(--letra-pequena);
   color: var(--texto-secundario);
 }

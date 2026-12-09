@@ -108,7 +108,12 @@ const nombres = (as: { nombre: string }[]) => [...new Set(as.map((a) => a.nombre
 /** Lo que de verdad se mueve: más de un milisegundo (la regla de «reducir movimiento» deja 0,01 ms). */
 const queSeMueven = <T extends { duracion: number }>(as: T[]) => as.filter((a) => a.duracion > 1);
 
-/** Abre el panel de ejemplo del catálogo y lo cierra con su botón. */
+/**
+ * Abre el panel de ejemplo del catálogo y lo cierra con su botón. En la página de su sección
+ * (`/referencia/componentes/panel-derecho`), no en el catálogo entero: con una página tan
+ * pesada, si la navegación de cierre tarda, React la confirma fuera de la transición y no hay
+ * transición de vista que medir.
+ */
 async function abrirYCerrarPanel(p: Page): Promise<AnimacionVista[][]> {
   await p.locator('[data-abre-panel="ejemplo"]').click();
   await p.locator('aside[data-panel="ejemplo"]').waitFor();
@@ -163,7 +168,7 @@ describe.skipIf(!navegador)("movimiento sin preferencia", () => {
   });
 
   it("el panel derecho sale por la derecha al cerrarse", async () => {
-    const p = await abrir(ctx, "/referencia/componentes");
+    const p = await abrir(ctx, "/referencia/componentes/panel-derecho");
     const hechas = await abrirYCerrarPanel(p);
     expect(nombres(hechas.flat())).toEqual(expect.arrayContaining(["salir-por-la-derecha", "apagar"]));
     await p.close();
@@ -197,7 +202,7 @@ describe.skipIf(!navegador)("con «reducir movimiento» no se anima nada", () =>
     expect(queSeMueven((await cambiarDePestana(estacionP)).flat())).toEqual([]);
     await estacionP.close();
 
-    const panel = await abrir(ctx, "/referencia/componentes");
+    const panel = await abrir(ctx, "/referencia/componentes/panel-derecho");
     expect(queSeMueven((await abrirYCerrarPanel(panel)).flat())).toEqual([]);
     await panel.close();
 

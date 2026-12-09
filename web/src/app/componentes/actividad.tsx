@@ -3,8 +3,8 @@
 // cada salida en el periodo (tiempo encendida, encendidos, ciclo de trabajo y duración
 // media) y lo que gastó estimado, las señales que destacar, lo que dura el depósito, el
 // reparto por cultivo y, por día, una gráfica de barras de cada salida (y de la energía y
-// el agua si hay con qué estimarlas), con su tabla. Todo en el servidor, como las demás
-// gráficas. Lo estimado lleva siempre su dato de partida a la vista («a 24 W»).
+// el agua si hay con qué estimarlas), con su tabla. Todo en el servidor, con `MarcoGrafica`
+// como las demás gráficas. Lo estimado lleva siempre su dato de partida a la vista («a 24 W»).
 
 import type { ReactNode } from "react";
 import Link from "@/app/componentes/enlace";
@@ -24,7 +24,9 @@ import {
 } from "@/lib/actividad";
 import { funcionDe } from "@/lib/api-estacion/composicion";
 import { nombreSalida, type FuncionSalida } from "@/lib/api-estacion/tipos";
-import { Plegable } from "./plegable";
+import { MARGENES, escalaVertical, geometria, redondear, type PuntoLectura } from "@/lib/grafica";
+import { MarcoGrafica } from "./marco-grafica";
+import { Barras, EjeX, EjeY, LineaBase, SinDatos, TablaGrafica } from "./primitivas-grafica";
 import { Explicacion } from "./compartidos";
 import { Aviso, ListaAvisos } from "./aviso";
 import { EstadoVacio } from "./compartidos";
@@ -50,10 +52,6 @@ function numero(v: number, decimales: number): string {
 
 // --- Gráfica de barras por día --------------------------------------------------------------
 
-const ANCHO = 720;
-const ALTO = 180;
-const M = { izq: 48, der: 12, arr: 14, aba: 26 };
-
 /** Techo redondo del eje. */
 function techo(v: number): number {
   if (v <= 0) return 1;
@@ -71,7 +69,7 @@ export interface BarraDia {
 
 /**
  * Una barra por día con el valor de cada uno. `formato` escribe un valor con su unidad;
- * `tono` da el color (hr, co2, temp…). Debajo, en una tabla plegada, los valores.
+ * `tono` da el color (hr, co2, temp…). Los valores, en la tabla por día del bloque.
  */
 export function GraficaBarrasDias({
   id,
@@ -94,74 +92,74 @@ export function GraficaBarrasDias({
   const yMax = techo(Math.max(0, ...conDato.map((b) => b.valor)));
   const marcas = [0, yMax / 2, yMax];
   // El margen izquierdo, a la medida del rótulo más largo del eje (unos 7 px por letra).
-  const izq = Math.max(M.izq, 12 + 7 * Math.max(...marcas.map((v) => formato(v).length)));
-  const ancho = ANCHO - izq - M.der;
-  const alto = ALTO - M.arr - M.aba;
-  const y1 = M.arr + alto;
-  const paso = ancho / Math.max(1, barras.length);
-  const py = (v: number) => y1 - (Math.min(v, yMax) / yMax) * alto;
+  const izq = Math.max(MARGENES.izq, 12 + 7 * Math.max(...marcas.map((v) => formato(v).length)));
+  const geo = geometria({ alto: 180, margenes: { izq, arr: 14 } });
+  const paso = geo.anchoArea / Math.max(1, barras.length);
+  const enY = escalaVertical(geo, 0, yMax);
+  const py = (v: number) => enY(Math.min(v, yMax));
+  const centro = (i: number) => geo.x0 + i * paso + paso / 2;
   // Como mucho unas ocho fechas en el eje.
   const cada = Math.max(1, Math.ceil(barras.length / 8));
   const idResumen = `resumen-${id}`;
   const total = conDato.reduce((s, b) => s + b.valor, 0);
   const mayor = conDato.reduce<{ dia: string; valor: number } | null>((m, b) => (m === null || b.valor > m.valor ? b : m), null);
+  // Lo que se lee con el puntero o el teclado: un punto por día, en el centro de su barra.
+  const lectura: PuntoLectura[] = barras.map((b, i) => ({
+    x: redondear(centro(i)),
+    titulo: textoDia(b.dia),
+    valores: [b.valor === null ? { texto: "sin dato" } : { texto: formato(b.valor), y: redondear(py(b.valor)) }],
+  }));
   return (
-    <figure className={`grafica grafica-barras ${tono ?? ""}`} data-grafica={id} data-grafica-barras>
-      <figcaption>
-        <span className="titulo-grafica">{titulo}</span>
-        <span className="meta">{unidad}</span>
-      </figcaption>
-      <svg
-        viewBox={`0 0 ${ANCHO} ${ALTO}`}
-        role="img"
-        aria-describedby={idResumen}
-        aria-label={conDato.length > 0 ? `${titulo}: una barra por día` : `${titulo}: sin datos en este periodo`}
-      >
-        {marcas.map((v) => (
-          <g key={`y${v}`}>
-            <line className="rejilla" x1={izq} x2={ANCHO - M.der} y1={py(v)} y2={py(v)} />
-            <text className="eje" x={izq - 6} y={py(v) + 4} textAnchor="end">
-              {formato(v)}
-            </text>
-          </g>
-        ))}
-        {barras.map((b, i) =>
-          b.valor !== null && b.valor > 0 ? (
-            <rect
-              key={b.dia}
-              className="barra-dia"
-              x={izq + i * paso + Math.min(1, paso * 0.1)}
-              y={py(b.valor)}
-              width={Math.max(1, paso - Math.min(2, paso * 0.2))}
-              height={Math.max(1, y1 - py(b.valor))}
-            >
-              <title>{`${textoDia(b.dia)}: ${formato(b.valor)}`}</title>
-            </rect>
-          ) : null,
+    <MarcoGrafica
+      className={["grafica-barras", tono].filter(Boolean).join(" ")}
+      data-grafica={id}
+      data-grafica-barras
+      titulo={titulo}
+      meta={unidad}
+      geo={geo}
+      svg={{
+        "aria-describedby": idResumen,
+        "aria-label": conDato.length > 0 ? `${titulo}: una barra por día` : `${titulo}: sin datos en este periodo`,
+      }}
+      lectura={{ puntos: lectura, distanciaMax: paso / 2, nombre: `Leer los valores de ${titulo}` }}
+      despues={
+        <p className="resumen-serie" id={idResumen}>
+          {conDato.length === 0
+            ? "Sin datos en este periodo."
+            : `${conDato.length} ${conDato.length === 1 ? "día" : "días"} con dato; en total ${formato(total)}${
+                mayor && mayor.valor > 0 ? `, el que más el ${textoDia(mayor.dia)} (${formato(mayor.valor)})` : ""
+              }.`}
+          {nota ? <> {nota}</> : null}
+        </p>
+      }
+    >
+      <EjeY geo={geo} marcas={marcas.map((v) => ({ v, texto: formato(v) }))} y={py} />
+      <Barras
+        className="barra-dia"
+        barras={barras.flatMap((b, i) =>
+          b.valor !== null && b.valor > 0
+            ? [
+                {
+                  clave: b.dia,
+                  x: geo.x0 + i * paso + Math.min(1, paso * 0.1),
+                  y: py(b.valor),
+                  ancho: Math.max(1, paso - Math.min(2, paso * 0.2)),
+                  alto: Math.max(1, geo.y1 - py(b.valor)),
+                  titulo: `${textoDia(b.dia)}: ${formato(b.valor)}`,
+                },
+              ]
+            : [],
         )}
-        {barras.map((b, i) =>
-          i % cada === 0 ? (
-            <text key={`x${b.dia}`} className="eje" x={izq + i * paso + paso / 2} y={ALTO - 8} textAnchor="middle">
-              {textoDia(b.dia)}
-            </text>
-          ) : null,
-        )}
-        <line className="rejilla base-barras" x1={izq} x2={ANCHO - M.der} y1={y1} y2={y1} />
-        {conDato.length === 0 ? (
-          <text className="sin-datos" x={izq + ancho / 2} y={M.arr + alto / 2} textAnchor="middle">
-            Sin datos en este periodo
-          </text>
-        ) : null}
-      </svg>
-      <p className="resumen-serie" id={idResumen}>
-        {conDato.length === 0
-          ? "Sin datos en este periodo."
-          : `${conDato.length} ${conDato.length === 1 ? "día" : "días"} con dato; en total ${formato(total)}${
-              mayor && mayor.valor > 0 ? `, el que más el ${textoDia(mayor.dia)} (${formato(mayor.valor)})` : ""
-            }.`}
-        {nota ? <> {nota}</> : null}
-      </p>
-    </figure>
+      />
+      <EjeX
+        geo={geo}
+        rejilla={false}
+        marcas={barras.flatMap((b, i) => (i % cada === 0 ? [{ v: i, texto: textoDia(b.dia) }] : []))}
+        x={centro}
+      />
+      <LineaBase geo={geo} className="base-barras" />
+      {conDato.length === 0 ? <SinDatos geo={geo} /> : null}
+    </MarcoGrafica>
   );
 }
 
@@ -417,46 +415,36 @@ export function BloqueActividad({
       ) : null}
 
       {graficas && !unDia ? (
-        <Plegable className="tabla-grafica" resumen="Ver cada día en una tabla">
-          <div className="tabla-desplazable" tabIndex={0} role="region" aria-label="Actividad por día">
-            <table>
-              <caption>Tiempo encendida y encendidos de cada salida por día{conConsumo ? ", con lo estimado" : ""}.</caption>
-              <thead>
-                <tr>
-                  <th scope="col">Día</th>
-                  {r.salidas.map((s) => (
-                    <th key={s} scope="col">
-                      {nombreSalida(s)}
-                    </th>
-                  ))}
-                  {total.energia_kwh !== null ? <th scope="col">Energía (estimada)</th> : null}
-                  {total.agua_l !== null ? <th scope="col">Agua (estimada)</th> : null}
-                </tr>
-              </thead>
-              <tbody>
-                {r.dias.map((d) => (
-                  <tr key={d.dia}>
-                    <th scope="row" className="sin-partir">
-                      {textoDia(d.dia)}
-                    </th>
-                    {r.salidas.map((s) => {
-                      const c = d.salidas[s];
-                      return (
-                        <td key={s} className="sin-partir">
-                          {!c || c.con_dato_s === 0
-                            ? "—"
-                            : `${textoTiempo(c.encendido_s)}${c.encendidos !== null ? ` · ${c.encendidos}×` : ""}${c.ciclo !== null ? ` · ${porcentaje(c.ciclo)}` : ""}`}
-                        </td>
-                      );
-                    })}
-                    {total.energia_kwh !== null ? <td>{d.energia_kwh === null ? "—" : `≈ ${textoEnergia(d.energia_kwh)}`}</td> : null}
-                    {total.agua_l !== null ? <td>{d.agua_l === null ? "—" : `≈ ${textoAgua(d.agua_l)}`}</td> : null}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </Plegable>
+        <TablaGrafica
+          resumen="Ver cada día en una tabla"
+          etiqueta="Actividad por día"
+          caption={<>Tiempo encendida y encendidos de cada salida por día{conConsumo ? ", con lo estimado" : ""}.</>}
+          columnas={[
+            "Día",
+            ...r.salidas.map((s) => nombreSalida(s)),
+            ...(total.energia_kwh !== null ? ["Energía (estimada)"] : []),
+            ...(total.agua_l !== null ? ["Agua (estimada)"] : []),
+          ]}
+          filas={r.dias.map((d) => ({
+            clave: d.dia,
+            cabecera: textoDia(d.dia),
+            claseCabecera: "sin-partir",
+            celdas: [
+              ...r.salidas.map((s) => {
+                const c = d.salidas[s];
+                return (
+                  <span key={s} className="sin-partir">
+                    {!c || c.con_dato_s === 0
+                      ? "—"
+                      : `${textoTiempo(c.encendido_s)}${c.encendidos !== null ? ` · ${c.encendidos}×` : ""}${c.ciclo !== null ? ` · ${porcentaje(c.ciclo)}` : ""}`}
+                  </span>
+                );
+              }),
+              ...(total.energia_kwh !== null ? [d.energia_kwh === null ? "—" : `≈ ${textoEnergia(d.energia_kwh)}`] : []),
+              ...(total.agua_l !== null ? [d.agua_l === null ? "—" : `≈ ${textoAgua(d.agua_l)}`] : []),
+            ],
+          }))}
+        />
       ) : null}
     </div>
   );

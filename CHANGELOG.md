@@ -9,6 +9,13 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+- (web) **Gráficas con un marco común y lectura con el puntero, el dedo o el teclado en todas.**
+  Las once gráficas (histórico, explorador, distribución, barras por día, comparación de
+  cultivos, oleadas, las cuatro del tablero de rendimiento y la minigráfica) se dibujan con las
+  mismas piezas y los mismos márgenes, y en todas se lee el valor bajo el puntero o el dedo; con
+  el teclado, Tab llega a la gráfica y las flechas pasan de un punto a otro, con la lectura dicha
+  al lector de pantalla. Siguen pintándose en el servidor, con su resumen y su tabla, y sin
+  JavaScript se ven igual.
 - (web) **«Ahora» de una estación con la caja dibujada.** Las medidas llevan su minigráfica de
   la última hora, y debajo va un esquema de la caja generado de su composición (las salidas que
   tiene y de qué función, sus sensores y el depósito): cada salida en su sitio, iluminada o

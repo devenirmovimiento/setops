@@ -345,6 +345,11 @@
   overflow: visible;
 }
 
+/* La capa de lectura ocupa lo mismo que la línea. */
+.minigrafica .capa-lectura svg {
+  height: 100%;
+}
+
 .minigrafica path {
   fill: none;
   stroke: var(--serie);

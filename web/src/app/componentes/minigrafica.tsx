@@ -1,18 +1,30 @@
 // Minigráfica de la portada: la línea de las últimas 24 h de una magnitud, sin ejes ni
-// consigna, junto a su valor. El SVG es decorativo (aria-hidden); lo que dice va en un
-// texto oculto que leen los lectores de pantalla («últimas 24 h: de 86 a 93 %»).
+// consigna, junto a su valor: `MarcoGrafica` en su forma en línea. El SVG es decorativo
+// (aria-hidden); lo que dice va en un texto oculto que leen los lectores de pantalla
+// («últimas 24 h: de 86 a 93 %»), y con JavaScript cada cubo se lee con el puntero o el teclado.
 
-import { escalaY, tramos, type PuntoSerie } from "@/lib/grafica";
+import {
+  caminoLinea,
+  cifra,
+  escalaVertical,
+  escalaX,
+  escalaY,
+  geometria,
+  haceTanto,
+  redondear,
+  tramos,
+  type PuntoLectura,
+  type PuntoSerie,
+} from "@/lib/grafica";
 import { reducirSerie } from "@/lib/portada";
+import { MarcoGrafica } from "./marco-grafica";
 
 /** Cubos de la línea: 24 h en 96 puntos de 15 min, en vez de uno por minuto. */
 const CUBO_24H_S = 15 * 60;
 const ANCHO = 100;
 const ALTO = 24;
 
-function fmt(v: number, decimales: number): string {
-  return v.toLocaleString("es-ES", { maximumFractionDigits: decimales, minimumFractionDigits: decimales });
-}
+const fmt = cifra;
 
 /** «últimas 24 h: de 86 a 93 %» (o del `periodo` que se diga), o `null` si la serie no tiene ningún valor. */
 export function textoMinigrafica(serie: PuntoSerie[], unidad: string, decimales: number, periodo = "últimas 24 h"): string | null {
@@ -49,25 +61,39 @@ export function Minigrafica(props: {
     reducida.map((p) => p.v as number),
     minimoRango,
   );
+  // Sin márgenes: la línea ocupa todo, con una unidad arriba y abajo para el grosor del trazo.
+  const geo = geometria({ ancho: ANCHO, alto: ALTO, margenes: { izq: 0, der: 0, arr: 1, aba: 1 } });
   // Cada punto representa su cubo: va en el centro, sin salirse del periodo.
   const enPeriodo = (t: number) => Math.min(hasta_s, Math.max(desde_s, t));
-  const px = (t: number) => ((enPeriodo(t + CUBO_S / 2) - desde_s) / (hasta_s - desde_s)) * ANCHO;
-  const py = (v: number) => 1 + (1 - (v - y.min) / (y.max - y.min)) * (ALTO - 2);
+  const enX = escalaX(geo, desde_s, hasta_s);
+  const px = (t: number) => enX(enPeriodo(t + CUBO_S / 2));
+  const py = escalaVertical(geo, y.min, y.max);
   // Un cubo suelto entre huecos se dibuja como un trazo corto para que se vea.
   const caminos = tramos(reducida, CUBO_S * 2).map((ps) =>
     ps.length === 1
       ? `M${(px(ps[0].t) - 0.5).toFixed(1)},${py(ps[0].v as number).toFixed(1)}h1`
-      : ps.map((p, i) => `${i ? "L" : "M"}${px(p.t).toFixed(1)},${py(p.v as number).toFixed(1)}`).join(""),
+      : caminoLinea(ps.map((p) => ({ x: px(p.t), y: py(p.v as number) }))),
+  );
+  // Lo que se lee con el puntero o el teclado: cada cubo, con lo que hace desde el final.
+  const lectura: PuntoLectura[] = reducida.flatMap((p) =>
+    p.v === null
+      ? []
+      : [{ x: redondear(px(p.t)), titulo: haceTanto(hasta_s - Math.min(hasta_s, p.t + CUBO_S / 2)), valores: [{ texto: `${fmt(p.v, decimales)} ${unidad}`, y: redondear(py(p.v)) }] }],
   );
 
   return (
-    <span className={`minigrafica ${tono}`} data-minigrafica={tono}>
-      <svg viewBox={`0 0 ${ANCHO} ${ALTO}`} preserveAspectRatio="none" aria-hidden="true" focusable="false">
-        {caminos.map((d, i) => (
-          <path key={i} d={d} />
-        ))}
-      </svg>
-      <span className="solo-lector">{texto}</span>
-    </span>
+    <MarcoGrafica
+      como="span"
+      className={`minigrafica ${tono}`}
+      data-minigrafica={tono}
+      geo={geo}
+      svg={{ "aria-hidden": true }}
+      lectura={{ puntos: lectura, distanciaMax: Math.max(2, (CUBO_S / (hasta_s - desde_s)) * ANCHO), nombre: `Leer ${texto}`, inicio: "ultimo" }}
+      despues={<span className="solo-lector">{texto}</span>}
+    >
+      {caminos.map((d, i) => (
+        <path key={i} d={d} />
+      ))}
+    </MarcoGrafica>
   );
 }

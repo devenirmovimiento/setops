@@ -672,6 +672,25 @@ tope al ancho y no al alto para no deformar nada: nada de `preserveAspectRatio="
 gráfica con texto (solo la minigráfica, que no lleva). Una gráfica nueva usa `.grafica` y
 hereda el tope.
 
+**Una gráfica nueva, con `MarcoGrafica`.** Todas las gráficas SVG (las del histórico y del
+explorador, la distribución, las barras por día, la comparación de cultivos, las oleadas, las
+cuatro del tablero de rendimiento y la minigráfica) se pintan con `MarcoGrafica`
+(`marco-grafica.tsx`): la figura con su título, el SVG con su texto alternativo, el resumen, la
+tabla de datos (`TablaGrafica`) y la capa de lectura. Dentro van las primitivas de
+`primitivas-grafica.tsx` (`EjeY`, `EjeX`, `LineaBase`, `SerieLinea`, `BandaConsigna`, `Barras`,
+`FranjasActuador`, `MarcasVerticales`, `SinDatos`, `Leyenda` con `MuestraTrazo` o
+`MuestraColor`) con la geometría de `src/lib/grafica.ts`: `geometria()` da el viewBox y el área
+con los márgenes comunes (720 × 220, izquierdo de 52; se cambia solo el que haga falta) y
+`escalaX()` y `escalaVertical()` pasan de datos a coordenadas. No se declaran `ANCHO`, `ALTO` ni
+márgenes propios ni se copia el camino de una línea (`tests/lectura-grafica.test.ts`). La
+lectura (`lectura-grafica.tsx`) es una sola para todas: el servidor calcula los puntos que se
+leen (`PuntoLectura`, ya con su texto) y la capa elige el más cercano al puntero o al dedo, o
+pasa de uno a otro con las flechas desde un deslizador encima de la gráfica (Tab llega a él; su
+`aria-valuetext` es la lectura). Sin JavaScript no hay deslizador ni capa y la gráfica es la
+misma. El color de una serie es `--serie`: lo pone la clase de la magnitud (`hr`, `co2`, `temp`,
+`vpd`, de los tokens `--serie-*`) o la de su categoría (`linea-N`, `serie-eN`). Se enseñan en el
+catálogo, en «Marco y primitivas de las gráficas».
+
 Los campos (`input`, `select`, `textarea`) no estiran solos: en una `.fila` el campo se
 lleva el sitio que sobra (`flex: 1`, como mínimo 14rem) y dentro de un `Campo` ocupa su
 columna y encoge con ella. Un `<button>` sin clase no tiene aspecto (`base.css` solo le da la
