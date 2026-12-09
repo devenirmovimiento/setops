@@ -64,7 +64,7 @@ function diaLocal(ahora_s: number, dias: number, zona: string): string {
 /** «Posponer»: tres plazos en un formulario plegado. Cada botón envía su `plazo`; sin JavaScript, igual. */
 function Posponer({ alerta, ahora_s, zona, hayCanales }: { alerta: AlertaDelCentro; ahora_s: number; zona: string; hayCanales: boolean }) {
   return (
-    <Plegable resumen="Posponer" className="posponer-alerta" propsResumen={{ "aria-label": `Posponer la alerta «${alerta.titulo}» de ${alerta.estacion_nombre}` }} data-posponer={alerta.id}>
+    <Plegable resumen="Posponer" propsResumen={{ "aria-label": `Posponer la alerta «${alerta.titulo}» de ${alerta.estacion_nombre}` }} data-posponer={alerta.id}>
       <form action={posponer} className="formulario-posponer">
         <input type="hidden" name="id" value={alerta.id} />
         <div className="fila">
