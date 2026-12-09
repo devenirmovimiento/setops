@@ -6,7 +6,7 @@
 // que lee de la base (y el CSV de lo que se ve) está en src/lib/explorador-datos.ts.
 
 import type { PuntoSerie } from "./grafica";
-import type { PuntoHistorico, RangoHistorico } from "./historico";
+import type { CampoExtremos, PuntoHistorico, RangoHistorico } from "./historico";
 import { puntoRocio_c, vpd_kPa } from "./psicrometria";
 import { partesLocales } from "./zona-horaria";
 import { formatoFecha } from "./fechas";
@@ -31,6 +31,12 @@ export const ESTILOS_SERIE = [
 /** Puntos que como mucho se mandan al navegador por magnitud, entre todas las cajas. */
 export const PUNTOS_MAXIMOS = 6_000;
 
+/**
+ * Puntos que como mucho lleva cada serie en la vista de banda (la de por defecto): con más,
+ * el área de 656 unidades del viewBox no los separa y dos cajas se pisan en una masa.
+ */
+export const PUNTOS_BANDA = 300;
+
 /** Días que como mucho abarca un rango libre. */
 export const DIAS_MAXIMOS = 5 * 366;
 
@@ -40,7 +46,7 @@ export const ZOOM_MINIMO_S = 600;
 /** Marcas verticales que como mucho se dibujan. */
 export const MARCAS_MAXIMAS = 150;
 
-type CampoHistorico = Exclude<keyof PuntoHistorico, "t" | "micelio_ppm_min" | "salidas">;
+type CampoHistorico = Exclude<keyof PuntoHistorico, "t" | "micelio_ppm_min" | "salidas" | `${CampoExtremos}_${"min" | "max"}`>;
 
 export interface Magnitud {
   titulo: string;
@@ -59,6 +65,11 @@ export interface Magnitud {
     | { tipo: "ninguna" };
   /** De qué sale: de un campo del histórico o de un cálculo con varios. */
   valor: (p: PuntoHistorico) => number | null;
+  /**
+   * Campo medido cuyo mínimo y máximo por cubo se dibujan como banda alrededor de la media.
+   * Las calculadas (VPD, rocío) y las fracciones de actividad no lo tienen: solo la línea.
+   */
+  extremos?: CampoExtremos;
 }
 
 const actividad = (titulo: string, columna: string, campo: CampoHistorico): Magnitud => ({
@@ -83,6 +94,7 @@ export const MAGNITUDES = {
     columna: "humedad_pct",
     consigna: { tipo: "banda", objetivo: "hr_objetivo_pct", banda: "hr_banda_pct" },
     valor: (p) => p.humedad_pct,
+    extremos: "humedad_pct",
   },
   temperatura: {
     titulo: "Temperatura",
@@ -92,6 +104,7 @@ export const MAGNITUDES = {
     columna: "temperatura_c",
     consigna: { tipo: "banda", objetivo: "t_objetivo_c", banda: "t_banda_c" },
     valor: (p) => p.temperatura_c,
+    extremos: "temperatura_c",
   },
   co2: {
     titulo: "CO₂",
@@ -101,6 +114,7 @@ export const MAGNITUDES = {
     columna: "co2_ppm",
     consigna: { tipo: "maximo", maximo: "co2_maximo_ppm" },
     valor: (p) => p.co2_ppm,
+    extremos: "co2_ppm",
   },
   vpd: {
     titulo: "Déficit de presión de vapor",
@@ -128,6 +142,7 @@ export const MAGNITUDES = {
     columna: "sustrato_c",
     consigna: { tipo: "ninguna" },
     valor: (p) => p.sustrato_c,
+    extremos: "sustrato_c",
   },
   // Velocidad de subida del CO₂ con el ventilador apagado (src/lib/micelio.ts): no es una
   // columna del histórico, la añade `cargarExplorador` de `micelio_hora`.
@@ -169,6 +184,31 @@ export function serieDe(puntos: PuntoHistorico[], magnitud: IdMagnitud): PuntoSe
   });
 }
 
+/** Un punto de la banda mín–máx de una serie: `null` donde el cubo no tiene dato. */
+export interface PuntoExtremos {
+  t: number;
+  /** La media del cubo (lo que marca la línea); `null` sin dato. */
+  v: number | null;
+  abajo: number;
+  arriba: number;
+}
+
+/**
+ * La banda mín–máx de una magnitud en cada punto, o `null` si la magnitud no la tiene o los
+ * puntos no traen extremos (se leyeron sin `extremos`). Un punto sin mínimo o máximo queda
+ * sin dato (`v: null`) y corta la banda.
+ */
+export function extremosDe(puntos: PuntoHistorico[], magnitud: IdMagnitud): PuntoExtremos[] | null {
+  const campo = (MAGNITUDES[magnitud] as Magnitud).extremos;
+  if (campo === undefined || !puntos.some((p) => p[`${campo}_min`] !== undefined)) return null;
+  return puntos.map((p) => {
+    const abajo = p[`${campo}_min`];
+    const arriba = p[`${campo}_max`];
+    const v = p[campo];
+    return abajo == null || arriba == null || v === null ? { t: p.t, v: null, abajo: 0, arriba: 0 } : { t: p.t, v, abajo, arriba };
+  });
+}
+
 /** Un punto de la consigna: el borde de arriba y el de abajo (iguales en un máximo). */
 export interface PuntoConsigna {
   t: number;
@@ -191,6 +231,21 @@ export function consignaDe(puntos: PuntoHistorico[], magnitud: IdMagnitud): Punt
     const m = p[consigna.maximo];
     return { t: p.t, v: m, arriba: m ?? 0, abajo: m ?? 0 };
   });
+}
+
+/**
+ * Los valores que tiene que abarcar el eje Y para dibujar una magnitud de una caja: la serie,
+ * su banda mín–máx (si la trae) y, con `conConsigna`, la consigna. La página junta los de
+ * todas las cajas para que las gráficas de una misma magnitud tengan la misma escala.
+ */
+export function valoresEje(puntos: PuntoHistorico[], magnitud: IdMagnitud, conConsigna = true): number[] {
+  const mag = MAGNITUDES[magnitud] as Magnitud;
+  return [
+    ...(mag.dominio ?? []),
+    ...serieDe(puntos, magnitud).flatMap((p) => (p.v === null ? [] : [p.v])),
+    ...(extremosDe(puntos, magnitud) ?? []).flatMap((p) => (p.v === null ? [] : [p.abajo, p.arriba])),
+    ...((conConsigna ? consignaDe(puntos, magnitud) : null) ?? []).flatMap((l) => (l.v === null ? [] : [l.arriba, l.abajo])),
+  ];
 }
 
 // --- Estado de la página, en la dirección -------------------------------------------------
@@ -239,6 +294,12 @@ export interface EstadoExplorador {
   modo: "juntas" | "separadas";
   marcas: boolean;
   consigna: boolean;
+  /**
+   * El detalle pedido (`detalle=si`): la resolución más fina que cabe (el minuto a minuto
+   * hasta dos días) y solo las líneas. Sin él, cada serie es su media con la banda mín–máx
+   * del cubo, en cubos más gruesos (`resolucionBanda`); al acercar, el cubo baja solo.
+   */
+  detalle: boolean;
 }
 
 export type Parametros = Record<string, string | string[] | undefined>;
@@ -301,6 +362,7 @@ export function leerEstado(p: Parametros): EstadoExplorador {
     modo: uno(p.modo) === "separadas" ? "separadas" : "juntas",
     marcas: uno(p.marcas) !== "no",
     consigna: uno(p.consigna) !== "no",
+    detalle: uno(p.detalle) === "si",
   };
 }
 
@@ -324,6 +386,7 @@ export function consultaExplorador(estado: EstadoExplorador, cambios: Partial<Es
   if (e.modo === "separadas") partes.push(["modo", "separadas"]);
   if (!e.marcas) partes.push(["marcas", "no"]);
   if (!e.consigna) partes.push(["consigna", "no"]);
+  if (e.detalle) partes.push(["detalle", "si"]);
   if (e.zoom !== null) partes.push(["z", `${e.zoom.desde_s}-${e.zoom.hasta_s}`]);
   // Las comas se dejan a la vista: son seguras en una consulta y la dirección se lee mejor.
   return partes.map(([k, v]) => `${k}=${encodeURIComponent(v).replaceAll("%2C", ",")}`).join("&");
@@ -361,16 +424,18 @@ export interface Resolucion {
   cubo_s: number;
   /** Para decirlo en la página: «una lectura por minuto», «medias diarias». */
   nombre: string;
+  /** Lo que abarca cada punto, para la vista de banda: «10 minutos», «un día». */
+  tramo: string;
 }
 
 /** De la más fina a la más gruesa. Las de `horas` siguen el reloj de la zona. */
 export const RESOLUCIONES: readonly Resolucion[] = [
-  { fuente: "lecturas", cubo_s: 60, nombre: "una lectura por minuto" },
-  { fuente: "lecturas", cubo_s: 600, nombre: "medias de 10 minutos" },
-  { fuente: "lecturas", cubo_s: 1_800, nombre: "medias de 30 minutos" },
-  { fuente: "horas", cubo_s: 3_600, nombre: "medias horarias" },
-  { fuente: "horas", cubo_s: 3 * 3_600, nombre: "medias de 3 horas" },
-  { fuente: "horas", cubo_s: 86_400, nombre: "medias diarias" },
+  { fuente: "lecturas", cubo_s: 60, nombre: "una lectura por minuto", tramo: "un minuto" },
+  { fuente: "lecturas", cubo_s: 600, nombre: "medias de 10 minutos", tramo: "10 minutos" },
+  { fuente: "lecturas", cubo_s: 1_800, nombre: "medias de 30 minutos", tramo: "30 minutos" },
+  { fuente: "horas", cubo_s: 3_600, nombre: "medias horarias", tramo: "una hora" },
+  { fuente: "horas", cubo_s: 3 * 3_600, nombre: "medias de 3 horas", tramo: "3 horas" },
+  { fuente: "horas", cubo_s: 86_400, nombre: "medias diarias", tramo: "un día" },
 ];
 
 const DIA_S = 86_400;
@@ -391,6 +456,19 @@ export function resolucionPara(duracion_s: number, series = 1, recortado = false
   const porSerie = Math.floor(PUNTOS_MAXIMOS / Math.max(1, series));
   while (i < RESOLUCIONES.length - 1 && duracion_s / RESOLUCIONES[i].cubo_s > porSerie) i += 1;
   return RESOLUCIONES[i];
+}
+
+/**
+ * Resolución de la vista de banda (la de por defecto): la más fina con la que cada serie no
+ * pasa de `PUNTOS_BANDA` puntos. Media de 10 minutos en 24 h, horaria en 7 días, de 3 h en
+ * 30 días y diaria en 90 días y un año; al acercar baja hasta el minuto (unas 5 h o menos).
+ * Con `recortado`, como en `resolucionPara`, nada más fino que los resúmenes por hora.
+ */
+export function resolucionBanda(duracion_s: number, recortado = false): Resolucion {
+  const i = RESOLUCIONES.findIndex(
+    (r) => (!recortado || r.fuente === "horas") && duracion_s / r.cubo_s <= PUNTOS_BANDA,
+  );
+  return RESOLUCIONES[i === -1 ? RESOLUCIONES.length - 1 : i];
 }
 
 // --- Acercar, alejar y desplazar ----------------------------------------------------------

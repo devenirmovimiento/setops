@@ -20,10 +20,10 @@ import { SelectorSegmentado } from "../../../componentes/selector-segmentado";
 import type { ContextoPanel, Pintores } from "./contexto";
 
 const ACTUADORES_FRANJA = {
-  atomizador_a: { campo: "atomizador_a_on", nombre: "Atomizador A", corto: "Atom. A", verbo: "ha nebulizado" },
-  atomizador_b: { campo: "atomizador_b_on", nombre: "Atomizador B", corto: "Atom. B", verbo: "ha nebulizado" },
-  ventilador: { campo: "ventilador_on", nombre: "Ventilador", corto: "Vent.", verbo: "ha ventilado" },
-  calentador: { campo: "calentador_on", nombre: "Calentador", corto: "Calor", verbo: "ha calentado" },
+  atomizador_a: { campo: "atomizador_a_on", nombre: "Atomizador A", verbo: "ha nebulizado" },
+  atomizador_b: { campo: "atomizador_b_on", nombre: "Atomizador B", verbo: "ha nebulizado" },
+  ventilador: { campo: "ventilador_on", nombre: "Ventilador", verbo: "ha ventilado" },
+  calentador: { campo: "calentador_on", nombre: "Calentador", verbo: "ha calentado" },
 } satisfies Record<IdActuador, ActuadorFranja>;
 
 /** Qué hace una salida añadida en pasado, para el resumen de su franja. */
@@ -34,13 +34,9 @@ const VERBO_FUNCION: Partial<Record<FuncionSalida, string>> = {
   calor: "ha calentado",
 };
 
-/** La franja de una salida añadida: «Atomizador C», «Atom. C». */
+/** La franja de una salida añadida: «Atomizador C», con su nombre entero. */
 function franjaExtra(id: string, funcion: FuncionSalida | null): ActuadorFranja {
-  const nombre = nombreSalida(id);
-  const [cabeza, ...resto] = id.split("_");
-  const abreviada = { atomizador: "Atom.", ventilador: "Vent.", calentador: "Calor" }[cabeza];
-  const corto = abreviada && resto.length > 0 ? `${abreviada} ${resto.join(" ").toUpperCase().slice(0, 4)}` : nombre.slice(0, 8);
-  return { salida: id, nombre, corto, verbo: (funcion && VERBO_FUNCION[funcion]) ?? "ha estado encendida" };
+  return { salida: id, nombre: nombreSalida(id), verbo: (funcion && VERBO_FUNCION[funcion]) ?? "ha estado encendida" };
 }
 
 export function SeccionHistorico({ ctx }: { ctx: ContextoPanel }) {
@@ -50,7 +46,8 @@ export function SeccionHistorico({ ctx }: { ctx: ContextoPanel }) {
   const puntos = pagina === "historico" ? historicoEnCache(estacion.id, rango, hasta_s, zona) : [];
   // Cambios de fase y cosechas de sus cultivos, como marcas verticales en las gráficas.
   const marcas = pagina === "historico" ? marcasCultivo(estacion.id, desde_s, hasta_s) : [];
-  const comun = { puntos, desde_s, hasta_s, cubo_s, zona, marcas };
+  // Las gráficas apiladas comparten cursor: leer una marca el mismo instante en las demás.
+  const comun = { puntos, desde_s, hasta_s, cubo_s, zona, marcas, cursor: `historico-${estacion.id}` };
   // Franjas de actividad bajo cada gráfica. Si la estación dice ahora que un actuador no
   // está instalado no se dibuja; si no responde, deciden los datos del periodo.
   // Las salidas añadidas van bajo la gráfica de lo que mueven (por su función): las del

@@ -9,6 +9,8 @@
 //   pasan de un punto al siguiente, Inicio y Fin van a los extremos, Re Pág y Av Pág saltan un
 //   décimo, y Escape la quita. Su `aria-valuetext` es la lectura, así que el lector de
 //   pantalla la dice al moverse.
+// - Cursor compartido (`cursor`): las gráficas apiladas de un grupo marcan el instante que se
+//   lee en cualquiera de ellas, con su línea, sus puntos y su etiqueta (cursor-compartido.ts).
 // - Opcional, solo en el explorador: acercar arrastrando (la página navega a `&z=…`) y
 //   descargar la gráfica como PNG o SVG con sus estilos dentro.
 // Los puntos de lectura (`PuntoLectura`, src/lib/grafica.ts) vienen hechos del servidor, con
@@ -16,10 +18,21 @@
 // como estaba: el resumen en texto y la tabla siguen siendo la alternativa.
 
 import { useRouter } from "next/navigation";
-import { useRef, useState, useSyncExternalStore, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type KeyboardEvent,
+  type PointerEvent,
+  type ReactNode,
+} from "react";
 import { tramoArrastrado } from "@/lib/explorador";
 import { lecturaMasCercana, textoLectura, type EjeLectura, type PuntoLectura } from "@/lib/grafica";
 import { Boton } from "@/app/componentes/boton";
+import { instanteDeX, leerCursor, publicarCursor, suscribirCursor, xDeInstante } from "./cursor-compartido";
 
 /** Lo que la capa necesita de la geometría: el viewBox y el área de dibujo. */
 export interface GeometriaLectura {
@@ -47,6 +60,11 @@ export interface PropsLectura {
   descarga?: { titulo: string; archivo: string };
   /** Punto que se lee al llegar con el teclado: el primero, o el último (lo más reciente de una serie). */
   inicio?: "primero" | "ultimo";
+  /**
+   * Cursor compartido con las demás gráficas del mismo `grupo` (solo en gráficas de tiempo,
+   * eje `x`): el tramo de tiempo que va de `x0` a `x1` del área.
+   */
+  cursor?: { grupo: string; desde_s: number; hasta_s: number };
 }
 
 interface Props extends PropsLectura {
@@ -159,6 +177,7 @@ export function LecturaGrafica({
   zoom,
   descarga,
   inicio = "primero",
+  cursor,
   estirada = false,
   como = "div",
   className,
@@ -170,6 +189,23 @@ export function LecturaGrafica({
   /** Arrastre en curso: dónde empezó y por dónde va, en unidades del viewBox. */
   const [arrastre, setArrastre] = useState<{ x0: number; x1: number } | null>(null);
   const [fallo, setFallo] = useState<string | null>(null);
+  const id = useId();
+  const grupo = eje === "x" ? (cursor?.grupo ?? null) : null;
+  const suscribir = useCallback((avisar: () => void) => (grupo ? suscribirCursor(grupo, avisar) : () => {}), [grupo]);
+  const compartido = useSyncExternalStore(
+    suscribir,
+    () => (grupo ? leerCursor(grupo) : null),
+    () => null,
+  );
+  const ejeTiempo = cursor ? { x0: g.x0, x1: g.x1, desde_s: cursor.desde_s, hasta_s: cursor.hasta_s } : null;
+  // Lo que se lee aquí se publica para las demás gráficas del grupo; al soltarlo, se quita.
+  const tPropio = lectura && ejeTiempo ? instanteDeX(lectura.x, ejeTiempo) : null;
+  useEffect(() => {
+    if (!grupo) return;
+    if (tPropio === null) publicarCursor(grupo, null, id);
+    else publicarCursor(grupo, { origen: id, t: tPropio });
+  }, [grupo, id, tPropio]);
+  useEffect(() => () => (grupo ? publicarCursor(grupo, null, id) : undefined), [grupo, id]);
   // El deslizador y los botones de descarga solo valen con JavaScript: en el HTML del servidor no salen.
   const conJs = useSyncExternalStore(
     sinSuscripcion,
@@ -300,11 +336,21 @@ export function LecturaGrafica({
     }
   }
 
-  const punto = lectura?.indice != null ? puntos[lectura.indice] : null;
-  const textoDeslizador = punto ? textoLectura(punto) + (lectura?.marca ? `. ${lectura.marca}` : "") : "Sin lectura";
+  // El instante que se lee en otra gráfica del grupo, llevado a este eje: el punto más cercano.
+  let reflejo: Lectura | null = null;
+  if (!lectura && compartido && compartido.origen !== id && ejeTiempo) {
+    const x = xDeInstante(compartido.t, ejeTiempo);
+    const indice = x === null ? null : lecturaMasCercana(puntos, x, g.y0, "x", distanciaMax);
+    if (x !== null) reflejo = { indice, x: indice === null ? x : puntos[indice].x, y: g.y0, marca: null };
+  }
+  const textoPropio = lectura?.indice != null ? textoLectura(puntos[lectura.indice]) + (lectura.marca ? `. ${lectura.marca}` : "") : null;
+  const textoDeslizador = textoPropio ?? "Sin lectura";
+  // A partir de aquí, lo que se dibuja: la lectura propia o, sin ella, la del grupo.
+  const vista = lectura ?? reflejo;
+  const punto = vista?.indice != null ? puntos[vista.indice] : null;
   // La etiqueta se ancla al lado izquierdo o derecho del punto según dónde quepa, y en la
   // nube y las barras horizontales, a su altura.
-  const izquierda = lectura ? lectura.x > (g.x0 + g.x1) / 2 : false;
+  const izquierda = vista ? vista.x > (g.x0 + g.x1) / 2 : false;
   const conAltura = eje !== "x";
   const seleccion = arrastre ? { x: Math.min(arrastre.x0, arrastre.x1), ancho: Math.abs(arrastre.x1 - arrastre.x0) } : null;
   const Envoltorio = como;
@@ -343,43 +389,43 @@ export function LecturaGrafica({
             onBlur={() => setLectura(null)}
           />
         ) : null}
-        {lectura || seleccion ? (
-          <span className="capa-lectura" aria-hidden="true">
+        {vista || seleccion ? (
+          <span className={`capa-lectura${reflejo ? " lectura-compartida" : ""}`} aria-hidden="true" data-cursor-compartido={reflejo ? "" : undefined}>
             <svg viewBox={`0 0 ${g.ancho} ${g.alto}`} preserveAspectRatio={estirada ? "none" : "xMidYMid meet"}>
               {seleccion ? (
                 <rect className="seleccion-zoom" x={seleccion.x} y={g.y0} width={seleccion.ancho} height={g.y1 - g.y0} />
               ) : null}
-              {lectura && eje === "x" ? (
-                <line className="linea-lectura" x1={lectura.x} x2={lectura.x} y1={g.y0} y2={g.y1} />
+              {vista && eje === "x" ? (
+                <line className="linea-lectura" x1={vista.x} x2={vista.x} y1={g.y0} y2={g.y1} />
               ) : null}
-              {lectura && eje === "y" ? (
-                <line className="linea-lectura" x1={g.x0} x2={g.x1} y1={lectura.y} y2={lectura.y} />
+              {vista && eje === "y" ? (
+                <line className="linea-lectura" x1={g.x0} x2={g.x1} y1={vista.y} y2={vista.y} />
               ) : null}
-              {lectura && eje === "xy" ? <circle className="anillo-lectura" cx={lectura.x} cy={lectura.y} r={7} /> : null}
+              {vista && eje === "xy" ? <circle className="anillo-lectura" cx={vista.x} cy={vista.y} r={7} /> : null}
               {/* En la minigráfica, estirada sin proporción, un punto saldría ovalado: basta la línea. */}
               {punto?.valores.map((v, i) =>
                 v.y === undefined || estirada ? null : (
                   <circle
                     key={i}
                     className={["punto-lectura", v.clase].filter(Boolean).join(" ")}
-                    cx={lectura!.x}
+                    cx={vista!.x}
                     cy={v.y}
                     r={3.5}
                   />
                 ),
               )}
             </svg>
-            {lectura ? (
+            {vista && (punto || vista.marca) ? (
               <span
                 className={`etiqueta-lectura${izquierda ? " a-la-izquierda" : ""}`}
                 style={{
-                  left: `${(lectura.x / g.ancho) * 100}%`,
-                  ...(conAltura ? { top: `${(lectura.y / g.alto) * 100}%` } : {}),
+                  left: `${(vista.x / g.ancho) * 100}%`,
+                  ...(conAltura ? { top: `${(vista.y / g.alto) * 100}%` } : {}),
                 }}
               >
                 {punto ? <span className="hora-lectura">{punto.titulo}</span> : null}
                 {punto?.valores.map((v, i) => <span key={i}>{v.texto}</span>)}
-                {lectura.marca ? <span className="marca-lectura">{lectura.marca}</span> : null}
+                {vista.marca ? <span className="marca-lectura">{vista.marca}</span> : null}
               </span>
             ) : null}
           </span>

@@ -677,17 +677,20 @@ explorador, la distribución, las barras por día, la comparación de cultivos, 
 cuatro del tablero de rendimiento y la minigráfica) se pintan con `MarcoGrafica`
 (`marco-grafica.tsx`): la figura con su título, el SVG con su texto alternativo, el resumen, la
 tabla de datos (`TablaGrafica`) y la capa de lectura. Dentro van las primitivas de
-`primitivas-grafica.tsx` (`EjeY`, `EjeX`, `LineaBase`, `SerieLinea`, `BandaConsigna`, `Barras`,
-`FranjasActuador`, `MarcasVerticales`, `SinDatos`, `Leyenda` con `MuestraTrazo` o
-`MuestraColor`) con la geometría de `src/lib/grafica.ts`: `geometria()` da el viewBox y el área
+`primitivas-grafica.tsx` (`EjeY`, `EjeX`, `LineaBase`, `SerieLinea`, `BandaConsigna`,
+`BandaExtremos`, `Barras`, `FranjasActuador` —cada franja con el nombre entero de su salida
+encima; agranda el margen de abajo en `ALTO_FRANJA`—, `MarcasVerticales`, `SinDatos`, `Leyenda`
+con `MuestraTrazo` o `MuestraColor`) con la geometría de `src/lib/grafica.ts`: `geometria()` da el viewBox y el área
 con los márgenes comunes (720 × 220, izquierdo de 52; se cambia solo el que haga falta) y
 `escalaX()` y `escalaVertical()` pasan de datos a coordenadas. No se declaran `ANCHO`, `ALTO` ni
 márgenes propios ni se copia el camino de una línea (`tests/lectura-grafica.test.ts`). La
 lectura (`lectura-grafica.tsx`) es una sola para todas: el servidor calcula los puntos que se
 leen (`PuntoLectura`, ya con su texto) y la capa elige el más cercano al puntero o al dedo, o
 pasa de uno a otro con las flechas desde un deslizador encima de la gráfica (Tab llega a él; su
-`aria-valuetext` es la lectura). Sin JavaScript no hay deslizador ni capa y la gráfica es la
-misma. El color de una serie es `--serie`: lo pone la clase de la magnitud (`hr`, `co2`, `temp`,
+`aria-valuetext` es la lectura). Con `cursor` (`{ grupo, desde_s, hasta_s }`), las gráficas de
+tiempo apiladas de un mismo grupo comparten el instante que se lee (`cursor-compartido.ts`): el
+explorador y el histórico de una estación lo usan. Sin JavaScript no hay deslizador ni capa y la
+gráfica es la misma. El color de una serie es `--serie`: lo pone la clase de la magnitud (`hr`, `co2`, `temp`,
 `vpd`, de los tokens `--serie-*`) o la de su categoría (`linea-N`, `serie-eN`). Se enseñan en el
 catálogo, en «Marco y primitivas de las gráficas».
 
@@ -2737,18 +2740,30 @@ periodo en el explorador de gráficas», con su caja y su rango puestos) y desde
 - **Cuándo.** Los rangos rápidos del histórico (24 h, 7, 30 y 90 días, 1 año), toda la
   vida del cultivo elegido o un rango libre entre dos fechas (días enteros de la zona de
   `SETOPS_TZ`, los dos incluidos, como en la exportación; como mucho 1830 días). **La
-  resolución la elige el servidor** según lo que dura lo que se ve (`resolucionPara`): una
-  lectura por minuto hasta 2 días, medias de 10 min hasta 10 días y de 30 min hasta 31, de
-  3 h hasta 120 días y diarias a partir de ahí. Es más gruesa si la retención ya borró las
-  lecturas por minuto de ese tramo (se leen los resúmenes por hora: medias horarias como
-  muy fino, y la página lo dice) o si entre todas las cajas se pasaría de 6000 puntos por
-  magnitud, que es el tope de lo que se manda al navegador.
+  resolución la elige el servidor** según lo que dura lo que se ve. **Por defecto, media y
+  banda** (`resolucionBanda`): como mucho 300 puntos por caja (medias de 10 min en 24 h,
+  horarias en 7 días, de 3 h en 30 y diarias en 90 días y un año) y, en humedad, temperatura,
+  CO₂ y sustrato, el mínimo y el máximo de las lecturas de cada cubo como una banda tenue
+  alrededor de la media. Los extremos se calculan en la consulta (`MIN`/`MAX` sobre las filas
+  por minuto, o el menor de los mínimos y el mayor de los máximos de `lecturas_hora`:
+  `leerHistoricoEntre(…, extremos)`), no en el navegador. Al acercar, el cubo baja solo, y de
+  unas 5 h para abajo se ve minuto a minuto (sin banda: el mínimo y el máximo de un minuto son
+  su lectura). **«Minuto a minuto»** (`detalle=si`) vuelve a la resolución más fina que cabe
+  (`resolucionPara`), solo con líneas: una lectura por minuto hasta 2 días, medias de 10 min
+  hasta 10 días y de 30 min hasta 31, de 3 h hasta 120 días y diarias a partir de ahí. Es más
+  gruesa si la retención ya borró las lecturas por minuto de ese tramo (se leen los resúmenes
+  por hora: medias horarias como muy fino, y la página lo dice) o si entre todas las cajas se
+  pasaría de 6000 puntos por magnitud, que es el tope de lo que se manda al navegador.
 - **Superponer.** Todas las cajas en la misma gráfica (una por magnitud) o una gráfica por
   caja, apiladas con el mismo eje de tiempo. Cada caja tiene siempre el mismo trazo
   (continuo, discontinuo, punteado…), el mismo marcador (círculos, cuadrados, triángulos…)
   y el mismo color en todas las gráficas, y la leyenda y el resumen lo dicen en texto: no
-  depende solo del color. De fondo, la franja de consigna de cada caja (banda en humedad y
-  temperatura, máximo en CO₂), que se puede ocultar.
+  depende solo del color. Detrás de todo, la franja de consigna de cada caja (banda en
+  humedad y temperatura, máximo en CO₂), que se puede ocultar; encima, las bandas mín–máx y
+  después las medias, para que ninguna línea quede tapada. Con una gráfica por caja, las de una
+  misma magnitud tienen **la misma escala** (abarcan lo de todas las cajas), para poder
+  compararlas de un vistazo. El **cursor es común**: leer un instante en una gráfica (puntero,
+  dedo o teclado) lo marca, a rayas y con su etiqueta, en todas las demás de la página.
 - **Acercar.** Arrastrando sobre una gráfica se elige un tramo y la página pasa a
   enseñarlo, con la resolución que le toca (de un año en medias diarias a una hora minuto
   a minuto). Con teclado, y sin JavaScript, los botones «← Antes», «Acercar», «Alejar»,
@@ -2764,8 +2779,8 @@ periodo en el explorador de gráficas», con su caja y su rango puestos) y desde
   que se ve: `e` (cajas, `e=1,2`), `c` (cultivo), `m` (magnitudes), `r` (`24h`, `7d`,
   `30d`, `90d`, `1a`, `cultivo` o `libre` con `desde` y `hasta` en `AAAA-MM-DD`), `tipo`
   (`calor`, `distribucion` o `actividad`; sin él, líneas) y `color` (`consigna`, en el mapa de calor), `z`
-  (tramo acercado, `desde-hasta` en segundos Unix), `modo=separadas`, `marcas=no` y
-  `consigna=no`. Con un rango rápido la dirección dice «las últimas 24 h», no un día
+  (tramo acercado, `desde-hasta` en segundos Unix), `modo=separadas`, `marcas=no`,
+  `consigna=no` y `detalle=si` (minuto a minuto). Con un rango rápido la dirección dice «las últimas 24 h», no un día
   concreto; para fijar unas fechas, el rango libre. Lo que no vale se ignora (o se avisa)
   en vez de dar error. `GET /graficas/exportar.csv` con los mismos parámetros descarga lo
   que se ve: una fila por caja e instante, con `fecha_hora` (ISO 8601 con el desfase de la

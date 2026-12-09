@@ -22,6 +22,7 @@ import {
   MAGNITUDES,
   MARCAS_MAXIMAS,
   MAX_ESTACIONES,
+  PUNTOS_BANDA,
   PUNTOS_MAXIMOS,
   RESOLUCIONES,
   ZOOM_MINIMO_S,
@@ -30,6 +31,7 @@ import {
   ajustarZoom,
   alejar,
   consignaDe,
+  extremosDe,
   consultaExplorador,
   desplazar,
   enlaceAGraficas,
@@ -37,6 +39,7 @@ import {
   leerEstado,
   leerZoom,
   marcasSinRepetir,
+  resolucionBanda,
   resolucionPara,
   serieDe,
   tablaSeries,
@@ -88,6 +91,7 @@ describe("estado en la dirección", () => {
       modo: "juntas",
       marcas: true,
       consigna: true,
+      detalle: false,
     });
   });
 
@@ -134,15 +138,18 @@ describe("estado en la dirección", () => {
       z: "1795000000-1795003600",
       modo: "separadas",
       marcas: "no",
+      detalle: "si",
     });
     const consulta = consultaExplorador(estado);
-    expect(consulta).toBe("e=3,1&m=humedad,co2&r=libre&desde=2026-11-01&hasta=2026-11-10&modo=separadas&marcas=no&z=1795000000-1795003600");
+    expect(consulta).toBe(
+      "e=3,1&m=humedad,co2&r=libre&desde=2026-11-01&hasta=2026-11-10&modo=separadas&marcas=no&detalle=si&z=1795000000-1795003600",
+    );
     expect(leerEstado(Object.fromEntries(new URLSearchParams(consulta)))).toEqual(estado);
-    expect(enlaceExplorador(estado, { zoom: null })).toBe(
+    expect(enlaceExplorador(estado, { zoom: null, detalle: false })).toBe(
       "/graficas?e=3,1&m=humedad,co2&r=libre&desde=2026-11-01&hasta=2026-11-10&modo=separadas&marcas=no",
     );
     // Con un cultivo, las cajas no van: las pone él.
-    expect(consultaExplorador({ ...estado, cultivo: 7, rango: "cultivo", zoom: null })).toBe(
+    expect(consultaExplorador({ ...estado, cultivo: 7, rango: "cultivo", zoom: null, detalle: false })).toBe(
       "c=7&m=humedad,co2&r=cultivo&modo=separadas&marcas=no",
     );
   });
@@ -194,6 +201,33 @@ describe("resolución según el rango", () => {
         if (r !== RESOLUCIONES.at(-1)) expect(((dias * DIA) / r.cubo_s) * series, `${dias} d, ${series}`).toBeLessThanOrEqual(PUNTOS_MAXIMOS);
       }
     }
+  });
+});
+
+describe("resolución de la vista de banda (la de por defecto)", () => {
+  const cubo = (dias: number, recortado = false) => {
+    const r = resolucionBanda(dias * DIA, recortado);
+    return `${r.fuente}:${r.cubo_s}`;
+  };
+
+  it("medias de 10 min en 24 h, horarias en 7 días, de 3 h en 30 días y diarias en 90 días y un año", () => {
+    expect(cubo(1)).toBe("lecturas:600");
+    expect(cubo(7)).toBe("horas:3600");
+    expect(cubo(30)).toBe("horas:10800");
+    expect(cubo(90)).toBe("horas:86400");
+    expect(cubo(365)).toBe("horas:86400");
+    // Al acercar baja sola hasta el minuto a minuto: unas 5 h o menos.
+    expect(cubo(5 / 24)).toBe("lecturas:60");
+    expect(cubo(6 / 24)).toBe("lecturas:600");
+  });
+
+  it("nunca pasa de PUNTOS_BANDA por serie (salvo las diarias, lo más grueso) y respeta la retención", () => {
+    for (const dias of [0.01, 0.2, 1, 2, 7, 10, 31, 90, 120, 365, 800]) {
+      const r = resolucionBanda(dias * DIA);
+      if (r !== RESOLUCIONES.at(-1)) expect((dias * DIA) / r.cubo_s, `${dias} d`).toBeLessThanOrEqual(PUNTOS_BANDA);
+    }
+    expect(cubo(1, true)).toBe("horas:3600");
+    expect(cubo(0.1, true)).toBe("horas:3600");
   });
 });
 
@@ -416,7 +450,7 @@ describe("lo que se lee de la base", () => {
   });
   afterEach(() => db.close());
 
-  it("sin elegir nada: todas las cajas, las últimas 24 h y una lectura por minuto", () => {
+  it("sin elegir nada: todas las cajas, las últimas 24 h y medias de 10 min con su mínimo y su máximo", () => {
     sembrar(1, AHORA - 2 * HORA, AHORA, clima(88));
     sembrar(2, AHORA - HORA, AHORA, clima(92));
     const d = cargarExplorador({}, opciones());
@@ -424,13 +458,43 @@ describe("lo que se lee de la base", () => {
     expect(d.estado.rango).toBe("24h");
     expect(d.rango).toEqual({ desde_s: AHORA - DIA, hasta_s: AHORA });
     expect(d.visible).toEqual(d.rango);
-    expect(d.resolucion).toMatchObject({ fuente: "lecturas", cubo_s: 60 });
+    expect(d.resolucion).toMatchObject({ fuente: "lecturas", cubo_s: 600 });
+    expect(d.extremos).toBe(true);
     expect(d.series.map((s) => [s.estacion.nombre, s.indice, s.puntos.length])).toEqual([
-      ["caja1", 0, 120],
-      ["caja2", 1, 60],
+      ["caja1", 0, 12],
+      ["caja2", 1, 6],
       ["caja3", 2, 0],
     ]);
+    expect(d.series[0].puntos[0]).toMatchObject({ humedad_pct: 88, humedad_pct_min: 88, humedad_pct_max: 88 });
     expect(d.avisos).toEqual([]);
+  });
+
+  it("con «Minuto a minuto», una lectura por minuto y sin extremos", () => {
+    sembrar(1, AHORA - 2 * HORA, AHORA, clima(88));
+    const d = cargarExplorador({ e: "1", detalle: "si" }, opciones());
+    expect(d.resolucion).toMatchObject({ fuente: "lecturas", cubo_s: 60 });
+    expect(d.extremos).toBe(false);
+    expect(d.series[0].puntos).toHaveLength(120);
+    expect(d.series[0].puntos[0]).not.toHaveProperty("humedad_pct_min");
+  });
+
+  it("la banda es el mínimo y el máximo de las lecturas de cada cubo, por minutos y por horas", () => {
+    // La humedad sube un 1 % por minuto dentro de cada hora: 60 a 119 en cada una.
+    sembrar(1, AHORA - 3 * DIA, AHORA, (t) => ({ humedad_pct: 60 + ((t / 60) % 60), temperatura_c: 20, co2_ppm: 700 }));
+    const dia = cargarExplorador({ e: "1", r: "24h" }, opciones());
+    const p = dia.series[0].puntos[3];
+    expect(p.humedad_pct_max! - p.humedad_pct_min!).toBe(9);
+    expect(p.humedad_pct).toBeCloseTo((p.humedad_pct_min! + p.humedad_pct_max!) / 2);
+    expect(extremosDe(dia.series[0].puntos, "humedad")![3]).toMatchObject({ abajo: p.humedad_pct_min, arriba: p.humedad_pct_max });
+    // Las magnitudes calculadas no tienen banda.
+    expect(extremosDe(dia.series[0].puntos, "vpd")).toBeNull();
+    // En 7 días, horas: unas resumidas en lecturas_hora y las de hoy calculadas al vuelo.
+    agregarHoras(1, AHORA - 3 * DIA, AHORA - DIA, AHORA, db);
+    const semana = cargarExplorador({ e: "1", r: "7d" }, opciones());
+    expect(semana.resolucion).toMatchObject({ fuente: "horas", cubo_s: HORA });
+    const horas = semana.series[0].puntos.filter((h) => h.humedad_pct !== null);
+    expect(horas.length).toBeGreaterThan(70);
+    expect(horas.every((h) => h.humedad_pct_min === 60 && h.humedad_pct_max === 119)).toBe(true);
   });
 
   it("las cajas pedidas, en su orden; las que no existen se avisan y no cuentan", () => {
@@ -444,7 +508,8 @@ describe("lo que se lee de la base", () => {
     const d = cargarExplorador({ e: "1", desde: "2026-11-01", hasta: "2026-11-10" }, opciones());
     expect(d.estado.rango).toBe("libre");
     expect(d.rango).toEqual({ desde_s: instanteLocal(2026, 11, 1, 0, MADRID), hasta_s: instanteLocal(2026, 11, 11, 0, MADRID) });
-    expect(d.resolucion.cubo_s).toBe(600);
+    expect(d.resolucion).toMatchObject({ fuente: "horas", cubo_s: HORA });
+    expect(cargarExplorador({ e: "1", desde: "2026-11-01", hasta: "2026-11-10", detalle: "si" }, opciones()).resolucion.cubo_s).toBe(600);
     const largo = cargarExplorador({ e: "1", desde: "2026-01-01", hasta: "2026-12-01" }, opciones());
     expect(largo.resolucion).toMatchObject({ fuente: "horas", cubo_s: 86_400 });
   });
@@ -462,7 +527,7 @@ describe("lo que se lee de la base", () => {
   it("acercar un tramo sube la resolución, y los puntos son solo los del tramo", () => {
     sembrar(1, AHORA - 3 * DIA, AHORA, clima(90));
     const todo = cargarExplorador({ e: "1", r: "7d" }, opciones());
-    expect(todo.resolucion.cubo_s).toBe(600);
+    expect(todo.resolucion.cubo_s).toBe(HORA);
     const z = { desde_s: AHORA - 2 * DIA, hasta_s: AHORA - 2 * DIA + HORA };
     const cerca = cargarExplorador({ e: "1", r: "7d", z: `${z.desde_s}-${z.hasta_s}` }, opciones());
     expect(cerca.visible).toEqual(z);
@@ -479,7 +544,8 @@ describe("lo que se lee de la base", () => {
     sembrar(1, desde, AHORA, clima(90));
     agregarHoras(1, desde, AHORA, AHORA, db);
     db.prepare("DELETE FROM lecturas WHERE ts < ?").run(AHORA - DIA);
-    const d = cargarExplorador({ e: "1", r: "7d" }, opciones());
+    // Con el minuto a minuto (por defecto, 7 días ya se leen por horas).
+    const d = cargarExplorador({ e: "1", r: "7d", detalle: "si" }, opciones());
     expect(d.recortado).toBe(true);
     expect(d.resolucion).toMatchObject({ fuente: "horas", cubo_s: HORA });
     // Cinco días de horas, estén ya resumidas o todavía abiertas.
@@ -487,7 +553,7 @@ describe("lo que se lee de la base", () => {
     expect(d.series[0].puntos.length).toBeLessThanOrEqual(5 * 24 + 1);
     expect(d.series[0].puntos[0].humedad_pct).toBeCloseTo(90);
     // Lo de ayer a hoy sigue entero por minutos.
-    expect(cargarExplorador({ e: "1", r: "24h" }, opciones())).toMatchObject({ recortado: false, resolucion: { cubo_s: 60 } });
+    expect(cargarExplorador({ e: "1", r: "24h", detalle: "si" }, opciones())).toMatchObject({ recortado: false, resolucion: { cubo_s: 60 } });
   });
 
   it("un tramo antiguo por horas no trae las horas de después (las diarias de un mes pasado)", () => {
@@ -530,8 +596,9 @@ describe("lo que se lee de la base", () => {
       const [caja1, caja2] = d.series;
       expect(caja1.puntos.every((p) => p.t >= inicio - d.resolucion.cubo_s && p.t < traslado && Math.round(p.humedad_pct!) === 85)).toBe(true);
       expect(caja2.puntos.every((p) => p.t + d.resolucion.cubo_s > traslado && Math.round(p.humedad_pct!) === 95)).toBe(true);
-      expect(caja1.puntos.length).toBeGreaterThan(100);
-      expect(caja2.puntos.length).toBeGreaterThan(100);
+      // Seis días por horas: cuatro en la primera caja y dos en la segunda.
+      expect(caja1.puntos.length).toBeGreaterThan(90);
+      expect(caja2.puntos.length).toBeGreaterThan(45);
     });
 
     it("con el cultivo y un rango rápido, las últimas 24 h de la caja en la que está", () => {
@@ -616,7 +683,7 @@ describe("lo que se lee de la base", () => {
       sembrar(1, AHORA - 3 * HORA, AHORA, clima(88));
       sembrar(2, AHORA - 3 * HORA, AHORA, clima(92));
       const z = `${AHORA - 2 * HORA}-${AHORA - HORA}`;
-      const r = respuestaCsvExplorador(new URLSearchParams(`e=2&e=1&m=humedad,co2&r=24h&z=${z}`), opciones());
+      const r = respuestaCsvExplorador(new URLSearchParams(`e=2&e=1&m=humedad,co2&r=24h&z=${z}&detalle=si`), opciones());
       expect(r.headers.get("Content-Type")).toBe("text/csv; charset=utf-8");
       expect(r.headers.get("Content-Disposition")).toBe('attachment; filename="setops-graficas-2-estaciones-2026-12-04-2026-12-04.csv"');
       expect(r.headers.get("X-Setops-Resolucion")).toBe("60 s");
@@ -699,11 +766,29 @@ describe("página /graficas", () => {
     const humedad = figuras(html)[0];
     expect(humedad).toContain('data-indice-serie="0"');
     expect(humedad).toContain('data-indice-serie="1"');
-    expect(humedad).toContain("caja1 (línea continua, círculos): mínimo 88,0 %, máximo 88,0 %, media 88,0 %, último 88,0 %.");
-    expect(humedad).toContain("caja2 &lt;b&gt; (línea discontinua, cuadrados): mínimo 93,0 %");
+    expect(humedad).toContain("caja1 (línea continua, círculos): lecturas entre mínimo 88,0 %, máximo 88,0 %, media 88,0 %, último 88,0 %.");
+    expect(humedad).toContain("caja2 &lt;b&gt; (línea discontinua, cuadrados): lecturas entre mínimo 93,0 %");
+    // Por defecto, cada caja es su media con la banda del mínimo al máximo, y el cursor es común.
+    expect(humedad).toContain('data-banda-extremos="0"');
+    expect(humedad).toContain('data-banda-extremos="1"');
+    expect(html).toMatch(/<nav[^>]*aria-label="Cómo se dibuja"/);
+    expect(html).toContain("la media de 10 minutos, con una banda del mínimo al máximo de sus lecturas");
     // La consigna de fondo: banda en humedad, máximo en CO₂.
     expect(humedad).toContain('data-consigna="banda"');
     expect(figuras(html)[2]).toContain('data-consigna="maximo"');
+  });
+
+  it("con una gráfica por caja, las de la misma magnitud comparten escala para poder compararlas", async () => {
+    const html = await pagina({ m: "humedad", modo: "separadas", consigna: "no" });
+    const fs = figuras(html);
+    expect(fs).toHaveLength(2);
+    const ejeY = (f: string) => [...f.matchAll(/text-anchor="end">([^<]+)</g)].map((m) => m[1]);
+    // caja1 está en el 88 % y caja2 en el 93 %: las dos escalas abarcan los dos valores.
+    expect(ejeY(fs[0]).length).toBeGreaterThan(1);
+    expect(ejeY(fs[0])).toEqual(ejeY(fs[1]));
+    const valores = ejeY(fs[0]).map((v) => Number(v.replace(",", ".")));
+    expect(Math.min(...valores)).toBeLessThanOrEqual(88);
+    expect(Math.max(...valores)).toBeGreaterThanOrEqual(93);
   });
 
   it("cada gráfica conserva su alternativa accesible: resumen ligado al SVG y tabla, con ids que no se repiten", async () => {
@@ -801,7 +886,10 @@ describe("página /graficas", () => {
 
   it("GET /graficas/exportar.csv devuelve lo que se ve", async () => {
     const { GET } = await import("@/app/graficas/exportar.csv/route");
-    const r = await GET(new Request(`http://web.test/graficas/exportar.csv?e=${caja1}&m=humedad&r=24h`));
+    // Con la vista por defecto, las medias de 10 minutos que se ven.
+    const medias = await GET(new Request(`http://web.test/graficas/exportar.csv?e=${caja1}&m=humedad&r=24h`));
+    expect((await medias.text()).trimEnd().split("\n")).toHaveLength(1 + 6 * 6);
+    const r = await GET(new Request(`http://web.test/graficas/exportar.csv?e=${caja1}&m=humedad&r=24h&detalle=si`));
     expect(r.status).toBe(200);
     const lineas = (await r.text()).trimEnd().split("\n");
     expect(lineas[0]).toBe("fecha_hora,estacion,humedad_pct");

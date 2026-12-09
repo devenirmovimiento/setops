@@ -1,9 +1,13 @@
 // Gráfica del explorador (/graficas): una magnitud con una línea por caja, en SVG generado
-// en el servidor y sin librerías, como `grafica.tsx`. Cada caja se distingue por el trazo
-// de su línea y por un marcador cada pocos puntos, además del color, y la leyenda va dentro
-// del propio SVG para que salga también en la imagen descargada. De fondo, la consigna de
-// cada caja (banda o máximo); encima, las marcas del periodo como líneas verticales con su
-// texto. La capa cliente común (`lectura-grafica.tsx`, vía `MarcoGrafica`) añade la lectura
+// en el servidor y sin librerías, como `grafica.tsx`. Por defecto cada caja es la media de
+// cada cubo con una banda tenue del mínimo al máximo (los puntos ya traen los extremos,
+// calculados en la consulta); con «Minuto a minuto» o al acercar mucho, solo la línea. Cada
+// caja se distingue por el trazo de su línea y por un marcador cada pocos puntos, además del
+// color, y la leyenda va dentro del propio SVG para que salga también en la imagen
+// descargada. Detrás de todo, la consigna de cada caja (banda o máximo); encima, las marcas
+// del periodo como líneas verticales con su texto. Con `dominio`, el eje Y abarca lo mismo
+// que las demás gráficas de la magnitud (una por caja, con la misma escala), y con `cursor`
+// el instante que se lee se marca en todas las del grupo. La capa cliente común (`lectura-grafica.tsx`, vía `MarcoGrafica`) añade la lectura
 // con el puntero y el teclado, el acercamiento arrastrando y la descarga en PNG o SVG; sin
 // JavaScript la gráfica es la misma.
 // Para quien no la ve: un resumen en texto por caja y una tabla desplegable con las medias.
@@ -12,8 +16,10 @@ import {
   ESTILOS_SERIE,
   MAGNITUDES,
   consignaDe,
+  extremosDe,
   serieDe,
   tablaSeries,
+  valoresEje,
   type IdMagnitud,
   type Magnitud,
   type MarcaExplorador,
@@ -37,7 +43,7 @@ import {
 } from "@/lib/grafica";
 import type { PuntoHistorico } from "@/lib/historico";
 import { MarcoGrafica } from "./marco-grafica";
-import { BandaConsigna, EjeX, EjeY, MarcasVerticales, SerieLinea, SinDatos, TablaGrafica } from "./primitivas-grafica";
+import { BandaConsigna, BandaExtremos, EjeX, EjeY, MarcasVerticales, SerieLinea, SinDatos, TablaGrafica } from "./primitivas-grafica";
 import { Explicacion } from "./compartidos";
 
 export interface SerieGrafica {
@@ -63,6 +69,13 @@ interface Props {
   consigna?: boolean;
   /** Dirección de la página sin el acercamiento: al arrastrar se le añade `&z=…`. Sin ella no se acerca. */
   hrefZoom?: string;
+  /**
+   * Valores que el eje Y abarca además de los propios: los de las demás cajas en la vista de
+   * una gráfica por caja, para que todas tengan la misma escala y se puedan comparar.
+   */
+  dominio?: readonly number[];
+  /** Grupo del cursor compartido: las gráficas apiladas de la página marcan el mismo instante. */
+  cursor?: string;
 }
 
 /** Alto del área de dibujo, sin la leyenda de arriba. */
@@ -113,20 +126,27 @@ export function GraficaExplorador(props: Props) {
   const datos = series.map((s) => {
     const serie = serieDe(s.puntos, magnitud);
     const estilo = ESTILOS_SERIE[s.indice % ESTILOS_SERIE.length];
+    const banda = extremosDe(s.puntos, magnitud);
+    const resumen = resumenSerie(serie);
+    // Con la banda, el mínimo y el máximo del periodo son los de las lecturas, no los de las medias.
+    const conBanda = banda?.filter((p) => p.v !== null) ?? [];
+    if (resumen && conBanda.length > 0) {
+      resumen.minimo = Math.min(...conBanda.map((p) => p.abajo));
+      resumen.maximo = Math.max(...conBanda.map((p) => p.arriba));
+    }
     return {
       ...s,
       estilo,
       serie,
-      resumen: resumenSerie(serie),
+      banda: conBanda.length > 0 ? banda : null,
+      resumen,
       consigna: props.consigna === false ? null : consignaDe(s.puntos, magnitud),
     };
   });
   const huecoMax = cubo_s * 3;
-  const valores = [...(mag.dominio ?? [])].concat(datos.flatMap((d) => [
-    ...d.serie.flatMap((p) => (p.v === null ? [] : [p.v])),
-    ...(d.consigna ?? []).flatMap((l) => (l.v === null ? [] : [l.arriba, l.abajo])),
-  ]));
+  const valores = [...(props.dominio ?? []), ...datos.flatMap((d) => valoresEje(d.puntos, magnitud, props.consigna !== false))];
   const conDatos = datos.some((d) => d.resumen !== null);
+  const conBandas = datos.some((d) => d.banda !== null);
   const y = escalaY(valores, mag.minimoRango);
   const px = escalaX(geo, desde_s, hasta_s);
   const py = escalaVertical(geo, y.min, y.max);
@@ -149,17 +169,21 @@ export function GraficaExplorador(props: Props) {
       )
     : null;
 
-  // Lo que se lee con el puntero o el teclado: un punto por cubo con algún dato, con el valor de cada caja.
+  // Lo que se lee con el puntero o el teclado: un punto por cubo con algún dato, con el valor
+  // de cada caja y, con la banda, su mínimo y su máximo.
   const porCaja = datos.map((d) => new Map(d.serie.flatMap((p) => (p.v === null ? [] : [[p.t, p.v] as const]))));
+  const extremosPorCaja = datos.map((d) => new Map((d.banda ?? []).flatMap((p) => (p.v === null ? [] : [[p.t, p] as const]))));
   const instantes = [...new Set(porCaja.flatMap((m) => [...m.keys()]))].sort((a, b) => a - b);
   const lectura: PuntoLectura[] = instantes.map((t) => ({
     x: redondear(xc(t)),
     titulo: fechaHora(t, zona),
     valores: datos.flatMap((d, i) => {
       const v = porCaja[i].get(t);
+      const e = extremosPorCaja[i].get(t);
+      const rango = e ? ` (${cifra(e.abajo, mag.decimales)}–${cifra(e.arriba, mag.decimales)})` : "";
       return v === undefined
         ? []
-        : [{ texto: `${series.length > 1 ? `${d.nombre}: ` : ""}${conUnidad(v)}`, y: redondear(py(v)), clase: `serie-e${d.indice}` }];
+        : [{ texto: `${series.length > 1 ? `${d.nombre}: ` : ""}${conUnidad(v)}${rango}`, y: redondear(py(v)), clase: `serie-e${d.indice}` }];
     }),
   }));
 
@@ -175,7 +199,9 @@ export function GraficaExplorador(props: Props) {
       svg={{
         "aria-describedby": idResumen,
         "aria-label": conDatos
-          ? `${titulo}: ${series.length === 1 ? `la línea de ${series[0].nombre}` : `una línea por caja (${series.map((s) => s.nombre).join(", ")})`}${descripcionConsigna}` +
+          ? `${titulo}: ${series.length === 1 ? `la línea de ${series[0].nombre}` : `una línea por caja (${series.map((s) => s.nombre).join(", ")})`}` +
+            (conBandas ? ", cada una con la media y una banda del mínimo al máximo" : "") +
+            descripcionConsigna +
             (marcas.length ? ` y ${marcas.length} ${marcas.length === 1 ? "marca" : "marcas"} del periodo` : "")
           : `${titulo}: sin datos en este periodo`,
       }}
@@ -185,6 +211,7 @@ export function GraficaExplorador(props: Props) {
         nombre: `Leer los valores de ${titulo}`,
         inicio: "ultimo",
         marcas: marcas.map((m) => ({ x: redondear(m.x), texto: m.texto })),
+        cursor: props.cursor ? { grupo: props.cursor, desde_s, hasta_s } : undefined,
         zoom: props.hrefZoom ? { href: props.hrefZoom, desde_s, hasta_s } : undefined,
         descarga: {
           titulo: `${titulo} (${mag.unidad}), del ${fechaHora(desde_s, zona)} al ${fechaHora(hasta_s, zona)}`,
@@ -199,7 +226,7 @@ export function GraficaExplorador(props: Props) {
               <li key={d.indice}>
                 {d.nombre} (línea {d.estilo.trazo}, {d.estilo.marcador}):{" "}
                 {d.resumen
-                  ? `mínimo ${conUnidad(d.resumen.minimo)}, máximo ${conUnidad(d.resumen.maximo)}, media ${conUnidad(d.resumen.media)}, último ${conUnidad(d.resumen.ultimo)}.`
+                  ? `${d.banda ? "lecturas entre " : ""}mínimo ${conUnidad(d.resumen.minimo)}, máximo ${conUnidad(d.resumen.maximo)}, media ${conUnidad(d.resumen.media)}, último ${conUnidad(d.resumen.ultimo)}.`
                   : "sin datos en este periodo."}
               </li>
             ))}
@@ -238,6 +265,7 @@ export function GraficaExplorador(props: Props) {
         const yL = 12 + Math.floor(i / POR_FILA) * FILA_LEYENDA;
         return (
           <g key={`l${d.indice}`} className="leyenda-serie">
+            {d.banda ? <rect className={`banda-extremos serie-e${d.indice}`} x={x} y={yL - 5} width={30} height={10} /> : null}
             <path className={`serie-explorador serie-e${d.indice}`} data-indice-serie={d.indice} d={`M${x},${yL}h30`} />
             <path className={`marcador-explorador serie-e${d.indice}`} d={trazoMarcador(d.indice, x + 15, yL)} />
             <text className="eje nombre-serie" x={x + 36} y={yL + 4}>
@@ -262,6 +290,20 @@ export function GraficaExplorador(props: Props) {
             y={py}
           />
         ))}
+
+        {/* La banda de cada caja, debajo de todas las líneas: ninguna media queda tapada. */}
+        {datos.map((d) =>
+          d.banda ? (
+            <BandaExtremos
+              key={`b${d.indice}`}
+              tramos={tramos(d.banda, huecoMax)}
+              x={xc}
+              y={py}
+              className={`serie-e${d.indice}`}
+              datos={{ "data-banda-extremos": d.indice }}
+            />
+          ) : null,
+        )}
 
         {datos.map((d) => {
           const partes = tramos(d.serie, huecoMax);
