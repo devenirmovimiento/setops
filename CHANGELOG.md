@@ -15,6 +15,11 @@ publica: «Publicar una versión» en [README.md](README.md).
   línea de texto, y «Anotar» la guarda. Con peso se apunta como cosecha y sin él como nota. La
   confirmación queda junto al botón con «Deshacer», que la manda a la papelera; «Más campos»
   lleva al formulario entero, que sigue siendo lo que abre el enlace sin JavaScript.
+- (web) **Comparar cajas en vivo.** En Estaciones (`/estaciones#comparar`), de dos a cuatro cajas
+  lado a lado con las mismas escalas: sus medidas con la franja en una escala común (la misma
+  cifra cae en el mismo sitio en todas), su objetivo de consigna y sus salidas, y debajo la
+  última hora de humedad, CO₂ y temperatura de todas superpuesta, una línea por caja. Con
+  pocas cajas es la portada de Estaciones; con más de cuatro, se eligen. En el móvil, apiladas.
 - (web) **Tablero de cultivos por fase.** «Flujo de fases» (`/flujo`) abre ahora en un tablero:
   una columna por fase (incubación, fructificación, reposo y cosechado) con una tarjeta por
   cultivo en curso, con su dibujo, su caja, su fase y su avance. Se cambia de fase arrastrando

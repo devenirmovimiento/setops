@@ -1,0 +1,278 @@
+// Comparar cajas en vivo (en Estaciones, /estaciones?cajas=…#comparar): de dos a cuatro cajas
+// lado a lado con las mismas escalas. Arriba, una columna por caja con sus tres medidas (el
+// indicador de franja con la escala común a todas, así la misma cifra cae en el mismo sitio),
+// su objetivo de consigna y sus salidas; debajo, una gráfica por magnitud con la última hora de
+// todas las cajas superpuesta, una línea por caja, en un mismo eje. En el móvil las columnas se
+// apilan. Todo sale del recolector y de la caché del histórico (src/lib/comparar-cajas.ts): se
+// pinta en el servidor y sin JavaScript se ve igual.
+
+import Link from "./enlace";
+import { fueraDeServicio, type Consignas } from "@/lib/api-estacion/tipos";
+import {
+  ANCLA_COMPARAR_CAJAS,
+  CUBO_COMPARAR_S,
+  MAXIMO_CAJAS,
+  MINIMO_CAJAS,
+  PARAMETRO_CAJAS,
+  PERIODO_COMPARAR_S,
+  minutosConDato,
+  serieUltimaHora,
+  type EleccionCajas,
+} from "@/lib/comparar-cajas";
+import type { Estacion } from "@/lib/estaciones";
+import { cifra, escalaVertical, escalaX, escalaY, etiquetaX, geometria, marcasX, redondear, tramos, type PuntoLectura } from "@/lib/grafica";
+import type { PuntoHistorico } from "@/lib/historico";
+import { escalaFranjaComun } from "@/lib/medida";
+import type { Magnitud } from "@/lib/portada";
+import type { Conexion, EstadoVivo } from "@/lib/recolector";
+import { rutaSeccion } from "@/lib/secciones-estacion";
+import { formatearFecha } from "@/lib/fechas";
+import { Aviso } from "./aviso";
+import { EstadoConexion } from "./avisos";
+import { Boton } from "./boton";
+import { TRAZOS } from "./comparar-cultivos";
+import { MarcoGrafica } from "./marco-grafica";
+import { EjeX, EjeY, Leyenda, MuestraTrazo, SerieLinea, SinDatos, TablaGrafica } from "./primitivas-grafica";
+import { InsigniaFueraDeServicio } from "./seccion-servicio";
+import { ListaSalidas, MEDIDAS, MedidasPrincipales } from "./tarjeta-estado";
+import { Tarjeta } from "./tarjeta";
+
+/** Una caja de la comparación: lo del recolector y su histórico reciente (`null` si no se ha leído). */
+export interface CajaComparada {
+  estacion: Pick<Estacion, "id" | "nombre">;
+  conexion: Conexion;
+  vivo: EstadoVivo;
+  historico: PuntoHistorico[] | null;
+}
+
+/** Las consignas que valen para comparar: ninguna si la caja está fuera de servicio (no persigue nada). */
+function consignasDe(c: CajaComparada): Consignas | null {
+  return c.vivo.estado && !fueraDeServicio(c.vivo.estado) ? (c.vivo.consignas ?? null) : null;
+}
+
+/** Las casillas para elegir qué cajas se comparan: solo si hay más de las que caben de una vez o de dos. */
+export function ElegirCajas({ todas, elegidas }: { todas: readonly Pick<Estacion, "id" | "nombre">[]; elegidas: readonly number[] }) {
+  return (
+    <form method="get" action={`/estaciones#${ANCLA_COMPARAR_CAJAS}`} className="formulario-comparar" data-elegir-cajas>
+      <fieldset className="elegir-cajas">
+        <legend>Cajas que comparar</legend>
+        {todas.map((e) => (
+          <label key={e.id} className="casilla-comparar">
+            <input type="checkbox" name={PARAMETRO_CAJAS} value={e.id} defaultChecked={elegidas.includes(e.id)} />
+            {e.nombre}
+          </label>
+        ))}
+      </fieldset>
+      <Boton type="submit">Comparar</Boton>
+      <span className="meta">
+        Marca de {MINIMO_CAJAS} a {MAXIMO_CAJAS} cajas.
+      </span>
+    </form>
+  );
+}
+
+/** La columna de una caja: su conexión, sus medidas frente a su consigna con la escala común y sus salidas. */
+function ColumnaCaja({
+  caja,
+  indice,
+  escalas,
+}: {
+  caja: CajaComparada;
+  indice: number;
+  escalas: Partial<Record<Magnitud, ReturnType<typeof escalaFranjaComun>>>;
+}) {
+  const { estacion, conexion, vivo } = caja;
+  const estado = vivo.estado;
+  const fuera = estado ? fueraDeServicio(estado) : false;
+  return (
+    <Tarjeta
+      como="li"
+      data-caja-comparada={estacion.nombre}
+      variante={conexion === "desconectada" ? "caducada" : "normal"}
+      titulo={
+        <>
+          <MuestraTrazo className={`linea-comparar linea-${indice}`} />{" "}
+          <Link href={`/estaciones/${estacion.id}`}>{estacion.nombre}</Link>
+        </>
+      }
+      junto={
+        <>
+          {fuera ? <InsigniaFueraDeServicio /> : null}
+          <EstadoConexion conexion={conexion} />
+        </>
+      }
+      pie={
+        <span className="enlaces-tarjeta">
+          <Link href={`/estaciones/${estacion.id}`} className="enlace-panel">
+            Panel →
+          </Link>
+          <Link href={`${rutaSeccion(estacion.id, "consignas")}#consignas`} className="enlace-panel">
+            Cambiar sus consignas
+          </Link>
+        </span>
+      }
+    >
+      <p className="meta solo-lector">Línea {TRAZOS[indice]} en las gráficas de la última hora.</p>
+      {estado ? (
+        <>
+          {conexion === "desconectada" ? <p className="meta">Último estado conocido, ya no es actual:</p> : null}
+          <MedidasPrincipales estado={estado} consignas={vivo.consignas} tamano="compacta" escalas={escalas} />
+          <ListaSalidas estado={estado} consignas={vivo.consignas} />
+        </>
+      ) : (
+        <p className="meta" data-sin-estado>
+          Todavía no ha contestado: no hay nada que comparar de esta caja.
+        </p>
+      )}
+    </Tarjeta>
+  );
+}
+
+/** La gráfica de una magnitud con la última hora de todas las cajas, una línea por caja, en un mismo eje. */
+export function GraficaUltimaHoraCajas({
+  cajas,
+  medida,
+  desde_s,
+  hasta_s,
+  zona,
+}: {
+  cajas: readonly CajaComparada[];
+  medida: (typeof MEDIDAS)[number];
+  desde_s: number;
+  hasta_s: number;
+  zona: string;
+}) {
+  const series = cajas.map((c) => ({ c, puntos: serieUltimaHora(c.historico ?? [], medida.magnitud, desde_s, hasta_s) }));
+  const valores = series.flatMap((s) => s.puntos.flatMap((p) => (p.v === null ? [] : [p.v])));
+  const conDatos = valores.length > 0;
+  const y = escalaY(valores, medida.minimoRango);
+  const geo = geometria();
+  const px = escalaX(geo, desde_s, hasta_s);
+  const py = escalaVertical(geo, y.min, y.max);
+  const fmt = (v: number | null) => (v === null ? "sin dato" : cifra(v, medida.decimales));
+  const minutos = minutosConDato(series.map((s) => s.puntos));
+  const valorEn = (s: (typeof series)[number], t: number) => s.puntos.find((p) => p.t === t)?.v ?? null;
+  const id = `comparar-cajas-${medida.magnitud}`;
+  const resumen = series.map((s, i) => {
+    const nombre = `${s.c.estacion.nombre} (línea ${TRAZOS[i]})`;
+    const con = s.puntos.flatMap((p) => (p.v === null ? [] : [p.v]));
+    if (con.length === 0) return `${nombre}: sin datos en la última hora.`;
+    const ultimo = con[con.length - 1];
+    return `${nombre}: de ${fmt(Math.min(...con))} a ${fmt(Math.max(...con))} ${medida.unidad}, la última ${fmt(ultimo)} ${medida.unidad}.`;
+  });
+  const lectura: PuntoLectura[] = minutos.map((t) => ({
+    x: redondear(px(t)),
+    titulo: formatearFecha(t, "hora", zona),
+    valores: series.flatMap((s, i) => {
+      const v = valorEn(s, t);
+      return v === null ? [] : [{ texto: `${s.c.estacion.nombre}: ${fmt(v)} ${medida.unidad}`, y: redondear(py(v)), clase: `linea-${i}` }];
+    }),
+  }));
+  return (
+    <MarcoGrafica
+      data-grafica-cajas={medida.magnitud}
+      titulo={medida.titulo}
+      meta={`última hora, en ${medida.unidad}`}
+      antes={
+        <Leyenda
+          entradas={series.map((s, i) => ({
+            clave: s.c.estacion.id,
+            muestra: <MuestraTrazo className={`linea-comparar linea-${i}`} />,
+            texto: `Línea ${TRAZOS[i]}: ${s.c.estacion.nombre}`,
+          }))}
+        />
+      }
+      geo={geo}
+      svg={{
+        "aria-describedby": `resumen-${id}`,
+        "aria-label": conDatos ? `${medida.titulo} en la última hora, una línea por caja` : `${medida.titulo}: sin datos de ninguna caja en la última hora`,
+      }}
+      lectura={{ puntos: lectura, distanciaMax: Math.max(geo.anchoArea / 60, 8), nombre: `Leer ${medida.titulo} de cada caja` }}
+      despues={
+        <ul className="resumen-actividad" id={`resumen-${id}`}>
+          {resumen.map((r, i) => (
+            <li key={i}>{r}</li>
+          ))}
+        </ul>
+      }
+      tabla={
+        minutos.length ? (
+          <TablaGrafica
+            resumen="Ver los datos en una tabla (cada minuto)"
+            etiqueta={`Tabla de ${medida.titulo} de cada caja`}
+            caption={
+              <>
+                {medida.titulo} de cada caja en la última hora, minuto a minuto, en {medida.unidad}.
+              </>
+            }
+            columnas={["Hora", ...series.map((s) => s.c.estacion.nombre)]}
+            filas={minutos.map((t) => ({ clave: t, cabecera: formatearFecha(t, "hora", zona), celdas: series.map((s) => fmt(valorEn(s, t))) }))}
+          />
+        ) : null
+      }
+    >
+      <EjeY geo={geo} marcas={y.marcas} y={py} />
+      <EjeX geo={geo} marcas={marcasX(desde_s, hasta_s, zona).map((t) => ({ v: t, texto: etiquetaX(t, true, zona) }))} x={px} />
+      {series.map((s, i) => (
+        <g key={s.c.estacion.id} data-serie={s.c.estacion.nombre}>
+          {/* Un minuto sin dato (más de dos seguidos) corta la línea. */}
+          <SerieLinea
+            tramos={tramos(s.puntos, CUBO_COMPARAR_S * 2)}
+            x={px}
+            y={py}
+            className={`linea-comparar linea-${i}`}
+            claseSuelto={`punto-comparar linea-${i}`}
+            radio={2.5}
+            datos={{ "data-trazo": i }}
+          />
+        </g>
+      ))}
+      {!conDatos ? <SinDatos geo={geo}>Sin datos de ninguna caja en la última hora</SinDatos> : null}
+    </MarcoGrafica>
+  );
+}
+
+/**
+ * La comparación entera: el aviso si se pidió algo que no vale, las casillas para elegir (con
+ * más cajas de las que caben de una vez), las columnas y las gráficas de la última hora.
+ */
+export function ComparacionCajas({
+  cajas,
+  todas,
+  eleccion,
+  hasta_s,
+  zona,
+}: {
+  /** Las elegidas, en orden. */
+  cajas: readonly CajaComparada[];
+  todas: readonly Pick<Estacion, "id" | "nombre">[];
+  eleccion: EleccionCajas;
+  hasta_s: number;
+  zona: string;
+}) {
+  const consignas = cajas.map(consignasDe);
+  const escalas = Object.fromEntries(MEDIDAS.map((m) => [m.magnitud, escalaFranjaComun(m.magnitud, consignas)])) as Partial<
+    Record<Magnitud, ReturnType<typeof escalaFranjaComun>>
+  >;
+  const desde_s = hasta_s - PERIODO_COMPARAR_S;
+  return (
+    <>
+      {eleccion.aviso ? (
+        <Aviso tono="aviso" como="p" data-aviso-cajas>
+          {eleccion.aviso}
+        </Aviso>
+      ) : null}
+      {todas.length > MINIMO_CAJAS ? <ElegirCajas todas={todas} elegidas={eleccion.ids} /> : null}
+      <ul className="lista-limpia comparar-cajas" data-cajas={cajas.length}>
+        {cajas.map((c, i) => (
+          <ColumnaCaja key={c.estacion.id} caja={c} indice={i} escalas={escalas} />
+        ))}
+      </ul>
+      <div className="graficas-cajas" data-graficas-cajas>
+        {MEDIDAS.map((m) => (
+          <GraficaUltimaHoraCajas key={m.magnitud} cajas={cajas} medida={m} desde_s={desde_s} hasta_s={hasta_s} zona={zona} />
+        ))}
+      </div>
+    </>
+  );
+}

@@ -1229,7 +1229,7 @@ a día, y lleva lo demás —más complejidad o más profundidad— a sus subsec
 | Cultivos (`/cultivos`) | **En curso**: los cultivos en curso con su fase y su día | **Todos** (`/cultivos/todos`: en curso y cerrados, tablas que se ordenan, filtran y paginan, casillas para comparar —con 2 a 4 marcados la comparación sale arriba, en `#comparacion`— y el CSV), **Diario**, **Flujo de fases** (`/flujo`: el tablero por fase y, en «Por receta», el flujo de cada receta), **Especies y recetas** (`/recetas`, cada especie plegada con su ficha y sus recetas, y el alta de una receta en el panel derecho; `/especies` redirige aquí) y **Etiquetas** |
 | Sistema (`/sistema`) | **Ajustes**: cada grupo con su estado y sus controles, que se guarda por separado, con índice lateral en escritorio y acordeón en el móvil (`ConIndice`); lo que solo se cambia al desplegar, en la tabla plegada «Solo desde el despliegue» (`src/lib/variables-despliegue.ts`) | Vistas, Integraciones, **Versión** (`/sistema/version`; antes, `/sistema#version`) y Papelera |
 | Referencia (`/referencia/ayuda`; `/referencia` lleva aquí) | **Ayuda** | Novedades, Cableado y Componentes. Fueron pestañas de Sistema: `/sistema/ayuda`, `/sistema/novedades`, `/cableado` y `/sistema/componentes/…` redirigen (308, con la consulta) a su sitio (`REDIRECCIONES_REFERENCIA`, next.config.ts), y en las vistas conservan su clave de entonces (`seccion:sistema/cableado/…`) |
-| Estaciones (`/estaciones`) | Por caja, lo del día a día (lo demás, en las subsecciones de cada estación, también su placa) | — |
+| Estaciones (`/estaciones`) | Comparar cajas (`#comparar`, con dos o más) y, por caja, lo del día a día (lo demás, en las subsecciones de cada estación, también su placa) | — |
 
 Las secciones de una estación y de un cultivo salen de sus listas (`SECCIONES_ESTACION` y
 `SECCIONES_CULTIVO`, con `PAGINAS_ESTACION`/`PAGINAS_CULTIVO` y `pestanasEstacion`/
@@ -1275,6 +1275,16 @@ En **Estaciones** (`/estaciones`) sale de cada estación el nombre, la conexión
 avisos, las tres medidas frente a su consigna con la minigráfica de 24 h, cada salida con
 su frase, el cultivo en curso y el enlace a su página. Lo demás está en sus subsecciones;
 quitarla, en su «Configuración».
+
+Con dos o más estaciones, **Comparar cajas** (`#comparar`, clave de vista
+`seccion:estaciones/comparar`; `src/lib/comparar-cajas.ts` y `componentes/comparar-cajas.tsx`)
+pone de dos a cuatro lado a lado con las mismas escalas: una columna por caja con sus medidas
+(la franja con la escala común de todas, `escalaFranjaComun` en `src/lib/medida.ts`), su
+objetivo de consigna, sus salidas y el enlace a cambiar sus consignas; debajo, una gráfica por
+magnitud con la última hora de todas superpuesta, una línea por caja (trazo y color, como al
+comparar cultivos). En el móvil las columnas se apilan. Con hasta cuatro cajas es lo primero
+de la página y van todas; con más, va detrás de la lista y se eligen con casillas
+(`?cajas=1,3`).
 
 En **Cultivos** (`/cultivos`) salen los cultivos en curso, cada uno con su fase y su día
 (`faseDelCultivo` en `src/lib/recetas.ts`: la fase de su receta; sin ella, el último cambio

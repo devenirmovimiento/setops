@@ -11,6 +11,7 @@ import { textoMotivo } from "@/lib/arranques";
 import { duracion } from "@/lib/duracion";
 import { contextoDe, type ContextoExplicacion } from "@/lib/explicacion";
 import type { PuntoHistorico } from "@/lib/historico";
+import type { EscalaFranja } from "@/lib/medida";
 import type { Magnitud } from "@/lib/portada";
 import type { Vista } from "@/lib/vista";
 import { Minigrafica, textoMinigrafica } from "./minigrafica";
@@ -31,7 +32,7 @@ export function textoReinicio(diagnostico: Diagnostico | undefined): string | nu
 }
 
 /** Las tres medidas principales, con lo que necesita su minigráfica. */
-const MEDIDAS = [
+export const MEDIDAS = [
   { magnitud: "humedad", titulo: "Humedad", campo: "humedad_pct", unidad: "%", decimales: 1, decimalesMini: 0, minimoRango: 4, tono: "hr" },
   { magnitud: "co2", titulo: "CO₂", campo: "co2_ppm", unidad: "ppm", decimales: 0, decimalesMini: 0, minimoRango: 200, tono: "co2" },
   { magnitud: "temperatura", titulo: "Temperatura", campo: "temperatura_c", unidad: "°C", decimales: 1, decimalesMini: 1, minimoRango: 2, tono: "temp" },
@@ -81,11 +82,14 @@ export function MedidasPrincipales({
   consignas,
   historico,
   tamano = "normal",
+  escalas,
 }: {
   estado: EstadoEstacion;
   consignas?: Consignas | null;
   historico?: Historico24h;
   tamano?: TamanoMedida;
+  /** Las escalas de los indicadores de franja, si no son las de cada caja (las comunes al comparar cajas). */
+  escalas?: Partial<Record<Magnitud, EscalaFranja | null>>;
 }) {
   const { control } = estado;
   const fuera = fueraDeServicio(estado);
@@ -102,6 +106,7 @@ export function MedidasPrincipales({
           consignas={fuera ? null : consignas}
           tamano={tamano}
           vivo
+          escala={escalas?.[m.magnitud]}
           nota={fuera ? "fuera de servicio" : undefined}
           minigrafica={historico ? <MinigraficaMedida historico={historico} medida={m} /> : undefined}
         />
