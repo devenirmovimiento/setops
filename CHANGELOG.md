@@ -16,6 +16,13 @@ publica: «Publicar una versión» en [README.md](README.md).
   siempre. Leer un instante en una gráfica lo marca en todas las de la página (también en el
   histórico de una estación), con una gráfica por caja todas tienen la misma escala, y las
   franjas de las salidas bajo el histórico llevan su nombre entero.
+- (web) **Calendario con las fases como barras continuas.** En el mes y la semana, la fase de
+  cada cultivo es una barra que cruza los días (con la ilustración de su especie y un color por
+  cultivo) en vez de una franja repetida y cortada en cada día; los cambios de fase y la
+  próxima oleada estimada son hitos con un rombo, y tareas y demás, puntos de una línea con su
+  detalle al pasar por encima o al enfocarlos. En la agenda (la del móvil), las fases son
+  tramos sobre la pista del periodo y el «+» para apuntar una tarea va junto a la fecha de
+  cada día. El iCal no cambia.
 - (web) **Gráficas con un marco común y lectura con el puntero, el dedo o el teclado en todas.**
   Las once gráficas (histórico, explorador, distribución, barras por día, comparación de
   cultivos, oleadas, las cuatro del tablero de rendimiento y la minigráfica) se dibujan con las

@@ -161,6 +161,52 @@ export function eventosDelDia<T extends Pick<EventoCalendario, "dia_s" | "hasta_
   return eventos.filter((e) => e.dia_s <= dia_s && e.hasta_dia_s >= dia_s);
 }
 
+// ------------------------------------------------------------ barras de fase (la página)
+
+/** Un tramo de varios días dibujado como barra en una fila de días (una semana, o el periodo de la agenda). */
+export interface Barra<T> {
+  tramo: T;
+  /** Índice (desde 0) del primer y del último día de la fila que ocupa. */
+  desde: number;
+  hasta: number;
+  /** Carril (desde 0): las barras que se solapan van en carriles distintos. */
+  carril: number;
+  /** Si el tramo empezó antes de la fila o sigue después de ella. */
+  sigueAntes: boolean;
+  sigueDespues: boolean;
+}
+
+/**
+ * Las barras de los tramos que caen en `dias` (medianoches locales seguidas), cada una en el
+ * primer carril libre, en el orden en que vienen (por día de inicio). Para la vista de mes y
+ * de semana se llama por cada semana: un tramo que cruza el domingo sigue en la fila siguiente.
+ */
+export function barrasDeFila<T extends Pick<EventoCalendario, "dia_s" | "hasta_dia_s">>(tramos: readonly T[], dias: readonly number[]): Barra<T>[] {
+  if (dias.length === 0) return [];
+  const primero = dias[0];
+  const ultimo = dias[dias.length - 1];
+  const ocupados: number[] = []; // último día ocupado de cada carril
+  const barras: Barra<T>[] = [];
+  for (const tramo of tramos) {
+    if (tramo.hasta_dia_s < primero || tramo.dia_s > ultimo) continue;
+    let desde = dias.findIndex((d) => d >= tramo.dia_s);
+    let hasta = dias.findLastIndex((d) => d <= tramo.hasta_dia_s);
+    if (desde < 0 || hasta < 0) continue;
+    desde = Math.min(desde, hasta);
+    hasta = Math.max(desde, hasta);
+    let carril = ocupados.findIndex((fin) => fin < desde);
+    if (carril < 0) carril = ocupados.length;
+    ocupados[carril] = hasta;
+    barras.push({ tramo, desde, hasta, carril, sigueAntes: tramo.dia_s < primero, sigueDespues: tramo.hasta_dia_s > ultimo });
+  }
+  return barras;
+}
+
+/** Cuántos carriles hacen falta para unas barras. */
+export function carrilesDe(barras: readonly Pick<Barra<unknown>, "carril">[]): number {
+  return barras.reduce((n, b) => Math.max(n, b.carril + 1), 0);
+}
+
 // ------------------------------------------------------------ fuentes
 
 interface FilaCultivo {

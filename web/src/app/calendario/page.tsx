@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import Link from "@/app/componentes/enlace";
 import {
   DIAS_SEMANA,
   MODOS_CALENDARIO,
   NOMBRE_EVENTO,
   TIPOS_CALENDARIO,
+  barrasDeFila,
+  carrilesDe,
   diasEntre,
   eventosCalendario,
   eventosDelDia,
@@ -38,6 +40,8 @@ import { Boton, BotonEnlace } from "@/app/componentes/boton";
 import { Campo } from "@/app/componentes/campo";
 import { SelectorSegmentado } from "@/app/componentes/selector-segmentado";
 import { BarraFiltros } from "@/app/componentes/barra-filtros";
+import { IlustracionEspecie } from "@/app/componentes/ilustracion";
+import { formatoFecha } from "@/lib/fechas";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Calendario" };
@@ -53,14 +57,28 @@ const MARCA_ESTADO: Partial<Record<EventoCalendario["estado"], string>> = {
   hecha: "hecha",
 };
 
-/** Un evento: su icono, su nombre (para lectores de pantalla, o a la vista en la agenda) y su enlace. */
+/** Los hitos: los cambios de fase y la próxima oleada estimada. Se dibujan con un rombo. */
+const CLASES_HITO: ReadonlySet<EventoCalendario["clase"]> = new Set(["cambio_fase", "oleada"]);
+
+/** Cuántos colores de cultivo hay (`--categoria-1` a `--categoria-4`, paginas/calendario.css). */
+const COLORES_CULTIVO = 4;
+
+/** Un evento de un día, con el rango de días que cubre si es una estimación de varios (la oleada). */
+type Punto = EventoCalendario & { rango?: string };
+
+/**
+ * Un evento de un día: su icono (o su rombo, si es un hito), su nombre (para lectores de
+ * pantalla, o a la vista en la agenda), su enlace y su detalle. Es un punto compacto: el
+ * detalle sale al pasar por encima o al enfocar (o tocar) su enlace; en la rejilla, flotando
+ * sobre los días, y en la agenda, debajo.
+ */
 function Evento({
   e,
   zona,
   conNombre,
   enlaceTarea,
 }: {
-  e: EventoCalendario;
+  e: Punto;
   zona: string;
   conNombre: boolean;
   enlaceTarea: (id: number) => string;
@@ -68,6 +86,7 @@ function Evento({
   const marca = MARCA_ESTADO[e.estado];
   // Una tarea pendiente abre su panel (con «Mover a»); lo demás lleva a su página.
   const href = e.tarea_movible !== null ? enlaceTarea(e.tarea_movible) : e.href;
+  const detalle = [e.rango, e.detalle].filter(Boolean).join(" ");
   return (
     <li
       className="cal-evento"
@@ -75,18 +94,37 @@ function Evento({
       data-clase={e.clase}
       data-estado={e.estado}
       data-uid={e.uid}
+      data-hito={CLASES_HITO.has(e.clase) ? "si" : undefined}
       draggable={e.tarea_movible !== null ? true : undefined}
       data-tarea-mover={e.tarea_movible ?? undefined}
       data-titulo={e.tarea_movible !== null ? e.titulo : undefined}
-      title={e.detalle || undefined}
     >
       <IconoCalendario tipo={e.tipo} />
-      <span className={conNombre ? "cal-nombre-tipo" : "solo-lector"}>{`${NOMBRE_EVENTO[e.tipo]}: `}</span>
-      {e.hora_s !== null ? <time className="cal-hora">{textoHora(e.hora_s, zona)}</time> : null}
-      <Link href={href} scroll={e.tarea_movible === null}>
-        {e.titulo}
-      </Link>
-      {marca ? <span className={conNombre ? "cal-marca" : "solo-lector"}>{` (${marca})`}</span> : null}
+      {conNombre ? (
+        // En la agenda, el texto fluye en un bloque junto al icono.
+        <span className="cal-evento-cuerpo">
+          <span className="cal-nombre-tipo">{`${NOMBRE_EVENTO[e.tipo]}: `}</span>
+          {e.hora_s !== null ? <time className="cal-hora">{`${textoHora(e.hora_s, zona)} `}</time> : null}
+          <Link href={href} scroll={e.tarea_movible === null}>
+            {e.titulo}
+          </Link>
+          {marca ? <span className="cal-marca">{` (${marca})`}</span> : null}
+          {detalle ? <span className="cal-detalle">{` ${detalle}`}</span> : null}
+        </span>
+      ) : (
+        <>
+          <span className="solo-lector">{`${NOMBRE_EVENTO[e.tipo]}: `}</span>
+          {e.hora_s !== null ? <time className="cal-hora">{textoHora(e.hora_s, zona)}</time> : null}
+          <Link href={href} scroll={e.tarea_movible === null}>
+            {e.titulo}
+          </Link>
+          {marca ? <span className="solo-lector">{` (${marca})`}</span> : null}
+          <span className="cal-detalle">
+            <strong aria-hidden="true">{e.titulo}</strong>
+            {detalle ? <span>{` ${detalle}`}</span> : null}
+          </span>
+        </>
+      )}
     </li>
   );
 }
@@ -103,9 +141,26 @@ export default async function Calendario({ searchParams }: { searchParams: Promi
   const { desde_s, hasta_s } = periodoCalendario(modo, fecha_s, zona);
   const eventos = eventosCalendario(desde_s, hasta_s, { zona, ahora_s, filtro });
   const tramos = eventos.filter((e) => e.clase === "tramo_fase");
-  const puntuales = eventos.filter((e) => e.clase !== "tramo_fase");
   const dias = diasEntre(desde_s, hasta_s, zona);
+  const corta = formatoFecha("corta", zona);
+  const fechaCorta = (d: number) => corta.format(new Date(d * 1000));
+  // Lo de un día. La oleada estimada es un hito: se pone en el primer día de su rango que se
+  // ve, y el rango va en su detalle.
+  const puntuales: Punto[] = eventos
+    .filter((e) => e.clase !== "tramo_fase")
+    .map((e) => {
+      if (e.clase !== "oleada" || e.dia_s === e.hasta_dia_s) return e;
+      const dia = Math.max(e.dia_s, dias[0] ?? e.dia_s);
+      return { ...e, dia_s: dia, hasta_dia_s: dia, rango: `Hacia el ${fechaCorta(e.dia_s)}–${fechaCorta(e.hasta_dia_s)}.` };
+    });
   const cultivos = listarCultivos();
+  // Cada cultivo con fases a la vista, su color (por orden de aparición) y su especie.
+  const colorDe = new Map<number, number>();
+  for (const t of tramos) if (t.cultivo_id !== null && !colorDe.has(t.cultivo_id)) colorDe.set(t.cultivo_id, (colorDe.size % COLORES_CULTIVO) + 1);
+  const especieDe = new Map(cultivos.map((c) => [c.id, c.especie]));
+  const textoTramo = (t: EventoCalendario) =>
+    `${t.dia_s === t.hasta_dia_s ? textoDia(t.dia_s, zona) : `del ${textoDia(t.dia_s, zona)} al ${textoDia(t.hasta_dia_s, zona)}`}${t.estado === "prevision" ? " (previsto)" : ""}`;
+  const semanas = Array.from({ length: Math.ceil(dias.length / 7) }, (_, i) => dias.slice(i * 7, i * 7 + 7));
   const estaciones = listarEstaciones();
   const resumen = resumenTareas(ahora_s, zona);
 
@@ -192,16 +247,28 @@ export default async function Calendario({ searchParams }: { searchParams: Promi
         {tramos.length > 0 ? (
           <section className="cal-fases-agenda" aria-labelledby={`${clase}-fases`}>
             <h3 id={`${clase}-fases`}>Fases de los cultivos en este periodo</h3>
-            <ul className="cal-lista lista-limpia pila hueco-1">
-              {tramos.map((t) => (
-                <li key={t.uid} className="cal-tramo-agenda" data-uid={t.uid} data-estado={t.estado}>
-                  <IconoCalendario tipo="fase" />
-                  <Link href={t.href}>{t.titulo}</Link>{" "}
-                  <span className="meta">
-                    {t.dia_s === t.hasta_dia_s
-                      ? textoDia(t.dia_s, zona)
-                      : `del ${textoDia(t.dia_s, zona)} al ${textoDia(t.hasta_dia_s, zona)}`}
-                    {t.estado === "prevision" ? " (previsto)" : ""}
+            <div className="cal-escala meta" aria-hidden="true">
+              <span>{fechaCorta(dias[0])}</span>
+              <span>{fechaCorta(dias[dias.length - 1])}</span>
+            </div>
+            <ul className="cal-lista lista-limpia pila hueco-2">
+              {barrasDeFila(tramos, dias).map(({ tramo: t, desde, hasta }) => (
+                <li
+                  key={t.uid}
+                  className="cal-tramo-agenda"
+                  data-tramo-fase={t.uid}
+                  data-estado={t.estado}
+                  data-color={t.cultivo_id !== null ? colorDe.get(t.cultivo_id) : undefined}
+                  style={{ "--desde": desde, "--hasta": hasta + 1, "--total": dias.length } as CSSProperties}
+                >
+                  <IlustracionEspecie especie={t.cultivo_id !== null ? especieDe.get(t.cultivo_id) : null} tamano="pequena" className="cal-ilustracion" />
+                  <Link href={t.href}>
+                    <span className="solo-lector">Fase: </span>
+                    {t.titulo}
+                  </Link>{" "}
+                  <span className="cal-tramo-fechas meta">{textoTramo(t)}</span>
+                  <span className="cal-pista" aria-hidden="true">
+                    <span />
                   </span>
                 </li>
               ))}
@@ -236,11 +303,9 @@ export default async function Calendario({ searchParams }: { searchParams: Promi
                     <Evento key={e.uid} e={e} zona={zona} conNombre enlaceTarea={enlaceTarea} />
                   ))}
                 </ul>
-                <p className="meta">
-                  <Link href={enlaceNueva(d)} scroll={false}>
-                    Apuntar una tarea este día
-                  </Link>
-                </p>
+                <Link href={enlaceNueva(d)} scroll={false} className="cal-apuntar" aria-label={`Apuntar una tarea el ${textoDia(d, zona)}`} title="Apuntar una tarea este día">
+                  +
+                </Link>
               </li>
             ))}
           </ol>
@@ -340,54 +405,76 @@ export default async function Calendario({ searchParams }: { searchParams: Promi
                 <li key={d}>{d.slice(0, 3)}</li>
               ))}
             </ol>
-            <ol className="cal-dias">
-              {dias.map((d) => {
-                const fecha = fechaParaCampo(d, zona);
-                const delDia = eventosDelDia(puntuales, d);
-                const fondo = eventosDelDia(tramos, d);
-                const visibles = modo === "mes" ? delDia.slice(0, EVENTOS_POR_DIA_MES) : delDia;
-                const fuera = modo === "mes" && fecha.slice(0, 7) !== mesDeLaFecha;
+            <ol className="cal-semanas">
+              {semanas.map((semana) => {
+                const barras = barrasDeFila(tramos, semana);
                 return (
-                  <li
-                    key={d}
-                    className="cal-dia"
-                    data-dia={fecha}
-                    data-soltar-dia={fecha}
-                    data-hoy={d === hoy ? "si" : undefined}
-                    data-fuera={fuera ? "si" : undefined}
-                    data-vacio={delDia.length === 0 ? "si" : undefined}
-                  >
-                    <div className="cal-dia-cabecera">
-                      <h3 className="cal-fecha">
-                        <span aria-hidden="true">{modo === "semana" ? `${DIAS_SEMANA[(dias.indexOf(d)) % 7].slice(0, 3)} ${fecha.slice(8).replace(/^0/, "")}` : fecha.slice(8).replace(/^0/, "")}</span>
-                        <span className="solo-lector">{`${textoDia(d, zona)}${d === hoy ? ", hoy" : ""}`}</span>
-                      </h3>
-                      <Link href={enlaceNueva(d)} scroll={false} className="cal-apuntar" aria-label={`Apuntar una tarea el ${textoDia(d, zona)}`} title="Apuntar una tarea este día">
-                        +
-                      </Link>
-                    </div>
-                    {fondo.length > 0 ? (
-                      <ul className="cal-fondo lista-limpia pila hueco-1">
-                        {fondo.map((t) => (
-                          <li key={t.uid} data-uid={t.uid} data-estado={t.estado} title={t.detalle}>
-                            <span className="solo-lector">Fase: </span>
-                            <Link href={t.href}>{t.titulo}</Link>
+                  <li key={semana[0]} className="cal-semana" data-carriles={carrilesDe(barras)} style={{ "--carriles": carrilesDe(barras) } as CSSProperties}>
+                    {barras.length > 0 ? (
+                      <ul className="cal-carriles lista-limpia" aria-label={`Fases de la semana del ${textoDia(semana[0], zona)}`}>
+                        {barras.map(({ tramo: t, desde, hasta, carril, sigueAntes, sigueDespues }) => (
+                          <li
+                            key={t.uid}
+                            className="cal-fase"
+                            data-barra-fase={t.uid}
+                            data-estado={t.estado}
+                            data-color={t.cultivo_id !== null ? colorDe.get(t.cultivo_id) : undefined}
+                            data-sigue-antes={sigueAntes ? "si" : undefined}
+                            data-sigue-despues={sigueDespues ? "si" : undefined}
+                            style={{ "--desde": desde + 1, "--dias": hasta - desde + 1, "--carril": carril + 1 } as CSSProperties}
+                          >
+                            <Link href={t.href} title={`${t.titulo}, ${textoTramo(t)}. ${t.detalle}`}>
+                              <IlustracionEspecie especie={t.cultivo_id !== null ? especieDe.get(t.cultivo_id) : null} tamano="pequena" className="cal-ilustracion" />
+                              <span className="solo-lector">Fase: </span>
+                              <span className="cal-fase-texto">{t.titulo}</span>
+                              <span className="solo-lector">{`, ${textoTramo(t)}`}</span>
+                            </Link>
                           </li>
                         ))}
                       </ul>
                     ) : null}
-                    {visibles.length > 0 ? (
-                      <ul className="cal-lista lista-limpia pila hueco-1">
-                        {visibles.map((e) => (
-                          <Evento key={e.uid} e={e} zona={zona} conNombre={false} enlaceTarea={enlaceTarea} />
-                        ))}
-                      </ul>
-                    ) : null}
-                    {delDia.length > visibles.length ? (
-                      <Link href={enlaceDia(d, "semana")} className="cal-mas meta">
-                        {`${delDia.length - visibles.length} más`}
-                      </Link>
-                    ) : null}
+                    <ol className="cal-dias">
+                      {semana.map((d, i) => {
+                        const fecha = fechaParaCampo(d, zona);
+                        const delDia = eventosDelDia(puntuales, d);
+                        const visibles = modo === "mes" ? delDia.slice(0, EVENTOS_POR_DIA_MES) : delDia;
+                        const fuera = modo === "mes" && fecha.slice(0, 7) !== mesDeLaFecha;
+                        return (
+                          <li
+                            key={d}
+                            className="cal-dia"
+                            data-dia={fecha}
+                            data-soltar-dia={fecha}
+                            data-hoy={d === hoy ? "si" : undefined}
+                            data-fuera={fuera ? "si" : undefined}
+                            data-vacio={delDia.length === 0 ? "si" : undefined}
+                          >
+                            <div className="cal-dia-cabecera">
+                              <h3 className="cal-fecha">
+                                <span aria-hidden="true">{modo === "semana" ? `${DIAS_SEMANA[i].slice(0, 3)} ${fecha.slice(8).replace(/^0/, "")}` : fecha.slice(8).replace(/^0/, "")}</span>
+                                <span className="solo-lector">{`${textoDia(d, zona)}${d === hoy ? ", hoy" : ""}`}</span>
+                              </h3>
+                              <Link href={enlaceNueva(d)} scroll={false} className="cal-apuntar" aria-label={`Apuntar una tarea el ${textoDia(d, zona)}`} title="Apuntar una tarea este día">
+                                +
+                              </Link>
+                            </div>
+                            {barras.length > 0 ? <div className="cal-hueco-barras" aria-hidden="true" /> : null}
+                            {visibles.length > 0 ? (
+                              <ul className="cal-lista lista-limpia">
+                                {visibles.map((e) => (
+                                  <Evento key={e.uid} e={e} zona={zona} conNombre={false} enlaceTarea={enlaceTarea} />
+                                ))}
+                              </ul>
+                            ) : null}
+                            {delDia.length > visibles.length ? (
+                              <Link href={enlaceDia(d, "semana")} className="cal-mas meta">
+                                {`${delDia.length - visibles.length} más`}
+                              </Link>
+                            ) : null}
+                          </li>
+                        );
+                      })}
+                    </ol>
                   </li>
                 );
               })}
