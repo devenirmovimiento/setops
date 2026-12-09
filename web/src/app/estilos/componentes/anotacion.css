@@ -67,3 +67,32 @@
   background: var(--acento-fondo);
   font-weight: var(--peso-fuerte);
 }
+
+/* Anotar en un toque desde la tarjeta de un cultivo del panel (anotar-un-toque.tsx): el modal
+   es el de confirmación (.dialogo); «Más campos» va a la izquierda de sus botones. */
+.dialogo-un-toque-mas {
+  margin-inline-end: auto;
+  align-self: center;
+}
+
+/* Con el dedo, tan fácil de tocar como los botones de al lado (botones.css). */
+@media (width <= 40rem), (pointer: coarse) {
+  .dialogo-un-toque-mas {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--toque-min);
+  }
+}
+
+/* La confirmación junto a «Anotar», con su «Deshacer». */
+.hecho-un-toque {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espacio-2) var(--espacio-3);
+  color: var(--texto);
+}
+
+.hecho-un-toque form {
+  margin: 0;
+}

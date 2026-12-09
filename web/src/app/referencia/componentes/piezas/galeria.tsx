@@ -3,6 +3,8 @@ import { CompararFotos } from "@/app/componentes/comparar-fotos";
 import { CampoEtiquetas } from "@/app/componentes/campo-etiquetas";
 import { EtiquetasAnotacion } from "@/app/componentes/filtro-diario";
 import { FotoRapida } from "@/app/componentes/foto-rapida";
+import { AnotarUnToque } from "@/app/componentes/anotar-un-toque";
+import { CampoFotos } from "@/app/componentes/campo-fotos";
 import { AHORA_S } from "../datos";
 import { Pieza } from "../pieza";
 
@@ -50,7 +52,8 @@ export function CatalogoGaleria() {
         <>
           <code>GaleriaDiario</code> y su visor (<code>galeria-diario.tsx</code>), con «Portada» en cada foto,{" "}
           <code>CompararFotos</code> (<code>comparar-fotos.tsx</code>), <code>FotoRapida</code> (
-          <code>foto-rapida.tsx</code>), <code>CampoEtiquetas</code> (<code>campo-etiquetas.tsx</code>) y{" "}
+          <code>foto-rapida.tsx</code>), <code>AnotarUnToque</code> (<code>anotar-un-toque.tsx</code>, el «Anotar» de cada
+          cultivo en el panel), <code>CampoFotos</code> (<code>campo-fotos.tsx</code>), <code>CampoEtiquetas</code> (<code>campo-etiquetas.tsx</code>) y{" "}
           <code>EtiquetasAnotacion</code> (<code>filtro-diario.tsx</code>): las pestañas Fotos y Diario de un cultivo,
           con los datos de <code>src/lib/diario.ts</code> y <code>src/lib/fotos.ts</code>. Aquí, con imágenes de
           muestra.
@@ -59,6 +62,10 @@ export function CatalogoGaleria() {
     >
       <h3>Hacer una foto en un toque</h3>
       <FotoRapida cultivoId={0} id="ej-foto-rapida" />
+      <h3>Anotar en un toque: foto, peso y una línea</h3>
+      <div className="fila hueco-4">
+        <AnotarUnToque cultivo={{ id: 0, nombre: "Bloque de muestra" }} />
+      </div>
       <h3>Galería por fases, con la portada</h3>
       <GaleriaDiario
         fotos={FOTOS_EJEMPLO}
@@ -70,6 +77,8 @@ export function CatalogoGaleria() {
       />
       <h3>Dos fotos comparadas</h3>
       <CompararFotos a={FOTOS_EJEMPLO[1]} b={FOTOS_EJEMPLO[2]} quitar="/referencia/componentes#galeria" />
+      <h3>Campo de fotos de una anotación</h3>
+      <CampoFotos />
       <h3>Campo de etiquetas y etiquetas de una anotación</h3>
       <CampoEtiquetas id="ej-etiquetas" usadas={["primordios", "riego", "contaminación"]} valorInicial="primordios, " />
       <EtiquetasAnotacion etiquetas={["primordios", "riego"]} />

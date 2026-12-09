@@ -107,6 +107,7 @@ export function problemaDeSeleccion(tamanos: number[]): string | null {
 export function CampoFotos({
   alOcupado,
   camara = false,
+  opcional = false,
 }: {
   alOcupado?: (ocupado: boolean) => void;
   /**
@@ -114,6 +115,8 @@ export function CampoFotos({
    * (`capture`) en vez de la galería, y la foto es obligatoria.
    */
   camara?: boolean;
+  /** Con `camara`, la foto no es obligatoria (la anotación en un toque del panel). */
+  opcional?: boolean;
 }) {
   const [resumen, setResumen] = useState("");
   const [problema, setProblema] = useState("");
@@ -190,11 +193,11 @@ export function CampoFotos({
 
   return (
     <Campo
-      etiqueta={camara ? "Hacer la foto" : "Fotos"}
+      etiqueta={camara ? (opcional ? "Foto" : "Hacer la foto") : "Fotos"}
       className="campo-fotos"
       ayuda={
         <>
-          {camara ? "" : "Opcional. "}Hasta {MAX_FOTOS_POR_ANOTACION}, en JPEG, PNG o WebP. Se reducen a {LADO_MAXIMO_PX} px
+          {camara && !opcional ? "" : "Opcional. "}Hasta {MAX_FOTOS_POR_ANOTACION}, en JPEG, PNG o WebP. Se reducen a {LADO_MAXIMO_PX} px
           antes de enviarlas.
         </>
       }
@@ -221,7 +224,7 @@ export function CampoFotos({
         accept={TIPOS_FOTO.join(",")}
         multiple
         capture={camara ? "environment" : undefined}
-        required={camara}
+        required={camara && !opcional}
         onChange={alElegir}
         aria-describedby="estado-fotos-anotacion"
         aria-invalid={problema ? true : undefined}

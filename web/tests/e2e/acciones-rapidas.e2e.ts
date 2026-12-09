@@ -197,6 +197,55 @@ describe.skipIf(!navegador)("acciones rápidas en el móvil", () => {
     await p.close();
   });
 
+  it("anotar en un toque desde la tarjeta del cultivo en el panel: cámara, peso y «Anotar», y se puede deshacer", async () => {
+    const p = await abrir("/");
+    const anotar = p.locator(`[data-anotar-un-toque="${bloqueA}"]`);
+    expect(await pequenos(p, `[data-anotar-un-toque="${bloqueA}"]`)).toEqual([]);
+    // Primer toque: se abre el modal y, con el dedo, la cámara directamente.
+    const camara = p.waitForEvent("filechooser");
+    await anotar.click();
+    const elegir = await camara;
+    expect(await elegir.element().getAttribute("capture")).toBe("environment");
+    const dialogo = p.locator(`dialog[data-dialogo-un-toque="${bloqueA}"]`);
+    await expect.poll(() => dialogo.evaluate((d: HTMLDialogElement) => d.open)).toBe(true);
+    await elegir.setFiles({ name: "foto.jpg", mimeType: "image/jpeg", buffer: await foto(p) });
+    await expect.poll(() => dialogo.locator("[data-estado-fotos]").getAttribute("data-estado-fotos")).toBe("listas");
+    expect(await dialogo.locator('input[name="peso_g"]').getAttribute("inputmode")).toBe("decimal");
+    await dialogo.locator('input[name="peso_g"]').fill("212");
+    await dialogo.locator('input[name="texto"]').fill("Racimos de un toque");
+    expect(await pequenos(p, `dialog[data-dialogo-un-toque] :is(button, a)`)).toEqual([]);
+    // Segundo toque: se guarda, el modal se cierra y la confirmación queda junto al botón.
+    await dialogo.locator("[data-enviar-un-toque]").click();
+    const hecho = p.locator("[data-hecho-un-toque]");
+    await expect.poll(() => hecho.textContent(), { timeout: 15_000 }).toContain("Bloque A: Anotado en el diario con 1 foto.");
+    expect(await p.locator("dialog[data-dialogo-un-toque]").count()).toBe(0);
+    const id = await hecho.getAttribute("data-hecho-un-toque");
+    const diario = await (await e.pedir(`/cultivos/${bloqueA}/diario`)).text();
+    const anotacion = new RegExp(`<li[^>]*id="anotacion-${id}"[\\s\\S]*?</li>`).exec(diario)?.[0] ?? "";
+    expect(anotacion).toContain('data-tipo="cosecha"');
+    expect(anotacion).toContain("Racimos de un toque");
+    expect(anotacion).toMatch(/212\s*g/);
+    expect(anotacion).toMatch(/\/cultivos\/fotos\/\d+/);
+    // «Deshacer» la manda a la papelera (borrado blando).
+    await p.locator("[data-deshacer-un-toque]").click();
+    await expect.poll(async () => (await (await e.pedir(`/cultivos/${bloqueA}/diario`)).text()).includes(`id="anotacion-${id}"`)).toBe(false);
+    await p.close();
+  });
+
+  it("anotar en un toque sin nada que anotar lo dice y no guarda", async () => {
+    const p = await abrir("/");
+    // Sin cámara esta vez: se cierra el selector sin elegir.
+    const camara = p.waitForEvent("filechooser");
+    await p.locator(`[data-anotar-un-toque="${bloqueA}"]`).click();
+    await camara;
+    const dialogo = p.locator(`dialog[data-dialogo-un-toque="${bloqueA}"]`);
+    await dialogo.locator("[data-enviar-un-toque]").click();
+    await expect.poll(() => dialogo.textContent()).toContain("Haz una foto, pon el peso o escribe una línea.");
+    await dialogo.locator("[data-cancelar]").click();
+    expect(await p.locator("dialog[data-dialogo-un-toque]").count()).toBe(0);
+    await p.close();
+  });
+
   it("tarea hecha: la vencida, de un toque, y «Deshacer» la reabre", async () => {
     const p = await abrir("/");
     await desdeElBoton(p, "tarea");
