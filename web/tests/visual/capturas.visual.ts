@@ -246,6 +246,7 @@ const ANCHOS_PANTALLAS = Object.keys(ANCHOS) as Ancho[];
 const PANTALLAS: { nombre: string; ruta: (ids: { estacion: number; cultivo: number }) => string }[] = [
   { nombre: "promocion", ruta: () => "/" },
   { nombre: "inicio", ruta: () => "/inicio" },
+  { nombre: "estaciones", ruta: () => "/estaciones" },
   { nombre: "estacion-ahora", ruta: ({ estacion }) => `/estaciones/${estacion}` },
   { nombre: "estacion-configuracion", ruta: ({ estacion }) => `/estaciones/${estacion}/configuracion` },
   { nombre: "estacion-composicion", ruta: ({ estacion }) => `/estaciones/${estacion}/composicion` },

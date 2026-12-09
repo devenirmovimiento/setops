@@ -208,6 +208,47 @@ describe("el «⋯» de la cabecera en el móvil", () => {
   });
 });
 
+describe("comparar cajas en Estaciones", () => {
+  /** Dónde está cada columna de la comparación: su borde izquierdo y su alto de arriba y abajo. */
+  async function columnas(p: Page): Promise<{ x: number; arriba: number; abajo: number }[]> {
+    return p.locator("#comparar [data-caja-comparada]").evaluateAll((cs) =>
+      cs.map((c) => {
+        const r = c.getBoundingClientRect();
+        return { x: Math.round(r.left), arriba: Math.round(r.top), abajo: Math.round(r.bottom) };
+      }),
+    );
+  }
+
+  it.skipIf(!navegador)("en el móvil, las cajas apiladas con sus gráficas y sin desbordar; en escritorio, lado a lado", { timeout: 120_000 }, async () => {
+    const p = await contexto.newPage();
+    try {
+      await p.goto(`${e.url}/estaciones`, { waitUntil: "load" });
+      await p.waitForLoadState("networkidle").catch(() => {});
+      const movil = await columnas(p);
+      expect(movil).toHaveLength(2);
+      expect(movil[1].x).toBe(movil[0].x);
+      expect(movil[1].arriba).toBeGreaterThanOrEqual(movil[0].abajo);
+      expect(await p.locator("#comparar [data-grafica-cajas]").count()).toBe(3);
+      expect(await p.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(ANCHO);
+      const m = await medir(p, TOQUE, true);
+      expect(m.pequenos).toEqual([]);
+    } finally {
+      await p.close();
+    }
+    const escritorio = await navegador!.newContext({ viewport: { width: 1440, height: 900 }, locale: "es-ES" });
+    try {
+      const p = await escritorio.newPage();
+      await p.goto(`${e.url}/estaciones`, { waitUntil: "load" });
+      const ancho = await columnas(p);
+      expect(ancho).toHaveLength(2);
+      expect(ancho[1].x).toBeGreaterThan(ancho[0].x);
+      expect(ancho[1].arriba).toBe(ancho[0].arriba);
+    } finally {
+      await escritorio.close();
+    }
+  });
+});
+
 describe("una tablet táctil de 1024 px", () => {
   it.skipIf(!navegador)("la zona táctil sale por ser táctil (`pointer: coarse`), no solo por el ancho", { timeout: 300_000 }, async () => {
     const tablet = await navegador!.newContext({ viewport: { width: 1024, height: 768 }, hasTouch: true, locale: "es-ES" });

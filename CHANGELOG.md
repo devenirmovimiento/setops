@@ -9,6 +9,11 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+- (web) **Comparar cajas en vivo.** En Estaciones (`/estaciones#comparar`), de dos a cuatro cajas
+  lado a lado con las mismas escalas: sus medidas con la franja en una escala común (la misma
+  cifra cae en el mismo sitio en todas), su objetivo de consigna y sus salidas, y debajo la
+  última hora de humedad, CO₂ y temperatura de todas superpuesta, una línea por caja. Con
+  pocas cajas es la portada de Estaciones; con más de cuatro, se eligen. En el móvil, apiladas.
 - (web) **Fotos del cultivo.** Cada cultivo tiene una pestaña «Fotos» (`/cultivos/<id>/fotos`)
   con la galería por fases a buen tamaño, la comparación de dos fotos (lado a lado o con
   deslizador) y el pase por días con la fecha, la fase y el clima de la caja de cada foto.

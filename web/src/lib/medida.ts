@@ -77,11 +77,52 @@ function redondo(v: number): number {
   return Math.round(v * 10) / 10;
 }
 
+/** La escala de un indicador de franja: de dónde a dónde va su pista, en la unidad de la medida. */
+export interface EscalaFranja {
+  min: number;
+  max: number;
+}
+
+/**
+ * La escala propia de una magnitud con estas consignas, o `null` sin banda. Va de tres bandas
+ * por debajo del objetivo a tres por encima (HR dentro de 0–100 %); la del CO₂, del 40 % de su
+ * máximo a una vez y media.
+ */
+export function escalaFranja(magnitud: Magnitud, consignas: Consignas | null | undefined): EscalaFranja | null {
+  const banda = bandaDe(magnitud, consignas);
+  if (!banda) return null;
+  if (banda.desde === null) return { min: banda.hasta * 0.4, max: banda.hasta * 1.5 };
+  const media = Math.max((banda.hasta - banda.desde) * 1.5, MEDIA_ESCALA_MINIMA[magnitud]);
+  const centro = banda.objetivo ?? (banda.desde + banda.hasta) / 2;
+  let min = centro - media;
+  let max = centro + media;
+  if (magnitud === "humedad") {
+    // La HR no sale de 0–100: se corre la ventana en vez de recortarla.
+    if (max > 100) [min, max] = [min - (max - 100), 100];
+    if (min < 0) [min, max] = [0, max - min];
+  }
+  return { min, max };
+}
+
+/**
+ * Una escala que abarca las de varias cajas (la comparación de /estaciones): la menor de sus
+ * mínimas y la mayor de sus máximas, para que la misma cifra caiga en el mismo sitio en todas.
+ * `null` si ninguna tiene banda.
+ */
+export function escalaFranjaComun(magnitud: Magnitud, lista: readonly (Consignas | null | undefined)[]): EscalaFranja | null {
+  const escalas = lista.flatMap((c) => {
+    const e = escalaFranja(magnitud, c);
+    return e ? [e] : [];
+  });
+  if (escalas.length === 0) return null;
+  return { min: Math.min(...escalas.map((e) => e.min)), max: Math.max(...escalas.map((e) => e.max)) };
+}
+
 /**
  * El indicador de franja de una medida, o `null` sin banda (sin consignas o fuera de
- * servicio). La escala va de tres bandas por debajo del objetivo a tres por encima (HR
- * dentro de 0–100 %); la del CO₂, del 40 % de su máximo a una vez y media. Un valor fuera de
- * la escala se pinta en el borde, con `fueraDeEscala`, y su texto lo dice igual.
+ * servicio). La escala es la suya (`escalaFranja`) o, si se pasa `escala`, esa (la común de
+ * varias cajas). Un valor fuera de la escala se pinta en el borde, con `fueraDeEscala`, y su
+ * texto lo dice igual.
  */
 export function indicadorFranja(
   magnitud: Magnitud,
@@ -90,25 +131,12 @@ export function indicadorFranja(
   unidad: string,
   decimales: number,
   consignas: Consignas | null | undefined,
+  escala?: EscalaFranja | null,
 ): IndicadorFranja | null {
   const banda = bandaDe(magnitud, consignas);
-  if (!banda) return null;
-  let min: number;
-  let max: number;
-  if (banda.desde === null) {
-    min = banda.hasta * 0.4;
-    max = banda.hasta * 1.5;
-  } else {
-    const media = Math.max((banda.hasta - banda.desde) * 1.5, MEDIA_ESCALA_MINIMA[magnitud]);
-    const centro = banda.objetivo ?? (banda.desde + banda.hasta) / 2;
-    min = centro - media;
-    max = centro + media;
-    if (magnitud === "humedad") {
-      // La HR no sale de 0–100: se corre la ventana en vez de recortarla.
-      if (max > 100) [min, max] = [min - (max - 100), 100];
-      if (min < 0) [min, max] = [0, max - min];
-    }
-  }
+  const propia = escalaFranja(magnitud, consignas);
+  if (!banda || !propia) return null;
+  const { min, max } = escala ?? propia;
   const pos = (v: number) => redondo(Math.min(100, Math.max(0, ((v - min) / (max - min)) * 100)));
   const leido = valor !== null && Number.isFinite(valor) ? valor : null;
   const estado = estadoMedida(magnitud, leido, consignas);

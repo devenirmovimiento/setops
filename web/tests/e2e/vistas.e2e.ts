@@ -97,6 +97,21 @@ describe.skipIf(!navegador)("vistas sin JavaScript", () => {
     expect(await pagina.locator("#crear").count()).toBe(1);
   });
 
+  it("comparar cajas en Estaciones es una sección con su clave: se oculta y se vuelve a enseñar", async () => {
+    const p = await ir("/estaciones");
+    expect(await p.locator("#comparar [data-caja-comparada]").count()).toBe(2);
+    await ir("/estaciones?editar-vista=1");
+    await marcar(pagina, "seccion:estaciones/comparar");
+    await ir("/estaciones");
+    expect(await pagina.locator("#comparar").count()).toBe(0);
+    // La lista de las estaciones sigue.
+    expect(await pagina.locator('[data-estacion="caja1"]').count()).toBe(1);
+    await ir("/estaciones?editar-vista=1");
+    await marcar(pagina, "seccion:estaciones/comparar");
+    await ir("/estaciones");
+    expect(await pagina.locator("#comparar [data-caja-comparada]").count()).toBe(2);
+  });
+
   it("crear una vista a partir de otra y cambiar entre vistas con el desplegable de la barra", async () => {
     const p = await ir("/sistema/vistas");
     await p.fill("#vista-nombre", "Mínima");

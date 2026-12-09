@@ -7,7 +7,7 @@
 
 import type { CSSProperties, ReactNode } from "react";
 import type { Consignas } from "@/lib/api-estacion/tipos";
-import { FORMA_ESTADO_MEDIDA, estadoMedida, indicadorFranja, type EstadoMedida } from "@/lib/medida";
+import { FORMA_ESTADO_MEDIDA, estadoMedida, indicadorFranja, type EscalaFranja, type EstadoMedida } from "@/lib/medida";
 import { objetivoMedida, type Magnitud } from "@/lib/portada";
 import { ValorVivo } from "./valor-vivo";
 
@@ -116,6 +116,7 @@ export function Medida({
   conIndicador = true,
   conSigno = false,
   vivo = false,
+  escala,
 }: {
   magnitud: MagnitudMedida;
   /** El rótulo; puede llevar la «?» de su término (`AyudaTermino`). */
@@ -135,6 +136,8 @@ export function Medida({
   conSigno?: boolean;
   /** Lectura en vivo: la cifra destella al cambiar (`ValorVivo`). */
   vivo?: boolean;
+  /** La escala del indicador de franja, si no es la suya (la común de las cajas que se comparan). */
+  escala?: EscalaFranja | null;
 }) {
   const conConsigna = MAGNITUDES_CON_CONSIGNA.includes(magnitud);
   const m = magnitud as Magnitud;
@@ -142,7 +145,7 @@ export function Medida({
   const estado = conConsigna ? estadoMedida(m, leido, consignas) : leido === null ? "sin datos" : null;
   const objetivo = conConsigna ? objetivoMedida(m, consignas) : null;
   const rotulo = typeof titulo === "string" ? titulo : String(magnitud);
-  const indicador = conConsigna && conIndicador ? indicadorFranja(m, rotulo, leido, unidad, decimales, consignas) : null;
+  const indicador = conConsigna && conIndicador ? indicadorFranja(m, rotulo, leido, unidad, decimales, consignas, escala) : null;
   const textoEstado = estado === "sin datos" && textoSinDatos ? textoSinDatos : estado;
   return (
     <div className="medida" data-medida={magnitud} data-frente={estado ?? undefined} data-tamano={tamano}>
