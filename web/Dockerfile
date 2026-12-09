@@ -42,7 +42,7 @@ RUN addgroup -S setops && adduser -S -G setops -h /app setops \
 
 COPY --from=build --chown=setops:setops /app/.next/standalone ./
 COPY --from=build --chown=setops:setops /app/.next/static ./.next/static
-# Los iconos del manifiesto (public/): la salida standalone no los copia sola.
+# Los iconos del manifiesto, las letras y las capturas de la portada (public/): la salida standalone no los copia sola.
 COPY --from=build --chown=setops:setops /app/public ./public
 # La licencia de setops (web/LICENSE, copia de la de la raíz: el contexto es web/) y los
 # avisos de terceros: /app/LICENSE y /app/AVISOS-DE-TERCEROS.txt.

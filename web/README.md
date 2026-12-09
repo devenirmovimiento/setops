@@ -483,10 +483,25 @@ exponer la web fuera de una red privada:
   descubrimiento mDNS, informe semanal, resumen de tareas, comprobación de versiones y los
   canales de notificación (aunque haya variables). El aviso de novedades, el de versión,
   «Primeros pasos» y «Salir» no salen.
-- **Portada de promoción.** `/` enseña qué hace setops, una caja de la demo en vivo, cómo
-  instalarlo (`instalar.sh`) con los enlaces al repositorio y a las versiones, y «Ver la
-  demo», que lleva al panel en `/inicio` (sin demo, `/inicio` redirige a `/` y la portada
-  sigue siendo el panel). Solo esa página se deja indexar.
+- **Portada de promoción.** `/` enseña qué hace setops: el titular, la primera caja de la
+  demo en vivo a tamaño grande (sus tres medidas y su humedad de las últimas 24 h en tramos de
+  10 minutos), capturas reales de la web, cuatro mensajes con las ilustraciones, cómo
+  instalarlo (`instalar.sh`, en un bloque que parte de línea y se copia con un botón) con los
+  enlaces al repositorio y a las versiones, y «Ver la demo», que lleva al panel en `/inicio`
+  (sin demo, `/inicio` redirige a `/` y la portada sigue siendo el panel). Solo esa página se
+  deja indexar.
+- **Capturas de la portada.** Son archivos del repositorio, `public/portada/<id>-<tema>.webp`
+  (el panel, una caja en «Ahora», el rendimiento de un cultivo y el panel en el móvil, en
+  claro y en oscuro; la lista en `src/lib/capturas-portada.ts`). La portada pinta las del tema
+  de quien mira (en automático, con `<picture>` y `prefers-color-scheme`), diferidas salvo la
+  primera; por debajo de 56rem solo salen la del móvil y la del panel, y las otras ni se
+  descargan. Se regeneran tras un cambio de aspecto con `npm run capturas-portada`
+  (`scripts/capturas-portada.ts`): compila si hace falta, arranca la demo como la regresión
+  visual (reloj parado y cajas congeladas, así que sin cambios de aspecto salen iguales),
+  esconde la leyenda de la demo, captura lo que se ve sin desplazar y lo guarda en WebP con el
+  propio Chromium, sin dependencias de imagen. Las ocho pesan unos 370 KB;
+  `tests/capturas-portada.test.ts` falla si falta o sobra alguna, si no mide lo que dice la
+  lista o si pasan de 120 KB cada una o 600 KB entre todas.
 - **Leyenda fija** arriba en todas las páginas: «Instancia de demostración: datos de ejemplo
   y estaciones simuladas. Nada de lo que hagas se guarda.»
 - **Reinicio diario.** A la hora de `SETOPS_DEMO_REINICIO` (por defecto `04:30`, en
@@ -3614,6 +3629,7 @@ npm run sembrar -- --dias 60   # base con datos de demostración (ver «Probar l
 npm run comprobar-version   # versiones alineadas (node ../scripts/comprobar-version.mjs)
 npm run esquemas   # regenera docs/esquemas/ desde src/lib/cableado/datos.ts
 npm run iconos     # regenera el icono (src/app/icon.svg, apple-icon.png, public/icono-*.png)
+npm run capturas-portada   # regenera las capturas de la portada de la demo (public/portada/, ver «Modo demo»)
 ```
 
 `npm test` corre los archivos en paralelo y cada uno tiene su propia base SQLite temporal en
@@ -3710,9 +3726,10 @@ dice, de cada página, cuántos controles pequeños tiene y dónde están.
 
 `npm run test:visual` (configuración en `vitest.visual.config.ts`, todo en `tests/visual/`)
 captura la web con Chromium de `playwright-core` y compara cada captura con su referencia,
-guardada en el repositorio en `tests/visual/referencias/<plataforma>/`. Son 208: cada sección
+guardada en el repositorio en `tests/visual/referencias/<plataforma>/`. Son 232: cada sección
 del catálogo (`/referencia/componentes/<id>`, solo el contenido, sin la barra) en claro y en
-oscuro a 1440 y a 390 px, y nueve pantallas en claro a 390, 1440, 1920 y 2560 px (inicio,
+oscuro a 1440 y a 390 px, y diez pantallas en claro a 390, 1440, 1920 y 2560 px (la portada
+de promoción, inicio,
 una estación en Ahora, Configuración y Placa y composición, un cultivo, Cultivos, Gráficas,
 Tareas y Sistema): las dos anchas son las de los anchos de página, el lateral del panel y los
 formularios en dos columnas. Tarda unos cuatro minutos, más la compilación si hace falta; no entra en
@@ -3901,7 +3918,7 @@ vuelve a crear; las demás estaciones no se tocan. Mejor usarla con una base apa
 | `scripts/avisos-terceros.mjs`, `licencias/`, `LICENSE` | Avisos de licencias de terceros que lleva la imagen y copia de la licencia de la raíz |
 | `simulador/` | Estación simulada (`npm run simulador`) |
 | `scripts/sembrar.ts` | Datos de demostración en la base (`npm run sembrar`); también los siembra el modo demo al arrancar |
-| `src/lib/demo.ts`, `src/lib/demo-arranque.ts`, `src/app/componentes/promocion.tsx`, `leyenda-demo.tsx`, `guarda-demo.tsx`, `src/app/inicio/`, `src/app/panel-inicio.tsx` | Modo demo (`SETOPS_DEMO`): variables, base propia, siembra y cajas simuladas al arrancar, reinicio diario, portada de promoción, leyenda fija, aviso de solo lectura y el panel en `/inicio` |
+| `src/lib/demo.ts`, `src/lib/demo-arranque.ts`, `src/app/componentes/promocion.tsx`, `copiar-ordenes.tsx`, `src/lib/capturas-portada.ts`, `scripts/capturas-portada.ts`, `public/portada/`, `leyenda-demo.tsx`, `guarda-demo.tsx`, `src/app/inicio/`, `src/app/panel-inicio.tsx` | Modo demo (`SETOPS_DEMO`): variables, base propia, siembra y cajas simuladas al arrancar, reinicio diario, portada de promoción con sus capturas, leyenda fija, aviso de solo lectura y el panel en `/inicio` |
 | `tests/` | Tests con Vitest |
 
 Las llamadas a las estaciones salen siempre del servidor de Next, nunca del navegador:

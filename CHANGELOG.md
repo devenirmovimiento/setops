@@ -16,6 +16,11 @@ publica: «Publicar una versión» en [README.md](README.md).
   pasar el ratón (el motivo de una salida, la nota de una fase, el detalle de una barra del
   calendario, el tipo de una marca) llega también al teclado y al lector de pantalla. La
   impresión del informe de cierre ya no parte la línea de vida entre dos páginas.
+- (web) **Portada de la demo nueva.** Titular grande, la primera caja en vivo con sus tres
+  medidas y su humedad de las últimas 24 h, capturas reales de la web en el tema de quien mira
+  (se regeneran con `npm run capturas-portada`), cuatro mensajes con las ilustraciones en vez
+  de seis tarjetas iguales y las órdenes para instalar en un bloque que no desborda en el móvil,
+  con botón «Copiar».
 - (web) **El móvil, más cómodo: cabeceras de dos filas, zonas táctiles de 44 px y páginas más
   cortas.** En el móvil, la cabecera de cada sección es la fila del título (con su estado y un
   «⋯» que abre los botones y «Editar vista») y la de las pestañas, que se desplazan; el resumen
