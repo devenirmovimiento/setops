@@ -1,13 +1,13 @@
 {
   "name": "setops",
-  "version": "0.21.1",
+  "version": "0.22.0",
   "new_install_improv_wait_time": 0,
   "builds": [
     {
       "chipFamily": "ESP32",
       "parts": [
         {
-          "path": "firmware/setops-firmware-0.21.1-completo.bin",
+          "path": "firmware/setops-firmware-0.22.0-completo.bin",
           "offset": 0
         }
       ]
