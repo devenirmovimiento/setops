@@ -8,6 +8,18 @@ import { SUBSECCIONES_REFERENCIA, tituloSubseccion, TITULO_REFERENCIA } from "@/
 import { cargarVista } from "@/lib/vista-activa";
 import { formatearDia } from "@/lib/fechas";
 import { Bloque, claveBloque } from "@/app/componentes/bloque";
+import { Plegable } from "@/app/componentes/plegable";
+
+/**
+ * Cuántos cambios de la versión más nueva se ven sin desplegar nada; los demás, tras «Ver N
+ * cambios más». Las versiones anteriores salen plegadas enteras. Así la página no pasa de unas
+ * pocas pantallas en el móvil, por larga que sea la lista (tests/e2e/movil.e2e.ts).
+ */
+const CAMBIOS_A_LA_VISTA = 5;
+
+function textoCambios(n: number, mas: boolean): string {
+  return `Ver ${n === 1 ? "1 cambio" : `${n} cambios`}${mas ? " más" : ""}`;
+}
 
 // Lee el CHANGELOG (una vez por proceso) y apunta las novedades como vistas en cada visita.
 export const dynamic = "force-dynamic";
@@ -16,7 +28,8 @@ export const metadata: Metadata = { title: tituloSubseccion(TITULO_REFERENCIA, S
 
 /**
  * Novedades (`/referencia/novedades`): las últimas entradas de CHANGELOG.md de la web instalada
- * (src/lib/novedades.ts). Abrirla da por vistas las novedades: quita el aviso de arriba.
+ * (src/lib/novedades.ts). Abrirla da por vistas las novedades: quita el aviso de arriba. Plegadas
+ * por versión: de la más nueva se ven sus primeros cambios y de las demás, su título.
  */
 export default async function Novedades() {
   // La vista de este navegador (src/lib/vista-activa.ts), para sus secciones y su «Editar vista».
@@ -47,7 +60,7 @@ export default async function Novedades() {
           La lista de cambios no tiene ninguna entrada de la web hasta la versión {VERSION_WEB}.
         </NoDisponible>
       ) : (
-        novedades.entradas.map((e) => (
+        novedades.entradas.map((e, n) => (
           <Bloque
             key={e.version ?? "sin-publicar"}
             clave={claveBloque("version", e.version ?? "sin-publicar")}
@@ -69,13 +82,20 @@ export default async function Novedades() {
             {e.version === null ? (
               <p className="meta">Cambios que ya trae esta instalación y saldrán en la próxima versión publicada.</p>
             ) : null}
-            <ul>
-              {e.cambios.map((c, i) => (
-                <li key={i}>
-                  <EnLinea texto={c} />
-                </li>
-              ))}
-            </ul>
+            {n === 0 ? (
+              <>
+                <ListaCambios cambios={e.cambios.slice(0, CAMBIOS_A_LA_VISTA)} />
+                {e.cambios.length > CAMBIOS_A_LA_VISTA ? (
+                  <Plegable resumen={textoCambios(e.cambios.length - CAMBIOS_A_LA_VISTA, true)} data-mas-cambios>
+                    <ListaCambios cambios={e.cambios.slice(CAMBIOS_A_LA_VISTA)} />
+                  </Plegable>
+                ) : null}
+              </>
+            ) : (
+              <Plegable resumen={textoCambios(e.cambios.length, false)} data-mas-cambios>
+                <ListaCambios cambios={e.cambios} />
+              </Plegable>
+            )}
           </Bloque>
         ))
       )}
@@ -83,5 +103,17 @@ export default async function Novedades() {
         La ayuda y el glosario de la web están en <Link href="/referencia/ayuda">Ayuda</Link>.
       </p>
     </>
+  );
+}
+
+function ListaCambios({ cambios }: { cambios: string[] }) {
+  return (
+    <ul>
+      {cambios.map((c, i) => (
+        <li key={i}>
+          <EnLinea texto={c} />
+        </li>
+      ))}
+    </ul>
   );
 }

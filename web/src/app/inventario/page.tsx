@@ -27,6 +27,8 @@ import { retirar } from "./acciones";
 import { Existencias, PREFIJO_MOVIMIENTOS, TablaMovimientos } from "./piezas";
 import { cargarVista } from "@/lib/vista-activa";
 import { Plegable } from "@/app/componentes/plegable";
+import { SeccionPlegable } from "@/app/componentes/seccion-plegable";
+import { AbrirPlegada } from "@/app/componentes/abrir-plegada";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Inventario" };
@@ -161,6 +163,7 @@ export default async function Inventario({
         }
       />
 
+      <AbrirPlegada />
       <div className="inventario-rejilla">
         <Seccion
           id="compra"
@@ -238,34 +241,37 @@ export default async function Inventario({
       </Seccion>
 
       {equipo.length > 0 ? (
-        <Seccion
-          id="equipo"
-          titulo="Equipo de las cajas"
-          className="inventario-insumos pila hueco-4"
-          ayuda={
-            <Ayuda>
-              Lo que monta cada caja, al día solo: la placa, los sensores y las piezas de su composición. «En uso» se
-              calcula; lo que se apunta son los repuestos, con su precio y, si quieres que entren en la lista de la compra,
-              un mínimo.
-            </Ayuda>
-          }
-        >
-          <TablaDatos
+        // En el móvil sale plegado: es lo que menos se mira y la página no se alarga.
+        <SeccionPlegable id="equipo" titulo="Equipo de las cajas" soloEstrecho>
+          <Seccion
+            id="equipo"
             titulo="Equipo de las cajas"
-            className="tabla-insumos"
-            columnas={columnasEquipo}
-            filas={equipo}
-            clave={(i) => i.id}
-            fila={(i) => ({ "data-equipo": i.equipo ?? "", "data-insumo": i.id, "data-falta": i.falta ? "si" : "no" })}
-            url={{ ruta: "/inventario", parametros, ancla: "equipo" }}
-            opciones={{ prefijo: "equ", porPagina: 0 }}
-            acciones={(i) => (
-              <Link href={`/inventario/${i.id}`} className="pequeno" aria-label={`Ficha de ${i.nombre}`}>
-                Ficha
-              </Link>
-            )}
-          />
-        </Seccion>
+            className="inventario-insumos pila hueco-4"
+            ayuda={
+              <Ayuda>
+                Lo que monta cada caja, al día solo: la placa, los sensores y las piezas de su composición. «En uso» se
+                calcula; lo que se apunta son los repuestos, con su precio y, si quieres que entren en la lista de la compra,
+                un mínimo.
+              </Ayuda>
+            }
+          >
+            <TablaDatos
+              titulo="Equipo de las cajas"
+              className="tabla-insumos"
+              columnas={columnasEquipo}
+              filas={equipo}
+              clave={(i) => i.id}
+              fila={(i) => ({ "data-equipo": i.equipo ?? "", "data-insumo": i.id, "data-falta": i.falta ? "si" : "no" })}
+              url={{ ruta: "/inventario", parametros, ancla: "equipo" }}
+              opciones={{ prefijo: "equ", porPagina: 0 }}
+              acciones={(i) => (
+                <Link href={`/inventario/${i.id}`} className="pequeno" aria-label={`Ficha de ${i.nombre}`}>
+                  Ficha
+                </Link>
+              )}
+            />
+          </Seccion>
+        </SeccionPlegable>
       ) : null}
 
       {sugeridos.length > 0 ? (

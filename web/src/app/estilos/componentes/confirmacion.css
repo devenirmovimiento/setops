@@ -109,9 +109,9 @@
   flex-basis: 100%;
 }
 
-/* Pantallas estrechas: el «Borrar…» de la confirmación, tan fácil de tocar como un botón
+/* Pantallas estrechas o táctiles: el «Borrar…» de la confirmación, tan fácil de tocar como un botón
    discreto. */
-@media (width <= 40rem) {
+@media (width <= 40rem), (pointer: coarse) {
   .boton-confirmar summary {
     display: flex;
     align-items: center;

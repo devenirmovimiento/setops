@@ -247,8 +247,8 @@ button:disabled {
   cursor: not-allowed;
 }
 
-/* Pantallas estrechas: el resumen de un desplegable, más fácil de tocar. */
-@media (width <= 40rem) {
+/* Pantallas estrechas o táctiles: el resumen de un desplegable, más fácil de tocar. */
+@media (width <= 40rem), (pointer: coarse) {
   summary {
     padding: var(--espacio-4) 0;
   }

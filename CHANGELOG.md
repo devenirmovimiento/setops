@@ -9,6 +9,15 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+- (web) **El móvil, más cómodo: cabeceras de dos filas, zonas táctiles de 44 px y páginas más
+  cortas.** En el móvil, la cabecera de cada sección es la fila del título (con su estado y un
+  «⋯» que abre los botones y «Editar vista») y la de las pestañas, que se desplazan; el resumen
+  de la página va justo debajo, sin quedarse pegado. Todo lo que se toca mide al menos 44 px de
+  alto y de ancho, también en una tablet ancha (`pointer: coarse`): enlaces de tablas y
+  tarjetas, el «?», la casilla de una tarea, el «⋯» de las acciones, las casillas. Las páginas
+  largas salen con lo que menos se mira plegado (Rendimiento, Ayuda, el equipo de Inventario y
+  los filtros del calendario) y Novedades, plegada por versión. Una prueba de extremo a extremo
+  lo vigila en las páginas principales.
 - (web) **Calendario con las fases como barras continuas.** En el mes y la semana, la fase de
   cada cultivo es una barra que cruza los días (con la ilustración de su especie y un color por
   cultivo) en vez de una franja repetida y cortada en cada día; los cambios de fase y la

@@ -191,10 +191,36 @@ section:not(.panel-derecho-cuerpo > *):has(> :first-child > .plegable-ayuda:not(
   border-radius: var(--radio-pequeno);
 }
 
-/* Pantallas táctiles: el «?» de la ayuda en su sitio, más fácil de acertar con el dedo. */
-@media (hover: none) {
+/* Pantallas estrechas o táctiles: el «?» se ve como un círculo de 2rem y se toca en 44 × 44 px
+   (--toque-min). El botón suelto (el de un término) lleva alrededor un borde transparente que
+   es parte de lo que se toca, y el círculo con su filete se pinta en el fondo; el del resumen
+   de un plegable de ayuda no lo necesita: la zona táctil es el resumen
+   (componentes/plegables.css). */
+@media (width <= 40rem), (pointer: coarse) {
   .boton-ayuda {
     width: 2rem;
     height: 2rem;
+  }
+
+  button.boton-ayuda {
+    --aro: var(--borde-control);
+
+    width: var(--toque-min);
+    height: var(--toque-min);
+    border: calc((var(--toque-min) - 2rem) / 2) solid transparent;
+    background: radial-gradient(
+      closest-side,
+      var(--superficie-papel) calc(100% - var(--grosor-fino)),
+      var(--aro) calc(100% - var(--grosor-fino)) 100%,
+      transparent 100%
+    );
+    background-clip: padding-box;
+  }
+
+  button.boton-ayuda:hover,
+  button.boton-ayuda:focus-visible {
+    --aro: var(--acento);
+
+    border-color: transparent;
   }
 }

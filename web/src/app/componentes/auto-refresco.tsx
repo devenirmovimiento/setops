@@ -266,8 +266,13 @@ export function AutoRefresco({
       <span role="status" className="solo-lector">
         {estado === "sin-respuesta" ? texto : ""}
       </span>
-      <Boton type="button" variante="secundario" tamano="pequeno" onClick={alternar}>
-        {pausado ? "Reanudar la actualización" : "Pausar la actualización"}
+      {/* En la fila del título del móvil (estructura/cabecera-seccion.css) el texto de arriba y el
+          del botón se esconden a la vista y el botón es solo su icono: pausa o seguir. */}
+      <Boton type="button" variante="secundario" tamano="pequeno" onClick={alternar} title={texto} data-pausado={pausado ? "" : undefined}>
+        <svg className="refresco-icono" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false">
+          {pausado ? <path d="M4 2.5v11l9-5.5z" fill="currentColor" /> : <path d="M4 2.5h3v11H4zM9 2.5h3v11H9z" fill="currentColor" />}
+        </svg>
+        <span className="refresco-texto-boton">{pausado ? "Reanudar la actualización" : "Pausar la actualización"}</span>
       </Boton>
     </span>
   );

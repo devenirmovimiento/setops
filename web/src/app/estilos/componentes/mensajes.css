@@ -22,6 +22,38 @@
   }
 }
 
+/* El icono del botón (pausa o seguir) solo se ve en la fila del título del móvil. */
+.refresco-icono {
+  display: none;
+}
+
+/* En la fila del título de una cabecera, en el móvil, el refresco no le suma una fila: el
+   texto («En vivo · datos de las…») y el del botón se quedan para el lector de pantalla (y en
+   el `title` del botón), y el botón es su icono, del tamaño de la zona táctil. Si la web deja
+   de responder, el aviso sí se ve. */
+@media (width <= 40rem) {
+  .cabecera-seccion-titulo .refresco > [data-refresco]:not(.refresco-aviso),
+  .cabecera-seccion-titulo .refresco-texto-boton {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  .cabecera-seccion-titulo .refresco .refresco-icono {
+    display: block;
+  }
+
+  .cabecera-seccion-titulo .refresco button {
+    justify-content: center;
+    min-width: var(--toque-min);
+  }
+}
+
 /* La web ha dejado de traer datos nuevos: como los avisos de una estación. */
 .refresco-aviso {
   background: var(--aviso-fondo);

@@ -246,28 +246,58 @@
   border-style: dashed;
 }
 
-/* Pantallas estrechas (el móvil, 360 px incluidos): todo lo que se toca mide al menos 44 px de
-   alto (--toque-min; WCAG 2.5.5 y la guía de Apple), sin cambiar cómo se ve en el escritorio. */
-@media (width <= 40rem) {
+/* Pantallas estrechas (el móvil, 360 px incluidos) y táctiles de cualquier ancho (`pointer:
+   coarse`: una tablet): todo lo que se toca mide al menos 44 px de alto y de ancho
+   (--toque-min; WCAG 2.5.5 y la guía de Apple), sin cambiar cómo se ve en el escritorio. */
+@media (width <= 40rem), (pointer: coarse) {
   .boton {
     min-height: var(--toque-min);
+    min-width: var(--toque-min);
   }
 
-  /* Lo que se toca y no es un botón, al menos tan alto como la zona táctil: enlaces de las
-     migas, el contador de alertas, las opciones de un selector (activas o no), los enlaces
-     de una placa y los de la agenda del calendario. Una sola regla para todos, aunque sean
-     de otras hojas (tests/reparto-estilos.test.ts). */
+  /* Lo que se toca y no es un botón, al menos tan alto y tan ancho como la zona táctil:
+     enlaces de las migas, el contador de alertas, las opciones de un selector (activas o no),
+     los enlaces de una placa y los de la agenda del calendario. Una sola regla para todos,
+     aunque sean de otras hojas (tests/reparto-estilos.test.ts); la prueba de extremo a extremo
+     `tests/e2e/movil.e2e.ts` dice qué falta en las páginas principales. */
   .indice-estacion a,
   .migas a,
   .contador-alertas,
   .selector-segmentado :is(a, [aria-disabled="true"]),
   .enlaces-placa a,
-  .tarjeta-placa .tarjeta-cabecera a,
+  .tarjeta-cabecera a,
   .cal-agenda a,
-  .cal-fases-agenda a {
+  .cal-fases-agenda a,
+  /* Los enlaces sueltos (no los de una frase): el nombre o la ficha en una celda o en la
+     cabecera de una tarjeta, los pies con «Histórico», «Anotar» o «Ver el diario», la
+     paginación, las listas de enlaces y los títulos que enlazan. */
+  :is(td, th) > a,
+  .acciones-de-fila > a,
+  p.meta > a,
+  .tarea-datos a,
+  .tarea-mantenimiento > a,
+  .insumo-notas a,
+  .tesela-enlaces a,
+  .cultivo-en-marcha-nombre > a,
+  .cultivo-en-marcha-acciones > a,
+  .que-toca-acciones > a,
+  .paginacion a,
+  .titulo-seccion > a,
+  .acciones-caja a,
+  .plantillas-regla a,
+  .informe h2 > a,
+  .enlaces-tarjeta a,
+  .como-se-hace p > a,
+  .selector-vista > a,
+  .acciones-cabecera-panel > a,
+  .tabla-paginas a,
+  .tabla-tamanos a,
+  .barra-filtros-acciones > a {
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     min-height: var(--toque-min);
+    min-width: var(--toque-min);
   }
 
   .boton:where(.pequeno) {
@@ -287,6 +317,7 @@
   /* El «⋯» de `MenuAcciones` es el resumen de un desplegable: el mismo relleno vertical que
      los demás en pantallas estrechas (base.css), para que no quede más pequeño. */
   .menu-acciones > summary {
+    min-width: var(--toque-min);
     padding: var(--espacio-4) 0;
   }
 }

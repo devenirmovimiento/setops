@@ -72,7 +72,31 @@ body.con-barra .cabecera-seccion.no-pegada {
   font-size: var(--letra-grande);
 }
 
+/* Las acciones: en la fila del título. En el móvil van tras el «⋯» (abajo); el `popover` que
+   las lleva se pinta aquí como una fila más, sin el aspecto de capa del navegador. */
+.cabecera-seccion-acciones[popover] {
+  position: static;
+  inset: auto;
+  width: auto;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: visible;
+  color: inherit;
+  background: none;
+}
+
+/* El «⋯» que las abre, solo en el móvil (con `.boton` para ganar a su `display`). */
+.boton.boton-mas-cabecera {
+  display: none;
+}
+
+/* La línea bajo la cabecera (lo que se está viendo, un resumen): va después de ella, así que no
+   se queda pegada arriba. Más cerca de la cabecera que el hueco entre bloques de `main`
+   (estructura/pagina.css): es de ella. */
 .cabecera-seccion-debajo {
+  margin-top: calc(-1 * var(--espacio-5));
   color: var(--texto-secundario);
   font-size: var(--letra-pequena);
 }
@@ -148,5 +172,86 @@ html[data-demo] .cabecera-seccion {
     display: flex;
     align-items: center;
     min-height: var(--toque-min);
+  }
+}
+
+/* Pantallas táctiles de cualquier ancho (`pointer: coarse`: una tablet): las pestañas, tan
+   altas como la zona táctil, como hasta 56rem. */
+@media (pointer: coarse) {
+  .pestanas a {
+    display: flex;
+    align-items: center;
+    min-height: var(--toque-min);
+  }
+}
+
+/* El móvil: la cabecera ocupa como mucho dos filas. La del título, que no se parte (el título
+   se corta con «…» y lo de junto a él no encoge), con el «⋯» al final; y la de las pestañas,
+   que se desplazan. Las acciones salen al tocar el «⋯», en una hoja bajo la esquina de arriba. */
+@media (width <= 40rem) {
+  .cabecera-seccion:not(.no-pegada) .cabecera-seccion-fila {
+    flex-wrap: nowrap;
+    gap: var(--espacio-3);
+  }
+
+  .cabecera-seccion:not(.no-pegada) .cabecera-seccion-titulo {
+    flex: 1 1 auto;
+    flex-wrap: nowrap;
+    gap: var(--espacio-3);
+  }
+
+  .cabecera-seccion:not(.no-pegada) .cabecera-seccion-titulo > :is(h1, h2, h3) {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .cabecera-seccion:not(.no-pegada) .cabecera-seccion-titulo > :not(h1, h2, h3) {
+    flex: none;
+  }
+
+  .cabecera-seccion:not(.no-pegada) .boton-mas-cabecera {
+    display: inline-flex;
+    flex: none;
+    justify-content: center;
+    min-width: var(--toque-min);
+    margin-left: auto;
+  }
+
+  /* El panel de inicio no repite su resumen: lo dicen sus teselas y su cola, que así caben en
+     la primera pantalla. */
+  .cabecera-panel + .cabecera-seccion-debajo {
+    display: none;
+  }
+
+  .cabecera-seccion-acciones[popover]:not(:popover-open) {
+    display: none;
+  }
+
+  .cabecera-seccion-acciones[popover]:popover-open {
+    position: fixed;
+    inset: var(--espacio-9) var(--espacio-4) auto auto;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--espacio-3);
+    width: max-content;
+    max-height: calc(100dvh - 2 * var(--espacio-9));
+    padding: var(--espacio-4);
+    overflow: auto;
+    background: var(--superficie-elevada);
+    border: var(--grosor-fino) solid var(--borde-sutil);
+    border-radius: var(--radio);
+    box-shadow: var(--sombra-3);
+  }
+
+  /* Lo que va agrupado en las acciones (los botones de una estación, los de inicio), en columna. */
+  .cabecera-seccion-acciones[popover]:popover-open > :not(.boton) {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--espacio-3);
   }
 }

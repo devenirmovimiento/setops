@@ -272,12 +272,16 @@ a.marca {
   white-space: nowrap;
 }
 
-/* Pantallas estrechas: los enlaces de la navegación, tan altos como la zona táctil (el
+/* Pantallas estrechas o táctiles: los enlaces de la navegación, tan altos como la zona táctil (el
    contador de alertas, con los demás enlaces en componentes/botones.css). */
-@media (width <= 40rem) {
+@media (width <= 40rem), (pointer: coarse) {
   .navegacion a {
     display: flex;
     align-items: center;
+    min-height: var(--toque-min);
+  }
+
+  a.marca {
     min-height: var(--toque-min);
   }
 }
