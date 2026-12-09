@@ -216,7 +216,7 @@ Añadida el 2026-12-07. Cada estación se arma con las piezas que haya y crece c
 ## Fuera de las olas
 
 - [ ] Idea: llevar el horario del ciclo día y noche a la placa, para que siga cambiando de tramo con la web parada (hoy vive en la web)
-- [ ] Guía de construcción de una estación dentro de la web
+- [x] Guía de construcción de una estación dentro de la web
 
 ## Depende de pruebas físicas
 

@@ -45,4 +45,5 @@
   catálogo (`/referencia/componentes`). Detalle en `web/README.md`, «Estilos».
 - Sin hardware en el sandbox: el firmware tiene que compilar (`pio run`) y su lógica de
   control tiene tests nativos (`pio test -e native`). La web, `npm run build` y tests.
-- Hardware, cableado y materiales: `docs/hardware.md`. Mantenlo al día.
+- Hardware, cableado y materiales: `docs/hardware.md`. Mantenlo al día, y con él la guía de
+  construcción de la web (`web/src/app/referencia/construir/guia.mdx`).

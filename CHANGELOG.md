@@ -9,6 +9,14 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+- (web) **Guía de construcción de una estación.** Nueva pestaña «Construir» en Referencia
+  (`/construir`): de la caja vacía a la estación en marcha, en nueve pasos. Material y
+  herramientas, perforado de la caja con su plano (entrada con el ventilador y el filtro HEPA,
+  salida con el tubo de 10 mm y paso de cables), depósito y atomizadores, sensores y calentador,
+  cableado con el esquema, la tabla de pines y la de cables, flasheo del firmware y puesta en
+  marcha hasta la prueba de 48 horas. El texto está en MDX junto al código; la lista de la
+  electrónica, los pines, el esquema y los pasos de cableado salen del mismo generador que
+  Cableado, así que no pueden decir otros pines que el firmware.
 - (web) **Instalable como aplicación.** Por HTTPS o en `localhost`, la web se instala con su
   icono (normal y enmascarable) y sus accesos directos a Panel, Anotar y Tareas. Al tocar el
   icono abre el panel o las acciones rápidas, según se elija en Ajustes → «Como aplicación».

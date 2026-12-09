@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import createMDX from "@next/mdx";
 import { cabecerasSeguridad } from "./src/lib/cabeceras-seguridad";
 import { REDIRECCIONES_REFERENCIA } from "./src/lib/secciones-web";
 
@@ -22,4 +23,9 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+// Contenido en MDX dentro del repositorio (la guía de construcción, src/app/referencia/construir/):
+// se compila al construir la web, sin nada en tiempo de ejecución. Las tablas de Markdown, con
+// remark-gfm, que va por nombre para que lo entienda Turbopack.
+const withMDX = createMDX({ options: { remarkPlugins: [["remark-gfm", {}]] } });
+
+export default withMDX(nextConfig);

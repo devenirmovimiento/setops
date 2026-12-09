@@ -81,6 +81,7 @@ function pantallas(): string[] {
     "/sistema",
     "/sistema/version",
     "/referencia/ayuda",
+    "/referencia/construir",
     "/referencia/componentes",
     "/sistema/integraciones",
     "/referencia/novedades",

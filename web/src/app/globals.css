@@ -125,3 +125,4 @@
 @import "./estilos/paginas/rapido.css" layer(paginas);
 @import "./estilos/paginas/promocion.css" layer(paginas);
 @import "./estilos/paginas/vistas.css" layer(paginas);
+@import "./estilos/paginas/construir.css" layer(paginas);

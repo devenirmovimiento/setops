@@ -81,17 +81,22 @@ export type SubseccionSistema = (typeof SUBSECCIONES_SISTEMA)[number]["id"];
 export const SUBSECCIONES_REFERENCIA = [
   { id: "ayuda", titulo: "Ayuda", href: "/referencia/ayuda" },
   { id: "novedades", titulo: "Novedades", href: "/referencia/novedades" },
+  // La guía de construcción de una estación, de la caja vacía a la caja en marcha (contenido en
+  // MDX: src/app/referencia/construir/guia.mdx). Va junto a Cableado: las dos son el montaje.
+  { id: "construir", titulo: "Construir", href: "/referencia/construir" },
   { id: "cableado", titulo: "Cableado", href: "/referencia/cableado" },
   { id: "componentes", titulo: "Componentes", href: "/referencia/componentes" },
 ] as const satisfies readonly Subseccion[];
 
 export type SubseccionReferencia = (typeof SUBSECCIONES_REFERENCIA)[number]["id"];
 
-/** Las direcciones antiguas de lo que ahora está en Referencia, con su destino (`:resto*` sigue igual). */
+/** Las direcciones antiguas (o cortas) de lo que ahora está en Referencia, con su destino (`:resto*` sigue igual). */
 export const REDIRECCIONES_REFERENCIA = [
   { source: "/sistema/ayuda", destination: "/referencia/ayuda" },
   { source: "/sistema/novedades", destination: "/referencia/novedades" },
   { source: "/cableado", destination: "/referencia/cableado" },
+  // La dirección corta de la guía de construcción (la que se cita en la documentación).
+  { source: "/construir", destination: "/referencia/construir" },
   { source: "/sistema/componentes", destination: "/referencia/componentes" },
   { source: "/sistema/componentes/:resto*", destination: "/referencia/componentes/:resto*" },
 ] as const;
