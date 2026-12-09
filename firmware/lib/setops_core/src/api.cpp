@@ -34,6 +34,17 @@ Respuesta metodo_no_permitido(const char* allow, const char* mensaje) {
   return respuesta;
 }
 
+// 500 por no haber podido guardar en la NVS: con el código del ESP-IDF en `detalles`
+// (`{"campo": "nvs", "motivo": "ESP_FAIL"}`) si quien guarda lo sabe.
+Respuesta error_al_guardar(const Entorno& entorno, const std::string& mensaje) {
+  std::vector<DetalleError> detalles;
+  if (entorno.error_nvs) {
+    std::string codigo = entorno.error_nvs();
+    if (!codigo.empty()) detalles.push_back({"nvs", codigo});
+  }
+  return respuesta_error(500, "error_interno", mensaje, detalles);
+}
+
 Respuesta info(const Entorno& entorno) {
   JsonDocument documento;
   documento["nombre"] = entorno.identidad.nombre;
@@ -82,7 +93,7 @@ Respuesta cambiar_consignas(const Peticion& peticion, Entorno& entorno) {
                            "Hay consignas que no valen; no se ha cambiado nada", errores);
   }
   if (!entorno.guardar || !entorno.guardar(nuevas)) {
-    return respuesta_error(500, "error_interno",
+    return error_al_guardar(entorno,
                            "No se pudieron guardar las consignas; siguen en uso las anteriores");
   }
   *entorno.consignas = nuevas;
@@ -125,7 +136,7 @@ Respuesta cambiar_ajustes(const Peticion& peticion, Entorno& entorno) {
     }
   }
   if (!entorno.guardar_ajustes || !entorno.guardar_ajustes(nuevos)) {
-    return respuesta_error(500, "error_interno",
+    return error_al_guardar(entorno,
                            "No se pudieron guardar los ajustes; siguen en uso los anteriores");
   }
   *entorno.ajustes = nuevos;
@@ -205,7 +216,7 @@ Respuesta cambiar_composicion(const Peticion& peticion, Entorno& entorno) {
     return respuesta;
   }
   if (!entorno.guardar_composicion || !entorno.guardar_composicion(nueva, activas_bajo)) {
-    return respuesta_error(500, "error_interno",
+    return error_al_guardar(entorno,
                            "No se pudo guardar la composición; sigue la anterior");
   }
   *entorno.composicion = nueva;
@@ -252,7 +263,7 @@ Respuesta cambiar_funciones(const Peticion& peticion, Entorno& entorno) {
   }
   if (nuevas != *entorno.funciones) {
     if (!entorno.guardar_funciones || !entorno.guardar_funciones(nuevas)) {
-      return respuesta_error(500, "error_interno",
+      return error_al_guardar(entorno,
                              "No se pudieron guardar los parámetros; siguen los anteriores");
     }
     *entorno.funciones = nuevas;
@@ -290,7 +301,7 @@ Respuesta rearmar_rellenado(const Peticion& peticion, Entorno& entorno) {
   }
   if (foto.rellenado.bloqueada()) {
     if (!entorno.rearmar_rellenado || !entorno.rearmar_rellenado()) {
-      return respuesta_error(500, "error_interno",
+      return error_al_guardar(entorno,
                              "No se pudo guardar el rearme; la bomba sigue bloqueada");
     }
     foto = entorno.instantanea();
@@ -461,7 +472,7 @@ Respuesta cambiar_servicio(const Peticion& peticion, Entorno& entorno) {
   // Pedir lo que ya hay no es un error ni gasta una escritura en la NVS.
   if (fuera == *entorno.fuera_de_servicio) return respuesta_servicio(fuera);
   if (!entorno.guardar_fuera_de_servicio || !entorno.guardar_fuera_de_servicio(fuera)) {
-    return respuesta_error(500, "error_interno",
+    return error_al_guardar(entorno,
                            "No se pudo guardar el cambio; la caja sigue como estaba");
   }
   *entorno.fuera_de_servicio = fuera;
@@ -525,7 +536,7 @@ Respuesta cambiar_nombre(const Peticion& peticion, Entorno& entorno) {
   // Pedir el que ya tiene no es un error ni gasta una escritura en la NVS.
   if (nombre == entorno.identidad.nombre) return respuesta_nombre(nombre, false);
   if (!entorno.guardar_nombre || !entorno.guardar_nombre(nombre)) {
-    return respuesta_error(500, "error_interno",
+    return error_al_guardar(entorno,
                            "No se pudo guardar el nombre; la estación sigue con el que tenía");
   }
   entorno.identidad.nombre = nombre;
@@ -686,6 +697,13 @@ Respuesta probar_salida(const Peticion& peticion, Entorno& entorno) {
                            "La bomba de rellenado está bloqueada; revisa el depósito y rearmala "
                            "antes de probarla. No se ha encendido nada");
   }
+  // Una salida en manual hace lo que pidió la persona: la prueba no la tocaría.
+  if (entorno.manual != nullptr &&
+      entorno.manual->de(indice_de(salida.actuador)) != ModoManual::Auto) {
+    return respuesta_error(409, "manual",
+                           "Esa salida está en modo manual; devuélvela a automático antes de "
+                           "probarla. No se ha encendido nada");
+  }
   uint64_t ahora_ms = entorno.reloj_ms();
   switch (entorno.prueba->pedir(salida.actuador, salida.funcion, duracion_s, repeticiones,
                                 ahora_ms, *salida.estado, foto.pausa_activa)) {
@@ -714,6 +732,80 @@ Respuesta probar_salida(const Peticion& peticion, Entorno& entorno) {
   JsonDocument respuesta;
   prueba_a_json(salida.id, entorno.prueba->restante_s(ahora_ms), respuesta.to<JsonObject>());
   return {200, serializar(respuesta), ""};
+}
+
+// Lee el cuerpo de PUT /api/manual: al menos una de las cuatro salidas de siempre, cada una
+// con `auto`, `encendido` o `apagado`, y ningún otro campo. Parte de `modos` (los de ahora)
+// y deja en él los pedidos.
+bool leer_manual(JsonObjectConst cuerpo, ModosManuales& modos, std::vector<DetalleError>& errores) {
+  bool alguno = false;
+  for (JsonPairConst par : cuerpo) {
+    const char* campo = par.key().c_str();
+    Actuador actuador = actuador_por_id(campo);
+    if (!es_fija(actuador)) {
+      errores.push_back({campo, "campo desconocido"});
+      continue;
+    }
+    alguno = true;
+    ModoManual modo = ModoManual::Auto;
+    if (!par.value().is<const char*>() ||
+        !modo_manual_por_texto(par.value().as<const char*>(), modo)) {
+      errores.push_back({campo, "debe ser auto, encendido o apagado"});
+      continue;
+    }
+    modos.modo[indice_de(actuador)] = modo;
+  }
+  if (!alguno && errores.empty()) {
+    errores.push_back({"atomizador_a, atomizador_b, ventilador, calentador", "falta al menos uno"});
+  }
+  return errores.empty();
+}
+
+Respuesta respuesta_manual(const ModosManuales& modos) {
+  JsonDocument documento;
+  manual_a_json(modos, documento.to<JsonObject>());
+  return {200, serializar(documento), ""};
+}
+
+// PUT /api/manual. Pide siempre la contraseña de actualización, antes de mirar el cuerpo,
+// como la prueba de salidas: enciende actuadores sin que lo decida el lazo y sin tiempo
+// máximo. No toca la NVS: vive en RAM.
+Respuesta cambiar_manual(const Peticion& peticion, Entorno& entorno) {
+  if (entorno.clave_actualizacion.empty()) {
+    return respuesta_error(403, "manual_desactivado",
+                           "Esta estación no tiene contraseña de actualización: ponle una en "
+                           "el portal para poder manejar sus salidas a mano");
+  }
+  std::string clave;
+  bool hay_clave = peticion.tiene_autorizacion && token_bearer(peticion.autorizacion, clave);
+  // Se compara aunque no haya clave, para que los dos rechazos tarden lo mismo.
+  bool coincide = iguales_tiempo_constante(entorno.clave_actualizacion, clave);
+  if (!hay_clave || !coincide) {
+    Respuesta respuesta = respuesta_error(
+        401, "no_autorizado",
+        "Falta la contraseña de actualización o no es correcta; no se ha cambiado nada");
+    respuesta.autenticar = "Bearer";
+    return respuesta;
+  }
+
+  JsonDocument documento;
+  Respuesta error;
+  if (!leer_objeto_json(peticion, documento, error)) return error;
+
+  ModosManuales nuevos = *entorno.manual;
+  std::vector<DetalleError> errores;
+  if (!leer_manual(documento.as<JsonObjectConst>(), nuevos, errores)) {
+    return respuesta_error(422, "manual_invalido",
+                           "La petición no vale; no se ha cambiado nada", errores);
+  }
+  Instantanea foto = entorno.instantanea();
+  if (nuevos.de(indice_de(Actuador::Calentador)) == ModoManual::Encendido &&
+      !foto.calentador.instalado) {
+    return respuesta_error(409, "no_instalado",
+                           "Esta caja no lleva calentador; no se ha cambiado nada");
+  }
+  *entorno.manual = nuevos;
+  return respuesta_manual(nuevos);
 }
 
 // Un parámetro de la consulta que tiene que ser un entero sin signo de 32 bits escrito
@@ -929,6 +1021,16 @@ Respuesta atender(const Peticion& peticion, Entorno& entorno) {
       return respuesta_error(503, "ocupado", "La estación está arrancando; reintenta en unos segundos");
     }
     return probar_salida(peticion, entorno);
+  }
+  if (ruta == "/api/manual") {
+    if (metodo != "GET" && metodo != "PUT") {
+      return metodo_no_permitido("GET, PUT", "Esta ruta solo admite GET y PUT");
+    }
+    if (entorno.manual == nullptr || !entorno.instantanea) {
+      return respuesta_error(503, "ocupado", "La estación está arrancando; reintenta en unos segundos");
+    }
+    if (metodo == "GET") return respuesta_manual(*entorno.manual);
+    return cambiar_manual(peticion, entorno);
   }
   if (ruta == "/api/historial") {
     if (metodo != "GET") return metodo_no_permitido("GET", "Esta ruta solo admite GET");

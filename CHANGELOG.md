@@ -9,6 +9,46 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+## Web 0.7.0 — 2026-12-09
+
+- (web) **Control manual de las salidas** en la página de cada estación (sección «Control
+  manual», tras «Servicio»): Auto / Encendido / Apagado para los dos atomizadores, el
+  ventilador y el calentador, con lo que hace de verdad cada salida y por qué. Avisa de que
+  encendido a mano no se apaga solo por tiempo y de que un reinicio lo vuelve todo a
+  automático. Pide la contraseña de actualización, como la prueba de salidas, y puede
+  recordarla. Si algo está en manual se ve con una insignia «Manual» en la cabecera de la
+  estación, en la portada y en el inicio, y cada cambio queda en la actividad (también la vuelta
+  a automático tras un reinicio). Necesita el firmware 0.22.0.
+- (web) **Los errores al guardar dicen qué le pasa a la memoria de la placa.** Si la estación
+  devuelve el código de la NVS, el mensaje lo traduce (memoria llena, o la flash no aceptó la
+  escritura, que suele ser la alimentación). En «Placa y composición», la memoria NVS de cada
+  placa: entradas usadas y libres y el último error.
+- (web) La prueba de una salida en modo manual explica que hay que devolverla a «Auto».
+- (web) El simulador imita el modo manual y el grupo `nvs` (`--sin-manual` para un firmware
+  anterior).
+
+## Firmware 0.22.0 — 2026-12-09
+
+- 0.22.0 (firmware). **Modo manual de las salidas** (`GET` y `PUT /api/manual`, capacidad
+  `manual`). Cada una de las cuatro salidas de siempre (los dos atomizadores, el ventilador y
+  el calentador) se puede poner en `encendido` o `apagado` a mano, y se queda así hasta
+  devolverla a `auto`. **Encendida a mano no tiene tiempo máximo** (decisión del usuario). Lo
+  que sigue mandando: sin lectura del SHT45 no encienden ni los atomizadores ni el calentador,
+  sin agua (flotador) no encienden los atomizadores y la pausa de mantenimiento lo apaga todo.
+  Manda sobre «fuera de servicio», sobre los bloqueos por `tiempo_maximo` y `sin_efecto` y
+  sobre la prueba de salidas, que responde `409 manual` con esa salida en manual. Al volver a
+  `auto` la salida empieza desde apagado, con su tiempo máximo entero. Pide siempre la
+  contraseña de actualización y vive en RAM: un reinicio lo vuelve todo a `auto`. Nuevo motivo
+  `manual` y grupo `manual` en `GET /api/estado`.
+- 0.22.0 (firmware). **Qué le pasa a la NVS cuando no se puede guardar** (capacidad `nvs`).
+  Las escrituras van por la API de la NVS del ESP-IDF y se apunta el último fallo. Los
+  `500 error_interno` por no poder guardar (servicio, consignas, ajustes, composición, nombre,
+  funciones, rearme de la bomba) llevan el código en `detalles`
+  (`{"campo": "nvs", "motivo": "ESP_FAIL"}`), y `GET /api/placa` trae un grupo `nvs` con las
+  entradas usadas y libres de la partición y el último error (código, clave y hace cuánto).
+  Motivo: el 2026-12-09 una placa dejó de guardar en la caja (alimentación floja) y la web solo
+  decía «No se pudo guardar el cambio».
+
 ## Firmware 0.21.1 — 2026-12-09
 
 - (firmware) **Instalador del firmware desde el navegador.** Página estática en `docs/instalar/`, servida

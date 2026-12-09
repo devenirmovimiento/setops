@@ -10,6 +10,7 @@
 #include "consignas.h"
 #include "estado.h"
 #include "funciones.h"
+#include "manual.h"
 #include "prueba.h"
 #include "rellenado.h"
 #include "ventilador.h"
@@ -32,6 +33,11 @@ class GuardaTiempo {
  public:
   // `pedido`: lo que quiere el control. Devuelve si la salida queda encendida.
   bool actualizar(bool pedido, uint32_t ahora_s, uint32_t maximo_s, uint32_t pausa_s);
+  // La salida en modo manual (manual.h): encendida o apagada sin tiempo máximo. Mientras
+  // dure no cuenta tiempo ni hay bloqueo, y la siguiente llamada a actualizar() empieza
+  // desde apagado, con el tiempo a cero y sin bloqueo: al volver a `auto` el lazo decide de
+  // nuevo, como si la salida acabara de arrancar.
+  void manual(bool encendido, uint32_t ahora_s);
 
   bool encendido() const { return encendido_; }
   bool bloqueado() const { return bloqueado_; }
@@ -49,6 +55,7 @@ class GuardaTiempo {
   uint32_t acumulado_s_ = 0;  // de tramos anteriores sin una pausa completa entre medias
   uint32_t apagado_desde_s_ = 0;
   uint32_t pausa_s_ = 0;
+  bool manual_ = false;
 };
 
 // Actuador sin efecto (p. ej. el depósito vacío, con los discos de los atomizadores
@@ -175,6 +182,15 @@ struct EntradasControl {
   // se mira.
   Actuador prueba = Actuador::Ninguno;
   bool prueba_encendida = false;
+  // Modo manual de las cuatro de siempre (manual.h, `PUT /api/manual`). Una salida en
+  // `encendido` o `apagado` hace eso en vez de lo que pida el lazo o una prueba, con el
+  // motivo `manual` y **sin tiempo máximo**. Sigue mandando sobre ella: la pausa de
+  // mantenimiento (apaga), el SHT45 caído (atomizadores y calentador no encienden,
+  // `fallo_sensor`) y `sin_agua` (los atomizadores no encienden). Gana a
+  // `fuera_de_servicio` y a los bloqueos por `tiempo_maximo` y `sin_efecto`. Mientras está
+  // en manual el vigilante de efecto no apunta nada. Las salidas añadidas no tienen modo
+  // manual.
+  ModosManuales manual;
   // Caja fuera de servicio (`PUT /api/servicio`, guardado en NVS): montada pero sin usar.
   // Todo apagado con el motivo `fuera_de_servicio` hasta que la persona la reactive, pasen
   // los días que pasen y se reinicie las veces que se reinicie. Como la pausa, solo añade

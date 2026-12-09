@@ -9,6 +9,7 @@
 #include "diagnostico.h"
 #include "funcion.h"
 #include "hora.h"
+#include "manual.h"
 #include "rellenado.h"
 #include "sensores.h"
 
@@ -27,6 +28,7 @@ constexpr const char* SIN_EFECTO = "sin_efecto";
 constexpr const char* SIN_AGUA = "sin_agua";
 constexpr const char* PAUSA = "pausa";  // pausa de mantenimiento (POST /api/pausa)
 constexpr const char* PRUEBA = "prueba";  // prueba de la salida (POST /api/prueba)
+constexpr const char* MANUAL = "manual";  // modo manual (PUT /api/manual)
 // caja fuera de servicio (PUT /api/servicio)
 constexpr const char* FUERA_DE_SERVICIO = "fuera_de_servicio";
 constexpr const char* FALLO_SENSOR = "fallo_sensor";
@@ -156,6 +158,9 @@ struct Instantanea {
 
   // Caja fuera de servicio (`PUT /api/servicio`): no regula nada hasta que se reactive.
   bool fuera_de_servicio = false;
+
+  // Modo manual de las cuatro de siempre (manual.h, `PUT /api/manual`): el grupo `manual`.
+  ModosManuales manual;
 };
 
 // Actuador apagado sin lazo de control (como en la versión 0.1.0), o porque la caja
@@ -171,6 +176,9 @@ void pausa_a_json(bool activa, uint32_t restante_s, JsonObject destino);
 void prueba_a_json(const char* actuador, uint32_t restante_s, JsonObject destino);
 // `{"fuera_de_servicio": ...}`: la respuesta de GET y PUT /api/servicio.
 void servicio_a_json(bool fuera_de_servicio, JsonObject destino);
+// `{"atomizador_a": "auto", ...}`: el grupo `manual` de /api/estado y la respuesta de GET y
+// PUT /api/manual.
+void manual_a_json(const ModosManuales& modos, JsonObject destino);
 void diagnostico_a_json(const Diagnostico& diagnostico, JsonObject destino);
 void estado_a_json(const Instantanea& estado, JsonObject destino);
 std::string serializar_estado(const Instantanea& estado);

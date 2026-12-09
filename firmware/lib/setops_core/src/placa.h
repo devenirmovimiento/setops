@@ -97,6 +97,19 @@ struct PinReservado {
   std::string uso;
 };
 
+// La NVS (grupo `nvs`, capacidad `nvs`): entradas de toda la partición según
+// `nvs_get_stats` y el último fallo al escribir desde el arranque.
+struct NvsPlaca {
+  bool hay_estadisticas = false;  // sin ellas, las tres cuentas salen como null
+  uint32_t entradas_usadas = 0;
+  uint32_t entradas_libres = 0;
+  uint32_t entradas_total = 0;
+  bool hay_error = false;  // sin él, `ultimo_error` es null
+  std::string error_codigo;  // `ESP_FAIL`...
+  std::string error_clave;   // la clave que no se pudo escribir
+  uint32_t error_desde_s = 0;  // segundos desde el arranque, del reloj de `ahora_s`
+};
+
 struct FichaPlaca {
   ChipPlaca chip;
   RedPlaca red;
@@ -131,6 +144,10 @@ struct FichaPlaca {
   bool hay_pines = false;
   std::vector<int> libres_salida;
   std::vector<int> solo_entrada;
+
+  // El grupo `nvs`. Sin `hay_nvs` no sale.
+  bool hay_nvs = false;
+  NvsPlaca nvs;
 };
 
 void placa_a_json(const FichaPlaca& ficha, JsonObject destino);

@@ -54,6 +54,8 @@ import { AGUA_CONFIRMADA_S, BombaRellenado } from "../src/lib/api-estacion/relle
 import { validarPausa } from "../src/lib/api-estacion/pausa";
 import { validarCuerpoNombre } from "../src/lib/api-estacion/nombre";
 import { validarServicio } from "../src/lib/api-estacion/servicio";
+import { MANUAL_DE_ARRANQUE, validarManual } from "../src/lib/api-estacion/manual";
+import { CAMPO_NVS } from "../src/lib/api-estacion/nvs";
 import { PRUEBA_APAGADO_S, PRUEBA_ESPERA_S, duracionTotal_s, nivelDe, validarPrueba } from "../src/lib/api-estacion/prueba";
 import {
   CAPACIDADES,
@@ -69,6 +71,7 @@ import {
   ORIGEN_COMPOSICION,
   type FuncionSalida,
   MOTIVO_FUERA_DE_SERVICIO,
+  MOTIVO_MANUAL,
   MOTIVO_PAUSA,
   MOTIVO_PRUEBA,
   MOTIVO_REPOSO,
@@ -107,6 +110,10 @@ import {
   type Pausa,
   type Prueba,
   type CambioNombre,
+  type CambioManual,
+  type ErrorNvs,
+  type ModosManual,
+  type NvsPlaca,
   type Servicio,
   type SensorId,
 } from "../src/lib/api-estacion/tipos";
@@ -238,6 +245,12 @@ export interface OpcionesSimulador {
    * crear salidas de esas funciones. También lo hacen `sinSalidasExtra` y los anteriores.
    */
   sinHora?: boolean;
+  /**
+   * Imita un firmware anterior al 0.22.0: sin las capacidades `manual` ni `nvs`, sin
+   * `/api/manual`, sin el grupo `manual` de `/api/estado`, sin el grupo `nvs` de `/api/placa` y
+   * sin el detalle `nvs` en los `500 error_interno`. También lo hacen `sinHora` y los anteriores.
+   */
+  sinManual?: boolean;
   /**
    * El flotador del depósito está roto (cable cortado, atascado abajo): lee «sin agua» siempre,
    * haya o no. Los atomizadores se apagan con `sin_agua` y la bomba de rellenado llena hasta
@@ -563,6 +576,17 @@ export class EstacionSimulada {
   fueraDeServicio = false;
   /** Para los tests: la «NVS» no deja guardar el cambio de servicio. */
   falloAlGuardarServicio = false;
+  /**
+   * Modo manual de las cuatro de siempre y la NVS en la ficha (capacidades `manual` y `nvs`,
+   * firmware 0.22.0; opción `sinManual`).
+   */
+  readonly conManual: boolean;
+  /** `PUT /api/manual`: lo pedido a mano. En RAM, como en el firmware: un reinicio lo vuelve todo a `auto`. */
+  manual: ModosManual = { ...MANUAL_DE_ARRANQUE };
+  /** El código del ESP-IDF con el que falla la «NVS» simulada cuando no deja guardar. Se cambia en los tests. */
+  codigoFalloNvs = "ESP_FAIL";
+  /** El último fallo al escribir en la «NVS» desde el arranque (grupo `nvs` de `/api/placa`). */
+  private ultimoErrorNvs: { codigo: string; clave: string; en_s: number } | null = null;
   /** `false` imita un firmware sin sensor de nivel del depósito (opción `sinDeposito`). */
   readonly conDeposito: boolean;
   /** `false` imita un firmware sin sonda del sustrato (opción `sinSustrato`). */
@@ -759,6 +783,8 @@ export class EstacionSimulada {
     this.conSalidasExtra = this.conComposicion && !(opciones.sinSalidasExtra ?? false);
     // Y la hora, la luz, la recirculación y la bomba, después de las salidas añadidas.
     this.conHora = this.conSalidasExtra && !(opciones.sinHora ?? false);
+    // Y el modo manual y la NVS en la ficha, después de la hora.
+    this.conManual = this.conHora && !(opciones.sinManual ?? false);
     this.flotadorRoto = opciones.flotadorRoto ?? false;
     this.sesgoSht45 = {
       humedad_pct: opciones.sesgoSht45?.humedad_pct ?? 0,
@@ -1169,6 +1195,11 @@ export class EstacionSimulada {
         "La bomba de rellenado está bloqueada; revisa el depósito y rearmala antes de probarla. No se ha encendido nada",
       );
     }
+    // Una salida a mano no se prueba: primero hay que devolverla a `auto`. Como en api.cpp,
+    // detrás del depósito y la bomba bloqueada y delante de la prueba en curso.
+    if (this.conManual && this.manual[actuador as IdActuador] !== undefined && this.manual[actuador as IdActuador] !== "auto") {
+      return no("manual", "Esa salida está en modo manual; devuélvela a automático antes de probarla. No se ha encendido nada");
+    }
     if (this.pruebaVigente()) return no("prueba_en_curso", "Ya hay una prueba en marcha; espera a que termine");
     if (!a.instalado) return no("no_instalado", "Esta caja no lleva ese actuador");
     if (this.pausa().activa) return no("en_pausa", "La caja está en pausa de mantenimiento; reanúdala antes de probar");
@@ -1224,6 +1255,7 @@ export class EstacionSimulada {
         ...(this.conComposicion ? [CAPACIDADES.composicion] : []),
         ...(this.conSalidasExtra ? [CAPACIDADES.composicion_pines, CAPACIDADES.salidas_extra] : []),
         ...(this.conHora ? [CAPACIDADES.hora, CAPACIDADES.luz, CAPACIDADES.recirculacion, CAPACIDADES.rellenado] : []),
+        ...(this.conManual ? [CAPACIDADES.manual, CAPACIDADES.nvs] : []),
       ],
       ...(this.conOta
         ? { ota: { habilitado: this.claveOta !== null, particion: this.particion, confirmado: !this.otaAPrueba } }
@@ -1283,6 +1315,9 @@ export class EstacionSimulada {
     this.renovacionPendiente = false;
     this.pruebaEnCurso = null;
     this.finPrueba_s = {};
+    // El modo manual vive en RAM: todo vuelve a `auto`. El último error de la NVS también se olvida.
+    this.manual = { ...MANUAL_DE_ARRANQUE };
+    this.ultimoErrorNvs = null;
     this.nivel = null;
     // Lo que cuenta la ficha de la placa también empieza de cero.
     this.escaneoI2c = null;
@@ -1615,6 +1650,7 @@ export class EstacionSimulada {
       ...(this.conSalidasExtra
         ? { pines: { libres_salida: pinesLibres(enPines), solo_entrada: [...PINES_SOLO_ENTRADA] } }
         : {}),
+      ...(this.conManual ? { nvs: this.nvs() } : {}),
     };
   }
 
@@ -1891,8 +1927,94 @@ export class EstacionSimulada {
 
   /** El lazo de control: decide cada actuador. `dt` son los segundos que cuentan sus tiempos. */
   private controlar(dt: number): void {
+    // Lo que el lazo haga con una salida a mano no cuenta: ni su tiempo máximo ni su vigilante
+    // de efecto. Se guarda cómo estaba y, tras el lazo, se pone como manda el modo manual.
+    const aMano = this.conManual ? IDS_ACTUADOR.filter((id) => this.manual[id] !== "auto") : [];
+    const antes = aMano.map((id) => ({ ...this.actuadores[id] }));
     const parada = this.controlarClima(dt);
     if (this.conHora) this.controlarFunciones(dt, parada);
+    aMano.forEach((id, i) => {
+      Object.assign(this.actuadores[id], antes[i]);
+      this.aplicarManual(id, dt);
+    });
+  }
+
+  /**
+   * Una salida a mano, con la precedencia de docs/api.md («Motivos») y del firmware: manda
+   * `no_instalado` y después la pausa (en los dos modos, como `decidir_mando` en control.cpp);
+   * en `encendido`, `sin_agua` (atomizadores) y `fallo_sensor` (atomizadores y calentador, sin
+   * el SHT45) la apagan; si no, `manual`, sin tiempo máximo ni bloqueos (por encima de
+   * `fuera_de_servicio`, `tiempo_maximo`, `sin_efecto` y `prueba`). En `apagado`, apagada con
+   * `manual`.
+   */
+  private aplicarManual(id: IdActuador, dt: number): void {
+    const a = this.actuadores[id];
+    if (!a.instalado) return;
+    a.bloqueo_restante_s = 0;
+    a.bloqueoLargo = false;
+    a.acumulado_s = 0;
+    a.ciclosSinEfecto = 0;
+    a.referencia = null;
+    const apagar = (motivo: string) => {
+      a.encendido = false;
+      a.encendido_s = 0;
+      a.motivo = motivo;
+    };
+    // Como `decidir_mando` en control.cpp: la pausa gana a todo, también a lo apagado a mano.
+    if (this.pausa().activa) return apagar(MOTIVO_PAUSA);
+    if (this.manual[id] === "apagado") return apagar(MOTIVO_MANUAL);
+    const humedad = id === "atomizador_a" || id === "atomizador_b";
+    if (humedad && this.depositoSinAgua()) return apagar(MOTIVO_SIN_AGUA);
+    if ((humedad || id === "calentador") && !this.sensorOk("sht45")) return apagar("fallo_sensor");
+    a.encendido_s = a.encendido ? a.encendido_s + dt : 0;
+    a.encendido = true;
+    a.motivo = MOTIVO_MANUAL;
+  }
+
+  /** `GET` y `PUT /api/manual`, y el grupo `manual` de `/api/estado`. */
+  modosManual(): ModosManual {
+    return { ...this.manual };
+  }
+
+  /**
+   * Cambia el modo de las salidas nombradas, como `PUT /api/manual` con un cuerpo ya validado:
+   * `409 no_instalado` al encender un calentador que la caja no lleva (y entonces no cambia
+   * nada). Una salida que vuelve a `auto` empieza apagada, con el tiempo encendido a cero y sin
+   * bloqueo. Se aplica al momento; en el firmware, en la siguiente vuelta del lazo.
+   */
+  cambiarManual(cambio: CambioManual): ModosManual | RechazoPrueba {
+    // Como api.cpp: mira lo que quedaría, no solo lo pedido.
+    if ((cambio.calentador ?? this.manual.calentador) === "encendido" && !this.ajustes.calentador_instalado) {
+      return { ok: false, codigo: "no_instalado", mensaje: "Esta caja no lleva calentador; no se ha cambiado nada" };
+    }
+    for (const id of IDS_ACTUADOR) {
+      const modo = cambio[id];
+      if (modo === undefined) continue;
+      if (modo === "auto" && this.manual[id] !== "auto") {
+        const a = this.actuadores[id];
+        Object.assign(a, actuador(a.instalado));
+      }
+      this.manual[id] = modo;
+    }
+    this.controlar(0);
+    return this.modosManual();
+  }
+
+  /**
+   * La «NVS» no ha dejado guardar `clave`: lo apunta como último error (grupo `nvs` de la
+   * ficha) y devuelve los `detalles` del `500 error_interno`, con el código del ESP-IDF si el
+   * firmware imitado tiene la capacidad `nvs`.
+   */
+  falloNvs(clave: string): { campo: string; motivo: string }[] {
+    this.ultimoErrorNvs = { codigo: this.codigoFalloNvs, clave, en_s: this.uptime_s };
+    return this.conManual ? [{ campo: CAMPO_NVS, motivo: this.codigoFalloNvs }] : [];
+  }
+
+  /** El grupo `nvs` de `/api/placa`: unas entradas fijas, de una placa con lo de siempre guardado. */
+  private nvs(): NvsPlaca {
+    const e = this.ultimoErrorNvs;
+    const ultimo_error: ErrorNvs | null = e ? { codigo: e.codigo, clave: e.clave, hace_s: Math.max(0, Math.floor(this.uptime_s - e.en_s)) } : null;
+    return { entradas_usadas: 113, entradas_libres: 391, entradas_total: 504, ultimo_error };
   }
 
   /** `true` si la salida es de luz, recirculación o rellenado: las decide `controlarFunciones`. */
@@ -2393,6 +2515,8 @@ export class EstacionSimulada {
       ...(this.conServicio ? { fuera_de_servicio: this.fueraDeServicio } : {}),
       ...(this.conHora ? { hora: this.hora() } : {}),
       ...(bomba ? { rellenado: this.bomba.json(this.uptime_s, this.funciones.rellenado.pausa_s) } : {}),
+      // El último grupo, como en el firmware.
+      ...(this.conManual ? { manual: this.modosManual() } : {}),
     };
   }
 }
@@ -2531,6 +2655,7 @@ export function manejador(estacion: EstacionSimulada): http.RequestListener {
         ? { "/api/hora": ["GET", "PUT"], "/api/funciones": ["GET", "PUT"], "/api/rellenado/rearmar": ["POST"] }
         : {}),
       ...(estacion.conOta ? { "/api/ota": ["POST"] } : {}),
+      ...(estacion.conManual ? { "/api/manual": ["GET", "PUT"] } : {}),
     };
     const permitidos = rutas[ruta];
     if (!permitidos) return error(res, 404, "no_encontrado", `No existe ${ruta}`);
@@ -2552,6 +2677,7 @@ export function manejador(estacion: EstacionSimulada): http.RequestListener {
       if (ruta === "/api/composicion") return enviar(res, 200, estacion.composicion());
       if (ruta === "/api/hora") return enviar(res, 200, estacion.hora());
       if (ruta === "/api/funciones") return enviar(res, 200, estacion.funciones);
+      if (ruta === "/api/manual") return enviar(res, 200, estacion.modosManual());
       if (ruta === "/api/historial") {
         const consulta = validarConsultaHistorial(new URLSearchParams((req.url ?? "").split("?")[1] ?? ""));
         if (!consulta.ok) {
@@ -2601,6 +2727,28 @@ export function manejador(estacion: EstacionSimulada): http.RequestListener {
           401,
           "no_autorizado",
           "Falta la contraseña de actualización o no es correcta; no se ha encendido nada",
+          [],
+          { "WWW-Authenticate": "Bearer" },
+        );
+      }
+    } else if (ruta === "/api/manual") {
+      // Como la prueba: siempre la contraseña de actualización, también para volver a `auto`
+      // o apagar, haya o no token, y antes de mirar el cuerpo.
+      if (estacion.claveOta === null) {
+        return error(
+          res,
+          403,
+          "manual_desactivado",
+          "Esta estación no tiene contraseña de actualización: ponle una en el portal para poder usar el modo manual",
+        );
+      }
+      const m = /^Bearer +(\S+) *$/i.exec(req.headers.authorization ?? "");
+      if (!m || !mismaClave(m[1], estacion.claveOta)) {
+        return error(
+          res,
+          401,
+          "no_autorizado",
+          "Falta la contraseña de actualización o no es correcta; no se ha cambiado nada",
           [],
           { "WWW-Authenticate": "Bearer" },
         );
@@ -2665,6 +2813,13 @@ export function manejador(estacion: EstacionSimulada): http.RequestListener {
         if ("ok" in hecha) return error(res, 409, hecha.codigo, hecha.mensaje);
         return enviar(res, 200, hecha);
       }
+      if (ruta === "/api/manual") {
+        const r = validarManual(cuerpo);
+        if (!r.ok) return error(res, 422, "manual_invalido", "La petición no vale; no se ha cambiado nada", r.detalles);
+        const hecho = estacion.cambiarManual(r.cambio);
+        if ("ok" in hecho) return error(res, 409, hecho.codigo, hecho.mensaje);
+        return enviar(res, 200, hecho);
+      }
       if (ruta === "/api/hora") {
         const r = validarHora(cuerpo);
         if (!r.ok) return error(res, 422, "hora_invalida", "La hora no vale; la placa sigue con la que tenía", r.detalles);
@@ -2699,7 +2854,13 @@ export function manejador(estacion: EstacionSimulada): http.RequestListener {
         try {
           return enviar(res, 200, estacion.cambiarNombre(r.nombre));
         } catch {
-          return error(res, 500, "error_interno", "No se pudo guardar el nombre; la estación sigue con el que tenía");
+          return error(
+            res,
+            500,
+            "error_interno",
+            "No se pudo guardar el nombre; la estación sigue con el que tenía",
+            estacion.falloNvs("nombre"),
+          );
         }
       }
       if (ruta === "/api/servicio") {
@@ -2710,7 +2871,7 @@ export function manejador(estacion: EstacionSimulada): http.RequestListener {
         try {
           return enviar(res, 200, estacion.cambiarServicio(r.fuera_de_servicio));
         } catch {
-          return error(res, 500, "error_interno", "No se pudo guardar el cambio; la caja sigue como estaba");
+          return error(res, 500, "error_interno", "No se pudo guardar el cambio; la caja sigue como estaba", estacion.falloNvs("fuera_serv"));
         }
       }
       if (ruta === "/api/pausa") {
@@ -2795,7 +2956,13 @@ export function manejador(estacion: EstacionSimulada): http.RequestListener {
         try {
           estacion.aplicarModelo(r.modelo);
         } catch (e) {
-          return error(res, 500, "error_interno", `No se pudo guardar la composición: ${(e as Error).message}; sigue la anterior`);
+          return error(
+            res,
+            500,
+            "error_interno",
+            `No se pudo guardar la composición: ${(e as Error).message}; sigue la anterior`,
+            estacion.falloNvs("compos"),
+          );
         }
         enviar(res, 200, { ...estacion.composicion(), reinicio: true });
         estacion.reiniciarPorPolaridad();
@@ -2837,7 +3004,13 @@ export function manejador(estacion: EstacionSimulada): http.RequestListener {
         try {
           estacion.aplicarComposicion(r.conmutadores, r.activasBajo);
         } catch (e) {
-          return error(res, 500, "error_interno", `No se pudo guardar la composición: ${(e as Error).message}; sigue la anterior`);
+          return error(
+            res,
+            500,
+            "error_interno",
+            `No se pudo guardar la composición: ${(e as Error).message}; sigue la anterior`,
+            estacion.falloNvs("compos"),
+          );
         }
         // Lo guardado, con lo que usan los pines hasta el reinicio, que viene enseguida.
         enviar(res, 200, { ...estacion.composicion(), reinicio: true });
@@ -2878,7 +3051,7 @@ export function manejador(estacion: EstacionSimulada): http.RequestListener {
         try {
           estacion.aplicarAjustes(r.ajustes);
         } catch (e) {
-          return error(res, 500, "error_interno", `No se pudieron guardar los ajustes: ${(e as Error).message}`);
+          return error(res, 500, "error_interno", `No se pudieron guardar los ajustes: ${(e as Error).message}`, estacion.falloNvs("ajustes"));
         }
         enviar(res, 200, estacion.ajustes);
         // Y la aplica reiniciándose, como el firmware: los pines no cambian en marcha.
@@ -2892,7 +3065,13 @@ export function manejador(estacion: EstacionSimulada): http.RequestListener {
       try {
         estacion.aplicarConsignas(r.consignas);
       } catch (e) {
-        return error(res, 500, "error_interno", `No se pudieron guardar las consignas: ${(e as Error).message}`);
+        return error(
+          res,
+          500,
+          "error_interno",
+          `No se pudieron guardar las consignas: ${(e as Error).message}`,
+          estacion.falloNvs("consignas"),
+        );
       }
       enviar(res, 200, estacion.consignas);
     });

@@ -53,7 +53,7 @@ const ids = (secciones: readonly { id: string }[]) => secciones.map((s) => s.id)
 
 /** Las secciones de cada subsección, tal como las reparte la lista. */
 const DE_CADA_PAGINA: Record<PaginaEstacion, string[]> = {
-  ahora: ["ahora", "pausa", "servicio", "anotar", "cultivo"],
+  ahora: ["ahora", "pausa", "servicio", "manual", "anotar", "cultivo"],
   historico: ["historico"],
   diagnostico: ["diagnostico"],
   mantenimiento: ["mantenimiento", "tareas", "prueba", "firmware"],
@@ -78,10 +78,10 @@ describe("lista de secciones", () => {
     expect(ids(seccionesDe())).toEqual(ids(SECCIONES_ESTACION));
     const sin = { token: false, pausa: false, anotar: false };
     expect(ids(seccionesDe(sin))).toEqual(ids(SECCIONES_ESTACION).filter((id) => !["token", "pausa", "anotar"].includes(id)));
-    expect(gruposDe(sin, "ahora").flatMap((g) => ids(g.secciones))).toEqual(["ahora", "servicio", "cultivo"]);
+    expect(gruposDe(sin, "ahora").flatMap((g) => ids(g.secciones))).toEqual(["ahora", "servicio", "manual", "cultivo"]);
     expect(gruposDe(sin, "configuracion").flatMap((g) => ids(g.secciones))).toEqual(["consignas", "funciones", "plazas", "instalacion", "nombre", "quitar"]);
     // Un grupo que se queda sin secciones no se pinta.
-    expect(gruposDe({ pausa: false, servicio: false, anotar: false }).map((g) => g.id)).not.toContain("acciones");
+    expect(gruposDe({ pausa: false, servicio: false, manual: false, anotar: false }).map((g) => g.id)).not.toContain("acciones");
     expect(gruposDe().map((g) => g.id)).toEqual(GRUPOS_ESTACION.map((g) => g.id));
   });
 
@@ -388,7 +388,7 @@ describe("panel contra el simulador", () => {
     expect(lateral).toContain(">caja1</p>");
     // Cerrar vuelve a la misma subsección, sin el parámetro; la página sigue debajo.
     expect(lateral).toMatch(new RegExp(`href="${base}"[^>]*data-cierra-panel|data-cierra-panel[^>]*href="${base}"`));
-    expect(secciones(conPanel)).toEqual(["ahora", "pausa", "servicio", "cultivo", "consignas"]);
+    expect(secciones(conPanel)).toEqual(["ahora", "pausa", "servicio", "manual", "cultivo", "consignas"]);
     // También desde el histórico, conservando su rango.
     const enHistorico = await panel({ panel: "mantenimiento", rango: "7d" }, "historico");
     expect(enHistorico).toMatch(/<aside[^>]*data-panel="mantenimiento"/);

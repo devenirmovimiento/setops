@@ -21,6 +21,7 @@ import { AlertasActivas } from "./alertas";
 import { Avisos, EstadoConexion } from "./avisos";
 import { resumenCosecha } from "./lista-cultivos";
 import { InsigniaFueraDeServicio } from "./seccion-servicio";
+import { InsigniaManual } from "./seccion-manual";
 import { TarjetaEstado } from "./tarjeta-estado";
 import { Tarjeta } from "./tarjeta";
 
@@ -55,6 +56,7 @@ export function TarjetaPortada(props: {
       junto={
         <>
           {fuera ? <InsigniaFueraDeServicio /> : null}
+          <InsigniaManual estado={vivo.estado} />
           <EstadoConexion conexion={conexion} />
         </>
       }

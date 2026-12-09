@@ -13,6 +13,7 @@ namespace {
 
 Consignas consignas;
 Instantanea foto;
+ModosManuales manual_api;
 bool guardado_ok;
 int guardados;
 Consignas ultimas_guardadas;
@@ -208,6 +209,8 @@ void setUp() {
   entorno.prueba = &prueba;
   entorno.reloj_ms = []() { return reloj_ms; };
   entorno.clave_actualizacion = "clave-de-la-caja";
+  manual_api = ModosManuales();
+  entorno.manual = &manual_api;
   composicion = Composicion();
   composicion_guardada_ok = true;
   composiciones_guardadas = 0;
@@ -265,7 +268,7 @@ void test_info() {
   TEST_ASSERT_EQUAL(200, r.codigo);
   TEST_ASSERT_EQUAL_STRING(
       "{\"nombre\":\"caja1\",\"mac\":\"24:6F:28:A1:B2:C3\",\"version\":\"0.1.0\",\"api\":1,"
-      "\"hardware\":\"esp32-devkit-38\",\"auth\":\"ninguna\",\"capacidades\":[\"consignas\",\"ota\",\"diagnostico\",\"ajustes\",\"calibracion_co2\",\"pausa\",\"prueba\",\"fuera_de_servicio\",\"rafagas\",\"historial\",\"nombre\",\"registro\",\"deposito\",\"sustrato\",\"ventilador_pwm\",\"polaridad\",\"prueba_fuera_de_servicio\",\"placa\",\"correccion_sht45\",\"composicion\",\"composicion_pines\",\"salidas_extra\",\"hora\",\"luz\",\"recirculacion\",\"rellenado\"],"
+      "\"hardware\":\"esp32-devkit-38\",\"auth\":\"ninguna\",\"capacidades\":[\"consignas\",\"ota\",\"diagnostico\",\"ajustes\",\"calibracion_co2\",\"pausa\",\"prueba\",\"fuera_de_servicio\",\"rafagas\",\"historial\",\"nombre\",\"registro\",\"deposito\",\"sustrato\",\"ventilador_pwm\",\"polaridad\",\"prueba_fuera_de_servicio\",\"placa\",\"correccion_sht45\",\"composicion\",\"composicion_pines\",\"salidas_extra\",\"hora\",\"luz\",\"recirculacion\",\"rellenado\",\"manual\",\"nvs\"],"
       "\"ota\":{\"habilitado\":true,"
       "\"particion\":\"app1\",\"confirmado\":false}}",
       r.cuerpo.c_str());
@@ -275,7 +278,7 @@ void test_capacidades_en_info_y_en_el_txt_de_mdns() {
   JsonDocument d;
   TEST_ASSERT_TRUE(deserializeJson(d, pedir("GET", "/api/info").cuerpo) == DeserializationError::Ok);
   JsonArrayConst lista = d["capacidades"].as<JsonArrayConst>();
-  TEST_ASSERT_EQUAL(26, lista.size());
+  TEST_ASSERT_EQUAL(28, lista.size());
   TEST_ASSERT_EQUAL_STRING(capacidad::CONSIGNAS, lista[0].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::OTA, lista[1].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::DIAGNOSTICO, lista[2].as<const char*>());
@@ -300,6 +303,8 @@ void test_capacidades_en_info_y_en_el_txt_de_mdns() {
   TEST_ASSERT_EQUAL_STRING(capacidad::LUZ, lista[23].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::RECIRCULACION, lista[24].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::RELLENADO, lista[25].as<const char*>());
+  TEST_ASSERT_EQUAL_STRING(capacidad::MANUAL, lista[26].as<const char*>());
+  TEST_ASSERT_EQUAL_STRING(capacidad::NVS, lista[27].as<const char*>());
   // Sin contraseña de OTA la capacidad sigue: es lo que sabe hacer el firmware.
   TEST_ASSERT_FALSE(d["ota"]["habilitado"].as<bool>());
   TEST_ASSERT_EQUAL_STRING("consignas,ota,diagnostico,ajustes,calibracion_co2,pausa,prueba,fuera_de_servicio,rafagas,historial,nombre,registro,deposito,sustrato,ventilador_pwm,polaridad,prueba_fuera_de_servicio,placa,correccion_sht45,composicion,composicion_pines", capacidades_txt().c_str());
@@ -339,7 +344,8 @@ void test_estado_con_todo_en_orden() {
       "\"prueba\":{\"activa\":false,\"actuador\":null,\"restante_s\":0},"
       "\"fuera_de_servicio\":false,"
       "\"hora\":{\"valida\":false,\"epoch_s\":null,\"desfase_min\":null,"
-      "\"minuto_del_dia\":null,\"edad_s\":null,\"cambio\":null}}";
+      "\"minuto_del_dia\":null,\"edad_s\":null,\"cambio\":null},"
+      "\"manual\":{\"atomizador_a\":\"auto\",\"atomizador_b\":\"auto\",\"ventilador\":\"auto\",\"calentador\":\"auto\"}}";
   TEST_ASSERT_EQUAL_STRING(esperado.c_str(), r.cuerpo.c_str());
 }
 
@@ -383,7 +389,8 @@ void test_estado_con_el_sht45_caido_da_null_y_no_ceros() {
       "\"prueba\":{\"activa\":false,\"actuador\":null,\"restante_s\":0},"
       "\"fuera_de_servicio\":false,"
       "\"hora\":{\"valida\":false,\"epoch_s\":null,\"desfase_min\":null,"
-      "\"minuto_del_dia\":null,\"edad_s\":null,\"cambio\":null}}";
+      "\"minuto_del_dia\":null,\"edad_s\":null,\"cambio\":null},"
+      "\"manual\":{\"atomizador_a\":\"auto\",\"atomizador_b\":\"auto\",\"ventilador\":\"auto\",\"calentador\":\"auto\"}}";
   TEST_ASSERT_EQUAL_STRING(esperado.c_str(), r.cuerpo.c_str());
 }
 
@@ -2544,6 +2551,146 @@ void test_historial_con_columnas_de_las_anadidas() {
   TEST_ASSERT_EQUAL_DOUBLE(1, ultima[9].as<double>());
 }
 
+
+// --- /api/manual ---
+
+const char* const RUTA_MANUAL = "/api/manual";
+
+Respuesta put_manual(const std::string& cuerpo, const char* autorizacion = CLAVE_PRUEBA,
+                     const char* tipo = "application/json") {
+  Peticion p;
+  p.metodo = "PUT";
+  p.ruta = RUTA_MANUAL;
+  if (tipo != nullptr) {
+    p.tiene_tipo_contenido = true;
+    p.tipo_contenido = tipo;
+  }
+  p.cuerpo = cuerpo;
+  p.longitud_cuerpo = cuerpo.size();
+  if (autorizacion != nullptr) {
+    p.tiene_autorizacion = true;
+    p.autorizacion = autorizacion;
+  }
+  return atender(p, entorno);
+}
+
+const char* const TODO_AUTO =
+    "{\"atomizador_a\":\"auto\",\"atomizador_b\":\"auto\",\"ventilador\":\"auto\",\"calentador\":\"auto\"}";
+
+void test_manual_de_fabrica_todo_en_auto() {
+  Respuesta r = pedir("GET", RUTA_MANUAL);
+  TEST_ASSERT_EQUAL(200, r.codigo);
+  TEST_ASSERT_EQUAL_STRING(TODO_AUTO, r.cuerpo.c_str());
+}
+
+void test_manual_cambia_solo_lo_pedido() {
+  Respuesta r = put_manual("{\"calentador\":\"encendido\",\"ventilador\":\"apagado\"}");
+  TEST_ASSERT_EQUAL(200, r.codigo);
+  TEST_ASSERT_EQUAL_STRING(
+      "{\"atomizador_a\":\"auto\",\"atomizador_b\":\"auto\",\"ventilador\":\"apagado\",\"calentador\":\"encendido\"}",
+      r.cuerpo.c_str());
+  TEST_ASSERT_TRUE(manual_api.de(indice_de(Actuador::Calentador)) == ModoManual::Encendido);
+  TEST_ASSERT_TRUE(manual_api.de(indice_de(Actuador::Ventilador)) == ModoManual::Apagado);
+  TEST_ASSERT_EQUAL(200, put_manual("{\"ventilador\":\"auto\"}").codigo);
+  TEST_ASSERT_TRUE(manual_api.de(indice_de(Actuador::Ventilador)) == ModoManual::Auto);
+  TEST_ASSERT_TRUE(manual_api.de(indice_de(Actuador::Calentador)) == ModoManual::Encendido);
+  // No toca la NVS.
+  TEST_ASSERT_EQUAL(0, guardados);
+  TEST_ASSERT_EQUAL(0, servicios_guardados);
+}
+
+void test_manual_pide_siempre_la_contrasena() {
+  entorno.clave_actualizacion = "";
+  espera_error(put_manual("{\"calentador\":\"encendido\"}"), 403, "manual_desactivado");
+  entorno.clave_actualizacion = "clave-de-la-caja";
+  const char* const malas[] = {nullptr, "Bearer otra-clave-1234", "Bearer ", "clave-de-la-caja"};
+  for (const char* mala : malas) {
+    Respuesta r = put_manual("{\"calentador\":\"encendido\"}", mala);
+    espera_error(r, 401, "no_autorizado");
+    TEST_ASSERT_EQUAL_STRING("Bearer", r.autenticar.c_str());
+  }
+  // Antes de mirar el cuerpo, y también para apagar o volver a auto.
+  espera_error(put_manual("{no es json", nullptr), 401, "no_autorizado");
+  espera_error(put_manual("{\"calentador\":\"auto\"}", nullptr), 401, "no_autorizado");
+  TEST_ASSERT_FALSE(manual_api.alguna());
+}
+
+void test_manual_con_cuerpos_que_no_valen_da_422() {
+  const char* const malos[] = {
+      "{}",
+      "{\"calentador\":\"si\"}",
+      "{\"calentador\":true}",
+      "{\"calentador\":1}",
+      "{\"luz\":\"encendido\"}",
+      "{\"calentador\":\"encendido\",\"otra\":\"auto\"}",
+  };
+  for (const char* malo : malos) {
+    espera_error(put_manual(malo), 422, "manual_invalido");
+  }
+  TEST_ASSERT_FALSE(manual_api.alguna());
+  espera_error(put_manual("{no es json"), 400, "json_invalido");
+  espera_error(put_manual("{\"calentador\":\"auto\"}", CLAVE_PRUEBA, "text/plain"), 415,
+               "tipo_no_soportado");
+}
+
+void test_manual_no_enciende_un_calentador_que_no_hay() {
+  foto.calentador.instalado = false;
+  espera_error(put_manual("{\"calentador\":\"encendido\",\"ventilador\":\"encendido\"}"), 409,
+               "no_instalado");
+  TEST_ASSERT_FALSE(manual_api.alguna());
+  // Apagarlo o dejarlo en auto sí vale.
+  TEST_ASSERT_EQUAL(200, put_manual("{\"calentador\":\"apagado\"}").codigo);
+}
+
+void test_manual_otros_metodos_405_y_sin_entorno_503() {
+  Respuesta r = pedir("POST", RUTA_MANUAL);
+  espera_error(r, 405, "metodo_no_permitido");
+  TEST_ASSERT_EQUAL_STRING("GET, PUT", r.allow.c_str());
+  entorno.manual = nullptr;
+  espera_error(pedir("GET", RUTA_MANUAL), 503, "ocupado");
+}
+
+void test_manual_sale_en_el_estado() {
+  foto.manual.modo[indice_de(Actuador::Ventilador)] = ModoManual::Encendido;
+  JsonDocument d;
+  TEST_ASSERT_TRUE(deserializeJson(d, pedir("GET", "/api/estado").cuerpo) == DeserializationError::Ok);
+  TEST_ASSERT_EQUAL_STRING("encendido", d["manual"]["ventilador"].as<const char*>());
+  TEST_ASSERT_EQUAL_STRING("auto", d["manual"]["calentador"].as<const char*>());
+}
+
+void test_prueba_de_una_salida_en_manual_da_409() {
+  manual_api.modo[indice_de(Actuador::Ventilador)] = ModoManual::Apagado;
+  espera_error(post_prueba("{\"actuador\":\"ventilador\",\"duracion_s\":5}"), 409, "manual");
+  TEST_ASSERT_FALSE(prueba.activa(reloj_ms));
+  // Las demás, sí.
+  TEST_ASSERT_EQUAL(200, post_prueba("{\"actuador\":\"calentador\",\"duracion_s\":5}").codigo);
+}
+
+// --- El código de la NVS en los 500 ---
+
+void test_un_fallo_al_guardar_dice_el_codigo_de_la_nvs() {
+  servicio_guardado_ok = false;
+  entorno.error_nvs = []() { return std::string("ESP_FAIL"); };
+  Respuesta r = put("{\"fuera_de_servicio\":true}", "application/json", "/api/servicio");
+  espera_error(r, 500, "error_interno");
+  JsonDocument d;
+  deserializeJson(d, r.cuerpo);
+  TEST_ASSERT_EQUAL(1, d["error"]["detalles"].size());
+  TEST_ASSERT_EQUAL_STRING("nvs", d["error"]["detalles"][0]["campo"].as<const char*>());
+  TEST_ASSERT_EQUAL_STRING("ESP_FAIL", d["error"]["detalles"][0]["motivo"].as<const char*>());
+  // Las consignas, igual.
+  guardado_ok = false;
+  r = put("{\"humedad\":{\"objetivo_pct\":85}}");
+  espera_error(r, 500, "error_interno");
+  deserializeJson(d, r.cuerpo);
+  TEST_ASSERT_EQUAL_STRING("ESP_FAIL", d["error"]["detalles"][0]["motivo"].as<const char*>());
+  // Sin código conocido, `detalles` va vacío.
+  entorno.error_nvs = []() { return std::string(); };
+  r = put("{\"fuera_de_servicio\":true}", "application/json", "/api/servicio");
+  deserializeJson(d, r.cuerpo);
+  TEST_ASSERT_EQUAL(0, d["error"]["detalles"].size());
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_info);
@@ -2675,5 +2822,14 @@ int main(int, char**) {
   RUN_TEST(test_con_token_el_metodo_equivocado_y_la_ruta_que_no_existe_no_piden_token);
   RUN_TEST(test_sin_token_todo_funciona_como_antes);
   RUN_TEST(test_es_ruta_api);
+  RUN_TEST(test_manual_de_fabrica_todo_en_auto);
+  RUN_TEST(test_manual_cambia_solo_lo_pedido);
+  RUN_TEST(test_manual_pide_siempre_la_contrasena);
+  RUN_TEST(test_manual_con_cuerpos_que_no_valen_da_422);
+  RUN_TEST(test_manual_no_enciende_un_calentador_que_no_hay);
+  RUN_TEST(test_manual_otros_metodos_405_y_sin_entorno_503);
+  RUN_TEST(test_manual_sale_en_el_estado);
+  RUN_TEST(test_prueba_de_una_salida_en_manual_da_409);
+  RUN_TEST(test_un_fallo_al_guardar_dice_el_codigo_de_la_nvs);
   return UNITY_END();
 }

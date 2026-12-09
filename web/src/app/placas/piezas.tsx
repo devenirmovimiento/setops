@@ -14,6 +14,7 @@ import { Ayuda, Explicacion, NoDisponible, Seccion, EstadoVacio } from "@/app/co
 
 import { textoMotivo } from "@/lib/arranques";
 import { duracion } from "@/lib/duracion";
+import { NVS_POCAS_LIBRES, nvsCasiLlena, textoEntradasNvs, textoUltimoErrorNvs } from "@/lib/api-estacion/nvs";
 import { NOMBRES_CONMUTADOR } from "@/lib/api-estacion/composicion";
 import { piezaCatalogo } from "@/lib/componentes/catalogo";
 import { piezasPorElemento, type PiezaMontada, type RolPieza } from "@/lib/composicion";
@@ -310,6 +311,32 @@ export function BloquePlaca({ datos, vista, zona }: { datos: DatosPlaca; vista: 
           ) : null}
         </>
       )}
+
+      {ficha?.nvs ? (
+        <>
+          <h3 id="nvs">Memoria de la placa (NVS)</h3>
+          <dl className="datos-placa" data-nvs>
+            <Dato termino="Entradas" data-dato="nvs-entradas">
+              {textoEntradasNvs(ficha.nvs)}
+            </Dato>
+            <Dato termino="Último error al guardar" data-dato="nvs-error">
+              {textoUltimoErrorNvs(ficha.nvs.ultimo_error)}
+            </Dato>
+          </dl>
+          {nvsCasiLlena(ficha.nvs) ? (
+            <Aviso tono="aviso" como="p" data-nvs-llena>
+              Quedan menos de {NVS_POCAS_LIBRES} entradas libres en la memoria de la placa: los cambios pueden empezar a
+              fallar por memoria llena.
+            </Aviso>
+          ) : null}
+          {ficha.nvs.ultimo_error ? (
+            <p className="meta" data-nvs-pista>
+              Es donde la placa guarda consignas, ajustes, composición, nombre y WiFi. Si la flash no acepta la escritura,
+              lo típico es una alimentación que no aguanta el pico: prueba otra fuente o un cable USB más corto.
+            </p>
+          ) : null}
+        </>
+      ) : null}
 
       {profundo ? (
         <>

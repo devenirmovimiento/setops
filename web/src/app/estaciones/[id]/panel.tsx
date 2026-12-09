@@ -30,6 +30,7 @@ import { SeccionPlegable } from "../../componentes/seccion-plegable";
 import { ConIndice } from "../../componentes/indice-lateral";
 import { AvisosPlaca, NotaSinFicha } from "../../placas/piezas";
 import { InsigniaFueraDeServicio } from "../../componentes/seccion-servicio";
+import { InsigniaManual } from "../../componentes/seccion-manual";
 import { Aviso } from "@/app/componentes/aviso";
 import { contextoPanel } from "./secciones/contexto";
 import { PINTORES_ESTACION } from "./secciones";
@@ -98,6 +99,7 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
   const presentes: Partial<Record<IdSeccionEstacion, boolean>> = {
     pausa: tieneCapacidad(estacion, CAPACIDADES.pausa),
     servicio: estacion.capacidades !== null,
+    manual: estacion.capacidades !== null,
     anotar: cultivo !== null,
     token: loPide || estacion.tiene_token,
     arranques: tieneCapacidad(estacion, CAPACIDADES.registro),
@@ -184,6 +186,7 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
         junto={
           <>
             {fuera ? <InsigniaFueraDeServicio /> : null}
+            <InsigniaManual estado={ctx.vivo.estado} />
             <EstadoConexion conexion={conexion} />
             <AutoRefresco segundos={5} datos={ahora} zona={zona} ambito={{ estaciones: [estacion.id] }} />
           </>

@@ -2411,6 +2411,26 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   fuera de servicio, que es cuando se comprueba el cableado: la prueba enciende solo esa
   salida y la caja sigue fuera de servicio. Con un firmware anterior los botones siguen
   desactivados y la sección dice que hay que ponerla en servicio o actualizar.
+- **Control manual** (`#manual`, en «Ahora», grupo «Acciones»; `src/app/componentes/seccion-manual.tsx`
+  y `formulario-manual.tsx`). Con un firmware que anuncia `manual` (0.22.0), una fila por cada
+  una de las cuatro salidas de siempre (atomizadores A y B, ventilador y calentador) con un
+  selector Auto / Encendido / Apagado (`PUT /api/manual`, acción `cambiarModoManual`) y lo que
+  hace de verdad (`actuadores.<id>`, con el motivo `manual`). Pide la contraseña de
+  actualización, como la prueba de salidas: la guardada o la escrita, que se recuerda si la
+  estación la acepta. Encendido a mano no tiene tiempo máximo (decisión del usuario,
+  2026-12-09) y vive en la RAM de la placa: un reinicio lo vuelve todo a automático. La sección
+  lo avisa; lo que está a mano se ve además en la insignia «Manual» (`InsigniaManual`) de la
+  cabecera, de la tarjeta de la portada y de la tesela de inicio, en la nota de la lista de
+  salidas y en la fila «Control manual» junto al dibujo de la caja. Una salida sin instalar no
+  ofrece «Encendido». Cada cambio deja un evento `manual` (aviso si enciende); el recolector
+  anota los que no pasan por la web, sobre todo la vuelta a automático tras un reinicio. Con
+  un firmware anterior, una línea que dice que hace falta el 0.22.0.
+- **Memoria NVS de la placa.** Con la capacidad `nvs` (0.22.0), un `500 error_interno` por no
+  poder guardar trae `{"campo": "nvs", "motivo": "ESP_…"}` y el cliente lo añade al mensaje de
+  cualquier escritura (`mensajeConNvs`, `src/lib/api-estacion/nvs.ts`): «(memoria de la placa:
+  ESP_FAIL — la flash no aceptó la escritura; suele ser la alimentación)». La ficha de la placa
+  («Placa y composición») enseña las entradas usadas y libres y el último error con su código
+  traducido y hace cuánto.
 - **Nombre de la estación: el de la web y el de la red.** Una estación tiene dos nombres
   (`estaciones.nombre` y `nombre_red`, migración 22). El **de la red** es el de la placa: el
   de su `/api/info`, con el que se anuncia (`setops-<nombre>.local`), solo letras minúsculas,
@@ -3676,6 +3696,7 @@ npm run simulador -- --sin-correccion      # firmware anterior al 0.20.0: sin la
 npm run simulador -- --sin-composicion     # firmware anterior al 0.21.0: sin /api/composicion; el panel ofrece la polaridad como antes
 npm run simulador -- --sin-salidas-extra   # primera versión con composición: sin composicion_pines ni salidas_extra (pines fijos, cuatro salidas)
 npm run simulador -- --sin-hora            # firmware sin hora de pared: sin las capacidades hora, luz, recirculacion ni rellenado
+npm run simulador -- --sin-manual          # firmware anterior al 0.22.0: sin /api/manual (modo manual) ni el grupo nvs de la ficha
 npm run simulador -- --salida-extra atomizador_c:humedad:13  # la primera caja arranca con un tercer atomizador en el GPIO 13
 npm run simulador -- --salida-extra luz_1:luz:13 --salida-extra aire:recirculacion:16  # con una luz con horario y un ventilador interior
 npm run simulador -- --sensor-deposito --sin-agua --salida-extra bomba:rellenado:14    # con bomba de rellenado: llena el depósito en unos 10 s

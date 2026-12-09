@@ -250,10 +250,12 @@
 .conmutador-atajos .boton[aria-pressed="true"],
 .conmutador-al-abrir .boton[aria-pressed="true"],
 .conmutador-explicaciones .boton[aria-pressed="true"],
+.conmutador-manual .boton[aria-pressed="true"],
 .conmutador-tema .boton[aria-pressed="true"]:hover,
 .conmutador-atajos .boton[aria-pressed="true"]:hover,
 .conmutador-al-abrir .boton[aria-pressed="true"]:hover,
-.conmutador-explicaciones .boton[aria-pressed="true"]:hover {
+.conmutador-explicaciones .boton[aria-pressed="true"]:hover,
+.conmutador-manual .boton[aria-pressed="true"]:hover {
   background: var(--acento);
   color: var(--sobre-acento);
 }

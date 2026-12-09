@@ -9,6 +9,7 @@ import {
 } from "@/lib/api-estacion/tipos";
 import { textoMotivo } from "@/lib/arranques";
 import { duracion } from "@/lib/duracion";
+import { resumenManual, salidasEnManual } from "@/lib/api-estacion/manual";
 import { contextoDe, type ContextoExplicacion } from "@/lib/explicacion";
 import type { PuntoHistorico } from "@/lib/historico";
 import type { EscalaFranja } from "@/lib/medida";
@@ -197,6 +198,12 @@ export function ListaSalidas({
         <Aviso tono="aviso" como="p" className="nota-pausa" data-servicio="fuera">
           <strong>Fuera de servicio:</strong> la caja no regula nada (atomizadores, ventilador y calentador apagados)
           hasta que la reactives. Los sensores siguen midiendo.
+        </Aviso>
+      ) : null}
+      {salidasEnManual(estado).length > 0 ? (
+        <Aviso tono="aviso" como="p" className="nota-pausa" data-nota-manual>
+          <strong>Modo manual:</strong> {resumenManual(salidasEnManual(estado))}. No vuelve solo a automático: cámbialo
+          en «Control manual» o se quedará así hasta que se reinicie la placa.
         </Aviso>
       ) : null}
       {estado.pausa?.activa ? (

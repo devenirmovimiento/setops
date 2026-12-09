@@ -89,6 +89,12 @@ constexpr const char* RECIRCULACION = "recirculacion";
 // y de GET /api/estado, POST /api/rellenado/rearmar, el motivo `rellenando` y el fallo
 // `rellenado`
 constexpr const char* RELLENADO = "rellenado";
+// GET y PUT /api/manual (encender o apagar a mano las cuatro salidas de siempre), el grupo
+// `manual` de GET /api/estado, el motivo `manual` y el 409 `manual` de POST /api/prueba
+constexpr const char* MANUAL = "manual";
+// El grupo `nvs` de GET /api/placa y el código del ESP-IDF en `detalles` de los 500 por no
+// poder guardar en la NVS
+constexpr const char* NVS = "nvs";
 }  // namespace capacidad
 
 constexpr const char* const CAPACIDADES[] = {capacidad::CONSIGNAS, capacidad::OTA,
@@ -113,7 +119,9 @@ constexpr const char* const CAPACIDADES[] = {capacidad::CONSIGNAS, capacidad::OT
                                              capacidad::HORA,
                                              capacidad::LUZ,
                                              capacidad::RECIRCULACION,
-                                             capacidad::RELLENADO};
+                                             capacidad::RELLENADO,
+                                             capacidad::MANUAL,
+                                             capacidad::NVS};
 
 // Rango de `referencia_ppm` en POST /api/calibracion/co2. Por debajo de 400 ppm no hay
 // aire real; por encima de 2000 ppm ya no es una referencia fiable para calibrar.
@@ -211,6 +219,12 @@ struct Entorno {
   // token de las escrituras; vacía = no se puede probar ninguna salida ni cambiar la
   // polaridad por la API. No sale en ninguna respuesta.
   std::string clave_actualizacion;
+  // Modo manual de las cuatro salidas de siempre (GET y PUT /api/manual); el lazo lo mira en
+  // cada ciclo. En RAM. PUT pide siempre `clave_actualizacion`, como POST /api/prueba.
+  ModosManuales* manual = nullptr;
+  // El código del ESP-IDF del último fallo al escribir en la NVS (`ESP_FAIL`...), o vacío si
+  // no lo hay o no se sabe: va en `detalles` de los 500 por no poder guardar.
+  std::function<std::string()> error_nvs;
   // Caja fuera de servicio (GET y PUT /api/servicio); el lazo lo mira en cada ciclo. PUT
   // lo cambia solo si `guardar_fuera_de_servicio` (NVS) devuelve true: lo que se aplica y
   // lo que queda guardado para el siguiente arranque nunca difieren.

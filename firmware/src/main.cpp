@@ -88,6 +88,11 @@ setops::PruebaSalidas prueba;
 // Lo que la prueba mandaba en el último ciclo del lazo: cuando cambia, tampoco espera.
 setops::Actuador lazo_prueba = setops::Actuador::Ninguno;
 bool lazo_prueba_encendida = false;
+// Modo manual de las cuatro salidas de siempre (PUT /api/manual). En RAM: un reinicio lo
+// vuelve todo a `auto`.
+setops::ModosManuales manual;
+// Lo que valía en el último ciclo del lazo: cuando cambia, tampoco espera.
+setops::ModosManuales lazo_manual;
 // Caja fuera de servicio (PUT /api/servicio y el portal). Se lee de la NVS en setup(),
 // antes del primer ciclo del lazo: un reinicio o una actualización no la reactivan.
 bool fuera_de_servicio = false;
@@ -164,6 +169,8 @@ void controlar(uint32_t ahora_ms) {
   lazo_prueba_encendida = entradas.prueba_encendida;
   entradas.fuera_de_servicio = fuera_de_servicio;
   lazo_fuera_de_servicio = fuera_de_servicio;
+  entradas.manual = manual;
+  lazo_manual = manual;
   // El flotador cierra a masa con agua: nivel bajo = hay agua. Cable roto = sin agua.
   deposito.actualizar(ajustes.deposito_sensor,
                       digitalRead(salidas::composicion().pin_deposito) == LOW,
@@ -273,6 +280,7 @@ setops::Instantanea instantanea() {
   foto.prueba_actuador = id_salida(prueba.actuador(ahora_ms));
   foto.prueba_restante_s = prueba.restante_s(ahora_ms);
   foto.fuera_de_servicio = fuera_de_servicio;
+  foto.manual = manual;
   return foto;
 }
 
@@ -364,6 +372,8 @@ setops::FichaPlaca ficha_placa() {
   ficha.hay_pines = true;
   ficha.libres_salida = setops::pines_libres(setops::usos_pin(montada));
   ficha.solo_entrada = setops::pines_solo_entrada();
+  ficha.hay_nvs = true;
+  ficha.nvs = almacen::ficha_nvs();
   return ficha;
 }
 
@@ -557,6 +567,8 @@ void setup() {
   entorno.reloj_ms = uptime_ms;
   entorno.fuera_de_servicio = &fuera_de_servicio;
   entorno.guardar_fuera_de_servicio = almacen::guardar_fuera_de_servicio;
+  entorno.manual = &manual;
+  entorno.error_nvs = almacen::codigo_ultimo_error;
   entorno.historial = &historial;
   entorno.registro = &registro;
   entorno.guardar_nombre = almacen::guardar_nombre;
@@ -609,8 +621,10 @@ void loop() {
                           prueba.encendida(ahora_prueba_ms) != lazo_prueba_encendida;
   // Y poner la caja fuera de servicio o reactivarla (PUT /api/servicio).
   bool cambia_el_servicio = fuera_de_servicio != lazo_fuera_de_servicio;
+  // Y el modo manual de una salida (PUT /api/manual).
+  bool cambia_el_manual = manual != lazo_manual;
   if (ahora_ms - ultimo_control_ms >= CICLO_CONTROL_MS || cambia_la_pausa || cambia_la_prueba ||
-      cambia_el_servicio) {
+      cambia_el_servicio || cambia_el_manual) {
     if (control_desde_loop) ciclos_control.registrar(ahora_ms, ahora_ms - ultimo_control_ms);
     control_desde_loop = true;
     controlar(ahora_ms);

@@ -330,6 +330,8 @@ export function motivoBreve(id: string, a: Pick<EstadoActuador, "motivo" | "func
       return "prueba de salida";
     case "fuera_de_servicio":
       return "fuera de servicio";
+    case "manual":
+      return "a mano";
     case "fallo_sensor":
       return "sensor caído";
     case "no_instalado":
@@ -438,6 +440,14 @@ export function explicarActuador(id: string, a: EstadoActuador, ctx: ContextoExp
 
     case "fuera_de_servicio":
       return { frase: `Fuera de servicio: la caja no regula nada${bloqueoTapado(a)}`, tono: "detenido" };
+
+    case "manual":
+      return a.encendido
+        ? {
+            frase: `Encendido a mano${desde(a)}: no se apaga solo por tiempo; vuelve a regular cuando lo pases a automático o se reinicie la placa`,
+            tono: "alerta",
+          }
+        : { frase: "Apagado a mano: no regula hasta que lo pases a automático o se reinicie la placa", tono: "detenido" };
 
     case "prueba": {
       const queda =

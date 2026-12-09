@@ -3,7 +3,7 @@
 // web anotan lo que hace la persona (cambio de consignas, alta). Se borran con la estación.
 
 import type { DatabaseSync } from "node:sqlite";
-import { nombreSalida, type Ajustes, type CalibracionCo2, type Consignas } from "./api-estacion/tipos";
+import { nombreSalida, type Ajustes, type CalibracionCo2, type Consignas, type IdActuador, type ModoManual } from "./api-estacion/tipos";
 import { cambiosDeAjustes, describirCambiosAjustes } from "./ajustes-formulario";
 import { CAMPOS, formatearValor } from "./consignas-formulario";
 import { db as dbCompartida } from "./db";
@@ -35,6 +35,7 @@ export type TipoEvento =
   | "historial_recuperado"
   | "funciones"
   | "rellenado_rearme"
+  | "manual"
   | (string & {});
 
 export interface NuevoEvento {
@@ -439,4 +440,49 @@ export function ultimoEventoDeServicio(
     )
     .get(estacionId) as { tipo: "fuera_de_servicio" | "en_servicio"; ts: number } | undefined;
   return fila ?? null;
+}
+
+/**
+ * Apunta que una de las cuatro salidas de siempre cambia de modo manual (`PUT /api/manual`):
+ * pedido desde la web o visto por el recolector (`origen: "estacion"`) cuando cambia sin pasar
+ * por ella; lo normal, que un reinicio de la placa lo devuelva todo a `auto`. Encender a mano
+ * es un aviso: no se apaga solo por tiempo.
+ */
+export function anotarManual(
+  estacionId: number,
+  actuador: IdActuador,
+  modo: ModoManual,
+  origen: "web" | "estacion",
+  ts_s?: number,
+  db?: DatabaseSync,
+): number | null {
+  const nombre = nombreSalida(actuador);
+  const como = origen === "web" ? "desde la web" : "(no pedido desde la web)";
+  const mensaje =
+    modo === "encendido"
+      ? `${nombre} encendido a mano ${como}: no se apaga solo por tiempo hasta volver a automático`
+      : modo === "apagado"
+        ? `${nombre} apagado a mano ${como}: no regula hasta volver a automático`
+        : origen === "web"
+          ? `${nombre} vuelve a automático desde la web: regula con sus consignas`
+          : `${nombre} vuelve a automático (no pedido desde la web; un reinicio de la placa lo vuelve todo a automático)`;
+  return anotarEvento(
+    estacionId,
+    { tipo: "manual", gravedad: modo === "encendido" ? "aviso" : "info", mensaje, datos: { origen, actuador, modo } },
+    ts_s,
+    db,
+  );
+}
+
+/** El modo del último evento `manual` de esa salida, o `null` si no hay ninguno. */
+export function ultimoModoManual(estacionId: number, actuador: IdActuador, db: DatabaseSync = dbCompartida()): ModoManual | null {
+  const fila = db
+    .prepare(
+      `SELECT json_extract(datos, '$.modo') AS modo FROM eventos
+        WHERE estacion_id = ? AND tipo = 'manual' AND json_extract(datos, '$.actuador') = ?
+        ORDER BY ts DESC, id DESC LIMIT 1`,
+    )
+    .get(estacionId, actuador) as { modo: unknown } | undefined;
+  const modo = fila?.modo;
+  return modo === "auto" || modo === "encendido" || modo === "apagado" ? modo : null;
 }

@@ -96,6 +96,8 @@ export const SECCIONES_ESTACION = [
   { id: "ahora", titulo: "Ahora", grupo: "ahora" },
   { id: "pausa", titulo: "Pausa", grupo: "acciones" },
   { id: "servicio", titulo: "Servicio", grupo: "acciones" },
+  // Encender y apagar a mano las cuatro salidas de siempre (PUT /api/manual, firmware 0.22.0).
+  { id: "manual", titulo: "Control manual", grupo: "acciones" },
   { id: "anotar", titulo: "Anotar", grupo: "acciones" },
   { id: "cultivo", titulo: "Cultivo", grupo: "cultivo" },
   { id: "historico", titulo: "Histórico", grupo: "historico" },

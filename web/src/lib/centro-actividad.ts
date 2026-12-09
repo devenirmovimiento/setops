@@ -97,6 +97,7 @@ const NOMBRE_SUBTIPO: Record<string, string> = {
   pausa_fin: "Fin de la pausa",
   fuera_de_servicio: "Fuera de servicio",
   en_servicio: "En servicio",
+  manual: "Modo manual",
   firmware_web: "Firmware desde la web",
   firmware_auto_fallido: "Firmware automático",
   copia_fallida: "Copia fallida",

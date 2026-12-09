@@ -43,6 +43,7 @@ import { Ayuda, NoDisponible, Seccion, EstadoVacio } from "./componentes/compart
 import { EnlacePanel, PanelDerecho, panelPedido } from "./componentes/panel-derecho";
 import { SeccionConsignas } from "./componentes/seccion-consignas";
 import { InsigniaFueraDeServicio } from "./componentes/seccion-servicio";
+import { InsigniaManual } from "./componentes/seccion-manual";
 import { ListaActividad } from "./componentes/lista-actividad";
 import { PrimerosPasos } from "./componentes/primeros-pasos";
 import { CabeceraSeccion } from "./componentes/cabecera-seccion";
@@ -369,6 +370,7 @@ function TeselaCaja({
             </a>
           ) : null}
           {fuera ? <InsigniaFueraDeServicio /> : null}
+          <InsigniaManual estado={estado} />
           <EstadoConexion conexion={conexion} />
         </span>
       }

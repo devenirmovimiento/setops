@@ -2363,6 +2363,124 @@ void test_el_estado_de_la_api_cuenta_el_deposito_sin_agua() {
   TEST_ASSERT_TRUE(fallos[0]["mensaje"].as<std::string>().find("agua") != std::string::npos);
 }
 
+
+// --- Modo manual (PUT /api/manual) ---
+
+void poner_manual(Actuador actuador, ModoManual modo) {
+  entradas.manual.modo[indice_de(actuador)] = modo;
+}
+
+void test_manual_encendido_no_tiene_tiempo_maximo() {
+  // En consigna el lazo no lo encendería; a mano sí, y pasado su máximo (600 s) sigue.
+  poner_manual(Actuador::Calentador, ModoManual::Encendido);
+  espera(ciclo(0).calentador, true, motivo::MANUAL);
+  const SalidasControl& s = avanzar(1, 5000);
+  espera(s.calentador, true, motivo::MANUAL);
+  TEST_ASSERT_EQUAL(5000, s.calentador.encendido_s);
+  TEST_ASSERT_EQUAL(0, s.calentador.bloqueo_restante_s);
+  // Los atomizadores, igual: sin máximo de 120 s.
+  poner_manual(Actuador::AtomizadorA, ModoManual::Encendido);
+  espera(avanzar(5001, 6000).atomizador_a, true, motivo::MANUAL);
+  // Los demás siguen con el lazo.
+  espera(lazo->salidas().atomizador_b, false, motivo::EN_CONSIGNA);
+}
+
+void test_manual_apagado_gana_al_lazo() {
+  entradas.humedad_pct = 50;  // el lazo nebulizaría
+  poner_manual(Actuador::AtomizadorA, ModoManual::Apagado);
+  const SalidasControl& s = ciclo(0);
+  espera(s.atomizador_a, false, motivo::MANUAL);
+  espera(s.atomizador_b, true, motivo::BAJO_CONSIGNA);
+}
+
+void test_manual_encendido_no_enciende_sin_sht45_ni_sin_agua() {
+  poner_manual(Actuador::Calentador, ModoManual::Encendido);
+  poner_manual(Actuador::AtomizadorA, ModoManual::Encendido);
+  poner_manual(Actuador::Ventilador, ModoManual::Encendido);
+  espera(ciclo(0).calentador, true, motivo::MANUAL);
+  entradas.sht45_ok = false;
+  const SalidasControl& s = ciclo(1);
+  espera(s.calentador, false, motivo::FALLO_SENSOR);
+  espera(s.atomizador_a, false, motivo::FALLO_SENSOR);
+  // El ventilador no depende de ningún sensor.
+  espera(s.ventilador, true, motivo::MANUAL);
+  // Vuelve el sensor: vuelve lo pedido.
+  entradas.sht45_ok = true;
+  espera(ciclo(2).calentador, true, motivo::MANUAL);
+  // Sin agua, los atomizadores no encienden ni a mano.
+  entradas.sin_agua = true;
+  espera(ciclo(3).atomizador_a, false, motivo::SIN_AGUA);
+  entradas.sin_agua = false;
+  espera(ciclo(4).atomizador_a, true, motivo::MANUAL);
+}
+
+void test_la_pausa_de_mantenimiento_apaga_lo_manual_y_al_terminar_vuelve() {
+  poner_manual(Actuador::Calentador, ModoManual::Encendido);
+  poner_manual(Actuador::Ventilador, ModoManual::Encendido);
+  ciclo(0);
+  entradas.en_pausa = true;
+  const SalidasControl& s = ciclo(1);
+  espera(s.calentador, false, motivo::PAUSA);
+  espera(s.ventilador, false, motivo::PAUSA);
+  entradas.en_pausa = false;
+  espera(ciclo(2).calentador, true, motivo::MANUAL);
+}
+
+void test_manual_gana_a_fuera_de_servicio() {
+  entradas.fuera_de_servicio = true;
+  poner_manual(Actuador::Ventilador, ModoManual::Encendido);
+  const SalidasControl& s = ciclo(0);
+  espera(s.ventilador, true, motivo::MANUAL);
+  TEST_ASSERT_EQUAL(100, s.ventilador_potencia_pct);
+  espera(s.calentador, false, motivo::FUERA_DE_SERVICIO);
+  espera(s.atomizador_a, false, motivo::FUERA_DE_SERVICIO);
+}
+
+void test_manual_gana_a_un_bloqueo_por_tiempo_maximo_y_al_volver_empieza_de_cero() {
+  entradas.temperatura_c = 10;  // el lazo pide calor
+  espera(ciclo(0).calentador, true, motivo::BAJO_CONSIGNA);
+  espera(avanzar(1, 600).calentador, false, motivo::TIEMPO_MAXIMO);
+  poner_manual(Actuador::Calentador, ModoManual::Encendido);
+  espera(ciclo(601).calentador, true, motivo::MANUAL);
+  // De vuelta a auto: sin bloqueo y con su máximo entero desde ese momento.
+  poner_manual(Actuador::Calentador, ModoManual::Auto);
+  const SalidasControl& s = avanzar(602, 1000);
+  espera(s.calentador, true, motivo::BAJO_CONSIGNA);
+  TEST_ASSERT_EQUAL(398, s.calentador.encendido_s);
+  espera(avanzar(1001, 1202).calentador, false, motivo::TIEMPO_MAXIMO);
+}
+
+void test_manual_apagado_y_vuelta_a_auto_decide_desde_apagado() {
+  entradas.humedad_pct = 50;
+  poner_manual(Actuador::AtomizadorA, ModoManual::Encendido);
+  avanzar(0, 3000);
+  poner_manual(Actuador::AtomizadorA, ModoManual::Auto);
+  // El tiempo a mano no cuenta para el máximo del lazo: 120 s enteros.
+  espera(avanzar(3001, 3100).atomizador_a, true, motivo::BAJO_CONSIGNA);
+  espera(avanzar(3101, 3121).atomizador_a, false, motivo::TIEMPO_MAXIMO);
+}
+
+void test_ventilador_a_mano_no_cuenta_como_renovacion() {
+  poner_manual(Actuador::Ventilador, ModoManual::Encendido);
+  avanzar(0, 100);
+  poner_manual(Actuador::Ventilador, ModoManual::Auto);
+  // La renovación del arranque sigue pendiente: se hace al volver a auto.
+  espera(ciclo(101).ventilador, true, motivo::RENOVACION);
+}
+
+void test_manual_gana_a_la_prueba() {
+  poner_manual(Actuador::Ventilador, ModoManual::Apagado);
+  entradas.prueba = Actuador::Ventilador;
+  entradas.prueba_encendida = true;
+  espera(ciclo(0).ventilador, false, motivo::MANUAL);
+}
+
+void test_sin_calentador_instalado_el_manual_no_lo_enciende() {
+  entradas.calentador_instalado = false;
+  poner_manual(Actuador::Calentador, ModoManual::Encendido);
+  espera(ciclo(0).calentador, false, motivo::NO_INSTALADO);
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_recien_creado_esta_todo_apagado);
@@ -2487,5 +2605,15 @@ int main(int, char**) {
   RUN_TEST(test_el_lazo_regula_la_humedad_con_la_lectura_corregida);
   RUN_TEST(test_el_lazo_regula_la_temperatura_con_la_lectura_corregida);
   RUN_TEST(test_una_correccion_no_salva_un_sensor_que_falla);
+  RUN_TEST(test_manual_encendido_no_tiene_tiempo_maximo);
+  RUN_TEST(test_manual_apagado_gana_al_lazo);
+  RUN_TEST(test_manual_encendido_no_enciende_sin_sht45_ni_sin_agua);
+  RUN_TEST(test_la_pausa_de_mantenimiento_apaga_lo_manual_y_al_terminar_vuelve);
+  RUN_TEST(test_manual_gana_a_fuera_de_servicio);
+  RUN_TEST(test_manual_gana_a_un_bloqueo_por_tiempo_maximo_y_al_volver_empieza_de_cero);
+  RUN_TEST(test_manual_apagado_y_vuelta_a_auto_decide_desde_apagado);
+  RUN_TEST(test_ventilador_a_mano_no_cuenta_como_renovacion);
+  RUN_TEST(test_manual_gana_a_la_prueba);
+  RUN_TEST(test_sin_calentador_instalado_el_manual_no_lo_enciende);
   return UNITY_END();
 }

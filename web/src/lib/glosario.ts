@@ -133,6 +133,15 @@ export const TERMINOS = [
     usos: [{ texto: "Panel de una estación, «Servicio»", href: "/estaciones" }],
   },
   {
+    clave: "modo-manual",
+    termino: "Modo manual",
+    breve:
+      "Encender o apagar a mano los atomizadores, el ventilador o el calentador. Encendido a mano no se apaga solo por tiempo: hay que volverlo a «Auto».",
+    explicacion:
+      "Solo lo paran el SHT45 caído (atomizadores y calentador), el depósito sin agua (atomizadores) y la pausa de mantenimiento. Vive en la memoria de la placa: un reinicio, un corte de luz o una actualización lo devuelven todo a automático. Pide la contraseña de actualización.",
+    usos: [{ texto: "Panel de una estación, «Control manual»", href: "/estaciones" }],
+  },
+  {
     clave: "autocalibracion-co2",
     termino: "Autocalibración del CO₂",
     breve:
