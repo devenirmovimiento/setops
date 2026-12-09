@@ -12,6 +12,7 @@ import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { chromium, type Browser } from "playwright-core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { CAPTURAS_PORTADA, rutaCaptura } from "@/lib/capturas-portada";
 import { PAGINAS_CULTIVO, rutaPaginaCultivo } from "@/lib/secciones-cultivo";
 import { PAGINAS_ESTACION, rutaPagina } from "@/lib/secciones-estacion";
 import { sembrar } from "../../scripts/sembrar";
@@ -100,7 +101,7 @@ async function html(ruta: string): Promise<string> {
 }
 
 describe("modo demo", () => {
-  it("la portada es la promoción, sin contraseña: qué hace, la caja en vivo, cómo instalar y «Ver la demo»", async () => {
+  it("la portada es la promoción, sin contraseña: qué hace, la caja en vivo, capturas, cómo instalar y «Ver la demo»", async () => {
     const r = await e.pedir("/", { redirect: "manual" });
     expect(r.status).toBe(200);
     const pagina = (await r.text()).replaceAll("<!-- -->", "");
@@ -109,6 +110,12 @@ describe("modo demo", () => {
     expect(pagina).toContain("data-instalar");
     expect(pagina).toContain("instalar.sh");
     expect(pagina).toContain("https://github.com/devenirmovimiento/setops/releases");
+    // Las capturas reales, servidas desde el repositorio, y las órdenes con su «Copiar».
+    for (const c of CAPTURAS_PORTADA) expect(pagina).toContain(`data-captura="${c.id}"`);
+    expect(pagina).toContain("data-copiar-ordenes");
+    const captura = await e.pedir(rutaCaptura(CAPTURAS_PORTADA[0].id, "oscuro"));
+    expect(captura.status).toBe(200);
+    expect(captura.headers.get("content-type")).toBe("image/webp");
     expect(pagina).toContain("data-leyenda-demo");
     expect(pagina).toContain("data-demo");
     // Sin barra lateral; solo esta página se deja indexar.

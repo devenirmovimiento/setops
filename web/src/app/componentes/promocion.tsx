@@ -1,62 +1,81 @@
-// Página de promoción: la portada (`/`) en modo demo (src/lib/demo.ts). Qué es setops, una
-// vista en vivo de la propia demo (la primera caja simulada, con sus minigráficas de 24 h),
-// cómo instalarlo y el botón «Ver la demo», que lleva al panel (`/inicio`). Se pinta sin la
-// barra lateral (src/app/layout.tsx); estilos en src/app/estilos/componentes/promocion.css.
+// Página de promoción: la portada (`/`) en modo demo (src/lib/demo.ts). Lo primero que ve
+// quien entra a la demo pública: el titular, la primera caja simulada en vivo a tamaño grande
+// (sus medidas y su humedad de las últimas 24 h), capturas reales de la web (en el tema de
+// quien mira; las regenera `npm run capturas-portada`, src/lib/capturas-portada.ts), cuatro
+// mensajes con las ilustraciones de la web, cómo instalarlo con un bloque que se copia y el
+// botón «Ver la demo», que lleva al panel (`/inicio`). Se pinta sin la barra lateral
+// (src/app/layout.tsx); estilos en src/app/estilos/paginas/promocion.css.
 //
 // «Ver la demo» y los enlaces a la web son `<a>` normales: el layout decide si hay barra y
 // solo se vuelve a pintar con una carga completa.
 
+/* eslint-disable @next/next/no-img-element -- capturas WebP ya optimizadas por el script y el icono SVG: se sirven tal cual. */
+
+import { cookies } from "next/headers";
+import { CAPTURAS_PORTADA, rutaCaptura, type CapturaPortada } from "@/lib/capturas-portada";
 import { RUTA_PANEL_DEMO, URL_INSTALAR, URL_RELEASES, URL_REPOSITORIO } from "@/lib/demo";
 import { listarEstaciones } from "@/lib/estaciones";
-import { historicoEnCache } from "@/lib/historico";
+import { RANGOS_HISTORICO, historicoEnCache, leerHistoricoEntre } from "@/lib/historico";
 import { VERSION_WEB } from "@/lib/novedades";
 import { recolector } from "@/lib/recolector";
+import { COOKIE_TEMA, leerTema, type Tema } from "@/lib/tema";
+import { zonaHoraria } from "@/lib/zona-horaria";
 import { EstadoConexion } from "./avisos";
 import { NoDisponible } from "./compartidos";
-import { TarjetaEstado } from "./tarjeta-estado";
+import { CopiarOrdenes } from "./copiar-ordenes";
+import { Grafica } from "./grafica";
+import { Ilustracion, type ClaveIlustracion } from "./ilustracion";
+import { MedidasPrincipales } from "./tarjeta-estado";
 import { BotonEnlace } from "./boton";
 import { Tarjeta } from "./tarjeta";
 
-/** Lo que hace setops, en pocas líneas. */
-const QUE_HACE: readonly { titulo: string; texto: string; ruta: string }[] = [
+/** Lo que hace setops, en cuatro mensajes, cada uno con su dibujo. */
+const MENSAJES: readonly { titulo: string; texto: string; ruta: string; dibujo: ClaveIlustracion }[] = [
   {
-    titulo: "Clima en vivo",
-    texto: "Humedad, temperatura, CO₂ y lo que hace cada salida, de todas las cajas, al momento.",
-    ruta: RUTA_PANEL_DEMO,
-  },
-  {
-    titulo: "Histórico y gráficas",
-    texto: "Una lectura por minuto, guardada aunque nadie tenga la web abierta; gráficas por días, semanas o meses.",
-    ruta: "/graficas",
-  },
-  {
-    titulo: "Cultivos y recetas",
-    texto: "Cada lote con su diario, fotos y cosechas; recetas por fases que cambian solas las consignas de la caja.",
-    ruta: "/cultivos",
-  },
-  {
-    titulo: "Alertas y reglas",
-    texto: "Avisos por ntfy, Telegram o webhook cuando algo se sale de rango, y reglas propias que crean tareas.",
-    ruta: "/reglas",
-  },
-  {
-    titulo: "Tareas e inventario",
-    texto: "Lo que toca hoy, un calendario y las existencias de sustrato, grano y repuestos con su lista de la compra.",
-    ruta: "/tareas",
-  },
-  {
-    titulo: "Firmware por WiFi",
-    texto: "Cada caja es un ESP32 que regula solo, aunque la web esté apagada; se actualiza desde el panel.",
+    titulo: "Cada caja se regula sola",
+    texto:
+      "Un ESP32 con sus sensores mantiene la humedad, el CO₂ y la temperatura aunque la web esté apagada, con un tiempo máximo para todo lo que calienta o moja. Se actualiza por WiFi.",
     ruta: "/estaciones",
+    dibujo: "caja",
+  },
+  {
+    titulo: "Todo a la vista y guardado",
+    texto:
+      "Una lectura por minuto de cada caja, gráficas de días, semanas o meses, y avisos por ntfy, Telegram o webhook cuando algo se sale de rango.",
+    ruta: "/graficas",
+    dibujo: "girgola",
+  },
+  {
+    titulo: "Cultivos con su diario",
+    texto:
+      "Cada lote con sus fases, fotos y cosechas; recetas que cambian solas las consignas de la caja, tareas, calendario e inventario.",
+    ruta: "/cultivos",
+    dibujo: "shiitake",
+  },
+  {
+    titulo: "En tu red, sin cuenta",
+    texto: "Corre en tu casa o en tu servidor con Docker: sin nube, sin suscripción y libre, con licencia MIT.",
+    ruta: "#instalar",
+    dibujo: "melena",
   },
 ];
 
-/** La vista en vivo: la primera caja de la demo, como en el panel. */
+/**
+ * La vista en vivo, grande: la primera caja de la demo, sus tres medidas al momento (con la
+ * minigráfica de 24 h) y su humedad de las últimas 24 h frente a la consigna.
+ */
 async function VistaEnVivo() {
   const estacion = listarEstaciones()[0];
   if (!estacion) return <NoDisponible>Las estaciones simuladas aún no están listas: vuelve en un momento.</NoDisponible>;
   const { vivo, conexion, ahora } = await recolector().instantanea(estacion);
-  const ahora_s = Math.floor(ahora / 1000);
+  const hasta_s = Math.floor(ahora / 1000);
+  const zona = zonaHoraria();
+  const puntos24h = historicoEnCache(estacion.id, "24h", hasta_s, zona);
+  // Las mismas 24 h en tramos de 10 min: se ve el ritmo de la caja sin el ruido de cada
+  // minuto, y la página pesa poco (144 puntos en vez de 1440).
+  const segundos = RANGOS_HISTORICO["24h"].segundos;
+  const cubo_s = 600;
+  const puntos = leerHistoricoEntre(estacion.id, hasta_s - segundos, hasta_s, cubo_s, false, undefined, zona);
   const conDatos = conexion === "conectada" && vivo.estado;
   return (
     <Tarjeta
@@ -72,31 +91,91 @@ async function VistaEnVivo() {
       junto={<EstadoConexion conexion={conexion} />}
     >
       {conDatos && vivo.estado ? (
-        <TarjetaEstado
-          estado={vivo.estado}
-          consignas={vivo.consignas}
-          historico={{ puntos: historicoEnCache(estacion.id, "24h"), desde_s: ahora_s - 86_400, hasta_s: ahora_s }}
-          vista="diario"
-          tamano="compacta"
-        />
+        <div className="promocion-vivo-datos">
+          <MedidasPrincipales
+            estado={vivo.estado}
+            consignas={vivo.consignas}
+            historico={{ puntos: puntos24h, desde_s: hasta_s - 86_400, hasta_s }}
+          />
+          <Grafica
+            titulo="Humedad relativa, últimas 24 h"
+            unidad="%"
+            decimales={1}
+            minimoRango={10}
+            campo="humedad_pct"
+            consigna={{ tipo: "banda", objetivo: "hr_objetivo_pct", banda: "hr_banda_pct" }}
+            tono="hr"
+            actuadores={[
+              { campo: "atomizador_a_on", nombre: "Atomizador A", verbo: "ha nebulizado" },
+              { campo: "atomizador_b_on", nombre: "Atomizador B", verbo: "ha nebulizado" },
+            ]}
+            puntos={puntos}
+            desde_s={hasta_s - segundos}
+            hasta_s={hasta_s}
+            cubo_s={cubo_s}
+            zona={zona}
+          />
+        </div>
       ) : (
         <NoDisponible>La caja simulada está arrancando: en unos segundos se ven sus datos.</NoDisponible>
       )}
-      <p className="meta">Una estación simulada dentro de esta demo, con el mismo contrato que el firmware de verdad.</p>
+      <p className="meta">
+        Una estación simulada dentro de esta demo, con el mismo contrato que el firmware de verdad: la franja es la
+        consigna y las barras de abajo, cuánto nebulizó cada atomizador.
+      </p>
     </Tarjeta>
+  );
+}
+
+/**
+ * Una captura real en el tema de quien mira: con el tema fijado, la suya; en automático, la
+ * clara y, si el sistema pide oscuro, la oscura (`<picture>`). Diferida salvo la primera.
+ */
+function Captura({ captura, tema, primera }: { captura: CapturaPortada; tema: Tema; primera: boolean }) {
+  const claro = rutaCaptura(captura.id, "claro");
+  const oscuro = rutaCaptura(captura.id, "oscuro");
+  const img = (
+    <img
+      src={tema === "oscuro" ? oscuro : claro}
+      width={captura.ancho}
+      height={captura.alto}
+      alt={captura.alt}
+      loading={primera ? "eager" : "lazy"}
+      decoding="async"
+    />
+  );
+  return (
+    <figure
+      className={captura.movil ? "promocion-captura promocion-captura-movil" : "promocion-captura"}
+      data-captura={captura.id}
+    >
+      {tema === "auto" ? (
+        <picture>
+          <source srcSet={oscuro} media="(prefers-color-scheme: dark)" />
+          {img}
+        </picture>
+      ) : (
+        img
+      )}
+      <figcaption>{captura.pie}</figcaption>
+    </figure>
   );
 }
 
 /** La portada de la demo. */
 export async function Promocion() {
+  const tema = leerTema((await cookies()).get(COOKIE_TEMA)?.value);
   return (
     <div className="promocion" data-promocion>
       <header className="promocion-cabecera">
-        <p className="promocion-marca">setops</p>
-        <h1>Estaciones de cultivo de setas, en tu red y sin cuenta</h1>
+        <p className="promocion-marca">
+          <img src="/icon.svg" alt="" width={40} height={40} />
+          setops
+        </p>
+        <h1>Cajas de cultivo de setas que se cuidan solas</h1>
         <p className="promocion-lema">
-          Firmware para cajas de fructificación con un ESP32 y una web para seguirlas: clima, histórico, cultivos,
-          recetas y alertas. Todo corre en tu casa o en tu servidor, sin nube. Libre, con licencia MIT.
+          Firmware para cajas de fructificación con un ESP32 y una web para seguirlas, en tu red y sin cuenta: clima
+          en vivo, histórico, cultivos, recetas y alertas. Libre, con licencia MIT.
         </p>
         <p className="fila hueco-2">
           <BotonEnlace nativo href={RUTA_PANEL_DEMO} data-ver-demo>
@@ -108,32 +187,43 @@ export async function Promocion() {
         </p>
       </header>
 
+      <VistaEnVivo />
+
+      <section className="promocion-capturas" aria-labelledby="titulo-capturas">
+        <h2 id="titulo-capturas">Así es la web</h2>
+        <div className="promocion-capturas-rejilla">
+          {CAPTURAS_PORTADA.map((c, i) => (
+            <Captura key={c.id} captura={c} tema={tema} primera={i === 0} />
+          ))}
+        </div>
+      </section>
+
       <section aria-labelledby="titulo-que-hace">
         <h2 id="titulo-que-hace">Qué hace</h2>
-        <ul className="promocion-rasgos">
-          {QUE_HACE.map((r) => (
-            <Tarjeta como="li" key={r.titulo}>
-              <h3>
-                <a href={r.ruta}>{r.titulo}</a>
-              </h3>
-              <p>{r.texto}</p>
-            </Tarjeta>
+        <ul className="promocion-mensajes">
+          {MENSAJES.map((m) => (
+            <li key={m.titulo}>
+              <Ilustracion nombre={m.dibujo} />
+              <div>
+                <h3>
+                  {/* Un <a> y no el enlace de la web: al salir de la portada el layout tiene que pintar la barra. */}
+                  {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+                  <a href={m.ruta}>{m.titulo}</a>
+                </h3>
+                <p>{m.texto}</p>
+              </div>
+            </li>
           ))}
         </ul>
       </section>
 
-      <VistaEnVivo />
-
-      <section id="instalar" aria-labelledby="titulo-instalar" data-instalar>
+      <section id="instalar" className="promocion-instalar" aria-labelledby="titulo-instalar" data-instalar>
         <h2 id="titulo-instalar">Cómo instalarlo</h2>
         <p>
           Necesitas un ordenador o servidor siempre encendido con Docker, en la misma red que las cajas. Baja el
           instalador, léelo y ejecútalo: pregunta lo justo, deja la web en marcha y te dice su dirección.
         </p>
-        {/* Se desplaza de lado en el móvil: con el foco, también con el teclado. */}
-        <pre className="promocion-ordenes" tabIndex={0} aria-label="Órdenes para instalar">
-          <code>{`curl -fsSLO ${URL_INSTALAR}\nless instalar.sh\nsh instalar.sh`}</code>
-        </pre>
+        <CopiarOrdenes etiqueta="Órdenes para instalar" ordenes={`curl -fsSLO ${URL_INSTALAR}\nless instalar.sh\nsh instalar.sh`} />
         <p>
           Si prefieres hacerlo a mano, cada versión publicada trae su <code>docker-compose.yml</code> y su{" "}
           <code>.env.ejemplo</code> en las <a href={URL_RELEASES}>versiones del repositorio</a>, y el firmware para la
