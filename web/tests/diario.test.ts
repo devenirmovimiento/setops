@@ -389,12 +389,12 @@ describe("clima en el momento de una foto", () => {
 describe("páginas", () => {
   type Busqueda = Record<string, string | string[] | undefined>;
 
-  async function pestanaDiario(busqueda: Busqueda = {}): Promise<string> {
+  async function pestanaDiario(busqueda: Busqueda = {}, pagina: "diario" | "fotos" = "diario"): Promise<string> {
     const { DetalleCultivo } = await import("@/app/cultivos/[id]/cultivo");
     const nodo = (await DetalleCultivo({
       params: Promise.resolve({ id: String(cultivo) }),
       searchParams: Promise.resolve(busqueda),
-      pagina: "diario",
+      pagina,
     })) as ReactNode;
     return renderToStaticMarkup(createElement("div", null, nodo));
   }
@@ -404,19 +404,31 @@ describe("páginas", () => {
     return renderToStaticMarkup((await Pagina({ searchParams: Promise.resolve(busqueda) })) as ReactNode as never);
   }
 
-  it("la pestaña Diario tiene la galería por fases, con miniaturas y enlaces a la original", async () => {
+  const pestanaFotos = (busqueda: Busqueda = {}) => pestanaDiario(busqueda, "fotos");
+
+  it("la pestaña Fotos tiene la galería por fases, a buen tamaño y con enlaces a la original; Diario, las anotaciones", async () => {
     const ahora = Math.floor(Date.now() / 1000);
     db.prepare("UPDATE cultivos SET inicio = ? WHERE id = ?").run(ahora - 20 * DIA, cultivo);
     anotarConFotos(cultivo, { tipo: "nota", texto: "Micelio", ts: ahora - 15 * DIA }, [{ nombre: "a", bytes: PNG }], db);
     anotar(cultivo, { tipo: "fase", texto: "Fructificación", ts: ahora - 10 * DIA }, db);
     anotarConFotos(cultivo, { tipo: "nota", texto: "Primordios", ts: ahora - 8 * DIA, etiquetas: ["primordios"] }, [{ nombre: "b", bytes: PNG }], db);
+    const fotos = await pestanaFotos();
+    expect(fotos).toContain('id="galeria"');
+    expect(fotos).toContain('data-galeria="2"');
+    expect([...fotos.matchAll(/data-fase="([^"]+)"/g)].map((m) => m[1])).toEqual(["Inicio", "Fructificación"]);
+    expect([...fotos.matchAll(/data-dia="(\d+)"/g)].map((m) => Number(m[1]))).toEqual([5, 12]);
+    // Cada foto con sus tamaños en srcset, para que el navegador cargue el que le basta.
+    expect(fotos).toMatch(/src="\/cultivos\/fotos\/\d+\?tam=miniatura" srcSet="\/cultivos\/fotos\/\d+\?tam=miniatura \d+w" sizes="[^"]+"[^>]*loading="lazy"/);
+    expect(fotos).toMatch(/<a[^>]*href="\/cultivos\/fotos\/\d+"/);
+    // «Hacer una foto» en un toque, con la cámara trasera del móvil.
+    expect(fotos).toMatch(/<form[^>]*data-foto-rapida="sin-js"[\s\S]*?capture="environment"/);
+    // La portada: sin elegir, la más reciente; cada foto ofrece «Portada».
+    expect(fotos).toContain('data-portada="reciente"');
+    expect(fotos.match(/data-elegir-portada=/g)).toHaveLength(2);
+    expect(fotos).not.toContain('id="anotacion-');
     const html = await pestanaDiario();
-    expect(html).toContain('id="galeria"');
-    expect(html).toContain('data-galeria="2"');
-    expect([...html.matchAll(/data-fase="([^"]+)"/g)].map((m) => m[1])).toEqual(["Inicio", "Fructificación"]);
-    expect([...html.matchAll(/data-dia="(\d+)"/g)].map((m) => Number(m[1]))).toEqual([5, 12]);
+    expect(html).not.toContain('id="galeria"');
     expect(html).toMatch(/src="\/cultivos\/fotos\/\d+\?miniatura=1"[^>]*loading="lazy"/);
-    expect(html).toMatch(/<a[^>]*href="\/cultivos\/fotos\/\d+"/);
     // Las etiquetas de la anotación, como enlaces que filtran el diario.
     expect(html).toContain('data-etiquetas="primordios"');
     expect(html).toContain(`href="/cultivos/${cultivo}/diario?etiqueta=primordios#diario"`);
@@ -432,18 +444,18 @@ describe("páginas", () => {
     const b = anotarConFotos(cultivo, { tipo: "nota", texto: "Día 12", ts: ahora - 8 * DIA }, [{ nombre: "b", bytes: PNG }], db);
     const fa = fotosDeCultivo(cultivo, db).get(a.id)![0].id;
     const fb = fotosDeCultivo(cultivo, db).get(b.id)![0].id;
-    const dos = await pestanaDiario({ comparar: `${fb},${fa}` });
+    const dos = await pestanaFotos({ comparar: `${fb},${fa}` });
     expect(dos).toContain(`data-comparar-fotos="${fa},${fb}"`);
     expect(dos).toContain("Día 5 frente a día 12");
     expect(dos).toContain("7 días después");
-    const una = await pestanaDiario({ comparar: String(fa) });
+    const una = await pestanaFotos({ comparar: String(fa) });
     expect(una).toContain("data-comparar-falta");
-    expect(una).toContain(`href="/cultivos/${cultivo}/diario?comparar=${fa}%2C${fb}#galeria"`);
+    expect(una).toContain(`href="/cultivos/${cultivo}/fotos?comparar=${fa},${fb}#galeria"`);
     // Una foto de otro cultivo no se compara.
     const otro = crearCultivo(otraCaja, { nombre: "Otro", inicio: ahora - DIA }, db).id;
     const ajena = anotarConFotos(otro, { tipo: "nota", texto: "ajena" }, [{ nombre: "c", bytes: PNG }], db);
     const fc = fotosDeCultivo(otro, db).get(ajena.id)![0].id;
-    expect(await pestanaDiario({ comparar: `${fa},${fc}` })).not.toContain("data-comparar-fotos");
+    expect(await pestanaFotos({ comparar: `${fa},${fc}` })).not.toContain("data-comparar-fotos");
   });
 
   it("el diario se filtra por tipo y por texto, y lo dice", async () => {

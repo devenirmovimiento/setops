@@ -1,19 +1,25 @@
 "use client";
 
-// Galería de las fotos de un cultivo (pestaña Diario): una rejilla de miniaturas por fecha,
-// en tramos por fase, cada una con su día de cultivo y su anotación. Al pulsar una se abre
+// Galería de las fotos de un cultivo (pestaña Fotos): una rejilla de fotos a buen tamaño por
+// fecha, en tramos por fase, cada una con su día de cultivo y su anotación. Cada foto trae
+// sus tamaños en `srcset` (src/lib/fotos-formato.ts) y el navegador carga el que le basta. Al pulsar una se abre
 // el visor a pantalla completa, un <dialog> modal como el de confirmación (usar-modal.ts):
 // flechas para pasar, Escape para cerrar, deslizar en el móvil, y el foco vuelve a la
 // miniatura al cerrar. «Ver la evolución» abre el visor en la primera y las pasa solas a
 // ritmo fijo; con «reducir movimiento» no arranca sola, hay que darle a «Reproducir».
 //
+// Con `portada`, cada foto lleva «Portada»: un formulario que la elige como foto de portada
+// del cultivo (la de su tarjeta, su resumen y su informe).
+//
 // Sin JavaScript, cada miniatura es un enlace a la foto original y «Comparar» sigue
-// funcionando: es un enlace que cambia el `?comparar=` de la URL.
+// funcionando: es un enlace que cambia el `?comparar=` de la URL. «Portada» también, que es
+// un formulario.
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type KeyboardEvent, type PointerEvent } from "react";
 import Link from "./enlace";
 import { Boton } from "./boton";
 import { useModal } from "./usar-modal";
+import { ponerPortada } from "../cultivos/acciones";
 
 /** Lo que la galería sabe de cada foto, ya listo para pintar. */
 export interface FotoVista {
@@ -26,6 +32,10 @@ export interface FotoVista {
   /** URL de la miniatura y de la original. */
   mini: string;
   original: string;
+  /** Sus tamaños para `srcset` (`srcsetFoto`); sin él, solo la miniatura. */
+  srcset?: string;
+  /** Es la foto de portada del cultivo, y si la eligió la persona (si no, es la más reciente). */
+  portada?: "elegida" | "reciente" | null;
   /** Momento de su anotación, segundos Unix. */
   ts: number;
   dia: number;
@@ -76,7 +86,19 @@ function prefiereSinMovimiento(): boolean {
   return typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
 }
 
-export function GaleriaDiario({ fotos, tramos }: { fotos: FotoVista[]; tramos: TramoGaleria[] }) {
+/** Lo que ocupa cada foto de la rejilla, para que el navegador elija su tamaño del `srcset`. */
+export const TAMANO_EN_REJILLA = "(max-width: 36rem) 100vw, 26rem";
+
+export function GaleriaDiario({
+  fotos,
+  tramos,
+  portada,
+}: {
+  fotos: FotoVista[];
+  tramos: TramoGaleria[];
+  /** El cultivo, para elegir la foto de portada; sin él no sale «Portada». */
+  portada?: { cultivoId: number };
+}) {
   const [abierta, setAbierta] = useState<number | null>(null);
   const [evolucion, setEvolucion] = useState(false);
   const caja = useRef<HTMLDivElement>(null);
@@ -132,6 +154,8 @@ export function GaleriaDiario({ fotos, tramos }: { fotos: FotoVista[]; tramos: T
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
                         src={f.mini}
+                        srcSet={f.srcset}
+                        sizes={f.srcset ? TAMANO_EN_REJILLA : undefined}
                         width={f.miniAncho}
                         height={f.miniAlto}
                         loading="lazy"
@@ -154,6 +178,7 @@ export function GaleriaDiario({ fotos, tramos }: { fotos: FotoVista[]; tramos: T
                       >
                         {f.elegida ? "Elegida" : "Comparar"}
                       </Link>
+                      {portada ? <BotonPortada cultivoId={portada.cultivoId} f={f} /> : null}
                     </figcaption>
                   </figure>
                 </li>
@@ -179,6 +204,36 @@ export function GaleriaDiario({ fotos, tramos }: { fotos: FotoVista[]; tramos: T
         />
       ) : null}
     </div>
+  );
+}
+
+/**
+ * «Portada» de una foto de la galería: la elige como foto de portada del cultivo. La que ya
+ * lo es por elección lo dice, sin botón; la que lo es por ser la más reciente, también ofrece
+ * elegirla (así deja de cambiar con cada foto nueva).
+ */
+function BotonPortada({ cultivoId, f }: { cultivoId: number; f: FotoVista }) {
+  if (f.portada === "elegida") {
+    return (
+      <span className="galeria-es-portada" data-es-portada>
+        Portada
+      </span>
+    );
+  }
+  return (
+    <form action={ponerPortada} className="galeria-portada">
+      <input type="hidden" name="cultivo" value={cultivoId} />
+      <input type="hidden" name="foto" value={f.id} />
+      <Boton
+        type="submit"
+        variante="discreto"
+        tamano="pequeno"
+        aria-label={`Usar la foto del día ${f.dia} como portada del cultivo`}
+        data-elegir-portada={f.id}
+      >
+        Portada
+      </Boton>
+    </form>
   );
 }
 

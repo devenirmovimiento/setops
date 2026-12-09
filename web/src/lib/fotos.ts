@@ -210,3 +210,77 @@ export function eliminarFoto(id: number, db: DatabaseSync = dbCompartida()): num
   db.prepare("DELETE FROM fotos WHERE id = ?").run(id);
   return f.cultivo_id;
 }
+
+/** La foto de portada de un cultivo: la de su tarjeta, la cabecera de su resumen y su informe. */
+export interface FotoPortada {
+  id: number;
+  anotacion_id: number;
+  ancho: number;
+  alto: number;
+  /** Momento de su anotación (segundos Unix) y su texto. */
+  ts: number;
+  texto: string;
+  /** La eligió la persona; si no, es la más reciente. */
+  elegida: boolean;
+}
+
+const COLUMNAS_PORTADA = "f.id, f.anotacion_id, f.ancho, f.alto, a.ts, a.texto";
+
+type FilaPortada = Omit<FotoPortada, "elegida">;
+
+function aPortada(f: FilaPortada, elegida: boolean): FotoPortada {
+  return {
+    id: Number(f.id),
+    anotacion_id: Number(f.anotacion_id),
+    ancho: Number(f.ancho),
+    alto: Number(f.alto),
+    ts: Number(f.ts),
+    texto: f.texto,
+    elegida,
+  };
+}
+
+/**
+ * La portada de un cultivo: la foto elegida (`cultivos.foto_portada`) si sigue en su diario
+ * y, si no se eligió ninguna o su anotación está en la papelera, la más reciente (la primera
+ * de la última anotación que lleva alguna). `null` sin fotos.
+ */
+export function portadaDeCultivo(cultivoId: number, db: DatabaseSync = dbCompartida()): FotoPortada | null {
+  const elegida = db
+    .prepare(
+      `SELECT ${COLUMNAS_PORTADA} FROM cultivos c
+         JOIN fotos f ON f.id = c.foto_portada
+         JOIN anotaciones a ON a.id = f.anotacion_id AND a.cultivo_id = c.id AND a.borrada_en IS NULL
+        WHERE c.id = ?`,
+    )
+    .get(cultivoId) as FilaPortada | undefined;
+  if (elegida) return aPortada(elegida, true);
+  const ultima = db
+    .prepare(
+      `SELECT ${COLUMNAS_PORTADA} FROM fotos f JOIN anotaciones a ON a.id = f.anotacion_id
+        WHERE a.cultivo_id = ? AND a.borrada_en IS NULL
+        ORDER BY a.ts DESC, a.id DESC, f.id LIMIT 1`,
+    )
+    .get(cultivoId) as FilaPortada | undefined;
+  return ultima ? aPortada(ultima, false) : null;
+}
+
+/**
+ * Elige la foto de portada de un cultivo, o la quita con `null` (vuelve a ser la más
+ * reciente). La foto tiene que ser de una anotación de ese cultivo que no esté en la papelera.
+ */
+export function elegirPortada(cultivoId: number, fotoId: number | null, db: DatabaseSync = dbCompartida()): void {
+  if (!Number.isSafeInteger(cultivoId)) throw new FotoInvalida("Ese cultivo no existe.");
+  if (fotoId !== null) {
+    if (!Number.isSafeInteger(fotoId)) throw new FotoInvalida("Esa foto no es de este cultivo.");
+    const suya = db
+      .prepare(
+        `SELECT 1 FROM fotos f JOIN anotaciones a ON a.id = f.anotacion_id
+          WHERE f.id = ? AND a.cultivo_id = ? AND a.borrada_en IS NULL`,
+      )
+      .get(fotoId, cultivoId);
+    if (!suya) throw new FotoInvalida("Esa foto no es de este cultivo.");
+  }
+  const cambio = db.prepare("UPDATE cultivos SET foto_portada = ? WHERE id = ?").run(fotoId, cultivoId);
+  if (Number(cambio.changes) === 0) throw new FotoInvalida("Ese cultivo no existe.");
+}

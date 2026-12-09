@@ -167,6 +167,28 @@
   margin: 0;
 }
 
+/* Su foto de portada (la elegida o la más reciente), a la derecha de sus datos. */
+.cultivo-en-marcha:has(> .cultivo-en-marcha-portada) {
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: var(--espacio-3);
+}
+
+.cultivo-en-marcha > :not(.cultivo-en-marcha-portada) {
+  grid-column: 1;
+}
+
+.cultivo-en-marcha-portada {
+  grid-column: 2;
+  grid-row: 1 / span 4;
+  align-self: start;
+  width: 3.5rem;
+  height: auto;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: var(--radio-pequeno);
+  background: var(--superficie-papel);
+}
+
 .cultivo-en-marcha-nombre {
   display: flex;
   flex-wrap: wrap;

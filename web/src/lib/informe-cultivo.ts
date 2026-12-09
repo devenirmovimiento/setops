@@ -22,6 +22,7 @@ import {
 } from "./cultivos";
 import { db as dbCompartida } from "./db";
 import { etiquetasDe, galeriaDeCultivo, type FotoGaleria } from "./diario";
+import { portadaDeCultivo, type FotoPortada } from "./fotos";
 import { climaCultivo, type ClimaCultivo } from "./estadisticas";
 import { textoOrigen } from "./etiquetas";
 import { ascendencia } from "./genealogia";
@@ -59,6 +60,8 @@ export interface InformeCultivo {
   cronologia: EntradaCronologia[];
   incidencias: AnotacionConEtiquetas[];
   destacadas: AnotacionConEtiquetas[];
+  /** La foto de portada (la elegida o la más reciente), arriba del informe; `null` sin fotos. */
+  portada: FotoPortada | null;
   /** La selección de fotos, de la más antigua a la más reciente, y cuántas hay en total. */
   fotos: FotoGaleria[];
   total_fotos: number;
@@ -164,6 +167,7 @@ export function informeCultivo(
     cronologia,
     incidencias: conEtiquetas.filter((a) => a.tipo === "incidencia"),
     destacadas: notasDestacadas(conEtiquetas.filter((a) => a.tipo === "nota"), conFoto),
+    portada: portadaDeCultivo(id, db),
     fotos: repartir(galeria.fotos, FOTOS_EN_INFORME),
     total_fotos: galeria.fotos.length,
     insumos: costeDeCultivo(id, db),

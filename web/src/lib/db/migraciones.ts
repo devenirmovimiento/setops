@@ -1201,6 +1201,28 @@ export const MIGRACIONES: Migracion[] = [
       ALTER TABLE alertas ADD COLUMN silenciada INTEGER NOT NULL DEFAULT 0 CHECK (silenciada IN (0, 1));
     `,
   },
+  {
+    id: 46,
+    nombre: "foto de portada de los cultivos y tamaños de las fotos",
+    sql: `
+      -- La foto que la persona elige como portada del cultivo (src/lib/fotos.ts): la de su
+      -- tarjeta, la cabecera de su resumen y su informe de cierre. NULL: la más reciente.
+      -- Si se borra la foto, vuelve a NULL; si su anotación va a la papelera, no cuenta.
+      ALTER TABLE cultivos ADD COLUMN foto_portada INTEGER REFERENCES fotos(id) ON DELETE SET NULL;
+      -- Cada foto en los tamaños de fotos-formato.ts (TAMANOS_FOTO) que genera el servidor
+      -- la primera vez que se piden (src/lib/fotos-tamanos.ts). Se puede vaciar sin perder
+      -- nada: se vuelven a generar. Se borran con su foto.
+      CREATE TABLE fotos_tamanos (
+        foto_id INTEGER NOT NULL REFERENCES fotos(id) ON DELETE CASCADE,
+        tamano TEXT NOT NULL CHECK (tamano IN ('miniatura', 'media')),
+        mime TEXT NOT NULL CHECK (mime IN ('image/jpeg', 'image/png', 'image/webp')),
+        datos BLOB NOT NULL,
+        ancho INTEGER NOT NULL,
+        alto INTEGER NOT NULL,
+        PRIMARY KEY (foto_id, tamano)
+      );
+    `,
+  },
 ];
 
 /**

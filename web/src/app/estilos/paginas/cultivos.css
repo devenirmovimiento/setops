@@ -2,6 +2,43 @@
 
 /* Cultivos (src/app/cultivos/) y el cultivo en curso del panel. */
 
+/* Pestaña Fotos de un cultivo (secciones/fotos.tsx): arriba, «Hacer una foto» y la portada. */
+.cabecera-fotos {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espacio-4);
+  margin-bottom: var(--espacio-5);
+}
+
+.cabecera-fotos:empty {
+  display: none;
+}
+
+.portada-cultivo {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--espacio-3);
+  flex: 0 1 34rem;
+  font-size: var(--letra-pequena);
+}
+
+.portada-cultivo img {
+  flex: none;
+  width: 4.5rem;
+  height: auto;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border: var(--grosor-fino) solid var(--borde-sutil);
+  border-radius: var(--radio-pequeno);
+}
+
+.quitar-portada {
+  margin-top: var(--espacio-1);
+}
+
 /* Fotos de una anotación (src/lib/fotos.ts): miniaturas en una fila propia bajo el texto,
    cada una con su «Borrar…». El campo del formulario es componentes/campo-fotos.tsx. */
 .evento > .fotos-anotacion {

@@ -1,6 +1,6 @@
 // Subsecciones y secciones de un cultivo, con el mismo patrón que las de una estación
 // (src/lib/secciones-estacion.ts): una lista única de la que salen las subpáginas del
-// cultivo (`/cultivos/<id>`, `…/diario`, `…/fases`, `…/rendimiento` y `…/ajustes`), las
+// cultivo (`/cultivos/<id>`, `…/diario`, `…/fotos`, `…/fases`, `…/rendimiento` y `…/ajustes`), las
 // pestañas de su cabecera, el orden en que se pinta cada sección y el nivel de detalle de
 // cada subpágina: «Resumen» es la del día a día; las demás añaden profundidad. Sin
 // dependencias de React ni de Next: la usan las páginas y los tests.
@@ -16,12 +16,13 @@ export function rutaInformeCultivo(id: number): string {
 }
 
 /** Subpáginas de un cultivo. */
-export type PaginaCultivo = "resumen" | "diario" | "fases" | "rendimiento" | "ajustes";
+export type PaginaCultivo = "resumen" | "diario" | "fotos" | "fases" | "rendimiento" | "ajustes";
 
 /** Las subpáginas, en el orden de sus pestañas, con su ruta bajo `/cultivos/<id>` (la primera es la propia). */
 export const PAGINAS_CULTIVO: readonly { id: PaginaCultivo; titulo: string; sufijo: string }[] = [
   { id: "resumen", titulo: "Resumen", sufijo: "" },
   { id: "diario", titulo: "Diario", sufijo: "/diario" },
+  { id: "fotos", titulo: "Fotos", sufijo: "/fotos" },
   { id: "fases", titulo: "Fases", sufijo: "/fases" },
   { id: "rendimiento", titulo: "Rendimiento y clima", sufijo: "/rendimiento" },
   { id: "ajustes", titulo: "Ajustes", sufijo: "/ajustes" },
@@ -58,10 +59,10 @@ export const SECCIONES_CULTIVO = [
   { id: "tareas", pagina: "resumen", titulo: "Tareas" },
   // En qué caja está, con quién la comparte y quién manda en sus consignas.
   { id: "caja", pagina: "resumen", titulo: "Caja" },
-  // Las fotos de todas sus anotaciones, por fecha y fase, con el visor y la comparación
-  // (src/lib/diario.ts).
-  { id: "galeria", pagina: "diario", titulo: "Fotos" },
   { id: "diario", pagina: "diario", titulo: "Diario" },
+  // Las fotos de todas sus anotaciones, por fecha y fase, con el visor, la comparación, la
+  // portada y la foto en un toque (src/lib/diario.ts, src/lib/fotos.ts).
+  { id: "galeria", pagina: "fotos", titulo: "Fotos" },
   { id: "programadas", pagina: "fases", titulo: "Cambios de fase" },
   // Su historia de un vistazo: fases, cajas, hitos del diario, clima de cada día y tareas
   // sobre un mismo eje (src/lib/linea-de-vida.ts).
