@@ -362,6 +362,7 @@ export default async function Calendario({ searchParams }: { searchParams: Promi
         etiqueta="Filtrar el calendario"
         ocultos={[...(modo !== "mes" ? [["ver", modo] as const] : []), ...(peticion.fechaPedida ? [["fecha", fechaParaCampo(fecha_s, zona)] as const] : [])]}
         quitar={hayFiltros ? enlaceCon("/calendario", { ver: base.ver, fecha: base.fecha }) : null}
+        plegarEnEstrecho
         data-filtros-calendario
       >
         <fieldset>

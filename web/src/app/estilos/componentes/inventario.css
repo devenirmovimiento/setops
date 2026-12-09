@@ -47,6 +47,27 @@
   width: 6rem;
 }
 
+/* La casilla «Usar» de un insumo sugerido, dentro de su etiqueta: en pantallas estrechas o
+   táctiles, la etiqueta mide la zona táctil (--toque-min) y la casilla va en medio. */
+.casilla-sugerido {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+@media (width <= 40rem), (pointer: coarse) {
+  .casilla-sugerido {
+    min-width: var(--toque-min);
+    min-height: var(--toque-min);
+  }
+
+  .casilla-sugerido input {
+    width: 1.35rem;
+    height: 1.35rem;
+    margin: 0;
+  }
+}
+
 /* «Descontar del inventario» bajo «Hecho hoy» del filtro y de los discos. */
 .repuesto-mantenimiento {
   align-items: center;

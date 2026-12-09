@@ -382,16 +382,10 @@
   }
 }
 
-/* Pantallas estrechas: los enlaces de páginas, tamaños y filtros de una tabla, tan altos y
+/* Pantallas estrechas o táctiles: los enlaces de páginas, tamaños y filtros de una tabla, tan altos y
    anchos como la zona táctil. */
-@media (width <= 40rem) {
-  .tabla-paginas a,
-  .tabla-tamanos a,
-  .barra-filtros-acciones > a {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-height: var(--toque-min);
+@media (width <= 40rem), (pointer: coarse) {
+  .orden-columna {
     min-width: var(--toque-min);
   }
 }

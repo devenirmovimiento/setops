@@ -273,7 +273,10 @@ export function FormularioSugeridos({ sugeridos }: { sugeridos: Sugerido[] }) {
             return (
               <tr key={s.indice}>
                 <td>
-                  <input type="checkbox" name={campo} value="1" defaultChecked aria-label={`Usar «${s.nombre}»`} />
+                  {/* La etiqueta es la zona táctil de la casilla (44 px en el móvil). */}
+                  <label className="casilla-sugerido">
+                    <input type="checkbox" name={campo} value="1" defaultChecked aria-label={`Usar «${s.nombre}»`} />
+                  </label>
                 </td>
                 <th scope="row">
                   {s.nombre}

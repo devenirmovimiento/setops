@@ -47,6 +47,8 @@ import { Tarjeta } from "@/app/componentes/tarjeta";
 import { formatoFecha } from "@/lib/fechas";
 import { SelectorSegmentado } from "@/app/componentes/selector-segmentado";
 import { BarraFiltros } from "@/app/componentes/barra-filtros";
+import { SeccionPlegable } from "@/app/componentes/seccion-plegable";
+import { AbrirPlegada } from "@/app/componentes/abrir-plegada";
 
 export const dynamic = "force-dynamic";
 
@@ -75,6 +77,8 @@ export default async function Rendimiento({ searchParams }: { searchParams: Prom
   return (
     <>
       <CabeceraSeccion titulo="Rendimiento" />
+      {/* En el móvil, lo que va tras «Por grupos» sale plegado; un ancla a una sección la abre. */}
+      <AbrirPlegada />
       <Seccion id="intro" titulo="Sobre el rendimiento" tituloSoloLector ayuda={<Ayuda>
           Qué funciona mejor: lo cosechado por todos los cultivos, agrupado por especie, receta, caja, linaje o lote de origen, con sus curvas
           de cosecha, el clima de la fructificación y cuándo vendrá la próxima oleada. Para ver un cultivo a fondo, su
@@ -141,75 +145,85 @@ export default async function Rendimiento({ searchParams }: { searchParams: Prom
             <BarrasRendimiento grupos={t.grupos} />
           </Seccion>
 
-          <Seccion
-            id="cultivos"
-            titulo="Cultivo a cultivo"
-            ayuda={
-              <Ayuda>
-                Cerrados y en curso. En los en curso, lo cosechado y la eficiencia son hasta hoy.{" "}
-                <a href={enlaceCon(`${RUTA}/rendimiento.csv`, parametrosRendimiento({ ...peticion, agrupar: "especie", periodo: null }))} download data-csv-rendimiento>
-                  Descargar esta tabla en CSV
-                </a>{" "}
-                (con los mismos filtros).
-              </Ayuda>
-            }
-          >
-            <TablaCultivos fichas={t.fichas} parametros={parametros} fecha={fecha} />
-          </Seccion>
+          <SeccionPlegable id="cultivos" titulo="Cultivo a cultivo" soloEstrecho>
+            <Seccion
+              id="cultivos"
+              titulo="Cultivo a cultivo"
+              ayuda={
+                <Ayuda>
+                  Cerrados y en curso. En los en curso, lo cosechado y la eficiencia son hasta hoy.{" "}
+                  <a href={enlaceCon(`${RUTA}/rendimiento.csv`, parametrosRendimiento({ ...peticion, agrupar: "especie", periodo: null }))} download data-csv-rendimiento>
+                    Descargar esta tabla en CSV
+                  </a>{" "}
+                  (con los mismos filtros).
+                </Ayuda>
+              }
+            >
+              <TablaCultivos fichas={t.fichas} parametros={parametros} fecha={fecha} />
+            </Seccion>
+          </SeccionPlegable>
 
-          <Seccion
-            id="curvas"
-            titulo="Curvas de cosecha acumulada"
-            ayuda={
-              <Ayuda>
-                Gramos acumulados frente a días desde el inicio, una línea por cultivo: cuanto antes sube y más alto llega,
-                mejor ritmo. Cada línea lleva su número al final.
-                {t.curvas.omitidas > 0
-                  ? ` Salen los ${MAXIMO_CURVAS} cultivos más recientes con cosechas pesadas; ${t.curvas.omitidas} más no caben (filtra por fechas, especie o caja para verlos).`
-                  : ""}
-              </Ayuda>
-            }
-          >
-            {t.curvas.curvas.length === 0 ? (
-              <EstadoVacio>Ningún cultivo tiene todavía una cosecha pesada.</EstadoVacio>
-            ) : (
-              <CurvasCosecha curvas={t.curvas.curvas} />
-            )}
-          </Seccion>
+          <SeccionPlegable id="curvas" titulo="Curvas de cosecha acumulada" soloEstrecho>
+            <Seccion
+              id="curvas"
+              titulo="Curvas de cosecha acumulada"
+              ayuda={
+                <Ayuda>
+                  Gramos acumulados frente a días desde el inicio, una línea por cultivo: cuanto antes sube y más alto llega,
+                  mejor ritmo. Cada línea lleva su número al final.
+                  {t.curvas.omitidas > 0
+                    ? ` Salen los ${MAXIMO_CURVAS} cultivos más recientes con cosechas pesadas; ${t.curvas.omitidas} más no caben (filtra por fechas, especie o caja para verlos).`
+                    : ""}
+                </Ayuda>
+              }
+            >
+              {t.curvas.curvas.length === 0 ? (
+                <EstadoVacio>Ningún cultivo tiene todavía una cosecha pesada.</EstadoVacio>
+              ) : (
+                <CurvasCosecha curvas={t.curvas.curvas} />
+              )}
+            </Seccion>
+          </SeccionPlegable>
 
-          <Seccion
-            id="tiempo"
-            titulo="Cosechas en el tiempo"
-            acciones={
-              t.tiempo ? (
-                <SelectorSegmentado
-                  etiqueta="Agrupar las cosechas"
-                  desplazar={false}
-                  actual={t.tiempo?.periodo}
-                  opciones={(["semana", "mes"] as const).map((p) => ({
-                    id: p,
-                    texto: p === "semana" ? "Por semanas" : "Por meses",
-                    href: enlace({ periodo: p }, "tiempo"),
-                  }))}
-                />
-              ) : null
-            }
-          >
-            {t.tiempo === null ? (
-              <EstadoVacio>Ninguna cosecha pesada en el rango.</EstadoVacio>
-            ) : (
-              <>
-                {t.tiempo.forzado ? (
-                  <p className="meta">Son demasiadas semanas para una gráfica: va por meses.</p>
-                ) : null}
-                <CosechasApiladas datos={t.tiempo} />
-              </>
-            )}
-          </Seccion>
+          <SeccionPlegable id="tiempo" titulo="Cosechas en el tiempo" soloEstrecho>
+            <Seccion
+              id="tiempo"
+              titulo="Cosechas en el tiempo"
+              acciones={
+                t.tiempo ? (
+                  <SelectorSegmentado
+                    etiqueta="Agrupar las cosechas"
+                    desplazar={false}
+                    actual={t.tiempo?.periodo}
+                    opciones={(["semana", "mes"] as const).map((p) => ({
+                      id: p,
+                      texto: p === "semana" ? "Por semanas" : "Por meses",
+                      href: enlace({ periodo: p }, "tiempo"),
+                    }))}
+                  />
+                ) : null
+              }
+            >
+              {t.tiempo === null ? (
+                <EstadoVacio>Ninguna cosecha pesada en el rango.</EstadoVacio>
+              ) : (
+                <>
+                  {t.tiempo.forzado ? (
+                    <p className="meta">Son demasiadas semanas para una gráfica: va por meses.</p>
+                  ) : null}
+                  <CosechasApiladas datos={t.tiempo} />
+                </>
+              )}
+            </Seccion>
+          </SeccionPlegable>
 
-          <SeccionClima puntos={t.clima} />
+          <SeccionPlegable id="clima" titulo="Clima y rendimiento" soloEstrecho>
+            <SeccionClima puntos={t.clima} />
+          </SeccionPlegable>
 
-          <SeccionProximas proximas={t.proximas} fecha={fecha} />
+          <SeccionPlegable id="proxima" titulo="Próxima oleada" soloEstrecho>
+            <SeccionProximas proximas={t.proximas} fecha={fecha} />
+          </SeccionPlegable>
         </>
       )}
     </>

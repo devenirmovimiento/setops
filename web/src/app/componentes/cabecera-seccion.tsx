@@ -11,6 +11,13 @@
 // `nivel` 2 o 3 el título es un `<h2>`/`<h3>` y las flechas no hacen nada (son de la cabecera de
 // la página, la del `<h1>`); con `pegada={false}` no se queda arriba.
 //
+// En el móvil (hasta 40rem) ocupa como mucho dos filas: la del título, con lo que va junto a
+// él y un botón «⋯» que abre las acciones (y «Editar vista») en un `popover`, y la de las
+// pestañas, que se desplazan si no caben. El `popover` es HTML (`popovertarget`): se abre y se
+// cierra sin JavaScript. En pantallas más anchas el «⋯» no sale y las acciones se ven en la
+// fila del título, como siempre. La línea de `debajo` va justo después de la cabecera, fuera de
+// ella: no se queda pegada arriba ni le suma filas.
+//
 // `ancho="lectura"` pide para la página el ancho de lectura en vez del de datos (estructura/
 // pagina.css, «los dos anchos de página»): se dice en la cabecera y no con un `max-width` en
 // la hoja de la página.
@@ -26,7 +33,10 @@ import { CasillaVista } from "./controles-vista";
 import Link from "./enlace";
 import { TeclasPestanas } from "./teclas-pestanas";
 import { TIPO_PESTANA } from "./transiciones-vista";
-import { BotonEnlace } from "./boton";
+import { Boton, BotonEnlace } from "./boton";
+
+/** El id del `popover` con las acciones de la cabecera de la página (solo hay una con `nivel` 1). */
+const ID_ACCIONES = "acciones-cabecera";
 
 export interface Pestana {
   id: string;
@@ -95,7 +105,10 @@ export function CabeceraSeccion({
       {estado.editando ? "Terminar de editar" : "Editar vista"}
     </BotonEnlace>
   ) : null;
-  return (
+  const conAcciones = Boolean(acciones || botonVista);
+  // El «⋯» del móvil, solo en la cabecera de la página (en un ejemplo, las acciones se ven siempre).
+  const conMenu = conAcciones && nivel === 1;
+  const cabecera = (
     <header
       className={clases}
       data-cabecera-seccion
@@ -108,14 +121,36 @@ export function CabeceraSeccion({
           <Titulo>{titulo}</Titulo>
           {junto}
         </div>
-        {acciones || botonVista ? (
-          <div className="cabecera-seccion-acciones fila" data-cabecera-acciones>
+        {conMenu ? (
+          <Boton
+            type="button"
+            variante="secundario"
+            tamano="pequeno"
+            className="boton-mas-cabecera"
+            popoverTarget={ID_ACCIONES}
+            aria-label="Más acciones"
+            title="Más acciones"
+            data-mas-cabecera
+          >
+            <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false">
+              <circle cx="3" cy="8" r="1.6" fill="currentColor" />
+              <circle cx="8" cy="8" r="1.6" fill="currentColor" />
+              <circle cx="13" cy="8" r="1.6" fill="currentColor" />
+            </svg>
+          </Boton>
+        ) : null}
+        {conAcciones ? (
+          <div
+            className="cabecera-seccion-acciones fila"
+            id={conMenu ? ID_ACCIONES : undefined}
+            popover={conMenu ? "auto" : undefined}
+            data-cabecera-acciones
+          >
             {acciones}
             {botonVista}
           </div>
         ) : null}
       </div>
-      {debajo ? <div className="cabecera-seccion-debajo">{debajo}</div> : null}
       {conVista && estado.editando ? <FranjaEdicion estado={estado} /> : null}
       {visibles.length > 1 || (editando && pestanas.length > 1) ? (
         <nav className="pestanas" aria-label={etiqueta ?? "Subsecciones"} data-pestanas>
@@ -144,6 +179,15 @@ export function CabeceraSeccion({
         </nav>
       ) : null}
     </header>
+  );
+  if (!debajo) return cabecera;
+  return (
+    <>
+      {cabecera}
+      <div className="cabecera-seccion-debajo" data-cabecera-debajo>
+        {debajo}
+      </div>
+    </>
   );
 }
 

@@ -6,10 +6,15 @@
 // URL dice lo filtrado. Los campos los pone quien la usa, con `Campo`; los grupos de casillas,
 // en un `<fieldset>` con su leyenda. Estilos en `estilos/componentes/tablas.css`; se enseña en
 // el catálogo (/referencia/componentes/selectores).
+//
+// Con `plegarEnEstrecho`, en una pantalla estrecha sale plegada tras «Filtros» (abierta si hay
+// algo filtrado), para que la lista llegue antes; con sitio, se ve como siempre. Es un
+// `Plegable` con `.plegable-estrecho` (componentes/plegables.css), así que va sin JavaScript.
 
 import Form from "next/form";
 import type { ReactNode } from "react";
 import { Boton } from "./boton";
+import { Plegable } from "./plegable";
 import Link from "./enlace";
 import { clases, type AtributosData } from "./tono";
 
@@ -20,6 +25,7 @@ export function BarraFiltros({
   quitar = null,
   textoQuitar = "Quitar los filtros",
   desplazar = true,
+  plegarEnEstrecho = false,
   className,
   children,
   ...data
@@ -35,6 +41,8 @@ export function BarraFiltros({
   textoQuitar?: string;
   /** Si al filtrar se vuelve arriba (no, cuando la lista está a media página). */
   desplazar?: boolean;
+  /** Plegada en pantallas estrechas tras «Filtros» (abierta si hay algo filtrado). */
+  plegarEnEstrecho?: boolean;
   className?: string;
   children: ReactNode;
 } & AtributosData) {
@@ -58,7 +66,7 @@ export function BarraFiltros({
   );
   const props = { className: clases("tabla-filtros", "barra-filtros", className), role: "search", "aria-label": etiqueta, ...data };
   // Sin desplazarse: el `Form` de Next navega sin recargar y sin subir; sin JavaScript es el mismo GET.
-  return desplazar ? (
+  const formulario = desplazar ? (
     <form method="get" action={accion} {...props}>
       {contenido}
     </form>
@@ -66,5 +74,11 @@ export function BarraFiltros({
     <Form action={accion} scroll={false} {...props}>
       {contenido}
     </Form>
+  );
+  if (!plegarEnEstrecho) return formulario;
+  return (
+    <Plegable className="plegable-estrecho filtros-plegables" abierto={quitar !== null} resumen={quitar ? "Filtros (hay algo filtrado)" : "Filtros"} data-filtros-plegables>
+      {formulario}
+    </Plegable>
   );
 }
