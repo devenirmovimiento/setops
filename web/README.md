@@ -563,7 +563,9 @@ Dónde va lo nuevo:
     pantalla sea ancha;
   - lo que depende de la pantalla y no del hueco (la barra lateral que pasa arriba, la
     navegación de abajo, lo fijo, las zonas táctiles de 44 px) pregunta a la ventana,
-    `@media (width <= 40rem)` o `@media (width < 56rem)`.
+    `@media (width <= 40rem)` o `@media (width < 56rem)`. Las zonas táctiles, además, a si
+    la pantalla es táctil: `@media (width <= 40rem), (pointer: coarse)`, para que una tablet
+    ancha también las tenga.
   Los cortes son cuatro y tienen nombre (`variables.css`, «Cortes de anchura»): estrecho
   (30rem), móvil (40rem), barra (56rem) y amplio (80rem, solo como `@container contenido`:
   desde ahí una página de datos pone a un lado lo secundario). Una variable no vale dentro de `@media` ni de
@@ -725,7 +727,7 @@ sus clases en las hojas de `src/app/estilos/componentes/`. No se vuelve a escrib
 | `Plegable` (`plegable.tsx`) | `.plegable`, `.plegable-titulo`, `.plegable-discreto` | Lo único que pinta un `<details>`: `resumen` es el `<summary>` y lo demás, el contenido. `forma`: `enlace` (la de siempre), `titulo` (un bloque de formulario que casi no se toca) o `discreto` (lo que casi nadie necesita); `abierto`, `propsResumen` (un `aria-label`, un `onClick`) y `onToggle`. `SeccionPlegable` y `BotonConfirmar` lo usan por dentro. |
 | `ConIndice` (`indice-lateral.tsx`) | `.con-indice`, `.indice-lateral`, `.plegable-estrecho` | Una página de ajustes larga con su índice: fijo a la izquierda en escritorio, con un enlace al ancla de cada grupo (`entradas`) y el que se ve marcado con `aria-current` (`MarcarIndice`, con JavaScript); en el móvil no se pinta y cada grupo es una `SeccionPlegable` con `soloEstrecho`, que hace de acordeón. Sistema › Ajustes y la Configuración de una estación. |
 | `SelectorSegmentado` (`selector-segmentado.tsx`) | `.selector-segmentado` | La única forma de elegir una opción que cambia lo que se ve: el periodo del histórico, el tipo de tarea, Mes/Semana/Agenda, cómo agrupar el rendimiento, el color de un mapa de calor, el preajuste del cableado o el paso del zoom de las gráficas. Cada opción es un enlace (sin JavaScript también) y la elegida lleva `aria-current`; una opción con `href: null` sale inactiva. `desplazar={false}` cuando está a media página. Las pestañas de la cabecera son otra cosa: cambian de subsección. |
-| `BarraFiltros` (`barra-filtros.tsx`) | `.barra-filtros` (con `.tabla-filtros`), `.barra-filtros-acciones` | La única barra con la que se filtra una lista (actividad, calendario, diario, rendimiento y toda `TablaDatos`): un formulario GET con sus campos (`Campo`, y los grupos de casillas en un `<fieldset>` con leyenda), y al final siempre «Filtrar» pequeño y secundario y, con `quitar`, «Quitar los filtros» (`data-quitar-filtro`). `ocultos` conserva lo demás de la URL. |
+| `BarraFiltros` (`barra-filtros.tsx`) | `.barra-filtros` (con `.tabla-filtros`), `.barra-filtros-acciones` | La única barra con la que se filtra una lista (actividad, calendario, diario, rendimiento y toda `TablaDatos`): un formulario GET con sus campos (`Campo`, y los grupos de casillas en un `<fieldset>` con leyenda), y al final siempre «Filtrar» pequeño y secundario y, con `quitar`, «Quitar los filtros» (`data-quitar-filtro`). `ocultos` conserva lo demás de la URL. Con `plegarEnEstrecho`, en pantallas estrechas sale plegada tras «Filtros» (abierta si hay algo filtrado; `.filtros-plegables`, un `Plegable` con `.plegable-estrecho`). |
 | `MenuAcciones`, `BotonBorrar` (`menu-acciones.tsx`) | `.menu-acciones`, `.menu-acciones-lista`, `.boton-borrar` | Las acciones de una tarjeta o fila (posponer, borrar, cancelar) tras «⋯», un `Plegable` que se abre sin JavaScript, en vez de varios enlaces sueltos. `BotonBorrar` es el único «Borrar» de lo que va a la papelera (un formulario con su `Boton` discreto, `data-borrar`); lo irreversible sigue con `BotonConfirmar`, cuyo «Borrar…» tiene el mismo aspecto (discreto y del color de peligro). |
 | `Medida`, `GrupoMedidas` (`medida.tsx`) | `.medidas`, `.medida`, `.franja`, `.forma-estado` | Toda lectura en vivo (la tarjeta de una caja, «Ahora» y «Diagnóstico» de la estación, el cultivo, la vista de pared): el valor grande con su unidad y el color de su magnitud (`data-medida`), su estado frente a la consigna en palabra y forma (● en consigna, ▼ por debajo, ▲ por encima, ○ sin datos), el **indicador de franja** (la banda de la consigna, la raya del objetivo, la marca del valor y los límites, una imagen con su texto alternativo) y el objetivo; con `minigrafica`, las últimas 24 h. Tamaños `compacta` (tarjeta de una caja), `normal` (estación) y `enorme` (pared). Sin consignas (o fuera de servicio), solo el valor y una `nota`. Va siempre dentro de un `GrupoMedidas` (un `<dl>`). La lógica, en `src/lib/medida.ts`. No se escribe una tesela a mano (`tests/medida-y-actuador.test.ts`). |
 | `EstadoActuador` (`estado-actuador.tsx`) | `.estado-actuador`, `.estado-actuador-punto`, `.icono-salida` | Toda salida de la caja: el icono de su función, su nombre, su estado en palabra y forma (● encendido, ○ apagado, ‖ pausado, ◆ en prueba; `estadoSalida`) y el motivo breve (`motivoBreve`), con la frase de qué hace y por qué al desplegarlo. `forma="fila"` en la lista de salidas; `forma="punto"` en línea (la pared), y con `rotulo="estado"` en una tabla que ya nombra la salida (placa, prueba de salidas). |
@@ -1150,6 +1152,11 @@ a día, y lleva lo demás —más complejidad o más profundidad— a sus subsec
   (`teclas-pestanas.tsx`), salvo escribiendo en un campo, con un modal o el panel derecho
   abiertos, con una tecla modificadora o si el foco está en algo que usa las flechas (un
   deslizador, una tabla que se desplaza). A la derecha lleva siempre «Editar vista» («Vistas»).
+  **En el móvil** (hasta 40rem) ocupa como mucho dos filas: la del título, que no se parte (el
+  título se corta con «…», el refresco es solo su botón de pausa y el resto de lo de junto
+  no encoge), con un «⋯» al final que abre los botones y «Editar vista» en un `popover`
+  (`popovertarget`: sin JavaScript), y la de las pestañas, que se desplazan. La línea bajo el
+  título (`debajo`, un resumen de la página) va después de la cabecera y no se queda pegada.
 - **Títulos**: en cada pestaña el `<h1>` es el de la sección («Cultivos», «Sistema», el nombre
   de la estación o del cultivo) y no cambia al cambiar de pestaña; la pestaña marcada dice
   dónde se está. El `<title>` del navegador es «Pestaña · Sección», o solo «Sección» en la
@@ -1788,8 +1795,15 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   espacio desde `--espacio-3` y los interlineados), así que todo lo que se maqueta con ellos se
   aprieta a la vez, filas de tabla y tarjetas incluidas.
 - **En el móvil**: la web se adapta a pantallas de 360 px de ancho (nada ensancha la
-  página; las tablas se desplazan dentro de su caja) y en pantallas de hasta 40rem todo lo
-  que se toca mide al menos 44 px de alto. Tiene icono (una seta, `src/app/icon.svg` y
+  página; las tablas se desplazan dentro de su caja) y en pantallas de hasta 40rem, o
+  táctiles de cualquier ancho, todo lo que se toca mide al menos 44 × 44 px (los círculos
+  pequeños, como el «?» o el de marcar una tarea, se ven igual y llevan alrededor un borde
+  transparente que también se toca). Las páginas largas no pasan de seis pantallas: las
+  secciones que menos se miran salen plegadas en el móvil (en Rendimiento, lo que va tras
+  «Por grupos»; en Ayuda, el glosario, «Cómo se hace», los atajos y la accesibilidad; el
+  equipo de las cajas en Inventario; los filtros del calendario, con `BarraFiltros
+  plegarEnEstrecho`), y Novedades enseña los primeros cambios de la versión más nueva y
+  las demás versiones plegadas. Lo comprueba `tests/e2e/movil.e2e.ts`. Tiene icono (una seta, `src/app/icon.svg` y
   `apple-icon.png`) y manifiesto (`/manifest.webmanifest`, de `src/app/manifest.ts`) para
   añadirla a la pantalla de inicio:
   - **Android (Chrome)**: menú ⋮ → «Añadir a pantalla de inicio» (o «Instalar aplicación»).
@@ -3666,6 +3680,14 @@ página, sus pestañas (y las fichas y paneles que no salen en ellas), y falla s
 se salen de un padre que sí cabe. Lo ancho (una tabla, unas órdenes) se desplaza dentro de
 su caja o pasa a fichas; una rejilla o una fila flexible que no deba crecer con su contenido
 lleva `minmax(0, 1fr)` o `flex-wrap: wrap`.
+`tests/e2e/movil.e2e.ts` usa la misma ventana sobre la demo en las páginas de la barra (y la
+estación y el cultivo de la demo) y falla si algo de lo que se toca mide menos de 44 px de
+alto o de ancho (salvo un enlace dentro de una frase o una casilla cuya etiqueta ya mide eso),
+si la cabecera de la sección ocupa más de dos filas o si la página pasa de seis pantallas de
+alto (salvo las listas paginables, como el calendario, que va por meses). Comprueba también
+que el «⋯» de la cabecera abre sus acciones y, en una tablet táctil de 1024 px, que la zona
+táctil sale por `pointer: coarse` aunque la pantalla sea ancha. Con `SETOPS_E2E_INFORME=1`
+dice, de cada página, cuántos controles pequeños tiene y dónde están.
 
 ### Regresión visual
 

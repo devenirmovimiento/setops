@@ -49,6 +49,17 @@
   display: none;
 }
 
+/* Pantallas estrechas o táctiles: el resumen del «?» mide la zona táctil (--toque-min), con el
+   círculo en medio. */
+@media (width <= 40rem), (pointer: coarse) {
+  .plegable-ayuda > summary {
+    justify-content: center;
+    min-width: var(--toque-min);
+    min-height: var(--toque-min);
+    padding: 0;
+  }
+}
+
 /* Sección plegada: el resumen lleva el título de la sección como <h2>. Dentro va la sección
    entera; su propio título no se repite (como en el panel derecho), pero sus acciones sí. */
 .seccion-plegable {

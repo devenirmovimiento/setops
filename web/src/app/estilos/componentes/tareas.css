@@ -169,3 +169,45 @@
     height: 2rem;
   }
 }
+
+/* Pantallas estrechas o táctiles: el círculo se ve de 2rem y se toca en 44 × 44 px
+   (--toque-min). Alrededor, un borde transparente que es parte del botón; el círculo y su aro
+   (del color que tendría el borde) se pintan en el fondo, con el relleno de cada estado. */
+@media (width <= 40rem), (pointer: coarse) {
+  .boton.marcar-tarea {
+    --aro: var(--borde-control);
+    --relleno: var(--superficie-papel);
+    --circulo: radial-gradient(
+      closest-side,
+      var(--relleno) calc(100% - var(--grosor-medio)),
+      var(--aro) calc(100% - var(--grosor-medio)) 100%,
+      transparent 100%
+    );
+
+    width: var(--toque-min);
+    height: var(--toque-min);
+    border: calc((var(--toque-min) - 2rem) / 2) solid transparent;
+    background: var(--circulo);
+    background-clip: padding-box;
+  }
+
+  .boton.marcar-tarea:hover,
+  .boton.marcar-tarea:focus-visible,
+  .boton.marcar-tarea[aria-busy="true"],
+  .boton.marcar-tarea[data-hecha="si"] {
+    --aro: var(--acento);
+    --relleno: var(--acento-fondo);
+
+    border-color: transparent;
+    background: var(--circulo);
+    background-clip: padding-box;
+  }
+
+  .boton.marcar-tarea[data-hecha="no"][aria-busy="true"] {
+    --relleno: var(--acento);
+
+    border-color: transparent;
+    background: var(--circulo);
+    background-clip: padding-box;
+  }
+}

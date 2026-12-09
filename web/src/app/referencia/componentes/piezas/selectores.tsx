@@ -20,7 +20,7 @@ export function CatalogoSelectores({ ruta }: PropsPieza) {
           enlace, la elegida lleva <code>aria-current</code> y una sin <code>href</code> sale inactiva. Las pestañas de
           la cabecera son otra cosa: cambian de subsección. <code>BarraFiltros</code> (<code>barra-filtros.tsx</code>):
           el formulario GET con el que se filtra una lista, siempre con «Filtrar» y, si hay algo filtrado, «Quitar los
-          filtros». <code>MenuAcciones</code> (<code>menu-acciones.tsx</code>): las acciones de una tarjeta o fila tras
+          filtros»; con <code>plegarEnEstrecho</code>, en el móvil sale plegada tras «Filtros». <code>MenuAcciones</code> (<code>menu-acciones.tsx</code>): las acciones de una tarjeta o fila tras
           «⋯»; <code>BotonBorrar</code>, el «Borrar» de lo que va a la papelera (lo irreversible usa{" "}
           <code>BotonConfirmar</code>, con el mismo aspecto). <code>Fecha</code> (<code>fecha.tsx</code>): una fecha en
           un <code>&lt;time&gt;</code>, en uno de los estilos de <code>lib/fechas.ts</code>. Todo funciona sin
