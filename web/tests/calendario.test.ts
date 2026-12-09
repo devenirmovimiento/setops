@@ -10,6 +10,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { accesoCalendario, traeTokenEnUrl } from "@/lib/api-v1-acceso";
 import {
+  barrasDeFila,
+  carrilesDe,
   diaDeLaSemana,
   diaPrevistoMantenimiento,
   diasEntre,
@@ -133,6 +135,35 @@ afterEach(() => {
 const eventos = (desde: string, hasta: string, filtro = {}) =>
   eventosCalendario(dia(desde), dia(hasta), { zona: ZONA, ahora_s: AHORA, db, filtro, mantenimiento: mantenimientoFalso });
 const uids = (lista: EventoCalendario[]) => lista.map((e) => e.uid);
+
+describe("barras de las fases", () => {
+  // La semana del cambio de hora (19–25 oct): siete medianoches que no distan todas 24 h.
+  const semana = diasEntre(dia("2026-10-19"), dia("2026-10-26"), ZONA);
+  const tramo = (desde: string, hasta: string) => ({ dia_s: dia(desde), hasta_dia_s: dia(hasta) });
+
+  it("cada tramo ocupa sus días de la fila y los que se solapan van en otro carril", () => {
+    const barras = barrasDeFila(
+      [tramo("2026-10-12", "2026-10-21"), tramo("2026-10-20", "2026-11-03"), tramo("2026-10-22", "2026-10-23"), tramo("2026-10-24", "2026-10-24")],
+      semana,
+    );
+    expect(barras.map(({ desde, hasta, carril, sigueAntes, sigueDespues }) => ({ desde, hasta, carril, sigueAntes, sigueDespues }))).toEqual([
+      // Viene de la semana anterior y acaba el miércoles.
+      { desde: 0, hasta: 2, carril: 0, sigueAntes: true, sigueDespues: false },
+      // Empieza el martes, solapada con la anterior, y sigue en la semana siguiente.
+      { desde: 1, hasta: 6, carril: 1, sigueAntes: false, sigueDespues: true },
+      // El carril 0 ya está libre el jueves; el sábado, también.
+      { desde: 3, hasta: 4, carril: 0, sigueAntes: false, sigueDespues: false },
+      { desde: 5, hasta: 5, carril: 0, sigueAntes: false, sigueDespues: false },
+    ]);
+    expect(carrilesDe(barras)).toBe(2);
+  });
+
+  it("lo que no cae en la fila no sale, y sin días no hay barras", () => {
+    expect(barrasDeFila([tramo("2026-10-01", "2026-10-18"), tramo("2026-10-26", "2026-10-30")], semana)).toEqual([]);
+    expect(barrasDeFila([tramo("2026-10-19", "2026-10-19")], [])).toEqual([]);
+    expect(carrilesDe([])).toBe(0);
+  });
+});
 
 describe("días del calendario", () => {
   it("la semana empieza en lunes y el mes se ve de lunes a domingo", () => {
@@ -459,6 +490,18 @@ describe("página /calendario", () => {
     // El cambio de fase lleva a su cultivo, con su hora.
     expect(html).toContain(`href="/cultivos/${cultivo}/fases"`);
     expect(html).toMatch(/<time[^>]*>18:00<\/time>/);
+    // Es un hito (rombo), y su fase, una barra continua que empieza el viernes 23 y cruza
+    // hasta el domingo (7 días: sigue en la semana siguiente), con el carril reservado.
+    expect(html).toMatch(/data-clase="cambio_fase"[^>]*data-hito="si"/);
+    const barras = [...html.matchAll(/<li [^>]*data-barra-fase="[^"]+"[^>]*>/g)].map((m) => m[0]);
+    expect(barras).toHaveLength(2);
+    expect(barras[0]).toContain('data-sigue-despues="si"');
+    expect(barras[0]).toContain("--desde:5;--dias:3;--carril:1");
+    expect(barras[1]).toContain('data-sigue-antes="si"');
+    expect(barras[1]).toContain("--desde:1;--dias:4;--carril:1");
+    expect(html).toContain('data-carriles="1" style="--carriles:1"');
+    // En la agenda, el mismo tramo sobre la pista del periodo (35 días del mes a la vista).
+    expect(html).toMatch(/data-tramo-fase="[^"]+"[^>]*style="--desde:25;--hasta:32;--total:35"/);
     // La leyenda: cada tipo con su icono y su nombre.
     for (const nombre of ["Cambios de fase", "Tareas", "Cosechas", "Mantenimiento", "Inicio y cierre de cultivos"]) expect(html).toContain(nombre);
     expect([...html.matchAll(/<label[^>]* data-tipo="([a-z]+)"><input[^>]*\/><svg[^>]*data-icono="([a-z]+)"/g)].map((m) => [m[1], m[2]])).toEqual([

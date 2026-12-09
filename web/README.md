@@ -2039,17 +2039,24 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   calendario («Calendario», abajo), donde se cambian de día.
 - **Calendario** (`src/lib/calendario.ts`, `/calendario`, en «Cultivo»). Todo lo que tiene
   fecha, junto, cada tipo con su icono, su nombre y su color: los **cambios de fase**
-  programados (con su hora) y, como franja de fondo, la fase en la que está, estuvo o estará
-  cada cultivo (de un cambio de fase de receta al siguiente, o hasta que acaba su duración,
-  el cierre u hoy); las **tareas** con fecha (las vencidas en rojo y con «vencida» en el
+  programados (con su hora, como hito: un rombo) y, como **barra continua** que cruza los
+  días, la fase en la que está, estuvo o estará cada cultivo (de un cambio de fase de receta
+  al siguiente, o hasta que acaba su duración, el cierre u hoy), con la ilustración de su
+  especie y un color por cultivo; las **tareas** con fecha (las vencidas en rojo y con «vencida» en el
   texto, las hechas tachadas) y las próximas **repeticiones** de las que se repiten, como
   previsión (desde su fecha o, si ya venció, desde hoy); las **cosechas** del diario y la
-  **próxima oleada** estimada (la del tablero de rendimiento, como tramo de varios días); el
+  **próxima oleada** estimada (la del tablero de rendimiento: un hito en el primer día de su
+  rango, con el rango en su detalle); el
   **mantenimiento** previsto de cada caja (por días, la fecha; por horas de uso, al ritmo de
   uso desde la última vez; si ya toca, hoy; si ya tiene su tarea, solo sale la tarea), y el
   **inicio y cierre** de los cultivos. Vistas de **mes** y de **semana** (de lunes a
   domingo) y **agenda** en lista, que es la que se ve en pantallas estrechas y la
-  alternativa accesible; anterior, siguiente y hoy. La vista (`ver=mes|semana|agenda`), la
+  alternativa accesible; anterior, siguiente y hoy. En el mes y la semana, cada semana es una
+  fila con las barras de las fases encima de sus días, cada una en su carril si se solapan
+  (`barrasDeFila`), y lo demás son puntos de una línea cuyo detalle sale al pasar por encima o
+  al enfocar su enlace; en la agenda, las fases son tramos sobre una pista que es el periodo
+  entero (sin anchos fijos: no hay desplazamiento horizontal en el móvil), y el detalle de
+  cada cosa también sale al enfocarla. La vista (`ver=mes|semana|agenda`), la
   fecha (`fecha=AAAA-MM-DD`) y los filtros por tipo (`tipo`, repetible), caja (`caja`) y
   cultivo (`cultivo`) van en la URL. Los días son los de `SETOPS_TZ`, también en los cambios
   de hora. Desde el calendario: «+» en un día abre el panel derecho para **apuntar una

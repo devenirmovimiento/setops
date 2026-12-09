@@ -9,6 +9,13 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+- (web) **Calendario con las fases como barras continuas.** En el mes y la semana, la fase de
+  cada cultivo es una barra que cruza los días (con la ilustración de su especie y un color por
+  cultivo) en vez de una franja repetida y cortada en cada día; los cambios de fase y la
+  próxima oleada estimada son hitos con un rombo, y tareas y demás, puntos de una línea con su
+  detalle al pasar por encima o al enfocarlos. En la agenda (la del móvil), las fases son
+  tramos sobre la pista del periodo y el «+» para apuntar una tarea va junto a la fecha de
+  cada día. El iCal no cambia.
 - (web) **Resumen del cultivo con foco.** Arriba, una cabecera con la ilustración de su especie,
   la fase con su anillo de avance («día 3 de ~7»), lo siguiente que toca y su última foto. Los
   nombres de fase ya no arrastran la nota del planificador («Fructificación: … (programado, sin
