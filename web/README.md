@@ -920,7 +920,7 @@ su estación. Después, Recetas y Especies se juntaron en una sola pestaña, «E
 (`/recetas`; `/especies` redirige a ella con su ancla). «Todas» (`/estaciones`) solo sale en la barra sin ninguna estación (para dar
 de alta la primera) o con `ESTACIONES_SIN_TODAS` (5) o más; con menos, cada caja ya tiene
 su entrada y la página sigue existiendo (la enlazan las migas y otras páginas).
-| **Gestión** | Inventario (`/inventario` y `/inventario/<id>`), Informes (`/informes`), Sistema (`/sistema`, `/sistema/vistas`, `/sistema/integraciones`, `/sistema/version`, `/sistema/papelera`) y Referencia (`/referencia/ayuda`, `/referencia/novedades`, `/referencia/cableado`, `/referencia/componentes`) | Los insumos y la lista de la compra, los informes semanales, los ajustes de la web (altas, canales de alerta, copias, versión) y lo que se consulta (ayuda, novedades, montaje y el catálogo) |
+| **Gestión** | Inventario (`/inventario` y `/inventario/<id>`), Informes (`/informes`), Sistema (`/sistema`, `/sistema/vistas`, `/sistema/integraciones`, `/sistema/version`, `/sistema/papelera`) y Referencia (`/referencia/ayuda`, `/referencia/novedades`, `/referencia/construir`, `/referencia/cableado`, `/referencia/componentes`) | Los insumos y la lista de la compra, los informes semanales, los ajustes de la web (altas, canales de alerta, copias, versión) y lo que se consulta (ayuda, novedades, montaje y el catálogo) |
 
 **Orden propio.** Cada dispositivo puede reordenar la barra **arrastrando** las entradas
 (dentro de su grupo o a otro) y los títulos de los grupos; con el teclado, Alt+Mayús+↑/↓ con
@@ -948,7 +948,7 @@ ninguna.
 | Estaciones (`/estaciones`), con menos de cinco | Las migas y los enlaces de otras páginas | Ninguna (con «Todas» en la barra, «Todas») |
 | Etiqueta de una caja (`/estaciones/<id>/etiqueta`) | La subsección «Mantenimiento» de la estación | La estación |
 | Vistas, integraciones, versión y papelera (`/sistema/…`) | Las pestañas de Sistema (la versión, también el aviso de versión nueva) | Sistema |
-| Ayuda, novedades, cableado y componentes (`/referencia/…`) | Las pestañas de Referencia (la ayuda, también cada «?» y la tecla `G` `Y`; las novedades, el aviso tras actualizar) | Referencia |
+| Ayuda, novedades, construir, cableado y componentes (`/referencia/…`) | Las pestañas de Referencia (la ayuda, también cada «?» y la tecla `G` `Y`; las novedades, el aviso tras actualizar) | Referencia |
 | Buscar (`/buscar`) | «Buscar» sin JavaScript y «Ver todos los resultados» de la paleta (abajo) | Ninguna |
 | Acciones rápidas (`/rapido`) | El botón de acción del móvil («Acciones rápidas», abajo) | Ninguna |
 | Vista de pared (`/pared`) | «Vista de pared» en el panel de inicio; se pinta sin barra («Vista de pared», abajo) | Ninguna |
@@ -1228,7 +1228,7 @@ a día, y lleva lo demás —más complejidad o más profundidad— a sus subsec
 | Un cultivo (`/cultivos/<id>`) | **Resumen**: `#resumen`, `#estado` («Cómo va»), `#tareas` y `#caja` | **Diario** (`#galeria` y todas las anotaciones en `#diario`), **Fases** (`#programadas`: todos los cambios y el formulario para programar otro), **Rendimiento y clima** (`#vida`, `#micelio`, `#rendimiento` con su tabla y sus barras, `#clima`) y **Ajustes** (`#traslado`, `#cerrar`, `#editar`, `#borrar`) |
 | Cultivos (`/cultivos`) | **En curso**: los cultivos en curso con su fase y su día | **Todos** (`/cultivos/todos`: en curso y cerrados, tablas que se ordenan, filtran y paginan, casillas para comparar —con 2 a 4 marcados la comparación sale arriba, en `#comparacion`— y el CSV), **Diario**, **Flujo de fases** (`/flujo`: el tablero por fase y, en «Por receta», el flujo de cada receta), **Especies y recetas** (`/recetas`, cada especie plegada con su ficha y sus recetas, y el alta de una receta en el panel derecho; `/especies` redirige aquí) y **Etiquetas** |
 | Sistema (`/sistema`) | **Ajustes**: cada grupo con su estado y sus controles, que se guarda por separado, con índice lateral en escritorio y acordeón en el móvil (`ConIndice`); lo que solo se cambia al desplegar, en la tabla plegada «Solo desde el despliegue» (`src/lib/variables-despliegue.ts`) | Vistas, Integraciones, **Versión** (`/sistema/version`; antes, `/sistema#version`) y Papelera |
-| Referencia (`/referencia/ayuda`; `/referencia` lleva aquí) | **Ayuda** | Novedades, Cableado y Componentes. Fueron pestañas de Sistema: `/sistema/ayuda`, `/sistema/novedades`, `/cableado` y `/sistema/componentes/…` redirigen (308, con la consulta) a su sitio (`REDIRECCIONES_REFERENCIA`, next.config.ts), y en las vistas conservan su clave de entonces (`seccion:sistema/cableado/…`) |
+| Referencia (`/referencia/ayuda`; `/referencia` lleva aquí) | **Ayuda** | Novedades, Construir, Cableado y Componentes. `/construir` lleva a Construir. Fueron pestañas de Sistema: `/sistema/ayuda`, `/sistema/novedades`, `/cableado` y `/sistema/componentes/…` redirigen (308, con la consulta) a su sitio (`REDIRECCIONES_REFERENCIA`, next.config.ts), y en las vistas conservan su clave de entonces (`seccion:sistema/cableado/…`) |
 | Estaciones (`/estaciones`) | Comparar cajas (`#comparar`, con dos o más) y, por caja, lo del día a día (lo demás, en las subsecciones de cada estación, también su placa) | — |
 
 Las secciones de una estación y de un cultivo salen de sus listas (`SECCIONES_ESTACION` y
@@ -3609,6 +3609,25 @@ diagnóstico, lecturas y, con la capacidad `prueba`, el pin y la polaridad de ca
 una nota con lo que falta y por qué. Con la estación desconectada se enseñan la última
 ficha y el último estado que guardó la web, cada uno con su hora y marcados como no
 actuales; tras reiniciar la web solo queda lo de su alta, y también se dice.
+
+## Guía de construcción
+
+La pestaña **Construir** de Referencia (`/referencia/construir`; `/construir` redirige) lleva de
+la caja vacía a la estación en marcha, en nueve pasos: material, herramientas, perforado de la
+caja, entrada con filtro HEPA y salida con el tubo de 10 mm, depósito y atomizadores, sensores y
+calentador, cableado, flasheo del firmware y puesta en marcha. El texto está en **MDX**, junto al
+código (`src/app/referencia/construir/guia.mdx`), y se compila al construir la web con
+`@next/mdx` (`next.config.ts`; las tablas de Markdown, con `remark-gfm`). Cómo se pintan los
+títulos (con su ancla), los enlaces y las tablas de cualquier MDX está en `src/mdx-components.tsx`;
+vitest compila los `.mdx` igual (`vitest.config.ts`).
+
+Lo que sale de datos no se escribe en el MDX: la lista de la electrónica, la tabla de pines, el
+esquema de conexión, la tabla de cables y los pasos de cableado los pintan las piezas de
+`src/app/referencia/construir/piezas.tsx` con el generador de Cableado (abajo), para la caja del
+proyecto (preajuste `con-reles-ky019`). Así los pines de la guía son los de `src/lib/cableado/datos.ts`,
+que `tests/cableado.test.ts` compara con el firmware. El plano de perforado es un SVG fijo de esa
+misma hoja. Si cambia `docs/hardware.md` (material, medidas, protecciones), repasa la guía en el
+mismo PR.
 
 ## Cableado
 

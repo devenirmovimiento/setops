@@ -312,7 +312,7 @@ export function entradaActiva(ruta: string | null | undefined, entradas: readonl
   const placa = /^\/placas\/(\d+)(?:\/|$)/.exec(limpia);
   if (placa) return `estacion-${placa[1]}`;
   // Lo que fue de Sistema y redirige a Referencia (next.config.ts) marca ya su destino.
-  if (bajo(limpia, "/referencia") || bajo(limpia, "/cableado") || ["/sistema/ayuda", "/sistema/novedades"].includes(limpia) || bajo(limpia, "/sistema/componentes")) {
+  if (bajo(limpia, "/referencia") || bajo(limpia, "/cableado") || limpia === "/construir" || ["/sistema/ayuda", "/sistema/novedades"].includes(limpia) || bajo(limpia, "/sistema/componentes")) {
     return "referencia";
   }
   if (bajo(limpia, "/sistema")) return "sistema";

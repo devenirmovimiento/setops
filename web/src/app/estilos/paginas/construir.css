@@ -1,0 +1,117 @@
+/* 5. Páginas · Guía de construcción (/referencia/construir): el texto de la guía, en MDX, y el plano de perforado de la caja. Las tablas, el esquema y los pasos de cableado son los de componentes/cableado.css. */
+
+/* El texto de la guía: los pasos bien separados y las tablas y figuras con aire. */
+.guia-construir > h2 {
+  margin-top: var(--espacio-7);
+  scroll-margin-top: var(--espacio-5);
+}
+
+.guia-construir > h3 {
+  scroll-margin-top: var(--espacio-5);
+}
+
+.guia-construir > blockquote {
+  margin: var(--espacio-4) 0;
+  padding: var(--espacio-3) var(--espacio-4);
+  border-left: var(--grosor-grueso) solid var(--aviso-borde);
+  background: var(--aviso-fondo);
+  border-radius: var(--radio-pequeno);
+}
+
+.guia-construir > blockquote > p {
+  margin: 0;
+}
+
+/* Plano de perforado: un dibujo fijo, con los colores del tema. */
+.plano-caja {
+  margin: var(--espacio-4) 0;
+}
+
+.plano-caja svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.plano-caja figcaption {
+  margin-top: var(--espacio-2);
+  font-size: var(--letra-pequena);
+  color: var(--texto-secundario);
+}
+
+.plano-pared {
+  fill: var(--superficie-papel);
+  stroke: var(--borde-control);
+  stroke-width: 2;
+}
+
+.plano-tapa {
+  fill: var(--superficie-hundida);
+  stroke: var(--borde-control);
+}
+
+.plano-hepa {
+  fill: var(--info-fondo);
+  stroke: var(--info);
+  stroke-width: 1.5;
+}
+
+.plano-ventilador,
+.plano-sensor {
+  fill: var(--superficie-hundida);
+  stroke: var(--texto);
+  stroke-width: 1.5;
+}
+
+.plano-tubo {
+  fill: var(--superficie-hundida);
+  stroke: var(--texto-secundario);
+  stroke-width: 1.5;
+}
+
+.plano-paso {
+  fill: none;
+  stroke: var(--texto);
+  stroke-width: 1.5;
+  stroke-dasharray: 3 2;
+}
+
+.plano-deposito {
+  fill: none;
+  stroke: var(--texto-secundario);
+  stroke-width: 1.5;
+}
+
+.plano-agua {
+  fill: var(--serie-hr);
+  opacity: 0.25;
+}
+
+.plano-flujo {
+  stroke: var(--acento);
+  stroke-width: 2;
+}
+
+.plano-punta {
+  fill: var(--acento);
+}
+
+.plano-cota {
+  stroke: var(--texto-tenue);
+  stroke-dasharray: 4 3;
+}
+
+.plano-texto {
+  fill: var(--texto);
+}
+
+.plano-texto.plano-suave {
+  fill: var(--texto-secundario);
+}
+
+/* Al imprimir, el plano no se parte entre dos hojas. */
+@media print {
+  .plano-caja {
+    break-inside: avoid;
+  }
+}

@@ -1,0 +1,145 @@
+{/*
+  Guía de construcción de una estación de setops (/referencia/construir, y /construir).
+  Se mantiene junto al código: lo que es medida, material o cableado sale de docs/hardware.md,
+  y la lista de la electrónica, el esquema, los pines y los pasos de cableado los pintan las
+  piezas de ./piezas.tsx con el generador de src/lib/cableado/ (los mismos datos que el
+  configurador y que tests/cableado.test.ts compara con firmware/include/config.h). Si cambia
+  docs/hardware.md, repasa esta guía en el mismo PR.
+*/}
+
+Esta guía lleva de una caja de almacenaje vacía a una estación que mantiene sola la humedad, el CO₂ y la temperatura. Es la caja del proyecto: un ESP32 con un SHT45 y un SCD40, dos atomizadores, un ventilador con filtro HEPA y un calentador de dos almohadillas, con un relé KY-019 en cada salida. Si tienes otras piezas (MOSFET en vez de relés, sin calentador, más atomizadores, luz, bomba…), el [configurador de cableado](/referencia/cableado) saca su lista, su esquema y sus pasos; el resto de la guía vale igual.
+
+> Las cotas del perforado y la colocación de las piezas son **una propuesta**, igual que el cableado: contrástalas con tus piezas antes de taladrar o de conectar nada. Lo que se ha medido y lo que falta por comprobar está en [docs/hardware.md](https://github.com/devenirmovimiento/setops/blob/main/docs/hardware.md).
+
+En resumen, nueve pasos:
+
+1. [Reunir el material](#reunir-el-material)
+2. [Herramientas](#herramientas)
+3. [Perforar la caja](#perforar-la-caja)
+4. [Entrada de aire con el filtro HEPA y salida](#entrada-de-aire-con-el-filtro-hepa-y-salida)
+5. [Depósito y atomizadores](#deposito-y-atomizadores)
+6. [Sensores y calentador](#sensores-y-calentador)
+7. [Cableado](#cableado)
+8. [Flashear el firmware](#flashear-el-firmware)
+9. [Puesta en marcha](#puesta-en-marcha)
+
+## 1. Reunir el material
+
+Para **una caja**. La lista para dos y lo que falta por comprar o medir, en «Lista de materiales» de docs/hardware.md.
+
+| Pieza | Cantidad | Para qué |
+|---|---|---|
+| Caja de almacenaje de 25 L (25,5 × 41,5 × 35 cm), con tapa | 1 | La cámara de fructificación |
+| Filtro HEPA | 1 (+1 de repuesto) | Filtrar el aire que entra |
+| Tubo de PVC de 10/13 mm (10 mm por dentro, 13 por fuera) | unos 10 cm | La salida de aire |
+| Recipiente para el depósito, de plástico, que quepa en el fondo de la caja | 1 | El agua de los atomizadores |
+| Pasamuros o prensaestopas para cables de unos 20 mm | 1 | Sacar los cables sin dejar un agujero abierto |
+| Caja de plástico para la electrónica, fuera de la cámara | 1 | El ESP32, los relés y las bornas, lejos de la humedad |
+| Interruptor de flotador (opcional) | 1 | Apagar los atomizadores sin agua |
+| Sonda DS18B20 sumergible (opcional) + resistencia de 4,7 kΩ | 1 | Temperatura del sustrato: solo informa |
+
+La electrónica, sacada de los mismos datos que el esquema del paso 7:
+
+<MaterialesElectronica />
+
+## 2. Herramientas
+
+- Taladro con **broca escalonada** (de 4 a 20 mm o más) y **corona de 44–46 mm**, y una broca de 3 mm. En plástico, a pocas vueltas y sin percutor.
+- Cinta de carrocero, rotulador, regla y un cúter o una lima para quitar las rebabas.
+- Destornilladores pequeños (bornas y relés), pelacables y, mejor, soldador con estaño y funda termorretráctil.
+- **Polímetro** con continuidad: para el flotador, las almohadillas, las protecciones y el bus I²C.
+- Silicona **neutra** (la acética suelta ácido que ataca el cobre) o pegamento térmico, y bridas.
+- Un ordenador con un **cable USB de datos** (no solo de carga) para flashear el ESP32. La placa lleva un CP2102: en Windows y macOS hace falta el controlador de Silicon Labs; en Linux, que tu usuario esté en el grupo `dialout`.
+
+## 3. Perforar la caja
+
+<PlanoCaja />
+
+Antes de taladrar, presenta cada pieza en la caja y marca el centro con la cinta de carrocero puesta: la cinta evita que la broca resbale y que el plástico se agriete. Las cajas de almacenaje son de polipropileno y se rajan si se fuerzan: broca escalonada o corona, pocas vueltas, sin apretar y sin percutor.
+
+Tres agujeros:
+
+1. **Entrada de aire**, en una pared corta, alta (unos 25 cm del fondo): un agujero de unos **45 mm** para el ventilador de 50 mm, y cuatro de **3 mm** para sus tornillos, a 40 mm entre centros (la separación habitual de un ventilador de 50 mm; mídela en el tuyo).
+2. **Salida de aire**, en la pared corta de enfrente, baja (unos 10 cm del fondo, siempre por encima del agua del depósito): un agujero de **13 mm**, justo el diámetro exterior del tubo, para que entre apretado.
+3. **Paso de cables**, arriba en la pared de la salida (unos 30 cm del fondo): un agujero del tamaño del pasamuros, unos **20 mm**. Por él salen los cables de los sensores, los atomizadores, el ventilador y el calentador hacia la caja de la electrónica.
+
+Quita las rebabas de los tres. Lo que no sean esos tres agujeros tiene que quedar cerrado: cualquier rendija es una entrada de aire sin filtrar.
+
+## 4. Entrada de aire con el filtro HEPA y salida
+
+- **Ventilador por dentro, soplando hacia dentro**: la flecha de su marco hacia el interior. Así todo el aire que entra pasa por el filtro y la caja queda en ligera sobrepresión, con lo que no entran esporas por las rendijas. Atorníllalo con el cable hacia el paso de cables.
+- **Filtro HEPA por fuera**, tapando el agujero entero: con su marco atornillado o con silicona neutra alrededor, sin huecos por los que el aire pueda saltárselo. Que se pueda cambiar: la web avisa de cambiarlo por horas de ventilador (el recordatorio de mantenimiento del filtro).
+- **Tubo de salida**: un trozo de tubo de 10/13 mm, de unos 10 cm, metido a presión en su agujero, con 2–3 cm por dentro y el resto por fuera, apuntando hacia abajo para que no entre polvo ni goteen dentro las gotas que se condensen. Si entra flojo, un cordón de silicona neutra por fuera.
+- **Pasamuros**: pasa los cables antes de apretarlo y séllalo. Deja holgura dentro de la caja para poder sacar el depósito.
+
+Si el CO₂ no baja lo bastante con el ventilador encendido, la salida es demasiado estrecha: añade un segundo tubo igual en la misma pared antes que agrandar el agujero.
+
+## 5. Depósito y atomizadores
+
+- El **depósito** va en el fondo, junto a la pared de la salida y lejos de los sensores. Los dos **discos** de 20 mm, en el fondo del depósito, sumergidos con la altura de agua que pida su fabricante: con poca agua salpican, con demasiada no sale niebla. Nunca los hagas funcionar en seco: el disco se estropea en segundos.
+- Sus **placas de excitación** quedan fuera del agua, en la pared del depósito o de la caja, por encima del nivel, o fuera de la caja si el cable del disco llega.
+- Comprueba la placa antes de cablear: con su interruptor en ON, desenchúfala y vuelve a enchufarla. Si nebuliza sin tocar nada, basta con el relé. Si hay que volver a pulsar, es un pulsador y hace falta la variante «Atomizador por pulso» del configurador.
+- Usa agua destilada u osmotizada: con agua del grifo los discos se llenan de cal y la niebla deja polvo blanco.
+- **Flotador (opcional)**: en la pared del depósito, a la altura a la que todavía quedan unos milímetros de agua sobre los discos. Tiene que estar **cerrado con agua**: con el polímetro en continuidad, pita con la boya arriba y deja de pitar al bajarla (si va al revés, se le da la vuelta a la boya en su vástago). Sus dos cables van al GPIO 32 y a un GND; se activa después, en la web.
+
+## 6. Sensores y calentador
+
+- **SHT45 y SCD40** a media altura, en el lado contrario al depósito y fuera de la corriente directa del ventilador, para que midan el aire de la caja y no la niebla ni el aire recién entrado. Protege el SHT45 de las gotas (una tapa perforada, sin taparle los orificios): cerca del 100 % se satura y deja de valer hasta que se seca.
+- El cable de los sensores, **corto** (menos de 50 cm) y separado de los de las cargas. Ponlos en una pared o en un soporte por el que no corra el agua.
+- **Calentador**: dos almohadillas del calentador de tela USB, sacadas del mismo cable (si trae mando de niveles, se quita). Pegadas a una pared, por encima del nivel del agua, sin nada encima y sin tocar el sustrato. Mide con el polímetro la resistencia de cada una: la corriente es 5 V entre esa resistencia (5 Ω son 1 A), y las dos en paralelo se suman.
+- **Sonda del sustrato (opcional)**: la DS18B20 se clava en el centro del bloque al empezar un cultivo; por ahora basta con que su cable llegue hasta allí.
+
+## 7. Cableado
+
+La electrónica va **fuera** de la cámara, en su propia caja: el ESP32 con su placa de expansión, los cuatro relés, las bornas de +5 V y GND, el fusible y el condensador. Dentro solo están los sensores, los atomizadores, el ventilador y el calentador, que llegan por el paso de cables.
+
+Los pines son los de fábrica del firmware (se pueden cambiar después en la web, sin recompilar):
+
+<TablaPines />
+
+El esquema de conexión: cada cable lleva un código, el mismo de la tabla que sigue. Es un esquema de conexión, no de posición: confirma cada GPIO con la serigrafía de tu placa (en la de 38 pines, `TX0` y `RX0` están entre el 22 y el 21, y nada va en los pines de la memoria flash, del 6 al 11).
+
+<EsquemaCableado />
+
+<ConexionesCableado />
+
+Y los pasos, en orden. Lo que calienta o moja se deja **sin conectar** a su relé hasta la prueba del paso 9:
+
+<PasosCableado />
+
+El mismo esquema, con la lista, el presupuesto de corriente y los pasos, se imprime desde el [configurador con esta caja](/referencia/cableado?preajuste=con-reles-ky019). Más detalle de cada protección y de qué módulo elegir, en «Etapa de potencia y alimentación» de docs/hardware.md.
+
+## 8. Flashear el firmware
+
+Con **solo el USB del ESP32** enchufado (la fuente de las cargas, todavía no):
+
+1. Baja la última versión publicada del firmware, el archivo `setops-firmware-X.Y.Z-completo.bin` de las [versiones del repositorio](https://github.com/devenirmovimiento/setops/releases), y comprueba la descarga con el `SHA256SUMS` que la acompaña.
+2. Escríbelo en la placa en la dirección `0x0`. Sin instalar nada, con el [flasheador web de Espressif](https://espressif.github.io/esptool-js/) en Chrome o Edge: «Connect», elige el puerto de la placa, dirección `0x0`, el archivo y «Program». Con esptool: `esptool --chip esp32 --port /dev/ttyUSB0 write-flash 0x0 setops-firmware-X.Y.Z-completo.bin`.
+3. Si se queda en `Connecting...`, mantén pulsado **BOOT** en la placa hasta que empiece a escribir.
+
+La imagen completa borra lo que hubiera en la placa, también la WiFi. Desde un clon del repositorio vale igual `pio run -e esp32dev -t upload`, desde `firmware/`. Las actualizaciones siguientes ya no necesitan cable: se hacen desde la web, en «Firmware» de la estación. Todo esto, con más detalle, en el README del firmware.
+
+## 9. Puesta en marcha
+
+**La red.** Al arrancar sin WiFi, la placa abre su propia red, `setops-` y cuatro letras de su MAC (por ejemplo `setops-b2c3`). Conéctate con el móvil; si no se abre sola la página, ve a `http://192.168.4.1/`. Rellena:
+
+- la red WiFi de casa y su contraseña;
+- el **nombre** de la estación (`caja1`, `caja2`…: minúsculas, números y guiones);
+- marca que lleva **calentador**;
+- deja **sin marcar** las salidas «a nivel bajo»: los KY-019 se activan a nivel alto;
+- una **contraseña de actualización**: la piden la prueba de salidas, los cambios de composición y las actualizaciones por WiFi.
+
+«Guardar y reiniciar». Más tarde, el portal se vuelve a abrir manteniendo **BOOT** 3 segundos.
+
+**La web.** La estación aparece sola en la web si están en la misma red (se anuncia por mDNS); si no, dala de alta con su IP o con `setops-caja1.local` en [Sistema → Estaciones](/sistema#estaciones). Después, en la estación:
+
+1. **Placa y composición** → «Cambiar la composición»: declara las cuatro salidas como **relé KY-019**, cada una en su GPIO. Pide la contraseña y reinicia la placa. Hasta entonces las salidas quedan «sin declarar» y funcionan todo o nada.
+2. **Mantenimiento** → «Probar las salidas», con la fuente de las cargas ya enchufada y **una salida cada vez**: primero sin la carga conectada a su relé, «Parpadear 3 veces» y mira el LED del relé; si cambia al ritmo, desenchufa la fuente, conecta la carga (los atomizadores, con agua; el calentador, sin nada encima) y prueba otra vez. Si una va al revés, encendida en reposo, desconéctala y corrige su conmutador o su polaridad en la composición; nunca pases la carga a NC.
+3. **Configuración** → «Ajustes de la instalación»: la **altitud** del sitio (el SCD40 la necesita), «El depósito lleva sensor de nivel» si pusiste flotador y la sonda del sustrato si la hay.
+4. **Calibra el CO₂** al aire libre, desde los mismos ajustes: con la estación encendida al menos 5 minutos junto a una ventana abierta de par en par, lejos de personas, y con la referencia de 425 ppm si no tienes un medidor. Nunca dentro de la cámara en marcha.
+5. **Placa y composición** → «Sensores» y «Esquema de conexión»: comprueba que el SHT45 (0x44) y el SCD40 (0x62) responden y que el esquema de la estación coincide con lo montado. Si salen los dos como «no responde», es el cableado del bus: [solución de problemas](https://github.com/devenirmovimiento/setops/blob/main/docs/problemas.md).
+6. **Consignas**: elige un perfil o una receta para lo que vas a cultivar, o ponlas a mano.
+
+**La prueba de 48 horas.** Con la caja cerrada, el depósito lleno y sin cultivo todavía, deja la estación 48 horas y mira en el histórico que la humedad, el CO₂ y la temperatura se quedan dentro de su consigna, que el ventilador renueva el aire y que no hay agua donde no debe. Apaga la web un rato: la estación sigue igual, porque el control vive en el ESP32 y las consignas quedan guardadas en la placa. Con eso la estación está lista para su primer cultivo.
+
+Para tenerla localizada, imprime su etiqueta con QR desde la estación y pégala en la caja; y guarda junto a ella su esquema impreso («Placa y composición» → «Esquema de conexión»), con los códigos de los cables.

@@ -22,7 +22,8 @@ ejecuta en local para monitorizarlas y ajustarlas.
 - **`web/`**: Next.js (App Router, TypeScript). Se ejecuta en local con `npm run dev` o
   `npm start`, o en un servidor como contenedor Docker (`web/Dockerfile`). Descubre o da de alta estaciones por IP o mDNS, guarda el histórico en
   SQLite y permite cambiar las consignas. Incluye un simulador de estación para desarrollar
-  sin hardware. La guía de construcción dentro de la web está **pendiente**. Instalación:
+  sin hardware. La guía de construcción de una estación, de la caja vacía a la caja en marcha, está
+  en la propia web (`/construir`). Instalación:
   [web/README.md](web/README.md).
 - **`docs/`**: [materiales, pines y esquemas de conexión](docs/hardware.md), la
   [API entre firmware y web](docs/api.md), la [API de lectura de la web](docs/api-web.md)

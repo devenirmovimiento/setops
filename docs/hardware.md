@@ -144,7 +144,9 @@ qué hay montado.
 
 La web genera, para la composición de cada estación, la lista de materiales, el esquema y
 los pasos de montaje (subsección «Composición» → «Armado», y `/referencia/cableado` para elegir
-piezas antes de tener estación).
+piezas antes de tener estación). La guía de construcción de la web (`/construir`) junta todo esto
+con el perforado de la caja, el montaje del depósito, el flasheo y la puesta en marcha; su texto
+está en `web/src/app/referencia/construir/guia.mdx` y se repasa al cambiar este documento.
 
 ### Cada salida
 
