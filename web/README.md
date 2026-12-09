@@ -1009,15 +1009,28 @@ pestañas son solo las de su mitad («Ahora | Histórico», o «Mantenimiento | 
 Registro») y un enlace lleva a la otra.
 
 **Panel de inicio** (`/`, `src/app/panel-inicio.tsx`, `src/lib/panel-cultivos.ts` y
-`src/lib/que-toca.ts`): un cuadro de mandos de las cajas y sus cultivos. Arriba, una línea de
-resumen («2 cultivos en marcha en 2 cajas · sin alertas activas · 2 plazas libres»; en el móvil
-no sale, para que quepan las cajas). Después, **una tesela por caja** (también las vacías): su
+`src/lib/que-toca.ts`): un cuadro de mandos de las cajas y sus cultivos. Arriba, el **resumen
+del día** (`src/lib/resumen-dia.ts`): una frase con un enlace por cosa, hecha con las tareas de
+hoy y las vencidas, los cambios de fase de los próximos siete días, lo que cada caja estuvo
+fuera de consigna una hora o más en las últimas 24 h («caja2 estuvo fría 3 h esta noche»: de
+noche si dos tercios o más cayeron entre las 22:00 y las 8:00) y las alertas activas, solo
+contadas. Debajo, una línea de recuentos («2 cultivos en marcha en 2 cajas · sin alertas
+activas · 2 plazas libres»). En el móvil no sale ninguna de las dos, para que quepan las cajas.
+Después, **una tesela por caja** (también las vacías): su
 conexión, sus tres medidas con su indicador de franja (`Medida` compacta), los puntos de sus
 salidas (`EstadoActuador` en punto; en un hueco estrecho, solo el icono y la forma, con el
 nombre en su `title` y para el lector), sus cultivos (el que manda señalado si hay varios, con
 su fase, su día y el avance, y los enlaces «Anotar» y «Trasladar») y sus plazas libres con
 «Empezar un cultivo», «Histórico» y «Consignas». De las alertas, la tesela solo dice cuántas
-hay, con un enlace a la cola. A 1440 y a 390 px las medidas y las salidas de las dos cajas de
+hay, con un enlace a la cola. La tesela lleva además dos **cuentas atrás**. La del depósito: las horas
+de atomizador que le quedan (lo que aguanta, de Mantenimiento, menos lo gastado desde el último
+relleno apuntado) y cuántos días son al ritmo de los últimos siete, con su margen del día que
+más gastó al que menos. La de la próxima oleada de cada cultivo que ya ha cosechado o está en
+una fase de fructificación: en cuántos días, del intervalo más corto al más largo entre
+oleadas (los de `/rendimiento`). Sin datos suficientes no hay número, se dice: sin capacidad
+o sin relleno apuntado, el depósito lo indica y lleva a Mantenimiento; con menos de dos días
+con dato no da días; una oleada con menos de dos intervalos reales en que basarse dice «pocos
+datos». En un hueco estrecho, el depósito va sin su margen ni esos avisos. A 1440 y a 390 px las medidas y las salidas de las dos cajas de
 la demo caben en la primera pantalla (`tests/e2e/demo.e2e.ts`). Un cultivo se **traslada
 arrastrándolo** a otra caja con plazas libres: pide confirmación y hace lo mismo que el
 formulario de traslado de su página, llevándose las consignas si va a mandar allí

@@ -2,6 +2,7 @@
 // (src/app/inicio/page.tsx) en modo demo, donde la portada es la promoción (src/lib/demo.ts).
 // Las dos páginas son `force-dynamic`: lee la base y el recolector en cada visita.
 
+import type { ReactNode } from "react";
 import Link from "@/app/componentes/enlace";
 import { alertasActivas } from "@/lib/alertas";
 import { loUltimo, LO_ULTIMO_LIMITE } from "@/lib/lo-ultimo-visto";
@@ -17,6 +18,19 @@ import { listarProgramaciones } from "@/lib/programaciones";
 import { colaQueToca, finDeFase, loProximo, sinAlertasActivas, type ElementoProximo, type ElementoQueToca } from "@/lib/que-toca";
 import { lineaDeTiempo, recetaPorNombre } from "@/lib/recetas";
 import { recolector } from "@/lib/recolector";
+import {
+  componerResumenDia,
+  cuentaOleada,
+  datosDeposito,
+  datosResumenDia,
+  oleadasEnCurso,
+  textoCuentaOleada,
+  textoHoras,
+  type CuentaDeposito,
+  type CuentaOleada,
+  type ParteResumen,
+} from "@/lib/resumen-dia";
+import { normalizar } from "@/lib/tabla";
 import { enlaceNuevoCultivo } from "@/lib/secciones-cultivo";
 import { rutaPlaca, rutaSeccion } from "@/lib/secciones-estacion";
 import { zonaHoraria } from "@/lib/zona-horaria";
@@ -109,6 +123,105 @@ interface DatosCaja {
   consignas: Consignas | null;
   alertas: number;
   alertaGrave: boolean;
+  deposito: CuentaDeposito;
+}
+
+const numero = (n: number, decimales: number) => n.toLocaleString("es-ES", { maximumFractionDigits: decimales });
+const horasTexto = (h: number) => `${numero(h, h < 10 ? 1 : 0)} h`;
+
+/** Días con su unidad, o en horas si no llega a uno: «unos 3 días», «unas 18 h». */
+function diasTexto(dias: number): string {
+  if (dias < 1) return `unas ${textoHoras(dias * 24 * 60)}`;
+  const n = numero(dias, dias < 10 ? 1 : 0);
+  return `unos ${n} ${n === "1" ? "día" : "días"}`;
+}
+
+/**
+ * La cuenta atrás del depósito en la tesela: cuántas horas de atomizador le quedan y, al
+ * ritmo de los últimos días, cuántos días son, con su margen. Sin datos para estimarlo, lo
+ * dice y lleva a Mantenimiento.
+ */
+function CuentaDepositoCaja({ cuenta, estacionId }: { cuenta: CuentaDeposito; estacionId: number }) {
+  const mantenimiento = `${rutaSeccion(estacionId, "mantenimiento")}#mantenimiento`;
+  let cuerpo: ReactNode;
+  if (cuenta.tipo === "estimacion") {
+    const d = cuenta.dias;
+    cuerpo = (
+      <>
+        <strong>quedan {horasTexto(cuenta.quedan_h)} de atomizador</strong>
+        {" · "}
+        {d ? (
+          <span data-dias-deposito={numero(d.tipico, 1)}>
+            {diasTexto(d.tipico)}
+            <span className="tesela-cuenta-detalle">
+              {" "}
+              al ritmo de estos días ({d.hasta === null ? `${numero(d.desde, 1)} o más` : `de ${numero(d.desde, 1)} a ${numero(d.hasta, 1)}`})
+            </span>
+          </span>
+        ) : cuenta.sin_dias === "sin-gasto" ? (
+          "los atomizadores no han gastado agua estos días"
+        ) : (
+          <span data-sin-estimacion>sin estimación en días: pocos datos de los últimos días</span>
+        )}
+      </>
+    );
+  } else if (cuenta.tipo === "agotado") {
+    cuerpo = (
+      <>
+        <strong>ya ha gastado las {horasTexto(cuenta.capacidad_h)} que aguanta</strong> · <Link href={mantenimiento}>apunta el relleno</Link>
+      </>
+    );
+  } else if (cuenta.tipo === "sin-relleno") {
+    cuerpo = (
+      <span data-sin-estimacion>
+        sin estimación hasta que <Link href={mantenimiento}>apuntes un relleno</Link>
+      </span>
+    );
+  } else {
+    cuerpo = (
+      <span data-sin-estimacion>
+        sin estimación: falta <Link href={mantenimiento}>cuánto aguanta</Link>
+      </span>
+    );
+  }
+  // Sin capacidad o sin relleno no hay cuenta, solo un aviso de qué falta: en un hueco estrecho
+  // se calla (está en Mantenimiento), para que las medidas de todas las cajas quepan.
+  const aviso = cuenta.tipo === "sin-capacidad" || cuenta.tipo === "sin-relleno";
+  return (
+    <p className={aviso ? "tesela-cuenta tesela-cuenta-aviso meta" : "tesela-cuenta meta"} data-cuenta-deposito={cuenta.tipo}>
+      <span className="tesela-cuenta-nombre">Depósito</span> {cuerpo}
+    </p>
+  );
+}
+
+/** La cuenta atrás de la próxima oleada de un cultivo, o por qué no la hay. */
+function CuentaOleadaCultivo({ cuenta, cultivoId }: { cuenta: CuentaOleada; cultivoId: number }) {
+  const href = `/cultivos/${cultivoId}/rendimiento`;
+  return (
+    <p className="tesela-cuenta meta" data-cuenta-oleada={cuenta.tipo}>
+      {cuenta.tipo === "estimacion" ? (
+        <>
+          <span className="tesela-cuenta-nombre">Oleada {cuenta.siguiente}</span>{" "}
+          <Link href={href} title={`Estimada con ${cuenta.intervalos} intervalos entre oleadas`}>
+            <strong>{textoCuentaOleada(cuenta)}</strong>
+          </Link>
+        </>
+      ) : (
+        <>
+          <span className="tesela-cuenta-nombre">{cuenta.tipo === "sin-cosechas" ? "Próxima oleada" : `Oleada ${cuenta.siguiente}`}</span>{" "}
+          <span data-sin-estimacion>
+            {cuenta.tipo === "sin-cosechas" ? (
+              "sin estimación hasta la primera cosecha"
+            ) : (
+              <>
+                sin estimación: <Link href={href}>pocos datos</Link> ({cuenta.intervalos === 1 ? "solo un intervalo" : "ningún intervalo"} entre oleadas)
+              </>
+            )}
+          </span>
+        </>
+      )}
+    </p>
+  );
 }
 
 /**
@@ -122,6 +235,7 @@ function CultivoEnTesela({
   zona,
   conManda,
   arrastrable,
+  oleada,
 }: {
   cultivo: CultivoConTotales;
   caja: number;
@@ -129,10 +243,13 @@ function CultivoEnTesela({
   zona: string;
   conManda: boolean;
   arrastrable: boolean;
+  oleada: CuentaOleada | null;
 }) {
   const linea = lineaDeTiempo(listarProgramaciones(cultivo.id), ahora_s, zona, recetaPorNombre(cultivo.receta));
   const fase = linea?.actual ?? null;
   const avance = fase ? progresoFase(fase.dia, fase.de) : null;
+  // La próxima oleada: si ya ha dado alguna o si está en una fase de fructificación.
+  const cuenta = oleada ?? (fase && normalizar(fase.nombre).includes("fructific") ? cuentaOleada(null) : null);
   return (
     <li
       className="cultivo-en-marcha"
@@ -166,6 +283,7 @@ function CultivoEnTesela({
         {` · día ${diasTranscurridos(cultivo.inicio, ahora_s, zona)} del cultivo`}
       </p>
       {avance !== null ? <progress max={100} value={avance} aria-label={`Avance de la fase de ${cultivo.nombre}: ${avance} %`} /> : null}
+      {cuenta ? <CuentaOleadaCultivo cuenta={cuenta} cultivoId={cultivo.id} /> : null}
       <p className="cultivo-en-marcha-acciones meta">
         <Link href={`/cultivos/${cultivo.id}?panel=anotar`} aria-label={`Anotar en ${cultivo.nombre}`}>
           Anotar
@@ -194,17 +312,22 @@ function TeselaCaja({
   zona,
   parametros,
   arrastrable,
+  oleadas,
 }: {
   caja: DatosCaja;
   ahora_s: number;
   zona: string;
   parametros: Record<string, string | string[] | undefined>;
   arrastrable: boolean;
+  oleadas: ReadonlyMap<number, CuentaOleada>;
 }) {
   const { estacion, cultivos, conexion, estado } = caja;
   const libres = Math.max(0, estacion.plazas - cultivos.length);
   const fuera = estado ? fueraDeServicio(estado) : false;
   const conDatos = conexion === "conectada" && estado !== null;
+  // El depósito, si se sabe cuánto aguanta o si la caja tiene atomizador (para decir qué falta).
+  const conAtomizador = estado !== null && Object.entries(estado.actuadores).some(([id, a]) => a.instalado && id.startsWith("atomizador"));
+  const conDeposito = caja.deposito.tipo !== "sin-capacidad" || conAtomizador;
   return (
     <Tarjeta
       como="section"
@@ -241,6 +364,7 @@ function TeselaCaja({
           {conexion === "comprobando" ? null : <Link href={rutaPlaca(estacion.id)}>Ver su placa</Link>}
         </NoDisponible>
       )}
+      {conDeposito ? <CuentaDepositoCaja cuenta={caja.deposito} estacionId={estacion.id} /> : null}
       {cultivos.length > 0 ? (
         <ul className="cultivos-caja lista-limpia">
           {cultivos.map((c) => (
@@ -252,6 +376,7 @@ function TeselaCaja({
               zona={zona}
               conManda={cultivos.length > 1}
               arrastrable={arrastrable}
+              oleada={oleadas.get(c.id) ?? null}
             />
           ))}
         </ul>
@@ -275,6 +400,26 @@ function TeselaCaja({
         </span>
       </p>
     </Tarjeta>
+  );
+}
+
+/**
+ * El resumen del día, en una frase: «Hoy: 2 tareas; Shiitake pasa a Fructificación el jueves;
+ * caja2 estuvo fría 3 h esta noche». Cada trozo lleva a lo suyo.
+ */
+function ResumenDia({ partes }: { partes: ParteResumen[] }) {
+  return (
+    <p className="resumen-dia" data-resumen-dia={partes.length}>
+      <strong>Hoy:</strong>{" "}
+      {partes.length === 0
+        ? "nada pendiente, ningún cambio de fase en los próximos días y las cajas dentro de consigna."
+        : partes.map((p, i) => (
+            <span key={p.clave} data-parte-resumen={p.clave}>
+              {p.href.startsWith("#") ? <a href={p.href}>{p.texto}</a> : <Link href={p.href}>{p.texto}</Link>}
+              {i < partes.length - 1 ? "; " : "."}
+            </span>
+          ))}
+    </p>
   );
 }
 
@@ -429,6 +574,12 @@ export async function PanelInicio({
   // Cuántas cosas de cada caja hay en la cola (sin tareas): la tesela solo dice cuántas.
   const enCola = (id: number) => cola.filter((e) => e.tipo !== "tarea" && e.caja?.id === id);
 
+  // Las cuentas atrás de las teselas: la próxima oleada de cada cultivo en curso con oleadas.
+  const oleadas = new Map(
+    conCultivo.length > 0 ? [...oleadasEnCurso(zona, ahora_s).values()].map((e) => [e.id, cuentaOleada(e)] as const) : [],
+  );
+  const pasos = proximosPasos();
+
   // «Lo próximo»: cambios de fase, cosechas esperadas y las tareas de los próximos días.
   const manana = sumarDias(ahora_s, 1, zona);
   const hasta = sumarDias(ahora_s, DIAS_PROXIMOS + 1, zona);
@@ -448,7 +599,7 @@ export async function PanelInicio({
     }
   }
   const proximo = loProximo({
-    fases: proximosPasos().map((p) => ({
+    fases: pasos.map((p) => ({
       tipo: "fase" as const,
       clave: `fase:${p.programacion}`,
       cuando: p.cuando,
@@ -478,6 +629,18 @@ export async function PanelInicio({
     alertas: alertas.length,
     plazasLibres: conSitio.reduce((n, c) => n + c.estacion.plazas - c.cultivos.length, 0),
   });
+  // El resumen del día: tareas, cambios de fase, cajas fuera de consigna y alertas, en una frase.
+  const resumenDia = componerResumenDia(
+    datosResumenDia(
+      estaciones,
+      pasos.map((p) => ({ cultivo_id: p.cultivo_id, cultivo: p.cultivo, fase: p.fase, cuando: p.cuando })),
+      alertas.length,
+      ahora_s,
+      zona,
+    ),
+    ahora_s,
+    zona,
+  );
   const arrastrable = cajas.length > 1;
   const haySecundario = conCultivo.length > 0 || proximo.length > 0 || ultimo.length > 0;
 
@@ -593,9 +756,12 @@ export async function PanelInicio({
         titulo="Cultivos en marcha"
         debajo={
           cajas.length > 0 ? (
-            <p className="resumen-portada" data-resumen>
-              {resumen}
-            </p>
+            <>
+              <ResumenDia partes={resumenDia} />
+              <p className="resumen-portada" data-resumen>
+                {resumen}
+              </p>
+            </>
           ) : null
         }
         acciones={
@@ -661,11 +827,13 @@ export async function PanelInicio({
                         consignas: c.vivo.consignas,
                         alertas: suyas.filter((e) => e.gravedad !== "info").length,
                         alertaGrave: suyas.some((e) => e.gravedad === "grave"),
+                        deposito: datosDeposito(c.estacion.id, ahora_s),
                       }}
                       ahora_s={ahora_s}
                       zona={zona}
                       parametros={parametros}
                       arrastrable={arrastrable}
+                      oleadas={oleadas}
                     />
                   );
                 })}
