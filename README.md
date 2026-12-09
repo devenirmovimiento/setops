@@ -59,7 +59,8 @@ actualizador), baja la última versión publicada y la arranca con Docker Compos
 botón (copia de la base antes y vuelta atrás si no arranca). Sin Docker, desde un clon:
 `scripts/actualizar.sh`. Detalle en [web/README.md](web/README.md), «Instalar desde lo
 publicado». El firmware de las placas, la primera vez por USB con la imagen completa de la
-release (`firmware/README.md`); después se actualizan solas por WiFi desde la web.
+release (`firmware/README.md`) o desde el navegador con el
+[instalador web](https://devenirmovimiento.github.io/setops/instalar/); después se actualizan solas por WiFi desde la web.
 
 **Demo**: [setops.devenirmovimiento.es](https://setops.devenirmovimiento.es), con datos de
 ejemplo y estaciones simuladas, de solo lectura.
@@ -104,6 +105,13 @@ Pasos, p. ej. para el firmware 0.4.0:
    web, construye la imagen) y dice qué publicaría.
 4. Publica: `scripts/publicar.sh firmware-v0.4.0`. Exige que la etiqueta apunte a HEAD,
    esté en `origin` y no haya cambios sin commit.
+5. Solo el firmware: el script deja además la imagen completa en el instalador desde el
+   navegador (`docs/instalar/firmware/` y `docs/instalar/manifest.json`, con
+   `scripts/instalador-web.mjs`). Haz commit y súbelo a `main`, como dice al terminar:
+   GitHub Pages sirve la carpeta `docs/` de `main` (se activa una vez en *Settings › Pages*,
+   «Deploy from a branch», `main` y `/docs`; sin workflow) y la página queda en
+   `https://devenirmovimiento.github.io/setops/instalar/`. La imagen va junto a la página y
+   no enlazada a la release porque las descargas de las releases no mandan cabeceras CORS.
 
 Credenciales: el script no guarda ni pide ninguna. Para el firmware basta `gh auth
 login`; para la web, `gh auth refresh -s write:packages` y después

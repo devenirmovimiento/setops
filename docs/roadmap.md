@@ -56,7 +56,7 @@ El firmware se ha flasheado en una placa real, sin sensores ni actuadores cablea
 - [ ] Decidir la licencia y la visibilidad del repositorio
 - [x] Licencia, guía para contribuir y política de seguridad
 - [x] Versión única y publicación automática de firmware e imagen al etiquetar
-- [ ] Instalador del firmware desde el navegador
+- [x] Instalador del firmware desde el navegador
 
 ## Ola 6: lo que se ve y lo que se cablea
 
