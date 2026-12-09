@@ -188,7 +188,7 @@ export async function Promocion() {
 
       <VistaEnVivo />
 
-      <section className="promocion-capturas" aria-labelledby="titulo-capturas">
+      <section aria-labelledby="titulo-capturas">
         <h2 id="titulo-capturas">Así es la web</h2>
         <div className="promocion-capturas-rejilla">
           {CAPTURAS_PORTADA.map((c, i) => (
