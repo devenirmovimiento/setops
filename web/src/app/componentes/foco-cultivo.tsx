@@ -1,5 +1,5 @@
 // La cabecera de un cultivo (`FocoCultivo`): su especie con su ilustración, la fase en la que
-// va con su avance, lo siguiente que toca y su última foto. Y el avance de una fase
+// va con su avance, lo siguiente que toca y su foto de portada. Y el avance de una fase
 // (`ProgresoFase`), que también llevan las listas de cultivos.
 
 import type { ReactNode } from "react";
@@ -66,17 +66,21 @@ export interface FaseFoco {
 
 export interface FotoFoco {
   src: string;
+  /** Sus tamaños (`srcsetFoto`), para que en una pantalla densa no salga borrosa. */
+  srcset?: string;
   href: string;
   /** «12 nov., 10:00». */
   cuando: string;
   fechaIso: string;
   texto: string;
+  /** La eligió la persona como portada; si no, es la más reciente. */
+  elegida?: boolean;
 }
 
 /**
  * Cabecera de la página de un cultivo: lo primero que se mira. A la izquierda la ilustración
  * de su especie; en medio la especie y dónde está, la fase con su anillo de avance y lo
- * siguiente; a la derecha su última foto, si tiene.
+ * siguiente; a la derecha su foto de portada (la elegida o, si no, la última), si tiene.
  */
 export function FocoCultivo({
   especie,
@@ -125,12 +129,15 @@ export function FocoCultivo({
       </div>
       {foto ? (
         <figure className="foco-cultivo-foto" data-foco-foto>
-          <Link href={foto.href} aria-label={`Última foto, del ${foto.cuando}${foto.texto ? `: ${foto.texto}` : ""}. Abrir en el diario`}>
+          <Link
+            href={foto.href}
+            aria-label={`${foto.elegida ? "Foto de portada" : "Última foto"}, del ${foto.cuando}${foto.texto ? `: ${foto.texto}` : ""}. Ver las fotos`}
+          >
             {/* eslint-disable-next-line @next/next/no-img-element -- miniatura servida por la propia web */}
-            <img src={foto.src} alt="" decoding="async" />
+            <img src={foto.src} srcSet={foto.srcset} sizes={foto.srcset ? "16rem" : undefined} alt="" decoding="async" />
           </Link>
-          <figcaption className="meta">
-            Última foto, <time dateTime={foto.fechaIso}>{foto.cuando}</time>
+          <figcaption className="meta" data-foco-portada={foto.elegida ? "elegida" : "reciente"}>
+            {foto.elegida ? "Portada" : "Última foto"}, <time dateTime={foto.fechaIso}>{foto.cuando}</time>
           </figcaption>
         </figure>
       ) : (

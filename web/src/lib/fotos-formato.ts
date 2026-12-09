@@ -29,6 +29,38 @@ export const LADO_MINIATURA_GALERIA_PX = 360;
 export const CALIDAD_MINIATURA = 0.7;
 export const MAX_BYTES_MINIATURA = 96 * 1024;
 
+/**
+ * Los tamaños en que se sirve cada foto (`/cultivos/fotos/<id>?tam=…`), por su lado mayor en
+ * píxeles: la miniatura de las listas y la media de la galería a buen tamaño, la portada y el
+ * informe. Los genera el servidor la primera vez que se piden (src/lib/fotos-tamanos.ts) y
+ * los guarda; la miniatura que trae del navegador una foto subida con JavaScript se usa tal
+ * cual. Sin `tam`, la original (1600 px como mucho si la redujo el navegador).
+ */
+export const TAMANOS_FOTO = { miniatura: LADO_MINIATURA_GALERIA_PX, media: 960 } as const;
+export type TamanoFoto = keyof typeof TAMANOS_FOTO;
+
+export function esTamanoFoto(v: unknown): v is TamanoFoto {
+  return typeof v === "string" && Object.hasOwn(TAMANOS_FOTO, v);
+}
+
+/** La dirección de una foto en un tamaño, o la de la original sin `tam`. */
+export function urlFoto(id: number, tam?: TamanoFoto): string {
+  return tam ? `/cultivos/fotos/${id}?tam=${tam}` : `/cultivos/fotos/${id}`;
+}
+
+/**
+ * `srcset` de una foto con sus tamaños (y la original, si es mayor que la media), para que el
+ * navegador elija el que le baste según lo que ocupa y la densidad de la pantalla.
+ */
+export function srcsetFoto(id: number, ancho: number, alto: number): string {
+  const lado = Math.max(ancho, alto, 1);
+  const anchoA = (l: number) => Math.max(1, Math.round((ancho * Math.min(l, lado)) / lado));
+  const partes = [`${urlFoto(id, "miniatura")} ${anchoA(TAMANOS_FOTO.miniatura)}w`];
+  if (lado > TAMANOS_FOTO.miniatura) partes.push(`${urlFoto(id, "media")} ${anchoA(TAMANOS_FOTO.media)}w`);
+  if (lado > TAMANOS_FOTO.media) partes.push(`${urlFoto(id)} ${ancho}w`);
+  return partes.join(", ");
+}
+
 export interface ImagenReconocida {
   mime: TipoFoto;
   /** Píxeles tal como se ve: con la orientación EXIF de un JPEG ya aplicada. */

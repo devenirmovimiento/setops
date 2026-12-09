@@ -4,7 +4,7 @@ import Link from "@/app/componentes/enlace";
 import { nombreSalida } from "@/lib/api-estacion/tipos";
 import { textoAgua, textoEnergia } from "@/lib/actividad";
 import { MOTIVOS_CIERRE, ahoraSegundos, cultivoConTotales, gramos } from "@/lib/cultivos";
-import { medidasMiniatura } from "@/lib/fotos-formato";
+import { TAMANOS_FOTO, medidasMiniatura, urlFoto } from "@/lib/fotos-formato";
 import { informeCultivo, type EntradaCronologia } from "@/lib/informe-cultivo";
 import { textoCantidad, textoCoste } from "@/lib/inventario";
 import { lineaDeVida } from "@/lib/linea-de-vida";
@@ -81,6 +81,23 @@ export default async function InformeCultivo({ params }: Props) {
         <header className="cabecera-informe">
           <p className="meta">{informe.cerrado ? "Informe de cierre" : "Informe provisional"}</p>
           <CabeceraTarjeta nivel={1} titulo={cultivo.nombre} junto={<InsigniaCultivo enCurso={!informe.cerrado} />} />
+          {informe.portada ? (
+            // La foto de portada del cultivo (la elegida en su pestaña Fotos o la más reciente).
+            <figure className="portada-informe" data-informe-portada={informe.portada.elegida ? "elegida" : "reciente"}>
+              {/* eslint-disable-next-line @next/next/no-img-element -- foto servida por la propia web, con sesión */}
+              <img
+                src={urlFoto(informe.portada.id, "media")}
+                width={medidasMiniatura(informe.portada.ancho, informe.portada.alto, TAMANOS_FOTO.media).ancho}
+                height={medidasMiniatura(informe.portada.ancho, informe.portada.alto, TAMANOS_FOTO.media).alto}
+                alt={`Foto de ${cultivo.nombre}${informe.portada.texto ? `: ${informe.portada.texto}` : ""}`}
+                decoding="async"
+              />
+              <figcaption className="meta">
+                <time dateTime={new Date(informe.portada.ts * 1000).toISOString()}>{dia(informe.portada.ts)}</time>
+                {informe.portada.texto ? ` · ${informe.portada.texto}` : ""}
+              </figcaption>
+            </figure>
+          ) : null}
           {informe.cerrado ? null : (
             <Aviso tono="aviso" como="p" data-provisional>
               El cultivo sigue en curso: el informe llega hasta hoy. Al cerrarlo (en sus{" "}
@@ -307,7 +324,7 @@ export default async function InformeCultivo({ params }: Props) {
               {informe.total_fotos > informe.fotos.length ? (
                 <p className="meta">
                   Una selección de {informe.fotos.length} de las {informe.total_fotos} fotos, repartida a lo largo del cultivo. Todas, en
-                  su <Link href={`${rutaPaginaCultivo(cultivo.id, "diario")}#galeria`}>diario</Link>.
+                  sus <Link href={rutaPaginaCultivo(cultivo.id, "fotos")}>Fotos</Link>.
                 </p>
               ) : null}
             </>

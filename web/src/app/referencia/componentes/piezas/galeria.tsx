@@ -2,6 +2,7 @@ import { GaleriaDiario, type FotoVista } from "@/app/componentes/galeria-diario"
 import { CompararFotos } from "@/app/componentes/comparar-fotos";
 import { CampoEtiquetas } from "@/app/componentes/campo-etiquetas";
 import { EtiquetasAnotacion } from "@/app/componentes/filtro-diario";
+import { FotoRapida } from "@/app/componentes/foto-rapida";
 import { AHORA_S } from "../datos";
 import { Pieza } from "../pieza";
 
@@ -38,6 +39,7 @@ const FOTOS_EJEMPLO: FotoVista[] = (
   anotacion: "#galeria",
   comparar: "/referencia/componentes#galeria",
   elegida: i > 0,
+  portada: i === 1 ? ("elegida" as const) : null,
 }));
 
 export function CatalogoGaleria() {
@@ -46,15 +48,21 @@ export function CatalogoGaleria() {
       id="galeria"
       origen={
         <>
-          <code>GaleriaDiario</code> y su visor (<code>galeria-diario.tsx</code>), <code>CompararFotos</code> (
-          <code>comparar-fotos.tsx</code>), <code>CampoEtiquetas</code> (<code>campo-etiquetas.tsx</code>) y{" "}
-          <code>EtiquetasAnotacion</code> (<code>filtro-diario.tsx</code>): la pestaña Diario de un cultivo, con los
-          datos de <code>src/lib/diario.ts</code>. Aquí, con imágenes de muestra.
+          <code>GaleriaDiario</code> y su visor (<code>galeria-diario.tsx</code>), con «Portada» en cada foto,{" "}
+          <code>CompararFotos</code> (<code>comparar-fotos.tsx</code>), <code>FotoRapida</code> (
+          <code>foto-rapida.tsx</code>), <code>CampoEtiquetas</code> (<code>campo-etiquetas.tsx</code>) y{" "}
+          <code>EtiquetasAnotacion</code> (<code>filtro-diario.tsx</code>): las pestañas Fotos y Diario de un cultivo,
+          con los datos de <code>src/lib/diario.ts</code> y <code>src/lib/fotos.ts</code>. Aquí, con imágenes de
+          muestra.
         </>
       }
     >
+      <h3>Hacer una foto en un toque</h3>
+      <FotoRapida cultivoId={0} id="ej-foto-rapida" />
+      <h3>Galería por fases, con la portada</h3>
       <GaleriaDiario
         fotos={FOTOS_EJEMPLO}
+        portada={{ cultivoId: 0 }}
         tramos={[
           { fase: "Incubación", desde: 0, hasta: 1 },
           { fase: "Fructificación", desde: 1, hasta: 3 },

@@ -46,7 +46,7 @@ import { anotarCambioConsignas, anotarEvento } from "@/lib/eventos";
 import { cambiarFase } from "@/lib/flujo";
 import { partirDestino } from "@/lib/tablero-fases";
 import { pasarPorHito, seguirTransicion, type CambioDeFase } from "@/lib/transiciones";
-import { anotarConFotos, eliminarFoto, type ArchivoFoto } from "@/lib/fotos";
+import { FotoInvalida, anotarConFotos, elegirPortada, eliminarFoto, type ArchivoFoto } from "@/lib/fotos";
 import { MAX_FOTOS_POR_ANOTACION } from "@/lib/fotos-formato";
 import { EtiquetaInvalida, leerEtiquetas } from "@/lib/diario-filtro";
 import { ProgramacionInvalida, buscarProgramacion, cancelarProgramacion, programar } from "@/lib/programaciones";
@@ -518,6 +518,28 @@ export async function borrarFoto(datos: FormData): Promise<void> {
   await exigirSesion();
   const cultivoId = eliminarFoto(entero(datos, "id"));
   if (cultivoId !== null) revalidar(cultivoId);
+}
+
+/**
+ * Elige la foto de portada de un cultivo (la de su tarjeta, su resumen y su informe), o la
+ * quita con `foto` vacío: vuelve a ser la más reciente. Un formulario con un botón, así que
+ * funciona sin JavaScript; lo que pasa se dice con el aviso temporal.
+ */
+export async function ponerPortada(datos: FormData): Promise<void> {
+  await exigirSesion();
+  const cultivoId = entero(datos, "cultivo");
+  const pedida = texto(datos, "foto").trim();
+  try {
+    elegirPortada(cultivoId, pedida ? entero(datos, "foto") : null);
+  } catch (e) {
+    if (!(e instanceof FotoInvalida)) throw e;
+    await ponerAviso({ texto: e.message, error: true });
+    return;
+  }
+  await ponerAviso({ texto: pedida ? "Foto de portada elegida." : "Sin portada elegida: sale la foto más reciente." });
+  // La portada sale en la tarjeta del panel de inicio, además de en las páginas del cultivo.
+  revalidatePath("/");
+  revalidar(cultivoId, buscarCultivo(cultivoId)?.estacion_id);
 }
 
 /** Manda la anotación (con sus fotos) a la papelera, sin preguntar: el aviso que sale ofrece deshacerlo. */

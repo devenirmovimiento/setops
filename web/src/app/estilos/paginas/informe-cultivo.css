@@ -1,6 +1,23 @@
 /* 5. Páginas · Informe de un cultivo (/cultivos/<id>/informe): en pantalla y, sobre todo,
    impreso o guardado como PDF desde el navegador. */
 
+/* La foto de portada del cultivo, bajo el título. */
+.portada-informe {
+  margin: var(--espacio-4) 0 0;
+  width: min(100%, 28rem);
+}
+
+.portada-informe img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--radio-pequeno);
+}
+
+.portada-informe figcaption {
+  margin-top: var(--espacio-1);
+}
+
 .acciones-informe {
   display: flex;
   flex-wrap: wrap;
@@ -114,6 +131,11 @@
   .informe-cultivo {
     page: informe-cultivo;
     font-size: var(--letra-pequena);
+  }
+
+  .portada-informe {
+    width: min(100%, 10cm);
+    break-inside: avoid;
   }
 
   .informe-cultivo a {

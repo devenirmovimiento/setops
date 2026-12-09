@@ -15,6 +15,14 @@ publica: «Publicar una versión» en [README.md](README.md).
   la tarjeta a otra columna o, sin ratón y sin JavaScript, con su «Pasar a…»; pasa a la fase de
   su receta que cae en esa columna, con la misma confirmación y las mismas consecuencias que el
   cambio de fase de siempre. El flujo de cada receta con sus flechas sigue en «Por receta».
+- (web) **Fotos del cultivo.** Cada cultivo tiene una pestaña «Fotos» (`/cultivos/<id>/fotos`)
+  con la galería por fases a buen tamaño, la comparación de dos fotos (lado a lado o con
+  deslizador) y el pase por días con la fecha, la fase y el clima de la caja de cada foto.
+  «Portada» elige la foto que sale en la tarjeta del cultivo en el panel de inicio, en la
+  cabecera de su resumen y en su informe de cierre (sin elegir, la más reciente). «Hacer una
+  foto» abre la cámara del móvil y guarda la foto en el diario en un toque. Cada foto se sirve
+  también en miniatura y en tamaño medio (`?tam=`), que genera el servidor la primera vez con
+  `sharp`. Funciona sin JavaScript. Migración 46.
 - (web) **Resumen del día y cuentas atrás en el panel.** Arriba del panel, una frase con lo de
   hoy y un enlace por cosa: las tareas, los cambios de fase de la semana, las cajas que
   estuvieron fuera de consigna en las últimas 24 h («caja2 estuvo fría 3 h esta noche») y las

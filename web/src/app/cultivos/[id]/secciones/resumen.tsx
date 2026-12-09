@@ -18,6 +18,8 @@ import { ArbolGenealogia, AvisoContaminacionHermanos } from "../../../componente
 import { dias, porcentaje } from "../../../componentes/lista-cultivos";
 import { EnlacePanel, enlacePanel } from "../../../componentes/panel-derecho";
 import { FocoCultivo, type FaseFoco, type FotoFoco } from "../../../componentes/foco-cultivo";
+import { portadaDeCultivo } from "@/lib/fotos";
+import { srcsetFoto, urlFoto } from "@/lib/fotos-formato";
 import { BloqueTareas } from "../../../componentes/tareas";
 import type { ContextoCultivo, PintoresCultivo } from "./contexto";
 
@@ -86,22 +88,23 @@ function loSiguiente(ctx: ContextoCultivo): ReactNode {
   return linea?.actual ? "Es la última fase de la receta." : null;
 }
 
-/** Su foto más reciente: la primera de la última anotación que lleva alguna. */
-function ultimaFoto(ctx: ContextoCultivo): FotoFoco | null {
-  const { cultivo, anotaciones, fotos, fechaHora } = ctx;
-  // Las anotaciones vienen de la más nueva a la más vieja.
-  for (const a of anotaciones) {
-    const f = fotos.get(a.id)?.[0];
-    if (!f) continue;
-    return {
-      src: `/cultivos/fotos/${f.id}?miniatura=1`,
-      href: `${rutaPaginaCultivo(cultivo.id, "diario")}#anotacion-${a.id}`,
-      cuando: fechaHora.format(new Date(a.ts * 1000)),
-      fechaIso: new Date(a.ts * 1000).toISOString(),
-      texto: a.texto.length > 80 ? `${a.texto.slice(0, 79)}…` : a.texto,
-    };
-  }
-  return null;
+/**
+ * Su foto de portada (src/lib/fotos.ts): la que eligió la persona en Fotos o, si no eligió
+ * ninguna, la más reciente (la primera de la última anotación que lleva alguna).
+ */
+function fotoPortada(ctx: ContextoCultivo): FotoFoco | null {
+  const { cultivo, fechaHora } = ctx;
+  const p = portadaDeCultivo(cultivo.id);
+  if (!p) return null;
+  return {
+    src: urlFoto(p.id, "miniatura"),
+    srcset: srcsetFoto(p.id, p.ancho, p.alto),
+    href: `${rutaPaginaCultivo(cultivo.id, "fotos")}#galeria`,
+    cuando: fechaHora.format(new Date(p.ts * 1000)),
+    fechaIso: new Date(p.ts * 1000).toISOString(),
+    texto: p.texto.length > 80 ? `${p.texto.slice(0, 79)}…` : p.texto,
+    elegida: p.elegida,
+  };
 }
 
 export function SeccionResumen({ ctx }: { ctx: ContextoCultivo }) {
@@ -141,7 +144,7 @@ export function SeccionResumen({ ctx }: { ctx: ContextoCultivo }) {
         }
         fase={faseFoco(ctx)}
         siguiente={loSiguiente(ctx)}
-        foto={ultimaFoto(ctx)}
+        foto={fotoPortada(ctx)}
         anotar={enCurso ? enlacePanel(ctx.ruta, ctx.parametros, "anotar") : null}
       />
       <dl className="datos-cultivo">

@@ -135,14 +135,19 @@ describe("recorridos de las olas 12 a 17 con los datos de demostración", () => 
     expect(hijo).toContain(CULTIVOS_DEMOSTRACION.cerrado);
   });
 
-  it("la galería del diario enseña las fotos sembradas, y cada una se sirve como imagen", async () => {
-    const diario = await html(`/cultivos/${s.cultivos.segundaVuelta}/diario`);
+  it("la pestaña Fotos enseña las fotos sembradas, y cada una se sirve como imagen en cada tamaño", async () => {
+    const diario = await html(`/cultivos/${s.cultivos.segundaVuelta}/fotos`);
     expect(Number(/data-galeria="(\d+)"/.exec(diario)?.[1])).toBe(3);
-    const ruta = /\/cultivos\/fotos\/\d+[^"]*/.exec(diario)?.[0].replaceAll("&amp;", "&");
+    const ruta = /\/cultivos\/fotos\/\d+[^" ]*/.exec(diario)?.[0].replaceAll("&amp;", "&");
     expect(ruta).toBeDefined();
     const foto = await e.pedir(ruta!);
     expect(foto.status).toBe(200);
     expect(foto.headers.get("content-type")).toMatch(/^image\//);
+    for (const tam of ["miniatura", "media"]) {
+      const r = await e.pedir(`${ruta!.split("?")[0]}?tam=${tam}`);
+      expect(r.status, tam).toBe(200);
+      expect(r.headers.get("content-type"), tam).toMatch(/^image\//);
+    }
   });
 
   it("la búsqueda global encuentra, sin mirar acentos, la receta y los cultivos sembrados", async () => {

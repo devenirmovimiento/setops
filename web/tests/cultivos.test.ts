@@ -37,7 +37,7 @@ import { crearCultivoConReceta } from "@/lib/recetas";
 import { programar } from "@/lib/programaciones";
 import { faseDelCultivo } from "@/lib/recetas";
 import { LARGO_NOMBRE_FASE } from "@/lib/nombre-fase";
-import { fotosDeCultivo, guardarFotos, validarFotos } from "@/lib/fotos";
+import { elegirPortada, fotosDeCultivo, guardarFotos, validarFotos } from "@/lib/fotos";
 import {
   SECCIONES_CULTIVO,
   enlaceAnotar,
@@ -332,8 +332,8 @@ describe("secciones y subsecciones de un cultivo", () => {
       "estado",
       "tareas",
       "caja",
-      "galeria",
       "diario",
+      "galeria",
       "programadas",
       "vida",
       "micelio",
@@ -354,11 +354,12 @@ describe("secciones y subsecciones de un cultivo", () => {
   });
 
   it("las subpáginas reparten todas las secciones; Resumen es la del día a día y las demás, la profundidad", () => {
-    expect(PAGINAS_CULTIVO.map((p) => p.id)).toEqual(["resumen", "diario", "fases", "rendimiento", "ajustes"]);
+    expect(PAGINAS_CULTIVO.map((p) => p.id)).toEqual(["resumen", "diario", "fotos", "fases", "rendimiento", "ajustes"]);
     expect(PAGINAS_CULTIVO.flatMap((p) => ids(seccionesCultivo({}, p.id)))).toEqual(ids(SECCIONES_CULTIVO));
     expect(Object.fromEntries(PAGINAS_CULTIVO.map((p) => [p.id, ids(seccionesCultivo({}, p.id))]))).toEqual({
       resumen: ["resumen", "estado", "tareas", "caja"],
-      diario: ["galeria", "diario"],
+      diario: ["diario"],
+      fotos: ["galeria"],
       fases: ["programadas"],
       rendimiento: ["vida", "micelio", "rendimiento", "clima"],
       ajustes: ["traslado", "cerrar", "editar", "borrar"],
@@ -366,6 +367,7 @@ describe("secciones y subsecciones de un cultivo", () => {
     expect(PAGINAS_CULTIVO.map((p) => [p.id, nivelDePaginaCultivo(p.id)])).toEqual([
       ["resumen", "diario"],
       ["diario", "profundo"],
+      ["fotos", "profundo"],
       ["fases", "profundo"],
       ["rendimiento", "profundo"],
       ["ajustes", "profundo"],
@@ -380,6 +382,7 @@ describe("secciones y subsecciones de un cultivo", () => {
     expect(pestanasCultivo(7).map((p) => [p.titulo, p.href])).toEqual([
       ["Resumen", "/cultivos/7"],
       ["Diario", "/cultivos/7/diario"],
+      ["Fotos", "/cultivos/7/fotos"],
       ["Fases", "/cultivos/7/fases"],
       ["Rendimiento y clima", "/cultivos/7/rendimiento"],
       ["Ajustes", "/cultivos/7/ajustes"],
@@ -388,6 +391,7 @@ describe("secciones y subsecciones de un cultivo", () => {
     expect(pestanasCultivo(7, { programadas: false, cerrar: false, traslado: false }).map((p) => p.id)).toEqual([
       "resumen",
       "diario",
+      "fotos",
       "rendimiento",
       "ajustes",
     ]);
@@ -514,7 +518,7 @@ describe("páginas de un cultivo, de /cultivos y de /cultivos/todos", () => {
     expect(comoVa).toContain(`href="/cultivos/${c.id}/rendimiento#micelio"`);
   });
 
-  it("la cabecera del resumen enseña la especie, la fase con su avance, lo siguiente y la última foto", async () => {
+  it("la cabecera del resumen enseña la especie, la fase con su avance, lo siguiente y la foto de portada", async () => {
     const ahora = Math.floor(Date.now() / 1000);
     const { cultivo: c } = crearCultivoConReceta(
       caja1,
@@ -542,9 +546,17 @@ describe("páginas de un cultivo, de /cultivos y de /cultivos/todos", () => {
     // La fase con su anillo de avance (día 4 de 14).
     expect(foco).toMatch(/data-fase="Incubación"[\s\S]*data-progreso-fase="29"[\s\S]*<strong>Incubación<\/strong><span> · día 4 de 14<\/span>/);
     expect(foco).toMatch(/Lo siguiente<\/span>Pasa a <strong>Fructificación<\/strong> el/);
-    // La última foto es la de la anotación más reciente que lleva alguna, y lleva a ella.
-    expect(foco).toContain(`src="/cultivos/fotos/${ultima}?miniatura=1"`);
-    expect(foco).toContain(`href="/cultivos/${c.id}/diario#anotacion-${nueva.id}"`);
+    // Sin portada elegida, la última foto: la de la anotación más reciente que lleva alguna,
+    // y lleva a las fotos del cultivo.
+    expect(foco).toContain(`src="/cultivos/fotos/${ultima}?tam=miniatura"`);
+    expect(foco).toContain(`href="/cultivos/${c.id}/fotos#galeria"`);
+    expect(foco).toContain('data-foco-portada="reciente">Última foto');
+    // Con la vieja elegida como portada, sale esa.
+    const primera = fotosDeCultivo(c.id, db).get(vieja.id)![0].id;
+    elegirPortada(c.id, primera, db);
+    const conPortada = await paginaCultivo(c.id, {}, "resumen");
+    expect(conPortada).toContain(`src="/cultivos/fotos/${primera}?tam=miniatura"`);
+    expect(conPortada).toContain('data-foco-portada="elegida">Portada');
 
     // Sin fotos, el enlace para anotar una.
     const { cultivo: sinFotos } = crearCultivoConReceta(caja2, { nombre: "Sin fotos", inicio: ahora - 86_400 }, "predefinida:girgola", ZONA, ahora, db);
@@ -661,11 +673,12 @@ describe("páginas de un cultivo, de /cultivos y de /cultivos/todos", () => {
     expect(html).not.toContain("Clima del cultivo</h2>");
     expect(html).not.toContain("Cerrar el cultivo");
     expect(html).not.toContain("Editar los datos del cultivo");
-    // Las pestañas: las cinco subsecciones, con Resumen marcada.
+    // Las pestañas: las seis subsecciones, con Resumen marcada.
     const pestanas = [...(/<nav[^>]*data-pestanas[^>]*>([\s\S]*?)<\/nav>/.exec(html)?.[1] ?? "").matchAll(/<li data-pestana="([^"]+)"><a([^>]*)>([^<]+)</g)];
     expect(pestanas.map((m) => [m[3], /href="([^"]+)"/.exec(m[2])?.[1]])).toEqual([
       ["Resumen", `/cultivos/${c.id}`],
       ["Diario", `/cultivos/${c.id}/diario`],
+      ["Fotos", `/cultivos/${c.id}/fotos`],
       ["Fases", `/cultivos/${c.id}/fases`],
       ["Rendimiento y clima", `/cultivos/${c.id}/rendimiento`],
       ["Ajustes", `/cultivos/${c.id}/ajustes`],
@@ -680,7 +693,8 @@ describe("páginas de un cultivo, de /cultivos y de /cultivos/todos", () => {
   it("las demás subsecciones llevan la profundidad: el diario entero, todos los cambios de fase, el rendimiento con el clima y los ajustes", async () => {
     const c = sembrar();
     const diario = await paginaCultivo(c.id, {}, "diario");
-    expect(secciones(diario)).toEqual(["galeria", "diario"]);
+    expect(secciones(diario)).toEqual(["diario"]);
+    expect(secciones(await paginaCultivo(c.id, {}, "fotos"))).toEqual(["galeria"]);
     // Todas las anotaciones, sin recortar.
     expect(anotacionesPintadas(diario)).toBe(16);
     expect(diario).not.toContain("data-diario-recortado");
@@ -744,10 +758,10 @@ describe("páginas de un cultivo, de /cultivos y de /cultivos/todos", () => {
     anotar(c.id, { tipo: "nota", texto: "única", ts: ahora - 20 * 86_400 }, db);
     cerrarCultivo(c.id, ahora - 10 * 86_400, db);
     const html = await paginaCultivo(c.id);
-    expect(secciones(html)).toEqual(["resumen", "estado", "tareas", "galeria", "diario", "vida", "micelio", "clima", "editar", "borrar"]);
+    expect(secciones(html)).toEqual(["resumen", "estado", "tareas", "diario", "galeria", "vida", "micelio", "clima", "editar", "borrar"]);
     expect(html).toContain(`data-linea-de-vida="${c.id}"`);
     const resumen = await paginaCultivo(c.id, {}, "resumen");
-    expect([...resumen.matchAll(/<li data-pestana="([^"]+)"/g)].map((m) => m[1])).toEqual(["resumen", "diario", "rendimiento", "ajustes"]);
+    expect([...resumen.matchAll(/<li data-pestana="([^"]+)"/g)].map((m) => m[1])).toEqual(["resumen", "diario", "fotos", "rendimiento", "ajustes"]);
   });
 
   it("/cultivos sin cultivos en curso: el estado vacío abre el alta en el panel derecho y no enseña los cerrados", async () => {
