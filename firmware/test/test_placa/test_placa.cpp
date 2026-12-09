@@ -298,6 +298,41 @@ void test_salidas_anadidas_funcion_y_pines_libres() {
   TEST_ASSERT_TRUE(json_de(f)["pines"].isNull());
 }
 
+
+void test_el_grupo_nvs_solo_sale_si_lo_hay() {
+  FichaPlaca ficha = ficha_base();
+  JsonDocument d;
+  deserializeJson(d, serializar_placa(ficha));
+  TEST_ASSERT_FALSE(d["nvs"].is<JsonObjectConst>());
+
+  ficha.hay_nvs = true;
+  deserializeJson(d, serializar_placa(ficha));
+  // Sin estadísticas ni error: todo null, nunca falta.
+  TEST_ASSERT_TRUE(d["nvs"]["entradas_usadas"].isNull());
+  TEST_ASSERT_TRUE(d["nvs"]["entradas_libres"].isNull());
+  TEST_ASSERT_TRUE(d["nvs"]["entradas_total"].isNull());
+  TEST_ASSERT_TRUE(d["nvs"]["ultimo_error"].isNull());
+  TEST_ASSERT_TRUE(serializar_placa(ficha).find("\"nvs\":{\"entradas_usadas\":null,"
+                                                 "\"entradas_libres\":null,\"entradas_total\":null,"
+                                                 "\"ultimo_error\":null}") != std::string::npos);
+
+  ficha.nvs.hay_estadisticas = true;
+  ficha.nvs.entradas_usadas = 113;
+  ficha.nvs.entradas_libres = 391;
+  ficha.nvs.entradas_total = 504;
+  ficha.nvs.hay_error = true;
+  ficha.nvs.error_codigo = "ESP_FAIL";
+  ficha.nvs.error_clave = "fuera_serv";
+  ficha.nvs.error_desde_s = ficha.ahora_s - 42;
+  deserializeJson(d, serializar_placa(ficha));
+  TEST_ASSERT_EQUAL(113, d["nvs"]["entradas_usadas"].as<int>());
+  TEST_ASSERT_EQUAL(391, d["nvs"]["entradas_libres"].as<int>());
+  TEST_ASSERT_EQUAL(504, d["nvs"]["entradas_total"].as<int>());
+  TEST_ASSERT_EQUAL_STRING("ESP_FAIL", d["nvs"]["ultimo_error"]["codigo"].as<const char*>());
+  TEST_ASSERT_EQUAL_STRING("fuera_serv", d["nvs"]["ultimo_error"]["clave"].as<const char*>());
+  TEST_ASSERT_EQUAL(42, d["nvs"]["ultimo_error"]["hace_s"].as<int>());
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_cuerpo_exacto_de_una_caja_en_orden);
@@ -313,5 +348,6 @@ int main() {
   RUN_TEST(test_los_pines_reservados_salen_ordenados);
   RUN_TEST(test_la_ficha_no_lleva_nada_que_parezca_una_contrasena);
   RUN_TEST(test_salidas_anadidas_funcion_y_pines_libres);
+  RUN_TEST(test_el_grupo_nvs_solo_sale_si_lo_hay);
   return UNITY_END();
 }

@@ -147,6 +147,27 @@ void placa_a_json(const FichaPlaca& ficha, JsonObject destino) {
     JsonArray entrada = pines["solo_entrada"].to<JsonArray>();
     for (int pin : ficha.solo_entrada) entrada.add(pin);
   }
+
+  if (ficha.hay_nvs) {
+    JsonObject nvs = destino["nvs"].to<JsonObject>();
+    if (ficha.nvs.hay_estadisticas) {
+      nvs["entradas_usadas"] = ficha.nvs.entradas_usadas;
+      nvs["entradas_libres"] = ficha.nvs.entradas_libres;
+      nvs["entradas_total"] = ficha.nvs.entradas_total;
+    } else {
+      nvs["entradas_usadas"] = nullptr;
+      nvs["entradas_libres"] = nullptr;
+      nvs["entradas_total"] = nullptr;
+    }
+    if (ficha.nvs.hay_error) {
+      JsonObject error = nvs["ultimo_error"].to<JsonObject>();
+      error["codigo"] = ficha.nvs.error_codigo;
+      error["clave"] = ficha.nvs.error_clave;
+      error["hace_s"] = ficha.ahora_s - ficha.nvs.error_desde_s;
+    } else {
+      nvs["ultimo_error"] = nullptr;
+    }
+  }
 }
 
 std::string serializar_placa(const FichaPlaca& ficha) {

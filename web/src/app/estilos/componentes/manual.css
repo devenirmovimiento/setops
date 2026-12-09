@@ -1,0 +1,61 @@
+/* 4. Componentes · Control manual de las salidas (`seccion-manual.tsx`, `formulario-manual.tsx`).
+   El botón pulsado del selector (`.conmutador-manual .boton[aria-pressed]`) se pinta en
+   componentes/botones.css, con los demás conmutadores. */
+
+.seccion-manual,
+.formulario-manual {
+  min-width: 0;
+}
+
+/* Una fila por salida: quién es, qué hace ahora y su selector de tres estados. */
+.control-manual {
+  display: grid;
+  gap: 0;
+  margin: 0;
+}
+
+.fila-manual {
+  display: grid;
+  grid-template-columns: minmax(9rem, 1fr) minmax(10rem, 1.4fr) auto;
+  align-items: center;
+  gap: var(--espacio-2) var(--espacio-4);
+  padding: var(--espacio-3) 0;
+  border-bottom: var(--grosor-fino) solid var(--borde-control);
+}
+
+.fila-manual[data-modo="encendido"] .fila-manual-salida {
+  font-weight: var(--peso-medio);
+}
+
+.fila-manual-real {
+  min-width: 0;
+}
+
+.fila-manual-frenada {
+  color: var(--aviso);
+}
+
+.conmutador-manual {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--espacio-2);
+  justify-self: end;
+}
+
+/* Contenido estrecho: el selector baja debajo de la salida, a todo el ancho. */
+@container contenido (width <= 40rem) {
+  .fila-manual {
+    grid-template-columns: 1fr;
+  }
+
+  .conmutador-manual {
+    justify-self: start;
+  }
+}
+
+/* Al imprimir no se cambia nada: basta con lo que hace cada salida. */
+@media print {
+  .conmutador-manual {
+    display: none;
+  }
+}

@@ -17,8 +17,13 @@
   actuador sin mirar los sensores, pero solo unos segundos (5 como mucho lo que calienta
   o moja), uno cada vez, con la contraseña de actualización y contando para su tiempo
   máximo. Se admite también con la caja fuera de servicio (pedido por el usuario: es
-  cuando se comprueba el cableado), no en pausa de mantenimiento. No amplíes esos límites
-  ni añadas otra forma de encender a mano.
+  cuando se comprueba el cableado), no en pausa de mantenimiento. Segunda excepción,
+  decidida por el usuario el 2026-12-09: el modo manual (`PUT /api/manual`) enciende una de
+  las cuatro salidas de siempre **sin tiempo máximo** hasta que la persona la devuelva a
+  `auto`, pero los atomizadores y el calentador siguen sin encender con el SHT45 caído, los
+  atomizadores sin agua, nada en pausa de mantenimiento, con la contraseña de
+  actualización y solo en RAM (un reinicio lo vuelve todo a `auto`). No amplíes esos
+  límites ni añadas otra forma de encender a mano.
 - La web es local y sin cuenta: nada de servicios en la nube. Su única salida a internet es
   la comprobación diaria de versiones en la API pública de GitHub (apagable con
   `SETOPS_BUSCAR_VERSIONES=no`) y la descarga del firmware de una release cuando la persona

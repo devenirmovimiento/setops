@@ -18,6 +18,7 @@ import {
   CAPACIDADES,
   CODIGO_SIN_AGUA,
   CODIGO_SIN_EFECTO,
+  IDS_ACTUADOR,
   ORIGEN_DEPOSITO,
   ORIGEN_HORA,
   ORIGEN_RELLENADO,
@@ -30,6 +31,7 @@ import {
   type EstadoEstacion,
   type FuncionesEstacion,
   type InfoEstacion,
+  type ModosManual,
   type RegistroArranques,
 } from "./api-estacion/tipos";
 import { db as dbCompartida } from "./db";
@@ -38,9 +40,11 @@ import { actualizarIdentidad, avisoIncompatible, clienteDe, listarEstaciones, ma
 import {
   anotarEvento,
   anotarFinPausa,
+  anotarManual,
   anotarPausa,
   anotarServicio,
   ultimoEventoDePausa,
+  ultimoModoManual,
   ultimoEventoDeServicio,
   type NuevoEvento,
 } from "./eventos";
@@ -241,6 +245,8 @@ interface Seguimiento {
   pausa: boolean | null;
   /** Si estaba fuera de servicio en el último sondeo; `null` = aún sin referencia. */
   fueraDeServicio: boolean | null;
+  /** El modo manual de las cuatro de siempre en el último sondeo; `null` = aún sin referencia o sin la capacidad. */
+  manual?: ModosManual | null;
 }
 
 export interface OpcionesRecolector {
@@ -876,6 +882,30 @@ export class Recolector {
 
     this.anotarPausa(estacionId, seg, estado);
     this.anotarServicio(estacionId, seg, estado);
+    this.anotarManual(estacionId, seg, estado);
+  }
+
+  /**
+   * Una salida cambia de modo manual sin pasar por la web: lo normal, que la placa se reinicie
+   * y vuelva todo a `auto`. Lo que se hace desde el panel lo anota su acción; para no
+   * repetirlo, se mira el último evento `manual` de esa salida.
+   */
+  private anotarManual(estacionId: number, seg: Seguimiento, estado: EstadoEstacion): void {
+    const ahora = estado.manual ?? null;
+    const previo = seg.manual ?? null;
+    seg.manual = ahora;
+    if (ahora === null || previo === null || !this.escribe()) return;
+    for (const id of IDS_ACTUADOR) {
+      if (ahora[id] === previo[id]) continue;
+      try {
+        // Sin eventos de esa salida, un cambio a `auto` no dice nada que valga la pena.
+        const ultimo = ultimoModoManual(estacionId, id, this.db());
+        if (ultimo === ahora[id] || (ultimo === null && ahora[id] === "auto")) continue;
+        anotarManual(estacionId, id, ahora[id], "estacion", Math.floor(this.ahora() / 1000), this.db());
+      } catch (e) {
+        console.error(`[setops] No se ha podido anotar el cambio de modo manual: ${(e as Error).message}`);
+      }
+    }
   }
 
   /**

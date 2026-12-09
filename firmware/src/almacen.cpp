@@ -1,6 +1,9 @@
 #include "almacen.h"
 
 #include <Preferences.h>
+#include <esp_err.h>
+#include <esp_timer.h>
+#include <nvs.h>
 
 #include "composicion.h"
 #include "config.h"
@@ -45,9 +48,74 @@ constexpr uint8_t POLARIDAD_DE_FABRICA =
     (SETOPS_VENTILADOR_ACTIVO_BAJO ? setops::SALIDA_VENTILADOR : 0) |
     (SETOPS_CALENTADOR_ACTIVO_BAJO ? setops::SALIDA_CALENTADOR : 0);
 
+// Las escrituras van por la API de la NVS del ESP-IDF, con su propio manejador del mismo
+// espacio, en vez de por Preferences: así se sabe el código del error (Preferences solo
+// devuelve 0) y se puede contar en /api/placa y en los 500 de la API. Las lecturas siguen
+// por Preferences: los dos manejadores ven el mismo almacenamiento.
+nvs_handle_t manejador = 0;
+bool manejador_abierto = false;
+
+// El último fallo al escribir desde el arranque (GET /api/placa, grupo `nvs`).
+bool hay_error = false;
+std::string error_codigo;
+std::string error_clave;
+uint32_t error_desde_s = 0;
+
+// Apunta el fallo, si lo hay. true si `err` es ESP_OK.
+bool anotar(esp_err_t err, const char* clave) {
+  if (err == ESP_OK) return true;
+  hay_error = true;
+  error_codigo = esp_err_to_name(err);
+  error_clave = clave;
+  error_desde_s = static_cast<uint32_t>(esp_timer_get_time() / 1000000LL);
+  return false;
+}
+
+bool confirmar(esp_err_t err, const char* clave) {
+  if (err == ESP_OK) err = nvs_commit(manejador);
+  return anotar(err, clave);
+}
+
+bool escribir_u8(const char* clave, uint8_t valor) {
+  if (!manejador_abierto) return anotar(ESP_ERR_NVS_INVALID_HANDLE, clave);
+  return confirmar(nvs_set_u8(manejador, clave, valor), clave);
+}
+
+bool escribir_u32(const char* clave, uint32_t valor) {
+  if (!manejador_abierto) return anotar(ESP_ERR_NVS_INVALID_HANDLE, clave);
+  return confirmar(nvs_set_u32(manejador, clave, valor), clave);
+}
+
+bool escribir_str(const char* clave, const char* valor) {
+  if (!manejador_abierto) return anotar(ESP_ERR_NVS_INVALID_HANDLE, clave);
+  return confirmar(nvs_set_str(manejador, clave, valor), clave);
+}
+
 }  // namespace
 
-bool iniciar() { return preferencias.begin(ESPACIO, false); }
+bool iniciar() {
+  bool abierta = preferencias.begin(ESPACIO, false);
+  manejador_abierto = nvs_open(ESPACIO, NVS_READWRITE, &manejador) == ESP_OK;
+  return abierta && manejador_abierto;
+}
+
+std::string codigo_ultimo_error() { return hay_error ? error_codigo : std::string(); }
+
+setops::NvsPlaca ficha_nvs() {
+  setops::NvsPlaca ficha;
+  nvs_stats_t estadisticas;
+  if (nvs_get_stats(nullptr, &estadisticas) == ESP_OK) {
+    ficha.hay_estadisticas = true;
+    ficha.entradas_usadas = estadisticas.used_entries;
+    ficha.entradas_libres = estadisticas.free_entries;
+    ficha.entradas_total = estadisticas.total_entries;
+  }
+  ficha.hay_error = hay_error;
+  ficha.error_codigo = error_codigo;
+  ficha.error_clave = error_clave;
+  ficha.error_desde_s = error_desde_s;
+  return ficha;
+}
 
 uint8_t leer_polaridad() {
   bool hay = preferencias.isKey(CLAVE_POLARIDAD);
@@ -56,7 +124,7 @@ uint8_t leer_polaridad() {
   setops::PolaridadArranque arranque =
       setops::polaridad_de_arranque(hay, guardada, POLARIDAD_DE_FABRICA);
   // Si no queda escrita se intenta otra vez en la siguiente lectura.
-  if (arranque.guardar) preferencias.putUChar(CLAVE_POLARIDAD, arranque.activas_bajo);
+  if (arranque.guardar) escribir_u8(CLAVE_POLARIDAD, arranque.activas_bajo);
   return arranque.activas_bajo;
 }
 
@@ -66,7 +134,7 @@ bool guardar_polaridad(uint8_t activas_bajo) {
       preferencias.getUChar(CLAVE_POLARIDAD, 0xFF) == activas_bajo) {
     return true;
   }
-  if (preferencias.putUChar(CLAVE_POLARIDAD, activas_bajo) != 1) return false;
+  if (!escribir_u8(CLAVE_POLARIDAD, activas_bajo)) return false;
   return preferencias.getUChar(CLAVE_POLARIDAD, 0xFF) == activas_bajo;
 }
 
@@ -101,7 +169,7 @@ bool guardar_composicion(const setops::Composicion& composicion) {
       preferencias.getString(CLAVE_COMPOSICION, "") == texto.c_str()) {
     return true;
   }
-  if (preferencias.putString(CLAVE_COMPOSICION, texto.c_str()) != texto.size()) return false;
+  if (!escribir_str(CLAVE_COMPOSICION, texto.c_str())) return false;
   return preferencias.getString(CLAVE_COMPOSICION, "") == texto.c_str();
 }
 
@@ -117,7 +185,7 @@ setops::Funciones leer_funciones() {
 
 bool guardar_funciones(const setops::Funciones& funciones) {
   std::string texto = setops::serializar_funciones(funciones);
-  if (preferencias.putString(CLAVE_FUNCIONES, texto.c_str()) != texto.size()) return false;
+  if (!escribir_str(CLAVE_FUNCIONES, texto.c_str())) return false;
   return preferencias.getString(CLAVE_FUNCIONES, "") == texto.c_str();
 }
 
@@ -132,7 +200,7 @@ bool guardar_rellenado(uint8_t valor) {
     return true;
   }
   if (valor == 0 && !preferencias.isKey(CLAVE_RELLENADO)) return true;
-  if (preferencias.putUChar(CLAVE_RELLENADO, valor) != 1) return false;
+  if (!escribir_u8(CLAVE_RELLENADO, valor)) return false;
   return preferencias.getUChar(CLAVE_RELLENADO, 0xFF) == valor;
 }
 
@@ -148,7 +216,7 @@ setops::Consignas leer_consignas() {
 
 bool guardar_consignas(const setops::Consignas& consignas) {
   std::string texto = setops::serializar_consignas(consignas);
-  if (preferencias.putString(CLAVE_CONSIGNAS, texto.c_str()) != texto.size()) return false;
+  if (!escribir_str(CLAVE_CONSIGNAS, texto.c_str())) return false;
   return preferencias.getString(CLAVE_CONSIGNAS, "") == texto.c_str();
 }
 
@@ -160,7 +228,7 @@ std::string leer_nombre(const std::string& por_defecto) {
 
 bool guardar_nombre(const std::string& nombre) {
   if (!setops::nombre_valido(nombre)) return false;
-  if (preferencias.putString(CLAVE_NOMBRE, nombre.c_str()) != nombre.size()) return false;
+  if (!escribir_str(CLAVE_NOMBRE, nombre.c_str())) return false;
   return preferencias.getString(CLAVE_NOMBRE, "") == nombre.c_str();
 }
 
@@ -173,13 +241,13 @@ bool leer_wifi(String& ssid, String& clave) {
 }
 
 bool guardar_wifi(const String& ssid, const String& clave) {
-  if (preferencias.putString(CLAVE_WIFI_SSID, ssid) != ssid.length()) return false;
+  if (!escribir_str(CLAVE_WIFI_SSID, ssid.c_str())) return false;
   if (clave.length() == 0) {
     // Red abierta: no se guarda una clave vacía, se borra la que hubiera.
     if (preferencias.isKey(CLAVE_WIFI_CLAVE)) preferencias.remove(CLAVE_WIFI_CLAVE);
     return true;
   }
-  return preferencias.putString(CLAVE_WIFI_CLAVE, clave) == clave.length();
+  return escribir_str(CLAVE_WIFI_CLAVE, clave.c_str());
 }
 
 setops::Ajustes leer_ajustes() {
@@ -211,7 +279,7 @@ bool guardar_ajustes(const setops::Ajustes& ajustes) {
   if (!guardar_polaridad(ajustes.salidas_activas_bajo)) return false;
   // Sin la polaridad, que tiene su clave: un firmware anterior sigue entendiendo el texto.
   std::string texto = setops::serializar_ajustes(ajustes, false);
-  if (preferencias.putString(CLAVE_AJUSTES, texto.c_str()) == texto.size() &&
+  if (escribir_str(CLAVE_AJUSTES, texto.c_str()) &&
       preferencias.getString(CLAVE_AJUSTES, "") == texto.c_str()) {
     return true;
   }
@@ -234,7 +302,7 @@ bool leer_fuera_de_servicio() { return preferencias.getBool(CLAVE_FUERA_DE_SERVI
 bool guardar_fuera_de_servicio(bool fuera) {
   // Se escribe siempre el valor (no se borra la clave al volver a servicio): así releerlo
   // distingue «guardado» de «no se pudo escribir».
-  if (preferencias.putBool(CLAVE_FUERA_DE_SERVICIO, fuera) != 1) return false;
+  if (!escribir_u8(CLAVE_FUERA_DE_SERVICIO, fuera ? 1 : 0)) return false;
   return preferencias.getBool(CLAVE_FUERA_DE_SERVICIO, !fuera) == fuera;
 }
 
@@ -246,7 +314,7 @@ std::string leer_clave_ota() {
 
 bool guardar_clave_ota(const std::string& clave) {
   if (!setops::clave_ota_valida(clave)) return false;
-  return preferencias.putString(CLAVE_OTA, clave.c_str()) == clave.size();
+  return escribir_str(CLAVE_OTA, clave.c_str());
 }
 
 bool borrar_clave_ota() {
@@ -259,7 +327,7 @@ bool guardar_api_protegida(bool protegida) {
   if (!protegida) {
     return !preferencias.isKey(CLAVE_API_PROTEGIDA) || preferencias.remove(CLAVE_API_PROTEGIDA);
   }
-  return preferencias.putBool(CLAVE_API_PROTEGIDA, true) == 1;
+  return escribir_u8(CLAVE_API_PROTEGIDA, 1);
 }
 
 setops::RegistroArranques leer_registro() {
@@ -274,7 +342,7 @@ setops::RegistroArranques leer_registro() {
 
 bool guardar_registro(const setops::RegistroArranques& registro) {
   std::string texto = registro.serializar();
-  if (preferencias.putString(CLAVE_REGISTRO, texto.c_str()) != texto.size()) return false;
+  if (!escribir_str(CLAVE_REGISTRO, texto.c_str())) return false;
   return preferencias.getString(CLAVE_REGISTRO, "") == texto.c_str();
 }
 
@@ -285,7 +353,7 @@ bool leer_uptime(uint32_t& uptime_s) {
 }
 
 bool guardar_uptime(uint32_t uptime_s) {
-  return preferencias.putUInt(CLAVE_UPTIME, uptime_s) == sizeof(uint32_t);
+  return escribir_u32(CLAVE_UPTIME, uptime_s);
 }
 
 }  // namespace almacen

@@ -100,6 +100,8 @@ Prueba rápida desde Linux: `avahi-browse -rt _setops._tcp`.
 | `PUT` | `/api/servicio` | Poner la caja fuera de servicio (todo apagado hasta reactivarla) o reactivarla |
 | `PUT` | `/api/nombre` | Cambiar el nombre de la estación (y su `setops-<nombre>.local`) |
 | `POST` | `/api/prueba` | Encender una salida unos segundos para comprobar el cableado (con contraseña) |
+| `GET` | `/api/manual` | Modo de cada salida de siempre: automático, encendida o apagada a mano |
+| `PUT` | `/api/manual` | Encender o apagar a mano una salida, sin tiempo máximo, o devolverla a automático (con contraseña) |
 | `POST` | `/api/ota` | Actualizar el firmware por WiFi (con contraseña) |
 
 ### `GET /api/info`
@@ -175,6 +177,8 @@ para que la web no tenga que deducirlo de `version`:
 | `recirculacion` | Salidas de la función `recirculacion` (desde el 0.21.0), el grupo `recirculacion` de `/api/funciones` y los motivos `recirculacion` y `niebla` |
 | `rellenado` | Una salida de la función `rellenado` (bomba del depósito, desde el 0.21.0), el grupo `rellenado` de `/api/funciones` y de `GET /api/estado`, `POST /api/rellenado/rearmar`, el motivo `rellenando` y los fallos `{"sensor": "rellenado", "codigo": "sin_efecto"}` y `{"sensor": "rellenado", "codigo": "sin_flotador"}` |
 | `correccion_sht45` | Corrección de calibración del SHT45 (desde el 0.20.0): los ajustes `correccion_humedad_pct` y `correccion_temperatura_c` de `/api/ajustes`, que se suman a lo que mide el sensor antes de publicarlo y de regular con ello, y el grupo `sensores.sht45.medido` de `GET /api/estado`, con lo medido sin corregir. Sin ella `GET /api/ajustes` no trae esos campos, `PUT` los rechaza como desconocidos y la estación publica y regula con lo que mide el sensor, tal cual |
+| `manual` | Modo manual de las cuatro salidas de siempre (desde el 0.22.0): `GET` y `PUT /api/manual`, el grupo `manual` de `GET /api/estado`, el motivo `manual` de los actuadores y el error `409 manual` de `POST /api/prueba`. Encender a mano no tiene tiempo máximo: ver «Modo manual» en las salvaguardas |
+| `nvs` | El grupo `nvs` de `GET /api/placa` (entradas usadas y libres de la NVS y el último error al escribir en ella) y, en los `500 error_interno` por no poder guardar, el código del ESP-IDF en `detalles` como `{"campo": "nvs", "motivo": "ESP_ERR_…"}` (desde el 0.22.0) |
 
 Reglas:
 
@@ -410,6 +414,8 @@ fallo:
 | `prueba.activa` | booleano | `true` mientras dura: ese actuador hace lo que diga la prueba, con `motivo: "prueba"` |
 | `prueba.actuador` | string \| null | El id del actuador en prueba; `null` si no hay ninguna |
 | `prueba.restante_s` | entero | Segundos que le quedan, hacia arriba; `0` si no hay prueba |
+| `manual` | objeto | Modo de cada una de las cuatro salidas de siempre (`PUT /api/manual`), el último grupo. Solo con la capacidad `manual`. Ejemplo: `{"atomizador_a": "auto", "atomizador_b": "auto", "ventilador": "encendido", "calentador": "apagado"}` |
+| `manual.<id>` | string | `auto` (decide el lazo), `encendido` o `apagado` (a mano). Es lo pedido: lo que hace de verdad la salida, y por qué, sigue en `actuadores.<id>` (un atomizador en `encendido` con el SHT45 caído va apagado con `fallo_sensor`) |
 
 Identificadores de actuador: `atomizador_a`, `atomizador_b`, `ventilador`, `calentador`,
 siempre; con la capacidad `salidas_extra`, además los de las salidas añadidas
@@ -432,6 +438,7 @@ la bomba de rellenado tienen además los suyos (abajo).
 | `pausa` | apagado | Pausa de mantenimiento en curso (`POST /api/pausa`): todos los actuadores instalados salvo las luces, mientras `pausa.activa`. Manda sobre los demás motivos de apagado; un bloqueo que hubiera se sigue viendo en `bloqueo_restante_s` |
 | `fuera_de_servicio` | apagado | Caja fuera de servicio (`PUT /api/servicio`): todos los actuadores instalados, mientras `fuera_de_servicio` sea `true`. Manda sobre todos los demás motivos salvo `no_instalado` y los tramos encendidos de una prueba de salida, también sobre `pausa` y `fallo_sensor`; un bloqueo que hubiera se sigue viendo en `bloqueo_restante_s` |
 | `prueba` | encendido o apagado | Prueba de salida en curso (`POST /api/prueba`): solo el actuador de `prueba.actuador`. Encendido en los tramos de la prueba y apagado entre repeticiones. `tiempo_maximo`, `sin_efecto`, `sin_agua` y `pausa` mandan sobre él; con la caja fuera de servicio, entre repeticiones el motivo es `fuera_de_servicio` |
+| `manual` | encendido o apagado | La salida está en modo manual (`PUT /api/manual`): encendida o apagada porque lo ha pedido una persona, no el lazo. `no_instalado` y `pausa` mandan sobre él en los dos modos; `sin_agua` (atomizadores) y `fallo_sensor` (atomizadores y calentador, sin el SHT45), cuando la salida está en `encendido`; él manda sobre `fuera_de_servicio`, `tiempo_maximo`, `sin_efecto` y `prueba`. Solo con la capacidad `manual` |
 | `fallo_sensor` | apagado | Falta el sensor del que depende. En el ventilador, apagado entre renovaciones con el SCD40 caído. En la bomba de rellenado, la caja no tiene el flotador activado (`deposito_sensor`) |
 | `horario` | encendido | Luz dentro de su horario (`luz` de `/api/funciones`). Solo con la capacidad `luz` |
 | `fuera_de_horario` | apagado | Luz fuera de su horario. Solo con la capacidad `luz` |
@@ -612,6 +619,22 @@ desactivar desde la API:
   y fuera de servicio; el ciclo cortado se hace entero al terminar. Lleva el tiempo máximo y
   la pausa del ventilador (`tiempos_maximos.ventilador_s` y `pausa_s`), aunque el ciclo o la
   niebla pidan más. Su prueba, 10 s.
+- **Modo manual** (`PUT /api/manual`, desde el 0.22.0, capacidad `manual`): una persona
+  enciende o apaga a mano una de las cuatro salidas de siempre y la salida se queda así
+  hasta que la devuelva a `auto`. **Encendida a mano no tiene tiempo máximo**: es una
+  decisión del usuario del 2026-12-09, que aparta para el modo manual la regla del tiempo
+  máximo de lo que calienta o moja. Lo que sí sigue mandando: los atomizadores y el
+  calentador no encienden sin una lectura válida del SHT45 (`fallo_sensor`) y los
+  atomizadores no encienden sin agua según el flotador (`sin_agua`); la pausa de
+  mantenimiento apaga todo, también lo manual, y al terminar vuelve lo pedido. El modo
+  manual manda sobre `fuera_de_servicio` (es lo que la persona quiere comprobar con la caja
+  sin regular) y sobre los bloqueos por `tiempo_maximo` y `sin_efecto`. Mientras una salida
+  está en manual su tiempo máximo no cuenta y su vigilante de efecto no apunta nada; al
+  volver a `auto` el lazo decide de nuevo desde apagado, con el tiempo encendido a cero y
+  sin bloqueo. Apagar a mano es siempre posible. El ventilador encendido a mano gira a
+  `ventilador_potencia_pct` y no cuenta como renovación de aire. Vive en RAM: un reinicio,
+  un corte de luz o una actualización por WiFi devuelven todas las salidas a `auto`. Pide
+  siempre la contraseña de actualización.
 - **Bomba de rellenado** (capacidad `rellenado`): lo único de la estación que puede inundar,
   y el flotador roto (cable cortado, desconectado o atascado abajo) se lee «sin agua», que
   para ella es el lado peligroso. Por eso:
@@ -834,6 +857,12 @@ Respuesta `200`:
   "pines": {
     "libres_salida": [13, 14, 16, 17, 18, 19, 23],
     "solo_entrada": [34, 35, 36, 39]
+  },
+  "nvs": {
+    "entradas_usadas": 113,
+    "entradas_libres": 391,
+    "entradas_total": 504,
+    "ultimo_error": { "codigo": "ESP_FAIL", "clave": "fuera_serv", "hace_s": 42 }
   }
 }
 ```
@@ -885,6 +914,12 @@ pines son números de GPIO (de 0 a 39).
 | `pines` | objeto | Solo con la capacidad `composicion_pines`. Lo que la web puede ofrecer al mover o añadir una salida |
 | `pines.libres_salida` | lista de enteros | GPIO que valen para una salida (o el pulso, el flotador, la sonda o el I²C) y no usa nada de la composición del arranque, de menor a mayor. Con la de fábrica, `[13, 14, 16, 17, 18, 19, 23]` |
 | `pines.solo_entrada` | lista de enteros | Los GPIO de solo entrada de la placa, `[34, 35, 36, 39]`: no valen para nada de la composición (sin resistencias internas) |
+| `nvs` | objeto | La memoria NVS de la placa, donde guarda consignas, ajustes, composición, nombre, WiFi y el resto de lo que sobrevive a un reinicio. Solo con la capacidad `nvs` (desde el 0.22.0) |
+| `nvs.entradas_usadas`, `nvs.entradas_libres`, `nvs.entradas_total` | entero \| null | Entradas de 32 bytes de toda la partición, de todos los espacios (también los de la WiFi y la calibración de la radio), según `nvs_get_stats` del ESP-IDF. `null` si no se pudo leer. Con pocas libres (menos de unas 30) los cambios pueden empezar a fallar |
+| `nvs.ultimo_error` | objeto \| null | El último fallo al escribir en la NVS desde el arranque; `null` si no ha habido ninguno. Un reinicio lo olvida |
+| `nvs.ultimo_error.codigo` | string | Código del ESP-IDF, como `ESP_ERR_NVS_NOT_ENOUGH_SPACE` (llena) o `ESP_FAIL` / `ESP_ERR_FLASH_OP_FAIL` (la flash no aceptó la escritura: lo típico de una alimentación que no aguanta el pico de la escritura) |
+| `nvs.ultimo_error.clave` | string | La clave que no se pudo escribir, como `fuera_serv` o `consignas` |
+| `nvs.ultimo_error.hace_s` | entero | Segundos desde ese fallo |
 
 Detalles:
 
@@ -1872,6 +1907,7 @@ petición vale pero ahora no se puede:
 | `bloqueado` | El actuador está en pausa de seguridad por `tiempo_maximo` o `sin_efecto` (`bloqueo_restante_s` mayor que 0) |
 | `en_pausa` | La caja está en pausa de mantenimiento: hay alguien con ella abierta |
 | `fuera_de_servicio` | Solo en firmwares anteriores al 0.17.0 (sin la capacidad `prueba_fuera_de_servicio`): la caja está fuera de servicio (`PUT /api/servicio`) y hay que ponerla en servicio antes |
+| `manual` | La salida está en modo manual (`PUT /api/manual`): hay que devolverla a `auto` antes de probarla. Desde el 0.22.0 |
 | `rellenado_bloqueado` | La bomba de rellenado está bloqueada (`rellenado.estado: "bloqueada"`): hay que revisar el depósito y rearmarla (`POST /api/rellenado/rearmar`) antes de probarla |
 | `sin_agua` | Un atomizador (cualquier salida de `humedad`) con el sensor de nivel del depósito sin detectar agua (`sensores.deposito.ok: false`). Para probar su cableado sin agua, desactiva antes `deposito_sensor` en `/api/ajustes` |
 
@@ -1886,6 +1922,54 @@ En todos los casos no se ha encendido nada.
   }
 }
 ```
+
+### `GET /api/manual` y `PUT /api/manual`
+
+Modo manual de las cuatro salidas de siempre (`atomizador_a`, `atomizador_b`, `ventilador`
+y `calentador`): encenderlas o apagarlas a mano, sin límite de tiempo, hasta devolverlas al
+lazo. Solo con la capacidad `manual` (desde el 0.22.0). Las salidas añadidas de la
+composición no tienen modo manual. Qué salvaguardas siguen mandando, en «Modo manual» de
+«Comportamiento ante fallos (salvaguardas)».
+
+`GET /api/manual` responde `200` con el modo de cada una, lo mismo que el grupo `manual` de
+`GET /api/estado`:
+
+```json
+{ "atomizador_a": "auto", "atomizador_b": "auto", "ventilador": "auto", "calentador": "auto" }
+```
+
+`PUT /api/manual` cambia las que lleve el cuerpo y deja las demás como estaban:
+
+```http
+PUT /api/manual HTTP/1.1
+Authorization: Bearer <contraseña de actualización>
+Content-Type: application/json
+
+{ "calentador": "encendido" }
+```
+
+| Campo | Tipo | Notas |
+|---|---|---|
+| `atomizador_a`, `atomizador_b`, `ventilador`, `calentador` | string | Opcionales, al menos uno: `auto`, `encendido` o `apagado` |
+
+Responde `200` con el modo de las cuatro, como `GET`. El cambio se aplica en la siguiente
+vuelta del lazo (milisegundos). No se guarda en NVS: un reinicio las devuelve todas a
+`auto`, y la caja arranca como estuviera (en servicio o fuera de servicio).
+
+**Pide siempre la contraseña de actualización** como `Authorization: Bearer
+<contraseña>`, la misma de `POST /api/ota`, anuncie la estación `auth: "token"` o
+`"ninguna"`, y también para volver a `auto` o apagar. Se comprueba antes de mirar el
+cuerpo. Errores, en este orden: `405` con cualquier otro método (`Allow: GET, PUT`), `503
+ocupado` mientras arranca, `403 manual_desactivado` sin contraseña de actualización en la
+estación, `401 no_autorizado` (con `WWW-Authenticate: Bearer`) si falta o no vale, `400`,
+`413` y `415` como en las demás escrituras, `422 manual_invalido` si el cuerpo va vacío,
+trae otro campo o un valor que no es uno de los tres (`detalles` dice cuál), y `409
+no_instalado` al pedir `encendido` para el calentador en una caja sin él
+(`calentador_instalado: false`). En todos los casos no se ha cambiado nada.
+
+Con una salida en manual, `POST /api/prueba` de esa salida responde `409 manual`: primero
+hay que devolverla a `auto`. Se comprueba después de `sin_agua` y `rellenado_bloqueado` y
+antes de los demás `409` de la prueba.
 
 ### `POST /api/ota`
 
@@ -1996,8 +2080,10 @@ puede cambiar; `detalles` es una lista (puede ir vacía) de `{ "campo", "motivo"
 | 403 | `prueba_desactivada` | `POST /api/prueba` en una estación sin contraseña de actualización |
 | 403 | `polaridad_protegida` | `PUT /api/ajustes` que cambia `salidas_activas_bajo` en una estación sin contraseña de actualización |
 | 403 | `composicion_protegida` | `PUT /api/composicion` que cambia algo en una estación sin contraseña de actualización |
+| 403 | `manual_desactivado` | `PUT /api/manual` en una estación sin contraseña de actualización |
 | 409 | `no_preparado` | `POST /api/calibracion/co2` con el SCD40 sin 3 minutos midiendo sin fallos |
-| 409 | `prueba_en_curso`, `espera`, `no_instalado`, `bloqueado`, `en_pausa`, `sin_agua`, `rellenado_bloqueado` | `POST /api/prueba` que ahora no se puede hacer (ver su apartado) |
+| 409 | `prueba_en_curso`, `espera`, `no_instalado`, `bloqueado`, `en_pausa`, `sin_agua`, `rellenado_bloqueado`, `manual` | `POST /api/prueba` que ahora no se puede hacer (ver su apartado) |
+| 409 | `no_instalado` | `PUT /api/manual` que enciende el calentador en una caja sin él |
 | 409 | `sin_rellenado` | `POST /api/rellenado/rearmar` sin bomba de rellenado montada |
 | 409 | `fuera_de_servicio` | `POST /api/pausa` con la caja fuera de servicio (y `POST /api/prueba` en un firmware anterior al 0.17.0) |
 | 415 | `tipo_no_soportado` | `PUT` o `POST` sin `Content-Type: application/json` |
@@ -2012,9 +2098,10 @@ puede cambiar; `detalles` es una lista (puede ir vacía) de `{ "campo", "motivo"
 | 422 | `servicio_invalido` | Lo mismo en `PUT /api/servicio` |
 | 422 | `nombre_invalido` | Lo mismo en `PUT /api/nombre` |
 | 422 | `prueba_invalida` | Lo mismo en `POST /api/prueba` |
+| 422 | `manual_invalido` | Lo mismo en `PUT /api/manual` |
 | 422 | `historial_invalido` | `GET /api/historial` con `desde_s` o `limite` que no son enteros válidos |
 | 500 | `calibracion_rechazada` | El SCD40 no aceptó la recalibración |
-| 500 | `error_interno` | Fallo al guardar en NVS u otro error del firmware. Las consignas (o los ajustes, el servicio, el nombre, los parámetros de las funciones o el bloqueo de la bomba) anteriores siguen en uso |
+| 500 | `error_interno` | Fallo al guardar en NVS u otro error del firmware. Las consignas (o los ajustes, el servicio, el nombre, los parámetros de las funciones o el bloqueo de la bomba) anteriores siguen en uso. Con la capacidad `nvs`, si fue la NVS, `detalles` lleva `{"campo": "nvs", "motivo": "<código del ESP-IDF>"}` (p. ej. `ESP_ERR_NVS_NOT_ENOUGH_SPACE` si está llena, `ESP_FAIL` o `ESP_ERR_FLASH_OP_FAIL` si la flash no acepta la escritura, lo típico de una alimentación floja) |
 | 503 | `ocupado` | La estación está arrancando o atendiendo otra petición; reintentar en unos segundos |
 
 `POST /api/ota` añade los suyos (`cabecera_invalida`, `ota_desactivado`,

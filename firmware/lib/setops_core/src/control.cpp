@@ -24,18 +24,46 @@ EstadoActuador foto(const GuardaTiempo& guarda, uint32_t ahora_s, const char* mo
   return estado;
 }
 
-// Quién manda en un actuador durante un ciclo: el lazo o una prueba de salida.
-enum class Mando { Lazo, PruebaEncendida, PruebaApagada };
+// Quién manda en un actuador durante un ciclo: el lazo, una prueba de salida o la persona
+// (modo manual).
+enum class Mando { Lazo, PruebaEncendida, PruebaApagada, ManualEncendido, ManualApagado };
+
+bool es_manual(Mando mando) {
+  return mando == Mando::ManualEncendido || mando == Mando::ManualApagado;
+}
 
 Mando mando_de(const EntradasControl& entradas, Actuador actuador) {
-  // La pausa de mantenimiento gana a la prueba: hay alguien con la caja abierta. Fuera de
+  // La pausa de mantenimiento gana a todo: hay alguien con la caja abierta. Fuera de
   // servicio no: la caja está montada pero sin usar, que es justo cuando se comprueba el
-  // cableado. La prueba enciende solo su salida, con sus mismos límites; el lazo sigue sin
-  // regular nada y las demás siguen apagadas.
-  if (entradas.en_pausa || entradas.prueba != actuador) {
-    return Mando::Lazo;
+  // cableado. El modo manual gana a la prueba (la API no deja probar una salida en manual).
+  // La prueba enciende solo su salida, con sus mismos límites; el lazo sigue sin regular
+  // nada y las demás siguen apagadas.
+  if (entradas.en_pausa) return Mando::Lazo;
+  switch (entradas.manual.de(indice_de(actuador))) {
+    case ModoManual::Encendido: return Mando::ManualEncendido;
+    case ModoManual::Apagado: return Mando::ManualApagado;
+    case ModoManual::Auto: break;
   }
+  if (entradas.prueba != actuador) return Mando::Lazo;
   return entradas.prueba_encendida ? Mando::PruebaEncendida : Mando::PruebaApagada;
+}
+
+// Una salida en modo manual que depende de un sensor (atomizadores y calentador): encendida
+// si lo pide la persona, el sensor da lecturas y hay agua; sin tiempo máximo y sin apuntar
+// nada en el vigilante de efecto.
+EstadoActuador decidir_manual(GuardaTiempo& guarda, const VigilanteEfecto& efecto, Mando mando,
+                              bool sensor_ok, bool sin_agua, uint32_t ahora_s) {
+  const bool pide = mando == Mando::ManualEncendido;
+  const bool encendido = pide && sensor_ok && !sin_agua;
+  guarda.manual(encendido, ahora_s);
+  const char* motivo = encendido ? motivo::MANUAL
+                       : !pide   ? motivo::MANUAL
+                       : sin_agua ? motivo::SIN_AGUA
+                                  : motivo::FALLO_SENSOR;
+  EstadoActuador estado = foto(guarda, ahora_s, motivo);
+  estado.sin_efecto = efecto.sin_efecto();
+  estado.sin_efecto_desde_s = efecto.sin_efecto_desde_s();
+  return estado;
 }
 
 // Atomizadores y calentador: actúan por histéresis sobre un sensor y se apagan si
@@ -60,6 +88,7 @@ EstadoActuador decidir_por_sensor(GuardaTiempo& guarda, VigilanteEfecto& efecto,
                                   uint32_t ahora_s, uint32_t maximo_s, uint32_t pausa_s) {
   const bool en_pausa = motivo_parada != nullptr;
   bool permitido = efecto.permite(ahora_s);
+  if (es_manual(mando)) return decidir_manual(guarda, efecto, mando, sensor_ok, sin_agua, ahora_s);
   bool estaba_bloqueado = guarda.bloqueado();
   bool en_prueba = mando != Mando::Lazo;
   bool pedido = !sin_agua && (en_prueba ? mando == Mando::PruebaEncendida
@@ -113,6 +142,13 @@ bool GuardaTiempo::actualizar(bool pedido, uint32_t ahora_s, uint32_t maximo_s,
     bloqueado_ = false;
     acumulado_s_ = 0;
   }
+  if (manual_) {
+    // Vuelve del modo manual: desde apagado, con el tiempo a cero y sin bloqueo.
+    manual_ = false;
+    encendido_ = false;
+    acumulado_s_ = 0;
+    apagado_desde_s_ = ahora_s;
+  }
   if (!pedido) {
     apagar(ahora_s);
     return false;
@@ -129,6 +165,19 @@ bool GuardaTiempo::actualizar(bool pedido, uint32_t ahora_s, uint32_t maximo_s,
     return false;
   }
   return true;
+}
+
+void GuardaTiempo::manual(bool encendido, uint32_t ahora_s) {
+  manual_ = true;
+  bloqueado_ = false;
+  acumulado_s_ = 0;
+  if (encendido && !encendido_) {
+    encendido_ = true;
+    tramo_desde_s_ = ahora_s;
+  } else if (!encendido && encendido_) {
+    encendido_ = false;
+    apagado_desde_s_ = ahora_s;
+  }
 }
 
 void GuardaTiempo::apagar(uint32_t ahora_s) {
@@ -401,6 +450,11 @@ const SalidasControl& LazoControl::actualizar(const EntradasControl& entradas,
   bool renovando = false;
   auto ventilar = [&](GuardaTiempo& guarda, Actuador actuador) {
     const Mando mando = mando_de(entradas, actuador);
+    if (es_manual(mando)) {
+      // A mano no cuenta como renovación: la que toque se hará al volver a `auto`.
+      guarda.manual(mando == Mando::ManualEncendido, ahora);
+      return foto(guarda, ahora, motivo::MANUAL);
+    }
     const bool en_prueba = mando != Mando::Lazo;
     bool pedido = en_prueba ? mando == Mando::PruebaEncendida : pedido_lazo;
     bool ventilando = guarda.actualizar(pedido, ahora, max_ventilador, pausa);

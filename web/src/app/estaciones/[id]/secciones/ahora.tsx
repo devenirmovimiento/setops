@@ -21,6 +21,8 @@ import { Seccion, EstadoVacio } from "../../../componentes/compartidos";
 import { AvisosMantenimiento } from "../../../componentes/seccion-mantenimiento";
 import { SeccionPausa } from "../../../componentes/seccion-pausa";
 import { SeccionServicio } from "../../../componentes/seccion-servicio";
+import { SeccionManual } from "../../../componentes/seccion-manual";
+import { resumenManual, salidasEnManual } from "@/lib/api-estacion/manual";
 import { Tarjeta } from "../../../componentes/tarjeta";
 import { EsquemaCaja } from "../../../componentes/esquema-caja";
 import { ListaSalidas, MedidaSustrato, MedidasPrincipales, TarjetaEstado } from "../../../componentes/tarjeta-estado";
@@ -77,6 +79,16 @@ export function AccionesCaja({ ctx, esquema }: { ctx: ContextoPanel; esquema: Da
       enlace: bloqueada
         ? { href: enlaceCon(rutaSeccion(estacion.id, "funciones"), {}, "funciones"), texto: "Rearmar la bomba" }
         : { href: enlaceCon(rutaSeccion(estacion.id, "mantenimiento"), {}, "mantenimiento"), texto: "Apuntar que lo has rellenado" },
+    });
+  }
+  // Lo que está a mano no vuelve solo a automático: que se vea junto al dibujo de la caja.
+  if (tieneCapacidad(estacion, CAPACIDADES.manual)) {
+    const aMano = salidasEnManual(estado);
+    filas.push({
+      clave: "manual",
+      titulo: "Control manual",
+      estado: aMano.length === 0 ? "Todo en automático." : `${resumenManual(aMano)}.`,
+      enlace: { href: "#manual", texto: aMano.length === 0 ? "Encender o apagar a mano" : "Volver a automático" },
     });
   }
   const luces = esquema.piezas.filter((p) => p.clase === "luz");
@@ -222,7 +234,7 @@ export function SeccionAnotar({ ctx }: { ctx: ContextoPanel }) {
   );
 }
 
-export const PINTORES_AHORA: Pintores<"ahora" | "diagnostico" | "pausa" | "servicio" | "anotar"> = {
+export const PINTORES_AHORA: Pintores<"ahora" | "diagnostico" | "pausa" | "servicio" | "manual" | "anotar"> = {
   ahora: (ctx) => <SeccionAhora ctx={ctx} />,
   diagnostico: (ctx) => <SeccionDiagnostico ctx={ctx} />,
   pausa: (ctx) => (
@@ -230,6 +242,9 @@ export const PINTORES_AHORA: Pintores<"ahora" | "diagnostico" | "pausa" | "servi
   ),
   servicio: (ctx) => (
     <SeccionServicio estacion={ctx.estacion} fuera={ctx.vivo.estado?.fuera_de_servicio} conexion={ctx.conexion} vista={ctx.vista} />
+  ),
+  manual: (ctx) => (
+    <SeccionManual estacion={ctx.estacion} estado={ctx.vivo.estado ?? null} conexion={ctx.conexion} vista={ctx.vista} />
   ),
   anotar: (ctx) => <SeccionAnotar ctx={ctx} />,
 };

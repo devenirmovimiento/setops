@@ -1,6 +1,6 @@
 // npm run simulador -- [--estaciones 2] [--nombre caja1] [--puerto 8081]
 //                      [--sin-calentador] [--fallo sht45|scd40] [--bus CODIGO] [--sin-agua] [--sin-rafagas] [--sin-nombre] [--sin-placa] [--sin-correccion]
-//                      [--sin-composicion] [--sin-salidas-extra] [--sin-hora] [--salida-extra ID:FUNCION:PIN]
+//                      [--sin-composicion] [--sin-salidas-extra] [--sin-hora] [--sin-manual] [--salida-extra ID:FUNCION:PIN]
 //                      [--flotador-roto]
 //                      [--sensor-deposito] [--sin-deposito] [--sonda-sustrato] [--sin-ventilador-pwm]
 //                      [--reles] [--sin-polaridad]
@@ -90,6 +90,10 @@ Uso: npm run simulador -- [opciones]
                       «hora», «luz», «recirculacion» ni «rellenado» (sin /api/hora,
                       /api/funciones ni rearme de la bomba). Sin esta opción, la web le pone
                       la hora tras cada sondeo y la luz sigue su horario.
+  --sin-manual        Imita un firmware anterior al 0.22.0: sin las capacidades «manual» ni
+                      «nvs» (sin /api/manual ni el grupo «nvs» de la ficha de la placa). Sin
+                      esta opción, las cuatro salidas de siempre se encienden y apagan a mano
+                      desde la página de la estación.
   --salida-extra ID:FUNCION:PIN
                       La primera estación arranca con esa salida añadida (si no tiene otra
                       composición guardada), p. ej. «atomizador_c:humedad:13», «luz_1:luz:13»
@@ -172,6 +176,7 @@ const { values } = parseArgs({
     "sin-composicion": { type: "boolean", default: false },
     "sin-salidas-extra": { type: "boolean", default: false },
     "sin-hora": { type: "boolean", default: false },
+    "sin-manual": { type: "boolean", default: false },
     "flotador-roto": { type: "boolean", default: false },
     "salida-extra": { type: "string", multiple: true, default: [] },
     "sesgo-sht45": { type: "string" },
@@ -306,6 +311,7 @@ for (const [i, nombre] of nombres.entries()) {
     sinComposicion: values["sin-composicion"],
     sinSalidasExtra: values["sin-salidas-extra"],
     sinHora: values["sin-hora"],
+    sinManual: values["sin-manual"],
     flotadorRoto: values["flotador-roto"],
     ...(i === 0 ? { salidasExtra } : {}),
     ...(i === 0 && sesgoSht45 ? { sesgoSht45 } : {}),

@@ -14,12 +14,21 @@
 #include "composicion.h"
 #include "consignas.h"
 #include "funciones.h"
+#include "placa.h"
 
 namespace almacen {
 
 // Abre la NVS. false si no se pudo: todo se lee entonces con sus valores de fábrica. No
 // escribe por el puerto serie: se llama antes de abrirlo, para leer la polaridad.
 bool iniciar();
+
+// El código del ESP-IDF del último fallo al escribir en la NVS desde el arranque
+// (`ESP_FAIL`, `ESP_ERR_NVS_NOT_ENOUGH_SPACE`...), o vacío si no ha habido ninguno. Va en
+// `detalles` de los 500 de la API.
+std::string codigo_ultimo_error();
+// El grupo `nvs` de GET /api/placa: entradas usadas y libres de toda la partición y el
+// último fallo al escribir.
+setops::NvsPlaca ficha_nvs();
 
 // Polaridad de las salidas (máscara de SALIDA_*, polaridad.h), en su propia clave: ni un
 // firmware anterior ni unos ajustes guardados que no valgan la tocan. La primera vez que

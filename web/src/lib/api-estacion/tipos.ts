@@ -116,6 +116,16 @@ export const CAPACIDADES = {
    * `POST /api/rellenado/rearmar`.
    */
   rellenado: "rellenado",
+  /**
+   * Modo manual de las cuatro salidas de siempre: `GET` y `PUT /api/manual`, el grupo `manual`
+   * de `/api/estado`, el motivo `manual` y el `409 manual` de `POST /api/prueba` (firmware 0.22.0).
+   */
+  manual: "manual",
+  /**
+   * El grupo `nvs` de `GET /api/placa` y el detalle `{campo: "nvs", motivo: "ESP_ERR_…"}` de los
+   * `500 error_interno` por no poder guardar (firmware 0.22.0).
+   */
+  nvs: "nvs",
 } as const;
 
 /** Rango de `referencia_ppm` en `POST /api/calibracion/co2`. */
@@ -168,6 +178,7 @@ export type MotivoActuador =
   | "recirculacion"
   | "niebla"
   | "rellenando"
+  | "manual"
   | (string & {});
 
 /** Motivos de la luz (capacidad `luz`): dentro y fuera de su horario, y sin hora de pared. */
@@ -194,6 +205,9 @@ export const MOTIVO_PRUEBA = "prueba";
 
 /** Motivo de un actuador apagado porque la caja está fuera de servicio (`PUT /api/servicio`). */
 export const MOTIVO_FUERA_DE_SERVICIO = "fuera_de_servicio";
+
+/** Motivo de una salida encendida o apagada a mano (`PUT /api/manual`, capacidad `manual`). */
+export const MOTIVO_MANUAL = "manual";
 
 /**
  * La salida de un actuador en la placa (capacidad `prueba`): para comparar con el LED del
@@ -599,7 +613,23 @@ export interface EstadoEstacion {
   hora?: HoraPlaca;
   /** La bomba de rellenado. Solo con la capacidad `rellenado` y una bomba montada. */
   rellenado?: EstadoRellenado;
+  /** Lo pedido a mano para cada una de las cuatro de siempre. Solo con la capacidad `manual`. */
+  manual?: ModosManual;
 }
+
+/**
+ * Modo de una de las cuatro salidas de siempre (`PUT /api/manual`): `auto` decide el lazo;
+ * `encendido` y `apagado` son a mano, sin tiempo máximo, hasta volver a `auto`. Vive en la RAM
+ * de la placa: un reinicio lo devuelve todo a `auto`.
+ */
+export const MODOS_MANUAL = ["auto", "encendido", "apagado"] as const;
+export type ModoManual = (typeof MODOS_MANUAL)[number];
+
+/** `GET /api/manual`, su `PUT` y el grupo `manual` de `/api/estado`: el modo de cada una de las cuatro. */
+export type ModosManual = Record<IdActuador, ModoManual>;
+
+/** Cuerpo de `PUT /api/manual`: solo las que cambian (al menos una). */
+export type CambioManual = Partial<ModosManual>;
 
 /** `true` si la estación dice que está fuera de servicio. Sin estado o sin el campo, no. */
 export function fueraDeServicio(estado: Pick<EstadoEstacion, "fuera_de_servicio"> | null | undefined): boolean {
@@ -864,6 +894,28 @@ export interface FichaPlaca {
   pines_reservados: PinReservado[];
   /** Solo con la capacidad `composicion_pines`. */
   pines?: PinesPlaca;
+  /** La memoria NVS de la placa. Solo con la capacidad `nvs`. */
+  nvs?: NvsPlaca;
+}
+
+/**
+ * El grupo `nvs` de `GET /api/placa` (capacidad `nvs`): las entradas de 32 bytes de la
+ * partición (`null` si la placa no las pudo leer) y el último fallo al escribir desde el arranque.
+ */
+export interface NvsPlaca {
+  entradas_usadas: number | null;
+  entradas_libres: number | null;
+  entradas_total: number | null;
+  ultimo_error: ErrorNvs | null;
+}
+
+export interface ErrorNvs {
+  /** Código del ESP-IDF: `ESP_ERR_NVS_NOT_ENOUGH_SPACE`, `ESP_FAIL`, `ESP_ERR_FLASH_OP_FAIL`… */
+  codigo: string;
+  /** La clave que no se pudo escribir (`fuera_serv`, `consignas`…). */
+  clave: string;
+  /** Segundos desde el fallo. */
+  hace_s: number;
 }
 
 /** GPIO más alto del ESP32: un pin de `GET /api/placa` va de 0 a este. */

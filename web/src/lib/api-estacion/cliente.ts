@@ -5,6 +5,8 @@ import { normalizarMac, urlBase } from "./direccion";
 import { leerSalidasActivasBajo } from "./ajustes";
 import { esConmutador, idSalidaValido } from "./composicion";
 import { CAMPOS_HISTORIAL } from "./historial";
+import { esModoManual } from "./manual";
+import { mensajeConNvs } from "./nvs";
 import {
   CAPACIDAD_REGISTRO,
   IDS_ACTUADOR,
@@ -38,7 +40,10 @@ import {
   type IdActuador,
   type MuestraHistorial,
   type LecturaSustrato,
+  type CambioManual,
+  type ModosManual,
   type NivelDeposito,
+  type NvsPlaca,
   type Pausa,
   type Prueba,
   type RegistroArranques,
@@ -244,6 +249,41 @@ function leerHora(h: Record<string, unknown>, ruta: string): HoraPlaca {
   return hora;
 }
 
+/** Las cuatro de siempre con su modo; lo que no es una de ellas se ignora. */
+function leerManual(m: Record<string, unknown>, ruta: string): ModosManual {
+  const modos = {} as ModosManual;
+  for (const id of IDS_ACTUADOR) {
+    const v = campo(m, id, ruta);
+    if (!esModoManual(v)) throw new CampoInvalido(`${ruta}${id} no es auto, encendido ni apagado`);
+    modos[id] = v;
+  }
+  return modos;
+}
+
+function leerNvs(n: Record<string, unknown>, ruta: string): NvsPlaca {
+  const entradas = (nombre: string): number | null => {
+    const v = campo(n, nombre, ruta);
+    return v === null ? null : enteroNoNegativo(v, `${ruta}${nombre}`);
+  };
+  const error = campo(n, "ultimo_error", ruta);
+  let ultimo_error: NvsPlaca["ultimo_error"] = null;
+  if (error !== null) {
+    if (!esObjeto(error)) throw new CampoInvalido(`${ruta}ultimo_error no es un objeto ni null`);
+    const r = `${ruta}ultimo_error.`;
+    ultimo_error = {
+      codigo: texto(error, "codigo", r),
+      clave: texto(error, "clave", r),
+      hace_s: enteroNoNegativo(campo(error, "hace_s", r), `${r}hace_s`),
+    };
+  }
+  return {
+    entradas_usadas: entradas("entradas_usadas"),
+    entradas_libres: entradas("entradas_libres"),
+    entradas_total: entradas("entradas_total"),
+    ultimo_error,
+  };
+}
+
 function leerRellenado(r: Record<string, unknown>, ruta: string): EstadoRellenado {
   const causa = campo(r, "causa", ruta);
   if (causa !== null && typeof causa !== "string") throw new CampoInvalido(`${ruta}causa no es un texto ni null`);
@@ -349,6 +389,8 @@ export function comprobarEstado(v: unknown): EstadoEstacion {
     // los que tienen una bomba montada. Se leen por estar, no por la capacidad.
     const hora = "hora" in v && v.hora !== null ? leerHora(objeto(v, "hora"), "hora.") : undefined;
     const rellenado = "rellenado" in v && v.rellenado !== null ? leerRellenado(objeto(v, "rellenado"), "rellenado.") : undefined;
+    // Opcional: solo lo mandan los firmwares con la capacidad `manual`.
+    const manual = "manual" in v && v.manual !== null ? leerManual(objeto(v, "manual"), "manual.") : undefined;
 
     return {
       nombre: texto(v, "nombre"),
@@ -397,7 +439,16 @@ export function comprobarEstado(v: unknown): EstadoEstacion {
       ...("fuera_de_servicio" in v ? { fuera_de_servicio: booleano(v, "fuera_de_servicio") } : {}),
       ...(hora ? { hora } : {}),
       ...(rellenado ? { rellenado } : {}),
+      ...(manual ? { manual } : {}),
     };
+  });
+}
+
+/** Valida la respuesta de `GET` y `PUT /api/manual`: el modo de las cuatro de siempre. */
+export function comprobarManual(v: unknown): ModosManual {
+  return validar("/api/manual", () => {
+    if (!esObjeto(v)) throw new CampoInvalido("no es un objeto");
+    return leerManual(v, "");
   });
 }
 
@@ -899,6 +950,8 @@ export function comprobarPlaca(v: unknown): FichaPlaca {
             },
           }
         : {}),
+      // Opcional: solo con la capacidad `nvs`.
+      ...("nvs" in v && v.nvs !== null ? { nvs: leerNvs(objeto(v, "nvs"), "nvs.") } : {}),
     };
   });
 }
@@ -923,7 +976,7 @@ export class ClienteEstacion {
 
   /**
    * `clave`: la contraseña de actualización, para lo que la pide siempre
-   * (`POST /api/prueba`, cambiar la polaridad de las salidas y su composición). Va en lugar del token guardado y no se guarda en ningún sitio.
+   * (`POST /api/prueba`, `PUT /api/manual`, cambiar la polaridad de las salidas y su composición). Va en lugar del token guardado y no se guarda en ningún sitio.
    */
   private async peticion(
     metodo: "GET" | "PUT" | "POST" | "DELETE",
@@ -981,12 +1034,10 @@ export class ClienteEstacion {
         );
       }
       if (esCuerpoError(datos)) {
-        throw new ErrorEstacion(
-          datos.error.codigo,
-          datos.error.mensaje,
-          respuesta.status,
-          Array.isArray(datos.error.detalles) ? datos.error.detalles : [],
-        );
+        const detalles = Array.isArray(datos.error.detalles) ? datos.error.detalles : [];
+        // Con la capacidad `nvs`, un guardado que falla dice qué le pasó a la memoria de la
+        // placa (`{campo: "nvs", motivo: "ESP_FAIL"}`): vale para todas las escrituras.
+        throw new ErrorEstacion(datos.error.codigo, mensajeConNvs(datos.error.mensaje, detalles), respuesta.status, detalles);
       }
       throw new ErrorEstacion("respuesta_invalida", `HTTP ${respuesta.status} sin cuerpo de error`, respuesta.status);
     }
@@ -1217,5 +1268,25 @@ export class ClienteEstacion {
       throw new ErrorEstacion("api_incompatible", `No se le envían cambios: ${motivoIncompatible(this.versionApi!)}`);
     }
     return comprobarPrueba(await this.peticion("POST", "/api/prueba", prueba, clave));
+  }
+
+  /** `GET /api/manual` (capacidad `manual`): el modo de cada una de las cuatro salidas de siempre. */
+  async manual(): Promise<ModosManual> {
+    return comprobarManual(await this.peticion("GET", "/api/manual"));
+  }
+
+  /**
+   * `PUT /api/manual` (capacidad `manual`): pone en `auto`, `encendido` o `apagado` las salidas
+   * que se nombran y deja las demás. Pide siempre la contraseña de actualización (`clave`), también
+   * para volver a `auto`; falla con `manual_desactivado` (403) si la estación no tiene ninguna,
+   * con `manual_invalido` (422) si el cuerpo no vale y con `no_instalado` (409) al encender un
+   * calentador que la caja no lleva. Encendido a mano no tiene tiempo máximo y vive en RAM: un
+   * reinicio lo devuelve todo a `auto`. Devuelve el modo de las cuatro.
+   */
+  async cambiarManual(cambio: CambioManual, clave: string): Promise<ModosManual> {
+    if (!apiCompatible(this.versionApi)) {
+      throw new ErrorEstacion("api_incompatible", `No se le envían cambios: ${motivoIncompatible(this.versionApi!)}`);
+    }
+    return comprobarManual(await this.peticion("PUT", "/api/manual", cambio, clave));
   }
 }

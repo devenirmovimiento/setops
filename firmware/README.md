@@ -250,8 +250,9 @@ la caja no cambia.
 
 - Hace falta una contraseña de actualización: sin ella el portal no deja marcar la
   casilla, y al quitarla se apaga la protección.
-- `POST /api/prueba` (probar una salida) no depende de esta casilla: pide la contraseña
-  siempre, y sin contraseña de actualización no funciona.
+- `POST /api/prueba` (probar una salida) y `PUT /api/manual` (encender o apagar a mano) no
+  dependen de esta casilla: piden la contraseña siempre, y sin contraseña de actualización
+  no funcionan.
 - La estación anuncia `auth: "token"` en `/api/info` y en mDNS; la web pide entonces el
   token en el panel de esa estación y lo guarda para mandarlo con cada cambio.
 - La contraseña no sale en ninguna respuesta ni en el puerto serie (el arranque solo
@@ -443,6 +444,32 @@ dice en `actuadores.<id>.salida` el GPIO de cada salida, si se activa a nivel ba
 nivel que el firmware pone ahora en el pin, para compararlo con el LED del relé o con un
 polímetro. Cómo usarla al cablear: «Comprobar cada salida recién cableada» en
 [docs/hardware.md](../docs/hardware.md).
+
+**Modo manual** (0.22.0, capacidad `manual`): `PUT /api/manual` pone cualquiera de las
+cuatro salidas de siempre en `encendido` o `apagado` hasta devolverla a `auto`, con la misma
+contraseña:
+
+```sh
+curl -X PUT -H 'Authorization: Bearer <contraseña>' -H 'Content-Type: application/json' \
+  -d '{"calentador": "encendido"}' http://setops-caja1.local/api/manual
+curl -X PUT -H 'Authorization: Bearer <contraseña>' -H 'Content-Type: application/json' \
+  -d '{"calentador": "auto"}' http://setops-caja1.local/api/manual
+```
+
+A diferencia de la prueba, **no tiene tiempo máximo** (decisión del usuario del
+2026-12-09): una salida encendida a mano sigue así hasta que alguien la cambie o la placa se
+reinicie (vive en RAM). Sigue mandando lo que protege la caja: sin lectura del SHT45 no
+encienden ni los atomizadores ni el calentador, sin agua no encienden los atomizadores y la
+pausa de mantenimiento lo apaga todo. Gana a «fuera de servicio» y a los bloqueos por
+tiempo máximo y `sin_efecto`; al volver a `auto` la salida empieza desde apagado con su
+tiempo máximo entero (`GuardaTiempo::manual` y `mando_de` en `control.cpp`).
+
+**Errores de la NVS** (0.22.0, capacidad `nvs`): las escrituras van por la API de la NVS del
+ESP-IDF (`src/almacen.cpp`), que da el código del fallo. El último sale en el grupo `nvs` de
+`GET /api/placa`, con las entradas usadas y libres de la partición, y en `detalles` de los
+`500 error_interno` de la API. `ESP_FAIL` o `ESP_ERR_FLASH_OP_FAIL` al guardar suelen ser
+la alimentación: la escritura en la flash pide un pico de corriente que un cargador o un
+cable flojos no dan.
 
 Salvaguardas, que no se pueden desactivar desde la API:
 

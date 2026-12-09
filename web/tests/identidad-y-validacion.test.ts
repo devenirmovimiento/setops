@@ -138,7 +138,7 @@ describe("refresco de la info", () => {
       nombre: "caja1-fructificacion",
       version_firmware: "9.0.0",
       version_api: 1,
-      capacidades: ["consignas", "ota", "diagnostico", "ajustes", "calibracion_co2", "pausa", "prueba", "fuera_de_servicio", "rafagas", "historial", "nombre", "registro", "deposito", "sustrato", "ventilador_pwm", "polaridad", "prueba_fuera_de_servicio", "placa", "correccion_sht45", "composicion", "composicion_pines", "salidas_extra", "hora", "luz", "recirculacion", "rellenado"],
+      capacidades: ["consignas", "ota", "diagnostico", "ajustes", "calibracion_co2", "pausa", "prueba", "fuera_de_servicio", "rafagas", "historial", "nombre", "registro", "deposito", "sustrato", "ventilador_pwm", "polaridad", "prueba_fuera_de_servicio", "placa", "correccion_sht45", "composicion", "composicion_pines", "salidas_extra", "hora", "luz", "recirculacion", "rellenado", "manual", "nvs"],
     });
   });
 
@@ -156,7 +156,7 @@ describe("refresco de la info", () => {
     expect(buscarEstacion(estacion.id, db)?.capacidades).toBeNull();
     await recolector.vuelta();
     const fila = buscarEstacion(estacion.id, db)!;
-    expect(fila).toMatchObject({ nombre: "caja1", capacidades: ["consignas", "ota", "diagnostico", "ajustes", "calibracion_co2", "pausa", "prueba", "fuera_de_servicio", "rafagas", "historial", "nombre", "registro", "deposito", "sustrato", "ventilador_pwm", "polaridad", "prueba_fuera_de_servicio", "placa", "correccion_sht45", "composicion", "composicion_pines", "salidas_extra", "hora", "luz", "recirculacion", "rellenado"] });
+    expect(fila).toMatchObject({ nombre: "caja1", capacidades: ["consignas", "ota", "diagnostico", "ajustes", "calibracion_co2", "pausa", "prueba", "fuera_de_servicio", "rafagas", "historial", "nombre", "registro", "deposito", "sustrato", "ventilador_pwm", "polaridad", "prueba_fuera_de_servicio", "placa", "correccion_sht45", "composicion", "composicion_pines", "salidas_extra", "hora", "luz", "recirculacion", "rellenado", "manual", "nvs"] });
     expect(tieneCapacidad(fila, "consignas")).toBe(true);
     expect(tieneCapacidad(fila, "ota")).toBe(true);
     expect(tieneCapacidad(fila, "inexistente")).toBe(false);

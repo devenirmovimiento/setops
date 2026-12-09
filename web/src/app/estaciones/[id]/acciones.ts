@@ -5,7 +5,7 @@
 // (PUT /api/composicion), recalibrar el CO₂ (POST /api/calibracion/co2),
 // pausarla para abrir la caja y reanudarla (POST y DELETE /api/pausa), ponerla fuera de
 // servicio y reactivarla (PUT /api/servicio), renombrarla (PUT /api/nombre), probar sus salidas
-// al cablear (POST /api/prueba), gestionar los perfiles de cultivo propios, actualizar su firmware (POST /api/ota) y
+// al cablear (POST /api/prueba), encender y apagar a mano las cuatro de siempre (PUT /api/manual), gestionar los perfiles de cultivo propios, actualizar su firmware (POST /api/ota) y
 // guardar el token que la estación pide en las escrituras.
 // La llamada a la estación sale del servidor.
 
@@ -27,6 +27,7 @@ import { CONSIGNAS_DE_FABRICA, combinarYValidar, sinRafagas, tieneRafagas } from
 import { avisoNombreRepetido, validarNombre } from "@/lib/api-estacion/nombre";
 import { PAUSA_MAXIMA_S, PAUSA_MINIMA_S, validarPausa } from "@/lib/api-estacion/pausa";
 import { PRUEBAS_DEL_PANEL, duracionTotal_s, validarPrueba } from "@/lib/api-estacion/prueba";
+import { esModoManual, fraseModo } from "@/lib/api-estacion/manual";
 import { ErrorEstacion } from "@/lib/api-estacion/cliente";
 import { salidasDe } from "@/lib/api-estacion/salidas";
 import {
@@ -42,6 +43,7 @@ import {
 import {
   CAPACIDADES,
   IDS_ACTUADOR,
+  esIdFijo,
   nombreSalida,
   type Ajustes,
   type ComposicionEstacion,
@@ -103,6 +105,7 @@ import {
   anotarCambioAjustes,
   anotarCambioConsignas,
   anotarFinPausa,
+  anotarManual,
   anotarNombre,
   anotarPausa,
   anotarPruebaSalida,
@@ -1055,11 +1058,83 @@ export async function probarSalida(_previo: EstadoAccionPrueba | null, datos: Fo
     );
   } catch (e) {
     if (e instanceof ErrorEstacion) {
+      if (e.codigo === "manual") {
+        return respuesta(
+          false,
+          `${nada}: ${nombre} está en modo manual. Vuelve a ponerlo en «Auto» en «Control manual» (la página de la estación) antes de probarlo.`,
+        );
+      }
       if (e.codigo === "rellenado_bloqueado") {
         return respuesta(
           false,
           `${nada}: la bomba de rellenado está bloqueada. Revisa el depósito y el flotador y rearmala en Configuración («Luz, aire y bomba») antes de probarla.`,
         );
+      }
+      // El mensaje viene de la estación o del cliente: nunca lleva la contraseña.
+      return respuesta(false, `${nada}: ${e.message.replace(/\.$/, "")}.`);
+    }
+    console.error(e);
+    return respuesta(false, `${nada} por un error de la web.`);
+  }
+}
+
+export interface EstadoAccionManual {
+  ok: boolean;
+  mensaje: string;
+  /** Cambia en cada respuesta. */
+  marca: number;
+}
+
+/**
+ * Modo manual de una de las cuatro salidas de siempre (`PUT /api/manual`): `modo` es
+ * `<actuador>:<auto|encendido|apagado>`. La contraseña de actualización que pide la estación es
+ * la que la web tiene guardada o la del formulario, que con `recordar` se guarda si la estación
+ * la acepta (como la prueba de salidas). Anota el evento y sondea la estación para que el panel
+ * enseñe ya lo que hace la salida.
+ */
+export async function cambiarModoManual(_previo: EstadoAccionManual | null, datos: FormData): Promise<EstadoAccionManual> {
+  await exigirSesion();
+  const respuesta = (ok: boolean, mensaje: string): EstadoAccionManual => ({ ok, mensaje, marca: Date.now() });
+  const nada = "No se ha cambiado nada";
+  const id = Number(datos.get("estacion_id"));
+  const estacion = Number.isInteger(id) ? buscarEstacion(id) : null;
+  if (!estacion) return respuesta(false, "Esa estación ya no está dada de alta.");
+  const incompatible = avisoIncompatible(estacion);
+  if (incompatible) return respuesta(false, `${nada}: ${incompatible}.`);
+  if (!tieneCapacidad(estacion, CAPACIDADES.manual)) {
+    return respuesta(false, "El firmware de esta estación no tiene modo manual (llega con el 0.22.0): actualízalo.");
+  }
+  const [actuador, modo] = String(datos.get("modo") ?? "").split(":");
+  if (!actuador || !esIdFijo(actuador) || !esModoManual(modo)) return respuesta(false, `${nada}: la petición no vale.`);
+  const escrita = String(datos.get("clave") ?? "");
+  const clave = escrita || claveOtaDe(estacion.id);
+  if (!clave) {
+    return respuesta(false, `${nada}: escribe la contraseña de actualización de la estación (solo esta vez, si dejas que la web la recuerde).`);
+  }
+
+  const nombre = nombreSalida(actuador);
+  try {
+    const modos = await clienteDe(estacion, { timeoutMs: TIMEOUT_PETICION_MS }).cambiarManual({ [actuador]: modo }, clave);
+    if (escrita && datos.get("recordar") === "si") guardarClaveOta(estacion.id, escrita);
+    try {
+      anotarManual(estacion.id, actuador, modos[actuador], "web");
+    } catch (e) {
+      console.error(`[setops] No se ha podido anotar el cambio de modo manual: ${(e as Error).message}`);
+    }
+    await recolector().sondearDeNuevo(estacion).catch(() => {});
+    revalidarPaneles();
+    revalidatePath("/");
+    return respuesta(true, `${fraseModo(actuador, modos[actuador])}.`);
+  } catch (e) {
+    if (e instanceof ErrorEstacion) {
+      if (e.codigo === "manual_desactivado") {
+        return respuesta(
+          false,
+          `${nada}: la estación no tiene contraseña de actualización. Pónsela en su portal (botón BOOT 3 s) para poder usar el modo manual.`,
+        );
+      }
+      if (e.codigo === "no_instalado") {
+        return respuesta(false, `${nada}: la caja no lleva ${nombre.toLowerCase()} (márcalo en «Instalación» si lo has montado).`);
       }
       // El mensaje viene de la estación o del cliente: nunca lleva la contraseña.
       return respuesta(false, `${nada}: ${e.message.replace(/\.$/, "")}.`);

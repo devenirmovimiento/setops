@@ -237,6 +237,12 @@ void prueba_a_json(const char* actuador, uint32_t restante_s, JsonObject destino
   destino["restante_s"] = actuador != nullptr ? restante_s : 0;
 }
 
+void manual_a_json(const ModosManuales& modos, JsonObject destino) {
+  static const char* const IDS[SALIDAS_FIJAS] = {"atomizador_a", "atomizador_b", "ventilador",
+                                                 "calentador"};
+  for (int i = 0; i < SALIDAS_FIJAS; i++) destino[IDS[i]] = texto_modo_manual(modos.modo[i]);
+}
+
 void servicio_a_json(bool fuera_de_servicio, JsonObject destino) {
   destino["fuera_de_servicio"] = fuera_de_servicio;
 }
@@ -402,6 +408,7 @@ void estado_a_json(const Instantanea& estado, JsonObject destino) {
     rellenado_a_json(estado.rellenado, ahora, estado.rellenado_pausa_s,
                      destino["rellenado"].to<JsonObject>());
   }
+  manual_a_json(estado.manual, destino["manual"].to<JsonObject>());
 }
 
 std::string serializar_estado(const Instantanea& estado) {
