@@ -248,9 +248,11 @@
 /* También al pasar por encima: el hover de `secundario` no lo aclara. */
 .conmutador-tema .boton[aria-pressed="true"],
 .conmutador-atajos .boton[aria-pressed="true"],
+.conmutador-al-abrir .boton[aria-pressed="true"],
 .conmutador-explicaciones .boton[aria-pressed="true"],
 .conmutador-tema .boton[aria-pressed="true"]:hover,
 .conmutador-atajos .boton[aria-pressed="true"]:hover,
+.conmutador-al-abrir .boton[aria-pressed="true"]:hover,
 .conmutador-explicaciones .boton[aria-pressed="true"]:hover {
   background: var(--acento);
   color: var(--sobre-acento);
@@ -269,6 +271,7 @@
 /* El botón de un conmutador que se está enviando, también a la vista. */
 .conmutador-tema .boton[aria-busy="true"],
 .conmutador-atajos .boton[aria-busy="true"],
+.conmutador-al-abrir .boton[aria-busy="true"],
 .conmutador-explicaciones .boton[aria-busy="true"] {
   border-style: dashed;
 }

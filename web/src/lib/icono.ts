@@ -1,6 +1,10 @@
 // Icono de la web: una seta sobre fondo musgo. Una sola geometría (en un lienzo de 512 x 512)
-// de la que salen el SVG (src/app/icon.svg) y los PNG (src/app/apple-icon.png y
-// public/icono-192.png, public/icono-512.png), dibujados aquí mismo, sin dependencias.
+// de la que salen el SVG (src/app/icon.svg) y los PNG (src/app/apple-icon.png y los del
+// manifiesto en public/), dibujados aquí mismo, sin dependencias. Los del manifiesto van en
+// dos formas: los normales (`any`, public/icono-*.png), con las esquinas redondeadas y
+// transparentes como el SVG, para el escritorio y los lanzadores que no recortan; y los
+// enmascarables (`maskable`, public/icono-mascara-*.png), a sangre, para Android, que les
+// pone su propia forma.
 // `npm run iconos` escribe los archivos; tests/icono.test.ts falla si dejan de coincidir.
 //
 // Un icono no puede leer variables CSS: sus colores salen de la paleta (src/lib/paleta.ts),
@@ -19,11 +23,11 @@ export const COLORES_ICONO = {
 } as const;
 
 const LADO = 512;
-/** Radio de las esquinas del SVG. Los PNG van a sangre: Android y iOS les ponen su máscara. */
+/** Radio de las esquinas del SVG y de los PNG normales. Los demás van a sangre: Android e iOS les ponen su máscara. */
 const RADIO_SVG = 112;
 
 // Toda la seta cabe en el círculo central de radio 0,4 x lado (zona segura de los iconos
-// «maskable»), así que el mismo PNG sirve para `any` y para `maskable`.
+// «maskable»): ninguna máscara la recorta.
 const SOMBRERO = { cx: 256, cy: 252, rx: 150, ryArriba: 122, ryAbajo: 26 };
 const PIE = { x: 212, y: 262, ancho: 88, alto: 130, radio: 34 };
 const MOTAS = [
@@ -51,6 +55,13 @@ function dentroPie(x: number, y: number): boolean {
 
 function dentroMota(x: number, y: number): boolean {
   return MOTAS.some(({ cx, cy, r }) => (x - cx) ** 2 + (y - cy) ** 2 <= r * r);
+}
+
+/** ¿Cae el punto (x, y) dentro del cuadrado de esquinas redondeadas (las del SVG)? */
+function dentroRedondeado(x: number, y: number): boolean {
+  const qx = Math.max(RADIO_SVG - x, 0, x - (LADO - RADIO_SVG));
+  const qy = Math.max(RADIO_SVG - y, 0, y - (LADO - RADIO_SVG));
+  return qx * qx + qy * qy <= RADIO_SVG * RADIO_SVG;
 }
 
 /** Color del punto (x, y) del lienzo de 512, de arriba abajo: motas, sombrero, pie y fondo. */
@@ -92,13 +103,15 @@ function trozo(tipo: string, datos: Buffer): Buffer {
 }
 
 /**
- * El icono en PNG (RGB de 8 bits), cuadrado y a sangre, de `lado` píxeles. Cada píxel es la
+ * El icono en PNG, cuadrado, de `lado` píxeles. A sangre (RGB de 8 bits) por defecto; con
+ * `redondeado`, con las esquinas del SVG y transparentes (RGBA de 8 bits). Cada píxel es la
  * media de 4 x 4 muestras, para que los bordes salgan suavizados.
  */
-export function iconoPng(lado: number): Buffer {
+export function iconoPng(lado: number, { redondeado = false }: { redondeado?: boolean } = {}): Buffer {
   const MUESTRAS = 4;
+  const canales = redondeado ? 4 : 3;
   const escala = LADO / lado;
-  const fila = 1 + lado * 3;
+  const fila = 1 + lado * canales;
   const crudo = Buffer.alloc(fila * lado);
   const cache = new Map<string, [number, number, number]>();
   const aRgb = (hex: string) => {
@@ -112,26 +125,33 @@ export function iconoPng(lado: number): Buffer {
       let r = 0;
       let g = 0;
       let b = 0;
+      let dentro = 0;
       for (let sy = 0; sy < MUESTRAS; sy++) {
         for (let sx = 0; sx < MUESTRAS; sx++) {
-          const [cr, cg, cb] = aRgb(colorEn((px + (sx + 0.5) / MUESTRAS) * escala, (py + (sy + 0.5) / MUESTRAS) * escala));
+          const x = (px + (sx + 0.5) / MUESTRAS) * escala;
+          const y = (py + (sy + 0.5) / MUESTRAS) * escala;
+          if (redondeado && !dentroRedondeado(x, y)) continue;
+          const [cr, cg, cb] = aRgb(colorEn(x, y));
           r += cr;
           g += cg;
           b += cb;
+          dentro++;
         }
       }
-      const n = MUESTRAS * MUESTRAS;
-      const i = py * fila + 1 + px * 3;
+      const i = py * fila + 1 + px * canales;
+      // El color es la media de las muestras de dentro; la transparencia, cuántas lo son.
+      const n = Math.max(dentro, 1);
       crudo[i] = Math.round(r / n);
       crudo[i + 1] = Math.round(g / n);
       crudo[i + 2] = Math.round(b / n);
+      if (redondeado) crudo[i + 3] = Math.round((255 * dentro) / (MUESTRAS * MUESTRAS));
     }
   }
   const ihdr = Buffer.alloc(13);
   ihdr.writeUInt32BE(lado, 0);
   ihdr.writeUInt32BE(lado, 4);
   ihdr[8] = 8; // Bits por canal.
-  ihdr[9] = 2; // RGB.
+  ihdr[9] = redondeado ? 6 : 2; // RGBA o RGB.
   return Buffer.concat([
     Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
     trozo("IHDR", ihdr),
@@ -140,10 +160,15 @@ export function iconoPng(lado: number): Buffer {
   ]);
 }
 
-/** Iconos del manifiesto, servidos desde public/. */
+/**
+ * Iconos del manifiesto, servidos desde public/: los normales (`any`, redondeados) y los
+ * enmascarables (`maskable`, a sangre), de 192 y 512 px.
+ */
 export const ICONOS_MANIFIESTO = [
-  { src: "/icono-192.png", lado: 192 },
-  { src: "/icono-512.png", lado: 512 },
+  { src: "/icono-192.png", lado: 192, proposito: "any" },
+  { src: "/icono-512.png", lado: 512, proposito: "any" },
+  { src: "/icono-mascara-192.png", lado: 192, proposito: "maskable" },
+  { src: "/icono-mascara-512.png", lado: 512, proposito: "maskable" },
 ] as const;
 
 /** Archivos que escribe `npm run iconos`, con su ruta relativa a web/. */
@@ -151,6 +176,6 @@ export function archivosIconos(): { ruta: string; contenido: string | Buffer }[]
   return [
     { ruta: "src/app/icon.svg", contenido: iconoSvg() },
     { ruta: "src/app/apple-icon.png", contenido: iconoPng(180) },
-    ...ICONOS_MANIFIESTO.map((i) => ({ ruta: `public${i.src}`, contenido: iconoPng(i.lado) })),
+    ...ICONOS_MANIFIESTO.map((i) => ({ ruta: `public${i.src}`, contenido: iconoPng(i.lado, { redondeado: i.proposito === "any" }) })),
   ];
 }

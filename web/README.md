@@ -205,7 +205,7 @@ La web no tiene usuarios. Funciona de dos modos, según la variable `SETOPS_CLAV
 - **Con `SETOPS_CLAVE`**, todo pide una sesión: las páginas llevan a `/entrar`, donde se
   escribe esa contraseña, y la exportación CSV, `GET /api/copia`, las fotos del diario
   (`/cultivos/fotos/<id>`) y las acciones del panel responden `401` sin ella. Solo `GET /api/salud` (el `HEALTHCHECK`), la página de entrada,
-  el manifiesto y los iconos (ver «En el móvil») quedan libres. La sesión es una cookie `HttpOnly` y `SameSite=Lax` firmada con una clave
+  el manifiesto, los iconos, el service worker y la página sin conexión (ver «Como aplicación») quedan libres. La sesión es una cookie `HttpOnly` y `SameSite=Lax` firmada con una clave
   derivada de la contraseña, dura 30 días y se cierra con «Salir» en la cabecera; cambiar
   `SETOPS_CLAVE` y reiniciar cierra todas las sesiones. Tras 5 contraseñas incorrectas
   desde una IP, esa IP espera 15 minutos (y si hay 50 fallos en 15 minutos, todas), con el
@@ -1865,23 +1865,49 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   «Por grupos»; en Ayuda, el glosario, «Cómo se hace», los atajos y la accesibilidad; el
   equipo de las cajas en Inventario; los filtros del calendario, con `BarraFiltros
   plegarEnEstrecho`), y Novedades enseña los primeros cambios de la versión más nueva y
-  las demás versiones plegadas. Lo comprueba `tests/e2e/movil.e2e.ts`. Tiene icono (una seta, `src/app/icon.svg` y
-  `apple-icon.png`) y manifiesto (`/manifest.webmanifest`, de `src/app/manifest.ts`) para
-  añadirla a la pantalla de inicio:
-  - **Android (Chrome)**: menú ⋮ → «Añadir a pantalla de inicio» (o «Instalar aplicación»).
+  las demás versiones plegadas. Lo comprueba `tests/e2e/movil.e2e.ts`.
+- **Como aplicación**: la web se instala como una aplicación, con su icono (una seta) y en su
+  propia ventana, sin la barra del navegador.
+  - **Android (Chrome)**: menú ⋮ → «Instalar aplicación» (o «Añadir a pantalla de inicio»).
   - **iPhone o iPad (Safari)**: botón Compartir → «Añadir a pantalla de inicio».
+  - **Escritorio (Chrome, Edge)**: el icono de instalar en la barra de direcciones.
 
-  La instalación completa, que abre la web en su propia ventana sin la barra del
-  navegador, exige que se sirva por **HTTPS** o desde `localhost`. Por HTTP en la red de
-  casa (`http://setops.lan:3000`) Android la deja como un **acceso directo** que se abre
-  en el navegador (en iOS, comprueba cómo se abre en tu versión). No hay service worker ni
-  notificaciones push (descartados en `docs/roadmap.md`): sin conexión con la web no
-  carga, y los avisos van por los canales de alerta. Con `SETOPS_CLAVE`, el manifiesto y
-  los iconos responden sin sesión (el navegador los pide sin cookie) y no dicen nada de
-  las estaciones. Los PNG (180, 192 y 512 px, a sangre y con la seta dentro de la zona
-  segura de los iconos «maskable») los dibuja `src/lib/icono.ts` sin dependencias:
-  tras cambiarlo, `npm run iconos` y sube el resultado; `tests/icono.test.ts` falla si
-  los archivos no coinciden.
+  **Solo es instalable por HTTPS o desde `localhost`** (o `127.0.0.1`, la propia máquina):
+  es lo que exigen los navegadores para instalar y para el service worker. Por HTTP en la red
+  de casa (`http://setops.lan:3000`) el navegador no ofrece instalarla: Android la deja como
+  un **acceso directo** que se abre en el navegador, sin accesos directos ni página sin
+  conexión (en iOS, comprueba cómo se abre en tu versión), y Ajustes lo avisa en «Como
+  aplicación». Para instalarla de verdad en la red de casa hace falta ponerla detrás de un
+  proxy con HTTPS y un certificado en el que confíe el móvil (por ejemplo, `tailscale serve`
+  con el nombre de la máquina en tu tailnet, o Caddy con un dominio propio); un certificado
+  autofirmado no vale.
+
+  Lo que trae (`src/lib/aplicacion.ts`):
+  - **Al tocar el icono** se abre `/abrir` (el `start_url` del manifiesto), que lleva al panel
+    o a las acciones rápidas (`/rapido`), según lo elegido en Ajustes → «Como aplicación»
+    (una cookie de este dispositivo, `setops_al_abrir`; por defecto, el panel).
+  - **Accesos directos** (mantener pulsado el icono en Android; clic derecho en el
+    escritorio): Panel (`/inicio`), Anotar (`/rapido?accion=anotar`) y Tareas.
+  - **Iconos**: los normales (`public/icono-192.png` y `icono-512.png`, con las esquinas
+    redondeadas y transparentes, y `src/app/icon.svg`) y los enmascarables
+    (`public/icono-mascara-*.png`, a sangre y con la seta dentro de la zona segura, para que
+    Android les ponga su forma). Más `apple-icon.png` (180 px) para iOS. Los dibuja
+    `src/lib/icono.ts` sin dependencias: tras cambiarlo, `npm run iconos` y sube el
+    resultado; `tests/icono.test.ts` falla si los archivos no coinciden.
+  - **Colores**: el manifiesto solo admite uno, el `--fondo` claro, para la pantalla de
+    arranque; ya abierta, la barra de la ventana sigue el tema (`themeColor` del layout, uno
+    por tema).
+  - **Sin conexión** enseña una página propia (`/sin-conexion`): «No llego a la web; es
+    local: comprueba que estás en la red de casa», con un botón para volver a intentarlo.
+    **Nunca datos viejos**: el service worker (`/sw.js`) solo guarda esa página; las
+    navegaciones van siempre a la red, y lo demás (datos en vivo, acciones, estáticos) ni
+    pasa por él. Solo se registra en un contexto seguro y con `next start` (no en
+    `next dev`). No hay notificaciones push: los avisos van por los canales de alerta.
+
+  Con `SETOPS_CLAVE`, el manifiesto, los iconos, `/sw.js` y `/sin-conexion` responden sin
+  sesión (el navegador los pide sin cookie) y no dicen nada de las estaciones; `/abrir`
+  sí la pide. Lo comprueban `tests/aplicacion.test.ts` y `tests/e2e/aplicacion.e2e.ts`
+  (con Chromium: instalable sin errores en `127.0.0.1` y, sin red, la página sin conexión).
 - **Cambiar consignas** (en el panel de cada estación): un formulario con las
   consignas de `PUT /api/consignas`, cada una con su rango al lado. Si el firmware las
   trae (capacidad `rafagas`), el grupo de humedad lleva además «Ráfaga de niebla» y
@@ -4003,7 +4029,8 @@ vuelve a crear; las demás estaciones no se tocan. Mejor usarla con una base apa
 | `src/lib/placas.ts`, `src/lib/placa-en-cache.ts`, `src/app/placas/` | La placa de cada estación (`GET /api/placa`, con caché de un minuto): las filas de sus sensores y sus salidas, sus avisos y los bloques que pinta «Placa y composición»; `/placas/<id>` redirige ahí y sirve `esquema.svg` |
 | `src/lib/salud.ts` | Salud de una placa en los últimos 30 días: lecturas válidas, huecos, fallos y recuperaciones por sensor, señal WiFi por horas, reinicios y comparación entre cajas |
 | `src/lib/cableado/`, `src/app/cableado/`, `scripts/esquemas.ts` | Esquemas de conexión de una caja: datos (componentes, bornes, conexiones y GPIO), generador del SVG y de la tabla, la página «Cableado» y el script que escribe `docs/esquemas/` |
-| `src/lib/icono.ts`, `src/app/manifest.ts`, `scripts/iconos.ts` | Icono de la web (SVG y PNG dibujados sin dependencias) y manifiesto para añadirla a la pantalla de inicio |
+| `src/lib/icono.ts`, `src/app/manifest.ts`, `scripts/iconos.ts` | Icono de la web (SVG y PNG, normales y enmascarables, dibujados sin dependencias) y manifiesto para instalarla |
+| `src/lib/aplicacion.ts`, `src/app/abrir`, `src/app/sw.js`, `src/app/sin-conexion` | La web instalada: qué abre el icono, accesos directos, service worker y página sin conexión |
 | `src/lib/consignas-formulario.ts` | Lectura, validación y mensajes del formulario de consignas |
 | `src/lib/ajustes-formulario.ts` | Lectura, validación y mensajes de los ajustes de la instalación y de la calibración del CO₂ |
 | `src/lib/perfiles.ts` | Perfiles de cultivo predefinidos y propios, con su variante de noche |

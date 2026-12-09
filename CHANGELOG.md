@@ -9,6 +9,12 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+- (web) **Instalable como aplicación.** Por HTTPS o en `localhost`, la web se instala con su
+  icono (normal y enmascarable) y sus accesos directos a Panel, Anotar y Tareas. Al tocar el
+  icono abre el panel o las acciones rápidas, según se elija en Ajustes → «Como aplicación».
+  Sin conexión enseña una página propia («no llego a la web; es local: comprueba que estás en
+  la red de casa») y nunca datos viejos: el service worker solo guarda esa página. Por HTTP en
+  la red de casa el navegador no ofrece instalarla; el README explica qué hace falta.
 - (web) **Comparar cajas en vivo.** En Estaciones (`/estaciones#comparar`), de dos a cuatro cajas
   lado a lado con las mismas escalas: sus medidas con la franja en una escala común (la misma
   cifra cae en el mismo sitio en todas), su objetivo de consigna y sus salidas, y debajo la

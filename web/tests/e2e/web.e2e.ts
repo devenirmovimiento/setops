@@ -908,7 +908,7 @@ describe("web contra el simulador", () => {
   it("/sistema son los ajustes con su índice, y lo que fue de Sistema redirige a Referencia", async () => {
     const pagina = await html("/sistema");
     const titulos = [...pagina.matchAll(/<h2>([^<]*)<\/h2>/g)].map((m) => m[1]);
-    expect(titulos).toEqual(["Estaciones", "Alertas e informe", "Agua y energía", "Etiquetas con QR", "Calendario en otras aplicaciones", "Copia de seguridad", "Atajos de teclado", "Acceso", "Solo desde el despliegue"]);
+    expect(titulos).toEqual(["Estaciones", "Alertas e informe", "Agua y energía", "Etiquetas con QR", "Calendario en otras aplicaciones", "Copia de seguridad", "Atajos de teclado", "Como aplicación", "Acceso", "Solo desde el despliegue"]);
     expect(pagina).toMatch(/<nav[^>]*aria-label="Grupos de ajustes"/);
     // Las pestañas: Ajustes, Vistas, Integraciones, Versión y Papelera.
     const pestanas = /<nav[^>]*data-pestanas[^>]*>([\s\S]*?)<\/nav>/.exec(pagina)?.[1] ?? "";
