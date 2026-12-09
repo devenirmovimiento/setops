@@ -1021,7 +1021,8 @@ no sale, para que quepan las cajas). Después, **una tesela por caja** (también
 conexión, sus tres medidas con su indicador de franja (`Medida` compacta), los puntos de sus
 salidas (`EstadoActuador` en punto; en un hueco estrecho, solo el icono y la forma, con el
 nombre en su `title` y para el lector), sus cultivos (el que manda señalado si hay varios, con
-su fase, su día y el avance, y los enlaces «Anotar» y «Trasladar») y sus plazas libres con
+su fase, su día y el avance, los enlaces «Anotar» y «Trasladar» y, si tiene fotos, su foto de
+portada en pequeño) y sus plazas libres con
 «Empezar un cultivo», «Histórico» y «Consignas». De las alertas, la tesela solo dice cuántas
 hay, con un enlace a la cola. A 1440 y a 390 px las medidas y las salidas de las dos cajas de
 la demo caben en la primera pantalla (`tests/e2e/demo.e2e.ts`). Un cultivo se **traslada
@@ -2298,8 +2299,9 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   que va con un anillo de avance («día 3 de 7»; con «~» si la duración es orientativa porque
   la fase sale por un hito o a mano), **lo siguiente**: el próximo cambio de fase programado,
   la salida que espera («Pasa a Reposo al anotar una cosecha») o, sin ninguno, su próxima
-  tarea; y su **última foto** (la primera de la anotación más reciente que lleva alguna),
-  enlazada a su anotación en el diario. Sin fotos, un enlace para anotar una. El mismo avance
+  tarea; y su **foto de portada** (la elegida en Fotos o, si no se eligió ninguna, la
+  primera de la anotación más reciente que lleva alguna), enlazada a la pestaña Fotos. Sin
+  fotos, un enlace para anotar una. El mismo avance
   (`ProgresoFase`, en barra) va bajo la fase en las listas de cultivos.
 - **«Cómo va»** (`#estado`, en el Resumen de un cultivo, tras sus datos): lo inmediato para
   evaluarlo. A un lado, el clima de su caja ahora (las tres medidas frente a su consigna con
@@ -2308,11 +2310,12 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   consigna (en las cajas por las que pasó) y las tres últimas anotaciones.
 - **Cultivos en la barra lateral.** Con menos de cinco cultivos en curso, cada uno tiene su
   entrada bajo «Cultivos», con sus siglas, y sus páginas la marcan (`CULTIVOS_EN_LA_BARRA`).
-- **Un cultivo, en cinco subsecciones con pestañas** (`src/lib/secciones-cultivo.ts` y
+- **Un cultivo, en seis subsecciones con pestañas** (`src/lib/secciones-cultivo.ts` y
   `src/app/cultivos/[id]/cultivo.tsx`, con el mismo patrón que la estación: la página es el
   índice y cada sección está en `src/app/cultivos/[id]/secciones/`, un archivo por
   subsección): Resumen
-  (`/cultivos/<id>`: sus datos, cómo va, sus tareas y su caja), Diario (`/diario`), Fases
+  (`/cultivos/<id>`: sus datos, cómo va, sus tareas y su caja), Diario (`/diario`), Fotos
+  (`/fotos`: la galería, la comparación, la portada y «Hacer una foto»), Fases
   (`/fases`: los cambios de fase programados), Rendimiento y clima (`/rendimiento`: su
   línea de vida, lo cosechado por oleada y el clima por fases) y Ajustes (`/ajustes`:
   caja y traslado, cerrar, editar y borrar). Todas llevan la misma cabecera con el nombre,
@@ -2414,11 +2417,33 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   caracteres como mucho (`src/lib/diario-filtro.ts`); salen como pastillas en el diario y
   cada una enlaza al diario filtrado por ella. Una etiqueta cumple la marca del hito de una
   transición de receta igual que si la dijera el texto (es el mismo campo, `hito_marca`).
-  **Galería** (sección «Fotos» de la pestaña Diario, `#galeria`;
+  **Tamaños** (migración 46, tabla `fotos_tamanos`; `src/lib/fotos-tamanos.ts`): cada foto se
+  sirve en la miniatura (360 px de lado mayor) y en un tamaño medio (960 px) con
+  `GET /cultivos/fotos/<id>?tam=miniatura` o `?tam=media` (`?miniatura=1` sigue valiendo). Los
+  genera el **servidor** con `sharp` (dependencia de la web, la misma biblioteca que usa
+  Next.js) la primera vez que se piden, derechos según su EXIF y en JPEG, y los guarda para no
+  repetirlo; se borran con la foto y la tabla se puede vaciar sin perder nada. La miniatura
+  que manda el navegador al subirla se usa tal cual; una foto que ya es de ese tamaño se
+  sirve original, y si `sharp` no carga en la máquina o una foto no se deja reducir, también
+  (se ve igual, solo pesa más). La galería, la portada y el informe los piden con `srcset`
+  (`srcsetFoto` en `src/lib/fotos-formato.ts`) y el navegador carga el que le basta.
+  **Portada** (migración 46, `cultivos.foto_portada`; `portadaDeCultivo` y `elegirPortada` en
+  `src/lib/fotos.ts`, acción `ponerPortada`): la foto que sale en la tarjeta del cultivo en el
+  panel de inicio, en la cabecera de su Resumen y arriba de su informe. Sin elegir, es la más
+  reciente; «Portada» en cualquier foto de la galería la fija (un formulario: funciona sin
+  JavaScript) y «Volver a la más reciente» la quita. Si su anotación va a la papelera deja de
+  contar (vuelve la más reciente) y, si se borra la foto, la columna vuelve a `NULL`.
+  **Hacer una foto** (`componentes/foto-rapida.tsx`, arriba de la pestaña Fotos de un cultivo
+  en curso): en el móvil abre la cámara trasera (`capture="environment"`) y, en cuanto se
+  hace la foto, la reduce como el campo de fotos y la guarda sola en una nota «Foto» del
+  diario (`anotarEnDiario`): un toque. Sin JavaScript es un campo de archivo y «Guardar la
+  foto».
+  **Galería** (pestaña Fotos, `/cultivos/<id>/fotos#galeria`;
   `galeriaDeCultivo` en `src/lib/diario.ts` y `componentes/galeria-diario.tsx`): todas las
   fotos del cultivo de la más antigua a la más reciente (por el momento de su anotación y,
   dentro de ella, por el orden en que se subieron), en tramos por fase (las fases del
-  diario, como en «Clima del cultivo»), cada una con su día de cultivo y su fecha. Al
+  diario, como en «Clima del cultivo»), a buen tamaño (rejilla de 18rem o más por foto; una
+  por fila en pantallas estrechas), cada una con su día de cultivo y su fecha. Al
   pulsar una se abre el **visor** a pantalla completa (un `<dialog>` modal, como el de
   confirmación): ← y → pasan de foto, Inicio y Fin van a la primera y la última, Escape
   cierra, en el móvil se pasa deslizando de lado, el foco entra en «Cerrar» y al salir
@@ -3767,11 +3792,11 @@ dice, de cada página, cuántos controles pequeños tiene y dónde están.
 
 `npm run test:visual` (configuración en `vitest.visual.config.ts`, todo en `tests/visual/`)
 captura la web con Chromium de `playwright-core` y compara cada captura con su referencia,
-guardada en el repositorio en `tests/visual/referencias/<plataforma>/`. Son 232: cada sección
+guardada en el repositorio en `tests/visual/referencias/<plataforma>/`. Son 236: cada sección
 del catálogo (`/referencia/componentes/<id>`, solo el contenido, sin la barra) en claro y en
-oscuro a 1440 y a 390 px, y diez pantallas en claro a 390, 1440, 1920 y 2560 px (la portada
+oscuro a 1440 y a 390 px, y once pantallas en claro a 390, 1440, 1920 y 2560 px (la portada
 de promoción, inicio,
-una estación en Ahora, Configuración y Placa y composición, un cultivo, Cultivos, Gráficas,
+una estación en Ahora, Configuración y Placa y composición, un cultivo en Resumen y en Fotos, Cultivos, Gráficas,
 Tareas y Sistema): las dos anchas son las de los anchos de página, el lateral del panel y los
 formularios en dos columnas. Tarda unos cuatro minutos, más la compilación si hace falta; no entra en
 `npm test` ni en `npm run test:e2e`, y es un paso aparte: no hay CI en el repositorio que lo

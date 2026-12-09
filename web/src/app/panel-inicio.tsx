@@ -41,6 +41,8 @@ import { inicioDelDia, resumenTareas, sumarDias, tareasPendientes, tareasQueToca
 import { Boton, BotonEnlace } from "@/app/componentes/boton";
 import { Chip } from "@/app/componentes/chip";
 import { Tarjeta } from "./componentes/tarjeta";
+import { portadaDeCultivo } from "@/lib/fotos";
+import { medidasMiniatura, urlFoto } from "@/lib/fotos-formato";
 import { formatoFecha } from "@/lib/fechas";
 import { haceCuanto } from "@/lib/alertas";
 
@@ -112,8 +114,10 @@ interface DatosCaja {
 }
 
 /**
- * Un cultivo dentro de la tesela de su caja: su nombre, la fase con su día y su avance, y sus
- * dos acciones (anotar y, con más de una caja, trasladar). Se arrastra a otra caja.
+ * Un cultivo dentro de la tesela de su caja: su nombre, la fase con su día y su avance, sus
+ * dos acciones (anotar y, con más de una caja, trasladar) y, si tiene fotos, su foto de
+ * portada (src/lib/fotos.ts: la elegida en su pestaña Fotos o la más reciente). Se arrastra
+ * a otra caja.
  */
 function CultivoEnTesela({
   cultivo,
@@ -133,6 +137,7 @@ function CultivoEnTesela({
   const linea = lineaDeTiempo(listarProgramaciones(cultivo.id), ahora_s, zona, recetaPorNombre(cultivo.receta));
   const fase = linea?.actual ?? null;
   const avance = fase ? progresoFase(fase.dia, fase.de) : null;
+  const portada = portadaDeCultivo(cultivo.id);
   return (
     <li
       className="cultivo-en-marcha"
@@ -178,6 +183,21 @@ function CultivoEnTesela({
           </Link>
         ) : null}
       </p>
+      {portada ? (
+        // Decorativa: el nombre ya enlaza al cultivo. No se arrastra sola (se arrastra la tarjeta).
+        // eslint-disable-next-line @next/next/no-img-element -- foto servida por la propia web, con sesión
+        <img
+          className="cultivo-en-marcha-portada"
+          src={urlFoto(portada.id, "miniatura")}
+          alt=""
+          width={medidasMiniatura(portada.ancho, portada.alto, 64).ancho}
+          height={medidasMiniatura(portada.ancho, portada.alto, 64).alto}
+          loading="lazy"
+          decoding="async"
+          draggable={false}
+          data-portada={portada.id}
+        />
+      ) : null}
     </li>
   );
 }

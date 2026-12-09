@@ -37,7 +37,7 @@ function aJpeg(lienzo: HTMLCanvasElement, calidad: number): Promise<Blob | null>
  * La foto reducida, o la original si el navegador no sabe abrirla (el servidor dirá si
  * vale) o si ya era pequeña y recodificarla la engorda.
  */
-async function reducir(archivo: File): Promise<File> {
+export async function reducir(archivo: File): Promise<File> {
   if (!esTipoFoto(archivo.type)) return archivo;
   try {
     // from-image: se dibuja ya girada según su EXIF, que el JPEG nuevo no conserva.
@@ -68,7 +68,7 @@ async function reducir(archivo: File): Promise<File> {
 }
 
 /** La miniatura de una foto para la galería, o `null` si el navegador no sabe hacerla. */
-async function miniatura(archivo: File): Promise<File | null> {
+export async function miniatura(archivo: File): Promise<File | null> {
   try {
     const mapa = await createImageBitmap(archivo, { imageOrientation: "from-image" });
     const escala = Math.min(1, LADO_MINIATURA_GALERIA_PX / Math.max(mapa.width, mapa.height));

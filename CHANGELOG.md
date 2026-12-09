@@ -9,6 +9,14 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+- (web) **Fotos del cultivo.** Cada cultivo tiene una pestaña «Fotos» (`/cultivos/<id>/fotos`)
+  con la galería por fases a buen tamaño, la comparación de dos fotos (lado a lado o con
+  deslizador) y el pase por días con la fecha, la fase y el clima de la caja de cada foto.
+  «Portada» elige la foto que sale en la tarjeta del cultivo en el panel de inicio, en la
+  cabecera de su resumen y en su informe de cierre (sin elegir, la más reciente). «Hacer una
+  foto» abre la cámara del móvil y guarda la foto en el diario en un toque. Cada foto se sirve
+  también en miniatura y en tamaño medio (`?tam=`), que genera el servidor la primera vez con
+  `sharp`. Funciona sin JavaScript. Migración 46.
 - (web) **Centro de alertas con estados y «posponer».** Las alertas de todas las cajas están en
   un sitio, `/actividad/alertas` (la pestaña «Alertas» de Actividad; la insignia de la barra
   lleva ahí), cada una como nueva, vista, pospuesta o resuelta. Posponer (1 hora, hasta mañana

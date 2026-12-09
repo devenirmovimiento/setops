@@ -65,6 +65,11 @@ export interface Cultivo {
   cierre_motivo: MotivoCierre | null;
   /** Valoración escrita al cerrarlo: «qué haría distinto». Vacía si no se escribió. */
   cierre_valoracion: string;
+  /**
+   * Foto de portada elegida (migración 46), o `null`: la más reciente. Para pintarla, mejor
+   * `portadaDeCultivo` (src/lib/fotos.ts), que no cuenta la que está en la papelera.
+   */
+  foto_portada: number | null;
 }
 
 /** Cómo procede un cultivo de otro de la web. */

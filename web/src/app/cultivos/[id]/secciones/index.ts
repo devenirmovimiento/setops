@@ -6,6 +6,7 @@ import { PINTORES_AJUSTES } from "./ajustes";
 import { PINTORES_COMO_VA } from "./como-va";
 import { PINTORES_DIARIO } from "./diario";
 import { PINTORES_FASES } from "./fases";
+import { PINTORES_FOTOS } from "./fotos";
 import { PINTORES_RENDIMIENTO } from "./rendimiento";
 import { PINTORES_RESUMEN } from "./resumen";
 
@@ -13,6 +14,7 @@ export const PINTORES_CULTIVO: PintoresCultivo = {
   ...PINTORES_RESUMEN,
   ...PINTORES_COMO_VA,
   ...PINTORES_DIARIO,
+  ...PINTORES_FOTOS,
   ...PINTORES_FASES,
   ...PINTORES_RENDIMIENTO,
   ...PINTORES_AJUSTES,

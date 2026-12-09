@@ -161,6 +161,30 @@ describe.skipIf(!navegador)("acciones rápidas en el móvil", () => {
     await p.close();
   });
 
+  it("Fotos del cultivo: «Hacer una foto» la guarda en un toque, y «Portada» la pone en su tarjeta del inicio", async () => {
+    const p = await abrir(`/cultivos/${bloqueA}/fotos`);
+    const campo = p.locator("#foto-rapida");
+    expect(await campo.getAttribute("capture")).toBe("environment");
+    // El botón es la etiqueta del campo, a la vista y de 44 px o más.
+    const boton = p.locator('label[for="foto-rapida"]');
+    await expect.poll(() => boton.isVisible()).toBe(true);
+    expect(await pequenos(p, 'label[for="foto-rapida"]')).toEqual([]);
+    const antes = await p.locator("[data-galeria]").getAttribute("data-galeria").catch(() => "0");
+    // Elegir la foto basta: se reduce y se guarda sola, sin otro botón.
+    await campo.setInputFiles({ name: "foto.jpg", mimeType: "image/jpeg", buffer: await foto(p) });
+    await expect.poll(() => p.locator("[data-estado-foto-rapida]").textContent(), { timeout: 15_000 }).toContain("Anotado en el diario con 1 foto.");
+    await expect.poll(() => p.locator("[data-galeria]").getAttribute("data-galeria")).toBe(String(Number(antes ?? 0) + 1));
+    // La recién hecha es la portada por ser la más reciente; «Portada» la fija.
+    const elegir = p.locator("[data-elegir-portada]").first();
+    const fotoId = await elegir.getAttribute("data-elegir-portada");
+    await elegir.click();
+    await expect.poll(() => p.locator("[data-es-portada]").count()).toBe(1);
+    await expect.poll(() => p.locator("figure[data-portada]").getAttribute("data-portada")).toBe("elegida");
+    const inicio = await (await e.pedir("/")).text();
+    expect(inicio).toMatch(new RegExp(`<img [^>]*src="/cultivos/fotos/${fotoId}\\?tam=miniatura"[^>]*data-portada="${fotoId}"`));
+    await p.close();
+  });
+
   it("cosecha: peso y oleada con teclado numérico", async () => {
     const p = await abrir(`/rapido?accion=cosecha&cultivo=${bloqueA}`);
     expect(await p.locator("#peso-rapido").getAttribute("inputmode")).toBe("decimal");
@@ -255,6 +279,27 @@ describe.skipIf(!navegador)("acciones rápidas en el móvil", () => {
     await p.locator("[data-boton-accion]").click();
     await p.waitForURL(new RegExp(`/rapido\\?cultivo=${bloqueA}$`));
     expect(await p.locator("[data-acciones-rapidas] [data-accion]").count()).toBe(7);
+    await sinJs.close();
+  });
+
+  it("sin JavaScript, Fotos sigue: la foto se sube con «Guardar la foto», «Portada» la elige y cada foto enlaza a su original", async () => {
+    const conJs = await abrir(`/cultivos/${bloqueA}/fotos`);
+    const jpeg = await foto(conJs);
+    await conJs.close();
+    const sinJs = await navegador!.newContext({ viewport: { width: 390, height: 844 }, javaScriptEnabled: false });
+    const p = await sinJs.newPage();
+    await p.goto(`${e.url}/cultivos/${bloqueA}/fotos`);
+    expect(await p.locator("[data-foto-rapida]").getAttribute("data-foto-rapida")).toBe("sin-js");
+    const antes = Number((await p.locator("[data-galeria]").getAttribute("data-galeria").catch(() => null)) ?? 0);
+    await p.locator("#foto-rapida").setInputFiles({ name: "sin-js.jpg", mimeType: "image/jpeg", buffer: jpeg });
+    await Promise.all([p.waitForLoadState("load"), p.getByRole("button", { name: "Guardar la foto" }).click()]);
+    await expect.poll(async () => Number(await p.locator("[data-galeria]").getAttribute("data-galeria"))).toBe(antes + 1);
+    // «Portada» de la primera foto: un formulario que recarga la página con ella elegida.
+    const primera = p.locator("[data-elegir-portada]").first();
+    const id = await primera.getAttribute("data-elegir-portada");
+    await Promise.all([p.waitForLoadState("load"), primera.click()]);
+    await expect.poll(() => p.locator(`[data-foto="${id}"] [data-es-portada]`).count()).toBe(1);
+    expect(await p.locator(`[data-foto="${id}"] [data-abrir-visor]`).getAttribute("href")).toBe(`/cultivos/fotos/${id}`);
     await sinJs.close();
   });
 });

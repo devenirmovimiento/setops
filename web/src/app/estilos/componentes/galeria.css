@@ -2,7 +2,8 @@
    completa, la comparación de dos fotos (`comparar-fotos.tsx`), el filtro del diario y las
    etiquetas de las anotaciones (`filtro-diario.tsx`, `campo-etiquetas.tsx`). */
 
-/* Galería: tramos por fase, cada uno con su rejilla de miniaturas. */
+/* Galería: tramos por fase, cada uno con su rejilla de fotos a buen tamaño (cada una trae
+   sus tamaños en `srcset` y el navegador carga el que le basta). */
 .galeria-diario {
   display: grid;
   gap: var(--espacio-5);
@@ -18,7 +19,7 @@
   margin: 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
   gap: var(--espacio-4);
 }
 
@@ -46,7 +47,7 @@
   display: block;
   width: 100%;
   height: auto;
-  aspect-ratio: 1;
+  aspect-ratio: 4 / 3;
   object-fit: cover;
   transition: transform var(--mov) var(--curva);
 }
@@ -75,6 +76,47 @@
 .galeria-comparar[aria-current] {
   font-weight: var(--peso-medio);
   color: var(--acento);
+}
+
+/* «Portada» de cada foto: un formulario con un botón discreto, o la marca de la que ya lo es. */
+.galeria-portada {
+  display: contents;
+}
+
+.galeria-es-portada {
+  padding: 0 var(--espacio-2);
+  border-radius: var(--radio-pildora);
+  background: var(--acento-fondo);
+  color: var(--acento);
+  font-size: var(--letra-minima);
+  font-weight: var(--peso-medio);
+}
+
+/* «Hacer una foto» en un toque: con JavaScript, el campo de archivo no se ve y su etiqueta es
+   el botón; su foco se dibuja en la etiqueta. Sin JavaScript, el campo y «Guardar la foto». */
+.foto-rapida {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espacio-2) var(--espacio-3);
+}
+
+.foto-rapida input[type="file"]:focus-visible + label {
+  outline: var(--grosor-grueso) solid var(--foco);
+  outline-offset: 2px;
+}
+
+.foto-rapida label[aria-disabled="true"] {
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+.etiqueta-foto-rapida {
+  font-weight: var(--peso-medio);
+}
+
+.foto-rapida > small:empty {
+  display: none;
 }
 
 /* Visor a pantalla completa: un <dialog> modal que ocupa toda la ventana. */
@@ -259,11 +301,11 @@
   }
 }
 
-/* Pantallas estrechas (contenido de hasta 30rem): miniaturas más pequeñas. */
+/* Pantallas estrechas (contenido de hasta 30rem): una foto por fila. */
 @container contenido (width <= 30rem) {
-  /* Galería del diario: miniaturas más pequeñas y el visor sin márgenes. */
+  /* Galería: una foto por fila, a todo el ancho. */
   .galeria-rejilla {
-    grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr));
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--espacio-3);
   }
 }
