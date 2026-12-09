@@ -1,10 +1,13 @@
 // Rendimiento de un cultivo por oleada (src/lib/cultivos.ts, `rendimiento`): las cifras
-// de tiempos, la tabla por oleada y un gráfico de barras SVG pequeño. El gráfico es
-// decorativo para los lectores de pantalla salvo su resumen en texto (figcaption), y la
-// tabla tiene las mismas cifras.
+// de tiempos, la tabla por oleada y un gráfico de barras SVG pequeño (`MarcoGrafica`). Para
+// los lectores de pantalla, el gráfico es su resumen en texto (figcaption), y la tabla tiene
+// las mismas cifras.
 
 import { gramos, type OleadaRendimiento, type Rendimiento } from "@/lib/cultivos";
+import { escalaVertical, geometria, redondear, type PuntoLectura } from "@/lib/grafica";
 import { dias, porcentaje } from "./lista-cultivos";
+import { MarcoGrafica } from "./marco-grafica";
+import { Barras } from "./primitivas-grafica";
 
 /** «Oleada 2» o «Sin oleada». */
 export function nombreOleada(oleada: number | null): string {
@@ -28,44 +31,57 @@ export function resumenOleadas(oleadas: OleadaRendimiento[]): string {
   );
 }
 
-const ANCHO = 320;
-const ALTO = 140;
-const MARGEN_ARRIBA = 18;
-const MARGEN_ABAJO = 22;
+/** Gráfica pequeña, sin eje Y: el peso va escrito sobre cada barra. */
+const GEOMETRIA_OLEADAS = { ancho: 320, alto: 140, margenes: { izq: 0, der: 0, arr: 18, aba: 22 } };
 
 /** Barras de los gramos de cada oleada, con el peso encima y el número debajo. */
 export function BarrasOleadas({ oleadas, id }: { oleadas: OleadaRendimiento[]; id: string }) {
+  const geo = geometria(GEOMETRIA_OLEADAS);
   const maximo = Math.max(...oleadas.map((o) => o.gramos), 0);
-  const hueco = ANCHO / Math.max(oleadas.length, 1);
+  const hueco = geo.anchoArea / Math.max(oleadas.length, 1);
   const ancho = Math.min(48, hueco * 0.6);
-  const alto = ALTO - MARGEN_ARRIBA - MARGEN_ABAJO;
+  const py = escalaVertical(geo, 0, maximo || 1);
+  const barras = oleadas.map((o, i) => {
+    const y = maximo > 0 ? py(o.gramos) : geo.y1;
+    return { o, x: geo.x0 + hueco * i + (hueco - ancho) / 2, y };
+  });
+  // Lo que se lee con el puntero o el teclado: una por oleada, en lo alto de su barra.
+  const lectura: PuntoLectura[] = barras.map(({ o, x, y }) => ({
+    x: redondear(x + ancho / 2),
+    titulo: nombreOleada(o.oleada),
+    valores: [{ texto: `${gramos(o.gramos)} en ${o.cosechas} ${o.cosechas === 1 ? "cosecha" : "cosechas"}`, y: redondear(y) }],
+  }));
   return (
-    <figure className="barras-oleadas" data-barras-oleadas>
-      {/* Los gramos de cada oleada en palabras: lo que lee el lector de pantalla; a la vista, sobre cada barra. */}
-      <figcaption id={id}>
-        Gramos por oleada. <span data-resumen-lista="">{resumenOleadas(oleadas)}</span>
-      </figcaption>
-      <svg viewBox={`0 0 ${ANCHO} ${ALTO}`} role="img" aria-labelledby={id} focusable="false" fontSize={11}>
-        <line className="base" x1={0} x2={ANCHO} y1={ALTO - MARGEN_ABAJO} y2={ALTO - MARGEN_ABAJO} />
-        {oleadas.map((o, i) => {
-          const h = maximo > 0 ? (o.gramos / maximo) * alto : 0;
-          const x = hueco * i + (hueco - ancho) / 2;
-          const y = ALTO - MARGEN_ABAJO - h;
-          const centro = (x + ancho / 2).toFixed(1);
-          return (
-            <g key={o.oleada ?? "sin"} className={o.oleada === null ? "barra sin-oleada" : "barra"}>
-              <rect x={x.toFixed(1)} y={y.toFixed(1)} width={ancho.toFixed(1)} height={h.toFixed(1)} />
-              <text className="valor" x={centro} y={(y - 4).toFixed(1)} textAnchor="middle">
-                {gramos(o.gramos)}
-              </text>
-              <text className="eje" x={centro} y={ALTO - 6} textAnchor="middle">
-                {o.oleada === null ? "sin" : o.oleada}
-              </text>
-            </g>
-          );
-        })}
-      </svg>
-    </figure>
+    <MarcoGrafica
+      className="barras-oleadas"
+      data-barras-oleadas
+      /* Los gramos de cada oleada en palabras: lo que lee el lector de pantalla; a la vista, sobre cada barra. */
+      idCabecera={id}
+      cabecera={
+        <>
+          Gramos por oleada. <span data-resumen-lista="">{resumenOleadas(oleadas)}</span>
+        </>
+      }
+      geo={geo}
+      svg={{ "aria-labelledby": id, fontSize: 11 }}
+      lectura={{ puntos: lectura, distanciaMax: hueco / 2, nombre: "Leer los gramos de cada oleada" }}
+    >
+      <line className="base" x1={geo.x0} x2={geo.x1} y1={geo.y1} y2={geo.y1} />
+      {barras.map(({ o, x, y }) => {
+        const centro = (x + ancho / 2).toFixed(1);
+        return (
+          <g key={o.oleada ?? "sin"} className={o.oleada === null ? "barra sin-oleada" : "barra"}>
+            <Barras barras={[{ clave: "b", x, y, ancho, alto: geo.y1 - y }]} />
+            <text className="valor" x={centro} y={(y - 4).toFixed(1)} textAnchor="middle">
+              {gramos(o.gramos)}
+            </text>
+            <text className="eje" x={centro} y={geo.alto - 6} textAnchor="middle">
+              {o.oleada === null ? "sin" : o.oleada}
+            </text>
+          </g>
+        );
+      })}
+    </MarcoGrafica>
   );
 }
 

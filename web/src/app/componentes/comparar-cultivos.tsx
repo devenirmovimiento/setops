@@ -1,6 +1,6 @@
 // Comparación de cultivos (en «Todos», /cultivos/todos?ids=…): la tabla lado a lado y una gráfica por
 // magnitud con una línea por cultivo, con el eje X en días desde el inicio de cada uno.
-// SVG generado en el servidor, sin JavaScript. Las líneas se distinguen por el trazo
+// SVG generado en el servidor con `MarcoGrafica`; sin JavaScript se ve igual. Las líneas se distinguen por el trazo
 // (continua, discontinua, punteada, de raya y punto) y una leyenda en texto, no solo por
 // el color; debajo, una tabla con la media de cada día.
 
@@ -11,10 +11,11 @@ import { marcasDias, type CultivoComparado, type MediaDiaria } from "@/lib/compa
 import { gramos } from "@/lib/cultivos";
 import { rutaInformeCultivo } from "@/lib/secciones-cultivo";
 import type { VariableClima } from "@/lib/estadisticas";
-import { escalaY, tramos } from "@/lib/grafica";
+import { escalaVertical, escalaX, escalaY, geometria, redondear, tramos, type PuntoLectura } from "@/lib/grafica";
 import { ActuadorResumen, EnConsignaResumen, MedidaResumen, SIN_DATO, numero } from "./clima-cultivo";
 import { dias, porcentaje } from "./lista-cultivos";
-import { Plegable } from "./plegable";
+import { MarcoGrafica } from "./marco-grafica";
+import { EjeX, EjeY, Leyenda, MuestraTrazo, SerieLinea, SinDatos, TablaGrafica } from "./primitivas-grafica";
 
 /** Trazo de la línea de cada cultivo, por su posición; el dibujo va en globals.css. */
 export const TRAZOS = ["continua", "discontinua", "punteada", "de raya y punto"] as const;
@@ -123,24 +124,6 @@ export function TablaComparar({ cultivos }: { cultivos: CultivoComparado[] }) {
   );
 }
 
-const ANCHO = 720;
-const ALTO = 220;
-const M = { izq: 52, der: 12, arr: 10, aba: 26 };
-
-function fmtEje(v: number): string {
-  if (v % 1 === 0) return numero(v, 0);
-  return numero(v, Math.abs(v * 10 - Math.round(v * 10)) < 1e-6 ? 1 : 2);
-}
-
-/** Muestra del trazo para la leyenda: el mismo dibujo que la línea. */
-function MuestraTrazo({ i }: { i: number }) {
-  return (
-    <svg className="muestra-trazo" viewBox="0 0 36 10" width="36" height="10" aria-hidden="true">
-      <line className={`linea-comparar linea-${i}`} x1="1" x2="35" y1="5" y2="5" />
-    </svg>
-  );
-}
-
 /** Gráfica de una magnitud con una línea por cultivo, en días desde su inicio. */
 export function GraficaComparar({
   cultivos,
@@ -166,14 +149,13 @@ export function GraficaComparar({
   const conDatos = valores.length > 0;
   const maxDia = Math.max(1, ...cultivos.map((c) => c.duracion_dias), ...series.flatMap((s) => s.puntos.map((p) => p.t)));
   const y = escalaY(valores, minimoRango);
-  const ancho = ANCHO - M.izq - M.der;
-  const alto = ALTO - M.arr - M.aba;
-  const px = (d: number) => M.izq + (d / maxDia) * ancho;
-  const py = (v: number) => M.arr + (1 - (v - y.min) / (y.max - y.min)) * alto;
+  const geo = geometria();
+  const px = escalaX(geo, 0, maxDia);
+  const py = escalaVertical(geo, y.min, y.max);
   const id = `comparar-${variable}`;
   const fmt = (v: number | null) => (v === null ? "sin dato" : numero(v, decimales));
 
-  // Días con algún dato en algún cultivo, para la tabla.
+  // Días con algún dato en algún cultivo, para la tabla y la lectura.
   const diasTabla = [...new Set(series.flatMap((s) => s.puntos.filter((p) => p.v !== null).map((p) => p.t)))].sort(
     (a, b) => a - b,
   );
@@ -184,111 +166,81 @@ export function GraficaComparar({
     const media = con.reduce((a, p) => a + p.v, 0) / con.length;
     return `${nombre}: ${con.length} ${con.length === 1 ? "día" : "días"} con dato, media de las medias diarias ${fmt(media)} ${unidad}.`;
   });
+  const valorDia = (s: (typeof series)[number], d: number) => s.puntos.find((p) => p.t === d)?.v ?? null;
+  // Lo que se lee con el puntero o el teclado: un punto por día con dato, con el valor de cada cultivo.
+  const lectura: PuntoLectura[] = diasTabla.map((d) => ({
+    x: redondear(px(d)),
+    titulo: `Día ${d}`,
+    valores: series.flatMap((s, i) => {
+      const v = valorDia(s, d);
+      return v === null
+        ? []
+        : [{ texto: `${series.length > 1 ? `${s.c.cultivo.nombre}: ` : ""}${fmt(v)} ${unidad}`, y: redondear(py(v)), clase: `linea-${i}` }];
+    }),
+  }));
 
   return (
-    <figure className="grafica grafica-comparar" data-grafica-comparar data-variable={variable}>
-      <figcaption>
-        <span className="titulo-grafica">{titulo}</span>
-        <span className="meta">media de cada día, en {unidad}</span>
-      </figcaption>
-      <ul className="leyenda-comparar">
-        {series.map((s, i) => (
-          <li key={s.c.cultivo.id}>
-            <MuestraTrazo i={i} /> Línea {TRAZOS[i]}: {s.c.cultivo.nombre}
-          </li>
-        ))}
-      </ul>
-      <svg
-        viewBox={`0 0 ${ANCHO} ${ALTO}`}
-        role="img"
-        aria-describedby={`resumen-${id}`}
-        aria-label={
-          conDatos
-            ? `${titulo} por día de cultivo, una línea por cultivo`
-            : `${titulo}: sin datos de ninguno de los cultivos`
-        }
-      >
-        {y.marcas.map((v) => (
-          <g key={`y${v}`}>
-            <line className="rejilla" x1={M.izq} x2={ANCHO - M.der} y1={py(v)} y2={py(v)} />
-            <text className="eje" x={M.izq - 6} y={py(v) + 4} textAnchor="end">
-              {fmtEje(v)}
-            </text>
-          </g>
-        ))}
-        {marcasDias(maxDia).map((d) => (
-          <g key={`x${d}`}>
-            <line className="rejilla" x1={px(d)} x2={px(d)} y1={M.arr} y2={ALTO - M.aba} />
-            <text className="eje" x={px(d)} y={ALTO - 8} textAnchor="middle">
-              {d === 0 ? "día 0" : d}
-            </text>
-          </g>
-        ))}
-        {series.map((s, i) => (
-          <g key={s.c.cultivo.id} data-serie={s.c.cultivo.nombre}>
-            {/* Un día sin dato corta la línea. */}
-            {tramos(s.puntos, 1).map((tr, j) =>
-              tr.length === 1 ? (
-                <circle
-                  key={j}
-                  className={`punto-comparar linea-${i}`}
-                  cx={px(tr[0].t).toFixed(1)}
-                  cy={py(tr[0].v as number).toFixed(1)}
-                  r={2.5}
-                />
-              ) : (
-                <path
-                  key={j}
-                  className={`linea-comparar linea-${i}`}
-                  data-trazo={i}
-                  d={tr.map((p, k) => `${k ? "L" : "M"}${px(p.t).toFixed(1)},${py(p.v as number).toFixed(1)}`).join("")}
-                />
-              ),
-            )}
-          </g>
-        ))}
-        {!conDatos ? (
-          <text className="sin-datos" x={M.izq + ancho / 2} y={M.arr + alto / 2} textAnchor="middle">
-            Sin datos de ninguno de los cultivos
-          </text>
-        ) : null}
-      </svg>
-      <ul className="resumen-actividad" id={`resumen-${id}`}>
-        {resumen.map((r, i) => (
-          <li key={i}>{r}</li>
-        ))}
-      </ul>
-      {diasTabla.length ? (
-        <Plegable className="tabla-grafica" resumen="Ver los datos en una tabla (media de cada día)">
-          <div className="tabla-desplazable" tabIndex={0} role="region" aria-label={`Tabla de ${titulo}`}>
-            <table>
-              <caption>
+    <MarcoGrafica
+      className="grafica-comparar"
+      data-grafica-comparar
+      data-variable={variable}
+      titulo={titulo}
+      meta={`media de cada día, en ${unidad}`}
+      antes={
+        <Leyenda
+          entradas={series.map((s, i) => ({
+            clave: s.c.cultivo.id,
+            muestra: <MuestraTrazo className={`linea-comparar linea-${i}`} />,
+            texto: `Línea ${TRAZOS[i]}: ${s.c.cultivo.nombre}`,
+          }))}
+        />
+      }
+      geo={geo}
+      svg={{
+        "aria-describedby": `resumen-${id}`,
+        "aria-label": conDatos ? `${titulo} por día de cultivo, una línea por cultivo` : `${titulo}: sin datos de ninguno de los cultivos`,
+      }}
+      lectura={{ puntos: lectura, distanciaMax: Math.max(geo.anchoArea / maxDia, 8), nombre: `Leer los valores de ${titulo}` }}
+      despues={
+        <ul className="resumen-actividad" id={`resumen-${id}`}>
+          {resumen.map((r, i) => (
+            <li key={i}>{r}</li>
+          ))}
+        </ul>
+      }
+      tabla={
+        diasTabla.length ? (
+          <TablaGrafica
+            resumen="Ver los datos en una tabla (media de cada día)"
+            etiqueta={`Tabla de ${titulo}`}
+            caption={
+              <>
                 {titulo}: media de cada día de cultivo, en {unidad}. El día 0 es el del inicio.
-              </caption>
-              <thead>
-                <tr>
-                  <th scope="col">Día</th>
-                  {series.map((s) => (
-                    <th key={s.c.cultivo.id} scope="col">
-                      {s.c.cultivo.nombre}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {diasTabla.map((d) => (
-                  <tr key={d}>
-                    <th scope="row">{d}</th>
-                    {series.map((s) => (
-                      <td key={s.c.cultivo.id}>{fmt(s.puntos.find((p) => p.t === d)?.v ?? null)}</td>
-                    ))}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </Plegable>
-      ) : null}
-    </figure>
+              </>
+            }
+            columnas={["Día", ...series.map((s) => s.c.cultivo.nombre)]}
+            filas={diasTabla.map((d) => ({ clave: d, cabecera: d, celdas: series.map((s) => fmt(valorDia(s, d))) }))}
+          />
+        ) : null
+      }
+    >
+      <EjeY geo={geo} marcas={y.marcas} y={py} />
+      <EjeX geo={geo} marcas={marcasDias(maxDia).map((d) => ({ v: d, texto: d === 0 ? "día 0" : String(d) }))} x={px} />
+      {series.map((s, i) => (
+        <g key={s.c.cultivo.id} data-serie={s.c.cultivo.nombre}>
+          {/* Un día sin dato corta la línea. */}
+          <SerieLinea
+            tramos={tramos(s.puntos, 1)}
+            x={px}
+            y={py}
+            className={`linea-comparar linea-${i}`}
+            claseSuelto={`punto-comparar linea-${i}`}
+            radio={2.5}
+            datos={{ "data-trazo": i }}
+          />
+        </g>
+      ))}
+      {!conDatos ? <SinDatos geo={geo}>Sin datos de ninguno de los cultivos</SinDatos> : null}
+    </MarcoGrafica>
   );
 }

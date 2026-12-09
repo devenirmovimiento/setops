@@ -310,4 +310,42 @@ describe.skipIf(!navegador)("teclado y accesibilidad en el navegador", () => {
     }
     expect(informe.join("\n\n")).toBe("");
   });
+
+  it("las gráficas se leen con el teclado y con el puntero: un deslizador encima de cada una", async () => {
+    const p = await abrir("/referencia/componentes/marco-grafica");
+    const deslizadores = p.getByRole("slider");
+    // La de línea y la de barras; la que no tiene datos no tiene nada que leer.
+    expect(await deslizadores.count()).toBe(2);
+    const linea = p.getByRole("slider", { name: "Leer los valores del ejemplo de humedad" });
+    await linea.focus();
+    // Al llegar, lo más reciente; las flechas pasan de un punto a otro, Inicio va al primero.
+    const ultimo = await linea.getAttribute("aria-valuetext");
+    expect(ultimo).toMatch(/^\d+ dic, \d\d:\d\d: \d+,\d %$/);
+    await p.keyboard.press("ArrowLeft");
+    expect(await linea.getAttribute("aria-valuetext")).not.toBe(ultimo);
+    await p.keyboard.press("Home");
+    expect(await linea.getAttribute("aria-valuenow")).toBe("1");
+    // La etiqueta se ve, con la misma hora que anuncia el deslizador.
+    const hora = (await linea.getAttribute("aria-valuetext"))!.split(": ")[0];
+    // (La etiqueta es decorativa, aria-hidden: lo que oye el lector de pantalla es el deslizador.)
+    const etiqueta = p.locator('[aria-hidden="true"]').getByText(hora, { exact: true });
+    await expect.poll(() => etiqueta.isVisible()).toBe(true);
+    await p.keyboard.press("Escape");
+    await expect.poll(() => etiqueta.count()).toBe(0);
+
+    // Con el puntero: encima de la tercera barra, su día y su valor.
+    const barras = p.locator('[data-ejemplo-marco="barras"] svg[role="img"]');
+    await barras.scrollIntoViewIfNeeded();
+    const caja = (await barras.boundingBox())!;
+    await p.mouse.move(caja.x + caja.width * 0.62, caja.y + caja.height / 2);
+    await p.mouse.move(caja.x + caja.width * 0.63, caja.y + caja.height / 2);
+    await expect.poll(() => p.locator('[aria-hidden="true"]').getByText("340 g", { exact: true }).isVisible()).toBe(true);
+    await expect.poll(() => p.locator('[aria-hidden="true"]').getByText("Miércoles", { exact: true }).isVisible()).toBe(true);
+    await p.close();
+
+    // Las del histórico: cada una con datos lleva el suyo (la de sin datos, no).
+    const graficas = await abrir("/referencia/componentes/grafica");
+    expect(await graficas.getByRole("slider").count()).toBe(2);
+    await graficas.close();
+  });
 });

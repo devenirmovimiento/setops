@@ -1,8 +1,9 @@
-/* 4. Componentes · Explorador de gráficas (grafica-explorador.tsx, lienzo-explorador.tsx):
-   el tramo elegido, las series por caja, la lectura bajo el puntero y la descarga. */
+/* 4. Componentes · Explorador de gráficas (grafica-explorador.tsx; el acercamiento y la
+   descarga, en la capa común lectura-grafica.tsx): el tramo elegido, las series por caja y la
+   descarga. */
 
 /* Arrastrar sobre la gráfica elige un tramo: ni selecciona texto ni desplaza de lado. */
-.lienzo-explorador.con-zoom {
+.lienzo-grafica.con-zoom {
   cursor: crosshair;
   user-select: none;
 }
@@ -68,18 +69,6 @@
 
 .grafica .nombre-serie {
   fill: var(--texto);
-}
-
-.etiqueta-explorador {
-  display: grid;
-  gap: var(--espacio-1);
-  white-space: normal;
-  width: max-content;
-  max-width: 18rem;
-}
-
-.etiqueta-explorador .marca-lectura {
-  color: var(--texto-secundario);
 }
 
 .resumen-series {

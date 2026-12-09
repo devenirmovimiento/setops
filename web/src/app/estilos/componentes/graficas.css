@@ -1,4 +1,8 @@
-/* 4. Componentes · Gráficas (`grafica.tsx`): figura, capa de lectura, ejes, series y consigna. */
+/* 4. Componentes · Gráficas: el marco común (`marco-grafica.tsx`), la capa de lectura
+   (`lectura-grafica.tsx`), las primitivas (`primitivas-grafica.tsx`: ejes, series, consigna,
+   leyenda) y lo propio de cada gráfica que no tiene hoja. El color de una serie es siempre
+   `--serie`: lo pone la clase de la magnitud (`hr`, `co2`, `temp`, `vpd`, de los tokens
+   `--serie-*`) o la de su categoría (`linea-N` en comparar.css, `serie-eN` en explorador.css). */
 
 .graficas {
   display: grid;
@@ -56,11 +60,26 @@
   height: auto;
 }
 
-/* Capa de lectura (lectura-grafica.tsx): línea vertical, punto y etiqueta con la hora y
-   el valor bajo el puntero. pan-y deja desplazar la página en vertical con el dedo. */
+/* Capa de lectura (lectura-grafica.tsx): línea (o anillo), punto y etiqueta con lo que dice
+   el punto bajo el puntero, el dedo o el teclado. pan-y deja desplazar la página en vertical
+   con el dedo. */
 .lienzo-grafica {
+  display: block;
   position: relative;
   touch-action: pan-y;
+}
+
+/* El deslizador del teclado: cubre la gráfica sin tapar el puntero, y se ve al enfocarlo. */
+.foco-lectura {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: var(--radio);
+}
+
+.foco-lectura:focus-visible {
+  outline: var(--grosor-medio) solid var(--foco);
+  outline-offset: 2px;
 }
 
 .capa-lectura {
@@ -73,26 +92,39 @@
   height: 100%;
 }
 
-.grafica .linea-lectura {
+.linea-lectura {
   stroke: var(--texto-secundario);
   stroke-width: 1;
+  vector-effect: non-scaling-stroke;
 }
 
-.grafica .punto-lectura,
+.anillo-lectura {
+  fill: none;
+  stroke: var(--texto);
+  stroke-width: 1.5;
+}
+
+.punto-lectura,
 .nube-clima .punto-nube {
   fill: var(--serie);
   stroke: var(--superficie-papel);
   stroke-width: 1.5;
 }
 
-.grafica .punto-lectura-segunda {
+.punto-lectura-segunda {
   fill: var(--superficie-papel);
   stroke: var(--serie);
 }
 
+/* Una línea por valor: la hora (o el día, el grupo…) y debajo lo que vale cada serie. */
 .etiqueta-lectura {
   position: absolute;
   top: 0;
+  z-index: var(--capa-rotulo);
+  display: grid;
+  gap: var(--espacio-1);
+  width: max-content;
+  max-width: 18rem;
   margin: 0 0 0 var(--espacio-2);
   padding: var(--espacio-1) var(--espacio-2);
   background: var(--superficie-elevada);
@@ -101,7 +133,6 @@
   font-size: var(--letra-pequena);
   font-family: var(--fuente-datos);
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
 }
 
 .etiqueta-lectura.a-la-izquierda {
@@ -109,7 +140,14 @@
   transform: translateX(-100%);
 }
 
-.hora-lectura {
+/* En la minigráfica, encima de la línea para no taparla. */
+.minigrafica .etiqueta-lectura {
+  top: auto;
+  bottom: 100%;
+}
+
+.hora-lectura,
+.marca-lectura {
   color: var(--texto-secundario);
 }
 
@@ -139,8 +177,38 @@
   stroke-dasharray: 9 3 1.5 3;
 }
 
+/* Leyenda en texto (`Leyenda`): una entrada por serie con su muestra de trazo o de color. */
+.leyenda-grafica {
+  list-style: none;
+  margin: var(--espacio-2) 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espacio-2) var(--espacio-5);
+  font-size: var(--letra-pequena);
+}
+
+.leyenda-grafica li {
+  display: flex;
+  align-items: center;
+  gap: var(--espacio-3);
+}
+
 .grafica .leyenda-series {
   margin: var(--espacio-2) 0 0;
+}
+
+.grafica .muestra-trazo {
+  display: inline-block;
+  width: 36px;
+  flex: none;
+}
+
+/* Muestra de color de una serie de barras o áreas (`MuestraColor`): más que `.grafica svg`. */
+.grafica .muestra-serie {
+  flex: none;
+  width: 12px;
+  height: 12px;
 }
 
 .grafica .muestra-trazo .serie {

@@ -9,37 +9,6 @@
   opacity: 0.75;
 }
 
-/* Marcas del diario de cultivo: cambio de fase (triángulo, musgo) y cosecha (punto, ámbar).
-   Y de la salud de una placa: reinicio (rombo, tinta suave). */
-.grafica .marca-cultivo line {
-  stroke-width: 1.2;
-  stroke-dasharray: 4 3;
-}
-
-.grafica .marca-fase line {
-  stroke: var(--acento);
-}
-
-.grafica .marca-fase path {
-  fill: var(--acento);
-}
-
-.grafica .marca-cosecha line {
-  stroke: var(--aviso);
-}
-
-.grafica .marca-cosecha circle {
-  fill: var(--aviso);
-}
-
-.grafica .marca-reinicio line {
-  stroke: var(--texto-secundario);
-}
-
-.grafica .marca-reinicio path {
-  fill: var(--texto-secundario);
-}
-
 .resumen-marcas li::before {
   content: "▼ ";
   color: var(--acento);
@@ -65,50 +34,51 @@
   font-size: var(--letra-pequena);
 }
 
-/* Marcas del explorador de gráficas (grafica-explorador.tsx) y de su lista: el color va en
-   `--marca`, gris si el tipo no tiene uno propio. */
+/* Marcas verticales (`MarcasVerticales`, primitivas-grafica.tsx) y su lista en el explorador:
+   el color va en `--marca`, gris si el tipo no tiene uno propio. Fase en musgo; cosecha y
+   traslado en ámbar; alerta e incidencia en rojo; reinicio de la placa y nota en tinta suave. */
 .lista-marcas li {
   --marca: var(--texto-secundario);
 }
 
-.grafica .marca-explorador {
+.marca-grafica {
   --marca: var(--texto-secundario);
 }
 
-.grafica .marca-explorador .linea-marca {
+.marca-grafica .linea-marca {
   stroke: var(--marca);
   stroke-width: 1.2;
   stroke-dasharray: 4 3;
 }
 
-.grafica .marca-explorador .zona-marca {
+.marca-grafica .zona-marca {
   stroke: var(--marca);
   stroke-width: 10;
   stroke-opacity: 0;
   pointer-events: stroke;
 }
 
-.grafica .marca-explorador .cabeza-marca {
+.marca-grafica .cabeza-marca {
   fill: var(--marca);
   stroke: var(--marca);
   stroke-width: 1.2;
 }
 
-.grafica .marca-explorador.marca-fase,
+.marca-grafica.marca-fase,
 .lista-marcas .marca-fase {
   --marca: var(--acento);
 }
 
-.grafica .marca-explorador.marca-cosecha,
+.marca-grafica.marca-cosecha,
 .lista-marcas .marca-cosecha,
-.grafica .marca-explorador.marca-traslado,
+.marca-grafica.marca-traslado,
 .lista-marcas .marca-traslado {
   --marca: var(--aviso);
 }
 
-.grafica .marca-explorador.marca-alerta,
+.marca-grafica.marca-alerta,
 .lista-marcas .marca-alerta,
-.grafica .marca-explorador.marca-incidencia,
+.marca-grafica.marca-incidencia,
 .lista-marcas .marca-incidencia {
   --marca: var(--peligro);
 }

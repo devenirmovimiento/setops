@@ -35,6 +35,7 @@ import { CatalogoPaleta } from "./paleta";
 import { CatalogoTareas } from "./tareas";
 import { CatalogoLineaActividad } from "./linea-actividad";
 import { CatalogoFlujo } from "./flujo";
+import { CatalogoMarcoGrafica } from "./marco-grafica";
 import { CatalogoMinigrafica } from "./minigrafica";
 import { CatalogoGrafica } from "./grafica";
 import { CatalogoGraficaExplorador } from "./grafica-explorador";
@@ -85,6 +86,7 @@ export const PIEZAS: Record<IdSeccion, ComponentType<PropsPieza>> = {
   tareas: CatalogoTareas,
   "linea-actividad": CatalogoLineaActividad,
   flujo: CatalogoFlujo,
+  "marco-grafica": CatalogoMarcoGrafica,
   minigrafica: CatalogoMinigrafica,
   grafica: CatalogoGrafica,
   "grafica-explorador": CatalogoGraficaExplorador,

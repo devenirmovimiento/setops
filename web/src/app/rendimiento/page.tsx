@@ -42,7 +42,7 @@ import { AyudaTermino } from "@/app/componentes/ayuda-termino";
 import { cargarVista } from "@/lib/vista-activa";
 import { BotonEnlace } from "@/app/componentes/boton";
 import { Campo } from "@/app/componentes/campo";
-import { Plegable } from "@/app/componentes/plegable";
+import { TablaGrafica } from "@/app/componentes/primitivas-grafica";
 import { Tarjeta } from "@/app/componentes/tarjeta";
 import { formatoFecha } from "@/lib/fechas";
 import { SelectorSegmentado } from "@/app/componentes/selector-segmentado";
@@ -501,42 +501,41 @@ function SeccionClima({ puntos }: { puntos: PuntoClima[] }) {
               <NubeClima key={v} puntos={puntos} variable={v} />
             ))}
           </div>
-          <Plegable className="tabla-grafica" resumen="Ver los datos en una tabla">
-            <div className="tabla-desplazable" tabIndex={0} role="region" aria-label="Tabla de clima y rendimiento">
-              <table data-tabla-clima-rendimiento>
-                <caption>
-                  Eficiencia y tiempo en consigna durante la fructificación de cada cultivo cerrado (el número es el de su
-                  punto).
-                </caption>
-                <thead>
-                  <tr>
-                    <th scope="col">Cultivo</th>
-                    <th scope="col">Eficiencia</th>
-                    <th scope="col">Humedad en consigna</th>
-                    <th scope="col">Temperatura en consigna</th>
-                    <th scope="col">CO₂ bajo el máximo</th>
-                    <th scope="col">Tramo</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {puntos.map((p, i) => (
-                    <tr key={p.id}>
-                      <th scope="row">
-                        {i + 1}. <Link href={`/cultivos/${p.id}/rendimiento`}>{p.nombre}</Link>
-                      </th>
-                      <td>{decimal(p.eficiencia_pct)} %</td>
-                      {VARIABLES_CLIMA.map((v) => (
-                        <td key={v}>
-                          {p.recortado ? <span className="no-disponible">no disponible</span> : p.en_consigna[v] === null ? SIN_DATO : `${numero(p.en_consigna[v], 0)} %`}
-                        </td>
-                      ))}
-                      <td>{textoOrigen(p.origen)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </Plegable>
+          <TablaGrafica
+            resumen="Ver los datos en una tabla"
+            etiqueta="Tabla de clima y rendimiento"
+            datosTabla={{ "data-tabla-clima-rendimiento": true }}
+            caption={
+              <>
+                Eficiencia y tiempo en consigna durante la fructificación de cada cultivo cerrado (el número es el de su
+                punto).
+              </>
+            }
+            columnas={["Cultivo", "Eficiencia", "Humedad en consigna", "Temperatura en consigna", "CO₂ bajo el máximo", "Tramo"]}
+            filas={puntos.map((p, i) => ({
+              clave: p.id,
+              cabecera: (
+                <>
+                  {i + 1}. <Link href={`/cultivos/${p.id}/rendimiento`}>{p.nombre}</Link>
+                </>
+              ),
+              celdas: [
+                `${decimal(p.eficiencia_pct)} %`,
+                ...VARIABLES_CLIMA.map((v) =>
+                  p.recortado ? (
+                    <span key={v} className="no-disponible">
+                      no disponible
+                    </span>
+                  ) : p.en_consigna[v] === null ? (
+                    SIN_DATO
+                  ) : (
+                    `${numero(p.en_consigna[v], 0)} %`
+                  ),
+                ),
+                textoOrigen(p.origen),
+              ],
+            }))}
+          />
           {puntos.some((p) => p.recortado) ? (
             <p className="meta">
               «No disponible»: la retención del histórico ya borró las lecturas por minuto de ese tramo, y los resúmenes por
