@@ -4,7 +4,7 @@
 // sección lo calcula ella.
 
 import type { ReactNode } from "react";
-import { alertasActivas } from "@/lib/alertas";
+import { alertasActivas, estaPospuesta } from "@/lib/alertas";
 import { ajustesDelPanel } from "@/lib/ajustes-en-cache";
 import { fueraDeServicio } from "@/lib/api-estacion/tipos";
 import { modeloDeEstacion } from "@/lib/api-estacion/composicion";
@@ -115,7 +115,8 @@ export async function contextoPanel(estacion: Estacion, pagina: PaginaEstacion, 
     // Lo que toca de mantenimiento sale arriba como aviso (con caché de un minuto: suma horas
     // de actividad). Sus alertas no se repiten encima: dicen lo mismo.
     mantenimiento: estadoMantenimientoEnCache(estacion.id),
-    alertasArriba: alertas.filter((a) => a.regla !== "mantenimiento"),
+    // Tampoco las pospuestas en el centro de alertas (/actividad/alertas), hasta que venza su plazo.
+    alertasArriba: alertas.filter((a) => a.regla !== "mantenimiento" && !estaPospuesta(a, hasta_s)),
     loPide: pideToken(estacion),
     fuera: fueraDeServicio(vivo.estado),
     fechaHora: formatoFecha("fechaHora", zona),

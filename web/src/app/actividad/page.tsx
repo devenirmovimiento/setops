@@ -18,6 +18,7 @@ import {
 import { ahoraSegundos, gramos, listarCultivos } from "@/lib/cultivos";
 import { listarEstaciones } from "@/lib/estaciones";
 import { COOKIE_ACTIVIDAD } from "@/lib/navegacion";
+import { SUBSECCIONES_ACTIVIDAD } from "@/lib/secciones-web";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { AutoRefresco } from "../componentes/auto-refresco";
 import { CabeceraSeccion } from "../componentes/cabecera-seccion";
@@ -87,6 +88,9 @@ export default async function Actividad({ searchParams }: { searchParams: Promis
     <>
       <CabeceraSeccion
         titulo="Actividad"
+        pestanas={SUBSECCIONES_ACTIVIDAD}
+        actual="actividad"
+        etiqueta="Subsecciones de Actividad"
         junto={cursor ? null : <AutoRefresco segundos={10} datos={ahora_s * 1000} zona={zona} />}
         debajo={
           <p className="resumen-portada">

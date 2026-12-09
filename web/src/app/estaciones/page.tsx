@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "@/app/componentes/enlace";
 import { BotonEnlace } from "@/app/componentes/boton";
-import { alertasActivas } from "@/lib/alertas";
+import { alertasPendientes } from "@/lib/alertas";
 import { fueraDeServicio } from "@/lib/api-estacion/tipos";
 import { listarEstaciones } from "@/lib/estaciones";
 import { cultivosEnCurso } from "@/lib/cultivos";
@@ -50,7 +50,7 @@ export default async function Estaciones({
       return { estacion, ...instantanea, historico, cultivo, otrosCultivos };
     }),
   );
-  const alertas = alertasActivas();
+  const alertas = alertasPendientes();
   const zona = zonaHoraria();
   const datos = horaDeLosDatos(lecturas);
   const resumen = resumenPortada({

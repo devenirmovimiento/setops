@@ -43,6 +43,7 @@ function pantallas(): string[] {
   return [
     "/",
     "/actividad",
+    "/actividad/alertas",
     "/buscar?q=girgola",
     "/referencia/cableado",
     "/referencia/cableado?preajuste=con-reles-ky019",

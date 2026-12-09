@@ -57,6 +57,8 @@ export function SeccionAlertas({ ctx }: { ctx: ContextoPanel }) {
             {ctx.alertas.length === 0
               ? "Ahora no hay ninguna alerta activa en esta estación."
               : "Las alertas activas están arriba, bajo el nombre de la estación."}{" "}
+            Las de todas las cajas, con lo que se puede hacer con cada una (marcarla vista o posponerla), están en el{" "}
+            <Link href="/actividad/alertas">centro de alertas</Link>.{" "}
             Salta una cuando algo lleva mal más que su espera: sin conexión, fallo de sensor, humedad, temperatura o
             CO₂ fuera de consigna, un actuador que llega a su tiempo máximo una y otra vez, un reinicio por perro
             guardián o caída de tensión o más de 3 arranques en 24 h. Con la caja fuera de servicio solo saltan las de

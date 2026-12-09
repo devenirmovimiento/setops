@@ -54,6 +54,35 @@
   text-transform: uppercase;
 }
 
+/* Centro de alertas (/actividad/alertas): una tarjeta por alerta con sus acciones al pie. */
+.centro-alertas {
+  margin-bottom: var(--espacio-6);
+}
+
+.lista-alertas-centro {
+  display: grid;
+  gap: var(--espacio-4);
+}
+
+.alerta-centro p {
+  margin: 0;
+}
+
+.mensaje-alerta-centro {
+  overflow-wrap: anywhere;
+}
+
+.acciones-alerta {
+  align-items: flex-start;
+  gap: var(--espacio-3);
+}
+
+.formulario-posponer {
+  display: grid;
+  gap: var(--espacio-3);
+  margin-top: var(--espacio-3);
+}
+
 /* «Lo último» del panel de inicio. */
 .lo-ultimo {
   display: grid;

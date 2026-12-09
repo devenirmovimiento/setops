@@ -173,7 +173,7 @@ export default async function Sistema({
         {grupo(
           "alertas",
           <Seccion id="alertas" data-seccion-sistema="alertas" titulo={titulo("alertas")} ayuda={<p className="ayuda-seccion" data-ayuda-seccion>
-              Las alertas salen en la tarjeta de su estación en la portada y, con un canal de notificación, también fuera de
+              Las alertas salen en el <Link href="/actividad/alertas">centro de alertas</Link>, en la tarjeta de su estación y, con un canal de notificación, también fuera de
               la web: al activarse, al resolverse y, mientras sigan activas, cada cierto tiempo. Los canales y los
               recordatorios de mantenimiento comunes a todas las cajas se definen al desplegar; el del depósito, en el
               panel de cada estación.
