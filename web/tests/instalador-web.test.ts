@@ -3,7 +3,7 @@
 // scripts/instalador-web.mjs (lo llama scripts/publicar.sh) lo pone al día sin bajar de versión.
 
 import { execFileSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -107,7 +107,10 @@ describe("scripts/instalador-web.mjs", () => {
   beforeEach(() => {
     copia = mkdtempSync(path.join(process.env.TMPDIR ?? tmpdir(), "setops-instalador-"));
     mkdirSync(path.join(copia, "docs/instalar"), { recursive: true });
-    cpSync(path.join(CARPETA, "manifest.json"), path.join(copia, "docs/instalar/manifest.json"));
+    // El manifiesto de verdad, pero en 0.0.0: el publicado sube con cada firmware y los casos
+    // de abajo no pueden depender de qué versión hay publicada.
+    const manifiesto = JSON.parse(readFileSync(path.join(CARPETA, "manifest.json"), "utf8"));
+    writeFileSync(path.join(copia, "docs/instalar/manifest.json"), `${JSON.stringify({ ...manifiesto, version: "0.0.0" }, null, 2)}\n`);
     imagenes = path.join(copia, "dist");
     mkdirSync(imagenes);
   });
