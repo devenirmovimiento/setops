@@ -184,6 +184,17 @@ describe("panel de inicio como cuadro de mandos", () => {
     expect(otra).not.toContain("data-cuenta-deposito");
   });
 
+  it("cada cultivo de la tesela anota en un toque; sin JavaScript, el enlace al formulario entero", async () => {
+    const html = await pintar();
+    const tesela = new RegExp(`<section[^>]*data-tesela="${caja1}"[\\s\\S]*?</section>`).exec(html)?.[0] ?? "";
+    const anotar = /<a [^>]*data-anotar-un-toque="(\d+)"[^>]*>/.exec(tesela);
+    expect(anotar?.[1]).toBe(String(lote));
+    expect(anotar?.[0]).toContain(`href="/cultivos/${lote}?panel=anotar"`);
+    expect(anotar?.[0]).toContain('aria-haspopup="dialog"');
+    // El modal no está en la página hasta que se abre.
+    expect(html).not.toContain("data-dialogo-un-toque");
+  });
+
   it("sin nada que hacer, la cola lo dice", async () => {
     expect(seccion(await pintar(), "que-toca")).toContain("data-nada-que-toca");
   });

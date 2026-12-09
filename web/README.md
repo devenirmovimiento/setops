@@ -1029,7 +1029,14 @@ nombre en su `title` y para el lector), sus cultivos (el que manda señalado si 
 su fase, su día y el avance, los enlaces «Anotar» y «Trasladar» y, si tiene fotos, su foto de
 portada en pequeño) y sus plazas libres con
 «Empezar un cultivo», «Histórico» y «Consignas». De las alertas, la tesela solo dice cuántas
-hay, con un enlace a la cola. La tesela lleva además dos **cuentas atrás**. La del depósito: las horas
+hay, con un enlace a la cola. **«Anotar» en un cultivo** abre la anotación mínima en un modal
+(`AnotarUnToque`, `anotar-un-toque.tsx`), sin pasar por el panel derecho: una foto (con el dedo,
+el toque abre la cámara directamente), el peso cosechado, opcional, y una línea de texto; el
+segundo toque, «Anotar», la guarda con `anotarEnDiario`. Con peso es una cosecha (en la oleada de
+la última) y sin él una nota, «Foto» si solo lleva la foto (`src/lib/anotar-un-toque.ts`). La
+confirmación queda junto al botón con «Deshacer» (`borrarAnotacion`, a la papelera); «Más
+campos» y, sin JavaScript, el propio enlace llevan al formulario entero
+(`/cultivos/<id>?panel=anotar`). La tesela lleva además dos **cuentas atrás**. La del depósito: las horas
 de atomizador que le quedan (lo que aguanta, de Mantenimiento, menos lo gastado desde el último
 relleno apuntado) y cuántos días son al ritmo de los últimos siete, con su margen del día que
 más gastó al que menos. La de la próxima oleada de cada cultivo que ya ha cosechado o está en
@@ -1210,8 +1217,8 @@ a día, y lleva lo demás —más complejidad o más profundidad— a sus subsec
   CSS, y lo que solo usa eso no se calcula.
 - **Los formularios que no se usan a cada rato van al panel derecho** (`?panel=…`):
   «Empezar un cultivo» (`/cultivos?panel=nuevo`), «Anotar» en un cultivo
-  (`/cultivos/<id>?panel=anotar`, desde cualquiera de sus subsecciones, el panel de inicio,
-  la estación y el QR) y la configuración del explorador de gráficas
+  (`/cultivos/<id>?panel=anotar`, desde cualquiera de sus subsecciones, la estación, el QR
+  y, sin JavaScript o con «Más campos», el «Anotar» en un toque del panel de inicio) y la configuración del explorador de gráficas
   (`/graficas?panel=configurar`) y el alta de una receta (`/recetas?panel=nueva-receta`,
   botón «Nueva receta» de su cabecera y «Crear una receta» del estado vacío).
 
