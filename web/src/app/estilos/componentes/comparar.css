@@ -3,69 +3,47 @@
 
 /* Comparar cultivos (/cultivos/comparar): una línea por cultivo, distinta por el trazo y
    por el color; la leyenda repite el mismo trazo en pequeño. */
+/* El color de cada cultivo, en `--serie` (lo usan la línea, su punto suelto y el punto de la
+   lectura): un token de categoría por posición. */
+.linea-0 {
+  --serie: var(--categoria-1);
+}
+
+.linea-1 {
+  --serie: var(--categoria-2);
+}
+
+.linea-2 {
+  --serie: var(--categoria-3);
+}
+
+.linea-3 {
+  --serie: var(--categoria-4);
+}
+
 .linea-comparar {
   fill: none;
+  stroke: var(--serie);
   stroke-width: 2;
   stroke-linejoin: round;
   stroke-linecap: round;
 }
 
-.linea-comparar.linea-0 {
-  stroke: var(--categoria-1);
-}
-
 .linea-comparar.linea-1 {
-  stroke: var(--categoria-2);
   stroke-dasharray: 7 4;
 }
 
 .linea-comparar.linea-2 {
-  stroke: var(--categoria-3);
   stroke-dasharray: 0.5 4;
   stroke-width: 2.6;
 }
 
 .linea-comparar.linea-3 {
-  stroke: var(--categoria-4);
   stroke-dasharray: 9 3 0.5 3;
 }
 
-.punto-comparar.linea-0 {
-  fill: var(--categoria-1);
-}
-
-.punto-comparar.linea-1 {
-  fill: var(--categoria-2);
-}
-
-.punto-comparar.linea-2 {
-  fill: var(--categoria-3);
-}
-
-.punto-comparar.linea-3 {
-  fill: var(--categoria-4);
-}
-
-.leyenda-comparar {
-  list-style: none;
-  margin: var(--espacio-2) 0;
-  padding: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--espacio-2) var(--espacio-5);
-  font-size: var(--letra-pequena);
-}
-
-.leyenda-comparar li {
-  display: flex;
-  align-items: center;
-  gap: var(--espacio-3);
-}
-
-.grafica .muestra-trazo {
-  display: inline-block;
-  width: 36px;
-  flex: none;
+.punto-comparar {
+  fill: var(--serie);
 }
 
 .casilla-comparar {

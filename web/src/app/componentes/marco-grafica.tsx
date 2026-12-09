@@ -1,0 +1,104 @@
+// `MarcoGrafica`: lo común a todas las gráficas SVG de la web. La figura con su título (y una
+// cifra o unidad a la derecha), lo que va antes del dibujo (una nota, la leyenda), el SVG con
+// su viewBox y su texto alternativo dentro de la capa de lectura (lectura-grafica.tsx: puntero,
+// toque y teclado), lo que va después (el resumen en texto, la leyenda) y la tabla de datos
+// alternativa (`TablaGrafica`, primitivas-grafica.tsx). El dibujo son las primitivas de
+// primitivas-grafica.tsx con la geometría de src/lib/grafica.ts. Se pinta en el servidor y
+// funciona sin JavaScript: la lectura interactiva es una mejora.
+//
+// `como="span"` es la forma en línea (la minigráfica, dentro de un texto): sin figura ni
+// título, solo el SVG con su lectura.
+
+import type { ReactNode } from "react";
+import type { Geometria } from "@/lib/grafica";
+import { LecturaConZoom, LecturaGrafica, type PropsLectura } from "./lectura-grafica";
+import { clases, type AtributosData } from "./tono";
+
+type AtributosSvg = {
+  "aria-label"?: string;
+  "aria-labelledby"?: string;
+  "aria-describedby"?: string;
+  /** Sin texto alternativo propio: el SVG es decorativo y lo dice un texto aparte. */
+  "aria-hidden"?: true;
+  /** Letra en unidades del viewBox (en las gráficas pequeñas, que escalan con su figura). */
+  fontSize?: number;
+};
+
+export function MarcoGrafica({
+  className,
+  como = "figure",
+  titulo,
+  meta,
+  cabecera,
+  idCabecera,
+  antes,
+  despues,
+  tabla,
+  geo,
+  svg,
+  lectura,
+  children,
+  ...data
+}: {
+  className?: string;
+  como?: "figure" | "span";
+  /** Título de la figura (`.titulo-grafica`) y, a su derecha, la unidad o la última cifra. */
+  titulo?: ReactNode;
+  meta?: ReactNode;
+  /** Contenido entero del `figcaption`, en vez de título y meta. */
+  cabecera?: ReactNode;
+  idCabecera?: string;
+  antes?: ReactNode;
+  despues?: ReactNode;
+  /** La tabla de datos alternativa (`TablaGrafica`). */
+  tabla?: ReactNode;
+  geo: Geometria;
+  svg: AtributosSvg;
+  lectura: PropsLectura;
+  /** El dibujo: primitivas dentro del SVG. */
+  children: ReactNode;
+} & AtributosData) {
+  const estirada = como === "span";
+  // Solo el explorador acerca arrastrando, y solo esa capa necesita el enrutador.
+  const Capa = lectura.zoom ? LecturaConZoom : LecturaGrafica;
+  const dibujo = (
+    <Capa geometria={geo} estirada={estirada} como={estirada ? "span" : "div"} {...lectura}>
+      <svg
+        viewBox={`0 0 ${geo.ancho} ${geo.alto}`}
+        role={svg["aria-hidden"] ? undefined : "img"}
+        {...svg}
+        focusable="false"
+        preserveAspectRatio={estirada ? "none" : undefined}
+      >
+        {children}
+      </svg>
+    </Capa>
+  );
+  if (como === "span") {
+    return (
+      <span className={clases("marco-grafica", className)} {...data}>
+        {dibujo}
+        {despues}
+      </span>
+    );
+  }
+  const conCabecera = cabecera !== undefined || titulo !== undefined;
+  return (
+    <figure className={clases("grafica", className)} {...data}>
+      {conCabecera ? (
+        <figcaption id={idCabecera}>
+          {cabecera ?? (
+            <>
+              <span className="titulo-grafica">{titulo}</span>
+              {meta !== undefined && meta !== null ? <span className="meta">{meta}</span> : null}
+            </>
+          )}
+        </figcaption>
+      ) : null}
+      {antes}
+      {dibujo}
+      {despues}
+      {tabla}
+    </figure>
+  );
+}

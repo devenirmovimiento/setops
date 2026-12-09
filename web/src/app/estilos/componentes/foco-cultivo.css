@@ -41,11 +41,9 @@
   margin: 0;
 }
 
-/* «Fase», «Lo siguiente»: un rótulo pequeño encima de cada dato. */
+/* «Fase», «Lo siguiente»: un rótulo pequeño encima de cada dato (color y tamaño, de `.meta`). */
 .foco-cultivo-rotulo {
   display: block;
-  color: var(--texto-secundario);
-  font-size: var(--letra-pequena);
 }
 
 .foco-cultivo-siguiente {

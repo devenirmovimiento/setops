@@ -1,8 +1,21 @@
+import { existsSync, readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { Grafica } from "@/app/componentes/grafica";
-import { puntoMasCercano } from "@/lib/grafica";
+import {
+  MARGENES,
+  caminoLinea,
+  cifraEje,
+  escala,
+  escalaVertical,
+  escalaX,
+  geometria,
+  haceTanto,
+  lecturaMasCercana,
+  puntoMasCercano,
+  textoLectura,
+} from "@/lib/grafica";
 
 describe("puntoMasCercano", () => {
   const serie = [
@@ -75,5 +88,134 @@ describe("Capa de lectura de la gráfica", () => {
     // Sin interacción no hay capa, y nada de la capa es una región viva.
     expect(salida).not.toContain("capa-lectura");
     expect(salida).not.toContain("aria-live");
+  });
+});
+
+describe("geometría común de las gráficas", () => {
+  it("por defecto, 720 × 220 con los márgenes comunes; se puede cambiar uno solo", () => {
+    const g = geometria();
+    expect(g).toMatchObject({ ancho: 720, alto: 220, x0: 52, x1: 708, y0: 10, y1: 194, anchoArea: 656, altoArea: 184 });
+    const h = geometria({ alto: 180, margenes: { arr: 14 } });
+    expect(h).toMatchObject({ x0: MARGENES.izq, y0: 14, y1: 154, altoArea: 140 });
+  });
+
+  it("las escalas llevan el dominio al área: el tiempo a lo ancho y el valor de abajo arriba", () => {
+    const g = geometria();
+    const x = escalaX(g, 0, 100);
+    const y = escalaVertical(g, 10, 20);
+    expect(x(0)).toBe(52);
+    expect(x(50)).toBe(380);
+    expect(y(10)).toBe(194);
+    expect(y(20)).toBe(10);
+    // Con el dominio nulo, el inicio del rango en vez de dividir por cero.
+    expect(escala([5, 5], [0, 10])(7)).toBe(0);
+  });
+
+  it("caminoLinea une los puntos con un decimal; cifraEje quita los decimales que sobran", () => {
+    expect(caminoLinea([{ x: 1, y: 2 }, { x: 3.14159, y: 4 }])).toBe("M1.0,2.0L3.1,4.0");
+    expect(caminoLinea([])).toBe("");
+    expect(cifraEje(20)).toBe("20");
+    expect(cifraEje(0.5)).toBe("0,5");
+    expect(cifraEje(0.25)).toBe("0,25");
+  });
+});
+
+describe("lecturaMasCercana", () => {
+  const puntos = [
+    { x: 10, y: 50, titulo: "a", valores: [] },
+    { x: 20, y: 10, titulo: "b", valores: [] },
+    { x: 40, y: 30, titulo: "c", valores: [] },
+  ];
+
+  it("en horizontal, el de x más cercana; a igual distancia, el primero", () => {
+    expect(lecturaMasCercana(puntos, 12, 0)).toBe(0);
+    expect(lecturaMasCercana(puntos, 15, 0)).toBe(0);
+    expect(lecturaMasCercana(puntos, 33, 0)).toBe(2);
+  });
+
+  it("en vertical (barras horizontales) mira la y, y en el plano (la nube) las dos", () => {
+    expect(lecturaMasCercana(puntos, 0, 12, "y")).toBe(1);
+    expect(lecturaMasCercana(puntos, 38, 26, "xy")).toBe(2);
+    expect(lecturaMasCercana(puntos, 22, 12, "xy")).toBe(1);
+  });
+
+  it("más lejos que la distancia máxima, o sin puntos, no hay lectura", () => {
+    expect(lecturaMasCercana(puntos, 30, 0, "x", 5)).toBeNull();
+    expect(lecturaMasCercana(puntos, 38, 0, "x", 5)).toBe(2);
+    expect(lecturaMasCercana([], 0, 0)).toBeNull();
+  });
+
+  it("el texto de una lectura junta el título y los valores, que es lo que dice el lector de pantalla", () => {
+    expect(textoLectura({ x: 0, titulo: "3 dic, 14:00", valores: [{ texto: "Aire 20,1 °C" }, { texto: "Sustrato 19,0 °C" }] })).toBe(
+      "3 dic, 14:00: Aire 20,1 °C, Sustrato 19,0 °C",
+    );
+    expect(textoLectura({ x: 0, titulo: "Lunes", valores: [] })).toBe("Lunes");
+  });
+
+  it("haceTanto cuenta desde el final de la serie", () => {
+    expect(haceTanto(30)).toBe("ahora");
+    expect(haceTanto(25 * 60)).toBe("hace 25 min");
+    expect(haceTanto(2 * 3_600 + 15 * 60)).toBe("hace 2 h 15 min");
+    expect(haceTanto(20 * 3_600)).toBe("hace 20 h");
+    expect(haceTanto(3 * 86_400)).toBe("hace 3 días");
+  });
+});
+
+describe("todas las gráficas usan el marco común", () => {
+  const COMPONENTES = new URL("../src/app/componentes/", import.meta.url);
+  const GRAFICAS = [
+    "grafica.tsx",
+    "grafica-explorador.tsx",
+    "grafica-distribucion.tsx",
+    "actividad.tsx",
+    "comparar-cultivos.tsx",
+    "rendimiento-cultivo.tsx",
+    "tablero-rendimiento.tsx",
+    "minigrafica.tsx",
+  ];
+
+  it("cada archivo con gráficas pinta con MarcoGrafica y no declara su propio viewBox, márgenes ni camino de línea", () => {
+    for (const archivo of GRAFICAS) {
+      const fuente = readFileSync(new URL(archivo, COMPONENTES), "utf8");
+      expect(fuente, archivo).toContain("<MarcoGrafica");
+      expect(fuente, archivo).not.toMatch(/viewBox=\{`0 0 \$\{/);
+      expect(fuente, archivo).not.toMatch(/const M = \{/);
+      expect(fuente, archivo).not.toMatch(/const linea = \(ps/);
+      // La tabla alternativa es la de `TablaGrafica`, no un desplegable copiado a mano.
+      expect(fuente, archivo).not.toMatch(/<Plegable\b/);
+    }
+    // Las 11 gráficas: una en cada archivo salvo las barras (actividad), y cuatro en el tablero.
+    const marcos = GRAFICAS.map((a) => readFileSync(new URL(a, COMPONENTES), "utf8").match(/<MarcoGrafica\b/g)?.length ?? 0);
+    expect(marcos.reduce((a, b) => a + b, 0)).toBe(11);
+  });
+
+  it("la lectura del explorador es la común: ya no hay una segunda implementación", () => {
+    expect(existsSync(new URL("lienzo-explorador.tsx", COMPONENTES))).toBe(false);
+  });
+
+  it("sin JavaScript no hay deslizador ni capa: la tabla y el resumen siguen ahí", () => {
+    const salida = renderToStaticMarkup(
+      createElement(Grafica, {
+        titulo: "Humedad",
+        unidad: "%",
+        decimales: 1,
+        minimoRango: 4,
+        id: "hr",
+        serie: [
+          { t: 0, v: 90 },
+          { t: 3600, v: 91 },
+        ],
+        consigna: { tipo: "ninguna" },
+        tono: "hr",
+        puntos: [],
+        desde_s: 0,
+        hasta_s: 7200,
+        cubo_s: 3600,
+        zona: "UTC",
+      }),
+    );
+    expect(salida).not.toContain('role="slider"');
+    expect(salida).toContain("<table");
+    expect(salida).toContain('id="resumen-hr"');
   });
 });

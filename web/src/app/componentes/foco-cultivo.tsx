@@ -109,7 +109,7 @@ export function FocoCultivo({
           <div className="foco-cultivo-fase" data-fase={fase.nombre}>
             {fase.dia !== null ? <ProgresoFase dia={fase.dia} de={fase.de} fase={fase.nombre} forma="anillo" /> : null}
             <p>
-              <span className="foco-cultivo-rotulo">Fase</span>
+              <span className="meta foco-cultivo-rotulo">Fase</span>
               <strong>{fase.nombre}</strong>
               {fase.dia !== null ? <span> · {textoDiaFase(fase.dia, fase.de, fase.aproximado)}</span> : null}
               {fase.aviso ? <span className="meta"> ({fase.aviso})</span> : null}
@@ -118,7 +118,7 @@ export function FocoCultivo({
         ) : null}
         {siguiente ? (
           <p className="foco-cultivo-siguiente" data-foco-siguiente>
-            <span className="foco-cultivo-rotulo">Lo siguiente</span>
+            <span className="meta foco-cultivo-rotulo">Lo siguiente</span>
             {siguiente}
           </p>
         ) : null}

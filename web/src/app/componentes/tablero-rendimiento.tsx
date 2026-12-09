@@ -1,6 +1,7 @@
 // Gráficas del tablero de rendimiento (/rendimiento, src/lib/tablero-rendimiento.ts): barras
 // por grupo, curvas de cosecha acumulada, cosechas apiladas por especie en el tiempo y la
-// nube de clima y rendimiento. SVG generado en el servidor, sin JavaScript. Cada figura
+// nube de clima y rendimiento. SVG generado en el servidor con `MarcoGrafica`; sin JavaScript
+// se ve igual. Cada figura
 // lleva un resumen en texto ligado al SVG y, desplegable, una tabla con las mismas cifras;
 // las series no se distinguen solo por el color (trazo, número o leyenda en texto). Los
 // estilos están en src/app/estilos/componentes/tablero-rendimiento.css.
@@ -8,7 +9,7 @@
 import { marcasDias } from "@/lib/comparar";
 import { gramos } from "@/lib/cultivos";
 import type { VariableClima } from "@/lib/estadisticas";
-import { escalaY } from "@/lib/grafica";
+import { escalaVertical, escalaX, escalaY, geometria, redondear, type PuntoLectura } from "@/lib/grafica";
 import {
   pocoParaComparar,
   type CosechasEnElTiempo,
@@ -17,9 +18,9 @@ import {
   type Media,
   type PuntoClima,
 } from "@/lib/tablero-rendimiento";
-import { numero } from "./clima-cultivo";
 import { TRAZOS } from "./comparar-cultivos";
-import { Plegable } from "./plegable";
+import { MarcoGrafica } from "./marco-grafica";
+import { Barras, EjeX, EjeY, Leyenda, MuestraColor, MuestraTrazo, SinDatos, TablaGrafica } from "./primitivas-grafica";
 
 /** «12,5 %», «3,2 oleadas»… con un decimal como mucho. */
 export function decimal(v: number): string {
@@ -72,6 +73,7 @@ export const METRICAS_GRUPO = [
 
 export type MetricaGrupo = (typeof METRICAS_GRUPO)[number];
 
+/** Barras por grupo: ancho fijo, una fila por grupo, con el nombre a la izquierda y la cifra al final. */
 const ANCHO_BARRAS = 340;
 const FILA = 26;
 const ETIQUETA = 96;
@@ -85,162 +87,158 @@ function corto(s: string, max = 14): string {
 export function BarrasGrupos({ grupos, metrica }: { grupos: GrupoRendimiento[]; metrica: MetricaGrupo }) {
   const valores = grupos.map((g) => metrica.valor(g));
   const maximo = Math.max(0, ...valores.map((v) => v.media ?? 0));
-  const alto = Math.max(1, grupos.length) * FILA + 6;
-  const ancho = ANCHO_BARRAS - ETIQUETA - 60;
+  const geo = geometria({
+    ancho: ANCHO_BARRAS,
+    alto: Math.max(1, grupos.length) * FILA + 6,
+    margenes: { izq: ETIQUETA, der: 60, arr: 4, aba: 2 },
+  });
+  const px = (v: number) => (maximo > 0 ? Math.max(1, (v / maximo) * geo.anchoArea) : 0);
   const id = `barras-${metrica.id}`;
   const resumen = grupos.map((g, i) => `${g.nombre}: ${textoMedia(valores[i], metrica.formato)}`).join("; ");
+  const fila = (i: number) => geo.y0 + i * FILA;
+  // Lo que se lee con el puntero o el teclado: una por grupo, a la altura de su fila.
+  const lectura: PuntoLectura[] = grupos.map((g, i) => ({
+    x: redondear(geo.x0 + px(valores[i].media ?? 0)),
+    y: redondear(fila(i) + FILA / 2),
+    titulo: g.nombre,
+    valores: [{ texto: textoMedia(valores[i], metrica.formato) }],
+  }));
   return (
-    <figure className="grafica barras-grupos" data-metrica={metrica.id}>
-      <figcaption>
-        <span className="titulo-grafica">{metrica.titulo}</span>
-        <span className="meta">{metrica.detalle}</span>
-      </figcaption>
-      <svg viewBox={`0 0 ${ANCHO_BARRAS} ${alto}`} role="img" aria-describedby={`resumen-${id}`} aria-label={`${metrica.titulo} por grupo`} fontSize={12}>
-        {grupos.map((g, i) => {
-          const v = valores[i];
-          const y = i * FILA + 4;
-          const w = v.media !== null && maximo > 0 ? Math.max(1, (v.media / maximo) * ancho) : 0;
-          return (
-            <g key={g.clave} className={v.media === null ? "fila-barra sin-media" : "fila-barra"}>
-              <title>{g.nombre}</title>
-              <text className="eje" x={ETIQUETA - 8} y={y + FILA / 2 + 1} textAnchor="end" dominantBaseline="middle">
-                {corto(g.nombre)}
+    <MarcoGrafica
+      className="barras-grupos"
+      data-metrica={metrica.id}
+      titulo={metrica.titulo}
+      meta={metrica.detalle}
+      geo={geo}
+      svg={{ "aria-describedby": `resumen-${id}`, "aria-label": `${metrica.titulo} por grupo`, fontSize: 12 }}
+      lectura={{ puntos: lectura, eje: "y", distanciaMax: FILA / 2, nombre: `Leer ${metrica.titulo.toLowerCase()} de cada grupo` }}
+      despues={
+        /* Los valores de cada barra en palabras: lo que lee el lector de pantalla (aria-describedby). */
+        <p className="resumen-grafica meta" id={`resumen-${id}`} data-resumen-lista="">
+          {resumen}.
+        </p>
+      }
+    >
+      {grupos.map((g, i) => {
+        const v = valores[i];
+        const y = fila(i);
+        const w = v.media !== null ? px(v.media) : 0;
+        return (
+          <g key={g.clave} className={v.media === null ? "fila-barra sin-media" : "fila-barra"}>
+            <title>{g.nombre}</title>
+            <text className="eje" x={geo.x0 - 8} y={y + FILA / 2 + 1} textAnchor="end" dominantBaseline="middle">
+              {corto(g.nombre)}
+            </text>
+            {v.media === null ? (
+              <text className="poco" x={geo.x0} y={y + FILA / 2 + 1} dominantBaseline="middle">
+                {pocoParaComparar(v.n)}
               </text>
-              {v.media === null ? (
-                <text className="poco" x={ETIQUETA} y={y + FILA / 2 + 1} dominantBaseline="middle">
-                  {pocoParaComparar(v.n)}
+            ) : (
+              <>
+                <Barras className="barra-grupo" rx={2} barras={[{ clave: "b", x: geo.x0, y: y + 3, ancho: w, alto: FILA - 8 }]} />
+                <text className="valor" x={(geo.x0 + w + 6).toFixed(1)} y={y + FILA / 2 + 1} dominantBaseline="middle">
+                  {metrica.formato(v.media)}
                 </text>
-              ) : (
-                <>
-                  <rect className="barra-grupo" x={ETIQUETA} y={y + 3} width={w.toFixed(1)} height={FILA - 8} rx={2} />
-                  <text className="valor" x={(ETIQUETA + w + 6).toFixed(1)} y={y + FILA / 2 + 1} dominantBaseline="middle">
-                    {metrica.formato(v.media)}
-                  </text>
-                </>
-              )}
-            </g>
-          );
-        })}
-      </svg>
-      {/* Los valores de cada barra en palabras: lo que lee el lector de pantalla (aria-describedby). */}
-      <p className="resumen-grafica meta" id={`resumen-${id}`} data-resumen-lista="">
-        {resumen}.
-      </p>
-    </figure>
+              </>
+            )}
+          </g>
+        );
+      })}
+    </MarcoGrafica>
   );
 }
 
-/** Muestra del trazo de una línea para la leyenda: el mismo dibujo que la línea. */
-function MuestraTrazo({ i }: { i: number }) {
-  return (
-    <svg className="muestra-trazo" viewBox="0 0 36 10" width="36" height="10" aria-hidden="true">
-      <line className={`linea-comparar linea-${i % TRAZOS.length}`} x1="1" x2="35" y1="5" y2="5" />
-    </svg>
-  );
-}
-
-const ANCHO = 720;
-const ALTO = 260;
-const M = { izq: 56, der: 28, arr: 12, aba: 28 };
-
-function fmtEje(v: number): string {
-  return v % 1 === 0 ? numero(v, 0) : numero(v, 1);
-}
+/** Las curvas y las barras apiladas: sitio a la derecha para el número de cada curva. */
+const MARGENES_TABLERO = { izq: 56, der: 28, arr: 12, aba: 28 };
+const ALTO_TABLERO = 260;
 
 /** Gramos acumulados frente a días desde el inicio: una línea en escalera por cultivo, numerada. */
 export function CurvasCosecha({ curvas }: { curvas: CurvaCosecha[] }) {
   const maxDia = Math.max(1, ...curvas.map((c) => c.dias));
   const y = escalaY([0, ...curvas.flatMap((c) => c.puntos.map((p) => p.g))], 100);
-  const ancho = ANCHO - M.izq - M.der;
-  const alto = ALTO - M.arr - M.aba;
-  const px = (d: number) => M.izq + (d / maxDia) * ancho;
-  const py = (g: number) => M.arr + (1 - (g - y.min) / (y.max - y.min)) * alto;
+  const geo = geometria({ alto: ALTO_TABLERO, margenes: MARGENES_TABLERO });
+  const px = escalaX(geo, 0, maxDia);
+  const py = escalaVertical(geo, y.min, y.max);
   const resumen = curvas.map((c, i) => {
     const total = c.puntos[c.puntos.length - 1].g;
     const primera = c.puntos[1]?.dia;
     return `${i + 1}. ${c.nombre}${c.en_curso ? " (en curso)" : ""}: ${gramos(total)} en ${c.dias} días; primera cosecha el día ${primera}.`;
   });
+  /** Gramos acumulados de una curva el día `d` (o `null` si el cultivo ya no seguía). */
+  const acumulado = (c: CurvaCosecha, d: number) =>
+    d > c.dias ? null : c.puntos.reduce((g, p) => (p.dia <= d ? p.g : g), 0);
+  // Lo que se lee con el puntero o el teclado: un punto por día (o cada pocos, si son muchos).
+  const paso = Math.max(1, Math.ceil(maxDia / 400));
+  const diasLectura = Array.from({ length: Math.floor(maxDia / paso) + 1 }, (_, i) => i * paso);
+  const lectura: PuntoLectura[] = diasLectura.map((d) => ({
+    x: redondear(px(d)),
+    titulo: `Día ${d}`,
+    valores: curvas.flatMap((c, i) => {
+      const g = acumulado(c, d);
+      return g === null ? [] : [{ texto: `${i + 1}. ${c.nombre}: ${gramos(g)}`, y: redondear(py(g)), clase: `linea-${i % TRAZOS.length}` }];
+    }),
+  }));
   return (
-    <figure className="grafica curvas-cosecha">
-      <figcaption>
-        <span className="titulo-grafica">Cosecha acumulada</span>
-        <span className="meta">gramos frente a días desde el inicio de cada cultivo</span>
-      </figcaption>
-      <ul className="leyenda-comparar">
-        {curvas.map((c, i) => (
-          <li key={c.id}>
-            <MuestraTrazo i={i} /> {i + 1}. {c.nombre}
-            {c.en_curso ? " (en curso)" : ""}
-          </li>
-        ))}
-      </ul>
-      <svg viewBox={`0 0 ${ANCHO} ${ALTO}`} role="img" aria-describedby="resumen-curvas" aria-label="Cosecha acumulada por cultivo, una línea por cultivo">
-        {y.marcas.map((v) => (
-          <g key={`y${v}`}>
-            <line className="rejilla" x1={M.izq} x2={ANCHO - M.der} y1={py(v)} y2={py(v)} />
-            <text className="eje" x={M.izq - 6} y={py(v) + 4} textAnchor="end">
-              {fmtEje(v)}
+    <MarcoGrafica
+      className="curvas-cosecha"
+      titulo="Cosecha acumulada"
+      meta="gramos frente a días desde el inicio de cada cultivo"
+      antes={
+        <Leyenda
+          entradas={curvas.map((c, i) => ({
+            clave: c.id,
+            muestra: <MuestraTrazo className={`linea-comparar linea-${i % TRAZOS.length}`} />,
+            texto: `${i + 1}. ${c.nombre}${c.en_curso ? " (en curso)" : ""}`,
+          }))}
+        />
+      }
+      geo={geo}
+      svg={{ "aria-describedby": "resumen-curvas", "aria-label": "Cosecha acumulada por cultivo, una línea por cultivo" }}
+      lectura={{ puntos: lectura, distanciaMax: Math.max(4, (paso / maxDia) * geo.anchoArea), nombre: "Leer la cosecha acumulada de cada cultivo" }}
+      despues={
+        <ul className="resumen-actividad" id="resumen-curvas" data-resumen-lista="">
+          {resumen.map((r) => (
+            <li key={r}>{r}</li>
+          ))}
+        </ul>
+      }
+      tabla={
+        <TablaGrafica
+          resumen="Ver los datos en una tabla (gramos acumulados)"
+          etiqueta="Tabla de la cosecha acumulada"
+          caption="Gramos acumulados de cada cultivo el día de cada cosecha (días desde el inicio)."
+          columnas={["Cultivo", "Cosechas acumuladas"]}
+          filas={curvas.map((c, i) => ({
+            clave: c.id,
+            cabecera: `${i + 1}. ${c.nombre}`,
+            celdas: [
+              c.puntos
+                .slice(1)
+                .map((p) => `día ${p.dia}: ${gramos(p.g)}`)
+                .join("; "),
+            ],
+          }))}
+        />
+      }
+    >
+      <EjeY geo={geo} marcas={y.marcas} y={py} />
+      <EjeX geo={geo} marcas={marcasDias(maxDia).map((d) => ({ v: d, texto: d === 0 ? "día 0" : String(d) }))} x={px} />
+      {curvas.map((c, i) => {
+        // Escalera: el total se mantiene hasta la siguiente cosecha, y llega hasta el cierre (o hoy).
+        let d = `M${px(0).toFixed(1)},${py(0).toFixed(1)}`;
+        for (const p of c.puntos.slice(1)) d += `H${px(p.dia).toFixed(1)}V${py(p.g).toFixed(1)}`;
+        d += `H${px(c.dias).toFixed(1)}`;
+        const ultimo = c.puntos[c.puntos.length - 1];
+        return (
+          <g key={c.id} data-curva={c.nombre}>
+            <path className={`linea-comparar linea-${i % TRAZOS.length}`} d={d} />
+            <text className="numero-curva" x={(px(c.dias) + 4).toFixed(1)} y={(py(ultimo.g) + 4).toFixed(1)} fontSize={11}>
+              {i + 1}
             </text>
           </g>
-        ))}
-        {marcasDias(maxDia).map((d) => (
-          <g key={`x${d}`}>
-            <line className="rejilla" x1={px(d)} x2={px(d)} y1={M.arr} y2={ALTO - M.aba} />
-            <text className="eje" x={px(d)} y={ALTO - 8} textAnchor="middle">
-              {d === 0 ? "día 0" : d}
-            </text>
-          </g>
-        ))}
-        {curvas.map((c, i) => {
-          // Escalera: el total se mantiene hasta la siguiente cosecha, y llega hasta el cierre (o hoy).
-          let d = `M${px(0).toFixed(1)},${py(0).toFixed(1)}`;
-          for (const p of c.puntos.slice(1)) d += `H${px(p.dia).toFixed(1)}V${py(p.g).toFixed(1)}`;
-          d += `H${px(c.dias).toFixed(1)}`;
-          const ultimo = c.puntos[c.puntos.length - 1];
-          return (
-            <g key={c.id} data-curva={c.nombre}>
-              <path className={`linea-comparar linea-${i % TRAZOS.length}`} d={d} />
-              <text className="numero-curva" x={(px(c.dias) + 4).toFixed(1)} y={(py(ultimo.g) + 4).toFixed(1)} fontSize={11}>
-                {i + 1}
-              </text>
-            </g>
-          );
-        })}
-      </svg>
-      <ul className="resumen-actividad" id="resumen-curvas" data-resumen-lista="">
-        {resumen.map((r) => (
-          <li key={r}>{r}</li>
-        ))}
-      </ul>
-      <Plegable className="tabla-grafica" resumen="Ver los datos en una tabla (gramos acumulados)">
-        <div className="tabla-desplazable" tabIndex={0} role="region" aria-label="Tabla de la cosecha acumulada">
-          <table>
-            <caption>Gramos acumulados de cada cultivo el día de cada cosecha (días desde el inicio).</caption>
-            <thead>
-              <tr>
-                <th scope="col">Cultivo</th>
-                <th scope="col">Cosechas acumuladas</th>
-              </tr>
-            </thead>
-            <tbody>
-              {curvas.map((c, i) => (
-                <tr key={c.id}>
-                  <th scope="row">
-                    {i + 1}. {c.nombre}
-                  </th>
-                  <td>
-                    {c.puntos
-                      .slice(1)
-                      .map((p) => `día ${p.dia}: ${gramos(p.g)}`)
-                      .join("; ")}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </Plegable>
-    </figure>
+        );
+      })}
+    </MarcoGrafica>
   );
 }
 
@@ -254,101 +252,97 @@ export function CosechasApiladas({ datos }: { datos: CosechasEnElTiempo }) {
   const { cubos, especies } = datos;
   const maximo = Math.max(1, ...cubos.map((c) => c.total));
   const y = escalaY([0, maximo], 100);
-  const ancho = ANCHO - M.izq - M.der;
-  const alto = ALTO - M.arr - M.aba;
-  const hueco = ancho / cubos.length;
+  const geo = geometria({ alto: ALTO_TABLERO, margenes: MARGENES_TABLERO });
+  const hueco = geo.anchoArea / cubos.length;
   const barra = Math.max(2, Math.min(40, hueco * 0.7));
-  const py = (g: number) => M.arr + (1 - (g - y.min) / (y.max - y.min)) * alto;
+  const py = escalaVertical(geo, y.min, y.max);
+  const xBarra = (i: number) => geo.x0 + hueco * i + (hueco - barra) / 2;
   // Como mucho unas doce etiquetas en el eje.
   const cada = Math.max(1, Math.ceil(cubos.length / 12));
   const nombrePeriodo = datos.periodo === "semana" ? "semana" : "mes";
   const conCosecha = cubos.filter((c) => c.total > 0);
   const mejor = conCosecha.reduce<(typeof cubos)[number] | null>((m, c) => (m === null || c.total > m.total ? c : m), null);
   const total = cubos.reduce((s, c) => s + c.total, 0);
+  // Lo que se lee con el puntero o el teclado: uno por semana o mes, con el total y lo de cada especie.
+  const lectura: PuntoLectura[] = cubos.map((c, i) => ({
+    x: redondear(xBarra(i) + barra / 2),
+    titulo: c.etiqueta,
+    valores: [
+      { texto: `Total: ${gramos(c.total)}`, y: redondear(py(c.total)) },
+      ...c.por_especie.flatMap((g, j) => (g > 0 ? [{ texto: `${especies[j]}: ${gramos(g)}` }] : [])),
+    ],
+  }));
   return (
-    <figure className="grafica cosechas-tiempo" data-periodo={datos.periodo}>
-      <figcaption>
-        <span className="titulo-grafica">Cosechas por {nombrePeriodo}</span>
-        <span className="meta">gramos, apilados por especie</span>
-      </figcaption>
-      <ul className="leyenda-comparar">
-        {especies.map((e, i) => (
-          <li key={e}>
-            <svg className="muestra-color" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true">
-              <rect className={claseApilada(i, e)} x="0" y="0" width="12" height="12" rx="2" />
-            </svg>
-            {i === 0 ? "Abajo" : i === especies.length - 1 ? "Arriba" : `${i + 1}.ª`}: {e}
-          </li>
-        ))}
-      </ul>
-      <svg viewBox={`0 0 ${ANCHO} ${ALTO}`} role="img" aria-describedby="resumen-cosechas-tiempo" aria-label={`Gramos cosechados por ${nombrePeriodo}, apilados por especie`}>
-        {y.marcas.map((v) => (
-          <g key={`y${v}`}>
-            <line className="rejilla" x1={M.izq} x2={ANCHO - M.der} y1={py(v)} y2={py(v)} />
-            <text className="eje" x={M.izq - 6} y={py(v) + 4} textAnchor="end">
-              {fmtEje(v)}
-            </text>
-          </g>
-        ))}
-        {cubos.map((c, i) => {
-          const x = M.izq + hueco * i + (hueco - barra) / 2;
-          let base = 0;
-          return (
-            <g key={c.clave} data-cubo={c.clave}>
-              <title>{`${c.etiqueta}: ${gramos(c.total)}`}</title>
-              {c.por_especie.map((g, j) => {
-                if (g <= 0) return null;
+    <MarcoGrafica
+      className="cosechas-tiempo"
+      data-periodo={datos.periodo}
+      titulo={`Cosechas por ${nombrePeriodo}`}
+      meta="gramos, apilados por especie"
+      antes={
+        <Leyenda
+          entradas={especies.map((e, i) => ({
+            clave: e,
+            muestra: <MuestraColor className={claseApilada(i, e)} />,
+            texto: `${i === 0 ? "Abajo" : i === especies.length - 1 ? "Arriba" : `${i + 1}.ª`}: ${e}`,
+          }))}
+        />
+      }
+      geo={geo}
+      svg={{
+        "aria-describedby": "resumen-cosechas-tiempo",
+        "aria-label": `Gramos cosechados por ${nombrePeriodo}, apilados por especie`,
+      }}
+      lectura={{ puntos: lectura, distanciaMax: hueco / 2, nombre: `Leer los gramos de cada ${nombrePeriodo}` }}
+      despues={
+        <p className="resumen-grafica meta" id="resumen-cosechas-tiempo">
+          {`${gramos(Math.round(total * 10) / 10)} en ${cubos.length} ${datos.periodo === "semana" ? (cubos.length === 1 ? "semana" : "semanas") : cubos.length === 1 ? "mes" : "meses"}, ${conCosecha.length} con cosecha`}
+          {mejor ? `; el que más, ${mejor.etiqueta} con ${gramos(mejor.total)}` : ""}.
+        </p>
+      }
+      tabla={
+        <TablaGrafica
+          resumen="Ver los datos en una tabla"
+          etiqueta={`Tabla de cosechas por ${nombrePeriodo}`}
+          caption={
+            <>
+              Gramos cosechados por {nombrePeriodo} {datos.periodo === "semana" ? "(de lunes a domingo; la fecha es la del lunes)" : ""} y
+              especie.
+            </>
+          }
+          columnas={[datos.periodo === "semana" ? "Semana del" : "Mes", ...especies, "Total"]}
+          filas={conCosecha.map((c) => ({
+            clave: c.clave,
+            cabecera: c.etiqueta,
+            celdas: [...c.por_especie.map((g) => (g > 0 ? gramos(g) : "—")), gramos(c.total)],
+          }))}
+        />
+      }
+    >
+      <EjeY geo={geo} marcas={y.marcas} y={py} />
+      {cubos.map((c, i) => {
+        let base = 0;
+        return (
+          <g key={c.clave} data-cubo={c.clave}>
+            <title>{`${c.etiqueta}: ${gramos(c.total)}`}</title>
+            <Barras
+              barras={c.por_especie.flatMap((g, j) => {
+                if (g <= 0) return [];
                 const y0 = py(base);
                 const y1 = py(base + g);
                 base += g;
-                return <rect key={j} className={`segmento ${claseApilada(j, especies[j])}`} x={x.toFixed(1)} y={y1.toFixed(1)} width={barra.toFixed(1)} height={(y0 - y1).toFixed(1)} />;
+                return [{ clave: j, className: `segmento ${claseApilada(j, especies[j])}`, x: xBarra(i), y: y1, ancho: barra, alto: y0 - y1 }];
               })}
-              {i % cada === 0 ? (
-                <text className="eje" x={(x + barra / 2).toFixed(1)} y={ALTO - 8} textAnchor="middle">
-                  {c.etiqueta}
-                </text>
-              ) : null}
-            </g>
-          );
-        })}
-      </svg>
-      <p className="resumen-grafica meta" id="resumen-cosechas-tiempo">
-        {`${gramos(Math.round(total * 10) / 10)} en ${cubos.length} ${datos.periodo === "semana" ? (cubos.length === 1 ? "semana" : "semanas") : cubos.length === 1 ? "mes" : "meses"}, ${conCosecha.length} con cosecha`}
-        {mejor ? `; el que más, ${mejor.etiqueta} con ${gramos(mejor.total)}` : ""}.
-      </p>
-      <Plegable className="tabla-grafica" resumen="Ver los datos en una tabla">
-        <div className="tabla-desplazable" tabIndex={0} role="region" aria-label={`Tabla de cosechas por ${nombrePeriodo}`}>
-          <table>
-            <caption>
-              Gramos cosechados por {nombrePeriodo} {datos.periodo === "semana" ? "(de lunes a domingo; la fecha es la del lunes)" : ""} y
-              especie.
-            </caption>
-            <thead>
-              <tr>
-                <th scope="col">{datos.periodo === "semana" ? "Semana del" : "Mes"}</th>
-                {especies.map((e) => (
-                  <th key={e} scope="col">
-                    {e}
-                  </th>
-                ))}
-                <th scope="col">Total</th>
-              </tr>
-            </thead>
-            <tbody>
-              {conCosecha.map((c) => (
-                <tr key={c.clave}>
-                  <th scope="row">{c.etiqueta}</th>
-                  {c.por_especie.map((g, j) => (
-                    <td key={j}>{g > 0 ? gramos(g) : "—"}</td>
-                  ))}
-                  <td>{gramos(c.total)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </Plegable>
-    </figure>
+            />
+          </g>
+        );
+      })}
+      <EjeX
+        geo={geo}
+        rejilla={false}
+        marcas={cubos.flatMap((c, i) => (i % cada === 0 ? [{ v: i, texto: c.etiqueta }] : []))}
+        x={(i) => xBarra(i) + barra / 2}
+      />
+    </MarcoGrafica>
   );
 }
 
@@ -358,9 +352,8 @@ const NOMBRE_VARIABLE: Record<VariableClima, { titulo: string; eje: string; clas
   co2: { titulo: "CO₂", eje: "% del tiempo con el CO₂ bajo el máximo", clase: "co2" },
 };
 
-const ANCHO_NUBE = 280;
-const ALTO_NUBE = 200;
-const MN = { izq: 44, der: 22, arr: 12, aba: 34 };
+/** La nube: pequeña, con el rótulo del eje X debajo de sus cifras. */
+const GEOMETRIA_NUBE = { ancho: 280, alto: 200, margenes: { izq: 44, der: 22, arr: 12, aba: 34 } };
 
 /**
  * Eficiencia (eje Y) frente al tiempo en consigna de una magnitud durante la
@@ -370,59 +363,55 @@ export function NubeClima({ puntos, variable }: { puntos: PuntoClima[]; variable
   const v = NOMBRE_VARIABLE[variable];
   const con = puntos.map((p, i) => ({ p, i })).filter(({ p }) => p.en_consigna[variable] !== null);
   const y = escalaY([0, ...con.map(({ p }) => p.eficiencia_pct)], 10);
-  const ancho = ANCHO_NUBE - MN.izq - MN.der;
-  const alto = ALTO_NUBE - MN.arr - MN.aba;
-  const px = (pct: number) => MN.izq + (pct / 100) * ancho;
-  const py = (e: number) => MN.arr + (1 - (e - y.min) / (y.max - y.min)) * alto;
+  const geo = geometria(GEOMETRIA_NUBE);
+  const px = escalaX(geo, 0, 100);
+  const py = escalaVertical(geo, y.min, y.max);
   const id = `nube-${variable}`;
+  const enConsigna = (p: PuntoClima) => p.en_consigna[variable] as number;
+  // Lo que se lee con el puntero o el teclado: un punto por cultivo, el más cercano en el plano.
+  const lectura: PuntoLectura[] = [...con]
+    .sort((a, b) => enConsigna(a.p) - enConsigna(b.p))
+    .map(({ p, i }) => ({
+      x: redondear(px(enConsigna(p))),
+      y: redondear(py(p.eficiencia_pct)),
+      titulo: `${i + 1}. ${p.nombre}`,
+      valores: [{ texto: `${decimal(p.eficiencia_pct)} % de eficiencia` }, { texto: `${decimal(enConsigna(p))} % en consigna` }],
+    }));
   return (
-    <figure className={`grafica nube-clima ${v.clase}`} data-nube-clima data-variable={variable}>
-      <figcaption>
-        <span className="titulo-grafica">{v.titulo}</span>
-        <span className="meta">{con.length === 1 ? "1 cultivo" : `${con.length} cultivos`}</span>
-      </figcaption>
-      <svg viewBox={`0 0 ${ANCHO_NUBE} ${ALTO_NUBE}`} role="img" aria-describedby={`resumen-${id}`} aria-label={`Eficiencia frente a ${v.eje}`}>
-        {y.marcas.map((m) => (
-          <g key={`y${m}`}>
-            <line className="rejilla" x1={MN.izq} x2={ANCHO_NUBE - MN.der} y1={py(m)} y2={py(m)} />
-            <text className="eje" x={MN.izq - 6} y={py(m) + 4} textAnchor="end">
-              {fmtEje(m)}
-            </text>
-          </g>
-        ))}
-        {[0, 25, 50, 75, 100].map((m) => (
-          <g key={`x${m}`}>
-            <line className="rejilla" x1={px(m)} x2={px(m)} y1={MN.arr} y2={ALTO_NUBE - MN.aba} />
-            <text className="eje" x={px(m)} y={ALTO_NUBE - MN.aba + 14} textAnchor="middle">
-              {m} %
-            </text>
-          </g>
-        ))}
-        <text className="eje" x={MN.izq + ancho / 2} y={ALTO_NUBE - 4} textAnchor="middle">
-          tiempo en consigna
-        </text>
-        {con.map(({ p, i }) => (
-          <g key={p.id} data-punto={p.nombre}>
-            <title>{`${p.nombre}: ${decimal(p.eficiencia_pct)} % de eficiencia, ${decimal(p.en_consigna[variable] as number)} % en consigna`}</title>
-            <circle className="punto-nube" cx={px(p.en_consigna[variable] as number).toFixed(1)} cy={py(p.eficiencia_pct).toFixed(1)} r={4} />
-            <text className="eje" x={(px(p.en_consigna[variable] as number) + 6).toFixed(1)} y={(py(p.eficiencia_pct) - 5).toFixed(1)}>
-              {i + 1}
-            </text>
-          </g>
-        ))}
-        {con.length === 0 ? (
-          <text className="sin-datos" x={MN.izq + ancho / 2} y={MN.arr + alto / 2} textAnchor="middle">
-            Sin tiempo en consigna de ningún cultivo
+    <MarcoGrafica
+      className={`nube-clima ${v.clase}`}
+      data-nube-clima
+      data-variable={variable}
+      titulo={v.titulo}
+      meta={con.length === 1 ? "1 cultivo" : `${con.length} cultivos`}
+      geo={geo}
+      svg={{ "aria-describedby": `resumen-${id}`, "aria-label": `Eficiencia frente a ${v.eje}` }}
+      lectura={{ puntos: lectura, eje: "xy", distanciaMax: 24, nombre: `Leer los cultivos de la nube de ${v.titulo.toLowerCase()}` }}
+      despues={
+        <p className="resumen-grafica meta" id={`resumen-${id}`} data-resumen-lista={con.length === 0 ? undefined : ""}>
+          {con.length === 0
+            ? "Ningún cultivo tiene el tiempo en consigna de esta magnitud (sin lecturas por minuto o sin consigna guardada)."
+            : con
+                .map(({ p, i }) => `${i + 1}. ${p.nombre}: ${decimal(enConsigna(p))} % en consigna, ${decimal(p.eficiencia_pct)} % de eficiencia`)
+                .join("; ") + "."}
+        </p>
+      }
+    >
+      <EjeY geo={geo} marcas={y.marcas} y={py} />
+      <EjeX geo={geo} yTexto={geo.y1 + 14} marcas={[0, 25, 50, 75, 100].map((m) => ({ v: m, texto: `${m} %` }))} x={px} />
+      <text className="eje" x={geo.x0 + geo.anchoArea / 2} y={geo.alto - 4} textAnchor="middle">
+        tiempo en consigna
+      </text>
+      {con.map(({ p, i }) => (
+        <g key={p.id} data-punto={p.nombre}>
+          <title>{`${p.nombre}: ${decimal(p.eficiencia_pct)} % de eficiencia, ${decimal(enConsigna(p))} % en consigna`}</title>
+          <circle className="punto-nube" cx={px(enConsigna(p)).toFixed(1)} cy={py(p.eficiencia_pct).toFixed(1)} r={4} />
+          <text className="eje" x={(px(enConsigna(p)) + 6).toFixed(1)} y={(py(p.eficiencia_pct) - 5).toFixed(1)}>
+            {i + 1}
           </text>
-        ) : null}
-      </svg>
-      <p className="resumen-grafica meta" id={`resumen-${id}`} data-resumen-lista={con.length === 0 ? undefined : ""}>
-        {con.length === 0
-          ? "Ningún cultivo tiene el tiempo en consigna de esta magnitud (sin lecturas por minuto o sin consigna guardada)."
-          : con
-              .map(({ p, i }) => `${i + 1}. ${p.nombre}: ${decimal(p.en_consigna[variable] as number)} % en consigna, ${decimal(p.eficiencia_pct)} % de eficiencia`)
-              .join("; ") + "."}
-      </p>
-    </figure>
+        </g>
+      ))}
+      {con.length === 0 ? <SinDatos geo={geo}>Sin tiempo en consigna de ningún cultivo</SinDatos> : null}
+    </MarcoGrafica>
   );
 }

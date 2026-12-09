@@ -16,6 +16,13 @@ publica: «Publicar una versión» en [README.md](README.md).
   detalle al pasar por encima o al enfocarlos. En la agenda (la del móvil), las fases son
   tramos sobre la pista del periodo y el «+» para apuntar una tarea va junto a la fecha de
   cada día. El iCal no cambia.
+- (web) **Gráficas con un marco común y lectura con el puntero, el dedo o el teclado en todas.**
+  Las once gráficas (histórico, explorador, distribución, barras por día, comparación de
+  cultivos, oleadas, las cuatro del tablero de rendimiento y la minigráfica) se dibujan con las
+  mismas piezas y los mismos márgenes, y en todas se lee el valor bajo el puntero o el dedo; con
+  el teclado, Tab llega a la gráfica y las flechas pasan de un punto a otro, con la lectura dicha
+  al lector de pantalla. Siguen pintándose en el servidor, con su resumen y su tabla, y sin
+  JavaScript se ven igual.
 - (web) **Resumen del cultivo con foco.** Arriba, una cabecera con la ilustración de su especie,
   la fase con su anillo de avance («día 3 de ~7»), lo siguiente que toca y su última foto. Los
   nombres de fase ya no arrastran la nota del planificador («Fructificación: … (programado, sin

@@ -1,5 +1,8 @@
-// Geometría de las gráficas del histórico: tramos continuos, escala del eje Y y marcas
-// del eje X. Separado del componente para poder probarlo.
+// Geometría común de todas las gráficas (src/app/componentes/marco-grafica.tsx y
+// primitivas-grafica.tsx): el tamaño y los márgenes, las escalas, el camino de una línea, la
+// cifra de los ejes y los puntos que se leen con el puntero o el teclado. Además, lo propio
+// de las del histórico: tramos continuos, escala del eje Y y marcas del eje X. Separado de
+// los componentes para poder probarlo.
 
 import { instanteLocal, partesLocales } from "./zona-horaria";
 import { formatearFecha } from "./fechas";
@@ -7,6 +10,166 @@ import { formatearFecha } from "./fechas";
 export interface PuntoSerie {
   t: number;
   v: number | null;
+}
+
+// --- Marco: tamaño, márgenes y escalas -------------------------------------------------------
+
+/** Márgenes del área de dibujo dentro del viewBox: ejes y rótulos van en ellos. */
+export interface Margenes {
+  izq: number;
+  der: number;
+  arr: number;
+  aba: number;
+}
+
+/** Los de todas las gráficas con ejes: rótulos del eje Y a la izquierda y fechas debajo. */
+export const MARGENES: Margenes = { izq: 52, der: 12, arr: 10, aba: 26 };
+
+/** Tamaño del viewBox de una gráfica a todo el ancho. El SVG escala con su figura. */
+export const ANCHO_GRAFICA = 720;
+export const ALTO_GRAFICA = 220;
+
+/** Tamaño del viewBox y área de dibujo (de `x0` a `x1` y de `y0` arriba a `y1` abajo). */
+export interface Geometria {
+  ancho: number;
+  alto: number;
+  m: Margenes;
+  x0: number;
+  x1: number;
+  y0: number;
+  y1: number;
+  anchoArea: number;
+  altoArea: number;
+}
+
+/** Geometría de una gráfica: por defecto, 720 × 220 con los márgenes comunes. */
+export function geometria({
+  ancho = ANCHO_GRAFICA,
+  alto = ALTO_GRAFICA,
+  margenes = {},
+}: { ancho?: number; alto?: number; margenes?: Partial<Margenes> } = {}): Geometria {
+  const m = { ...MARGENES, ...margenes };
+  return {
+    ancho,
+    alto,
+    m,
+    x0: m.izq,
+    x1: ancho - m.der,
+    y0: m.arr,
+    y1: alto - m.aba,
+    anchoArea: ancho - m.izq - m.der,
+    altoArea: alto - m.arr - m.aba,
+  };
+}
+
+/** Escala lineal: lleva `dominio` a `rango` (sin recortar). Con dominio nulo, el inicio del rango. */
+export function escala(dominio: readonly [number, number], rango: readonly [number, number]): (v: number) => number {
+  const [d0, d1] = dominio;
+  const [r0, r1] = rango;
+  if (d1 === d0) return () => r0;
+  return (v) => r0 + ((v - d0) / (d1 - d0)) * (r1 - r0);
+}
+
+/** Escala horizontal del área: de `desde` (en `x0`) a `hasta` (en `x1`). */
+export function escalaX(geo: Geometria, desde: number, hasta: number): (v: number) => number {
+  return escala([desde, hasta], [geo.x0, geo.x1]);
+}
+
+/** Escala vertical del área: `min` abajo (en `y1`) y `max` arriba (en `y0`). */
+export function escalaVertical(geo: Geometria, min: number, max: number): (v: number) => number {
+  return escala([min, max], [geo.y1, geo.y0]);
+}
+
+/** Camino SVG de una línea que une los puntos en orden («M…L…L…»), con un decimal. */
+export function caminoLinea(puntos: readonly { x: number; y: number }[]): string {
+  return puntos.map((p, i) => `${i ? "L" : "M"}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join("");
+}
+
+/** Número en español con `decimales` fijos: «23,4». */
+export function cifra(v: number, decimales: number): string {
+  return v.toLocaleString("es-ES", { maximumFractionDigits: decimales, minimumFractionDigits: decimales });
+}
+
+/** Rótulo de una marca del eje: sin decimales si es entera, con uno o dos si los tiene. */
+export function cifraEje(v: number): string {
+  if (v % 1 === 0) return cifra(v, 0);
+  return cifra(v, Math.abs(v * 10 - Math.round(v * 10)) < 1e-6 ? 1 : 2);
+}
+
+// --- Lectura con el puntero, el dedo o el teclado ---------------------------------------------
+
+/** Un valor de un punto de lectura: su texto y, si se marca con un punto, su altura y clase. */
+export interface ValorLectura {
+  texto: string;
+  /** Altura en unidades del viewBox; sin ella, el valor solo sale en la etiqueta. */
+  y?: number;
+  /** Clase del punto (la de la serie, para su color). */
+  clase?: string;
+}
+
+/**
+ * Lo que se lee en un sitio de la gráfica: un instante, una barra, un punto de la nube. Lo
+ * calcula el servidor, ya con su texto, y la capa cliente (lectura-grafica.tsx) solo elige el
+ * más cercano al puntero o pasa de uno a otro con las flechas.
+ */
+export interface PuntoLectura {
+  /** Posición en unidades del viewBox. `y` cuenta en las barras horizontales y en la nube. */
+  x: number;
+  y?: number;
+  /** Encabezado de la etiqueta: la hora, el día, el intervalo, el nombre del grupo. */
+  titulo: string;
+  valores: ValorLectura[];
+}
+
+/** Hacia dónde se busca el punto más cercano: en horizontal, en vertical o en el plano. */
+export type EjeLectura = "x" | "y" | "xy";
+
+/** Redondea a un decimal: lo que viaja al navegador no necesita más. */
+export function redondear(v: number): number {
+  return Math.round(v * 10) / 10;
+}
+
+/**
+ * Índice del punto de lectura más cercano a (`x`, `y`) según `eje`, o `null` si no hay
+ * ninguno a menos de `distanciaMax` (un hueco de la serie). A igual distancia gana el primero.
+ */
+export function lecturaMasCercana(
+  puntos: readonly PuntoLectura[],
+  x: number,
+  y: number,
+  eje: EjeLectura = "x",
+  distanciaMax = Infinity,
+): number | null {
+  let mejor: number | null = null;
+  let distancia = Infinity;
+  puntos.forEach((p, i) => {
+    const dx = p.x - x;
+    const dy = (p.y ?? y) - y;
+    const d = eje === "x" ? Math.abs(dx) : eje === "y" ? Math.abs(dy) : Math.hypot(dx, dy);
+    if (d < distancia) {
+      mejor = i;
+      distancia = d;
+    }
+  });
+  return mejor !== null && distancia <= distanciaMax ? mejor : null;
+}
+
+/** Texto de un punto de lectura en una línea: lo que anuncia el lector de pantalla. */
+export function textoLectura(p: PuntoLectura): string {
+  return p.valores.length ? `${p.titulo}: ${p.valores.map((v) => v.texto).join(", ")}` : p.titulo;
+}
+
+/** «hace 3 h», «hace 2 días»: lo que lleva un instante antes del final de la serie. */
+export function haceTanto(segundos: number): string {
+  const s = Math.max(0, Math.round(segundos));
+  if (s < 90) return "ahora";
+  if (s < 3_600) return `hace ${Math.round(s / 60)} min`;
+  if (s < 2 * 86_400) {
+    const h = Math.floor(s / 3_600);
+    const min = Math.round((s % 3_600) / 60 / 15) * 15;
+    return min > 0 && min < 60 && h < 12 ? `hace ${h} h ${min} min` : `hace ${Math.round(s / 3_600)} h`;
+  }
+  return `hace ${Math.round(s / 86_400)} días`;
 }
 
 /**
