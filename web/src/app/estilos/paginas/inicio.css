@@ -17,6 +17,14 @@
   }
 }
 
+/* El resumen del día, encima de la línea de recuentos: con el color y el tamaño del texto, que
+   es lo primero que se lee del panel. */
+.resumen-dia {
+  color: var(--texto);
+  font-size: var(--letra-base);
+  margin-bottom: var(--espacio-1);
+}
+
 /* El panel en dos partes: lo principal (las teselas de las cajas y la cola) y el lateral (lo
    próximo y lo último). Hasta 80rem de contenido, uno encima del otro; desde ahí (unos
    1600 px de ventana), el lateral a la derecha con su propio ancho, en vez de estirar lo
@@ -118,6 +126,26 @@
 .tesela-enlaces {
   display: inline-flex;
   gap: var(--espacio-4);
+}
+
+/* Las cuentas atrás (el depósito de la caja, la próxima oleada de un cultivo): el nombre con
+   el color del texto y la cifra en negrita; lo demás, en el gris de `.meta`. */
+.tesela-cuenta {
+  margin: 0;
+}
+
+.tesela-cuenta-nombre {
+  font-weight: var(--peso-medio);
+  color: var(--texto);
+}
+
+/* En un hueco estrecho, la cuenta del depósito sin su margen, y sin el aviso de lo que falta
+   para tenerla: así las medidas de todas las cajas caben en la primera pantalla. */
+@container contenido (width <= 40rem) {
+  .tesela-cuenta-aviso,
+  .tesela-cuenta-detalle {
+    display: none;
+  }
 }
 
 /* Los cultivos de una caja, dentro de su tesela: nombre, fase con su avance y dos enlaces. */

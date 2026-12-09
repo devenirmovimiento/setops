@@ -17,6 +17,13 @@ publica: «Publicar una versión» en [README.md](README.md).
   foto» abre la cámara del móvil y guarda la foto en el diario en un toque. Cada foto se sirve
   también en miniatura y en tamaño medio (`?tam=`), que genera el servidor la primera vez con
   `sharp`. Funciona sin JavaScript. Migración 46.
+- (web) **Resumen del día y cuentas atrás en el panel.** Arriba del panel, una frase con lo de
+  hoy y un enlace por cosa: las tareas, los cambios de fase de la semana, las cajas que
+  estuvieron fuera de consigna en las últimas 24 h («caja2 estuvo fría 3 h esta noche») y las
+  alertas activas. En la tesela de cada caja, las horas de atomizador que le quedan al depósito
+  y cuántos días son al ritmo de estos días, con su margen; en cada cultivo, en cuántos días
+  llega la próxima oleada. Sin datos suficientes, dice que no hay estimación en vez de dar un
+  número.
 - (web) **Centro de alertas con estados y «posponer».** Las alertas de todas las cajas están en
   un sitio, `/actividad/alertas` (la pestaña «Alertas» de Actividad; la insignia de la barra
   lleva ahí), cada una como nueva, vista, pospuesta o resuelta. Posponer (1 hora, hasta mañana

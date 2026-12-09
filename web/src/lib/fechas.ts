@@ -45,6 +45,8 @@ export const ESTILOS_FECHA = {
   diaSemanaCorta: { weekday: "short", day: "numeric", month: "short" },
   /** «lun, 7 dic, 23:12». */
   diaSemanaHora: { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" },
+  /** «jueves»: un día de esta semana dicho en una frase («cambia de fase el jueves»). */
+  diaSemanaLargo: { weekday: "long" },
   /** «lunes, 7 de diciembre»: el encabezado de un día. */
   diaLargo: { weekday: "long", day: "numeric", month: "long" },
   /** «lunes, 7 de diciembre de 2026»: el encabezado de un día de otro año. */

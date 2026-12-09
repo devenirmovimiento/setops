@@ -157,6 +157,33 @@ describe("panel de inicio como cuadro de mandos", () => {
     expect(cola).not.toContain("toca cambiar el filtro");
   });
 
+  it("arriba, el resumen del día con un enlace por cosa; sin nada, lo dice", async () => {
+    expect(await pintar()).toMatch(/data-resumen-dia="0"[^>]*><strong>Hoy:<\/strong> nada pendiente/);
+    tarea("Girar los bloques", inicioDelDia(ahora(), zonaHoraria()), { cultivo: lote });
+    alerta(caja2, "humedad", "Humedad baja en caja2");
+    const html = await pintar();
+    const resumen = /<p[^>]*data-resumen-dia[\s\S]*?<\/p>/.exec(html)?.[0] ?? "";
+    expect(resumen).toContain('href="/tareas"');
+    expect(resumen).toContain(">1 tarea</a>");
+    expect(resumen).toContain('<a href="#que-toca">1 alerta activa</a>');
+    // La alerta, por su título, sigue saliendo una sola vez (en la cola).
+    expect(html.match(/Humedad baja en caja2/g)).toHaveLength(1);
+  });
+
+  it("cuentas atrás en la tesela: el depósito sin relleno apuntado y la oleada sin cosechas dicen que no hay estimación", async () => {
+    db.prepare("UPDATE estaciones SET deposito_horas = 40 WHERE id = ?").run(caja1);
+    db.prepare("UPDATE cultivos SET especie = 'gírgola' WHERE id = ?").run(lote);
+    const cosecha = db.prepare("INSERT INTO anotaciones (cultivo_id, ts, tipo, peso_g, oleada) VALUES (?, ?, 'cosecha', 100, ?)");
+    cosecha.run(lote, ahora() - 4 * 86_400, 1);
+    const html = await pintar();
+    const tesela = new RegExp(`<section[^>]*data-tesela="${caja1}"[\\s\\S]*?</section>`).exec(html)?.[0] ?? "";
+    expect(tesela).toMatch(/data-cuenta-deposito="sin-relleno"[\s\S]*?sin estimación hasta que/);
+    expect(tesela).toMatch(/data-cuenta-oleada="pocos-datos"[\s\S]*?Oleada 2[\s\S]*?sin estimación/);
+    // La caja sin depósito ni datos en vivo no dice nada del depósito.
+    const otra = new RegExp(`<section[^>]*data-tesela="${caja2}"[\\s\\S]*?</section>`).exec(html)?.[0] ?? "";
+    expect(otra).not.toContain("data-cuenta-deposito");
+  });
+
   it("sin nada que hacer, la cola lo dice", async () => {
     expect(seccion(await pintar(), "que-toca")).toContain("data-nada-que-toca");
   });
