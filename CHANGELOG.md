@@ -15,6 +15,12 @@ publica: «Publicar una versión» en [README.md](README.md).
   descargas. Explica los requisitos (cable de datos, controlador del CP2102), qué hacer si no
   conecta (BOOT) y el portal `setops-<nombre>` de después. `scripts/publicar.sh` la pone al día
   al publicar un firmware. Enlazada desde el README del firmware y la guía de construcción.
+- 0.21.1 (firmware). **El reinicio tras una actualización por WiFi espera lo que dice.** El
+  firmware decía `reinicio_s: 2` tras un `POST /api/ota` pero se reiniciaba a los 1,5 s; ahora
+  espera los 2 s que dice (`OTA_REINICIO_MS`).
+
+## Web 0.6.0 — 2026-12-09
+
 - (web) **Guía de construcción de una estación.** Nueva pestaña «Construir» en Referencia
   (`/construir`): de la caja vacía a la estación en marcha, en nueve pasos. Material y
   herramientas, perforado de la caja con su plano (entrada con el ventilador y el filtro HEPA,
@@ -236,9 +242,6 @@ publica: «Publicar una versión» en [README.md](README.md).
   Cultivos y en Sistema el título de la página ya no cambia al cambiar de pestaña, y el de la
   pestaña del navegador es «Pestaña · Sección». En el catálogo, sección nueva «Selectores,
   filtros, acciones de tarjeta y fechas».
-- 0.21.1 (firmware). **El reinicio tras una actualización por WiFi espera lo que dice.** El
-  firmware decía `reinicio_s: 2` tras un `POST /api/ota` pero se reiniciaba a los 1,5 s; ahora
-  espera los 2 s que dice (`OTA_REINICIO_MS`).
 
 ## Web 0.5.0 — 2026-12-08
 
