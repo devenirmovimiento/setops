@@ -235,7 +235,7 @@ export default async function InformeCultivo({ params }: Props) {
         </Bloque>
 
         <Bloque clave="vida" titulo="Línea de vida" className="bloque-informe" data-informe-bloque="vida">
-          <div className="vida-informe">
+          <div>
             <LineaDeVidaCultivo linea={vida} zona={zona} compacta />
           </div>
           <ol className="cronologia-informe" data-cronologia>

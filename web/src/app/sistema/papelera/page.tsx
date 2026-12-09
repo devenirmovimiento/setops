@@ -84,7 +84,7 @@ function Grupo({ tipo, cuantas, children }: { tipo: TipoPapelera; cuantas: numbe
   if (cuantas === 0) return null;
   return (
     <Seccion id={tipo} data-papelera-grupo={tipo} titulo={<>{TITULOS_PAPELERA[tipo]} <span className="meta">({cuantas})</span></>}>
-      <ul className="papelera-lista lista-limpia pila">{children}</ul>
+      <ul className="lista-limpia pila">{children}</ul>
     </Seccion>
   );
 }

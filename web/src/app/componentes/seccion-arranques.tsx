@@ -78,7 +78,6 @@ export function SeccionArranques({ registro, url }: { registro: RegistroArranque
           </p>
           <TablaDatos
             titulo="Últimos arranques de la placa"
-            className="tabla-arranques"
             data-arranques
             columnas={columnasArranques(registro)}
             // La placa los da del más viejo al más nuevo.

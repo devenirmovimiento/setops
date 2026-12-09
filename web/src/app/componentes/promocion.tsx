@@ -61,7 +61,6 @@ async function VistaEnVivo() {
   return (
     <Tarjeta
       como="section"
-      className="promocion-vivo"
       idTitulo="titulo-promocion-vivo"
       data-promocion-vivo={estacion.nombre}
       titulo={

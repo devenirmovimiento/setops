@@ -223,7 +223,6 @@ export default async function Inventario({
         ) : (
           <TablaDatos
             titulo="Insumos"
-            className="tabla-insumos"
             columnas={columnas}
             filas={insumos}
             clave={(i) => i.id}
@@ -257,7 +256,6 @@ export default async function Inventario({
           >
             <TablaDatos
               titulo="Equipo de las cajas"
-              className="tabla-insumos"
               columnas={columnasEquipo}
               filas={equipo}
               clave={(i) => i.id}
@@ -325,7 +323,7 @@ export default async function Inventario({
       {retirados.length > 0 ? (
         <Plegable id="retirados" className="inventario-retirados" resumen={`Retirados (${retirados.length})`}>
           <Ayuda>Ya no se usan: no salen en la lista ni en el alta de los cultivos, y sus movimientos se conservan.</Ayuda>
-          <ul className="lista-retirados lista-limpia pila">
+          <ul className="lista-limpia pila">
             {retirados.map((i) => (
               <li key={i.id} className="fila" data-retirado={i.id}>
                 <Link href={`/inventario/${i.id}`}>{i.nombre}</Link>

@@ -42,13 +42,12 @@ export default async function EtiquetaEstacion({ params, searchParams }: Paramet
     <>
       {/* Sin migas: la cabecera de la estación, con «Mantenimiento» (de donde se enlaza) marcada, lleva de vuelta. */}
       <CabeceraSeccion
-        className="cabecera-estacion"
         titulo={`Etiqueta de «${estacion.nombre}»`}
         pestanas={pestanasEstacion(estacion.id)}
         actual="mantenimiento"
         etiqueta="Subsecciones de la estación"
       />
-      <section className="pantalla-etiquetas">
+      <section>
         <Ayuda>
           Para pegarla en la caja: al escanear el QR se abre su panel. El QR lleva <code>{datos.url}</code>; si desde el
           móvil la web tiene otra dirección, cámbiala en <Link href="/sistema#etiquetas">Sistema</Link>.

@@ -55,7 +55,6 @@ export default async function EventosEstacion({
     <>
       {/* Sin migas: la cabecera de la estación, con «Registro» marcada, lleva de vuelta. */}
       <CabeceraSeccion
-        className="cabecera-estacion"
         titulo={`Eventos de ${estacion.nombre}`}
         pestanas={pestanasEstacion(estacion.id)}
         actual="registro"

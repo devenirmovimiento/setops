@@ -51,7 +51,7 @@ export function TablaDisparos({ disparos, zona }: { disparos: Disparo[]; zona: s
   if (disparos.length === 0) return <EstadoVacio data-disparos="0">Todavía no se ha disparado.</EstadoVacio>;
   return (
     <div className="tabla-desplazable">
-      <table className="tabla-disparos" data-disparos={disparos.length}>
+      <table data-disparos={disparos.length}>
         <thead>
           <tr>
             <th scope="col">Cuándo</th>

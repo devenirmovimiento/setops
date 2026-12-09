@@ -72,7 +72,7 @@ export function ControlesSeccion({
 }) {
   return (
     <FormularioVista vista={vista} etiqueta={`Qué se ve de «${nombre}» en esta vista`}>
-      <span className="meta controles-vista-titulo" aria-hidden="true">
+      <span className="meta" aria-hidden="true">
         Mostrar:
       </span>
       <Casilla clave={clave} visible={visibilidad.seccion}>

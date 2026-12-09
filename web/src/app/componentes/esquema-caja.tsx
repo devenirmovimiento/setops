@@ -54,7 +54,6 @@ function Pieza({ p, enVivo }: { p: PiezaEsquema; enVivo: boolean }) {
       <circle className="pieza-fondo" r={R} />
       <g className="pieza-giro">
         <g
-          className="pieza-icono"
           transform="translate(-10 -10)"
           fill="none"
           stroke="currentColor"
@@ -109,7 +108,7 @@ export function EsquemaCaja({ esquema, className }: { esquema: DatosEsquema; cla
         aria-describedby={`${id}-pie`}
       >
         <title id={`${id}-titulo`}>{titulo}</title>
-        <g className="esquema-caja-cuerpo" aria-hidden="true">
+        <g aria-hidden="true">
           {/* La cámara, con su tapa. */}
           <rect className="caja-camara" x={CAJA.x} y={CAJA.y} width={CAJA.ancho} height={CAJA.alto} rx="10" />
           <path className="caja-tapa" d={`M${CAJA.x - 6} ${CAJA.y}H${CAJA.x + CAJA.ancho + 6}`} />

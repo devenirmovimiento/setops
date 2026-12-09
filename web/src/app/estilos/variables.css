@@ -190,6 +190,8 @@
   --sombra-anillo-control: inset 0 0 0 1px var(--borde-control);
   --sombra-anillo-acento: inset 0 0 0 1px var(--acento);
   --sombra-seleccion: 0 0 0 2px var(--acento);
+  /* El foco sobre un botón relleno (botones.css): una línea por dentro, del color de su texto. */
+  --sombra-foco-relleno: inset 0 0 0 var(--grosor-medio) var(--sobre-acento);
   --sombra-marca-lateral: inset 4px 0 0 var(--acento);
   --sombra-marca-encima: 0 -2px 0 var(--acento);
 
@@ -389,6 +391,24 @@
 
   :root[data-tema="oscuro"] {
     color-scheme: dark;
+  }
+}
+
+/* Colores forzados (alto contraste de Windows, `forced-colors: active`): el navegador cambia
+   por los del sistema los colores de texto, fondos y bordes del HTML, pero no los `fill` y
+   `stroke` del SVG (gráficas, iconos), que se quedarían con tonos pensados para el papel
+   sobre el fondo que elija la persona. Estos son los colores del sistema con nombre: el SVG
+   (base.css) y las primitivas que conservan los suyos (el botón principal, la opción elegida
+   de un selector, las pestañas) los toman de aquí. No se cambian los tokens de toda la página:
+   un color del sistema escrito por la hoja se respeta también en un fondo, y el rojo de
+   «Borrar» pasaría a un relleno del color del texto. */
+@media (forced-colors: active) {
+  :root {
+    --sistema-texto: CanvasText;
+    --sistema-fondo: Canvas;
+    --sistema-tenue: GrayText;
+    --sistema-seleccion: Highlight;
+    --sistema-sobre-seleccion: HighlightText;
   }
 }
 

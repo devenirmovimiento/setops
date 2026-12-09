@@ -2,6 +2,15 @@
 
 /* Páginas de «no encontrado» y de error (not-found.tsx, error.tsx y global-error.tsx): con el
    ancho de lectura de la página (`data-ancho-pagina`, estructura/pagina.css). */
+/* «← Portada», encima del panel de «no encontrado»: pequeño, como un enlace de tarjeta. */
+.volver-portada {
+  margin: 0;
+}
+
+.volver-portada a {
+  font-size: var(--letra-pequena);
+}
+
 .pagina-error p {
   margin: 0;
 }

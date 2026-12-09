@@ -16,7 +16,7 @@ export default async function Entrar({ searchParams }: { searchParams: Promise<{
   if (!claveConfigurada() || (await haySesion())) redirect(destino);
 
   return (
-    <section className="entrar">
+    <section>
       <h1>Entrar</h1>
       <p className="ayuda-seccion" data-ayuda-seccion>Esta web tiene contraseña de acceso. La sesión dura 30 días en este navegador.</p>
       <FormularioEntrar desde={destino} />

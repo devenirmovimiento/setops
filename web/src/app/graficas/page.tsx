@@ -122,7 +122,7 @@ export default async function Graficas({ searchParams }: { searchParams: Promise
       <Cabecera datos={datos} cultivos={cultivos} parametros={parametros} />
 
       {series.length > 0 ? (
-        <Seccion id="graficas" className="explorador" data-resolucion={resolucion.cubo_s} data-desde={visible.desde_s} data-hasta={visible.hasta_s} titulo={<>{datos.cultivo ? `«${datos.cultivo.nombre}»: ` : ""}del {fechaHora(visible.desde_s, zona)} al{" "}
+        <Seccion id="graficas" data-resolucion={resolucion.cubo_s} data-desde={visible.desde_s} data-hasta={visible.hasta_s} titulo={<>{datos.cultivo ? `«${datos.cultivo.nombre}»: ` : ""}del {fechaHora(visible.desde_s, zona)} al{" "}
               {fechaHora(visible.hasta_s, zona)}</>} acciones={<SelectorSegmentado
               etiqueta="Acercar y desplazar"
               desplazar={false}
@@ -140,8 +140,8 @@ export default async function Graficas({ searchParams }: { searchParams: Promise
             actual={estado.detalle ? "detalle" : "banda"}
             data-como-se-dibuja
             opciones={[
-              { id: "banda", texto: "Media y banda", href: enlaceExplorador(estado, { detalle: false }), title: "Media de cada tramo con el mínimo y el máximo de sus lecturas" },
-              { id: "detalle", texto: "Minuto a minuto", href: enlaceExplorador(estado, { detalle: true }), title: "Todas las lecturas que caben, solo con líneas" },
+              { id: "banda", texto: "Media y banda", href: enlaceExplorador(estado, { detalle: false }) },
+              { id: "detalle", texto: "Minuto a minuto", href: enlaceExplorador(estado, { detalle: true }) },
             ]}
           />
           <p className="meta">
@@ -219,7 +219,7 @@ export default async function Graficas({ searchParams }: { searchParams: Promise
                   <ul className="lista-marcas">
                     {marcasJuntas.map((m, i) => (
                       <li key={i} className={`marca-${m.tipo}`} data-marca={m.tipo}>
-                        <time title={TIPOS_MARCA[m.tipo]}>{fechaHora(m.t, zona)}</time>: {m.texto}
+                        <time>{fechaHora(m.t, zona)}</time> · {TIPOS_MARCA[m.tipo]}: {m.texto}
                       </li>
                     ))}
                   </ul>
@@ -318,7 +318,7 @@ function Cabecera({
         }
       />
 
-      <Seccion id="intro" className="intro-explorador" titulo="Sobre el explorador" tituloSoloLector ayuda={<p className="ayuda-seccion" data-ayuda-seccion>
+      <Seccion id="intro" titulo="Sobre el explorador" tituloSoloLector ayuda={<p className="ayuda-seccion" data-ayuda-seccion>
           Explora el histórico: varias estaciones a la vez o un cultivo entero, las magnitudes y el periodo que elijas
           con «Configurar». La dirección de la página guarda lo que ves: cópiala para compartirlo.
         </p>}>

@@ -533,7 +533,7 @@ debe pisar algo de un componente, lo excluye en su regla
 |---|---|---|
 | **1. Variables** | `variables.css` | Los tokens: la paleta (de `src/lib/paleta.ts`), la capa semántica y los cortes de anchura. |
 | **2. Base** | `base.css` | Elementos HTML sin clase: títulos, enlaces, tablas, `label`, `fieldset`/`legend`, `summary`, campos, botones y animaciones. |
-| **3. Estructura** | `estructura/*.css` | Página, barra lateral (y, en el móvil, la cabecera de arriba), panel de una estación, panel derecho, migas y subnavegación. |
+| **3. Estructura** | `estructura/*.css` | Página, barra lateral (y, en el móvil, la cabecera de arriba), panel de una estación, panel derecho y subnavegación. |
 | **4. Componentes** | `componentes/*.css` | Todo lo que sale en más de una página o lo pinta un componente de `src/app/componentes/`, una hoja por familia: mensajes, tarjetas, avisos, medidas, botones, gráficas, tablas, campos, tareas, el flujo de fases, el editor de recetas… |
 | **5. Páginas** | `paginas/*.css` | Lo que solo usa una página, una hoja por página. |
 
@@ -585,6 +585,11 @@ Dónde va lo nuevo:
   inicio pone las tareas y lo último en un lateral en vez de estirarlos.
 - Dentro de un bloque el orden de las hojas es el de la cascada: a igual especificidad
   gana la que se importa después. Una hoja nueva va al final de su bloque.
+- **Sin restos.** Toda clase escrita en un `className` (o en `clases(...)`) tiene alguna
+  regla; lo que solo sirve para encontrar un elemento (los tests, la búsqueda, un script) va en
+  un atributo `data-*`. Y toda clase de las hojas la usa algún componente: una regla de una
+  clase que ya no se pinta no se aplica, sin avisar. Las reglas van por clase, nunca por
+  `#id`. Lo comprueba `tests/limpieza-estilos.test.ts`.
 - No hay más CSS que este: ni módulos CSS ni hojas importadas desde un componente.
 
 Los tests leen todas las hojas, en el orden del índice (`tests/hojas.ts`).
@@ -1758,10 +1763,22 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   que queda. Un valor que no sea un número entero de días (1 o más) se avisa en el
   registro al arrancar y no borra nada. Cada lectura por minuto ocupa unos 100 bytes:
   un año de una estación son unos 50 MB.
-- **Accesibilidad**: enlace «Saltar al contenido», foco visible, colores de texto con
+- **Accesibilidad**: enlace «Saltar al contenido», foco visible (sobre un botón relleno, el
+  anillo sepia lleva además una línea interior del color del texto del botón,
+  `--sombra-foco-relleno`, para que no se confunda con el musgo ni con el rojo), colores de texto con
   contraste AA de 4,5:1 (comprobados en `tests/accesibilidad.test.ts`), sin animaciones
   con `prefers-reduced-motion` y, con `prefers-contrast: more`, el texto secundario y los
-  bordes finos más oscuros (solo cambian variables, en `variables.css`). Los avisos y las
+  bordes finos más oscuros (solo cambian variables, en `variables.css`). Con colores
+  forzados (`forced-colors: active`, el alto contraste de Windows) el navegador fuerza los
+  colores del HTML pero no los `fill` y `stroke` de los SVG: dentro de un `svg` los tokens de
+  color pasan a los del sistema (`--sistema-*` de `variables.css`, aplicados en `base.css`),
+  así que las series y las categorías salen del color del texto y se distinguen por su trazo y
+  su leyenda, y la consigna y lo elegido, del de la selección. El botón principal, la opción
+  elegida de un selector y las pestañas conservan sus colores (`forced-color-adjust: none`)
+  con esos mismos colores del sistema, para seguir distinguiéndose. No se cambian los tokens de
+  toda la página: un color del sistema escrito por la hoja se respeta también en un fondo. Un `title` nunca es la única
+  forma de saber algo: lo que dice va también en el texto, en un `aria-label`, en texto
+  `solo-lector` o en la ayuda del campo. Los avisos y las
   alertas no son regiones vivas: a los lectores de pantalla se les anuncia solo el que
   aparece, no la lista en cada refresco. Los modales (`usar-modal.ts`) llevan el foco al
   elemento con `data-autofoco` al abrirse y lo devuelven a donde estaba al cerrarse; el

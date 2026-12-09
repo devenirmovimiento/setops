@@ -567,7 +567,7 @@ describe("panel contra el simulador", () => {
     const registro = await panel({}, "registro");
     expect(eventosPintados(registro)).toHaveLength(EVENTOS_EN_PANEL);
     expect(eventosPintados(html)).toHaveLength(EVENTOS_EN_PANEL);
-    expect(registro).toMatch(new RegExp(`<a href="/estaciones/${estacion.id}/eventos">Ver los 3\\d eventos</a>`));
+    expect(registro).toMatch(new RegExp(`<a [^>]*href="/estaciones/${estacion.id}/eventos"[^>]*>Ver los 3\\d eventos</a>`));
     expect(html).toContain("Ahora no hay ninguna alerta activa en esta estación.");
     expect(html).not.toContain("pie-profundidad");
     expect(html).not.toContain("un-token-cualquiera");

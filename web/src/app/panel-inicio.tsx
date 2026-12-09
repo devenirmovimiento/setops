@@ -306,7 +306,7 @@ function ElementoCola({ e, ahora_s, zona }: { e: ElementoQueToca; ahora_s: numbe
         </span>
       )}
       <div className="que-toca-cuerpo">
-        <p className="que-toca-titulo">
+        <p>
           <Chip tono={TONO_GRAVEDAD[e.gravedad]} className="que-toca-etiqueta">
             {etiquetaDe(e)}
           </Chip>{" "}
@@ -327,7 +327,7 @@ function ElementoCola({ e, ahora_s, zona }: { e: ElementoQueToca; ahora_s: numbe
             </>
           )}
         </p>
-        {t?.detalle ? <p className="meta que-toca-detalle">{t.detalle}</p> : null}
+        {t?.detalle ? <p className="meta">{t.detalle}</p> : null}
       </div>
       <div className="que-toca-acciones fila fila-continua hueco-4">
         {t ? (
@@ -356,7 +356,7 @@ function ElementoCola({ e, ahora_s, zona }: { e: ElementoQueToca; ahora_s: numbe
           </BotonEnlace>
         ) : null}
         {e.ir ? (
-          <Link href={e.ir.href} className="que-toca-ir" data-ir>
+          <Link href={e.ir.href} data-ir>
             {e.ir.texto}
           </Link>
         ) : null}

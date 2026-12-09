@@ -109,7 +109,7 @@ export default async function NuevoCultivo({ searchParams }: { searchParams: Pro
           </Link>
         }
       />
-      <section className="asistente-cultivo" data-asistente={paso}>
+      <section data-asistente={paso}>
         <PasosAsistente pasos={PASOS_ASISTENTE} actual={paso} enlace={(id) => rutaAsistente(estado, id as PasoAsistente)} etiqueta="Pasos para empezar un cultivo" />
         {errores.length > 0 || errorAlta ? (
           <Aviso tono="peligro" role="alert" data-errores-paso>
@@ -327,7 +327,7 @@ function PasoDonde({ estado, cajas }: { estado: EstadoAsistente; cajas: CajaAsis
       <ul className="opciones-asistente">
         {cajas.map((c) => (
           <li key={c.id}>
-            <label className="opcion-asistente opcion-caja" data-caja={c.nombre} data-libre={c.libre}>
+            <label className="opcion-asistente" data-caja={c.nombre} data-libre={c.libre}>
               <input type="radio" name="estacion" value={c.id} defaultChecked={estado.estacion === c.id} disabled={!c.libre} />
               <span>
                 <strong>{c.nombre}</strong>{" "}
@@ -389,9 +389,9 @@ function PasoConQue({
             receta={receta?.nombre ?? null}
           />
         </div>
-        <fieldset className="campos-origen origen-asistente" data-origen={o.tipo || "sin"}>
+        <fieldset className="origen-asistente" data-origen={o.tipo || "sin"}>
           <legend>Origen</legend>
-          <div className="tipos-origen">
+          <div>
             {(
               [
                 ["", "Sin indicar"],

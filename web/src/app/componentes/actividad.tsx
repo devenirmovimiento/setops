@@ -270,7 +270,7 @@ export function BloqueActividad({
       ) : null}
 
       <div className="tabla-desplazable" tabIndex={0} role="region" aria-label={etiqueta}>
-        <table className="tabla-actividad">
+        <table>
           <caption>Lo que trabajó cada salida en el periodo</caption>
           <thead>
             <tr>

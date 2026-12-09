@@ -94,7 +94,6 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
   return (
     <>
       <CabeceraSeccion
-        className="cabecera-estacion"
         data-cultivo={cultivo.nombre}
         data-pagina={pagina}
         titulo={cultivo.nombre}

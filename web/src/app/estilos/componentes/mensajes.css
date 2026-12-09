@@ -345,10 +345,6 @@
   margin: 0;
 }
 
-.muestra-cultivo > .meta {
-  margin: 0;
-}
-
 .tabla-prueba .ayuda {
   display: block;
   margin-top: var(--espacio-2);

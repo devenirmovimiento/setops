@@ -67,7 +67,7 @@ export function SeccionGaleria({ ctx }: { ctx: ContextoCultivo }) {
   const fotosGaleria = galeria ? galeria.fotos.map(aVista) : [];
   const comparadas = elegidas.length === 2 ? elegidas.map((id) => fotosGaleria.find((f) => f.id === id)!) : null;
   return (
-    <Seccion id="galeria" className="galeria-cultivo" titulo="Fotos">
+    <Seccion id="galeria" titulo="Fotos">
       {comparadas ? (
         <CompararFotos a={comparadas[0]} b={comparadas[1]} quitar={conComparar([])} />
       ) : elegidas.length === 1 ? (
@@ -144,12 +144,12 @@ export function SeccionDiario({ ctx }: { ctx: ContextoCultivo }) {
             const cuando = fechaHora.format(new Date(a.ts * 1000));
             return (
               // El `id` es el ancla a la que lleva la búsqueda global (src/lib/busqueda.ts).
-              <li key={a.id} className={`evento anotacion-${a.tipo}`} data-tipo={a.tipo} id={`anotacion-${a.id}`}>
+              <li key={a.id} className="evento" data-tipo={a.tipo} id={`anotacion-${a.id}`}>
                 <time dateTime={new Date(a.ts * 1000).toISOString()}>{cuando}</time>
                 <InsigniaAnotacion tipo={a.tipo} />
                 <span className="mensaje">
                   {a.tipo === "cosecha" ? (
-                    <span className="oleada" data-oleada={a.oleada ?? "sin"}>
+                    <span data-oleada={a.oleada ?? "sin"}>
                       {nombreOleada(a.oleada)}
                       {a.peso_g !== null || a.texto ? " · " : null}
                     </span>

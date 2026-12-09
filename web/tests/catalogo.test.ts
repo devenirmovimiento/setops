@@ -301,7 +301,7 @@ describe("catálogo de componentes", () => {
     for (const c of ["conectada", "desconectada", "comprobando"]) expect(html).toContain(`data-conexion="${c}"`);
     expect(html).toContain(">en curso</span>");
     expect(html).toContain(">cerrado</span>");
-    expect(html).toContain('data-tono="aviso" data-servicio="fuera">Fuera de servicio</span>');
+    expect(html).toMatch(/data-tono="aviso"[^>]*data-servicio="fuera">Fuera de servicio<\/span>/);
     // TarjetaEstado: diaria, a fondo (con VPD y el último reinicio), fuera de servicio y en pausa.
     const tarjetas = /<section id="estado-estacion"[\s\S]*?<\/section>/.exec(html)?.[0] ?? "";
     expect(tarjetas.match(/<dl[^>]*data-medidas/g)).toHaveLength(4);

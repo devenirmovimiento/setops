@@ -331,7 +331,7 @@ export default async function Calendario({ searchParams }: { searchParams: Promi
       />
 
       <div className="cal-barra">
-        <nav className="cal-navegacion fila hueco-2" aria-label="Periodo">
+        <nav className="fila hueco-2" aria-label="Periodo">
           <BotonEnlace href={enlace({ fecha: fechaParaCampo(fechaVecina(modo, fecha_s, -1, zona), zona) })} variante="secundario" tamano="pequeno" rel="prev">
             {modo === "semana" ? "Semana anterior" : "Mes anterior"}
           </BotonEnlace>
@@ -428,7 +428,7 @@ export default async function Calendario({ searchParams }: { searchParams: Promi
                               <IlustracionEspecie especie={t.cultivo_id !== null ? especieDe.get(t.cultivo_id) : null} tamano="pequena" className="cal-ilustracion" />
                               <span className="solo-lector">Fase: </span>
                               <span className="cal-fase-texto">{t.titulo}</span>
-                              <span className="solo-lector">{`, ${textoTramo(t)}`}</span>
+                              <span className="solo-lector">{`, ${textoTramo(t)}. ${t.detalle}`}</span>
                             </Link>
                           </li>
                         ))}

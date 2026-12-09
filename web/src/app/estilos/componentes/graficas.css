@@ -256,6 +256,19 @@
   font-size: 13px;
 }
 
+/* Colores forzados: las series, los ejes y la rejilla ya salen de los tokens (base.css, `svg`);
+   aquí, que la banda de la consigna (del color de la selección) no tape las series, y que
+   la rejilla quede detrás, en gris (--texto-tenue). */
+@media (forced-colors: active) {
+  .grafica .banda {
+    opacity: 0.3;
+  }
+
+  .grafica .rejilla {
+    stroke: var(--texto-tenue);
+  }
+}
+
 /* Las cifras escritas sobre las barras (oleadas de un cultivo, cosecha por grupo). */
 .barras-oleadas text,
 .barras-grupos .valor {

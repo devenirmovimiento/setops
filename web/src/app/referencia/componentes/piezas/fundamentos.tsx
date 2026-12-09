@@ -157,6 +157,7 @@ export const SOMBRAS: readonly (readonly [string, string])[] = [
   ["sombra-anillo-control", "anillo del color de los controles"],
   ["sombra-anillo-acento", "anillo de lo elegido"],
   ["sombra-seleccion", "anillo ancho de lo elegido (una foto)"],
+  ["sombra-foco-relleno", "línea interior del foco sobre un botón relleno"],
   ["sombra-marca-lateral", "raya a la izquierda (el cultivo en curso)"],
   ["sombra-marca-encima", "raya encima (dónde se suelta)"],
 ];
@@ -325,7 +326,7 @@ export function CatalogoFundamentos() {
         <Ejemplo nombre="Sombras">
           <DosTemas>
             {() => (
-              <ul className="muestras-sombra lista-limpia pila">
+              <ul className="lista-limpia pila">
                 {SOMBRAS.map(([token, uso]) => (
                   <li key={token} className="muestra-sombra" data-token={token} style={muestra(token)}>
                     <code>--{token}</code>

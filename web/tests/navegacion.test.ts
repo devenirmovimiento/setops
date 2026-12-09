@@ -1,5 +1,5 @@
 // Navegación: la barra lateral (grupos, entradas, cuál se marca y el orden propio de cada
-// dispositivo), migas, las subsecciones de Cultivos, la página de estaciones sin administración, el panel de inicio de los cultivos
+// dispositivo), las subsecciones de Cultivos, la página de estaciones sin administración, el panel de inicio de los cultivos
 // en marcha, la página «Sistema» y los títulos de cada página.
 
 import { createElement, type ReactNode } from "react";
@@ -55,7 +55,6 @@ const {
 const { iconoDe } = await import("@/app/componentes/icono-nav");
 const { progresoFase, proximosPasos, resumenPanel } = await import("@/lib/panel-cultivos");
 const { programar } = await import("@/lib/programaciones");
-const { Migas } = await import("@/app/componentes/migas");
 const { Navegacion } = await import("@/app/componentes/navegacion");
 const { SUBSECCIONES_CULTIVOS } = await import("@/lib/secciones-web");
 const { default: Panel } = await import("@/app/page");
@@ -439,35 +438,6 @@ describe("barra lateral", () => {
     expect(textoContadorAlertas(0)).toBe("");
     expect(textoContadorAlertas(1)).toBe("1 alerta activa");
     expect(textoContadorAlertas(3)).toBe("3 alertas activas");
-  });
-});
-
-describe("Migas", () => {
-  it("pinta todos los niveles en orden; el último sin enlace y con aria-current", () => {
-    const html = renderToStaticMarkup(
-      createElement(Migas, { niveles: [{ texto: "Cultivos", href: "/cultivos" }, { texto: "Gírgola otoño" }] }),
-    );
-    expect(html).toMatch(/^<nav[^>]*aria-label="Migas de pan"><ol>/);
-    expect(html).toMatch(
-      /<ol><li><a href="\/cultivos">Cultivos<\/a><\/li><li><span aria-current="page">Gírgola otoño<\/span><\/li><\/ol><\/nav>$/,
-    );
-  });
-
-  it("con tres niveles enlaza los dos primeros", () => {
-    const html = renderToStaticMarkup(
-      createElement(Migas, {
-        niveles: [{ texto: "Sistema", href: "/sistema" }, { texto: "Montaje", href: "/sistema#montaje" }, { texto: "Cableado" }],
-      }),
-    );
-    expect([...html.matchAll(/<a href="([^"]*)">([^<]*)<\/a>/g)].map((m) => [m[1], m[2]])).toEqual([
-      ["/sistema", "Sistema"],
-      ["/sistema#montaje", "Montaje"],
-    ]);
-    expect(html).toContain('<span aria-current="page">Cableado</span>');
-  });
-
-  it("sin niveles no pinta nada", () => {
-    expect(renderToStaticMarkup(createElement(Migas, { niveles: [] }))).toBe("");
   });
 });
 

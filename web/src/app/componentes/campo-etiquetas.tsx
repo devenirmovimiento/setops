@@ -43,7 +43,6 @@ export function CampoEtiquetas({
   return (
     <Campo
       etiqueta="Etiquetas"
-      className="campo-etiquetas"
       ayuda={ayuda}
       extra={
         <datalist id={lista} data-etiquetas-usadas={usadas.length}>

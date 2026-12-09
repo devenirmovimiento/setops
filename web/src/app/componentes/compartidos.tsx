@@ -141,7 +141,7 @@ export function EstadoVacio({
       <div className="vacio-texto">
         {para ? <p className="vacio-para">{para}</p> : null}
         {children ? <p>{children}</p> : null}
-        {accion ? <p className="vacio-accion fila">{accion}</p> : null}
+        {accion ? <p className="fila">{accion}</p> : null}
       </div>
     </div>
   );
@@ -226,7 +226,7 @@ export function Explicacion({ resumen = "Cómo funciona", children, ...data }: {
  */
 export function DetallesTecnicos({ children, ...data }: { children?: ReactNode } & AtributosData) {
   return (
-    <Plegable forma="discreto" resumen="Detalles técnicos" className="detalles-tecnicos" {...data}>
+    <Plegable forma="discreto" resumen="Detalles técnicos" {...data}>
       {children}
     </Plegable>
   );

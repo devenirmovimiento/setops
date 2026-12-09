@@ -22,7 +22,6 @@ export function SeccionVida({ ctx }: { ctx: ContextoCultivo }) {
   return (
     <Seccion
       id="vida"
-      className="vida-cultivo"
       titulo="Línea de vida"
       ayuda={
         <Ayuda larga vista={ctx.vista}>
@@ -52,7 +51,6 @@ export function SeccionMicelioCultivo({ ctx }: { ctx: ContextoCultivo }) {
   return (
     <Seccion
       id="micelio"
-      className="micelio-cultivo"
       ayuda={<ExplicacionMicelio vista={ctx.vista} />}
       titulo={
         <>

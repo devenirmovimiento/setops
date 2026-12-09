@@ -59,7 +59,7 @@ export default async function DiarioDeTodos({
         actual="diario"
         etiqueta="Subsecciones de Cultivos"
       />
-      <Seccion id="diario" className="diario-todos" data-diario-todos titulo="Diario de todos los cultivos" tituloSoloLector ayuda={<Ayuda>
+      <Seccion id="diario" data-diario-todos titulo="Diario de todos los cultivos" tituloSoloLector ayuda={<Ayuda>
           Busca en lo anotado de todos los cultivos, en curso o cerrados: por tipo, por texto (sin importar mayúsculas
           ni tildes, también en las etiquetas), por fechas, por etiqueta o solo lo que lleva fotos. Por ejemplo, todas
           las incidencias de este año.
@@ -104,7 +104,7 @@ export default async function DiarioDeTodos({
             {anotaciones.map((a) => {
               const cuando = fechaHora.format(new Date(a.ts * 1000));
               return (
-                <li key={a.id} className={`evento anotacion-${a.tipo}`} data-tipo={a.tipo} data-anotacion={a.id}>
+                <li key={a.id} className="evento" data-tipo={a.tipo} data-anotacion={a.id}>
                   <time dateTime={new Date(a.ts * 1000).toISOString()}>{cuando}</time>
                   <InsigniaAnotacion tipo={a.tipo} />
                   <span className="mensaje">

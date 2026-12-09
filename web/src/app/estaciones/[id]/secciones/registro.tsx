@@ -25,7 +25,7 @@ export function SeccionEventos({ ctx }: { ctx: ContextoPanel }) {
       titulo="Eventos"
       acciones={
         eventos.total > 0 ? (
-          <Link href={`${ctx.base}/eventos`}>
+          <Link href={`${ctx.base}/eventos`} className="enlace-panel">
             {eventos.total > eventos.eventos.length ? `Ver los ${eventos.total} eventos` : "Ver en su página"}
           </Link>
         ) : null

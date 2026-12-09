@@ -16,7 +16,7 @@ import { Chip } from "@/app/componentes/chip";
 /** Etiqueta «Fuera de servicio» para cabeceras y tarjetas: texto además de color. */
 export function InsigniaFueraDeServicio() {
   return (
-    <Chip tono="aviso" className="insignia-servicio" data-servicio="fuera">
+    <Chip tono="aviso" data-insignia-servicio data-servicio="fuera">
       Fuera de servicio
     </Chip>
   );

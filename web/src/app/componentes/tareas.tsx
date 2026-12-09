@@ -42,7 +42,7 @@ export function ListaTareas({
   conAncla?: boolean;
 }) {
   return (
-    <ul className="lista-tareas lista-limpia pila" data-tareas={tareas.length}>
+    <ul className="lista-limpia pila" data-tareas={tareas.length}>
       {tareas.map((t) => {
         const hecha = t.hecha_en !== null;
         const cuando = hecha ? "hecha" : urgencia(t, ahora_s, zona);
@@ -60,7 +60,7 @@ export function ListaTareas({
                 <p className="tarea-titulo" data-tarea-titulo>{t.titulo}</p>
                 {t.detalle ? <p className="meta tarea-detalle" data-tarea-detalle>{t.detalle}</p> : null}
                 <p className="meta tarea-datos">
-                  <span className="tarea-tipo" data-tarea-tipo>{TIPOS_TAREA[t.tipo]}</span>
+                  <span data-tarea-tipo>{TIPOS_TAREA[t.tipo]}</span>
                   {hecha ? (
                     <span> · hecha el {fechaHecha.format(new Date(t.hecha_en! * 1000))}</span>
                   ) : (
@@ -73,7 +73,7 @@ export function ListaTareas({
                       · <Link href={`/cultivos/${t.cultivo_id}`}>{t.cultivo_nombre}</Link>
                     </span>
                   ) : null}
-                  {t.fase !== null ? <span className="tarea-origen"> · de la fase «{t.fase}»</span> : null}
+                  {t.fase !== null ? <span> · de la fase «{t.fase}»</span> : null}
                   {conVinculo && t.cultivo_id === null && t.estacion_id !== null ? (
                     <span>
                       {" "}
@@ -166,7 +166,7 @@ export function TablaTareasHechas({ tareas, url }: { tareas: TareaConNombres[]; 
           <span className="tarea-titulo" data-tarea-titulo>{t.titulo}</span>
           {t.detalle ? <span className="meta tarea-detalle" data-tarea-detalle>{t.detalle}</span> : null}
           <span className="meta tarea-datos">
-            <span className="tarea-tipo" data-tarea-tipo>{TIPOS_TAREA[t.tipo]}</span>
+            <span data-tarea-tipo>{TIPOS_TAREA[t.tipo]}</span>
             {t.repetir_dias !== null ? ` · cada ${t.repetir_dias === 1 ? "día" : `${t.repetir_dias} días`}` : null}
             {t.cultivo_id !== null ? (
               <>

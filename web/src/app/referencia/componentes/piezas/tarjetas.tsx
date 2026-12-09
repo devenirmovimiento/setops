@@ -24,7 +24,7 @@ export function CatalogoTarjetas() {
         </>
       }
     >
-      <ul className="estaciones lista-limpia rejilla rejilla-ancha">
+      <ul className="lista-limpia rejilla rejilla-ancha">
         <Tarjeta
           como="li"
           nivel={3}

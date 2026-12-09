@@ -54,7 +54,7 @@ function Elegir({ accion, sobre, opciones }: { accion: IdAccionRapida; sobre: "c
   return (
     <>
       <p className="pregunta-rapida">{sobre === "cultivo" ? "¿En qué cultivo?" : "¿Qué caja?"}</p>
-      <ul className="opciones-grandes lista-limpia pila" data-elegir={sobre}>
+      <ul className="lista-limpia pila" data-elegir={sobre}>
         {opciones.map((o) => (
           <li key={o.id}>
             <Link href={enlaceRapido(accion, { [sobre]: o.id })} className="opcion-grande" data-opcion={o.id}>
@@ -94,7 +94,7 @@ export default async function Rapido({ searchParams }: { searchParams: Promise<R
           <h1>Acciones rápidas</h1>
           <p className="resumen-portada">Lo que se hace delante de las cajas, cada cosa en una sola pantalla.</p>
         </header>
-        <ul className="acciones-rapidas lista-limpia pila" data-acciones-rapidas>
+        <ul className="lista-limpia pila" data-acciones-rapidas>
           {disponibles.map((a) => (
             <li key={a.id}>
               <Link href={enlaceRapido(a.id, contexto)} className="opcion-grande" data-accion={a.id}>
