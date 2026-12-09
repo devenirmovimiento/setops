@@ -79,7 +79,23 @@ export interface PuntoHistorico {
    * (`anadirMicelio`, src/lib/micelio-datos.ts). `null` o sin poner: sin dato.
    */
   micelio_ppm_min?: number | null;
+  /**
+   * Mínimo y máximo de las lecturas del cubo de las magnitudes medidas (`<campo>_min`,
+   * `<campo>_max`). Solo cuando se piden (`leerHistoricoEntre(…, extremos)`): la banda
+   * mín–máx del explorador de gráficas. Se calculan en la consulta, no en el navegador.
+   */
+  temperatura_c_min?: number | null;
+  temperatura_c_max?: number | null;
+  humedad_pct_min?: number | null;
+  humedad_pct_max?: number | null;
+  co2_ppm_min?: number | null;
+  co2_ppm_max?: number | null;
+  sustrato_c_min?: number | null;
+  sustrato_c_max?: number | null;
 }
+
+/** Magnitudes medidas con mínimo y máximo por cubo (`PuntoHistorico.<campo>_min` y `_max`). */
+export type CampoExtremos = "temperatura_c" | "humedad_pct" | "co2_ppm" | "sustrato_c";
 
 /**
  * Fracción (0–1) de los sondeos de un minuto en que cada actuador estaba encendido.
@@ -292,7 +308,7 @@ export function ultimaLecturaGuardada(estacionId: number, db: DatabaseSync = dbC
 }
 
 /** Variables con media, mínimo y máximo en `lecturas_hora`. */
-const VARIABLES_EXTREMOS = ["temperatura_c", "humedad_pct", "co2_ppm", "sustrato_c"] as const;
+const VARIABLES_EXTREMOS = ["temperatura_c", "humedad_pct", "co2_ppm", "sustrato_c"] as const satisfies readonly CampoExtremos[];
 /** Variables con solo la media: consignas en uso y fracciones de actividad. */
 const VARIABLES_MEDIA = [
   "hr_objetivo_pct",
@@ -518,6 +534,10 @@ export function leerHistorico(
  * de gráficas, src/lib/explorador-datos.ts). Con `horario` lee `lecturas_hora` y agrupa en
  * cubos del reloj de `zona` (`cubo_s` de una hora a un día, divisor de 24 h); sin él, las
  * filas por minuto en cubos alineados con el tiempo Unix.
+ *
+ * Con `extremos`, cada punto lleva además el mínimo y el máximo del cubo de las magnitudes
+ * medidas (`humedad_pct_min`…): en las filas por minuto, MIN y MAX en la misma consulta; en
+ * las horas, el menor de los mínimos y el mayor de los máximos de `lecturas_hora`.
  */
 export function leerHistoricoEntre(
   estacionId: number,
@@ -527,14 +547,18 @@ export function leerHistoricoEntre(
   horario: boolean,
   db: DatabaseSync = dbCompartida(),
   zona: string = zonaHoraria(),
+  extremos = false,
 ): PuntoHistorico[] {
   const desde = Math.floor(desde_s);
   const hasta = Math.floor(hasta_s);
-  if (horario) return leerHistoricoHorario(estacionId, desde, hasta, cubo_s, zona, db);
+  if (horario) return leerHistoricoHorario(estacionId, desde, hasta, cubo_s, zona, db, extremos);
+  const columnasExtremos = extremos
+    ? VARIABLES_EXTREMOS.map((v) => `,\n              MIN(${v}) AS ${v}_min, MAX(${v}) AS ${v}_max`).join("")
+    : "";
   const puntos = db
     .prepare(
       `SELECT (ts / CAST(:cubo AS INTEGER)) * CAST(:cubo AS INTEGER) AS t,
-              ${VARIABLES.map((v) => `AVG(${v}) AS ${v}`).join(",\n              ")}
+              ${VARIABLES.map((v) => `AVG(${v}) AS ${v}`).join(",\n              ")}${columnasExtremos}
          FROM lecturas
         WHERE estacion_id = :estacion AND ts > :desde AND ts <= :hasta
         GROUP BY ts / CAST(:cubo AS INTEGER)
@@ -584,6 +608,7 @@ function leerHistoricoHorario(
   cubo_s: number,
   zona: string,
   db: DatabaseSync,
+  extremos = false,
 ): PuntoHistorico[] {
   // Las horas posteriores a la última resumida (la que está en curso y las que el
   // recolector aún no ha cerrado) se calculan de las filas por minuto.
@@ -642,10 +667,18 @@ function leerHistoricoHorario(
   let n: Record<string, number> = {};
   let sumaExtra: Record<string, number> = {};
   let nExtra: Record<string, number> = {};
+  let minimo: Record<string, number | null> = {};
+  let maximo: Record<string, number | null> = {};
   const cerrar = () => {
     if (!cubo) return;
     const p = { t: cubo.inicio } as Record<string, unknown>;
     for (const v of VARIABLES) p[v] = n[v] > 0 ? suma[v] / n[v] : null;
+    if (extremos) {
+      for (const v of VARIABLES_EXTREMOS) {
+        p[`${v}_min`] = minimo[v] ?? null;
+        p[`${v}_max`] = maximo[v] ?? null;
+      }
+    }
     const ids = Object.keys(nExtra);
     if (ids.length > 0) p.salidas = Object.fromEntries(ids.map((id) => [id, nExtra[id] > 0 ? sumaExtra[id] / nExtra[id] : null]));
     puntos.push(p as unknown as PuntoHistorico);
@@ -658,6 +691,8 @@ function leerHistoricoHorario(
       n = {};
       sumaExtra = {};
       nExtra = {};
+      minimo = {};
+      maximo = {};
       for (const v of VARIABLES) {
         suma[v] = 0;
         n[v] = 0;
@@ -669,6 +704,14 @@ function leerHistoricoHorario(
       if (media === null || !cuantas) continue;
       suma[v] += media * cuantas;
       n[v] += cuantas;
+    }
+    if (extremos) {
+      for (const v of VARIABLES_EXTREMOS) {
+        const bajo = h[`${v}_min`];
+        const alto = h[`${v}_max`];
+        if (bajo !== null && bajo !== undefined) minimo[v] = Math.min(minimo[v] ?? bajo, bajo);
+        if (alto !== null && alto !== undefined) maximo[v] = Math.max(maximo[v] ?? alto, alto);
+      }
     }
     for (const e of extrasPorHora.get(Number(h.hora)) ?? []) {
       sumaExtra[e.salida] ??= 0;

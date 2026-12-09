@@ -17,6 +17,8 @@ import {
   enlaceExplorador,
   leerEstado,
   marcasSinRepetir,
+  valoresEje,
+  type IdMagnitud,
   type Parametros,
   type Ventana,
 } from "@/lib/explorador";
@@ -82,6 +84,23 @@ export default async function Graficas({ searchParams }: { searchParams: Promise
   const paso = (a: Ventana | null, activo: boolean) => (a && activo ? enlaceExplorador(estado, { zoom: a }) : null);
   const consulta = consultaExplorador(estado);
   const variasCajas = series.length > 1;
+  // Con una gráfica por caja, las de una misma magnitud comparten escala: lo que abarcan todas.
+  const dominio = (m: IdMagnitud): readonly number[] | undefined => {
+    if (estado.modo !== "separadas" || !variasCajas) return undefined;
+    let min = Infinity;
+    let max = -Infinity;
+    for (const s of series) {
+      for (const v of valoresEje(s.puntos, m, estado.consigna)) {
+        if (v < min) min = v;
+        if (v > max) max = v;
+      }
+    }
+    return min <= max ? [min, max] : undefined;
+  };
+  // Cómo se dibuja: la media con su banda (por defecto) o el detalle, solo con líneas.
+  const queCadaPunto = datos.extremos
+    ? `la media de ${resolucion.tramo}, con una banda del mínimo al máximo de sus lecturas`
+    : resolucion.nombre;
 
   const marcasDe = (estacionId?: number) =>
     estacionId === undefined
@@ -115,15 +134,27 @@ export default async function Graficas({ searchParams }: { searchParams: Promise
                 { id: "todo", texto: "Ver todo el periodo", href: acercado ? hrefSinZoom : null, datos: { "data-volver": "" } },
               ]}
             />}>
+          <SelectorSegmentado
+            etiqueta="Cómo se dibuja"
+            desplazar={false}
+            actual={estado.detalle ? "detalle" : "banda"}
+            data-como-se-dibuja
+            opciones={[
+              { id: "banda", texto: "Media y banda", href: enlaceExplorador(estado, { detalle: false }), title: "Media de cada tramo con el mínimo y el máximo de sus lecturas" },
+              { id: "detalle", texto: "Minuto a minuto", href: enlaceExplorador(estado, { detalle: true }), title: "Todas las lecturas que caben, solo con líneas" },
+            ]}
+          />
           <p className="meta">
             {acercado
               ? `Tramo acercado dentro del periodo elegido (del ${fechaHora(rango.desde_s, zona)} al ${fechaHora(rango.hasta_s, zona)}). `
               : ""}
-            Cada punto: {resolucion.nombre}.{" "}
+            Cada punto: {queCadaPunto}.{" "}
             {datos.recortado
               ? "Las lecturas por minuto de parte de este tramo ya se han borrado (retención del histórico): se usan los resúmenes por hora. "
               : ""}
-            Para acercar, arrastra sobre una gráfica el tramo que quieras ver, o usa los botones. Horas en la zona {zona}.
+            Para acercar, arrastra sobre una gráfica el tramo que quieras ver, o usa los botones
+            {datos.extremos ? "; de unas 5 horas para abajo se ve minuto a minuto" : ""}. Al leer una gráfica, las demás marcan el
+            mismo instante. Horas en la zona {zona}.
           </p>
           {estado.magnitudes.includes("micelio") ? (
             <ExplicacionMicelio>
@@ -147,6 +178,7 @@ export default async function Graficas({ searchParams }: { searchParams: Promise
                       marcas={marcasJuntas}
                       consigna={estado.consigna}
                       hrefZoom={hrefSinZoom}
+                      cursor="explorador"
                     />,
                   ]
                 : series.map((s) => (
@@ -162,6 +194,8 @@ export default async function Graficas({ searchParams }: { searchParams: Promise
                       marcas={marcasDe(s.estacion.id)}
                       consigna={estado.consigna}
                       hrefZoom={hrefSinZoom}
+                      dominio={dominio(m)}
+                      cursor="explorador"
                     />
                   )),
             )}
@@ -199,7 +233,7 @@ export default async function Graficas({ searchParams }: { searchParams: Promise
               <a href={`/graficas/exportar.csv?${consulta}`} download>
                 Descargar lo que se ve en CSV
               </a>{" "}
-              (una fila por estación e instante, con {resolucion.nombre}). Cada gráfica se descarga además como imagen
+              (una fila por estación e instante, con {resolucion.nombre}; con «Minuto a minuto», lo más fino que cabe). Cada gráfica se descarga además como imagen
               (PNG o SVG) con los botones que tiene debajo.{" "}
               {variasCajas ? (
                 <>
@@ -423,6 +457,10 @@ function Cabecera({
                 </label>
                 <label>
                   <input type="checkbox" name="consigna" value="no" defaultChecked={!estado.consigna} /> Ocultar la consigna
+                </label>
+                <label>
+                  <input type="checkbox" name="detalle" value="si" defaultChecked={estado.detalle} /> Minuto a minuto: todas
+                  las lecturas que caben, solo con líneas (sin la banda del mínimo al máximo)
                 </label>
               </div>
               <div className="opciones-explorador" role="group" aria-label="Color del mapa de calor">

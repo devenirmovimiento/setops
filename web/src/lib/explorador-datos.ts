@@ -16,6 +16,7 @@ import {
   acotarMarcas,
   ajustarZoom,
   leerEstado,
+  resolucionBanda,
   resolucionPara,
   type EstadoExplorador,
   type IdMagnitud,
@@ -55,6 +56,11 @@ export interface DatosExplorador {
   rango: Ventana;
   visible: Ventana;
   resolucion: Resolucion;
+  /**
+   * Los puntos traen el mínimo y el máximo de cada cubo (la vista de banda, la de por
+   * defecto): la gráfica dibuja la media con su banda. Sin ellos (`detalle`), solo líneas.
+   */
+  extremos: boolean;
   /** La retención ya borró lecturas por minuto del tramo: se leen los resúmenes por hora. */
   recortado: boolean;
   series: SerieEstacion[];
@@ -307,7 +313,8 @@ export function resolverExplorador(parametros: Parametros | EstadoExplorador, op
 }
 
 /**
- * Las medias de una caja en un tramo `[desde_s, hasta_s)`, en cubos de `cubo_s` segundos.
+ * Las medias de una caja en un tramo `[desde_s, hasta_s)`, en cubos de `cubo_s` segundos
+ * (con `extremos`, también el mínimo y el máximo de cada cubo, calculados en la consulta).
  * Un cubo por hora o por día puede empezar antes del tramo: cuenta si lo toca.
  */
 export function leerTramo(
@@ -317,9 +324,10 @@ export function leerTramo(
   horario: boolean,
   db: DatabaseSync,
   zona: string,
+  extremos = false,
 ): PuntoHistorico[] {
   // `leerHistoricoEntre` lee `(desde, hasta]`; aquí el tramo es `[desde, hasta)`.
-  return leerHistoricoEntre(estacionId, tramo.desde_s - 1, tramo.hasta_s - 1, cubo_s, horario, db, zona).filter(
+  return leerHistoricoEntre(estacionId, tramo.desde_s - 1, tramo.hasta_s - 1, cubo_s, horario, db, zona, extremos).filter(
     (p) => p.t + cubo_s > tramo.desde_s && p.t < tramo.hasta_s,
   );
 }
@@ -333,16 +341,22 @@ export function cargarExplorador(parametros: Parametros | EstadoExplorador, opci
   const { db, zona, pedido, estaciones, cultivo, rango, visible, cajas, avisos } = resuelto;
 
   const duracion = visible.hasta_s - visible.desde_s;
-  const fina = resolucionPara(duracion, cajas.length);
+  // Por defecto, la vista de banda: cubos más gruesos con su mínimo y su máximo. Con
+  // `detalle`, la resolución más fina que cabe y solo las medias.
+  const { detalle } = resuelto.estado;
+  const elegir = (recorte: boolean) => (detalle ? resolucionPara(duracion, cajas.length, recorte) : resolucionBanda(duracion, recorte));
+  const fina = elegir(false);
   const recortado =
     fina.fuente === "lecturas" && cajas.some((c) => c.tramos.some((t) => rangoRecortado(c.id, t.desde_s, t.hasta_s, db)));
-  const resolucion = recortado ? resolucionPara(duracion, cajas.length, true) : fina;
+  const resolucion = recortado ? elegir(true) : fina;
+  // En cubos de un minuto el mínimo y el máximo son la lectura: no hay banda que dibujar.
+  const extremos = !detalle && resolucion.cubo_s > 60;
 
   const conMicelio = resuelto.estado.magnitudes.includes("micelio");
   const series: SerieEstacion[] = cajas.map((c, indice) => {
     const vistos = new Set<number>();
     const leidos = c.tramos
-      .flatMap((t) => leerTramo(c.id, t, resolucion.cubo_s, resolucion.fuente === "horas", db, zona))
+      .flatMap((t) => leerTramo(c.id, t, resolucion.cubo_s, resolucion.fuente === "horas", db, zona, extremos))
       // Dos estancias seguidas en la misma caja pueden compartir el cubo de en medio.
       .filter((p) => !vistos.has(p.t) && vistos.add(p.t))
       .sort((a, b) => a.t - b.t);
@@ -366,6 +380,7 @@ export function cargarExplorador(parametros: Parametros | EstadoExplorador, opci
     rango,
     visible,
     resolucion,
+    extremos,
     recortado,
     series,
     marcas: acotadas.marcas,

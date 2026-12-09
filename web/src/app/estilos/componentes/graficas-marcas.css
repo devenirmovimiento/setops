@@ -9,6 +9,11 @@
   opacity: 0.75;
 }
 
+/* El nombre entero de cada franja, encima de ella y alineado con el área. */
+.grafica .rotulo-franja {
+  fill: var(--texto);
+}
+
 .resumen-marcas li::before {
   content: "▼ ";
   color: var(--acento);

@@ -74,7 +74,7 @@ describe("porcentajeActividad", () => {
 });
 
 describe("Grafica con franjas de actividad", () => {
-  const VENTILADOR: ActuadorFranja = { campo: "ventilador_on", nombre: "Ventilador", corto: "Vent.", verbo: "ha ventilado" };
+  const VENTILADOR: ActuadorFranja = { campo: "ventilador_on", nombre: "Ventilador", verbo: "ha ventilado" };
   const punto = (t: number, ventilador_on: number | null): PuntoHistorico => ({
     t,
     temperatura_c: 20,

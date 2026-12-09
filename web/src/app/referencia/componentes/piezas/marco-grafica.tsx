@@ -4,14 +4,13 @@ import {
   Barras,
   EjeX,
   EjeY,
-  FRANJA,
+  ALTO_FRANJA,
   FranjasActuador,
   Leyenda,
   LineaBase,
   MarcasVerticales,
   MuestraColor,
   MuestraTrazo,
-  SEP_FRANJA,
   SerieLinea,
   SinDatos,
   TablaGrafica,
@@ -46,8 +45,8 @@ function EjemploLinea() {
     PUNTOS.map((p) => ({ t: p.t, f: p.humedad_pct === null ? null : p.humedad_pct < 88 ? 0.6 : 0 })),
     CUBO_S,
   );
-  const franjas = [{ clave: "atomizador", corto: "Atom. A", texto: "Atomizador A: encendido cuando baja la humedad", tramos: atomizador }];
-  const extra = franjas.length * (FRANJA + SEP_FRANJA);
+  const franjas = [{ clave: "atomizador", nombre: "Atomizador A", texto: "Atomizador A: encendido cuando baja la humedad", tramos: atomizador }];
+  const extra = franjas.length * ALTO_FRANJA;
   const geo = geometria({ alto: ALTO_GRAFICA + extra, margenes: { aba: MARGENES.aba + extra } });
   const y = escalaY([...serie.flatMap((p) => (p.v === null ? [] : [p.v])), 87, 93], 10);
   const px = escalaX(geo, DESDE_S, AHORA_S);
@@ -178,11 +177,14 @@ export function CatalogoMarcoGrafica() {
           título, el SVG con su texto alternativo, el resumen, la tabla de datos y la lectura con el puntero, el dedo o
           el teclado (<code>lectura-grafica.tsx</code>; Tab llega a la gráfica y las flechas pasan de un punto a otro).
           Dentro van las primitivas de <code>primitivas-grafica.tsx</code> (<code>EjeY</code>, <code>EjeX</code>,{" "}
-          <code>SerieLinea</code>, <code>BandaConsigna</code>, <code>Barras</code>, <code>FranjasActuador</code>,{" "}
+          <code>SerieLinea</code>, <code>BandaConsigna</code>, <code>BandaExtremos</code> (la banda mín–máx de una
+          serie, en el explorador), <code>Barras</code>, <code>FranjasActuador</code> (con el nombre entero de cada
+          salida encima),{" "}
           <code>MarcasVerticales</code>, <code>Leyenda</code>, <code>TablaGrafica</code>…) con la geometría de{" "}
           <code>src/lib/grafica.ts</code> (<code>geometria()</code>, <code>escalaX()</code>,{" "}
           <code>escalaVertical()</code>). El color de cada serie es <code>--serie</code>, que pone la clase de la
-          magnitud o la de su categoría. Sin JavaScript todo se ve igual; solo falta la lectura.
+          magnitud o la de su categoría. Con <code>cursor</code> en la lectura, las gráficas apiladas de un mismo grupo
+          marcan el instante que se lee en cualquiera de ellas. Sin JavaScript todo se ve igual; solo falta la lectura.
         </>
       }
     >
