@@ -10,6 +10,8 @@ import { abrirBaseDeDatos } from "@/lib/db";
 import {
   completarTarea,
   crearTarea,
+  crearTareaDeMantenimiento,
+  editarTarea,
   eliminarTarea,
   fechaParaCampo,
   inicioDelDia,
@@ -177,6 +179,90 @@ describe("tareas", () => {
     expect(posponerTarea(sin.id, 1, ZONA, AHORA, db)).toBeNull();
   });
 
+  describe("editarTarea", () => {
+    const editar = (id: number, cambios: Partial<Parameters<typeof editarTarea>[1]> = {}) =>
+      editarTarea(id, { tipo: "general", titulo: "x", ...cambios }, ZONA, db);
+
+    it("cambia título, tipo, detalle, fecha, repetición, cultivo y estación, con la validación de apuntarla", () => {
+      const t = nueva("Regar", { detalle: "poco" });
+      const e = editar(t.id, {
+        tipo: "cultivo",
+        titulo: "  Rehidratar   el bloque ",
+        detalle: " 12 h en agua ",
+        vence: AHORA + 2 * DIA,
+        repetir_dias: 5,
+        cultivo_id: cultivo,
+      })!;
+      expect(e).toMatchObject({
+        id: t.id,
+        tipo: "cultivo",
+        titulo: "Rehidratar el bloque",
+        detalle: "12 h en agua",
+        vence: sumarDias(HOY, 2, ZONA),
+        repetir_dias: 5,
+        cultivo_id: cultivo,
+        // La de un cultivo es también de su caja, como al apuntarla.
+        estacion_id: 1,
+        creada_en: AHORA,
+        hecha_en: null,
+      });
+      // Y se quita lo que sobra: sin fecha, sin repetición y sin vínculo.
+      expect(editar(t.id, { titulo: "Regar" })).toMatchObject({ tipo: "general", vence: null, repetir_dias: null, cultivo_id: null, estacion_id: null, detalle: "" });
+      expect(tareasPendientes({}, db).map((x) => x.id)).toEqual([t.id]);
+    });
+
+    it("rechaza lo que no vale y deja la tarea como estaba", () => {
+      const t = nueva("Regar", { vence: AHORA });
+      expect(() => editar(t.id, { titulo: "  " })).toThrow(/qué hay que hacer/);
+      expect(() => editar(t.id, { titulo: "x".repeat(121) })).toThrow(/120/);
+      expect(() => editar(t.id, { tipo: "otra" as never })).toThrow(/Tipo/);
+      expect(() => editar(t.id, { cultivo_id: 99 })).toThrow(/cultivo no existe/);
+      expect(() => editar(t.id, { repetir_dias: 7 })).toThrow(/necesita una fecha/);
+      expect(() => editar(t.id, { vence: AHORA, repetir_dias: 0 })).toThrow(/1 a 365/);
+      expect(tareasPendientes({}, db)[0]).toMatchObject({ titulo: "Regar", tipo: "general", vence: HOY, repetir_dias: null });
+    });
+
+    it("no edita una hecha, una borrada ni una que no existe", () => {
+      const hecha = nueva("Hecha");
+      completarTarea(hecha.id, ZONA, AHORA, db);
+      expect(editar(hecha.id, { titulo: "Otra" })).toBeNull();
+      expect(tareasHechas({}, 20, db)[0].titulo).toBe("Hecha");
+      const borrada = nueva("Borrada");
+      eliminarTarea(borrada.id, db);
+      expect(editar(borrada.id, { titulo: "Otra" })).toBeNull();
+      expect(db.prepare("SELECT titulo FROM tareas WHERE id = ?").get(borrada.id)).toEqual({ titulo: "Borrada" });
+      expect(editar(999, { titulo: "Otra" })).toBeNull();
+    });
+
+    it("la de una receta o de un mantenimiento solo cambia título, detalle y fecha, y no pierde su vínculo", () => {
+      const receta = nueva("Abrir la bolsa", {
+        tipo: "cultivo",
+        cultivo_id: cultivo,
+        vence: AHORA,
+        repetir_dias: 3,
+        fase: "Fructificación",
+        programacion_id: 42,
+      });
+      const e = editar(receta.id, { tipo: "compra", titulo: "Abrir la bolsa por arriba", detalle: "con tijera", vence: AHORA + DIA, repetir_dias: null, cultivo_id: null })!;
+      expect(e).toMatchObject({
+        titulo: "Abrir la bolsa por arriba",
+        detalle: "con tijera",
+        vence: sumarDias(HOY, 1, ZONA),
+        tipo: "cultivo",
+        cultivo_id: cultivo,
+        estacion_id: 1,
+        repetir_dias: 3,
+        fase: "Fructificación",
+        programacion_id: 42,
+      });
+      const { tarea: aviso } = crearTareaDeMantenimiento(1, "filtro", "Cambiar el filtro HEPA", "", ZONA, AHORA, db)!;
+      const m = editar(aviso.id, { tipo: "general", titulo: "Cambiar el filtro (el de repuesto)", estacion_id: null })!;
+      expect(m).toMatchObject({ titulo: "Cambiar el filtro (el de repuesto)", tipo: "mantenimiento", estacion_id: 1, mantenimiento: "filtro" });
+      // Sigue siendo la tarea de su aviso: no se crea otra.
+      expect(crearTareaDeMantenimiento(1, "filtro", "Cambiar el filtro HEPA", "", ZONA, AHORA, db)).toMatchObject({ creada: false, tarea: { id: aviso.id } });
+    });
+  });
+
   it("al borrar un cultivo se van sus tareas; las demás siguen", () => {
     nueva("Del cultivo", { cultivo_id: cultivo });
     const otra = nueva("De la caja", { estacion_id: 1 });
@@ -226,6 +312,42 @@ describe("las tareas en pantalla", () => {
     expect(compras).toMatch(/aria-current="page"[^>]*data-filtro="compra"|data-filtro="compra"[^>]*aria-current="page"/);
     // Un tipo que no existe es «todas».
     expect(await pagina("nada")).toContain("3 tareas pendientes");
+  });
+
+  it("«Editar» del menú abre el panel derecho con el formulario relleno; el de una de receta no deja cambiar el tipo", async () => {
+    const t = crearTarea({ tipo: "compra", titulo: "Comprar paja", detalle: "2 pacas", vence: ahora() + 2 * DIA, repetir_dias: 14 }, zona, ahora(), db);
+    const receta = crearTarea({ tipo: "cultivo", titulo: "Abrir la bolsa", cultivo_id: cultivo, fase: "Fructificación", programacion_id: 7 }, zona, ahora(), db);
+    const { default: Tareas } = await import("@/app/tareas/page");
+    const conPanel = async (panel: string) =>
+      renderToStaticMarkup(createElement("div", null, (await Tareas({ searchParams: Promise.resolve({ panel }) })) as ReactNode));
+
+    const sinPanel = await pagina();
+    expect(sinPanel).toContain(`href="/tareas?panel=editar-tarea-${t.id}"`);
+    expect(sinPanel).toContain('aria-label="Editar la tarea: Comprar paja"');
+    expect(sinPanel).not.toContain('data-formulario="editar-tarea"');
+
+    const html = await conPanel(`editar-tarea-${t.id}`);
+    expect(html).toContain(`data-panel="editar-tarea-${t.id}"`);
+    const form = /<form[^>]*data-formulario="editar-tarea"[\s\S]*?<\/form>/.exec(html)![0];
+    expect(form).toContain(`name="id" value="${t.id}"`);
+    expect(form).toContain('name="volver" value="/tareas"');
+    expect(form).toMatch(/name="titulo"[^>]*value="Comprar paja"/);
+    expect(form).toMatch(/<option value="compra" selected="">/);
+    expect(form).toContain(`name="vence" value="${fechaParaCampo(t.vence!, zona)}"`);
+    expect(form).toMatch(/name="repetir_dias"[^>]*value="14"/);
+    expect(form).toContain(">2 pacas</textarea>");
+    expect(form).toContain("Guardar los cambios");
+
+    const vinculada = /<form[^>]*data-formulario="editar-tarea"[\s\S]*?<\/form>/.exec(await conPanel(`editar-tarea-${receta.id}`))![0];
+    expect(vinculada).toContain("data-tarea-vinculada");
+    expect(vinculada).toContain("de la fase «Fructificación» de su receta");
+    expect(vinculada).toContain('type="hidden" name="tipo" value="cultivo"');
+    expect(vinculada).not.toContain("<select");
+    expect(vinculada).not.toContain("repetir_dias");
+
+    // Una hecha no se edita: no hay panel.
+    completarTarea(t.id, zona, ahora(), db);
+    expect(await conPanel(`editar-tarea-${t.id}`)).not.toContain("data-panel=");
   });
 
   it("sin tareas lo dice", async () => {

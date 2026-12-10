@@ -56,6 +56,8 @@ const FUERA_DEL_CATALOGO: Record<string, string> = {
     "pide la página cada pocos segundos y abre el flujo de eventos del servidor: en el catálogo la recargaría sin parar y su hora no sería fija",
   AbrirPlegada: "no pinta nada: abre la sección plegada a la que apunta el ancla de la dirección",
   RedirigirAncla: "no pinta nada: lleva a otra página a quien llega con el ancla de una sección que se mudó",
+  PanelEditarTarea:
+    "lee de la base la tarea que pide el ?panel= de la página; lo que pinta es el FormularioTarea en modo edición, que sí está en el catálogo",
 };
 
 describe("catálogo de componentes", () => {
@@ -339,10 +341,11 @@ describe("catálogo de componentes", () => {
     const html = await pintar();
     const inertes = html.split(/<div inert="">/).slice(1);
     // Las tareas, los dos flujos, el tablero de fases, los dos estados vacíos con su botón de
-    // ejemplo, el formulario de consignas y los dos de tarea.
-    expect(inertes).toHaveLength(10);
+    // ejemplo, el formulario de consignas, los dos de apuntar una tarea y los dos de editarla.
+    expect(inertes).toHaveLength(12);
     const empieza = (patron: RegExp) => inertes.filter((t) => patron.test(/^<[^>]*>/.exec(t)?.[0] ?? "")).length;
     expect(empieza(/^<form[^>]* data-formulario="tarea"/)).toBe(2);
+    expect(empieza(/^<form[^>]* data-formulario="editar-tarea"/)).toBe(2);
     expect(inertes.filter((t) => t.startsWith('<section id="ejemplo-consignas"'))).toHaveLength(1);
     expect(empieza(/^<div[^>]* data-vacio=/)).toBe(2);
     expect(empieza(/^<ul[^>]* data-tareas=/)).toBe(2);

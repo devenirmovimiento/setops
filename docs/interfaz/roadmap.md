@@ -88,6 +88,8 @@ Las tareas viven en Incubar (objetivo «Setops»), encadenadas con dependencias 
   orden en la tabla de actividad.
 - Funciones: gráficas guardadas; exportar e importar recetas; una serie por salida añadida en el
   explorador; reordenar la barra con el dedo.
+- Hecho en web 0.13.0: editar una tarea pendiente desde «Editar» de su menú «⋯» (en `/tareas`,
+  el cultivo y la estación) o desde su panel del calendario, en el panel derecho.
 - Son 17 tareas en Incubar (objetivo «Setops»), con sus dependencias; cada una marca aquí lo suyo
   como hecho al cerrar. Lo que queda en las secciones 5 y 6 está entre ellas.
 

@@ -1,11 +1,12 @@
 "use server";
 
-// Acciones de las tareas: apuntar una, marcarla hecha (y crear la siguiente si se repite; si
+// Acciones de las tareas: apuntar una, editarla, marcarla hecha (y crear la siguiente si se repite; si
 // es de un aviso de mantenimiento, también apuntando el mantenimiento),
 // reabrirla, posponerla y borrarla (va a la papelera y se puede deshacer). Las de un botón no
 // devuelven nada: la lista se repinta.
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { ponerAviso } from "@/lib/aviso-servidor";
 import { TEXTOS_AVISO } from "@/lib/aviso-temporal";
 import { leerFecha } from "@/lib/cultivos";
@@ -16,12 +17,16 @@ import {
   buscarTarea,
   completarTarea,
   crearTarea,
+  editarTarea,
   eliminarTarea,
   esTipoTarea,
   posponerTarea,
   reabrirTarea,
   textoVence,
+  type EdicionTarea,
+  type TareaConNombres,
 } from "@/lib/tareas";
+import { rutaDeVuelta } from "@/lib/vistas-claves";
 import { zonaHoraria } from "@/lib/zona-horaria";
 
 export interface EstadoTarea {
@@ -43,27 +48,30 @@ function enteroOpcional(datos: FormData, campo: string): number | null {
   return /^\d+$/.test(v) ? Number(v) : NaN;
 }
 
+/** Los campos del formulario de una tarea, o el mensaje de lo que no vale. */
+function leerFormulario(datos: FormData, zona: string): EdicionTarea | string {
+  const tipo = texto(datos, "tipo");
+  if (!esTipoTarea(tipo)) return "Elige el tipo de tarea.";
+  const fecha = texto(datos, "vence").trim();
+  const vence = fecha === "" ? null : leerFecha(fecha, zona);
+  if (vence !== null && Number.isNaN(vence)) return "La fecha no es válida.";
+  const cultivo_id = enteroOpcional(datos, "cultivo");
+  const estacion_id = enteroOpcional(datos, "estacion");
+  const repetir_dias = enteroOpcional(datos, "repetir_dias");
+  if ([cultivo_id, estacion_id].some((n) => Number.isNaN(n))) return "El cultivo o la estación no valen.";
+  if (Number.isNaN(repetir_dias)) return "Se puede repetir cada 1 a 365 días.";
+  return { tipo, titulo: texto(datos, "titulo"), detalle: texto(datos, "detalle"), cultivo_id, estacion_id, vence, repetir_dias };
+}
+
 export async function crear(_previo: EstadoTarea | null, datos: FormData): Promise<EstadoTarea> {
   await exigirSesion();
   const mal = (mensaje: string): EstadoTarea => ({ ok: false, mensaje, marca: Date.now() });
   try {
     const zona = zonaHoraria();
-    const tipo = texto(datos, "tipo");
-    if (!esTipoTarea(tipo)) return mal("Elige el tipo de tarea.");
-    const fecha = texto(datos, "vence").trim();
-    const vence = fecha === "" ? null : leerFecha(fecha, zona);
-    if (vence !== null && Number.isNaN(vence)) return mal("La fecha no es válida.");
-    const cultivo_id = enteroOpcional(datos, "cultivo");
-    const estacion_id = enteroOpcional(datos, "estacion");
-    const repetir_dias = enteroOpcional(datos, "repetir_dias");
-    if ([cultivo_id, estacion_id].some((n) => Number.isNaN(n))) return mal("El cultivo o la estación no valen.");
-    if (Number.isNaN(repetir_dias)) return mal("Se puede repetir cada 1 a 365 días.");
+    const leida = leerFormulario(datos, zona);
+    if (typeof leida === "string") return mal(leida);
     const ahora = Math.floor(Date.now() / 1000);
-    const tarea = crearTarea(
-      { tipo, titulo: texto(datos, "titulo"), detalle: texto(datos, "detalle"), cultivo_id, estacion_id, vence, repetir_dias },
-      zona,
-      ahora,
-    );
+    const tarea = crearTarea(leida, zona, ahora);
     revalidatePath("/", "layout");
     return { ok: true, mensaje: `Apuntada: «${tarea.titulo}» (${textoVence(tarea, ahora, zona)}).`, marca: Date.now() };
   } catch (e) {
@@ -71,6 +79,36 @@ export async function crear(_previo: EstadoTarea | null, datos: FormData): Promi
     console.error(e);
     return mal("No se pudo apuntar la tarea.");
   }
+}
+
+/**
+ * Guarda los cambios de una tarea pendiente (el formulario de la tarea en modo edición, en el
+ * panel derecho). Si viene `volver` (la página sin el panel), vuelve a ella con el aviso de
+ * «Tarea guardada.»; si no, responde como al apuntarla.
+ */
+export async function editar(_previo: EstadoTarea | null, datos: FormData): Promise<EstadoTarea> {
+  await exigirSesion();
+  const mal = (mensaje: string): EstadoTarea => ({ ok: false, mensaje, marca: Date.now() });
+  let tarea: TareaConNombres | null;
+  try {
+    const zona = zonaHoraria();
+    const leida = leerFormulario(datos, zona);
+    if (typeof leida === "string") return mal(leida);
+    if (!Number.isInteger(id(datos))) return mal("Esa tarea no existe.");
+    tarea = editarTarea(id(datos), leida, zona);
+  } catch (e) {
+    if (e instanceof TareaInvalida) return mal(e.message);
+    console.error(e);
+    return mal("No se pudo guardar la tarea.");
+  }
+  if (!tarea) return mal("Esa tarea ya no se puede editar: está hecha o en la papelera.");
+  revalidatePath("/", "layout");
+  const volver = texto(datos, "volver");
+  if (volver) {
+    await ponerAviso({ texto: "Tarea guardada." });
+    redirect(rutaDeVuelta(volver));
+  }
+  return { ok: true, mensaje: `Guardada: «${tarea.titulo}».`, marca: Date.now() };
 }
 
 function id(datos: FormData): number {

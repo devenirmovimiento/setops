@@ -242,6 +242,7 @@ export function SeccionTareasCultivo({ ctx }: { ctx: ContextoCultivo }) {
         tipo="cultivo"
         cultivoId={ctx.cultivo.id}
         vacio="No hay tareas pendientes para este cultivo."
+        pagina={{ ruta: ctx.ruta, parametros: ctx.parametros }}
       />
     </Seccion>
   );

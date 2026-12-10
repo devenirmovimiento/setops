@@ -45,6 +45,7 @@ export function EnlacePanel({
   tamano = "pequeno",
   comoEnlace,
   className,
+  "aria-label": nombre,
   children,
 }: {
   ruta: string;
@@ -54,18 +55,20 @@ export function EnlacePanel({
   tamano?: TamanoBoton;
   comoEnlace?: boolean;
   className?: string;
+  /** El nombre accesible, si el texto a la vista no basta («Editar» de cada tarea de una lista). */
+  "aria-label"?: string;
   children: ReactNode;
 }) {
   const href = enlacePanel(ruta, parametros, panel);
   if (comoEnlace) {
     return (
-      <Link href={href} className={className} scroll={false} data-abre-panel={panel}>
+      <Link href={href} className={className} scroll={false} data-abre-panel={panel} aria-label={nombre}>
         {children}
       </Link>
     );
   }
   return (
-    <BotonEnlace href={href} variante={variante} tamano={tamano} className={className} scroll={false} data-abre-panel={panel}>
+    <BotonEnlace href={href} variante={variante} tamano={tamano} className={className} scroll={false} data-abre-panel={panel} aria-label={nombre}>
       {children}
     </BotonEnlace>
   );

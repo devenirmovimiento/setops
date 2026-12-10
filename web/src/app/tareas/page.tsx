@@ -17,7 +17,8 @@ import { zonaHoraria } from "@/lib/zona-horaria";
 import { CabeceraSeccion } from "../componentes/cabecera-seccion";
 import { Seccion, EstadoVacio } from "../componentes/compartidos";
 import { FormularioTarea } from "../componentes/formulario-tarea";
-import { ListaTareas, PREFIJO_HECHAS, TablaTareasHechas } from "../componentes/tareas";
+import { ListaTareas, PREFIJO_HECHAS, PanelEditarTarea, TablaTareasHechas } from "../componentes/tareas";
+import { panelPedido } from "../componentes/panel-derecho";
 import { cargarVista } from "@/lib/vista-activa";
 import { BotonEnlace } from "@/app/componentes/boton";
 import { Plegable } from "@/app/componentes/plegable";
@@ -115,7 +116,7 @@ export default async function Tareas({
               if (suyas.length === 0) return null;
               return (
                 <Seccion key={g.id} id={`grupo-${g.id.replace(/_/g, "-")}`} data-grupo-tareas={g.id} titulo={`${g.titulo} (${suyas.length})`}>
-                  <ListaTareas tareas={suyas} ahora_s={ahora_s} zona={zona} conAncla />
+                  <ListaTareas tareas={suyas} ahora_s={ahora_s} zona={zona} conAncla pagina={{ ruta: "/tareas", parametros }} />
                 </Seccion>
               );
             })
@@ -138,6 +139,8 @@ export default async function Tareas({
           />
         </Seccion>
       </div>
+      {/* «Editar» de una tarea (su menú «⋯») la abre aquí, en el panel derecho. */}
+      <PanelEditarTarea panel={panelPedido(parametros)} zona={zona} ruta="/tareas" parametros={parametros} />
     </>
   );
 }

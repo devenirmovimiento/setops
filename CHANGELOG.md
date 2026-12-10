@@ -9,6 +9,15 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+## Web 0.13.0 — 2026-12-10
+
+- (web) **Editar una tarea.** «Editar» en el menú «⋯» de una tarea pendiente (en `/tareas`, en
+  su cultivo y en su caja) y «Editar la tarea» en su panel del calendario abren el panel derecho
+  con el mismo formulario de apuntarla, relleno: se cambian el título, el tipo, el detalle, la
+  fecha, la repetición, el cultivo y la estación sin borrarla y apuntarla de nuevo. Las que nacen
+  de una receta, de un aviso de mantenimiento o de un insumo solo cambian título, detalle y
+  fecha, y siguen ligadas a su origen. Las hechas y las de la papelera no se editan.
+
 ## Web 0.12.0 — 2026-12-10
 
 - (web) **Gráficas más altas en el móvil.** Las de líneas del «Histórico» y del explorador, las

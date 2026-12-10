@@ -26,6 +26,7 @@ import { EstadoConexion } from "../../componentes/avisos";
 import { CabeceraSeccion } from "../../componentes/cabecera-seccion";
 import { EnlacePanel, PanelDerecho, panelPedido } from "../../componentes/panel-derecho";
 import { RedirigirAncla } from "../../componentes/redirigir-ancla";
+import { PanelEditarTarea } from "../../componentes/tareas";
 import { AbrirPlegada } from "../../componentes/abrir-plegada";
 import { SeccionPlegable } from "../../componentes/seccion-plegable";
 import { ConIndice } from "../../componentes/indice-lateral";
@@ -270,6 +271,9 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
           {await contenido(enPanel.id)}
         </PanelDerecho>
       ) : null}
+
+      {/* «Editar» de una tarea de la caja (`?panel=editar-tarea-<id>`). */}
+      <PanelEditarTarea panel={panelPedido(parametros)} zona={zona} ruta={ruta} parametros={parametros} />
     </>
   );
 }

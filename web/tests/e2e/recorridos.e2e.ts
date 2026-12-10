@@ -172,6 +172,38 @@ describe("recorridos de las olas 12 a 17 con los datos de demostración", () => 
     expect(agenda).toContain(CULTIVOS_DEMOSTRACION.enCurso);
   });
 
+  it.skipIf(!navegador)("«Editar» de una tarea la cambia en el panel derecho y vuelve a la lista; la de un aviso sigue ligada", { timeout: 60_000 }, async () => {
+    const contexto = await navegador!.newContext({ locale: "es-ES" });
+    const p = await contexto.newPage();
+    await p.goto(`${e.url}/tareas`);
+    const tarjeta = p.locator("li.tarea", { hasText: TAREAS_DEMOSTRACION.futura });
+    await tarjeta.locator("[data-menu-acciones] > summary").click();
+    await tarjeta.getByRole("link", { name: `Editar la tarea: ${TAREAS_DEMOSTRACION.futura}` }).click();
+    const formulario = p.locator('aside[data-panel^="editar-tarea-"] form[data-formulario="editar-tarea"]');
+    await expect.poll(() => formulario.locator('input[name="titulo"]').inputValue()).toBe(TAREAS_DEMOSTRACION.futura);
+    await formulario.locator('input[name="titulo"]').fill("Pedir cepa de gírgola");
+    await formulario.locator('select[name="tipo"]').selectOption("compra");
+    await formulario.locator('input[name="vence"]').fill("2030-01-15");
+    await formulario.getByLabel("Se repite").check();
+    await formulario.locator('input[name="repetir_dias"]').fill("10");
+    await formulario.getByRole("button", { name: "Guardar los cambios" }).click();
+    // Al guardar, el panel se cierra y la lista ya la enseña cambiada.
+    await p.waitForURL((u) => !u.searchParams.has("panel"), { timeout: 15_000 });
+    const cambiada = p.locator("li.tarea", { hasText: "Pedir cepa de gírgola" });
+    await expect.poll(() => cambiada.getAttribute("data-tipo")).toBe("compra");
+    expect(await cambiada.textContent()).toContain("cada 10 días");
+    expect(await p.locator("li.tarea", { hasText: TAREAS_DEMOSTRACION.futura }).count()).toBe(0);
+    await contexto.close();
+
+    // La de un aviso de mantenimiento: solo título, detalle y fecha; el vínculo no se toca.
+    const lista = await html("/tareas");
+    const id = new RegExp(`data-tarea="(\\d+)"[^>]*>(?:(?!</li>)[\\s\\S])*${TAREAS_DEMOSTRACION.mantenimiento}`).exec(lista)?.[1];
+    expect(id).toBeDefined();
+    const panel = await html(`/tareas?panel=editar-tarea-${id}`);
+    expect(panel).toContain("data-tarea-vinculada");
+    expect(panel).toContain("de un aviso de mantenimiento de su caja");
+  });
+
   it.skipIf(!navegador)(
     "receta con ramas: la cosecha sigue la rama, crea las tareas de la fase nueva y dispara la regla del cultivo",
     { timeout: 120_000 },

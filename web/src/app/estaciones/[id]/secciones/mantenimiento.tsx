@@ -28,6 +28,7 @@ export function SeccionTareas({ ctx }: { ctx: ContextoPanel }) {
         tipo="mantenimiento"
         estacionId={estacion.id}
         vacio="No hay tareas pendientes para esta caja."
+        pagina={{ ruta: ctx.ruta, parametros: ctx.parametros }}
       />
     </Seccion>
   );
