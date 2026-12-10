@@ -29,6 +29,7 @@ import {
   mismasSalidas,
   sinCorreccionSht45,
   sinPolaridad,
+  sinAutoajuste,
 } from "@/lib/api-estacion/ajustes";
 import { ClienteEstacion, ErrorEstacion, comprobarAjustes } from "@/lib/api-estacion/cliente";
 import { CAPACIDADES, type Ajustes } from "@/lib/api-estacion/tipos";
@@ -203,7 +204,7 @@ describe("simulador: polaridad de las salidas", () => {
     const e = new EstacionSimulada({ nombre: "caja1", sinPolaridad: true, salidasActivasBajo: ["calentador"] });
     expect(e.info().capacidades).not.toContain(CAPACIDADES.polaridad);
     expect(e.info().capacidades).toContain(CAPACIDADES.ventilador_pwm);
-    expect(e.ajustes).toEqual(sinCorreccionSht45(sinPolaridad(AJUSTES_DE_FABRICA)));
+    expect(e.ajustes).toEqual(sinCorreccionSht45(sinPolaridad(sinAutoajuste(AJUSTES_DE_FABRICA))));
     // Los pines siguen con la polaridad «del binario».
     expect(e.estado().actuadores.calentador.salida).toMatchObject({ activo_bajo: true });
   });

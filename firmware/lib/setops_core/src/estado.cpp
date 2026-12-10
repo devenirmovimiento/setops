@@ -1,5 +1,7 @@
 #include "estado.h"
 
+#include <cmath>
+
 #include "polaridad.h"
 
 namespace setops {
@@ -409,6 +411,13 @@ void estado_a_json(const Instantanea& estado, JsonObject destino) {
                      destino["rellenado"].to<JsonObject>());
   }
   manual_a_json(estado.manual, destino["manual"].to<JsonObject>());
+  JsonObject autoajuste = destino["autoajuste"].to<JsonObject>();
+  autoajuste["activo"] = estado.autoajuste_activo;
+  // Con dos decimales: es lo que se lee, y así no sale ruido binario.
+  autoajuste["ganancia_pct_s"] = std::round(estado.autoajuste_ganancia_pct_s * 100.0) / 100.0;
+  autoajuste["aprendida"] = estado.autoajuste_aprendida;
+  autoajuste["ciclos"] = estado.autoajuste_ciclos;
+  autoajuste["rafaga_s"] = estado.autoajuste_rafaga_s;
 }
 
 std::string serializar_estado(const Instantanea& estado) {

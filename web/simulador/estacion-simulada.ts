@@ -17,6 +17,7 @@ import {
   sinCorreccionSht45,
   sinPolaridad,
   sinPotenciaVentilador,
+  sinAutoajuste,
   sinSensorDeposito,
   sinSondaSustrato,
 } from "../src/lib/api-estacion/ajustes";
@@ -112,6 +113,7 @@ import {
   type CambioNombre,
   type CambioManual,
   type ErrorNvs,
+  type EstadoAutoajuste,
   type ModosManual,
   type NvsPlaca,
   type Servicio,
@@ -251,6 +253,13 @@ export interface OpcionesSimulador {
    * sin el detalle `nvs` en los `500 error_interno`. También lo hacen `sinHora` y los anteriores.
    */
   sinManual?: boolean;
+  /**
+   * Imita un firmware anterior al 0.23.0: sin la capacidad `autoajuste_rafaga`, sin
+   * `atomizadores_autoajuste` en `/api/ajustes` (un `PUT` con él se rechaza como campo
+   * desconocido) y sin el grupo `autoajuste` de `/api/estado`. También lo hacen `sinManual` y
+   * los anteriores.
+   */
+  sinAutoajuste?: boolean;
   /**
    * El flotador del depósito está roto (cable cortado, atascado abajo): lee «sin agua» siempre,
    * haya o no. Los atomizadores se apagan con `sin_agua` y la bomba de rellenado llena hasta
@@ -583,6 +592,17 @@ export class EstacionSimulada {
   readonly conManual: boolean;
   /** `PUT /api/manual`: lo pedido a mano. En RAM, como en el firmware: un reinicio lo vuelve todo a `auto`. */
   manual: ModosManual = { ...MANUAL_DE_ARRANQUE };
+  /**
+   * Autoajuste de la ráfaga de niebla (capacidad `autoajuste_rafaga`, firmware 0.23.0; opción
+   * `sinAutoajuste`). El simulador no lo aplica a su lazo: solo sirve el ajuste y el grupo.
+   */
+  readonly conAutoajuste: boolean;
+  /**
+   * Lo que publica el grupo `autoajuste` de `/api/estado` aparte de `activo` (que es el
+   * ajuste). Valores verosímiles fijos, como una caja que ya lleva unas ráfagas: el simulador
+   * no aprende nada. Se cambia en los tests.
+   */
+  aprendido = { ganancia_pct_s: 0.55, aprendida: true, ciclos: 6, rafaga_s: 8 };
   /** El código del ESP-IDF con el que falla la «NVS» simulada cuando no deja guardar. Se cambia en los tests. */
   codigoFalloNvs = "ESP_FAIL";
   /** El último fallo al escribir en la «NVS» desde el arranque (grupo `nvs` de `/api/placa`). */
@@ -785,6 +805,8 @@ export class EstacionSimulada {
     this.conHora = this.conSalidasExtra && !(opciones.sinHora ?? false);
     // Y el modo manual y la NVS en la ficha, después de la hora.
     this.conManual = this.conHora && !(opciones.sinManual ?? false);
+    // Y el autoajuste de la ráfaga, después del modo manual.
+    this.conAutoajuste = this.conManual && !(opciones.sinAutoajuste ?? false);
     this.flotadorRoto = opciones.flotadorRoto ?? false;
     this.sesgoSht45 = {
       humedad_pct: opciones.sesgoSht45?.humedad_pct ?? 0,
@@ -821,7 +843,8 @@ export class EstacionSimulada {
     };
     const conCorreccion = this.conCorreccionSht45 ? fabrica : sinCorreccionSht45(fabrica);
     const conSonda = this.conSustrato ? conCorreccion : sinSondaSustrato(conCorreccion);
-    const conPotencia = this.conVentiladorPwm ? conSonda : sinPotenciaVentilador(conSonda);
+    const conPotenciaSola = this.conVentiladorPwm ? conSonda : sinPotenciaVentilador(conSonda);
+    const conPotencia = this.conAutoajuste ? conPotenciaSola : sinAutoajuste(conPotenciaSola);
     const conocidos = this.conPolaridad
       ? { ...conPotencia, salidas_activas_bajo: leerSalidasActivasBajo(opciones.salidasActivasBajo ?? []) ?? [] }
       : sinPolaridad(conPotencia);
@@ -885,6 +908,9 @@ export class EstacionSimulada {
       }
       if (!this.conVentiladorPwm && typeof guardado === "object" && guardado !== null) {
         delete (guardado as Record<string, unknown>).ventilador_potencia_pct;
+      }
+      if (!this.conAutoajuste && typeof guardado === "object" && guardado !== null) {
+        delete (guardado as Record<string, unknown>).atomizadores_autoajuste;
       }
       if (!this.conPolaridad && typeof guardado === "object" && guardado !== null) {
         delete (guardado as Record<string, unknown>).salidas_activas_bajo;
@@ -1256,6 +1282,7 @@ export class EstacionSimulada {
         ...(this.conSalidasExtra ? [CAPACIDADES.composicion_pines, CAPACIDADES.salidas_extra] : []),
         ...(this.conHora ? [CAPACIDADES.hora, CAPACIDADES.luz, CAPACIDADES.recirculacion, CAPACIDADES.rellenado] : []),
         ...(this.conManual ? [CAPACIDADES.manual, CAPACIDADES.nvs] : []),
+        ...(this.conAutoajuste ? [CAPACIDADES.autoajuste_rafaga] : []),
       ],
       ...(this.conOta
         ? { ota: { habilitado: this.claveOta !== null, particion: this.particion, confirmado: !this.otaAPrueba } }
@@ -1971,6 +1998,11 @@ export class EstacionSimulada {
     a.motivo = MOTIVO_MANUAL;
   }
 
+  /** El grupo `autoajuste` de `/api/estado`: el ajuste y lo «aprendido» (fijo en el simulador). */
+  autoajuste(): EstadoAutoajuste {
+    return { activo: this.ajustes.atomizadores_autoajuste ?? false, ...this.aprendido };
+  }
+
   /** `GET` y `PUT /api/manual`, y el grupo `manual` de `/api/estado`. */
   modosManual(): ModosManual {
     return { ...this.manual };
@@ -2515,8 +2547,9 @@ export class EstacionSimulada {
       ...(this.conServicio ? { fuera_de_servicio: this.fueraDeServicio } : {}),
       ...(this.conHora ? { hora: this.hora() } : {}),
       ...(bomba ? { rellenado: this.bomba.json(this.uptime_s, this.funciones.rellenado.pausa_s) } : {}),
-      // El último grupo, como en el firmware.
       ...(this.conManual ? { manual: this.modosManual() } : {}),
+      // Detrás del modo manual, como en el firmware.
+      ...(this.conAutoajuste ? { autoajuste: this.autoajuste() } : {}),
     };
   }
 }

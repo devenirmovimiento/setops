@@ -62,8 +62,17 @@ export const TERMINOS = [
     breve:
       "Con reposo, los atomizadores nebulizan a golpes: una ráfaga, una pausa sin mirar la humedad y vuelta a decidir.",
     explicacion:
-      "Sirven cuando la niebla seguida satura el sensor o se pasa del objetivo. Si el reposo es largo para lo que nebuliza cada ráfaga, la humedad no llega al objetivo. Son de la caja: los perfiles y las recetas no las cambian.",
+      "Sirven cuando la niebla seguida satura el sensor o se pasa del objetivo. Si el reposo es largo para lo que nebuliza cada ráfaga, la humedad no llega al objetivo. Son de la caja: los perfiles y las recetas no las cambian. Con el autoajuste de la ráfaga (firmware 0.23.0), la ráfaga es el máximo de cada una y siempre hay reposo: un reposo de 0 cuenta como 60 s.",
     usos: [{ texto: "Formulario de consignas, grupo Humedad", href: "/estaciones" }],
+  },
+  {
+    clave: "autoajuste-rafaga",
+    termino: "Autoajuste de la ráfaga",
+    breve:
+      "La caja calcula cada ráfaga de niebla para llegar a la humedad objetivo sin pasarse, y aprende cuánto sube la humedad por segundo de niebla.",
+    explicacion:
+      "La niebla tarda en llegar al sensor: con ráfagas fijas, la caja se pasa del objetivo varios puntos después de apagar los atomizadores. Con el autoajuste, cada ráfaga dura lo que falta hasta el objetivo dividido por lo aprendido, entre 2 s y la ráfaga de las consignas, que pasa a ser el máximo; después reposa siempre (60 s si el reposo es 0) y los atomizadores paran al llegar al objetivo, no a objetivo + banda. Lo aprendido vive en la placa y se olvida al reiniciarla: lo vuelve a aprender en unas pocas ráfagas. Los tiempos máximos y demás salvaguardas siguen igual.",
+    usos: [{ texto: "Configuración de cada estación, «Ajustes de la instalación»", href: "/estaciones" }],
   },
   {
     clave: "renovacion",

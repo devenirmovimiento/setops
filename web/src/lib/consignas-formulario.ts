@@ -40,11 +40,11 @@ export const CAMPOS: CampoConsigna[] = [
   campo("humedad", "banda_pct", "Banda de HR", "%"),
   campo("humedad", "rafaga_s", "Ráfaga de niebla", "s", {
     deLaCaja: true,
-    ayuda: "Lo que nebuliza cada vez; solo cuenta con reposo.",
+    ayuda: "Lo que nebuliza cada vez; solo cuenta con reposo. Con el autoajuste de la ráfaga, es el máximo de cada una.",
   }),
   campo("humedad", "reposo_s", "Reposo tras la ráfaga", "s", {
     deLaCaja: true,
-    ayuda: "0 es niebla seguida. Menor que la pausa de seguridad.",
+    ayuda: "0 es niebla seguida (con el autoajuste de la ráfaga, 60 s). Menor que la pausa de seguridad.",
   }),
   campo("co2", "maximo_ppm", "CO₂ máximo", "ppm"),
   campo("temperatura", "objetivo_c", "Temperatura objetivo", "°C"),
@@ -69,7 +69,7 @@ export const GRUPOS: {
     titulo: "Humedad relativa",
     ayuda: "Los atomizadores encienden por debajo de objetivo − banda y apagan al llegar a objetivo + banda.",
     ayudaRafagas:
-      "Con reposo, nebulizan por ráfagas: una ráfaga, el reposo sin mirar la humedad (para que la niebla se reparta antes de volver a medir) y vuelta a decidir. Sirve si la niebla seguida satura el sensor o se pasa del objetivo. Si el reposo es largo para lo que nebuliza la ráfaga, la humedad no llegará al objetivo. La ráfaga y el reposo no los cambian los perfiles.",
+      "Con reposo, nebulizan por ráfagas: una ráfaga, el reposo sin mirar la humedad (para que la niebla se reparta antes de volver a medir) y vuelta a decidir. Sirve si la niebla seguida satura el sensor o se pasa del objetivo. Si el reposo es largo para lo que nebuliza la ráfaga, la humedad no llegará al objetivo. La ráfaga y el reposo no los cambian los perfiles. Con el autoajuste de la ráfaga (en «Ajustes de la instalación»), la caja calcula cada ráfaga para llegar al objetivo sin pasarse: la ráfaga es el máximo, siempre reposa después (60 s si el reposo es 0) y los atomizadores paran al llegar al objetivo.",
   },
   {
     grupo: "co2",

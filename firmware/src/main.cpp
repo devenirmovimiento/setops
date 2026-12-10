@@ -160,6 +160,7 @@ void controlar(uint32_t ahora_ms) {
       salidas::ventilador_regulable() ? ajustes.ventilador_potencia_pct : 100;
   // Las de extracción añadidas que se regulan giran a la misma potencia (control.h).
   entradas.extraccion_potencia_pct = ajustes.ventilador_potencia_pct;
+  entradas.autoajuste_rafaga = ajustes.atomizadores_autoajuste;
   entradas.en_pausa = pausa.activa(entradas.ahora_s);
   lazo_en_pausa = entradas.en_pausa;
   uint64_t ahora_prueba_ms = uptime_ms();
@@ -281,6 +282,11 @@ setops::Instantanea instantanea() {
   foto.prueba_restante_s = prueba.restante_s(ahora_ms);
   foto.fuera_de_servicio = fuera_de_servicio;
   foto.manual = manual;
+  foto.autoajuste_activo = ajustes.atomizadores_autoajuste;
+  foto.autoajuste_ganancia_pct_s = lazo.autoajuste().ganancia_pct_s();
+  foto.autoajuste_aprendida = lazo.autoajuste().aprendida();
+  foto.autoajuste_ciclos = lazo.autoajuste().ciclos();
+  foto.autoajuste_rafaga_s = lazo.autoajuste().rafaga_s();
   return foto;
 }
 

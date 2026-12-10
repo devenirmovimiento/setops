@@ -1157,7 +1157,7 @@ los atajos marcan con `aria-busy` (y borde discontinuo) el botón que se está e
 ### Ayuda, glosario y novedades
 
 - **Glosario** (`src/lib/glosario.ts`): la única fuente de los términos que se explican (VPD,
-  punto de rocío, banda de consigna, ráfagas, renovación, tiempo máximo, «manda en la caja»,
+  punto de rocío, banda de consigna, ráfagas, autoajuste de la ráfaga, renovación, tiempo máximo, «manda en la caja»,
   eficiencia biológica, oleada, autocalibración del CO₂, altitud, pausa, fuera de servicio,
   fase, receta, actividad del micelio, ciclo día y noche…), cada uno con su clave, su
   definición breve (como mucho 200 caracteres), su explicación y dónde se usa; y «cómo se
@@ -1667,7 +1667,9 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   franja (85–95 %)», «Renovando el aire 1 min; lo hace cada 15 min», «Bloqueado 29 min:
   llegó a su tiempo máximo sin subir la humedad (¿depósito vacío?)», «Parado por la pausa
   de mantenimiento; vuelve en unos 10 min», «Fuera de servicio: la caja no regula nada».
-  Cubre todos los motivos, también las ráfagas (`reposo`), la prueba de salidas y el
+  Cubre todos los motivos, también las ráfagas (`reposo`; con el autoajuste de la ráfaga, la
+  ráfaga calculada, el reposo de 60 s si `reposo_s` es 0 y el tope en el objetivo, no en
+  objetivo + banda), la prueba de salidas y el
   sensor caído (si el diagnóstico del bus I²C da la causa, lo dice). Con la histéresis no
   miente: si los atomizadores siguen encendidos con la humedad ya por encima del umbral de
   abajo, dice «hasta que la humedad (88 %) llegue a 95 %». Sin consignas leídas no cita
@@ -1920,7 +1922,8 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   trae (capacidad `rafagas`), el grupo de humedad lleva además «Ráfaga de niebla» y
   «Reposo tras la ráfaga» (nebulizar a ráfagas y esperar a que la niebla se reparta antes
   de volver a medir; con reposo 0, niebla seguida); con un firmware anterior esos dos
-  campos ni se muestran ni se envían. Avisa mientras se
+  campos ni se muestran ni se envían. Su ayuda dice que, con el autoajuste de la ráfaga
+  (abajo), la ráfaga es el máximo de cada una y un reposo de 0 cuenta como 60 s. Avisa mientras se
   escribe de lo que está fuera de rango o incumple una regla entre campos (p. ej. HR
   objetivo + banda ≤ 99), con el mismo criterio que la estación (`src/lib/api-estacion/consignas.ts`),
   y no manda nada si algo no vale. Al aplicar envía solo los campos que has tocado, la
@@ -1941,7 +1944,13 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   (DS18B20)», y si trae `ventilador_potencia_pct` (capacidad `ventilador_pwm`), el
   desplegable «Potencia del ventilador» (de 30 a 100 % en pasos de 5), que avisa de que
   por debajo de cierta potencia el ventilador puede no girar y de que se compruebe con la
-  prueba de salidas, con la misma mecánica que las consignas: se valida
+  prueba de salidas, y si trae `atomizadores_autoajuste` (capacidad `autoajuste_rafaga`,
+  firmware 0.23.0), la casilla «Ajustar la ráfaga de niebla sola» (la caja calcula cada ráfaga
+  para llegar a la HR objetivo sin pasarse y aprende cuánto sube; `rafaga_s` pasa a ser el
+  máximo y siempre reposa después, 60 s si `reposo_s` es 0), con lo aprendido debajo, sacado
+  del grupo `autoajuste` del último estado («Aprendido: sube 0,55 % de HR por segundo de
+  niebla (6 ráfagas medidas); última ráfaga, 8 s», o «Aún aprendiendo…»; nada si está
+  desactivado), con la misma mecánica que las consignas: se valida
   antes de enviar (`src/lib/ajustes-formulario.ts`, con las reglas de
   `src/lib/api-estacion/ajustes.ts`), se manda solo lo que has tocado con
   `PUT /api/ajustes` (botón «Aplicar a la estación») y la estación vuelve a validarlo. Los que se ven salen de la caché
@@ -3700,6 +3709,7 @@ npm run simulador -- --sin-composicion     # firmware anterior al 0.21.0: sin /a
 npm run simulador -- --sin-salidas-extra   # primera versión con composición: sin composicion_pines ni salidas_extra (pines fijos, cuatro salidas)
 npm run simulador -- --sin-hora            # firmware sin hora de pared: sin las capacidades hora, luz, recirculacion ni rellenado
 npm run simulador -- --sin-manual          # firmware anterior al 0.22.0: sin /api/manual (modo manual) ni el grupo nvs de la ficha
+npm run simulador -- --sin-autoajuste      # firmware anterior al 0.23.0: sin el ajuste atomizadores_autoajuste ni el grupo autoajuste
 npm run simulador -- --salida-extra atomizador_c:humedad:13  # la primera caja arranca con un tercer atomizador en el GPIO 13
 npm run simulador -- --salida-extra luz_1:luz:13 --salida-extra aire:recirculacion:16  # con una luz con horario y un ventilador interior
 npm run simulador -- --sensor-deposito --sin-agua --salida-extra bomba:rellenado:14    # con bomba de rellenado: llena el depósito en unos 10 s

@@ -24,6 +24,7 @@ import {
   sinCorreccionSht45,
   sinPolaridad,
   sinPotenciaVentilador,
+  sinAutoajuste,
 } from "@/lib/api-estacion/ajustes";
 import { ClienteEstacion, ErrorEstacion, comprobarAjustes } from "@/lib/api-estacion/cliente";
 import { CAPACIDADES, type Ajustes } from "@/lib/api-estacion/tipos";
@@ -222,7 +223,7 @@ describe("simulador: potencia del ventilador", () => {
     const e = nueva({ nombre: "x", sinVentiladorPwm: true });
     expect(e.info().capacidades).not.toContain(CAPACIDADES.ventilador_pwm);
     expect(e.info().capacidades).toContain(CAPACIDADES.sustrato);
-    expect(e.ajustes).toEqual(sinCorreccionSht45(sinPolaridad(sinPotenciaVentilador(AJUSTES_DE_FABRICA))));
+    expect(e.ajustes).toEqual(sinCorreccionSht45(sinPolaridad(sinAutoajuste(sinPotenciaVentilador(AJUSTES_DE_FABRICA)))));
     e.paso(1);
     expect(e.estado().actuadores.ventilador).toMatchObject({ encendido: true, potencia_pct: 100 });
   });
@@ -322,6 +323,7 @@ describe("cliente y acción contra el simulador: potencia del ventilador", () =>
     datos.set("calentador_instalado", "on");
     datos.set("altitud_m", "0");
     datos.set("ventilador_potencia_pct", "40");
+    datos.set("atomizadores_autoajuste", "on");
     const r = await cambiarAjustes(null, datos);
     expect(r.ok).toBe(true);
     expect(r.ajustes).toEqual({ ...AJUSTES_DE_FABRICA, ventilador_potencia_pct: 40 });
@@ -341,6 +343,7 @@ describe("cliente y acción contra el simulador: potencia del ventilador", () =>
     datos.set("calentador_instalado", "on");
     datos.set("altitud_m", "0");
     datos.set("ventilador_potencia_pct", "20");
+    datos.set("atomizadores_autoajuste", "on");
     const r = await cambiarAjustes(null, datos);
     expect(r.ok).toBe(false);
     expect(sim.estacion.ajustes.ventilador_potencia_pct).toBe(100);

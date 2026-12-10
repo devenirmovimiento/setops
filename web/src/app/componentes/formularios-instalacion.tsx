@@ -8,6 +8,7 @@ import {
   NOMBRES_ACTUADOR,
   type Ajustes,
   type ComposicionEstacion,
+  type EstadoAutoajuste,
   type IdActuador,
 } from "@/lib/api-estacion/tipos";
 import {
@@ -16,6 +17,7 @@ import {
   TEXTO_RANGO_REFERENCIA,
   mensajeDeDetalleAjustes,
   mensajeDeDetalleCalibracion,
+  textoAutoajuste,
   validarCalibracion,
   validarFormularioAjustes,
   valoresAjustesDesde,
@@ -44,19 +46,22 @@ function iguales(a: ValoresAjustes, b: ValoresAjustes): boolean {
     a.deposito_sensor === b.deposito_sensor &&
     a.sonda_sustrato === b.sonda_sustrato &&
     a.ventilador_potencia_pct === b.ventilador_potencia_pct &&
+    a.atomizadores_autoajuste === b.atomizadores_autoajuste &&
     a.altitud_m.trim() === b.altitud_m.trim()
   );
 }
 
 /**
  * Casilla del calentador, altitud, autocalibración del CO₂ y, si el firmware los trae, sensor
- * de nivel del depósito, sonda del sustrato y potencia del ventilador (`PUT /api/ajustes`).
+ * de nivel del depósito, sonda del sustrato, potencia del ventilador y autoajuste de la ráfaga
+ * de niebla, con lo aprendido (`PUT /api/ajustes`).
  */
 export function FormularioAjustes({
   estacionId,
   ajustes,
   sensorConfigurable,
   ventilador,
+  autoajuste,
 }: {
   estacionId: number;
   ajustes: Ajustes;
@@ -67,6 +72,8 @@ export function FormularioAjustes({
    * admite PWM, la potencia no se puede cambiar aquí: no tendría efecto.
    */
   ventilador?: ComposicionEstacion["salidas"]["ventilador"];
+  /** El grupo `autoajuste` del último estado (capacidad `autoajuste_rafaga`): lo aprendido. */
+  autoajuste?: EstadoAutoajuste;
 }) {
   const [resultado, accion, enviando] = useActionState<EstadoAccionAjustes | null, FormData>(cambiarAjustes, null);
   // Igual que el formulario de consignas: lo confirmado por la estación pasa a ser la
@@ -94,6 +101,9 @@ export function FormularioAjustes({
   const cambiado = (k: keyof ValoresAjustes) =>
     k === "altitud_m" ? valores.altitud_m.trim() !== valoresBase.altitud_m.trim() : valores[k] !== valoresBase[k];
   const sinPwm = ventilador !== undefined && !ventilador.admite_pwm;
+  // Lo aprendido es lo que hace la placa ahora: se enseña con el ajuste que tiene guardado, no
+  // con lo que se esté marcando sin aplicar.
+  const aprendido = autoajuste ? textoAutoajuste(autoajuste) : null;
 
   return (
     <form action={accion} className="formulario-consignas" noValidate>
@@ -195,6 +205,32 @@ export function FormularioAjustes({
                 informa: el micelio genera calor al colonizar y el aire no lo muestra. No cambia lo que hacen el
                 calentador ni el resto de salidas. Sin sonda conectada déjalo sin marcar: daría siempre fallo.
               </small>
+            </div>
+          </div>
+        )}
+        {valores.atomizadores_autoajuste === undefined ? null : (
+          <div className={`casilla${cambiado("atomizadores_autoajuste") ? " cambiado" : ""}`}>
+            <input
+              id="ajuste-autoajuste"
+              type="checkbox"
+              name="atomizadores_autoajuste"
+              checked={valores.atomizadores_autoajuste}
+              onChange={(e) => setValores((v) => ({ ...v, atomizadores_autoajuste: e.target.checked }))}
+              aria-describedby={`ajuste-autoajuste-ayuda${aprendido ? " ajuste-autoajuste-aprendido" : ""}`}
+            />
+            <div>
+              <label htmlFor="ajuste-autoajuste">Ajustar la ráfaga de niebla sola</label>
+              <AyudaTermino clave="autoajuste-rafaga" />
+              <small id="ajuste-autoajuste-ayuda" className="ayuda">
+                La caja calcula cuánto nebulizar para llegar a la humedad objetivo sin pasarse y aprende cuánto sube
+                con cada ráfaga. La ráfaga de las consignas pasa a ser el máximo, y siempre reposa después (un minuto
+                si el reposo es 0). Sin marcar, ráfagas fijas, como antes.
+              </small>
+              {aprendido ? (
+                <small id="ajuste-autoajuste-aprendido" className="ayuda" data-autoajuste-aprendido>
+                  {aprendido}
+                </small>
+              ) : null}
             </div>
           </div>
         )}
