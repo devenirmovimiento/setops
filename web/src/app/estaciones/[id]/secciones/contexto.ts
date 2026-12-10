@@ -3,6 +3,8 @@
 // vez por petición y se lo pasa a cada sección (`secciones/*.tsx`); lo que solo usa una
 // sección lo calcula ella.
 
+import { cajaQueToca, estadoGeneral } from "@/lib/estado-general";
+import { colaQueToca } from "@/lib/que-toca";
 import type { ReactNode } from "react";
 import { alertasActivas, estaPospuesta } from "@/lib/alertas";
 import { ajustesDelPanel } from "@/lib/ajustes-en-cache";
@@ -117,6 +119,25 @@ export async function contextoPanel(estacion: Estacion, pagina: PaginaEstacion, 
     mantenimiento: estadoMantenimientoEnCache(estacion.id),
     // Tampoco las pospuestas en el centro de alertas (/actividad/alertas), hasta que venza su plazo.
     alertasArriba: alertas.filter((a) => a.regla !== "mantenimiento" && !estaPospuesta(a, hasta_s)),
+    // El estado general de la caja (src/lib/estado-general.ts), con la misma cola que el inicio.
+    general: estadoGeneral({
+      conexion,
+      estado: vivo.estado,
+      cola: colaQueToca({
+        cajas: [
+          cajaQueToca({
+            id: estacion.id,
+            nombre: estacion.nombre,
+            conexion,
+            estado: vivo.estado,
+            alertas: alertas.filter((a) => !estaPospuesta(a, hasta_s)),
+            avisos,
+          }),
+        ],
+        tareas: [],
+        inicioHoy_s: 0,
+      }),
+    }),
     loPide: pideToken(estacion),
     fuera: fueraDeServicio(vivo.estado),
     fechaHora: formatoFecha("fechaHora", zona),

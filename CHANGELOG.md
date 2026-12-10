@@ -9,6 +9,26 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+## Web 0.10.0 — 2026-12-10
+
+- (web) **Estado general de la caja.** Una píldora con forma (✓ en orden, ▲ avisos, ✕ grave,
+  ‖ parada, ○ sin datos) en la cabecera de todas las subsecciones de una estación, en su tesela
+  del inicio y en la portada, calculada sobre lo mismo que «Qué toca».
+- (web) **Marcas en las pestañas y alertas por caja en la barra.** «Ahora» se marca con avisos o
+  algo grave, «Mantenimiento» con tareas vencidas o un firmware nuevo, y cada caja lleva en la
+  barra cuántas alertas pendientes tiene.
+- (web) **Lo que va mal, a la vista.** La medida fuera de consigna lleva un anillo de aviso (y
+  sin datos, uno discontinuo); la marca de la franja se desliza a su sitio; las filas de «Qué
+  hacer con la caja» que piden atención (pausa, depósito, control manual) van con su tono e icono.
+- (web) **«Ahora» en el móvil y la lista de salidas.** Las tres medidas, una por fila en
+  pantallas estrechas; las salidas, ordenadas por función (el atomizador C junto a A y B) y, con
+  sitio, cada una en una sola línea.
+- (web) **«Histórico».** Encima de las gráficas, el tiempo que cada magnitud estuvo en consigna
+  en el periodo, con su media y sus extremos; en las gráficas, los ratos fuera de consigna
+  resaltados con un trazo de aviso. El formulario del CSV usa los campos de siempre.
+- (web) **Navegación.** Al cambiar de caja en la barra se queda en la misma subsección
+  (Histórico, Configuración…); «Registro» lleva índice lateral.
+
 ## Web 0.9.0 — 2026-12-10
 
 - (web) **Autoajuste de la ráfaga.** En los ajustes de la instalación, la casilla «Ajustar la

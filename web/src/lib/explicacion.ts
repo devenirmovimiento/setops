@@ -99,6 +99,21 @@ export function clase(id: string, funcion?: string): Clase {
   return "otro";
 }
 
+/** El orden de las salidas en una lista: por función, como se leen en la caja. */
+const ORDEN_CLASE: Record<Clase, number> = { atomizador: 0, ventilador: 1, recirculacion: 2, calentador: 3, luz: 4, bomba: 5, otro: 6 };
+
+/**
+ * Las salidas de `actuadores` ordenadas por función (atomizadores, ventilador, recirculación,
+ * calentador, luz, bomba y otras) y, dentro de cada una, en el orden en que llegan: con
+ * salidas añadidas, el atomizador C va junto a A y B y no detrás del calentador.
+ */
+export function ordenarSalidas<A extends { funcion?: string }>(actuadores: Record<string, A>): [string, A][] {
+  return Object.entries(actuadores)
+    .map((e, i) => [e, i] as const)
+    .sort(([[ia, a], i], [[ib, b], j]) => ORDEN_CLASE[clase(ia, a.funcion)] - ORDEN_CLASE[clase(ib, b.funcion)] || i - j)
+    .map(([e]) => e);
+}
+
 function n(v: number): string {
   return v.toLocaleString("es-ES", { maximumFractionDigits: 1 });
 }

@@ -7,6 +7,8 @@ import { esIdFijo, nombreSalida, type FuncionSalida, type IdActuador } from "@/l
 import { funcionDe } from "@/lib/api-estacion/composicion";
 import { marcasCultivo } from "@/lib/cultivos";
 import { enlaceAGraficas } from "@/lib/explorador";
+import { estadisticasIntervalo } from "@/lib/estadisticas";
+import { GrupoMedidas, MedidaPeriodo } from "../../../componentes/medida";
 import { RANGOS_HISTORICO, historicoEnCache, salidasGuardadas, type RangoHistorico } from "@/lib/historico";
 import { leerRetencion } from "@/lib/mantenimiento-historico";
 import { serieVpd } from "@/lib/psicrometria";
@@ -14,6 +16,7 @@ import { rutaPlaca } from "@/lib/secciones-estacion";
 import { enlaceCon } from "@/lib/vista";
 import { BloqueActividad } from "../../../componentes/actividad";
 import { Boton } from "../../../componentes/boton";
+import { Campo } from "../../../componentes/campo";
 import { Explicacion, Seccion, EstadoVacio } from "../../../componentes/compartidos";
 import { Grafica, type ActuadorFranja } from "../../../componentes/grafica";
 import { SelectorSegmentado } from "../../../componentes/selector-segmentado";
@@ -46,6 +49,9 @@ export function SeccionHistorico({ ctx }: { ctx: ContextoPanel }) {
   const puntos = pagina === "historico" ? historicoEnCache(estacion.id, rango, hasta_s, zona) : [];
   // Cambios de fase y cosechas de sus cultivos, como marcas verticales en las gráficas.
   const marcas = pagina === "historico" ? marcasCultivo(estacion.id, desde_s, hasta_s) : [];
+  // Cuánto tiempo del periodo estuvo cada magnitud en consigna (la misma cifra que los
+  // informes y los cultivos). Solo en su subpágina.
+  const periodo = pagina === "historico" ? estadisticasIntervalo(estacion.id, desde_s, hasta_s) : null;
   // Las gráficas apiladas comparten cursor: leer una marca el mismo instante en las demás.
   const comun = { puntos, desde_s, hasta_s, cubo_s, zona, marcas, cursor: `historico-${estacion.id}` };
   // Franjas de actividad bajo cada gráfica. Si la estación dice ahora que un actuador no
@@ -123,6 +129,13 @@ export function SeccionHistorico({ ctx }: { ctx: ContextoPanel }) {
           Todavía no hay histórico en este periodo. Mientras la web está en marcha guarda una lectura por minuto
           de cada estación que responde.
         </EstadoVacio>
+      ) : null}
+      {periodo && puntos.length > 0 ? (
+        <GrupoMedidas data-en-consigna-periodo>
+          <MedidaPeriodo magnitud="humedad" titulo="Humedad" unidad="%" decimales={1} recortado={periodo.recortado} enConsignaPct={periodo.humedad.en_consigna_pct} media={periodo.humedad.media} minimo={periodo.humedad.minimo} maximo={periodo.humedad.maximo} />
+          <MedidaPeriodo magnitud="co2" titulo="CO₂" unidad="ppm" decimales={0} recortado={periodo.recortado} enConsignaPct={periodo.co2.en_consigna_pct} media={periodo.co2.media} minimo={periodo.co2.minimo} maximo={periodo.co2.maximo} />
+          <MedidaPeriodo magnitud="temperatura" titulo="Temperatura" unidad="°C" decimales={1} recortado={periodo.recortado} enConsignaPct={periodo.temperatura.en_consigna_pct} media={periodo.temperatura.media} minimo={periodo.temperatura.minimo} maximo={periodo.temperatura.maximo} />
+        </GrupoMedidas>
       ) : null}
       <div className="graficas">
         <Grafica
@@ -234,13 +247,13 @@ export function SeccionHistorico({ ctx }: { ctx: ContextoPanel }) {
               ? ` Solo quedan las de los últimos ${retencion} ${retencion === 1 ? "día" : "días"}: si pides fechas anteriores, el archivo sale incompleto y su nombre termina en «-incompleto».`
               : ""}
           </p>
-          <form className="fila" action={`/estaciones/${estacion.id}/exportar.csv`} method="get">
-            <label>
-              Desde <input type="date" name="desde" required />
-            </label>
-            <label>
-              hasta <input type="date" name="hasta" required />
-            </label>
+          <form className="fila fila-continua hueco-3 exportar-fechas" action={`/estaciones/${estacion.id}/exportar.csv`} method="get">
+            <Campo etiqueta="Desde">
+              <input type="date" name="desde" required />
+            </Campo>
+            <Campo etiqueta="Hasta">
+              <input type="date" name="hasta" required />
+            </Campo>
             <Boton type="submit" variante="secundario">
               Descargar CSV
             </Boton>

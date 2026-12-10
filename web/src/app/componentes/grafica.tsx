@@ -28,6 +28,7 @@ import {
   redondear,
   resumenActividad,
   resumenSerie,
+  serieFueraDeConsigna,
   tramos,
   tramosActividad,
   valoresPorHora,
@@ -152,6 +153,10 @@ export function Grafica(props: Props) {
   const tramosSegunda = segunda ? tramos(serieSegunda, huecoMax) : [];
   const tramosSerie = tramos(serie, huecoMax);
   const tramosConsigna = tramos(limites, huecoMax);
+  // Los ratos fuera de consigna, en un segundo trazo encima de la serie (solo con `campo`: la
+  // serie va punto a punto con sus límites).
+  const tramosFuera =
+    campo !== undefined && consigna.tipo !== "ninguna" ? tramos(serieFueraDeConsigna(serie, limites, consigna.tipo), huecoMax).filter((t) => t.length > 1) : [];
   const conDatos = tramosSerie.length > 0;
 
   const valores = [
@@ -245,6 +250,7 @@ export function Grafica(props: Props) {
           (conDatos || segunda
             ? `${titulo}: histórico${descripcionConsigna}${descripcionSegunda}`
             : `${titulo}: sin datos en este periodo`) +
+          (tramosFuera.length > 0 ? ", con los ratos fuera de consigna resaltados" : "") +
           etiquetaFranjas +
           etiquetaMarcas,
       }}
@@ -335,6 +341,7 @@ export function Grafica(props: Props) {
       <BandaConsigna tramos={tramosConsigna} tipo={consigna.tipo} cubo_s={cubo_s} hasta_s={hasta_s} x={px} y={py} />
       <SerieLinea tramos={tramosSerie} x={xc} y={py} className="serie" datos={{ "data-serie": "principal" }} />
       <SerieLinea tramos={tramosSegunda} x={xc} y={py} className="serie serie-segunda" datos={{ "data-serie": "segunda" }} />
+      {tramosFuera.length > 0 ? <SerieLinea tramos={tramosFuera} x={xc} y={py} className="serie serie-fuera" datos={{ "data-serie": "fuera" }} /> : null}
       <MarcasVerticales geo={geo} marcas={marcas} />
       <FranjasActuador geo={geo} franjas={franjas} x={px} desde_s={desde_s} hasta_s={hasta_s} />
       {!conDatos && !segunda ? <SinDatos geo={geo} /> : null}

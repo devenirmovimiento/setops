@@ -23,6 +23,7 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 
 import { partesEnLinea } from "@/app/componentes/en-linea";
 import { abrirBaseDeDatos } from "@/lib/db";
+import { compararVersiones } from "@/lib/firmware-disponible";
 import {
   AJUSTE_NOVEDADES,
   VERSION_WEB,
@@ -102,7 +103,7 @@ describe("entradasWeb", () => {
     const novedades = leerNovedades({}, path.join(__dirname, ".."));
     expect(novedades.huella).toMatch(/^[0-9a-f]{16}$/);
     expect(novedades.entradas.length).toBeGreaterThan(0);
-    expect(novedades.entradas.every((e) => e.version === null || e.version <= VERSION_WEB)).toBe(true);
+    expect(novedades.entradas.every((e) => e.version === null || (compararVersiones(e.version, VERSION_WEB) ?? 1) <= 0)).toBe(true);
   });
 });
 

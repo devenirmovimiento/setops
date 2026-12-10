@@ -109,6 +109,20 @@
   font-weight: var(--peso-medio);
 }
 
+/* Fuera de consigna se ve en la tesela entera, sin leer el texto pequeño: un borde de aviso
+   (el estado sigue diciéndolo con su forma ▼ ▲ y su palabra, no solo con color). Sin lectura,
+   el borde discontinuo. */
+.medida:not([data-tamano="enorme"])[data-frente="por debajo"],
+.medida:not([data-tamano="enorme"])[data-frente="por encima"] {
+  outline: var(--grosor-medio) solid var(--aviso-borde);
+  outline-offset: calc(var(--grosor-medio) * -1);
+}
+
+.medida:not([data-tamano="enorme"])[data-frente="sin datos"] {
+  outline: var(--grosor-fino) dashed var(--borde-control);
+  outline-offset: calc(var(--grosor-fino) * -1);
+}
+
 /* La forma de un estado (● ▼ ▲ ○ en una medida, ● ○ ‖ ◆ en una salida), en su hueco fijo. */
 .forma-estado {
   display: inline-block;
@@ -270,6 +284,8 @@
   transform: translateX(-50%);
   background: var(--texto);
   clip-path: polygon(0 0, 100% 0, 50% 100%);
+  /* Con cada refresco se desliza a su sitio nuevo: se ve hacia dónde va la medida. */
+  transition: left var(--mov) var(--curva);
 }
 
 /* Fuera de la escala, la marca se pega al borde y apunta hacia fuera. */
@@ -381,4 +397,66 @@
   from {
     background-color: color-mix(in srgb, var(--magnitud, var(--acento)) 24%, transparent);
   }
+}
+
+/* «Ahora» en el móvil: tres teselas en un tercio cada una no caben (los límites de la franja se
+   montaban y el estado se partía en tres líneas). Una por fila, y dentro, como la de la pared:
+   rótulo y cifra a la izquierda, estado y objetivo a la derecha, la franja y la minigráfica a
+   todo el ancho. Las secundarias y la tesela del inicio tienen su propio reparto. */
+@container contenido (width <= 30rem) {
+  .medidas[data-tamano="normal"]:not(.secundarias, [data-medidas-tesela]) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .medidas[data-tamano="normal"]:not(.secundarias, [data-medidas-tesela]) > .medida {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: baseline;
+    column-gap: var(--espacio-3);
+  }
+
+  .medidas[data-tamano="normal"]:not(.secundarias, [data-medidas-tesela]) > .medida > dt {
+    grid-area: 1 / 1;
+  }
+
+  .medidas[data-tamano="normal"]:not(.secundarias, [data-medidas-tesela]) > .medida > dt + dd {
+    grid-area: 2 / 1;
+  }
+
+  .medidas[data-tamano="normal"]:not(.secundarias, [data-medidas-tesela]) .medida-estado {
+    grid-area: 1 / 2;
+    justify-self: end;
+    text-align: end;
+  }
+
+  .medidas[data-tamano="normal"]:not(.secundarias, [data-medidas-tesela]) .medida-objetivo {
+    grid-area: 2 / 2;
+    justify-self: end;
+    text-align: end;
+  }
+
+  .medidas[data-tamano="normal"]:not(.secundarias, [data-medidas-tesela]) .medida-franja,
+  .medidas[data-tamano="normal"]:not(.secundarias, [data-medidas-tesela]) .medida-mini {
+    grid-column: 1 / -1;
+  }
+}
+
+/* El tiempo en consigna de un periodo (`MedidaPeriodo`, «Histórico»): una barra del color de su
+   magnitud sobre la pista hundida. */
+.medida-periodo-barra progress {
+  display: block;
+  width: 100%;
+  height: var(--espacio-2);
+  accent-color: var(--magnitud);
+}
+
+.medida-periodo-nada {
+  color: var(--texto-secundario);
+  font-family: var(--fuente-texto);
+  font-size: var(--letra-pequena);
+  font-weight: var(--peso-normal);
+}
+
+/* El tiempo en consigna de «Histórico», encima de las gráficas: separado de ellas. */
+.medidas[data-en-consigna-periodo] {
+  margin-bottom: var(--espacio-4);
 }

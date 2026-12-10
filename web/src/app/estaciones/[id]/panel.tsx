@@ -1,4 +1,5 @@
 import Link from "@/app/componentes/enlace";
+import { EstadoGeneral } from "../../componentes/estado-general";
 import { notFound } from "next/navigation";
 import { Fragment } from "react";
 import { CAPACIDADES } from "@/lib/api-estacion/tipos";
@@ -7,6 +8,7 @@ import {
   PAGINAS_ESTACION,
   SECCIONES_ESTACION,
   gruposDe,
+  pestanasConMarcas,
   pestanasEstacion,
   SECCIONES_PLEGADAS,
   rutaArmado,
@@ -132,7 +134,11 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
   // «Configuración» es una página de ajustes larga: índice lateral en escritorio y, en el
   // móvil, cada sección es un acordeón (la primera, abierta). Lo que ya va plegado
   // (Instalación) sigue plegado en los dos.
-  const conIndice = pagina === "configuracion";
+  // «Registro» también es larga: el mismo índice, pero sin el acordeón en el móvil (sus
+  // secciones son cortas). «Placa y composición» no: su tabla de salidas no cabe con el
+  // índice al lado; lleva sus atajos «Más abajo:».
+  const acordeon = pagina === "configuracion";
+  const conIndice = acordeon || pagina === "registro";
   const gruposPintados = pintados.map((g) => (
         <div
           key={g.id}
@@ -158,7 +164,7 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
               >
                 {g.nodos[i]}
               </SeccionPlegable>
-            ) : conIndice ? (
+            ) : acordeon ? (
               <SeccionPlegable key={s.id} id={s.id} titulo={s.titulo} soloEstrecho abierta={g === pintados[0] && i === 0}>
                 {g.nodos[i]}
               </SeccionPlegable>
@@ -179,6 +185,7 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
           <>
             {fuera ? <InsigniaFueraDeServicio /> : null}
             <InsigniaManual estado={ctx.vivo.estado} />
+            {fuera && ctx.general.nivel === "parada" ? null : <EstadoGeneral general={ctx.general} />}
             <EstadoConexion conexion={conexion} />
             <AutoRefresco segundos={5} datos={ahora} zona={zona} ambito={{ estaciones: [estacion.id] }} />
           </>
@@ -196,7 +203,7 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
             </span>
           ) : null
         }
-        pestanas={pestanasEstacion(estacion.id)}
+        pestanas={pestanasConMarcas(pestanasEstacion(estacion.id), ctx.general, ctx.mantenimiento.filter((m) => m.vencido).length, actualizacionPendiente && !estacion.ota_auto ? actualizacionPendiente.version : null)}
         actual={pagina}
         etiqueta="Subsecciones de la estación"
       />
@@ -249,7 +256,7 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
             </p>
           ) : null}
       {conIndice ? (
-        <ConIndice entradas={grupos.flatMap((g) => g.secciones.map((x) => ({ id: x.id, titulo: x.titulo })))} etiqueta="Secciones de la configuración" data-indice-estacion={pagina}>
+        <ConIndice entradas={grupos.flatMap((g) => g.secciones.map((x) => ({ id: x.id, titulo: x.titulo })))} etiqueta={pagina === "configuracion" ? "Secciones de la configuración" : "Secciones del registro"} data-indice-estacion={pagina}>
           {gruposPintados}
         </ConIndice>
       ) : (
@@ -266,3 +273,4 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
     </>
   );
 }
+

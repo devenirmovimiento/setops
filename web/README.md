@@ -704,7 +704,9 @@ hereda el tope.
 explorador, la distribución, las barras por día, la comparación de cultivos, las oleadas, las
 cuatro del tablero de rendimiento y la minigráfica) se pintan con `MarcoGrafica`
 (`marco-grafica.tsx`): la figura con su título, el SVG con su texto alternativo, el resumen, la
-tabla de datos (`TablaGrafica`) y la capa de lectura. Dentro van las primitivas de
+tabla de datos (`TablaGrafica`) y la capa de lectura. Las del histórico (`Grafica`) resaltan
+con un segundo trazo en el color de aviso (`serie-fuera`, de `serieFueraDeConsigna`) los ratos
+fuera de la consigna, y su texto alternativo lo dice. Dentro van las primitivas de
 `primitivas-grafica.tsx` (`EjeY`, `EjeX`, `LineaBase`, `SerieLinea`, `BandaConsigna`,
 `BandaExtremos`, `Barras`, `FranjasActuador` —cada franja con el nombre entero de su salida
 encima; agranda el margen de abajo en `ALTO_FRANJA`—, `MarcasVerticales`, `SinDatos`, `Leyenda`
@@ -749,14 +751,15 @@ sus clases en las hojas de `src/app/estilos/componentes/`. No se vuelve a escrib
 | `Campo`, `CampoCasilla`, `GrupoOpciones`, `Opcion` (`campo.tsx`) | `.campo`, `.con-unidad`, `.casilla`, `.grupo-opciones` | Todo campo de formulario. El control va como hijo, tal cual; el campo pinta la etiqueta, la `unidad`, la `ayuda` y el `error`, y le pone al control el `id`, `aria-describedby` (lo que ya traía, el error y la ayuda) y, con error, `aria-invalid`. `estado="cambiado"` marca lo que aún no se ha enviado; `obligatorio` pone `required` y un asterisco fuera del nombre accesible; `accion`, un botón en la misma línea; `trasEtiqueta`, la «?» de un término; `extra`, lo que va al final; `etiquetaComo="texto"`, para un control que no se etiqueta con `for`. `CampoCasilla` es una casilla con su texto al lado y `GrupoOpciones` un `<fieldset>` de radios (`radios`: un `radiogroup`) o casillas, cada una en una `Opcion`. No se escribe `className="campo"` a mano (mismo test). |
 | `Aviso`, `ListaAvisos`, `IconoTono` (`aviso.tsx`) | `.aviso`, `.aviso-info` / `-exito` / `-aviso` / `-peligro`, `.aviso-en-linea`; `.avisos` (la lista) | Todo aviso, resultado o advertencia. Cuatro tonos (`tono`: `info`, `exito`, `aviso`, `peligro`) que se leen por el icono, el fondo y el borde completo, nunca por un borde lateral solo. Dos formas: en línea (`enLinea`: icono y frase) y bloque (con `titulo` y `acciones`). `como` elige el elemento (`div`, `p`, `li`, `section`, `aside`), `role` lo anuncia (`alert`, `status`, `note`) e `icono={false}` lo quita. `ListaAvisos` es la `<ul>` con su `aria-label` para varios. El tono va en `data-tono`. |
 | `Chip` (`chip.tsx`) | `.chip`, `.chip-info` / `-exito` / `-aviso` / `-peligro` / `-neutro` | Un estado en una píldora, siempre con texto además del color, con el mismo vocabulario de tonos que `Aviso` más `neutro` (el tipo es `TonoChip`, en `tono.ts`). Lo envuelven la conexión (`EstadoConexion`), el cultivo (`InsigniaCultivo`), la gravedad de un evento (`InsigniaGravedad`), una programación y «Fuera de servicio». El tono va en `data-tono`. |
+| `EstadoGeneral` (`estado-general.tsx`) | `.estado-general`, `.estado-general-forma` | El estado de una caja en una píldora con forma, de un vistazo: ✓ en orden, ▲ avisos, ✕ grave, ‖ parada (fuera de servicio o en pausa), ○ sin datos. Lo calcula `estadoGeneral` (`src/lib/estado-general.ts`) sobre lo mismo que «Qué toca» (`colaQueToca`): alertas sin posponer, avisos y salidas paradas por una salvaguarda; una medida fuera de consigna no cuenta (ya se ve en su tesela). En la cabecera de la estación (todas sus subsecciones), la tesela del inicio y la portada; en el móvil, «en orden» no se pinta. |
 | `Tarjeta`, `CabeceraTarjeta` (`tarjeta.tsx`) | `.tarjeta`, `.tarjeta-cabecera`, `.tarjeta-acciones`, `.tarjeta-pie`; `.tarjeta-enlace`, `-caducada`, `-destacada`, `-aviso` | La única caja de papel: cabecera opcional (`titulo` con su `nivel`, lo que va `junto` y sus `acciones`), contenido y `pie`. Con `href`, la tarjeta entera lleva al enlace del título (lo demás que se pulsa queda por encima). `variante`: `caducada` (último estado conocido de algo que no responde), `destacada` (lo que está en curso) y `aviso` (lo que pide atención: borde completo del tono, no lateral). `CabeceraTarjeta` es la cabecera sola. Los marcos que no son tarjeta (gráfica, tabla, foto, nodo del flujo) comparten la caja de papel en `tarjetas.css`. |
 | `Plegable` (`plegable.tsx`) | `.plegable`, `.plegable-titulo`, `.plegable-discreto` | Lo único que pinta un `<details>`: `resumen` es el `<summary>` y lo demás, el contenido. `forma`: `enlace` (la de siempre), `titulo` (un bloque de formulario que casi no se toca) o `discreto` (lo que casi nadie necesita); `abierto`, `propsResumen` (un `aria-label`, un `onClick`) y `onToggle`. `SeccionPlegable` y `BotonConfirmar` lo usan por dentro. |
 | `ConIndice` (`indice-lateral.tsx`) | `.con-indice`, `.indice-lateral`, `.plegable-estrecho` | Una página de ajustes larga con su índice: fijo a la izquierda en escritorio, con un enlace al ancla de cada grupo (`entradas`) y el que se ve marcado con `aria-current` (`MarcarIndice`, con JavaScript); en el móvil no se pinta y cada grupo es una `SeccionPlegable` con `soloEstrecho`, que hace de acordeón. Sistema › Ajustes y la Configuración de una estación. |
 | `SelectorSegmentado` (`selector-segmentado.tsx`) | `.selector-segmentado` | La única forma de elegir una opción que cambia lo que se ve: el periodo del histórico, el tipo de tarea, Mes/Semana/Agenda, cómo agrupar el rendimiento, el color de un mapa de calor, el preajuste del cableado o el paso del zoom de las gráficas. Cada opción es un enlace (sin JavaScript también) y la elegida lleva `aria-current`; una opción con `href: null` sale inactiva. `desplazar={false}` cuando está a media página. Las pestañas de la cabecera son otra cosa: cambian de subsección. |
 | `BarraFiltros` (`barra-filtros.tsx`) | `.barra-filtros` (con `.tabla-filtros`), `.barra-filtros-acciones` | La única barra con la que se filtra una lista (actividad, calendario, diario, rendimiento y toda `TablaDatos`): un formulario GET con sus campos (`Campo`, y los grupos de casillas en un `<fieldset>` con leyenda), y al final siempre «Filtrar» pequeño y secundario y, con `quitar`, «Quitar los filtros» (`data-quitar-filtro`). `ocultos` conserva lo demás de la URL. Con `plegarEnEstrecho`, en pantallas estrechas sale plegada tras «Filtros» (abierta si hay algo filtrado; `.filtros-plegables`, un `Plegable` con `.plegable-estrecho`). |
 | `MenuAcciones`, `BotonBorrar` (`menu-acciones.tsx`) | `.menu-acciones`, `.menu-acciones-lista`, `.boton-borrar` | Las acciones de una tarjeta o fila (posponer, borrar, cancelar) tras «⋯», un `Plegable` que se abre sin JavaScript, en vez de varios enlaces sueltos. `BotonBorrar` es el único «Borrar» de lo que va a la papelera (un formulario con su `Boton` discreto, `data-borrar`); lo irreversible sigue con `BotonConfirmar`, cuyo «Borrar…» tiene el mismo aspecto (discreto y del color de peligro). |
-| `Medida`, `GrupoMedidas` (`medida.tsx`) | `.medidas`, `.medida`, `.franja`, `.forma-estado` | Toda lectura en vivo (la tarjeta de una caja, «Ahora» y «Diagnóstico» de la estación, el cultivo, la vista de pared): el valor grande con su unidad y el color de su magnitud (`data-medida`), su estado frente a la consigna en palabra y forma (● en consigna, ▼ por debajo, ▲ por encima, ○ sin datos), el **indicador de franja** (la banda de la consigna, la raya del objetivo, la marca del valor y los límites, una imagen con su texto alternativo) y el objetivo; con `minigrafica`, las últimas 24 h. Tamaños `compacta` (tarjeta de una caja), `normal` (estación) y `enorme` (pared). Sin consignas (o fuera de servicio), solo el valor y una `nota`. Va siempre dentro de un `GrupoMedidas` (un `<dl>`). La lógica, en `src/lib/medida.ts`. No se escribe una tesela a mano (`tests/medida-y-actuador.test.ts`). |
-| `EstadoActuador` (`estado-actuador.tsx`) | `.estado-actuador`, `.estado-actuador-punto`, `.icono-salida` | Toda salida de la caja: el icono de su función, su nombre, su estado en palabra y forma (● encendido, ○ apagado, ‖ pausado, ◆ en prueba; `estadoSalida`) y el motivo breve (`motivoBreve`), con la frase de qué hace y por qué al desplegarlo. `forma="fila"` en la lista de salidas; `forma="punto"` en línea (la pared), y con `rotulo="estado"` en una tabla que ya nombra la salida (placa, prueba de salidas). |
+| `Medida`, `GrupoMedidas` (`medida.tsx`) | `.medidas`, `.medida`, `.franja`, `.forma-estado` | Toda lectura en vivo (la tarjeta de una caja, «Ahora» y «Diagnóstico» de la estación, el cultivo, la vista de pared): el valor grande con su unidad y el color de su magnitud (`data-medida`), su estado frente a la consigna en palabra y forma (● en consigna, ▼ por debajo, ▲ por encima, ○ sin datos), el **indicador de franja** (la banda de la consigna, la raya del objetivo, la marca del valor y los límites, una imagen con su texto alternativo) y el objetivo; con `minigrafica`, las últimas 24 h. Tamaños `compacta` (tarjeta de una caja), `normal` (estación) y `enorme` (pared). Sin consignas (o fuera de servicio), solo el valor y una `nota`. Va siempre dentro de un `GrupoMedidas` (un `<dl>`). La lógica, en `src/lib/medida.ts`. Fuera de consigna, la tesela lleva un anillo de aviso, y sin datos uno discontinuo; la marca de la franja se desliza a su sitio nuevo. En «Ahora», por debajo de 30rem, una medida por fila. `MedidaPeriodo`, en la misma hoja: el tiempo en consigna de un periodo con su barra, la media y los extremos («Histórico»). No se escribe una tesela a mano (`tests/medida-y-actuador.test.ts`). |
+| `EstadoActuador` (`estado-actuador.tsx`) | `.estado-actuador`, `.estado-actuador-punto`, `.icono-salida` | Toda salida de la caja: el icono de su función, su nombre, su estado en palabra y forma (● encendido, ○ apagado, ‖ pausado, ◆ en prueba; `estadoSalida`) y el motivo breve (`motivoBreve`), con la frase de qué hace y por qué al desplegarlo. `forma="fila"` en la lista de salidas; `forma="punto"` en línea (la pared), y con `rotulo="estado"` en una tabla que ya nombra la salida (placa, prueba de salidas). Desde 56rem de contenido, cada fila en una sola línea (icono, nombre, motivo y estado). Las listas de salidas van ordenadas por función con `ordenarSalidas` (`src/lib/explicacion.ts`): atomizadores, ventilador, recirculación, calentador, luz, bomba y otras. |
 | `EsquemaCaja` (`esquema-caja.tsx`) | `.esquema-caja`, `.pieza-caja`, `.sensor-caja`, `.caja-deposito` | La caja dibujada: la estación de frente con cada salida montada en el sitio de su función (atomizadores sobre el depósito, extracción en la pared, luz en el techo, ventilador interior arriba, calentador en el suelo, bomba fuera con su tubo), sus sensores y el depósito, generada de su composición por `src/lib/esquema-caja.ts` (`esquemaDeEstado` del estado en vivo, `esquemaDePlaca` de la ficha). En vivo («Ahora»), cada pieza en su estado con color y forma (● ○ ‖ ◆), animada lo que se mueve, y su motivo al tocarla, pasar por encima o enfocarla; en estático («Placa y composición», `#salidas`), solo lo montado. Lo que dice está también en texto: el nombre accesible de cada pieza, el pie (salidas, sensores y depósito) y la lista de `EstadoActuador` de al lado. No enciende nada (`tests/esquema-caja.test.ts`). |
 | `Fecha` (`fecha.tsx`) | — | Una fecha en pantalla: un `<time datetime>` con el instante completo y el texto en uno de los estilos de `src/lib/fechas.ts` (`fecha` «7 dic 2026», `fechaHora` «7 dic 2026, 23:12», `corta` «7 dic»…); con `ahora`, relativa si es cercana («hace 3 h»). Si el texto abrevia, la fecha entera sale al pasar por encima. |
 
@@ -894,6 +897,11 @@ en un monitor grande, hasta el tope del ancho de datos (ver «Estilos», «Dos a
 página»): lo que se ensancha son las rejillas (los bloques del panel, las gráficas, las
 secciones de un grupo), no las líneas de texto, que no pasan del ancho de lectura. Sin
 sesión en una web con contraseña (`/entrar`) no hay barra.
+
+Cada estación lleva en la barra cuántas alertas pendientes tiene (`insigniaEstacion`), y estando
+en una subsección de una estación, el enlace de otra lleva a esa misma subsección
+(`hrefEstacionEn`, `src/lib/navegacion.ts`): comparar el histórico de dos cajas no obliga a
+volver a elegir la pestaña.
 
 La barra lleva la marca y el contador de alertas activas sin posponer (enlaza al centro de
 alertas, `/actividad/alertas`), el desplegable de la **vista** con
@@ -1194,7 +1202,10 @@ a día, y lleva lo demás —más complejidad o más profundidad— a sus subsec
   el catálogo): la usan todas las secciones. Lleva el `<h1>`, lo que va junto a él (estado de
   la conexión, insignias, el refresco), los botones (los que abren el panel derecho) y las
   **pestañas** de sus subsecciones, enlaces normales con la actual marcada
-  (`aria-current="page"`). Se queda **pegada arriba** al desplazarse (`position: sticky`), y
+  (`aria-current="page"`). Una pestaña puede llevar una **marca** (`marca`: tono y etiqueta,
+  ▲ aviso, ✕ peligro, ● info) cuando dentro hay algo pendiente: en una estación, «Ahora» con
+  avisos o algo grave y «Mantenimiento» con tareas vencidas o un firmware nuevo
+  (`pestanasConMarcas`, `src/lib/secciones-estacion.ts`). Se queda **pegada arriba** al desplazarse (`position: sticky`), y
   con las flechas **← y →** se pasa a la subsección anterior o siguiente
   (`teclas-pestanas.tsx`), salvo escribiendo en un campo, con un modal o el panel derecho
   abiertos, con una tecla modificadora o si el foco está en algo que usa las flechas (un
@@ -1234,11 +1245,13 @@ a día, y lleva lo demás —más complejidad o más profundidad— a sus subsec
 Las secciones de una estación y de un cultivo salen de sus listas (`SECCIONES_ESTACION` y
 `SECCIONES_CULTIVO`, con `PAGINAS_ESTACION`/`PAGINAS_CULTIVO` y `pestanasEstacion`/
 `pestanasCultivo`); las de Cultivos, Sistema y Referencia, de `src/lib/secciones-web.ts`.
-Las dos páginas de ajustes largas, Sistema › Ajustes y la Configuración de una estación, llevan
+Las páginas largas, Sistema › Ajustes, la Configuración y el Registro de una estación, llevan
 índice lateral (`ConIndice`, `componentes/indice-lateral.tsx`): fijo a la izquierda en
 escritorio, con un enlace al ancla de cada grupo y el que se está viendo marcado; en el móvil
-no se pinta y cada grupo es una `SeccionPlegable` con `soloEstrecho`, un acordeón con el
-primero abierto. En escritorio ningún grupo pasa de dos pantallas.
+no se pinta y, en las de ajustes, cada grupo es una `SeccionPlegable` con `soloEstrecho`, un
+acordeón con el primero abierto (el Registro no: sus secciones son cortas). «Placa y
+composición» no lo lleva: su tabla de salidas no cabe con él al lado; tiene sus atajos «Más
+abajo:». En escritorio ningún grupo pasa de dos pantallas.
 `tests/secciones.test.ts` pinta cada subsección de una estación y de un cultivo con los
 cargadores caros vigilados (`ajustesDelPanel`, `placaDeLaEstacion`, `listarPerfiles`, `climaCultivoEnCache`…):
 la del día a día no llama a ninguno, y cada uno solo se llama en su subsección.
@@ -3925,11 +3938,11 @@ dice, de cada página, cuántos controles pequeños tiene y dónde están.
 
 `npm run test:visual` (configuración en `vitest.visual.config.ts`, todo en `tests/visual/`)
 captura la web con Chromium de `playwright-core` y compara cada captura con su referencia,
-guardada en el repositorio en `tests/visual/referencias/<plataforma>/`. Son 236: cada sección
+guardada en el repositorio en `tests/visual/referencias/<plataforma>/`. Son 244: cada sección
 del catálogo (`/referencia/componentes/<id>`, solo el contenido, sin la barra) en claro y en
-oscuro a 1440 y a 390 px, y once pantallas en claro a 390, 1440, 1920 y 2560 px (la portada
+oscuro a 1440 y a 390 px, y doce pantallas en claro a 390, 1440, 1920 y 2560 px (la portada
 de promoción, inicio,
-una estación en Ahora, Configuración y Placa y composición, un cultivo en Resumen y en Fotos, Cultivos, Gráficas,
+una estación en Ahora, Histórico, Configuración y Placa y composición, un cultivo en Resumen y en Fotos, Cultivos, Gráficas,
 Tareas y Sistema): las dos anchas son las de los anchos de página, el lateral del panel y los
 formularios en dos columnas. Tarda unos cuatro minutos, más la compilación si hace falta; no entra en
 `npm test` ni en `npm run test:e2e`, y es un paso aparte: no hay CI en el repositorio que lo

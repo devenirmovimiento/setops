@@ -59,6 +59,15 @@ Las tareas viven en Incubar (objetivo «Setops»), encadenadas con dependencias 
 - Galería y evolución en fotos; tablero de cultivos por fase; comparar cajas en vivo.
 - Lista de la compra marcable; anotación en un toque con foto; web instalable como aplicación.
 
+### 5. Repaso de diciembre (web 0.10.0, 2026-12-10)
+- Hecho: estado general de cada caja (✓ ▲ ✕ ‖ ○) en su cabecera, el inicio y la portada; marcas
+  en las pestañas y alertas por caja en la barra; anillo en la medida fuera de consigna; tono en
+  «Qué hacer con la caja»; medidas en una columna en el móvil; salidas ordenadas por función y
+  en una línea; tiempo en consigna y ratos fuera de consigna en «Histórico»; la barra conserva
+  la subsección; índice lateral en «Registro».
+- Queda: selector de caja en la cabecera del móvil; índice en «Placa y composición» cuando su
+  tabla de salidas quepa con él (hoy se corta a 1440 px).
+
 ## Reglas para todas las tareas
 
 - Cada cambio de aspecto pasa por las capturas de regresión (fase 1) y actualiza sus líneas

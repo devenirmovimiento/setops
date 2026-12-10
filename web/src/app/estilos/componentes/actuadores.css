@@ -7,7 +7,8 @@
   font-size: var(--letra-pequena);
 }
 
-/* Dos líneas en cualquier ancho: icono, nombre y estado arriba; el motivo debajo del nombre. */
+/* Dos líneas en estrecho: icono, nombre y estado arriba; el motivo debajo del nombre. Con
+   sitio, todo en una línea (abajo). */
 .estado-actuador {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
@@ -47,6 +48,31 @@
   margin-top: var(--espacio-1);
   color: var(--texto-secundario);
   font-size: var(--letra-pequena);
+}
+
+/* Con sitio, una línea por salida: icono, nombre, motivo y estado (ocho salidas ya no gastan
+   media pantalla). El detalle desplegado sigue bajo el motivo. */
+@container contenido (width > 56rem) {
+  .estado-actuador {
+    grid-template-columns: auto minmax(9rem, max-content) minmax(0, 1fr) auto;
+  }
+
+  /* El nombre (o su menú), detrás del icono: con el motivo y el estado colocados, el
+     reparto automático lo bajaba a la segunda fila. */
+  .estado-actuador > .icono-salida + * {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .estado-actuador .motivo {
+    grid-column: 3;
+    grid-row: 1;
+  }
+
+  .estado-actuador .estado {
+    grid-column: 4;
+    grid-row: 1;
+  }
 }
 
 .estado-actuador.tono-activo {
@@ -374,7 +400,25 @@
 }
 
 .acciones-caja .accion-caja-titulo {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espacio-1);
   font-weight: var(--peso-medio);
+}
+
+/* Lo que pide atención, con el fondo y el borde de su tono (y su icono delante del título). */
+.acciones-caja > li[data-tono="aviso"] {
+  background: var(--aviso-fondo);
+  color: var(--aviso);
+  outline: var(--grosor-fino) solid var(--aviso-borde);
+  outline-offset: calc(var(--grosor-fino) * -1);
+}
+
+.acciones-caja > li[data-tono="peligro"] {
+  background: var(--peligro-fondo);
+  color: var(--peligro);
+  outline: var(--grosor-fino) solid var(--peligro-borde);
+  outline-offset: calc(var(--grosor-fino) * -1);
 }
 
 .acciones-caja .accion-caja-estado {

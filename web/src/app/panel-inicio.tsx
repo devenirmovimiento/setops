@@ -6,10 +6,10 @@ import type { ReactNode } from "react";
 import Link from "@/app/componentes/enlace";
 import { alertasPendientes } from "@/lib/alertas";
 import { loUltimo, LO_ULTIMO_LIMITE } from "@/lib/lo-ultimo-visto";
-import { depositoSinAgua, fueraDeServicio, type Consignas, type EstadoEstacion } from "@/lib/api-estacion/tipos";
+import { fueraDeServicio, type Consignas, type EstadoEstacion } from "@/lib/api-estacion/tipos";
 import { modoDemo, rutaInicio } from "@/lib/demo";
 import { cultivosEnCurso, diasTranscurridos, type CultivoConTotales } from "@/lib/cultivos";
-import { contextoDe } from "@/lib/explicacion";
+import { contextoDe, ordenarSalidas } from "@/lib/explicacion";
 import { listarEstaciones } from "@/lib/estaciones";
 import type { Magnitud } from "@/lib/portada";
 import { progresoFase, proximosPasos, resumenPanel } from "@/lib/panel-cultivos";
@@ -33,6 +33,8 @@ import {
 import { normalizar } from "@/lib/tabla";
 import { enlaceNuevoCultivo } from "@/lib/secciones-cultivo";
 import { rutaPlaca, rutaSeccion } from "@/lib/secciones-estacion";
+import { cajaQueToca, estadoGeneral, type EstadoGeneralCaja } from "@/lib/estado-general";
+import { EstadoGeneral } from "./componentes/estado-general";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { AnotarUnToque } from "./componentes/anotar-un-toque";
 import { ArrastrarCultivos } from "./componentes/arrastrar-cultivos";
@@ -103,7 +105,7 @@ function MedidasCaja({ estado, consignas }: { estado: EstadoEstacion; consignas:
 /** Las salidas instaladas, cada una en su punto: icono, forma del estado y nombre. */
 function SalidasCaja({ estado, consignas }: { estado: EstadoEstacion; consignas: Consignas | null }) {
   const contexto = contextoDe(estado, consignas);
-  const instaladas = Object.entries(estado.actuadores).filter(([, a]) => a.instalado);
+  const instaladas = ordenarSalidas(estado.actuadores).filter(([, a]) => a.instalado);
   if (instaladas.length === 0) return null;
   return (
     <div className="tesela-salidas" data-salidas={instaladas.filter(([, a]) => a.encendido).length}>
@@ -127,6 +129,8 @@ interface DatosCaja {
   consignas: Consignas | null;
   alertas: number;
   alertaGrave: boolean;
+  /** El estado general de la caja (src/lib/estado-general.ts), con su cola de «Qué toca ahora». */
+  general: EstadoGeneralCaja;
   deposito: CuentaDeposito;
 }
 
@@ -364,11 +368,15 @@ function TeselaCaja({
       titulo={<Link href={`/estaciones/${estacion.id}`}>{estacion.nombre}</Link>}
       junto={
         <span className="tesela-estado fila fila-continua hueco-2">
-          {caja.alertas > 0 ? (
+          {/* Con algo pendiente, el estado enlaza a su sitio en «Qué toca ahora». Fuera de
+              servicio ya lo dice su insignia. */}
+          {caja.alertas > 0 && (caja.general.nivel === "aviso" || caja.general.nivel === "grave") ? (
             <a href="#que-toca" className="tesela-alertas" data-alertas-caja={caja.alertas}>
-              <Chip tono={caja.alertaGrave ? "peligro" : "aviso"}>{caja.alertas === 1 ? "1 alerta" : `${caja.alertas} alertas`}</Chip>
+              <EstadoGeneral general={caja.general} conMotivos={false} />
             </a>
-          ) : null}
+          ) : fuera && caja.general.nivel === "parada" ? null : (
+            <EstadoGeneral general={caja.general} conMotivos={false} />
+          )}
           {fuera ? <InsigniaFueraDeServicio /> : null}
           <InsigniaManual estado={estado} />
           <EstadoConexion conexion={conexion} />
@@ -571,25 +579,9 @@ export async function PanelInicio({
   // «Qué toca ahora»: las tareas vencidas y de hoy y lo que pasa en las cajas, en una cola.
   const hoy = inicioDelDia(ahora_s, zona);
   const cola = colaQueToca({
-    cajas: cajas.map((c) => {
-      const estado = c.vivo.estado;
-      const conectada = c.conexion === "conectada";
-      return {
-        id: c.estacion.id,
-        nombre: c.estacion.nombre,
-        conexion: c.conexion,
-        alertas: c.deLaCaja,
-        avisos: c.avisos,
-        sinAgua: conectada && depositoSinAgua(estado),
-        fueraDeServicio: conectada && estado ? fueraDeServicio(estado) : false,
-        pausa_s: conectada && estado?.pausa?.activa ? estado.pausa.restante_s : null,
-        rutas: {
-          caja: `/estaciones/${c.estacion.id}`,
-          placa: rutaPlaca(c.estacion.id),
-          mantenimiento: `${rutaSeccion(c.estacion.id, "mantenimiento")}#mantenimiento`,
-        },
-      };
-    }),
+    cajas: cajas.map((c) =>
+      cajaQueToca({ id: c.estacion.id, nombre: c.estacion.nombre, conexion: c.conexion, estado: c.vivo.estado, alertas: c.deLaCaja, avisos: c.avisos }),
+    ),
     tareas: tareasQueTocan(ahora_s, zona),
     inicioHoy_s: hoy,
   });
@@ -850,6 +842,7 @@ export async function PanelInicio({
                         consignas: c.vivo.consignas,
                         alertas: suyas.filter((e) => e.gravedad !== "info").length,
                         alertaGrave: suyas.some((e) => e.gravedad === "grave"),
+                        general: estadoGeneral({ conexion: c.conexion, estado: c.vivo.estado, cola: suyas }),
                         deposito: datosDeposito(c.estacion.id, ahora_s),
                       }}
                       ahora_s={ahora_s}

@@ -289,6 +289,13 @@ describe("panel contra el simulador", () => {
     for (const p of PAGINAS_ESTACION) expect(secciones(await panel({}, p.id)), p.id).toEqual(DE_CADA_PAGINA[p.id]);
   });
 
+  it("la cabecera dice el estado general de la caja en las siete subsecciones", async () => {
+    for (const p of PAGINAS_ESTACION) {
+      const html = await panel({}, p.id);
+      expect(html, p.id).toMatch(/data-estado-general="(bien|aviso|grave|parada|sin-datos)"/);
+    }
+  });
+
   it("las pestañas de la cabecera son las 7, de Ahora a Registro, con la actual marcada y sus vecinas para ← y →", async () => {
     const pestanas = (html: string) => {
       const nav = /<header[^>]*data-cabecera-seccion[\s\S]*?<nav[^>]*aria-label="Subsecciones de la estación" data-pestanas="true">([\s\S]*?)<\/nav>/.exec(html)?.[1] ?? "";

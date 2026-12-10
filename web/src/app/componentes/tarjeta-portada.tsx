@@ -23,6 +23,9 @@ import { resumenCosecha } from "./lista-cultivos";
 import { InsigniaFueraDeServicio } from "./seccion-servicio";
 import { InsigniaManual } from "./insignia-manual";
 import { TarjetaEstado } from "./tarjeta-estado";
+import { EstadoGeneral } from "./estado-general";
+import { cajaQueToca, estadoGeneral } from "@/lib/estado-general";
+import { colaQueToca } from "@/lib/que-toca";
 import { Tarjeta } from "./tarjeta";
 
 export function TarjetaPortada(props: {
@@ -48,6 +51,16 @@ export function TarjetaPortada(props: {
   const ahora_s = Math.floor(ahora / 1000);
   // Lo último que dijo: fuera de servicio no cambia sola, así que vale aunque ya no responda.
   const fuera = fueraDeServicio(vivo.estado);
+  // El estado general, con la misma cola que el inicio (src/lib/estado-general.ts).
+  const general = estadoGeneral({
+    conexion,
+    estado: vivo.estado,
+    cola: colaQueToca({
+      cajas: [cajaQueToca({ id: estacion.id, nombre: estacion.nombre, conexion, estado: vivo.estado, alertas, avisos })],
+      tareas: [],
+      inicioHoy_s: 0,
+    }),
+  });
   return (
     <Tarjeta
       como="li"
@@ -55,6 +68,7 @@ export function TarjetaPortada(props: {
       titulo={<Link href={`/estaciones/${estacion.id}`}>{estacion.nombre}</Link>}
       junto={
         <>
+          {fuera && general.nivel === "parada" ? null : <EstadoGeneral general={general} />}
           {fuera ? <InsigniaFueraDeServicio /> : null}
           <InsigniaManual estado={vivo.estado} />
           <EstadoConexion conexion={conexion} />

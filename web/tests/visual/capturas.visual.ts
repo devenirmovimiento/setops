@@ -248,6 +248,7 @@ const PANTALLAS: { nombre: string; ruta: (ids: { estacion: number; cultivo: numb
   { nombre: "inicio", ruta: () => "/inicio" },
   { nombre: "estaciones", ruta: () => "/estaciones" },
   { nombre: "estacion-ahora", ruta: ({ estacion }) => `/estaciones/${estacion}` },
+  { nombre: "estacion-historico", ruta: ({ estacion }) => `/estaciones/${estacion}/historico` },
   { nombre: "estacion-configuracion", ruta: ({ estacion }) => `/estaciones/${estacion}/configuracion` },
   { nombre: "estacion-composicion", ruta: ({ estacion }) => `/estaciones/${estacion}/composicion` },
   { nombre: "cultivo-resumen", ruta: ({ cultivo }) => `/cultivos/${cultivo}` },

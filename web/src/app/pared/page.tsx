@@ -10,7 +10,7 @@ import {
   urgenciasPared,
   type UrgenciaPared,
 } from "@/lib/pared";
-import { contextoDe } from "@/lib/explicacion";
+import { contextoDe, ordenarSalidas } from "@/lib/explicacion";
 import type { Magnitud } from "@/lib/portada";
 import { listarProgramaciones } from "@/lib/programaciones";
 import { lineaDeTiempo, recetaPorNombre } from "@/lib/recetas";
@@ -87,7 +87,7 @@ function Medidas({ estado, consignas }: { estado: EstadoEstacion; consignas: Con
 /** Las salidas instaladas, cada una en su punto compacto: icono, forma del estado y nombre. */
 function Salidas({ estado, consignas }: { estado: EstadoEstacion; consignas: Consignas | null }) {
   const contexto = contextoDe(estado, consignas);
-  const instaladas = Object.entries(estado.actuadores).filter(([, a]) => a.instalado);
+  const instaladas = ordenarSalidas(estado.actuadores).filter(([, a]) => a.instalado);
   const encendidas = instaladas.filter(([, a]) => a.encendido).length;
   return (
     <div data-salidas={encendidas}>

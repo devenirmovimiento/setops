@@ -10,15 +10,18 @@ import { clases, type AtributosData, type TonoChip } from "./tono";
 export function Chip({
   tono,
   className,
+  title,
   children,
   ...data
 }: {
   tono: TonoChip;
   className?: string;
+  /** El porqué en una línea, al pasar por encima. */
+  title?: string;
   children?: ReactNode;
 } & AtributosData) {
   return (
-    <span className={clases("chip", `chip-${tono}`, className)} data-tono={tono} {...data}>
+    <span className={clases("chip", `chip-${tono}`, className)} data-tono={tono} title={title} {...data}>
       {children}
     </span>
   );

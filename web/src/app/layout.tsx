@@ -26,7 +26,8 @@ import { ahoraSegundos, listarCultivos } from "@/lib/cultivos";
 import { listarEstaciones } from "@/lib/estaciones";
 import { duracionDeposito } from "@/lib/mantenimiento";
 import { leerVisto, novedadesActividad } from "@/lib/centro-actividad";
-import { COOKIE_ACTIVIDAD, COOKIE_BARRA, COOKIE_ORDEN_NAV, entradasNav, insigniaActividad, insigniaTareas, leerBarra, leerOrdenNav, ordenarNav } from "@/lib/navegacion";
+import { COOKIE_ACTIVIDAD, COOKIE_BARRA, COOKIE_ORDEN_NAV, entradasNav, insigniaActividad, insigniaEstacion, insigniaTareas, leerBarra, leerOrdenNav, ordenarNav } from "@/lib/navegacion";
+import { alertasPendientes } from "@/lib/alertas";
 import { CABECERA_RUTA, rutaSinBarra } from "@/lib/pared";
 import { modoDemo, rutaInicio } from "@/lib/demo";
 import { resumenTareas } from "@/lib/tareas";
@@ -105,6 +106,15 @@ export default async function Layout({ children }: { children: React.ReactNode }
   const insignia = dentro ? insigniaTareas(resumenTareas(ahoraSegundos(), zonaHoraria())) : undefined;
   const tareas = entradas.find((e) => e.id === "tareas");
   if (tareas && insignia) tareas.insignia = insignia;
+  // Junto a cada estación, cuántas alertas pendientes tiene: el contador de arriba dice cuántas
+  // hay, esto dice de qué caja.
+  if (dentro) {
+    const pendientes = alertasPendientes();
+    for (const e of estaciones) {
+      const entrada = entradas.find((x) => x.id === `estacion-${e.id}`);
+      if (entrada) entrada.insignia = insigniaEstacion(pendientes.filter((a) => a.estacion_id === e.id));
+    }
+  }
   // Junto a «Actividad», lo importante nuevo desde la última visita (cookie del dispositivo).
   // No es el contador de alertas activas de la cabecera: cuenta otra cosa.
   const actividad = entradas.find((e) => e.id === "actividad");
