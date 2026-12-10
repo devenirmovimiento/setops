@@ -1,8 +1,11 @@
 import { existsSync, readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { Grafica } from "@/app/componentes/grafica";
+import { GraficaComparar } from "@/app/componentes/comparar-cultivos";
+import { BarrasOleadas } from "@/app/componentes/rendimiento-cultivo";
+import { CosechasApiladas, CurvasCosecha, NubeClima } from "@/app/componentes/tablero-rendimiento";
 import {
   MARGENES,
   caminoLinea,
@@ -15,8 +18,26 @@ import {
   lecturaMasCercana,
   puntoMasCercano,
   textoLectura,
+  type EjeLectura,
+  type PuntoLectura,
 } from "@/lib/grafica";
 import { soloAncha } from "./variante-ancha";
+
+// La capa de lectura es de cliente: en el servidor se pinta su contenedor, pero lo que lee
+// (los puntos, la geometría y el nombre del deslizador) viaja en sus props. Se anotan aquí
+// para comprobar la lectura de cada variante de una gráfica.
+const capas = vi.hoisted(() => [] as unknown[]);
+vi.mock("@/app/componentes/lectura-grafica", async (original) => {
+  const m = await original<typeof import("@/app/componentes/lectura-grafica")>();
+  const { createElement: crear } = await import("react");
+  return {
+    ...m,
+    LecturaGrafica: (props: Parameters<typeof m.LecturaGrafica>[0]) => {
+      capas.push(props);
+      return crear(m.LecturaGrafica, props);
+    },
+  };
+});
 
 describe("puntoMasCercano", () => {
   const serie = [
@@ -92,6 +113,118 @@ describe("Capa de lectura de la gráfica", () => {
     // Sin interacción no hay capa, y nada de la capa es una región viva.
     expect(salida).not.toContain("capa-lectura");
     expect(salida).not.toContain("aria-live");
+  });
+});
+
+describe("lectura de las dos variantes (ancha y del móvil)", () => {
+  type Capa = { geometria: { ancho: number; alto: number; x0: number; x1: number; y0: number; y1: number }; puntos: PuntoLectura[]; nombre: string; eje?: EjeLectura; distanciaMax?: number };
+  /** Las capas de lectura que pinta un componente: la de la variante ancha y la del móvil. */
+  const variantes = (el: ReturnType<typeof createElement>) => {
+    capas.length = 0;
+    const salida = renderToStaticMarkup(el);
+    expect(salida).toContain('data-variante="estrecha"');
+    expect(capas).toHaveLength(2);
+    return capas.slice() as unknown as [Capa, Capa];
+  };
+  const DIA = 86_400;
+  const casos: [string, ReturnType<typeof createElement>][] = [
+    [
+      "cosecha acumulada",
+      createElement(CurvasCosecha, {
+        curvas: [
+          { id: 1, nombre: "A", especie: "Gírgola", en_curso: false, dias: 40, puntos: [{ dia: 0, g: 0 }, { dia: 18, g: 300 }, { dia: 30, g: 450 }] },
+          { id: 2, nombre: "B", especie: "Shiitake", en_curso: true, dias: 25, puntos: [{ dia: 0, g: 0 }, { dia: 20, g: 120 }] },
+        ],
+      }),
+    ],
+    [
+      "cosechas por semana",
+      createElement(CosechasApiladas, {
+        datos: {
+          periodo: "semana",
+          automatico: true,
+          forzado: false,
+          especies: ["Gírgola", "Shiitake"],
+          cubos: Array.from({ length: 14 }, (_, i) => ({
+            clave: `c${i}`,
+            desde_s: i * 7 * DIA,
+            etiqueta: `${i + 1} dic`,
+            por_especie: [i * 10, i % 3 === 0 ? 50 : 0],
+            total: i * 10 + (i % 3 === 0 ? 50 : 0),
+          })),
+        },
+      }),
+    ],
+    [
+      "nube de clima",
+      createElement(NubeClima, {
+        variable: "humedad",
+        puntos: [10, 55, 90].map((c, i) => ({
+          id: i + 1,
+          nombre: `C${i}`,
+          especie: "Gírgola",
+          eficiencia_pct: 20 + i * 15,
+          desde_s: 0,
+          hasta_s: DIA,
+          origen: "fase",
+          en_consigna: { humedad: c, temperatura: null, co2: null },
+          recortado: false,
+        })) as unknown as Parameters<typeof NubeClima>[0]["puntos"],
+      }),
+    ],
+    [
+      "comparar cultivos",
+      createElement(GraficaComparar, {
+        variable: "humedad",
+        titulo: "Humedad",
+        unidad: "%",
+        decimales: 1,
+        minimoRango: 5,
+        cultivos: [0, 1].map((k) => ({
+          cultivo: { id: k + 1, nombre: `Cultivo ${k}` },
+          duracion_dias: 30,
+          medias: Array.from({ length: 30 }, (_, d) => ({ dia: d, humedad: 85 + k + (d % 5), temperatura: null, co2: null })),
+        })) as unknown as Parameters<typeof GraficaComparar>[0]["cultivos"],
+      }),
+    ],
+    [
+      "barras por oleada",
+      createElement(BarrasOleadas, {
+        id: "o",
+        oleadas: [
+          { oleada: 1, cosechas: 2, gramos: 400, eficiencia_pct: null, primera: 0, ultima: DIA, dias_desde_anterior: null },
+          { oleada: 2, cosechas: 1, gramos: 150, eficiencia_pct: null, primera: 9 * DIA, ultima: 9 * DIA, dias_desde_anterior: 9 },
+        ],
+      }),
+    ],
+  ];
+
+  it.each(casos)("%s: el móvil lee los mismos puntos, cada uno en su dibujo, con el puntero y con el teclado", (_, el) => {
+    const [ancha, estrecha] = variantes(el);
+    // La del móvil: 360 de ancho y al menos 270 de alto.
+    expect(estrecha.geometria.ancho).toBe(360);
+    expect(estrecha.geometria.alto).toBeGreaterThanOrEqual(270);
+    expect(estrecha.geometria.y1 - estrecha.geometria.y0).toBeGreaterThan(ancha.geometria.y1 - ancha.geometria.y0);
+    // El teclado recorre la misma secuencia con el mismo nombre: los mismos títulos y valores.
+    expect(estrecha.nombre).toBe(ancha.nombre);
+    expect(estrecha.eje).toBe(ancha.eje);
+    expect(estrecha.puntos.length).toBeGreaterThan(0);
+    expect(estrecha.puntos.map(textoLectura)).toEqual(ancha.puntos.map(textoLectura));
+    for (const { geometria: g, puntos, eje, distanciaMax } of [ancha, estrecha]) {
+      for (const p of puntos) {
+        // Cada punto cae dentro del área de su propio dibujo…
+        expect(p.x).toBeGreaterThanOrEqual(g.x0);
+        expect(p.x).toBeLessThanOrEqual(g.x1);
+        for (const yy of [p.y, ...p.valores.map((v) => v.y)]) {
+          if (yy === undefined) continue;
+          expect(yy).toBeGreaterThanOrEqual(g.y0 - 0.1);
+          expect(yy).toBeLessThanOrEqual(g.y1 + 0.1);
+        }
+        // …y el puntero encima de él lo lee.
+        const elegido = lecturaMasCercana(puntos, p.x, p.y ?? g.y0, eje, distanciaMax);
+        expect(elegido === null ? null : textoLectura(puntos[elegido])).toBe(textoLectura(p));
+      }
+    }
   });
 });
 

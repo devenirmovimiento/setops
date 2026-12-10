@@ -9,6 +9,12 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+- (web) **Gráficas del rendimiento y de comparar cultivos más altas en el móvil.** Las curvas de
+  cosecha acumulada, las cosechas apiladas por semana o mes, las nubes de clima y rendimiento, las
+  barras por oleada de un cultivo y las gráficas de comparar cultivos llevan, como las del
+  histórico, un segundo dibujo de 360 × 270 para pantallas estrechas, con menos marcas en el eje
+  de días: a 390 px el área de dibujo pasa de una tira de 100 a 150 px a unos 200. En pantallas
+  anchas no cambia nada.
 - (web) **Índice lateral en «Placa y composición» en pantallas amplias.** Desde 80 rem de
   contenido (1920 px y más) la página lleva a la izquierda el índice «Secciones de la placa», que
   marca la sección a la vista, y se ocultan los atajos «Más abajo:». Por debajo (1440 px, móvil)

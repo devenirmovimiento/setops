@@ -21,6 +21,7 @@ import {
 } from "@/lib/cultivos";
 import { abrirBaseDeDatos } from "@/lib/db";
 import { MIGRACIONES, aplicarMigraciones } from "@/lib/db/migraciones";
+import { soloAncha } from "./variante-ancha";
 
 const compartida = vi.hoisted(() => ({ db: null as DatabaseSync | null }));
 vi.mock("@/lib/db", async (original) => ({
@@ -190,9 +191,14 @@ describe("rendimiento de un cultivo", () => {
     const html = renderToStaticMarkup(createElement(BarrasOleadas, { oleadas: r.oleadas, id: "b" }));
     expect(html).toContain('<figcaption id="b">Gramos por oleada. <span data-resumen-lista="">Oleada 1: 400 g; oleada 2: 1,5 kg.</span></figcaption>');
     expect(html).toContain('role="img" aria-labelledby="b"');
-    expect(html.match(/<rect /g)).toHaveLength(2);
+    expect(soloAncha(html).match(/<rect /g)).toHaveLength(2);
     // La más alta llena el alto útil (140 - 18 - 22 = 100).
-    expect(html).toMatch(/<rect x="[\d.]+" y="18.0" width="[\d.]+" height="100.0"/);
+    expect(soloAncha(html)).toMatch(/<rect x="[\d.]+" y="18.0" width="[\d.]+" height="100.0"/);
+    // En el móvil, otro dibujo más alto con las mismas barras: la más alta, 270 - 18 - 22 = 230.
+    const estrecha = html.slice(html.indexOf('data-variante="estrecha"'));
+    expect(estrecha).toMatch(/^data-variante="estrecha"><div[^>]*><svg viewBox="0 0 360 270"/);
+    expect(estrecha.match(/<rect /g)).toHaveLength(2);
+    expect(estrecha).toMatch(/<rect x="[\d.]+" y="18.0" width="[\d.]+" height="230.0"/);
   });
 });
 

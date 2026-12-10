@@ -75,7 +75,10 @@ Las tareas viven en Incubar (objetivo «Setops»), encadenadas con dependencias 
   descarga PNG/SVG en una línea discreta.
 - Hecho en web 0.12.0 (2026-12-10): gráficas más altas en el móvil, con un segundo dibujo de
   360 × 270 para pantallas estrechas en líneas, comparar cajas, distribución y actividad.
-- Queda: las gráficas del rendimiento de cultivos y la salud de la placa siguen con un solo dibujo.
+- Hecho en web 0.16.0: el segundo dibujo también en el rendimiento (curvas, cosechas apiladas,
+  nubes de clima y barras por oleada) y en comparar cultivos; la salud de la placa ya lo tenía
+  (usa `Grafica`).
+- Queda: nada de esta lista.
 
 ### 7. Uso diario, remate visual y funciones (trazado el 2026-12-10 sobre la web 0.12.0)
 - Uso diario: el chip de estado general se abre con sus motivos y enlaces; selector de caja en la

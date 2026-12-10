@@ -26,6 +26,7 @@ import {
   type FichaRendimiento,
   type FiltrosRendimiento,
 } from "@/lib/tablero-rendimiento";
+import { soloAncha } from "./variante-ancha";
 
 const ZONA = "Europe/Madrid";
 const HORA = 3600;
@@ -393,7 +394,7 @@ describe("página /rendimiento", () => {
     expect(html).toContain("data-tabla-cultivos");
     for (const n of ["A", "B", "C", "D", "E", "F"]) expect(html).toContain(`data-cultivo="${n}"`);
     // Curvas con su alternativa en tabla.
-    expect([...html.matchAll(/data-curva="([^"]+)"/g)].map((m) => m[1])).toEqual(["E", "D", "B", "C", "A"]);
+    expect([...soloAncha(html).matchAll(/data-curva="([^"]+)"/g)].map((m) => m[1])).toEqual(["E", "D", "B", "C", "A"]);
     expect(html).toContain("Ver los datos en una tabla (gramos acumulados)");
     expect(html).toContain('data-periodo="semana"');
     expect([...html.matchAll(/data-nube-clima="true" data-variable="([^"]+)"/g)].map((m) => m[1])).toEqual([

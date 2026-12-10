@@ -21,6 +21,7 @@ import {
 import { anotar, cerrarCultivo, crearCultivo, listarCultivos } from "@/lib/cultivos";
 import { db } from "@/lib/db";
 import { agregarHoras } from "@/lib/historico";
+import { soloAncha } from "./variante-ancha";
 
 // La cabecera de la sección lleva las flechas entre pestañas, que usan el router.
 vi.mock("next/navigation", async (original) => ({
@@ -178,7 +179,7 @@ describe("comparar en «Todos» (/cultivos/todos?ids=…)", () => {
     const graficas = [...seccion.matchAll(/<figure[^>]*data-grafica-comparar[^>]*data-variable="([^"]+)">([\s\S]*?)<\/figure>/g)];
     expect(graficas.map((g) => g[1])).toEqual(["humedad", "temperatura", "co2"]);
     for (const [, , cuerpo] of graficas) {
-      const series = [...cuerpo.matchAll(/<g data-serie="([^"]+)">/g)].map((m) => m[1]);
+      const series = [...soloAncha(cuerpo).matchAll(/<g data-serie="([^"]+)">/g)].map((m) => m[1]);
       expect(series).toEqual(["Gírgola A", "Shiitake B"]);
       // Trazos distintos y leyenda en texto.
       expect(cuerpo).toContain('data-trazo="0"');
