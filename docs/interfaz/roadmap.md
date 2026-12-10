@@ -66,7 +66,7 @@ Las tareas viven en Incubar (objetivo «Setops»), encadenadas con dependencias 
   en una línea; tiempo en consigna y ratos fuera de consigna en «Histórico»; la barra conserva
   la subsección; índice lateral en «Registro».
 - Queda: selector de caja en la cabecera del móvil; índice en «Placa y composición» cuando su
-  tabla de salidas quepa con él (hoy se corta a 1440 px).
+  tabla de salidas quepa con él (hoy se corta a 1440 px). Ambos, en la sección 7.
 
 ### 6. Gráficas (web 0.11.0, 2026-12-10)
 - Hecho: rótulos a 12 px en pantalla a cualquier ancho (antes, 5 px en el móvil); ajustes
@@ -77,6 +77,19 @@ Las tareas viven en Incubar (objetivo «Setops»), encadenadas con dependencias 
   360 × 270 para pantallas estrechas en líneas, comparar cajas, distribución y actividad.
 - Queda: el rango libre aún pide marcar «Entre dos fechas» además de poner las fechas; las
   gráficas del rendimiento de cultivos y la salud de la placa siguen con un solo dibujo.
+
+### 7. Uso diario, remate visual y funciones (trazado el 2026-12-10 sobre la web 0.12.0)
+- Uso diario: el chip de estado general se abre con sus motivos y enlaces; selector de caja en la
+  cabecera del móvil; editar tareas y anotaciones del diario; rango libre de `/graficas` sin marcar
+  «Entre dos fechas»; «Estaciones» sin repetir cada caja; tendencia de cada medida; alertas en el
+  título de la pestaña; índice en «Placa y composición» en pantallas amplias.
+- Visual: segundo dibujo estrecho en rendimiento y comparar cultivos; alertas e incidencias como
+  marcas en el «Histórico»; tiempo en consigna frente al periodo anterior; salidas en el mismo
+  orden en la tabla de actividad.
+- Funciones: gráficas guardadas; exportar e importar recetas; una serie por salida añadida en el
+  explorador; reordenar la barra con el dedo.
+- Son 17 tareas en Incubar (objetivo «Setops»), con sus dependencias; cada una marca aquí lo suyo
+  como hecho al cerrar. Lo que queda en las secciones 5 y 6 está entre ellas.
 
 ## Reglas para todas las tareas
 
