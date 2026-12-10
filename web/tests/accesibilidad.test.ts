@@ -17,6 +17,7 @@ import { anunciablesDeAlertas, anunciablesDeAvisos, nuevosDesde } from "@/lib/an
 import { resumenSerie, valoresPorHora } from "@/lib/grafica";
 import type { PuntoHistorico } from "@/lib/historico";
 import { serieVpd } from "@/lib/psicrometria";
+import { soloAncha } from "./variante-ancha";
 
 describe("resumenSerie", () => {
   it("da mínimo, máximo, media y último valor sin contar los nulos", () => {
@@ -163,7 +164,7 @@ describe("Grafica accesible", () => {
     expect(salida).toMatch(/<th scope="row">1 ene, 01:00<\/th><td>0,31<\/td>/);
     expect(salida).not.toContain("data-consigna=");
     // Las marcas del eje con decimales finos no se redondean a uno.
-    expect(salida).not.toMatch(/>0,3<\/text>[\s\S]*>0,3<\/text>/);
+    expect(soloAncha(salida)).not.toMatch(/>0,3<\/text>[\s\S]*>0,3<\/text>/);
   });
 });
 

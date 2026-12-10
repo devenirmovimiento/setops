@@ -16,6 +16,7 @@ import {
   puntoMasCercano,
   textoLectura,
 } from "@/lib/grafica";
+import { soloAncha } from "./variante-ancha";
 
 describe("puntoMasCercano", () => {
   const serie = [
@@ -83,7 +84,10 @@ describe("Capa de lectura de la gráfica", () => {
 
   it("en el servidor solo añade un contenedor alrededor del SVG", () => {
     const salida = html();
-    expect(salida).toMatch(/<\/figcaption><div[^>]*><svg viewBox="0 0 720 220" role="img"/);
+    expect(salida).toMatch(/<\/figcaption><div[^>]* data-variante="ancha"><div[^>]*><svg viewBox="0 0 720 220" role="img"/);
+    // Y el dibujo del móvil, más estrecho y más alto, que el CSS enseña en su lugar en pantallas estrechas.
+    expect(salida).toMatch(/<div[^>]* data-variante="estrecha"><div[^>]*><svg viewBox="0 0 360 270" role="img"/);
+    expect(soloAncha(salida)).not.toContain('data-variante="estrecha"');
     expect(salida).toContain("</svg></div>");
     // Sin interacción no hay capa, y nada de la capa es una región viva.
     expect(salida).not.toContain("capa-lectura");

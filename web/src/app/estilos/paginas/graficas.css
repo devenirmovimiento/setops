@@ -25,9 +25,12 @@
   margin: 0;
 }
 
-/* Una gráfica por fila: todas comparten el eje del tiempo, y así quedan alineadas. */
+/* Una gráfica por fila: todas comparten el eje del tiempo, y así quedan alineadas. La columna,
+   `minmax(0, 1fr)`: si no, una tabla ancha (la comparación de distribuciones) ensanchaba toda la
+   página en el móvil en vez de desplazarse en su sitio. */
 .graficas-explorador {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--espacio-5);
   margin-top: var(--espacio-4);
 }

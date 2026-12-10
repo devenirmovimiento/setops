@@ -362,15 +362,16 @@ describe.skipIf(!navegador)("teclado y accesibilidad en el navegador", () => {
     await p.keyboard.press("ArrowLeft");
     const hora = (await humedad.getAttribute("aria-valuetext"))!.split(": ")[0];
     expect(hora).toMatch(/^\d+ \p{L}+, \d\d:\d\d$/u);
-    // Las otras dos marcan el mismo instante (a rayas), con su hora y su valor.
+    // Las otras dos marcan el mismo instante (a rayas), con su hora y su valor. Se cuentan las
+    // visibles: cada figura lleva además su dibujo para el móvil, escondido a este ancho.
     for (const magnitud of ["temperatura", "co2"]) {
       const figura = p.locator(`[data-magnitud="${magnitud}"]`);
-      const reflejo = figura.locator("[data-cursor-compartido]");
+      const reflejo = figura.locator("[data-cursor-compartido]:visible");
       await expect.poll(() => reflejo.count()).toBe(1);
       await expect.poll(() => reflejo.getByText(hora, { exact: true }).isVisible()).toBe(true);
     }
     // En la propia no hay reflejo: es su lectura.
-    expect(await p.locator('[data-magnitud="humedad"] [data-cursor-compartido]').count()).toBe(0);
+    expect(await p.locator('[data-magnitud="humedad"] [data-cursor-compartido]:visible').count()).toBe(0);
     // Al soltarla se quita en todas.
     await p.keyboard.press("Escape");
     await expect.poll(() => p.locator("[data-cursor-compartido]").count()).toBe(0);

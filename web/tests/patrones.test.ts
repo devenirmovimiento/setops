@@ -42,6 +42,7 @@ import {
 import { cargarPatrones, muestrasDe } from "@/lib/patrones-datos";
 import { instanteLocal } from "@/lib/zona-horaria";
 import { leerEstilos } from "./hojas";
+import { soloAncha } from "./variante-ancha";
 
 const MADRID = "Europe/Madrid";
 const DIA = 86_400;
@@ -644,7 +645,7 @@ describe("GraficaDistribucion accesible", () => {
   const intervalos = intervalosPara(80, 95, 1, 4);
   const barras = histograma(muestras, intervalos);
   const html = (extra: Partial<Parameters<typeof GraficaDistribucion>[0]> = {}) =>
-    renderToStaticMarkup(
+    soloAncha(renderToStaticMarkup(
       createElement(GraficaDistribucion, {
         id: "humedad-e1",
         titulo: "Humedad relativa · caja1",
@@ -656,7 +657,7 @@ describe("GraficaDistribucion accesible", () => {
         franja: { tipo: "banda", abajo: 87, arriba: 93 },
         ...extra,
       }),
-    );
+    ));
 
   it("una barra por intervalo con datos, la franja de la consigna y la mediana y los percentiles rotulados", () => {
     const salida = html();

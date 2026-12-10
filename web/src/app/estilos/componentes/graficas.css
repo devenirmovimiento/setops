@@ -53,6 +53,22 @@
   font-weight: var(--peso-medio);
 }
 
+/* Las dos variantes de una gráfica con `estrecha` (marco-grafica.tsx): la ancha, y en un
+   hueco de móvil la estrecha, más alta. */
+.grafica .variante-estrecha {
+  display: none;
+}
+
+@container contenido (width <= 40rem) {
+  .grafica .variante-ancha {
+    display: none;
+  }
+
+  .grafica .variante-estrecha {
+    display: block;
+  }
+}
+
 .grafica svg,
 .barras-oleadas svg {
   display: block;

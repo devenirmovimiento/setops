@@ -29,6 +29,20 @@ export const MARGENES: Margenes = { izq: 52, der: 12, arr: 10, aba: 26 };
 export const ANCHO_GRAFICA = 720;
 export const ALTO_GRAFICA = 220;
 
+/**
+ * La variante estrecha (un móvil): un viewBox casi del ancho real de la pantalla y más alto,
+ * para que la gráfica no se quede en una tira de 100 px. Se dibuja además de la ancha y el
+ * CSS enseña una u otra (`MarcoGrafica`, `estrecha`).
+ */
+export const ANCHO_ESTRECHO = 360;
+export const ALTO_ESTRECHO = 270;
+
+/** Como mucho `maximo` marcas, tomando una de cada pocas: las del eje X en la variante estrecha. */
+export function aclararMarcas<T>(marcas: readonly T[], maximo: number): T[] {
+  const cada = Math.max(1, Math.ceil(marcas.length / maximo));
+  return marcas.filter((_, i) => i % cada === 0);
+}
+
 /** Tamaño del viewBox y área de dibujo (de `x0` a `x1` y de `y0` arriba a `y1` abajo). */
 export interface Geometria {
   ancho: number;

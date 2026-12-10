@@ -47,6 +47,7 @@ import {
 } from "@/lib/historico";
 import { conexionDe, type EstadoVivo } from "@/lib/recolector";
 import { EstacionSimulada } from "../simulador/estacion-simulada";
+import { soloAncha } from "./variante-ancha";
 
 const MENSAJE = "La sonda del sustrato no responde: revisa el cable y la resistencia de 4,7 kΩ";
 
@@ -374,7 +375,7 @@ describe("gráfica de temperatura con el sustrato", () => {
     calentador_on: null,
   });
   const grafica = (puntos: PuntoHistorico[]) =>
-    renderToStaticMarkup(
+    soloAncha(renderToStaticMarkup(
       createElement(Grafica, {
         titulo: "Temperatura",
         unidad: "°C",
@@ -390,7 +391,7 @@ describe("gráfica de temperatura con el sustrato", () => {
         cubo_s: 60,
         zona: "UTC",
       }),
-    );
+    ));
 
   it("con datos de la sonda dibuja una segunda serie con otro trazo, leyenda en texto y su resumen", () => {
     const html = grafica(Array.from({ length: 120 }, (_, i) => punto(i * 60, i < 60 ? 25 : 27)));
