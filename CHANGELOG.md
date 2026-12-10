@@ -9,6 +9,15 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+## Web 0.13.0 — 2026-12-10
+
+- (web) **El estado general de la caja se abre.** El chip de la cabecera de la estación (en
+  todas sus subsecciones) y el de cada caja en «Estaciones», con avisos o algo grave, en pausa o
+  fuera de servicio, se toca y abre la lista de motivos: qué pasa, la frase que lo explica y a
+  dónde ir («Ir a la caja», «Ver su placa»). Antes los motivos solo salían al pasar el ratón, y
+  con el dedo no se veían. Se abre sin JavaScript y con el teclado; Escape o tocar fuera lo
+  cierran. «En orden» sigue siendo un chip, y la tesela del inicio no cambia.
+
 ## Web 0.12.0 — 2026-12-10
 
 - (web) **Gráficas más altas en el móvil.** Las de líneas del «Histórico» y del explorador, las

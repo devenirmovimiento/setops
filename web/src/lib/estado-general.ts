@@ -14,7 +14,7 @@
 // Sin React ni base de datos: lo prueban tests/estado-general.test.ts.
 
 import { NOMBRES_ACTUADOR, depositoSinAgua, fueraDeServicio, type EstadoEstacion } from "./api-estacion/tipos";
-import type { AlertaQueToca, AvisoQueToca, CajaQueToca, ElementoQueToca } from "./que-toca";
+import type { AlertaQueToca, AvisoQueToca, CajaQueToca, ElementoQueToca, EnlaceQueToca, GravedadQueToca } from "./que-toca";
 import { rutaPlaca, rutaSeccion } from "./secciones-estacion";
 
 export type NivelEstado = "bien" | "aviso" | "grave" | "parada" | "sin-datos";
@@ -25,6 +25,23 @@ export interface EstadoGeneralCaja {
   texto: string;
   /** Por qué, una frase por cosa (para el `title` y el lector de pantalla). */
   motivos: string[];
+  /**
+   * Los mismos motivos, con su frase y a dónde ir: la lista que abre el chip. Vacía con «En
+   * orden» y «Sin datos» (no hay nada que mirar ni dónde arreglarlo).
+   */
+  detalles: DetalleEstado[];
+}
+
+/** Un motivo del estado general con lo que hace falta para actuar: qué pasa, por qué y a dónde ir. */
+export interface DetalleEstado {
+  /** Única entre los de la caja (la de su elemento de «Qué toca ahora»). */
+  clave: string;
+  gravedad: GravedadQueToca;
+  titulo: string;
+  /** La frase que lo explica, si la hay. */
+  detalle: string | null;
+  /** «Ir a la caja», «Ver su placa», «Apuntarlo»… */
+  ir: EnlaceQueToca | null;
 }
 
 /** La forma de cada nivel, para leerlo sin color. */
@@ -80,15 +97,28 @@ function cuantos(n: number, uno: string, varios: string): string {
   return `${n} ${n === 1 ? uno : varios}`;
 }
 
+/** El detalle de un elemento de «Qué toca ahora»: su frase y su enlace (o, si no tiene, el de apuntarlo). */
+function detalleDe(e: ElementoQueToca): DetalleEstado {
+  return { clave: e.clave, gravedad: e.gravedad, titulo: e.titulo, detalle: e.detalle, ir: e.ir ?? e.apuntar };
+}
+
+/** Lo que dice el lector de pantalla y el `title`: un título por motivo. */
+function titulos(detalles: DetalleEstado[]): string[] {
+  return detalles.map((d) => d.titulo);
+}
+
 /**
  * El estado general. `cola` son los elementos de «Qué toca ahora» de **esta** caja que no son
- * tareas; `estado`, su último estado (para las salidas paradas por una salvaguarda).
+ * tareas; `estado`, su último estado (para las salidas paradas por una salvaguarda); `id`, la
+ * caja (para el enlace de esas salidas).
  */
 export function estadoGeneral({
+  id,
   conexion,
   estado,
   cola,
 }: {
+  id: number;
   conexion: CajaQueToca["conexion"];
   estado: EstadoEstacion | null | undefined;
   cola: ElementoQueToca[];
@@ -97,34 +127,44 @@ export function estadoGeneral({
   // (la cola del inicio y la marca de la pestaña «Mantenimiento»).
   const propios = cola.filter((e) => e.tipo !== "tarea" && e.tipo !== "mantenimiento");
   if (propios.some((e) => e.tipo === "sin_respuesta")) {
-    return { nivel: "grave", texto: "No responde", motivos: propios.map((e) => e.titulo) };
+    const detalles = propios.map(detalleDe);
+    return { nivel: "grave", texto: "No responde", motivos: titulos(detalles), detalles };
   }
   const sinEstado = conexion === "comprobando" || !estado;
   if (sinEstado && propios.length === 0) {
-    return { nivel: "sin-datos", texto: "Sin datos", motivos: ["Aún no ha llegado su primer estado"] };
+    return { nivel: "sin-datos", texto: "Sin datos", motivos: ["Aún no ha llegado su primer estado"], detalles: [] };
   }
 
-  const graves = propios.filter((e) => e.gravedad === "grave").map((e) => e.titulo);
-  const avisos = propios.filter((e) => e.gravedad === "aviso").map((e) => e.titulo);
+  const graves = propios.filter((e) => e.gravedad === "grave").map(detalleDe);
+  const avisos = propios.filter((e) => e.gravedad === "aviso").map(detalleDe);
   // Las salidas paradas por una salvaguarda, si su alerta no lo dice ya.
   const conAlertaDeTiempo = propios.some((e) => e.tipo === "alerta" && /tiempo máximo|sin efecto/i.test(e.titulo));
   if (!conAlertaDeTiempo && estado) {
-    for (const [id, a] of Object.entries(estado.actuadores)) {
+    for (const [salida, a] of Object.entries(estado.actuadores)) {
       if (!a.instalado || !MOTIVOS_SALVAGUARDA.has(a.motivo)) continue;
-      const nombre = NOMBRES_ACTUADOR[id] ?? id.replaceAll("_", " ");
-      avisos.push(`${nombre}: ${a.motivo === "sin_efecto" ? "parado, sin efecto" : "parado por tiempo máximo"}`);
+      const nombre = NOMBRES_ACTUADOR[salida] ?? salida.replaceAll("_", " ");
+      const sinEfecto = a.motivo === "sin_efecto";
+      avisos.push({
+        clave: `salvaguarda:${salida}`,
+        gravedad: "aviso",
+        titulo: `${nombre}: ${sinEfecto ? "parado, sin efecto" : "parado por tiempo máximo"}`,
+        detalle: sinEfecto
+          ? "Llegó a su tiempo máximo encendido sin mover la medida y descansa por seguridad."
+          : "Llegó a su tiempo máximo encendido y descansa por seguridad.",
+        ir: { href: `/estaciones/${id}`, texto: "Ir a la caja" },
+      });
     }
   }
 
   if (graves.length > 0) {
     const texto = avisos.length > 0 ? `${cuantos(graves.length, "grave", "graves")} · ${cuantos(avisos.length, "aviso", "avisos")}` : cuantos(graves.length, "grave", "graves");
-    return { nivel: "grave", texto, motivos: [...graves, ...avisos] };
+    const detalles = [...graves, ...avisos];
+    return { nivel: "grave", texto, motivos: titulos(detalles), detalles };
   }
-  if (avisos.length > 0) return { nivel: "aviso", texto: cuantos(avisos.length, "aviso", "avisos"), motivos: avisos };
-  if (propios.some((e) => e.tipo === "fuera_de_servicio")) return { nivel: "parada", texto: "Fuera de servicio", motivos: ["No regula nada"] };
-  if (propios.some((e) => e.tipo === "pausa")) {
-    const p = propios.find((e) => e.tipo === "pausa");
-    return { nivel: "parada", texto: "En pausa", motivos: [p?.detalle ?? "Pausa de mantenimiento"] };
-  }
-  return { nivel: "bien", texto: "En orden", motivos: ["Nada pendiente: sin alertas ni avisos"] };
+  if (avisos.length > 0) return { nivel: "aviso", texto: cuantos(avisos.length, "aviso", "avisos"), motivos: titulos(avisos), detalles: avisos };
+  const fuera = propios.find((e) => e.tipo === "fuera_de_servicio");
+  if (fuera) return { nivel: "parada", texto: "Fuera de servicio", motivos: ["No regula nada"], detalles: [detalleDe(fuera)] };
+  const pausa = propios.find((e) => e.tipo === "pausa");
+  if (pausa) return { nivel: "parada", texto: "En pausa", motivos: [pausa.detalle ?? "Pausa de mantenimiento"], detalles: [detalleDe(pausa)] };
+  return { nivel: "bien", texto: "En orden", motivos: ["Nada pendiente: sin alertas ni avisos"], detalles: [] };
 }

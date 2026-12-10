@@ -2,6 +2,7 @@ import type { Consignas, EstadoActuador, EstadoEstacion } from "@/lib/api-estaci
 import { TarjetaEstado } from "@/app/componentes/tarjeta-estado";
 import { EstadoConexion } from "@/app/componentes/avisos";
 import { EstadoGeneral } from "@/app/componentes/estado-general";
+import type { EstadoGeneralCaja } from "@/lib/estado-general";
 import { InsigniaFueraDeServicio } from "@/app/componentes/seccion-servicio";
 import { AHORA_S, DIA_S, PUNTOS } from "../datos";
 import { Ejemplo, Pieza } from "../pieza";
@@ -67,6 +68,36 @@ const PAUSA: EstadoEstacion = {
   ) as EstadoEstacion["actuadores"],
 };
 
+/** Los estados generales del catálogo con su lista de motivos. */
+const IR_CAJA = { href: "/estaciones/1", texto: "Ir a la caja" };
+const GENERAL_AVISOS: EstadoGeneralCaja = {
+  nivel: "aviso",
+  texto: "2 avisos",
+  motivos: ["Humedad fuera de consigna", "Calentador: parado por tiempo máximo"],
+  detalles: [
+    { clave: "alerta", gravedad: "aviso", titulo: "Humedad fuera de consigna", detalle: "Lleva 20 min por debajo de 87 %.", ir: IR_CAJA },
+    {
+      clave: "salvaguarda:calentador",
+      gravedad: "aviso",
+      titulo: "Calentador: parado por tiempo máximo",
+      detalle: "Llegó a su tiempo máximo encendido y descansa por seguridad.",
+      ir: IR_CAJA,
+    },
+  ],
+};
+const GENERAL_GRAVE: EstadoGeneralCaja = {
+  nivel: "grave",
+  texto: "1 grave",
+  motivos: ["Depósito sin agua"],
+  detalles: [{ clave: "sin_agua", gravedad: "grave", titulo: "Depósito sin agua", detalle: "Los atomizadores no pueden humedecer.", ir: IR_CAJA }],
+};
+const GENERAL_PAUSA: EstadoGeneralCaja = {
+  nivel: "parada",
+  texto: "En pausa",
+  motivos: ["Vuelve a regular en unos 10 min."],
+  detalles: [{ clave: "pausa", gravedad: "info", titulo: "En pausa de mantenimiento", detalle: "Vuelve a regular en unos 10 min.", ir: IR_CAJA }],
+};
+
 export const HISTORICO = { puntos: PUNTOS, desde_s: AHORA_S - DIA_S, hasta_s: AHORA_S };
 
 export function CatalogoEstadoEstacion() {
@@ -78,7 +109,7 @@ export function CatalogoEstadoEstacion() {
           <code>TarjetaEstado</code> (<code>tarjeta-estado.tsx</code>): la tarjeta principal de la web, con las medidas
           frente a su consigna, las salidas con la frase de qué hacen y por qué y, en la vista a fondo, VPD, rocío y el
           pie de diagnóstico. En la cabecera, <code>EstadoGeneral</code> (<code>estado-general.tsx</code>: ✓ en orden, ▲ avisos, ✕
-          grave, ‖ parada, ○ sin datos, con la misma cola que «Qué toca ahora») y <code>EstadoConexion</code> (<code>avisos.tsx</code>), cuyo punto late
+          grave, ‖ parada, ○ sin datos, con la misma cola que «Qué toca ahora»; con algo que mirar, se toca y abre la lista de motivos con su enlace) y <code>EstadoConexion</code> (<code>avisos.tsx</code>), cuyo punto late
           mientras está conectada, y, si la caja está apagada a propósito, <code>InsigniaFueraDeServicio</code>{" "}
           (<code>seccion-servicio.tsx</code>). Cada cifra es un <code>ValorVivo</code> (<code>valor-vivo.tsx</code>): cuando
           cambia con el refresco en vivo, destella un momento con el color de su magnitud.
@@ -108,13 +139,20 @@ export function CatalogoEstadoEstacion() {
             <TarjetaEstado estado={ESTADO} consignas={CONSIGNAS} vista="profundo" />
           </Tarjeta>
         </Ejemplo>
-        <Ejemplo nombre={<><code>EstadoGeneral</code>: los cinco niveles (forma, texto y el porqué al pasar por encima)</>}>
+        <Ejemplo
+          nombre={
+            <>
+              <code>EstadoGeneral</code>: los cinco niveles (forma y texto). Con algo que mirar, se toca y abre los motivos con su
+              frase y a dónde ir
+            </>
+          }
+        >
           <p className="fila hueco-2">
-            <EstadoGeneral general={{ nivel: "bien", texto: "En orden", motivos: ["Nada pendiente: sin alertas ni avisos"] }} />
-            <EstadoGeneral general={{ nivel: "aviso", texto: "2 avisos", motivos: ["humedad fuera de consigna", "Calentador: parado por tiempo máximo"] }} />
-            <EstadoGeneral general={{ nivel: "grave", texto: "1 grave", motivos: ["Depósito sin agua"] }} />
-            <EstadoGeneral general={{ nivel: "parada", texto: "En pausa", motivos: ["Vuelve a regular en unos 10 min."] }} />
-            <EstadoGeneral general={{ nivel: "sin-datos", texto: "Sin datos", motivos: ["Aún no ha llegado su primer estado"] }} />
+            <EstadoGeneral general={{ nivel: "bien", texto: "En orden", motivos: ["Nada pendiente: sin alertas ni avisos"], detalles: [] }} />
+            <EstadoGeneral general={GENERAL_AVISOS} />
+            <EstadoGeneral general={GENERAL_GRAVE} />
+            <EstadoGeneral general={GENERAL_PAUSA} />
+            <EstadoGeneral general={{ nivel: "sin-datos", texto: "Sin datos", motivos: ["Aún no ha llegado su primer estado"], detalles: [] }} />
           </p>
         </Ejemplo>
         <Ejemplo nombre="Fuera de servicio: no se compara con ninguna consigna">
