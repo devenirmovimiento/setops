@@ -4008,14 +4008,16 @@ mayor de Chromium, por ejemplo `fedora-45-chromium-158`, o lo que diga
 otra, la batería falla diciendo que no hay referencias para ella.
 
 **Umbral** (`tests/visual/comparar.ts`): un píxel cuenta como distinto si alguno de sus
-canales se mueve más de 4 (de 255), y una captura falla con un solo píxel distinto. En la
-misma plataforma dos ejecuciones dan exactamente lo mismo, así que no hace falta más margen;
-con más, se colarían cambios reales (mover 5 unidades el azul de `--musgo` ya hace fallar las
-capturas de «Botones»). La excepción son las fotos: de vez en cuando (una de cada treinta
-capturas, más o menos) Chromium pinta sus esquinas redondeadas con unos píxeles distintos. Por
-eso una captura que no coincide se repite en una página nueva hasta tres veces antes de fallar
-(un cambio de verdad sale igual las tres), y al actualizar solo se guarda una captura que haya
-salido igual dos veces.
+canales se mueve más de 4 (de 255), y una captura falla con más de 8 píxeles distintos. En
+la misma plataforma dos ejecuciones dan casi lo mismo: solo se mueve, de vez en cuando, el
+antialias del borde de una foto escalada (de 1 a 8 píxeles); con más margen se colarían
+cambios reales (mover 5 unidades el azul de `--musgo` cambia miles de píxeles en «Botones»).
+Antes de capturar se espera a que cada imagen esté decodificada (`decode()`) y medio segundo
+tras agrandar la ventana, para que las imágenes no salgan en blanco ni a medio escalar. Aun
+así, de vez en cuando (una de cada treinta capturas, más o menos) Chromium pinta las esquinas
+redondeadas de las fotos con unos píxeles distintos. Por eso una captura que no coincide se
+repite en una página nueva hasta tres veces antes de fallar (un cambio de verdad sale igual
+las tres), y al actualizar solo se guarda una captura que haya salido igual dos veces.
 
 **Cuando falla**, deja en `tests/visual/resultados/` (fuera de git) tres imágenes por
 captura: `<nombre>.actual.png`, `<nombre>.referencia.png` y `<nombre>.diferencias.png`, la

@@ -159,6 +159,9 @@ async function abrir(p: Page, ruta: string): Promise<void> {
     await Promise.all(
       [...document.images].filter((i) => !i.complete).map((i) => new Promise((ok) => ((i.onload = ok), (i.onerror = ok)))),
     );
+    // Cargada no es pintada: con `decoding="async"` (las capturas de la portada) la imagen
+    // puede salir aún en blanco. `decode()` espera a que esté lista para pintarse.
+    await Promise.all([...document.images].map((i) => i.decode().catch(() => undefined)));
   });
   // Lo que React pinta tras hidratar (tiempos relativos, lecturas en vivo) necesita un momento.
   await p.waitForLoadState("networkidle", { timeout: 5_000 }).catch(() => undefined);
@@ -211,6 +214,10 @@ async function ventanaDeAltoCompleto(p: Page): Promise<void> {
     await p.setViewportSize({ width: ancho, height: alto });
     await p.waitForTimeout(100);
   }
+  // Tras cambiar de tamaño, Chromium pinta primero las imágenes escaladas con menos calidad y
+  // las repinta al rato: sin esta espera, el borde de una foto cambia unos píxeles entre
+  // ejecuciones (la miniatura del cultivo en Resumen y en Inicio).
+  await p.waitForTimeout(500);
 }
 
 /** Abre la ruta en una página nueva, captura (la página entera o un elemento) y la cierra. */
