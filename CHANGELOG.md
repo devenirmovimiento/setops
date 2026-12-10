@@ -9,6 +9,12 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+- (web) **Rango libre de `/graficas` sin marcar «Entre dos fechas».** Poner «desde» y «hasta» y
+  pulsar «Ver» enseña ese tramo aunque estuviera marcado «24 h» u otro periodo, también sin
+  JavaScript; con JavaScript, cambiar una fecha marca además el radio. Si se cambia el radio, gana
+  el radio. El formulario manda con qué se pintó (`r0`, `desde0`, `hasta0`) y la dirección se
+  limpia al llegar; los enlaces compartidos antiguos abren lo mismo.
+
 ## Web 0.14.0 — 2026-12-10
 
 - (web) **Editar una anotación del diario.** «Editar» en el menú «⋯» de cada anotación abre el
