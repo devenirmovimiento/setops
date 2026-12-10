@@ -59,7 +59,8 @@
 
 /* «Placa y composición»: las tablas de salidas y sensores, el esquema y sus conexiones necesitan
    todo el ancho, y lo plegado se lee como una lista de títulos. Una sola columna. */
-.contenido-pagina > .grupo-estacion[data-grupo="composicion"] {
+.contenido-pagina > .grupo-estacion[data-grupo="composicion"],
+.con-indice-contenido > .grupo-estacion[data-grupo="composicion"] {
   grid-template-columns: minmax(0, 1fr);
   gap: var(--espacio-6);
 }

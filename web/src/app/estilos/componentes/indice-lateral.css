@@ -15,14 +15,31 @@
 }
 
 @container contenido (width > 56rem) {
-  .con-indice {
+  .con-indice:not([data-indice-ancho]) {
     display: grid;
     grid-template-columns: 12rem minmax(0, 1fr);
     gap: var(--espacio-7);
     align-items: start;
   }
 
-  .indice-lateral {
+  .con-indice:not([data-indice-ancho]) .indice-lateral {
+    display: block;
+    position: sticky;
+    top: calc(6 * var(--espacio-6));
+  }
+}
+
+/* La variante ancha («Placa y composición»): su tabla de salidas no cabe con el índice al lado
+   antes de 80rem; por debajo, la página queda como sin índice. */
+@container contenido (width >= 80rem) {
+  .con-indice[data-indice-ancho] {
+    display: grid;
+    grid-template-columns: 12rem minmax(0, 1fr);
+    gap: var(--espacio-7);
+    align-items: start;
+  }
+
+  .con-indice[data-indice-ancho] .indice-lateral {
     display: block;
     position: sticky;
     top: calc(6 * var(--espacio-6));

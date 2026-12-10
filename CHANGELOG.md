@@ -9,6 +9,11 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+- (web) **Índice lateral en «Placa y composición» en pantallas amplias.** Desde 80 rem de
+  contenido (1920 px y más) la página lleva a la izquierda el índice «Secciones de la placa», que
+  marca la sección a la vista, y se ocultan los atajos «Más abajo:». Por debajo (1440 px, móvil)
+  queda como antes, porque su tabla de salidas no cabe con el índice al lado. `ConIndice` gana la
+  variante `ancho`.
 - (web) **Rango libre de `/graficas` sin marcar «Entre dos fechas».** Poner «desde» y «hasta» y
   pulsar «Ver» enseña ese tramo aunque estuviera marcado «24 h» u otro periodo, también sin
   JavaScript; con JavaScript, cambiar una fecha marca además el radio. Si se cambia el radio, gana

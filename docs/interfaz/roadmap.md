@@ -65,8 +65,8 @@ Las tareas viven en Incubar (objetivo «Setops»), encadenadas con dependencias 
   «Qué hacer con la caja»; medidas en una columna en el móvil; salidas ordenadas por función y
   en una línea; tiempo en consigna y ratos fuera de consigna en «Histórico»; la barra conserva
   la subsección; índice lateral en «Registro».
-- Queda: selector de caja en la cabecera del móvil; índice en «Placa y composición» cuando su
-  tabla de salidas quepa con él (hoy se corta a 1440 px). Ambos, en la sección 7.
+- Queda: nada de esta lista (el selector de caja y el índice de «Placa y composición» están en la
+  sección 7).
 
 ### 6. Gráficas (web 0.11.0, 2026-12-10)
 - Hecho: rótulos a 12 px en pantalla a cualquier ancho (antes, 5 px en el móvil); ajustes
