@@ -4,7 +4,9 @@
 // (src/lib/esquema-caja.ts). En vivo («Ahora»), cada pieza se ilumina o se anima según su
 // estado real (con su forma, ● ○ ‖ ◆, para leerlo sin color) y dice su motivo al tocarla,
 // pasar por encima o enfocarla con el teclado; en estático («Placa y composición»), solo lo
-// montado. Todo lo que dice el dibujo está también en texto: el pie (qué salidas hay, sensores
+// montado. Con `menus`, cada pieza es además el botón de su menú (`MenuSalida`, variante
+// `pieza`: un `foreignObject` sobre su círculo): al tocarla se despliegan su modo manual y sus
+// pruebas. Todo lo que dice el dibujo está también en texto: el pie (qué salidas hay, sensores
 // y depósito) y, al lado, la lista de salidas (`EstadoActuador`). Sin JavaScript: es SVG
 // pintado en el servidor y el motivo sale con CSS. Estilos en estilos/componentes/actuadores.css.
 
@@ -20,15 +22,21 @@ import {
   type PiezaEsquema,
 } from "@/lib/esquema-caja";
 import { FORMA_ESTADO_SALIDA } from "@/lib/explicacion";
-import { TRAZOS_SALIDA } from "./estado-actuador";
+import { TRAZOS_SALIDA, type MenuDeSalida } from "./estado-actuador";
+import { MenuSalida } from "./menu-salida";
 
 /** Radio del círculo de cada pieza. */
 const R = 15;
+/** Lo que se toca para abrir el menú de una pieza: su círculo y su rótulo (44 px en un móvil). */
+const ZONA = 58;
 /** Tamaños de letra, en unidades del viewBox (se escalan con la figura): rótulos y franja del motivo. */
 const ROTULO = 10;
 const FRANJA = 12;
 
-function Pieza({ p, enVivo }: { p: PiezaEsquema; enVivo: boolean }) {
+function Pieza({ p, enVivo, menu }: { p: PiezaEsquema; enVivo: boolean; menu: MenuDeSalida | null }) {
+  // Con menú, lo que se enfoca y se lee es su botón (dentro de la pieza, para que el motivo
+  // siga saliendo al pasar por encima); sin él, la pieza entera.
+  const conMenu = enVivo && menu !== null;
   return (
     <g
       className="pieza-caja"
@@ -37,9 +45,10 @@ function Pieza({ p, enVivo }: { p: PiezaEsquema; enVivo: boolean }) {
       data-clase={p.clase}
       data-estado-salida={p.estado ?? undefined}
       data-tono={p.tono ?? undefined}
-      role="img"
-      aria-label={p.texto}
-      tabIndex={enVivo ? 0 : undefined}
+      data-con-menu={conMenu ? "" : undefined}
+      role={conMenu ? undefined : "img"}
+      aria-label={conMenu ? undefined : p.texto}
+      tabIndex={enVivo && !conMenu ? 0 : undefined}
     >
       <title>{p.texto}</title>
       {/* Lo que hace cuando está encendida: la niebla del atomizador, el haz de la luz. */}
@@ -72,6 +81,18 @@ function Pieza({ p, enVivo }: { p: PiezaEsquema; enVivo: boolean }) {
       <text className="pieza-rotulo" y={R + 12} fontSize={ROTULO} textAnchor="middle" aria-hidden="true">
         {p.rotulo}
       </text>
+      {conMenu ? (
+        <foreignObject data-pieza-menu x={-ZONA / 2} y={-R - 8} width={ZONA} height={ZONA}>
+          <MenuSalida
+            estacionId={menu.estacionId}
+            nombre={p.nombre}
+            opciones={menu.opciones}
+            tieneClave={menu.tieneClave}
+            ahora={[p.estado, p.motivo].filter(Boolean).join(" · ") || undefined}
+            variante="pieza"
+          />
+        </foreignObject>
+      ) : null}
       {/* El motivo, en la franja de abajo del dibujo: solo se ve con la pieza enfocada o bajo el puntero. */}
       {enVivo ? (
         <text
@@ -90,7 +111,16 @@ function Pieza({ p, enVivo }: { p: PiezaEsquema; enVivo: boolean }) {
   );
 }
 
-export function EsquemaCaja({ esquema, className }: { esquema: DatosEsquema; className?: string }) {
+export function EsquemaCaja({
+  esquema,
+  className,
+  menus,
+}: {
+  esquema: DatosEsquema;
+  className?: string;
+  /** El menú de cada salida (solo en vivo): al tocar su pieza se despliega. */
+  menus?: (id: string) => MenuDeSalida | null;
+}) {
   const id = useId();
   const { enVivo, deposito } = esquema;
   const bomba = esquema.piezas.find((p) => p.clase === "bomba");
@@ -166,11 +196,11 @@ export function EsquemaCaja({ esquema, className }: { esquema: DatosEsquema; cla
           </g>
         ))}
         {esquema.piezas.map((p) => (
-          <Pieza key={p.id} p={p} enVivo={enVivo} />
+          <Pieza key={p.id} p={p} enVivo={enVivo} menu={menus?.(p.id) ?? null} />
         ))}
         {enVivo && esquema.piezas.length > 0 ? (
           <text className="esquema-caja-pista" x={ANCHO_ESQUEMA / 2} y={FRANJA_MOTIVO_Y} fontSize={FRANJA} textAnchor="middle" aria-hidden="true">
-            Toca o enfoca una pieza para ver por qué está así
+            {menus ? "Toca una pieza para encenderla, apagarla o probarla" : "Toca o enfoca una pieza para ver por qué está así"}
           </text>
         ) : null}
       </svg>

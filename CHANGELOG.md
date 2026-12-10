@@ -9,6 +9,13 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+## Web 0.8.1 — 2026-12-10
+
+- (web) **El menú de cada salida se abre también desde el dibujo de la caja.** En «Ahora», tocar
+  el icono de un atomizador, del ventilador, del calentador o de cualquier salida añadida
+  despliega su modo manual y sus pruebas, como su nombre en la lista. El motivo sigue saliendo
+  al pasar por encima.
+
 ## Web 0.8.0 — 2026-12-10
 
 - (web) **Cada salida despliega su menú.** Al tocar el nombre de un atomizador, del

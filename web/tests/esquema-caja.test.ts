@@ -210,3 +210,39 @@ describe("el esquema estático de «Placa y composición»", () => {
     expect(marcado).not.toContain("data-estado-salida");
   });
 });
+
+describe("EsquemaCaja con menús: cada pieza despliega su modo manual y sus pruebas", () => {
+  const opciones = (id: string) => ({
+    id,
+    manual: { disponible: true as const, modo: "auto" as const, instalada: true },
+    prueba: { disponible: true as const, pega: null, enCurso: false },
+  });
+  const conMenus = (menus: Parameters<typeof EsquemaCaja>[0]["menus"]) =>
+    renderToStaticMarkup(createElement(EsquemaCaja, { esquema: esquema(CUATRO), menus }));
+
+  it("la pieza con menú lleva su botón dentro, y el foco y el nombre pasan al botón", () => {
+    const marcado = conMenus((id) => (id === "calentador" ? null : { estacionId: 1, tieneClave: true, opciones: opciones(id) }));
+    for (const id of ["atomizador_a", "atomizador_b", "ventilador"]) {
+      expect(marcado).toContain(`data-abrir-menu-pieza="${id}"`);
+      expect(marcado).toContain(`data-panel-salida="${id}"`);
+    }
+    // El calentador, sin menú: como antes, la pieza entera se enfoca y se lee.
+    expect(marcado).not.toContain('data-abrir-menu-pieza="calentador"');
+    expect(marcado).toMatch(/data-pieza="calentador"[^>]*role="img"[^>]*tabindex="0"/);
+    expect(marcado).not.toMatch(/data-pieza="ventilador"[^>]*tabindex/);
+    // Sin ancla: `#salida-<id>` lo lleva la lista de salidas, no el dibujo.
+    expect(marcado).not.toContain('id="salida-ventilador"');
+    expect(marcado).toContain("Toca una pieza para encenderla, apagarla o probarla");
+  });
+
+  it("en estático no hay menús aunque se pasen", () => {
+    const e = esquemaDePlaca({
+      salidas: [{ id: "ventilador", funcion: "extraccion", instalada: true }],
+      sensores: [],
+    });
+    const marcado = renderToStaticMarkup(
+      createElement(EsquemaCaja, { esquema: e, menus: (id: string) => ({ estacionId: 1, tieneClave: true, opciones: opciones(id) }) }),
+    );
+    expect(marcado).not.toContain("data-abrir-menu-pieza");
+  });
+});

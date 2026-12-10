@@ -1,6 +1,8 @@
 import type { EstadoActuador as DatosActuador, FuncionSalida, MotivoActuador } from "@/lib/api-estacion/tipos";
 import { EstadoActuador } from "@/app/componentes/estado-actuador";
 import { EsquemaCaja } from "@/app/componentes/esquema-caja";
+import { MenuSalida } from "@/app/componentes/menu-salida";
+import type { OpcionesSalida } from "@/lib/menu-salida";
 import { esquemaDeEstado, esquemaDePlaca } from "@/lib/esquema-caja";
 import { contextoDe } from "@/lib/explicacion";
 import { Ejemplo, Pieza } from "../pieza";
@@ -36,6 +38,13 @@ const FUNCIONES: { id: string; a: DatosActuador }[] = [
   { id: "bomba", a: salida(true, "rellenando", funcion("rellenado")) },
   { id: "enchufe", a: salida(false, "en_consigna", funcion("otra")) },
 ];
+
+/** Lo que ofrece el menú de una salida de ejemplo: el modo manual y las pruebas, disponibles. */
+const opcionesDe = (id: string): OpcionesSalida => ({
+  id,
+  manual: { disponible: true, modo: "auto", instalada: true },
+  prueba: { disponible: true, pega: null, enCurso: false },
+});
 
 export function CatalogoEstadoActuador() {
   const contexto = contextoDe(ESTADO, CONSIGNAS);
@@ -131,6 +140,15 @@ export function CatalogoEstadoActuador() {
         </Ejemplo>
         <Ejemplo nombre={<code>EsquemaCaja</code>}>
           <EsquemaCaja esquema={esquemaDeEstado(ocho, contextoDe(ocho, CONSIGNAS))} />
+        </Ejemplo>
+        <Ejemplo nombre={<>EsquemaCaja con <code>menus</code>: toca una pieza</>}>
+          <EsquemaCaja
+            esquema={esquemaDeEstado(ESTADO, contexto)}
+            menus={(id) => ({ estacionId: 0, tieneClave: true, opciones: opcionesDe(id) })}
+          />
+        </Ejemplo>
+        <Ejemplo nombre={<><code>MenuSalida</code> suelto</>}>
+          <MenuSalida estacionId={0} nombre="Enchufe" opciones={opcionesDe("enchufe")} tieneClave ahora="apagado · en consigna" />
         </Ejemplo>
         <Ejemplo nombre={<>EsquemaCaja estático (<code>esquemaDePlaca</code>)</>}>
           <EsquemaCaja

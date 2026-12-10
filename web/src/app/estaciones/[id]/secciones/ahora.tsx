@@ -174,7 +174,7 @@ export function SeccionAhora({ ctx }: { ctx: ContextoPanel }) {
           {/* La caja dibujada y, a su lado, lo que se puede hacer con ella. Lo que dice el
               dibujo está en su pie y en la lista de salidas de debajo. */}
           <div className="ahora-caja" data-ahora-caja>
-            <EsquemaCaja esquema={esquema} />
+            <EsquemaCaja esquema={esquema} menus={menusDe(ctx)} />
             <AccionesCaja ctx={ctx} esquema={esquema} />
           </div>
           <ListaSalidas estado={estado} consignas={c} funciones={vivo.funciones} menus={menusDe(ctx)} />
