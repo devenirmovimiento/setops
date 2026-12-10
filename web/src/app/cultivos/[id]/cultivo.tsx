@@ -22,6 +22,7 @@ import { seccionOculta } from "@/lib/vistas-estado";
 import { RedirigirAncla } from "../../componentes/redirigir-ancla";
 import { EnlacePanel, PanelDerecho, panelPedido } from "../../componentes/panel-derecho";
 import { SeccionConsignas } from "../../componentes/seccion-consignas";
+import { PanelEditarTarea } from "../../componentes/tareas";
 import { contextoCultivo } from "./secciones/contexto";
 import { PINTORES_CULTIVO } from "./secciones";
 
@@ -173,6 +174,9 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
           <SeccionConsignas estacion={cajaEnPanel} consignas={consignasDeCaja} />
         </PanelDerecho>
       ) : null}
+
+      {/* «Editar» de una de sus tareas (`?panel=editar-tarea-<id>`). */}
+      <PanelEditarTarea panel={panel} zona={base.zona} ruta={ruta} parametros={parametros} />
 
     </>
   );

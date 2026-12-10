@@ -31,7 +31,8 @@ import { zonaHoraria } from "@/lib/zona-horaria";
 import { CabeceraSeccion } from "../componentes/cabecera-seccion";
 import { EstadoVacio } from "../componentes/compartidos";
 import { FormularioTarea } from "../componentes/formulario-tarea";
-import { PanelDerecho, enlacePanel, panelPedido } from "../componentes/panel-derecho";
+import { EnlacePanel, PanelDerecho, enlacePanel, panelPedido } from "../componentes/panel-derecho";
+import { PanelEditarTarea, panelEditarTarea } from "../componentes/tareas";
 import { moverDesdePanel } from "./acciones";
 import { ArrastrarTareas } from "./arrastrar-tareas";
 import { IconoCalendario } from "./iconos";
@@ -229,6 +230,13 @@ export default async function Calendario({ searchParams }: { searchParams: Promi
                   <Boton type="submit">Mover</Boton>
                 </div>
               </form>
+            ) : null}
+            {pendiente ? (
+              <p className="fila">
+                <EnlacePanel ruta="/calendario" parametros={{ ...parametros, dia: undefined }} panel={panelEditarTarea(tarea.id)}>
+                  Editar la tarea
+                </EnlacePanel>
+              </p>
             ) : null}
             <p className="meta">
               <Link href={pendiente ? `/tareas#tarea-${tarea.id}` : "/tareas#hechas"}>Verla en Tareas</Link>, donde se marca
@@ -500,6 +508,8 @@ export default async function Calendario({ searchParams }: { searchParams: Promi
           {contenidoPanel.cuerpo}
         </PanelDerecho>
       ) : null}
+      {/* «Editar la tarea» desde su panel: el mismo formulario, relleno. */}
+      <PanelEditarTarea panel={panel} zona={zona} ruta="/calendario" parametros={{ ...parametros, dia: undefined }} />
     </>
   );
 }

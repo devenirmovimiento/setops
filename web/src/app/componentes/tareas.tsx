@@ -1,9 +1,15 @@
-// Las tareas en pantalla (src/lib/tareas.ts): la lista, con cada tarea y sus botones, y el
-// bloque «Tareas» que se repite en el panel de inicio, en un cultivo y en una estación.
+// Las tareas en pantalla (src/lib/tareas.ts): la lista, con cada tarea y sus botones, el
+// bloque «Tareas» que se repite en el panel de inicio, en un cultivo y en una estación, y el
+// panel derecho de editar una (`?panel=editar-tarea-<id>`, `PanelEditarTarea`).
 
 import Link from "@/app/componentes/enlace";
+import { listarCultivos } from "@/lib/cultivos";
+import { listarEstaciones } from "@/lib/estaciones";
 import {
   TIPOS_TAREA,
+  buscarTarea,
+  fechaParaCampo,
+  tareaVinculada,
   textoVence,
   urgencia,
   type TareaConNombres,
@@ -13,7 +19,8 @@ import { abreviaturaUnidad } from "@/lib/inventario-formato";
 import { completarConEntrada } from "../inventario/acciones";
 import { borrar, completar, completarConMantenimiento, posponer, reabrir } from "../tareas/acciones";
 import { EstadoVacio } from "./compartidos";
-import { BotonHecha, FormularioTarea } from "./formulario-tarea";
+import { BotonHecha, FormularioTarea, type TareaEnFormulario } from "./formulario-tarea";
+import { EnlacePanel, PanelDerecho, enlacePanel } from "./panel-derecho";
 import { TablaDatos, type ColumnaTabla, type UrlTabla } from "./tabla";
 import { Boton } from "@/app/componentes/boton";
 import { Plegable } from "./plegable";
@@ -23,6 +30,23 @@ import { formatoFecha } from "@/lib/fechas";
 
 const fechaHecha = formatoFecha("corta");
 
+type Parametros = Record<string, string | string[] | undefined>;
+
+/** La página en la que está la lista, para abrir el panel de editar una tarea sin salir de ella. */
+export interface PaginaTareas {
+  ruta: string;
+  parametros: Parametros;
+}
+
+/** El id del panel derecho que edita la tarea `id`. */
+export const panelEditarTarea = (id: number) => `editar-tarea-${id}`;
+
+/** La tarea que pide editar el `?panel=` de la URL, o `null`. */
+export function tareaDelPanel(panel: string | null): number | null {
+  const m = panel ? /^editar-tarea-(\d{1,9})$/.exec(panel) : null;
+  return m ? Number(m[1]) : null;
+}
+
 /** Una lista de tareas. `conVinculo`: enseña de qué cultivo o estación es cada una. */
 export function ListaTareas({
   tareas,
@@ -31,6 +55,7 @@ export function ListaTareas({
   conVinculo = true,
   compacta = false,
   conAncla = false,
+  pagina,
 }: {
   tareas: TareaConNombres[];
   ahora_s: number;
@@ -40,6 +65,8 @@ export function ListaTareas({
   compacta?: boolean;
   /** Cada pendiente lleva su ancla (`#tarea-<id>`): solo donde la lista no se repite en la página (`/tareas`). */
   conAncla?: boolean;
+  /** Con ella, el menú de cada pendiente lleva «Editar», que abre el panel derecho en esa página. */
+  pagina?: PaginaTareas;
 }) {
   return (
     <ul className="lista-limpia pila" data-tareas={tareas.length}>
@@ -117,6 +144,18 @@ export function ListaTareas({
                 <MenuAcciones nombre={`la tarea: ${t.titulo}`} className="tarea-acciones">
                   {hecha ? null : (
                     <>
+                      {pagina ? (
+                        <EnlacePanel
+                          ruta={pagina.ruta}
+                          parametros={pagina.parametros}
+                          panel={panelEditarTarea(t.id)}
+                          variante="discreto"
+                          tamano="pequeno"
+                          aria-label={`Editar la tarea: ${t.titulo}`}
+                        >
+                          Editar
+                        </EnlacePanel>
+                      ) : null}
                       <form action={posponer}>
                         <input type="hidden" name="id" value={t.id} />
                         <input type="hidden" name="dias" value="1" />
@@ -233,6 +272,7 @@ export function BloqueTareas({
   cultivoId,
   estacionId,
   vacio,
+  pagina,
 }: {
   tareas: TareaConNombres[];
   ahora_s: number;
@@ -241,10 +281,16 @@ export function BloqueTareas({
   cultivoId?: number;
   estacionId?: number;
   vacio: string;
+  /** La página en la que está, para «Editar» cada tarea en el panel derecho. */
+  pagina?: PaginaTareas;
 }) {
   return (
     <>
-      {tareas.length === 0 ? <EstadoVacio>{vacio}</EstadoVacio> : <ListaTareas tareas={tareas} ahora_s={ahora_s} zona={zona} conVinculo={false} />}
+      {tareas.length === 0 ? (
+        <EstadoVacio>{vacio}</EstadoVacio>
+      ) : (
+        <ListaTareas tareas={tareas} ahora_s={ahora_s} zona={zona} conVinculo={false} pagina={pagina} />
+      )}
       <Plegable resumen="Apuntar una tarea">
         <FormularioTarea tipo={tipo} cultivoId={cultivoId} estacionId={estacionId} />
       </Plegable>
@@ -252,5 +298,54 @@ export function BloqueTareas({
         <Link href="/tareas">Todas las tareas</Link>
       </p>
     </>
+  );
+}
+
+/** De dónde viene una tarea vinculada, para el formulario: «de la fase «Fructificación» de su receta». */
+function origenTarea(t: TareaConNombres): string | undefined {
+  if (!tareaVinculada(t)) return undefined;
+  if (t.programacion_id !== null) return t.fase ? `de la fase «${t.fase}» de su receta` : "de su receta";
+  if (t.mantenimiento !== null) return "de un aviso de mantenimiento de su caja";
+  return "de la lista de la compra del inventario";
+}
+
+/** Una tarea, como la quiere el formulario en modo edición. */
+export function tareaEnFormulario(t: TareaConNombres, zona: string): TareaEnFormulario {
+  return {
+    id: t.id,
+    tipo: t.tipo,
+    titulo: t.titulo,
+    detalle: t.detalle,
+    vence: t.vence === null ? undefined : fechaParaCampo(t.vence, zona),
+    repetir_dias: t.repetir_dias,
+    cultivo_id: t.cultivo_id,
+    estacion_id: t.estacion_id,
+    origen: origenTarea(t),
+  };
+}
+
+/**
+ * El panel derecho de editar una tarea pendiente (`?panel=editar-tarea-<id>`): el mismo
+ * formulario de apuntarla, relleno. Al guardar vuelve a la página sin el panel. No pinta nada
+ * si el panel pedido no es ese o la tarea ya no se puede editar (hecha o en la papelera).
+ */
+export function PanelEditarTarea({ panel, zona, ruta, parametros }: { panel: string | null; zona: string } & PaginaTareas) {
+  const id = tareaDelPanel(panel);
+  const tarea = id === null ? null : buscarTarea(id);
+  if (!tarea || tarea.hecha_en !== null) return null;
+  // Los cultivos en curso y, si la tarea es de uno ya cerrado, también ese: no se pierde al guardar.
+  const cultivos = listarCultivos()
+    .filter((c) => c.fin === null || c.id === tarea.cultivo_id)
+    .map((c) => ({ id: c.id, nombre: c.nombre }));
+  return (
+    <PanelDerecho id={panelEditarTarea(tarea.id)} titulo="Editar la tarea" subtitulo={tarea.titulo} ruta={ruta} parametros={parametros}>
+      <FormularioTarea
+        key={tarea.id}
+        tarea={tareaEnFormulario(tarea, zona)}
+        volver={enlacePanel(ruta, parametros, null)}
+        cultivos={cultivos}
+        estaciones={listarEstaciones().map((e) => ({ id: e.id, nombre: e.nombre }))}
+      />
+    </PanelDerecho>
   );
 }

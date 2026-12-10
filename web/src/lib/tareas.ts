@@ -182,6 +182,56 @@ export function crearTarea(
   return buscarTarea(id, db)!;
 }
 
+/** Lo que se cambia al editar una tarea: lo mismo que se apunta, sin su origen. */
+export type EdicionTarea = Omit<NuevaTarea, "fase" | "programacion_id" | "mantenimiento" | "insumo_id">;
+
+/**
+ * Si una tarea nació de una receta, de un aviso de mantenimiento o de un insumo: entonces
+ * su tipo, su vínculo y su repetición son los de ese origen y al editarla no cambian.
+ */
+export function tareaVinculada(t: Pick<Tarea, "programacion_id" | "mantenimiento" | "insumo_id">): boolean {
+  return t.programacion_id !== null || t.mantenimiento !== null || t.insumo_id !== null;
+}
+
+/**
+ * Edita una tarea pendiente: título, tipo, detalle, fecha, repetición, cultivo y estación,
+ * con la misma validación que al apuntarla. La de una receta, un mantenimiento o un insumo
+ * (`tareaVinculada`) solo cambia título, detalle y fecha: lo demás sigue siendo el de su
+ * origen, y el vínculo no se pierde. `null` si no existe, está hecha o está en la papelera.
+ */
+export function editarTarea(
+  id: number,
+  datos: EdicionTarea,
+  zona: string,
+  db: DatabaseSync = dbCompartida(),
+): TareaConNombres | null {
+  const tarea = buscarTarea(id, db);
+  if (!tarea || tarea.hecha_en !== null) return null;
+  const vinculada = tareaVinculada(tarea);
+  const d = validar(
+    {
+      tipo: vinculada ? tarea.tipo : datos.tipo,
+      titulo: datos.titulo,
+      detalle: datos.detalle,
+      vence: datos.vence,
+      cultivo_id: vinculada ? tarea.cultivo_id : datos.cultivo_id,
+      estacion_id: vinculada ? tarea.estacion_id : datos.estacion_id,
+      repetir_dias: vinculada ? tarea.repetir_dias : datos.repetir_dias,
+    },
+    zona,
+    db,
+  );
+  const r = db
+    .prepare(
+      `UPDATE tareas SET tipo = ?, titulo = ?, detalle = ?, cultivo_id = ?, estacion_id = ?, vence = ?, repetir_dias = ?
+        WHERE id = ? AND hecha_en IS NULL AND borrada_en IS NULL`,
+    )
+    .run(d.tipo, d.titulo, d.detalle, d.cultivo_id, d.estacion_id, d.vence, d.repetir_dias, id);
+  if (Number(r.changes) === 0) return null;
+  avisarTarea(id, db);
+  return buscarTarea(id, db);
+}
+
 /**
  * Marca una tarea como hecha. Si se repite, crea la siguiente, a `repetir_dias` días de hoy
  * (no de su fecha: una tarea hecha con retraso no deja la siguiente ya vencida). Devuelve la
