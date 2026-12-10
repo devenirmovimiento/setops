@@ -23,6 +23,7 @@ import { RedirigirAncla } from "../../componentes/redirigir-ancla";
 import { EnlacePanel, PanelDerecho, panelPedido } from "../../componentes/panel-derecho";
 import { SeccionConsignas } from "../../componentes/seccion-consignas";
 import { PanelEditarTarea } from "../../componentes/tareas";
+import { PanelEditarAnotacion, anotacionDelPanel } from "./secciones/diario";
 import { contextoCultivo } from "./secciones/contexto";
 import { PINTORES_CULTIVO } from "./secciones";
 
@@ -70,7 +71,7 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
   const cajaEnPanel = cultivo.fin === null && panel === "consignas" ? buscarEstacion(cultivo.estacion_id) : null;
   const anotarEnPanel = panel === "anotar";
   const consignasDeCaja = cajaEnPanel ? (await recolector().instantanea(cajaEnPanel)).vivo.consignas : null;
-  const base = contextoCultivo(cultivo, pagina, parametros, anotarEnPanel);
+  const base = contextoCultivo(cultivo, pagina, parametros, anotarEnPanel || anotacionDelPanel(panel) !== null);
   const { ruta, enCurso, estancias, programaciones, cosecha, usadas } = base;
   const presentes: Partial<Record<IdSeccionCultivo, boolean>> = {
     caja: enCurso || estancias.length > 1,
@@ -174,6 +175,9 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
           <SeccionConsignas estacion={cajaEnPanel} consignas={consignasDeCaja} />
         </PanelDerecho>
       ) : null}
+
+      {/* «Editar» de una anotación del diario (`?panel=editar-anotacion-<id>`). */}
+      <PanelEditarAnotacion ctx={ctx} panel={panel} />
 
       {/* «Editar» de una de sus tareas (`?panel=editar-tarea-<id>`). */}
       <PanelEditarTarea panel={panel} zona={base.zona} ruta={ruta} parametros={parametros} />

@@ -799,6 +799,84 @@ export function anotar(cultivoId: number, a: NuevaAnotacion, db: DatabaseSync = 
   return db.prepare("SELECT * FROM anotaciones WHERE id = ?").get(id) as unknown as Anotacion;
 }
 
+/** Lo que se cambia al editar una anotación: ni su tipo ni sus fotos. */
+export interface EdicionAnotacion {
+  texto?: string;
+  /** Solo en cosechas. Sin él (o `null`), sin peso. */
+  peso_g?: number | null;
+  /** Solo en cosechas. Sin él, la que tenía. */
+  oleada?: number | null;
+  /** Segundos Unix. Sin él, la que tenía. En un cambio de fase no se cambia. */
+  ts?: number;
+  /** Sustituyen a las que tenía; sin ellas, se quitan. */
+  etiquetas?: string[];
+}
+
+/**
+ * Corrige una anotación del diario sin borrarla: su texto, su fecha y hora, su peso y su
+ * oleada (estos dos, solo en las cosechas) y sus etiquetas, con las validaciones de
+ * `anotar`. El tipo, las fotos y el id (el ancla `#anotacion-<id>`) se quedan. En un cambio
+ * de fase solo cambian el texto y las etiquetas: su fecha ordena las fases. Devuelve la
+ * anotación con sus etiquetas, o `null` si no existe o está en la papelera.
+ */
+export function editarAnotacion(
+  id: number,
+  d: EdicionAnotacion,
+  db: DatabaseSync = dbCompartida(),
+): AnotacionConEtiquetas | null {
+  const a = db.prepare("SELECT * FROM anotaciones WHERE id = ? AND borrada_en IS NULL").get(id) as unknown as
+    | Anotacion
+    | undefined;
+  if (!a) return null;
+  const texto = limpio(d.texto, "texto", "El texto");
+  let etiquetas: string[];
+  try {
+    etiquetas = leerEtiquetas((d.etiquetas ?? []).join(",")).sort((x, y) => x.localeCompare(y, "es"));
+  } catch (e) {
+    if (e instanceof EtiquetaInvalida) throw new CultivoInvalido(e.message);
+    throw e;
+  }
+  const peso_g = peso(d.peso_g, "El peso cosechado");
+  if (peso_g !== null && a.tipo !== "cosecha") throw new CultivoInvalido("El peso solo se apunta en las cosechas.");
+  if (!texto && a.tipo !== "cosecha") throw new CultivoInvalido("Escribe algo en la anotación.");
+  if (a.tipo === "fase" && !texto) throw new CultivoInvalido("Escribe a qué fase pasa.");
+  const ts = d.ts === undefined ? a.ts : instante(d.ts, "la fecha");
+  if (a.tipo === "fase" && ts !== a.ts) {
+    throw new CultivoInvalido("En un cambio de fase solo se cambian el texto y las etiquetas: su fecha ordena las fases.");
+  }
+  let oleada = a.oleada;
+  if (d.oleada !== undefined && d.oleada !== null) {
+    if (a.tipo !== "cosecha") throw new CultivoInvalido("La oleada solo se apunta en las cosechas.");
+    if (!Number.isInteger(d.oleada) || d.oleada < 1) throw new CultivoInvalido("La oleada tiene que ser un número entero desde 1.");
+    // Sin contar esta cosecha: si era la única de la última oleada, puede seguir en ella.
+    const f = db
+      .prepare(
+        `SELECT MAX(oleada) AS n FROM anotaciones
+          WHERE cultivo_id = ? AND tipo = 'cosecha' AND borrada_en IS NULL AND id <> ?`,
+      )
+      .get(a.cultivo_id, id) as { n: number | null };
+    const siguiente = (f.n === null ? 0 : Number(f.n)) + 1;
+    if (d.oleada > siguiente) {
+      throw new CultivoInvalido(`La oleada no puede saltarse números: la siguiente es la ${siguiente}.`);
+    }
+    oleada = d.oleada;
+  }
+  db.exec("BEGIN");
+  try {
+    db.prepare("UPDATE anotaciones SET texto = ?, ts = ?, peso_g = ?, oleada = ? WHERE id = ?").run(texto, ts, peso_g, oleada, id);
+    db.prepare("DELETE FROM anotacion_etiquetas WHERE anotacion_id = ?").run(id);
+    const etiquetar = db.prepare("INSERT INTO anotacion_etiquetas (anotacion_id, etiqueta) VALUES (?, ?)");
+    for (const e of etiquetas) etiquetar.run(id, e);
+    db.exec("COMMIT");
+  } catch (e) {
+    db.exec("ROLLBACK");
+    throw e;
+  }
+  avisarCultivo("anotacion", a.cultivo_id, db);
+  const nueva = db.prepare("SELECT * FROM anotaciones WHERE id = ?").get(id) as unknown as Anotacion;
+  return { ...nueva, etiquetas };
+}
+
 /** Número de la última oleada con alguna cosecha en el cultivo, o `null` si no hay ninguna con oleada. */
 export function ultimaOleada(cultivoId: number, db: DatabaseSync = dbCompartida()): number | null {
   const f = db

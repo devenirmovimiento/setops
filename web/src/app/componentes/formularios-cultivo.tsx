@@ -9,6 +9,7 @@ import { useActionState, useState } from "react";
 import { ESPECIES, buscarEspecie } from "@/lib/especies";
 import {
   anotarEnDiario,
+  editarAnotacionDiario,
   cambiarDeFase,
   seguirSalida,
   cerrar,
@@ -612,17 +613,34 @@ const CAMPOS_ANOTACION: Record<string, { etiqueta: string; ejemplo: string; ayud
   incidencia: { etiqueta: "Qué ha pasado", ejemplo: "Moho verde en una esquina; retirado", ayuda: "Un problema: contaminación, plaga, un fallo de la caja…", obligatorio: true, boton: "Anotar la incidencia" },
 };
 
+/** Una anotación, como la quiere el formulario para editarla. */
+export interface AnotacionEnFormulario {
+  id: number;
+  tipo: string;
+  texto: string;
+  peso_g: number | null;
+  oleada: number | null;
+  /** `AAAA-MM-DDTHH:MM` en la zona de la web. */
+  ts: string;
+  etiquetas: string[];
+}
+
 /**
  * Anotación rápida en el diario. Primero se elige el tipo y el formulario enseña solo sus
  * campos: en una cosecha, el peso y la oleada (la última apuntada, `ultimaOleada`, 1 si no
  * hay ninguna, o empezar la siguiente) delante del comentario. La fecha, vacía, es ahora.
  * Tras anotar, el formulario vuelve entero a «Nota»: el tipo y sus campos, no solo el texto.
+ *
+ * Con `anotacion` la edita (el panel derecho de «Editar» del diario): relleno, sin elegir el
+ * tipo y sin fotos, que no cambian; un cambio de fase tampoco deja cambiar la fecha.
  */
 export function FormularioAnotacion({
   cultivoId,
   ultimaOleada,
   tipoInicial = "nota",
   etiquetasUsadas = [],
+  anotacion,
+  volver,
 }: {
   cultivoId: number;
   ultimaOleada: number | null;
@@ -630,9 +648,19 @@ export function FormularioAnotacion({
   tipoInicial?: string;
   /** Las etiquetas ya usadas en el diario, para el autocompletado. */
   etiquetasUsadas?: string[];
+  /** La anotación que se edita. */
+  anotacion?: AnotacionEnFormulario;
+  /** Al editar, la página a la que volver tras guardar (la misma, sin el panel). */
+  volver?: string;
 }) {
-  const [estado, accion, enviando] = useActionState<EstadoCultivo | null, FormData>(anotarEnDiario, null);
-  const [tipo, setTipo] = useState(Object.hasOwn(CAMPOS_ANOTACION, tipoInicial) ? tipoInicial : "nota");
+  const editando = anotacion !== undefined;
+  const [estado, accion, enviando] = useActionState<EstadoCultivo | null, FormData>(
+    editando ? editarAnotacionDiario : anotarEnDiario,
+    null,
+  );
+  const [tipo, setTipo] = useState(
+    anotacion?.tipo ?? (Object.hasOwn(CAMPOS_ANOTACION, tipoInicial) ? tipoInicial : "nota"),
+  );
   // Mientras el navegador reduce las fotos elegidas no se puede enviar (campo-fotos.tsx).
   const [reduciendo, setReduciendo] = useState(false);
   // Al anotar bien, React vacía los campos del formulario pero no este estado: sin esto el
@@ -641,11 +669,11 @@ export function FormularioAnotacion({
   const [marcaVista, setMarcaVista] = useState(0);
   if (estado && estado.marca !== marcaVista) {
     setMarcaVista(estado.marca);
-    if (estado.ok) setTipo("nota");
+    if (estado.ok && !editando) setTipo("nota");
   }
   const campos = CAMPOS_ANOTACION[tipo] ?? CAMPOS_ANOTACION.nota;
   const texto = (
-    <Campo key="texto" etiqueta={campos.etiqueta} ayuda={campos.ayuda}>
+    <Campo key="texto" etiqueta={campos.etiqueta} ayuda={editando && tipo === "fase" ? undefined : campos.ayuda}>
       <textarea
         id="texto-anotacion"
         name="texto"
@@ -653,50 +681,86 @@ export function FormularioAnotacion({
         maxLength={2000}
         required={campos.obligatorio}
         placeholder={campos.ejemplo}
+        defaultValue={anotacion?.texto}
       />
     </Campo>
   );
   return (
-    <form action={accion} className="formulario-cultivo pila hueco-4" data-tipo-anotacion={tipo}>
+    <form
+      action={accion}
+      className="formulario-cultivo pila hueco-4"
+      data-tipo-anotacion={tipo}
+      data-formulario={editando ? "editar-anotacion" : "anotacion"}
+      data-editar-anotacion={anotacion?.id}
+    >
       <input type="hidden" name="cultivo" value={cultivoId} />
-      <fieldset className="tipos-anotacion">
-        <legend>Qué anotas</legend>
-        {TIPOS.map((t) => (
-          <label key={t.valor} className="tipo-anotacion" data-tipo={t.valor}>
-            <input
-              type="radio"
-              name="tipo"
-              value={t.valor}
-              checked={tipo === t.valor}
-              onChange={() => setTipo(t.valor)}
-            />
-            <span>{t.texto}</span>
-          </label>
-        ))}
-      </fieldset>
+      {anotacion ? (
+        <>
+          <input type="hidden" name="id" value={anotacion.id} />
+          <input type="hidden" name="ts_antes" value={anotacion.ts} />
+          {volver ? <input type="hidden" name="volver" value={volver} /> : null}
+          <p className="meta" data-tipo-fijo={tipo}>
+            {TIPOS.find((t) => t.valor === tipo)?.texto ?? tipo}.{" "}
+            {tipo === "fase"
+              ? "Su fecha ordena las fases del cultivo: aquí solo se cambian el texto y las etiquetas."
+              : "El tipo y las fotos no se cambian aquí."}
+          </p>
+        </>
+      ) : (
+        <fieldset className="tipos-anotacion">
+          <legend>Qué anotas</legend>
+          {TIPOS.map((t) => (
+            <label key={t.valor} className="tipo-anotacion" data-tipo={t.valor}>
+              <input
+                type="radio"
+                name="tipo"
+                value={t.valor}
+                checked={tipo === t.valor}
+                onChange={() => setTipo(t.valor)}
+              />
+              <span>{t.texto}</span>
+            </label>
+          ))}
+        </fieldset>
+      )}
       {/* key: al cambiar de tipo, sus campos entran de nuevo (y se animan). */}
       <div className="campos-anotacion" key={tipo}>
         {tipo === "cosecha" ? (
           <div className="campos">
             <Campo etiqueta="Peso cosechado" unidad="g">
-              <input id="peso-anotacion" name="peso_g" inputMode="decimal" autoComplete="off" placeholder="350" />
+              <input
+                id="peso-anotacion"
+                name="peso_g"
+                inputMode="decimal"
+                autoComplete="off"
+                placeholder="350"
+                defaultValue={anotacion?.peso_g === null || anotacion === undefined ? undefined : String(anotacion.peso_g).replace(".", ",")}
+              />
             </Campo>
-            <CampoOleada ultima={ultimaOleada} />
+            {/* Al editar, la suya elegida; una cosecha antigua «sin oleada» se queda así. */}
+            {anotacion?.oleada === null ? null : <CampoOleada ultima={ultimaOleada} elegida={anotacion?.oleada ?? undefined} />}
           </div>
         ) : null}
         {texto}
       </div>
-      <div className="campos">
-        <Campo etiqueta="Cuándo" ayuda="Vacío: ahora.">
-          <input id="ts-anotacion" name="ts" type="datetime-local" />
-        </Campo>
-      </div>
+      {editando && tipo === "fase" ? null : (
+        <div className="campos">
+          <Campo etiqueta="Cuándo" ayuda={editando ? undefined : "Vacío: ahora."}>
+            <input id="ts-anotacion" name="ts" type="datetime-local" defaultValue={anotacion?.ts} required={editando} />
+          </Campo>
+        </div>
+      )}
       {/* key: tras cada respuesta el formulario se vacía, y el estado del campo con él. */}
-      <CampoEtiquetas key={`etiquetas-${estado?.ok ? estado.marca : 0}`} id="etiquetas-anotacion" usadas={etiquetasUsadas} />
-      <CampoFotos key={estado?.marca ?? 0} alOcupado={setReduciendo} />
+      <CampoEtiquetas
+        key={`etiquetas-${estado?.ok ? estado.marca : 0}`}
+        id="etiquetas-anotacion"
+        usadas={etiquetasUsadas}
+        valorInicial={anotacion?.etiquetas.join(", ")}
+      />
+      {editando ? null : <CampoFotos key={estado?.marca ?? 0} alOcupado={setReduciendo} />}
       <div className="fila">
         <Boton type="submit" disabled={enviando || reduciendo}>
-          {enviando ? "Anotando…" : campos.boton}
+          {editando ? (enviando ? "Guardando…" : "Guardar los cambios") : enviando ? "Anotando…" : campos.boton}
         </Boton>
       </div>
       <MensajeResultado resultado={estado} />
@@ -704,8 +768,11 @@ export function FormularioAnotacion({
   );
 }
 
-/** Selector de la oleada de una cosecha: de la 1 a la siguiente de la última, con la última elegida. */
-export function CampoOleada({ ultima }: { ultima: number | null }) {
+/**
+ * Selector de la oleada de una cosecha: de la 1 a la siguiente de la última, con la última
+ * elegida (o `elegida`, la de la cosecha que se edita).
+ */
+export function CampoOleada({ ultima, elegida }: { ultima: number | null; elegida?: number }) {
   const actual = ultima ?? 1;
   const siguiente = ultima === null ? null : ultima + 1;
   const numeros = Array.from({ length: siguiente ?? actual }, (_, i) => i + 1);
@@ -719,7 +786,7 @@ export function CampoOleada({ ultima }: { ultima: number | null }) {
       }
     >
       {/* key: al apuntar una oleada nueva, el selector vuelve a proponer la última. */}
-      <select key={actual} id="oleada-anotacion" name="oleada" defaultValue={String(actual)}>
+      <select key={actual} id="oleada-anotacion" name="oleada" defaultValue={String(elegida ?? actual)}>
         {numeros.map((n) => (
           <option key={n} value={n}>
             {n === siguiente ? `${n} (nueva)` : n === actual ? `${n} (actual)` : String(n)}

@@ -204,6 +204,40 @@ describe("recorridos de las olas 12 a 17 con los datos de demostración", () => 
     expect(panel).toContain("de un aviso de mantenimiento de su caja");
   });
 
+  it.skipIf(!navegador)("«Editar» de una cosecha del diario corrige su peso en el panel derecho; la foto y el ancla se quedan", { timeout: 60_000 }, async () => {
+    const id = s.cultivos.enCurso;
+    const ruta = rutaPaginaCultivo(id, "diario");
+    const antes = await html(ruta);
+    const anotacion = /<li[^>]*id="anotacion-(\d+)"(?:(?!<\/li>)[\s\S])*?Primeras setas/.exec(antes)?.[1];
+    expect(anotacion).toBeDefined();
+    expect(await html(rutaPaginaCultivo(id, "rendimiento"))).toContain("150 g");
+
+    const contexto = await navegador!.newContext({ locale: "es-ES" });
+    const p = await contexto.newPage();
+    await p.goto(`${e.url}${ruta}`);
+    const fila = p.locator(`li#anotacion-${anotacion}`);
+    await fila.locator("[data-menu-acciones] > summary").click();
+    await fila.getByRole("link", { name: /^Editar la anotación del / }).click();
+    const formulario = p.locator(`aside[data-panel="editar-anotacion-${anotacion}"] form[data-formulario="editar-anotacion"]`);
+    await expect.poll(() => formulario.locator("#peso-anotacion").inputValue()).toBe("150");
+    expect(await formulario.locator('input[type="file"]').count()).toBe(0);
+    await formulario.locator("#peso-anotacion").fill("175");
+    await formulario.locator("#texto-anotacion").fill("Primeras setas, pesadas de nuevo");
+    await formulario.getByRole("button", { name: "Guardar los cambios" }).click();
+    // Al guardar, el panel se cierra y vuelve a la anotación.
+    await p.waitForURL((u) => !u.searchParams.has("panel"), { timeout: 15_000 });
+    expect(new URL(p.url()).hash).toBe(`#anotacion-${anotacion}`);
+    await contexto.close();
+
+    const despues = await html(ruta);
+    const li = new RegExp(`<li[^>]*id="anotacion-${anotacion}"[\\s\\S]*?data-fotos="(\\d+)"`).exec(despues);
+    expect(li?.[0]).toContain("Primeras setas, pesadas de nuevo");
+    expect(Number(li?.[1])).toBeGreaterThan(0);
+    const rendimiento = await html(rutaPaginaCultivo(id, "rendimiento"));
+    expect(rendimiento).toContain("175 g");
+    expect(rendimiento).not.toContain("150 g");
+  });
+
   it.skipIf(!navegador)(
     "receta con ramas: la cosecha sigue la rama, crea las tareas de la fase nueva y dispara la regla del cultivo",
     { timeout: 120_000 },

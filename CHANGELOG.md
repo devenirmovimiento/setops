@@ -11,6 +11,12 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Web 0.14.0 — 2026-12-10
 
+- (web) **Editar una anotación del diario.** «Editar» en el menú «⋯» de cada anotación abre el
+  panel derecho con el formulario de anotar, relleno y sin el campo de fotos: se corrigen el
+  texto, la fecha y hora, el peso y la oleada (en las cosechas) y las etiquetas sin borrarla y
+  rehacerla. Las fotos, el tipo y su ancla (`#anotacion-<id>`) se quedan; el rendimiento, las
+  marcas de las gráficas y la búsqueda del diario salen ya con lo corregido. Un cambio de fase
+  solo deja cambiar el texto y las etiquetas, porque su fecha ordena las fases.
 - (web) **Cambiar de caja desde la cabecera del móvil.** Con más de una estación, junto al nombre
   de la caja sale un ▾ que abre las demás: cada una lleva a la misma subsección (del «Histórico»
   de una al de la otra) y dice cuántas alertas pendientes tiene. Antes había que abrir «Más» y
