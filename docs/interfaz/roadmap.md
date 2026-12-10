@@ -75,8 +75,7 @@ Las tareas viven en Incubar (objetivo «Setops»), encadenadas con dependencias 
   descarga PNG/SVG en una línea discreta.
 - Hecho en web 0.12.0 (2026-12-10): gráficas más altas en el móvil, con un segundo dibujo de
   360 × 270 para pantallas estrechas en líneas, comparar cajas, distribución y actividad.
-- Queda: el rango libre aún pide marcar «Entre dos fechas» además de poner las fechas; las
-  gráficas del rendimiento de cultivos y la salud de la placa siguen con un solo dibujo.
+- Queda: las gráficas del rendimiento de cultivos y la salud de la placa siguen con un solo dibujo.
 
 ### 7. Uso diario, remate visual y funciones (trazado el 2026-12-10 sobre la web 0.12.0)
 - Uso diario: el chip de estado general se abre con sus motivos y enlaces; selector de caja en la
@@ -94,6 +93,8 @@ Las tareas viven en Incubar (objetivo «Setops»), encadenadas con dependencias 
   panel derecho (un cambio de fase, solo texto y etiquetas).
 - Hecho en web 0.15.0: «Estaciones» sin repetir cada caja; con cuatro o menos, la comparación va
   bajo las tarjetas con solo una fila de franjas en escala común y las gráficas.
+- Hecho: rango libre de `/graficas` sin marcar «Entre dos fechas» (el formulario manda `r0`,
+  `desde0` y `hasta0`, y la dirección se limpia al llegar).
 - Son 17 tareas en Incubar (objetivo «Setops»), con sus dependencias; cada una marca aquí lo suyo
   como hecho al cerrar. Lo que queda en las secciones 5 y 6 está entre ellas.
 

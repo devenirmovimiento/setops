@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import { redirect } from "next/navigation";
 import { listarCultivos } from "@/lib/cultivos";
 import {
   ESTILOS_SERIE,
@@ -23,6 +24,7 @@ import {
   type Parametros,
   type Ventana,
 } from "@/lib/explorador";
+import { MarcarLibreAlCambiarFecha } from "./marcar-libre";
 import { cargarActividadExplorador } from "@/lib/actividad-datos";
 import { cargarExplorador, type DatosExplorador } from "@/lib/explorador-datos";
 import { fechaHora } from "@/lib/grafica";
@@ -61,6 +63,11 @@ export default async function Graficas({ searchParams }: { searchParams: Promise
   await cargarVista();
   const zona = zonaHoraria();
   const parametros = await searchParams;
+  // Los campos de partida del formulario (`r0`, `desde0`, `hasta0`) solo sirven para leerlo:
+  // la dirección que queda, y la que se comparte, es la limpia.
+  if (parametros.r0 !== undefined || parametros.desde0 !== undefined || parametros.hasta0 !== undefined) {
+    redirect(enlaceExplorador(leerEstado(parametros)));
+  }
   const cultivos = listarCultivos();
   if (leerEstado(parametros).tipo === "actividad") {
     const actividad = cargarActividadExplorador(parametros, { zona });
@@ -350,6 +357,9 @@ function Cabecera({
       {configurar ? (
         <PanelDerecho id="configurar" titulo="Configurar la gráfica" subtitulo="Qué se ve, el periodo y cómo" ruta="/graficas" parametros={parametros}>
           <form method="get" action="/graficas" className="formulario-explorador">
+            <input type="hidden" name="r0" value={estado.rango ?? ""} />
+            <input type="hidden" name="desde0" value={estado.desde ?? ""} />
+            <input type="hidden" name="hasta0" value={estado.hasta ?? ""} />
             <fieldset>
               <legend>Tipo de gráfica</legend>
               <div className="opciones-explorador">
@@ -443,11 +453,12 @@ function Cabecera({
                   <input type="radio" name="r" value="libre" defaultChecked={estado.rango === "libre"} /> Entre dos fechas:
                 </label>
                 <label>
-                  desde <input type="date" name="desde" defaultValue={estado.desde ?? ""} />
+                  desde <input type="date" name="desde" defaultValue={estado.desde ?? ""} data-fecha-libre />
                 </label>
                 <label>
-                  hasta <input type="date" name="hasta" defaultValue={estado.hasta ?? ""} />
+                  hasta <input type="date" name="hasta" defaultValue={estado.hasta ?? ""} data-fecha-libre />
                 </label>
+                <MarcarLibreAlCambiarFecha />
               </div>
             </fieldset>
 

@@ -339,7 +339,13 @@ export function leerEstado(p: Parametros): EstadoExplorador {
   const magnitudes = IDS_MAGNITUD.filter((m) => pedidas.includes(m));
   const desde = uno(p.desde);
   const hasta = uno(p.hasta);
-  const r = uno(p.r);
+  let r = uno(p.r);
+  // El formulario manda con qué se pintó (`r0`, `desde0`, `hasta0`): si las fechas han cambiado y
+  // el radio no, la persona quería ese tramo aunque no marcara «Entre dos fechas». Si tocó el radio,
+  // gana el radio. Los enlaces sin `r0` (los de siempre) se leen como antes.
+  if (p.r0 !== undefined && r !== "libre" && r === uno(p.r0) && (desde !== uno(p.desde0) || hasta !== uno(p.hasta0))) {
+    r = desde !== null || hasta !== null ? "libre" : r;
+  }
   let rango: RangoExplorador | null = null;
   if (r === "libre" || r === "cultivo" || (RANGOS_RAPIDOS as readonly string[]).includes(r ?? "")) {
     rango = r as RangoExplorador;
