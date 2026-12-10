@@ -9,6 +9,13 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+- (web) **Gráficas guardadas en el explorador.** En «Configurar» de `/graficas`, «Guardar esta
+  gráfica» con un nombre guarda las cajas o el cultivo, las magnitudes, el periodo y cómo se ve;
+  bajo la cabecera, la fila «Guardadas» lleva a cada una, y en el mismo panel se renombran y se
+  borran (con confirmación). Un periodo rápido queda relativo («7 días») y uno entre dos fechas,
+  con sus fechas; el tramo acercado no se guarda. Un nombre repetido da un error claro. También
+  salen en la paleta de Ctrl+K. Sin ninguna guardada, la página queda como antes. Migración 47
+  (tabla `graficas_guardadas`), que se aplica sola al arrancar.
 - (web) **Gráficas del rendimiento y de comparar cultivos más altas en el móvil.** Las curvas de
   cosecha acumulada, las cosechas apiladas por semana o mes, las nubes de clima y rendimiento, las
   barras por oleada de un cultivo y las gráficas de comparar cultivos llevan, como las del

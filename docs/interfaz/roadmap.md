@@ -100,6 +100,8 @@ Las tareas viven en Incubar (objetivo «Setops»), encadenadas con dependencias 
   hora antes, en «Ahora», «Estaciones» y la tarjeta de cada caja.
 - Hecho: rango libre de `/graficas` sin marcar «Entre dos fechas» (el formulario manda `r0`,
   `desde0` y `hasta0`, y la dirección se limpia al llegar).
+- Hecho en web 0.17.0: gráficas guardadas en el explorador (fila «Guardadas» bajo la cabecera,
+  guardar, renombrar y borrar en «Configurar», y en la paleta de Ctrl+K).
 - Son 17 tareas en Incubar (objetivo «Setops»), con sus dependencias; cada una marca aquí lo suyo
   como hecho al cerrar. Lo que queda en las secciones 5 y 6 está entre ellas.
 

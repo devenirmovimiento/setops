@@ -1,5 +1,6 @@
 // Búsqueda global (la paleta de Ctrl+K y la página `/buscar`): cultivos, estaciones, tareas,
-// recetas, especies, anotaciones del diario, las páginas de la web y las acciones frecuentes.
+// recetas, especies, anotaciones del diario, las páginas de la web y las acciones frecuentes
+// (entre ellas, abrir cada gráfica guardada del explorador).
 //
 // Se resuelve aquí, en el servidor. Lo que vive en SQLite se busca con `LIKE` sobre el texto
 // pasado por `sin_acentos()`, una función que se registra en la conexión y que normaliza
@@ -25,6 +26,7 @@ import {
 import { TIPOS_ANOTACION, type TipoAnotacion } from "./cultivos";
 import { db as dbCompartida } from "./db";
 import { ESPECIES } from "./especies";
+import { listarGraficasGuardadas } from "./graficas-guardadas";
 import { RECETAS_PREDEFINIDAS, anclaReceta } from "./recetas";
 import { enlaceAnotar, enlaceNuevoCultivo } from "./secciones-cultivo";
 import { PAGINAS_ESTACION, rutaPagina, rutaSeccion } from "./secciones-estacion";
@@ -209,6 +211,12 @@ export function buscar(consulta: unknown, opciones: OpcionesBusqueda = {}, db: D
       titulo: `Abrir las consignas de ${e.nombre}`,
       detalle: "Configuración de la estación",
       href: enlaceCon(rutaSeccion(e.id, "consignas"), {}, "consignas"),
+    })),    // Las gráficas guardadas del explorador (src/lib/graficas-guardadas.ts).
+    ...listarGraficasGuardadas(db).map((g) => ({
+      id: `accion-grafica-${g.id}`,
+      titulo: `Abrir la gráfica «${g.nombre}»`,
+      detalle: "Gráficas guardadas",
+      href: g.href,
     })),
   ];
   const suyas = filtrar(acciones, (a) => a.titulo, terminos, limite);
