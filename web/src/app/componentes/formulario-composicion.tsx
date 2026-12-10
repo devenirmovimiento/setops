@@ -37,6 +37,7 @@ import {
   type ValoresCompletos,
 } from "@/lib/composicion-formulario";
 import { rutaSeccion } from "@/lib/secciones-estacion";
+import { anclaSalida } from "@/lib/menu-salida";
 import { enlaceCon } from "@/lib/vista";
 import { cambiarComposicion, type EstadoAccionComposicion } from "../estaciones/[id]/acciones";
 import { MensajeResultado } from "./compartidos";
@@ -131,7 +132,8 @@ export function FormularioComposicion({
   const cambiar = (id: string, cambio: Partial<ValorSalidaCompleta>) =>
     setValores((v) => ({ ...v, salidas: v.salidas.map((s) => (s.id === id ? { ...s, ...cambio } : s)) }));
 
-  const enlacePrueba = (id: string) => enlaceCon(rutaSeccion(estacionId, "prueba"), {}, `prueba-${id}`);
+  // El menú de cada salida, en «Salidas» de esta misma página: lo abre su ancla.
+  const enlacePrueba = (id: string) => enlaceCon(rutaSeccion(estacionId, "salidas"), {}, anclaSalida(id));
 
   return (
     <form ref={formulario} action={accion} className="formulario-consignas" data-composicion>
@@ -563,7 +565,7 @@ export function FormularioComposicion({
           </p>
         ) : resultado?.ok && resultado.reinicio ? (
           <p className="fila hueco-2" data-probar-tras-composicion>
-            <Link href={enlaceCon(rutaSeccion(estacionId, "prueba"), {}, "prueba")}>Probar las salidas</Link>
+            <Link href={enlaceCon(rutaSeccion(estacionId, "salidas"), {}, "salidas")}>Probar las salidas (toca cada una en «Salidas»)</Link>
           </p>
         ) : null}
       </MensajeResultado>

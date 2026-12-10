@@ -9,6 +9,17 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+## Web 0.8.0 — 2026-12-10
+
+- (web) **Cada salida despliega su menú.** Al tocar el nombre de un atomizador, del
+  ventilador o del calentador (también de las salidas añadidas) en «Ahora» o en la tabla
+  «Salidas» de «Placa y composición», se abre un desplegable con su modo manual (Auto,
+  Encendido, Apagado) y sus dos pruebas (encender 5 s y parpadear 3 veces), con lo que no se
+  puede ahora y por qué. Desaparecen las secciones «Control manual» y «Probar las salidas».
+- (web) **«Placa y composición», toda desplegada** y con el esquema de conexión justo debajo de
+  «Cambiar la composición». «Chip, red y diagnóstico» pasa a «Diagnóstico» y «Salud en el
+  último mes» a «Registro».
+
 ## Web 0.7.0 — 2026-12-09
 
 - (web) **Control manual de las salidas** en la página de cada estación (sección «Control

@@ -147,12 +147,3 @@
   margin: 0;
 }
 
-.tabla-prueba .fila {
-  flex-wrap: nowrap;
-}
-
-@container contenido (width <= 40rem) {
-  .tabla-prueba.tabla-fichas .fila {
-    flex-wrap: wrap;
-  }
-}

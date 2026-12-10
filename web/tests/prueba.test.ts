@@ -6,7 +6,8 @@ import type { DatabaseSync } from "node:sqlite";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { SeccionPrueba } from "@/app/componentes/seccion-prueba";
+import { MenuSalida } from "@/app/componentes/menu-salida";
+import { opcionesSalida } from "@/lib/menu-salida";
 import { TarjetaEstado } from "@/app/componentes/tarjeta-estado";
 import { ClienteEstacion, comprobarEstado } from "@/lib/api-estacion/cliente";
 import {
@@ -446,21 +447,28 @@ describe("panel: sección, acción y evento", () => {
     return JSON.stringify(tablas.map((t) => [t.name, db.prepare(`SELECT * FROM "${t.name}"`).all()]));
   }
 
+  /** Los menús de todas las salidas de la estación, como los pinta el panel. */
   function seccion(e: Pick<Estacion, "id" | "capacidades" | "version_api"> & Partial<Pick<Estacion, "tiene_clave_ota">>, conexion: "conectada" | "desconectada" = "conectada") {
-    return renderToStaticMarkup(createElement(SeccionPrueba, { estacion: e, estado: sim.estacion.estado(), conexion }));
+    const estado = sim.estacion.estado();
+    return Object.keys(estado.actuadores)
+      .map((id) => {
+        const opciones = opcionesSalida(e, estado, conexion, id);
+        return opciones
+          ? renderToStaticMarkup(createElement(MenuSalida, { estacionId: e.id, tieneClave: e.tiene_clave_ota === true, opciones, nombre: id }))
+          : "";
+      })
+      .join("");
   }
 
   it("con la caja fuera de servicio se puede probar si el firmware lo admite; si no, los botones se desactivan y se dice por qué", () => {
     sim.estacion.cambiarServicio(true);
     const botones = (html: string) => [...html.matchAll(/<button[^>]*name="prueba"[^>]*>/g)].map((m) => m[0]);
-    // El simulador anuncia `prueba_fuera_de_servicio`: botones activos y la nota de que sigue fuera de servicio.
+    // El simulador anuncia `prueba_fuera_de_servicio`: botones activos.
     const admite = seccion({ ...estacion, capacidades: sim.estacion.info().capacidades });
-    expect(admite).toContain('data-prueba-fuera="si"');
     expect(botones(admite).length).toBeGreaterThan(0);
     expect(botones(admite).filter((b) => b.includes("disabled"))).toEqual([]);
     // Un firmware anterior: desactivados, con el motivo.
     const viejo = seccion({ ...estacion, capacidades: [CAPACIDADES.prueba, CAPACIDADES.fuera_de_servicio] });
-    expect(viejo).toContain('data-prueba-fuera="no"');
     expect(botones(viejo).every((b) => b.includes("disabled"))).toBe(true);
     expect(viejo).toContain("caja fuera de servicio");
   });
@@ -472,7 +480,6 @@ describe("panel: sección, acción y evento", () => {
     expect(sin.ok).toBe(false);
     expect(sin.mensaje).toContain("escribe la contraseña");
     expect(seccion(estacion)).toContain('data-clave="pedida"');
-    expect(seccion(estacion)).toMatch(/<input id="prueba-clave"[^>]*required/);
     // Una mala con «recordar» no se guarda.
     const mala = formulario("ventilador:encender", "otra-clave-distinta");
     mala.set("recordar", "si");
@@ -489,18 +496,15 @@ describe("panel: sección, acción y evento", () => {
     expect(sola.ok).toBe(true);
     const conClave = seccion({ ...estacion, tiene_clave_ota: true });
     expect(conClave).toContain('data-clave="guardada"');
-    expect(conClave).not.toMatch(/<input id="prueba-clave"[^>]*required/);
+    expect(conClave).not.toContain('data-clave="pedida"');
     // La contraseña no queda en los eventos.
     expect(JSON.stringify(eventos())).not.toContain(CLAVE);
   });
 
-  it("la sección sale solo con la capacidad, con la advertencia, la contraseña y los dos botones por salida", () => {
-    sim.estacion.activoBajo = { ventilador: true };
+  it("cada salida lleva en su menú la advertencia, la contraseña y sus dos pruebas; sin la capacidad, no", () => {
     const html = seccion(estacion);
-    expect(html).toContain("<h2>Probar las salidas</h2>");
-    expect(html).toContain("Enciende la salida de verdad y sin mirar los sensores.");
-    const clave = /<input id="prueba-clave"[^>]*>/.exec(html)?.[0] ?? "";
-    expect(clave).toContain('name="clave"');
+    expect(html).toContain("Enciende de verdad y sin mirar los sensores");
+    const clave = /<input[^>]*name="clave"[^>]*>/.exec(html)?.[0] ?? "";
     expect(clave).toContain('type="password"');
     expect(clave).toContain('autoComplete="off"');
     expect(clave).not.toContain("value=");
@@ -510,58 +514,42 @@ describe("panel: sección, acción y evento", () => {
     }
     expect(html.match(/>Encender 5 s<\/button>/g)).toHaveLength(4);
     expect(html.match(/>Parpadear 3 veces<\/button>/g)).toHaveLength(4);
-    // El pin, la polaridad y el nivel de cada salida, para comparar con el LED del relé.
-    const fila = (id: string) => new RegExp(`<tr data-salida="${id}"[^>]*>([\\s\\S]*?)</tr>`).exec(html)?.[1] ?? "";
-    expect(fila("ventilador")).toContain('<td data-titulo="Pin">GPIO 27</td><td data-titulo="Se activa a nivel">bajo</td>');
-    expect(fila("ventilador")).toContain('data-nivel="alto">alto (3,3 V)</td>');
-    // Al probarla, el pin pasa al nivel de «Se activa a nivel»: lo dice una vez el título de la tabla.
-    expect(html).toContain("al probarla, pasa a «Se activa a nivel»");
-    expect(fila("calentador")).toContain('<td data-titulo="Pin">GPIO 33</td><td data-titulo="Se activa a nivel">alto</td>');
-    expect(fila("calentador")).toContain('data-nivel="bajo">bajo (0 V)</td>');
-    // Su estado con `EstadoActuador` (forma y palabra) y cómo debe estar el LED del relé.
-    expect(fila("calentador")).toMatch(/<td data-titulo="Estado"><span[^>]*data-estado-salida="apagado"[\s\S]*?>○<\/span><span[^>]*data-estado-texto[^>]*>apagado<\/span><span[^>]*>[^<]*<\/span><\/span><small[^>]*>LED del relé o MOSFET apagado</);
-    // Cada salida lleva en su fila sus botones de prueba.
-    expect(fila("calentador")).toContain('value="calentador:encender" aria-label="Encender 5 s: Calentador"');
-    expect(fila("calentador")).toContain('value="calentador:parpadear"');
-    // Y qué significa cada resultado.
-    expect(html).toContain("el relé no recibe la señal o necesita otra alimentación");
-    expect(html).toContain("revisa COM y NO");
 
-    expect(seccion({ ...estacion, capacidades: [CAPACIDADES.consignas, CAPACIDADES.pausa] })).toBe("");
+    // Sin prueba ni modo manual, ningún botón: solo la línea que dice que hace falta otro firmware.
+    const viejo = seccion({ ...estacion, capacidades: [CAPACIDADES.consignas, CAPACIDADES.pausa] });
+    expect(viejo).not.toContain("<button type=\"submit\"");
+    expect(viejo).toContain("data-sin-manual");
     expect(seccion({ ...estacion, capacidades: null })).toBe("");
   });
 
   it("la sección no ofrece botones si la estación no responde, y los desactiva en pausa o con la salida bloqueada", () => {
     const desconectada = seccion(estacion, "desconectada");
-    expect(desconectada).toContain("La estación no responde");
-    expect(desconectada).not.toContain("<button");
+    expect(desconectada).toContain("la estación no responde");
+    expect(desconectada).not.toContain('name="prueba"');
 
     sim.estacion.probar("ventilador", 10);
     const enPrueba = seccion(estacion);
-    expect(enPrueba).toContain('data-prueba="activa"');
     expect(enPrueba.match(/En prueba ahora mismo\./g)).toHaveLength(1);
-    expect(enPrueba).toMatch(/data-estado-salida="en prueba"[\s\S]*?>◆<\/span><span[^>]*data-estado-texto[^>]*>en prueba/);
-    expect(enPrueba).toContain("LED del relé o MOSFET encendido");
     // Una prueba dura segundos y el estado puede ir con retraso: no desactiva nada.
     expect(enPrueba).not.toContain('disabled=""');
 
     sim.estacion.pausar(600);
     const enPausa = seccion(estacion);
     expect(enPausa.match(/No ahora: caja en pausa\./g)).toHaveLength(4);
-    expect(enPausa.match(/<button[^>]*disabled=""/g)).toHaveLength(8);
+    expect(enPausa.match(/<button(?=[^>]*name="prueba")(?=[^>]*disabled="")[^>]*>/g)).toHaveLength(8);
 
     // Con una salida en pausa de seguridad, solo sus dos botones.
     sim.estacion.reanudar();
     sim.estacion.actuadores.atomizador_a.bloqueo_restante_s = 200;
     const bloqueada = seccion(estacion);
     expect(bloqueada).toContain("No ahora: en pausa de seguridad 3 min 20 s.");
-    expect(bloqueada.match(/<button[^>]*disabled=""/g)).toHaveLength(2);
+    expect(bloqueada.match(/<button(?=[^>]*name="prueba")(?=[^>]*disabled="")[^>]*>/g)).toHaveLength(2);
     sim.estacion.actuadores.atomizador_a.bloqueo_restante_s = 0;
 
     // Una caja sin calentador no lo ofrece.
     sim.estacion.reanudar();
     sim.estacion.aplicarAjustes({ ...sim.estacion.ajustes, calentador_instalado: false });
-    expect(seccion(estacion)).not.toContain('data-salida="calentador"');
+    expect(seccion(estacion)).not.toContain('value="calentador:encender"');
   });
 
   it("la tarjeta de estado dice que la salida está en prueba y lo que le queda", () => {

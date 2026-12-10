@@ -222,8 +222,8 @@ export function discrepancias(datos: Pick<DatosPlaca, "estacion" | "placa" | "vi
   const problemas = (ancla: string, texto: string) => ({ texto, href: `${URL_DOCS}/problemas.md#${ancla}` });
   const hardware = (ancla: string, texto: string) => ({ texto, href: `${URL_DOCS}/hardware.md#${ancla}` });
   const prueba = {
-    texto: "Probar las salidas",
-    href: enlaceCon(rutaSeccion(datos.estacion.id, "prueba"), {}, "prueba"),
+    texto: "Probar las salidas (toca cada una en «Salidas»)",
+    href: enlaceCon(rutaSeccion(datos.estacion.id, "salidas"), {}, "salidas"),
   };
 
   for (const f of datos.enVivo ? (datos.vivo.estado?.fallos ?? []) : []) {

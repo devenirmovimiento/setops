@@ -209,7 +209,8 @@ describe("web contra el simulador", () => {
     expect(composicion).toContain('<section id="salidas"');
     expect(composicion).toContain('<section id="piezas"');
     expect(composicion).toContain('<section id="cambios"');
-    expect(composicion).toMatch(/<details[^>]*data-plegable="piezas"/);
+    // Todo desplegado.
+    expect(composicion).not.toMatch(/<details[^>]*data-plegable=/);
     expect(composicion).toContain('name="pin_ventilador"');
     expect(composicion).toContain("data-salida-nueva");
   });
@@ -219,7 +220,7 @@ describe("web contra el simulador", () => {
     const pagina = await panelEntero(id);
     expect(pagina).toContain("<h1>caja1</h1>");
     // Cada sección, en alguna de las subsecciones.
-    for (const seccion of ["ahora", "pausa", "servicio", "cultivo", "historico", "diagnostico", "consignas", "nombre", "instalacion", "plazas", "prueba", "firmware", "piezas", "cambios", "eventos", "alertas", "quitar"]) {
+    for (const seccion of ["ahora", "pausa", "servicio", "cultivo", "historico", "diagnostico", "consignas", "nombre", "instalacion", "plazas", "firmware", "piezas", "esquema", "cambios", "placa", "salud", "eventos", "alertas", "quitar"]) {
       expect(pagina, seccion).toMatch(new RegExp(`<section id="${seccion}"`));
     }
     // Desde el control, los botones que abren una sección en el panel derecho.
@@ -412,20 +413,18 @@ describe("web contra el simulador", () => {
     }
   }, 60_000);
 
-  it("el panel ofrece probar las salidas, con su advertencia, la contraseña y el nivel de cada pin", async () => {
+  it("cada salida, en «Ahora» y en «Placa y composición», despliega su menú: modo manual y prueba", async () => {
     const { id } = e.estaciones.caja1;
-    const seccion = /<section id="prueba"[^>]*>([\s\S]*?)<\/section>/.exec(await panelEntero(id))?.[1] ?? "";
-    expect(seccion).toContain("Probar las salidas");
-    expect(seccion).toContain("Enciende la salida de verdad y sin mirar los sensores.");
-    expect(seccion).toMatch(/<input id="prueba-clave"[^>]*type="password"/);
-    for (const salida of ["atomizador_a", "atomizador_b", "ventilador", "calentador"]) {
-      expect(seccion).toContain(`data-salida="${salida}"`);
-      expect(seccion).toContain(`value="${salida}:encender"`);
-      expect(seccion).toContain(`value="${salida}:parpadear"`);
+    for (const pagina of [await html(`/estaciones/${id}`), await html(`/estaciones/${id}/composicion`)]) {
+      expect(pagina).not.toContain('<section id="prueba"');
+      expect(pagina).not.toContain('<section id="manual"');
+      for (const salida of ["atomizador_a", "atomizador_b", "ventilador", "calentador"]) {
+        expect(pagina).toContain(`data-menu-salida="${salida}"`);
+        expect(pagina).toContain(`value="${salida}:encender"`);
+        expect(pagina).toContain(`value="${salida}:parpadear"`);
+      }
+      expect(pagina).toContain("Enciende de verdad y sin mirar los sensores");
     }
-    expect(seccion).toContain("GPIO 27");
-    expect(seccion).toMatch(/data-nivel="(alto|bajo)"/);
-    expect(seccion).toContain("revisa COM y NO");
   });
 
   it("en «Histórico», los enlaces de rango se quedan en la subsección y el periodo elegido va marcado", async () => {
@@ -743,13 +742,13 @@ describe("web contra el simulador", () => {
     expect(actual(ficha)).toBe("caja2");
     expect(ficha).toMatch(/<li data-pestana="composicion"><a[^>]*aria-current="page"/);
     expect(ficha).not.toContain('data-pestana="placa"');
-    // Arriba las salidas y los sensores; la placa (chip y red), plegada debajo.
-    expect([...ficha.matchAll(/<section id="(placa|sensores|salidas)"/g)].map((m) => m[1])).toEqual(["salidas", "sensores", "placa"]);
+    // Arriba las salidas y los sensores; la placa (chip y red) ya no está aquí, sino en «Diagnóstico».
+    expect([...ficha.matchAll(/<section id="(placa|sensores|salidas)"/g)].map((m) => m[1])).toEqual(["salidas", "sensores"]);
     expect(ficha).toMatch(/<tr data-sensor="sht45" data-responde="false"/);
     expect(ficha).toMatch(/<tr data-sensor="scd40" data-responde="true"/);
     expect([...ficha.matchAll(/<tr data-salida="([^"]+)"/g)].map((m) => m[1])).toEqual(["atomizador_a", "atomizador_b", "ventilador", "calentador"]);
-    expect(ficha).toContain(`href="/estaciones/${e.estaciones.caja2.id}/mantenimiento#prueba"`);
-    // La corrección de calibración del SHT45, plegada: con el sensor caído no hay nada
+    expect(ficha).toContain('data-menu-salida="ventilador"');
+    // La corrección de calibración del SHT45: con el sensor caído no hay nada
     // medido, pero el formulario está, con la corrección en uso (0 de fábrica).
     expect(ficha).toContain('<section id="correccion">');
     expect(ficha).toMatch(/<form[^>]*data-correccion="true"/);

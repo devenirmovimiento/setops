@@ -1,5 +1,6 @@
-// Secciones de «Placa y composición» del panel de una estación: lo del día a día arriba
-// (salidas y sensores con su pieza, pin, conmutador y estado), lo demás plegado debajo. La
+// Secciones de «Placa y composición» del panel de una estación, todas desplegadas: salidas y
+// sensores con su pieza, pin, conmutador y estado; la composición con su esquema; los cambios,
+// la corrección del SHT45 y el consumo. La
 // placa se pregunta una sola vez (con las mismas cachés de un minuto que «Instalación»; ver
 // `datosPlaca` en contexto.ts), y se apunta lo que haya cambiado sin pasar por la web, en su
 // composición y en el equipo del inventario.
@@ -20,8 +21,7 @@ import { FormularioConsumo } from "../../../componentes/formulario-consumo";
 import { SeccionCambiosComposicion, SeccionComposicion } from "../../../componentes/seccion-composicion";
 import { FormularioCorreccion } from "../../../placas/correccion";
 import { BloqueEsquema } from "../../../placas/esquema";
-import { BloqueSalud } from "../../../placas/salud";
-import { BloquePlaca, BloqueSalidas, BloqueSensores } from "../../../placas/piezas";
+import { BloqueSalidas, BloqueSensores } from "../../../placas/piezas";
 import type { ContextoPanel, Pintores } from "./contexto";
 
 /** La corrección del SHT45: los ajustes, de la caché del panel; la ayuda, de la comparación que ya calcula «Salud». */
@@ -101,7 +101,7 @@ export function SeccionConsumo({ ctx, datos }: { ctx: ContextoPanel; datos: Dato
 }
 
 export const PINTORES_COMPOSICION: Pintores<
-  "salidas" | "sensores" | "piezas" | "cambios" | "correccion" | "consumo" | "esquema" | "placa" | "salud"
+  "salidas" | "sensores" | "piezas" | "cambios" | "correccion" | "consumo" | "esquema"
 > = {
   salidas: async (ctx) => {
     const [datos, { piezas }] = await Promise.all([ctx.datosPlaca(), ctx.composicionLeida()]);
@@ -151,10 +151,4 @@ export const PINTORES_COMPOSICION: Pintores<
 
   esquema: async (ctx) => <BloqueEsquema datos={await ctx.datosPlaca()} vista={ctx.vista} zona={ctx.zona} />,
 
-  placa: async (ctx) => <BloquePlaca datos={await ctx.datosPlaca()} vista={ctx.vista} zona={ctx.zona} />,
-
-  salud: async (ctx) => {
-    const datos = await ctx.datosPlaca();
-    return <BloqueSalud salud={ctx.saludPlaca(datos)} nombre={ctx.estacion.nombre} vista={ctx.vista} zona={ctx.zona} />;
-  },
 };

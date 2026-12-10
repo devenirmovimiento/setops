@@ -7,7 +7,9 @@ import type { DatabaseSync } from "node:sqlite";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { InsigniaManual, SeccionManual } from "@/app/componentes/seccion-manual";
+import { InsigniaManual } from "@/app/componentes/insignia-manual";
+import { MenuSalida } from "@/app/componentes/menu-salida";
+import { opcionesSalida } from "@/lib/menu-salida";
 import { ListaSalidas } from "@/app/componentes/tarjeta-estado";
 import { ClienteEstacion, comprobarEstado, comprobarManual } from "@/lib/api-estacion/cliente";
 import {
@@ -17,7 +19,7 @@ import {
   salidasEnManual,
   validarManual,
 } from "@/lib/api-estacion/manual";
-import { CAPACIDADES } from "@/lib/api-estacion/tipos";
+import { CAPACIDADES, IDS_ACTUADOR } from "@/lib/api-estacion/tipos";
 import { abrirBaseDeDatos } from "@/lib/db";
 import { guardarClaveOta, guardarEstacion, type Estacion } from "@/lib/estaciones";
 import { listarEventos, type Evento } from "@/lib/eventos";
@@ -446,37 +448,42 @@ describe("panel: control manual, eventos y recolector", () => {
     expect(eventos()[1].mensaje).toMatch(/Calentador vuelve a automático \(no pedido desde la web; un reinicio/);
   });
 
-  it("la sección enseña cada salida con su selector y, sin calentador, su fila no ofrece Encendido", () => {
-    const pintar = (e: Partial<Estacion> = {}, conexion: "conectada" | "desconectada" = "conectada") =>
-      renderToStaticMarkup(
-        createElement(SeccionManual, {
-          estacion: { ...estacion, capacidades: sim.estacion.info().capacidades, tiene_clave_ota: true, ...e },
-          estado: comprobarEstado(sim.estacion.estado()),
-          conexion,
-        }),
-      );
+  it("el menú de cada salida enseña su selector y, sin calentador, no ofrece Encendido", () => {
+    const pintar = (e: Partial<Estacion> = {}, conexion: "conectada" | "desconectada" = "conectada") => {
+      const est = { ...estacion, capacidades: sim.estacion.info().capacidades, tiene_clave_ota: true, ...e };
+      const estado = comprobarEstado(sim.estacion.estado());
+      return IDS_ACTUADOR.map((id) => {
+        const opciones = opcionesSalida(est, estado, conexion, id);
+        return opciones
+          ? renderToStaticMarkup(createElement(MenuSalida, { estacionId: est.id, tieneClave: est.tiene_clave_ota === true, opciones, nombre: id }))
+          : "";
+      }).join("");
+    };
     sim.estacion.cambiarManual({ calentador: "encendido" });
     const html = pintar();
-    expect(html).toContain('id="manual"');
     expect(html).toMatch(/no se apaga sola por tiempo/);
-    expect(html).toMatch(/un reinicio, un corte de luz o una actualización del firmware\s+lo devuelven todo a automático/);
-    for (const id of ["atomizador_a", "atomizador_b", "ventilador", "calentador"]) {
-      expect(html).toContain(`data-manual="${id}"`);
+    expect(html).toMatch(/un reinicio la vuelve a «Auto»/);
+    for (const id of IDS_ACTUADOR) {
+      expect(html).toContain(`data-menu-salida="${id}"`);
       expect(html).toContain(`value="${id}:encendido"`);
     }
     expect(html).toMatch(/aria-pressed="true"[^>]*value="calentador:encendido"|value="calentador:encendido"[^>]*aria-pressed="true"/);
     expect(html).toContain('data-clave="guardada"');
+    // A mano no se prueba: sus botones de prueba, desactivados y con el motivo.
+    expect(html).toContain("No ahora: está a mano: vuelve a «Auto» para probarla.");
 
     sim.estacion.cambiarManual({ calentador: "auto" });
     sim.estacion.aplicarAjustes({ ...sim.estacion.ajustes, calentador_instalado: false });
     const sinCalentador = pintar();
     expect(sinCalentador).not.toContain('value="calentador:encendido"');
     expect(sinCalentador).toContain('value="calentador:auto"');
-    expect(sinCalentador).toContain("No instalado en esta caja");
+    expect(sinCalentador).not.toContain('value="calentador:encender"');
+    expect(sinCalentador).toContain("La caja no la lleva instalada");
 
-    // Sin la capacidad, solo la línea del firmware; sin conexión, que no responde; sin capacidades leídas, nada.
-    expect(pintar({ capacidades: [CAPACIDADES.consignas] })).toMatch(/data-sin-manual[\s\S]*0\.22\.0/);
-    expect(pintar({}, "desconectada")).toMatch(/La estación no responde/);
+    // Sin la capacidad, la línea del firmware; sin conexión, que no responde; sin capacidades leídas, nada.
+    expect(pintar({ capacidades: [CAPACIDADES.prueba] })).toMatch(/data-sin-manual[\s\S]*0\.22\.0/);
+    expect(pintar({}, "desconectada")).toMatch(/la estación no responde/);
+    expect(pintar({ capacidades: [CAPACIDADES.consignas] })).not.toContain('type="submit"');
     expect(pintar({ capacidades: null })).toBe("");
   });
 
@@ -491,5 +498,19 @@ describe("panel: control manual, eventos y recolector", () => {
     expect(lista).toContain("data-nota-manual");
     expect(lista).toMatch(/Modo manual:.*Calentador encendido a mano/);
     expect(lista).toContain('data-motivo="manual"');
+    // En el panel, el nombre de cada salida despliega su menú.
+    const est = { ...estacion, capacidades: sim.estacion.info().capacidades };
+    const conMenus = renderToStaticMarkup(
+      createElement(ListaSalidas, {
+        estado,
+        menus: (id: string) => {
+          const opciones = opcionesSalida(est, estado, "conectada", id);
+          return opciones ? { estacionId: est.id, tieneClave: false, opciones } : null;
+        },
+      }),
+    );
+    expect(conMenus).toContain('id="lista-salidas"');
+    expect(conMenus).toContain('data-menu-salida="calentador"');
+    expect(conMenus).toContain('id="salida-calentador"');
   });
 });

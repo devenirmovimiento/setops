@@ -11,6 +11,7 @@ import { describirDiferencia, nombreElemento, type CambioRegistrado, type PiezaM
 import { alcanceDe } from "@/lib/composicion-formulario";
 import { avisoIncompatible, tieneCapacidad, type Estacion } from "@/lib/estaciones";
 import { rutaSeccion } from "@/lib/secciones-estacion";
+import { anclaSalida } from "@/lib/menu-salida";
 import { enlaceCon } from "@/lib/vista";
 import { Ayuda, NoDisponible, Seccion, EstadoVacio } from "./compartidos";
 import { FormularioComposicion } from "./formulario-composicion";
@@ -123,7 +124,7 @@ export function SeccionCambiosComposicion({
                     <>
                       {" "}
                       ·{" "}
-                      <Link href={enlaceCon(rutaSeccion(estacionId, "prueba"), {}, `prueba-${c.elemento}`)} data-probar-salida={c.elemento}>
+                      <Link href={enlaceCon(rutaSeccion(estacionId, "salidas"), {}, anclaSalida(c.elemento))} data-probar-salida={c.elemento}>
                         Probar {nombreElemento(c.elemento)}
                       </Link>
                     </>

@@ -36,7 +36,9 @@ import { Chip } from "@/app/componentes/chip";
 import { Aviso, ListaAvisos } from "@/app/componentes/aviso";
 import { Tarjeta } from "@/app/componentes/tarjeta";
 import { EstadoActuador } from "@/app/componentes/estado-actuador";
-import { contextoDe } from "@/lib/explicacion";
+import { MenuSalida } from "@/app/componentes/menu-salida";
+import { opcionesSalida } from "@/lib/menu-salida";
+import { contextoDe, estadoSalida, motivoBreve } from "@/lib/explicacion";
 import { formatoFecha } from "@/lib/fechas";
 
 export { rutaPlaca };
@@ -537,7 +539,10 @@ const CLASE_TONO: Record<string, string> = {
   detenido: "salida-detenida",
 };
 
-/** Bloque «Salidas»: una fila por actuador, con el enlace a «Probar las salidas». */
+/**
+ * Bloque «Salidas»: una fila por actuador. Su nombre despliega su menú (`MenuSalida`): ponerla a
+ * mano o en «Auto» y probarla unos segundos.
+ */
 export function BloqueSalidas({
   datos,
   vista,
@@ -553,28 +558,26 @@ export function BloqueSalidas({
   const { estacion, vivo, enVivo, placa, conexion } = datos;
   const profundo = vista === "profundo";
   const caducado = vivo.estado !== null && !enVivo && conexion !== "comprobando";
-  const prueba = enlaceCon(rutaSeccion(estacion.id, "prueba"), {}, "prueba");
   // Solo los firmwares con la capacidad `composicion` dicen qué conmuta cada salida.
   const conConmutador = datos.salidas.some((s) => s.conmutador !== null);
   // Con salidas añadidas (capacidad `salidas_extra`), qué hace cada una.
   const conFuncion = datos.salidas.some((s) => !esIdFijo(s.id));
   const conPieza = piezas !== undefined;
   const contexto = vivo.estado ? contextoDe(vivo.estado, vivo.consignas, vivo.funciones) : null;
+  // El menú de cada salida (modo manual y prueba): con el estado de ahora, no con uno caducado.
+  const opciones = (id: string) => opcionesSalida(estacion, enVivo ? vivo.estado : null, enVivo ? conexion : "desconectada", id);
   return (
     <Seccion
       id="salidas"
       titulo="Salidas"
       className="bloque-placa"
-      acciones={
-        <Link href={prueba} data-enlace-prueba>
-          Probar las salidas
-        </Link>
-      }
       ayuda={
         <Ayuda larga vista={vista}>
           El pin de cada actuador y cómo lo maneja la placa: qué lo conmuta (un MOSFET, un módulo de relé o un relé de
           estado sólido) y con qué nivel del pin se enciende. Solo un MOSFET activo a nivel alto se regula por PWM.
-          Para comprobar el cableado encendiendo cada una unos segundos está «Probar las salidas»; para cambiar qué
+          Toca el nombre de una salida para encenderla o apagarla a mano, o para probarla unos segundos y comprobar el
+          cableado: si el LED del relé no cambia, el relé no recibe la señal (pin, masa común, 5 V o 3,3 V); si cambia
+          pero la carga no, revisa COM y NO; si va al revés, la polaridad no coincide con el módulo. Para cambiar qué
           lleva cada una, sus pines o añadir salidas, <a href="#piezas">Cambiar la composición</a>, más abajo.
         </Ayuda>
       }
@@ -612,7 +615,23 @@ export function BloqueSalidas({
           <tbody>
             {datos.salidas.map((s) => (
               <tr key={s.id} data-salida={s.id} data-motivo={s.motivo ?? undefined} className={s.tono ? CLASE_TONO[s.tono] || undefined : undefined}>
-                <th scope="row">{s.nombre}</th>
+                <th scope="row">
+                  {opciones(s.id) ? (
+                    <MenuSalida
+                      estacionId={estacion.id}
+                      tieneClave={estacion.tiene_clave_ota === true}
+                      opciones={opciones(s.id)!}
+                      nombre={s.nombre}
+                      {...(enVivo && vivo.estado?.actuadores[s.id]
+                        ? { ahora: `${estadoSalida(vivo.estado.actuadores[s.id])} · ${motivoBreve(s.id, vivo.estado.actuadores[s.id])}` }
+                        : {})}
+                    >
+                      {s.nombre}
+                    </MenuSalida>
+                  ) : (
+                    s.nombre
+                  )}
+                </th>
                 {conFuncion ? (
                   <td data-titulo="Función" data-funcion={s.funcion ?? undefined}>
                     {s.funcion ? (NOMBRES_FUNCION[s.funcion as FuncionConocida] ?? s.funcion) : "—"}

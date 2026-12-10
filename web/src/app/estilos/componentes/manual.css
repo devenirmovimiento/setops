@@ -1,61 +1,112 @@
-/* 4. Componentes · Control manual de las salidas (`seccion-manual.tsx`, `formulario-manual.tsx`).
-   El botón pulsado del selector (`.conmutador-manual .boton[aria-pressed]`) se pinta en
+/* 4. Componentes · Menú de una salida (`MenuSalida`, menu-salida.tsx): su nombre como botón y,
+   al tocarlo, un `popover` con su modo manual (Auto, Encendido, Apagado) y sus pruebas. El
+   botón pulsado del selector (`.conmutador-manual .boton[aria-pressed]`) se pinta en
    componentes/botones.css, con los demás conmutadores. */
 
-.seccion-manual,
-.formulario-manual {
-  min-width: 0;
+.menu-salida {
+  display: inline;
 }
 
-/* Una fila por salida: quién es, qué hace ahora y su selector de tres estados. */
-.control-manual {
-  display: grid;
-  gap: 0;
-  margin: 0;
-}
-
-.fila-manual {
-  display: grid;
-  grid-template-columns: minmax(9rem, 1fr) minmax(10rem, 1.4fr) auto;
+/* El nombre de la salida, que se lee como tal: sin aspecto de botón, con una flecha que dice
+   que se despliega. */
+.menu-salida-boton {
+  display: inline-flex;
   align-items: center;
-  gap: var(--espacio-2) var(--espacio-4);
-  padding: var(--espacio-3) 0;
-  border-bottom: var(--grosor-fino) solid var(--borde-control);
+  gap: var(--espacio-1);
+  min-height: 1.75rem;
+  margin: calc(var(--espacio-1) * -1) 0;
+  padding: var(--espacio-1) var(--espacio-2);
+  margin-inline-start: calc(var(--espacio-2) * -1);
+  border: 0;
+  border-radius: var(--radio-pequeno);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
 }
 
-.fila-manual[data-modo="encendido"] .fila-manual-salida {
+.menu-salida-boton:hover,
+.menu-salida-boton:has(+ :popover-open) {
+  background: var(--superficie-hundida);
+}
+
+.menu-salida-flecha {
+  flex: none;
+  color: var(--texto-secundario);
+}
+
+.menu-salida[data-modo="encendido"] .menu-salida-boton,
+.menu-salida[data-modo="apagado"] .menu-salida-boton {
   font-weight: var(--peso-medio);
 }
 
-.fila-manual-real {
-  min-width: 0;
+/* El menú: flotando bajo su botón (lo coloca `MenuSalida` al abrirse); sin JavaScript, el
+   `popover` sale centrado. */
+.menu-salida-panel {
+  inset: auto;
+  width: min(22rem, calc(100vw - 1rem));
+  margin: 0;
+  padding: var(--espacio-3) var(--espacio-4);
+  border: var(--grosor-fino) solid var(--borde-sutil);
+  border-radius: var(--radio-pequeno);
+  background: var(--superficie-papel);
+  color: var(--texto);
+  box-shadow: var(--sombra-2);
+  font-size: var(--letra-pequena);
+  font-weight: var(--peso-normal);
+  text-align: start;
+  white-space: normal;
 }
 
-.fila-manual-frenada {
-  color: var(--aviso);
+.menu-salida-panel:not([data-colocado="si"]) {
+  inset: 0;
+  margin: auto;
+  height: fit-content;
+}
+
+.menu-salida-titulo {
+  margin: 0 0 var(--espacio-3);
+}
+
+.menu-salida-grupo {
+  display: grid;
+  gap: var(--espacio-2);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.menu-salida-grupo > legend {
+  margin-bottom: var(--espacio-2);
+  padding: 0;
+  color: var(--texto-secundario);
+  font-weight: var(--peso-medio);
+}
+
+.menu-salida-nota {
+  margin: 0;
 }
 
 .conmutador-manual {
   display: inline-flex;
   flex-wrap: wrap;
   gap: var(--espacio-2);
-  justify-self: end;
 }
 
-/* Contenido estrecho: el selector baja debajo de la salida, a todo el ancho. */
-@container contenido (width <= 40rem) {
-  .fila-manual {
-    grid-template-columns: 1fr;
-  }
-
-  .conmutador-manual {
-    justify-self: start;
+/* Pantalla táctil o estrecha: el nombre, tan alto como una zona de toque. */
+@media (width <= 40rem), (pointer: coarse) {
+  .menu-salida-boton {
+    min-height: var(--toque-min);
+    margin-block: 0;
   }
 }
 
-/* Al imprimir no se cambia nada: basta con lo que hace cada salida. */
+/* Al imprimir no se cambia nada: el nombre, sin flecha. */
 @media print {
-  .conmutador-manual {
+  .menu-salida-flecha,
+  .menu-salida-panel {
     display: none;
   }
 }

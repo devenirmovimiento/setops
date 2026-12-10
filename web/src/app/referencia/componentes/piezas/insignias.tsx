@@ -1,7 +1,7 @@
 import { EstadoConexion } from "@/app/componentes/avisos";
 import { InsigniaCultivo } from "@/app/componentes/lista-cultivos";
 import { InsigniaFueraDeServicio } from "@/app/componentes/seccion-servicio";
-import { InsigniaManual } from "@/app/componentes/seccion-manual";
+import { InsigniaManual } from "@/app/componentes/insignia-manual";
 import { MANUAL_DE_ARRANQUE } from "@/lib/api-estacion/manual";
 import { Ejemplo, Pieza } from "../pieza";
 import { Chip } from "@/app/componentes/chip";
@@ -15,7 +15,7 @@ export function CatalogoInsignias() {
           <code>Chip</code> (<code>chip.tsx</code>): un estado en una píldora, siempre con texto además del color,
           con el mismo vocabulario de tonos que <code>Aviso</code>. Las de un estado concreto la envuelven: <code>EstadoConexion</code> (<code>avisos.tsx</code>),{" "}
           <code>InsigniaCultivo</code> (<code>lista-cultivos.tsx</code>), <code>InsigniaFueraDeServicio</code> (
-          <code>seccion-servicio.tsx</code>) e <code>InsigniaManual</code> (<code>seccion-manual.tsx</code>).
+          <code>seccion-servicio.tsx</code>) e <code>InsigniaManual</code> (<code>insignia-manual.tsx</code>).
         </>
       }
     >

@@ -12,6 +12,7 @@ import { Ayuda, Seccion, EstadoVacio } from "../../../componentes/compartidos";
 import { ListaEventos } from "../../../componentes/lista-eventos";
 import { SeccionArranques } from "../../../componentes/seccion-arranques";
 import type { ContextoPanel, Pintores } from "./contexto";
+import { BloqueSalud } from "../../../placas/salud";
 
 /** Cuántas alertas resueltas lee «Registro», de la última resuelta hacia atrás. */
 const ALERTAS_RESUELTAS = 200;
@@ -134,7 +135,12 @@ export function SeccionQuitar({ ctx }: { ctx: ContextoPanel }) {
   );
 }
 
-export const PINTORES_REGISTRO: Pintores<"eventos" | "arranques" | "alertas" | "informe" | "quitar"> = {
+export const PINTORES_REGISTRO: Pintores<"eventos" | "arranques" | "alertas" | "informe" | "quitar" | "salud"> = {
+  // Cómo han ido la placa y sus sensores en los últimos 30 días.
+  salud: async (ctx) => {
+    const datos = await ctx.datosPlaca();
+    return <BloqueSalud salud={ctx.saludPlaca(datos)} nombre={ctx.estacion.nombre} vista={ctx.vista} zona={ctx.zona} />;
+  },
   eventos: (ctx) => <SeccionEventos ctx={ctx} />,
   arranques: (ctx) => (
     <SeccionArranques registro={recolector().registroArranques(ctx.estacion.id)} url={{ ruta: ctx.ruta, parametros: ctx.parametros, ancla: "arranques" }} />

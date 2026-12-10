@@ -144,10 +144,6 @@
   font-size: inherit;
 }
 
-.formulario-prueba .campo {
-  max-width: var(--ancho-lectura);
-}
-
 .salida-composicion .campo {
   display: grid;
   gap: var(--espacio-2);

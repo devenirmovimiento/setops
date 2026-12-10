@@ -65,7 +65,11 @@ export function CatalogoEstadoActuador() {
           (la vista de pared), y con <code>rotulo=&quot;estado&quot;</code> en una tabla que ya la nombra (placa,
           prueba de salidas). <code>EsquemaCaja</code> (<code>esquema-caja.tsx</code>) dibuja la caja entera con sus
           salidas, generada de su composición (<code>src/lib/esquema-caja.ts</code>): en vivo en «Ahora», cada pieza
-          en su estado y con su motivo al enfocarla; en estático en «Placa y composición».
+          en su estado y con su motivo al enfocarla; en estático en «Placa y composición». Con{" "}
+          <code>menu</code>, el nombre despliega <code>MenuSalida</code> (<code>menu-salida.tsx</code>): el modo manual
+          (Auto, Encendido, Apagado) y las dos pruebas de esa salida, con lo que no se puede ahora y por qué (
+          <code>opcionesSalida</code>, <code>src/lib/menu-salida.ts</code>). Lo lleva cada salida en «Ahora» y en la
+          tabla «Salidas» de «Placa y composición».
         </>
       }
     >
@@ -75,6 +79,38 @@ export function CatalogoEstadoActuador() {
             {CASOS.map(({ id, a, caso }) => (
               <EstadoActuador key={caso} id={id} actuador={a} contexto={ctx(a)} />
             ))}
+          </ul>
+        </Ejemplo>
+        <Ejemplo nombre={<>Con <code>menu</code> (<code>MenuSalida</code>): toca el nombre</>}>
+          <ul className="actuadores lista-limpia pila hueco-2">
+            <EstadoActuador
+              id="ventilador"
+              actuador={salida(true, "manual")}
+              contexto={contexto}
+              menu={{
+                estacionId: 0,
+                tieneClave: true,
+                opciones: {
+                  id: "ventilador",
+                  manual: { disponible: true, modo: "encendido", instalada: true },
+                  prueba: { disponible: true, pega: "está a mano: vuelve a «Auto» para probarla", enCurso: false },
+                },
+              }}
+            />
+            <EstadoActuador
+              id="calentador"
+              actuador={salida(false, "en_consigna")}
+              contexto={contexto}
+              menu={{
+                estacionId: 0,
+                tieneClave: false,
+                opciones: {
+                  id: "calentador",
+                  manual: { disponible: false, motivo: "el modo manual llega con el firmware 0.22.0: actualízalo en «Firmware»" },
+                  prueba: { disponible: true, pega: null, enCurso: false },
+                },
+              }}
+            />
           </ul>
         </Ejemplo>
         <Ejemplo nombre="Con el detalle desplegado (vista a fondo) y las demás funciones">

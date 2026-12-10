@@ -66,7 +66,6 @@
 @import "./estilos/componentes/campos.css" layer(componentes);
 @import "./estilos/componentes/formularios-estacion.css" layer(componentes);
 @import "./estilos/componentes/mantenimiento.css" layer(componentes);
-@import "./estilos/componentes/prueba.css" layer(componentes);
 @import "./estilos/componentes/manual.css" layer(componentes);
 @import "./estilos/componentes/perfiles-propios.css" layer(componentes);
 @import "./estilos/componentes/tareas.css" layer(componentes);

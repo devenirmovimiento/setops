@@ -260,7 +260,7 @@ describe("acción y subsección «Composición» contra el simulador", () => {
     expect(html).toContain("data-salida-nueva");
     expect(html).toContain("data-pines-sensores");
     expect(html).toMatch(/<li data-cambio="ventilador" data-origen="web"/);
-    expect(html).toContain(`href="/estaciones/${estacion.id}/mantenimiento#prueba-ventilador"`);
+    expect(html).toContain(`href="/estaciones/${estacion.id}/composicion#salida-ventilador"`);
   });
 
   it("con un firmware sin salidas_extra: el formulario sin pines ni salida nueva", async () => {
