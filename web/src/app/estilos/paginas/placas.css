@@ -104,6 +104,13 @@
   font-size: var(--letra-pequena);
 }
 
+/* Con el índice lateral a la vista (desde 80rem) los atajos sobran. */
+@container contenido (width >= 80rem) {
+  .enlaces-placa.atajos-plegadas {
+    display: none;
+  }
+}
+
 /* «Estado y motivo» de cada salida (la insignia y, debajo, su frase): no se estrecha hasta una
    palabra por línea, que estiraba las filas a lo alto. */
 .tabla-placa .estado-salida {

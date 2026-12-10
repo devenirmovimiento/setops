@@ -149,10 +149,11 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
   // móvil, cada sección es un acordeón (la primera, abierta). Lo que ya va plegado
   // (Instalación) sigue plegado en los dos.
   // «Registro» también es larga: el mismo índice, pero sin el acordeón en el móvil (sus
-  // secciones son cortas). «Placa y composición» no: su tabla de salidas no cabe con el
-  // índice al lado; lleva sus atajos «Más abajo:».
+  // secciones son cortas). «Placa y composición» lo lleva solo desde 80rem de contenido (su tabla
+  // de salidas no cabe con el índice al lado antes); por debajo, sus atajos «Más abajo:».
   const acordeon = pagina === "configuracion";
-  const conIndice = acordeon || pagina === "registro";
+  const anchoComposicion = pagina === "composicion";
+  const conIndice = acordeon || pagina === "registro" || anchoComposicion;
   const gruposPintados = pintados.map((g) => (
         <div
           key={g.id}
@@ -271,7 +272,7 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
             </p>
           ) : null}
       {conIndice ? (
-        <ConIndice entradas={grupos.flatMap((g) => g.secciones.map((x) => ({ id: x.id, titulo: x.titulo })))} etiqueta={pagina === "configuracion" ? "Secciones de la configuración" : "Secciones del registro"} data-indice-estacion={pagina}>
+        <ConIndice entradas={grupos.flatMap((g) => g.secciones.map((x) => ({ id: x.id, titulo: x.titulo })))} etiqueta={pagina === "configuracion" ? "Secciones de la configuración" : anchoComposicion ? "Secciones de la placa" : "Secciones del registro"} ancho={anchoComposicion} data-indice-estacion={pagina}>
           {gruposPintados}
         </ConIndice>
       ) : (

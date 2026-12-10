@@ -22,6 +22,7 @@ export interface EntradaIndice {
 export function ConIndice({
   entradas,
   etiqueta = "En esta página",
+  ancho = false,
   className,
   children,
   ...data
@@ -29,11 +30,13 @@ export function ConIndice({
   entradas: readonly EntradaIndice[];
   /** El nombre del índice para los lectores de pantalla. */
   etiqueta?: string;
+  /** Solo en pantallas muy anchas (desde 80rem de contenido): para una página cuya tabla no cabe con el índice al lado antes. */
+  ancho?: boolean;
   className?: string;
   children: ReactNode;
 } & AtributosData) {
   return (
-    <div className={clases("con-indice", className)} {...data}>
+    <div className={clases("con-indice", className)} data-indice-ancho={ancho ? "" : undefined} {...data}>
       <nav className="indice-lateral" aria-label={etiqueta} data-indice-lateral>
         <ol className="lista-limpia indice-lateral-lista">
           {entradas.map((e) => (
