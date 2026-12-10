@@ -111,6 +111,32 @@ describe("estado en la dirección", () => {
     expect(leerEstado({ e: "1,2,3,4,5,6,7,8" }).estaciones).toHaveLength(MAX_ESTACIONES);
   });
 
+  it("con r0 y las fechas cambiadas sin tocar el radio, el rango es el libre; si cambió el radio, gana el radio", () => {
+    const f = { desde: "2026-11-01", hasta: "2026-11-10" };
+    // «24 h» marcado, fechas nuevas: el tramo.
+    expect(leerEstado({ r: "24h", r0: "24h", desde0: "", hasta0: "", ...f })).toMatchObject({ rango: "libre", ...f });
+    // Sin ningún radio marcado, igual.
+    expect(leerEstado({ r0: "", desde0: "", hasta0: "", ...f }).rango).toBe("libre");
+    // Con un libre puesto, marcar «7 días» vuelve a 7 días y las fechas no cuentan.
+    expect(leerEstado({ r: "7d", r0: "libre", ...f, desde0: f.desde, hasta0: f.hasta })).toMatchObject({
+      rango: "7d",
+      desde: null,
+      hasta: null,
+    });
+    // Sin cambios, el radio se queda; con el libre y una fecha cambiada, sigue libre.
+    expect(leerEstado({ r: "30d", r0: "30d", desde: "", hasta: "", desde0: "", hasta0: "" }).rango).toBe("30d");
+    expect(leerEstado({ r: "libre", r0: "libre", desde: "2026-11-02", hasta: f.hasta, desde0: f.desde, hasta0: f.hasta })).toMatchObject({
+      rango: "libre",
+      desde: "2026-11-02",
+    });
+    // Los campos de partida no salen en la dirección.
+    const e = leerEstado({ r: "24h", r0: "24h", desde0: "", hasta0: "", ...f });
+    expect(consultaExplorador(e)).not.toMatch(/r0|desde0|hasta0/);
+    // Enlaces antiguos: igual que siempre.
+    expect(leerEstado({ r: "libre", ...f })).toMatchObject({ rango: "libre", ...f });
+    expect(leerEstado(f)).toMatchObject({ rango: "libre", ...f });
+  });
+
   it("con fechas y sin rango, el rango es el libre; con un rango rápido, las fechas no cuentan", () => {
     expect(leerEstado({ desde: "2026-11-01", hasta: "2026-11-10" })).toMatchObject({
       rango: "libre",
