@@ -8,8 +8,8 @@
 // desplegable con la media de cada hora. Además de un campo del histórico, puede dibujar
 // una serie ya calculada (el VPD, src/lib/psicrometria.ts), y la consigna puede faltar.
 // Puede llevar una segunda serie (la temperatura del sustrato junto a la del aire), con
-// otro trazo y una leyenda en texto: solo se dibuja si tiene algún dato en el periodo. Los cambios de fase y las cosechas del diario
-// de cultivo van como líneas verticales, también listadas en texto; igual los reinicios de
+// otro trazo y una leyenda en texto: solo se dibuja si tiene algún dato en el periodo. Los cambios de fase, las cosechas, las incidencias del diario
+// de cultivo y las alertas van como líneas verticales, también listadas en texto; igual los reinicios de
 // la placa en la gráfica de su señal WiFi (bloque «Salud» de /placas/<id>).
 
 import {
@@ -107,7 +107,7 @@ type Props = Datos & {
    * en el periodo (filas antiguas, o no instalado entonces) no tienen franja.
    */
   actuadores?: ActuadorFranja[];
-  /** Cambios de fase y cosechas de los cultivos de la estación: líneas verticales. */
+  /** Marcas verticales: fases, cosechas e incidencias del diario, alertas, reinicios. */
   marcas?: MarcaGrafica[];
   /** De dónde salen las marcas, para el texto alternativo. Por defecto, «Diario». */
   tituloMarcas?: string;

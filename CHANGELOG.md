@@ -20,6 +20,16 @@ publica: «Publicar una versión» en [README.md](README.md).
   el radio. El formulario manda con qué se pintó (`r0`, `desde0`, `hasta0`) y la dirección se
   limpia al llegar; los enlaces compartidos antiguos abren lo mismo.
 
+## Web 0.17.0 — 2026-12-10
+
+- (web) **Alertas e incidencias como marcas en el «Histórico».** Las gráficas de una caja marcan,
+  además de los cambios de fase (▼) y las cosechas (●), las alertas que saltaron en el periodo
+  (▲, con su título) y las incidencias del diario (✕) de los cultivos que estaban en la caja en
+  ese momento, sin las de la papelera; cada tipo con su forma en lo alto de la línea y su viñeta
+  en la lista de debajo. Como en el explorador, se dibujan como mucho 150: si hay más, se quedan
+  las fases, las cosechas y las incidencias antes que las alertas, y las más recientes, y la
+  sección dice cuántas faltan.
+
 ## Web 0.16.0 — 2026-12-10
 
 - (web) **Tendencia de cada medida.** Junto al estado de la humedad, el CO₂ y la temperatura sale

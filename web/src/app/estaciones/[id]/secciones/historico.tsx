@@ -5,12 +5,12 @@ import Link from "@/app/componentes/enlace";
 import { actividadEnCache } from "@/lib/actividad-datos";
 import { esIdFijo, nombreSalida, type FuncionSalida, type IdActuador } from "@/lib/api-estacion/tipos";
 import { funcionDe } from "@/lib/api-estacion/composicion";
-import { marcasCultivo } from "@/lib/cultivos";
-import { enlaceAGraficas } from "@/lib/explorador";
+import { MARCAS_MAXIMAS, enlaceAGraficas } from "@/lib/explorador";
 import { estadisticasIntervalo } from "@/lib/estadisticas";
 import { GrupoMedidas, MedidaPeriodo } from "../../../componentes/medida";
 import { RANGOS_HISTORICO, historicoEnCache, salidasGuardadas, type RangoHistorico } from "@/lib/historico";
 import { leerRetencion } from "@/lib/mantenimiento-historico";
+import { marcasHistorico } from "@/lib/marcas-historico";
 import { serieVpd } from "@/lib/psicrometria";
 import { rutaPlaca } from "@/lib/secciones-estacion";
 import { enlaceCon } from "@/lib/vista";
@@ -47,13 +47,24 @@ export function SeccionHistorico({ ctx }: { ctx: ContextoPanel }) {
   // Con caché por cubo: el refresco de cada 5 s no recalcula el histórico. Solo en su
   // subpágina: en las demás no se lee.
   const puntos = pagina === "historico" ? historicoEnCache(estacion.id, rango, hasta_s, zona) : [];
-  // Cambios de fase y cosechas de sus cultivos, como marcas verticales en las gráficas.
-  const marcas = pagina === "historico" ? marcasCultivo(estacion.id, desde_s, hasta_s) : [];
+  // Cambios de fase, cosechas e incidencias de sus cultivos y alertas que saltaron, como
+  // marcas verticales en las gráficas; con tope, para que un año no se llene de líneas.
+  const { marcas, omitidas: marcasOmitidas } =
+    pagina === "historico" ? marcasHistorico(estacion.id, desde_s, hasta_s) : { marcas: [], omitidas: 0 };
   // Cuánto tiempo del periodo estuvo cada magnitud en consigna (la misma cifra que los
   // informes y los cultivos). Solo en su subpágina.
   const periodo = pagina === "historico" ? estadisticasIntervalo(estacion.id, desde_s, hasta_s) : null;
   // Las gráficas apiladas comparten cursor: leer una marca el mismo instante en las demás.
-  const comun = { puntos, desde_s, hasta_s, cubo_s, zona, marcas, cursor: `historico-${estacion.id}` };
+  const comun = {
+    puntos,
+    desde_s,
+    hasta_s,
+    cubo_s,
+    zona,
+    marcas,
+    tituloMarcas: "Diario y alertas",
+    cursor: `historico-${estacion.id}`,
+  };
   // Franjas de actividad bajo cada gráfica. Si la estación dice ahora que un actuador no
   // está instalado no se dibuja; si no responde, deciden los datos del periodo.
   // Las salidas añadidas van bajo la gráfica de lo que mueven (por su función): las del
@@ -113,7 +124,8 @@ export function SeccionHistorico({ ctx }: { ctx: ContextoPanel }) {
             banda de la consigna en cada momento; en CO₂, línea discontinua del máximo. Los huecos son ratos en que
             la estación estaba apagada, o la web sin que la estación guardara esas lecturas. Barras bajo cada
             gráfica: parte del tiempo en que estuvo encendido cada actuador{rango === "24h" ? "; los ciclos se cuentan por minuto" : ""}. Líneas verticales: cambios
-            de fase (▼) y cosechas (●) del diario de cultivo. Horas en la zona {zona}.
+            de fase (▼), cosechas (●) e incidencias (✕) del diario de cultivo, y alertas que saltaron (▲); como mucho
+            {` ${MARCAS_MAXIMAS}`}, las más importantes si hay más. Horas en la zona {zona}.
             {RANGOS_HISTORICO[rango].horario
               ? " En 90 días y 1 año los puntos son medias de 3 h y de un día (de medianoche a medianoche en esa zona) hechas con el resumen de cada hora."
               : ""}
@@ -192,6 +204,13 @@ export function SeccionHistorico({ ctx }: { ctx: ContextoPanel }) {
           />
         ) : null}
       </div>
+      {marcasOmitidas > 0 ? (
+        <p className="meta" data-marcas-omitidas={marcasOmitidas}>
+          Hay {marcasOmitidas} {marcasOmitidas === 1 ? "marca más que no se dibuja" : "marcas más que no se dibujan"} para no
+          tapar las gráficas (se quedan las fases, las cosechas y las incidencias antes que las alertas, y las más
+          recientes): elige un periodo más corto para verlas todas.
+        </p>
+      ) : null}
       <p className="meta" data-enlace-graficas>
         <Link href={enlaceAGraficas({ estaciones: [estacion.id], rango })}>Abrir en el explorador de gráficas</Link> ·{" "}
         <Link href={enlaceAGraficas({ estaciones: [estacion.id], rango: rangoPatrones, tipo: "calor" })} data-enlace-patron="calor">

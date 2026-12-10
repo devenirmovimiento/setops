@@ -475,13 +475,14 @@ export function valoresPorHora(serie: PuntoSerie[], zona: string): FilaHora[] {
 }
 
 /**
- * Marca vertical de una gráfica: un cambio de fase o una cosecha del diario de cultivo
- * (`MarcaCultivo`, src/lib/cultivos.ts), o un reinicio de la placa (src/lib/salud.ts).
+ * Marca vertical de una gráfica: un cambio de fase, una cosecha o una incidencia del diario
+ * de cultivo (`MarcaCultivo`, src/lib/cultivos.ts), una alerta que saltó
+ * (src/lib/marcas-historico.ts) o un reinicio de la placa (src/lib/salud.ts).
  */
 export interface MarcaGrafica {
   /** Segundos Unix. */
   t: number;
-  tipo: "fase" | "cosecha" | "reinicio";
+  tipo: "fase" | "cosecha" | "incidencia" | "alerta" | "reinicio";
   /** Texto corto para el título y el resumen. */
   etiqueta: string;
 }

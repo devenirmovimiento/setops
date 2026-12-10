@@ -1045,39 +1045,48 @@ export function listarAnotaciones(cultivoId: number, db: DatabaseSync = dbCompar
     .all(cultivoId) as unknown as Anotacion[];
 }
 
-/** Marca vertical de una gráfica: un cambio de fase o una cosecha. */
+/** Tipos del diario que pueden salir como marca vertical de una gráfica. */
+export type TipoMarcaCultivo = "fase" | "cosecha" | "incidencia";
+
+/** Marca vertical de una gráfica: un cambio de fase, una cosecha o una incidencia. */
 export interface MarcaCultivo {
   /** Segundos Unix. */
   t: number;
-  tipo: "fase" | "cosecha";
+  tipo: TipoMarcaCultivo;
   /** Texto corto para el título y el resumen: «Fase: fructificación», «Cosecha: 350 g». */
   etiqueta: string;
 }
 
+/** Letras que como mucho lleva el texto de una incidencia en su marca. */
+const LETRAS_MARCA = 160;
+
 /**
- * Fases y cosechas, entre `desde_s` y `hasta_s` (incluidos) y por orden, de los cultivos que
- * estaban en la estación en el momento de cada una (un cultivo trasladado deja aquí las de
- * su estancia y se lleva las demás).
+ * Fases y cosechas (o los `tipos` del diario que se pidan), entre `desde_s` y `hasta_s`
+ * (incluidos) y por orden, de los cultivos que estaban en la estación en el momento de cada
+ * una (un cultivo trasladado deja aquí las de su estancia y se lleva las demás). Las de la
+ * papelera no cuentan.
  */
 export function marcasCultivo(
   estacionId: number,
   desde_s: number,
   hasta_s: number,
   db: DatabaseSync = dbCompartida(),
+  tipos: readonly TipoMarcaCultivo[] = ["fase", "cosecha"],
 ): MarcaCultivo[] {
+  if (tipos.length === 0) return [];
   const filas = db
     .prepare(
       `SELECT a.ts, a.tipo, a.texto, a.peso_g, c.nombre AS cultivo
          FROM anotaciones a JOIN cultivos c ON c.id = a.cultivo_id
-        WHERE a.tipo IN ('fase', 'cosecha') AND a.borrada_en IS NULL AND a.ts BETWEEN ? AND ?
+        WHERE a.tipo IN (${tipos.map(() => "?").join(", ")}) AND a.borrada_en IS NULL AND a.ts BETWEEN ? AND ?
           AND EXISTS (SELECT 1 FROM estancias s
                        WHERE s.cultivo_id = c.id AND s.estacion_id = ?
                          AND a.ts >= s.desde AND (s.hasta IS NULL OR a.ts < s.hasta OR (a.ts = s.hasta AND c.fin = s.hasta)))
         ORDER BY a.ts, a.id`,
     )
-    .all(desde_s, hasta_s, estacionId) as unknown as {
+    .all(...tipos, desde_s, hasta_s, estacionId) as unknown as {
     ts: number;
-    tipo: "fase" | "cosecha";
+    tipo: TipoMarcaCultivo;
     texto: string;
     peso_g: number | null;
   }[];
@@ -1087,8 +1096,16 @@ export function marcasCultivo(
     etiqueta:
       f.tipo === "fase"
         ? `Fase: ${f.texto}`
-        : `Cosecha${f.peso_g !== null ? `: ${gramos(f.peso_g)}` : ""}${f.texto ? ` (${f.texto})` : ""}`,
+        : f.tipo === "incidencia"
+          ? recortarTexto(`Incidencia: ${f.texto}`, LETRAS_MARCA)
+          : `Cosecha${f.peso_g !== null ? `: ${gramos(f.peso_g)}` : ""}${f.texto ? ` (${f.texto})` : ""}`,
   }));
+}
+
+/** Un texto en una línea y, si pasa de `maximo` letras, cortado con «…». */
+export function recortarTexto(texto: string, maximo: number): string {
+  const limpio = texto.replace(/\s+/g, " ").trim();
+  return limpio.length > maximo ? `${limpio.slice(0, maximo - 1).trimEnd()}…` : limpio;
 }
 
 /** «350 g» o «1,25 kg». */

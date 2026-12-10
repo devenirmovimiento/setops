@@ -95,6 +95,8 @@ Las tareas viven en Incubar (objetivo «Setops»), encadenadas con dependencias 
   bajo las tarjetas con solo una fila de franjas en escala común y las gráficas.
 - Hecho en web 0.16.0: tendencia de cada medida (↗ sube, ↘ baja, → estable) frente a media
   hora antes, en «Ahora», «Estaciones» y la tarjeta de cada caja.
+- Hecho en web 0.17.0: alertas (▲) e incidencias (✕) como marcas en las gráficas del «Histórico»,
+  con el tope de 150 del explorador.
 - Hecho: rango libre de `/graficas` sin marcar «Entre dos fechas» (el formulario manda `r0`,
   `desde0` y `hasta0`, y la dirección se limpia al llegar).
 - Son 17 tareas en Incubar (objetivo «Setops»), con sus dependencias; cada una marca aquí lo suyo
