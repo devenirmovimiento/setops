@@ -9,7 +9,18 @@
 import { marcasDias } from "@/lib/comparar";
 import { gramos } from "@/lib/cultivos";
 import type { VariableClima } from "@/lib/estadisticas";
-import { escalaVertical, escalaX, escalaY, geometria, redondear, type PuntoLectura } from "@/lib/grafica";
+import {
+  ALTO_ESTRECHO,
+  ANCHO_ESTRECHO,
+  aclararMarcas,
+  escalaVertical,
+  escalaX,
+  escalaY,
+  geometria,
+  redondear,
+  type Geometria,
+  type PuntoLectura,
+} from "@/lib/grafica";
 import {
   pocoParaComparar,
   type CosechasEnElTiempo,
@@ -157,8 +168,8 @@ export function CurvasCosecha({ curvas }: { curvas: CurvaCosecha[] }) {
   const maxDia = Math.max(1, ...curvas.map((c) => c.dias));
   const y = escalaY([0, ...curvas.flatMap((c) => c.puntos.map((p) => p.g))], 100);
   const geo = geometria({ alto: ALTO_TABLERO, margenes: MARGENES_TABLERO });
-  const px = escalaX(geo, 0, maxDia);
-  const py = escalaVertical(geo, y.min, y.max);
+  // La del móvil: más estrecha y más alta (MarcoGrafica enseña una u otra).
+  const geoEstrecha = geometria({ ancho: ANCHO_ESTRECHO, alto: Math.max(ALTO_ESTRECHO, ALTO_TABLERO), margenes: MARGENES_TABLERO });
   const resumen = curvas.map((c, i) => {
     const total = c.puntos[c.puntos.length - 1].g;
     const primera = c.puntos[1]?.dia;
@@ -170,14 +181,50 @@ export function CurvasCosecha({ curvas }: { curvas: CurvaCosecha[] }) {
   // Lo que se lee con el puntero o el teclado: un punto por día (o cada pocos, si son muchos).
   const paso = Math.max(1, Math.ceil(maxDia / 400));
   const diasLectura = Array.from({ length: Math.floor(maxDia / paso) + 1 }, (_, i) => i * paso);
-  const lectura: PuntoLectura[] = diasLectura.map((d) => ({
-    x: redondear(px(d)),
-    titulo: `Día ${d}`,
-    valores: curvas.flatMap((c, i) => {
-      const g = acumulado(c, d);
-      return g === null ? [] : [{ texto: `${i + 1}. ${c.nombre}: ${gramos(g)}`, y: redondear(py(g)), clase: `linea-${i % TRAZOS.length}` }];
-    }),
-  }));
+  const ticks = marcasDias(maxDia);
+  // El dibujo y su lectura en una geometría: la ancha o la estrecha del móvil.
+  const dibujar = (g: Geometria, estrecha: boolean) => {
+    const px = escalaX(g, 0, maxDia);
+    const py = escalaVertical(g, y.min, y.max);
+    const lectura: PuntoLectura[] = diasLectura.map((d) => ({
+      x: redondear(px(d)),
+      titulo: `Día ${d}`,
+      valores: curvas.flatMap((c, i) => {
+        const gr = acumulado(c, d);
+        return gr === null ? [] : [{ texto: `${i + 1}. ${c.nombre}: ${gramos(gr)}`, y: redondear(py(gr)), clase: `linea-${i % TRAZOS.length}` }];
+      }),
+    }));
+    return {
+      lectura: { puntos: lectura, distanciaMax: Math.max(4, (paso / maxDia) * g.anchoArea) },
+      nodo: (
+        <>
+          <EjeY geo={g} marcas={y.marcas} y={py} />
+          <EjeX
+            geo={g}
+            marcas={(estrecha ? aclararMarcas(ticks, 4) : ticks).map((d) => ({ v: d, texto: d === 0 ? "día 0" : String(d) }))}
+            x={px}
+          />
+          {curvas.map((c, i) => {
+            // Escalera: el total se mantiene hasta la siguiente cosecha, y llega hasta el cierre (o hoy).
+            let d = `M${px(0).toFixed(1)},${py(0).toFixed(1)}`;
+            for (const p of c.puntos.slice(1)) d += `H${px(p.dia).toFixed(1)}V${py(p.g).toFixed(1)}`;
+            d += `H${px(c.dias).toFixed(1)}`;
+            const ultimo = c.puntos[c.puntos.length - 1];
+            return (
+              <g key={c.id} data-curva={c.nombre}>
+                <path className={`linea-comparar linea-${i % TRAZOS.length}`} d={d} />
+                <text className="numero-curva" x={(px(c.dias) + 4).toFixed(1)} y={(py(ultimo.g) + 4).toFixed(1)} fontSize={11}>
+                  {i + 1}
+                </text>
+              </g>
+            );
+          })}
+        </>
+      ),
+    };
+  };
+  const ancha = dibujar(geo, false);
+  const estrecha = dibujar(geoEstrecha, true);
   return (
     <MarcoGrafica
       className="curvas-cosecha"
@@ -194,7 +241,8 @@ export function CurvasCosecha({ curvas }: { curvas: CurvaCosecha[] }) {
       }
       geo={geo}
       svg={{ "aria-describedby": "resumen-curvas", "aria-label": "Cosecha acumulada por cultivo, una línea por cultivo" }}
-      lectura={{ puntos: lectura, distanciaMax: Math.max(4, (paso / maxDia) * geo.anchoArea), nombre: "Leer la cosecha acumulada de cada cultivo" }}
+      lectura={{ ...ancha.lectura, nombre: "Leer la cosecha acumulada de cada cultivo" }}
+      estrecha={{ geo: geoEstrecha, lectura: estrecha.lectura, children: estrecha.nodo }}
       despues={
         <ul className="resumen-actividad" id="resumen-curvas" data-resumen-lista="">
           {resumen.map((r) => (
@@ -221,23 +269,7 @@ export function CurvasCosecha({ curvas }: { curvas: CurvaCosecha[] }) {
         />
       }
     >
-      <EjeY geo={geo} marcas={y.marcas} y={py} />
-      <EjeX geo={geo} marcas={marcasDias(maxDia).map((d) => ({ v: d, texto: d === 0 ? "día 0" : String(d) }))} x={px} />
-      {curvas.map((c, i) => {
-        // Escalera: el total se mantiene hasta la siguiente cosecha, y llega hasta el cierre (o hoy).
-        let d = `M${px(0).toFixed(1)},${py(0).toFixed(1)}`;
-        for (const p of c.puntos.slice(1)) d += `H${px(p.dia).toFixed(1)}V${py(p.g).toFixed(1)}`;
-        d += `H${px(c.dias).toFixed(1)}`;
-        const ultimo = c.puntos[c.puntos.length - 1];
-        return (
-          <g key={c.id} data-curva={c.nombre}>
-            <path className={`linea-comparar linea-${i % TRAZOS.length}`} d={d} />
-            <text className="numero-curva" x={(px(c.dias) + 4).toFixed(1)} y={(py(ultimo.g) + 4).toFixed(1)} fontSize={11}>
-              {i + 1}
-            </text>
-          </g>
-        );
-      })}
+      {ancha.nodo}
     </MarcoGrafica>
   );
 }
@@ -253,25 +285,59 @@ export function CosechasApiladas({ datos }: { datos: CosechasEnElTiempo }) {
   const maximo = Math.max(1, ...cubos.map((c) => c.total));
   const y = escalaY([0, maximo], 100);
   const geo = geometria({ alto: ALTO_TABLERO, margenes: MARGENES_TABLERO });
-  const hueco = geo.anchoArea / cubos.length;
-  const barra = Math.max(2, Math.min(40, hueco * 0.7));
-  const py = escalaVertical(geo, y.min, y.max);
-  const xBarra = (i: number) => geo.x0 + hueco * i + (hueco - barra) / 2;
-  // Como mucho unas doce etiquetas en el eje.
+  // La del móvil: más estrecha y más alta (MarcoGrafica enseña una u otra).
+  const geoEstrecha = geometria({ ancho: ANCHO_ESTRECHO, alto: Math.max(ALTO_ESTRECHO, ALTO_TABLERO), margenes: MARGENES_TABLERO });
+  // Como mucho unas doce etiquetas en el eje (cuatro en el móvil).
   const cada = Math.max(1, Math.ceil(cubos.length / 12));
+  const rotulos = cubos.flatMap((c, i) => (i % cada === 0 ? [{ v: i, texto: c.etiqueta }] : []));
   const nombrePeriodo = datos.periodo === "semana" ? "semana" : "mes";
   const conCosecha = cubos.filter((c) => c.total > 0);
   const mejor = conCosecha.reduce<(typeof cubos)[number] | null>((m, c) => (m === null || c.total > m.total ? c : m), null);
   const total = cubos.reduce((s, c) => s + c.total, 0);
-  // Lo que se lee con el puntero o el teclado: uno por semana o mes, con el total y lo de cada especie.
-  const lectura: PuntoLectura[] = cubos.map((c, i) => ({
-    x: redondear(xBarra(i) + barra / 2),
-    titulo: c.etiqueta,
-    valores: [
-      { texto: `Total: ${gramos(c.total)}`, y: redondear(py(c.total)) },
-      ...c.por_especie.flatMap((g, j) => (g > 0 ? [{ texto: `${especies[j]}: ${gramos(g)}` }] : [])),
-    ],
-  }));
+  // El dibujo y su lectura en una geometría: la ancha o la estrecha del móvil.
+  const dibujar = (g: Geometria, estrecha: boolean) => {
+    const hueco = g.anchoArea / cubos.length;
+    const barra = Math.max(2, Math.min(40, hueco * 0.7));
+    const py = escalaVertical(g, y.min, y.max);
+    const xBarra = (i: number) => g.x0 + hueco * i + (hueco - barra) / 2;
+    // Lo que se lee con el puntero o el teclado: uno por semana o mes, con el total y lo de cada especie.
+    const lectura: PuntoLectura[] = cubos.map((c, i) => ({
+      x: redondear(xBarra(i) + barra / 2),
+      titulo: c.etiqueta,
+      valores: [
+        { texto: `Total: ${gramos(c.total)}`, y: redondear(py(c.total)) },
+        ...c.por_especie.flatMap((gr, j) => (gr > 0 ? [{ texto: `${especies[j]}: ${gramos(gr)}` }] : [])),
+      ],
+    }));
+    return {
+      lectura: { puntos: lectura, distanciaMax: hueco / 2 },
+      nodo: (
+        <>
+          <EjeY geo={g} marcas={y.marcas} y={py} />
+          {cubos.map((c, i) => {
+            let base = 0;
+            return (
+              <g key={c.clave} data-cubo={c.clave}>
+                <title>{`${c.etiqueta}: ${gramos(c.total)}`}</title>
+                <Barras
+                  barras={c.por_especie.flatMap((gr, j) => {
+                    if (gr <= 0) return [];
+                    const y0 = py(base);
+                    const y1 = py(base + gr);
+                    base += gr;
+                    return [{ clave: j, className: `segmento ${claseApilada(j, especies[j])}`, x: xBarra(i), y: y1, ancho: barra, alto: y0 - y1 }];
+                  })}
+                />
+              </g>
+            );
+          })}
+          <EjeX geo={g} rejilla={false} marcas={estrecha ? aclararMarcas(rotulos, 4) : rotulos} x={(i) => xBarra(i) + barra / 2} />
+        </>
+      ),
+    };
+  };
+  const ancha = dibujar(geo, false);
+  const estrecha = dibujar(geoEstrecha, true);
   return (
     <MarcoGrafica
       className="cosechas-tiempo"
@@ -292,7 +358,8 @@ export function CosechasApiladas({ datos }: { datos: CosechasEnElTiempo }) {
         "aria-describedby": "resumen-cosechas-tiempo",
         "aria-label": `Gramos cosechados por ${nombrePeriodo}, apilados por especie`,
       }}
-      lectura={{ puntos: lectura, distanciaMax: hueco / 2, nombre: `Leer los gramos de cada ${nombrePeriodo}` }}
+      lectura={{ ...ancha.lectura, nombre: `Leer los gramos de cada ${nombrePeriodo}` }}
+      estrecha={{ geo: geoEstrecha, lectura: estrecha.lectura, children: estrecha.nodo }}
       despues={
         <p className="resumen-grafica meta" id="resumen-cosechas-tiempo">
           {`${gramos(Math.round(total * 10) / 10)} en ${cubos.length} ${datos.periodo === "semana" ? (cubos.length === 1 ? "semana" : "semanas") : cubos.length === 1 ? "mes" : "meses"}, ${conCosecha.length} con cosecha`}
@@ -318,30 +385,7 @@ export function CosechasApiladas({ datos }: { datos: CosechasEnElTiempo }) {
         />
       }
     >
-      <EjeY geo={geo} marcas={y.marcas} y={py} />
-      {cubos.map((c, i) => {
-        let base = 0;
-        return (
-          <g key={c.clave} data-cubo={c.clave}>
-            <title>{`${c.etiqueta}: ${gramos(c.total)}`}</title>
-            <Barras
-              barras={c.por_especie.flatMap((g, j) => {
-                if (g <= 0) return [];
-                const y0 = py(base);
-                const y1 = py(base + g);
-                base += g;
-                return [{ clave: j, className: `segmento ${claseApilada(j, especies[j])}`, x: xBarra(i), y: y1, ancho: barra, alto: y0 - y1 }];
-              })}
-            />
-          </g>
-        );
-      })}
-      <EjeX
-        geo={geo}
-        rejilla={false}
-        marcas={cubos.flatMap((c, i) => (i % cada === 0 ? [{ v: i, texto: c.etiqueta }] : []))}
-        x={(i) => xBarra(i) + barra / 2}
-      />
+      {ancha.nodo}
     </MarcoGrafica>
   );
 }
@@ -364,19 +408,49 @@ export function NubeClima({ puntos, variable }: { puntos: PuntoClima[]; variable
   const con = puntos.map((p, i) => ({ p, i })).filter(({ p }) => p.en_consigna[variable] !== null);
   const y = escalaY([0, ...con.map(({ p }) => p.eficiencia_pct)], 10);
   const geo = geometria(GEOMETRIA_NUBE);
-  const px = escalaX(geo, 0, 100);
-  const py = escalaVertical(geo, y.min, y.max);
+  // La del móvil: a todo el ancho de la pantalla y más alta (MarcoGrafica enseña una u otra).
+  const geoEstrecha = geometria({ ...GEOMETRIA_NUBE, ancho: ANCHO_ESTRECHO, alto: ALTO_ESTRECHO });
   const id = `nube-${variable}`;
   const enConsigna = (p: PuntoClima) => p.en_consigna[variable] as number;
-  // Lo que se lee con el puntero o el teclado: un punto por cultivo, el más cercano en el plano.
-  const lectura: PuntoLectura[] = [...con]
-    .sort((a, b) => enConsigna(a.p) - enConsigna(b.p))
-    .map(({ p, i }) => ({
-      x: redondear(px(enConsigna(p))),
-      y: redondear(py(p.eficiencia_pct)),
-      titulo: `${i + 1}. ${p.nombre}`,
-      valores: [{ texto: `${decimal(p.eficiencia_pct)} % de eficiencia` }, { texto: `${decimal(enConsigna(p))} % en consigna` }],
-    }));
+  // El dibujo y su lectura en una geometría: la ancha o la estrecha del móvil. Las cinco
+  // marcas del eje X caben en las dos.
+  const dibujar = (g: Geometria) => {
+    const px = escalaX(g, 0, 100);
+    const py = escalaVertical(g, y.min, y.max);
+    // Lo que se lee con el puntero o el teclado: un punto por cultivo, el más cercano en el plano.
+    const lectura: PuntoLectura[] = [...con]
+      .sort((a, b) => enConsigna(a.p) - enConsigna(b.p))
+      .map(({ p, i }) => ({
+        x: redondear(px(enConsigna(p))),
+        y: redondear(py(p.eficiencia_pct)),
+        titulo: `${i + 1}. ${p.nombre}`,
+        valores: [{ texto: `${decimal(p.eficiencia_pct)} % de eficiencia` }, { texto: `${decimal(enConsigna(p))} % en consigna` }],
+      }));
+    return {
+      lectura: { puntos: lectura },
+      nodo: (
+        <>
+          <EjeY geo={g} marcas={y.marcas} y={py} />
+          <EjeX geo={g} yTexto={g.y1 + 14} marcas={[0, 25, 50, 75, 100].map((m) => ({ v: m, texto: `${m} %` }))} x={px} />
+          <text className="eje" x={g.x0 + g.anchoArea / 2} y={g.alto - 4} textAnchor="middle">
+            tiempo en consigna
+          </text>
+          {con.map(({ p, i }) => (
+            <g key={p.id} data-punto={p.nombre}>
+              <title>{`${p.nombre}: ${decimal(p.eficiencia_pct)} % de eficiencia, ${decimal(enConsigna(p))} % en consigna`}</title>
+              <circle className="punto-nube" cx={px(enConsigna(p)).toFixed(1)} cy={py(p.eficiencia_pct).toFixed(1)} r={4} />
+              <text className="eje" x={(px(enConsigna(p)) + 6).toFixed(1)} y={(py(p.eficiencia_pct) - 5).toFixed(1)}>
+                {i + 1}
+              </text>
+            </g>
+          ))}
+          {con.length === 0 ? <SinDatos geo={g}>Sin tiempo en consigna de ningún cultivo</SinDatos> : null}
+        </>
+      ),
+    };
+  };
+  const ancha = dibujar(geo);
+  const estrecha = dibujar(geoEstrecha);
   return (
     <MarcoGrafica
       className={`nube-clima ${v.clase}`}
@@ -386,7 +460,8 @@ export function NubeClima({ puntos, variable }: { puntos: PuntoClima[]; variable
       meta={con.length === 1 ? "1 cultivo" : `${con.length} cultivos`}
       geo={geo}
       svg={{ "aria-describedby": `resumen-${id}`, "aria-label": `Eficiencia frente a ${v.eje}` }}
-      lectura={{ puntos: lectura, eje: "xy", distanciaMax: 24, nombre: `Leer los cultivos de la nube de ${v.titulo.toLowerCase()}` }}
+      lectura={{ ...ancha.lectura, eje: "xy", distanciaMax: 24, nombre: `Leer los cultivos de la nube de ${v.titulo.toLowerCase()}` }}
+      estrecha={{ geo: geoEstrecha, lectura: estrecha.lectura, children: estrecha.nodo }}
       despues={
         <p className="resumen-grafica meta" id={`resumen-${id}`} data-resumen-lista={con.length === 0 ? undefined : ""}>
           {con.length === 0
@@ -397,21 +472,7 @@ export function NubeClima({ puntos, variable }: { puntos: PuntoClima[]; variable
         </p>
       }
     >
-      <EjeY geo={geo} marcas={y.marcas} y={py} />
-      <EjeX geo={geo} yTexto={geo.y1 + 14} marcas={[0, 25, 50, 75, 100].map((m) => ({ v: m, texto: `${m} %` }))} x={px} />
-      <text className="eje" x={geo.x0 + geo.anchoArea / 2} y={geo.alto - 4} textAnchor="middle">
-        tiempo en consigna
-      </text>
-      {con.map(({ p, i }) => (
-        <g key={p.id} data-punto={p.nombre}>
-          <title>{`${p.nombre}: ${decimal(p.eficiencia_pct)} % de eficiencia, ${decimal(enConsigna(p))} % en consigna`}</title>
-          <circle className="punto-nube" cx={px(enConsigna(p)).toFixed(1)} cy={py(p.eficiencia_pct).toFixed(1)} r={4} />
-          <text className="eje" x={(px(enConsigna(p)) + 6).toFixed(1)} y={(py(p.eficiencia_pct) - 5).toFixed(1)}>
-            {i + 1}
-          </text>
-        </g>
-      ))}
-      {con.length === 0 ? <SinDatos geo={geo}>Sin tiempo en consigna de ningún cultivo</SinDatos> : null}
+      {ancha.nodo}
     </MarcoGrafica>
   );
 }

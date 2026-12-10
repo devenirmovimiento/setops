@@ -11,7 +11,19 @@ import { marcasDias, type CultivoComparado, type MediaDiaria } from "@/lib/compa
 import { gramos } from "@/lib/cultivos";
 import { rutaInformeCultivo } from "@/lib/secciones-cultivo";
 import type { VariableClima } from "@/lib/estadisticas";
-import { escalaVertical, escalaX, escalaY, geometria, redondear, tramos, type PuntoLectura } from "@/lib/grafica";
+import {
+  ALTO_ESTRECHO,
+  ANCHO_ESTRECHO,
+  aclararMarcas,
+  escalaVertical,
+  escalaX,
+  escalaY,
+  geometria,
+  redondear,
+  tramos,
+  type Geometria,
+  type PuntoLectura,
+} from "@/lib/grafica";
 import { ActuadorResumen, EnConsignaResumen, MedidaResumen, SIN_DATO, numero } from "./clima-cultivo";
 import { dias, porcentaje } from "./lista-cultivos";
 import { MarcoGrafica } from "./marco-grafica";
@@ -150,8 +162,8 @@ export function GraficaComparar({
   const maxDia = Math.max(1, ...cultivos.map((c) => c.duracion_dias), ...series.flatMap((s) => s.puntos.map((p) => p.t)));
   const y = escalaY(valores, minimoRango);
   const geo = geometria();
-  const px = escalaX(geo, 0, maxDia);
-  const py = escalaVertical(geo, y.min, y.max);
+  // La del móvil: más estrecha y más alta (MarcoGrafica enseña una u otra).
+  const geoEstrecha = geometria({ ancho: ANCHO_ESTRECHO, alto: ALTO_ESTRECHO });
   const id = `comparar-${variable}`;
   const fmt = (v: number | null) => (v === null ? "sin dato" : numero(v, decimales));
 
@@ -167,17 +179,53 @@ export function GraficaComparar({
     return `${nombre}: ${con.length} ${con.length === 1 ? "día" : "días"} con dato, media de las medias diarias ${fmt(media)} ${unidad}.`;
   });
   const valorDia = (s: (typeof series)[number], d: number) => s.puntos.find((p) => p.t === d)?.v ?? null;
-  // Lo que se lee con el puntero o el teclado: un punto por día con dato, con el valor de cada cultivo.
-  const lectura: PuntoLectura[] = diasTabla.map((d) => ({
-    x: redondear(px(d)),
-    titulo: `Día ${d}`,
-    valores: series.flatMap((s, i) => {
-      const v = valorDia(s, d);
-      return v === null
-        ? []
-        : [{ texto: `${series.length > 1 ? `${s.c.cultivo.nombre}: ` : ""}${fmt(v)} ${unidad}`, y: redondear(py(v)), clase: `linea-${i}` }];
-    }),
-  }));
+  const ticks = marcasDias(maxDia);
+  // El dibujo y su lectura en una geometría: la ancha o la estrecha del móvil.
+  const dibujar = (g: Geometria, estrecha: boolean) => {
+    const px = escalaX(g, 0, maxDia);
+    const py = escalaVertical(g, y.min, y.max);
+    // Lo que se lee con el puntero o el teclado: un punto por día con dato, con el valor de cada cultivo.
+    const lectura: PuntoLectura[] = diasTabla.map((d) => ({
+      x: redondear(px(d)),
+      titulo: `Día ${d}`,
+      valores: series.flatMap((s, i) => {
+        const v = valorDia(s, d);
+        return v === null
+          ? []
+          : [{ texto: `${series.length > 1 ? `${s.c.cultivo.nombre}: ` : ""}${fmt(v)} ${unidad}`, y: redondear(py(v)), clase: `linea-${i}` }];
+      }),
+    }));
+    return {
+      lectura: { puntos: lectura, distanciaMax: Math.max(g.anchoArea / maxDia, 8) },
+      nodo: (
+        <>
+          <EjeY geo={g} marcas={y.marcas} y={py} />
+          <EjeX
+            geo={g}
+            marcas={(estrecha ? aclararMarcas(ticks, 4) : ticks).map((d) => ({ v: d, texto: d === 0 ? "día 0" : String(d) }))}
+            x={px}
+          />
+          {series.map((s, i) => (
+            <g key={s.c.cultivo.id} data-serie={s.c.cultivo.nombre}>
+              {/* Un día sin dato corta la línea. */}
+              <SerieLinea
+                tramos={tramos(s.puntos, 1)}
+                x={px}
+                y={py}
+                className={`linea-comparar linea-${i}`}
+                claseSuelto={`punto-comparar linea-${i}`}
+                radio={2.5}
+                datos={{ "data-trazo": i }}
+              />
+            </g>
+          ))}
+          {!conDatos ? <SinDatos geo={g}>Sin datos de ninguno de los cultivos</SinDatos> : null}
+        </>
+      ),
+    };
+  };
+  const ancha = dibujar(geo, false);
+  const estrecha = dibujar(geoEstrecha, true);
 
   return (
     <MarcoGrafica
@@ -199,7 +247,8 @@ export function GraficaComparar({
         "aria-describedby": `resumen-${id}`,
         "aria-label": conDatos ? `${titulo} por día de cultivo, una línea por cultivo` : `${titulo}: sin datos de ninguno de los cultivos`,
       }}
-      lectura={{ puntos: lectura, distanciaMax: Math.max(geo.anchoArea / maxDia, 8), nombre: `Leer los valores de ${titulo}` }}
+      lectura={{ ...ancha.lectura, nombre: `Leer los valores de ${titulo}` }}
+      estrecha={{ geo: geoEstrecha, lectura: estrecha.lectura, children: estrecha.nodo }}
       despues={
         <ul className="resumen-actividad" id={`resumen-${id}`}>
           {resumen.map((r, i) => (
@@ -223,23 +272,7 @@ export function GraficaComparar({
         ) : null
       }
     >
-      <EjeY geo={geo} marcas={y.marcas} y={py} />
-      <EjeX geo={geo} marcas={marcasDias(maxDia).map((d) => ({ v: d, texto: d === 0 ? "día 0" : String(d) }))} x={px} />
-      {series.map((s, i) => (
-        <g key={s.c.cultivo.id} data-serie={s.c.cultivo.nombre}>
-          {/* Un día sin dato corta la línea. */}
-          <SerieLinea
-            tramos={tramos(s.puntos, 1)}
-            x={px}
-            y={py}
-            className={`linea-comparar linea-${i}`}
-            claseSuelto={`punto-comparar linea-${i}`}
-            radio={2.5}
-            datos={{ "data-trazo": i }}
-          />
-        </g>
-      ))}
-      {!conDatos ? <SinDatos geo={geo}>Sin datos de ninguno de los cultivos</SinDatos> : null}
+      {ancha.nodo}
     </MarcoGrafica>
   );
 }

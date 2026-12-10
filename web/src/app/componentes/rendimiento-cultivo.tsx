@@ -4,7 +4,7 @@
 // las mismas cifras.
 
 import { gramos, type OleadaRendimiento, type Rendimiento } from "@/lib/cultivos";
-import { escalaVertical, geometria, redondear, type PuntoLectura } from "@/lib/grafica";
+import { ALTO_ESTRECHO, ANCHO_ESTRECHO, escalaVertical, geometria, redondear, type Geometria, type PuntoLectura } from "@/lib/grafica";
 import { dias, porcentaje } from "./lista-cultivos";
 import { MarcoGrafica } from "./marco-grafica";
 import { Barras } from "./primitivas-grafica";
@@ -37,20 +37,50 @@ const GEOMETRIA_OLEADAS = { ancho: 320, alto: 140, margenes: { izq: 0, der: 0, a
 /** Barras de los gramos de cada oleada, con el peso encima y el número debajo. */
 export function BarrasOleadas({ oleadas, id }: { oleadas: OleadaRendimiento[]; id: string }) {
   const geo = geometria(GEOMETRIA_OLEADAS);
+  // La del móvil: más alta, para que las barras no se queden en una tira (MarcoGrafica enseña una u otra).
+  const geoEstrecha = geometria({ ...GEOMETRIA_OLEADAS, ancho: ANCHO_ESTRECHO, alto: ALTO_ESTRECHO });
   const maximo = Math.max(...oleadas.map((o) => o.gramos), 0);
-  const hueco = geo.anchoArea / Math.max(oleadas.length, 1);
-  const ancho = Math.min(48, hueco * 0.6);
-  const py = escalaVertical(geo, 0, maximo || 1);
-  const barras = oleadas.map((o, i) => {
-    const y = maximo > 0 ? py(o.gramos) : geo.y1;
-    return { o, x: geo.x0 + hueco * i + (hueco - ancho) / 2, y };
-  });
-  // Lo que se lee con el puntero o el teclado: una por oleada, en lo alto de su barra.
-  const lectura: PuntoLectura[] = barras.map(({ o, x, y }) => ({
-    x: redondear(x + ancho / 2),
-    titulo: nombreOleada(o.oleada),
-    valores: [{ texto: `${gramos(o.gramos)} en ${o.cosechas} ${o.cosechas === 1 ? "cosecha" : "cosechas"}`, y: redondear(y) }],
-  }));
+  // El dibujo y su lectura en una geometría: la ancha o la estrecha del móvil. Un rótulo por
+  // oleada en las dos: son pocas.
+  const dibujar = (g: Geometria) => {
+    const hueco = g.anchoArea / Math.max(oleadas.length, 1);
+    const ancho = Math.min(48, hueco * 0.6);
+    const py = escalaVertical(g, 0, maximo || 1);
+    const barras = oleadas.map((o, i) => {
+      const y = maximo > 0 ? py(o.gramos) : g.y1;
+      return { o, x: g.x0 + hueco * i + (hueco - ancho) / 2, y };
+    });
+    // Lo que se lee con el puntero o el teclado: una por oleada, en lo alto de su barra.
+    const lectura: PuntoLectura[] = barras.map(({ o, x, y }) => ({
+      x: redondear(x + ancho / 2),
+      titulo: nombreOleada(o.oleada),
+      valores: [{ texto: `${gramos(o.gramos)} en ${o.cosechas} ${o.cosechas === 1 ? "cosecha" : "cosechas"}`, y: redondear(y) }],
+    }));
+    return {
+      lectura: { puntos: lectura, distanciaMax: hueco / 2 },
+      nodo: (
+        <>
+          <line className="base" x1={g.x0} x2={g.x1} y1={g.y1} y2={g.y1} />
+          {barras.map(({ o, x, y }) => {
+            const centro = (x + ancho / 2).toFixed(1);
+            return (
+              <g key={o.oleada ?? "sin"} className={o.oleada === null ? "barra sin-oleada" : "barra"}>
+                <Barras barras={[{ clave: "b", x, y, ancho, alto: g.y1 - y }]} />
+                <text className="valor" x={centro} y={(y - 4).toFixed(1)} textAnchor="middle">
+                  {gramos(o.gramos)}
+                </text>
+                <text className="eje" x={centro} y={g.alto - 6} textAnchor="middle">
+                  {o.oleada === null ? "sin" : o.oleada}
+                </text>
+              </g>
+            );
+          })}
+        </>
+      ),
+    };
+  };
+  const ancha = dibujar(geo);
+  const estrecha = dibujar(geoEstrecha);
   return (
     <MarcoGrafica
       className="barras-oleadas"
@@ -64,23 +94,11 @@ export function BarrasOleadas({ oleadas, id }: { oleadas: OleadaRendimiento[]; i
       }
       geo={geo}
       svg={{ "aria-labelledby": id, fontSize: 11 }}
-      lectura={{ puntos: lectura, distanciaMax: hueco / 2, nombre: "Leer los gramos de cada oleada" }}
+      lectura={{ ...ancha.lectura, nombre: "Leer los gramos de cada oleada" }}
+      // Con el viewBox más ancho, la letra de las cifras sube un punto para medir lo mismo en pantalla.
+      estrecha={{ geo: geoEstrecha, lectura: estrecha.lectura, children: <g fontSize={12}>{estrecha.nodo}</g> }}
     >
-      <line className="base" x1={geo.x0} x2={geo.x1} y1={geo.y1} y2={geo.y1} />
-      {barras.map(({ o, x, y }) => {
-        const centro = (x + ancho / 2).toFixed(1);
-        return (
-          <g key={o.oleada ?? "sin"} className={o.oleada === null ? "barra sin-oleada" : "barra"}>
-            <Barras barras={[{ clave: "b", x, y, ancho, alto: geo.y1 - y }]} />
-            <text className="valor" x={centro} y={(y - 4).toFixed(1)} textAnchor="middle">
-              {gramos(o.gramos)}
-            </text>
-            <text className="eje" x={centro} y={geo.alto - 6} textAnchor="middle">
-              {o.oleada === null ? "sin" : o.oleada}
-            </text>
-          </g>
-        );
-      })}
+      {ancha.nodo}
     </MarcoGrafica>
   );
 }
