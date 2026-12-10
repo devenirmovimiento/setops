@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import type { EstadoEstacion } from "@/lib/api-estacion/tipos";
 import { cajaQueToca, estadoGeneral } from "@/lib/estado-general";
-import { pestanasConMarcas, pestanasEstacion } from "@/lib/secciones-estacion";
+import { pestanasConMarcas, pestanasEstacion, rutaPlaca } from "@/lib/secciones-estacion";
 import { ordenarSalidas } from "@/lib/explicacion";
 import { colaQueToca, type AlertaQueToca, type AvisoQueToca } from "@/lib/que-toca";
 import { ESTADO } from "@/app/referencia/componentes/piezas/estado-estacion";
@@ -13,7 +13,7 @@ const cola = (
   { conexion = "conectada", alertas = [], avisos = [] }: { conexion?: "conectada" | "desconectada" | "comprobando"; alertas?: AlertaQueToca[]; avisos?: AvisoQueToca[] } = {},
 ) => {
   const caja = cajaQueToca({ id: 1, nombre: "caja1", conexion, estado, alertas, avisos });
-  return { conexion, estado, cola: colaQueToca({ cajas: [caja], tareas: [], inicioHoy_s: 0 }) };
+  return { id: 1, conexion, estado, cola: colaQueToca({ cajas: [caja], tareas: [], inicioHoy_s: 0 }) };
 };
 const alerta = (gravedad: "aviso" | "grave", titulo: string, regla = "humedad"): AlertaQueToca => ({
   id: Math.random(),
@@ -67,17 +67,68 @@ describe("estadoGeneral", () => {
   });
 });
 
+describe("estadoGeneral: detalles (la lista que abre el chip)", () => {
+  it("no responde: su frase y «Ver su placa»", () => {
+    const g = estadoGeneral(cola(ESTADO, { conexion: "desconectada", avisos: [{ tipo: "desconectada", mensaje: "caja1 no responde desde hace 5 min (ECONNREFUSED)" }] }));
+    expect(g.detalles).toEqual([
+      { clave: "1:sin_respuesta", gravedad: "grave", titulo: "No responde", detalle: "caja1 no responde desde hace 5 min", ir: { href: rutaPlaca(1), texto: "Ver su placa" } },
+    ]);
+    expect(g.motivos).toEqual(["No responde"]);
+  });
+
+  it("depósito sin agua: su frase e «Ir a la caja»", () => {
+    const g = estadoGeneral(cola(con({ sensores: { ...ESTADO.sensores, deposito: { instalado: true, ok: false } } })));
+    expect(g.nivel).toBe("grave");
+    expect(g.detalles).toEqual([
+      { clave: "1:sin_agua", gravedad: "grave", titulo: "Depósito sin agua", detalle: "Los atomizadores no pueden humedecer.", ir: { href: "/estaciones/1", texto: "Ir a la caja" } },
+    ]);
+  });
+
+  it("una alerta: su mensaje como frase, en el mismo orden que los motivos (lo grave primero)", () => {
+    const a = { ...alerta("aviso", "humedad fuera de consigna"), mensaje: "Lleva 20 min por debajo de 87 %." };
+    const g = estadoGeneral(cola(ESTADO, { alertas: [a, alerta("grave", "sensor caído", "fallo_sensor")] }));
+    expect(g.detalles.map((d) => d.titulo)).toEqual(g.motivos);
+    expect(g.detalles[0]).toMatchObject({ gravedad: "grave", titulo: "sensor caído" });
+    expect(g.detalles[1]).toMatchObject({ gravedad: "aviso", detalle: "Lleva 20 min por debajo de 87 %.", ir: { href: "/estaciones/1", texto: "Ir a la caja" } });
+  });
+
+  it("una salida parada por salvaguarda: su frase y el enlace a la caja", () => {
+    const parado = con({
+      actuadores: { ...ESTADO.actuadores, atomizador_a: { ...ESTADO.actuadores.atomizador_a, encendido: false, motivo: "sin_efecto", bloqueo_restante_s: 300 } },
+    });
+    const g = estadoGeneral({ id: 7, conexion: "conectada", estado: parado, cola: [] });
+    expect(g.nivel).toBe("aviso");
+    expect(g.detalles).toEqual([
+      {
+        clave: "salvaguarda:atomizador_a",
+        gravedad: "aviso",
+        titulo: expect.stringMatching(/parado, sin efecto$/),
+        detalle: expect.stringMatching(/sin mover la medida/),
+        ir: { href: "/estaciones/7", texto: "Ir a la caja" },
+      },
+    ]);
+  });
+
+  it("en orden y sin datos, sin lista; en pausa, la pausa", () => {
+    expect(estadoGeneral(cola(ESTADO)).detalles).toEqual([]);
+    expect(estadoGeneral(cola(null, { conexion: "comprobando" })).detalles).toEqual([]);
+    expect(estadoGeneral(cola(con({ pausa: { activa: true, restante_s: 600 } }))).detalles).toEqual([
+      expect.objectContaining({ gravedad: "info", titulo: "En pausa de mantenimiento", ir: { href: "/estaciones/1", texto: "Ir a la caja" } }),
+    ]);
+  });
+});
+
 describe("marcas de las pestañas de la estación (pestanasConMarcas)", () => {
   const base = pestanasEstacion(1);
   const marca = (p: ReturnType<typeof pestanasConMarcas>, id: string) => p.find((x) => x.id === id)?.marca;
-  const bien = { nivel: "bien" as const, texto: "En orden", motivos: [] };
+  const bien = { nivel: "bien" as const, texto: "En orden", motivos: [], detalles: [] };
 
   it("sin nada pendiente, ninguna", () => {
     expect(pestanasConMarcas(base, bien, 0, null).every((p) => !p.marca)).toBe(true);
   });
 
   it("«Ahora» con los avisos; «Mantenimiento» con lo vencido o, si no, el firmware nuevo", () => {
-    const p = pestanasConMarcas(base, { nivel: "grave", texto: "1 grave", motivos: [] }, 2, "0.23.0");
+    const p = pestanasConMarcas(base, { nivel: "grave", texto: "1 grave", motivos: [], detalles: [] }, 2, "0.23.0");
     expect(marca(p, "ahora")).toEqual({ tono: "peligro", etiqueta: "1 grave" });
     expect(marca(p, "mantenimiento")).toEqual({ tono: "aviso", etiqueta: "2 mantenimientos vencidos" });
     expect(marca(pestanasConMarcas(base, bien, 0, "0.23.0"), "mantenimiento")).toEqual({ tono: "info", etiqueta: "firmware 0.23.0 disponible" });

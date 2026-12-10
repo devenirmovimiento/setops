@@ -53,6 +53,7 @@ export function TarjetaPortada(props: {
   const fuera = fueraDeServicio(vivo.estado);
   // El estado general, con la misma cola que el inicio (src/lib/estado-general.ts).
   const general = estadoGeneral({
+    id: estacion.id,
     conexion,
     estado: vivo.estado,
     cola: colaQueToca({

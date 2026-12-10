@@ -842,7 +842,7 @@ export async function PanelInicio({
                         consignas: c.vivo.consignas,
                         alertas: suyas.filter((e) => e.gravedad !== "info").length,
                         alertaGrave: suyas.some((e) => e.gravedad === "grave"),
-                        general: estadoGeneral({ conexion: c.conexion, estado: c.vivo.estado, cola: suyas }),
+                        general: estadoGeneral({ id: c.estacion.id, conexion: c.conexion, estado: c.vivo.estado, cola: suyas }),
                         deposito: datosDeposito(c.estacion.id, ahora_s),
                       }}
                       ahora_s={ahora_s}
