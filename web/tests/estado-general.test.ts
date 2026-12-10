@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { EstadoEstacion } from "@/lib/api-estacion/tipos";
 import { cajaQueToca, estadoGeneral } from "@/lib/estado-general";
 import { pestanasConMarcas, pestanasEstacion } from "@/lib/secciones-estacion";
+import { ordenarSalidas } from "@/lib/explicacion";
 import { colaQueToca, type AlertaQueToca, type AvisoQueToca } from "@/lib/que-toca";
 import { ESTADO } from "@/app/referencia/componentes/piezas/estado-estacion";
 
@@ -81,5 +82,21 @@ describe("marcas de las pestañas de la estación (pestanasConMarcas)", () => {
     expect(marca(p, "mantenimiento")).toEqual({ tono: "aviso", etiqueta: "2 mantenimientos vencidos" });
     expect(marca(pestanasConMarcas(base, bien, 0, "0.23.0"), "mantenimiento")).toEqual({ tono: "info", etiqueta: "firmware 0.23.0 disponible" });
     expect(marca(p, "historico")).toBeUndefined();
+  });
+});
+
+describe("ordenarSalidas", () => {
+  it("por función y, dentro, en el orden en que llegan: el atomizador C va con A y B", () => {
+    const a = (funcion?: string) => ({ funcion });
+    const orden = ordenarSalidas({
+      atomizador_a: a(),
+      atomizador_b: a(),
+      ventilador: a(),
+      calentador: a(),
+      luz: a("luz"),
+      atomizador_c: a("humedad"),
+      ventilador_interior: a("recirculacion"),
+    }).map(([id]) => id);
+    expect(orden).toEqual(["atomizador_a", "atomizador_b", "atomizador_c", "ventilador", "ventilador_interior", "calentador", "luz"]);
   });
 });

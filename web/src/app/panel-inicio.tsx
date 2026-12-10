@@ -9,7 +9,7 @@ import { loUltimo, LO_ULTIMO_LIMITE } from "@/lib/lo-ultimo-visto";
 import { fueraDeServicio, type Consignas, type EstadoEstacion } from "@/lib/api-estacion/tipos";
 import { modoDemo, rutaInicio } from "@/lib/demo";
 import { cultivosEnCurso, diasTranscurridos, type CultivoConTotales } from "@/lib/cultivos";
-import { contextoDe } from "@/lib/explicacion";
+import { contextoDe, ordenarSalidas } from "@/lib/explicacion";
 import { listarEstaciones } from "@/lib/estaciones";
 import type { Magnitud } from "@/lib/portada";
 import { progresoFase, proximosPasos, resumenPanel } from "@/lib/panel-cultivos";
@@ -105,7 +105,7 @@ function MedidasCaja({ estado, consignas }: { estado: EstadoEstacion; consignas:
 /** Las salidas instaladas, cada una en su punto: icono, forma del estado y nombre. */
 function SalidasCaja({ estado, consignas }: { estado: EstadoEstacion; consignas: Consignas | null }) {
   const contexto = contextoDe(estado, consignas);
-  const instaladas = Object.entries(estado.actuadores).filter(([, a]) => a.instalado);
+  const instaladas = ordenarSalidas(estado.actuadores).filter(([, a]) => a.instalado);
   if (instaladas.length === 0) return null;
   return (
     <div className="tesela-salidas" data-salidas={instaladas.filter(([, a]) => a.encendido).length}>

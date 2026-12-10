@@ -398,3 +398,44 @@
     background-color: color-mix(in srgb, var(--magnitud, var(--acento)) 24%, transparent);
   }
 }
+
+/* «Ahora» en el móvil: tres teselas en un tercio cada una no caben (los límites de la franja se
+   montaban y el estado se partía en tres líneas). Una por fila, y dentro, como la de la pared:
+   rótulo y cifra a la izquierda, estado y objetivo a la derecha, la franja y la minigráfica a
+   todo el ancho. Las secundarias y la tesela del inicio tienen su propio reparto. */
+@container contenido (width <= 30rem) {
+  .medidas[data-tamano="normal"]:not(.secundarias, [data-medidas-tesela]) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .medidas[data-tamano="normal"]:not(.secundarias, [data-medidas-tesela]) > .medida {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: baseline;
+    column-gap: var(--espacio-3);
+  }
+
+  .medidas[data-tamano="normal"]:not(.secundarias, [data-medidas-tesela]) > .medida > dt {
+    grid-area: 1 / 1;
+  }
+
+  .medidas[data-tamano="normal"]:not(.secundarias, [data-medidas-tesela]) > .medida > dt + dd {
+    grid-area: 2 / 1;
+  }
+
+  .medidas[data-tamano="normal"]:not(.secundarias, [data-medidas-tesela]) .medida-estado {
+    grid-area: 1 / 2;
+    justify-self: end;
+    text-align: end;
+  }
+
+  .medidas[data-tamano="normal"]:not(.secundarias, [data-medidas-tesela]) .medida-objetivo {
+    grid-area: 2 / 2;
+    justify-self: end;
+    text-align: end;
+  }
+
+  .medidas[data-tamano="normal"]:not(.secundarias, [data-medidas-tesela]) .medida-franja,
+  .medidas[data-tamano="normal"]:not(.secundarias, [data-medidas-tesela]) .medida-mini {
+    grid-column: 1 / -1;
+  }
+}

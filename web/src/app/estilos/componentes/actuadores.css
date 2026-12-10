@@ -7,7 +7,8 @@
   font-size: var(--letra-pequena);
 }
 
-/* Dos líneas en cualquier ancho: icono, nombre y estado arriba; el motivo debajo del nombre. */
+/* Dos líneas en estrecho: icono, nombre y estado arriba; el motivo debajo del nombre. Con
+   sitio, todo en una línea (abajo). */
 .estado-actuador {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
@@ -16,6 +17,24 @@
   row-gap: var(--espacio-1);
   padding: var(--espacio-2) var(--espacio-3);
   border-radius: var(--radio-pequeno);
+}
+
+/* Con sitio, una línea por salida: icono, nombre, motivo y estado (ocho salidas ya no gastan
+   media pantalla). El detalle desplegado sigue bajo el motivo. */
+@container contenido (width > 56rem) {
+  .estado-actuador {
+    grid-template-columns: auto minmax(9rem, max-content) minmax(0, 1fr) auto;
+  }
+
+  .estado-actuador .motivo {
+    grid-column: 3;
+    grid-row: 1;
+  }
+
+  .estado-actuador .estado {
+    grid-column: 4;
+    grid-row: 1;
+  }
 }
 
 .icono-salida {

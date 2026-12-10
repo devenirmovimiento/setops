@@ -10,7 +10,7 @@ import {
 import { textoMotivo } from "@/lib/arranques";
 import { duracion } from "@/lib/duracion";
 import { resumenManual, salidasEnManual } from "@/lib/api-estacion/manual";
-import { contextoDe, type ContextoExplicacion } from "@/lib/explicacion";
+import { contextoDe, type ContextoExplicacion, ordenarSalidas } from "@/lib/explicacion";
 import type { PuntoHistorico } from "@/lib/historico";
 import type { EscalaFranja } from "@/lib/medida";
 import type { Magnitud } from "@/lib/portada";
@@ -215,7 +215,7 @@ export function ListaSalidas({
         </Aviso>
       ) : null}
       <ul className="actuadores lista-limpia pila hueco-2" data-actuadores id={menus ? "lista-salidas" : undefined}>
-        {Object.entries(estado.actuadores).map(([id, a]) => (
+        {ordenarSalidas(estado.actuadores).map(([id, a]) => (
           <EstadoActuador key={id} id={id} actuador={a} contexto={contexto} detalleAbierto={detalleAbierto} menu={menus?.(id)} />
         ))}
       </ul>
