@@ -1,0 +1,72 @@
+/* 4. Componentes · Selector de caja (`SelectorCaja`, selector-caja.tsx): el ▾ junto al nombre
+   de la caja en la cabecera de la estación, que abre la lista de las demás (un `popover`). El
+   panel flotante es el de la ayuda de un término (`.ayuda-desplegada`, ayuda.css: capa
+   superior, anclado bajo el botón donde se puede); aquí, solo su ancho y lo de dentro. */
+
+/* Con la barra lateral a la vista (desde 56rem) las cajas ya están en ella: el ▾ no sale, salvo
+   en el catálogo (`data-siempre`). Con `.boton` para ganar a su `display`. */
+.boton.boton-selector-caja:not([data-siempre]) {
+  display: none;
+}
+
+.boton.boton-selector-caja {
+  flex: none;
+  justify-content: center;
+}
+
+@media (width < 56rem) {
+  .boton.boton-selector-caja:not([data-siempre]) {
+    display: inline-flex;
+  }
+}
+
+/* En el móvil y en pantallas táctiles, el ▾ y cada caja de la lista se tocan en 44 px. */
+@media (width <= 40rem), (pointer: coarse) {
+  .boton.boton-selector-caja {
+    min-width: var(--toque-min);
+    min-height: var(--toque-min);
+  }
+
+  .selector-caja-enlace {
+    min-height: var(--toque-min);
+  }
+}
+
+.selector-caja-lista {
+  width: min(18rem, 90vw);
+}
+
+.selector-caja-titulo {
+  margin: 0;
+  font-size: var(--letra-base);
+}
+
+/* Las cajas, pegadas: cada enlace ya lleva su relleno. */
+.selector-caja-lista ul {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Cada caja, una fila entera que se toca: el nombre y, al final, sus alertas pendientes. */
+.selector-caja-enlace {
+  display: flex;
+  align-items: center;
+  gap: var(--espacio-3);
+  padding: var(--espacio-2) 0;
+}
+
+.selector-caja-nombre {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+@media print {
+  .boton.boton-selector-caja,
+  .selector-caja-lista {
+    display: none;
+  }
+}

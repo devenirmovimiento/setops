@@ -145,6 +145,20 @@
   animation: latido var(--mov-pulso) var(--curva) infinite;
 }
 
+/* En la fila del título de una cabecera del móvil, que no se parte (estructura/
+   cabecera-seccion.css), «conectada», que es lo normal, se queda en su punto: el sitio es para
+   el nombre de la caja y el ▾ que cambia de caja. La palabra sigue ahí para el lector de
+   pantalla; «desconectada» y «comprobando…» se leen enteras. */
+@media (width <= 40rem) {
+  .cabecera-seccion-titulo .chip.conexion[data-conexion="conectada"] {
+    font-size: 0;
+  }
+
+  .cabecera-seccion-titulo .chip.conexion[data-conexion="conectada"]::before {
+    margin-right: 0;
+  }
+}
+
 @keyframes latido {
   50% {
     opacity: 0.35;

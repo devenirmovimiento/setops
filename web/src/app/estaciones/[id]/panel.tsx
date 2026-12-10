@@ -3,7 +3,9 @@ import { EstadoGeneral } from "../../componentes/estado-general";
 import { notFound } from "next/navigation";
 import { Fragment } from "react";
 import { CAPACIDADES } from "@/lib/api-estacion/tipos";
-import { buscarEstacion, tieneCapacidad } from "@/lib/estaciones";
+import { buscarEstacion, listarEstaciones, tieneCapacidad } from "@/lib/estaciones";
+import { alertasPendientes } from "@/lib/alertas";
+import { hrefEstacionEn, insigniaEstacion } from "@/lib/navegacion";
 import {
   PAGINAS_ESTACION,
   SECCIONES_ESTACION,
@@ -32,6 +34,7 @@ import { ConIndice } from "../../componentes/indice-lateral";
 import { AvisosPlaca, NotaSinFicha } from "../../placas/piezas";
 import { InsigniaFueraDeServicio } from "../../componentes/seccion-servicio";
 import { InsigniaManual } from "../../componentes/insignia-manual";
+import { SelectorCaja } from "../../componentes/selector-caja";
 import { Aviso } from "@/app/componentes/aviso";
 import { contextoPanel } from "./secciones/contexto";
 import { PINTORES_ESTACION } from "./secciones";
@@ -113,6 +116,16 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
       : [];
   const enPanel = abribles.find((x) => x.id === panelPedido(parametros)) ?? null;
   const titulo = PAGINAS_ESTACION.find((p) => p.id === pagina)!.titulo;
+  // Las demás cajas, para el ▾ junto al nombre (sin barra lateral): cada una, en la misma
+  // subsección y con sus alertas pendientes, como en la barra.
+  const otrasCajas = listarEstaciones().filter((x) => x.id !== estacion.id);
+  const pendientes = otrasCajas.length > 0 ? alertasPendientes() : [];
+  const selector = otrasCajas.map((x) => ({
+    id: x.id,
+    nombre: x.nombre,
+    href: hrefEstacionEn(ruta, `/estaciones/${x.id}`),
+    insignia: insigniaEstacion(pendientes.filter((a) => a.estacion_id === x.id)),
+  }));
   // El contenido de cada sección, que solo se calcula si la sección se pinta: lo de otras
   // subpáginas (ajustes de la placa, alertas resueltas, perfiles, retención) no se lee en
   // «Ahora».
@@ -183,6 +196,7 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
         titulo={estacion.nombre}
         junto={
           <>
+            <SelectorCaja actual={estacion.nombre} otras={selector} />
             {fuera ? <InsigniaFueraDeServicio /> : null}
             <InsigniaManual estado={ctx.vivo.estado} />
             {fuera && ctx.general.nivel === "parada" ? null : <EstadoGeneral general={ctx.general} />}
