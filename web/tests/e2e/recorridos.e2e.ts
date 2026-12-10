@@ -176,7 +176,7 @@ describe("recorridos de las olas 12 a 17 con los datos de demostración", () => 
     const contexto = await navegador!.newContext({ locale: "es-ES" });
     const p = await contexto.newPage();
     await p.goto(`${e.url}/tareas`);
-    const tarjeta = p.locator("li.tarea", { hasText: TAREAS_DEMOSTRACION.futura });
+    const tarjeta = p.locator("li[data-tarea]", { hasText: TAREAS_DEMOSTRACION.futura });
     await tarjeta.locator("[data-menu-acciones] > summary").click();
     await tarjeta.getByRole("link", { name: `Editar la tarea: ${TAREAS_DEMOSTRACION.futura}` }).click();
     const formulario = p.locator('aside[data-panel^="editar-tarea-"] form[data-formulario="editar-tarea"]');
@@ -189,10 +189,10 @@ describe("recorridos de las olas 12 a 17 con los datos de demostración", () => 
     await formulario.getByRole("button", { name: "Guardar los cambios" }).click();
     // Al guardar, el panel se cierra y la lista ya la enseña cambiada.
     await p.waitForURL((u) => !u.searchParams.has("panel"), { timeout: 15_000 });
-    const cambiada = p.locator("li.tarea", { hasText: "Pedir cepa de gírgola" });
+    const cambiada = p.locator("li[data-tarea]", { hasText: "Pedir cepa de gírgola" });
     await expect.poll(() => cambiada.getAttribute("data-tipo")).toBe("compra");
     expect(await cambiada.textContent()).toContain("cada 10 días");
-    expect(await p.locator("li.tarea", { hasText: TAREAS_DEMOSTRACION.futura }).count()).toBe(0);
+    expect(await p.locator("li[data-tarea]", { hasText: TAREAS_DEMOSTRACION.futura }).count()).toBe(0);
     await contexto.close();
 
     // La de un aviso de mantenimiento: solo título, detalle y fecha; el vínculo no se toca.
