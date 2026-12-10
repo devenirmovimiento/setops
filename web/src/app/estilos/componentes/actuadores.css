@@ -330,15 +330,24 @@
   fill: var(--texto-secundario);
 }
 
-.pieza-caja:is(:hover, :focus) .pieza-motivo {
+.pieza-caja:is(:hover, :focus, :focus-within) .pieza-motivo {
   opacity: 1;
 }
 
-.esquema-caja:has(.pieza-caja:is(:hover, :focus)) .esquema-caja-pista {
+.esquema-caja:has(.pieza-caja:is(:hover, :focus, :focus-within)) .esquema-caja-pista {
   opacity: 0;
 }
 
-.pieza-caja:focus-visible .pieza-fondo {
+/* Con menú (`MenuSalida` variante `pieza`), la pieza se toca para abrirlo. */
+.esquema-caja[data-esquema-caja="vivo"] .pieza-caja[data-con-menu] {
+  cursor: pointer;
+}
+
+.pieza-caja[data-con-menu]:hover .pieza-fondo {
+  stroke: var(--acento);
+}
+
+.pieza-caja:is(:focus-visible, :has(:focus-visible)) .pieza-fondo {
   stroke: var(--acento);
   stroke-width: 3;
 }

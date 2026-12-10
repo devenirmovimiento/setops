@@ -3,8 +3,8 @@
 // `MenuSalida`: el nombre de una salida (el ventilador, el calentador, un atomizador…) como
 // botón que despliega lo que se puede hacer con ella: su modo manual (Auto, Encendido,
 // Apagado; `PUT /api/manual`) y sus dos pruebas (encender 5 s y parpadear 3 veces; `POST
-// /api/prueba`). Lo lleva cada salida en «Ahora» (la lista bajo el dibujo de la caja) y en
-// «Placa y composición» (la tabla «Salidas»); lo que ofrece lo decide `opcionesSalida`
+// /api/prueba`). Lo lleva cada salida en «Ahora» (su pieza en el dibujo de la caja, con
+// `variante="pieza"`, y la lista de debajo) y en «Placa y composición» (la tabla «Salidas»); lo que ofrece lo decide `opcionesSalida`
 // (src/lib/menu-salida.ts). Sustituye a las secciones «Control manual» y «Probar las salidas».
 //
 // Es un `popover` de HTML: se cierra al pulsar fuera o con Escape, y como va en la capa de
@@ -32,6 +32,7 @@ export function MenuSalida({
   opciones,
   tieneClave = false,
   ahora,
+  variante = "nombre",
   children,
 }: {
   estacionId: number;
@@ -42,9 +43,16 @@ export function MenuSalida({
   tieneClave?: boolean;
   /** Qué hace ahora y por qué, en una línea («encendido · por humedad»). */
   ahora?: string;
+  /**
+   * `nombre` (de serie): el nombre de la salida con una flecha, y el ancla `#salida-<id>` que lo
+   * abre al llegar. `pieza`: un botón redondo y transparente sobre su pieza en `EsquemaCaja`, sin
+   * ancla (ya la lleva la lista de salidas de debajo).
+   */
+  variante?: "nombre" | "pieza";
   /** Lo que se ve y se toca: el nombre de la salida (por defecto, `nombre`). */
   children?: ReactNode;
 }) {
+  const enPieza = variante === "pieza";
   const [resultado, accion, enviando] = useActionState<EstadoAccionManual | null, FormData>(accionMenuSalida, null);
   const idMenu = `menu-${useId().replace(/:/g, "")}`;
   const boton = useRef<HTMLButtonElement>(null);
@@ -89,7 +97,7 @@ export function MenuSalida({
     m.addEventListener("beforetoggle", antes);
     m.addEventListener("toggle", alCambiar);
     // Llegar con `#salida-<id>` (desde «Cambios», el asistente de la composición…) lo abre.
-    if (decodeURIComponent(window.location.hash.slice(1)) === anclaSalida(id) && typeof m.showPopover === "function") {
+    if (!enPieza && decodeURIComponent(window.location.hash.slice(1)) === anclaSalida(id) && typeof m.showPopover === "function") {
       boton.current?.scrollIntoView({ block: "center" });
       m.showPopover();
     }
@@ -99,29 +107,44 @@ export function MenuSalida({
       window.removeEventListener("scroll", colocar, true);
       window.removeEventListener("resize", colocar);
     };
-  }, [colocar, id]);
+  }, [colocar, id, enPieza]);
 
   const pideClave = (manual?.disponible ?? false) || (prueba?.disponible ?? false);
   const modo = manual?.disponible ? manual.modo : null;
 
   return (
-    <span className="menu-salida" data-menu-salida={id} data-modo={modo ?? undefined}>
-      <Boton
-        ref={boton}
-        type="button"
-        variante="plano"
-        id={anclaSalida(id)}
-        className="menu-salida-boton"
-        popoverTarget={idMenu}
-        aria-haspopup="true"
-        title={`Encender, apagar o probar: ${nombre}`}
-        data-abrir-menu-salida={id}
-      >
-        {children ?? nombre}
-        <svg className="menu-salida-flecha" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" focusable="false">
-          <path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-      </Boton>
+    <span className="menu-salida" data-menu-salida={id} data-modo={modo ?? undefined} data-variante={variante}>
+      {enPieza ? (
+        <Boton
+          ref={boton}
+          type="button"
+          variante="plano"
+          className="menu-salida-pieza"
+          popoverTarget={idMenu}
+          aria-haspopup="true"
+          aria-label={ahora ? `${nombre}: ${ahora}. Encender, apagar o probar` : `${nombre}: encender, apagar o probar`}
+          data-abrir-menu-pieza={id}
+        >
+          {children}
+        </Boton>
+      ) : (
+        <Boton
+          ref={boton}
+          type="button"
+          variante="plano"
+          id={anclaSalida(id)}
+          className="menu-salida-boton"
+          popoverTarget={idMenu}
+          aria-haspopup="true"
+          title={`Encender, apagar o probar: ${nombre}`}
+          data-abrir-menu-salida={id}
+        >
+          {children ?? nombre}
+          <svg className="menu-salida-flecha" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true" focusable="false">
+            <path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </Boton>
+      )}
       <div ref={menu} id={idMenu} popover="auto" className="menu-salida-panel" role="dialog" aria-label={`Acciones de ${nombre}`} data-panel-salida={id}>
         <p className="menu-salida-titulo">
           <strong>{nombre}</strong>

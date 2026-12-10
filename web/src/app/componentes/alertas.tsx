@@ -7,32 +7,67 @@ import { TablaDatos, type ColumnaTabla, type UrlTabla } from "./tabla";
 import { Chip } from "./chip";
 import { Aviso, ListaAvisos } from "./aviso";
 import { formatoFecha } from "@/lib/fechas";
+import { marcarVista } from "@/app/actividad/alertas/acciones";
+import Enlace from "./enlace";
+import { Boton } from "./boton";
 
 /**
  * Alertas activas de una estación (src/lib/alertas.ts): lo que lleva mal más que su
  * espera; la lista no se pinta si no hay ninguna. Como los avisos, no es región viva
  * (cambia «desde hace…» en cada refresco): solo se anuncia la alerta que aparece.
+ *
+ * Las que alguien ya marcó como vistas (`vista_en`, centro de alertas) siguen activas —verlas
+ * no las arregla—, pero dejan de ocupar un bloque cada una: van juntas en una línea discreta,
+ * con el enlace al centro de alertas. Con `marcar`, cada una nueva lleva su «Marcar como vista»
+ * (la acción del centro de alertas, un formulario: funciona sin JavaScript).
  */
-export function AlertasActivas({ alertas, ahora }: { alertas: Alerta[]; ahora: number }) {
+export function AlertasActivas({ alertas, ahora, marcar = false }: { alertas: Alerta[]; ahora: number; marcar?: boolean }) {
+  const nuevas = alertas.filter((a) => a.vista_en === null);
+  const vistas = alertas.filter((a) => a.vista_en !== null);
   return (
     <>
-      <AnuncioNuevos elementos={anunciablesDeAlertas(alertas)} />
-      {alertas.length ? <ListaAlertas alertas={alertas} ahora={ahora} /> : null}
+      <AnuncioNuevos elementos={anunciablesDeAlertas(nuevas)} />
+      {alertas.length ? (
+        <ListaAvisos etiqueta="Alertas activas">
+          {nuevas.map((a) => (
+            <Aviso
+              key={a.id}
+              como="li"
+              tono={a.gravedad === "grave" ? "peligro" : "aviso"}
+              titulo={`Alerta: ${a.titulo}`}
+              data-regla={a.regla}
+              acciones={
+                marcar ? (
+                  <form action={marcarVista}>
+                    <input type="hidden" name="id" value={a.id} />
+                    <Boton variante="secundario" tamano="pequeno" aria-label={`Marcar como vista la alerta ${a.titulo}`} data-marcar-vista={a.id}>
+                      Marcar como vista
+                    </Boton>
+                  </form>
+                ) : undefined
+              }
+            >
+              <span>
+                {a.mensaje} · desde hace {haceCuanto(a.desde, ahora)}
+              </span>
+            </Aviso>
+          ))}
+          {vistas.length ? (
+            <Aviso como="li" tono="info" enLinea data-alertas-vistas={vistas.length} acciones={<Enlace href="/actividad/alertas">Centro de alertas</Enlace>}>
+              <span>
+                {vistas.length === 1 ? "Vista, sigue activa: " : `${vistas.length} vistas, siguen activas: `}
+                {vistas.map((a, i) => (
+                  <span key={a.id} data-regla={a.regla}>
+                    {i > 0 ? " · " : null}
+                    {a.titulo} (desde hace {haceCuanto(a.desde, ahora)})
+                  </span>
+                ))}
+              </span>
+            </Aviso>
+          ) : null}
+        </ListaAvisos>
+      ) : null}
     </>
-  );
-}
-
-function ListaAlertas({ alertas, ahora }: { alertas: Alerta[]; ahora: number }) {
-  return (
-    <ListaAvisos etiqueta="Alertas activas">
-      {alertas.map((a) => (
-        <Aviso key={a.id} como="li" tono={a.gravedad === "grave" ? "peligro" : "aviso"} titulo={`Alerta: ${a.titulo}`} data-regla={a.regla}>
-          <span>
-            {a.mensaje} · desde hace {haceCuanto(a.desde, ahora)}
-          </span>
-        </Aviso>
-      ))}
-    </ListaAvisos>
   );
 }
 

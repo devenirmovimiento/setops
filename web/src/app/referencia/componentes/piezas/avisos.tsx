@@ -35,6 +35,8 @@ const alerta = (id: number, datos: Pick<Alerta, "regla" | "gravedad" | "titulo" 
 const ALERTAS: Alerta[] = [
   alerta(-1, { regla: "humedad", gravedad: "aviso", titulo: "Humedad baja", mensaje: "78 % durante 20 min", desde: AHORA_S - 25 * 60 }),
   alerta(-2, { regla: "desconectada", gravedad: "grave", titulo: "Sin conexión", mensaje: "La estación no responde", desde: AHORA_S - 2 * 3_600 }),
+  // Ya vista: va con las demás vistas, en una línea.
+  { ...alerta(-3, { regla: "co2", gravedad: "aviso", titulo: "CO₂ alto", mensaje: "1.200 ppm durante 30 min", desde: AHORA_S - 5 * 3_600 }), vista_en: AHORA_S - 3_600 },
 ];
 
 export function CatalogoAvisos() {
@@ -101,7 +103,7 @@ export function CatalogoAvisos() {
           <Avisos avisos={AVISOS} />
         </Ejemplo>
         <Ejemplo nombre={<code>AlertasActivas</code>}>
-          <AlertasActivas alertas={ALERTAS} ahora={AHORA_S * 1000} />
+          <AlertasActivas alertas={ALERTAS} ahora={AHORA_S * 1000} marcar />
         </Ejemplo>
         <Ejemplo nombre={<code>p.error</code>}>
           <p className="error">La última copia automática falló: no hay sitio en el disco.</p>
