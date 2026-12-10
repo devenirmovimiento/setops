@@ -191,7 +191,10 @@ Añadida el 2026-12-07.
 - [x] Una sola entrada por estación en la barra; su mantenimiento y su configuración, subsecciones (con «Diagnóstico» y la ficha de la placa)
 - [x] Estructura propuesta de la barra y orden propio arrastrable por dispositivo
 - [x] «Empezar un cultivo», «Anotar» y la configuración de las gráficas, en el panel derecho
+- [x] Estado general de la caja en todas sus subsecciones, con marcas en las pestañas y alertas por caja en la barra (web 0.10.0)
+- [x] Cambiar de caja en la barra conservando la subsección (web 0.10.0)
 - [ ] Arrastrar para reordenar la barra también con el dedo (hoy, ratón y teclado)
+- [ ] Un selector de caja en la cabecera del móvil (hoy, cambiar de caja pasa por la barra)
 
 ## Composición de las estaciones
 

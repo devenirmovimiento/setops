@@ -455,3 +455,8 @@
   font-size: var(--letra-pequena);
   font-weight: var(--peso-normal);
 }
+
+/* El tiempo en consigna de «Histórico», encima de las gráficas: separado de ellas. */
+.medidas[data-en-consigna-periodo] {
+  margin-bottom: var(--espacio-4);
+}
