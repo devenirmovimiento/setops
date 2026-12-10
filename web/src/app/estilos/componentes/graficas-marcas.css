@@ -26,6 +26,16 @@
   color: var(--aviso);
 }
 
+.resumen-marcas li.marca-incidencia::before {
+  content: "✕ ";
+  color: var(--peligro);
+}
+
+.resumen-marcas li.marca-alerta::before {
+  content: "▲ ";
+  color: var(--peligro);
+}
+
 .resumen-marcas li.marca-reinicio::before {
   content: "◆ ";
   color: var(--texto-secundario);
