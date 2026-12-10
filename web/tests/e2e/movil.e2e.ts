@@ -274,25 +274,42 @@ describe("el selector de caja en la cabecera del móvil", () => {
 });
 
 describe("comparar cajas en Estaciones", () => {
-  /** Dónde está cada columna de la comparación: su borde izquierdo y su alto de arriba y abajo. */
-  async function columnas(p: Page): Promise<{ x: number; arriba: number; abajo: number }[]> {
-    return p.locator("#comparar [data-caja-comparada]").evaluateAll((cs) =>
-      cs.map((c) => {
-        const r = c.getBoundingClientRect();
-        return { x: Math.round(r.left), arriba: Math.round(r.top), abajo: Math.round(r.bottom) };
+  /** Dónde está el nombre y cada franja de cada fila de la comparación compacta. */
+  async function filas(p: Page): Promise<{ nombre: { x: number; abajo: number }; franjas: { x: number; arriba: number }[] }[]> {
+    return p.locator("#comparar [data-franjas-caja]").evaluateAll((fs) =>
+      fs.map((f) => {
+        const n = f.querySelector("[data-nombre-caja]")!.getBoundingClientRect();
+        return {
+          nombre: { x: Math.round(n.left), abajo: Math.round(n.bottom) },
+          franjas: [...f.querySelectorAll("[data-franja]")].map((x) => {
+            const r = x.getBoundingClientRect();
+            return { x: Math.round(r.left), arriba: Math.round(r.top) };
+          }),
+        };
       }),
     );
   }
 
-  it.skipIf(!navegador)("en el móvil, las cajas apiladas con sus gráficas y sin desbordar; en escritorio, lado a lado", { timeout: 120_000 }, async () => {
+  it.skipIf(!navegador)("con pocas cajas, cada una sale una vez: debajo de sus tarjetas, sus franjas en una fila y las gráficas, sin desbordar", { timeout: 120_000 }, async () => {
     const p = await contexto.newPage();
     try {
       await p.goto(`${e.url}/estaciones`, { waitUntil: "load" });
       await p.waitForLoadState("networkidle").catch(() => {});
-      const movil = await columnas(p);
+      // Ni una columna por caja: sus medidas y salidas ya están en su tarjeta, encima.
+      expect(await p.locator("#comparar [data-caja-comparada]").count()).toBe(0);
+      expect(await p.locator("#comparar [data-medidas], #comparar [data-actuadores]").count()).toBe(0);
+      const tarjetas = await p.locator("[data-estacion]").first().boundingBox();
+      const comparar = await p.locator("#comparar").boundingBox();
+      expect(comparar!.y).toBeGreaterThan(tarjetas!.y);
+      // En el móvil, el nombre encima y sus tres franjas debajo, en una fila.
+      const movil = await filas(p);
       expect(movil).toHaveLength(2);
-      expect(movil[1].x).toBe(movil[0].x);
-      expect(movil[1].arriba).toBeGreaterThanOrEqual(movil[0].abajo);
+      for (const f of movil) {
+        expect(f.franjas).toHaveLength(3);
+        expect(f.franjas[0].arriba).toBeGreaterThanOrEqual(f.nombre.abajo);
+        expect(new Set(f.franjas.map((x) => x.arriba)).size).toBe(1);
+        expect(f.franjas[1].x).toBeGreaterThan(f.franjas[0].x);
+      }
       expect(await p.locator("#comparar [data-grafica-cajas]").count()).toBe(3);
       expect(await p.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(ANCHO);
       const m = await medir(p, TOQUE, true);
@@ -304,10 +321,12 @@ describe("comparar cajas en Estaciones", () => {
     try {
       const p = await escritorio.newPage();
       await p.goto(`${e.url}/estaciones`, { waitUntil: "load" });
-      const ancho = await columnas(p);
+      // En escritorio, el nombre y las tres franjas en la misma fila, y las cajas una debajo de otra.
+      const ancho = await filas(p);
       expect(ancho).toHaveLength(2);
-      expect(ancho[1].x).toBeGreaterThan(ancho[0].x);
-      expect(ancho[1].arriba).toBe(ancho[0].arriba);
+      for (const f of ancho) expect(f.franjas[0].x).toBeGreaterThan(f.nombre.x);
+      expect(ancho[1].franjas[0].x).toBe(ancho[0].franjas[0].x);
+      expect(ancho[1].franjas[0].arriba).toBeGreaterThan(ancho[0].franjas[0].arriba);
     } finally {
       await escritorio.close();
     }

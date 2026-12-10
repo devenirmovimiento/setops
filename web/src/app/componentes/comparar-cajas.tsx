@@ -1,9 +1,10 @@
 // Comparar cajas en vivo (en Estaciones, /estaciones?cajas=…#comparar): de dos a cuatro cajas
 // lado a lado con las mismas escalas. Arriba, una columna por caja con sus tres medidas (el
 // indicador de franja con la escala común a todas, así la misma cifra cae en el mismo sitio),
-// su objetivo de consigna y sus salidas; debajo, una gráfica por magnitud con la última hora de
-// todas las cajas superpuesta, una línea por caja, en un mismo eje. En el móvil las columnas se
-// apilan. Todo sale del recolector y de la caché del histórico (src/lib/comparar-cajas.ts): se
+// su objetivo de consigna y sus salidas; o, con `columnas={false}` (cuando la página ya enseña
+// cada caja en su tarjeta), solo una fila compacta por caja con sus tres franjas en la escala
+// común. Debajo, una gráfica por magnitud con la última hora de todas las cajas superpuesta,
+// una línea por caja, en un mismo eje. En el móvil las columnas se apilan. Todo sale del recolector y de la caché del histórico (src/lib/comparar-cajas.ts): se
 // pinta en el servidor y sin JavaScript se ve igual.
 
 import Link from "./enlace";
@@ -37,7 +38,7 @@ import {
   type PuntoLectura,
 } from "@/lib/grafica";
 import type { PuntoHistorico } from "@/lib/historico";
-import { escalaFranjaComun } from "@/lib/medida";
+import { escalaFranjaComun, estadoMedida, indicadorFranja, type EscalaFranja } from "@/lib/medida";
 import type { Magnitud } from "@/lib/portada";
 import type { Conexion, EstadoVivo } from "@/lib/recolector";
 import { rutaSeccion } from "@/lib/secciones-estacion";
@@ -47,6 +48,7 @@ import { EstadoConexion } from "./avisos";
 import { Boton } from "./boton";
 import { TRAZOS } from "./comparar-cultivos";
 import { MarcoGrafica } from "./marco-grafica";
+import { IndicadorFranja } from "./medida";
 import { EjeX, EjeY, Leyenda, MuestraTrazo, SerieLinea, SinDatos, TablaGrafica } from "./primitivas-grafica";
 import { InsigniaFueraDeServicio } from "./seccion-servicio";
 import { ListaSalidas, MEDIDAS, MedidasPrincipales } from "./tarjeta-estado";
@@ -86,6 +88,75 @@ export function ElegirCajas({ todas, elegidas }: { todas: readonly Pick<Estacion
   );
 }
 
+/** Las escalas de los indicadores de franja comunes a las cajas comparadas, por magnitud. */
+type EscalasComunes = Partial<Record<Magnitud, EscalaFranja | null>>;
+
+/** Las escalas comunes de las tres medidas: las de las consignas de todas las cajas que se comparan. */
+function escalasComunes(cajas: readonly CajaComparada[]): EscalasComunes {
+  const consignas = cajas.map(consignasDe);
+  return Object.fromEntries(MEDIDAS.map((m) => [m.magnitud, escalaFranjaComun(m.magnitud, consignas)])) as EscalasComunes;
+}
+
+/**
+ * Las franjas de las cajas comparadas, una fila compacta por caja: su trazo, su nombre y el
+ * indicador de franja de cada medida con la escala común, sin cifras (las cifras, el estado y
+ * las salidas ya están en la tarjeta de cada caja). Cada franja dice su valor en su texto
+ * alternativo. Encima, una vez, el nombre de cada medida.
+ */
+export function FranjasCajas({ cajas, escalas = escalasComunes(cajas) }: { cajas: readonly CajaComparada[]; escalas?: EscalasComunes }) {
+  return (
+    <ul className="lista-limpia franjas-cajas" data-franjas-cajas={cajas.length}>
+      <li className="franjas-caja franjas-cajas-cabecera" aria-hidden="true">
+        <span />
+        {MEDIDAS.map((m) => (
+          <span key={m.magnitud} className="meta">
+            {m.titulo}
+          </span>
+        ))}
+      </li>
+      {cajas.map((c, i) => {
+        const estado = c.vivo.estado;
+        const consignas = consignasDe(c);
+        return (
+          <li key={c.estacion.id} className="franjas-caja" data-franjas-caja={c.estacion.nombre} data-conexion={c.conexion}>
+            <span className="franjas-caja-nombre" data-nombre-caja>
+              <MuestraTrazo className={`linea-comparar linea-${i}`} />
+              <span className="solo-lector">Línea {TRAZOS[i]}: </span>
+              <Link href={`/estaciones/${c.estacion.id}`}>{c.estacion.nombre}</Link>
+              {c.conexion === "desconectada" && estado ? <span className="meta"> (último estado conocido)</span> : null}
+            </span>
+            {estado && fueraDeServicio(estado) ? (
+              <span className="meta franjas-caja-sin-estado" data-sin-consignas>
+                Fuera de servicio: no persigue ninguna consigna.
+              </span>
+            ) : estado ? (
+              MEDIDAS.map((m) => {
+                const valor = estado.control[m.campo];
+                const indicador = indicadorFranja(m.magnitud, m.titulo, valor, m.unidad, m.decimales, consignas, escalas[m.magnitud]);
+                return (
+                  <span key={m.magnitud} data-franja-magnitud={m.magnitud}>
+                    {indicador ? (
+                      <IndicadorFranja indicador={indicador} estado={estadoMedida(m.magnitud, valor, consignas)} tamano="compacta" />
+                    ) : (
+                      <span className="meta">
+                        <span className="solo-lector">{m.titulo}: </span>sin consigna
+                      </span>
+                    )}
+                  </span>
+                );
+              })
+            ) : (
+              <span className="meta franjas-caja-sin-estado" data-sin-estado>
+                Todavía no ha contestado.
+              </span>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 /** La columna de una caja: su conexión, sus medidas frente a su consigna con la escala común y sus salidas. */
 function ColumnaCaja({
   caja,
@@ -94,7 +165,7 @@ function ColumnaCaja({
 }: {
   caja: CajaComparada;
   indice: number;
-  escalas: Partial<Record<Magnitud, ReturnType<typeof escalaFranjaComun>>>;
+  escalas: EscalasComunes;
 }) {
   const { estacion, conexion, vivo } = caja;
   const estado = vivo.estado;
@@ -266,7 +337,8 @@ export function GraficaUltimaHoraCajas({
 
 /**
  * La comparación entera: el aviso si se pidió algo que no vale, las casillas para elegir (con
- * más cajas de las que caben de una vez), las columnas y las gráficas de la última hora.
+ * más cajas de las que caben de una vez), las columnas (o, con `columnas={false}`, la fila
+ * compacta de franjas) y las gráficas de la última hora.
  */
 export function ComparacionCajas({
   cajas,
@@ -274,6 +346,7 @@ export function ComparacionCajas({
   eleccion,
   hasta_s,
   zona,
+  columnas = true,
 }: {
   /** Las elegidas, en orden. */
   cajas: readonly CajaComparada[];
@@ -281,11 +354,13 @@ export function ComparacionCajas({
   eleccion: EleccionCajas;
   hasta_s: number;
   zona: string;
+  /**
+   * `false` cuando la página ya enseña cada caja en su tarjeta (Estaciones con pocas cajas): sin
+   * la columna de cada una, solo la fila compacta de franjas con la escala común.
+   */
+  columnas?: boolean;
 }) {
-  const consignas = cajas.map(consignasDe);
-  const escalas = Object.fromEntries(MEDIDAS.map((m) => [m.magnitud, escalaFranjaComun(m.magnitud, consignas)])) as Partial<
-    Record<Magnitud, ReturnType<typeof escalaFranjaComun>>
-  >;
+  const escalas = escalasComunes(cajas);
   const desde_s = hasta_s - PERIODO_COMPARAR_S;
   return (
     <>
@@ -295,11 +370,15 @@ export function ComparacionCajas({
         </Aviso>
       ) : null}
       {todas.length > MINIMO_CAJAS ? <ElegirCajas todas={todas} elegidas={eleccion.ids} /> : null}
-      <ul className="lista-limpia comparar-cajas" data-cajas={cajas.length}>
-        {cajas.map((c, i) => (
-          <ColumnaCaja key={c.estacion.id} caja={c} indice={i} escalas={escalas} />
-        ))}
-      </ul>
+      {columnas ? (
+        <ul className="lista-limpia comparar-cajas" data-cajas={cajas.length}>
+          {cajas.map((c, i) => (
+            <ColumnaCaja key={c.estacion.id} caja={c} indice={i} escalas={escalas} />
+          ))}
+        </ul>
+      ) : (
+        <FranjasCajas cajas={cajas} escalas={escalas} />
+      )}
       <div className="graficas-cajas" data-graficas-cajas>
         {MEDIDAS.map((m) => (
           <GraficaUltimaHoraCajas key={m.magnitud} cajas={cajas} medida={m} desde_s={desde_s} hasta_s={hasta_s} zona={zona} />

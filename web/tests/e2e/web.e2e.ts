@@ -125,11 +125,14 @@ describe("web contra el simulador", () => {
       expect(trozo).toContain('data-conexion="conectada"');
       expect(trozo).toContain(">conectada<");
     }
-    // Cada tarjeta lleva sus salidas, cada una con su frase; y otra vez cada caja en la comparación de arriba.
+    // Cada tarjeta lleva sus salidas, cada una con su frase; la comparación de debajo no las repite
+    // (con pocas cajas, solo sus franjas en una fila y las gráficas).
     const salidas = /data-salida="ventilador"[^>]*>[\s\S]*?<span[^>]*data-detalle-salida[^>]*>[A-Z][^<]{15,}</g;
     expect(sinComparacion(pagina).match(salidas)).toHaveLength(2);
-    expect(pagina.match(salidas)).toHaveLength(4);
-    expect(pagina.match(/<li[^>]*data-caja-comparada=/g)).toHaveLength(2);
+    expect(pagina.match(salidas)).toHaveLength(2);
+    expect(pagina.match(/data-caja-comparada=/g)).toBeNull();
+    expect(pagina.match(/<li[^>]*data-franjas-caja=/g)).toHaveLength(2);
+    expect(pagina.indexOf('id="comparar"')).toBeGreaterThan(pagina.search(/<li[^>]*data-estacion="caja1"/));
     // Resumen de todas las estaciones encima de las tarjetas.
     expect(pagina).toMatch(/<p[^>]*data-resumen[^>]*>2 estaciones, 2 conectadas · \d+ alertas? activas? · \d+ cultivos? en curso<\/p>/);
   });
@@ -409,9 +412,10 @@ describe("web contra el simulador", () => {
       expect(tarjeta).toMatch(/<span[^>]*data-servicio="fuera"[^>]*>Fuera de servicio<\/span>/);
       expect(portada).toContain(`href="/estaciones/${id}#servicio"`);
       expect(portada).toMatch(/<p[^>]*data-resumen[^>]*>2 estaciones, 2 conectadas, 1 fuera de servicio · /);
-      // La otra caja no lleva la etiqueta (la de caja1 sale en su tarjeta y en su columna de la comparación).
-      expect(sinComparacion(portada).match(/<span[^>]*data-servicio="fuera"/g)).toHaveLength(1);
-      expect(portada.match(/<span[^>]*data-servicio="fuera"/g)).toHaveLength(2);
+      // La otra caja no lleva la etiqueta, y la de caja1 sale una vez: en su tarjeta (la comparación,
+      // con pocas cajas, solo lo dice en su fila de franjas).
+      expect(portada.match(/<span[^>]*data-servicio="fuera"/g)).toHaveLength(1);
+      expect(portada).toMatch(/<li[^>]*data-franjas-caja="caja1"[\s\S]*?data-sin-consignas[^>]*>Fuera de servicio: no persigue ninguna consigna\./);
     } finally {
       sim.estacion.cambiarServicio(false);
     }

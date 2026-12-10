@@ -3,7 +3,26 @@ import { Minigrafica } from "@/app/componentes/minigrafica";
 import { AyudaTermino } from "@/app/componentes/ayuda-termino";
 import { AHORA_S, DIA_S, PUNTOS } from "../datos";
 import { Ejemplo, Pieza } from "../pieza";
-import { CONSIGNAS } from "./estado-estacion";
+import type { Consignas } from "@/lib/api-estacion/tipos";
+import { FranjasCajas, type CajaComparada } from "@/app/componentes/comparar-cajas";
+import { CONSIGNAS, ESTADO } from "./estado-estacion";
+
+/** Una caja de la comparación, con su estado de ejemplo y estas temperatura y CO₂. */
+function cajaFranjas(id: number, nombre: string, consignas: Consignas, temperatura_c: number, co2_ppm: number): CajaComparada {
+  const estado = { ...ESTADO, control: { ...ESTADO.control, temperatura_c, co2_ppm } };
+  return {
+    estacion: { id, nombre },
+    conexion: "conectada",
+    vivo: { estacionId: id, estado, consignas, ultimaRespuesta: null, consignasLeidas: null, ultimoIntento: null, error: null },
+    historico: null,
+  };
+}
+
+/** Dos cajas con consignas distintas, para enseñar sus franjas con la escala común. */
+const CAJAS_FRANJAS = [
+  cajaFranjas(1, "Gírgolas", CONSIGNAS, 20.3, 720),
+  cajaFranjas(2, "Shiitake", { ...CONSIGNAS, temperatura: { objetivo_c: 24, banda_c: 1 }, co2: { maximo_ppm: 1200 } }, 23.1, 1050),
+];
 
 export function CatalogoMedida() {
   return (
@@ -82,6 +101,15 @@ export function CatalogoMedida() {
             <MedidaPeriodo magnitud="co2" titulo="CO₂" unidad="ppm" decimales={0} enConsignaPct={99} media={640} minimo={520} maximo={910} />
             <MedidaPeriodo magnitud="temperatura" titulo="Temperatura" unidad="°C" decimales={1} recortado enConsignaPct={null} media={20.8} minimo={19.6} maximo={22.4} />
           </GrupoMedidas>
+        </Ejemplo>
+        <Ejemplo
+          nombre={
+            <>
+              <code>FranjasCajas</code> (<code>comparar-cajas.tsx</code>): las franjas de varias cajas con la escala común
+            </>
+          }
+        >
+          <FranjasCajas cajas={CAJAS_FRANJAS} />
         </Ejemplo>
         <Ejemplo nombre="Sin consignas: el valor y una nota (fuera de servicio)">
           <GrupoMedidas columnas={2}>
