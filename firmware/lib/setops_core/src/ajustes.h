@@ -36,6 +36,9 @@ struct Ajustes {
   // Potencia a la que gira el ventilador cuando el lazo lo enciende (ventilador.h): de
   // VENTILADOR_POTENCIA_MINIMA_PCT a 100 en pasos de 5. De fábrica 100, todo o nada.
   int ventilador_potencia_pct;
+  // Autoajuste de la ráfaga de niebla (autoajuste.h): cada ráfaga se calcula para llegar al
+  // objetivo de humedad sin pasarse, aprendiendo cuánto sube la caja. De fábrica, activado.
+  bool atomizadores_autoajuste;
   // Corrección de calibración del SHT45 (sensores.h, corregir_sht45): lo que se suma a su
   // humedad y a su temperatura antes de publicarlas y de regular con ellas. Con un
   // decimal, dentro de ±CORRECCION_HUMEDAD_MAXIMA_PCT y ±CORRECCION_TEMPERATURA_MAXIMA_C.
@@ -50,7 +53,7 @@ struct Ajustes {
 
 // De fábrica: con calentador (como el portal hasta ahora), a nivel del mar, sin
 // autocalibración del CO2, sin sensor de nivel en el depósito, sin sonda en el sustrato
-// con el ventilador al 100 %, el SHT45 sin corrección y todas las salidas activas a nivel
+// con el ventilador al 100 %, con el autoajuste de la ráfaga, el SHT45 sin corrección y todas las salidas activas a nivel
 // alto.
 Ajustes ajustes_de_fabrica();
 

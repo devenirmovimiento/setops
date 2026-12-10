@@ -161,6 +161,13 @@ struct Instantanea {
 
   // Modo manual de las cuatro de siempre (manual.h, `PUT /api/manual`): el grupo `manual`.
   ModosManuales manual;
+
+  // Autoajuste de la ráfaga de niebla (autoajuste.h): el grupo `autoajuste`.
+  bool autoajuste_activo = false;
+  double autoajuste_ganancia_pct_s = 0;
+  bool autoajuste_aprendida = false;
+  uint32_t autoajuste_ciclos = 0;
+  uint32_t autoajuste_rafaga_s = 0;
 };
 
 // Actuador apagado sin lazo de control (como en la versión 0.1.0), o porque la caja

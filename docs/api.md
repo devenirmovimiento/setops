@@ -178,6 +178,7 @@ para que la web no tenga que deducirlo de `version`:
 | `rellenado` | Una salida de la función `rellenado` (bomba del depósito, desde el 0.21.0), el grupo `rellenado` de `/api/funciones` y de `GET /api/estado`, `POST /api/rellenado/rearmar`, el motivo `rellenando` y los fallos `{"sensor": "rellenado", "codigo": "sin_efecto"}` y `{"sensor": "rellenado", "codigo": "sin_flotador"}` |
 | `correccion_sht45` | Corrección de calibración del SHT45 (desde el 0.20.0): los ajustes `correccion_humedad_pct` y `correccion_temperatura_c` de `/api/ajustes`, que se suman a lo que mide el sensor antes de publicarlo y de regular con ello, y el grupo `sensores.sht45.medido` de `GET /api/estado`, con lo medido sin corregir. Sin ella `GET /api/ajustes` no trae esos campos, `PUT` los rechaza como desconocidos y la estación publica y regula con lo que mide el sensor, tal cual |
 | `manual` | Modo manual de las cuatro salidas de siempre (desde el 0.22.0): `GET` y `PUT /api/manual`, el grupo `manual` de `GET /api/estado`, el motivo `manual` de los actuadores y el error `409 manual` de `POST /api/prueba`. Encender a mano no tiene tiempo máximo: ver «Modo manual» en las salvaguardas |
+| `autoajuste_rafaga` | El ajuste `atomizadores_autoajuste` de `/api/ajustes` (de fábrica `true`) y el grupo `autoajuste` de `GET /api/estado`: la caja calcula cada ráfaga de niebla para llegar al objetivo de humedad sin pasarse y aprende cuánto sube (ver «Autoajuste de la ráfaga» en `GET /api/consignas`). Sin ella `GET /api/ajustes` no trae ese campo, `PUT` lo rechaza como desconocido y las ráfagas son siempre de `rafaga_s` (desde el 0.23.0) |
 | `nvs` | El grupo `nvs` de `GET /api/placa` (entradas usadas y libres de la NVS y el último error al escribir en ella) y, en los `500 error_interno` por no poder guardar, el código del ESP-IDF en `detalles` como `{"campo": "nvs", "motivo": "ESP_ERR_…"}` (desde el 0.22.0) |
 
 Reglas:
@@ -415,6 +416,12 @@ fallo:
 | `prueba.actuador` | string \| null | El id del actuador en prueba; `null` si no hay ninguna |
 | `prueba.restante_s` | entero | Segundos que le quedan, hacia arriba; `0` si no hay prueba |
 | `manual` | objeto | Modo de cada una de las cuatro salidas de siempre (`PUT /api/manual`), el último grupo. Solo con la capacidad `manual`. Ejemplo: `{"atomizador_a": "auto", "atomizador_b": "auto", "ventilador": "encendido", "calentador": "apagado"}` |
+| `autoajuste` | objeto | El autoajuste de la ráfaga de niebla. Solo con la capacidad `autoajuste_rafaga` (desde el 0.23.0) |
+| `autoajuste.activo` | booleano | El ajuste `atomizadores_autoajuste` |
+| `autoajuste.ganancia_pct_s` | número | Lo aprendido: puntos de humedad relativa que sube la caja por segundo de niebla (todos los atomizadores a la vez), con dos decimales. Antes de la primera medida, `1` (una suposición alta, para que las primeras ráfagas sean cortas). Vive en RAM: tras un reinicio vuelve a `1` y se aprende de nuevo en unas pocas ráfagas |
+| `autoajuste.aprendida` | booleano | Si hay al menos una medida desde el arranque |
+| `autoajuste.ciclos` | entero | Ráfagas medidas desde el arranque |
+| `autoajuste.rafaga_s` | entero | Lo que duró (o dura) la última ráfaga calculada; `0` si aún ninguna |
 | `manual.<id>` | string | `auto` (decide el lazo), `encendido` o `apagado` (a mano). Es lo pedido: lo que hace de verdad la salida, y por qué, sigue en `actuadores.<id>` (un atomizador en `encendido` con el SHT45 caído va apagado con `fallo_sensor`) |
 
 Identificadores de actuador: `atomizador_a`, `atomizador_b`, `ventilador`, `calentador`,
@@ -564,6 +571,10 @@ desactivar desde la API:
   agotan el tiempo máximo es un ciclo. El reposo no cuenta como haber llegado a
   consigna. Sin SHT45 o en pausa de mantenimiento el reposo se olvida y mandan esos
   motivos; al volver se decide desde apagado, con una ráfaga entera.
+- **Autoajuste de la ráfaga** (`atomizadores_autoajuste`): solo acorta la niebla y añade
+  reposo. El tiempo máximo, la pausa de seguridad, `sin_efecto`, el SHT45 caído y el
+  depósito sin agua mandan igual que sin él; lo aprendido está acotado (de 0,05 a 5 puntos
+  por segundo) y vive en RAM.
 - **Ventilador bloqueado**: la renovación que tocaba durante el bloqueo queda pendiente
   y se hace entera en cuanto termina.
 - **Pausa de mantenimiento** (`POST /api/pausa`): solo añade apagado. Mientras dura no se
@@ -1000,6 +1011,27 @@ Host: setops-caja1.local
   ráfaga la caja puede no llegar al objetivo, y entonces acaba en `sin_efecto` como si
   faltara agua. Son de la caja, no del cultivo: los perfiles de
   la web no las tocan.
+- **Autoajuste de la ráfaga** (capacidad `autoajuste_rafaga`, ajuste
+  `atomizadores_autoajuste`, de fábrica activado): la niebla tarda en llegar al SHT45, y con
+  la niebla seguida la caja se pasa de la consigna varios puntos después de apagar los
+  atomizadores. Con el autoajuste:
+  - cada ráfaga dura `(objetivo_pct − humedad) × 0,8 / ganancia` segundos, entre 2 y
+    `rafaga_s`, que pasa a ser el **máximo** de una ráfaga;
+  - tras cada ráfaga hay siempre reposo: `reposo_s`, o 60 s si es 0 (siempre por debajo de
+    `pausa_s`);
+  - los atomizadores dejan de pedir al llegar a `objetivo_pct` (no a `objetivo_pct +
+    banda_pct`): lo que va de camino al sensor pone el resto. Siguen empezando por debajo de
+    `objetivo_pct − banda_pct`;
+  - al acabar el reposo, la ganancia medida (lo que subió la humedad hasta su máximo, por
+    segundo de niebla) se promedia con la anterior; la primera sustituye a la inicial, y una
+    medida no mueve la ganancia más del doble o la mitad. No se aprende de una ráfaga cortada
+    por una pausa, el SHT45 caído, el modo manual o una prueba de salidas, ni de una de menos
+    de 2 s.
+  
+  Solo añade apagado: el tiempo máximo, la pausa de seguridad, `sin_efecto`, el SHT45 caído y
+  el depósito sin agua siguen igual. Lo aprendido va en el grupo `autoajuste` de
+  `GET /api/estado` y vive en RAM, sin escribir en la flash. Con `false`, todo como en un
+  firmware anterior.
 - **CO₂**: el ventilador se enciende si el CO₂ pasa de `maximo_ppm` y apaga cuando baja
   de `maximo_ppm − 100` (histéresis fija del firmware).
 - **Temperatura**: el calentador enciende por debajo de `objetivo_c − banda_c` y apaga
@@ -1158,6 +1190,7 @@ Host: setops-caja1.local
   "deposito_sensor": false,
   "sonda_sustrato": false,
   "ventilador_potencia_pct": 100,
+  "atomizadores_autoajuste": true,
   "correccion_humedad_pct": 0,
   "correccion_temperatura_c": 0,
   "salidas_activas_bajo": []
@@ -1172,6 +1205,7 @@ Host: setops-caja1.local
 | `deposito_sensor` | booleano | `true` / `false` | `false` | El depósito lleva un interruptor de flotador en el GPIO 32 (cierra a masa cuando hay agua): con `true`, sin agua los atomizadores no encienden (motivo `sin_agua`, ver las salvaguardas de `/api/estado`). De fábrica apagado: en una caja sin flotador el pin se lee siempre «sin agua». Tiene efecto en el siguiente ciclo del lazo. Solo con la capacidad `deposito` |
 | `sonda_sustrato` | booleano | `true` / `false` | `false` | Hay una sonda DS18B20 en el sustrato, con el hilo de datos en el GPIO 4 y una resistencia de 4,7 kΩ a 3,3 V: con `true`, `/api/estado` añade `sensores.sustrato` y, si la sonda falla, un fallo `sustrato`. Solo informa: no cambia lo que hace ningún actuador. De fábrica apagado: una caja sin sonda daría siempre fallo, y con `false` el pin ni se usa. La primera lectura llega unos segundos después de activarlo. Solo con la capacidad `sustrato` |
 | `ventilador_potencia_pct` | entero | 30 a 100, múltiplo de 5 | `100` | Potencia a la que gira el ventilador cuando el lazo lo enciende (PWM de 25 kHz en el GPIO 27). **No cambia cuándo se enciende ni cuánto**: la histéresis del CO₂, la renovación y el tiempo máximo son los mismos; solo cambia el ciclo de trabajo. En cada encendido va medio segundo al 100 % para arrancar el motor y después a este valor. Con `100` la salida no conmuta: es todo o nada, como antes. Por debajo de cierta potencia un ventilador puede no girar (se comprueba con la prueba de salidas, que usa esta potencia). Tiene efecto en el siguiente ciclo del lazo, también con el ventilador en marcha. Si el conmutador del ventilador no es un MOSFET activo a nivel alto (un relé, de cualquier polaridad, un SSR o `sin_declarar`, ver `/api/composicion`; sin esa capacidad, si es activo a nivel bajo) se guarda pero no se aplica: gira al 100 %. Fuera del rango o con otro paso, `422` (`debe estar entre 30 y 100`, `debe ser múltiplo de 5`). Solo con la capacidad `ventilador_pwm` |
+| `atomizadores_autoajuste` | booleano | `true` / `false` | `true` | Autoajuste de la ráfaga de niebla: cada ráfaga se calcula para llegar al objetivo de humedad sin pasarse, aprendiendo cuánto sube la caja (ver «Autoajuste de la ráfaga» en `GET /api/consignas`). Con `false`, ráfagas fijas de `rafaga_s` como en un firmware anterior. Tiene efecto en el siguiente ciclo del lazo. Al actualizar desde un firmware sin la capacidad, queda en `true`. Solo con la capacidad `autoajuste_rafaga` |
 | `correccion_humedad_pct` | número | −10 a 10, con un decimal como mucho | `0` | Corrección de calibración del SHT45: puntos de humedad relativa que se **suman** a cada lectura válida (negativo si el sensor mide de más). El resultado, recortado a 0–100 %, es lo que publica `/api/estado`, lo que guarda `/api/historial` y **con lo que regula el lazo**; lo medido sin corregir va en `sensores.sht45.medido`. Sirve para igualar dos sensores que difieren unas décimas, no para tapar uno roto: por eso el margen es estrecho. Tiene efecto en el siguiente ciclo del lazo (250 ms), sin reiniciar. Fuera del rango, `422` (`debe estar entre -10 y 10`); con más decimales, `debe tener un decimal como mucho`. No toca el SCD40 (ni su humedad de contraste ni el CO₂, que se recalibra con `POST /api/calibracion/co2`). Solo con la capacidad `correccion_sht45` |
 | `correccion_temperatura_c` | número | −3 a 3, con un decimal como mucho | `0` | Lo mismo para la temperatura del SHT45, en °C. Fuera del rango, `422` (`debe estar entre -3 y 3`). Solo con la capacidad `correccion_sht45` |
 | `salidas_activas_bajo` | lista de strings | `atomizador_a`, `atomizador_b`, `ventilador`, `calentador`, sin repetir | `[]` | Las salidas que se activan con el pin a **nivel bajo**: módulos de relé que cierran con la entrada a masa y no traen puente H/L, con la carga en el borne **NO**. Las que no están en la lista se activan a nivel alto (MOSFET y relés activos a nivel alto, como el KY-019). La polaridad no dice si hay un relé o un MOSFET: eso es el `conmutador` de `/api/composicion`, que también cambia la polaridad. La lista sustituye entera a la anterior y se devuelve siempre en ese orden. Se guarda en la placa, aparte del binario: una actualización no la cambia. **Cambiarla pide la contraseña de actualización y reinicia la estación** (ver «Polaridad de las salidas», abajo). Otra cosa que no sea una lista de esos ids, `422` (`debe ser una lista con atomizador_a, atomizador_b, ventilador o calentador, sin repetir`). Solo con la capacidad `polaridad` |
@@ -1182,7 +1216,7 @@ cambio de ajustes y cuando el sensor se recupera de un fallo), y
 `sensores.scd40.configurado` de `/api/estado` dice si los aceptó. El sensor solo se deja
 configurar en reposo: al cambiar uno de los dos, la estación para la medida medio
 segundo, lo aplica y vuelve a arrancar; el CO₂ sigue con su última lectura y hay dato
-nuevo en unos 6 s. Cambiar solo `calentador_instalado`, `deposito_sensor`, `sonda_sustrato`, `ventilador_potencia_pct` o la corrección del SHT45 no toca el sensor. Un firmware
+nuevo en unos 6 s. Cambiar solo `calentador_instalado`, `deposito_sensor`, `sonda_sustrato`, `ventilador_potencia_pct`, `atomizadores_autoajuste` o la corrección del SHT45 no toca el sensor. Un firmware
 con `ajustes` pero sin `calibracion_co2` solo guarda y devuelve esos dos campos.
 
 Un firmware anterior a esta API guardaba el calentador solo desde el portal: al
@@ -1220,6 +1254,7 @@ Respuesta `200`: los ajustes completos que quedan en uso.
   "deposito_sensor": false,
   "sonda_sustrato": false,
   "ventilador_potencia_pct": 100,
+  "atomizadores_autoajuste": true,
   "correccion_humedad_pct": 0,
   "correccion_temperatura_c": 0,
   "salidas_activas_bajo": []

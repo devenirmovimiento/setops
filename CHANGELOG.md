@@ -9,6 +9,22 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+- 0.23.0 (firmware). **Autoajuste de la ráfaga de niebla** (capacidad `autoajuste_rafaga`,
+  ajuste `atomizadores_autoajuste`, **de fábrica activado**). Los atomizadores suben la humedad
+  muy deprisa y la niebla tarda en llegar al SHT45: en la .80 se pasaba de la consigna 5–7
+  puntos después de apagarlos. Ahora cada ráfaga se calcula para llegar al objetivo sin pasarse
+  (`(objetivo − humedad) × 0,8 / ganancia`, entre 2 s y `humedad.rafaga_s`, que pasa a ser el
+  máximo), tras cada una se espera el reposo (`reposo_s`, o 60 s si es 0) y los atomizadores
+  dejan de pedir al llegar al objetivo, no a objetivo + banda. Al acabar cada reposo la caja
+  mide cuánto subió por segundo de niebla y lo promedia con lo anterior. Lo aprendido sale en
+  el grupo `autoajuste` de `GET /api/estado` y vive en RAM (se reaprende tras un reinicio sin
+  escribir en la flash). Solo acorta la niebla: tiempo máximo, pausa de seguridad,
+  `sin_efecto`, SHT45 caído y depósito sin agua siguen igual. Con el ajuste a `false`, ráfagas
+  fijas como antes.
+- (web) **Autoajuste de la ráfaga.** En los ajustes de la instalación, la casilla «Ajustar la
+  ráfaga de niebla sola» (con firmware 0.23.0 o posterior) y lo que la caja ha aprendido: cuánto
+  sube la humedad por segundo de niebla y cuánto duró la última ráfaga.
+
 ## Web 0.8.1 — 2026-12-10
 
 - (web) **El menú de cada salida se abre también desde el dibujo de la caja.** En «Ahora», tocar

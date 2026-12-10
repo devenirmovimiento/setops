@@ -13,6 +13,7 @@ const char* const CAMPO_AUTOCALIBRACION = "co2_autocalibracion";
 const char* const CAMPO_DEPOSITO = "deposito_sensor";
 const char* const CAMPO_SUSTRATO = "sonda_sustrato";
 const char* const CAMPO_POTENCIA = "ventilador_potencia_pct";
+const char* const CAMPO_AUTOAJUSTE = "atomizadores_autoajuste";
 const char* const CAMPO_CORRECCION_HUMEDAD = "correccion_humedad_pct";
 const char* const CAMPO_CORRECCION_TEMPERATURA = "correccion_temperatura_c";
 const char* const CAMPO_POLARIDAD = "salidas_activas_bajo";
@@ -119,6 +120,7 @@ Ajustes ajustes_de_fabrica() {
   a.co2_autocalibracion = false;
   a.deposito_sensor = false;
   a.sonda_sustrato = false;
+  a.atomizadores_autoajuste = true;
   a.ventilador_potencia_pct = VENTILADOR_POTENCIA_MAXIMA_PCT;
   a.correccion_humedad_pct = 0;
   a.correccion_temperatura_c = 0;
@@ -144,6 +146,9 @@ bool combinar_ajustes(const Ajustes& actuales, JsonObjectConst cambios, Ajustes&
       asignar_booleano(CAMPO_DEPOSITO, par.value(), candidatos.deposito_sensor, errores);
     } else if (std::strcmp(nombre, CAMPO_SUSTRATO) == 0) {
       asignar_booleano(CAMPO_SUSTRATO, par.value(), candidatos.sonda_sustrato, errores);
+    } else if (std::strcmp(nombre, CAMPO_AUTOAJUSTE) == 0) {
+      asignar_booleano(CAMPO_AUTOAJUSTE, par.value(), candidatos.atomizadores_autoajuste,
+                       errores);
     } else if (std::strcmp(nombre, CAMPO_POTENCIA) == 0) {
       asignar_potencia(par.value(), candidatos.ventilador_potencia_pct, errores);
     } else if (std::strcmp(nombre, CAMPO_CORRECCION_HUMEDAD) == 0) {
@@ -181,6 +186,7 @@ void ajustes_a_json(const Ajustes& ajustes, JsonObject destino, bool con_polarid
   destino[CAMPO_DEPOSITO] = ajustes.deposito_sensor;
   destino[CAMPO_SUSTRATO] = ajustes.sonda_sustrato;
   destino[CAMPO_POTENCIA] = ajustes.ventilador_potencia_pct;
+  destino[CAMPO_AUTOAJUSTE] = ajustes.atomizadores_autoajuste;
   destino[CAMPO_CORRECCION_HUMEDAD] = ajustes.correccion_humedad_pct;
   destino[CAMPO_CORRECCION_TEMPERATURA] = ajustes.correccion_temperatura_c;
   if (con_polaridad) {

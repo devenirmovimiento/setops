@@ -7,6 +7,7 @@
 
 #include <string>
 
+#include "autoajuste.h"
 #include "consignas.h"
 #include "estado.h"
 #include "funciones.h"
@@ -153,6 +154,7 @@ class Rafagas {
   void atomizando(bool alguno_encendido);
 
   bool en_reposo() const { return en_reposo_; }
+  bool en_rafaga() const { return en_rafaga_; }
 
  private:
   bool en_rafaga_ = false;
@@ -221,6 +223,11 @@ struct EntradasControl {
   // `sin_agua`.
   bool deposito_sensor = false;
   bool agua_confirmada = false;
+  // Autoajuste de la ráfaga de niebla (ajuste `atomizadores_autoajuste`, autoajuste.h): cada
+  // ráfaga se calcula para llegar al objetivo sin pasarse, `humedad.rafaga_s` es su máximo,
+  // con `humedad.reposo_s` a 0 se espera REPOSO_AUTO_S tras cada una, y los atomizadores
+  // dejan de pedir al llegar a `objetivo_pct` (no a objetivo + banda). Solo añade apagado.
+  bool autoajuste_rafaga = false;
 };
 
 // La decisión del lazo. Las cuatro de siempre con nombre (los tests del lazo y el resto del
@@ -278,6 +285,8 @@ class LazoControl {
   // Una persona la rearma (POST /api/rellenado/rearmar).
   void rearmar_rellenado() { bomba_.rearmar(); }
   const BombaRellenado& rellenado() const { return bomba_; }
+  // Lo aprendido por el autoajuste de la ráfaga (el grupo `autoajuste` de /api/estado).
+  const AutoajusteRafaga& autoajuste() const { return autoajuste_; }
 
   // Un ciclo del lazo. Hay que llamarlo al menos una vez por segundo.
   const SalidasControl& actualizar(const EntradasControl& entradas, const Consignas& consignas);
@@ -308,6 +317,7 @@ class LazoControl {
   GuardaTiempo guarda_extras_[MAX_EXTRAS];
   VigilanteEfecto efecto_extras_[MAX_EXTRAS];
   Rafagas rafagas_;
+  AutoajusteRafaga autoajuste_;
   bool pide_humedad_ = false;
   bool pide_calor_ = false;
   bool co2_alto_ = false;

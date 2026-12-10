@@ -95,6 +95,9 @@ constexpr const char* MANUAL = "manual";
 // El grupo `nvs` de GET /api/placa y el código del ESP-IDF en `detalles` de los 500 por no
 // poder guardar en la NVS
 constexpr const char* NVS = "nvs";
+// El ajuste `atomizadores_autoajuste` de /api/ajustes, el grupo `autoajuste` de GET
+// /api/estado (autoajuste.h)
+constexpr const char* AUTOAJUSTE_RAFAGA = "autoajuste_rafaga";
 }  // namespace capacidad
 
 constexpr const char* const CAPACIDADES[] = {capacidad::CONSIGNAS, capacidad::OTA,
@@ -121,7 +124,8 @@ constexpr const char* const CAPACIDADES[] = {capacidad::CONSIGNAS, capacidad::OT
                                              capacidad::RECIRCULACION,
                                              capacidad::RELLENADO,
                                              capacidad::MANUAL,
-                                             capacidad::NVS};
+                                             capacidad::NVS,
+                                             capacidad::AUTOAJUSTE_RAFAGA};
 
 // Rango de `referencia_ppm` en POST /api/calibracion/co2. Por debajo de 400 ppm no hay
 // aire real; por encima de 2000 ppm ya no es una referencia fiable para calibrar.

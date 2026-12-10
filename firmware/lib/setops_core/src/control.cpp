@@ -1,5 +1,7 @@
 #include "control.h"
 
+#include <algorithm>
+
 namespace setops {
 
 namespace {
@@ -130,6 +132,25 @@ void histeresis(bool& pide, double valor, double objetivo, double banda) {
   } else if (valor >= objetivo + banda) {
     pide = false;
   }
+}
+
+// Con el autoajuste de la ráfaga la humedad deja de pedirse al llegar al objetivo: la niebla
+// que ya va camino del sensor pone el resto.
+void histeresis_hasta_objetivo(bool& pide, double valor, double objetivo, double banda) {
+  if (valor < objetivo - banda) {
+    pide = true;
+  } else if (valor >= objetivo) {
+    pide = false;
+  }
+}
+
+// El atomizador nebuliza porque lo decide el lazo (no a mano ni por una prueba).
+bool nebuliza_por_el_lazo(const EstadoActuador& a) {
+  return a.encendido && a.motivo != motivo::MANUAL && a.motivo != motivo::PRUEBA;
+}
+
+bool nebuliza_por_otro(const EstadoActuador& a) {
+  return a.encendido && (a.motivo == motivo::MANUAL || a.motivo == motivo::PRUEBA);
 }
 
 }  // namespace
@@ -350,12 +371,44 @@ const SalidasControl& LazoControl::actualizar(const EntradasControl& entradas,
   // Entre dos ráfagas de niebla la humedad no se mira: se espera a que la niebla se
   // reparta y se decide al acabar el reposo. Con `reposo_s` a 0 nunca hay reposo.
   const uint32_t rafaga = segundos(consignas.humedad_rafaga_s);
-  const uint32_t reposo = segundos(consignas.humedad_reposo_s);
+  const bool autoajuste = entradas.autoajuste_rafaga;
+  // Con el autoajuste siempre hay reposo: si `reposo_s` es 0, REPOSO_AUTO_S, y siempre por
+  // debajo de la pausa de seguridad (la misma regla que valida las consignas).
+  const uint32_t reposo =
+      autoajuste && consignas.humedad_reposo_s <= 0
+          ? std::min<uint32_t>(REPOSO_AUTO_S, pausa > 1 ? pausa - 1 : 0)
+          : segundos(consignas.humedad_reposo_s);
+  const bool con_ajuste = autoajuste && entradas.sht45_ok && !en_pausa && reposo > 0;
+  if (con_ajuste) {
+    // Lo que hicieron los atomizadores desde el ciclo anterior. Encendidos a mano o por una
+    // prueba, la medida no vale.
+    bool por_otro =
+        nebuliza_por_otro(salidas_.atomizador_a) || nebuliza_por_otro(salidas_.atomizador_b);
+    bool por_el_lazo =
+        nebuliza_por_el_lazo(salidas_.atomizador_a) || nebuliza_por_el_lazo(salidas_.atomizador_b);
+    for (int i = 0; i < cuantas_extras_; i++) {
+      if (config_extras_[i].funcion != Funcion::Humedad) continue;
+      por_otro = por_otro || nebuliza_por_otro(salidas_.extras[i].estado);
+      por_el_lazo = por_el_lazo || nebuliza_por_el_lazo(salidas_.extras[i].estado);
+    }
+    if (por_otro) {
+      autoajuste_.cancelar();
+    } else {
+      autoajuste_.observar(entradas.humedad_pct, por_el_lazo, ahora, reposo);
+    }
+  } else {
+    autoajuste_.cancelar();
+  }
   rafagas_.preparar(entradas.sht45_ok && !en_pausa && reposo > 0, ahora, reposo);
   if (entradas.sht45_ok && !en_pausa) {
     if (!rafagas_.en_reposo()) {
-      histeresis(pide_humedad_, entradas.humedad_pct, consignas.humedad_objetivo_pct,
-                 consignas.humedad_banda_pct);
+      if (autoajuste) {
+        histeresis_hasta_objetivo(pide_humedad_, entradas.humedad_pct,
+                                  consignas.humedad_objetivo_pct, consignas.humedad_banda_pct);
+      } else {
+        histeresis(pide_humedad_, entradas.humedad_pct, consignas.humedad_objetivo_pct,
+                   consignas.humedad_banda_pct);
+      }
     }
     histeresis(pide_calor_, entradas.temperatura_c, consignas.temperatura_objetivo_c,
                consignas.temperatura_banda_c);
@@ -364,7 +417,17 @@ const SalidasControl& LazoControl::actualizar(const EntradasControl& entradas,
     pide_calor_ = false;
   }
 
-  rafagas_.decidir(pide_humedad_, ahora, rafaga, reposo);
+  // Con el autoajuste, la duración de cada ráfaga se calcula al empezarla.
+  uint32_t rafaga_ahora = rafaga;
+  if (con_ajuste) {
+    if (pide_humedad_ && !rafagas_.en_rafaga() && !rafagas_.en_reposo()) {
+      rafaga_ahora = autoajuste_.empezar(entradas.humedad_pct, consignas.humedad_objetivo_pct,
+                                         rafaga, ahora);
+    } else if (autoajuste_.rafaga_s() > 0) {
+      rafaga_ahora = std::min(rafaga, autoajuste_.rafaga_s());
+    }
+  }
+  rafagas_.decidir(pide_humedad_, ahora, rafaga_ahora, reposo);
   const bool en_reposo = rafagas_.en_reposo();
 
   const uint32_t max_atomizadores = segundos(consignas.max_atomizadores_s);
