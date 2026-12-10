@@ -7,7 +7,15 @@
 
 import type { CSSProperties, ReactNode } from "react";
 import type { Consignas } from "@/lib/api-estacion/tipos";
-import { FORMA_ESTADO_MEDIDA, estadoMedida, indicadorFranja, type EscalaFranja, type EstadoMedida } from "@/lib/medida";
+import {
+  FORMA_ESTADO_MEDIDA,
+  FORMA_TENDENCIA,
+  estadoMedida,
+  indicadorFranja,
+  type EscalaFranja,
+  type EstadoMedida,
+  type Tendencia,
+} from "@/lib/medida";
 import { objetivoMedida, type Magnitud } from "@/lib/portada";
 import { ValorVivo } from "./valor-vivo";
 
@@ -97,10 +105,42 @@ export function IndicadorFranja({
 }
 
 /**
+ * Hacia dónde va la medida, junto a su estado: flecha y palabra («↗ sube»), nunca solo
+ * color. En `compacta` (tres teselas en una tarjeta) la palabra queda para lectores y la
+ * flecha basta, para que la tesela no gane una línea. El ritmo por hora va en el `title` y
+ * en el texto para lectores.
+ */
+function TendenciaMedida({
+  tendencia,
+  unidad,
+  decimales,
+  soloFlecha,
+}: {
+  tendencia: Tendencia;
+  unidad: string;
+  decimales: number;
+  soloFlecha: boolean;
+}) {
+  const redondeado = Number(tendencia.porHora.toFixed(decimales));
+  const ritmo = `${cifra(redondeado === 0 ? 0 : redondeado, decimales, true)} ${unidad} por hora`;
+  return (
+    <span className="medida-tendencia" data-tendencia={tendencia.sentido} title={ritmo}>
+      <span className="solo-lector">, </span>
+      <span className="forma-estado" data-forma aria-hidden="true">
+        {FORMA_TENDENCIA[tendencia.sentido]}
+      </span>
+      {soloFlecha ? <span className="solo-lector">{` ${tendencia.sentido}`}</span> : ` ${tendencia.sentido}`}
+      <span className="solo-lector"> ({ritmo})</span>
+    </span>
+  );
+}
+
+/**
  * Una medida en vivo. Con `consignas` (y si la magnitud tiene consigna: humedad, CO₂ o
  * temperatura), su estado, el indicador de franja y su objetivo; sin ellas (no leídas, o la
  * caja fuera de servicio), solo el valor y, si se pasa, una `nota` («fuera de servicio»).
- * Sin lectura, el estado es «sin datos» (o `textoSinDatos`, «sonda sin lectura»).
+ * Sin lectura, el estado es «sin datos» (o `textoSinDatos`, «sonda sin lectura»). Con
+ * `tendencia` (y lectura), junto al estado, hacia dónde va («↗ sube», «↘ baja», «→ estable»).
  */
 export function Medida({
   magnitud,
@@ -117,6 +157,7 @@ export function Medida({
   conSigno = false,
   vivo = false,
   escala,
+  tendencia,
 }: {
   magnitud: MagnitudMedida;
   /** El rótulo; puede llevar la «?» de su término (`AyudaTermino`). */
@@ -138,6 +179,8 @@ export function Medida({
   vivo?: boolean;
   /** La escala del indicador de franja, si no es la suya (la común de las cajas que se comparan). */
   escala?: EscalaFranja | null;
+  /** Hacia dónde va, comparada con media hora antes (`tendencia` de src/lib/medida.ts); sin ella, nada. */
+  tendencia?: Tendencia | null;
 }) {
   const conConsigna = MAGNITUDES_CON_CONSIGNA.includes(magnitud);
   const m = magnitud as Magnitud;
@@ -147,6 +190,7 @@ export function Medida({
   const rotulo = typeof titulo === "string" ? titulo : String(magnitud);
   const indicador = conConsigna && conIndicador ? indicadorFranja(m, rotulo, leido, unidad, decimales, consignas, escala) : null;
   const textoEstado = estado === "sin datos" && textoSinDatos ? textoSinDatos : estado;
+  const flecha = tendencia && leido !== null ? <TendenciaMedida tendencia={tendencia} unidad={unidad} decimales={decimales} soloFlecha={tamano === "compacta"} /> : null;
   return (
     <div className="medida" data-medida={magnitud} data-frente={estado ?? undefined} data-tamano={tamano}>
       <dt>{titulo}</dt>
@@ -160,11 +204,15 @@ export function Medida({
             {FORMA_ESTADO_MEDIDA[estado]}
           </span>
           {` ${textoEstado}`}
+          {flecha}
         </dd>
       ) : nota ? (
         <dd className="medida-estado" data-nota-medida>
           {nota}
+          {flecha}
         </dd>
+      ) : flecha ? (
+        <dd className="medida-estado">{flecha}</dd>
       ) : null}
       {indicador ? (
         <dd className="medida-franja">

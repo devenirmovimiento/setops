@@ -20,6 +20,16 @@ publica: «Publicar una versión» en [README.md](README.md).
   el radio. El formulario manda con qué se pintó (`r0`, `desde0`, `hasta0`) y la dirección se
   limpia al llegar; los enlaces compartidos antiguos abren lo mismo.
 
+## Web 0.16.0 — 2026-12-10
+
+- (web) **Tendencia de cada medida.** Junto al estado de la humedad, el CO₂ y la temperatura sale
+  hacia dónde va, en flecha y palabra: «↗ sube», «↘ baja» o «→ estable». Compara la media de
+  los últimos 10 minutos con la de los 10 minutos de media hora antes, con la serie que ya
+  pintaba la minigráfica (sin consultas nuevas), y solo dice que sube o baja si se ha movido al
+  menos 0,3 °C, 2 % o 30 ppm en esa media hora, para que no parpadee. El ritmo por hora va en
+  el texto emergente y para el lector de pantalla. Sin histórico suficiente (o con un hueco) no
+  sale nada. En la tarjeta de una caja va solo la flecha, para que la tesela no gane una línea.
+
 ## Web 0.15.0 — 2026-12-10
 
 - (web) **«Estaciones» enseña cada caja una sola vez.** Con cuatro cajas o menos, la rejilla de

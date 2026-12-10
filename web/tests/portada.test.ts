@@ -181,9 +181,12 @@ describe("tarjeta de la portada", () => {
     expect(html).toContain('>últimas 24 h: 21,5 °C</span>');
     // HR 85 % con 90 ± 3: por debajo; CO₂ 1200 con máximo 1000: por encima; 22 °C: en consigna.
     // En palabra y con su forma, oculta al lector (▼ ▲ ●).
-    expect(html).toMatch(/<dd[^>]*data-frente-consigna[^>]*><span[^>]*aria-hidden="true">▼<\/span> por debajo<\/dd>/);
-    expect(html).toMatch(/<dd[^>]*data-frente-consigna[^>]*><span[^>]*aria-hidden="true">▲<\/span> por encima<\/dd>/);
-    expect(html).toMatch(/<dd[^>]*data-frente-consigna[^>]*><span[^>]*aria-hidden="true">●<\/span> en consigna<\/dd>/);
+    expect(html).toMatch(/<dd[^>]*data-frente-consigna[^>]*><span[^>]*aria-hidden="true">▼<\/span> por debajo<span[^>]*data-tendencia="estable"/);
+    expect(html).toMatch(/<dd[^>]*data-frente-consigna[^>]*><span[^>]*aria-hidden="true">▲<\/span> por encima<span[^>]*data-tendencia="estable"/);
+    expect(html).toMatch(/<dd[^>]*data-frente-consigna[^>]*><span[^>]*aria-hidden="true">●<\/span> en consigna<span[^>]*data-tendencia="estable"/);
+    // Junto al estado, la tendencia frente a media hora antes: en la tesela compacta, la
+    // flecha a la vista y la palabra y el ritmo para el lector.
+    expect(html).toMatch(/title="\+0,3 % por hora"><span[^>]*>, <\/span><span[^>]*aria-hidden="true">→<\/span><span[^>]*> estable<\/span>/);
     // Y el indicador de franja, una imagen con su texto.
     expect(html).toContain('role="img" aria-label="Humedad: 85,0 %, por debajo (franja de 87 a 93 %, objetivo 90 %)"');
     // Y junto a cada una, su objetivo.

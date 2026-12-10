@@ -12,7 +12,7 @@ import { duracion } from "@/lib/duracion";
 import { resumenManual, salidasEnManual } from "@/lib/api-estacion/manual";
 import { contextoDe, type ContextoExplicacion, ordenarSalidas } from "@/lib/explicacion";
 import type { PuntoHistorico } from "@/lib/historico";
-import type { EscalaFranja } from "@/lib/medida";
+import { tendencia, type EscalaFranja } from "@/lib/medida";
 import type { Magnitud } from "@/lib/portada";
 import type { Vista } from "@/lib/vista";
 import { Minigrafica, textoMinigrafica } from "./minigrafica";
@@ -54,6 +54,15 @@ export const MEDIDAS = [
  */
 type Historico24h = { puntos: PuntoHistorico[]; desde_s: number; hasta_s: number; cubo_s?: number; periodo?: string };
 
+/** La tendencia de una medida con la serie que ya trae la minigráfica, sin consultas nuevas. */
+function tendenciaDe(historico: Historico24h, m: (typeof MEDIDAS)[number]) {
+  return tendencia(
+    historico.puntos.map((p) => ({ t: p.t, v: p[m.campo] })),
+    historico.hasta_s,
+    m.magnitud,
+  );
+}
+
 function MinigraficaMedida({ historico, medida: m }: { historico: Historico24h; medida: (typeof MEDIDAS)[number] }) {
   const serie = historico.puntos.map((p) => ({ t: p.t, v: p[m.campo] }));
   const texto = historico.periodo ? textoMinigrafica(serie, m.unidad, m.decimalesMini, historico.periodo) : null;
@@ -75,7 +84,7 @@ function MinigraficaMedida({ historico, medida: m }: { historico: Historico24h; 
 /**
  * Las tres medidas principales, cada una una `Medida`. Con `consignas`, su estado frente a
  * la consigna (en palabra y forma), el indicador de franja y su objetivo; con `historico`
- * (las últimas 24 h de la caché), su minigráfica. Fuera de servicio no se compara con nada:
+ * (las últimas 24 h de la caché), su minigráfica y su tendencia (frente a media hora antes). Fuera de servicio no se compara con nada:
  * decir «por debajo» de una consigna que nadie persigue confunde.
  */
 export function MedidasPrincipales({
@@ -110,6 +119,7 @@ export function MedidasPrincipales({
           escala={escalas?.[m.magnitud]}
           nota={fuera ? "fuera de servicio" : undefined}
           minigrafica={historico ? <MinigraficaMedida historico={historico} medida={m} /> : undefined}
+          tendencia={historico ? tendenciaDe(historico, m) : null}
         />
       ))}
     </GrupoMedidas>
