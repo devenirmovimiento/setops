@@ -3998,11 +3998,19 @@ mayor de Chromium, por ejemplo `fedora-45-chromium-158`, o lo que diga
 `SETOPS_VISUAL_PLATAFORMA`. Se comparan solo en la misma plataforma en que se generaron; en
 otra, la batería falla diciendo que no hay referencias para ella.
 
+Las de `fedora-45-chromium-158` salen de una sesión de KDE, con el suavizado de letra
+subpíxel (RGB) que pone su fontconfig de usuario. Lanzada sin él (un sandbox, una sesión sin
+escritorio), cada letra sale en grises y fallan todas. Se reproduce con un `fonts.conf` que
+incluya `/etc/fonts/fonts.conf` y fije `antialias` sí, `hintstyle` `hintslight`, `rgba` `rgb`
+y `lcdfilter` `lcddefault`, pasado en `FONTCONFIG_FILE=… npm run test:visual`.
+
 **Umbral** (`tests/visual/comparar.ts`): un píxel cuenta como distinto si alguno de sus
-canales se mueve más de 4 (de 255), y una captura falla con un solo píxel distinto. En la
-misma plataforma dos ejecuciones dan exactamente lo mismo, así que no hace falta más margen;
-con más, se colarían cambios reales (mover 5 unidades el azul de `--musgo` ya hace fallar las
-capturas de «Botones»).
+canales se mueve más de 4 (de 255), y una captura falla con más de 8 píxeles distintos. En
+la misma plataforma dos ejecuciones dan casi lo mismo: solo se mueve, de vez en cuando, el
+antialias del borde de una foto escalada (de 1 a 8 píxeles); con más margen se colarían
+cambios reales (mover 5 unidades el azul de `--musgo` cambia miles de píxeles en «Botones»).
+Antes de capturar se espera a que cada imagen esté decodificada (`decode()`) y medio segundo
+tras agrandar la ventana, para que las imágenes no salgan en blanco ni a medio escalar.
 
 **Cuando falla**, deja en `tests/visual/resultados/` (fuera de git) tres imágenes por
 captura: `<nombre>.actual.png`, `<nombre>.referencia.png` y `<nombre>.diferencias.png`, la
