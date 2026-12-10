@@ -156,3 +156,75 @@ export function indicadorFranja(
     texto: `${titulo}: ${cifra === null ? "sin datos" : `${cifra} ${unidad}, ${estado}`} (${franja})`,
   };
 }
+
+/** Hacia dónde va una medida: comparada con media hora antes. */
+export type SentidoTendencia = "sube" | "baja" | "estable";
+
+export interface Tendencia {
+  sentido: SentidoTendencia;
+  /** La diferencia entre las dos medias, pasada a «por hora» (en la unidad de la medida). */
+  porHora: number;
+}
+
+/** La forma de cada sentido, para que se lea sin color: una flecha hacia donde va. */
+export const FORMA_TENDENCIA: Record<SentidoTendencia, string> = {
+  sube: "↗",
+  baja: "↘",
+  estable: "→",
+};
+
+/** Lo que dura cada ventana que se promedia. */
+export const VENTANA_TENDENCIA_S = 600;
+/** Cuánto antes empieza la ventana con la que se compara la última. */
+export const SEPARACION_TENDENCIA_S = 1_800;
+/** Puntos que necesita cada ventana (la serie es por minuto): con menos, no se dice nada. */
+export const PUNTOS_MINIMOS_TENDENCIA = 4;
+
+/**
+ * Cuánto tiene que moverse la media en media hora para decir «sube» o «baja»: por debajo, es
+ * ruido del sensor o el vaivén normal del control, y la flecha parpadearía. Propuesta inicial,
+ * a revisar con datos de cajas reales.
+ */
+export const UMBRAL_TENDENCIA_TEMPERATURA_C = 0.3;
+export const UMBRAL_TENDENCIA_HUMEDAD_PCT = 2;
+export const UMBRAL_TENDENCIA_CO2_PPM = 30;
+
+export const UMBRAL_TENDENCIA: Record<Magnitud, number> = {
+  temperatura: UMBRAL_TENDENCIA_TEMPERATURA_C,
+  humedad: UMBRAL_TENDENCIA_HUMEDAD_PCT,
+  co2: UMBRAL_TENDENCIA_CO2_PPM,
+};
+
+function mediaEntre(serie: readonly { t: number; v: number | null }[], desde_s: number, hasta_s: number): number | null {
+  let suma = 0;
+  let n = 0;
+  for (const p of serie) {
+    if (p.t <= desde_s || p.t > hasta_s || p.v === null || !Number.isFinite(p.v)) continue;
+    suma += p.v;
+    n++;
+  }
+  return n >= PUNTOS_MINIMOS_TENDENCIA ? suma / n : null;
+}
+
+/**
+ * La tendencia de una medida: la media de los últimos 10 minutos frente a la de los 10
+ * minutos de media hora antes. «sube» o «baja» si se ha movido al menos su umbral
+ * (`UMBRAL_TENDENCIA`), «estable» si no; con la diferencia pasada a «por hora». `null` si a
+ * alguna de las dos ventanas le faltan puntos (poco histórico, un hueco, la sonda caída).
+ * `serie` en segundos Unix (`t`, inicio del cubo de un minuto).
+ */
+export function tendencia(
+  serie: readonly { t: number; v: number | null }[],
+  ahora_s: number,
+  magnitud: Magnitud,
+): Tendencia | null {
+  const reciente = mediaEntre(serie, ahora_s - VENTANA_TENDENCIA_S, ahora_s);
+  const desde = ahora_s - SEPARACION_TENDENCIA_S;
+  const anterior = mediaEntre(serie, desde - VENTANA_TENDENCIA_S, desde);
+  if (reciente === null || anterior === null) return null;
+  const diferencia = reciente - anterior;
+  const porHora = (diferencia * 3_600) / SEPARACION_TENDENCIA_S;
+  const sentido: SentidoTendencia =
+    Math.abs(diferencia) < UMBRAL_TENDENCIA[magnitud] ? "estable" : diferencia > 0 ? "sube" : "baja";
+  return { sentido, porHora };
+}

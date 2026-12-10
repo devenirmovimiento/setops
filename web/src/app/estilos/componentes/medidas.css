@@ -109,6 +109,15 @@
   font-weight: var(--peso-medio);
 }
 
+/* La tendencia, junto al estado: flecha y palabra (↗ sube, ↘ baja, → estable), en tinta
+   secundaria y sin el peso del aviso, que es del estado. */
+.medida-tendencia {
+  margin-inline-start: var(--espacio-2);
+  white-space: nowrap;
+  color: var(--texto-secundario);
+  font-weight: var(--peso-normal);
+}
+
 /* Fuera de consigna se ve en la tesela entera, sin leer el texto pequeño: un borde de aviso
    (el estado sigue diciéndolo con su forma ▼ ▲ y su palabra, no solo con color). Sin lectura,
    el borde discontinuo. */

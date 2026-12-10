@@ -34,7 +34,9 @@ export function CatalogoMedida() {
           <code>GrupoMedidas</code>. El valor grande con su unidad y el color de su magnitud; con <code>consignas</code>,
           su estado en palabra y forma (● en consigna, ▼ por debajo, ▲ por encima, ○ sin datos), el{" "}
           <strong>indicador de franja</strong> (la banda de la consigna, la raya del objetivo, la marca del valor y los
-          límites, con su texto alternativo) y el objetivo. <code>minigrafica</code> añade las últimas 24 h. Tres
+          límites, con su texto alternativo) y el objetivo. <code>minigrafica</code> añade las últimas 24 h y{" "}
+          <code>tendencia</code>, junto al estado, hacia dónde va frente a media hora antes (↗ sube, ↘ baja, → estable;
+          en <code>compacta</code>, solo la flecha y la palabra para lectores). Tres
           tamaños: <code>compacta</code> (la tarjeta de una caja), <code>normal</code> (la estación) y{" "}
           <code>enorme</code> (la vista de pared). La lógica está en <code>src/lib/medida.ts</code>.
         </>
@@ -47,6 +49,19 @@ export function CatalogoMedida() {
             <Medida magnitud="humedad" titulo="Humedad" valor={85.4} unidad="%" decimales={1} consignas={CONSIGNAS} />
             <Medida magnitud="temperatura" titulo="Temperatura" valor={22.3} unidad="°C" decimales={1} consignas={CONSIGNAS} />
             <Medida magnitud="co2" titulo="CO₂" valor={null} unidad="ppm" decimales={0} consignas={CONSIGNAS} />
+          </GrupoMedidas>
+        </Ejemplo>
+        <Ejemplo
+          nombre={
+            <>
+              Con <code>tendencia</code>: sube, baja o estable frente a media hora antes
+            </>
+          }
+        >
+          <GrupoMedidas>
+            <Medida magnitud="humedad" titulo="Humedad" valor={85.4} unidad="%" decimales={1} consignas={CONSIGNAS} tendencia={{ sentido: "sube", porHora: 4.2 }} />
+            <Medida magnitud="co2" titulo="CO₂" valor={720} unidad="ppm" decimales={0} consignas={CONSIGNAS} tendencia={{ sentido: "estable", porHora: 12 }} />
+            <Medida magnitud="temperatura" titulo="Temperatura" valor={18.4} unidad="°C" decimales={1} consignas={CONSIGNAS} tendencia={{ sentido: "baja", porHora: -0.8 }} />
           </GrupoMedidas>
         </Ejemplo>
         <Ejemplo nombre="CO₂ (solo máximo) y fuera de la escala">
@@ -80,6 +95,7 @@ export function CatalogoMedida() {
                 decimales={decimales}
                 consignas={CONSIGNAS}
                 tamano="compacta"
+                tendencia={{ sentido: magnitud === "temperatura" ? "baja" : "estable", porHora: magnitud === "temperatura" ? -0.8 : 0 }}
                 minigrafica={
                   <Minigrafica
                     serie={PUNTOS.map((p) => ({ t: p.t, v: p[campo] }))}

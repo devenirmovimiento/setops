@@ -8,7 +8,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { Consignas, EstadoActuador as DatosActuador } from "@/lib/api-estacion/tipos";
-import { bandaDe, estadoMedida, indicadorFranja } from "@/lib/medida";
+import { bandaDe, estadoMedida, indicadorFranja, tendencia, UMBRAL_TENDENCIA } from "@/lib/medida";
 import { contextoDe, estadoSalida, motivoBreve } from "@/lib/explicacion";
 import { GrupoMedidas, Medida } from "@/app/componentes/medida";
 import { EstadoActuador } from "@/app/componentes/estado-actuador";
@@ -77,6 +77,48 @@ describe("estado e indicador de franja (src/lib/medida.ts)", () => {
   });
 });
 
+describe("tendencia (src/lib/medida.ts)", () => {
+  const AHORA = 1_800_000_000;
+  /** Una serie por minuto de la última hora con `valor(minutosAtras)`; `hueco` quita esos minutos. */
+  const serie = (valor: (m: number) => number | null, hueco: (m: number) => boolean = () => false) =>
+    Array.from({ length: 60 }, (_, i) => 59 - i)
+      .filter((m) => !hueco(m))
+      .map((m) => ({ t: AHORA - m * 60, v: valor(m) }));
+
+  it("sube: la temperatura gana 0,6 °C en media hora (1,2 °C por hora)", () => {
+    const t = tendencia(serie((m) => 20 + (60 - m) * 0.02), AHORA, "temperatura");
+    expect(t?.sentido).toBe("sube");
+    expect(t?.porHora).toBeCloseTo(1.2, 5);
+  });
+
+  it("baja: la humedad pierde 5 % en media hora", () => {
+    const t = tendencia(serie((m) => (m < 10 ? 85 : m >= 30 && m < 40 ? 90 : 88)), AHORA, "humedad");
+    expect(t).toEqual({ sentido: "baja", porHora: -10 });
+  });
+
+  it("estable: por debajo de su umbral no se mueve, aunque oscile", () => {
+    const oscila = serie((m) => 700 + (m % 2 === 0 ? 10 : -10) + (m < 10 ? UMBRAL_TENDENCIA.co2 - 5 : 0));
+    const t = tendencia(oscila, AHORA, "co2");
+    expect(t?.sentido).toBe("estable");
+    expect(t?.porHora).toBeCloseTo(50, 5);
+    expect(tendencia(serie(() => 20.4), AHORA, "temperatura")).toEqual({ sentido: "estable", porHora: 0 });
+  });
+
+  it("sin datos: serie vacía, solo los últimos minutos o la sonda sin lectura", () => {
+    expect(tendencia([], AHORA, "humedad")).toBeNull();
+    expect(tendencia(serie(() => 88, (m) => m >= 15), AHORA, "humedad")).toBeNull();
+    expect(tendencia(serie(() => null), AHORA, "temperatura")).toBeNull();
+  });
+
+  it("hueco en la serie: si falta una de las dos ventanas, nada; si solo faltan unos minutos, sí", () => {
+    expect(tendencia(serie(() => 88, (m) => m >= 28 && m < 42), AHORA, "humedad")).toBeNull();
+    expect(tendencia(serie(() => 88, (m) => m < 10), AHORA, "humedad")).toBeNull();
+    // Con cuatro lecturas en cada ventana basta: un hueco de 4 minutos no la anula.
+    const t = tendencia(serie((m) => (m < 10 ? 92 : 88), (m) => m >= 31 && m < 35), AHORA, "humedad");
+    expect(t?.sentido).toBe("sube");
+  });
+});
+
 describe("Medida", () => {
   const pintar = (props: Parameters<typeof Medida>[0]) => renderToStaticMarkup(createElement(GrupoMedidas, null, createElement(Medida, props)));
 
@@ -111,6 +153,24 @@ describe("Medida", () => {
     expect(html).not.toContain("data-franja");
     expect(html).not.toContain("data-objetivo-medida");
     expect(html).toContain('data-nota-medida="true">fuera de servicio</dd>');
+  });
+
+  it("tendencia: junto al estado con flecha y palabra, el ritmo para lectores; sin ella ni sin lectura, nada", () => {
+    const sube = { sentido: "sube" as const, porHora: 1.24 };
+    const html = pintar({ magnitud: "temperatura", titulo: "Temperatura", valor: 18.4, unidad: "°C", decimales: 1, consignas: CONSIGNAS, tendencia: sube });
+    expect(html).toMatch(/▼<\/span> por debajo<span[^>]*data-tendencia="sube" title="\+1,2 °C por hora">/);
+    expect(html).toMatch(/data-forma="true" aria-hidden="true">↗<\/span> sube<span[^>]*> \(\+1,2 °C por hora\)<\/span>/);
+    // En la tesela compacta, la palabra va aparte (solo para el lector) para no añadir una línea.
+    const compacta = pintar({ magnitud: "temperatura", titulo: "Temperatura", valor: 18.4, unidad: "°C", decimales: 1, consignas: CONSIGNAS, tamano: "compacta", tendencia: sube });
+    expect(compacta).toMatch(/aria-hidden="true">↗<\/span><span[^>]*> sube<\/span>/);
+    const estable = pintar({ magnitud: "co2", titulo: "CO₂", valor: 700, unidad: "ppm", decimales: 0, consignas: CONSIGNAS, tendencia: { sentido: "estable", porHora: -0.2 } });
+    expect(estable).toContain('data-tendencia="estable" title="0 ppm por hora"');
+    expect(estable).toContain(">→</span>");
+    expect(pintar({ magnitud: "humedad", titulo: "Humedad", valor: 88, unidad: "%", decimales: 1, consignas: CONSIGNAS })).not.toContain("data-tendencia");
+    expect(pintar({ magnitud: "humedad", titulo: "Humedad", valor: null, unidad: "%", decimales: 1, consignas: CONSIGNAS, tendencia: sube })).not.toContain("data-tendencia");
+    expect(pintar({ magnitud: "humedad", titulo: "Humedad", valor: 88, unidad: "%", decimales: 1, nota: "fuera de servicio", tendencia: { sentido: "baja", porHora: -3 } })).toMatch(
+      /fuera de servicio<span[^>]*data-tendencia="baja"/,
+    );
   });
 
   it("una diferencia lleva signo, y los negativos el signo menos", () => {
