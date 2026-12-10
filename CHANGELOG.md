@@ -15,6 +15,15 @@ publica: «Publicar una versión» en [README.md](README.md).
   el radio. El formulario manda con qué se pintó (`r0`, `desde0`, `hasta0`) y la dirección se
   limpia al llegar; los enlaces compartidos antiguos abren lo mismo.
 
+## Web 0.15.0 — 2026-12-10
+
+- (web) **«Estaciones» enseña cada caja una sola vez.** Con cuatro cajas o menos, la rejilla de
+  tarjetas va primero y «Comparar cajas», debajo, ya no repite la columna de cada caja con sus
+  medidas y salidas: solo una fila compacta por caja con sus tres franjas en la escala común (sin
+  cifras; cada franja dice su valor al lector de pantalla) y las gráficas superpuestas de la
+  última hora. La página mide bastante menos. Con más de cuatro cajas no cambia nada, y el
+  enlace `/estaciones?cajas=…#comparar` sigue llevando a la comparación.
+
 ## Web 0.14.0 — 2026-12-10
 
 - (web) **Editar una anotación del diario.** «Editar» en el menú «⋯» de cada anotación abre el

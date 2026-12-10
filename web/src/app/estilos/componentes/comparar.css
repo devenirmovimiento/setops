@@ -78,6 +78,35 @@
   margin-top: var(--espacio-5);
 }
 
+/* La fila compacta de franjas (cuando cada caja ya tiene su tarjeta en la página): una fila
+   por caja con su nombre y sus tres franjas en la escala común, y encima, una vez, el nombre
+   de cada medida. En el móvil, el nombre encima y las tres franjas debajo. */
+.franjas-cajas {
+  display: grid;
+  gap: var(--espacio-3);
+  margin-top: var(--espacio-5);
+}
+
+.franjas-caja {
+  display: grid;
+  grid-template-columns: minmax(8rem, 1fr) repeat(3, minmax(0, 2fr));
+  align-items: end;
+  gap: var(--espacio-1) var(--espacio-5);
+}
+
+.franjas-caja-nombre {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--espacio-1) var(--espacio-3);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.franjas-caja-sin-estado {
+  grid-column: 2 / -1;
+}
+
 .graficas-cajas {
   display: grid;
   gap: var(--espacio-6);
@@ -103,6 +132,21 @@
 @container contenido (width <= 40rem) {
   .comparar-cajas {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .franjas-caja {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    column-gap: var(--espacio-3);
+  }
+
+  .franjas-caja-nombre,
+  .franjas-caja-sin-estado {
+    grid-column: 1 / -1;
+  }
+
+  /* La cabecera: su primera casilla (la del nombre) no ocupa fila propia. */
+  .franjas-cajas-cabecera > :first-child {
+    display: none;
   }
 }
 

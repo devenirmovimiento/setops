@@ -56,8 +56,9 @@ export default async function Estaciones({
   const zona = zonaHoraria();
   const datos = horaDeLosDatos(lecturas);
   const hasta_s = Math.floor(datos / 1000);
-  // Comparar cajas: de dos a cuatro lado a lado. Con pocas (hasta cuatro) es lo primero de la
-  // página y van todas; con más, va detrás de la lista y se eligen.
+  // Comparar cajas: de dos a cuatro lado a lado, detrás de la lista. Con pocas (hasta cuatro) van
+  // todas y, como cada una ya tiene su tarjeta encima, sin repetir su columna: solo la fila
+  // compacta de franjas y las gráficas. Con más, se eligen y cada una lleva su columna.
   const eleccion = elegirCajas(
     parametros[PARAMETRO_CAJAS],
     lecturas.map((l) => l.estacion.id),
@@ -75,8 +76,8 @@ export default async function Estaciones({
         titulo="Comparar cajas"
         ayuda={
           <Ayuda>
-            Lado a lado y con las mismas escalas: una misma cifra cae en el mismo sitio de la franja en todas. Debajo, la
-            última hora de cada magnitud, una línea por caja.
+            {pocas ? "Con" : "Lado a lado y con"} las mismas escalas: una misma cifra cae en el mismo sitio de la franja
+            en todas. Debajo, la última hora de cada magnitud, una línea por caja.
           </Ayuda>
         }
       >
@@ -86,6 +87,7 @@ export default async function Estaciones({
           eleccion={eleccion}
           hasta_s={hasta_s}
           zona={zona}
+          columnas={!pocas}
         />
       </Seccion>
     ) : null;
@@ -100,7 +102,6 @@ export default async function Estaciones({
   return (
     <>
       <CabeceraSeccion titulo="Estaciones" junto={<AutoRefresco segundos={5} datos={datos} zona={zona} />} />
-      {pocas ? comparacion : null}
       <Seccion id="estaciones" titulo="Las estaciones" tituloSoloLector>
         {lecturas.length > 0 ? (
           <p className="resumen-portada" data-resumen>
@@ -149,7 +150,7 @@ export default async function Estaciones({
         ) : null}
       </Seccion>
 
-      {pocas ? null : comparacion}
+      {comparacion}
 
       {lecturas.length === 0 ? (
         <Seccion id="alta" titulo="Añadir una estación">

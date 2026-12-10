@@ -91,6 +91,8 @@ Las tareas viven en Incubar (objetivo «Setops»), encadenadas con dependencias 
   el cultivo y la estación) o desde su panel del calendario, en el panel derecho.
 - Hecho en web 0.14.0: editar una anotación del diario desde «Editar» de su menú «⋯», en el
   panel derecho (un cambio de fase, solo texto y etiquetas).
+- Hecho en web 0.15.0: «Estaciones» sin repetir cada caja; con cuatro o menos, la comparación va
+  bajo las tarjetas con solo una fila de franjas en escala común y las gráficas.
 - Hecho: rango libre de `/graficas` sin marcar «Entre dos fechas» (el formulario manda `r0`,
   `desde0` y `hasta0`, y la dirección se limpia al llegar).
 - Son 17 tareas en Incubar (objetivo «Setops»), con sus dependencias; cada una marca aquí lo suyo

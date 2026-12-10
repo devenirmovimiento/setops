@@ -1313,9 +1313,11 @@ pone de dos a cuatro lado a lado con las mismas escalas: una columna por caja co
 (la franja con la escala común de todas, `escalaFranjaComun` en `src/lib/medida.ts`), su
 objetivo de consigna, sus salidas y el enlace a cambiar sus consignas; debajo, una gráfica por
 magnitud con la última hora de todas superpuesta, una línea por caja (trazo y color, como al
-comparar cultivos). En el móvil las columnas se apilan. Con hasta cuatro cajas es lo primero
-de la página y van todas; con más, va detrás de la lista y se eligen con casillas
-(`?cajas=1,3`).
+comparar cultivos). En el móvil las columnas se apilan. Va siempre detrás de la lista. Con hasta
+cuatro cajas van todas y, como cada una ya tiene su tarjeta encima, sin la columna
+(`columnas={false}`): solo una fila compacta por caja con sus tres franjas en la escala común
+(`FranjasCajas`, sin cifras; cada franja dice su valor en su texto alternativo) y las gráficas.
+Con más, cada una lleva su columna y se eligen con casillas (`?cajas=1,3`).
 
 En **Cultivos** (`/cultivos`) salen los cultivos en curso, cada uno con su fase y su día
 (`faseDelCultivo` en `src/lib/recetas.ts`: la fase de su receta; sin ella, el último cambio

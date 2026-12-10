@@ -137,7 +137,7 @@ describe("ComparacionCajas", () => {
     { estacion: { id: 2, nombre: "caja2" }, conexion: "conectada", vivo: vivo(2, estado(85, 900, 24), OTRAS), historico: historico(24) },
     { estacion: { id: 3, nombre: "caja3" }, conexion: "desconectada", vivo: vivo(3, null, null), historico: null },
   ];
-  const pintar = (todas = cajas.map((c) => c.estacion)) =>
+  const pintar = (todas = cajas.map((c) => c.estacion), columnas?: boolean) =>
     renderToStaticMarkup(
       createElement(ComparacionCajas, {
         cajas,
@@ -145,6 +145,7 @@ describe("ComparacionCajas", () => {
         eleccion: { ids: cajas.map((c) => c.estacion.id), aviso: null, porDefecto: true },
         hasta_s: AHORA_S,
         zona: ZONA,
+        ...(columnas === undefined ? {} : { columnas }),
       }),
     );
 
@@ -174,6 +175,23 @@ describe("ComparacionCajas", () => {
     expect(temperatura).toContain("Línea continua: caja1");
     expect(temperatura).toContain("caja3 (línea punteada): sin datos en la última hora.");
     expect(temperatura).toContain("Ver los datos en una tabla (cada minuto)");
+  });
+
+  it("con columnas={false}, ni medidas ni salidas: una fila por caja con sus tres franjas en la escala común, y las gráficas", () => {
+    const html = pintar(undefined, false);
+    expect(html).not.toContain("data-caja-comparada");
+    expect(html).not.toContain("data-medidas");
+    expect(html).not.toContain("data-actuadores");
+    expect(html).not.toContain("objetivo 20 ± 1 °C");
+    expect(html.match(/data-franjas-caja=/g)).toHaveLength(3);
+    // Tres franjas por cada caja que contesta; la que no, lo dice.
+    expect(html.match(/data-franja=/g)).toHaveLength(6);
+    expect(html).toContain("data-sin-estado");
+    const comun = escalaFranjaComun("temperatura", [CONSIGNAS, OTRAS]);
+    const esperado = indicadorFranja("temperatura", "Temperatura", 24, "°C", 1, OTRAS, comun)!;
+    expect(html).toContain(`--valor:${esperado.valor}`);
+    expect(html).toContain(esperado.texto);
+    for (const m of ["humedad", "co2", "temperatura"]) expect(html).toContain(`data-grafica-cajas="${m}"`);
   });
 
   it("las casillas para elegir solo salen con más de dos estaciones", () => {
