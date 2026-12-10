@@ -115,8 +115,11 @@ describe("web contra el simulador", () => {
   it("la portada lista las estaciones con su nombre y conectadas", async () => {
     const pagina = await html("/estaciones");
     for (const nombre of ["caja1", "caja2"]) {
-      const tarjeta = new RegExp(`<li[^>]*data-estacion="${nombre}"[\\s\\S]*?</li>\\s*(?=<li[^>]*data-estacion|</ul>)`);
-      const trozo = tarjeta.exec(pagina)?.[0];
+      // Desde su <li> hasta el de la siguiente caja (o el final): la tarjeta lleva listas dentro
+      // (la de motivos de su estado general), así que no vale cortar en el primer </ul>.
+      const desde = pagina.search(new RegExp(`<li[^>]*data-estacion="${nombre}"`));
+      const siguiente = desde < 0 ? -1 : pagina.slice(desde + 1).search(/<li[^>]*data-estacion="/);
+      const trozo = desde < 0 ? undefined : pagina.slice(desde, siguiente < 0 ? undefined : desde + 1 + siguiente);
       expect(trozo, `tarjeta de ${nombre}`).toBeDefined();
       expect(trozo).toContain(`>${nombre}</a>`);
       expect(trozo).toContain('data-conexion="conectada"');

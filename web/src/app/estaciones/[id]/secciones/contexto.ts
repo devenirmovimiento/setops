@@ -121,6 +121,7 @@ export async function contextoPanel(estacion: Estacion, pagina: PaginaEstacion, 
     alertasArriba: alertas.filter((a) => a.regla !== "mantenimiento" && !estaPospuesta(a, hasta_s)),
     // El estado general de la caja (src/lib/estado-general.ts), con la misma cola que el inicio.
     general: estadoGeneral({
+      id: estacion.id,
       conexion,
       estado: vivo.estado,
       cola: colaQueToca({

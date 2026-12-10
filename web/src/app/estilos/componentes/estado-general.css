@@ -1,6 +1,8 @@
 /* 4. Componentes · Estado general de una caja (`EstadoGeneral`, estado-general.tsx): un `.chip`
    con su forma delante. Entra con un fundido al aparecer o cambiar de nivel (la animación se
-   apaga sola con «reducir movimiento», base.css). */
+   apaga sola con «reducir movimiento», base.css). Con algo que mirar, el chip va dentro de un
+   botón (`.estado-general-boton`) que abre la lista de motivos (`.estado-general-lista`, un
+   `popover`). */
 
 .estado-general {
   display: inline-flex;
@@ -14,6 +16,65 @@
   line-height: var(--interlinea-justa);
 }
 
+/* El botón no se ve: lo que se ve es su chip. Al pasar por encima o con el foco, el chip se
+   rodea con un aro para decir que se puede abrir. */
+.estado-general-boton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  cursor: pointer;
+}
+
+.estado-general-boton:hover > .estado-general,
+.estado-general-boton:focus-visible > .estado-general {
+  outline: var(--grosor-fino) solid currentColor;
+}
+
+/* La lista de motivos (atributo `popover`): el panel flotante es el de la ayuda de un término
+   (`.ayuda-desplegada`, ayuda.css: capa superior, anclado bajo el botón donde se puede); aquí,
+   solo su ancho y lo de dentro. */
+.estado-general-lista {
+  width: min(22rem, 90vw);
+}
+
+.estado-general-lista-titulo {
+  margin: 0;
+  font-size: var(--letra-base);
+}
+
+.estado-general-lista ul {
+  display: grid;
+  gap: var(--espacio-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Cada motivo con una raya de su gravedad a la izquierda (la palabra va para el lector). */
+.estado-general-lista li {
+  display: grid;
+  gap: var(--espacio-1);
+  padding-left: var(--espacio-3);
+  border-left: var(--grosor-medio) solid var(--borde-sutil);
+}
+
+.estado-general-lista li[data-gravedad="grave"] {
+  border-left-color: var(--peligro);
+}
+
+.estado-general-lista li[data-gravedad="aviso"] {
+  border-left-color: var(--aviso);
+}
+
+.estado-general-lista-motivo {
+  display: grid;
+}
+
+.estado-general-lista-ir {
+  justify-self: start;
+}
+
 /* En estrecho la fila del título no puede partirse (tests/e2e/movil.e2e.ts): «En orden» no se
    pinta (lo dice que no haya nada), y lo demás va solo con su forma y su cifra. */
 @media (width <= 40rem) {
@@ -22,8 +83,27 @@
   }
 }
 
+/* Pantallas estrechas o táctiles: el botón del chip y los enlaces de la lista se tocan en 44 px
+   (--toque-min); el chip se ve igual, centrado en su zona táctil. */
+@media (width <= 40rem), (pointer: coarse) {
+  .estado-general-boton {
+    min-width: var(--toque-min);
+    min-height: var(--toque-min);
+  }
+
+  .estado-general-lista-ir {
+    display: inline-grid;
+    align-content: center;
+    min-height: var(--toque-min);
+  }
+}
+
 @media print {
   .estado-general {
     animation: none;
+  }
+
+  .estado-general-lista {
+    display: none;
   }
 }
