@@ -14,6 +14,7 @@ export default defineConfig({
     fileParallelism: false,
     // beforeAll puede incluir `next build` y la siembra de la demo.
     hookTimeout: 300_000,
-    testTimeout: 60_000,
+    // Una captura que no coincide se repite hasta tres veces (capturas.visual.ts, INTENTOS).
+    testTimeout: 180_000,
   },
 });
