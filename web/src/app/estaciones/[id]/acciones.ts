@@ -338,8 +338,8 @@ function falloAjustes(mensaje: string, detalles: DetalleError[] = []): EstadoAcc
 }
 
 /**
- * Cambia los ajustes de la instalación (calentador, altitud, autocalibración del CO₂ y sensor
- * de nivel del depósito).
+ * Cambia los ajustes de la instalación (calentador, altitud, autocalibración del CO₂, sensor
+ * de nivel del depósito, sonda del sustrato, potencia del ventilador y autoajuste de la ráfaga).
  * Misma mecánica que las consignas: solo manda lo que la persona ha tocado respecto a lo
  * que vio (`original`), valida antes con las reglas de docs/api.md y la estación vuelve a
  * validar todo o nada.
@@ -360,8 +360,8 @@ export async function cambiarAjustes(
 
   let original: Ajustes;
   try {
-    // Lo que vio la persona: con `deposito_sensor`, `sonda_sustrato` y `ventilador_potencia_pct`
-    // solo si el firmware los trae.
+    // Lo que vio la persona: con `deposito_sensor`, `sonda_sustrato`, `ventilador_potencia_pct`
+    // y `atomizadores_autoajuste` solo si el firmware los trae.
     const visto: unknown = JSON.parse(String(datos.get("original") ?? ""));
     const r = combinarYValidarAjustes(ajustesDeFabricaComo(visto), visto);
     if (!r.ok) throw new Error("original no válido");
@@ -376,6 +376,7 @@ export async function cambiarAjustes(
     co2_autocalibracion: datos.get("co2_autocalibracion") !== null,
     deposito_sensor: datos.get("deposito_sensor") !== null,
     sonda_sustrato: datos.get("sonda_sustrato") !== null,
+    atomizadores_autoajuste: datos.get("atomizadores_autoajuste") !== null,
     ...(datos.get("ventilador_potencia_pct") !== null
       ? { ventilador_potencia_pct: String(datos.get("ventilador_potencia_pct")) }
       : {}),

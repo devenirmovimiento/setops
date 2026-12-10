@@ -126,6 +126,12 @@ export const CAPACIDADES = {
    * `500 error_interno` por no poder guardar (firmware 0.22.0).
    */
   nvs: "nvs",
+  /**
+   * El ajuste `atomizadores_autoajuste` de `/api/ajustes` y el grupo `autoajuste` de
+   * `/api/estado`: la caja calcula cada ráfaga de niebla para llegar al objetivo sin pasarse y
+   * aprende cuánto sube la humedad por segundo de niebla (firmware 0.23.0).
+   */
+  autoajuste_rafaga: "autoajuste_rafaga",
 } as const;
 
 /** Rango de `referencia_ppm` en `POST /api/calibracion/co2`. */
@@ -615,6 +621,28 @@ export interface EstadoEstacion {
   rellenado?: EstadoRellenado;
   /** Lo pedido a mano para cada una de las cuatro de siempre. Solo con la capacidad `manual`. */
   manual?: ModosManual;
+  /** El autoajuste de la ráfaga de niebla y lo aprendido. Solo con la capacidad `autoajuste_rafaga`. */
+  autoajuste?: EstadoAutoajuste;
+}
+
+/**
+ * El grupo `autoajuste` de `/api/estado` (capacidad `autoajuste_rafaga`). Lo aprendido vive en
+ * la RAM de la placa: tras un reinicio vuelve a la suposición inicial y se aprende de nuevo.
+ */
+export interface EstadoAutoajuste {
+  /** El ajuste `atomizadores_autoajuste`. */
+  activo: boolean;
+  /**
+   * Puntos de humedad relativa que sube la caja por segundo de niebla (todos los atomizadores
+   * a la vez), con dos decimales. `1` antes de la primera medida.
+   */
+  ganancia_pct_s: number;
+  /** Si hay al menos una medida desde el arranque. */
+  aprendida: boolean;
+  /** Ráfagas medidas desde el arranque. */
+  ciclos: number;
+  /** Lo que duró (o dura) la última ráfaga calculada, en segundos; `0` si aún ninguna. */
+  rafaga_s: number;
 }
 
 /**
@@ -973,6 +1001,13 @@ export interface Ajustes {
    * firmwares sin la capacidad `ventilador_pwm`: la web entonces ni lo muestra ni lo envía.
    */
   ventilador_potencia_pct?: number;
+  /**
+   * Autoajuste de la ráfaga de niebla: cada ráfaga dura lo que hace falta para llegar al
+   * objetivo de humedad sin pasarse (como mucho `humedad.rafaga_s`), con reposo siempre
+   * detrás. De fábrica `true`. Falta en los firmwares sin la capacidad `autoajuste_rafaga`:
+   * la web entonces ni lo muestra ni lo envía.
+   */
+  atomizadores_autoajuste?: boolean;
   /**
    * Corrección de calibración del SHT45: lo que se suma a su humedad (de −10 a 10 %) y a su
    * temperatura (de −3 a 3 °C) antes de publicarlas y de regular con ellas, con un decimal

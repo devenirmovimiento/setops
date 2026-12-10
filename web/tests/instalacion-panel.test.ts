@@ -63,6 +63,7 @@ function formularioAjustes(original: Ajustes, cambios: Partial<Record<keyof Ajus
   if (valores.calentador_instalado) datos.set("calentador_instalado", "on");
   datos.set("altitud_m", String(valores.altitud_m));
   if (valores.co2_autocalibracion) datos.set("co2_autocalibracion", "on");
+  if (valores.atomizadores_autoajuste) datos.set("atomizadores_autoajuste", "on");
   return datos;
 }
 
@@ -84,7 +85,7 @@ describe("acción de ajustes de la instalación", () => {
       formularioAjustes(original, { calentador_instalado: false, altitud_m: "620" }),
     );
     expect(r.ok).toBe(true);
-    expect(r.ajustes).toEqual({ calentador_instalado: false, altitud_m: 620, co2_autocalibracion: false, deposito_sensor: false, sonda_sustrato: false, ventilador_potencia_pct: 100, correccion_humedad_pct: 0, correccion_temperatura_c: 0, salidas_activas_bajo: [] });
+    expect(r.ajustes).toEqual({ calentador_instalado: false, altitud_m: 620, co2_autocalibracion: false, deposito_sensor: false, sonda_sustrato: false, ventilador_potencia_pct: 100, atomizadores_autoajuste: true, correccion_humedad_pct: 0, correccion_temperatura_c: 0, salidas_activas_bajo: [] });
     expect(sim.estacion.ajustes).toEqual(r.ajustes);
     expect(sim.estacion.estado().actuadores.calentador.instalado).toBe(false);
     // Solo se manda lo que cambia.
@@ -144,7 +145,7 @@ describe("acción de ajustes de la instalación", () => {
     expect(r).toEqual({
       ok: true,
       cambio: { altitud_m: 1200, co2_autocalibracion: true },
-      ajustes: { calentador_instalado: true, altitud_m: 1200, co2_autocalibracion: true, deposito_sensor: false, sonda_sustrato: false, ventilador_potencia_pct: 100, correccion_humedad_pct: 0, correccion_temperatura_c: 0, salidas_activas_bajo: [] },
+      ajustes: { calentador_instalado: true, altitud_m: 1200, co2_autocalibracion: true, deposito_sensor: false, sonda_sustrato: false, ventilador_potencia_pct: 100, atomizadores_autoajuste: true, correccion_humedad_pct: 0, correccion_temperatura_c: 0, salidas_activas_bajo: [] },
     });
   });
 });

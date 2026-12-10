@@ -3,7 +3,7 @@
 // `calibracion_co2`, y si no, qué hace falta.
 
 import type { ReactNode } from "react";
-import { CAPACIDADES, type Ajustes, type ComposicionEstacion } from "@/lib/api-estacion/tipos";
+import { CAPACIDADES, type Ajustes, type ComposicionEstacion, type EstadoAutoajuste } from "@/lib/api-estacion/tipos";
 import { avisoIncompatible, tieneCapacidad, type Estacion } from "@/lib/estaciones";
 import { rutaPagina } from "@/lib/secciones-estacion";
 import Link from "./enlace";
@@ -16,6 +16,7 @@ export function SeccionInstalacion({
   errorAjustes,
   sensorConfigurado,
   composicion,
+  autoajuste,
 }: {
   estacion: Pick<Estacion, "id" | "capacidades" | "version_api">;
   /** Lo que devuelve `GET /api/ajustes`, o `null` si no se ha podido leer. */
@@ -26,6 +27,8 @@ export function SeccionInstalacion({
   sensorConfigurado?: boolean;
   /** Lo que devuelve `GET /api/composicion`, con la capacidad `composicion` y los ajustes leídos. */
   composicion?: ComposicionEstacion;
+  /** El grupo `autoajuste` del último estado (capacidad `autoajuste_rafaga`), si viene. */
+  autoajuste?: EstadoAutoajuste;
 }) {
   const incompatible = avisoIncompatible(estacion);
   const conAjustes = tieneCapacidad(estacion, CAPACIDADES.ajustes);
@@ -62,6 +65,7 @@ export function SeccionInstalacion({
           ajustes={ajustes}
           sensorConfigurable={conCalibracion}
           {...(conComposicion && composicion ? { ventilador: composicion.salidas.ventilador } : {})}
+          {...(autoajuste ? { autoajuste } : {})}
         />
         {conCalibracion && sensorConfigurado === false ? (
           <p className="ayuda">

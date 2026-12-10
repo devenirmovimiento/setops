@@ -70,9 +70,10 @@ export function mismoValorDeAjuste(a: unknown, b: unknown): boolean {
 
 /**
  * Valores de fábrica de un firmware con las capacidades `deposito`, `sustrato`,
- * `ventilador_pwm`, `correccion_sht45` y `polaridad`: con calentador, a nivel del mar, sin
- * autocalibración del CO₂, sin sensor de nivel en el depósito, sin sonda en el sustrato, con
- * el ventilador al 100 %, el SHT45 sin corrección y todas las salidas activas a nivel alto.
+ * `ventilador_pwm`, `autoajuste_rafaga`, `correccion_sht45` y `polaridad`: con calentador, a
+ * nivel del mar, sin autocalibración del CO₂, sin sensor de nivel en el depósito, sin sonda en
+ * el sustrato, con el ventilador al 100 %, con el autoajuste de la ráfaga, el SHT45 sin
+ * corrección y todas las salidas activas a nivel alto.
  */
 export const AJUSTES_DE_FABRICA: Ajustes = {
   calentador_instalado: true,
@@ -81,6 +82,7 @@ export const AJUSTES_DE_FABRICA: Ajustes = {
   deposito_sensor: false,
   sonda_sustrato: false,
   ventilador_potencia_pct: VENTILADOR_POTENCIA_MAXIMA_PCT,
+  atomizadores_autoajuste: true,
   correccion_humedad_pct: 0,
   correccion_temperatura_c: 0,
   salidas_activas_bajo: [],
@@ -122,6 +124,18 @@ export function sinPotenciaVentilador(a: Ajustes): Ajustes {
   return resto;
 }
 
+/** `true` si esos ajustes traen `atomizadores_autoajuste` (firmware con la capacidad `autoajuste_rafaga`). */
+export function conAutoajuste(a: Ajustes): a is Ajustes & { atomizadores_autoajuste: boolean } {
+  return a.atomizadores_autoajuste !== undefined;
+}
+
+/** Los mismos ajustes sin `atomizadores_autoajuste`, como los da un firmware sin la capacidad `autoajuste_rafaga`. */
+export function sinAutoajuste(a: Ajustes): Ajustes {
+  const { atomizadores_autoajuste: _sin, ...resto } = a;
+  void _sin;
+  return resto;
+}
+
 /** `true` si esos ajustes traen la corrección del SHT45 (firmware con la capacidad `correccion_sht45`). */
 export function conCorreccionSht45(
   a: Ajustes,
@@ -152,14 +166,15 @@ export function sinPolaridad(a: Ajustes): Ajustes {
 /**
  * Los valores de fábrica con los mismos campos opcionales que trae `visto` (lo que un
  * firmware dio en su `GET /api/ajustes`): sin `deposito_sensor`, sin `sonda_sustrato`, sin
- * `ventilador_potencia_pct`, sin la corrección del SHT45 o sin `salidas_activas_bajo` si ese
- * firmware no los conoce.
+ * `ventilador_potencia_pct`, sin `atomizadores_autoajuste`, sin la corrección del SHT45 o sin
+ * `salidas_activas_bajo` si ese firmware no los conoce.
  */
 export function ajustesDeFabricaComo(visto: unknown): Ajustes {
   let base = AJUSTES_DE_FABRICA;
   if (!esObjeto(visto) || !("deposito_sensor" in visto)) base = sinSensorDeposito(base);
   if (!esObjeto(visto) || !("sonda_sustrato" in visto)) base = sinSondaSustrato(base);
   if (!esObjeto(visto) || !("ventilador_potencia_pct" in visto)) base = sinPotenciaVentilador(base);
+  if (!esObjeto(visto) || !("atomizadores_autoajuste" in visto)) base = sinAutoajuste(base);
   if (!esObjeto(visto) || !("correccion_humedad_pct" in visto) || !("correccion_temperatura_c" in visto)) {
     base = sinCorreccionSht45(base);
   }
@@ -219,6 +234,12 @@ export function combinarYValidarAjustes(actuales: Ajustes, cambio: unknown): Res
         } else {
           resultado.ventilador_potencia_pct = valor;
         }
+        break;
+      case "atomizadores_autoajuste":
+        // Y con la capacidad `autoajuste_rafaga`.
+        if (!conAutoajuste(actuales)) detalles.push({ campo, motivo: "campo desconocido" });
+        else if (typeof valor !== "boolean") detalles.push({ campo, motivo: "debe ser true o false" });
+        else resultado.atomizadores_autoajuste = valor;
         break;
       case "correccion_humedad_pct":
       case "correccion_temperatura_c": {

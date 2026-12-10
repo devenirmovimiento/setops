@@ -38,7 +38,7 @@ describe("cliente contra el simulador", () => {
 
   it("anuncia sus capacidades en la info y su MAC en el estado", async () => {
     const info = await cliente.info();
-    expect(info.capacidades).toEqual(["consignas", "ota", "diagnostico", "ajustes", "calibracion_co2", "pausa", "prueba", "fuera_de_servicio", "rafagas", "historial", "nombre", "registro", "deposito", "sustrato", "ventilador_pwm", "polaridad", "prueba_fuera_de_servicio", "placa", "correccion_sht45", "composicion", "composicion_pines", "salidas_extra", "hora", "luz", "recirculacion", "rellenado", "manual", "nvs"]);
+    expect(info.capacidades).toEqual(["consignas", "ota", "diagnostico", "ajustes", "calibracion_co2", "pausa", "prueba", "fuera_de_servicio", "rafagas", "historial", "nombre", "registro", "deposito", "sustrato", "ventilador_pwm", "polaridad", "prueba_fuera_de_servicio", "placa", "correccion_sht45", "composicion", "composicion_pines", "salidas_extra", "hora", "luz", "recirculacion", "rellenado", "manual", "nvs", "autoajuste_rafaga"]);
     const estado = await cliente.estado();
     expect(estado.mac).toBe(info.mac);
   });

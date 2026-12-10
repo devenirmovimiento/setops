@@ -10,6 +10,7 @@ import {
   esFalloDeBus,
   type Consignas,
   type EstadoActuador,
+  type EstadoAutoajuste,
   type EstadoEstacion,
   type EstadoRellenado,
   type FalloSensor,
@@ -19,6 +20,9 @@ import {
   type Pausa,
   type Prueba,
 } from "./api-estacion/tipos";
+
+/** El reposo tras cada ráfaga con el autoajuste y `humedad.reposo_s` a 0 (docs/api.md). */
+export const REPOSO_AUTOAJUSTE_S = 60;
 
 /**
  * Cómo pintar la frase: `activo`, la salida trabaja; `normal`, parada porque no hace
@@ -51,11 +55,13 @@ export interface ContextoExplicacion {
   hora?: HoraPlaca;
   /** El flotador del depósito (`sensores.deposito`), si viene. */
   deposito?: NivelDeposito;
+  /** El autoajuste de la ráfaga (grupo `autoajuste`), si viene. */
+  autoajuste?: EstadoAutoajuste;
 }
 
 /** Lo que hace falta del estado para el contexto de las frases (todo menos las consignas). */
 export function contextoDe(
-  estado: Pick<EstadoEstacion, "control" | "pausa" | "prueba" | "fallos" | "rellenado" | "hora" | "sensores">,
+  estado: Pick<EstadoEstacion, "control" | "pausa" | "prueba" | "fallos" | "rellenado" | "hora" | "sensores" | "autoajuste">,
   consignas?: Consignas | null,
   funciones?: FuncionesEstacion | null,
 ): ContextoExplicacion {
@@ -69,6 +75,7 @@ export function contextoDe(
     ...(estado.rellenado ? { rellenado: estado.rellenado } : {}),
     ...(estado.hora ? { hora: estado.hora } : {}),
     ...(estado.sensores.deposito ? { deposito: estado.sensores.deposito } : {}),
+    ...(estado.autoajuste ? { autoajuste: estado.autoajuste } : {}),
   };
 }
 
@@ -225,12 +232,18 @@ function explicarFuncion(c: "luz" | "recirculacion" | "bomba", a: EstadoActuador
 function trabajando(c: "atomizador" | "calentador", a: EstadoActuador, ctx: ContextoExplicacion): string {
   const v = variable(c, ctx);
   const h = ctx.consignas?.humedad;
+  // Con el autoajuste, la ráfaga la calcula la caja (la última, en el grupo `autoajuste`), hay
+  // ráfagas aunque el reposo sea 0 y los atomizadores paran al llegar al objetivo.
+  const auto = c === "atomizador" && ctx.autoajuste?.activo === true;
+  const rafagaAuto = auto && ctx.autoajuste!.rafaga_s > 0 ? ctx.autoajuste!.rafaga_s : null;
   // Ráfagas con reposo: la niebla va a tramos de `rafaga_s`.
-  const rafagas = c === "atomizador" && h?.reposo_s !== undefined && h.reposo_s > 0 && h.rafaga_s !== undefined;
-  const verbo = c === "atomizador" ? (rafagas ? `Nebulizando una ráfaga de ${duracion(h!.rafaga_s!)}` : "Nebulizando") : "Calentando";
-  const lleva = rafagas ? (a.encendido_s > 0 ? ` (lleva ${duracion(a.encendido_s)})` : "") : desde(a);
+  const rafagaFija =
+    c === "atomizador" && !auto && h?.reposo_s !== undefined && h.reposo_s > 0 && h.rafaga_s !== undefined ? h.rafaga_s : null;
+  const rafaga = rafagaAuto ?? rafagaFija;
+  const verbo = c === "atomizador" ? (rafaga !== null ? `Nebulizando una ráfaga de ${duracion(rafaga)}` : "Nebulizando") : "Calentando";
+  const lleva = rafaga !== null ? (a.encendido_s > 0 ? ` (lleva ${duracion(a.encendido_s)})` : "") : desde(a);
   if (!v.franja) return `${verbo}${lleva}: ${conValor(v.nombre, v.valor, v.unidad)} está por debajo de su consigna`;
-  const hasta = `${n(v.franja.alto)} ${v.unidad}`;
+  const hasta = `${n(auto && h ? h.objetivo_pct : v.franja.alto)} ${v.unidad}`;
   // Con la histéresis sigue encendido aunque ya haya pasado del umbral de abajo: decir
   // «por debajo de 85 %» con la humedad a 88 % sería falso.
   if (v.valor !== null && v.valor >= v.franja.bajo) {
@@ -378,7 +391,9 @@ export function explicarActuador(id: string, a: EstadoActuador, ctx: ContextoExp
 
     case "reposo": {
       const h = ctx.consignas?.humedad;
-      const espera = h?.reposo_s ? ` ${duracion(h.reposo_s)}` : "";
+      // Con el autoajuste, un reposo de 0 es de 60 s (docs/api.md, «Autoajuste de la ráfaga»).
+      const reposo = h?.reposo_s ? h.reposo_s : ctx.autoajuste?.activo ? REPOSO_AUTOAJUSTE_S : 0;
+      const espera = reposo ? ` ${duracion(reposo)}` : "";
       return {
         frase: `En reposo entre ráfagas: espera${espera} a que la niebla se reparta antes de volver a medir la humedad`,
         tono: "normal",

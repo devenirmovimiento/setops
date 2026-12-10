@@ -41,6 +41,7 @@ import {
   type MuestraHistorial,
   type LecturaSustrato,
   type CambioManual,
+  type EstadoAutoajuste,
   type ModosManual,
   type NivelDeposito,
   type NvsPlaca,
@@ -260,6 +261,16 @@ function leerManual(m: Record<string, unknown>, ruta: string): ModosManual {
   return modos;
 }
 
+function leerAutoajuste(a: Record<string, unknown>, ruta: string): EstadoAutoajuste {
+  return {
+    activo: booleano(a, "activo", ruta),
+    ganancia_pct_s: numero(a, "ganancia_pct_s", ruta),
+    aprendida: booleano(a, "aprendida", ruta),
+    ciclos: enteroNoNegativo(campo(a, "ciclos", ruta), `${ruta}ciclos`),
+    rafaga_s: enteroNoNegativo(campo(a, "rafaga_s", ruta), `${ruta}rafaga_s`),
+  };
+}
+
 function leerNvs(n: Record<string, unknown>, ruta: string): NvsPlaca {
   const entradas = (nombre: string): number | null => {
     const v = campo(n, nombre, ruta);
@@ -391,6 +402,9 @@ export function comprobarEstado(v: unknown): EstadoEstacion {
     const rellenado = "rellenado" in v && v.rellenado !== null ? leerRellenado(objeto(v, "rellenado"), "rellenado.") : undefined;
     // Opcional: solo lo mandan los firmwares con la capacidad `manual`.
     const manual = "manual" in v && v.manual !== null ? leerManual(objeto(v, "manual"), "manual.") : undefined;
+    // Opcional: solo lo mandan los firmwares con la capacidad `autoajuste_rafaga`.
+    const autoajuste =
+      "autoajuste" in v && v.autoajuste !== null ? leerAutoajuste(objeto(v, "autoajuste"), "autoajuste.") : undefined;
 
     return {
       nombre: texto(v, "nombre"),
@@ -440,6 +454,7 @@ export function comprobarEstado(v: unknown): EstadoEstacion {
       ...(hora ? { hora } : {}),
       ...(rellenado ? { rellenado } : {}),
       ...(manual ? { manual } : {}),
+      ...(autoajuste ? { autoajuste } : {}),
     };
   });
 }
@@ -548,6 +563,10 @@ export function comprobarAjustes(v: unknown): Ajustes {
       // Opcional: solo lo mandan los firmwares con la capacidad `ventilador_pwm`.
       ...("ventilador_potencia_pct" in v
         ? { ventilador_potencia_pct: numero(v, "ventilador_potencia_pct") }
+        : {}),
+      // Opcional: solo lo mandan los firmwares con la capacidad `autoajuste_rafaga`.
+      ...("atomizadores_autoajuste" in v
+        ? { atomizadores_autoajuste: booleano(v, "atomizadores_autoajuste") }
         : {}),
       // Opcionales: solo los mandan los firmwares con la capacidad `correccion_sht45`.
       ...("correccion_humedad_pct" in v

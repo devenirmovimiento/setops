@@ -76,12 +76,12 @@ describe("validación del cuerpo de PUT /api/manual", () => {
 });
 
 describe("simulador en modo manual", () => {
-  it("arranca todo en auto, lo anuncia y el grupo manual va el último del estado", () => {
+  it("arranca todo en auto, lo anuncia y el grupo manual va detrás de los demás, salvo el autoajuste", () => {
     const e = simulada();
     expect(e.info().capacidades).toEqual(expect.arrayContaining([CAPACIDADES.manual, CAPACIDADES.nvs]));
     const estado = e.estado();
     expect(estado.manual).toEqual(MANUAL_DE_ARRANQUE);
-    expect(Object.keys(estado).at(-1)).toBe("manual");
+    expect(Object.keys(estado).slice(-2)).toEqual(["manual", "autoajuste"]);
   });
 
   it("encendido a mano no tiene tiempo máximo y no mira las consignas", () => {

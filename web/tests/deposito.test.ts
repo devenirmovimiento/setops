@@ -219,7 +219,7 @@ describe("validación de deposito_sensor (copia de la del firmware)", () => {
     expect(conSensorDeposito(AJUSTES_DE_FABRICA)).toBe(true);
     const viejo = sinSensorDeposito(AJUSTES_DE_FABRICA);
     // Solo quita su campo: la sonda del sustrato y la potencia del ventilador son otras capacidades.
-    expect(viejo).toEqual({ calentador_instalado: true, altitud_m: 0, co2_autocalibracion: false, sonda_sustrato: false, ventilador_potencia_pct: 100, correccion_humedad_pct: 0, correccion_temperatura_c: 0, salidas_activas_bajo: [] });
+    expect(viejo).toEqual({ calentador_instalado: true, altitud_m: 0, co2_autocalibracion: false, sonda_sustrato: false, ventilador_potencia_pct: 100, atomizadores_autoajuste: true, correccion_humedad_pct: 0, correccion_temperatura_c: 0, salidas_activas_bajo: [] });
     expect(conSensorDeposito(viejo)).toBe(false);
   });
 
@@ -411,6 +411,7 @@ describe("la web ante el depósito sin agua (contra el simulador)", () => {
     datos.set("calentador_instalado", "on");
     datos.set("altitud_m", "0");
     datos.set("deposito_sensor", "on");
+    datos.set("atomizadores_autoajuste", "on");
     const r = await cambiarAjustes(null, datos);
     expect(r).toMatchObject({ ok: true, ajustes: { ...original, deposito_sensor: true } });
     expect(r.mensaje).toMatch(/Sensor de nivel del depósito no instalado → instalado/);

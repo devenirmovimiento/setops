@@ -21,6 +21,7 @@ import {
   type Ajustes,
   type AjustesParciales,
   type DetalleError,
+  type EstadoAutoajuste,
 } from "./api-estacion/tipos";
 
 /** Referencia que se propone al calibrar: aire exterior. */
@@ -37,6 +38,8 @@ export interface ValoresAjustes {
   sonda_sustrato?: boolean;
   /** Solo si el firmware lo trae (capacidad `ventilador_pwm`). */
   ventilador_potencia_pct?: string;
+  /** Solo si el firmware lo trae (capacidad `autoajuste_rafaga`). */
+  atomizadores_autoajuste?: boolean;
 }
 
 export const ETIQUETAS_AJUSTES: Record<keyof Ajustes, string> = {
@@ -46,6 +49,7 @@ export const ETIQUETAS_AJUSTES: Record<keyof Ajustes, string> = {
   deposito_sensor: "Sensor de nivel del depósito",
   sonda_sustrato: "Sonda de temperatura del sustrato",
   ventilador_potencia_pct: "Potencia del ventilador",
+  atomizadores_autoajuste: "Autoajuste de la ráfaga de niebla",
   correccion_humedad_pct: "Corrección de la humedad del SHT45",
   correccion_temperatura_c: "Corrección de la temperatura del SHT45",
   salidas_activas_bajo: "Salidas activas a nivel bajo",
@@ -87,7 +91,24 @@ export function valoresAjustesDesde(a: Ajustes): ValoresAjustes {
     ...(a.ventilador_potencia_pct !== undefined
       ? { ventilador_potencia_pct: String(a.ventilador_potencia_pct) }
       : {}),
+    ...(a.atomizadores_autoajuste !== undefined ? { atomizadores_autoajuste: a.atomizadores_autoajuste } : {}),
   };
+}
+
+/**
+ * Lo aprendido por el autoajuste de la ráfaga (grupo `autoajuste` de `/api/estado`), en una
+ * frase: «Aprendido: sube 0,55 % de HR por segundo de niebla (6 ráfagas medidas); última
+ * ráfaga, 8 s». `null` con el autoajuste apagado: entonces no hay nada que contar.
+ */
+export function textoAutoajuste(a: EstadoAutoajuste): string | null {
+  if (!a.activo) return null;
+  const ultima = a.rafaga_s > 0 ? `; última ráfaga, ${a.rafaga_s.toLocaleString("es-ES")} s` : "";
+  if (!a.aprendida) {
+    return `Aún aprendiendo: ninguna ráfaga medida desde que arrancó la estación, así que las primeras son cortas${ultima}.`;
+  }
+  const ganancia = a.ganancia_pct_s.toLocaleString("es-ES", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const medidas = `${a.ciclos.toLocaleString("es-ES")} ${a.ciclos === 1 ? "ráfaga medida" : "ráfagas medidas"}`;
+  return `Aprendido: sube ${ganancia} % de HR por segundo de niebla (${medidas})${ultima}.`;
 }
 
 /** Entero escrito por una persona: admite espacios y el punto de miles («1.200»); no decimales. */
@@ -177,6 +198,9 @@ export function validarFormularioAjustes(base: Ajustes, valores: ValoresAjustes)
     ...(base.deposito_sensor !== undefined ? { deposito_sensor: valores.deposito_sensor ?? false } : {}),
     ...(base.sonda_sustrato !== undefined ? { sonda_sustrato: valores.sonda_sustrato ?? false } : {}),
     ...(potencia !== undefined ? { ventilador_potencia_pct: potencia } : {}),
+    ...(base.atomizadores_autoajuste !== undefined
+      ? { atomizadores_autoajuste: valores.atomizadores_autoajuste ?? false }
+      : {}),
   };
   const cambio: AjustesParciales = {};
   for (const k of Object.keys(leidos) as (keyof Ajustes)[]) {
@@ -194,6 +218,7 @@ function textoValor(campo: keyof Ajustes, v: boolean | number | readonly string[
   if (typeof v === "boolean") {
     if (campo === "calentador_instalado" || campo === "deposito_sensor") return v ? "instalado" : "no instalado";
     if (campo === "sonda_sustrato") return v ? "instalada" : "no instalada";
+    if (campo === "atomizadores_autoajuste") return v ? "activado" : "desactivado";
     return v ? "activada" : "desactivada";
   }
   if (esCorreccion(campo)) return `${textoConSigno(v)} ${UNIDADES_AJUSTES[campo]}`;
