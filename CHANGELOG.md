@@ -9,6 +9,15 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+## Web 0.14.0 — 2026-12-10
+
+- (web) **Cambiar de caja desde la cabecera del móvil.** Con más de una estación, junto al nombre
+  de la caja sale un ▾ que abre las demás: cada una lleva a la misma subsección (del «Histórico»
+  de una al de la otra) y dice cuántas alertas pendientes tiene. Antes había que abrir «Más» y
+  buscarla en la barra. Funciona sin JavaScript, se toca en 44 px y sale mientras no hay barra
+  lateral; con una sola caja no aparece. Para que el nombre quepa, en el móvil «conectada» se
+  queda en su punto (el lector de pantalla sigue leyendo la palabra).
+
 ## Web 0.13.0 — 2026-12-10
 
 - (web) **Editar una tarea.** «Editar» en el menú «⋯» de una tarea pendiente (en `/tareas`, en

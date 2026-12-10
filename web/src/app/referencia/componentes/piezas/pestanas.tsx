@@ -3,6 +3,7 @@ import { RUTA_CATALOGO } from "../datos";
 import { Ejemplo, Pieza } from "../pieza";
 import { BotonEnlace } from "@/app/componentes/boton";
 import { Chip } from "@/app/componentes/chip";
+import { SelectorCaja } from "@/app/componentes/selector-caja";
 
 export function CatalogoPestanas() {
   return (
@@ -18,7 +19,10 @@ export function CatalogoPestanas() {
           pestañas son enlaces y la página marca la suya: funcionan sin JavaScript. En el móvil, la de la página
           ocupa dos filas: el título con lo de junto y un «⋯» que abre las acciones (un <code>popover</code>, también
           sin JavaScript), y las pestañas, que se desplazan; la línea de <code>debajo</code> va tras ella.
-          Aquí, con <code>nivel=&#123;3&#125;</code> y <code>pegada=&#123;false&#125;</code> para enseñarla dentro
+          En la de una estación, con más de una caja, va junto al nombre el ▾ de <code>SelectorCaja</code>
+          (<code>selector-caja.tsx</code>): abre otro <code>popover</code> con las demás cajas, cada una en la
+          misma subsección y con sus alertas pendientes; sale sin barra lateral (hasta 56rem) y con una sola
+          caja no se pinta. Aquí, con <code>nivel=&#123;3&#125;</code> y <code>pegada=&#123;false&#125;</code> para enseñarla dentro
           de la página (así ni se pega ni le quita las flechas a la de arriba).
         </>
       }
@@ -55,6 +59,30 @@ export function CatalogoPestanas() {
           ]}
           actual="ahora"
           etiqueta="Pestañas con marcas"
+        />
+      </Ejemplo>
+      <Ejemplo nombre="Con el selector de caja: el ▾ junto al nombre abre las demás">
+        <CabeceraSeccion
+          titulo="caja1"
+          nivel={3}
+          pegada={false}
+          junto={
+            <SelectorCaja
+              actual="caja1"
+              id="selector-caja-ejemplo"
+              siempre
+              otras={[
+                { id: 2, nombre: "caja2", href: `${RUTA_CATALOGO}#pestanas`, insignia: { texto: "2", etiqueta: "2 alertas activas", urgente: true } },
+                { id: 3, nombre: "caja3", href: `${RUTA_CATALOGO}#pestanas` },
+              ]}
+            />
+          }
+          pestanas={[
+            { id: "ahora", titulo: "Ahora", href: `${RUTA_CATALOGO}#pestanas` },
+            { id: "historico", titulo: "Histórico", href: `${RUTA_CATALOGO}#grafica` },
+          ]}
+          actual="ahora"
+          etiqueta="Pestañas con selector de caja"
         />
       </Ejemplo>
     </Pieza>

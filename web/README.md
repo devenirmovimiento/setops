@@ -1228,6 +1228,11 @@ a día, y lleva lo demás —más complejidad o más profundidad— a sus subsec
   no encoge), con un «⋯» al final que abre los botones y «Editar vista» en un `popover`
   (`popovertarget`: sin JavaScript), y la de las pestañas, que se desplazan. La línea bajo el
   título (`debajo`, un resumen de la página) va después de la cabecera y no se queda pegada.
+  En la de una estación, con más de una caja, el nombre lleva al lado un ▾ (`SelectorCaja`,
+  `selector-caja.tsx`) que abre en otro `popover` las demás cajas, cada una en la misma
+  subsección (`hrefEstacionEn`) y con sus alertas pendientes (`insigniaEstacion`): se cambia
+  de caja en dos toques sin abrir «Más». Sale mientras no hay barra lateral (hasta 56rem); para
+  hacerle sitio, «conectada» se queda en su punto en el móvil (la palabra, para el lector).
 - **Títulos**: en cada pestaña el `<h1>` es el de la sección («Cultivos», «Sistema», el nombre
   de la estación o del cultivo) y no cambia al cambiar de pestaña; la pestaña marcada dice
   dónde se está. El `<title>` del navegador es «Pestaña · Sección», o solo «Sección» en la
