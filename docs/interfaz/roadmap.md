@@ -90,6 +90,8 @@ Las tareas viven en Incubar (objetivo «Setops»), encadenadas con dependencias 
   explorador; reordenar la barra con el dedo.
 - Hecho en web 0.13.0: editar una tarea pendiente desde «Editar» de su menú «⋯» (en `/tareas`,
   el cultivo y la estación) o desde su panel del calendario, en el panel derecho.
+- Hecho en web 0.14.0: editar una anotación del diario desde «Editar» de su menú «⋯», en el
+  panel derecho (un cambio de fase, solo texto y etiquetas).
 - Son 17 tareas en Incubar (objetivo «Setops»), con sus dependencias; cada una marca aquí lo suyo
   como hecho al cerrar. Lo que queda en las secciones 5 y 6 está entre ellas.
 

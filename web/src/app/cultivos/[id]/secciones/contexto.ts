@@ -36,7 +36,7 @@ export function contextoCultivo(
   cultivo: CultivoConTotales,
   pagina: PaginaCultivo,
   parametros: ParametrosBusqueda,
-  /** Se ha pedido el panel de anotar (`?panel=anotar`). */
+  /** Se ha pedido el panel de anotar (`?panel=anotar`) o el de editar una anotación. */
   anotarEnPanel: boolean,
 ) {
   // Nivel de detalle de la subpágina: «Resumen» es la del día a día; las demás llevan todo.

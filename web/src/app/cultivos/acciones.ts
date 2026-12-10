@@ -23,6 +23,7 @@ import {
   hacerMandar,
   moverCultivo,
   eliminarAnotacion,
+  editarAnotacion,
   esTipoAnotacion,
   leerFecha,
   leerFechaHora,
@@ -54,6 +55,7 @@ import { RecetaInvalida, crearCultivoConReceta } from "@/lib/recetas";
 import { TIMEOUT_PETICION_MS, recolector } from "@/lib/recolector";
 import { llevarConsignas } from "@/lib/traslado-consignas";
 import { zonaHoraria } from "@/lib/zona-horaria";
+import { rutaDeVuelta } from "@/lib/vistas-claves";
 
 export interface EstadoCultivo {
   ok: boolean;
@@ -494,6 +496,58 @@ export async function anotarEnDiario(_previo: EstadoCultivo | null, datos: FormD
   } catch (e) {
     return error(e, "No se pudo guardar la anotación.");
   }
+}
+
+/**
+ * Corrige una anotación del diario (src/lib/cultivos.ts, `editarAnotacion`): texto, fecha y
+ * hora, peso y oleada (en las cosechas) y etiquetas, con las validaciones de anotar. El tipo
+ * y las fotos no se tocan, y no hace pasar de fase. Revalida el cultivo y su estación (el
+ * rendimiento y las marcas de las gráficas cambian con el peso y la fecha). Con `volver`
+ * (el panel derecho), vuelve a esa página con el aviso temporal.
+ */
+export async function editarAnotacionDiario(_previo: EstadoCultivo | null, datos: FormData): Promise<EstadoCultivo> {
+  await exigirSesion();
+  let cultivoId: number;
+  try {
+    const id = entero(datos, "id");
+    if (!Number.isInteger(id)) return mal("Esa anotación no existe.");
+    const peso_g = leerGramos(datos.get("peso_g"));
+    if (Number.isNaN(peso_g)) return mal("El peso tiene que ser un número de gramos.");
+    // Vacío, sin el campo (un cambio de fase) o igual que estaba: la fecha no cambia. Así no
+    // se pierden los segundos que el campo datetime-local no enseña.
+    const cuando = texto(datos, "ts").trim();
+    const zona = zonaHoraria();
+    const antes = texto(datos, "ts_antes").trim();
+    const ts = cuando && cuando !== antes ? leerFechaHora(cuando, zona) : undefined;
+    if (Number.isNaN(ts)) return mal("La fecha y hora no es válida.");
+    const pedida = texto(datos, "oleada").trim();
+    if (pedida && !/^\d+$/.test(pedida)) return mal("La oleada tiene que ser un número entero.");
+    let etiquetas: string[];
+    try {
+      etiquetas = leerEtiquetas(texto(datos, "etiquetas"));
+    } catch (e) {
+      if (e instanceof EtiquetaInvalida) return mal(e.message);
+      throw e;
+    }
+    const anotacion = editarAnotacion(id, {
+      texto: texto(datos, "texto"),
+      peso_g,
+      oleada: pedida ? Number(pedida) : undefined,
+      ts,
+      etiquetas,
+    });
+    if (!anotacion) return mal("Esa anotación ya no existe o está en la papelera.");
+    cultivoId = anotacion.cultivo_id;
+  } catch (e) {
+    return error(e, "No se pudo guardar la anotación.");
+  }
+  revalidar(cultivoId, buscarCultivo(cultivoId)?.estacion_id);
+  const volver = texto(datos, "volver");
+  if (volver) {
+    await ponerAviso({ texto: "Anotación guardada." });
+    redirect(rutaDeVuelta(volver));
+  }
+  return bien("Anotación guardada.");
 }
 
 /**

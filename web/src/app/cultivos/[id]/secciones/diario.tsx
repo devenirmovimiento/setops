@@ -1,8 +1,9 @@
-// «Diario» de un cultivo: las anotaciones, con su búsqueda y sus fotos en miniatura. La
+// «Diario» de un cultivo: las anotaciones, con su búsqueda y sus fotos en miniatura, y el
+// panel derecho de editar una (`?panel=editar-anotacion-<id>`, `PanelEditarAnotacion`). La
 // galería está en su pestaña, Fotos (fotos.tsx).
 
 import { BotonEnlace } from "@/app/componentes/boton";
-import { TIPOS_ANOTACION, gramos } from "@/lib/cultivos";
+import { TIPOS_ANOTACION, fechaHoraFormulario, gramos } from "@/lib/cultivos";
 import { buscarAnotaciones, etiquetasDe } from "@/lib/diario";
 import {
   describirFiltro,
@@ -17,12 +18,23 @@ import { BotonConfirmar } from "../../../componentes/boton-confirmar";
 import { Seccion, EstadoVacio } from "../../../componentes/compartidos";
 import { EtiquetasAnotacion, FiltroDiarioFormulario, InsigniaAnotacion } from "../../../componentes/filtro-diario";
 import { BotonBorrar, MenuAcciones } from "../../../componentes/menu-acciones";
+import { FormularioAnotacion } from "../../../componentes/formularios-cultivo";
+import { EnlacePanel, PanelDerecho, enlacePanel } from "../../../componentes/panel-derecho";
 import { ilustracionDeEspecie } from "../../../componentes/ilustracion";
 import { nombreOleada } from "../../../componentes/rendimiento-cultivo";
 import type { ContextoCultivo, PintoresCultivo } from "./contexto";
 
+/** El id del panel derecho que edita la anotación `id`. */
+export const panelEditarAnotacion = (id: number) => `editar-anotacion-${id}`;
+
+/** La anotación que pide editar el `?panel=` de la URL, o `null`. */
+export function anotacionDelPanel(panel: string | null): number | null {
+  const m = panel ? /^editar-anotacion-(\d{1,9})$/.exec(panel) : null;
+  return m ? Number(m[1]) : null;
+}
+
 export function SeccionDiario({ ctx }: { ctx: ContextoCultivo }) {
-  const { cultivo, pagina, zona, anotaciones, fotos, fechaHora, filtro, ruta, usadas, enCurso } = ctx;
+  const { cultivo, pagina, zona, anotaciones, fotos, fechaHora, filtro, ruta, parametros, usadas, enCurso } = ctx;
   const busqueda = hayFiltro(filtro) && pagina === "diario" ? buscarAnotaciones(filtro, zona) : null;
   const anotacionesVistas = busqueda ? busqueda.anotaciones : anotaciones;
   const etiquetasVistas = pagina === "diario" ? etiquetasDe(anotacionesVistas.map((a) => a.id)) : new Map<number, string[]>();
@@ -78,6 +90,17 @@ export function SeccionDiario({ ctx }: { ctx: ContextoCultivo }) {
                 </span>
                 {/* Sin preguntar: va a la papelera (con sus fotos) y el aviso que sale ofrece deshacerlo. */}
                 <MenuAcciones nombre={`la anotación del ${cuando}`} className="accion-fila">
+                  {/* Corrige texto, fecha, peso, oleada y etiquetas sin perder sus fotos ni su ancla. */}
+                  <EnlacePanel
+                    ruta={ruta}
+                    parametros={parametros}
+                    panel={panelEditarAnotacion(a.id)}
+                    variante="discreto"
+                    tamano="pequeno"
+                    aria-label={`Editar la anotación del ${cuando}`}
+                  >
+                    Editar
+                  </EnlacePanel>
                   <BotonBorrar accion={borrarAnotacion} campos={{ id: a.id }} objeto={`la anotación del ${cuando}`} />
                 </MenuAcciones>
                 {suyas.length > 0 ? (
@@ -117,6 +140,45 @@ export function SeccionDiario({ ctx }: { ctx: ContextoCultivo }) {
         </ol>
       )}
     </Seccion>
+  );
+}
+
+/**
+ * El panel derecho de editar una anotación del cultivo (`?panel=editar-anotacion-<id>`): el
+ * formulario de anotar, relleno y sin fotos. Al guardar vuelve a la página, a la anotación.
+ * No pinta nada si el panel pedido no es ese o la anotación no es de este cultivo o está en
+ * la papelera.
+ */
+export function PanelEditarAnotacion({ ctx, panel }: { ctx: ContextoCultivo; panel: string | null }) {
+  const id = anotacionDelPanel(panel);
+  const a = id === null ? undefined : ctx.anotaciones.find((x) => x.id === id);
+  if (!a) return null;
+  const { cultivo, ruta, parametros, zona, fechaHora, usadas, cosecha } = ctx;
+  return (
+    <PanelDerecho
+      id={panelEditarAnotacion(a.id)}
+      titulo="Editar la anotación"
+      subtitulo={`${TIPOS_ANOTACION[a.tipo]} del ${fechaHora.format(new Date(a.ts * 1000))}`}
+      ruta={ruta}
+      parametros={parametros}
+    >
+      <FormularioAnotacion
+        key={a.id}
+        cultivoId={cultivo.id}
+        ultimaOleada={cosecha.ultima_oleada}
+        etiquetasUsadas={usadas}
+        anotacion={{
+          id: a.id,
+          tipo: a.tipo,
+          texto: a.texto,
+          peso_g: a.peso_g,
+          oleada: a.oleada,
+          ts: fechaHoraFormulario(a.ts, zona),
+          etiquetas: etiquetasDe([a.id]).get(a.id) ?? [],
+        }}
+        volver={`${enlacePanel(ruta, parametros, null)}#anotacion-${a.id}`}
+      />
+    </PanelDerecho>
   );
 }
 

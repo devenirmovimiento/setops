@@ -9,6 +9,15 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+## Web 0.14.0 — 2026-12-10
+
+- (web) **Editar una anotación del diario.** «Editar» en el menú «⋯» de cada anotación abre el
+  panel derecho con el formulario de anotar, relleno y sin el campo de fotos: se corrigen el
+  texto, la fecha y hora, el peso y la oleada (en las cosechas) y las etiquetas sin borrarla y
+  rehacerla. Las fotos, el tipo y su ancla (`#anotacion-<id>`) se quedan; el rendimiento, las
+  marcas de las gráficas y la búsqueda del diario salen ya con lo corregido. Un cambio de fase
+  solo deja cambiar el texto y las etiquetas, porque su fecha ordena las fases.
+
 ## Web 0.13.0 — 2026-12-10
 
 - (web) **Editar una tarea.** «Editar» en el menú «⋯» de una tarea pendiente (en `/tareas`, en
