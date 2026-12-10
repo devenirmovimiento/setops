@@ -217,10 +217,11 @@ export function MedidaPeriodo({
           <span className="medida-periodo-nada">{recortado ? "no disponible" : "sin datos"}</span>
         ) : (
           <>
-            {n(pct, 0)} <small>% en consigna</small>
+            {n(pct, 0)} <small>%</small>
           </>
         )}
       </dd>
+      {pct !== null ? <dd className="medida-estado">del tiempo en consigna</dd> : null}
       {pct !== null ? (
         <dd className="medida-periodo-barra">
           <progress max={100} value={pct} aria-label={`${titulo}: ${n(pct, 0)} % del tiempo en consigna`} />

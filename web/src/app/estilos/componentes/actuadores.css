@@ -19,24 +19,6 @@
   border-radius: var(--radio-pequeno);
 }
 
-/* Con sitio, una línea por salida: icono, nombre, motivo y estado (ocho salidas ya no gastan
-   media pantalla). El detalle desplegado sigue bajo el motivo. */
-@container contenido (width > 56rem) {
-  .estado-actuador {
-    grid-template-columns: auto minmax(9rem, max-content) minmax(0, 1fr) auto;
-  }
-
-  .estado-actuador .motivo {
-    grid-column: 3;
-    grid-row: 1;
-  }
-
-  .estado-actuador .estado {
-    grid-column: 4;
-    grid-row: 1;
-  }
-}
-
 .icono-salida {
   width: 1.15em;
   height: 1.15em;
@@ -66,6 +48,31 @@
   margin-top: var(--espacio-1);
   color: var(--texto-secundario);
   font-size: var(--letra-pequena);
+}
+
+/* Con sitio, una línea por salida: icono, nombre, motivo y estado (ocho salidas ya no gastan
+   media pantalla). El detalle desplegado sigue bajo el motivo. */
+@container contenido (width > 56rem) {
+  .estado-actuador {
+    grid-template-columns: auto minmax(9rem, max-content) minmax(0, 1fr) auto;
+  }
+
+  /* El nombre (o su menú), detrás del icono: con el motivo y el estado colocados, el
+     reparto automático lo bajaba a la segunda fila. */
+  .estado-actuador > .icono-salida + * {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .estado-actuador .motivo {
+    grid-column: 3;
+    grid-row: 1;
+  }
+
+  .estado-actuador .estado {
+    grid-column: 4;
+    grid-row: 1;
+  }
 }
 
 .estado-actuador.tono-activo {

@@ -112,13 +112,13 @@
 /* Fuera de consigna se ve en la tesela entera, sin leer el texto pequeño: un borde de aviso
    (el estado sigue diciéndolo con su forma ▼ ▲ y su palabra, no solo con color). Sin lectura,
    el borde discontinuo. */
-.medida[data-frente="por debajo"],
-.medida[data-frente="por encima"] {
+.medida:not([data-tamano="enorme"])[data-frente="por debajo"],
+.medida:not([data-tamano="enorme"])[data-frente="por encima"] {
   outline: var(--grosor-medio) solid var(--aviso-borde);
   outline-offset: calc(var(--grosor-medio) * -1);
 }
 
-.medida[data-frente="sin datos"] {
+.medida:not([data-tamano="enorme"])[data-frente="sin datos"] {
   outline: var(--grosor-fino) dashed var(--borde-control);
   outline-offset: calc(var(--grosor-fino) * -1);
 }
@@ -451,5 +451,7 @@
 
 .medida-periodo-nada {
   color: var(--texto-secundario);
-  font-size: var(--letra-base);
+  font-family: var(--fuente-texto);
+  font-size: var(--letra-pequena);
+  font-weight: var(--peso-normal);
 }

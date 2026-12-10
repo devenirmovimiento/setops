@@ -128,7 +128,10 @@ body.con-barra .cabecera-seccion.no-pegada {
 }
 
 /* La marca de una pestaña con algo pendiente dentro (`Pestana.marca`): la forma, en su tono. */
+/* `position: relative`: su texto para lectores (absoluto) se queda dentro de la tira de
+   pestañas, que se desplaza en el móvil; sin ella se salía y ensanchaba la página. */
 .pestana-marca {
+  position: relative;
   margin-inline-start: var(--espacio-1);
   font-size: var(--letra-minima);
 }
