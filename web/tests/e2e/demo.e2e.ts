@@ -44,6 +44,7 @@ const TABLAS_DE_USUARIO = [
   "composicion_piezas",
   "ajustes_web",
   "sucesos_web",
+  "graficas_guardadas",
 ];
 
 function huella(ruta: string): string {
@@ -220,6 +221,25 @@ describe("modo demo", () => {
     expect(await (await e.pedir("/sistema/vistas", { cookie })).text()).toContain("nav:informes");
     // Editar es un POST: la demo lo rechaza (el proxy da 403 antes de llegar a Next).
     expect((await e.pedir("/sistema/vistas", { method: "POST", cookie })).status).toBe(403);
+  });
+
+  it("las gráficas guardadas de ejemplo salen en /graficas; guardar otra da 403", async () => {
+    const pagina = await html("/graficas");
+    expect(pagina).toContain("data-graficas-guardadas");
+    expect(pagina).toContain('data-guardada="Humedad y CO₂ de las dos cajas (demostración)"');
+    expect(pagina).toContain('data-guardada="Mapa de calor de caja1 (demostración)"');
+    const panel = await html("/graficas?panel=configurar");
+    const formulario = /<form[^>]*data-guardar-grafica[\s\S]*?<\/form>/.exec(panel)?.[0] ?? "";
+    const accion = /name="\$ACTION_ID_([0-9a-f]+)"/.exec(formulario)?.[1];
+    expect(accion, "id de la acción «Guardar esta gráfica»").toBeTruthy();
+    const antes = recuento();
+    const datos = new FormData();
+    datos.set(`$ACTION_ID_${accion}`, "");
+    datos.set("nombre", "No debería guardarse");
+    datos.set("consulta", "r=7d");
+    const r = await e.pedir("/graficas?panel=configurar", { method: "POST", body: datos, headers: { accept: "text/html" } });
+    expect(r.status).toBe(403);
+    expect(recuento()).toEqual(antes);
   });
 
   it("el POST de una acción real da 403 y la base no cambia", async () => {

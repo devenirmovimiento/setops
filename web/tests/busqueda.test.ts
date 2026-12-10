@@ -44,6 +44,7 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 const { abrirBaseDeDatos } = await import("@/lib/db");
 const { anotar, cerrarCultivo, crearCultivo } = await import("@/lib/cultivos");
 const { guardarReceta } = await import("@/lib/recetas");
+const { guardarGrafica } = await import("@/lib/graficas-guardadas");
 const { completarTarea, crearTarea } = await import("@/lib/tareas");
 const { COOKIE_SESION, crearValorSesion } = await import("@/lib/sesion");
 const {
@@ -255,6 +256,13 @@ describe("buscar", () => {
       titulo: "Abrir las consignas de Caja del sótano",
       href: "/estaciones/1/configuracion#consignas",
     });
+  });
+
+  it("ofrece abrir cada gráfica guardada del explorador", () => {
+    guardarGrafica("Humedad del sótano", "e=1&m=humedad&r=7d", db);
+    expect(grupo("grafica sotano", "accion")!.resultados).toEqual([
+      expect.objectContaining({ titulo: "Abrir la gráfica «Humedad del sótano»", detalle: "Gráficas guardadas", href: "/graficas?e=1&m=humedad&r=7d" }),
+    ]);
   });
 
   it("sin consulta da solo los atajos: acciones y páginas", () => {

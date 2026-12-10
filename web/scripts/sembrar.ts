@@ -100,6 +100,7 @@ import {
 import { ponerAlDiaMicelio } from "../src/lib/micelio-datos";
 import { instanteLocal, partesLocales, zonaHoraria } from "../src/lib/zona-horaria";
 import { crearVista, ponerOculto } from "../src/lib/vistas";
+import { guardarGrafica } from "../src/lib/graficas-guardadas";
 
 export const DIAS_POR_DEFECTO = 60;
 /** Más de un año no aporta nada a las gráficas y tarda minutos en generarse. */
@@ -1144,6 +1145,7 @@ export function sembrar(db: DatabaseSync, opciones: OpcionesSembrado = {}): Resu
     recalcularEquipo(e.id, { deposito: e.nombre === "caja1", sustrato: false }, fin, db);
   }
   sembrarVista(db);
+  sembrarGraficas(db, resultado.estaciones);
   return resultado;
 }
 
@@ -1165,6 +1167,23 @@ function sembrarVista(db: DatabaseSync): void {
   db.prepare("DELETE FROM vistas WHERE nombre = ? AND tipo = 'propia'").run(VISTA_DEMOSTRACION.nombre);
   const vista = crearVista(VISTA_DEMOSTRACION.nombre, null, db);
   for (const clave of VISTA_DEMOSTRACION.ocultos) ponerOculto(vista.id, clave, true, db);
+}
+
+/**
+ * Dos gráficas guardadas del explorador (web/README.md, «Explorador de gráficas»): en la demo no se
+ * puede guardar ninguna, pero sí ver la fila «Guardadas» y abrirlas. Con --forzar se rehacen.
+ */
+export const GRAFICAS_DEMOSTRACION = [
+  { nombre: "Humedad y CO₂ de las dos cajas (demostración)", consulta: (ids: number[]) => `e=${ids.join(",")}&m=humedad,co2&r=7d` },
+  { nombre: "Mapa de calor de caja1 (demostración)", consulta: (ids: number[]) => `tipo=calor&e=${ids[0]}&m=humedad&r=30d` },
+];
+
+function sembrarGraficas(db: DatabaseSync, estaciones: ResultadoSembrado["estaciones"]): void {
+  const ids = estaciones.map((e) => e.id);
+  for (const g of GRAFICAS_DEMOSTRACION) {
+    db.prepare("DELETE FROM graficas_guardadas WHERE nombre = ?").run(g.nombre);
+    guardarGrafica(g.nombre, g.consulta(ids), db);
+  }
 }
 
 const AYUDA = `npm run sembrar -- [--dias N] [--forzar]

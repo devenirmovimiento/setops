@@ -112,3 +112,43 @@
   background: var(--superficie-elevada);
   border-top: var(--grosor-fino) solid var(--borde-sutil);
 }
+
+/* Gráficas guardadas (`FilaGuardadas`): bajo la cabecera, el rótulo y un enlace a cada una. En
+   estrecho, el rótulo va encima, como en los ajustes rápidos. */
+.graficas-guardadas {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--espacio-1) var(--espacio-4);
+  margin-top: var(--espacio-4);
+}
+
+@container contenido (width <= 40rem) {
+  .graficas-guardadas {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
+/* En «Configurar», bajo «Ver»: guardar lo que se ve y renombrar o borrar las guardadas. */
+.gestion-guardadas {
+  margin-top: var(--espacio-5);
+  padding-top: var(--espacio-4);
+  border-top: var(--grosor-fino) solid var(--borde-sutil);
+}
+
+.lista-guardadas {
+  display: grid;
+  gap: var(--espacio-3);
+  margin: var(--espacio-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lista-guardadas > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--espacio-2);
+}

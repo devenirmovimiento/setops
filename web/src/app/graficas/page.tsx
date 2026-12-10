@@ -44,6 +44,14 @@ import { Boton, BotonEnlace } from "@/app/componentes/boton";
 import { SelectorSegmentado } from "@/app/componentes/selector-segmentado";
 import Link from "@/app/componentes/enlace";
 import { Plegable } from "@/app/componentes/plegable";
+import { BotonConfirmar } from "@/app/componentes/boton-confirmar";
+import {
+  LARGO_NOMBRE_GRAFICA,
+  estadoParaGuardar,
+  listarGraficasGuardadas,
+  type GraficaGuardada,
+} from "@/lib/graficas-guardadas";
+import { borrarGraficaGuardada, guardarGraficaActual, renombrarGraficaGuardada } from "./acciones";
 
 export const dynamic = "force-dynamic";
 
@@ -69,11 +77,12 @@ export default async function Graficas({ searchParams }: { searchParams: Promise
     redirect(enlaceExplorador(leerEstado(parametros)));
   }
   const cultivos = listarCultivos();
+  const guardadas = listarGraficasGuardadas();
   if (leerEstado(parametros).tipo === "actividad") {
     const actividad = cargarActividadExplorador(parametros, { zona });
     return (
       <>
-        <Cabecera datos={actividad} cultivos={cultivos} parametros={parametros} />
+        <Cabecera datos={actividad} cultivos={cultivos} parametros={parametros} guardadas={guardadas} />
         {actividad.estaciones.length > 0 ? <SeccionActividad datos={actividad} zona={zona} /> : null}
       </>
     );
@@ -82,7 +91,7 @@ export default async function Graficas({ searchParams }: { searchParams: Promise
     const patrones = cargarPatrones(parametros, { zona });
     return (
       <>
-        <Cabecera datos={patrones} cultivos={cultivos} parametros={parametros} />
+        <Cabecera datos={patrones} cultivos={cultivos} parametros={parametros} guardadas={guardadas} />
         {patrones.estaciones.length > 0 ? <SeccionPatrones datos={patrones} zona={zona} /> : null}
       </>
     );
@@ -130,7 +139,7 @@ export default async function Graficas({ searchParams }: { searchParams: Promise
 
   return (
     <>
-      <Cabecera datos={datos} cultivos={cultivos} parametros={parametros} />
+      <Cabecera datos={datos} cultivos={cultivos} parametros={parametros} guardadas={guardadas} />
 
       {series.length > 0 ? (
         <Seccion id="graficas" data-resolucion={resolucion.cubo_s} data-desde={visible.desde_s} data-hasta={visible.hasta_s} titulo={<>{datos.cultivo ? `«${datos.cultivo.nombre}»: ` : ""}del {fechaHora(visible.desde_s, zona)} al{" "}
@@ -307,13 +316,18 @@ function Cabecera({
   datos,
   cultivos,
   parametros,
+  guardadas,
 }: {
   datos: Pick<DatosExplorador, "estado" | "estaciones" | "avisos">;
   cultivos: ReturnType<typeof listarCultivos>;
   parametros: Parametros;
+  guardadas: GraficaGuardada[];
 }) {
   const { estado } = datos;
   const configurar = panelPedido(parametros) === "configurar" && datos.estaciones.length > 0;
+  // Lo que se guardaría ahora: lo pedido en la dirección (sin cajas marcadas siguen siendo «todas»,
+  // no las que tocaron hoy), sin el acercamiento.
+  const consultaGuardable = consultaExplorador(estadoParaGuardar(leerEstado(parametros)));
   return (
     <>
       <CabeceraSeccion
@@ -327,6 +341,10 @@ function Cabecera({
           ) : null
         }
       />
+
+      {datos.estaciones.length > 0 && guardadas.length > 0 ? (
+        <FilaGuardadas guardadas={guardadas} actual={consultaGuardable} />
+      ) : null}
 
       {datos.estaciones.length > 0 ? <AjustesRapidos datos={datos} cultivos={cultivos} /> : null}
 
@@ -504,9 +522,86 @@ function Cabecera({
               <Boton type="submit">Ver</Boton>
             </p>
           </form>
+          <GestionGuardadas guardadas={guardadas} consulta={consultaGuardable} />
         </PanelDerecho>
       ) : null}
     </>
+  );
+}
+
+/**
+ * Las gráficas guardadas, bajo la cabecera: un enlace a cada una (la que se está viendo, marcada).
+ * Sin ninguna guardada no sale nada y la página queda como siempre.
+ */
+function FilaGuardadas({ guardadas, actual }: { guardadas: GraficaGuardada[]; actual: string }) {
+  return (
+    <div className="graficas-guardadas" data-graficas-guardadas>
+      <span className="meta" aria-hidden="true">
+        Guardadas
+      </span>
+      <SelectorSegmentado
+        etiqueta="Gráficas guardadas"
+        actual={String(guardadas.find((g) => g.consulta === actual)?.id ?? "")}
+        opciones={guardadas.map((g) => ({ id: String(g.id), texto: g.nombre, href: g.href, datos: { "data-guardada": g.nombre } }))}
+      />
+    </div>
+  );
+}
+
+/**
+ * En «Configurar»: guardar lo que se ve con un nombre y, de las ya guardadas, renombrar y borrar
+ * (borrar, con el modal de confirmación: no hay papelera para esto). Son formularios aparte del de
+ * «Ver», porque escriben (POST, con sesión) y guardan lo que se ve, no lo que se está eligiendo.
+ */
+function GestionGuardadas({ guardadas, consulta }: { guardadas: GraficaGuardada[]; consulta: string }) {
+  return (
+    <div className="gestion-guardadas" data-gestion-guardadas>
+      <h3>Gráficas guardadas</h3>
+      <form action={guardarGraficaActual} className="fila" data-guardar-grafica>
+        <input type="hidden" name="consulta" value={consulta} />
+        <label htmlFor="grafica-nombre">Guardar esta gráfica como</label>
+        <input id="grafica-nombre" name="nombre" required maxLength={LARGO_NOMBRE_GRAFICA} placeholder="Por ejemplo, «Humedad de las dos cajas»" />
+        <Boton type="submit" variante="secundario">
+          Guardar esta gráfica
+        </Boton>
+      </form>
+      <p className="meta">
+        Guarda lo que se ve ahora (sin el tramo acercado); si has cambiado algo arriba, pulsa antes «Ver». Un periodo
+        rápido queda relativo («7 días» son siempre los últimos siete) y uno entre dos fechas, con sus fechas.
+      </p>
+      {guardadas.length > 0 ? (
+        <ul className="lista-guardadas">
+          {guardadas.map((g) => {
+            const objeto = `la gráfica «${g.nombre}»`;
+            return (
+              <li key={g.id} data-guardada-fila={g.nombre}>
+                <Link href={g.href}>{g.nombre}</Link>
+                <span className="fila hueco-2">
+                  <Plegable resumen="Renombrar">
+                    <form action={renombrarGraficaGuardada} className="fila">
+                      <input type="hidden" name="grafica" value={g.id} />
+                      <label className="solo-lector" htmlFor={`grafica-nombre-${g.id}`}>
+                        Nombre nuevo de {objeto}
+                      </label>
+                      <input id={`grafica-nombre-${g.id}`} name="nombre" defaultValue={g.nombre} required maxLength={LARGO_NOMBRE_GRAFICA} />
+                      <Boton type="submit" tamano="pequeno">
+                        Guardar el nombre
+                      </Boton>
+                    </form>
+                  </Plegable>
+                  <BotonConfirmar
+                    accion={borrarGraficaGuardada}
+                    campos={{ grafica: g.id }}
+                    objeto={objeto}
+                    aviso="Se borra solo el acceso guardado: las lecturas no se tocan. No se puede deshacer."
+                  />
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      ) : null}
+    </div>
   );
 }
 

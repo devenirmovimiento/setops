@@ -3026,6 +3026,18 @@ periodo en el explorador de gráficas», con su caja y su rango puestos) y desde
   **PNG o SVG** con «Descargar la imagen: PNG · SVG» debajo: la imagen lleva su título, su leyenda y
   los colores del tema que se está viendo. Esto último necesita JavaScript (se genera en
   el navegador); elegir, ver, acercar con los botones y el CSV, no.
+- **Gráficas guardadas.** En «Configurar», «Guardar esta gráfica» con un nombre guarda lo que
+  se ve (tabla `graficas_guardadas`, migración 47; `src/lib/graficas-guardadas.ts` y las
+  acciones de `src/app/graficas/acciones.ts`, con sesión). Se guarda la consulta de
+  `consultaExplorador` sin el acercamiento: un rango rápido queda relativo («7 días» son siempre
+  los últimos siete), uno libre con sus fechas, y sin cajas marcadas siguen siendo todas. Al
+  leerla pasa por `leerEstado`, así que una guardada con una versión anterior nunca rompe la
+  página: lo que ya no se reconoce se ignora. Bajo la cabecera, la fila «Guardadas» lleva un
+  enlace a cada una (por nombre, marcada la que se está viendo); sin ninguna no sale y la página
+  queda como siempre. En el mismo panel se renombran y se borran (con el modal de confirmación:
+  no hay papelera para esto). El nombre tiene de 1 a 60 caracteres y no se repite (sin mirar
+  mayúsculas ni tildes en mayúscula); como mucho 50. La paleta de Ctrl+K ofrece «Abrir la
+  gráfica «…»» de cada una. La demo trae dos de ejemplo y no deja guardar, renombrar ni borrar.
 
 - **Tipo de gráfica.** Además de las líneas en el tiempo, lo mismo que se ha elegido (cajas
   o cultivo, y periodo) se puede ver de dos maneras que enseñan lo que una línea esconde
@@ -4136,7 +4148,7 @@ vuelve a crear; las demás estaciones no se tocan. Mejor usarla con una base apa
 | `src/lib/resumen-tareas.ts` | Resumen diario de tareas por los canales de alerta: la hora elegida en `/sistema`, una vez al día y solo si hay vencidas o para hoy |
 | `src/lib/informes.ts`, `src/app/informes/` | Informe semanal: semanas ISO en la zona, el informe de cada estación, su texto y el planificador que lo envía los lunes |
 | `src/lib/grafica.ts` | Geometría de las gráficas (tramos, ejes) y punto más cercano al puntero |
-| `src/lib/explorador.ts`, `src/lib/explorador-datos.ts`, `src/app/graficas/` | Explorador de gráficas: el estado en la dirección, la resolución por rango, el acercamiento, las marcas y el CSV de lo que se ve (`explorador.ts`, sin base de datos), y la lectura de cajas, cultivos y marcas (`explorador-datos.ts`) |
+| `src/lib/explorador.ts`, `src/lib/explorador-datos.ts`, `src/lib/graficas-guardadas.ts`, `src/app/graficas/` | Explorador de gráficas: el estado en la dirección, la resolución por rango, el acercamiento, las marcas y el CSV de lo que se ve (`explorador.ts`, sin base de datos), la lectura de cajas, cultivos y marcas (`explorador-datos.ts`), y las gráficas guardadas con sus acciones (`graficas-guardadas.ts`, `acciones.ts`) |
 | `src/lib/patrones.ts`, `src/lib/patrones-datos.ts`, `src/app/graficas/patrones.tsx` | Mapa de calor por día y hora y distribución (los tipos `calor` y `distribucion` del explorador): las agregaciones por día y hora de la zona, la posición respecto a la consigna, los percentiles y los intervalos del histograma (`patrones.ts`, sin base de datos), y la lectura por cajas, cultivo y fases (`patrones-datos.ts`) |
 | `src/lib/actividad.ts`, `src/lib/actividad-datos.ts`, `src/lib/actividad-sql.ts`, `src/app/componentes/actividad.tsx`, `src/app/graficas/actividad.tsx` | Actividad de las salidas, agua y energía (el bloque «Actividad» del histórico, el tipo `actividad` del explorador y el resumen del informe semanal): tiempos, encendidos, ciclo de trabajo, estimaciones, señales y reparto por cultivo (`actividad.ts`, sin base de datos), la lectura y el consumo guardado de cada salida y el precio del kWh (`actividad-datos.ts`), lo que se suma por horas y cuartos de hora en SQL (`actividad-sql.ts`), y el dibujo |
 | `src/lib/micelio.ts`, `src/lib/micelio-datos.ts`, `src/app/componentes/micelio.tsx` | Actividad del micelio estimada por el CO₂: los tramos con el ventilador parado, su pendiente, las medianas y la tendencia (`micelio.ts`, sin base de datos), la tabla `micelio_hora` (cálculo al cerrar cada hora y relleno hacia atrás) y las series del cultivo, del explorador y de «Cómo va» (`micelio-datos.ts`), y el dibujo con su explicación |

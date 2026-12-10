@@ -1223,6 +1223,23 @@ export const MIGRACIONES: Migracion[] = [
       );
     `,
   },
+  {
+    id: 47,
+    nombre: "gráficas guardadas",
+    sql: `
+      -- Combinaciones del explorador (/graficas) guardadas con un nombre (src/lib/graficas-guardadas.ts).
+      -- \`consulta\` es la cadena de consultaExplorador (src/lib/explorador.ts), sin \`?\` ni acercamiento:
+      -- se vuelve a leer con leerEstado, así que una antigua nunca rompe la página. Los rangos rápidos
+      -- quedan relativos (r=7d) y los libres, con sus fechas. No van a la papelera: se borran con
+      -- confirmación.
+      CREATE TABLE graficas_guardadas (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        nombre TEXT NOT NULL UNIQUE COLLATE NOCASE,
+        consulta TEXT NOT NULL,
+        creada_en INTEGER NOT NULL
+      );
+    `,
+  },
 ];
 
 /**
