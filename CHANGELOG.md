@@ -17,6 +17,12 @@ publica: «Publicar una versión» en [README.md](README.md).
   rehacerla. Las fotos, el tipo y su ancla (`#anotacion-<id>`) se quedan; el rendimiento, las
   marcas de las gráficas y la búsqueda del diario salen ya con lo corregido. Un cambio de fase
   solo deja cambiar el texto y las etiquetas, porque su fecha ordena las fases.
+- (web) **Cambiar de caja desde la cabecera del móvil.** Con más de una estación, junto al nombre
+  de la caja sale un ▾ que abre las demás: cada una lleva a la misma subsección (del «Histórico»
+  de una al de la otra) y dice cuántas alertas pendientes tiene. Antes había que abrir «Más» y
+  buscarla en la barra. Funciona sin JavaScript, se toca en 44 px y sale mientras no hay barra
+  lateral; con una sola caja no aparece. Para que el nombre quepa, en el móvil «conectada» se
+  queda en su punto (el lector de pantalla sigue leyendo la palabra).
 
 ## Web 0.13.0 — 2026-12-10
 

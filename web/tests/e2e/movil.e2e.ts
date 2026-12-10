@@ -208,6 +208,71 @@ describe("el «⋯» de la cabecera en el móvil", () => {
   });
 });
 
+describe("el selector de caja en la cabecera del móvil", () => {
+  /** Las dos cajas de la demo, en orden. */
+  const cajas = () => {
+    const db = new DatabaseSync(BASE_DEMO, { readOnly: true });
+    try {
+      return (db.prepare("SELECT id FROM estaciones ORDER BY id").all() as { id: number }[]).map((f) => f.id);
+    } finally {
+      db.close();
+    }
+  };
+
+  /** Del «Histórico» de una caja al de la otra con el ▾: dos toques, sin abrir «Más». */
+  async function cambiarDeCaja(p: Page) {
+    const [a, b] = cajas();
+    await p.goto(`${e.url}/estaciones/${a}/historico`, { waitUntil: "load" });
+    const boton = p.locator("[data-selector-caja]");
+    expect(await boton.getAttribute("aria-label")).toMatch(/^Cambiar de caja \(estás en .+\)$/);
+    const lista = p.locator("[data-lista-selector-caja]");
+    expect(await lista.isVisible()).toBe(false);
+    await boton.click();
+    await expect.poll(() => lista.isVisible()).toBe(true);
+    // Solo las demás cajas, cada una a su «Histórico».
+    expect(await lista.locator("a").evaluateAll((as) => as.map((x) => new URL((x as HTMLAnchorElement).href).pathname))).toEqual([`/estaciones/${b}/historico`]);
+    await Promise.all([p.waitForURL(`**/estaciones/${b}/historico`), lista.locator(`[data-caja-selector="${b}"]`).click()]);
+    expect(new URL(p.url()).pathname).toBe(`/estaciones/${b}/historico`);
+  }
+
+  it.skipIf(!navegador)("de /estaciones/<a>/historico a /estaciones/<b>/historico en dos toques; el ▾ mide 44 px", { timeout: 120_000 }, async () => {
+    const p = await contexto.newPage();
+    try {
+      await cambiarDeCaja(p);
+      const r = await p.locator("[data-selector-caja]").boundingBox();
+      expect(r!.width).toBeGreaterThanOrEqual(TOQUE - 0.5);
+      expect(r!.height).toBeGreaterThanOrEqual(TOQUE - 0.5);
+      // Los enlaces de la lista, también.
+      await p.locator("[data-selector-caja]").click();
+      const enlaces = await p.locator("[data-lista-selector-caja] a").evaluateAll((as) => as.map((x) => x.getBoundingClientRect().height));
+      for (const h of enlaces) expect(h).toBeGreaterThanOrEqual(TOQUE - 0.5);
+    } finally {
+      await p.close();
+    }
+  });
+
+  it.skipIf(!navegador)("funciona sin JavaScript", { timeout: 120_000 }, async () => {
+    const sinJs = await navegador!.newContext({ viewport: { width: ANCHO, height: ALTO }, isMobile: true, hasTouch: true, locale: "es-ES", javaScriptEnabled: false });
+    try {
+      await cambiarDeCaja(await sinJs.newPage());
+    } finally {
+      await sinJs.close();
+    }
+  });
+
+  it.skipIf(!navegador)("con la barra lateral a la vista (escritorio) no sale", async () => {
+    const escritorio = await navegador!.newContext({ viewport: { width: 1440, height: 900 }, locale: "es-ES" });
+    try {
+      const p = await escritorio.newPage();
+      await p.goto(`${e.url}/estaciones/${cajas()[0]}`, { waitUntil: "load" });
+      expect(await p.locator("[data-selector-caja]").count()).toBe(1);
+      expect(await p.locator("[data-selector-caja]").isVisible()).toBe(false);
+    } finally {
+      await escritorio.close();
+    }
+  });
+});
+
 describe("comparar cajas en Estaciones", () => {
   /** Dónde está cada columna de la comparación: su borde izquierdo y su alto de arriba y abajo. */
   async function columnas(p: Page): Promise<{ x: number; arriba: number; abajo: number }[]> {
