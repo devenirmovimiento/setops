@@ -433,11 +433,12 @@ export function LecturaGrafica({
       </Envoltorio>
       {conJs && descarga ? (
         <p className="descargar-grafica">
-          <Boton type="button" variante="secundario" onClick={() => bajar("png")}>
-            Descargar PNG
+          <span aria-hidden="true">Descargar la imagen:</span>
+          <Boton type="button" variante="discreto" tamano="pequeno" aria-label="Descargar en PNG" onClick={() => bajar("png")}>
+            PNG
           </Boton>
-          <Boton type="button" variante="secundario" onClick={() => bajar("svg")}>
-            Descargar SVG
+          <Boton type="button" variante="discreto" tamano="pequeno" aria-label="Descargar en SVG" onClick={() => bajar("svg")}>
+            SVG
           </Boton>
           {fallo ? <span role="alert">{fallo}</span> : null}
         </p>

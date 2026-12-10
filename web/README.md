@@ -697,7 +697,13 @@ tope, en un monitor de 2560 px una gráfica sola en su fila (las de `/graficas`,
 esquema de conexión a 2250 × 2500. Por eso `.grafica` no pasa de `--ancho-max-grafica` (64rem:
 la gráfica escala como mucho ×1,4) y `.esquema` de `--ancho-max-esquema` (72rem). Se pone
 tope al ancho y no al alto para no deformar nada: nada de `preserveAspectRatio="none"` en una
-gráfica con texto (solo la minigráfica, que no lleva). Una gráfica nueva usa `.grafica` y
+gráfica con texto (solo la minigráfica, que no lleva). **La letra de los rótulos, en cambio,
+no escala**: la capa de lectura es contenedor de anchura y `MarcoGrafica` pone en el SVG su
+`--ancho-vb`, así que `graficas.css` sabe cuántas unidades del `viewBox` vale un píxel
+(`--unidades-por-px`, con división de unidades en `calc()`) y los ejes salen a 12 px en
+pantalla, del móvil (donde antes quedaban en 5 px) al monitor, con un tope de 20 unidades
+(15 y 16 en los rótulos de franja y la leyenda del explorador, que tienen menos hueco). Sin esa
+división, el tamaño de siempre. Una gráfica nueva usa `.grafica` y
 hereda el tope.
 
 **Una gráfica nueva, con `MarcoGrafica`.** Todas las gráficas SVG (las del histórico y del
@@ -2934,6 +2940,16 @@ varias cajas a la vez. Se llega también desde el histórico de una estación (�
 periodo en el explorador de gráficas», con su caja y su rango puestos) y desde
 «Rendimiento y clima» de un cultivo («Ver las gráficas de todo el cultivo»).
 
+- **Ajustes rápidos y «Configurar».** Bajo la cabecera, lo que más se cambia va a un toque:
+  el tipo, el periodo, las cajas y las magnitudes (`SelectorSegmentado`; las cajas y las
+  magnitudes con `elegidas`, que pone o quita cada una). Son enlaces, así que valen sin
+  JavaScript, y quitan el acercamiento. La última caja o magnitud puesta no se puede quitar, ni
+  pasar de 6 cajas; en el mapa de calor y la distribución salen solo sus cuatro magnitudes, y en
+  la actividad, ninguna. En el móvil van plegados tras «Cambiar lo que se ve». El resto (un
+  cultivo, el rango libre, juntas o separadas, marcas, consigna, minuto a minuto, el color del
+  mapa) está en el panel «Configurar» (`?panel=configurar`), que enseña solo lo que cuenta en
+  el tipo marcado, en cuanto se marca y sin JavaScript (`:has()` en `paginas/graficas.css`), y
+  deja «Ver» pegado abajo.
 - **Qué se ve.** Una o varias estaciones (hasta 6; sin marcar ninguna, todas) o **un
   cultivo**, que manda sobre las casillas: trae las cajas por las que ha pasado, cada una
   solo durante su estancia (`tramosCultivo`), así que un traslado se ve como el relevo de
@@ -2992,7 +3008,7 @@ periodo en el explorador de gráficas», con su caja y su rango puestos) y desde
   zona), `estacion` y una columna por magnitud (`humedad_pct`, `temperatura_c`, `co2_ppm`,
   `vpd_kpa`, `punto_rocio_c`, `sustrato_c`, `atomizador_a_pct`…), a la resolución de la
   página (la cabecera `X-Setops-Resolucion` la dice). Cada gráfica se descarga además como
-  **PNG o SVG** con los botones que tiene debajo: la imagen lleva su título, su leyenda y
+  **PNG o SVG** con «Descargar la imagen: PNG · SVG» debajo: la imagen lleva su título, su leyenda y
   los colores del tema que se está viendo. Esto último necesita JavaScript (se genera en
   el navegador); elegir, ver, acercar con los botones y el CSV, no.
 

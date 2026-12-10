@@ -190,6 +190,7 @@ export function GraficaExplorador(props: Props) {
   return (
     <MarcoGrafica
       data-grafica-explorador
+      data-varias-series={series.length > 1 ? "" : undefined}
       data-magnitud={magnitud}
       data-grafica={id}
       titulo={titulo}

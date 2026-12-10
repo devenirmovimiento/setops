@@ -50,3 +50,62 @@
   color: var(--marca);
   font-weight: var(--peso-medio);
 }
+
+/* Ajustes rápidos (`AjustesRapidos`): el tipo, el periodo, las cajas y las magnitudes a un toque,
+   cada uno en su fila con un rótulo corto delante. En estrecho, el rótulo va encima. */
+.ajustes-rapidos {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  align-items: baseline;
+  gap: var(--espacio-3) var(--espacio-4);
+  margin-top: var(--espacio-4);
+}
+
+.ajuste-rapido {
+  display: contents;
+}
+
+.ajuste-cultivo {
+  display: block;
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+@container contenido (width <= 40rem) {
+  .ajustes-rapidos {
+    grid-template-columns: 1fr;
+    gap: var(--espacio-1);
+  }
+
+  .rotulo-ajuste {
+    margin-top: var(--espacio-2);
+  }
+}
+
+/* El panel «Configurar» enseña solo lo que cuenta en el tipo marcado, y cambia en cuanto se
+   marca otro, sin JavaScript: las líneas tienen el modo, las marcas, la consigna, el detalle y
+   todas las magnitudes; el mapa de calor, su color; el mapa y la distribución, cuatro
+   magnitudes; la actividad, ninguna. Lo escondido se sigue enviando, y el explorador lo ignora. */
+.formulario-explorador:not(:has(input[name="tipo"][value="lineas"]:checked)) [data-solo-lineas],
+.formulario-explorador:not(:has(input[name="tipo"][value="calor"]:checked)) [data-solo-calor],
+.formulario-explorador:not(:has(input[name="tipo"][value="calor"]:checked, input[name="tipo"][value="distribucion"]:checked))
+  [data-solo-patrones],
+.formulario-explorador:has(input[name="tipo"][value="actividad"]:checked) [data-sin-actividad],
+.formulario-explorador:has(input[name="tipo"][value="distribucion"]:checked, input[name="tipo"][value="actividad"]:checked)
+  [data-como-se-ve] {
+  display: none;
+}
+
+/* Con un cultivo elegido mandan sus cajas: las casillas de las estaciones se ven apagadas. */
+.formulario-explorador:has(select[name="c"] option:checked:not([value=""])) [aria-label="Estaciones"] {
+  opacity: 0.5;
+}
+
+/* «Ver» siempre a mano, pegado abajo del panel aunque el formulario sea largo. */
+.formulario-explorador .enviar-explorador {
+  position: sticky;
+  bottom: 0;
+  padding: var(--espacio-3) 0;
+  background: var(--superficie-elevada);
+  border-top: var(--grosor-fino) solid var(--borde-sutil);
+}

@@ -35,14 +35,26 @@ const EXCEPCIONES: { selector: string; propiedad: string; valor: string; porque:
   {
     selector: ".grafica .eje",
     propiedad: "font-size",
-    valor: "11px",
-    porque: "texto dentro del SVG de la gráfica: son unidades del viewBox, que se escala con la figura",
+    valor: "clamp(9px, calc(12px * var(--unidades-por-px, 0.9167)), 20px)",
+    porque: "texto dentro del SVG de la gráfica, en unidades del viewBox: se compensa la escala del SVG para que en pantalla mida 12 px (14 el «sin datos»), con tope",
   },
   {
     selector: ".grafica .sin-datos",
     propiedad: "font-size",
-    valor: "13px",
-    porque: "texto dentro del SVG de la gráfica: son unidades del viewBox, que se escala con la figura",
+    valor: "clamp(11px, calc(14px * var(--unidades-por-px, 0.9286)), 26px)",
+    porque: "texto dentro del SVG de la gráfica, en unidades del viewBox: se compensa la escala del SVG para que en pantalla mida 12 px (14 el «sin datos»), con tope",
+  },
+  {
+    selector: ".grafica .rotulo-franja",
+    propiedad: "font-size",
+    valor: "clamp(9px, calc(12px * var(--unidades-por-px, 0.9167)), 15px)",
+    porque: "texto dentro del SVG de la gráfica, en unidades del viewBox: se compensa la escala del SVG para que en pantalla mida 12 px (14 el «sin datos»), con tope; tope menor, su hueco es de 13 unidades",
+  },
+  {
+    selector: ".grafica .nombre-serie",
+    propiedad: "font-size",
+    valor: "clamp(9px, calc(12px * var(--unidades-por-px, 0.9167)), 16px)",
+    porque: "texto dentro del SVG de la gráfica, en unidades del viewBox: se compensa la escala del SVG para que en pantalla mida 12 px (14 el «sin datos»), con tope; tope menor, las filas de la leyenda van a 16 unidades",
   },
   {
     selector: ".casilla input",

@@ -9,6 +9,23 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+## Web 0.11.0 — 2026-12-10
+
+- (web) **Rótulos de las gráficas legibles a cualquier ancho.** La letra de los ejes ya no
+  encoge con el SVG: sale a 12 px en pantalla. En el móvil los rótulos pasaban de unos 5 px a
+  ser legibles, y en las dos columnas del «Histórico», de 8 px a 12.
+- (web) **Gráficas: ajustes rápidos.** En `/graficas`, bajo la cabecera, el tipo, el periodo,
+  las cajas y las magnitudes se cambian a un toque, sin abrir «Configurar» (en el móvil,
+  plegados tras «Cambiar lo que se ve»). El selector de varias es una forma nueva de
+  `SelectorSegmentado` (`elegidas`), en el catálogo.
+- (web) **Panel «Configurar» más corto.** Enseña solo lo que cuenta en el tipo marcado (el modo,
+  las marcas y el detalle en las líneas; el color en el mapa de calor; cuatro magnitudes en el
+  mapa y la distribución; ninguna en la actividad), al momento y sin JavaScript; «Ver» queda
+  pegado abajo, y con un cultivo elegido las casillas de las cajas se apagan.
+- (web) **Gráficas del explorador más limpias.** Con varias cajas en la misma gráfica, sus
+  bandas mín–máx son más tenues para que manden las líneas; la descarga es una línea discreta,
+  «Descargar la imagen: PNG · SVG», en vez de dos botones grandes en cada gráfica.
+
 ## Web 0.10.0 — 2026-12-10
 
 - (web) **Estado general de la caja.** Una píldora con forma (✓ en orden, ▲ avisos, ✕ grave,

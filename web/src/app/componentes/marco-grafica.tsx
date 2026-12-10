@@ -9,7 +9,7 @@
 // `como="span"` es la forma en línea (la minigráfica, dentro de un texto): sin figura ni
 // título, solo el SVG con su lectura.
 
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import type { Geometria } from "@/lib/grafica";
 import { LecturaConZoom, LecturaGrafica, type PropsLectura } from "./lectura-grafica";
 import { clases, type AtributosData } from "./tono";
@@ -67,6 +67,8 @@ export function MarcoGrafica({
         viewBox={`0 0 ${geo.ancho} ${geo.alto}`}
         role={svg["aria-hidden"] ? undefined : "img"}
         {...svg}
+        // El ancho del viewBox, para que la letra de los rótulos no encoja con el SVG (graficas.css).
+        style={{ "--ancho-vb": geo.ancho } as CSSProperties}
         focusable="false"
         preserveAspectRatio={estirada ? "none" : undefined}
       >

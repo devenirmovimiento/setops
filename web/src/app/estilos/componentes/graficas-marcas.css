@@ -9,9 +9,11 @@
   opacity: 0.75;
 }
 
-/* El nombre entero de cada franja, encima de ella y alineado con el área. */
+/* El nombre entero de cada franja, encima de ella y alineado con el área. Su hueco es de 13
+   unidades: la letra crece menos que la de los ejes (graficas.css) para no pisar la franja de arriba. */
 .grafica .rotulo-franja {
   fill: var(--texto);
+  font-size: clamp(9px, calc(12px * var(--unidades-por-px, 0.9167)), 15px);
 }
 
 .resumen-marcas li::before {

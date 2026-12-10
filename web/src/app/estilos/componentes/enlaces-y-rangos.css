@@ -69,6 +69,23 @@
   font-weight: var(--peso-medio);
 }
 
+/* El de varias (`elegidas`): la puesta, en el tono suave del acento con su ✓; la que no, con un
+   «+» tenue. No se rellena del todo para no confundirla con la elegida de uno solo. */
+.selector-segmentado .marca-puesta {
+  margin-inline-end: var(--espacio-1);
+  color: var(--texto-tenue);
+  font-weight: var(--peso-medio);
+}
+
+.selector-segmentado a[data-puesta] {
+  border-color: var(--acento);
+  background: var(--acento-fondo);
+}
+
+.selector-segmentado a[data-puesta] .marca-puesta {
+  color: var(--acento);
+}
+
 .selector-segmentado [aria-disabled="true"] {
   background: transparent;
   color: var(--texto-tenue);
