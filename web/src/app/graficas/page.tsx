@@ -18,6 +18,7 @@ import {
   leerEstado,
   marcasSinRepetir,
   valoresEje,
+  type EstadoExplorador,
   type IdMagnitud,
   type Parametros,
   type Ventana,
@@ -26,6 +27,7 @@ import { cargarActividadExplorador } from "@/lib/actividad-datos";
 import { cargarExplorador, type DatosExplorador } from "@/lib/explorador-datos";
 import { fechaHora } from "@/lib/grafica";
 import { RANGOS_HISTORICO } from "@/lib/historico";
+import { MAGNITUDES_PATRON } from "@/lib/patrones";
 import { cargarPatrones } from "@/lib/patrones-datos";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { CabeceraSeccion } from "../componentes/cabecera-seccion";
@@ -38,6 +40,8 @@ import { SeccionPatrones } from "./patrones";
 import { cargarVista } from "@/lib/vista-activa";
 import { Boton, BotonEnlace } from "@/app/componentes/boton";
 import { SelectorSegmentado } from "@/app/componentes/selector-segmentado";
+import Link from "@/app/componentes/enlace";
+import { Plegable } from "@/app/componentes/plegable";
 
 export const dynamic = "force-dynamic";
 
@@ -234,7 +238,7 @@ export default async function Graficas({ searchParams }: { searchParams: Promise
                 Descargar lo que se ve en CSV
               </a>{" "}
               (una fila por estación e instante, con {resolucion.nombre}; con «Minuto a minuto», lo más fino que cabe). Cada gráfica se descarga además como imagen
-              (PNG o SVG) con los botones que tiene debajo.{" "}
+              (PNG o SVG) con «Descargar la imagen», debajo de cada una.{" "}
               {variasCajas ? (
                 <>
                   Las cajas se distinguen por el trazo y el marcador de su línea, no solo por el color:{" "}
@@ -302,7 +306,6 @@ function Cabecera({
   parametros: Parametros;
 }) {
   const { estado } = datos;
-  const patron = estado.tipo !== "lineas";
   const configurar = panelPedido(parametros) === "configurar" && datos.estaciones.length > 0;
   return (
     <>
@@ -317,6 +320,8 @@ function Cabecera({
           ) : null
         }
       />
+
+      {datos.estaciones.length > 0 ? <AjustesRapidos datos={datos} cultivos={cultivos} /> : null}
 
       <Seccion id="intro" titulo="Sobre el explorador" tituloSoloLector ayuda={<p className="ayuda-seccion" data-ayuda-seccion>
           Explora el histórico: varias estaciones a la vez o un cultivo entero, las magnitudes y el periodo que elijas
@@ -395,14 +400,22 @@ function Cabecera({
               ) : null}
             </fieldset>
 
-            <fieldset>
+            <fieldset data-sin-actividad>
               <legend>Magnitudes</legend>
               <div className="opciones-explorador">
                 {IDS_MAGNITUD.filter((m) => !MAGNITUDES_DE_SALIDA.includes(m)).map((m) => (
-                  <CasillaMagnitud key={m} id={m} marcada={estado.magnitudes.includes(m)} />
+                  <CasillaMagnitud
+                    key={m}
+                    id={m}
+                    marcada={estado.magnitudes.includes(m)}
+                    soloLineas={!MAGNITUDES_PATRON.includes(m)}
+                  />
                 ))}
               </div>
-              <div className="opciones-explorador" role="group" aria-label="Actividad de las salidas">
+              <p className="meta" data-solo-patrones>
+                En el mapa de calor y la distribución, solo humedad, temperatura, CO₂ y déficit de presión de vapor.
+              </p>
+              <div className="opciones-explorador" role="group" aria-label="Actividad de las salidas" data-solo-lineas>
                 <span className="meta">Actividad de cada salida (parte del tiempo encendida):</span>
                 {MAGNITUDES_DE_SALIDA.map((m) => (
                   <CasillaMagnitud key={m} id={m} marcada={estado.magnitudes.includes(m)} corto />
@@ -438,9 +451,9 @@ function Cabecera({
               </div>
             </fieldset>
 
-            <fieldset>
+            <fieldset data-como-se-ve>
               <legend>Cómo se ve</legend>
-              <div className="opciones-explorador">
+              <div className="opciones-explorador" data-solo-lineas>
                 <label>
                   <input type="radio" name="modo" value="juntas" defaultChecked={estado.modo === "juntas"} /> Todas las cajas
                   en la misma gráfica
@@ -450,7 +463,7 @@ function Cabecera({
                   gráfica por caja, con el mismo eje de tiempo
                 </label>
               </div>
-              <div className="opciones-explorador">
+              <div className="opciones-explorador" data-solo-lineas>
                 <label>
                   <input type="checkbox" name="marcas" value="no" defaultChecked={!estado.marcas} /> Ocultar las marcas
                   (diario, fases, traslados y alertas)
@@ -463,7 +476,7 @@ function Cabecera({
                   las lecturas que caben, solo con líneas (sin la banda del mínimo al máximo)
                 </label>
               </div>
-              <div className="opciones-explorador" role="group" aria-label="Color del mapa de calor">
+              <div className="opciones-explorador" role="group" aria-label="Color del mapa de calor" data-solo-calor>
                 <span className="meta">El mapa de calor se colorea por:</span>
                 <label>
                   <input type="radio" name="color" value="valor" defaultChecked={estado.color === "valor"} /> el valor de cada
@@ -474,15 +487,9 @@ function Cabecera({
                   distancia a la consigna
                 </label>
               </div>
-              {patron ? (
-                <p className="meta">
-                  Las opciones de las cajas juntas o separadas, las marcas y la consigna son de las líneas
-                  {estado.tipo === "actividad" ? "; las magnitudes no cuentan en la actividad" : ""}.
-                </p>
-              ) : null}
             </fieldset>
 
-            <p className="enviar-explorador">
+            <p className="enviar-explorador" data-enviar-explorador>
               <Boton type="submit">Ver</Boton>
             </p>
           </form>
@@ -492,10 +499,148 @@ function Cabecera({
   );
 }
 
-function CasillaMagnitud({ id, marcada, corto = false }: { id: (typeof IDS_MAGNITUD)[number]; marcada: boolean; corto?: boolean }) {
+/**
+ * Lo que más se cambia, a un toque y sin abrir el panel: el tipo, el periodo, las cajas y las
+ * magnitudes. Son enlaces (funcionan sin JavaScript) a la misma página con eso cambiado, y
+ * quitan el acercamiento, que es de otro periodo. Lo demás sigue en «Configurar». En una
+ * pantalla estrecha van plegados tras una línea: la cabecera ya dice lo que se ve.
+ */
+function AjustesRapidos({
+  datos,
+  cultivos,
+}: {
+  datos: Pick<DatosExplorador, "estado" | "estaciones">;
+  cultivos: ReturnType<typeof listarCultivos>;
+}) {
+  const { estado } = datos;
+  const ir = (cambios: Partial<EstadoExplorador>) => enlaceExplorador(estado, { zoom: null, ...cambios });
+  // Las cajas que se ven: las pedidas o, sin ninguna, todas (como hace el explorador).
+  const vistas = estado.estaciones.length > 0 ? estado.estaciones : datos.estaciones.slice(0, MAX_ESTACIONES).map((e) => e.id);
+  // Una caja o magnitud que no se puede quitar (la última) o poner (pasado el máximo) sale inactiva.
+  const cambiarCaja = (id: number): string | null => {
+    if (vistas.includes(id)) return vistas.length > 1 ? ir({ estaciones: vistas.filter((v) => v !== id) }) : null;
+    return vistas.length < MAX_ESTACIONES ? ir({ estaciones: [...vistas, id] }) : null;
+  };
+  // En el mapa de calor y la distribución solo hay cuatro; la actividad no tiene magnitudes.
+  const posibles = estado.tipo === "lineas" ? IDS_MAGNITUD : estado.tipo === "actividad" ? [] : MAGNITUDES_PATRON;
+  const puestas = estado.magnitudes.filter((m) => posibles.includes(m));
+  const cambiarMagnitud = (m: IdMagnitud): string | null => {
+    if (puestas.includes(m)) return puestas.length > 1 ? ir({ magnitudes: puestas.filter((p) => p !== m) }) : null;
+    return ir({ magnitudes: IDS_MAGNITUD.filter((x) => x === m || puestas.includes(x)) });
+  };
+  const rangoActual = estado.rango ?? (estado.cultivo !== null ? "cultivo" : "24h");
+  const fila = (rotulo: string, selector: ReactNode) => (
+    <div className="ajuste-rapido">
+      <span className="meta rotulo-ajuste" aria-hidden="true">
+        {rotulo}
+      </span>
+      {selector}
+    </div>
+  );
+  return (
+    <Plegable className="plegable-estrecho" resumen="Cambiar lo que se ve">
+      <div className="ajustes-rapidos" role="group" aria-label="Ajustes rápidos" data-ajustes-rapidos>
+        {fila(
+          "Tipo",
+          <SelectorSegmentado
+            etiqueta="Tipo de gráfica"
+            desplazar={false}
+            actual={estado.tipo}
+            opciones={(Object.keys(TIPOS_GRAFICA) as (keyof typeof TIPOS_GRAFICA)[]).map((t) => ({
+              id: t,
+              texto: TIPOS_GRAFICA_CORTOS[t],
+              href: ir({ tipo: t }),
+            }))}
+          />,
+        )}
+        {fila(
+          "Periodo",
+          <SelectorSegmentado
+            etiqueta="Periodo"
+            desplazar={false}
+            actual={rangoActual}
+            opciones={[
+              ...RANGOS_RAPIDOS.map((r) => ({ id: r, texto: RANGOS_HISTORICO[r].etiqueta, href: ir({ rango: r }) })),
+              ...(estado.cultivo !== null ? [{ id: "cultivo", texto: "Todo el cultivo", href: ir({ rango: "cultivo" }) }] : []),
+              ...(estado.rango === "libre"
+                ? [{ id: "libre", texto: `${estado.desde ?? "?"} → ${estado.hasta ?? "?"}`, href: ir({}) }]
+                : []),
+            ]}
+          />,
+        )}
+        {estado.cultivo === null && datos.estaciones.length > 1 ? (
+          fila(
+            "Cajas",
+            <SelectorSegmentado
+              etiqueta="Cajas que se ven"
+              desplazar={false}
+              elegidas={vistas.map(String)}
+              opciones={datos.estaciones.map((e) => ({ id: String(e.id), texto: e.nombre, href: cambiarCaja(e.id) }))}
+            />,
+          )
+        ) : estado.cultivo !== null ? (
+          <p className="meta ajuste-cultivo">
+            Cultivo «{cultivos.find((c) => c.id === estado.cultivo)?.nombre ?? estado.cultivo}», con sus estancias en
+            cada caja.{" "}
+            <Link href={ir({ cultivo: null, rango: estado.rango === "cultivo" ? null : estado.rango })} scroll={false}>
+              Ver las cajas
+            </Link>
+          </p>
+        ) : null}
+        {posibles.length > 0
+          ? fila(
+              "Magnitudes",
+              <SelectorSegmentado
+                etiqueta="Magnitudes"
+                desplazar={false}
+                elegidas={puestas}
+                opciones={posibles.map((m) => ({ id: m, texto: MAGNITUDES_CORTAS[m], href: cambiarMagnitud(m) }))}
+              />,
+            )
+          : null}
+      </div>
+    </Plegable>
+  );
+}
+
+/** Cada magnitud en una o dos palabras, para los ajustes rápidos (el título entero va en el panel). */
+const MAGNITUDES_CORTAS: Record<IdMagnitud, string> = {
+  humedad: "Humedad",
+  temperatura: "Temperatura",
+  co2: "CO₂",
+  vpd: "VPD",
+  rocio: "Punto de rocío",
+  sustrato: "Sustrato",
+  micelio: "Micelio",
+  atomizador_a: "Atomizador A",
+  atomizador_b: "Atomizador B",
+  ventilador: "Ventilador",
+  calentador: "Calentador",
+};
+
+/** El tipo de gráfica en una o dos palabras, para los ajustes rápidos. */
+const TIPOS_GRAFICA_CORTOS: Record<keyof typeof TIPOS_GRAFICA, string> = {
+  lineas: "Líneas",
+  calor: "Mapa de calor",
+  distribucion: "Distribución",
+  actividad: "Actividad",
+};
+
+function CasillaMagnitud({
+  id,
+  marcada,
+  corto = false,
+  soloLineas = false,
+}: {
+  id: (typeof IDS_MAGNITUD)[number];
+  marcada: boolean;
+  corto?: boolean;
+  /** Solo se dibuja en líneas: el panel la esconde con otro tipo marcado (paginas/graficas.css). */
+  soloLineas?: boolean;
+}) {
   const { titulo, unidad } = MAGNITUDES[id];
   return (
-    <label>
+    <label data-solo-lineas={soloLineas ? "" : undefined}>
       <input type="checkbox" name="m" value={id} defaultChecked={marcada} />{" "}
       {corto ? titulo.replace(/^Actividad del /, "").replace(/^./, (l) => l.toUpperCase()) : `${titulo} (${unidad})`}
     </label>

@@ -161,9 +161,31 @@
   stroke-width: 1;
 }
 
+/* Letra de los rótulos a un tamaño fijo en pantalla. El SVG escala con su figura, y su letra
+   con él: a 720 de viewBox en un móvil (unos 320 px) los rótulos se quedaban en 5 px, y en las
+   dos columnas del histórico, en 8. La capa de lectura es contenedor de anchura, así que 100cqi
+   es lo que mide el SVG en pantalla, y `--unidades-por-px` (con `--ancho-vb`, el ancho del
+   viewBox que pone MarcoGrafica) lo que vale un píxel en unidades del viewBox. Con un tope:
+   los rótulos no caben en sus márgenes más allá del doble. Sin división de unidades en calc(),
+   queda el tamaño de siempre (11 unidades). */
+.grafica .lienzo-grafica {
+  container-type: inline-size;
+}
+
+/* Un rótulo del eje Y algo más ancho que su margen no se corta: cabe en el relleno de la figura. */
+.grafica .lienzo-grafica svg {
+  overflow: visible;
+}
+
+@supports (width: calc(100cqi / 1px * 1px)) {
+  .grafica .lienzo-grafica svg {
+    --unidades-por-px: calc(var(--ancho-vb, 720) / (100cqi / 1px));
+  }
+}
+
 .grafica .eje {
   fill: var(--texto-secundario);
-  font-size: 11px;
+  font-size: clamp(9px, calc(12px * var(--unidades-por-px, 0.9167)), 20px);
   font-family: var(--fuente-datos);
   font-variant-numeric: tabular-nums;
 }
@@ -246,6 +268,12 @@
   stroke: none;
 }
 
+/* Con varias cajas en la misma gráfica (las del explorador), sus bandas se apilan: más tenues,
+   para que las líneas manden y la consigna se siga viendo detrás. */
+.grafica[data-varias-series] .banda-extremos {
+  fill-opacity: 0.09;
+}
+
 .grafica .objetivo {
   fill: none;
   stroke: var(--consigna);
@@ -262,7 +290,7 @@
 
 .grafica .sin-datos {
   fill: var(--texto-secundario);
-  font-size: 13px;
+  font-size: clamp(11px, calc(14px * var(--unidades-por-px, 0.9286)), 26px);
 }
 
 /* Colores forzados: las series, los ejes y la rejilla ya salen de los tokens (base.css, `svg`);

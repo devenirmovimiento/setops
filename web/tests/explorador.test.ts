@@ -744,6 +744,27 @@ describe("página /graficas", () => {
     vi.unstubAllEnvs();
   });
 
+  it("los ajustes rápidos cambian tipo, periodo, cajas y magnitudes con un enlace, sin abrir el panel", async () => {
+    const html = await pagina({ r: "7d", z: "1-2" });
+    const ajustes = html.slice(html.indexOf("data-ajustes-rapidos"));
+    // El periodo elegido, marcado; cada enlace quita el acercamiento.
+    expect(ajustes).toMatch(/aria-current="page" data-opcion="7d"/);
+    expect(ajustes).not.toMatch(/z=1-2/);
+    // Las dos cajas, puestas; quitar una deja la otra, y la magnitud que falta se añade.
+    expect(ajustes).toContain(`href="/graficas?e=${caja2}&amp;m=humedad,temperatura,co2&amp;r=7d"`);
+    expect(ajustes).toContain(`href="/graficas?e=${caja1},${caja2}&amp;m=humedad,temperatura,co2,vpd&amp;r=7d"`);
+    expect(ajustes).toMatch(/data-opcion="humedad" data-puesta=""/);
+    expect(ajustes).toContain("Quitar ");
+    // En la actividad no hay magnitudes que elegir.
+    const actividad = await pagina({ tipo: "actividad" });
+    expect(actividad.slice(actividad.indexOf("data-ajustes-rapidos"))).not.toContain('aria-label="Magnitudes"');
+  });
+
+  it("con una sola magnitud puesta, quitarla no se puede: sale inactiva", async () => {
+    const html = await pagina({ m: "co2" });
+    expect(html).toMatch(/<span aria-disabled="true" data-opcion="co2">/);
+  });
+
   it("de entrada: todas las cajas en la misma gráfica, una figura por magnitud, y el panel «Configurar» lo refleja", async () => {
     const html = await pagina();
     expect(html).toContain("<h1>Gráficas</h1>");

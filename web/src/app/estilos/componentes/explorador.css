@@ -69,6 +69,8 @@
 
 .grafica .nombre-serie {
   fill: var(--texto);
+  /* Las filas de la leyenda van a 16 unidades: crece menos que la letra de los ejes. */
+  font-size: clamp(9px, calc(12px * var(--unidades-por-px, 0.9167)), 16px);
 }
 
 .resumen-series {

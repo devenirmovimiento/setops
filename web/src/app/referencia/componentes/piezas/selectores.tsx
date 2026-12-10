@@ -17,7 +17,8 @@ export function CatalogoSelectores({ ruta }: PropsPieza) {
         <>
           Un concepto, una forma. <code>SelectorSegmentado</code> (<code>selector-segmentado.tsx</code>): elegir una
           opción que cambia lo que se ve (periodo, tipo, vista, cómo agrupar, el paso del zoom); cada opción es un
-          enlace, la elegida lleva <code>aria-current</code> y una sin <code>href</code> sale inactiva. Las pestañas de
+          enlace, la elegida lleva <code>aria-current</code> y una sin <code>href</code> sale inactiva. Con{" "}
+          <code>elegidas</code> es de varias (las cajas y magnitudes del explorador): cada opción pone o quita la suya. Las pestañas de
           la cabecera son otra cosa: cambian de subsección. <code>BarraFiltros</code> (<code>barra-filtros.tsx</code>):
           el formulario GET con el que se filtra una lista, siempre con «Filtrar» y, si hay algo filtrado, «Quitar los
           filtros»; con <code>plegarEnEstrecho</code>, en el móvil sale plegada tras «Filtros». <code>MenuAcciones</code> (<code>menu-acciones.tsx</code>): las acciones de una tarjeta o fila tras
@@ -49,6 +50,18 @@ export function CatalogoSelectores({ ruta }: PropsPieza) {
               { id: "antes", texto: "← Antes", href: null },
               { id: "acercar", texto: "Acercar", href: aqui },
               { id: "despues", texto: "Después →", href: null },
+            ]}
+          />
+        </Ejemplo>
+        <Ejemplo nombre={<code>SelectorSegmentado elegidas (de varias)</code>}>
+          <SelectorSegmentado
+            etiqueta="Magnitudes de ejemplo"
+            desplazar={false}
+            elegidas={["humedad", "co2"]}
+            opciones={[
+              { id: "humedad", texto: "Humedad", href: aqui },
+              { id: "temperatura", texto: "Temperatura", href: aqui },
+              { id: "co2", texto: "CO₂", href: aqui },
             ]}
           />
         </Ejemplo>

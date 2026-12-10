@@ -68,6 +68,15 @@ Las tareas viven en Incubar (objetivo «Setops»), encadenadas con dependencias 
 - Queda: selector de caja en la cabecera del móvil; índice en «Placa y composición» cuando su
   tabla de salidas quepa con él (hoy se corta a 1440 px).
 
+### 6. Gráficas (web 0.11.0, 2026-12-10)
+- Hecho: rótulos a 12 px en pantalla a cualquier ancho (antes, 5 px en el móvil); ajustes
+  rápidos en `/graficas` (tipo, periodo, cajas y magnitudes a un toque); panel «Configurar» que
+  enseña solo lo del tipo marcado, con «Ver» pegado abajo; bandas más tenues con varias cajas;
+  descarga PNG/SVG en una línea discreta.
+- Queda: en el móvil las gráficas siguen siendo bajas (el `viewBox` de 720 × 220 se queda en
+  unos 320 × 100 px); haría falta una geometría propia para pantallas estrechas. Y el rango
+  libre aún pide marcar «Entre dos fechas» además de poner las fechas.
+
 ## Reglas para todas las tareas
 
 - Cada cambio de aspecto pasa por las capturas de regresión (fase 1) y actualiza sus líneas
