@@ -20,6 +20,7 @@
 // nuevos caen junto a sus vecinos de fábrica).
 
 import { RUTA_PANEL_DEMO, rutaInicio } from "./demo";
+import { PAGINAS_ESTACION } from "./secciones-estacion";
 
 export type GrupoNav = "dia" | "cultivo" | "estaciones" | "gestion";
 
@@ -356,6 +357,20 @@ export function insigniaTareas(r: { vencidas: number; hoy: number }): EntradaNav
     r.hoy > 0 ? `${r.hoy} para hoy` : "",
   ].filter(Boolean);
   return { texto: String(n), etiqueta: `${n === 1 ? "1 tarea" : `${n} tareas`}: ${partes.join(" y ")}`, urgente: r.vencidas > 0 };
+}
+
+/**
+ * El enlace de una estación en la barra, estando en `ruta`: si se está en una subsección de
+ * otra estación (`/estaciones/4/historico`), lleva a la misma subsección de esta
+ * (`/estaciones/5/historico`): comparar el histórico o la configuración de dos cajas no
+ * obliga a volver a elegir la pestaña. En cualquier otro sitio, `href` tal cual.
+ */
+export function hrefEstacionEn(ruta: string | null, href: string): string {
+  const destino = /^\/estaciones\/(\d+)$/.exec(href);
+  const aqui = ruta ? /^\/estaciones\/(\d+)(\/[a-z-]+)$/.exec(ruta) : null;
+  if (!destino || !aqui || destino[1] === aqui[1]) return href;
+  const sufijo = aqui[2];
+  return PAGINAS_ESTACION.some((p) => p.sufijo === sufijo) ? `${href}${sufijo}` : href;
 }
 
 /**

@@ -10,6 +10,7 @@ import {
   entradaActiva,
   esOrdenDeFabrica,
   escribirOrdenNav,
+  hrefEstacionEn,
   moverEnNav,
   ordenDe,
   ordenarNav,
@@ -201,7 +202,7 @@ export function Navegacion({
                   >
                     {/* `title`: con la barra plegada solo se ve el icono (o el distintivo de la estación o el cultivo). */}
                     <Link
-                      href={e.href}
+                      href={e.distintivo?.tipo === "caja" ? hrefEstacionEn(ruta, e.href) : e.href}
                       aria-current={e.id === actual ? "page" : undefined}
                       data-entrada={e.id}
                       title={e.insignia ? `${e.texto} (${e.insignia.etiqueta})` : e.texto}

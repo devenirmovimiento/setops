@@ -45,6 +45,7 @@ const {
   grupoActivo,
   insigniaActividad,
   insigniaEstacion,
+  hrefEstacionEn,
   leerBarra,
   leerOrdenNav,
   moverEnNav,
@@ -256,6 +257,17 @@ describe("barra lateral", () => {
       "sistema",
       "estacion",
     ]);
+  });
+
+  it("estando en una subsección de una estación, el enlace de otra lleva a esa misma subsección", () => {
+    expect(hrefEstacionEn("/estaciones/4/historico", "/estaciones/5")).toBe("/estaciones/5/historico");
+    expect(hrefEstacionEn("/estaciones/4/composicion", "/estaciones/5")).toBe("/estaciones/5/composicion");
+    // En «Ahora», en la propia estación, en una ruta que no es una subsección y fuera de estaciones: tal cual.
+    expect(hrefEstacionEn("/estaciones/4", "/estaciones/5")).toBe("/estaciones/5");
+    expect(hrefEstacionEn("/estaciones/5/historico", "/estaciones/5")).toBe("/estaciones/5");
+    expect(hrefEstacionEn("/estaciones/4/eventos", "/estaciones/5")).toBe("/estaciones/5");
+    expect(hrefEstacionEn("/cultivos/3", "/estaciones/5")).toBe("/estaciones/5");
+    expect(hrefEstacionEn(null, "/estaciones/5")).toBe("/estaciones/5");
   });
 
   it("la entrada de una estación lleva cuántas alertas pendientes tiene, urgente si alguna es grave", () => {

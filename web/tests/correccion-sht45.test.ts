@@ -401,7 +401,8 @@ describe("cliente, acción y ficha contra el simulador", () => {
     sim.estacion.aplicarAjustes({ ...sim.estacion.ajustes, correccion_humedad_pct: -2.5, correccion_temperatura_c: 0.4 });
     const estado = sim.estacion.estado().sensores.sht45;
     const html = await ficha();
-    expect(html).toContain('<a href="#correccion">');
+    // El índice lateral de la página lleva a la corrección.
+    expect(html).toContain('<a href="#correccion" data-indice="correccion">');
     expect(html).toContain('data-correccion="true"');
     const n = (v: number) => v.toLocaleString("es-ES", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
     expect(celda(html, "humedad_pct", "medido")).toBe(`${n(estado.medido!.humedad_pct!)} %`);
