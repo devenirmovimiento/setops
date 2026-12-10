@@ -1224,7 +1224,7 @@ a día, y lleva lo demás —más complejidad o más profundidad— a sus subsec
 
 | Sección | Primera subsección (día a día) | Las siguientes |
 |---|---|---|
-| Una estación (`/estaciones/<id>`) | **Ahora**: `#ahora` (medidas frente a su consigna con la minigráfica de la última hora, la caja dibujada con, a su lado, pausa, depósito, luz y cultivo en curso, y los actuadores), `#pausa`, `#servicio`, `#anotar` (con cultivo en curso) y `#cultivo` | **Histórico** (`/historico`: periodo de 24 h a 1 año, VPD, actividad de las salidas, CSV), **Diagnóstico** (`/diagnostico`: dirección · MAC · firmware · origen, punto de rocío, VPD, tiempo en marcha, WiFi y último reinicio), **Mantenimiento** (`#mantenimiento`, `#tareas`, `#prueba`, `#firmware`), **Configuración** (`#consignas`, `#funciones` —luz, recirculación y bomba, con sus capacidades—, `#plazas`, `#instalacion` —plegada—, `#nombre`, `#token`, `#quitar`), **Placa y composición** (`/composicion`; arriba `#salidas` y `#sensores`, cada una con su pieza, su pin, su conmutador y su estado; debajo, plegados, `#piezas` —el formulario para cambiar la composición—, `#cambios`, `#correccion`, `#consumo`, `#esquema`, `#placa` —chip, red, diagnóstico y pines— y `#salud`) y **Registro** (`#eventos` —los 20 últimos—, `#arranques`, `#alertas`, `#informe`) |
+| Una estación (`/estaciones/<id>`) | **Ahora**: `#ahora` (medidas frente a su consigna con la minigráfica de la última hora, la caja dibujada con, a su lado, pausa, depósito, luz y cultivo en curso, y los actuadores), `#pausa`, `#servicio`, `#anotar` (con cultivo en curso) y `#cultivo` | **Histórico** (`/historico`: periodo de 24 h a 1 año, VPD, actividad de las salidas, CSV), **Diagnóstico** (`/diagnostico`: dirección · MAC · firmware · origen, punto de rocío, VPD, tiempo en marcha, WiFi y último reinicio; y `#placa` —chip, red, diagnóstico y pines—), **Mantenimiento** (`#mantenimiento`, `#tareas`, `#firmware`), **Configuración** (`#consignas`, `#funciones` —luz, recirculación y bomba, con sus capacidades—, `#plazas`, `#instalacion` —plegada—, `#nombre`, `#token`, `#quitar`), **Placa y composición** (`/composicion`, todo desplegado: `#salidas` y `#sensores`, cada una con su pieza, su pin, su conmutador y su estado; `#piezas` —el formulario para cambiar la composición— con `#esquema` justo debajo, `#cambios`, `#correccion` y `#consumo`) y **Registro** (`#eventos` —los 20 últimos—, `#arranques`, `#alertas`, `#informe` y `#salud`). Cada salida, en la lista de «Ahora» y en la tabla `#salidas`, despliega al tocar su nombre su menú: modo manual y prueba («Menú de cada salida», abajo) |
 | Un cultivo (`/cultivos/<id>`) | **Resumen**: `#resumen`, `#estado` («Cómo va»), `#tareas` y `#caja` | **Diario** (`#galeria` y todas las anotaciones en `#diario`), **Fases** (`#programadas`: todos los cambios y el formulario para programar otro), **Rendimiento y clima** (`#vida`, `#micelio`, `#rendimiento` con su tabla y sus barras, `#clima`) y **Ajustes** (`#traslado`, `#cerrar`, `#editar`, `#borrar`) |
 | Cultivos (`/cultivos`) | **En curso**: los cultivos en curso con su fase y su día | **Todos** (`/cultivos/todos`: en curso y cerrados, tablas que se ordenan, filtran y paginan, casillas para comparar —con 2 a 4 marcados la comparación sale arriba, en `#comparacion`— y el CSV), **Diario**, **Flujo de fases** (`/flujo`: el tablero por fase y, en «Por receta», el flujo de cada receta), **Especies y recetas** (`/recetas`, cada especie plegada con su ficha y sus recetas, y el alta de una receta en el panel derecho; `/especies` redirige aquí) y **Etiquetas** |
 | Sistema (`/sistema`) | **Ajustes**: cada grupo con su estado y sus controles, que se guarda por separado, con índice lateral en escritorio y acordeón en el móvil (`ConIndice`); lo que solo se cambia al desplegar, en la tabla plegada «Solo desde el despliegue» (`src/lib/variables-despliegue.ts`) | Vistas, Integraciones, **Versión** (`/sistema/version`; antes, `/sistema#version`) y Papelera |
@@ -1587,11 +1587,11 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   |---|---|---|
   | Ahora | `/estaciones/<id>` | Ahora, Acciones y Cultivo |
   | Histórico | `/estaciones/<id>/historico` | Histórico (`?rango=` solo cuenta aquí) |
-  | Diagnóstico | `/estaciones/<id>/diagnostico` | Diagnóstico |
+  | Diagnóstico | `/estaciones/<id>/diagnostico` | Diagnóstico, con «Chip, red y diagnóstico» |
   | Mantenimiento | `/estaciones/<id>/mantenimiento` | Mantenimiento |
   | Configuración | `/estaciones/<id>/configuracion` | Configuración y Zona de peligro |
-  | Placa y composición | `/estaciones/<id>/composicion` | Placa y composición: salidas y sensores arriba; composición, cambios, corrección, consumo, esquema, chip y salud plegados («Placa y composición de una estación», abajo) |
-  | Registro | `/estaciones/<id>/registro` | Registro |
+  | Placa y composición | `/estaciones/<id>/composicion` | Placa y composición, todo desplegado: salidas, sensores, composición, esquema, cambios, corrección y consumo («Placa y composición de una estación», abajo) |
+  | Registro | `/estaciones/<id>/registro` | Registro, con «Salud en el último mes» |
 
   Todas llevan la misma cabecera (`CabeceraSeccion`: nombre, conexión, el indicador de
   refresco y las pestañas, pegada arriba; ← y → pasan de una a otra). En Ahora e Histórico,
@@ -1625,7 +1625,7 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   | Cultivo (`#cultivo`) | Nombre, día, fase actual y siguiente (`lineaDeTiempo`) y cosecha |
   | Histórico (`#historico`) | Selector de periodo, gráficas de humedad, CO₂, temperatura y VPD, el bloque «Actividad» del periodo (`#actividad`: lo que trabajó cada salida, con el agua y la energía estimadas, el depósito y el reparto por cultivo; ver «Actividad de las salidas» en el explorador), leyenda y CSV |
   | Diagnóstico (`#diagnostico`) | La línea dirección · MAC · firmware · origen, las medidas con VPD y punto de rocío, tiempo en marcha, WiFi y último reinicio |
-  | Mantenimiento | Mantenimiento de la caja (`#mantenimiento`), sus tareas (`#tareas`), prueba de salidas (`#prueba`) y firmware (`#firmware`) |
+  | Mantenimiento | Mantenimiento de la caja (`#mantenimiento`), sus tareas (`#tareas`) y firmware (`#firmware`); la prueba de cada salida está en su menú |
   | Configuración | De lo que más se toca a lo que se pone una vez, en una sola columna de lectura: consignas y perfiles (`#consignas`), luz, aire y bomba (`#funciones`, con las capacidades `luz`, `recirculacion` o `rellenado`), plazas (`#plazas`), instalación y calibración (`#instalacion`, **plegada**: se ajusta al montar la caja; arriba lleva el enlace a «Placa y composición», donde se declara qué conmuta cada salida), nombre (`#nombre`) y token (`#token`, si lo pide o hay uno guardado) |
   | Registro | 20 eventos con el enlace a todos (`#eventos`), los últimos arranques de la placa con su motivo y cuánto estuvo encendida (`#arranques`, con la capacidad `registro`; sale del último registro que leyó el recolector, sin preguntar a la placa; tabla de datos que se ordena y se filtra por motivo, prefijo `arranques`), la explicación de las alertas con las resueltas (`#alertas`: las últimas 200 en una tabla de datos de 10 por página, con búsqueda, filtro por gravedad y orden, prefijo `alertas`) y el enlace al informe semanal (`#informe`) |
   | Zona de peligro | «Quitar de la lista…» (`#quitar`) |
@@ -2033,21 +2033,33 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   alguien lo cambia por otro lado (el portal de la placa), lo anota el recolector al
   verlo. Con la estación desconectada no se puede cambiar desde la web. Qué alertas
   siguen, en «Alertas».
-- **Probar las salidas** (en el panel, bajo «Ajustes de la instalación»; solo si el
-  firmware anuncia la capacidad `prueba`): para comprobar el cableado recién hecho. Una
-  tabla con cada salida instalada: su GPIO, a qué nivel se activa, el nivel que el
-  firmware pone ahora en el pin y si el relé o el MOSFET debería estar activado (su LED,
-  encendido), para compararlo con el módulo real. Dos botones por salida, **«Encender
-  5 s»** y **«Parpadear 3 veces»** (`POST /api/prueba`), que se desactivan si la caja
-  está en pausa o la salida en pausa de seguridad. Enciende la
-  salida de verdad y sin mirar los sensores, y la sección lo advierte; debajo explica
-  qué significa cada resultado (el LED no cambia, cambia pero la carga no, va al revés).
-  La estación exige su **contraseña de actualización** en cada prueba, tenga o no token. Si
-  la web la tiene guardada (la misma que usa para actualizar el firmware), la pone ella y
-  no se pide; si no, se escribe una vez y, salvo que se desmarque «Recordarla», la web la
-  guarda cuando la estación la acepta. Nunca se anota. Cada prueba aceptada deja un evento; los rechazos de la estación (falta
-  1 min para repetir, contraseña incorrecta, estación sin contraseña) salen con su motivo.
-  Pasos al cablear: «Comprobar cada salida recién cableada» en
+- **Menú de cada salida** (`MenuSalida`, `src/app/componentes/menu-salida.tsx`; qué ofrece,
+  `opcionesSalida` en `src/lib/menu-salida.ts`). El nombre de cada salida, en la lista bajo el
+  dibujo de la caja en «Ahora» y en la tabla «Salidas» de «Placa y composición», es un botón
+  que despliega un `popover` (se cierra al pulsar fuera o con Escape; va en la capa de arriba,
+  así que no lo recorta la tabla) con dos partes. Desde diciembre de 2026 sustituye a las
+  secciones «Control manual» y «Probar las salidas»:
+  - **A mano**: Auto / Encendido / Apagado (`PUT /api/manual`, capacidad `manual`, firmware
+    0.22.0), solo para las cuatro de siempre. Encendido a mano no tiene tiempo máximo
+    (decisión del usuario, 2026-12-09) y vive en la RAM de la placa: un reinicio lo vuelve todo
+    a automático; el menú lo avisa. Una salida sin instalar no ofrece «Encendido». Lo que está
+    a mano se ve además en la insignia «Manual» (`InsigniaManual`) de la cabecera, la portada y
+    el inicio, en la nota de la lista de salidas y en la fila «Control manual» junto al dibujo.
+    Cada cambio deja un evento `manual`; el recolector anota los que no pasan por la web.
+  - **Probar**: «Encender 5 s» y «Parpadear 3 veces» (`POST /api/prueba`, capacidad `prueba`),
+    para comprobar el cableado: enciende de verdad y sin mirar los sensores, y el menú lo
+    advierte. Los botones se desactivan con el motivo («No ahora: …») con la caja en pausa, la
+    salida en pausa de seguridad o a mano, la bomba bloqueada o, con un firmware anterior al
+    0.17.0, la caja fuera de servicio. Qué significa cada resultado (el LED no cambia, cambia
+    pero la carga no, va al revés) lo explica la ayuda de «Salidas».
+
+  Las dos partes van en un solo formulario (acción `accionMenuSalida`, que reparte entre
+  `cambiarModoManual` y `probarSalida`) y usan la **contraseña de actualización**: si la web la
+  tiene guardada la pone ella; si no, se escribe una vez y, salvo que se desmarque
+  «Recordarla», se guarda cuando la estación la acepta. Nunca se anota. Un enlace a
+  `…/composicion#salida-<id>` (desde «Cambios» o tras guardar la composición) abre el menú de
+  esa salida. Con la estación desconectada o un firmware sin la capacidad, el menú dice por
+  qué no. Pasos al cablear: «Comprobar cada salida recién cableada» en
   [docs/hardware.md](../docs/hardware.md).
 - **Perfiles de cultivo**: el desplegable rellena humedad, CO₂, temperatura y renovación
   con un perfil (no los aplica hasta pulsar «Aplicar a la estación»). Hay diez
@@ -2406,25 +2418,10 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   fotos, sus cambios de fase programados y sus estancias (`eliminarCultivo`); las lecturas
   son de la caja y no se tocan. Si mandaba en su caja, hereda el más antiguo de los que
   quedan. Deja un evento en la estación. Para uno que simplemente ha terminado está «Cerrar».
-- **Probar las salidas fuera de servicio.** Con un firmware que anuncia
-  `prueba_fuera_de_servicio` (0.17.0), «Probar las salidas» funciona también con la caja
-  fuera de servicio, que es cuando se comprueba el cableado: la prueba enciende solo esa
-  salida y la caja sigue fuera de servicio. Con un firmware anterior los botones siguen
-  desactivados y la sección dice que hay que ponerla en servicio o actualizar.
-- **Control manual** (`#manual`, en «Ahora», grupo «Acciones»; `src/app/componentes/seccion-manual.tsx`
-  y `formulario-manual.tsx`). Con un firmware que anuncia `manual` (0.22.0), una fila por cada
-  una de las cuatro salidas de siempre (atomizadores A y B, ventilador y calentador) con un
-  selector Auto / Encendido / Apagado (`PUT /api/manual`, acción `cambiarModoManual`) y lo que
-  hace de verdad (`actuadores.<id>`, con el motivo `manual`). Pide la contraseña de
-  actualización, como la prueba de salidas: la guardada o la escrita, que se recuerda si la
-  estación la acepta. Encendido a mano no tiene tiempo máximo (decisión del usuario,
-  2026-12-09) y vive en la RAM de la placa: un reinicio lo vuelve todo a automático. La sección
-  lo avisa; lo que está a mano se ve además en la insignia «Manual» (`InsigniaManual`) de la
-  cabecera, de la tarjeta de la portada y de la tesela de inicio, en la nota de la lista de
-  salidas y en la fila «Control manual» junto al dibujo de la caja. Una salida sin instalar no
-  ofrece «Encendido». Cada cambio deja un evento `manual` (aviso si enciende); el recolector
-  anota los que no pasan por la web, sobre todo la vuelta a automático tras un reinicio. Con
-  un firmware anterior, una línea que dice que hace falta el 0.22.0.
+- **Probar fuera de servicio.** Con un firmware que anuncia `prueba_fuera_de_servicio`
+  (0.17.0), la prueba del menú de cada salida funciona también con la caja fuera de servicio,
+  que es cuando se comprueba el cableado: enciende solo esa salida y la caja sigue fuera de
+  servicio. Con un firmware anterior los botones siguen desactivados y lo dicen.
 - **Memoria NVS de la placa.** Con la capacidad `nvs` (0.22.0), un `500 error_interno` por no
   poder guardar trae `{"campo": "nvs", "motivo": "ESP_…"}` y el cliente lo añade al mensaje de
   cualquier escritura (`mensajeConNvs`, `src/lib/api-estacion/nvs.ts`): «(memoria de la placa:
@@ -3451,14 +3448,14 @@ La subsección **«Placa y composición»** (`/estaciones/<id>/composicion`) jun
 eran la subsección «Composición» y la ficha de la placa de `/placas/<id>`, que ahora redirige
 aquí (el navegador conserva el ancla: `#correccion`, `#consumo`, `#esquema` y `#salud` son las
 mismas secciones; `/placas/<id>/esquema.svg` sigue respondiendo). Ya no hay pestaña «Placa».
-Para que no sea una página interminable, **arriba va lo del día a día** y lo demás, debajo y
-**plegado** (`SECCIONES_PLEGADAS` en `secciones-estacion.ts`; `SeccionPlegable`, un
-`<details>` con el título de la sección, en el catálogo de componentes; un enlace a su ancla
-la abre, `abrir-plegada.tsx`). Todo en **una sola columna**: las tablas y el esquema necesitan
-el ancho, y lo plegado se lee como una lista de títulos. Encima, los avisos de la placa, por qué
-falta su ficha si falta, los enlaces a otras páginas («Armado» y el equipo en el inventario) y,
-aparte y en pequeño, «Más abajo:» con los atajos a lo plegado (cambiar la composición, la
-corrección, el consumo, el esquema y la salud). La placa se pregunta una sola vez por página
+Desde diciembre de 2026 va **todo desplegado**, en este orden: salidas, sensores, cambiar la
+composición, el esquema de conexión (justo debajo del formulario), cambios, corrección del
+SHT45 y consumo; «Chip, red y diagnóstico» (`#placa`) pasó a «Diagnóstico» y «Salud en el
+último mes» (`#salud`) a «Registro». Todo en **una sola columna**: las tablas y el esquema
+necesitan el ancho. Encima, los avisos de la placa, por qué falta su ficha si falta, los
+enlaces a otras páginas («Armado» y el equipo en el inventario) y, aparte y en pequeño, «Más
+abajo:» con los atajos (cambiar la composición, el esquema, los cambios, la corrección y el
+consumo). La placa se pregunta una sola vez por página
 (las mismas cachés de un minuto que «Instalación»).
 
 - **Salidas** (`#salidas`) y **Sensores** (`#sensores`), abiertas: las tablas de la placa
@@ -3471,7 +3468,7 @@ corrección, el consumo, el esquema y la salud). La placa se pregunta una sola v
   alguna está apuntada. En el móvil las dos tablas van en fichas (`tabla-fichas`, como las
   tablas de datos): una por salida o sensor, con el título de cada columna delante, para que
   el estado y el motivo se vean sin desplazar la tabla.
-- **Cambiar la composición** (`#piezas`, plegada; `seccion-composicion.tsx` y
+- **Cambiar la composición** (`#piezas`; `seccion-composicion.tsx` y
   `formulario-composicion.tsx`). Los datos salen de `GET /api/composicion` y de la ficha de la
   placa; sin la capacidad `composicion`, lo dice y lo de arriba es lo que cuenta la ficha.
   El **formulario** (antes «Qué conmuta cada salida» en «Instalación»): una ficha por salida,
@@ -3486,14 +3483,15 @@ corrección, el consumo, el esquema y la salud). La placa se pregunta una sola v
   PWM) y se manda solo lo que cambia. Lo que cambia en la placa pide la casilla de
   confirmación y la contraseña de actualización y reinicia la estación; cambiar solo las
   piezas no.
-- **Cambios** (`#cambios`, plegada salvo que haya alguna salida cambiada sin probar): cada
+- **Cambios** (`#cambios`): cada
   elemento cambiado queda en `composicion_cambios` con lo de antes y lo de después, el origen
   (`web`, o `estacion` si la placa dice otra cosa que lo último visto, `composicion_vista`) y
   un evento `composicion` en la estación. Tras un cambio sale el enlace a probar cada salida
   cambiada; la prueba aceptada la marca `probado_en`.
-- Plegadas, después: **Corrección del SHT45** (`#correccion`), **Consumo de las salidas**
-  (`#consumo`), **Esquema de conexión** (`#esquema`), **Chip, red y diagnóstico** (`#placa`) y
-  **Salud en el último mes** (`#salud`), descritas en «Placas».
+- **Esquema de conexión** (`#esquema`, justo debajo de «Cambiar la composición»), **Corrección
+  del SHT45** (`#correccion`) y **Consumo de las salidas** (`#consumo`), descritas en «Placas».
+  **Chip, red y diagnóstico** (`#placa`) está en «Diagnóstico» y **Salud en el último mes**
+  (`#salud`) en «Registro».
 - Guardar la composición, o pintar esta subsección, pone al día el **equipo de la caja** en el
   inventario (`recalcularEquipo`, ver «Inventario de insumos»).
 
@@ -3510,14 +3508,14 @@ estación»); no tiene pestaña ni entrada propia en la barra.
   `/estaciones`.
 - **`/placas/<id>`**: redirige (307) a `/estaciones/<id>/composicion`, conservando el ancla;
   da 404 si la estación no existe. `/placas/<id>/esquema.svg` sigue aquí (abajo).
-- Sus bloques en «Placa y composición» (con todo el detalle): **Chip, red y diagnóstico**
-  (`#placa`): lo de `GET /api/placa` (chip, red) y el diagnóstico de `/api/estado` (último reinicio, memoria libre y retraso del
+- Sus bloques (con todo el detalle): **Chip, red y diagnóstico** (`#placa`, en la
+  subsección «Diagnóstico»): lo de `GET /api/placa` (chip, red) y el diagnóstico de `/api/estado` (último reinicio, memoria libre y retraso del
   lazo) y los pines ocupados. **Sensores**: una fila por sensor
   (SHT45, SCD40, nivel del depósito y sonda del sustrato) con si está configurado, si se ha
   detectado, su dirección I²C o su pin, su última lectura con la hora, su
   número de serie y sus fallos desde el arranque; debajo, las direcciones I²C que contestan
   y no son de ningún sensor, y la **corrección de calibración del SHT45**
-  (`#correccion`, su propia sección plegada, con la capacidad `correccion_sht45`): un formulario
+  (`#correccion`, su propia sección, con la capacidad `correccion_sht45`): un formulario
   (`src/app/placas/correccion.tsx`, acción en `acciones.ts`, datos en
   `src/lib/correccion-sht45.ts`) para poner lo que se suma a su humedad (de −10 a 10 %) y a
   su temperatura (de −3 a 3 °C), que enseña lo medido, la corrección en uso, lo corregido
@@ -3526,8 +3524,8 @@ estación»); no tiene pestaña ni entrada propia en la barra.
   histórico lo guarda así; el cambio queda como evento `ajustes` de la estación, que es lo
   que explica un escalón en la gráfica. **Salidas**: una fila por actuador con su pin, qué la
   conmuta (columna «Conmutador», solo con la capacidad `composicion`; «sin declarar» en ámbar),
-  si está instalada, qué hace ahora y por qué, su polaridad y su PWM, y el enlace a
-  «Probar las salidas». **Consumo de las salidas** (`#consumo`): la potencia de cada salida
+  si está instalada, qué hace ahora y por qué, su polaridad y su PWM; su nombre despliega
+  su menú (modo manual y prueba). **Consumo de las salidas** (`#consumo`): la potencia de cada salida
   en vatios (el ventilador, a plena potencia) y el caudal de los atomizadores en ml/h (también
   de las salidas añadidas; caudal solo las de función `humedad`), que la
   web guarda (tabla `consumo_salidas`, migraciones 27 y 39; la placa no los sabe) para estimar la
@@ -3566,7 +3564,7 @@ flotador y la sonda del sustrato si los lleva. Lo que la caja no tiene no se dib
   sensor configurado que no responde, el bus I²C averiado, una dirección I²C que no es de
   ningún sensor, y una salida instalada en un pin que usa otra cosa o que solo es de
   entrada (GPIO 34–39). Cada una enlaza a su apartado de `docs/problemas.md` o
-  `docs/hardware.md`, o a «Probar las salidas». Con la estación desconectada no sale
+  `docs/hardware.md`, o a la tabla «Salidas», donde se prueba cada una desde su menú. Con la estación desconectada no sale
   ninguna: serían de datos viejos.
 - **Descargar o imprimir**: `GET /placas/<id>/esquema.svg` da el SVG de esa caja (con
   `?descargar=1`, como archivo `esquema-<nombre>.svg`). Lleva el cableado, sin el estado, y

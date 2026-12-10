@@ -17,8 +17,17 @@ import {
   type ContextoExplicacion,
   type TonoExplicacion,
 } from "@/lib/explicacion";
+import type { OpcionesSalida } from "@/lib/menu-salida";
+import { MenuSalida } from "./menu-salida";
 import { Plegable } from "./plegable";
 import { clases } from "./tono";
+
+/** Lo que necesita el menú de una salida (`MenuSalida`): la estación y lo que ofrece. */
+export interface MenuDeSalida {
+  estacionId: number;
+  tieneClave: boolean;
+  opciones: OpcionesSalida;
+}
 
 /** Los trazos del icono de cada clase de salida, en una caja de 20 × 20 (también en `EsquemaCaja`). */
 export const TRAZOS_SALIDA: Record<Clase, ReactNode> = {
@@ -115,6 +124,7 @@ export function EstadoActuador({
   nombre = nombreSalida(id),
   detalleAbierto,
   rotulo = "nombre",
+  menu,
 }: {
   id: string;
   actuador: DatosActuador;
@@ -127,6 +137,8 @@ export function EstadoActuador({
    * el lector; `estado` en una tabla cuya fila ya nombra la salida.
    */
   rotulo?: "nombre" | "estado";
+  /** Solo en `fila`: el nombre despliega el menú de la salida (modo manual y prueba). */
+  menu?: MenuDeSalida | null;
 }) {
   if (!a.instalado) return null;
   const { frase, tono } = explicarActuador(id, a, contexto);
@@ -168,9 +180,21 @@ export function EstadoActuador({
   return (
     <li className={clases("estado-actuador", `tono-${tono}`)} data-fila-salida {...datos}>
       <IconoSalida id={id} funcion={a.funcion} />
-      <span data-nombre-salida>
-        {nombre}
-      </span>
+      {menu ? (
+        <MenuSalida
+          estacionId={menu.estacionId}
+          tieneClave={menu.tieneClave}
+          opciones={menu.opciones}
+          nombre={nombre}
+          ahora={`${textoEstado(a)} · ${motivoBreve(id, a)}`}
+        >
+          <span data-nombre-salida>{nombre}</span>
+        </MenuSalida>
+      ) : (
+        <span data-nombre-salida>
+          {nombre}
+        </span>
+      )}
       <span className="estado" data-estado-texto>
         {forma_}
         {` ${textoEstado(a)}`}

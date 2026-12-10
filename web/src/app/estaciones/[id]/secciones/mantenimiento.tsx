@@ -1,5 +1,5 @@
-// Secciones de «Mantenimiento» del panel de una estación: recordatorios, tareas de la caja,
-// prueba de salidas y firmware.
+// Secciones de «Mantenimiento» del panel de una estación: recordatorios, tareas de la caja
+// y firmware. (La prueba de cada salida está en su menú: `MenuSalida`.)
 
 import { CAPACIDADES } from "@/lib/api-estacion/tipos";
 import { ahoraSegundos } from "@/lib/cultivos";
@@ -14,7 +14,6 @@ import { FormularioActualizar, FormularioPreferenciasOta } from "../../../compon
 import { FormularioFirmware } from "../../../componentes/formulario-firmware";
 import { Plegable } from "../../../componentes/plegable";
 import { SeccionMantenimiento } from "../../../componentes/seccion-mantenimiento";
-import { SeccionPrueba } from "../../../componentes/seccion-prueba";
 import { BloqueTareas } from "../../../componentes/tareas";
 import type { ContextoPanel, Pintores } from "./contexto";
 
@@ -109,7 +108,7 @@ export function SeccionFirmware({ ctx }: { ctx: ContextoPanel }) {
   );
 }
 
-export const PINTORES_MANTENIMIENTO: Pintores<"mantenimiento" | "tareas" | "prueba" | "firmware"> = {
+export const PINTORES_MANTENIMIENTO: Pintores<"mantenimiento" | "tareas" | "firmware"> = {
   mantenimiento: (ctx) => (
     <SeccionMantenimiento
       estacionId={ctx.estacion.id}
@@ -119,6 +118,5 @@ export const PINTORES_MANTENIMIENTO: Pintores<"mantenimiento" | "tareas" | "prue
     />
   ),
   tareas: (ctx) => <SeccionTareas ctx={ctx} />,
-  prueba: (ctx) => <SeccionPrueba estacion={ctx.estacion} estado={ctx.vivo.estado ?? null} conexion={ctx.conexion} />,
   firmware: (ctx) => <SeccionFirmware ctx={ctx} />,
 };

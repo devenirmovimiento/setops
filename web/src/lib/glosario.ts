@@ -139,7 +139,7 @@ export const TERMINOS = [
       "Encender o apagar a mano los atomizadores, el ventilador o el calentador. Encendido a mano no se apaga solo por tiempo: hay que volverlo a «Auto».",
     explicacion:
       "Solo lo paran el SHT45 caído (atomizadores y calentador), el depósito sin agua (atomizadores) y la pausa de mantenimiento. Vive en la memoria de la placa: un reinicio, un corte de luz o una actualización lo devuelven todo a automático. Pide la contraseña de actualización.",
-    usos: [{ texto: "Panel de una estación, «Control manual»", href: "/estaciones" }],
+    usos: [{ texto: "Panel de una estación: toca una salida en «Ahora» o en «Placa y composición»", href: "/estaciones" }],
   },
   {
     clave: "autocalibracion-co2",
@@ -295,7 +295,7 @@ export const COMO_SE_HACE: readonly ComoSeHace[] = [
     id: "probar-las-salidas",
     titulo: "Probar las salidas",
     pasos: [
-      "Abre la estación, pestaña «Mantenimiento»: sección «Probar las salidas».",
+      "Abre la estación y toca el nombre de la salida, en «Ahora» o en la tabla «Salidas» de «Placa y composición»: se despliega su menú, con «Encender 5 s» y «Parpadear 3 veces».",
       "Elige un actuador y escribe la contraseña de actualización: se enciende unos segundos (5 como mucho los que calientan o mojan), uno cada vez.",
       "Sirve también con la caja fuera de servicio, para comprobar el cableado; no en pausa.",
     ],

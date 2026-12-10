@@ -422,17 +422,31 @@ describe("páginas contra el simulador", () => {
     );
   }
 
-  // La ficha de la placa es ahora la subsección «Placa y composición» de su estación.
-  async function ficha(parametros: Record<string, string> = {}, id = String(estacion.id)): Promise<string> {
+  // La ficha de la placa es ahora la subsección «Placa y composición» de su estación, con el
+  // chip y la red («Chip, red y diagnóstico») en «Diagnóstico» y la salud en «Registro»: con
+  // `paginas`, las tres seguidas.
+  async function ficha(
+    parametros: Record<string, string> = {},
+    id = String(estacion.id),
+    paginas: readonly ("composicion" | "diagnostico" | "registro")[] = ["composicion", "diagnostico", "registro"],
+  ): Promise<string> {
     const { PanelEstacion } = await import("@/app/estaciones/[id]/panel");
-    const nodo = (await PanelEstacion({ params: Promise.resolve({ id }), searchParams: Promise.resolve(parametros), pagina: "composicion" })) as ReactNode;
-    return renderToStaticMarkup(createElement("div", null, nodo));
+    let html = "";
+    for (const pagina of paginas) {
+      const nodo = (await PanelEstacion({ params: Promise.resolve({ id }), searchParams: Promise.resolve(parametros), pagina })) as ReactNode;
+      html += renderToStaticMarkup(createElement("div", null, nodo));
+    }
+    return html;
   }
 
   const dato = (html: string, nombre: string) => new RegExp(`data-dato="${nombre}"><dt>[^<]*</dt><dd>(.*?)</dd>`).exec(html)?.[1] ?? null;
   const fila = (html: string, atributo: "sensor" | "salida", id: string) =>
     new RegExp(`<tr data-${atributo}="${id}"[^>]*>(.*?)</tr>`).exec(html)?.[0] ?? "";
-  const celdas = (tr: string) => [...tr.matchAll(/<t[dh][^>]*>(.*?)<\/t[dh]>/g)].map((m) => m[1].replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim());
+  // Sin el menú de la salida (`MenuSalida`): su `popover` va dentro de la celda del nombre.
+  const celdas = (tr: string) =>
+    [...tr.replace(/<div [^>]*popover="auto"[\s\S]*?<\/form><\/div>/g, "").matchAll(/<t[dh][^>]*>(.*?)<\/t[dh]>/g)].map((m) =>
+      m[1].replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim(),
+    );
 
   it("una tarjeta por estación con la placa, la señal con palabras, los sensores y las salidas", async () => {
     await arrancar();
@@ -482,31 +496,23 @@ describe("páginas contra el simulador", () => {
     expect(peticiones.filter((p) => p === "GET /api/placa")).toHaveLength(1);
   });
 
-  it("«Placa y composición»: las salidas y los sensores arriba, lo demás plegado debajo", async () => {
+  it("«Placa y composición»: todo desplegado, con el esquema bajo la composición; el chip en Diagnóstico y la salud en Registro", async () => {
     await arrancar();
     const html = await ficha();
-    expect([...html.matchAll(/<section id="([^"]+)"/g)].map((m) => m[1])).toEqual([
+    const composicion = await ficha({}, String(estacion.id), ["composicion"]);
+    expect([...composicion.matchAll(/<section id="([^"]+)"/g)].map((m) => m[1])).toEqual([
       "salidas",
       "sensores",
       "piezas",
+      "esquema",
       "cambios",
       "correccion",
       "consumo",
-      "esquema",
-      "placa",
-      "salud",
     ]);
-    // Arriba, abiertas, las salidas y los sensores; lo demás, en un <details> plegado.
-    expect([...html.matchAll(/<details [^>]*data-plegable="([^"]+)"/g)].map((m) => m[1])).toEqual([
-      "piezas",
-      "cambios",
-      "correccion",
-      "consumo",
-      "esquema",
-      "placa",
-      "salud",
-    ]);
-    expect(html).not.toMatch(/<details[^>]*data-plegable="salidas"/);
+    // Nada plegado.
+    expect(composicion).not.toMatch(/<details [^>]*data-plegable=/);
+    expect(await ficha({}, String(estacion.id), ["diagnostico"])).toContain('<section id="placa"');
+    expect(await ficha({}, String(estacion.id), ["registro"])).toContain('<section id="salud"');
     // Es una subsección de su estación: sin migas, el título es el nombre de la estación y su
     // pestaña es la marcada.
     expect(html).not.toContain('aria-label="Migas de pan"');
@@ -516,8 +522,7 @@ describe("páginas contra el simulador", () => {
     expect(html).not.toContain('data-pestana="placa"');
     expect(html).toContain(`href="/estaciones/${estacion.id}/configuracion"`);
     expect(html).toContain(`href="/estaciones/${estacion.id}/composicion/armado"`);
-    // El bloque «Salud» (tests/salud.test.ts) va plegado, con su enlace arriba.
-    expect(html).toContain('<a href="#salud">');
+    // El bloque «Salud» (tests/salud.test.ts), en «Registro».
     expect(html).toContain('<section id="salud"');
     expect(html).toContain("data-salud-periodo");
     expect(html).not.toContain("data-sin-ficha");
@@ -537,7 +542,7 @@ describe("páginas contra el simulador", () => {
     expect(sht45[6]).toMatch(/°C · .* %/);
     expect(fila(html, "sensor", "sht45")).toContain("<time dateTime=");
     expect(celdas(fila(html, "sensor", "deposito")).slice(1, 5)).toEqual(["no instalado", "no", "—", "GPIO 32 (contacto)"]);
-    // Salidas: una fila por actuador, con su pieza, su pin, su estado y el enlace a la prueba.
+    // Salidas: una fila por actuador, con su pieza, su pin, su estado y su menú (modo manual y prueba).
     expect([...html.matchAll(/<tr data-salida="([^"]+)"/g)].map((m) => m[1])).toEqual(["atomizador_a", "atomizador_b", "ventilador", "calentador"]);
     const ventilador = celdas(fila(html, "salida", "ventilador"));
     // Sin pieza apuntada; con la columna «Conmutador» (capacidad `composicion`): sin declarar, de fábrica.
@@ -546,7 +551,8 @@ describe("páginas contra el simulador", () => {
     expect(ventilador[7]).toMatch(/^[●○‖◆] (encendido|apagado)\S*.{5,}/);
     expect(ventilador).toHaveLength(8);
     expect(fila(html, "salida", "ventilador")).toContain(`data-motivo="${sim.estacion.estado().actuadores.ventilador.motivo}"`);
-    expect(html).toContain(`href="/estaciones/${estacion.id}/mantenimiento#prueba"`);
+    expect(fila(html, "salida", "ventilador")).toContain('data-menu-salida="ventilador"');
+    expect(fila(html, "salida", "ventilador")).toContain('value="ventilador:encender"');
     // Va siempre con todo el detalle y sin el pie de lo que había en profundidad.
     expect(dato(html, "sdk")).toBeTruthy();
     expect(html).toContain("data-pines");

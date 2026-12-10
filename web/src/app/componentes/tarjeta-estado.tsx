@@ -18,7 +18,7 @@ import type { Vista } from "@/lib/vista";
 import { Minigrafica, textoMinigrafica } from "./minigrafica";
 import { AyudaTermino } from "./ayuda-termino";
 import { Aviso } from "./aviso";
-import { EstadoActuador } from "./estado-actuador";
+import { EstadoActuador, type MenuDeSalida } from "./estado-actuador";
 import { GrupoMedidas, Medida, type TamanoMedida } from "./medida";
 
 /**
@@ -181,6 +181,7 @@ export function ListaSalidas({
   consignas,
   funciones,
   detalleAbierto,
+  menus,
 }: {
   estado: EstadoEstacion;
   consignas?: Consignas | null;
@@ -188,6 +189,8 @@ export function ListaSalidas({
   funciones?: FuncionesEstacion | null;
   /** La frase de cada salida, desplegada (la vista a fondo). */
   detalleAbierto?: boolean;
+  /** El menú de cada salida (modo manual y prueba), en el panel de la estación: tocar su nombre lo despliega. */
+  menus?: (id: string) => MenuDeSalida | null;
 }) {
   const contexto: ContextoExplicacion = contextoDe(estado, consignas, funciones);
   // Las luces siguen su horario en la pausa de mantenimiento: quien abre la caja necesita ver.
@@ -202,8 +205,8 @@ export function ListaSalidas({
       ) : null}
       {salidasEnManual(estado).length > 0 ? (
         <Aviso tono="aviso" como="p" className="nota-pausa" data-nota-manual>
-          <strong>Modo manual:</strong> {resumenManual(salidasEnManual(estado))}. No vuelve solo a automático: cámbialo
-          en «Control manual» o se quedará así hasta que se reinicie la placa.
+          <strong>Modo manual:</strong> {resumenManual(salidasEnManual(estado))}. No vuelve solo a automático: toca la salida y
+          pásala a «Auto», o se quedará así hasta que se reinicie la placa.
         </Aviso>
       ) : null}
       {estado.pausa?.activa ? (
@@ -211,9 +214,9 @@ export function ListaSalidas({
           {`En pausa de mantenimiento: ${conLuz ? "todo apagado salvo la luz, que sigue su horario" : "todo apagado"}, vuelve a regular en unos ${duracion(estado.pausa.restante_s)}.`}
         </Aviso>
       ) : null}
-      <ul className="actuadores lista-limpia pila hueco-2" data-actuadores>
+      <ul className="actuadores lista-limpia pila hueco-2" data-actuadores id={menus ? "lista-salidas" : undefined}>
         {Object.entries(estado.actuadores).map(([id, a]) => (
-          <EstadoActuador key={id} id={id} actuador={a} contexto={contexto} detalleAbierto={detalleAbierto} />
+          <EstadoActuador key={id} id={id} actuador={a} contexto={contexto} detalleAbierto={detalleAbierto} menu={menus?.(id)} />
         ))}
       </ul>
     </>

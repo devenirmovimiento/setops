@@ -21,7 +21,7 @@ import { AlertasActivas } from "./alertas";
 import { Avisos, EstadoConexion } from "./avisos";
 import { resumenCosecha } from "./lista-cultivos";
 import { InsigniaFueraDeServicio } from "./seccion-servicio";
-import { InsigniaManual } from "./seccion-manual";
+import { InsigniaManual } from "./insignia-manual";
 import { TarjetaEstado } from "./tarjeta-estado";
 import { Tarjeta } from "./tarjeta";
 

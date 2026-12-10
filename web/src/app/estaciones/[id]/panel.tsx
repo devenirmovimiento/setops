@@ -3,7 +3,6 @@ import { notFound } from "next/navigation";
 import { Fragment } from "react";
 import { CAPACIDADES } from "@/lib/api-estacion/tipos";
 import { buscarEstacion, tieneCapacidad } from "@/lib/estaciones";
-import { salidasSinProbar } from "@/lib/composicion";
 import {
   PAGINAS_ESTACION,
   SECCIONES_ESTACION,
@@ -30,13 +29,13 @@ import { SeccionPlegable } from "../../componentes/seccion-plegable";
 import { ConIndice } from "../../componentes/indice-lateral";
 import { AvisosPlaca, NotaSinFicha } from "../../placas/piezas";
 import { InsigniaFueraDeServicio } from "../../componentes/seccion-servicio";
-import { InsigniaManual } from "../../componentes/seccion-manual";
+import { InsigniaManual } from "../../componentes/insignia-manual";
 import { Aviso } from "@/app/componentes/aviso";
 import { contextoPanel } from "./secciones/contexto";
 import { PINTORES_ESTACION } from "./secciones";
 
 /** Secciones de otras subpáginas que se pueden abrir en el panel derecho desde «Ahora» e «Histórico». */
-const PANELES_DE_CONTROL = ["consignas", "instalacion", "mantenimiento", "prueba", "firmware", "nombre", "token"] as const;
+const PANELES_DE_CONTROL = ["consignas", "instalacion", "mantenimiento", "firmware", "nombre", "token"] as const;
 /** Las que llevan botón propio junto a las pestañas; las demás se abren por su enlace. */
 const BOTONES_DE_PANEL: Partial<Record<IdSeccionEstacion, string>> = {
   consignas: "Consignas",
@@ -44,12 +43,8 @@ const BOTONES_DE_PANEL: Partial<Record<IdSeccionEstacion, string>> = {
   mantenimiento: "Mantenimiento",
 };
 
-/**
- * La línea junto al título de una sección plegada: lo que hay dentro, para no tener que abrirla
- * a ciegas, o lo pendiente («3 salidas sin probar» en «Cambios»).
- */
-function resumenPlegada(id: IdSeccionEstacion, sinProbar: number): string | undefined {
-  if (id === "cambios") return sinProbar > 0 ? `${sinProbar === 1 ? "1 salida" : `${sinProbar} salidas`} sin probar` : undefined;
+/** La línea junto al título de una sección plegada: lo que hay dentro, para no tener que abrirla a ciegas. */
+function resumenPlegada(id: IdSeccionEstacion): string | undefined {
   if (id === "instalacion") return "calentador, altitud, sensores y calibración del CO₂";
   return undefined;
 }
@@ -99,7 +94,6 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
   const presentes: Partial<Record<IdSeccionEstacion, boolean>> = {
     pausa: tieneCapacidad(estacion, CAPACIDADES.pausa),
     servicio: estacion.capacidades !== null,
-    manual: estacion.capacidades !== null,
     anotar: cultivo !== null,
     token: loPide || estacion.tiene_token,
     arranques: tieneCapacidad(estacion, CAPACIDADES.registro),
@@ -122,8 +116,6 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
   // «Ahora».
   const contenido = (s: string) => PINTORES_ESTACION[s as IdSeccionEstacion](ctx);
 
-  // Las salidas cambiadas sin probar: con alguna, «Cambios» se pinta abierta.
-  const sinProbar = pagina === "composicion" ? salidasSinProbar(estacion.id) : [];
   // Arriba de «Placa y composición»: los avisos de la placa y por qué falta su ficha.
   const cabezaPlaca = pagina === "composicion" ? await ctx.datosPlaca() : null;
 
@@ -162,7 +154,7 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
                 key={s.id}
                 id={s.id}
                 titulo={s.titulo}
-                resumen={resumenPlegada(s.id as IdSeccionEstacion, sinProbar.length)}
+                resumen={resumenPlegada(s.id as IdSeccionEstacion)}
               >
                 {g.nodos[i]}
               </SeccionPlegable>
@@ -233,7 +225,7 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
             <>
               <AvisosPlaca avisos={cabezaPlaca.avisos} />
               <NotaSinFicha datos={cabezaPlaca} zona={zona} />
-              {/* Lo que está en otras páginas, y aparte los atajos a lo plegado de más abajo. */}
+              {/* Lo que está en otras páginas, y aparte los atajos a lo de más abajo. */}
               <p className="fila hueco-2 enlaces-placa" data-enlace-armado>
                 <Link href={rutaArmado(estacion.id)}>Armado: materiales, esquema y pasos de montaje</Link>
                 <Link href="/inventario#equipo">Equipo en el inventario</Link>
@@ -241,10 +233,10 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
               <p className="fila hueco-2 enlaces-placa atajos-plegadas" data-atajos-plegadas>
                 <span className="meta">Más abajo:</span>
                 <a href="#piezas">Cambiar la composición</a>
+                <a href="#esquema">Esquema</a>
+                <a href="#cambios">Cambios</a>
                 <a href="#correccion">Corregir el SHT45</a>
                 <a href="#consumo">Consumo</a>
-                <a href="#esquema">Esquema</a>
-                <a href="#salud">Salud</a>
               </p>
             </>
           ) : null}

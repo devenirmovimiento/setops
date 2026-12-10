@@ -91,6 +91,8 @@ const CARGAS: readonly { pagina: Pagina; carga: string; seccion: string; subpagi
   { pagina: "estacion", carga: "listarPerfiles", seccion: "consignas", subpagina: "configuracion" },
   { pagina: "estacion", carga: "ajustesDelPanel", seccion: "piezas", subpagina: "composicion" },
   { pagina: "estacion", carga: "placaDeLaEstacion", seccion: "piezas", subpagina: "composicion" },
+  { pagina: "estacion", carga: "placaDeLaEstacion", seccion: "placa", subpagina: "diagnostico" },
+  { pagina: "estacion", carga: "placaDeLaEstacion", seccion: "salud", subpagina: "registro" },
   { pagina: "estacion", carga: "registroArranques", seccion: "arranques", subpagina: "registro" },
   { pagina: "estacion", carga: "alertasResueltas", seccion: "alertas", subpagina: "registro" },
   { pagina: "estacion", carga: "leerRetencion", seccion: "historico", subpagina: "historico" },

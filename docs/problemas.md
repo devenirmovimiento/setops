@@ -214,7 +214,7 @@ atomizadores es el **depósito vacío**, con los discos trabajando en seco, que 
 - Rellena el depósito. Al acabar el bloqueo la caja prueba un solo ciclo; si tampoco
   sube, otros 30 minutos. El aviso desaparece cuando un ciclo logra la subida mínima o la
   variable llega a consigna.
-- Para comprobar el cableado, usa «Probar las salidas» (pasos y tabla de diagnóstico en
+- Para comprobar el cableado, prueba cada salida desde su menú (toca su nombre en la web; pasos y tabla de diagnóstico en
   [Comprobar cada salida recién cableada](hardware.md#comprobar-cada-salida-recién-cableada)).
   No se puede probar una salida mientras está bloqueada, y los atomizadores se prueban
   siempre con agua.
@@ -328,7 +328,7 @@ y escribe la contraseña actual.
 Es otra cosa distinta:
 
 - La página `/entrar` pide `SETOPS_CLAVE`, la contraseña de acceso a la web.
-- «Probar las salidas» y «Actualizar el firmware» usan la contraseña de actualización, haya
+- La prueba y el modo manual de cada salida (su menú) y «Actualizar el firmware» usan la contraseña de actualización, haya
   token o no: la web la pide solo si no la tiene guardada.
 
 Origen: [api.md](api.md) («Autenticación»), [firmware/README.md](../firmware/README.md)

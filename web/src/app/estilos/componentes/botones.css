@@ -260,10 +260,6 @@
   color: var(--sobre-acento);
 }
 
-.tabla-prueba .boton {
-  white-space: nowrap;
-}
-
 /* El botón suelto del nombre en la web, de su tamaño como el del nombre en la red (en la rejilla
    se estiraba a todo el ancho). */
 .formulario-nombre > .boton {
@@ -350,11 +346,5 @@
   .menu-acciones > summary {
     min-width: var(--toque-min);
     padding: var(--espacio-4) 0;
-  }
-}
-
-@container contenido (width <= 40rem) {
-  .tabla-prueba.tabla-fichas .fila .boton {
-    flex: 1 1 8rem;
   }
 }

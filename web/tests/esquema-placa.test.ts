@@ -642,7 +642,7 @@ describe("discrepancias entre lo configurado y lo detectado", () => {
     expect(repetido.map((d) => d.clave)).toEqual(["pin:ventilador", "pin:calentador"]);
     expect(repetido[0]).toMatchObject({ componente: "ventilador" });
     expect(repetido[0].mensaje).toBe("La salida «Ventilador» está en el GPIO 27, el mismo que la salida «Calentador»: las dos cosas no pueden compartir pin.");
-    expect(repetido[0].mirar[0]).toEqual({ texto: "Probar las salidas", href: "/estaciones/1/mantenimiento#prueba" });
+    expect(repetido[0].mirar[0]).toEqual({ texto: "Probar las salidas (toca cada una en «Salidas»)", href: "/estaciones/1/composicion#salidas" });
     // Con el bus, con un sensor instalado y con un pin reservado.
     const conBus = discrepancias(datosDe(simulada(), { ficha: (f) => (f.salidas.atomizador_a.pin = 21) }));
     expect(conBus[0].mensaje).toContain("el mismo que el bus I²C (SDA)");

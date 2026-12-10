@@ -21,12 +21,26 @@ import { Seccion, EstadoVacio } from "../../../componentes/compartidos";
 import { AvisosMantenimiento } from "../../../componentes/seccion-mantenimiento";
 import { SeccionPausa } from "../../../componentes/seccion-pausa";
 import { SeccionServicio } from "../../../componentes/seccion-servicio";
-import { SeccionManual } from "../../../componentes/seccion-manual";
 import { resumenManual, salidasEnManual } from "@/lib/api-estacion/manual";
 import { Tarjeta } from "../../../componentes/tarjeta";
 import { EsquemaCaja } from "../../../componentes/esquema-caja";
 import { ListaSalidas, MedidaSustrato, MedidasPrincipales, TarjetaEstado } from "../../../componentes/tarjeta-estado";
 import type { ContextoPanel, Pintores } from "./contexto";
+import { BloquePlaca } from "../../../placas/piezas";
+import { opcionesSalida } from "@/lib/menu-salida";
+import type { MenuDeSalida } from "../../../componentes/estado-actuador";
+
+/**
+ * El menú de cada salida del panel (modo manual y prueba, `MenuSalida`): tocar su nombre en la
+ * lista de «Ahora» o en la tabla de «Placa y composición» lo despliega.
+ */
+export function menusDe(ctx: Pick<ContextoPanel, "estacion" | "vivo" | "conexion">): (id: string) => MenuDeSalida | null {
+  const { estacion, vivo, conexion } = ctx;
+  return (id) => {
+    const opciones = opcionesSalida(estacion, vivo.estado ?? null, conexion, id);
+    return opciones ? { estacionId: estacion.id, tieneClave: estacion.tiene_clave_ota === true, opciones } : null;
+  };
+}
 
 function n(v: number): string {
   return v.toLocaleString("es-ES", { maximumFractionDigits: 1 });
@@ -88,7 +102,7 @@ export function AccionesCaja({ ctx, esquema }: { ctx: ContextoPanel; esquema: Da
       clave: "manual",
       titulo: "Control manual",
       estado: aMano.length === 0 ? "Todo en automático." : `${resumenManual(aMano)}.`,
-      enlace: { href: "#manual", texto: aMano.length === 0 ? "Encender o apagar a mano" : "Volver a automático" },
+      enlace: { href: "#lista-salidas", texto: aMano.length === 0 ? "Toca una salida para encenderla o apagarla" : "Volver a automático" },
     });
   }
   const luces = esquema.piezas.filter((p) => p.clase === "luz");
@@ -163,7 +177,7 @@ export function SeccionAhora({ ctx }: { ctx: ContextoPanel }) {
             <EsquemaCaja esquema={esquema} />
             <AccionesCaja ctx={ctx} esquema={esquema} />
           </div>
-          <ListaSalidas estado={estado} consignas={c} funciones={vivo.funciones} />
+          <ListaSalidas estado={estado} consignas={c} funciones={vivo.funciones} menus={menusDe(ctx)} />
         </Tarjeta>
       ) : null}
 
@@ -206,8 +220,8 @@ export function SeccionDiagnostico({ ctx }: { ctx: ContextoPanel }) {
         <EstadoVacio>La estación todavía no ha respondido: su diagnóstico sale en cuanto lo haga.</EstadoVacio>
       )}
       <p className="meta" data-enlace-placa>
-        Sus sensores, sus salidas y su salud en el último mes, en{" "}
-        <Link href={rutaPlaca(estacion.id)}>Placa y composición</Link>.
+        Sus sensores y sus salidas, en <Link href={rutaPlaca(estacion.id)}>Placa y composición</Link>; su salud en el
+        último mes, en <Link href={enlaceCon(rutaSeccion(estacion.id, "salud"), {}, "salud")}>Registro</Link>.
       </p>
     </Seccion>
   );
@@ -234,17 +248,16 @@ export function SeccionAnotar({ ctx }: { ctx: ContextoPanel }) {
   );
 }
 
-export const PINTORES_AHORA: Pintores<"ahora" | "diagnostico" | "pausa" | "servicio" | "manual" | "anotar"> = {
+export const PINTORES_AHORA: Pintores<"ahora" | "diagnostico" | "placa" | "pausa" | "servicio" | "anotar"> = {
   ahora: (ctx) => <SeccionAhora ctx={ctx} />,
   diagnostico: (ctx) => <SeccionDiagnostico ctx={ctx} />,
+  // Lo que la placa dice de sí misma (GET /api/placa), bajo «Diagnóstico».
+  placa: async (ctx) => <BloquePlaca datos={await ctx.datosPlaca()} vista={ctx.vista} zona={ctx.zona} />,
   pausa: (ctx) => (
     <SeccionPausa estacion={ctx.estacion} pausa={ctx.vivo.estado?.pausa} conexion={ctx.conexion} fuera={ctx.fuera} vista={ctx.vista} />
   ),
   servicio: (ctx) => (
     <SeccionServicio estacion={ctx.estacion} fuera={ctx.vivo.estado?.fuera_de_servicio} conexion={ctx.conexion} vista={ctx.vista} />
-  ),
-  manual: (ctx) => (
-    <SeccionManual estacion={ctx.estacion} estado={ctx.vivo.estado ?? null} conexion={ctx.conexion} vista={ctx.vista} />
   ),
   anotar: (ctx) => <SeccionAnotar ctx={ctx} />,
 };

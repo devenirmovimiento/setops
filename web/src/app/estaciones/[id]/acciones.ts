@@ -1061,7 +1061,7 @@ export async function probarSalida(_previo: EstadoAccionPrueba | null, datos: Fo
       if (e.codigo === "manual") {
         return respuesta(
           false,
-          `${nada}: ${nombre} está en modo manual. Vuelve a ponerlo en «Auto» en «Control manual» (la página de la estación) antes de probarlo.`,
+          `${nada}: ${nombre} está en modo manual. Vuelve a ponerlo en «Auto» en su menú (toca la salida) antes de probarlo.`,
         );
       }
       if (e.codigo === "rellenado_bloqueado") {
@@ -1518,4 +1518,14 @@ export async function rearmarBomba(_previo: EstadoAccionRearme | null, datos: Fo
     console.error(e);
     return respuesta(false, "No se ha rearmado por un error de la web.");
   }
+}
+
+/**
+ * El formulario del menú de una salida (`MenuSalida`): sus botones envían `modo`
+ * (`<actuador>:<auto|encendido|apagado>`, a `cambiarModoManual`) o `prueba`
+ * (`<actuador>:<encender|parpadear>`, a `probarSalida`), con la misma contraseña.
+ */
+export async function accionMenuSalida(_previo: EstadoAccionManual | null, datos: FormData): Promise<EstadoAccionManual> {
+  await exigirSesion();
+  return datos.has("modo") ? cambiarModoManual(null, datos) : probarSalida(null, datos);
 }

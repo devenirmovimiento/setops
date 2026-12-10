@@ -265,7 +265,7 @@ export function pasosDe(c: Configuracion, esquema: Esquema = esquemaDe(c)): Paso
 
   // Prueba de cada salida: primero en vacío lo que calienta o moja.
   const prueba: string[] = [
-    "Enchufa la fuente de las cargas. En la subsección «Mantenimiento» de la estación, «Probar las salidas»: una cada vez, con la caja a la vista.",
+    "Enchufa la fuente de las cargas. En «Placa y composición» de la estación, toca cada salida en la tabla «Salidas» y pruébala desde su menú: una cada vez, con la caja a la vista.",
   ];
   for (const s of salidas) {
     const nombre = nombreDeSalida(s);

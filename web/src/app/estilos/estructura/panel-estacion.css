@@ -46,8 +46,8 @@
 }
 
 /* En un monitor ancho, las secciones de un grupo se reparten en columnas en vez de
-   apilarse: cada una necesita al menos 40rem (la tabla de «Probar las salidas» de
-   Mantenimiento no cabe en menos y perdía su columna de botones con tres columnas a 2560 px). */
+   apilarse: cada una necesita al menos 40rem (una tabla con botones no cabe en menos y perdía
+   su última columna con tres columnas a 2560 px). */
 .contenido-pagina > .grupo-estacion {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 40rem), 1fr));
   align-items: start;

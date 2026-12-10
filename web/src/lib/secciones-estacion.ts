@@ -69,8 +69,9 @@ export const PAGINAS_ESTACION: readonly {
   { id: "mantenimiento", titulo: "Mantenimiento", sufijo: "/mantenimiento", grupos: ["mantenimiento"] },
   { id: "configuracion", titulo: "Configuración", sufijo: "/configuracion", grupos: ["configuracion", "peligro"] },
   // La placa y lo que lleva la caja: salidas y sensores con su pieza, pin, conmutador y
-  // estado; la composición y sus cambios; la corrección del SHT45, el consumo, el esquema, el
-  // chip y la red y la salud. Antes eran «Composición» y la ficha de `/placas/<id>`.
+  // estado; la composición, su esquema y sus cambios; la corrección del SHT45 y el consumo.
+  // Antes eran «Composición» y la ficha de `/placas/<id>`; el chip y la red están en
+  // «Diagnóstico» y la salud del último mes en «Registro».
   { id: "composicion", titulo: "Placa y composición", sufijo: "/composicion", grupos: ["composicion"] },
   { id: "registro", titulo: "Registro", sufijo: "/registro", grupos: ["registro"] },
 ];
@@ -96,19 +97,18 @@ export const SECCIONES_ESTACION = [
   { id: "ahora", titulo: "Ahora", grupo: "ahora" },
   { id: "pausa", titulo: "Pausa", grupo: "acciones" },
   { id: "servicio", titulo: "Servicio", grupo: "acciones" },
-  // Encender y apagar a mano las cuatro salidas de siempre (PUT /api/manual, firmware 0.22.0).
-  { id: "manual", titulo: "Control manual", grupo: "acciones" },
   { id: "anotar", titulo: "Anotar", grupo: "acciones" },
   { id: "cultivo", titulo: "Cultivo", grupo: "cultivo" },
   { id: "historico", titulo: "Histórico", grupo: "historico" },
   // La identidad de la placa (dirección, MAC, firmware), las medidas derivadas (punto de
   // rocío, VPD) y el diagnóstico: lo que «Ahora» deja fuera.
   { id: "diagnostico", titulo: "Diagnóstico", grupo: "diagnostico" },
+  // Lo que la placa dice de sí misma (GET /api/placa): chip, red, diagnóstico y pines ocupados.
+  { id: "placa", titulo: "Chip, red y diagnóstico", grupo: "diagnostico" },
   // A donde llevan los avisos de mantenimiento.
   { id: "mantenimiento", titulo: "Mantenimiento", grupo: "mantenimiento" },
   // Las tareas apuntadas para esta caja (src/lib/tareas.ts).
   { id: "tareas", titulo: "Tareas", grupo: "mantenimiento" },
-  { id: "prueba", titulo: "Probar salidas", grupo: "mantenimiento" },
   { id: "firmware", titulo: "Firmware", grupo: "mantenimiento" },
   // «Configuración», de lo que más se toca a lo que se pone una vez: las consignas; la luz,
   // el aire y la bomba; las plazas; la instalación (plegada: se ajusta al montar la caja); el
@@ -121,24 +121,23 @@ export const SECCIONES_ESTACION = [
   { id: "instalacion", titulo: "Instalación", grupo: "configuracion" },
   { id: "nombre", titulo: "Nombre", grupo: "configuracion" },
   { id: "token", titulo: "Token", grupo: "configuracion" },
-  // «Placa y composición». Arriba, lo del día a día: cada salida y cada sensor con su pieza,
-  // su pin, su conmutador y su estado (src/lib/placas.ts y la composición de la web). Lo
-  // demás, debajo y plegado (`SECCIONES_PLEGADAS`).
+  // «Placa y composición», todo desplegado: cada salida y cada sensor con su pieza, su pin, su
+  // conmutador y su estado (src/lib/placas.ts y la composición de la web; el nombre de cada
+  // salida despliega su menú: modo manual y prueba), el formulario de la composición (GET y PUT
+  // /api/composicion) con su esquema de conexión justo debajo, y lo demás.
   { id: "salidas", titulo: "Salidas", grupo: "composicion" },
   { id: "sensores", titulo: "Sensores", grupo: "composicion" },
-  // El formulario de la composición (GET y PUT /api/composicion): piezas, pines, salidas añadidas.
   { id: "piezas", titulo: "Cambiar la composición", grupo: "composicion" },
+  { id: "esquema", titulo: "Esquema de conexión", grupo: "composicion" },
   { id: "cambios", titulo: "Cambios", grupo: "composicion" },
   { id: "correccion", titulo: "Corrección del SHT45", grupo: "composicion" },
   { id: "consumo", titulo: "Consumo de las salidas", grupo: "composicion" },
-  { id: "esquema", titulo: "Esquema de conexión", grupo: "composicion" },
-  // Lo que la placa dice de sí misma (GET /api/placa): chip, red, diagnóstico y pines ocupados.
-  { id: "placa", titulo: "Chip, red y diagnóstico", grupo: "composicion" },
-  { id: "salud", titulo: "Salud en el último mes", grupo: "composicion" },
   { id: "eventos", titulo: "Eventos", grupo: "registro" },
   { id: "arranques", titulo: "Arranques", grupo: "registro" },
   { id: "alertas", titulo: "Alertas", grupo: "registro" },
   { id: "informe", titulo: "Informe semanal", grupo: "registro" },
+  // Cómo han ido la placa y sus sensores en los últimos 30 días.
+  { id: "salud", titulo: "Salud en el último mes", grupo: "registro" },
   { id: "quitar", titulo: "Quitar", grupo: "peligro" },
 ] as const satisfies readonly SeccionEstacion[];
 
@@ -148,16 +147,7 @@ export type IdSeccionEstacion = (typeof SECCIONES_ESTACION)[number]["id"];
  * Las secciones que se pintan plegadas (un `<details>` con su título): lo que no se mira a
  * diario. Un enlace a su ancla las abre (`SeccionPlegable`).
  */
-export const SECCIONES_PLEGADAS: ReadonlySet<IdSeccionEstacion> = new Set<IdSeccionEstacion>([
-  "instalacion",
-  "piezas",
-  "cambios",
-  "correccion",
-  "consumo",
-  "esquema",
-  "placa",
-  "salud",
-]);
+export const SECCIONES_PLEGADAS: ReadonlySet<IdSeccionEstacion> = new Set<IdSeccionEstacion>(["instalacion"]);
 
 /** Eventos de la subpágina «Registro»; el registro completo está en `/estaciones/<id>/eventos`. */
 export const EVENTOS_EN_PANEL = 20;

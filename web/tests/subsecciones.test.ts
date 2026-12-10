@@ -36,11 +36,12 @@ vi.mock("next/navigation", async (original) => ({
   },
 }));
 // La portada no sondea nada: cada estación sale conectada con un estado del simulador.
-vi.mock("@/lib/recolector", async () => {
+vi.mock("@/lib/recolector", async (original) => {
   const { EstacionSimulada } = await import("../simulador/estacion-simulada");
   const { comprobarEstado } = await import("@/lib/api-estacion/cliente");
   const { CONSIGNAS_DE_FABRICA } = await import("@/lib/api-estacion/consignas");
   return {
+    ...(await original<typeof import("@/lib/recolector")>()),
     recolector: () => ({
       instantanea: async (estacion: { id: number; nombre: string }) => {
         const sim = new EstacionSimulada({ nombre: estacion.nombre, aleatorio: () => 0.5 });

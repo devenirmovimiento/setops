@@ -546,9 +546,9 @@ esquemas, abajo).
 ### Comprobar cada salida recién cableada
 
 Con la placa flasheada y en la WiFi no hace falta ningún programa de prueba: el panel de
-la estación en la web tiene la sección **«Probar las salidas»** (`POST /api/prueba` de
-[api.md](api.md)), que enciende una salida 5 s o la hace parpadear tres veces y la apaga
-sola. No necesita los sensores, así que vale antes de conectarlos.
+la estación en la web lo hace: en «Placa y composición», toca el nombre de la salida en la
+tabla «Salidas» y, en su menú, **«Encender 5 s»** o **«Parpadear 3 veces»** (`POST /api/prueba`
+de [api.md](api.md)); se apaga sola. No necesita los sensores, así que vale antes de conectarlos.
 
 1. La estación tiene que tener **contraseña de actualización** (portal de configuración,
    botón BOOT 3 s): la prueba la pide en cada envío. Sin ella responde que no se puede.
