@@ -71,7 +71,7 @@ export function SeccionComoVa({ ctx, vivoCaja }: { ctx: ContextoCultivo; vivoCaj
               }
               junto={vivoCaja ? <EstadoConexion conexion={vivoCaja.conexion} /> : null}
             />
-            <AlertasActivas alertas={alertasCaja} ahora={vivoCaja?.ahora ?? ahora_s * 1000} />
+            <AlertasActivas alertas={alertasCaja} ahora={vivoCaja?.ahora ?? ahora_s * 1000} marcar />
             {vivoCaja ? <Avisos avisos={vivoCaja.avisos} /> : null}
             {vivoCaja?.conexion === "conectada" && vivoCaja.vivo.estado ? (
               <TarjetaEstado

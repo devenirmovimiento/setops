@@ -160,7 +160,7 @@ export function SeccionAhora({ ctx }: { ctx: ContextoPanel }) {
     : undefined;
   return (
     <Seccion id="ahora" titulo="Ahora" tituloSoloLector className="panel" data-estacion={estacion.nombre}>
-      <AlertasActivas alertas={ctx.alertasArriba} ahora={ctx.ahora} />
+      <AlertasActivas alertas={ctx.alertasArriba} ahora={ctx.ahora} marcar />
       <Avisos avisos={ctx.avisos} />
       <AvisosMantenimiento estacionId={estacion.id} estado={ctx.mantenimiento} enlace={enlaceCon(rutaSeccion(estacion.id, "mantenimiento"), {}, "mantenimiento")} />
 

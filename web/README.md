@@ -3258,7 +3258,10 @@ mal más que su espera, para no avisar por un parpadeo. Las evalúa el motor de
 `src/lib/alertas.ts` en cada vuelta del recolector (cada 10 s) y las guarda en la tabla
 `alertas` del SQLite con su estado, **activa** o **resuelta**. Las activas salen en el
 centro de alertas, en la tarjeta de la estación y arriba en su panel; el panel lista además
-las últimas resueltas. Se borran con la estación.
+las últimas resueltas. Se borran con la estación. Arriba del panel de la estación y en «Cómo
+va» del cultivo (`AlertasActivas` con `marcar`), cada alerta nueva lleva «Marcar como vista»
+(la acción del centro de alertas); las vistas que siguen activas van juntas en una línea
+discreta, con el enlace al centro.
 
 **Centro de alertas** (`/actividad/alertas`, la pestaña «Alertas» de Actividad;
 `src/lib/centro-alertas.ts`). Todas las alertas de todas las cajas en un sitio; la insignia de
