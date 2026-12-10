@@ -13,6 +13,7 @@ import type { PuntoHistorico } from "@/lib/historico";
 import { escalaFranja, escalaFranjaComun, indicadorFranja } from "@/lib/medida";
 import type { EstadoVivo } from "@/lib/recolector";
 import { EstacionSimulada } from "../simulador/estacion-simulada";
+import { soloAncha } from "./variante-ancha";
 
 const AHORA_S = 1_780_000_020;
 const ZONA = "Europe/Madrid";
@@ -168,7 +169,7 @@ describe("ComparacionCajas", () => {
   it("una gráfica por magnitud con una línea por caja con datos, en un mismo eje, y su tabla", () => {
     const html = pintar();
     for (const m of ["humedad", "co2", "temperatura"]) expect(html).toContain(`data-grafica-cajas="${m}"`);
-    const temperatura = html.slice(html.indexOf('data-grafica-cajas="temperatura"'));
+    const temperatura = soloAncha(html.slice(html.indexOf('data-grafica-cajas="temperatura"')));
     expect(temperatura.match(/<path[^>]*data-trazo=/g)?.length).toBe(2);
     expect(temperatura).toContain("Línea continua: caja1");
     expect(temperatura).toContain("caja3 (línea punteada): sin datos en la última hora.");

@@ -24,7 +24,7 @@ import {
 } from "@/lib/actividad";
 import { funcionDe } from "@/lib/api-estacion/composicion";
 import { nombreSalida, type FuncionSalida } from "@/lib/api-estacion/tipos";
-import { MARGENES, escalaVertical, geometria, redondear, type PuntoLectura } from "@/lib/grafica";
+import { ANCHO_ESTRECHO, MARGENES, escalaVertical, geometria, redondear, type Geometria, type PuntoLectura } from "@/lib/grafica";
 import { MarcoGrafica } from "./marco-grafica";
 import { Barras, EjeX, EjeY, LineaBase, SinDatos, TablaGrafica } from "./primitivas-grafica";
 import { Explicacion } from "./compartidos";
@@ -91,24 +91,65 @@ export function GraficaBarrasDias({
   const conDato = barras.filter((b): b is { dia: string; valor: number } => b.valor !== null);
   const yMax = techo(Math.max(0, ...conDato.map((b) => b.valor)));
   const marcas = [0, yMax / 2, yMax];
-  // El margen izquierdo, a la medida del rótulo más largo del eje (unos 7 px por letra).
-  const izq = Math.max(MARGENES.izq, 12 + 7 * Math.max(...marcas.map((v) => formato(v).length)));
-  const geo = geometria({ alto: 180, margenes: { izq, arr: 14 } });
-  const paso = geo.anchoArea / Math.max(1, barras.length);
-  const enY = escalaVertical(geo, 0, yMax);
-  const py = (v: number) => enY(Math.min(v, yMax));
-  const centro = (i: number) => geo.x0 + i * paso + paso / 2;
-  // Como mucho unas ocho fechas en el eje.
-  const cada = Math.max(1, Math.ceil(barras.length / 8));
+  // El margen izquierdo, a la medida del rótulo más largo del eje (unos 7 unidades por letra;
+  // en la estrecha del móvil, con la letra en más unidades, 9).
+  const letras = Math.max(...marcas.map((v) => formato(v).length));
+  const geo = geometria({ alto: 180, margenes: { izq: Math.max(MARGENES.izq, 12 + 7 * letras), arr: 14 } });
+  // La del móvil: más estrecha y más alta (MarcoGrafica enseña una u otra).
+  const geoEstrecha = geometria({ ancho: ANCHO_ESTRECHO, alto: 230, margenes: { izq: Math.max(MARGENES.izq, 12 + 9 * letras), arr: 14 } });
   const idResumen = `resumen-${id}`;
   const total = conDato.reduce((s, b) => s + b.valor, 0);
   const mayor = conDato.reduce<{ dia: string; valor: number } | null>((m, b) => (m === null || b.valor > m.valor ? b : m), null);
-  // Lo que se lee con el puntero o el teclado: un punto por día, en el centro de su barra.
-  const lectura: PuntoLectura[] = barras.map((b, i) => ({
-    x: redondear(centro(i)),
-    titulo: textoDia(b.dia),
-    valores: [b.valor === null ? { texto: "sin dato" } : { texto: formato(b.valor), y: redondear(py(b.valor)) }],
-  }));
+  // El dibujo y su lectura en una geometría: la ancha o la estrecha del móvil.
+  const dibujar = (geo: Geometria, estrecha: boolean) => {
+    const paso = geo.anchoArea / Math.max(1, barras.length);
+    const enY = escalaVertical(geo, 0, yMax);
+    const py = (v: number) => enY(Math.min(v, yMax));
+    const centro = (i: number) => geo.x0 + i * paso + paso / 2;
+    // Como mucho unas ocho fechas en el eje (cuatro en la estrecha).
+    const cada = Math.max(1, Math.ceil(barras.length / (estrecha ? 4 : 8)));
+    // Lo que se lee con el puntero o el teclado: un punto por día, en el centro de su barra.
+    const lectura: PuntoLectura[] = barras.map((b, i) => ({
+      x: redondear(centro(i)),
+      titulo: textoDia(b.dia),
+      valores: [b.valor === null ? { texto: "sin dato" } : { texto: formato(b.valor), y: redondear(py(b.valor)) }],
+    }));
+    return {
+      lectura: { puntos: lectura, distanciaMax: paso / 2 },
+      nodo: (
+        <>
+          <EjeY geo={geo} marcas={marcas.map((v) => ({ v, texto: formato(v) }))} y={py} />
+          <Barras
+            className="barra-dia"
+            barras={barras.flatMap((b, i) =>
+              b.valor !== null && b.valor > 0
+                ? [
+                    {
+                      clave: b.dia,
+                      x: geo.x0 + i * paso + Math.min(1, paso * 0.1),
+                      y: py(b.valor),
+                      ancho: Math.max(1, paso - Math.min(2, paso * 0.2)),
+                      alto: Math.max(1, geo.y1 - py(b.valor)),
+                      titulo: `${textoDia(b.dia)}: ${formato(b.valor)}`,
+                    },
+                  ]
+                : [],
+            )}
+          />
+          <EjeX
+            geo={geo}
+            rejilla={false}
+            marcas={barras.flatMap((b, i) => (i % cada === 0 ? [{ v: i, texto: textoDia(b.dia) }] : []))}
+            x={centro}
+          />
+          <LineaBase geo={geo} className="base-barras" />
+          {conDato.length === 0 ? <SinDatos geo={geo} /> : null}
+        </>
+      ),
+    };
+  };
+  const ancha = dibujar(geo, false);
+  const estrecha = dibujar(geoEstrecha, true);
   return (
     <MarcoGrafica
       className={["grafica-barras", tono].filter(Boolean).join(" ")}
@@ -121,7 +162,8 @@ export function GraficaBarrasDias({
         "aria-describedby": idResumen,
         "aria-label": conDato.length > 0 ? `${titulo}: una barra por día` : `${titulo}: sin datos en este periodo`,
       }}
-      lectura={{ puntos: lectura, distanciaMax: paso / 2, nombre: `Leer los valores de ${titulo}` }}
+      lectura={{ ...ancha.lectura, nombre: `Leer los valores de ${titulo}` }}
+      estrecha={{ geo: geoEstrecha, lectura: estrecha.lectura, children: estrecha.nodo }}
       despues={
         <p className="resumen-serie" id={idResumen}>
           {conDato.length === 0
@@ -133,32 +175,7 @@ export function GraficaBarrasDias({
         </p>
       }
     >
-      <EjeY geo={geo} marcas={marcas.map((v) => ({ v, texto: formato(v) }))} y={py} />
-      <Barras
-        className="barra-dia"
-        barras={barras.flatMap((b, i) =>
-          b.valor !== null && b.valor > 0
-            ? [
-                {
-                  clave: b.dia,
-                  x: geo.x0 + i * paso + Math.min(1, paso * 0.1),
-                  y: py(b.valor),
-                  ancho: Math.max(1, paso - Math.min(2, paso * 0.2)),
-                  alto: Math.max(1, geo.y1 - py(b.valor)),
-                  titulo: `${textoDia(b.dia)}: ${formato(b.valor)}`,
-                },
-              ]
-            : [],
-        )}
-      />
-      <EjeX
-        geo={geo}
-        rejilla={false}
-        marcas={barras.flatMap((b, i) => (i % cada === 0 ? [{ v: i, texto: textoDia(b.dia) }] : []))}
-        x={centro}
-      />
-      <LineaBase geo={geo} className="base-barras" />
-      {conDato.length === 0 ? <SinDatos geo={geo} /> : null}
+      {ancha.nodo}
     </MarcoGrafica>
   );
 }

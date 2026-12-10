@@ -6,6 +6,10 @@
 // primitivas-grafica.tsx con la geometría de src/lib/grafica.ts. Se pinta en el servidor y
 // funciona sin JavaScript: la lectura interactiva es una mejora.
 //
+// Con `estrecha`, la figura lleva dos dibujos: el de siempre y otro con un viewBox más
+// estrecho y alto, para el móvil; el CSS (graficas.css) enseña solo uno según el ancho de
+// `contenido`. El título, el resumen y la tabla van una vez.
+//
 // `como="span"` es la forma en línea (la minigráfica, dentro de un texto): sin figura ni
 // título, solo el SVG con su lectura.
 
@@ -38,6 +42,7 @@ export function MarcoGrafica({
   svg,
   lectura,
   children,
+  estrecha,
   ...data
 }: {
   className?: string;
@@ -57,11 +62,13 @@ export function MarcoGrafica({
   lectura: PropsLectura;
   /** El dibujo: primitivas dentro del SVG. */
   children: ReactNode;
+  /** El dibujo para pantallas estrechas, con su geometría y su lectura (lo que cambia de `lectura`). */
+  estrecha?: { geo: Geometria; lectura: Partial<PropsLectura>; children: ReactNode };
 } & AtributosData) {
   const estirada = como === "span";
   // Solo el explorador acerca arrastrando, y solo esa capa necesita el enrutador.
   const Capa = lectura.zoom ? LecturaConZoom : LecturaGrafica;
-  const dibujo = (
+  const capa = (geo: Geometria, lectura: PropsLectura, children: ReactNode) => (
     <Capa geometria={geo} estirada={estirada} como={estirada ? "span" : "div"} {...lectura}>
       <svg
         viewBox={`0 0 ${geo.ancho} ${geo.alto}`}
@@ -75,6 +82,14 @@ export function MarcoGrafica({
         {children}
       </svg>
     </Capa>
+  );
+  const dibujo = estrecha ? (
+    <>
+      <div className="variante-ancha" data-variante="ancha">{capa(geo, lectura, children)}</div>
+      <div className="variante-estrecha" data-variante="estrecha">{capa(estrecha.geo, { ...lectura, ...estrecha.lectura }, estrecha.children)}</div>
+    </>
+  ) : (
+    capa(geo, lectura, children)
   );
   if (como === "span") {
     return (

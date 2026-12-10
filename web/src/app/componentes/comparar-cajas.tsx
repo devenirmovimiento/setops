@@ -20,7 +20,22 @@ import {
   type EleccionCajas,
 } from "@/lib/comparar-cajas";
 import type { Estacion } from "@/lib/estaciones";
-import { cifra, escalaVertical, escalaX, escalaY, etiquetaX, geometria, marcasX, redondear, tramos, type PuntoLectura } from "@/lib/grafica";
+import {
+  ALTO_ESTRECHO,
+  ANCHO_ESTRECHO,
+  aclararMarcas,
+  cifra,
+  escalaVertical,
+  escalaX,
+  escalaY,
+  etiquetaX,
+  geometria,
+  marcasX,
+  redondear,
+  tramos,
+  type Geometria,
+  type PuntoLectura,
+} from "@/lib/grafica";
 import type { PuntoHistorico } from "@/lib/historico";
 import { escalaFranjaComun } from "@/lib/medida";
 import type { Magnitud } from "@/lib/portada";
@@ -147,8 +162,8 @@ export function GraficaUltimaHoraCajas({
   const conDatos = valores.length > 0;
   const y = escalaY(valores, medida.minimoRango);
   const geo = geometria();
-  const px = escalaX(geo, desde_s, hasta_s);
-  const py = escalaVertical(geo, y.min, y.max);
+  // La del móvil: más estrecha y más alta (MarcoGrafica enseña una u otra).
+  const geoEstrecha = geometria({ ancho: ANCHO_ESTRECHO, alto: ALTO_ESTRECHO });
   const fmt = (v: number | null) => (v === null ? "sin dato" : cifra(v, medida.decimales));
   const minutos = minutosConDato(series.map((s) => s.puntos));
   const valorEn = (s: (typeof series)[number], t: number) => s.puntos.find((p) => p.t === t)?.v ?? null;
@@ -160,14 +175,46 @@ export function GraficaUltimaHoraCajas({
     const ultimo = con[con.length - 1];
     return `${nombre}: de ${fmt(Math.min(...con))} a ${fmt(Math.max(...con))} ${medida.unidad}, la última ${fmt(ultimo)} ${medida.unidad}.`;
   });
-  const lectura: PuntoLectura[] = minutos.map((t) => ({
-    x: redondear(px(t)),
-    titulo: formatearFecha(t, "hora", zona),
-    valores: series.flatMap((s, i) => {
-      const v = valorEn(s, t);
-      return v === null ? [] : [{ texto: `${s.c.estacion.nombre}: ${fmt(v)} ${medida.unidad}`, y: redondear(py(v)), clase: `linea-${i}` }];
-    }),
-  }));
+  const ticks = marcasX(desde_s, hasta_s, zona);
+  // El dibujo y su lectura en una geometría: la ancha o la estrecha del móvil.
+  const dibujar = (g: Geometria, estrecha: boolean) => {
+    const px = escalaX(g, desde_s, hasta_s);
+    const py = escalaVertical(g, y.min, y.max);
+    const lectura: PuntoLectura[] = minutos.map((t) => ({
+      x: redondear(px(t)),
+      titulo: formatearFecha(t, "hora", zona),
+      valores: series.flatMap((s, i) => {
+        const v = valorEn(s, t);
+        return v === null ? [] : [{ texto: `${s.c.estacion.nombre}: ${fmt(v)} ${medida.unidad}`, y: redondear(py(v)), clase: `linea-${i}` }];
+      }),
+    }));
+    return {
+      lectura: { puntos: lectura, distanciaMax: Math.max(g.anchoArea / 60, 8) },
+      nodo: (
+        <>
+          <EjeY geo={g} marcas={y.marcas} y={py} />
+          <EjeX geo={g} marcas={(estrecha ? aclararMarcas(ticks, 4) : ticks).map((t) => ({ v: t, texto: etiquetaX(t, true, zona) }))} x={px} />
+          {series.map((s, i) => (
+            <g key={s.c.estacion.id} data-serie={s.c.estacion.nombre}>
+              {/* Un minuto sin dato (más de dos seguidos) corta la línea. */}
+              <SerieLinea
+                tramos={tramos(s.puntos, CUBO_COMPARAR_S * 2)}
+                x={px}
+                y={py}
+                className={`linea-comparar linea-${i}`}
+                claseSuelto={`punto-comparar linea-${i}`}
+                radio={2.5}
+                datos={{ "data-trazo": i }}
+              />
+            </g>
+          ))}
+          {!conDatos ? <SinDatos geo={g}>Sin datos de ninguna caja en la última hora</SinDatos> : null}
+        </>
+      ),
+    };
+  };
+  const ancha = dibujar(geo, false);
+  const estrecha = dibujar(geoEstrecha, true);
   return (
     <MarcoGrafica
       data-grafica-cajas={medida.magnitud}
@@ -187,7 +234,8 @@ export function GraficaUltimaHoraCajas({
         "aria-describedby": `resumen-${id}`,
         "aria-label": conDatos ? `${medida.titulo} en la última hora, una línea por caja` : `${medida.titulo}: sin datos de ninguna caja en la última hora`,
       }}
-      lectura={{ puntos: lectura, distanciaMax: Math.max(geo.anchoArea / 60, 8), nombre: `Leer ${medida.titulo} de cada caja` }}
+      lectura={{ ...ancha.lectura, nombre: `Leer ${medida.titulo} de cada caja` }}
+      estrecha={{ geo: geoEstrecha, lectura: estrecha.lectura, children: estrecha.nodo }}
       despues={
         <ul className="resumen-actividad" id={`resumen-${id}`}>
           {resumen.map((r, i) => (
@@ -211,23 +259,7 @@ export function GraficaUltimaHoraCajas({
         ) : null
       }
     >
-      <EjeY geo={geo} marcas={y.marcas} y={py} />
-      <EjeX geo={geo} marcas={marcasX(desde_s, hasta_s, zona).map((t) => ({ v: t, texto: etiquetaX(t, true, zona) }))} x={px} />
-      {series.map((s, i) => (
-        <g key={s.c.estacion.id} data-serie={s.c.estacion.nombre}>
-          {/* Un minuto sin dato (más de dos seguidos) corta la línea. */}
-          <SerieLinea
-            tramos={tramos(s.puntos, CUBO_COMPARAR_S * 2)}
-            x={px}
-            y={py}
-            className={`linea-comparar linea-${i}`}
-            claseSuelto={`punto-comparar linea-${i}`}
-            radio={2.5}
-            datos={{ "data-trazo": i }}
-          />
-        </g>
-      ))}
-      {!conDatos ? <SinDatos geo={geo}>Sin datos de ninguna caja en la última hora</SinDatos> : null}
+      {ancha.nodo}
     </MarcoGrafica>
   );
 }

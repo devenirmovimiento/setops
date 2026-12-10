@@ -703,7 +703,14 @@ no escala**: la capa de lectura es contenedor de anchura y `MarcoGrafica` pone e
 (`--unidades-por-px`, con división de unidades en `calc()`) y los ejes salen a 12 px en
 pantalla, del móvil (donde antes quedaban en 5 px) al monitor, con un tope de 20 unidades
 (15 y 16 en los rótulos de franja y la leyenda del explorador, que tienen menos hueco). Sin esa
-división, el tamaño de siempre. Una gráfica nueva usa `.grafica` y
+división, el tamaño de siempre. **En el móvil, además, otra forma**: un `viewBox` de 720 × 220
+en 320 px de pantalla deja el área en unos 80 px de alto. Las gráficas de líneas (`Grafica`,
+`GraficaExplorador`, la de «Comparar cajas»), la distribución y las barras de la actividad pasan
+a `MarcoGrafica` un segundo dibujo (`estrecha`: `ANCHO_ESTRECHO` 360 × `ALTO_ESTRECHO` 270 en
+`lib/grafica.ts`, con las fechas del eje aclaradas por `aclararMarcas`), y `graficas.css` enseña
+`.variante-estrecha` en vez de `.variante-ancha` con `@container contenido (width <= 40rem)`. El
+título, el resumen y la tabla van una sola vez; lo que se duplica es el SVG con su capa de
+lectura (en los tests, `soloAncha` quita el segundo). Una gráfica nueva usa `.grafica` y
 hereda el tope.
 
 **Una gráfica nueva, con `MarcoGrafica`.** Todas las gráficas SVG (las del histórico y del

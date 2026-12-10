@@ -26,7 +26,9 @@ import {
   type Ventana,
 } from "@/lib/explorador";
 import {
+  ANCHO_ESTRECHO,
   MARGENES,
+  aclararMarcas,
   cifra,
   escalaVertical,
   escalaX,
@@ -39,6 +41,7 @@ import {
   redondear,
   resumenSerie,
   tramos,
+  type Geometria,
   type PuntoLectura,
 } from "@/lib/grafica";
 import type { PuntoHistorico } from "@/lib/historico";
@@ -78,11 +81,13 @@ interface Props {
   cursor?: string;
 }
 
-/** Alto del área de dibujo, sin la leyenda de arriba. */
+/** Alto del área de dibujo, sin la leyenda de arriba; en la variante estrecha (el móvil), más. */
 const ALTO_AREA = 210;
-/** Alto de cada fila de la leyenda y entradas por fila. */
+const ALTO_AREA_ESTRECHA = 240;
+/** Alto de cada fila de la leyenda y entradas por fila (en la estrecha, dos). */
 const FILA_LEYENDA = 16;
 const POR_FILA = 3;
+const POR_FILA_ESTRECHA = 2;
 /** Marcadores que lleva cada línea, más o menos. */
 const MARCADORES_POR_SERIE = 8;
 
@@ -119,9 +124,13 @@ export function GraficaExplorador(props: Props) {
   const duracion = hasta_s - desde_s;
 
   // La leyenda va dentro del SVG, encima del área: agranda el margen de arriba.
-  const filasLeyenda = Math.ceil(series.length / POR_FILA);
-  const arr = 8 + filasLeyenda * FILA_LEYENDA;
-  const geo = geometria({ alto: arr + ALTO_AREA + MARGENES.aba, margenes: { arr } });
+  const geometriaCon = (porFila: number, altoArea: number, ancho?: number) => {
+    const arr = 8 + Math.ceil(series.length / porFila) * FILA_LEYENDA;
+    return geometria({ ancho, alto: arr + altoArea + MARGENES.aba, margenes: { arr } });
+  };
+  const geo = geometriaCon(POR_FILA, ALTO_AREA);
+  // La del móvil: más estrecha y más alta (MarcoGrafica enseña una u otra).
+  const geoEstrecha = geometriaCon(POR_FILA_ESTRECHA, ALTO_AREA_ESTRECHA, ANCHO_ESTRECHO);
 
   const datos = series.map((s) => {
     const serie = serieDe(s.puntos, magnitud);
@@ -148,10 +157,6 @@ export function GraficaExplorador(props: Props) {
   const conDatos = datos.some((d) => d.resumen !== null);
   const conBandas = datos.some((d) => d.banda !== null);
   const y = escalaY(valores, mag.minimoRango);
-  const px = escalaX(geo, desde_s, hasta_s);
-  const py = escalaVertical(geo, y.min, y.max);
-  // Cada punto representa su cubo: se dibuja en el centro.
-  const xc = (t: number) => px(t + cubo_s / 2);
 
   const marcas = posicionarMarcas(props.marcas ?? [], desde_s, hasta_s, geo.x0, geo.anchoArea);
   const conUnidad = (v: number) => `${cifra(v, mag.decimales)} ${mag.unidad}`;
@@ -174,18 +179,130 @@ export function GraficaExplorador(props: Props) {
   const porCaja = datos.map((d) => new Map(d.serie.flatMap((p) => (p.v === null ? [] : [[p.t, p.v] as const]))));
   const extremosPorCaja = datos.map((d) => new Map((d.banda ?? []).flatMap((p) => (p.v === null ? [] : [[p.t, p] as const]))));
   const instantes = [...new Set(porCaja.flatMap((m) => [...m.keys()]))].sort((a, b) => a - b);
-  const lectura: PuntoLectura[] = instantes.map((t) => ({
-    x: redondear(xc(t)),
-    titulo: fechaHora(t, zona),
-    valores: datos.flatMap((d, i) => {
-      const v = porCaja[i].get(t);
-      const e = extremosPorCaja[i].get(t);
-      const rango = e ? ` (${cifra(e.abajo, mag.decimales)}–${cifra(e.arriba, mag.decimales)})` : "";
-      return v === undefined
-        ? []
-        : [{ texto: `${series.length > 1 ? `${d.nombre}: ` : ""}${conUnidad(v)}${rango}`, y: redondear(py(v)), clase: `serie-e${d.indice}` }];
-    }),
-  }));
+  const ticks = marcasX(desde_s, hasta_s, zona);
+
+  // El dibujo y su lectura en una geometría: la ancha o la estrecha del móvil.
+  const dibujar = (geo: Geometria, estrecha: boolean) => {
+    const px = escalaX(geo, desde_s, hasta_s);
+    const py = escalaVertical(geo, y.min, y.max);
+    // Cada punto representa su cubo: se dibuja en el centro.
+    const xc = (t: number) => px(t + cubo_s / 2);
+    const marcas = posicionarMarcas(props.marcas ?? [], desde_s, hasta_s, geo.x0, geo.anchoArea);
+    const porFila = estrecha ? POR_FILA_ESTRECHA : POR_FILA;
+    // Recorte propio de cada variante: los dos SVG están en la misma página.
+    const recorte = estrecha ? `${idRecorte}-estrecha` : idRecorte;
+    const lectura: PuntoLectura[] = instantes.map((t) => ({
+      x: redondear(xc(t)),
+      titulo: fechaHora(t, zona),
+      valores: datos.flatMap((d, i) => {
+        const v = porCaja[i].get(t);
+        const e = extremosPorCaja[i].get(t);
+        const rango = e ? ` (${cifra(e.abajo, mag.decimales)}–${cifra(e.arriba, mag.decimales)})` : "";
+        return v === undefined
+          ? []
+          : [{ texto: `${series.length > 1 ? `${d.nombre}: ` : ""}${conUnidad(v)}${rango}`, y: redondear(py(v)), clase: `serie-e${d.indice}` }];
+      }),
+    }));
+    return {
+      lectura: {
+        puntos: lectura,
+        distanciaMax: (cubo_s / duracion) * geo.anchoArea,
+        marcas: marcas.map((m) => ({ x: redondear(m.x), texto: m.texto })),
+      },
+      nodo: (
+        <>
+          <defs>
+            <clipPath id={recorte}>
+              <rect x={geo.x0} y={geo.y0 - 4} width={geo.anchoArea} height={geo.altoArea + 8} />
+            </clipPath>
+          </defs>
+
+          {/* La leyenda, dentro del SVG para que salga también en la imagen descargada. */}
+          {datos.map((d, i) => {
+            const x = geo.x0 + (i % porFila) * (geo.anchoArea / porFila);
+            const yL = 12 + Math.floor(i / porFila) * FILA_LEYENDA;
+            return (
+              <g key={`l${d.indice}`}>
+                {d.banda ? <rect className={`banda-extremos serie-e${d.indice}`} x={x} y={yL - 5} width={30} height={10} /> : null}
+                <path className={`serie-explorador serie-e${d.indice}`} data-indice-serie={d.indice} d={`M${x},${yL}h30`} />
+                <path className={`marcador-explorador serie-e${d.indice}`} d={trazoMarcador(d.indice, x + 15, yL)} />
+                <text className="eje nombre-serie" x={x + 36} y={yL + 4}>
+                  {nombreCorto(d.nombre, estrecha ? 16 : 26)}
+                </text>
+              </g>
+            );
+          })}
+
+          <EjeY geo={geo} marcas={y.marcas} y={py} />
+          <EjeX geo={geo} marcas={(estrecha ? aclararMarcas(ticks, 4) : ticks).map((t) => ({ v: t, texto: etiquetaTiempo(t, duracion, zona) }))} x={px} />
+
+          <g clipPath={`url(#${recorte})`}>
+            {datos.map((d) => (
+              <BandaConsigna
+                key={`c${d.indice}`}
+                tramos={tramos(d.consigna ?? [], huecoMax)}
+                tipo={tipoConsigna}
+                cubo_s={cubo_s}
+                hasta_s={hasta_s}
+                x={px}
+                y={py}
+              />
+            ))}
+
+            {/* La banda de cada caja, debajo de todas las líneas: ninguna media queda tapada. */}
+            {datos.map((d) =>
+              d.banda ? (
+                <BandaExtremos
+                  key={`b${d.indice}`}
+                  tramos={tramos(d.banda, huecoMax)}
+                  x={xc}
+                  y={py}
+                  className={`serie-e${d.indice}`}
+                  datos={{ "data-banda-extremos": d.indice }}
+                />
+              ) : null,
+            )}
+
+            {datos.map((d) => {
+              const partes = tramos(d.serie, huecoMax);
+              const conDato = partes.flat();
+              const cada = Math.max(1, Math.ceil(conDato.length / MARCADORES_POR_SERIE));
+              // Desplazados de una caja a otra, para que no caigan todos en el mismo sitio.
+              const desfase = Math.floor((cada * d.indice) / ESTILOS_SERIE.length);
+              const sueltos = new Set(partes.filter((tr) => tr.length === 1).map((tr) => tr[0].t));
+              return (
+                <g key={`s${d.indice}`} data-serie={d.nombre}>
+                  <SerieLinea
+                    tramos={partes}
+                    x={xc}
+                    y={py}
+                    className={`serie-explorador serie-e${d.indice}`}
+                    claseSuelto={null}
+                    datos={{ "data-indice-serie": d.indice }}
+                  />
+                  {conDato.map((p, i) =>
+                    i % cada === desfase % cada || sueltos.has(p.t) ? (
+                      <path
+                        key={`m${p.t}`}
+                        className={`marcador-explorador serie-e${d.indice}`}
+                        d={trazoMarcador(d.indice, xc(p.t), py(p.v as number))}
+                      />
+                    ) : null,
+                  )}
+                </g>
+              );
+            })}
+          </g>
+
+          <MarcasVerticales geo={geo} marcas={marcas.map((m) => ({ ...m, texto: `${m.texto}, ${fechaHora(m.t, zona)}` }))} />
+
+          {!conDatos ? <SinDatos geo={geo} /> : null}
+        </>
+      ),
+    };
+  };
+  const ancha = dibujar(geo, false);
+  const estrecha = dibujar(geoEstrecha, true);
 
   return (
     <MarcoGrafica
@@ -205,12 +322,11 @@ export function GraficaExplorador(props: Props) {
             (marcas.length ? ` y ${marcas.length} ${marcas.length === 1 ? "marca" : "marcas"} del periodo` : "")
           : `${titulo}: sin datos en este periodo`,
       }}
+      estrecha={{ geo: geoEstrecha, lectura: estrecha.lectura, children: estrecha.nodo }}
       lectura={{
-        puntos: lectura,
-        distanciaMax: (cubo_s / duracion) * geo.anchoArea,
+        ...ancha.lectura,
         nombre: `Leer los valores de ${titulo}`,
         inicio: "ultimo",
-        marcas: marcas.map((m) => ({ x: redondear(m.x), texto: m.texto })),
         cursor: props.cursor ? { grupo: props.cursor, desde_s, hasta_s } : undefined,
         zoom: props.hrefZoom ? { href: props.hrefZoom, desde_s, hasta_s } : undefined,
         descarga: {
@@ -253,92 +369,7 @@ export function GraficaExplorador(props: Props) {
         ) : null
       }
     >
-      <defs>
-        <clipPath id={idRecorte}>
-          <rect x={geo.x0} y={geo.y0 - 4} width={geo.anchoArea} height={geo.altoArea + 8} />
-        </clipPath>
-      </defs>
-
-      {/* La leyenda, dentro del SVG para que salga también en la imagen descargada. */}
-      {datos.map((d, i) => {
-        const x = geo.x0 + (i % POR_FILA) * (geo.anchoArea / POR_FILA);
-        const yL = 12 + Math.floor(i / POR_FILA) * FILA_LEYENDA;
-        return (
-          <g key={`l${d.indice}`}>
-            {d.banda ? <rect className={`banda-extremos serie-e${d.indice}`} x={x} y={yL - 5} width={30} height={10} /> : null}
-            <path className={`serie-explorador serie-e${d.indice}`} data-indice-serie={d.indice} d={`M${x},${yL}h30`} />
-            <path className={`marcador-explorador serie-e${d.indice}`} d={trazoMarcador(d.indice, x + 15, yL)} />
-            <text className="eje nombre-serie" x={x + 36} y={yL + 4}>
-              {nombreCorto(d.nombre)}
-            </text>
-          </g>
-        );
-      })}
-
-      <EjeY geo={geo} marcas={y.marcas} y={py} />
-      <EjeX geo={geo} marcas={marcasX(desde_s, hasta_s, zona).map((t) => ({ v: t, texto: etiquetaTiempo(t, duracion, zona) }))} x={px} />
-
-      <g clipPath={`url(#${idRecorte})`}>
-        {datos.map((d) => (
-          <BandaConsigna
-            key={`c${d.indice}`}
-            tramos={tramos(d.consigna ?? [], huecoMax)}
-            tipo={tipoConsigna}
-            cubo_s={cubo_s}
-            hasta_s={hasta_s}
-            x={px}
-            y={py}
-          />
-        ))}
-
-        {/* La banda de cada caja, debajo de todas las líneas: ninguna media queda tapada. */}
-        {datos.map((d) =>
-          d.banda ? (
-            <BandaExtremos
-              key={`b${d.indice}`}
-              tramos={tramos(d.banda, huecoMax)}
-              x={xc}
-              y={py}
-              className={`serie-e${d.indice}`}
-              datos={{ "data-banda-extremos": d.indice }}
-            />
-          ) : null,
-        )}
-
-        {datos.map((d) => {
-          const partes = tramos(d.serie, huecoMax);
-          const conDato = partes.flat();
-          const cada = Math.max(1, Math.ceil(conDato.length / MARCADORES_POR_SERIE));
-          // Desplazados de una caja a otra, para que no caigan todos en el mismo sitio.
-          const desfase = Math.floor((cada * d.indice) / ESTILOS_SERIE.length);
-          const sueltos = new Set(partes.filter((tr) => tr.length === 1).map((tr) => tr[0].t));
-          return (
-            <g key={`s${d.indice}`} data-serie={d.nombre}>
-              <SerieLinea
-                tramos={partes}
-                x={xc}
-                y={py}
-                className={`serie-explorador serie-e${d.indice}`}
-                claseSuelto={null}
-                datos={{ "data-indice-serie": d.indice }}
-              />
-              {conDato.map((p, i) =>
-                i % cada === desfase % cada || sueltos.has(p.t) ? (
-                  <path
-                    key={`m${p.t}`}
-                    className={`marcador-explorador serie-e${d.indice}`}
-                    d={trazoMarcador(d.indice, xc(p.t), py(p.v as number))}
-                  />
-                ) : null,
-              )}
-            </g>
-          );
-        })}
-      </g>
-
-      <MarcasVerticales geo={geo} marcas={marcas.map((m) => ({ ...m, texto: `${m.texto}, ${fechaHora(m.t, zona)}` }))} />
-
-      {!conDatos ? <SinDatos geo={geo} /> : null}
+      {ancha.nodo}
     </MarcoGrafica>
   );
 }

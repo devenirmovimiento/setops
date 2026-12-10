@@ -9,6 +9,15 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+## Web 0.12.0 — 2026-12-10
+
+- (web) **Gráficas más altas en el móvil.** Las de líneas del «Histórico» y del explorador, las
+  de «Comparar cajas», las distribuciones y las barras de la actividad llevan un segundo dibujo
+  para pantallas estrechas, de 360 de ancho y más alto: el área pasa de unos 80 px de alto a
+  unos 200, con menos fechas en el eje para que quepan. El CSS enseña uno u otro según el ancho.
+- (web) **Arreglo:** el mapa de distribuciones con varias cajas ensanchaba la página en el móvil
+  (la tabla de comparación empujaba la columna); ahora la tabla se desplaza en su sitio.
+
 ## Web 0.11.0 — 2026-12-10
 
 - (web) **Rótulos de las gráficas legibles a cualquier ancho.** La letra de los ejes ya no

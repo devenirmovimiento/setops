@@ -73,9 +73,10 @@ Las tareas viven en Incubar (objetivo «Setops»), encadenadas con dependencias 
   rápidos en `/graficas` (tipo, periodo, cajas y magnitudes a un toque); panel «Configurar» que
   enseña solo lo del tipo marcado, con «Ver» pegado abajo; bandas más tenues con varias cajas;
   descarga PNG/SVG en una línea discreta.
-- Queda: en el móvil las gráficas siguen siendo bajas (el `viewBox` de 720 × 220 se queda en
-  unos 320 × 100 px); haría falta una geometría propia para pantallas estrechas. Y el rango
-  libre aún pide marcar «Entre dos fechas» además de poner las fechas.
+- Hecho en web 0.12.0 (2026-12-10): gráficas más altas en el móvil, con un segundo dibujo de
+  360 × 270 para pantallas estrechas en líneas, comparar cajas, distribución y actividad.
+- Queda: el rango libre aún pide marcar «Entre dos fechas» además de poner las fechas; las
+  gráficas del rendimiento de cultivos y la salud de la placa siguen con un solo dibujo.
 
 ## Reglas para todas las tareas
 

@@ -13,8 +13,11 @@
 // la placa en la gráfica de su señal WiFi (bloque «Salud» de /placas/<id>).
 
 import {
+  ALTO_ESTRECHO,
   ALTO_GRAFICA,
+  ANCHO_ESTRECHO,
   MARGENES,
+  aclararMarcas,
   cifra,
   escalaVertical,
   escalaX,
@@ -32,6 +35,7 @@ import {
   tramos,
   tramosActividad,
   valoresPorHora,
+  type Geometria,
   type MarcaGrafica,
   type PuntoLectura,
   type PuntoSerie,
@@ -180,11 +184,11 @@ export function Grafica(props: Props) {
     return [{ clave: (a.campo ?? a.salida)!, nombre: a.nombre, tramos: tramosActividad(fracciones, cubo_s), texto }];
   });
   // Las franjas van entre el área de la gráfica y las etiquetas del eje X: agrandan el margen de abajo.
-  const geo = geometria({ alto: ALTO_GRAFICA + franjas.length * ALTO_FRANJA, margenes: { aba: MARGENES.aba + franjas.length * ALTO_FRANJA } });
-  const px = escalaX(geo, desde_s, hasta_s);
-  const py = escalaVertical(geo, y.min, y.max);
-  // Cada punto representa su cubo: se dibuja en el centro.
-  const xc = (t: number) => px(Math.min(hasta_s, t + cubo_s / 2));
+  const altoFranjas = franjas.length * ALTO_FRANJA;
+  const margenes = { aba: MARGENES.aba + altoFranjas };
+  const geo = geometria({ alto: ALTO_GRAFICA + altoFranjas, margenes });
+  // La del móvil: más estrecha y más alta (MarcoGrafica enseña una u otra).
+  const geoEstrecha = geometria({ ancho: ANCHO_ESTRECHO, alto: ALTO_ESTRECHO + altoFranjas, margenes });
 
   const ultimo = [...serie].reverse().find((p) => p.v !== null);
   const resumen = resumenSerie(serie);
@@ -209,10 +213,12 @@ export function Grafica(props: Props) {
     consigna.tipo === "banda" ? " con banda de consigna" : consigna.tipo === "maximo" ? " con máximo de consigna" : "";
 
   const etiquetaFranjas = franjas.length ? `. Actividad: ${franjas.map((f) => f.texto).join(". ")}` : "";
-  const marcas = posicionarMarcas(props.marcas ?? [], desde_s, hasta_s, geo.x0, geo.anchoArea).map((m) => ({
-    ...m,
-    texto: `${m.etiqueta}, ${fechaHora(m.t, zona)}`,
-  }));
+  const marcasEn = (g: Geometria) =>
+    posicionarMarcas(props.marcas ?? [], desde_s, hasta_s, g.x0, g.anchoArea).map((m) => ({
+      ...m,
+      texto: `${m.etiqueta}, ${fechaHora(m.t, zona)}`,
+    }));
+  const marcas = marcasEn(geo);
   const etiquetaMarcas = marcas.length ? `. ${props.tituloMarcas ?? "Diario"}: ${marcas.map((m) => m.texto).join(". ")}` : "";
 
   // Lo que se lee con el puntero o el teclado: un punto por cubo con dato, con el valor de
@@ -220,15 +226,47 @@ export function Grafica(props: Props) {
   const principal = new Map(conValor(serie).map((p) => [p.t, p.v as number]));
   const deSegunda = new Map(segunda ? conValor(serieSegunda).map((p) => [p.t, p.v as number]) : []);
   const instantes = [...new Set([...principal.keys(), ...deSegunda.keys()])].sort((a, b) => a - b);
-  const lectura: PuntoLectura[] = instantes.map((t) => {
-    const v = principal.get(t);
-    const s = deSegunda.get(t);
-    const valores = [
-      v === undefined ? null : { texto: segunda ? `${segunda.nombrePrincipal} ${conUnidad(v)}` : conUnidad(v), y: redondear(py(v)) },
-      s === undefined || !segunda ? null : { texto: `${segunda.nombre} ${conUnidad(s)}`, y: redondear(py(s)), clase: "punto-lectura-segunda" },
-    ].filter((x) => x !== null);
-    return { x: redondear(xc(t)), titulo: fechaHora(t, zona), valores };
-  });
+  const ticks = marcasX(desde_s, hasta_s, zona);
+
+  // El dibujo y su lectura en una geometría: la ancha o la estrecha del móvil.
+  const dibujar = (g: Geometria, estrecha: boolean) => {
+    const px = escalaX(g, desde_s, hasta_s);
+    const py = escalaVertical(g, y.min, y.max);
+    // Cada punto representa su cubo: se dibuja en el centro.
+    const xc = (t: number) => px(Math.min(hasta_s, t + cubo_s / 2));
+    const marcasG = marcasEn(g);
+    const lectura: PuntoLectura[] = instantes.map((t) => {
+      const v = principal.get(t);
+      const s = deSegunda.get(t);
+      const valores = [
+        v === undefined ? null : { texto: segunda ? `${segunda.nombrePrincipal} ${conUnidad(v)}` : conUnidad(v), y: redondear(py(v)) },
+        s === undefined || !segunda ? null : { texto: `${segunda.nombre} ${conUnidad(s)}`, y: redondear(py(s)), clase: "punto-lectura-segunda" },
+      ].filter((x) => x !== null);
+      return { x: redondear(xc(t)), titulo: fechaHora(t, zona), valores };
+    });
+    return {
+      lectura: {
+        puntos: lectura,
+        distanciaMax: (cubo_s / (hasta_s - desde_s)) * g.anchoArea,
+        marcas: marcasG.map((m) => ({ x: redondear(m.x), texto: m.texto })),
+      },
+      nodo: (
+        <>
+          <EjeY geo={g} marcas={y.marcas} y={py} />
+          <EjeX geo={g} marcas={(estrecha ? aclararMarcas(ticks, 4) : ticks).map((t) => ({ v: t, texto: etiquetaX(t, conHora, zona) }))} x={px} />
+          <BandaConsigna tramos={tramosConsigna} tipo={consigna.tipo} cubo_s={cubo_s} hasta_s={hasta_s} x={px} y={py} />
+          <SerieLinea tramos={tramosSerie} x={xc} y={py} className="serie" datos={{ "data-serie": "principal" }} />
+          <SerieLinea tramos={tramosSegunda} x={xc} y={py} className="serie serie-segunda" datos={{ "data-serie": "segunda" }} />
+          {tramosFuera.length > 0 ? <SerieLinea tramos={tramosFuera} x={xc} y={py} className="serie serie-fuera" datos={{ "data-serie": "fuera" }} /> : null}
+          <MarcasVerticales geo={g} marcas={marcasG} />
+          <FranjasActuador geo={g} franjas={franjas} x={px} desde_s={desde_s} hasta_s={hasta_s} />
+          {!conDatos && !segunda ? <SinDatos geo={g} /> : null}
+        </>
+      ),
+    };
+  };
+  const ancha = dibujar(geo, false);
+  const estrecha = dibujar(geoEstrecha, true);
 
   return (
     <MarcoGrafica
@@ -255,13 +293,12 @@ export function Grafica(props: Props) {
           etiquetaMarcas,
       }}
       lectura={{
-        puntos: lectura,
-        distanciaMax: (cubo_s / (hasta_s - desde_s)) * geo.anchoArea,
+        ...ancha.lectura,
         nombre: `Leer los valores de ${titulo}`,
         inicio: "ultimo",
-        marcas: marcas.map((m) => ({ x: redondear(m.x), texto: m.texto })),
         cursor: props.cursor ? { grupo: props.cursor, desde_s, hasta_s } : undefined,
       }}
+      estrecha={{ geo: geoEstrecha, lectura: estrecha.lectura, children: estrecha.nodo }}
       despues={
         <>
           {segunda ? (
@@ -336,15 +373,7 @@ export function Grafica(props: Props) {
         ) : null
       }
     >
-      <EjeY geo={geo} marcas={y.marcas} y={py} />
-      <EjeX geo={geo} marcas={marcasX(desde_s, hasta_s, zona).map((t) => ({ v: t, texto: etiquetaX(t, conHora, zona) }))} x={px} />
-      <BandaConsigna tramos={tramosConsigna} tipo={consigna.tipo} cubo_s={cubo_s} hasta_s={hasta_s} x={px} y={py} />
-      <SerieLinea tramos={tramosSerie} x={xc} y={py} className="serie" datos={{ "data-serie": "principal" }} />
-      <SerieLinea tramos={tramosSegunda} x={xc} y={py} className="serie serie-segunda" datos={{ "data-serie": "segunda" }} />
-      {tramosFuera.length > 0 ? <SerieLinea tramos={tramosFuera} x={xc} y={py} className="serie serie-fuera" datos={{ "data-serie": "fuera" }} /> : null}
-      <MarcasVerticales geo={geo} marcas={marcas} />
-      <FranjasActuador geo={geo} franjas={franjas} x={px} desde_s={desde_s} hasta_s={hasta_s} />
-      {!conDatos && !segunda ? <SinDatos geo={geo} /> : null}
+      {ancha.nodo}
     </MarcoGrafica>
   );
 }
