@@ -1,0 +1,29 @@
+/* 4. Componentes · Estado general de una caja (`EstadoGeneral`, estado-general.tsx): un `.chip`
+   con su forma delante. Entra con un fundido al aparecer o cambiar de nivel (la animación se
+   apaga sola con «reducir movimiento», base.css). */
+
+.estado-general {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espacio-1);
+  animation: entrar var(--mov) var(--curva);
+}
+
+.estado-general-forma {
+  font-size: var(--letra-pequena);
+  line-height: var(--interlinea-justa);
+}
+
+/* En estrecho la fila del título no puede partirse (tests/e2e/movil.e2e.ts): «En orden» no se
+   pinta (lo dice que no haya nada), y lo demás va solo con su forma y su cifra. */
+@media (width <= 40rem) {
+  .estado-general[data-estado-general="bien"] {
+    display: none;
+  }
+}
+
+@media print {
+  .estado-general {
+    animation: none;
+  }
+}

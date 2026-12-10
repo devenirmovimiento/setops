@@ -1,4 +1,5 @@
 import Link from "@/app/componentes/enlace";
+import { EstadoGeneral } from "../../componentes/estado-general";
 import { notFound } from "next/navigation";
 import { Fragment } from "react";
 import { CAPACIDADES } from "@/lib/api-estacion/tipos";
@@ -179,6 +180,7 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
           <>
             {fuera ? <InsigniaFueraDeServicio /> : null}
             <InsigniaManual estado={ctx.vivo.estado} />
+            {fuera && ctx.general.nivel === "parada" ? null : <EstadoGeneral general={ctx.general} />}
             <EstadoConexion conexion={conexion} />
             <AutoRefresco segundos={5} datos={ahora} zona={zona} ambito={{ estaciones: [estacion.id] }} />
           </>
