@@ -359,6 +359,17 @@ export function insigniaTareas(r: { vencidas: number; hoy: number }): EntradaNav
 }
 
 /**
+ * Contador de la entrada de una estación: cuántas alertas pendientes tiene (activas y sin
+ * posponer, `alertasPendientes`), con su texto para lectores de pantalla; `undefined` si
+ * ninguna. `urgente` si alguna es grave. Así el «2 alertas activas» de arriba dice de qué caja.
+ */
+export function insigniaEstacion(alertas: readonly { gravedad: string }[]): EntradaNav["insignia"] {
+  const n = alertas.length;
+  if (n <= 0) return undefined;
+  return { texto: String(n), etiqueta: n === 1 ? "1 alerta activa" : `${n} alertas activas`, urgente: alertas.some((a) => a.gravedad === "grave") };
+}
+
+/**
  * Cookie con lo que se ha visto de la actividad (`corte.visto`, segundos Unix;
  * src/lib/centro-actividad.ts). La escribe el navegador mientras está en /actividad
  * (componentes/marcar-actividad.tsx). Es del dispositivo, como el tema y la barra: la web no

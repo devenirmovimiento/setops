@@ -15,6 +15,7 @@
 // no hay `<section id>` en el panel fuera de la lista. Un enlace
 // a una sección se hace con `rutaSeccion`, que sabe en qué subpágina está.
 
+import type { EstadoGeneralCaja } from "./estado-general";
 import type { Vista } from "./vista";
 
 export type GrupoEstacion =
@@ -214,7 +215,15 @@ export function rutaPlaca(estacionId: number): string {
 }
 
 /** Las pestañas de la cabecera de una estación: sus subpáginas. */
-export function pestanasEstacion(estacionId: number): { id: PaginaEstacion; titulo: string; href: string }[] {
+/** Una pestaña de la estación, con su marca si dentro hay algo pendiente (`Pestana` de la cabecera). */
+export interface PestanaEstacion {
+  id: PaginaEstacion;
+  titulo: string;
+  href: string;
+  marca?: { tono: "aviso" | "peligro" | "info"; etiqueta: string };
+}
+
+export function pestanasEstacion(estacionId: number): PestanaEstacion[] {
   return PAGINAS_ESTACION.map((p) => ({ id: p.id, titulo: p.titulo, href: rutaPagina(estacionId, p.id) }));
 }
 
@@ -234,4 +243,27 @@ export function gruposDe(presentes: Presentes = {}, pagina?: PaginaEstacion): Gr
       return { ...g, secciones: suyas, conTitulo: !(todas.length === 1 && todas[0].titulo === g.titulo) };
     })
     .filter((g) => g.secciones.length > 0);
+}
+
+/**
+ * Las marcas de las pestañas, con lo que ya sabe el contexto (sin consultas nuevas): «Ahora»,
+ * con los avisos o lo grave de la caja; «Mantenimiento», con los mantenimientos vencidos o un
+ * firmware nuevo que no se instala solo.
+ */
+export function pestanasConMarcas(
+  pestanas: PestanaEstacion[],
+  general: EstadoGeneralCaja,
+  vencidos: number,
+  firmware: string | null,
+): PestanaEstacion[] {
+  return pestanas.map((p) => {
+    if (p.id === "ahora" && (general.nivel === "aviso" || general.nivel === "grave")) {
+      return { ...p, marca: { tono: general.nivel === "grave" ? "peligro" : "aviso", etiqueta: general.texto } };
+    }
+    if (p.id === "mantenimiento" && vencidos > 0) {
+      return { ...p, marca: { tono: "aviso", etiqueta: vencidos === 1 ? "1 mantenimiento vencido" : `${vencidos} mantenimientos vencidos` } };
+    }
+    if (p.id === "mantenimiento" && firmware) return { ...p, marca: { tono: "info", etiqueta: `firmware ${firmware} disponible` } };
+    return p;
+  });
 }

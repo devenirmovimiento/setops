@@ -109,6 +109,20 @@
   font-weight: var(--peso-medio);
 }
 
+/* Fuera de consigna se ve en la tesela entera, sin leer el texto pequeño: un borde de aviso
+   (el estado sigue diciéndolo con su forma ▼ ▲ y su palabra, no solo con color). Sin lectura,
+   el borde discontinuo. */
+.medida[data-frente="por debajo"],
+.medida[data-frente="por encima"] {
+  outline: var(--grosor-medio) solid var(--aviso-borde);
+  outline-offset: calc(var(--grosor-medio) * -1);
+}
+
+.medida[data-frente="sin datos"] {
+  outline: var(--grosor-fino) dashed var(--borde-control);
+  outline-offset: calc(var(--grosor-fino) * -1);
+}
+
 /* La forma de un estado (● ▼ ▲ ○ en una medida, ● ○ ‖ ◆ en una salida), en su hueco fijo. */
 .forma-estado {
   display: inline-block;
@@ -270,6 +284,8 @@
   transform: translateX(-50%);
   background: var(--texto);
   clip-path: polygon(0 0, 100% 0, 50% 100%);
+  /* Con cada refresco se desliza a su sitio nuevo: se ve hacia dónde va la medida. */
+  transition: left var(--mov) var(--curva);
 }
 
 /* Fuera de la escala, la marca se pega al borde y apunta hacia fuera. */

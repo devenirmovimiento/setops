@@ -44,6 +44,7 @@ const {
   esOrdenDeFabrica,
   grupoActivo,
   insigniaActividad,
+  insigniaEstacion,
   leerBarra,
   leerOrdenNav,
   moverEnNav,
@@ -255,6 +256,12 @@ describe("barra lateral", () => {
       "sistema",
       "estacion",
     ]);
+  });
+
+  it("la entrada de una estación lleva cuántas alertas pendientes tiene, urgente si alguna es grave", () => {
+    expect(insigniaEstacion([])).toBeUndefined();
+    expect(insigniaEstacion([{ gravedad: "aviso" }])).toEqual({ texto: "1", etiqueta: "1 alerta activa", urgente: false });
+    expect(insigniaEstacion([{ gravedad: "aviso" }, { gravedad: "grave" }])).toEqual({ texto: "2", etiqueta: "2 alertas activas", urgente: true });
   });
 
   it("«Actividad» señala lo importante nuevo, y lo oculta al abrirla hasta que llegue otra cosa", () => {

@@ -8,6 +8,7 @@ import {
   PAGINAS_ESTACION,
   SECCIONES_ESTACION,
   gruposDe,
+  pestanasConMarcas,
   pestanasEstacion,
   SECCIONES_PLEGADAS,
   rutaArmado,
@@ -198,7 +199,7 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
             </span>
           ) : null
         }
-        pestanas={pestanasEstacion(estacion.id)}
+        pestanas={pestanasConMarcas(pestanasEstacion(estacion.id), ctx.general, ctx.mantenimiento.filter((m) => m.vencido).length, actualizacionPendiente && !estacion.ota_auto ? actualizacionPendiente.version : null)}
         actual={pagina}
         etiqueta="Subsecciones de la estación"
       />
@@ -268,3 +269,4 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
     </>
   );
 }
+

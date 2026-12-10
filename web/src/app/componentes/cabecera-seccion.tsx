@@ -42,7 +42,14 @@ export interface Pestana {
   id: string;
   titulo: string;
   href: string;
+  /**
+   * Algo pendiente dentro (un mantenimiento vencido, avisos de la caja, un firmware nuevo): una
+   * forma tras el título (▲ aviso, ✕ peligro, ● info) y la etiqueta para el lector de pantalla.
+   */
+  marca?: { tono: "aviso" | "peligro" | "info"; etiqueta: string };
 }
+
+const FORMA_MARCA: Record<NonNullable<Pestana["marca"]>["tono"], string> = { aviso: "▲", peligro: "✕", info: "●" };
 
 export function CabeceraSeccion({
   titulo,
@@ -169,6 +176,12 @@ export function CabeceraSeccion({
                   aria-keyshortcuts={!conTeclas ? undefined : p === anterior ? "ArrowLeft" : p === siguiente ? "ArrowRight" : undefined}
                 >
                   {p.titulo}
+                  {p.marca ? (
+                    <span className="pestana-marca" data-marca-pestana={p.marca.tono} title={p.marca.etiqueta}>
+                      <span aria-hidden="true">{FORMA_MARCA[p.marca.tono]}</span>
+                      <span className="solo-lector"> ({p.marca.etiqueta})</span>
+                    </span>
+                  ) : null}
                 </Link>
                 {editando ? <CasillaVista vista={estado.vista!.id} clave={clave} visible={visible} nombre={`Pestaña ${p.titulo}`} /> : null}
               </li>

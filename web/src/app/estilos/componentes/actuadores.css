@@ -374,7 +374,25 @@
 }
 
 .acciones-caja .accion-caja-titulo {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--espacio-1);
   font-weight: var(--peso-medio);
+}
+
+/* Lo que pide atención, con el fondo y el borde de su tono (y su icono delante del título). */
+.acciones-caja > li[data-tono="aviso"] {
+  background: var(--aviso-fondo);
+  color: var(--aviso);
+  outline: var(--grosor-fino) solid var(--aviso-borde);
+  outline-offset: calc(var(--grosor-fino) * -1);
+}
+
+.acciones-caja > li[data-tono="peligro"] {
+  background: var(--peligro-fondo);
+  color: var(--peligro);
+  outline: var(--grosor-fino) solid var(--peligro-borde);
+  outline-offset: calc(var(--grosor-fino) * -1);
 }
 
 .acciones-caja .accion-caja-estado {

@@ -2,6 +2,7 @@
 // caja dibujada con sus salidas y, al lado, lo que se puede hacer con ella), «Diagnóstico» y las acciones
 // (pausa, servicio y anotar en el diario de sus cultivos).
 
+import { IconoTono } from "../../../componentes/aviso";
 import Link from "@/app/componentes/enlace";
 import { CAPACIDADES, bombaBloqueada } from "@/lib/api-estacion/tipos";
 import { diasTranscurridos } from "@/lib/cultivos";
@@ -62,12 +63,14 @@ function hora(minuto: number): string {
 export function AccionesCaja({ ctx, esquema }: { ctx: ContextoPanel; esquema: DatosEsquemaCaja }) {
   const { estacion, vivo, fuera, cultivo, mantenimiento, hasta_s, zona } = ctx;
   const estado = vivo.estado;
-  const filas: { clave: string; titulo: string; estado: string; enlace: { href: string; texto: string } }[] = [];
+  // `tono`: lo que pide atención se pinta con el suyo (aviso o peligro) y su icono; lo normal, sin.
+  const filas: { clave: string; titulo: string; estado: string; enlace: { href: string; texto: string }; tono?: "aviso" | "peligro" }[] = [];
   if (tieneCapacidad(estacion, CAPACIDADES.pausa) || fuera) {
     const pausa = estado?.pausa;
     filas.push({
       clave: "pausa",
       titulo: "Pausa",
+      tono: fuera || pausa?.activa ? "aviso" : undefined,
       estado: fuera ? "Fuera de servicio: no regula nada." : pausa?.activa ? `En pausa: vuelve a regular en unos ${duracion(pausa.restante_s)}.` : "Regulando.",
       enlace: fuera
         ? { href: "#servicio", texto: "Ponerla en servicio" }
@@ -81,6 +84,7 @@ export function AccionesCaja({ ctx, esquema }: { ctx: ContextoPanel; esquema: Da
     filas.push({
       clave: "deposito",
       titulo: "Depósito",
+      tono: bloqueada || agua === false ? "peligro" : vencido ? "aviso" : undefined,
       estado: bloqueada
         ? "La bomba de rellenado está bloqueada."
         : agua === false
@@ -101,6 +105,7 @@ export function AccionesCaja({ ctx, esquema }: { ctx: ContextoPanel; esquema: Da
     filas.push({
       clave: "manual",
       titulo: "Control manual",
+      tono: aMano.length > 0 ? "aviso" : undefined,
       estado: aMano.length === 0 ? "Todo en automático." : `${resumenManual(aMano)}.`,
       enlace: { href: "#lista-salidas", texto: aMano.length === 0 ? "Toca una salida para encenderla o apagarla" : "Volver a automático" },
     });
@@ -134,8 +139,11 @@ export function AccionesCaja({ ctx, esquema }: { ctx: ContextoPanel; esquema: Da
   return (
     <ul className="acciones-caja lista-limpia pila hueco-2" aria-label="Qué hacer con la caja" data-acciones-caja>
       {filas.map((f) => (
-        <li key={f.clave} data-accion-caja={f.clave}>
-          <span className="accion-caja-titulo">{f.titulo}</span>
+        <li key={f.clave} data-accion-caja={f.clave} data-tono={f.tono}>
+          <span className="accion-caja-titulo">
+            {f.tono ? <IconoTono tono={f.tono} /> : null}
+            {f.titulo}
+          </span>
           <span className="accion-caja-estado">{f.estado}</span>
           <Link href={f.enlace.href}>{f.enlace.texto}</Link>
         </li>

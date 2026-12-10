@@ -3,6 +3,7 @@
 import { describe, expect, it } from "vitest";
 import type { EstadoEstacion } from "@/lib/api-estacion/tipos";
 import { cajaQueToca, estadoGeneral } from "@/lib/estado-general";
+import { pestanasConMarcas, pestanasEstacion } from "@/lib/secciones-estacion";
 import { colaQueToca, type AlertaQueToca, type AvisoQueToca } from "@/lib/que-toca";
 import { ESTADO } from "@/app/referencia/componentes/piezas/estado-estacion";
 
@@ -62,5 +63,23 @@ describe("estadoGeneral", () => {
 
   it("una medida fuera de banda sin alerta no cambia el estado (la niebla a ráfagas parpadea)", () => {
     expect(estadoGeneral(cola(con({ control: { ...ESTADO.control, humedad_pct: 60 } })))).toMatchObject({ nivel: "bien" });
+  });
+});
+
+describe("marcas de las pestañas de la estación (pestanasConMarcas)", () => {
+  const base = pestanasEstacion(1);
+  const marca = (p: ReturnType<typeof pestanasConMarcas>, id: string) => p.find((x) => x.id === id)?.marca;
+  const bien = { nivel: "bien" as const, texto: "En orden", motivos: [] };
+
+  it("sin nada pendiente, ninguna", () => {
+    expect(pestanasConMarcas(base, bien, 0, null).every((p) => !p.marca)).toBe(true);
+  });
+
+  it("«Ahora» con los avisos; «Mantenimiento» con lo vencido o, si no, el firmware nuevo", () => {
+    const p = pestanasConMarcas(base, { nivel: "grave", texto: "1 grave", motivos: [] }, 2, "0.23.0");
+    expect(marca(p, "ahora")).toEqual({ tono: "peligro", etiqueta: "1 grave" });
+    expect(marca(p, "mantenimiento")).toEqual({ tono: "aviso", etiqueta: "2 mantenimientos vencidos" });
+    expect(marca(pestanasConMarcas(base, bien, 0, "0.23.0"), "mantenimiento")).toEqual({ tono: "info", etiqueta: "firmware 0.23.0 disponible" });
+    expect(marca(p, "historico")).toBeUndefined();
   });
 });
