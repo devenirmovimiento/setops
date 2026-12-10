@@ -13,7 +13,7 @@
 // Determinista: el servidor corre con la fecha parada (reloj-fijo.mjs) y las estaciones de la
 // demo congeladas (`SETOPS_DEMO_CONGELADA`), el navegador con la misma fecha parada, el
 // movimiento reducido, las animaciones apagadas y sin cursor de texto; la zona horaria, el
-// idioma y la escala de píxel son fijos. El render de la letra sí depende de la máquina, por
+// idioma y la escala de píxel son fijos, y la letra va sin subpíxel. El render de la letra sí depende de la máquina, por
 // eso las referencias van por plataforma (sistema y versión de Chromium) y se comparan en la
 // misma en que se generaron.
 
@@ -27,7 +27,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { SECCIONES_CATALOGO } from "@/app/referencia/componentes/secciones";
 import { arrancarEntorno, type EntornoE2E } from "../e2e/entorno";
 import { comparar, MAXIMO_DISTINTOS, TOLERANCIA_CANAL } from "./comparar";
-import { escribirPng, leerPng } from "./png";
+import { escribirPng, leerPng, type Imagen } from "./png";
 
 /** El instante en que se para el reloj: un martes de mayo a las 10:30 en Madrid. */
 const AHORA_MS = Date.UTC(2026, 4, 12, 8, 30, 0);
@@ -40,7 +40,11 @@ type Tema = "claro" | "oscuro";
 const AQUI = fileURLToPath(new URL(".", import.meta.url));
 const ACTUALIZAR = process.env.SETOPS_VISUAL_ACTUALIZAR === "si";
 
-const navegador: Browser | null = await chromium.launch().catch(() => null);
+// Letra siempre en escala de grises: el subpíxel depende del entorno y no de la máquina (en
+// Fedora, `10-sub-pixel-rgb-for-kde.conf` lo enciende solo si `XDG_CURRENT_DESKTOP` dice KDE),
+// así que sin esto la misma plataforma daba capturas distintas desde una terminal del
+// escritorio y desde un servicio.
+const navegador: Browser | null = await chromium.launch({ args: ["--disable-lcd-text"] }).catch(() => null);
 
 /**
  * Dónde se generaron las referencias: el sistema (de /etc/os-release) y la versión mayor de
@@ -72,7 +76,6 @@ const RESULTADOS = path.join(AQUI, "resultados");
 const carpeta = mkdtempSync(path.join(os.tmpdir(), "setops-visual-"));
 const BASE_DEMO = path.join(carpeta, "demo.db");
 let e: EntornoE2E;
-const contextos = new Map<string, BrowserContext>();
 /** Las capturas hechas en esta ejecución, para borrar al actualizar las que ya no existen. */
 const hechas = new Set<string>();
 let totalPrevisto = 0;
@@ -94,10 +97,16 @@ beforeAll(async () => {
     SETOPS_RELOJ_FIJO_MS: String(AHORA_MS),
     NODE_OPTIONS: `${process.env.NODE_OPTIONS ?? ""} --import ${reloj}`.trim(),
   });
+  // Abrir «Placa y composición» por primera vez apunta lo que ha cambiado en la placa desde la
+  // siembra, y según quién acabe antes la lista de «Cambios» lo enseña ya o en la visita
+  // siguiente. Una visita antes de capturar deja eso hecho para todas.
+  const db = new DatabaseSync(BASE_DEMO, { readOnly: true });
+  const estaciones = db.prepare("SELECT id FROM estaciones").all() as { id: number }[];
+  db.close();
+  for (const { id } of estaciones) await (await fetch(`${e.url}/estaciones/${id}/composicion`)).text();
 }, 600_000);
 
 afterAll(async () => {
-  for (const c of contextos.values()) await c.close();
   await navegador?.close();
   await e?.parar();
   rmSync(carpeta, { recursive: true, force: true });
@@ -107,13 +116,15 @@ afterAll(async () => {
   }
 });
 
-/** Un contexto por tema y ancho: la cookie del tema, la fecha parada y nada que se mueva. */
-async function contexto(tema: Tema, ancho: Ancho): Promise<BrowserContext> {
-  const clave = `${tema}-${ancho}`;
-  const hecho = contextos.get(clave);
-  if (hecho) return hecho;
+/**
+ * Una página en un contexto nuevo: la cookie del tema, la fecha parada y nada que se mueva. Un
+ * contexto por captura, no uno por tema y ancho: compartido, lo que dejaba una página (lo
+ * visitado hace poco en la barra lateral, las imágenes ya escaladas) cambiaba la siguiente, y
+ * una captura salía distinta según se lanzara sola o con toda la batería.
+ */
+async function nuevaPagina(tema: Tema, ancho: Ancho): Promise<Page> {
   const movil = ancho === "movil";
-  const c = await navegador!.newContext({
+  const c: BrowserContext = await navegador!.newContext({
     viewport: { width: ANCHOS[ancho], height: ALTO_VENTANA },
     deviceScaleFactor: 1,
     isMobile: movil,
@@ -125,8 +136,7 @@ async function contexto(tema: Tema, ancho: Ancho): Promise<BrowserContext> {
   });
   await c.addCookies([{ name: "setops_tema", value: tema, url: e.url }]);
   await c.clock.setFixedTime(AHORA_MS);
-  contextos.set(clave, c);
-  return c;
+  return c.newPage();
 }
 
 /** El primer id de una consulta sobre la base de la demo. */
@@ -155,6 +165,13 @@ async function abrir(p: Page, ruta: string): Promise<void> {
   await p.waitForTimeout(300);
   await normalizarTextos(p);
   await ventanaDeAltoCompleto(p);
+  // Al agrandar la ventana, Chromium vuelve a pintar las imágenes escaladas; si se captura antes
+  // de que acabe, los bordes redondeados de una foto salen con unos píxeles distintos.
+  await p.evaluate(async () => {
+    await Promise.all([...document.images].map((i) => i.decode().catch(() => undefined)));
+    await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+  });
+  await p.waitForTimeout(200);
 }
 
 /** La versión de la web, que cambia en cada publicación y no debe romper las capturas. */
@@ -196,21 +213,53 @@ async function ventanaDeAltoCompleto(p: Page): Promise<void> {
   }
 }
 
-/** Captura (la página entera o un elemento) y la compara con su referencia. */
-async function capturar(nombre: string, p: Page, selector?: string): Promise<void> {
+/** Abre la ruta en una página nueva, captura (la página entera o un elemento) y la cierra. */
+async function tomar(tema: Tema, ancho: Ancho, ruta: string, selector?: string): Promise<Imagen> {
+  const p = await nuevaPagina(tema, ancho);
+  try {
+    await abrir(p, ruta);
+    const opciones = { animations: "disabled", caret: "hide", scale: "css" } as const;
+    return leerPng(selector ? await p.locator(selector).first().screenshot(opciones) : await p.screenshot(opciones));
+  } finally {
+    await p.context().close();
+  }
+}
+
+/** Intentos de una captura que no coincide con su referencia antes de darla por cambiada. */
+const INTENTOS = 3;
+
+const iguales = (a: Imagen, b: Imagen) => comparar(a, b).distintos <= MAXIMO_DISTINTOS;
+
+/**
+ * Captura y compara con la referencia. Chromium pinta de vez en cuando las esquinas
+ * redondeadas de una foto con unos píxeles distintos (una de cada treinta capturas, más o
+ * menos), así que una captura que no coincide se repite en una página nueva, hasta `INTENTOS`
+ * veces, antes de fallar: un cambio de verdad sale igual todas. Al actualizar, lo mismo al
+ * revés: solo se guarda una captura que haya salido igual dos veces.
+ */
+async function capturar(nombre: string, captura: () => Promise<Imagen>): Promise<void> {
   const archivo = `${nombre}.png`;
   hechas.add(archivo);
-  const opciones = { animations: "disabled", caret: "hide", scale: "css" } as const;
-  const png = selector ? await p.locator(selector).first().screenshot(opciones) : await p.screenshot(opciones);
-  const actual = leerPng(png);
   const referencia = path.join(REFERENCIAS, archivo);
+  const guardada = existsSync(referencia) ? leerPng(readFileSync(referencia)) : null;
 
-  if (!existsSync(referencia)) {
-    if (ACTUALIZAR) {
-      mkdirSync(REFERENCIAS, { recursive: true });
-      writeFileSync(referencia, escribirPng(actual));
-      return;
+  if (ACTUALIZAR) {
+    const vistas: Imagen[] = [];
+    for (let i = 0; i < INTENTOS + 1; i++) {
+      const actual = await captura();
+      if (guardada && iguales(guardada, actual)) return;
+      if (vistas.some((v) => iguales(v, actual))) {
+        mkdirSync(REFERENCIAS, { recursive: true });
+        writeFileSync(referencia, escribirPng(actual));
+        return;
+      }
+      vistas.push(actual);
     }
+    expect.fail(`«${nombre}» sale distinta en cada captura (${vistas.length} intentos): no se puede guardar como referencia.`);
+  }
+
+  const actual = await captura();
+  if (!guardada) {
     mkdirSync(RESULTADOS, { recursive: true });
     writeFileSync(path.join(RESULTADOS, `${nombre}.actual.png`), escribirPng(actual));
     expect.fail(
@@ -218,20 +267,20 @@ async function capturar(nombre: string, p: Page, selector?: string): Promise<voi
         "Si es nueva o es otra máquina, genérala con `npm run test:visual -- --actualizar` y revísala antes de guardarla.",
     );
   }
-
-  const { distintos, otroTamano, diferencias } = comparar(leerPng(readFileSync(referencia)), actual);
-  if (distintos <= MAXIMO_DISTINTOS) return;
-  if (ACTUALIZAR) {
-    writeFileSync(referencia, escribirPng(actual));
-    return;
+  let { distintos, otroTamano, diferencias } = comparar(guardada, actual);
+  let ultima = actual;
+  for (let i = 1; i < INTENTOS && distintos > MAXIMO_DISTINTOS; i++) {
+    ultima = await captura();
+    ({ distintos, otroTamano, diferencias } = comparar(guardada, ultima));
   }
+  if (distintos <= MAXIMO_DISTINTOS) return;
   mkdirSync(RESULTADOS, { recursive: true });
-  writeFileSync(path.join(RESULTADOS, `${nombre}.actual.png`), escribirPng(actual));
+  writeFileSync(path.join(RESULTADOS, `${nombre}.actual.png`), escribirPng(ultima));
   writeFileSync(path.join(RESULTADOS, `${nombre}.diferencias.png`), escribirPng(diferencias));
   copyFileSync(referencia, path.join(RESULTADOS, `${nombre}.referencia.png`));
   expect.fail(
     `«${nombre}» ha cambiado: ${distintos} píxeles distintos (tolerancia ${TOLERANCIA_CANAL}/255 por canal, ` +
-      `máximo ${MAXIMO_DISTINTOS})${otroTamano ? ", y otro tamaño" : ""}. Diferencias en ` +
+      `máximo ${MAXIMO_DISTINTOS})${otroTamano ? ", y otro tamaño" : ""}, en ${INTENTOS} capturas. Diferencias en ` +
       `${path.relative(process.cwd(), path.join(RESULTADOS, `${nombre}.diferencias.png`))}. ` +
       "Si el cambio es a propósito: `npm run test:visual -- --actualizar`.",
   );
@@ -267,13 +316,9 @@ describe.skipIf(!navegador)("regresión visual", () => {
       describe(`catálogo, ${tema}, ${ANCHOS[ancho]} px`, () => {
         for (const { id } of SECCIONES_CATALOGO) {
           it(id, async () => {
-            const p = await (await contexto(tema, ancho)).newPage();
-            try {
-              await abrir(p, `/referencia/componentes/${id}`);
-              await capturar(`catalogo-${id}-${tema}-${ANCHOS[ancho]}`, p, "main#contenido");
-            } finally {
-              await p.close();
-            }
+            await capturar(`catalogo-${id}-${tema}-${ANCHOS[ancho]}`, () =>
+              tomar(tema, ancho, `/referencia/componentes/${id}`, "main#contenido"),
+            );
           });
         }
       });
@@ -288,13 +333,7 @@ describe.skipIf(!navegador)("regresión visual", () => {
             estacion: primerId("SELECT id FROM estaciones ORDER BY id"),
             cultivo: primerId("SELECT id FROM cultivos WHERE fin IS NULL ORDER BY id"),
           };
-          const p = await (await contexto("claro", ancho)).newPage();
-          try {
-            await abrir(p, pantalla.ruta(ids));
-            await capturar(`pantalla-${pantalla.nombre}-claro-${ANCHOS[ancho]}`, p);
-          } finally {
-            await p.close();
-          }
+          await capturar(`pantalla-${pantalla.nombre}-claro-${ANCHOS[ancho]}`, () => tomar("claro", ancho, pantalla.ruta(ids)));
         });
       }
     });

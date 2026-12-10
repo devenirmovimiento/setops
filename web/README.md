@@ -3972,7 +3972,7 @@ oscuro a 1440 y a 390 px, y doce pantallas en claro a 390, 1440, 1920 y 2560 px 
 de promoción, inicio,
 una estación en Ahora, Histórico, Configuración y Placa y composición, un cultivo en Resumen y en Fotos, Cultivos, Gráficas,
 Tareas y Sistema): las dos anchas son las de los anchos de página, el lateral del panel y los
-formularios en dos columnas. Tarda unos cuatro minutos, más la compilación si hace falta; no entra en
+formularios en dos columnas. Tarda unos ocho minutos, más la compilación si hace falta; no entra en
 `npm test` ni en `npm run test:e2e`, y es un paso aparte: no hay CI en el repositorio que lo
 corra, así que se lanza a mano antes y después de tocar estilos o componentes. Sin Chromium
 (`npx playwright install chromium`) se salta.
@@ -3988,7 +3988,16 @@ sembrados y:
 - el navegador con movimiento reducido, animaciones apagadas, sin cursor de texto, escala de
   píxel 1, `es-ES` y la zona horaria fija; la ventana se agranda hasta el alto de la página
   antes de capturar, para que lo fijo (la barra lateral, la de abajo del móvil, el botón «+»)
-  salga una vez y en su sitio;
+  salga una vez y en su sitio, y se espera a que las imágenes estén decodificadas;
+- **la letra sin subpíxel** (`--disable-lcd-text`): en Fedora, `10-sub-pixel-rgb-for-kde.conf`
+  lo enciende solo si `XDG_CURRENT_DESKTOP` dice KDE, así que sin esto la batería daba otras
+  capturas lanzada desde una terminal del escritorio que desde un servicio;
+- **un contexto de navegador nuevo por captura**: compartido, lo que dejaba una página (lo
+  visitado hace poco en la barra lateral, las imágenes ya escaladas) cambiaba la siguiente, y
+  una captura salía distinta sola (`-t`) que con toda la batería;
+- una visita a «Placa y composición» de cada caja antes de capturar: la primera apunta lo que
+  ha cambiado en la placa desde la siembra, y según quién acabe antes la lista de «Cambios» lo
+  enseña ya o en la visita siguiente;
 - los puertos libres (`127.0.0.1:43797`) y la versión de la web se cambian en el texto por
   `127.0.0.1:3000` y `0.0.0` antes de capturar, para que no fallen al publicar.
 
@@ -4002,7 +4011,11 @@ otra, la batería falla diciendo que no hay referencias para ella.
 canales se mueve más de 4 (de 255), y una captura falla con un solo píxel distinto. En la
 misma plataforma dos ejecuciones dan exactamente lo mismo, así que no hace falta más margen;
 con más, se colarían cambios reales (mover 5 unidades el azul de `--musgo` ya hace fallar las
-capturas de «Botones»).
+capturas de «Botones»). La excepción son las fotos: de vez en cuando (una de cada treinta
+capturas, más o menos) Chromium pinta sus esquinas redondeadas con unos píxeles distintos. Por
+eso una captura que no coincide se repite en una página nueva hasta tres veces antes de fallar
+(un cambio de verdad sale igual las tres), y al actualizar solo se guarda una captura que haya
+salido igual dos veces.
 
 **Cuando falla**, deja en `tests/visual/resultados/` (fuera de git) tres imágenes por
 captura: `<nombre>.actual.png`, `<nombre>.referencia.png` y `<nombre>.diferencias.png`, la
