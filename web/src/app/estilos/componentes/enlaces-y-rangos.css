@@ -16,6 +16,11 @@
   color: var(--texto-secundario);
 }
 
+/* Las dos fechas y el botón, en una fila que se parte en estrecho; el botón, a ras de los campos. */
+.exportar-fechas {
+  align-items: end;
+}
+
 .exportar p {
   margin: var(--espacio-5) 0 var(--espacio-3);
 }

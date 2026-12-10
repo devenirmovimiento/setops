@@ -182,6 +182,15 @@
   stroke-dasharray: 9 3 1.5 3;
 }
 
+/* Los ratos fuera de consigna (`serie-fuera`, solo en las de histórico): un segundo trazo más
+   grueso en el color de aviso encima de la serie, que no cambia el color de la magnitud. El
+   texto alternativo de la gráfica dice que están resaltados. */
+.grafica .serie-fuera {
+  stroke: var(--aviso);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
 /* Leyenda en texto (`Leyenda`): una entrada por serie con su muestra de trazo o de color. */
 .leyenda-grafica {
   list-style: none;

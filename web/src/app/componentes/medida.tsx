@@ -180,3 +180,55 @@ export function Medida({
     </div>
   );
 }
+
+/**
+ * El tiempo en consigna de una magnitud en un periodo («Histórico»): el porcentaje como cifra,
+ * una barra que lo dibuja y, debajo, la media y los extremos. Misma tesela y color de magnitud
+ * que `Medida`. Con `recortado` (la retención ya borró parte del periodo), «no disponible».
+ */
+export function MedidaPeriodo({
+  magnitud,
+  titulo,
+  enConsignaPct,
+  media,
+  minimo,
+  maximo,
+  unidad,
+  decimales,
+  recortado = false,
+}: {
+  magnitud: Magnitud;
+  titulo: string;
+  enConsignaPct: number | null;
+  media: number | null;
+  minimo: number | null;
+  maximo: number | null;
+  unidad: string;
+  decimales: number;
+  recortado?: boolean;
+}) {
+  const n = (v: number | null, d: number) => (v === null ? "—" : v.toLocaleString("es-ES", { minimumFractionDigits: d, maximumFractionDigits: d }));
+  const pct = recortado ? null : enConsignaPct;
+  return (
+    <div className="medida" data-medida={magnitud} data-tamano="normal" data-medida-periodo>
+      <dt>{titulo}</dt>
+      <dd>
+        {pct === null ? (
+          <span className="medida-periodo-nada">{recortado ? "no disponible" : "sin datos"}</span>
+        ) : (
+          <>
+            {n(pct, 0)} <small>% en consigna</small>
+          </>
+        )}
+      </dd>
+      {pct !== null ? (
+        <dd className="medida-periodo-barra">
+          <progress max={100} value={pct} aria-label={`${titulo}: ${n(pct, 0)} % del tiempo en consigna`} />
+        </dd>
+      ) : null}
+      <dd className="medida-objetivo">
+        media {n(media, decimales)} {unidad} ({n(minimo, decimales)}–{n(maximo, decimales)})
+      </dd>
+    </div>
+  );
+}

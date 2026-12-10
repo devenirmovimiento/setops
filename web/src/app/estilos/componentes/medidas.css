@@ -439,3 +439,17 @@
     grid-column: 1 / -1;
   }
 }
+
+/* El tiempo en consigna de un periodo (`MedidaPeriodo`, «Histórico»): una barra del color de su
+   magnitud sobre la pista hundida. */
+.medida-periodo-barra progress {
+  display: block;
+  width: 100%;
+  height: var(--espacio-2);
+  accent-color: var(--magnitud);
+}
+
+.medida-periodo-nada {
+  color: var(--texto-secundario);
+  font-size: var(--letra-base);
+}

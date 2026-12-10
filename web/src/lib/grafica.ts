@@ -196,6 +196,25 @@ export function caminoEscalones<P extends { t: number }>(
 }
 
 /**
+ * Los puntos de la serie que caen fuera de su consigna (por debajo de `abajo` o por encima de
+ * `arriba`; con tipo `maximo`, solo por encima), con el resto a `null`: partida con `tramos`,
+ * es el segundo trazo que resalta en la gráfica los ratos fuera de consigna. `limites` va
+ * punto a punto con `serie` (mismo índice); sin consigna en un punto, ese punto no cuenta.
+ */
+export function serieFueraDeConsigna<P extends PuntoSerie>(
+  serie: P[],
+  limites: readonly { v: number | null; arriba: number; abajo: number }[],
+  tipo: "banda" | "maximo",
+): P[] {
+  return serie.map((p, i) => {
+    const l = limites[i];
+    if (p.v === null || !l || l.v === null) return { ...p, v: null };
+    const fuera = p.v > l.arriba || (tipo === "banda" && p.v < l.abajo);
+    return fuera ? p : { ...p, v: null };
+  });
+}
+
+/**
  * Parte la serie en tramos continuos. Un valor nulo o un salto de más de `huecoMax_s`
  * entre dos puntos (estación caída, web apagada) corta la línea.
  */
