@@ -404,6 +404,8 @@ describe("acciones del centro", () => {
   it("un aviso de mantenimiento entra en el centro, con «Crear tarea» y «Apuntarlo», que lo resuelve", async () => {
     // La limpieza vence a los 30 días del alta.
     const motor = motorCon({ mantenimiento: { filtro_h: null, discos_h: null, calibracion_dias: null, limpieza_dias: 30 } });
+    // El alta se guarda con la hora real: se fija en INICIO para que la cuenta no dependa del día.
+    db.prepare("UPDATE estaciones SET creada_en = ? WHERE id = ?").run(new Date(INICIO).toISOString(), estacion.id);
     reloj += 40 * 24 * HORA;
     await vuelta(motor, estadoBueno());
     const [alerta] = centroAlertas(s(), db).pendientes;
