@@ -9,6 +9,13 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+- (web) **«Cambiar consignas» más corto en el móvil.** En el móvil y en el panel derecho cada
+  consigna va en una fila: la etiqueta con su rango debajo a la izquierda y la cifra con su unidad
+  a la derecha; la explicación larga de la ráfaga y el reposo sigue debajo, a todo el ancho.
+  «Perfiles propios» (guardar el formulario como perfil, la variante de noche y la lista) va
+  plegado, con cuántos hay en el resumen, y se abre solo al guardar. El grupo «Consignas» abierto
+  de la configuración de una estación pasa de unos 2 400 px a menos de 1 700 a 390 px de ancho,
+  sin quitar ningún campo.
 - (web) **Las tablas, esquemas y hojas de etiquetas que se desplazan de lado, alcanzables con el
   teclado.** En el móvil, el esquema y las tablas de `/referencia/cableado` y del «Armado» de una
   caja, la vista previa de las etiquetas y las tablas de ejemplo del catálogo se desplazaban sin
