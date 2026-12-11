@@ -192,6 +192,24 @@ describe("web con una base sembrada", () => {
     const cultivo = (await html(`/graficas?tipo=actividad&c=${siembra.cultivos.cerrado}&r=cultivo`)).replaceAll("<!-- -->", "");
     expect(cultivo).toContain('data-tipo="actividad"');
 
+    // Las salidas añadidas de caja1, como serie del explorador: con caja2 (que no las tiene) en la
+    // misma gráfica, y como columna del CSV.
+    const series = (await html(`/graficas?e=${caja1.id},${caja2.id}&m=humedad,salida:atomizador_c,salida:nada&r=7d`)).replaceAll("<!-- -->", "");
+    expect([...series.matchAll(/<figure[^>]*data-grafica-explorador[^>]*data-magnitud="([^"]+)"/g)].map((m) => m[1])).toEqual([
+      "humedad",
+      "salida:atomizador_c",
+    ]);
+    expect(series).toContain("Actividad de la salida Atomizador C");
+    expect(series).toMatch(/data-opcion="salida:luz"/);
+    expect(series).toContain("caja2 (línea discontinua, cuadrados)");
+    const soloCaja2 = await html(`/graficas?e=${caja2.id}&m=humedad,salida:atomizador_c&r=7d`);
+    expect(soloCaja2).not.toContain('data-magnitud="salida:atomizador_c"');
+    const csvSeries = await e.pedir(`/graficas/exportar.csv?e=${caja1.id},${caja2.id}&m=humedad,salida:atomizador_c&r=7d`);
+    const lineasCsv = (await csvSeries.text()).trimEnd().split("\n");
+    expect(lineasCsv[0]).toBe("fecha_hora,estacion,humedad_pct,salida_atomizador_c_pct");
+    expect(lineasCsv.some((l) => /,caja1,[\d.]+,[\d.]+$/.test(l))).toBe(true);
+    expect(lineasCsv.some((l) => /,caja2,[\d.]+,$/.test(l))).toBe(true);
+
     const ficha = await html(`/estaciones/${caja1.id}/composicion`);
     expect(ficha).toMatch(/<input id="consumo-caudal_atomizador_a"[^>]*name="caudal_atomizador_a"[^>]*value="300"/);
   });

@@ -9,6 +9,12 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+- (web) **Una serie por salida añadida en el explorador de gráficas.** En `/graficas`, las salidas
+  añadidas de las cajas que se ven (el atomizador C, la luz…) se eligen como las cuatro de siempre,
+  en los ajustes rápidos y en «Configurar»: su actividad sale en % del tiempo encendida, de 0 a 100
+  y sin consigna, y es una columna más del CSV (`salida_<id>_pct`). En la dirección van como
+  `m=salida:<id>`; la de una caja que no se ve se ignora, y una caja sin esa salida deja su línea
+  (y su columna) vacía. Los enlaces de antes abren lo mismo.
 - (web) **Las salidas, en el mismo orden en la tabla de actividad.** En «Histórico», los informes y
   el explorador, las salidas añadidas salen por función como en «Ahora» y el inicio: el atomizador C
   junto a A y B, y no detrás del calentador. El CSV no cambia.

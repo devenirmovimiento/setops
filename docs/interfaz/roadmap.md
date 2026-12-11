@@ -102,6 +102,8 @@ Las tareas viven en Incubar (objetivo «Setops»), encadenadas con dependencias 
   con el tope de 150 del explorador.
 - Hecho: rango libre de `/graficas` sin marcar «Entre dos fechas» (el formulario manda `r0`,
   `desde0` y `hasta0`, y la dirección se limpia al llegar).
+- Hecho en web 0.19.0: una serie por salida añadida en el explorador (`m=salida:<id>`, en los
+  ajustes rápidos, en «Configurar» y como columna del CSV).
 - Hecho: «(N)» de alertas pendientes al principio del título de la pestaña (`generateMetadata`
   del layout; nada sin sesión).
 - Hecho en web 0.18.0: tiempo en consigna del «Histórico» frente al periodo anterior de la misma
