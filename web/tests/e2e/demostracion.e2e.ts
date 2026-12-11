@@ -72,7 +72,8 @@ describe("web con una base sembrada", () => {
 
   it("la página de un cultivo cerrado muestra sus datos y el diario completo", async () => {
     const pagina = await cultivoEntero(siembra.cultivos.cerrado);
-    expect(pagina).toContain("<title>Gírgola de demostración · Cultivos · setops</title>");
+    // Con alertas pendientes en la base sembrada, el título empieza por su «(N)».
+    expect(pagina).toMatch(/<title>(\(\d+\) )?Gírgola de demostración · Cultivos · setops<\/title>/);
     expect(pagina).toMatch(/<span[^>]*data-estado-cultivo="cerrado"[^>]*>cerrado<\/span>/);
     // React separa los trozos de texto con comentarios <!-- -->: se quitan para comparar.
     const texto = pagina.replaceAll("<!-- -->", "");
@@ -223,9 +224,10 @@ describe("web con una base sembrada", () => {
   it("la caja ampliada: actividad, franjas, consumo y composición de sus salidas añadidas", async () => {
     const caja1 = estacion("caja1");
     const historico = (await html(`/estaciones/${caja1.id}/historico?rango=7d`)).replaceAll("<!-- -->", "");
-    // Una fila por salida añadida en la actividad, detrás de las de siempre, con su estimación.
+    // Una fila por salida añadida en la actividad, por función como en «Ahora» (el atomizador C
+    // junto a A y B), con su estimación.
     const filas = [...historico.matchAll(/<tr role="row" data-salida-actividad="([a-z_]+)">/g)].map((m) => m[1]);
-    expect(filas).toEqual(["atomizador_a", "atomizador_b", "ventilador", "calentador", "atomizador_c", "bomba", "luz", "ventilador_interior"]);
+    expect(filas).toEqual(["atomizador_a", "atomizador_b", "atomizador_c", "ventilador", "ventilador_interior", "calentador", "luz", "bomba"]);
     expect(historico).toMatch(/<tr role="row" data-salida-actividad="atomizador_c"><th scope="row" role="rowheader">Atomizador C<\/th>/);
     expect(historico).toMatch(/<tr role="row" data-salida-actividad="atomizador_c">[\s\S]*?a 300 ml\/h[\s\S]*?<\/tr>/);
     expect(historico).toContain("Luz: tiempo encendida por día");
