@@ -38,19 +38,12 @@
 }
 
 /* Subsección «Composición» (seccion-composicion.tsx y formulario-composicion.tsx): la salida
-   que se va a quitar, los errores de la validación espejo, las tablas de salidas y sensores
-   y el historial de cambios. */
+   que se va a quitar, los errores de la validación espejo y el historial de cambios. */
 
 .salida-composicion.quitada {
   border-style: dashed;
   border-color: var(--peligro-borde);
   background: var(--peligro-fondo);
-}
-
-.tabla-composicion {
-  display: grid;
-  gap: var(--espacio-4);
-  margin-bottom: var(--espacio-4);
 }
 
 .lista-cambios-composicion {
