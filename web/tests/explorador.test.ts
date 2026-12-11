@@ -38,17 +38,23 @@ import {
   enlaceExplorador,
   leerEstado,
   leerZoom,
+  magnitudDe,
   marcasSinRepetir,
+  nombreCortoSerie,
+  ordenarSeries,
   resolucionBanda,
   resolucionPara,
+  salidaDeSerie,
   serieDe,
+  seriesConDato,
   tablaSeries,
   tramoArrastrado,
+  valoresEje,
   type MarcaExplorador,
 } from "@/lib/explorador";
 import { cargarExplorador, csvExplorador, marcasExplorador, respuestaCsvExplorador } from "@/lib/explorador-datos";
 import { etiquetaTiempo, marcasX } from "@/lib/grafica";
-import { agregarHoras, type PuntoHistorico } from "@/lib/historico";
+import { agregarHoras, guardarActividadExtras, type PuntoHistorico } from "@/lib/historico";
 import { puntoRocio_c, vpd_kPa } from "@/lib/psicrometria";
 import { instanteLocal } from "@/lib/zona-horaria";
 
@@ -109,6 +115,41 @@ describe("estado en la dirección", () => {
     expect(e.magnitudes).toEqual(["humedad", "temperatura", "co2"]);
     expect(e).toMatchObject({ rango: null, zoom: null, cultivo: null, modo: "juntas" });
     expect(leerEstado({ e: "1,2,3,4,5,6,7,8" }).estaciones).toHaveLength(MAX_ESTACIONES);
+  });
+
+  it("la actividad de una salida añadida se pide como salida:<id>, detrás de las magnitudes y por su id", () => {
+    const e = leerEstado({ m: ["salida:luz,ventilador", "salida:atomizador_c", "humedad", "salida:luz"] });
+    expect(e.magnitudes).toEqual(["humedad", "ventilador", "salida:atomizador_c", "salida:luz"]);
+    // Los dos puntos se quedan a la vista en la dirección, y leerla da lo mismo.
+    const consulta = consultaExplorador(e);
+    expect(consulta).toBe("m=humedad,ventilador,salida:atomizador_c,salida:luz");
+    expect(leerEstado(Object.fromEntries(new URLSearchParams(consulta)))).toEqual(e);
+    // Como la manda el formulario de casillas (repetida y con los dos puntos escapados por el navegador).
+    expect(leerEstado({ m: [...new URLSearchParams("m=co2&m=salida%3Aluz").getAll("m")] }).magnitudes).toEqual(["co2", "salida:luz"]);
+    expect(enlaceAGraficas({ estaciones: [1], magnitudes: ["salida:luz", "co2"] })).toBe("/graficas?e=1&m=co2,salida:luz");
+  });
+
+  it("un id de salida mal escrito, o el de una de las cuatro de siempre, se ignora", () => {
+    for (const m of ["salida:", "salida:Luz", "salida:1luz", "salida:a", "salida:luz;drop", "salida:luz%20", `salida:${"a".repeat(33)}`, "salida:ventilador", "luz", "salida:salida:luz"]) {
+      expect(leerEstado({ m }).magnitudes, m).toEqual(["humedad", "temperatura", "co2"]);
+    }
+    expect(leerEstado({ m: "salida:__proto__,salida:constructor,vpd" }).magnitudes).toEqual(["vpd", "salida:constructor"]);
+    expect(salidaDeSerie("salida:atomizador_c")).toBe("atomizador_c");
+    expect(salidaDeSerie("humedad")).toBeNull();
+    expect(salidaDeSerie(3)).toBeNull();
+  });
+
+  it("los enlaces de antes se leen igual que antes", () => {
+    const viejo = "e=1,2&m=humedad,vpd,atomizador_a,calentador&r=7d&modo=separadas&z=10-5000";
+    const e = leerEstado(Object.fromEntries(new URLSearchParams(viejo)));
+    expect(e.magnitudes).toEqual(["humedad", "vpd", "atomizador_a", "calentador"]);
+    expect(consultaExplorador(e)).toBe(viejo);
+  });
+
+  it("de las salidas pedidas quedan las que tienen dato en las cajas; si no queda nada, las de por defecto", () => {
+    expect(seriesConDato(["humedad", "salida:atomizador_c", "salida:luz"], ["luz"])).toEqual(["humedad", "salida:luz"]);
+    expect(seriesConDato(["salida:luz"], [])).toEqual(["humedad", "temperatura", "co2"]);
+    expect(ordenarSeries(["salida:luz", "co2", "salida:atomizador_c", "humedad", "salida:luz"])).toEqual(["humedad", "co2", "salida:atomizador_c", "salida:luz"]);
   });
 
   it("con r0 y las fechas cambiadas sin tocar el radio, el rango es el libre; si cambió el radio, gana el radio", () => {
@@ -329,6 +370,33 @@ describe("series de cada magnitud", () => {
     expect(serieDe(puntos, "ventilador").map((p) => p.v)).toEqual([25, 0, null]);
     expect(serieDe(puntos, "calentador").map((p) => p.v)).toEqual([null, null, null]);
     expect(MAGNITUDES.ventilador.unidad).toBe("%");
+  });
+
+  it("la de una salida añadida: su nombre, en %, de 0 a 100, sin consigna ni banda, y vacía donde la caja no la tiene", () => {
+    const conLuz = [punto(0, { salidas: { luz: 0.5, atomizador_c: 0 } }), punto(60, { salidas: { luz: null } }), punto(120)];
+    expect(serieDe(conLuz, "salida:luz")).toEqual([{ t: 0, v: 50 }, { t: 60, v: null }, { t: 120, v: null }]);
+    expect(serieDe(conLuz, "salida:atomizador_c").map((p) => p.v)).toEqual([0, null, null]);
+    // Una caja sin esa salida (sus puntos no traen `salidas`): todo sin dato, no un cero.
+    expect(serieDe(puntos, "salida:luz").map((p) => p.v)).toEqual([null, null, null]);
+    // Ni los nombres raros de un objeto dan un valor.
+    expect(serieDe(conLuz, "salida:constructor").map((p) => p.v)).toEqual([null, null, null]);
+    expect(magnitudDe("salida:atomizador_c")).toMatchObject({
+      titulo: "Actividad de la salida Atomizador C",
+      unidad: "%",
+      decimales: 0,
+      dominio: [0, 100],
+      columna: "salida_atomizador_c_pct",
+      consigna: { tipo: "ninguna" },
+    });
+    expect(nombreCortoSerie("salida:ventilador_interior")).toBe("Ventilador interior");
+    expect(nombreCortoSerie("co2")).toBe("CO₂");
+    expect(consignaDe(conLuz, "salida:luz")).toBeNull();
+    expect(extremosDe(conLuz, "salida:luz")).toBeNull();
+    // El eje abarca siempre de 0 a 100, también sin ningún dato.
+    expect(valoresEje(puntos, "salida:luz")).toEqual([0, 100]);
+    // La columna lleva prefijo: una salida no pisa la de otra magnitud.
+    expect(IDS_MAGNITUD.map((m) => MAGNITUDES[m].columna)).not.toContain(magnitudDe("salida:humedad").columna);
+    expect(magnitudDe("ventilador")).toBe(MAGNITUDES.ventilador);
   });
 
   it("la consigna: banda en humedad y temperatura, máximo en CO₂ y nada en las demás", () => {
@@ -685,6 +753,82 @@ describe("lo que se lee de la base", () => {
     });
   });
 
+  describe("salidas añadidas", () => {
+    /** Un minuto sí y otro no encendida, en las últimas `horas`. */
+    function sembrarSalida(estacion: number, salida: string, horas: number, fraccion = 0.5) {
+      db.exec("BEGIN");
+      for (let t = AHORA - horas * HORA; t < AHORA; t += 60) {
+        guardarActividadExtras(estacion, t, { [salida]: { fraccion, funcion: salida === "luz" ? "luz" : "humedad", carga: null } }, db);
+      }
+      db.exec("COMMIT");
+    }
+
+    it("se ofrecen las de las cajas que se ven, y la pedida sale como serie; en la caja que no la tiene, vacía", () => {
+      sembrar(1, AHORA - 3 * HORA, AHORA, clima(88));
+      sembrar(2, AHORA - 3 * HORA, AHORA, clima(92));
+      sembrarSalida(1, "luz", 3, 0.5);
+      sembrarSalida(1, "atomizador_c", 3, 0.25);
+      const d = cargarExplorador({ e: "1,2", m: "humedad,salida:luz", detalle: "si" }, opciones());
+      expect(d.salidas).toEqual(["atomizador_c", "luz"]);
+      expect(d.estado.magnitudes).toEqual(["humedad", "salida:luz"]);
+      const [caja1, caja2] = d.series;
+      expect(caja1.puntos).toHaveLength(180);
+      expect(new Set(serieDe(caja1.puntos, "salida:luz").map((p) => p.v))).toEqual(new Set([50]));
+      // caja2 no tiene luz: su serie no tiene ningún dato, pero sus puntos (y su humedad) siguen ahí.
+      expect(caja2.puntos).toHaveLength(180);
+      expect(serieDe(caja2.puntos, "salida:luz").every((p) => p.v === null)).toBe(true);
+      expect(serieDe(caja2.puntos, "humedad").every((p) => p.v === 92)).toBe(true);
+    });
+
+    it("la de una caja que no se ve, o una que no existe, se ignora; si no queda nada, las de por defecto", () => {
+      sembrar(1, AHORA - 3 * HORA, AHORA, clima(88));
+      sembrar(2, AHORA - 3 * HORA, AHORA, clima(92));
+      sembrarSalida(1, "luz", 3);
+      const soloCaja2 = cargarExplorador({ e: "2", m: "salida:luz" }, opciones());
+      expect(soloCaja2.salidas).toEqual([]);
+      expect(soloCaja2.estado.magnitudes).toEqual(["humedad", "temperatura", "co2"]);
+      expect(soloCaja2.avisos).toEqual([]);
+      const inventada = cargarExplorador({ e: "1", m: "co2,salida:nada,salida:luz" }, opciones());
+      expect(inventada.estado.magnitudes).toEqual(["co2", "salida:luz"]);
+    });
+
+    it("vale aunque en el periodo no haya dato (sale vacía), y con los resúmenes por hora", () => {
+      sembrar(1, AHORA - 40 * DIA, AHORA - 39 * DIA, clima(88));
+      sembrarSalida(1, "luz", 2);
+      // Un día de hace más de un mes: la luz aún no estaba.
+      const antes = cargarExplorador({ e: "1", m: "salida:luz", r: "libre", desde: "2026-10-26", hasta: "2026-10-26" }, opciones());
+      expect(antes.estado.magnitudes).toEqual(["salida:luz"]);
+      expect(antes.series[0].puntos.length).toBeGreaterThan(0);
+      expect(serieDe(antes.series[0].puntos, "salida:luz").every((p) => p.v === null)).toBe(true);
+      // Por horas (30 días): la media de cada cubo sale de las filas por minuto que aún no se han resumido.
+      sembrar(1, AHORA - 2 * HORA, AHORA, clima(88));
+      const mes = cargarExplorador({ e: "1", m: "salida:luz", r: "30d" }, opciones());
+      expect(mes.resolucion.fuente).toBe("horas");
+      expect(serieDe(mes.series[0].puntos, "salida:luz").filter((p) => p.v !== null).map((p) => p.v)).toEqual([50]);
+    });
+
+    it("con un cultivo, las salidas son las de las cajas por las que pasó", () => {
+      sembrar(2, AHORA - 3 * HORA, AHORA, clima(92));
+      sembrarSalida(2, "luz", 3);
+      const c = crearCultivo(2, { nombre: "Shiitake", inicio: AHORA - 2 * HORA }, db);
+      const d = cargarExplorador({ c: String(c.id), m: "salida:luz" }, opciones());
+      expect(d.salidas).toEqual(["luz"]);
+      expect(d.estado.magnitudes).toEqual(["salida:luz"]);
+    });
+
+    it("en el CSV es una columna más, vacía en la caja que no la tiene", async () => {
+      sembrar(1, AHORA - HORA, AHORA, clima(88));
+      sembrar(2, AHORA - HORA, AHORA, clima(92));
+      sembrarSalida(1, "atomizador_c", 1, 0.25);
+      const r = respuestaCsvExplorador(new URLSearchParams("e=1&e=2&m=humedad&m=salida%3Aatomizador_c&m=salida:nada&r=24h&detalle=si"), opciones());
+      const lineas = (await r.text()).trimEnd().split("\n");
+      expect(lineas[0]).toBe("fecha_hora,estacion,humedad_pct,salida_atomizador_c_pct");
+      expect(lineas).toHaveLength(1 + 2 * 60);
+      expect(lineas[1]).toBe("2026-12-04T11:00:00+01:00,caja1,88,25");
+      expect(lineas[2]).toBe("2026-12-04T11:00:00+01:00,caja2,92,");
+    });
+  });
+
   describe("CSV de lo que se ve", () => {
     it("una fila por caja e instante, con una columna por magnitud y los vacíos sin dato", () => {
       const t = instanteLocal(2026, 12, 3, 10, MADRID);
@@ -747,7 +891,7 @@ describe("página /graficas", () => {
     vi.setSystemTime(AHORA * 1000);
     const { db } = await import("@/lib/db");
     const base = db();
-    for (const tabla of ["alertas", "anotaciones", "estancias", "cultivos", "lecturas_hora", "lecturas", "estaciones"]) base.exec(`DELETE FROM ${tabla}`);
+    for (const tabla of ["alertas", "anotaciones", "estancias", "cultivos", "actividad_salidas_hora", "actividad_salidas", "lecturas_hora", "lecturas", "estaciones"]) base.exec(`DELETE FROM ${tabla}`);
     const alta = (mac: string, nombre: string) =>
       Number(base.prepare("INSERT INTO estaciones (mac, nombre, direccion, origen) VALUES (?, ?, 'x', 'manual')").run(mac, nombre).lastInsertRowid);
     caja1 = alta("AA:BB:CC:DD:EE:01", "caja1");
@@ -784,6 +928,59 @@ describe("página /graficas", () => {
     // En la actividad no hay magnitudes que elegir.
     const actividad = await pagina({ tipo: "actividad" });
     expect(actividad.slice(actividad.indexOf("data-ajustes-rapidos"))).not.toContain('aria-label="Magnitudes"');
+  });
+
+  it("la actividad de una salida añadida se elige, se dibuja y se exporta; la caja que no la tiene no rompe la gráfica conjunta", async () => {
+    const { db } = await import("@/lib/db");
+    const base = db();
+    base.exec("BEGIN");
+    for (let t = AHORA - 6 * HORA; t < AHORA; t += 60) {
+      guardarActividadExtras(caja1, t, { atomizador_c: { fraccion: 0.25, funcion: "humedad", carga: null }, luz: { fraccion: 1, funcion: "luz", carga: null } }, base);
+    }
+    base.exec("COMMIT");
+    const consulta = { e: `${caja1},${caja2}`, m: "humedad,salida:atomizador_c" };
+    const html = await pagina(consulta);
+    expect(/data-lo-que-se-ve[^>]*>([^<]*)</.exec(html)?.[1]).toBe(
+      "Líneas en el tiempo · caja1, caja2 &lt;b&gt; · humedad relativa, actividad de la salida Atomizador C · 24 h",
+    );
+    const fs = figuras(html);
+    expect(fs.map((f) => /data-magnitud="([^"]+)"/.exec(f)?.[1])).toEqual(["humedad", "salida:atomizador_c"]);
+    // Sus ids en la página no llevan los dos puntos (van en `id` y en `url(#…)`).
+    const figura = fs[1];
+    expect(figura).toContain('data-grafica="salida-atomizador_c"');
+    expect(figura).toContain('id="resumen-salida-atomizador_c"');
+    expect(figura).not.toMatch(/id="[^"]*:/);
+    expect(figura).toContain("Actividad de la salida Atomizador C");
+    // La gráfica conjunta sigue con las dos cajas: la que la tiene, con su 25 %; la otra, sin datos.
+    expect(figura).toMatch(/caja1[^<]*25 %/);
+    expect(figura).toMatch(/caja2 &lt;b&gt;[^<]*sin datos/i);
+    // Los ajustes rápidos ofrecen las añadidas detrás de las de siempre, y el enlace las pone y las quita.
+    const ajustes = html.slice(html.indexOf("data-ajustes-rapidos"));
+    expect(ajustes).toMatch(/data-opcion="salida:atomizador_c" data-puesta=""/);
+    expect(ajustes).toContain(`href="/graficas?e=${caja1},${caja2}&amp;m=humedad,salida:atomizador_c,salida:luz&amp;r=24h"`);
+    expect(ajustes).toContain(`href="/graficas?e=${caja1},${caja2}&amp;m=humedad&amp;r=24h"`);
+    expect(ajustes.indexOf('data-opcion="calentador"')).toBeLessThan(ajustes.indexOf('data-opcion="salida:atomizador_c"'));
+    // Al quitar la caja que la tiene, la serie se va con ella.
+    const sinCaja1 = await pagina({ e: String(caja2), m: "humedad,salida:atomizador_c" });
+    expect(figuras(sinCaja1).map((f) => /data-magnitud="([^"]+)"/.exec(f)?.[1])).toEqual(["humedad"]);
+    expect(sinCaja1.slice(sinCaja1.indexOf("data-ajustes-rapidos"))).not.toContain('data-opcion="salida:');
+    // En el panel, sus casillas van con las de las otras salidas.
+    const panel = await pagina({ ...consulta, panel: "configurar" });
+    expect(panel).toMatch(/<input type="checkbox" name="m" checked="" value="salida:atomizador_c"\/> Atomizador C/);
+    expect(panel).toMatch(/<input type="checkbox" name="m" value="salida:luz"\/> Luz/);
+    expect(panel).toMatch(/<input type="checkbox" name="m" value="calentador"\/> Calentador/);
+    // Una gráfica por caja: la de la caja sin esa salida sale sin datos, con la misma escala.
+    const separadas = await pagina({ ...consulta, modo: "separadas" });
+    expect(figuras(separadas).map((f) => /data-grafica="([^"]+)"/.exec(f)?.[1])).toEqual([
+      `humedad-${caja1}`, `humedad-${caja2}`, `salida-atomizador_c-${caja1}`, `salida-atomizador_c-${caja2}`,
+    ]);
+    // Y el CSV de lo que se ve lleva su columna.
+    expect(html).toContain(`href="/graficas/exportar.csv?e=${caja1},${caja2}&amp;m=humedad,salida:atomizador_c&amp;r=24h"`);
+    const { GET } = await import("@/app/graficas/exportar.csv/route");
+    const csv = (await (await GET(new Request(`http://web.test/graficas/exportar.csv?e=${caja1},${caja2}&m=humedad,salida:atomizador_c&r=24h&detalle=si`))).text()).split("\n");
+    expect(csv[0]).toBe("fecha_hora,estacion,humedad_pct,salida_atomizador_c_pct");
+    expect(csv[1]).toBe("2026-12-04T06:00:00+01:00,caja1,88,25");
+    expect(csv[2]).toBe("2026-12-04T06:00:00+01:00,caja2 <b>,93,");
   });
 
   it("con una sola magnitud puesta, quitarla no se puede: sale inactiva", async () => {

@@ -6,7 +6,7 @@
 // dependencias de Node ni de React, la usan el servidor, la capa cliente y los tests. Lo que
 // se lee de la base está en src/lib/patrones-datos.ts.
 
-import { MAGNITUDES, type IdMagnitud, type Magnitud, type Ventana } from "./explorador";
+import { MAGNITUDES, type IdMagnitud, type IdSerie, type Magnitud, type Ventana } from "./explorador";
 import type { PuntoHistorico } from "./historico";
 import { instanteLocal, partesLocales } from "./zona-horaria";
 import { formatearDia } from "./fechas";
@@ -18,7 +18,7 @@ export const MAGNITUDES_PATRON: readonly IdMagnitud[] = ["humedad", "temperatura
 export const MAGNITUDES_PATRON_POR_DEFECTO: readonly IdMagnitud[] = ["humedad", "temperatura", "co2"];
 
 /** Las magnitudes elegidas que tienen estas vistas, o las de por defecto si no hay ninguna. */
-export function magnitudesPatron(elegidas: readonly IdMagnitud[]): IdMagnitud[] {
+export function magnitudesPatron(elegidas: readonly IdSerie[]): IdMagnitud[] {
   const validas = MAGNITUDES_PATRON.filter((m) => elegidas.includes(m));
   return validas.length > 0 ? validas : [...MAGNITUDES_PATRON_POR_DEFECTO];
 }

@@ -11,16 +11,17 @@ import { listarEstaciones } from "./estaciones";
 import { tramosCultivo } from "./estadisticas";
 import {
   DIAS_MAXIMOS,
-  MAGNITUDES,
   MAX_ESTACIONES,
   acotarMarcas,
   ajustarZoom,
   leerEstado,
+  magnitudDe,
   resolucionBanda,
   resolucionPara,
+  salidaDeSerie,
+  seriesConDato,
   type EstadoExplorador,
-  type IdMagnitud,
-  type Magnitud,
+  type IdSerie,
   type MarcaExplorador,
   type Parametros,
   type RangoExplorador,
@@ -28,7 +29,7 @@ import {
   type Ventana,
 } from "./explorador";
 import { celda, isoConZona, nombreParaArchivo, rangoExportacion } from "./exportar";
-import { RANGOS_HISTORICO, leerHistoricoEntre, rangoRecortado, type PuntoHistorico } from "./historico";
+import { RANGOS_HISTORICO, leerHistoricoEntre, rangoRecortado, salidasGuardadas, type PuntoHistorico } from "./historico";
 import { anadirMicelio } from "./micelio-datos";
 import { partirTextoFase } from "./nombre-fase";
 import { zonaHoraria } from "./zona-horaria";
@@ -51,6 +52,8 @@ export interface DatosExplorador {
   estado: EstadoExplorador & { rango: RangoExplorador };
   /** Cajas dadas de alta, para el formulario. */
   estaciones: { id: number; nombre: string }[];
+  /** Salidas añadidas con dato de las cajas que se ven: las que se pueden elegir como serie. */
+  salidas: string[];
   cultivo: Cultivo | null;
   /** El rango elegido entero, y lo que se ve de él (lo mismo si no se ha acercado). */
   rango: Ventana;
@@ -242,7 +245,28 @@ export interface ExploradorResuelto {
   visible: Ventana;
   /** Cajas que se ven y en qué ratos de lo visible cuenta cada una. */
   cajas: { id: number; tramos: Ventana[] }[];
+  /**
+   * Salidas añadidas (atomizador_c, luz…) con actividad guardada en alguna de las cajas que se
+   * ven, por su id y en orden alfabético: las que se pueden pedir como serie (`m=salida:<id>`).
+   */
+  salidas: string[];
   avisos: string[];
+}
+
+/**
+ * Las salidas añadidas con dato de unas cajas, sin repetir y por su id. Se mira todo lo
+ * guardado de cada caja y no solo el periodo: así la serie elegida no desaparece de la
+ * dirección al cambiar de periodo o al acercar (sin dato en ese tramo, sale vacía).
+ */
+export function salidasDeCajas(ids: number[], ahora_s: number, db: DatabaseSync = dbCompartida()): string[] {
+  const salidas = new Set<string>();
+  for (const id of ids) {
+    for (const s of salidasGuardadas(id, 0, ahora_s + DIA_S, db)) {
+      // La misma criba que al leer la dirección: lo que no se podría pedir no se ofrece.
+      if (salidaDeSerie(`salida:${s.id}`) !== null) salidas.add(s.id);
+    }
+  }
+  return [...salidas].sort();
 }
 
 /**
@@ -288,6 +312,9 @@ export function resolverExplorador(parametros: Parametros | EstadoExplorador, op
     const ids = existentes.length > 0 ? existentes : estaciones.slice(0, MAX_ESTACIONES).map((e) => e.id);
     cajas = ids.map((id) => ({ id, tramos: [visible] }));
   }
+  // Una serie `salida:<id>` vale si alguna de esas cajas tiene dato de la salida: la de una
+  // caja que ya no se ve (o un id inventado) se ignora, como el resto de lo que no vale.
+  const salidas = salidasDeCajas(cajas.map((c) => c.id), ahora_s, db);
 
   return {
     db,
@@ -296,6 +323,7 @@ export function resolverExplorador(parametros: Parametros | EstadoExplorador, op
     pedido,
     estado: {
       ...pedido,
+      magnitudes: seriesConDato(pedido.magnitudes, salidas),
       estaciones: cultivo ? [] : cajas.map((c) => c.id),
       cultivo: cultivo?.id ?? null,
       rango: nombreRango,
@@ -308,6 +336,7 @@ export function resolverExplorador(parametros: Parametros | EstadoExplorador, op
     rango,
     visible,
     cajas,
+    salidas,
     avisos,
   };
 }
@@ -376,6 +405,7 @@ export function cargarExplorador(parametros: Parametros | EstadoExplorador, opci
   return {
     estado: resuelto.estado,
     estaciones,
+    salidas: resuelto.salidas,
     cultivo,
     rango,
     visible,
@@ -393,14 +423,15 @@ export function cargarExplorador(parametros: Parametros | EstadoExplorador, opci
  * El CSV de lo que se ve: una fila por caja e instante (inicio de cada cubo), con una
  * columna por magnitud elegida. Los números, con punto decimal y un decimal más que en
  * pantalla; vacío donde no hay dato. Las filas van por tiempo y, a igual tiempo, en el
- * orden de las cajas. Fechas en ISO 8601 con el desfase de la zona, como el CSV del histórico.
+ * orden de las cajas. La actividad de una salida añadida (`salida_<id>_pct`) queda vacía en
+ * las cajas que no la tienen. Fechas en ISO 8601 con el desfase de la zona, como el CSV del histórico.
  */
 export function csvExplorador(
   series: { nombre: string; puntos: PuntoHistorico[] }[],
-  magnitudes: IdMagnitud[],
+  magnitudes: IdSerie[],
   zona: string,
 ): string {
-  const cabecera = ["fecha_hora", "estacion", ...magnitudes.map((m) => MAGNITUDES[m].columna)].join(",");
+  const cabecera = ["fecha_hora", "estacion", ...magnitudes.map((m) => magnitudDe(m).columna)].join(",");
   const filas = series.flatMap((s, orden) => s.puntos.map((p) => ({ s, orden, p })));
   filas.sort((a, b) => a.p.t - b.p.t || a.orden - b.orden);
   const lineas = filas.map(({ s, p }) =>
@@ -408,7 +439,7 @@ export function csvExplorador(
       isoConZona(p.t, zona),
       celda(s.nombre),
       ...magnitudes.map((m) => {
-        const mag = MAGNITUDES[m] as Magnitud;
+        const mag = magnitudDe(m);
         const v = mag.valor(p);
         return celda(v === null || !Number.isFinite(v) ? null : Number(v.toFixed(mag.decimales + 1)));
       }),

@@ -10,6 +10,7 @@ import type { CampoExtremos, PuntoHistorico, RangoHistorico } from "./historico"
 import { puntoRocio_c, vpd_kPa } from "./psicrometria";
 import { partesLocales } from "./zona-horaria";
 import { formatoFecha } from "./fechas";
+import { esIdFijo, nombreSalida } from "./api-estacion/tipos";
 
 /** Cajas que se pueden ver a la vez: una serie por caja, cada una con su trazo y su marcador. */
 export const MAX_ESTACIONES = 6;
@@ -175,9 +176,120 @@ export function esMagnitud(v: unknown): v is IdMagnitud {
   return typeof v === "string" && Object.hasOwn(MAGNITUDES, v);
 }
 
+// --- Salidas añadidas ---------------------------------------------------------------------
+//
+// Las cuatro salidas de siempre son magnitudes fijas (arriba). Las añadidas (atomizador_c,
+// luz…) dependen de cada caja, así que no están en `MAGNITUDES`: se piden en `m` como
+// `salida:<id>` y su magnitud se construye al vuelo (`magnitudDe`). Aquí solo se mira la
+// forma del id; que alguna de las cajas elegidas tenga dato de esa salida lo comprueba
+// `resolverExplorador` (src/lib/explorador-datos.ts), que es quien lee la base.
+
+const PREFIJO_SALIDA = "salida:";
+
+/** La actividad de una salida añadida como serie: `salida:atomizador_c`, `salida:luz`. */
+export type IdSerieSalida = `salida:${string}`;
+
+/** Lo que se puede elegir en `m`: una magnitud fija o la actividad de una salida añadida. */
+export type IdSerie = IdMagnitud | IdSerieSalida;
+
+/**
+ * Las letras de un id de salida (`idSalidaValido`, src/lib/api-estacion/composicion.ts), con
+ * más largo del que deja la composición: aquí se lee lo que ya está guardado, y el simulador
+ * y la demo tienen ids más largos (`ventilador_interior`).
+ */
+const FORMA_ID_SALIDA = /^[a-z][a-z0-9_]{1,31}$/;
+
+/** El id de serie de una salida añadida. */
+export function serieDeSalida(salida: string): IdSerieSalida {
+  return `${PREFIJO_SALIDA}${salida}`;
+}
+
+/** El id de la salida de una serie `salida:<id>`, o `null` si no lo es (o es una de las cuatro de siempre). */
+export function salidaDeSerie(v: unknown): string | null {
+  if (typeof v !== "string" || !v.startsWith(PREFIJO_SALIDA)) return null;
+  const salida = v.slice(PREFIJO_SALIDA.length);
+  return FORMA_ID_SALIDA.test(salida) && !esIdFijo(salida) ? salida : null;
+}
+
+export function esSerieDeSalida(v: unknown): v is IdSerieSalida {
+  return salidaDeSerie(v) !== null;
+}
+
+/** Vale como serie por su forma: una magnitud fija o `salida:<id>` con un id bien escrito. */
+export function esSerie(v: unknown): v is IdSerie {
+  return esMagnitud(v) || esSerieDeSalida(v);
+}
+
+/**
+ * Las series en su orden fijo y sin repetir: las magnitudes como en `IDS_MAGNITUD` y,
+ * detrás, las salidas añadidas por su id. La misma selección da siempre la misma página.
+ */
+export function ordenarSeries(series: readonly IdSerie[]): IdSerie[] {
+  const anadidas = [...new Set(series.filter(esSerieDeSalida))].sort();
+  return [...IDS_MAGNITUD.filter((m) => series.includes(m)), ...anadidas];
+}
+
+/**
+ * Las series pedidas que se pueden enseñar: las magnitudes fijas y las salidas añadidas que
+ * estén entre `salidas` (las que tienen dato en alguna de las cajas elegidas). Si no queda
+ * ninguna, las de por defecto, como cuando no se pide nada.
+ */
+export function seriesConDato(pedidas: readonly IdSerie[], salidas: readonly string[]): IdSerie[] {
+  const validas = pedidas.filter((m) => {
+    const salida = salidaDeSerie(m);
+    return salida === null ? esMagnitud(m) : salidas.includes(salida);
+  });
+  return validas.length > 0 ? validas : [...MAGNITUDES_POR_DEFECTO];
+}
+
+/**
+ * La magnitud de una serie. La de una salida añadida es como la actividad de las de siempre:
+ * tanto por ciento del tiempo encendida, de 0 a 100 y sin consigna. Una caja sin esa salida
+ * no tiene dato (`null`) y deja su línea vacía.
+ */
+export function magnitudDe(serie: IdSerie): Magnitud {
+  const salida = salidaDeSerie(serie);
+  if (salida === null) return MAGNITUDES[serie as IdMagnitud];
+  return {
+    titulo: `Actividad de la salida ${nombreSalida(salida)}`,
+    unidad: "%",
+    decimales: 0,
+    minimoRango: 100,
+    dominio: [0, 100],
+    // Con prefijo: un id cualquiera no puede pisar la columna de otra magnitud.
+    columna: `salida_${salida}_pct`,
+    consigna: { tipo: "ninguna" },
+    valor: (p) => {
+      const f = p.salidas?.[salida];
+      return f === null || f === undefined ? null : f * 100;
+    },
+  };
+}
+
+/** El nombre de una serie en una o dos palabras: «Humedad», «VPD», «Atomizador C». */
+export function nombreCortoSerie(serie: IdSerie): string {
+  const salida = salidaDeSerie(serie);
+  return salida === null ? MAGNITUDES_CORTAS[serie as IdMagnitud] : nombreSalida(salida);
+}
+
+/** Cada magnitud en una o dos palabras, para los ajustes rápidos (el título entero va en el panel). */
+const MAGNITUDES_CORTAS: Record<IdMagnitud, string> = {
+  humedad: "Humedad",
+  temperatura: "Temperatura",
+  co2: "CO₂",
+  vpd: "VPD",
+  rocio: "Punto de rocío",
+  sustrato: "Sustrato",
+  micelio: "Micelio",
+  atomizador_a: "Atomizador A",
+  atomizador_b: "Atomizador B",
+  ventilador: "Ventilador",
+  calentador: "Calentador",
+};
+
 /** La serie de una magnitud a partir de los puntos del histórico. */
-export function serieDe(puntos: PuntoHistorico[], magnitud: IdMagnitud): PuntoSerie[] {
-  const { valor } = MAGNITUDES[magnitud] as Magnitud;
+export function serieDe(puntos: PuntoHistorico[], magnitud: IdSerie): PuntoSerie[] {
+  const { valor } = magnitudDe(magnitud);
   return puntos.map((p) => {
     const v = valor(p);
     return { t: p.t, v: v !== null && Number.isFinite(v) ? v : null };
@@ -198,8 +310,8 @@ export interface PuntoExtremos {
  * puntos no traen extremos (se leyeron sin `extremos`). Un punto sin mínimo o máximo queda
  * sin dato (`v: null`) y corta la banda.
  */
-export function extremosDe(puntos: PuntoHistorico[], magnitud: IdMagnitud): PuntoExtremos[] | null {
-  const campo = (MAGNITUDES[magnitud] as Magnitud).extremos;
+export function extremosDe(puntos: PuntoHistorico[], magnitud: IdSerie): PuntoExtremos[] | null {
+  const campo = magnitudDe(magnitud).extremos;
   if (campo === undefined || !puntos.some((p) => p[`${campo}_min`] !== undefined)) return null;
   return puntos.map((p) => {
     const abajo = p[`${campo}_min`];
@@ -219,8 +331,8 @@ export interface PuntoConsigna {
 }
 
 /** La consigna de una magnitud en cada punto, o `null` si la magnitud no tiene. */
-export function consignaDe(puntos: PuntoHistorico[], magnitud: IdMagnitud): PuntoConsigna[] | null {
-  const { consigna } = MAGNITUDES[magnitud] as Magnitud;
+export function consignaDe(puntos: PuntoHistorico[], magnitud: IdSerie): PuntoConsigna[] | null {
+  const { consigna } = magnitudDe(magnitud);
   if (consigna.tipo === "ninguna") return null;
   return puntos.map((p) => {
     if (consigna.tipo === "banda") {
@@ -238,8 +350,8 @@ export function consignaDe(puntos: PuntoHistorico[], magnitud: IdMagnitud): Punt
  * su banda mín–máx (si la trae) y, con `conConsigna`, la consigna. La página junta los de
  * todas las cajas para que las gráficas de una misma magnitud tengan la misma escala.
  */
-export function valoresEje(puntos: PuntoHistorico[], magnitud: IdMagnitud, conConsigna = true): number[] {
-  const mag = MAGNITUDES[magnitud] as Magnitud;
+export function valoresEje(puntos: PuntoHistorico[], magnitud: IdSerie, conConsigna = true): number[] {
+  const mag = magnitudDe(magnitud);
   return [
     ...(mag.dominio ?? []),
     ...serieDe(puntos, magnitud).flatMap((p) => (p.v === null ? [] : [p.v])),
@@ -282,7 +394,12 @@ export interface EstadoExplorador {
   estaciones: number[];
   /** Cultivo elegido: manda sobre las cajas (se ven las suyas, cada una durante su estancia). */
   cultivo: number | null;
-  magnitudes: IdMagnitud[];
+  /**
+   * Magnitudes y, como `salida:<id>`, la actividad de salidas añadidas. Las de salida que
+   * trae `leerEstado` solo están bien escritas: `resolverExplorador` quita las que no tienen
+   * dato en ninguna de las cajas elegidas.
+   */
+  magnitudes: IdSerie[];
   /** `null`: el que toca por defecto (24 h, o toda la vida del cultivo si hay uno). */
   rango: RangoExplorador | null;
   /** Fechas del rango libre, `AAAA-MM-DD` tal como llegaron (se validan al leer los datos). */
@@ -334,9 +451,8 @@ export function leerZoom(texto: string | null): Ventana | null {
 export function leerEstado(p: Parametros): EstadoExplorador {
   const estaciones = [...new Set(lista(p.e).filter(esId).map(Number))].slice(0, MAX_ESTACIONES);
   const cultivo = uno(p.c);
-  const pedidas = lista(p.m).filter(esMagnitud);
   // En el orden fijo de las magnitudes, no en el de la dirección: la misma selección da la misma página.
-  const magnitudes = IDS_MAGNITUD.filter((m) => pedidas.includes(m));
+  const magnitudes = ordenarSeries(lista(p.m).filter(esSerie));
   const desde = uno(p.desde);
   const hasta = uno(p.hasta);
   let r = uno(p.r);
@@ -394,8 +510,9 @@ export function consultaExplorador(estado: EstadoExplorador, cambios: Partial<Es
   if (!e.consigna) partes.push(["consigna", "no"]);
   if (e.detalle) partes.push(["detalle", "si"]);
   if (e.zoom !== null) partes.push(["z", `${e.zoom.desde_s}-${e.zoom.hasta_s}`]);
-  // Las comas se dejan a la vista: son seguras en una consulta y la dirección se lee mejor.
-  return partes.map(([k, v]) => `${k}=${encodeURIComponent(v).replaceAll("%2C", ",")}`).join("&");
+  // Las comas y los dos puntos (`salida:luz`) se dejan a la vista: son seguros en una consulta y
+  // la dirección se lee mejor.
+  return partes.map(([k, v]) => `${k}=${encodeURIComponent(v).replaceAll("%2C", ",").replaceAll("%3A", ":")}`).join("&");
 }
 
 /** Dirección del explorador para un estado. */
@@ -406,13 +523,13 @@ export function enlaceExplorador(estado: EstadoExplorador, cambios: Partial<Esta
 /** Enlace corto para llegar desde otra página con algo ya puesto (una caja y su rango, o un cultivo). */
 export function enlaceAGraficas(
   destino:
-    | { estaciones: number[]; rango?: RangoHistorico; tipo?: TipoGrafica; magnitudes?: IdMagnitud[] }
+    | { estaciones: number[]; rango?: RangoHistorico; tipo?: TipoGrafica; magnitudes?: IdSerie[] }
     /** Con `desde` y `hasta` (`AAAA-MM-DD`, los dos incluidos), ese tramo del cultivo; sin ellos, entero. */
-    | { cultivo: number; desde?: string; hasta?: string; tipo?: TipoGrafica; magnitudes?: IdMagnitud[] },
+    | { cultivo: number; desde?: string; hasta?: string; tipo?: TipoGrafica; magnitudes?: IdSerie[] },
 ): string {
   const base = { ...leerEstado({}), tipo: destino.tipo ?? "lineas" };
   // Las magnitudes, en su orden fijo (como al leerlas de la dirección).
-  if (destino.magnitudes?.length) base.magnitudes = IDS_MAGNITUD.filter((m) => destino.magnitudes!.includes(m));
+  if (destino.magnitudes?.length) base.magnitudes = ordenarSeries(destino.magnitudes);
   return enlaceExplorador(
     "cultivo" in destino
       ? destino.desde !== undefined && destino.hasta !== undefined

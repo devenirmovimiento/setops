@@ -5,7 +5,6 @@ import { listarCultivos } from "@/lib/cultivos";
 import {
   ESTILOS_SERIE,
   IDS_MAGNITUD,
-  MAGNITUDES,
   MAGNITUDES_DE_SALIDA,
   MAX_ESTACIONES,
   RANGOS_RAPIDOS,
@@ -17,10 +16,14 @@ import {
   desplazar,
   enlaceExplorador,
   leerEstado,
+  magnitudDe,
   marcasSinRepetir,
+  nombreCortoSerie,
+  ordenarSeries,
+  serieDeSalida,
   valoresEje,
   type EstadoExplorador,
-  type IdMagnitud,
+  type IdSerie,
   type Parametros,
   type Ventana,
 } from "@/lib/explorador";
@@ -105,7 +108,7 @@ export default async function Graficas({ searchParams }: { searchParams: Promise
   const consulta = consultaExplorador(estado);
   const variasCajas = series.length > 1;
   // Con una gráfica por caja, las de una misma magnitud comparten escala: lo que abarcan todas.
-  const dominio = (m: IdMagnitud): readonly number[] | undefined => {
+  const dominio = (m: IdSerie): readonly number[] | undefined => {
     if (estado.modo !== "separadas" || !variasCajas) return undefined;
     let min = Infinity;
     let max = -Infinity;
@@ -189,7 +192,7 @@ export default async function Graficas({ searchParams }: { searchParams: Promise
                 ? [
                     <GraficaExplorador
                       key={m}
-                      id={m}
+                      id={idDeGrafica(m)}
                       magnitud={m}
                       series={series.map((s) => ({ nombre: s.estacion.nombre, indice: s.indice, puntos: s.puntos }))}
                       visible={visible}
@@ -204,9 +207,9 @@ export default async function Graficas({ searchParams }: { searchParams: Promise
                 : series.map((s) => (
                     <GraficaExplorador
                       key={`${m}-${s.estacion.id}`}
-                      id={`${m}-${s.estacion.id}`}
+                      id={`${idDeGrafica(m)}-${s.estacion.id}`}
                       magnitud={m}
-                      titulo={`${MAGNITUDES[m].titulo} · ${s.estacion.nombre}`}
+                      titulo={`${magnitudDe(m).titulo} · ${s.estacion.nombre}`}
                       series={[{ nombre: s.estacion.nombre, indice: s.indice, puntos: s.puntos }]}
                       visible={visible}
                       cubo_s={resolucion.cubo_s}
@@ -279,6 +282,11 @@ export default async function Graficas({ searchParams }: { searchParams: Promise
   );
 }
 
+/** El id de una gráfica en la página: el de su serie, sin los dos puntos de `salida:<id>` (va en `id` y en `url(#…)`). */
+function idDeGrafica(serie: IdSerie): string {
+  return serie.replace(":", "-");
+}
+
 /** «Humedad relativa» → «humedad relativa», pero «CO₂» y «VPD» se quedan como están. */
 function enMinuscula(titulo: string): string {
   return /^\p{Lu}\p{Ll}/u.test(titulo) ? titulo[0].toLowerCase() + titulo.slice(1) : titulo;
@@ -304,7 +312,7 @@ function resumenDeLoQueSeVe(
         ? `del ${estado.desde ?? "?"} al ${estado.hasta ?? "?"}`
         : RANGOS_HISTORICO[estado.rango].etiqueta.toLowerCase();
   const magnitudes =
-    estado.tipo === "actividad" ? "" : ` · ${estado.magnitudes.map((m) => enMinuscula(MAGNITUDES[m].titulo)).join(", ")}`;
+    estado.tipo === "actividad" ? "" : ` · ${estado.magnitudes.map((m) => enMinuscula(magnitudDe(m).titulo)).join(", ")}`;
   return `${TIPOS_GRAFICA[estado.tipo]} · ${quien}${magnitudes} · ${periodo}`;
 }
 
@@ -318,7 +326,7 @@ function Cabecera({
   parametros,
   guardadas,
 }: {
-  datos: Pick<DatosExplorador, "estado" | "estaciones" | "avisos">;
+  datos: Pick<DatosExplorador, "estado" | "estaciones" | "salidas" | "avisos">;
   cultivos: ReturnType<typeof listarCultivos>;
   parametros: Parametros;
   guardadas: GraficaGuardada[];
@@ -445,10 +453,17 @@ function Cabecera({
               </p>
               <div className="opciones-explorador" role="group" aria-label="Actividad de las salidas" data-solo-lineas>
                 <span className="meta">Actividad de cada salida (parte del tiempo encendida):</span>
-                {MAGNITUDES_DE_SALIDA.map((m) => (
+                {/* Las cuatro de siempre y, detrás, las añadidas con dato de las cajas que se ven. */}
+                {[...MAGNITUDES_DE_SALIDA, ...datos.salidas.map(serieDeSalida)].map((m) => (
                   <CasillaMagnitud key={m} id={m} marcada={estado.magnitudes.includes(m)} corto />
                 ))}
               </div>
+              {datos.salidas.length > 0 ? (
+                <p className="meta" data-solo-lineas>
+                  Las salidas añadidas son las de las cajas que se ven ahora; una caja que no tiene esa salida deja su
+                  línea vacía.
+                </p>
+              ) : null}
             </fieldset>
 
             <fieldset>
@@ -615,7 +630,7 @@ function AjustesRapidos({
   datos,
   cultivos,
 }: {
-  datos: Pick<DatosExplorador, "estado" | "estaciones">;
+  datos: Pick<DatosExplorador, "estado" | "estaciones" | "salidas">;
   cultivos: ReturnType<typeof listarCultivos>;
 }) {
   const { estado } = datos;
@@ -628,11 +643,17 @@ function AjustesRapidos({
     return vistas.length < MAX_ESTACIONES ? ir({ estaciones: [...vistas, id] }) : null;
   };
   // En el mapa de calor y la distribución solo hay cuatro; la actividad no tiene magnitudes.
-  const posibles = estado.tipo === "lineas" ? IDS_MAGNITUD : estado.tipo === "actividad" ? [] : MAGNITUDES_PATRON;
+  // En líneas, además, la actividad de las salidas añadidas de las cajas que se ven.
+  const posibles: readonly IdSerie[] =
+    estado.tipo === "lineas"
+      ? [...IDS_MAGNITUD, ...datos.salidas.map(serieDeSalida)]
+      : estado.tipo === "actividad"
+        ? []
+        : MAGNITUDES_PATRON;
   const puestas = estado.magnitudes.filter((m) => posibles.includes(m));
-  const cambiarMagnitud = (m: IdMagnitud): string | null => {
+  const cambiarMagnitud = (m: IdSerie): string | null => {
     if (puestas.includes(m)) return puestas.length > 1 ? ir({ magnitudes: puestas.filter((p) => p !== m) }) : null;
-    return ir({ magnitudes: IDS_MAGNITUD.filter((x) => x === m || puestas.includes(x)) });
+    return ir({ magnitudes: ordenarSeries([...puestas, m]) });
   };
   const rangoActual = estado.rango ?? (estado.cultivo !== null ? "cultivo" : "24h");
   const fila = (rotulo: string, selector: ReactNode) => (
@@ -700,7 +721,7 @@ function AjustesRapidos({
                 etiqueta="Magnitudes"
                 desplazar={false}
                 elegidas={puestas}
-                opciones={posibles.map((m) => ({ id: m, texto: MAGNITUDES_CORTAS[m], href: cambiarMagnitud(m) }))}
+                opciones={posibles.map((m) => ({ id: m, texto: nombreCortoSerie(m), href: cambiarMagnitud(m) }))}
               />,
             )
           : null}
@@ -708,21 +729,6 @@ function AjustesRapidos({
     </Plegable>
   );
 }
-
-/** Cada magnitud en una o dos palabras, para los ajustes rápidos (el título entero va en el panel). */
-const MAGNITUDES_CORTAS: Record<IdMagnitud, string> = {
-  humedad: "Humedad",
-  temperatura: "Temperatura",
-  co2: "CO₂",
-  vpd: "VPD",
-  rocio: "Punto de rocío",
-  sustrato: "Sustrato",
-  micelio: "Micelio",
-  atomizador_a: "Atomizador A",
-  atomizador_b: "Atomizador B",
-  ventilador: "Ventilador",
-  calentador: "Calentador",
-};
 
 /** El tipo de gráfica en una o dos palabras, para los ajustes rápidos. */
 const TIPOS_GRAFICA_CORTOS: Record<keyof typeof TIPOS_GRAFICA, string> = {
@@ -738,17 +744,17 @@ function CasillaMagnitud({
   corto = false,
   soloLineas = false,
 }: {
-  id: (typeof IDS_MAGNITUD)[number];
+  id: IdSerie;
   marcada: boolean;
   corto?: boolean;
   /** Solo se dibuja en líneas: el panel la esconde con otro tipo marcado (paginas/graficas.css). */
   soloLineas?: boolean;
 }) {
-  const { titulo, unidad } = MAGNITUDES[id];
+  const { titulo, unidad } = magnitudDe(id);
   return (
     <label data-solo-lineas={soloLineas ? "" : undefined}>
       <input type="checkbox" name="m" value={id} defaultChecked={marcada} />{" "}
-      {corto ? titulo.replace(/^Actividad del /, "").replace(/^./, (l) => l.toUpperCase()) : `${titulo} (${unidad})`}
+      {corto ? nombreCortoSerie(id) : `${titulo} (${unidad})`}
     </label>
   );
 }
