@@ -9,6 +9,11 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+- (web) **Las tablas, esquemas y hojas de etiquetas que se desplazan de lado, alcanzables con el
+  teclado.** En el móvil, el esquema y las tablas de `/referencia/cableado` y del «Armado» de una
+  caja, la vista previa de las etiquetas y las tablas de ejemplo del catálogo se desplazaban sin
+  poder llegar a ellas con el tabulador; ahora reciben el foco y tienen nombre. Lo comprueba
+  `tests/e2e/desplazables.e2e.ts` con axe-core en Chromium a 390 px.
 - (web) **Una sola forma de tabla.** La de lo que trabajó cada salida (en el «Histórico» y en el
   explorador de gráficas) y el informe semanal de cada estación pasan a la tabla común de
   `TablaDatos`: la misma caja de papel, la misma cabecera pequeña en gris y la misma letra que

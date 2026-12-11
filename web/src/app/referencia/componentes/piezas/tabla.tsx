@@ -12,7 +12,7 @@ export function CatalogoTabla() {
         </>
       }
     >
-      <div className="tabla-desplazable">
+      <div className="tabla-desplazable" tabIndex={0} role="region" aria-label="Cosechas del cultivo, por oleada">
         <table>
           <caption>Cosechas del cultivo, por oleada</caption>
           <thead>

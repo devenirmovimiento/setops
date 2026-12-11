@@ -34,7 +34,7 @@ export function CatalogoClimaCultivo() {
       }
     >
       <Ejemplo nombre="Una fila por estado">
-        <div className="tabla-desplazable">
+        <div className="tabla-desplazable" tabIndex={0} role="region" aria-label="Celdas del clima de un cultivo">
           <table data-ejemplo-clima>
             <caption>Celdas del clima de un cultivo</caption>
             <thead>
