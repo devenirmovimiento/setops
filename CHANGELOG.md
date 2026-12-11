@@ -9,6 +9,11 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+- (web) **Una sola forma de tabla.** La de lo que trabajó cada salida (en el «Histórico» y en el
+  explorador de gráficas) y el informe semanal de cada estación pasan a la tabla común de
+  `TablaDatos`: la misma caja de papel, la misma cabecera pequeña en gris y la misma letra que
+  las de cultivos o eventos, y en el móvil cada fila en ficha. El informe deja la lista gris de
+  términos por una tabla de dos columnas, «Dato» y «Esa semana».
 - (web) **El tiempo en consigna del «Histórico» frente al periodo anterior.** Bajo el porcentaje
   de cada magnitud sale la diferencia con el periodo anterior de la misma duración, con forma y
   texto y sin color de aviso: «▲ 3 puntos más que las 24 h anteriores», «▼ 1 punto menos que los
