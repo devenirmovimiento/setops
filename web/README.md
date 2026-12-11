@@ -3993,12 +3993,12 @@ dice, de cada página, cuántos controles pequeños tiene y dónde están.
 
 `npm run test:visual` (configuración en `vitest.visual.config.ts`, todo en `tests/visual/`)
 captura la web con Chromium de `playwright-core` y compara cada captura con su referencia,
-guardada en el repositorio en `tests/visual/referencias/<plataforma>/`. Son 252: cada sección
+guardada en el repositorio en `tests/visual/referencias/<plataforma>/`. Son 256: cada sección
 del catálogo (`/referencia/componentes/<id>`, solo el contenido, sin la barra) en claro y en
-oscuro a 1440 y a 390 px, y quince pantallas en claro a 390, 1440, 1920 y 2560 px (la portada
+oscuro a 1440 y a 390 px, y dieciséis pantallas en claro a 390, 1440, 1920 y 2560 px (la portada
 de promoción, inicio, Estaciones,
 una estación en Ahora, Histórico, Configuración y Placa y composición, un cultivo en Resumen y en Fotos, Cultivos, Gráficas,
-Tareas, el Calendario en mes y en agenda, y Sistema): las dos anchas son las de los anchos de página, el lateral del panel y los
+Tareas, el Calendario en mes y en agenda, el centro de alertas y Sistema): las dos anchas son las de los anchos de página, el lateral del panel y los
 formularios en dos columnas. Tarda unos ocho minutos, más la compilación si hace falta; no entra en
 `npm test` ni en `npm run test:e2e`, y es un paso aparte: no hay CI en el repositorio que lo
 corra, así que se lanza a mano antes y después de tocar estilos o componentes. Sin Chromium
@@ -4099,7 +4099,9 @@ proveedor, una división del cerrado y otro del mismo lote); tareas de varios ti
 urgencias (vencidas, para hoy, próximas, hechas, de fase, de mantenimiento, de compra y de
 reglas); un inventario con cinco insumos, sus movimientos y el grano por debajo del mínimo,
 en la lista de la compra; tres reglas, dos con disparos en el histórico y una en pausa; el
-consumo de las salidas de caja1; un mantenimiento hecho; y algo en la papelera (una tarea,
+consumo de las salidas de caja1; un mantenimiento hecho; alertas de caja2 para el centro de
+alertas (el corte y el fallo del SCD40, resueltos, y su depósito de 8 h por rellenar, pospuesto
+hasta mañana a las 8:00; la activa, el depósito de caja1, la da el motor al arrancar); y algo en la papelera (una tarea,
 una anotación y un cambio de fase cancelado). Todo se fecha desde el final del histórico en
 la zona de la web (`SETOPS_TZ`), así que las urgencias salen igual a cualquier hora. Lo de
 demostración lleva «demostración» en el nombre: `--forzar` lo quita y lo vuelve a crear, sin

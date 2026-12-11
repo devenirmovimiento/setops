@@ -38,6 +38,9 @@
 //   una compra y el repuesto del filtro HEPA cambiado en caja1; el grano queda por debajo de
 //   su mínimo, con su tarea de compra (lista de la compra). La receta lleva su consumo.
 // - Mantenimiento: el filtro HEPA de caja1 cambiado y la duración de su depósito.
+// - Alertas de caja2 para el centro de alertas: el corte y el fallo del SCD40, resueltos, y
+//   su depósito por rellenar, pospuesto hasta mañana (la activa, el depósito de caja1, la da
+//   el motor al arrancar).
 // - Tres reglas: dos con disparos en el histórico (caja2 deja de responder → tarea; cosecha
 //   del cultivo por oleadas → tarea de rehidratar), sacados con `ensayarRegla` y apuntados
 //   como lo hace el motor, y una en pausa.
@@ -67,12 +70,14 @@ import { anotarCambioConsignas, anotarEvento } from "../src/lib/eventos";
 import { modeloDeEstacion } from "../src/lib/api-estacion/composicion";
 import { piezaConmutador } from "../src/lib/componentes/catalogo";
 import { horaDeLaWeb } from "../src/lib/api-estacion/hora";
-import type { FuncionSalida } from "../src/lib/api-estacion/tipos";
+import { nombreOrigenFallo, type FuncionSalida } from "../src/lib/api-estacion/tipos";
 import { recalcularEquipo } from "../src/lib/equipo";
 import { fotoDe, guardarFotoVista, guardarPieza, leerPiezas, marcarProbado, registrarCambios, type Foto } from "../src/lib/composicion";
 import { anotarConFotos, type ArchivoFoto } from "../src/lib/fotos";
 import { crearInsumo, gastar, guardarConsumoDeReceta, registrarMovimiento, tareaDeCompra, type Gasto } from "../src/lib/inventario";
-import { guardarDuracionDeposito, registrarMantenimiento } from "../src/lib/mantenimiento";
+import { ALERTAS_POR_DEFECTO } from "../src/lib/alertas";
+import { HORA_VUELTA, posponerAlerta } from "../src/lib/centro-alertas";
+import { estadoMantenimiento, guardarDuracionDeposito, registrarMantenimiento, textosVencido } from "../src/lib/mantenimiento";
 import { buscarPerfil } from "../src/lib/perfiles";
 import { cancelarProgramacion, programar, type Programacion } from "../src/lib/programaciones";
 import { crearCultivoConReceta, eliminarReceta, etiquetaFase, guardarReceta } from "../src/lib/recetas";
@@ -221,6 +226,11 @@ export interface ResultadoSembrado {
     deRegla: number[];
   };
   reglas: { desconexion: number; cosecha: number; pausada: number; disparos: number };
+  /**
+   * Ids de alertas de caja2: las resueltas (el corte y el fallo del SCD40) y la del depósito
+   * pospuesta, `null` si con tan pocos días aún no le toca rellenarlo.
+   */
+  alertas: { resueltas: number[]; pospuesta: number | null };
   /** Lo que se ha mandado a la papelera: una tarea, una anotación y un cambio de fase cancelado. */
   papelera: { tarea: number; anotacion: number; fase: number };
   /** Estaciones de demostración que había y se han quitado por `forzar`. */
@@ -537,6 +547,70 @@ function quitarDemostracion(db: DatabaseSync): void {
   if (receta) eliminarReceta(receta.id, db);
   const reglas = Object.values(REGLAS_DEMOSTRACION);
   db.prepare(`DELETE FROM reglas WHERE nombre IN (${reglas.map(() => "?").join(", ")})`).run(...reglas);
+}
+
+/**
+ * Las alertas de caja2 para el centro de alertas (/actividad/alertas), como las deja el motor:
+ * - resueltas, sacadas del registro de eventos: el corte de WiFi («sin conexión», grave) y el
+ *   fallo pasajero del SCD40, cada una activada tras su espera por defecto
+ *   (`ALERTAS_POR_DEFECTO`) y resuelta al volver;
+ * - el depósito por rellenar, pospuesto hasta `hasta_s`. Es uno pequeño, de 8 h de atomizador
+ *   (caja2 gasta unas once al día), para que toque ya con un día de histórico; si caja2 aún no
+ *   lleva esas horas, no se crea: el motor tampoco la daría.
+ */
+function sembrarAlertas(
+  estacionId: number,
+  ahora_s: number,
+  hasta_s: number,
+  db: DatabaseSync,
+): { resueltas: number[]; pospuesta: number | null } {
+  const insertar = db.prepare(
+    `INSERT INTO alertas (estacion_id, regla, clave, estado, gravedad, titulo, mensaje, desde, activada_en, resuelta_en, notificada_en)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  );
+  const eventoTs = (tipo: string) =>
+    (db.prepare("SELECT MIN(ts) AS ts FROM eventos WHERE estacion_id = ? AND tipo = ?").get(estacionId, tipo) as { ts: number | null }).ts;
+  const resueltas: number[] = [];
+  const resuelta = (regla: string, clave: string, gravedad: "aviso" | "grave", titulo: string, mensaje: string, desde: number, hasta: number, esperaMs: number | null) => {
+    // Con la regla apagada, el motor no la habría dado.
+    if (esperaMs === null) return;
+    const activada = desde + Math.round(esperaMs / 1000);
+    if (activada >= hasta) return;
+    resueltas.push(Number(insertar.run(estacionId, regla, clave, "resuelta", gravedad, titulo, mensaje, desde, activada, hasta, activada).lastInsertRowid));
+  };
+  const corte = eventoTs("desconexion");
+  const vuelta = eventoTs("reconexion");
+  if (corte !== null && vuelta !== null) {
+    resuelta("desconectada", "", "grave", "sin conexión", "La estación no responde: sin respuesta", corte, vuelta, ALERTAS_POR_DEFECTO.desconexionMs);
+  }
+  const fallo = eventoTs("fallo_sensor_inicio");
+  const arreglo = eventoTs("fallo_sensor_fin");
+  if (fallo !== null && arreglo !== null) {
+    resuelta(
+      "fallo_sensor",
+      "scd40",
+      "grave",
+      "fallo del sensor SCD40",
+      `${nombreOrigenFallo("scd40")}: El SCD40 no responde en 0x62 (sin_respuesta)`,
+      fallo,
+      arreglo,
+      ALERTAS_POR_DEFECTO.sensorMs,
+    );
+  }
+
+  guardarDuracionDeposito(estacionId, 8, db);
+  const deposito = estadoMantenimiento(estacionId, { db, ahora: ahora_s * 1000 }).find((e) => e.tipo === "deposito");
+  let pospuesta: number | null = null;
+  if (deposito?.vencido) {
+    const { titulo, mensaje } = textosVencido(deposito);
+    // Activa desde hace un día: la persona la vio venir y la dejó para mañana.
+    const desde = ahora_s - 86_400;
+    const id = Number(
+      insertar.run(estacionId, "mantenimiento", "deposito", "activa", "aviso", titulo, mensaje, desde, desde, null, desde).lastInsertRowid,
+    );
+    pospuesta = posponerAlerta(id, hasta_s, { ahora_s: ahora_s - 3_600, db })?.id ?? null;
+  }
+  return { resueltas, pospuesta };
 }
 
 /**
@@ -1039,6 +1113,13 @@ export function sembrar(db: DatabaseSync, opciones: OpcionesSembrado = {}): Resu
       db,
     )!.tarea.id;
 
+    // Alertas para el centro de alertas: las resueltas del corte y del fallo del SCD40 de
+    // caja2, como las habría dado el motor (src/lib/alertas.ts) con sus esperas por defecto, y
+    // el depósito de caja2 pospuesto hasta mañana. Pospuesta y no activa: el motor la
+    // encuentra al arrancar y la deja como está (su condición se cumple), y no cuenta en la
+    // insignia de la barra. La activa la da el motor solo: el depósito de caja1.
+    const alertas = sembrarAlertas(caja2.id, fin, elDia(1, HORA_VUELTA), db);
+
     // Tareas a mano, de todas las urgencias (las fechas son días: salen igual a cualquier hora).
     const tarea = (d: NuevaTarea, creada: number) => crearTarea(d, zona, creada, db).id;
     const vencida = tarea(
@@ -1125,6 +1206,7 @@ export function sembrar(db: DatabaseSync, opciones: OpcionesSembrado = {}): Resu
         ).map((f) => f.id),
         deRegla: [...porDesconexion, ...porCosecha],
       },
+      alertas,
       reglas: {
         desconexion: desconexion.id,
         cosecha: rehidratar.id,
