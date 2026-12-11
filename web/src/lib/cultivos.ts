@@ -728,6 +728,17 @@ export function listarCultivos(
   return filas.map(conEficiencia);
 }
 
+/**
+ * Los cultivos en curso de todas las cajas, solo con lo que pide la barra lateral (en el
+ * orden de `listarCultivos`): se lee en cada página y en cada refresco de 5 s, así que sin
+ * los totales de cosecha ni el nombre de la estación.
+ */
+export function cultivosEnCursoBarra(db: DatabaseSync = dbCompartida()): { id: number; nombre: string; especie: string }[] {
+  return db
+    .prepare("SELECT id, nombre, especie FROM cultivos WHERE fin IS NULL ORDER BY inicio DESC, id DESC")
+    .all() as unknown as { id: number; nombre: string; especie: string }[];
+}
+
 /** Cultivos en curso de una estación, con sus totales: primero el que manda y luego por antigüedad. */
 export function cultivosEnCurso(estacionId: number, db: DatabaseSync = dbCompartida()): CultivoConTotales[] {
   const filas = db

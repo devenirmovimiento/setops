@@ -1240,6 +1240,19 @@ export const MIGRACIONES: Migracion[] = [
       );
     `,
   },
+  {
+    id: 48,
+    nombre: "índices de las novedades de la actividad",
+    sql: `
+      -- La insignia de «Actividad» de la barra (novedadesActividad, src/lib/centro-actividad.ts)
+      -- se cuenta en cada página y en cada refresco de 5 s: lo nuevo desde la última visita
+      -- en las alertas que saltaron, las que se resolvieron y el diario. Sin estos índices,
+      -- cada cuenta recorría las tablas enteras.
+      CREATE INDEX alertas_activada ON alertas (activada_en);
+      CREATE INDEX alertas_resuelta ON alertas (resuelta_en) WHERE resuelta_en IS NOT NULL;
+      CREATE INDEX anotaciones_ts ON anotaciones (ts);
+    `,
+  },
 ];
 
 /**

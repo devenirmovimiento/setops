@@ -22,7 +22,7 @@ import { BotonAccionRapida } from "./componentes/boton-accion-rapida";
 import { AtajosTeclado } from "./componentes/atajos-teclado";
 import { RegistroServiceWorker } from "./componentes/registro-service-worker";
 import { COOKIE_ATAJOS, atajosActivos } from "@/lib/atajos";
-import { ahoraSegundos, listarCultivos } from "@/lib/cultivos";
+import { ahoraSegundos, cultivosEnCursoBarra } from "@/lib/cultivos";
 import { listarEstaciones } from "@/lib/estaciones";
 import { duracionDeposito } from "@/lib/mantenimiento";
 import { leerVisto, novedadesActividad } from "@/lib/centro-actividad";
@@ -107,9 +107,7 @@ export default async function Layout({ children }: { children: React.ReactNode }
     ? entradasNav(
         estaciones.map((e) => ({ id: e.id, nombre: e.nombre })),
         // Los cultivos en curso: si son pocos, cada uno tiene su entrada en la barra.
-        listarCultivos()
-          .filter((c) => c.fin === null)
-          .map((c) => ({ id: c.id, nombre: c.nombre, especie: c.especie })),
+        cultivosEnCursoBarra(),
       )
     : [];
   // Junto a «Tareas», cuántas hay vencidas o para hoy (como el contador de alertas).

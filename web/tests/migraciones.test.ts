@@ -204,6 +204,23 @@ describe("migraciones", () => {
     db.close();
   });
 
+  it("la 48 crea los índices de las novedades de la actividad sobre una base de la 47", () => {
+    const db = new DatabaseSync(":memory:");
+    db.exec("PRAGMA foreign_keys = ON;");
+    aplicarMigraciones(
+      db,
+      MIGRACIONES.filter((m) => m.id <= 47),
+    );
+    expect(aplicarMigraciones(db)).toContain(48);
+    const indices = db
+      .prepare("SELECT name, sql FROM sqlite_master WHERE type = 'index' AND name IN ('alertas_activada', 'alertas_resuelta', 'anotaciones_ts') ORDER BY name")
+      .all() as { name: string; sql: string }[];
+    expect(indices.map((i) => i.name)).toEqual(["alertas_activada", "alertas_resuelta", "anotaciones_ts"]);
+    // El de las resueltas es parcial: las activas (sin resuelta_en) no ocupan sitio en él.
+    expect(indices.find((i) => i.name === "alertas_resuelta")!.sql).toMatch(/WHERE resuelta_en IS NOT NULL/);
+    db.close();
+  });
+
   it("los números ya aplicados en producción no cambian de migración", () => {
     // El 2026-12-04 la web desplegada aplicó la 15 como «ajustes de la web»; un PR posterior
     // la renumeró a 16 y el despliegue falló con «table ajustes_web already exists». Un id

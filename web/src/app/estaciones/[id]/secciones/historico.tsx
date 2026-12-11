@@ -7,11 +7,10 @@ import { esIdFijo, nombreSalida, type FuncionSalida, type IdActuador } from "@/l
 import { funcionDe } from "@/lib/api-estacion/composicion";
 import { MARCAS_MAXIMAS, enlaceAGraficas } from "@/lib/explorador";
 import { consignaAnteriorEnCache, NOMBRE_PERIODO_ANTERIOR } from "@/lib/consigna-anterior";
-import { estadisticasIntervalo } from "@/lib/estadisticas";
 import { GrupoMedidas, MedidaPeriodo } from "../../../componentes/medida";
-import { RANGOS_HISTORICO, historicoEnCache, salidasGuardadas, type RangoHistorico } from "@/lib/historico";
+import { RANGOS_HISTORICO, historicoEnCache, type RangoHistorico } from "@/lib/historico";
 import { leerRetencion } from "@/lib/mantenimiento-historico";
-import { marcasHistorico } from "@/lib/marcas-historico";
+import { periodoHistoricoEnCache } from "@/lib/periodo-historico";
 import { serieVpd } from "@/lib/psicrometria";
 import { rutaPlaca } from "@/lib/secciones-estacion";
 import { enlaceCon } from "@/lib/vista";
@@ -48,13 +47,17 @@ export function SeccionHistorico({ ctx }: { ctx: ContextoPanel }) {
   // Con caché por cubo: el refresco de cada 5 s no recalcula el histórico. Solo en su
   // subpágina: en las demás no se lee.
   const puntos = pagina === "historico" ? historicoEnCache(estacion.id, rango, hasta_s, zona) : [];
-  // Cambios de fase, cosechas e incidencias de sus cultivos y alertas que saltaron, como
-  // marcas verticales en las gráficas; con tope, para que un año no se llene de líneas.
-  const { marcas, omitidas: marcasOmitidas } =
-    pagina === "historico" ? marcasHistorico(estacion.id, desde_s, hasta_s) : { marcas: [], omitidas: 0 };
-  // Cuánto tiempo del periodo estuvo cada magnitud en consigna (la misma cifra que los
-  // informes y los cultivos). Solo en su subpágina.
-  const periodo = pagina === "historico" ? estadisticasIntervalo(estacion.id, desde_s, hasta_s) : null;
+  // Lo demás del periodo, con caché por el mismo cubo (src/lib/periodo-historico.ts), que se
+  // recalcula en cuanto se anota algo o salta una alerta:
+  // - cambios de fase, cosechas e incidencias de sus cultivos y alertas que saltaron, como
+  //   marcas verticales en las gráficas; con tope, para que un año no se llene de líneas;
+  // - cuánto tiempo estuvo cada magnitud en consigna (la misma cifra que los informes y los
+  //   cultivos);
+  // - las salidas añadidas con actividad guardada.
+  const delPeriodo = pagina === "historico" ? periodoHistoricoEnCache(estacion.id, rango, hasta_s, zona) : null;
+  const marcas = delPeriodo?.marcas ?? [];
+  const marcasOmitidas = delPeriodo?.omitidas ?? 0;
+  const periodo = delPeriodo?.estadisticas ?? null;
   // Y el del periodo anterior de la misma duración, para decir si es mejor o peor: es pasado,
   // así que va con caché por cubo y el refresco de cada 5 s no lo vuelve a consultar. Si el de
   // ahora ya lo recorta la retención, el anterior también: ni se mira.
@@ -81,7 +84,7 @@ export function SeccionHistorico({ ctx }: { ctx: ContextoPanel }) {
           ...Object.entries(vivo.estado?.actuadores ?? {})
             .filter(([id, a]) => !esIdFijo(id) && a?.instalado !== false)
             .map(([id, a]) => ({ id, funcion: a?.funcion ?? null })),
-          ...salidasGuardadas(estacion.id, desde_s, hasta_s).filter((g) => !vivo.estado?.actuadores[g.id]),
+          ...(delPeriodo?.salidas ?? []).filter((g) => !vivo.estado?.actuadores[g.id]),
         ]
       : [];
   const franjas = (...ids: IdActuador[]) => {

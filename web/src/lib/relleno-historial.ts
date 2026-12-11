@@ -18,6 +18,7 @@ import { duracion } from "./duracion";
 import { anotarEvento } from "./eventos";
 import { olvidarConsignaAnteriorEnCache } from "./consigna-anterior";
 import { guardarActividadExtras, olvidarHistoricoEnCache, rehacerHoras } from "./historico";
+import { olvidarPeriodoHistoricoEnCache } from "./periodo-historico";
 
 /** Valor de `lecturas.origen` en las filas recuperadas del historial de la estación. */
 export const ORIGEN_PLACA = "placa";
@@ -217,7 +218,10 @@ export async function rellenarConHistorial(
         throw e;
       }
       // Las gráficas enseñan lo recuperado según va entrando.
-      if (resultado.minutos > 0) olvidarHistoricoEnCache(estacionId);
+      if (resultado.minutos > 0) {
+        olvidarHistoricoEnCache(estacionId);
+        olvidarPeriodoHistoricoEnCache(estacionId);
+      }
       if (pagina.siguiente_s === null) break;
       desde_s = pagina.siguiente_s;
     }
@@ -226,6 +230,7 @@ export async function rellenarConHistorial(
       try {
         resultado.horas = rehacerHoras(estacionId, horas, ahora_s(), db);
         olvidarHistoricoEnCache(estacionId);
+        olvidarPeriodoHistoricoEnCache(estacionId);
         olvidarConsignaAnteriorEnCache(estacionId);
         anotarEvento(
           estacionId,
