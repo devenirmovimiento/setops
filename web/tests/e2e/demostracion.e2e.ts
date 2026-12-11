@@ -72,7 +72,8 @@ describe("web con una base sembrada", () => {
 
   it("la página de un cultivo cerrado muestra sus datos y el diario completo", async () => {
     const pagina = await cultivoEntero(siembra.cultivos.cerrado);
-    expect(pagina).toContain("<title>Gírgola de demostración · Cultivos · setops</title>");
+    // Con alertas pendientes en la base sembrada, el título empieza por «(N) ».
+    expect(pagina).toMatch(/<title>(\(\d+\) )?Gírgola de demostración · Cultivos · setops<\/title>/);
     expect(pagina).toMatch(/<span[^>]*data-estado-cultivo="cerrado"[^>]*>cerrado<\/span>/);
     // React separa los trozos de texto con comentarios <!-- -->: se quitan para comparar.
     const texto = pagina.replaceAll("<!-- -->", "");
