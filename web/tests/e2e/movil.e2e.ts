@@ -16,11 +16,12 @@ import { mkdtempSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { chromium, type Browser, type BrowserContext, type Page } from "playwright-core";
+import { type Browser, type BrowserContext, type Page } from "playwright-core";
+import { abrirNavegador } from "./navegador";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { arrancarEntorno, type EntornoE2E } from "./entorno";
 
-const navegador: Browser | null = await chromium.launch().catch(() => null);
+const navegador: Browser | null = await abrirNavegador(import.meta.url);
 
 const ANCHO = 390;
 const ALTO = 844;

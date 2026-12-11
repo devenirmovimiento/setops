@@ -5,12 +5,13 @@
 // hay simulador en su dirección) y tiene una alerta de humedad activa. Si no hay Chromium
 // instalado (`npx playwright install chromium`), se salta.
 
-import { chromium, type Browser, type Page } from "playwright-core";
+import { type Browser, type Page } from "playwright-core";
+import { abrirNavegador } from "./navegador";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { PAGINAS_ESTACION, rutaPagina } from "@/lib/secciones-estacion";
 import { arrancarEntorno, type EntornoE2E } from "./entorno";
 
-const navegador: Browser | null = await chromium.launch().catch(() => null);
+const navegador: Browser | null = await abrirNavegador(import.meta.url);
 
 let e: EntornoE2E;
 let caja = 0;

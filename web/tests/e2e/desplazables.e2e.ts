@@ -11,12 +11,13 @@ import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { chromium, type Browser } from "playwright-core";
+import { type Browser } from "playwright-core";
+import { abrirNavegador } from "./navegador";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { SECCIONES_CATALOGO } from "@/app/referencia/componentes/secciones";
 import { arrancarEntorno, type EntornoE2E } from "./entorno";
 
-const navegador: Browser | null = await chromium.launch().catch(() => null);
+const navegador: Browser | null = await abrirNavegador(import.meta.url);
 
 const AXE = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
 const carpeta = mkdtempSync(path.join(os.tmpdir(), "setops-e2e-desplazables-"));

@@ -5,12 +5,13 @@
 // que cae en ella, igual que desde su página. Si no hay Chromium instalado
 // (`npx playwright install chromium`), se salta.
 
-import { chromium, type Browser, type Page } from "playwright-core";
+import { type Browser, type Page } from "playwright-core";
+import { abrirNavegador } from "./navegador";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { crearCultivoConReceta } from "../../src/lib/recetas";
 import { arrancarEntorno, type EntornoE2E } from "./entorno";
 
-const navegador: Browser | null = await chromium.launch().catch(() => null);
+const navegador: Browser | null = await abrirNavegador(import.meta.url);
 const GIRGOLA = "predefinida:girgola";
 const ZONA = "Europe/Madrid";
 

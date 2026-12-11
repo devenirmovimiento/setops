@@ -6,14 +6,15 @@
 // abiertos. Si no hay Chromium instalado (`npx playwright install chromium`), se salta.
 
 import axe from "axe-core";
-import { chromium, type Browser, type BrowserContext, type Page } from "playwright-core";
+import { type Browser, type BrowserContext, type Page } from "playwright-core";
+import { abrirNavegador } from "./navegador";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { crearCultivo } from "../../src/lib/cultivos";
 import { crearTarea } from "../../src/lib/tareas";
 import { OPCIONES_AXE, describirFallos, esGrave, type Fallo } from "./auditoria";
 import { arrancarEntorno, type EntornoE2E } from "./entorno";
 
-const navegador: Browser | null = await chromium.launch().catch(() => null);
+const navegador: Browser | null = await abrirNavegador(import.meta.url);
 
 let e: EntornoE2E;
 let contexto: BrowserContext;

@@ -11,6 +11,8 @@ export default defineConfig({
   test: {
     include: ["tests/visual/**/*.visual.ts"],
     environment: "node",
+    // Resumen de los archivos que saltaron el navegador por no tener Chromium (tests/e2e/navegador.ts).
+    globalSetup: ["./tests/e2e/navegador-registro.ts"],
     fileParallelism: false,
     // beforeAll puede incluir `next build` y la siembra de la demo.
     hookTimeout: 300_000,

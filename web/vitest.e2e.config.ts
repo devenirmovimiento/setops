@@ -9,6 +9,8 @@ export default defineConfig({
   test: {
     include: ["tests/e2e/**/*.e2e.ts"],
     environment: "node",
+    // Resumen de los archivos que saltaron el navegador por no tener Chromium (tests/e2e/navegador.ts).
+    globalSetup: ["./tests/e2e/navegador-registro.ts"],
     // Un solo entorno a la vez: cada archivo levanta su propia web.
     fileParallelism: false,
     // beforeAll puede incluir `next build`.

@@ -3,6 +3,9 @@
 // compartida (`db()` de src/lib/db, el valor por defecto de casi todo src/lib) no
 // toca nunca web/datos/setops.db ni la comparte con otros workers de vitest, que
 // corren en paralelo y aplicaban las migraciones a la vez sobre el mismo archivo.
+//
+// También fija la zona horaria (`TZ` y `SETOPS_TZ` a Europe/Madrid, como vitest.config.ts): los
+// tests dan lo mismo en una máquina en UTC o en Auckland.
 
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -11,6 +14,9 @@ import type { DatabaseSync } from "node:sqlite";
 import { afterAll } from "vitest";
 
 const global_ = globalThis as unknown as { __setopsDb?: DatabaseSync };
+
+process.env.TZ = "Europe/Madrid";
+process.env.SETOPS_TZ = "Europe/Madrid";
 
 const carpeta = mkdtempSync(path.join(tmpdir(), "setops-test-"));
 process.env.SETOPS_DB = path.join(carpeta, "setops.db");

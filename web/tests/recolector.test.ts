@@ -4,6 +4,7 @@ import { abrirBaseDeDatos } from "@/lib/db";
 import { guardarEstacion, type Estacion } from "@/lib/estaciones";
 import { escalaY, marcasX, tramos } from "@/lib/grafica";
 import { leerHistorico } from "@/lib/historico";
+import { partesLocales } from "@/lib/zona-horaria";
 import { Recolector, UMBRAL_DESCONEXION_MS, avisosDe, conexionDe, type EstadoVivo } from "@/lib/recolector";
 import { arrancarSimulador, type SimuladorEnMarcha } from "../simulador/estacion-simulada";
 
@@ -256,10 +257,11 @@ describe("geometría de las gráficas", () => {
 
   it("marcas X: cada 4 h en 24 h y diarias en 7 días", () => {
     const fin = INICIO / 1000;
-    const zona = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    // Con una zona explícita, no la del proceso: el mismo resultado en cualquier máquina.
+    const zona = "Europe/Madrid";
     const horas = marcasX(fin - 86_400, fin, zona);
     expect(horas.length).toBeGreaterThanOrEqual(6);
-    expect(horas.every((t) => new Date(t * 1000).getHours() % 4 === 0)).toBe(true);
+    expect(horas.every((t) => partesLocales(t, zona).hora % 4 === 0)).toBe(true);
     expect(marcasX(fin - 7 * 86_400, fin, zona)).toHaveLength(7);
   });
 });
