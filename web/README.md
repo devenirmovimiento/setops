@@ -957,8 +957,12 @@ pie de la barra cuando el orden no es el de fábrica, borra la cookie. Un orden 
 entradas que ya no existen (las de antes de la reorganización: `flujo`, `recetas`,
 `especies`, `placas`, o `todas` con pocas cajas) las descarta sin más
 (`tests/navegacion.test.ts`). Un grupo vacío solo se
-ve mientras se arrastra (es donde soltar). El arrastre es de ratón: en las pantallas
-táctiles la barra queda con el orden guardado.
+ve mientras se arrastra (es donde soltar). El arrastre de HTML5 es de ratón: en las
+pantallas táctiles no se dispara, así que «Ordenar», al pie de la barra, pone a cada entrada
+y a cada grupo sus botones «Subir» y «Bajar» (44 px; «Terminar de ordenar» los quita, y una
+recarga también). Una entrada se mueve un puesto como con el teclado (`desplazarEnNav`) y un
+grupo cambia de sitio con el de al lado (`desplazarGrupoEnNav`); se guarda en la misma cookie
+y el foco sigue al botón (`tests/e2e/movil.e2e.ts`, «ordenar la barra con el dedo»).
 
 **Sin entrada en la barra.** Algunas páginas no tienen entrada propia: se llega a ellas
 desde otra. Las que cuelgan de una entrada la marcan (`entradaActiva`); las demás no marcan

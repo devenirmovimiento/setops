@@ -112,6 +112,8 @@ Las tareas viven en Incubar (objetivo «Setops»), encadenadas con dependencias 
   duración (▲ ▼ = y texto bajo la cifra; nada sin datos anteriores o con la retención).
 - Hecho en web 0.17.0: gráficas guardadas en el explorador (fila «Guardadas» bajo la cabecera,
   guardar, renombrar y borrar en «Configurar», y en la paleta de Ctrl+K).
+- Hecho: reordenar la barra con el dedo («Ordenar», al pie de la barra, pone «Subir» y
+  «Bajar» de 44 px a cada entrada y cada grupo; mismo orden y misma cookie que el arrastre).
 - Son 17 tareas en Incubar (objetivo «Setops»), con sus dependencias; cada una marca aquí lo suyo
   como hecho al cerrar. Lo que queda en las secciones 5 y 6 está entre ellas.
 

@@ -273,6 +273,20 @@ export function desplazarEnNav(grupos: readonly GrupoOrdenado[], id: string, sen
   return moverEnNav(grupos, { tipo: "entrada", id, grupo: vecino.id, antesDe: sentido === -1 ? null : (vecino.entradas[0]?.id ?? null) });
 }
 
+/**
+ * Para los botones «Subir» y «Bajar» de un grupo (modo «Ordenar» de la barra, pensado para
+ * el dedo): el grupo cambia de puesto con el de al lado. `null` si ya está en el borde.
+ */
+export function desplazarGrupoEnNav(grupos: readonly GrupoOrdenado[], id: GrupoNav, sentido: -1 | 1): GrupoOrdenado[] | null {
+  const i = grupos.findIndex((g) => g.id === id);
+  if (i < 0) return null;
+  const vecino = grupos[i + sentido];
+  if (!vecino) return null;
+  // Al subir se pone delante del de arriba; al bajar, delante del que va detrás del de abajo.
+  const antesDe = sentido === -1 ? vecino.id : (grupos[i + 2]?.id ?? null);
+  return moverEnNav(grupos, { tipo: "grupo", id, antesDe });
+}
+
 /** ¿El orden es el de fábrica? (Entonces no hace falta el botón de restablecerlo.) */
 export function esOrdenDeFabrica(grupos: readonly GrupoOrdenado[], entradas: readonly EntradaNav[]): boolean {
   return escribirOrdenNav(ordenDe(grupos)) === escribirOrdenNav(ordenDe(ordenarNav(entradas)));

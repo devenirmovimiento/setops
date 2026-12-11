@@ -38,6 +38,7 @@ const {
   ESTACIONES_SIN_TODAS,
   GRUPOS_NAV,
   desplazarEnNav,
+  desplazarGrupoEnNav,
   entradaActiva,
   entradasNav,
   escribirOrdenNav,
@@ -411,6 +412,25 @@ describe("barra lateral", () => {
     expect(ids(arriba, "dia").at(-1)).toBe("cultivos");
     expect(desplazarEnNav(grupos, "panel", -1)).toBeNull();
     expect(desplazarEnNav(grupos, "referencia", 1)).toBeNull();
+  });
+
+  it("con el dedo, un grupo sube y baja un puesto con sus botones; en el borde no se mueve", () => {
+    const grupos = ordenarNav(entradasNav(CAJAS));
+    const orden = (g: ReturnType<typeof ordenarNav> | null) => g?.map((x) => x.id);
+    expect(orden(desplazarGrupoEnNav(grupos, "cultivo", -1))).toEqual(["cultivo", "dia", "estaciones", "gestion"]);
+    expect(orden(desplazarGrupoEnNav(grupos, "cultivo", 1))).toEqual(["dia", "estaciones", "cultivo", "gestion"]);
+    expect(orden(desplazarGrupoEnNav(grupos, "estaciones", 1))).toEqual(["dia", "cultivo", "gestion", "estaciones"]);
+    expect(desplazarGrupoEnNav(grupos, "dia", -1)).toBeNull();
+    expect(desplazarGrupoEnNav(grupos, "gestion", 1)).toBeNull();
+    // Las entradas siguen en su grupo.
+    expect(desplazarGrupoEnNav(grupos, "gestion", -1)!.find((g) => g.id === "gestion")!.entradas).toEqual(grupos.find((g) => g.id === "gestion")!.entradas);
+  });
+
+  it("la barra trae «Ordenar» para el dedo; sin pulsarlo, ningún botón «Subir» ni «Bajar»", () => {
+    navegacion.ruta = "/";
+    const html = renderToStaticMarkup(nav(entradasNav(CAJAS)));
+    expect(html).toMatch(/<button[^>]*data-ordenar-nav="true"[^>]*>Ordenar<\/button>/);
+    expect(html).not.toContain("data-mover-nav");
   });
 
   it("la barra pinta el orden que le llega, con las entradas arrastrables y sin «Restablecer» si es el de fábrica", () => {
