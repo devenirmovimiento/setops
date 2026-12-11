@@ -62,6 +62,7 @@ export function SeccionActividad({ datos, zona }: { datos: DatosActividadExplora
             enlaceConsumo={`${rutaPlaca(c.id)}#consumo`}
             deposito={cultivo ? null : c.actividad.deposito}
             deposito_h={cultivo ? 0 : c.actividad.deposito_h}
+            etiqueta={`Actividad de cada salida de ${c.nombre}`}
           />
         </div>
       ))}

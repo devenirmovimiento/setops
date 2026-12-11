@@ -888,13 +888,15 @@ la tabla de cualquier lista que haya que ordenar, filtrar o paginar. No se arma 
   `/tareas` (`TablaTareasHechas`, prefijo `hechas`), y en «Registro» de una estación los
   arranques de la placa (`SeccionArranques`, prefijo `arranques`, filtro por motivo) y las
   alertas resueltas (`AlertasResueltas`, prefijo `alertas`). Las casillas de comparar de
-  `/cultivos/todos` van dentro de sus tablas y ordenar o filtrar conserva `ids`.
+  `/cultivos/todos` van dentro de sus tablas y ordenar o filtrar conserva `ids`. Quietas, sin
+  `url`: lo que trabajó cada salida (`BloqueActividad`, en el «Histórico» y en el explorador)
+  y el informe semanal de cada estación (`/informes`, una fila por dato, con lo de esa semana).
 - **Qué no se migra.** Las tablas cortas de la placa (pines, sensores y salidas, en
   `src/app/placas/piezas.tsx`: una fila por pieza, en el orden del cableado y con columnas
   que dependen del firmware) y el rendimiento por oleada (pocas filas y una fila de total)
   no ganan nada con ordenar, filtrar ni paginar; las tablas de datos de una gráfica, «Clima
-  del cultivo» y la comparación lado a lado son matrices, no listas. Tests en
-  `tests/tabla.test.ts`.
+  del cultivo» y la comparación lado a lado son matrices, no listas. Las salidas de «Ahora»
+  tampoco son una tabla: son la lista de `EstadoActuador`. Tests en `tests/tabla.test.ts`.
 
 Los estados tienen un solo vocabulario, el de `tono.ts`: `info`, `exito`, `aviso` y
 `peligro` (y `neutro` en un `Chip`), con sus tokens `--info`, `--exito`, `--aviso` y
