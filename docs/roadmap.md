@@ -182,6 +182,19 @@ firmware y el modal de confirmación (ver [CHANGELOG.md](../CHANGELOG.md)).
 - [x] Accesibilidad: auditoría automática y atajos de teclado
 - [x] Cierre: pruebas de extremo a extremo de lo nuevo y documentación por pantalla
 
+## Ola 18: fiabilidad y lo que la placa hace sola
+
+Añadida el 2026-12-11. Cada casilla es una tarea en Incubar (objetivo «Setops»).
+
+- [ ] Techo de temperatura para el calentador en modo manual (solo apaga; el valor lo aprueba el usuario)
+- [ ] Salud de los canales de aviso en «Sistema», y el informe, el resumen y las reglas que se reintentan
+- [ ] Las copias de seguridad avisan cuando fallan o se atrasan, y se listan y descargan en «Sistema»
+- [ ] Callar una regla de alerta en una caja
+- [ ] Diagnóstico de la placa: caídas de WiFi, fallos de sensor por tipo y recuperaciones del bus
+- [ ] La NVS no se reescribe con lo que no cambia
+- [ ] (Conservar la hora tras un reinicio, el ciclo día y noche en la placa y la composición con la placa
+  sin responder están en «Composición de las estaciones» y ya tienen su tarea)
+
 ## Secciones y subsecciones
 
 Añadida el 2026-12-07.
@@ -233,6 +246,7 @@ o con el simulador.
 - [ ] Probar en banco los fallos sueltos de sensor, el diagnóstico y el actuador sin efecto
 - [ ] Montar la primera caja y probarla 48 h
 - [ ] Poner la altitud y calibrar al aire libre el SCD40 de cada caja
+- [ ] Comprobar en una placa el techo del calentador en manual y la hora restaurada tras un reinicio por software
 
 ## Despliegue
 

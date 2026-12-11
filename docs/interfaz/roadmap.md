@@ -117,6 +117,22 @@ Las tareas viven en Incubar (objetivo «Setops»), encadenadas con dependencias 
 - Son 17 tareas en Incubar (objetivo «Setops»), con sus dependencias; cada una marca aquí lo suyo
   como hecho al cerrar. Lo que queda en las secciones 5 y 6 está entre ellas.
 
+### 8. Fiabilidad, rendimiento y ampliaciones (trazado el 2026-12-11 sobre la web 0.19.0)
+
+- Fiabilidad: los formularios no pierden lo escrito cuando el servidor rechaza algo; la salud
+  de los canales de aviso en «Sistema»; el informe, el resumen y los avisos de las reglas se
+  reintentan; las copias de seguridad avisan cuando fallan y se listan en «Sistema»; las
+  pruebas con navegador y la zona horaria de los tests, explícitas.
+- Rendimiento y pruebas: la barra, el layout y el «Histórico» más baratos (con índices
+  nuevos); el diario de un cultivo por páginas; ninguna página fuera de la auditoría de
+  accesibilidad ni del test de 44 px; fuera el código muerto.
+- Funciones: el resumen de la mañana completo por el canal; callar una regla de alerta en una
+  caja; añadir fotos a una anotación ya hecha; oleadas y coste por kilo al comparar cultivos
+  y en el tablero de rendimiento; «Placa y composición» con la última composición vista
+  cuando la placa no responde.
+- Son 15 tareas de web en Incubar (objetivo «Setops»), más 5 de firmware que se siguen en
+  `docs/roadmap.md` (ola 18); cada una marca aquí lo suyo como hecho al cerrar.
+
 ## Reglas para todas las tareas
 
 - Cada cambio de aspecto pasa por las capturas de regresión (fase 1) y actualiza sus líneas
