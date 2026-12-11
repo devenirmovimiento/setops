@@ -46,7 +46,11 @@ node scripts/comprobar-version.mjs --base origin/main   # si tocas el firmware
 ```
 
 Si tocas el comportamiento de la web de cara a una estación, pasa también
-`npm run test:e2e` en `web/`.
+`npm run test:e2e` en `web/`. Sin Chromium (`npx playwright install chromium`) sus pruebas con
+navegador se saltan y lo dicen al final; con `SETOPS_E2E_NAVEGADOR=obligatorio npm run test:e2e`
+fallan en vez de saltarse, que es como hay que correrlas para darlas por buenas. `npm test` fija
+la zona horaria a `Europe/Madrid`: tus tests no deben depender de la de tu máquina (detalle en
+«Comprobaciones» de [web/README.md](web/README.md)).
 
 ## Reglas
 

@@ -5,11 +5,12 @@
 // instalado, se salta.
 
 import { DatabaseSync } from "node:sqlite";
-import { chromium, type Browser, type Page } from "playwright-core";
+import { type Browser, type Page } from "playwright-core";
+import { abrirNavegador } from "./navegador";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { arrancarEntorno, type EntornoE2E } from "./entorno";
 
-const navegador: Browser | null = await chromium.launch().catch(() => null);
+const navegador: Browser | null = await abrirNavegador(import.meta.url);
 
 let e: EntornoE2E;
 

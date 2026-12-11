@@ -7,11 +7,12 @@
 // Con contraseña y sin sesión, la página manda a /entrar. Si no hay Chromium instalado
 // (`npx playwright install chromium`), el recorrido del navegador se salta.
 
-import { chromium, type Browser, type BrowserContext, type Page } from "playwright-core";
+import { type Browser, type BrowserContext, type Page } from "playwright-core";
+import { abrirNavegador } from "./navegador";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { arrancarEntorno, type EntornoE2E } from "./entorno";
 
-const navegador: Browser | null = await chromium.launch().catch(() => null);
+const navegador: Browser | null = await abrirNavegador(import.meta.url);
 
 let e: EntornoE2E;
 let contexto: BrowserContext | null = null;

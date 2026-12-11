@@ -6,11 +6,12 @@
 // desplegable de la barra, «Todo» que no se edita y borrar la vista en uso. Si no hay Chromium
 // instalado (`npx playwright install chromium`), se salta.
 
-import { chromium, type Browser, type BrowserContext, type Page } from "playwright-core";
+import { type Browser, type BrowserContext, type Page } from "playwright-core";
+import { abrirNavegador } from "./navegador";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { arrancarEntorno, type EntornoE2E } from "./entorno";
 
-const navegador: Browser | null = await chromium.launch().catch(() => null);
+const navegador: Browser | null = await abrirNavegador(import.meta.url);
 
 let e: EntornoE2E;
 let contexto: BrowserContext;

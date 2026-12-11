@@ -4,11 +4,12 @@
 // «Guardadas» y se abre; un nombre repetido da un error claro; se renombra y se borra (sin
 // JavaScript, la confirmación es un <details>). Si no hay Chromium instalado, se salta.
 
-import { chromium, type Browser, type BrowserContext, type Page } from "playwright-core";
+import { type Browser, type BrowserContext, type Page } from "playwright-core";
+import { abrirNavegador } from "./navegador";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { arrancarEntorno, type EntornoE2E } from "./entorno";
 
-const navegador: Browser | null = await chromium.launch().catch(() => null);
+const navegador: Browser | null = await abrirNavegador(import.meta.url);
 
 let e: EntornoE2E;
 let contexto: BrowserContext;

@@ -91,6 +91,15 @@ describe("marcas del eje X en una zona explícita", () => {
   });
 });
 
+describe("zona de los tests", () => {
+  it("es Europe/Madrid sea cual sea la de la máquina (vitest.config.ts y aislar-base.ts)", () => {
+    expect(zonaDelProceso()).toBe(MADRID);
+    expect(process.env.SETOPS_TZ).toBe(MADRID);
+    // Medianoche UTC del 1 de enero es la una en Madrid (invierno, UTC+1).
+    expect(new Date(Date.UTC(2026, 0, 1)).getHours()).toBe(1);
+  });
+});
+
 describe("SETOPS_TZ", () => {
   afterEach(() => {
     vi.unstubAllEnvs();

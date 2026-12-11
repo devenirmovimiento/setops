@@ -6,13 +6,14 @@
 // movimiento» no corre ninguna animación, tampoco en las transiciones de vista. Lo estático (tokens, reglas) está en
 // tests/movimiento.test.ts. Si no hay Chromium instalado, se salta.
 
-import { chromium, type Browser, type BrowserContext, type Page } from "playwright-core";
+import { type Browser, type BrowserContext, type Page } from "playwright-core";
+import { abrirNavegador } from "./navegador";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { crearCultivo } from "../../src/lib/cultivos";
 import { crearTarea } from "../../src/lib/tareas";
 import { arrancarEntorno, type EntornoE2E } from "./entorno";
 
-const navegador: Browser | null = await chromium.launch().catch(() => null);
+const navegador: Browser | null = await abrirNavegador(import.meta.url);
 
 let e: EntornoE2E;
 let estacion = 0;

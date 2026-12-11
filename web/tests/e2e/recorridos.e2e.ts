@@ -11,13 +11,14 @@
 // `zonaHoraria()`, y lo que se compara son nombres y urgencias, no horas. Si no hay Chromium
 // instalado (`npx playwright install chromium`), el recorrido del navegador se salta.
 
-import { chromium, type Browser } from "playwright-core";
+import { type Browser } from "playwright-core";
+import { abrirNavegador } from "./navegador";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { PAGINAS_CULTIVO, rutaPaginaCultivo } from "@/lib/secciones-cultivo";
 import { CULTIVOS_DEMOSTRACION, INSUMOS_DEMOSTRACION, REGLAS_DEMOSTRACION, TAREAS_DEMOSTRACION, sembrar, type ResultadoSembrado } from "../../scripts/sembrar";
 import { arrancarEntorno, type EntornoE2E } from "./entorno";
 
-const navegador: Browser | null = await chromium.launch().catch(() => null);
+const navegador: Browser | null = await abrirNavegador(import.meta.url);
 
 let e: EntornoE2E;
 let s: ResultadoSembrado;

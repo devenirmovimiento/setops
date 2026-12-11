@@ -9,6 +9,11 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+- (web) **Las pruebas que dependen del entorno lo dicen.** Sin Chromium, `npm run test:e2e` y
+  `npm run test:visual` ya no salen en verde en silencio: al final dicen cuántos archivos han
+  saltado sus pruebas con navegador y por qué, y con `SETOPS_E2E_NAVEGADOR=obligatorio` fallan con
+  el motivo y cómo instalarlo. `npm test` corre siempre en la zona `Europe/Madrid`, así que da lo
+  mismo en cualquier máquina.
 - (web) **Las copias de seguridad avisan cuando fallan o se atrasan, y se descargan desde
   «Sistema».** Una copia automática que fallaba (carpeta sin permisos, disco lleno) solo dejaba
   un suceso y una línea en «Sistema». Ahora el primer fallo de cada racha y la vuelta a

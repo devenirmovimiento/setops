@@ -5,12 +5,13 @@
 // `localhost`, Chromium da la web por instalable (sin errores de instalabilidad) y, sin red,
 // enseña la página sin conexión y no la última que vio.
 
-import { chromium, type Browser } from "playwright-core";
+import { type Browser } from "playwright-core";
+import { abrirNavegador } from "./navegador";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ACCESOS_DIRECTOS, COOKIE_AL_ABRIR, RUTA_ABRIR, paginaSinConexion, scriptServiceWorker } from "../../src/lib/aplicacion";
 import { arrancarEntorno, type EntornoE2E } from "./entorno";
 
-const navegador: Browser | null = await chromium.launch().catch(() => null);
+const navegador: Browser | null = await abrirNavegador(import.meta.url);
 let e: EntornoE2E;
 
 beforeAll(async () => {

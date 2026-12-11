@@ -22,7 +22,8 @@ import os from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { chromium, type Browser, type BrowserContext, type Page } from "playwright-core";
+import { type Browser, type BrowserContext, type Page } from "playwright-core";
+import { abrirNavegador } from "../e2e/navegador";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { SECCIONES_CATALOGO } from "@/app/referencia/componentes/secciones";
 import { arrancarEntorno, type EntornoE2E } from "../e2e/entorno";
@@ -44,7 +45,7 @@ const ACTUALIZAR = process.env.SETOPS_VISUAL_ACTUALIZAR === "si";
 // Fedora, `10-sub-pixel-rgb-for-kde.conf` lo enciende solo si `XDG_CURRENT_DESKTOP` dice KDE),
 // así que sin esto la misma plataforma daba capturas distintas desde una terminal del
 // escritorio y desde un servicio.
-const navegador: Browser | null = await chromium.launch({ args: ["--disable-lcd-text"] }).catch(() => null);
+const navegador: Browser | null = await abrirNavegador(import.meta.url, { args: ["--disable-lcd-text"] });
 
 /**
  * Dónde se generaron las referencias: el sistema (de /etc/os-release) y la versión mayor de

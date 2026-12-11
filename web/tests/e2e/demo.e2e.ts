@@ -10,7 +10,8 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { chromium, type Browser } from "playwright-core";
+import { type Browser } from "playwright-core";
+import { abrirNavegador } from "./navegador";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { CAPTURAS_PORTADA, rutaCaptura } from "@/lib/capturas-portada";
 import { PAGINAS_CULTIVO, rutaPaginaCultivo } from "@/lib/secciones-cultivo";
@@ -19,7 +20,7 @@ import { sembrar } from "../../scripts/sembrar";
 import { auditarHtml, describirFallos, esGrave } from "./auditoria";
 import { arrancarEntorno, type EntornoE2E } from "./entorno";
 
-const navegador: Browser | null = await chromium.launch().catch(() => null);
+const navegador: Browser | null = await abrirNavegador(import.meta.url);
 
 const carpeta = mkdtempSync(path.join(os.tmpdir(), "setops-e2e-demo-"));
 const BASE_DEMO = path.join(carpeta, "demo.db");

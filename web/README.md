@@ -3990,6 +3990,22 @@ del orden; para comprobarlo, `npx vitest run --sequence.shuffle`. Lo que reciba 
 hecha en la prueba (`abrirBaseDeDatos(":memory:")`) tiene que pasársela a todo lo que llame,
 porque el valor por defecto de `src/lib` es la conexión compartida.
 
+`npm test` corre siempre en la zona `Europe/Madrid`: `vitest.config.ts` (y `tests/aislar-base.ts`
+en cada archivo) ponen `TZ` y `SETOPS_TZ` antes de arrancar, así que da lo mismo en una máquina
+en UTC o en Auckland (`TZ=UTC npm test`, `TZ=Pacific/Auckland npm test`). Un test que necesite
+otra zona la pasa explícita a la función (`marcasX(desde, hasta, "America/Argentina/Buenos_Aires")`)
+o con `vi.stubEnv("SETOPS_TZ", …)`; ninguno debe depender de la zona de la máquina.
+
+**El navegador de las pruebas.** Las de `npm run test:e2e` y `npm run test:visual` que necesitan
+Chromium (de Playwright, `npx playwright install chromium`) lo arrancan siempre con
+`abrirNavegador(import.meta.url)` de `tests/e2e/navegador.ts`, nunca con `chromium.launch()`
+directamente. Sin Chromium, por defecto esas pruebas se saltan, cada archivo lo avisa y al final
+la ejecución dice cuántos archivos se han saltado y por qué (`tests/e2e/navegador-registro.ts`, el
+`globalSetup` de las dos configuraciones): la batería sale en verde, pero sin haber medido lo del
+navegador. En CI o antes de dar algo por probado, córrelas con `SETOPS_E2E_NAVEGADOR=obligatorio`
+(`SETOPS_E2E_NAVEGADOR=obligatorio npm run test:e2e`): si Chromium no arranca, cada archivo con
+navegador falla con el motivo y cómo instalarlo.
+
 **Los tests no miran el aspecto.** Prueban lo que la página enseña y hace, y buscan cada
 pieza por su rol, su texto accesible (`aria-label`, el texto visible), su `id` o un atributo
 `data-*` estable que diga qué es (`data-medidas`, `data-salida="ventilador"`,
