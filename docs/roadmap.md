@@ -186,7 +186,7 @@ firmware y el modal de confirmación (ver [CHANGELOG.md](../CHANGELOG.md)).
 
 Añadida el 2026-12-11. Cada casilla es una tarea en Incubar (objetivo «Setops»).
 
-- [ ] Techo de temperatura para el calentador en modo manual (solo apaga; el valor lo aprueba el usuario)
+- [x] Techo de temperatura para el calentador en modo manual (solo apaga; el valor lo aprueba el usuario)
 - [ ] Salud de los canales de aviso en «Sistema», y el informe, el resumen y las reglas que se reintentan
 - [ ] Las copias de seguridad avisan cuando fallan o se atrasan, y se listan y descargan en «Sistema»
 - [ ] Callar una regla de alerta en una caja

@@ -459,7 +459,9 @@ curl -X PUT -H 'Authorization: Bearer <contraseña>' -H 'Content-Type: applicati
 A diferencia de la prueba, **no tiene tiempo máximo** (decisión del usuario del
 2026-12-09): una salida encendida a mano sigue así hasta que alguien la cambie o la placa se
 reinicie (vive en RAM). Sigue mandando lo que protege la caja: sin lectura del SHT45 no
-encienden ni los atomizadores ni el calentador, sin agua no encienden los atomizadores y la
+encienden ni los atomizadores ni el calentador, sin agua no encienden los atomizadores, el
+calentador se apaga por encima de 35 °C y vuelve solo por debajo de 34 °C (`sobretemperatura`,
+`TEMPERATURA_TECHO_MANUAL_C` en `control.h`, desde el 0.24.0; también en la prueba) y la
 pausa de mantenimiento lo apaga todo. Gana a «fuera de servicio» y a los bloqueos por
 tiempo máximo y `sin_efecto`; al volver a `auto` la salida empieza desde apagado con su
 tiempo máximo entero (`GuardaTiempo::manual` y `mando_de` en `control.cpp`).
