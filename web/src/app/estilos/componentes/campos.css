@@ -130,6 +130,56 @@
   color: var(--peligro);
 }
 
+/* Las consignas (`.campos-en-fila`, formulario-consignas.tsx), en el móvil y en el panel
+   derecho: cada campo en una fila, la etiqueta con su rango (o su error) debajo a la izquierda
+   y la cifra corta con su unidad a la derecha. La ayuda larga de un campo (`.campo-explicado`:
+   ráfaga y reposo) va debajo, a todo el ancho. Con la etiqueta encima, el grupo abierto medía
+   más de dos pantallas. */
+@container contenido (width <= 40rem) {
+  .campos-en-fila .campos {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+    row-gap: var(--espacio-3);
+  }
+
+  .campos-en-fila .campo {
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: var(--espacio-4);
+    align-items: center;
+  }
+
+  .campos-en-fila .campo > label {
+    grid-area: 1 / 1;
+  }
+
+  .campos-en-fila .campo > :is(input, .con-unidad) {
+    grid-area: 1 / 2 / span 2;
+  }
+
+  .campos-en-fila .campo > small {
+    grid-column: 1;
+    align-self: start;
+  }
+
+  .campos-en-fila .campo-explicado > small {
+    grid-column: 1 / -1;
+  }
+
+  .campos-en-fila .campo-explicado > :is(input, .con-unidad) {
+    grid-row: 1;
+  }
+
+  .campos-en-fila .con-unidad input {
+    width: 5.5rem;
+    min-width: 0;
+  }
+
+  /* Las horas de la variante de noche, con el reloj del navegador al lado. */
+  .campos-en-fila .campo > input {
+    width: 8rem;
+    min-width: 0;
+  }
+}
+
 .salidas-editor .campos {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
 }

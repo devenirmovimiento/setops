@@ -20,6 +20,19 @@
   gap: var(--espacio-3);
 }
 
+/* En el móvil, el formulario de consignas (`.campos-en-fila`) con menos aire entre los grupos
+   y menos relleno a los lados: más sitio para la etiqueta y el rango de cada campo, que van
+   junto a la cifra (campos.css). */
+@container contenido (width <= 40rem) {
+  .campos-en-fila .formulario-consignas {
+    gap: var(--espacio-4);
+  }
+
+  .campos-en-fila .formulario-consignas fieldset {
+    padding-inline: var(--espacio-4);
+  }
+}
+
 /* Los tiempos máximos, plegados: casi nunca se tocan. Se abren solos con un error o un
    cambio sin aplicar (formulario-consignas.tsx). */
 .salvaguardas {
@@ -43,16 +56,13 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Guardar como perfil y la lista de perfiles propios: aparte, debajo del de aplicar. */
+/* Guardar como perfil y la lista de perfiles propios: aparte, debajo del de aplicar, y
+   plegados (formulario-consignas.tsx). */
 .bloque-perfiles-propios {
   display: grid;
   gap: var(--espacio-3);
   padding-top: var(--espacio-4);
   border-top: var(--grosor-fino) solid var(--borde-sutil);
-}
-
-.bloque-perfiles-propios h3 {
-  margin: 0;
 }
 
 .guardar-perfil {
