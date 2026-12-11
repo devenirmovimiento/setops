@@ -7,6 +7,7 @@ import {
   COOKIE_ORDEN_NAV,
   DURACION_ORDEN_NAV_S,
   desplazarEnNav,
+  desplazarGrupoEnNav,
   entradaActiva,
   esOrdenDeFabrica,
   escribirOrdenNav,
@@ -30,6 +31,34 @@ const TIPO_ARRASTRE = "application/x-setops-nav";
 
 type Arrastre = { tipo: "entrada"; id: string } | { tipo: "grupo"; id: GrupoNav };
 
+/** Lo que se mueve con un botón «Subir» o «Bajar» del modo «Ordenar». */
+type Mover = Arrastre & { nombre: string };
+
+/** Los dos botones de una entrada o un grupo en el modo «Ordenar», de 44 px para el dedo. */
+function BotonesMover({
+  que,
+  arriba,
+  abajo,
+  mover,
+}: {
+  que: Mover;
+  arriba: boolean;
+  abajo: boolean;
+  mover: (que: Mover, sentido: -1 | 1) => void;
+}) {
+  const de = que.tipo === "grupo" ? `el grupo «${que.nombre}»` : `«${que.nombre}»`;
+  return (
+    <span className="mover-nav" data-mover-nav={`${que.tipo}:${que.id}`}>
+      <Boton type="button" variante="secundario" tamano="pequeno" className="mover-nav-boton" aria-label={`Subir ${de}`} data-sentido="subir" disabled={!arriba} onClick={() => mover(que, -1)}>
+        <span aria-hidden="true">↑</span>
+      </Boton>
+      <Boton type="button" variante="secundario" tamano="pequeno" className="mover-nav-boton" aria-label={`Bajar ${de}`} data-sentido="bajar" disabled={!abajo} onClick={() => mover(que, 1)}>
+        <span aria-hidden="true">↓</span>
+      </Boton>
+    </span>
+  );
+}
+
 function guardar(grupos: readonly GrupoOrdenado[] | null) {
   // La cookie la lee el layout en la próxima carga completa: la barra sale ya ordenada.
   document.cookie =
@@ -45,9 +74,10 @@ function guardar(grupos: readonly GrupoOrdenado[] | null) {
  * se vuelve a plegar al cambiar de página.
  *
  * El orden es el que propone la web (src/lib/navegacion.ts) o el que haya elegido este
- * dispositivo: las entradas y los títulos de los grupos se arrastran con el ratón, y con el
- * teclado una entrada sube o baja con Alt+Mayús+↑/↓. Se guarda en una cookie; «Restablecer el
- * orden» vuelve al de fábrica.
+ * dispositivo: las entradas y los títulos de los grupos se arrastran con el ratón, con el
+ * teclado una entrada sube o baja con Alt+Mayús+↑/↓, y con el dedo (el arrastre de HTML5 no
+ * funciona en pantallas táctiles) «Ordenar» pone a cada entrada y cada grupo sus botones
+ * «Subir» y «Bajar». Se guarda en una cookie; «Restablecer el orden» vuelve al de fábrica.
  *
  * Vistas (web/README.md, «Vistas»): las entradas y los grupos que oculta la vista en uso
  * (`ocultas`, claves `nav:…`) no salen; en «Editar vista» (`?editar-vista=1`, leído aquí
@@ -83,6 +113,7 @@ export function Navegacion({
   const [arrastre, setArrastre] = useState<Arrastre | null>(null);
   const [destino, setDestino] = useState<string | null>(null);
   const [anuncio, setAnuncio] = useState("");
+  const [ordenando, setOrdenando] = useState(false);
   // La barra es del layout, que no se vuelve a pintar al cambiar de página: el contador de
   // «Actividad» se oculta al abrirla, y sigue oculto hasta que el servidor mande otro (otra clave).
   const claveActividad = entradas.find((e) => e.id === "actividad")?.insignia?.clave ?? null;
@@ -148,6 +179,28 @@ export function Navegacion({
     requestAnimationFrame(() => document.querySelector<HTMLElement>(`.navegacion [data-entrada="${CSS.escape(x.id)}"]`)?.focus());
   };
 
+  /** Un botón «Subir» o «Bajar» del modo «Ordenar»: un puesto, como el teclado. */
+  const mover = (que: Mover, sentido: -1 | 1) => {
+    const nuevos = que.tipo === "grupo" ? desplazarGrupoEnNav(grupos, que.id, sentido) : desplazarEnNav(grupos, que.id, sentido);
+    if (!nuevos) return;
+    if (que.tipo === "grupo") {
+      const puesto = nuevos.findIndex((g) => g.id === que.id) + 1;
+      cambiar(nuevos, `Grupo «${que.nombre}»: puesto ${puesto} de ${nuevos.length}.`);
+    } else {
+      const grupo = nuevos.find((g) => g.entradas.some((y) => y.id === que.id))!;
+      const puesto = grupo.entradas.findIndex((y) => y.id === que.id) + 1;
+      cambiar(nuevos, `«${que.nombre}»: puesto ${puesto} de ${grupo.entradas.length} en «${grupo.titulo}».`);
+    }
+    // Los botones se vuelven a montar en el sitio nuevo: el foco los sigue (al otro, si este
+    // se ha quedado sin poder moverse más hacia ese lado).
+    requestAnimationFrame(() => {
+      const caja = document.querySelector(`.navegacion [data-mover-nav="${CSS.escape(`${que.tipo}:${que.id}`)}"]`);
+      const mismo = caja?.querySelector<HTMLButtonElement>(`[data-sentido="${sentido === -1 ? "subir" : "bajar"}"]`);
+      const otro = caja?.querySelector<HTMLButtonElement>(`[data-sentido="${sentido === -1 ? "bajar" : "subir"}"]`);
+      (mismo && !mismo.disabled ? mismo : otro)?.focus();
+    });
+  };
+
   const personalizado = !esOrdenDeFabrica(grupos, entradas);
 
   return (
@@ -155,7 +208,11 @@ export function Navegacion({
       {/* La casilla que despliega la barra en el móvil; su etiqueta es «Más», en la navegación
           de abajo (navegacion-inferior.tsx). */}
       <input ref={casilla} type="checkbox" id="menu-abierto" className="menu-casilla solo-lector" aria-label="Más secciones" />
-      <nav className="navegacion" aria-label="Secciones" data-arrastrando={arrastre?.tipo} onDragOver={(e) => arrastre?.tipo === "grupo" && encima(e, "fin")} onDrop={soltarAlFinal}>
+      <nav
+        className="navegacion"
+        aria-label="Secciones"
+        data-arrastrando={arrastre?.tipo}
+        data-ordenando={ordenando ? "" : undefined} onDragOver={(e) => arrastre?.tipo === "grupo" && encima(e, "fin")} onDrop={soltarAlFinal}>
         {/* El buscador global (paleta.tsx): un enlace a /buscar que, con JavaScript, abre la paleta (Ctrl+K). */}
         <Paleta />
         {grupos.map((g) => {
@@ -182,6 +239,14 @@ export function Navegacion({
             >
               {g.titulo}
             </p>
+            {ordenando ? (
+              <BotonesMover
+                que={{ tipo: "grupo", id: g.id, nombre: g.titulo }}
+                arriba={desplazarGrupoEnNav(grupos, g.id, -1) !== null}
+                abajo={desplazarGrupoEnNav(grupos, g.id, 1) !== null}
+                mover={mover}
+              />
+            ) : null}
             {editando ? <CasillaVista vista={vistaEditable!} clave={claveGrupoNav(g.id)} visible={!grupoOculto} nombre={`Grupo ${g.titulo}`} /> : null}
             <ul aria-labelledby={`nav-${g.id}`}>
               {g.entradas.map((x) => {
@@ -230,6 +295,14 @@ export function Navegacion({
                       ) : null}
                     </Link>
                     {editando ? <CasillaVista vista={vistaEditable!} clave={claveNav(e.id)} visible={!entradaOculta} nombre={e.texto} /> : null}
+                    {ordenando ? (
+                      <BotonesMover
+                        que={{ tipo: "entrada", id: e.id, nombre: e.texto }}
+                        arriba={desplazarEnNav(grupos, e.id, -1) !== null}
+                        abajo={desplazarEnNav(grupos, e.id, 1) !== null}
+                        mover={mover}
+                      />
+                    ) : null}
                   </li>
                 );
               })}
@@ -237,17 +310,30 @@ export function Navegacion({
           </div>
           );
         })}
-        {personalizado ? (
+        <div className="orden-nav">
+          {/* Para el dedo: el arrastre de HTML5 no se dispara en las pantallas táctiles. */}
           <Boton
             type="button"
             variante="discreto"
-            className="restablecer-nav"
-            data-restablecer-nav
-            onClick={() => cambiar(ordenarNav(entradas), "Orden de la barra restablecido.")}
+            data-ordenar-nav
+            onClick={() => {
+              setOrdenando(!ordenando);
+              setAnuncio(ordenando ? "" : "Cada entrada y cada grupo tienen ahora sus botones «Subir» y «Bajar».");
+            }}
           >
-            Restablecer el orden
+            {ordenando ? "Terminar de ordenar" : "Ordenar"}
           </Boton>
-        ) : null}
+          {personalizado ? (
+            <Boton
+              type="button"
+              variante="discreto"
+              data-restablecer-nav
+              onClick={() => cambiar(ordenarNav(entradas), "Orden de la barra restablecido.")}
+            >
+              Restablecer el orden
+            </Boton>
+          ) : null}
+        </div>
         <p className="solo-lector" aria-live="polite" data-anuncio-nav>
           {anuncio}
         </p>

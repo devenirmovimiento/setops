@@ -119,9 +119,53 @@ a.marca {
   min-height: var(--espacio-7);
 }
 
-.restablecer-nav {
-  align-self: flex-start;
+/* «Ordenar» y «Restablecer el orden», al pie de la barra. */
+.orden-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espacio-2) var(--espacio-4);
   font-size: var(--letra-pequena);
+}
+
+/* Modo «Ordenar» (para el dedo, donde no hay arrastre): cada entrada y cada grupo llevan sus
+   botones «Subir» y «Bajar», de la zona táctil mínima. */
+.mover-nav {
+  display: flex;
+  flex: none;
+  gap: var(--espacio-1);
+}
+
+.mover-nav > .mover-nav-boton {
+  min-width: var(--toque-min);
+  min-height: var(--toque-min);
+  padding: 0;
+  justify-content: center;
+}
+
+.grupo-nav > .mover-nav {
+  justify-content: flex-end;
+  margin-bottom: var(--espacio-2);
+}
+
+/* Los del grupo, a la altura de su título; en «Editar vista» ahí va su casilla, y se quedan debajo. */
+.navegacion[data-ordenando] .grupo-nav:not(:has(> .controles-vista)) {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+}
+
+.navegacion[data-ordenando] .grupo-nav > ul {
+  grid-column: 1 / -1;
+}
+
+/* El enlace ocupa lo que queda; detrás, la casilla de «Editar vista» si la hay y los botones. */
+.navegacion[data-ordenando] li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-auto-columns: auto;
+  grid-auto-flow: column;
+  align-items: center;
+  column-gap: var(--espacio-2);
 }
 
 /* Delante de cada entrada, su icono (icono-nav.tsx); en un cultivo, el dibujo de su especie
@@ -189,7 +233,8 @@ a.marca {
   body.barra-plegada .cabecera .contador-alertas,
   body.barra-plegada .texto-nav,
   body.barra-plegada .titulo-nav,
-  body.barra-plegada .restablecer-nav,
+  body.barra-plegada .orden-nav,
+  body.barra-plegada .mover-nav,
   body.barra-plegada .cabecera-pie {
     display: none;
   }

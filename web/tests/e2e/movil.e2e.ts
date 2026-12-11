@@ -188,6 +188,43 @@ describe("las páginas principales en un móvil de 390 px", () => {
   });
 });
 
+describe("ordenar la barra con el dedo", () => {
+  it.skipIf(!navegador)("«Ordenar» pone «Subir» y «Bajar» de 44 px; el orden se guarda y sigue al recargar", { timeout: 120_000 }, async () => {
+    // Un contexto propio: la cookie del orden no llega a las demás pruebas.
+    const tactil = await navegador!.newContext({ viewport: { width: ANCHO, height: ALTO }, isMobile: true, hasTouch: true, locale: "es-ES" });
+    try {
+      const p = await tactil.newPage();
+      await p.goto(`${e.url}/tareas`, { waitUntil: "load" });
+      const dia = () => p.locator('[data-grupo-nav="dia"] a[data-entrada]').evaluateAll((as) => as.map((a) => a.getAttribute("data-entrada")));
+      const antes = await dia();
+      expect(antes.slice(0, 2)).toEqual(["panel", "actividad"]);
+      await p.locator('label[for="menu-abierto"]').first().tap();
+      const ordenar = p.locator("[data-ordenar-nav]");
+      await ordenar.scrollIntoViewIfNeeded();
+      await ordenar.tap();
+      const bajar = p.locator('[data-mover-nav="entrada:panel"] [data-sentido="bajar"]');
+      await bajar.scrollIntoViewIfNeeded();
+      for (const boton of await p.locator('[data-mover-nav="entrada:panel"] button').all()) {
+        const r = (await boton.boundingBox())!;
+        expect(r.width).toBeGreaterThanOrEqual(TOQUE - 0.5);
+        expect(r.height).toBeGreaterThanOrEqual(TOQUE - 0.5);
+      }
+      // «Panel», el primero de su grupo, no sube.
+      expect(await p.locator('[data-mover-nav="entrada:panel"] [data-sentido="subir"]').isDisabled()).toBe(true);
+      await bajar.tap();
+      const despues = [antes[1], antes[0], ...antes.slice(2)];
+      await expect.poll(dia).toEqual(despues);
+      await expect.poll(() => p.locator("[data-anuncio-nav]").textContent()).toMatch(/«Panel»: puesto 2 de \d+ en «Día a día»/);
+      await p.reload({ waitUntil: "load" });
+      expect(await dia()).toEqual(despues);
+      // Al recargar, el modo «Ordenar» se ha cerrado: no queda ningún botón de mover.
+      expect(await p.locator("[data-mover-nav]").count()).toBe(0);
+    } finally {
+      await tactil.close();
+    }
+  });
+});
+
 describe("el «⋯» de la cabecera en el móvil", () => {
   it.skipIf(!navegador)("abre las acciones de la sección (y «Editar vista») y se cierra con Escape", async () => {
     const estacion = primerId("SELECT id FROM estaciones ORDER BY id");

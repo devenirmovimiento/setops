@@ -9,6 +9,11 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+- (web) **Reordenar la barra también con el dedo.** El arrastre de la barra lateral no funciona
+  en las pantallas táctiles: ahora «Ordenar», al pie de la barra (en el móvil, tras «Más»), pone
+  a cada entrada y a cada grupo sus botones «Subir» y «Bajar», de 44 px. Se guarda en el mismo
+  orden de este dispositivo que el arrastre, y «Restablecer el orden» sigue volviendo al de
+  fábrica. El ratón y el teclado (Alt+Mayús+↑/↓) siguen igual.
 - (web) **Exportar e importar recetas como archivo JSON.** Cada receta de `/recetas` lleva
   «Descargar» (`GET /recetas/<id>/receta.json`, con sesión): nombre, descripción, especie, fases
   con sus tareas y el nombre de su perfil, transiciones y el consumo habitual de insumos por nombre
