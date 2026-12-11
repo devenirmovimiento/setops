@@ -407,7 +407,7 @@
   overflow-x: auto;
 }
 
-/* Informe semanal (/informes): una lista de términos por estación. */
+/* Informe de un cultivo (/cultivos/[id]/informe): sus listas de términos. */
 .datos-informe {
   display: grid;
   grid-template-columns: minmax(7rem, max-content) 1fr;

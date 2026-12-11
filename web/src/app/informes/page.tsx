@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "@/app/componentes/enlace";
 import { rutaPlaca } from "@/lib/secciones-estacion";
-import { Fragment } from "react";
+import type { ReactNode } from "react";
 import { motorAlertas } from "@/lib/alertas";
 import { salidasConDato } from "@/lib/api-estacion/salidas";
 import { nombreSalida } from "@/lib/api-estacion/tipos";
@@ -27,118 +27,162 @@ import { cargarVista } from "@/lib/vista-activa";
 import { BotonEnlace } from "@/app/componentes/boton";
 import { Aviso } from "@/app/componentes/aviso";
 import { formatoFecha } from "@/lib/fechas";
+import { TablaDatos, type ColumnaTabla } from "@/app/componentes/tabla";
 
 // Calcula el informe en cada visita: la semana en curso cambia cada minuto.
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = { title: "Informe semanal · Sistema" };
 
+/** Una fila del informe: qué se mide y lo de esa semana. */
+interface DatoInforme {
+  id: string;
+  titulo: string;
+  valor: ReactNode;
+}
+
+/** Las dos columnas del informe, con la cabecera, la caja y la letra de la tabla común (tabla.tsx). */
+const COLUMNAS_INFORME: readonly ColumnaTabla<DatoInforme>[] = [
+  { id: "dato", titulo: "Dato", cabeceraDeFila: true, celda: (d) => d.titulo },
+  // En un solo elemento: en la ficha del móvil la celda es flex y partiría el texto en columnas.
+  { id: "semana", titulo: "Esa semana", sinEtiqueta: true, celda: (d) => <span>{d.valor}</span> },
+];
+
 function Informe({ informe, fechaHora }: { informe: InformeEstacion; fechaHora: Intl.DateTimeFormat }) {
   const { estacion, estadisticas: e, alertas, cultivo } = informe;
   const actuadores = salidasConDato(e);
-  return (
-    <Seccion id={`estacion-${estacion.id}`} className="informe" data-informe-estacion={estacion.id} titulo={<><Link href={`/estaciones/${estacion.id}`}>{estacion.nombre}</Link></>}>
-      {e.minutos_con_dato === 0 ? (
-        <EstadoVacio>Sin lecturas guardadas esa semana: la web no recogió datos de esta estación.</EstadoVacio>
-      ) : (
-        <dl className="datos-informe">
-          <dt>Datos</dt>
-          <dd>{e.cobertura_pct === null ? SIN_DATO : `${numero(e.cobertura_pct, 0)} % del tiempo`}</dd>
-          <dt>Humedad</dt>
-          <dd>
-            <MedidaResumen e={e.humedad} decimales={1} unidad="%" /> · en consigna{" "}
-            <EnConsignaResumen e={e.humedad} recortado={e.recortado} />
-          </dd>
-          <dt>Temperatura</dt>
-          <dd>
-            <MedidaResumen e={e.temperatura} decimales={1} unidad="°C" /> · en consigna{" "}
-            <EnConsignaResumen e={e.temperatura} recortado={e.recortado} />
-          </dd>
-          <dt>CO₂</dt>
-          <dd>
-            <MedidaResumen e={e.co2} decimales={0} unidad="ppm" /> · bajo el máximo{" "}
-            <EnConsignaResumen e={e.co2} recortado={e.recortado} />
-          </dd>
-          <dt>VPD medio</dt>
-          <dd>{e.vpd_medio_kPa === null ? SIN_DATO : `${numero(e.vpd_medio_kPa, 2)} kPa`}</dd>
-          {actuadores.map((id) => (
-            <Fragment key={id}>
-              <dt>{nombreSalida(id)}</dt>
-              <dd>
-                <ActuadorResumen a={e.actuadores[id] ?? { horas: null, pct: null, minutos: 0 }} />
-              </dd>
-            </Fragment>
-          ))}
-          {informe.actividad ? (
+  const conDatos = e.minutos_con_dato > 0;
+  const clima: DatoInforme[] = conDatos
+    ? [
+        { id: "datos", titulo: "Datos", valor: e.cobertura_pct === null ? SIN_DATO : `${numero(e.cobertura_pct, 0)} % del tiempo` },
+        {
+          id: "humedad",
+          titulo: "Humedad",
+          valor: (
             <>
-              <dt>Actividad</dt>
-              <dd data-actividad-informe>
-                <ul className="alertas-informe">
-                  {informe.actividad.lineas.map((l) => (
-                    <li key={l}>{l}</li>
-                  ))}
-                  {informe.actividad.senales.map((l) => (
-                    <li key={l} data-senal-informe>
-                      <strong>Destacado:</strong> {l}
-                    </li>
-                  ))}
-                </ul>
-              </dd>
-              <dt>Consumo</dt>
-              <dd data-consumo-informe>
-                {textoConsumoSemana(informe.actividad) ?? (
+              <MedidaResumen e={e.humedad} decimales={1} unidad="%" /> · en consigna{" "}
+              <EnConsignaResumen e={e.humedad} recortado={e.recortado} />
+            </>
+          ),
+        },
+        {
+          id: "temperatura",
+          titulo: "Temperatura",
+          valor: (
+            <>
+              <MedidaResumen e={e.temperatura} decimales={1} unidad="°C" /> · en consigna{" "}
+              <EnConsignaResumen e={e.temperatura} recortado={e.recortado} />
+            </>
+          ),
+        },
+        {
+          id: "co2",
+          titulo: "CO₂",
+          valor: (
+            <>
+              <MedidaResumen e={e.co2} decimales={0} unidad="ppm" /> · bajo el máximo{" "}
+              <EnConsignaResumen e={e.co2} recortado={e.recortado} />
+            </>
+          ),
+        },
+        { id: "vpd", titulo: "VPD medio", valor: e.vpd_medio_kPa === null ? SIN_DATO : `${numero(e.vpd_medio_kPa, 2)} kPa` },
+        ...actuadores.map((id) => ({
+          id: `salida-${id}`,
+          titulo: nombreSalida(id),
+          valor: <ActuadorResumen a={e.actuadores[id] ?? { horas: null, pct: null, minutos: 0 }} />,
+        })),
+        ...(informe.actividad
+          ? [
+              {
+                id: "actividad",
+                titulo: "Actividad",
+                valor: (
+                  <ul className="alertas-informe">
+                    {informe.actividad.lineas.map((l) => (
+                      <li key={l}>{l}</li>
+                    ))}
+                    {informe.actividad.senales.map((l) => (
+                      <li key={l} data-senal-informe>
+                        <strong>Destacado:</strong> {l}
+                      </li>
+                    ))}
+                  </ul>
+                ),
+              },
+              {
+                id: "consumo",
+                titulo: "Consumo",
+                valor: textoConsumoSemana(informe.actividad) ?? (
                   <>
                     Sin estimar: pon la potencia y el caudal de cada salida en la{" "}
                     <Link href={`${rutaPlaca(estacion.id)}#consumo`}>Placa y composición</Link>.
                   </>
-                )}
-              </dd>
-            </>
-          ) : null}
-        </dl>
-      )}
-      <dl className="datos-informe">
-        <dt>Alertas</dt>
-        <dd>
-          {alertas.length === 0 ? (
-            "ninguna"
-          ) : (
-            <ul className="alertas-informe">
-              {alertas.map((a, i) => (
-                <li key={i}>
-                  <time dateTime={new Date(a.activada_en * 1000).toISOString()}>
-                    {fechaHora.format(new Date(a.activada_en * 1000))}
-                  </time>{" "}
-                  {a.titulo}
-                  {a.gravedad === "grave" ? " (grave)" : ""}
-                </li>
-              ))}
-            </ul>
-          )}
-        </dd>
-        <dt>Incidencias</dt>
-        <dd>
+                ),
+              },
+            ]
+          : []),
+      ]
+    : [];
+  const resto: DatoInforme[] = [
+    {
+      id: "alertas",
+      titulo: "Alertas",
+      valor:
+        alertas.length === 0 ? (
+          "ninguna"
+        ) : (
+          <ul className="alertas-informe">
+            {alertas.map((a, i) => (
+              <li key={i}>
+                <time dateTime={new Date(a.activada_en * 1000).toISOString()}>
+                  {fechaHora.format(new Date(a.activada_en * 1000))}
+                </time>{" "}
+                {a.titulo}
+                {a.gravedad === "grave" ? " (grave)" : ""}
+              </li>
+            ))}
+          </ul>
+        ),
+    },
+    {
+      id: "incidencias",
+      titulo: "Incidencias",
+      valor: (
+        <>
           {e.reinicios} {e.reinicios === 1 ? "reinicio" : "reinicios"}, {e.desconexiones}{" "}
           {e.desconexiones === 1 ? "desconexión" : "desconexiones"}, {e.fallos_sensor}{" "}
           {e.fallos_sensor === 1 ? "fallo de sensor" : "fallos de sensor"}
-        </dd>
-        <dt>Cultivo</dt>
-        <dd>
-          {cultivo ? (
-            <>
-              <Link href={`/cultivos/${cultivo.id}`}>{cultivo.nombre}</Link>:{" "}
-              {cultivo.cerrado ? `cerrado el día ${cultivo.dia}` : `día ${cultivo.dia}`},{" "}
-              {cultivo.cosechas === 0
-                ? "sin cosechas esa semana"
-                : `${cultivo.cosechas} ${cultivo.cosechas === 1 ? "cosecha" : "cosechas"} esa semana${
-                    cultivo.cosechado_g > 0 ? ` (${gramos(cultivo.cosechado_g)})` : ""
-                  }`}
-            </>
-          ) : (
-            "sin cultivo en curso"
-          )}
-        </dd>
-      </dl>
+        </>
+      ),
+    },
+    {
+      id: "cultivo",
+      titulo: "Cultivo",
+      valor: cultivo ? (
+        <>
+          <Link href={`/cultivos/${cultivo.id}`}>{cultivo.nombre}</Link>:{" "}
+          {cultivo.cerrado ? `cerrado el día ${cultivo.dia}` : `día ${cultivo.dia}`},{" "}
+          {cultivo.cosechas === 0
+            ? "sin cosechas esa semana"
+            : `${cultivo.cosechas} ${cultivo.cosechas === 1 ? "cosecha" : "cosechas"} esa semana${
+                cultivo.cosechado_g > 0 ? ` (${gramos(cultivo.cosechado_g)})` : ""
+              }`}
+        </>
+      ) : (
+        "sin cultivo en curso"
+      ),
+    },
+  ];
+  return (
+    <Seccion id={`estacion-${estacion.id}`} className="informe" data-informe-estacion={estacion.id} titulo={<><Link href={`/estaciones/${estacion.id}`}>{estacion.nombre}</Link></>}>
+      {conDatos ? null : <EstadoVacio>Sin lecturas guardadas esa semana: la web no recogió datos de esta estación.</EstadoVacio>}
+      <TablaDatos
+        titulo={`Informe de ${estacion.nombre}`}
+        columnas={COLUMNAS_INFORME}
+        filas={[...clima, ...resto]}
+        clave={(d) => d.id}
+        fila={(d) => ({ "data-dato-informe": d.id })}
+      />
     </Seccion>
   );
 }

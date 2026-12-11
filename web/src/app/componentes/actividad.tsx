@@ -30,6 +30,7 @@ import { Barras, EjeX, EjeY, LineaBase, SinDatos, TablaGrafica } from "./primiti
 import { Explicacion } from "./compartidos";
 import { Aviso, ListaAvisos } from "./aviso";
 import { EstadoVacio } from "./compartidos";
+import { TablaDatos, type ColumnaTabla } from "./tabla";
 
 /** Tono de las barras de cada salida: el de la magnitud que mueve (por su función). */
 const TONO: Partial<Record<FuncionSalida, string>> = { humedad: "hr", extraccion: "co2", recirculacion: "co2", calor: "temp", rellenado: "hr" };
@@ -195,42 +196,82 @@ export interface CultivoActividad {
 /** Celda de una estimación: el valor y, debajo, de dónde sale. */
 function Estimada({ valor, partida }: { valor: string | null; partida: string | null }) {
   if (valor === null || partida === null) return <>—</>;
+  // Un solo elemento: en la ficha del móvil la celda es flex y el valor no debe partirse del dato.
   return (
-    <>
+    <span>
       ≈ {valor}
       <small className="dato-partida" data-dato-partida>{partida}</small>
-    </>
+    </span>
   );
 }
 
-function filaSalida(id: string, c: CifrasSalida, r: ResumenActividad) {
-  const consumo = consumoDe(r.consumo, id);
-  const funcion = r.funciones[id] ?? null;
-  return (
-    <tr key={id} data-salida-actividad={id}>
-      <th scope="row">{nombreSalida(id)}</th>
-      <td className="sin-partir">{textoTiempo(c.encendido_s)}</td>
-      <td>
-        {c.encendidos === null ? "—" : c.encendidos}
-        {c.encendidos_parcial ? <small className="dato-partida">de lo que queda por minuto</small> : null}
-      </td>
-      <td className="sin-partir">{c.ciclo === null ? "—" : porcentaje(c.ciclo)}</td>
-      <td className="sin-partir">{c.media_s === null ? "—" : textoTiempo(c.media_s)}</td>
-      <td>
-        <Estimada
-          valor={c.energia_kwh === null ? null : textoEnergia(c.energia_kwh)}
-          partida={datoDePartida(id, consumo, "energia", funcion)}
-        />
-      </td>
-      <td>
-        {esAtomizador(id, funcion) ? (
-          <Estimada valor={c.agua_l === null ? null : textoAgua(c.agua_l)} partida={datoDePartida(id, consumo, "agua", funcion)} />
+/** Las columnas de la tabla de lo que trabajó cada salida: la `Tabla` común (tabla.tsx). */
+function columnasSalidas(r: ResumenActividad): ColumnaTabla<string>[] {
+  const cifras = (id: string): CifrasSalida => r.total.salidas[id]!;
+  return [
+    { id: "salida", titulo: "Salida", cabeceraDeFila: true, celda: (id) => nombreSalida(id) },
+    { id: "encendida", titulo: "Encendida", numerica: true, celda: (id) => textoTiempo(cifras(id).encendido_s) },
+    {
+      id: "encendidos",
+      titulo: "Encendidos",
+      numerica: true,
+      celda: (id) => {
+        const c = cifras(id);
+        return (
+          <span>
+            {c.encendidos === null ? "—" : c.encendidos}
+            {c.encendidos_parcial ? <small className="dato-partida">de lo que queda por minuto</small> : null}
+          </span>
+        );
+      },
+    },
+    {
+      id: "ciclo",
+      titulo: "Ciclo de trabajo",
+      numerica: true,
+      celda: (id) => {
+        const ciclo = cifras(id).ciclo;
+        return ciclo === null ? "—" : porcentaje(ciclo);
+      },
+    },
+    {
+      id: "media",
+      titulo: "Duración media",
+      numerica: true,
+      celda: (id) => {
+        const media = cifras(id).media_s;
+        return media === null ? "—" : textoTiempo(media);
+      },
+    },
+    {
+      id: "energia",
+      titulo: "Energía (estimada)",
+      numerica: true,
+      celda: (id) => {
+        const c = cifras(id);
+        return (
+          <Estimada
+            valor={c.energia_kwh === null ? null : textoEnergia(c.energia_kwh)}
+            partida={datoDePartida(id, consumoDe(r.consumo, id), "energia", r.funciones[id] ?? null)}
+          />
+        );
+      },
+    },
+    {
+      id: "agua",
+      titulo: "Agua (estimada)",
+      numerica: true,
+      celda: (id) => {
+        const c = cifras(id);
+        const funcion = r.funciones[id] ?? null;
+        return esAtomizador(id, funcion) ? (
+          <Estimada valor={c.agua_l === null ? null : textoAgua(c.agua_l)} partida={datoDePartida(id, consumoDe(r.consumo, id), "agua", funcion)} />
         ) : (
           "—"
-        )}
-      </td>
-    </tr>
-  );
+        );
+      },
+    },
+  ];
 }
 
 /**
@@ -286,23 +327,13 @@ export function BloqueActividad({
         </ListaAvisos>
       ) : null}
 
-      <div className="tabla-desplazable" tabIndex={0} role="region" aria-label={etiqueta}>
-        <table>
-          <caption>Lo que trabajó cada salida en el periodo</caption>
-          <thead>
-            <tr>
-              <th scope="col">Salida</th>
-              <th scope="col">Encendida</th>
-              <th scope="col">Encendidos</th>
-              <th scope="col">Ciclo de trabajo</th>
-              <th scope="col">Duración media</th>
-              <th scope="col">Energía (estimada)</th>
-              <th scope="col">Agua (estimada)</th>
-            </tr>
-          </thead>
-          <tbody>{r.salidas.map((s) => filaSalida(s, total.salidas[s]!, r))}</tbody>
-        </table>
-      </div>
+      <TablaDatos
+        titulo={etiqueta}
+        columnas={columnasSalidas(r)}
+        filas={r.salidas}
+        clave={(id) => id}
+        fila={(id) => ({ "data-salida-actividad": id })}
+      />
       <Explicacion resumen="Qué es cada columna">
         <p className="meta">
           El ciclo de trabajo es la parte del tiempo con dato en que estuvo encendida; los encendidos se cuentan por

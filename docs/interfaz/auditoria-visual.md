@@ -209,10 +209,12 @@ Estado de cada fila tras la tarea «Interfaz 2.8» (diciembre de 2026):
   **Insignia** (el tipo de anotación del diario también es un `Chip`), **Aviso** y **Tarjeta**
   (primitivas `Aviso` y `Tarjeta`) y **Botón principal** (`Boton`, con dos tamaños). Tras la
   3.1, también **Medida en vivo** (`Medida`, con indicador de franja, en tres tamaños) y
-  **Estado de un actuador** (`EstadoActuador`, en fila y en punto).
+  **Estado de un actuador** (`EstadoActuador`, en fila y en punto). Después, también **Tabla**:
+  la actividad del histórico (y del explorador) y el informe semanal de cada estación son la
+  `Tabla` común de `TablaDatos` (`tabla.tsx`), con su caja, su cabecera pequeña y su letra; la
+  rejilla de tres columnas de los actuadores ya no es una tabla sino la lista de
+  `EstadoActuador` (una salida por fila, con su estado), y se queda así.
 - **En otras tareas del roadmap**: **Texto de ayuda** (2.5) y las alertas como centro propio (4.1).
-- **Sin cerrar ni tarea propia**: **Tabla** (la de actividad del histórico, la lista de
-  definición de los informes y la rejilla de actuadores aún no son la tabla de `TablaDatos`).
 
 ---
 

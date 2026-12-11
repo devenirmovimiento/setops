@@ -14,6 +14,11 @@ publica: «Publicar una versión» en [README.md](README.md).
   caja, la vista previa de las etiquetas y las tablas de ejemplo del catálogo se desplazaban sin
   poder llegar a ellas con el tabulador; ahora reciben el foco y tienen nombre. Lo comprueba
   `tests/e2e/desplazables.e2e.ts` con axe-core en Chromium a 390 px.
+- (web) **Una sola forma de tabla.** La de lo que trabajó cada salida (en el «Histórico» y en el
+  explorador de gráficas) y el informe semanal de cada estación pasan a la tabla común de
+  `TablaDatos`: la misma caja de papel, la misma cabecera pequeña en gris y la misma letra que
+  las de cultivos o eventos, y en el móvil cada fila en ficha. El informe deja la lista gris de
+  términos por una tabla de dos columnas, «Dato» y «Esa semana».
 - (web) **Los enlaces de acción en la cabecera de una tarjeta, con color de enlace.** El color del
   texto y el subrayado solo al pasar son ya solo para el título enlazado de la tarjeta; los
   enlaces de la derecha («Ver toda la actividad», «Calendario» o las tareas pendientes en el panel,

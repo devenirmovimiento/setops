@@ -426,7 +426,7 @@ describe("bloque «Actividad»", () => {
     // Una gráfica de barras por salida con dato, y la tabla por día.
     expect([...html.matchAll(/data-grafica="([^"]+)"/g)].map((m) => m[1])).toEqual(["a-atomizador_a", "a-ventilador"]);
     expect(html).toContain("Ver cada día en una tabla");
-    expect(html).toMatch(/<tr data-salida-actividad="ventilador"><th scope="row">Ventilador<\/th><td[^>]*>18 h<\/td><td>72<\/td><td[^>]*>25 %<\/td><td[^>]*>15 min<\/td>/);
+    expect(html).toMatch(/<tr role="row" data-salida-actividad="ventilador"><th scope="row" role="rowheader">Ventilador<\/th><td[^>]*>18 h<\/td><td[^>]*><span>72<\/span><\/td><td[^>]*>25 %<\/td><td[^>]*>15 min<\/td>/);
   });
 
   it("con consumo, lo estimado va marcado y con su dato de partida", () => {
