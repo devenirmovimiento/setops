@@ -113,8 +113,8 @@ export function CatalogoMedida() {
         </Ejemplo>
         <Ejemplo nombre={<><code>MedidaPeriodo</code>: el tiempo en consigna de un periodo («Histórico»)</>}>
           <GrupoMedidas>
-            <MedidaPeriodo magnitud="humedad" titulo="Humedad" unidad="%" decimales={1} enConsignaPct={87} media={91.2} minimo={84} maximo={96.1} />
-            <MedidaPeriodo magnitud="co2" titulo="CO₂" unidad="ppm" decimales={0} enConsignaPct={99} media={640} minimo={520} maximo={910} />
+            <MedidaPeriodo magnitud="humedad" titulo="Humedad" unidad="%" decimales={1} enConsignaPct={87} anteriorPct={84} periodoAnterior="las 24 h anteriores" media={91.2} minimo={84} maximo={96.1} />
+            <MedidaPeriodo magnitud="co2" titulo="CO₂" unidad="ppm" decimales={0} enConsignaPct={99} anteriorPct={99.2} periodoAnterior="las 24 h anteriores" media={640} minimo={520} maximo={910} />
             <MedidaPeriodo magnitud="temperatura" titulo="Temperatura" unidad="°C" decimales={1} recortado enConsignaPct={null} media={20.8} minimo={19.6} maximo={22.4} />
           </GrupoMedidas>
         </Ejemplo>

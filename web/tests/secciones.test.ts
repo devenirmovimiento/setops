@@ -68,6 +68,10 @@ vi.mock("@/lib/estadisticas", async (original) => {
   const o = await original<typeof import("@/lib/estadisticas")>();
   return { ...o, climaCultivoEnCache: vigilar("climaCultivoEnCache", o.climaCultivoEnCache) };
 });
+vi.mock("@/lib/consigna-anterior", async (original) => {
+  const o = await original<typeof import("@/lib/consigna-anterior")>();
+  return { ...o, consignaAnteriorEnCache: vigilar("consignaAnteriorEnCache", o.consignaAnteriorEnCache) };
+});
 vi.mock("@/lib/recolector", async (original) => {
   const o = await original<typeof import("@/lib/recolector")>();
   return {
@@ -96,6 +100,7 @@ const CARGAS: readonly { pagina: Pagina; carga: string; seccion: string; subpagi
   { pagina: "estacion", carga: "registroArranques", seccion: "arranques", subpagina: "registro" },
   { pagina: "estacion", carga: "alertasResueltas", seccion: "alertas", subpagina: "registro" },
   { pagina: "estacion", carga: "leerRetencion", seccion: "historico", subpagina: "historico" },
+  { pagina: "estacion", carga: "consignaAnteriorEnCache", seccion: "historico", subpagina: "historico" },
   { pagina: "cultivo", carga: "climaCultivoEnCache", seccion: "clima", subpagina: "rendimiento" },
   { pagina: "cultivo", carga: "listarPerfiles", seccion: "programadas", subpagina: "fases" },
 ];

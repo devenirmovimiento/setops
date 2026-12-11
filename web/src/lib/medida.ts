@@ -228,3 +228,38 @@ export function tendencia(
     Math.abs(diferencia) < UMBRAL_TENDENCIA[magnitud] ? "estable" : diferencia > 0 ? "sube" : "baja";
   return { sentido, porHora };
 }
+
+// La diferencia del tiempo en consigna de un periodo («Histórico», `MedidaPeriodo`) con el
+// anterior de la misma duración. Es contexto, no aviso: forma y texto, sin color.
+
+export type SentidoDiferencia = "sube" | "baja" | "igual";
+
+/** La forma de cada sentido, para que se lea sin color. */
+export const FORMA_DIFERENCIA: Record<SentidoDiferencia, string> = {
+  sube: "▲",
+  baja: "▼",
+  igual: "=",
+};
+
+export interface DiferenciaConsigna {
+  sentido: SentidoDiferencia;
+  /** Puntos de diferencia, sin signo y enteros (los de las cifras que se ven). */
+  puntos: number;
+}
+
+/**
+ * La diferencia entre el tiempo en consigna de ahora y el del periodo anterior, con las
+ * cifras redondeadas como se pintan (así «98 %» frente a «95 %» dice 3 puntos). `null` si
+ * falta alguno de los dos.
+ */
+export function diferenciaConsigna(actual: number | null | undefined, anterior: number | null | undefined): DiferenciaConsigna | null {
+  if (actual == null || anterior == null || !Number.isFinite(actual) || !Number.isFinite(anterior)) return null;
+  const d = Math.round(actual) - Math.round(anterior);
+  return { sentido: d > 0 ? "sube" : d < 0 ? "baja" : "igual", puntos: Math.abs(d) };
+}
+
+/** «3 puntos más que las 24 h anteriores», «1 punto menos que…» o «igual que…» (sin la forma). */
+export function textoDiferenciaConsigna(dif: DiferenciaConsigna, periodoAnterior: string): string {
+  if (dif.sentido === "igual") return `igual que ${periodoAnterior}`;
+  return `${dif.puntos} ${dif.puntos === 1 ? "punto" : "puntos"} ${dif.sentido === "sube" ? "más" : "menos"} que ${periodoAnterior}`;
+}

@@ -8,6 +8,9 @@
 import type { CSSProperties, ReactNode } from "react";
 import type { Consignas } from "@/lib/api-estacion/tipos";
 import {
+  diferenciaConsigna,
+  FORMA_DIFERENCIA,
+  textoDiferenciaConsigna,
   FORMA_ESTADO_MEDIDA,
   FORMA_TENDENCIA,
   estadoMedida,
@@ -244,6 +247,8 @@ export function MedidaPeriodo({
   unidad,
   decimales,
   recortado = false,
+  anteriorPct,
+  periodoAnterior,
 }: {
   magnitud: Magnitud;
   titulo: string;
@@ -254,9 +259,16 @@ export function MedidaPeriodo({
   unidad: string;
   decimales: number;
   recortado?: boolean;
+  /**
+   * El tiempo en consigna del periodo anterior de la misma duración; con `periodoAnterior`
+   * («las 24 h anteriores»), debajo de la cifra se dice la diferencia. Sin él, nada.
+   */
+  anteriorPct?: number | null;
+  periodoAnterior?: string;
 }) {
   const n = (v: number | null, d: number) => (v === null ? "—" : v.toLocaleString("es-ES", { minimumFractionDigits: d, maximumFractionDigits: d }));
   const pct = recortado ? null : enConsignaPct;
+  const dif = periodoAnterior ? diferenciaConsigna(pct, anteriorPct) : null;
   return (
     <div className="medida" data-medida={magnitud} data-tamano="normal" data-medida-periodo>
       <dt>{titulo}</dt>
@@ -270,6 +282,14 @@ export function MedidaPeriodo({
         )}
       </dd>
       {pct !== null ? <dd className="medida-estado">del tiempo en consigna</dd> : null}
+      {dif && periodoAnterior ? (
+        <dd className="medida-periodo-cambio" data-cambio-consigna={dif.sentido}>
+          <span className="forma-estado" data-forma aria-hidden="true">
+            {FORMA_DIFERENCIA[dif.sentido]}
+          </span>
+          {` ${textoDiferenciaConsigna(dif, periodoAnterior)}`}
+        </dd>
+      ) : null}
       {pct !== null ? (
         <dd className="medida-periodo-barra">
           <progress max={100} value={pct} aria-label={`${titulo}: ${n(pct, 0)} % del tiempo en consigna`} />

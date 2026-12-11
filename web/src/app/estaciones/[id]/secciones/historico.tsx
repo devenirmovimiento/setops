@@ -6,6 +6,7 @@ import { actividadEnCache } from "@/lib/actividad-datos";
 import { esIdFijo, nombreSalida, type FuncionSalida, type IdActuador } from "@/lib/api-estacion/tipos";
 import { funcionDe } from "@/lib/api-estacion/composicion";
 import { MARCAS_MAXIMAS, enlaceAGraficas } from "@/lib/explorador";
+import { consignaAnteriorEnCache, NOMBRE_PERIODO_ANTERIOR } from "@/lib/consigna-anterior";
 import { estadisticasIntervalo } from "@/lib/estadisticas";
 import { GrupoMedidas, MedidaPeriodo } from "../../../componentes/medida";
 import { RANGOS_HISTORICO, historicoEnCache, salidasGuardadas, type RangoHistorico } from "@/lib/historico";
@@ -54,6 +55,11 @@ export function SeccionHistorico({ ctx }: { ctx: ContextoPanel }) {
   // Cuánto tiempo del periodo estuvo cada magnitud en consigna (la misma cifra que los
   // informes y los cultivos). Solo en su subpágina.
   const periodo = pagina === "historico" ? estadisticasIntervalo(estacion.id, desde_s, hasta_s) : null;
+  // Y el del periodo anterior de la misma duración, para decir si es mejor o peor: es pasado,
+  // así que va con caché por cubo y el refresco de cada 5 s no lo vuelve a consultar. Si el de
+  // ahora ya lo recorta la retención, el anterior también: ni se mira.
+  const anterior = periodo && !periodo.recortado ? consignaAnteriorEnCache(estacion.id, rango, desde_s) : null;
+  const comparar = { periodoAnterior: NOMBRE_PERIODO_ANTERIOR[rango] };
   // Las gráficas apiladas comparten cursor: leer una marca el mismo instante en las demás.
   const comun = {
     puntos,
@@ -144,9 +150,9 @@ export function SeccionHistorico({ ctx }: { ctx: ContextoPanel }) {
       ) : null}
       {periodo && puntos.length > 0 ? (
         <GrupoMedidas data-en-consigna-periodo>
-          <MedidaPeriodo magnitud="humedad" titulo="Humedad" unidad="%" decimales={1} recortado={periodo.recortado} enConsignaPct={periodo.humedad.en_consigna_pct} media={periodo.humedad.media} minimo={periodo.humedad.minimo} maximo={periodo.humedad.maximo} />
-          <MedidaPeriodo magnitud="co2" titulo="CO₂" unidad="ppm" decimales={0} recortado={periodo.recortado} enConsignaPct={periodo.co2.en_consigna_pct} media={periodo.co2.media} minimo={periodo.co2.minimo} maximo={periodo.co2.maximo} />
-          <MedidaPeriodo magnitud="temperatura" titulo="Temperatura" unidad="°C" decimales={1} recortado={periodo.recortado} enConsignaPct={periodo.temperatura.en_consigna_pct} media={periodo.temperatura.media} minimo={periodo.temperatura.minimo} maximo={periodo.temperatura.maximo} />
+          <MedidaPeriodo magnitud="humedad" titulo="Humedad" unidad="%" decimales={1} recortado={periodo.recortado} enConsignaPct={periodo.humedad.en_consigna_pct} anteriorPct={anterior?.humedad} {...comparar} media={periodo.humedad.media} minimo={periodo.humedad.minimo} maximo={periodo.humedad.maximo} />
+          <MedidaPeriodo magnitud="co2" titulo="CO₂" unidad="ppm" decimales={0} recortado={periodo.recortado} enConsignaPct={periodo.co2.en_consigna_pct} anteriorPct={anterior?.co2} {...comparar} media={periodo.co2.media} minimo={periodo.co2.minimo} maximo={periodo.co2.maximo} />
+          <MedidaPeriodo magnitud="temperatura" titulo="Temperatura" unidad="°C" decimales={1} recortado={periodo.recortado} enConsignaPct={periodo.temperatura.en_consigna_pct} anteriorPct={anterior?.temperatura} {...comparar} media={periodo.temperatura.media} minimo={periodo.temperatura.minimo} maximo={periodo.temperatura.maximo} />
         </GrupoMedidas>
       ) : null}
       <div className="graficas">
