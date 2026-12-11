@@ -28,6 +28,10 @@
 // - Las evalúa el recolector (src/lib/recolector.ts) como mucho una vez por minuto, solo en
 //   el proceso que tiene el cerrojo de src/lib/lider.ts.
 // - Cada disparo queda en `regla_disparos` con su valor y lo que hizo cada acción.
+// - El aviso se prueba hasta tres veces por canal (30 s y 60 s después), solo por los que
+//   fallan; su fila de `regla_disparos` dice cómo acabó. Si la web se para mientras sale, la
+//   fila se queda en «Enviándose…» y una vuelta posterior (pasados diez minutos) la cierra
+//   como fallida.
 
 import type { DatabaseSync } from "node:sqlite";
 import { canalesDesdeEntorno, describirErrorCanal, type Canal, type Notificacion } from "./canales-alerta";
@@ -71,6 +75,16 @@ export const DIAS_ENSAYO = 7;
 /** Disparos que se guardan de cada regla; los más viejos se borran. */
 export const DISPAROS_GUARDADOS = 500;
 const TIMEOUT_CANAL_MS = 5_000;
+/** Intentos por canal del aviso de un disparo y espera entre ellos (30 s, 60 s). */
+export const INTENTOS_AVISO = 3;
+const ESPERA_REINTENTO_AVISO_MS = 30_000;
+/** Lo que pone el aviso mientras sale. */
+export const AVISO_ENVIANDOSE = "Enviándose…";
+/**
+ * Un disparo que sigue en «Enviándose…» pasado este tiempo es de un proceso que murió a
+ * medias (los tres intentos duran menos de dos minutos): se cierra como fallido.
+ */
+export const AVISO_COLGADO_S = 10 * 60;
 const DIA_S = 86_400;
 
 export interface Regla {
@@ -729,6 +743,8 @@ export interface OpcionesMotorReglas {
   fetch?: typeof fetch;
   zona?: string;
   timeoutMs?: number;
+  /** Espera entre reintentos del aviso, sustituible en los tests. */
+  esperar?: (ms: number) => Promise<void>;
 }
 
 /** Un disparo con avisos aún por mandar. */
@@ -749,8 +765,8 @@ export class MotorReglas {
   private readonly fetch_: typeof fetch;
   private readonly zona: () => string;
   private readonly timeoutMs: number;
+  private readonly esperar: (ms: number) => Promise<void>;
   private ultimaVuelta: number | null = null;
-  private enCurso: Promise<ResultadoVueltaReglas> | null = null;
 
   constructor(opciones: OpcionesMotorReglas = {}) {
     this.db = opciones.db ? () => opciones.db! : dbCompartida;
@@ -759,26 +775,30 @@ export class MotorReglas {
     this.fetch_ = opciones.fetch ?? ((...a: Parameters<typeof fetch>) => globalThis.fetch(...a));
     this.zona = opciones.zona ? () => opciones.zona! : zonaHoraria;
     this.timeoutMs = opciones.timeoutMs ?? TIMEOUT_CANAL_MS;
+    this.esperar = opciones.esperar ?? ((ms) => new Promise((r) => setTimeout(r, ms)));
   }
 
   /**
    * Evalúa las reglas activas si ha pasado `PERIODO_REGLAS_MS` desde la última vez (o si
-   * `forzar`). Una sola vuelta a la vez. No lanza: los fallos se registran.
+   * `forzar`). La evaluación es síncrona, así que dos vueltas no se pisan; la promesa se
+   * cumple cuando han salido (o se han dado por fallidos) los avisos de esta vuelta, pero
+   * un canal caído que se reintenta no frena la evaluación de la vuelta siguiente. No lanza:
+   * los fallos se registran.
    */
-  vuelta(ahora: number = this.ahora(), forzar = false): Promise<ResultadoVueltaReglas> {
-    if (this.enCurso) return this.enCurso;
+  async vuelta(ahora: number = this.ahora(), forzar = false): Promise<ResultadoVueltaReglas> {
     if (!forzar && this.ultimaVuelta !== null && ahora >= this.ultimaVuelta && ahora - this.ultimaVuelta < PERIODO_REGLAS_MS) {
-      return Promise.resolve({ evaluadas: 0, disparos: [] });
+      return { evaluadas: 0, disparos: [] };
     }
     this.ultimaVuelta = ahora;
-    this.enCurso = this.hacerVuelta(Math.floor(ahora / 1000)).finally(() => {
-      this.enCurso = null;
-    });
-    return this.enCurso;
+    const ahora_s = Math.floor(ahora / 1000);
+    const db = this.db();
+    cerrarAvisosColgados(ahora_s, db);
+    const { resultado, avisos } = this.evaluar(ahora_s, db);
+    await Promise.all(avisos.map((a) => this.mandar(a, db)));
+    return resultado;
   }
 
-  private async hacerVuelta(ahora_s: number): Promise<ResultadoVueltaReglas> {
-    const db = this.db();
+  private evaluar(ahora_s: number, db: DatabaseSync): { resultado: ResultadoVueltaReglas; avisos: AvisoPendiente[] } {
     const reglas = (db.prepare("SELECT * FROM reglas WHERE activa = 1 ORDER BY id").all() as unknown as FilaRegla[]).map(deFila);
     const resultado: ResultadoVueltaReglas = { evaluadas: 0, disparos: [] };
     const avisos: AvisoPendiente[] = [];
@@ -790,8 +810,7 @@ export class MotorReglas {
         console.error(`[setops] Reglas: no se ha podido evaluar «${r.nombre}»: ${(e as Error).message}`);
       }
     }
-    await Promise.all(avisos.map((a) => this.mandar(a, db)));
-    return resultado;
+    return { resultado, avisos };
   }
 
   /** Evalúa una regla, dispara lo que toque y devuelve los avisos por mandar. */
@@ -926,7 +945,7 @@ export class MotorReglas {
             estacion: estacion ?? null,
             regla: { id: r.id, nombre: r.nombre, ruta: `/reglas/${r.id}` },
           };
-          resultados.push({ accion: "aviso", ok: false, detalle: "Enviándose…" });
+          resultados.push({ accion: "aviso", ok: false, detalle: AVISO_ENVIANDOSE });
         }
       } catch (e) {
         resultados.push({ accion: a.tipo, ok: false, detalle: (e as Error).message });
@@ -946,30 +965,52 @@ export class MotorReglas {
     return { disparoId, aviso: notificacion ? { disparoId, notificacion } : null };
   }
 
-  /** Manda el aviso de un disparo por todos los canales y apunta cómo ha ido. */
+  /**
+   * Manda el aviso de un disparo por todos los canales, con hasta `INTENTOS_AVISO` intentos
+   * por canal (solo se repite el que ha fallado), y apunta cómo ha ido.
+   */
   private async mandar({ disparoId, notificacion }: AvisoPendiente, db: DatabaseSync): Promise<void> {
     let resultado: ResultadoAccion;
     if (this.canales.length === 0) {
       resultado = { accion: "aviso", ok: false, detalle: "No hay ningún canal de aviso configurado (SETOPS_NTFY_URL, SETOPS_WEBHOOK_URL o Telegram)." };
     } else {
-      const fallos: string[] = [];
       const bien: string[] = [];
-      await Promise.all(
-        this.canales.map(async (canal) => {
-          try {
-            await canal.enviar(notificacion, { fetch: this.fetch_, timeoutMs: this.timeoutMs });
-            bien.push(canal.nombre);
-          } catch (e) {
-            fallos.push(`${canal.nombre}: ${describirErrorCanal(e, this.timeoutMs)}`);
-          }
-        }),
-      );
+      let pendientes = this.canales;
+      let errores = new Map<string, string>();
+      for (let intento = 1; intento <= INTENTOS_AVISO && pendientes.length > 0; intento++) {
+        if (intento > 1) await this.esperar(ESPERA_REINTENTO_AVISO_MS * (intento - 1));
+        const ahoraErrores = new Map<string, string>();
+        await Promise.all(
+          pendientes.map(async (canal) => {
+            try {
+              await canal.enviar(notificacion, { fetch: this.fetch_, timeoutMs: this.timeoutMs });
+              bien.push(canal.nombre);
+            } catch (e) {
+              ahoraErrores.set(canal.nombre, describirErrorCanal(e, this.timeoutMs));
+            }
+          }),
+        );
+        errores = ahoraErrores;
+        pendientes = pendientes.filter((c) => errores.has(c.nombre));
+        if (pendientes.length > 0) {
+          console.warn(
+            `[setops] Reglas: aviso de «${notificacion.regla?.nombre}» sin entregar por ${pendientes.map((c) => c.nombre).join(", ")} ` +
+              `(intento ${intento} de ${INTENTOS_AVISO}).`,
+          );
+        }
+      }
+      // En el orden de los canales, no en el de quién contestó antes.
+      const orden = this.canales.map((c) => c.nombre);
+      bien.sort((a, b) => orden.indexOf(a) - orden.indexOf(b));
+      const fallos = pendientes.map((c) => `${c.nombre}: ${errores.get(c.nombre)}`);
       resultado = {
         accion: "aviso",
         ok: fallos.length === 0,
         detalle: [bien.length > 0 ? `Enviado por ${bien.join(", ")}` : "", fallos.length > 0 ? `Falló ${fallos.join("; ")}` : ""].filter(Boolean).join(". "),
       };
-      if (fallos.length > 0) console.error(`[setops] Reglas: aviso de «${notificacion.regla?.nombre}» sin entregar: ${fallos.join("; ")}.`);
+      if (fallos.length > 0) {
+        console.error(`[setops] Reglas: aviso de «${notificacion.regla?.nombre}» sin entregar tras ${INTENTOS_AVISO} intentos: ${fallos.join("; ")}.`);
+      }
     }
     try {
       const fila = db.prepare("SELECT resultados FROM regla_disparos WHERE id = ?").get(disparoId) as { resultados: string } | undefined;
@@ -979,6 +1020,36 @@ export class MotorReglas {
     } catch (e) {
       console.error(`[setops] Reglas: no se ha podido apuntar el resultado del aviso: ${(e as Error).message}`);
     }
+  }
+}
+
+/**
+ * Cierra como fallidos los avisos que siguen en «Enviándose…» desde hace más de
+ * `AVISO_COLGADO_S`: el proceso que los mandaba murió a medias (un reinicio, un despliegue)
+ * y nadie va a apuntar cómo acabaron. Devuelve cuántos disparos ha cerrado.
+ */
+export function cerrarAvisosColgados(ahora_s: number, db: DatabaseSync = dbCompartida()): number {
+  try {
+    const filas = db
+      .prepare("SELECT id, resultados FROM regla_disparos WHERE ts < ? AND resultados LIKE ?")
+      .all(ahora_s - AVISO_COLGADO_S, `%${AVISO_ENVIANDOSE}%`) as { id: number; resultados: string }[];
+    const cambiar = db.prepare("UPDATE regla_disparos SET resultados = ? WHERE id = ? AND resultados = ?");
+    let cerrados = 0;
+    for (const f of filas) {
+      const resultados = JSON.parse(f.resultados) as ResultadoAccion[];
+      if (!resultados.some((x) => x.accion === "aviso" && x.detalle === AVISO_ENVIANDOSE)) continue;
+      const nuevos = resultados.map((x) =>
+        x.accion === "aviso" && x.detalle === AVISO_ENVIANDOSE
+          ? { accion: "aviso", ok: false, detalle: "Sin confirmar: la web se paró mientras lo enviaba." }
+          : x,
+      );
+      cerrados += Number(cambiar.run(JSON.stringify(nuevos), f.id, f.resultados).changes);
+    }
+    if (cerrados > 0) console.warn(`[setops] Reglas: ${cerrados} avisos se habían quedado enviándose al pararse la web; se dan por fallidos.`);
+    return cerrados;
+  } catch (e) {
+    console.error(`[setops] Reglas: no se han podido cerrar los avisos colgados: ${(e as Error).message}`);
+    return 0;
   }
 }
 

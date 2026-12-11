@@ -20,7 +20,15 @@ publica: «Publicar una versión» en [README.md](README.md).
   descarga con sesión (`GET /api/copia/<nombre>`, solo nombres de copia; en la demo, no). De
   paso, `GET /api/salud` sin sesión ya no lleva el texto de los errores, que podía traer rutas
   del servidor: solo `ok: false`.
-
+- (web) **El informe semanal, el resumen diario y los avisos de las reglas no se pierden por
+  un fallo pasajero.** Si un canal (ntfy, el webhook o Telegram) seguía caído tras los tres
+  intentos del momento, el informe o el resumen se daban por perdidos. Ahora lo que no ha salido
+  se reintenta en las vueltas siguientes, solo por ese canal, cada vez más espaciado: el informe
+  hasta el miércoles a las 08:00 y el resumen hasta el final del día. Si el plazo se acaba,
+  queda en la actividad un «Envío abandonado» que dice qué no se entregó y por qué canal. El
+  aviso de una regla se prueba ahora tres veces por canal (antes, una) y, si la web se para
+  mientras sale, su disparo deja de quedarse en «Enviándose…» para siempre: se cierra como
+  fallido. Sin migración; nada se manda dos veces aunque haya dos procesos de la web.
 - (web) **Pasar de subsección deslizando el dedo.** En un móvil o una tablet, deslizar hacia la
   izquierda lleva a la subsección siguiente de la sección (de «En curso» a «Todos» en Cultivos,
   de «Ahora» a la siguiente en una estación…) y hacia la derecha a la anterior, como ← y → con

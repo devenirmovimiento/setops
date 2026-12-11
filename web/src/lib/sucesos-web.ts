@@ -1,7 +1,8 @@
 // Sucesos de la web que no son de ninguna estación (tabla `sucesos_web`, migración 37): las
 // copias de seguridad de la base, programadas (src/lib/copias-programadas.ts) o descargadas
 // desde /sistema (src/lib/copia.ts), y la salud de los canales de aviso de las alertas
-// (src/lib/alertas.ts): el primer fallo de una racha, la recuperación y el aviso abandonado. Sin esto no quedaba rastro de ellas en
+// (src/lib/alertas.ts): el primer fallo de una racha, la recuperación y el aviso abandonado,
+// y el informe semanal o el resumen diario que se dejan sin entregar (src/lib/envios-pendientes.ts). Sin esto no quedaba rastro de ellas en
 // ninguna tabla y el centro de actividad (src/lib/centro-actividad.ts) no podía enseñarlas.
 
 import type { DatabaseSync } from "node:sqlite";
@@ -14,7 +15,8 @@ export type TipoSucesoWeb =
   | "copia_descargada"
   | "canal_fallo"
   | "canal_recuperado"
-  | "aviso_abandonado";
+  | "aviso_abandonado"
+  | "envio_abandonado";
 
 export interface NuevoSucesoWeb {
   tipo: TipoSucesoWeb;
