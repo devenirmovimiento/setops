@@ -7,9 +7,9 @@
 }
 
 /* A donde lleva un resultado: la tarea, la anotación, la receta o la especie quedan marcadas
-   al llegar, y no pegadas al borde de la ventana. */
+   al llegar. El margen que las deja ver bajo la cabecera pegada es el de `main :target`
+   (estructura/cabecera-seccion.css): uno más corto aquí las escondía debajo. */
 :is(.tarea, .evento, .tarjeta):target {
   outline: var(--grosor-medio) solid var(--foco);
   outline-offset: 2px;
-  scroll-margin-top: var(--espacio-6);
 }

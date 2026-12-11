@@ -33,6 +33,12 @@ const EXCEPCIONES: { selector: string; propiedad: string; valor: string; porque:
     porque: "patrón estándar de texto solo para lectores de pantalla: no es un espaciado",
   },
   {
+    selector: "html[data-demo] main :target",
+    propiedad: "scroll-margin-top",
+    valor: "calc(6 * var(--espacio-6) + var(--alto-leyenda-demo))",
+    porque: "en la demo la cabecera pegada baja lo que mide la leyenda de arriba, que no es de la escala: el ancla baja lo mismo",
+  },
+  {
     selector: ".grafica .eje",
     propiedad: "font-size",
     valor: "clamp(9px, calc(12px * var(--unidades-por-px, 0.9167)), 20px)",
