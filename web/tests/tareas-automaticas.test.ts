@@ -15,6 +15,7 @@ import { guardar as guardarRecetaDesdeFormulario } from "@/app/recetas/acciones"
 import { completarConMantenimiento } from "@/app/tareas/acciones";
 import { listaTareas } from "@/lib/api-v1";
 import type { Canal, Notificacion } from "@/lib/canales-alerta";
+import { listarActividad } from "@/lib/centro-actividad";
 import { crearCultivo } from "@/lib/cultivos";
 import { abrirBaseDeDatos } from "@/lib/db";
 import { guardarEstacion, type Estacion } from "@/lib/estaciones";
@@ -32,6 +33,7 @@ import {
   validarReceta,
 } from "@/lib/recetas";
 import {
+  AJUSTE_RESUMEN_PENDIENTE,
   AJUSTE_ULTIMO_RESUMEN,
   PlanificadorResumenTareas,
   guardarHoraResumen,
@@ -487,6 +489,107 @@ describe("resumen diario de tareas", () => {
     expect(r).toMatchObject({ estado: "enviado", fallos: [{ canal: "roto" }] });
     expect(intentos).toBe(3);
     expect(enviadas).toHaveLength(1);
+  });
+
+  /** Canal que falla mientras el reloj no llega a `vuelve` (ms) y apunta lo que recibe. */
+  const caidoHasta = (nombre: string, reloj: { ms: number }, vuelve: number) => {
+    const c = { nombre, intentos: 0, recibidas: [] as Notificacion[] } as Canal & { intentos: number; recibidas: Notificacion[] };
+    c.enviar = async (n) => {
+      c.intentos++;
+      if (reloj.ms < vuelve) throw new Error("HTTP 503");
+      c.recibidas.push(n);
+    };
+    return c;
+  };
+  /** Planificador cuya espera entre intentos avanza el reloj falso. */
+  const conReloj = (reloj: { ms: number }, canales: Canal[], instancia?: string) =>
+    new PlanificadorResumenTareas({
+      db,
+      ahora: () => reloj.ms,
+      canales,
+      zona: ZONA,
+      instancia,
+      esperar: async (ms) => {
+        reloj.ms += ms;
+      },
+    });
+
+  it("con un canal caído dos minutos a la hora del envío, llega cuando vuelve, una sola vez por canal", async () => {
+    guardarHoraResumen(8, ZONA, a_las(0, 7) / 1000, db);
+    crearTarea({ tipo: "general", titulo: "Para hoy", vence: dia(0) }, ZONA, INICIO, db);
+    const reloj = { ms: a_las(0, 8) };
+    const ntfy = caidoHasta("ntfy", reloj, a_las(0, 8, 2));
+    const errores = vi.spyOn(console, "error").mockImplementation(() => {});
+    const p = conReloj(reloj, [ntfy, canal]);
+    // Los tres intentos (08:00, 08:00:30, 08:01:30) fallan; el otro canal sale a la primera.
+    expect(await p.vuelta()).toMatchObject({ estado: "enviado", fallos: [{ canal: "ntfy", error: "no se pudo conectar" }] });
+    expect(ntfy.intentos).toBe(3);
+    expect(enviadas).toHaveLength(1);
+    // Al minuto siguiente aún no toca: la espera es creciente.
+    reloj.ms = a_las(0, 8, 2);
+    expect(await p.vuelta()).toEqual({ estado: "ya_enviado", dia: "2026-12-01" });
+    expect(ntfy.intentos).toBe(3);
+    // Después, dos procesos a la vez sobre la misma base: solo uno lo reintenta.
+    reloj.ms = a_las(0, 8, 3);
+    const otro = conReloj(reloj, [ntfy, canal], "otro");
+    const r = await Promise.all([p.vuelta(), otro.vuelta()]);
+    expect(r.filter((x) => x.estado === "reintentado")).toEqual([
+      { estado: "reintentado", dia: "2026-12-01", entregados: ["ntfy"], quedan: [] },
+    ]);
+    // Y ya no se manda más, ni por el canal que falló ni por el que no.
+    for (let m = 4; m < 60; m++) {
+      reloj.ms = a_las(0, 8, m);
+      await p.vuelta();
+    }
+    errores.mockRestore();
+    expect(ntfy.recibidas).toHaveLength(1);
+    expect(ntfy.recibidas[0]).toMatchObject({ tipo: "tareas", titulo: "Tareas: 1 para hoy" });
+    expect(enviadas).toHaveLength(1);
+    expect(db.prepare("SELECT 1 FROM ajustes_web WHERE clave = ?").get(AJUSTE_RESUMEN_PENDIENTE)).toBeUndefined();
+  });
+
+  it("si el canal no vuelve en el día, queda un suceso en la actividad y no se reintenta más", async () => {
+    guardarHoraResumen(8, ZONA, a_las(0, 7) / 1000, db);
+    crearTarea({ tipo: "general", titulo: "Para hoy", vence: dia(0) }, ZONA, INICIO, db);
+    const reloj = { ms: a_las(0, 8) };
+    const ntfy = caidoHasta("ntfy", reloj, Infinity);
+    const errores = vi.spyOn(console, "error").mockImplementation(() => {});
+    const p = conReloj(reloj, [ntfy, canal]);
+    await p.vuelta();
+    // Una vuelta por minuto hasta las 23:59: la espera crece hasta media hora.
+    for (reloj.ms = a_las(0, 8, 2); reloj.ms < a_las(1, 0); reloj.ms += 60_000) {
+      expect((await p.vuelta()).estado).toMatch(/^(ya_enviado|reintentado)$/);
+    }
+    const intentos = ntfy.intentos;
+    expect(intentos).toBeGreaterThan(10);
+    expect(intentos).toBeLessThan(40);
+    reloj.ms = a_las(1, 0, 1);
+    expect(await p.vuelta()).toEqual({ estado: "abandonado", dia: "2026-12-01", canales: ["ntfy"] });
+    for (reloj.ms = a_las(1, 0, 2); reloj.ms < a_las(1, 7); reloj.ms += 60_000) await p.vuelta();
+    errores.mockRestore();
+    expect(ntfy.intentos).toBe(intentos);
+    const sucesos = db.prepare("SELECT tipo, gravedad, mensaje FROM sucesos_web").all();
+    expect(sucesos).toEqual([
+      {
+        tipo: "envio_abandonado",
+        gravedad: "aviso",
+        mensaje: expect.stringMatching(/^No se ha entregado el resumen de tareas del 2026-12-01 por ntfy \(no se pudo conectar\): se acabó su plazo tras \d+ reintentos$/),
+      },
+    ]);
+    expect(listarActividad({ tipos: ["canal"] }, { limite: 10 }, db).entradas[0]).toMatchObject({ nombre: "Envío abandonado" });
+  });
+
+  it("apagar el resumen olvida lo que quedara por reintentar", async () => {
+    guardarHoraResumen(8, ZONA, a_las(0, 7) / 1000, db);
+    crearTarea({ tipo: "general", titulo: "Para hoy", vence: dia(0) }, ZONA, INICIO, db);
+    const reloj = { ms: a_las(0, 8) };
+    const ntfy = caidoHasta("ntfy", reloj, Infinity);
+    const errores = vi.spyOn(console, "error").mockImplementation(() => {});
+    await conReloj(reloj, [ntfy]).vuelta();
+    errores.mockRestore();
+    expect(db.prepare("SELECT 1 FROM ajustes_web WHERE clave = ?").get(AJUSTE_RESUMEN_PENDIENTE)).toBeDefined();
+    guardarHoraResumen(null, ZONA, reloj.ms / 1000, db);
+    expect(db.prepare("SELECT 1 FROM ajustes_web WHERE clave = ?").get(AJUSTE_RESUMEN_PENDIENTE)).toBeUndefined();
   });
 
   it("el texto nombra cada tarea con su cultivo o su estación y resume las que no caben", () => {

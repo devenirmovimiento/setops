@@ -108,6 +108,7 @@ const NOMBRE_SUBTIPO: Record<string, string> = {
   canal_fallo: "Canal de aviso caído",
   canal_recuperado: "Canal de aviso recuperado",
   aviso_abandonado: "Aviso abandonado",
+  envio_abandonado: "Envío abandonado",
   // Los demás eventos de la caja.
   alta: "Alta",
   otra_estacion: "Otra estación responde",
@@ -317,7 +318,7 @@ const FUENTES: readonly Fuente[] = [
     select: `SELECT s.ts AS ts, printf('sw%012d', s.id) AS clave, 'canal' AS tipo, s.tipo AS subtipo, s.gravedad AS gravedad,
         s.mensaje AS texto, NULL AS estacion_id, NULL AS cultivo_id, NULL AS ref, NULL AS extra
       FROM sucesos_web s`,
-    donde: "s.tipo IN ('canal_fallo', 'canal_recuperado', 'aviso_abandonado')",
+    donde: "s.tipo IN ('canal_fallo', 'canal_recuperado', 'aviso_abandonado', 'envio_abandonado')",
   },
 ];
 
