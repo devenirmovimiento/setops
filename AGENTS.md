@@ -20,7 +20,8 @@
   cuando se comprueba el cableado), no en pausa de mantenimiento. Segunda excepción,
   decidida por el usuario el 2026-12-09: el modo manual (`PUT /api/manual`) enciende una de
   las cuatro salidas de siempre **sin tiempo máximo** hasta que la persona la devuelva a
-  `auto`, pero los atomizadores y el calentador siguen sin encender con el SHT45 caído, los
+  `auto`, pero los atomizadores y el calentador siguen sin encender con el SHT45 caído, el
+  calentador (también en la prueba) se apaga por encima de 35 °C (`sobretemperatura`), los
   atomizadores sin agua, nada en pausa de mantenimiento, con la contraseña de
   actualización y solo en RAM (un reinicio lo vuelve todo a `auto`). No amplíes esos
   límites ni añadas otra forma de encender a mano.

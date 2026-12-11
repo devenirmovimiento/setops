@@ -189,6 +189,15 @@ void test_sin_agua_el_tercer_atomizador_no_enciende_ni_en_prueba() {
   espera(extra(ciclo(2), ATOMIZADOR_C), true, motivo::BAJO_CONSIGNA);
 }
 
+void test_la_prueba_del_segundo_calentador_respeta_el_techo_de_temperatura() {
+  entradas.temperatura_c = 36.0;
+  entradas.prueba = ACT_CALENTADOR_2;
+  entradas.prueba_encendida = true;
+  espera(extra(ciclo(0), CALENTADOR_2), false, motivo::SOBRETEMPERATURA);
+  entradas.temperatura_c = 33.9;
+  espera(extra(ciclo(1), CALENTADOR_2), true, motivo::PRUEBA);
+}
+
 void test_las_rafagas_se_comparten_con_el_tercer_atomizador() {
   consignas.humedad_rafaga_s = 30;
   consignas.humedad_reposo_s = 60;
@@ -453,6 +462,7 @@ int main(int, char**) {
   RUN_TEST(test_cada_atomizador_lleva_su_guarda_y_la_prueba_cuenta_para_el_suyo);
   RUN_TEST(test_tres_ciclos_sin_efecto_bloquean_tambien_el_tercer_atomizador);
   RUN_TEST(test_sin_agua_el_tercer_atomizador_no_enciende_ni_en_prueba);
+  RUN_TEST(test_la_prueba_del_segundo_calentador_respeta_el_techo_de_temperatura);
   RUN_TEST(test_las_rafagas_se_comparten_con_el_tercer_atomizador);
   RUN_TEST(test_fallo_del_sht45_apaga_el_tercer_atomizador_y_el_segundo_calentador);
   RUN_TEST(test_fallo_del_scd40_deja_al_segundo_ventilador_solo_la_renovacion);

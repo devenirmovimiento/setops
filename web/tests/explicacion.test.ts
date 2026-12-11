@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest";
 import type { Consignas, EstadoActuador, MotivoActuador } from "@/lib/api-estacion/tipos";
 import { duracion } from "@/lib/duracion";
-import { explicarActuador, ventiladorCitaRenovacion, type ContextoExplicacion } from "@/lib/explicacion";
+import { explicarActuador, motivoBreve, ventiladorCitaRenovacion, type ContextoExplicacion } from "@/lib/explicacion";
 import { objetivoMedida } from "@/lib/portada";
 
 const CONSIGNAS: Consignas = {
@@ -232,6 +232,25 @@ describe("explicarActuador", () => {
     });
   });
 
+  describe("sobretemperatura", () => {
+    it("a mano: dice el techo y que vuelve solo al bajar", () => {
+      for (const c of [ctx(), sin()]) {
+        expect(explicarActuador("calentador", act("sobretemperatura"), c)).toEqual({
+          frase: "Apagado aunque está encendido a mano: la temperatura pasa de 35 °C; vuelve a encender solo al bajar de 34 °C",
+          tono: "alerta",
+        });
+      }
+      expect(motivoBreve("calentador", { motivo: "sobretemperatura", instalado: true })).toBe("más de 35 °C");
+    });
+
+    it("en una prueba de esa salida, lo dice", () => {
+      const prueba = { activa: true, actuador: "calentador", restante_s: 3 };
+      expect(explicarActuador("calentador", act("sobretemperatura"), ctx({ prueba })).frase).toBe(
+        "Apagado: la temperatura pasa de 35 °C y la prueba no lo enciende por seguridad; podrá encender por debajo de 34 °C",
+      );
+    });
+  });
+
   describe("pausa", () => {
     it("con lo que queda de pausa y un bloqueo tapado", () => {
       const pausa = { activa: true, restante_s: 600 };
@@ -341,6 +360,7 @@ describe("explicarActuador", () => {
       "tiempo_maximo",
       "sin_efecto",
       "sin_agua",
+      "sobretemperatura",
       "pausa",
       "prueba",
       "fuera_de_servicio",

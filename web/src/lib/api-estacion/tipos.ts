@@ -173,6 +173,7 @@ export type MotivoActuador =
   | "tiempo_maximo"
   | "sin_efecto"
   | "sin_agua"
+  | "sobretemperatura"
   | "pausa"
   | "prueba"
   | "fuera_de_servicio"
@@ -214,6 +215,15 @@ export const MOTIVO_FUERA_DE_SERVICIO = "fuera_de_servicio";
 
 /** Motivo de una salida encendida o apagada a mano (`PUT /api/manual`, capacidad `manual`). */
 export const MOTIVO_MANUAL = "manual";
+
+/**
+ * Motivo de un calentador encendido a mano o por una prueba de salida y apagado porque el SHT45
+ * pasa del techo de temperatura (firmware 0.24.0, «Techo de temperatura» en docs/api.md).
+ */
+export const MOTIVO_SOBRETEMPERATURA = "sobretemperatura";
+/** El techo de ese apagado y su histéresis, constantes del firmware (control.h). */
+export const TEMPERATURA_TECHO_MANUAL_C = 35;
+export const HISTERESIS_TECHO_MANUAL_C = 1;
 
 /**
  * La salida de un actuador en la placa (capacidad `prueba`): para comparar con el LED del
