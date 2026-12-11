@@ -77,6 +77,9 @@ import {
   MOTIVO_PRUEBA,
   MOTIVO_REPOSO,
   MOTIVO_SIN_AGUA,
+  MOTIVO_SOBRETEMPERATURA,
+  TEMPERATURA_TECHO_MANUAL_C,
+  HISTERESIS_TECHO_MANUAL_C,
   MOTIVO_FUERA_DE_HORARIO,
   MOTIVO_HORARIO,
   MOTIVO_NIEBLA,
@@ -708,6 +711,8 @@ export class EstacionSimulada {
 
   // Estado físico de la caja.
   temperatura_c = 19;
+  /** Por encima del techo de los calentadores a mano o en prueba (con su histéresis). */
+  private sobreTecho = false;
   humedad_pct = 82;
   co2_ppm = 950;
 
@@ -1969,8 +1974,8 @@ export class EstacionSimulada {
   /**
    * Una salida a mano, con la precedencia de docs/api.md («Motivos») y del firmware: manda
    * `no_instalado` y después la pausa (en los dos modos, como `decidir_mando` en control.cpp);
-   * en `encendido`, `sin_agua` (atomizadores) y `fallo_sensor` (atomizadores y calentador, sin
-   * el SHT45) la apagan; si no, `manual`, sin tiempo máximo ni bloqueos (por encima de
+   * en `encendido`, `sin_agua` (atomizadores), `fallo_sensor` (atomizadores y calentador, sin
+   * el SHT45) y `sobretemperatura` (el calentador por encima del techo) la apagan; si no, `manual`, sin tiempo máximo ni bloqueos (por encima de
    * `fuera_de_servicio`, `tiempo_maximo`, `sin_efecto` y `prueba`). En `apagado`, apagada con
    * `manual`.
    */
@@ -1993,6 +1998,7 @@ export class EstacionSimulada {
     const humedad = id === "atomizador_a" || id === "atomizador_b";
     if (humedad && this.depositoSinAgua()) return apagar(MOTIVO_SIN_AGUA);
     if ((humedad || id === "calentador") && !this.sensorOk("sht45")) return apagar("fallo_sensor");
+    if (id === "calentador" && this.sobreTecho) return apagar(MOTIVO_SOBRETEMPERATURA);
     a.encendido_s = a.encendido ? a.encendido_s + dt : 0;
     a.encendido = true;
     a.motivo = MOTIVO_MANUAL;
@@ -2170,6 +2176,13 @@ export class EstacionSimulada {
     const lectura = this.sht45Corregido();
     this.leerFlotador();
     const sinAgua = this.depositoSinAgua();
+    // Techo de los calentadores a mano o en prueba, con su histéresis, como en el firmware:
+    // solo se mira con lectura; sin ella se queda como estaba.
+    if (sht) {
+      if (lectura.temperatura_c > TEMPERATURA_TECHO_MANUAL_C) this.sobreTecho = true;
+      else if (lectura.temperatura_c < TEMPERATURA_TECHO_MANUAL_C - HISTERESIS_TECHO_MANUAL_C) this.sobreTecho = false;
+    }
+    const techo = sht && this.sobreTecho;
 
     // Pausa de mantenimiento: nada pide encender. Los tiempos máximos, sus pausas de
     // seguridad y `sin_efecto` siguen contando como si el control no pidiera nada (por eso
@@ -2196,8 +2209,11 @@ export class EstacionSimulada {
         // La luz, la recirculación y la bomba las prueba controlarFunciones.
       } else if (enPrueba) {
         const a = this.actuadorDe(enPrueba.actuador)!;
-        const maximo_s = this.maximoDe(this.funcionDe(enPrueba.actuador));
-        if (enPrueba.pasado_s % (enPrueba.duracion_s + PRUEBA_APAGADO_S) < enPrueba.duracion_s) {
+        const funcion = this.funcionDe(enPrueba.actuador);
+        const maximo_s = this.maximoDe(funcion);
+        // Por encima del techo un calentador no enciende; apagado, se ve la parada.
+        const porTecho = techo && funcion === "calor";
+        if (!porTecho && enPrueba.pasado_s % (enPrueba.duracion_s + PRUEBA_APAGADO_S) < enPrueba.duracion_s) {
           this.mandar(a, true, MOTIVO_PRUEBA, MOTIVO_PRUEBA, maximo_s, 0);
         }
       } else if (parada === MOTIVO_FUERA_DE_SERVICIO) {
@@ -2219,10 +2235,13 @@ export class EstacionSimulada {
     // lo encendido cuenta para el máximo. Los demás siguen con el lazo.
     const vigente = this.pruebaVigente();
     if (!vigente) this.pruebaEnCurso = null;
-    const enPrueba = (a: Actuador, maximo_s: number): boolean => {
+    // Con `porTecho` (un calentador por encima del techo) el tramo encendido se queda apagado
+    // con `sobretemperatura`, que manda también sobre un bloqueo.
+    const enPrueba = (a: Actuador, maximo_s: number, porTecho = false): boolean => {
       if (!vigente || this.actuadorDe(vigente.actuador) !== a) return false;
       const encendida = vigente.pasado_s % (vigente.duracion_s + PRUEBA_APAGADO_S) < vigente.duracion_s;
-      this.mandar(a, encendida, MOTIVO_PRUEBA, MOTIVO_PRUEBA, maximo_s, dt);
+      this.mandar(a, encendida && !porTecho, MOTIVO_PRUEBA, MOTIVO_PRUEBA, maximo_s, dt);
+      if (encendida && porTecho && a.instalado) a.motivo = MOTIVO_SOBRETEMPERATURA;
       return true;
     };
 
@@ -2291,7 +2310,7 @@ export class EstacionSimulada {
 
     // Temperatura: histéresis sobre el SHT45, sin respaldo del SCD40.
     for (const a of [calentador, ...deFuncion("calor")]) {
-      if (enPrueba(a, c.tiempos_maximos.calentador_s)) {
+      if (enPrueba(a, c.tiempos_maximos.calentador_s, techo)) {
         // Lo manda la prueba.
       } else if (!sht) {
         this.mandar(a, false, "", "fallo_sensor", c.tiempos_maximos.calentador_s, dt);

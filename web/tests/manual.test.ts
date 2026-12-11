@@ -144,6 +144,33 @@ describe("simulador en modo manual", () => {
     expect(e.estado().actuadores.atomizador_a).toMatchObject({ encendido: true, motivo: "manual" });
   });
 
+  it("por encima del techo de 35 °C el calentador a mano se apaga con sobretemperatura y vuelve al bajar de 34 °C", () => {
+    const e = simulada();
+    e.cambiarManual({ calentador: "encendido", atomizador_a: "encendido" });
+    e.temperatura_c = 37;
+    e.paso(1);
+    const a = e.estado().actuadores;
+    expect(a.calentador).toMatchObject({ encendido: false, motivo: "sobretemperatura" });
+    expect(a.atomizador_a).toMatchObject({ encendido: true, motivo: "manual" });
+    expect(e.estado().manual?.calentador).toBe("encendido");
+    // Dentro de la histéresis sigue apagado; por debajo, vuelve solo.
+    e.temperatura_c = 34.5;
+    e.paso(1);
+    expect(e.estado().actuadores.calentador.motivo).toBe("sobretemperatura");
+    e.temperatura_c = 33;
+    e.paso(1);
+    expect(e.estado().actuadores.calentador).toMatchObject({ encendido: true, motivo: "manual" });
+  });
+
+  it("la prueba del calentador tampoco enciende por encima del techo", () => {
+    const e = simulada();
+    e.temperatura_c = 37;
+    e.paso(1);
+    expect(e.probar("calentador", 2)).toMatchObject({ actuador: "calentador" });
+    e.paso(1);
+    expect(e.estado().actuadores.calentador).toMatchObject({ encendido: false, motivo: "sobretemperatura" });
+  });
+
   it("sin agua los atomizadores no encienden, y sin_agua manda sobre fallo_sensor", () => {
     const e = simulada({ sensorDeposito: true });
     e.cambiarManual({ atomizador_b: "encendido" });

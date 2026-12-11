@@ -2414,6 +2414,67 @@ void test_manual_encendido_no_enciende_sin_sht45_ni_sin_agua() {
   espera(ciclo(4).atomizador_a, true, motivo::MANUAL);
 }
 
+void test_manual_el_calentador_se_apaga_por_encima_del_techo_y_vuelve_al_bajar() {
+  poner_manual(Actuador::Calentador, ModoManual::Encendido);
+  poner_manual(Actuador::AtomizadorA, ModoManual::Encendido);
+  poner_manual(Actuador::Ventilador, ModoManual::Encendido);
+  entradas.temperatura_c = TEMPERATURA_TECHO_MANUAL_C;  // en el techo, todavía no lo pasa
+  espera(ciclo(0).calentador, true, motivo::MANUAL);
+  entradas.temperatura_c = TEMPERATURA_TECHO_MANUAL_C + 0.1;
+  const SalidasControl& s = ciclo(1);
+  espera(s.calentador, false, motivo::SOBRETEMPERATURA);
+  TEST_ASSERT_EQUAL(0, s.calentador.bloqueo_restante_s);
+  // Los atomizadores y el ventilador no tienen techo.
+  espera(s.atomizador_a, true, motivo::MANUAL);
+  espera(s.ventilador, true, motivo::MANUAL);
+  // Dentro de la histéresis sigue apagado.
+  entradas.temperatura_c = TEMPERATURA_TECHO_MANUAL_C - HISTERESIS_TECHO_MANUAL_C;
+  espera(ciclo(2).calentador, false, motivo::SOBRETEMPERATURA);
+  // Con el SHT45 caído manda el fallo de sensor; al volver por debajo, vuelve lo pedido.
+  entradas.sht45_ok = false;
+  espera(ciclo(3).calentador, false, motivo::FALLO_SENSOR);
+  entradas.sht45_ok = true;
+  espera(ciclo(4).calentador, false, motivo::SOBRETEMPERATURA);
+  entradas.temperatura_c = TEMPERATURA_TECHO_MANUAL_C - HISTERESIS_TECHO_MANUAL_C - 0.1;
+  const SalidasControl& vuelta = ciclo(5);
+  espera(vuelta.calentador, true, motivo::MANUAL);
+  // Sigue sin tiempo máximo.
+  espera(avanzar(6, 5000).calentador, true, motivo::MANUAL);
+  // Apagado a mano por encima del techo: el motivo sigue siendo el manual.
+  entradas.temperatura_c = 40;
+  poner_manual(Actuador::Calentador, ModoManual::Apagado);
+  espera(ciclo(5001).calentador, false, motivo::MANUAL);
+}
+
+void test_la_prueba_del_calentador_respeta_el_techo_de_temperatura() {
+  entradas.temperatura_c = 36;
+  entradas.prueba = Actuador::Calentador;
+  entradas.prueba_encendida = true;
+  const SalidasControl& s = ciclo(0);
+  espera(s.calentador, false, motivo::SOBRETEMPERATURA);
+  TEST_ASSERT_EQUAL(0, s.calentador.encendido_s);
+  // Sin lectura no hay techo que mirar: la prueba no depende de los sensores.
+  entradas.sht45_ok = false;
+  espera(ciclo(1).calentador, true, motivo::PRUEBA);
+  entradas.sht45_ok = true;
+  espera(ciclo(2).calentador, false, motivo::SOBRETEMPERATURA);
+  entradas.temperatura_c = 33.9;
+  espera(ciclo(3).calentador, true, motivo::PRUEBA);
+  // La prueba apagada sigue diciendo «prueba», también por encima del techo.
+  entradas.temperatura_c = 36;
+  entradas.prueba_encendida = false;
+  espera(ciclo(4).calentador, false, motivo::PRUEBA);
+}
+
+void test_en_automatico_el_techo_no_cambia_nada() {
+  // El lazo deja de calentar en objetivo + banda (32 °C como mucho), por debajo del techo:
+  // tras pasarlo, en cuanto la temperatura pide calor el lazo enciende como siempre.
+  entradas.temperatura_c = 36;
+  espera(ciclo(0).calentador, false, motivo::EN_CONSIGNA);
+  entradas.temperatura_c = 10;
+  espera(ciclo(1).calentador, true, motivo::BAJO_CONSIGNA);
+}
+
 void test_la_pausa_de_mantenimiento_apaga_lo_manual_y_al_terminar_vuelve() {
   poner_manual(Actuador::Calentador, ModoManual::Encendido);
   poner_manual(Actuador::Ventilador, ModoManual::Encendido);
@@ -2608,6 +2669,9 @@ int main(int, char**) {
   RUN_TEST(test_manual_encendido_no_tiene_tiempo_maximo);
   RUN_TEST(test_manual_apagado_gana_al_lazo);
   RUN_TEST(test_manual_encendido_no_enciende_sin_sht45_ni_sin_agua);
+  RUN_TEST(test_manual_el_calentador_se_apaga_por_encima_del_techo_y_vuelve_al_bajar);
+  RUN_TEST(test_la_prueba_del_calentador_respeta_el_techo_de_temperatura);
+  RUN_TEST(test_en_automatico_el_techo_no_cambia_nada);
   RUN_TEST(test_la_pausa_de_mantenimiento_apaga_lo_manual_y_al_terminar_vuelve);
   RUN_TEST(test_manual_gana_a_fuera_de_servicio);
   RUN_TEST(test_manual_gana_a_un_bloqueo_por_tiempo_maximo_y_al_volver_empieza_de_cero);
