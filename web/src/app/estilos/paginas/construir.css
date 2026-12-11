@@ -1,13 +1,10 @@
 /* 5. Páginas · Guía de construcción (/referencia/construir): el texto de la guía, en MDX, y el plano de perforado de la caja. Las tablas, el esquema y los pasos de cableado son los de componentes/cableado.css. */
 
-/* El texto de la guía: los pasos bien separados y las tablas y figuras con aire. */
+/* El texto de la guía: los pasos bien separados y las tablas y figuras con aire. Al llegar a un
+   paso desde el índice, el margen que lo deja ver bajo la cabecera pegada es el de `main
+   :target` (estructura/cabecera-seccion.css): uno más corto aquí lo escondía debajo. */
 .guia-construir > h2 {
   margin-top: var(--espacio-7);
-  scroll-margin-top: var(--espacio-5);
-}
-
-.guia-construir > h3 {
-  scroll-margin-top: var(--espacio-5);
 }
 
 .guia-construir > blockquote {

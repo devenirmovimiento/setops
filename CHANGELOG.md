@@ -13,6 +13,10 @@ publica: «Publicar una versión» en [README.md](README.md).
   contraseña) y alertas pendientes, la pestaña pasa a «(2) Cultivos · setops»: se ve con la web en
   segundo plano. Cuenta lo mismo que el contador de la barra, se pone al día con el refresco en
   vivo, y no sale en `/entrar`, en la vista de pared ni en la portada de la demo.
+- (web) **Los pasos de la guía de construcción, a la vista al llegar desde el índice.** En
+  `/referencia/construir` el título del paso al que lleva el índice quedaba escondido bajo la
+  cabecera pegada de «Referencia»; lo mismo pasaba con la tarea, la anotación o la tarjeta a la que
+  lleva un resultado de la búsqueda. Ahora se quedan justo debajo de la cabecera.
 - (web) **La demo enseña el centro de alertas completo.** `npm run sembrar` y el modo demo dejan en
   caja2 dos alertas resueltas (el corte de WiFi y el fallo pasajero del SCD40, del registro de
   eventos) y la de rellenar su depósito pospuesta hasta mañana, así que `/actividad/alertas` sale
