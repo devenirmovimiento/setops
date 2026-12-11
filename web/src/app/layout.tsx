@@ -26,7 +26,7 @@ import { ahoraSegundos, listarCultivos } from "@/lib/cultivos";
 import { listarEstaciones } from "@/lib/estaciones";
 import { duracionDeposito } from "@/lib/mantenimiento";
 import { leerVisto, novedadesActividad } from "@/lib/centro-actividad";
-import { COOKIE_ACTIVIDAD, COOKIE_BARRA, COOKIE_ORDEN_NAV, entradasNav, insigniaActividad, insigniaEstacion, insigniaTareas, leerBarra, leerOrdenNav, ordenarNav } from "@/lib/navegacion";
+import { COOKIE_ACTIVIDAD, COOKIE_BARRA, COOKIE_ORDEN_NAV, entradasNav, insigniaActividad, insigniaEstacion, insigniaTareas, leerBarra, leerOrdenNav, ordenarNav, titulosPestana } from "@/lib/navegacion";
 import { alertasPendientes } from "@/lib/alertas";
 import { CABECERA_RUTA, rutaSinBarra } from "@/lib/pared";
 import { modoDemo, rutaInicio } from "@/lib/demo";
@@ -41,13 +41,23 @@ import { COOKIE_DENSIDAD, atributoDensidad, leerDensidad } from "@/lib/densidad"
 import { zonaHoraria } from "@/lib/zona-horaria";
 import "./globals.css";
 
-export const metadata: Metadata = {
-  // Cada página pone el suyo («Cultivos», el nombre de un cultivo…) y sale «Cultivos · setops».
-  title: { default: "setops", template: "%s · setops" },
-  description: "Estaciones automatizadas de cultivo de setas",
-  // Web de una red privada: que ningún buscador la indexe si alguna vez queda a la vista.
-  robots: { index: false, follow: false },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  // Con sesión (o en una web sin contraseña) y alertas pendientes, «(N)» al principio del
+  // título: se ve con la pestaña en segundo plano. Las mismas que cuenta `ContadorAlertas`;
+  // en /entrar nada, y la vista de pared y la portada de la demo quedan como están. El
+  // refresco en vivo (`router.refresh()`) vuelve a calcularlo.
+  const ruta = (await headers()).get(CABECERA_RUTA);
+  const conPestana = !rutaSinBarra(ruta) && !(modoDemo() && ruta === "/");
+  const dentro = !claveConfigurada() || (await haySesion());
+  const pendientes = conPestana && dentro ? alertasPendientes().length : 0;
+  return {
+    // Cada página pone el suyo («Cultivos», el nombre de un cultivo…) y sale «Cultivos · setops».
+    title: titulosPestana(pendientes),
+    description: "Estaciones automatizadas de cultivo de setas",
+    // Web de una red privada: que ningún buscador la indexe si alguna vez queda a la vista.
+    robots: { index: false, follow: false },
+  };
+}
 
 // Los --fondo de la paleta (claro y oscuro, src/lib/paleta.ts): barra del navegador del móvil.
 export const viewport: Viewport = {

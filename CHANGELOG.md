@@ -9,6 +9,10 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+- (web) **Las alertas pendientes, en el título de la pestaña.** Con sesión (o en una web sin
+  contraseña) y alertas pendientes, la pestaña pasa a «(2) Cultivos · setops»: se ve con la web en
+  segundo plano. Cuenta lo mismo que el contador de la barra, se pone al día con el refresco en
+  vivo, y no sale en `/entrar`, en la vista de pared ni en la portada de la demo.
 - (web) **Los pasos de la guía de construcción, a la vista al llegar desde el índice.** En
   `/referencia/construir` el título del paso al que lleva el índice quedaba escondido bajo la
   cabecera pegada de «Referencia»; lo mismo pasaba con la tarea, la anotación o la tarjeta a la que

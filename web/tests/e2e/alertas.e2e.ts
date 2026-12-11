@@ -65,6 +65,8 @@ describe("centro de alertas", () => {
     expect(html).toContain('data-alertas-pendientes="2"');
     expect(html).toMatch(/<a[^>]*href="\/actividad\/alertas"[^>]*data-alertas[^>]*>2 alertas activas<\/a>|<a[^>]*data-alertas[^>]*href="\/actividad\/alertas"[^>]*>2 alertas activas<\/a>/);
     expect(html).toContain("2 alertas activas, 2 sin ver");
+    // La pestaña del navegador lleva el número de pendientes.
+    expect(html).toMatch(/<title>\(2\) [^<]+ · setops<\/title>/);
     // Desde Actividad se llega por su pestaña.
     expect(await (await e.pedir("/actividad")).text()).toContain('href="/actividad/alertas"');
   });
@@ -87,6 +89,7 @@ describe("centro de alertas", () => {
     expect(await p.locator("#pospuestas").getAttribute("data-alertas-pospuestas")).toBe("1");
     expect(await p.locator("#activas").getAttribute("data-alertas-pendientes")).toBe("1");
     expect(await insignia(p).innerText()).toBe("1 alerta activa");
+    expect(await p.title()).toMatch(/^\(1\) .* · setops$/);
     expect(await p.locator("[data-avisos-temporales]").innerText()).toMatch(/Pospuesta hasta el /);
     expect(await tarjeta(p, humedad).innerText()).toMatch(/pospuesta hasta el /);
 
@@ -99,6 +102,7 @@ describe("centro de alertas", () => {
     await p.locator(`[data-reanudar="${humedad}"]`).click();
     await p.waitForSelector(`li[data-alerta="${humedad}"][data-estado="activa"]`);
     expect(await insignia(p).innerText()).toBe("2 alertas activas");
+    expect(await p.title()).toMatch(/^\(2\) /);
     const otraVez = await abrir("/");
     expect(await otraVez.locator(`[data-clave$=":alerta:${humedad}"]`).count()).toBe(1);
     await otraVez.close();

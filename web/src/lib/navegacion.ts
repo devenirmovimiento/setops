@@ -409,6 +409,16 @@ export function insigniaActividad(r: { n: number; ultima: number | null }): Entr
   };
 }
 
+/**
+ * Títulos de la pestaña del navegador: el de las páginas sin título propio y la plantilla de
+ * las que sí lo tienen (`%s` es el suyo). Con alertas pendientes empiezan por «(N)», para
+ * verlas con la web en segundo plano; sin ninguna, quedan como siempre.
+ */
+export function titulosPestana(pendientes: number): { default: string; template: string } {
+  const prefijo = pendientes > 0 ? `(${pendientes}) ` : "";
+  return { default: `${prefijo}setops`, template: `${prefijo}%s · setops` };
+}
+
 /** Texto del contador de alertas de la barra; vacío si no hay ninguna. */
 export function textoContadorAlertas(n: number): string {
   if (n <= 0) return "";
