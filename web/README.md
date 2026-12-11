@@ -2368,11 +2368,14 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   - al **marcar una tarea hecha**, la casilla se rellena y dibuja la marca y, cuando la tarea se
     va de la lista, su tarjeta se pliega y las de debajo suben (`transicion-tarea.tsx`: solo
     tras pulsar la casilla, nunca en el refresco en vivo ni al irse a otra página);
-  - el **panel derecho** sale por su borde al cerrarse y, al **pasar de pestaña** (las de
-    `CabeceraSeccion` y sus flechas, con `transitionTypes={[TIPO_PESTANA]}`,
-    `transiciones-vista.ts`), la página se funde con la siguiente. Son transiciones de vista
-    (`<ViewTransition>` de React): solo donde el navegador las tiene y con JavaScript; si no,
-    el cambio es de golpe y todo funciona igual. El resto de la pantalla no se funde;
+  - el **panel derecho** sale por su borde al cerrarse («Cerrar», el velo o Escape): con
+    JavaScript, `SalidaPanel` (`panel-derecho-cliente.tsx`) anima la salida y solo después
+    navega, así que no depende de lo que tarde la página sin panel; sin él, se cierra de golpe;
+  - al **pasar de pestaña** (las de `CabeceraSeccion` y sus flechas, con
+    `transitionTypes={[TIPO_PESTANA]}`, `transiciones-vista.ts`), la página se funde con la
+    siguiente. Es una transición de vista (`<ViewTransition>` de React): solo donde el
+    navegador la tiene y con JavaScript; si no, el cambio es de golpe y todo funciona igual.
+    El resto de la pantalla no se funde;
   - el **esqueleto** de una página que tarda tiene la forma de lo que llega (título,
     pestañas, tarjetas con sus teselas de medida) y entra apagándose.
 

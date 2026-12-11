@@ -123,7 +123,8 @@ textarea {
   }
 }
 
-/* Salidas: lo que se va de la pantalla, en una transición de vista. */
+/* Salidas: lo que se va de la pantalla (en una transición de vista o, el panel derecho, antes
+   de navegar). */
 @keyframes salir-por-la-derecha {
   to {
     transform: translateX(100%);
@@ -141,8 +142,8 @@ details[open] > :not(summary) {
   animation: entrar var(--mov) var(--curva);
 }
 
-/* Transiciones de vista (View Transitions, `<ViewTransition>` de React: el panel derecho que
-   sale, la tarjeta de una tarea que se pliega, el paso de una pestaña a otra). Solo donde el
+/* Transiciones de vista (View Transitions, `<ViewTransition>` de React: la tarjeta de una
+   tarea que se pliega, el paso de una pestaña a otra). Solo donde el
    navegador las soporta; sin ellas, o sin JavaScript, el cambio es de golpe y nada deja de
    funcionar. El resto de la pantalla (`root`) no se funde: cambia en su sitio. */
 ::view-transition-group(*) {
