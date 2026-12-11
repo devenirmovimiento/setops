@@ -64,7 +64,16 @@ export function HojasEtiquetas({ etiquetas, formato }: { etiquetas: readonly Dat
     "--filas": formato.filas,
   } as CSSProperties;
   return (
-    <div className="hojas-etiquetas" data-formato={formato.id} data-hojas={hojas.length}>
+    <div
+      className="hojas-etiquetas"
+      data-formato={formato.id}
+      data-hojas={hojas.length}
+      // En pantallas estrechas la hoja A4 en tamaño real se desplaza de lado: tiene que poder
+      // alcanzarse con el teclado.
+      tabIndex={0}
+      role="region"
+      aria-label={hojas.length === 1 ? "Vista previa de la hoja de etiquetas" : `Vista previa de las ${hojas.length} hojas de etiquetas`}
+    >
       {hojas.map((hoja, i) => (
         <div
           key={i}

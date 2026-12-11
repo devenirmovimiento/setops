@@ -3971,6 +3971,12 @@ página, sus pestañas (y las fichas y paneles que no salen en ellas), y falla s
 se salen de un padre que sí cabe. Lo ancho (una tabla, unas órdenes) se desplaza dentro de
 su caja o pasa a fichas; una rejilla o una fila flexible que no deba crecer con su contenido
 lleva `minmax(0, 1fr)` o `flex-wrap: wrap`.
+`tests/e2e/desplazables.e2e.ts`, con la misma ventana y en los dos temas, pasa la regla
+`scrollable-region-focusable` de axe-core (que jsdom no puede ver: no calcula el
+desbordamiento) por el configurador de cableado, el «Armado» de una caja, las etiquetas, la
+guía de construcción y cada sección del catálogo: lo que se desplaza dentro de su caja lleva
+`tabIndex={0}`, `role="region"` y un `aria-label` propio, distinto del de la sección que lo
+contiene.
 `tests/e2e/movil.e2e.ts` usa la misma ventana sobre la demo en las páginas de la barra (y la
 estación y el cultivo de la demo) y falla si algo de lo que se toca mide menos de 44 px de
 alto o de ancho (salvo un enlace dentro de una frase o una casilla cuya etiqueta ya mide eso),
