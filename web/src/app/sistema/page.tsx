@@ -2,8 +2,10 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import Link from "@/app/componentes/enlace";
 import { alertasActivas, haceCuanto, motorAlertas } from "@/lib/alertas";
+import { recolector } from "@/lib/recolector";
+import { EstadoCanales } from "./estado-canales";
 import { estadoCopias } from "@/lib/copias-programadas";
-import { fechaHoraFormulario } from "@/lib/cultivos";
+import { ahoraSegundos, fechaHoraFormulario } from "@/lib/cultivos";
 import { informeActivado } from "@/lib/informes";
 import { leerRetencion } from "@/lib/mantenimiento-historico";
 import { SUBSECCIONES_SISTEMA, tituloSubseccion, TITULO_SISTEMA } from "@/lib/secciones-web";
@@ -200,6 +202,13 @@ export default async function Sistema({
                 </>
               )}
             </p>
+            {canales.length > 0 ? (
+              <EstadoCanales
+                estados={motorAlertas().estadoCanales()}
+                ahora_s={ahoraSegundos()}
+                envia={process.env.SETOPS_RECOLECTOR !== "no" && recolector().esLider()}
+              />
+            ) : null}
             <PruebaAlertas hayCanales={canales.length > 0} />
             <FormularioResumenTareas hora={leerHoraResumen()} hayCanales={canales.length > 0} />
             <p className="meta" id="informe" data-informe-semanal={informeActivado() ? "si" : "no"}>

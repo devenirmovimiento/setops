@@ -94,6 +94,13 @@ const TRAZOS: Record<TipoActividad, ReactNode> = {
       <path d="M4 5v10c0 1.2 2.7 2.2 6 2.2s6-1 6-2.2V5M4 10c0 1.2 2.7 2.2 6 2.2s6-1 6-2.2" />
     </>
   ),
+  // Canal de aviso: una antena que emite.
+  canal: (
+    <>
+      <circle cx="10" cy="8.5" r="1.3" />
+      <path d="M10 10v7M6.5 5a5 5 0 000 7M13.5 5a5 5 0 010 7M4 2.8a8.2 8.2 0 000 11.4M16 2.8a8.2 8.2 0 010 11.4" />
+    </>
+  ),
   // Regla disparada: un rayo, como en la barra.
   regla: <path d="M11 2.5L4.5 11h5l-1 6.5L15.5 9h-5z" />,
   // Otro evento de la caja: un punto en un círculo.
