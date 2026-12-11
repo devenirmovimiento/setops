@@ -69,6 +69,9 @@ beforeEach(() => {
   sim = new EstacionSimulada({ nombre: "caja1", aleatorio: () => 0.5 });
   estacion = guardarEstacion(sim.info(), "10.0.0.9", "manual", db).estacion;
   reloj = INICIO;
+  // El alta, en INICIO y no en la fecha real (SQLite la pone con su `now`, que el reloj falso no
+  // toca): si no, el aviso de limpieza a los 30 días del alta depende del día en que se corra.
+  db.prepare("UPDATE estaciones SET creada_en = ? WHERE id = ?").run(new Date(INICIO).toISOString(), estacion.id);
   vivo = {
     estacionId: estacion.id,
     estado: null,
