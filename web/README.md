@@ -3990,12 +3990,12 @@ dice, de cada página, cuántos controles pequeños tiene y dónde están.
 
 `npm run test:visual` (configuración en `vitest.visual.config.ts`, todo en `tests/visual/`)
 captura la web con Chromium de `playwright-core` y compara cada captura con su referencia,
-guardada en el repositorio en `tests/visual/referencias/<plataforma>/`. Son 244: cada sección
+guardada en el repositorio en `tests/visual/referencias/<plataforma>/`. Son 252: cada sección
 del catálogo (`/referencia/componentes/<id>`, solo el contenido, sin la barra) en claro y en
-oscuro a 1440 y a 390 px, y doce pantallas en claro a 390, 1440, 1920 y 2560 px (la portada
-de promoción, inicio,
+oscuro a 1440 y a 390 px, y quince pantallas en claro a 390, 1440, 1920 y 2560 px (la portada
+de promoción, inicio, Estaciones,
 una estación en Ahora, Histórico, Configuración y Placa y composición, un cultivo en Resumen y en Fotos, Cultivos, Gráficas,
-Tareas y Sistema): las dos anchas son las de los anchos de página, el lateral del panel y los
+Tareas, el Calendario en mes y en agenda, y Sistema): las dos anchas son las de los anchos de página, el lateral del panel y los
 formularios en dos columnas. Tarda unos ocho minutos, más la compilación si hace falta; no entra en
 `npm test` ni en `npm run test:e2e`, y es un paso aparte: no hay CI en el repositorio que lo
 corra, así que se lanza a mano antes y después de tocar estilos o componentes. Sin Chromium
