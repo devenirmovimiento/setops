@@ -1,4 +1,4 @@
-import { chmodSync, mkdirSync, mkdtempSync, readdirSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -261,19 +261,28 @@ describe("aviso y estado fiable de las copias", () => {
   it("con la carpeta sin permisos, un solo fallo en la actividad aunque el temporal cambie de nombre", () => {
     const db = basePrueba();
     const dir = carpetaTemporal();
-    chmodSync(dir, 0o555);
-    try {
-      vi.spyOn(console, "error").mockImplementation(() => {});
-      let ahora = Date.parse("2026-12-05T02:31:00Z");
-      for (let i = 0; i < 3; i++) {
-        expect(vueltaCopias({ config: config(dir), instancia: "a", db, zona: ZONA, ahora: () => ahora, notificar: () => {} })).toBe("fallo");
-        ahora += 60_000;
-      }
-      expect(db.prepare("SELECT tipo FROM sucesos_web").all()).toEqual([{ tipo: "copia_fallida" }]);
-      expect(estadoCopias({ SETOPS_COPIAS_DIR: dir }, db).error).not.toMatch(/temporal-[0-9a-f]/);
-    } finally {
-      chmodSync(dir, 0o755);
+    // Sin permisos de escritura, el VACUUM INTO falla con la ruta del temporal en el mensaje.
+    // Se simula en vez de hacer chmod: como root (el CI corre en un contenedor) el chmod no
+    // impide escribir y la copia saldría bien.
+    const prepare = db.prepare.bind(db);
+    vi.spyOn(db, "prepare").mockImplementation((sql: string) => {
+      if (!sql.startsWith("VACUUM INTO")) return prepare(sql);
+      return {
+        run: (ruta: string) => {
+          throw new Error(`unable to open database: ${ruta}`);
+        },
+      } as unknown as ReturnType<DatabaseSync["prepare"]>;
+    });
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    let ahora = Date.parse("2026-12-05T02:31:00Z");
+    for (let i = 0; i < 3; i++) {
+      expect(vueltaCopias({ config: config(dir), instancia: "a", db, zona: ZONA, ahora: () => ahora, notificar: () => {} })).toBe("fallo");
+      ahora += 60_000;
     }
+    expect(db.prepare("SELECT tipo FROM sucesos_web").all()).toEqual([{ tipo: "copia_fallida" }]);
+    expect(estadoCopias({ SETOPS_COPIAS_DIR: dir }, db).error).toMatch(/\.setops-copia-temporal\.db/);
+    expect(estadoCopias({ SETOPS_COPIAS_DIR: dir }, db).error).not.toMatch(/temporal-[0-9a-f]/);
+    expect(readdirSync(dir)).toEqual([]);
     db.close();
   });
 
