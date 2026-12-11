@@ -3,7 +3,7 @@
 // - cada sección del catálogo (`/referencia/componentes/<id>`, solo el contenido, sin la barra),
 //   en claro y en oscuro, a 1440 y a 390 px;
 // - las pantallas principales (la portada de promoción, inicio, una estación en Ahora, Configuración y Placa y
-//   composición, un cultivo en Resumen y en Fotos, cultivos, gráficas, tareas y sistema), enteras, en claro, a 1440
+//   composición, un cultivo en Resumen y en Fotos, cultivos, gráficas, tareas, el calendario en mes y en agenda, y sistema), enteras, en claro, a 1440
 //   y a 390 px, y también a 1920 y a 2560 (los dos anchos de página, el lateral del panel y
 //   las dos columnas de los formularios en pantallas anchas);
 // y compara cada una con su referencia de `tests/visual/referencias/<plataforma>/`. Si no
@@ -312,6 +312,8 @@ const PANTALLAS: { nombre: string; ruta: (ids: { estacion: number; cultivo: numb
   { nombre: "cultivos", ruta: () => "/cultivos" },
   { nombre: "graficas", ruta: () => "/graficas" },
   { nombre: "tareas", ruta: () => "/tareas" },
+  { nombre: "calendario", ruta: () => "/calendario" },
+  { nombre: "calendario-agenda", ruta: () => "/calendario?ver=agenda" },
   { nombre: "sistema", ruta: () => "/sistema" },
 ];
 
