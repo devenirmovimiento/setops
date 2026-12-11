@@ -678,6 +678,8 @@ export function consumoPorCultivo(
 export interface DatosActividadExplorador {
   estado: EstadoExplorador & { rango: RangoExplorador };
   estaciones: { id: number; nombre: string }[];
+  /** Salidas añadidas con dato de las cajas que se ven (para el formulario, al volver a líneas). */
+  salidas: string[];
   cultivo: Cultivo | null;
   rango: Ventana;
   visible: Ventana;
@@ -699,6 +701,7 @@ export function cargarActividadExplorador(
   return {
     estado: r.estado,
     estaciones: r.estaciones,
+    salidas: r.salidas,
     cultivo,
     rango: r.rango,
     visible,

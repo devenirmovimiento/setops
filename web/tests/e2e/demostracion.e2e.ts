@@ -72,7 +72,7 @@ describe("web con una base sembrada", () => {
 
   it("la página de un cultivo cerrado muestra sus datos y el diario completo", async () => {
     const pagina = await cultivoEntero(siembra.cultivos.cerrado);
-    // Con alertas pendientes en la base sembrada, el título empieza por «(N) ».
+    // Con alertas pendientes en la base sembrada, el título empieza por su «(N)».
     expect(pagina).toMatch(/<title>(\(\d+\) )?Gírgola de demostración · Cultivos · setops<\/title>/);
     expect(pagina).toMatch(/<span[^>]*data-estado-cultivo="cerrado"[^>]*>cerrado<\/span>/);
     // React separa los trozos de texto con comentarios <!-- -->: se quitan para comparar.
@@ -192,6 +192,24 @@ describe("web con una base sembrada", () => {
     const cultivo = (await html(`/graficas?tipo=actividad&c=${siembra.cultivos.cerrado}&r=cultivo`)).replaceAll("<!-- -->", "");
     expect(cultivo).toContain('data-tipo="actividad"');
 
+    // Las salidas añadidas de caja1, como serie del explorador: con caja2 (que no las tiene) en la
+    // misma gráfica, y como columna del CSV.
+    const series = (await html(`/graficas?e=${caja1.id},${caja2.id}&m=humedad,salida:atomizador_c,salida:nada&r=7d`)).replaceAll("<!-- -->", "");
+    expect([...series.matchAll(/<figure[^>]*data-grafica-explorador[^>]*data-magnitud="([^"]+)"/g)].map((m) => m[1])).toEqual([
+      "humedad",
+      "salida:atomizador_c",
+    ]);
+    expect(series).toContain("Actividad de la salida Atomizador C");
+    expect(series).toMatch(/data-opcion="salida:luz"/);
+    expect(series).toContain("caja2 (línea discontinua, cuadrados)");
+    const soloCaja2 = await html(`/graficas?e=${caja2.id}&m=humedad,salida:atomizador_c&r=7d`);
+    expect(soloCaja2).not.toContain('data-magnitud="salida:atomizador_c"');
+    const csvSeries = await e.pedir(`/graficas/exportar.csv?e=${caja1.id},${caja2.id}&m=humedad,salida:atomizador_c&r=7d`);
+    const lineasCsv = (await csvSeries.text()).trimEnd().split("\n");
+    expect(lineasCsv[0]).toBe("fecha_hora,estacion,humedad_pct,salida_atomizador_c_pct");
+    expect(lineasCsv.some((l) => /,caja1,[\d.]+,[\d.]+$/.test(l))).toBe(true);
+    expect(lineasCsv.some((l) => /,caja2,[\d.]+,$/.test(l))).toBe(true);
+
     const ficha = await html(`/estaciones/${caja1.id}/composicion`);
     expect(ficha).toMatch(/<input id="consumo-caudal_atomizador_a"[^>]*name="caudal_atomizador_a"[^>]*value="300"/);
   });
@@ -224,9 +242,10 @@ describe("web con una base sembrada", () => {
   it("la caja ampliada: actividad, franjas, consumo y composición de sus salidas añadidas", async () => {
     const caja1 = estacion("caja1");
     const historico = (await html(`/estaciones/${caja1.id}/historico?rango=7d`)).replaceAll("<!-- -->", "");
-    // Una fila por salida añadida en la actividad, detrás de las de siempre, con su estimación.
+    // Una fila por salida añadida en la actividad, por función como en «Ahora» (el atomizador C
+    // junto a A y B), con su estimación.
     const filas = [...historico.matchAll(/<tr role="row" data-salida-actividad="([a-z_]+)">/g)].map((m) => m[1]);
-    expect(filas).toEqual(["atomizador_a", "atomizador_b", "ventilador", "calentador", "atomizador_c", "bomba", "luz", "ventilador_interior"]);
+    expect(filas).toEqual(["atomizador_a", "atomizador_b", "atomizador_c", "ventilador", "ventilador_interior", "calentador", "luz", "bomba"]);
     expect(historico).toMatch(/<tr role="row" data-salida-actividad="atomizador_c"><th scope="row" role="rowheader">Atomizador C<\/th>/);
     expect(historico).toMatch(/<tr role="row" data-salida-actividad="atomizador_c">[\s\S]*?a 300 ml\/h[\s\S]*?<\/tr>/);
     expect(historico).toContain("Luz: tiempo encendida por día");

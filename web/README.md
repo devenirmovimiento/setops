@@ -2984,7 +2984,8 @@ periodo en el explorador de gráficas», con su caja y su rango puestos) y desde
   magnitudes con `elegidas`, que pone o quita cada una). Son enlaces, así que valen sin
   JavaScript, y quitan el acercamiento. La última caja o magnitud puesta no se puede quitar, ni
   pasar de 6 cajas; en el mapa de calor y la distribución salen solo sus cuatro magnitudes, y en
-  la actividad, ninguna. En el móvil van plegados tras «Cambiar lo que se ve». El resto (un
+  la actividad, ninguna. En líneas, detrás de las magnitudes van las salidas añadidas de las
+  cajas que se ven. En el móvil van plegados tras «Cambiar lo que se ve». El resto (un
   cultivo, el rango libre, juntas o separadas, marcas, consigna, minuto a minuto, el color del
   mapa) está en el panel «Configurar» (`?panel=configurar`), que enseña solo lo que cuenta en
   el tipo marcado, en cuanto se marca y sin JavaScript (`:has()` en `paginas/graficas.css`), y
@@ -2997,6 +2998,13 @@ periodo en el explorador de gráficas», con su caja y su rango puestos) y desde
   micelio» más abajo: es horaria, así que en puntos de menos de una hora cada uno lleva el
   valor de su hora, y la página explica qué es) y la actividad de cada salida (atomizadores,
   ventilador y calentador, en % del tiempo encendida). Sin elegir, humedad, temperatura y CO₂.
+  Las **salidas añadidas** (atomizador C, luz…) de las cajas que se ven se eligen igual, una
+  serie por salida: en la dirección, `m=salida:<id>` (`salida:atomizador_c`), con el título de
+  `nombreSalida`, en %, de 0 a 100 y sin consigna (`magnitudDe`, `src/lib/explorador.ts`). Se
+  ofrecen las que tienen actividad guardada en alguna de esas cajas, en cualquier momento
+  (`salidasDeCajas`, con `salidasGuardadas`): así no se caen de la dirección al cambiar de
+  periodo. La de una caja que no se ve, o un id que no existe, se ignora; una caja sin esa
+  salida deja su línea vacía en la gráfica conjunta.
 - **Cuándo.** Los rangos rápidos del histórico (24 h, 7, 30 y 90 días, 1 año), toda la
   vida del cultivo elegido o un rango libre entre dos fechas (días enteros de la zona de
   `SETOPS_TZ`, los dos incluidos, como en la exportación; como mucho 1830 días). **La
@@ -3045,7 +3053,8 @@ periodo en el explorador de gráficas», con su caja y su rango puestos) y desde
   en vez de dar error. `GET /graficas/exportar.csv` con los mismos parámetros descarga lo
   que se ve: una fila por caja e instante, con `fecha_hora` (ISO 8601 con el desfase de la
   zona), `estacion` y una columna por magnitud (`humedad_pct`, `temperatura_c`, `co2_ppm`,
-  `vpd_kpa`, `punto_rocio_c`, `sustrato_c`, `atomizador_a_pct`…), a la resolución de la
+  `vpd_kpa`, `punto_rocio_c`, `sustrato_c`, `atomizador_a_pct`…, y `salida_<id>_pct` por cada
+  salida añadida elegida, vacía en la caja que no la tiene), a la resolución de la
   página (la cabecera `X-Setops-Resolucion` la dice). Cada gráfica se descarga además como
   **PNG o SVG** con «Descargar la imagen: PNG · SVG» debajo: la imagen lleva su título, su leyenda y
   los colores del tema que se está viendo. Esto último necesita JavaScript (se genera en

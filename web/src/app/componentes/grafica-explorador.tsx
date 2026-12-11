@@ -14,14 +14,13 @@
 
 import {
   ESTILOS_SERIE,
-  MAGNITUDES,
+  magnitudDe,
   consignaDe,
   extremosDe,
   serieDe,
   tablaSeries,
   valoresEje,
-  type IdMagnitud,
-  type Magnitud,
+  type IdSerie,
   type MarcaExplorador,
   type Ventana,
 } from "@/lib/explorador";
@@ -59,7 +58,7 @@ export interface SerieGrafica {
 interface Props {
   /** Único en la página: va en los `id` del resumen y del recorte. */
   id: string;
-  magnitud: IdMagnitud;
+  magnitud: IdSerie;
   /** Título de la figura; por defecto, el de la magnitud. */
   titulo?: string;
   series: SerieGrafica[];
@@ -118,7 +117,7 @@ function nombreCorto(nombre: string, maximo = 26): string {
 
 export function GraficaExplorador(props: Props) {
   const { id, magnitud, series, visible, cubo_s, zona } = props;
-  const mag = MAGNITUDES[magnitud] as Magnitud;
+  const mag = magnitudDe(magnitud);
   const titulo = props.titulo ?? mag.titulo;
   const { desde_s, hasta_s } = visible;
   const duracion = hasta_s - desde_s;

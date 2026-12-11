@@ -216,6 +216,8 @@ export interface PatronMagnitud {
 export interface DatosPatrones {
   estado: EstadoExplorador & { rango: RangoExplorador };
   estaciones: { id: number; nombre: string }[];
+  /** Salidas añadidas con dato de las cajas que se ven (para el formulario, al volver a líneas). */
+  salidas: string[];
   cultivo: Cultivo | null;
   rango: Ventana;
   /** Lo que se enseña: el rango, o el tramo acercado si la dirección trae uno. */
@@ -243,7 +245,7 @@ export function cargarPatrones(parametros: Parametros | EstadoExplorador, opcion
   const nombreDe = (id: number) => r.estaciones.find((e) => e.id === id)?.nombre ?? `Estación ${id}`;
   const magnitudes = magnitudesPatron(r.estado.magnitudes);
   const estado = { ...r.estado, magnitudes };
-  const base = { estado, estaciones: r.estaciones, cultivo, rango: r.rango, visible, hayCajas: r.cajas.length > 0, avisos: r.avisos };
+  const base = { estado, estaciones: r.estaciones, salidas: r.salidas, cultivo, rango: r.rango, visible, hayCajas: r.cajas.length > 0, avisos: r.avisos };
 
   if (estado.tipo === "distribucion") {
     // De quién es cada histograma: de cada caja, o de cada fase del cultivo.
