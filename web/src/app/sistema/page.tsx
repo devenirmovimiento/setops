@@ -4,7 +4,8 @@ import Link from "@/app/componentes/enlace";
 import { alertasActivas, haceCuanto, motorAlertas } from "@/lib/alertas";
 import { recolector } from "@/lib/recolector";
 import { EstadoCanales } from "./estado-canales";
-import { estadoCopias } from "@/lib/copias-programadas";
+import { estadoCopias, listarCopias, type CopiaEnDisco } from "@/lib/copias-programadas";
+import { textoBytes } from "@/lib/placas";
 import { ahoraSegundos, fechaHoraFormulario } from "@/lib/cultivos";
 import { informeActivado } from "@/lib/informes";
 import { leerRetencion } from "@/lib/mantenimiento-historico";
@@ -110,6 +111,16 @@ export default async function Sistema({
   const alertas = alertasActivas().length;
   const canales = motorAlertas().canales();
   const copias = estadoCopias();
+  // Las copias de la carpeta, de la más reciente a la más antigua; `null` si no se puede leer
+  // (el motivo ya sale en `copias.error`).
+  let enCarpeta: CopiaEnDisco[] | null = null;
+  if (copias.dir !== null && copias.configuradas) {
+    try {
+      enCarpeta = listarCopias(copias.dir).reverse();
+    } catch {
+      enCarpeta = null;
+    }
+  }
   let retencion: number | null = null;
   try {
     retencion = leerRetencion();
@@ -317,8 +328,36 @@ export default async function Sistema({
             </p>
             {copias.error ? (
               <p className="error" role="alert">
-                La última copia automática falló: {copias.error}
+                La última copia automática falló
+                {copias.fallandoDesde !== null ? ` (falla desde hace ${haceDesdeAhora(copias.fallandoDesde)})` : ""}: {copias.error}
               </p>
+            ) : null}
+            {enCarpeta !== null && enCarpeta.length > 0 ? (
+              <Tabla<CopiaEnDisco>
+                titulo="Copias automáticas guardadas"
+                estrecho="fichas"
+                clave={(c) => c.nombre}
+                fila={(c) => ({ "data-copia": c.nombre })}
+                columnas={[
+                  {
+                    id: "fecha",
+                    titulo: "Fecha",
+                    celda: (c) => fechaHoraFormulario(Math.floor(c.mtime_s), zonaHoraria()).replace("T", " "),
+                    cabeceraDeFila: true,
+                  },
+                  { id: "tamano", titulo: "Tamaño", celda: (c) => textoBytes(c.tamano) },
+                  {
+                    id: "descargar",
+                    titulo: "Archivo",
+                    celda: (c) => (
+                      <a href={`/api/copia/${c.nombre}`} download data-descargar-copia>
+                        {c.nombre}
+                      </a>
+                    ),
+                  },
+                ]}
+                pagina={{ filas: enCarpeta, total: enCarpeta.length, sinFiltrar: enCarpeta.length, pagina: 1, paginas: 1, porPagina: 0 }}
+              />
             ) : null}
             <p className="meta">
               <a href="/api/copia" className="enlace-panel" download>

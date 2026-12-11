@@ -648,8 +648,9 @@ en `esquema.svg`, la redirección a `/entrar`), salvo `GET /api/salud`, libre. D
 
 | Ruta | Qué da |
 |---|---|
-| `GET /api/salud` | JSON para el `HEALTHCHECK`: `ok`, `version` (la de la web), `migraciones`, `estaciones`, `ultimaLectura`, `recolector`, `copia`. `200`, o `503` si faltan migraciones o falla la base. |
+| `GET /api/salud` | JSON para el `HEALTHCHECK`: `ok`, `version` (la de la web), `migraciones`, `estaciones`, `ultimaLectura`, `recolector`, `copia` (`configuradas`, `ultima`, `ok`). `200`, o `503` si faltan migraciones o falla la base. El texto de los errores (`copia.error` y, con la base caída, `error`) solo va con sesión: sin ella, solo `ok: false`. |
 | `GET /api/copia` | Copia de la base SQLite (`application/vnd.sqlite3`, adjunto). |
+| `GET /api/copia/<nombre>` | Una de las copias automáticas de `SETOPS_COPIAS_DIR` (`application/vnd.sqlite3`, adjunto), las que lista `/sistema#copia`. Solo nombres `setops-copia-AAAA-MM-DD-HHMM.db`; otro nombre, o una copia que ya no está, `404`. En la demo, `403`. |
 | `GET /api/buscar?q=…` | Búsqueda de la paleta (Ctrl+K), en JSON. |
 | `GET /api/eventos` | Flujo SSE (`text/event-stream`) de la actualización en vivo: `event: hola`, un `data:` por cambio y `event: latido`. `429` con demasiadas pestañas. |
 | `GET /estaciones/<id>/exportar.csv`, `/graficas/exportar.csv`, `/cultivos/cultivos.csv`, `/cultivos/anotaciones.csv`, `/rendimiento/rendimiento.csv`, `/inventario/insumos.csv`, `/inventario/movimientos.csv` | Exportaciones CSV (`text/csv; charset=utf-8`, adjunto). |

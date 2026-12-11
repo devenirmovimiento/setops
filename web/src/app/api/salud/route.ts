@@ -1,6 +1,10 @@
 // Comprobación de salud para Docker (HEALTHCHECK) y monitores: 200 si la base de datos
 // responde y tiene todas las migraciones aplicadas; 503 si no. No pregunta a las
 // estaciones: una caja apagada no hace que la web esté enferma.
+//
+// Es pública (la usan el HEALTHCHECK y el actualizador, que solo leen `ok` y `version`): sin
+// una sesión de verdad (con `SETOPS_CLAVE` y su cookie) no lleva el texto de ningún error,
+// que puede traer rutas del servidor; solo `ok: false`. Con sesión, `copia.error` y `error`.
 
 import { estadoCopias } from "@/lib/copias-programadas";
 import { db } from "@/lib/db";
@@ -8,10 +12,22 @@ import { MIGRACIONES } from "@/lib/db/migraciones";
 import { liderActual } from "@/lib/lider";
 import { VERSION_WEB } from "@/lib/novedades";
 import { RECURSO_RECOLECTOR, recolector } from "@/lib/recolector";
+import { claveConfigurada } from "@/lib/sesion";
+import { haySesion } from "@/lib/sesion-servidor";
 
 export const dynamic = "force-dynamic";
 
-export function GET() {
+/** Si la petición trae una sesión válida (sin `SETOPS_CLAVE` no la hay: la ruta es pública). */
+async function conSesion(): Promise<boolean> {
+  try {
+    return claveConfigurada() !== null && (await haySesion());
+  } catch {
+    return false;
+  }
+}
+
+export async function GET() {
+  const detalle = await conSesion();
   try {
     const conexion = db();
     const aplicadas = (conexion.prepare("SELECT COUNT(*) AS n FROM migraciones").get() as { n: number }).n;
@@ -39,13 +55,13 @@ export function GET() {
             : lider?.instancia === recolector().instancia
               ? "activo"
               : "en espera",
-        copia: { configuradas: copias.configuradas, ultima: copias.ultima, ok: copias.ok, error: copias.error },
+        copia: { configuradas: copias.configuradas, ultima: copias.ultima, ok: copias.ok, ...(detalle ? { error: copias.error } : {}) },
       },
       { status: ok ? 200 : 503, headers: { "Cache-Control": "no-store" } },
     );
   } catch (e) {
     return Response.json(
-      { ok: false, version: VERSION_WEB, error: (e as Error).message },
+      { ok: false, version: VERSION_WEB, ...(detalle ? { error: (e as Error).message } : {}) },
       { status: 503, headers: { "Cache-Control": "no-store" } },
     );
   }

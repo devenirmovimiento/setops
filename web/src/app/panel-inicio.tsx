@@ -5,17 +5,18 @@
 import type { ReactNode } from "react";
 import Link from "@/app/componentes/enlace";
 import { alertasPendientes } from "@/lib/alertas";
+import { estadoCopias } from "@/lib/copias-programadas";
 import { loUltimo, LO_ULTIMO_LIMITE } from "@/lib/lo-ultimo-visto";
 import { fueraDeServicio, type Consignas, type EstadoEstacion } from "@/lib/api-estacion/tipos";
 import { modoDemo, rutaInicio } from "@/lib/demo";
-import { cultivosEnCurso, diasTranscurridos, type CultivoConTotales } from "@/lib/cultivos";
+import { ahoraSegundos, cultivosEnCurso, diasTranscurridos, type CultivoConTotales } from "@/lib/cultivos";
 import { contextoDe, ordenarSalidas } from "@/lib/explicacion";
 import { listarEstaciones } from "@/lib/estaciones";
 import type { Magnitud } from "@/lib/portada";
 import { progresoFase, proximosPasos, resumenPanel } from "@/lib/panel-cultivos";
 import { datosPrimerosPasos, mostrarPrimerosPasos, primerosPasos, primerosPasosDescartados } from "@/lib/primeros-pasos";
 import { listarProgramaciones } from "@/lib/programaciones";
-import { colaQueToca, finDeFase, loProximo, sinAlertasActivas, type ElementoProximo, type ElementoQueToca } from "@/lib/que-toca";
+import { colaQueToca, elementosCopias, finDeFase, loProximo, sinAlertasActivas, type ElementoProximo, type ElementoQueToca } from "@/lib/que-toca";
 import { lineaDeTiempo, recetaPorNombre } from "@/lib/recetas";
 import { recolector } from "@/lib/recolector";
 import {
@@ -461,6 +462,7 @@ function etiquetaDe(e: ElementoQueToca): string {
   if (e.tipo === "tarea") return e.vencida ? "Tarea vencida" : "Tarea de hoy";
   if (e.tipo === "mantenimiento") return "Mantenimiento";
   if (e.tipo === "pausa" || e.tipo === "fuera_de_servicio") return "Estado";
+  if (e.tipo === "copia") return e.gravedad === "grave" ? "Grave" : "Aviso";
   return e.gravedad === "grave" ? "Grave" : e.tipo === "aviso" ? "Aviso" : "Alerta";
 }
 
@@ -584,6 +586,8 @@ export async function PanelInicio({
     ),
     tareas: tareasQueTocan(ahora_s, zona),
     inicioHoy_s: hoy,
+    // Las copias de seguridad, sin caja: no cuentan en el estado de ninguna.
+    sistema: elementosCopias(estadoCopias(), ahoraSegundos()),
   });
   const tareas = resumenTareas(ahora_s, zona);
   // Cuántas cosas de cada caja hay en la cola (sin tareas): la tesela solo dice cuántas.
@@ -866,8 +870,8 @@ export async function PanelInicio({
               acciones={<Link href="/tareas">{tareas.pendientes > 0 ? textoResumenTareas(tareas) : "Tareas"}</Link>}
               ayuda={
                 <Ayuda>
-                  Las tareas vencidas y las de hoy junto con lo que pasa ahora en las cajas, lo más urgente arriba. Cada alerta sale
-                  una vez, aquí. Las tareas se hacen o se pasan a mañana desde aquí mismo.
+                  Las tareas vencidas y las de hoy junto con lo que pasa ahora en las cajas y en las copias de seguridad, lo más
+                  urgente arriba. Cada alerta sale una vez, aquí. Las tareas se hacen o se pasan a mañana desde aquí mismo.
                 </Ayuda>
               }
             >

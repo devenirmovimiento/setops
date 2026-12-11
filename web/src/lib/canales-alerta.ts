@@ -1,6 +1,7 @@
 // Canales por los que salen las alertas (src/lib/alertas.ts), el informe semanal
 // (src/lib/informes.ts), el resumen diario de tareas (src/lib/resumen-tareas.ts) y los avisos
-// de las reglas de la persona (src/lib/reglas.ts). Todos son opcionales y están apagados si
+// de las reglas de la persona (src/lib/reglas.ts) y los de las copias de seguridad programadas
+// (src/lib/copias-programadas.ts). Todos son opcionales y están apagados si
 // falta su variable:
 //   SETOPS_NTFY_URL                               POST de texto a un tema de ntfy
 //   SETOPS_WEBHOOK_URL                            POST JSON genérico
@@ -10,7 +11,7 @@
 
 import { modoDemo } from "./demo";
 
-export type TipoNotificacion = "activada" | "recordatorio" | "resuelta" | "prueba" | "informe" | "tareas" | "regla";
+export type TipoNotificacion = "activada" | "recordatorio" | "resuelta" | "prueba" | "informe" | "tareas" | "regla" | "copia";
 
 export interface Notificacion {
   tipo: TipoNotificacion;
@@ -19,7 +20,7 @@ export interface Notificacion {
   mensaje: string;
   /** Hora del aviso, ISO 8601. */
   ts: string;
-  /** `null` en la notificación de prueba, en el informe semanal, en el resumen de tareas y en las reglas. */
+  /** `null` en la notificación de prueba, en el informe semanal, en el resumen de tareas, en las reglas y en las copias. */
   alerta: {
     id: number;
     regla: string;
@@ -36,6 +37,11 @@ export interface Notificacion {
   tareas?: { dia: string; vencidas: number; hoy: number; ruta: string };
   /** Solo en `tipo: "regla"`: la regla que se ha disparado y la ruta de su página en la web. */
   regla?: { id: number; nombre: string; ruta: string };
+  /**
+   * Solo en `tipo: "copia"`: `fallida` (el primer fallo de una racha, con su motivo) o
+   * `recuperada` (la primera copia buena después, con su archivo), y la ruta de /sistema.
+   */
+  copia?: { estado: "fallida" | "recuperada"; error: string | null; archivo: string | null; ruta: string };
 }
 
 export interface ContextoEnvio {
@@ -119,6 +125,7 @@ function etiquetaNtfy(n: Notificacion): string {
   if (n.tipo === "informe") return "bar_chart";
   if (n.tipo === "tareas") return "clipboard";
   if (n.tipo === "regla") return "bell";
+  if (n.tipo === "copia") return n.copia?.estado === "recuperada" ? "white_check_mark" : "floppy_disk";
   return n.gravedad === "grave" ? "rotating_light" : "warning";
 }
 
@@ -128,7 +135,7 @@ export function canalNtfy(url: URL): Canal {
   return {
     nombre: "ntfy",
     async enviar(n, contexto) {
-      const alarma = n.tipo === "activada" || n.tipo === "recordatorio";
+      const alarma = n.tipo === "activada" || n.tipo === "recordatorio" || n.tipo === "copia";
       await publicar(
         direccion,
         {
