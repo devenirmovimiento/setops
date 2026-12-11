@@ -1252,7 +1252,8 @@ a día, y lleva lo demás —más complejidad o más profundidad— a sus subsec
   (`/cultivos/<id>?panel=anotar`, desde cualquiera de sus subsecciones, la estación, el QR
   y, sin JavaScript o con «Más campos», el «Anotar» en un toque del panel de inicio) y la configuración del explorador de gráficas
   (`/graficas?panel=configurar`) y el alta de una receta (`/recetas?panel=nueva-receta`,
-  botón «Nueva receta» de su cabecera y «Crear una receta» del estado vacío).
+  botón «Nueva receta» de su cabecera y «Crear una receta» del estado vacío) y su importación
+  desde un archivo (`/recetas?panel=importar-receta`, «Importar una receta» de la cabecera).
 
 | Sección | Primera subsección (día a día) | Las siguientes |
 |---|---|---|
@@ -2814,7 +2815,8 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   (`recetasPorEspecie` y `especieDeReceta`, en `src/lib/especies.ts`: el mismo criterio con
   el que el asistente de alta recomienda recetas). Cada receta lleva «Empezar un cultivo»
   (el asistente, `/cultivos/nuevo?especie=…&receta=…`) y «Crear una receta a partir de esta»
-  (la duplica como propia). Se pintan abiertas, por ser lo del día a día, las especies con
+  (la duplica como propia) y «Descargar», y la cabecera, «Importar una receta» (más abajo,
+  «Exportar e importar»). Se pintan abiertas, por ser lo del día a día, las especies con
   recetas propias y la de la receta que se edita o previsualiza; un enlace a una especie o a
   una receta de dentro la abre (`AbrirPlegada`). Las propias con perfiles propios van al
   final, en «Recetas sin especie» (`#propias`), y la explicación de cómo funciona una receta
@@ -2836,6 +2838,22 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   nombre de la receta y una línea de tiempo en texto («Incubación, día 6 de 14.
   Siguiente: Fructificación, el…»), y propone la fecha de la siguiente fase en el
   formulario de programar.
+  **Exportar e importar** (`src/lib/recetas-archivo.ts`): «Descargar» de cada receta,
+  predefinida o propia, es `GET /recetas/<id>/receta.json` con el id con guion
+  (`/recetas/propia-3/receta.json`, `/recetas/predefinida-girgola/receta.json`), con sesión como
+  los CSV y como adjunto `setops-receta-<nombre>.json`. Lleva `formato: "setops-receta"`,
+  `version: 1`, nombre, descripción, `especie` (informativa: al importar sale de los perfiles),
+  las fases con sus tareas, su perfil y el nombre de este (`perfil_nombre`), las transiciones y el
+  consumo habitual de insumos por nombre y unidad (`insumos`), no por id. «Importar una receta»
+  (panel derecho, `?panel=importar-receta`; acción `importar`, con sesión y rechazada en la demo)
+  sube ese archivo: más de 64 KB, un JSON roto, otro formato u otra versión dan un error y no se
+  guarda nada; después se copian solo los campos conocidos, con su tipo, y la receta pasa por
+  `guardarReceta` (`validarReceta` y `validarTransiciones`), como una escrita a mano. Se guarda
+  siempre como propia, y si el nombre está cogido (también el de una predefinida), con
+  `nombreDeCopia`. Los perfiles predefinidos van por id; los propios, por nombre (sin distinguir
+  mayúsculas): si aquí no hay uno que se llame igual, no se importa y se dice cuál falta. Los
+  insumos se enlazan por nombre y unidad con los del inventario en uso; los que no están quedan
+  sin enlazar y el mensaje los nombra.
   **Ramas, bucles y condiciones de paso** (`src/lib/recetas.ts` y `src/lib/transiciones.ts`,
   tabla `receta_transiciones`, migración 31): una receta es un grafo; sus fases son los
   nodos y sus transiciones dicen cómo se sale de cada una: **por días** (al cumplir los de
@@ -4143,6 +4161,7 @@ vuelve a crear; las demás estaciones no se tocan. Mejor usarla con una base apa
 | `src/lib/equipo.ts` | El equipo de las cajas en el inventario (migración 40): lo que monta cada estación (`equipo_montado`), sus filas de categoría `equipo` y su «en uso» |
 | `src/lib/vistas.ts`, `src/lib/vistas-claves.ts`, `src/lib/vistas-estado.ts`, `src/lib/vista-activa.ts`, `src/app/acciones-vistas.ts`, `src/app/vistas/usar/`, `src/app/sistema/vistas/`, `src/app/componentes/controles-vista.tsx`, `src/app/componentes/selector-vista.tsx` | Vistas (migración 41): las vistas y lo que oculta cada una, sus claves por patrón de página, la vista de la petición, sus acciones, el cambio de vista por GET, «Gestionar vistas», las casillas de «Editar vista» y el desplegable de la barra |
 | `src/lib/exportar-inventario.ts`, `src/app/inventario/insumos.csv/`, `src/app/inventario/movimientos.csv/` | Exportación del inventario a CSV |
+| `src/lib/recetas-archivo.ts`, `src/app/recetas/[id]/receta.json/`, `src/app/recetas/importar-receta.tsx` | Exportar una receta como archivo JSON e importarla (validada y como propia) |
 | `src/lib/copia.ts`, `src/app/api/copia/` | `GET /api/copia`: copia de seguridad de la base de datos |
 | `src/lib/copias-programadas.ts` | Copias automáticas diarias con rotación (`SETOPS_COPIAS_DIR`) |
 | `src/lib/eventos.ts` | Registro de eventos de cada estación: anotarlos y listarlos por páginas, con orden y filtro |

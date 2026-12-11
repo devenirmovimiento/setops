@@ -39,6 +39,8 @@ import { SeccionPlegable } from "../componentes/seccion-plegable";
 import { VistaPreviaReceta } from "../componentes/vista-previa-receta";
 import { borrar, duplicar, type ValoresReceta } from "./acciones";
 import { FichaEspecie } from "./ficha-especie";
+import { ImportarReceta } from "./importar-receta";
+import { TAMANO_MAXIMO_ARCHIVO_RECETA, nombreArchivoReceta, rutaDescargaReceta } from "@/lib/recetas-archivo";
 import { AyudaTermino } from "@/app/componentes/ayuda-termino";
 import { Seccion, EstadoVacio } from "@/app/componentes/compartidos";
 import { cargarVista } from "@/lib/vista-activa";
@@ -183,6 +185,8 @@ type Parametros = Record<string, string | string[] | undefined>;
 
 /** El panel derecho con el alta de una receta (`/recetas?panel=nueva-receta`). */
 const PANEL_NUEVA_RECETA = "nueva-receta";
+/** El panel derecho con la importación de una receta desde un archivo (`/recetas?panel=importar-receta`). */
+const PANEL_IMPORTAR = "importar-receta";
 
 /** «Empezar un cultivo» con esta receta: el asistente de alta, con la especie y la receta ya puestas. */
 function enlaceEmpezar(receta: Receta, especie: Especie | null): string {
@@ -240,6 +244,7 @@ export default async function Recetas({ searchParams }: { searchParams?: Promise
   };
   const ruta = "/recetas";
   const conAlta = panelPedido(parametros) === PANEL_NUEVA_RECETA;
+  const conImportar = panelPedido(parametros) === PANEL_IMPORTAR;
   // La receta que se edita o se previsualiza: su especie se pinta abierta.
   const pedida = (r: Receta) => r.id === previaPedida || (editar !== null && r.id === `propia:${editar}`);
 
@@ -283,6 +288,17 @@ export default async function Recetas({ searchParams }: { searchParams?: Promise
             Empezar un cultivo
           </BotonEnlace>
           <Duplicar receta={r} texto="Crear una receta a partir de esta" />
+          <BotonEnlace
+            nativo
+            href={rutaDescargaReceta(r.id)}
+            download={nombreArchivoReceta(r.nombre)}
+            variante="secundario"
+            tamano="pequeno"
+            data-descargar-receta={r.id}
+            aria-label={`Descargar la receta «${r.nombre}» como archivo`}
+          >
+            Descargar
+          </BotonEnlace>
           {id !== null ? (
             <BotonConfirmar
               accion={borrar}
@@ -302,9 +318,14 @@ export default async function Recetas({ searchParams }: { searchParams?: Promise
         titulo={TITULO_CULTIVOS}
         junto={<AyudaTermino clave="receta" />}
         acciones={
-          <EnlacePanel ruta={ruta} parametros={parametros} panel={PANEL_NUEVA_RECETA} variante="primario">
-            Nueva receta
-          </EnlacePanel>
+          <span className="botones-panel">
+            <EnlacePanel ruta={ruta} parametros={parametros} panel={PANEL_IMPORTAR}>
+              Importar una receta
+            </EnlacePanel>
+            <EnlacePanel ruta={ruta} parametros={parametros} panel={PANEL_NUEVA_RECETA} variante="primario">
+              Nueva receta
+            </EnlacePanel>
+          </span>
         }
         pestanas={SUBSECCIONES_CULTIVOS}
         actual="recetas"
@@ -418,6 +439,17 @@ export default async function Recetas({ searchParams }: { searchParams?: Promise
               />
             </Plegable>
           </div>
+        </PanelDerecho>
+      ) : null}
+      {conImportar ? (
+        <PanelDerecho
+          id={PANEL_IMPORTAR}
+          titulo="Importar una receta"
+          subtitulo="Desde el archivo que da «Descargar»"
+          ruta={ruta}
+          parametros={parametros}
+        >
+          <ImportarReceta maximoBytes={TAMANO_MAXIMO_ARCHIVO_RECETA} />
         </PanelDerecho>
       ) : null}
     </>

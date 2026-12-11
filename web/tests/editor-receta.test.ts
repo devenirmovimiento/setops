@@ -289,6 +289,8 @@ describe("página /recetas", () => {
     expect(oleadas).toContain('data-flujo="predefinida:girgola-oleadas"');
     expect(oleadas).toContain('data-vueltas="si"');
     expect(oleadas).toContain("Crear una receta a partir de esta");
+    // «Descargar», un enlace normal al archivo JSON de la receta (src/lib/recetas-archivo.ts).
+    expect(oleadas).toMatch(/<a href="\/recetas\/predefinida-girgola-oleadas\/receta.json"[^>]*download="setops-receta-girgola-por-oleadas.json"/);
     expect(oleadas).toContain('href="/cultivos/nuevo?especie=G%C3%ADrgola&amp;receta=predefinida%3Agirgola-oleadas"');
     // Las lineales, sin dibujo (su lista se lee bien).
     expect(tarjeta(html, "Gírgola")).not.toContain("data-flujo=");
@@ -330,7 +332,8 @@ describe("página /recetas", () => {
     const cerrada = await pintar();
     expect(cerrada).not.toMatch(/<aside[^>]*data-panel=/);
     expect(cerrada).not.toContain('id="nueva"');
-    const boton = /<div[^>]*data-cabecera-acciones="true"><a([^>]*)>Nueva receta<\/a>/.exec(cerrada)?.[1] ?? "";
+    const acciones = /<div[^>]*data-cabecera-acciones="true">[\s\S]*?<\/div>/.exec(cerrada)?.[0] ?? "";
+    const boton = /<a([^>]*)>Nueva receta<\/a>/.exec(acciones)?.[1] ?? "";
     expect(boton).toContain('href="/recetas?panel=nueva-receta"');
     expect(boton).toContain('data-abre-panel="nueva-receta"');
     expect(cerrada).toMatch(/<a[^>]*href="\/recetas\?panel=nueva-receta"[^>]*>Crear una receta<\/a>/);
@@ -339,6 +342,11 @@ describe("página /recetas", () => {
     const html = await pintar({ panel: "nueva-receta" });
     expect(html).toMatch(/<aside[^>]*data-panel="nueva-receta"/);
     expect(html).toContain('<h2 id="panel-derecho-titulo">Nueva receta</h2>');
+    // «Importar una receta», al lado: otro panel derecho con el formulario del archivo.
+    expect(acciones).toMatch(/<a[^>]*data-abre-panel="importar-receta" href="\/recetas\?panel=importar-receta">Importar una receta<\/a>/);
+    const importar = await pintar({ panel: "importar-receta" });
+    expect(importar).toMatch(/<aside[^>]*data-panel="importar-receta"/);
+    expect(importar).toMatch(/<input id="importar-receta-archivo" type="file" accept=".json,application\/json" required="" name="archivo"\/>/);
     const nueva = /<aside[^>]*data-panel=[\s\S]*?<\/aside>/.exec(html)?.[0] ?? "";
     expect(nueva).toContain("data-editor-sin-js");
     expect(nueva).toContain("Crearla con el formulario (sin arrastrar)");

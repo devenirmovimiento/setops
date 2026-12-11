@@ -653,6 +653,7 @@ en `esquema.svg`, la redirección a `/entrar`), salvo `GET /api/salud`, libre. D
 | `GET /api/buscar?q=…` | Búsqueda de la paleta (Ctrl+K), en JSON. |
 | `GET /api/eventos` | Flujo SSE (`text/event-stream`) de la actualización en vivo: `event: hola`, un `data:` por cambio y `event: latido`. `429` con demasiadas pestañas. |
 | `GET /estaciones/<id>/exportar.csv`, `/graficas/exportar.csv`, `/cultivos/cultivos.csv`, `/cultivos/anotaciones.csv`, `/rendimiento/rendimiento.csv`, `/inventario/insumos.csv`, `/inventario/movimientos.csv` | Exportaciones CSV (`text/csv; charset=utf-8`, adjunto). |
+| `GET /recetas/<id>/receta.json` | Una receta como archivo JSON para importarla en otra web (`application/json`, adjunto); el id con guion: `propia-3`, `predefinida-girgola`. `404` si no existe. |
 | `GET /cultivos/fotos/<id>` | Una foto del diario (JPEG, PNG o WebP). `?tam=miniatura` (360 px) o `?tam=media` (960 px), en ese tamaño, generado en el servidor; `?miniatura=1` es lo mismo que `?tam=miniatura`. |
 | `GET /placas/<id>/esquema.svg` | Esquema de conexión en SVG (`?descargar=1`, como adjunto). |
 
