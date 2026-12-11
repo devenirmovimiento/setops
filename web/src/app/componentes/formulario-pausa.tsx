@@ -1,6 +1,5 @@
 "use client";
 
-import { useActionState } from "react";
 import { MINUTOS_DE_PAUSA } from "@/lib/api-estacion/pausa";
 import type { Pausa } from "@/lib/api-estacion/tipos";
 import { pausarCaja, type EstadoAccionPausa } from "../estaciones/[id]/acciones";
@@ -8,16 +7,17 @@ import { duracion } from "@/lib/duracion";
 import { MensajeResultado } from "./compartidos";
 import { Boton } from "./boton";
 import { Aviso } from "./aviso";
+import { useAccionFormulario } from "./usar-accion-formulario";
 
 /**
  * Botones de la pausa de mantenimiento (`POST` y `DELETE /api/pausa`): 10, 20 o 30
  * minutos y «Reanudar». `pausa` es la del último estado leído de la estación.
  */
 export function FormularioPausa({ estacionId, pausa }: { estacionId: number; pausa: Pausa }) {
-  const [resultado, accion, enviando] = useActionState<EstadoAccionPausa | null, FormData>(pausarCaja, null);
+  const [resultado, accion, enviando] = useAccionFormulario<EstadoAccionPausa>(pausarCaja);
 
   return (
-    <form action={accion} className="formulario-pausa pila" data-pausa={pausa.activa ? "activa" : "no"}>
+    <form {...accion} className="formulario-pausa pila" data-pausa={pausa.activa ? "activa" : "no"}>
       <input type="hidden" name="estacion_id" value={estacionId} />
       {pausa.activa ? (
         <Aviso tono="aviso" como="p" className="nota-pausa">

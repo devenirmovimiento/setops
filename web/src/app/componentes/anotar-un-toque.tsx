@@ -10,7 +10,7 @@
 //
 // Sin JavaScript es el enlace de antes: el formulario entero en el panel derecho del cultivo.
 
-import { useActionState, useState, type MouseEvent } from "react";
+import { useState, type MouseEvent } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { anotacionUnToque } from "@/lib/anotar-un-toque";
 import { enlaceAnotar } from "@/lib/secciones-cultivo";
@@ -20,6 +20,7 @@ import { Campo } from "./campo";
 import { CampoFotos } from "./campo-fotos";
 import { MensajeResultado } from "./compartidos";
 import Link from "./enlace";
+import { useAccionFormulario } from "./usar-accion-formulario";
 import { useModal } from "./usar-modal";
 
 interface Cultivo {
@@ -104,7 +105,7 @@ function DialogoUnToque({
   const ref = useModal();
   // Mientras el navegador reduce la foto no se puede enviar (campo-fotos.tsx).
   const [reduciendo, setReduciendo] = useState(false);
-  const [estado, enviar, enviando] = useActionState<EstadoCultivo | null, FormData>(async (previo, datos) => {
+  const [estado, enviar, enviando] = useAccionFormulario<EstadoCultivo>(async (previo, datos) => {
     const fotos = datos.getAll("fotos").filter((v) => typeof v !== "string" && v.size > 0).length;
     const anotacion = anotacionUnToque({ peso: String(datos.get("peso_g") ?? ""), texto: String(datos.get("texto") ?? ""), fotos });
     if (!anotacion.ok) return { ok: false, mensaje: anotacion.mensaje, marca: Date.now() };
@@ -113,7 +114,7 @@ function DialogoUnToque({
     const resultado = await anotarEnDiario(previo, datos);
     if (resultado.ok) alAnotar(resultado);
     return resultado;
-  }, null);
+  });
   const idTitulo = `titulo-anotar-${cultivo.id}`;
 
   return (
@@ -131,7 +132,7 @@ function DialogoUnToque({
         if (e.target === e.currentTarget) alCerrar();
       }}
     >
-      <form action={enviar} className="dialogo-cuerpo">
+      <form {...enviar} className="dialogo-cuerpo">
         <h2 id={idTitulo}>Anotar en {cultivo.nombre}</h2>
         <input type="hidden" name="cultivo" value={cultivo.id} />
         <CampoFotos alOcupado={setReduciendo} camara opcional />

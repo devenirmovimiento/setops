@@ -3,17 +3,17 @@
 // Formularios de la trazabilidad: la dirección de los QR (/sistema#etiquetas) y el botón que
 // crea las tareas de revisar los hermanos de un cultivo contaminado.
 
-import { useActionState } from "react";
 import { guardarDireccionEtiquetas, revisarHermanos, type EstadoEtiquetas } from "../acciones-etiquetas";
 import { MensajeResultado } from "./compartidos";
 import { Boton } from "./boton";
 import { Campo } from "./campo";
+import { useAccionFormulario } from "./usar-accion-formulario";
 
 /** Dirección base de los QR: vacía, la de la página desde la que se imprime. */
 export function FormularioDireccionQr({ guardada, actual }: { guardada: string | null; actual: string | null }) {
-  const [resultado, accion, enviando] = useActionState<EstadoEtiquetas | null, FormData>(guardarDireccionEtiquetas, null);
+  const [resultado, accion, enviando] = useAccionFormulario<EstadoEtiquetas>(guardarDireccionEtiquetas);
   return (
-    <form action={accion} className="formulario-mantenimiento" data-formulario-direccion-qr>
+    <form {...accion} className="formulario-mantenimiento" data-formulario-direccion-qr>
       <Campo
         etiqueta="Dirección de la web en los QR"
         ayuda={
@@ -48,9 +48,9 @@ export function FormularioDireccionQr({ guardada, actual }: { guardada: string |
 
 /** Crea la tarea «Revisar si hay contaminación» a los hermanos en curso que aún no la tienen. */
 export function BotonRevisarHermanos({ cultivoId, pendientes }: { cultivoId: number; pendientes: number }) {
-  const [resultado, accion, enviando] = useActionState<EstadoEtiquetas | null, FormData>(revisarHermanos, null);
+  const [resultado, accion, enviando] = useAccionFormulario<EstadoEtiquetas>(revisarHermanos);
   return (
-    <form action={accion} className="formulario-cultivo pila hueco-4" data-revisar-hermanos>
+    <form {...accion} className="formulario-cultivo pila hueco-4" data-revisar-hermanos>
       <input type="hidden" name="cultivo" value={cultivoId} />
       <div className="fila">
         <Boton type="submit" variante="secundario" tamano="pequeno" disabled={enviando || pendientes === 0}>

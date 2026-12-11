@@ -5,7 +5,7 @@
 // confirmación clara («Anotado en Bloque A») con «Deshacer» cuando existe. Llaman a las
 // acciones de servidor de siempre; no hay ninguna propia.
 
-import { useActionState, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   COOKIE_RAPIDO,
   codificarUltimos,
@@ -23,6 +23,7 @@ import { AyudaTermino } from "./ayuda-termino";
 import { Boton } from "@/app/componentes/boton";
 import { Campo } from "@/app/componentes/campo";
 import { Tarjeta } from "./tarjeta";
+import { useAccionFormulario } from "./usar-accion-formulario";
 
 const UN_ANO_S = 365 * 24 * 3600;
 
@@ -79,13 +80,13 @@ export function AnotarRapido({
   cultivo: { id: number; nombre: string };
   ultimaOleada: number | null;
 }) {
-  const [estado, enviar, enviando] = useActionState<EstadoCultivo | null, FormData>(anotarEnDiario, null);
+  const [estado, enviar, enviando] = useAccionFormulario<EstadoCultivo>(anotarEnDiario);
   const [reduciendo, setReduciendo] = useState(false);
   const hecho = estado?.ok ? mensajeHecho(accion, cultivo.nombre, estado.mensaje) : null;
   const idHecho = estado?.ok ? estado.id : undefined;
   return (
     <>
-      <form action={enviar} className="formulario-rapido" data-accion-rapida={accion}>
+      <form {...enviar} className="formulario-rapido" data-accion-rapida={accion}>
         <input type="hidden" name="cultivo" value={cultivo.id} />
         {accion === "anotar" ? (
           <>
@@ -107,8 +108,8 @@ export function AnotarRapido({
         ) : accion === "foto" ? (
           <>
             <input type="hidden" name="tipo" value="nota" />
-            {/* key: tras guardar, el campo vuelve vacío (y su estado con él). */}
-            <CampoFotos key={estado?.marca ?? 0} alOcupado={setReduciendo} camara />
+            {/* key: tras guardar, el campo vuelve vacío (y su estado con él); con un error se queda. */}
+            <CampoFotos key={estado?.ok ? estado.marca : 0} alOcupado={setReduciendo} camara />
             {/* Una anotación lleva siempre texto: «Foto» si no se dice nada más. */}
             <Campo etiqueta="Comentario">
               <input
@@ -244,12 +245,12 @@ export function MantenimientoRapido({
   /** El depósito primero (si la caja lo tiene apuntado) y después los otros mantenimientos rápidos. */
   tipos: { tipo: string; texto: string }[];
 }) {
-  const [estado, enviar, enviando] = useActionState<EstadoAccionMantenimiento | null, FormData>(marcarMantenimiento, null);
+  const [estado, enviar, enviando] = useAccionFormulario<EstadoAccionMantenimiento>(marcarMantenimiento);
   // El depósito, si está, es el botón grande; los demás, debajo.
   const principal = tipos[0]?.tipo === "deposito" ? tipos[0] : null;
   const otros = principal ? tipos.slice(1) : tipos;
   return (
-    <form action={enviar} className="formulario-rapido" data-accion-rapida="deposito">
+    <form {...enviar} className="formulario-rapido" data-accion-rapida="deposito">
       <input type="hidden" name="estacion_id" value={estacion.id} />
       {principal ? (
         <Boton type="submit" name="tipo" value={principal.tipo} className="boton-enviar-rapido" disabled={enviando}>

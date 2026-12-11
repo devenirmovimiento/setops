@@ -3,7 +3,7 @@
 // el alta con receta no habla con ella.
 
 import { DatabaseSync } from "node:sqlite";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { buscarCultivo, cerrarCultivo, crearCultivo, listarCultivos } from "@/lib/cultivos";
 import { abrirBaseDeDatos } from "@/lib/db";
 import { MIGRACIONES, aplicarMigraciones } from "@/lib/db/migraciones";
@@ -25,6 +25,29 @@ import {
   validarReceta,
 } from "@/lib/recetas";
 
+// Para la acción «Duplicar» (src/app/recetas/acciones.ts): la base compartida es la de la
+// prueba, las cookies van a un mapa y `redirect` lanza el destino.
+const compartida = vi.hoisted(() => ({ db: null as import("node:sqlite").DatabaseSync | null, cookies: new Map<string, string>() }));
+vi.mock("@/lib/db", async (original) => ({
+  ...(await original<typeof import("@/lib/db")>()),
+  db: () => compartida.db!,
+}));
+vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
+vi.mock("next/navigation", async (original) => ({
+  ...(await original<typeof import("next/navigation")>()),
+  redirect: (destino: string) => {
+    throw new Error(`REDIRIGE ${destino}`);
+  },
+}));
+vi.mock("next/headers", () => ({
+  cookies: async () => ({
+    get: (k: string) => (compartida.cookies.has(k) ? { value: compartida.cookies.get(k)! } : undefined),
+    set: (k: string, v: string) => void compartida.cookies.set(k, v),
+    delete: (k: string) => void compartida.cookies.delete(k),
+  }),
+  headers: async () => new Headers(),
+}));
+
 const ZONA = "Europe/Madrid";
 /** Segundos Unix de una fecha y hora UTC. */
 const utc = (anio: number, mes: number, dia: number, hora = 0, minuto = 0) =>
@@ -40,6 +63,8 @@ let estacionId: number;
 
 beforeEach(() => {
   db = abrirBaseDeDatos(":memory:");
+  compartida.db = db;
+  compartida.cookies.clear();
   const r = db
     .prepare("INSERT INTO estaciones (mac, nombre, direccion, origen) VALUES ('AA:BB:CC:DD:EE:01', 'caja1', '127.0.0.1:9', 'manual')")
     .run();
@@ -160,6 +185,32 @@ describe("recetas propias", () => {
     expect(() => guardarReceta(mala, null, db)).toThrow(RecetaInvalida);
     expect(listarRecetasPropias(db)).toHaveLength(1);
     expect(() => guardarReceta(dosFases(), 999, db)).toThrow(/ya no existe/);
+  });
+});
+
+describe("la acción «Duplicar» (src/app/recetas/acciones.ts)", () => {
+  const datos = (receta: string) => {
+    const d = new FormData();
+    d.set("receta", receta);
+    return d;
+  };
+  const aviso = async () => {
+    const { leerAviso, COOKIE_AVISO } = await import("@/lib/aviso-temporal");
+    return leerAviso(compartida.cookies.get(COOKIE_AVISO));
+  };
+
+  it("una receta que ya no existe no se duplica: vuelve a las propias con un aviso de error", async () => {
+    const { duplicar } = await import("@/app/recetas/acciones");
+    await expect(duplicar(datos("propia:999"))).rejects.toThrow("REDIRIGE /recetas#propias");
+    expect(await aviso()).toMatchObject({ texto: "No se ha duplicado la receta: Esa receta ya no existe.", error: true });
+    expect(listarRecetasPropias(db)).toHaveLength(0);
+  });
+
+  it("una que existe se duplica y lleva a la copia con su editor, sin aviso", async () => {
+    const { duplicar } = await import("@/app/recetas/acciones");
+    await expect(duplicar(datos("predefinida:girgola"))).rejects.toThrow(/^REDIRIGE \/recetas\?editar=\d+#/);
+    expect(await aviso()).toBeNull();
+    expect(listarRecetasPropias(db)).toHaveLength(1);
   });
 });
 

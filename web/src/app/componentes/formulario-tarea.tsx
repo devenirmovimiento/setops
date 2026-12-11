@@ -6,7 +6,7 @@
 // (en el panel derecho, `PanelEditarTarea` de tareas.tsx): sale rellena y, si nació de una
 // receta, de un mantenimiento o de un insumo, solo deja cambiar título, detalle y fecha.
 
-import { useActionState, useState } from "react";
+import { useState } from "react";
 import { useFormStatus } from "react-dom";
 import { EJEMPLOS_TAREA, LONGITUD_TAREA, TIPOS_TAREA, type TipoTarea } from "@/lib/tareas-formato";
 import { crear, editar, type EstadoTarea } from "../tareas/acciones";
@@ -15,6 +15,7 @@ import { Boton } from "@/app/componentes/boton";
 import { Campo, CampoCasilla } from "@/app/componentes/campo";
 import { Plegable } from "./plegable";
 import { prepararPlegado } from "./transicion-tarea";
+import { useAccionFormulario } from "./usar-accion-formulario";
 
 /** La tarea que se edita, tal y como sale en el formulario. */
 export interface TareaEnFormulario {
@@ -60,7 +61,7 @@ export function FormularioTarea({
 }) {
   const editando = tarea !== undefined;
   const vinculada = tarea?.origen !== undefined;
-  const [estado, accion, enviando] = useActionState<EstadoTarea | null, FormData>(editando ? editar : crear, null);
+  const [estado, accion, enviando] = useAccionFormulario<EstadoTarea>(editando ? editar : crear);
   const [tipo, setTipo] = useState<TipoTarea>(tarea?.tipo ?? tipoInicial);
   const [repite, setRepite] = useState(tarea ? tarea.repetir_dias !== null : false);
   // Tras apuntarla, el formulario se vacía: el tipo y «se repite» vuelven también al principio.
@@ -78,7 +79,7 @@ export function FormularioTarea({
   const eligeEstacion = !vinculada && (editando || (cultivoId === undefined && estacionId === undefined)) && estaciones.length > 0;
   return (
     <form
-      action={accion}
+      {...accion}
       className="formulario-cultivo pila hueco-4 formulario-tarea"
       data-formulario={editando ? "editar-tarea" : "tarea"}
       data-editar-tarea={tarea?.id}

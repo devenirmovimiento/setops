@@ -27,7 +27,7 @@ import {
 } from "@/lib/tareas";
 import { zonaHoraria } from "@/lib/zona-horaria";
 
-const compartida = vi.hoisted(() => ({ db: null as DatabaseSync | null }));
+const compartida = vi.hoisted(() => ({ db: null as DatabaseSync | null, cookies: new Map<string, string>() }));
 vi.mock("@/lib/db", async (original) => ({
   ...(await original<typeof import("@/lib/db")>()),
   db: () => compartida.db!,
@@ -38,6 +38,14 @@ vi.mock("next/navigation", async (original) => ({
   useRouter: () => ({ refresh: () => {}, push: () => {}, replace: () => {} }),
 }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
+vi.mock("next/headers", () => ({
+  cookies: async () => ({
+    get: (k: string) => (compartida.cookies.has(k) ? { value: compartida.cookies.get(k)! } : undefined),
+    set: (k: string, v: string) => void compartida.cookies.set(k, v),
+    delete: (k: string) => void compartida.cookies.delete(k),
+  }),
+  headers: async () => new Headers(),
+}));
 
 const ZONA = "Europe/Madrid";
 const DIA = 86_400;
@@ -50,6 +58,7 @@ let cultivo: number;
 beforeEach(() => {
   db = abrirBaseDeDatos(":memory:");
   compartida.db = db;
+  compartida.cookies.clear();
   db.prepare("INSERT INTO estaciones (mac, nombre, direccion, origen) VALUES ('AA:BB:CC:DD:EE:01', 'caja1', 'x', 'manual')").run();
   cultivo = crearCultivo(1, { nombre: "Bloque A", inicio: AHORA - 3 * DIA }, db).id;
 });
@@ -354,5 +363,36 @@ describe("las tareas en pantalla", () => {
     const html = await pagina();
     expect(html).toContain("No hay tareas pendientes.");
     expect(html).not.toContain("tareas-hechas");
+  });
+});
+
+describe("la acción «Posponer» (src/app/tareas/acciones.ts)", () => {
+  const datos = (campos: Record<string, string>) => {
+    const d = new FormData();
+    for (const [k, v] of Object.entries(campos)) d.set(k, v);
+    return d;
+  };
+  const aviso = async () => {
+    const { leerAviso, COOKIE_AVISO } = await import("@/lib/aviso-temporal");
+    return leerAviso(compartida.cookies.get(COOKIE_AVISO));
+  };
+
+  it("con unos días que no valen no pospone y deja un aviso de error", async () => {
+    const { posponer } = await import("@/app/tareas/acciones");
+    const t = nueva("Regar", { vence: HOY });
+    for (const dias of ["0", "366", "1.5", "abc", ""]) {
+      compartida.cookies.clear();
+      await posponer(datos({ id: String(t.id), dias }));
+      expect(await aviso(), `días «${dias}»`).toMatchObject({ texto: "No se ha pospuesto: Se puede posponer de 1 a 365 días.", error: true });
+    }
+    expect(tareasPendientes({}, db).find((x) => x.id === t.id)!.vence).toBe(HOY);
+  });
+
+  it("con unos días que valen pospone y no deja ningún aviso", async () => {
+    const { posponer } = await import("@/app/tareas/acciones");
+    const t = nueva("Regar", { vence: HOY });
+    await posponer(datos({ id: String(t.id), dias: "1" }));
+    expect(await aviso()).toBeNull();
+    expect(tareasPendientes({}, db).find((x) => x.id === t.id)!.vence).toBeGreaterThan(HOY);
   });
 });

@@ -7,7 +7,7 @@
 // cambia en la placa pide confirmar y la contraseña de actualización y reinicia la estación;
 // las piezas solas no.
 
-import { useActionState, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "./enlace";
 import { VENTILADOR_POTENCIA_MAXIMA_PCT } from "@/lib/api-estacion/ajustes";
 import {
@@ -45,6 +45,7 @@ import { useBaseEditable } from "./usar-base-editable";
 import { Boton } from "./boton";
 import { Campo } from "./campo";
 import { Aviso } from "./aviso";
+import { useAccionFormulario } from "./usar-accion-formulario";
 
 interface Base {
   composicion: ComposicionEstacion;
@@ -91,7 +92,7 @@ export function FormularioComposicion({
   /** Dónde se activa el flotador del depósito («Instalación»), para la bomba de rellenado. */
   rutaInstalacion?: string;
 }) {
-  const [resultado, accion, enviando] = useActionState<EstadoAccionComposicion | null, FormData>(cambiarComposicion, null);
+  const [resultado, accion, enviando] = useAccionFormulario<EstadoAccionComposicion>(cambiarComposicion);
   const [confirmado, setConfirmado] = useState(false);
   const { base, valores, setValores, valoresBase, modificado } = useBaseEditable<Base, ValoresCompletos>(
     { composicion, piezas },
@@ -136,7 +137,7 @@ export function FormularioComposicion({
   const enlacePrueba = (id: string) => enlaceCon(rutaSeccion(estacionId, "salidas"), {}, anclaSalida(id));
 
   return (
-    <form ref={formulario} action={accion} className="formulario-consignas" data-composicion>
+    <form ref={formulario} {...accion} className="formulario-consignas" data-composicion>
       <input type="hidden" name="estacion_id" value={estacionId} />
       <fieldset>
         <legend>Qué conmuta cada salida</legend>

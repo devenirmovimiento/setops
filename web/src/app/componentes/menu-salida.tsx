@@ -12,7 +12,7 @@
 // JavaScript, centrado en la pantalla). Un enlace a `#salida-<id>` lo abre al llegar.
 // Estilos en estilos/componentes/manual.css; se enseña en el catálogo (/referencia/componentes).
 
-import { useActionState, useCallback, useEffect, useId, useRef, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useRef, type ReactNode } from "react";
 import { PRUEBAS_DEL_PANEL, type PruebaDelPanel } from "@/lib/api-estacion/prueba";
 import { TEXTOS_MODO } from "@/lib/api-estacion/manual";
 import { MODOS_MANUAL } from "@/lib/api-estacion/tipos";
@@ -22,6 +22,7 @@ import { Boton } from "./boton";
 import { Campo } from "./campo";
 import { MensajeResultado } from "./compartidos";
 import { Plegable } from "./plegable";
+import { useAccionFormulario } from "./usar-accion-formulario";
 
 /** Hueco entre el botón y el menú, y con los bordes de la ventana, en px. */
 const MARGEN = 6;
@@ -53,7 +54,7 @@ export function MenuSalida({
   children?: ReactNode;
 }) {
   const enPieza = variante === "pieza";
-  const [resultado, accion, enviando] = useActionState<EstadoAccionManual | null, FormData>(accionMenuSalida, null);
+  const [resultado, accion, enviando] = useAccionFormulario<EstadoAccionManual>(accionMenuSalida);
   const idMenu = `menu-${useId().replace(/:/g, "")}`;
   const boton = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
@@ -150,7 +151,7 @@ export function MenuSalida({
           <strong>{nombre}</strong>
           {ahora ? <span className="meta"> · {ahora}</span> : null}
         </p>
-        <form action={accion} className="pila hueco-3">
+        <form {...accion} className="pila hueco-3">
           <input type="hidden" name="estacion_id" value={estacionId} />
 
           {manual ? (
