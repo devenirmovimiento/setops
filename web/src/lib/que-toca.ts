@@ -13,13 +13,17 @@
 // - Un mantenimiento vencido con su tarea entre las que tocan sale como esa tarea (con «Hecha
 //   y apuntar»), no dos veces.
 //
+// Además de las cajas, lo de la propia web que pide atención (`sistema`): hoy, las copias de
+// seguridad programadas (`elementosCopias`). Van sin caja, así que no cuentan en el estado de
+// ninguna (src/lib/estado-general.ts) ni en sus teselas.
+//
 // El orden: lo grave primero; luego las tareas vencidas; luego los avisos y los
 // mantenimientos; luego las tareas de hoy, y al final lo que solo informa (pausa, fuera de
 // servicio). Dentro de cada grupo, lo más antiguo primero.
 
 import type { TareaConNombres } from "./tareas";
 
-export type TipoQueToca = "sin_respuesta" | "sin_agua" | "alerta" | "mantenimiento" | "aviso" | "pausa" | "fuera_de_servicio" | "tarea";
+export type TipoQueToca = "sin_respuesta" | "sin_agua" | "alerta" | "mantenimiento" | "aviso" | "pausa" | "fuera_de_servicio" | "tarea" | "copia";
 
 /** Cómo se pinta: `grave` en rojo, `aviso` en ámbar, `info` neutro. Siempre con su palabra. */
 export type GravedadQueToca = "grave" | "aviso" | "info";
@@ -111,12 +115,15 @@ export function colaQueToca({
   cajas,
   tareas,
   inicioHoy_s,
+  sistema = [],
 }: {
   cajas: CajaQueToca[];
   tareas: TareaConNombres[];
   inicioHoy_s: number;
+  /** Lo de la web que no es de ninguna caja (`elementosCopias`); se ordena con lo demás. */
+  sistema?: ElementoQueToca[];
 }): ElementoQueToca[] {
-  const cola: ElementoQueToca[] = [];
+  const cola: ElementoQueToca[] = [...sistema];
   // Los mantenimientos que ya tienen su tarea en la cola: salen como la tarea.
   const conTarea = new Set(
     tareas.filter((t) => t.mantenimiento !== null && t.estacion_id !== null).map((t) => `${t.estacion_id}:${t.mantenimiento}`),
@@ -269,6 +276,56 @@ export function colaQueToca({
       return a.i - b.i;
     })
     .map(({ e }) => e);
+}
+
+/** Lo que hace falta del estado de las copias programadas (`estadoCopias`, src/lib/copias-programadas.ts). */
+export interface CopiasQueToca {
+  configuradas: boolean;
+  ultima: number | null;
+  ok: boolean | null;
+  error: string | null;
+  fallandoDesde: number | null;
+}
+
+/** Desde cuántos segundos sin copia nueva se dice: dos días. */
+export const COPIA_ATRASADA_S = 2 * 86_400;
+
+/**
+ * Las copias de seguridad en «Qué toca ahora»: grave si el último intento falló, aviso si la
+ * última copia tiene más de dos días. Nada si no están configuradas.
+ */
+export function elementosCopias(copias: CopiasQueToca, ahora_s: number): ElementoQueToca[] {
+  if (!copias.configuradas) return [];
+  const comun = { caja: null, tarea: null, vencida: false, apuntar: null, ir: { href: "/sistema#copia", texto: "Ver las copias" } };
+  if (copias.ok === false) {
+    return [
+      {
+        ...comun,
+        clave: "sistema:copia:fallo",
+        tipo: "copia",
+        gravedad: "grave",
+        prioridad: PRIORIDAD.grave,
+        titulo: "La copia de seguridad falla",
+        detalle: copias.error ? `Último intento: ${copias.error}` : null,
+        desde: copias.fallandoDesde,
+      },
+    ];
+  }
+  if (copias.ultima !== null && ahora_s - copias.ultima > COPIA_ATRASADA_S) {
+    return [
+      {
+        ...comun,
+        clave: "sistema:copia:atrasada",
+        tipo: "copia",
+        gravedad: "aviso",
+        prioridad: PRIORIDAD.aviso,
+        titulo: "La última copia de seguridad tiene más de dos días",
+        detalle: "No se ha hecho ninguna copia nueva desde entonces.",
+        desde: copias.ultima,
+      },
+    ];
+  }
+  return [];
 }
 
 /**

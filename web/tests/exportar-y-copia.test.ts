@@ -1,10 +1,11 @@
-import { mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { afterEach, describe, expect, it } from "vitest";
 import { abrirBaseDeDatos } from "@/lib/db";
 import { respuestaCopia } from "@/lib/copia";
+import { hacerCopiaProgramada, respuestaCopiaGuardada } from "@/lib/copias-programadas";
 import {
   CABECERA_CSV,
   isoConZona,
@@ -235,5 +236,60 @@ describe("copia de seguridad de la base de datos", () => {
     expect(fallo.status).toBe(500);
     expect((await fallo.json()).error).toMatch(/No se pudo hacer la copia/);
     db.close();
+  });
+});
+
+describe("descarga de una copia programada guardada", () => {
+  it("sirve una copia de la carpeta, entera y como adjunto", async () => {
+    const db = basePrueba();
+    const dir = carpetaTemporal();
+    const { nombre } = hacerCopiaProgramada({ dir, hora: 3, minuto: 30, guardar: 3 }, { db, zona: ZONA, ahora_s: AHORA });
+    const r = respuestaCopiaGuardada(nombre, { SETOPS_COPIAS_DIR: dir });
+    expect(r.status).toBe(200);
+    expect(r.headers.get("content-type")).toBe("application/vnd.sqlite3");
+    expect(r.headers.get("content-disposition")).toBe(`attachment; filename="${nombre}"`);
+    const bytes = new Uint8Array(await r.arrayBuffer());
+    expect(String(bytes.length)).toBe(r.headers.get("content-length"));
+    const descargada = path.join(carpetaTemporal(), "copia.db");
+    writeFileSync(descargada, bytes);
+    const copia = new DatabaseSync(descargada, { readOnly: true });
+    expect(copia.prepare("SELECT COUNT(*) AS n FROM estaciones").get()).toEqual({ n: 2 });
+    copia.close();
+    db.close();
+  });
+
+  it("404 con un nombre que no es de copia, con travesía de directorios o sin la copia", async () => {
+    const dir = carpetaTemporal();
+    const fuera = path.dirname(dir);
+    writeFileSync(path.join(dir, "setops.db"), "no");
+    writeFileSync(path.join(fuera, "setops-copia-2026-12-01-0330.db"), "fuera");
+    const env = { SETOPS_COPIAS_DIR: dir };
+    for (const nombre of [
+      "setops.db",
+      "../setops-copia-2026-12-01-0330.db",
+      "..%2Fsetops-copia-2026-12-01-0330.db",
+      "setops-copia-2026-12-01-0330.db/../setops.db",
+      "/etc/passwd",
+      "setops-copia-2026-12-01-0330.db.bak",
+      ".setops-copia-temporal-abc.db",
+      "setops-copia-2026-12-09-0330.db",
+      "",
+    ]) {
+      const r = respuestaCopiaGuardada(nombre, env);
+      expect(r.status, nombre).toBe(404);
+      expect(await r.json()).toMatchObject({ error: "no_encontrada" });
+    }
+    rmSync(path.join(fuera, "setops-copia-2026-12-01-0330.db"));
+    // Una carpeta con nombre de copia tampoco se sirve.
+    mkdirSync(path.join(dir, "setops-copia-2026-12-02-0330.db"));
+    expect(respuestaCopiaGuardada("setops-copia-2026-12-02-0330.db", env).status).toBe(404);
+    // Sin copias configuradas, nada.
+    expect(respuestaCopiaGuardada("setops-copia-2026-12-02-0330.db", {}).status).toBe(404);
+  });
+
+  it("en la demo, 403", async () => {
+    const r = respuestaCopiaGuardada("setops-copia-2026-12-01-0330.db", { SETOPS_DEMO: "1", SETOPS_COPIAS_DIR: carpetaTemporal() });
+    expect(r.status).toBe(403);
+    expect(await r.json()).toMatchObject({ error: "demo" });
   });
 });
