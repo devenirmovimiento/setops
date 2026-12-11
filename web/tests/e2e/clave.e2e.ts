@@ -57,7 +57,7 @@ describe("web con SETOPS_CLAVE", () => {
   });
 
   it("sin sesión, la API, la copia y el CSV responden 401; la salud sigue libre", async () => {
-    for (const ruta of ["/api/copia", "/api/v1/estaciones", "/api/buscar?q=caja", "/api/eventos", `/estaciones/${estacionId}/exportar.csv`]) {
+    for (const ruta of ["/api/copia", "/api/v1/estaciones", "/api/buscar?q=caja", "/api/eventos", `/estaciones/${estacionId}/exportar.csv`, "/recetas/predefinida-girgola/receta.json"]) {
       const r = await e.pedir(ruta, sinSeguir);
       expect(r.status, ruta).toBe(401);
       expect(((await r.json()) as { error: string }).error, ruta).toBe("no_autorizado");

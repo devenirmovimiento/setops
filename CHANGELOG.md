@@ -9,6 +9,14 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+- (web) **Exportar e importar recetas como archivo JSON.** Cada receta de `/recetas` lleva
+  «Descargar» (`GET /recetas/<id>/receta.json`, con sesión): nombre, descripción, especie, fases
+  con sus tareas y el nombre de su perfil, transiciones y el consumo habitual de insumos por nombre
+  y unidad. «Importar una receta», en la cabecera, sube ese archivo y lo guarda como receta propia
+  (si el nombre ya existe, como «… (copia)»), con la misma validación que una escrita a mano. Un
+  archivo roto, de otra versión del formato o de más de 64 KB da un error claro y no guarda nada;
+  solo se leen los campos conocidos. Los perfiles propios se buscan por nombre, y los insumos que no
+  están en el inventario quedan sin enlazar y se dice cuáles.
 - (web) **Una serie por salida añadida en el explorador de gráficas.** En `/graficas`, las salidas
   añadidas de las cajas que se ven (el atomizador C, la luz…) se eligen como las cuatro de siempre,
   en los ajustes rápidos y en «Configurar»: su actividad sale en % del tiempo encendida, de 0 a 100

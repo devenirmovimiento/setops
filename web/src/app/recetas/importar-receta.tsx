@@ -1,0 +1,67 @@
+"use client";
+
+// «Importar una receta»: sube el archivo JSON que da «Descargar» en otra instalación (o en
+// esta) y lo guarda como receta propia (src/lib/recetas-archivo.ts). Es un formulario con una
+// acción de servidor: funciona sin JavaScript; con él, avisa antes de enviar un archivo que
+// pasa del tamaño máximo.
+
+import { useActionState, useState } from "react";
+import { Boton } from "../componentes/boton";
+import { Campo } from "../componentes/campo";
+import { MensajeResultado } from "../componentes/compartidos";
+import { importar, type EstadoImportacion } from "./acciones";
+
+export function ImportarReceta({ maximoBytes }: { maximoBytes: number }) {
+  const [resultado, accion, enviando] = useActionState<EstadoImportacion | null, FormData>(importar, null);
+  const [problema, setProblema] = useState<string | null>(null);
+
+  return (
+    <form action={accion} className="pila" data-importar-receta>
+      <p className="meta">
+        El archivo .json que da «Descargar» en cada receta, de esta web o de otra. Se guarda como receta tuya; si ya hay
+        una con ese nombre, como copia. Sus perfiles propios tienen que existir aquí con el mismo nombre.
+      </p>
+      <Campo etiqueta="Archivo de la receta (.json)" error={problema ? <span role="alert">{problema}</span> : undefined}>
+        <input
+          id="importar-receta-archivo"
+          name="archivo"
+          type="file"
+          accept=".json,application/json"
+          required
+          disabled={enviando}
+          onChange={(e) => {
+            const archivo = e.currentTarget.files?.[0];
+            setProblema(
+              archivo && archivo.size > maximoBytes
+                ? `El archivo es demasiado grande: una receta ocupa como mucho ${maximoBytes / 1024} KB.`
+                : null,
+            );
+          }}
+        />
+      </Campo>
+      <div className="fila">
+        <Boton type="submit" ocupado={enviando} disabled={problema !== null}>
+          {enviando ? "Importando…" : "Importar"}
+        </Boton>
+      </div>
+      <MensajeResultado resultado={resultado} enviando={enviando}>
+        {resultado?.ok && !enviando ? (
+          <>
+            {resultado.sinEnlazar && resultado.sinEnlazar.length > 0 ? (
+              <p data-sin-enlazar>
+                Estos insumos no están en tu inventario y quedan sin enlazar: {resultado.sinEnlazar.join(", ")}. Si los
+                das de alta en Inventario, se recuerdan como su consumo habitual al apuntar el gasto de un cultivo con
+                esta receta.
+              </p>
+            ) : null}
+            {resultado.ancla ? (
+              <p>
+                <a href={`/recetas#${resultado.ancla}`}>Ver la receta</a>
+              </p>
+            ) : null}
+          </>
+        ) : null}
+      </MensajeResultado>
+    </form>
+  );
+}
