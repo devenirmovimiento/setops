@@ -2112,7 +2112,8 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   con un perfil (no los aplica hasta pulsar «Aplicar a la estación»). Hay diez
   predefinidos en `src/lib/perfiles.ts` (incubación, fructificación de gírgola —los
   valores de fábrica— y uno de fructificación por cada especie del catálogo) y puedes guardar los tuyos con
-  «Guardar como perfil propio», un formulario aparte debajo del de aplicar, con la lista
+  «Guardar como perfil propio», un formulario aparte debajo del de aplicar y plegado en
+  «Perfiles propios» (se abre solo con el resultado de guardar), con la lista
   de los tuyos (tabla `perfiles` del SQLite; guarda lo que hay en el formulario de arriba,
   aplicado o no; un nombre repetido sustituye al anterior). Los perfiles no tocan los tiempos máximos (son salvaguardas de cada caja)
   ni la ráfaga y el reposo de la niebla, que dependen de cada caja y no del cultivo.

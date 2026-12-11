@@ -200,6 +200,9 @@ export function FormularioConsignas({
                   etiqueta={c.etiqueta}
                   unidad={c.unidad}
                   estado={cambiado ? "cambiado" : undefined}
+                  // Con su explicación larga (ráfaga y reposo): en el móvil, debajo a todo el
+                  // ancho y no junto a la cifra (campos.css).
+                  className={c.ayuda ? "campo-explicado" : undefined}
                   error={errs.length ? errs.join(" · ") : undefined}
                   ayuda={errs.length ? undefined : c.ayuda ? `${textoRango(c.ruta)}. ${c.ayuda}` : textoRango(c.ruta)}
                 >
@@ -228,7 +231,9 @@ export function FormularioConsignas({
   const grupoSalvaguardas = GRUPOS.find((g) => g.grupo === GRUPO_SALVAGUARDAS)!;
 
   return (
-    <div className="consignas">
+    // `campos-en-fila`: en el móvil y en el panel derecho, cada campo en una fila con la cifra a
+    // la derecha (campos.css); los demás formularios con `.formulario-consignas`, como siempre.
+    <div className="consignas campos-en-fila">
       <form action={accionCambiar} className="formulario-consignas" data-formulario="aplicar" noValidate>
         <input type="hidden" name="estacion_id" value={estacionId} />
         <input type="hidden" name="original" value={JSON.stringify(base)} />
@@ -312,8 +317,25 @@ export function FormularioConsignas({
         <MensajeResultado resultado={cambio} />
       </form>
 
-      <div className="bloque-perfiles-propios">
-        <h3>Perfiles propios</h3>
+      {/* Plegado: se usa menos que aplicar, y abierto alargaba el grupo a más de dos pantallas
+          del móvil. Se abre solo con el resultado de «Guardar», para que no quede oculto. */}
+      <Plegable
+        className="bloque-perfiles-propios"
+        data-perfiles-propios={propios.length}
+        abierto={guardado !== null}
+        resumen={
+          <>
+            Perfiles propios
+            <span className="ayuda">
+              {propios.length === 0
+                ? " · ninguno guardado"
+                : propios.length === 1
+                  ? " · uno guardado"
+                  : ` · ${propios.length} guardados`}
+            </span>
+          </>
+        }
+      >
         <form action={accionGuardar} className="guardar-perfil" data-formulario="perfil" noValidate>
           {/* El perfil se guarda con lo que hay ahora en el formulario de arriba, aplicado o no. */}
           {campos.filter(esDePerfil).map((c) => (
@@ -452,7 +474,7 @@ export function FormularioConsignas({
         ) : (
           <p className="ayuda">Todavía no hay perfiles propios.</p>
         )}
-      </div>
+      </Plegable>
     </div>
   );
 }

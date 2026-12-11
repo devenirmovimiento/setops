@@ -9,6 +9,13 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+- (web) **«Cambiar consignas» más corto en el móvil.** En el móvil y en el panel derecho cada
+  consigna va en una fila: la etiqueta con su rango debajo a la izquierda y la cifra con su unidad
+  a la derecha; la explicación larga de la ráfaga y el reposo sigue debajo, a todo el ancho.
+  «Perfiles propios» (guardar el formulario como perfil, la variante de noche y la lista) va
+  plegado, con cuántos hay en el resumen, y se abre solo al guardar. El grupo «Consignas» abierto
+  de la configuración de una estación pasa de unos 2 400 px a menos de 1 700 a 390 px de ancho,
+  sin quitar ningún campo.
 - (web) **Una sola forma de tabla.** La de lo que trabajó cada salida (en el «Histórico» y en el
   explorador de gráficas) y el informe semanal de cada estación pasan a la tabla común de
   `TablaDatos`: la misma caja de papel, la misma cabecera pequeña en gris y la misma letra que
