@@ -124,9 +124,17 @@ describe("las microinteracciones", () => {
     expect(fuente("app/componentes/formulario-tarea.tsx")).toContain("onClick={prepararPlegado}");
   });
 
-  it("el panel derecho sale por donde entró y las pestañas se funden, con transiciones de vista", () => {
-    expect(hoja("estructura/panel-derecho.css")).toMatch(/::view-transition-old\(\.panel-sale\)\s*\{\s*animation: salir-por-la-derecha var\(--mov\)/);
-    expect(fuente("app/componentes/panel-derecho.tsx")).toContain('<ViewTransition default="none" exit="panel-sale">');
+  it("el panel derecho sale por donde entró antes de navegar", () => {
+    const panel = hoja("estructura/panel-derecho.css");
+    expect(panel).toMatch(/\.panel-derecho\[data-saliendo\]\s*\{\s*animation: salir-por-la-derecha var\(--mov\) var\(--curva-salida\) both;/);
+    expect(panel).toMatch(/\.panel-derecho-fondo\[data-saliendo\]\s*\{\s*animation: apagar var\(--mov\) var\(--curva-salida\) both;/);
+    // No es una transición de vista: esa se perdía si la navegación de cierre tardaba.
+    expect(panel).not.toContain("::view-transition");
+    expect(fuente("app/componentes/panel-derecho.tsx")).not.toContain("ViewTransition");
+    expect(fuente("app/componentes/panel-derecho.tsx")).toContain("<SalidaPanel href={cerrar} />");
+  });
+
+  it("las pestañas se funden, con transiciones de vista", () => {
     // Solo las pestañas (enlace y flechas) piden la transición de la página; el refresco en vivo no.
     expect(TIPO_PESTANA).toBe("pestana");
     expect(fuente("app/layout.tsx")).toContain('<ViewTransition default="none" update={{ [TIPO_PESTANA]: "pestana", default: "none" }}>');

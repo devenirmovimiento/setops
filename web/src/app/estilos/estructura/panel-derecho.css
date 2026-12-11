@@ -26,14 +26,15 @@
   animation: entrar-por-la-derecha var(--mov) var(--curva);
 }
 
-/* Al cerrarse, con JavaScript y donde el navegador tiene transiciones de vista, el panel se
-   va por donde vino y el velo se apaga (`<ViewTransition exit>` en panel-derecho.tsx). La
-   entrada es la animación de arriba, que vale también sin JavaScript. */
-::view-transition-old(.panel-sale) {
+/* Al cerrarse, con JavaScript, el panel se va por donde vino y el velo se apaga, y después se
+   navega (`SalidaPanel` en panel-derecho-cliente.tsx): la animación no depende de lo que tarde
+   la navegación. Se quedan fuera (`both`) hasta que la página sin panel llega. La entrada es
+   la animación de arriba, que vale también sin JavaScript. */
+.panel-derecho[data-saliendo] {
   animation: salir-por-la-derecha var(--mov) var(--curva-salida) both;
 }
 
-::view-transition-old(.velo-sale) {
+.panel-derecho-fondo[data-saliendo] {
   animation: apagar var(--mov) var(--curva-salida) both;
 }
 

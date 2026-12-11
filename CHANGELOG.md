@@ -9,6 +9,11 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+- (web) **El panel derecho sale animado aunque la página tarde.** Al cerrarlo («Cerrar», el velo o
+  Escape) el panel se va por la derecha y el velo se apaga antes de navegar, en vez de con una
+  transición de vista que se perdía cuando la página sin panel tardaba más de unos 150 ms (en el
+  catálogo de componentes, por ejemplo). Lo comprueba `tests/e2e/movimiento.e2e.ts` en el
+  catálogo entero.
 - (web) **Las tablas, esquemas y hojas de etiquetas que se desplazan de lado, alcanzables con el
   teclado.** En el móvil, el esquema y las tablas de `/referencia/cableado` y del «Armado» de una
   caja, la vista previa de las etiquetas y las tablas de ejemplo del catálogo se desplazaban sin

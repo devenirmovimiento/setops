@@ -1,9 +1,9 @@
 // Movimiento en un navegador de verdad (Chromium de Playwright, `playwright-core`), contra la
 // web compilada y una estación simulada: sin preferencia, cada microinteracción se anima con
 // sus fotogramas (el latido de «conectada», el destello de una lectura que cambia, la tarjeta de
-// una tarea que se pliega, el panel derecho que sale y la página que se funde al cambiar de
-// pestaña, estas con transiciones de vista); con «reducir movimiento» no corre ninguna
-// animación, tampoco en las transiciones de vista. Lo estático (tokens, reglas) está en
+// una tarea que se pliega y la página que se funde al cambiar de pestaña, estas con
+// transiciones de vista, y el panel derecho que sale antes de navegar); con «reducir
+// movimiento» no corre ninguna animación, tampoco en las transiciones de vista. Lo estático (tokens, reglas) está en
 // tests/movimiento.test.ts. Si no hay Chromium instalado, se salta.
 
 import { chromium, type Browser, type BrowserContext, type Page } from "playwright-core";
@@ -109,19 +109,27 @@ const nombres = (as: { nombre: string }[]) => [...new Set(as.map((a) => a.nombre
 const queSeMueven = <T extends { duracion: number }>(as: T[]) => as.filter((a) => a.duracion > 1);
 
 /**
- * Abre el panel de ejemplo del catálogo y lo cierra con su botón. En la página de su sección
- * (`/referencia/componentes/panel-derecho`), no en el catálogo entero: con una página tan
- * pesada, si la navegación de cierre tarda, React la confirma fuera de la transición y no hay
- * transición de vista que medir.
+ * Abre el panel de ejemplo del catálogo y lo cierra con su botón (o con Escape), y devuelve las
+ * animaciones de CSS que empezaron al cerrarlo. En el catálogo entero, la página más pesada:
+ * la salida se anima antes de navegar, así que no depende de lo que tarde la navegación.
  */
-async function abrirYCerrarPanel(p: Page): Promise<AnimacionVista[][]> {
-  await p.locator('[data-abre-panel="ejemplo"]').click();
+async function abrirYCerrarPanel(p: Page, como: "boton" | "escape" = "boton"): Promise<{ nombre: string; duracion: number }[]> {
+  await p.locator('[data-abre-panel="ejemplo"]').first().click();
   await p.locator('aside[data-panel="ejemplo"]').waitFor();
   await p.waitForLoadState("networkidle");
-  await transiciones(p);
-  await p.locator("[data-cierra-panel]").click();
-  await p.locator('aside[data-panel="ejemplo"]').waitFor({ state: "detached" });
-  return transiciones(p);
+  await p.evaluate(() => {
+    const w = window as unknown as { __salida: { nombre: string; duracion: number }[] };
+    w.__salida = [];
+    document.addEventListener("animationstart", (ev) => {
+      const el = ev.target as HTMLElement;
+      if (!el.matches("aside[data-panel], [data-panel-fondo]")) return;
+      w.__salida.push({ nombre: ev.animationName, duracion: parseFloat(getComputedStyle(el).animationDuration) * 1000 });
+    });
+  });
+  if (como === "boton") await p.locator("[data-cierra-panel]").click();
+  else await p.keyboard.press("Escape");
+  await p.locator('aside[data-panel="ejemplo"]').waitFor({ state: "detached", timeout: 15_000 });
+  return p.evaluate(() => (window as unknown as { __salida: { nombre: string; duracion: number }[] }).__salida);
 }
 
 /** Pasa a la segunda pestaña de la estación y devuelve las transiciones que hubo. */
@@ -167,10 +175,11 @@ describe.skipIf(!navegador)("movimiento sin preferencia", () => {
     await p.close();
   });
 
-  it("el panel derecho sale por la derecha al cerrarse", async () => {
-    const p = await abrir(ctx, "/referencia/componentes/panel-derecho");
+  it("el panel derecho sale por la derecha al cerrarse, también en el catálogo entero y con Escape", async () => {
+    const p = await abrir(ctx, "/referencia/componentes");
     const hechas = await abrirYCerrarPanel(p);
-    expect(nombres(hechas.flat())).toEqual(expect.arrayContaining(["salir-por-la-derecha", "apagar"]));
+    expect(nombres(queSeMueven(hechas))).toEqual(["apagar", "salir-por-la-derecha"]);
+    expect(nombres(queSeMueven(await abrirYCerrarPanel(p, "escape")))).toEqual(["apagar", "salir-por-la-derecha"]);
     await p.close();
   });
 
@@ -203,7 +212,9 @@ describe.skipIf(!navegador)("con «reducir movimiento» no se anima nada", () =>
     await estacionP.close();
 
     const panel = await abrir(ctx, "/referencia/componentes/panel-derecho");
-    expect(queSeMueven((await abrirYCerrarPanel(panel)).flat())).toEqual([]);
+    await transiciones(panel);
+    expect(queSeMueven(await abrirYCerrarPanel(panel))).toEqual([]);
+    expect(queSeMueven((await transiciones(panel)).flat())).toEqual([]);
     await panel.close();
 
     const tareas = await abrir(ctx, "/tareas");

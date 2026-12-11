@@ -3,20 +3,64 @@
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 
-/** Con JavaScript, Escape cierra el panel derecho (sin él queda el botón «Cerrar»). */
-export function CerrarConEscape({ href }: { href: string }) {
+/** Lo que se pulsa para cerrar el panel derecho: su botón «Cerrar» y el velo de detrás. */
+const SELECTOR_CIERRE = "[data-cierra-panel], [data-panel-fondo]";
+
+/** Lo más que se espera a la animación de salida antes de navegar igualmente. */
+export const ESPERA_MAXIMA_SALIDA = 600;
+
+/**
+ * La salida del panel derecho, con JavaScript: al pulsar «Cerrar» o el velo, o Escape, el panel
+ * se va por la derecha y el velo se apaga (`data-saliendo`, estructura/panel-derecho.css) y solo
+ * entonces se navega a la página sin panel. Así la animación no depende de lo que tarde esa
+ * navegación: con una página pesada, una transición de vista se perdía. Sin JavaScript, los
+ * enlaces cierran el panel de golpe. Con «reducir movimiento» la animación dura 0,01 ms.
+ */
+export function SalidaPanel({ href }: { href: string }) {
   const router = useRouter();
   useEffect(() => {
-    const alPulsar = (e: KeyboardEvent) => {
+    let saliendo = false;
+    let espera = 0;
+    const salir = () => {
+      if (saliendo) return;
+      saliendo = true;
+      const piezas = [...document.querySelectorAll<HTMLElement>("aside[data-panel], [data-panel-fondo]")];
+      for (const pieza of piezas) pieza.setAttribute("data-saliendo", "");
+      const animaciones = piezas.flatMap((pieza) => pieza.getAnimations?.() ?? []);
+      let hecho = false;
+      const navegar = () => {
+        if (hecho) return;
+        hecho = true;
+        window.clearTimeout(espera);
+        router.push(href, { scroll: false });
+      };
+      // Si el navegador no anima (o una animación no acaba), se navega igual al poco.
+      espera = window.setTimeout(navegar, ESPERA_MAXIMA_SALIDA);
+      Promise.all(animaciones.map((a) => a.finished)).then(navegar, navegar);
+    };
+    const alPulsarTecla = (e: KeyboardEvent) => {
       // Dentro de un campo, Escape es del campo (cerrar un desplegable, deshacer).
       const en = e.target as HTMLElement | null;
       if (e.key !== "Escape" || e.defaultPrevented || (en && /^(INPUT|TEXTAREA|SELECT)$/.test(en.tagName))) return;
       // Con un modal abierto (una confirmación dentro del panel), Escape es del modal.
       if (document.querySelector("dialog[open]")) return;
-      router.push(href, { scroll: false });
+      salir();
     };
-    window.addEventListener("keydown", alPulsar);
-    return () => window.removeEventListener("keydown", alPulsar);
+    // En la fase de captura, antes que el `<Link>`: un clic normal (sin teclas que abran otra
+    // pestaña) espera a la animación; con ellas, el enlace hace lo suyo.
+    const alHacerClic = (e: MouseEvent) => {
+      if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.defaultPrevented) return;
+      if (!(e.target instanceof Element) || !e.target.closest(SELECTOR_CIERRE)) return;
+      e.preventDefault();
+      salir();
+    };
+    window.addEventListener("keydown", alPulsarTecla);
+    document.addEventListener("click", alHacerClic, true);
+    return () => {
+      window.removeEventListener("keydown", alPulsarTecla);
+      document.removeEventListener("click", alHacerClic, true);
+      window.clearTimeout(espera);
+    };
   }, [href, router]);
   return null;
 }
