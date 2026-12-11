@@ -203,7 +203,7 @@ describe("/api/salud", () => {
   it("dice la versión de la web", async () => {
     const { GET } = await import("@/app/api/salud/route");
     const { VERSION_WEB } = await import("@/lib/novedades");
-    const datos = await GET().json();
+    const datos = await (await GET()).json();
     expect(datos).toMatchObject({ ok: true, version: VERSION_WEB });
   });
 });

@@ -92,7 +92,7 @@ describe("web contra el simulador", () => {
     expect(cuerpo.ok).toBe(true);
     expect(cuerpo.estaciones).toBe(2);
     // Sin SETOPS_COPIAS_DIR no hay copias programadas.
-    expect(cuerpo.copia).toEqual({ configuradas: false, ultima: null, ok: null, error: null });
+    expect(cuerpo.copia).toEqual({ configuradas: false, ultima: null, ok: null });
   });
 
   it("sin SETOPS_DEMO todo sigue igual: la portada es el panel, /inicio lleva a ella y no hay leyenda ni bloqueo", async () => {

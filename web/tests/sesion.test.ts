@@ -238,7 +238,7 @@ describe("proxy con SETOPS_CLAVE", () => {
     expect(sigue(proxy(pedir("/entrar?desde=/cultivos")))).toBe(true);
     // Y la propia ruta de salud responde 200 sin cookie.
     const { GET } = await import("@/app/api/salud/route");
-    const r = GET();
+    const r = await GET();
     expect(r.status).toBe(200);
     expect(await r.json()).toMatchObject({ ok: true });
   });
