@@ -245,6 +245,62 @@ describe("el «⋯» de la cabecera en el móvil", () => {
   });
 });
 
+describe("deslizar el dedo para pasar de subsección", () => {
+  /** Un gesto de un dedo de `desde` a `hasta` (x), a la altura `y`, en unos pasos rápidos. */
+  async function deslizar(p: Page, desde: number, hasta: number, y: number, dy = 0) {
+    const cdp = await contexto.newCDPSession(p);
+    try {
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: desde, y }] });
+      for (let i = 1; i <= 5; i++) {
+        await cdp.send("Input.dispatchTouchEvent", {
+          type: "touchMove",
+          touchPoints: [{ x: desde + ((hasta - desde) * i) / 5, y: y + (dy * i) / 5 }],
+        });
+      }
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    } finally {
+      await cdp.detach();
+    }
+  }
+  /** La altura del título de la cabecera: ni se desplaza de lado ni se arrastra. */
+  async function alturaTitulo(p: Page) {
+    const caja = await p.locator("[data-cabecera-seccion] h1").boundingBox();
+    return caja!.y + caja!.height / 2;
+  }
+
+  it.skipIf(!navegador)("hacia la izquierda, la siguiente; hacia la derecha, la anterior; en vertical o sobre las pestañas, nada", async () => {
+    const p = await contexto.newPage();
+    try {
+      await p.goto(`${e.url}/cultivos`, { waitUntil: "load" });
+      await p.waitForLoadState("networkidle").catch(() => {});
+      // Un desplazamiento casi vertical no cambia de página.
+      await deslizar(p, 300, 230, await alturaTitulo(p), 200);
+      await p.waitForTimeout(500);
+      expect(new URL(p.url()).pathname).toBe("/cultivos");
+      // Sobre la fila de pestañas, que se desplaza de lado en el móvil, el dedo es suyo.
+      const pestanas = (await p.locator("[data-pestanas]").boundingBox())!;
+      if (await p.locator("[data-pestanas] ul").evaluate((ul) => ul.scrollWidth > ul.clientWidth + 1)) {
+        await deslizar(p, 300, 60, pestanas.y + pestanas.height / 2);
+        await p.waitForTimeout(500);
+        expect(new URL(p.url()).pathname).toBe("/cultivos");
+      }
+      await deslizar(p, 320, 80, await alturaTitulo(p));
+      await p.waitForURL((u) => u.pathname === "/cultivos/todos");
+      expect(await p.locator('[data-pestanas] [aria-current="page"]').textContent()).toBe("Todos");
+      await p.waitForLoadState("networkidle").catch(() => {});
+      await deslizar(p, 80, 320, await alturaTitulo(p));
+      await p.waitForURL((u) => u.pathname === "/cultivos");
+      // En la primera no hay anterior: deslizar a la derecha no lleva a ninguna parte.
+      await p.waitForLoadState("networkidle").catch(() => {});
+      await deslizar(p, 80, 320, await alturaTitulo(p));
+      await p.waitForTimeout(500);
+      expect(new URL(p.url()).pathname).toBe("/cultivos");
+    } finally {
+      await p.close();
+    }
+  });
+});
+
 describe("el selector de caja en la cabecera del móvil", () => {
   /** Las dos cajas de la demo, en orden. */
   const cajas = () => {

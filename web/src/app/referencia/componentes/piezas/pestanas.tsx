@@ -15,7 +15,7 @@ export function CatalogoPestanas() {
           título, lo que va junto a él (<code>junto</code>), sus botones (<code>acciones</code>) y las pestañas de
           sus subsecciones (<code>pestanas</code>, <code>actual</code>); una pestaña puede llevar una <code>marca</code>
           (▲ aviso, ✕ peligro, ● info) si dentro hay algo pendiente. La primera subsección es la del día a
-          día; las siguientes añaden profundidad; ← y → pasan de una a otra; se queda pegada arriba. Las
+          día; las siguientes añaden profundidad; ← y → (o deslizar el dedo) pasan de una a otra; se queda pegada arriba. Las
           pestañas son enlaces y la página marca la suya: funcionan sin JavaScript. En el móvil, la de la página
           ocupa dos filas: el título con lo de junto y un «⋯» que abre las acciones (un <code>popover</code>, también
           sin JavaScript), y las pestañas, que se desplazan; la línea de <code>debajo</code> va tras ella.

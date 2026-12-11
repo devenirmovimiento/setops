@@ -1243,7 +1243,14 @@ a día, y lleva lo demás —más complejidad o más profundidad— a sus subsec
   con las flechas **← y →** se pasa a la subsección anterior o siguiente
   (`teclas-pestanas.tsx`), salvo escribiendo en un campo, con un modal o el panel derecho
   abiertos, con una tecla modificadora o si el foco está en algo que usa las flechas (un
-  deslizador, una tabla que se desplaza). A la derecha lleva siempre «Editar vista» («Vistas»).
+  deslizador, una tabla que se desplaza). En una pantalla táctil (móvil o tablet) hace lo mismo
+  **deslizar el dedo**: hacia la izquierda, la subsección siguiente; hacia la derecha, la
+  anterior. Cuenta solo un gesto claramente horizontal, largo (64 px o el 18 % del ancho) y
+  rápido (menos de 0,7 s) que no empiece en los 24 px de cada borde, que son del navegador
+  (`src/lib/deslizar.ts`); y no si empieza en algo que ya usa el dedo de lado (una tabla o la
+  fila de pestañas que se desplazan, una gráfica con `touch-action` propio, un deslizador, algo
+  que se arrastra, o lo marcado con `data-sin-deslizar`), con un modal o el panel derecho
+  abiertos, con dos dedos o con la página ampliada. A la derecha lleva siempre «Editar vista» («Vistas»).
   **En el móvil** (hasta 40rem) ocupa como mucho dos filas: la del título, que no se parte (el
   título se corta con «…», el refresco es solo su botón de pausa y el resto de lo de junto
   no encoge), con un «⋯» al final que abre los botones y «Editar vista» en un `popover`
