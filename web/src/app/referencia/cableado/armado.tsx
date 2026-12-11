@@ -49,7 +49,7 @@ export function ResultadoArmado({
   return (
     <div className="armado" data-armado>
       <Seccion className="cableado" id={`${id}-materiales`} aria-labelledby={`${id}-materiales-titulo`} titulo="Lista de materiales" idTitulo={`${id}-materiales-titulo`}>
-        <div className="conexiones">
+        <div className="conexiones" tabIndex={0} role="region" aria-label="Tabla de materiales, por grupos">
           <table data-materiales>
             <caption>
               Lo que hace falta para esta caja, por grupos. «Si no la trae»: solo si el módulo no la lleva ya.
@@ -102,7 +102,7 @@ export function ResultadoArmado({
             </>
           ) : null}
         </p>
-        <div className="conexiones">
+        <div className="conexiones" tabIndex={0} role="region" aria-label="Tabla del presupuesto de corriente">
           <table data-presupuesto>
             <caption>Lo que gasta cada cosa encendida, y de dónde sale.</caption>
             <thead>
@@ -149,11 +149,11 @@ export function ResultadoArmado({
 
       <Seccion className="cableado salto-impresion" id={`${id}-esquema`} aria-labelledby={`${id}-esquema-titulo`} titulo="Esquema de conexión" idTitulo={`${id}-esquema-titulo`}>
         {/* SVG generado por nuestro propio código; todo texto de fuera va escapado (svg.ts). */}
-        <figure className="esquema" dangerouslySetInnerHTML={{ __html: svg }} />
+        <figure className="esquema" tabIndex={0} role="region" aria-label={titulo} dangerouslySetInnerHTML={{ __html: svg }} />
       </Seccion>
 
       <Seccion className="cableado" id={`${id}-conexiones`} aria-labelledby={`${id}-conexiones-titulo`} titulo="Conexiones" idTitulo={`${id}-conexiones-titulo`}>
-        <div className="conexiones">
+        <div className="conexiones" tabIndex={0} role="region" aria-label="Conexiones, un cable por fila">
           <table data-conexiones>
             <caption>Un cable por fila, con el código que lleva en el esquema ({filas.length} cables).</caption>
             <thead>

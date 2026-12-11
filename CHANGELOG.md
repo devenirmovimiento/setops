@@ -9,6 +9,11 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+- (web) **Las tablas, esquemas y hojas de etiquetas que se desplazan de lado, alcanzables con el
+  teclado.** En el móvil, el esquema y las tablas de `/referencia/cableado` y del «Armado» de una
+  caja, la vista previa de las etiquetas y las tablas de ejemplo del catálogo se desplazaban sin
+  poder llegar a ellas con el tabulador; ahora reciben el foco y tienen nombre. Lo comprueba
+  `tests/e2e/desplazables.e2e.ts` con axe-core en Chromium a 390 px.
 - (web) **Los enlaces de acción en la cabecera de una tarjeta, con color de enlace.** El color del
   texto y el subrayado solo al pasar son ya solo para el título enlazado de la tarjeta; los
   enlaces de la derecha («Ver toda la actividad», «Calendario» o las tareas pendientes en el panel,

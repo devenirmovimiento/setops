@@ -50,7 +50,7 @@ export function ResultadoEnsayoVista({ ensayo, zona }: { ensayo: ResultadoEnsayo
 export function TablaDisparos({ disparos, zona }: { disparos: Disparo[]; zona: string }) {
   if (disparos.length === 0) return <EstadoVacio data-disparos="0">Todavía no se ha disparado.</EstadoVacio>;
   return (
-    <div className="tabla-desplazable">
+    <div className="tabla-desplazable" tabIndex={0} role="region" aria-label="Disparos de la regla">
       <table data-disparos={disparos.length}>
         <thead>
           <tr>
