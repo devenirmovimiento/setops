@@ -9,6 +9,10 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+- (web) **Las alertas pendientes, en el título de la pestaña.** Con sesión (o en una web sin
+  contraseña) y alertas pendientes, la pestaña pasa a «(2) Cultivos · setops»: se ve con la web en
+  segundo plano. Cuenta lo mismo que el contador de la barra, se pone al día con el refresco en
+  vivo, y no sale en `/entrar`, en la vista de pared ni en la portada de la demo.
 - (web) **La demo enseña el centro de alertas completo.** `npm run sembrar` y el modo demo dejan en
   caja2 dos alertas resueltas (el corte de WiFi y el fallo pasajero del SCD40, del registro de
   eventos) y la de rellenar su depósito pospuesta hasta mañana, así que `/actividad/alertas` sale

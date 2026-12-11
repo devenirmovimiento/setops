@@ -53,6 +53,7 @@ const {
   ordenarNav,
   numerosCajas,
   textoContadorAlertas,
+  titulosPestana,
 } = await import("@/lib/navegacion");
 const { iconoDe } = await import("@/app/componentes/icono-nav");
 const { progresoFase, proximosPasos, resumenPanel } = await import("@/lib/panel-cultivos");
@@ -66,7 +67,6 @@ const { metadata: metaCultivos } = await import("@/app/cultivos/page");
 const { metadata: metaRecetas } = await import("@/app/recetas/page");
 const { metadata: metaCableado } = await import("@/app/referencia/cableado/page");
 const { generateMetadata: metaCultivo } = await import("@/app/cultivos/[id]/page");
-const { metadata: metaLayout } = await import("@/app/layout");
 const { guardarEstacion, listarEstaciones, eliminarEstacion } = await import("@/lib/estaciones");
 const { crearCultivo } = await import("@/lib/cultivos");
 const { EstacionSimulada } = await import("../simulador/estacion-simulada");
@@ -453,6 +453,12 @@ describe("barra lateral", () => {
     expect(html).not.toContain(">Menú<");
   });
 
+  it("el título de la pestaña empieza por «(N)» con alertas pendientes y queda igual sin ninguna", () => {
+    expect(titulosPestana(0)).toEqual({ default: "setops", template: "%s · setops" });
+    expect(titulosPestana(1)).toEqual({ default: "(1) setops", template: "(1) %s · setops" });
+    expect(titulosPestana(12).template).toBe("(12) %s · setops");
+  });
+
   it("el contador de alertas dice cuántas hay, y nada si no hay ninguna", () => {
     expect(textoContadorAlertas(0)).toBe("");
     expect(textoContadorAlertas(1)).toBe("1 alerta activa");
@@ -625,8 +631,8 @@ describe("estaciones, panel de cultivos y Sistema", () => {
 });
 
 describe("títulos", () => {
-  it("el layout lleva la plantilla «%s · setops»", () => {
-    expect(metaLayout.title).toEqual({ default: "setops", template: "%s · setops" });
+  it("sin alertas la plantilla es «%s · setops»", () => {
+    expect(titulosPestana(0)).toEqual({ default: "setops", template: "%s · setops" });
   });
 
   it("Cultivos, Recetas, Sistema, Cableado y un cultivo tienen títulos distintos", async () => {
