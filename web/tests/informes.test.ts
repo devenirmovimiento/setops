@@ -11,10 +11,12 @@ import { consumoVacio } from "@/lib/actividad";
 import { guardarConsumo, guardarPrecioKwh } from "@/lib/actividad-datos";
 import type { Canal, Notificacion } from "@/lib/canales-alerta";
 import { canalNtfy } from "@/lib/canales-alerta";
+import { listarActividad } from "@/lib/centro-actividad";
 import { anotar, cerrarCultivo, crearCultivo } from "@/lib/cultivos";
 import { abrirBaseDeDatos } from "@/lib/db";
 import { anotarEvento } from "@/lib/eventos";
 import {
+  AJUSTE_INFORME_PENDIENTE,
   AJUSTE_ULTIMA_SEMANA,
   PlanificadorInforme,
   informeSemanal,
@@ -346,6 +348,96 @@ describe("PlanificadorInforme", () => {
     expect(r).toMatchObject({ estado: "enviado" });
     if (r.estado !== "enviado") throw new Error();
     expect(r.fallos.map((f) => `${f.canal}:${f.estacion}`)).toEqual(["caido:caja1", "caido:caja2"]);
+  });
+});
+
+describe("PlanificadorInforme: reintentos en las vueltas siguientes", () => {
+  /** Canal que falla mientras el reloj no llega a `vuelve` (ms) y apunta lo que recibe. */
+  function caidoHasta(nombre: string, reloj: { ms: number }, vuelve: number) {
+    const c = { nombre, intentos: 0, recibidas: [] as Notificacion[] } as Canal & { intentos: number; recibidas: Notificacion[] };
+    c.enviar = async (n) => {
+      c.intentos++;
+      if (reloj.ms < vuelve) throw new Error("caído");
+      c.recibidas.push(n);
+    };
+    return c;
+  }
+  function bien(nombre: string): Canal & { recibidas: Notificacion[] } {
+    const recibidas: Notificacion[] = [];
+    return { nombre, recibidas, enviar: async (n) => void recibidas.push(n) };
+  }
+  /** Planificador cuya espera entre intentos avanza el reloj falso. */
+  function planificador(reloj: { ms: number }, canales: Canal[], instancia?: string) {
+    return new PlanificadorInforme({
+      db,
+      ahora: () => reloj.ms,
+      env: {},
+      canales,
+      zona: MADRID,
+      instancia,
+      esperar: async (ms) => {
+        reloj.ms += ms;
+      },
+    });
+  }
+
+  it("con un canal caído dos minutos a las 08:00, el informe llega cuando vuelve, una sola vez por canal y estación", async () => {
+    const reloj = { ms: madrid(2026, 11, 30, 8) * 1000 };
+    const ntfy = caidoHasta("ntfy", reloj, madrid(2026, 11, 30, 8, 2) * 1000);
+    const otro = bien("webhook");
+    const errores = vi.spyOn(console, "error").mockImplementation(() => {});
+    const p = planificador(reloj, [ntfy, otro]);
+    const r = await p.vuelta();
+    expect(r).toMatchObject({ estado: "enviado", semana: "2026-W48" });
+    if (r.estado !== "enviado") throw new Error();
+    // Las estaciones salen una tras otra: la segunda, ya con el canal de vuelta a las 08:02.
+    expect(r.fallos.map((f) => `${f.canal}:${f.estacion}`)).toEqual(["ntfy:caja1"]);
+    expect(otro.recibidas).toHaveLength(2);
+    const pendiente = JSON.parse(leerAjusteWeb(AJUSTE_INFORME_PENDIENTE, db)!);
+    expect(pendiente).toMatchObject({ periodo: "2026-W48", reintentos: 0 });
+
+    // Con el canal de vuelta, en la primera vuelta en que toca; dos procesos, uno solo lo hace.
+    let reintentos = 0;
+    for (let m = 2; m < 120; m++) {
+      reloj.ms = madrid(2026, 11, 30, 8, m) * 1000;
+      const rs = await Promise.all([p.vuelta(), planificador(reloj, [ntfy, otro], `otro-${m}`).vuelta()]);
+      for (const x of rs.filter((x) => x.estado === "reintentado")) {
+        reintentos++;
+        expect(x).toMatchObject({ semana: "2026-W48", quedan: [] });
+        if (x.estado === "reintentado") expect(x.entregados.map((e) => e.estacion)).toEqual(["caja1"]);
+      }
+    }
+    errores.mockRestore();
+    expect(reintentos).toBe(1);
+    expect(ntfy.recibidas.map((n) => n.estacion?.nombre)).toEqual(["caja2", "caja1"]);
+    expect(ntfy.recibidas.every((n) => n.informe?.semana === "2026-W48")).toBe(true);
+    expect(otro.recibidas).toHaveLength(2);
+    expect(leerAjusteWeb(AJUSTE_INFORME_PENDIENTE, db)).toBeNull();
+  });
+
+  it("si no vuelve en los dos días, queda un suceso en /actividad y no se reintenta más", async () => {
+    const reloj = { ms: madrid(2026, 11, 30, 8) * 1000 };
+    const ntfy = caidoHasta("ntfy", reloj, Infinity);
+    const errores = vi.spyOn(console, "error").mockImplementation(() => {});
+    const p = planificador(reloj, [ntfy, bien("webhook")]);
+    await p.vuelta();
+    for (reloj.ms = madrid(2026, 11, 30, 8, 5) * 1000; reloj.ms <= madrid(2026, 12, 2, 8) * 1000; reloj.ms += 5 * 60_000) {
+      expect((await p.vuelta()).estado).toMatch(/^(ya_enviado|reintentado)$/);
+    }
+    const intentos = ntfy.intentos;
+    expect(intentos).toBeGreaterThan(6);
+    // Dos días a media hora como mucho entre reintentos, por dos estaciones.
+    expect(intentos).toBeLessThan(2 * (6 + 2 * 48) + 6);
+    reloj.ms = madrid(2026, 12, 2, 8, 5) * 1000;
+    expect(await p.vuelta()).toMatchObject({ estado: "abandonado", semana: "2026-W48" });
+    for (; reloj.ms < madrid(2026, 12, 4) * 1000; reloj.ms += 30 * 60_000) await p.vuelta();
+    errores.mockRestore();
+    expect(ntfy.intentos).toBe(intentos);
+    const [suceso] = listarActividad({ tipos: ["canal"] }, { limite: 10 }, db).entradas;
+    expect(suceso).toMatchObject({ nombre: "Envío abandonado", gravedad: "aviso" });
+    expect(suceso.texto).toMatch(
+      /^No se ha entregado el informe semanal 2026-W48 de «caja1» por ntfy \(no se pudo conectar\), de «caja2» por ntfy \(no se pudo conectar\): se acabó su plazo tras \d+ reintentos$/,
+    );
   });
 });
 
