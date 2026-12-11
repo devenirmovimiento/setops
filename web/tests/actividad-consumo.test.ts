@@ -62,6 +62,23 @@ function serieVentilador(t: number, fracciones: number[]): FilaActividad[] {
 }
 
 describe("calcularActividad", () => {
+  it("pinta las salidas por función: el atomizador C junto a A y B, no detrás del calentador", () => {
+    const filas = [0, 1].map((i) =>
+      minuto(
+        T0 + i * 60,
+        { atomizador_a: 1, atomizador_b: 1, ventilador: 1, calentador: 1 },
+        {
+          on: { atomizador_a: 1, atomizador_b: 1, ventilador: 1, calentador: 1, atomizador_c: 1, luz: 1, ventilador_c: 1 },
+          n: { atomizador_a: 1, atomizador_b: 1, ventilador: 1, calentador: 1, atomizador_c: 1, luz: 1, ventilador_c: 1 },
+          funciones: { atomizador_c: "humedad", luz: "luz", ventilador_c: "extraccion" },
+        },
+      ),
+    );
+    const r = calcularActividad(filas, { desde_s: T0, hasta_s: T0 + 3_600, zona: UTC });
+    expect(Object.keys(r.total.salidas)).toEqual(["atomizador_a", "atomizador_b", "atomizador_c", "ventilador", "ventilador_c", "calentador", "luz"]);
+    expect(Object.keys(r.dias[0]!.salidas)).toEqual(Object.keys(r.total.salidas));
+  });
+
   it("cuenta tiempo, encendidos, ciclo de trabajo y duración media por minuto", () => {
     // Dos encendidos: uno de 3 min y otro de medio minuto, en 10 min con dato.
     const filas = serieVentilador(T0, [0, 1, 1, 1, 0, 0, 0.5, 0, 0, 0]);

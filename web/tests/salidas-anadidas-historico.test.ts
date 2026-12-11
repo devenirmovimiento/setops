@@ -178,7 +178,7 @@ describe("actividad, agua y energía", () => {
     expect(leerConsumo(caja.id, db)).toMatchObject({ atomizador_c: { potencia_w: 2, caudal_ml_h: 300 }, ventilador_c: { potencia_w: 10, caudal_ml_h: null } });
 
     const a = actividadEstacion(caja.id, T0, T0 + 2 * HORA, { db, zona: UTC });
-    expect(a.salidas.slice(-2)).toEqual(["atomizador_c", "ventilador_c"]);
+    expect(a.salidas).toEqual(["atomizador_a", "atomizador_b", "atomizador_c", "ventilador", "ventilador_c", "calentador"]);
     expect(a.funciones).toMatchObject({ atomizador_c: "humedad", ventilador_c: "extraccion" });
     const c = a.total.salidas.atomizador_c!;
     expect(c.encendido_s).toBe(3_600);
