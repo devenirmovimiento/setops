@@ -9,15 +9,22 @@
 // de 24 h. Con dos procesos sobre la misma base (despliegue rodante), solo copia el que
 // tiene el cerrojo `copias` de la tabla `lider` (src/lib/lider.ts).
 //
-// Un fallo (carpeta sin permisos, disco lleno) se registra con `console.error` y se ve en
-// `/sistema` y en `GET /api/salud`; no toca al recolector.
+// Un fallo (carpeta sin permisos, disco lleno) se registra con `console.error`, se ve en
+// `/sistema`, en «Qué toca ahora» del inicio y en `GET /api/salud`, y no toca al recolector.
+// El resultado del último intento se guarda en `ajustes_web` (`copias_ultimo_intento`), así
+// que lo ve también el proceso que no copia y sobrevive a un reinicio. El primer fallo de
+// una racha y la recuperación se avisan por los canales (src/lib/canales-alerta.ts, `tipo:
+// "copia"`); los reintentos de cada minuto, no.
 
 import { randomUUID } from "node:crypto";
-import { mkdirSync, readdirSync, renameSync, rmSync, statSync } from "node:fs";
+import { closeSync, createReadStream, fstatSync, mkdirSync, openSync, readdirSync, renameSync, rmSync, statSync } from "node:fs";
 import path from "node:path";
+import { Readable } from "node:stream";
 import { DatabaseSync } from "node:sqlite";
+import { canalesDesdeEntorno, describirErrorCanal, type Canal, type Notificacion } from "./canales-alerta";
 import { nombreCopia, volcarBase } from "./copia";
 import { db as dbCompartida } from "./db";
+import { modoDemo } from "./demo";
 import { tomarLiderazgo } from "./lider";
 import { anotarSucesoWeb } from "./sucesos-web";
 import { instanteLocal, partesLocales, zonaHoraria } from "./zona-horaria";
@@ -96,6 +103,8 @@ export interface CopiaEnDisco {
   nombre: string;
   /** Hora de escritura, segundos Unix. */
   mtime_s: number;
+  /** Tamaño en bytes. */
+  tamano: number;
 }
 
 /** Copias de la carpeta (solo las del patrón), de la más antigua a la más reciente. */
@@ -103,7 +112,15 @@ export function listarCopias(dir: string): CopiaEnDisco[] {
   return readdirSync(dir)
     .filter((n) => PATRON_COPIA.test(n))
     .sort()
-    .map((nombre) => ({ nombre, mtime_s: statSync(path.join(dir, nombre)).mtimeMs / 1000 }));
+    .flatMap((nombre) => {
+      try {
+        const st = statSync(path.join(dir, nombre));
+        return st.isFile() ? [{ nombre, mtime_s: st.mtimeMs / 1000, tamano: st.size }] : [];
+      } catch {
+        // Borrada entre leer la carpeta y mirarla (otro proceso rotando).
+        return [];
+      }
+    });
 }
 
 /** Borra las copias más antiguas hasta dejar `guardar`. Devuelve los nombres borrados. */
@@ -176,30 +193,98 @@ export interface EstadoCopias {
   ok: boolean | null;
   /** Mensaje del último fallo, si el último intento falló. */
   error: string | null;
+  /** Desde cuándo falla (segundos Unix): el primer fallo de la racha en curso. */
+  fallandoDesde: number | null;
 }
 
-interface Intento {
+/** Resultado del último intento, tal como se guarda en `ajustes_web`. */
+export interface IntentoCopia {
   ok: boolean;
   error: string | null;
+  /** Hora del intento, segundos Unix. */
+  ts: number;
+  /** Primer fallo de la racha en curso; `null` si salió bien. */
+  desde: number | null;
+  /** Carpeta en la que se intentó: si cambia `SETOPS_COPIAS_DIR`, el intento viejo no cuenta. */
+  dir: string;
 }
+
+/** Clave de `ajustes_web` con el último intento (JSON de `IntentoCopia`). */
+export const AJUSTE_INTENTO_COPIAS = "copias_ultimo_intento";
 
 const global_ = globalThis as unknown as {
   __setopsCopias?: NodeJS.Timeout;
-  __setopsCopiasIntento?: Intento;
+  /** Copia en memoria del último intento, por si la base no deja escribirlo (disco lleno). */
+  __setopsCopiasIntento?: IntentoCopia;
 };
 
+function esIntento(v: unknown): v is IntentoCopia {
+  const i = v as IntentoCopia | null;
+  return (
+    typeof i === "object" &&
+    i !== null &&
+    typeof i.ok === "boolean" &&
+    typeof i.ts === "number" &&
+    typeof i.dir === "string" &&
+    (i.error === null || typeof i.error === "string") &&
+    (i.desde === null || typeof i.desde === "number")
+  );
+}
+
 /**
- * Estado para `/sistema` y `GET /api/salud`. La última copia sale de la carpeta (vale
- * también en el proceso que no copia); el fallo, del último intento de este proceso.
+ * El último intento: el más reciente entre el guardado en la base y el que recuerda este
+ * proceso (que solo va por delante si no se pudo escribir). `null` si no hay ninguno.
  */
-export function estadoCopias(env: Record<string, string | undefined> = process.env): EstadoCopias {
+export function leerIntentoCopia(db: DatabaseSync = dbCompartida()): IntentoCopia | null {
+  let guardado: IntentoCopia | null = null;
+  try {
+    const f = db.prepare("SELECT valor FROM ajustes_web WHERE clave = ?").get(AJUSTE_INTENTO_COPIAS) as { valor: string } | undefined;
+    const v = f ? (JSON.parse(f.valor) as unknown) : null;
+    guardado = esIntento(v) ? v : null;
+  } catch {
+    // Base que no responde o valor roto: vale el de memoria.
+  }
+  const enMemoria = global_.__setopsCopiasIntento ?? null;
+  if (!guardado) return enMemoria;
+  if (!enMemoria) return guardado;
+  return enMemoria.ts > guardado.ts ? enMemoria : guardado;
+}
+
+/** Guarda el último intento en la base y en la memoria del proceso. Nunca lanza. */
+export function guardarIntentoCopia(intento: IntentoCopia, db: DatabaseSync = dbCompartida()): void {
+  global_.__setopsCopiasIntento = intento;
+  try {
+    db.prepare(
+      `INSERT INTO ajustes_web (clave, valor, actualizado_en) VALUES (?, ?, ?)
+       ON CONFLICT (clave) DO UPDATE SET valor = excluded.valor, actualizado_en = excluded.actualizado_en`,
+    ).run(AJUSTE_INTENTO_COPIAS, JSON.stringify(intento), Math.floor(intento.ts));
+  } catch (e) {
+    console.error(`[setops] No se ha podido guardar el resultado de la copia programada: ${(e as Error).message}`);
+  }
+}
+
+/**
+ * Estado para `/sistema`, «Qué toca ahora» y `GET /api/salud`. La última copia sale de la
+ * carpeta y el último intento de `ajustes_web`: valen también en el proceso que no copia.
+ */
+export function estadoCopias(
+  env: Record<string, string | undefined> = process.env,
+  db: DatabaseSync | null = null,
+): EstadoCopias {
   let config: ConfigCopias | null;
   try {
     config = leerConfigCopias(env);
   } catch (e) {
-    return { configuradas: true, dir: env.SETOPS_COPIAS_DIR?.trim() ?? null, ultima: null, ok: false, error: (e as Error).message };
+    return {
+      configuradas: true,
+      dir: env.SETOPS_COPIAS_DIR?.trim() ?? null,
+      ultima: null,
+      ok: false,
+      error: (e as Error).message,
+      fallandoDesde: null,
+    };
   }
-  if (!config) return { configuradas: false, dir: null, ultima: null, ok: null, error: null };
+  if (!config) return { configuradas: false, dir: null, ultima: null, ok: null, error: null, fallandoDesde: null };
 
   let ultima: number | null = null;
   let errorCarpeta: string | null = null;
@@ -209,10 +294,102 @@ export function estadoCopias(env: Record<string, string | undefined> = process.e
   } catch (e) {
     errorCarpeta = `no se puede leer la carpeta de copias: ${(e as Error).message}`;
   }
-  const intento = global_.__setopsCopiasIntento;
-  if (intento) return { configuradas: true, dir: config.dir, ultima, ok: intento.ok, error: intento.error };
-  if (errorCarpeta) return { configuradas: true, dir: config.dir, ultima, ok: false, error: errorCarpeta };
-  return { configuradas: true, dir: config.dir, ultima, ok: ultima === null ? null : true, error: null };
+  let intento: IntentoCopia | null = null;
+  try {
+    intento = leerIntentoCopia(db ?? dbCompartida());
+  } catch {
+    // Sin base: solo lo que dice la carpeta.
+  }
+  if (intento && intento.dir === config.dir) {
+    return {
+      configuradas: true,
+      dir: config.dir,
+      ultima,
+      ok: intento.ok,
+      error: intento.error,
+      fallandoDesde: intento.ok ? null : (intento.desde ?? intento.ts),
+    };
+  }
+  if (errorCarpeta) return { configuradas: true, dir: config.dir, ultima, ok: false, error: errorCarpeta, fallandoDesde: null };
+  return { configuradas: true, dir: config.dir, ultima, ok: ultima === null ? null : true, error: null, fallandoDesde: null };
+}
+
+// ------------------------------------------------------------------ avisos por los canales
+
+/** Intentos por canal de un aviso de copia, y la espera entre ellos. */
+const INTENTOS_AVISO = 3;
+const ESPERA_REINTENTO_AVISO_MS = 30_000;
+const TIMEOUT_CANAL_MS = 10_000;
+
+/**
+ * La notificación `tipo: "copia"`: `fallida` en el primer fallo de una racha, `recuperada`
+ * cuando vuelve a salir una copia. Lleva el motivo del fallo (va a los canales de la propia
+ * persona) y la ruta de /sistema, donde están las copias.
+ */
+export function notificacionCopia(
+  aviso: { estado: "fallida"; error: string } | { estado: "recuperada"; archivo: string },
+  ahora_ms: number,
+): Notificacion {
+  const ts = new Date(ahora_ms).toISOString();
+  if (aviso.estado === "fallida") {
+    return {
+      tipo: "copia",
+      gravedad: "grave",
+      titulo: "La copia de seguridad ha fallado",
+      mensaje: `No se pudo hacer la copia de seguridad programada: ${aviso.error}. Se reintenta sola; mira «Sistema».`,
+      ts,
+      alerta: null,
+      estacion: null,
+      copia: { estado: "fallida", error: aviso.error, archivo: null, ruta: "/sistema#copia" },
+    };
+  }
+  return {
+    tipo: "copia",
+    gravedad: "aviso",
+    titulo: "Las copias de seguridad vuelven a funcionar",
+    mensaje: `Copia de seguridad programada hecha: ${aviso.archivo}.`,
+    ts,
+    alerta: null,
+    estacion: null,
+    copia: { estado: "recuperada", error: null, archivo: aviso.archivo, ruta: "/sistema#copia" },
+  };
+}
+
+export interface OpcionesAvisoCopia {
+  canales?: Canal[];
+  fetch?: typeof fetch;
+  /** Espera entre reintentos, sustituible en los tests. */
+  esperar?: (ms: number) => Promise<void>;
+}
+
+/**
+ * Envía un aviso de copia por todos los canales a la vez, con tres intentos por canal.
+ * Nunca lanza: devuelve los canales que no lo recibieron y su motivo (sin la dirección).
+ */
+export async function enviarAvisoCopia(n: Notificacion, o: OpcionesAvisoCopia = {}): Promise<{ canal: string; error: string }[]> {
+  const canales = o.canales ?? canalesDesdeEntorno().canales;
+  const fetch_ = o.fetch ?? ((...a: Parameters<typeof fetch>) => globalThis.fetch(...a));
+  const esperar = o.esperar ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms).unref()));
+  const fallos: { canal: string; error: string }[] = [];
+  await Promise.all(
+    canales.map(async (canal) => {
+      let error = "";
+      for (let intento = 1; intento <= INTENTOS_AVISO; intento++) {
+        try {
+          await canal.enviar(n, { fetch: fetch_, timeoutMs: TIMEOUT_CANAL_MS });
+          return;
+        } catch (e) {
+          error = describirErrorCanal(e, TIMEOUT_CANAL_MS);
+          console.error(
+            `[setops] Copias: no se ha podido avisar por ${canal.nombre} (intento ${intento} de ${INTENTOS_AVISO}): ${error}.`,
+          );
+          if (intento < INTENTOS_AVISO) await esperar(ESPERA_REINTENTO_AVISO_MS * intento);
+        }
+      }
+      fallos.push({ canal: canal.nombre, error });
+    }),
+  );
+  return fallos;
 }
 
 export interface OpcionesVuelta extends OpcionesHacerCopia {
@@ -220,6 +397,15 @@ export interface OpcionesVuelta extends OpcionesHacerCopia {
   instancia: string;
   /** Reloj en ms, para tests. */
   ahora?: () => number;
+  /**
+   * Quien manda el aviso del primer fallo y de la recuperación. Por defecto, por los canales
+   * del entorno y sin esperar (la vuelta no se bloquea por un canal lento).
+   */
+  notificar?: (n: Notificacion) => void;
+}
+
+function notificarPorCanales(n: Notificacion): void {
+  void enviarAvisoCopia(n).catch((e: unknown) => console.error(`[setops] Copias: fallo al avisar: ${(e as Error).message}`));
 }
 
 /**
@@ -243,7 +429,14 @@ export function vueltaCopias(o: OpcionesVuelta): "sin-cerrojo" | "no-toca" | "co
     const programada = horaProgramadaAnterior(ahora_s, o.config.hora, o.config.minuto, zona);
     if (!tocaCopia(ultima, ahora_s, programada)) return "no-toca";
     const { nombre, borradas } = hacerCopiaProgramada(o.config, { db, zona, ahora_s });
-    global_.__setopsCopiasIntento = { ok: true, error: null };
+    const antes = intentoAnterior(db, o.config.dir);
+    const recuperada = antes?.ok === false;
+    guardarIntentoCopia({ ok: true, error: null, ts: ahora_s, desde: null, dir: o.config.dir }, db);
+    if (recuperada) {
+      (o.notificar ?? notificarPorCanales)(
+        notificacionCopia({ estado: "recuperada", archivo: nombre }, ahora_s * 1000),
+      );
+    }
     // Queda en la actividad (/actividad): la copia en sí no deja rastro en la base.
     anotarSucesoWeb(
       {
@@ -251,8 +444,9 @@ export function vueltaCopias(o: OpcionesVuelta): "sin-cerrojo" | "no-toca" | "co
         gravedad: "info",
         mensaje:
           `Copia de seguridad programada hecha: ${nombre}` +
-          (borradas.length === 0 ? "" : borradas.length === 1 ? " (borrada la más antigua)" : ` (borradas ${borradas.length} antiguas)`),
-        datos: { archivo: nombre, borradas: borradas.length },
+          (borradas.length === 0 ? "" : borradas.length === 1 ? " (borrada la más antigua)" : ` (borradas ${borradas.length} antiguas)`) +
+          (recuperada ? "; vuelven a funcionar tras fallar" : ""),
+        datos: { archivo: nombre, borradas: borradas.length, ...(recuperada ? { recuperada: true } : {}) },
       },
       ahora_s,
       db,
@@ -263,9 +457,16 @@ export function vueltaCopias(o: OpcionesVuelta): "sin-cerrojo" | "no-toca" | "co
     );
     return "copiada";
   } catch (e) {
-    const mensaje = (e as Error).message;
-    const repetido = global_.__setopsCopiasIntento?.ok === false && global_.__setopsCopiasIntento.error === mensaje;
-    global_.__setopsCopiasIntento = { ok: false, error: mensaje };
+    // El temporal lleva un nombre aleatorio: sin quitarlo, cada reintento sería un motivo
+    // «nuevo» y la actividad apuntaría un fallo por minuto.
+    const mensaje = (e as Error).message.replace(/\.setops-copia-temporal-[0-9a-f-]+\.db/g, ".setops-copia-temporal.db");
+    const antes = intentoAnterior(db, o.config.dir);
+    const enRacha = antes?.ok === false;
+    const repetido = enRacha && antes.error === mensaje;
+    guardarIntentoCopia({ ok: false, error: mensaje, ts: ahora_s, desde: enRacha ? (antes.desde ?? antes.ts) : ahora_s, dir: o.config.dir }, db);
+    // Por los canales, solo el primer fallo de la racha (aunque cambie el motivo): se
+    // reintenta cada minuto y no se avisa en cada vuelta. La racha sobrevive a un reinicio.
+    if (!enRacha) (o.notificar ?? notificarPorCanales)(notificacionCopia({ estado: "fallida", error: mensaje }, ahora_s * 1000));
     // Se reintenta cada minuto: a la actividad va el primer fallo, no uno por vuelta.
     if (!repetido) {
       anotarSucesoWeb(
@@ -279,7 +480,67 @@ export function vueltaCopias(o: OpcionesVuelta): "sin-cerrojo" | "no-toca" | "co
   }
 }
 
-/** Olvida el planificador y el último intento (para tests). */
+// ------------------------------------------------------------------ descarga de una copia
+
+const sinCache = { "Cache-Control": "no-store" };
+
+/**
+ * Respuesta de `GET /api/copia/<nombre>`: una de las copias programadas de la carpeta, como
+ * descarga. Solo sirve nombres con el patrón de `nombreCopia` (sin barras ni `..`, que el
+ * patrón no admite) y solo dentro de `SETOPS_COPIAS_DIR`; cualquier otro nombre, o una copia
+ * que ya no está, da 404. En la demo, 403. La sesión la comprueba la ruta.
+ */
+export function respuestaCopiaGuardada(nombre: string, env: Record<string, string | undefined> = process.env): Response {
+  if (modoDemo(env)) {
+    return Response.json({ error: "demo", mensaje: "En la demo no se descargan las copias de la base de datos." }, { status: 403, headers: sinCache });
+  }
+  const noEsta = () => Response.json({ error: "no_encontrada", mensaje: "No hay ninguna copia con ese nombre." }, { status: 404, headers: sinCache });
+  if (!PATRON_COPIA.test(nombre)) return noEsta();
+  let config: ConfigCopias | null;
+  try {
+    config = leerConfigCopias(env);
+  } catch {
+    config = null;
+  }
+  if (!config) return noEsta();
+  const ruta = path.join(config.dir, nombre);
+  // Redundante con el patrón, pero barato: la ruta tiene que quedar justo dentro de la carpeta.
+  if (path.dirname(path.resolve(ruta)) !== config.dir || path.basename(ruta) !== nombre) return noEsta();
+  // Se abre antes de responder: si la rotación la borra mientras se descarga, se sigue
+  // leyendo por el descriptor.
+  let fd: number;
+  try {
+    fd = openSync(ruta, "r");
+  } catch {
+    return noEsta();
+  }
+  let tamano: number;
+  try {
+    const st = fstatSync(fd);
+    if (!st.isFile()) throw new Error("no es un archivo");
+    tamano = st.size;
+  } catch {
+    closeSync(fd);
+    return noEsta();
+  }
+  const cuerpo = Readable.toWeb(createReadStream("", { fd, autoClose: true })) as ReadableStream<Uint8Array>;
+  return new Response(cuerpo, {
+    headers: {
+      "Content-Type": "application/vnd.sqlite3",
+      "Content-Length": String(tamano),
+      "Content-Disposition": `attachment; filename="${nombre}"`,
+      ...sinCache,
+    },
+  });
+}
+
+/** El intento anterior en la misma carpeta; el de otra carpeta no cuenta. */
+function intentoAnterior(db: DatabaseSync, dir: string): IntentoCopia | null {
+  const i = leerIntentoCopia(db);
+  return i && i.dir === dir ? i : null;
+}
+
+/** Olvida el planificador y el último intento de la memoria (para tests). */
 export function reiniciarCopiasProgramadas(): void {
   if (global_.__setopsCopias) clearInterval(global_.__setopsCopias);
   global_.__setopsCopias = undefined;
@@ -301,9 +562,8 @@ export function iniciarCopiasProgramadas(env: Record<string, string | undefined>
   try {
     config = leerConfigCopias(env);
   } catch (e) {
-    const mensaje = (e as Error).message;
-    global_.__setopsCopiasIntento = { ok: false, error: mensaje };
-    console.error(`[setops] ${mensaje} No se hacen copias programadas.`);
+    // `estadoCopias` lo vuelve a leer del entorno y lo enseña en /sistema.
+    console.error(`[setops] ${(e as Error).message} No se hacen copias programadas.`);
     return false;
   }
   if (!config) return false;

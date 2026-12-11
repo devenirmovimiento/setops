@@ -9,6 +9,18 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+- (web) **Las copias de seguridad avisan cuando fallan o se atrasan, y se descargan desde
+  «Sistema».** Una copia automática que fallaba (carpeta sin permisos, disco lleno) solo dejaba
+  un suceso y una línea en «Sistema». Ahora el primer fallo de cada racha y la vuelta a
+  funcionar llegan por ntfy, el webhook o Telegram (tipo nuevo `copia`), sin repetirse cada
+  minuto ni tras un reinicio; el inicio lo dice en «Qué toca ahora» (grave si el último intento
+  falló, aviso si la última copia tiene más de dos días), sin contar en ninguna caja, y el
+  resultado del último intento se guarda en la base, así que «Sistema» lo enseña aunque lo pinte
+  otro proceso. «Sistema» lista las copias de la carpeta con su fecha y su tamaño, y cada una se
+  descarga con sesión (`GET /api/copia/<nombre>`, solo nombres de copia; en la demo, no). De
+  paso, `GET /api/salud` sin sesión ya no lleva el texto de los errores, que podía traer rutas
+  del servidor: solo `ok: false`.
+
 - (web) **Pasar de subsección deslizando el dedo.** En un móvil o una tablet, deslizar hacia la
   izquierda lleva a la subsección siguiente de la sección (de «En curso» a «Todos» en Cultivos,
   de «Ahora» a la siguiente en una estación…) y hacia la derecha a la anterior, como ← y → con

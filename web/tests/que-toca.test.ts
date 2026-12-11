@@ -2,7 +2,7 @@
 // las tareas que tocan y lo que pasa en las cajas, priorizada y sin repetir nada.
 
 import { describe, expect, it } from "vitest";
-import { colaQueToca, finDeFase, loProximo, sinAlertasActivas, type AlertaQueToca, type CajaQueToca } from "@/lib/que-toca";
+import { COPIA_ATRASADA_S, colaQueToca, elementosCopias, finDeFase, loProximo, sinAlertasActivas, type AlertaQueToca, type CajaQueToca } from "@/lib/que-toca";
 import type { TareaConNombres } from "@/lib/tareas";
 
 const HOY = 1_780_000_000;
@@ -50,6 +50,45 @@ function tarea(id: number, vence: number | null, extra: Partial<TareaConNombres>
     ...extra,
   };
 }
+
+describe("las copias de seguridad en la cola", () => {
+  const copias = (extra: Partial<Parameters<typeof elementosCopias>[0]> = {}) => ({
+    configuradas: true,
+    ultima: HOY - 3600,
+    ok: true as boolean | null,
+    error: null as string | null,
+    fallandoDesde: null as number | null,
+    ...extra,
+  });
+
+  it("grave si el último intento falló, sin caja y con el motivo", () => {
+    const [e, ...resto] = elementosCopias(copias({ ok: false, error: "EACCES", fallandoDesde: HOY - 600 }), HOY);
+    expect(resto).toEqual([]);
+    expect(e).toMatchObject({ tipo: "copia", gravedad: "grave", caja: null, desde: HOY - 600, ir: { href: "/sistema#copia" } });
+    expect(e.detalle).toContain("EACCES");
+  });
+
+  it("aviso si la última copia tiene más de dos días, y nada si es reciente o no hay copias configuradas", () => {
+    expect(elementosCopias(copias({ ultima: HOY - COPIA_ATRASADA_S - 60 }), HOY)).toEqual([
+      expect.objectContaining({ tipo: "copia", gravedad: "aviso", caja: null, desde: HOY - COPIA_ATRASADA_S - 60 }),
+    ]);
+    expect(elementosCopias(copias({ ultima: HOY - COPIA_ATRASADA_S + 60 }), HOY)).toEqual([]);
+    expect(elementosCopias(copias({ ultima: null, ok: null }), HOY)).toEqual([]);
+    expect(elementosCopias({ configuradas: false, ultima: null, ok: null, error: null, fallandoDesde: null }, HOY)).toEqual([]);
+  });
+
+  it("se ordenan con lo demás y no cuentan en ninguna caja", () => {
+    const sistema = elementosCopias(copias({ ok: false, error: "x", fallandoDesde: HOY - 60 }), HOY);
+    const cola = colaQueToca({
+      cajas: [caja(1, { alertas: [alerta("temperatura", "aviso")] })],
+      tareas: [tarea(1, HOY - 86_400 * 2)],
+      inicioHoy_s: HOY - 3600,
+      sistema,
+    });
+    expect(cola.map((e) => e.tipo)).toEqual(["copia", "tarea", "alerta"]);
+    expect(cola.filter((e) => e.caja?.id === 1).map((e) => e.tipo)).toEqual(["alerta"]);
+  });
+});
 
 describe("colaQueToca", () => {
   it("prioriza: lo grave, las tareas vencidas, los avisos, las tareas de hoy y lo que solo informa", () => {

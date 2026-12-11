@@ -176,9 +176,21 @@ nombre: lo demás que haya en la carpeta no se toca. Si la web estaba apagada a 
 la copia se hace al arrancar si la última tiene más de 24 h. Con dos procesos sobre la
 misma base (despliegue rodante) solo copia el que tiene el cerrojo `copias` de la tabla
 `lider`. Un fallo (carpeta sin permisos, disco lleno) se escribe en el registro, se ve en
-**Sistema** y en `GET /api/salud` (`copia.ok` y `copia.error`) y no afecta al sondeo de
-las estaciones. Una hora o un número de copias que no valen también son un fallo: no se
-copia ni se borra nada.
+**Sistema**, en «Qué toca ahora» del inicio y en `GET /api/salud` (`copia.ok`; `copia.error`
+solo con sesión) y no afecta al sondeo de las estaciones. El resultado del último intento se
+guarda en `ajustes_web` (`copias_ultimo_intento`), así que lo ve también el proceso que no
+copia y sobrevive a un reinicio. El primer fallo de cada racha y la primera copia buena
+después se avisan por los canales de alerta (`tipo: "copia"`, ver «Alertas y
+notificaciones»); los reintentos de cada minuto, no. «Qué toca ahora» lo dice sin caja (no
+cuenta en el estado de ninguna): grave si el último intento falló, aviso si la última copia
+tiene más de dos días. Una hora o un número de copias que no valen también son un fallo: no
+se copia ni se borra nada.
+
+**Sistema** lista las copias de la carpeta, de la más reciente a la más antigua, con su fecha
+y su tamaño, y cada una se descarga por `GET /api/copia/<nombre>`: con sesión, solo nombres
+con el patrón `setops-copia-AAAA-MM-DD-HHMM.db` (sin barras ni `..`) y solo dentro de
+`SETOPS_COPIAS_DIR`; cualquier otro nombre, o una copia que ya no está, da 404. En la demo,
+403.
 
 > Una copia en el mismo disco que la base no protege de perder el disco. Pon
 > `SETOPS_COPIAS_DIR` en otro disco o en una carpeta que se copie fuera de la máquina
@@ -203,7 +215,7 @@ La web no tiene usuarios. Funciona de dos modos, según la variable `SETOPS_CLAV
   estaciones, darlas de baja, cambiar sus consignas, actualizar su firmware y descargar el
   histórico y la copia de la base de datos.
 - **Con `SETOPS_CLAVE`**, todo pide una sesión: las páginas llevan a `/entrar`, donde se
-  escribe esa contraseña, y la exportación CSV, `GET /api/copia`, las fotos del diario
+  escribe esa contraseña, y la exportación CSV, `GET /api/copia` (y `/api/copia/<nombre>`), las fotos del diario
   (`/cultivos/fotos/<id>`) y las acciones del panel responden `401` sin ella. Solo `GET /api/salud` (el `HEALTHCHECK`), la página de entrada,
   el manifiesto, los iconos, el service worker y la página sin conexión (ver «Como aplicación») quedan libres. La sesión es una cookie `HttpOnly` y `SameSite=Lax` firmada con una clave
   derivada de la contraseña, dura 30 días y se cierra con «Salir» en la cabecera; cambiar
@@ -313,8 +325,10 @@ Cómo es la imagen (`Dockerfile`):
 - `HEALTHCHECK` contra `GET /api/salud`, que responde 200 con las migraciones aplicadas,
   el número de estaciones, la hora de la última lectura guardada (`ultimaLectura`, Unix
   en segundos), si ese proceso es el que sondea (`recolector`) y el estado de las copias
-  automáticas (`copia`: `configuradas`, `ultima` en segundos Unix, `ok` y `error`; un fallo
-  de copia no cambia el código), o 503 si la base de datos falla. No pregunta a las estaciones: una caja
+  automáticas (`copia`: `configuradas`, `ultima` en segundos Unix, `ok` y, solo con sesión,
+  `error`; un fallo de copia no cambia el código), o 503 si la base de datos falla. Es pública:
+  sin una sesión (con `SETOPS_CLAVE` y su cookie) no lleva el texto de ningún error, que puede
+  traer rutas del servidor; el actualizador solo lee `ok` y `version`. No pregunta a las estaciones: una caja
   apagada no pone el contenedor como enfermo.
 - Copia de seguridad: descarga `GET /api/copia` con el contenedor en marcha, o activa las
   copias automáticas con `SETOPS_COPIAS_DIR` en un segundo volumen (ver
@@ -479,7 +493,7 @@ exponer la web fuera de una red privada:
   llegar a Next (JSON para las acciones, una página con «Volver» para un formulario sin
   JavaScript), `exigirSesion()` la rechaza también (`SoloLectura`) y
   `tests/acciones-protegidas.test.ts` comprueba que toda acción de servidor pasa por ahí.
-  `GET /api/copia` da 403. Los botones que escribirían enseñan «En la demo no se puede
+  `GET /api/copia` y `GET /api/copia/<nombre>` dan 403. Los botones que escribirían enseñan «En la demo no se puede
   modificar nada» sin enviar nada (`guarda-demo.tsx`); los filtros y la búsqueda funcionan.
   Ni el tema ni plegar la barra se guardan: también son POST. Las **vistas** se miran y se
   cambian (el desplegable de la barra es un GET que deja una cookie, ver «Vistas»; la demo
@@ -3471,7 +3485,7 @@ ninguno la web no hace ninguna petición saliente** y las alertas se siguen vien
 | Variable | Canal | Qué se envía |
 |---|---|---|
 | `SETOPS_NTFY_URL` | Tema de [ntfy](https://ntfy.sh/), con la dirección completa (`http://ntfy.lan/setops`) | `POST` con el texto en el cuerpo y las cabeceras `Title`, `Priority` (`high` si es grave, `low` en el informe semanal y en el resumen de tareas) y `Tags` |
-| `SETOPS_WEBHOOK_URL` | Webhook genérico | `POST` con JSON: `origen` (`"setops"`), `tipo` (`activada`, `recordatorio`, `resuelta`, `prueba`, `informe`, `tareas` o `regla`), `gravedad` (`aviso` o `grave`), `titulo`, `mensaje`, `ts`, `alerta` (`id`, `regla`, `clave`, `estado`, `desde`, `activada_en`, `resuelta_en`) y `estacion` (`id`, `nombre`, `mac`, `direccion`); las fechas en ISO 8601, `alerta` y `estacion` a `null` en la de prueba y `alerta` a `null` en el informe, que lleva además `informe` (`semana` como `2026-W48`, `desde`, `hasta` y `ruta`, la de su página en la web); el resumen diario de tareas lleva `alerta` y `estacion` a `null` y `tareas` (`dia` como `2026-12-01`, `vencidas`, `hoy` y `ruta`); el aviso de una regla lleva `alerta` a `null`, `estacion` (la caja, o la del cultivo) y `regla` (`id`, `nombre` y `ruta`) |
+| `SETOPS_WEBHOOK_URL` | Webhook genérico | `POST` con JSON: `origen` (`"setops"`), `tipo` (`activada`, `recordatorio`, `resuelta`, `prueba`, `informe`, `tareas`, `regla` o `copia`), `gravedad` (`aviso` o `grave`), `titulo`, `mensaje`, `ts`, `alerta` (`id`, `regla`, `clave`, `estado`, `desde`, `activada_en`, `resuelta_en`) y `estacion` (`id`, `nombre`, `mac`, `direccion`); las fechas en ISO 8601, `alerta` y `estacion` a `null` en la de prueba y `alerta` a `null` en el informe, que lleva además `informe` (`semana` como `2026-W48`, `desde`, `hasta` y `ruta`, la de su página en la web); el resumen diario de tareas lleva `alerta` y `estacion` a `null` y `tareas` (`dia` como `2026-12-01`, `vencidas`, `hoy` y `ruta`); el aviso de una regla lleva `alerta` a `null`, `estacion` (la caja, o la del cultivo) y `regla` (`id`, `nombre` y `ruta`); el de las copias de seguridad programadas lleva `alerta` y `estacion` a `null` y `copia` (`estado`: `fallida`, con `gravedad: "grave"` y el motivo en `error`, o `recuperada`, con `gravedad: "aviso"` y el `archivo` de la copia buena; y `ruta`, `/sistema#copia`) |
 | `SETOPS_TELEGRAM_TOKEN` y `SETOPS_TELEGRAM_CHAT` | Bot de Telegram (hacen falta las dos) | `sendMessage` al chat, con título y texto |
 
 La web es local y no necesita ningún servicio en la nube: **ntfy.sh y Telegram son
@@ -4207,8 +4221,8 @@ vuelve a crear; las demás estaciones no se tocan. Mejor usarla con una base apa
 | `src/lib/vistas.ts`, `src/lib/vistas-claves.ts`, `src/lib/vistas-estado.ts`, `src/lib/vista-activa.ts`, `src/app/acciones-vistas.ts`, `src/app/vistas/usar/`, `src/app/sistema/vistas/`, `src/app/componentes/controles-vista.tsx`, `src/app/componentes/selector-vista.tsx` | Vistas (migración 41): las vistas y lo que oculta cada una, sus claves por patrón de página, la vista de la petición, sus acciones, el cambio de vista por GET, «Gestionar vistas», las casillas de «Editar vista» y el desplegable de la barra |
 | `src/lib/exportar-inventario.ts`, `src/app/inventario/insumos.csv/`, `src/app/inventario/movimientos.csv/` | Exportación del inventario a CSV |
 | `src/lib/recetas-archivo.ts`, `src/app/recetas/[id]/receta.json/`, `src/app/recetas/importar-receta.tsx` | Exportar una receta como archivo JSON e importarla (validada y como propia) |
-| `src/lib/copia.ts`, `src/app/api/copia/` | `GET /api/copia`: copia de seguridad de la base de datos |
-| `src/lib/copias-programadas.ts` | Copias automáticas diarias con rotación (`SETOPS_COPIAS_DIR`) |
+| `src/lib/copia.ts`, `src/app/api/copia/` | `GET /api/copia`: copia de seguridad de la base de datos; `GET /api/copia/<nombre>`: descarga de una copia automática |
+| `src/lib/copias-programadas.ts` | Copias automáticas diarias con rotación (`SETOPS_COPIAS_DIR`), el último intento en `ajustes_web`, sus avisos por los canales y la descarga de cada una |
 | `src/lib/eventos.ts` | Registro de eventos de cada estación: anotarlos y listarlos por páginas, con orden y filtro |
 | `src/lib/tabla.ts` | Estado de una tabla de datos en la URL: orden, filtro y página, y aplicarlos en memoria |
 | `src/lib/busqueda.ts`, `src/lib/busqueda-formato.ts`, `src/app/buscar/`, `src/app/api/buscar/` | Búsqueda global (la paleta de Ctrl+K y `/buscar`): qué se busca y cómo, sin acentos ni mayúsculas; el resaltado y los extractos |
