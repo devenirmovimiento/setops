@@ -51,17 +51,18 @@ Mando mando_de(const EntradasControl& entradas, Actuador actuador) {
 }
 
 // Una salida en modo manual que depende de un sensor (atomizadores y calentador): encendida
-// si lo pide la persona, el sensor da lecturas y hay agua; sin tiempo máximo y sin apuntar
-// nada en el vigilante de efecto.
+// si lo pide la persona, el sensor da lecturas, hay agua y (las de calor) no pasa del techo de
+// temperatura; sin tiempo máximo y sin apuntar nada en el vigilante de efecto.
 EstadoActuador decidir_manual(GuardaTiempo& guarda, const VigilanteEfecto& efecto, Mando mando,
-                              bool sensor_ok, bool sin_agua, uint32_t ahora_s) {
+                              bool sensor_ok, bool sin_agua, bool sobre_techo, uint32_t ahora_s) {
   const bool pide = mando == Mando::ManualEncendido;
-  const bool encendido = pide && sensor_ok && !sin_agua;
+  const bool encendido = pide && sensor_ok && !sin_agua && !sobre_techo;
   guarda.manual(encendido, ahora_s);
-  const char* motivo = encendido ? motivo::MANUAL
-                       : !pide   ? motivo::MANUAL
-                       : sin_agua ? motivo::SIN_AGUA
-                                  : motivo::FALLO_SENSOR;
+  const char* motivo = encendido   ? motivo::MANUAL
+                       : !pide     ? motivo::MANUAL
+                       : sin_agua  ? motivo::SIN_AGUA
+                       : !sensor_ok ? motivo::FALLO_SENSOR
+                                    : motivo::SOBRETEMPERATURA;
   EstadoActuador estado = foto(guarda, ahora_s, motivo);
   estado.sin_efecto = efecto.sin_efecto();
   estado.sin_efecto_desde_s = efecto.sin_efecto_desde_s();
@@ -84,16 +85,22 @@ EstadoActuador decidir_manual(GuardaTiempo& guarda, const VigilanteEfecto& efect
 // `sin_agua` (solo los atomizadores, con el sensor de nivel del depósito) es otro apagado
 // más, también para la prueba de salidas: no se pide nada y el vigilante se queda como
 // estaba, porque un depósito vacío no dice nada del efecto del atomizador.
+// `sobre_techo` (solo las salidas de calor) es el techo de temperatura del manual y de la
+// prueba (TEMPERATURA_TECHO_MANUAL_C): apaga lo que pide la persona, nunca lo del lazo.
 EstadoActuador decidir_por_sensor(GuardaTiempo& guarda, VigilanteEfecto& efecto, bool sensor_ok,
                                   bool pide, const char* motivo_parada, bool en_reposo,
-                                  bool sin_agua, Mando mando, double valor, double subida_minima,
-                                  uint32_t ahora_s, uint32_t maximo_s, uint32_t pausa_s) {
+                                  bool sin_agua, bool sobre_techo, Mando mando, double valor,
+                                  double subida_minima, uint32_t ahora_s, uint32_t maximo_s,
+                                  uint32_t pausa_s) {
   const bool en_pausa = motivo_parada != nullptr;
   bool permitido = efecto.permite(ahora_s);
-  if (es_manual(mando)) return decidir_manual(guarda, efecto, mando, sensor_ok, sin_agua, ahora_s);
+  if (es_manual(mando)) {
+    return decidir_manual(guarda, efecto, mando, sensor_ok, sin_agua, sobre_techo, ahora_s);
+  }
   bool estaba_bloqueado = guarda.bloqueado();
   bool en_prueba = mando != Mando::Lazo;
-  bool pedido = !sin_agua && (en_prueba ? mando == Mando::PruebaEncendida
+  const bool prueba_sobre_techo = mando == Mando::PruebaEncendida && sobre_techo;
+  bool pedido = !sin_agua && (en_prueba ? mando == Mando::PruebaEncendida && !sobre_techo
                                         : sensor_ok && pide && !en_pausa && !en_reposo);
   bool encendido = guarda.actualizar(pedido && permitido, ahora_s, maximo_s, pausa_s);
   if (en_prueba) {
@@ -109,6 +116,7 @@ EstadoActuador decidir_por_sensor(GuardaTiempo& guarda, VigilanteEfecto& efecto,
   const char* motivo = encendido ? (en_prueba ? motivo::PRUEBA : motivo::BAJO_CONSIGNA)
                        : en_pausa           ? motivo_parada
                        : sin_agua           ? motivo::SIN_AGUA
+                       : prueba_sobre_techo ? motivo::SOBRETEMPERATURA
                        : efecto.bloqueado() ? motivo::SIN_EFECTO
                        : guarda.bloqueado() ? motivo::TIEMPO_MAXIMO
                        : en_prueba          ? motivo::PRUEBA
@@ -433,12 +441,12 @@ const SalidasControl& LazoControl::actualizar(const EntradasControl& entradas,
   const uint32_t max_atomizadores = segundos(consignas.max_atomizadores_s);
   salidas_.atomizador_a = decidir_por_sensor(
       guarda_atomizador_a_, efecto_atomizador_a_, entradas.sht45_ok, pide_humedad_, motivo_parada,
-      en_reposo, entradas.sin_agua, mando_de(entradas, Actuador::AtomizadorA),
+      en_reposo, entradas.sin_agua, false, mando_de(entradas, Actuador::AtomizadorA),
       entradas.humedad_pct,
       SUBIDA_MINIMA_HUMEDAD_PCT, ahora, max_atomizadores, pausa);
   salidas_.atomizador_b = decidir_por_sensor(
       guarda_atomizador_b_, efecto_atomizador_b_, entradas.sht45_ok, pide_humedad_, motivo_parada,
-      en_reposo, entradas.sin_agua, mando_de(entradas, Actuador::AtomizadorB),
+      en_reposo, entradas.sin_agua, false, mando_de(entradas, Actuador::AtomizadorB),
       entradas.humedad_pct,
       SUBIDA_MINIMA_HUMEDAD_PCT, ahora, max_atomizadores, pausa);
   bool atomizando = salidas_.atomizador_a.encendido || salidas_.atomizador_b.encendido;
@@ -453,17 +461,27 @@ const SalidasControl& LazoControl::actualizar(const EntradasControl& entradas,
     ActuadorExtra& extra = salidas_.extras[i];
     extra.estado = decidir_por_sensor(
         guarda_extras_[i], efecto_extras_[i], entradas.sht45_ok, pide_humedad_, motivo_parada,
-        en_reposo, entradas.sin_agua, mando_de(entradas, actuador_de_indice(SALIDAS_FIJAS + i)),
+        en_reposo, entradas.sin_agua, false, mando_de(entradas, actuador_de_indice(SALIDAS_FIJAS + i)),
         entradas.humedad_pct, SUBIDA_MINIMA_HUMEDAD_PCT, ahora, max_atomizadores, pausa);
     atomizando = atomizando || extra.estado.encendido;
   }
   rafagas_.atomizando(atomizando);
 
+  // Techo de las salidas de calor a mano o en prueba. Sin lecturas se queda como estaba (el
+  // manual ya está apagado por el sensor, y la prueba no tiene temperatura que mirar).
+  if (entradas.sht45_ok) {
+    if (entradas.temperatura_c > TEMPERATURA_TECHO_MANUAL_C) {
+      sobre_techo_ = true;
+    } else if (entradas.temperatura_c < TEMPERATURA_TECHO_MANUAL_C - HISTERESIS_TECHO_MANUAL_C) {
+      sobre_techo_ = false;
+    }
+  }
+  const bool sobre_techo = entradas.sht45_ok && sobre_techo_;
   if (entradas.calentador_instalado) {
     salidas_.calentador = decidir_por_sensor(
         guarda_calentador_, efecto_calentador_, entradas.sht45_ok, pide_calor_, motivo_parada,
-        false, false, mando_de(entradas, Actuador::Calentador), entradas.temperatura_c,
-        SUBIDA_MINIMA_TEMPERATURA_C, ahora,
+        false, false, sobre_techo, mando_de(entradas, Actuador::Calentador),
+        entradas.temperatura_c, SUBIDA_MINIMA_TEMPERATURA_C, ahora,
         segundos(consignas.max_calentador_s), pausa);
   } else {
     efecto_calentador_.reiniciar();
@@ -479,7 +497,7 @@ const SalidasControl& LazoControl::actualizar(const EntradasControl& entradas,
     }
     salidas_.extras[i].estado = decidir_por_sensor(
         guarda_extras_[i], efecto_extras_[i], entradas.sht45_ok, pide_calor_, motivo_parada,
-        false, false, mando_de(entradas, actuador_de_indice(SALIDAS_FIJAS + i)),
+        false, false, sobre_techo, mando_de(entradas, actuador_de_indice(SALIDAS_FIJAS + i)),
         entradas.temperatura_c, SUBIDA_MINIMA_TEMPERATURA_C, ahora,
         segundos(consignas.max_calentador_s), pausa);
   }

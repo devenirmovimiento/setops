@@ -444,8 +444,9 @@ la bomba de rellenado tienen además los suyos (abajo).
 | `sin_agua` | apagado | Atomizadores: el sensor de nivel del depósito no detecta agua (ver «Depósito sin agua» en las salvaguardas). Manda sobre `tiempo_maximo`, `sin_efecto`, `prueba`, `fallo_sensor`, `reposo` y `en_consigna`; un bloqueo que hubiera se sigue viendo en `bloqueo_restante_s`. `pausa` y `fuera_de_servicio` mandan sobre él. Solo con la capacidad `deposito` y el ajuste `deposito_sensor` activado |
 | `pausa` | apagado | Pausa de mantenimiento en curso (`POST /api/pausa`): todos los actuadores instalados salvo las luces, mientras `pausa.activa`. Manda sobre los demás motivos de apagado; un bloqueo que hubiera se sigue viendo en `bloqueo_restante_s` |
 | `fuera_de_servicio` | apagado | Caja fuera de servicio (`PUT /api/servicio`): todos los actuadores instalados, mientras `fuera_de_servicio` sea `true`. Manda sobre todos los demás motivos salvo `no_instalado` y los tramos encendidos de una prueba de salida, también sobre `pausa` y `fallo_sensor`; un bloqueo que hubiera se sigue viendo en `bloqueo_restante_s` |
-| `prueba` | encendido o apagado | Prueba de salida en curso (`POST /api/prueba`): solo el actuador de `prueba.actuador`. Encendido en los tramos de la prueba y apagado entre repeticiones. `tiempo_maximo`, `sin_efecto`, `sin_agua` y `pausa` mandan sobre él; con la caja fuera de servicio, entre repeticiones el motivo es `fuera_de_servicio` |
-| `manual` | encendido o apagado | La salida está en modo manual (`PUT /api/manual`): encendida o apagada porque lo ha pedido una persona, no el lazo. `no_instalado` y `pausa` mandan sobre él en los dos modos; `sin_agua` (atomizadores) y `fallo_sensor` (atomizadores y calentador, sin el SHT45), cuando la salida está en `encendido`; él manda sobre `fuera_de_servicio`, `tiempo_maximo`, `sin_efecto` y `prueba`. Solo con la capacidad `manual` |
+| `prueba` | encendido o apagado | Prueba de salida en curso (`POST /api/prueba`): solo el actuador de `prueba.actuador`. Encendido en los tramos de la prueba y apagado entre repeticiones. `tiempo_maximo`, `sin_efecto`, `sin_agua`, `sobretemperatura` y `pausa` mandan sobre él; con la caja fuera de servicio, entre repeticiones el motivo es `fuera_de_servicio` |
+| `manual` | encendido o apagado | La salida está en modo manual (`PUT /api/manual`): encendida o apagada porque lo ha pedido una persona, no el lazo. `no_instalado` y `pausa` mandan sobre él en los dos modos; `sin_agua` (atomizadores), `fallo_sensor` (atomizadores y calentador, sin el SHT45) y `sobretemperatura` (calentador), cuando la salida está en `encendido`; él manda sobre `fuera_de_servicio`, `tiempo_maximo`, `sin_efecto` y `prueba`. Solo con la capacidad `manual` |
+| `sobretemperatura` | apagado | Calentador (o un calentador añadido) encendido a mano (`PUT /api/manual`) o por una prueba de salida, apagado porque el SHT45 marca más del techo de 35 °C; vuelve a encender lo pedido por debajo de 34 °C (ver «Techo de temperatura» en las salvaguardas). Manda sobre `manual` y `prueba` con la salida pedida encendida y sobre los bloqueos; `pausa`, `fallo_sensor` y, en una prueba, `fuera_de_servicio` mandan sobre él. Nunca con el lazo en automático. Desde el 0.24.0 |
 | `fallo_sensor` | apagado | Falta el sensor del que depende. En el ventilador, apagado entre renovaciones con el SCD40 caído. En la bomba de rellenado, la caja no tiene el flotador activado (`deposito_sensor`) |
 | `horario` | encendido | Luz dentro de su horario (`luz` de `/api/funciones`). Solo con la capacidad `luz` |
 | `fuera_de_horario` | apagado | Luz fuera de su horario. Solo con la capacidad `luz` |
@@ -610,7 +611,9 @@ desactivar desde la API:
   bloqueado (`tiempo_maximo` o `sin_efecto`), no instalado, ni con la caja en pausa de
   mantenimiento, ni un atomizador con el depósito sin agua según su sensor de nivel. Con
   la caja fuera de servicio sí se admite (desde el 0.17.0, capacidad
-  `prueba_fuera_de_servicio`): es cuando se comprueba el cableado. Las demás salvaguardas siguen mandando: el tiempo de la prueba cuenta
+  `prueba_fuera_de_servicio`): es cuando se comprueba el cableado. Un calentador con el
+  SHT45 por encima de 35 °C se queda apagado con `sobretemperatura` («Techo de
+  temperatura», desde el 0.24.0). Las demás salvaguardas siguen mandando: el tiempo de la prueba cuenta
   para el tiempo máximo acumulado como cualquier otro tramo, y si lo agota la salida se
   apaga y se bloquea. No dice nada del efecto del actuador (puede ir sin sensor): ni
   cuenta ciclos sin efecto ni los perdona. Los demás actuadores siguen con el lazo.
@@ -635,8 +638,9 @@ desactivar desde la API:
   hasta que la devuelva a `auto`. **Encendida a mano no tiene tiempo máximo**: es una
   decisión del usuario del 2026-12-09, que aparta para el modo manual la regla del tiempo
   máximo de lo que calienta o moja. Lo que sí sigue mandando: los atomizadores y el
-  calentador no encienden sin una lectura válida del SHT45 (`fallo_sensor`) y los
-  atomizadores no encienden sin agua según el flotador (`sin_agua`); la pausa de
+  calentador no encienden sin una lectura válida del SHT45 (`fallo_sensor`), el calentador
+  se apaga por encima de 35 °C («Techo de temperatura», `sobretemperatura`, desde el
+  0.24.0) y los atomizadores no encienden sin agua según el flotador (`sin_agua`); la pausa de
   mantenimiento apaga todo, también lo manual, y al terminar vuelve lo pedido. El modo
   manual manda sobre `fuera_de_servicio` (es lo que la persona quiere comprobar con la caja
   sin regular) y sobre los bloqueos por `tiempo_maximo` y `sin_efecto`. Mientras una salida
@@ -646,6 +650,17 @@ desactivar desde la API:
   `ventilador_potencia_pct` y no cuenta como renovación de aire. Vive en RAM: un reinicio,
   un corte de luz o una actualización por WiFi devuelven todas las salidas a `auto`. Pide
   siempre la contraseña de actualización.
+- **Techo de temperatura** (desde el 0.24.0): el calentador encendido a mano, o por una
+  prueba de salida (también los calentadores añadidos), se apaga con
+  `motivo: "sobretemperatura"` si el SHT45 marca **más de 35 °C**, y vuelve a encender lo
+  pedido solo, sin tocar nada, cuando baja **de 34 °C** (1 °C de histéresis). Solo apaga:
+  el modo manual sigue sin tiempo máximo, con contraseña y en RAM, y no cuenta ningún
+  bloqueo. Está por encima del máximo de las consignas (`objetivo_c + banda_c`, 32 °C), así
+  que el lazo en automático nunca llega a él y no cambia. Sin lectura del SHT45 no hay
+  techo que mirar: lo manual ya está apagado por `fallo_sensor`, y la prueba (que no
+  depende de los sensores) va con sus 5 s. Las constantes son del firmware
+  (`TEMPERATURA_TECHO_MANUAL_C` y `HISTERESIS_TECHO_MANUAL_C` en
+  `firmware/lib/setops_core/src/control.h`). Los atomizadores y el ventilador no lo tienen.
 - **Bomba de rellenado** (capacidad `rellenado`): lo único de la estación que puede inundar,
   y el flotador roto (cable cortado, desconectado o atascado abajo) se lee «sin agua», que
   para ella es el lado peligroso. Por eso:

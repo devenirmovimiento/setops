@@ -18,6 +18,13 @@ publica: «Publicar una versión» en [README.md](README.md).
   regla tampoco borra ya lo que se lleva escrito. Sin JavaScript se envía igual que antes. De
   paso, posponer una tarea con unos días que no valen y duplicar una receta que ya no existe
   enseñan un aviso de error en vez de no hacer nada.
+- 0.24.0 (firmware). **Techo de temperatura para el calentador a mano y en la prueba.** Encendido
+  en modo manual (`PUT /api/manual`) no tenía tiempo máximo ni límite de temperatura: ahora, con
+  el SHT45 por encima de 35 °C, el calentador (y en una prueba de salida, también los calentadores
+  añadidos) se apaga con el motivo nuevo `sobretemperatura` y vuelve a encender lo pedido solo al
+  bajar de 34 °C. Solo apaga: el manual sigue sin tiempo máximo, con contraseña y en RAM, y en
+  automático nada cambia (las consignas llegan como mucho a 32 °C). Los atomizadores y el
+  ventilador no lo tienen. La web (y su simulador) explica el motivo en «Ahora».
 - (web) **Reordenar la barra también con el dedo.** El arrastre de la barra lateral no funciona
   en las pantallas táctiles: ahora «Ordenar», al pie de la barra (en el móvil, tras «Más»), pone
   a cada entrada y a cada grupo sus botones «Subir» y «Bajar», de 44 px. Se guarda en el mismo

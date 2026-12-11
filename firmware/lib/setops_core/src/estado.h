@@ -29,6 +29,8 @@ constexpr const char* SIN_AGUA = "sin_agua";
 constexpr const char* PAUSA = "pausa";  // pausa de mantenimiento (POST /api/pausa)
 constexpr const char* PRUEBA = "prueba";  // prueba de la salida (POST /api/prueba)
 constexpr const char* MANUAL = "manual";  // modo manual (PUT /api/manual)
+// salida de calor a mano o en prueba apagada por el techo de temperatura (control.h)
+constexpr const char* SOBRETEMPERATURA = "sobretemperatura";
 // caja fuera de servicio (PUT /api/servicio)
 constexpr const char* FUERA_DE_SERVICIO = "fuera_de_servicio";
 constexpr const char* FALLO_SENSOR = "fallo_sensor";

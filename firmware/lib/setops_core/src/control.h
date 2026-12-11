@@ -21,6 +21,15 @@ namespace setops {
 // El ventilador deja de extraer por CO2 cuando baja de `maximo_ppm` menos esto.
 constexpr int HISTERESIS_CO2_PPM = 100;
 
+// Techo de las salidas de calor encendidas a mano (PUT /api/manual) o por una prueba de salida
+// (POST /api/prueba): por encima de TEMPERATURA_TECHO_MANUAL_C se apagan con el motivo
+// `sobretemperatura`, y vuelven a encender lo pedido al bajar de techo − histéresis. Solo
+// apaga, y solo con el SHT45 dando lecturas (sin él el manual ya está apagado y la prueba no
+// tiene lectura que mirar). Por encima del máximo de las consignas (32 °C, consignas.cpp),
+// así que el lazo en automático nunca llega a él y no cambia.
+constexpr double TEMPERATURA_TECHO_MANUAL_C = 35.0;
+constexpr double HISTERESIS_TECHO_MANUAL_C = 1.0;
+
 // Tope de la luz: 20 h seguidas encendida (el horario no puede pedir más, pero un cambio de hora
 // o un horario nuevo a medio tramo sí podrían alargarlo). Al agotarlo descansa LUZ_PAUSA_S.
 constexpr uint32_t LUZ_MAXIMA_S = 20 * 3600;
@@ -320,6 +329,8 @@ class LazoControl {
   AutoajusteRafaga autoajuste_;
   bool pide_humedad_ = false;
   bool pide_calor_ = false;
+  // Por encima del techo de las salidas de calor a mano o en prueba (con su histéresis).
+  bool sobre_techo_ = false;
   bool co2_alto_ = false;
   bool hubo_renovacion_ = false;
   uint32_t renovacion_desde_s_ = 0;

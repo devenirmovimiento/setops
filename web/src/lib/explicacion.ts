@@ -8,6 +8,8 @@ import { textoMinuto } from "./api-estacion/funciones";
 import { textoCausaBloqueo } from "./api-estacion/rellenado";
 import {
   esFalloDeBus,
+  HISTERESIS_TECHO_MANUAL_C,
+  TEMPERATURA_TECHO_MANUAL_C,
   type Consignas,
   type EstadoActuador,
   type EstadoAutoajuste,
@@ -360,6 +362,8 @@ export function motivoBreve(id: string, a: Pick<EstadoActuador, "motivo" | "func
       return "fuera de servicio";
     case "manual":
       return "a mano";
+    case "sobretemperatura":
+      return `más de ${TEMPERATURA_TECHO_MANUAL_C} °C`;
     case "fallo_sensor":
       return "sensor caído";
     case "no_instalado":
@@ -487,6 +491,18 @@ export function explicarActuador(id: string, a: EstadoActuador, ctx: ContextoExp
       return a.encendido
         ? { frase: `Encendido por la prueba de salida${queda}`, tono: "activo" }
         : { frase: `Apagado entre repeticiones de la prueba de salida${queda}`, tono: "detenido" };
+    }
+
+    case "sobretemperatura": {
+      // El techo del calentador a mano o en prueba (docs/api.md, «Techo de temperatura»).
+      const vuelta = `${TEMPERATURA_TECHO_MANUAL_C - HISTERESIS_TECHO_MANUAL_C} °C`;
+      const enPrueba = ctx.prueba?.activa === true && ctx.prueba.actuador === id;
+      return {
+        frase: enPrueba
+          ? `Apagado: la temperatura pasa de ${TEMPERATURA_TECHO_MANUAL_C} °C y la prueba no lo enciende por seguridad; podrá encender por debajo de ${vuelta}`
+          : `Apagado aunque está encendido a mano: la temperatura pasa de ${TEMPERATURA_TECHO_MANUAL_C} °C; vuelve a encender solo al bajar de ${vuelta}`,
+        tono: "alerta",
+      };
     }
 
     case "fallo_sensor":
