@@ -1,7 +1,7 @@
 "use server";
 
 // Acciones de las recetas propias: alta y edición (con el formulario o con el editor
-// visual), duplicado y borrado. La validación vive en src/lib/recetas.ts; si falla, lo
+// visual), importación desde un archivo JSON (src/lib/recetas-archivo.ts), duplicado y borrado. La validación vive en src/lib/recetas.ts; si falla, lo
 // escrito vuelve al formulario para no perderlo.
 
 import { revalidatePath } from "next/cache";
@@ -21,6 +21,7 @@ import {
   type DatosReceta,
   type TipoHito,
 } from "@/lib/recetas";
+import { TAMANO_MAXIMO_ARCHIVO_RECETA, importarReceta } from "@/lib/recetas-archivo";
 import type { TipoTarea } from "@/lib/tareas-formato";
 import { exigirSesion } from "@/lib/sesion-servidor";
 
@@ -210,6 +211,45 @@ export async function guardarDesdeEditor(_previo: EstadoReceta | null, datos: Fo
     if (e instanceof RecetaInvalida) return { ok: false, mensaje: e.message, marca: Date.now() };
     console.error(e);
     return { ok: false, mensaje: "No se pudo guardar la receta.", marca: Date.now() };
+  }
+}
+
+/** Resultado de importar un archivo de receta. */
+export interface EstadoImportacion {
+  ok: boolean;
+  mensaje: string;
+  marca: number;
+  /** La receta importada: su ancla en /recetas, para ir a verla. */
+  ancla?: string;
+  /** Insumos del archivo que no están en el inventario y quedan sin enlazar. */
+  sinEnlazar?: string[];
+}
+
+/**
+ * Importa una receta desde el archivo JSON del campo `archivo` (el que da «Descargar»). Se
+ * mira el tamaño antes de leerlo; lo demás, `importarReceta`. Si falla, no se guarda nada.
+ */
+export async function importar(_previo: EstadoImportacion | null, datos: FormData): Promise<EstadoImportacion> {
+  await exigirSesion();
+  const archivo = datos.get("archivo");
+  const mal = (mensaje: string): EstadoImportacion => ({ ok: false, mensaje, marca: Date.now() });
+  if (!(archivo instanceof File) || archivo.size === 0) return mal("Elige el archivo .json de una receta.");
+  if (archivo.size > TAMANO_MAXIMO_ARCHIVO_RECETA) {
+    return mal(`El archivo es demasiado grande: una receta ocupa como mucho ${TAMANO_MAXIMO_ARCHIVO_RECETA / 1024} KB.`);
+  }
+  try {
+    const { receta, renombradaDe, sinEnlazar } = importarReceta(await archivo.text());
+    revalidatePath("/recetas");
+    revalidatePath("/cultivos");
+    revalidatePath("/flujo");
+    const nombre = renombradaDe
+      ? `Receta importada como «${receta.nombre}»: ya había una que se llamaba «${renombradaDe}».`
+      : `Receta «${receta.nombre}» importada.`;
+    return { ok: true, mensaje: nombre, marca: Date.now(), ancla: anclaReceta(receta.id), sinEnlazar };
+  } catch (e) {
+    if (e instanceof RecetaInvalida) return mal(`No se ha importado nada. ${e.message}`);
+    console.error(e);
+    return mal("No se pudo importar la receta.");
   }
 }
 

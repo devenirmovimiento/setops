@@ -9,6 +9,14 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+- (web) **Exportar e importar recetas como archivo JSON.** Cada receta de `/recetas` lleva
+  «Descargar» (`GET /recetas/<id>/receta.json`, con sesión): nombre, descripción, especie, fases
+  con sus tareas y el nombre de su perfil, transiciones y el consumo habitual de insumos por nombre
+  y unidad. «Importar una receta», en la cabecera, sube ese archivo y lo guarda como receta propia
+  (si el nombre ya existe, como «… (copia)»), con la misma validación que una escrita a mano. Un
+  archivo roto, de otra versión del formato o de más de 64 KB da un error claro y no guarda nada;
+  solo se leen los campos conocidos. Los perfiles propios se buscan por nombre, y los insumos que no
+  están en el inventario quedan sin enlazar y se dice cuáles.
 - (web) **Las alertas pendientes, en el título de la pestaña.** Con sesión (o en una web sin
   contraseña) y alertas pendientes, la pestaña pasa a «(2) Cultivos · setops»: se ve con la web en
   segundo plano. Cuenta lo mismo que el contador de la barra, se pone al día con el refresco en

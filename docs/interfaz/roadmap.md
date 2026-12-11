@@ -90,6 +90,8 @@ Las tareas viven en Incubar (objetivo «Setops»), encadenadas con dependencias 
   orden en la tabla de actividad.
 - Funciones: gráficas guardadas; exportar e importar recetas; una serie por salida añadida en el
   explorador; reordenar la barra con el dedo.
+- Hecho en web 0.19.0: exportar una receta («Descargar», JSON) e importarla («Importar una
+  receta»), validada y guardada como propia.
 - Hecho en web 0.13.0: editar una tarea pendiente desde «Editar» de su menú «⋯» (en `/tareas`,
   el cultivo y la estación) o desde su panel del calendario, en el panel derecho.
 - Hecho en web 0.14.0: editar una anotación del diario desde «Editar» de su menú «⋯», en el

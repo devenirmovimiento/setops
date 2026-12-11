@@ -398,6 +398,18 @@ describe("modo demo", () => {
     await p.locator('aside form button[type="submit"]').first().click();
     await expect.poll(() => p.locator("[data-aviso-demo]").count(), { timeout: 10_000 }).toBe(1);
     expect(p.url()).toBe(`${e.url}/inicio?panel=consignas-2`);
+
+    // «Importar una receta»: la descarga (GET) va, la importación no envía nada.
+    const descarga = await e.pedir("/recetas/predefinida-girgola/receta.json");
+    expect(descarga.status).toBe(200);
+    await p.goto(`${e.url}/recetas?panel=importar-receta`);
+    await p.locator("#importar-receta-archivo").setInputFiles({
+      name: "receta.json",
+      mimeType: "application/json",
+      buffer: Buffer.from(await descarga.text()),
+    });
+    await p.locator('aside[data-panel="importar-receta"] button[type="submit"]').click();
+    await expect.poll(() => p.locator("[data-aviso-demo]").count(), { timeout: 10_000 }).toBe(1);
     expect(peticiones).toEqual([]);
     await contexto.close();
     expect(recuento()).toEqual(antes);

@@ -119,6 +119,7 @@ describe("sin desbordes horizontales a 390 px", () => {
       `/cultivos/${cultivo}?panel=anotar`,
       "/graficas?panel=configurar",
       "/recetas?panel=nueva-receta",
+      "/recetas?panel=importar-receta",
     ];
     const vistas = new Set<string>();
     const informe: string[] = [];
