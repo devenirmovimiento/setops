@@ -9,6 +9,13 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+- (web) **Pasar de subsección deslizando el dedo.** En un móvil o una tablet, deslizar hacia la
+  izquierda lleva a la subsección siguiente de la sección (de «En curso» a «Todos» en Cultivos,
+  de «Ahora» a la siguiente en una estación…) y hacia la derecha a la anterior, como ← y → con
+  el teclado. Desplazar la página, tocar, ampliar con dos dedos y el gesto de volver desde el
+  borde siguen como siempre, y no cambia de página si el dedo empieza en algo que ya se mueve de
+  lado: una tabla ancha, la fila de pestañas, una gráfica que se lee con el dedo, la galería o lo
+  que se arrastra.
 - (web) **Los formularios no pierden lo escrito cuando el servidor rechaza algo.** Hasta ahora, un
   peso mal escrito al anotar una cosecha se llevaba por delante el comentario, la fecha y las fotos
   elegidas, y lo mismo pasaba al dar de alta un cultivo, una tarea o un insumo, al guardar o probar

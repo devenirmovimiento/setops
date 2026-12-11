@@ -1,7 +1,8 @@
 // Cabecera de una sección de la web: su título, lo que va junto a él (el estado de la
 // conexión, una insignia, el refresco), sus botones y las pestañas de sus subsecciones. Se
 // queda pegada arriba al desplazarse (`position: sticky`), así que las pestañas están siempre
-// a mano, y con las flechas ← y → se pasa a la subsección de al lado (teclas-pestanas.tsx).
+// a mano, y con las flechas ← y → (o deslizando el dedo en una pantalla táctil) se pasa a la
+// subsección de al lado (teclas-pestanas.tsx).
 //
 // Regla de las secciones (web/README.md, «Secciones y subsecciones»): la primera subsección
 // es la del día a día; las siguientes añaden complejidad o profundidad. Las pestañas son
