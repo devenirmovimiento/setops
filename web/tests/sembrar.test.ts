@@ -15,6 +15,7 @@ import { abrirBaseDeDatos } from "../src/lib/db";
 import { buscarCultivo, crearCultivo, listarAnotaciones, listarCultivos } from "../src/lib/cultivos";
 import { guardarEstacion, listarEstaciones } from "../src/lib/estaciones";
 import { contarActividad, listarActividad } from "../src/lib/centro-actividad";
+import { centroAlertas, historialAlertas } from "../src/lib/centro-alertas";
 import { eventosCalendario } from "../src/lib/calendario";
 import { reconocerImagen } from "../src/lib/fotos-formato";
 import { descendencia, hermanos } from "../src/lib/genealogia";
@@ -220,6 +221,25 @@ describe("npm run sembrar", () => {
       anotaciones: contar(db, "SELECT MAX(id) AS n FROM anotaciones"),
     });
 
+    // Alertas de caja2 para el centro de alertas: el corte y el fallo del SCD40, resueltos tras
+    // su espera, y el depósito pospuesto hasta mañana, sin contar como pendiente.
+    const historial = historialAlertas(10, db);
+    expect(historial.map((a) => a.id).sort()).toEqual([...r.alertas.resueltas].sort());
+    expect(historial.map((a) => [a.estacion_id, a.regla, a.clave, a.gravedad]).sort()).toEqual(
+      [
+        [caja2.id, "desconectada", "", "grave"],
+        [caja2.id, "fallo_sensor", "scd40", "grave"],
+      ].sort(),
+    );
+    const corte = db.prepare("SELECT ts FROM eventos WHERE estacion_id = ? AND tipo = 'reconexion'").get(caja2.id) as { ts: number };
+    expect(historial.find((a) => a.regla === "desconectada")).toMatchObject({ resuelta_en: corte.ts, aviso_pendiente: null });
+    for (const a of historial) expect(a.activada_en - a.desde).toBe(300);
+    const centro = centroAlertas(AHORA, db);
+    expect(r.alertas.pospuesta).not.toBeNull();
+    expect(centro.pospuestas.map((a) => [a.id, a.estacion_id, a.regla, a.clave])).toEqual([[r.alertas.pospuesta, caja2.id, "mantenimiento", "deposito"]]);
+    expect(centro.pospuestas[0].pospuesta_hasta).toBe(instanteLocal(2026, 12, 2, 8, ZONA));
+    expect(centro.pendientes.filter((a) => a.estacion_id === caja2.id)).toEqual([]);
+
     // Papelera: una tarea, una anotación y un cambio de fase cancelado.
     const papelera = listarPapelera(AHORA, db);
     expect([papelera.tareas.map((t) => t.id), papelera.anotaciones.map((a) => a.id), papelera.fases.map((f) => f.id)]).toEqual([
@@ -236,7 +256,7 @@ describe("npm run sembrar", () => {
     expect(pleurotus).toMatchObject({ cultivos: 4, cerrados: 3 });
     const tiposActividad = new Set(listarActividad({}, { limite: 500 }, db).entradas.map((e) => e.tipo));
     expect(contarActividad({}, db).n).toBeGreaterThan(40);
-    expect(tiposActividad).toEqual(new Set(["cultivo_inicio", "cultivo_cierre", "anotacion", "fase", "cosecha", "incidencia", "tarea_creada", "tarea_hecha", "regla", "consignas", "desconexion", "reconexion", "evento"]));
+    expect(tiposActividad).toEqual(new Set(["cultivo_inicio", "cultivo_cierre", "anotacion", "fase", "cosecha", "incidencia", "tarea_creada", "tarea_hecha", "regla", "consignas", "desconexion", "reconexion", "evento", "alerta", "alerta_resuelta"]));
     const calendario = eventosCalendario(AHORA - 30 * 86_400, AHORA + 30 * 86_400, { zona: ZONA, ahora_s: AHORA, db });
     expect(new Set(calendario.map((e) => e.tipo))).toEqual(new Set(["fase", "tarea", "cosecha", "mantenimiento", "cultivo"]));
     const vida = lineaDeVida({ ...segunda, estacion_nombre: "caja2" }, AHORA, ZONA, db);

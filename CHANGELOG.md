@@ -9,6 +9,11 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+- (web) **La demo enseña el centro de alertas completo.** `npm run sembrar` y el modo demo dejan en
+  caja2 dos alertas resueltas (el corte de WiFi y el fallo pasajero del SCD40, del registro de
+  eventos) y la de rellenar su depósito pospuesta hasta mañana, así que `/actividad/alertas` sale
+  con activas, pospuestas y resueltas. `/actividad/alertas` entra en las capturas de
+  `npm run test:visual`.
 - (web) **El panel derecho sale animado aunque la página tarde.** Al cerrarlo («Cerrar», el velo o
   Escape) el panel se va por la derecha y el velo se apaga antes de navegar, en vez de con una
   transición de vista que se perdía cuando la página sin panel tardaba más de unos 150 ms (en el

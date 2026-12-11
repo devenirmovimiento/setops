@@ -314,6 +314,7 @@ const PANTALLAS: { nombre: string; ruta: (ids: { estacion: number; cultivo: numb
   { nombre: "tareas", ruta: () => "/tareas" },
   { nombre: "calendario", ruta: () => "/calendario" },
   { nombre: "calendario-agenda", ruta: () => "/calendario?ver=agenda" },
+  { nombre: "alertas", ruta: () => "/actividad/alertas" },
   { nombre: "sistema", ruta: () => "/sistema" },
 ];
 
