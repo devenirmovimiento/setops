@@ -127,6 +127,15 @@ describe("actividad con los minutos sumados", () => {
     }
   }
 
+  it("las salidas añadidas salen por función, con A y B antes del ventilador y el calentador al final de los ventiladores", () => {
+    for (const porMinuto of [true, false]) {
+      const ids = Object.keys(resumen(1, [[T0, FIN]], "UTC", porMinuto).total.salidas);
+      expect(ids.slice(0, 3)).toEqual(["atomizador_a", "atomizador_b", "atomizador_c"]);
+      expect(ids.indexOf("ventilador_c")).toBe(ids.indexOf("ventilador") + 1);
+      expect(ids.indexOf("calentador")).toBeGreaterThan(ids.indexOf("ventilador_c"));
+    }
+  });
+
   it("con las horas resumidas no recorre los minutos: pocas filas", () => {
     agregarHoras(1, T0 - HORA, FIN + HORA, FIN + 2 * HORA, db);
     const filas = filasActividad(1, T0, FIN, db, { zona: "UTC" });

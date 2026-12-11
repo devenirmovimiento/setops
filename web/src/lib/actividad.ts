@@ -28,6 +28,7 @@ import { IDS_ACTUADOR, esIdFijo, nombreSalida, type FuncionSalida, type IdActuad
 import { duracion } from "./duracion";
 import { instanteLocal, partesLocales } from "./zona-horaria";
 import { formatearDia } from "./fechas";
+import { ordenarSalidas } from "./explicacion";
 
 /** Las salidas que llevan agua: las únicas con caudal. */
 export const ATOMIZADORES = ["atomizador_a", "atomizador_b"] as const satisfies readonly IdActuador[];
@@ -332,7 +333,7 @@ export interface OpcionesActividad {
   precio_kwh?: number | null;
 }
 
-/** Las salidas de unas filas: las cuatro de siempre y las añadidas con dato, con su función. */
+/** Las salidas de unas filas, por función: las cuatro de siempre y las añadidas con dato, con su función. */
 function salidasDeFilas(filas: readonly FilaActividad[]): { ids: string[]; funciones: Record<string, FuncionSalida | null> } {
   const funciones: Record<string, FuncionSalida | null> = Object.fromEntries(IDS_ACTUADOR.map((id) => [id, funcionDe(id)]));
   const extras = new Set<string>();
@@ -345,7 +346,9 @@ function salidasDeFilas(filas: readonly FilaActividad[]): { ids: string[]; funci
       else funciones[id] ??= null;
     }
   }
-  return { ids: [...IDS_ACTUADOR, ...[...extras].sort()], funciones };
+  // Por función, como en «Ahora» y el inicio (`ordenarSalidas`): el atomizador C junto a A y B.
+  const porId = Object.fromEntries([...IDS_ACTUADOR, ...[...extras].sort()].map((id) => [id, { funcion: funciones[id] ?? undefined }]));
+  return { ids: ordenarSalidas(porId).map(([id]) => id), funciones };
 }
 
 /**
