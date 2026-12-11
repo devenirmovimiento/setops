@@ -9,6 +9,11 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+- (web) **Los enlaces de acción en la cabecera de una tarjeta, con color de enlace.** El color del
+  texto y el subrayado solo al pasar son ya solo para el título enlazado de la tarjeta; los
+  enlaces de la derecha («Ver toda la actividad», «Calendario» o las tareas pendientes en el panel,
+  «Dejar de comparar» en las fotos) se ven como enlaces, igual que en la cabecera de una sección.
+  En una tarjeta que es entera un enlace, esos enlaces ya no cubren la tarjeta y quedan por encima.
 - (web) **El tiempo en consigna del «Histórico» frente al periodo anterior.** Bajo el porcentaje
   de cada magnitud sale la diferencia con el periodo anterior de la misma duración, con forma y
   texto y sin color de aviso: «▲ 3 puntos más que las 24 h anteriores», «▼ 1 punto menos que los

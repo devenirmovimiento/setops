@@ -45,12 +45,14 @@
   gap: var(--espacio-2);
 }
 
-.tarjeta-cabecera a {
+/* El título enlazado se lee como título: color del texto y subrayado solo al pasar. Los
+   enlaces de las acciones (a la derecha) llevan el color de enlace, como en una sección. */
+.tarjeta-cabecera > :is(h1, h2, h3) a {
   color: inherit;
   text-decoration: none;
 }
 
-.tarjeta-cabecera a:hover {
+.tarjeta-cabecera > :is(h1, h2, h3) a:hover {
   text-decoration: underline;
 }
 
@@ -68,7 +70,7 @@
   position: relative;
 }
 
-.tarjeta-enlace .tarjeta-cabecera a::after {
+.tarjeta-enlace .tarjeta-cabecera > :is(h1, h2, h3) a::after {
   content: "";
   position: absolute;
   inset: 0;
@@ -79,7 +81,7 @@
   border-color: var(--borde-control);
 }
 
-.tarjeta-enlace :is(a, button, input, select, textarea, summary):not(.tarjeta-cabecera a) {
+.tarjeta-enlace :is(a, button, input, select, textarea, summary):not(.tarjeta-cabecera > :is(h1, h2, h3) a) {
   position: relative;
   z-index: var(--capa-resalte);
 }
