@@ -9,6 +9,12 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+- (web) **El tiempo en consigna del «Histórico» frente al periodo anterior.** Bajo el porcentaje
+  de cada magnitud sale la diferencia con el periodo anterior de la misma duración, con forma y
+  texto y sin color de aviso: «▲ 3 puntos más que las 24 h anteriores», «▼ 1 punto menos que los
+  7 días anteriores» o «= igual que los 30 días anteriores». Si el periodo anterior no tiene
+  datos o lo recorta la retención, no sale nada. El periodo anterior se guarda en caché por cubo
+  del rango: el refresco de cada 5 s no lo vuelve a consultar.
 - (web) **Gráficas guardadas en el explorador.** En «Configurar» de `/graficas`, «Guardar esta
   gráfica» con un nombre guarda las cajas o el cultivo, las magnitudes, el periodo y cómo se ve;
   bajo la cabecera, la fila «Guardadas» lleva a cada una, y en el mismo panel se renombran y se

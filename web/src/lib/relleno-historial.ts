@@ -16,6 +16,7 @@ import { esIdFijo, type FuncionSalida, type IdActuador, type MuestraHistorial } 
 import { db as dbCompartida } from "./db";
 import { duracion } from "./duracion";
 import { anotarEvento } from "./eventos";
+import { olvidarConsignaAnteriorEnCache } from "./consigna-anterior";
 import { guardarActividadExtras, olvidarHistoricoEnCache, rehacerHoras } from "./historico";
 
 /** Valor de `lecturas.origen` en las filas recuperadas del historial de la estación. */
@@ -225,6 +226,7 @@ export async function rellenarConHistorial(
       try {
         resultado.horas = rehacerHoras(estacionId, horas, ahora_s(), db);
         olvidarHistoricoEnCache(estacionId);
+        olvidarConsignaAnteriorEnCache(estacionId);
         anotarEvento(
           estacionId,
           {

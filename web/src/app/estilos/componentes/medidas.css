@@ -447,6 +447,10 @@
   .medidas[data-tamano="normal"]:not(.secundarias, [data-medidas-tesela]) .medida-mini {
     grid-column: 1 / -1;
   }
+
+  .medidas[data-tamano="normal"]:not(.secundarias, [data-medidas-tesela]) .medida-periodo-cambio {
+    grid-column: 1 / -1;
+  }
 }
 
 /* El tiempo en consigna de un periodo (`MedidaPeriodo`, «Histórico»): una barra del color de su
@@ -456,6 +460,14 @@
   width: 100%;
   height: var(--espacio-2);
   accent-color: var(--magnitud);
+}
+
+/* La diferencia con el periodo anterior, bajo la cifra: forma (▲ ▼ =) y texto en tinta
+   secundaria, sin el color del aviso, porque es contexto. */
+.medida-periodo-cambio {
+  font-size: var(--letra-minima);
+  color: var(--texto-secundario);
+  overflow-wrap: anywhere;
 }
 
 .medida-periodo-nada {
