@@ -640,6 +640,9 @@ describe("estaciones, panel de cultivos y Sistema", () => {
     expect(html).toContain("Hay 1 estación dada de alta.");
     expect(html).toContain('id="direccion"');
     expect(html).toContain("Enviar notificación de prueba");
+    // Sin canales configurados no hay estado de entrega que enseñar: el apartado queda como era.
+    expect(html).toContain("<strong>Sin canal de notificación</strong>: solo se ven en la web.");
+    expect(html).not.toContain("data-estado-canal");
     expect(html).toContain('href="/informes"');
     expect(html).toContain('href="/api/copia"');
     // Las variables de entorno, solo en la tabla plegada, con su estado.

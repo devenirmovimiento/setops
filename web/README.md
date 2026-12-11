@@ -3264,15 +3264,16 @@ reciente a lo más antiguo y agrupado por días: alertas que saltan y que se res
 conexión perdida y recuperada, reinicios, cambios de consignas (a mano, por fase y por
 ciclo), pausa y servicio, cambios de fase, anotaciones, cosechas e incidencias, tareas
 creadas y hechas, traslados, inicio y cierre de cultivos, firmware, copias de seguridad,
-disparos de reglas y el resto del registro de cada caja. Cada entrada lleva el icono y el
+canales de aviso que fallan o vuelven, disparos de reglas y el resto del registro de cada caja. Cada entrada lleva el icono y el
 nombre de su tipo, qué pasó, dónde (cultivo y caja, enlazados) y la hora.
 
 - **Sin copiar datos.** Es una consulta que une las tablas donde ya queda cada cosa
   (`eventos`, `alertas`, `anotaciones` y `tareas` sin las de la papelera, `cultivos`,
   `regla_disparos`) ordenada por fecha. Lo único que no dejaba rastro, las copias de
-  seguridad (programadas, fallidas o descargadas desde `/sistema`), se apunta ahora en
-  `sucesos_web` (`src/lib/sucesos-web.ts`, migración 37); un fallo de la copia programada
-  se apunta una vez, no en cada reintento. Lo que se apunta dos veces sale una: el traslado
+  seguridad (programadas, fallidas o descargadas desde `/sistema`) y la salud de los canales
+  de aviso (el primer fallo de una racha, la recuperación y el aviso abandonado), se apunta
+  ahora en `sucesos_web` (`src/lib/sucesos-web.ts`, migración 37); un fallo de la copia
+  programada o de un canal se apunta una vez, no en cada reintento. Lo que se apunta dos veces sale una: el traslado
   (que se anota en las dos cajas), el cambio de fase solo anotado y el firmware nuevo que
   ve el recolector tras actualizarlo desde la web.
 - **Páginas por cursor** (`?antes=<fecha>_<clave>`): 50 entradas por página, a igual hora
@@ -3467,7 +3468,17 @@ fallando, cada vez más espaciado (hasta cada 10 min), y a las 24 h ese aviso se
 Los valores de estas variables (direcciones, token, chat) no se escriben nunca en el
 registro: solo el nombre del canal y el código del error. El botón **Enviar notificación
 de prueba** del apartado «Alertas» de **Sistema** (`/sistema`) manda un mensaje por cada canal
-configurado y dice cuál ha ido bien. Las variables se leen al arrancar: tras cambiarlas,
+configurado y dice cuál ha ido bien.
+
+Junto a ese botón, cada canal dice cómo entrega los avisos de las alertas
+(`MotorAlertas.estadoCanales()`): «entrega bien (último envío hace…)», «sin envíos todavía» o,
+con un aviso, «falla desde hace…: motivo», con los intentos seguidos y el último envío bueno.
+En el centro de actividad (tipo «Canal de aviso», tabla `sucesos_web`) quedan el primer fallo
+de cada racha (no cada reintento), la recuperación y cada aviso abandonado a las 24 h, con su
+alerta y los canales que no lo recibieron. Ese estado vive en la memoria del proceso que sondea
+las estaciones, el único que envía: tras reiniciar empieza en «sin envíos todavía», y si el
+proceso que pinta la página no es el que sondea (un despliegue rodante, o
+`SETOPS_RECOLECTOR=no`) lo dice en vez de enseñarlo. La notificación de prueba no cuenta en él. Las variables se leen al arrancar: tras cambiarlas,
 reinicia la web.
 
 ### Reglas

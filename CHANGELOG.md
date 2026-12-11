@@ -16,6 +16,13 @@ publica: «Publicar una versión» en [README.md](README.md).
   bajar de 34 °C. Solo apaga: el manual sigue sin tiempo máximo, con contraseña y en RAM, y en
   automático nada cambia (las consignas llegan como mucho a 32 °C). Los atomizadores y el
   ventilador no lo tienen. La web (y su simulador) explica el motivo en «Ahora».
+- (web) **La salud de los canales de aviso, a la vista en «Sistema».** Si ntfy, el webhook o
+  Telegram dejaban de entregar, solo lo decía el registro del servidor. Ahora el apartado
+  «Alertas e informe» dice de cada canal si entrega bien (y cuándo fue el último envío), si aún
+  no ha enviado nada o, con un aviso, desde cuándo falla y por qué. El centro de actividad apunta
+  (tipo «Canal de aviso») el primer fallo de cada racha, la vuelta a entregar y cada aviso que se
+  abandona a las 24 h. Solo el nombre del canal y el motivo: nunca su dirección ni su token. Si
+  el proceso que pinta la página no es el que envía, lo dice.
 - (web) **Reordenar la barra también con el dedo.** El arrastre de la barra lateral no funciona
   en las pantallas táctiles: ahora «Ordenar», al pie de la barra (en el móvil, tras «Más»), pone
   a cada entrada y a cada grupo sus botones «Subir» y «Bajar», de 44 px. Se guarda en el mismo

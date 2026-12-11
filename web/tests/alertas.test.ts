@@ -6,6 +6,10 @@ import type { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MotorAlertas, alertasActivas, alertasResueltas, configuracionAlertas, type Alerta } from "@/lib/alertas";
 import { canalesDesdeEntorno } from "@/lib/canales-alerta";
+import { listarActividad } from "@/lib/centro-actividad";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { EstadoCanales } from "@/app/sistema/estado-canales";
 import { CONSIGNAS_DE_FABRICA } from "@/lib/api-estacion/consignas";
 import type { EstadoEstacion } from "@/lib/api-estacion/tipos";
 import { abrirBaseDeDatos } from "@/lib/db";
@@ -1057,9 +1061,94 @@ describe("notificaciones", () => {
     ]);
     const registro = errores.mock.calls.map((c) => c.join(" ")).join("\n");
     expect(registro).toMatch(/no se ha podido notificar por ntfy \(intento 1\)/);
-    for (const secreto of ["ntfy.ejemplo.test", "setops-secreto", "10.0.0.5", "clave=secreta", "ABC-secreto", "100200300"]) {
-      expect(registro).not.toContain(secreto);
+    // Lo que ve la web: el estado de cada canal en /sistema y los sucesos de /actividad.
+    expect(motor.estadoCanales().map((e) => [e.canal, e.error])).toEqual([
+      ["ntfy", "no se pudo conectar (ENOTFOUND)"],
+      ["webhook", "sin respuesta en 5 s"],
+      ["telegram", "respondió HTTP 401"],
+    ]);
+    const estado = JSON.stringify(motor.estadoCanales());
+    const sucesos = JSON.stringify(db.prepare("SELECT mensaje, datos FROM sucesos_web").all());
+    expect(sucesos).toContain("El canal telegram no entrega los avisos: respondió HTTP 401");
+    for (const texto of [registro, estado, sucesos]) {
+      for (const secreto of ["ntfy.ejemplo.test", "setops-secreto", "10.0.0.5", "clave=secreta", "ABC-secreto", "100200300"]) {
+        expect(texto).not.toContain(secreto);
+      }
     }
+  });
+
+  it("estadoCanales: sin envíos, el primer fallo de la racha a la actividad, los reintentos no, y la vuelta", async () => {
+    let ntfyRoto = false;
+    const { fetch } = fetchSimulado((url) => (url.includes("ntfy") && ntfyRoto ? new Response("no", { status: 502 }) : new Response("ok")));
+    const motor = motorCon({ env: { SETOPS_NTFY_URL: ENTORNO_CANALES.SETOPS_NTFY_URL, SETOPS_WEBHOOK_URL: ENTORNO_CANALES.SETOPS_WEBHOOK_URL }, fetch });
+    const sucesos = () => db.prepare("SELECT ts, tipo, gravedad, mensaje FROM sucesos_web ORDER BY id").all() as { ts: number; tipo: string; gravedad: string; mensaje: string }[];
+    const sinEnvios = { ultimoOk: null, fallos: 0, fallandoDesde: null, error: null };
+    const html = (envia: boolean) => renderToStaticMarkup(createElement(EstadoCanales, { estados: motor.estadoCanales(), envia, ahora_s: Math.floor(reloj / 1000) }));
+    expect(html(true)).toContain("<strong>ntfy</strong>: sin envíos todavía.");
+    // Si el proceso que pinta no es el que envía, lo dice en vez de un «sin envíos» que no sería verdad.
+    expect(html(false)).toContain('data-estado-canales="otro-proceso"');
+    expect(html(false)).not.toContain("sin envíos");
+    expect(motor.estadoCanales()).toEqual([
+      { canal: "ntfy", ...sinEnvios },
+      { canal: "webhook", ...sinEnvios },
+    ]);
+    // La notificación de prueba no cuenta: da su resultado aparte.
+    await motor.probar();
+    expect(motor.estadoCanales()[0]).toMatchObject(sinEnvios);
+
+    await activarHumedad(motor);
+    const primerEnvio = reloj;
+    expect(motor.estadoCanales()).toEqual([
+      { canal: "ntfy", ultimoOk: primerEnvio, fallos: 0, fallandoDesde: null, error: null },
+      { canal: "webhook", ultimoOk: primerEnvio, fallos: 0, fallandoDesde: null, error: null },
+    ]);
+    expect(sucesos()).toEqual([]);
+
+    // ntfy deja de entregar: la resolución no le llega, y se reintenta varias veces.
+    ntfyRoto = true;
+    await vuelta(motor, estadoBueno());
+    const caida = reloj;
+    for (let i = 0; i < 5; i++) await vuelta(motor, estadoBueno(), MIN);
+    const ntfy = motor.estadoCanales()[0];
+    expect(ntfy).toMatchObject({ canal: "ntfy", ultimoOk: primerEnvio, fallandoDesde: caida, error: "respondió HTTP 502" });
+    expect(ntfy.fallos).toBeGreaterThan(1);
+    // En /sistema: falla, desde cuándo y por qué, con el aviso; el otro canal, bien.
+    const pagina = () => renderToStaticMarkup(createElement(EstadoCanales, { estados: motor.estadoCanales(), envia: true, ahora_s: Math.floor(reloj / 1000) }));
+    expect(pagina()).toMatch(
+      new RegExp(`data-salud-canal="falla"[^>]*>.*<strong>ntfy</strong> falla desde hace 5 min: respondió HTTP 502 \\(${ntfy.fallos} intentos seguidos fallidos; último envío bueno hace 5 min\\)`),
+    );
+    expect(pagina()).toMatch(/role="status"[^>]*data-tono="aviso"|data-tono="aviso"[^>]*data-estado-canal="ntfy"/);
+    expect(pagina()).toContain('data-salud-canal="bien"><strong>webhook</strong>: entrega bien (último envío hace 5 min).');
+    expect(motor.estadoCanales()[1]).toMatchObject({ canal: "webhook", fallos: 0, fallandoDesde: null, ultimoOk: caida });
+    // Solo el primer fallo de la racha va a la actividad.
+    expect(sucesos()).toEqual([
+      { ts: Math.floor(caida / 1000), tipo: "canal_fallo", gravedad: "aviso", mensaje: "El canal ntfy no entrega los avisos: respondió HTTP 502" },
+    ]);
+
+    // Vuelve: el estado lo dice y la actividad apunta la recuperación, una vez.
+    ntfyRoto = false;
+    await durante(motor, 15 * MIN, estadoBueno);
+    const recuperado = motor.estadoCanales()[0];
+    expect(recuperado).toMatchObject({ canal: "ntfy", fallos: 0, fallandoDesde: null, error: null });
+    expect(recuperado.ultimoOk).toBeGreaterThan(caida);
+    expect(pagina()).not.toContain("falla");
+    expect(pagina()).toMatch(/<strong>ntfy<\/strong>: entrega bien \(último envío hace/);
+    expect(sucesos().map((x) => x.tipo)).toEqual(["canal_fallo", "canal_recuperado"]);
+    expect(sucesos()[1]).toMatchObject({ gravedad: "info", ts: Math.floor(recuperado.ultimoOk! / 1000) });
+    expect(sucesos()[1].mensaje).toMatch(/^El canal ntfy vuelve a entregar los avisos tras \S+ (min|s) fallando \(\d+ intentos fallidos\)$/);
+
+    // Y salen en el centro de actividad, con su nombre y el enlace a los canales.
+    const actividad = listarActividad({ tipos: ["canal"] }, { limite: 50 }, db).entradas;
+    expect(actividad.map((e) => [e.nombre, e.gravedad, e.enlace?.href])).toEqual([
+      ["Canal de aviso recuperado", "info", "/sistema#alertas"],
+      ["Canal de aviso caído", "aviso", "/sistema#alertas"],
+    ]);
+
+    // Un fallo nuevo, otra racha: otro suceso.
+    ntfyRoto = true;
+    reloj += HORA;
+    await activarHumedad(motor);
+    expect(sucesos().map((x) => x.tipo)).toEqual(["canal_fallo", "canal_recuperado", "canal_fallo"]);
   });
 
   it("un aviso que no se puede entregar en 24 h se abandona", async () => {
@@ -1071,6 +1160,21 @@ describe("notificaciones", () => {
     const enviadas = peticiones.length;
     await durante(motor, HORA, () => estadoBueno({ humedad_pct: 70 }));
     expect(peticiones).toHaveLength(enviadas);
+    // En la actividad: el primer fallo y el abandono, con la alerta y el canal, sin la dirección.
+    const sucesos = db.prepare("SELECT tipo, gravedad, mensaje, datos FROM sucesos_web ORDER BY id").all() as {
+      tipo: string;
+      gravedad: string;
+      mensaje: string;
+      datos: string;
+    }[];
+    expect(sucesos.map((x) => [x.tipo, x.gravedad])).toEqual([
+      ["canal_fallo", "aviso"],
+      ["aviso_abandonado", "grave"],
+    ]);
+    expect(sucesos[1].mensaje).toBe(`Se abandona el aviso «activada» de «caja1: ${activas()[0].titulo}» tras 24 h sin poder entregarlo por webhook`);
+    expect(JSON.parse(sucesos[1].datos)).toEqual({ alerta: activas()[0].id, aviso: "activada", canales: ["webhook"] });
+    expect(JSON.stringify(sucesos)).not.toContain("10.0.0.5");
+    expect(listarActividad({ tipos: ["canal"] }, { limite: 10 }, db).entradas[0]).toMatchObject({ nombre: "Aviso abandonado", gravedad: "grave" });
   });
 
   it("la notificación de prueba sale por todos los canales", async () => {

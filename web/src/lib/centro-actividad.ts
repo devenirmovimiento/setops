@@ -11,7 +11,8 @@
 // - `tareas` (sin las de la papelera): creadas y hechas.
 // - `cultivos`: inicio y cierre.
 // - `regla_disparos`: cada vez que una regla se dispara.
-// - `sucesos_web` (src/lib/sucesos-web.ts): las copias de seguridad.
+// - `sucesos_web` (src/lib/sucesos-web.ts): las copias de seguridad y la salud de los canales
+//   de aviso (cuándo uno empieza a fallar, cuándo vuelve y los avisos que se abandonan).
 //
 // Para no contar dos veces lo mismo: un traslado se apunta en la caja de origen y en la de
 // destino, y aquí sale una vez (la del destino); un cambio de fase anotado sin tocar las
@@ -48,6 +49,7 @@ export type TipoActividad =
   | "cultivo_cierre"
   | "firmware"
   | "copia"
+  | "canal"
   | "regla"
   | "evento";
 
@@ -72,6 +74,7 @@ export const TIPOS_ACTIVIDAD: readonly { tipo: TipoActividad; nombre: string }[]
   { tipo: "cultivo_cierre", nombre: "Cierre de cultivo" },
   { tipo: "firmware", nombre: "Firmware" },
   { tipo: "copia", nombre: "Copia de seguridad" },
+  { tipo: "canal", nombre: "Canal de aviso" },
   { tipo: "regla", nombre: "Regla disparada" },
   { tipo: "evento", nombre: "Otro evento de la caja" },
 ];
@@ -102,6 +105,9 @@ const NOMBRE_SUBTIPO: Record<string, string> = {
   firmware_auto_fallido: "Firmware automático",
   copia_fallida: "Copia fallida",
   copia_descargada: "Copia descargada",
+  canal_fallo: "Canal de aviso caído",
+  canal_recuperado: "Canal de aviso recuperado",
+  aviso_abandonado: "Aviso abandonado",
   // Los demás eventos de la caja.
   alta: "Alta",
   otra_estacion: "Otra estación responde",
@@ -305,6 +311,14 @@ const FUENTES: readonly Fuente[] = [
       FROM sucesos_web s`,
     donde: "s.tipo IN ('copia', 'copia_fallida', 'copia_descargada')",
   },
+  {
+    tipos: ["canal"],
+    ts: "s.ts",
+    select: `SELECT s.ts AS ts, printf('sw%012d', s.id) AS clave, 'canal' AS tipo, s.tipo AS subtipo, s.gravedad AS gravedad,
+        s.mensaje AS texto, NULL AS estacion_id, NULL AS cultivo_id, NULL AS ref, NULL AS extra
+      FROM sucesos_web s`,
+    donde: "s.tipo IN ('canal_fallo', 'canal_recuperado', 'aviso_abandonado')",
+  },
 ];
 
 /** Los tipos que pide el filtro, contando «solo lo importante»; `null` = todos. */
@@ -404,6 +418,7 @@ function deFila(f: Fila): EntradaActividad {
   if (f.tipo === "regla" && f.ref !== null) enlace = { href: `/reglas/${f.ref}`, texto: "Ver la regla" };
   else if (f.tipo === "tarea_creada" || f.tipo === "tarea_hecha") enlace = { href: "/tareas", texto: "Tareas" };
   else if (f.tipo === "copia") enlace = { href: "/sistema#copia", texto: "Copias" };
+  else if (f.tipo === "canal") enlace = { href: "/sistema#alertas", texto: "Canales de aviso" };
   else if (f.estacion_id !== null && f.estacion_nombre !== null && f.clave.startsWith("ev")) {
     enlace = { href: `/estaciones/${f.estacion_id}/eventos`, texto: "Registro de la caja" };
   }

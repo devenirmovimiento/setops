@@ -90,6 +90,7 @@ import {
   type UmbralesMantenimiento,
 } from "./mantenimiento";
 import type { Conexion, EstadoVivo } from "./recolector";
+import { anotarSucesoWeb } from "./sucesos-web";
 import { revisarAntesDeRearmar, textoCausaBloqueo } from "./api-estacion/rellenado";
 
 export type ReglaAlerta =
@@ -380,6 +381,22 @@ export interface OpcionesMotor {
   timeoutMs?: number;
 }
 
+/**
+ * Cómo entrega un canal, visto por el proceso que envía (`MotorAlertas.estadoCanales`). Solo
+ * el nombre del canal y el motivo de `describirErrorCanal`: nunca su dirección ni su token.
+ */
+export interface EstadoCanal {
+  canal: string;
+  /** ms Unix del último envío que entregó; `null` si todavía ninguno. */
+  ultimoOk: number | null;
+  /** Fallos seguidos desde el último envío bueno (0 si entrega bien). */
+  fallos: number;
+  /** ms Unix del primer fallo de la racha actual; `null` si no falla. */
+  fallandoDesde: number | null;
+  /** Motivo del último fallo de la racha; `null` si no falla. */
+  error: string | null;
+}
+
 export interface ResultadoPrueba {
   canal: string;
   ok: boolean;
@@ -453,6 +470,8 @@ export class MotorAlertas {
   private readonly mensajes = new Map<number, string>();
   /** Fallos seguidos de cada canal y cuándo se le vuelve a intentar. */
   private readonly reintentos = new Map<string, { fallos: number; proximo: number }>();
+  /** Último envío bueno de cada canal y la racha de fallos en curso (`estadoCanales`). */
+  private readonly salud = new Map<string, EstadoCanal>();
   /** Último veredicto de las reglas que leen `lecturas`, por estación. */
   private readonly deLecturas = new Map<number, VeredictoLecturas>();
   /** Último veredicto de la regla de mantenimiento, por estación. */
@@ -488,6 +507,18 @@ export class MotorAlertas {
   /** Nombres de los canales configurados (`ntfy`, `webhook`, `telegram`). */
   canales(): string[] {
     return this.canales_.map((c) => c.nombre);
+  }
+
+  /**
+   * Cómo entrega cada canal configurado los avisos de las alertas: último envío bueno,
+   * fallos seguidos y el motivo del último. Vive en la memoria de este proceso, así que solo
+   * lo sabe el que sondea las estaciones (el único que envía). No cuenta la notificación de
+   * prueba, que da su resultado aparte.
+   */
+  estadoCanales(): EstadoCanal[] {
+    return this.canales_.map(
+      (c) => ({ ...(this.salud.get(c.nombre) ?? { canal: c.nombre, ultimoOk: null, fallos: 0, fallandoDesde: null, error: null }) }),
+    );
   }
 
   // ---------------------------------------------------------- evaluación
@@ -1135,14 +1166,27 @@ export class MotorAlertas {
         cerrar.run(ahora_s, fila.id, tipo);
         continue;
       }
+      const hechos = new Set(leerLista(fila.canales_hechos));
       if (ahora - (fila.aviso_desde ?? ahora_s) * 1000 > CADUCIDAD_AVISO_MS) {
         console.error(
           `[setops] Alertas: se abandona el aviso «${tipo}» de la alerta ${fila.id} tras ${duracion(CADUCIDAD_AVISO_MS)} sin poder entregarlo.`,
         );
+        const sinEntregar = this.canales_.map((c) => c.nombre).filter((c) => !hechos.has(c));
+        anotarSucesoWeb(
+          {
+            tipo: "aviso_abandonado",
+            gravedad: "grave",
+            mensaje:
+              `Se abandona el aviso «${tipo}» de «${fila.estacion_nombre}: ${fila.titulo}» tras ${duracion(CADUCIDAD_AVISO_MS)} ` +
+              `sin poder entregarlo por ${sinEntregar.join(", ")}`,
+            datos: { alerta: fila.id, aviso: tipo, canales: sinEntregar },
+          },
+          ahora_s,
+          db,
+        );
         cerrar.run(ahora_s, fila.id, tipo);
         continue;
       }
-      const hechos = new Set(leerLista(fila.canales_hechos));
       const notificacion = componer(fila, tipo, ahora);
       // Todos los canales a la vez: uno lento no retrasa a los demás.
       await Promise.all(
@@ -1171,14 +1215,52 @@ export class MotorAlertas {
     try {
       await canal.enviar(notificacion, { fetch: this.fetch_, timeoutMs: this.timeoutMs });
       this.reintentos.delete(canal.nombre);
+      const ahora = this.ahora();
+      const antes = this.salud.get(canal.nombre);
+      if (antes && antes.fallos > 0 && antes.fallandoDesde !== null) {
+        anotarSucesoWeb(
+          {
+            tipo: "canal_recuperado",
+            gravedad: "info",
+            mensaje: `El canal ${canal.nombre} vuelve a entregar los avisos tras ${duracion(ahora - antes.fallandoDesde)} fallando (${antes.fallos} ${antes.fallos === 1 ? "intento fallido" : "intentos fallidos"})`,
+            datos: { canal: canal.nombre, fallos: antes.fallos },
+          },
+          Math.floor(ahora / 1000),
+          this.db(),
+        );
+      }
+      this.salud.set(canal.nombre, { canal: canal.nombre, ultimoOk: ahora, fallos: 0, fallandoDesde: null, error: null });
       return true;
     } catch (e) {
+      const ahora = this.ahora();
+      const error = describirErrorCanal(e, this.timeoutMs);
       const fallos = (this.reintentos.get(canal.nombre)?.fallos ?? 0) + 1;
       // El primer reintento, en la siguiente vuelta; después 30 s, 1 min, 2 min… hasta 10 min.
       const espera = fallos === 1 ? 0 : Math.min(30_000 * 2 ** (fallos - 2), REINTENTO_MAXIMO_MS);
-      this.reintentos.set(canal.nombre, { fallos, proximo: this.ahora() + espera });
+      this.reintentos.set(canal.nombre, { fallos, proximo: ahora + espera });
+      const antes = this.salud.get(canal.nombre);
+      this.salud.set(canal.nombre, {
+        canal: canal.nombre,
+        ultimoOk: antes?.ultimoOk ?? null,
+        fallos,
+        fallandoDesde: fallos === 1 ? ahora : (antes?.fallandoDesde ?? ahora),
+        error,
+      });
+      // En la actividad, solo el primero de cada racha: los reintentos van al registro.
+      if (fallos === 1) {
+        anotarSucesoWeb(
+          {
+            tipo: "canal_fallo",
+            gravedad: "aviso",
+            mensaje: `El canal ${canal.nombre} no entrega los avisos: ${error}`,
+            datos: { canal: canal.nombre, error },
+          },
+          Math.floor(ahora / 1000),
+          this.db(),
+        );
+      }
       console.error(
-        `[setops] Alertas: no se ha podido notificar por ${canal.nombre} (intento ${fallos}): ${describirErrorCanal(e, this.timeoutMs)}. ` +
+        `[setops] Alertas: no se ha podido notificar por ${canal.nombre} (intento ${fallos}): ${error}. ` +
           (espera === 0 ? "Se reintenta en la siguiente vuelta." : `Se reintenta en ${duracion(espera)}.`),
       );
       return false;
