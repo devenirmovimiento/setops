@@ -5,10 +5,11 @@
 // mientras la web se reinicia con la versión nueva. Sin JavaScript el formulario sigue
 // enviándose; lo que no hay es la espera: se recarga a mano.
 
-import { useActionState, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { MensajeResultado } from "./compartidos";
 import { Boton } from "./boton";
 import { Aviso } from "./aviso";
+import { useAccionFormulario } from "./usar-accion-formulario";
 
 interface ResultadoVersion {
   ok: boolean;
@@ -94,10 +95,10 @@ export function FormularioVersion({
   /** `data-formulario-version`: para encontrarlo en los tests. */
   nombre: string;
 }) {
-  const [resultado, enviar, enviando] = useActionState<ResultadoVersion | null, FormData>(accion, null);
+  const [resultado, enviar, enviando] = useAccionFormulario<ResultadoVersion>(accion);
   const esperandoVersion = resultado?.ok && resultado.version ? resultado.version : null;
   return (
-    <form action={enviar} className="formulario-version" data-formulario-version={nombre}>
+    <form {...enviar} className="formulario-version" data-formulario-version={nombre}>
       <Boton type="submit" variante={peligro ? "peligro" : "secundario"} tamano="pequeno" disabled={enviando || esperandoVersion !== null}>
         {etiqueta}
       </Boton>

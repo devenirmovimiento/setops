@@ -4,14 +4,15 @@ import { useActionState } from "react";
 import { buscar, darDeAlta, type EstadoFormulario } from "../acciones";
 import { MensajeResultado } from "./compartidos";
 import { Boton } from "./boton";
+import { useAccionFormulario } from "./usar-accion-formulario";
 
 export function FormularioAlta() {
-  const [alta, accionAlta, dandoDeAlta] = useActionState<EstadoFormulario | null, FormData>(darDeAlta, null);
+  const [alta, accionAlta, dandoDeAlta] = useAccionFormulario<EstadoFormulario>(darDeAlta);
   const [busqueda, accionBuscar, buscando] = useActionState<EstadoFormulario | null>(buscar, null);
 
   return (
     <div className="alta pila hueco-4">
-      <form action={accionAlta} className="fila">
+      <form {...accionAlta} className="fila">
         <label htmlFor="direccion">IP o nombre</label>
         <input
           id="direccion"

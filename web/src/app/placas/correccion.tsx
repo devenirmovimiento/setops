@@ -6,7 +6,6 @@
 // elegirla. Qué se enseña lo decide src/lib/correccion-sht45.ts; guarda la acción de
 // acciones.ts. Estilos en src/app/estilos/paginas/placas.css.
 
-import { useActionState } from "react";
 import Link from "@/app/componentes/enlace";
 import { rutaPlaca } from "@/lib/secciones-estacion";
 import { MensajeResultado } from "@/app/componentes/compartidos";
@@ -26,6 +25,7 @@ import type { AyudaComparacion, ParSht45 } from "@/lib/correccion-sht45";
 import { cambiarCorreccionSht45, type EstadoAccionCorreccion } from "./acciones";
 import { Boton } from "@/app/componentes/boton";
 import { Campo } from "@/app/componentes/campo";
+import { useAccionFormulario } from "@/app/componentes/usar-accion-formulario";
 
 const CAMPOS: { campo: CampoCorreccion; clave: keyof ParSht45; nombre: string; unidad: string }[] = [
   { campo: "correccion_humedad_pct", clave: "humedad_pct", nombre: "Humedad", unidad: "%" },
@@ -59,10 +59,7 @@ export function FormularioCorreccion({
   /** Los días que abarca la comparación con las otras cajas. */
   dias: number;
 }) {
-  const [resultado, accion, enviando] = useActionState<EstadoAccionCorreccion | null, FormData>(
-    cambiarCorreccionSht45,
-    null,
-  );
+  const [resultado, accion, enviando] = useAccionFormulario<EstadoAccionCorreccion>(cambiarCorreccionSht45);
   const { base, valores, setValores, valoresBase, modificado } = useBaseEditable(
     ajustes,
     resultado ? { marca: resultado.marca, ok: resultado.ok, valor: resultado.ajustes } : null,
@@ -93,7 +90,7 @@ export function FormularioCorreccion({
   const conAyuda = ayudas.filter((a) => a.humedad || a.temperatura);
 
   return (
-    <form action={accion} className="formulario-consignas formulario-correccion" noValidate data-correccion>
+    <form {...accion} className="formulario-consignas formulario-correccion" noValidate data-correccion>
       <input type="hidden" name="estacion_id" value={estacionId} />
       <input type="hidden" name="original" value={JSON.stringify(base)} />
       <fieldset>

@@ -152,6 +152,7 @@ export async function posponer(datos: FormData): Promise<void> {
     if (Number.isInteger(id(datos))) posponerTarea(id(datos), dias, zonaHoraria());
   } catch (e) {
     if (!(e instanceof TareaInvalida)) throw e;
+    await ponerAviso({ texto: `No se ha pospuesto: ${e.message}`, error: true });
   }
   revalidatePath("/", "layout");
 }

@@ -6,6 +6,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { ponerAviso } from "@/lib/aviso-servidor";
 import { datosDeBorrador } from "@/lib/editor-receta";
 import {
   MAXIMO_FASES,
@@ -265,6 +266,7 @@ export async function duplicar(datos: FormData): Promise<void> {
     destino = `/recetas?editar=${idPropio(copia.id)}#${anclaReceta(copia.id)}`;
   } catch (e) {
     if (!(e instanceof RecetaInvalida)) throw e;
+    await ponerAviso({ texto: `No se ha duplicado la receta: ${e.message}`, error: true });
   }
   revalidatePath("/recetas");
   redirect(destino);

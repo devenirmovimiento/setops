@@ -1,10 +1,11 @@
 "use client";
 
-import { useActionState, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { actualizarFirmwareEstacion, type EstadoAccionFirmware } from "../estaciones/[id]/acciones";
 import { MensajeResultado } from "./compartidos";
 import { Boton } from "./boton";
 import { Campo } from "./campo";
+import { useAccionFormulario } from "./usar-accion-formulario";
 
 /** Comprobación en el navegador, para no subir a la web algo que la estación no aceptará. */
 async function problemaDelArchivo(archivo: File, maximo: number): Promise<string | null> {
@@ -34,14 +35,11 @@ function Esperando() {
 }
 
 export function FormularioFirmware({ estacionId, maximoBytes }: { estacionId: number; maximoBytes: number }) {
-  const [resultado, accion, enviando] = useActionState<EstadoAccionFirmware | null, FormData>(
-    actualizarFirmwareEstacion,
-    null,
-  );
+  const [resultado, accion, enviando] = useAccionFormulario<EstadoAccionFirmware>(actualizarFirmwareEstacion);
   const [problema, setProblema] = useState<string | null>(null);
 
   return (
-    <form action={accion} className="formulario-firmware">
+    <form {...accion} className="formulario-firmware">
       <input type="hidden" name="estacion_id" value={estacionId} />
       <Campo
         etiqueta="Archivo del firmware (.bin)"

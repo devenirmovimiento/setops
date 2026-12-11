@@ -804,6 +804,20 @@ que confirma la estación pasa a ser la base, y si cambia por otro lado sin nada
 editar, el formulario se pone al día. Su lógica, sin React, está en `ponerAlDia`, con tests
 en `tests/componentes-compartidos.test.ts`.
 
+Un formulario con respuesta (`{ ok, mensaje }` y `MensajeResultado`) no usa `useActionState`
+con `<form action={…}>`: React 19 vacía así los campos no controlados al terminar la acción,
+también cuando devuelve `ok: false`, y se pierde lo escrito. Usa `useAccionFormulario`
+(`src/app/componentes/usar-accion-formulario.ts`), que devuelve lo mismo pero con las
+propiedades del formulario en vez de la acción (`<form {...formulario}>`): envía con
+`onSubmit` dentro de una transición y hace `form.reset()` solo cuando la respuesta trae
+`ok`; sin JavaScript sigue siendo un `action` normal. Un segundo botón con otra acción
+(«Probar» en una regla) usa `useAccionBoton`, que no vacía nunca. El estado que no es un campo
+(un `useState`, o un componente con el suyo como `CampoFotos`) se reinicia aparte y solo con
+`ok` (`key={estado?.ok ? estado.marca : 0}`). Quedan con `useActionState` los que no tienen
+nada escrito que perder o ya lo guardan a su manera (`formulario-receta.tsx`, que repinta lo
+enviado; `foto-rapida.tsx`; `formulario-nombre.tsx` y `formulario-servicio.tsx`, controlados;
+«Buscar» y «Probar el aviso», sin campos; `entrar`). Lo prueba `tests/e2e/formularios.e2e.ts`.
+
 **Catálogo de componentes** (`/referencia/componentes`, una pestaña de «Referencia»): una página
 que enseña cada pieza compartida con sus variantes y con datos de ejemplo fijos (nada de la
 hora actual ni de la base, para que una captura salga siempre igual). Empieza por

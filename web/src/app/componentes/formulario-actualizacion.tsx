@@ -5,7 +5,7 @@
 // la web la recuerda y si actualiza la estación sola. El formulario de subir un archivo a
 // mano (formulario-firmware.tsx) sigue aparte, para un binario que la web no tenga.
 
-import { useActionState, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   actualizarAlFirmwareDisponible,
   guardarPreferenciasOta,
@@ -14,6 +14,7 @@ import {
 import { MensajeResultado } from "./compartidos";
 import { Boton } from "./boton";
 import { Campo } from "./campo";
+import { useAccionFormulario } from "./usar-accion-formulario";
 
 function Esperando() {
   const [segundos, setSegundos] = useState(0);
@@ -40,12 +41,9 @@ export function FormularioActualizar({
   version: string;
   tieneClave: boolean;
 }) {
-  const [resultado, accion, enviando] = useActionState<EstadoAccionFirmware | null, FormData>(
-    actualizarAlFirmwareDisponible,
-    null,
-  );
+  const [resultado, accion, enviando] = useAccionFormulario<EstadoAccionFirmware>(actualizarAlFirmwareDisponible);
   return (
-    <form action={accion} className="formulario-firmware" data-formulario="actualizar" data-version={version}>
+    <form {...accion} className="formulario-firmware" data-formulario="actualizar" data-version={version}>
       <input type="hidden" name="estacion_id" value={estacionId} />
       {tieneClave ? null : (
         <>
@@ -86,9 +84,9 @@ export function FormularioPreferenciasOta({
   tieneClave: boolean;
   auto: boolean;
 }) {
-  const [resultado, accion, enviando] = useActionState<EstadoAccionFirmware | null, FormData>(guardarPreferenciasOta, null);
+  const [resultado, accion, enviando] = useAccionFormulario<EstadoAccionFirmware>(guardarPreferenciasOta);
   return (
-    <form action={accion} className="formulario-firmware" data-formulario="preferencias-ota">
+    <form {...accion} className="formulario-firmware" data-formulario="preferencias-ota">
       <input type="hidden" name="estacion_id" value={estacionId} />
       <Campo
         etiqueta={tieneClave ? "Cambiar la contraseña de actualización guardada" : "Contraseña de actualización de la estación"}

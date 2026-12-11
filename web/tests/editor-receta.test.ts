@@ -20,7 +20,14 @@ import {
 } from "@/lib/editor-receta";
 import { RECETAS_PREDEFINIDAS, buscarReceta, duplicarReceta, guardarReceta, listarRecetasPropias, nombreDeCopia } from "@/lib/recetas";
 
-const compartida = vi.hoisted(() => ({ db: null as DatabaseSync | null, redirigido: null as string | null }));
+const compartida = vi.hoisted(() => ({
+  db: null as DatabaseSync | null,
+  redirigido: null as string | null,
+  aviso: null as { texto: string; error?: boolean } | null,
+}));
+vi.mock("@/lib/aviso-servidor", () => ({
+  ponerAviso: async (aviso: { texto: string; error?: boolean }) => void (compartida.aviso = aviso),
+}));
 vi.mock("@/lib/db", async (original) => ({
   ...(await original<typeof import("@/lib/db")>()),
   db: () => compartida.db!,
@@ -48,6 +55,7 @@ beforeEach(() => {
   db = abrirBaseDeDatos(":memory:");
   compartida.db = db;
   compartida.redirigido = null;
+  compartida.aviso = null;
 });
 afterEach(() => {
   db.close();
@@ -268,8 +276,11 @@ describe("duplicar una receta", () => {
   it("la acción lleva a la copia con su editor abierto", async () => {
     await expect(duplicar(formulario({ receta: OLEADAS.id }))).rejects.toThrow("NEXT_REDIRECT");
     expect(compartida.redirigido).toBe("/recetas?editar=1#receta-propia-1");
+    expect(compartida.aviso).toBeNull();
+    // Una que ya no existe: vuelve a las propias y lo dice.
     await expect(duplicar(formulario({ receta: "propia:99" }))).rejects.toThrow("NEXT_REDIRECT");
     expect(compartida.redirigido).toBe("/recetas#propias");
+    expect(compartida.aviso).toEqual({ texto: "No se ha duplicado la receta: Esa receta ya no existe.", error: true });
   });
 });
 

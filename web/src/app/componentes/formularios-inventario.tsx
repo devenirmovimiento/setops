@@ -7,7 +7,7 @@
 
 import { Boton } from "./boton";
 import { Campo } from "./campo";
-import { useActionState, useState } from "react";
+import { useState } from "react";
 import {
   CATEGORIAS_INSUMO,
   LONGITUD_INSUMO,
@@ -23,6 +23,7 @@ import {
 } from "@/lib/inventario-formato";
 import { crear, crearSugeridos, editar, mover, type EstadoInventario } from "../inventario/acciones";
 import { MensajeResultado } from "./compartidos";
+import { useAccionFormulario } from "./usar-accion-formulario";
 
 export interface ValoresInsumo {
   id?: number;
@@ -40,12 +41,12 @@ const paraCampo = (v: number | null | undefined) => (v === null || v === undefin
 /** Alta (con las existencias de partida) o edición de un insumo. */
 export function FormularioInsumo({ valores }: { valores?: ValoresInsumo }) {
   const alta = valores?.id === undefined;
-  const [estado, accion, enviando] = useActionState<EstadoInventario | null, FormData>(alta ? crear : editar, null);
+  const [estado, accion, enviando] = useAccionFormulario<EstadoInventario>(alta ? crear : editar);
   const sufijo = alta ? "alta" : `edicion-${valores!.id}`;
   const id = (campo: string) => `insumo-${campo}-${sufijo}`;
   const [unidad, setUnidad] = useState<UnidadInsumo>(valores?.unidad ?? "unidades");
   return (
-    <form action={accion} className="formulario-cultivo pila hueco-4" data-formulario={alta ? "insumo" : "editar-insumo"}>
+    <form {...accion} className="formulario-cultivo pila hueco-4" data-formulario={alta ? "insumo" : "editar-insumo"}>
       {alta ? null : <input type="hidden" name="id" value={valores!.id} />}
       <div className="campos">
         <Campo etiqueta="Nombre" className="campo-ancho">
@@ -150,7 +151,7 @@ const EJEMPLO_MOTIVO: Record<TipoMovimiento, string> = {
  * elegido. Una salida que dejaría el insumo en negativo pide marcar que se apunte igualmente.
  */
 export function FormularioMovimiento({ insumos }: { insumos: InsumoElegible[] }) {
-  const [estado, accion, enviando] = useActionState<EstadoInventario | null, FormData>(mover, null);
+  const [estado, accion, enviando] = useAccionFormulario<EstadoInventario>(mover);
   const fijo = insumos.length === 1 ? insumos[0] : null;
   const sufijo = fijo ? String(fijo.id) : "todos";
   const id = (campo: string) => `movimiento-${campo}-${sufijo}`;
@@ -168,7 +169,7 @@ export function FormularioMovimiento({ insumos }: { insumos: InsumoElegible[] })
   const quedarian = insumo && tipo === "salida" && valor !== null && !Number.isNaN(valor) ? insumo.existencias - valor : null;
   const negativo = (quedarian !== null && quedarian < -1e-9) || (estado?.negativo === true && tipo === "salida");
   return (
-    <form action={accion} className="formulario-cultivo pila hueco-4" data-formulario="movimiento">
+    <form {...accion} className="formulario-cultivo pila hueco-4" data-formulario="movimiento">
       {fijo ? <input type="hidden" name="id" value={fijo.id} /> : null}
       <div className="campos">
         {fijo ? null : (
@@ -254,9 +255,9 @@ export interface Sugerido {
 
 /** La lista sugerida: se marcan los que se usan, con lo que hay de cada uno y su mínimo. */
 export function FormularioSugeridos({ sugeridos }: { sugeridos: Sugerido[] }) {
-  const [estado, accion, enviando] = useActionState<EstadoInventario | null, FormData>(crearSugeridos, null);
+  const [estado, accion, enviando] = useAccionFormulario<EstadoInventario>(crearSugeridos);
   return (
-    <form action={accion} className="formulario-cultivo pila hueco-4" data-formulario="sugeridos">
+    <form {...accion} className="formulario-cultivo pila hueco-4" data-formulario="sugeridos">
       <table className="tabla-sugeridos">
         <caption className="solo-lector">Insumos sugeridos</caption>
         <thead>

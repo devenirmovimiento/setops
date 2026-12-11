@@ -8,7 +8,7 @@
 
 import { Boton } from "@/app/componentes/boton";
 import { Campo, CampoCasilla } from "@/app/componentes/campo";
-import { useActionState, useState } from "react";
+import { useState } from "react";
 import {
   ACTUADORES_REGLA,
   COMPARACIONES,
@@ -27,6 +27,7 @@ import { TIPOS_TAREA } from "@/lib/tareas-formato";
 import { MensajeResultado } from "../componentes/compartidos";
 import { guardar, probar, type EstadoRegla } from "./acciones";
 import { ResultadoEnsayoVista } from "./piezas";
+import { useAccionBoton, useAccionFormulario } from "@/app/componentes/usar-accion-formulario";
 
 const opciones = (o: Record<string, string>) =>
   Object.entries(o).map(([valor, texto]) => (
@@ -49,8 +50,8 @@ export function EditorRegla({
   cultivos: { id: number; nombre: string }[];
   zona: string;
 }) {
-  const [estado, accionGuardar, guardando] = useActionState<EstadoRegla | null, FormData>(guardar, null);
-  const [ensayo, accionProbar, probando] = useActionState<EstadoRegla | null, FormData>(probar, null);
+  const [estado, accionGuardar, guardando] = useAccionFormulario<EstadoRegla>(guardar);
+  const [ensayo, accionProbar, probando] = useAccionBoton<EstadoRegla>(probar);
   const [tipo, setTipo] = useState<TipoCondicion>(inicial.cond_tipo);
   const [medida, setMedida] = useState<Medida>((Object.hasOwn(MEDIDAS, inicial.medida) ? inicial.medida : "co2") as Medida);
   const [comparacion, setComparacion] = useState(inicial.comparacion);
@@ -66,7 +67,7 @@ export function EditorRegla({
   const pideDias = tipo === "dias_en_fase" || tipo === "fecha";
 
   return (
-    <form action={accionGuardar} className="formulario-cultivo pila hueco-4 editor-regla" data-formulario="regla">
+    <form {...accionGuardar} className="formulario-cultivo pila hueco-4 editor-regla" data-formulario="regla">
       {id !== undefined ? <input type="hidden" name="id" value={id} /> : null}
       <div className="campos">
         <Campo etiqueta="Nombre" className="campo-ancho">
@@ -277,7 +278,7 @@ export function EditorRegla({
         <Boton type="submit" disabled={guardando}>
           {guardando ? "Guardando…" : id === undefined ? "Crear la regla" : "Guardar los cambios"}
         </Boton>
-        <Boton type="submit" variante="secundario" formAction={accionProbar} formNoValidate disabled={probando}>
+        <Boton type="submit" variante="secundario" {...accionProbar} formNoValidate disabled={probando}>
           {probando ? "Probando…" : "Probar con los últimos 7 días"}
         </Boton>
       </div>
