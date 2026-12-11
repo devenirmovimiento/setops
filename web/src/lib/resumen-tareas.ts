@@ -11,11 +11,15 @@
 //   nada y el día queda tratado (no vuelve a mirar hasta mañana).
 // - Al elegir una hora que hoy ya ha pasado, el primero sale mañana.
 // - Sin canales configurados no hace nada.
+// - Lo que no sale por un canal tras tres intentos se reintenta en las vueltas siguientes,
+//   con espera creciente, hasta el final de ese día; al acabarse, queda un suceso en la
+//   actividad (src/lib/envios-pendientes.ts). El reintento manda las tareas de ese momento.
 
 import { randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { canalesDesdeEntorno, describirErrorCanal, type Canal, type Notificacion } from "./canales-alerta";
 import { db as dbCompartida } from "./db";
+import { apuntarPendientes, leerPendientes, reintentarPendientes, type EnvioSinEntregar } from "./envios-pendientes";
 import { soltarLiderazgo, tomarLiderazgo } from "./lider";
 import { fechaParaCampo, tareasQueTocan, textoVence, urgencia, type TareaConNombres } from "./tareas";
 import { partesLocales, zonaHoraria } from "./zona-horaria";
@@ -26,6 +30,8 @@ export const AJUSTE_HORA_RESUMEN = "resumen_tareas_hora";
 export const AJUSTE_ULTIMO_RESUMEN = "resumen_tareas_ultimo";
 /** Recurso del cerrojo (tabla `lider`) mientras se envía. */
 export const RECURSO_RESUMEN = "resumen_tareas";
+/** Clave de `ajustes_web` con los canales por los que el resumen del día aún no ha salido. */
+export const AJUSTE_RESUMEN_PENDIENTE = "resumen_tareas_pendiente";
 /** Cada cuánto mira el planificador si toca enviar. */
 export const PERIODO_RESUMEN_MS = 60_000;
 /** Tareas que se nombran una a una en el mensaje; del resto, solo cuántas. */
@@ -77,7 +83,8 @@ export function guardarHoraResumen(
 ): void {
   if (hora !== null && (!Number.isInteger(hora) || hora < 0 || hora > 23)) throw new RangeError("La hora va de 0 a 23.");
   if (hora === null) {
-    db.prepare("DELETE FROM ajustes_web WHERE clave = ?").run(AJUSTE_HORA_RESUMEN);
+    // Apagarlo también olvida lo que quedara por reintentar.
+    db.prepare("DELETE FROM ajustes_web WHERE clave IN (?, ?)").run(AJUSTE_HORA_RESUMEN, AJUSTE_RESUMEN_PENDIENTE);
     return;
   }
   db.prepare(
@@ -142,7 +149,9 @@ export function notificacionResumen(
 export type ResultadoResumen =
   | { estado: "apagado" | "sin_canales" | "fuera_de_hora" }
   | { estado: "ya_enviado" | "otro_proceso" | "nada_que_decir"; dia: string }
-  | { estado: "enviado"; dia: string; tareas: number; fallos: { canal: string; error: string }[] };
+  | { estado: "enviado"; dia: string; tareas: number; fallos: { canal: string; error: string }[] }
+  | { estado: "reintentado"; dia: string; entregados: string[]; quedan: string[] }
+  | { estado: "abandonado"; dia: string; canales: string[] };
 
 export interface OpcionesResumen {
   db?: DatabaseSync;
@@ -194,6 +203,8 @@ export class PlanificadorResumenTareas {
     const ahora = this.ahora();
     const ahora_s = Math.floor(ahora / 1000);
     const zona = this.zona();
+    const reintento = await this.reintentar(diaDe(ahora_s, zona), ahora, zona, db);
+    if (reintento) return reintento;
     if (partesLocales(ahora_s, zona).hora < hora) return { estado: "fuera_de_hora" };
     const dia = diaDe(ahora_s, zona);
     const ultimo = leerAjuste(AJUSTE_ULTIMO_RESUMEN, db);
@@ -212,6 +223,8 @@ export class PlanificadorResumenTareas {
           if (error) fallos.push({ canal: canal.nombre, error });
         }),
       );
+      // Lo que no ha salido se reintenta en las vueltas siguientes, hasta que acabe el día.
+      if (fallos.length > 0) apuntarPendientes(AJUSTE_RESUMEN_PENDIENTE, dia, fallos.map((f) => ({ ...f })), Math.floor(this.ahora() / 1000), db);
       console.info(
         `[setops] Resumen de tareas del ${dia}: ${tareas.length} por ${this.canales.map((c) => c.nombre).join(", ")}` +
           (fallos.length > 0 ? `, ${fallos.length} envíos fallidos.` : "."),
@@ -226,17 +239,62 @@ export class PlanificadorResumenTareas {
     }
   }
 
+  /**
+   * Los canales por los que no salió el resumen: los reintenta si toca, o los abandona con un
+   * suceso si ya es otro día. `null` si no había nada que hacer con ellos en esta vuelta.
+   */
+  private async reintentar(dia: string, ahora: number, zona: string, db: DatabaseSync): Promise<ResultadoResumen | null> {
+    const leidos = leerPendientes(AJUSTE_RESUMEN_PENDIENTE, db);
+    if (!leidos) return null;
+    if (leidos.valor && leidos.valor.periodo === dia && Math.floor(ahora / 1000) < leidos.valor.siguiente_s) return null;
+    if (!tomarLiderazgo(db, RECURSO_RESUMEN, this.instancia, ahora)) return null;
+    try {
+      let n: Notificacion | null | undefined;
+      const r = await reintentarPendientes({
+        clave: AJUSTE_RESUMEN_PENDIENTE,
+        db,
+        ahora_s: Math.floor(ahora / 1000),
+        periodoVigente: dia,
+        canales: this.canales,
+        // Las tareas de ahora: si ya no queda ninguna vencida ni para hoy, no se manda.
+        componer: () => {
+          if (n === undefined) n = notificacionResumen(tareasQueTocan(Math.floor(ahora / 1000), zona, db), ahora, zona);
+          return n;
+        },
+        enviar: (canal, notif) => this.enviar(canal, notif, 1),
+        queEs: (periodo) => `el resumen de tareas del ${periodo}`,
+      });
+      const nombres = (l: EnvioSinEntregar[]) => l.map((e) => e.canal);
+      if (r.estado === "reintentado") {
+        console.info(
+          `[setops] Resumen de tareas del ${r.periodo}: reintento` +
+            (r.entregados.length > 0 ? `, entregado por ${nombres(r.entregados).join(", ")}` : "") +
+            (r.quedan.length > 0 ? `, aún sin entregar por ${nombres(r.quedan).join(", ")}.` : "."),
+        );
+        return { estado: "reintentado", dia: r.periodo, entregados: nombres(r.entregados), quedan: nombres(r.quedan) };
+      }
+      if (r.estado === "abandonado") return { estado: "abandonado", dia: r.periodo, canales: nombres(r.envios) };
+      return null;
+    } finally {
+      try {
+        soltarLiderazgo(db, RECURSO_RESUMEN, this.instancia);
+      } catch {
+        // Caduca solo.
+      }
+    }
+  }
+
   /** Envía con reintentos. Devuelve el motivo del último fallo, o `null` si salió. */
-  private async enviar(canal: Canal, n: Notificacion): Promise<string | null> {
+  private async enviar(canal: Canal, n: Notificacion, intentos = INTENTOS): Promise<string | null> {
     let error = "";
-    for (let intento = 1; intento <= INTENTOS; intento++) {
+    for (let intento = 1; intento <= intentos; intento++) {
       try {
         await canal.enviar(n, { fetch: this.fetch_, timeoutMs: TIMEOUT_CANAL_MS });
         return null;
       } catch (e) {
         error = describirErrorCanal(e, TIMEOUT_CANAL_MS);
-        console.error(`[setops] Resumen de tareas: no se ha podido enviar por ${canal.nombre} (intento ${intento} de ${INTENTOS}): ${error}.`);
-        if (intento < INTENTOS) await this.esperar(ESPERA_REINTENTO_MS * intento);
+        console.error(`[setops] Resumen de tareas: no se ha podido enviar por ${canal.nombre} (intento ${intento} de ${intentos}): ${error}.`);
+        if (intento < intentos) await this.esperar(ESPERA_REINTENTO_MS * intento);
       }
     }
     return error;

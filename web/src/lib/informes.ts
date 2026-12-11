@@ -7,7 +7,10 @@
 // base (despliegue rodante) o la web se reinicie: la última semana enviada se guarda en
 // `ajustes_web` y se apunta con una sola sentencia condicional antes de enviar, bajo el
 // cerrojo de src/lib/lider.ts. Si la web estaba apagada el lunes, lo manda al arrancar
-// mientras no hayan pasado dos días desde las 08:00 del lunes.
+// mientras no hayan pasado dos días desde las 08:00 del lunes. Lo que no sale por un canal
+// tras tres intentos se reintenta en las vueltas siguientes, con espera creciente, dentro de
+// esos mismos dos días; al acabarse, queda un suceso en la actividad
+// (src/lib/envios-pendientes.ts).
 
 import { randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
@@ -18,6 +21,7 @@ import { canalesDesdeEntorno, describirErrorCanal, type Canal, type Notificacion
 import { diasTranscurridos, gramos } from "./cultivos";
 import { db as dbCompartida } from "./db";
 import { buscarEstacion, listarEstaciones } from "./estaciones";
+import { apuntarPendientes, leerPendientes, reintentarPendientes, type EnvioSinEntregar } from "./envios-pendientes";
 import { estadisticasIntervalo, type EstadisticasIntervalo, type EstadisticaVariable } from "./estadisticas";
 import { salidasConDato } from "./api-estacion/salidas";
 import { soltarLiderazgo, tomarLiderazgo } from "./lider";
@@ -413,6 +417,11 @@ export function rutaInforme(clave?: string): string {
 export const AJUSTE_ULTIMA_SEMANA = "informe_semanal_ultima";
 /** Recurso del cerrojo (tabla `lider`) mientras se envía. */
 export const RECURSO_INFORME = "informe_semanal";
+/**
+ * Clave de `ajustes_web` con los envíos de la semana que aún no han salido, por canal y
+ * estación (src/lib/envios-pendientes.ts). Se reintentan mientras dura `MARGEN_ENVIO_S`.
+ */
+export const AJUSTE_INFORME_PENDIENTE = "informe_semanal_pendiente";
 /** Hora local del lunes a la que sale el informe. */
 export const HORA_ENVIO = 8;
 /** Pasado este tiempo desde el lunes a las 08:00 sin enviarlo, ya no se manda. */
@@ -459,6 +468,8 @@ export function reclamarSemana(clave: string, ahora_s: number, db: DatabaseSync)
 
 export type ResultadoVuelta =
   | { estado: "apagado" | "sin_canales" | "fuera_de_plazo" }
+  | { estado: "reintentado"; semana: string; entregados: EnvioSinEntregar[]; quedan: EnvioSinEntregar[] }
+  | { estado: "abandonado"; semana: string; envios: EnvioSinEntregar[] }
   | { estado: "ya_enviado" | "otro_proceso"; semana: string }
   | { estado: "enviado"; semana: string; estaciones: number; fallos: { canal: string; estacion: string; error: string }[] };
 
@@ -519,8 +530,10 @@ export class PlanificadorInforme {
     const ahora_s = Math.floor(ahora / 1000);
     const zona = this.zona();
     const semana = semanaPorEnviar(ahora_s, zona);
-    if (!semana) return { estado: "fuera_de_plazo" };
     const db = this.db();
+    const reintento = await this.reintentar(semana, ahora, zona, db);
+    if (reintento) return reintento;
+    if (!semana) return { estado: "fuera_de_plazo" };
     const ultima = leerAjusteWeb(AJUSTE_ULTIMA_SEMANA, db);
     if (ultima !== null && ultima >= semana.clave) return { estado: "ya_enviado", semana: semana.clave };
 
@@ -530,16 +543,19 @@ export class PlanificadorInforme {
     try {
       if (!reclamarSemana(semana.clave, ahora_s, db)) return { estado: "ya_enviado", semana: semana.clave };
       const informes = informesSemana(semana, { db, zona, ahora_s });
-      const fallos: { canal: string; estacion: string; error: string }[] = [];
+      const sinEntregar: EnvioSinEntregar[] = [];
       for (const informe of informes) {
         const n = notificacionInforme(informe, ahora);
         await Promise.all(
           this.canales.map(async (canal) => {
             const error = await this.enviar(canal, n);
-            if (error) fallos.push({ canal: canal.nombre, estacion: informe.estacion.nombre, error });
+            if (error) sinEntregar.push({ canal: canal.nombre, estacion_id: informe.estacion.id, estacion: informe.estacion.nombre, error });
           }),
         );
       }
+      // Lo que no ha salido se reintenta en las vueltas siguientes, mientras dure el plazo.
+      if (sinEntregar.length > 0) apuntarPendientes(AJUSTE_INFORME_PENDIENTE, semana.clave, sinEntregar, Math.floor(this.ahora() / 1000), db);
+      const fallos = sinEntregar.map((e) => ({ canal: e.canal, estacion: e.estacion ?? "", error: e.error }));
       console.info(
         `[setops] Informe semanal ${semana.clave}: ${informes.length} estaciones por ${this.canales.map((c) => c.nombre).join(", ")}` +
           (fallos.length > 0 ? `, ${fallos.length} envíos fallidos.` : "."),
@@ -554,19 +570,62 @@ export class PlanificadorInforme {
     }
   }
 
+  /**
+   * Los envíos de la semana que no salieron: los reintenta si toca, o los abandona con un
+   * suceso si ya no es su plazo. `null` si no había nada que hacer con ellos en esta vuelta.
+   */
+  private async reintentar(semana: Semana | null, ahora: number, zona: string, db: DatabaseSync): Promise<ResultadoVuelta | null> {
+    const leidos = leerPendientes(AJUSTE_INFORME_PENDIENTE, db);
+    if (!leidos) return null;
+    if (leidos.valor && semana?.clave === leidos.valor.periodo && Math.floor(ahora / 1000) < leidos.valor.siguiente_s) return null;
+    if (!tomarLiderazgo(db, RECURSO_INFORME, this.instancia, ahora)) return null;
+    try {
+      let informes: InformeEstacion[] | null = null;
+      const r = await reintentarPendientes({
+        clave: AJUSTE_INFORME_PENDIENTE,
+        db,
+        ahora_s: Math.floor(ahora / 1000),
+        periodoVigente: semana?.clave ?? null,
+        canales: this.canales,
+        componer: (e) => {
+          informes ??= informesSemana(semana!, { db, zona, ahora_s: Math.floor(ahora / 1000) });
+          const informe = informes.find((i) => i.estacion.id === e.estacion_id);
+          return informe ? notificacionInforme(informe, ahora) : null;
+        },
+        enviar: (canal, n) => this.enviar(canal, n, 1),
+        queEs: (periodo) => `el informe semanal ${periodo}`,
+      });
+      if (r.estado === "reintentado") {
+        console.info(
+          `[setops] Informe semanal ${r.periodo}: reintento con ${r.entregados.length} entregados` +
+            (r.quedan.length > 0 ? ` y ${r.quedan.length} aún sin entregar.` : "."),
+        );
+        return { estado: "reintentado", semana: r.periodo, entregados: r.entregados, quedan: r.quedan };
+      }
+      if (r.estado === "abandonado") return { estado: "abandonado", semana: r.periodo, envios: r.envios };
+      return null;
+    } finally {
+      try {
+        soltarLiderazgo(db, RECURSO_INFORME, this.instancia);
+      } catch {
+        // Caduca solo.
+      }
+    }
+  }
+
   /** Envía con reintentos. Devuelve el motivo del último fallo, o `null` si salió. */
-  private async enviar(canal: Canal, n: Notificacion): Promise<string | null> {
+  private async enviar(canal: Canal, n: Notificacion, intentos = INTENTOS): Promise<string | null> {
     let error = "";
-    for (let intento = 1; intento <= INTENTOS; intento++) {
+    for (let intento = 1; intento <= intentos; intento++) {
       try {
         await canal.enviar(n, { fetch: this.fetch_, timeoutMs: TIMEOUT_CANAL_MS });
         return null;
       } catch (e) {
         error = describirErrorCanal(e, TIMEOUT_CANAL_MS);
         console.error(
-          `[setops] Informe semanal: no se ha podido enviar el de «${n.estacion?.nombre}» por ${canal.nombre} (intento ${intento} de ${INTENTOS}): ${error}.`,
+          `[setops] Informe semanal: no se ha podido enviar el de «${n.estacion?.nombre}» por ${canal.nombre} (intento ${intento} de ${intentos}): ${error}.`,
         );
-        if (intento < INTENTOS) await this.esperar(ESPERA_REINTENTO_MS * intento);
+        if (intento < intentos) await this.esperar(ESPERA_REINTENTO_MS * intento);
       }
     }
     return error;

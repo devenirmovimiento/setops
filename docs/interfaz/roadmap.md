@@ -126,6 +126,7 @@ Las tareas viven en Incubar (objetivo «Setops»), encadenadas con dependencias 
 - Hecho: la salud de los canales de aviso en «Sistema» (y en la actividad).
 - Hecho: los formularios no pierden lo escrito cuando el servidor rechaza algo
   (`useAccionFormulario`; posponer una tarea y duplicar una receta avisan si fallan).
+- Hecho: el informe, el resumen y los avisos de las reglas se reintentan.
 - Rendimiento y pruebas: la barra, el layout y el «Histórico» más baratos (con índices
   nuevos); el diario de un cultivo por páginas; ninguna página fuera de la auditoría de
   accesibilidad ni del test de 44 px; fuera el código muerto.

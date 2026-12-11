@@ -12,12 +12,15 @@ import { abrirBaseDeDatos } from "@/lib/db";
 import { anotar } from "@/lib/cultivos";
 import {
   ACTUADORES_REGLA,
+  AVISO_COLGADO_S,
+  AVISO_ENVIANDOSE,
   MotorReglas,
   PLANTILLAS_REGLA,
   TIPOS_ACCION,
   activarRegla,
   borrarRegla,
   buscarRegla,
+  cerrarAvisosColgados,
   crearRegla,
   disparosDe,
   duplicarRegla,
@@ -82,8 +85,15 @@ afterEach(() => {
   delete process.env.SETOPS_CLAVE;
 });
 
-function motor(ahora: () => number, extra: { canales?: Canal[]; fetch?: typeof fetch } = {}) {
-  return new MotorReglas({ db, ahora: () => ahora() * 1000, canales: extra.canales ?? [canal], zona: ZONA, fetch: extra.fetch });
+function motor(ahora: () => number, extra: { canales?: Canal[]; fetch?: typeof fetch; esperar?: (ms: number) => Promise<void> } = {}) {
+  return new MotorReglas({
+    db,
+    ahora: () => ahora() * 1000,
+    canales: extra.canales ?? [canal],
+    zona: ZONA,
+    fetch: extra.fetch,
+    esperar: extra.esperar ?? (async () => {}),
+  });
 }
 
 /** Una lectura por minuto en (desde, hasta] con lo que devuelva `valores(ts)`. */
@@ -417,6 +427,51 @@ describe("acciones que fallan", () => {
     expect(disparosDe(r2.id, 1, db)[0].resultados).toEqual([
       { accion: "aviso", ok: false, detalle: "Enviado por prueba. Falló ntfy: no se pudo conectar (ECONNREFUSED)" },
     ]);
+  });
+});
+
+describe("reintentos del aviso", () => {
+  it("un canal que falla se reintenta tres veces, solo él, y la fila del disparo dice cómo acabó", async () => {
+    const r = regla(CO2_ALTO, [{ tipo: "aviso", texto: "x" }], { ambito: "e:1" });
+    lecturas(1, T0 - 40 * MIN, T0, () => ({ co2_ppm: 1600 }));
+    let intentos = 0;
+    const flojo: Canal = {
+      nombre: "ntfy",
+      enviar: async () => {
+        if (++intentos < 3) throw Object.assign(new Error("x"), { cause: { code: "ECONNREFUSED" } });
+      },
+    };
+    const esperas: number[] = [];
+    const avisos = vi.spyOn(console, "warn").mockImplementation(() => {});
+    await motor(() => T0, { canales: [canal, flojo], esperar: async (ms) => void esperas.push(ms) }).vuelta();
+    avisos.mockRestore();
+    expect(intentos).toBe(3);
+    expect(esperas).toEqual([30_000, 60_000]);
+    expect(enviadas).toHaveLength(1);
+    expect(disparosDe(r.id, 1, db)[0].resultados).toEqual([{ accion: "aviso", ok: true, detalle: "Enviado por prueba, ntfy" }]);
+  });
+
+  it("si el proceso muere enviándolo, una vuelta posterior cierra el «Enviándose…» como fallido", async () => {
+    const r = regla(CO2_ALTO, [{ tipo: "aviso", texto: "x" }, { tipo: "anotar", texto: "y" }], { ambito: "e:1" });
+    const enviandose = JSON.stringify([
+      { accion: "aviso", ok: false, detalle: AVISO_ENVIANDOSE },
+      { accion: "anotar", ok: true, detalle: "Anotado" },
+    ]);
+    const insertar = db.prepare("INSERT INTO regla_disparos (regla_id, ts, sujeto, estacion_id, cultivo_id, valor, resultados) VALUES (?, ?, 'caja1', 1, NULL, '', ?)");
+    const viejo = Number(insertar.run(r.id, T0 - AVISO_COLGADO_S - 1, enviandose).lastInsertRowid);
+    const reciente = Number(insertar.run(r.id, T0 - 60, enviandose).lastInsertRowid);
+    const avisos = vi.spyOn(console, "warn").mockImplementation(() => {});
+    await motor(() => T0).vuelta();
+    avisos.mockRestore();
+    const resultados = (id: number) => disparosDe(r.id, 10, db).find((d) => d.id === id)!.resultados;
+    expect(resultados(viejo)).toEqual([
+      { accion: "aviso", ok: false, detalle: "Sin confirmar: la web se paró mientras lo enviaba." },
+      { accion: "anotar", ok: true, detalle: "Anotado" },
+    ]);
+    // El reciente puede estar saliendo todavía en otro proceso: no se toca.
+    expect(resultados(reciente)[0]).toEqual({ accion: "aviso", ok: false, detalle: AVISO_ENVIANDOSE });
+    expect(cerrarAvisosColgados(T0 + AVISO_COLGADO_S, db)).toBe(1);
+    expect(cerrarAvisosColgados(T0 + AVISO_COLGADO_S, db)).toBe(0);
   });
 });
 

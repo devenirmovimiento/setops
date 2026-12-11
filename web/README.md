@@ -2251,7 +2251,10 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   para hoy (rojo si alguna está vencida). No son alertas, pero en «Alertas» de `/sistema`
   se puede pedir un **resumen diario** a una hora (`src/lib/resumen-tareas.ts`): las
   vencidas y las de hoy, por los canales de alerta, una vez al día y solo si hay alguna (ver
-  «Alertas y notificaciones»). Las integraciones las leen en `GET /api/v1/tareas`
+  «Alertas y notificaciones»). Un canal que falla tres veces se reintenta en las vueltas
+  siguientes, con espera creciente y con las tareas de ese momento, hasta el final de ese día
+  (clave `resumen_tareas_pendiente` de `ajustes_web`); después queda un «Envío abandonado» en
+  la actividad. Apagar el resumen olvida lo pendiente. Las integraciones las leen en `GET /api/v1/tareas`
   ([docs/api-web.md](../docs/api-web.md)). Las que tienen fecha salen también en el
   calendario («Calendario», abajo), donde se cambian de día.
 - **Calendario** (`src/lib/calendario.ts`, `/calendario`, en «Cultivo»). Todo lo que tiene
@@ -3292,7 +3295,8 @@ nombre de su tipo, qué pasó, dónde (cultivo y caja, enlazados) y la hora.
   (`eventos`, `alertas`, `anotaciones` y `tareas` sin las de la papelera, `cultivos`,
   `regla_disparos`) ordenada por fecha. Lo único que no dejaba rastro, las copias de
   seguridad (programadas, fallidas o descargadas desde `/sistema`) y la salud de los canales
-  de aviso (el primer fallo de una racha, la recuperación y el aviso abandonado), se apunta
+  de aviso (el primer fallo de una racha, la recuperación, el aviso abandonado y el informe o
+  el resumen diario que se dejan sin entregar), se apunta
   ahora en `sucesos_web` (`src/lib/sucesos-web.ts`, migración 37); un fallo de la copia
   programada o de un canal se apunta una vez, no en cada reintento. Lo que se apunta dos veces sale una: el traslado
   (que se anota en las dos cajas), el cambio de fase solo anotado y el firmware nuevo que
@@ -3496,7 +3500,8 @@ Junto a ese botón, cada canal dice cómo entrega los avisos de las alertas
 con un aviso, «falla desde hace…: motivo», con los intentos seguidos y el último envío bueno.
 En el centro de actividad (tipo «Canal de aviso», tabla `sucesos_web`) quedan el primer fallo
 de cada racha (no cada reintento), la recuperación y cada aviso abandonado a las 24 h, con su
-alerta y los canales que no lo recibieron. Ese estado vive en la memoria del proceso que sondea
+alerta y los canales que no lo recibieron; también, como «Envío abandonado», el informe
+semanal o el resumen diario de tareas que se quedan sin entregar al acabarse su plazo. Ese estado vive en la memoria del proceso que sondea
 las estaciones, el único que envía: tras reiniciar empieza en «sin envíos todavía», y si el
 proceso que pinta la página no es el que sondea (un despliegue rodante, o
 `SETOPS_RECOLECTOR=no`) lo dice en vez de enseñarlo. La notificación de prueba no cuenta en él. Las variables se leen al arrancar: tras cambiarlas,
@@ -3544,8 +3549,11 @@ formulario (cuándo, dónde y qué hace), sin lenguaje de programación.
   proceso que tiene el cerrojo de `src/lib/lider.ts`. Con `SETOPS_RECOLECTOR=no` no se
   evalúan.
 - **Registro**: cada disparo queda en la ficha de la regla (`/reglas/<id>`) con cuándo, en qué
-  caja o cultivo, el valor y qué hizo cada acción; un aviso sin canales o con un canal caído
-  sale como «Falló» con el motivo (sin reintentos). Se guardan los últimos 500 de cada regla.
+  caja o cultivo, el valor y qué hizo cada acción. El aviso se prueba hasta **tres veces** por
+  cada canal que falla (a los 30 s y al minuto, sin frenar la evaluación de la vuelta
+  siguiente); si aun así no sale, o no hay canales, queda como «Falló» con el motivo. Mientras
+  sale se lee «Enviándose…»; si la web se para a medias, una vuelta posterior (pasados diez
+  minutos) lo cierra como fallido («Sin confirmar»). Se guardan los últimos 500 de cada regla.
 - Se pueden **pausar**, **duplicar** (la copia queda en pausa) y **probar**: «Probar con los
   últimos 7 días» la evalúa contra el histórico con la misma lógica, con las cajas y los
   cultivos de ahora, sin crear ni mandar ni anotar nada (también desde el editor, sin
@@ -3576,8 +3584,14 @@ antes de enviar con una sentencia condicional, bajo el cerrojo de la tabla `lide
 ni un reinicio ni dos procesos de un despliegue rodante lo repiten. Si la web estaba
 apagada el lunes, lo manda al arrancar mientras no hayan pasado dos días (hasta el
 miércoles a las 08:00); después, esa semana se queda sin enviar y sigue en `/informes`.
-Un canal que falla se reintenta dos veces (a los 30 s y al minuto) y luego se da por
-perdido para esa semana, con el error en el registro. `SETOPS_INFORME_SEMANAL=no` lo apaga;
+Un canal que falla se reintenta dos veces (a los 30 s y al minuto); lo que aun así no sale
+(qué estación por qué canal) se apunta en `ajustes_web` (clave `informe_semanal_pendiente`)
+y se vuelve a probar en las vueltas siguientes del planificador, solo por ese canal y esa
+estación, cada vez más espaciado (1, 2, 4, 8 y 16 min, luego cada media hora), hasta el
+miércoles a las 08:00. Al acabarse el plazo se abandona y queda un suceso «Envío abandonado»
+en la actividad con lo que no se entregó y por qué canal. Las escrituras de esa clave son
+condicionales, así que dos procesos no reintentan el mismo envío
+(`src/lib/envios-pendientes.ts`). `SETOPS_INFORME_SEMANAL=no` lo apaga;
 sin canales no envía nada. Como con las alertas, **ntfy.sh y Telegram sacan de tu red** el
 nombre de cada estación, sus medias y lo que se ha cosechado.
 
@@ -4241,6 +4255,7 @@ vuelve a crear; las demás estaciones no se tocan. Mejor usarla con una base apa
 | `src/lib/calendario.ts`, `src/lib/ical.ts`, `src/lib/calendario-ics.ts`, `src/app/calendario/`, `src/app/api/v1/calendario.ics/` | Calendario: los eventos con fecha de cada fuente, por día de la zona (`calendario.ts`), la página con sus vistas, sus paneles y el arrastre de tareas, y el iCal con su acceso por token (`ical.ts`, `calendario-ics.ts`) |
 | `src/lib/resumen-tareas.ts` | Resumen diario de tareas por los canales de alerta: la hora elegida en `/sistema`, una vez al día y solo si hay vencidas o para hoy |
 | `src/lib/informes.ts`, `src/app/informes/` | Informe semanal: semanas ISO en la zona, el informe de cada estación, su texto y el planificador que lo envía los lunes |
+| `src/lib/envios-pendientes.ts` | Lo que el informe semanal y el resumen diario no han entregado por un canal: se apunta en `ajustes_web`, se reintenta con espera creciente dentro de su plazo y, al acabarse, se abandona con un suceso en la actividad |
 | `src/lib/grafica.ts` | Geometría de las gráficas (tramos, ejes) y punto más cercano al puntero |
 | `src/lib/explorador.ts`, `src/lib/explorador-datos.ts`, `src/lib/graficas-guardadas.ts`, `src/app/graficas/` | Explorador de gráficas: el estado en la dirección, la resolución por rango, el acercamiento, las marcas y el CSV de lo que se ve (`explorador.ts`, sin base de datos), la lectura de cajas, cultivos y marcas (`explorador-datos.ts`), y las gráficas guardadas con sus acciones (`graficas-guardadas.ts`, `acciones.ts`) |
 | `src/lib/patrones.ts`, `src/lib/patrones-datos.ts`, `src/app/graficas/patrones.tsx` | Mapa de calor por día y hora y distribución (los tipos `calor` y `distribucion` del explorador): las agregaciones por día y hora de la zona, la posición respecto a la consigna, los percentiles y los intervalos del histograma (`patrones.ts`, sin base de datos), y la lectura por cajas, cultivo y fases (`patrones-datos.ts`) |
