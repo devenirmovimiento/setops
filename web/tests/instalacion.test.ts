@@ -76,10 +76,11 @@ function release(version = "0.2.0"): string {
 }
 
 function instalar(args: string[], env: Record<string, string> = {}) {
-  // Sin docker en el PATH a propósito: en seco se avisa y sigue.
+  // Sin docker en el PATH a propósito: en seco se avisa y sigue. TMPDIR pasa tal cual
+  // para que su carpeta temporal no dependa de que /tmp se pueda escribir.
   return spawnSync("sh", [path.join(RAIZ, "instalar.sh"), ...args], {
     encoding: "utf8",
-    env: { PATH: "/usr/bin:/bin", HOME: carpeta(), ...env } as unknown as NodeJS.ProcessEnv,
+    env: { PATH: "/usr/bin:/bin", HOME: carpeta(), TMPDIR: tmpdir(), ...env } as unknown as NodeJS.ProcessEnv,
     stdio: ["ignore", "pipe", "pipe"],
   });
 }
