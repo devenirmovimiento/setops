@@ -27,6 +27,7 @@ import { Boton } from "./boton";
 import { Campo as CampoPrimitiva, CampoCasilla } from "./campo";
 import { DialogoConfirmar } from "./dialogo-confirmar";
 import { useBaseEditable } from "./usar-base-editable";
+import { useAccionFormulario } from "./usar-accion-formulario";
 
 function igualesGrupo<G extends GrupoFuncion>(a: ValoresFunciones[G], b: ValoresFunciones[G]): boolean {
   return JSON.stringify(a) === JSON.stringify(b);
@@ -34,7 +35,7 @@ function igualesGrupo<G extends GrupoFuncion>(a: ValoresFunciones[G], b: Valores
 
 /** Lo común de los tres formularios: base editable, validación espejo, envío y mensajes. */
 function useFormularioGrupo<G extends GrupoFuncion>(grupo: G, funciones: FuncionesEstacion, maxVentilador_s?: number | null) {
-  const [resultado, accion, enviando] = useActionState<EstadoAccionFunciones | null, FormData>(cambiarFunciones, null);
+  const [resultado, accion, enviando] = useAccionFormulario<EstadoAccionFunciones>(cambiarFunciones);
   const editable = useBaseEditable<FuncionesEstacion, ValoresFunciones[G]>(
     funciones,
     resultado ? { marca: resultado.marca, ok: resultado.ok, valor: resultado.funciones ?? null } : null,
@@ -101,7 +102,7 @@ export function FormularioLuz({ estacionId, funciones }: { estacionId: number; f
   const f = useFormularioGrupo("luz", funciones);
   const v = f.valores;
   return (
-    <form action={f.accion} className="formulario-consignas" data-funcion="luz" noValidate>
+    <form {...f.accion} className="formulario-consignas" data-funcion="luz" noValidate>
       <input type="hidden" name="estacion_id" value={estacionId} />
       <input type="hidden" name="grupo" value="luz" />
       <input type="hidden" name="original" value={JSON.stringify(f.base)} />
@@ -158,7 +159,7 @@ export function FormularioRecirculacion({
   const f = useFormularioGrupo("recirculacion", funciones, maxVentilador_s);
   const v = f.valores;
   return (
-    <form action={f.accion} className="formulario-consignas" data-funcion="recirculacion" noValidate>
+    <form {...f.accion} className="formulario-consignas" data-funcion="recirculacion" noValidate>
       <input type="hidden" name="estacion_id" value={estacionId} />
       <input type="hidden" name="grupo" value="recirculacion" />
       <input type="hidden" name="original" value={JSON.stringify(f.base)} />
@@ -222,7 +223,7 @@ export function FormularioRellenado({ estacionId, funciones }: { estacionId: num
   const f = useFormularioGrupo("rellenado", funciones);
   const v = f.valores;
   return (
-    <form action={f.accion} className="formulario-consignas" data-funcion="rellenado" noValidate>
+    <form {...f.accion} className="formulario-consignas" data-funcion="rellenado" noValidate>
       <input type="hidden" name="estacion_id" value={estacionId} />
       <input type="hidden" name="grupo" value="rellenado" />
       <input type="hidden" name="original" value={JSON.stringify(f.base)} />

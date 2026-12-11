@@ -1,6 +1,5 @@
 "use client";
 
-import { useActionState } from "react";
 // Solo tipos y funciones puras: src/lib/actividad.ts no abre la base.
 import { consumoDe, esAtomizador, type ConsumoSalidas } from "@/lib/actividad";
 import { IDS_ACTUADOR, esIdFijo, nombreSalida, type FuncionSalida } from "@/lib/api-estacion/tipos";
@@ -8,6 +7,7 @@ import { guardarConsumoSalidas, guardarPrecio, type EstadoAccionConsumo } from "
 import { MensajeResultado } from "./compartidos";
 import { Boton } from "./boton";
 import { Campo } from "./campo";
+import { useAccionFormulario } from "./usar-accion-formulario";
 
 const texto = (v: number | null) => (v === null ? "" : String(v).replace(".", ","));
 
@@ -29,11 +29,11 @@ export function FormularioConsumo({
   salidas?: readonly { id: string; funcion: FuncionSalida | null }[];
 }) {
   const lista = salidas ?? IDS_ACTUADOR.map((id) => ({ id, funcion: null }));
-  const [resultado, accion, enviando] = useActionState<EstadoAccionConsumo | null, FormData>(guardarConsumoSalidas, null);
+  const [resultado, accion, enviando] = useAccionFormulario<EstadoAccionConsumo>(guardarConsumoSalidas);
   const errorDe = (campo: string) => resultado?.errores.find((e) => e.campo === campo)?.mensaje;
   const marca = resultado?.marca ?? 0;
   return (
-    <form action={accion} data-formulario-consumo>
+    <form {...accion} data-formulario-consumo>
       <input type="hidden" name="estacion_id" value={estacionId} />
       {lista
         .filter((s) => !esIdFijo(s.id))
@@ -94,9 +94,9 @@ export function FormularioConsumo({
 
 /** Precio del kWh, para el coste de la energía estimada. */
 export function FormularioPrecioKwh({ precio }: { precio: number | null }) {
-  const [resultado, accion, enviando] = useActionState<EstadoAccionConsumo | null, FormData>(guardarPrecio, null);
+  const [resultado, accion, enviando] = useAccionFormulario<EstadoAccionConsumo>(guardarPrecio);
   return (
-    <form action={accion} className="formulario-mantenimiento" data-formulario-precio>
+    <form {...accion} className="formulario-mantenimiento" data-formulario-precio>
       <Campo
         etiqueta="Precio del kWh"
         ayuda={

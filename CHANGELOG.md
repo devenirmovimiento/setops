@@ -9,6 +9,15 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+- (web) **Los formularios no pierden lo escrito cuando el servidor rechaza algo.** Hasta ahora, un
+  peso mal escrito al anotar una cosecha se llevaba por delante el comentario, la fecha y las fotos
+  elegidas, y lo mismo pasaba al dar de alta un cultivo, una tarea o un insumo, al guardar o probar
+  una regla y en el resto de formularios: el navegador los vaciaba al llegar la respuesta, fuera
+  buena o mala. Ahora, con un error, todo se queda como estaba y el mensaje sale a la vista; tras
+  un envío correcto el formulario se vacía como siempre. «Probar con los últimos 7 días» de una
+  regla tampoco borra ya lo que se lleva escrito. Sin JavaScript se envía igual que antes. De
+  paso, posponer una tarea con unos días que no valen y duplicar una receta que ya no existe
+  enseñan un aviso de error en vez de no hacer nada.
 - 0.24.0 (firmware). **Techo de temperatura para el calentador a mano y en la prueba.** Encendido
   en modo manual (`PUT /api/manual`) no tenía tiempo máximo ni límite de temperatura: ahora, con
   el SHT45 por encima de 35 °C, el calentador (y en una prueba de salida, también los calentadores

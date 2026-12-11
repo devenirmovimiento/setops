@@ -1,10 +1,10 @@
 "use client";
 
-import { useActionState } from "react";
 import { cambiarNombreWeb, type EstadoAccionNombre } from "../estaciones/[id]/acciones";
 import { MensajeResultado } from "./compartidos";
 import { Boton } from "./boton";
 import { Campo } from "./campo";
+import { useAccionFormulario } from "./usar-accion-formulario";
 
 /**
  * Campo para poner a mano el nombre con el que la estación se ve en la web: texto libre
@@ -24,9 +24,9 @@ export function FormularioNombreWeb({
   nombreRed: string;
   maximo: number;
 }) {
-  const [resultado, accion, enviando] = useActionState<EstadoAccionNombre | null, FormData>(cambiarNombreWeb, null);
+  const [resultado, accion, enviando] = useAccionFormulario<EstadoAccionNombre>(cambiarNombreWeb);
   return (
-    <form action={accion} className="formulario-nombre" data-formulario="nombre-web">
+    <form {...accion} className="formulario-nombre" data-formulario="nombre-web">
       <input type="hidden" name="estacion_id" value={estacionId} />
       <Campo
         etiqueta="Nombre en la web"

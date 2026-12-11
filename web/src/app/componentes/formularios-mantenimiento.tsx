@@ -1,6 +1,5 @@
 "use client";
 
-import { useActionState } from "react";
 // Solo el tipo: src/lib/mantenimiento.ts abre la base y no puede llegar al navegador.
 import type { TipoMantenimiento } from "@/lib/mantenimiento";
 import { textoCantidad, type UnidadInsumo } from "@/lib/inventario-formato";
@@ -8,6 +7,7 @@ import { guardarDeposito, marcarMantenimiento, type EstadoAccionMantenimiento } 
 import { MensajeResultado } from "./compartidos";
 import { Boton } from "./boton";
 import { Campo } from "./campo";
+import { useAccionFormulario } from "./usar-accion-formulario";
 
 /** La acción recorta la nota a `NOTA_MAXIMA` de src/lib/mantenimiento.ts: el mismo valor. */
 const NOTA_MAXIMA = 200;
@@ -35,11 +35,11 @@ export function FormularioHechoHoy({
   nombre: string;
   repuestos?: Repuesto[];
 }) {
-  const [resultado, accion, enviando] = useActionState<EstadoAccionMantenimiento | null, FormData>(marcarMantenimiento, null);
+  const [resultado, accion, enviando] = useAccionFormulario<EstadoAccionMantenimiento>(marcarMantenimiento);
   const idNota = `mantenimiento-nota-${tipo}`;
   const idRepuesto = `mantenimiento-repuesto-${tipo}`;
   return (
-    <form action={accion} className="formulario-mantenimiento">
+    <form {...accion} className="formulario-mantenimiento">
       <input type="hidden" name="estacion_id" value={estacionId} />
       <input type="hidden" name="tipo" value={tipo} />
       <div className="fila">
@@ -75,9 +75,9 @@ export function FormularioHechoHoy({
 
 /** Horas de atomizador que aguanta el depósito de esta caja. */
 export function FormularioDeposito({ estacionId, horas }: { estacionId: number; horas: number | null }) {
-  const [resultado, accion, enviando] = useActionState<EstadoAccionMantenimiento | null, FormData>(guardarDeposito, null);
+  const [resultado, accion, enviando] = useAccionFormulario<EstadoAccionMantenimiento>(guardarDeposito);
   return (
-    <form action={accion} className="formulario-mantenimiento">
+    <form {...accion} className="formulario-mantenimiento">
       <input type="hidden" name="estacion_id" value={estacionId} />
       <Campo
         etiqueta="Horas de atomizador que aguanta el depósito"

@@ -5,18 +5,19 @@
 // acción de servidor: funciona sin JavaScript; con él, avisa antes de enviar un archivo que
 // pasa del tamaño máximo.
 
-import { useActionState, useState } from "react";
+import { useState } from "react";
 import { Boton } from "../componentes/boton";
 import { Campo } from "../componentes/campo";
 import { MensajeResultado } from "../componentes/compartidos";
 import { importar, type EstadoImportacion } from "./acciones";
+import { useAccionFormulario } from "@/app/componentes/usar-accion-formulario";
 
 export function ImportarReceta({ maximoBytes }: { maximoBytes: number }) {
-  const [resultado, accion, enviando] = useActionState<EstadoImportacion | null, FormData>(importar, null);
+  const [resultado, accion, enviando] = useAccionFormulario<EstadoImportacion>(importar);
   const [problema, setProblema] = useState<string | null>(null);
 
   return (
-    <form action={accion} className="pila" data-importar-receta>
+    <form {...accion} className="pila" data-importar-receta>
       <p className="meta">
         El archivo .json que da «Descargar» en cada receta, de esta web o de otra. Se guarda como receta tuya; si ya hay
         una con ese nombre, como copia. Sus perfiles propios tienen que existir aquí con el mismo nombre.

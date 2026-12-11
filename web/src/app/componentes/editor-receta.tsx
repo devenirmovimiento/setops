@@ -13,7 +13,7 @@
 
 import { Boton } from "./boton";
 import { Campo } from "./campo";
-import { useActionState, useState, useSyncExternalStore, type CSSProperties } from "react";
+import { useState, useSyncExternalStore, type CSSProperties } from "react";
 import {
   anadirFase,
   cambiarFaseBorrador,
@@ -34,6 +34,7 @@ import { FlechasFlujo } from "./flechas-flujo";
 import { VistaPreviaReceta } from "./vista-previa-receta";
 import { Plegable } from "./plegable";
 import { Aviso } from "./aviso";
+import { useAccionFormulario } from "./usar-accion-formulario";
 
 const sinSuscripcion = () => () => {};
 
@@ -88,7 +89,7 @@ export function EditorReceta({
   const [uniendo, setUniendo] = useState<number | null>(null);
   const [arrastrada, setArrastrada] = useState<number | null>(null);
   const [desde, setDesde] = useState(hoy);
-  const [estado, accion, enviando] = useActionState<EstadoReceta | null, FormData>(guardarDesdeEditor, null);
+  const [estado, accion, enviando] = useAccionFormulario<EstadoReceta>(guardarDesdeEditor);
   const [marcaVista, setMarcaVista] = useState<number | null>(null);
   // Tras guardar ya no hay nada que deshacer; tras un alta, el editor vuelve a empezar.
   if (estado && estado.marca !== marcaVista) {
@@ -150,7 +151,7 @@ export function EditorReceta({
   const campo = (n: string) => `${prefijo}-${n}`;
 
   return (
-    <form action={accion} className="editor-receta" data-editor-receta={id ?? "alta"}>
+    <form {...accion} className="editor-receta" data-editor-receta={id ?? "alta"}>
       {id === undefined ? null : <input type="hidden" name="id" value={id} />}
       <input type="hidden" name="receta" value={JSON.stringify(borrador)} />
       <div className="campos">

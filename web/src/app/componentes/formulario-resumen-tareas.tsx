@@ -3,18 +3,18 @@
 // La hora del resumen diario de tareas (src/lib/resumen-tareas.ts) en /sistema, «Alertas»:
 // un desplegable con las 24 horas y «Sin resumen». Funciona sin JavaScript.
 
-import { useActionState } from "react";
 import { guardarResumenTareas, type EstadoFormulario } from "../acciones";
 import { MensajeResultado } from "./compartidos";
 import { Boton } from "@/app/componentes/boton";
 import { Campo } from "@/app/componentes/campo";
+import { useAccionFormulario } from "./usar-accion-formulario";
 
 const HORAS = Array.from({ length: 24 }, (_, h) => h);
 
 export function FormularioResumenTareas({ hora, hayCanales }: { hora: number | null; hayCanales: boolean }) {
-  const [resultado, accion, enviando] = useActionState<EstadoFormulario | null, FormData>(guardarResumenTareas, null);
+  const [resultado, accion, enviando] = useAccionFormulario<EstadoFormulario>(guardarResumenTareas);
   return (
-    <form action={accion} className="formulario-mantenimiento" data-formulario-resumen-tareas>
+    <form {...accion} className="formulario-mantenimiento" data-formulario-resumen-tareas>
       <Campo
         etiqueta="Resumen diario de tareas"
         ayuda={

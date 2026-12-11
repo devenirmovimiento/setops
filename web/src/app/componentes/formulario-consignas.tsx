@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useState } from "react";
 import type { Consignas } from "@/lib/api-estacion/tipos";
 import type { VarianteNoche } from "@/lib/perfiles";
 import {
@@ -32,6 +32,7 @@ import { Boton } from "./boton";
 import { Campo } from "./campo";
 import { Plegable } from "./plegable";
 import { Aviso } from "./aviso";
+import { useAccionFormulario } from "./usar-accion-formulario";
 
 /** Lo que necesita el navegador de un perfil (sin nada del servidor). */
 export interface PerfilFormulario {
@@ -87,14 +88,8 @@ export function FormularioConsignas({
   const [nota, setNota] = useState<string | null>(null);
   const [noche, setNoche] = useState<NocheFormulario>(() => nocheDe(consignas, null));
 
-  const [cambio, accionCambiar, cambiando] = useActionState<EstadoAccionConsignas | null, FormData>(
-    cambiarConsignas,
-    null,
-  );
-  const [guardado, accionGuardar, guardando] = useActionState<EstadoAccionConsignas | null, FormData>(
-    guardarPerfilPropio,
-    null,
-  );
+  const [cambio, accionCambiar, cambiando] = useAccionFormulario<EstadoAccionConsignas>(cambiarConsignas);
+  const [guardado, accionGuardar, guardando] = useAccionFormulario<EstadoAccionConsignas>(guardarPerfilPropio);
 
   // Lo confirmado por la estación pasa a ser la base; si sus consignas cambian por otro
   // lado y no hay nada a medio editar, el formulario se pone al día (usar-base-editable.ts).
@@ -234,7 +229,7 @@ export function FormularioConsignas({
     // `campos-en-fila`: en el móvil y en el panel derecho, cada campo en una fila con la cifra a
     // la derecha (campos.css); los demás formularios con `.formulario-consignas`, como siempre.
     <div className="consignas campos-en-fila">
-      <form action={accionCambiar} className="formulario-consignas" data-formulario="aplicar" noValidate>
+      <form {...accionCambiar} className="formulario-consignas" data-formulario="aplicar" noValidate>
         <input type="hidden" name="estacion_id" value={estacionId} />
         <input type="hidden" name="original" value={JSON.stringify(base)} />
 
@@ -336,7 +331,7 @@ export function FormularioConsignas({
           </>
         }
       >
-        <form action={accionGuardar} className="guardar-perfil" data-formulario="perfil" noValidate>
+        <form {...accionGuardar} className="guardar-perfil" data-formulario="perfil" noValidate>
           {/* El perfil se guarda con lo que hay ahora en el formulario de arriba, aplicado o no. */}
           {campos.filter(esDePerfil).map((c) => (
             <input key={c.ruta} type="hidden" name={c.ruta} value={valores[c.ruta] ?? ""} />

@@ -5,7 +5,7 @@
 // Las acciones validan en el servidor (src/lib/cultivos.ts) y devuelven el resultado aquí.
 
 import Link from "./enlace";
-import { useActionState, useState } from "react";
+import { useState } from "react";
 import { ESPECIES, buscarEspecie } from "@/lib/especies";
 import {
   anotarEnDiario,
@@ -30,6 +30,7 @@ import { MensajeResultado } from "./compartidos";
 import { Boton } from "./boton";
 import { Campo } from "./campo";
 import type { ValoresOrigen } from "@/lib/origen-formulario";
+import { useAccionFormulario } from "./usar-accion-formulario";
 
 export interface ValoresCultivo {
   id?: number;
@@ -68,7 +69,7 @@ export function FormularioCultivo({
   origenes?: { id: number; nombre: string; detalle: string }[];
 }) {
   const alta = valores.id === undefined;
-  const [estado, accion, enviando] = useActionState<EstadoCultivo | null, FormData>(alta ? crear : editar, null);
+  const [estado, accion, enviando] = useAccionFormulario<EstadoCultivo>(alta ? crear : editar);
   const sufijo = alta ? "alta" : `edicion-${valores.id}`;
   const id = (campo: string) => `${campo}-${sufijo}`;
   // Receta elegida en el alta. Al escribir una especie del catálogo se propone la suya,
@@ -97,7 +98,7 @@ export function FormularioCultivo({
     );
   };
   return (
-    <form action={accion} className="formulario-cultivo pila hueco-4">
+    <form {...accion} className="formulario-cultivo pila hueco-4">
       {alta ? null : <input type="hidden" name="id" value={valores.id} />}
       <div className="campos">
         {estaciones ? (
@@ -349,9 +350,9 @@ export function FormularioTraslado({
   /** `AAAA-MM-DDTHH:MM` de ahora, tope de la fecha. */
   ahora: string;
 }) {
-  const [estado, accion, enviando] = useActionState<EstadoCultivo | null, FormData>(mover, null);
+  const [estado, accion, enviando] = useAccionFormulario<EstadoCultivo>(mover);
   return (
-    <form action={accion} className="formulario-cultivo pila hueco-4" data-formulario="traslado">
+    <form {...accion} className="formulario-cultivo pila hueco-4" data-formulario="traslado">
       <input type="hidden" name="id" value={id} />
       <div className="fila">
         <label htmlFor={`destino-${id}`}>Trasladar a</label>
@@ -402,9 +403,9 @@ export function FormularioCambioFase({
   /** La fase en la que está, o `null`. */
   actual: number | null;
 }) {
-  const [estado, accion, enviando] = useActionState<EstadoCultivo | null, FormData>(cambiarDeFase, null);
+  const [estado, accion, enviando] = useAccionFormulario<EstadoCultivo>(cambiarDeFase);
   return (
-    <form action={accion} className="formulario-cultivo pila hueco-4" data-formulario="cambio-fase">
+    <form {...accion} className="formulario-cultivo pila hueco-4" data-formulario="cambio-fase">
       <input type="hidden" name="cultivo" value={cultivoId} />
       <input type="hidden" name="receta" value={recetaId} />
       <div className="fila">
@@ -447,9 +448,9 @@ export function FormularioSalidas({
   /** En la tarjeta de un cultivo (/flujo): solo los botones, sin la explicación. */
   compacto?: boolean;
 }) {
-  const [estado, accion, enviando] = useActionState<EstadoCultivo | null, FormData>(seguirSalida, null);
+  const [estado, accion, enviando] = useAccionFormulario<EstadoCultivo>(seguirSalida);
   return (
-    <form action={accion} className={compacto ? "formulario-cultivo pila hueco-4 salidas-compactas" : "formulario-cultivo"} data-formulario="salidas">
+    <form {...accion} className={compacto ? "formulario-cultivo pila hueco-4 salidas-compactas" : "formulario-cultivo"} data-formulario="salidas">
       <input type="hidden" name="cultivo" value={cultivoId} />
       {compacto ? null : <p className="meta">Esta fase no acaba por días. Sigue cuando toque:</p>}
       <ul className="salidas-fase lista-limpia pila hueco-2">
@@ -485,9 +486,9 @@ export function FormularioSalidas({
 
 /** Botón para que un cultivo que comparte caja pase a mandar en sus consignas. */
 export function BotonMandar({ id }: { id: number }) {
-  const [estado, accion, enviando] = useActionState<EstadoCultivo | null, FormData>(mandar, null);
+  const [estado, accion, enviando] = useAccionFormulario<EstadoCultivo>(mandar);
   return (
-    <form action={accion} className="formulario-cultivo pila hueco-4" data-formulario="mandar">
+    <form {...accion} className="formulario-cultivo pila hueco-4" data-formulario="mandar">
       <input type="hidden" name="id" value={id} />
       <Boton type="submit" variante="secundario" disabled={enviando}>
         {enviando ? "Cambiando…" : "Hacer que mande este cultivo"}
@@ -499,9 +500,9 @@ export function BotonMandar({ id }: { id: number }) {
 
 /** Plazas de una caja: cuántos cultivos caben a la vez. */
 export function FormularioPlazas({ estacionId, plazas: actuales, maximo }: { estacionId: number; plazas: number; maximo: number }) {
-  const [estado, accion, enviando] = useActionState<EstadoCultivo | null, FormData>(plazas, null);
+  const [estado, accion, enviando] = useAccionFormulario<EstadoCultivo>(plazas);
   return (
-    <form action={accion} className="formulario-cultivo pila hueco-4" data-formulario="plazas">
+    <form {...accion} className="formulario-cultivo pila hueco-4" data-formulario="plazas">
       <input type="hidden" name="estacion" value={estacionId} />
       <div className="fila">
         <label htmlFor={`plazas-${estacionId}`}>Plazas de la caja</label>
@@ -553,9 +554,9 @@ function CamposCierre({ id, motivo, valoracion }: { id: string; motivo: string; 
 
 /** Cierre de un cultivo: fecha, motivo y valoración. Al cerrarlo lleva a su informe. */
 export function FormularioCierre({ id, hoy }: { id: number; hoy: string }) {
-  const [estado, accion, enviando] = useActionState<EstadoCultivo | null, FormData>(cerrar, null);
+  const [estado, accion, enviando] = useAccionFormulario<EstadoCultivo>(cerrar);
   return (
-    <form action={accion} className="formulario-cultivo pila hueco-4" data-formulario="cierre">
+    <form {...accion} className="formulario-cultivo pila hueco-4" data-formulario="cierre">
       <input type="hidden" name="id" value={id} />
       <div className="campos">
         <Campo etiqueta="Fecha de cierre">
@@ -575,9 +576,9 @@ export function FormularioCierre({ id, hoy }: { id: number; hoy: string }) {
 
 /** Motivo y valoración de un cultivo ya cerrado, para completarlos o corregirlos desde su informe. */
 export function FormularioValoracion({ id, motivo, valoracion }: { id: number; motivo: string; valoracion: string }) {
-  const [estado, accion, enviando] = useActionState<EstadoCultivo | null, FormData>(valorar, null);
+  const [estado, accion, enviando] = useAccionFormulario<EstadoCultivo>(valorar);
   return (
-    <form action={accion} className="formulario-cultivo pila hueco-4" data-formulario="valoracion">
+    <form {...accion} className="formulario-cultivo pila hueco-4" data-formulario="valoracion">
       <input type="hidden" name="id" value={id} />
       <div className="campos">
         <CamposCierre id={`valorar-${id}`} motivo={motivo} valoracion={valoracion} />
@@ -654,16 +655,13 @@ export function FormularioAnotacion({
   volver?: string;
 }) {
   const editando = anotacion !== undefined;
-  const [estado, accion, enviando] = useActionState<EstadoCultivo | null, FormData>(
-    editando ? editarAnotacionDiario : anotarEnDiario,
-    null,
-  );
+  const [estado, accion, enviando] = useAccionFormulario<EstadoCultivo>(editando ? editarAnotacionDiario : anotarEnDiario);
   const [tipo, setTipo] = useState(
     anotacion?.tipo ?? (Object.hasOwn(CAMPOS_ANOTACION, tipoInicial) ? tipoInicial : "nota"),
   );
   // Mientras el navegador reduce las fotos elegidas no se puede enviar (campo-fotos.tsx).
   const [reduciendo, setReduciendo] = useState(false);
-  // Al anotar bien, React vacía los campos del formulario pero no este estado: sin esto el
+  // Al anotar bien, el formulario se vacía (usar-accion-formulario.ts) pero no este estado: sin esto el
   // tipo se quedaba en el anterior (p. ej. «Cosecha», con su peso y su oleada a la vista)
   // mientras el botón de radio volvía a «Nota».
   const [marcaVista, setMarcaVista] = useState(0);
@@ -687,7 +685,7 @@ export function FormularioAnotacion({
   );
   return (
     <form
-      action={accion}
+      {...accion}
       className="formulario-cultivo pila hueco-4"
       data-tipo-anotacion={tipo}
       data-formulario={editando ? "editar-anotacion" : "anotacion"}
@@ -750,14 +748,14 @@ export function FormularioAnotacion({
           </Campo>
         </div>
       )}
-      {/* key: tras cada respuesta el formulario se vacía, y el estado del campo con él. */}
+      {/* key: tras anotar bien el formulario se vacía, y el estado de estos campos con él; con un error se quedan. */}
       <CampoEtiquetas
         key={`etiquetas-${estado?.ok ? estado.marca : 0}`}
         id="etiquetas-anotacion"
         usadas={etiquetasUsadas}
         valorInicial={anotacion?.etiquetas.join(", ")}
       />
-      {editando ? null : <CampoFotos key={estado?.marca ?? 0} alOcupado={setReduciendo} />}
+      {editando ? null : <CampoFotos key={estado?.ok ? estado.marca : 0} alOcupado={setReduciendo} />}
       <div className="fila">
         <Boton type="submit" disabled={enviando || reduciendo}>
           {editando ? (enviando ? "Guardando…" : "Guardar los cambios") : enviando ? "Anotando…" : campos.boton}
@@ -814,9 +812,9 @@ export function FormularioProgramacion({
   /** Zona en que se interpretan las horas (SETOPS_TZ). */
   zona: string;
 }) {
-  const [estado, accion, enviando] = useActionState<EstadoCultivo | null, FormData>(programarFase, null);
+  const [estado, accion, enviando] = useAccionFormulario<EstadoCultivo>(programarFase);
   return (
-    <form action={accion} className="formulario-cultivo pila hueco-4" id="programar">
+    <form {...accion} className="formulario-cultivo pila hueco-4" id="programar">
       <input type="hidden" name="cultivo" value={cultivoId} />
       <div className="campos">
         <Campo etiqueta="Perfil">

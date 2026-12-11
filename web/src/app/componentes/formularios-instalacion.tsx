@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { POTENCIAS_VENTILADOR, mismasSalidas } from "@/lib/api-estacion/ajustes";
 import { NOMBRES_CONMUTADOR } from "@/lib/api-estacion/composicion";
 import {
@@ -38,6 +38,7 @@ import {
 import { AyudaTermino } from "./ayuda-termino";
 import { Plegable } from "./plegable";
 import { Aviso } from "./aviso";
+import { useAccionFormulario } from "./usar-accion-formulario";
 
 function iguales(a: ValoresAjustes, b: ValoresAjustes): boolean {
   return (
@@ -75,7 +76,7 @@ export function FormularioAjustes({
   /** El grupo `autoajuste` del último estado (capacidad `autoajuste_rafaga`): lo aprendido. */
   autoajuste?: EstadoAutoajuste;
 }) {
-  const [resultado, accion, enviando] = useActionState<EstadoAccionAjustes | null, FormData>(cambiarAjustes, null);
+  const [resultado, accion, enviando] = useAccionFormulario<EstadoAccionAjustes>(cambiarAjustes);
   // Igual que el formulario de consignas: lo confirmado por la estación pasa a ser la
   // base, y si los ajustes cambian por otro lado sin nada a medio editar, se pone al día.
   const { base, valores, setValores, valoresBase, modificado } = useBaseEditable(
@@ -106,7 +107,7 @@ export function FormularioAjustes({
   const aprendido = autoajuste ? textoAutoajuste(autoajuste) : null;
 
   return (
-    <form action={accion} className="formulario-consignas" noValidate>
+    <form {...accion} className="formulario-consignas" noValidate>
       <input type="hidden" name="estacion_id" value={estacionId} />
       <input type="hidden" name="original" value={JSON.stringify(base)} />
       <fieldset>
@@ -318,10 +319,7 @@ const PINES_SALIDA: Record<IdActuador, number> = { atomizador_a: 25, atomizador_
  * actualización, que se escribe en cada envío (la web no la guarda), y reinicia la estación.
  */
 export function FormularioPolaridad({ estacionId, salidas }: { estacionId: number; salidas: IdActuador[] }) {
-  const [resultado, accion, enviando] = useActionState<EstadoAccionPolaridad | null, FormData>(
-    cambiarPolaridad,
-    null,
-  );
+  const [resultado, accion, enviando] = useAccionFormulario<EstadoAccionPolaridad>(cambiarPolaridad);
   const [confirmado, setConfirmado] = useState(false);
   const { valores, setValores, valoresBase, modificado } = useBaseEditable<IdActuador[], IdActuador[]>(
     salidas,
@@ -335,7 +333,7 @@ export function FormularioPolaridad({ estacionId, salidas }: { estacionId: numbe
     setValores((v) => IDS_ACTUADOR.filter((otra) => (otra === id ? marcada : v.includes(otra))));
 
   return (
-    <form action={accion} className="formulario-consignas" data-polaridad>
+    <form {...accion} className="formulario-consignas" data-polaridad>
       <input type="hidden" name="estacion_id" value={estacionId} />
       <fieldset>
         <legend>Polaridad de las salidas</legend>
@@ -431,10 +429,7 @@ export function FormularioPolaridad({ estacionId, salidas }: { estacionId: numbe
 export function FormularioCalibracion({ estacionId }: { estacionId: number }) {
   const [referencia, setReferencia] = useState(String(REFERENCIA_CO2_POR_DEFECTO_PPM));
   const [confirmado, setConfirmado] = useState(false);
-  const [resultado, accion, enviando] = useActionState<EstadoAccionCalibracion | null, FormData>(
-    calibrarCo2,
-    null,
-  );
+  const [resultado, accion, enviando] = useAccionFormulario<EstadoAccionCalibracion>(calibrarCo2);
 
   // Tras una calibración hecha se desmarca la casilla: otra calibración pide confirmar otra vez.
   const [marcaVista, setMarcaVista] = useState<number | null>(null);
@@ -447,7 +442,7 @@ export function FormularioCalibracion({ estacionId }: { estacionId: number }) {
   const erroresReferencia = validacion.ok ? [] : validacion.detalles.map(mensajeDeDetalleCalibracion);
 
   return (
-    <form action={accion} className="formulario-consignas" noValidate>
+    <form {...accion} className="formulario-consignas" noValidate>
       <input type="hidden" name="estacion_id" value={estacionId} />
       <fieldset>
         <legend>Calibrar el sensor de CO₂</legend>

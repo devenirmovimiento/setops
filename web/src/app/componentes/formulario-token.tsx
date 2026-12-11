@@ -1,10 +1,10 @@
 "use client";
 
-import { useActionState } from "react";
 import { guardarTokenEstacion, type EstadoAccionToken } from "../estaciones/[id]/acciones";
 import { MensajeResultado } from "./compartidos";
 import { Boton } from "./boton";
 import { Campo } from "./campo";
+import { useAccionFormulario } from "./usar-accion-formulario";
 
 /**
  * Token que la estación pide en las escrituras (`auth: "token"`). El guardado no llega
@@ -19,13 +19,10 @@ export function FormularioToken({
   tieneToken: boolean;
   loPide: boolean;
 }) {
-  const [resultado, accion, enviando] = useActionState<EstadoAccionToken | null, FormData>(
-    guardarTokenEstacion,
-    null,
-  );
+  const [resultado, accion, enviando] = useAccionFormulario<EstadoAccionToken>(guardarTokenEstacion);
 
   return (
-    <form action={accion} className="formulario-token" data-tiene-token={tieneToken ? "si" : "no"}>
+    <form {...accion} className="formulario-token" data-tiene-token={tieneToken ? "si" : "no"}>
       <input type="hidden" name="estacion_id" value={estacionId} />
       <Campo
         etiqueta={tieneToken ? "Cambiar el token guardado" : "Token de la estación"}
