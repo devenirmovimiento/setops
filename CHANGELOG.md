@@ -9,6 +9,12 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+- (web) **Añadir fotos a una anotación ya hecha.** «Editar» de una anotación del diario (también
+  de un cambio de fase) enseña el campo de fotos y dice cuántas caben todavía: quien apunta la
+  cosecha y hace la foto después ya no tiene que crear otra anotación. Las fotos se reducen y
+  llevan su miniatura como al anotar, y sin JavaScript también se pueden añadir. Pasar de cuatro
+  da un error que dice cuántas caben y no se guarda nada, ni el texto; lo escrito sigue en el
+  formulario. Las que ya tenía se siguen borrando una a una.
 - (web) **El resumen de cada mañana, completo.** El resumen diario por ntfy, el webhook o
   Telegram solo traía las tareas vencidas y las de hoy, y no salía sin ninguna. Ahora es el
   «Resumen de la mañana» (`/sistema`, «Alertas», la misma hora de antes): además de las

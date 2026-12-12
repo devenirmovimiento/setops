@@ -23,7 +23,6 @@ import {
   hacerMandar,
   moverCultivo,
   eliminarAnotacion,
-  editarAnotacion,
   esTipoAnotacion,
   leerFecha,
   leerFechaHora,
@@ -47,7 +46,7 @@ import { anotarCambioConsignas, anotarEvento } from "@/lib/eventos";
 import { cambiarFase } from "@/lib/flujo";
 import { partirDestino } from "@/lib/tablero-fases";
 import { pasarPorHito, seguirTransicion, type CambioDeFase } from "@/lib/transiciones";
-import { FotoInvalida, anotarConFotos, elegirPortada, eliminarFoto, type ArchivoFoto } from "@/lib/fotos";
+import { FotoInvalida, anotarConFotos, editarAnotacionConFotos, elegirPortada, eliminarFoto, type ArchivoFoto } from "@/lib/fotos";
 import { MAX_FOTOS_POR_ANOTACION } from "@/lib/fotos-formato";
 import { EtiquetaInvalida, leerEtiquetas } from "@/lib/diario-filtro";
 import { ProgramacionInvalida, buscarProgramacion, cancelarProgramacion, programar } from "@/lib/programaciones";
@@ -500,14 +499,17 @@ export async function anotarEnDiario(_previo: EstadoCultivo | null, datos: FormD
 
 /**
  * Corrige una anotación del diario (src/lib/cultivos.ts, `editarAnotacion`): texto, fecha y
- * hora, peso y oleada (en las cosechas) y etiquetas, con las validaciones de anotar. El tipo
- * y las fotos no se tocan, y no hace pasar de fase. Revalida el cultivo y su estación (el
+ * hora, peso y oleada (en las cosechas) y etiquetas, con las validaciones de anotar, y le
+ * añade las fotos del campo `fotos` hasta el máximo contando las que ya tiene, en la misma
+ * transacción (src/lib/fotos.ts, `editarAnotacionConFotos`). El tipo no cambia, las fotos
+ * que tenía se borran una a una (`borrarFoto`) y no hace pasar de fase. Revalida el cultivo y su estación (el
  * rendimiento y las marcas de las gráficas cambian con el peso y la fecha). Con `volver`
  * (el panel derecho), vuelve a esa página con el aviso temporal.
  */
 export async function editarAnotacionDiario(_previo: EstadoCultivo | null, datos: FormData): Promise<EstadoCultivo> {
   await exigirSesion();
   let cultivoId: number;
+  let nuevas: number;
   try {
     const id = entero(datos, "id");
     if (!Number.isInteger(id)) return mal("Esa anotación no existe.");
@@ -529,25 +531,39 @@ export async function editarAnotacionDiario(_previo: EstadoCultivo | null, datos
       if (e instanceof EtiquetaInvalida) return mal(e.message);
       throw e;
     }
-    const anotacion = editarAnotacion(id, {
-      texto: texto(datos, "texto"),
-      peso_g,
-      oleada: pedida ? Number(pedida) : undefined,
-      ts,
-      etiquetas,
-    });
+    const fotos = await fotosDelFormulario(datos);
+    // Las miniaturas que ha hecho el navegador (campo-fotos.tsx); sin JavaScript no hay.
+    const miniaturas = await fotosDelFormulario(datos, "miniaturas");
+    const anotacion = editarAnotacionConFotos(
+      id,
+      {
+        texto: texto(datos, "texto"),
+        peso_g,
+        oleada: pedida ? Number(pedida) : undefined,
+        ts,
+        etiquetas,
+      },
+      fotos,
+      undefined,
+      miniaturas,
+    );
     if (!anotacion) return mal("Esa anotación ya no existe o está en la papelera.");
     cultivoId = anotacion.cultivo_id;
+    nuevas = fotos.length;
   } catch (e) {
     return error(e, "No se pudo guardar la anotación.");
   }
   revalidar(cultivoId, buscarCultivo(cultivoId)?.estacion_id);
+  const hecho =
+    nuevas === 0
+      ? "Anotación guardada."
+      : `Anotación guardada con ${nuevas === 1 ? "1 foto nueva" : `${nuevas} fotos nuevas`}.`;
   const volver = texto(datos, "volver");
   if (volver) {
-    await ponerAviso({ texto: "Anotación guardada." });
+    await ponerAviso({ texto: hecho });
     redirect(rutaDeVuelta(volver));
   }
-  return bien("Anotación guardada.");
+  return bien(hecho);
 }
 
 /**

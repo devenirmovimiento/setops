@@ -89,10 +89,18 @@ export async function miniatura(archivo: File): Promise<File | null> {
   }
 }
 
-/** Por qué no se puede enviar esta selección, o `null` si vale. */
-export function problemaDeSeleccion(tamanos: number[]): string | null {
-  if (tamanos.length > MAX_FOTOS_POR_ANOTACION) {
-    return `Una anotación lleva como mucho ${MAX_FOTOS_POR_ANOTACION} fotos: has elegido ${tamanos.length}.`;
+/**
+ * Por qué no se puede enviar esta selección, o `null` si vale. `yaHay`: las fotos que tiene
+ * ya la anotación que se edita.
+ */
+export function problemaDeSeleccion(tamanos: number[], yaHay = 0): string | null {
+  if (yaHay + tamanos.length > MAX_FOTOS_POR_ANOTACION) {
+    const caben = Math.max(0, MAX_FOTOS_POR_ANOTACION - yaHay);
+    return yaHay > 0
+      ? `Una anotación lleva como mucho ${MAX_FOTOS_POR_ANOTACION} fotos y esta ya tiene ${yaHay}: ${
+          caben === 1 ? "cabe 1 más" : `caben ${caben} más`
+        } y has elegido ${tamanos.length}.`
+      : `Una anotación lleva como mucho ${MAX_FOTOS_POR_ANOTACION} fotos: has elegido ${tamanos.length}.`;
   }
   if (tamanos.some((t) => t > MAX_BYTES_FOTO)) {
     return `Alguna foto pesa más de ${tamanoLegible(MAX_BYTES_FOTO)} incluso reducida. Quítala o elige otra.`;
@@ -108,6 +116,7 @@ export function CampoFotos({
   alOcupado,
   camara = false,
   opcional = false,
+  yaHay = 0,
 }: {
   alOcupado?: (ocupado: boolean) => void;
   /**
@@ -117,7 +126,13 @@ export function CampoFotos({
   camara?: boolean;
   /** Con `camara`, la foto no es obligatoria (la anotación en un toque del panel). */
   opcional?: boolean;
+  /**
+   * Al editar una anotación, las fotos que ya tiene: solo se eligen las que caben hasta el
+   * máximo y, si no cabe ninguna, el campo lo dice en vez de enseñarse.
+   */
+  yaHay?: number;
 }) {
+  const caben = Math.max(0, MAX_FOTOS_POR_ANOTACION - yaHay);
   const [resumen, setResumen] = useState("");
   const [problema, setProblema] = useState("");
   const [reduciendo, setReduciendo] = useState(false);
@@ -152,8 +167,8 @@ export function CampoFotos({
     setResumen("");
     ponerMiniaturas([]);
     if (elegidas.length === 0) return;
-    if (elegidas.length > MAX_FOTOS_POR_ANOTACION) {
-      fallo(problemaDeSeleccion(elegidas.map((f) => f.size))!);
+    if (elegidas.length > caben) {
+      fallo(problemaDeSeleccion(elegidas.map((f) => f.size), yaHay)!);
       return;
     }
     setReduciendo(true);
@@ -170,7 +185,7 @@ export function CampoFotos({
       }
       const enviadas = Array.from(campo.files ?? []);
       const tamanos = enviadas.map((f) => f.size);
-      const mal = problemaDeSeleccion(tamanos);
+      const mal = problemaDeSeleccion(tamanos, yaHay);
       if (!mal) {
         const minis = await Promise.all(enviadas.map(miniatura));
         if (mio !== turno.current) return;
@@ -191,15 +206,29 @@ export function CampoFotos({
     }
   }
 
+  if (caben === 0) {
+    return (
+      <p className="meta" data-campo-fotos="lleno">
+        Ya tiene {yaHay} fotos, el máximo: para añadir otra, borra antes alguna de las suyas en el diario.
+      </p>
+    );
+  }
   return (
     <Campo
-      etiqueta={camara ? (opcional ? "Foto" : "Hacer la foto") : "Fotos"}
+      etiqueta={camara ? (opcional ? "Foto" : "Hacer la foto") : yaHay > 0 ? "Añadir fotos" : "Fotos"}
       className="campo-fotos"
       ayuda={
-        <>
-          {camara && !opcional ? "" : "Opcional. "}Hasta {MAX_FOTOS_POR_ANOTACION}, en JPEG, PNG o WebP. Se reducen a {LADO_MAXIMO_PX} px
-          antes de enviarlas.
-        </>
+        yaHay > 0 ? (
+          <>
+            Opcional. Ya tiene {yaHay === 1 ? "1 foto" : `${yaHay} fotos`}: {caben === 1 ? "cabe 1 más" : `caben ${caben} más`}, en JPEG,
+            PNG o WebP. Se reducen a {LADO_MAXIMO_PX} px antes de enviarlas.
+          </>
+        ) : (
+          <>
+            {camara && !opcional ? "" : "Opcional. "}Hasta {MAX_FOTOS_POR_ANOTACION}, en JPEG, PNG o WebP. Se reducen a {LADO_MAXIMO_PX} px
+            antes de enviarlas.
+          </>
+        )
       }
       extra={
         <>

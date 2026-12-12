@@ -120,7 +120,24 @@ describe("validarFotos", () => {
     const cuatro = Array.from({ length: 4 }, (_, i) => ({ nombre: `f${i}.jpg`, bytes: JPEG }));
     expect(validarFotos(cuatro)).toHaveLength(4);
     expect(() => validarFotos([...cuatro, { nombre: "f4.jpg", bytes: JPEG }])).toThrow(/como mucho 4 fotos: has elegido 5/);
-    expect(() => validarFotos([{ nombre: "otra.jpg", bytes: JPEG }], 4)).toThrow(/ya tiene 4/);
+    expect(() => validarFotos([{ nombre: "otra.jpg", bytes: JPEG }], 4)).toThrow(/ya tiene 4: borra alguna antes de añadir otra/);
+  });
+
+  it("al añadir a una anotación con tres, entra una y no dos; un tipo que no es foto no entra", () => {
+    expect(validarFotos([{ nombre: "cuarta.png", bytes: PNG }], 3)).toHaveLength(1);
+    expect(() =>
+      validarFotos(
+        [
+          { nombre: "cuarta.png", bytes: PNG },
+          { nombre: "quinta.png", bytes: PNG },
+        ],
+        3,
+      ),
+    ).toThrow("Una anotación lleva como mucho 4 fotos y esta ya tiene 3: cabe 1 más.");
+    expect(() => validarFotos([{ nombre: "notas.pdf", bytes: new TextEncoder().encode("%PDF-1.7") }], 3)).toThrow(
+      /«notas\.pdf» no es una imagen JPEG, PNG o WebP válida/,
+    );
+    expect(() => validarFotos([{ nombre: "a.jpg", bytes: JPEG }, { nombre: "b.jpg", bytes: JPEG }], 1)).not.toThrow();
   });
 
   it("acepta justo 1,5 MB y rechaza un byte más, diciendo cuál y cuánto pesa", () => {
@@ -143,6 +160,10 @@ describe("problemaDeSeleccion (lo que avisa el navegador antes de enviar)", () =
     expect(problemaDeSeleccion([1, 1, 1, 1, 1])).toMatch(/como mucho 4 fotos/);
     expect(problemaDeSeleccion([MAX_BYTES_FOTO + 1])).toMatch(/más de 1,5 MB/);
     expect(problemaDeSeleccion([1_000_000, 1_000_000, 1_000_000])).toMatch(/suman 2,9 MB/);
+    // Al editar, cuentan las que ya tiene la anotación.
+    expect(problemaDeSeleccion([100], 3)).toBeNull();
+    expect(problemaDeSeleccion([100, 100], 3)).toBe("Una anotación lleva como mucho 4 fotos y esta ya tiene 3: cabe 1 más y has elegido 2.");
+    expect(problemaDeSeleccion([100, 100, 100], 2)).toMatch(/caben 2 más y has elegido 3/);
     // El envío entero tiene que caber en los 3 MB del cuerpo de una acción de servidor.
     expect(MAX_BYTES_ENVIO).toBeLessThan(3 * 1024 * 1024);
   });
