@@ -1,6 +1,6 @@
 // Las páginas principales en un móvil (`npm run test:e2e`): con Chromium de Playwright
-// (`playwright-core`) a 390 × 844, táctil, sobre la web en modo demo, en cada página de la
-// barra (y en la estación y el cultivo de la demo):
+// (`playwright-core`) a 390 × 844, táctil, sobre la web en modo demo, en cada página de
+// tests/e2e/paginas.ts (con la estación, el cultivo, el insumo y la regla de la demo):
 //
 // - nada de lo que se toca mide menos de 44 px de alto o de ancho (--toque-min, WCAG 2.5.5),
 //   salvo un enlace dentro de una frase (la excepción de WCAG para el texto corrido) y una
@@ -8,7 +8,7 @@
 // - la cabecera de la sección ocupa como mucho dos filas: la del título (con su estado y el
 //   menú «⋯») y la de las pestañas;
 // - con la vista por defecto, la página no pasa de seis pantallas de alto, salvo las listas que
-//   se paginan (`PAGINABLES`): su alto depende de lo que haya en la página que se ve.
+//   se paginan y los documentos largos (`SIN_TOPE_DE_ALTO` en paginas.ts, cada una con su porqué).
 //
 // Si no hay Chromium instalado (`npx playwright install chromium`), se salta.
 
@@ -20,6 +20,7 @@ import { type Browser, type BrowserContext, type Page } from "playwright-core";
 import { abrirNavegador } from "./navegador";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { arrancarEntorno, type EntornoE2E } from "./entorno";
+import { SIN_TOPE_DE_ALTO, paginaDe, paginasMovil } from "./paginas";
 
 const navegador: Browser | null = await abrirNavegador(import.meta.url);
 
@@ -29,11 +30,6 @@ const ALTO = 844;
 const TOQUE = 44;
 /** El tope de alto de una página, en pantallas. */
 const PANTALLAS = 6;
-/**
- * Las listas paginables, sin tope de alto: el calendario va por meses (o semanas) con «Mes
- * anterior» y «Mes siguiente», y en un mes cargado su agenda es tan larga como lo que tenga.
- */
-const PAGINABLES = new Set(["/calendario"]);
 const carpeta = mkdtempSync(path.join(os.tmpdir(), "setops-e2e-movil-"));
 const BASE_DEMO = path.join(carpeta, "demo.db");
 let e: EntornoE2E;
@@ -50,27 +46,13 @@ beforeAll(async () => {
     SETOPS_DEMO_REINICIO: "no",
   });
   contexto = await navegador.newContext({ viewport: { width: ANCHO, height: ALTO }, isMobile: true, hasTouch: true, locale: "es-ES" });
-  const estacion = primerId("SELECT id FROM estaciones ORDER BY id");
-  const cultivo = primerId("SELECT id FROM cultivos WHERE fin IS NULL ORDER BY id");
-  // Las de la barra (src/lib/navegacion.ts), la estación y el cultivo de la demo.
-  paginas = [
-    "/inicio",
-    "/actividad",
-    "/actividad/alertas",
-    "/tareas",
-    "/calendario",
-    "/cultivos",
-    `/cultivos/${cultivo}`,
-    "/rendimiento",
-    `/estaciones/${estacion}`,
-    "/graficas",
-    "/reglas",
-    "/inventario",
-    "/informes",
-    "/sistema",
-    "/referencia/ayuda",
-    "/referencia/novedades",
-  ];
+  // Todas las de tests/e2e/paginas.ts, con la estación, el cultivo, el insumo y la regla de la demo.
+  paginas = paginasMovil({
+    estacion: primerId("SELECT id FROM estaciones ORDER BY id"),
+    cultivo: primerId("SELECT id FROM cultivos WHERE fin IS NULL ORDER BY id"),
+    insumo: primerId("SELECT id FROM insumos WHERE retirado_en IS NULL ORDER BY id"),
+    regla: primerId("SELECT id FROM reglas ORDER BY id"),
+  });
 });
 
 afterAll(async () => {
@@ -178,7 +160,7 @@ describe("las páginas principales en un móvil de 390 px", () => {
         const fallos: string[] = [];
         if (m.pequenos.length) fallos.push(`${m.pequenos.length} controles de menos de ${TOQUE} px:\n      ${m.pequenos.join("\n      ")}`);
         if (m.filasCabecera > 2) fallos.push(`la cabecera ocupa ${m.filasCabecera} filas`);
-        if (m.alto > PANTALLAS * ALTO && !PAGINABLES.has(ruta)) fallos.push(`mide ${m.alto} px de alto (${(m.alto / ALTO).toFixed(1)} pantallas)`);
+        if (m.alto > PANTALLAS * ALTO && paginaDe(ruta, Object.keys(SIN_TOPE_DE_ALTO)) === null) fallos.push(`mide ${m.alto} px de alto (${(m.alto / ALTO).toFixed(1)} pantallas)`);
         if (process.env.SETOPS_E2E_INFORME) console.log(`${ruta}: ${m.pequenos.length} pequeños, ${m.filasCabecera} filas, ${(m.alto / ALTO).toFixed(1)} pantallas`);
         if (fallos.length) informe.push(`${ruta}:\n    ${fallos.join("\n    ")}`);
       }

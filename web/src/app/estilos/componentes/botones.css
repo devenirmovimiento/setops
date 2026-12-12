@@ -320,12 +320,34 @@
   .acciones-cabecera-panel > a,
   .tabla-paginas a,
   .tabla-tamanos a,
-  .barra-filtros-acciones > a {
+  .barra-filtros-acciones > a,
+  /* Los resultados de «Buscar», el nombre en una tarjeta del tablero de fases, las etiquetas
+     de una anotación, «Comparar» en la tabla de cultivos, los enlaces del esquema de la placa
+     y del armado, y los índices de la guía y del catálogo. (`.galeria-comparar` y
+     `.enlace-panel` llevan la suya en su hoja.) */
+  .buscar-resultados a,
+  .tarjeta-tablero-titulo > a,
+  .etiquetas-anotacion a,
+  .casilla-comparar label,
+  .acciones-esquema a,
+  .acciones-informe > a,
+  .guia-construir nav a,
+  .indice-catalogo a,
+  .volver-catalogo > a {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     min-height: var(--toque-min);
     min-width: var(--toque-min);
+  }
+
+  /* Los que ocupan todo el ancho de su fila (un resultado, un título, una línea de un índice):
+     el texto, a la izquierda, como fuera del móvil. */
+  .buscar-resultados a,
+  .tarjeta-tablero-titulo > a,
+  .guia-construir nav a,
+  .indice-catalogo a {
+    justify-content: flex-start;
   }
 
   .boton:where(.pequeno) {

@@ -21,6 +21,15 @@ publica: «Publicar una versión» en [README.md](README.md).
   desde cuándo y «Volver a avisar», que la devuelve con la espera empezando de cero, y
   «Diagnóstico» dice de qué no avisa la caja. Migración 49 (tabla `alertas_calladas`), que se
   aplica sola. La API de lectura y las métricas no cambian.
+- (web) **Ninguna página se queda fuera de la auditoría de accesibilidad ni de la medida en el
+  móvil.** Las dos listas de páginas se escribían a mano y se habían quedado cortas; ahora viven
+  en `tests/e2e/paginas.ts` y `npm test` falla si un `page.tsx` no está en ellas ni excluido con
+  su motivo. Con las páginas que faltaban medidas a 390 px, pasan a tener 44 px de zona táctil en
+  el móvil los resultados de «Buscar», el nombre en el tablero de fases, las etiquetas del
+  diario, «Comparar» en las fotos y en la tabla de cultivos, los enlaces del esquema de la placa
+  y del armado, «Cancelar» al quitar una caja, «Ver el informe de la última semana», la casilla
+  «Usarla en este navegador» de las vistas y los índices de la guía de construcción y del
+  catálogo.
 - (web) **El diario de un cultivo, por páginas.** La pestaña Diario pintaba todas las
   anotaciones, cada una con su menú, sus fotos y su formulario. Ahora enseña las 50 más
   recientes y un enlace «Ver anteriores» a las siguientes, que funciona sin JavaScript y
