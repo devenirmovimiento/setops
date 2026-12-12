@@ -9,6 +9,14 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+- (web) **«Placa y composición» con la placa sin responder: la última composición vista.** Tras
+  reiniciar la web con la estación caída, «Salidas» solo enseñaba las cuatro de siempre, sin
+  pines: la ficha de la placa vive en memoria y la composición se lee en vivo. Ahora las tablas
+  de «Salidas» y «Sensores» salen de lo último que la web vio de su composición (ya guardado en
+  la base): las de siempre y las añadidas con su función, conmutador, polaridad, pines y si están
+  montadas, con el aviso «La placa no responde: esto es lo último que la web vio, el …», sin
+  estado ni motivos. Cuando vuelve, la tabla es la de siempre; una estación que nunca se vio
+  sigue diciendo que no hay datos. Sin migración.
 - (web) **Añadir fotos a una anotación ya hecha.** «Editar» de una anotación del diario (también
   de un cambio de fase) enseña el campo de fotos y dice cuántas caben todavía: quien apunta la
   cosecha y hace la foto después ya no tiene que crear otra anotación. Las fotos se reducen y

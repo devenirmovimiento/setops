@@ -9,7 +9,7 @@ import Link from "@/app/componentes/enlace";
 import { leerConsumo } from "@/lib/actividad-datos";
 import { ajustesDelPanel } from "@/lib/ajustes-en-cache";
 import { CAPACIDADES } from "@/lib/api-estacion/tipos";
-import { fotoVista, listarCambios } from "@/lib/composicion";
+import { listarCambios } from "@/lib/composicion";
 import { datosCorreccion } from "@/lib/correccion-sht45";
 import { tieneCapacidad } from "@/lib/estaciones";
 import type { DatosPlaca } from "@/lib/placas";
@@ -64,13 +64,8 @@ export function SeccionCorreccion({
 export function SeccionConsumo({ ctx, datos }: { ctx: ContextoPanel; datos: DatosPlaca }) {
   const { estacion } = ctx;
   // Las salidas a las que poner consumo: las de la ficha y el estado y, si la placa no
-  // responde, las añadidas de la última composición vista (src/lib/composicion.ts).
-  const salidasConsumo = [
-    ...datos.salidas.map((x) => ({ id: x.id, funcion: x.funcion })),
-    ...Object.entries(fotoVista(estacion.id) ?? {})
-      .filter(([id, f]) => typeof f.funcion === "string" && !datos.salidas.some((x) => x.id === id))
-      .map(([id, f]) => ({ id, funcion: f.funcion as string })),
-  ];
+  // responde, las de la última composición vista (`conComposicionVista`, src/lib/placas.ts).
+  const salidasConsumo = datos.salidas.map((x) => ({ id: x.id, funcion: x.funcion }));
   return (
     <Seccion
       id="consumo"
