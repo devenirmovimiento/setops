@@ -6,7 +6,7 @@
 
 #include <stdint.h>
 
-#define SETOPS_VERSION "0.24.0"
+#define SETOPS_VERSION "0.25.0"
 #define SETOPS_HARDWARE "esp32-devkit-38"
 
 // Bus I2C compartido por el SHT45 (0x44) y el SCD40 (0x62).

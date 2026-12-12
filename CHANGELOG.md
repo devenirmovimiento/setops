@@ -18,6 +18,15 @@ publica: «Publicar una versión» en [README.md](README.md).
   comparación: sin cosechas pesadas o sin precios, «sin dato» y no un cero; con algún gasto
   sin precio, «(incompleto)». `cultivos.csv` lleva al final `coste_insumos`, `coste_energia`,
   `coste_total`, `coste_incompleto` y `coste_por_kg`.
+- (firmware) **La hora sobrevive a un reinicio por software (0.25.0).** La hora de pared que
+  pone la web vivía solo en RAM: tras una actualización por WiFi, un cambio de composición o de
+  nombre, un pánico o el perro guardián, la luz quedaba apagada con `sin_hora` hasta el
+  siguiente sondeo. Ahora la placa guarda una copia en su memoria RTC (con número mágico y CRC,
+  cada 5 s, tras cada `PUT /api/hora` y justo antes de reiniciarse) y al arrancar la restaura
+  sumando lo que avanzó el reloj RTC; no la usa si no cuadra, si el reloj va hacia atrás o si
+  pasaron más de 15 min. Tras un encendido o una caída de tensión sigue sin hora, como antes.
+  `GET /api/hora` y el grupo `hora` de `/api/estado` dicen de dónde sale con `origen` (`web` o
+  `restaurada`); la web y el simulador lo aceptan y siguen valiendo con firmwares anteriores.
 - (web) **«Placa y composición» con la placa sin responder: la última composición vista.** Tras
   reiniciar la web con la estación caída, «Salidas» solo enseñaba las cuatro de siempre, sin
   pines: la ficha de la placa vive en memoria y la composición se lee en vivo. Ahora las tablas

@@ -75,12 +75,26 @@ describe("hora de la web", () => {
 
   it("el reloj de la placa cuenta con su reloj de marcha y cambia de hora solo", () => {
     const reloj = new RelojPared();
-    expect(reloj.json(5)).toEqual({ valida: false, epoch_s: null, desfase_min: null, minuto_del_dia: null, edad_s: null, cambio: null });
+    expect(reloj.json(5)).toEqual({ valida: false, epoch_s: null, desfase_min: null, minuto_del_dia: null, edad_s: null, cambio: null, origen: null });
     // 2027-03-28 00:59 UTC: 01:59 en Madrid, un minuto antes del cambio.
     const antes = Date.UTC(2027, 2, 28, 0, 59) / 1000;
     reloj.poner(horaDeLaWeb(antes * 1000, MADRID), 100);
     expect(reloj.json(100)).toMatchObject({ valida: true, desfase_min: 60, minuto_del_dia: 119, edad_s: 0 });
-    expect(reloj.json(160)).toMatchObject({ desfase_min: 120, minuto_del_dia: 3 * 60, edad_s: 60, cambio: null });
+    expect(reloj.json(160)).toMatchObject({ desfase_min: 120, minuto_del_dia: 3 * 60, edad_s: 60, cambio: null, origen: "web" });
+  });
+
+  it("como la memoria RTC del firmware: un reinicio por software la conserva y sigue contando", () => {
+    const reloj = new RelojPared();
+    reloj.conservarTrasReinicio(50);
+    expect(reloj.valida()).toBe(false);
+    const t = Date.UTC(2027, 5, 15, 10, 0) / 1000;
+    reloj.poner(horaDeLaWeb(t * 1000, MADRID), 100);
+    // Se reinicia con 400 s de marcha: arranca de 0 y la hora sigue donde iba.
+    reloj.conservarTrasReinicio(400);
+    expect(reloj.json(0)).toMatchObject({ valida: true, epoch_s: t + 300, edad_s: 300, origen: "restaurada" });
+    expect(reloj.json(60)).toMatchObject({ epoch_s: t + 360, edad_s: 360, minuto_del_dia: 12 * 60 + 6 });
+    reloj.poner(horaDeLaWeb((t + 400) * 1000, MADRID), 70);
+    expect(reloj.json(70)).toMatchObject({ edad_s: 0, origen: "web" });
   });
 });
 
@@ -95,6 +109,11 @@ describe("validador de /api/estado", () => {
     expect(comprobarEstado({ ...crudo, hora: null }).hora).toBeUndefined();
     expect(() => comprobarEstado({ ...crudo, hora: { ...hora, epoch_s: null } })).toThrow(/hora\.valida/);
     expect(() => comprobarEstado({ ...crudo, hora: { ...hora, cambio: 3 } })).toThrow(/hora\.cambio/);
+    // `origen` (firmware 0.25.0) es opcional: sin él vale como antes.
+    expect(comprobarEstado({ ...crudo, hora: { ...hora, origen: "restaurada" } }).hora?.origen).toBe("restaurada");
+    expect(comprobarEstado({ ...crudo, hora: { ...hora, origen: "web" } }).hora?.origen).toBe("web");
+    expect(comprobarEstado({ ...crudo, hora }).hora?.origen).toBeUndefined();
+    expect(() => comprobarEstado({ ...crudo, hora: { ...hora, origen: "ntp" } })).toThrow(/hora\.origen/);
   });
 });
 
@@ -164,10 +183,17 @@ describe("recolector: pone la hora", () => {
     expect(puestas).toHaveLength(2);
     await vuelta(6 * 3600 + 1);
     expect(puestas).toHaveLength(3);
+    // Un reinicio por software o el perro guardián la conservan: no hace falta volver a ponerla.
     sim.estacion.reiniciar("perro_guardian");
+    expect(sim.estacion.hora()).toMatchObject({ valida: true, origen: "restaurada" });
+    await vuelta(ESPERA_TRAS_HORA_MS / 1000);
+    expect(puestas).toHaveLength(3);
+    // Una caída de tensión la pierde.
+    sim.estacion.reiniciar("caida_tension");
+    expect(sim.estacion.reloj.valida()).toBe(false);
     await vuelta(ESPERA_TRAS_HORA_MS / 1000);
     expect(puestas).toHaveLength(4);
-    expect(sim.estacion.reloj.valida()).toBe(true);
+    expect(sim.estacion.hora()).toMatchObject({ valida: true, origen: "web" });
   });
 
   it("lleva el token de las escrituras; si la placa lo rechaza no rompe el sondeo ni reintenta hasta pasados 10 min", async () => {

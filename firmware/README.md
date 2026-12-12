@@ -553,8 +553,9 @@ qué pin va, y en qué pines van el flotador, la sonda del sustrato y el bus I²
 - **Luz, recirculación y bomba de rellenado** no dependen de las consignas: sus parámetros
   (`lib/setops_core/src/funciones.*`) se guardan en su propia clave de la NVS (`funciones`) y
   se cambian sin reiniciar con `GET`/`PUT /api/funciones`. La luz sigue un horario con la
-  hora de pared que pone la web (`PUT /api/hora`, `hora.*`; sin NTP, en RAM): sin hora,
-  apagada; en pausa de mantenimiento, encendida; como mucho 20 h seguidas. La recirculación
+  hora de pared que pone la web (`PUT /api/hora`, `hora.*`; sin NTP, en RAM con una copia
+  `RTC_NOINIT_ATTR` que la restaura tras un reinicio por software, un pánico o el perro
+  guardián, `HoraGuardada` en `hora.h`): sin hora, apagada; en pausa de mantenimiento, encendida; como mucho 20 h seguidas. La recirculación
   va por ciclos y con la niebla, sin sensores. La bomba (`rellenado.*`) para con 2 s de agua
   en el flotador (`NivelDeposito::agua_confirmada()`) o al agotar su máximo, y se **bloquea**
   (guardado en la NVS, clave `rell_bloq`) si agota el máximo sin agua, si pasa del límite

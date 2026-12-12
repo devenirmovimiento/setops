@@ -344,7 +344,7 @@ void test_estado_con_todo_en_orden() {
       "\"prueba\":{\"activa\":false,\"actuador\":null,\"restante_s\":0},"
       "\"fuera_de_servicio\":false,"
       "\"hora\":{\"valida\":false,\"epoch_s\":null,\"desfase_min\":null,"
-      "\"minuto_del_dia\":null,\"edad_s\":null,\"cambio\":null},"
+      "\"minuto_del_dia\":null,\"edad_s\":null,\"cambio\":null,\"origen\":null},"
       "\"manual\":{\"atomizador_a\":\"auto\",\"atomizador_b\":\"auto\",\"ventilador\":\"auto\",\"calentador\":\"auto\"},"
       "\"autoajuste\":{\"activo\":false,\"ganancia_pct_s\":0,\"aprendida\":false,\"ciclos\":0,\"rafaga_s\":0}}";
   TEST_ASSERT_EQUAL_STRING(esperado.c_str(), r.cuerpo.c_str());
@@ -390,7 +390,7 @@ void test_estado_con_el_sht45_caido_da_null_y_no_ceros() {
       "\"prueba\":{\"activa\":false,\"actuador\":null,\"restante_s\":0},"
       "\"fuera_de_servicio\":false,"
       "\"hora\":{\"valida\":false,\"epoch_s\":null,\"desfase_min\":null,"
-      "\"minuto_del_dia\":null,\"edad_s\":null,\"cambio\":null},"
+      "\"minuto_del_dia\":null,\"edad_s\":null,\"cambio\":null,\"origen\":null},"
       "\"manual\":{\"atomizador_a\":\"auto\",\"atomizador_b\":\"auto\",\"ventilador\":\"auto\",\"calentador\":\"auto\"},"
       "\"autoajuste\":{\"activo\":false,\"ganancia_pct_s\":0,\"aprendida\":false,\"ciclos\":0,\"rafaga_s\":0}}";
   TEST_ASSERT_EQUAL_STRING(esperado.c_str(), r.cuerpo.c_str());

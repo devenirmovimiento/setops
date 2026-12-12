@@ -243,6 +243,14 @@ function leerHora(h: Record<string, unknown>, ruta: string): HoraPlaca {
     edad_s: numeroONulo(h, "edad_s", ruta),
     cambio,
   };
+  // Opcional: los firmwares anteriores al 0.25.0 no lo mandan.
+  if ("origen" in h) {
+    const origen = h.origen;
+    if (origen !== null && origen !== "web" && origen !== "restaurada") {
+      throw new CampoInvalido(`${ruta}origen no es "web", "restaurada" ni null`);
+    }
+    hora.origen = origen;
+  }
   // Con hora, los cuatro números van; sin ella, ninguno.
   if (valida && (hora.epoch_s === null || hora.desfase_min === null || hora.minuto_del_dia === null || hora.edad_s === null)) {
     throw new CampoInvalido(`${ruta}valida es true y falta algún dato de la hora`);

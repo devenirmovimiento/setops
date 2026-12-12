@@ -196,8 +196,10 @@ struct Entorno {
   // La guardada en la NVS no se entendía al arrancar (composicion.h): un PUT que repite la
   // que está en uso también la guarda, para que el fallo se arregle sin cambiar nada.
   bool composicion_invalida = false;
-  // Hora de pared (GET y PUT /api/hora), con el reloj `reloj_s`. En RAM.
+  // Hora de pared (GET y PUT /api/hora), con el reloj `reloj_s`. En RAM; `hora_puesta`, si
+  // está, se llama tras cada PUT que la cambia (src/main.cpp guarda la copia en la memoria RTC).
   RelojPared* hora = nullptr;
+  std::function<void()> hora_puesta;
   // Parámetros de la luz, la recirculación y la bomba (GET y PUT /api/funciones). PUT los
   // cambia solo si `guardar_funciones` (NVS, clave `funciones`) devuelve true; el lazo los lee
   // en cada ciclo: sin reinicio.
