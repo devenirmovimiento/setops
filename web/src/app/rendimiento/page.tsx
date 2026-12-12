@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { rutaInformeCultivo } from "@/lib/secciones-cultivo";
+import { textoCostePorKilo } from "@/lib/coste-cultivo";
+import { MOTIVOS_CIERRE_CORTOS } from "@/lib/cierre-cultivo";
 import Link from "@/app/componentes/enlace";
 import { ahoraSegundos, gramos } from "@/lib/cultivos";
 import { VARIABLES_CLIMA } from "@/lib/estadisticas";
@@ -131,7 +133,9 @@ export default async function Rendimiento({ searchParams }: { searchParams: Prom
                 {MINIMO_GRUPO} cultivos en un grupo no se da media: se dice cuántos hay. La caja de un cultivo es en la que
                 estaba en su primera cosecha. El linaje es el primer cultivo de su cadena de origen (él mismo si no viene
                 de otro), y el lote de origen, el lote externo de ese primero: sirven para ver si una cepa o un proveedor
-                rinden mejor o se contaminan más (la columna «Con incidencias»).
+                rinden mejor, se contaminan más (la columna «Cerrados por contaminación», de los cerrados con ese motivo)
+                o sale más caro el kilo. El coste por kilo es solo el de los insumos: la energía estimada, que suman el
+                resumen y el informe de cada cultivo con el precio del kWh puesto, no entra aquí.
               </Ayuda>
             }
           >
@@ -468,6 +472,19 @@ function TablaCultivos({ fichas, parametros, fecha }: { fichas: FichaRendimiento
       orden: (f) => f.incidencias,
       primero: "desc",
       numerica: true,
+    },
+    {
+      id: "insumos_kg",
+      titulo: "Insumos por kg",
+      celda: (f) => textoCostePorKilo(f.coste),
+      orden: (f) => f.coste.por_kg,
+      numerica: true,
+    },
+    {
+      id: "cierre",
+      titulo: "Cierre",
+      celda: (f) => (f.cultivo.cierre_motivo ? MOTIVOS_CIERRE_CORTOS[f.cultivo.cierre_motivo] : f.en_curso ? "en curso" : SIN_DATO),
+      orden: (f) => f.cultivo.cierre_motivo,
     },
   ];
   return (

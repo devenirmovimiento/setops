@@ -1871,7 +1871,9 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   (`desde`, `hasta`, `especie`, `caja`): `cultivo_id`, `nombre`, `especie`, `receta`,
   `caja` (en la que estaba en su primera cosecha), `estado` (`en_curso` o `cerrado`),
   `inicio`, `fin`, `sustrato_g`, `cosechado_g`, `eficiencia_pct`, `oleadas`,
-  `gramos_por_oleada`, `dias_hasta_primera_cosecha`, `dias_entre_oleadas` e `incidencias`.
+  `gramos_por_oleada`, `dias_hasta_primera_cosecha`, `dias_entre_oleadas`, `incidencias`,
+  `coste_insumos_por_kg` (solo insumos, como en el tablero) y `cierre_motivo` (`terminado`,
+  `agotado`, `contaminado`, `otro` o vacío).
 - **Exportar el inventario a CSV** (al pie de `/inventario`, `src/lib/exportar-inventario.ts`),
   con el mismo formato. `GET /inventario/insumos.csv`: `insumo_id`, `nombre`, `categoria`,
   `unidad`, `existencias`, `minimo`, `precio`, `notas` y `retirado` (0 o 1).
@@ -2796,12 +2798,19 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
     reutilizable, que se ordena desde la URL con el prefijo `g-`) y una gráfica de barras
     por cifra: eficiencia biológica, gramos por oleada y número de oleadas (medias de los
     **cerrados**: los en curso aún no han dado todo), días hasta la primera cosecha (de todos
-    los que ya la tienen) y el porcentaje de cultivos con alguna incidencia. Con menos de
+    los que ya la tienen), el porcentaje de cultivos con alguna incidencia, el de los cerrados
+    con el motivo «contaminado» (`cierre_motivo`) y el **coste por kilo** medio de los cerrados
+    con coste y cosechas pesadas. Ese coste es solo el de los insumos, con la cuenta de
+    `src/lib/coste-cultivo.ts` y leídos de golpe para todos (`costesDeCultivos`, una consulta,
+    no una por cultivo; lo comprueba un test): la energía estimada obligaría a recorrer la
+    actividad cultivo a cultivo, así que no entra, y la página lo dice; el resumen y el
+    informe de un cultivo sí la suman con el precio del kWh puesto. Con menos de
     tres cultivos en la muestra de un grupo no se da media: se dice «2 cultivos: poco para
     comparar». Si ningún grupo llega, no se dibujan barras.
   - **Cultivo a cultivo**: cerrados y en curso en una tabla (prefijo `c-`) con lo cosechado,
-    la eficiencia, las oleadas, los gramos por oleada, los días hasta la primera cosecha y
-    las incidencias, y su descarga en CSV.
+    la eficiencia, las oleadas, los gramos por oleada, los días hasta la primera cosecha,
+    las incidencias, el coste de los insumos por kilo y el motivo del cierre, y su descarga
+    en CSV.
   - **Curvas de cosecha acumulada**: gramos acumulados frente a días desde el inicio, una
     línea en escalera por cultivo (las de los 12 más recientes con cosechas pesadas),
     distintas por trazo y color y numeradas al final, con su tabla.
