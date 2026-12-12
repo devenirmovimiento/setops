@@ -1,5 +1,6 @@
 // Editar una anotación del diario: `editarAnotacion` (texto, fecha, peso, oleada y etiquetas;
-// ni el tipo ni las fotos ni el id), lo que cambia con ella (rendimiento, marcas de las
+// ni el tipo ni el id) y `editarAnotacionConFotos` (además, añadirle fotos hasta el máximo en
+// la misma transacción), lo que cambia con ella (rendimiento, marcas de las
 // gráficas, búsqueda), el cambio de fase que solo deja tocar texto y etiquetas, la acción
 // `editarAnotacionDiario` y el «Editar» del diario que abre el panel derecho relleno.
 
@@ -20,7 +21,7 @@ import {
 import { abrirBaseDeDatos } from "@/lib/db";
 import { buscarAnotaciones, etiquetasDe } from "@/lib/diario";
 import { FILTRO_VACIO } from "@/lib/diario-filtro";
-import { fotosDeCultivo, guardarFotos, validarFotos } from "@/lib/fotos";
+import { editarAnotacionConFotos, fotosDeCultivo, guardarFotos, validarFotos } from "@/lib/fotos";
 
 const compartida = vi.hoisted(() => ({ db: null as DatabaseSync | null, avisos: [] as unknown[] }));
 vi.mock("@/lib/db", async (original) => ({
@@ -138,14 +139,63 @@ describe("editarAnotacion", () => {
   });
 });
 
+describe("editarAnotacionConFotos", () => {
+  const foto = (nombre: string) => ({ nombre, bytes: PNG });
+  const cuantas = (id: number) => fotosDeCultivo(cultivo, db).get(id)?.length ?? 0;
+
+  it("añade una foto a una anotación con tres y cambia el texto en el mismo paso", () => {
+    const c = anotar(cultivo, { tipo: "cosecha", peso_g: 200, texto: "Racimo", ts: DIA1 + DIA }, db);
+    guardarFotos(c.id, validarFotos([foto("a.png"), foto("b.png"), foto("c.png")]), db);
+    const e = editarAnotacionConFotos(c.id, { texto: "Racimo, con la foto de después", peso_g: 200 }, [foto("d.png")], db)!;
+    expect(e).toMatchObject({ id: c.id, texto: "Racimo, con la foto de después", peso_g: 200 });
+    expect(cuantas(c.id)).toBe(4);
+  });
+
+  it("rechaza la quinta con un mensaje claro y no guarda ni el texto ni ninguna foto", () => {
+    const n = anotar(cultivo, { tipo: "nota", texto: "Riego", ts: DIA1 + DIA }, db);
+    guardarFotos(n.id, validarFotos([foto("a.png"), foto("b.png"), foto("c.png")]), db);
+    expect(() => editarAnotacionConFotos(n.id, { texto: "Otro" }, [foto("d.png"), foto("e.png")], db)).toThrow(
+      "Una anotación lleva como mucho 4 fotos y esta ya tiene 3: cabe 1 más.",
+    );
+    guardarFotos(n.id, validarFotos([foto("d.png")], 3), db);
+    expect(() => editarAnotacionConFotos(n.id, { texto: "Otro" }, [foto("e.png")], db)).toThrow(/ya tiene 4: borra alguna/);
+    expect(cuantas(n.id)).toBe(4);
+    expect(listarAnotaciones(cultivo, db)[0].texto).toBe("Riego");
+  });
+
+  it("un tipo que no es una imagen no entra, y lo que no vale del texto tampoco deja las fotos", () => {
+    const n = anotar(cultivo, { tipo: "nota", texto: "Riego", ts: DIA1 + DIA }, db);
+    const svg = { nombre: "dibujo.svg", bytes: new TextEncoder().encode("<svg xmlns='http://www.w3.org/2000/svg'/>") };
+    expect(() => editarAnotacionConFotos(n.id, { texto: "Otro" }, [svg], db)).toThrow(/no es una imagen JPEG, PNG o WebP/);
+    // La foto vale pero el texto no: la transacción no deja la foto suelta.
+    expect(() => editarAnotacionConFotos(n.id, { texto: "" }, [foto("a.png")], db)).toThrow(/Escribe algo/);
+    expect(cuantas(n.id)).toBe(0);
+    expect(listarAnotaciones(cultivo, db)[0].texto).toBe("Riego");
+  });
+
+  it("también en un cambio de fase; sin fotos es editarAnotacion; borrada, no hace nada", () => {
+    const f = anotar(cultivo, { tipo: "fase", texto: "Fructificación", ts: DIA1 + 5 * DIA }, db);
+    expect(editarAnotacionConFotos(f.id, { texto: "Fructificación" }, [foto("a.png")], db)).toMatchObject({ tipo: "fase", ts: DIA1 + 5 * DIA });
+    expect(cuantas(f.id)).toBe(1);
+    expect(editarAnotacionConFotos(f.id, { texto: "Fructificación · bolsa" }, [], db)).toMatchObject({ texto: "Fructificación · bolsa" });
+    expect(cuantas(f.id)).toBe(1);
+    eliminarAnotacion(f.id, db);
+    expect(editarAnotacionConFotos(f.id, { texto: "Otro" }, [foto("b.png")], db)).toBeNull();
+    expect(Number((db.prepare("SELECT COUNT(*) AS n FROM fotos WHERE anotacion_id = ?").get(f.id) as { n: number }).n)).toBe(1);
+  });
+});
+
 describe("acción editarAnotacionDiario", () => {
-  const formulario = (campos: Record<string, string>) => {
+  const formulario = (campos: Record<string, string>, archivos: File[] = []) => {
     const f = new FormData();
     for (const [k, v] of Object.entries(campos)) f.set(k, v);
+    for (const a of archivos) f.append("fotos", a);
     return f;
   };
-  const editar = async (campos: Record<string, string>) =>
-    (await import("@/app/cultivos/acciones")).editarAnotacionDiario(null, formulario(campos));
+  const editar = async (campos: Record<string, string>, archivos: File[] = []) =>
+    (await import("@/app/cultivos/acciones")).editarAnotacionDiario(null, formulario(campos, archivos));
+  const png = (nombre: string) => new File([PNG], nombre, { type: "image/png" });
+  const cuantas = (id: number) => fotosDeCultivo(cultivo, db).get(id)?.length ?? 0;
 
   it("guarda peso, fecha, oleada y etiquetas; con la fecha que tenía, no la toca", async () => {
     const c = anotar(cultivo, { tipo: "cosecha", peso_g: 35, ts: DIA1 + DIA + 42 }, db);
@@ -180,12 +230,37 @@ describe("acción editarAnotacionDiario", () => {
     ]);
   });
 
+  it("añade las fotos del formulario hasta el máximo; la quinta vuelve con el error y sin tocar nada", async () => {
+    const n = anotar(cultivo, { tipo: "nota", texto: "Cosecha de la mañana", ts: DIA1 + DIA }, db);
+    guardarFotos(n.id, validarFotos([{ nombre: "a.png", bytes: PNG }, { nombre: "b.png", bytes: PNG }]), db);
+    expect(await editar({ id: String(n.id), texto: "Cosecha de la mañana" }, [png("c.png")])).toMatchObject({
+      ok: true,
+      mensaje: "Anotación guardada con 1 foto nueva.",
+    });
+    expect(cuantas(n.id)).toBe(3);
+    // El campo vacío manda un archivo sin nombre y de cero bytes: no cuenta.
+    expect(await editar({ id: String(n.id), texto: "Igual" }, [new File([], "")])).toMatchObject({ ok: true, mensaje: "Anotación guardada." });
+    expect(await editar({ id: String(n.id), texto: "Con dos más" }, [png("d.png"), png("e.png")])).toMatchObject({
+      ok: false,
+      mensaje: "Una anotación lleva como mucho 4 fotos y esta ya tiene 3: cabe 1 más.",
+    });
+    expect(await editar({ id: String(n.id), texto: "Con texto" }, [new File(["hola"], "nota.txt", { type: "text/plain" })])).toMatchObject({
+      ok: false,
+      mensaje: expect.stringMatching(/no es una imagen JPEG, PNG o WebP/),
+    });
+    expect(cuantas(n.id)).toBe(3);
+    expect(listarAnotaciones(cultivo, db)[0].texto).toBe("Igual");
+  });
+
   it("con `volver` (el panel derecho) pone el aviso y vuelve a la anotación", async () => {
     const n = anotar(cultivo, { tipo: "nota", texto: "Riego" }, db);
     const volver = `/cultivos/${cultivo}/diario#anotacion-${n.id}`;
     await expect(editar({ id: String(n.id), texto: "Riego corto", volver })).rejects.toThrow(`REDIRECT ${volver}`);
     expect(compartida.avisos).toEqual([{ texto: "Anotación guardada." }]);
     expect(listarAnotaciones(cultivo, db)[0].texto).toBe("Riego corto");
+    await expect(editar({ id: String(n.id), texto: "Riego corto", volver }, [png("a.png"), png("b.png")])).rejects.toThrow(`REDIRECT ${volver}`);
+    expect(compartida.avisos.at(-1)).toEqual({ texto: "Anotación guardada con 2 fotos nuevas." });
+    expect(cuantas(n.id)).toBe(2);
   });
 });
 
@@ -200,7 +275,7 @@ describe("«Editar» en el diario", () => {
     return renderToStaticMarkup(createElement("div", null, nodo));
   }
 
-  it("el menú de cada anotación abre el panel derecho con el formulario relleno y sin fotos", async () => {
+  it("el menú de cada anotación abre el panel derecho con el formulario relleno y el campo para añadir fotos", async () => {
     const c = anotar(cultivo, { tipo: "cosecha", peso_g: 350.5, oleada: 1, texto: "Racimo", ts: DIA1 + DIA, etiquetas: ["racimo"] }, db);
     const sinPanel = await diario();
     expect(sinPanel).toContain(`href="/cultivos/${cultivo}/diario?panel=editar-anotacion-${c.id}"`);
@@ -217,16 +292,34 @@ describe("«Editar» en el diario", () => {
     expect(form).toContain(`value="${fechaHoraFormulario(DIA1 + DIA, ZONA)}"`);
     expect(form).toContain(">Racimo</textarea>");
     expect(form).toContain('value="racimo"');
-    expect(form).not.toContain('type="file"');
+    expect(form).toContain('name="fotos"');
+    expect(form).toMatch(/Hasta 4, en JPEG/);
     expect(form).not.toContain('name="tipo"');
     expect(form).toContain("Guardar los cambios");
+  });
+
+  it("con fotos dice cuántas caben todavía; con cuatro, que no cabe ninguna", async () => {
+    const n = anotar(cultivo, { tipo: "nota", texto: "Riego", ts: DIA1 + DIA }, db);
+    guardarFotos(n.id, validarFotos([1, 2, 3].map((i) => ({ nombre: `${i}.png`, bytes: PNG }))), db);
+    const formDe = async () =>
+      /<form[^>]*data-formulario="editar-anotacion"[\s\S]*?<\/form>/.exec(await diario({ panel: `editar-anotacion-${n.id}` }))![0];
+    let form = await formDe();
+    expect(form).toContain('name="fotos"');
+    expect(form).toContain("Añadir fotos");
+    expect(form).toMatch(/Ya tiene 3 fotos: cabe 1 más/);
+    guardarFotos(n.id, validarFotos([{ nombre: "4.png", bytes: PNG }], 3), db);
+    form = await formDe();
+    expect(form).not.toContain('name="fotos"');
+    expect(form).toContain('data-campo-fotos="lleno"');
+    expect(form).toMatch(/Ya tiene 4 fotos, el máximo/);
   });
 
   it("el de un cambio de fase no enseña la fecha; uno de la papelera o de otro cultivo no abre nada", async () => {
     const f = anotar(cultivo, { tipo: "fase", texto: "Fructificación", ts: DIA1 + DIA }, db);
     const form = /<form[^>]*data-formulario="editar-anotacion"[\s\S]*?<\/form>/.exec(await diario({ panel: `editar-anotacion-${f.id}` }))![0];
     expect(form).not.toContain('name="ts"');
-    expect(form).toContain("solo se cambian el texto y las etiquetas");
+    expect(form).toContain("aquí se cambian el texto y las etiquetas, y se le añaden fotos");
+    expect(form).toContain('name="fotos"');
 
     const otro = crearCultivo(caja, { nombre: "Otro", inicio: DIA1 }, db);
     const ajena = anotar(otro.id, { tipo: "nota", texto: "Ajena" }, db);

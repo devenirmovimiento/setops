@@ -11,7 +11,15 @@
 // originales. Sin ella (fotos de antes, o subidas sin JavaScript) se sirve la original.
 
 import type { DatabaseSync } from "node:sqlite";
-import { CultivoInvalido, anotar, type Anotacion, type NuevaAnotacion } from "./cultivos";
+import {
+  CultivoInvalido,
+  anotar,
+  editarAnotacion,
+  type Anotacion,
+  type AnotacionConEtiquetas,
+  type EdicionAnotacion,
+  type NuevaAnotacion,
+} from "./cultivos";
 import { db as dbCompartida } from "./db";
 import {
   LADO_MINIATURA_GALERIA_PX,
@@ -59,6 +67,13 @@ export interface Foto {
   con_miniatura: number;
 }
 
+/** Lo que cabe todavía en una anotación con `yaHay` fotos, como frase para un mensaje. */
+export function textoCaben(yaHay: number): string {
+  const caben = Math.max(0, MAX_FOTOS_POR_ANOTACION - yaHay);
+  if (caben === 0) return "borra alguna antes de añadir otra.";
+  return caben === 1 ? "cabe 1 más." : `caben ${caben} más.`;
+}
+
 function nombreCorto(nombre: string): string {
   const limpio = nombre.trim() || "la foto";
   return limpio.length > 60 ? `${limpio.slice(0, 57)}…` : limpio;
@@ -73,7 +88,7 @@ export function validarFotos(archivos: ArchivoFoto[], yaHay = 0): FotoValidada[]
   if (yaHay + archivos.length > MAX_FOTOS_POR_ANOTACION) {
     throw new FotoInvalida(
       yaHay > 0
-        ? `Una anotación lleva como mucho ${MAX_FOTOS_POR_ANOTACION} fotos y esta ya tiene ${yaHay}.`
+        ? `Una anotación lleva como mucho ${MAX_FOTOS_POR_ANOTACION} fotos y esta ya tiene ${yaHay}: ${textoCaben(yaHay)}`
         : `Una anotación lleva como mucho ${MAX_FOTOS_POR_ANOTACION} fotos: has elegido ${archivos.length}.`,
     );
   }
@@ -114,11 +129,11 @@ export function emparejarMiniaturas(fotos: FotoValidada[], miniaturas: ArchivoFo
 /** Guarda fotos ya validadas en una anotación. Vuelve a comprobar el máximo por anotación. */
 export function guardarFotos(anotacionId: number, fotos: FotoValidada[], db: DatabaseSync = dbCompartida()): void {
   if (fotos.length === 0) return;
-  const hay = Number(
-    (db.prepare("SELECT COUNT(*) AS n FROM fotos WHERE anotacion_id = ?").get(anotacionId) as { n: number }).n,
-  );
+  const hay = contarFotos(anotacionId, db);
   if (hay + fotos.length > MAX_FOTOS_POR_ANOTACION) {
-    throw new FotoInvalida(`Una anotación lleva como mucho ${MAX_FOTOS_POR_ANOTACION} fotos y esta ya tiene ${hay}.`);
+    throw new FotoInvalida(
+      `Una anotación lleva como mucho ${MAX_FOTOS_POR_ANOTACION} fotos y esta ya tiene ${hay}: ${textoCaben(hay)}`,
+    );
   }
   const alta = db.prepare(
     `INSERT INTO fotos (anotacion_id, mime, datos, ancho, alto, creada_en, miniatura, miniatura_mime)
@@ -153,6 +168,30 @@ export function anotarConFotos(
     db.exec("ROLLBACK");
     throw e;
   }
+}
+
+/** Cuántas fotos tiene ya una anotación. */
+export function contarFotos(anotacionId: number, db: DatabaseSync = dbCompartida()): number {
+  return Number(
+    (db.prepare("SELECT COUNT(*) AS n FROM fotos WHERE anotacion_id = ?").get(anotacionId) as { n: number }).n,
+  );
+}
+
+/**
+ * Corrige una anotación (`editarAnotacion`) y le añade fotos, todo o nada: las nuevas se
+ * validan contando las que ya tiene y se guardan en la misma transacción que el cambio de
+ * texto, así que si una no vale no se guarda nada. Las que tenía no se tocan (se borran una
+ * a una). `null` si la anotación no existe o está en la papelera.
+ */
+export function editarAnotacionConFotos(
+  id: number,
+  d: EdicionAnotacion,
+  archivos: ArchivoFoto[],
+  db: DatabaseSync = dbCompartida(),
+  miniaturas: ArchivoFoto[] = [],
+): AnotacionConEtiquetas | null {
+  const fotos = emparejarMiniaturas(validarFotos(archivos, contarFotos(id, db)), miniaturas);
+  return editarAnotacion(id, d, db, fotos.length === 0 ? undefined : (anotacionId) => guardarFotos(anotacionId, fotos, db));
 }
 
 /** Fotos de las anotaciones de un cultivo, por anotación y en el orden en que se subieron. */

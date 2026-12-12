@@ -2608,7 +2608,11 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   bytes del archivo, no por su nombre ni por el `Content-Type`
   (`src/lib/fotos-formato.ts`), y rechaza con un mensaje lo que no sea una de esas tres
   imágenes, una foto de más de **1,5 MB** y la quinta; si una no vale, tampoco se guarda la
-  anotación. Todo el envío tiene que caber en los 3 MB del cuerpo de una acción de servidor
+  anotación. Al **editar** una anotación (también un cambio de fase) el mismo campo, «Añadir
+  fotos», dice cuántas caben todavía (con cuatro no sale y lo dice); la acción
+  `editarAnotacionDiario` las valida contando las que ya tiene y las guarda en la misma
+  transacción que el cambio de texto (`editarAnotacionConFotos`): si una no vale, no cambia
+  nada. Las que tenía se borran una a una, como siempre. Todo el envío tiene que caber en los 3 MB del cuerpo de una acción de servidor
   (`next.config.ts`): el campo avisa y no deja enviar si las fotos ya reducidas suman más de
   2,75 MB, pero sin JavaScript un envío mayor (un original de móvil suele serlo) acaba en
   un error 500 sin explicación, así que para subir fotos conviene tenerlo activado. Se

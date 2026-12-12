@@ -624,6 +624,8 @@ export interface AnotacionEnFormulario {
   /** `AAAA-MM-DDTHH:MM` en la zona de la web. */
   ts: string;
   etiquetas: string[];
+  /** Cuántas fotos tiene ya: se le añaden las que quepan hasta el máximo. */
+  fotos?: number;
 }
 
 /**
@@ -632,8 +634,9 @@ export interface AnotacionEnFormulario {
  * hay ninguna, o empezar la siguiente) delante del comentario. La fecha, vacía, es ahora.
  * Tras anotar, el formulario vuelve entero a «Nota»: el tipo y sus campos, no solo el texto.
  *
- * Con `anotacion` la edita (el panel derecho de «Editar» del diario): relleno, sin elegir el
- * tipo y sin fotos, que no cambian; un cambio de fase tampoco deja cambiar la fecha.
+ * Con `anotacion` la edita (el panel derecho de «Editar» del diario): relleno y sin elegir el
+ * tipo; se le añaden fotos hasta el máximo (las que tiene se borran desde el diario); un
+ * cambio de fase no deja cambiar la fecha.
  */
 export function FormularioAnotacion({
   cultivoId,
@@ -700,8 +703,8 @@ export function FormularioAnotacion({
           <p className="meta" data-tipo-fijo={tipo}>
             {TIPOS.find((t) => t.valor === tipo)?.texto ?? tipo}.{" "}
             {tipo === "fase"
-              ? "Su fecha ordena las fases del cultivo: aquí solo se cambian el texto y las etiquetas."
-              : "El tipo y las fotos no se cambian aquí."}
+              ? "Su fecha ordena las fases del cultivo: aquí se cambian el texto y las etiquetas, y se le añaden fotos."
+              : "El tipo no se cambia aquí; las fotos que ya tiene se borran desde el diario."}
           </p>
         </>
       ) : (
@@ -755,7 +758,7 @@ export function FormularioAnotacion({
         usadas={etiquetasUsadas}
         valorInicial={anotacion?.etiquetas.join(", ")}
       />
-      {editando ? null : <CampoFotos key={estado?.ok ? estado.marca : 0} alOcupado={setReduciendo} />}
+      <CampoFotos key={estado?.ok ? estado.marca : 0} alOcupado={setReduciendo} yaHay={anotacion?.fotos ?? 0} />
       <div className="fila">
         <Boton type="submit" disabled={enviando || reduciendo}>
           {editando ? (enviando ? "Guardando…" : "Guardar los cambios") : enviando ? "Anotando…" : campos.boton}

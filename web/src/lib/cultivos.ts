@@ -810,7 +810,7 @@ export function anotar(cultivoId: number, a: NuevaAnotacion, db: DatabaseSync = 
   return db.prepare("SELECT * FROM anotaciones WHERE id = ?").get(id) as unknown as Anotacion;
 }
 
-/** Lo que se cambia al editar una anotación: ni su tipo ni sus fotos. */
+/** Lo que se cambia al editar una anotación: ni su tipo ni sus fotos (las nuevas, `editarAnotacionConFotos`). */
 export interface EdicionAnotacion {
   texto?: string;
   /** Solo en cosechas. Sin él (o `null`), sin peso. */
@@ -829,11 +829,15 @@ export interface EdicionAnotacion {
  * `anotar`. El tipo, las fotos y el id (el ancla `#anotacion-<id>`) se quedan. En un cambio
  * de fase solo cambian el texto y las etiquetas: su fecha ordena las fases. Devuelve la
  * anotación con sus etiquetas, o `null` si no existe o está en la papelera.
+ *
+ * `enLaTransaccion` corre dentro de la misma transacción que el cambio, antes de confirmarlo:
+ * si falla, no cambia nada (así se añaden fotos, src/lib/fotos.ts, `editarAnotacionConFotos`).
  */
 export function editarAnotacion(
   id: number,
   d: EdicionAnotacion,
   db: DatabaseSync = dbCompartida(),
+  enLaTransaccion?: (id: number) => void,
 ): AnotacionConEtiquetas | null {
   const a = db.prepare("SELECT * FROM anotaciones WHERE id = ? AND borrada_en IS NULL").get(id) as unknown as
     | Anotacion
@@ -878,6 +882,7 @@ export function editarAnotacion(
     db.prepare("DELETE FROM anotacion_etiquetas WHERE anotacion_id = ?").run(id);
     const etiquetar = db.prepare("INSERT INTO anotacion_etiquetas (anotacion_id, etiqueta) VALUES (?, ?)");
     for (const e of etiquetas) etiquetar.run(id, e);
+    enLaTransaccion?.(id);
     db.exec("COMMIT");
   } catch (e) {
     db.exec("ROLLBACK");

@@ -11,7 +11,8 @@
 // `zonaHoraria()`, y lo que se compara son nombres y urgencias, no horas. Si no hay Chromium
 // instalado (`npx playwright install chromium`), el recorrido del navegador se salta.
 
-import { type Browser } from "playwright-core";
+import { DatabaseSync } from "node:sqlite";
+import { type Browser, type Page } from "playwright-core";
 import { abrirNavegador } from "./navegador";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { PAGINAS_CULTIVO, rutaPaginaCultivo } from "@/lib/secciones-cultivo";
@@ -39,6 +40,30 @@ async function html(ruta: string): Promise<string> {
   const r = await e.pedir(ruta);
   expect(r.status, `GET ${ruta}`).toBe(200);
   return (await r.text()).replaceAll("<!-- -->", "");
+}
+
+/** Una consulta de solo lectura a la base de la web que corre. */
+function consultar<T>(sql: string, ...parametros: number[]): T {
+  const db = new DatabaseSync(e.base, { readOnly: true });
+  try {
+    return db.prepare(sql).get(...parametros) as T;
+  } finally {
+    db.close();
+  }
+}
+
+/** Un JPEG pequeño de verdad, pintado en el navegador. */
+async function jpeg(p: Page): Promise<Buffer> {
+  const base64 = await p.evaluate(() => {
+    const lienzo = document.createElement("canvas");
+    lienzo.width = 64;
+    lienzo.height = 48;
+    const d = lienzo.getContext("2d")!;
+    d.fillStyle = "#8a7a5a";
+    d.fillRect(0, 0, 64, 48);
+    return lienzo.toDataURL("image/jpeg", 0.9).split(",")[1];
+  });
+  return Buffer.from(base64, "base64");
 }
 
 /** Un cultivo entero: sus subpáginas, una detrás de otra. */
@@ -221,7 +246,10 @@ describe("recorridos de las olas 12 a 17 con los datos de demostración", () => 
     await fila.getByRole("link", { name: /^Editar la anotación del / }).click();
     const formulario = p.locator(`aside[data-panel="editar-anotacion-${anotacion}"] form[data-formulario="editar-anotacion"]`);
     await expect.poll(() => formulario.locator("#peso-anotacion").inputValue()).toBe("150");
-    expect(await formulario.locator('input[type="file"]').count()).toBe(0);
+    // Se le añade la foto que se hizo después; la miniatura la hace el navegador, como al anotar.
+    const fotosAntes = Number(new RegExp(`<li[^>]*id="anotacion-${anotacion}"[\\s\\S]*?data-fotos="(\\d+)"`).exec(antes)?.[1] ?? 0);
+    await formulario.locator("#fotos-anotacion").setInputFiles({ name: "despues.jpg", mimeType: "image/jpeg", buffer: await jpeg(p) });
+    await expect.poll(() => formulario.locator("#estado-fotos-anotacion").getAttribute("data-estado-fotos")).toBe("listas");
     await formulario.locator("#peso-anotacion").fill("175");
     await formulario.locator("#texto-anotacion").fill("Primeras setas, pesadas de nuevo");
     await formulario.getByRole("button", { name: "Guardar los cambios" }).click();
@@ -233,10 +261,39 @@ describe("recorridos de las olas 12 a 17 con los datos de demostración", () => 
     const despues = await html(ruta);
     const li = new RegExp(`<li[^>]*id="anotacion-${anotacion}"[\\s\\S]*?data-fotos="(\\d+)"`).exec(despues);
     expect(li?.[0]).toContain("Primeras setas, pesadas de nuevo");
-    expect(Number(li?.[1])).toBeGreaterThan(0);
+    expect(Number(li?.[1])).toBe(fotosAntes + 1);
+    expect(fotosAntes).toBeGreaterThan(0);
+    // La nueva sale también en la galería, con su miniatura.
+    const fotoNueva = Math.max(...[...despues.matchAll(/\/cultivos\/fotos\/(\d+)/g)].map((m) => Number(m[1])));
+    expect(await html(rutaPaginaCultivo(id, "fotos"))).toContain(`/cultivos/fotos/${fotoNueva}`);
+    expect(consultar("SELECT miniatura IS NOT NULL AS con FROM fotos WHERE id = ?", fotoNueva)).toEqual({ con: 1 });
     const rendimiento = await html(rutaPaginaCultivo(id, "rendimiento"));
     expect(rendimiento).toContain("175 g");
     expect(rendimiento).not.toContain("150 g");
+  });
+
+  it.skipIf(!navegador)("sin JavaScript, «Editar» de una anotación también le añade una foto (sin miniatura)", { timeout: 60_000 }, async () => {
+    const id = s.cultivos.enCurso;
+    const ruta = rutaPaginaCultivo(id, "diario");
+    // Una que aún tenga sitio (hasta el primer </li>: el de su primera foto, si lleva).
+    const nota = [...(await html(ruta)).matchAll(/<li[^>]*id="anotacion-(\d+)"[\s\S]*?<\/li>/g)].find(
+      (m) => !m[0].includes('data-fotos="4"'),
+    )?.[1];
+    expect(nota).toBeDefined();
+    const contar = () => Number(consultar<{ n: number }>("SELECT COUNT(*) AS n FROM fotos WHERE anotacion_id = ?", Number(nota)).n);
+    const antes = contar();
+    const conJs = await navegador!.newContext({ locale: "es-ES" });
+    const buffer = await jpeg(await conJs.newPage());
+    await conJs.close();
+    const sinJs = await navegador!.newContext({ locale: "es-ES", javaScriptEnabled: false });
+    const p = await sinJs.newPage();
+    await p.goto(`${e.url}${ruta}?panel=editar-anotacion-${nota}`);
+    const formulario = p.locator(`aside[data-panel="editar-anotacion-${nota}"] form[data-formulario="editar-anotacion"]`);
+    await formulario.locator("#fotos-anotacion").setInputFiles({ name: "sin-js.jpg", mimeType: "image/jpeg", buffer });
+    await Promise.all([p.waitForLoadState("load"), formulario.getByRole("button", { name: "Guardar los cambios" }).click()]);
+    await expect.poll(contar, { timeout: 15_000 }).toBe(antes + 1);
+    expect(consultar("SELECT miniatura IS NULL AS sin FROM fotos WHERE anotacion_id = ? ORDER BY id DESC LIMIT 1", Number(nota))).toEqual({ sin: 1 });
+    await sinJs.close();
   });
 
   it.skipIf(!navegador)(
