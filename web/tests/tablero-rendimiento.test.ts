@@ -1,13 +1,16 @@
 // Tablero de rendimiento y cosechas (/rendimiento): filtros de la URL, fichas de cada cultivo
 // (sin peso de sustrato, sin cosechas, con traslado), grupos con poca muestra, indicadores,
 // curvas acumuladas, cosechas por semana y por mes, tramo de fructificación y clima,
-// estimación de la próxima oleada, CSV y la página.
+// estimación de la próxima oleada, coste por kilo y cerrados por contaminación, CSV y la
+// página (sin una consulta de costes por cultivo).
 
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { anotar, cerrarCultivo, crearCultivo, moverCultivo } from "@/lib/cultivos";
 import { db } from "@/lib/db";
+import { informeCultivo } from "@/lib/informe-cultivo";
+import { crearInsumo, registrarMovimiento } from "@/lib/inventario";
 import { csvRendimiento, CABECERA_RENDIMIENTO_CSV, respuestaExportacionRendimiento } from "@/lib/exportar-cultivos";
 import {
   agruparFichas,
@@ -19,6 +22,7 @@ import {
   indicadores,
   leerPeticionRendimiento,
   media,
+  MINIMO_GRUPO,
   pocoParaComparar,
   proximasOleadas,
   SIN_ESPECIE,
@@ -80,9 +84,9 @@ beforeAll(() => {
   anotar(id.B, { tipo: "cosecha", peso_g: 100, oleada: 2, ts: t(67) });
   cerrarCultivo(id.B, t(76));
 
-  // F: Gírgola cerrada sin ninguna cosecha.
+  // F: Gírgola cerrada por contaminación sin ninguna cosecha.
   id.F = crearCultivo(caja2, { nombre: "F", especie: "Gírgola", sustrato_g: 500, inicio: t(45) }).id;
-  cerrarCultivo(id.F, t(70));
+  cerrarCultivo(id.F, t(70), d, { motivo: "contaminado" });
 
   // D: Shiitake en curso: cosecha en caja1 y luego se traslada a caja2.
   id.D = crearCultivo(caja1, { nombre: "D", especie: "Shiitake", sustrato_g: 2000, inicio: t(80) }).id;
@@ -92,6 +96,18 @@ beforeAll(() => {
   // E: Gírgola en curso con una oleada hace 5 días.
   id.E = crearCultivo(caja2, { nombre: "E", especie: "Gírgola", sustrato_g: 1000, inicio: t(100) }).id;
   anotar(id.E, { tipo: "cosecha", peso_g: 150, oleada: 1, ts: t(115) });
+
+  // Insumos a 2 € el kg: A gasta 3 kg (6 € por 500 g: 12 €/kg), B 2 kg (4 € por 500 g: 8 €/kg),
+  // C 1 kg (2 € por 250 g: 8 €/kg), F 1 kg (sin cosechas: sin coste por kilo).
+  const paja = crearInsumo({ nombre: "Paja", categoria: "sustrato", unidad: "kg", precio: 2 }, { existenciasIniciales: 20, zona: ZONA }, d);
+  for (const [c, kg] of [
+    [id.A, 3],
+    [id.B, 2],
+    [id.C, 1],
+    [id.F, 1],
+  ] as const) {
+    registrarMovimiento(paja.id, { tipo: "salida", cantidad: kg, cultivo_id: c }, ZONA, t(0), d);
+  }
 
   fichas = fichasRendimiento(ZONA, AHORA, db());
 });
@@ -158,6 +174,23 @@ describe("fichas de cada cultivo", () => {
   });
 });
 
+describe("coste por kilo de cada cultivo", () => {
+  it("el de sus insumos por kilo cosechado; sin cosechas, sin dato", () => {
+    expect(ficha("A").coste).toMatchObject({ insumos: 6, energia: null, total: 6, por_kg: 12, incompleto: false });
+    expect(ficha("B").coste.por_kg).toBe(8);
+    expect(ficha("C").coste.por_kg).toBe(8);
+    expect(ficha("F").coste).toMatchObject({ total: 2, por_kg: null });
+    // Sin gastos, sin coste: nunca un cero.
+    expect(ficha("E").coste).toMatchObject({ total: null, por_kg: null });
+  });
+
+  it("coincide con la del informe del cultivo (sin precio del kWh)", () => {
+    for (const n of ["A", "B", "C", "F"]) {
+      expect(ficha(n).coste).toEqual(informeCultivo(id[n], AHORA, ZONA, db())!.coste);
+    }
+  });
+});
+
 describe("filtros", () => {
   const nombres = (f: FiltrosRendimiento) => filtrarFichas(fichas, f, ZONA, AHORA).map((x) => x.cultivo.nombre);
 
@@ -189,10 +222,52 @@ describe("grupos", () => {
     // Los días hasta la primera cosecha cuentan también E, en curso.
     expect(girgola.dias_primera).toEqual({ n: 4, media: (20 + 22 + 18 + 15) / 4 });
     expect(girgola.incidencias).toEqual({ con: 1, n: 5, pct: 20 });
+    // A 12, B 8 y C 8 €/kg; F no tiene cosechas.
+    expect(girgola.coste_por_kg.n).toBe(3);
+    expect(girgola.coste_por_kg.media).toBeCloseTo(28 / 3, 6);
+    // F, de los cuatro cerrados.
+    expect(girgola.contaminados).toEqual({ con: 1, n: 4, pct: 25 });
     expect(shiitake.nombre).toBe("Shiitake");
     expect(shiitake.eficiencia).toEqual({ n: 0, media: null });
     expect(shiitake.dias_primera).toEqual({ n: 1, media: null });
     expect(shiitake.incidencias.pct).toBeNull();
+    expect(shiitake.coste_por_kg).toEqual({ n: 0, media: null });
+    expect(shiitake.contaminados).toEqual({ con: 0, n: 0, pct: null });
+  });
+
+  it("por receta: con un solo cultivo, ni coste por kilo ni contaminados; su cifra, la de su informe", () => {
+    const rapida = agruparFichas(fichas, "receta").find((g) => g.nombre === "Receta rápida")!;
+    expect(rapida.coste_por_kg).toEqual({ n: 1, media: null });
+    expect(rapida.contaminados).toEqual({ con: 0, n: 1, pct: null });
+    // La muestra del grupo es la cifra del cultivo, la misma del informe.
+    const [a] = filtrarFichas(fichas, SIN_FILTROS, ZONA, AHORA).filter((f) => f.cultivo.receta === "Receta rápida");
+    expect(media([a.coste.por_kg!], 1).media).toBe(informeCultivo(id.A, AHORA, ZONA, db())!.coste.por_kg);
+    expect(MINIMO_GRUPO).toBe(3);
+  });
+
+  it("por lote de origen: todos en «Sin lote externo», con las dos cifras", () => {
+    const [sin] = agruparFichas(fichas, "lote");
+    expect(sin.cultivos).toBe(6);
+    expect(sin.contaminados).toEqual({ con: 1, n: 4, pct: 25 });
+    expect(sin.coste_por_kg.media).toBeCloseTo(28 / 3, 6);
+  });
+
+  it("los costes de los insumos se leen de una vez, no cultivo a cultivo", () => {
+    const d = db();
+    const preparar = d.prepare.bind(d);
+    const consultas: string[] = [];
+    d.prepare = ((sql: string) => {
+      consultas.push(sql);
+      return preparar(sql);
+    }) as typeof d.prepare;
+    try {
+      fichasRendimiento(ZONA, AHORA, d);
+    } finally {
+      d.prepare = preparar;
+    }
+    expect(consultas.filter((s) => /movimientos_insumo/.test(s))).toHaveLength(1);
+    // Ni la energía, que exigiría recorrer la actividad de cada cultivo.
+    expect(consultas.filter((s) => /\bFROM\s+(lecturas|lecturas_hora|consumo_salidas)\b/.test(s))).toEqual([]);
   });
 
   it("por receta y por caja", () => {
@@ -346,9 +421,13 @@ describe("CSV del tablero", () => {
     expect(csv).toHaveLength(7);
     const a = csv.find((l) => l.startsWith(`${id.A},`))!;
     expect(a).toBe(
-      `${id.A},A,Gírgola,Receta rápida,caja1,cerrado,2026-09-01T12:00:00+02:00,2026-10-11T12:00:00+02:00,1000,500,50,2,250,20,10,1`,
+      `${id.A},A,Gírgola,Receta rápida,caja1,cerrado,2026-09-01T12:00:00+02:00,2026-10-11T12:00:00+02:00,1000,500,50,2,250,20,10,1,12,`,
     );
     expect(csv.find((l) => l.startsWith(`${id.F},`))).toContain(",cerrado,");
+    // Las dos columnas nuevas, al final: coste de los insumos por kilo y motivo del cierre.
+    expect(CABECERA_RENDIMIENTO_CSV.endsWith(",incidencias,coste_insumos_por_kg,cierre_motivo")).toBe(true);
+    expect(csv.find((l) => l.startsWith(`${id.F},`))).toMatch(/,,contaminado$/);
+    expect(csv.find((l) => l.startsWith(`${id.B},`))).toMatch(/,8,$/);
   });
 
   it("con los filtros de la página", async () => {
@@ -382,14 +461,22 @@ describe("página /rendimiento", () => {
     expect(html).toContain('data-tabla-grupos="especie"');
     expect(html).toContain("1 cultivo: poco para comparar");
     expect(html).toContain("33,3 %");
-    // Las barras de las cinco cifras.
+    // Las barras de las siete cifras.
     expect([...html.matchAll(/data-metrica="([^"]+)"/g)].map((m) => m[1])).toEqual([
       "eficiencia",
       "gramos_por_oleada",
       "oleadas",
       "dias_primera",
       "incidencias",
+      "contaminados",
+      "coste_por_kg",
     ]);
+    expect(html).toContain("Cerrados por contaminación");
+    expect(html).toContain("25 %");
+    expect(html).toContain("9,33 por kg");
+    // Cada cultivo, con su coste de insumos por kilo (el del informe) y su motivo de cierre.
+    expect(html).toContain("12,00 por kg");
+    expect(html).toContain(">contaminado<");
     // Cultivo a cultivo, cerrados y en curso.
     expect(html).toContain("data-tabla-cultivos");
     for (const n of ["A", "B", "C", "D", "E", "F"]) expect(html).toContain(`data-cultivo="${n}"`);
@@ -407,6 +494,12 @@ describe("página /rendimiento", () => {
     expect(html).toContain("2 intervalos de 2 cultivos cerrados de «Gírgola» (8, 10 días)");
     expect(html).toMatch(/data-proxima="D" data-estado="sin-base"/);
     expect(html).toContain('href="/rendimiento/rendimiento.csv"');
+  });
+
+  it("agrupando por receta, el grupo de un cultivo dice «poco para comparar» en las dos cifras nuevas", async () => {
+    const html = await pagina({ agrupar: "receta" });
+    const fila = html.match(/<tr[^>]*>(?:(?!<\/tr>).)*Receta rápida(?:(?!<\/tr>).)*<\/tr>/s)![0];
+    expect(fila.match(/1 cultivo: poco para comparar/g)!.length).toBeGreaterThanOrEqual(7);
   });
 
   it("agrupa por caja y conserva los filtros en los enlaces y en el CSV", async () => {

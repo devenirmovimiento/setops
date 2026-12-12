@@ -629,17 +629,17 @@ export interface CosteDeCultivo {
   incompleto: boolean;
 }
 
-/** Lo que ha gastado un cultivo en insumos y lo que le costó. */
-export function costeDeCultivo(cultivoId: number, db: DatabaseSync = dbCompartida()): CosteDeCultivo {
-  const filas = db
-    .prepare(
-      `SELECT m.insumo_id, i.nombre, i.unidad, -SUM(m.cantidad) AS cantidad,
-              SUM(m.coste) AS coste, SUM(m.coste IS NULL) AS sin_precio
-         FROM movimientos_insumo m JOIN insumos i ON i.id = m.insumo_id
-        WHERE m.cultivo_id = ? AND m.tipo = 'salida'
-        GROUP BY m.insumo_id ORDER BY i.nombre COLLATE NOCASE`,
-    )
-    .all(cultivoId) as { insumo_id: number; nombre: string; unidad: UnidadInsumo; cantidad: number; coste: number | null; sin_precio: number }[];
+interface FilaGastoDeCultivo {
+  insumo_id: number;
+  nombre: string;
+  unidad: UnidadInsumo;
+  cantidad: number;
+  coste: number | null;
+  sin_precio: number;
+}
+
+/** Lo que gastó un cultivo, en lo que da la consulta agrupada por insumo. */
+function costeDeFilas(filas: FilaGastoDeCultivo[]): CosteDeCultivo {
   const lineas = filas.map((f) => ({
     insumo_id: Number(f.insumo_id),
     nombre: f.nombre,
@@ -653,6 +653,42 @@ export function costeDeCultivo(cultivoId: number, db: DatabaseSync = dbCompartid
     coste: conPrecio.length > 0 ? redondear(conPrecio.reduce((s, f) => s + Number(f.coste), 0)) : null,
     incompleto: filas.some((f) => Number(f.sin_precio) > 0),
   };
+}
+
+/** Lo que ha gastado un cultivo en insumos y lo que le costó. */
+export function costeDeCultivo(cultivoId: number, db: DatabaseSync = dbCompartida()): CosteDeCultivo {
+  const filas = db
+    .prepare(
+      `SELECT m.insumo_id, i.nombre, i.unidad, -SUM(m.cantidad) AS cantidad,
+              SUM(m.coste) AS coste, SUM(m.coste IS NULL) AS sin_precio
+         FROM movimientos_insumo m JOIN insumos i ON i.id = m.insumo_id
+        WHERE m.cultivo_id = ? AND m.tipo = 'salida'
+        GROUP BY m.insumo_id ORDER BY i.nombre COLLATE NOCASE`,
+    )
+    .all(cultivoId) as unknown as FilaGastoDeCultivo[];
+  return costeDeFilas(filas);
+}
+
+/**
+ * Lo mismo que `costeDeCultivo` para todos los cultivos que han gastado algo, en una sola
+ * consulta (el tablero de rendimiento): por el id del cultivo. El que no está no gastó nada.
+ */
+export function costesDeCultivos(db: DatabaseSync = dbCompartida()): Map<number, CosteDeCultivo> {
+  const porCultivo = new Map<number, FilaGastoDeCultivo[]>();
+  for (const f of db
+    .prepare(
+      `SELECT m.cultivo_id, m.insumo_id, i.nombre, i.unidad, -SUM(m.cantidad) AS cantidad,
+              SUM(m.coste) AS coste, SUM(m.coste IS NULL) AS sin_precio
+         FROM movimientos_insumo m JOIN insumos i ON i.id = m.insumo_id
+        WHERE m.cultivo_id IS NOT NULL AND m.tipo = 'salida'
+        GROUP BY m.cultivo_id, m.insumo_id ORDER BY m.cultivo_id, i.nombre COLLATE NOCASE`,
+    )
+    .all() as unknown as (FilaGastoDeCultivo & { cultivo_id: number })[]) {
+    const lista = porCultivo.get(Number(f.cultivo_id)) ?? [];
+    lista.push(f);
+    porCultivo.set(Number(f.cultivo_id), lista);
+  }
+  return new Map([...porCultivo].map(([id, filas]) => [id, costeDeFilas(filas)]));
 }
 
 /** El consumo habitual de cada receta (por su id), solo de los insumos en uso. */
