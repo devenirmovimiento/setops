@@ -268,11 +268,6 @@ export function textoHora(min: number): string {
   return `${Math.floor(min / 60)}:${String(min % 60).padStart(2, "0")}`;
 }
 
-/** Minutos desde la medianoche → «08:00», el valor de un `<input type="time">`. */
-export function valorHora(min: number): string {
-  return `${String(Math.floor(min / 60)).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
-}
-
 /** Lo que llega del formulario para la variante de noche de un perfil. */
 export interface EntradaNoche {
   activa: boolean;

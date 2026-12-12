@@ -224,20 +224,6 @@ export function leerFoto(id: number, db: DatabaseSync = dbCompartida()): (Foto &
   return f ?? null;
 }
 
-/**
- * La miniatura de una foto para servirla, o la foto original si no tiene. `null` si no
- * existe o su anotación está en la papelera.
- */
-export function leerMiniatura(id: number, db: DatabaseSync = dbCompartida()): { id: number; mime: string; datos: Uint8Array } | null {
-  const f = db
-    .prepare(
-      `SELECT id, COALESCE(miniatura_mime, mime) AS mime, COALESCE(miniatura, datos) AS datos FROM fotos
-        WHERE id = ? AND anotacion_id IN (SELECT id FROM anotaciones WHERE borrada_en IS NULL)`,
-    )
-    .get(id) as unknown as { id: number; mime: string; datos: Uint8Array } | undefined;
-  return f ?? null;
-}
-
 /** Borra una foto. Devuelve el cultivo de su anotación, o `null` si no existía. */
 export function eliminarFoto(id: number, db: DatabaseSync = dbCompartida()): number | null {
   const f = db

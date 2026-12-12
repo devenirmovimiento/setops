@@ -23,8 +23,6 @@ import {
   direccionesDesconocidas,
   filasSalidas,
   filasSensores,
-  resumenSalidas,
-  resumenSensores,
   textoBytes,
   textoRevision,
   textoSenal,
@@ -143,7 +141,6 @@ describe("filas de sensores", () => {
     const edad = sim.estado().sensores.sht45.edad_s!;
     expect(filas[0].lecturaMs).toBe(1_000_000 - edad * 1000);
     expect(filas[2].lectura).toBeNull();
-    expect(resumenSensores(filas)).toBe("2 de 2 sensores responden");
   });
 
   it("un sensor que no responde: sin respuesta, sin serie y con sus fallos", () => {
@@ -158,7 +155,6 @@ describe("filas de sensores", () => {
     expect(scd40.serie).toBeNull();
     expect(scd40.fallos).toBeGreaterThan(0);
     expect(filas.find((f) => f.id === "sht45")!.responde).toBe(true);
-    expect(resumenSensores(filas)).toBe("1 de 2 sensores responden");
   });
 
   it("sin la ficha: lo que da el estado, sin dirección, serie ni fallos", () => {
@@ -181,7 +177,6 @@ describe("filas de sensores", () => {
     expect(filas[0].estado.texto).toBe("sin datos");
     expect(filas[0].responde).toBeNull();
     expect(filas[0].lectura).not.toBeNull();
-    expect(resumenSensores(filas)).toBeNull();
     // Sin estado ninguno: de los opcionales no se sabe ni si están.
     const sinNada = filasSensores(null, vivoDe(null), false);
     expect(sinNada.map((f) => f.instalado)).toEqual([true, true, null, null]);
@@ -201,7 +196,6 @@ describe("filas de sensores", () => {
     expect(filas[2].lectura).toBe("sin agua");
     expect(filas[3].estado.texto).toBe("responde");
     expect(filas[3].lectura).toBe("22,5 °C");
-    expect(resumenSensores(filas)).toBe("3 de 3 sensores responden");
   });
 
   it("las direcciones I²C que contestan y no son de ningún sensor", () => {
@@ -229,7 +223,6 @@ describe("filas de salidas", () => {
       expect(f.frase, f.id).toBeTruthy();
       expect(f.motivo, f.id).toBeTruthy();
     }
-    expect(resumenSalidas(filas)).toMatch(/^\d de 4 salidas instaladas$/);
   });
 
   it("sin la ficha, el pin y la polaridad salen del estado y el PWM no se sabe", () => {
@@ -241,7 +234,6 @@ describe("filas de salidas", () => {
     const vacias = filasSalidas(null, vivoDe(null));
     expect(vacias.map((f) => f.id)).toEqual(["atomizador_a", "atomizador_b", "ventilador", "calentador"]);
     expect(vacias.every((f) => f.pin === null && f.instalada === null && f.encendida === null)).toBe(true);
-    expect(resumenSalidas(vacias)).toBeNull();
   });
 
   it("un actuador de más en el estado también tiene fila", () => {
@@ -443,18 +435,6 @@ describe("páginas contra el simulador", () => {
     carpeta = null;
   });
 
-  // La lista /placas ya no existe (redirige a /estaciones): las tarjetas de cada placa se
-  // pintan directamente, como lo hacía ella.
-  async function lista(): Promise<string> {
-    const { TarjetaPlaca } = await import("@/app/placas/piezas");
-    const { leerPlaca } = await import("@/lib/placas");
-    const { listarEstaciones } = await import("@/lib/estaciones");
-    const placas = await Promise.all(listarEstaciones().map((e) => leerPlaca(e)));
-    return renderToStaticMarkup(
-      createElement("ul", null, placas.map((p) => createElement(TarjetaPlaca, { key: p.estacion.id, datos: p, vista: "diario" }))),
-    );
-  }
-
   // La ficha de la placa es ahora la subsección «Placa y composición» de su estación, con el
   // chip y la red («Chip, red y diagnóstico») en «Diagnóstico» y la salud en «Registro»: con
   // `paginas`, las tres seguidas.
@@ -481,34 +461,6 @@ describe("páginas contra el simulador", () => {
       m[1].replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim(),
     );
 
-  it("una tarjeta por estación con la placa, la señal con palabras, los sensores y las salidas", async () => {
-    await arrancar();
-    const otro = await arrancarSimulador({ nombre: "caja2", host: "127.0.0.1", reloj: false, aleatorio: () => 0.5 });
-    try {
-      otro.estacion.conHistorial = false;
-      guardarEstacion(otro.estacion.info(), `127.0.0.1:${otro.puerto}`, "manual", db);
-      const html = await lista();
-      expect([...html.matchAll(/<li [^>]*data-placa="([^"]+)"/g)].map((m) => m[1])).toEqual(["caja1", "caja2"]);
-      expect(html).toContain(`href="/estaciones/${estacion.id}/composicion"`);
-      expect(dato(html, "chip")).toBe("ESP32-D0WD-V3");
-      expect(dato(html, "ip")).toBe("127.0.0.1");
-      expect(dato(html, "firmware")).toBe(sim.estacion.info().version);
-      expect(dato(html, "uptime")).toMatch(/^desde hace /);
-      expect(dato(html, "senal")).toBe("−60 dBm (muy buena)");
-      expect(dato(html, "sensores")).toBe("2 de 2 sensores responden");
-      expect(dato(html, "salidas")).toMatch(/de 4 salidas instaladas$/);
-      expect(html).toContain('data-conexion="conectada"');
-      expect(html).not.toContain("data-avisos-placa");
-      // La tarjeta es la del día a día: sin la MAC ni la red, que van en la ficha (la pestaña
-      // «Placa» de cada estación).
-      expect(dato(html, "mac")).toBeNull();
-      expect(dato(html, "red")).toBeNull();
-      expect(html).not.toContain("En profundidad hay además");
-    } finally {
-      await otro.parar();
-    }
-  });
-
   it("/placas (la lista) ya no existe: redirige a /estaciones", async () => {
     const { default: Placas } = await import("@/app/placas/page");
     let error: unknown;
@@ -522,10 +474,9 @@ describe("páginas contra el simulador", () => {
 
   it("la ficha se pide a la placa una vez aunque la página se refresque", async () => {
     await arrancar();
-    await lista();
     await ficha();
     await ficha();
-    await lista();
+    await ficha();
     expect(peticiones.filter((p) => p === "GET /api/placa")).toHaveLength(1);
   });
 
@@ -657,9 +608,6 @@ describe("páginas contra el simulador", () => {
     await arrancar();
     sim.estacion.fallar("scd40", true);
     avanzar(sim.estacion, 120);
-    const tarjeta = await lista();
-    expect(tarjeta).toContain('data-aviso="sensor:scd40"');
-    expect(dato(tarjeta, "sensores")).toBe("1 de 2 sensores responden");
     const html = await ficha();
     expect(html).toMatch(/<li [^>]*data-aviso="sensor:scd40" data-gravedad="grave"[^>]*>(?:<svg.*?<\/svg>)?<(?:div|span)[^>]*>SCD40 \(CO₂\): sin respuesta<\/div><\/li>/);
     const scd40 = celdas(fila(html, "sensor", "scd40"));
@@ -691,7 +639,7 @@ describe("páginas contra el simulador", () => {
     mkdirSync(carpeta, { recursive: true });
     writeFileSync(path.join(carpeta, "setops-firmware-99.0.0.bin"), "x");
     process.env.SETOPS_FIRMWARE_DIR = carpeta;
-    const html = await lista();
+    const html = await ficha();
     expect(html).toContain('data-aviso="senal"');
     expect(dato(html, "senal")).toBe("−76 dBm (floja)");
     expect(html).toMatch(/data-aviso="firmware"[^>]*>(?:<svg.*?<\/svg>)?<(?:div|span)[^>]*>Firmware atrasado: tiene el [^<]* y hay el 99\.0\.0</);
@@ -720,11 +668,6 @@ describe("páginas contra el simulador", () => {
     const ventilador = celdas(fila(html, "salida", "ventilador"));
     expect(ventilador.slice(2, 5)).toEqual(["GPIO 27", "alto", "—"]);
     expect(html).not.toContain("data-pines");
-    // Y en la lista, la tarjeta lo dice en corto.
-    const tarjeta = await lista();
-    expect(tarjeta).toContain('data-sin-ficha="sin_capacidad"');
-    expect(dato(tarjeta, "chip")).toBe(estacion.hardware);
-    expect(dato(tarjeta, "sensores")).toBe("2 de 2 sensores responden");
     expect(peticiones).not.toContain("GET /api/placa");
   });
 
@@ -748,10 +691,6 @@ describe("páginas contra el simulador", () => {
     expect(sht45[6]).toMatch(/°C/);
     expect(html).toContain("su última lectura guardada: la estación no está dando datos ahora");
     expect(html).toContain("Cada actuador y su último estado conocido");
-    const tarjeta = await lista();
-    expect(tarjeta).toContain('data-aviso="desconectada"');
-    expect(dato(tarjeta, "sensores")).toBe("sin datos");
-    expect(dato(tarjeta, "uptime")).toBe("—");
   });
 
   it("desconectada desde que arrancó la web: solo lo de su alta, y dice que no hay más", async () => {
@@ -803,8 +742,6 @@ describe("páginas contra el simulador", () => {
     expect(html).not.toContain("data-sin-pines");
     expect(celdas(fila(html, "sensor", "deposito"))).toContain("GPIO 32 (contacto)");
     expect(celdas(fila(html, "sensor", "sht45"))).toContain("I²C (GPIO 21 y 22)");
-    // La tarjeta también cuenta las cinco.
-    expect(dato(await lista(), "salidas")).toBe("5 de 5 salidas instaladas");
 
     // La placa vuelve: la tabla de siempre, con su estado en vivo.
     await arrancar();

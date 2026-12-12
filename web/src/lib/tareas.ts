@@ -22,7 +22,7 @@ import { instanteLocal, partesLocales } from "./zona-horaria";
 import { LONGITUD_TAREA, esTipoTarea, type TipoTarea } from "./tareas-formato";
 import { formatoFecha } from "@/lib/fechas";
 
-export { EJEMPLOS_TAREA, LONGITUD_TAREA, TIPOS_TAREA, esTipoTarea, type TipoTarea } from "./tareas-formato";
+export { LONGITUD_TAREA, TIPOS_TAREA, esTipoTarea, type TipoTarea } from "./tareas-formato";
 
 export interface Tarea {
   id: number;

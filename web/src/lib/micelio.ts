@@ -74,14 +74,6 @@ export interface TramoMicelio {
 
 export type MotivoDescarte = "corto" | "hueco" | "sin_parada" | "exterior" | "techo";
 
-export const MOTIVOS_DESCARTE: Record<MotivoDescarte, string> = {
-  corto: "demasiado corto",
-  hueco: "le faltan lecturas",
-  sin_parada: "no se sabe cuándo se paró el ventilador",
-  exterior: "el CO₂ no se separa del aire de fuera",
-  techo: "el CO₂ llega al máximo del sensor",
-};
-
 export interface TramoDescartado {
   desde_s: number;
   /** Hasta dónde llegó (la hora a la que se apunta). */

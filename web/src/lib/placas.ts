@@ -473,23 +473,3 @@ export async function leerPlaca(estacion: Estacion): Promise<DatosPlaca> {
   return componerPlaca(estacion, instantanea, placa, actualizacionPara(estacion), composicionVista(estacion.id));
 }
 
-/**
- * «2 de 2 sensores responden»: de los instalados que dan lecturas (el flotador no cuenta:
- * es un contacto). `null` si de ninguno se puede decir (sin datos en vivo ni ficha actual).
- */
-export function resumenSensores(sensores: readonly FilaSensor[]): string | null {
-  const medibles = sensores.filter((s) => s.responde !== null);
-  if (medibles.length === 0) return null;
-  const bien = medibles.filter((s) => s.responde).length;
-  return medibles.length === 1
-    ? `${bien} de 1 sensor responde`
-    : `${bien} de ${medibles.length} sensores responden`;
-}
-
-/** «3 de 4 salidas instaladas»; `null` si de ninguna se sabe. */
-export function resumenSalidas(salidas: readonly FilaSalida[]): string | null {
-  const sabidas = salidas.filter((s) => s.instalada !== null);
-  if (sabidas.length === 0) return null;
-  const instaladas = sabidas.filter((s) => s.instalada).length;
-  return `${instaladas} de ${sabidas.length} salidas instaladas`;
-}

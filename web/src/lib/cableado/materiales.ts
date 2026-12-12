@@ -275,12 +275,3 @@ export function materialesDe(c: Configuracion, esquema: Esquema = esquemaDe(c)):
     presupuesto,
   };
 }
-
-/** La lista en texto plano (una línea por pieza), para copiar o imprimir. */
-export function materialesTexto(m: Materiales): string {
-  return GRUPOS_MATERIAL.flatMap((g) => {
-    const suyas = m.lineas.filter((l) => l.grupo === g.id);
-    if (suyas.length === 0) return [];
-    return [`${g.titulo}:`, ...suyas.map((l) => `  ${l.cantidad} × ${l.nombre}${l.siNoLaTrae ? " (si el módulo no la trae)" : ""}`)];
-  }).join("\n");
-}

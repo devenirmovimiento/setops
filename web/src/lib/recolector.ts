@@ -1045,6 +1045,11 @@ export class Recolector {
         this.infoPedida.delete(id);
         this.seguimientos.delete(id);
         this.rellenoIntentado.delete(id);
+        this.enPausa.delete(id);
+        this.arranquesLeidos.delete(id);
+        this.registros.delete(id);
+        this.registroFallido.delete(id);
+        this.horaIntentada.delete(id);
       }
     }
     await Promise.all(estaciones.map((e) => this.sondearEstacion(e)));

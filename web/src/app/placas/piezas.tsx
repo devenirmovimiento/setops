@@ -1,13 +1,12 @@
-// Las piezas de la placa de una estación: la tarjeta de /placas y tres de los bloques de su
-// subsección «Placa y composición» (/estaciones/<id>/composicion: placa, sensores y salidas;
-// el esquema va en esquema.tsx y la salud, en salud.tsx). Sin hooks ni "use client". Qué va
+// Las piezas de la placa de una estación: tres de los bloques de su subsección «Placa y
+// composición» (/estaciones/<id>/composicion: placa, sensores y salidas; el esquema va en
+// esquema.tsx y la salud, en salud.tsx). Sin hooks ni "use client". Qué va
 // en cada fila y qué aviso sale lo decide src/lib/placas.ts; aquí solo se pinta, con la pieza
 // del catálogo que la web sabe de cada una (src/lib/composicion.ts). Estilos en
 // src/app/estilos/paginas/placas.css.
 
 import type { ReactNode } from "react";
 import Link from "@/app/componentes/enlace";
-import { EstadoConexion } from "@/app/componentes/avisos";
 import { EsquemaCaja } from "@/app/componentes/esquema-caja";
 import { esquemaDePlaca } from "@/lib/esquema-caja";
 import { Ayuda, Explicacion, NoDisponible, Seccion, EstadoVacio } from "@/app/componentes/compartidos";
@@ -26,8 +25,6 @@ import { piezaCatalogo } from "@/lib/componentes/catalogo";
 import { piezasPorElemento, type PiezaMontada, type RolPieza } from "@/lib/composicion";
 import {
   direccionesDesconocidas,
-  resumenSalidas,
-  resumenSensores,
   textoBytes,
   textoRevision,
   textoSenal,
@@ -40,7 +37,6 @@ import { NOMBRES_FUNCION, esIdFijo, type FuncionConocida } from "@/lib/api-estac
 import { enlaceCon, type Vista } from "@/lib/vista";
 import { Chip } from "@/app/componentes/chip";
 import { Aviso, ListaAvisos } from "@/app/componentes/aviso";
-import { Tarjeta } from "@/app/componentes/tarjeta";
 import { EstadoActuador } from "@/app/componentes/estado-actuador";
 import { MenuSalida } from "@/app/componentes/menu-salida";
 import { opcionesSalida } from "@/lib/menu-salida";
@@ -105,89 +101,6 @@ function Dato({ termino, children, ...data }: { termino: string; children: React
       <dd>{children ?? "—"}</dd>
     </div>
   );
-}
-
-/**
- * Tarjeta de una estación en /placas: nombre, conexión, la placa en pocas líneas, cuántos
- * sensores responden y cuántas salidas tiene, y sus avisos.
- */
-export function TarjetaPlaca({ datos, vista }: { datos: DatosPlaca; vista: Vista }) {
-  const { estacion, conexion, vivo, placa, enVivo } = datos;
-  const ficha = placa.ficha;
-  const profundo = vista === "profundo";
-  const sensores = resumenSensores(datos.sensores);
-  const salidas = resumenSalidas(datos.salidas);
-  const sinFicha = textoSinFichaCorto(datos);
-  return (
-    <Tarjeta
-      como="li"
-      data-placa={estacion.nombre}
-      titulo={<Link href={rutaPlaca(estacion.id)}>{estacion.nombre}</Link>}
-      junto={<EstadoConexion conexion={conexion} />}
-      pie={
-        <span className="enlaces-tarjeta">
-          <Link href={rutaPlaca(estacion.id)} className="enlace-panel">
-            Sensores y salidas →
-          </Link>
-        </span>
-      }
-    >
-      <AvisosPlaca avisos={datos.avisos} />
-      <dl className="datos-placa">
-        <Dato termino="Placa" data-dato="chip">
-          {ficha ? ficha.chip.modelo : (estacion.hardware ?? "—")}
-        </Dato>
-        <Dato termino="IP" data-dato="ip">
-          {ficha?.red.ip ?? estacion.direccion}
-        </Dato>
-        {profundo ? (
-          <>
-            <Dato termino="MAC" data-dato="mac">
-              {estacion.mac}
-            </Dato>
-            <Dato termino="Red WiFi" data-dato="red">
-              {ficha?.red.ssid ? `${ficha.red.ssid}${ficha.red.canal !== null ? ` (canal ${ficha.red.canal})` : ""}` : "—"}
-            </Dato>
-            <Dato termino="mDNS" data-dato="mdns">
-              {ficha?.red.mdns ?? `setops-${estacion.nombre_red}.local`}
-            </Dato>
-          </>
-        ) : null}
-        <Dato termino="Firmware" data-dato="firmware">
-          {(enVivo ? vivo.estado?.version : null) ?? estacion.version_firmware ?? "—"}
-        </Dato>
-        <Dato termino="Encendida" data-dato="uptime">
-          {enVivo && vivo.estado ? `desde hace ${duracion(vivo.estado.uptime_s)}` : "—"}
-        </Dato>
-        <Dato termino="Señal WiFi" data-dato="senal">
-          {textoSenal(datos.rssi_dbm) ?? "—"}
-        </Dato>
-        <Dato termino="Sensores" data-dato="sensores">
-          {sensores ?? "sin datos"}
-        </Dato>
-        <Dato termino="Salidas" data-dato="salidas">
-          {salidas ?? "sin datos"}
-        </Dato>
-      </dl>
-      {sinFicha ? <NoDisponible data-sin-ficha={placa.motivo ?? ""}>{sinFicha}</NoDisponible> : null}
-    </Tarjeta>
-  );
-}
-
-/** En la tarjeta, por qué faltan datos, en corto (la ficha lo cuenta entero). */
-function textoSinFichaCorto({ placa, estacion }: DatosPlaca): string | null {
-  switch (placa.motivo) {
-    case null:
-    case "desconectada":
-      // De la desconexión ya habla el aviso.
-      return null;
-    case "sin_capacidad":
-      return `Su firmware (${estacion.version_firmware ?? "?"}) no da la ficha de la placa (llega con el 0.19.0): solo se ve lo que la web ya sabe.`;
-    case "incompatible":
-      return "API incompatible: no se le pide la ficha de la placa.";
-    case "error":
-      return `No se ha podido leer la ficha de la placa${placa.error ? ` (${placa.error})` : ""}.`;
-  }
 }
 
 /**

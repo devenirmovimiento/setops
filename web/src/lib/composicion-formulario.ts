@@ -91,21 +91,6 @@ export function opcionesDe(guardado: ValorSalida): { valor: string; texto: strin
   return opciones;
 }
 
-export function mismosValores(a: ValoresComposicion, b: ValoresComposicion): boolean {
-  return IDS_ACTUADOR.every((id) => a[id].conmutador === b[id].conmutador && a[id].activoBajo === b[id].activoBajo);
-}
-
-export function composicionDe(v: ValoresComposicion): Composicion {
-  return {
-    conmutadores: Object.fromEntries(IDS_ACTUADOR.map((id) => [id, v[id].conmutador])) as Record<IdActuador, Conmutador>,
-    activasBajo: IDS_ACTUADOR.filter((id) => v[id].activoBajo),
-  };
-}
-
-export function composicionDeEstacion(c: ComposicionEstacion): Composicion {
-  return composicionDe(valoresComposicionDesde(c));
-}
-
 /**
  * Lee lo enviado: `conmutador_<id>` y la casilla `bajo_<id>` de cada salida. `null` si
  * falta un conmutador o no es uno de los conocidos.
@@ -296,21 +281,6 @@ export interface PiezaDelFormulario {
   rol: "carga" | "conmutador";
   pieza: string | null;
   modelo?: string | null;
-}
-
-export function piezasDeValores(v: ValoresCompletos): PiezaDelFormulario[] {
-  const piezas: PiezaDelFormulario[] = [];
-  for (const s of v.salidas) {
-    if (s.quitar) continue;
-    piezas.push({ elemento: s.id, rol: "carga", pieza: s.carga || null, modelo: s.modelo || null });
-    piezas.push({ elemento: s.id, rol: "conmutador", pieza: piezaConmutador(s.opcion) ? s.opcion : null });
-  }
-  const id = v.nueva.id.trim();
-  if (id) {
-    piezas.push({ elemento: id, rol: "carga", pieza: v.nueva.carga || null, modelo: null });
-    piezas.push({ elemento: id, rol: "conmutador", pieza: piezaConmutador(v.nueva.opcion) ? v.nueva.opcion : null });
-  }
-  return piezas;
 }
 
 /** Qué partes ofrece el formulario, según las capacidades de la estación. */

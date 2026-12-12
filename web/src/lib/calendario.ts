@@ -48,10 +48,6 @@ export const NOMBRE_EVENTO: Record<TipoCalendario, string> = {
   cultivo: "Cultivo",
 };
 
-export function esTipoCalendario(v: unknown): v is TipoCalendario {
-  return typeof v === "string" && Object.hasOwn(TIPOS_CALENDARIO, v);
-}
-
 /** Qué es exactamente, dentro de su tipo. */
 export type ClaseEvento =
   | "cambio_fase"
