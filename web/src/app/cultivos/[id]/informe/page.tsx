@@ -6,6 +6,7 @@ import { textoAgua, textoEnergia } from "@/lib/actividad";
 import { MOTIVOS_CIERRE, ahoraSegundos, cultivoConTotales, gramos } from "@/lib/cultivos";
 import { TAMANOS_FOTO, medidasMiniatura, urlFoto } from "@/lib/fotos-formato";
 import { informeCultivo, type EntradaCronologia } from "@/lib/informe-cultivo";
+import { hayCoste, textoCostePorKilo, textoCosteTotal } from "@/lib/coste-cultivo";
 import { textoCantidad, textoCoste } from "@/lib/inventario";
 import { lineaDeVida } from "@/lib/linea-de-vida";
 import { rutaPaginaCultivo } from "@/lib/secciones-cultivo";
@@ -70,10 +71,6 @@ export default async function InformeCultivo({ params }: Props) {
   const vida = lineaDeVida(cultivo, ahora_s, zona);
   const comparado = [{ cultivo, duracion_dias: informe.duracion_dias, medias: informe.medias }];
   const conClima = clima.total !== null && clima.total.minutos_con_dato > 0;
-  const costeTotal =
-    informe.insumos.coste !== null || informe.consumo?.coste != null
-      ? (informe.insumos.coste ?? 0) + (informe.consumo?.coste ?? 0)
-      : null;
 
   return (
     <>
@@ -367,11 +364,17 @@ export default async function InformeCultivo({ params }: Props) {
                       </div>
                     ))
                 : null}
-              {costeTotal !== null ? (
-                <div>
-                  <dt>Coste</dt>
-                  <dd data-informe-coste>{textoCoste(costeTotal)}</dd>
-                </div>
+              {hayCoste(informe.coste) ? (
+                <>
+                  <div>
+                    <dt>Coste</dt>
+                    <dd data-informe-coste>{textoCosteTotal(informe.coste)}</dd>
+                  </div>
+                  <div>
+                    <dt>Coste por kilo</dt>
+                    <dd data-informe-coste-kilo={informe.coste.por_kg ?? ""}>{textoCostePorKilo(informe.coste)}</dd>
+                  </div>
+                </>
               ) : null}
             </dl>
           </Bloque>

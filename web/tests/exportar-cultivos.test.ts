@@ -4,6 +4,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { anotar, cerrarCultivo, crearCultivo } from "@/lib/cultivos";
 import { abrirBaseDeDatos } from "@/lib/db";
+import { crearInsumo, registrarMovimiento } from "@/lib/inventario";
 import {
   CABECERA_ANOTACIONES_CSV,
   CABECERA_CULTIVOS_CSV,
@@ -68,16 +69,29 @@ describe("exportar los cultivos a CSV", () => {
   it("un cultivo por línea, por inicio, con totales, fechas con zona y textos entrecomillados", () => {
     const csv = csvCultivos(ZONA, undefined, db);
     expect(csv.split("\n")[0]).toBe(
-      "cultivo_id,estacion,nombre,especie,sustrato,sustrato_g,receta,inicio,fin,notas,cosechas,cosechado_g,eficiencia_pct",
+      "cultivo_id,estacion,nombre,especie,sustrato,sustrato_g,receta,inicio,fin,notas,cosechas,cosechado_g,eficiencia_pct," +
+        "coste_insumos,coste_energia,coste_total,coste_incompleto,coste_por_kg",
     );
     expect(csv.startsWith(CABECERA_CULTIVOS_CSV + "\n")).toBe(true);
     expect(csv).toBe(
       CABECERA_CULTIVOS_CSV +
         "\n" +
         `${girgola},Caja Gírgola,"Gírgola, lote 1",Pleurotus ostreatus,Paja,2000,,` +
-        `2026-12-01T00:00:00+01:00,2026-12-21T00:00:00+01:00,"línea 1\nlínea ""2""",2,450,22.5\n` +
-        `${melena},caja2,Melena,Hericium erinaceus,,,,2026-12-02T00:00:00+01:00,,,0,0,\n`,
+        `2026-12-01T00:00:00+01:00,2026-12-21T00:00:00+01:00,"línea 1\nlínea ""2""",2,450,22.5,,,,0,\n` +
+        `${melena},caja2,Melena,Hericium erinaceus,,,,2026-12-02T00:00:00+01:00,,,0,0,,,,,0,\n`,
     );
+  });
+
+  it("al final, el coste: insumos, energía, total, si está incompleto y por kilo; sin dato, vacío", () => {
+    const paja = crearInsumo({ nombre: "Paja", categoria: "sustrato", unidad: "kg", precio: 0.5 }, { existenciasIniciales: 10, zona: ZONA }, db);
+    const bolsas = crearInsumo({ nombre: "Bolsas", categoria: "envases", unidad: "unidades" }, { existenciasIniciales: 10, zona: ZONA }, db);
+    registrarMovimiento(paja.id, { tipo: "salida", cantidad: 3, cultivo_id: girgola }, ZONA, DIA1, db);
+    // Melena gasta solo algo sin precio: incompleto y sin cifra.
+    registrarMovimiento(bolsas.id, { tipo: "salida", cantidad: 2, cultivo_id: melena }, ZONA, DIA1 + DIA, db);
+    const csv = csvCultivos(ZONA, undefined, db);
+    // 1,50 de paja entre 0,45 kg cosechados.
+    expect(csv).toContain(`,2,450,22.5,1.5,,1.5,0,3.33\n${melena},`);
+    expect(csv.endsWith(",0,0,,,,,1,\n")).toBe(true);
   });
 
   it("el diario de cada cultivo por fecha, con el id que lo une a cultivos.csv", () => {

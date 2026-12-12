@@ -9,6 +9,15 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+- (web) **Comparar cultivos: las oleadas y el coste, lado a lado.** La tabla de comparar
+  (`/cultivos/todos?ids=…`) tiene ahora una fila por oleada con sus gramos y el día de cultivo
+  de su primera cosecha, los días entre oleadas, el coste (insumos más la energía estimada si
+  hay precio del kWh) y el coste por kilo; debajo, barras de lo cosechado agrupadas por
+  oleada, una por cultivo, con su dibujo estrecho en el móvil y su tabla. El resumen y el
+  informe del cultivo dicen también el coste total y por kilo, con la misma cuenta que la
+  comparación: sin cosechas pesadas o sin precios, «sin dato» y no un cero; con algún gasto
+  sin precio, «(incompleto)». `cultivos.csv` lleva al final `coste_insumos`, `coste_energia`,
+  `coste_total`, `coste_incompleto` y `coste_por_kg`.
 - (firmware) **La hora sobrevive a un reinicio por software (0.25.0).** La hora de pared que
   pone la web vivía solo en RAM: tras una actualización por WiFi, un cambio de composición o de
   nombre, un pánico o el perro guardián, la luz quedaba apagada con `sin_hora` hasta el

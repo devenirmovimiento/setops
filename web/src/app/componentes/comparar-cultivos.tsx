@@ -2,12 +2,16 @@
 // magnitud con una línea por cultivo, con el eje X en días desde el inicio de cada uno.
 // SVG generado en el servidor con `MarcoGrafica`; sin JavaScript se ve igual. Las líneas se distinguen por el trazo
 // (continua, discontinua, punteada, de raya y punto) y una leyenda en texto, no solo por
-// el color; debajo, una tabla con la media de cada día.
+// el color; debajo, una tabla con la media de cada día. Y las barras de lo cosechado en cada
+// oleada, agrupadas por oleada con una barra por cultivo (`BarrasOleadasComparar`), cada una
+// con el color y el trazo de su borde de la línea de ese cultivo.
 
 import Link from "./enlace";
 import type { ReactNode } from "react";
 import { IDS_ACTUADOR, NOMBRES_ACTUADOR } from "@/lib/api-estacion/tipos";
-import { marcasDias, type CultivoComparado, type MediaDiaria } from "@/lib/comparar";
+import { marcasDias, oleadasComunes, type CultivoComparado, type MediaDiaria, type OleadaComparada } from "@/lib/comparar";
+import { textoCostePorKilo, textoCosteTotal } from "@/lib/coste-cultivo";
+import { textoCoste } from "@/lib/inventario-formato";
 import { gramos } from "@/lib/cultivos";
 import { rutaInformeCultivo } from "@/lib/secciones-cultivo";
 import type { VariableClima } from "@/lib/estadisticas";
@@ -27,10 +31,26 @@ import {
 import { ActuadorResumen, EnConsignaResumen, MedidaResumen, SIN_DATO, numero } from "./clima-cultivo";
 import { dias, porcentaje } from "./lista-cultivos";
 import { MarcoGrafica } from "./marco-grafica";
-import { EjeX, EjeY, Leyenda, MuestraTrazo, SerieLinea, SinDatos, TablaGrafica } from "./primitivas-grafica";
+import { Barras, EjeY, EjeX, LineaBase, Leyenda, MuestraColor, MuestraTrazo, SerieLinea, SinDatos, TablaGrafica } from "./primitivas-grafica";
+import { nombreOleada } from "./rendimiento-cultivo";
 
 /** Trazo de la línea de cada cultivo, por su posición; el dibujo va en globals.css. */
 export const TRAZOS = ["continua", "discontinua", "punteada", "de raya y punto"] as const;
+
+/** La oleada de un cultivo, o `undefined` si no la tiene. */
+function oleadaDe(c: Pick<CultivoComparado, "oleadas">, oleada: number | null): OleadaComparada | undefined {
+  return c.oleadas.find((o) => o.oleada === oleada);
+}
+
+/** «450 g, día 12» o «—». */
+function textoOleada(o: OleadaComparada | undefined): string {
+  return o ? `${gramos(o.gramos)}, día ${o.dia}` : "—";
+}
+
+/** «12,5 días de media» o «—». */
+function textoEntreOleadas(d: number | null): string {
+  return d === null ? "—" : `${d.toLocaleString("es-ES", { maximumFractionDigits: 1 })} días de media`;
+}
 
 /** Tabla lado a lado: una columna por cultivo. */
 export function TablaComparar({ cultivos }: { cultivos: CultivoComparado[] }) {
@@ -50,8 +70,8 @@ export function TablaComparar({ cultivos }: { cultivos: CultivoComparado[] }) {
       <div className="tabla-desplazable tabla-clima" tabIndex={0} role="region" aria-label="Tabla comparativa">
         <table>
           <caption>
-            Cultivos lado a lado: rendimiento, duración y clima de todo el cultivo (media y, entre paréntesis, mínimo y
-            máximo).
+            Cultivos lado a lado: rendimiento, oleadas (gramos y día de cultivo de su primera cosecha), coste, duración y
+            clima de todo el cultivo (media y, entre paréntesis, mínimo y máximo).
           </caption>
           <thead>
             <tr>
@@ -84,6 +104,29 @@ export function TablaComparar({ cultivos }: { cultivos: CultivoComparado[] }) {
             {fila("Cosechado", (c) => gramos(c.cultivo.cosechado_g))}
             {fila("Cosechas", (c) => String(c.cultivo.cosechas))}
             {fila("Eficiencia biológica", (c) => porcentaje(c.cultivo.eficiencia_pct) ?? "sin peso de sustrato")}
+            {oleadasComunes(cultivos).map((o) => (
+              <tr key={o ?? "sin"} data-fila-oleada={o ?? "sin"}>
+                <th scope="row">{nombreOleada(o)}</th>
+                {cultivos.map((c) => (
+                  <td key={c.cultivo.id}>{textoOleada(oleadaDe(c, o))}</td>
+                ))}
+              </tr>
+            ))}
+            {fila("Días entre oleadas", (c) => textoEntreOleadas(c.dias_entre_oleadas))}
+            {fila("Coste", (c) => (
+              <span data-coste={c.coste.total ?? ""}>
+                {textoCosteTotal(c.coste)}
+                {c.coste.insumos !== null && c.coste.energia !== null ? (
+                  <span className="meta">
+                    {" "}
+                    ({textoCoste(c.coste.insumos)} de insumos y {textoCoste(c.coste.energia)} de energía estimada)
+                  </span>
+                ) : c.coste.energia !== null ? (
+                  <span className="meta"> (energía estimada)</span>
+                ) : null}
+              </span>
+            ))}
+            {fila("Coste por kilo", (c) => <span data-coste-kilo={c.coste.por_kg ?? ""}>{textoCostePorKilo(c.coste)}</span>)}
             {fila("Incidencias", (c) => String(c.incidencias))}
             {fila("Humedad", (c) => <MedidaResumen e={c.clima.humedad} decimales={1} unidad="%" />)}
             {fila("Humedad en consigna", (c) => <EnConsignaResumen e={c.clima.humedad} recortado={c.clima.recortado} />)}
@@ -270,6 +313,127 @@ export function GraficaComparar({
             filas={diasTabla.map((d) => ({ clave: d, cabecera: d, celdas: series.map((s) => fmt(valorDia(s, d))) }))}
           />
         ) : null
+      }
+    >
+      {ancha.nodo}
+    </MarcoGrafica>
+  );
+}
+
+/** Geometría de las barras por oleada: un poco más baja que las de líneas. */
+const GEOMETRIA_BARRAS = { alto: 200 };
+
+/**
+ * Lo cosechado en cada oleada, agrupado por oleada: una barra por cultivo, con el color y el
+ * trazo del borde de su línea (comparar.css), la leyenda en texto y la tabla de datos. `null`
+ * si ninguno tiene cosechas.
+ */
+export function BarrasOleadasComparar({ cultivos }: { cultivos: Pick<CultivoComparado, "cultivo" | "oleadas">[] }) {
+  const grupos = oleadasComunes(cultivos);
+  if (grupos.length === 0) return null;
+  const valores = cultivos.flatMap((c) => c.oleadas.map((o) => o.gramos));
+  const y = escalaY([0, ...valores], 10);
+  const geo = geometria(GEOMETRIA_BARRAS);
+  // La del móvil: más estrecha y más alta (MarcoGrafica enseña una u otra).
+  const geoEstrecha = geometria({ ancho: ANCHO_ESTRECHO, alto: ALTO_ESTRECHO });
+  const rotulo = (o: number | null, corto: boolean) => (o === null ? (corto ? "sin" : "Sin oleada") : corto ? String(o) : `Oleada ${o}`);
+  const dibujar = (g: Geometria, estrecha: boolean) => {
+    const py = escalaVertical(g, y.min, y.max);
+    const hueco = g.anchoArea / grupos.length;
+    // Las barras de un grupo ocupan el 80 % de su hueco, como mucho 28 de ancho cada una.
+    const ancho = Math.min(28, (hueco * 0.8) / cultivos.length);
+    const inicioGrupo = (i: number) => g.x0 + hueco * i + (hueco - ancho * cultivos.length) / 2;
+    const lectura: PuntoLectura[] = grupos.map((o, i) => ({
+      x: redondear(g.x0 + hueco * i + hueco / 2),
+      titulo: nombreOleada(o),
+      valores: cultivos.flatMap((c, k) => {
+        const ol = oleadaDe(c, o);
+        return ol ? [{ texto: `${c.cultivo.nombre}: ${textoOleada(ol)}`, y: redondear(py(ol.gramos)), clase: `linea-${k}` }] : [];
+      }),
+    }));
+    return {
+      lectura: { puntos: lectura, distanciaMax: hueco / 2 },
+      nodo: (
+        <>
+          <EjeY geo={g} marcas={(estrecha ? aclararMarcas(y.marcas, 4) : y.marcas)} y={py} />
+          {grupos.map((o, i) => (
+            <g key={o ?? "sin"} data-grupo-oleada={o ?? "sin"}>
+              <Barras
+                barras={cultivos.flatMap((c, k) => {
+                  const ol = oleadaDe(c, o);
+                  if (!ol) return [];
+                  const yb = py(ol.gramos);
+                  return [
+                    {
+                      clave: c.cultivo.id,
+                      x: inicioGrupo(i) + ancho * k,
+                      y: yb,
+                      ancho,
+                      alto: Math.max(0, g.y1 - yb),
+                      className: `barra-comparar linea-${k}`,
+                      titulo: `${nombreOleada(o)}, ${c.cultivo.nombre}: ${textoOleada(ol)}`,
+                      datos: { "data-cultivo": c.cultivo.nombre, "data-trazo": k },
+                    },
+                  ];
+                })}
+              />
+              <text className="eje" x={redondear(g.x0 + hueco * i + hueco / 2)} y={g.alto - 8} textAnchor="middle">
+                {rotulo(o, estrecha)}
+              </text>
+            </g>
+          ))}
+          <LineaBase geo={g} />
+        </>
+      ),
+    };
+  };
+  const ancha = dibujar(geo, false);
+  const estrecha = dibujar(geoEstrecha, true);
+  const resumen = cultivos.map((c, i) => {
+    const nombre = `«${c.cultivo.nombre}» (barra de borde ${TRAZOS[i]})`;
+    if (c.oleadas.length === 0) return `${nombre}: sin cosechas.`;
+    return `${nombre}: ${c.oleadas.map((o) => `${nombreOleada(o.oleada).toLowerCase()}, ${textoOleada(o)}`).join("; ")}.`;
+  });
+  return (
+    <MarcoGrafica
+      data-barras-oleadas-comparar
+      titulo="Cosechado por oleada"
+      meta="en gramos"
+      antes={
+        <Leyenda
+          entradas={cultivos.map((c, i) => ({
+            clave: c.cultivo.id,
+            muestra: <MuestraColor className={`barra-comparar linea-${i}`} />,
+            texto: `Borde ${TRAZOS[i]}: ${c.cultivo.nombre}`,
+          }))}
+        />
+      }
+      geo={geo}
+      svg={{
+        "aria-describedby": "resumen-comparar-oleadas",
+        "aria-label": "Gramos cosechados en cada oleada, una barra por cultivo",
+      }}
+      lectura={{ ...ancha.lectura, nombre: "Leer los gramos de cada oleada" }}
+      estrecha={{ geo: geoEstrecha, lectura: estrecha.lectura, children: estrecha.nodo }}
+      despues={
+        <ul className="resumen-actividad" id="resumen-comparar-oleadas">
+          {resumen.map((r, i) => (
+            <li key={i}>{r}</li>
+          ))}
+        </ul>
+      }
+      tabla={
+        <TablaGrafica
+          resumen="Ver los datos en una tabla (gramos de cada oleada)"
+          etiqueta="Tabla de lo cosechado por oleada"
+          caption={<>Gramos cosechados en cada oleada y día de cultivo de su primera cosecha (el día 0 es el del inicio).</>}
+          columnas={["Oleada", ...cultivos.map((c) => c.cultivo.nombre)]}
+          filas={grupos.map((o) => ({
+            clave: o ?? "sin",
+            cabecera: nombreOleada(o),
+            celdas: cultivos.map((c) => textoOleada(oleadaDe(c, o))),
+          }))}
+        />
       }
     >
       {ancha.nodo}

@@ -47,6 +47,29 @@
   fill: var(--serie);
 }
 
+/* Las barras por oleada (BarrasOleadasComparar): el color del cultivo y, en el borde, el
+   trazo de su línea, para que no se distingan solo por el color. */
+.barra-comparar {
+  fill: color-mix(in srgb, var(--serie) 70%, transparent);
+  stroke: var(--serie);
+  stroke-width: 2;
+}
+
+.barra-comparar.linea-1 {
+  stroke-dasharray: 7 4;
+}
+
+.barra-comparar.linea-2 {
+  stroke-dasharray: 0.5 4;
+  stroke-linecap: round;
+  stroke-width: 2.6;
+}
+
+.barra-comparar.linea-3 {
+  stroke-dasharray: 9 3 0.5 3;
+  stroke-linecap: round;
+}
+
 .casilla-comparar {
   display: inline-flex;
   align-items: center;
@@ -157,5 +180,10 @@
 
   .informe-cultivo .punto-comparar {
     fill: var(--etiqueta-tinta);
+  }
+
+  .barra-comparar {
+    fill: none;
+    stroke: var(--etiqueta-tinta);
   }
 }
