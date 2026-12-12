@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { modeloDeFabrica, type ModeloComposicion } from "@/lib/api-estacion/composicion";
 import { PIEZAS_CARGA, PIEZAS_CATALOGO, PIEZAS_SENSOR, catalogoCompletoCoherente, cargasDeFuncion, textoConsumo } from "@/lib/componentes/catalogo";
 import {
+  composicionVista,
   describirDiferencia,
   diferencias,
   fotoDe,
@@ -160,6 +161,13 @@ describe("composición en la base (migración 38)", () => {
     expect(listarCambios(estacion.id, 50, db)[0]).toMatchObject({ origen: "estacion", elemento: "ventilador" });
     expect(listarEventos(estacion.id, {}, db).eventos.filter((x) => x.tipo === "composicion")[0]).toMatchObject({ gravedad: "aviso" });
     expect(sincronizarConPlaca(estacion.id, movido, 300, db)).toEqual([]);
+    // Sin cambios, la foto sigue igual pero su fecha es la de la última lectura: la que se
+    // enseña cuando la placa deja de responder.
+    expect(composicionVista(estacion.id, db)).toEqual({ foto: fotoDe(movido), ts: 300 });
+  });
+
+  it("una estación que nunca se vio no tiene composición vista", () => {
+    expect(composicionVista(estacion.id, db)).toBeNull();
   });
 });
 

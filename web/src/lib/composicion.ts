@@ -342,10 +342,23 @@ export function salidasSinProbar(estacionId: number, db: DatabaseSync = dbCompar
 
 // ------------------------------------------------------------------- lo visto en la placa
 
+/** La última composición que la web vio en una estación y cuándo (s Unix). */
+export interface ComposicionVista {
+  foto: Foto;
+  ts: number;
+}
+
+/** La última composición vista de una estación, con su fecha; `null` si nunca se ha visto. */
+export function composicionVista(estacionId: number, db: DatabaseSync = dbCompartida()): ComposicionVista | null {
+  const fila = db.prepare("SELECT foto, ts FROM composicion_vista WHERE estacion_id = ?").get(estacionId) as
+    | { foto: string; ts: number }
+    | undefined;
+  return fila ? { foto: JSON.parse(fila.foto) as Foto, ts: Number(fila.ts) } : null;
+}
+
 /** La última foto vista de una estación; `null` si nunca se ha visto. */
 export function fotoVista(estacionId: number, db: DatabaseSync = dbCompartida()): Foto | null {
-  const fila = db.prepare("SELECT foto FROM composicion_vista WHERE estacion_id = ?").get(estacionId) as { foto: string } | undefined;
-  return fila ? (JSON.parse(fila.foto) as Foto) : null;
+  return composicionVista(estacionId, db)?.foto ?? null;
 }
 
 export function guardarFotoVista(estacionId: number, foto: Foto, ts_s: number = ahora(), db: DatabaseSync = dbCompartida()): void {
@@ -357,8 +370,9 @@ export function guardarFotoVista(estacionId: number, foto: Foto, ts_s: number = 
 
 /**
  * Compara lo que dice la placa ahora con lo último visto: la primera vez solo lo apunta; si
- * ha cambiado sin pasar por la web, lo registra con origen `estacion`. Devuelve los cambios
- * encontrados.
+ * ha cambiado sin pasar por la web, lo registra con origen `estacion`. Sin cambios, solo pone
+ * al día su fecha (`ts`): es la que se enseña cuando la placa deja de responder («lo último que
+ * la web vio, el …»). Devuelve los cambios encontrados.
  */
 export function sincronizarConPlaca(
   estacionId: number,
@@ -371,6 +385,7 @@ export function sincronizarConPlaca(
   const difs = vista ? diferencias(vista, actual) : [];
   if (difs.length > 0) registrarCambios(estacionId, difs, "estacion", ts_s, db);
   if (!vista || difs.length > 0) guardarFotoVista(estacionId, actual, ts_s, db);
+  else db.prepare("UPDATE composicion_vista SET ts = ? WHERE estacion_id = ?").run(Math.floor(ts_s), estacionId);
   return difs;
 }
 

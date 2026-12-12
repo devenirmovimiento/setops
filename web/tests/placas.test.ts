@@ -11,12 +11,15 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ErrorEstacion } from "@/lib/api-estacion/cliente";
 import { CAPACIDADES, type EstadoEstacion, type FichaPlaca } from "@/lib/api-estacion/tipos";
+import { modeloDeFabrica } from "@/lib/api-estacion/composicion";
+import { fotoDe, guardarFotoVista } from "@/lib/composicion";
 import { abrirBaseDeDatos } from "@/lib/db";
 import { buscarEstacion, guardarEstacion, type Estacion } from "@/lib/estaciones";
 import { CachePlaca, VIGENCIA_ERROR_PLACA_MS, VIGENCIA_PLACA_MS, placaDeLaEstacion } from "@/lib/placa-en-cache";
 import {
   calidadSenal,
   componerPlaca,
+  conComposicionVista,
   direccionesDesconocidas,
   filasSalidas,
   filasSensores,
@@ -303,6 +306,36 @@ describe("avisos de una placa", () => {
     expect(datos.avisos.map((a) => a.clave)).toEqual(["desconectada"]);
     expect(datos.enVivo).toBe(false);
     expect(datos.rssi_dbm).toBeNull();
+  });
+});
+
+describe("la última composición vista", () => {
+  it("completa las filas sin ficha ni estado y añade las salidas de más, sin estado", () => {
+    const modelo = modeloDeFabrica({ calentador: "ssr" });
+    modelo.salidas.push({ id: "luz", funcion: "luz", conmutador: "rele", activoBajo: true, pin: 14, pinPulso: null, instalada: false });
+    const vacias = filasSalidas(null, vivoDe(null));
+    const { salidas, sensores } = conComposicionVista(vacias, filasSensores(null, vivoDe(null), false), fotoDe(modelo));
+    expect(salidas.map((s) => s.id)).toEqual(["atomizador_a", "atomizador_b", "ventilador", "calentador", "luz"]);
+    expect(salidas.find((s) => s.id === "calentador")).toMatchObject({ pin: 33, conmutador: "ssr", instalada: true, encendida: null });
+    expect(salidas.at(-1)).toMatchObject({ nombre: "Luz", funcion: "luz", pin: 14, activoBajo: true, instalada: false, motivo: null, pwm: null });
+    expect(sensores.find((s) => s.id === "sustrato")?.conexion).toBe("GPIO 4 (un hilo)");
+  });
+
+  it("solo cuando la placa no contesta y no hay ni ficha ni estado", () => {
+    const sim = simulada();
+    const foto = fotoDe(modeloDeFabrica());
+    const vista = { foto, ts: 900 };
+    const sinNada = { ficha: null, leida: null, motivo: "desconectada" as const, error: null };
+    const caida = componerPlaca(ESTACION, { vivo: vivoDe(null), conexion: "desconectada", ahora: 1_000_000 }, sinNada, null, vista);
+    expect(caida.composicionVista).toBe(900_000);
+    expect(caida.salidas.every((s) => s.pin !== null)).toBe(true);
+    // Con estado o ficha, lo de siempre.
+    const viva = componerPlaca(ESTACION, { vivo: vivoDe(sim.estado()), conexion: "conectada", ahora: 1_000_000 }, { ...sinNada, motivo: null }, null, vista);
+    expect(viva.composicionVista).toBeNull();
+    const conFicha = componerPlaca(ESTACION, { vivo: vivoDe(null), conexion: "desconectada", ahora: 1_000_000 }, { ...sinNada, ficha: sim.placa() }, null, vista);
+    expect(conFicha.composicionVista).toBeNull();
+    // Nunca vista: nada que enseñar.
+    expect(componerPlaca(ESTACION, { vivo: vivoDe(null), conexion: "desconectada", ahora: 1_000_000 }, sinNada, null, null).composicionVista).toBeNull();
   });
 });
 
@@ -706,6 +739,53 @@ describe("páginas contra el simulador", () => {
     }
     expect(despues).toMatch(/data-sin-ficha="desconectada"[^>]*>.*La web no guarda ninguna ficha anterior/);
     expect(despues).toContain("data-sin-pines");
+    // Nunca vista: no hay composición que enseñar.
+    expect(despues).not.toContain("data-composicion-vista");
+  });
+
+  it("desconectada tras reiniciar la web: la última composición vista, con las añadidas y su fecha", async () => {
+    await arrancar();
+    // Lo que la web vio antes de reiniciarse: las cuatro de siempre y un atomizador añadido.
+    const modelo = modeloDeFabrica({ ventilador: "rele" });
+    modelo.salidas.push({ id: "atomizador_c", funcion: "humedad", conmutador: "mosfet", activoBajo: false, pin: 13, pinPulso: null, instalada: true });
+    const visto_s = Math.floor(reloj / 1000) - 3600;
+    guardarFotoVista(estacion.id, fotoDe(modelo), visto_s, db);
+    await sim.parar();
+    await ficha();
+    reloj += 60_000;
+    const html = await ficha();
+    expect(html).toContain('data-conexion="desconectada"');
+    expect(html).toContain(`data-composicion-vista="${visto_s * 1000}"`);
+    expect(html).toMatch(/La placa no responde: esto es lo último que la web vio, el <time/);
+    expect(html).toContain("Cada actuador como lo vio la web por última vez, sin su estado.");
+    expect([...html.matchAll(/<tr data-salida="([^"]+)"/g)].map((m) => m[1])).toEqual([
+      "atomizador_a",
+      "atomizador_b",
+      "ventilador",
+      "calentador",
+      "atomizador_c",
+    ]);
+    const nueva = celdas(fila(html, "salida", "atomizador_c"));
+    expect(nueva[0]).toBe("Atomizador C");
+    expect(nueva).toEqual(expect.arrayContaining(["Humedad (atomizador)", "GPIO 13", "MOSFET", "sí"]));
+    expect(celdas(fila(html, "salida", "ventilador"))).toEqual(expect.arrayContaining(["GPIO 27", "relé"]));
+    // Sin estado de ahora ni motivos.
+    expect(fila(html, "salida", "atomizador_c")).not.toContain("data-motivo");
+    expect(html).not.toContain("data-sin-pines");
+    expect(celdas(fila(html, "sensor", "deposito"))).toContain("GPIO 32 (contacto)");
+    expect(celdas(fila(html, "sensor", "sht45"))).toContain("I²C (GPIO 21 y 22)");
+    // La tarjeta también cuenta las cinco.
+    expect(dato(await lista(), "salidas")).toBe("5 de 5 salidas instaladas");
+
+    // La placa vuelve: la tabla de siempre, con su estado en vivo.
+    await arrancar();
+    const { recolector } = await import("@/lib/recolector");
+    await recolector().sondearDeNuevo(estacion);
+    const vuelta = await ficha();
+    expect(vuelta).toContain('data-conexion="conectada"');
+    expect(vuelta).not.toContain("data-composicion-vista");
+    expect(vuelta).toContain("Cada actuador y lo que hace ahora.");
+    expect(fila(vuelta, "salida", "ventilador")).toContain("data-motivo");
   });
 
   it("/placas/<id> redirige a «Placa y composición» de su estación, y da 404 si no existe", async () => {
