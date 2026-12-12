@@ -1056,6 +1056,116 @@ export function listarAnotaciones(cultivoId: number, db: DatabaseSync = dbCompar
     .all(cultivoId) as unknown as Anotacion[];
 }
 
+/** Anotaciones que pinta cada página del diario de un cultivo. */
+export const ANOTACIONES_POR_PAGINA = 50;
+
+/**
+ * Cursor del diario por páginas: la última anotación de la página anterior. La siguiente
+ * empieza en la que va justo detrás (más antigua, o del mismo segundo y con id menor).
+ */
+export interface CursorAnotacion {
+  ts: number;
+  id: number;
+}
+
+/** El cursor como va en la URL (`?antes=1767225600_42`). */
+export function textoCursorAnotacion(c: CursorAnotacion): string {
+  return `${c.ts}_${c.id}`;
+}
+
+/** Lee el cursor de la URL; `null` si no hay o no vale. */
+export function leerCursorAnotacion(v: unknown): CursorAnotacion | null {
+  if (typeof v !== "string") return null;
+  const m = /^(\d{1,12})_(\d{1,12})$/.exec(v);
+  return m ? { ts: Number(m[1]), id: Number(m[2]) } : null;
+}
+
+/** Condición SQL «va detrás del cursor» sobre la tabla `a`, con sus tres valores. */
+export function detrasDelCursor(c: CursorAnotacion): { sql: string; valores: number[] } {
+  return { sql: "(a.ts < ? OR (a.ts = ? AND a.id < ?))", valores: [c.ts, c.ts, c.id] };
+}
+
+/** Una página del diario de un cultivo y el cursor de la siguiente (`null` si no hay más). */
+export interface PaginaAnotaciones {
+  anotaciones: Anotacion[];
+  siguiente: CursorAnotacion | null;
+}
+
+/**
+ * Una página del diario de un cultivo, del más reciente al más antiguo: las `limite`
+ * primeras detrás de `antes` (o las más recientes, sin cursor). Las de la papelera no salen.
+ * Para el informe, el rendimiento y el CSV, que las quieren todas, `listarAnotaciones`.
+ */
+export function paginaAnotaciones(
+  cultivoId: number,
+  { limite = ANOTACIONES_POR_PAGINA, antes = null }: { limite?: number; antes?: CursorAnotacion | null } = {},
+  db: DatabaseSync = dbCompartida(),
+): PaginaAnotaciones {
+  const n = Math.max(1, Math.floor(limite));
+  const cursor = antes ? detrasDelCursor(antes) : null;
+  const filas = db
+    .prepare(
+      `SELECT a.* FROM anotaciones a
+        WHERE a.cultivo_id = ? AND a.borrada_en IS NULL${cursor ? ` AND ${cursor.sql}` : ""}
+        ORDER BY a.ts DESC, a.id DESC LIMIT ?`,
+    )
+    .all(cultivoId, ...(cursor?.valores ?? []), n + 1) as unknown as Anotacion[];
+  const anotaciones = filas.slice(0, n);
+  const ultima = anotaciones.at(-1);
+  return { anotaciones, siguiente: filas.length > n && ultima ? { ts: ultima.ts, id: ultima.id } : null };
+}
+
+/** Cuántas anotaciones tiene el diario de un cultivo (sin las de la papelera). */
+export function contarAnotaciones(cultivoId: number, db: DatabaseSync = dbCompartida()): number {
+  const f = db
+    .prepare("SELECT COUNT(*) AS n FROM anotaciones WHERE cultivo_id = ? AND borrada_en IS NULL")
+    .get(cultivoId) as { n: number };
+  return Number(f.n);
+}
+
+/** Una anotación de un cultivo, o `undefined` si no es suya, no existe o está en la papelera. */
+export function anotacionDeCultivo(cultivoId: number, id: number, db: DatabaseSync = dbCompartida()): Anotacion | undefined {
+  return db
+    .prepare("SELECT * FROM anotaciones WHERE id = ? AND cultivo_id = ? AND borrada_en IS NULL")
+    .get(id, cultivoId) as unknown as Anotacion | undefined;
+}
+
+/**
+ * El cursor de la página del diario que contiene la anotación `id`: `null` si está en la
+ * primera, y `undefined` si no es de este cultivo o está en la papelera. Para que un enlace a
+ * una anotación antigua (`?anotacion=<id>`, desde /buscar o el calendario) abra su página.
+ */
+export function cursorDeAnotacion(
+  cultivoId: number,
+  id: number,
+  limite: number = ANOTACIONES_POR_PAGINA,
+  db: DatabaseSync = dbCompartida(),
+): CursorAnotacion | null | undefined {
+  const a = anotacionDeCultivo(cultivoId, id, db);
+  if (!a) return undefined;
+  const n = Math.max(1, Math.floor(limite));
+  const delante = Number(
+    (
+      db
+        .prepare(
+          `SELECT COUNT(*) AS n FROM anotaciones
+            WHERE cultivo_id = ? AND borrada_en IS NULL AND (ts > ? OR (ts = ? AND id > ?))`,
+        )
+        .get(cultivoId, a.ts, a.ts, a.id) as { n: number }
+    ).n,
+  );
+  const pagina = Math.floor(delante / n);
+  if (pagina === 0) return null;
+  // La última de la página anterior a la suya.
+  const previa = db
+    .prepare(
+      `SELECT ts, id FROM anotaciones WHERE cultivo_id = ? AND borrada_en IS NULL
+        ORDER BY ts DESC, id DESC LIMIT 1 OFFSET ?`,
+    )
+    .get(cultivoId, pagina * n - 1) as { ts: number; id: number } | undefined;
+  return previa ? { ts: previa.ts, id: previa.id } : null;
+}
+
 /** Tipos del diario que pueden salir como marca vertical de una gráfica. */
 export type TipoMarcaCultivo = "fase" | "cosecha" | "incidencia";
 

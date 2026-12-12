@@ -1,10 +1,30 @@
 // «Diario» de un cultivo: las anotaciones, con su búsqueda y sus fotos en miniatura, y el
 // panel derecho de editar una (`?panel=editar-anotacion-<id>`, `PanelEditarAnotacion`). La
 // galería está en su pestaña, Fotos (fotos.tsx).
+//
+// Va por páginas de 50, de la más reciente a la más antigua, con un cursor en la URL
+// (`?antes=<ts>_<id>`, como /actividad) que conserva el filtro: «Ver anteriores» es un
+// enlace y funciona sin JavaScript. Un enlace a una anotación concreta lleva
+// `?anotacion=<id>` (`enlaceAnotacion`) y abre la página que la contiene.
 
 import { BotonEnlace } from "@/app/componentes/boton";
-import { TIPOS_ANOTACION, fechaHoraFormulario, gramos } from "@/lib/cultivos";
-import { buscarAnotaciones, etiquetasDe } from "@/lib/diario";
+import Link from "@/app/componentes/enlace";
+import {
+  ANOTACIONES_POR_PAGINA,
+  TIPOS_ANOTACION,
+  anotacionDeCultivo,
+  contarAnotaciones,
+  cursorDeAnotacion,
+  fechaHoraFormulario,
+  gramos,
+  leerCursorAnotacion,
+  paginaAnotaciones,
+  textoCursorAnotacion,
+  type Anotacion,
+  type CursorAnotacion,
+} from "@/lib/cultivos";
+import { buscarAnotaciones, etiquetasDe, fotosDeAnotaciones } from "@/lib/diario";
+import type { Foto } from "@/lib/fotos";
 import {
   describirFiltro,
   hayFiltro,
@@ -13,7 +33,9 @@ import {
 } from "@/lib/diario-filtro";
 import { medidasMiniatura } from "@/lib/fotos-formato";
 import { enlaceAnotar } from "@/lib/secciones-cultivo";
+import { enlaceCon } from "@/lib/vista";
 import { borrarAnotacion, borrarFoto } from "../../acciones";
+import { AnclaAnotacion } from "../../../componentes/ancla-anotacion";
 import { BotonConfirmar } from "../../../componentes/boton-confirmar";
 import { Seccion, EstadoVacio } from "../../../componentes/compartidos";
 import { EtiquetasAnotacion, FiltroDiarioFormulario, InsigniaAnotacion } from "../../../componentes/filtro-diario";
@@ -22,7 +44,7 @@ import { FormularioAnotacion } from "../../../componentes/formularios-cultivo";
 import { EnlacePanel, PanelDerecho, enlacePanel } from "../../../componentes/panel-derecho";
 import { ilustracionDeEspecie } from "../../../componentes/ilustracion";
 import { nombreOleada } from "../../../componentes/rendimiento-cultivo";
-import type { ContextoCultivo, PintoresCultivo } from "./contexto";
+import type { ContextoCultivo, ParametrosBusqueda, PintoresCultivo } from "./contexto";
 
 /** El id del panel derecho que edita la anotación `id`. */
 export const panelEditarAnotacion = (id: number) => `editar-anotacion-${id}`;
@@ -33,10 +55,59 @@ export function anotacionDelPanel(panel: string | null): number | null {
   return m ? Number(m[1]) : null;
 }
 
+const uno = (p: ParametrosBusqueda, k: string): string | undefined => {
+  const v = p[k];
+  return Array.isArray(v) ? v[0] : v;
+};
+
+/** La página del diario con el mismo filtro y, si se da, otro cursor; sin panel ni anotación pedida. */
+function urlPaginaDiario(ruta: string, p: ParametrosBusqueda, cursor: CursorAnotacion | null): string {
+  const quedan: Record<string, string[]> = {};
+  for (const [k, v] of Object.entries(p)) {
+    if (k === "antes" || k === "anotacion" || k === "panel" || v === undefined) continue;
+    quedan[k] = Array.isArray(v) ? v : [v];
+  }
+  if (cursor) quedan.antes = [textoCursorAnotacion(cursor)];
+  return enlaceCon(ruta, quedan, "diario");
+}
+
+/**
+ * Lo que pinta el diario en esta petición: una página de anotaciones (las que cumplen el
+ * filtro, si lo hay), sus fotos, el cursor de la siguiente y, con filtro, cuántas lo cumplen.
+ */
+function paginaDelDiario(ctx: ContextoCultivo) {
+  const { cultivo, pagina, zona, filtro, parametros } = ctx;
+  const filtrando = hayFiltro(filtro) && pagina === "diario";
+  let antes = leerCursorAnotacion(uno(parametros, "antes"));
+  // `?anotacion=<id>` (desde /buscar, el calendario, la galería…): la página que la contiene.
+  const pedida = /^\d{1,9}$/.exec(uno(parametros, "anotacion") ?? "");
+  if (!antes && !filtrando && pedida) antes = cursorDeAnotacion(cultivo.id, Number(pedida[0])) ?? null;
+  const n = ANOTACIONES_POR_PAGINA;
+  let anotaciones: Anotacion[];
+  let fotos: Map<number, Foto[]>;
+  let siguiente: CursorAnotacion | null;
+  let total: number | null = null;
+  if (filtrando) {
+    // Una de más para saber si hay página siguiente; las fotos ya vienen con la búsqueda.
+    const r = buscarAnotaciones(filtro, zona, { limite: n + 1, antes });
+    anotaciones = r.anotaciones.slice(0, n);
+    fotos = new Map(r.anotaciones.map((a) => [a.id, a.fotos]));
+    const ultima = anotaciones.at(-1);
+    siguiente = r.anotaciones.length > n && ultima ? { ts: ultima.ts, id: ultima.id } : null;
+    total = r.total;
+  } else {
+    ({ anotaciones, siguiente } = paginaAnotaciones(cultivo.id, { limite: n, antes }));
+    fotos = fotosDeAnotaciones(anotaciones.map((a) => a.id));
+  }
+  return { antes, anotaciones, fotos, siguiente, total };
+}
+
 export function SeccionDiario({ ctx }: { ctx: ContextoCultivo }) {
-  const { cultivo, pagina, zona, anotaciones, fotos, fechaHora, filtro, ruta, parametros, usadas, enCurso } = ctx;
-  const busqueda = hayFiltro(filtro) && pagina === "diario" ? buscarAnotaciones(filtro, zona) : null;
-  const anotacionesVistas = busqueda ? busqueda.anotaciones : anotaciones;
+  const { cultivo, pagina, fechaHora, filtro, ruta, parametros, usadas, enCurso } = ctx;
+  const enElDiario = contarAnotaciones(cultivo.id);
+  const { antes, anotaciones: anotacionesVistas, fotos, siguiente, total } =
+    enElDiario > 0 ? paginaDelDiario(ctx) : { antes: null, anotaciones: [], fotos: new Map<number, Foto[]>(), siguiente: null, total: null };
+  const busqueda = total === null ? null : { total, anotaciones: anotacionesVistas };
   const etiquetasVistas = pagina === "diario" ? etiquetasDe(anotacionesVistas.map((a) => a.id)) : new Map<number, string[]>();
   const enlaceEtiqueta = (e: string) => {
     const q = parametrosFiltro({ ...filtro, etiqueta: e, cultivo: null });
@@ -44,14 +115,15 @@ export function SeccionDiario({ ctx }: { ctx: ContextoCultivo }) {
   };
   return (
     <Seccion id="diario" titulo="Diario">
-      {anotaciones.length > 0 ? <FiltroDiarioFormulario filtro={filtro} accion={ruta} etiquetas={usadas} ancla="diario" /> : null}
+      <AnclaAnotacion />
+      {enElDiario > 0 ? <FiltroDiarioFormulario filtro={filtro} accion={ruta} etiquetas={usadas} ancla="diario" /> : null}
       {busqueda ? (
         <p className="meta" role="status" data-resultado-busqueda={busqueda.total}>
           {textoResultado(busqueda.total, describirFiltro(filtro, TIPOS_ANOTACION))}
-          {busqueda.total > busqueda.anotaciones.length ? ` Salen las ${busqueda.anotaciones.length} más recientes.` : ""}
+          {busqueda.total > busqueda.anotaciones.length && !antes ? ` Salen las ${busqueda.anotaciones.length} más recientes.` : ""}
         </p>
       ) : null}
-      {anotaciones.length === 0 ? (
+      {enElDiario === 0 ? (
         <EstadoVacio
           dibujo={ilustracionDeEspecie(cultivo.especie)}
           para="El diario guarda las notas, las cosechas, las incidencias y los cambios de fase de este cultivo."
@@ -139,6 +211,16 @@ export function SeccionDiario({ ctx }: { ctx: ContextoCultivo }) {
           })}
         </ol>
       )}
+      {siguiente || antes ? (
+        <nav className="paginacion" aria-label="Páginas del diario" data-paginas-diario>
+          {antes ? <Link href={urlPaginaDiario(ruta, parametros, null)}>← Lo más reciente</Link> : <span />}
+          {siguiente ? (
+            <Link href={urlPaginaDiario(ruta, parametros, siguiente)} rel="next" data-ver-anteriores>
+              Ver anteriores →
+            </Link>
+          ) : null}
+        </nav>
+      ) : null}
     </Seccion>
   );
 }
@@ -151,7 +233,7 @@ export function SeccionDiario({ ctx }: { ctx: ContextoCultivo }) {
  */
 export function PanelEditarAnotacion({ ctx, panel }: { ctx: ContextoCultivo; panel: string | null }) {
   const id = anotacionDelPanel(panel);
-  const a = id === null ? undefined : ctx.anotaciones.find((x) => x.id === id);
+  const a = id === null ? undefined : anotacionDeCultivo(ctx.cultivo.id, id);
   if (!a) return null;
   const { cultivo, ruta, parametros, zona, fechaHora, usadas, cosecha } = ctx;
   return (

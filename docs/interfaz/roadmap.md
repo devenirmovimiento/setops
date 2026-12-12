@@ -130,6 +130,7 @@ Las tareas viven en Incubar (objetivo «Setops»), encadenadas con dependencias 
 - Rendimiento y pruebas: la barra, el layout y el «Histórico» más baratos (con índices
   nuevos); el diario de un cultivo por páginas; ninguna página fuera de la auditoría de
   accesibilidad ni del test de 44 px; fuera el código muerto.
+- Hecho: el diario de un cultivo por páginas.
 - Funciones: el resumen de la mañana completo por el canal; callar una regla de alerta en una
   caja; añadir fotos a una anotación ya hecha; oleadas y coste por kilo al comparar cultivos
   y en el tablero de rendimiento; «Placa y composición» con la última composición vista
