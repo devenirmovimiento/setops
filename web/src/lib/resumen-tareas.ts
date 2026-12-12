@@ -1,5 +1,19 @@
-// Resumen diario de tareas por los canales de alerta (src/lib/canales-alerta.ts): una vez al
-// día, a la hora elegida en /sistema, las tareas vencidas y las de hoy (src/lib/tareas.ts).
+// Resumen de la mañana por los canales de alerta (src/lib/canales-alerta.ts): una vez al
+// día, a la hora elegida en /sistema, lo que hay que saber del día, en secciones cortas que
+// solo salen si tienen algo:
+//
+// - Tareas: las vencidas y las de hoy (src/lib/tareas.ts), una a una hasta 15.
+// - Cambios de fase de los próximos días y cajas que han estado fuera de consigna (de noche o
+//   en las últimas 24 h), los mismos trozos que el resumen del día del panel
+//   (`componerResumenDia`, src/lib/resumen-dia.ts).
+// - Depósitos agotados o para dos días o menos (`datosDeposito`, `cuentaDeposito`).
+// - Oleadas que ya pueden llegar o se retrasan (`oleadasEnCurso`, `cuentaOleada`).
+// - Las alertas activas solo se cuentan (ya salen por los canales una a una) y por sí solas no
+//   hacen que salga el resumen.
+//
+// Con solo tareas, el mensaje es el de siempre («Tareas: 1 vencida y 1 para hoy» y la lista).
+// La notificación sigue siendo `tipo: "tareas"` con su objeto `tareas`, y lleva además
+// `resumen` con las cuentas de cada sección.
 //
 // - Está apagado mientras no se elija una hora; la hora se guarda en `ajustes_web`
 //   (`resumen_tareas_hora`, de 0 a 23, en la zona de la web) y se cambia sin reiniciar.
@@ -7,20 +21,37 @@
 //   se apunta con una sola sentencia condicional antes de enviar, bajo el cerrojo de
 //   src/lib/lider.ts, como el informe semanal. Si la web estaba apagada a esa hora, sale al
 //   arrancar, ese mismo día.
-// - Solo si hay algo que decir: si a esa hora no hay ninguna vencida ni para hoy, no se manda
-//   nada y el día queda tratado (no vuelve a mirar hasta mañana).
+// - Solo si hay algo que decir: si a esa hora no hay nada de lo de arriba, no se manda nada y
+//   el día queda tratado (no vuelve a mirar hasta mañana).
 // - Al elegir una hora que hoy ya ha pasado, el primero sale mañana.
 // - Sin canales configurados no hace nada.
 // - Lo que no sale por un canal tras tres intentos se reintenta en las vueltas siguientes,
 //   con espera creciente, hasta el final de ese día; al acabarse, queda un suceso en la
-//   actividad (src/lib/envios-pendientes.ts). El reintento manda las tareas de ese momento.
+//   actividad (src/lib/envios-pendientes.ts). El reintento manda el resumen de ese momento.
 
 import { randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { canalesDesdeEntorno, describirErrorCanal, type Canal, type Notificacion } from "./canales-alerta";
+import { alertasPendientes } from "./alertas";
 import { db as dbCompartida } from "./db";
 import { apuntarPendientes, leerPendientes, reintentarPendientes, type EnvioSinEntregar } from "./envios-pendientes";
+import { listarEstaciones } from "./estaciones";
 import { soltarLiderazgo, tomarLiderazgo } from "./lider";
+import { proximosPasos } from "./panel-cultivos";
+import {
+  ADJETIVO_FUERA,
+  componerResumenDia,
+  cuentaOleada,
+  datosDeposito,
+  datosResumenDia,
+  fueraPorCaja,
+  oleadasEnCurso,
+  textoCuentaOleada,
+  textoHoras,
+  type CuentaDeposito,
+  type CuentaOleada,
+  type FueraDeConsigna,
+} from "./resumen-dia";
 import { fechaParaCampo, tareasQueTocan, textoVence, urgencia, type TareaConNombres } from "./tareas";
 import { partesLocales, zonaHoraria } from "./zona-horaria";
 
@@ -125,14 +156,155 @@ export function textoResumenDiario(
   return { titulo: `Tareas: ${partes.join(" y ")}`, mensaje: lineas.join("\n"), vencidas, hoy };
 }
 
-/** La notificación `tipo: "tareas"` del día, o `null` si no hay nada que decir. */
-export function notificacionResumen(
-  tareas: TareaConNombres[],
-  ahora_ms: number,
-  zona: string,
-): Notificacion | null {
+/** Un depósito sale en el resumen si está agotado o le quedan estos días o menos. */
+export const DIAS_DEPOSITO_RESUMEN = 2;
+/** Trozos del título; del resto, solo cuántos. */
+const TROZOS_EN_EL_TITULO = 4;
+
+/** Lo que necesita el resumen de la mañana. Lo lee `datosResumenManana`; los tests lo montan a mano. */
+export interface DatosResumenManana {
+  /** Las que tocan (vencidas y de hoy), como `tareasQueTocan`. */
+  tareas: TareaConNombres[];
+  /** Los cambios de fase pendientes de los próximos días. */
+  fases: { cultivo_id: number; cultivo: string; fase: string; cuando: number }[];
+  /** Lo que cada caja estuvo fuera de consigna en las últimas 24 h. */
+  fuera: FueraDeConsigna[];
+  /** La cuenta atrás del depósito de cada caja. */
+  depositos: { estacion_id: number; nombre: string; cuenta: CuentaDeposito }[];
+  /** La próxima oleada de cada cultivo en curso con oleadas. */
+  oleadas: { cultivo_id: number; cultivo: string; cuenta: CuentaOleada }[];
+  /** Alertas activas (sin las pospuestas). */
+  alertas: number;
+}
+
+/** Las cuentas del resumen, para el webhook (`resumen`). */
+export interface CuentasResumen {
+  fases: number;
+  cajas_fuera: number;
+  depositos: number;
+  oleadas: number;
+  alertas: number;
+}
+
+export interface TextoResumenManana {
+  titulo: string;
+  mensaje: string;
+  vencidas: number;
+  hoy: number;
+  resumen: CuentasResumen;
+}
+
+const cuenta = (n: number, uno: string, varios: string) => (n === 1 ? `1 ${uno}` : `${n} ${varios}`);
+
+/** «para 1 día», «para 2 días», «para unas 18 h». */
+function paraCuanto(dias: number): string {
+  if (dias < 1) return `para unas ${textoHoras(dias * 24 * 60)}`;
+  return `para ${cuenta(Math.round(dias), "día", "días")}`;
+}
+
+/** Si el depósito sale en el resumen: agotado, o para `DIAS_DEPOSITO_RESUMEN` días o menos. */
+export function depositoParaAvisar(c: CuentaDeposito): boolean {
+  return c.tipo === "agotado" || (c.tipo === "estimacion" && c.dias !== null && c.dias.tipico <= DIAS_DEPOSITO_RESUMEN);
+}
+
+/** Si la oleada sale en el resumen: ya puede llegar o se retrasa. */
+export function oleadaParaAvisar(c: CuentaOleada): c is Extract<CuentaOleada, { tipo: "estimacion" }> {
+  return c.tipo === "estimacion" && (c.estado === "en-rango" || c.estado === "pasada");
+}
+
+/**
+ * Título y texto del resumen de la mañana, o `null` si no hay nada que contar (las alertas
+ * solas no cuentan). Con solo tareas, el de siempre (`textoResumenDiario`).
+ */
+export function textoResumenManana(d: DatosResumenManana, ahora_s: number, zona: string): TextoResumenManana | null {
+  const tareas = textoResumenDiario(d.tareas, ahora_s, zona);
+  const partes = componerResumenDia({ tareas: { hoy: 0, vencidas: 0 }, fases: d.fases, alertas: 0, fuera: d.fuera }, ahora_s, zona);
+  const fases = partes.filter((p) => p.clave.startsWith("fase-"));
+  const fuera = partes.filter((p) => p.clave.startsWith("fuera-"));
+  const porCaja = fueraPorCaja(d.fuera);
+  const depositos = d.depositos.filter((x) => depositoParaAvisar(x.cuenta));
+  const oleadas = d.oleadas.flatMap((x) => (oleadaParaAvisar(x.cuenta) ? [{ ...x, cuenta: x.cuenta }] : []));
+  const vencidas = tareas?.vencidas ?? 0;
+  const hoy = tareas?.hoy ?? 0;
+  const resumen: CuentasResumen = {
+    fases: fases.length,
+    cajas_fuera: fuera.length,
+    depositos: depositos.length,
+    oleadas: oleadas.length,
+    alertas: d.alertas,
+  };
+  const otras = fases.length + fuera.length + depositos.length + oleadas.length;
+  if (!tareas && otras === 0) return null;
+  // Solo tareas: el mensaje de siempre.
+  if (tareas && otras === 0 && d.alertas === 0) return { ...tareas, resumen };
+
+  const titulo: string[] = [];
+  const secciones: string[] = [];
+  if (tareas) {
+    titulo.push(`${cuenta(vencidas + hoy, "tarea", "tareas")}${vencidas > 0 ? ` (${cuenta(vencidas, "vencida", "vencidas")})` : ""}`);
+    secciones.push(`${tareas.titulo}\n${tareas.mensaje}`);
+  }
+  if (fases.length > 0) {
+    titulo.push(fases.length === 1 ? fases[0].texto : cuenta(fases.length, "cambio de fase", "cambios de fase"));
+    secciones.push(["Cambios de fase", ...fases.map((p) => `- ${p.texto}`)].join("\n"));
+  }
+  if (fuera.length > 0) {
+    for (const lista of porCaja.values()) {
+      const f = lista[0];
+      titulo.push(`${f.nombre} ${ADJETIVO_FUERA[`${f.variable}-${f.sentido}`]} ${textoHoras(f.minutos)}`);
+    }
+    secciones.push(["Fuera de consigna", ...fuera.map((p) => `- ${p.texto}`)].join("\n"));
+  }
+  if (depositos.length > 0) {
+    const lineas = depositos.map(({ nombre, cuenta: c }) => {
+      if (c.tipo === "agotado") {
+        titulo.push(`depósito de ${nombre} agotado`);
+        return `- ${nombre}: agotado, ya ha gastado las ${textoHoras(c.capacidad_h * 60)} de atomizador que aguanta; apunta el relleno`;
+      }
+      const e = c as Extract<CuentaDeposito, { tipo: "estimacion" }>;
+      const para = paraCuanto(e.dias!.tipico);
+      titulo.push(`depósito de ${nombre} ${para}`);
+      return `- ${nombre}: ${para} al ritmo de estos días (quedan ${textoHoras(e.quedan_h * 60)} de atomizador)`;
+    });
+    secciones.push(["Depósitos", ...lineas].join("\n"));
+  }
+  if (oleadas.length > 0) {
+    for (const { cultivo, cuenta: c } of oleadas) {
+      titulo.push(`oleada ${c.siguiente} de ${cultivo} ${c.estado === "pasada" ? "se retrasa" : "ya puede llegar"}`);
+    }
+    secciones.push(["Oleadas", ...oleadas.map(({ cultivo, cuenta: c }) => `- ${cultivo}, oleada ${c.siguiente}: ${textoCuentaOleada(c)}`)].join("\n"));
+  }
+  if (d.alertas > 0) {
+    titulo.push(cuenta(d.alertas, "alerta activa", "alertas activas"));
+    secciones.push(`Además, ${cuenta(d.alertas, "alerta activa", "alertas activas")}.`);
+  }
+  const resto = titulo.length - TROZOS_EN_EL_TITULO;
+  const tituloCorto = resto > 0 ? [...titulo.slice(0, TROZOS_EN_EL_TITULO), `y ${resto} más`] : titulo;
+  return { titulo: tituloCorto.join(", "), mensaje: secciones.join("\n\n"), vencidas, hoy, resumen };
+}
+
+/** Lo que necesita el resumen de la mañana, leído de la base. */
+export function datosResumenManana(ahora_ms: number, zona: string, db: DatabaseSync = dbCompartida()): DatosResumenManana {
   const ahora_s = Math.floor(ahora_ms / 1000);
-  const texto = textoResumenDiario(tareas, ahora_s, zona);
+  const estaciones = listarEstaciones(db);
+  const alertas = alertasPendientes(undefined, ahora_ms, db).length;
+  const pasos = proximosPasos(undefined, db).map((p) => ({ cultivo_id: p.cultivo_id, cultivo: p.cultivo, fase: p.fase, cuando: p.cuando }));
+  // Los cambios de fase de los próximos días y lo fuera de consigna, como el panel.
+  const dia = datosResumenDia(estaciones, pasos, alertas, ahora_s, zona, db);
+  return {
+    tareas: tareasQueTocan(ahora_s, zona, db),
+    fases: dia.fases,
+    fuera: dia.fuera,
+    depositos: estaciones.map((e) => ({ estacion_id: e.id, nombre: e.nombre, cuenta: datosDeposito(e.id, ahora_s, db) })),
+    oleadas: [...oleadasEnCurso(zona, ahora_s, db).values()].map((e) => ({ cultivo_id: e.id, cultivo: e.nombre, cuenta: cuentaOleada(e) })),
+    alertas,
+  };
+}
+
+/** La notificación `tipo: "tareas"` del día, o `null` si no hay nada que decir. */
+export function notificacionResumen(datos: DatosResumenManana, ahora_ms: number, zona: string): Notificacion | null {
+  const ahora_s = Math.floor(ahora_ms / 1000);
+  const texto = textoResumenManana(datos, ahora_s, zona);
   if (!texto) return null;
   return {
     tipo: "tareas",
@@ -143,6 +315,7 @@ export function notificacionResumen(
     alerta: null,
     estacion: null,
     tareas: { dia: diaDe(ahora_s, zona), vencidas: texto.vencidas, hoy: texto.hoy, ruta: "/tareas" },
+    resumen: texto.resumen,
   };
 }
 
@@ -213,8 +386,9 @@ export class PlanificadorResumenTareas {
     if (!tomarLiderazgo(db, RECURSO_RESUMEN, this.instancia, ahora)) return { estado: "otro_proceso", dia };
     try {
       if (!reclamarDia(dia, ahora_s, db)) return { estado: "ya_enviado", dia };
-      const tareas = tareasQueTocan(ahora_s, zona, db);
-      const n = notificacionResumen(tareas, ahora, zona);
+      const datos = datosResumenManana(ahora, zona, db);
+      const tareas = datos.tareas;
+      const n = notificacionResumen(datos, ahora, zona);
       if (!n) return { estado: "nada_que_decir", dia };
       const fallos: { canal: string; error: string }[] = [];
       await Promise.all(
@@ -256,9 +430,9 @@ export class PlanificadorResumenTareas {
         ahora_s: Math.floor(ahora / 1000),
         periodoVigente: dia,
         canales: this.canales,
-        // Las tareas de ahora: si ya no queda ninguna vencida ni para hoy, no se manda.
+        // El resumen de ahora: si ya no queda nada que contar, no se manda.
         componer: () => {
-          if (n === undefined) n = notificacionResumen(tareasQueTocan(Math.floor(ahora / 1000), zona, db), ahora, zona);
+          if (n === undefined) n = notificacionResumen(datosResumenManana(ahora, zona, db), ahora, zona);
           return n;
         },
         enviar: (canal, notif) => this.enviar(canal, notif, 1),

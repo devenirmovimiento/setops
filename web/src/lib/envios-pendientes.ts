@@ -1,5 +1,5 @@
 // Envíos programados que no han salido por algún canal: el informe semanal
-// (src/lib/informes.ts) y el resumen diario de tareas (src/lib/resumen-tareas.ts).
+// (src/lib/informes.ts) y el resumen de la mañana (src/lib/resumen-tareas.ts).
 //
 // Cada planificador reclama su semana o su día antes de enviar (para no mandarlo dos veces) y
 // prueba cada canal tres veces en la misma vuelta. Lo que aun así no sale se apunta aquí, en

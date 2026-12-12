@@ -9,6 +9,16 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+- (web) **El resumen de cada mañana, completo.** El resumen diario por ntfy, el webhook o
+  Telegram solo traía las tareas vencidas y las de hoy, y no salía sin ninguna. Ahora es el
+  «Resumen de la mañana» (`/sistema`, «Alertas», la misma hora de antes): además de las
+  tareas, los cambios de fase de los próximos días, las cajas que han estado fuera de consigna
+  («caja2 estuvo fría 3 h esta noche»), los depósitos agotados o para dos días o menos y las
+  oleadas que ya pueden llegar o se retrasan, cada sección solo si tiene algo; las alertas
+  activas solo se cuentan. El título lo resume («2 tareas, caja2 fría 3 h, depósito de caja1
+  para 1 día») y sale si hay cualquiera de esas cosas; un día sin nada, no. En el webhook sigue
+  siendo `tipo: "tareas"` con el mismo objeto `tareas`, y lleva además `resumen` con las
+  cuentas.
 - (web) **Las pruebas que dependen del entorno lo dicen.** Sin Chromium, `npm run test:e2e` y
   `npm run test:visual` ya no salen en verde en silencio: al final dicen cuántos archivos han
   saltado sus pruebas con navegador y por qué, y con `SETOPS_E2E_NAVEGADOR=obligatorio` fallan con

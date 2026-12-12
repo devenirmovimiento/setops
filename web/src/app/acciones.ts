@@ -79,7 +79,7 @@ export async function probarNotificacion(): Promise<EstadoFormulario> {
 }
 
 /**
- * Resumen diario de tareas por los canales de alerta (src/lib/resumen-tareas.ts): la hora
+ * Resumen de la mañana por los canales de alerta (src/lib/resumen-tareas.ts): la hora
  * (`0`–`23`) o vacío para apagarlo.
  */
 export async function guardarResumenTareas(_previo: EstadoFormulario | null, datos: FormData): Promise<EstadoFormulario> {
@@ -93,8 +93,8 @@ export async function guardarResumenTareas(_previo: EstadoFormulario | null, dat
     ok: true,
     mensaje:
       hora === null
-        ? "Guardado: sin resumen diario de tareas."
-        : `Guardado: el resumen de tareas saldrá cada día a las ${textoHora(hora)}, si hay alguna vencida o para hoy.`,
+        ? "Guardado: sin resumen de la mañana."
+        : `Guardado: el resumen de la mañana saldrá cada día a las ${textoHora(hora)}, si hay algo que contar.`,
   };
 }
 
