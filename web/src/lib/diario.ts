@@ -8,8 +8,10 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import {
+  detrasDelCursor,
   diasTranscurridos,
   leerFecha,
+  type CursorAnotacion,
   type Anotacion,
   type AnotacionConEtiquetas,
   type Cultivo,
@@ -103,7 +105,14 @@ function diaSiguiente(fecha: string): string {
 export function buscarAnotaciones(
   filtro: FiltroDiario,
   zona: string,
-  { limite = LIMITE_BUSQUEDA }: { limite?: number } = {},
+  {
+    limite = LIMITE_BUSQUEDA,
+    antes = null,
+  }: {
+    limite?: number;
+    /** Solo las que van detrás de este cursor (las páginas del diario de un cultivo); `total` las cuenta todas. */
+    antes?: CursorAnotacion | null;
+  } = {},
   db: DatabaseSync = dbCompartida(),
 ): ResultadoBusqueda {
   registrarFunciones(db);
@@ -142,13 +151,14 @@ export function buscarAnotaciones(
   const total = Number(
     (db.prepare(`SELECT COUNT(*) AS n FROM anotaciones a WHERE ${donde}`).get(...valores) as { n: number }).n,
   );
+  const cursor = antes ? detrasDelCursor(antes) : null;
   const filas = db
     .prepare(
       `SELECT a.*, c.nombre AS cultivo_nombre, c.inicio AS cultivo_inicio
          FROM anotaciones a JOIN cultivos c ON c.id = a.cultivo_id
-        WHERE ${donde} ORDER BY a.ts DESC, a.id DESC LIMIT ?`,
+        WHERE ${donde}${cursor ? ` AND ${cursor.sql}` : ""} ORDER BY a.ts DESC, a.id DESC LIMIT ?`,
     )
-    .all(...valores, Math.max(1, Math.floor(limite))) as unknown as (Anotacion & {
+    .all(...valores, ...(cursor?.valores ?? []), Math.max(1, Math.floor(limite))) as unknown as (Anotacion & {
     cultivo_nombre: string;
     cultivo_inicio: number;
   })[];
@@ -164,7 +174,8 @@ export function buscarAnotaciones(
 const COLUMNAS_FOTO =
   "id, anotacion_id, mime, ancho, alto, length(datos) AS tamano, creada_en, (miniatura IS NOT NULL) AS con_miniatura";
 
-function fotosDeAnotaciones(ids: number[], db: DatabaseSync): Map<number, Foto[]> {
+/** Fotos de unas anotaciones concretas (las de una página del diario), por anotación. */
+export function fotosDeAnotaciones(ids: readonly number[], db: DatabaseSync = dbCompartida()): Map<number, Foto[]> {
   const mapa = new Map<number, Foto[]>();
   if (ids.length === 0) return mapa;
   const filas = db

@@ -253,7 +253,7 @@ describe("qué sale en cada día", () => {
     expect(v).toMatchObject({ estado: "vencida", tarea_movible: vencida.id, href: `/tareas#tarea-${vencida.id}`, estacion_id: 1, cultivo_id: cultivo });
     expect(lista.find((e) => e.uid === `tarea-${hecha.id}`)).toMatchObject({ estado: "hecha", tarea_movible: null });
     expect(lista.find((e) => e.uid === `fase-${perfil}`)).toMatchObject({ estado: "prevision", hora_s: dia("2026-10-23") + 18 * 3600, href: `/cultivos/${cultivo}/fases` });
-    expect(lista.find((e) => e.uid === `cosecha-${cosecha.id}`)).toMatchObject({ titulo: "Cosecha de Bloque A, 350 g", href: `/cultivos/${cultivo}/diario#anotacion-${cosecha.id}` });
+    expect(lista.find((e) => e.uid === `cosecha-${cosecha.id}`)).toMatchObject({ titulo: "Cosecha de Bloque A, 350 g", href: `/cultivos/${cultivo}/diario?anotacion=${cosecha.id}#anotacion-${cosecha.id}` });
 
     const octubre = eventos("2026-09-28", "2026-11-09");
     expect(uids(eventosDelDia(octubre, dia("2026-10-05")))).toEqual([`tramo-fase-${incubacion}`, `inicio-${cultivo}`, `fase-${incubacion}`]);

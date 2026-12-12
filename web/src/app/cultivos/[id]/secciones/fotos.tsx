@@ -8,6 +8,7 @@ import { galeriaDeCultivo, textoClima, type FotoGaleria } from "@/lib/diario";
 import { alternarComparacion, leerComparacion } from "@/lib/diario-filtro";
 import { portadaDeCultivo } from "@/lib/fotos";
 import { medidasMiniatura, srcsetFoto, urlFoto } from "@/lib/fotos-formato";
+import { enlaceAnotacion } from "@/lib/secciones-cultivo";
 import { ponerPortada } from "../../acciones";
 import { CompararFotos } from "../../../componentes/comparar-fotos";
 import { Seccion, EstadoVacio } from "../../../componentes/compartidos";
@@ -49,7 +50,7 @@ export function SeccionGaleria({ ctx }: { ctx: ContextoCultivo }) {
       etiquetas: f.etiquetas,
       clima: textoClima(f.clima),
       climaAproximado: f.clima?.media_hora ?? false,
-      anotacion: `/cultivos/${cultivo.id}/diario#anotacion-${f.anotacion_id}`,
+      anotacion: enlaceAnotacion(cultivo.id, f.anotacion_id),
       comparar: conComparar(alternarComparacion(elegidas, f.id)),
       elegida: elegidas.includes(f.id),
     };

@@ -87,7 +87,7 @@ describe("sin receta: las fases salen del diario", () => {
     expect(l.hitos.map((h) => h.tipo)).toEqual(["nota", "cosecha", "cosecha", "incidencia"]);
     const h = l.hitos.find((x) => x.id === cosecha)!;
     expect(h.etiqueta).toBe("Cosecha, oleada 1: 300 g");
-    expect(h.href).toBe(`/cultivos/${id}/diario#anotacion-${cosecha}`);
+    expect(h.href).toBe(`/cultivos/${id}/diario?anotacion=${cosecha}#anotacion-${cosecha}`);
     expect(l.hitos.at(-1)!.etiqueta).toBe("Incidencia: Moho verde");
     expect(l.hrefFases).toBe(`/cultivos/${id}/fases#programadas`);
   });
@@ -105,7 +105,7 @@ describe("sin receta: las fases salen del diario", () => {
     const html = pintar(id);
     const bandas = [...html.matchAll(/data-banda="([^"]+)"/g)].map((m) => m[1]);
     expect(bandas).toEqual(["eje", "fases", "cajas", "cosecha", "incidencia", "nota", "clima-humedad", "clima-temperatura", "clima-co2"]);
-    expect(html).toContain(`href="/cultivos/${id}/diario#anotacion-${cosecha}"`);
+    expect(html).toContain(`href="/cultivos/${id}/diario?anotacion=${cosecha}#anotacion-${cosecha}"`);
     expect(html).toContain(`href="/cultivos/${id}/fases#programadas"`);
     expect(html).toMatch(/href="\/graficas\?c=\d+&amp;m=[^"]*&amp;r=libre&amp;desde=2026-11-25&amp;hasta=2026-11-25"/);
     // Dos cosechas el mismo día: una sola marca, que las cuenta y las nombra.
