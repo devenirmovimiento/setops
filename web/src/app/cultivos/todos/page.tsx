@@ -17,7 +17,7 @@ import { SUBSECCIONES_CULTIVOS, tituloSubseccion, TITULO_CULTIVOS } from "@/lib/
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { CabeceraSeccion } from "../../componentes/cabecera-seccion";
 import { Ayuda, Seccion, EstadoVacio } from "../../componentes/compartidos";
-import { GraficaComparar, TablaComparar } from "../../componentes/comparar-cultivos";
+import { BarrasOleadasComparar, GraficaComparar, TablaComparar } from "../../componentes/comparar-cultivos";
 import { FORMULARIO_COMPARAR, ListaCultivos } from "../../componentes/lista-cultivos";
 import { cargarVista } from "@/lib/vista-activa";
 
@@ -168,7 +168,8 @@ function Comparacion({
 }) {
   return (
     <Seccion id={ANCLA_COMPARACION} titulo="Comparar" ayuda={<p className="ayuda-seccion" data-ayuda-seccion>
-        De dos a cuatro cultivos lado a lado: lo cosechado, cuánto duraron y el clima que tuvieron. Las gráficas ponen a
+        De dos a cuatro cultivos lado a lado: lo cosechado en cada oleada, lo que costaron (también por kilo), cuánto
+        duraron y el clima que tuvieron. Las gráficas ponen a
         todos en el mismo punto de partida: el eje horizontal son los días desde el inicio de cada cultivo.
       </p>}>
       {problema ? (
@@ -182,6 +183,11 @@ function Comparacion({
             <h3>Lado a lado</h3>
             <TablaComparar cultivos={comparados} />
           </div>
+          {comparados.some((c) => c.oleadas.length > 0) ? (
+            <div className="graficas">
+              <BarrasOleadasComparar cultivos={comparados} />
+            </div>
+          ) : null}
           <h3>Clima por día de cultivo</h3>
           <p className="ayuda-seccion" data-ayuda-seccion>
             Media de cada día, sacada de los resúmenes por hora del histórico (la hora en curso aún no cuenta). Un día sin

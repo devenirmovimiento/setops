@@ -1,11 +1,14 @@
 // Exportación de los cultivos y de su diario a CSV, en dos archivos aparte de las
 // lecturas: `cultivos.csv` (un cultivo por línea, con lo cosechado y la eficiencia) y
+// y, al final, su coste: insumos, energía estimada, total, si está incompleto y por kilo, con la
+// misma cuenta que el resumen del cultivo (src/lib/coste-cultivo.ts)) y
 // `anotaciones.csv` (una anotación del diario por línea, con el `cultivo_id` que la une
 // a la otra tabla y la oleada de cada cosecha). Y `rendimiento.csv`, la tabla de cultivos del
 // tablero de rendimiento (/rendimiento) con sus mismos filtros. Mismo formato que el CSV del histórico (src/lib/exportar.ts): coma,
 // punto decimal, vacío lo que no hay y fechas ISO 8601 con el desfase de la zona.
 
 import type { DatabaseSync } from "node:sqlite";
+import { costeDelCultivo } from "./coste-cultivo-datos";
 import { listarCultivos } from "./cultivos";
 import { db as dbCompartida } from "./db";
 import { buscarEstacion } from "./estaciones";
@@ -27,6 +30,11 @@ export const CABECERA_CULTIVOS_CSV = [
   "cosechas",
   "cosechado_g",
   "eficiencia_pct",
+  "coste_insumos",
+  "coste_energia",
+  "coste_total",
+  "coste_incompleto",
+  "coste_por_kg",
 ].join(",");
 
 export const CABECERA_ANOTACIONES_CSV = [
@@ -67,12 +75,18 @@ const dosDecimales = (v: number | null) => (v === null ? null : Math.round(v * 1
 const linea = (valores: unknown[]) => valores.map(celda).join(",");
 
 /** Cultivos del más antiguo al más reciente (por inicio), de una estación o de todas. */
-export function csvCultivos(zona: string, estacionId?: number, db: DatabaseSync = dbCompartida()): string {
+export function csvCultivos(
+  zona: string,
+  estacionId?: number,
+  db: DatabaseSync = dbCompartida(),
+  ahora_s: number = Math.floor(Date.now() / 1000),
+): string {
   const cultivos = listarCultivos(estacionId === undefined ? {} : { estacionId }, db).sort(
     (a, b) => a.inicio - b.inicio || a.id - b.id,
   );
-  const lineas = cultivos.map((c) =>
-    linea([
+  const lineas = cultivos.map((c) => {
+    const coste = costeDelCultivo(c.id, c.cosechado_g, { zona, ahora_s, db });
+    return linea([
       c.id,
       c.estacion_nombre,
       c.nombre,
@@ -86,8 +100,13 @@ export function csvCultivos(zona: string, estacionId?: number, db: DatabaseSync 
       c.cosechas,
       dosDecimales(c.cosechado_g),
       dosDecimales(c.eficiencia_pct),
-    ]),
-  );
+      dosDecimales(coste.insumos),
+      dosDecimales(coste.energia),
+      coste.total,
+      coste.incompleto ? 1 : 0,
+      coste.por_kg,
+    ]);
+  });
   return [CABECERA_CULTIVOS_CSV, ...lineas].join("\n") + "\n";
 }
 

@@ -9,6 +9,15 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+- (web) **Comparar cultivos: las oleadas y el coste, lado a lado.** La tabla de comparar
+  (`/cultivos/todos?ids=…`) tiene ahora una fila por oleada con sus gramos y el día de cultivo
+  de su primera cosecha, los días entre oleadas, el coste (insumos más la energía estimada si
+  hay precio del kWh) y el coste por kilo; debajo, barras de lo cosechado agrupadas por
+  oleada, una por cultivo, con su dibujo estrecho en el móvil y su tabla. El resumen y el
+  informe del cultivo dicen también el coste total y por kilo, con la misma cuenta que la
+  comparación: sin cosechas pesadas o sin precios, «sin dato» y no un cero; con algún gasto
+  sin precio, «(incompleto)». `cultivos.csv` lleva al final `coste_insumos`, `coste_energia`,
+  `coste_total`, `coste_incompleto` y `coste_por_kg`.
 - (web) **Callar una regla de alerta en una sola caja.** Hasta ahora una regla solo se apagaba
   para todas las cajas, con `SETOPS_ALERTA_*=no` y reiniciando. En el centro de alertas, cada
   alerta que no es grave lleva «No avisar más de esto en caja1», con confirmación: la alerta

@@ -9,6 +9,7 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import { consumoDeCultivo, leerPrecioKwh } from "./actividad-datos";
+import { costeCultivo, type CosteCultivo } from "./coste-cultivo";
 import { mediasDiarias, type MediaDiaria } from "./comparar";
 import {
   cultivoConTotales,
@@ -68,6 +69,8 @@ export interface InformeCultivo {
   insumos: CosteDeCultivo;
   /** La energía y el agua que le tocan (con el precio del kWh, su coste); `null` sin datos. */
   consumo: ConsumoCultivo | null;
+  /** Total y por kilo, con la misma cuenta que el resumen y la comparación (src/lib/coste-cultivo.ts). */
+  coste: CosteCultivo;
 }
 
 /**
@@ -155,6 +158,7 @@ export function informeCultivo(
     console.error(`[setops] No se pudo calcular el consumo del cultivo ${id}: ${(e as Error).message}`);
   }
 
+  const insumos = costeDeCultivo(id, db);
   return {
     cultivo,
     cerrado: cultivo.fin !== null,
@@ -170,7 +174,8 @@ export function informeCultivo(
     portada: portadaDeCultivo(id, db),
     fotos: repartir(galeria.fotos, FOTOS_EN_INFORME),
     total_fotos: galeria.fotos.length,
-    insumos: costeDeCultivo(id, db),
+    insumos,
     consumo,
+    coste: costeCultivo({ insumos, energia: consumo?.coste ?? null, gramos: cultivo.cosechado_g }),
   };
 }

@@ -5,7 +5,9 @@
 // cultivo con el eje X en días desde el inicio.
 
 import type { DatabaseSync } from "node:sqlite";
-import { cultivoConTotales, diasTranscurridos, type CultivoConTotales } from "./cultivos";
+import type { CosteCultivo } from "./coste-cultivo";
+import { costeDelCultivo } from "./coste-cultivo-datos";
+import { cultivoConTotales, diasTranscurridos, rendimiento, type CultivoConTotales, type OleadaRendimiento } from "./cultivos";
 import { db as dbCompartida } from "./db";
 import { estadisticasCultivo, tramosCultivo, type EstadisticasIntervalo, type VariableClima } from "./estadisticas";
 import { textoOrigen } from "./etiquetas";
@@ -159,6 +161,11 @@ export function diasHastaPrimeraCosecha(
   return f.primera === null ? null : diasTranscurridos(cultivo.inicio, Math.max(cultivo.inicio, f.primera), zona);
 }
 
+/** Una oleada de un cultivo comparado, con el día de cultivo de su primera cosecha (0 el del inicio). */
+export interface OleadaComparada extends OleadaRendimiento {
+  dia: number;
+}
+
 export interface CultivoComparado {
   cultivo: CultivoConTotales;
   /** Días de calendario del inicio al cierre, o a hoy si sigue en curso. */
@@ -173,6 +180,12 @@ export interface CultivoComparado {
   linaje: Linaje;
   /** Anotaciones de incidencia (contaminación, plagas, fallos). */
   incidencias: number;
+  /** Lo cosechado por oleada (src/lib/cultivos.ts, `rendimiento`); «sin oleada», si la hay, al final. */
+  oleadas: OleadaComparada[];
+  /** Media de días entre oleadas numeradas, o `null` con menos de dos. */
+  dias_entre_oleadas: number | null;
+  /** Insumos, energía estimada, total y por kilo (src/lib/coste-cultivo.ts). */
+  coste: CosteCultivo;
 }
 
 export type Comparacion =
@@ -207,6 +220,7 @@ export function compararCultivos(
     cultivos: cultivos.map(({ c }) => {
       const cultivo = c!;
       const hasta = Math.max(cultivo.inicio, cultivo.fin ?? Math.floor(ahora_s));
+      const r = rendimiento(cultivo.id, zona, db, Math.floor(ahora_s))!;
       return {
         cultivo,
         duracion_dias: diasTranscurridos(cultivo.inicio, hasta, zona),
@@ -217,9 +231,19 @@ export function compararCultivos(
         origen: textoOrigen(cultivo, ascendencia(cultivo.id, db), fecha),
         linaje: linajeDe.get(cultivo.id) ?? { raiz: { id: cultivo.id, nombre: cultivo.nombre }, lote: null },
         incidencias: Number((incidencias.get(cultivo.id) as { n: number }).n),
+        oleadas: r.oleadas.map((o) => ({ ...o, dia: diasTranscurridos(cultivo.inicio, Math.max(cultivo.inicio, o.primera), zona) })),
+        dias_entre_oleadas: r.dias_entre_oleadas,
+        coste: costeDelCultivo(cultivo.id, cultivo.cosechado_g, { zona, ahora_s: Math.floor(ahora_s), db }),
       };
     }),
   };
+}
+
+/** Las oleadas que salen en alguno de los cultivos: las numeradas en orden y «sin oleada» al final. */
+export function oleadasComunes(cultivos: Pick<CultivoComparado, "oleadas">[]): (number | null)[] {
+  const todas = new Set(cultivos.flatMap((c) => c.oleadas.map((o) => o.oleada)));
+  const numeradas = [...todas].filter((o): o is number => o !== null).sort((a, b) => a - b);
+  return todas.has(null) ? [...numeradas, null] : numeradas;
 }
 
 /**

@@ -17,9 +17,12 @@ import {
   leerIdsComparar,
   marcasDias,
   mediasDiarias,
+  oleadasComunes,
 } from "@/lib/comparar";
 import { anotar, cerrarCultivo, crearCultivo, listarCultivos } from "@/lib/cultivos";
 import { db } from "@/lib/db";
+import { informeCultivo } from "@/lib/informe-cultivo";
+import { crearInsumo, registrarMovimiento } from "@/lib/inventario";
 import { agregarHoras } from "@/lib/historico";
 import { soloAncha } from "./variante-ancha";
 
@@ -70,6 +73,9 @@ beforeAll(() => {
   anotar(cultivoA, { tipo: "cosecha", peso_g: 250, ts: INICIO_A + 2 * DIA + 5 * HORA });
   anotar(cultivoA, { tipo: "cosecha", peso_g: 150, ts: INICIO_A + 2 * DIA + 8 * HORA });
   cerrarCultivo(cultivoA, INICIO_A + 3 * DIA);
+  // A gastó 2 kg de paja a 1,00 el kilo: 2,00 entre 0,4 kg cosechados, 5,00 por kg.
+  const paja = crearInsumo({ nombre: "Paja", categoria: "sustrato", unidad: "kg", precio: 1 }, { existenciasIniciales: 10, zona: ZONA }, d);
+  registrarMovimiento(paja.id, { tipo: "salida", cantidad: 2, cultivo_id: cultivoA }, ZONA, INICIO_A, d);
 
   // B: en curso desde el mediodía, con un día (el 2) sin datos.
   cultivoB = crearCultivo(estacion2, { nombre: "Shiitake B", inicio: INICIO_B }).id;
@@ -141,6 +147,32 @@ describe("compararCultivos", () => {
     expect(b.clima.co2.maximo).toBe(900);
   });
 
+  it("da las oleadas (gramos y día de su primera cosecha) y el coste total y por kilo", () => {
+    const r = compararCultivos([cultivoA, cultivoB], AHORA, ZONA, db());
+    if (r.tipo !== "valida") throw new Error(r.mensaje);
+    const [a, b] = r.cultivos;
+    // Las dos cosechas de A, sin oleada pedida, van a la 1.
+    expect(a.oleadas.map((o) => [o.oleada, o.gramos, o.dia])).toEqual([[1, 400, 2]]);
+    expect(a.dias_entre_oleadas).toBeNull();
+    expect(a.coste).toEqual({ insumos: 2, energia: null, total: 2, incompleto: false, por_kg: 5 });
+    // B: sin cosechas ni gastos, sin dato (no un cero).
+    expect(b.oleadas).toEqual([]);
+    expect(b.coste.total).toBeNull();
+    expect(b.coste.por_kg).toBeNull();
+    expect(oleadasComunes(r.cultivos)).toEqual([1]);
+  });
+
+  it("el informe del cultivo da la misma cifra de coste por kilo", () => {
+    const r = compararCultivos([cultivoA, cultivoB], AHORA, ZONA, db());
+    if (r.tipo !== "valida") throw new Error(r.mensaje);
+    expect(informeCultivo(cultivoA, AHORA, ZONA, db())!.coste).toEqual(r.cultivos[0].coste);
+  });
+
+  it("oleadasComunes: las numeradas en orden y «sin oleada» al final", () => {
+    const o = (oleada: number | null) => ({ oleada }) as never;
+    expect(oleadasComunes([{ oleadas: [o(2), o(null)] }, { oleadas: [o(1), o(3)] }])).toEqual([1, 2, 3, null]);
+  });
+
   it("si un cultivo no existe, lo dice", () => {
     const r = compararCultivos([cultivoA, 9999], AHORA, ZONA, db());
     expect(r).toEqual({ tipo: "invalida", mensaje: "No existe el cultivo n.º 9999: puede que se haya borrado." });
@@ -176,6 +208,21 @@ describe("comparar en «Todos» (/cultivos/todos?ids=…)", () => {
     expect(seccion).toContain("Hasta la primera cosecha");
     expect(seccion).toContain("sin cosechas");
     expect(seccion).toContain("40 %");
+    // Una fila por oleada, días entre oleadas y el coste, con «sin dato» donde no hay cifra.
+    expect(seccion).toMatch(/<tr data-fila-oleada="1"><th scope="row">Oleada 1<\/th><td>400 g, día 2<\/td><td>—<\/td><\/tr>/);
+    expect(seccion).toContain("Días entre oleadas");
+    expect(seccion).toMatch(/<th scope="row">Coste<\/th><td><span data-coste="2">2,00<\/span><\/td><td><span data-coste="">sin dato<\/span>/);
+    expect(seccion).toMatch(
+      /<th scope="row">Coste por kilo<\/th><td><span data-coste-kilo="5">5,00 por kg<\/span><\/td><td><span data-coste-kilo="">sin dato<\/span>/,
+    );
+    // Debajo de la tabla, las barras por oleada: una por cultivo que la tiene, ancha y estrecha.
+    const barras = /<figure[^>]*data-barras-oleadas-comparar[^>]*>([\s\S]*?)<\/figure>/.exec(seccion)?.[1] ?? "";
+    expect(barras).toContain("Cosechado por oleada");
+    expect(barras).toContain("Borde continua: Gírgola A");
+    expect([...soloAncha(barras).matchAll(/data-cultivo="([^"]+)" data-trazo="(\d)"/g)].map((m) => [m[2], m[1]])).toEqual([["0", "Gírgola A"]]);
+    expect(barras).toContain('data-variante="estrecha"');
+    expect(barras).toContain("Ver los datos en una tabla (gramos de cada oleada)");
+    expect(seccion.indexOf("Lado a lado")).toBeLessThan(seccion.indexOf("data-barras-oleadas-comparar"));
     const graficas = [...seccion.matchAll(/<figure[^>]*data-grafica-comparar[^>]*data-variable="([^"]+)">([\s\S]*?)<\/figure>/g)];
     expect(graficas.map((g) => g[1])).toEqual(["humedad", "temperatura", "co2"]);
     for (const [, , cuerpo] of graficas) {

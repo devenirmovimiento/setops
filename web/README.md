@@ -1855,8 +1855,11 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   8601 con el desfase de `SETOPS_TZ`). `GET /cultivos/cultivos.csv` da un cultivo por
   línea, del que empezó antes al último: `cultivo_id`, `estacion`, `nombre`, `especie`,
   `sustrato`, `sustrato_g`, `receta`, `inicio`, `fin` (vacío si sigue en curso), `notas`,
-  `cosechas` (cuántas anotaciones de cosecha), `cosechado_g` y `eficiencia_pct` (vacía
-  sin peso de sustrato). `GET /cultivos/anotaciones.csv` da el diario, cultivo a cultivo
+  `cosechas` (cuántas anotaciones de cosecha), `cosechado_g`, `eficiencia_pct` (vacía
+  sin peso de sustrato) y, al final, su coste: `coste_insumos`, `coste_energia` (la
+  estimada, solo con el precio del kWh puesto), `coste_total`, `coste_incompleto` (1 si
+  algún gasto no tenía precio) y `coste_por_kg` (vacío sin coste o sin cosechas pesadas),
+  con la misma cuenta que el resumen del cultivo (`src/lib/coste-cultivo.ts`). `GET /cultivos/anotaciones.csv` da el diario, cultivo a cultivo
   y por fecha: `cultivo_id`, `cultivo`, `estacion`, `fecha_hora`, `tipo` (`nota`, `fase`,
   `cosecha` o `incidencia`), `texto`, `peso_g` y `oleada` (vacía salvo en las cosechas con
   oleada); `cultivo_id` lo une al otro archivo.
@@ -2393,7 +2396,12 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   - **Coste por cultivo**: cada salida guarda su coste al precio de ese momento (y cada
     entrada apuntada con «Comprado», lo que se pagó; no cuenta en el coste de los cultivos). El resumen
     del cultivo dice lo que gastó y lo que costó y, con el precio del kWh puesto en
-    `/sistema`, le suma la energía estimada que le toca.
+    `/sistema`, le suma la energía estimada que le toca; con eso da el **coste** total y el
+    **coste por kilo** cosechado. La cuenta es una sola (`costeCultivo`,
+    `src/lib/coste-cultivo.ts`; los datos, `coste-cultivo-datos.ts`) y la usan también el
+    informe del cultivo, la comparación de cultivos y `cultivos.csv`, así que dan la misma
+    cifra: sin cosechas pesadas o sin ningún precio, «sin dato» (nunca un cero); con algún
+    gasto sin precio, la cifra lleva «(incompleto)».
   - Exportación en `GET /inventario/insumos.csv` y `GET /inventario/movimientos.csv`
     (ver «Exportar a CSV»); la copia de seguridad ya los lleva (es la base entera).
   - **Equipo de las cajas** (`src/lib/equipo.ts`, migración 40; sección «Equipo de las
@@ -2738,7 +2746,10 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   `ids` y el ancla. La comparación tiene:
   - Una **tabla lado a lado**, una columna por cultivo: estación, especie, sustrato,
     duración en días, días hasta la primera cosecha, gramos cosechados, número de
-    cosechas, eficiencia biológica y el total de **Clima del cultivo** (medias y extremos,
+    cosechas, eficiencia biológica, una fila por **oleada** (sus gramos y el día de cultivo
+    de su primera cosecha; «—» si ese cultivo no la tiene), los días entre oleadas, el
+    **coste** (insumos más energía estimada) y el **coste por kilo** («sin dato» sin
+    cosechas pesadas o sin precios, «(incompleto)» con algún gasto sin precio), y el total de **Clima del cultivo** (medias y extremos,
     tiempo en consigna, VPD, cobertura, horas de cada actuador e incidencias), y su
     origen, linaje y lote de origen (ver «Trazabilidad», abajo).
   - Una **gráfica por magnitud** (humedad, temperatura y CO₂) con una línea por cultivo y
@@ -2750,6 +2761,10 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
     línea. Las líneas se distinguen por el trazo (continua, discontinua, punteada, de
     raya y punto) además del color, con una leyenda en texto; debajo, un resumen por
     cultivo y una tabla desplegable con la media de cada día.
+  - Debajo de la tabla, **barras por oleada** (`BarrasOleadasComparar`): agrupadas por
+    oleada, una barra por cultivo con su color y, en el borde, el trazo de su línea; con
+    leyenda y resumen en texto, la tabla desplegable y el dibujo estrecho del móvil. No sale
+    si ninguno tiene cosechas.
 
   Debajo del formulario de elegir, **Por linaje o lote de origen** da un enlace por cada
   linaje o lote con dos cultivos o más (los cuatro más recientes) y otro al tablero de
@@ -4326,7 +4341,8 @@ vuelve a crear; las demás estaciones no se tocan. Mejor usarla con una base apa
 | `src/lib/micelio.ts`, `src/lib/micelio-datos.ts`, `src/app/componentes/micelio.tsx` | Actividad del micelio estimada por el CO₂: los tramos con el ventilador parado, su pendiente, las medianas y la tendencia (`micelio.ts`, sin base de datos), la tabla `micelio_hora` (cálculo al cerrar cada hora y relleno hacia atrás) y las series del cultivo, del explorador y de «Cómo va» (`micelio-datos.ts`), y el dibujo con su explicación |
 | `src/lib/linea-de-vida.ts`, `src/lib/linea-de-vida-eje.ts`, `src/app/componentes/linea-de-vida.tsx`, `zoom-linea-de-vida.tsx` | Línea de vida de un cultivo: fases, cajas, hitos, clima por día y tareas colocados sobre un eje de días (`linea-de-vida.ts`), el paso de las fechas y los niveles de acercamiento (`linea-de-vida-eje.ts`, sin base de datos: lo usa también el navegador), el dibujo con su tabla cronológica y la capa cliente que lo acerca |
 | `src/lib/tablero-rendimiento.ts`, `src/app/rendimiento/`, `src/app/componentes/tablero-rendimiento.tsx` | Tablero de rendimiento: filtros, fichas de cada cultivo, grupos, indicadores, curvas acumuladas, cosechas en el tiempo, clima de la fructificación y próxima oleada; la página, su CSV y sus gráficas |
-| `src/lib/comparar.ts`, `src/app/cultivos/todos/` | Comparar de dos a cuatro cultivos (en «Todos»): ids pedidos, cifras de cada uno y medias del clima por día de cultivo; `src/app/cultivos/comparar/` solo redirige |
+| `src/lib/comparar.ts`, `src/app/cultivos/todos/` | Comparar de dos a cuatro cultivos (en «Todos»): ids pedidos, cifras de cada uno (también sus oleadas y su coste) y medias del clima por día de cultivo; `src/app/cultivos/comparar/` solo redirige |
+| `src/lib/coste-cultivo.ts`, `src/lib/coste-cultivo-datos.ts` | Coste total y por kilo de un cultivo (insumos más energía estimada): la cuenta pura y sus datos, comunes al resumen, el informe, la comparación y `cultivos.csv` |
 | `src/lib/portada.ts` | Resumen de la portada, estado de cada medida frente a su consigna y serie reducida de las minigráficas |
 | `src/lib/psicrometria.ts` | VPD, punto de rocío y humedad absoluta calculados de la temperatura y la humedad |
 | `src/lib/placas.ts`, `src/lib/placa-en-cache.ts`, `src/app/placas/` | La placa de cada estación (`GET /api/placa`, con caché de un minuto): las filas de sus sensores y sus salidas, sus avisos y los bloques que pinta «Placa y composición»; `/placas/<id>` redirige ahí y sirve `esquema.svg` |

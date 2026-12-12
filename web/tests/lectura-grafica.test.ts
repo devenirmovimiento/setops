@@ -321,9 +321,9 @@ describe("todas las gráficas usan el marco común", () => {
       // La tabla alternativa es la de `TablaGrafica`, no un desplegable copiado a mano.
       expect(fuente, archivo).not.toMatch(/<Plegable\b/);
     }
-    // Las 11 gráficas: una en cada archivo salvo las barras (actividad), y cuatro en el tablero.
+    // Las 12 gráficas: una en cada archivo salvo las barras (actividad), dos en comparar (líneas y barras por oleada) y cuatro en el tablero.
     const marcos = GRAFICAS.map((a) => readFileSync(new URL(a, COMPONENTES), "utf8").match(/<MarcoGrafica\b/g)?.length ?? 0);
-    expect(marcos.reduce((a, b) => a + b, 0)).toBe(11);
+    expect(marcos.reduce((a, b) => a + b, 0)).toBe(12);
   });
 
   it("la lectura del explorador es la común: ya no hay una segunda implementación", () => {
