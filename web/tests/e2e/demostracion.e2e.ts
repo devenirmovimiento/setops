@@ -245,7 +245,7 @@ describe("web con una base sembrada", () => {
     // Una fila por salida añadida en la actividad, por función como en «Ahora» (el atomizador C
     // junto a A y B), con su estimación.
     const filas = [...historico.matchAll(/<tr role="row" data-salida-actividad="([a-z_]+)">/g)].map((m) => m[1]);
-    expect(filas).toEqual(["atomizador_a", "atomizador_b", "atomizador_c", "ventilador", "ventilador_interior", "calentador", "luz", "bomba"]);
+    expect(filas).toEqual(["atomizador_a", "atomizador_b", "atomizador_c", "ventilador", "ventilador_int", "calentador", "luz", "bomba"]);
     expect(historico).toMatch(/<tr role="row" data-salida-actividad="atomizador_c"><th scope="row" role="rowheader">Atomizador C<\/th>/);
     expect(historico).toMatch(/<tr role="row" data-salida-actividad="atomizador_c">[\s\S]*?a 300 ml\/h[\s\S]*?<\/tr>/);
     expect(historico).toContain("Luz: tiempo encendida por día");

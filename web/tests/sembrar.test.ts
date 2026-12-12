@@ -6,11 +6,13 @@ import {
   INSUMOS_DEMOSTRACION,
   RECETA_DEMOSTRACION,
   REGLAS_DEMOSTRACION,
+  SALIDAS_AMPLIADAS,
   TAREAS_DEMOSTRACION,
   leerDias,
   sembrar,
 } from "../scripts/sembrar";
 import { macDeNombre } from "../simulador/estacion-simulada";
+import { idSalidaValido } from "../src/lib/api-estacion/composicion";
 import { abrirBaseDeDatos } from "../src/lib/db";
 import { buscarCultivo, crearCultivo, listarAnotaciones, listarCultivos } from "../src/lib/cultivos";
 import { guardarEstacion, listarEstaciones } from "../src/lib/estaciones";
@@ -52,6 +54,11 @@ function loQueNoDependeDeLaHora(db: Base, cultivoId: number, ahora_s: number, zo
 }
 
 describe("npm run sembrar", () => {
+  it("las salidas añadidas de la caja ampliada usan ids que la composición acepta", () => {
+    // La demo no puede enseñar una salida que una placa real rechazaría (`id_salida_valido`).
+    for (const s of SALIDAS_AMPLIADAS) expect(idSalidaValido(s.id), s.id).toBe(true);
+  });
+
   it("sobre una base vacía deja estaciones, lecturas, horas resumidas, cultivos, anotaciones y eventos", () => {
     const db = abrirBaseDeDatos(":memory:");
     const r = sembrar(db, { dias: 2, ahora_s: AHORA, zona: ZONA });

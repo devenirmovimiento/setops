@@ -38,7 +38,7 @@ const NOMBRES_SALIDA: Record<string, string> = {
   atomizador_a: "atomizador A",
   atomizador_b: "atomizador B",
   ventilador: "ventilador",
-  ventilador_interior: "ventilador interior",
+  ventilador_int: "ventilador interior",
   calentador: "calentador",
 };
 

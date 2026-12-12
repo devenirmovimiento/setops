@@ -820,7 +820,7 @@ describe("anomalías", () => {
     expect(reglas()).toEqual(["sensor_congelado:humedad"]);
     // Un ventilador interior (recirculación) encendido no es de extracción: no cuenta.
     const otro = motorCon({ env: { SETOPS_ALERTA_CONGELADO_MIN: "no" } });
-    await minutos(otro, 40, (i) => ({ ...viva(i), co2_ppm: 1100, extra: { salida: "ventilador_interior", funcion: "recirculacion", fraccion: 1 } }));
+    await minutos(otro, 40, (i) => ({ ...viva(i), co2_ppm: 1100, extra: { salida: "ventilador_int", funcion: "recirculacion", fraccion: 1 } }));
     expect(reglas().filter((r) => r === "co2_no_baja")).toEqual([]);
     // Uno de extracción añadido, sí, aunque el de siempre esté apagado.
     await minutos(otro, 30, (i) => ({ ...viva(i), co2_ppm: 1100, extra: { salida: "ventilador_c", funcion: "extraccion", fraccion: 0.9 } }));
