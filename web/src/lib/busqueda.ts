@@ -28,7 +28,7 @@ import { db as dbCompartida } from "./db";
 import { ESPECIES } from "./especies";
 import { listarGraficasGuardadas } from "./graficas-guardadas";
 import { RECETAS_PREDEFINIDAS, anclaReceta } from "./recetas";
-import { enlaceAnotar, enlaceNuevoCultivo } from "./secciones-cultivo";
+import { enlaceAnotacion, enlaceAnotar, enlaceNuevoCultivo } from "./secciones-cultivo";
 import { PAGINAS_ESTACION, rutaPagina, rutaSeccion } from "./secciones-estacion";
 import { TIPOS_TAREA, type TipoTarea } from "./tareas-formato";
 import { enlaceCon } from "./vista";
@@ -382,7 +382,7 @@ export function buscar(consulta: unknown, opciones: OpcionesBusqueda = {}, db: D
         id: `anotacion-${a.id}`,
         titulo: extracto(a.texto, terminos),
         detalle: unir(TIPOS_ANOTACION[a.tipo], a.cultivo, fecha.format(new Date(a.ts * 1000))),
-        href: enlaceCon(`/cultivos/${a.cultivo_id}/diario`, {}, `anotacion-${a.id}`),
+        href: enlaceAnotacion(a.cultivo_id, a.id),
       })),
       anotaciones.total,
     );

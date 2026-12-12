@@ -5,7 +5,7 @@ import { TIPOS_ANOTACION, diasTranscurridos, gramos, listarCultivos } from "@/li
 import { buscarAnotaciones, etiquetasUsadas } from "@/lib/diario";
 import { describirFiltro, hayFiltro, leerFiltroDiario, parametrosFiltro, textoResultado } from "@/lib/diario-filtro";
 import { medidasMiniatura } from "@/lib/fotos-formato";
-import { rutaPaginaCultivo } from "@/lib/secciones-cultivo";
+import { enlaceAnotacion } from "@/lib/secciones-cultivo";
 import { SUBSECCIONES_CULTIVOS, tituloSubseccion, TITULO_CULTIVOS } from "@/lib/secciones-web";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { Ayuda, Seccion, EstadoVacio } from "../../componentes/compartidos";
@@ -108,7 +108,7 @@ export default async function DiarioDeTodos({
                   <time dateTime={new Date(a.ts * 1000).toISOString()}>{cuando}</time>
                   <InsigniaAnotacion tipo={a.tipo} />
                   <span className="mensaje">
-                    <Link href={`${rutaPaginaCultivo(a.cultivo_id, "diario")}#anotacion-${a.id}`}>
+                    <Link href={enlaceAnotacion(a.cultivo_id, a.id)}>
                       {a.cultivo_nombre}
                     </Link>
                     <span className="meta"> · día {diasTranscurridos(a.cultivo_inicio, a.ts, zona)}</span>

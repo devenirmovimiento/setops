@@ -95,6 +95,15 @@ export function rutaPaginaCultivo(cultivoId: number, pagina: PaginaCultivo): str
   return `/cultivos/${cultivoId}${PAGINAS_CULTIVO.find((p) => p.id === pagina)!.sufijo}`;
 }
 
+/**
+ * Enlace a una anotación del diario: `?anotacion=<id>` hace que el servidor abra la página
+ * del diario que la contiene (son de 50 en 50) y el ancla la pone a la vista. Funciona sin
+ * JavaScript, por antigua que sea.
+ */
+export function enlaceAnotacion(cultivoId: number, anotacionId: number): string {
+  return enlaceCon(rutaPaginaCultivo(cultivoId, "diario"), { anotacion: String(anotacionId) }, `anotacion-${anotacionId}`);
+}
+
 /** Ruta de la subpágina en la que está una sección (sin el ancla). */
 export function rutaSeccionCultivo(cultivoId: number, id: IdSeccionCultivo): string {
   return rutaPaginaCultivo(cultivoId, SECCIONES_CULTIVO.find((s) => s.id === id)!.pagina);
