@@ -5,7 +5,8 @@ import type { ReactNode } from "react";
 import Link from "@/app/componentes/enlace";
 import { AyudaTermino } from "@/app/componentes/ayuda-termino";
 import { BotonEnlace } from "@/app/componentes/boton";
-import { consumoDeCultivo, leerPrecioKwh } from "@/lib/actividad-datos";
+import { costeCultivo, hayCoste, textoCostePorKilo, textoCosteTotal } from "@/lib/coste-cultivo";
+import { costeEnergiaDeCultivo } from "@/lib/coste-cultivo-datos";
 import { enlaceComparar } from "@/lib/comparar";
 import { MOTIVOS_CIERRE_CORTOS, diasTranscurridos, gramos } from "@/lib/cultivos";
 import { ascendencia, avisoHermanos, descendencia, hermanos } from "@/lib/genealogia";
@@ -112,9 +113,11 @@ export function SeccionResumen({ ctx }: { ctx: ContextoCultivo }) {
   const eficiencia = porcentaje(cultivo.eficiencia_pct);
   // Lo que gastó del inventario y lo que costó; con el precio del kWh puesto, más la energía
   // estimada que le toca (src/lib/actividad-datos.ts).
+  // El total y el coste por kilo salen de la misma cuenta que el informe y la comparación
+  // (src/lib/coste-cultivo.ts).
   const gastoInsumos = costeDeCultivo(cultivo.id);
-  const costeEnergia =
-    gastoInsumos.coste != null && leerPrecioKwh() !== null ? consumoDeCultivo(cultivo.id, { zona, ahora_s }).coste : null;
+  const costeEnergia = costeEnergiaDeCultivo(cultivo.id, { zona, ahora_s });
+  const coste = costeCultivo({ insumos: gastoInsumos, energia: costeEnergia, gramos: cultivo.cosechado_g });
   // Trazabilidad (src/lib/genealogia.ts): de dónde viene, qué ha salido de él, sus hermanos
   // y, si se ha contaminado, los hermanos en curso que conviene revisar.
   const linaje = { asc: ascendencia(cultivo.id)!, desc: descendencia(cultivo.id), hermanos: hermanos(cultivo.id) };
@@ -181,9 +184,6 @@ export function SeccionResumen({ ctx }: { ctx: ContextoCultivo }) {
                   {" "}
                   · coste {textoCosteInsumos(gastoInsumos.coste)}
                   {gastoInsumos.incompleto ? " (alguno sin precio)" : ""}
-                  {costeEnergia !== null
-                    ? ` + ${textoCosteInsumos(costeEnergia)} de energía estimada = ${textoCosteInsumos(gastoInsumos.coste + costeEnergia)}`
-                    : ""}
                 </span>
               ) : null}
               <span className="meta">
@@ -192,6 +192,27 @@ export function SeccionResumen({ ctx }: { ctx: ContextoCultivo }) {
               </span>
             </dd>
           </div>
+        ) : null}
+        {hayCoste(coste) ? (
+          <>
+            <div data-coste-total={coste.total ?? ""}>
+              <dt>Coste</dt>
+              <dd>
+                {textoCosteTotal(coste)}
+                {coste.energia !== null ? (
+                  <span className="meta">
+                    {" "}
+                    · {coste.insumos !== null ? `${textoCosteInsumos(coste.insumos)} de insumos y ` : ""}
+                    {textoCosteInsumos(coste.energia)} de energía estimada
+                  </span>
+                ) : null}
+              </dd>
+            </div>
+            <div data-coste-kilo={coste.por_kg ?? ""}>
+              <dt>Coste por kilo</dt>
+              <dd>{textoCostePorKilo(coste)}</dd>
+            </div>
+          </>
         ) : null}
       </dl>
       {cultivo.notas ? <p className="notas-cultivo">{cultivo.notas}</p> : null}

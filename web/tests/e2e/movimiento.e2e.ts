@@ -118,6 +118,13 @@ async function abrirYCerrarPanel(p: Page, como: "boton" | "escape" = "boton"): P
   await p.locator('[data-abre-panel="ejemplo"]').first().click();
   await p.locator('aside[data-panel="ejemplo"]').waitFor();
   await p.waitForLoadState("networkidle");
+  // Que acabe la entrada (en una página larga como el catálogo puede arrancar tarde): lo que se
+  // apunta después es solo la salida.
+  await p.waitForFunction(() =>
+    [...document.querySelectorAll("aside[data-panel], [data-panel-fondo]")].every((el) =>
+      el.getAnimations().every((a) => a.playState !== "running" && a.playState !== "paused" && a.pending === false),
+    ),
+  );
   await p.evaluate(() => {
     const w = window as unknown as { __salida: { nombre: string; duracion: number }[] };
     w.__salida = [];
