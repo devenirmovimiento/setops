@@ -1253,6 +1253,22 @@ export const MIGRACIONES: Migracion[] = [
       CREATE INDEX anotaciones_ts ON anotaciones (ts);
     `,
   },
+  {
+    id: 49,
+    nombre: "reglas de alerta calladas por caja",
+    sql: `
+      -- «No avisar más de esto en caja1» (src/lib/alertas-calladas.ts): una regla de gravedad
+      -- «aviso» que el motor de alertas deja de evaluar en esa estación. \`desde\`, segundos Unix
+      -- en que se calló; \`nota\`, lo que decía la alerta entonces. Se borran con la estación.
+      CREATE TABLE alertas_calladas (
+        estacion_id INTEGER NOT NULL REFERENCES estaciones(id) ON DELETE CASCADE,
+        regla TEXT NOT NULL,
+        desde INTEGER NOT NULL,
+        nota TEXT NOT NULL DEFAULT '',
+        PRIMARY KEY (estacion_id, regla)
+      );
+    `,
+  },
 ];
 
 /**

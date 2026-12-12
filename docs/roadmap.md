@@ -189,7 +189,7 @@ Añadida el 2026-12-11. Cada casilla es una tarea en Incubar (objetivo «Setops�
 - [x] Techo de temperatura para el calentador en modo manual (solo apaga; el valor lo aprueba el usuario)
 - [ ] Salud de los canales de aviso en «Sistema», y el informe, el resumen y las reglas que se reintentan
 - [x] Las copias de seguridad avisan cuando fallan o se atrasan, y se listan y descargan en «Sistema»
-- [ ] Callar una regla de alerta en una caja
+- [x] Callar una regla de alerta en una caja
 - [ ] Diagnóstico de la placa: caídas de WiFi, fallos de sensor por tipo y recuperaciones del bus
 - [ ] La NVS no se reescribe con lo que no cambia
 - [ ] (Conservar la hora tras un reinicio, el ciclo día y noche en la placa y la composición con la placa

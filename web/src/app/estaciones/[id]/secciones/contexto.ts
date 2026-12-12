@@ -7,6 +7,7 @@ import { cajaQueToca, estadoGeneral } from "@/lib/estado-general";
 import { colaQueToca } from "@/lib/que-toca";
 import type { ReactNode } from "react";
 import { alertasActivas, estaPospuesta } from "@/lib/alertas";
+import { reglasCalladas } from "@/lib/alertas-calladas";
 import { ajustesDelPanel } from "@/lib/ajustes-en-cache";
 import { fueraDeServicio } from "@/lib/api-estacion/tipos";
 import { modeloDeEstacion } from "@/lib/api-estacion/composicion";
@@ -114,6 +115,8 @@ export async function contextoPanel(estacion: Estacion, pagina: PaginaEstacion, 
     lineas: new Map(cultivos.map((c) => [c.id, lineaDeTiempo(listarProgramaciones(c.id), hasta_s, zona)])),
     consignas: vivo.consignas,
     alertas,
+    // Las reglas de alerta calladas en esta caja: «Configuración» las lista y «Diagnóstico» lo dice.
+    calladas: reglasCalladas(estacion.id),
     // Lo que toca de mantenimiento sale arriba como aviso (con caché de un minuto: suma horas
     // de actividad). Sus alertas no se repiten encima: dicen lo mismo.
     mantenimiento: estadoMantenimientoEnCache(estacion.id),

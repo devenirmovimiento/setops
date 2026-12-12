@@ -9,6 +9,18 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+- (web) **Callar una regla de alerta en una sola caja.** Hasta ahora una regla solo se apagaba
+  para todas las cajas, con `SETOPS_ALERTA_*=no` y reiniciando. En el centro de alertas, cada
+  alerta que no es grave lleva «No avisar más de esto en caja1», con confirmación: la alerta
+  se resuelve sola en la vuelta siguiente y no vuelve a saltar en esa caja; en las demás sigue
+  igual. Se callan las de humedad, temperatura y CO₂ fuera de consigna, tiempo máximo,
+  reinicios repetidos, sensor congelado, sensores que discrepan, CO₂ que no baja, WiFi débil,
+  sustrato caliente, atomizadores forzados y sin hora; nunca las de sin conexión, fallo de
+  sensor, bomba bloqueada, reinicio por perro guardián o caída de tensión, ni las de
+  mantenimiento. En «Configuración» de la estación, «Alertas de esta caja» enseña lo callado,
+  desde cuándo y «Volver a avisar», que la devuelve con la espera empezando de cero, y
+  «Diagnóstico» dice de qué no avisa la caja. Migración 49 (tabla `alertas_calladas`), que se
+  aplica sola. La API de lectura y las métricas no cambian.
 - (web) **El resumen de cada mañana, completo.** El resumen diario por ntfy, el webhook o
   Telegram solo traía las tareas vencidas y las de hoy, y no salía sin ninguna. Ahora es el
   «Resumen de la mañana» (`/sistema`, «Alertas», la misma hora de antes): además de las
