@@ -1,7 +1,8 @@
 "use client";
 
-// La hora del resumen diario de tareas (src/lib/resumen-tareas.ts) en /sistema, «Alertas»:
-// un desplegable con las 24 horas y «Sin resumen». Funciona sin JavaScript.
+// La hora del resumen de la mañana (src/lib/resumen-tareas.ts) en /sistema, «Alertas»:
+// un desplegable con las 24 horas y «Sin resumen». Funciona sin JavaScript. La clave sigue
+// siendo `resumen_tareas_hora`: empezó siendo solo de tareas.
 
 import { guardarResumenTareas, type EstadoFormulario } from "../acciones";
 import { MensajeResultado } from "./compartidos";
@@ -16,10 +17,10 @@ export function FormularioResumenTareas({ hora, hayCanales }: { hora: number | n
   return (
     <form {...accion} className="formulario-mantenimiento" data-formulario-resumen-tareas>
       <Campo
-        etiqueta="Resumen diario de tareas"
+        etiqueta="Resumen de la mañana"
         ayuda={
           <>
-            Las tareas vencidas y las de hoy, una vez al día y solo si hay alguna, por los mismos canales que las alertas.
+            Una vez al día, por los mismos canales que las alertas: las tareas vencidas y las de hoy, los cambios de fase de los próximos días, las cajas que han estado fuera de consigna, los depósitos agotados o para dos días o menos y las oleadas que ya pueden llegar o se retrasan; las alertas activas, solo contadas. Solo sale si hay algo de eso.
             {hayCanales ? "" : " Ahora no hay ningún canal configurado: no saldrá hasta que lo haya."}
           </>
         }

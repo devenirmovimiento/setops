@@ -1,7 +1,7 @@
 // Se ejecuta una vez al arrancar el servidor (`next dev`, `next start` o `node server.js`
 // en el contenedor), antes de atender peticiones: aplica las migraciones pendientes y
 // arranca el recolector, el planificador de cambios de fase, el mantenimiento del histórico,
-// el informe semanal, el resumen diario de tareas, las copias programadas (si están configuradas) y el descubrimiento
+// el informe semanal, el resumen de la mañana, las copias programadas (si están configuradas) y el descubrimiento
 // por mDNS. En modo demo (`SETOPS_DEMO`, src/lib/demo.ts) antes siembra su propia base y
 // arranca dos estaciones simuladas (src/lib/demo-arranque.ts), y no arranca lo que escribe
 // fuera o avisa: copias, actualizador de firmware, informe, resumen de tareas ni mDNS.
@@ -47,7 +47,7 @@ export async function register() {
     const { iniciarInformeSemanal } = await import("./lib/informes");
     if (!demo) iniciarInformeSemanal();
 
-    // Resumen diario de tareas por los canales de notificación, a la hora elegida en
+    // Resumen de la mañana por los canales de notificación, a la hora elegida en
     // /sistema (apagado mientras no se elija); sin canales no envía nada.
     const { iniciarResumenTareas } = await import("./lib/resumen-tareas");
     if (!demo) iniciarResumenTareas();

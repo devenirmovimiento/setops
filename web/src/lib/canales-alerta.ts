@@ -1,5 +1,5 @@
 // Canales por los que salen las alertas (src/lib/alertas.ts), el informe semanal
-// (src/lib/informes.ts), el resumen diario de tareas (src/lib/resumen-tareas.ts) y los avisos
+// (src/lib/informes.ts), el resumen de la mañana (src/lib/resumen-tareas.ts) y los avisos
 // de las reglas de la persona (src/lib/reglas.ts) y los de las copias de seguridad programadas
 // (src/lib/copias-programadas.ts). Todos son opcionales y están apagados si
 // falta su variable:
@@ -35,6 +35,12 @@ export interface Notificacion {
   informe?: { semana: string; desde: string; hasta: string; ruta: string };
   /** Solo en `tipo: "tareas"`: el día (`AAAA-MM-DD`), cuántas hay vencidas y para hoy, y la ruta de /tareas. */
   tareas?: { dia: string; vencidas: number; hoy: number; ruta: string };
+  /**
+   * Solo en `tipo: "tareas"` (el resumen de la mañana, src/lib/resumen-tareas.ts): cuántos
+   * cambios de fase próximos, cajas fuera de consigna, depósitos agotados o para dos días o
+   * menos, oleadas que pueden llegar o se retrasan y alertas activas cuenta.
+   */
+  resumen?: { fases: number; cajas_fuera: number; depositos: number; oleadas: number; alertas: number };
   /** Solo en `tipo: "regla"`: la regla que se ha disparado y la ruta de su página en la web. */
   regla?: { id: number; nombre: string; ruta: string };
   /**
