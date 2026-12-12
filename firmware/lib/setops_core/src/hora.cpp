@@ -1,16 +1,35 @@
 #include "hora.h"
 
 #include <cmath>
+#include <cstddef>
 #include <cstring>
 #include <string>
 
+#include "diagnostico.h"
+
 namespace setops {
+
+const char* texto_origen_hora(OrigenHora origen) {
+  return origen == OrigenHora::Restaurada ? "restaurada" : "web";
+}
 
 void RelojPared::poner(int64_t epoch_s, int desfase_min, const CambioHora& cambio,
                        uint32_t ahora_s) {
   hay_ = true;
+  origen_ = OrigenHora::Web;
   epoch_base_s_ = epoch_s;
   ahora_base_s_ = ahora_s;
+  desfase_min_ = desfase_min;
+  cambio_ = cambio;
+}
+
+void RelojPared::restaurar(int64_t epoch_s, uint32_t edad_s, int desfase_min,
+                           const CambioHora& cambio, uint32_t ahora_s) {
+  hay_ = true;
+  origen_ = OrigenHora::Restaurada;
+  // La base, `edad_s` atrás: la resta sin signo de edad_s() aguanta que quede «antes» del 0.
+  epoch_base_s_ = epoch_s - static_cast<int64_t>(edad_s);
+  ahora_base_s_ = ahora_s - edad_s;
   desfase_min_ = desfase_min;
   cambio_ = cambio;
 }
@@ -41,6 +60,104 @@ int RelojPared::minuto_del_dia(uint32_t ahora_s) const {
   int64_t local = epoch_s(ahora_s) + static_cast<int64_t>(desfase_min(ahora_s)) * 60;
   int64_t segundo_del_dia = ((local % 86400) + 86400) % 86400;
   return static_cast<int>(segundo_del_dia / 60);
+}
+
+uint32_t crc32_ieee(const void* datos, size_t longitud) {
+  const uint8_t* bytes = static_cast<const uint8_t*>(datos);
+  uint32_t crc = 0xFFFFFFFFu;
+  for (size_t i = 0; i < longitud; i++) {
+    crc ^= bytes[i];
+    for (int bit = 0; bit < 8; bit++) crc = (crc >> 1) ^ (0xEDB88320u & (0u - (crc & 1u)));
+  }
+  return ~crc;
+}
+
+namespace {
+
+uint32_t crc_de(const HoraGuardada& copia) {
+  return crc32_ieee(&copia, offsetof(HoraGuardada, crc));
+}
+
+}  // namespace
+
+HoraGuardada guardar_hora(const RelojPared& reloj, uint32_t ahora_s, uint64_t rtc_us) {
+  HoraGuardada copia;
+  // Todo a cero, también el relleno entre campos: el CRC lo cubre.
+  std::memset(&copia, 0, sizeof(copia));
+  copia.rtc_us = rtc_us;
+  if (reloj.valida()) {
+    copia.magico = HORA_GUARDADA_MAGICO;
+    copia.origen = static_cast<uint8_t>(reloj.origen());
+    copia.epoch_s = reloj.epoch_s(ahora_s);
+    copia.edad_s = reloj.edad_s(ahora_s);
+    // El desfase y el cambio tal como se pusieron: si el cambio ya pasó, desfase_min() ya da el
+    // nuevo y restaurar lo mira otra vez con la hora restaurada.
+    copia.desfase_min = reloj.desfase_min(ahora_s);
+    CambioHora cambio;
+    if (reloj.cambio_pendiente(ahora_s, cambio)) {
+      copia.hay_cambio = 1;
+      copia.cambio_epoch_s = cambio.epoch_s;
+      copia.cambio_desfase_min = cambio.desfase_min;
+    }
+  }
+  copia.crc = crc_de(copia);
+  return copia;
+}
+
+const char* texto_resultado_restaurar(ResultadoRestaurar resultado) {
+  switch (resultado) {
+    case ResultadoRestaurar::Restaurada: return "restaurada";
+    case ResultadoRestaurar::MotivoArranque: return "el arranque borra la memoria RTC";
+    case ResultadoRestaurar::SinCopia: return "no hay copia";
+    case ResultadoRestaurar::CrcMalo: return "la copia está corrupta (CRC)";
+    case ResultadoRestaurar::RelojAtras: return "el reloj RTC va por detrás de la copia";
+    case ResultadoRestaurar::SaltoAbsurdo: return "la copia es demasiado vieja";
+    case ResultadoRestaurar::FueraDeRango: return "la hora guardada no vale";
+  }
+  return "desconocido";
+}
+
+bool reinicio_conserva_rtc(int causa) {
+  switch (causa) {
+    case causa_reinicio::SOFTWARE:
+    case causa_reinicio::PANICO:
+    case causa_reinicio::PERRO_INT:
+    case causa_reinicio::PERRO_TAREA:
+    case causa_reinicio::PERRO_OTRO:
+    case causa_reinicio::CPU_BLOQUEADA: return true;
+    default: return false;
+  }
+}
+
+ResultadoRestaurar restaurar_hora(const HoraGuardada& copia, int causa, uint64_t rtc_us_ahora,
+                                  uint32_t ahora_s, RelojPared& reloj) {
+  if (!reinicio_conserva_rtc(causa)) return ResultadoRestaurar::MotivoArranque;
+  if (copia.magico != HORA_GUARDADA_MAGICO) return ResultadoRestaurar::SinCopia;
+  if (copia.crc != crc_de(copia)) return ResultadoRestaurar::CrcMalo;
+  if (rtc_us_ahora < copia.rtc_us) return ResultadoRestaurar::RelojAtras;
+  uint64_t avance_s = (rtc_us_ahora - copia.rtc_us) / 1000000ULL;
+  if (avance_s > HORA_AVANCE_MAXIMO_S) return ResultadoRestaurar::SaltoAbsurdo;
+  int64_t epoch = copia.epoch_s + static_cast<int64_t>(avance_s);
+  uint64_t edad = static_cast<uint64_t>(copia.edad_s) + avance_s;
+  bool desfase_vale = copia.desfase_min >= DESFASE_MINIMO_MIN &&
+                      copia.desfase_min <= DESFASE_MAXIMO_MIN;
+  bool cambio_vale = copia.hay_cambio == 0 ||
+                     (copia.hay_cambio == 1 && copia.cambio_desfase_min >= DESFASE_MINIMO_MIN &&
+                      copia.cambio_desfase_min <= DESFASE_MAXIMO_MIN &&
+                      copia.cambio_epoch_s > copia.epoch_s);
+  if (epoch < HORA_EPOCH_MINIMO_S || epoch > HORA_EPOCH_MAXIMO_S || edad > UINT32_MAX ||
+      !desfase_vale || !cambio_vale ||
+      copia.origen > static_cast<uint8_t>(OrigenHora::Restaurada)) {
+    return ResultadoRestaurar::FueraDeRango;
+  }
+  CambioHora cambio;
+  if (copia.hay_cambio == 1) {
+    cambio.hay = true;
+    cambio.epoch_s = copia.cambio_epoch_s;
+    cambio.desfase_min = copia.cambio_desfase_min;
+  }
+  reloj.restaurar(epoch, static_cast<uint32_t>(edad), copia.desfase_min, cambio, ahora_s);
+  return ResultadoRestaurar::Restaurada;
 }
 
 namespace {
@@ -151,6 +268,7 @@ void hora_a_json(const RelojPared& reloj, uint32_t ahora_s, JsonObject destino) 
     destino["minuto_del_dia"] = nullptr;
     destino["edad_s"] = nullptr;
     destino["cambio"] = nullptr;
+    destino["origen"] = nullptr;
     return;
   }
   destino["epoch_s"] = reloj.epoch_s(ahora_s);
@@ -165,6 +283,7 @@ void hora_a_json(const RelojPared& reloj, uint32_t ahora_s, JsonObject destino) 
   } else {
     destino["cambio"] = nullptr;
   }
+  destino["origen"] = texto_origen_hora(reloj.origen());
 }
 
 }  // namespace setops

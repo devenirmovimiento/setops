@@ -3,7 +3,9 @@
 // El control no depende de la red ni de la web.
 #include <Arduino.h>
 
+#include <esp_attr.h>
 #include <esp_mac.h>
+#include <esp_rtc_time.h>
 #include <esp_system.h>
 #include <esp_task_wdt.h>
 #include <esp_timer.h>
@@ -43,6 +45,9 @@ static_assert(ESP_RST_BROWNOUT == setops::causa_reinicio::CAIDA_TENSION, "esp_re
 static_assert(ESP_RST_PWR_GLITCH == setops::causa_reinicio::PICO_TENSION, "esp_reset_reason_t");
 static_assert(ESP_RST_CPU_LOCKUP == setops::causa_reinicio::CPU_BLOQUEADA, "esp_reset_reason_t");
 
+// La copia de la hora en la memoria RTC: no se inicializa al arrancar (hora.h, HoraGuardada).
+RTC_NOINIT_ATTR setops::HoraGuardada copia_hora;
+
 namespace {
 
 // Tiempo que hay que mantener pulsado BOOT para abrir el portal.
@@ -52,6 +57,9 @@ const uint32_t CICLO_CONTROL_MS = 250;
 // Cada cuánto se guarda uptime_s en la NVS para saber, en el siguiente arranque, cuánto
 // duró este. Una escritura por hora: la flash no se gasta en marcha normal.
 const uint32_t PERIODO_UPTIME_S = 3600;
+// Cada cuánto se renueva la copia de la hora en la memoria RTC (RAM: no gasta nada). Con ella
+// fresca, lo que se suma al restaurarla es lo que tardó el reinicio.
+const uint32_t PERIODO_COPIA_HORA_MS = 5000;
 
 setops::Consignas consignas;
 setops::Entorno entorno;
@@ -65,9 +73,12 @@ setops::Composicion composicion;
 // fábrica y /api/estado lo cuenta en `fallos`.
 bool composicion_invalida = false;
 setops::LazoControl lazo;
-// Hora de pared que pone la web (PUT /api/hora). En RAM: tras un reinicio no hay hora y la luz
+// Hora de pared que pone la web (PUT /api/hora). En RAM, con su copia en la memoria RTC
+// (`copia_hora`, fuera del espacio de nombres anónimo): tras un reinicio por software, un pánico
+// o el perro guardián se restaura; tras un encendido o una caída de tensión no hay hora y la luz
 // queda apagada hasta el siguiente sondeo.
 setops::RelojPared hora;
+uint32_t ultima_copia_hora_ms = 0;
 // Parámetros de la luz, la recirculación y la bomba de rellenado (GET y PUT /api/funciones).
 // Se leen de la NVS en setup(); el lazo los lee en cada ciclo.
 setops::Funciones funciones;
@@ -121,6 +132,13 @@ uint32_t uptime_s() { return static_cast<uint32_t>(esp_timer_get_time() / 100000
 // Milisegundos desde el arranque, del mismo reloj y en 64 bits: los tramos de una prueba
 // de salida duran un segundo y con segundos enteros saldrían a medias.
 uint64_t uptime_ms() { return static_cast<uint64_t>(esp_timer_get_time() / 1000LL); }
+
+// Copia la hora a la memoria RTC con la lectura del reloj RTC, que sigue contando durante un
+// reinicio (esp_timer vuelve a cero). Sin hora, la copia no vale.
+void guardar_copia_hora() {
+  copia_hora = setops::guardar_hora(hora, uptime_s(), esp_rtc_get_time_us());
+  ultima_copia_hora_ms = millis();
+}
 
 // El id de la salida en esa posición de la composición del arranque; nullptr para Ninguno.
 // Apunta a la composición de salidas::, que no cambia hasta el siguiente arranque.
@@ -442,6 +460,15 @@ void setup() {
   Serial.println("[setops] Firmware " SETOPS_VERSION);
   motivo_reinicio = setops::texto_motivo_reinicio(static_cast<int>(esp_reset_reason()));
   Serial.printf("[setops] Motivo del reinicio: %s\n", motivo_reinicio);
+  {
+    setops::ResultadoRestaurar restaurada =
+        setops::restaurar_hora(copia_hora, static_cast<int>(esp_reset_reason()),
+                               esp_rtc_get_time_us(), uptime_s(), hora);
+    Serial.printf("[hora] Hora de antes del reinicio: %s\n",
+                  setops::texto_resultado_restaurar(restaurada));
+    // Desde ya, la copia es la de este arranque (sin hora, una que no vale).
+    guardar_copia_hora();
+  }
 
   if (!nvs_abierta) {
     Serial.println("[nvs] No se pudo abrir el almacenamiento; se usan valores de fábrica");
@@ -554,6 +581,7 @@ void setup() {
     }
   };
   entorno.hora = &hora;
+  entorno.hora_puesta = guardar_copia_hora;
   entorno.funciones = &funciones;
   entorno.guardar_funciones = almacen::guardar_funciones;
   // Primero queda guardado que ya no está bloqueada; solo entonces se rearma.
@@ -651,6 +679,8 @@ void loop() {
     almacen::guardar_uptime(uptime_s());
   }
 
+  if (ahora_ms - ultima_copia_hora_ms >= PERIODO_COPIA_HORA_MS) guardar_copia_hora();
+
   if (servidor::reinicio_pendiente(ahora_ms)) {
     Serial.println("[setops] Configuración o firmware nuevos: reiniciando");
     salidas::apagar_todo();
@@ -659,6 +689,8 @@ void loop() {
     if (rellenado_guardado == setops::RELLENADO_GUARDADO_LLENANDO) almacen::guardar_rellenado(0);
     // Un reinicio pedido sabe exactamente cuánto ha durado este arranque.
     almacen::guardar_uptime(uptime_s());
+    // Y la hora, para que la luz siga con su horario tras el reinicio.
+    guardar_copia_hora();
     delay(100);
     ESP.restart();
   }

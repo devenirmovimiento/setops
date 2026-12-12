@@ -538,7 +538,16 @@ export interface HoraPlaca {
   edad_s: number | null;
   /** El próximo cambio de hora que le dio la web, si aún no ha llegado. */
   cambio: CambioHora | null;
+  /**
+   * De dónde sale: `web` (la puso la web con `PUT /api/hora`) o `restaurada` (la placa la
+   * recuperó de su memoria RTC tras un reinicio por software, un pánico o el perro guardián).
+   * `null` sin hora. Falta en los firmwares anteriores al 0.25.0.
+   */
+  origen?: OrigenHora | null;
 }
+
+/** El campo `origen` de `GET /api/hora`. */
+export type OrigenHora = "web" | "restaurada";
 
 /** Cuerpo de `PUT /api/hora`. */
 export interface PeticionHora {

@@ -2,8 +2,10 @@
 // la red de las estaciones no inicia conexiones (nada de NTP): se la pone la web en cada sondeo
 // que lo necesite, con el desfase de su zona y el próximo cambio de hora, para que la placa siga
 // el horario de verano sin base de zonas. Solo la usa el horario de la luz (funciones.h). Vive
-// en RAM: un reinicio la pierde y la luz queda apagada (`sin_hora`) hasta el siguiente sondeo.
-// Lógica pura (sin Arduino).
+// en RAM, con una copia en la memoria RTC (`HoraGuardada`) que sobrevive a un reinicio por
+// software, un pánico o el perro guardián: tras uno de esos se restaura sumando lo que avanzó el
+// reloj RTC (`origen` = `restaurada`). Tras un encendido o una caída de tensión no hay hora y la
+// luz queda apagada (`sin_hora`) hasta el siguiente sondeo. Lógica pura (sin Arduino).
 #pragma once
 
 #include <ArduinoJson.h>
@@ -33,12 +35,25 @@ struct CambioHora {
   int desfase_min = 0;
 };
 
+// De dónde sale la hora que tiene la placa: la puso la web (`PUT /api/hora`) o se restauró de
+// la memoria RTC tras un reinicio por software.
+enum class OrigenHora : uint8_t { Web = 0, Restaurada = 1 };
+
+// "web" o "restaurada", el campo `origen` de GET /api/hora.
+const char* texto_origen_hora(OrigenHora origen);
+
 class RelojPared {
  public:
-  // Pone la hora: `epoch_s` (UTC) es la de `ahora_s` del reloj de marcha.
+  // Pone la hora: `epoch_s` (UTC) es la de `ahora_s` del reloj de marcha. Origen `web`.
   void poner(int64_t epoch_s, int desfase_min, const CambioHora& cambio, uint32_t ahora_s);
+  // La restaura tras un reinicio: `epoch_s` (UTC) es la de `ahora_s` y `edad_s`, los segundos
+  // que lleva desde que la puso la web (siguen contando: la web la renueva a las 6 h igual).
+  // `desfase_min` y `cambio`, los que se guardaron. Origen `restaurada`.
+  void restaurar(int64_t epoch_s, uint32_t edad_s, int desfase_min, const CambioHora& cambio,
+                 uint32_t ahora_s);
 
   bool valida() const { return hay_; }
+  OrigenHora origen() const { return origen_; }
   // Segundos desde que se puso; 0 sin hora.
   uint32_t edad_s(uint32_t ahora_s) const;
   // UTC; 0 sin hora.
@@ -52,11 +67,68 @@ class RelojPared {
 
  private:
   bool hay_ = false;
+  OrigenHora origen_ = OrigenHora::Web;
   int64_t epoch_base_s_ = 0;
   uint32_t ahora_base_s_ = 0;
   int desfase_min_ = 0;
   CambioHora cambio_;
 };
+
+// Copia de la hora en la memoria RTC (`RTC_NOINIT_ATTR` en src/main.cpp), que no se borra en un
+// reinicio por software, un pánico ni el perro guardián, pero sí al encender o con una caída de
+// tensión. Sin inicializadores: una variable RTC_NOINIT con constructor se pondría a cero al
+// arrancar. El CRC cubre todo lo anterior a él; con `magico` distinto, o sin hora al guardarla,
+// no vale. El firmware la reescribe cada pocos segundos, tras cada PUT /api/hora y justo antes de
+// reiniciar.
+struct HoraGuardada {
+  uint32_t magico;
+  uint8_t origen;  // OrigenHora
+  uint8_t hay_cambio;
+  uint8_t reservado[2];
+  int32_t desfase_min;
+  int32_t cambio_desfase_min;
+  uint32_t edad_s;  // segundos desde el PUT de la web en el momento de guardarla
+  int64_t epoch_s;  // UTC en el momento de guardarla
+  int64_t cambio_epoch_s;
+  uint64_t rtc_us;  // lectura del reloj RTC en ese momento
+  uint32_t crc;
+};
+
+// «SHOR». Cambia si cambia la forma de HoraGuardada: una copia de otro firmware no vale.
+constexpr uint32_t HORA_GUARDADA_MAGICO = 0x53484F52;
+// Más que esto entre la última copia y el arranque no es un reinicio: el reloj RTC se ha ido o la
+// copia es vieja. Se guarda cada pocos segundos y reiniciar tarda unos pocos.
+constexpr uint64_t HORA_AVANCE_MAXIMO_S = 900;
+
+// CRC-32 (IEEE, el de zlib) de `longitud` bytes.
+uint32_t crc32_ieee(const void* datos, size_t longitud);
+
+// La copia de `reloj` tal como está en `ahora_s`, con la lectura `rtc_us` del reloj RTC. Sin hora,
+// una copia que no vale (mágico 0).
+HoraGuardada guardar_hora(const RelojPared& reloj, uint32_t ahora_s, uint64_t rtc_us);
+
+// Por qué se restauró o no la hora al arrancar (para el registro por el puerto serie).
+enum class ResultadoRestaurar : uint8_t {
+  Restaurada,
+  MotivoArranque,  // encendido, caída de tensión u otro que borra la memoria RTC
+  SinCopia,        // mágico distinto: no hay copia, o no tenía hora
+  CrcMalo,
+  RelojAtras,      // el reloj RTC va por detrás de la copia: se reinició
+  SaltoAbsurdo,    // más de HORA_AVANCE_MAXIMO_S desde la copia
+  FueraDeRango,    // la hora o el desfase que saldrían no valen
+};
+
+const char* texto_resultado_restaurar(ResultadoRestaurar resultado);
+
+// Solo un reinicio que conserva la memoria y el reloj RTC: pedido por software, pánico, perro
+// guardián o CPU bloqueada (`causa_reinicio` de diagnostico.h).
+bool reinicio_conserva_rtc(int causa);
+
+// Restaura en `reloj` la hora de `copia` si el arranque `causa` la conserva, mágico y CRC valen
+// y el reloj RTC (`rtc_us_ahora`) ha avanzado poco: la hora es la guardada más lo avanzado.
+// Si no, no toca `reloj`.
+ResultadoRestaurar restaurar_hora(const HoraGuardada& copia, int causa, uint64_t rtc_us_ahora,
+                                  uint32_t ahora_s, RelojPared& reloj);
 
 // Lee el cuerpo de PUT /api/hora: `epoch_s` y `desfase_min` obligatorios, `cambio` opcional
 // (objeto con los dos, o null) y ningún otro campo. Todo o nada.
@@ -64,8 +136,8 @@ bool leer_hora(JsonObjectConst cuerpo, int64_t& epoch_s, int& desfase_min, Cambi
                std::vector<DetalleError>& errores);
 
 // El grupo `hora` de /api/estado y la respuesta de GET y PUT /api/hora:
-// {"valida":...,"epoch_s":...,"desfase_min":...,"minuto_del_dia":...,"edad_s":...,"cambio":...}.
-// Sin hora, todo null salvo `valida`.
+// {"valida":...,"epoch_s":...,"desfase_min":...,"minuto_del_dia":...,"edad_s":...,"cambio":...,
+// "origen":...}. Sin hora, todo null salvo `valida`.
 void hora_a_json(const RelojPared& reloj, uint32_t ahora_s, JsonObject destino);
 
 }  // namespace setops

@@ -399,13 +399,14 @@ fallo:
 | `pausa.restante_s` | entero | Segundos que le quedan; `0` si no hay pausa |
 | `prueba` | objeto | Prueba de una salida (`POST /api/prueba`), detrás de `pausa` (los ejemplos de arriba no lo muestran). Solo con la capacidad `prueba`. Ejemplo: `{"activa": true, "actuador": "ventilador", "restante_s": 4}` |
 | `fuera_de_servicio` | booleano | Estado general de la caja (`PUT /api/servicio`), detrás de `prueba` (los ejemplos de arriba no lo muestran). `true` = montada pero sin usar: no regula nada, todos los actuadores instalados van apagados con `motivo: "fuera_de_servicio"` y los sensores siguen midiendo. Solo con la capacidad `fuera_de_servicio`; si falta, la caja está en servicio |
-| `hora` | objeto | Hora de pared de la placa (`PUT /api/hora`), detrás de `fuera_de_servicio`. Solo con la capacidad `hora`. Ejemplos: `{"valida": true, "epoch_s": 1781520600, "desfase_min": 120, "minuto_del_dia": 750, "edad_s": 42, "cambio": {"epoch_s": 1792890000, "desfase_min": 60}}`, y sin hora `{"valida": false, "epoch_s": null, "desfase_min": null, "minuto_del_dia": null, "edad_s": null, "cambio": null}` |
-| `hora.valida` | booleano | La web se la ha puesto desde el último arranque. Una vez puesta no caduca: la placa la sigue contando con su reloj (deriva de unos segundos al día) |
+| `hora` | objeto | Hora de pared de la placa (`PUT /api/hora`), detrás de `fuera_de_servicio`. Solo con la capacidad `hora`. Ejemplos: `{"valida": true, "epoch_s": 1781520600, "desfase_min": 120, "minuto_del_dia": 750, "edad_s": 42, "cambio": {"epoch_s": 1792890000, "desfase_min": 60}, "origen": "web"}`, y sin hora `{"valida": false, "epoch_s": null, "desfase_min": null, "minuto_del_dia": null, "edad_s": null, "cambio": null, "origen": null}` |
+| `hora.valida` | booleano | La placa tiene hora: se la puso la web desde el último encendido (también antes de un reinicio por software, un pánico o el perro guardián, ver `origen`). Una vez puesta no caduca: la placa la sigue contando con su reloj (deriva de unos segundos al día) |
 | `hora.epoch_s` | entero \| null | Segundos UTC desde 1970 según la placa ahora |
 | `hora.desfase_min` | entero \| null | Desfase de la zona que vale ahora (ya aplicado el cambio de hora si ha pasado) |
 | `hora.minuto_del_dia` | entero \| null | Minuto de la hora local (0 a 1439): el que mira el horario de la luz |
 | `hora.edad_s` | entero \| null | Segundos desde el último `PUT /api/hora`. La web la vuelve a poner si falta, si tiene más de 6 h o si difiere de la suya más de 30 s |
 | `hora.cambio` | objeto \| null | El próximo cambio de hora que dio la web, si aún no ha llegado: `{"epoch_s", "desfase_min"}` |
+| `hora.origen` | string \| null | De dónde sale: `web` (la puso la web con `PUT /api/hora` en este arranque) o `restaurada` (la placa la recuperó de su memoria RTC tras un reinicio por software, un pánico o el perro guardián, sumando lo que tardó; `edad_s` sigue contando desde el `PUT`). `null` sin hora. Desde el firmware 0.25.0: si falta, es un firmware anterior y la hora siempre es de la web |
 | `rellenado` | objeto | La bomba de rellenado, detrás de `hora`. **Solo sale si la composición tiene una salida de `rellenado` montada** (capacidad `rellenado`). Ejemplo: `{"estado": "bloqueada", "causa": "sin_nivel", "llenando_s": 0, "llenados_24h": 1, "espera_s": 0}` |
 | `rellenado.estado` | string | `reposo`, `llenando` o `bloqueada` (hasta que una persona la rearme, `POST /api/rellenado/rearmar`) |
 | `rellenado.causa` | string \| null | Por qué está bloqueada: `sin_nivel` (agotó `rellenado.max_s` sin que el flotador dijera agua), `limite_diario` (le tocaba un llenado más de `rellenados_dia_max` en 24 h) o `reinicio` (la placa se reinició a medio llenado); `null` si no lo está |
@@ -620,8 +621,10 @@ desactivar desde la API:
   Empezar una pausa de mantenimiento la corta. Vive en RAM: un reinicio la corta, y al
   arrancar todo queda apagado.
 - **Luz** (capacidad `luz`): encendida solo dentro de su horario y con hora de pared
-  (`PUT /api/hora`). **Sin hora, apagada** (`sin_hora`, y el fallo `hora`): tras un reinicio
-  hasta el siguiente sondeo de la web; es el estado seguro. Con hora sigue su horario con la
+  (`PUT /api/hora`). **Sin hora, apagada** (`sin_hora`, y el fallo `hora`): tras un encendido
+  o una caída de tensión, hasta el siguiente sondeo de la web; es el estado seguro. Tras un
+  reinicio por software (actualización, composición, nombre), un pánico o el perro guardián la
+  hora se restaura de la memoria RTC (`hora.origen`) y la luz sigue con su horario. Con hora sigue su horario con la
   web parada, cambio de hora incluido (el que le dio la web; el siguiente, no). No depende de
   ningún sensor. **La pausa de mantenimiento no la apaga** (quien abre la caja necesita ver;
   ni calienta ni moja); fuera de servicio, sí. Como mucho **20 h seguidas** encendida: al
@@ -1526,8 +1529,15 @@ guarda aunque repita lo que hay.
 
 La hora de pared de la placa (capacidad `hora`). La placa no tiene hora propia y **la red de
 las estaciones no inicia conexiones** (nada de NTP): se la pone la web. Solo la usa el horario
-de la luz. Vive en RAM: un reinicio la pierde (la luz queda apagada con `sin_hora` hasta el
-siguiente `PUT`).
+de la luz. Vive en RAM, con una copia en la memoria RTC de la placa (desde el 0.25.0):
+
+- **Reinicio por software** (actualización por WiFi, cambio de composición, de polaridad o de
+  nombre), **pánico** o **perro guardián**: la placa la restaura al arrancar con lo que avanzó
+  su reloj RTC mientras tanto, y `origen` pasa a `restaurada`. La copia se renueva cada 5 s,
+  tras cada `PUT` y justo antes de un reinicio pedido; lleva número mágico y CRC, y no se usa
+  si no cuadra, si el reloj RTC va hacia atrás o si han pasado más de 15 min desde la copia.
+- **Encendido o caída de tensión**: la memoria RTC se borra y no hay hora (la luz queda
+  apagada con `sin_hora` hasta el siguiente `PUT`), como antes del 0.25.0.
 
 ```http
 PUT /api/hora HTTP/1.1
@@ -1546,7 +1556,7 @@ Cualquier otro campo es un error. Responde `200` con el grupo `hora` de `GET /ap
 (`GET /api/hora` también):
 
 ```json
-{ "valida": true, "epoch_s": 1792888200, "desfase_min": 120, "minuto_del_dia": 150, "edad_s": 0, "cambio": { "epoch_s": 1792890000, "desfase_min": 60 } }
+{ "valida": true, "epoch_s": 1792888200, "desfase_min": 120, "minuto_del_dia": 150, "edad_s": 0, "cambio": { "epoch_s": 1792890000, "desfase_min": 60 }, "origen": "web" }
 ```
 
 Pide el **token de las escrituras** como las demás (no la contraseña de actualización).

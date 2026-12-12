@@ -5,7 +5,7 @@
 // zonas propia. La validación es copia de `leer_hora` del firmware (lib/setops_core/src/hora.cpp).
 
 import { desfase } from "../zona-horaria";
-import type { CambioHora, DetalleError, HoraPlaca, PeticionHora } from "./tipos";
+import type { CambioHora, DetalleError, HoraPlaca, OrigenHora, PeticionHora } from "./tipos";
 
 /** 2026-01-01T00:00:00Z: una hora anterior es un reloj sin poner. */
 export const HORA_EPOCH_MINIMO_S = 1_767_225_600;
@@ -136,15 +136,31 @@ export function validarHora(cuerpo: unknown): ResultadoHora {
  * de su reloj de marcha (`uptime_s`) y lo que da después. Lo usa el simulador.
  */
 export class RelojPared {
-  private puesta: { epoch_s: number; uptime_s: number; desfase_min: number; cambio: CambioHora | null } | null = null;
+  private puesta: {
+    epoch_s: number;
+    uptime_s: number;
+    desfase_min: number;
+    cambio: CambioHora | null;
+    origen: OrigenHora;
+  } | null = null;
 
   poner(p: PeticionHora, uptime_s: number): void {
-    this.puesta = { epoch_s: p.epoch_s, uptime_s, desfase_min: p.desfase_min, cambio: p.cambio };
+    this.puesta = { epoch_s: p.epoch_s, uptime_s, desfase_min: p.desfase_min, cambio: p.cambio, origen: "web" };
   }
 
-  /** Un reinicio la pierde. */
+  /** Un encendido o una caída de tensión la pierden. */
   olvidar(): void {
     this.puesta = null;
+  }
+
+  /**
+   * Un reinicio por software, un pánico o el perro guardián la conservan, como la copia en la
+   * memoria RTC del firmware: sigue contando (también `edad_s`) desde `uptime_antes_s`, el
+   * reloj de marcha al reiniciarse, y pasa a `restaurada`. El reinicio aquí no tarda nada.
+   */
+  conservarTrasReinicio(uptime_antes_s: number): void {
+    if (!this.puesta) return;
+    this.puesta = { ...this.puesta, uptime_s: this.puesta.uptime_s - uptime_antes_s, origen: "restaurada" };
   }
 
   valida(): boolean {
@@ -172,7 +188,7 @@ export class RelojPared {
   /** El grupo `hora` de `/api/estado`. */
   json(uptime_s: number): HoraPlaca {
     const p = this.puesta;
-    if (!p) return { valida: false, epoch_s: null, desfase_min: null, minuto_del_dia: null, edad_s: null, cambio: null };
+    if (!p) return { valida: false, epoch_s: null, desfase_min: null, minuto_del_dia: null, edad_s: null, cambio: null, origen: null };
     const epoch = this.epoch_s(uptime_s)!;
     return {
       valida: true,
@@ -181,6 +197,7 @@ export class RelojPared {
       minuto_del_dia: this.minutoDelDia(uptime_s),
       edad_s: Math.floor(uptime_s - p.uptime_s),
       cambio: p.cambio && epoch < p.cambio.epoch_s ? { ...p.cambio } : null,
+      origen: p.origen,
     };
   }
 }

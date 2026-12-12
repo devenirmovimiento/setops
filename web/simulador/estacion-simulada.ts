@@ -643,7 +643,11 @@ export class EstacionSimulada {
    * `luz`, `recirculacion` y `rellenado`; opción `sinHora`).
    */
   readonly conHora: boolean;
-  /** La hora que le puso la web (`PUT /api/hora`). En RAM: un reinicio la pierde. */
+  /**
+   * La hora que le puso la web (`PUT /api/hora`). En RAM, con su copia en la memoria RTC: un
+   * reinicio pedido, un pánico o el perro guardián la conservan (`restaurada`); un encendido o
+   * una caída de tensión la pierden.
+   */
   readonly reloj = new RelojPared();
   /** `/api/funciones`, como la clave `funciones` de la NVS: sobrevive a los reinicios. */
   funciones: FuncionesEstacion = structuredClone(FUNCIONES_DE_FABRICA);
@@ -1339,6 +1343,7 @@ export class EstacionSimulada {
   reiniciar(motivo: MotivoReinicio): void {
     this.apuntarArranque(motivo);
     this.motivoReinicio = motivo;
+    const uptimeAntes_s = this.uptime_s;
     this.uptime_s = 0;
     this.ultimaLectura = { sht45: 0, scd40: 0 };
     this.scd40EstableDesde_s = 0;
@@ -1362,10 +1367,15 @@ export class EstacionSimulada {
     if (this.falloBus) this.falloBus.desde_s = 0;
     for (const a of Object.values(this.actuadores)) Object.assign(a, actuador(a.instalado));
     for (const e of this.extras) Object.assign(e.a, actuador(e.a.instalado));
-    // La hora vive en RAM; la recirculación empieza de nuevo. La bomba, como su clave de la
+    // La hora vive en RAM y en la memoria RTC, que solo un encendido o una caída de tensión
+    // borran; la recirculación empieza de nuevo. La bomba, como su clave de la
     // NVS: bloqueada sigue bloqueada y, a medio llenado, queda bloqueada por `reinicio`, salvo
     // en un reinicio pedido, que la para sabiendo que la para.
-    this.reloj.olvidar();
+    if (motivo === "reinicio_pedido" || motivo === "panico" || motivo === "perro_guardian") {
+      this.reloj.conservarTrasReinicio(uptimeAntes_s);
+    } else {
+      this.reloj.olvidar();
+    }
     this.recirculacionDesde_s = null;
     this.contactoAguaDesde_s = null;
     this.bombeado_s = 0;

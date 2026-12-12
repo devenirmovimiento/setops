@@ -232,7 +232,8 @@ Respuesta respuesta_hora(const Entorno& entorno) {
 }
 
 // PUT /api/hora. La pone la web (la red de las estaciones no inicia conexiones): no se guarda
-// en la NVS, vive hasta el siguiente reinicio.
+// en la NVS; vive en RAM con su copia en la memoria RTC, que solo sobrevive a un reinicio por
+// software, un pánico o el perro guardián (hora.h).
 Respuesta cambiar_hora(const Peticion& peticion, Entorno& entorno) {
   JsonDocument documento;
   Respuesta error;
@@ -246,6 +247,7 @@ Respuesta cambiar_hora(const Peticion& peticion, Entorno& entorno) {
                            errores);
   }
   entorno.hora->poner(epoch_s, desfase_min, cambio, entorno.reloj_s());
+  if (entorno.hora_puesta) entorno.hora_puesta();
   return respuesta_hora(entorno);
 }
 
