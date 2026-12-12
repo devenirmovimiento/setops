@@ -9,6 +9,11 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+- (firmware) **No escribir en la NVS lo que no cambia (firmware 0.26.1).** Guardar las
+  funciones, las consignas, el nombre o los ajustes con lo mismo que ya había ya no escribe en la
+  flash (como la composición y el rellenado), y si cambia se sigue releyendo lo escrito. Al
+  guardar una red WiFi abierta, si no se puede borrar la clave de la red anterior ahora falla en
+  vez de decir que se guardó. La comparación está en `escritura.cpp` con su test.
 - (web) **Fuera el código muerto, y un test que no lo deje volver.** Sin cambio visible. Se
   borran las exportaciones que no usaba nadie (`olvidarConsumoDeReceta`, `hayCultivosEnCurso`,
   `valorHora`, `materialesTexto`, `aplicaMascara`, `salidasAnadidas`, `sensoresDe`,
