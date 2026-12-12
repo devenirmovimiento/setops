@@ -15,10 +15,10 @@ import {
   textoMinuto,
   validarFunciones,
 } from "./api-estacion/funciones";
-import type { DetalleError, FuncionesEstacion, FuncionesParciales } from "./api-estacion/tipos";
+import type { DetalleError, FuncionesEstacion, FuncionesParciales, GrupoFunciones } from "./api-estacion/tipos";
 import { duracion } from "./duracion";
 
-export type GrupoFuncion = keyof FuncionesEstacion;
+export type GrupoFuncion = GrupoFunciones;
 export const GRUPOS_FUNCION: readonly GrupoFuncion[] = ["luz", "recirculacion", "rellenado"];
 
 export interface ValoresLuz {

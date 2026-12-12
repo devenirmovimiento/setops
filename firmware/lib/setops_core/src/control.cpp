@@ -363,7 +363,11 @@ void LazoControl::sin_instalar(int i, uint32_t ahora_s, uint32_t maximo_s, uint3
 }
 
 const SalidasControl& LazoControl::actualizar(const EntradasControl& entradas,
-                                              const Consignas& consignas) {
+                                              const Consignas& consignas_dia) {
+  // Con el ciclo día y noche, las del tramo en vigor; sin hora de pared, las de día. Todo lo
+  // demás (tiempos máximos, pausas, vigilantes) sigue igual con las que toquen.
+  const Consignas& consignas = consignas_en_vigor(consignas_dia, entradas.funciones.ciclo,
+                                                  entradas.hora_valida, entradas.minuto_del_dia);
   const uint32_t ahora = entradas.ahora_s;
   // Los ids apuntan a la configuración de este lazo (también si se copió de otro).
   for (int i = 0; i < cuantas_extras_; i++) salidas_.extras[i].id = config_extras_[i].id.c_str();

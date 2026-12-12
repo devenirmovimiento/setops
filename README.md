@@ -14,9 +14,10 @@ ejecuta en local para monitorizarlas y ajustarlas.
 
 - **`firmware/`**: PlatformIO + framework Arduino para ESP32 DevKit de 38 pines.
   Cada estación funciona sola aunque la web esté apagada: el lazo de control corre en
-  el ESP32 y las consignas quedan en su memoria (NVS). Lo que sí depende de la web son los
-  horarios: los cambios de fase programados y el ciclo día y noche de consignas; con la web
-  parada, la caja se queda con las últimas consignas que recibió. Expone una API HTTP JSON en la LAN
+  el ESP32 y las consignas quedan en su memoria (NVS). El ciclo día y noche de consignas lo
+  lleva la placa desde el firmware 0.27.0 (sigue cambiando de tramo con la web parada). Lo que
+  sí depende de la web son los cambios de fase programados (y, con un firmware anterior, ese
+  ciclo): con la web parada, la caja se queda con las últimas consignas que recibió. Expone una API HTTP JSON en la LAN
   y se anuncia por mDNS (`setops-<nombre>.local`, servicio `_setops._tcp`). El contrato
   de esa API está en [docs/api.md](docs/api.md).
 - **`web/`**: Next.js (App Router, TypeScript). Se ejecuta en local con `npm run dev` o

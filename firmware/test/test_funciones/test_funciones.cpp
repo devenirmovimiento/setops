@@ -1,7 +1,8 @@
 // Luz con horario y recirculación del aire: sus parámetros (`/api/funciones`) y lo que decide el
 // lazo. La luz solo depende de la hora: sin hora, apagada; en pausa de mantenimiento, encendida;
 // fuera de servicio, apagada; nunca más de 20 h seguidas. La recirculación no depende de ningún
-// sensor y se apaga en pausa y fuera de servicio.
+// sensor y se apaga en pausa y fuera de servicio. Y el grupo `ciclo`: el ciclo día y noche de
+// las consignas (lo que hace el lazo con él está en test_control).
 #include <unity.h>
 
 #include <cstring>
@@ -9,6 +10,7 @@
 
 #include "api.h"
 #include "control.h"
+#include "estado.h"
 #include "funciones.h"
 #include "hora.h"
 
@@ -232,7 +234,13 @@ void test_get_y_put_de_funciones() {
   TEST_ASSERT_EQUAL_STRING(
       "{\"luz\":{\"encender_min\":480,\"apagar_min\":1200},"
       "\"recirculacion\":{\"periodo_s\":1800,\"duracion_s\":120,\"con_niebla\":true},"
-      "\"rellenado\":{\"max_s\":30,\"pausa_s\":1800,\"rellenados_dia_max\":4}}",
+      "\"rellenado\":{\"max_s\":30,\"pausa_s\":1800,\"rellenados_dia_max\":4},"
+      "\"ciclo\":{\"activo\":false,\"dia_desde_min\":480,\"noche_desde_min\":1200,\"noche\":"
+      "{\"humedad\":{\"objetivo_pct\":90,\"banda_pct\":5,\"rafaga_s\":120,\"reposo_s\":0},"
+      "\"co2\":{\"maximo_ppm\":800},\"temperatura\":{\"objetivo_c\":21,\"banda_c\":1.5},"
+      "\"renovacion\":{\"periodo_s\":900,\"duracion_s\":60},"
+      "\"tiempos_maximos\":{\"atomizadores_s\":120,\"ventilador_s\":900,\"calentador_s\":600,"
+      "\"pausa_s\":300}}}}",
       r.cuerpo.c_str());
   r = put_funciones("{\"luz\":{\"encender_min\":420}}");
   TEST_ASSERT_EQUAL(200, r.codigo);
@@ -453,6 +461,236 @@ void test_la_recirculacion_lleva_el_tiempo_maximo_del_ventilador() {
   TEST_ASSERT_EQUAL(300, aire(tope).bloqueo_restante_s);
 }
 
+// --- Ciclo día y noche de las consignas ---
+
+void test_ciclo_de_fabrica_apagado_y_tramo_de_dia() {
+  Funciones f = funciones_de_fabrica();
+  TEST_ASSERT_FALSE(f.ciclo.activo);
+  TEST_ASSERT_EQUAL(480, f.ciclo.dia_desde_min);
+  TEST_ASSERT_EQUAL(1200, f.ciclo.noche_desde_min);
+  // Apagado, siempre de día, sea la hora que sea.
+  TEST_ASSERT_TRUE(tramo_en_vigor(f.ciclo, true, 0) == Tramo::Dia);
+  TEST_ASSERT_TRUE(tramo_en_vigor(f.ciclo, true, 1300) == Tramo::Dia);
+  TEST_ASSERT_EQUAL_STRING("dia", texto_tramo(Tramo::Dia));
+  TEST_ASSERT_EQUAL_STRING("noche", texto_tramo(Tramo::Noche));
+}
+
+void test_ciclo_cambia_de_tramo_a_su_hora_y_cruza_la_medianoche() {
+  CicloDiaNoche c;
+  c.activo = true;  // día desde las 08:00, noche desde las 20:00: la noche cruza la medianoche
+  TEST_ASSERT_TRUE(tramo_en_vigor(c, true, 479) == Tramo::Noche);
+  TEST_ASSERT_TRUE(tramo_en_vigor(c, true, 480) == Tramo::Dia);
+  TEST_ASSERT_TRUE(tramo_en_vigor(c, true, 1199) == Tramo::Dia);
+  TEST_ASSERT_TRUE(tramo_en_vigor(c, true, 1200) == Tramo::Noche);
+  TEST_ASSERT_TRUE(tramo_en_vigor(c, true, 1439) == Tramo::Noche);
+  TEST_ASSERT_TRUE(tramo_en_vigor(c, true, 0) == Tramo::Noche);
+  // Al revés: el día cruza la medianoche (día desde las 22:00, noche desde las 06:00).
+  c.dia_desde_min = 1320;
+  c.noche_desde_min = 360;
+  TEST_ASSERT_TRUE(tramo_en_vigor(c, true, 0) == Tramo::Dia);
+  TEST_ASSERT_TRUE(tramo_en_vigor(c, true, 359) == Tramo::Dia);
+  TEST_ASSERT_TRUE(tramo_en_vigor(c, true, 360) == Tramo::Noche);
+  TEST_ASSERT_TRUE(tramo_en_vigor(c, true, 1319) == Tramo::Noche);
+  TEST_ASSERT_TRUE(tramo_en_vigor(c, true, 1320) == Tramo::Dia);
+}
+
+void test_ciclo_sin_hora_o_con_un_minuto_absurdo_es_de_dia() {
+  CicloDiaNoche c;
+  c.activo = true;
+  TEST_ASSERT_TRUE(tramo_en_vigor(c, false, 0) == Tramo::Dia);
+  TEST_ASSERT_TRUE(tramo_en_vigor(c, false, -1) == Tramo::Dia);
+  TEST_ASSERT_TRUE(tramo_en_vigor(c, true, -1) == Tramo::Dia);
+  TEST_ASSERT_TRUE(tramo_en_vigor(c, true, 1440) == Tramo::Dia);
+  // Un ciclo con las dos horas iguales no pasa la validación; si llegara, de día.
+  c.noche_desde_min = c.dia_desde_min;
+  TEST_ASSERT_TRUE(tramo_en_vigor(c, true, 0) == Tramo::Dia);
+  // Las consignas en vigor son las de día: la misma referencia.
+  c = CicloDiaNoche();
+  c.activo = true;
+  c.noche.humedad_objetivo_pct = 80;
+  TEST_ASSERT_TRUE(&consignas_en_vigor(consignas, c, false, 0) == &consignas);
+  TEST_ASSERT_TRUE(&consignas_en_vigor(consignas, c, true, 600) == &consignas);
+  TEST_ASSERT_TRUE(&consignas_en_vigor(consignas, c, true, 0) == &c.noche);
+}
+
+void test_ciclo_put_parcial_y_las_de_noche_se_validan_enteras() {
+  Funciones r = funciones_de_fabrica();
+  std::vector<DetalleError> errores;
+  TEST_ASSERT_TRUE(combinar(
+      "{\"ciclo\":{\"activo\":true,\"dia_desde_min\":420,\"noche_desde_min\":1260,"
+      "\"noche\":{\"humedad\":{\"objetivo_pct\":85},\"temperatura\":{\"objetivo_c\":17.5}}}}",
+      r, r, errores));
+  TEST_ASSERT_TRUE(r.ciclo.activo);
+  TEST_ASSERT_EQUAL(420, r.ciclo.dia_desde_min);
+  TEST_ASSERT_EQUAL(1260, r.ciclo.noche_desde_min);
+  TEST_ASSERT_EQUAL_DOUBLE(85, r.ciclo.noche.humedad_objetivo_pct);
+  TEST_ASSERT_EQUAL_DOUBLE(17.5, r.ciclo.noche.temperatura_objetivo_c);
+  // Lo que no se nombra de la noche se queda como estaba; los demás grupos, también.
+  TEST_ASSERT_EQUAL_DOUBLE(5, r.ciclo.noche.humedad_banda_pct);
+  TEST_ASSERT_EQUAL(800, r.ciclo.noche.co2_maximo_ppm);
+  TEST_ASSERT_EQUAL(480, r.luz.encender_min);
+  // Un cambio parcial posterior de la noche parte de lo que hay.
+  TEST_ASSERT_TRUE(combinar("{\"ciclo\":{\"noche\":{\"co2\":{\"maximo_ppm\":1200}}}}", r, r, errores));
+  TEST_ASSERT_EQUAL(1200, r.ciclo.noche.co2_maximo_ppm);
+  TEST_ASSERT_EQUAL_DOUBLE(85, r.ciclo.noche.humedad_objetivo_pct);
+
+  const Funciones antes = r;
+  // Rangos de las consignas, con el campo detrás de `ciclo.noche.`.
+  errores.clear();
+  TEST_ASSERT_FALSE(combinar("{\"ciclo\":{\"noche\":{\"humedad\":{\"objetivo_pct\":40}}}}", r, r, errores));
+  TEST_ASSERT_TRUE(hay_error(errores, "ciclo.noche.humedad.objetivo_pct"));
+  errores.clear();
+  TEST_ASSERT_FALSE(combinar("{\"ciclo\":{\"noche\":{\"temperatura\":{\"objetivo_c\":31}}}}", r, r, errores));
+  TEST_ASSERT_TRUE(hay_error(errores, "ciclo.noche.temperatura.objetivo_c"));
+  errores.clear();
+  TEST_ASSERT_FALSE(combinar("{\"ciclo\":{\"noche\":{\"tiempos_maximos\":{\"calentador_s\":1801}}}}", r, r, errores));
+  TEST_ASSERT_TRUE(hay_error(errores, "ciclo.noche.tiempos_maximos.calentador_s"));
+  // Reglas entre campos: objetivo + banda, renovación más corta que su periodo y que el
+  // máximo del ventilador de la noche, reposo más corto que la pausa de la noche.
+  errores.clear();
+  TEST_ASSERT_FALSE(combinar("{\"ciclo\":{\"noche\":{\"humedad\":{\"objetivo_pct\":96}}}}", r, r, errores));
+  TEST_ASSERT_TRUE(hay_error(errores, "ciclo.noche.humedad"));
+  errores.clear();
+  TEST_ASSERT_FALSE(combinar("{\"ciclo\":{\"noche\":{\"temperatura\":{\"objetivo_c\":30,\"banda_c\":3}}}}", r, r, errores));
+  TEST_ASSERT_TRUE(hay_error(errores, "ciclo.noche.temperatura"));
+  errores.clear();
+  TEST_ASSERT_FALSE(combinar("{\"ciclo\":{\"noche\":{\"renovacion\":{\"periodo_s\":60,\"duracion_s\":60}}}}", r, r, errores));
+  TEST_ASSERT_TRUE(hay_error(errores, "ciclo.noche.renovacion"));
+  errores.clear();
+  TEST_ASSERT_FALSE(combinar("{\"ciclo\":{\"noche\":{\"tiempos_maximos\":{\"ventilador_s\":30}}}}", r, r, errores));
+  TEST_ASSERT_TRUE(hay_error(errores, "ciclo.noche.renovacion.duracion_s"));
+  errores.clear();
+  TEST_ASSERT_FALSE(combinar("{\"ciclo\":{\"noche\":{\"humedad\":{\"reposo_s\":300}}}}", r, r, errores));
+  TEST_ASSERT_TRUE(hay_error(errores, "ciclo.noche.humedad.reposo_s"));
+  // Campos y tipos.
+  errores.clear();
+  TEST_ASSERT_FALSE(combinar("{\"ciclo\":{\"noche\":{\"luz\":{\"lux\":3}}}}", r, r, errores));
+  TEST_ASSERT_TRUE(hay_error(errores, "ciclo.noche.luz"));
+  errores.clear();
+  TEST_ASSERT_FALSE(combinar("{\"ciclo\":{\"noche\":7}}", r, r, errores));
+  TEST_ASSERT_TRUE(hay_error(errores, "ciclo.noche"));
+  errores.clear();
+  TEST_ASSERT_FALSE(combinar("{\"ciclo\":{\"activo\":1}}", r, r, errores));
+  TEST_ASSERT_TRUE(hay_error(errores, "ciclo.activo"));
+  errores.clear();
+  TEST_ASSERT_FALSE(combinar("{\"ciclo\":{\"dia_desde_min\":1440}}", r, r, errores));
+  TEST_ASSERT_TRUE(hay_error(errores, "ciclo.dia_desde_min"));
+  errores.clear();
+  TEST_ASSERT_FALSE(combinar("{\"ciclo\":{\"tramo\":\"noche\"}}", r, r, errores));
+  TEST_ASSERT_TRUE(hay_error(errores, "ciclo.tramo"));
+  // El día y la noche no pueden empezar a la vez.
+  errores.clear();
+  TEST_ASSERT_FALSE(combinar("{\"ciclo\":{\"noche_desde_min\":420}}", r, r, errores));
+  TEST_ASSERT_TRUE(hay_error(errores, "ciclo.noche_desde_min"));
+  // Todo o nada: un grupo bueno no entra si el ciclo no vale.
+  errores.clear();
+  TEST_ASSERT_FALSE(combinar(
+      "{\"luz\":{\"encender_min\":420},\"ciclo\":{\"noche\":{\"co2\":{\"maximo_ppm\":399}}}}", r, r, errores));
+  TEST_ASSERT_TRUE(r == antes);
+}
+
+void test_ciclo_nvs_ida_y_vuelta_y_una_noche_ilegible_lo_deja_apagado() {
+  Funciones f = funciones_de_fabrica();
+  f.ciclo.activo = true;
+  f.ciclo.dia_desde_min = 390;
+  f.ciclo.noche_desde_min = 1290;
+  f.ciclo.noche.humedad_objetivo_pct = 86.5;
+  f.ciclo.noche.temperatura_objetivo_c = 16.2;
+  f.ciclo.noche.max_calentador_s = 300;
+  f.luz.encender_min = 600;
+  Funciones leida;
+  TEST_ASSERT_TRUE(leer_texto(serializar_funciones(f).c_str(), leida));
+  TEST_ASSERT_TRUE(leida == f);
+  // Un guardado de antes del ciclo: apagado y con las de noche de fábrica.
+  TEST_ASSERT_TRUE(leer_texto("{\"luz\":{\"encender_min\":600}}", leida));
+  TEST_ASSERT_FALSE(leida.ciclo.activo);
+  TEST_ASSERT_EQUAL_DOUBLE(90, leida.ciclo.noche.humedad_objetivo_pct);
+  // Unas de noche que no se entienden (otro firmware): el ciclo queda apagado y de fábrica,
+  // y los demás grupos se conservan. Se regula con las de día.
+  TEST_ASSERT_TRUE(leer_texto(
+      "{\"luz\":{\"encender_min\":660},\"ciclo\":{\"activo\":true,\"dia_desde_min\":300,"
+      "\"noche\":{\"humedad\":{\"objetivo_pct\":20}}}}",
+      leida));
+  TEST_ASSERT_EQUAL(660, leida.luz.encender_min);
+  TEST_ASSERT_FALSE(leida.ciclo.activo);
+  TEST_ASSERT_EQUAL(480, leida.ciclo.dia_desde_min);
+  TEST_ASSERT_EQUAL_DOUBLE(90, leida.ciclo.noche.humedad_objetivo_pct);
+  // Un campo de más en el ciclo, de un firmware posterior, se ignora.
+  TEST_ASSERT_TRUE(leer_texto("{\"ciclo\":{\"activo\":true,\"atardecer_min\":30}}", leida));
+  TEST_ASSERT_TRUE(leida.ciclo.activo);
+}
+
+void test_ciclo_el_put_mas_grande_cabe_en_el_cuerpo_y_se_guarda() {
+  // El cuerpo más largo que puede mandar un cliente: todos los grupos con todos sus campos, tal
+  // como los devuelve el GET (los valores más largos de cada rango).
+  Funciones f = funciones_de_fabrica();
+  f.luz.encender_min = 1439;
+  f.luz.apagar_min = 1000;
+  f.recirculacion = {86400, 3600, false};
+  f.rellenado = {300, 86400, 48};
+  f.ciclo.activo = false;
+  f.ciclo.dia_desde_min = 1438;
+  f.ciclo.noche_desde_min = 1439;
+  Consignas& n = f.ciclo.noche;
+  n.humedad_objetivo_pct = 88.5;
+  n.humedad_banda_pct = 9.5;
+  n.humedad_rafaga_s = 600;
+  n.humedad_reposo_s = 599;
+  n.co2_maximo_ppm = 5000;
+  n.temperatura_objetivo_c = 26.9;
+  n.temperatura_banda_c = 4.9;
+  n.renovacion_periodo_s = 7200;
+  n.renovacion_duracion_s = 600;
+  n.max_atomizadores_s = 600;
+  n.max_ventilador_s = 3600;
+  n.max_calentador_s = 1800;
+  n.max_pausa_s = 1800;
+  consignas.max_ventilador_s = 3600;
+  std::string cuerpo = serializar_funciones(f);
+  TEST_ASSERT_TRUE(cuerpo.size() <= CUERPO_MAXIMO / 2);
+  Respuesta r = put_funciones(cuerpo);
+  TEST_ASSERT_EQUAL(200, r.codigo);
+  TEST_ASSERT_EQUAL(1, guardadas);
+  TEST_ASSERT_TRUE(funciones_api == f);
+  TEST_ASSERT_EQUAL_STRING(cuerpo.c_str(), r.cuerpo.c_str());
+}
+
+void test_ciclo_put_que_no_vale_da_422_y_no_guarda() {
+  Respuesta r = put_funciones("{\"ciclo\":{\"activo\":true,\"noche\":{\"temperatura\":{\"objetivo_c\":35}}}}");
+  TEST_ASSERT_EQUAL(422, r.codigo);
+  TEST_ASSERT_NOT_NULL(strstr(r.cuerpo.c_str(), "\"ciclo.noche.temperatura.objetivo_c\""));
+  TEST_ASSERT_EQUAL(0, guardadas);
+  TEST_ASSERT_FALSE(funciones_api.ciclo.activo);
+}
+
+// Lo que dice /api/estado del ciclo.
+void estado_del_ciclo(bool activo, bool noche, bool hora_valida, JsonDocument& d) {
+  Instantanea foto;
+  foto.ciclo_activo = activo;
+  foto.ciclo_noche = noche;
+  if (hora_valida) foto.hora.poner(HORA_EPOCH_MINIMO_S + 3600, 60, CambioHora(), 0);
+  deserializeJson(d, serializar_estado(foto));
+}
+
+void test_ciclo_el_estado_dice_el_tramo_en_vigor_y_si_falta_la_hora() {
+  JsonDocument d;
+  estado_del_ciclo(false, false, true, d);
+  TEST_ASSERT_FALSE(d["ciclo"]["activo"].as<bool>());
+  TEST_ASSERT_EQUAL_STRING("dia", d["ciclo"]["tramo"].as<const char*>());
+  TEST_ASSERT_FALSE(d["ciclo"]["sin_hora"].as<bool>());
+  estado_del_ciclo(true, true, true, d);
+  TEST_ASSERT_TRUE(d["ciclo"]["activo"].as<bool>());
+  TEST_ASSERT_EQUAL_STRING("noche", d["ciclo"]["tramo"].as<const char*>());
+  TEST_ASSERT_FALSE(d["ciclo"]["sin_hora"].as<bool>());
+  // Activo y sin hora de pared: de día, y lo dice.
+  estado_del_ciclo(true, false, false, d);
+  TEST_ASSERT_EQUAL_STRING("dia", d["ciclo"]["tramo"].as<const char*>());
+  TEST_ASSERT_TRUE(d["ciclo"]["sin_hora"].as<bool>());
+  // Apagado y sin hora no es un aviso del ciclo.
+  estado_del_ciclo(false, false, false, d);
+  TEST_ASSERT_FALSE(d["ciclo"]["sin_hora"].as<bool>());
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_de_fabrica_valen_y_la_luz_va_de_8_a_20);
@@ -475,5 +713,13 @@ int main(int, char**) {
   RUN_TEST(test_la_recirculacion_acompana_a_la_niebla);
   RUN_TEST(test_la_recirculacion_se_apaga_en_pausa_y_fuera_de_servicio);
   RUN_TEST(test_la_recirculacion_lleva_el_tiempo_maximo_del_ventilador);
+  RUN_TEST(test_ciclo_de_fabrica_apagado_y_tramo_de_dia);
+  RUN_TEST(test_ciclo_cambia_de_tramo_a_su_hora_y_cruza_la_medianoche);
+  RUN_TEST(test_ciclo_sin_hora_o_con_un_minuto_absurdo_es_de_dia);
+  RUN_TEST(test_ciclo_put_parcial_y_las_de_noche_se_validan_enteras);
+  RUN_TEST(test_ciclo_nvs_ida_y_vuelta_y_una_noche_ilegible_lo_deja_apagado);
+  RUN_TEST(test_ciclo_el_put_mas_grande_cabe_en_el_cuerpo_y_se_guarda);
+  RUN_TEST(test_ciclo_put_que_no_vale_da_422_y_no_guarda);
+  RUN_TEST(test_ciclo_el_estado_dice_el_tramo_en_vigor_y_si_falta_la_hora);
   return UNITY_END();
 }

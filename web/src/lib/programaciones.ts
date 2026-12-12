@@ -33,7 +33,16 @@ import { ErrorEstacion } from "./api-estacion/cliente";
 import { combinarYValidar } from "./api-estacion/consignas";
 import type { Consignas, ConsignasParciales } from "./api-estacion/tipos";
 import { mensajeDeDetalle } from "./consignas-formulario";
-import { fijarCiclo, revisarCiclos, tramoDelPerfil, consignasDelTramo, NOMBRE_TRAMO, type ResultadoCiclos } from "./ciclo";
+import {
+  cicloEnPlaca,
+  fijarCiclo,
+  prepararPerfilEnPlaca,
+  revisarCiclos,
+  tramoDelPerfil,
+  consignasDelTramo,
+  NOMBRE_TRAMO,
+  type ResultadoCiclos,
+} from "./ciclo";
 import { anotar, buscarCultivo } from "./cultivos";
 import { db as dbCompartida } from "./db";
 import { avisarCultivo } from "./en-vivo-servidor";
@@ -386,11 +395,23 @@ export class Planificador {
         db,
       );
       const actuales = await cliente.consignas();
-      const previa = combinarYValidar(actuales, cambio);
-      if (!previa.ok) throw new FalloDefinitivo(`la estación no admite el perfil (${previa.detalles.map(mensajeDeDetalle).join("; ")})`);
-      // Se ha podido cancelar mientras se esperaba a la estación.
-      if (buscarProgramacion(p.id, db)?.estado !== "pendiente") return "canceladas";
-      const nuevas = await cliente.cambiarConsignas(cambio);
+      let nuevas: Consignas;
+      if (cicloEnPlaca(estacion)) {
+        // El horario lo lleva la placa (capacidad `ciclo`): se le dejan las consignas de día
+        // del perfil y su ciclo (o apagado, si el perfil no tiene variante de noche).
+        const plan = await prepararPerfilEnPlaca(cliente, perfil);
+        if (!plan.ok) throw new FalloDefinitivo(`la estación no admite el perfil (${plan.detalles.map(mensajeDeDetalle).join("; ")})`);
+        // Se ha podido cancelar mientras se esperaba a la estación.
+        if (buscarProgramacion(p.id, db)?.estado !== "pendiente") return "canceladas";
+        await plan.aplicar();
+        nuevas = tramo?.tramo === "noche" && plan.noche ? plan.noche : plan.dia;
+      } else {
+        const previa = combinarYValidar(actuales, cambio);
+        if (!previa.ok) throw new FalloDefinitivo(`la estación no admite el perfil (${previa.detalles.map(mensajeDeDetalle).join("; ")})`);
+        // Se ha podido cancelar mientras se esperaba a la estación.
+        if (buscarProgramacion(p.id, db)?.estado !== "pendiente") return "canceladas";
+        nuevas = await cliente.cambiarConsignas(cambio);
+      }
       const momento = this.ahora();
       if (!cambiarEstado(p.id, "aplicada", "", momento, db)) return "canceladas";
       this.opciones.alAplicar?.(estacion.id, nuevas);

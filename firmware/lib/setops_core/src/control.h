@@ -221,8 +221,9 @@ struct EntradasControl {
   // El ajuste `ventilador_potencia_pct` tal cual: la potencia de las salidas de extracción
   // añadidas que se regulan por PWM (ConfigExtraLazo::regulable). Las demás, al 100 %.
   int extraccion_potencia_pct = 100;
-  // Hora de pared (hora.h): si la hay y el minuto del día de la hora local. Solo la mira la
-  // luz: sin hora, apagada con el motivo `sin_hora`.
+  // Hora de pared (hora.h): si la hay y el minuto del día de la hora local. La miran la luz
+  // (sin hora, apagada con el motivo `sin_hora`) y el ciclo día y noche de las consignas
+  // (`funciones.ciclo`: sin hora, las de día).
   bool hora_valida = false;
   int minuto_del_dia = -1;
   // Parámetros de la luz, la recirculación y la bomba de rellenado (`/api/funciones`).
@@ -297,7 +298,9 @@ class LazoControl {
   // Lo aprendido por el autoajuste de la ráfaga (el grupo `autoajuste` de /api/estado).
   const AutoajusteRafaga& autoajuste() const { return autoajuste_; }
 
-  // Un ciclo del lazo. Hay que llamarlo al menos una vez por segundo.
+  // Un ciclo del lazo. Hay que llamarlo al menos una vez por segundo. `consignas` son las de
+  // /api/consignas (las de día): con el ciclo día y noche activo (`entradas.funciones.ciclo`) y
+  // hora de pared, en el tramo de noche regula con las de noche (consignas_en_vigor()).
   const SalidasControl& actualizar(const EntradasControl& entradas, const Consignas& consignas);
 
   // La última decisión.

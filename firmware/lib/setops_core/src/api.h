@@ -103,6 +103,9 @@ constexpr const char* AUTOAJUSTE_RAFAGA = "autoajuste_rafaga";
 // (`sensores.<id>.fallos_por_tipo`) y las veces que se ha liberado el bus
 // (`i2c.recuperaciones`)
 constexpr const char* DIAGNOSTICO_RED = "diagnostico_red";
+// El grupo `ciclo` de GET y PUT /api/funciones (ciclo día y noche de las consignas: la placa
+// cambia sola a las de noche con su hora de pared) y el grupo `ciclo` de GET /api/estado
+constexpr const char* CICLO = "ciclo";
 }  // namespace capacidad
 
 constexpr const char* const CAPACIDADES[] = {capacidad::CONSIGNAS, capacidad::OTA,
@@ -131,7 +134,8 @@ constexpr const char* const CAPACIDADES[] = {capacidad::CONSIGNAS, capacidad::OT
                                              capacidad::MANUAL,
                                              capacidad::NVS,
                                              capacidad::AUTOAJUSTE_RAFAGA,
-                                             capacidad::DIAGNOSTICO_RED};
+                                             capacidad::DIAGNOSTICO_RED,
+                                             capacidad::CICLO};
 
 // Rango de `referencia_ppm` en POST /api/calibracion/co2. Por debajo de 400 ppm no hay
 // aire real; por encima de 2000 ppm ya no es una referencia fiable para calibrar.

@@ -26,8 +26,9 @@ escribe en la flash (desde el 0.26.1): solo se escribe en la NVS lo que cambia.
   la respuesta. Con la capacidad `hora`, la web le pone además la hora de pared
   (`PUT /api/hora`, con el desfase de su zona y el próximo cambio de hora), porque la red de
   las estaciones no inicia conexiones (nada de NTP); la placa **solo la usa para el horario
-  de la luz**, vive en RAM y se pierde al reiniciar, y sin ella la luz queda apagada. Nada
-  más de la API cambia por tenerla.
+  de la luz y para el ciclo día y noche de las consignas** (capacidad `ciclo`), vive en RAM y
+  se pierde al reiniciar, y sin ella la luz queda apagada y se regula con las consignas de día.
+  Nada más de la API cambia por tenerla.
 - **Versión del contrato**: `GET /api/info` devuelve `api` (entero, ahora `1`). Se sube
   solo con cambios incompatibles (quitar o renombrar campos, cambiar unidades). Añadir
   campos no sube la versión: la web debe ignorar los que no conozca. La web declara el
@@ -91,7 +92,7 @@ Prueba rápida desde Linux: `avahi-browse -rt _setops._tcp`.
 | `PUT` | `/api/composicion` | Cambiar conmutadores, polaridad y pines, y añadir o quitar salidas (con contraseña; reinicia) |
 | `GET` | `/api/hora` | La hora de pared que tiene la placa |
 | `PUT` | `/api/hora` | Ponerle la hora (la pone la web; solo la usa el horario de la luz) |
-| `GET` | `/api/funciones` | Horario de la luz, recirculación del aire y bomba de rellenado |
+| `GET` | `/api/funciones` | Horario de la luz, recirculación del aire, bomba de rellenado y ciclo día y noche de las consignas |
 | `PUT` | `/api/funciones` | Cambiar esos parámetros (sin reinicio) |
 | `POST` | `/api/rellenado/rearmar` | Rearmar la bomba de rellenado bloqueada |
 | `POST` | `/api/calibracion/co2` | Recalibrar el SCD40 con una concentración de CO₂ conocida |
@@ -178,6 +179,7 @@ para que la web no tenga que deducirlo de `version`:
 | `luz` | Salidas de la función `luz` (desde el 0.21.0) con su horario en `GET` y `PUT /api/funciones` (grupo `luz`), los motivos `horario`, `fuera_de_horario` y `sin_hora`, el fallo `{"sensor": "hora", "codigo": "sin_hora"}` y la prueba de 10 s |
 | `recirculacion` | Salidas de la función `recirculacion` (desde el 0.21.0), el grupo `recirculacion` de `/api/funciones` y los motivos `recirculacion` y `niebla` |
 | `rellenado` | Una salida de la función `rellenado` (bomba del depósito, desde el 0.21.0), el grupo `rellenado` de `/api/funciones` y de `GET /api/estado`, `POST /api/rellenado/rearmar`, el motivo `rellenando` y los fallos `{"sensor": "rellenado", "codigo": "sin_efecto"}` y `{"sensor": "rellenado", "codigo": "sin_flotador"}` |
+| `ciclo` | Ciclo día y noche de las consignas en la placa (desde el 0.27.0): el grupo `ciclo` de `GET` y `PUT /api/funciones` (si está activo, a qué minuto empiezan el día y la noche y las consignas de noche) y el grupo `ciclo` de `GET /api/estado` (el tramo en vigor). Con él activo la placa regula de noche con esas consignas y de día con las de `/api/consignas`, sola y con su hora de pared; **sin hora, con las de día**. Sin ella el cambio de consignas de cada tramo lo hace la web con `PUT /api/consignas`, y con la web parada la caja se queda con las últimas que recibió |
 | `correccion_sht45` | Corrección de calibración del SHT45 (desde el 0.20.0): los ajustes `correccion_humedad_pct` y `correccion_temperatura_c` de `/api/ajustes`, que se suman a lo que mide el sensor antes de publicarlo y de regular con ello, y el grupo `sensores.sht45.medido` de `GET /api/estado`, con lo medido sin corregir. Sin ella `GET /api/ajustes` no trae esos campos, `PUT` los rechaza como desconocidos y la estación publica y regula con lo que mide el sensor, tal cual |
 | `manual` | Modo manual de las cuatro salidas de siempre (desde el 0.22.0): `GET` y `PUT /api/manual`, el grupo `manual` de `GET /api/estado`, el motivo `manual` de los actuadores y el error `409 manual` de `POST /api/prueba`. Encender a mano no tiene tiempo máximo: ver «Modo manual» en las salvaguardas |
 | `autoajuste_rafaga` | El ajuste `atomizadores_autoajuste` de `/api/ajustes` (de fábrica `true`) y el grupo `autoajuste` de `GET /api/estado`: la caja calcula cada ráfaga de niebla para llegar al objetivo de humedad sin pasarse y aprende cuánto sube (ver «Autoajuste de la ráfaga» en `GET /api/consignas`). Sin ella `GET /api/ajustes` no trae ese campo, `PUT` lo rechaza como desconocido y las ráfagas son siempre de `rafaga_s` (desde el 0.23.0) |
@@ -418,6 +420,10 @@ fallo:
 | `prueba.activa` | booleano | `true` mientras dura: ese actuador hace lo que diga la prueba, con `motivo: "prueba"` |
 | `prueba.actuador` | string \| null | El id del actuador en prueba; `null` si no hay ninguna |
 | `prueba.restante_s` | entero | Segundos que le quedan, hacia arriba; `0` si no hay prueba |
+| `ciclo` | objeto | El ciclo día y noche de las consignas (grupo `ciclo` de `/api/funciones`), detrás de `hora` y de `rellenado`. Solo con la capacidad `ciclo` (desde el 0.27.0). Ejemplos: `{"activo": false, "tramo": "dia", "sin_hora": false}`, `{"activo": true, "tramo": "noche", "sin_hora": false}` |
+| `ciclo.activo` | booleano | `ciclo.activo` de `/api/funciones` |
+| `ciclo.tramo` | string | Con qué consignas regula el lazo ahora: `noche` (las de `ciclo.noche` de `/api/funciones`) o `dia` (las de `/api/consignas`). Siempre `dia` con el ciclo apagado o sin hora de pared |
+| `ciclo.sin_hora` | booleano | El ciclo está activo pero la placa no tiene hora (`hora.valida` es `false`): regula con las de día hasta que la web se la ponga. `false` con el ciclo apagado |
 | `manual` | objeto | Modo de cada una de las cuatro salidas de siempre (`PUT /api/manual`), el último grupo. Solo con la capacidad `manual`. Ejemplo: `{"atomizador_a": "auto", "atomizador_b": "auto", "ventilador": "encendido", "calentador": "apagado"}` |
 | `autoajuste` | objeto | El autoajuste de la ráfaga de niebla. Solo con la capacidad `autoajuste_rafaga` (desde el 0.23.0) |
 | `autoajuste.activo` | booleano | El ajuste `atomizadores_autoajuste` |
@@ -1012,7 +1018,10 @@ Detalles:
 
 ### `GET /api/consignas`
 
-Las consignas en uso, tal como están guardadas en NVS.
+Las consignas en uso, tal como están guardadas en NVS. Con el ciclo día y noche de la placa
+activo (capacidad `ciclo`, grupo `ciclo` de `/api/funciones`) son las **consignas de día**: en
+el tramo de noche el lazo regula con las de `ciclo.noche`, y `ciclo.tramo` de `GET /api/estado`
+dice cuáles valen ahora. `PUT /api/consignas` cambia siempre estas, las de día.
 
 ```http
 GET /api/consignas HTTP/1.1
@@ -1561,8 +1570,8 @@ guarda aunque repita lo que hay.
 ### `GET /api/hora` y `PUT /api/hora`
 
 La hora de pared de la placa (capacidad `hora`). La placa no tiene hora propia y **la red de
-las estaciones no inicia conexiones** (nada de NTP): se la pone la web. Solo la usa el horario
-de la luz. Vive en RAM, con una copia en la memoria RTC de la placa (desde el 0.25.0):
+las estaciones no inicia conexiones** (nada de NTP): se la pone la web. La usan el horario de
+la luz y el ciclo día y noche de las consignas (capacidad `ciclo`). Vive en RAM, con una copia en la memoria RTC de la placa (desde el 0.25.0):
 
 - **Reinicio por software** (actualización por WiFi, cambio de composición, de polaridad o de
   nombre), **pánico** o **perro guardián**: la placa la restaura al arrancar con lo que avanzó
@@ -1570,7 +1579,8 @@ de la luz. Vive en RAM, con una copia en la memoria RTC de la placa (desde el 0.
   tras cada `PUT` y justo antes de un reinicio pedido; lleva número mágico y CRC, y no se usa
   si no cuadra, si el reloj RTC va hacia atrás o si han pasado más de 15 min desde la copia.
 - **Encendido o caída de tensión**: la memoria RTC se borra y no hay hora (la luz queda
-  apagada con `sin_hora` hasta el siguiente `PUT`), como antes del 0.25.0.
+  apagada con `sin_hora` y el ciclo día y noche regula con las consignas de día hasta el
+  siguiente `PUT`), como antes del 0.25.0.
 
 ```http
 PUT /api/hora HTTP/1.1
@@ -1604,7 +1614,8 @@ de 30 s.
 
 Los parámetros de las funciones que no dependen de las consignas del cultivo: el horario de la
 luz, la recirculación del aire y la bomba de rellenado (capacidades `luz`, `recirculacion` y
-`rellenado`). Son ajustes de la caja: se guardan en la placa, en su propia clave de la NVS
+`rellenado`), y el ciclo día y noche de las consignas (capacidad `ciclo`, desde el 0.27.0; ver
+más abajo). Son ajustes de la caja: se guardan en la placa, en su propia clave de la NVS
 (`funciones`, nunca dentro de `ajustes` ni `consignas`), valen aunque la caja no tenga aún
 esas salidas y se aplican **sin reinicio**, en el siguiente ciclo del lazo.
 
@@ -1612,7 +1623,19 @@ esas salidas y se aplican **sin reinicio**, en el siguiente ciclo del lazo.
 {
   "luz": { "encender_min": 480, "apagar_min": 1200 },
   "recirculacion": { "periodo_s": 1800, "duracion_s": 120, "con_niebla": true },
-  "rellenado": { "max_s": 30, "pausa_s": 1800, "rellenados_dia_max": 4 }
+  "rellenado": { "max_s": 30, "pausa_s": 1800, "rellenados_dia_max": 4 },
+  "ciclo": {
+    "activo": false,
+    "dia_desde_min": 480,
+    "noche_desde_min": 1200,
+    "noche": {
+      "humedad": { "objetivo_pct": 90, "banda_pct": 5, "rafaga_s": 120, "reposo_s": 0 },
+      "co2": { "maximo_ppm": 800 },
+      "temperatura": { "objetivo_c": 21, "banda_c": 1.5 },
+      "renovacion": { "periodo_s": 900, "duracion_s": 60 },
+      "tiempos_maximos": { "atomizadores_s": 120, "ventilador_s": 900, "calentador_s": 600, "pausa_s": 300 }
+    }
+  }
 }
 ```
 
@@ -1626,12 +1649,56 @@ esas salidas y se aplican **sin reinicio**, en el siguiente ciclo del lazo.
 | `rellenado.max_s` | 5–300 | 30 | Lo más que dura un llenado; agotarlo sin que el flotador diga agua bloquea la bomba |
 | `rellenado.pausa_s` | 60–86400 | 1800 | Espera mínima entre el final de un llenado y el siguiente |
 | `rellenado.rellenados_dia_max` | 1–48 | 4 | Llenados en 24 h; el siguiente bloquea la bomba |
+| `ciclo.activo` | booleano | `false` | Si la placa cambia de consignas entre el día y la noche. Solo con la capacidad `ciclo`, como los tres siguientes |
+| `ciclo.dia_desde_min` | 0–1439 | 480 (08:00) | Minuto de la hora local en que empieza el día |
+| `ciclo.noche_desde_min` | 0–1439 | 1200 (20:00) | Minuto en que empieza la noche. Distinto de `dia_desde_min` (si no, `422` en `ciclo.noche_desde_min`). El tramo de noche va de aquí a `dia_desde_min` y puede cruzar la medianoche |
+| `ciclo.noche` | objeto | las consignas de fábrica | Las consignas de noche: los mismos grupos y campos que `/api/consignas`, con sus mismos rangos, pasos y reglas entre campos |
 
 `PUT` es **parcial y todo o nada**, como las consignas: cambia lo que se nombra, valida el
 resultado completo y responde `200` con todos los parámetros. Grupos o campos desconocidos,
 tipos o rangos que no valen: `422 funcion_invalida` con `detalles`; `500 error_interno` si no
 quedó guardado (siguen los anteriores). Pide el **token de las escrituras**. Repetir lo que hay
 no escribe en la NVS.
+
+#### Ciclo día y noche de las consignas (grupo `ciclo`)
+
+Con la capacidad `ciclo` (desde el 0.27.0) la placa puede regular con dos juegos de consignas
+y cambiar sola de uno a otro, sin que nadie le escriba nada a la hora del cambio:
+
+- **De día**, las de `/api/consignas`. **De noche**, las de `ciclo.noche`. Es de noche desde
+  `noche_desde_min` hasta `dia_desde_min`, en minutos de la hora local de la placa
+  (`hora.minuto_del_dia` de `GET /api/estado`); el resto es de día. El tramo en vigor se
+  decide en cada ciclo del lazo, así que también sigue el cambio de hora que dio la web.
+- **Sin hora de pared** (`hora.valida` a `false`: tras un encendido o un corte de luz, hasta
+  que la web la ponga) **regula con las de día**, y `GET /api/estado` lo dice con
+  `ciclo.sin_hora` a `true`. Con `activo` a `false` (de fábrica) también, siempre.
+- `ciclo.noche` son unas **consignas completas**, con sus propios tiempos máximos y ráfagas,
+  y se validan **enteras** con las mismas reglas que las de día («Rangos válidos»): cada
+  campo en su rango, `objetivo ± banda` de la humedad y de la temperatura,
+  `renovacion.duracion_s` menor que su periodo y no mayor que `tiempos_maximos.ventilador_s`
+  de la noche, y `humedad.reposo_s` menor que `tiempos_maximos.pausa_s` de la noche. Un error
+  lleva el campo detrás de `ciclo.noche.` (`ciclo.noche.temperatura.objetivo_c`,
+  `ciclo.noche.humedad`). Se validan también con el ciclo apagado.
+- El `PUT` es parcial hasta dentro de `noche`: `{"ciclo": {"noche": {"temperatura":
+  {"objetivo_c": 16}}}}` cambia solo ese campo de las de noche. El cuerpo más grande posible
+  (los cuatro grupos con todos sus campos) ocupa menos de 1 KiB, la mitad del límite de 2 KiB.
+- **Las salvaguardas no cambian**: de noche el lazo es el mismo con otros números. Los
+  tiempos máximos, sus pausas, `sin_efecto`, `sin_agua`, el apagado sin SHT45, la pausa de
+  mantenimiento y fuera de servicio valen igual en los dos tramos, y un cambio de tramo no
+  pone a cero el tiempo que lleva encendido un actuador ni acorta una pausa de seguridad.
+  Los tiempos máximos de noche no pueden pasar de los rangos de siempre.
+  `recirculacion.duracion_s` se sigue comparando con `tiempos_maximos.ventilador_s` de
+  `/api/consignas`.
+- Un firmware anterior que vuelva tras una reversión ignora el grupo guardado. Unas
+  consignas de noche guardadas que este firmware no entienda dejan el ciclo como de fábrica,
+  apagado, sin tocar los demás grupos.
+
+**Qué hace la web.** Con la capacidad, la web ya no manda `PUT /api/consignas` en cada cambio
+de tramo: mantiene las consignas de día y este grupo iguales a los del perfil del cultivo que
+manda en la caja (las de noche, con los tiempos máximos y las ráfagas de las de día, que no
+son de ningún perfil) y lo apaga cuando el ciclo se acaba, dejando antes en `/api/consignas`
+las que estaban en vigor. Lo que enseña y deja cambiar como «consignas» son las del tramo en
+vigor. Sin la capacidad sigue escribiendo las consignas de cada tramo, como antes.
 
 ### `POST /api/rellenado/rearmar`
 
@@ -2184,7 +2251,7 @@ puede cambiar; `detalles` es una lista (puede ir vacía) de `{ "campo", "motivo"
 | 422 | `ajuste_invalido` | Lo mismo en `PUT /api/ajustes` |
 | 422 | `composicion_invalida` | Lo mismo en `PUT /api/composicion`, y además: un pin reservado, de solo entrada, que no existe o repetido; un id de salida nueva que no vale; una función que el firmware no conoce; más de una salida de `rellenado`, o una nueva sin el flotador activado; quitar o cambiar la función de una de las cuatro de siempre; más de 10 salidas o de 4 con PWM |
 | 422 | `hora_invalida` | Lo mismo en `PUT /api/hora`, y además un `epoch_s` anterior a 2026 o un `cambio` que no es posterior |
-| 422 | `funcion_invalida` | Lo mismo en `PUT /api/funciones`, y además un tramo de luz de 0 min o de más de 20 h, o una recirculación que no cabe en su periodo o pasa del máximo del ventilador |
+| 422 | `funcion_invalida` | Lo mismo en `PUT /api/funciones`, y además un tramo de luz de 0 min o de más de 20 h, una recirculación que no cabe en su periodo o pasa del máximo del ventilador, un ciclo con el día y la noche a la misma hora o unas consignas de noche (`ciclo.noche`) que no valen |
 | 422 | `rearme_invalido` | `POST /api/rellenado/rearmar` con algún campo en el cuerpo |
 | 422 | `calibracion_invalida` | Lo mismo en `POST /api/calibracion/co2` |
 | 422 | `pausa_invalida` | Lo mismo en `POST /api/pausa` |

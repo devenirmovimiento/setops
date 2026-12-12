@@ -529,15 +529,21 @@ export class Recolector {
     vivo.error = null;
     vivo.avisoGrave = null;
 
-    if (vivo.consignasLeidas === null || this.ahora() - vivo.consignasLeidas >= PERIODO_CONSIGNAS_MS) {
+    const capacidades = info?.capacidades ?? estacion.capacidades ?? [];
+    // Con el ciclo día y noche en la placa (capacidad `ciclo`) las consignas en uso son las del
+    // tramo en vigor, y cambian solas: se vuelven a leer en cuanto el estado dice otro tramo.
+    const conCiclo = capacidades.includes(CAPACIDADES.ciclo);
+    const otroTramo =
+      conCiclo &&
+      (anterior?.estado?.ciclo?.tramo !== estado.ciclo?.tramo || anterior?.estado?.ciclo?.activo !== estado.ciclo?.activo);
+    if (otroTramo || vivo.consignasLeidas === null || this.ahora() - vivo.consignasLeidas >= PERIODO_CONSIGNAS_MS) {
       try {
-        vivo.consignas = await cliente.consignas();
+        vivo.consignas = conCiclo ? await cliente.consignasEnVigor(estado) : await cliente.consignas();
         vivo.consignasLeidas = this.ahora();
       } catch {
         // Sin consignas nuevas se guardan las últimas conocidas; no es motivo de aviso.
       }
     }
-    const capacidades = info?.capacidades ?? estacion.capacidades ?? [];
     const conFunciones = [CAPACIDADES.luz, CAPACIDADES.recirculacion, CAPACIDADES.rellenado].some((c) => capacidades.includes(c));
     if (conFunciones && (vivo.funcionesLeidas == null || this.ahora() - vivo.funcionesLeidas >= PERIODO_CONSIGNAS_MS)) {
       try {

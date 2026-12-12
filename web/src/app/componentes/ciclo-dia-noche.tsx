@@ -1,9 +1,10 @@
 // Ciclo día y noche de una caja (src/lib/ciclo.ts): qué tramo está en vigor y hasta cuándo,
 // los dos juegos de consignas, si alguien las ha cambiado a mano (con el botón de volver ya)
-// y el límite de que el horario vive en la web. Lo usan el panel de la estación y «Cómo va»
+// y quién lleva el horario: la placa (capacidad `ciclo`) o, con un firmware anterior, la web,
+// con su límite. Lo usan el panel de la estación y «Cómo va»
 // de un cultivo.
 
-import { AVISO_LIMITE_CICLO, horaDe, textoTramo, type EstadoCiclo } from "@/lib/ciclo";
+import { AVISO_CICLO_EN_PLACA, AVISO_LIMITE_CICLO, horaDe, textoTramo, type EstadoCiclo } from "@/lib/ciclo";
 import type { ConsignasPerfil } from "@/lib/consignas-formulario";
 import { duracion } from "@/lib/duracion";
 import { textoHora } from "@/lib/perfiles";
@@ -90,7 +91,7 @@ export function CicloDiaNoche({
         <Juego titulo="Noche" desde={perfil.noche.noche_desde_min} consignas={perfil.noche.consignas} vigente={tramo.tramo === "noche"} />
       </div>
       <p className="meta" data-aviso-ciclo>
-        {AVISO_LIMITE_CICLO}
+        {ciclo.en_placa ? AVISO_CICLO_EN_PLACA : AVISO_LIMITE_CICLO}
       </p>
     </Tarjeta>
   );

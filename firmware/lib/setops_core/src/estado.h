@@ -147,6 +147,12 @@ struct Instantanea {
   BombaRellenado rellenado;
   uint32_t rellenado_pausa_s = 0;
 
+  // Ciclo día y noche de las consignas (funciones.h): el grupo `ciclo`. `ciclo_noche`, si el
+  // lazo regula con las de noche; con el ciclo activo y sin hora de pared regula con las de día
+  // y el grupo lo dice (`sin_hora`).
+  bool ciclo_activo = false;
+  bool ciclo_noche = false;
+
   InfoOta ota;
   Diagnostico diagnostico;
 

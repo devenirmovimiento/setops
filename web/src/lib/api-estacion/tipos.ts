@@ -117,6 +117,12 @@ export const CAPACIDADES = {
    */
   rellenado: "rellenado",
   /**
+   * Ciclo día y noche de las consignas en la placa: el grupo `ciclo` de `/api/funciones` (horas
+   * y consignas de noche) y de `/api/estado` (tramo en vigor). La placa cambia sola de tramo con
+   * su hora de pared; sin ella, las de día (firmware 0.27.0).
+   */
+  ciclo: "ciclo",
+  /**
    * Modo manual de las cuatro salidas de siempre: `GET` y `PUT /api/manual`, el grupo `manual`
    * de `/api/estado`, el motivo `manual` y el `409 manual` de `POST /api/prueba` (firmware 0.22.0).
    */
@@ -605,10 +611,39 @@ export interface FuncionesEstacion {
   luz: { encender_min: number; apagar_min: number };
   recirculacion: { periodo_s: number; duracion_s: number; con_niebla: boolean };
   rellenado: { max_s: number; pausa_s: number; rellenados_dia_max: number };
+  /** Ciclo día y noche de las consignas. Solo con la capacidad `ciclo`. */
+  ciclo?: CicloPlaca;
+}
+
+/** Los grupos de `/api/funciones` que tienen todos los firmwares con ese recurso. */
+export type GrupoFunciones = "luz" | "recirculacion" | "rellenado";
+
+/**
+ * El grupo `ciclo` de `/api/funciones` (capacidad `ciclo`): con `activo`, la placa regula con
+ * las consignas de `noche` desde `noche_desde_min` hasta `dia_desde_min` (minutos de su hora
+ * local) y con las de `/api/consignas`, que son las de día, el resto. Sin hora de pared, con las
+ * de día. `noche` son unas consignas completas, con sus tiempos máximos.
+ */
+export interface CicloPlaca {
+  activo: boolean;
+  dia_desde_min: number;
+  noche_desde_min: number;
+  noche: Consignas;
+}
+
+/** El grupo `ciclo` de `/api/estado` (capacidad `ciclo`): con qué consignas regula la placa. */
+export interface EstadoCicloPlaca {
+  activo: boolean;
+  /** Siempre `dia` con el ciclo apagado o sin hora de pared. */
+  tramo: "dia" | "noche";
+  /** El ciclo está activo pero la placa no tiene hora: regula con las de día. */
+  sin_hora: boolean;
 }
 
 /** Cuerpo de `PUT /api/funciones`: solo los grupos y campos que cambian. */
-export type FuncionesParciales = { [G in keyof FuncionesEstacion]?: Partial<FuncionesEstacion[G]> };
+export type FuncionesParciales = { [G in GrupoFunciones]?: Partial<FuncionesEstacion[G]> } & {
+  ciclo?: Partial<Omit<CicloPlaca, "noche">> & { noche?: ConsignasParciales };
+};
 
 export interface EstadoEstacion {
   nombre: string;
@@ -649,6 +684,8 @@ export interface EstadoEstacion {
   manual?: ModosManual;
   /** El autoajuste de la ráfaga de niebla y lo aprendido. Solo con la capacidad `autoajuste_rafaga`. */
   autoajuste?: EstadoAutoajuste;
+  /** El ciclo día y noche de las consignas y el tramo en vigor. Solo con la capacidad `ciclo`. */
+  ciclo?: EstadoCicloPlaca;
 }
 
 /**

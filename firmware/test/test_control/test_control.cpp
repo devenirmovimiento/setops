@@ -2542,6 +2542,133 @@ void test_sin_calentador_instalado_el_manual_no_lo_enciende() {
   espera(ciclo(0).calentador, false, motivo::NO_INSTALADO);
 }
 
+// --- Ciclo día y noche de las consignas ---
+
+// Ciclo activo: día desde las 08:00, noche desde las 20:00, y de noche HR 70 ± 5 % y 14 ± 1,5 °C
+// (de día, las de fábrica: 90 ± 5 % y 21 ± 1,5 °C).
+void con_ciclo() {
+  CicloDiaNoche& c = entradas.funciones.ciclo;
+  c.activo = true;
+  c.dia_desde_min = 8 * 60;
+  c.noche_desde_min = 20 * 60;
+  c.noche = consignas_de_fabrica();
+  c.noche.humedad_objetivo_pct = 70;
+  c.noche.temperatura_objetivo_c = 14;
+}
+
+void a_las(int minuto) {
+  entradas.hora_valida = true;
+  entradas.minuto_del_dia = minuto;
+}
+
+void test_ciclo_el_lazo_cambia_de_consignas_a_la_hora_del_tramo() {
+  con_ciclo();
+  // HR 82 % y 18 °C: por debajo de la banda de día (85 % y 19,5 °C) y por encima de la de noche
+  // (75 % y 15,5 °C).
+  entradas.humedad_pct = 82;
+  entradas.temperatura_c = 18;
+  a_las(19 * 60 + 59);
+  const SalidasControl* s = &avanzar(0, 5);
+  espera(s->atomizador_a, true, motivo::BAJO_CONSIGNA);
+  espera(s->calentador, true, motivo::BAJO_CONSIGNA);
+  // A las 20:00 entran las de noche: 82 % ya pasa de 75 y 18 °C de 15,5; se apagan.
+  a_las(20 * 60);
+  s = &ciclo(6);
+  TEST_ASSERT_FALSE(s->atomizador_a.encendido);
+  TEST_ASSERT_FALSE(s->atomizador_b.encendido);
+  TEST_ASSERT_FALSE(s->calentador.encendido);
+  // A las 08:00 vuelven las de día y vuelven a pedir.
+  a_las(8 * 60);
+  s = &avanzar(400, 405);
+  espera(s->atomizador_a, true, motivo::BAJO_CONSIGNA);
+  espera(s->calentador, true, motivo::BAJO_CONSIGNA);
+}
+
+void test_ciclo_el_tramo_de_noche_cruza_la_medianoche() {
+  con_ciclo();
+  entradas.humedad_pct = 82;
+  entradas.temperatura_c = 18;
+  // 23:59, 00:00 y 07:59 son noche: nada pide. 08:00 ya es día.
+  const int de_noche[] = {23 * 60 + 59, 0, 7 * 60 + 59};
+  uint32_t t = 0;
+  for (int minuto : de_noche) {
+    a_las(minuto);
+    const SalidasControl& s = ciclo(t++);
+    TEST_ASSERT_FALSE(s.atomizador_a.encendido);
+    TEST_ASSERT_FALSE(s.calentador.encendido);
+  }
+  a_las(8 * 60);
+  const SalidasControl& s = ciclo(t);
+  espera(s.atomizador_a, true, motivo::BAJO_CONSIGNA);
+  espera(s.calentador, true, motivo::BAJO_CONSIGNA);
+}
+
+void test_ciclo_sin_hora_de_pared_regula_con_las_de_dia() {
+  con_ciclo();
+  entradas.humedad_pct = 82;
+  entradas.temperatura_c = 18;
+  // Sin hora, aunque el último minuto conocido fuera de noche.
+  entradas.hora_valida = false;
+  entradas.minuto_del_dia = -1;
+  const SalidasControl* s = &ciclo(0);
+  espera(s->atomizador_a, true, motivo::BAJO_CONSIGNA);
+  espera(s->calentador, true, motivo::BAJO_CONSIGNA);
+  entradas.minuto_del_dia = 23 * 60;
+  s = &ciclo(1);
+  espera(s->atomizador_a, true, motivo::BAJO_CONSIGNA);
+  // En cuanto la web le pone la hora (las 23:00), las de noche.
+  a_las(23 * 60);
+  s = &ciclo(2);
+  TEST_ASSERT_FALSE(s->atomizador_a.encendido);
+  TEST_ASSERT_FALSE(s->calentador.encendido);
+}
+
+void test_ciclo_apagado_el_lazo_no_mira_las_de_noche() {
+  con_ciclo();
+  entradas.funciones.ciclo.activo = false;
+  entradas.humedad_pct = 82;
+  a_las(23 * 60);
+  espera(ciclo(0).atomizador_a, true, motivo::BAJO_CONSIGNA);
+}
+
+void test_ciclo_las_salvaguardas_no_cambian_de_noche() {
+  con_ciclo();
+  // De noche con la humedad muy baja: nebuliza, y el tiempo máximo de las de noche (120 s) y
+  // su pausa siguen mandando.
+  entradas.humedad_pct = 60;
+  a_las(23 * 60);
+  const SalidasControl* s = &avanzar(0, 119);
+  espera(s->atomizador_a, true, motivo::BAJO_CONSIGNA);
+  s = &ciclo(120);
+  espera(s->atomizador_a, false, motivo::TIEMPO_MAXIMO);
+  // Un cambio de tramo a media cuenta no la pone a cero: de día sigue bloqueado hasta cumplir
+  // la pausa (300 s).
+  a_las(8 * 60);
+  s = &avanzar(121, 300);
+  espera(s->atomizador_a, false, motivo::TIEMPO_MAXIMO);
+  // Sin SHT45, de noche tampoco se nebuliza ni se calienta.
+  entradas.sht45_ok = false;
+  a_las(23 * 60);
+  s = &avanzar(301, 800);
+  espera(s->atomizador_a, false, motivo::FALLO_SENSOR);
+  espera(s->calentador, false, motivo::FALLO_SENSOR);
+  // Y la pausa de mantenimiento apaga igual.
+  entradas.sht45_ok = true;
+  entradas.en_pausa = true;
+  s = &ciclo(801);
+  espera(s->atomizador_a, false, motivo::PAUSA);
+}
+
+void test_ciclo_el_tiempo_maximo_de_noche_es_el_de_las_de_noche() {
+  con_ciclo();
+  entradas.funciones.ciclo.noche.max_atomizadores_s = 40;
+  entradas.humedad_pct = 60;
+  a_las(23 * 60);
+  const SalidasControl* s = &avanzar(0, 39);
+  espera(s->atomizador_a, true, motivo::BAJO_CONSIGNA);
+  espera(ciclo(40).atomizador_a, false, motivo::TIEMPO_MAXIMO);
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_recien_creado_esta_todo_apagado);
@@ -2679,5 +2806,11 @@ int main(int, char**) {
   RUN_TEST(test_ventilador_a_mano_no_cuenta_como_renovacion);
   RUN_TEST(test_manual_gana_a_la_prueba);
   RUN_TEST(test_sin_calentador_instalado_el_manual_no_lo_enciende);
+  RUN_TEST(test_ciclo_el_lazo_cambia_de_consignas_a_la_hora_del_tramo);
+  RUN_TEST(test_ciclo_el_tramo_de_noche_cruza_la_medianoche);
+  RUN_TEST(test_ciclo_sin_hora_de_pared_regula_con_las_de_dia);
+  RUN_TEST(test_ciclo_apagado_el_lazo_no_mira_las_de_noche);
+  RUN_TEST(test_ciclo_las_salvaguardas_no_cambian_de_noche);
+  RUN_TEST(test_ciclo_el_tiempo_maximo_de_noche_es_el_de_las_de_noche);
   return UNITY_END();
 }

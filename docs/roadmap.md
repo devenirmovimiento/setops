@@ -223,7 +223,7 @@ Añadida el 2026-12-07. Cada estación se arma con las piezas que haya y crece c
 - [x] Conservar la hora tras un reinicio por software (hoy la luz espera a que la web la ponga)
 - [ ] Potencia propia por ventilador y brillo de la luz por PWM
 - [ ] Sensores de otros modelos (SHT31, SCD41, BME280)
-- [ ] Llevar a la placa el cambio de consignas del ciclo día y noche
+- [x] Llevar a la placa el cambio de consignas del ciclo día y noche
 - [ ] Varias bombas o varios depósitos
 - [x] Una serie por salida añadida en el explorador de gráficas (hoy, solo su bloque de actividad)
 - [x] La tabla de «Composición» con las salidas añadidas cuando la placa no responde
@@ -231,7 +231,7 @@ Añadida el 2026-12-07. Cada estación se arma con las piezas que haya y crece c
 
 ## Fuera de las olas
 
-- [ ] Idea: llevar el horario del ciclo día y noche a la placa, para que siga cambiando de tramo con la web parada (hoy vive en la web)
+- [x] Idea: llevar el horario del ciclo día y noche a la placa, para que siga cambiando de tramo con la web parada (hoy vive en la web)
 - [x] Guía de construcción de una estación dentro de la web
 
 ## Depende de pruebas físicas

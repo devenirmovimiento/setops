@@ -1,11 +1,13 @@
 // Hora de pared de la placa (`PUT /api/hora` de docs/api.md). La placa no tiene hora propia y
 // la red de las estaciones no inicia conexiones (nada de NTP): se la pone la web en cada sondeo
 // que lo necesite, con el desfase de su zona y el próximo cambio de hora, para que la placa siga
-// el horario de verano sin base de zonas. Solo la usa el horario de la luz (funciones.h). Vive
+// el horario de verano sin base de zonas. La usan el horario de la luz y el ciclo día y noche de
+// las consignas (funciones.h). Vive
 // en RAM, con una copia en la memoria RTC (`HoraGuardada`) que sobrevive a un reinicio por
 // software, un pánico o el perro guardián: tras uno de esos se restaura sumando lo que avanzó el
-// reloj RTC (`origen` = `restaurada`). Tras un encendido o una caída de tensión no hay hora y la
-// luz queda apagada (`sin_hora`) hasta el siguiente sondeo. Lógica pura (sin Arduino).
+// reloj RTC (`origen` = `restaurada`). Tras un encendido o una caída de tensión no hay hora: la
+// luz queda apagada (`sin_hora`) y se regula con las consignas de día hasta el siguiente sondeo.
+// Lógica pura (sin Arduino).
 #pragma once
 
 #include <ArduinoJson.h>

@@ -18,8 +18,10 @@ const CICLO = (() => {
     aplicado: true,
     manual: false,
     fallo: null,
+    en_placa: true,
   };
-  return { estado, manual: { ...estado, manual: true } };
+  // El cambio a mano, en una caja con un firmware anterior: el horario lo lleva la web.
+  return { estado, manual: { ...estado, manual: true, en_placa: false } };
 })();
 
 export function CatalogoCiclo() {
@@ -30,7 +32,8 @@ export function CatalogoCiclo() {
         <>
           <code>CicloDiaNoche</code> (<code>ciclo-dia-noche.tsx</code>, con los datos de <code>src/lib/ciclo.ts</code>):
           en el panel de una caja y en «Cómo va» de un cultivo, el tramo en vigor y hasta cuándo, los dos juegos de
-          consignas del perfil y el límite de que el horario vive en la web. Si alguien ha cambiado las consignas a
+          consignas del perfil y quién lleva el horario: la placa (firmware 0.27.0) o, con uno anterior, la web, con
+          su límite. Si alguien ha cambiado las consignas a
           mano, cuándo vuelve el ciclo y el botón para volver ya.
         </>
       }
