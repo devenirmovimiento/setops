@@ -714,11 +714,6 @@ export function guardarConsumoDeReceta(receta: string, gastos: Gasto[], db: Data
   });
 }
 
-/** Olvida el consumo habitual de una receta (al borrarla). */
-export function olvidarConsumoDeReceta(receta: string, db: DatabaseSync = dbCompartida()): void {
-  db.prepare("DELETE FROM receta_insumos WHERE receta = ?").run(receta);
-}
-
 // ------------------------------------------------------------------ lista sugerida
 
 /** Para empezar: lo que suele hacer falta en dos cajas de fructificación. Se edita después. */

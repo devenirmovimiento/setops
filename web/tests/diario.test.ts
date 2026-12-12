@@ -23,8 +23,9 @@ import {
   type FiltroDiario,
 } from "@/lib/diario-filtro";
 import { buscarAnotaciones, climaEnMomento, etiquetasDe, etiquetasUsadas, galeriaDeCultivo, sinTildes, textoClima } from "@/lib/diario";
-import { anotarConFotos, emparejarMiniaturas, fotosDeCultivo, leerMiniatura, validarFotos } from "@/lib/fotos";
+import { anotarConFotos, emparejarMiniaturas, fotosDeCultivo, validarFotos } from "@/lib/fotos";
 import { LADO_MINIATURA_GALERIA_PX, MAX_BYTES_MINIATURA } from "@/lib/fotos-formato";
+import { leerFotoEnTamano } from "@/lib/fotos-tamanos";
 import { cumpleHito } from "@/lib/transiciones";
 import { TIPOS_ANOTACION } from "@/lib/cultivos";
 import { sugerenciasEtiquetas } from "@/app/componentes/campo-etiquetas";
@@ -255,7 +256,7 @@ describe("miniaturas", () => {
     expect(emparejarMiniaturas([fotos[0]], [{ nombre: "p", bytes: pesada }])[0].miniatura).toBeUndefined();
   });
 
-  it("se guardan con la foto y se sirven en su lugar; sin ella, la original", () => {
+  it("se guardan con la foto y se sirven en su lugar; sin ella, la original", async () => {
     const mini = pngDe(300, 200);
     const con = anotarConFotos(cultivo, { tipo: "nota", texto: "con" }, [{ nombre: "a", bytes: PNG }], db, [{ nombre: "m", bytes: mini }]);
     const sin = anotarConFotos(cultivo, { tipo: "nota", texto: "sin" }, [{ nombre: "b", bytes: PNG }], db);
@@ -263,10 +264,11 @@ describe("miniaturas", () => {
     const fotoSin = fotosDeCultivo(cultivo, db).get(sin.id)![0];
     expect(fotoCon.con_miniatura).toBe(1);
     expect(fotoSin.con_miniatura).toBe(0);
-    expect(Buffer.from(leerMiniatura(fotoCon.id, db)!.datos).equals(Buffer.from(mini))).toBe(true);
-    expect(Buffer.from(leerMiniatura(fotoSin.id, db)!.datos).equals(Buffer.from(PNG))).toBe(true);
+    const miniatura = (id: number) => leerFotoEnTamano(id, "miniatura", db, async () => null);
+    expect(Buffer.from((await miniatura(fotoCon.id))!.datos).equals(Buffer.from(mini))).toBe(true);
+    expect(Buffer.from((await miniatura(fotoSin.id))!.datos).equals(Buffer.from(PNG))).toBe(true);
     eliminarAnotacion(con.id, db);
-    expect(leerMiniatura(fotoCon.id, db)).toBeNull();
+    expect(await miniatura(fotoCon.id)).toBeNull();
   });
 
   it("la ruta la sirve con ?miniatura=1", async () => {

@@ -20,12 +20,6 @@ import { anotarEvento } from "./eventos";
 export const ROLES_PIEZA = ["carga", "conmutador", "sensor"] as const;
 export type RolPieza = (typeof ROLES_PIEZA)[number];
 
-export function esRolPieza(v: unknown): v is RolPieza {
-  return typeof v === "string" && (ROLES_PIEZA as readonly string[]).includes(v);
-}
-
-/** Los sensores y el bus, como elementos de la composición. */
-export const ELEMENTOS_SENSOR = ["sht45", "scd40", "deposito", "sustrato"] as const;
 export const ELEMENTO_I2C = "i2c";
 
 /** Lo que la web guarda de una pieza montada. */

@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ClienteEstacion, ErrorEstacion, comprobarRegistro } from "@/lib/api-estacion/cliente";
 import { anotarArranques, arranquesNuevos, ultimoArranqueVisto } from "@/lib/arranques";
 import { abrirBaseDeDatos } from "@/lib/db";
-import { guardarEstacion, type Estacion } from "@/lib/estaciones";
+import { eliminarEstacion, guardarEstacion, type Estacion } from "@/lib/estaciones";
 import { listarEventos } from "@/lib/eventos";
 import { Recolector } from "@/lib/recolector";
 import { arrancarSimulador, type SimuladorEnMarcha } from "../simulador/estacion-simulada";
@@ -215,6 +215,19 @@ describe("el recolector anota los arranques no vistos", () => {
     await sondeo(recolector, 60);
     await sondeo(recolector);
     expect(reinicios().map((e) => e.datos?.n)).toEqual([2]);
+  });
+});
+
+describe("al quitar una estación", () => {
+  it("el recolector olvida su registro de arranques y su pausa", async () => {
+    const recolector = nuevoRecolector();
+    await sondeo(recolector);
+    expect(recolector.registroArranques(estacion.id)).toBeDefined();
+    recolector.pausar(estacion.id);
+    expect(eliminarEstacion(estacion.id, db)).toBe(true);
+    await recolector.vuelta();
+    expect(recolector.registroArranques(estacion.id)).toBeUndefined();
+    expect(recolector.enPausaPorActualizacion(estacion.id)).toBe(false);
   });
 });
 

@@ -15,6 +15,18 @@ publica: «Publicar una versión» en [README.md](README.md).
   con su conmutador, y su consumo cuenta en la actividad del Histórico. El simulador rechaza
   un `--salida-extra` con un id que la placa no aceptaría, y el explorador de gráficas vuelve
   a admitir solo ids de 16 letras como mucho.
+- (web) **Fuera el código muerto, y un test que no lo deje volver.** Sin cambio visible. Se
+  borran las exportaciones que no usaba nadie (`olvidarConsumoDeReceta`, `hayCultivosEnCurso`,
+  `valorHora`, `materialesTexto`, `aplicaMascara`, `salidasAnadidas`, `sensoresDe`,
+  `composicionDe` y `composicionDeEstacion`, `mismosValores`, `piezasDeValores`, `esRolPieza`,
+  `ELEMENTOS_SENSOR`, `esTipoCalendario`, `MOTIVOS_DESCARTE`, `leerMiniatura` y la reexportación
+  de `EJEMPLOS_TAREA` en `tareas.ts`) y la tarjeta de la antigua lista `/placas`
+  (`TarjetaPlaca`, viva solo por su test), con `resumenSensores` y `resumenSalidas`, que solo
+  usaba ella. `tests/exportaciones-sin-uso.test.ts`
+  recorre las exportaciones de `src/lib` y `src/app` y falla, diciendo archivo, línea y
+  nombre, con la que no usa nadie: ni otro archivo de la web ni el suyo. Al quitar una
+  estación, el recolector olvida también su pausa por actualización, su registro de
+  arranques, sus fallos de lectura del registro y su último intento de poner la hora.
 - (firmware, web) **Diagnóstico de la placa: caídas de la WiFi, fallos por tipo y recuperaciones
   del bus (firmware 0.26.0).** Ante un hueco en el histórico no se sabía si la placa había
   perdido la WiFi o se había colgado. `GET /api/placa` cuenta ahora, desde el arranque y en RAM,
