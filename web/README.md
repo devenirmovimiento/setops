@@ -500,7 +500,7 @@ exponer la web fuera de una red privada:
   siembra «Solo lo diario (demostración)» para que haya a cuál cambiar), pero no se editan:
   las casillas de «Editar vista» y «Gestionar vistas» son POST y avisan como los demás botones.
 - **Lo que se apaga:** copias programadas, actualización automática del firmware,
-  descubrimiento mDNS, informe semanal, resumen de tareas, comprobación de versiones y los
+  descubrimiento mDNS, informe semanal, resumen de la mañana, comprobación de versiones y los
   canales de notificación (aunque haya variables). El aviso de novedades, el de versión,
   «Primeros pasos» y «Salir» no salen.
 - **Portada de promoción.** `/` enseña qué hace setops: el titular, la primera caja de la
@@ -2271,10 +2271,20 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   en «Lo próximo»), en el Resumen de su cultivo y en el Mantenimiento de su
   estación. En la barra lateral, junto a «Tareas», un contador dice cuántas hay vencidas o
   para hoy (rojo si alguna está vencida). No son alertas, pero en «Alertas» de `/sistema`
-  se puede pedir un **resumen diario** a una hora (`src/lib/resumen-tareas.ts`): las
-  vencidas y las de hoy, por los canales de alerta, una vez al día y solo si hay alguna (ver
-  «Alertas y notificaciones»). Un canal que falla tres veces se reintenta en las vueltas
-  siguientes, con espera creciente y con las tareas de ese momento, hasta el final de ese día
+  se puede pedir un **resumen de la mañana** a una hora (`src/lib/resumen-tareas.ts`), por
+  los canales de alerta y una vez al día, en secciones cortas que solo salen si tienen algo:
+  las tareas vencidas y las de hoy (hasta 15 una a una; del resto, cuántas), los cambios de
+  fase de los próximos 7 días y las cajas que han estado fuera de consigna una hora o más
+  (esta noche o en las últimas 24 h), como en el resumen del día del panel
+  (`src/lib/resumen-dia.ts`); los depósitos agotados o para dos días o menos, y las oleadas
+  que ya pueden llegar o se retrasan, con el nombre de la caja o del cultivo. Las alertas
+  activas solo se cuentan y por sí solas no lo hacen salir: si no hay nada de lo demás, no se
+  manda. El título lo resume («2 tareas, caja2 fría 3 h, depósito de caja1 para 1 día»); con
+  solo tareas es el de siempre («Tareas: 1 vencida y 1 para hoy»). Se elige en «Alertas» de
+  `/sistema` («Resumen de la mañana»; la clave sigue siendo `resumen_tareas_hora`) y en el
+  webhook sigue siendo `tipo: "tareas"` (ver «Alertas y notificaciones»). Un canal que falla
+  tres veces se reintenta en las vueltas siguientes, con espera creciente y con el resumen de
+  ese momento, hasta el final de ese día
   (clave `resumen_tareas_pendiente` de `ajustes_web`); después queda un «Envío abandonado» en
   la actividad. Apagar el resumen olvida lo pendiente. Las integraciones las leen en `GET /api/v1/tareas`
   ([docs/api-web.md](../docs/api-web.md)). Las que tienen fecha salen también en el
@@ -3496,8 +3506,8 @@ ninguno la web no hace ninguna petición saliente** y las alertas se siguen vien
 
 | Variable | Canal | Qué se envía |
 |---|---|---|
-| `SETOPS_NTFY_URL` | Tema de [ntfy](https://ntfy.sh/), con la dirección completa (`http://ntfy.lan/setops`) | `POST` con el texto en el cuerpo y las cabeceras `Title`, `Priority` (`high` si es grave, `low` en el informe semanal y en el resumen de tareas) y `Tags` |
-| `SETOPS_WEBHOOK_URL` | Webhook genérico | `POST` con JSON: `origen` (`"setops"`), `tipo` (`activada`, `recordatorio`, `resuelta`, `prueba`, `informe`, `tareas`, `regla` o `copia`), `gravedad` (`aviso` o `grave`), `titulo`, `mensaje`, `ts`, `alerta` (`id`, `regla`, `clave`, `estado`, `desde`, `activada_en`, `resuelta_en`) y `estacion` (`id`, `nombre`, `mac`, `direccion`); las fechas en ISO 8601, `alerta` y `estacion` a `null` en la de prueba y `alerta` a `null` en el informe, que lleva además `informe` (`semana` como `2026-W48`, `desde`, `hasta` y `ruta`, la de su página en la web); el resumen diario de tareas lleva `alerta` y `estacion` a `null` y `tareas` (`dia` como `2026-12-01`, `vencidas`, `hoy` y `ruta`); el aviso de una regla lleva `alerta` a `null`, `estacion` (la caja, o la del cultivo) y `regla` (`id`, `nombre` y `ruta`); el de las copias de seguridad programadas lleva `alerta` y `estacion` a `null` y `copia` (`estado`: `fallida`, con `gravedad: "grave"` y el motivo en `error`, o `recuperada`, con `gravedad: "aviso"` y el `archivo` de la copia buena; y `ruta`, `/sistema#copia`) |
+| `SETOPS_NTFY_URL` | Tema de [ntfy](https://ntfy.sh/), con la dirección completa (`http://ntfy.lan/setops`) | `POST` con el texto en el cuerpo y las cabeceras `Title`, `Priority` (`high` si es grave, `low` en el informe semanal y en el resumen de la mañana) y `Tags` |
+| `SETOPS_WEBHOOK_URL` | Webhook genérico | `POST` con JSON: `origen` (`"setops"`), `tipo` (`activada`, `recordatorio`, `resuelta`, `prueba`, `informe`, `tareas`, `regla` o `copia`), `gravedad` (`aviso` o `grave`), `titulo`, `mensaje`, `ts`, `alerta` (`id`, `regla`, `clave`, `estado`, `desde`, `activada_en`, `resuelta_en`) y `estacion` (`id`, `nombre`, `mac`, `direccion`); las fechas en ISO 8601, `alerta` y `estacion` a `null` en la de prueba y `alerta` a `null` en el informe, que lleva además `informe` (`semana` como `2026-W48`, `desde`, `hasta` y `ruta`, la de su página en la web); el resumen de la mañana (`tipo: "tareas"`) lleva `alerta` y `estacion` a `null`, `tareas` (`dia` como `2026-12-01`, `vencidas`, `hoy` y `ruta`) y, opcional, `resumen` con las cuentas de sus otras secciones (`fases`, cambios de fase próximos; `cajas_fuera`, cajas fuera de consigna; `depositos`, agotados o para dos días o menos; `oleadas`, que pueden llegar o se retrasan; y `alertas`, las activas); el aviso de una regla lleva `alerta` a `null`, `estacion` (la caja, o la del cultivo) y `regla` (`id`, `nombre` y `ruta`); el de las copias de seguridad programadas lleva `alerta` y `estacion` a `null` y `copia` (`estado`: `fallida`, con `gravedad: "grave"` y el motivo en `error`, o `recuperada`, con `gravedad: "aviso"` y el `archivo` de la copia buena; y `ruta`, `/sistema#copia`) |
 | `SETOPS_TELEGRAM_TOKEN` y `SETOPS_TELEGRAM_CHAT` | Bot de Telegram (hacen falta las dos) | `sendMessage` al chat, con título y texto |
 
 La web es local y no necesita ningún servicio en la nube: **ntfy.sh y Telegram son
@@ -3523,7 +3533,7 @@ con un aviso, «falla desde hace…: motivo», con los intentos seguidos y el ú
 En el centro de actividad (tipo «Canal de aviso», tabla `sucesos_web`) quedan el primer fallo
 de cada racha (no cada reintento), la recuperación y cada aviso abandonado a las 24 h, con su
 alerta y los canales que no lo recibieron; también, como «Envío abandonado», el informe
-semanal o el resumen diario de tareas que se quedan sin entregar al acabarse su plazo. Ese estado vive en la memoria del proceso que sondea
+semanal o el resumen de la mañana que se quedan sin entregar al acabarse su plazo. Ese estado vive en la memoria del proceso que sondea
 las estaciones, el único que envía: tras reiniciar empieza en «sin envíos todavía», y si el
 proceso que pinta la página no es el que sondea (un despliegue rodante, o
 `SETOPS_RECOLECTOR=no`) lo dice en vez de enseñarlo. La notificación de prueba no cuenta en él. Las variables se leen al arrancar: tras cambiarlas,
@@ -4279,7 +4289,7 @@ vuelve a crear; las demás estaciones no se tocan. Mejor usarla con una base apa
 | `src/lib/reglas.ts`, `src/lib/reglas-formato.ts`, `src/lib/reglas-formulario.ts`, `src/app/reglas/` | Reglas de la persona: condiciones, ámbito y acciones (tarea, aviso, anotar; ninguna de control), el motor que las evalúa tras el recolector, el registro de disparos y el ensayo contra el histórico (`reglas-formato.ts`, sin base de datos: lo usa también el editor), el formulario y las páginas |
 | `src/lib/tareas-receta.ts` | Tareas de las recetas: las plantillas de una fase se crean al entrar el cultivo en ella (al empezarlo, a mano o por el planificador), sin duplicarse, y las de la fase anterior que aún no tocan van a la papelera |
 | `src/lib/calendario.ts`, `src/lib/ical.ts`, `src/lib/calendario-ics.ts`, `src/app/calendario/`, `src/app/api/v1/calendario.ics/` | Calendario: los eventos con fecha de cada fuente, por día de la zona (`calendario.ts`), la página con sus vistas, sus paneles y el arrastre de tareas, y el iCal con su acceso por token (`ical.ts`, `calendario-ics.ts`) |
-| `src/lib/resumen-tareas.ts` | Resumen diario de tareas por los canales de alerta: la hora elegida en `/sistema`, una vez al día y solo si hay vencidas o para hoy |
+| `src/lib/resumen-tareas.ts` | Resumen de la mañana por los canales de alerta: la hora elegida en `/sistema`, una vez al día y solo si hay algo que contar (tareas, cambios de fase, cajas fuera de consigna, depósitos, oleadas) |
 | `src/lib/informes.ts`, `src/app/informes/` | Informe semanal: semanas ISO en la zona, el informe de cada estación, su texto y el planificador que lo envía los lunes |
 | `src/lib/envios-pendientes.ts` | Lo que el informe semanal y el resumen diario no han entregado por un canal: se apunta en `ajustes_web`, se reintenta con espera creciente dentro de su plazo y, al acabarse, se abandona con un suceso en la actividad |
 | `src/lib/grafica.ts` | Geometría de las gráficas (tramos, ejes) y punto más cercano al puntero |

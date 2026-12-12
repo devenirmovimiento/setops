@@ -73,7 +73,8 @@ export interface ParteResumen {
   href: string;
 }
 
-const ADJETIVO: Record<`${VariableFuera}-${SentidoFuera}`, string> = {
+/** «fría», «demasiado húmeda»…: cómo estuvo una caja fuera de consigna. */
+export const ADJETIVO_FUERA: Record<`${VariableFuera}-${SentidoFuera}`, string> = {
   "temperatura-bajo": "fría",
   "temperatura-alto": "demasiado caliente",
   "humedad-bajo": "seca",
@@ -102,6 +103,19 @@ export function diaRelativo(t_s: number, ahora_s: number, zona: string): string 
 const cuenta = (n: number, uno: string, varios: string) => (n === 1 ? `1 ${uno}` : `${n} ${varios}`);
 
 /**
+ * Lo que cuenta de cada caja fuera de consigna (`MINIMO_FUERA_MIN` o más), agrupado por caja
+ * y con lo que más tiempo duró primero.
+ */
+export function fueraPorCaja(fuera: readonly FueraDeConsigna[]): Map<number, FueraDeConsigna[]> {
+  const porCaja = new Map<number, FueraDeConsigna[]>();
+  for (const f of fuera.filter((x) => x.minutos >= MINIMO_FUERA_MIN)) {
+    porCaja.set(f.estacion_id, [...(porCaja.get(f.estacion_id) ?? []), f]);
+  }
+  for (const lista of porCaja.values()) lista.sort((a, b) => b.minutos - a.minutos);
+  return porCaja;
+}
+
+/**
  * Los trozos del resumen, en orden: tareas, cambios de fase, cajas fuera de consigna y
  * alertas. Vacío si no hay nada que contar (la página dice entonces que el día está tranquilo).
  */
@@ -123,19 +137,13 @@ export function componerResumenDia(d: DatosResumenDia, ahora_s: number, zona: st
       href: `/cultivos/${f.cultivo_id}`,
     });
   }
-  // Por caja, lo que más tiempo duró primero; dos cosas como mucho por caja.
-  const porCaja = new Map<number, FueraDeConsigna[]>();
-  for (const f of d.fuera.filter((x) => x.minutos >= MINIMO_FUERA_MIN)) {
-    porCaja.set(f.estacion_id, [...(porCaja.get(f.estacion_id) ?? []), f]);
-  }
-  for (const [id, lista] of porCaja) {
-    const trozos = [...lista]
-      .sort((a, b) => b.minutos - a.minutos)
+  for (const [id, lista] of fueraPorCaja(d.fuera)) {
+    const trozos = lista
       .slice(0, 2)
       .map((f) => {
         // «esta noche» si casi todo (dos tercios o más) fue de noche.
         const cuando = f.minutos_noche * 3 >= f.minutos * 2 ? "esta noche" : "en las últimas 24 h";
-        return `${ADJETIVO[`${f.variable}-${f.sentido}`]} ${textoHoras(f.minutos)} ${cuando}`;
+        return `${ADJETIVO_FUERA[`${f.variable}-${f.sentido}`]} ${textoHoras(f.minutos)} ${cuando}`;
       });
     partes.push({ clave: `fuera-${id}`, texto: `${lista[0].nombre} estuvo ${trozos.join(" y ")}`, href: `/estaciones/${id}/historico` });
   }
