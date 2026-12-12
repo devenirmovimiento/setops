@@ -5,6 +5,17 @@
   font-size: var(--letra-pequena);
 }
 
+/* Pantallas estrechas o táctiles: el enlace suelto («Cancelar», «Panel e histórico →»), con la
+   zona táctil entera (--toque-min). */
+@media (width <= 40rem), (pointer: coarse) {
+  a.enlace-panel {
+    display: inline-flex;
+    align-items: center;
+    vertical-align: middle;
+    min-height: var(--toque-min);
+  }
+}
+
 .enlaces-tarjeta {
   display: flex;
   flex-wrap: wrap;

@@ -9,6 +9,15 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+- (web) **Ninguna página se queda fuera de la auditoría de accesibilidad ni de la medida en el
+  móvil.** Las dos listas de páginas se escribían a mano y se habían quedado cortas; ahora viven
+  en `tests/e2e/paginas.ts` y `npm test` falla si un `page.tsx` no está en ellas ni excluido con
+  su motivo. Con las páginas que faltaban medidas a 390 px, pasan a tener 44 px de zona táctil en
+  el móvil los resultados de «Buscar», el nombre en el tablero de fases, las etiquetas del
+  diario, «Comparar» en las fotos y en la tabla de cultivos, los enlaces del esquema de la placa
+  y del armado, «Cancelar» al quitar una caja, «Ver el informe de la última semana», la casilla
+  «Usarla en este navegador» de las vistas y los índices de la guía de construcción y del
+  catálogo.
 - (web) **Las pruebas que dependen del entorno lo dicen.** Sin Chromium, `npm run test:e2e` y
   `npm run test:visual` ya no salen en verde en silencio: al final dicen cuántos archivos han
   saltado sus pruebas con navegador y por qué, y con `SETOPS_E2E_NAVEGADOR=obligatorio` fallan con

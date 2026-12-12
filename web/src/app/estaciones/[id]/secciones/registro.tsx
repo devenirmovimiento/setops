@@ -107,8 +107,8 @@ export function SeccionInforme({ ctx }: { ctx: ContextoPanel }) {
         </Ayuda>
       }
     >
-      <p>
-        <Link href={`/informes#estacion-${ctx.estacion.id}`}>Ver el informe de la última semana</Link>.
+      <p className="enlaces-tarjeta">
+        <Link href={`/informes#estacion-${ctx.estacion.id}`}>Ver el informe de la última semana</Link>
       </p>
     </Seccion>
   );

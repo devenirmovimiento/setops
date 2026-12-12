@@ -1955,7 +1955,10 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   «Por grupos»; en Ayuda, el glosario, «Cómo se hace», los atajos y la accesibilidad; el
   equipo de las cajas en Inventario; los filtros del calendario, con `BarraFiltros
   plegarEnEstrecho`), y Novedades enseña los primeros cambios de la versión más nueva y
-  las demás versiones plegadas. Lo comprueba `tests/e2e/movil.e2e.ts`.
+  las demás versiones plegadas. Lo comprueba `tests/e2e/movil.e2e.ts` en todas las páginas de
+  `tests/e2e/paginas.ts` (`paginasMovil`); las que se excluyen (`EXCLUIDAS_MOVIL`) o pasan del
+  tope de alto (`SIN_TOPE_DE_ALTO`: listas que se paginan y documentos para leer o imprimir)
+  llevan su porqué.
 - **Como aplicación**: la web se instala como una aplicación, con su icono (una seta) y en su
   propia ventana, sin la barra del navegador.
   - **Android (Chrome)**: menú ⋮ → «Instalar aplicación» (o «Añadir a pantalla de inicio»).
@@ -4058,13 +4061,17 @@ del motor. Nada depende de la hora ni de la zona de la máquina (pasa igual con 
 la redirección a `/entrar`, los 401 de la API, la copia y el CSV sin sesión, y que con una
 cookie de sesión firmada (`crearValorSesion`) todo se abre.
 `tests/e2e/accesibilidad.e2e.ts` es la **auditoría automática de accesibilidad**: recorre
-más de cuarenta pantallas (las de la barra, las de un cultivo y una caja, las de sistema,
-`/rapido`, `/pared` y `/entrar`; cada subsección una vez, y con su panel derecho abierto
-`/cultivos?panel=nuevo`, `/cultivos/<id>?panel=anotar` y `/graficas?panel=configurar`) en
-los dos temas, y pasa por el HTML servido axe-core (dependencia de desarrollo, MPL-2.0; reglas de WCAG 2.2 A y AA y buenas prácticas)
+todas las páginas de `tests/e2e/paginas.ts` (`pantallasAccesibilidad`: cada subsección una vez,
+las fichas de una regla y un insumo, las etiquetas, y con su panel derecho abierto
+`/cultivos?panel=nuevo`, `/cultivos/<id>?panel=anotar` y `/graficas?panel=configurar`; y
+`/entrar` sin sesión) en los dos temas, y pasa por el HTML servido axe-core (dependencia de desarrollo, MPL-2.0; reglas de WCAG 2.2 A y AA y buenas prácticas)
 sobre un DOM de jsdom (también de desarrollo) y unas reglas propias (`tests/e2e/auditoria.ts`:
 `id` únicos, referencias por `id` que existen, un `h1`, títulos sin saltos y tablas con
-cabeceras). No necesita navegador, así que corre siempre; sin estilos, el contraste y el
+cabeceras). Ninguna página se queda fuera sin decirlo: `tests/paginas-auditadas.test.ts` (en
+`npm test`) recorre los `page.tsx` de `src/app` y exige que cada uno esté en las dos listas de
+`paginas.ts` (esta y la del móvil) o en su exclusión con el motivo (`EXCLUIDAS_ACCESIBILIDAD`,
+`EXCLUIDAS_MOVIL`), así que una página nueva hace fallar `npm test` hasta que se añade. No
+necesita navegador, así que corre siempre; sin estilos, el contraste y el
 tamaño de lo que se toca se miden aparte (abajo). Falla con cualquier fallo grave: lo que axe
 da por serio o crítico, las reglas de la lista `REGLAS_EXIGIDAS` y las propias.
 `tests/e2e/teclado.e2e.ts` usa el navegador (como el de abajo, se salta sin Chromium): los

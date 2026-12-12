@@ -65,7 +65,10 @@ export default async function Buscar({
             {g.resultados.map((r) => (
               <li key={r.id} data-resultado={r.id}>
                 <EnlaceResultado href={r.href}>
-                  <Resaltado texto={r.titulo} terminos={terminos} />
+                  {/* Un solo hijo: en el móvil el enlace es flexible (44 px de alto) y el texto resaltado no se parte. */}
+                  <span>
+                    <Resaltado texto={r.titulo} terminos={terminos} />
+                  </span>
                 </EnlaceResultado>
                 {r.detalle ? (
                   <span className="meta">

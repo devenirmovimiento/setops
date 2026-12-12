@@ -218,7 +218,7 @@ export default async function PaginaVistas({ searchParams }: { searchParams: Pro
           {volver ? (
             <p className="meta">Al crearla, este navegador pasa a usarla y vuelves a la página para editarla.</p>
           ) : (
-            <label>
+            <label className="casilla">
               <input type="checkbox" name="usar" value="si" defaultChecked /> Usarla en este navegador
             </label>
           )}
