@@ -78,6 +78,16 @@
   color: var(--acento);
 }
 
+/* Pantallas estrechas o táctiles: «Comparar» y «Elegida», con la zona táctil entera (--toque-min). */
+@media (width <= 40rem), (pointer: coarse) {
+  .galeria-comparar {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: var(--toque-min);
+  }
+}
+
 /* «Portada» de cada foto: un formulario con un botón discreto, o la marca de la que ya lo es. */
 .galeria-portada {
   display: contents;
