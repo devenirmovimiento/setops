@@ -9,6 +9,11 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+- (firmware) **No escribir en la NVS lo que no cambia (firmware 0.26.1).** Guardar las
+  funciones, las consignas, el nombre o los ajustes con lo mismo que ya había ya no escribe en la
+  flash (como la composición y el rellenado), y si cambia se sigue releyendo lo escrito. Al
+  guardar una red WiFi abierta, si no se puede borrar la clave de la red anterior ahora falla en
+  vez de decir que se guardó. La comparación está en `escritura.cpp` con su test.
 - (web) **La demo y el simulador, con ids de salida que acepta la placa.** El ventilador
   interior de la caja ampliada pasa de `ventilador_interior` (19 letras) a `ventilador_int`,
   dentro de las 16 que admite la composición: ya sale en su sitio en «Placa y composición»,

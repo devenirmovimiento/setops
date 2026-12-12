@@ -7,6 +7,7 @@
 
 #include "composicion.h"
 #include "config.h"
+#include "escritura.h"
 #include "nombre.h"
 #include "ota.h"
 #include "polaridad.h"
@@ -89,6 +90,20 @@ bool escribir_u32(const char* clave, uint32_t valor) {
 bool escribir_str(const char* clave, const char* valor) {
   if (!manejador_abierto) return anotar(ESP_ERR_NVS_INVALID_HANDLE, clave);
   return confirmar(nvs_set_str(manejador, clave, valor), clave);
+}
+
+// Borra una clave. Que no exista no es un fallo.
+bool borrar_clave(const char* clave) {
+  if (!manejador_abierto) return anotar(ESP_ERR_NVS_INVALID_HANDLE, clave);
+  esp_err_t err = nvs_erase_key(manejador, clave);
+  if (err == ESP_ERR_NVS_NOT_FOUND) return true;
+  return confirmar(err, clave);
+}
+
+// true si la clave ya guarda exactamente ese texto: no hace falta escribirlo.
+bool igual_guardado(const char* clave, const std::string& texto) {
+  bool hay = preferencias.isKey(clave);
+  return setops::texto_ya_guardado(hay, hay ? preferencias.getString(clave, "").c_str() : "", texto);
 }
 
 }  // namespace
@@ -185,6 +200,7 @@ setops::Funciones leer_funciones() {
 
 bool guardar_funciones(const setops::Funciones& funciones) {
   std::string texto = setops::serializar_funciones(funciones);
+  if (igual_guardado(CLAVE_FUNCIONES, texto)) return true;
   if (!escribir_str(CLAVE_FUNCIONES, texto.c_str())) return false;
   return preferencias.getString(CLAVE_FUNCIONES, "") == texto.c_str();
 }
@@ -216,6 +232,7 @@ setops::Consignas leer_consignas() {
 
 bool guardar_consignas(const setops::Consignas& consignas) {
   std::string texto = setops::serializar_consignas(consignas);
+  if (igual_guardado(CLAVE_CONSIGNAS, texto)) return true;
   if (!escribir_str(CLAVE_CONSIGNAS, texto.c_str())) return false;
   return preferencias.getString(CLAVE_CONSIGNAS, "") == texto.c_str();
 }
@@ -228,6 +245,7 @@ std::string leer_nombre(const std::string& por_defecto) {
 
 bool guardar_nombre(const std::string& nombre) {
   if (!setops::nombre_valido(nombre)) return false;
+  if (igual_guardado(CLAVE_NOMBRE, nombre)) return true;
   if (!escribir_str(CLAVE_NOMBRE, nombre.c_str())) return false;
   return preferencias.getString(CLAVE_NOMBRE, "") == nombre.c_str();
 }
@@ -244,8 +262,7 @@ bool guardar_wifi(const String& ssid, const String& clave) {
   if (!escribir_str(CLAVE_WIFI_SSID, ssid.c_str())) return false;
   if (clave.length() == 0) {
     // Red abierta: no se guarda una clave vacía, se borra la que hubiera.
-    if (preferencias.isKey(CLAVE_WIFI_CLAVE)) preferencias.remove(CLAVE_WIFI_CLAVE);
-    return true;
+    return borrar_clave(CLAVE_WIFI_CLAVE);
   }
   return escribir_str(CLAVE_WIFI_CLAVE, clave.c_str());
 }
@@ -279,6 +296,7 @@ bool guardar_ajustes(const setops::Ajustes& ajustes) {
   if (!guardar_polaridad(ajustes.salidas_activas_bajo)) return false;
   // Sin la polaridad, que tiene su clave: un firmware anterior sigue entendiendo el texto.
   std::string texto = setops::serializar_ajustes(ajustes, false);
+  if (igual_guardado(CLAVE_AJUSTES, texto)) return true;
   if (escribir_str(CLAVE_AJUSTES, texto.c_str()) &&
       preferencias.getString(CLAVE_AJUSTES, "") == texto.c_str()) {
     return true;

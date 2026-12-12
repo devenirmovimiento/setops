@@ -6,7 +6,8 @@ consignas. **Si cambias un lado, actualiza este documento y el otro lado en el m
 
 La estación no depende de la API para funcionar: el lazo de control corre en el ESP32 y
 las consignas viven en su NVS. La API solo deja leer el estado y cambiar consignas y
-ajustes de la instalación.
+ajustes de la instalación. Repetir un `PUT` con lo que la placa ya tiene guardado no
+escribe en la flash (desde el 0.26.1): solo se escribe en la NVS lo que cambia.
 
 ## Convenciones
 
