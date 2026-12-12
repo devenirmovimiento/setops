@@ -3,7 +3,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import { ClienteEstacion, type OpcionesCliente } from "./api-estacion/cliente";
 import { normalizarDireccion } from "./api-estacion/direccion";
-import { apiCompatible, motivoIncompatible, type InfoEstacion } from "./api-estacion/tipos";
+import { CAPACIDADES, apiCompatible, motivoIncompatible, type InfoEstacion } from "./api-estacion/tipos";
 import { db as dbCompartida } from "./db";
 import { anotarEvento } from "./eventos";
 import { recalcularEquipo } from "./equipo";
@@ -165,12 +165,15 @@ export function ponerOtaAuto(id: number, auto: boolean, db: DatabaseSync = dbCom
  * que lleva su token guardado (si lo hay) en las que sí envía.
  */
 export function clienteDe(
-  estacion: Pick<Estacion, "id" | "direccion" | "version_api">,
+  estacion: Pick<Estacion, "id" | "direccion" | "version_api"> & Partial<Pick<Estacion, "capacidades">>,
   opciones: OpcionesCliente = {},
   db: DatabaseSync = dbCompartida(),
 ) {
   return new ClienteEstacion(estacion.direccion, {
     token: tokenDe(estacion.id, db),
+    // Con el ciclo día y noche en la placa, las consignas que se leen y se cambian son las del
+    // tramo en vigor (cliente.ts).
+    ciclo: estacion.capacidades?.includes(CAPACIDADES.ciclo) ?? false,
     ...opciones,
     versionApi: estacion.version_api,
   });

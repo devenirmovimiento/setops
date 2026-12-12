@@ -410,6 +410,10 @@ void estado_a_json(const Instantanea& estado, JsonObject destino) {
     rellenado_a_json(estado.rellenado, ahora, estado.rellenado_pausa_s,
                      destino["rellenado"].to<JsonObject>());
   }
+  JsonObject ciclo = destino["ciclo"].to<JsonObject>();
+  ciclo["activo"] = estado.ciclo_activo;
+  ciclo["tramo"] = estado.ciclo_activo && estado.ciclo_noche ? "noche" : "dia";
+  ciclo["sin_hora"] = estado.ciclo_activo && !estado.hora.valida();
   manual_a_json(estado.manual, destino["manual"].to<JsonObject>());
   JsonObject autoajuste = destino["autoajuste"].to<JsonObject>();
   autoajuste["activo"] = estado.autoajuste_activo;

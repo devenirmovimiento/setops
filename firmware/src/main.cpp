@@ -284,6 +284,10 @@ setops::Instantanea instantanea() {
   // Hasta que un PUT /api/composicion la deje guardada (api.cpp).
   foto.composicion_invalida = entorno.composicion_invalida;
   foto.hora = hora;
+  foto.ciclo_activo = funciones.ciclo.activo;
+  foto.ciclo_noche = setops::tramo_en_vigor(funciones.ciclo, hora.valida(),
+                                            hora.minuto_del_dia(foto.uptime_s)) ==
+                     setops::Tramo::Noche;
   foto.hay_rellenado = hay_rellenado;
   foto.rellenado = lazo.rellenado();
   foto.rellenado_pausa_s = static_cast<uint32_t>(funciones.rellenado.pausa_s);

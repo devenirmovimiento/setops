@@ -49,7 +49,7 @@ import {
   PERIODO_HISTORIAL_S,
   validarConsultaHistorial,
 } from "../src/lib/api-estacion/historial";
-import { combinarFunciones, FUNCIONES_DE_FABRICA, luzDentro } from "../src/lib/api-estacion/funciones";
+import { CICLO_DE_FABRICA, combinarFunciones, FUNCIONES_DE_FABRICA, luzDentro, tramoDeLaPlaca } from "../src/lib/api-estacion/funciones";
 import { RelojPared, validarHora } from "../src/lib/api-estacion/hora";
 import { AGUA_CONFIRMADA_S, BombaRellenado } from "../src/lib/api-estacion/rellenado";
 import { validarPausa } from "../src/lib/api-estacion/pausa";
@@ -269,6 +269,13 @@ export interface OpcionesSimulador {
    * y sin `i2c.recuperaciones`. También lo hacen `sinAutoajuste` y los anteriores.
    */
   sinDiagnosticoRed?: boolean;
+  /**
+   * Imita un firmware anterior al 0.27.0: sin la capacidad `ciclo`, sin el grupo `ciclo` en
+   * `/api/funciones` (un `PUT` con él se rechaza como grupo desconocido) ni en `/api/estado`, y
+   * regula siempre con las consignas de `/api/consignas`. También lo hacen `sinDiagnosticoRed` y
+   * los anteriores.
+   */
+  sinCiclo?: boolean;
   /**
    * El flotador del depósito está roto (cable cortado, atascado abajo): lee «sin agua» siempre,
    * haya o no. Los atomizadores se apagan con `sin_agua` y la bomba de rellenado llena hasta
@@ -617,6 +624,11 @@ export class EstacionSimulada {
    */
   readonly conDiagnosticoRed: boolean;
   /**
+   * El ciclo día y noche de las consignas en la placa: el grupo `ciclo` de `/api/funciones` y de
+   * `/api/estado` (capacidad `ciclo`, firmware 0.27.0; opción `sinCiclo`).
+   */
+  readonly conCiclo: boolean;
+  /**
    * Las caídas de la WiFi desde el arranque, como `SeguimientoRed` del firmware: las cuenta
    * `paso()` mirando `sinRed`. Tras un arranque la placa aún no está conectada, así que el
    * primer segundo (o lo que tarde en responder) es tiempo sin red, no una caída.
@@ -842,6 +854,9 @@ export class EstacionSimulada {
     this.conAutoajuste = this.conManual && !(opciones.sinAutoajuste ?? false);
     // Y las caídas de la WiFi y los fallos por tipo en la ficha, después del autoajuste.
     this.conDiagnosticoRed = this.conAutoajuste && !(opciones.sinDiagnosticoRed ?? false);
+    // Y el ciclo día y noche en la placa, después del diagnóstico de la red.
+    this.conCiclo = this.conDiagnosticoRed && !(opciones.sinCiclo ?? false);
+    if (this.conCiclo) this.funciones.ciclo = structuredClone(CICLO_DE_FABRICA);
     this.flotadorRoto = opciones.flotadorRoto ?? false;
     this.sesgoSht45 = {
       humedad_pct: opciones.sesgoSht45?.humedad_pct ?? 0,
@@ -1147,6 +1162,26 @@ export class EstacionSimulada {
     return this.servicio();
   }
 
+  /**
+   * El tramo del ciclo día y noche con el que regula (`tramo_en_vigor` del firmware): noche solo
+   * con el ciclo activo y la hora de pared dentro de su tramo; sin hora, de día.
+   */
+  tramoEnVigor(): "dia" | "noche" {
+    return tramoDeLaPlaca(this.funciones.ciclo, this.reloj.minutoDelDia(this.uptime_s));
+  }
+
+  /** Las consignas con las que regula el lazo: las de noche del ciclo en su tramo, o las de día. */
+  consignasEnVigor(): Consignas {
+    const ciclo = this.funciones.ciclo;
+    return ciclo && this.tramoEnVigor() === "noche" ? ciclo.noche : this.consignas;
+  }
+
+  /** El grupo `ciclo` de `/api/estado`. */
+  cicloDelEstado(): { activo: boolean; tramo: "dia" | "noche"; sin_hora: boolean } {
+    const activo = this.funciones.ciclo?.activo ?? false;
+    return { activo, tramo: this.tramoEnVigor(), sin_hora: activo && !this.reloj.valida() };
+  }
+
   /** Aplica consignas ya validadas y las guarda (como el firmware en NVS). */
   aplicarConsignas(consignas: Consignas): void {
     if (this.archivoConsignas) guardarJson(this.archivoConsignas, consignas);
@@ -1319,6 +1354,7 @@ export class EstacionSimulada {
         ...(this.conManual ? [CAPACIDADES.manual, CAPACIDADES.nvs] : []),
         ...(this.conAutoajuste ? [CAPACIDADES.autoajuste_rafaga] : []),
         ...(this.conDiagnosticoRed ? [CAPACIDADES.diagnostico_red] : []),
+        ...(this.conCiclo ? [CAPACIDADES.ciclo] : []),
       ],
       ...(this.conOta
         ? { ota: { habilitado: this.claveOta !== null, particion: this.particion, confirmado: !this.otaAPrueba } }
@@ -1829,7 +1865,7 @@ export class EstacionSimulada {
     dt: number,
     efecto?: Efecto,
     enReposo = false,
-    pausaSeguridad_s = this.consignas.tiempos_maximos.pausa_s,
+    pausaSeguridad_s = this.consignasEnVigor().tiempos_maximos.pausa_s,
   ) {
     if (!a.instalado) return;
     if (a.bloqueo_restante_s > 0) {
@@ -2179,7 +2215,7 @@ export class EstacionSimulada {
     // mientras nebuliza algún atomizador. Apagada en pausa y fuera de servicio; el ciclo cortado
     // se hace entero al terminar. Lleva el tiempo máximo y la pausa del ventilador.
     const r = this.funciones.recirculacion;
-    const c = this.consignas.tiempos_maximos;
+    const c = this.consignasEnVigor().tiempos_maximos;
     const desde = this.recirculacionDesde_s;
     let enCiclo = desde !== null && this.uptime_s - desde < r.duracion_s;
     const toca = desde === null || this.uptime_s - desde >= r.periodo_s;
@@ -2256,7 +2292,7 @@ export class EstacionSimulada {
 
   /** El lazo del clima: humedad, calor y extracción. Devuelve el motivo de la parada, si la hay. */
   private controlarClima(dt: number): string | null {
-    const c = this.consignas;
+    const c = this.consignasEnVigor();
     const { atomizador_a, atomizador_b, ventilador, calentador } = this.actuadores;
     const sht = this.sensorOk("sht45");
     const scd = this.sensorOk("scd40");
@@ -2451,7 +2487,7 @@ export class EstacionSimulada {
 
   /** El tiempo máximo de una función, de `tiempos_maximos` (y de `/api/funciones` la luz y la bomba). */
   private maximoDe(funcion: FuncionSalida): number {
-    const m = this.consignas.tiempos_maximos;
+    const m = this.consignasEnVigor().tiempos_maximos;
     if (funcion === "luz") return LUZ_MAXIMA_S;
     if (funcion === "rellenado") return this.funciones.rellenado.max_s;
     return funcion === "extraccion" || funcion === "recirculacion" ? m.ventilador_s : funcion === "calor" ? m.calentador_s : m.atomizadores_s;
@@ -2654,6 +2690,8 @@ export class EstacionSimulada {
       ...(this.conServicio ? { fuera_de_servicio: this.fueraDeServicio } : {}),
       ...(this.conHora ? { hora: this.hora() } : {}),
       ...(bomba ? { rellenado: this.bomba.json(this.uptime_s, this.funciones.rellenado.pausa_s) } : {}),
+      // Delante del modo manual, como en el firmware.
+      ...(this.conCiclo ? { ciclo: this.cicloDelEstado() } : {}),
       ...(this.conManual ? { manual: this.modosManual() } : {}),
       // Detrás del modo manual, como en el firmware.
       ...(this.conAutoajuste ? { autoajuste: this.autoajuste() } : {}),

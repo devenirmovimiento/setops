@@ -18,16 +18,25 @@
 //   las consignas que tenía; en la caja de destino de un traslado no hay ciclo hasta que se
 //   aplique allí un cambio de fase.
 // - Cada cambio de tramo deja un evento en la estación: uno por cambio, no por vuelta.
-// - Límite conocido: el horario vive en la web. Con la web parada, la caja se queda con las
-//   últimas consignas que recibió, sean las de día o las de noche.
+// - Con una estación que anuncia la capacidad `ciclo` (firmware 0.27.0), el horario vive en la
+//   placa: la web no escribe consignas en cada tramo, sino que mantiene las de día
+//   (`/api/consignas`) y el grupo `ciclo` de `/api/funciones` (horas y consignas de noche)
+//   iguales a los del perfil, y la placa cambia sola de tramo, también con la web parada. Las
+//   reglas de arriba son las mismas: un cambio a mano (que va al tramo en vigor, cliente.ts) no
+//   se pisa hasta el siguiente tramo, y cuando el ciclo se para la placa se queda regulando con
+//   las consignas que tenía en ese momento y con su ciclo apagado.
+// - Límite conocido, solo con un firmware sin esa capacidad: el horario vive en la web. Con la
+//   web parada, la caja se queda con las últimas consignas que recibió, sean las de día o las
+//   de noche.
 
 import type { DatabaseSync } from "node:sqlite";
-import { combinarYValidar } from "./api-estacion/consignas";
-import { fueraDeServicio, type Consignas } from "./api-estacion/tipos";
+import type { ClienteEstacion } from "./api-estacion/cliente";
+import { combinarYValidar, mismasConsignas } from "./api-estacion/consignas";
+import { CAPACIDADES, fueraDeServicio, type CicloPlaca, type Consignas, type DetalleError, type FuncionesParciales } from "./api-estacion/tipos";
 import { mensajeDeDetalle, type ConsignasPerfil } from "./consignas-formulario";
 import { buscarCultivo } from "./cultivos";
 import { db as dbCompartida } from "./db";
-import { buscarEstacion, clienteDe } from "./estaciones";
+import { buscarEstacion, clienteDe, tieneCapacidad, type Estacion } from "./estaciones";
 import { anotarEvento, cambiosDeConsignas } from "./eventos";
 import { buscarPerfil, textoHora, type Perfil, type VarianteNoche } from "./perfiles";
 import { instanteLocal, partesLocales, zonaHoraria } from "./zona-horaria";
@@ -36,7 +45,7 @@ export type Tramo = "dia" | "noche";
 
 export const NOMBRE_TRAMO: Record<Tramo, string> = { dia: "Día", noche: "Noche" };
 
-export { AVISO_LIMITE_CICLO } from "./consignas-formulario";
+export { AVISO_CICLO_EN_PLACA, AVISO_LIMITE_CICLO } from "./consignas-formulario";
 
 export interface TramoEnVigor {
   tramo: Tramo;
@@ -176,6 +185,8 @@ export interface EstadoCiclo {
   manual: boolean;
   /** La estación no admitió las consignas de este tramo. */
   fallo: string | null;
+  /** El horario lo lleva la placa (capacidad `ciclo`): cambia de tramo aunque la web esté parada. */
+  en_placa?: boolean;
 }
 
 /** Por qué el ciclo de la caja ya no vale (el cultivo dejó de mandar en ella), o `null`. */
@@ -210,6 +221,7 @@ export function estadoCiclo(
     aplicado: fila.tramo_inicio === tramo.inicio,
     manual: fila.manual_inicio === tramo.inicio,
     fallo: fila.fallo_inicio === tramo.inicio ? fila.fallo : null,
+    en_placa: cicloEnPlacaDe(estacionId, db),
   };
 }
 
@@ -223,6 +235,97 @@ export function textoTramo(tramo: TramoEnVigor, zona: string): string {
 export function horaDe(t_s: number, zona: string): string {
   const p = partesLocales(t_s, zona);
   return textoHora(p.hora * 60 + p.minuto);
+}
+
+/** Lo que hay que escribir en la placa para que tenga un perfil, ya comprobado que lo admite. */
+export interface PlanDePlaca {
+  ok: true;
+  /** Las consignas de día y de noche que quedarán (`noche`, `null` si el perfil no tiene ciclo). */
+  dia: Consignas;
+  noche: Consignas | null;
+  /** Si hay algo que escribir: la placa no lo tiene ya todo. */
+  pendiente: boolean;
+  /** Lo escribe: primero las consignas de día y después el grupo `ciclo`. */
+  aplicar: () => Promise<void>;
+}
+
+/**
+ * Compara lo que tiene una placa con la capacidad `ciclo` con lo que pide el perfil: sus
+ * consignas en `/api/consignas` (las de día) y, en el grupo `ciclo` de `/api/funciones`, las
+ * horas y las consignas de noche (con los tiempos máximos y las ráfagas de las de día, que no
+ * son de ningún perfil); sin variante de noche activa, el ciclo de la placa apagado. No escribe
+ * nada hasta `aplicar()`. Si la placa no admitiría alguno de los dos tramos, lo dice. `leido`
+ * ahorra volver a pedirle lo que ya se tiene.
+ */
+export async function prepararPerfilEnPlaca(
+  cliente: ClienteEstacion,
+  perfil: Perfil,
+  leido?: { dia: Consignas; ciclo: CicloPlaca },
+): Promise<PlanDePlaca | { ok: false; tramo: Tramo; detalles: DetalleError[] }> {
+  const dia = leido?.dia ?? (await cliente.consignasDeDia());
+  const enPlaca = leido?.ciclo ?? (await cliente.funciones()).ciclo;
+  if (!enPlaca) throw new Error("la estación anuncia el ciclo día y noche pero /api/funciones no trae el grupo ciclo");
+  const deDia = combinarYValidar(dia, perfil.consignas);
+  if (!deDia.ok) return { ok: false, tramo: "dia", detalles: deDia.detalles };
+  let noche: Consignas | null = null;
+  let cambioCiclo: NonNullable<FuncionesParciales["ciclo"]> | null = null;
+  if (conCiclo(perfil)) {
+    const deNoche = combinarYValidar(deDia.consignas, perfil.noche.consignas);
+    if (!deNoche.ok) return { ok: false, tramo: "noche", detalles: deNoche.detalles };
+    noche = deNoche.consignas;
+    const igual =
+      enPlaca.activo &&
+      enPlaca.dia_desde_min === perfil.noche.dia_desde_min &&
+      enPlaca.noche_desde_min === perfil.noche.noche_desde_min &&
+      mismasConsignas(enPlaca.noche, noche);
+    if (!igual) {
+      cambioCiclo = {
+        activo: true,
+        dia_desde_min: perfil.noche.dia_desde_min,
+        noche_desde_min: perfil.noche.noche_desde_min,
+        noche: structuredClone(noche),
+      };
+    }
+  } else if (enPlaca.activo) {
+    cambioCiclo = { activo: false };
+  }
+  const cambioDia = coinciden(dia, perfil.consignas) ? null : structuredClone(perfil.consignas);
+  return {
+    ok: true,
+    dia: deDia.consignas,
+    noche,
+    pendiente: cambioDia !== null || cambioCiclo !== null,
+    aplicar: async () => {
+      if (cambioDia) await cliente.cambiarConsignasDeDia(cambioDia);
+      if (cambioCiclo) await cliente.cambiarFunciones({ ciclo: cambioCiclo });
+    },
+  };
+}
+
+/**
+ * Para el ciclo de una placa con la capacidad `ciclo` sin cambiar con qué regula: si está en el
+ * tramo de noche, sus consignas de noche pasan a ser las de `/api/consignas`, y después se apaga
+ * el ciclo. Con el ciclo ya apagado no hace nada. Devuelve si ha escrito algo.
+ */
+export async function congelarCicloDePlaca(cliente: ClienteEstacion): Promise<boolean> {
+  const ciclo = (await cliente.estado()).ciclo;
+  if (!ciclo?.activo) return false;
+  if (ciclo.tramo === "noche") {
+    const noche = (await cliente.funciones()).ciclo?.noche;
+    if (noche) await cliente.cambiarConsignasDeDia(structuredClone(noche));
+  }
+  await cliente.cambiarFunciones({ ciclo: { activo: false } });
+  return true;
+}
+
+function cicloEnPlacaDe(estacionId: number, db: DatabaseSync): boolean {
+  const estacion = buscarEstacion(estacionId, db);
+  return estacion !== null && cicloEnPlaca(estacion);
+}
+
+/** ¿Lleva la estación el ciclo día y noche en la placa (capacidad `ciclo`)? */
+export function cicloEnPlaca(estacion: Pick<Estacion, "capacidades">): boolean {
+  return tieneCapacidad(estacion, CAPACIDADES.ciclo);
 }
 
 export interface OpcionesCiclos {
@@ -268,6 +371,28 @@ export async function revisarCiclos(opciones: OpcionesCiclos): Promise<Resultado
   for (const fila of filas) {
     const perfil = buscarPerfil(fila.perfil, db);
     const parada = motivoParada(fila, db);
+    const opcionesCliente = { timeoutMs: opciones.timeoutMs ?? 5_000, fetch: opciones.fetch };
+    // El ciclo que la web dejó en la placa (capacidad `ciclo`) hay que apagarlo allí antes de
+    // darlo por parado: si no, la placa seguiría cambiando de tramo sola. Si no responde, se
+    // reintenta en la vuelta siguiente.
+    const duena = buscarEstacion(fila.estacion_id, db);
+    if (duena && cicloEnPlaca(duena) && fila.tramo !== null && (parada !== null || !conCiclo(perfil))) {
+      try {
+        await congelarCicloDePlaca(clienteDe(duena, opcionesCliente, db));
+      } catch (e) {
+        console.warn(`[setops] Ciclo día y noche de «${duena.nombre}»: ${(e as Error).message}`);
+        resultado.esperando.push(duena.id);
+        continue;
+      }
+      if (parada === null) {
+        // El perfil ya no tiene variante de noche: la caja se queda con lo que tenía.
+        db.prepare("UPDATE ciclos SET tramo = NULL, tramo_inicio = NULL, manual_inicio = NULL, fallo = NULL, fallo_inicio = NULL, actualizado_en = ? WHERE estacion_id = ?").run(
+          ahora,
+          duena.id,
+        );
+        continue;
+      }
+    }
     if (parada !== null) {
       db.prepare("DELETE FROM ciclos WHERE estacion_id = ? AND cultivo_id = ?").run(fila.estacion_id, fila.cultivo_id);
       if (conCiclo(perfil)) {
@@ -295,14 +420,14 @@ export async function revisarCiclos(opciones: OpcionesCiclos): Promise<Resultado
     if (!estacion) continue;
     const deseadas = consignasDelTramo(perfil, tramo.tramo);
     try {
-      const cliente = clienteDe(
-        estacion,
-        { timeoutMs: opciones.timeoutMs ?? 5_000, fetch: opciones.fetch },
-        db,
-      );
+      const cliente = clienteDe(estacion, opcionesCliente, db);
       const estado = await cliente.estado();
       if (estado.pausa?.activa || fueraDeServicio(estado)) {
         resultado.esperando.push(estacion.id);
+        continue;
+      }
+      if (cicloEnPlaca(estacion)) {
+        await revisarCicloEnPlaca({ fila, perfil, tramo, estacion, cliente, ahora, zona, db, opciones, resultado });
         continue;
       }
       const actuales = await cliente.consignas();
@@ -385,4 +510,99 @@ export async function revisarCiclos(opciones: OpcionesCiclos): Promise<Resultado
     }
   }
   return resultado;
+}
+
+/**
+ * La vuelta del ciclo de una caja cuya placa lleva el horario (capacidad `ciclo`): en vez de
+ * escribirle las consignas de cada tramo, comprueba que tiene las de día y el grupo `ciclo` del
+ * perfil. Mismos apuntes, eventos y reglas que con el horario en la web.
+ */
+async function revisarCicloEnPlaca(c: {
+  fila: FilaCiclo;
+  perfil: Perfil & { noche: VarianteNoche };
+  tramo: TramoEnVigor;
+  estacion: Estacion;
+  cliente: ClienteEstacion;
+  ahora: number;
+  zona: string;
+  db: DatabaseSync;
+  opciones: OpcionesCiclos;
+  resultado: ResultadoCiclos;
+}): Promise<void> {
+  const { fila, perfil, tramo, estacion, cliente, ahora, zona, db, resultado } = c;
+  const nombreTramo = (t: Tramo) => (t === "dia" ? "día" : "noche");
+  const dia = await cliente.consignasDeDia();
+  const enPlaca = (await cliente.funciones()).ciclo;
+  if (!enPlaca) throw new Error("/api/funciones no trae el grupo ciclo");
+  const delTramo = tramo.tramo === "noche" ? enPlaca.noche : dia;
+  // Con el ciclo de la placa apagado no se ha llegado a poner (un firmware recién actualizado,
+  // que hasta ahora recibía las consignas de cada tramo): se pone ahora, no es un cambio a mano.
+  const yaPuesto = fila.tramo_inicio === tramo.inicio && enPlaca.activo;
+  if (yaPuesto && !coinciden(delTramo, consignasDelTramo(perfil, tramo.tramo))) {
+    // Este tramo ya se puso: si ya no está, alguien lo ha cambiado a mano.
+    db.prepare("UPDATE ciclos SET manual_inicio = ?, actualizado_en = ? WHERE estacion_id = ?").run(tramo.inicio, ahora, estacion.id);
+    anotarEvento(
+      estacion.id,
+      {
+        tipo: "ciclo_manual",
+        gravedad: "info",
+        mensaje: `Consignas cambiadas a mano: el ciclo día y noche no las toca hasta las ${horaDe(tramo.fin, zona)}, cuando ${tramo.tramo === "dia" ? "empieza la noche" : "empieza el día"}.`,
+        datos: { perfil: perfil.id, tramo: tramo.tramo, hasta: tramo.fin },
+      },
+      ahora,
+      db,
+    );
+    resultado.manuales.push(estacion.id);
+    return;
+  }
+  // Con lo que regulaba la caja hasta ahora, para el evento del cambio de tramo.
+  const antes = !enPlaca.activo
+    ? dia
+    : fila.tramo !== null && fila.tramo !== tramo.tramo
+      ? tramo.tramo === "noche"
+        ? dia
+        : enPlaca.noche
+      : delTramo;
+  const plan = await prepararPerfilEnPlaca(cliente, perfil, { dia, ciclo: enPlaca });
+  if (!plan.ok) {
+    const motivo = `la estación no admite las consignas de ${nombreTramo(plan.tramo)} (${plan.detalles.map(mensajeDeDetalle).join("; ")})`;
+    db.prepare("UPDATE ciclos SET fallo = ?, fallo_inicio = ?, actualizado_en = ? WHERE estacion_id = ?").run(motivo, tramo.inicio, ahora, estacion.id);
+    anotarEvento(
+      estacion.id,
+      {
+        tipo: "ciclo_fallido",
+        gravedad: "aviso",
+        mensaje: `No se ha aplicado el tramo de ${nombreTramo(tramo.tramo)} del perfil «${perfil.nombre}»: ${motivo}.`,
+        datos: { perfil: perfil.id, tramo: tramo.tramo },
+      },
+      ahora,
+      db,
+    );
+    return;
+  }
+  if (plan.pendiente) await plan.aplicar();
+  // El tramo ya estaba puesto y lo que faltaba no era lo que está en vigor (el otro tramo o las
+  // horas, tras editar el perfil): arreglado sin más.
+  if (yaPuesto) return;
+  const nuevas = tramo.tramo === "noche" && plan.noche ? plan.noche : plan.dia;
+  c.opciones.alAplicar?.(estacion.id, nuevas);
+  (plan.pendiente ? resultado.aplicados : resultado.confirmados).push(estacion.id);
+  db.prepare(
+    `UPDATE ciclos SET tramo = ?, tramo_inicio = ?, manual_inicio = NULL, fallo = NULL, fallo_inicio = NULL, actualizado_en = ?
+      WHERE estacion_id = ?`,
+  ).run(tramo.tramo, tramo.inicio, ahora, estacion.id);
+  // Un evento por cambio de tramo, no por vuelta ni por volver al ciclo dentro del mismo.
+  if (fila.tramo !== tramo.tramo) {
+    anotarEvento(
+      estacion.id,
+      {
+        tipo: "ciclo_tramo",
+        gravedad: "info",
+        mensaje: `Ciclo día y noche: ${tramo.tramo === "dia" ? "empieza el día" : "empieza la noche"} con el perfil «${perfil.nombre}», hasta las ${horaDe(tramo.fin, zona)}${plan.pendiente ? "" : " (lo ha cambiado la placa)"}.`,
+        datos: { perfil: perfil.id, tramo: tramo.tramo, hasta: tramo.fin, ...cambiosDeConsignas(antes, nuevas) },
+      },
+      ahora,
+      db,
+    );
+  }
 }

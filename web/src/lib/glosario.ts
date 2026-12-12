@@ -231,9 +231,9 @@ export const TERMINOS = [
   {
     clave: "ciclo-dia-noche",
     termino: "Ciclo día y noche",
-    breve: "Una segunda tanda de consignas para la noche. La web cambia la estación de una a otra a las horas elegidas.",
+    breve: "Una segunda tanda de consignas para la noche. La estación pasa de una a otra a las horas elegidas.",
     explicacion:
-      "El horario vive en la web: si la web está parada, la estación se queda con las consignas del último tramo hasta que vuelva.",
+      "Desde el firmware 0.27.0 el horario lo lleva la placa y cambia de tramo aunque la web esté parada. Con un firmware anterior vive en la web: si la web está parada, la estación se queda con las consignas del último tramo hasta que vuelva.",
     usos: [{ texto: "Formulario de consignas", href: "/estaciones" }],
   },
 ] as const satisfies readonly Termino[];

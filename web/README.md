@@ -2902,10 +2902,26 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   El panel de la caja y «Cómo va» del cultivo dicen qué tramo está en vigor («Noche, hasta
   las 8:00») y enseñan los dos juegos de consignas. Las gráficas dibujan la franja de
   consigna en escalones (cada punto vale para todo su cubo) y el tiempo «en consigna» usa la
-  que estaba vigente en cada minuto, que el recolector guarda con cada lectura. **Límite
-  conocido**: el horario vive en la web, no en la placa. Si la web está parada, la caja se
-  queda con las últimas consignas que recibió, sean las de día o las de noche; lo dicen el
-  formulario del perfil y el panel.
+  que estaba vigente en cada minuto, que el recolector guarda con cada lectura.
+
+  **Quién lleva el horario.** Con una estación que anuncia la capacidad `ciclo` (firmware
+  0.27.0) lo lleva la placa: la web no le escribe consignas en cada tramo, sino que mantiene
+  sus consignas de día (`/api/consignas`) y su grupo `ciclo` de `/api/funciones` (horas y
+  consignas de noche, con los tiempos máximos y las ráfagas de las de día) iguales a los del
+  perfil, y la placa cambia sola con su hora de pared, también con la web parada (sin hora,
+  regula con las de día). Las reglas de arriba no cambian: lo que se lee y se cambia desde la
+  web son las consignas del tramo en vigor (`ClienteEstacion.consignas()` y
+  `cambiarConsignas()`; los tiempos máximos y las ráfagas van a los dos tramos), un cambio a
+  mano se respeta hasta el siguiente tramo, y cuando el ciclo se para, o el perfil pierde su
+  variante de noche, la web deja en `/api/consignas` las que estaban en vigor y apaga el ciclo
+  de la placa (si no responde, lo reintenta cada minuto). Un cambio de fase deja en la placa
+  las consignas de día del perfil nuevo y su ciclo, o el ciclo apagado si no tiene variante de
+  noche. El panel dice «El horario del ciclo lo lleva la placa». **Límite conocido**, solo
+  con un firmware anterior: el horario vive en la web, no en la placa. Si la web está parada,
+  la caja se queda con las últimas consignas que recibió, sean las de día o las de noche; lo
+  dicen el formulario del perfil y el panel. Al actualizar el firmware de una caja con ciclo,
+  la web le pasa el horario en la vuelta siguiente; si se vuelve a un firmware anterior a
+  media noche, la web lo toma por un cambio a mano y retoma el ciclo en el tramo siguiente.
 - **Especies y recetas** (`/recetas`, pestaña «Especies y recetas» de Cultivos; una receta
   nueva se crea en el panel derecho, `?panel=nueva-receta`). Desde diciembre de 2026 el
   catálogo de especies y las recetas son una sola página: arriba, un índice de las especies
@@ -3950,6 +3966,7 @@ npm run simulador -- --sin-hora            # firmware sin hora de pared: sin las
 npm run simulador -- --sin-manual          # firmware anterior al 0.22.0: sin /api/manual (modo manual) ni el grupo nvs de la ficha
 npm run simulador -- --sin-autoajuste      # firmware anterior al 0.23.0: sin el ajuste atomizadores_autoajuste ni el grupo autoajuste
 npm run simulador -- --sin-diagnostico-red # firmware anterior al 0.26.0: la ficha sin las caídas de la WiFi, los fallos por tipo ni las recuperaciones del bus
+npm run simulador -- --sin-ciclo           # firmware anterior al 0.27.0: sin el ciclo día y noche en la placa (la web escribe las consignas de cada tramo)
 npm run simulador -- --salida-extra atomizador_c:humedad:13  # la primera caja arranca con un tercer atomizador en el GPIO 13
 npm run simulador -- --salida-extra luz_1:luz:13 --salida-extra aire:recirculacion:16  # con una luz con horario y un ventilador interior
 npm run simulador -- --sensor-deposito --sin-agua --salida-extra bomba:rellenado:14    # con bomba de rellenado: llena el depósito en unos 10 s

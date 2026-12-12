@@ -9,6 +9,23 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+- (firmware) **El ciclo día y noche de las consignas, en la placa (firmware 0.27.0).** Hasta
+  ahora lo hacía la web, escribiendo las consignas de cada tramo: con la web parada la caja se
+  quedaba con las últimas que recibió. Ahora `/api/funciones` tiene un grupo `ciclo` (si está
+  activo, a qué minuto empiezan el día y la noche y unas consignas de noche completas, que se
+  validan enteras con los rangos y las reglas de siempre) y el lazo regula de noche con ellas
+  y de día con las de `/api/consignas`, con la hora de pared de la placa. **Sin hora regula con
+  las de día**, y `/api/estado` lo dice en su grupo `ciclo` nuevo (`activo`, `tramo`,
+  `sin_hora`). Capacidad `ciclo`. De fábrica está apagado y nada cambia. Las salvaguardas son
+  las mismas en los dos tramos.
+- (web) **Con la capacidad `ciclo`, el horario del ciclo día y noche lo lleva la placa.** La
+  web deja de mandar `PUT /api/consignas` en cada tramo: mantiene en la placa las consignas de
+  día y el ciclo del perfil, y lo apaga cuando el ciclo se para o el perfil pierde su noche,
+  dejando la caja con las consignas que tenía. Los cambios de fase, los cambios a mano (que se
+  respetan hasta el siguiente tramo) y «Volver al ciclo ya» funcionan igual; lo que se lee y
+  se cambia como consignas de la caja son las del tramo en vigor. El panel dice quién lleva el
+  horario. Con un firmware anterior, todo sigue como estaba. El simulador lleva el grupo y
+  tiene `--sin-ciclo` para imitar un firmware anterior.
 - (firmware) **No escribir en la NVS lo que no cambia (firmware 0.26.1).** Guardar las
   funciones, las consignas, el nombre o los ajustes con lo mismo que ya había ya no escribe en la
   flash (como la composición y el rellenado), y si cambia se sigue releyendo lo escrito. Al

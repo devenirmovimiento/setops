@@ -4,9 +4,9 @@ PlatformIO + framework Arduino para un ESP32 DevKit de 38 pines (`esp32dev`). Le
 SHT45 y el SCD40 por I²C, controla atomizadores, ventilador y calentador, guarda las
 consignas en NVS, se anuncia por mDNS y sirve la API HTTP de [docs/api.md](../docs/api.md). Cableado y pines: [docs/hardware.md](../docs/hardware.md).
 
-> **Estado (0.26.0)**: el lazo de control está en marcha y no necesita ni la web ni la
+> **Estado (0.27.0)**: el lazo de control está en marcha y no necesita ni la web ni la
 > WiFi; tiene salvaguarda de actuador sin efecto, ajustes y calibración del CO₂ por API,
-> pausa de mantenimiento, modo fuera de servicio, nebulización por ráfagas con reposo, sensor opcional de nivel del depósito, sonda opcional de temperatura del sustrato (solo informativa), prueba de salidas para comprobar el cableado, historial de las últimas 24 h en memoria, registro de los últimos arranques en la NVS, ficha de la placa (`GET /api/placa`, con las caídas de la WiFi, los fallos de cada sensor por tipo y las recuperaciones del bus I²C), corrección de calibración del SHT45, token opcional para las escrituras y actualización por WiFi. Se ha flasheado en una placa real,
+> pausa de mantenimiento, modo fuera de servicio, nebulización por ráfagas con reposo, ciclo día y noche de las consignas en la placa, sensor opcional de nivel del depósito, sonda opcional de temperatura del sustrato (solo informativa), prueba de salidas para comprobar el cableado, historial de las últimas 24 h en memoria, registro de los últimos arranques en la NVS, ficha de la placa (`GET /api/placa`, con las caídas de la WiFi, los fallos de cada sensor por tipo y las recuperaciones del bus I²C), corrección de calibración del SHT45, token opcional para las escrituras y actualización por WiFi. Se ha flasheado en una placa real,
 > todavía sin sensores ni actuadores cableados: la lectura de los sensores y el control
 > de las cargas no están probados con hardware.
 >
@@ -67,7 +67,7 @@ Al arrancar, el puerto serie dice el nombre de la estación, su MAC y, cuando se
 conecta, su IP:
 
 ```
-[setops] Firmware 0.26.0
+[setops] Firmware 0.27.0
 [setops] Estación «b2c3», MAC 24:6F:28:A1:B2:C3
 [red] Conectada: http://192.168.1.57/api/info (setops-b2c3.local)
 ```
@@ -561,6 +561,16 @@ qué pin va, y en qué pines van el flotador, la sonda del sustrato y el bus I²
   (guardado en la NVS, clave `rell_bloq`) si agota el máximo sin agua, si pasa del límite
   diario o si la placa se reinicia a medio llenado, hasta `POST /api/rellenado/rearmar`.
   Tests en `test_hora`, `test_funciones` y `test_rellenado`.
+- **Ciclo día y noche de las consignas** (capacidad `ciclo`, 0.27.0): el grupo `ciclo` de
+  `/api/funciones` (`CicloDiaNoche` en `funciones.h`) guarda si está activo, a qué minuto
+  empiezan el día y la noche y unas consignas de noche completas, validadas enteras con las
+  reglas de `consignas.cpp`. `LazoControl::actualizar()` recibe las consignas de día (las de
+  `/api/consignas`) y regula con `consignas_en_vigor()`: las de noche solo con el ciclo
+  activo, hora de pared y el minuto dentro del tramo; **sin hora, las de día**. Nada más
+  cambia en el lazo: las salvaguardas son las mismas con los números del tramo.
+  `/api/estado` dice el tramo en vigor (`ciclo`). Tests en `test_funciones` (grupo, validación,
+  NVS, tamaño del cuerpo y estado) y `test_control` (cambio de tramo, medianoche, sin hora y
+  salvaguardas).
 - **Cambiarla** pide siempre la contraseña de actualización y reinicia la placa.
 - **Volver a un firmware anterior** tras mover un pin o añadir salidas deja lo conectado en
   los pines nuevos sin control y usa otra vez los de fábrica: antes de una reversión, deja

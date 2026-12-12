@@ -100,10 +100,14 @@ export const GRUPOS: {
  */
 /**
  * Límite del ciclo día y noche de un perfil (src/lib/ciclo.ts), igual en la interfaz y en
- * docs: el horario vive en la web, no en la placa.
+ * docs: con un firmware sin la capacidad `ciclo`, el horario vive en la web, no en la placa.
  */
 export const AVISO_LIMITE_CICLO =
-  "El horario del ciclo vive en la web, no en la placa: si la web está parada, la caja se queda con las últimas consignas que recibió, sean las de día o las de noche.";
+  "Con un firmware anterior al 0.27.0, el horario del ciclo vive en la web, no en la placa: si la web está parada, la caja se queda con las últimas consignas que recibió, sean las de día o las de noche.";
+
+/** Lo que se dice en su lugar en una caja cuya placa lleva el horario (capacidad `ciclo`). */
+export const AVISO_CICLO_EN_PLACA =
+  "El horario del ciclo lo lleva la placa: cambia de tramo a su hora aunque la web esté parada.";
 
 export const GRUPOS_PERFIL = ["humedad", "co2", "temperatura", "renovacion"] as const;
 export type ConsignasPerfil = Pick<Consignas, (typeof GRUPOS_PERFIL)[number]>;

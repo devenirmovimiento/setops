@@ -160,4 +160,39 @@ export function combinarYValidar(actuales: Consignas, cambio: unknown): Resultad
   return { ok: true, consignas: c };
 }
 
+/**
+ * Lo que de un cambio de consignas es de la caja y no de un tramo del ciclo día y noche: los
+ * tiempos máximos y las ráfagas, que no forman parte de ningún perfil. Con el ciclo en la placa
+ * (capacidad `ciclo`) se escriben en las consignas de día y en las de noche a la vez.
+ */
+export function parteDeLaCaja(cambio: ConsignasParciales): ConsignasParciales {
+  const parte: ConsignasParciales = {};
+  if (cambio.tiempos_maximos && Object.keys(cambio.tiempos_maximos).length > 0) {
+    parte.tiempos_maximos = { ...cambio.tiempos_maximos };
+  }
+  const rafagas: ConsignasParciales["humedad"] = {};
+  if (cambio.humedad?.rafaga_s !== undefined) rafagas.rafaga_s = cambio.humedad.rafaga_s;
+  if (cambio.humedad?.reposo_s !== undefined) rafagas.reposo_s = cambio.humedad.reposo_s;
+  if (Object.keys(rafagas).length > 0) parte.humedad = rafagas;
+  return parte;
+}
+
+/** Si dos consignas completas son las mismas (lo que difiere menos de 0,01 es redondeo). */
+export function mismasConsignas(a: Consignas, b: Consignas): boolean {
+  const x = a as unknown as Record<string, Record<string, number | undefined>>;
+  const y = b as unknown as Record<string, Record<string, number | undefined>>;
+  for (const [grupo, campos] of Object.entries(RANGOS)) {
+    for (const campo of Object.keys(campos)) {
+      const u = x[grupo]?.[campo];
+      const v = y[grupo]?.[campo];
+      if (u === undefined || v === undefined) {
+        if (u !== v) return false;
+      } else if (Math.abs(u - v) >= 0.01) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
 export type { ConsignasParciales };

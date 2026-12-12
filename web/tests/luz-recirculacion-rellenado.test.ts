@@ -11,6 +11,7 @@ import { ClienteEstacion, comprobarEstado, comprobarFunciones } from "@/lib/api-
 import { combinarModelo, modeloDeFabrica } from "@/lib/api-estacion/composicion";
 import { CONSIGNAS_DE_FABRICA } from "@/lib/api-estacion/consignas";
 import {
+  CICLO_DE_FABRICA,
   FUNCIONES_DE_FABRICA,
   combinarFunciones,
   duracionLuzMin,
@@ -264,7 +265,7 @@ describe("por HTTP", () => {
   it("anuncia las capacidades, lee y cambia las funciones y rechaza lo que no vale", async () => {
     await arrancar();
     expect((await cliente.info()).capacidades).toEqual(expect.arrayContaining(["hora", "luz", "recirculacion", "rellenado"]));
-    expect(await cliente.funciones()).toEqual(FUNCIONES_DE_FABRICA);
+    expect(await cliente.funciones()).toEqual({ ...FUNCIONES_DE_FABRICA, ciclo: CICLO_DE_FABRICA });
     const nuevas = await cliente.cambiarFunciones({ luz: { encender_min: 420 }, rellenado: { max_s: 20 } });
     expect(nuevas.luz.encender_min).toBe(420);
     expect(nuevas.rellenado.max_s).toBe(20);

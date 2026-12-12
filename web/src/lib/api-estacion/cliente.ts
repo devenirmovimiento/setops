@@ -4,6 +4,7 @@
 import { normalizarMac, urlBase } from "./direccion";
 import { leerSalidasActivasBajo } from "./ajustes";
 import { esConmutador, idSalidaValido } from "./composicion";
+import { combinarYValidar, parteDeLaCaja } from "./consignas";
 import { CAMPOS_HISTORIAL } from "./historial";
 import { esModoManual } from "./manual";
 import { mensajeConNvs } from "./nvs";
@@ -20,6 +21,8 @@ import {
   type CalibracionCo2,
   type CambioComposicion,
   type CambioNombre,
+  type CicloPlaca,
+  type EstadoCicloPlaca,
   type ComposicionEstacion,
   type Consignas,
   type ConsignasParciales,
@@ -91,6 +94,12 @@ export interface OpcionesCliente {
    * `Authorization: Bearer`; las lecturas no lo llevan. No aparece en ningún error.
    */
   token?: string | null;
+  /**
+   * La estación anuncia la capacidad `ciclo` (el ciclo día y noche de las consignas vive en la
+   * placa): `consignas()` devuelve las del tramo en vigor y `cambiarConsignas()` cambia esas,
+   * que es lo que ve y toca una persona. `clienteDe` lo pone solo.
+   */
+  ciclo?: boolean;
 }
 
 function esObjeto(v: unknown): v is Record<string, unknown> {
@@ -430,6 +439,14 @@ export function comprobarEstado(v: unknown): EstadoEstacion {
     // Opcional: solo lo mandan los firmwares con la capacidad `autoajuste_rafaga`.
     const autoajuste =
       "autoajuste" in v && v.autoajuste !== null ? leerAutoajuste(objeto(v, "autoajuste"), "autoajuste.") : undefined;
+    // Opcional: solo lo mandan los firmwares con la capacidad `ciclo`.
+    let ciclo: EstadoCicloPlaca | undefined;
+    if ("ciclo" in v && v.ciclo !== null) {
+      const c = objeto(v, "ciclo");
+      const tramo = texto(c, "tramo", "ciclo.");
+      if (tramo !== "dia" && tramo !== "noche") throw new CampoInvalido("ciclo.tramo no es dia ni noche");
+      ciclo = { activo: booleano(c, "activo", "ciclo."), tramo, sin_hora: booleano(c, "sin_hora", "ciclo.") };
+    }
 
     return {
       nombre: texto(v, "nombre"),
@@ -480,6 +497,7 @@ export function comprobarEstado(v: unknown): EstadoEstacion {
       ...(rellenado ? { rellenado } : {}),
       ...(manual ? { manual } : {}),
       ...(autoajuste ? { autoajuste } : {}),
+      ...(ciclo ? { ciclo } : {}),
     };
   });
 }
@@ -515,6 +533,17 @@ export function comprobarFunciones(v: unknown): FuncionesEstacion {
     const luz = objeto(v, "luz");
     const r = objeto(v, "recirculacion");
     const b = objeto(v, "rellenado");
+    // Opcional: solo lo mandan los firmwares con la capacidad `ciclo`.
+    let ciclo: CicloPlaca | undefined;
+    if ("ciclo" in v && v.ciclo !== null) {
+      const c = objeto(v, "ciclo");
+      ciclo = {
+        activo: booleano(c, "activo", "ciclo."),
+        dia_desde_min: numero(c, "dia_desde_min", "ciclo."),
+        noche_desde_min: numero(c, "noche_desde_min", "ciclo."),
+        noche: leerConsignas(objeto(c, "noche"), "ciclo.noche."),
+      };
+    }
     return {
       luz: { encender_min: numero(luz, "encender_min", "luz."), apagar_min: numero(luz, "apagar_min", "luz.") },
       recirculacion: {
@@ -527,43 +556,49 @@ export function comprobarFunciones(v: unknown): FuncionesEstacion {
         pausa_s: numero(b, "pausa_s", "rellenado."),
         rellenados_dia_max: numero(b, "rellenados_dia_max", "rellenado."),
       },
+      ...(ciclo ? { ciclo } : {}),
     };
   });
+}
+
+/** Unas consignas completas (las de `/api/consignas` o las de noche del ciclo); `ruta` va delante en los errores. */
+function leerConsignas(v: Record<string, unknown>, ruta = ""): Consignas {
+  const h = objeto(v, "humedad", ruta);
+  const c = objeto(v, "co2", ruta);
+  const t = objeto(v, "temperatura", ruta);
+  const r = objeto(v, "renovacion", ruta);
+  const m = objeto(v, "tiempos_maximos", ruta);
+  return {
+    humedad: {
+      objetivo_pct: numero(h, "objetivo_pct", `${ruta}humedad.`),
+      banda_pct: numero(h, "banda_pct", `${ruta}humedad.`),
+      // Opcionales: solo los mandan los firmwares con la capacidad `rafagas`.
+      ...("rafaga_s" in h ? { rafaga_s: numero(h, "rafaga_s", `${ruta}humedad.`) } : {}),
+      ...("reposo_s" in h ? { reposo_s: numero(h, "reposo_s", `${ruta}humedad.`) } : {}),
+    },
+    co2: { maximo_ppm: numero(c, "maximo_ppm", `${ruta}co2.`) },
+    temperatura: {
+      objetivo_c: numero(t, "objetivo_c", `${ruta}temperatura.`),
+      banda_c: numero(t, "banda_c", `${ruta}temperatura.`),
+    },
+    renovacion: {
+      periodo_s: numero(r, "periodo_s", `${ruta}renovacion.`),
+      duracion_s: numero(r, "duracion_s", `${ruta}renovacion.`),
+    },
+    tiempos_maximos: {
+      atomizadores_s: numero(m, "atomizadores_s", `${ruta}tiempos_maximos.`),
+      ventilador_s: numero(m, "ventilador_s", `${ruta}tiempos_maximos.`),
+      calentador_s: numero(m, "calentador_s", `${ruta}tiempos_maximos.`),
+      pausa_s: numero(m, "pausa_s", `${ruta}tiempos_maximos.`),
+    },
+  };
 }
 
 /** Valida `/api/consignas` (GET o respuesta del PUT) y devuelve solo los campos conocidos. */
 export function comprobarConsignas(v: unknown): Consignas {
   return validar("/api/consignas", () => {
     if (!esObjeto(v)) throw new CampoInvalido("no es un objeto");
-    const h = objeto(v, "humedad");
-    const c = objeto(v, "co2");
-    const t = objeto(v, "temperatura");
-    const r = objeto(v, "renovacion");
-    const m = objeto(v, "tiempos_maximos");
-    return {
-      humedad: {
-        objetivo_pct: numero(h, "objetivo_pct", "humedad."),
-        banda_pct: numero(h, "banda_pct", "humedad."),
-        // Opcionales: solo los mandan los firmwares con la capacidad `rafagas`.
-        ...("rafaga_s" in h ? { rafaga_s: numero(h, "rafaga_s", "humedad.") } : {}),
-        ...("reposo_s" in h ? { reposo_s: numero(h, "reposo_s", "humedad.") } : {}),
-      },
-      co2: { maximo_ppm: numero(c, "maximo_ppm", "co2.") },
-      temperatura: {
-        objetivo_c: numero(t, "objetivo_c", "temperatura."),
-        banda_c: numero(t, "banda_c", "temperatura."),
-      },
-      renovacion: {
-        periodo_s: numero(r, "periodo_s", "renovacion."),
-        duracion_s: numero(r, "duracion_s", "renovacion."),
-      },
-      tiempos_maximos: {
-        atomizadores_s: numero(m, "atomizadores_s", "tiempos_maximos."),
-        ventilador_s: numero(m, "ventilador_s", "tiempos_maximos."),
-        calentador_s: numero(m, "calentador_s", "tiempos_maximos."),
-        pausa_s: numero(m, "pausa_s", "tiempos_maximos."),
-      },
-    };
+    return leerConsignas(v);
   });
 }
 
@@ -1020,6 +1055,7 @@ export class ClienteEstacion {
   private readonly fetchImpl: typeof fetch;
   private readonly versionApi: number | null;
   private readonly token: string | null;
+  private readonly conCiclo: boolean;
 
   constructor(
     public readonly direccion: string,
@@ -1030,6 +1066,7 @@ export class ClienteEstacion {
     this.fetchImpl = opciones.fetch ?? fetch;
     this.versionApi = opciones.versionApi ?? null;
     this.token = opciones.token || null;
+    this.conCiclo = opciones.ciclo ?? false;
   }
 
   /**
@@ -1147,17 +1184,107 @@ export class ClienteEstacion {
     return comprobarPlaca(await this.peticion("GET", "/api/placa"));
   }
 
-  /** `GET /api/consignas`. */
+  /**
+   * Las consignas con las que regula la caja. Es `GET /api/consignas`, salvo con la opción
+   * `ciclo` y el ciclo día y noche de la placa en el tramo de noche: entonces, las de noche.
+   */
   async consignas(): Promise<Consignas> {
+    return this.conCiclo ? this.consignasEnVigor() : this.consignasDeDia();
+  }
+
+  /** `GET /api/consignas` tal cual: con el ciclo día y noche en la placa, las de día. */
+  async consignasDeDia(): Promise<Consignas> {
     return comprobarConsignas(await this.peticion("GET", "/api/consignas"));
   }
 
-  /** `PUT /api/consignas`. Devuelve las consignas completas que quedan en uso. */
+  /**
+   * Las consignas del tramo en vigor de una estación con la capacidad `ciclo`: las de noche del
+   * grupo `ciclo` de `/api/funciones` si su estado dice `noche`, y las de `/api/consignas` si
+   * no. `estado` ahorra pedirlo si ya se tiene.
+   */
+  async consignasEnVigor(estado?: Pick<EstadoEstacion, "ciclo">): Promise<Consignas> {
+    const ciclo = (estado ?? (await this.estado())).ciclo;
+    if (ciclo?.activo && ciclo.tramo === "noche") {
+      const noche = (await this.funciones()).ciclo?.noche;
+      if (noche) return noche;
+    }
+    return this.consignasDeDia();
+  }
+
+  /**
+   * Cambia las consignas con las que regula la caja y devuelve las que quedan en uso. Es
+   * `PUT /api/consignas`, salvo con la opción `ciclo` y el ciclo día y noche de la placa activo:
+   * entonces el cambio va al tramo en vigor (de noche, a `ciclo.noche` de `/api/funciones`), y
+   * lo que es de la caja y no de un tramo (tiempos máximos y ráfagas) va a los dos, para que no
+   * se pierda al cambiar de tramo. Si alguno de los dos no lo admite, no se envía nada.
+   */
   async cambiarConsignas(cambio: ConsignasParciales): Promise<Consignas> {
     if (!apiCompatible(this.versionApi)) {
       throw new ErrorEstacion("api_incompatible", `No se le envían cambios: ${motivoIncompatible(this.versionApi!)}`);
     }
+    if (!this.conCiclo) return this.cambiarConsignasDeDia(cambio);
+    const ciclo = (await this.estado()).ciclo;
+    if (!ciclo?.activo) return this.cambiarConsignasDeDia(cambio);
+    const deNoche = ciclo.tramo === "noche";
+    const deLaCaja = parteDeLaCaja(cambio);
+    if (Object.keys(deLaCaja).length > 0) {
+      const dia = await this.consignasDeDia();
+      const noche = (await this.funciones()).ciclo?.noche;
+      if (noche) {
+        const enVigor = combinarYValidar(deNoche ? noche : dia, cambio);
+        if (!enVigor.ok) {
+          throw new ErrorEstacion("consigna_invalida", "Hay consignas que no valen; no se ha cambiado nada", 422, enVigor.detalles);
+        }
+        const elOtro = combinarYValidar(deNoche ? dia : noche, deLaCaja);
+        if (!elOtro.ok) {
+          throw new ErrorEstacion(
+            "consigna_invalida",
+            `Las consignas de ${deNoche ? "día" : "noche"} del ciclo no admiten ese cambio; no se ha cambiado nada`,
+            422,
+            elOtro.detalles,
+          );
+        }
+        if (deNoche) {
+          const nuevas = await this.cambiarConsignasDeNoche(cambio);
+          await this.cambiarConsignasDeDia(deLaCaja);
+          return nuevas;
+        }
+        const nuevas = await this.cambiarConsignasDeDia(cambio);
+        await this.cambiarConsignasDeNoche(deLaCaja);
+        return nuevas;
+      }
+    }
+    return deNoche ? this.cambiarConsignasDeNoche(cambio) : this.cambiarConsignasDeDia(cambio);
+  }
+
+  /** `PUT /api/consignas` tal cual: con el ciclo día y noche en la placa, cambia las de día. */
+  async cambiarConsignasDeDia(cambio: ConsignasParciales): Promise<Consignas> {
+    if (!apiCompatible(this.versionApi)) {
+      throw new ErrorEstacion("api_incompatible", `No se le envían cambios: ${motivoIncompatible(this.versionApi!)}`);
+    }
     return comprobarConsignas(await this.peticion("PUT", "/api/consignas", cambio));
+  }
+
+  /**
+   * Cambia las consignas de noche del ciclo (`ciclo.noche` de `PUT /api/funciones`, capacidad
+   * `ciclo`) y devuelve las que quedan. Un rechazo sale como `consigna_invalida`, con los campos
+   * sin el `ciclo.noche.` de delante, igual que el de `PUT /api/consignas`.
+   */
+  async cambiarConsignasDeNoche(cambio: ConsignasParciales): Promise<Consignas> {
+    let funciones: FuncionesEstacion;
+    try {
+      funciones = await this.cambiarFunciones({ ciclo: { noche: cambio } });
+    } catch (e) {
+      if (e instanceof ErrorEstacion && e.codigo === "funcion_invalida") {
+        const detalles = e.detalles.map((d) => ({ campo: d.campo.replace(/^ciclo\.noche\.?/, ""), motivo: d.motivo }));
+        throw new ErrorEstacion("consigna_invalida", "Hay consignas que no valen; no se ha cambiado nada", e.estadoHttp, detalles);
+      }
+      throw e;
+    }
+    if (!funciones.ciclo) {
+      throw new ErrorEstacion("respuesta_invalida", "La respuesta de /api/funciones no trae el grupo ciclo");
+    }
+    return funciones.ciclo.noche;
   }
 
   /** `GET /api/ajustes` (capacidad `ajustes`). */

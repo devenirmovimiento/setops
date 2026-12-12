@@ -1,6 +1,6 @@
 // Parámetros de las funciones que no dependen de las consignas del cultivo: el horario de la
-// luz, la recirculación del aire y la bomba de rellenado del depósito (`GET` y
-// `PUT /api/funciones` de docs/api.md). Son ajustes de la caja: se guardan en la placa, en su
+// luz, la recirculación del aire y la bomba de rellenado del depósito, y el ciclo día y noche
+// de las consignas (`GET` y `PUT /api/funciones` de docs/api.md). Son ajustes de la caja: se guardan en la placa, en su
 // propia clave de la NVS (`funciones`), nunca dentro de `ajustes` ni `consignas` (un firmware
 // anterior que vuelva tras una reversión leería un campo desconocido y caería a los de
 // fábrica). Se cambian sin reiniciar. Lógica pura (sin Arduino).
@@ -44,10 +44,39 @@ struct ParamRellenado {
   int rellenados_dia_max = 4;   // llenados en 24 h; uno más bloquea la bomba
 };
 
+// Ciclo día y noche de las consignas. Con `activo`, la placa regula con las de `noche` desde
+// `noche_desde_min` hasta `dia_desde_min` (minutos de la hora local; el tramo de noche puede
+// cruzar la medianoche) y con las de `/api/consignas`, que son las de día, el resto. **Sin hora
+// de pared regula con las de día.** `noche` son unas consignas completas, con los mismos campos,
+// rangos y reglas entre campos que las de día (consignas.h): sus tiempos máximos son los que
+// valen de noche, y no pueden salirse de los rangos de siempre. Las salvaguardas del lazo no
+// miran el tramo.
+struct CicloDiaNoche {
+  bool activo = false;
+  int dia_desde_min = 8 * 60;
+  int noche_desde_min = 20 * 60;
+  Consignas noche = consignas_de_fabrica();
+};
+
+enum class Tramo : uint8_t { Dia = 0, Noche = 1 };
+
+// "dia" o "noche", el campo `ciclo.tramo` de GET /api/estado.
+const char* texto_tramo(Tramo tramo);
+
+// El tramo en vigor: noche solo con el ciclo activo, hora válida y el minuto del día (0 a
+// 1439) dentro de [noche_desde_min, dia_desde_min). En cualquier otro caso, día.
+Tramo tramo_en_vigor(const CicloDiaNoche& ciclo, bool hora_valida, int minuto_del_dia);
+
+// Las consignas con las que regula el lazo: `ciclo.noche` en el tramo de noche y `dia` (las de
+// /api/consignas) en el de día.
+const Consignas& consignas_en_vigor(const Consignas& dia, const CicloDiaNoche& ciclo,
+                                    bool hora_valida, int minuto_del_dia);
+
 struct Funciones {
   HorarioLuz luz;
   ParamRecirculacion recirculacion;
   ParamRellenado rellenado;
+  CicloDiaNoche ciclo;
 };
 
 bool operator==(const Funciones& a, const Funciones& b);
@@ -61,7 +90,8 @@ int duracion_luz_min(const HorarioLuz& horario);
 bool luz_dentro(const HorarioLuz& horario, int minuto_del_dia);
 
 // Rangos (tabla de docs/api.md) y reglas entre campos. `consignas` (puede ser nullptr) añade
-// la regla `recirculacion.duracion_s` ≤ `tiempos_maximos.ventilador_s`.
+// la regla `recirculacion.duracion_s` ≤ `tiempos_maximos.ventilador_s`. Las consignas de noche
+// se validan enteras, con el campo de cada error detrás de `ciclo.noche.`.
 bool validar_funciones(const Funciones& funciones, const Consignas* consignas,
                        std::vector<DetalleError>& errores);
 
@@ -76,7 +106,9 @@ void funciones_a_json(const Funciones& funciones, JsonObject destino);
 std::string serializar_funciones(const Funciones& funciones);
 
 // Lee las guardadas en la NVS. Tolerante con grupos y campos que no conoce (de un firmware
-// posterior); false, sin tocar `resultado`, si no es un objeto o algo conocido no vale.
+// posterior); false, sin tocar `resultado`, si no es un objeto o algo conocido no vale. Unas
+// consignas de noche que no se entienden no tiran lo demás: el ciclo queda como de fábrica
+// (apagado) y se regula con las de día.
 bool funciones_desde_texto(const std::string& texto, Funciones& resultado);
 
 }  // namespace setops

@@ -3,7 +3,8 @@
 // firmware (lib/setops_core/src/funciones.cpp); esta copia la usan el simulador y la web para
 // no enviar lo que la estación va a rechazar. Si cambia un rango, cambia en los tres sitios.
 
-import type { DetalleError, FuncionesEstacion } from "./tipos";
+import { CONSIGNAS_DE_FABRICA, combinarYValidar } from "./consignas";
+import type { CicloPlaca, DetalleError, FuncionesEstacion, GrupoFunciones } from "./tipos";
 
 export const MINUTOS_DIA = 1440;
 /** La luz enciende como mucho 20 h seguidas al día (y como poco 1 min). */
@@ -17,7 +18,18 @@ export const FUNCIONES_DE_FABRICA: FuncionesEstacion = {
   rellenado: { max_s: 30, pausa_s: 1800, rellenados_dia_max: 4 },
 };
 
-type Grupo = keyof FuncionesEstacion;
+/**
+ * El grupo `ciclo` de fábrica de un firmware con la capacidad `ciclo`: apagado, día desde las
+ * 08:00, noche desde las 20:00 y las consignas de noche de fábrica.
+ */
+export const CICLO_DE_FABRICA: CicloPlaca = {
+  activo: false,
+  dia_desde_min: 8 * 60,
+  noche_desde_min: 20 * 60,
+  noche: CONSIGNAS_DE_FABRICA,
+};
+
+type Grupo = GrupoFunciones;
 
 /** Rango de cada campo entero, por grupo (tabla de docs/api.md). */
 export const RANGOS_FUNCIONES = {
@@ -85,7 +97,45 @@ export function validarFunciones(f: FuncionesEstacion, maxVentilador_s?: number 
       motivo: `no puede pasar de tiempos_maximos.ventilador_s (${maxVentilador_s})`,
     });
   }
+  if (f.ciclo) errores.push(...validarCiclo(f.ciclo));
   return errores;
+}
+
+const PREFIJO_NOCHE = "ciclo.noche";
+
+function deNoche(detalles: DetalleError[]): DetalleError[] {
+  return detalles.map((d) => ({ campo: d.campo ? `${PREFIJO_NOCHE}.${d.campo}` : PREFIJO_NOCHE, motivo: d.motivo }));
+}
+
+/** Rangos y reglas del grupo `ciclo`: las consignas de noche se validan enteras. */
+export function validarCiclo(ciclo: CicloPlaca): DetalleError[] {
+  const errores: DetalleError[] = [];
+  for (const campo of ["dia_desde_min", "noche_desde_min"] as const) {
+    const valor = ciclo[campo];
+    if (!Number.isInteger(valor) || valor < 0 || valor > MINUTOS_DIA - 1) {
+      errores.push({ campo: `ciclo.${campo}`, motivo: `debe estar entre 0 y ${MINUTOS_DIA - 1}` });
+    }
+  }
+  if (errores.length > 0) return errores;
+  if (ciclo.dia_desde_min === ciclo.noche_desde_min) {
+    errores.push({ campo: "ciclo.noche_desde_min", motivo: "debe ser distinto de dia_desde_min" });
+  }
+  const noche = combinarYValidar(ciclo.noche, {});
+  if (!noche.ok) errores.push(...deNoche(noche.detalles));
+  return errores;
+}
+
+/**
+ * El tramo con el que regula la placa (`tramo_en_vigor` del firmware): noche solo con el ciclo
+ * activo y el minuto de su hora local dentro de [noche_desde_min, dia_desde_min). Sin hora
+ * (`minutoDelDia` null), de día.
+ */
+export function tramoDeLaPlaca(ciclo: CicloPlaca | undefined, minutoDelDia: number | null): "dia" | "noche" {
+  if (!ciclo?.activo || minutoDelDia === null) return "dia";
+  if (!Number.isInteger(minutoDelDia) || minutoDelDia < 0 || minutoDelDia >= MINUTOS_DIA) return "dia";
+  if (ciclo.dia_desde_min === ciclo.noche_desde_min) return "dia";
+  const mod = (n: number) => ((n % MINUTOS_DIA) + MINUTOS_DIA) % MINUTOS_DIA;
+  return mod(minutoDelDia - ciclo.noche_desde_min) < mod(ciclo.dia_desde_min - ciclo.noche_desde_min) ? "noche" : "dia";
 }
 
 export type ResultadoFunciones = { ok: true; funciones: FuncionesEstacion } | { ok: false; detalles: DetalleError[] };
@@ -104,6 +154,38 @@ export function combinarFunciones(actual: FuncionesEstacion, cuerpo: unknown, ma
   const errores: DetalleError[] = [];
   const nuevas: FuncionesEstacion = structuredClone(actual);
   for (const [grupo, datos] of Object.entries(cuerpo)) {
+    // Solo los firmwares con la capacidad `ciclo` tienen el grupo.
+    if (grupo === "ciclo" && nuevas.ciclo) {
+      if (!esObjeto(datos)) {
+        errores.push({ campo: grupo, motivo: "debe ser un objeto" });
+        continue;
+      }
+      for (const [campo, valor] of Object.entries(datos)) {
+        const ruta = `ciclo.${campo}`;
+        if (campo === "activo") {
+          if (typeof valor === "boolean") nuevas.ciclo.activo = valor;
+          else errores.push({ campo: ruta, motivo: "debe ser true o false" });
+        } else if (campo === "dia_desde_min" || campo === "noche_desde_min") {
+          if (typeof valor !== "number" || !Number.isInteger(valor)) {
+            errores.push({ campo: ruta, motivo: "debe ser un número entero" });
+          } else if (valor < 0 || valor > MINUTOS_DIA - 1) {
+            errores.push({ campo: ruta, motivo: `debe estar entre 0 y ${MINUTOS_DIA - 1}` });
+          } else {
+            nuevas.ciclo[campo] = valor;
+          }
+        } else if (campo === "noche") {
+          // Parcial sobre las de noche que hay, con los rangos y las reglas de las consignas.
+          const noche = esObjeto(valor)
+            ? combinarYValidar(nuevas.ciclo.noche, valor)
+            : { ok: false as const, detalles: [{ campo: "", motivo: "debe ser un objeto" }] };
+          if (noche.ok) nuevas.ciclo.noche = noche.consignas;
+          else errores.push(...deNoche(noche.detalles));
+        } else {
+          errores.push({ campo: ruta, motivo: "campo desconocido" });
+        }
+      }
+      continue;
+    }
     if (!(GRUPOS as readonly string[]).includes(grupo)) {
       errores.push({ campo: grupo, motivo: "grupo desconocido" });
       continue;
