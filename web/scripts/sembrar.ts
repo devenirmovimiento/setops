@@ -120,11 +120,11 @@ export const ESTACIONES_DEMOSTRACION = [
 /**
  * Las salidas añadidas de caja1, la caja ampliada: id, función, GPIO libre de la placa de
  * fábrica, la pieza del catálogo que la enciende, la que la conmuta y lo que gasta. Con el
- * simulador: `--salida-extra atomizador_c:humedad:13 --salida-extra ventilador_interior:recirculacion:14 …`.
+ * simulador: `--salida-extra atomizador_c:humedad:13 --salida-extra ventilador_int:recirculacion:14 …`.
  */
 export const SALIDAS_AMPLIADAS = [
   { id: "atomizador_c", funcion: "humedad", pin: 13, carga: "atomizador", conmutador: "mosfet-modulo", potencia_w: 2, caudal_ml_h: 300 },
-  { id: "ventilador_interior", funcion: "recirculacion", pin: 14, carga: "ventilador-interior", conmutador: "mosfet-modulo", potencia_w: 1.5, caudal_ml_h: null },
+  { id: "ventilador_int", funcion: "recirculacion", pin: 14, carga: "ventilador-interior", conmutador: "mosfet-modulo", potencia_w: 1.5, caudal_ml_h: null },
   { id: "luz", funcion: "luz", pin: 16, carga: "tira-led-5v", conmutador: "mosfet-modulo", potencia_w: 6, caudal_ml_h: null },
   { id: "bomba", funcion: "rellenado", pin: 17, carga: "bomba-5v", conmutador: "ky-019", potencia_w: 4, caudal_ml_h: null },
 ] as const satisfies readonly {

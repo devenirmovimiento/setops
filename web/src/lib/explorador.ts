@@ -193,11 +193,10 @@ export type IdSerieSalida = `salida:${string}`;
 export type IdSerie = IdMagnitud | IdSerieSalida;
 
 /**
- * Las letras de un id de salida (`idSalidaValido`, src/lib/api-estacion/composicion.ts), con
- * más largo del que deja la composición: aquí se lee lo que ya está guardado, y el simulador
- * y la demo tienen ids más largos (`ventilador_interior`).
+ * Las letras de un id de salida, con el mismo largo que deja la composición (`idSalidaValido`,
+ * src/lib/api-estacion/composicion.ts, y `id_salida_valido` del firmware): 16 como mucho.
  */
-const FORMA_ID_SALIDA = /^[a-z][a-z0-9_]{1,31}$/;
+const FORMA_ID_SALIDA = /^[a-z][a-z0-9_]{1,15}$/;
 
 /** El id de serie de una salida añadida. */
 export function serieDeSalida(salida: string): IdSerieSalida {

@@ -130,7 +130,7 @@ describe("estado en la dirección", () => {
   });
 
   it("un id de salida mal escrito, o el de una de las cuatro de siempre, se ignora", () => {
-    for (const m of ["salida:", "salida:Luz", "salida:1luz", "salida:a", "salida:luz;drop", "salida:luz%20", `salida:${"a".repeat(33)}`, "salida:ventilador", "luz", "salida:salida:luz"]) {
+    for (const m of ["salida:", "salida:Luz", "salida:1luz", "salida:a", "salida:luz;drop", "salida:luz%20", `salida:${"a".repeat(17)}`, "salida:ventilador", "luz", "salida:salida:luz"]) {
       expect(leerEstado({ m }).magnitudes, m).toEqual(["humedad", "temperatura", "co2"]);
     }
     expect(leerEstado({ m: "salida:__proto__,salida:constructor,vpd" }).magnitudes).toEqual(["vpd", "salida:constructor"]);
@@ -388,7 +388,7 @@ describe("series de cada magnitud", () => {
       columna: "salida_atomizador_c_pct",
       consigna: { tipo: "ninguna" },
     });
-    expect(nombreCortoSerie("salida:ventilador_interior")).toBe("Ventilador interior");
+    expect(nombreCortoSerie("salida:ventilador_int")).toBe("Ventilador interior");
     expect(nombreCortoSerie("co2")).toBe("CO₂");
     expect(consignaDe(conLuz, "salida:luz")).toBeNull();
     expect(extremosDe(conLuz, "salida:luz")).toBeNull();

@@ -238,9 +238,9 @@ describe("filas de salidas", () => {
 
   it("un actuador de más en el estado también tiene fila", () => {
     const estado = simulada().estado();
-    estado.actuadores.ventilador_interior = { instalado: true, encendido: true, motivo: "renovacion", encendido_s: 3, bloqueo_restante_s: 0 };
+    estado.actuadores.ventilador_int = { instalado: true, encendido: true, motivo: "renovacion", encendido_s: 3, bloqueo_restante_s: 0 };
     const filas = filasSalidas(null, vivoDe(estado));
-    expect(filas.at(-1)).toMatchObject({ id: "ventilador_interior", nombre: "Ventilador interior", encendida: true, pin: null });
+    expect(filas.at(-1)).toMatchObject({ id: "ventilador_int", nombre: "Ventilador interior", encendida: true, pin: null });
   });
 });
 

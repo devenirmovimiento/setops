@@ -14,6 +14,12 @@ publica: «Publicar una versión» en [README.md](README.md).
   flash (como la composición y el rellenado), y si cambia se sigue releyendo lo escrito. Al
   guardar una red WiFi abierta, si no se puede borrar la clave de la red anterior ahora falla en
   vez de decir que se guardó. La comparación está en `escritura.cpp` con su test.
+- (web) **La demo y el simulador, con ids de salida que acepta la placa.** El ventilador
+  interior de la caja ampliada pasa de `ventilador_interior` (19 letras) a `ventilador_int`,
+  dentro de las 16 que admite la composición: ya sale en su sitio en «Placa y composición»,
+  con su conmutador, y su consumo cuenta en la actividad del Histórico. El simulador rechaza
+  un `--salida-extra` con un id que la placa no aceptaría, y el explorador de gráficas vuelve
+  a admitir solo ids de 16 letras como mucho.
 - (web) **Fuera el código muerto, y un test que no lo deje volver.** Sin cambio visible. Se
   borran las exportaciones que no usaba nadie (`olvidarConsumoDeReceta`, `hayCultivosEnCurso`,
   `valorHora`, `materialesTexto`, `aplicaMascara`, `salidasAnadidas`, `sensoresDe`,

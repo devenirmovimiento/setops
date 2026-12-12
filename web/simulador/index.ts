@@ -17,6 +17,7 @@ import { rmSync } from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { Bonjour } from "bonjour-service";
+import { MOTIVO_ID, idSalidaValido } from "../src/lib/api-estacion/composicion";
 import { CODIGOS_BUS, type CodigoBus, type SensorId } from "../src/lib/api-estacion/tipos";
 import { ESCENARIOS, NOMBRES_ESCENARIO, esEscenario } from "./escenarios";
 import { VELOCIDAD_MAXIMA, arrancarSimulador, type SimuladorEnMarcha } from "./estacion-simulada";
@@ -291,6 +292,11 @@ for (const [i, nombre] of nombres.entries()) {
     const [id, funcion, pin] = texto.split(":");
     if (!id || !funcion || !/^\d+$/.test(pin ?? "")) {
       console.error(`--salida-extra «${texto}»: se escribe ID:FUNCION:PIN, p. ej. atomizador_c:humedad:13`);
+      process.exit(2);
+    }
+    // Como el firmware (`id_salida_valido`): un id que una placa real rechazaría, tampoco.
+    if (!idSalidaValido(id)) {
+      console.error(`--salida-extra «${texto}»: el id ${MOTIVO_ID}`);
       process.exit(2);
     }
     return { id, funcion, pin: Number(pin) };

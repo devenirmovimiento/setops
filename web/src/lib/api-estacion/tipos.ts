@@ -313,7 +313,7 @@ export const NOMBRES_ACTUADOR: Record<string, string> = {
   atomizador_a: "Atomizador A",
   atomizador_b: "Atomizador B",
   ventilador: "Ventilador",
-  ventilador_interior: "Ventilador interior",
+  ventilador_int: "Ventilador interior",
   calentador: "Calentador",
 };
 
@@ -630,7 +630,7 @@ export interface EstadoEstacion {
     humedad_pct: number | null;
     co2_ppm: number | null;
   };
-  /** Los cuatro de IDS_ACTUADOR; puede traer otros (p. ej. `ventilador_interior`). */
+  /** Los cuatro de IDS_ACTUADOR; puede traer otros (p. ej. `ventilador_int`). */
   actuadores: Record<IdActuador, EstadoActuador> & Record<string, EstadoActuador>;
   fallos: FalloSensor[];
   /** Falta en firmwares anteriores a la capacidad `diagnostico`. */

@@ -87,7 +87,7 @@ antes y después en JSON, origen `web` o `estacion` y `probado_en`) y `composici
 última composición vista de cada estación, para notar los cambios que no pasan por la web).
 
 La 39 guarda la **actividad de las salidas añadidas** (capacidad `salidas_extra`:
-`atomizador_c`, `ventilador_interior`, `luz`…; `src/lib/historico.ts`): las cuatro de siempre
+`atomizador_c`, `ventilador_int`, `luz`…; `src/lib/historico.ts`): las cuatro de siempre
 siguen en sus columnas `<id>_on` de `lecturas`, y las demás van en la tabla estrecha
 `actividad_salidas` (una fila por salida instalada y minuto, con el mismo `ts` que su lectura,
 su `funcion`, la `fraccion` encendida y la `carga` si la placa da su potencia) y en su
@@ -4288,12 +4288,12 @@ cultivo cerrado en caja1 con tres cosechas y otro en curso en caja2, con anotaci
 cuatro tipos; y eventos: el alta, un cambio de consignas, un corte de WiFi de 3 h (con su
 hueco en el histórico) y un fallo pasajero del SCD40. caja1 es una **caja ampliada**: además
 de las cuatro salidas de siempre lleva un tercer atomizador (`atomizador_c`, GPIO 13), un
-ventilador interior (`ventilador_interior`, 14), una tira LED con horario (`luz`, 16) y una
+ventilador interior (`ventilador_int`, 14), una tira LED con horario (`luz`, 16) y una
 bomba de rellenado con su flotador (`bomba`, 17), con su pieza del catálogo, su consumo, su
 actividad en `actividad_salidas` y dos cambios en el historial de su composición
 (`SALIDAS_AMPLIADAS` en `scripts/sembrar.ts`). Las estaciones salen desconectadas; con
 `npm run simulador -- --estaciones 2 --salida-extra atomizador_c:humedad:13
---salida-extra ventilador_interior:recirculacion:14 --salida-extra luz:luz:16
+--salida-extra ventilador_int:recirculacion:14 --salida-extra luz:luz:16
 --salida-extra bomba:rellenado:17 --sensor-deposito` en otra terminal pasan a conectadas.
 
 Para las pantallas de las olas 12 a 17 deja además: una receta propia con oleadas

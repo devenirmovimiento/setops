@@ -346,7 +346,7 @@ describe("explicarActuador", () => {
       "Encendido desde hace 5 s (motivo «otro_nuevo»)",
     );
     // Un actuador que la web no conoce, con un motivo conocido, tampoco rompe.
-    expect(explicarActuador("ventilador_interior", act("en_consigna"), ctx()).frase).toMatch(/^Parado/);
+    expect(explicarActuador("ventilador_int", act("en_consigna"), ctx()).frase).toMatch(/^Parado/);
     expect(explicarActuador("bomba", act("en_consigna"), ctx()).frase).toBe("Parado: no hace falta");
   });
 
