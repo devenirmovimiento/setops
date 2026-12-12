@@ -33,6 +33,15 @@ Deteccion deteccion_i2c(const FichaPlaca& ficha, const SensorPlaca& sensor, uint
   return ficha.escaneo.completo() ? Deteccion::No : Deteccion::NoSeSabe;
 }
 
+void fallos_por_tipo_a_json(const SensorPlaca& sensor, JsonObject destino) {
+  if (!sensor.hay_fallos_por_tipo) return;
+  JsonObject tipos = destino["fallos_por_tipo"].to<JsonObject>();
+  tipos[texto_codigo(CodigoFallo::SinRespuesta)] = sensor.fallos_sin_respuesta;
+  tipos[texto_codigo(CodigoFallo::Crc)] = sensor.fallos_crc;
+  tipos[texto_codigo(CodigoFallo::FueraDeRango)] = sensor.fallos_fuera_de_rango;
+  tipos[texto_codigo(CodigoFallo::Saturado)] = sensor.fallos_saturado;
+}
+
 void sensor_i2c_a_json(const FichaPlaca& ficha, const SensorPlaca& sensor, uint8_t direccion,
                        JsonObject destino) {
   destino["instalado"] = sensor.instalado;
@@ -41,6 +50,7 @@ void sensor_i2c_a_json(const FichaPlaca& ficha, const SensorPlaca& sensor, uint8
   destino["direccion"] = texto_direccion_i2c(direccion);
   texto_o_null(destino, "serie", sensor.serie);
   destino["fallos"] = sensor.fallos;
+  fallos_por_tipo_a_json(sensor, destino);
 }
 
 void sensor_en_pin_a_json(const SensorPlaca& sensor, const char* conexion, int pin,
@@ -52,6 +62,11 @@ void sensor_en_pin_a_json(const SensorPlaca& sensor, const char* conexion, int p
   destino["pin"] = pin;
   texto_o_null(destino, "serie", sensor.instalado ? sensor.serie : std::string());
   destino["fallos"] = sensor.instalado ? sensor.fallos : 0;
+  // Sin instalar, como `fallos`: a cero.
+  SensorPlaca desglose;
+  if (sensor.instalado) desglose = sensor;
+  desglose.hay_fallos_por_tipo = sensor.hay_fallos_por_tipo;
+  fallos_por_tipo_a_json(desglose, destino);
 }
 
 void salida_a_json(const SalidaPlaca& salida, JsonObject destino) {
@@ -69,6 +84,60 @@ void salida_a_json(const SalidaPlaca& salida, JsonObject destino) {
 }
 
 }  // namespace
+
+void SeguimientoRed::actualizar(bool conectada, uint32_t ahora_ms) {
+  if (!iniciado_) {
+    iniciado_ = true;
+    conectada_ = conectada;
+    anterior_ms_ = ahora_ms;
+    return;
+  }
+  // Resta sin signo: aguanta el desbordamiento de millis() (cada 49 días).
+  const uint32_t pasado_ms = ahora_ms - anterior_ms_;
+  anterior_ms_ = ahora_ms;
+  // El tramo que acaba ahora se pasó como estaba la red al empezarlo.
+  if (!conectada_) {
+    sin_red_ms_ += pasado_ms;
+    if (en_caida_) ultima_caida_ms_ += pasado_ms;
+  }
+  if (conectada_ && !conectada) {
+    if (caidas_ < UINT32_MAX) caidas_++;
+    hubo_caida_ = true;
+    en_caida_ = true;
+    ultima_caida_ms_ = 0;
+  } else if (!conectada_ && conectada) {
+    en_caida_ = false;
+  }
+  conectada_ = conectada;
+}
+
+bool SeguimientoRed::ultima_caida_s(uint32_t& segundos) const {
+  if (!hubo_caida_) return false;
+  segundos = a_segundos(ultima_caida_ms_);
+  return true;
+}
+
+uint32_t SeguimientoRed::a_segundos(uint64_t ms) {
+  const uint64_t segundos = ms / 1000;
+  return segundos > UINT32_MAX ? UINT32_MAX : static_cast<uint32_t>(segundos);
+}
+
+void SeguimientoRed::rellenar(RedPlaca& red) const {
+  red.hay_caidas = true;
+  red.caidas = caidas_;
+  red.hubo_caida = ultima_caida_s(red.ultima_caida_s);
+  red.sin_red_s = sin_red_s();
+  red.portales_sin_red = portales_;
+}
+
+void rellenar_fallos(const SeguimientoSensor& seguimiento, SensorPlaca& sensor) {
+  sensor.fallos = seguimiento.fallos_totales();
+  sensor.hay_fallos_por_tipo = true;
+  sensor.fallos_sin_respuesta = seguimiento.fallos_de(CodigoFallo::SinRespuesta);
+  sensor.fallos_crc = seguimiento.fallos_de(CodigoFallo::Crc);
+  sensor.fallos_fuera_de_rango = seguimiento.fallos_de(CodigoFallo::FueraDeRango);
+  sensor.fallos_saturado = seguimiento.fallos_de(CodigoFallo::Saturado);
+}
 
 void placa_a_json(const FichaPlaca& ficha, JsonObject destino) {
   JsonObject chip = destino["chip"].to<JsonObject>();
@@ -92,11 +161,22 @@ void placa_a_json(const FichaPlaca& ficha, JsonObject destino) {
     red["canal"] = nullptr;
     red["rssi_dbm"] = nullptr;
   }
+  if (ficha.red.hay_caidas) {
+    red["caidas"] = ficha.red.caidas;
+    if (ficha.red.hubo_caida) {
+      red["ultima_caida_s"] = ficha.red.ultima_caida_s;
+    } else {
+      red["ultima_caida_s"] = nullptr;
+    }
+    red["sin_red_s"] = ficha.red.sin_red_s;
+    red["portales_sin_red"] = ficha.red.portales_sin_red;
+  }
 
   JsonObject i2c = destino["i2c"].to<JsonObject>();
   i2c["sda"] = ficha.i2c_pin_sda;
   i2c["scl"] = ficha.i2c_pin_scl;
   i2c["frecuencia_hz"] = ficha.i2c_frecuencia_hz;
+  if (ficha.hay_recuperaciones) i2c["recuperaciones"] = ficha.i2c_recuperaciones;
   JsonObject escaneo = i2c["escaneo"].to<JsonObject>();
   if (ficha.escaneo.hecho()) {
     escaneo["edad_s"] = ficha.escaneo.edad_s(ficha.ahora_s);

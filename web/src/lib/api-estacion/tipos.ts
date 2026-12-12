@@ -132,6 +132,13 @@ export const CAPACIDADES = {
    * aprende cuánto sube la humedad por segundo de niebla (firmware 0.23.0).
    */
   autoajuste_rafaga: "autoajuste_rafaga",
+  /**
+   * En `GET /api/placa`, las caídas de la WiFi desde el arranque (`red.caidas`,
+   * `red.ultima_caida_s`, `red.sin_red_s`, `red.portales_sin_red`), los fallos de cada sensor
+   * por tipo (`sensores.<id>.fallos_por_tipo`) y las veces que se ha liberado el bus I²C
+   * (`i2c.recuperaciones`) (firmware 0.26.0).
+   */
+  diagnostico_red: "diagnostico_red",
 } as const;
 
 /** Rango de `referencia_ppm` en `POST /api/calibracion/co2`. */
@@ -764,6 +771,18 @@ export interface RedPlaca {
   ssid: string | null;
   canal: number | null;
   rssi_dbm: number | null;
+  /**
+   * Veces que la placa ha perdido la WiFi desde su arranque (lo que tarda en conectar al
+   * arrancar no cuenta). Este campo y los tres siguientes van juntos y solo con la capacidad
+   * `diagnostico_red`; viven en RAM, así que un reinicio los pone a cero.
+   */
+  caidas?: number;
+  /** Segundos que duró la última caída, o los que lleva si sigue caída; `null` sin ninguna. */
+  ultima_caida_s?: number | null;
+  /** Segundos sin WiFi desde el arranque: las caídas y lo que tardó en conectar la primera vez. */
+  sin_red_s?: number;
+  /** Veces que se abrió sola la red de configuración por llevar un minuto sin WiFi. */
+  portales_sin_red?: number;
 }
 
 /** El último escaneo del bus I²C: la placa lo repite como mucho una vez por minuto. */
@@ -784,8 +803,17 @@ export interface BusI2cPlaca {
   sda: number;
   scl: number;
   frecuencia_hz: number;
+  /**
+   * Veces que la placa ha liberado el bus desde el arranque porque los dos sensores fallaban a
+   * la vez (nueve pulsos de SCL y una parada). Solo con la capacidad `diagnostico_red`.
+   */
+  recuperaciones?: number;
   escaneo: EscaneoI2c;
 }
+
+/** Los códigos de `sensores.<id>.fallos_por_tipo`: los de `fallos[].codigo` del estado. */
+export const TIPOS_FALLO_SENSOR = ["sin_respuesta", "crc", "fuera_de_rango", "saturado"] as const;
+export type TipoFalloSensor = (typeof TIPOS_FALLO_SENSOR)[number];
 
 /** Cómo va conectado un sensor (`sensores.<id>.conexion`). La web acepta otras cadenas. */
 export const CONEXIONES_SENSOR = { i2c: "i2c", digital: "digital", un_hilo: "un_hilo" } as const;
@@ -809,6 +837,12 @@ export interface SensorPlaca {
   serie: string | null;
   /** Fallos desde el arranque (o desde que se activó su ajuste). */
   fallos: number;
+  /**
+   * `fallos` repartido por tipo (suman `fallos`). Solo con la capacidad `diagnostico_red` y en
+   * el SHT45, el SCD40 y la sonda del sustrato: los `fallos` del depósito son las veces que se
+   * quedó sin agua.
+   */
+  fallos_por_tipo?: Record<TipoFalloSensor, number>;
 }
 
 /** Los sensores que describe `GET /api/placa`. */

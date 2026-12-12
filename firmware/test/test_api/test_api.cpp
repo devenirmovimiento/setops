@@ -268,7 +268,7 @@ void test_info() {
   TEST_ASSERT_EQUAL(200, r.codigo);
   TEST_ASSERT_EQUAL_STRING(
       "{\"nombre\":\"caja1\",\"mac\":\"24:6F:28:A1:B2:C3\",\"version\":\"0.1.0\",\"api\":1,"
-      "\"hardware\":\"esp32-devkit-38\",\"auth\":\"ninguna\",\"capacidades\":[\"consignas\",\"ota\",\"diagnostico\",\"ajustes\",\"calibracion_co2\",\"pausa\",\"prueba\",\"fuera_de_servicio\",\"rafagas\",\"historial\",\"nombre\",\"registro\",\"deposito\",\"sustrato\",\"ventilador_pwm\",\"polaridad\",\"prueba_fuera_de_servicio\",\"placa\",\"correccion_sht45\",\"composicion\",\"composicion_pines\",\"salidas_extra\",\"hora\",\"luz\",\"recirculacion\",\"rellenado\",\"manual\",\"nvs\",\"autoajuste_rafaga\"],"
+      "\"hardware\":\"esp32-devkit-38\",\"auth\":\"ninguna\",\"capacidades\":[\"consignas\",\"ota\",\"diagnostico\",\"ajustes\",\"calibracion_co2\",\"pausa\",\"prueba\",\"fuera_de_servicio\",\"rafagas\",\"historial\",\"nombre\",\"registro\",\"deposito\",\"sustrato\",\"ventilador_pwm\",\"polaridad\",\"prueba_fuera_de_servicio\",\"placa\",\"correccion_sht45\",\"composicion\",\"composicion_pines\",\"salidas_extra\",\"hora\",\"luz\",\"recirculacion\",\"rellenado\",\"manual\",\"nvs\",\"autoajuste_rafaga\",\"diagnostico_red\"],"
       "\"ota\":{\"habilitado\":true,"
       "\"particion\":\"app1\",\"confirmado\":false}}",
       r.cuerpo.c_str());
@@ -278,7 +278,7 @@ void test_capacidades_en_info_y_en_el_txt_de_mdns() {
   JsonDocument d;
   TEST_ASSERT_TRUE(deserializeJson(d, pedir("GET", "/api/info").cuerpo) == DeserializationError::Ok);
   JsonArrayConst lista = d["capacidades"].as<JsonArrayConst>();
-  TEST_ASSERT_EQUAL(29, lista.size());
+  TEST_ASSERT_EQUAL(30, lista.size());
   TEST_ASSERT_EQUAL_STRING(capacidad::CONSIGNAS, lista[0].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::OTA, lista[1].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::DIAGNOSTICO, lista[2].as<const char*>());
@@ -305,6 +305,7 @@ void test_capacidades_en_info_y_en_el_txt_de_mdns() {
   TEST_ASSERT_EQUAL_STRING(capacidad::RELLENADO, lista[25].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::MANUAL, lista[26].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::NVS, lista[27].as<const char*>());
+  TEST_ASSERT_EQUAL_STRING(capacidad::DIAGNOSTICO_RED, lista[29].as<const char*>());
   // Sin contraseña de OTA la capacidad sigue: es lo que sabe hacer el firmware.
   TEST_ASSERT_FALSE(d["ota"]["habilitado"].as<bool>());
   TEST_ASSERT_EQUAL_STRING("consignas,ota,diagnostico,ajustes,calibracion_co2,pausa,prueba,fuera_de_servicio,rafagas,historial,nombre,registro,deposito,sustrato,ventilador_pwm,polaridad,prueba_fuera_de_servicio,placa,correccion_sht45,composicion,composicion_pines", capacidades_txt().c_str());

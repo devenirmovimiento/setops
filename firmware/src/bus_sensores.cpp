@@ -147,6 +147,7 @@ void diagnosticar_bus(uint32_t ahora_s) {
 // y no hay nada que contar; si no, el diagnóstico dice cuál falla y cómo.
 void recuperar_bus(uint32_t ahora_s) {
   Serial.println("[sensores] los dos sensores fallan en el bus: se libera el I2C");
+  bus.recuperado();
   Wire.end();
   pinMode(pin_sda, INPUT_PULLUP);
   pinMode(pin_scl, OUTPUT_OPEN_DRAIN);

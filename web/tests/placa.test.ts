@@ -174,7 +174,11 @@ describe("GET /api/placa contra el simulador", () => {
     expect(ficha.sensores.sht45.serie).toMatch(/^[0-9A-F]{8}$/);
     expect(ficha.sensores.scd40.serie).toMatch(/^[0-9A-F]{12}$/);
     expect(ficha.sensores.deposito).toEqual(EJEMPLO.sensores.deposito);
-    expect(ficha.sensores.sustrato).toEqual(EJEMPLO.sensores.sustrato);
+    // El simulador de ahora trae además el desglose de los fallos (capacidad `diagnostico_red`).
+    expect(ficha.sensores.sustrato).toEqual({
+      ...EJEMPLO.sensores.sustrato,
+      fallos_por_tipo: { sin_respuesta: 0, crc: 0, fuera_de_rango: 0, saturado: 0 },
+    });
     // Los pines de las salidas son los mismos que da /api/estado.
     const estado = await cliente.estado();
     for (const id of IDS_ACTUADOR) expect(ficha.salidas[id].pin).toBe(estado.actuadores[id].salida?.pin);

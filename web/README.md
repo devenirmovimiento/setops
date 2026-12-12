@@ -2552,6 +2552,14 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   ESP_FAIL — la flash no aceptó la escritura; suele ser la alimentación)». La ficha de la placa
   («Placa y composición») enseña las entradas usadas y libres y el último error con su código
   traducido y hace cuánto.
+- **Caídas de la WiFi y fallos por tipo.** Con la capacidad `diagnostico_red` (0.26.0),
+  `GET /api/placa` trae las caídas de la WiFi desde el arranque de la placa, los fallos de cada
+  sensor por tipo y las veces que liberó el bus I²C. «Chip, red y diagnóstico» los enseña tras
+  su diagnóstico en dos filas, «Caídas de la WiFi» y «Fallos de los sensores», sin lo
+  que vale cero y con qué revisar según el tipo de
+  fallo que haya habido (sin respuesta: cable suelto o alimentación; CRC: ruido o cable largo):
+  es lo que dice si un hueco en el histórico fue de la red o de la placa. Los textos están en
+  `src/lib/api-estacion/diagnostico-red.ts`. Con un firmware anterior el bloque no sale.
 - **Nombre de la estación: el de la web y el de la red.** Una estación tiene dos nombres
   (`estaciones.nombre` y `nombre_red`, migración 22). El **de la red** es el de la placa: el
   de su `/api/info`, con el que se anuncia (`setops-<nombre>.local`), solo letras minúsculas,
@@ -3933,6 +3941,7 @@ npm run simulador -- --sin-salidas-extra   # primera versión con composición: 
 npm run simulador -- --sin-hora            # firmware sin hora de pared: sin las capacidades hora, luz, recirculacion ni rellenado
 npm run simulador -- --sin-manual          # firmware anterior al 0.22.0: sin /api/manual (modo manual) ni el grupo nvs de la ficha
 npm run simulador -- --sin-autoajuste      # firmware anterior al 0.23.0: sin el ajuste atomizadores_autoajuste ni el grupo autoajuste
+npm run simulador -- --sin-diagnostico-red # firmware anterior al 0.26.0: la ficha sin las caídas de la WiFi, los fallos por tipo ni las recuperaciones del bus
 npm run simulador -- --salida-extra atomizador_c:humedad:13  # la primera caja arranca con un tercer atomizador en el GPIO 13
 npm run simulador -- --salida-extra luz_1:luz:13 --salida-extra aire:recirculacion:16  # con una luz con horario y un ventilador interior
 npm run simulador -- --sensor-deposito --sin-agua --salida-extra bomba:rellenado:14    # con bomba de rellenado: llena el depósito en unos 10 s

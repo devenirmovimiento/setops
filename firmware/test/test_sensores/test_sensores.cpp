@@ -224,6 +224,36 @@ void test_seguimiento_cuenta_todos_los_fallos_desde_el_arranque() {
   TEST_ASSERT_TRUE(s.ok(21));
 }
 
+void test_seguimiento_desglosa_los_fallos_por_codigo_y_suman_el_total() {
+  SeguimientoSensor s(0);
+  TEST_ASSERT_EQUAL_UINT32(0, s.fallos_de(CodigoFallo::SinRespuesta));
+  s.fallo(1, CodigoFallo::SinRespuesta);
+  s.fallo(2, CodigoFallo::SinRespuesta);
+  s.fallo(3, CodigoFallo::Crc);
+  s.lectura_valida(4);  // una lectura válida no borra el desglose
+  s.fallo(5, CodigoFallo::FueraDeRango);
+  s.fallo(6, CodigoFallo::Saturado);
+  s.fallo(7, CodigoFallo::Crc);
+  s.fallo(8, CodigoFallo::Crc);
+  s.fallo(9, CodigoFallo::Ninguno);  // no es un fallo: no cuenta en ningún sitio
+  TEST_ASSERT_EQUAL_UINT32(2, s.fallos_de(CodigoFallo::SinRespuesta));
+  TEST_ASSERT_EQUAL_UINT32(3, s.fallos_de(CodigoFallo::Crc));
+  TEST_ASSERT_EQUAL_UINT32(1, s.fallos_de(CodigoFallo::FueraDeRango));
+  TEST_ASSERT_EQUAL_UINT32(1, s.fallos_de(CodigoFallo::Saturado));
+  TEST_ASSERT_EQUAL_UINT32(0, s.fallos_de(CodigoFallo::Ninguno));
+  // El total sigue ahí y es la suma de los cuatro.
+  TEST_ASSERT_EQUAL_UINT32(7, s.fallos_totales());
+  TEST_ASSERT_EQUAL_UINT32(s.fallos_totales(),
+                           s.fallos_de(CodigoFallo::SinRespuesta) + s.fallos_de(CodigoFallo::Crc) +
+                               s.fallos_de(CodigoFallo::FueraDeRango) +
+                               s.fallos_de(CodigoFallo::Saturado));
+  // Recalibrar descarta la lectura, pero no el desglose.
+  s.invalidar(20);
+  TEST_ASSERT_EQUAL_UINT32(3, s.fallos_de(CodigoFallo::Crc));
+  TEST_ASSERT_EQUAL_UINT32(2, s.fallos_de(CodigoFallo::SinRespuesta));
+  TEST_ASSERT_EQUAL_UINT32(7, s.fallos_totales());
+}
+
 void test_seguimiento_recien_arrancado() {
   SeguimientoSensor s(0);
   uint32_t edad = 99;
@@ -636,6 +666,7 @@ int main(int, char**) {
   RUN_TEST(test_serie_del_sht45);
   RUN_TEST(test_serie_del_scd40);
   RUN_TEST(test_seguimiento_cuenta_todos_los_fallos_desde_el_arranque);
+  RUN_TEST(test_seguimiento_desglosa_los_fallos_por_codigo_y_suman_el_total);
   RUN_TEST(test_nombre_normalizado_y_de_fabrica);
   RUN_TEST(test_escapar_html);
   return UNITY_END();

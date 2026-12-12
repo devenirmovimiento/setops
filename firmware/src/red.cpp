@@ -39,6 +39,8 @@ bool mdns_listo = false;
 uint32_t sin_red_desde_ms = 0;
 uint32_t portal_desde_ms = 0;
 uint32_t ultimo_intento_ms = 0;
+// Caídas de la WiFi desde el arranque: solo las cuenta GET /api/placa.
+setops::SeguimientoRed caidas;
 
 void cargar_credenciales() {
   hay_credenciales = almacen::leer_wifi(ssid, clave);
@@ -108,6 +110,7 @@ void iniciar(const std::string& nombre, const std::string& mac, const std::strin
   anunciar_mdns(mac, auth);
 
   sin_red_desde_ms = millis();
+  caidas.actualizar(false, sin_red_desde_ms);
   if (hay_credenciales) {
     Serial.printf("[red] Conectando a «%s»\n", ssid.c_str());
     conectar(millis());
@@ -146,6 +149,7 @@ void abrir_portal(bool manual) {
 
 void atender(uint32_t ahora_ms) {
   bool ahora_conectada = conectada();
+  caidas.actualizar(ahora_conectada, ahora_ms);
   if (ahora_conectada && !estaba_conectada) {
     Serial.printf("[red] Conectada: http://%s/api/info (setops-%s.local)\n",
                   WiFi.localIP().toString().c_str(), nombre_estacion.c_str());
@@ -171,6 +175,8 @@ void atender(uint32_t ahora_ms) {
   } else if (!ahora_conectada &&
              (!hay_credenciales || ahora_ms - sin_red_desde_ms >= ESPERA_ANTES_DEL_PORTAL_MS)) {
     Serial.println("[red] Sin red: se abre el portal de configuración");
+    // Sin WiFi configurada no es una caída: el portal es su estado normal.
+    if (hay_credenciales) caidas.portal_abierto();
     abrir_portal(false);
   }
 
@@ -196,6 +202,8 @@ bool cambiar_nombre(const std::string& nombre) {
 }
 
 bool conectada() { return WiFi.status() == WL_CONNECTED; }
+
+const setops::SeguimientoRed& seguimiento() { return caidas; }
 
 int rssi_dbm() { return WiFi.RSSI(); }
 

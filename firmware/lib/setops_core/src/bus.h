@@ -58,7 +58,10 @@ class DiagnosticoBus {
   // dos están bien, el fallo de bus desaparece: quien no contesta es el sensor.
   void medido(const LineasBus& lineas, uint32_t ahora_s);
   // Un sensor ha contestado con una trama íntegra: el bus funciona y el fallo desaparece.
-  void responde() { hay_fallo_ = false; lineas_ = LineasBus(); }
+  void responde() {
+    hay_fallo_ = false;
+    lineas_ = LineasBus();
+  }
 
   // Fallo activo, si lo hay: las líneas tal como se midieron y desde cuándo (la primera
   // medida mala de la racha, aunque después cambie de una línea a otra).
@@ -66,10 +69,20 @@ class DiagnosticoBus {
   bool hay_fallo() const { return hay_fallo_; }
   const LineasBus& lineas() const { return lineas_; }
 
+  // Se ha liberado el bus (los 9 pulsos de SCL de recuperar_bus, en src/bus_sensores.cpp)
+  // porque los dos sensores fallaban a la vez. Solo cuenta, para `GET /api/placa`
+  // (`i2c.recuperaciones`): ni responde() ni medido() la borran, y nada decide con ella.
+  void recuperado() {
+    if (recuperaciones_ < UINT32_MAX) recuperaciones_++;
+  }
+  // Veces que se ha liberado el bus desde el arranque.
+  uint32_t recuperaciones() const { return recuperaciones_; }
+
  private:
   bool hay_fallo_ = false;
   LineasBus lineas_;
   uint32_t desde_s_ = 0;
+  uint32_t recuperaciones_ = 0;
 };
 
 // --- Escaneo del bus para `GET /api/placa` ------------------------------------------

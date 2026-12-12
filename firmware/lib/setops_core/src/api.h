@@ -98,6 +98,11 @@ constexpr const char* NVS = "nvs";
 // El ajuste `atomizadores_autoajuste` de /api/ajustes, el grupo `autoajuste` de GET
 // /api/estado (autoajuste.h)
 constexpr const char* AUTOAJUSTE_RAFAGA = "autoajuste_rafaga";
+// En GET /api/placa: las caídas de la WiFi (`red.caidas`, `red.ultima_caida_s`,
+// `red.sin_red_s`, `red.portales_sin_red`), los fallos de cada sensor por código
+// (`sensores.<id>.fallos_por_tipo`) y las veces que se ha liberado el bus
+// (`i2c.recuperaciones`)
+constexpr const char* DIAGNOSTICO_RED = "diagnostico_red";
 }  // namespace capacidad
 
 constexpr const char* const CAPACIDADES[] = {capacidad::CONSIGNAS, capacidad::OTA,
@@ -125,7 +130,8 @@ constexpr const char* const CAPACIDADES[] = {capacidad::CONSIGNAS, capacidad::OT
                                              capacidad::RELLENADO,
                                              capacidad::MANUAL,
                                              capacidad::NVS,
-                                             capacidad::AUTOAJUSTE_RAFAGA};
+                                             capacidad::AUTOAJUSTE_RAFAGA,
+                                             capacidad::DIAGNOSTICO_RED};
 
 // Rango de `referencia_ppm` en POST /api/calibracion/co2. Por debajo de 400 ppm no hay
 // aire real; por encima de 2000 ppm ya no es una referencia fiable para calibrar.

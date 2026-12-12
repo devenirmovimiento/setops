@@ -115,8 +115,9 @@ una entrada en `fallos` con el código `sin_respuesta`, `crc` o `fuera_de_rango`
 (`fallo_sensor`). Sin SCD40, el ventilador sigue solo con la renovación mínima.
 
 **Causa probable.** El sensor lleva 3 lecturas fallidas seguidas o más de 30 s sin una
-válida. Los documentos no detallan una causa distinta para cada código; lo que hay que
-revisar es el sensor y su bus I²C.
+válida. El código orienta: `sin_respuesta` suele ser un cable suelto o un sensor al que
+no le llega la alimentación; `crc`, ruido eléctrico o un cable demasiado largo (la lectura
+llega, pero dañada); `fuera_de_rango`, un sensor dañado.
 
 **Qué mirar.**
 
@@ -129,6 +130,10 @@ revisar es el sensor y su bus I²C.
 - En la web, la ficha de su placa (`/placas/<id>#sensores`): si el sensor se ha detectado,
   qué direcciones I²C contestan y sus fallos; y su esquema (`/placas/<id>#esquema`), por
   dónde va cada cable en esa caja y si lo configurado y lo detectado no cuadran.
+- Con el firmware 0.26.0, en «Diagnóstico» de la estación («Chip, red y diagnóstico»),
+  «Fallos de los sensores»: **los de cada sensor por tipo** desde el último arranque y las veces que la placa
+  ha liberado el bus I²C: dicen de qué clase son también los fallos sueltos, los que no
+  llegan a tumbar el sensor ni a dar aviso.
 
 **Si fallan los dos a la vez.** Medio minuto después aparece delante un aviso «Bus I²C»
 (códigos `bus_…`) que dice qué línea está mal y en qué GPIO: «no tiene nada conectado»
@@ -355,12 +360,21 @@ Origen: [api.md](api.md) («Autenticación»), [firmware/README.md](../firmware/
 estación), los avisos del panel, `GET /api/salud` de la web (`ultimaLectura` y
 `recolector`) y su registro.
 
+Para saber si la placa **perdió la WiFi o se colgó** (firmware 0.26.0), abre «Diagnóstico»
+de la estación y mira «Caídas de la WiFi» en «Chip, red y diagnóstico»: la placa cuenta desde su último arranque las veces que se quedó sin WiFi,
+lo que duró la última, el tiempo total sin red y las veces que abrió sola su red de
+configuración. Si hay caídas, la placa siguió regulando y solo faltó la red: acerca el
+router o la antena y mira la señal. Si no hay ninguna y «Encendida» dice que lleva poco,
+la placa se reinició: el motivo está en «Último reinicio» y en los arranques del
+registro (`perro_guardian` o `panico` es que se colgó; `caida_tension`, la alimentación).
+Esas cuentas viven en la memoria de la placa y un reinicio las pone a cero.
+
 **Qué hacer.** Arregla la causa. Para no perder datos, deja la web en un equipo o servidor
 siempre encendido. Los huecos ya producidos se quedan; la caja siguió controlando sola si
 tenía corriente.
 
 Origen: [web/README.md](../web/README.md) («Ejecutar en un servidor», «Panel e
-histórico»).
+histórico») y [api.md](api.md) («`GET /api/placa`», «Caídas de la WiFi»).
 
 ## Mantenimiento periódico
 
