@@ -3842,7 +3842,13 @@ buena en memoria. Qué fila tiene cada sensor y cada salida y qué avisos salen 
 diagnóstico, lecturas y, con la capacidad `prueba`, el pin y la polaridad de cada salida) y
 una nota con lo que falta y por qué. Con la estación desconectada se enseñan la última
 ficha y el último estado que guardó la web, cada uno con su hora y marcados como no
-actuales; tras reiniciar la web solo queda lo de su alta, y también se dice.
+actuales. Tras reiniciar la web, sin ficha ni estado, las tablas de «Salidas» y «Sensores»
+salen de la última composición vista (`composicion_vista`, que se fecha cada vez que se lee la
+de la placa; `conComposicionVista` en `src/lib/placas.ts`): las cuatro salidas de siempre y
+las añadidas con su función, conmutador, polaridad, pines y si están montadas, y los pines de
+los sensores, con el aviso «La placa no responde: esto es lo último que la web vio, el …» y
+sin estado ni motivos. Una estación que la web nunca vio solo enseña lo de su alta, y también
+se dice.
 
 ## Guía de construcción
 

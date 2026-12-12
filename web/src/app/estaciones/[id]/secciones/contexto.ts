@@ -13,7 +13,7 @@ import { fueraDeServicio } from "@/lib/api-estacion/tipos";
 import { modeloDeEstacion } from "@/lib/api-estacion/composicion";
 import { estadoCiclo } from "@/lib/ciclo";
 import { formatoFecha } from "@/lib/fechas";
-import { leerPiezas, sincronizarConPlaca } from "@/lib/composicion";
+import { composicionVista, leerPiezas, sincronizarConPlaca } from "@/lib/composicion";
 import { cultivosEnCurso } from "@/lib/cultivos";
 import { opcionalesDeEstado, recalcularEquipo } from "@/lib/equipo";
 import { pideToken, type Estacion } from "@/lib/estaciones";
@@ -56,11 +56,12 @@ export async function contextoPanel(estacion: Estacion, pagina: PaginaEstacion, 
   // Lo de la placa («Placa y composición»), leído una sola vez para todas sus secciones: la
   // ficha (caché de un minuto) junto al estado del recolector, su salud de 30 días y su
   // composición. Leerla apunta lo que haya cambiado sin pasar por la web (composición y
-  // equipo del inventario, src/lib/equipo.ts).
+  // equipo del inventario, src/lib/equipo.ts). Si la placa no contesta y no hay ficha ni estado,
+  // las salidas y los sensores salen de la última composición vista (`conComposicionVista`).
   let placaLeida: Promise<DatosPlaca> | null = null;
   const datosPlaca = () =>
     (placaLeida ??= placaDeLaEstacion(estacion, conexion).then((placa) =>
-      componerPlaca(estacion, { vivo, conexion, ahora }, placa, actualizacionPendiente),
+      componerPlaca(estacion, { vivo, conexion, ahora }, placa, actualizacionPendiente, composicionVista(estacion.id)),
     ));
   let salud: SaludPlaca | null = null;
   const saludPlaca = (datos: DatosPlaca) =>

@@ -20,6 +20,7 @@ import {
   type IdSensorPlaca,
 } from "@/lib/api-estacion/tipos";
 import type { TonoChip } from "@/app/componentes/tono";
+import { composicionVista, ELEMENTO_I2C, type ComposicionVista } from "@/lib/composicion";
 import type { Estacion } from "@/lib/estaciones";
 import { contextoDe, explicarActuador, type TonoExplicacion } from "@/lib/explicacion";
 import { actualizacionPara, type FirmwareDisponible } from "@/lib/firmware-disponible";
@@ -286,6 +287,75 @@ export function filasSalidas(ficha: FichaPlaca | null, vivo: Pick<EstadoVivo, "e
   });
 }
 
+/**
+ * Cuando la placa no contesta y la web no tiene ni su ficha ni su estado (la web recién
+ * reiniciada, o una caché que ya no está), las filas salen de la última composición que la
+ * web vio en ella (`composicion_vista`, src/lib/composicion.ts): las salidas de siempre y las
+ * añadidas con su función, conmutador, polaridad, pines y si están instaladas, y los pines de
+ * los sensores. Sin estado ni motivos: no son de ahora. Lo de las filas que ya se sabe (del
+ * alta de la estación) no se pisa.
+ */
+export function conComposicionVista(
+  salidas: readonly FilaSalida[],
+  sensores: readonly FilaSensor[],
+  foto: ComposicionVista["foto"],
+): { salidas: FilaSalida[]; sensores: FilaSensor[] } {
+  const deFoto = Object.entries(foto).filter(([, f]) => typeof f.funcion === "string");
+  const vistas = new Map(deFoto);
+  const numero = (v: unknown) => (typeof v === "number" ? v : null);
+  const booleano = (v: unknown) => (typeof v === "boolean" ? v : null);
+  const conVista = (fila: FilaSalida): FilaSalida => {
+    const f = vistas.get(fila.id);
+    if (!f) return fila;
+    return {
+      ...fila,
+      pin: fila.pin ?? numero(f.pin),
+      activoBajo: fila.activoBajo ?? booleano(f.activo_bajo),
+      conmutador: fila.conmutador ?? (typeof f.conmutador === "string" ? (f.conmutador as Conmutador) : null),
+      funcion: fila.funcion ?? (f.funcion as string),
+      instalada: fila.instalada ?? booleano(f.instalada),
+      encendida: null,
+      potencia_pct: null,
+      motivo: null,
+      frase: null,
+      tono: null,
+    };
+  };
+  const vacia = (id: string): FilaSalida => ({
+    id,
+    nombre: nombreSalida(id),
+    pin: null,
+    activoBajo: null,
+    conmutador: null,
+    funcion: null,
+    pwm: null,
+    canal: null,
+    instalada: null,
+    encendida: null,
+    potencia_pct: null,
+    motivo: null,
+    frase: null,
+    tono: null,
+  });
+  const filas = [
+    ...salidas.map(conVista),
+    ...deFoto.filter(([id]) => !salidas.some((s) => s.id === id)).map(([id]) => conVista(vacia(id))),
+  ];
+  const bus = foto[ELEMENTO_I2C];
+  const pinBus =
+    bus && typeof bus.sda === "number" && typeof bus.scl === "number" ? `I²C (GPIO ${bus.sda} y ${bus.scl})` : null;
+  const conexionVista = (id: IdSensorPlaca): string | null => {
+    if (id === "sht45" || id === "scd40") return pinBus;
+    const pin = numero(foto[id]?.pin);
+    if (pin === null) return null;
+    return id === "deposito" ? `GPIO ${pin} (contacto)` : `GPIO ${pin} (un hilo)`;
+  };
+  return {
+    salidas: filas,
+    sensores: sensores.map((s) => ({ ...s, conexion: s.conexion ?? conexionVista(s.id) })),
+  };
+}
+
 /** Por qué no hay ficha de ahora, en una frase para la persona; `null` si la hay. */
 export function textoSinFicha(motivo: MotivoSinFicha | null, error: string | null, estacion: Pick<Estacion, "version_firmware">): string | null {
   switch (motivo) {
@@ -321,6 +391,11 @@ export interface DatosPlaca {
   enVivo: boolean;
   sensores: FilaSensor[];
   salidas: FilaSalida[];
+  /**
+   * ms Unix de la última composición vista, si las filas salen de ella porque la placa no
+   * contesta (`conComposicionVista`); `null` si son de la ficha o del estado.
+   */
+  composicionVista: number | null;
   /** Señal WiFi: la del último estado en vivo o, si no, la de la ficha actual. */
   rssi_dbm: number | null;
   /** El firmware al que se puede actualizar, si el suyo está atrasado. */
@@ -365,10 +440,16 @@ export function componerPlaca(
   instantanea: { vivo: EstadoVivo; conexion: Conexion; ahora: number },
   placa: PlacaLeida,
   actualizacion: FirmwareDisponible | null,
+  vista: ComposicionVista | null = null,
 ): DatosPlaca {
   const { vivo, conexion, ahora } = instantanea;
   const enVivo = conexion === "conectada" && vivo.estado !== null;
   const fichaActual = placa.ficha !== null && placa.motivo === null;
+  const sensores = filasSensores(placa.ficha, vivo, enVivo, fichaActual);
+  const salidas = filasSalidas(placa.ficha, vivo);
+  // Sin ficha ni estado, y con la placa sin contestar: lo último que la web vio.
+  const usarVista = vista !== null && conexion !== "conectada" && placa.ficha === null && vivo.estado === null;
+  const filas = usarVista ? conComposicionVista(salidas, sensores, vista.foto) : { salidas, sensores };
   const base = {
     estacion,
     conexion,
@@ -376,8 +457,9 @@ export function componerPlaca(
     ahora,
     placa,
     enVivo,
-    sensores: filasSensores(placa.ficha, vivo, enVivo, fichaActual),
-    salidas: filasSalidas(placa.ficha, vivo),
+    sensores: filas.sensores,
+    salidas: filas.salidas,
+    composicionVista: usarVista ? vista.ts * 1000 : null,
     rssi_dbm: enVivo ? (vivo.estado?.wifi_rssi_dbm ?? null) : fichaActual ? (placa.ficha?.red.rssi_dbm ?? null) : null,
     actualizacion,
   };
@@ -388,7 +470,7 @@ export function componerPlaca(
 export async function leerPlaca(estacion: Estacion): Promise<DatosPlaca> {
   const instantanea = await recolector().instantanea(estacion);
   const placa = await placaDeLaEstacion(estacion, instantanea.conexion);
-  return componerPlaca(estacion, instantanea, placa, actualizacionPara(estacion));
+  return componerPlaca(estacion, instantanea, placa, actualizacionPara(estacion), composicionVista(estacion.id));
 }
 
 /**

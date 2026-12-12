@@ -76,6 +76,21 @@ export function AvisosPlaca({ avisos }: { avisos: readonly AvisoPlaca[] }) {
   );
 }
 
+/**
+ * Encima de «Salidas» y «Sensores» cuando sus filas salen de la última composición vista
+ * (`composicionVista`, src/lib/placas.ts): de cuándo es y que no hay estado en vivo.
+ */
+export function AvisoComposicionVista({ datos, zona }: { datos: DatosPlaca; zona: string }) {
+  if (datos.composicionVista === null) return null;
+  return (
+    <Aviso tono="aviso" como="p" data-composicion-vista={datos.composicionVista}>
+      {datos.conexion === "comprobando" ? "La placa todavía no ha respondido" : "La placa no responde"}: esto es lo
+      último que la web vio, el <Hora ms={datos.composicionVista} formato={formatoHora(zona, true)} />. Sin su estado de
+      ahora.
+    </Aviso>
+  );
+}
+
 /** Un término y su valor en una lista de datos; sin valor, la raya de «sin dato». */
 function Dato({ termino, children, ...data }: { termino: string; children: ReactNode; [k: `data-${string}`]: string }) {
   return (
@@ -442,6 +457,7 @@ export function BloqueSensores({
         </Ayuda>
       }
     >
+      <AvisoComposicionVista datos={datos} zona={zona} />
       <div className="tabla-placa tabla-fichas" tabIndex={0} role="region" aria-label="Sensores de la placa">
         <table data-sensores>
           <caption>
@@ -585,10 +601,13 @@ export function BloqueSalidas({
       {/* La caja dibujada con lo que lleva montado, en estático: el estado de cada salida va en
           «Ahora» y en la tabla. */}
       {datos.salidas.length > 0 && (placa.ficha || vivo.estado) ? <EsquemaCaja esquema={esquemaDePlaca(datos)} /> : null}
+      <AvisoComposicionVista datos={datos} zona={zona} />
       <div className="tabla-placa tabla-fichas" tabIndex={0} role="region" aria-label="Salidas de la placa">
         <table data-salidas>
           <caption>
-            {caducado && vivo.ultimaRespuesta !== null ? (
+            {datos.composicionVista !== null ? (
+              "Cada actuador como lo vio la web por última vez, sin su estado."
+            ) : caducado && vivo.ultimaRespuesta !== null ? (
               <>
                 Cada actuador y su último estado conocido, del{" "}
                 <Hora ms={vivo.ultimaRespuesta} formato={formatoHora(zona, true)} />: ya no es actual.
