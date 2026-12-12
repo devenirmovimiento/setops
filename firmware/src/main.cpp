@@ -329,19 +329,22 @@ setops::FichaPlaca ficha_placa() {
     ficha.red.canal = red::canal();
     ficha.red.rssi_dbm = red::rssi_dbm();
   }
+  red::seguimiento().rellenar(ficha.red);
 
   const setops::Composicion& montada = salidas::composicion();
   ficha.i2c_pin_sda = montada.pin_sda;
   ficha.i2c_pin_scl = montada.pin_scl;
   ficha.i2c_frecuencia_hz = I2C_FRECUENCIA_HZ;
+  ficha.hay_recuperaciones = true;
+  ficha.i2c_recuperaciones = bus_sensores::diagnostico_bus().recuperaciones();
   ficha.escaneo = bus_sensores::escanear(ficha.ahora_s);
 
   ficha.sht45.responde = bus_sensores::seguimiento_sht45().ok(ficha.ahora_s);
   ficha.sht45.serie = bus_sensores::serie_sht45();
-  ficha.sht45.fallos = bus_sensores::seguimiento_sht45().fallos_totales();
+  setops::rellenar_fallos(bus_sensores::seguimiento_sht45(), ficha.sht45);
   ficha.scd40.responde = bus_sensores::seguimiento_scd40().ok(ficha.ahora_s);
   ficha.scd40.serie = bus_sensores::serie_scd40();
-  ficha.scd40.fallos = bus_sensores::seguimiento_scd40().fallos_totales();
+  setops::rellenar_fallos(bus_sensores::seguimiento_scd40(), ficha.scd40);
   ficha.deposito.instalado = deposito.instalado();
   ficha.deposito.fallos = deposito.veces_sin_agua();
   ficha.deposito_pin = montada.pin_deposito;
@@ -349,7 +352,7 @@ setops::FichaPlaca ficha_placa() {
   ficha.sustrato.detectado =
       sonda_sustrato::detectada() ? setops::Deteccion::Si : setops::Deteccion::No;
   ficha.sustrato.serie = sonda_sustrato::serie();
-  ficha.sustrato.fallos = sonda_sustrato::sonda().seguimiento().fallos_totales();
+  setops::rellenar_fallos(sonda_sustrato::sonda().seguimiento(), ficha.sustrato);
   ficha.sustrato_pin = montada.pin_sustrato;
 
   // Los pines, la polaridad y el conmutador que usan las salidas (los del arranque), como en

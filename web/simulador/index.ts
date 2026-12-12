@@ -1,6 +1,6 @@
 // npm run simulador -- [--estaciones 2] [--nombre caja1] [--puerto 8081]
 //                      [--sin-calentador] [--fallo sht45|scd40] [--bus CODIGO] [--sin-agua] [--sin-rafagas] [--sin-nombre] [--sin-placa] [--sin-correccion]
-//                      [--sin-composicion] [--sin-salidas-extra] [--sin-hora] [--sin-manual] [--sin-autoajuste] [--salida-extra ID:FUNCION:PIN]
+//                      [--sin-composicion] [--sin-salidas-extra] [--sin-hora] [--sin-manual] [--sin-autoajuste] [--sin-diagnostico-red] [--salida-extra ID:FUNCION:PIN]
 //                      [--flotador-roto]
 //                      [--sensor-deposito] [--sin-deposito] [--sonda-sustrato] [--sin-ventilador-pwm]
 //                      [--reles] [--sin-polaridad]
@@ -99,6 +99,10 @@ Uso: npm run simulador -- [opciones]
                       «autoajuste_rafaga» (sin el ajuste «atomizadores_autoajuste» ni el
                       grupo «autoajuste» del estado). Sin esta opción, la estación anuncia lo
                       aprendido con valores fijos; el simulador no ajusta sus ráfagas.
+  --sin-diagnostico-red
+                      Imita un firmware anterior al 0.26.0: sin la capacidad
+                      «diagnostico_red» (la ficha de la placa no trae las caídas de la WiFi,
+                      los fallos por tipo ni las recuperaciones del bus).
   --salida-extra ID:FUNCION:PIN
                       La primera estación arranca con esa salida añadida (si no tiene otra
                       composición guardada), p. ej. «atomizador_c:humedad:13», «luz_1:luz:13»
@@ -183,6 +187,7 @@ const { values } = parseArgs({
     "sin-hora": { type: "boolean", default: false },
     "sin-manual": { type: "boolean", default: false },
     "sin-autoajuste": { type: "boolean", default: false },
+    "sin-diagnostico-red": { type: "boolean", default: false },
     "flotador-roto": { type: "boolean", default: false },
     "salida-extra": { type: "string", multiple: true, default: [] },
     "sesgo-sht45": { type: "string" },
@@ -324,6 +329,7 @@ for (const [i, nombre] of nombres.entries()) {
     sinHora: values["sin-hora"],
     sinManual: values["sin-manual"],
     sinAutoajuste: values["sin-autoajuste"],
+    sinDiagnosticoRed: values["sin-diagnostico-red"],
     flotadorRoto: values["flotador-roto"],
     ...(i === 0 ? { salidasExtra } : {}),
     ...(i === 0 && sesgoSht45 ? { sesgoSht45 } : {}),

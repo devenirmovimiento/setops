@@ -11,6 +11,7 @@ import {
   CAPACIDAD_REGISTRO,
   IDS_ACTUADOR,
   IDS_SENSOR_PLACA,
+  TIPOS_FALLO_SENSOR,
   PIN_MAXIMO,
   apiCompatible,
   motivoIncompatible,
@@ -47,11 +48,13 @@ import {
   type NvsPlaca,
   type Pausa,
   type Prueba,
+  type RedPlaca,
   type RegistroArranques,
   type SalidaComposicion,
   type SalidaPlaca,
   type SensorPlaca,
   type Servicio,
+  type TipoFalloSensor,
 } from "./tipos";
 
 /**
@@ -300,6 +303,20 @@ function leerNvs(n: Record<string, unknown>, ruta: string): NvsPlaca {
     entradas_libres: entradas("entradas_libres"),
     entradas_total: entradas("entradas_total"),
     ultimo_error,
+  };
+}
+
+/** Las caídas de la WiFi de `red` en `GET /api/placa`: los cuatro campos van juntos. */
+function leerCaidasRed(
+  red: Record<string, unknown>,
+  ruta: string,
+): Required<Pick<RedPlaca, "caidas" | "ultima_caida_s" | "sin_red_s" | "portales_sin_red">> {
+  const ultima = campo(red, "ultima_caida_s", ruta);
+  return {
+    caidas: enteroNoNegativo(campo(red, "caidas", ruta), `${ruta}caidas`),
+    ultima_caida_s: ultima === null ? null : enteroNoNegativo(ultima, `${ruta}ultima_caida_s`),
+    sin_red_s: enteroNoNegativo(campo(red, "sin_red_s", ruta), `${ruta}sin_red_s`),
+    portales_sin_red: enteroNoNegativo(campo(red, "portales_sin_red", ruta), `${ruta}portales_sin_red`),
   };
 }
 
@@ -802,6 +819,14 @@ function leerSensorPlaca(s: Record<string, unknown>, ruta: string): SensorPlaca 
     serie: textoONulo(s, "serie", ruta),
     fallos: enteroNoNegativo(campo(s, "fallos", ruta), `${ruta}fallos`),
   };
+  // Opcional: solo con la capacidad `diagnostico_red`.
+  if ("fallos_por_tipo" in s && s.fallos_por_tipo !== null) {
+    const tipos = objeto(s, "fallos_por_tipo", ruta);
+    const r = `${ruta}fallos_por_tipo.`;
+    sensor.fallos_por_tipo = Object.fromEntries(
+      TIPOS_FALLO_SENSOR.map((tipo) => [tipo, enteroNoNegativo(campo(tipos, tipo, r), `${r}${tipo}`)]),
+    ) as Record<TipoFalloSensor, number>;
+  }
   // Un sensor I²C se localiza por su dirección; cualquier otro, por su pin.
   if (sensor.conexion === "i2c") {
     sensor.direccion = direccionI2c(campo(s, "direccion", ruta), `${ruta}direccion`);
@@ -948,11 +973,17 @@ export function comprobarPlaca(v: unknown): FichaPlaca {
         ssid: textoONulo(red, "ssid", "red."),
         canal: numeroONulo(red, "canal", "red."),
         rssi_dbm: numeroONulo(red, "rssi_dbm", "red."),
+        // Opcional: solo con la capacidad `diagnostico_red`, y entonces los cuatro.
+        ...("caidas" in red && red.caidas !== null ? leerCaidasRed(red, "red.") : {}),
       },
       i2c: {
         sda: pin(i2c, "sda", "i2c."),
         scl: pin(i2c, "scl", "i2c."),
         frecuencia_hz: enteroNoNegativo(campo(i2c, "frecuencia_hz", "i2c."), "i2c.frecuencia_hz"),
+        // Opcional: solo con la capacidad `diagnostico_red`.
+        ...("recuperaciones" in i2c && i2c.recuperaciones !== null
+          ? { recuperaciones: enteroNoNegativo(i2c.recuperaciones, "i2c.recuperaciones") }
+          : {}),
         escaneo: {
           edad_s: edad === null ? null : enteroNoNegativo(edad, "i2c.escaneo.edad_s"),
           completo: booleano(escaneo, "completo", "i2c.escaneo."),

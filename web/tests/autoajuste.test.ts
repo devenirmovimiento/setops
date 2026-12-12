@@ -81,9 +81,9 @@ describe("cliente: lectura del ajuste y del grupo", () => {
 });
 
 describe("simulador", () => {
-  it("anuncia la capacidad la última, sirve el ajuste y el grupo detrás del modo manual", () => {
+  it("anuncia la capacidad, sirve el ajuste y el grupo detrás del modo manual", () => {
     const e = new EstacionSimulada({ nombre: "x", aleatorio: () => 0.5 });
-    expect(e.info().capacidades.at(-1)).toBe(CAPACIDADES.autoajuste_rafaga);
+    expect(e.info().capacidades).toContain(CAPACIDADES.autoajuste_rafaga);
     expect(e.ajustes.atomizadores_autoajuste).toBe(true);
     const estado = e.estado();
     expect(Object.keys(estado).at(-1)).toBe("autoajuste");

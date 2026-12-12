@@ -15,6 +15,12 @@ import { Ayuda, Explicacion, NoDisponible, Seccion, EstadoVacio } from "@/app/co
 import { textoMotivo } from "@/lib/arranques";
 import { duracion } from "@/lib/duracion";
 import { NVS_POCAS_LIBRES, nvsCasiLlena, textoEntradasNvs, textoUltimoErrorNvs } from "@/lib/api-estacion/nvs";
+import {
+  pistasDeFallos,
+  resumenCaidasRed,
+  resumenFallosSensores,
+  tieneDiagnosticoRed,
+} from "@/lib/api-estacion/diagnostico-red";
 import { NOMBRES_CONMUTADOR } from "@/lib/api-estacion/composicion";
 import { piezaCatalogo } from "@/lib/componentes/catalogo";
 import { piezasPorElemento, type PiezaMontada, type RolPieza } from "@/lib/composicion";
@@ -214,6 +220,23 @@ export function BloquePlaca({ datos, vista, zona }: { datos: DatosPlaca; vista: 
   const estado = vivo.estado;
   const diagnostico = estado?.diagnostico;
   const caducado = estado !== null && !enVivo && conexion !== "comprobando";
+  // Las caídas de la WiFi y los fallos por tipo (capacidad `diagnostico_red`): dos filas más
+  // del diagnóstico, sin título propio para no alargar «Diagnóstico» en el móvil.
+  const filasRed =
+    ficha && tieneDiagnosticoRed(ficha) ? (
+      <>
+        {resumenCaidasRed(ficha.red) !== null ? (
+          <Dato termino="Caídas de la WiFi" data-dato="red-caidas">
+            {resumenCaidasRed(ficha.red)}
+          </Dato>
+        ) : null}
+        {resumenFallosSensores(ficha) !== null ? (
+          <Dato termino="Fallos de los sensores" data-dato="fallos-sensores">
+            {resumenFallosSensores(ficha)}
+          </Dato>
+        ) : null}
+      </>
+    ) : null;
   return (
     <Seccion
       id="placa"
@@ -223,6 +246,15 @@ export function BloquePlaca({ datos, vista, zona }: { datos: DatosPlaca; vista: 
         <Ayuda larga vista={vista}>
           Lo que la placa dice de sí misma (<code>GET /api/placa</code>, que la web lee como mucho una vez por minuto) y
           el diagnóstico de su último estado. La contraseña de la WiFi no sale nunca de la placa.
+          {ficha && tieneDiagnosticoRed(ficha) ? (
+            <span data-diagnostico-red-ayuda>
+              {" "}
+              Las caídas de la WiFi y los fallos de los sensores los cuenta la placa desde su último arranque y los
+              olvida al reiniciarse. Ante un hueco en el histórico: con caídas de la WiFi, la placa siguió regulando y
+              solo faltó la red; sin ninguna y con un arranque reciente, la placa se reinició o se colgó. La placa
+              libera el bus I²C cuando los dos sensores fallan a la vez.
+            </span>
+          ) : null}
         </Ayuda>
       }
     >
@@ -320,6 +352,7 @@ export function BloquePlaca({ datos, vista, zona }: { datos: DatosPlaca; vista: 
                 </Dato>
               </>
             ) : null}
+            {filasRed}
           </dl>
           {!diagnostico ? (
             <NoDisponible data-sin-diagnostico>
@@ -328,6 +361,16 @@ export function BloquePlaca({ datos, vista, zona }: { datos: DatosPlaca; vista: 
           ) : null}
         </>
       )}
+
+      {/* Sin el último estado no hay lista de diagnóstico donde ponerlas: van en la suya. */}
+      {!estado && filasRed ? <dl className="datos-placa">{filasRed}</dl> : null}
+      {ficha
+        ? pistasDeFallos(ficha).map((pista) => (
+            <p className="meta" key={pista} data-pista-fallo>
+              {pista}
+            </p>
+          ))
+        : null}
 
       {ficha?.nvs ? (
         <>

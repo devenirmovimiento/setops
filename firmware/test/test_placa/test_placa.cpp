@@ -333,6 +333,158 @@ void test_el_grupo_nvs_solo_sale_si_lo_hay() {
   TEST_ASSERT_EQUAL(42, d["nvs"]["ultimo_error"]["hace_s"].as<int>());
 }
 
+void test_sin_los_contadores_de_diagnostico_la_ficha_queda_como_antes() {
+  JsonDocument d = json_de(ficha_base());
+  TEST_ASSERT_TRUE(d["red"]["caidas"].isUnbound());
+  TEST_ASSERT_TRUE(d["red"]["ultima_caida_s"].isUnbound());
+  TEST_ASSERT_TRUE(d["red"]["sin_red_s"].isUnbound());
+  TEST_ASSERT_TRUE(d["red"]["portales_sin_red"].isUnbound());
+  TEST_ASSERT_TRUE(d["i2c"]["recuperaciones"].isUnbound());
+  TEST_ASSERT_TRUE(d["sensores"]["sht45"]["fallos_por_tipo"].isUnbound());
+  TEST_ASSERT_TRUE(d["sensores"]["sustrato"]["fallos_por_tipo"].isUnbound());
+}
+
+void test_seguimiento_de_la_red_cuenta_caidas_duracion_y_tiempo_sin_red() {
+  SeguimientoRed red;
+  uint32_t ultima = 99;
+  red.actualizar(false, 1000);  // arranque: todavía sin conexión
+  TEST_ASSERT_EQUAL_UINT32(0, red.caidas());
+  TEST_ASSERT_FALSE(red.ultima_caida_s(ultima));
+  // Tarda 4 s en conectar: cuenta como tiempo sin red, no como caída.
+  red.actualizar(true, 5000);
+  TEST_ASSERT_EQUAL_UINT32(0, red.caidas());
+  TEST_ASSERT_EQUAL_UINT32(4, red.sin_red_s());
+  TEST_ASSERT_FALSE(red.ultima_caida_s(ultima));
+  // Conectada un minuto: no suma nada.
+  red.actualizar(true, 65000);
+  TEST_ASSERT_EQUAL_UINT32(4, red.sin_red_s());
+  // Primera caída, de 30 s. Mientras dura, la última caída es lo que lleva.
+  red.actualizar(false, 65000);
+  TEST_ASSERT_EQUAL_UINT32(1, red.caidas());
+  TEST_ASSERT_TRUE(red.ultima_caida_s(ultima));
+  TEST_ASSERT_EQUAL_UINT32(0, ultima);
+  red.actualizar(false, 77000);
+  TEST_ASSERT_TRUE(red.ultima_caida_s(ultima));
+  TEST_ASSERT_EQUAL_UINT32(12, ultima);
+  red.actualizar(true, 95000);
+  TEST_ASSERT_TRUE(red.ultima_caida_s(ultima));
+  TEST_ASSERT_EQUAL_UINT32(30, ultima);
+  TEST_ASSERT_EQUAL_UINT32(34, red.sin_red_s());
+  // Ya conectada, la duración de la última se queda como estaba.
+  red.actualizar(true, 200000);
+  TEST_ASSERT_TRUE(red.ultima_caida_s(ultima));
+  TEST_ASSERT_EQUAL_UINT32(30, ultima);
+  // Segunda caída, de 7 s: la última es esta, y el total suma las dos.
+  red.actualizar(false, 200000);
+  red.actualizar(true, 207000);
+  TEST_ASSERT_EQUAL_UINT32(2, red.caidas());
+  TEST_ASSERT_TRUE(red.ultima_caida_s(ultima));
+  TEST_ASSERT_EQUAL_UINT32(7, ultima);
+  TEST_ASSERT_EQUAL_UINT32(41, red.sin_red_s());
+}
+
+void test_seguimiento_de_la_red_suma_vueltas_cortas_sin_perder_milisegundos() {
+  // Mil vueltas de 7 ms sin red son 7 s, aunque ninguna llegue al segundo.
+  SeguimientoRed red;
+  red.actualizar(true, 0);
+  red.actualizar(false, 10);
+  uint32_t ahora = 10;
+  for (int i = 0; i < 1000; i++) {
+    ahora += 7;
+    red.actualizar(false, ahora);
+  }
+  uint32_t ultima = 0;
+  TEST_ASSERT_TRUE(red.ultima_caida_s(ultima));
+  TEST_ASSERT_EQUAL_UINT32(7, ultima);
+  TEST_ASSERT_EQUAL_UINT32(7, red.sin_red_s());
+  TEST_ASSERT_EQUAL_UINT32(1, red.caidas());
+}
+
+void test_seguimiento_de_la_red_aguanta_el_desbordamiento_de_millis() {
+  SeguimientoRed red;
+  red.actualizar(true, 0xFFFFFFFFu - 4999);  // 5 s antes de dar la vuelta
+  red.actualizar(false, 0xFFFFFFFFu - 1999);
+  red.actualizar(false, 3000);  // ya ha dado la vuelta: han pasado 5 s
+  uint32_t ultima = 0;
+  TEST_ASSERT_TRUE(red.ultima_caida_s(ultima));
+  TEST_ASSERT_EQUAL_UINT32(5, ultima);
+  TEST_ASSERT_EQUAL_UINT32(5, red.sin_red_s());
+}
+
+void test_seguimiento_de_la_red_cuenta_los_portales_y_rellena_la_ficha() {
+  SeguimientoRed red;
+  red.actualizar(false, 0);
+  red.actualizar(true, 2000);
+  red.actualizar(false, 10000);
+  red.actualizar(false, 70000);
+  red.portal_abierto();
+  red.actualizar(true, 105000);
+  TEST_ASSERT_EQUAL_UINT32(1, red.portales_sin_red());
+
+  FichaPlaca ficha = ficha_base();
+  red.rellenar(ficha.red);
+  JsonDocument d = json_de(ficha);
+  TEST_ASSERT_EQUAL(1, d["red"]["caidas"].as<int>());
+  TEST_ASSERT_EQUAL(95, d["red"]["ultima_caida_s"].as<int>());
+  TEST_ASSERT_EQUAL(97, d["red"]["sin_red_s"].as<int>());
+  TEST_ASSERT_EQUAL(1, d["red"]["portales_sin_red"].as<int>());
+  TEST_ASSERT_TRUE(serializar_placa(ficha).find(
+                       "\"rssi_dbm\":-58,\"caidas\":1,\"ultima_caida_s\":95,"
+                       "\"sin_red_s\":97,\"portales_sin_red\":1}") != std::string::npos);
+
+  // Sin ninguna caída, la duración de la última es null y lo demás, cero. Y salen también
+  // sin conexión: es cuando más falta hacen (por el portal).
+  FichaPlaca sin_caidas = ficha_base();
+  sin_caidas.red.conectada = false;
+  SeguimientoRed().rellenar(sin_caidas.red);
+  d = json_de(sin_caidas);
+  TEST_ASSERT_EQUAL(0, d["red"]["caidas"].as<int>());
+  TEST_ASSERT_TRUE(d["red"]["ultima_caida_s"].isNull());
+  TEST_ASSERT_FALSE(d["red"]["ultima_caida_s"].isUnbound());
+  TEST_ASSERT_EQUAL(0, d["red"]["sin_red_s"].as<int>());
+  TEST_ASSERT_EQUAL(0, d["red"]["portales_sin_red"].as<int>());
+}
+
+void test_fallos_por_tipo_y_recuperaciones_del_bus() {
+  SeguimientoSensor seguimiento(0);
+  seguimiento.fallo(1, CodigoFallo::SinRespuesta);
+  seguimiento.fallo(2, CodigoFallo::Crc);
+  seguimiento.fallo(3, CodigoFallo::Crc);
+  seguimiento.fallo(4, CodigoFallo::FueraDeRango);
+  FichaPlaca ficha = ficha_base();
+  rellenar_fallos(seguimiento, ficha.sht45);
+  rellenar_fallos(SeguimientoSensor(0), ficha.scd40);
+  ficha.hay_recuperaciones = true;
+  ficha.i2c_recuperaciones = 2;
+  JsonDocument d = json_de(ficha);
+  TEST_ASSERT_EQUAL(4, d["sensores"]["sht45"]["fallos"].as<int>());
+  JsonObjectConst tipos = d["sensores"]["sht45"]["fallos_por_tipo"];
+  TEST_ASSERT_EQUAL(4, tipos.size());
+  TEST_ASSERT_EQUAL(1, tipos["sin_respuesta"].as<int>());
+  TEST_ASSERT_EQUAL(2, tipos["crc"].as<int>());
+  TEST_ASSERT_EQUAL(1, tipos["fuera_de_rango"].as<int>());
+  TEST_ASSERT_EQUAL(0, tipos["saturado"].as<int>());
+  TEST_ASSERT_EQUAL(0, d["sensores"]["scd40"]["fallos"].as<int>());
+  TEST_ASSERT_EQUAL(0, d["sensores"]["scd40"]["fallos_por_tipo"]["crc"].as<int>());
+  // El depósito no lleva desglose: sus `fallos` son las veces que se quedó sin agua.
+  TEST_ASSERT_TRUE(d["sensores"]["deposito"]["fallos_por_tipo"].isUnbound());
+  TEST_ASSERT_EQUAL(2, d["i2c"]["recuperaciones"].as<int>());
+  TEST_ASSERT_TRUE(serializar_placa(ficha).find(
+                       "\"frecuencia_hz\":100000,\"recuperaciones\":2,\"escaneo\"") !=
+                   std::string::npos);
+
+  // Una sonda desactivada sale con el desglose a cero, como `fallos`.
+  ficha.sustrato.instalado = false;
+  rellenar_fallos(seguimiento, ficha.sustrato);
+  d = json_de(ficha);
+  TEST_ASSERT_EQUAL(0, d["sensores"]["sustrato"]["fallos"].as<int>());
+  TEST_ASSERT_EQUAL(0, d["sensores"]["sustrato"]["fallos_por_tipo"]["crc"].as<int>());
+  ficha.sustrato.instalado = true;
+  d = json_de(ficha);
+  TEST_ASSERT_EQUAL(4, d["sensores"]["sustrato"]["fallos"].as<int>());
+  TEST_ASSERT_EQUAL(2, d["sensores"]["sustrato"]["fallos_por_tipo"]["crc"].as<int>());
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_cuerpo_exacto_de_una_caja_en_orden);
@@ -349,5 +501,11 @@ int main() {
   RUN_TEST(test_la_ficha_no_lleva_nada_que_parezca_una_contrasena);
   RUN_TEST(test_salidas_anadidas_funcion_y_pines_libres);
   RUN_TEST(test_el_grupo_nvs_solo_sale_si_lo_hay);
+  RUN_TEST(test_sin_los_contadores_de_diagnostico_la_ficha_queda_como_antes);
+  RUN_TEST(test_seguimiento_de_la_red_cuenta_caidas_duracion_y_tiempo_sin_red);
+  RUN_TEST(test_seguimiento_de_la_red_suma_vueltas_cortas_sin_perder_milisegundos);
+  RUN_TEST(test_seguimiento_de_la_red_aguanta_el_desbordamiento_de_millis);
+  RUN_TEST(test_seguimiento_de_la_red_cuenta_los_portales_y_rellena_la_ficha);
+  RUN_TEST(test_fallos_por_tipo_y_recuperaciones_del_bus);
   return UNITY_END();
 }

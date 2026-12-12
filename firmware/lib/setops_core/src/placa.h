@@ -36,6 +36,58 @@ struct RedPlaca {
   int rssi_dbm = 0;
   // "setops-<nombre>.local"; vacío si mDNS no ha arrancado.
   std::string mdns;
+
+  // Las caídas de la WiFi desde el arranque (SeguimientoRed; capacidad `diagnostico_red`).
+  // Sin `hay_caidas` no salen. Valen con o sin `conectada`.
+  bool hay_caidas = false;
+  uint32_t caidas = 0;
+  bool hubo_caida = false;      // sin ella, `ultima_caida_s` es null
+  uint32_t ultima_caida_s = 0;
+  uint32_t sin_red_s = 0;
+  uint32_t portales_sin_red = 0;
+};
+
+// Lleva la cuenta de las veces que se ha perdido la WiFi desde el arranque, para que la web
+// distinga un hueco en el histórico porque la placa se quedó sin red de uno porque se colgó
+// o se reinició. Vive en RAM: un reinicio la pone a cero. Solo informa (`GET /api/placa`):
+// nada del lazo de control la mira. Lógica pura; src/red.cpp la llama en cada vuelta.
+class SeguimientoRed {
+ public:
+  // En cada vuelta de loop(), con si hay conexión y los milisegundos desde el arranque
+  // (los de millis(): aguanta su desbordamiento). La primera llamada solo fija el punto de
+  // partida.
+  void actualizar(bool conectada, uint32_t ahora_ms);
+  // Se ha abierto el portal de configuración solo, por llevar demasiado sin red (no el del
+  // botón BOOT ni el de una placa sin WiFi configurada).
+  void portal_abierto() {
+    if (portales_ < UINT32_MAX) portales_++;
+  }
+
+  // Veces que se ha pasado de tener conexión a no tenerla. El tiempo que tarda en conectar
+  // al arrancar no es una caída.
+  uint32_t caidas() const { return caidas_; }
+  // Lo que duró la última caída; si sigue caída, lo que lleva. false si no ha habido ninguna.
+  bool ultima_caida_s(uint32_t& segundos) const;
+  // Segundos sin conexión desde el arranque: las caídas y lo que tardó en conectar la
+  // primera vez (todo el rato, si el router estaba apagado).
+  uint32_t sin_red_s() const { return a_segundos(sin_red_ms_); }
+  uint32_t portales_sin_red() const { return portales_; }
+
+  // Copia las cuentas a la ficha y las marca para que salgan.
+  void rellenar(RedPlaca& red) const;
+
+ private:
+  static uint32_t a_segundos(uint64_t ms);
+
+  bool iniciado_ = false;
+  bool conectada_ = false;
+  uint32_t anterior_ms_ = 0;
+  uint32_t caidas_ = 0;
+  bool hubo_caida_ = false;
+  bool en_caida_ = false;
+  uint64_t ultima_caida_ms_ = 0;
+  uint64_t sin_red_ms_ = 0;
+  uint32_t portales_ = 0;
 };
 
 // Cadenas de `sensores.<id>.conexion`. Estables: la web las compara.
@@ -58,7 +110,19 @@ struct SensorPlaca {
   bool responde = false;
   std::string serie;   // vacía = el sensor no la da o aún no se ha leído
   uint32_t fallos = 0;  // desde el arranque (o desde que se activó su ajuste)
+  // `fallos` desglosado por código (`fallos_por_tipo`, capacidad `diagnostico_red`): solo
+  // los sensores que llevan un SeguimientoSensor (el depósito no: sus `fallos` son las
+  // veces que se quedó sin agua). Sin `hay_fallos_por_tipo` no sale.
+  bool hay_fallos_por_tipo = false;
+  uint32_t fallos_sin_respuesta = 0;
+  uint32_t fallos_crc = 0;
+  uint32_t fallos_fuera_de_rango = 0;
+  uint32_t fallos_saturado = 0;
 };
+
+class SeguimientoSensor;
+// Copia a la ficha los fallos del seguimiento, el total y el desglose.
+void rellenar_fallos(const SeguimientoSensor& seguimiento, SensorPlaca& sensor);
 
 struct SalidaPlaca {
   int pin = -1;
@@ -117,6 +181,10 @@ struct FichaPlaca {
   int i2c_pin_sda = -1;
   int i2c_pin_scl = -1;
   uint32_t i2c_frecuencia_hz = 0;
+  // Veces que se ha liberado el bus desde el arranque (DiagnosticoBus::recuperaciones;
+  // capacidad `diagnostico_red`). Sin `hay_recuperaciones` no sale.
+  bool hay_recuperaciones = false;
+  uint32_t i2c_recuperaciones = 0;
   EscaneoI2c escaneo;
   // Segundos desde el arranque, del mismo reloj que el escaneo: para su `edad_s`.
   uint32_t ahora_s = 0;
