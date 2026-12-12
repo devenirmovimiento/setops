@@ -4,6 +4,8 @@
 // un aviso de mantenimiento vencido de verdad (la caja lleva 60 días de alta sin limpiarse).
 // Se marca vista, se pospone (deja de contar en la insignia y en «Qué toca ahora»), se
 // reanuda, y el mantenimiento se convierte en tarea y se apunta, con lo que pasa al historial.
+// Al final se calla la regla de humedad en la caja («No avisar más de esto en caja1»): el motor
+// resuelve la alerta y «Configuración» de la caja la lista con «Volver a avisar».
 // Con contraseña y sin sesión, la página manda a /entrar. Si no hay Chromium instalado
 // (`npx playwright install chromium`), el recorrido del navegador se salta.
 
@@ -84,7 +86,7 @@ describe("centro de alertas", () => {
     expect(await p.locator(`[data-marcar-vista="${humedad}"]`).count()).toBe(0);
 
     // Posponer una hora: el formulario está plegado tras «Posponer».
-    await tarjeta(p, humedad).locator("summary").click();
+    await tarjeta(p, humedad).locator("details[data-posponer] > summary").click();
     await tarjeta(p, humedad).getByRole("button", { name: "1 hora" }).click();
     await p.waitForSelector(`li[data-alerta="${humedad}"][data-estado="pospuesta"]`);
     expect(await p.locator("#pospuestas").getAttribute("data-alertas-pospuestas")).toBe("1");
@@ -112,7 +114,7 @@ describe("centro de alertas", () => {
 
   it.skipIf(!navegador)("sin JavaScript: posponer hasta un día sin escribirlo no pospone y lo dice", { timeout: 60_000 }, async () => {
     const p = await abrir();
-    await tarjeta(p, humedad).locator("summary").click();
+    await tarjeta(p, humedad).locator("details[data-posponer] > summary").click();
     await tarjeta(p, humedad).getByRole("button", { name: "Posponer hasta ese día" }).click();
     await p.waitForSelector("[data-avisos-temporales] :text('No se ha pospuesto')");
     expect(await tarjeta(p, humedad).getAttribute("data-estado")).not.toBe("pospuesta");
@@ -136,6 +138,43 @@ describe("centro de alertas", () => {
     expect(await p.locator("[data-avisos-temporales]").innerText()).toContain("Apuntado en caja1: limpiar la caja, hoy.");
     expect(await insignia(p).innerText()).toBe("1 alerta activa");
     await p.close();
+  });
+});
+
+describe("callar una regla en una caja", () => {
+  it.skipIf(!navegador)("sin JavaScript: «No avisar más de esto en caja1» resuelve la alerta y «Volver a avisar» la devuelve", { timeout: 90_000 }, async () => {
+    const p = await abrir();
+    // Solo en lo que se puede callar: el aviso de mantenimiento no lo lleva.
+    expect(await p.locator(`[data-no-avisar="${limpieza}"]`).count()).toBe(0);
+    const callar = p.locator(`[data-no-avisar="${humedad}"]`);
+    expect(await callar.locator("summary").innerText()).toBe("No avisar más de esto en caja1…");
+    // Confirmación en dos pasos: el botón que envía está plegado.
+    expect(await callar.getByRole("button", { name: /Sí, no avisar más/ }).isVisible()).toBe(false);
+    await callar.locator("summary").click();
+    expect(await callar.innerText()).toContain("caja1 dejará de avisar de «Humedad fuera de consigna»");
+    await callar.getByRole("button", { name: /Sí, no avisar más/ }).click();
+    await p.waitForSelector("[data-avisos-temporales] :text('caja1 ya no avisa de «Humedad fuera de consigna»')");
+
+    // El motor la resuelve en su siguiente vuelta, aunque la caja no responda.
+    await expect
+      .poll(async () => (await p.reload(), await p.locator(`tr[data-alerta="${humedad}"]`).count()), { timeout: 40_000, interval: 2000 })
+      .toBe(1);
+    expect(await tarjeta(p, humedad).count()).toBe(0);
+    await p.close();
+
+    const ruta = (await (await e.pedir("/actividad/alertas")).text()).match(/href="(\/estaciones\/\d+)"/)?.[1];
+    const caja = await abrir(`${ruta}/configuracion`);
+    const seccion = caja.locator("#alertas-caja");
+    expect(await seccion.locator("[data-callada]").getAttribute("data-callada")).toBe("humedad");
+    expect(await seccion.innerText()).toMatch(/Humedad fuera de consigna[\s\S]*No avisa desde el[\s\S]*Entonces decía: «humedad fuera de consigna: Humedad 70 %/);
+    await caja.goto(`${e.url}${ruta}/diagnostico`);
+    expect(await caja.locator("[data-calladas]").innerText()).toContain("Esta caja no avisa de: «Humedad fuera de consigna».");
+    await caja.locator("[data-calladas] a").click();
+    await caja.waitForSelector("#alertas-caja [data-callada]");
+    await caja.locator("#alertas-caja").getByRole("button", { name: /Volver a avisar/ }).click();
+    await caja.waitForSelector("#alertas-caja [data-sin-calladas]");
+    expect(await caja.locator("[data-avisos-temporales]").innerText()).toContain("caja1 vuelve a avisar de «Humedad fuera de consigna»");
+    await caja.close();
   });
 });
 

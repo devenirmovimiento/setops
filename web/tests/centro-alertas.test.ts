@@ -1,12 +1,14 @@
 // Centro de alertas (src/lib/centro-alertas.ts y /actividad/alertas): los estados de una alerta
 // (nueva, vista, pospuesta, resuelta), posponer con un reloj simulado (deja de contar, vuelve
 // sola al vencer y se resuelve si la condición desaparece), lo que posponer calla y no calla en
-// los canales de aviso, y las acciones de servidor (sesión, demo y mantenimiento).
+// los canales de aviso, y las acciones de servidor (sesión, demo, mantenimiento y callar una
+// regla en una caja, que nunca calla una grave).
 
 import type { DatabaseSync } from "node:sqlite";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MotorAlertas, alertasActivas, alertasPendientes } from "@/lib/alertas";
+import { callarRegla, reglasCalladas } from "@/lib/alertas-calladas";
 import { CONSIGNAS_DE_FABRICA } from "@/lib/api-estacion/consignas";
 import type { EstadoEstacion } from "@/lib/api-estacion/tipos";
 import {
@@ -376,28 +378,80 @@ describe("acciones del centro", () => {
     expect(alertasActivas(estacion.id, db)[0].silenciada).toBe(1);
   });
 
+  it("«No avisar más de esto en caja1» calla la regla de esa alerta en su caja; el motor la resuelve y «Volver a avisar» la devuelve", async () => {
+    const motor = motorCon();
+    const id = await activarHumedad(motor);
+    const { noAvisarMas, volverAvisar } = await acciones();
+    await noAvisarMas(formulario({ id: String(id) }));
+    expect(reglasCalladas(estacion.id, db)).toMatchObject([{ regla: "humedad", desde: s(), nota: expect.stringMatching(/^humedad fuera de consigna: Humedad /) }]);
+    expect((await aviso())?.texto).toBe("caja1 ya no avisa de «Humedad fuera de consigna». Se vuelve a activar en su «Configuración».");
+    // La acción no resuelve nada a mano: lo hace el motor en su siguiente vuelta.
+    expect(estado(id)).toBe("activa");
+    await vuelta(motor, seca());
+    expect(estado(id)).toBe("resuelta");
+    await durante(motor, 2 * HORA, seca, MIN);
+    expect(alertasActivas(estacion.id, db)).toEqual([]);
+
+    await volverAvisar(formulario({ estacion_id: String(estacion.id), regla: "humedad" }));
+    expect(reglasCalladas(estacion.id, db)).toEqual([]);
+    expect((await aviso())?.texto).toBe("caja1 vuelve a avisar de «Humedad fuera de consigna»: su espera empieza de cero.");
+    await durante(motor, 29 * MIN, seca, MIN);
+    expect(alertasActivas(estacion.id, db)).toEqual([]);
+    await durante(motor, 3 * MIN, seca, MIN);
+    expect(alertasActivas(estacion.id, db)).toMatchObject([{ regla: "humedad" }]);
+  });
+
+  it("no hay forma de callar una regla grave: ni con el formulario de una alerta grave ni con campos de más", async () => {
+    const id = await activarDesconexion(motorCon());
+    const { noAvisarMas } = await acciones();
+    await noAvisarMas(formulario({ id: String(id) }));
+    expect(await aviso()).toMatchObject({ error: true, texto: expect.stringMatching(/^No se ha cambiado nada: De esa alerta no se puede dejar de avisar/) });
+    // Un formulario manipulado: la regla y la caja no salen del formulario, sino de la alerta.
+    await noAvisarMas(formulario({ id: String(id), regla: "wifi_debil", estacion_id: String(estacion.id), gravedad: "aviso" }));
+    await noAvisarMas(formulario({ id: "no-es-un-id", regla: "desconectada" }));
+    await noAvisarMas(formulario({ id: "99999" }));
+    await noAvisarMas(formulario({ regla: "desconectada", estacion_id: String(estacion.id) }));
+    expect(db.prepare("SELECT COUNT(*) AS n FROM alertas_calladas").get()).toEqual({ n: 0 });
+    // Tampoco una de mantenimiento ni la sonda del sustrato (regla `fallo_sensor`, que también da graves).
+    for (const regla of ["mantenimiento", "fallo_sensor", "bomba_bloqueada", "reinicio"]) {
+      const r = db
+        .prepare(
+          "INSERT INTO alertas (estacion_id, regla, clave, estado, gravedad, titulo, mensaje, desde, activada_en) VALUES (?, ?, 'x', 'activa', 'aviso', 't', 'm', ?, ?)",
+        )
+        .run(estacion.id, regla, s(), s());
+      await noAvisarMas(formulario({ id: String(r.lastInsertRowid) }));
+      expect((await aviso())?.error, regla).toBe(true);
+    }
+    expect(db.prepare("SELECT COUNT(*) AS n FROM alertas_calladas").get()).toEqual({ n: 0 });
+    expect(estado(id)).toBe("activa");
+  });
+
   it("piden sesión: con contraseña y sin sesión no hacen nada", async () => {
     const id = await activarHumedad(motorCon());
     process.env.SETOPS_CLAVE = "una-clave-larga";
     const a = await acciones();
-    const f = () => formulario({ id: String(id), plazo: "1h", estacion_id: String(estacion.id), tipo: "limpieza" });
-    for (const accion of [a.marcarVista, a.posponer, a.reanudar, a.apuntarMantenimiento]) {
+    callarRegla(estacion.id, "sin_hora", { ahora_s: s(), db });
+    const f = () => formulario({ id: String(id), plazo: "1h", estacion_id: String(estacion.id), tipo: "limpieza", regla: "sin_hora" });
+    for (const accion of [a.marcarVista, a.posponer, a.reanudar, a.apuntarMantenimiento, a.noAvisarMas, a.volverAvisar]) {
       await expect(accion(f())).rejects.toMatchObject({ name: "SinSesion" });
     }
     await expect(a.marcarVistas()).rejects.toMatchObject({ name: "SinSesion" });
     expect(estado(id)).toBe("activa");
+    expect(reglasCalladas(estacion.id, db)).toMatchObject([{ regla: "sin_hora" }]);
   });
 
   it("se rechazan en la demo", async () => {
     const id = await activarHumedad(motorCon());
     process.env.SETOPS_DEMO = "si";
     const a = await acciones();
-    const f = () => formulario({ id: String(id), plazo: "1h", estacion_id: String(estacion.id), tipo: "limpieza" });
-    for (const accion of [a.marcarVista, a.posponer, a.reanudar, a.apuntarMantenimiento]) {
+    callarRegla(estacion.id, "sin_hora", { ahora_s: s(), db });
+    const f = () => formulario({ id: String(id), plazo: "1h", estacion_id: String(estacion.id), tipo: "limpieza", regla: "sin_hora" });
+    for (const accion of [a.marcarVista, a.posponer, a.reanudar, a.apuntarMantenimiento, a.noAvisarMas, a.volverAvisar]) {
       await expect(accion(f())).rejects.toMatchObject({ name: "SoloLectura" });
     }
     await expect(a.marcarVistas()).rejects.toMatchObject({ name: "SoloLectura" });
     expect(estado(id)).toBe("activa");
+    expect(reglasCalladas(estacion.id, db)).toMatchObject([{ regla: "sin_hora" }]);
     expect(db.prepare("SELECT COUNT(*) AS n FROM mantenimientos").get()).toEqual({ n: 0 });
   });
 

@@ -61,7 +61,7 @@ export function BotonConfirmar({
             {Object.entries(campos).map(([nombre, valor]) => (
               <input key={nombre} type="hidden" name={nombre} value={valor} />
             ))}
-            <Boton type="submit" variante="peligro" tamano="pequeno" aria-label={`${confirmar}: ${objeto}`}>
+            <Boton type="submit" variante={peligro ? "peligro" : "primario"} tamano="pequeno" aria-label={`${confirmar}: ${objeto}`}>
               {confirmar}
             </Boton>
           </form>
