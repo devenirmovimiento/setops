@@ -338,6 +338,31 @@ describe("novedades", () => {
     expect(novedadesActividad(AHORA - H, AHORA, db)).toEqual({ n: 0, ultima: null });
   });
 
+  it("las cuentas de la barra usan los índices de las alertas y del diario (migración 48), no recorren las tablas", () => {
+    // Se pilla la consulta que de verdad lanza la cuenta, con sus valores, y se le pide el plan.
+    const capturadas: { sql: string; valores: unknown[] }[] = [];
+    const preparar = db.prepare.bind(db);
+    const espia = vi.spyOn(db, "prepare").mockImplementation((sql: string) => {
+      const st = preparar(sql);
+      return {
+        get: (...valores: unknown[]) => {
+          capturadas.push({ sql, valores });
+          return st.get(...(valores as never[]));
+        },
+      } as unknown as ReturnType<DatabaseSync["prepare"]>;
+    });
+    novedadesActividad(AHORA - 2 * H, AHORA, db);
+    contarActividad({ tipos: ["alerta_resuelta"], desde: AHORA - 24 * H }, db);
+    espia.mockRestore();
+    const plan = capturadas
+      .flatMap(({ sql, valores }) => db.prepare(`EXPLAIN QUERY PLAN ${sql}`).all(...(valores as never[])))
+      .map((f) => String((f as { detail: string }).detail));
+    expect(plan).toContain("SEARCH al USING INDEX alertas_activada (activada_en>?)");
+    expect(plan).toContain("SEARCH al USING INDEX alertas_resuelta (resuelta_en>?)");
+    expect(plan).toContain("SEARCH a USING INDEX anotaciones_ts (ts>?)");
+    expect(plan.filter((d) => /^SCAN (al|a)\b/.test(d))).toEqual([]);
+  });
+
   it("la página separa lo nuevo del resto, cada parte por días", () => {
     anotacion(lote, AHORA - 1 * H, "nota", "hoy, nueva");
     anotacion(lote, AHORA - 3 * H, "nota", "hoy, vista");

@@ -25,6 +25,13 @@ publica: «Publicar una versión» en [README.md](README.md).
   descarga con sesión (`GET /api/copia/<nombre>`, solo nombres de copia; en la demo, no). De
   paso, `GET /api/salud` sin sesión ya no lleva el texto de los errores, que podía traer rutas
   del servidor: solo `ok: false`.
+- (web) **Cada página y cada refresco cuestan menos.** La barra lateral ya no carga todos los
+  cultivos con sus totales de cosecha para enseñar los que están en curso, el contador de
+  novedades de «Actividad» usa índices en vez de recorrer las alertas y el diario (migración
+  48, se aplica sola al arrancar), y el «Histórico» de una caja no vuelve a calcular cada 5 s
+  sus marcas, el tiempo en consigna ni las salidas con actividad: lo hace una vez por cubo del
+  periodo o en cuanto se anota algo o salta una alerta. La pasada diaria del histórico termina
+  con un `PRAGMA optimize`. No cambia nada a la vista.
 - (web) **El informe semanal, el resumen diario y los avisos de las reglas no se pierden por
   un fallo pasajero.** Si un canal (ntfy, el webhook o Telegram) seguía caído tras los tres
   intentos del momento, el informe o el resumen se daban por perdidos. Ahora lo que no ha salido

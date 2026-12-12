@@ -147,7 +147,8 @@ export async function aplicarRetencion(dias: number, o: OpcionesMantenimiento = 
 
 /**
  * Una pasada de mantenimiento: la purga de la papelera, el relleno de los agregados y de la
- * actividad del micelio y, si hay retención, el borrado. Devuelve lo que ha hecho, para el registro.
+ * actividad del micelio, si hay retención, el borrado y, al final, `PRAGMA optimize`.
+ * Devuelve lo que ha hecho, para el registro.
  */
 export async function mantenerHistorico(
   dias: number | null,
@@ -159,6 +160,10 @@ export async function mantenerHistorico(
   const horas = await rellenarAgregados(o);
   const micelio = await rellenarMicelio({ db, ahora, pausa: opciones(o).pausa });
   const borradas = dias === null ? 0 : await aplicarRetencion(dias, o);
+  // Al terminar, que SQLite ponga al día las estadísticas de los índices que lo necesiten
+  // (las tablas crecen cada minuto y el planificador elige con ellas). Es barato: solo
+  // analiza lo que ha cambiado lo bastante desde la última vez.
+  db.exec("PRAGMA optimize;");
   return { horas, borradas, papelera, micelio };
 }
 

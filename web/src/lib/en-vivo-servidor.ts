@@ -12,7 +12,7 @@
 // `responderEventos`, y los tests la prueban con un `Request` normal.
 
 import type { DatabaseSync } from "node:sqlite";
-import { LATIDO_MS, textoMensaje, type MensajeCambio } from "./en-vivo";
+import { LATIDO_MS, textoMensaje, type MensajeCambio, type TipoCambio } from "./en-vivo";
 import { COOKIE_SESION, claveConfigurada, sesionValida } from "./sesion";
 
 type Oyente = (m: MensajeCambio) => void;
@@ -20,6 +20,7 @@ type Oyente = (m: MensajeCambio) => void;
 const global_ = globalThis as unknown as {
   __setopsOyentesEnVivo?: Set<Oyente>;
   __setopsConexionesEnVivo?: Map<string, number>;
+  __setopsGeneracionDiario?: number;
 };
 
 function oyentes(): Set<Oyente> {
@@ -44,10 +45,31 @@ export function escucharCambios(oyente: Oyente): () => void {
 }
 
 /**
+ * Los avisos que pueden cambiar las marcas del «Histórico» (src/lib/periodo-historico.ts):
+ * el diario, los cambios de fase, las alertas y los sucesos de una caja (un traslado, un
+ * cierre). Las lecturas y las conexiones, que llegan a cada sondeo, no.
+ */
+const TIPOS_DIARIO: ReadonlySet<TipoCambio> = new Set<TipoCambio>(["alerta", "anotacion", "fase", "evento"]);
+
+/**
+ * Cuántos cambios del diario, de las fases, de las alertas o de los sucesos ha avisado este
+ * proceso: la caché del «Histórico» se recalcula cuando sube. Cuenta haya o no pestañas
+ * escuchando.
+ */
+export function generacionDiario(): number {
+  return global_.__setopsGeneracionDiario ?? 0;
+}
+
+function apuntarGeneracion(tipo: TipoCambio): void {
+  if (TIPOS_DIARIO.has(tipo)) global_.__setopsGeneracionDiario = generacionDiario() + 1;
+}
+
+/**
  * Avisa de un cambio a las pestañas abiertas. Nunca lanza: un aviso que no sale no puede
  * romper una lectura del recolector ni una acción de la persona.
  */
 export function avisarCambio(m: MensajeCambio | (() => MensajeCambio | null)): void {
+  if (typeof m !== "function") apuntarGeneracion(m.tipo);
   if (!hayOyentes()) return;
   let mensaje: MensajeCambio | null;
   try {
@@ -80,6 +102,7 @@ export function avisarTarea(id: number, db: DatabaseSync): void {
 
 /** Aviso de un cambio en el diario o en los cambios de fase de un cultivo, con su estación. */
 export function avisarCultivo(tipo: "anotacion" | "fase", cultivoId: number, db: DatabaseSync): void {
+  apuntarGeneracion(tipo);
   avisarCambio(() => {
     const c = db.prepare("SELECT estacion_id FROM cultivos WHERE id = ?").get(cultivoId) as
       | { estacion_id: number | null }

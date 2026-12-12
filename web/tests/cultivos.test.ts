@@ -15,6 +15,7 @@ import {
   crearCultivo,
   cultivoConTotales,
   cultivoEnCurso,
+  cultivosEnCursoBarra,
   diasTranscurridos,
   editarCultivo,
   eficiencia,
@@ -213,6 +214,20 @@ describe("cultivos", () => {
     crearCultivo(caja2, { nombre: "otro", inicio: DIA1 - 86_400 }, db);
     expect(listarCultivos({}, db).map((c) => c.nombre)).toEqual(["actual", "otro", "viejo"]);
     expect(listarCultivos({ estacionId: caja1 }, db).map((c) => c.nombre)).toEqual(["actual", "viejo"]);
+  });
+
+  it("la barra lateral recibe los mismos cultivos en curso que daba listarCultivos, sin los totales", () => {
+    const viejo = crearCultivo(caja1, { nombre: "viejo", inicio: DIA1 - 60 * 86_400 }, db);
+    cerrarCultivo(viejo.id, DIA1 - 10 * 86_400, db);
+    const actual = crearCultivo(caja1, { nombre: "actual", especie: "Pleurotus ostreatus", inicio: DIA1 }, db);
+    anotar(actual.id, { tipo: "cosecha", peso_g: 200, texto: "", ts: DIA1 + 86_400 }, db);
+    crearCultivo(caja2, { nombre: "otro", inicio: DIA1 - 86_400 }, db);
+    crearCultivo(caja2, { nombre: "mismo día", inicio: DIA1 - 86_400 }, db);
+    const antes = listarCultivos({}, db)
+      .filter((c) => c.fin === null)
+      .map((c) => ({ id: c.id, nombre: c.nombre, especie: c.especie }));
+    expect(cultivosEnCursoBarra(db)).toEqual(antes);
+    expect(antes.map((c) => c.nombre)).toEqual(["actual", "mismo día", "otro"]);
   });
 
   it("se borran con la estación, con su diario", () => {

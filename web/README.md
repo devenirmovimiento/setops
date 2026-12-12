@@ -1726,7 +1726,11 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   En zonas con desfase de media hora, cada hora resumida cuenta en el día en que empieza.
   La página se refresca cada 5 s, pero cada gráfica se recalcula como mucho una vez por
   cubo (una vez por minuto en 24 h, una vez al día local en 1 año): el resultado se
-  guarda en memoria, por estación, rango y zona.
+  guarda en memoria, por estación, rango y zona. Con el mismo cubo se guardan las marcas
+  del diario y de las alertas, el tiempo en consigna y las salidas añadidas con actividad
+  del periodo (`src/lib/periodo-historico.ts`), que además se recalculan en cuanto se
+  avisa de una anotación, un cambio de fase, una alerta o un suceso de la caja (el tablón
+  de «En vivo»): una cosecha recién apuntada sale en el siguiente refresco.
   Los ratos sin datos (estación apagada, o web apagada sin que la placa los guardara:
   ver «Huecos rellenados con el historial de la placa») salen como huecos. Bajo cada gráfica,
   en texto, el mínimo, el máximo, la media y el último valor del periodo, y una tabla
@@ -1892,7 +1896,8 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   minuto: con menos de 30 días de retención esas gráficas se cortan donde empieza lo
   que queda. Un valor que no sea un número entero de días (1 o más) se avisa en el
   registro al arrancar y no borra nada. Cada lectura por minuto ocupa unos 100 bytes:
-  un año de una estación son unos 50 MB.
+  un año de una estación son unos 50 MB. Cada pasada diaria termina con un
+  `PRAGMA optimize`, que pone al día las estadísticas de los índices que lo necesitan.
 - **Accesibilidad**: enlace «Saltar al contenido», foco visible (sobre un botón relleno, el
   anillo sepia lleva además una línea interior del color del texto del botón,
   `--sombra-foco-relleno`, para que no se confunda con el musgo ni con el rojo), colores de texto con
