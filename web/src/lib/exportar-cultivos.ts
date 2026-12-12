@@ -65,6 +65,8 @@ export const CABECERA_RENDIMIENTO_CSV = [
   "dias_hasta_primera_cosecha",
   "dias_entre_oleadas",
   "incidencias",
+  "coste_insumos_por_kg",
+  "cierre_motivo",
 ].join(",");
 
 export type ArchivoCultivos = "cultivos" | "anotaciones";
@@ -143,7 +145,8 @@ export function csvAnotaciones(zona: string, estacionId?: number, db: DatabaseSy
 
 /**
  * La tabla de cultivos del tablero de rendimiento: uno por línea, del más reciente al más
- * antiguo, con la caja en la que fructificó (la de su primera cosecha) y sus cifras.
+ * antiguo, con la caja en la que fructificó (la de su primera cosecha) y sus cifras. Al final,
+ * el coste de sus insumos por kilo (sin la energía, como en el tablero) y el motivo del cierre.
  */
 export function csvRendimiento(fichas: readonly FichaRendimiento[], zona: string): string {
   const lineas = fichas.map((f) =>
@@ -164,6 +167,8 @@ export function csvRendimiento(fichas: readonly FichaRendimiento[], zona: string
       f.rendimiento.dias_hasta_primera,
       dosDecimales(f.rendimiento.dias_entre_oleadas),
       f.incidencias,
+      f.coste.por_kg,
+      f.cultivo.cierre_motivo,
     ]),
   );
   return [CABECERA_RENDIMIENTO_CSV, ...lineas].join("\n") + "\n";

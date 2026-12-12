@@ -3,13 +3,19 @@
 // (`rendimiento` de src/lib/cultivos.ts: oleadas, eficiencia, días hasta la primera
 // cosecha) y el clima de su fructificación (src/lib/estadisticas.ts), y lo agrupa por
 // especie, receta, caja, linaje o lote de origen (src/lib/genealogia.ts): lo último sirve
-// para ver si una cepa o un proveedor rinden mejor o se contaminan más.
+// para ver si una cepa o un proveedor rinden mejor o se contaminan más (los cerrados por
+// contaminación, `cierre_motivo`), y si sale más caro el kilo (el coste de sus insumos por
+// kilo cosechado, con la cuenta de src/lib/coste-cultivo.ts).
 //
 // Reglas para no engañar con pocos datos:
 // - Las medias de un grupo (eficiencia, gramos por oleada, oleadas) son de sus cultivos
 //   cerrados: los en curso aún no han dado todo. Los días hasta la primera cosecha cuentan
 //   también los en curso que ya la tienen: esa cifra ya no cambia.
 // - Con menos de `MINIMO_GRUPO` cultivos en la muestra, no hay media: se dice cuántos hay.
+// - El coste por kilo del tablero es solo el de los insumos, leídos de golpe para todos los
+//   cultivos: la energía estimada exige recorrer la actividad de cada caja cultivo a cultivo
+//   (`consumoDeCultivo`), y eso es una consulta por cultivo. El resumen y el informe de un
+//   cultivo la suman si hay precio del kWh; sin él, las dos cifras coinciden.
 // - La nube de clima y rendimiento es descriptiva: no hay ajuste ni significación.
 // - La próxima oleada se estima solo con intervalos entre oleadas reales (de ese cultivo y
 //   de los cerrados de su especie), como un rango del más corto al más largo.
@@ -21,7 +27,9 @@ import type { DatabaseSync } from "node:sqlite";
 import { diasTranscurridos, leerFecha, listarCultivos, rendimiento, type CultivoConTotales, type Rendimiento } from "./cultivos";
 import { db as dbCompartida } from "./db";
 import { estadisticasCultivo, fasesCultivo, FASE_INICIAL, VARIABLES_CLIMA, type VariableClima } from "./estadisticas";
+import { costeCultivo, type CosteCultivo } from "./coste-cultivo";
 import { linajes, type Linaje } from "./genealogia";
+import { costesDeCultivos } from "./inventario";
 import { normalizar, type ParametrosPagina } from "./tabla";
 import { instanteLocal, partesLocales } from "./zona-horaria";
 
@@ -144,6 +152,8 @@ export interface FichaRendimiento {
   gramos_por_oleada: number | null;
   /** Anotaciones de incidencia. */
   incidencias: number;
+  /** Lo que costaron sus insumos y por kilo cosechado (sin la energía: ver arriba). */
+  coste: CosteCultivo;
   /** Sus cosechas, por fecha. */
   cosechas: CosechaTablero[];
   /** El primero de su cadena de origen (él mismo si no viene de otro) y el lote externo de éste. */
@@ -166,7 +176,8 @@ interface FilaEstancia {
 
 /**
  * Fichas de todos los cultivos, en curso y cerrados, del más reciente al más antiguo.
- * Pocas consultas para todos: las cosechas, las incidencias y las estancias de golpe.
+ * Pocas consultas para todos: las cosechas, las incidencias, los costes de los insumos y las
+ * estancias de golpe.
  */
 export function fichasRendimiento(
   zona: string,
@@ -196,6 +207,7 @@ export function fichasRendimiento(
     ).map((f) => [Number(f.cultivo_id), Number(f.n)]),
   );
   const linajeDe = linajes(db);
+  const costes = costesDeCultivos(db);
   const estancias = new Map<number, FilaEstancia[]>();
   for (const f of db
     .prepare(
@@ -228,6 +240,7 @@ export function fichasRendimiento(
       oleadas,
       gramos_por_oleada: oleadas > 0 && r.total_g > 0 ? r.total_g / oleadas : null,
       incidencias: incidencias.get(c.id) ?? 0,
+      coste: costeCultivo({ insumos: costes.get(c.id) ?? { coste: null, incompleto: false }, energia: null, gramos: c.cosechado_g }),
       cosechas: propias,
       linaje: linajeDe.get(c.id) ?? { raiz: { id: c.id, nombre: c.nombre }, lote: null },
     };
@@ -318,6 +331,15 @@ export interface GrupoRendimiento {
   dias_primera: Media;
   /** Cultivos con alguna incidencia anotada, sobre todos; `pct` a `null` con pocos. */
   incidencias: { con: number; n: number; pct: number | null };
+  /** Coste de los insumos por kilo, de los cerrados con coste y alguna cosecha pesada. */
+  coste_por_kg: Media;
+  /** Cerrados por contaminación, sobre los cerrados; `pct` a `null` con pocos. */
+  contaminados: { con: number; n: number; pct: number | null };
+}
+
+/** Porcentaje de `con` sobre `n`, o `null` con menos de `MINIMO_GRUPO`. */
+function proporcion(con: number, n: number): { con: number; n: number; pct: number | null } {
+  return { con, n, pct: n >= MINIMO_GRUPO ? (con / n) * 100 : null };
 }
 
 function claveGrupo(f: FichaRendimiento, por: Agrupacion): { clave: string; nombre: string } {
@@ -347,6 +369,7 @@ export function agruparFichas(fichas: readonly FichaRendimiento[], por: Agrupaci
     .map(([clave, { nombre, fichas: lista }]): GrupoRendimiento => {
       const cerrados = lista.filter((f) => !f.en_curso);
       const con = lista.filter((f) => f.incidencias > 0).length;
+      const contaminados = cerrados.filter((f) => f.cultivo.cierre_motivo === "contaminado").length;
       return {
         clave,
         nombre,
@@ -356,7 +379,9 @@ export function agruparFichas(fichas: readonly FichaRendimiento[], por: Agrupaci
         gramos_por_oleada: media(cerrados.flatMap((f) => (f.gramos_por_oleada === null ? [] : [f.gramos_por_oleada]))),
         oleadas: media(cerrados.map((f) => f.oleadas)),
         dias_primera: media(lista.flatMap((f) => (f.rendimiento.dias_hasta_primera === null ? [] : [f.rendimiento.dias_hasta_primera]))),
-        incidencias: { con, n: lista.length, pct: lista.length >= MINIMO_GRUPO ? (con / lista.length) * 100 : null },
+        incidencias: proporcion(con, lista.length),
+        coste_por_kg: media(cerrados.flatMap((f) => (f.coste.por_kg === null ? [] : [f.coste.por_kg]))),
+        contaminados: proporcion(contaminados, cerrados.length),
       };
     })
     .sort((a, b) => b.cultivos - a.cultivos || a.nombre.localeCompare(b.nombre, "es"));

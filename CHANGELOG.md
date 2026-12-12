@@ -9,6 +9,14 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+- (web) **Rendimiento: coste por kilo y cerrados por contaminación.** «Por grupos» de
+  `/rendimiento` compara además el coste por kilo medio de los cerrados con coste y cosechas
+  pesadas (solo insumos, con la misma cuenta que el informe del cultivo, leídos de una vez
+  para todos) y el porcentaje de cerrados con el motivo «contaminado», en la tabla y en las
+  barras, con «poco para comparar» por debajo de tres cultivos. La tabla de cada cultivo
+  lleva su coste de insumos por kilo y el motivo del cierre, y `rendimiento.csv` añade al
+  final `coste_insumos_por_kg` y `cierre_motivo`. La ayuda ya no promete ver si «se
+  contaminan más» con «Con incidencias».
 - (web) **Comparar cultivos: las oleadas y el coste, lado a lado.** La tabla de comparar
   (`/cultivos/todos?ids=…`) tiene ahora una fila por oleada con sus gramos y el día de cultivo
   de su primera cosecha, los días entre oleadas, el coste (insumos más la energía estimada si

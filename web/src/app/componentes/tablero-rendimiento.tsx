@@ -8,6 +8,7 @@
 
 import { marcasDias } from "@/lib/comparar";
 import { gramos } from "@/lib/cultivos";
+import { textoCoste } from "@/lib/inventario-formato";
 import type { VariableClima } from "@/lib/estadisticas";
 import {
   ALTO_ESTRECHO,
@@ -79,6 +80,20 @@ export const METRICAS_GRUPO = [
     detalle: "cultivos con alguna incidencia anotada, sobre todos",
     valor: (g: GrupoRendimiento): Media => ({ n: g.incidencias.n, media: g.incidencias.pct }),
     formato: (v: number) => `${decimal(v)} %`,
+  },
+  {
+    id: "contaminados",
+    titulo: "Cerrados por contaminación",
+    detalle: "cerrados con el motivo «contaminado», sobre todos los cerrados",
+    valor: (g: GrupoRendimiento): Media => ({ n: g.contaminados.n, media: g.contaminados.pct }),
+    formato: (v: number) => `${decimal(v)} %`,
+  },
+  {
+    id: "coste_por_kg",
+    titulo: "Coste por kilo",
+    detalle: "media de los cerrados con coste y cosechas pesadas; solo los insumos, sin la energía",
+    valor: (g: GrupoRendimiento) => g.coste_por_kg,
+    formato: (v: number) => `${textoCoste(v)} por kg`,
   },
 ] as const;
 
