@@ -7,7 +7,7 @@ import { AyudaTermino } from "@/app/componentes/ayuda-termino";
 import { CicloDiaNoche } from "@/app/componentes/ciclo-dia-noche";
 import { CabeceraTarjeta, Tarjeta } from "@/app/componentes/tarjeta";
 import { alertasPendientes } from "@/lib/alertas";
-import { TIPOS_ANOTACION, gramos } from "@/lib/cultivos";
+import { TIPOS_ANOTACION, gramos, paginaAnotaciones } from "@/lib/cultivos";
 import { buscarEstacion } from "@/lib/estaciones";
 import { estadisticasCultivo } from "@/lib/estadisticas";
 import { historicoEnCache } from "@/lib/historico";
@@ -27,7 +27,9 @@ import type { ContextoCultivo, PintoresCultivo } from "./contexto";
 type Instantanea = Awaited<ReturnType<ReturnType<typeof recolector>["instantanea"]>>;
 
 export function SeccionComoVa({ ctx, vivoCaja }: { ctx: ContextoCultivo; vivoCaja: Instantanea | null }) {
-  const { cultivo, enCurso, ahora_s, zona, linea, fechaHora, anotaciones, cicloCaja, companeros } = ctx;
+  const { cultivo, enCurso, ahora_s, zona, linea, fechaHora, cicloCaja, companeros } = ctx;
+  // Lo último anotado: solo las tres más recientes, no todo el diario.
+  const anotaciones = paginaAnotaciones(cultivo.id, { limite: 3 }).anotaciones;
   const caja = vivoCaja !== null;
   const historicoCaja = caja && vivoCaja?.conexion === "conectada" && vivoCaja.vivo.estado ? historicoEnCache(cultivo.estacion_id, "24h") : null;
   const alertasCaja = caja ? alertasPendientes(cultivo.estacion_id).filter((a) => a.regla !== "mantenimiento") : [];
@@ -150,7 +152,7 @@ export function SeccionComoVa({ ctx, vivoCaja }: { ctx: ContextoCultivo; vivoCaj
               <p className="meta">Nada todavía.</p>
             ) : (
               <ul className="lista-limpia pila" data-ultimas-anotaciones>
-                {anotaciones.slice(0, 3).map((a) => (
+                {anotaciones.map((a) => (
                   <li key={a.id}>
                     <span className="meta">
                       {fechaHora.format(new Date(a.ts * 1000))} · {TIPOS_ANOTACION[a.tipo]}

@@ -3,7 +3,7 @@
 
 import Link from "@/app/componentes/enlace";
 import { Plegable } from "@/app/componentes/plegable";
-import { cultivosEnCurso, fechaFormulario, fechaHoraFormulario, gramos } from "@/lib/cultivos";
+import { contarAnotaciones, cultivosEnCurso, fechaFormulario, fechaHoraFormulario, gramos } from "@/lib/cultivos";
 import { listarEstaciones } from "@/lib/estaciones";
 import { opcionesOrigen } from "@/lib/genealogia";
 import { valoresOrigen } from "@/lib/origen-formulario";
@@ -91,7 +91,8 @@ export function SeccionEditar({ ctx }: { ctx: ContextoCultivo }) {
 }
 
 export function SeccionBorrar({ ctx }: { ctx: ContextoCultivo }) {
-  const { cultivo, anotaciones, programaciones } = ctx;
+  const { cultivo, programaciones } = ctx;
+  const anotaciones = contarAnotaciones(cultivo.id);
   return (
     <Seccion
       id="borrar"
@@ -110,7 +111,7 @@ export function SeccionBorrar({ ctx }: { ctx: ContextoCultivo }) {
         etiqueta="Borrar el cultivo"
         confirmar="Sí, borrar el cultivo"
         objeto={`el cultivo «${cultivo.nombre}»`}
-        aviso={`Se borran sus ${anotaciones.length} ${anotaciones.length === 1 ? "anotación" : "anotaciones"}${
+        aviso={`Se borran sus ${anotaciones} ${anotaciones === 1 ? "anotación" : "anotaciones"}${
           cultivo.cosechas > 0 ? ` (${gramos(cultivo.cosechado_g)} cosechados)` : ""
         } y sus ${programaciones.length} ${programaciones.length === 1 ? "cambio de fase" : "cambios de fase"}. No se puede deshacer.`}
       />

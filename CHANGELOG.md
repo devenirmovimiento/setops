@@ -9,6 +9,15 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+- (web) **El diario de un cultivo, por páginas.** La pestaña Diario pintaba todas las
+  anotaciones, cada una con su menú, sus fotos y su formulario. Ahora enseña las 50 más
+  recientes y un enlace «Ver anteriores» a las siguientes, que funciona sin JavaScript y
+  conserva la búsqueda o el filtro que haya. Los enlaces a una anotación concreta (desde
+  /buscar, el diario de todos los cultivos, la galería, la línea de vida o el calendario) llevan
+  `?anotacion=<id>` y abren la página que la contiene, por antigua que sea; un marcador antiguo
+  con solo `#anotacion-<id>` se recarga pidiéndola. Las demás subpáginas del cultivo ya no leen
+  todo el diario ni sus fotos: «Cómo va» lee las tres últimas, «Ajustes» las cuenta y
+  «Rendimiento» las lee solo para el clima. El informe, el CSV y el rendimiento dan lo mismo.
 - (web) **Las pruebas que dependen del entorno lo dicen.** Sin Chromium, `npm run test:e2e` y
   `npm run test:visual` ya no salen en verde en silencio: al final dicen cuántos archivos han
   saltado sus pruebas con navegador y por qué, y con `SETOPS_E2E_NAVEGADOR=obligatorio` fallan con
