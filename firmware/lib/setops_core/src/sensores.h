@@ -237,6 +237,10 @@ class SeguimientoSensor {
   // momento en que se activó un sensor opcional), tengan o no fallo activo. Solo informa
   // (`GET /api/placa`): nada decide con ella. invalidar() no la borra.
   uint32_t fallos_totales() const { return fallos_totales_; }
+  // La misma cuenta, desglosada por código: las cuatro suman fallos_totales(). Dice qué
+  // revisar (sin respuesta: cable suelto o alimentación; CRC: ruido o cable largo). Con
+  // Ninguno devuelve 0. También solo informa, e invalidar() tampoco la borra.
+  uint32_t fallos_de(CodigoFallo codigo) const;
 
  private:
   bool caido() const;
@@ -249,6 +253,8 @@ class SeguimientoSensor {
   uint8_t fallos_seguidos_ = 0;
   bool saturado_ = false;
   uint32_t fallos_totales_ = 0;
+  // Por código, en el orden de CodigoFallo sin Ninguno.
+  uint32_t fallos_por_codigo_[4] = {0, 0, 0, 0};
 };
 
 // El SHT45 se da por saturado (condensación) si pasa este tiempo seguido al 100 %.

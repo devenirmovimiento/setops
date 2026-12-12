@@ -9,6 +9,19 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+- (firmware, web) **Diagnóstico de la placa: caídas de la WiFi, fallos por tipo y recuperaciones
+  del bus (firmware 0.26.0).** Ante un hueco en el histórico no se sabía si la placa había
+  perdido la WiFi o se había colgado. `GET /api/placa` cuenta ahora, desde el arranque y en RAM,
+  las caídas de la WiFi (`red.caidas`), lo que duró la última (`red.ultima_caida_s`), el tiempo
+  total sin red (`red.sin_red_s`) y las veces que el portal se abrió solo por falta de red
+  (`red.portales_sin_red`); los fallos de cada sensor repartidos por código
+  (`sensores.<id>.fallos_por_tipo`: sin respuesta, CRC, fuera de rango y saturado, sin quitar el
+  total) y las veces que se ha liberado el bus I²C (`i2c.recuperaciones`). Son campos opcionales
+  con la capacidad nueva `diagnostico_red`; solo informan y no tocan el lazo de control. La web
+  los enseña en «Diagnóstico» de la estación («Chip, red y diagnóstico»), con qué revisar según
+  el tipo de fallo (sin respuesta: cable suelto o alimentación; CRC: ruido o cable largo); con
+  un firmware anterior la página queda como estaba. El simulador los cuenta igual (escenario
+  `wifi-inestable`) e imita un firmware anterior con `--sin-diagnostico-red`.
 - (web) **Rendimiento: coste por kilo y cerrados por contaminación.** «Por grupos» de
   `/rendimiento` compara además el coste por kilo medio de los cerrados con coste y cosechas
   pesadas (solo insumos, con la misma cuenta que el informe del cultivo, leídos de una vez

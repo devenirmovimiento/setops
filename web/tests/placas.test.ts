@@ -592,6 +592,35 @@ describe("páginas contra el simulador", () => {
     expect(html).not.toContain("En profundidad hay además");
   });
 
+  it("«Chip, red y diagnóstico» enseña las caídas de la WiFi, los fallos por tipo y el bus liberado", async () => {
+    await arrancar({ escenario: "wifi-inestable" });
+    // Arranca al empezar el primer rato sin red (15 s); después vuelve a contestar.
+    for (let i = 0; i < 15; i += 1) sim.estacion.paso(1);
+    const html = await ficha({}, String(estacion.id), ["diagnostico"]);
+    expect(dato(html, "red-caidas")).toBe("1 desde el último arranque; duró 15 s · 16 s sin WiFi en total");
+    expect(dato(html, "fallos-sensores")).toBe("ninguno desde el último arranque");
+    expect(html).toContain("data-diagnostico-red-ayuda");
+    // Sin fallos no hay pistas de qué revisar.
+    expect(html).not.toContain("data-pista-fallo");
+  });
+
+  it("los fallos de un sensor traen la pista de qué revisar", async () => {
+    await arrancar({ fallos: ["sht45"] });
+    const html = await ficha({}, String(estacion.id), ["diagnostico"]);
+    expect(dato(html, "fallos-sensores")).toMatch(/^SHT45: \d+ \(\d+ sin respuesta\)$/);
+    expect(html).toMatch(/data-pista-fallo[^>]*>«Sin respuesta» suele ser un cable suelto/);
+  });
+
+  it("con un firmware anterior al 0.26.0, «Chip, red y diagnóstico» queda como estaba", async () => {
+    await arrancar({ sinDiagnosticoRed: true });
+    const html = await ficha({}, String(estacion.id), ["diagnostico"]);
+    expect(dato(html, "chip")).toContain("ESP32-D0WD-V3");
+    expect(html).not.toContain("Caídas de la WiFi");
+    expect(html).not.toContain("data-diagnostico-red");
+    expect(dato(html, "red-caidas")).toBeNull();
+    expect(dato(html, "fallos-sensores")).toBeNull();
+  });
+
   it("la ficha lleva el chip entero, los pines ocupados, la serie, los fallos, la polaridad y el PWM", async () => {
     await arrancar({ conmutadores: { ventilador: "mosfet" } });
     const html = await ficha();

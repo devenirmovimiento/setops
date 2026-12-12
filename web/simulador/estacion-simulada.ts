@@ -264,6 +264,12 @@ export interface OpcionesSimulador {
    */
   sinAutoajuste?: boolean;
   /**
+   * Imita un firmware anterior al 0.26.0: sin la capacidad `diagnostico_red` y, en
+   * `GET /api/placa`, sin las caídas de la WiFi en `red`, sin `fallos_por_tipo` en los sensores
+   * y sin `i2c.recuperaciones`. También lo hacen `sinAutoajuste` y los anteriores.
+   */
+  sinDiagnosticoRed?: boolean;
+  /**
    * El flotador del depósito está roto (cable cortado, atascado abajo): lee «sin agua» siempre,
    * haya o no. Los atomizadores se apagan con `sin_agua` y la bomba de rellenado llena hasta
    * agotar su tiempo y se bloquea (`sin_nivel`), como en el firmware. Con `sensorDeposito`.
@@ -511,6 +517,11 @@ const MENSAJE_SIN_AGUA = "El flotador no detecta agua; los atomizadores quedan a
 /** GPIO de cada salida, los de `firmware/include/config.h`. */
 const PINES: Record<IdActuador, number> = { atomizador_a: 25, atomizador_b: 26, ventilador: 27, calentador: 33 };
 
+/** Como el firmware (`ESPERA_ANTES_DEL_PORTAL_MS`): sin red este tiempo, se abre solo el portal. */
+const PORTAL_TRAS_S = 60;
+/** Cada cuánto libera el bus I²C el simulador mientras está averiado (el firmware, cada tres fallos de los dos sensores). */
+const RECUPERACION_BUS_CADA_S = 30;
+
 /** Lo que `GET /api/placa` cuenta de los pines, igual que `firmware/include/config.h`. */
 const PIN_I2C_SDA = 21;
 const PIN_I2C_SCL = 22;
@@ -600,6 +611,19 @@ export class EstacionSimulada {
    * `sinAutoajuste`). El simulador no lo aplica a su lazo: solo sirve el ajuste y el grupo.
    */
   readonly conAutoajuste: boolean;
+  /**
+   * Las caídas de la WiFi, los fallos por tipo y las recuperaciones del bus en la ficha
+   * (capacidad `diagnostico_red`, firmware 0.26.0; opción `sinDiagnosticoRed`).
+   */
+  readonly conDiagnosticoRed: boolean;
+  /**
+   * Las caídas de la WiFi desde el arranque, como `SeguimientoRed` del firmware: las cuenta
+   * `paso()` mirando `sinRed`. Tras un arranque la placa aún no está conectada, así que el
+   * primer segundo (o lo que tarde en responder) es tiempo sin red, no una caída.
+   */
+  private red = { conectada: false, caidas: 0, enCaida: false, ultimaCaida_s: null as number | null, sinRed_s: 0, seguidos_s: 0, portales: 0 };
+  /** Veces que se liberó el bus I²C en averías ya arregladas; las de la avería en curso se suman al contarlas. */
+  private recuperacionesBus = 0;
   /**
    * Lo que publica el grupo `autoajuste` de `/api/estado` aparte de `activo` (que es el
    * ajuste). Valores verosímiles fijos, como una caja que ya lleva unas ráfagas: el simulador
@@ -816,6 +840,8 @@ export class EstacionSimulada {
     this.conManual = this.conHora && !(opciones.sinManual ?? false);
     // Y el autoajuste de la ráfaga, después del modo manual.
     this.conAutoajuste = this.conManual && !(opciones.sinAutoajuste ?? false);
+    // Y las caídas de la WiFi y los fallos por tipo en la ficha, después del autoajuste.
+    this.conDiagnosticoRed = this.conAutoajuste && !(opciones.sinDiagnosticoRed ?? false);
     this.flotadorRoto = opciones.flotadorRoto ?? false;
     this.sesgoSht45 = {
       humedad_pct: opciones.sesgoSht45?.humedad_pct ?? 0,
@@ -1292,6 +1318,7 @@ export class EstacionSimulada {
         ...(this.conHora ? [CAPACIDADES.hora, CAPACIDADES.luz, CAPACIDADES.recirculacion, CAPACIDADES.rellenado] : []),
         ...(this.conManual ? [CAPACIDADES.manual, CAPACIDADES.nvs] : []),
         ...(this.conAutoajuste ? [CAPACIDADES.autoajuste_rafaga] : []),
+        ...(this.conDiagnosticoRed ? [CAPACIDADES.diagnostico_red] : []),
       ],
       ...(this.conOta
         ? { ota: { habilitado: this.claveOta !== null, particion: this.particion, confirmado: !this.otaAPrueba } }
@@ -1360,6 +1387,8 @@ export class EstacionSimulada {
     this.escaneoI2c = null;
     this.fallosAcumulados = { sht45: 0, scd40: 0, sustrato: 0 };
     this.vecesSinAgua = 0;
+    this.red = { conectada: false, caidas: 0, enCaida: false, ultimaCaida_s: null, sinRed_s: 0, seguidos_s: 0, portales: 0 };
+    this.recuperacionesBus = 0;
     // El historial vive en RAM, como en el firmware: un reinicio lo vacía.
     this.muestrasHistorial = [];
     this.minutoHistorial = minutoVacio();
@@ -1563,6 +1592,39 @@ export class EstacionSimulada {
     }
   }
 
+  /**
+   * Cuenta las caídas de la WiFi como el firmware (`SeguimientoRed`): el tramo que acaba
+   * ahora se pasó como estaba la red al empezarlo, y el portal se abre solo al minuto sin red.
+   */
+  private seguirRed(dt: number): void {
+    const red = this.red;
+    const conectada = !this.sinRed;
+    if (!red.conectada) {
+      red.sinRed_s += dt;
+      if (red.enCaida) {
+        red.ultimaCaida_s = (red.ultimaCaida_s ?? 0) + dt;
+        const antes_s = red.seguidos_s;
+        red.seguidos_s += dt;
+        if (antes_s < PORTAL_TRAS_S && red.seguidos_s >= PORTAL_TRAS_S) red.portales += 1;
+      }
+    }
+    if (red.conectada && !conectada) {
+      red.caidas += 1;
+      red.enCaida = true;
+      red.ultimaCaida_s = 0;
+      red.seguidos_s = 0;
+    } else if (!red.conectada && conectada) {
+      red.enCaida = false;
+    }
+    red.conectada = conectada;
+  }
+
+  /** Veces que se ha liberado el bus I²C desde el arranque: una al averiarse y otra cada 30 s que sigue mal. */
+  private recuperacionesDelBus(): number {
+    const enCurso = this.falloBus ? Math.floor(Math.max(0, this.uptime_s - this.falloBus.desde_s) / RECUPERACION_BUS_CADA_S) + 1 : 0;
+    return this.recuperacionesBus + enCurso;
+  }
+
   /** Lecturas fallidas de una racha que empezó en `desde_s`: una por cada lectura que tocaba. */
   private fallosDeLaRacha(s: SensorId | "sustrato", desde_s: number): number {
     // Tras un reinicio el reloj vuelve a 0 y un sensor que ya fallaba conserva su `desde_s`.
@@ -1609,8 +1671,12 @@ export class EstacionSimulada {
         // Como el firmware: la serie se olvida cuando el sensor deja de contestar.
         serie: this.fallos.has(s) ? null : this.serie("", cifras, desde),
         fallos: this.fallosDe(s),
+        ...porTipo(this.fallosDe(s)),
       };
     };
+    // El simulador solo sabe dejar de contestar: todos sus fallos son `sin_respuesta`.
+    const porTipo = (fallos: number): Pick<SensorPlaca, "fallos_por_tipo"> =>
+      this.conDiagnosticoRed ? { fallos_por_tipo: { sin_respuesta: fallos, crc: 0, fuera_de_rango: 0, saturado: 0 } } : {};
     const conFlotador = this.conDeposito && this.ajustes.deposito_sensor === true;
     const conSonda = this.conSustrato && this.ajustes.sonda_sustrato === true;
     const sondaDetectada = conSonda && this.sustratoCaidoDesde_s === null;
@@ -1652,11 +1718,20 @@ export class EstacionSimulada {
         canal: 6,
         // Sin tirar de this.aleatorio, para no mover la secuencia de los tests.
         rssi_dbm: this.rssiBase_dbm,
+        ...(this.conDiagnosticoRed
+          ? {
+              caidas: this.red.caidas,
+              ultima_caida_s: this.red.ultimaCaida_s,
+              sin_red_s: this.red.sinRed_s,
+              portales_sin_red: this.red.portales,
+            }
+          : {}),
       },
       i2c: {
         sda: this.conSalidasExtra ? enPines.sda : PIN_I2C_SDA,
         scl: this.conSalidasExtra ? enPines.scl : PIN_I2C_SCL,
         frecuencia_hz: I2C_FRECUENCIA_HZ,
+        ...(this.conDiagnosticoRed ? { recuperaciones: this.recuperacionesDelBus() } : {}),
         escaneo: {
           edad_s: this.uptime_s - escaneo.hecho_s,
           completo: escaneo.completo,
@@ -1681,6 +1756,7 @@ export class EstacionSimulada {
           pin: this.conSalidasExtra ? enPines.sustrato : PIN_SONDA_SUSTRATO,
           serie: sondaDetectada ? this.serie("28", 16) : null,
           fallos: conSonda ? this.fallosDe("sustrato") : 0,
+          ...porTipo(conSonda ? this.fallosDe("sustrato") : 0),
         },
       },
       salidas,
@@ -1715,6 +1791,7 @@ export class EstacionSimulada {
   fallarBus(codigo: CodigoBus | null): void {
     if (codigo === null) {
       if (!this.falloBus) return;
+      this.recuperacionesBus = this.recuperacionesDelBus();
       this.falloBus = null;
       this.fallar("sht45", false);
       this.fallar("scd40", false);
@@ -1807,6 +1884,7 @@ export class EstacionSimulada {
     // Como el firmware: el nuevo se confirma tras 60 s de bucle principal.
     if (this.otaAPrueba && this.uptime_s >= 60) this.otaAPrueba = false;
     if (this.escenario) aplicarEscenario(this, dt);
+    this.seguirRed(dt);
     const { atomizador_a, atomizador_b, ventilador, calentador } = this.actuadores;
 
     const atomizando = this.sinAgua ? 0 : Number(atomizador_a.encendido) + Number(atomizador_b.encendido);

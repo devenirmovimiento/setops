@@ -5,6 +5,8 @@
 
 #include <string>
 
+#include "placa.h"
+
 namespace red {
 
 // Arranca la WiFi con lo guardado en NVS o, si no hay, con secrets.h. No bloquea:
@@ -20,6 +22,8 @@ bool cambiar_nombre(const std::string& nombre);
 void atender(uint32_t ahora_ms);
 
 bool conectada();
+// Las caídas de la WiFi desde el arranque, para GET /api/placa (placa.h).
+const setops::SeguimientoRed& seguimiento();
 int rssi_dbm();
 // Para GET /api/placa; solo valen con conectada(). Nunca la contraseña.
 std::string ip();

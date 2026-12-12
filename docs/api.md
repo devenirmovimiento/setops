@@ -164,6 +164,7 @@ para que la web no tenga que deducirlo de `version`:
 | `nombre` | `PUT /api/nombre`: cambiar el nombre de la estación sin pasar por el portal. Sin ella, el nombre solo se cambia en el portal de configuración (botón BOOT 3 s) |
 | `registro` | `GET /api/registro` y `diagnostico.arranques` de `GET /api/estado`: los últimos arranques de la placa, guardados en la NVS |
 | `placa` | `GET /api/placa`: la placa descrita por ella misma (chip, red, bus I²C con las direcciones que contestan, sensores detectados, salidas y pines reservados). Desde el 0.19.0. Sin ella la web solo sabe de la placa lo que traen `/api/info` y `/api/estado` |
+| `diagnostico_red` | En `GET /api/placa`, lo que hace falta para saber por qué hay un hueco en el histórico (desde el 0.26.0): las caídas de la WiFi desde el arranque (`red.caidas`, `red.ultima_caida_s`, `red.sin_red_s` y `red.portales_sin_red`), los fallos de cada sensor por tipo (`sensores.<id>.fallos_por_tipo`) y las veces que se ha liberado el bus I²C (`i2c.recuperaciones`). Sin ella esos campos faltan |
 | `deposito` | Sensor opcional de nivel del depósito: el ajuste `deposito_sensor` de `/api/ajustes`, el grupo `sensores.deposito` de `GET /api/estado`, el motivo `sin_agua` de los atomizadores y el fallo `{"sensor": "deposito", "codigo": "sin_agua"}`. Sin ella `GET /api/ajustes` no trae ese campo y `PUT` lo rechaza como desconocido |
 | `sustrato` | Sonda opcional de temperatura del sustrato (DS18B20), solo informativa: el ajuste `sonda_sustrato` de `/api/ajustes`, el grupo `sensores.sustrato` de `GET /api/estado` y el fallo `{"sensor": "sustrato", …}`. No cambia la decisión de ningún actuador. Sin ella `GET /api/ajustes` no trae ese campo y `PUT` lo rechaza como desconocido |
 | `ventilador_pwm` | Potencia del ventilador regulable por PWM: el ajuste `ventilador_potencia_pct` de `/api/ajustes`, y `actuadores.ventilador.potencia_pct` de `GET /api/estado` dice la potencia real en vez de solo `0` o `100`. Sin ella `GET /api/ajustes` no trae ese campo, `PUT` lo rechaza como desconocido y el ventilador es todo o nada |
@@ -851,19 +852,27 @@ Respuesta `200`:
     "mdns": "setops-caja1.local",
     "ssid": "MiWifi",
     "canal": 6,
-    "rssi_dbm": -58
+    "rssi_dbm": -58,
+    "caidas": 2,
+    "ultima_caida_s": 41,
+    "sin_red_s": 95,
+    "portales_sin_red": 1
   },
   "i2c": {
     "sda": 21,
     "scl": 22,
     "frecuencia_hz": 100000,
+    "recuperaciones": 0,
     "escaneo": { "edad_s": 12, "completo": true, "direcciones": ["0x44", "0x62"] }
   },
   "sensores": {
-    "sht45": { "instalado": true, "detectado": true, "conexion": "i2c", "direccion": "0x44", "serie": "0F3A9C21", "fallos": 0 },
-    "scd40": { "instalado": true, "detectado": true, "conexion": "i2c", "direccion": "0x62", "serie": "F8969F073BBE", "fallos": 3 },
+    "sht45": { "instalado": true, "detectado": true, "conexion": "i2c", "direccion": "0x44", "serie": "0F3A9C21", "fallos": 0,
+               "fallos_por_tipo": { "sin_respuesta": 0, "crc": 0, "fuera_de_rango": 0, "saturado": 0 } },
+    "scd40": { "instalado": true, "detectado": true, "conexion": "i2c", "direccion": "0x62", "serie": "F8969F073BBE", "fallos": 3,
+               "fallos_por_tipo": { "sin_respuesta": 1, "crc": 2, "fuera_de_rango": 0, "saturado": 0 } },
     "deposito": { "instalado": false, "detectado": null, "conexion": "digital", "pin": 32, "serie": null, "fallos": 0 },
-    "sustrato": { "instalado": false, "detectado": null, "conexion": "un_hilo", "pin": 4, "serie": null, "fallos": 0 }
+    "sustrato": { "instalado": false, "detectado": null, "conexion": "un_hilo", "pin": 4, "serie": null, "fallos": 0,
+                  "fallos_por_tipo": { "sin_respuesta": 0, "crc": 0, "fuera_de_rango": 0, "saturado": 0 } }
   },
   "salidas": {
     "atomizador_a": { "pin": 25, "instalado": true, "activo_bajo": false, "pwm": false, "canal": null, "conmutador": "sin_declarar", "funcion": "humedad" },
@@ -917,8 +926,13 @@ pines son números de GPIO (de 0 a 39).
 | `red.ssid` | string \| null | Nombre de la red WiFi. **La contraseña no sale nunca**, ni aquí ni en ninguna otra respuesta |
 | `red.canal` | entero \| null | Canal WiFi |
 | `red.rssi_dbm` | entero \| null | Señal, como `wifi_rssi_dbm` de `/api/estado` |
+| `red.caidas` | entero | Veces que la placa ha perdido la WiFi desde el arranque (ver «Caídas de la WiFi» más abajo). Este campo y los tres siguientes, solo con la capacidad `diagnostico_red` (desde el 0.26.0); van siempre los cuatro, también con `conectada: false` |
+| `red.ultima_caida_s` | entero \| null | Segundos que duró la última caída; si la placa sigue sin WiFi, los que lleva. `null` si no ha habido ninguna |
+| `red.sin_red_s` | entero | Segundos sin WiFi desde el arranque: la suma de las caídas más lo que tardó en conectar la primera vez |
+| `red.portales_sin_red` | entero | Veces que el portal de configuración se abrió solo por llevar 60 s sin WiFi. No cuenta el del botón BOOT ni el de una placa sin WiFi configurada |
 | `i2c.sda`, `i2c.scl` | entero | Pines del bus I²C |
 | `i2c.frecuencia_hz` | entero | Frecuencia del bus |
+| `i2c.recuperaciones` | entero | Veces que la placa ha liberado el bus desde el arranque (ver «Recuperaciones del bus» más abajo). Solo con la capacidad `diagnostico_red` |
 | `i2c.escaneo.edad_s` | entero \| null | Segundos desde el último escaneo del bus. `null` si aún no se ha hecho ninguno |
 | `i2c.escaneo.completo` | booleano | `true` si el escaneo recorrió todas las direcciones. Con `false`, que una dirección no esté en la lista no quiere decir que no haya nadie |
 | `i2c.escaneo.direcciones` | array de string | Direcciones de 7 bits que contestaron, como `0x44` (dos cifras hexadecimales en mayúsculas), de menor a mayor. Puede traer otras que no son de los sensores de la estación |
@@ -930,6 +944,7 @@ pines son números de GPIO (de 0 a 39).
 | `sensores.<id>.pin` | entero | Solo si no va por I²C: su GPIO. Se da también con `instalado: false`: ese pin está apartado para él |
 | `sensores.<id>.serie` | string \| null | Número de serie que da el propio sensor, en hexadecimal y en mayúsculas: 8 cifras el SHT45, 12 el SCD40 y 16 la DS18B20 (su código ROM entero, que empieza por la familia `28`). `null` si el sensor no lo da (el flotador), si todavía no se ha leído o si el sensor ha dejado de contestar |
 | `sensores.<id>.fallos` | entero | Cuenta de fallos desde el arranque (ver más abajo). Un reinicio la pone a `0` |
+| `sensores.<id>.fallos_por_tipo` | objeto | `fallos` repartido por código, siempre con los cuatro: `sin_respuesta`, `crc`, `fuera_de_rango` y `saturado` (los de `fallos[].codigo` de `/api/estado`), enteros que suman `fallos`. Solo con la capacidad `diagnostico_red` y solo en `sht45`, `scd40` y `sustrato`; `deposito` no lo lleva |
 | `salidas.<id>` | objeto | Una por actuador: siempre las cuatro de siempre y primero (`atomizador_a`, `atomizador_b`, `ventilador` y `calentador`) y, con la capacidad `salidas_extra`, detrás las añadidas, con la misma forma. Quien lo lea ha de aceptar ids que no conoce |
 | `salidas.<id>.funcion` | string | `humedad`, `extraccion` o `calor` (la de `/api/composicion`). Solo con la capacidad `salidas_extra` |
 | `salidas.<id>.pin` | entero | Su GPIO, el mismo de `actuadores.<id>.salida.pin` de `/api/estado`. Se da también con `instalado: false`: el firmware lo sigue manejando (apagado) |
@@ -971,6 +986,23 @@ Detalles:
   intenta cada 2 s; el SCD40 y la sonda, cada pocos segundos). Para `deposito` son
   las **veces que ha dado el depósito por vacío**. Las de `sustrato` y `deposito` vuelven
   a `0` al desactivar su ajuste, y con el ajuste apagado valen `0`.
+- **`fallos_por_tipo`** dice qué revisar: muchos `sin_respuesta` son un cable suelto o un
+  sensor al que no le llega la alimentación; muchos `crc`, ruido eléctrico o un cable
+  demasiado largo (la trama llega, pero dañada); `fuera_de_rango`, una lectura imposible
+  de un sensor dañado; `saturado`, el SHT45 mojado por condensación (solo él lo da). Con
+  el ajuste de la sonda apagado, los cuatro de `sustrato` valen `0`, como `fallos`.
+- **Caídas de la WiFi** (`red.caidas` y los tres que la acompañan): la placa cuenta cada
+  paso de conectada a sin conexión. Lo que tarda en conectar al arrancar no es una caída,
+  pero sí suma en `sin_red_s` (todo el rato, si el router estaba apagado). Viven en RAM y
+  **un reinicio las pone a cero**, así que sirven para distinguir los dos motivos de un
+  hueco en lo que guarda la web: si `caidas` ha subido, la placa siguió regulando y solo
+  faltó la red; si `uptime_s` de `/api/estado` es corto y hay un arranque nuevo en
+  `/api/registro`, la placa se reinició. Solo informan: nada del lazo de control las mira.
+- **Recuperaciones del bus** (`i2c.recuperaciones`): cuando el SHT45 y el SCD40 fallan a
+  la vez tres veces seguidas (sin respuesta o CRC), la placa libera el bus con nueve
+  pulsos de SCL y una parada, por si un sensor se quedó sujetando SDA, y mide las líneas
+  (los fallos `bus_*` de `/api/estado`). Cada vez suma una; con el bus averiado crece
+  mientras dure. Unas pocas sueltas con los sensores bien son ruido o un cable al límite.
 - **Números de serie**: el del SCD40 solo se puede leer con el sensor en reposo, así que
   se lee cada vez que arranca su medida (al encender y tras reconfigurarlo o recalibrarlo);
   el del SHT45, tras su primera lectura válida. Si un sensor deja de contestar, su serie

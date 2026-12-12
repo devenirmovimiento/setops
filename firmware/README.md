@@ -4,9 +4,9 @@ PlatformIO + framework Arduino para un ESP32 DevKit de 38 pines (`esp32dev`). Le
 SHT45 y el SCD40 por I²C, controla atomizadores, ventilador y calentador, guarda las
 consignas en NVS, se anuncia por mDNS y sirve la API HTTP de [docs/api.md](../docs/api.md). Cableado y pines: [docs/hardware.md](../docs/hardware.md).
 
-> **Estado (0.20.0)**: el lazo de control está en marcha y no necesita ni la web ni la
+> **Estado (0.26.0)**: el lazo de control está en marcha y no necesita ni la web ni la
 > WiFi; tiene salvaguarda de actuador sin efecto, ajustes y calibración del CO₂ por API,
-> pausa de mantenimiento, modo fuera de servicio, nebulización por ráfagas con reposo, sensor opcional de nivel del depósito, sonda opcional de temperatura del sustrato (solo informativa), prueba de salidas para comprobar el cableado, historial de las últimas 24 h en memoria, registro de los últimos arranques en la NVS, ficha de la placa (`GET /api/placa`), corrección de calibración del SHT45, token opcional para las escrituras y actualización por WiFi. Se ha flasheado en una placa real,
+> pausa de mantenimiento, modo fuera de servicio, nebulización por ráfagas con reposo, sensor opcional de nivel del depósito, sonda opcional de temperatura del sustrato (solo informativa), prueba de salidas para comprobar el cableado, historial de las últimas 24 h en memoria, registro de los últimos arranques en la NVS, ficha de la placa (`GET /api/placa`, con las caídas de la WiFi, los fallos de cada sensor por tipo y las recuperaciones del bus I²C), corrección de calibración del SHT45, token opcional para las escrituras y actualización por WiFi. Se ha flasheado en una placa real,
 > todavía sin sensores ni actuadores cableados: la lectura de los sensores y el control
 > de las cargas no están probados con hardware.
 >
@@ -67,7 +67,7 @@ Al arrancar, el puerto serie dice el nombre de la estación, su MAC y, cuando se
 conecta, su IP:
 
 ```
-[setops] Firmware 0.20.0
+[setops] Firmware 0.26.0
 [setops] Estación «b2c3», MAC 24:6F:28:A1:B2:C3
 [red] Conectada: http://192.168.1.57/api/info (setops-b2c3.local)
 ```
@@ -626,7 +626,15 @@ libres. Solo informa: nada del lazo de control la mira.
   El de la DS18B20 es su código ROM.
 - **Fallos**: `SeguimientoSensor::fallos_totales()` cuenta las lecturas fallidas desde el
   arranque; es aparte de la cuenta de fallos seguidos que da un sensor por caído, que no
-  cambia.
+  cambia. `fallos_de(codigo)` da la misma cuenta por código (sin respuesta, CRC, fuera de
+  rango y saturado; suman el total): sale como `fallos_por_tipo`.
+- **Caídas de la WiFi** (capacidad `diagnostico_red`, 0.26.0): `SeguimientoRed`
+  (`lib/setops_core/src/placa.h`) cuenta en RAM, desde el arranque, las veces que se pierde
+  la WiFi, lo que duró la última, el tiempo total sin red y las veces que el portal se
+  abrió solo por falta de red; `red::atender()` la llama en cada vuelta. Sirve para saber
+  si un hueco en el histórico de la web fue de la red o de la placa.
+- **Recuperaciones del bus**: `DiagnosticoBus::recuperaciones()` cuenta las veces que
+  `recuperar_bus()` ha liberado el I²C (`i2c.recuperaciones`).
 - El JSON es `lib/setops_core/src/placa.*`, con tests nativos (`test_placa`); `src/main.cpp`
   lo rellena con los datos del ESP32 y los pines de la composición del arranque.
 

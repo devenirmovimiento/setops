@@ -265,6 +265,32 @@ void test_texto_de_una_direccion_i2c() {
   TEST_ASSERT_EQUAL_STRING("0x6F", texto_direccion_i2c(0x6F).c_str());
 }
 
+void test_seguimiento_cuenta_las_veces_que_se_libera_el_bus() {
+  DiagnosticoBus bus;
+  TEST_ASSERT_EQUAL_UINT32(0, bus.recuperaciones());
+  bus.recuperado();
+  LineasBus mal;
+  mal.sda = EstadoLinea::Baja;
+  bus.medido(mal, 10);
+  TEST_ASSERT_EQUAL_UINT32(1, bus.recuperaciones());
+  // Que un sensor vuelva a contestar borra el fallo, no la cuenta.
+  bus.responde();
+  TEST_ASSERT_FALSE(bus.hay_fallo());
+  TEST_ASSERT_EQUAL_UINT32(1, bus.recuperaciones());
+  // Tampoco la borra una medida con las dos líneas bien.
+  bus.recuperado();
+  bus.medido(LineasBus(), 20);
+  TEST_ASSERT_EQUAL_UINT32(2, bus.recuperaciones());
+  // Y contar no cambia el diagnóstico.
+  bus.medido(mal, 30);
+  bus.recuperado();
+  LineasBus lineas;
+  uint32_t desde = 0;
+  TEST_ASSERT_TRUE(bus.fallo(lineas, desde));
+  TEST_ASSERT_EQUAL_UINT32(30, desde);
+  TEST_ASSERT_TRUE(lineas == mal);
+}
+
 int main() {
   UNITY_BEGIN();
   RUN_TEST(test_linea_con_resistencia_de_subida_esta_bien);
@@ -276,6 +302,7 @@ int main() {
   RUN_TEST(test_mensaje_de_las_dos_lineas);
   RUN_TEST(test_seguimiento_guarda_desde_cuando_y_se_borra_al_responder);
   RUN_TEST(test_seguimiento_una_medida_buena_tambien_borra_el_fallo);
+  RUN_TEST(test_seguimiento_cuenta_las_veces_que_se_libera_el_bus);
   RUN_TEST(test_estado_el_fallo_de_bus_va_delante_de_los_sin_respuesta);
   RUN_TEST(test_estado_distingue_sujeta_a_masa_de_sin_subida);
   RUN_TEST(test_estado_sin_fallo_de_bus_no_cambia);

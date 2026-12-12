@@ -168,9 +168,15 @@ uint32_t EstabilidadScd40::estable_s(uint32_t ahora_s) const {
 }
 
 void SeguimientoSensor::invalidar(uint32_t ahora_s) {
-  const uint32_t fallos = fallos_totales_;
+  const SeguimientoSensor antes = *this;
   *this = SeguimientoSensor(ahora_s);
-  fallos_totales_ = fallos;
+  fallos_totales_ = antes.fallos_totales_;
+  for (int i = 0; i < 4; i++) fallos_por_codigo_[i] = antes.fallos_por_codigo_[i];
+}
+
+uint32_t SeguimientoSensor::fallos_de(CodigoFallo codigo) const {
+  if (codigo == CodigoFallo::Ninguno) return 0;
+  return fallos_por_codigo_[static_cast<int>(codigo) - 1];
 }
 
 void SeguimientoSensor::lectura_valida(uint32_t ahora_s) {
@@ -187,7 +193,11 @@ void SeguimientoSensor::fallo(uint32_t ahora_s, CodigoFallo codigo) {
   if (codigo_ == CodigoFallo::Ninguno) fallo_desde_s_ = ahora_s;
   codigo_ = codigo;
   if (fallos_seguidos_ < 255) fallos_seguidos_++;
-  if (fallos_totales_ < UINT32_MAX) fallos_totales_++;
+  // Las dos cuentas se paran a la vez: el desglose siempre suma el total.
+  if (fallos_totales_ < UINT32_MAX) {
+    fallos_totales_++;
+    fallos_por_codigo_[static_cast<int>(codigo) - 1]++;
+  }
   if (codigo == CodigoFallo::Saturado) saturado_ = true;
 }
 
