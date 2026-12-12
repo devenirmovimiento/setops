@@ -44,7 +44,7 @@ export default async function SeccionCatalogo({
         actual="componentes"
         etiqueta="Subsecciones de Referencia"
       />
-      <p className="ayuda-seccion" data-ayuda-seccion>
+      <p className="ayuda-seccion volver-catalogo" data-ayuda-seccion>
         <Link href={`${RUTA_CATALOGO}#${seccion.id}`}>← Todo el catálogo</Link>
       </p>
       <Componente ruta={ruta} parametros={parametros} />

@@ -369,7 +369,7 @@ describe("página /buscar", () => {
     expect(html).toMatch(/<form[^>]* role="search" action="\/buscar" method="get">/);
     expect(html).toMatch(/<input id="buscar-q" type="search"[^>]*name="q" value="girgola"/);
     expect(html).toMatch(/<section[^>]* data-grupo="cultivo"><h2>Cultivos<\/h2>/);
-    expect(html).toMatch(new RegExp(`<a href="/cultivos/${girgola}"><mark[^>]*>Gírgola</mark> de otoño`));
+    expect(html).toMatch(new RegExp(`<a href="/cultivos/${girgola}"><span><mark[^>]*>Gírgola</mark> de otoño`));
     expect(html).toMatch(/data-buscar-total="true">\d+ resultados para «girgola»\./);
     const grupos = [...html.matchAll(/data-grupo="([^"]+)"/g)].map((m) => m[1]);
     expect(grupos).toEqual(expect.arrayContaining(["accion", "cultivo", "receta", "especie"]));

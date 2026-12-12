@@ -221,8 +221,9 @@
 /* Pantallas estrechas o táctiles: campos y casillas con la zona táctil entera (--toque-min); la etiqueta
    de la casilla es la zona táctil. */
 @media (width <= 40rem), (pointer: coarse) {
+  /* Menos el escondido a la vista (`.solo-lector`, el campo de «Hacer una foto»): se toca su etiqueta. */
   select,
-  input:not([type="checkbox"], [type="radio"]) {
+  input:not([type="checkbox"], [type="radio"], .solo-lector) {
     min-height: var(--toque-min);
   }
 

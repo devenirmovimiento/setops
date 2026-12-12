@@ -1,5 +1,5 @@
-// Auditoría automática de accesibilidad (`npm run test:e2e`): recorre las pantallas principales
-// (cada subsección una vez, y los paneles derechos que se abren por la URL) en los dos temas
+// Auditoría automática de accesibilidad (`npm run test:e2e`): recorre todas las páginas de
+// tests/e2e/paginas.ts (cada subsección una vez, y los paneles derechos que se abren por la URL) en los dos temas
 // (claro y oscuro), y pasa axe-core y las reglas propias (auditoria.ts) por el HTML servido. Falla con cualquier fallo
 // grave: lo que axe da por serio o crítico, las reglas del mínimo (REGLAS_EXIGIDAS) y las propias.
 // No necesita navegador.
@@ -10,15 +10,16 @@ import { crearInsumo } from "../../src/lib/inventario";
 import { programar } from "../../src/lib/programaciones";
 import { guardarReceta } from "../../src/lib/recetas";
 import { crearTarea } from "../../src/lib/tareas";
-import { PAGINAS_CULTIVO, rutaPaginaCultivo } from "@/lib/secciones-cultivo";
-import { PAGINAS_ESTACION, rutaPagina } from "@/lib/secciones-estacion";
+import { PLANTILLAS_REGLA, crearRegla } from "../../src/lib/reglas";
 import { auditarHtml, describirFallos, esGrave } from "./auditoria";
 import { arrancarEntorno, type EntornoE2E } from "./entorno";
+import { PANTALLAS_SIN_SESION, pantallasAccesibilidad } from "./paginas";
 
 let e: EntornoE2E;
 let cultivo = 0;
 let caja1 = 0;
 let insumo = 0;
+let regla = 0;
 
 beforeAll(async () => {
   e = await arrancarEntorno([{ nombre: "caja1" }, { nombre: "caja2", conCalentador: false, fallos: ["sht45"] }], (db, estaciones) => {
@@ -30,6 +31,8 @@ beforeAll(async () => {
     programar(cultivo, { perfil: "predefinido:girgola", cuando: ahora + 86_400 }, ahora, db);
     guardarReceta({ nombre: "Receta propia", fases: [{ nombre: "Fructificación", perfil: "predefinido:girgola", dias: null }] }, null, db);
     crearTarea({ tipo: "cultivo", titulo: "Girar los bloques", cultivo_id: cultivo, vence: ahora - 86_400 }, "Europe/Madrid", ahora, db);
+    const plantilla = PLANTILLAS_REGLA[0];
+    regla = crearRegla({ nombre: plantilla.nombre, ambito: "todos", condicion: plantilla.condicion, acciones: plantilla.acciones }, ahora, db).id;
     insumo = crearInsumo({ nombre: "Paja picada", categoria: "sustrato", unidad: "kg" }, { existenciasIniciales: 5, zona: "Europe/Madrid" }, db).id;
   });
 });
@@ -38,57 +41,9 @@ afterAll(async () => {
   await e?.parar();
 });
 
-/** Las pantallas principales: las de la barra, las de un cultivo, las de una caja y las de sistema. */
+/** Las pantallas de la auditoría (tests/e2e/paginas.ts), con lo sembrado arriba. */
 function pantallas(): string[] {
-  return [
-    "/",
-    "/actividad",
-    "/actividad/alertas",
-    "/buscar?q=girgola",
-    "/referencia/cableado",
-    "/referencia/cableado?preajuste=con-reles-ky019",
-    // El configurador con un error de pines y una salida añadida.
-    "/referencia/cableado?e=1&n=5&p2=25&i4=luz&f4=luz&c4=tira-led-12v&m4=ky-019&p4=13&x3=1",
-    "/calendario",
-    "/cultivos",
-    "/cultivos/diario",
-    "/cultivos/etiquetas",
-    "/cultivos/nuevo",
-    "/cultivos/todos",
-    "/cultivos?panel=nuevo",
-    `/cultivos/${cultivo}?panel=anotar`,
-    ...PAGINAS_CULTIVO.map((p) => rutaPaginaCultivo(cultivo, p.id)),
-    `/cultivos/${cultivo}/informe`,
-    "/estaciones",
-    ...PAGINAS_ESTACION.map((p) => rutaPagina(caja1, p.id)),
-    `/estaciones/${caja1}/eventos`,
-    `/estaciones/${caja1}/composicion/armado`,
-    "/flujo",
-    "/graficas",
-    "/graficas?panel=configurar",
-    "/informes",
-    "/inventario",
-    `/inventario/${insumo}`,
-    "/pared",
-    "/rapido",
-    "/rapido?accion=anotar",
-    "/rapido?accion=compra",
-    "/recetas",
-    "/recetas?panel=nueva-receta",
-    "/recetas?panel=importar-receta",
-    "/reglas",
-    "/reglas/nueva",
-    "/rendimiento",
-    "/sistema",
-    "/sistema/version",
-    "/referencia/ayuda",
-    "/referencia/construir",
-    "/referencia/componentes",
-    "/sistema/integraciones",
-    "/referencia/novedades",
-    "/sistema/papelera",
-    "/tareas",
-  ];
+  return pantallasAccesibilidad({ estacion: caja1, cultivo, insumo, regla });
 }
 
 const TEMAS = ["claro", "oscuro"] as const;
@@ -115,10 +70,10 @@ describe("auditoría automática de accesibilidad", () => {
     });
   }
 
-  it("la página para entrar tampoco tiene fallos graves", async () => {
-    const r = await e.pedir("/entrar");
+  it.each(PANTALLAS_SIN_SESION)("%s, sin sesión, tampoco tiene fallos graves", async (ruta) => {
+    const r = await e.pedir(ruta);
     expect(r.status).toBe(200);
-    const graves = (await auditarHtml(await r.text(), `${e.url}/entrar`)).filter(esGrave);
+    const graves = (await auditarHtml(await r.text(), `${e.url}${ruta}`)).filter(esGrave);
     expect(describirFallos(graves)).toBe("");
   });
 });
