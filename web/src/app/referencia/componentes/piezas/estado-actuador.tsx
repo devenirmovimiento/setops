@@ -34,7 +34,7 @@ const funcion = (f: FuncionSalida) => ({ funcion: f });
 /** Las funciones que añade `salidas_extra`, cada una con su icono. */
 const FUNCIONES: { id: string; a: DatosActuador }[] = [
   { id: "luz", a: salida(true, "horario", funcion("luz")) },
-  { id: "ventilador_interior", a: salida(false, "en_consigna", funcion("recirculacion")) },
+  { id: "ventilador_int", a: salida(false, "en_consigna", funcion("recirculacion")) },
   { id: "bomba", a: salida(true, "rellenando", funcion("rellenado")) },
   { id: "enchufe", a: salida(false, "en_consigna", funcion("otra")) },
 ];

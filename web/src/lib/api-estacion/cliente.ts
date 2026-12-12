@@ -331,7 +331,7 @@ export function comprobarEstado(v: unknown): EstadoEstacion {
     for (const id of IDS_ACTUADOR) {
       actuadores[id] = leerActuador(objeto(actuadoresCrudos, id, "actuadores."), `actuadores.${id}.`);
     }
-    // Actuadores que la web aún no conoce (p. ej. `ventilador_interior`): se muestran si
+    // Actuadores que la web aún no conoce (p. ej. `ventilador_int`): se muestran si
     // tienen la forma de un actuador y se ignoran si no.
     for (const [id, a] of Object.entries(actuadoresCrudos)) {
       if (id in actuadores || !esObjeto(a)) continue;

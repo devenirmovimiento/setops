@@ -42,7 +42,7 @@ const OCHO = conActuadores({
   atomizador_c: salida(true, "bajo_consigna", { funcion: "humedad" }),
   ventilador_2: salida(false, "en_consigna", { funcion: "extraccion" }),
   luz: salida(true, "horario", { funcion: "luz" }),
-  ventilador_interior: salida(false, "en_consigna", { funcion: "recirculacion" }),
+  ventilador_int: salida(false, "en_consigna", { funcion: "recirculacion" }),
 });
 
 /** Con bomba de rellenado y flotador, sin luz, y el depósito vacío. */

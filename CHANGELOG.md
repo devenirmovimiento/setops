@@ -9,6 +9,12 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+- (web) **La demo y el simulador, con ids de salida que acepta la placa.** El ventilador
+  interior de la caja ampliada pasa de `ventilador_interior` (19 letras) a `ventilador_int`,
+  dentro de las 16 que admite la composición: ya sale en su sitio en «Placa y composición»,
+  con su conmutador, y su consumo cuenta en la actividad del Histórico. El simulador rechaza
+  un `--salida-extra` con un id que la placa no aceptaría, y el explorador de gráficas vuelve
+  a admitir solo ids de 16 letras como mucho.
 - (web) **Rendimiento: coste por kilo y cerrados por contaminación.** «Por grupos» de
   `/rendimiento` compara además el coste por kilo medio de los cerrados con coste y cosechas
   pesadas (solo insumos, con la misma cuenta que el informe del cultivo, leídos de una vez

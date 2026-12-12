@@ -146,8 +146,8 @@ describe("ordenarSalidas", () => {
       calentador: a(),
       luz: a("luz"),
       atomizador_c: a("humedad"),
-      ventilador_interior: a("recirculacion"),
+      ventilador_int: a("recirculacion"),
     }).map(([id]) => id);
-    expect(orden).toEqual(["atomizador_a", "atomizador_b", "atomizador_c", "ventilador", "ventilador_interior", "calentador", "luz"]);
+    expect(orden).toEqual(["atomizador_a", "atomizador_b", "atomizador_c", "ventilador", "ventilador_int", "calentador", "luz"]);
   });
 });
