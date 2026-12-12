@@ -162,7 +162,7 @@ export function SeccionDiario({ ctx }: { ctx: ContextoCultivo }) {
                 </span>
                 {/* Sin preguntar: va a la papelera (con sus fotos) y el aviso que sale ofrece deshacerlo. */}
                 <MenuAcciones nombre={`la anotación del ${cuando}`} className="accion-fila">
-                  {/* Corrige texto, fecha, peso, oleada y etiquetas sin perder sus fotos ni su ancla. */}
+                  {/* Corrige texto, fecha, peso, oleada y etiquetas y añade fotos, sin perder las suyas ni su ancla. */}
                   <EnlacePanel
                     ruta={ruta}
                     parametros={parametros}
@@ -227,7 +227,7 @@ export function SeccionDiario({ ctx }: { ctx: ContextoCultivo }) {
 
 /**
  * El panel derecho de editar una anotación del cultivo (`?panel=editar-anotacion-<id>`): el
- * formulario de anotar, relleno y sin fotos. Al guardar vuelve a la página, a la anotación.
+ * formulario de anotar, relleno y con el campo para añadirle fotos hasta el máximo. Al guardar vuelve a la página, a la anotación.
  * No pinta nada si el panel pedido no es ese o la anotación no es de este cultivo o está en
  * la papelera.
  */
@@ -257,6 +257,7 @@ export function PanelEditarAnotacion({ ctx, panel }: { ctx: ContextoCultivo; pan
           oleada: a.oleada,
           ts: fechaHoraFormulario(a.ts, zona),
           etiquetas: etiquetasDe([a.id]).get(a.id) ?? [],
+          fotos: fotosDeAnotaciones([a.id]).get(a.id)?.length ?? 0,
         }}
         volver={`${enlacePanel(ruta, parametros, null)}#anotacion-${a.id}`}
       />
