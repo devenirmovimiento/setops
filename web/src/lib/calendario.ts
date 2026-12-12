@@ -21,6 +21,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { db as dbCompartida } from "./db";
 import { estadoMantenimientoEnCache, type EstadoMantenimiento } from "./mantenimiento";
 import { etiquetaFase } from "./recetas";
+import { enlaceAnotacion } from "./secciones-cultivo";
 import { fichasRendimiento, proximasOleadas } from "./tablero-rendimiento";
 import { fechaParaCampo, inicioDelDia, sumarDias, tareasDeMantenimiento, type TareaConNombres } from "./tareas";
 import { TIPOS_TAREA } from "./tareas-formato";
@@ -411,7 +412,7 @@ function cosechas(
       dia_s: dia,
       hasta_dia_s: dia,
       hora_s: null,
-      href: `/cultivos/${c.id}/diario#anotacion-${f.id}`,
+      href: enlaceAnotacion(c.id, f.id),
       cultivo_id: c.id,
       estacion_id: c.estacion_id,
       estado: "normal",

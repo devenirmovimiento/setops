@@ -231,7 +231,7 @@ describe("buscar", () => {
     const moho = grupo("MOHO verde", "anotacion")!.resultados[0];
     expect(moho.titulo).toContain("moho verde");
     expect(moho.detalle).toBe("Incidencia · Gírgola de otoño · 8 jun 2026");
-    expect(moho.href).toBe(`/cultivos/${girgola}/diario#anotacion-1`);
+    expect(moho.href).toBe(`/cultivos/${girgola}/diario?anotacion=1#anotacion-1`);
     expect(titulos("primordios", "anotacion")).toEqual(["Primordios a la vista."]);
   });
 

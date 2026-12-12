@@ -1,14 +1,14 @@
 // Lo que comparten las secciones de la página de un cultivo (cultivo.tsx): el cultivo, la
-// subpágina pedida, su diario, su cosecha, su caja y su fase. Lo calcula la página una vez
-// por petición y se lo pasa a cada sección (`secciones/*.tsx`); lo que solo usa una sección
-// lo calcula ella, y solo si se pinta.
+// subpágina pedida, su cosecha, su caja y su fase. Lo calcula la página una vez por petición
+// y se lo pasa a cada sección (`secciones/*.tsx`); lo que solo usa una sección lo calcula
+// ella, y solo si se pinta: el diario (de 50 en 50) y sus fotos, en diario.tsx; lo último
+// anotado, en como-va.tsx; todas las anotaciones, solo para el clima (rendimiento.tsx).
 
 import type { ReactNode } from "react";
-import { ahoraSegundos, cultivoConTotales, cultivosEnCurso, estanciasDe, listarAnotaciones, rendimiento } from "@/lib/cultivos";
+import { ahoraSegundos, cultivoConTotales, cultivosEnCurso, estanciasDe, rendimiento } from "@/lib/cultivos";
 import { etiquetasUsadas } from "@/lib/diario";
 import { leerFiltroDiario } from "@/lib/diario-filtro";
 import { estadoCiclo } from "@/lib/ciclo";
-import { fotosDeCultivo } from "@/lib/fotos";
 import { listarProgramaciones } from "@/lib/programaciones";
 import { lineaDeTiempo, recetaPorNombre } from "@/lib/recetas";
 import { nivelDePaginaCultivo, rutaPaginaCultivo, type IdSeccionCultivo, type PaginaCultivo } from "@/lib/secciones-cultivo";
@@ -58,14 +58,12 @@ export function contextoCultivo(
     enCurso,
     // Ciclo día y noche de su caja (src/lib/ciclo.ts), si lo hay; solo con el cultivo en curso.
     cicloCaja: enCurso ? estadoCiclo(cultivo.estacion_id, ahora_s, zona) : null,
-    anotaciones: listarAnotaciones(cultivo.id),
-    fotos: fotosDeCultivo(cultivo.id),
     cosecha: rendimiento(cultivo.id, zona, undefined, ahora_s)!,
     fecha: formatoFecha("fecha", zona),
     fechaHora: formatoFecha("fechaHora", zona),
     programaciones,
     // Búsqueda en el diario (`?q=…&tipo=…`, src/lib/diario-filtro.ts): con filtro salen las
-    // que lo cumplen; sin él, todas.
+    // que lo cumplen; sin él, todas. En los dos casos, de 50 en 50 (`?antes=`).
     filtro: { ...leerFiltroDiario(parametros), cultivo: cultivo.id },
     // Para el autocompletado del formulario de anotar y el selector del filtro.
     usadas: pagina === "diario" || anotarEnPanel ? etiquetasUsadas().map((e) => e.etiqueta) : [],

@@ -3,7 +3,7 @@
 
 import Link from "@/app/componentes/enlace";
 import { AyudaTermino } from "@/app/componentes/ayuda-termino";
-import { gramos } from "@/lib/cultivos";
+import { gramos, listarAnotaciones } from "@/lib/cultivos";
 import { climaCultivoEnCache } from "@/lib/estadisticas";
 import { enlaceAGraficas } from "@/lib/explorador";
 import { marcasExplorador } from "@/lib/explorador-datos";
@@ -124,7 +124,8 @@ export function SeccionRendimiento({ ctx }: { ctx: ContextoCultivo }) {
 /** El clima por fases: consultas agregadas sobre sus lecturas, solo en su subpágina. */
 export function SeccionClima({ ctx }: { ctx: ContextoCultivo }) {
   const { cultivo } = ctx;
-  const clima = climaCultivoEnCache(cultivo, ctx.anotaciones, ctx.ahora_s);
+  // Todo el diario: los tramos del clima van de un cambio de fase al siguiente.
+  const clima = climaCultivoEnCache(cultivo, listarAnotaciones(cultivo.id), ctx.ahora_s);
   return (
     <Seccion
       id="clima"
