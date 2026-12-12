@@ -192,11 +192,6 @@ const MASCARAS: readonly ((fila: number, col: number) => boolean)[] = [
   (y, x) => (((x + y) % 2) + ((x * y) % 3)) % 2 === 0,
 ];
 
-/** ¿Invierte la máscara `m` el módulo (fila, columna)? */
-export function aplicaMascara(m: Mascara, fila: number, col: number): boolean {
-  return MASCARAS[m](fila, col);
-}
-
 class Matriz {
   readonly modulos: boolean[][];
   /** Módulos de función (patrones, formato, versión): ni datos ni máscara. */

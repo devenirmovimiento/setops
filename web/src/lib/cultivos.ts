@@ -752,11 +752,6 @@ export function cultivoEnCurso(estacionId: number, db: DatabaseSync = dbComparti
   return cultivosEnCurso(estacionId, db)[0] ?? null;
 }
 
-/** Si alguna estación tiene un cultivo en curso. */
-export function hayCultivosEnCurso(db: DatabaseSync = dbCompartida()): boolean {
-  return db.prepare("SELECT 1 FROM cultivos WHERE fin IS NULL LIMIT 1").get() !== undefined;
-}
-
 /** Cuántos cultivos (en curso y cerrados) se borrarían con la estación. */
 export function contarCultivos(estacionId: number, db: DatabaseSync = dbCompartida()): number {
   return Number((db.prepare("SELECT COUNT(*) AS n FROM cultivos WHERE estacion_id = ?").get(estacionId) as { n: number }).n);

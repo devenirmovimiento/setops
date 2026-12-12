@@ -62,14 +62,6 @@ export function salidasInstaladas(
   return salidasDe(estado, composicion).filter((s) => s.instalada);
 }
 
-/** Las añadidas (no las de siempre). */
-export function salidasAnadidas(
-  estado: Pick<EstadoEstacion, "actuadores"> | null | undefined,
-  composicion?: Pick<ComposicionEstacion, "salidas"> | null,
-): SalidaEstacion[] {
-  return salidasDe(estado, composicion).filter((s) => !s.fija);
-}
-
 /**
  * Las salidas con algún minuto con dato en unas estadísticas (`EstadisticasIntervalo`): las de
  * siempre en su orden y detrás las añadidas.

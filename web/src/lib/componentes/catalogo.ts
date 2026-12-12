@@ -401,11 +401,6 @@ export function cargasDeFuncion(funcion: string): PiezaCarga[] {
   return PIEZAS_CARGA.filter((p) => p.funcion === funcion);
 }
 
-/** Los sensores del catálogo para un sensor de la estación. */
-export function sensoresDe(elemento: string): PiezaSensor[] {
-  return PIEZAS_SENSOR.filter((p) => p.elemento === elemento);
-}
-
 /** «300–500 mA a 5 V»: el consumo de una pieza para la persona. */
 export function textoConsumo(p: { corriente_ma: readonly [number, number]; tension_v: number }): string {
   const [min, max] = p.corriente_ma;

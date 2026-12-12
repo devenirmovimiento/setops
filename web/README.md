@@ -3751,8 +3751,7 @@ diciembre de 2026 va junto con la composición en la subsección **«Placa y com
 su estación (`/estaciones/<id>/composicion`, arriba en «Placa y composición de una
 estación»); no tiene pestaña ni entrada propia en la barra.
 
-- **`/placas`**: hasta diciembre de 2026, una tarjeta por estación (`TarjetaPlaca`, en
-  `src/app/placas/piezas.tsx`, que siguen probando los tests); ahora redirige (308) a
+- **`/placas`**: hasta diciembre de 2026, una tarjeta por estación; ahora redirige (308) a
   `/estaciones`.
 - **`/placas/<id>`**: redirige (307) a `/estaciones/<id>/composicion`, conservando el ancla;
   da 404 si la estación no existe. `/placas/<id>/esquema.svg` sigue aquí (abajo).
@@ -4077,6 +4076,13 @@ npm run capturas-portada   # regenera las capturas de la portada de la demo (pub
 del orden; para comprobarlo, `npx vitest run --sequence.shuffle`. Lo que reciba una conexión
 hecha en la prueba (`abrirBaseDeDatos(":memory:")`) tiene que pasársela a todo lo que llame,
 porque el valor por defecto de `src/lib` es la conexión compartida.
+
+Sin código muerto: `tests/exportaciones-sin-uso.test.ts` recorre las exportaciones de valores de
+`src/lib` y `src/app` y falla, con archivo, línea y nombre, con la que no usa nadie, ni otro
+archivo de la web (`src`, `tests`, `scripts`, `simulador`, la configuración) ni el suyo. No
+cuentan lo que Next lee por su nombre en `src/app` (`default`, `metadata`, `dynamic`, los
+métodos de las rutas…) ni las excepciones apuntadas en el test con su motivo. Lo que solo usa
+su propio test también es código muerto: se borra con el test.
 
 `npm test` corre siempre en la zona `Europe/Madrid`: `vitest.config.ts` (y `tests/aislar-base.ts`
 en cada archivo) ponen `TZ` y `SETOPS_TZ` antes de arrancar, así que da lo mismo en una máquina
