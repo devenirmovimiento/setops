@@ -57,7 +57,7 @@ const DE_CADA_PAGINA: Record<PaginaEstacion, string[]> = {
   historico: ["historico"],
   diagnostico: ["diagnostico", "placa"],
   mantenimiento: ["mantenimiento", "tareas", "firmware"],
-  configuracion: ["consignas", "funciones", "plazas", "instalacion", "nombre", "token", "quitar"],
+  configuracion: ["consignas", "funciones", "plazas", "instalacion", "alertas-caja", "nombre", "token", "quitar"],
   composicion: ["salidas", "sensores", "piezas", "esquema", "cambios", "correccion", "consumo"],
   registro: ["eventos", "arranques", "alertas", "informe", "salud"],
 };
@@ -79,7 +79,7 @@ describe("lista de secciones", () => {
     const sin = { token: false, pausa: false, anotar: false };
     expect(ids(seccionesDe(sin))).toEqual(ids(SECCIONES_ESTACION).filter((id) => !["token", "pausa", "anotar"].includes(id)));
     expect(gruposDe(sin, "ahora").flatMap((g) => ids(g.secciones))).toEqual(["ahora", "servicio", "cultivo"]);
-    expect(gruposDe(sin, "configuracion").flatMap((g) => ids(g.secciones))).toEqual(["consignas", "funciones", "plazas", "instalacion", "nombre", "quitar"]);
+    expect(gruposDe(sin, "configuracion").flatMap((g) => ids(g.secciones))).toEqual(["consignas", "funciones", "plazas", "instalacion", "alertas-caja", "nombre", "quitar"]);
     // Un grupo que se queda sin secciones no se pinta.
     expect(gruposDe({ pausa: false, servicio: false, anotar: false }).map((g) => g.id)).not.toContain("acciones");
     expect(gruposDe().map((g) => g.id)).toEqual(GRUPOS_ESTACION.map((g) => g.id));
@@ -512,6 +512,32 @@ describe("panel contra el simulador", () => {
     await panel({}, "diagnostico");
     await panel({}, "registro");
     expect(peticiones).toEqual([]);
+  });
+
+  it("«Alertas de esta caja»: Configuración enseña lo callado con «Volver a avisar» en un formulario, y Diagnóstico lo dice", async () => {
+    const { callarRegla } = await import("@/lib/alertas-calladas");
+    const seccion = (h: string) => /<section[^>]*\sid="alertas-caja"[^>]*>([\s\S]*?)<\/section>/.exec(h)?.[1] ?? "";
+    let html = seccion(await panel({}, "configuracion"));
+    expect(html).toContain("data-sin-calladas");
+    expect(html).not.toContain("<form");
+    expect(await panel({}, "diagnostico")).not.toContain("data-calladas");
+
+    callarRegla(estacion.id, "wifi_debil", { ahora_s: Date.UTC(2026, 11, 1, 10, 0, 0) / 1000, nota: "señal WiFi débil: -86 dBm", db });
+    callarRegla(estacion.id, "sustrato_caliente", { ahora_s: Date.UTC(2026, 11, 2, 10, 0, 0) / 1000, db });
+    html = seccion(await panel({}, "configuracion"));
+    expect(html).toContain('data-alertas-calladas="2"');
+    expect([...html.matchAll(/data-callada="([^"]+)"/g)].map((m) => m[1])).toEqual(["wifi_debil", "sustrato_caliente"]);
+    expect(html).toContain("Señal WiFi débil");
+    expect(html).toContain("Entonces decía: «señal WiFi débil: -86 dBm»");
+    expect(html).toMatch(/No avisa desde el <time[^>]*>1 dic/);
+    // Sin JavaScript: cada «Volver a avisar» es un formulario con su caja y su regla.
+    expect(html.match(/<form/g)).toHaveLength(2);
+    expect(html).toContain(`<input type="hidden" name="estacion_id" value="${estacion.id}"/><input type="hidden" name="regla" value="wifi_debil"/>`);
+    expect(html).toContain('aria-label="Volver a avisar de «Señal WiFi débil» en caja1"');
+
+    const diagnostico = await panel({}, "diagnostico");
+    expect(diagnostico).toMatch(/data-calladas="2"[^>]*>Esta caja no avisa de: «Señal WiFi débil», «Sustrato demasiado caliente»\./);
+    expect(diagnostico).toContain(`href="/estaciones/${estacion.id}/configuracion#alertas-caja"`);
   });
 
   it("Registro: las alertas resueltas, en una tabla de 10 por página que se busca, se filtra por gravedad y se ordena", async () => {

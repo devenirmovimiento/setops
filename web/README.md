@@ -119,6 +119,10 @@ La 45 añade a `alertas` lo que la persona hace con una alerta en el **centro de
 (`activa` o `resuelta`); las alertas no tienen papelera porque nadie las borra: se resuelven
 solas y quedan como historial.
 
+La 49 crea `alertas_calladas` (`src/lib/alertas-calladas.ts`, ver «Alertas y notificaciones»):
+las reglas de alerta que una caja ya no evalúa, con clave `(estacion_id, regla)`, `desde` y
+`nota`. Se borran con la estación.
+
 **Papelera** (`src/lib/papelera.ts`, `/sistema/papelera`, una pestaña de «Sistema»). Lo que
 se puede recuperar no se borra al momento ni pregunta antes: las **tareas**, las
 **anotaciones del diario** (con sus fotos) y los **cambios de fase que se cancelan** desde
@@ -1296,7 +1300,7 @@ a día, y lleva lo demás —más complejidad o más profundidad— a sus subsec
 
 | Sección | Primera subsección (día a día) | Las siguientes |
 |---|---|---|
-| Una estación (`/estaciones/<id>`) | **Ahora**: `#ahora` (medidas frente a su consigna con la minigráfica de la última hora, la caja dibujada con, a su lado, pausa, depósito, luz y cultivo en curso, y los actuadores), `#pausa`, `#servicio`, `#anotar` (con cultivo en curso) y `#cultivo` | **Histórico** (`/historico`: periodo de 24 h a 1 año, VPD, actividad de las salidas, CSV), **Diagnóstico** (`/diagnostico`: dirección · MAC · firmware · origen, punto de rocío, VPD, tiempo en marcha, WiFi y último reinicio; y `#placa` —chip, red, diagnóstico y pines—), **Mantenimiento** (`#mantenimiento`, `#tareas`, `#firmware`), **Configuración** (`#consignas`, `#funciones` —luz, recirculación y bomba, con sus capacidades—, `#plazas`, `#instalacion` —plegada—, `#nombre`, `#token`, `#quitar`), **Placa y composición** (`/composicion`, todo desplegado: `#salidas` y `#sensores`, cada una con su pieza, su pin, su conmutador y su estado; `#piezas` —el formulario para cambiar la composición— con `#esquema` justo debajo, `#cambios`, `#correccion` y `#consumo`) y **Registro** (`#eventos` —los 20 últimos—, `#arranques`, `#alertas`, `#informe` y `#salud`). Cada salida, en el dibujo y la lista de «Ahora» y en la tabla `#salidas`, despliega al tocarla su menú: modo manual y prueba («Menú de cada salida», abajo) |
+| Una estación (`/estaciones/<id>`) | **Ahora**: `#ahora` (medidas frente a su consigna con la minigráfica de la última hora, la caja dibujada con, a su lado, pausa, depósito, luz y cultivo en curso, y los actuadores), `#pausa`, `#servicio`, `#anotar` (con cultivo en curso) y `#cultivo` | **Histórico** (`/historico`: periodo de 24 h a 1 año, VPD, actividad de las salidas, CSV), **Diagnóstico** (`/diagnostico`: dirección · MAC · firmware · origen, punto de rocío, VPD, tiempo en marcha, WiFi y último reinicio; y `#placa` —chip, red, diagnóstico y pines—), **Mantenimiento** (`#mantenimiento`, `#tareas`, `#firmware`), **Configuración** (`#consignas`, `#funciones` —luz, recirculación y bomba, con sus capacidades—, `#plazas`, `#instalacion` —plegada—, `#alertas-caja` —las reglas de alerta calladas en esta caja—, `#nombre`, `#token`, `#quitar`), **Placa y composición** (`/composicion`, todo desplegado: `#salidas` y `#sensores`, cada una con su pieza, su pin, su conmutador y su estado; `#piezas` —el formulario para cambiar la composición— con `#esquema` justo debajo, `#cambios`, `#correccion` y `#consumo`) y **Registro** (`#eventos` —los 20 últimos—, `#arranques`, `#alertas`, `#informe` y `#salud`). Cada salida, en el dibujo y la lista de «Ahora» y en la tabla `#salidas`, despliega al tocarla su menú: modo manual y prueba («Menú de cada salida», abajo) |
 | Un cultivo (`/cultivos/<id>`) | **Resumen**: `#resumen`, `#estado` («Cómo va»), `#tareas` y `#caja` | **Diario** (`#galeria` y todas las anotaciones en `#diario`), **Fases** (`#programadas`: todos los cambios y el formulario para programar otro), **Rendimiento y clima** (`#vida`, `#micelio`, `#rendimiento` con su tabla y sus barras, `#clima`) y **Ajustes** (`#traslado`, `#cerrar`, `#editar`, `#borrar`) |
 | Cultivos (`/cultivos`) | **En curso**: los cultivos en curso con su fase y su día | **Todos** (`/cultivos/todos`: en curso y cerrados, tablas que se ordenan, filtran y paginan, casillas para comparar —con 2 a 4 marcados la comparación sale arriba, en `#comparacion`— y el CSV), **Diario**, **Flujo de fases** (`/flujo`: el tablero por fase y, en «Por receta», el flujo de cada receta), **Especies y recetas** (`/recetas`, cada especie plegada con su ficha y sus recetas, y el alta de una receta en el panel derecho; `/especies` redirige aquí) y **Etiquetas** |
 | Sistema (`/sistema`) | **Ajustes**: cada grupo con su estado y sus controles, que se guarda por separado, con índice lateral en escritorio y acordeón en el móvil (`ConIndice`); lo que solo se cambia al desplegar, en la tabla plegada «Solo desde el despliegue» (`src/lib/variables-despliegue.ts`) | Vistas, Integraciones, **Versión** (`/sistema/version`; antes, `/sistema#version`) y Papelera |
@@ -1702,7 +1706,7 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   | Histórico (`#historico`) | Selector de periodo, el tiempo en consigna del periodo frente al anterior de la misma duración («▲ 3 puntos más que las 24 h anteriores»; el anterior con caché por cubo en `src/lib/consigna-anterior.ts`, sin nada si no tiene datos o lo recorta la retención), gráficas de humedad, CO₂, temperatura y VPD, el bloque «Actividad» del periodo (`#actividad`: lo que trabajó cada salida, con el agua y la energía estimadas, el depósito y el reparto por cultivo; ver «Actividad de las salidas» en el explorador), leyenda y CSV |
   | Diagnóstico (`#diagnostico`) | La línea dirección · MAC · firmware · origen, las medidas con VPD y punto de rocío, tiempo en marcha, WiFi y último reinicio |
   | Mantenimiento | Mantenimiento de la caja (`#mantenimiento`), sus tareas (`#tareas`) y firmware (`#firmware`); la prueba de cada salida está en su menú |
-  | Configuración | De lo que más se toca a lo que se pone una vez, en una sola columna de lectura: consignas y perfiles (`#consignas`), luz, aire y bomba (`#funciones`, con las capacidades `luz`, `recirculacion` o `rellenado`), plazas (`#plazas`), instalación y calibración (`#instalacion`, **plegada**: se ajusta al montar la caja; arriba lleva el enlace a «Placa y composición», donde se declara qué conmuta cada salida), nombre (`#nombre`) y token (`#token`, si lo pide o hay uno guardado) |
+  | Configuración | De lo que más se toca a lo que se pone una vez, en una sola columna de lectura: consignas y perfiles (`#consignas`), luz, aire y bomba (`#funciones`, con las capacidades `luz`, `recirculacion` o `rellenado`), plazas (`#plazas`), instalación y calibración (`#instalacion`, **plegada**: se ajusta al montar la caja; arriba lleva el enlace a «Placa y composición», donde se declara qué conmuta cada salida), alertas de esta caja (`#alertas-caja`: lo que la caja ya no avisa, con «Volver a avisar»; ver «Alertas y notificaciones»), nombre (`#nombre`) y token (`#token`, si lo pide o hay uno guardado) |
   | Registro | 20 eventos con el enlace a todos (`#eventos`), los últimos arranques de la placa con su motivo y cuánto estuvo encendida (`#arranques`, con la capacidad `registro`; sale del último registro que leyó el recolector, sin preguntar a la placa; tabla de datos que se ordena y se filtra por motivo, prefijo `arranques`), la explicación de las alertas con las resueltas (`#alertas`: las últimas 200 en una tabla de datos de 10 por página, con búsqueda, filtro por gravedad y orden, prefijo `alertas`) y el enlace al informe semanal (`#informe`) |
   | Zona de peligro | «Quitar de la lista…» (`#quitar`) |
 
@@ -3458,6 +3462,28 @@ la barra lleva a él. Cada alerta tiene uno de cuatro estados:
 - **Resueltas**: el historial de las últimas 200 de todas las cajas en una tabla que se
   busca, se filtra por gravedad y se ordena, con lo que **duró** cada una (desde que empezó
   la condición hasta que desapareció).
+- **No avisar más de esto en una caja** (`src/lib/alertas-calladas.ts`, tabla
+  `alertas_calladas`). `SETOPS_ALERTA_*=no` apaga una regla en todas las cajas y pide
+  reiniciar; esto la apaga solo en una: la caja del garaje con poca cobertura, la sonda que
+  siempre marca de más. Cada alerta que se puede callar lleva «No avisar más de esto en
+  caja1», con confirmación (el modal con JavaScript; sin él, un desplegable con «Sí, no avisar
+  más»). El formulario solo lleva el `id` de la alerta: la caja y la regla salen de la base.
+  Solo se callan las reglas que **nunca son graves**: `humedad`, `temperatura`, `co2`,
+  `tiempo_maximo`, `reinicios_repetidos`, `sensor_congelado`, `sensores_discrepan`,
+  `co2_no_baja`, `wifi_debil`, `sustrato_caliente`, `atomizadores_forzados` y `sin_hora`.
+  **No se pueden callar** `desconectada`, `bomba_bloqueada` ni `reinicio` (graves),
+  `fallo_sensor` (grave salvo en la sonda del sustrato, y se calla la regla entera) ni
+  `mantenimiento` (se quita apuntándolo o con su recordatorio); el botón no sale en ellas y
+  `callarRegla` las rechaza aunque el formulario venga manipulado. Y aunque alguien escriba
+  la fila a mano en la base, el motor no la tiene en cuenta. Callar no resuelve la alerta a
+  mano: en su siguiente vuelta (10 s) el motor quita de esa caja las condiciones de la regla
+  y la da por evaluada (también con la caja sin responder), así que la alerta activa **pasa a
+  resuelta** (con su aviso de resuelta por el canal) y no vuelve a saltar ahí; en las demás
+  cajas sigue igual. En «Configuración» de la estación, **Alertas de esta caja** lista lo
+  callado, desde cuándo y lo que decía la alerta entonces, con **Volver a avisar** (un
+  formulario por regla): la regla se evalúa otra vez y **su espera empieza de cero** desde ese
+  momento, también en las que traen su propio «desde» (`sin_hora`, `reinicios_repetidos`).
+  «Diagnóstico» de la caja dice de qué no avisa. Lo callado se borra con la estación.
 - Las acciones son formularios (funcionan sin JavaScript), piden sesión y en la demo no
   escriben. La API de lectura y las métricas siguen contando las pospuestas como activas y
   dicen hasta cuándo lo están en `pospuesta_hasta` (`docs/api-web.md`).
@@ -3484,7 +3510,8 @@ la barra lleva a él. Cada alerta tiene uno de cuatro estados:
 | Mantenimiento (`mantenimiento`, clave el tipo: `deposito`, `filtro`, `discos`, `calibracion_co2` o `limpieza`) | el uso desde el último mantenimiento de ese tipo pasa su recordatorio (ver «Mantenimiento» en «Panel e histórico»); gravedad «aviso», sin espera. Sale de lo guardado y de la fecha, no del estado en vivo: se evalúa aunque la estación no responda o esté fuera de servicio, como mucho una vez por minuto y estación | se pulsa «Hecho hoy» en esa tarea (se resuelve al momento), o el recordatorio sube o se quita | `SETOPS_MANTENIMIENTO_FILTRO_H` (500), `SETOPS_MANTENIMIENTO_DISCOS_H` (3000), `SETOPS_MANTENIMIENTO_CALIBRACION_DIAS` (180), `SETOPS_MANTENIMIENTO_LIMPIEZA_DIAS` (30); el depósito, por caja |
 | *(las cinco anomalías)* | son de gravedad «aviso». Sensor congelado, CO₂ que no baja y atomizadores forzados leen las lecturas por minuto guardadas (tabla `lecturas`) y se evalúan como mucho **una vez por minuto** y estación, no en cada vuelta; sin lecturas en al menos el 90 % de los minutos de su ventana no hay veredicto (ni saltan ni se resuelven) | con la caja fuera de servicio esas tres se resuelven (dependen de un actuador); las de sensores que discrepan y WiFi débil siguen | |
 
-Las esperas van en minutos y admiten decimales (`0` = sin espera); `no` apaga la regla. Un
+Las esperas van en minutos y admiten decimales (`0` = sin espera); `no` apaga la regla en
+todas las cajas (para una sola, «No avisar más de esto en una caja», arriba). Un
 valor que no vale deja el de por defecto y un aviso en el registro del servidor. Detalles
 que conviene saber:
 

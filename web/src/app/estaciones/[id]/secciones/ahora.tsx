@@ -4,6 +4,7 @@
 
 import { IconoTono } from "../../../componentes/aviso";
 import Link from "@/app/componentes/enlace";
+import { nombreReglaCallada } from "@/lib/alertas-calladas";
 import { CAPACIDADES, bombaBloqueada } from "@/lib/api-estacion/tipos";
 import { diasTranscurridos } from "@/lib/cultivos";
 import { duracion } from "@/lib/duracion";
@@ -227,6 +228,12 @@ export function SeccionDiagnostico({ ctx }: { ctx: ContextoPanel }) {
       ) : (
         <EstadoVacio>La estación todavía no ha respondido: su diagnóstico sale en cuanto lo haga.</EstadoVacio>
       )}
+      {ctx.calladas.length > 0 ? (
+        <p className="meta" data-calladas={ctx.calladas.length}>
+          Esta caja no avisa de: {ctx.calladas.map((c) => `«${nombreReglaCallada(c.regla)}»`).join(", ")}. Se cambia en{" "}
+          <Link href={enlaceCon(rutaSeccion(estacion.id, "alertas-caja"), {}, "alertas-caja")}>Alertas de esta caja</Link>.
+        </p>
+      ) : null}
       <p className="meta" data-enlace-placa>
         Sus sensores y sus salidas, en <Link href={rutaPlaca(estacion.id)}>Placa y composición</Link>; su salud en el
         último mes, en <Link href={enlaceCon(rutaSeccion(estacion.id, "salud"), {}, "salud")}>Registro</Link>.

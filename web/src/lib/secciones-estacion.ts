@@ -112,14 +112,16 @@ export const SECCIONES_ESTACION = [
   { id: "tareas", titulo: "Tareas", grupo: "mantenimiento" },
   { id: "firmware", titulo: "Firmware", grupo: "mantenimiento" },
   // «Configuración», de lo que más se toca a lo que se pone una vez: las consignas; la luz,
-  // el aire y la bomba; las plazas; la instalación (plegada: se ajusta al montar la caja); el
-  // nombre y el token.
+  // el aire y la bomba; las plazas; la instalación (plegada: se ajusta al montar la caja); las
+  // alertas calladas; el nombre y el token.
   { id: "consignas", titulo: "Consignas", grupo: "configuracion" },
   // Horario de la luz, recirculación y bomba de rellenado (GET y PUT /api/funciones).
   { id: "funciones", titulo: "Luz, aire y bomba", grupo: "configuracion" },
   // Cuántos cultivos caben a la vez en la caja.
   { id: "plazas", titulo: "Plazas", grupo: "configuracion" },
   { id: "instalacion", titulo: "Instalación", grupo: "configuracion" },
+  // Las reglas de alerta calladas en esta caja (src/lib/alertas-calladas.ts) y «Volver a avisar».
+  { id: "alertas-caja", titulo: "Alertas de esta caja", grupo: "configuracion" },
   { id: "nombre", titulo: "Nombre", grupo: "configuracion" },
   { id: "token", titulo: "Token", grupo: "configuracion" },
   // «Placa y composición», todo desplegado: cada salida y cada sensor con su pieza, su pin, su

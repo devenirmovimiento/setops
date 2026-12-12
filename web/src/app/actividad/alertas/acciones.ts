@@ -1,15 +1,18 @@
 "use server";
 
 // Acciones del centro de alertas (/actividad/alertas, src/lib/centro-alertas.ts): marcar
-// vista, posponer, reanudar y, en las de mantenimiento, apuntarlo. Son formularios: funcionan
+// vista, posponer, reanudar, en las de mantenimiento, apuntarlo, y dejar de avisar de una
+// regla en una caja (src/lib/alertas-calladas.ts). Son formularios: funcionan
 // sin JavaScript. Ninguna habla con la placa ni resuelve una alerta a mano: eso lo decide el
 // motor cuando la condición desaparece (o el propio mantenimiento al apuntarse).
 
 import { revalidatePath } from "next/cache";
-import { motorAlertas } from "@/lib/alertas";
+import { motorAlertas, type Alerta } from "@/lib/alertas";
+import { callarRegla, nombreReglaCallada, volverAAvisar } from "@/lib/alertas-calladas";
 import { ponerAviso } from "@/lib/aviso-servidor";
 import { marcarAlertaVista, marcarTodasVistas, plazoPosponer, posponerAlerta, reanudarAlerta } from "@/lib/centro-alertas";
 import { ahoraSegundos } from "@/lib/cultivos";
+import { db } from "@/lib/db";
 import { buscarEstacion } from "@/lib/estaciones";
 import { formatearFecha } from "@/lib/fechas";
 import { definicionDe, esTipoMantenimiento, registrarMantenimiento } from "@/lib/mantenimiento";
@@ -83,6 +86,47 @@ export async function apuntarMantenimiento(datos: FormData): Promise<void> {
   if (!estacion || !esTipoMantenimiento(tipo)) return;
   if (registrarMantenimiento(estacion.id, tipo, "") !== null) {
     await ponerAviso({ texto: `Apuntado en ${estacion.nombre}: ${definicionDe(tipo).accion}, hoy.` });
+  }
+  revalidar();
+}
+
+/**
+ * «No avisar más de esto en caja1»: calla en la caja de esa alerta su regla. El formulario solo
+ * lleva el `id` de la alerta: la caja y la regla salen de la base, y una regla grave (o que no
+ * se calla por caja) se rechaza en `callarRegla`. La alerta no se resuelve aquí: lo hace el
+ * motor en su siguiente vuelta.
+ */
+export async function noAvisarMas(datos: FormData): Promise<void> {
+  await exigirSesion();
+  const alertaId = id(datos);
+  const alerta = Number.isInteger(alertaId)
+    ? (db().prepare("SELECT * FROM alertas WHERE id = ?").get(alertaId) as unknown as Alerta | undefined)
+    : undefined;
+  const estacion = alerta ? buscarEstacion(alerta.estacion_id) : null;
+  if (!alerta || !estacion) {
+    await ponerAviso({ texto: "No se ha cambiado nada: esa alerta ya no existe.", error: true });
+    revalidar();
+    return;
+  }
+  const resultado = callarRegla(estacion.id, alerta.regla, { nota: `${alerta.titulo}: ${alerta.mensaje}`, ahora_s: ahoraSegundos() });
+  if (!resultado.ok) {
+    await ponerAviso({ texto: `No se ha cambiado nada: ${resultado.mensaje}`, error: true });
+  } else {
+    await ponerAviso({
+      texto: `${estacion.nombre} ya no avisa de «${nombreReglaCallada(alerta.regla)}». Se vuelve a activar en su «Configuración».`,
+    });
+  }
+  revalidar();
+}
+
+/** «Volver a avisar» (en «Configuración» de la estación): la regla se evalúa otra vez en esa caja. */
+export async function volverAvisar(datos: FormData): Promise<void> {
+  await exigirSesion();
+  const estacionId = Number(datos.get("estacion_id"));
+  const estacion = Number.isInteger(estacionId) ? buscarEstacion(estacionId) : null;
+  const regla = datos.get("regla");
+  if (estacion && typeof regla === "string" && volverAAvisar(estacion.id, regla)) {
+    await ponerAviso({ texto: `${estacion.nombre} vuelve a avisar de «${nombreReglaCallada(regla)}»: su espera empieza de cero.` });
   }
   revalidar();
 }

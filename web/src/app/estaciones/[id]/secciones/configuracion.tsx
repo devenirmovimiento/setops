@@ -1,10 +1,15 @@
 // Secciones de «Configuración» del panel de una estación: consignas, luz, aire y bomba,
-// plazas, instalación, nombre y token.
+// plazas, instalación, alertas calladas, nombre y token.
 
+import { volverAvisar } from "@/app/actividad/alertas/acciones";
+import { Boton } from "@/app/componentes/boton";
+import Link from "@/app/componentes/enlace";
+import { Fecha } from "@/app/componentes/fecha";
 import { ajustesDelPanel } from "@/lib/ajustes-en-cache";
+import { nombreReglaCallada } from "@/lib/alertas-calladas";
 import { PLAZAS } from "@/lib/cultivos";
 import { listarEstaciones } from "@/lib/estaciones";
-import { Ayuda, Seccion } from "../../../componentes/compartidos";
+import { Ayuda, EstadoVacio, Seccion } from "../../../componentes/compartidos";
 import { FormularioPlazas } from "../../../componentes/formularios-cultivo";
 import { FormularioToken } from "../../../componentes/formulario-token";
 import { SeccionConsignas } from "../../../componentes/seccion-consignas";
@@ -18,6 +23,47 @@ export function SeccionPlazas({ ctx }: { ctx: ContextoPanel }) {
   return (
     <Seccion id="plazas" titulo="Plazas" ayuda={<Ayuda>Cuántos cultivos caben a la vez en la caja. Comparten su clima: las consignas las lleva el que manda.</Ayuda>}>
       <FormularioPlazas estacionId={estacion.id} plazas={estacion.plazas} maximo={PLAZAS.maximo} />
+    </Seccion>
+  );
+}
+
+/** «Alertas de esta caja»: las reglas calladas aquí, desde cuándo y «Volver a avisar» (un formulario cada una). */
+export function SeccionAlertasCaja({ ctx }: { ctx: ContextoPanel }) {
+  const { estacion, calladas, zona } = ctx;
+  return (
+    <Seccion
+      id="alertas-caja"
+      titulo="Alertas de esta caja"
+      ayuda={
+        <Ayuda>
+          Los avisos que esta caja ya no da, porque en ella son lo normal. Se callan desde la propia alerta, en el{" "}
+          <Link href="/actividad/alertas">centro de alertas</Link>, con «No avisar más de esto en {estacion.nombre}»; las
+          graves (sin conexión, fallo de sensor, bomba bloqueada) no se pueden callar. Las demás cajas siguen avisando.
+        </Ayuda>
+      }
+    >
+      {calladas.length === 0 ? (
+        <EstadoVacio data-sin-calladas>Esta caja avisa de todo: no tiene ninguna alerta callada.</EstadoVacio>
+      ) : (
+        <ul className="lista-limpia pila hueco-4" data-alertas-calladas={calladas.length}>
+          {calladas.map((c) => (
+            <li key={c.regla} className="pila hueco-2" data-callada={c.regla}>
+              <strong>{nombreReglaCallada(c.regla)}</strong>
+              <span className="meta">
+                No avisa desde el <Fecha t={c.desde} estilo="fechaHora" zona={zona} />
+                {c.nota ? <>. Entonces decía: «{c.nota}»</> : null}
+              </span>
+              <form action={volverAvisar}>
+                <input type="hidden" name="estacion_id" value={estacion.id} />
+                <input type="hidden" name="regla" value={c.regla} />
+                <Boton variante="secundario" tamano="pequeno" aria-label={`Volver a avisar de «${nombreReglaCallada(c.regla)}» en ${estacion.nombre}`}>
+                  Volver a avisar
+                </Boton>
+              </form>
+            </li>
+          ))}
+        </ul>
+      )}
     </Seccion>
   );
 }
@@ -42,7 +88,7 @@ export function SeccionToken({ ctx }: { ctx: ContextoPanel }) {
   );
 }
 
-export const PINTORES_CONFIGURACION: Pintores<"consignas" | "funciones" | "plazas" | "instalacion" | "nombre" | "token"> = {
+export const PINTORES_CONFIGURACION: Pintores<"consignas" | "funciones" | "plazas" | "instalacion" | "alertas-caja" | "nombre" | "token"> = {
   consignas: (ctx) => <SeccionConsignas estacion={ctx.estacion} consignas={ctx.consignas} />,
 
   // Lo lee el recolector (como las consignas): no pregunta a la placa.
@@ -68,6 +114,8 @@ export const PINTORES_CONFIGURACION: Pintores<"consignas" | "funciones" | "plaza
       />
     );
   },
+
+  "alertas-caja": (ctx) => <SeccionAlertasCaja ctx={ctx} />,
 
   nombre: (ctx) => (
     <SeccionNombre

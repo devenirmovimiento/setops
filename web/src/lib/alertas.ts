@@ -48,6 +48,11 @@
 // el recordatorio de cada 6 h de las que llevan `silenciada` (las de gravedad «aviso» siempre;
 // una grave, solo si se pidió al posponerla). El aviso de que se ha resuelto sale siempre.
 //
+// Calladas en una caja (src/lib/alertas-calladas.ts): «No avisar más de esto en caja1» deja de
+// evaluar una regla de gravedad «aviso» solo en esa estación. Sus condiciones se quitan antes
+// de activar nada y la regla se da por evaluada, así que lo activo se resuelve solo; al volver
+// a avisar, su espera empieza de cero. Las graves no se callan.
+//
 // Con la caja fuera de servicio (`fuera_de_servicio` en /api/estado) no hay alertas de
 // clima (humedad, temperatura, CO₂) ni de actuadores (tiempo máximo, sin efecto): no
 // regula a propósito, y las que estuvieran activas se dan por resueltas para que no se
@@ -71,6 +76,7 @@ import {
   type FuncionSalida,
 } from "./api-estacion/tipos";
 import { funcionDe } from "./api-estacion/composicion";
+import { reglasCalladas } from "./alertas-calladas";
 import { sqlFraccionAnadidas, tieneSalidasAnadidas } from "./historico";
 import {
   canalesDesdeEntorno,
@@ -466,6 +472,12 @@ export class MotorAlertas {
   private readonly timeoutMs: number;
   /** Desde cuándo (ms) se cumple cada condición que aún no ha pasado su espera o ya es alerta. */
   private readonly pendientes = new Map<string, number>();
+  /**
+   * Reglas calladas en una caja (`estación|regla`, src/lib/alertas-calladas.ts): `Infinity`
+   * mientras lo están y, al volver a avisar, el instante (ms) desde el que cuenta su espera,
+   * también en las reglas que traen su propio «desde».
+   */
+  private readonly calladas = new Map<string, number>();
   /** Texto más reciente de cada alerta activa, para los recordatorios. */
   private readonly mensajes = new Map<number, string>();
   /** Fallos seguidos de cada canal y cuándo se le vuelve a intentar. */
@@ -532,6 +544,9 @@ export class MotorAlertas {
     for (const clave of this.pendientes.keys()) {
       if (!ids.has(Number(clave.split("|")[0]))) this.pendientes.delete(clave);
     }
+    for (const clave of this.calladas.keys()) {
+      if (!ids.has(Number(clave.split("|")[0]))) this.calladas.delete(clave);
+    }
     for (const id of this.deLecturas.keys()) {
       if (!ids.has(id)) this.deLecturas.delete(id);
     }
@@ -553,6 +568,7 @@ export class MotorAlertas {
    */
   olvidarPendientes(): void {
     this.pendientes.clear();
+    this.calladas.clear();
     this.deLecturas.clear();
     this.deMantenimiento.clear();
   }
@@ -1070,10 +1086,28 @@ export class MotorAlertas {
     const cumplidas = new Set<string>();
     const ahora_s = Math.floor(ahora / 1000);
 
-    for (const c of condiciones) {
+    // «No avisar más de esto en esta caja»: sus condiciones no cuentan, y la regla se da por
+    // evaluada (aunque no haya datos) para que lo que hubiera activo se resuelva solo.
+    const calladas = new Set<string>(reglasCalladas(estacion.id, db).map((c) => c.regla));
+    for (const regla of calladas) {
+      evaluadas.add(regla);
+      this.calladas.set(`${prefijo}${regla}`, Infinity);
+    }
+    // Al volver a avisar, la espera empieza de cero: desde esta vuelta.
+    for (const [clave, desde] of this.calladas) {
+      if (clave.startsWith(prefijo) && desde === Infinity && !calladas.has(clave.slice(prefijo.length))) this.calladas.set(clave, ahora);
+    }
+    const queCuentan = calladas.size > 0 ? condiciones.filter((c) => !calladas.has(c.regla)) : condiciones;
+    const reglasCumplidas = new Set<string>();
+
+    for (const c of queCuentan) {
       const clave = `${prefijo}${c.regla}|${c.clave}`;
       cumplidas.add(clave);
-      const desde = Math.min(ahora, c.desde ?? this.pendientes.get(clave) ?? ahora);
+      reglasCumplidas.add(`${prefijo}${c.regla}`);
+      const desde = Math.min(
+        ahora,
+        Math.max(c.desde ?? this.pendientes.get(clave) ?? ahora, this.calladas.get(`${prefijo}${c.regla}`) ?? -Infinity),
+      );
       this.pendientes.set(clave, desde);
       const activa = activas.find((a) => a.regla === c.regla && a.clave === c.clave);
       if (activa) {
@@ -1103,6 +1137,10 @@ export class MotorAlertas {
     // Lo que ya no se cumple, o de lo que no hay datos (estación caída), empieza de cero.
     for (const clave of this.pendientes.keys()) {
       if (clave.startsWith(prefijo) && !cumplidas.has(clave)) this.pendientes.delete(clave);
+    }
+    // Lo mismo con el «desde» de una regla que se volvió a avisar: vale mientras se cumpla.
+    for (const [clave, desde] of this.calladas) {
+      if (clave.startsWith(prefijo) && desde !== Infinity && !reglasCumplidas.has(clave)) this.calladas.delete(clave);
     }
   }
 

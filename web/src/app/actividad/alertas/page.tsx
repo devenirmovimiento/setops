@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "@/app/componentes/enlace";
 import { AutoRefresco } from "@/app/componentes/auto-refresco";
 import { Boton } from "@/app/componentes/boton";
+import { BotonConfirmar } from "@/app/componentes/boton-confirmar";
 import { CabeceraSeccion } from "@/app/componentes/cabecera-seccion";
 import { Chip } from "@/app/componentes/chip";
 import { Ayuda, EstadoVacio, Seccion } from "@/app/componentes/compartidos";
@@ -11,6 +12,7 @@ import { TablaDatos, type ColumnaTabla } from "@/app/componentes/tabla";
 import { Tarjeta } from "@/app/componentes/tarjeta";
 import { crearTareaMantenimiento } from "@/app/estaciones/[id]/acciones-mantenimiento";
 import { haceCuanto, motorAlertas, type GravedadAlerta } from "@/lib/alertas";
+import { esReglaCallable, nombreReglaCallada } from "@/lib/alertas-calladas";
 import {
   HORA_VUELTA,
   NOMBRE_ESTADO_ALERTA,
@@ -30,7 +32,7 @@ import type { OpcionesTabla } from "@/lib/tabla";
 import { tareaDeMantenimiento } from "@/lib/tareas";
 import { cargarVista } from "@/lib/vista-activa";
 import { partesLocales, zonaHoraria } from "@/lib/zona-horaria";
-import { apuntarMantenimiento, marcarVista, marcarVistas, posponer, reanudar } from "./acciones";
+import { apuntarMantenimiento, marcarVista, marcarVistas, noAvisarMas, posponer, reanudar } from "./acciones";
 
 // Las alertas cambian con cada vuelta del recolector y con la hora (una pospuesta vuelve sola).
 export const dynamic = "force-dynamic";
@@ -131,6 +133,33 @@ function AccionesMantenimiento({ alerta }: { alerta: AlertaDelCentro }) {
   );
 }
 
+/**
+ * «No avisar más de esto en caja1»: calla la regla de la alerta en su caja (src/lib/alertas-calladas.ts).
+ * Solo en las reglas que se pueden callar: nunca en una grave ni en las de mantenimiento.
+ */
+function NoAvisarMas({ alerta }: { alerta: AlertaDelCentro }) {
+  if (!esReglaCallable(alerta.regla)) return null;
+  return (
+    <span data-no-avisar={alerta.id}>
+      <BotonConfirmar
+        accion={noAvisarMas}
+        campos={{ id: alerta.id }}
+        etiqueta={`No avisar más de esto en ${alerta.estacion_nombre}`}
+        objeto={`(«${alerta.titulo}»)`}
+        confirmar="Sí, no avisar más"
+        peligro={false}
+        aviso={
+          <>
+            {alerta.estacion_nombre} dejará de avisar de «{nombreReglaCallada(alerta.regla)}»: esta alerta se resuelve sola
+            en un momento y no vuelve a saltar en esa caja, aunque siga pasando. En las demás cajas no cambia nada. Se
+            vuelve a activar en «Configuración» de la estación, «Alertas de esta caja».
+          </>
+        }
+      />
+    </span>
+  );
+}
+
 function TarjetaAlerta({ alerta, ahora_s, zona, hayCanales }: { alerta: AlertaDelCentro; ahora_s: number; zona: string; hayCanales: boolean }) {
   const estado = estadoAlerta(alerta, ahora_s);
   const pospuesta = estado === "pospuesta";
@@ -176,6 +205,7 @@ function TarjetaAlerta({ alerta, ahora_s, zona, hayCanales }: { alerta: AlertaDe
               <Posponer alerta={alerta} ahora_s={ahora_s} zona={zona} hayCanales={hayCanales} />
             </>
           )}
+          <NoAvisarMas alerta={alerta} />
         </div>
       }
     >
@@ -297,7 +327,8 @@ export default async function Alertas({ searchParams }: { searchParams: Promise<
             la alerta sigue contando. «Posponer» la saca de la insignia de la barra y de «Qué toca ahora» hasta la hora
             que elijas; al llegar vuelve sola, y si lo que la causaba desaparece antes, pasa a resuelta. Posponer aquí
             calla los recordatorios por el canal de aviso de las alertas de gravedad «aviso»; una grave se sigue
-            recordando salvo que lo pidas al posponerla.
+            recordando salvo que lo pidas al posponerla. «No avisar más de esto en…» apaga ese aviso solo en esa
+            caja, para siempre (las graves no lo llevan): se vuelve a encender en su «Configuración».
           </Ayuda>
         }
       >

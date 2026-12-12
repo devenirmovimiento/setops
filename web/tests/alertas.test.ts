@@ -5,6 +5,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MotorAlertas, alertasActivas, alertasResueltas, configuracionAlertas, type Alerta } from "@/lib/alertas";
+import { REGLAS_CALLABLES, callarRegla, reglasCalladas, volverAAvisar } from "@/lib/alertas-calladas";
 import { canalesDesdeEntorno } from "@/lib/canales-alerta";
 import { listarActividad } from "@/lib/centro-actividad";
 import { createElement } from "react";
@@ -123,6 +124,124 @@ async function durante(motor: MotorAlertas, ms: number, estado: () => EstadoEsta
 const activas = () => alertasActivas(estacion.id, db);
 const reglas = () => activas().map((a) => (a.clave ? `${a.regla}:${a.clave}` : a.regla));
 const resueltas = () => alertasResueltas(estacion.id, 50, db);
+
+describe("reglas calladas en una caja", () => {
+  const debil = () => ({ ...estadoBueno(), wifi_rssi_dbm: -86 });
+  const s = () => Math.floor(reloj / 1000);
+
+  it("callar «WiFi débil» en caja2 resuelve su alerta y no vuelve a saltar; en caja1 sigue saltando", async () => {
+    const sim2 = new EstacionSimulada({ nombre: "caja2", aleatorio: () => 0.5 });
+    const caja2 = guardarEstacion(sim2.info(), "10.0.0.10", "manual", db).estacion;
+    expect(caja2.id).not.toBe(estacion.id);
+    const vivo2: EstadoVivo = { ...structuredClone(vivo), estacionId: caja2.id };
+    const motor = motorCon();
+    const vueltaDeLasDos = async () => {
+      reloj += 10_000;
+      for (const v of [vivo, vivo2]) Object.assign(v, { ultimoIntento: reloj, ultimaRespuesta: reloj, estado: debil(), error: null });
+      motor.evaluar(
+        [
+          { estacion, vivo, conexion: conexionDe(vivo, reloj) },
+          { estacion: caja2, vivo: vivo2, conexion: conexionDe(vivo2, reloj) },
+        ],
+        reloj,
+      );
+      await motor.despachar(reloj);
+    };
+    const de = (id: number) => alertasActivas(id, db).map((a) => a.regla);
+    for (let t = 0; t <= 31 * MIN; t += 10_000) await vueltaDeLasDos();
+    expect(de(estacion.id)).toEqual(["wifi_debil"]);
+    expect(de(caja2.id)).toEqual(["wifi_debil"]);
+
+    expect(callarRegla(caja2.id, "wifi_debil", { ahora_s: s(), nota: "en el garaje", db })).toMatchObject({ ok: true, nueva: true });
+    await vueltaDeLasDos();
+    expect(de(caja2.id)).toEqual([]);
+    expect(alertasResueltas(caja2.id, 5, db)).toMatchObject([{ regla: "wifi_debil", estado: "resuelta", resuelta_en: s() }]);
+    expect(de(estacion.id)).toEqual(["wifi_debil"]);
+
+    // Sigue pasando durante horas: en caja2 no vuelve a saltar.
+    for (let t = 0; t < 2 * HORA; t += 10_000) await vueltaDeLasDos();
+    expect(de(caja2.id)).toEqual([]);
+    expect(alertasResueltas(caja2.id, 5, db)).toHaveLength(1);
+    expect(de(estacion.id)).toEqual(["wifi_debil"]);
+  });
+
+  it("«volver a avisar» la devuelve y la espera empieza de cero", async () => {
+    const motor = motorCon();
+    callarRegla(estacion.id, "wifi_debil", { ahora_s: s(), db });
+    await durante(motor, 2 * HORA, debil);
+    expect(activas()).toEqual([]);
+    expect(volverAAvisar(estacion.id, "wifi_debil", db)).toBe(true);
+    expect(volverAAvisar(estacion.id, "wifi_debil", db)).toBe(false);
+    const vuelta_s = s() + 10;
+    // Lleva dos horas débil, pero cuenta desde que se volvió a avisar: 30 min.
+    await durante(motor, 30 * MIN, debil);
+    expect(activas()).toEqual([]);
+    await vuelta(motor, debil());
+    expect(reglas()).toEqual(["wifi_debil"]);
+    expect(activas()[0].desde).toBe(vuelta_s);
+  });
+
+  it("también empieza de cero una regla que trae su propio «desde» (sin hora)", async () => {
+    const sinHora = () => {
+      const e = estadoBueno();
+      e.fallos = [{ sensor: "hora", codigo: "sin_hora", mensaje: "sin hora", desde_s: 0 }] as EstadoEstacion["fallos"];
+      return e;
+    };
+    const motor = motorCon();
+    await vuelta(motor, sinHora());
+    // Sin hora desde el arranque (hace un día): salta sin esperar más.
+    expect(reglas()).toEqual(["sin_hora"]);
+    callarRegla(estacion.id, "sin_hora", { ahora_s: s(), db });
+    await vuelta(motor, sinHora());
+    expect(activas()).toEqual([]);
+    volverAAvisar(estacion.id, "sin_hora", db);
+    await durante(motor, 15 * MIN, sinHora);
+    expect(activas()).toEqual([]);
+    await vuelta(motor, sinHora());
+    expect(reglas()).toEqual(["sin_hora"]);
+  });
+
+  it("callada con la caja sin responder: lo activo se resuelve igual", async () => {
+    const motor = motorCon({ config: { desconexionMs: null } });
+    await durante(motor, 31 * MIN, debil);
+    expect(reglas()).toEqual(["wifi_debil"]);
+    callarRegla(estacion.id, "wifi_debil", { ahora_s: s(), db });
+    await vuelta(motor, null);
+    expect(activas()).toEqual([]);
+  });
+
+  it("una regla grave no se calla: ni con `callarRegla` ni con una fila escrita a mano en la base", async () => {
+    for (const regla of ["desconectada", "fallo_sensor", "bomba_bloqueada", "reinicio", "mantenimiento", "no_existe", "", null, 7]) {
+      expect(callarRegla(estacion.id, regla, { ahora_s: s(), db }), String(regla)).toMatchObject({ ok: false });
+    }
+    expect(callarRegla(9999, "wifi_debil", { ahora_s: s(), db })).toMatchObject({ ok: false });
+    expect(db.prepare("SELECT COUNT(*) AS n FROM alertas_calladas").get()).toEqual({ n: 0 });
+
+    db.prepare("INSERT INTO alertas_calladas (estacion_id, regla, desde) VALUES (?, 'desconectada', ?)").run(estacion.id, s());
+    expect(reglasCalladas(estacion.id, db)).toEqual([]);
+    const motor = motorCon();
+    await vuelta(motor, estadoBueno());
+    await durante(motor, 5 * MIN + 10_000, () => null);
+    expect(reglas()).toEqual(["desconectada"]);
+  });
+
+  it("lo que se puede callar nunca nace grave: ninguna de las reglas graves está en la lista", () => {
+    // Las condiciones de gravedad «grave» de `evaluarEstacion`.
+    for (const grave of ["desconectada", "fallo_sensor", "bomba_bloqueada", "reinicio"]) {
+      expect(Object.keys(REGLAS_CALLABLES)).not.toContain(grave);
+    }
+    expect(Object.keys(REGLAS_CALLABLES)).not.toContain("mantenimiento");
+  });
+
+  it("callar dos veces conserva la fecha, y las calladas se borran con la estación", () => {
+    const antes = s();
+    callarRegla(estacion.id, "humedad", { ahora_s: antes, nota: "  una nota  ", db });
+    expect(callarRegla(estacion.id, "humedad", { ahora_s: antes + 500, db })).toMatchObject({ ok: true, nueva: false });
+    expect(reglasCalladas(estacion.id, db)).toEqual([{ estacion_id: estacion.id, regla: "humedad", desde: antes, nota: "una nota" }]);
+    db.prepare("DELETE FROM estaciones WHERE id = ?").run(estacion.id);
+    expect(db.prepare("SELECT COUNT(*) AS n FROM alertas_calladas").get()).toEqual({ n: 0 });
+  });
+});
 
 describe("reglas, cada una con su espera", () => {
   it("estación desconectada: salta a los 5 min sin respuesta y se resuelve al volver", async () => {
