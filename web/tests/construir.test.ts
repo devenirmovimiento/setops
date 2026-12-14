@@ -49,6 +49,12 @@ describe("guía de construcción", () => {
     expect(anclaDeTitulo("5. Depósito y atomizadores")).toBe("deposito-y-atomizadores");
   });
 
+  it("dice que el ventilador mete aire por el HEPA y que la salida es pasiva", () => {
+    expect(html).toContain("Filtro HEPA en la entrada");
+    expect(html).toContain("salida pasiva");
+    expect(html).not.toMatch(/de extracción/i);
+  });
+
   it("lleva el plano de perforado, el esquema, las tablas y los pasos de cableado", () => {
     expect(html).toContain("data-plano-caja");
     expect(html).toContain("data-esquema-guia");

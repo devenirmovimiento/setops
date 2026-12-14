@@ -154,7 +154,7 @@ raíz; un test comprueba que no se separan.
 | Actuador | Controla | Regla inicial |
 |---|---|---|
 | Atomizadores ultrasónicos | Humedad relativa (SHT45) | Histéresis: encender por debajo de la consigna − banda |
-| Ventilador de extracción + entrada con filtro HEPA | CO₂ (SCD40) | Ciclo mínimo de renovación + extra si CO₂ > consigna |
+| Ventilador que mete aire por el filtro HEPA (sobrepresión), con salida pasiva enfrente | CO₂ (SCD40) | Ciclo mínimo de renovación + extra si CO₂ > consigna |
 | Calentador de tela | Temperatura | Histéresis, con tiempo máximo encendido de seguridad |
 
 Valores de partida para fructificación (gírgola u ostra, *Pleurotus*): HR 85–95 %,

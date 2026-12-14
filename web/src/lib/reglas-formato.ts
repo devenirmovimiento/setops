@@ -39,7 +39,7 @@ export const ACTUADORES_REGLA = {
   ventilador: "Ventilador",
   calentador: "Calentador",
   humedad: "Algún atomizador",
-  extraccion: "Algún ventilador de extracción",
+  extraccion: "Algún ventilador de renovación",
   calor: "Algún calentador",
   recirculacion: "Algún ventilador interior",
   luz: "El alumbrado",

@@ -170,7 +170,7 @@ export function anotarMuestra(muestras: MuestrasActividad, estado: EstadoEstacio
     if (a.funcion) m.funcion = a.funcion;
     m.vistos += 1;
     if (a.encendido) m.encendidos += 1;
-    // La carga, solo de las que dicen su potencia (las de extracción): un sondeo sin ella la
+    // La carga, solo de las que dicen su potencia (las de renovación): un sondeo sin ella la
     // deja sin carga en todo el minuto, y la energía se cuenta con el tiempo encendida.
     const conPotencia = typeof a.potencia_pct === "number" && Number.isFinite(a.potencia_pct);
     if (!conPotencia) m.carga = null;

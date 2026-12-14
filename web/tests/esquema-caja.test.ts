@@ -33,7 +33,7 @@ const CUATRO = conActuadores({
   calentador: salida(false, "en_consigna"),
 });
 
-/** Ocho salidas: tres atomizadores, dos de extracción, calentador, luz y ventilador interior. */
+/** Ocho salidas: tres atomizadores, dos de renovación, calentador, luz y ventilador interior. */
 const OCHO = conActuadores({
   atomizador_a: salida(true, "bajo_consigna"),
   atomizador_b: salida(false, "reposo"),
@@ -77,7 +77,7 @@ describe("esquema de la caja según su composición (src/lib/esquema-caja.ts)", 
     expect(e.piezas.slice(0, 2).map((p) => p.rotulo)).toEqual(["A", "B"]);
     expect(e.piezas[0].y).toBe(e.piezas[1].y);
     expect(e.piezas[0].x).toBeLessThan(e.piezas[1].x);
-    expect(e.resumen).toBe("Caja con 2 atomizadores, un ventilador de extracción y un calentador");
+    expect(e.resumen).toBe("Caja con 2 atomizadores, un ventilador de renovación y un calentador");
     expect(e.deposito?.conFlotador).toBe(false);
     expect(e.textoSensores).toBe(
       "SHT45 (temperatura y humedad): responde, SCD40 (CO₂): responde y depósito sin sensor de nivel.",
@@ -109,7 +109,7 @@ describe("esquema de la caja según su composición (src/lib/esquema-caja.ts)", 
     expect(e.piezas.find((p) => p.id === "luz")).toMatchObject({ clase: "luz", estado: "encendido" });
     expect(e.piezas.find((p) => p.id === "calentador")).toMatchObject({ tono: "alerta", motivo: "tiempo máximo" });
     expect(e.resumen).toBe(
-      "Caja con 3 atomizadores, 2 ventiladores de extracción, un calentador, una luz y un ventilador interior",
+      "Caja con 3 atomizadores, 2 ventiladores de renovación, un calentador, una luz y un ventilador interior",
     );
   });
 
@@ -170,7 +170,7 @@ describe("EsquemaCaja: lo que dice el dibujo, en texto y sin JavaScript", () => 
   it("el pie dice qué salidas tiene, sus sensores y el depósito", () => {
     const marcado = html(CON_BOMBA);
     const pie = /<figcaption[^>]*>([\s\S]*?)<\/figcaption>/.exec(marcado)![1];
-    expect(pie).toContain("Caja con un atomizador, un ventilador de extracción y una bomba de rellenado.");
+    expect(pie).toContain("Caja con un atomizador, un ventilador de renovación y una bomba de rellenado.");
     expect(pie).toContain("Sonda del sustrato (temperatura del sustrato): responde");
     expect(pie).toContain("depósito sin agua");
   });

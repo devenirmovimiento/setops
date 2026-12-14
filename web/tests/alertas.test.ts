@@ -825,7 +825,7 @@ describe("anomalías", () => {
     // Uno de extracción añadido, sí, aunque el de siempre esté apagado.
     await minutos(otro, 30, (i) => ({ ...viva(i), co2_ppm: 1100, extra: { salida: "ventilador_c", funcion: "extraccion", fraccion: 0.9 } }));
     expect(reglas()).toContain("co2_no_baja");
-    expect(activas().find((a) => a.regla === "co2_no_baja")!.mensaje).toMatch(/^Los ventiladores de extracción han estado encendidos el 8\d % de los últimos 30 min/);
+    expect(activas().find((a) => a.regla === "co2_no_baja")!.mensaje).toMatch(/^Los ventiladores de renovación han estado encendidos el 8\d % de los últimos 30 min/);
   });
 
   it("CO₂ que no baja: cerca del aire de fuera no puede bajar más y no es alerta; con pocas lecturas, tampoco", async () => {

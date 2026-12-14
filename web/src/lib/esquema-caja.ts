@@ -46,7 +46,7 @@ const ZONAS: Record<Clase, { eje: "x" | "y"; desde: number; hasta: number; fijo:
   luz: { eje: "x", desde: CAJA.x + 20, hasta: CAJA.x + 140, fijo: CAJA.y + 18 },
   // Ventilador interior, arriba a la derecha.
   recirculacion: { eje: "x", desde: CAJA.x + 150, hasta: CAJA.x + 230, fijo: CAJA.y + 26 },
-  // Extracción: en la pared derecha, sacando aire.
+  // Ventilador de renovación: en la pared derecha, metiendo aire.
   ventilador: { eje: "y", desde: CAJA.y + 30, hasta: CAJA.y + 130, fijo: CAJA.x + CAJA.ancho },
   // En el suelo, a la derecha.
   calentador: { eje: "x", desde: CAJA.x + 200, hasta: CAJA.x + CAJA.ancho - 12, fijo: CAJA.y + CAJA.alto - 32 },
@@ -123,7 +123,7 @@ export interface EsquemaCaja {
 
 const NOMBRE_CLASE: Record<Clase, [string, string]> = {
   atomizador: ["atomizador", "atomizadores"],
-  ventilador: ["ventilador de extracción", "ventiladores de extracción"],
+  ventilador: ["ventilador de renovación", "ventiladores de renovación"],
   calentador: ["calentador", "calentadores"],
   luz: ["luz", "luces"],
   recirculacion: ["ventilador interior", "ventiladores interiores"],

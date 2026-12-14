@@ -9,6 +9,12 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+- (web) **El ventilador de la caja mete aire a través del HEPA (sobrepresión); no lo extrae.**
+  La guía de construcción, el plano de perforado y la documentación ponen el filtro en la
+  entrada y una salida pasiva en la pared de enfrente, y la web deja de llamar «de extracción»
+  al ventilador: ahora es «de renovación», y la función se muestra como «Renovación de aire
+  (ventilador)». En la API sigue siendo `extraccion`.
+
 ## Web 0.20.0 — 2026-12-14
 
 Recoge también las 0.13.0 a 0.17.0, que tienen sección propia más abajo pero no llegaron a
