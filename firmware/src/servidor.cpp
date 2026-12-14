@@ -251,6 +251,13 @@ const SalidaPortal SALIDAS_PORTAL[] = {
 
 String html(const String& texto) { return setops::escapar_html(texto.c_str()).c_str(); }
 
+// Contraseña de actualización de secrets.h, si es la que está en vigor: la que usa la API
+// cuando la NVS no tiene ninguna. Vacía si no hay o si la tapa la de la NVS.
+std::string clave_ota_fija() {
+  if (entorno_api == nullptr || !almacen::leer_clave_ota().empty()) return "";
+  return entorno_api->clave_actualizacion;
+}
+
 void pagina_portal(const String& error) {
   String nombre = entorno_api ? entorno_api->identidad.nombre.c_str() : "";
   String ssid = red::ssid_configurado();
@@ -277,6 +284,8 @@ void pagina_portal(const String& error) {
             "<label><input type=\"checkbox\" name=\"calentador\" value=\"1\"";
   if (almacen::leer_calentador()) pagina += " checked";
   bool hay_clave_ota = !almacen::leer_clave_ota().empty();
+  // La de secrets.h no se puede quitar desde aquí, pero cambiarla también pide saberla.
+  bool pide_clave_actual = hay_clave_ota || !clave_ota_fija().empty();
   pagina += "> Esta caja lleva calentador</label>";
   uint8_t polaridad = almacen::leer_polaridad();
   pagina += "<input type=\"hidden\" name=\"polaridad\" value=\"1\">"
@@ -298,7 +307,7 @@ void pagina_portal(const String& error) {
             "<strong>NO</strong> del relé, nunca al NC. Si no coincide con lo montado, la "
             "carga queda encendida cuando debería estar apagada: compruébalo con la prueba "
             "de salidas antes de conectar el calentador.";
-  if (hay_clave_ota) pagina += " Cambiarlo pide la contraseña de actualización actual.";
+  if (pide_clave_actual) pagina += " Cambiarlo pide la contraseña de actualización actual.";
   pagina += "</small>"
             "<label><input type=\"checkbox\" name=\"fuera_de_servicio\" value=\"1\"";
   if (almacen::leer_fuera_de_servicio()) pagina += " checked";
@@ -310,16 +319,19 @@ void pagina_portal(const String& error) {
             "<input type=\"password\" id=\"ota\" name=\"ota\" maxlength=\"64\" "
             "autocomplete=\"new-password\">"
             "<small>De 8 a 64 caracteres, sin espacios. ";
-  pagina += hay_clave_ota ? "Déjala vacía para conservar la que ya está guardada."
-                          : "Sin contraseña no se puede actualizar por WiFi.";
+  pagina += hay_clave_ota       ? "Déjala vacía para conservar la que ya está guardada."
+            : pide_clave_actual ? "Déjala vacía para conservar la de secrets.h."
+                                : "Sin contraseña no se puede actualizar por WiFi.";
   pagina += "</small>";
-  if (hay_clave_ota) {
+  if (pide_clave_actual) {
     pagina += "<label for=\"ota_actual\">Contraseña de actualización actual</label>"
               "<input type=\"password\" id=\"ota_actual\" name=\"ota_actual\" "
               "maxlength=\"64\" autocomplete=\"current-password\">"
               "<small>Solo hace falta para cambiar o quitar la contraseña, para cambiar "
               "la casilla de abajo o para cambiar la polaridad de una salida. La WiFi, el "
               "nombre, el calentador y el fuera de servicio se cambian sin ella.</small>";
+  }
+  if (hay_clave_ota) {
     pagina += "<label><input type=\"checkbox\" name=\"ota_quitar\" value=\"1\"> Quitar la "
               "contraseña y desactivar la actualización por WiFi</label>";
   }
@@ -359,8 +371,8 @@ void guardar_portal() {
   setops::EstadoPortal estado;
   estado.ssid = red::ssid_configurado().c_str();
   estado.clave_ota = almacen::leer_clave_ota();
-  // Contraseña de secrets.h: OTA habilitado sin ninguna en la NVS.
-  estado.clave_ota_fija = entorno_api != nullptr && entorno_api->ota.habilitado;
+  // Contraseña de secrets.h (sin ninguna en la NVS): sustituirla también pide saberla.
+  estado.clave_ota_fija = clave_ota_fija();
   estado.api_protegida = almacen::leer_api_protegida();
   estado.salidas_activas_bajo = almacen::leer_polaridad();
 

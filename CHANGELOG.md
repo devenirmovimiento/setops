@@ -9,6 +9,11 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+- (firmware 0.27.1) **El portal pide la contraseña de `secrets.h` antes de guardar otra que la
+  sustituya.** Sin ninguna en la placa y con `OTA_CLAVE` en `secrets.h`, cambiar la contraseña
+  de actualización, la casilla del token o la polaridad de una salida desde el portal pide
+  escribir la actual, como con una guardada. Antes se podía guardar otra sin saberla y, como
+  la de la placa manda, subir cualquier firmware.
 - (web) **El ventilador de la caja mete aire a través del HEPA (sobrepresión); no lo extrae.**
   La guía de construcción, el plano de perforado y la documentación ponen el filtro en la
   entrada y una salida pasiva en la pared de enfrente, y la web deja de llamar «de extracción»

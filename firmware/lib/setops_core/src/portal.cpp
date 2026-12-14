@@ -54,21 +54,24 @@ CambiosPortal validar_portal(const FormularioPortal& formulario, const EstadoPor
     return error("La contraseña de la WiFi debe tener entre 8 y 63 caracteres.");
   }
 
-  // Con una contraseña guardada, quien esté cerca del portal (que se abre solo y puede
+  // Con una contraseña vigente, quien esté cerca del portal (que se abre solo y puede
   // ser una red abierta) no puede cambiarla, quitarla ni tocar el token sin saberla.
-  // Lo mismo con la polaridad de las salidas: invertida, deja una carga encendida.
+  // Cuenta también la de secrets.h: la de la NVS manda sobre ella, así que guardar otra
+  // sin pedirla dejaría subir cualquier firmware. Lo mismo con la polaridad de las
+  // salidas: invertida, deja una carga encendida.
   bool clave_guardada = !estado.clave_ota.empty();
+  const std::string& clave_vigente = clave_guardada ? estado.clave_ota : estado.clave_ota_fija;
   if (!polaridad_valida(formulario.salidas_activas_bajo)) {
     return error("La polaridad de las salidas no vale. No se ha guardado nada.");
   }
-  if (clave_guardada && (portal_toca_la_clave_ota(formulario, estado) ||
+  if (!clave_vigente.empty() && (portal_toca_la_clave_ota(formulario, estado) ||
                          portal_cambia_la_polaridad(formulario, estado))) {
     if (formulario.clave_ota_actual.empty()) {
       return error("Para cambiar o quitar la contraseña de actualización, la casilla del "
                    "token o la polaridad de una salida, escribe la contraseña de "
                    "actualización actual. No se ha guardado nada.");
     }
-    if (!iguales_tiempo_constante(estado.clave_ota, formulario.clave_ota_actual)) {
+    if (!iguales_tiempo_constante(clave_vigente, formulario.clave_ota_actual)) {
       return error("La contraseña de actualización actual no es correcta. No se ha "
                    "guardado nada.");
     }
@@ -83,7 +86,7 @@ CambiosPortal validar_portal(const FormularioPortal& formulario, const EstadoPor
   // El token de la API es la contraseña de actualización: sin una no hay qué pedir, y
   // decir que sí dejaría la API abierta creyendo que está protegida. La de secrets.h
   // cuenta solo si no hay ninguna en la NVS (el portal no la quita).
-  bool clave_fija = estado.clave_ota_fija && !clave_guardada;
+  bool clave_fija = !estado.clave_ota_fija.empty() && !clave_guardada;
   bool habra_clave_ota =
       clave_fija ||
       (!formulario.quitar_ota && (!formulario.clave_ota.empty() || clave_guardada));
