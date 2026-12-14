@@ -7,6 +7,13 @@ aplicarla a toda la web. **Este documento es ya solo el registro**: las maquetas
 muestra (`/sistema/componentes/direcciones`) y las letras de las direcciones no elegidas se
 retiraron al aplicar la elegida; las capturas de abajo se quedan para comparar.
 
+> [!note] Sustituida el 2026-12-14
+> Al hacer la app de Home Assistant, la persona decidió que la web se vea como el panel de Home
+> Assistant (su tema, su letra Roboto y sus radios) y usar @bardioc/ui como galería de
+> componentes, para que la web suelta y la app sean la misma cosa. Lo de abajo es el registro de
+> la identidad anterior. Cómo queda ahora: `web/README.md`, «Estilos» › «Identidad» y
+> «Componentes de Bardioc».
+
 ## La decisión (paso 2.2, 2026-12-08)
 
 **Cuaderno de campo, con la letra del instrumento de laboratorio.** Aplicada en el paso 2.3

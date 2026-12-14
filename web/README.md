@@ -558,11 +558,12 @@ son lo único que se puede abusar.
 ## Estilos
 
 El aspecto está repartido en hojas, en `src/app/estilos/`. `src/app/globals.css` es solo el
-índice: las importa en el orden de la cascada, en cinco bloques con su cabecera de
+índice: las importa en el orden de la cascada, en seis bloques con su cabecera de
 comentario, y no lleva reglas propias. Cada bloque va en una capa (`@layer`), declaradas al
 principio del índice en este orden: `variables`, `base`, `componentes` (la de estructura y
 componentes, que comparten capa y entre ellas mandan el orden y la especificidad de siempre)
-y `paginas`. Una regla de una capa posterior gana a las de las anteriores sea cual sea su
+y `paginas`. Entre ellas van las de @bardioc/ui (abajo, «Componentes de Bardioc»), y el
+bloque 6 es la única hoja sin capa. Una regla de una capa posterior gana a las de las anteriores sea cual sea su
 especificidad: una página no necesita alargar el selector para pisar un componente, y si no
 debe pisar algo de un componente, lo excluye en su regla
 (`.resumen-portada:not(.cabecera-seccion-debajo *)`,
@@ -575,6 +576,7 @@ debe pisar algo de un componente, lo excluye en su regla
 | **3. Estructura** | `estructura/*.css` | Página, barra lateral (y, en el móvil, la cabecera de arriba), panel de una estación, panel derecho y subnavegación. |
 | **4. Componentes** | `componentes/*.css` | Todo lo que sale en más de una página o lo pinta un componente de `src/app/componentes/`, una hoja por familia: mensajes, tarjetas, avisos, medidas, botones, gráficas, tablas, campos, tareas, el flujo de fases, el editor de recetas… |
 | **5. Páginas** | `paginas/*.css` | Lo que solo usa una página, una hoja por página. |
+| **6. Bardioc** | `bardioc.css` | Los tokens de @bardioc/ui atados a los de la web, sin capa (abajo, «Componentes de Bardioc»). |
 
 Dónde va lo nuevo:
 
@@ -645,21 +647,21 @@ puede leer variables CSS: el icono (`src/lib/icono.ts`), la barra del navegador
 SVG (`src/lib/cableado/svg.ts`). Un color se cambia en `paleta.ts` y luego `npm run paleta`
 (y `npm run iconos` y `npm run esquemas` si cambia uno de los suyos).
 
-En la paleta, los **tonos crudos** llevan nombre de color (`--musgo`, `--sepia`, `--ambar`,
-`--rojo`, `--azul`, `--papel`, `--hundido`, `--tinta`, `--suave`, `--borde`…) y **solo los usa
+En la paleta, los **tonos crudos** llevan nombre de color (`--primario`, `--vinculo`, `--verde`,
+`--ambar`, `--rojo`, `--azul`, `--papel`, `--hundido`, `--tinta`, `--suave`, `--borde`…) y **solo los usa
 `variables.css`**, para definir encima la **capa semántica**, que es lo que usan las hojas y los
 SVG. Cada token semántico es un alias; cambiar la identidad es cambiar a qué apunta cada uno:
 
 | Grupo | Tokens |
 |---|---|
-| Acento | `--acento` (la acción: botón principal; lo elegido o activo) · `--acento-fondo` · `--sobre-acento` (texto encima) · `--enlace` y `--foco` (anillo de foco), en sepia · `--consigna` y `--consigna-fondo` («en consigna»: objetivo y banda de las gráficas) |
+| Acento | `--acento` (la acción: botón principal; lo elegido o activo) · `--acento-fondo` · `--sobre-acento` (texto encima) · `--enlace` y `--foco` (anillo de foco), en `--vinculo` · `--consigna` y `--consigna-fondo` («en consigna»: objetivo y banda de las gráficas) |
 | Estados | `--exito`, `--aviso`, `--peligro` e `--info` (información: una versión nueva, un aviso que se va solo), cada uno con su `-fondo` y su `-borde` |
 | Superficies | `--superficie-fondo` (la página) · `--superficie-papel` (tarjetas, campos, gráficas) · `--superficie-hundida` (lo hundido dentro de una tarjeta) · `--superficie-elevada` (diálogos, menús, avisos temporales, panel derecho) · `--superficie-invertida` · `--velo` y `--velo-ligero` (detrás de un diálogo o del panel) |
 | Texto y bordes | `--texto` · `--texto-secundario` (meta, ayudas, ejes) · `--texto-tenue` (lo desactivado) · `--texto-invertido` · `--borde-sutil` · `--borde-control` (campos y botones, 3:1) |
 | Series y demás | `--serie-hr`, `--serie-co2`, `--serie-temp` y `--serie-vpd` (un color por magnitud, ver abajo), `--categoria-1…4` (lo que no es una magnitud), `--calor-1…5`, `--cable-*` y `--etiqueta-*`: ya tienen nombre de función y se usan tal cual |
 | Sombras | `--sombra-1`, `-2` y `-3` (elevación, de menos a más) · anillos y marcas dibujados con sombra: `--sombra-anillo`, `-anillo-control`, `-anillo-acento`, `--sombra-seleccion`, `--sombra-marca-lateral`, `--sombra-marca-encima` |
 | Capas | `z-index` con nombre: dentro de un componente `--capa-base`, `-resalte`, `-linea`, `-rotulo`; de la página, de abajo arriba, `--capa-saltar`, `-cabecera`, `-nav-inferior`, `-accion`, `-cabecera-menu`, `-avisos`, `-demo`, `-demo-guarda`, `-velo`, `-panel` |
-| Letra | `--fuente-texto` y `--fuente-titulos` (IBM Plex Sans; los `h1`–`h3` en seminegra), `--fuente-datos` (las cifras de las medidas y los datos, con `tabular-nums`) y `--fuente-mono` (IBM Plex Mono) · `--peso-normal`, `-medio`, `-fuerte` · `--interlinea-nula`, `-justa`, `-titulo`, `-compacta`, `-media`, `-lectura`, `-texto`, `-holgada` · `--espaciado-rotulo` (rótulos en versalitas) |
+| Letra | `--fuente-texto` y `--fuente-titulos` (Roboto, la de Home Assistant; los `h1`–`h3` en peso medio), `--fuente-datos` (las cifras de las medidas y los datos, en Roboto con `tabular-nums`) y `--fuente-mono` (IBM Plex Mono, el código) · `--peso-normal`, `-medio`, `-fuerte` · `--interlinea-nula`, `-justa`, `-titulo`, `-compacta`, `-media`, `-lectura`, `-texto`, `-holgada` · `--espaciado-rotulo` (rótulos en versalitas) |
 | Medidas | `--grosor-fino`, `-medio`, `-grueso`, `-marca` (bordes) · `--toque-min` (44 px, zona táctil) · `--ancho-lectura` (42rem, unos 70 caracteres: página de lectura, un párrafo, un aviso, un formulario) · `--ancho-datos` (120rem: página de datos) · `--ancho-max-grafica` (64rem) y `--ancho-max-esquema` (72rem) |
 
 **Fuera de `variables.css` no se escriben** colores, sombras, `z-index`, pesos,
@@ -668,13 +670,16 @@ todas las hojas. Todos los tokens se enseñan en «Fundamentos» del catálogo
 (`/referencia/componentes/fundamentos`), los colores en los dos temas; `tests/catalogo.test.ts`
 falla si falta alguno.
 
-**Identidad.** La web lleva la dirección «cuaderno de campo» con la letra del «instrumento de
-laboratorio», elegida entre tres maquetas (registro y capturas en
-[`docs/interfaz/direcciones/`](../docs/interfaz/direcciones/README.md)):
+**Identidad.** La web se ve como el panel de **Home Assistant**, para que la web suelta y la
+app de Home Assistant sean la misma cosa (antes llevaba la dirección «cuaderno de campo»,
+registrada en [`docs/interfaz/direcciones/`](../docs/interfaz/direcciones/README.md)):
 
-- **Color.** Crema y pardo en claro; en oscuro, «invernadero de noche». El musgo (`--acento`,
-  `--consigna`) es solo para la acción y «en consigna»; los enlaces y el foco van en sepia, la
-  información en azul y la marca (el icono de la seta y la palabra «setops») en tinta.
+- **Color.** Los del tema por defecto de Home Assistant, sacados de su panel: fondo `#fafafa`
+  (`#111` en oscuro), tarjetas blancas (`#1c1c1c`), texto `#141414` y secundario `#5e5e5e`, y su
+  azul (`#009ac7`) como primario (`--acento`, `--consigna`), algo más oscuro en claro para que el
+  texto blanco encima pase AA. El éxito, el aviso, el peligro y la información, sus verde, ámbar,
+  rojo y azul, oscurecidos lo justo para el texto. El icono de la seta conserva su verde musgo
+  (`--icono-fondo`, `--icono-sombrero`, `--icono-pie`).
 - **Un color por magnitud.** Humedad azul (`--serie-hr`), CO₂ ocre (`--serie-co2`), temperatura
   teja (`--serie-temp`) y VPD violeta (`--serie-vpd`), siempre que aparece esa magnitud: la cifra
   y la muestra de la tesela (`Medida`, `data-medida`), la pared, las series y minigráficas, la
@@ -682,12 +687,15 @@ laboratorio», elegida entre tres maquetas (registro y capturas en
   colores no se usan para otra cosa: lo que necesita un color por elemento sin ser una magnitud
   (una caja en el explorador, un cultivo al comparar, una especie apilada, un tipo de evento del
   calendario) usa `--categoria-1…4`, siempre con trazo, icono o texto además del color.
-- **Letra.** IBM Plex Sans en títulos y texto e IBM Plex Mono en las cifras y los datos, servidas
-  desde `public/fuentes/<familia>/` (WOFF2, subconjunto latino, con su licencia SIL Open Font
-  License 1.1 al lado) y declaradas en `variables.css`. Sin red, como el resto de la web; las
-  rutas `/fuentes/*.woff2` no piden sesión (las usa también `/entrar`). Los rótulos de las
-  medidas y los metadatos breves van en versalitas pequeñas espaciadas (`--espaciado-rotulo`).
-- **Forma.** Radios de 3 y 6 px, sombras suaves de papel apoyado y espaciado holgado.
+- **Letra.** Roboto, la de Home Assistant, en títulos, texto y cifras (con `tabular-nums`), e
+  IBM Plex Mono en el código, servidas desde `public/fuentes/<familia>/` (WOFF2, subconjunto
+  latino, de los paquetes de Fontsource, con su licencia SIL Open Font License 1.1 al lado) y
+  declaradas en `variables.css`. Sin red, como el resto de la web; las rutas `/fuentes/*.woff2`
+  no piden sesión (las usa también `/entrar`). Los rótulos de las medidas y los metadatos breves
+  van en versalitas pequeñas espaciadas (`--espaciado-rotulo`).
+- **Forma.** Los radios de Home Assistant (12 px el de las tarjetas, 8 px lo pequeño), botones e
+  insignias en pastilla, títulos de página de 28 px y la entrada activa de la barra con el fondo
+  tintado del primario, como la barra lateral de Home Assistant.
 
 Contraste AA de la capa semántica en los dos temas en `tests/accesibilidad.test.ts`.
 
@@ -696,7 +704,7 @@ estas escalas de `:root`:
 
 | Escala | Variables |
 |---|---|
-| Letra | `--letra-minima` 0.8125rem (versalitas, `dt` de las medidas) · `--letra-pequena` 0.9375rem (ayudas, metadatos, tablas, etiquetas) · `--letra-base` 1.0625rem (`h3`) · `--letra-titulo` 1.5rem (`h2`, marca) · `--letra-cifra` 2rem (la cifra de una tesela de medida) · `--letra-grande` 2.5rem (`h1`). En el móvil (hasta 40rem) los tres más grandes bajan a 1.375, 1.625 y 2rem. El texto corrido va a 16 px, el del navegador. Aparte, la de la vista de pared (`--letra-pared-texto`, `--letra-pared-titulo` y `--letra-pared-cifra`, con `clamp()` que crece con la ventana): solo para `/pared` |
+| Letra | `--letra-minima` 0.75rem (versalitas, `dt` de las medidas) · `--letra-pequena` 0.875rem (ayudas, metadatos, tablas, etiquetas) · `--letra-base` 1rem (`h3`) · `--letra-titulo` 1.5rem (`h2`, marca) · `--letra-cifra` 1.625rem (la cifra de una tesela de medida) · `--letra-grande` 1.75rem (`h1`). Son los pasos de Home Assistant (12, 14, 16, 24 y 28 px). En el móvil (hasta 40rem) los tres más grandes bajan a 1.375, 1.4375 y 1.5rem. El texto corrido va a 16 px, el del navegador. Aparte, la de la vista de pared (`--letra-pared-texto`, `--letra-pared-titulo` y `--letra-pared-cifra`, con `clamp()` que crece con la ventana): solo para `/pared` |
 | Espaciado | `--espacio-1` 0.125rem · `--espacio-2` 0.3rem · `--espacio-3` 0.6rem · `--espacio-4` 0.875rem · `--espacio-5` 1.15rem · `--espacio-6` 1.75rem · `--espacio-7` 2.5rem · `--espacio-8` 3.5rem · `--espacio-9` 5rem (bloques grandes de una página) |
 | Radio | `--radio-pequeno` 3px (campos, botones, avisos) · `--radio` 6px (tarjetas, gráficas, grupos de campos) · `--radio-pildora` 999px (insignias, rangos) |
 
@@ -763,6 +771,51 @@ letra y el cursor): el aspecto es `.boton` (`Boton`, abajo), que tiene hover, ac
 visible, desactivado (cursor de «no disponible») y ocupado (cursor de espera, solo con
 `aria-busy="true"`).
 
+### Componentes de Bardioc
+
+La galería de componentes de la web es **@bardioc/ui** (Button, Badge, Input… sobre las
+primitivas de shadcn y Tailwind 4), usada donde encaja con una web que funciona sin JavaScript.
+La web no la usa directamente: la usan sus primitivas, que mantienen su API en español.
+
+| Primitiva | De Bardioc | Notas |
+|---|---|---|
+| `Boton`, `BotonEnlace` | `Button` (`asChild` en los enlaces) | `primario` → `default`, `secundario` → `outline`, `discreto` → `link`, `peligro` → `destructive`; `normal` → `lg`, `pequeno` → `default`. `plano` y `clasesBoton` siguen siendo nativos. |
+| `Chip` | `Badge` (`neutral`, `info`, `success`, `warning`, `error`) | La forma es suya; los colores de cada tono, los de la web, con su contraste comprobado. |
+| `Campo` | `Input` y el `Textarea` de shadcn | Solo los controles de texto, número, fecha… dentro de un `Campo`: siguen siendo el mismo `<input>` o `<textarea>`, con sus atributos. |
+
+Lo demás se queda nativo a propósito: el `<select>`, las casillas y los radios (los de Bardioc
+son de Radix y sin JavaScript no funcionan), `Plegable` (`<details>`), el modal de confirmación
+(`<dialog>`), `Aviso` y `Tarjeta` (el `Alert` y el `Card` de Bardioc son siempre un `<div>`,
+y los nuestros son también `li`, `p`, `article` o `section`, con su `role`). Pendientes de
+mirar si conviene: el modal de confirmación sobre su `AlertDialog` y el aviso temporal sobre
+su `Sonner`.
+
+Cómo encaja:
+
+- **Un módulo de cliente.** Sus componentes llevan hooks y no se marcan `"use client"`: se
+  importan solo desde `src/app/componentes/bardioc.tsx`, que lo es. Se pintan enteros en el
+  servidor y luego se hidratan.
+- **Su CSS compilado**, `@bardioc/ui/styles/bardioc-ui.css`, se importa entero al principio de
+  `globals.css` (no hace falta Tailwind). Sus capas se intercalan con las nuestras:
+  `properties, theme, variables, base, components, utilities, componentes, paginas`. Su `base`
+  (el preflight de Tailwind) es la misma capa que la nuestra y va antes, así que nuestra base le
+  gana; sus `components` y `utilities` ganan a los estilos de elemento de `base.css`, y los de
+  `componentes/` y `paginas/` les ganan a ellas: un retoque por contexto (`.x .boton`) sigue
+  valiendo sobre un botón de Bardioc.
+- **Sus tokens, atados a los nuestros.** Su tema va en `:root` sin capa (y en `.dark`, que la
+  web no pone): `estilos/bardioc.css` (bloque 6, también sin capa) apunta cada uno a un token
+  semántico (`--primary` → `--acento`, `--destructive` → `--peligro`…) y repite el
+  `color-scheme`, que su `:root` fija en claro. Así sus componentes siguen el tema claro, el
+  oscuro y «más contraste» sin más.
+- **El aspecto de Home Assistant** que les cambia la web (pastilla, Roboto de peso medio, sin
+  versalitas, el alto de los campos, la zona táctil de 44 px en el móvil) va en la hoja de la
+  primitiva, sobre su `data-slot` (`.boton[data-slot="button"]`,
+  `.campo [data-slot="input"]`), no en clases de Tailwind sueltas: solo existen las que Bardioc
+  compiló.
+- **Tests.** Su HTML lleva antes sus `data-slot` y clases, y las clases dicen cosas como
+  `disabled:opacity-50`: un test mira atributos (`/\sdisabled=""/`, un lookahead por atributo),
+  no el orden ni el texto de la etiqueta.
+
 ### Componentes compartidos
 
 Lo que se repite en todas las pantallas sale de `src/app/componentes/compartidos.tsx`, con
@@ -779,7 +832,7 @@ sus clases en las hojas de `src/app/estilos/componentes/`. No se vuelve a escrib
 | `Ilustracion`, `IlustracionEspecie` | `.ilustracion` | Dibujos a línea propios (`ilustracion.tsx`): uno por especie del catálogo, el genérico, el de la caja y tres escenas de estado vacío, con `currentColor` para los dos temas. Decorativos salvo con `titulo`. Tres tamaños: `pequena` (barra y listas, sin los trazos de detalle), `media` (tarjetas) y `grande` (escenas). Una especie nueva del catálogo necesita su dibujo (`tests/ilustraciones.test.ts`). |
 | `AyudaTermino` (`ayuda-termino.tsx`) | `.termino-ayuda`, `.boton-ayuda`, `.ayuda-desplegada` | El «?» junto a un término o un control (VPD, banda, «manda en la caja», oleada…): un botón que despliega la definición breve del glosario y «Más en el glosario». Ver «Ayuda, glosario y novedades». |
 | `Seccion` | — | `<section id>` con su título, las acciones a la derecha del título, la ayuda (su **explicación**) debajo y su contenido (sus **datos**). Obedece a la vista de la página («Vistas»): con su `id` (o su `clave`) se puede ocultar entera, o solo sus datos o su explicación, y en «Editar vista» pinta sus casillas. Toda sección con título de la web es una `Seccion`: no se escribe `<section><h2>` a mano. Además: `ayudaAbajo` (la leyenda de unas gráficas, debajo de los datos), `tituloSoloLector` (una introducción o un bloque sin título a la vista: en «Editar vista» el título se ve), `idTitulo`, `cabeza="tarjeta"` (el título en la cabecera de una tarjeta, `CabeceraTarjeta`) y `enTarjeta` (la sección entera es una `Tarjeta`). En el panel de una estación el `id` es el de su entrada en `src/lib/secciones-estacion.ts`; `tests/panel-estacion.test.ts` comprueba que cada `<section id>` o `<Seccion id>` está en esa lista. |
-| `Boton`, `BotonEnlace`, `clasesBoton` (`boton.tsx`) | `.boton` + `primario` / `secundario` / `discreto` / `peligro` / `plano`, y `pequeno` | Todo botón. `Boton` es un `<button>` (sin `type`, el del HTML: `submit` en un formulario); `BotonEnlace`, un enlace con el mismo aspecto (el `Enlace` de la web, o `nativo` para descargas, CSV, la API o fuera de la web; `deshabilitado` lo deja sin `href`). Con la misma `variante` y `tamano`, un `<button>` y un `<a>` miden lo mismo. `icono` va delante del texto; `ocupado` pone `aria-busy` y lo desactiva. `plano` es para el que pinta su propio componente (la «?» de la ayuda, la casilla de una tarea, un nodo del editor de recetas), que pone su hover. `clasesBoton` es para cuando el elemento lo pinta otro (la etiqueta de un selector de archivos). No se escribe `<button>` ni `className="boton…"` a mano: lo comprueba `tests/primitivas-boton-campo.test.ts`. |
+| `Boton`, `BotonEnlace`, `clasesBoton` (`boton.tsx`) | `.boton` + `primario` / `secundario` / `discreto` / `peligro` / `plano`, y `pequeno` | Todo botón, sobre el `Button` de Bardioc salvo `plano` («Componentes de Bardioc»). `Boton` es un `<button>` (sin `type`, el del HTML: `submit` en un formulario); `BotonEnlace`, un enlace con el mismo aspecto (el `Enlace` de la web, o `nativo` para descargas, CSV, la API o fuera de la web; `deshabilitado` lo deja sin `href`). Con la misma `variante` y `tamano`, un `<button>` y un `<a>` miden lo mismo. `icono` va delante del texto; `ocupado` pone `aria-busy` y lo desactiva. `plano` es para el que pinta su propio componente (la «?» de la ayuda, la casilla de una tarea, un nodo del editor de recetas), que pone su hover. `clasesBoton` es para cuando el elemento lo pinta otro (la etiqueta de un selector de archivos). No se escribe `<button>` ni `className="boton…"` a mano: lo comprueba `tests/primitivas-boton-campo.test.ts`. |
 | `Campo`, `CampoCasilla`, `GrupoOpciones`, `Opcion` (`campo.tsx`) | `.campo`, `.con-unidad`, `.casilla`, `.grupo-opciones` | Todo campo de formulario. El control va como hijo, tal cual; el campo pinta la etiqueta, la `unidad`, la `ayuda` y el `error`, y le pone al control el `id`, `aria-describedby` (lo que ya traía, el error y la ayuda) y, con error, `aria-invalid`. `estado="cambiado"` marca lo que aún no se ha enviado; `obligatorio` pone `required` y un asterisco fuera del nombre accesible; `accion`, un botón en la misma línea; `trasEtiqueta`, la «?» de un término; `extra`, lo que va al final; `etiquetaComo="texto"`, para un control que no se etiqueta con `for`. `CampoCasilla` es una casilla con su texto al lado y `GrupoOpciones` un `<fieldset>` de radios (`radios`: un `radiogroup`) o casillas, cada una en una `Opcion`. No se escribe `className="campo"` a mano (mismo test). |
 | `Aviso`, `ListaAvisos`, `IconoTono` (`aviso.tsx`) | `.aviso`, `.aviso-info` / `-exito` / `-aviso` / `-peligro`, `.aviso-en-linea`; `.avisos` (la lista) | Todo aviso, resultado o advertencia. Cuatro tonos (`tono`: `info`, `exito`, `aviso`, `peligro`) que se leen por el icono, el fondo y el borde completo, nunca por un borde lateral solo. Dos formas: en línea (`enLinea`: icono y frase) y bloque (con `titulo` y `acciones`). `como` elige el elemento (`div`, `p`, `li`, `section`, `aside`), `role` lo anuncia (`alert`, `status`, `note`) e `icono={false}` lo quita. `ListaAvisos` es la `<ul>` con su `aria-label` para varios. El tono va en `data-tono`. |
 | `Chip` (`chip.tsx`) | `.chip`, `.chip-info` / `-exito` / `-aviso` / `-peligro` / `-neutro` | Un estado en una píldora, siempre con texto además del color, con el mismo vocabulario de tonos que `Aviso` más `neutro` (el tipo es `TonoChip`, en `tono.ts`). Lo envuelven la conexión (`EstadoConexion`), el cultivo (`InsigniaCultivo`), la gravedad de un evento (`InsigniaGravedad`), una programación y «Fuera de servicio». El tono va en `data-tono`. |

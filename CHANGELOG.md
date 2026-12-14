@@ -17,6 +17,23 @@ publica: «Publicar una versión» en [README.md](README.md).
   entrada y una salida pasiva en la pared de enfrente, y la web deja de llamar «de extracción»
   al ventilador: ahora es «de renovación», y la función se muestra como «Renovación de aire
   (ventilador)». En la API sigue siendo `extraccion`.
+- (web) **La web se ve como Home Assistant.** Para que la web y la app de Home Assistant sean
+  la misma cosa, toma el tema por defecto de su panel: fondo gris claro (negro en oscuro),
+  tarjetas blancas de 12 px de radio, su azul como color de acción (un poco más oscuro en claro
+  para pasar AA), sus verde, ámbar, rojo y azul de estado, la letra Roboto (sale IBM Plex Sans;
+  IBM Plex Mono se queda para el código) con sus pasos de 12, 14, 16, 24 y 28 px, títulos de
+  página más contenidos, botones e insignias en pastilla y la entrada activa de la barra con
+  el fondo tintado, como la suya. El icono de la seta no cambia. Los colores siguen saliendo
+  de `src/lib/paleta.ts`, con el contraste AA comprobado en los dos temas.
+- (web) **@bardioc/ui como galería de componentes.** `Boton` y `BotonEnlace` son su `Button`,
+  `Chip` su `Badge` y los campos de texto de `Campo` su `Input` y su `Textarea`, con la misma
+  API en español y el mismo HTML de siempre, que sigue funcionando sin JavaScript. Su CSS va ya
+  compilado (sin Tailwind en la web), con sus capas intercaladas con las nuestras y sus tokens
+  atados a los de la web (`estilos/bardioc.css`), así que siguen el tema claro, el oscuro y «más
+  contraste». Se quedan nativos, a propósito, el `<select>`, las casillas y los radios (los suyos
+  necesitan JavaScript), los plegables, el modal de confirmación, `Aviso` y `Tarjeta`. Detalle
+  en `web/README.md`, «Componentes de Bardioc». La imagen lleva los avisos de licencia de sus
+  dependencias.
 
 ## Web 0.20.0 — 2026-12-14
 
