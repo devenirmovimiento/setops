@@ -104,7 +104,9 @@ describe("copias de seguridad programadas", () => {
     const deNuevo = await esperar("/sistema", (h) => h.includes('data-copias="ok"'));
     expect(deNuevo).not.toContain("La última copia automática falló");
     const hasta = Date.now() + 30_000;
-    while (avisos.length < 2 && Date.now() < hasta) await new Promise((r) => setTimeout(r, 500));
-    expect(avisos.map((a) => a.copia?.estado)).toEqual(["fallida", "recuperada"]);
+    // Solo los de la copia: la caja que no responde manda además su propia alerta.
+    const deCopia = () => avisos.filter((a) => a.tipo === "copia");
+    while (deCopia().length < 2 && Date.now() < hasta) await new Promise((r) => setTimeout(r, 500));
+    expect(deCopia().map((a) => a.copia?.estado)).toEqual(["fallida", "recuperada"]);
   });
 });
