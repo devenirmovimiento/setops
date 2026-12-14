@@ -9,6 +9,10 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+- (web) **«Placa y composición» y «Configuración» de una caja ya no se desplazan de lado.** En
+  pantallas anchas, los campos con unidad (consumo de las salidas, variante de noche) pedían
+  más ancho que su columna.
+
 ## Web 0.20.0 — 2026-12-14
 
 Recoge también las 0.13.0 a 0.17.0, que tienen sección propia más abajo pero no llegaron a

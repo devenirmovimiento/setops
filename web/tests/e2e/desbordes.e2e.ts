@@ -147,3 +147,42 @@ describe("sin desbordes horizontales a 390 px", () => {
     expect(informe.join("\n"), "páginas que desbordan en horizontal").toBe("");
   });
 });
+
+// Los formularios de una caja con unidad al lado (consumo de las salidas, consignas): el ancho
+// propio de un `input` no puede ensanchar su celda, tampoco en un escritorio ancho.
+describe("sin desbordes en los formularios de una caja", () => {
+  it.skipIf(!navegador)("composición y configuración caben a 390, 1440 y 1920 px", { timeout: 300_000 }, async () => {
+    const estacion = primerId("SELECT id FROM estaciones ORDER BY id");
+    const informe: string[] = [];
+    for (const ancho of [ANCHO, 1440, 1920]) {
+      const movil = ancho === ANCHO;
+      const ctx = await navegador!.newContext({ viewport: { width: ancho, height: 900 }, isMobile: movil, hasTouch: movil, locale: "es-ES" });
+      try {
+        const p = await ctx.newPage();
+        for (const pagina of ["composicion", "configuracion"]) {
+          const ruta = `/estaciones/${estacion}/${pagina}`;
+          const r = await p.goto(`${e.url}${ruta}`, { waitUntil: "load" });
+          expect(r?.status(), `GET ${ruta}`).toBe(200);
+          // Lo plegado también cuenta: se abre todo antes de medir.
+          await p.$$eval("details", (ds) => ds.forEach((d) => d.setAttribute("open", "")));
+          const medida = await medir(p);
+          if (medida.ancho > medida.ventana) informe.push(`${ruta} a ${ancho}: ${medida.ancho} px\n    ${medida.culpables.join("\n    ")}`);
+          // Y ni la etiqueta ni su control se salen de la celda, aunque no ensanchen la página.
+          const salidos = await p.$$eval("label[for]", (etiquetas) =>
+            etiquetas.flatMap((etiqueta) => {
+              const caja = etiqueta.parentElement!.getBoundingClientRect();
+              if (caja.width === 0) return [];
+              return [etiqueta, document.getElementById((etiqueta as HTMLLabelElement).htmlFor)]
+                .filter((x) => x !== null && x.getBoundingClientRect().right > caja.right + 0.5)
+                .map((x) => `«${(etiqueta.textContent ?? "").trim()}» ${x!.tagName.toLowerCase()} +${Math.round(x!.getBoundingClientRect().right - caja.right)} px`);
+            }),
+          );
+          if (salidos.length) informe.push(`${ruta} a ${ancho}, fuera de su campo:\n    ${salidos.join("\n    ")}`);
+        }
+      } finally {
+        await ctx.close();
+      }
+    }
+    expect(informe.join("\n")).toBe("");
+  });
+});
