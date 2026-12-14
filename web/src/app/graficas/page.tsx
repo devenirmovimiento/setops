@@ -55,6 +55,7 @@ import {
   type GraficaGuardada,
 } from "@/lib/graficas-guardadas";
 import { borrarGraficaGuardada, guardarGraficaActual, renombrarGraficaGuardada } from "./acciones";
+import { conRutaBase } from "@/lib/ruta-base";
 
 export const dynamic = "force-dynamic";
 
@@ -253,7 +254,7 @@ export default async function Graficas({ searchParams }: { searchParams: Promise
 
           <div className="exportar">
             <p>
-              <a href={`/graficas/exportar.csv?${consulta}`} download>
+              <a href={conRutaBase(`/graficas/exportar.csv?${consulta}`)} download>
                 Descargar lo que se ve en CSV
               </a>{" "}
               (una fila por estación e instante, con {resolucion.nombre}; con «Minuto a minuto», lo más fino que cabe). Cada gráfica se descarga además como imagen
@@ -382,7 +383,7 @@ function Cabecera({
 
       {configurar ? (
         <PanelDerecho id="configurar" titulo="Configurar la gráfica" subtitulo="Qué se ve, el periodo y cómo" ruta="/graficas" parametros={parametros}>
-          <form method="get" action="/graficas" className="formulario-explorador">
+          <form method="get" action={conRutaBase("/graficas")} className="formulario-explorador">
             <input type="hidden" name="r0" value={estado.rango ?? ""} />
             <input type="hidden" name="desde0" value={estado.desde ?? ""} />
             <input type="hidden" name="hasta0" value={estado.hasta ?? ""} />

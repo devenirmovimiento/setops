@@ -20,6 +20,7 @@ import { Ayuda, Seccion, EstadoVacio } from "../../componentes/compartidos";
 import { BarrasOleadasComparar, GraficaComparar, TablaComparar } from "../../componentes/comparar-cultivos";
 import { FORMULARIO_COMPARAR, ListaCultivos } from "../../componentes/lista-cultivos";
 import { cargarVista } from "@/lib/vista-activa";
+import { conRutaBase } from "@/lib/ruta-base";
 
 export const dynamic = "force-dynamic";
 
@@ -118,7 +119,7 @@ export default async function TodosLosCultivos({
           <form
             id={FORMULARIO_COMPARAR}
             method="get"
-            action={`${RUTA_COMPARAR}#${ANCLA_COMPARACION}`}
+            action={conRutaBase(`${RUTA_COMPARAR}#${ANCLA_COMPARACION}`)}
             className="formulario-comparar"
           >
             {Object.entries(parametros).flatMap(([clave, valor]) =>
@@ -139,11 +140,11 @@ export default async function TodosLosCultivos({
         <Seccion id="exportar" className="exportar" titulo="Descargar en CSV" tituloSoloLector>
           <p>
             Descargar en CSV los cultivos de todas las estaciones, con lo cosechado y la eficiencia:{" "}
-            <a href="/cultivos/cultivos.csv" download>
+            <a href={conRutaBase("/cultivos/cultivos.csv")} download>
               cultivos
             </a>{" "}
             y su diario,{" "}
-            <a href="/cultivos/anotaciones.csv" download>
+            <a href={conRutaBase("/cultivos/anotaciones.csv")} download>
               anotaciones
             </a>
             . Los une la columna <code>cultivo_id</code>.

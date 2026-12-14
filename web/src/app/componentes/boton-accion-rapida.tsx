@@ -11,6 +11,7 @@ import { useEffect, useRef, type MouseEvent } from "react";
 import { accionesDisponibles, contextoDeRuta, enlaceRapido, sinBotonDeAccion } from "@/lib/acciones-rapidas";
 import Link from "./enlace";
 import { Boton } from "./boton";
+import { conRutaBase } from "@/lib/ruta-base";
 
 export function BotonAccionRapida({ hayDeposito }: { hayDeposito: boolean }) {
   const ruta = usePathname();
@@ -33,7 +34,7 @@ export function BotonAccionRapida({ hayDeposito }: { hayDeposito: boolean }) {
     // En su propia región (fija y sin tamaño, acciones-rapidas.css): todo el contenido de la
     // página va en una, lo pide la auditoría de accesibilidad.
     <nav className="region-accion" aria-label="Acciones rápidas">
-      <a href={enlaceRapido(undefined, contexto)} className="boton-accion" onClick={abrir} aria-haspopup="dialog" data-boton-accion>
+      <a href={conRutaBase(enlaceRapido(undefined, contexto))} className="boton-accion" onClick={abrir} aria-haspopup="dialog" data-boton-accion>
         <span aria-hidden="true" className="mas-accion">
           +
         </span>

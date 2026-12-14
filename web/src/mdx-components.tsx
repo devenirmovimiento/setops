@@ -7,6 +7,7 @@
 import type { MDXComponents } from "mdx/types";
 import type { ReactNode } from "react";
 import Link from "@/app/componentes/enlace";
+import { conRutaBase } from "@/lib/ruta-base";
 
 /** El texto de unos hijos de React, para sacar de un título su ancla. */
 function texto(nodo: ReactNode): string {
@@ -36,9 +37,9 @@ const COMPONENTES: MDXComponents = {
     href.startsWith("/") ? (
       <Link href={href}>{children}</Link>
     ) : href.startsWith("#") ? (
-      <a href={href}>{children}</a>
+      <a href={conRutaBase(href)}>{children}</a>
     ) : (
-      <a href={href} rel="noopener noreferrer">
+      <a href={conRutaBase(href)} rel="noopener noreferrer">
         {children}
       </a>
     ),

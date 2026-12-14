@@ -8,6 +8,7 @@ import type { MetadataRoute } from "next";
 import { ACCESOS_DIRECTOS, RUTA_ABRIR } from "@/lib/aplicacion";
 import { ICONOS_MANIFIESTO } from "@/lib/icono";
 import { valorEn } from "@/lib/paleta";
+import { conRutaBase } from "@/lib/ruta-base";
 
 /**
  * --fondo del tema claro (src/lib/paleta.ts): fondo de la pantalla de arranque y color de la
@@ -21,27 +22,27 @@ export default function manifest(): MetadataRoute.Manifest {
   const iconoAcceso = ICONOS_MANIFIESTO.find((i) => i.proposito === "any" && i.lado === 192)!;
   return {
     // Identidad fija de la aplicación instalada, aunque cambie `start_url`.
-    id: "/",
+    id: conRutaBase("/"),
     name: "setops: estaciones de fructificación",
     short_name: "setops",
     description: "Estaciones automatizadas de cultivo de setas",
     lang: "es",
     dir: "ltr",
-    start_url: RUTA_ABRIR,
-    scope: "/",
+    start_url: conRutaBase(RUTA_ABRIR),
+    scope: conRutaBase("/"),
     display: "standalone",
     background_color: COLOR_FONDO,
     theme_color: COLOR_FONDO,
     icons: [
-      { src: "/icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any" },
-      ...ICONOS_MANIFIESTO.map(({ src, lado, proposito }) => ({ src, sizes: `${lado}x${lado}`, type: "image/png", purpose: proposito })),
+      { src: conRutaBase("/icon.svg"), sizes: "any", type: "image/svg+xml", purpose: "any" },
+      ...ICONOS_MANIFIESTO.map(({ src, lado, proposito }) => ({ src: conRutaBase(src), sizes: `${lado}x${lado}`, type: "image/png", purpose: proposito })),
     ],
     shortcuts: ACCESOS_DIRECTOS.map((a) => ({
       name: a.nombre,
       short_name: a.corto,
       description: a.descripcion,
-      url: a.url,
-      icons: [{ src: iconoAcceso.src, sizes: `${iconoAcceso.lado}x${iconoAcceso.lado}`, type: "image/png" }],
+      url: conRutaBase(a.url),
+      icons: [{ src: conRutaBase(iconoAcceso.src), sizes: `${iconoAcceso.lado}x${iconoAcceso.lado}`, type: "image/png" }],
     })),
   };
 }

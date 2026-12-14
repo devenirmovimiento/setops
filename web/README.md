@@ -275,8 +275,11 @@ ponerla.
 `Referrer-Policy: same-origin`, `X-Frame-Options: DENY`, una `Permissions-Policy` que
 niega cámara, micrófono y geolocalización y una `Content-Security-Policy` que solo admite
 lo que sirve la propia web (scripts y estilos en línea incluidos, porque Next los usa) y
-prohíbe meterla en un marco. Se definen en `src/lib/cabeceras-seguridad.ts` y las pone
-`next.config.ts`; con `next dev` la política añade `'unsafe-eval'` y WebSocket para la
+prohíbe meterla en un marco (salvo la imagen de la app de Home Assistant, compilada con
+`SETOPS_HOME_ASSISTANT=si`, que admite solo los marcos de su misma dirección:
+`frame-ancestors 'self'` y `X-Frame-Options: SAMEORIGIN`; ver
+[docs/home-assistant.md](../docs/home-assistant.md)). Se definen en
+`src/lib/cabeceras-seguridad.ts` y las pone `next.config.ts`; con `next dev` la política añade `'unsafe-eval'` y WebSocket para la
 recarga en caliente. No hay `Strict-Transport-Security`, porque la web se sirve por HTTP:
 si la pones detrás de un proxy con HTTPS, esa cabecera la añade el proxy. Si un proxy
 inverso añade cabeceras propias, que no ponga otra `Content-Security-Policy` ni
@@ -314,7 +317,11 @@ y usa también la del proceso. El pie del histórico dice qué zona se está usa
 Cómo es la imagen (`Dockerfile`):
 
 - Multietapa, con la salida `standalone` de Next.js sobre `node:22-alpine`, y corre como
-  el usuario sin privilegios `setops`.
+  el usuario sin privilegios `setops` (uid 100, gid 101).
+- Se construye para otra arquitectura sin emularla: la compilación corre en la de la máquina
+  (`--platform=$BUILDPLATFORM`) y la imagen final solo copia; sharp, lo único nativo, se cambia
+  por el de la arquitectura de destino (`docker/nativos.sh`). La etapa `ha` es la imagen de la
+  app de Home Assistant (`docker build --target ha`, [docs/home-assistant.md](../docs/home-assistant.md)).
 - La base de datos vive en el volumen `/data` (`DATABASE_URL=file:/data/setops.db`;
   cámbialo para ponerla en otra ruta). Al arrancar, `docker/entrypoint.sh` comprueba que
   la carpeta se puede escribir y el servidor aplica las migraciones pendientes antes de
@@ -346,6 +353,18 @@ la IP de cada caja con una reserva DHCP en el router. Si el servidor está en la
 que las cajas, puedes probar `network_mode: host` y `SETOPS_MDNS=si`; si el mDNS falla,
 la web lo avisa en el registro y sigue funcionando. El servidor tiene que poder llegar a
 las cajas por HTTP (puerto 80): si está en otra red, enrútala por la VPN.
+
+**Ruta base.** Compilada con `SETOPS_RUTA_BASE=/setops` (`SETOPS_RUTA_BASE=/setops npm run
+build`), la web va entera bajo `/setops`, para servirla detrás de un proxy en esa ruta. Next la
+pone solo en sus enlaces, redirecciones y estáticos; lo que no pasa por él (un `<a>`, `<form
+action>` o `<img>` nativo, `fetch`, `EventSource`, una cabecera `Location` escrita a mano) lleva
+`conRutaBase()` de `src/lib/ruta-base.ts`, y `tests/ruta-base.test.ts` falla si alguien escribe
+una ruta sin ella. Por eso las letras van con ruta relativa en `estilos/variables.css` y se
+sirven desde `/_next/static/media/`. La app de Home Assistant usa lo mismo con una ruta que solo
+se sabe al arrancar ([docs/home-assistant.md](../docs/home-assistant.md)).
+
+**En Home Assistant** (HA OS o Supervised), setops se instala como app, con su panel en la barra
+lateral: [docs/home-assistant.md](../docs/home-assistant.md).
 
 ### Instalar desde lo publicado
 
@@ -690,8 +709,9 @@ registrada en [`docs/interfaz/direcciones/`](../docs/interfaz/direcciones/README
 - **Letra.** Roboto, la de Home Assistant, en títulos, texto y cifras (con `tabular-nums`), e
   IBM Plex Mono en el código, servidas desde `public/fuentes/<familia>/` (WOFF2, subconjunto
   latino, de los paquetes de Fontsource, con su licencia SIL Open Font License 1.1 al lado) y
-  declaradas en `variables.css`. Sin red, como el resto de la web; las rutas `/fuentes/*.woff2`
-  no piden sesión (las usa también `/entrar`). Los rótulos de las medidas y los metadatos breves
+  declaradas en `variables.css` con ruta relativa, así que Next las sirve desde
+  `/_next/static/media/` con la ruta base (ver «Ruta base»). Sin red, como el resto de la web, y
+  sin pedir sesión (las usa también `/entrar`). Los rótulos de las medidas y los metadatos breves
   van en versalitas pequeñas espaciadas (`--espaciado-rotulo`).
 - **Forma.** Los radios de Home Assistant (12 px el de las tarjetas, 8 px lo pequeño), botones e
   insignias en pastilla, títulos de página de 28 px y la entrada activa de la barra con el fondo

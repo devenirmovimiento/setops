@@ -112,18 +112,21 @@ describe("manifiesto", () => {
     expect(mascara.en(0, 0)).toBe(COLORES_ICONO.fondo);
   });
 
-  it("las letras de la web se sirven sin sesión (las pide la página de entrar) y existen en public/", () => {
-    const caras = [...CSS.matchAll(/url\("(\/fuentes\/[^"]+)"\)/g)].map((m) => m[1]);
+  it("las letras de la web salen de public/fuentes/, empaquetadas por Next, y existen", () => {
+    // Con ruta relativa (src/app/estilos/variables.css): Next las sirve desde /_next/static/, con
+    // la ruta base delante y sin pasar por la sesión (src/proxy.ts no mira /_next/static).
+    const caras = [...CSS.matchAll(/url\("\.\.\/\.\.\/\.\.\/public(\/fuentes\/[^"]+)"\)/g)].map((m) => m[1]);
     expect(caras.length).toBeGreaterThanOrEqual(4);
+    expect(CSS).not.toMatch(/url\("\/fuentes\//);
     for (const ruta of caras) {
-      expect(rutaLibre(ruta), ruta).toBe(true);
       expect(readFileSync(path.join(WEB, "public", ruta)).subarray(0, 4).toString("latin1"), ruta).toBe("wOF2");
     }
     // Cada familia lleva su licencia al lado.
     for (const familia of new Set(caras.map((r) => r.split("/")[2]))) {
       expect(readFileSync(path.join(WEB, "public/fuentes", familia, "OFL.txt"), "utf8")).toContain("SIL OPEN FONT LICENSE");
     }
-    // Solo los .woff2 de public/fuentes/: nada más queda libre por parecerse.
+    // Las de public/fuentes/ siguen libres de sesión (un enlace viejo); nada más queda libre por parecerse.
+    expect(rutaLibre("/fuentes/ibm-plex-sans/ibm-plex-sans-latin-400-normal.woff2")).toBe(true);
     expect(rutaLibre("/fuentes/../api/estado.woff2")).toBe(false);
     expect(rutaLibre("/fuentes/ibm-plex-sans/OFL.txt")).toBe(false);
   });

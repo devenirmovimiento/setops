@@ -21,6 +21,7 @@
     "comprobar-version": "node ../scripts/comprobar-version.mjs",
     "esquemas": "tsx scripts/esquemas.ts",
     "iconos": "tsx scripts/iconos.ts",
+    "logo-home-assistant": "tsx scripts/logo-home-assistant.ts",
     "paleta": "tsx scripts/paleta.ts",
     "capturas-portada": "tsx scripts/capturas-portada.ts"
   },

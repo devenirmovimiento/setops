@@ -12,11 +12,13 @@
    tabular-nums), para que la web y la app de Home Assistant se lean igual; IBM Plex Mono en el
    código y los nombres de red. Servidas desde public/fuentes/ (subconjunto latino, WOFF2, de
    los paquetes de Fontsource), con su licencia SIL Open Font License 1.1 al lado: la web no
-   tiene red. Nombre propio («… setops») para no chocar con una instalada. Lo que les falta (el
+   tiene red. Con ruta relativa a propósito: así Next las copia a /_next/static/ con la ruta
+   base delante (src/lib/ruta-base.ts); una «/fuentes/…» fallaría dentro de Home Assistant.
+   Nombre propio («… setops») para no chocar con una instalada. Lo que les falta (el
    «₂» de CO₂) sale de la familia de respaldo. */
 @font-face {
   font-family: "Roboto setops";
-  src: url("/fuentes/roboto/roboto-latin-400-normal.woff2") format("woff2");
+  src: url("../../../public/fuentes/roboto/roboto-latin-400-normal.woff2") format("woff2");
   font-weight: 400;
   font-style: normal;
   font-display: swap;
@@ -24,7 +26,7 @@
 
 @font-face {
   font-family: "Roboto setops";
-  src: url("/fuentes/roboto/roboto-latin-500-normal.woff2") format("woff2");
+  src: url("../../../public/fuentes/roboto/roboto-latin-500-normal.woff2") format("woff2");
   font-weight: 500;
   font-style: normal;
   font-display: swap;
@@ -32,7 +34,7 @@
 
 @font-face {
   font-family: "Roboto setops";
-  src: url("/fuentes/roboto/roboto-latin-700-normal.woff2") format("woff2");
+  src: url("../../../public/fuentes/roboto/roboto-latin-700-normal.woff2") format("woff2");
   font-weight: 700;
   font-style: normal;
   font-display: swap;
@@ -40,7 +42,7 @@
 
 @font-face {
   font-family: "IBM Plex Mono setops";
-  src: url("/fuentes/ibm-plex-mono/ibm-plex-mono-latin-400-normal.woff2") format("woff2");
+  src: url("../../../public/fuentes/ibm-plex-mono/ibm-plex-mono-latin-400-normal.woff2") format("woff2");
   font-weight: 400;
   font-style: normal;
   font-display: swap;
@@ -48,7 +50,7 @@
 
 @font-face {
   font-family: "IBM Plex Mono setops";
-  src: url("/fuentes/ibm-plex-mono/ibm-plex-mono-latin-600-normal.woff2") format("woff2");
+  src: url("../../../public/fuentes/ibm-plex-mono/ibm-plex-mono-latin-600-normal.woff2") format("woff2");
   font-weight: 600 700;
   font-style: normal;
   font-display: swap;

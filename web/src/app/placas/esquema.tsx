@@ -14,6 +14,7 @@ import type { Vista } from "@/lib/vista";
 import { EsquemaEnlazado } from "./esquema-enlazado";
 import { Aviso, ListaAvisos } from "@/app/componentes/aviso";
 import { formatoFecha } from "@/lib/fechas";
+import { conRutaBase } from "@/lib/ruta-base";
 
 /** Ruta del SVG de la estación, para abrirlo solo o descargarlo. */
 export function rutaSvgPlaca(estacionId: number, descargar = false): string {
@@ -101,10 +102,10 @@ export function BloqueEsquema({ datos, vista, zona }: { datos: DatosPlaca; vista
       acciones={
         dibujo ? (
           <span className="fila hueco-2 acciones-esquema">
-            <a href={rutaSvgPlaca(estacion.id, true)} download data-descargar-esquema>
+            <a href={conRutaBase(rutaSvgPlaca(estacion.id, true))} download data-descargar-esquema>
               Descargar el SVG
             </a>
-            <a href={rutaSvgPlaca(estacion.id)} data-abrir-esquema>
+            <a href={conRutaBase(rutaSvgPlaca(estacion.id))} data-abrir-esquema>
               Abrirlo solo, para imprimirlo
             </a>
           </span>

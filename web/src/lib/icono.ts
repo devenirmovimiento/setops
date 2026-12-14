@@ -177,5 +177,7 @@ export function archivosIconos(): { ruta: string; contenido: string | Buffer }[]
     { ruta: "src/app/icon.svg", contenido: iconoSvg() },
     { ruta: "src/app/apple-icon.png", contenido: iconoPng(180) },
     ...ICONOS_MANIFIESTO.map((i) => ({ ruta: `public${i.src}`, contenido: iconoPng(i.lado, { redondeado: i.proposito === "any" }) })),
+    // El de la app de Home Assistant (en su tienda y en la lista de apps): cuadrado de 128 px.
+    { ruta: "../home-assistant/setops/icon.png", contenido: iconoPng(128, { redondeado: true }) },
   ];
 }

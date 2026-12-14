@@ -16,6 +16,7 @@ import { createHash } from "node:crypto";
 import { RUTA_SIN_CONEXION } from "./aplicacion-rutas";
 import { iconoSvg } from "./icono";
 import { valorEn } from "./paleta";
+import { conRutaBase } from "./ruta-base";
 
 export { RUTA_ABRIR, RUTA_SIN_CONEXION, RUTA_SW } from "./aplicacion-rutas";
 
@@ -128,7 +129,7 @@ export function scriptServiceWorker(): string {
 // No guarda datos ni páginas: la web es local y en vivo.
 const PREFIJO = ${JSON.stringify(prefijo)};
 const CACHE = PREFIJO + ${JSON.stringify(huella)};
-const PAGINA = ${JSON.stringify(RUTA_SIN_CONEXION)};
+const PAGINA = ${JSON.stringify(conRutaBase(RUTA_SIN_CONEXION))};
 
 self.addEventListener("install", (evento) => {
   evento.waitUntil(

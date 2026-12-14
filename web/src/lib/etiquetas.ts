@@ -15,6 +15,7 @@ import type { Cultivo } from "./cultivos";
 import { db as dbCompartida } from "./db";
 import { textoLote, textoRelacion, type Ascendencia } from "./genealogia";
 import { formatoFecha } from "@/lib/fechas";
+import { RUTA_BASE } from "./ruta-base";
 
 export type IdFormatoEtiqueta = "adhesiva-70x37" | "adhesiva-105x57" | "adhesiva-105x74" | "recortable";
 
@@ -167,13 +168,14 @@ export function guardarDireccionQr(texto: string, db: DatabaseSync = dbCompartid
 
 /**
  * Origen de la web tal como la abre el navegador, de las cabeceras de la petición (tras un
- * proxy, el que dice él), o `null` si no se puede saber o el host no es de fiar.
+ * proxy, el que dice él), con la ruta base detrás si la hay (src/lib/ruta-base.ts), o `null`
+ * si no se puede saber o el host no es de fiar.
  */
-export function origenDeCabeceras(h: Pick<Headers, "get">): string | null {
+export function origenDeCabeceras(h: Pick<Headers, "get">, base: string = RUTA_BASE): string | null {
   const host = h.get("x-forwarded-host")?.split(",")[0].trim() ?? h.get("host");
   if (!host || !/^[\w.\-:[\]]+$/.test(host)) return null;
   const proto = h.get("x-forwarded-proto")?.split(",")[0].trim() === "https" ? "https" : "http";
-  return `${proto}://${host}`;
+  return `${proto}://${host}${base}`;
 }
 
 /** Base de los QR: la de /sistema si la hay; si no, la de la petición; sin ninguna, rutas relativas. */

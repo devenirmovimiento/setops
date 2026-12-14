@@ -217,7 +217,7 @@ describe("service worker", () => {
     const fuente = readFileSync(path.join(WEB, "src/app/componentes/registro-service-worker.tsx"), "utf8");
     expect(fuente).toContain("window.isSecureContext");
     expect(fuente).toContain('process.env.NODE_ENV !== "production"');
-    expect(fuente).toMatch(/serviceWorker\.register\(RUTA_SW/);
+    expect(fuente).toMatch(/serviceWorker\.register\(conRutaBase\(RUTA_SW\)/);
     // Y es el único sitio que lo registra.
     const layout = readFileSync(path.join(WEB, "src/app/layout.tsx"), "utf8");
     expect(layout.match(/<RegistroServiceWorker \/>/g)?.length).toBe(2);

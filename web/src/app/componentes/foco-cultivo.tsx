@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import Link from "./enlace";
 import { IlustracionEspecie } from "./ilustracion";
 import { progresoFase } from "@/lib/panel-cultivos";
+import { conRutaBase, conRutaBaseSrcset } from "@/lib/ruta-base";
 
 /** «día 3 de 7», «día 3 de ~7» si la duración es orientativa, o «día 3». */
 export function textoDiaFase(dia: number, de: number | null, aproximado = false): string {
@@ -134,7 +135,7 @@ export function FocoCultivo({
             aria-label={`${foto.elegida ? "Foto de portada" : "Última foto"}, del ${foto.cuando}${foto.texto ? `: ${foto.texto}` : ""}. Ver las fotos`}
           >
             {/* eslint-disable-next-line @next/next/no-img-element -- miniatura servida por la propia web */}
-            <img src={foto.src} srcSet={foto.srcset} sizes={foto.srcset ? "16rem" : undefined} alt="" decoding="async" />
+            <img src={conRutaBase(foto.src)} srcSet={conRutaBaseSrcset(foto.srcset)} sizes={foto.srcset ? "16rem" : undefined} alt="" decoding="async" />
           </Link>
           <figcaption className="meta" data-foco-portada={foto.elegida ? "elegida" : "reciente"}>
             {foto.elegida ? "Portada" : "Última foto"}, <time dateTime={foto.fechaIso}>{foto.cuando}</time>

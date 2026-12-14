@@ -29,6 +29,7 @@ import { cargarVista } from "@/lib/vista-activa";
 import { Plegable } from "@/app/componentes/plegable";
 import { SeccionPlegable } from "@/app/componentes/seccion-plegable";
 import { AbrirPlegada } from "@/app/componentes/abrir-plegada";
+import { conRutaBase } from "@/lib/ruta-base";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Inventario" };
@@ -313,8 +314,8 @@ export default async function Inventario({
           }
         />
         <p className="meta">
-          Exportar a CSV: <a href="/inventario/insumos.csv" download>insumos</a> ·{" "}
-          <a href="/inventario/movimientos.csv" download>
+          Exportar a CSV: <a href={conRutaBase("/inventario/insumos.csv")} download>insumos</a> ·{" "}
+          <a href={conRutaBase("/inventario/movimientos.csv")} download>
             movimientos
           </a>
         </p>

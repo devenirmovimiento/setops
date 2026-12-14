@@ -9,6 +9,7 @@ import { EnlaceResultado, Resaltado } from "../componentes/resaltado";
 import { cargarVista } from "@/lib/vista-activa";
 import { Boton } from "@/app/componentes/boton";
 import { Bloque, claveBloque } from "@/app/componentes/bloque";
+import { conRutaBase } from "@/lib/ruta-base";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Buscar" };
@@ -42,7 +43,7 @@ export default async function Buscar({
           </p>
         }
       />
-      <form className="fila" action="/buscar" method="get" role="search">
+      <form className="fila" action={conRutaBase("/buscar")} method="get" role="search">
         <label htmlFor="buscar-q" className="solo-lector">
           Qué buscar
         </label>

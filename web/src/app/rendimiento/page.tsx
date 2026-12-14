@@ -51,6 +51,7 @@ import { SelectorSegmentado } from "@/app/componentes/selector-segmentado";
 import { BarraFiltros } from "@/app/componentes/barra-filtros";
 import { SeccionPlegable } from "@/app/componentes/seccion-plegable";
 import { AbrirPlegada } from "@/app/componentes/abrir-plegada";
+import { conRutaBase } from "@/lib/ruta-base";
 
 export const dynamic = "force-dynamic";
 
@@ -156,7 +157,7 @@ export default async function Rendimiento({ searchParams }: { searchParams: Prom
               ayuda={
                 <Ayuda>
                   Cerrados y en curso. En los en curso, lo cosechado y la eficiencia son hasta hoy.{" "}
-                  <a href={enlaceCon(`${RUTA}/rendimiento.csv`, parametrosRendimiento({ ...peticion, agrupar: "especie", periodo: null }))} download data-csv-rendimiento>
+                  <a href={conRutaBase(enlaceCon(`${RUTA}/rendimiento.csv`, parametrosRendimiento({ ...peticion, agrupar: "especie", periodo: null })))} download data-csv-rendimiento>
                     Descargar esta tabla en CSV
                   </a>{" "}
                   (con los mismos filtros).

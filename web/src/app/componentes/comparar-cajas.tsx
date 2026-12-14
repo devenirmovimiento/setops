@@ -53,6 +53,7 @@ import { EjeX, EjeY, Leyenda, MuestraTrazo, SerieLinea, SinDatos, TablaGrafica }
 import { InsigniaFueraDeServicio } from "./seccion-servicio";
 import { ListaSalidas, MEDIDAS, MedidasPrincipales } from "./tarjeta-estado";
 import { Tarjeta } from "./tarjeta";
+import { conRutaBase } from "@/lib/ruta-base";
 
 /** Una caja de la comparación: lo del recolector y su histórico reciente (`null` si no se ha leído). */
 export interface CajaComparada {
@@ -70,7 +71,7 @@ function consignasDe(c: CajaComparada): Consignas | null {
 /** Las casillas para elegir qué cajas se comparan: solo si hay más de las que caben de una vez o de dos. */
 export function ElegirCajas({ todas, elegidas }: { todas: readonly Pick<Estacion, "id" | "nombre">[]; elegidas: readonly number[] }) {
   return (
-    <form method="get" action={`/estaciones#${ANCLA_COMPARAR_CAJAS}`} className="formulario-comparar" data-elegir-cajas>
+    <form method="get" action={conRutaBase(`/estaciones#${ANCLA_COMPARAR_CAJAS}`)} className="formulario-comparar" data-elegir-cajas>
       <fieldset className="elegir-cajas">
         <legend>Cajas que comparar</legend>
         {todas.map((e) => (

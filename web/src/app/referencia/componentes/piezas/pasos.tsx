@@ -1,6 +1,7 @@
 import { BotonesPaso, PasosAsistente } from "@/app/componentes/pasos-asistente";
 import { PASOS_ASISTENTE } from "@/lib/asistente-cultivo";
 import { Pieza } from "../pieza";
+import { conRutaBase } from "@/lib/ruta-base";
 
 export function CatalogoPasos() {
   return (
@@ -15,7 +16,7 @@ export function CatalogoPasos() {
       }
     >
       <PasosAsistente pasos={PASOS_ASISTENTE} actual="donde" enlace={() => "/referencia/componentes#pasos"} etiqueta="Pasos de ejemplo" />
-      <form action="/referencia/componentes" method="get" className="formulario-cultivo pila hueco-4">
+      <form action={conRutaBase("/referencia/componentes")} method="get" className="formulario-cultivo pila hueco-4">
         <BotonesPaso anterior={PASOS_ASISTENTE[1]} siguiente={PASOS_ASISTENTE[3]} />
       </form>
     </Pieza>

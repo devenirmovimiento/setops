@@ -34,6 +34,23 @@ publica: «Publicar una versión» en [README.md](README.md).
   necesitan JavaScript), los plegables, el modal de confirmación, `Aviso` y `Tarjeta`. Detalle
   en `web/README.md`, «Componentes de Bardioc». La imagen lleva los avisos de licencia de sus
   dependencias.
+- (web) **setops como app de Home Assistant.** El repositorio es además un repositorio de apps
+  de Home Assistant (`repository.yaml` y `home-assistant/setops/`): en HA OS o Supervised se
+  añade `https://github.com/devenirmovimiento/setops` en **Ajustes › Apps › Repositorios**, se
+  instala **setops** y la web sale en la barra lateral (ingress), con sus opciones de zona
+  horaria, días de lecturas por minuto, descubrimiento mDNS, contraseña propia, copias en
+  `/share` y otras variables. Usa la imagen nueva `ghcr.io/devenirmovimiento/setops-ha`, para
+  amd64 y aarch64, publicada con la web y con su mismo número. Detalle en
+  [docs/home-assistant.md](docs/home-assistant.md).
+- (web) **La web funciona bajo una ruta base.** Compilada con `SETOPS_RUTA_BASE` (como
+  `/setops`), todas sus direcciones van debajo: también los `<a>`, formularios, imágenes,
+  descargas CSV, `fetch`, el flujo de avisos, el manifiesto y las letras, que ahora Next sirve
+  desde `/_next/static/`. `tests/ruta-base.test.ts` falla si se vuelve a escribir una
+  dirección sin `conRutaBase()` donde Next no la pone solo. Sin esa variable, nada cambia.
+- (web) **La imagen se construye para arm64 sin emular.** La compilación corre en la
+  arquitectura de la máquina y la imagen final solo copia (con el sharp de su arquitectura),
+  así que `scripts/publicar.sh` publica `setops-web` y `setops-ha` para amd64 y arm64 sin QEMU.
+  El usuario de la imagen sigue siendo `setops` (uid 100, gid 101).
 
 ## Web 0.20.0 — 2026-12-14
 

@@ -1,0 +1,11 @@
+# Cambios de la app de Home Assistant
+
+La app es la web de setops: lleva su número de versión, y lo que cambia en cada una está en
+el [CHANGELOG de setops](https://github.com/devenirmovimiento/setops/blob/main/CHANGELOG.md),
+en las secciones «Web». Aquí solo lo propio de la app.
+
+## Sin publicar
+
+- Primera versión de la app: la web en el panel de Home Assistant (ingress), con las opciones
+  de zona horaria, días de lecturas por minuto, descubrimiento mDNS, contraseña propia,
+  copias automáticas en `/share` y otras variables de setops. Imagen para amd64 y aarch64.

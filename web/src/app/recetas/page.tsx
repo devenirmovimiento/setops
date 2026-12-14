@@ -48,6 +48,7 @@ import { Plegable } from "@/app/componentes/plegable";
 import { Aviso } from "@/app/componentes/aviso";
 import { Tarjeta } from "@/app/componentes/tarjeta";
 import { IlustracionEspecie } from "../componentes/ilustracion";
+import { conRutaBase } from "@/lib/ruta-base";
 
 export const dynamic = "force-dynamic";
 
@@ -143,7 +144,7 @@ function PreviaDeReceta({ receta, desde, abierta, zona }: { receta: Receta; desd
   const ancla = anclaReceta(receta.id);
   return (
     <Plegable className="vista-previa" abierto={abierta} data-previa-de={receta.nombre} forma="titulo" resumen="Vista previa del calendario">
-      <form method="get" action={`/recetas#${ancla}`} className="fila">
+      <form method="get" action={conRutaBase(`/recetas#${ancla}`)} className="fila">
         <input type="hidden" name="previa" value={receta.id} />
         <label htmlFor={`${ancla}-desde`}>Empezando el</label>
         <input id={`${ancla}-desde`} type="date" name="desde" defaultValue={desde} required />

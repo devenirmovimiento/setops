@@ -10,6 +10,7 @@ import { MensajeResultado } from "./compartidos";
 import { Boton } from "./boton";
 import { Aviso } from "./aviso";
 import { useAccionFormulario } from "./usar-accion-formulario";
+import { conRutaBase } from "@/lib/ruta-base";
 
 interface ResultadoVersion {
   ok: boolean;
@@ -35,7 +36,7 @@ export function EsperaActualizacion({ hacia, sondear = true }: { hacia: string; 
     const tic = async () => {
       if (parado) return;
       try {
-        const r = await fetch("/api/salud", { cache: "no-store" });
+        const r = await fetch(conRutaBase("/api/salud"), { cache: "no-store" });
         const datos = (await r.json()) as { ok?: boolean; version?: string };
         if (datos.ok && datos.version === hacia) {
           setFase("lista");

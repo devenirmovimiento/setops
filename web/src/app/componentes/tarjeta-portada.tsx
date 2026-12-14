@@ -27,6 +27,7 @@ import { EstadoGeneral } from "./estado-general";
 import { cajaQueToca, estadoGeneral } from "@/lib/estado-general";
 import { colaQueToca } from "@/lib/que-toca";
 import { Tarjeta } from "./tarjeta";
+import { conRutaBase } from "@/lib/ruta-base";
 
 export function TarjetaPortada(props: {
   estacion: Estacion;
@@ -81,7 +82,7 @@ export function TarjetaPortada(props: {
             Panel e histórico →
           </Link>
           {profundo ? (
-            <a href={`/estaciones/${estacion.id}/exportar.csv`} className="enlace-panel" download>
+            <a href={conRutaBase(`/estaciones/${estacion.id}/exportar.csv`)} className="enlace-panel" download>
               CSV de 30 días
             </a>
           ) : null}

@@ -1,0 +1,196 @@
+# setops como app de Home Assistant
+
+En Home Assistant OS o Supervised, setops se instala como **app** (lo que antes se llamaba
+complemento o *add-on*) y su web sale en la barra lateral de Home Assistant (*ingress*). Es la
+misma web que la de Docker: local, sin cuenta y con la base SQLite en los datos de la app.
+Las estaciones siguen funcionando solas aunque la app esté parada.
+
+Lo que ve quien la instala (instalación, opciones, acceso, límites) está en
+[home-assistant/setops/DOCS.md](../home-assistant/setops/DOCS.md), que Home Assistant enseña
+en la pestaña **Documentación** de la app. Aquí, cómo está hecha.
+
+## Instalar
+
+[![Abrir Home Assistant con el repositorio de setops](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fdevenirmovimiento%2Fsetops)
+
+1. **Ajustes › Apps › Instalar app**, menú **⋮ › Repositorios**: añade
+   `https://github.com/devenirmovimiento/setops` (o usa el botón de arriba).
+2. Abre **setops** en la tienda, **Instalar**, pon las opciones en **Configuración** e
+   **Iniciar**.
+3. **Mostrar en la barra lateral** y ábrela desde ahí.
+
+Requisitos: Home Assistant OS o Supervised (no Container ni Core, que no tienen apps), en
+amd64 o aarch64 (una Raspberry Pi 4 o 5 con el sistema de 64 bits). La imagen viene hecha de
+GHCR: el equipo no compila nada.
+
+## Piezas
+
+| Archivo | Qué es |
+|---|---|
+| `repository.yaml` (raíz) | Hace del repositorio un repositorio de apps. Home Assistant lo busca en la raíz. |
+| `home-assistant/setops/config.yaml` | La app: nombre, `version` (la de la web, que es la etiqueta de la imagen), `image: ghcr.io/devenirmovimiento/setops-ha`, `arch`, ingress, permisos, opciones y su esquema. |
+| `home-assistant/setops/DOCS.md`, `README.md`, `CHANGELOG.md`, `translations/` | Lo que enseña Home Assistant: documentación, presentación en la tienda, cambios de la app y los nombres de las opciones. |
+| `home-assistant/setops/icon.png`, `logo.png` | El icono (`npm run iconos`, de `web/src/lib/icono.ts`) y el logo (`npm run logo-home-assistant`, con sharp). |
+| `web/Dockerfile`, etapa `ha` | La imagen `setops-ha`: la web compilada con la ruta marcadora y el arranque de `web/docker/ha/`. |
+| `web/docker/ha/arrancar.mjs` | El arranque: opciones, ruta base, permisos de `/data`, proxy de ingress y Next. |
+| `web/docker/ha/ruta-base.mjs` | Cambia la ruta marcadora por la de verdad en lo compilado. |
+| `web/docker/ha/salud.mjs` | La comprobación de salud de la imagen. |
+
+## La ruta base
+
+Home Assistant sirve la app bajo `/api/hassio_ingress/<token>/`, un token distinto en cada
+instalación, y le quita ese prefijo antes de pasarle la petición (manda la ruta en la cabecera
+`X-Forwarded-Prefix`, y en `X-Ingress-Path`, que se retira en 2027.12). El navegador, en cambio,
+tiene que pedir todo con el prefijo delante: un enlace a `/tareas` iría a la raíz de Home
+Assistant y daría 404.
+
+Next.js pone un prefijo a todas sus direcciones con `basePath`, pero lo fija al compilar, y el
+token solo se sabe al arrancar. Opciones que se miraron:
+
+- **Reescribir las respuestas en un proxy** (nginx con `sub_filter`): frágil, porque las
+  direcciones van también dentro del JavaScript, del formato RSC y de los JSON, comprimidas o
+  partidas en trozos.
+- **Direcciones relativas** (lo que recomienda Home Assistant): Next no las admite.
+- **Compilar con una ruta marcadora y cambiarla al arrancar**: la elegida.
+
+Cómo va:
+
+1. La imagen `setops-ha` se compila con `SETOPS_RUTA_BASE=/__setops_ruta_base__` (y
+   `SETOPS_HOME_ASSISTANT=si`, abajo). `node docker/ha/ruta-base.mjs preparar` apunta los
+   archivos de lo compilado (`server.js` y `.next/`, sin `node_modules`) que llevan la
+   marcadora y guarda una copia de cada uno en `.ruta-base/`. Falla si un binario la lleva o si
+   cae dentro de una fila de texto RSC (`<id>:T<longitud>,…`), cuya longitud se rompería.
+2. Al arrancar, `arrancar.mjs` pregunta al Supervisor (`GET http://supervisor/addons/self/info`,
+   con `SUPERVISOR_TOKEN`; por eso `hassio_api: true`) la ruta de ingress (`ingress_entry`) y el
+   puerto (`ingress_port`), y `aplicar` escribe los archivos desde sus copias con la marcadora
+   cambiada por `<ingress_entry>/setops` en todas las formas en que sale (`/`, `\/` en las
+   expresiones regulares, `\\/` dentro de JSON, `%2F`). Si queda alguna, no arranca. Con la misma
+   ruta que la vez anterior no toca nada.
+3. Abre el puerto de ingress con un proxy mínimo en Node (`servidorIngress`) que solo acepta
+   conexiones del Supervisor (172.30.32.2; el resto, 403), pone delante la ruta de ingress que
+   el Supervisor quitó y pasa la petición a Next, que escucha en `127.0.0.1` en un puerto libre.
+   Pasa el flujo de avisos (SSE, `/api/eventos`) trozo a trozo, deja en su ruta un `Location`
+   con la dirección interna, y lleva la raíz de ingress (`/`) a la web.
+4. Deja de ser root (pasa a `setops`, uid 100) y arranca `server.js` de Next en el mismo
+   proceso.
+
+¿Por qué `<token>/setops` y no solo `<token>`? Next escribe la raíz de la web sin barra final
+(`/api/hassio_ingress/<token>`), y Home Assistant solo atiende las direcciones de ingress con
+algo detrás del token: la portada daría 404 al volver a ella. Con el segmento `setops` la raíz
+es `…/<token>/setops`, y `ingress_entry: setops` en `config.yaml` hace que el panel abra ahí.
+
+### Lo que Next no cubre
+
+`basePath` lo ponen solas las piezas de Next: `Link` (y el `Enlace` de la web), `router.push`,
+`redirect()`, el `<Form>` de `next/form`, los estáticos de `/_next/` y los iconos y el
+manifiesto que declara. Lo demás pasa por `conRutaBase()` de `web/src/lib/ruta-base.ts`:
+
+- `<a href>`, `<form action>`, `<img src>`/`srcSet` nativos: descargas CSV, copias de la base,
+  fotos del diario, formularios GET de filtros y búsqueda, la marca del error global…
+- `fetch` (`/api/buscar`, `/api/salud`, el manifiesto), `new EventSource` (`/api/eventos`),
+  `location.assign`/`replace`;
+- las cabeceras `Location` escritas a mano (`/abrir`, `/vistas/usar`) y la redirección a
+  `/entrar` de `src/proxy.ts` (que usa `nextUrl`, que ya la lleva);
+- el manifiesto (`start_url`, `scope`, iconos, accesos directos) y el service worker, que con
+  ruta base no se registra (dentro de Home Assistant no pinta nada, y Home Assistant tiene el
+  suyo);
+- las direcciones absolutas que la web arma con su origen (QR de las etiquetas, calendario,
+  base del paquete de sensores), con `origenDeCabeceras`;
+- las letras: `url()` relativa a `public/fuentes/` en `estilos/variables.css`, para que Next las
+  empaquete en `/_next/static/media/` con la ruta base.
+
+`web/tests/ruta-base.test.ts` repasa `src/` con el analizador de TypeScript y falla si un
+elemento nativo, una de esas llamadas o una cabecera `Location` lleva una ruta sin
+`conRutaBase()`, o si una hoja pide `url("/…")`. El `matcher` de `src/proxy.ts` lleva la raíz
+aparte (`"/"`): con ruta base, su otro patrón no la cubre y la portada quedaría sin contraseña.
+
+La ruta base vale también fuera de Home Assistant: `SETOPS_RUTA_BASE=/setops npm run build`
+deja la web bajo `/setops` (detrás de un proxy que la sirva ahí). Sin la variable, todo queda
+como antes.
+
+## Marcos y cabeceras
+
+Home Assistant enseña el panel en un `<iframe>` de su misma dirección. La web prohíbe los marcos
+(`frame-ancestors 'none'`, `X-Frame-Options: DENY`) salvo en la imagen `setops-ha`, compilada con
+`SETOPS_HOME_ASSISTANT=si`: ahí admite solo los de su misma dirección (`frame-ancestors 'self'`,
+`X-Frame-Options: SAMEORIGIN`). Se decide al compilar porque Next fija las cabeceras al compilar;
+la imagen `setops-web` sigue igual de estricta (`web/tests/cabeceras-seguridad.test.ts`).
+
+## Acceso
+
+Home Assistant solo pasa peticiones al panel con una sesión suya (por defecto, de un
+administrador: `panel_admin`), y el proxy solo acepta las del Supervisor: con `host_network`
+el puerto se comparte con el sistema, y sin ese filtro se podría entrar desde la LAN sin sesión.
+La contraseña propia de setops (`SETOPS_CLAVE`, opción `clave`) es opcional y se suma a la de Home
+Assistant; su cookie va con `path=/` en la dirección de Home Assistant, como la del tema y la
+vista. Las cabeceras `X-Remote-User-*` que manda el Supervisor no se usan.
+
+## Red
+
+`host_network: true` porque el descubrimiento por mDNS no cruza la red interna de Home
+Assistant. Con la red del sistema, el puerto de ingress lo elige el Supervisor
+(`ingress_port: 0`, entre 62000 y 65500) y Next escucha solo en `127.0.0.1`. Las estaciones
+se alcanzan como desde cualquier equipo de la LAN (HTTP, puerto 80).
+
+## Opciones y variables
+
+`arrancar.mjs` lee `/data/options.json` (lo escribe el Supervisor antes de cada arranque) y lo
+pasa a las variables de la web (`entornoDeOpciones`):
+
+| Opción | Variable |
+|---|---|
+| `zona_horaria` | `SETOPS_TZ` (vacía: `TZ`, la del sistema, que pone el Supervisor) |
+| `retencion_dias` | `SETOPS_RETENCION_DIAS` (0: sin definir) |
+| `descubrir_estaciones` | `SETOPS_MDNS` |
+| `clave` | `SETOPS_CLAVE` |
+| `carpeta_copias` | `SETOPS_COPIAS_DIR`, solo dentro de `/share` o `/data` |
+| `variables` | `SETOPS_NOMBRE=valor`, salvo las que pone la app (`SETOPS_RUTA_BASE`, `SETOPS_HOME_ASSISTANT`, `SETOPS_DB`, `SETOPS_DEMO_DB`) |
+
+Además, siempre: `DATABASE_URL=file:/data/setops.db`, `SETOPS_FIRMWARE_DIR=/data/firmware` y
+`SETOPS_BUSCAR_VERSIONES=no` (Home Assistant avisa de las versiones de la app); las dos últimas
+se pueden cambiar con `variables`. Lo que no vale se ignora con un aviso en el registro de la
+app; nunca impide arrancar.
+
+## Copias de seguridad
+
+`backup: cold`: Home Assistant para la app mientras copia sus datos, para que el SQLite (con su
+WAL) salga entero. Son unos segundos; las cajas siguen solas y falta ese rato en el histórico.
+Las copias propias de setops (`carpeta_copias`) van en `/share` (`map: share`), fuera de las
+copias de la app.
+
+## Imagen y publicación
+
+`web/Dockerfile` construye las dos imágenes sin emular arm64: `deps`, `fuentes`, `build` y
+`build-ha` corren en la arquitectura de la máquina (`--platform=$BUILDPLATFORM`), y las finales
+solo copian. Lo nativo, sharp, se cambia por el de la arquitectura de destino
+(`web/docker/nativos.sh`, que baja `@img/sharp-linuxmusl-<cpu>` y su libvips con
+`npm install --cpu --os --libc`). El usuario `setops` (uid 100, gid 101) se crea en otra etapa y
+se copia con `/etc/passwd`. La etapa `ha` lleva las etiquetas `io.hass.type=app` e
+`io.hass.version` (no `io.hass.arch`: la misma etapa sale para las dos arquitecturas y el
+Supervisor no la usa en las apps) y arranca como root para dar `/data`
+(de root, la monta el Supervisor) a `setops` antes de dejar de serlo.
+
+`scripts/publicar.sh web-vX.Y.Z` construye y sube `ghcr.io/devenirmovimiento/setops-ha:X.Y.Z`
+junto a `setops-web`. La `version` de `config.yaml` es la de la web
+(`scripts/comprobar-version.mjs` falla si no coincide): se sube en el mismo PR que
+`web/package.json`. Home Assistant lee `config.yaml` de `main`, así que desde que se fusiona
+ese PR hasta que `publicar.sh` sube la imagen, quien actualice verá un error al bajarla:
+publica justo después de fusionar. El paquete `setops-ha` de GHCR tiene que ser público
+(la primera vez sale privado: *Package settings › Change visibility*).
+
+## Probarla sin Home Assistant
+
+```sh
+cd web
+SETOPS_RUTA_BASE=/__setops_ruta_base__ SETOPS_HOME_ASSISTANT=si npm run build
+mkdir -p /tmp/ha-app && cp -r .next/standalone/. /tmp/ha-app/ && cp -r .next/static /tmp/ha-app/.next/ && cp -r public /tmp/ha-app/
+node docker/ha/ruta-base.mjs preparar /tmp/ha-app
+echo '{"variables":["SETOPS_DEMO=si"]}' > /tmp/opciones.json
+SETOPS_HA_ENTRADA=/api/hassio_ingress/prueba SETOPS_HA_PUERTO=8099 SETOPS_HA_CLIENTES=127.0.0.1 \
+  SETOPS_HA_APP=/tmp/ha-app SETOPS_HA_OPCIONES=/tmp/opciones.json node docker/ha/arrancar.mjs
+```
+
+`SETOPS_HA_ENTRADA` y `SETOPS_HA_PUERTO` evitan preguntar al Supervisor y `SETOPS_HA_CLIENTES`
+cambia las IP admitidas. Delante hace falta algo que haga de Home Assistant: que atienda
+`/api/hassio_ingress/prueba/<ruta>` y lo pase a `127.0.0.1:8099/<ruta>`. Con la imagen:
+`docker build --target ha -t setops-ha web/` y el mismo entorno con `-e`.

@@ -1,6 +1,7 @@
 import type { ComponentProps, ReactNode } from "react";
 import { BotonBardioc } from "./bardioc";
 import Enlace from "./enlace";
+import { conRutaBase } from "@/lib/ruta-base";
 
 /**
  * Botones de toda la web. Un botón no se escribe a mano (`<button>` ni `className="boton…"`):
@@ -145,7 +146,7 @@ export function BotonEnlace({
     );
   } else if (nativo) {
     enlace = (
-      <a href={typeof href === "string" ? href : String(href)} className={clases} {...resto}>
+      <a href={conRutaBase(typeof href === "string" ? href : String(href))} className={clases} {...resto}>
         {contenido}
       </a>
     );
