@@ -4197,7 +4197,9 @@ página, sus pestañas (y las fichas y paneles que no salen en ellas), y falla s
 `document.documentElement.scrollWidth` pasa del ancho de la ventana, diciendo qué elementos
 se salen de un padre que sí cabe. Lo ancho (una tabla, unas órdenes) se desplaza dentro de
 su caja o pasa a fichas; una rejilla o una fila flexible que no deba crecer con su contenido
-lleva `minmax(0, 1fr)` o `flex-wrap: wrap`.
+lleva `minmax(0, 1fr)` o `flex-wrap: wrap`. Además, «Placa y composición» y «Configuración»
+de una caja se miden a 390, 1440 y 1920 px con todo desplegado, y ahí ni la etiqueta ni el
+control de un campo pueden salirse de él.
 `tests/e2e/desplazables.e2e.ts`, con la misma ventana y en los dos temas, pasa la regla
 `scrollable-region-focusable` de axe-core (que jsdom no puede ver: no calcula el
 desbordamiento) por el configurador de cableado, el «Armado» de una caja, las etiquetas, la

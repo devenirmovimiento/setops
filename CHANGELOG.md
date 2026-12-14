@@ -15,6 +15,9 @@ publica: «Publicar una versión» en [README.md](README.md).
   junto al «?», y no al final de la página. Con la densidad compacta, los desplegables y el
   «⋯» de las tareas y anotaciones vuelven a medir 44 px de alto en el móvil. Lo comprueba un
   e2e nuevo a 390 px y táctil (`tests/e2e/explicaciones-movil.e2e.ts`).
+- (web) **«Placa y composición» y «Configuración» de una caja ya no se desplazan de lado.** En
+  pantallas anchas, los campos con unidad (consumo de las salidas, variante de noche) pedían
+  más ancho que su columna.
 - (web) **El ventilador de la caja mete aire a través del HEPA (sobrepresión); no lo extrae.**
   La guía de construcción, el plano de perforado y la documentación ponen el filtro en la
   entrada y una salida pasiva en la pared de enfrente, y la web deja de llamar «de extracción»

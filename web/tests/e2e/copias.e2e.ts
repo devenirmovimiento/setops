@@ -103,7 +103,8 @@ describe("copias de seguridad programadas", () => {
     expect(arreglado).not.toContain("La copia de seguridad falla");
     const deNuevo = await esperar("/sistema", (h) => h.includes('data-copias="ok"'));
     expect(deNuevo).not.toContain("La última copia automática falló");
-    // Solo los de copia: el lunes llega también el informe semanal de la caja.
+    // Solo los de copia: el lunes llega también el informe semanal de la caja, y la caja
+    // que no responde manda además su propia alerta.
     const deCopia = () => avisos.filter((a) => a.tipo === "copia");
     const hasta = Date.now() + 30_000;
     while (deCopia().length < 2 && Date.now() < hasta) await new Promise((r) => setTimeout(r, 500));
