@@ -145,9 +145,9 @@ describe("icono", () => {
   });
 
   it("sus colores son valores de las variables de globals.css", () => {
-    expect(CSS).toContain(`--musgo: light-dark(${COLORES_ICONO.fondo},`);
-    expect(CSS).toMatch(new RegExp(`--ambar: light-dark\\(#[0-9a-f]+, ${COLORES_ICONO.sombrero}\\)`));
-    expect(CSS).toContain(`--papel: light-dark(${COLORES_ICONO.pie},`);
+    expect(CSS).toContain(`--icono-fondo: light-dark(${COLORES_ICONO.fondo},`);
+    expect(CSS).toMatch(new RegExp(`--icono-sombrero: light-dark\\(#[0-9a-f]+, ${COLORES_ICONO.sombrero}\\)`));
+    expect(CSS).toContain(`--icono-pie: light-dark(${COLORES_ICONO.pie},`);
   });
 
   it("el SVG es una seta: fondo, pie, sombrero y motas, solo con esos colores", () => {

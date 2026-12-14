@@ -27,16 +27,21 @@ export const GRUPOS_COLOR: readonly Grupo[] = [
   {
     titulo: "Paleta: acento y estados",
     tokens: [
-      ["musgo", "acción, lo elegido, «bien» y «en consigna»"],
-      ["musgo-claro", "fondo de lo que va bien"],
-      ["sobre-musgo", "texto sobre musgo"],
-      ["sepia", "enlaces y anillo de foco"],
+      ["primario", "acción, lo elegido y «en consigna» (el azul de Home Assistant)"],
+      ["primario-claro", "fondo de lo elegido"],
+      ["sobre-primario", "texto sobre primario"],
+      ["vinculo", "enlaces y anillo de foco"],
+      ["verde", "lo que va bien"],
+      ["verde-claro", "fondo de lo que va bien"],
       ["ambar", "aviso"],
       ["ambar-claro", "fondo de un aviso"],
       ["rojo", "grave y peligro"],
       ["rojo-claro", "fondo de lo grave"],
       ["azul", "información"],
       ["azul-claro", "fondo de una información"],
+      ["icono-fondo", "fondo del icono de setops"],
+      ["icono-sombrero", "sombrero de la seta del icono"],
+      ["icono-pie", "pie de la seta del icono"],
     ],
   },
   {
@@ -182,9 +187,9 @@ export const CAPAS: readonly (readonly [string, string])[] = [
 
 /** Familias de letra. */
 export const FUENTES: readonly (readonly [string, string])[] = [
-  ["fuente-texto", "el texto (IBM Plex Sans)"],
-  ["fuente-titulos", "los títulos (IBM Plex Sans seminegra)"],
-  ["fuente-datos", "las cifras y los datos (IBM Plex Mono)"],
+  ["fuente-texto", "el texto (Roboto, la de Home Assistant)"],
+  ["fuente-titulos", "los títulos (Roboto)"],
+  ["fuente-datos", "las cifras y los datos (Roboto, con cifras tabulares)"],
   ["fuente-mono", "código y nombres de red (IBM Plex Mono)"],
 ];
 

@@ -109,12 +109,13 @@ describe("catálogo de componentes", () => {
     // Botones: las cuatro variantes con sus estados, el pequeño, inactivo, ocupado y el enlace.
     const botones = /<section id="botones"[\s\S]*?<\/section>/.exec(html)?.[0] ?? "";
     for (const texto of ["Aplicar a la estación", "Guardar como perfil", "Descartar los cambios", "Sí, borrar", "hover", "foco", "Pequeño"]) {
-      expect(botones, texto).toMatch(new RegExp(`<button type="button"[^>]*>${texto}</button>`));
+      expect(botones, texto).toMatch(new RegExp(`<button [^>]*type="button"[^>]*>${texto}</button>`));
     }
-    expect(botones).toMatch(/<button type="button"[^>]*disabled="">/);
-    expect(botones).toMatch(/<button type="button"[^>]*disabled="" aria-busy="true">/);
+    // Los atributos, en cualquier orden (Bardioc pone `disabled` antes que los demás).
+    expect(botones).toMatch(/<button (?=[^>]*type="button")(?=[^>]*disabled="")[^>]*>/);
+    expect(botones).toMatch(/<button (?=[^>]*type="button")(?=[^>]*disabled="")(?=[^>]*aria-busy="true")[^>]*>/);
     expect(botones).toMatch(/<a href="#botones"[^>]*>Enlace<\/a>/);
-    expect(botones).toMatch(/<a [^>]*aria-disabled="true">Enlace sin destino<\/a>/);
+    expect(botones).toMatch(/<a (?=[^>]*aria-disabled="true")[^>]*>Enlace sin destino<\/a>/);
     // Chip y Aviso: el mismo vocabulario de tonos.
     for (const tono of ["info", "exito", "aviso", "peligro", "neutro"]) expect(html).toContain(`data-tono="${tono}"`);
     // MensajeResultado: bien, mal, con errores y esperando.

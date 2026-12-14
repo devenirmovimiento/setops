@@ -352,7 +352,7 @@ function leerVariables(fuente: string): Record<NombreTema, Map<string, string>> 
 }
 
 const variables = leerVariables(sinComentarios);
-/** Los alias de la capa semántica (`--enlace: var(--sepia)`), del primer :root. */
+/** Los alias de la capa semántica (`--enlace: var(--vinculo)`), del primer :root. */
 const alias = new Map(
   [...(/:root\s*\{([^}]*)\}/.exec(sinComentarios)?.[1] ?? "").matchAll(/--([\w-]+):\s*var\(--([\w-]+)\)\s*;/g)].map(
     (m) => [m[1], m[2]],

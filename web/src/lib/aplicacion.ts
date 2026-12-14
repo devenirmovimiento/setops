@@ -98,8 +98,8 @@ export function paginaSinConexion(): string {
   h1 { font-size: 1.5rem; line-height: 1.25; margin: 1rem 0 0.75rem; }
   p { margin: 0 0 0.875rem; }
   .suave { color: ${c("suave")}; }
-  a { display: inline-flex; align-items: center; min-height: 44px; margin-top: 0.5rem; padding: 0 1.25rem; border-radius: 0.5rem; background: ${c("musgo")}; color: ${c("sobre-musgo")}; font-weight: 600; text-decoration: none; }
-  a:focus-visible { outline: 3px solid ${c("sepia")}; outline-offset: 3px; }
+  a { display: inline-flex; align-items: center; min-height: 44px; margin-top: 0.5rem; padding: 0 1.25rem; border-radius: 0.5rem; background: ${c("primario")}; color: ${c("sobre-primario")}; font-weight: 600; text-decoration: none; }
+  a:focus-visible { outline: 3px solid ${c("vinculo")}; outline-offset: 3px; }
 </style>
 </head>
 <body>

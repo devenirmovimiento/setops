@@ -237,7 +237,7 @@ describe("página sin conexión", () => {
   });
 
   it("con los colores de la paleta en los dos temas", () => {
-    for (const nombre of ["fondo", "tinta", "musgo"] as const) {
+    for (const nombre of ["fondo", "tinta", "primario"] as const) {
       expect(html).toContain(`light-dark(${valorEn(nombre, "claro")}, ${valorEn(nombre, "oscuro")})`);
     }
     expect(html).toContain(`<meta name="theme-color" media="(prefers-color-scheme: dark)" content="${valorEn("fondo", "oscuro")}">`);

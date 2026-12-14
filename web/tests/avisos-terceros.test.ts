@@ -26,7 +26,13 @@ describe("licencia y avisos de terceros de la imagen", () => {
     const nombres = (paquetesDeProduccion(WEB) as { nombre: string }[]).map((p) => p.nombre);
     const propio = JSON.parse(readFileSync(path.join(WEB, "package.json"), "utf8"));
     for (const dep of Object.keys(propio.dependencies)) expect(nombres).toContain(dep);
-    for (const dep of Object.keys(propio.devDependencies)) expect(nombres).not.toContain(dep);
+    // Fuera, las que solo son de desarrollo: las que el lockfile marca `dev`. Una dependencia
+    // de desarrollo que también cuelga de una de producción (`@types/react`, que piden Radix y
+    // Base UI, de @bardioc/ui) va en la imagen y lleva su aviso.
+    const lock = JSON.parse(readFileSync(path.join(WEB, "package-lock.json"), "utf8"));
+    const soloDesarrollo = Object.keys(propio.devDependencies).filter((dep) => lock.packages[`node_modules/${dep}`]?.dev);
+    expect(soloDesarrollo).toContain("vitest");
+    for (const dep of soloDesarrollo) expect(nombres).not.toContain(dep);
   });
 
   it("incluye la versión, la licencia y el texto de la licencia de cada paquete", () => {

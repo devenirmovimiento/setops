@@ -84,7 +84,8 @@ describe("Boton y BotonEnlace", () => {
     expect(html).toMatch(/^<button [^>]*>Guardar<\/button>$/);
     expect(html).toContain('name="accion"');
     expect(html).toContain('value="guardar"');
-    expect(html).not.toMatch(/type=|disabled|aria-busy/);
+    // Los atributos, no las clases: las de Bardioc dicen `disabled:opacity-50`.
+    expect(html.replace(/ class="[^"]*"/, "")).not.toMatch(/type=|disabled|aria-busy/);
   });
 
   it("ocupado lleva aria-busy y no se puede volver a pulsar", () => {

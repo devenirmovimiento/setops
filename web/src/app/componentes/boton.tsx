@@ -1,4 +1,5 @@
 import type { ComponentProps, ReactNode } from "react";
+import { BotonBardioc } from "./bardioc";
 import Enlace from "./enlace";
 
 /**
@@ -14,7 +15,15 @@ import Enlace from "./enlace";
  * - **Tamaño**: `normal` o `pequeno`.
  * - **Estados**: hover, activo, foco visible, deshabilitado y `ocupado` (`aria-busy`, y
  *   deshabilitado mientras dura). Un `<button>` y un `<a>` con la misma variante y tamaño
- *   miden lo mismo: la geometría es la de `.boton` en `estilos/componentes/botones.css`.
+ *   miden lo mismo.
+ *
+ * Por dentro, todas las variantes menos `plano` son el `Button` de @bardioc/ui (web/README.md,
+ * «Componentes de Bardioc»): `primario` es su `default`, `secundario` su `outline`, `discreto`
+ * su `link` y `peligro` su `destructive`; `normal` es su `lg` y `pequeno` su `default`. Lo que
+ * el aspecto de Home Assistant le cambia (pastilla, letra) está en
+ * `estilos/componentes/botones.css`, en `.boton[data-slot="button"]`. `plano` sigue siendo un
+ * `<button>` sin aspecto, que pinta su componente, y `clasesBoton` da el aspecto nativo de
+ * `.boton` a lo que pinta otro componente.
  */
 
 export type VarianteBoton = "primario" | "secundario" | "discreto" | "peligro" | "plano";
@@ -37,6 +46,16 @@ export function clasesBoton({
 }: { variante?: VarianteBoton; tamano?: TamanoBoton; className?: string } = {}): string {
   return ["boton", variante, tamano === "pequeno" ? "pequeno" : null, className].filter(Boolean).join(" ");
 }
+
+/** La variante y el tamaño de Bardioc de cada uno de los nuestros (`plano` no lo usa). */
+const VARIANTE_BARDIOC = {
+  primario: "default",
+  secundario: "outline",
+  discreto: "link",
+  peligro: "destructive",
+} as const satisfies Record<Exclude<VarianteBoton, "plano">, string>;
+
+const TAMANO_BARDIOC = { normal: "lg", pequeno: "default" } as const satisfies Record<TamanoBoton, string>;
 
 function Contenido({ icono, children }: { icono?: ReactNode; children?: ReactNode }) {
   if (!icono) return <>{children}</>;
@@ -68,15 +87,22 @@ export function Boton({
     /** Trabajando: lleva `aria-busy` y no se puede volver a pulsar. */
     ocupado?: boolean;
   }) {
+  const comunes = {
+    className: clasesBoton({ variante, tamano, className }),
+    disabled: disabled || ocupado || undefined,
+    "aria-busy": ocupado || resto["aria-busy"] || undefined,
+  };
+  if (variante === "plano") {
+    return (
+      <button {...resto} {...comunes}>
+        <Contenido icono={icono}>{children}</Contenido>
+      </button>
+    );
+  }
   return (
-    <button
-      {...resto}
-      className={clasesBoton({ variante, tamano, className })}
-      disabled={disabled || ocupado || undefined}
-      aria-busy={ocupado || resto["aria-busy"] || undefined}
-    >
+    <BotonBardioc {...resto} {...comunes} variant={VARIANTE_BARDIOC[variante ?? "primario"]} size={TAMANO_BARDIOC[tamano ?? "normal"]}>
       <Contenido icono={icono}>{children}</Contenido>
-    </button>
+    </BotonBardioc>
   );
 }
 
@@ -109,24 +135,32 @@ export function BotonEnlace({
   }) {
   const clases = clasesBoton({ variante, tamano, className });
   const contenido = <Contenido icono={icono}>{children}</Contenido>;
+  let enlace: ReactNode;
   // Desactivado: sin href no es un enlace, no se enfoca ni se sigue, y aria-disabled lo dice.
   if (deshabilitado) {
-    return (
+    enlace = (
       <a className={clases} {...resto} role="link" aria-disabled="true">
         {contenido}
       </a>
     );
-  }
-  if (nativo) {
-    return (
+  } else if (nativo) {
+    enlace = (
       <a href={typeof href === "string" ? href : String(href)} className={clases} {...resto}>
         {contenido}
       </a>
     );
+  } else {
+    enlace = (
+      <Enlace className={clases} {...resto} href={href} scroll={scroll} prefetch={prefetch} replace={replace}>
+        {contenido}
+      </Enlace>
+    );
   }
+  if (variante === "plano") return enlace;
+  // El enlace se queda como es (su elemento, su href) y Bardioc le pone su aspecto (`asChild`).
   return (
-    <Enlace className={clases} {...resto} href={href} scroll={scroll} prefetch={prefetch} replace={replace}>
-      {contenido}
-    </Enlace>
+    <BotonBardioc asChild variant={VARIANTE_BARDIOC[variante ?? "primario"]} size={TAMANO_BARDIOC[tamano ?? "normal"]}>
+      {enlace}
+    </BotonBardioc>
   );
 }

@@ -13,13 +13,19 @@ export type Hoja = {
   ruta: string;
   /** Número y nombre del bloque del índice bajo el que se importa: `4. Componentes`. */
   bloque: string;
-  /** La capa (`@layer`) en la que se importa: `componentes`. */
+  /** La capa (`@layer`) en la que se importa: `componentes`. Vacía, la de Bardioc (sin capa). */
   capa: string;
   css: string;
 };
 
-/** Una línea del índice que importa una hoja en su capa: `@import "./estilos/x.css" layer(capa);`. */
-const IMPORTACION = /^@import "\.\/estilos\/([^"]+)" layer\(([\w-]+)\);$/;
+/**
+ * Una línea del índice que importa una hoja en su capa: `@import "./estilos/x.css" layer(capa);`,
+ * o sin capa (`@import "./estilos/bardioc.css";`, la del bloque 6).
+ */
+const IMPORTACION = /^@import "\.\/estilos\/([^"]+)"(?: layer\(([\w-]+)\))?;$/;
+
+/** La importación de @bardioc/ui, entera y con sus propias capas, al principio del índice. */
+export const IMPORTACION_BARDIOC = '@import "@bardioc/ui/styles/bardioc-ui.css";';
 
 /** La declaración del orden de las capas: `@layer variables, base, …;`. */
 const ORDEN_CAPAS = /^@layer ([\w-]+(?:, [\w-]+)*);$/;
@@ -39,7 +45,7 @@ export function leerHojas(indice: string = INDICE): Hoja[] {
       hojas.push({
         ruta: importada[1],
         bloque,
-        capa: importada[2],
+        capa: importada[2] ?? "",
         css: readFileSync(path.join(APP, "estilos", importada[1]), "utf8"),
       });
     }
@@ -79,12 +85,12 @@ export function ordenDeCapas(indice: string = INDICE): string[] {
 
 /**
  * Las líneas del índice que no son comentario, línea en blanco, la declaración del orden de
- * las capas ni un `@import` de una hoja en su capa.
+ * las capas, un `@import` de una hoja ni el de @bardioc/ui.
  */
 export function reglasEnElIndice(indice: string = INDICE): string[] {
   return indice
     .replace(/\/\*[\s\S]*?\*\//g, "")
     .split("\n")
     .map((l) => l.trim())
-    .filter((l) => l !== "" && !IMPORTACION.test(l) && !ORDEN_CAPAS.test(l));
+    .filter((l) => l !== "" && !IMPORTACION.test(l) && !ORDEN_CAPAS.test(l) && l !== IMPORTACION_BARDIOC);
 }
