@@ -4,7 +4,7 @@
 // globals.css (tests/hojas.ts).
 
 import { describe, expect, it } from "vitest";
-import { INDICE, cssDelFuente, hojasEnDisco, leerEstilos, leerHojas, ordenDeCapas, reglasEnElIndice } from "./hojas";
+import { IMPORTACION_BARDIOC, INDICE, cssDelFuente, hojasEnDisco, leerEstilos, leerHojas, ordenDeCapas, reglasEnElIndice } from "./hojas";
 
 const hojas = leerHojas();
 const css = leerEstilos();
@@ -222,7 +222,7 @@ describe("escalas de los estilos", () => {
 describe("orden de las hojas", () => {
   it("los bloques del índice van en orden y cada uno importa alguna hoja", () => {
     // Lo de pantallas estrechas va con su componente: no hay bloque de móvil.
-    const BLOQUES = ["1. Variables", "2. Base", "3. Estructura", "4. Componentes", "5. Páginas"];
+    const BLOQUES = ["1. Variables", "2. Base", "3. Estructura", "4. Componentes", "5. Páginas", "6. Bardioc"];
     const titulos = [...INDICE.matchAll(/^ {3}(\d)\. (\S+)\./gm)].map((m) => `${m[1]}. ${m[2]}`);
     expect(titulos).toEqual(BLOQUES);
     // Las hojas van agrupadas por bloque, en el orden de los títulos.
@@ -236,6 +236,7 @@ describe("orden de las hojas", () => {
       "3. Estructura": /^estructura\/[\w-]+\.css$/,
       "4. Componentes": /^componentes\/[\w-]+\.css$/,
       "5. Páginas": /^paginas\/[\w-]+\.css$/,
+      "6. Bardioc": /^bardioc\.css$/,
     };
     for (const h of hojas) expect(h.ruta, `${h.ruta} en «${h.bloque}»`).toMatch(DONDE[h.bloque]);
   });
@@ -248,9 +249,18 @@ describe("orden de las hojas", () => {
       "3. Estructura": "componentes",
       "4. Componentes": "componentes",
       "5. Páginas": "paginas",
+      // Sin capa, como el tema de Bardioc al que ata (estilos/bardioc.css).
+      "6. Bardioc": "",
     };
     for (const h of hojas) expect(h.capa, `${h.ruta} en «${h.bloque}»`).toBe(CAPA[h.bloque]);
-    expect(ordenDeCapas()).toEqual([...new Set(hojas.map((h) => h.capa))]);
+    // Las nuestras, en el orden de los bloques; las de @bardioc/ui intercaladas (globals.css):
+    // su preflight bajo nuestra base y sus componentes y utilidades entre la base y los nuestros.
+    const propias = [...new Set(hojas.map((h) => h.capa).filter(Boolean))];
+    expect(ordenDeCapas().filter((c) => propias.includes(c))).toEqual(propias);
+    expect(ordenDeCapas()).toEqual(["properties", "theme", "variables", "base", "components", "utilities", "componentes", "paginas"]);
+    // Bardioc se importa antes que todas las hojas, y la hoja sin capa es la última.
+    expect(INDICE.indexOf(IMPORTACION_BARDIOC)).toBeLessThan(INDICE.indexOf('@import "./estilos/'));
+    expect(hojas.at(-1)?.capa).toBe("");
     const sinComentarios = INDICE.replace(/\/\*[\s\S]*?\*\//g, "");
     expect(sinComentarios.indexOf("@layer ")).toBeLessThan(sinComentarios.indexOf("@import "));
   });
@@ -278,8 +288,8 @@ describe("orden de las hojas", () => {
   it("el lector del índice detecta una regla suelta, una hoja sin importar y el bloque de cada hoja", () => {
     const indice =
       '/* ===\n   4. Componentes. Piezas.\n   === */\n@layer base, componentes;\n@import "./estilos/componentes/tarjetas.css" layer(componentes);\n' +
-      '@import "./estilos/componentes/sin-capa.css";\n.suelta { color: var(--texto); }\n';
-    expect(reglasEnElIndice(indice)).toEqual(['@import "./estilos/componentes/sin-capa.css";', ".suelta { color: var(--texto); }"]);
+      '@import "./otra/sin-capa.css";\n.suelta { color: var(--texto); }\n';
+    expect(reglasEnElIndice(indice)).toEqual(['@import "./otra/sin-capa.css";', ".suelta { color: var(--texto); }"]);
     expect(ordenDeCapas(indice)).toEqual(["base", "componentes"]);
     expect(leerHojas(indice.replace(/@import "[^"]*sin-capa[^\n]*\n/, "")).map((h) => [h.bloque, h.ruta, h.capa])).toEqual([
       ["4. Componentes", "componentes/tarjetas.css", "componentes"],

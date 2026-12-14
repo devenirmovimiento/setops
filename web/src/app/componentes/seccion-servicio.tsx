@@ -12,6 +12,7 @@ import { Ayuda, NoDisponible, Seccion } from "./compartidos";
 
 import { AyudaTermino } from "./ayuda-termino";
 import { Chip } from "@/app/componentes/chip";
+import { conRutaBase } from "@/lib/ruta-base";
 
 /** Etiqueta «Fuera de servicio» para cabeceras y tarjetas: texto además de color. */
 export function InsigniaFueraDeServicio() {
@@ -64,7 +65,7 @@ export function SeccionServicio({
       {!tieneCapacidad(estacion, CAPACIDADES.fuera_de_servicio) ? (
         <NoDisponible>
           El firmware de esta estación no admite ponerla fuera de servicio (capacidad <code>fuera_de_servicio</code>,
-          desde la versión 0.7.0). Actualízalo en <a href={firmware}>«Firmware»</a> para tener el interruptor aquí.
+          desde la versión 0.7.0). Actualízalo en <a href={conRutaBase(firmware)}>«Firmware»</a> para tener el interruptor aquí.
         </NoDisponible>
       ) : incompatible ? (
         <NoDisponible>No se puede cambiar el servicio de esta estación desde la web: {incompatible}.</NoDisponible>

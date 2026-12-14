@@ -1,0 +1,51 @@
+# App de Home Assistant de setops: la web de las estaciones, en el panel de Home Assistant
+# (docs/home-assistant.md). La imagen es la de GHCR, no se compila en la Raspberry:
+# ghcr.io/devenirmovimiento/setops-ha:<version>, la etapa `ha` de web/Dockerfile, publicada
+# por scripts/publicar.sh junto con la web. `version` es siempre la de la web
+# (web/package.json; lo comprueba scripts/comprobar-version.mjs) y es la etiqueta de la imagen.
+name: setops
+version: "0.21.0"
+slug: setops
+description: Estaciones de cultivo de setas setops, en vivo y con su histórico, en el panel de Home Assistant.
+url: https://github.com/devenirmovimiento/setops
+arch:
+  - amd64
+  - aarch64
+image: ghcr.io/devenirmovimiento/setops-ha
+# El arranque lo hace web/docker/ha/arrancar.mjs con node; Docker pone su init delante.
+init: true
+startup: application
+boot: auto
+# Ingress: el panel de setops en la barra lateral, sin abrir ningún puerto. El Supervisor elige
+# el puerto (host_network comparte los puertos con el sistema) y la web abre en «…/setops».
+ingress: true
+ingress_port: 0
+ingress_entry: setops
+panel_icon: mdi:sprout
+panel_title: setops
+# Red del sistema: para encontrar las estaciones por mDNS (setops-<nombre>.local) en la LAN.
+host_network: true
+# Para saber la ruta y el puerto de ingress al arrancar (GET /addons/self/info).
+hassio_api: true
+# /data (la base SQLite) va siempre. /share, para las copias automáticas si se piden.
+map:
+  - type: share
+    read_only: false
+# SQLite: la copia se hace con la app parada, para que la base salga entera.
+backup: cold
+timeout: 30
+options:
+  zona_horaria: ""
+  retencion_dias: 0
+  descubrir_estaciones: true
+  clave: ""
+  carpeta_copias: ""
+  variables: []
+schema:
+  zona_horaria: str?
+  retencion_dias: int(0,)
+  descubrir_estaciones: bool
+  clave: password?
+  carpeta_copias: str?
+  variables:
+    - match(^SETOPS_[A-Z0-9_]+=.*$)

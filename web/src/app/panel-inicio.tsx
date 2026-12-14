@@ -64,6 +64,7 @@ import { portadaDeCultivo } from "@/lib/fotos";
 import { medidasMiniatura, urlFoto } from "@/lib/fotos-formato";
 import { formatoFecha } from "@/lib/fechas";
 import { haceCuanto } from "@/lib/alertas";
+import { conRutaBase } from "@/lib/ruta-base";
 
 /** La hora (ms) de los datos que se ven: la de la instantánea más reciente del recolector. */
 function horaDeLosDatos(lecturas: { ahora: number }[]): number {
@@ -312,7 +313,7 @@ function CultivoEnTesela({
         // eslint-disable-next-line @next/next/no-img-element -- foto servida por la propia web, con sesión
         <img
           className="cultivo-en-marcha-portada"
-          src={urlFoto(portada.id, "miniatura")}
+          src={conRutaBase(urlFoto(portada.id, "miniatura"))}
           alt=""
           width={medidasMiniatura(portada.ancho, portada.alto, 64).ancho}
           height={medidasMiniatura(portada.ancho, portada.alto, 64).alto}
@@ -446,7 +447,7 @@ function ResumenDia({ partes }: { partes: ParteResumen[] }) {
         ? "nada pendiente, ningún cambio de fase en los próximos días y las cajas dentro de consigna."
         : partes.map((p, i) => (
             <span key={p.clave} data-parte-resumen={p.clave}>
-              {p.href.startsWith("#") ? <a href={p.href}>{p.texto}</a> : <Link href={p.href}>{p.texto}</Link>}
+              {p.href.startsWith("#") ? <a href={conRutaBase(p.href)}>{p.texto}</a> : <Link href={p.href}>{p.texto}</Link>}
               {i < partes.length - 1 ? "; " : "."}
             </span>
           ))}
@@ -788,7 +789,7 @@ export async function PanelInicio({
             <AutoRefresco segundos={5} datos={ahora} zona={zona} />
             {/* Un <a> y no el enlace de la web: la vista de pared se pinta sin la barra, y eso
                 lo decide el layout, que solo se vuelve a pintar con una carga completa. */}
-            <a href="/pared" className="enlace-panel enlace-pared" data-enlace-pared>
+            <a href={conRutaBase("/pared")} className="enlace-panel enlace-pared" data-enlace-pared>
               Vista de pared
             </a>
           </span>

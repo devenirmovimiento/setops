@@ -115,7 +115,7 @@ describe("foco y colores forzados", () => {
 
   it("sobre un botón relleno el foco añade una línea interior del color de su texto", () => {
     expect(hoja("componentes/botones.css")).toMatch(
-      /\.boton:where\(\.primario, \.peligro\):is\(:focus-visible, \[data-muestra="foco"\]\) \{\s*box-shadow: var\(--sombra-foco-relleno\);/,
+      /\.boton:where\(:not\(\[data-slot\]\)\):where\(\.primario, \.peligro\):is\(:focus-visible, \[data-muestra="foco"\]\) \{\s*box-shadow: var\(--sombra-foco-relleno\);/,
     );
   });
 

@@ -11,6 +11,7 @@ import { Campo } from "../componentes/campo";
 import { MensajeResultado } from "../componentes/compartidos";
 import { importar, type EstadoImportacion } from "./acciones";
 import { useAccionFormulario } from "@/app/componentes/usar-accion-formulario";
+import { conRutaBase } from "@/lib/ruta-base";
 
 export function ImportarReceta({ maximoBytes }: { maximoBytes: number }) {
   const [resultado, accion, enviando] = useAccionFormulario<EstadoImportacion>(importar);
@@ -57,7 +58,7 @@ export function ImportarReceta({ maximoBytes }: { maximoBytes: number }) {
             ) : null}
             {resultado.ancla ? (
               <p>
-                <a href={`/recetas#${resultado.ancla}`}>Ver la receta</a>
+                <a href={conRutaBase(`/recetas#${resultado.ancla}`)}>Ver la receta</a>
               </p>
             ) : null}
           </>

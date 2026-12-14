@@ -9,6 +9,8 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+## Web 0.21.0 — 2026-12-14
+
 - (web) **«Placa y composición» y «Configuración» de una caja ya no se desplazan de lado.** En
   pantallas anchas, los campos con unidad (consumo de las salidas, variante de noche) pedían
   más ancho que su columna.
@@ -17,6 +19,40 @@ publica: «Publicar una versión» en [README.md](README.md).
   entrada y una salida pasiva en la pared de enfrente, y la web deja de llamar «de extracción»
   al ventilador: ahora es «de renovación», y la función se muestra como «Renovación de aire
   (ventilador)». En la API sigue siendo `extraccion`.
+- (web) **La web se ve como Home Assistant.** Para que la web y la app de Home Assistant sean
+  la misma cosa, toma el tema por defecto de su panel: fondo gris claro (negro en oscuro),
+  tarjetas blancas de 12 px de radio, su azul como color de acción (un poco más oscuro en claro
+  para pasar AA), sus verde, ámbar, rojo y azul de estado, la letra Roboto (sale IBM Plex Sans;
+  IBM Plex Mono se queda para el código) con sus pasos de 12, 14, 16, 24 y 28 px, títulos de
+  página más contenidos, botones e insignias en pastilla y la entrada activa de la barra con
+  el fondo tintado, como la suya. El icono de la seta no cambia. Los colores siguen saliendo
+  de `src/lib/paleta.ts`, con el contraste AA comprobado en los dos temas.
+- (web) **@bardioc/ui como galería de componentes.** `Boton` y `BotonEnlace` son su `Button`,
+  `Chip` su `Badge` y los campos de texto de `Campo` su `Input` y su `Textarea`, con la misma
+  API en español y el mismo HTML de siempre, que sigue funcionando sin JavaScript. Su CSS va ya
+  compilado (sin Tailwind en la web), con sus capas intercaladas con las nuestras y sus tokens
+  atados a los de la web (`estilos/bardioc.css`), así que siguen el tema claro, el oscuro y «más
+  contraste». Se quedan nativos, a propósito, el `<select>`, las casillas y los radios (los suyos
+  necesitan JavaScript), los plegables, el modal de confirmación, `Aviso` y `Tarjeta`. Detalle
+  en `web/README.md`, «Componentes de Bardioc». La imagen lleva los avisos de licencia de sus
+  dependencias.
+- (web) **setops como app de Home Assistant.** El repositorio es además un repositorio de apps
+  de Home Assistant (`repository.yaml` y `home-assistant/setops/`): en HA OS o Supervised se
+  añade `https://github.com/devenirmovimiento/setops` en **Ajustes › Apps › Repositorios**, se
+  instala **setops** y la web sale en la barra lateral (ingress), con sus opciones de zona
+  horaria, días de lecturas por minuto, descubrimiento mDNS, contraseña propia, copias en
+  `/share` y otras variables. Usa la imagen nueva `ghcr.io/devenirmovimiento/setops-ha`, para
+  amd64 y aarch64, publicada con la web y con su mismo número. Detalle en
+  [docs/home-assistant.md](docs/home-assistant.md).
+- (web) **La web funciona bajo una ruta base.** Compilada con `SETOPS_RUTA_BASE` (como
+  `/setops`), todas sus direcciones van debajo: también los `<a>`, formularios, imágenes,
+  descargas CSV, `fetch`, el flujo de avisos, el manifiesto y las letras, que ahora Next sirve
+  desde `/_next/static/`. `tests/ruta-base.test.ts` falla si se vuelve a escribir una
+  dirección sin `conRutaBase()` donde Next no la pone solo. Sin esa variable, nada cambia.
+- (web) **La imagen se construye para arm64 sin emular.** La compilación corre en la
+  arquitectura de la máquina y la imagen final solo copia (con el sharp de su arquitectura),
+  así que `scripts/publicar.sh` publica `setops-web` y `setops-ha` para amd64 y arm64 sin QEMU.
+  El usuario de la imagen sigue siendo `setops` (uid 100, gid 101).
 
 ## Web 0.20.0 — 2026-12-14
 

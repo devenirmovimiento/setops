@@ -64,7 +64,7 @@ export type TonoEstado = "exito" | "aviso" | "peligro" | "neutro";
 
 /** Color del borde de la píldora de estado: variable de los estilos y su valor de respaldo. */
 export const COLORES_ESTADO: Record<TonoEstado, readonly [variable: string, respaldo: string]> = {
-  exito: deLaPaleta("--exito", "musgo"),
+  exito: deLaPaleta("--exito", "verde"),
   aviso: deLaPaleta("--aviso", "ambar"),
   peligro: deLaPaleta("--peligro", "rojo"),
   neutro: deLaPaleta("--texto-secundario", "suave"),

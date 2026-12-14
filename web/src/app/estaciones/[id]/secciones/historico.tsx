@@ -21,6 +21,7 @@ import { Explicacion, Seccion, EstadoVacio } from "../../../componentes/comparti
 import { Grafica, type ActuadorFranja } from "../../../componentes/grafica";
 import { SelectorSegmentado } from "../../../componentes/selector-segmentado";
 import type { ContextoPanel, Pintores } from "./contexto";
+import { conRutaBase } from "@/lib/ruta-base";
 
 const ACTUADORES_FRANJA = {
   atomizador_a: { campo: "atomizador_a_on", nombre: "Atomizador A", verbo: "ha nebulizado" },
@@ -267,7 +268,7 @@ export function SeccionHistorico({ ctx }: { ctx: ContextoPanel }) {
         <div className="exportar">
           <p>
             Descargar las lecturas de cada minuto, sin promediar, en CSV:{" "}
-            <a href={`/estaciones/${estacion.id}/exportar.csv`} download>
+            <a href={conRutaBase(`/estaciones/${estacion.id}/exportar.csv`)} download>
               últimos 30 días
             </a>{" "}
             o entre dos fechas.
@@ -275,7 +276,7 @@ export function SeccionHistorico({ ctx }: { ctx: ContextoPanel }) {
               ? ` Solo quedan las de los últimos ${retencion} ${retencion === 1 ? "día" : "días"}: si pides fechas anteriores, el archivo sale incompleto y su nombre termina en «-incompleto».`
               : ""}
           </p>
-          <form className="fila fila-continua hueco-3 exportar-fechas" action={`/estaciones/${estacion.id}/exportar.csv`} method="get">
+          <form className="fila fila-continua hueco-3 exportar-fechas" action={conRutaBase(`/estaciones/${estacion.id}/exportar.csv`)} method="get">
             <Campo etiqueta="Desde">
               <input type="date" name="desde" required />
             </Campo>

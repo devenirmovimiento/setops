@@ -2,10 +2,10 @@
 
 // Enlaces <a> a propósito: una recarga completa, no la navegación del enrutador, cuya
 // plantilla es la que ha fallado.
-/* eslint-disable @next/next/no-html-link-for-pages */
 
 import "./globals.css";
 import { Boton } from "./componentes/boton";
+import { conRutaBase } from "@/lib/ruta-base";
 
 /**
  * Error en la propia plantilla de la web (layout.tsx): sustituye a toda la página, así que
@@ -19,10 +19,10 @@ export default function ErrorGlobal({ reset }: { error: Error & { digest?: strin
       </head>
       <body>
         <header className="cabecera">
-          <a href="/" className="marca">
+          <a href={conRutaBase("/")} className="marca">
             {/* El icono de la web, un SVG de 1 kB: sin optimizar a propósito. */}
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/icon.svg" alt="" width={28} height={28} className="marca-icono" />
+            <img src={conRutaBase("/icon.svg")} alt="" width={28} height={28} className="marca-icono" />
             setops
           </a>
           <span className="lema">estaciones de fructificación</span>
@@ -38,7 +38,7 @@ export default function ErrorGlobal({ reset }: { error: Error & { digest?: strin
               <Boton type="button" onClick={() => reset()}>
                 Reintentar
               </Boton>
-              <a href="/" className="enlace-panel">
+              <a href={conRutaBase("/")} className="enlace-panel">
                 Ir a la portada
               </a>
             </p>

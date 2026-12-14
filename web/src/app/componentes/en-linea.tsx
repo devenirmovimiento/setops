@@ -3,6 +3,7 @@
 // queda en su texto. Lo demás, tal cual: sin HTML crudo.
 
 import type { ReactNode } from "react";
+import { conRutaBase } from "@/lib/ruta-base";
 
 /** Markdown en línea del CHANGELOG: `código`, **negrita** y [enlaces](…); lo demás, tal cual. */
 export function partesEnLinea(texto: string): ReactNode[] {
@@ -15,7 +16,7 @@ export function partesEnLinea(texto: string): ReactNode[] {
     else if (m[2] !== undefined) partes.push(<strong key={m.index}>{m[2]}</strong>);
     else if (/^https?:\/\//.test(m[4])) {
       partes.push(
-        <a key={m.index} href={m[4]} rel="noreferrer">
+        <a key={m.index} href={conRutaBase(m[4])} rel="noreferrer">
           {m[3]}
         </a>,
       );

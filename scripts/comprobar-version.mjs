@@ -9,7 +9,8 @@
 //
 // Firmware: SETOPS_VERSION en firmware/include/config.h y "version" en
 // firmware/lib/setops_core/library.json. Etiqueta firmware-vX.Y.Z.
-// Web: "version" en web/package.json y en web/package-lock.json (raíz y paquete "").
+// Web: "version" en web/package.json y en web/package-lock.json (raíz y paquete ""), y la de
+// la app de Home Assistant (home-assistant/setops/config.yaml), que es la etiqueta de su imagen.
 // Etiqueta web-vX.Y.Z.
 // Sin --etiqueta mira las etiquetas que apuntan a HEAD (si hay git); las que no
 // empiezan por firmware-v ni web-v se ignoran.
@@ -94,6 +95,12 @@ export function fuentesDeVersion(raiz, errores) {
     if (bloqueo.packages?.[""]) {
       fuentes.web.push(['web/package-lock.json (packages[""])', bloqueo.packages[""].version ?? null]);
     }
+  }
+  const app = leer(raiz, "home-assistant/setops/config.yaml", errores);
+  if (app !== null) {
+    const m = app.match(/^version:\s*["']?([^"'\s#]+)["']?\s*(?:#.*)?$/m);
+    if (!m) errores.push("home-assistant/setops/config.yaml: no se encuentra «version:»");
+    fuentes.web.push(["home-assistant/setops/config.yaml", m ? m[1] : null]);
   }
   return fuentes;
 }

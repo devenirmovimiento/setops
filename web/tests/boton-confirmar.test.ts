@@ -25,7 +25,7 @@ describe("BotonConfirmar", () => {
     expect(html).toMatch(/^<details[^>]*data-boton-confirmar[^>]*>/);
     expect(html).not.toMatch(/<details[^>]*\sopen/);
     const summary = html.indexOf("<summary");
-    const boton = html.indexOf('<button type="submit"');
+    const boton = html.search(/<button [^>]*type="submit"/);
     expect(summary).toBeGreaterThan(-1);
     expect(boton).toBeGreaterThan(summary);
     expect(html.indexOf("</details>")).toBeGreaterThan(boton);

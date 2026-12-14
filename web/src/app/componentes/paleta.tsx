@@ -26,6 +26,7 @@ import Link from "./enlace";
 import { IconoNav } from "./icono-nav";
 import { EnlaceResultado, Resaltado, vaConCargaNormal } from "./resaltado";
 import { useModal } from "./usar-modal";
+import { conRutaBase } from "@/lib/ruta-base";
 
 /** Dónde está la página de resultados, con la consulta. */
 export function rutaBuscar(consulta: string): string {
@@ -94,7 +95,7 @@ export function DialogoPaleta({ alCerrar, inicial }: { alCerrar: () => void; ini
     const espera = setTimeout(
       async () => {
         try {
-          const respuesta = await fetch(`/api/buscar?q=${encodeURIComponent(buscada)}`, {
+          const respuesta = await fetch(conRutaBase(`/api/buscar?q=${encodeURIComponent(buscada)}`), {
             signal: cancelar.signal,
             headers: { Accept: "application/json" },
           });
@@ -142,7 +143,7 @@ export function DialogoPaleta({ alCerrar, inicial }: { alCerrar: () => void; ini
     // Intro abre la opción activa; sin ninguna, el formulario lleva a la página de resultados.
     if (e.key === "Enter" && opcionActiva && !buscando) {
       e.preventDefault();
-      if (vaConCargaNormal(opcionActiva.href)) window.location.assign(opcionActiva.href);
+      if (vaConCargaNormal(opcionActiva.href)) window.location.assign(conRutaBase(opcionActiva.href));
       else router.push(opcionActiva.href);
       alCerrar();
     }
@@ -172,7 +173,7 @@ export function DialogoPaleta({ alCerrar, inicial }: { alCerrar: () => void; ini
     >
       <form
         className="paleta-campo"
-        action="/buscar"
+        action={conRutaBase("/buscar")}
         method="get"
         role="search"
         onSubmit={(e) => {

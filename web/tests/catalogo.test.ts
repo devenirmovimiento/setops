@@ -109,12 +109,13 @@ describe("catálogo de componentes", () => {
     // Botones: las cuatro variantes con sus estados, el pequeño, inactivo, ocupado y el enlace.
     const botones = /<section id="botones"[\s\S]*?<\/section>/.exec(html)?.[0] ?? "";
     for (const texto of ["Aplicar a la estación", "Guardar como perfil", "Descartar los cambios", "Sí, borrar", "hover", "foco", "Pequeño"]) {
-      expect(botones, texto).toMatch(new RegExp(`<button type="button"[^>]*>${texto}</button>`));
+      expect(botones, texto).toMatch(new RegExp(`<button [^>]*type="button"[^>]*>${texto}</button>`));
     }
-    expect(botones).toMatch(/<button type="button"[^>]*disabled="">/);
-    expect(botones).toMatch(/<button type="button"[^>]*disabled="" aria-busy="true">/);
+    // Los atributos, en cualquier orden (Bardioc pone `disabled` antes que los demás).
+    expect(botones).toMatch(/<button (?=[^>]*type="button")(?=[^>]*disabled="")[^>]*>/);
+    expect(botones).toMatch(/<button (?=[^>]*type="button")(?=[^>]*disabled="")(?=[^>]*aria-busy="true")[^>]*>/);
     expect(botones).toMatch(/<a href="#botones"[^>]*>Enlace<\/a>/);
-    expect(botones).toMatch(/<a [^>]*aria-disabled="true">Enlace sin destino<\/a>/);
+    expect(botones).toMatch(/<a (?=[^>]*aria-disabled="true")[^>]*>Enlace sin destino<\/a>/);
     // Chip y Aviso: el mismo vocabulario de tonos.
     for (const tono of ["info", "exito", "aviso", "peligro", "neutro"]) expect(html).toContain(`data-tono="${tono}"`);
     // MensajeResultado: bien, mal, con errores y esperando.
@@ -135,9 +136,9 @@ describe("catálogo de componentes", () => {
     expect(tarjetas).toMatch(/>caja2<\/a><\/h3><span[^>]*data-tono="peligro">sin conexión<\/span><\/div><p[^>]*>Último estado conocido/);
     expect(html).toContain("<caption>Cosechas del cultivo, por oleada</caption>");
     // Campos: con unidad, cambiado, no válido (aria-invalid y su error) y la casilla.
-    expect(html).toMatch(/<input id="ej-objetivo" type="number"[^>]*><span[^>]*>%<\/span>/);
+    expect(html).toMatch(/<input (?=[^>]*id="ej-objetivo")(?=[^>]*type="number")[^>]*><span[^>]*>%<\/span>/);
     expect(html).toContain('<label for="ej-banda">Banda (cambiado)</label>');
-    expect(html).toMatch(/<input id="ej-maximo" type="number"[^>]*aria-describedby="ej-maximo-error" aria-invalid="true"/);
+    expect(html).toMatch(/<input (?=[^>]*id="ej-maximo")(?=[^>]*type="number")(?=[^>]*aria-describedby="ej-maximo-error")(?=[^>]*aria-invalid="true")/);
     expect(html).toMatch(/<small id="ej-maximo-error"[^>]*>Entre 400 y 5000 ppm\.<\/small>/);
     expect(html).toContain('<input id="ej-casilla" type="checkbox"');
     expect(html).toMatch(/<fieldset[^>]*role="radiogroup"/);

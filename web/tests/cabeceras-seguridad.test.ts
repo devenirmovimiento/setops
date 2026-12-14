@@ -35,4 +35,23 @@ describe("cabeceras de seguridad", () => {
     expect(politica).toContain("connect-src 'self' ws: wss:");
     expect(politica).toContain("frame-ancestors 'none'");
   });
+
+  it("la imagen de Home Assistant admite solo marcos de su misma dirección", () => {
+    const cabeceras = comoMapa(cabecerasSeguridad(false, { enMarco: true }));
+    expect(cabeceras.get("x-frame-options")).toBe("SAMEORIGIN");
+    const politica = cabeceras.get("content-security-policy")!;
+    expect(politica).toContain("frame-ancestors 'self'");
+    expect(politica).not.toContain("frame-ancestors 'none'");
+    // Lo demás, igual de estricto que sin marco.
+    expect(politica.replace("frame-ancestors 'self'", "frame-ancestors 'none'")).toBe(politicaContenido(false));
+  });
+
+  it("sin SETOPS_HOME_ASSISTANT, next.config.ts prohíbe cualquier marco", async () => {
+    // El test corre sin esa variable: es la configuración de cualquier imagen que no sea la de Home Assistant.
+    expect(process.env.SETOPS_HOME_ASSISTANT ?? "").toBe("");
+    const [regla] = await configuracion.headers!();
+    const cabeceras = comoMapa(regla.headers);
+    expect(cabeceras.get("x-frame-options")).toBe("DENY");
+    expect(cabeceras.get("content-security-policy")).toContain("frame-ancestors 'none'");
+  });
 });

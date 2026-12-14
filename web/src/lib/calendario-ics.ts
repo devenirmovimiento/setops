@@ -7,6 +7,7 @@ import { eventosCalendario, leerPeticionCalendario, type OpcionesCalendario } fr
 import { calendarioIcal } from "./ical";
 import { sumarDias, inicioDelDia } from "./tareas";
 import { zonaHoraria } from "./zona-horaria";
+import { RUTA_BASE } from "./ruta-base";
 
 /** Días hacia atrás y hacia delante que lleva el archivo. */
 export const DIAS_ICAL = { antes: 90, despues: 366 } as const;
@@ -29,7 +30,7 @@ export function respuestaCalendarioIcal(
     db: opciones.db,
     mantenimiento: opciones.mantenimiento,
   });
-  return new Response(calendarioIcal(eventos, { zona, ahora_s, origen: url.origin }), {
+  return new Response(calendarioIcal(eventos, { zona, ahora_s, origen: url.origin + RUTA_BASE }), {
     headers: {
       "Content-Type": "text/calendar; charset=utf-8",
       "Content-Disposition": 'inline; filename="setops.ics"',

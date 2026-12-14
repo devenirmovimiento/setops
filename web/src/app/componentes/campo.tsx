@@ -1,4 +1,5 @@
-import { cloneElement, isValidElement, useId, type AriaAttributes, type ReactElement, type ReactNode } from "react";
+import { cloneElement, createElement, isValidElement, useId, type AriaAttributes, type ReactElement, type ReactNode } from "react";
+import { AreaTextoShadcn, EntradaBardioc } from "./bardioc";
 
 /**
  * Campos de formulario de toda la web. Un campo no se escribe a mano (`className="campo"`): se
@@ -10,6 +11,12 @@ import { cloneElement, isValidElement, useId, type AriaAttributes, type ReactEle
  * pone lo que lo enlaza con su etiqueta y sus textos: `id` (el suyo, el de la prop `id` o uno
  * nuevo), `aria-describedby` (la ayuda, el error y los que ya trajera), `aria-invalid` si hay
  * error y `required` si es obligatorio. Todo es HTML: funciona sin JavaScript.
+ *
+ * En `Campo`, un `<input>` de texto (número, fecha, búsqueda…) se pinta con el `Input` de
+ * @bardioc/ui y un `<textarea>` con el de sus primitivas de shadcn (web/README.md, «Componentes
+ * de Bardioc»): siguen siendo el mismo elemento HTML, con sus atributos. El `<select>`, las
+ * casillas, los radios y los archivos se quedan nativos: los de Bardioc son de Radix y sin
+ * JavaScript no funcionan.
  */
 
 type PropsControl = Pick<AriaAttributes, "aria-describedby" | "aria-labelledby" | "aria-invalid"> & {
@@ -65,6 +72,19 @@ function useControl(
     required: obligatorio || props.required,
   });
   return { idControl, idAyuda, idError, conProps };
+}
+
+/** Los `<input>` que no son de texto: se quedan nativos (`Opcion`, `CampoCasilla`, archivos…). */
+const INPUTS_NATIVOS = new Set(["checkbox", "radio", "hidden", "file", "range", "color", "submit", "button", "reset", "image"]);
+
+/** El control de texto, con el componente de Bardioc que le toca; lo demás, tal cual. */
+function conBardioc(control: ReactElement): ReactElement {
+  const props = control.props as Record<string, unknown>;
+  if (control.type === "textarea") return createElement(AreaTextoShadcn, { ...props, key: control.key });
+  if (control.type === "input" && !INPUTS_NATIVOS.has(String(props.type ?? "text"))) {
+    return createElement(EntradaBardioc, { ...props, key: control.key });
+  }
+  return control;
 }
 
 function Textos({ ayuda, error, idAyuda, idError }: { ayuda?: ReactNode; error?: ReactNode; idAyuda?: string; idError?: string }) {
@@ -136,14 +156,15 @@ export function Campo({
     obligatorio,
     etiquetadoPor: etiquetaComo === "texto" ? `campo${idEtiqueta}` : undefined,
   });
+  const deBardioc = conBardioc(conProps);
   const control =
     unidad !== undefined ? (
       <div className="con-unidad fila fila-continua">
-        {conProps}
+        {deBardioc}
         <span className="unidad">{unidad}</span>
       </div>
     ) : (
-      conProps
+      deBardioc
     );
   return (
     <div className={clases("campo", { estado, error, className })}>

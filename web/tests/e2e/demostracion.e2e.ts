@@ -211,7 +211,7 @@ describe("web con una base sembrada", () => {
     expect(lineasCsv.some((l) => /,caja2,[\d.]+,$/.test(l))).toBe(true);
 
     const ficha = await html(`/estaciones/${caja1.id}/composicion`);
-    expect(ficha).toMatch(/<input id="consumo-caudal_atomizador_a"[^>]*name="caudal_atomizador_a"[^>]*value="300"/);
+    expect(ficha).toMatch(/<input (?=[^>]*id="consumo-caudal_atomizador_a")(?=[^>]*name="caudal_atomizador_a")(?=[^>]*value="300")/);
   });
 
   it("la exportación CSV trae la cabecera y una fila por minuto con todas sus columnas", async () => {
@@ -259,8 +259,8 @@ describe("web con una base sembrada", () => {
 
     // «Placa y composición» deja poner el consumo de las añadidas (la placa no responde: salen de la composición vista).
     const ficha = await html(`/estaciones/${caja1.id}/composicion`);
-    expect(ficha).toMatch(/<input id="consumo-caudal_atomizador_c"[^>]*name="caudal_atomizador_c"[^>]*value="300"/);
-    expect(ficha).toMatch(/<input id="consumo-potencia_luz"[^>]*name="potencia_luz"[^>]*value="6"/);
+    expect(ficha).toMatch(/<input (?=[^>]*id="consumo-caudal_atomizador_c")(?=[^>]*name="caudal_atomizador_c")(?=[^>]*value="300")/);
+    expect(ficha).toMatch(/<input (?=[^>]*id="consumo-potencia_luz")(?=[^>]*name="potencia_luz")(?=[^>]*value="6")/);
     expect(ficha).not.toContain('name="caudal_luz"');
 
     // Su composición: las cuatro añadidas al principio y el cambio de conmutador, ya probado.

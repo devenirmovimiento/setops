@@ -6,6 +6,7 @@
 import { cookies } from "next/headers";
 import { COOKIE_AL_ABRIR, leerAlAbrir, rutaAlAbrir } from "@/lib/aplicacion";
 import { modoDemo } from "@/lib/demo";
+import { conRutaBase } from "@/lib/ruta-base";
 
 export const dynamic = "force-dynamic";
 
@@ -13,7 +14,8 @@ export async function GET() {
   const eleccion = leerAlAbrir((await cookies()).get(COOKIE_AL_ABRIR)?.value);
   return new Response(null, {
     status: 307,
-    // Relativa: tras un proxy, la URL que ve el servidor no es la del navegador.
-    headers: { Location: rutaAlAbrir(eleccion, modoDemo()), "Cache-Control": "no-store" },
+    // Relativa: tras un proxy, la URL que ve el servidor no es la del navegador. Con la ruta base
+    // (src/lib/ruta-base.ts), que una cabecera escrita a mano no lleva sola.
+    headers: { Location: conRutaBase(rutaAlAbrir(eleccion, modoDemo())), "Cache-Control": "no-store" },
   });
 }

@@ -285,7 +285,7 @@ describe("web contra el simulador", () => {
     expect(seccion).toContain("Calibrar el sensor de CO₂");
     expect(seccion).not.toContain("data-sin-capacidad");
     // Los ajustes se mandan a la placa; los pasos de la calibración van plegados.
-    expect(seccion).toMatch(/<button type="submit"[^>]*>Aplicar a la estación<\/button>/);
+    expect(seccion).toMatch(/<button (?=[^>]*type="submit")[^>]*>Aplicar a la estación<\/button>/);
     expect(seccion).toMatch(/<details[^>]*data-pasos-calibracion="true">/);
   });
 

@@ -43,7 +43,7 @@ const raiz = new Map(
   ),
 );
 
-/** Sigue los alias (`--exito: var(--musgo)`) hasta un color de la paleta. */
+/** Sigue los alias (`--exito: var(--verde)`) hasta un color de la paleta. */
 function tonoDe(variable: string): string {
   let nombre = variable.replace(/^--/, "");
   for (let i = 0; i < 5; i++) {
@@ -79,7 +79,7 @@ describe("paleta", () => {
       expect(fuente, ruta).not.toMatch(/["'`]#[0-9a-fA-F]{3,8}\b|\brgba?\(\d/);
       expect(fuente, ruta).toMatch(/from "(?:\.\.?\/|@\/lib\/)paleta"/);
     }
-    expect(COLORES_ICONO).toEqual({ fondo: valorEn("musgo", "claro"), sombrero: valorEn("ambar", "oscuro"), pie: valorEn("papel", "claro") });
+    expect(COLORES_ICONO).toEqual({ fondo: valorEn("icono-fondo", "claro"), sombrero: valorEn("icono-sombrero", "oscuro"), pie: valorEn("icono-pie", "claro") });
     expect(COLOR_FONDO).toBe(valorEn("fondo", "claro"));
     expect(leer("src/app/layout.tsx")).toContain('color: valorEn("fondo", "claro")');
     expect(leer("src/app/layout.tsx")).toContain('color: valorEn("fondo", "oscuro")');
@@ -136,10 +136,10 @@ describe("las hojas solo usan la capa semántica", () => {
   });
 
   it("el lector distingue lo que vale de lo que no", () => {
-    const [d] = declaraciones("x.css", ".a { color: var(--musgo); --serie: var(--tinta) }");
-    expect(d).toEqual({ hoja: "x.css", selector: ".a", propiedad: "color", valor: "var(--musgo)" });
+    const [d] = declaraciones("x.css", ".a { color: var(--primario); --serie: var(--tinta) }");
+    expect(d).toEqual({ hoja: "x.css", selector: ".a", propiedad: "color", valor: "var(--primario)" });
     expect(declaraciones("x.css", ".a { --serie: var(--tinta) }")[0].propiedad).toBe("--serie");
-    expect(tonoDe("--exito")).toBe("musgo");
+    expect(tonoDe("--exito")).toBe("verde");
     expect(tonoDe("--cable-rojo")).toBe("cable-rojo");
   });
 });

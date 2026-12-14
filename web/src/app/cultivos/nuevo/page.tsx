@@ -46,6 +46,7 @@ import { Chip } from "@/app/componentes/chip";
 import { Ilustracion, ilustracionDeEspecie } from "@/app/componentes/ilustracion";
 import { Aviso } from "@/app/componentes/aviso";
 import { formatoFecha } from "@/lib/fechas";
+import { conRutaBase } from "@/lib/ruta-base";
 
 export const dynamic = "force-dynamic";
 
@@ -131,7 +132,7 @@ export default async function NuevoCultivo({ searchParams }: { searchParams: Pro
                 {ocultos()}
                 <Boton type="submit">Empezar el cultivo</Boton>
               </form>
-              <form method="get" action="/cultivos/nuevo">
+              <form method="get" action={conRutaBase("/cultivos/nuevo")}>
                 {ocultos()}
                 <Boton type="submit" name="paso" value="con-que" variante="secundario" data-anterior="con-que">
                   Atrás: Con qué
@@ -140,7 +141,7 @@ export default async function NuevoCultivo({ searchParams }: { searchParams: Pro
             </div>
           </Resumen>
         ) : (
-          <form method="get" action="/cultivos/nuevo" className="formulario-cultivo formulario-asistente pila hueco-4" data-formulario={`asistente-${paso}`}>
+          <form method="get" action={conRutaBase("/cultivos/nuevo")} className="formulario-cultivo formulario-asistente pila hueco-4" data-formulario={`asistente-${paso}`}>
             {ocultos(paso)}
             {paso === "que" ? <PasoQue estado={estado} /> : null}
             {paso === "como" ? <PasoComo estado={estado} zona={zona} /> : null}

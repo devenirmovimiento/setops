@@ -10,6 +10,7 @@ import type { ErrorCampo } from "@/lib/cableado/configurador";
 import { pinSensor, type Configuracion, type PinSensor } from "@/lib/cableado/datos";
 import { Boton } from "@/app/componentes/boton";
 import { Campo } from "@/app/componentes/campo";
+import { conRutaBase } from "@/lib/ruta-base";
 
 function Pin({
   nombre,
@@ -59,7 +60,7 @@ export function FormularioConfigurador({
   ];
   const errorDe = (campo: string) => errores.filter((e) => e.campo === campo);
   return (
-    <form method="get" action="/referencia/cableado" className="configurador" data-configurador>
+    <form method="get" action={conRutaBase("/referencia/cableado")} className="configurador" data-configurador>
       <input type="hidden" name="e" value="1" />
       <input type="hidden" name="n" value={c.salidas.length} />
 

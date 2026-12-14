@@ -212,6 +212,19 @@ describe.skipIf(!navegador)("teclado y accesibilidad en el navegador", () => {
   it("el panel derecho recibe el foco al abrirse y, al cerrarlo con Escape, vuelve al botón que lo abrió", async () => {
     const p = await abrir("/referencia/componentes");
     const boton = p.locator('[data-abre-panel="ejemplo"]');
+    // Tras hidratar, React vuelve a pintar esta página desde cero (un error de hidratación #418
+    // que ya estaba en main y no sale en `next dev`): el botón de antes se descarta, y un foco o
+    // un Enter que caen en él se pierden. Se espera a que el botón sea un nodo que no cambia.
+    await expect
+      .poll(
+        async () => {
+          const nodo = await boton.elementHandle();
+          await p.waitForTimeout(300);
+          return (await nodo?.evaluate((n) => n.isConnected)) ?? false;
+        },
+        { timeout: 10_000 },
+      )
+      .toBe(true);
     await boton.focus();
     await p.keyboard.press("Enter");
     await p.locator('aside[data-panel="ejemplo"]').waitFor();

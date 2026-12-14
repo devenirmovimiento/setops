@@ -56,6 +56,19 @@
   color: var(--peligro);
 }
 
+/* Los controles de texto de `Campo` son el `Input` de Bardioc y el `Textarea` de shadcn
+   (`campo.tsx`), con `data-slot`. Bardioc los deja en 32 px: aquí, el alto de un campo de Home
+   Assistant, con el texto a su tamaño base (en el móvil, por debajo de 16 px el navegador
+   amplía la página al enfocarlo). */
+.campo :is([data-slot="input"], [data-slot="textarea"]) {
+  min-height: 2.5rem;
+  font-size: var(--letra-base);
+}
+
+.campo [data-slot="input"] {
+  height: auto;
+}
+
 .campo.cambiado input {
   border-color: var(--aviso-borde);
   background: var(--aviso-fondo);
@@ -259,6 +272,10 @@
     display: inline-flex;
     align-items: center;
     gap: var(--espacio-3);
+    min-height: var(--toque-min);
+  }
+
+  .campo :is([data-slot="input"], [data-slot="textarea"]) {
     min-height: var(--toque-min);
   }
 }

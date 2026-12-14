@@ -452,8 +452,8 @@ describe("aviso temporal", () => {
     expect(html).toMatch(/^<div [^>]*role="status"[^>]*data-avisos-temporales="true">/);
     expect(html).toMatch(/<div [^>]*data-aviso-temporal="42"><svg.*?<\/svg><p[^>]*>Tarea borrada\.<\/p>/);
     expect(html).not.toContain("data-error");
-    expect(html).toMatch(/<form[^>]*><input type="hidden" name="tipo" value="tarea"\/><input type="hidden" name="id" value="7"\/><button type="submit"[^>]*>Deshacer<\/button><\/form>/);
-    expect(html).toMatch(/<form[^>]*><button type="submit"[^>]*aria-label="Cerrar el aviso"/);
+    expect(html).toMatch(/<form[^>]*><input type="hidden" name="tipo" value="tarea"\/><input type="hidden" name="id" value="7"\/><button (?=[^>]*type="submit")[^>]*>Deshacer<\/button><\/form>/);
+    expect(html).toMatch(/<form[^>]*><button (?=[^>]*type="submit")[^>]*aria-label="Cerrar el aviso"/);
 
     compartida.cookies.set(COOKIE_AVISO, codificarAviso({ texto: "No se ha recuperado.", marca: 43, error: true }));
     const error = renderToStaticMarkup(await AvisoDeLaAccion());
@@ -578,7 +578,7 @@ describe("en pantalla", () => {
     expect(html).toContain("se borra del todo en 28 días");
     expect(html).toContain("se borra del todo en 30 días");
     // Recuperar: un formulario por fila, sin preguntar. Borrar del todo: con su confirmación.
-    expect(html.match(/<button type="submit"[^>]*aria-label="Recuperar [^"]+"[^>]*>Recuperar<\/button>/g)).toHaveLength(3);
+    expect(html.match(/<button (?=[^>]*type="submit")[^>]*aria-label="Recuperar [^"]+"[^>]*>Recuperar<\/button>/g)).toHaveLength(3);
     expect(html).toContain('aria-label="Recuperar la tarea «Comprar paja»"');
     expect(html.match(/<details[^>]*data-boton-confirmar[^>]*><summary aria-label="Borrar del todo [^"]+">Borrar del todo…<\/summary>/g)).toHaveLength(3);
     expect(html).toContain("La anotación se borra de verdad, con su foto. No se puede deshacer.");
