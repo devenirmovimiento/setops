@@ -659,7 +659,7 @@ export class MotorAlertas {
    */
   private co2NoBaja(db: DatabaseSync, estacionId: number, ahora: number): Condicion[] | null {
     const ventana = this.config.co2NoBajaMs!;
-    // Cualquier ventilador de extracción: el más encendido de cada minuto.
+    // Cualquier ventilador de renovación: el más encendido de cada minuto.
     const anadidos = tieneSalidasAnadidas(estacionId, "extraccion", db);
     const ventilador = anadidos
       ? `MAX(COALESCE(ventilador_on, 0), COALESCE(${sqlFraccionAnadidas("extraccion")}, 0))`
@@ -688,7 +688,7 @@ export class MotorAlertas {
         gravedad: "aviso",
         titulo: "el CO₂ no baja con el ventilador encendido",
         mensaje: anadidos
-          ? `Los ventiladores de extracción han estado encendidos el ${n(encendido * 100, 0)} % de los últimos ${duracion(ventana)} y el CO₂ ${cambio}: revisa el filtro (saturado) y que los ventiladores giren`
+          ? `Los ventiladores de renovación han estado encendidos el ${n(encendido * 100, 0)} % de los últimos ${duracion(ventana)} y el CO₂ ${cambio}: revisa el filtro (saturado) y que los ventiladores giren`
           : `El ventilador ha estado encendido el ${n(encendido * 100, 0)} % de los últimos ${duracion(ventana)} y el CO₂ ${cambio}: revisa el filtro (saturado) y que el ventilador gire`,
         desde: ahora - ventana,
       },

@@ -245,7 +245,7 @@ describe("salidas", () => {
 });
 
 describe("salidas por función", () => {
-  it("«algún atomizador» y «algún ventilador de extracción» miran también las salidas añadidas", async () => {
+  it("«algún atomizador» y «algún ventilador de renovación» miran también las salidas añadidas", async () => {
     regla({ tipo: "actuador", actuador: "humedad", modo: "encendido", minutos: 30 }, undefined, { ambito: "e:1" });
     regla({ tipo: "actuador", actuador: "extraccion", modo: "sin_encender", minutos: 60 }, undefined, { ambito: "e:2" });
     regla({ tipo: "actuador", actuador: "luz", modo: "encendido", minutos: 30 }, undefined, { ambito: "e:2" });

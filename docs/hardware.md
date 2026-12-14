@@ -12,12 +12,16 @@ Si algo no funciona, o para el mantenimiento periódico de la caja:
 | SHT45 (temperatura y humedad, I²C 0x44) | 2 | Humedad de referencia | 1 |
 | SCD40 (CO₂ + T/HR, I²C 0x62) | 2 | CO₂ | 1 |
 | Atomizador ultrasónico de 20 mm | 4 | Humidificación | 2 |
-| Ventilador USB sin escobillas de 50 mm, 5 V | 2 | Extracción / renovación | 1 |
+| Ventilador USB sin escobillas de 50 mm, 5 V | 2 | Meter aire por el HEPA / renovación | 1 |
 | Calentador de tela USB de 5 V, de 5 almohadillas | 1 | Calefacción | 2 almohadillas (la quinta, de repuesto) |
-| Filtro HEPA | 3 | Filtrar el aire que entra | 1 (+1 repuesto) |
+| Filtro HEPA | 3 | En la entrada: filtrar el aire que mete el ventilador | 1 (+1 repuesto) |
 | Interruptor de flotador (opcional; contacto libre de tensión, cuerpo de plástico) | 2 | Sensor de nivel del depósito: apaga los atomizadores sin agua | 1 |
 | Sonda DS18B20 sumergible con cable (opcional) + resistencia de 4,7 kΩ | 2 | Temperatura del sustrato: solo informa | 1 |
-| Tubo de PVC de 10/13 mm, 5 m | 1 | Entrada y salida de aire | — |
+| Tubo de PVC de 10/13 mm, 5 m | 1 | Salida pasiva de aire | — |
+
+El ventilador **mete** aire en la caja a través del filtro HEPA (sobrepresión: el aire sin
+filtrar no entra por las rendijas) y el aire viejo sale por una salida pasiva en la pared
+opuesta. Cómo se monta: la guía de construcción de la web, pasos 3 y 4.
 
 El SHT45 y el SCD40 comparten el bus I²C (direcciones distintas). El SCD40 mide mal la
 humedad por encima del ~90 %: la HR de control sale del SHT45, y la del SCD40 solo sirve
@@ -39,7 +43,7 @@ envía al sensor en cada arranque de la medida; `sensores.scd40.configurado` en
 **activa**: da por hecho que al menos una vez por semana respira aire libre de 400 ppm y
 toma como 400 la lectura más baja que ve. Dentro de una cámara de fructificación eso no
 pasa nunca (el micelio mantiene el CO₂ alto), así que el sensor iría bajando sus
-lecturas semana a semana y el ventilador extraería cada vez menos. Por eso setops la
+lecturas semana a semana y el ventilador ventilaría cada vez menos. Por eso setops la
 **apaga** de fábrica. Actívala solo si la caja se abre y ventila a fondo, varios minutos,
 al menos una vez por semana.
 
@@ -279,7 +283,7 @@ Un segundo ventilador **dentro** de la caja, que mueve el aire sin renovarlo: re
 niebla y evita que se estratifique la humedad. Va en una salida de función
 «recirculación»: gira unos segundos cada cierto tiempo y, si se marca, mientras nebulizan
 los atomizadores. No depende de ningún sensor; usa el tiempo máximo del ventilador. Lleva
-su diodo en antiparalelo, como el de extracción.
+su diodo en antiparalelo, como el de renovación.
 
 ### Bomba de rellenado (opcional)
 

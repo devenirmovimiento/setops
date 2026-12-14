@@ -12,6 +12,11 @@ publica: «Publicar una versión» en [README.md](README.md).
 - (web) **«Placa y composición» y «Configuración» de una caja ya no se desplazan de lado.** En
   pantallas anchas, los campos con unidad (consumo de las salidas, variante de noche) pedían
   más ancho que su columna.
+- (web) **El ventilador de la caja mete aire a través del HEPA (sobrepresión); no lo extrae.**
+  La guía de construcción, el plano de perforado y la documentación ponen el filtro en la
+  entrada y una salida pasiva en la pared de enfrente, y la web deja de llamar «de extracción»
+  al ventilador: ahora es «de renovación», y la función se muestra como «Renovación de aire
+  (ventilador)». En la API sigue siendo `extraccion`.
 
 ## Web 0.20.0 — 2026-12-14
 

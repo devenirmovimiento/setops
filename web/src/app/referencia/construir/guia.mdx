@@ -7,7 +7,7 @@
   docs/hardware.md, repasa esta guía en el mismo PR.
 */}
 
-Esta guía lleva de una caja de almacenaje vacía a una estación que mantiene sola la humedad, el CO₂ y la temperatura. Es la caja del proyecto: un ESP32 con un SHT45 y un SCD40, dos atomizadores, un ventilador con filtro HEPA y un calentador de dos almohadillas, con un relé KY-019 en cada salida. Si tienes otras piezas (MOSFET en vez de relés, sin calentador, más atomizadores, luz, bomba…), el [configurador de cableado](/referencia/cableado) saca su lista, su esquema y sus pasos; el resto de la guía vale igual.
+Esta guía lleva de una caja de almacenaje vacía a una estación que mantiene sola la humedad, el CO₂ y la temperatura. Es la caja del proyecto: un ESP32 con un SHT45 y un SCD40, dos atomizadores, un ventilador que mete aire a través de un filtro HEPA y un calentador de dos almohadillas, con un relé KY-019 en cada salida. Si tienes otras piezas (MOSFET en vez de relés, sin calentador, más atomizadores, luz, bomba…), el [configurador de cableado](/referencia/cableado) saca su lista, su esquema y sus pasos; el resto de la guía vale igual.
 
 > Las cotas del perforado y la colocación de las piezas son **una propuesta**, igual que el cableado: contrástalas con tus piezas antes de taladrar o de conectar nada. Lo que se ha medido y lo que falta por comprobar está en [docs/hardware.md](https://github.com/devenirmovimiento/setops/blob/main/docs/hardware.md).
 
@@ -34,8 +34,8 @@ Para **una caja**. La lista para dos y lo que falta por comprar o medir, en «Li
 | Pieza | Cantidad | Para qué |
 |---|---|---|
 | Caja de almacenaje de 25 L (25,5 × 41,5 × 35 cm), con tapa | 1 | La cámara de fructificación |
-| Filtro HEPA | 1 (+1 de repuesto) | Filtrar el aire que entra |
-| Tubo de PVC de 10/13 mm (10 mm por dentro, 13 por fuera) | unos 10 cm | La salida de aire |
+| Filtro HEPA | 1 (+1 de repuesto) | En la entrada: filtrar el aire que mete el ventilador |
+| Tubo de PVC de 10/13 mm (10 mm por dentro, 13 por fuera) | unos 10 cm | La salida pasiva de aire |
 | Recipiente para el depósito, de plástico, que quepa en el fondo de la caja | 1 | El agua de los atomizadores |
 | Pasamuros o prensaestopas para cables de unos 20 mm | 1 | Sacar los cables sin dejar un agujero abierto |
 | Caja de plástico para la electrónica, fuera de la cámara | 1 | El ESP32, los relés y las bornas, lejos de la humedad |
@@ -64,16 +64,18 @@ Antes de taladrar, presenta cada pieza en la caja y marca el centro con la cinta
 Tres agujeros:
 
 1. **Entrada de aire**, en una pared corta, alta (unos 25 cm del fondo): un agujero de unos **45 mm** para el ventilador de 50 mm, y cuatro de **3 mm** para sus tornillos, a 40 mm entre centros (la separación habitual de un ventilador de 50 mm; mídela en el tuyo).
-2. **Salida de aire**, en la pared corta de enfrente, baja (unos 10 cm del fondo, siempre por encima del agua del depósito): un agujero de **13 mm**, justo el diámetro exterior del tubo, para que entre apretado.
+2. **Salida de aire pasiva** (sin ventilador), en la pared corta del lado opuesto, baja (unos 10 cm del fondo, siempre por encima del agua del depósito): un agujero de **13 mm**, justo el diámetro exterior del tubo, para que entre apretado.
 3. **Paso de cables**, arriba en la pared de la salida (unos 30 cm del fondo): un agujero del tamaño del pasamuros, unos **20 mm**. Por él salen los cables de los sensores, los atomizadores, el ventilador y el calentador hacia la caja de la electrónica.
 
 Quita las rebabas de los tres. Lo que no sean esos tres agujeros tiene que quedar cerrado: cualquier rendija es una entrada de aire sin filtrar.
 
 ## 4. Entrada de aire con el filtro HEPA y salida
 
+El ventilador **mete** aire en la caja, no lo saca: el filtro HEPA va en la entrada y el aire viejo sale solo, empujado por el que entra, por una **salida pasiva** en el lado opuesto.
+
 - **Ventilador por dentro, soplando hacia dentro**: la flecha de su marco hacia el interior. Así todo el aire que entra pasa por el filtro y la caja queda en ligera sobrepresión, con lo que no entran esporas por las rendijas. Atorníllalo con el cable hacia el paso de cables.
-- **Filtro HEPA por fuera**, tapando el agujero entero: con su marco atornillado o con silicona neutra alrededor, sin huecos por los que el aire pueda saltárselo. Que se pueda cambiar: la web avisa de cambiarlo por horas de ventilador (el recordatorio de mantenimiento del filtro).
-- **Tubo de salida**: un trozo de tubo de 10/13 mm, de unos 10 cm, metido a presión en su agujero, con 2–3 cm por dentro y el resto por fuera, apuntando hacia abajo para que no entre polvo ni goteen dentro las gotas que se condensen. Si entra flojo, un cordón de silicona neutra por fuera.
+- **Filtro HEPA en la entrada, por fuera**, tapando el agujero entero: con su marco atornillado o con silicona neutra alrededor, sin huecos por los que el aire pueda saltárselo. Que se pueda cambiar: la web avisa de cambiarlo por horas de ventilador (el recordatorio de mantenimiento del filtro).
+- **Salida pasiva**: un trozo de tubo de 10/13 mm, de unos 10 cm, metido a presión en su agujero, con 2–3 cm por dentro y el resto por fuera, apuntando hacia abajo para que no entre polvo ni goteen dentro las gotas que se condensen. Si entra flojo, un cordón de silicona neutra por fuera.
 - **Pasamuros**: pasa los cables antes de apretarlo y séllalo. Deja holgura dentro de la caja para poder sacar el depósito.
 
 Si el CO₂ no baja lo bastante con el ventilador encendido, la salida es demasiado estrecha: añade un segundo tubo igual en la misma pared antes que agrandar el agujero.

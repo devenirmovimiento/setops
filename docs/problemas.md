@@ -181,8 +181,8 @@ la humedad llegue a objetivo + banda, que es cuando se apagan.
 - La gráfica de humedad y las franjas de actividad: ¿sube la humedad mientras nebulizan?
 - El agua del depósito.
 - Las consignas: objetivo y banda de humedad, tiempo máximo y pausa.
-- Cuánto ventila la caja (renovación y CO₂ máximo): el ventilador extrae aire y mete aire
-  fresco.
+- Cuánto ventila la caja (renovación y CO₂ máximo): el ventilador mete aire fresco por el
+  HEPA y el de dentro sale por la salida pasiva.
 
 **Qué hacer.** Rellena el depósito si falta agua y revisa que los dos atomizadores
 nebulizan. El tiempo máximo es una salvaguarda: tras agotarlo, el actuador descansa

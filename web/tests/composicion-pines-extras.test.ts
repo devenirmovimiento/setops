@@ -149,7 +149,7 @@ describe("PUT /api/composicion completo (copia de combinar_composicion)", () => 
     const mosfet = { conmutador: "mosfet" };
     expect(motivos({ salidas: { ventilador: mosfet, vent_0: mosfet, vent_1: mosfet, vent_2: mosfet } }, v)).toEqual([]);
     expect(motivos({ salidas: { ventilador: mosfet, vent_0: mosfet, vent_1: mosfet, vent_2: mosfet, vent_3: mosfet } }, v)).toEqual([
-      "salidas: como mucho 4 salidas regulables por PWM (MOSFET de extracción activos a nivel alto)",
+      "salidas: como mucho 4 salidas regulables por PWM (ventiladores de renovación con MOSFET activo a nivel alto)",
     ]);
   });
 
