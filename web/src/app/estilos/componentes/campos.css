@@ -275,7 +275,7 @@
     min-height: var(--toque-min);
   }
 
-  .campo [data-slot="input"] {
+  .campo :is([data-slot="input"], [data-slot="textarea"]) {
     min-height: var(--toque-min);
   }
 }
