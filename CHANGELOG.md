@@ -9,15 +9,11 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
-- (firmware) **El ciclo día y noche de las consignas, en la placa (firmware 0.27.0).** Hasta
-  ahora lo hacía la web, escribiendo las consignas de cada tramo: con la web parada la caja se
-  quedaba con las últimas que recibió. Ahora `/api/funciones` tiene un grupo `ciclo` (si está
-  activo, a qué minuto empiezan el día y la noche y unas consignas de noche completas, que se
-  validan enteras con los rangos y las reglas de siempre) y el lazo regula de noche con ellas
-  y de día con las de `/api/consignas`, con la hora de pared de la placa. **Sin hora regula con
-  las de día**, y `/api/estado` lo dice en su grupo `ciclo` nuevo (`activo`, `tramo`,
-  `sin_hora`). Capacidad `ciclo`. De fábrica está apagado y nada cambia. Las salvaguardas son
-  las mismas en los dos tramos.
+## Web 0.20.0 — 2026-12-14
+
+Recoge también las 0.13.0 a 0.17.0, que tienen sección propia más abajo pero no llegaron a
+publicarse, y las 0.18.0 y 0.19.0, que solo existieron en `main`.
+
 - (web) **Con la capacidad `ciclo`, el horario del ciclo día y noche lo lleva la placa.** La
   web deja de mandar `PUT /api/consignas` en cada tramo: mantiene en la placa las consignas de
   día y el ciclo del perfil, y lo apaga cuando el ciclo se para o el perfil pierde su noche,
@@ -26,11 +22,6 @@ publica: «Publicar una versión» en [README.md](README.md).
   se cambia como consignas de la caja son las del tramo en vigor. El panel dice quién lleva el
   horario. Con un firmware anterior, todo sigue como estaba. El simulador lleva el grupo y
   tiene `--sin-ciclo` para imitar un firmware anterior.
-- (firmware) **No escribir en la NVS lo que no cambia (firmware 0.26.1).** Guardar las
-  funciones, las consignas, el nombre o los ajustes con lo mismo que ya había ya no escribe en la
-  flash (como la composición y el rellenado), y si cambia se sigue releyendo lo escrito. Al
-  guardar una red WiFi abierta, si no se puede borrar la clave de la red anterior ahora falla en
-  vez de decir que se guardó. La comparación está en `escritura.cpp` con su test.
 - (web) **La demo y el simulador, con ids de salida que acepta la placa.** El ventilador
   interior de la caja ampliada pasa de `ventilador_interior` (19 letras) a `ventilador_int`,
   dentro de las 16 que admite la composición: ya sale en su sitio en «Placa y composición»,
@@ -79,15 +70,6 @@ publica: «Publicar una versión» en [README.md](README.md).
   comparación: sin cosechas pesadas o sin precios, «sin dato» y no un cero; con algún gasto
   sin precio, «(incompleto)». `cultivos.csv` lleva al final `coste_insumos`, `coste_energia`,
   `coste_total`, `coste_incompleto` y `coste_por_kg`.
-- (firmware) **La hora sobrevive a un reinicio por software (0.25.0).** La hora de pared que
-  pone la web vivía solo en RAM: tras una actualización por WiFi, un cambio de composición o de
-  nombre, un pánico o el perro guardián, la luz quedaba apagada con `sin_hora` hasta el
-  siguiente sondeo. Ahora la placa guarda una copia en su memoria RTC (con número mágico y CRC,
-  cada 5 s, tras cada `PUT /api/hora` y justo antes de reiniciarse) y al arrancar la restaura
-  sumando lo que avanzó el reloj RTC; no la usa si no cuadra, si el reloj va hacia atrás o si
-  pasaron más de 15 min. Tras un encendido o una caída de tensión sigue sin hora, como antes.
-  `GET /api/hora` y el grupo `hora` de `/api/estado` dicen de dónde sale con `origen` (`web` o
-  `restaurada`); la web y el simulador lo aceptan y siguen valiendo con firmwares anteriores.
 - (web) **«Placa y composición» con la placa sin responder: la última composición vista.** Tras
   reiniciar la web con la estación caída, «Salidas» solo enseñaba las cuatro de siempre, sin
   pines: la ficha de la placa vive en memoria y la composición se lee en vivo. Ahora las tablas
@@ -190,13 +172,6 @@ publica: «Publicar una versión» en [README.md](README.md).
   regla tampoco borra ya lo que se lleva escrito. Sin JavaScript se envía igual que antes. De
   paso, posponer una tarea con unos días que no valen y duplicar una receta que ya no existe
   enseñan un aviso de error en vez de no hacer nada.
-- 0.24.0 (firmware). **Techo de temperatura para el calentador a mano y en la prueba.** Encendido
-  en modo manual (`PUT /api/manual`) no tenía tiempo máximo ni límite de temperatura: ahora, con
-  el SHT45 por encima de 35 °C, el calentador (y en una prueba de salida, también los calentadores
-  añadidos) se apaga con el motivo nuevo `sobretemperatura` y vuelve a encender lo pedido solo al
-  bajar de 34 °C. Solo apaga: el manual sigue sin tiempo máximo, con contraseña y en RAM, y en
-  automático nada cambia (las consignas llegan como mucho a 32 °C). Los atomizadores y el
-  ventilador no lo tienen. La web (y su simulador) explica el motivo en «Ahora».
 - (web) **La salud de los canales de aviso, a la vista en «Sistema».** Si ntfy, el webhook o
   Telegram dejaban de entregar, solo lo decía el registro del servidor. Ahora el apartado
   «Alertas e informe» dice de cada canal si entrega bien (y cuándo fue el último envío), si aún
@@ -296,7 +271,55 @@ publica: «Publicar una versión» en [README.md](README.md).
   el radio. El formulario manda con qué se pintó (`r0`, `desde0`, `hasta0`) y la dirección se
   limpia al llegar; los enlaces compartidos antiguos abren lo mismo.
 
-## Web 0.17.0 — 2026-12-10
+## Firmware 0.27.0 — 2026-12-14
+
+Recoge también lo de las 0.24.0 a 0.26.1, que no llegaron a publicarse.
+
+- (firmware) **El ciclo día y noche de las consignas, en la placa (firmware 0.27.0).** Hasta
+  ahora lo hacía la web, escribiendo las consignas de cada tramo: con la web parada la caja se
+  quedaba con las últimas que recibió. Ahora `/api/funciones` tiene un grupo `ciclo` (si está
+  activo, a qué minuto empiezan el día y la noche y unas consignas de noche completas, que se
+  validan enteras con los rangos y las reglas de siempre) y el lazo regula de noche con ellas
+  y de día con las de `/api/consignas`, con la hora de pared de la placa. **Sin hora regula con
+  las de día**, y `/api/estado` lo dice en su grupo `ciclo` nuevo (`activo`, `tramo`,
+  `sin_hora`). Capacidad `ciclo`. De fábrica está apagado y nada cambia. Las salvaguardas son
+  las mismas en los dos tramos.
+- (firmware) **No escribir en la NVS lo que no cambia (firmware 0.26.1).** Guardar las
+  funciones, las consignas, el nombre o los ajustes con lo mismo que ya había ya no escribe en la
+  flash (como la composición y el rellenado), y si cambia se sigue releyendo lo escrito. Al
+  guardar una red WiFi abierta, si no se puede borrar la clave de la red anterior ahora falla en
+  vez de decir que se guardó. La comparación está en `escritura.cpp` con su test.
+- (firmware, web) **Diagnóstico de la placa: caídas de la WiFi, fallos por tipo y recuperaciones
+  del bus (firmware 0.26.0).** Ante un hueco en el histórico no se sabía si la placa había
+  perdido la WiFi o se había colgado. `GET /api/placa` cuenta ahora, desde el arranque y en RAM,
+  las caídas de la WiFi (`red.caidas`), lo que duró la última (`red.ultima_caida_s`), el tiempo
+  total sin red (`red.sin_red_s`) y las veces que el portal se abrió solo por falta de red
+  (`red.portales_sin_red`); los fallos de cada sensor repartidos por código
+  (`sensores.<id>.fallos_por_tipo`: sin respuesta, CRC, fuera de rango y saturado, sin quitar el
+  total) y las veces que se ha liberado el bus I²C (`i2c.recuperaciones`). Son campos opcionales
+  con la capacidad nueva `diagnostico_red`; solo informan y no tocan el lazo de control. La web
+  los enseña en «Diagnóstico» de la estación («Chip, red y diagnóstico»), con qué revisar según
+  el tipo de fallo (sin respuesta: cable suelto o alimentación; CRC: ruido o cable largo); con
+  un firmware anterior la página queda como estaba. El simulador los cuenta igual (escenario
+  `wifi-inestable`) e imita un firmware anterior con `--sin-diagnostico-red`.
+- (firmware) **La hora sobrevive a un reinicio por software (0.25.0).** La hora de pared que
+  pone la web vivía solo en RAM: tras una actualización por WiFi, un cambio de composición o de
+  nombre, un pánico o el perro guardián, la luz quedaba apagada con `sin_hora` hasta el
+  siguiente sondeo. Ahora la placa guarda una copia en su memoria RTC (con número mágico y CRC,
+  cada 5 s, tras cada `PUT /api/hora` y justo antes de reiniciarse) y al arrancar la restaura
+  sumando lo que avanzó el reloj RTC; no la usa si no cuadra, si el reloj va hacia atrás o si
+  pasaron más de 15 min. Tras un encendido o una caída de tensión sigue sin hora, como antes.
+  `GET /api/hora` y el grupo `hora` de `/api/estado` dicen de dónde sale con `origen` (`web` o
+  `restaurada`); la web y el simulador lo aceptan y siguen valiendo con firmwares anteriores.
+- 0.24.0 (firmware). **Techo de temperatura para el calentador a mano y en la prueba.** Encendido
+  en modo manual (`PUT /api/manual`) no tenía tiempo máximo ni límite de temperatura: ahora, con
+  el SHT45 por encima de 35 °C, el calentador (y en una prueba de salida, también los calentadores
+  añadidos) se apaga con el motivo nuevo `sobretemperatura` y vuelve a encender lo pedido solo al
+  bajar de 34 °C. Solo apaga: el manual sigue sin tiempo máximo, con contraseña y en RAM, y en
+  automático nada cambia (las consignas llegan como mucho a 32 °C). Los atomizadores y el
+  ventilador no lo tienen. La web (y su simulador) explica el motivo en «Ahora».
+
+## Web 0.17.0 — 2026-12-10, nunca publicada (incluida en la 0.20.0)
 
 - (web) **Alertas e incidencias como marcas en el «Histórico».** Las gráficas de una caja marcan,
   además de los cambios de fase (▼) y las cosechas (●), las alertas que saltaron en el periodo
@@ -306,7 +329,7 @@ publica: «Publicar una versión» en [README.md](README.md).
   las fases, las cosechas y las incidencias antes que las alertas, y las más recientes, y la
   sección dice cuántas faltan.
 
-## Web 0.16.0 — 2026-12-10
+## Web 0.16.0 — 2026-12-10, nunca publicada (incluida en la 0.20.0)
 
 - (web) **Tendencia de cada medida.** Junto al estado de la humedad, el CO₂ y la temperatura sale
   hacia dónde va, en flecha y palabra: «↗ sube», «↘ baja» o «→ estable». Compara la media de
@@ -316,7 +339,7 @@ publica: «Publicar una versión» en [README.md](README.md).
   el texto emergente y para el lector de pantalla. Sin histórico suficiente (o con un hueco) no
   sale nada. En la tarjeta de una caja va solo la flecha, para que la tesela no gane una línea.
 
-## Web 0.15.0 — 2026-12-10
+## Web 0.15.0 — 2026-12-10, nunca publicada (incluida en la 0.20.0)
 
 - (web) **«Estaciones» enseña cada caja una sola vez.** Con cuatro cajas o menos, la rejilla de
   tarjetas va primero y «Comparar cajas», debajo, ya no repite la columna de cada caja con sus
@@ -325,7 +348,7 @@ publica: «Publicar una versión» en [README.md](README.md).
   última hora. La página mide bastante menos. Con más de cuatro cajas no cambia nada, y el
   enlace `/estaciones?cajas=…#comparar` sigue llevando a la comparación.
 
-## Web 0.14.0 — 2026-12-10
+## Web 0.14.0 — 2026-12-10, nunca publicada (incluida en la 0.20.0)
 
 - (web) **Editar una anotación del diario.** «Editar» en el menú «⋯» de cada anotación abre el
   panel derecho con el formulario de anotar, relleno y sin el campo de fotos: se corrigen el
@@ -340,7 +363,7 @@ publica: «Publicar una versión» en [README.md](README.md).
   lateral; con una sola caja no aparece. Para que el nombre quepa, en el móvil «conectada» se
   queda en su punto (el lector de pantalla sigue leyendo la palabra).
 
-## Web 0.13.0 — 2026-12-10
+## Web 0.13.0 — 2026-12-10, nunca publicada (incluida en la 0.20.0)
 
 - (web) **Editar una tarea.** «Editar» en el menú «⋯» de una tarea pendiente (en `/tareas`, en
   su cultivo y en su caja) y «Editar la tarea» en su panel del calendario abren el panel derecho
