@@ -16,6 +16,7 @@ const ARCHIVOS = [
   "firmware/lib/setops_core/library.json",
   "web/package.json",
   "web/package-lock.json",
+  "home-assistant/setops/config.yaml",
 ];
 
 function ejecutar(...args: string[]): { codigo: number; salida: string } {
@@ -73,6 +74,14 @@ describe("comprobar-version", () => {
     const r = ejecutar("--raiz", copia);
     expect(r.codigo).toBe(1);
     expect(r.salida).toContain("web: las versiones no coinciden");
+  });
+
+  it("falla si la app de Home Assistant no dice la versión de la web", () => {
+    cambiar("home-assistant/setops/config.yaml", /^version: .*$/m, 'version: "9.9.9"');
+    const r = ejecutar("--raiz", copia);
+    expect(r.codigo).toBe(1);
+    expect(r.salida).toContain("web: las versiones no coinciden");
+    expect(r.salida).toContain("home-assistant/setops/config.yaml");
   });
 
   it("falla con una versión que no es X.Y.Z", () => {

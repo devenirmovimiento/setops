@@ -45,6 +45,7 @@ import { EnlacePanel, PanelDerecho, enlacePanel } from "../../../componentes/pan
 import { ilustracionDeEspecie } from "../../../componentes/ilustracion";
 import { nombreOleada } from "../../../componentes/rendimiento-cultivo";
 import type { ContextoCultivo, ParametrosBusqueda, PintoresCultivo } from "./contexto";
+import { conRutaBase } from "@/lib/ruta-base";
 
 /** El id del panel derecho que edita la anotación `id`. */
 export const panelEditarAnotacion = (id: number) => `editar-anotacion-${id}`;
@@ -183,11 +184,11 @@ export function SeccionDiario({ ctx }: { ctx: ContextoCultivo }) {
                       const de = `de la anotación del ${cuando} (${TIPOS_ANOTACION[a.tipo].toLowerCase()})`;
                       return (
                         <li key={f.id}>
-                          <a href={`/cultivos/fotos/${f.id}`}>
+                          <a href={conRutaBase(`/cultivos/fotos/${f.id}`)}>
                             {/* La foto sale de la base y pide sesión: no pasa por el optimizador de Next. */}
                             {/* eslint-disable-next-line @next/next/no-img-element */}
                             <img
-                              src={`/cultivos/fotos/${f.id}?miniatura=1`}
+                              src={conRutaBase(`/cultivos/fotos/${f.id}?miniatura=1`)}
                               width={mini.ancho}
                               height={mini.alto}
                               loading="lazy"

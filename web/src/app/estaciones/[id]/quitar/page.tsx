@@ -13,6 +13,7 @@ import { cargarVista } from "@/lib/vista-activa";
 import { Boton } from "@/app/componentes/boton";
 import { Aviso } from "@/app/componentes/aviso";
 import { formatoFecha } from "@/lib/fechas";
+import { conRutaBase } from "@/lib/ruta-base";
 
 export const dynamic = "force-dynamic";
 
@@ -102,10 +103,10 @@ export default async function QuitarEstacion({ params }: Parametros) {
             </>
           ) : null}
           . No se puede deshacer: si quieres conservarlo, descarga antes el{" "}
-          <a href={`/estaciones/${estacion.id}/exportar.csv`} download>
+          <a href={conRutaBase(`/estaciones/${estacion.id}/exportar.csv`)} download>
             CSV de 30 días
           </a>{" "}
-          o una <a href="/api/copia" download>copia de la base de datos</a>
+          o una <a href={conRutaBase("/api/copia")} download>copia de la base de datos</a>
           {resumen.fotos > 0 ? " (las fotos solo van en la copia)" : ""}.
         </Aviso>
         {dePaso > 0 ? (

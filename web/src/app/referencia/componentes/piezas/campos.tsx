@@ -1,6 +1,7 @@
 import { Boton } from "@/app/componentes/boton";
 import { Campo, CampoCasilla, GrupoOpciones, Opcion } from "@/app/componentes/campo";
 import { Ejemplo, Pieza, type PropsPieza } from "../pieza";
+import { conRutaBase } from "@/lib/ruta-base";
 
 export function CatalogoCampos({ ruta }: PropsPieza) {
   return (
@@ -18,7 +19,7 @@ export function CatalogoCampos({ ruta }: PropsPieza) {
       }
     >
       {/* Un formulario que no se envía a ningún sitio: solo enseña los campos. */}
-      <form className="formulario-consignas" action={ruta + "#campos"} method="get">
+      <form className="formulario-consignas" action={conRutaBase(ruta + "#campos")} method="get">
         <fieldset>
           <legend>Humedad</legend>
           <p className="ayuda">La ayuda del grupo: qué hace la caja con estos valores.</p>

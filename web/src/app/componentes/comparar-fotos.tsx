@@ -10,6 +10,7 @@ import { Boton, BotonEnlace } from "./boton";
 import { altFoto, sinSuscripcion, type FotoVista } from "./galeria-diario";
 import { CabeceraTarjeta } from "./tarjeta";
 import { Tarjeta } from "./tarjeta";
+import { conRutaBase } from "@/lib/ruta-base";
 
 type Modo = "lado" | "deslizador";
 
@@ -81,7 +82,7 @@ export function CompararFotos({ a, b, quitar }: { a: FotoVista; b: FotoVista; qu
           {[antes, despues].map((f) => (
             <figure key={f.id} data-foto={f.id}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={f.original} width={f.ancho} height={f.alto} alt={altFoto(f)} loading="lazy" decoding="async" />
+              <img src={conRutaBase(f.original)} width={f.ancho} height={f.alto} alt={altFoto(f)} loading="lazy" decoding="async" />
               <figcaption>
                 <Pie f={f} />
               </figcaption>
@@ -92,11 +93,11 @@ export function CompararFotos({ a, b, quitar }: { a: FotoVista; b: FotoVista; qu
         <figure className="comparar-deslizador pila" style={{ "--corte": `${corte}%` } as CSSProperties}>
           <div className="comparar-capas">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={antes.original} width={antes.ancho} height={antes.alto} alt={altFoto(antes)} />
+            <img src={conRutaBase(antes.original)} width={antes.ancho} height={antes.alto} alt={altFoto(antes)} />
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               className="comparar-encima"
-              src={despues.original}
+              src={conRutaBase(despues.original)}
               width={despues.ancho}
               height={despues.alto}
               alt={altFoto(despues)}

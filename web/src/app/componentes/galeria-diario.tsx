@@ -20,6 +20,7 @@ import Link from "./enlace";
 import { Boton } from "./boton";
 import { useModal } from "./usar-modal";
 import { ponerPortada } from "../cultivos/acciones";
+import { conRutaBase, conRutaBaseSrcset } from "@/lib/ruta-base";
 
 /** Lo que la galería sabe de cada foto, ya listo para pintar. */
 export interface FotoVista {
@@ -141,7 +142,7 @@ export function GaleriaDiario({
                 <li key={f.id} data-foto={f.id} data-dia={f.dia}>
                   <figure className={f.elegida ? "galeria-foto elegida" : "galeria-foto"}>
                     <a
-                      href={f.original}
+                      href={conRutaBase(f.original)}
                       className="galeria-abrir"
                       onClick={(e) => {
                         if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
@@ -153,8 +154,8 @@ export function GaleriaDiario({
                       {/* La foto sale de la base y pide sesión: no pasa por el optimizador de Next. */}
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
-                        src={f.mini}
-                        srcSet={f.srcset}
+                        src={conRutaBase(f.mini)}
+                        srcSet={conRutaBaseSrcset(f.srcset)}
                         sizes={f.srcset ? TAMANO_EN_REJILLA : undefined}
                         width={f.miniAncho}
                         height={f.miniAlto}
@@ -380,7 +381,7 @@ export function VisorFotos({
       </div>
       <figure className="visor-figura" onPointerDown={empezarToque} onPointerUp={acabarToque} onPointerCancel={() => (inicioToque.current = null)}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img key={f.id} src={f.original} width={f.ancho} height={f.alto} alt={altFoto(f)} draggable={false} />
+        <img key={f.id} src={conRutaBase(f.original)} width={f.ancho} height={f.alto} alt={altFoto(f)} draggable={false} />
         <figcaption className="visor-pie">
           <p>
             <time dateTime={f.fechaIso}>{f.fecha}</time> · <strong>día {f.dia}</strong> · {f.fase}
@@ -402,11 +403,11 @@ export function VisorFotos({
               : "Sin lecturas de la caja de ese momento."}
           </p>
           <p className="meta">
-            <a href={f.anotacion} onClick={() => alCerrar(indice)}>
+            <a href={conRutaBase(f.anotacion)} onClick={() => alCerrar(indice)}>
               Ir a la anotación
             </a>{" "}
             ·{" "}
-            <a href={f.original} target="_blank" rel="noopener">
+            <a href={conRutaBase(f.original)} target="_blank" rel="noopener">
               Abrir la original
             </a>
           </p>

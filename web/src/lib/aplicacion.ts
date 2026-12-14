@@ -16,6 +16,7 @@ import { createHash } from "node:crypto";
 import { RUTA_SIN_CONEXION } from "./aplicacion-rutas";
 import { iconoSvg } from "./icono";
 import { valorEn } from "./paleta";
+import { conRutaBase } from "./ruta-base";
 
 export { RUTA_ABRIR, RUTA_SIN_CONEXION, RUTA_SW } from "./aplicacion-rutas";
 
@@ -98,8 +99,8 @@ export function paginaSinConexion(): string {
   h1 { font-size: 1.5rem; line-height: 1.25; margin: 1rem 0 0.75rem; }
   p { margin: 0 0 0.875rem; }
   .suave { color: ${c("suave")}; }
-  a { display: inline-flex; align-items: center; min-height: 44px; margin-top: 0.5rem; padding: 0 1.25rem; border-radius: 0.5rem; background: ${c("musgo")}; color: ${c("sobre-musgo")}; font-weight: 600; text-decoration: none; }
-  a:focus-visible { outline: 3px solid ${c("sepia")}; outline-offset: 3px; }
+  a { display: inline-flex; align-items: center; min-height: 44px; margin-top: 0.5rem; padding: 0 1.25rem; border-radius: 0.5rem; background: ${c("primario")}; color: ${c("sobre-primario")}; font-weight: 600; text-decoration: none; }
+  a:focus-visible { outline: 3px solid ${c("vinculo")}; outline-offset: 3px; }
 </style>
 </head>
 <body>
@@ -128,7 +129,7 @@ export function scriptServiceWorker(): string {
 // No guarda datos ni páginas: la web es local y en vivo.
 const PREFIJO = ${JSON.stringify(prefijo)};
 const CACHE = PREFIJO + ${JSON.stringify(huella)};
-const PAGINA = ${JSON.stringify(RUTA_SIN_CONEXION)};
+const PAGINA = ${JSON.stringify(conRutaBase(RUTA_SIN_CONEXION))};
 
 self.addEventListener("install", (evento) => {
   evento.waitUntil(

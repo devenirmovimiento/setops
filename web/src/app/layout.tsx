@@ -40,6 +40,7 @@ import { COOKIE_TEMA, atributoTema, leerTema } from "@/lib/tema";
 import { COOKIE_DENSIDAD, atributoDensidad, leerDensidad } from "@/lib/densidad";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import "./globals.css";
+import { conRutaBase } from "@/lib/ruta-base";
 
 export async function generateMetadata(): Promise<Metadata> {
   // Con sesión (o en una web sin contraseña) y alertas pendientes, «(N)» al principio del
@@ -159,7 +160,7 @@ export default async function Layout({ children }: { children: React.ReactNode }
             <Link href={rutaInicio()} className="marca">
               {/* El icono de la web, un SVG de 1 kB: sin optimizar a propósito. */}
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/icon.svg" alt="" width={28} height={28} className="marca-icono" />
+              <img src={conRutaBase("/icon.svg")} alt="" width={28} height={28} className="marca-icono" />
               setops
             </Link>
             <ContadorAlertas />

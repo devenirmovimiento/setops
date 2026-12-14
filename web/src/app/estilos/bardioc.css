@@ -1,0 +1,76 @@
+/* 6. Bardioc · Los tokens de @bardioc/ui (la galería de componentes: botones, insignias,
+   campos y avisos; web/README.md, «Componentes de Bardioc»), atados a los de la web.
+
+   Bardioc trae su tema en `:root` y `.dark` **sin capa**, y una regla sin capa gana a
+   cualquiera con capa: por eso esta hoja es la única que se importa sin `layer()`, al final
+   del índice, y solo lleva variables. Cada token de Bardioc apunta a uno semántico de
+   variables.css, así que sus componentes siguen al tema (claro, oscuro, «más contraste»,
+   colores forzados) sin la clase `.dark`, que la web no pone nunca. */
+:root {
+  /* Su `:root` fija `color-scheme: light`, que pisaría el de variables.css: se repite aquí. */
+  color-scheme: light;
+  --font-nunito-sans: var(--fuente-texto);
+  --font-geist-mono: var(--fuente-mono);
+  /* `rounded-lg` es --radius; `rounded-md` y `rounded-sm`, 2 y 4 px menos; `rounded-xl`, 4 más. */
+  --radius: var(--radio-pequeno);
+  --background: var(--superficie-fondo);
+  --foreground: var(--texto);
+  --card: var(--superficie-papel);
+  --card-foreground: var(--texto);
+  --popover: var(--superficie-elevada);
+  --popover-foreground: var(--texto);
+  --primary: var(--acento);
+  --primary-foreground: var(--sobre-acento);
+  --secondary: var(--acento-fondo);
+  --secondary-foreground: var(--texto);
+  --muted: var(--superficie-hundida);
+  --muted-foreground: var(--texto-secundario);
+  --muted-more-foreground: var(--texto-tenue);
+  --accent: var(--superficie-hundida);
+  --accent-foreground: var(--texto);
+  --destructive: var(--peligro);
+  --destructive-foreground: var(--sobre-acento);
+  --border: var(--borde-sutil);
+  --input: var(--borde-control);
+  --ring: var(--foco);
+  /* El botón principal de Bardioc va en su verde lima: aquí, en el acento. */
+  --accent-bardioc: var(--acento);
+  --accent-bardioc-foreground: var(--sobre-acento);
+  --warning: var(--aviso);
+  --success: var(--exito);
+  --info: var(--info);
+  --badge-neutral: var(--superficie-hundida);
+  --badge-info: var(--info-fondo);
+  --badge-success: var(--exito-fondo);
+  --badge-warning: var(--aviso-fondo);
+  --badge-error: var(--peligro-fondo);
+  --outline: var(--borde-control);
+  --outline-button: var(--foco);
+  --menu: var(--superficie-elevada);
+  --menu-foreground: var(--texto);
+  --select: var(--acento-fondo);
+  --unread: var(--acento);
+  --shadow-bardioc: var(--velo-ligero);
+  --sidebar: var(--superficie-papel);
+  --sidebar-foreground: var(--texto);
+  --sidebar-primary: var(--acento);
+  --sidebar-primary-foreground: var(--sobre-acento);
+  --sidebar-accent: var(--acento-fondo);
+  --sidebar-accent-foreground: var(--texto);
+  --sidebar-border: var(--borde-sutil);
+  --sidebar-ring: var(--foco);
+}
+
+@supports (color: light-dark(#000, #fff)) {
+  :root {
+    color-scheme: light dark;
+  }
+
+  :root[data-tema="claro"] {
+    color-scheme: light;
+  }
+
+  :root[data-tema="oscuro"] {
+    color-scheme: dark;
+  }
+}

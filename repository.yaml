@@ -1,0 +1,6 @@
+# Repositorio de apps de Home Assistant (antes «complementos» o «add-ons»): Home Assistant lo
+# lee de la raíz del repositorio. La app está en home-assistant/setops/ y cómo se instala, en
+# docs/home-assistant.md.
+name: setops
+url: https://github.com/devenirmovimiento/setops
+maintainer: setops <https://github.com/devenirmovimiento/setops/issues>

@@ -201,8 +201,8 @@ describe("página /rapido", () => {
     expect(foto).toMatch(/<input id="fotos-anotacion"[^>]*capture="environment"[^>]*required[^>]*name="fotos"/);
     expect(foto).toContain("Hacer la foto");
     const cosecha = await pagina({ accion: "cosecha", cultivo: String(bloqueA.id) });
-    expect(cosecha).toMatch(/<input id="peso-rapido" inputMode="decimal"[^>]*required[^>]*name="peso_g"/);
-    const oleada = /<input id="oleada-rapido"[^>]*>/.exec(cosecha)?.[0] ?? "";
+    expect(cosecha).toMatch(/<input (?=[^>]*id="peso-rapido")(?=[^>]*inputMode="decimal")(?=[^>]*\srequired)(?=[^>]*name="peso_g")/);
+    const oleada = /<input [^>]*id="oleada-rapido"[^>]*>/.exec(cosecha)?.[0] ?? "";
     expect(oleada).toContain('inputMode="numeric"');
     expect(oleada).toContain('value="1"');
     expect(oleada).toContain('name="oleada"');
@@ -228,7 +228,7 @@ describe("página /rapido", () => {
   it("rellené el depósito: el botón grande si la caja lo tiene apuntado, y los otros mantenimientos debajo", async () => {
     guardarDuracionDeposito(caja1.id, 40);
     const html = await pagina({ accion: "deposito", estacion: String(caja1.id) });
-    expect(html).toMatch(/<button type="submit" value="deposito"[^>]*>Rellené el depósito<\/button>/);
+    expect(html).toMatch(/<button (?=[^>]*type="submit")(?=[^>]*value="deposito")[^>]*>Rellené el depósito<\/button>/);
     expect(html).toContain('value="filtro"');
     const sin = await pagina({ accion: "deposito", estacion: String(caja2.id) });
     expect(sin).not.toContain('value="deposito"');

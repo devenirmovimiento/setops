@@ -5,29 +5,90 @@
 #   docker build -t setops-web .
 #   docker run -p 3000:3000 -v setops-datos:/data setops-web
 #
+# La etapa `ha` es la imagen de la app de Home Assistant (home-assistant/setops/,
+# docs/home-assistant.md), compilada con la ruta marcadora que se cambia al arrancar:
+#
+#   docker build --target ha -t setops-ha .
+#
+# Varias arquitecturas sin emulación: lo que compila (npm ci, next build) corre en la de la
+# máquina que construye (`$BUILDPLATFORM`) y las imágenes finales no ejecutan nada (solo
+# copian), así que `docker buildx build --platform linux/amd64,linux/arm64` no necesita QEMU.
+# Lo único nativo que va en la imagen, sharp (las miniaturas de las fotos), se cambia por el
+# de la arquitectura de destino (docker/nativos.sh).
+#
 # Node 22.13 o posterior: la base de datos usa `node:sqlite`, sin módulos nativos.
 
 ARG NODE_VERSION=22-alpine
 
-FROM node:${NODE_VERSION} AS deps
+FROM --platform=$BUILDPLATFORM docker.io/library/node:${NODE_VERSION} AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
 
-FROM node:${NODE_VERSION} AS build
+# El código y sus dependencias, común a las dos compilaciones.
+FROM --platform=$BUILDPLATFORM docker.io/library/node:${NODE_VERSION} AS fuentes
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
-# La compilación no debe tocar /data: deja su base temporal dentro de la etapa.
-RUN SETOPS_DB=/tmp/build.db SETOPS_MDNS=no npm run build
 # Avisos de licencias de los paquetes de npm que van en la imagen (los de producción).
 RUN node scripts/avisos-terceros.mjs /app/AVISOS-DE-TERCEROS.txt
 # CHANGELOG.md para /sistema/novedades, si viene en el contexto (scripts/publicar.sh lo copia).
 RUN mkdir -p /app/notas && if [ -f CHANGELOG.md ]; then cp CHANGELOG.md /app/notas/; fi
 
-FROM node:${NODE_VERSION} AS runtime
+FROM fuentes AS build
+ARG TARGETARCH
+# La compilación no debe tocar /data: deja su base temporal dentro de la etapa.
+RUN SETOPS_DB=/tmp/build.db SETOPS_MDNS=no npm run build
+RUN sh docker/nativos.sh /app/.next/standalone "$TARGETARCH"
+
+FROM fuentes AS build-ha
+ARG TARGETARCH
+# Con la ruta marcadora (docker/ha/ruta-base.mjs) y admitiendo el marco de Home Assistant.
+RUN SETOPS_DB=/tmp/build.db SETOPS_MDNS=no SETOPS_RUTA_BASE=/__setops_ruta_base__ SETOPS_HOME_ASSISTANT=si npm run build
+RUN sh docker/nativos.sh /app/.next/standalone "$TARGETARCH"
+# Lo que se cambia al arrancar: el servidor y lo compilado, con los estáticos ya en su sitio.
+RUN cp -r .next/static .next/standalone/.next/static \
+    && node docker/ha/ruta-base.mjs preparar /app/.next/standalone
+
+# El usuario sin privilegios (uid 100, gid 101, los de siempre: los volúmenes de antes siguen
+# siendo suyos) y carpetas vacías para /data y /app (su casa), suyas. En la arquitectura que
+# construye: en la final no se ejecuta nada.
+FROM --platform=$BUILDPLATFORM docker.io/library/node:${NODE_VERSION} AS usuario
+RUN addgroup -S -g 101 setops && adduser -S -u 100 -G setops -h /app setops && mkdir -p /vacio/data /vacio/app
+
+# La app de Home Assistant. Arranca como root (la carpeta /data que monta el Supervisor es
+# suya), se la da a `setops` y deja de ser root antes de arrancar Next (docker/ha/arrancar.mjs).
+#
+# Lleva io.hass.type e io.hass.version; io.hass.arch no, porque la misma etapa sale para las dos
+# arquitecturas y el Supervisor no la usa en las apps (la ponen sus herramientas de compilar).
+FROM docker.io/library/node:${NODE_VERSION} AS ha
+ARG VERSION=dev
+LABEL org.opencontainers.image.licenses="MIT" \
+      io.hass.type="app" \
+      io.hass.version="${VERSION}"
+COPY --from=usuario /etc/passwd /etc/group /etc/shadow /etc/
+COPY --from=usuario --chown=setops:setops /vacio/ /
+WORKDIR /app
+ENV NODE_ENV=production \
+    NEXT_TELEMETRY_DISABLED=1 \
+    DATABASE_URL=file:/data/setops.db \
+    SETOPS_MDNS=si
+# De `setops`, como en la otra imagen (Next escribe su caché en .next/cache).
+COPY --from=build-ha --chown=setops:setops /app/.next/standalone ./
+COPY --from=build-ha --chown=setops:setops /app/public ./public
+COPY LICENSE ./LICENSE
+COPY --from=build-ha /app/AVISOS-DE-TERCEROS.txt ./AVISOS-DE-TERCEROS.txt
+COPY --from=build-ha /app/notas/ ./
+COPY docker/ha/ ./ha/
+HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 CMD ["node", "/app/ha/salud.mjs"]
+ENTRYPOINT ["node", "/app/ha/arrancar.mjs"]
+
+FROM docker.io/library/node:${NODE_VERSION} AS runtime
 LABEL org.opencontainers.image.licenses="MIT"
+# Usuario sin privilegios, y el volumen de datos y la carpeta de la web, suyos.
+COPY --from=usuario /etc/passwd /etc/group /etc/shadow /etc/
+COPY --from=usuario --chown=setops:setops /vacio/ /
 WORKDIR /app
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
@@ -35,10 +96,6 @@ ENV NODE_ENV=production \
     HOSTNAME=0.0.0.0 \
     DATABASE_URL=file:/data/setops.db \
     SETOPS_MDNS=no
-
-# Usuario sin privilegios y el volumen de datos, suyo.
-RUN addgroup -S setops && adduser -S -G setops -h /app setops \
-    && mkdir -p /data && chown setops:setops /data
 
 COPY --from=build --chown=setops:setops /app/.next/standalone ./
 COPY --from=build --chown=setops:setops /app/.next/static ./.next/static

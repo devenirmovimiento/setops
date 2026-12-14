@@ -40,6 +40,7 @@ import { Tabla } from "@/app/componentes/tabla";
 import { GRUPOS_VARIABLES, VARIABLES_DESPLIEGUE, estadoVariable, type VariableDespliegue } from "@/lib/variables-despliegue";
 import { cargarVista } from "@/lib/vista-activa";
 import { BotonEnlace } from "@/app/componentes/boton";
+import { conRutaBase } from "@/lib/ruta-base";
 
 // Cuenta estaciones y alertas en cada visita.
 export const dynamic = "force-dynamic";
@@ -350,7 +351,7 @@ export default async function Sistema({
                     id: "descargar",
                     titulo: "Archivo",
                     celda: (c) => (
-                      <a href={`/api/copia/${c.nombre}`} download data-descargar-copia>
+                      <a href={conRutaBase(`/api/copia/${c.nombre}`)} download data-descargar-copia>
                         {c.nombre}
                       </a>
                     ),
@@ -360,7 +361,7 @@ export default async function Sistema({
               />
             ) : null}
             <p className="meta">
-              <a href="/api/copia" className="enlace-panel" download>
+              <a href={conRutaBase("/api/copia")} className="enlace-panel" download>
                 Descargar una copia de la base de datos
               </a>
             </p>

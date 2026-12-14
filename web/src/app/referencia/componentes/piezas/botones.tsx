@@ -3,6 +3,7 @@ import { BotonConmutador } from "@/app/componentes/boton-conmutador";
 import { BotonImprimirInforme } from "@/app/componentes/boton-imprimir-informe";
 import { IconoNav } from "@/app/componentes/icono-nav";
 import { Ejemplo, Pieza, type PropsPieza } from "../pieza";
+import { conRutaBase } from "@/lib/ruta-base";
 
 const VARIANTES: { variante: VarianteBoton; texto: string }[] = [
   { variante: "primario", texto: "Aplicar a la estación" },
@@ -132,7 +133,7 @@ export function CatalogoBotones({ ruta, parametros }: PropsPieza) {
             </>
           }
         >
-          <form action={`${ruta}#botones`} method="get" className="fila" aria-label="Conmutador de ejemplo">
+          <form action={conRutaBase(`${ruta}#botones`)} method="get" className="fila" aria-label="Conmutador de ejemplo">
             <BotonConmutador name="ejemplo-conmutador" value="si" aria-pressed={encendido} variante="secundario" tamano="pequeno">
               Encendidos
             </BotonConmutador>

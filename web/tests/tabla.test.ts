@@ -274,9 +274,9 @@ describe("componente Tabla", () => {
       ["desde", "qr"],
       ["orden", "peso"],
     ]);
-    expect(form).toMatch(/<label for="tabla-buscar">Buscar<\/label><input id="tabla-buscar" type="search" maxLength="100" name="buscar" value="Eno"\/>/i);
+    expect(form).toMatch(/<label for="tabla-buscar">Buscar<\/label><input (?=[^>]*id="tabla-buscar")(?=[^>]*type="search")(?=[^>]*maxLength="100")(?=[^>]*name="buscar")(?=[^>]*value="Eno")[^>]*\/>/i);
     expect(form).toMatch(/<select id="tabla-filtro-caja" name="filtro-caja"><option value="">Todas<\/option><option value="caja1">caja1<\/option><option value="caja2" selected="">caja2<\/option>/);
-    expect(form).toMatch(/<button type="submit"[^>]*>Filtrar<\/button>/);
+    expect(form).toMatch(/<button (?=[^>]*type="submit")[^>]*>Filtrar<\/button>/);
     // Quitar el filtro conserva el orden.
     expect(form).toMatch(/<a[^>]*href="\/setas\?desde=qr&amp;orden=peso#lista"[^>]*>Quitar el filtro/);
     expect(filas(html)).toEqual([4]);

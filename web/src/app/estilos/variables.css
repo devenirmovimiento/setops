@@ -1,6 +1,6 @@
 /* 1. Variables · Los tokens de la web, en dos capas (web/README.md, «Estilos»):
    - la paleta: los colores con su valor, que salen de src/lib/paleta.ts (`npm run paleta`
-     escribe aquí sus dos bloques). Los tonos crudos (--musgo, --papel, --tinta…) solo los
+     escribe aquí sus dos bloques). Los tonos crudos (--primario, --papel, --tinta…) solo los
      usa esta hoja;
    - la capa semántica: lo que usan las hojas. Colores por función (--acento, --exito,
      --superficie-papel, --texto-secundario…), sombras, capas, pesos, interlineados, grosores,
@@ -8,31 +8,41 @@
    tests/paleta.test.ts comprueba que las hojas solo usan la capa semántica y que fuera de
    aquí no se escriben colores, sombras, capas, pesos ni interlineados a mano. */
 
-/* Letras de la web (identidad «cuaderno de campo» con la letra del «instrumento de
-   laboratorio», docs/interfaz/direcciones/): IBM Plex Sans en títulos y texto e IBM Plex Mono
-   en las cifras y los datos. Servidas desde public/fuentes/ (subconjunto latino, WOFF2, de los
-   paquetes de Fontsource), con su licencia SIL Open Font License 1.1 al lado: la web no tiene
-   red. Nombre propio («… setops») para no chocar con una instalada. Lo que les falta (el «₂»
-   de CO₂) sale de la familia de respaldo. */
+/* Letras de la web: Roboto, la del panel de Home Assistant, en títulos, texto y cifras (con
+   tabular-nums), para que la web y la app de Home Assistant se lean igual; IBM Plex Mono en el
+   código y los nombres de red. Servidas desde public/fuentes/ (subconjunto latino, WOFF2, de
+   los paquetes de Fontsource), con su licencia SIL Open Font License 1.1 al lado: la web no
+   tiene red. Con ruta relativa a propósito: así Next las copia a /_next/static/ con la ruta
+   base delante (src/lib/ruta-base.ts); una «/fuentes/…» fallaría dentro de Home Assistant.
+   Nombre propio («… setops») para no chocar con una instalada. Lo que les falta (el
+   «₂» de CO₂) sale de la familia de respaldo. */
 @font-face {
-  font-family: "IBM Plex Sans setops";
-  src: url("/fuentes/ibm-plex-sans/ibm-plex-sans-latin-400-normal.woff2") format("woff2");
+  font-family: "Roboto setops";
+  src: url("../../../public/fuentes/roboto/roboto-latin-400-normal.woff2") format("woff2");
   font-weight: 400;
   font-style: normal;
   font-display: swap;
 }
 
 @font-face {
-  font-family: "IBM Plex Sans setops";
-  src: url("/fuentes/ibm-plex-sans/ibm-plex-sans-latin-600-normal.woff2") format("woff2");
-  font-weight: 600 700;
+  font-family: "Roboto setops";
+  src: url("../../../public/fuentes/roboto/roboto-latin-500-normal.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Roboto setops";
+  src: url("../../../public/fuentes/roboto/roboto-latin-700-normal.woff2") format("woff2");
+  font-weight: 700;
   font-style: normal;
   font-display: swap;
 }
 
 @font-face {
   font-family: "IBM Plex Mono setops";
-  src: url("/fuentes/ibm-plex-mono/ibm-plex-mono-latin-400-normal.woff2") format("woff2");
+  src: url("../../../public/fuentes/ibm-plex-mono/ibm-plex-mono-latin-400-normal.woff2") format("woff2");
   font-weight: 400;
   font-style: normal;
   font-display: swap;
@@ -40,7 +50,7 @@
 
 @font-face {
   font-family: "IBM Plex Mono setops";
-  src: url("/fuentes/ibm-plex-mono/ibm-plex-mono-latin-600-normal.woff2") format("woff2");
+  src: url("../../../public/fuentes/ibm-plex-mono/ibm-plex-mono-latin-600-normal.woff2") format("woff2");
   font-weight: 600 700;
   font-style: normal;
   font-display: swap;
@@ -54,31 +64,43 @@
    así que siguen al tema y a «más contraste» sin repetirse aquí. */
 :root {
   /* Paleta (src/lib/paleta.ts). La escribe `npm run paleta`: no se edita a mano. */
-  /* Tonos crudos: solo los usa esta hoja, para la capa semántica de más abajo. */
-  --fondo: #efe7d6;
-  --papel: #fbf6ea;
-  --hundido: #e6dcc6;
-  --elevado: #fffaf0;
-  --tinta: #2a2118;
-  --suave: #65553f;
-  --borde: #d8cbb0;
+  /* Tonos crudos: solo los usa esta hoja, para la capa semántica de más abajo. Son los del
+     panel de Home Assistant (su tema por defecto, claro y oscuro), para que la web y la app
+     de Home Assistant se vean igual; los que llevan texto encima están oscurecidos (o
+     aclarados en oscuro) lo justo para el contraste AA. */
+  --fondo: #fafafa;
+  --papel: #ffffff;
+  --hundido: #f2f2f2;
+  --elevado: #ffffff;
+  --tinta: #141414;
+  --suave: #5e5e5e;
+  --borde: #e0e0e0;
   /* Borde de campos y botones: 3:1 sobre papel, fondo y ámbar claro (WCAG 1.4.11). */
-  --borde-campo: #8a785c;
-  /* Musgo: solo acción y «en consigna». */
-  --musgo: #435a2e;
-  --musgo-claro: #e1e5cc;
-  /* Texto sobre fondo musgo (botón principal, rango activo, «Saltar al contenido»). */
-  --sobre-musgo: #fbf6ea;
-  /* Sepia: enlaces y anillo de foco. */
-  --sepia: #7d3c17;
+  --borde-campo: #858585;
+  /* Primario: el azul de Home Assistant (#009ac7), más oscuro en claro para el texto blanco
+     encima. Acción y «en consigna». */
+  --primario: #006f99;
+  --primario-claro: #dff3fc;
+  /* Texto sobre fondo primario (botón principal, rango activo, «Saltar al contenido»). */
+  --sobre-primario: #ffffff;
+  /* Vínculo: enlaces y anillo de foco. */
+  --vinculo: #00668c;
+  /* Verde: lo que va bien (el éxito de Home Assistant, #43a047). */
+  --verde: #2e7d32;
+  --verde-claro: #e8f5e9;
   /* Contraste de texto comprobado (AA, 4,5:1). */
-  --ambar: #87500f;
-  --ambar-claro: #f3e2c2;
-  --rojo: #9b3122;
-  --rojo-claro: #f4d9cd;
+  --ambar: #8a5300;
+  --ambar-claro: #fff3dc;
+  --rojo: #c62828;
+  --rojo-claro: #fdecea;
   /* Azul: información (una versión nueva, un aviso que se va solo). */
-  --azul: #2c5c75;
-  --azul-claro: #dde7e8;
+  --azul: #0270a8;
+  --azul-claro: #e1f2fc;
+  /* Icono: los tres colores del icono de setops (src/lib/icono.ts), el fondo musgo, el
+     sombrero ámbar y el pie de papel. Solo el icono. */
+  --icono-fondo: #435a2e;
+  --icono-sombrero: #87500f;
+  --icono-pie: #fbf6ea;
   /* Un color por magnitud (humedad azul, CO₂ ocre, temperatura teja, VPD violeta): el mismo
      en la tesela, la gráfica, la línea de vida y el icono. Solo para esa magnitud; 3:1 sobre
      papel y sobre lo hundido. */
@@ -123,23 +145,24 @@
   /* Fin de la paleta. */
 
   /* --- Capa semántica: colores ------------------------------------------------------ */
-  /* Acento: la acción (el botón principal), lo elegido o activo. El musgo es solo para eso y
-     para «en consigna»; el enlace y el anillo de foco van en sepia, y la marca en tinta. */
-  --acento: var(--musgo);
-  --acento-fondo: var(--musgo-claro);
-  --sobre-acento: var(--sobre-musgo);
+  /* Acento: la acción (el botón principal), lo elegido o activo. El primario (el azul de Home
+     Assistant) es solo para eso y para «en consigna»; el enlace y el anillo de foco van en su
+     tono de enlace, y la marca en tinta. */
+  --acento: var(--primario);
+  --acento-fondo: var(--primario-claro);
+  --sobre-acento: var(--sobre-primario);
   /* El hover de lo relleno (botón principal y de peligro): el color, un poco hacia el texto. */
   --acento-hover: color-mix(in srgb, var(--acento) 82%, var(--texto));
-  --enlace: var(--sepia);
-  --foco: var(--sepia);
+  --enlace: var(--vinculo);
+  --foco: var(--vinculo);
   /* «En consigna»: la banda y el objetivo de las gráficas, lo que está dentro de su franja. */
-  --consigna: var(--musgo);
-  --consigna-fondo: var(--musgo-claro);
+  --consigna: var(--primario);
+  --consigna-fondo: var(--primario-claro);
   /* Estados: cada uno con su color (texto e iconos), su fondo y su borde. «Información» es
      lo que se cuenta sin que nada vaya mal (una versión nueva, un aviso que se va solo). */
-  --exito: var(--musgo);
-  --exito-fondo: var(--musgo-claro);
-  --exito-borde: var(--musgo);
+  --exito: var(--verde);
+  --exito-fondo: var(--verde-claro);
+  --exito-borde: var(--verde);
   --aviso: var(--ambar);
   --aviso-fondo: var(--ambar-claro);
   --aviso-borde: var(--ambar);
@@ -214,14 +237,15 @@
   --capa-panel: 41;
 
   /* --- Letra: familias, pesos e interlineados ------------------------------------------- */
-  /* IBM Plex Sans en texto y títulos; IBM Plex Mono en las cifras de las medidas y los datos
-     (--fuente-datos, con tabular-nums) y en el código. */
-  --fuente-texto: "IBM Plex Sans setops", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  /* Roboto (la de Home Assistant) en texto, títulos y cifras de las medidas y los datos
+     (--fuente-datos, con tabular-nums); IBM Plex Mono en el código. Pesos los de Home
+     Assistant: normal, medio (500) y negrita. */
+  --fuente-texto: "Roboto setops", Roboto, Noto, system-ui, -apple-system, "Segoe UI", sans-serif;
   --fuente-titulos: var(--fuente-texto);
   --fuente-mono: "IBM Plex Mono setops", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
-  --fuente-datos: var(--fuente-mono);
+  --fuente-datos: var(--fuente-texto);
   --peso-normal: 400;
-  --peso-medio: 600;
+  --peso-medio: 500;
   --peso-fuerte: 700;
   /* De más justo a más holgado. Cero, en los envoltorios de una imagen (sin hueco debajo). */
   --interlinea-nula: 0;
@@ -249,13 +273,14 @@
   /* --- Medidas -------------------------------------------------------------------------- */
   /* Escalas de letra, espaciado y radio (web/README.md, «Estilos»). Fuera de :root no se
      escriben medidas sueltas de esas tres cosas: lo comprueba tests/escalas.test.ts. */
-  --letra-minima: 0.8125rem;
-  --letra-pequena: 0.9375rem;
-  --letra-base: 1.0625rem;
+  --letra-minima: 0.75rem;
+  --letra-pequena: 0.875rem;
+  --letra-base: 1rem;
   --letra-titulo: 1.5rem;
-  /* La cifra de una medida en su tesela (85,4 %, 1 450 ppm), en Plex Mono. */
-  --letra-cifra: 2rem;
-  --letra-grande: 2.5rem;
+  /* La cifra de una medida en su tesela (85,4 %, 1 450 ppm), con cifras tabulares. */
+  --letra-cifra: 1.625rem;
+  /* El título de una página: el 3xl de Home Assistant (28 px), no un cartel. */
+  --letra-grande: 1.75rem;
   /* Letra de la vista de pared (/pared, paginas/pared.css), para leerla a tres metros:
      crece con la ventana (más con el alto, que es lo que se acaba antes) y nunca baja del
      título de la escala. */
@@ -272,8 +297,10 @@
   /* Por arriba, para separar bloques grandes de una página (una portada, un cuadro de mandos). */
   --espacio-8: 3.5rem;
   --espacio-9: 5rem;
-  --radio-pequeno: 3px;
-  --radio: 6px;
+  /* Radios de Home Assistant: 12 px el de sus tarjetas (--ha-card-border-radius) y 8 px el
+     de lo pequeño dentro de ellas (--ha-border-radius-md). */
+  --radio-pequeno: 8px;
+  --radio: 12px;
   --radio-pildora: 999px;
   /* Zona táctil mínima (WCAG 2.5.5): lo que se toca en el móvil no baja de aquí. */
   --toque-min: 44px;
@@ -342,24 +369,29 @@
   :root {
     color-scheme: light dark;
     /* Paleta (src/lib/paleta.ts). La escribe `npm run paleta`: no se edita a mano. */
-    --fondo: light-dark(#efe7d6, #15120e);
-    --papel: light-dark(#fbf6ea, #1f1b15);
-    --hundido: light-dark(#e6dcc6, #292319);
-    --elevado: light-dark(#fffaf0, #27221a);
-    --tinta: light-dark(#2a2118, #efe6d4);
-    --suave: light-dark(#65553f, #b6a88f);
-    --borde: light-dark(#d8cbb0, #3b3329);
-    --borde-campo: light-dark(#8a785c, #8f8270);
-    --musgo: light-dark(#435a2e, #adc78c);
-    --musgo-claro: light-dark(#e1e5cc, #2b3820);
-    --sobre-musgo: light-dark(#fbf6ea, #141a0e);
-    --sepia: light-dark(#7d3c17, #e8ab7f);
-    --ambar: light-dark(#87500f, #e8ae5f);
-    --ambar-claro: light-dark(#f3e2c2, #3e2c13);
-    --rojo: light-dark(#9b3122, #f2957f);
-    --rojo-claro: light-dark(#f4d9cd, #47211a);
-    --azul: light-dark(#2c5c75, #8ec3dc);
-    --azul-claro: light-dark(#dde7e8, #1b3240);
+    --fondo: light-dark(#fafafa, #111111);
+    --papel: light-dark(#ffffff, #1c1c1c);
+    --hundido: light-dark(#f2f2f2, #282828);
+    --elevado: light-dark(#ffffff, #242424);
+    --tinta: light-dark(#141414, #e1e1e1);
+    --suave: light-dark(#5e5e5e, #9b9b9b);
+    --borde: light-dark(#e0e0e0, #333333);
+    --borde-campo: light-dark(#858585, #7a7a7a);
+    --primario: light-dark(#006f99, #37c8fd);
+    --primario-claro: light-dark(#dff3fc, #002e3e);
+    --sobre-primario: light-dark(#ffffff, #002e3e);
+    --vinculo: light-dark(#00668c, #6fd6ff);
+    --verde: light-dark(#2e7d32, #81c784);
+    --verde-claro: light-dark(#e8f5e9, #1b3a1d);
+    --ambar: light-dark(#8a5300, #ffb74d);
+    --ambar-claro: light-dark(#fff3dc, #3a2a00);
+    --rojo: light-dark(#c62828, #ff8a80);
+    --rojo-claro: light-dark(#fdecea, #3d1a17);
+    --azul: light-dark(#0270a8, #6cc4f5);
+    --azul-claro: light-dark(#e1f2fc, #0d2a3a);
+    --icono-fondo: light-dark(#435a2e, #adc78c);
+    --icono-sombrero: light-dark(#87500f, #e8ae5f);
+    --icono-pie: light-dark(#fbf6ea, #1f1b15);
     --serie-hr: light-dark(#2b6987, #77badb);
     --serie-co2: light-dark(#7c5c14, #d8b46a);
     --serie-temp: light-dark(#a8412a, #f09574);
@@ -434,8 +466,8 @@
 @media (width <= 40rem) {
   :root {
     --letra-titulo: 1.375rem;
-    --letra-cifra: 1.625rem;
-    --letra-grande: 2rem;
+    --letra-cifra: 1.4375rem;
+    --letra-grande: 1.5rem;
   }
 }
 

@@ -31,7 +31,7 @@ describe("modal de confirmación", () => {
       createElement(DialogoConfirmar, { titulo: "¿Borrar?", confirmar: "Sí, borrar", peligro: true, accion: nada, campos: { id: 7 }, alConfirmar: nada, alCancelar: nada }),
     );
     expect(html).toMatch(/<form[^>]*><input type="hidden" name="id" value="7"\/>/);
-    expect(html).toMatch(/<button type="submit"[^>]*data-peligro="true"[^>]*>Sí, borrar<\/button>/);
+    expect(html).toMatch(/<button (?=[^>]*type="submit")[^>]*data-peligro="true"[^>]*>Sí, borrar<\/button>/);
     expect(html).not.toContain("aria-describedby");
   });
 

@@ -1,0 +1,33 @@
+# Home Assistant enseña este archivo si su idioma no tiene traducción: es el mismo texto que es.yaml.
+configuration:
+  zona_horaria:
+    name: Zona horaria
+    description: >-
+      Nombre IANA de la zona de las horas de las gráficas (Europe/Madrid). Vacía: la del
+      sistema de Home Assistant.
+  retencion_dias:
+    name: Días de lecturas por minuto
+    description: >-
+      Cuántos días se guardan las lecturas de cada minuto. 0: no se borra nada. Los resúmenes
+      por hora se guardan siempre.
+  descubrir_estaciones:
+    name: Encontrar las estaciones en la red
+    description: >-
+      Busca las cajas por mDNS (setops-<nombre>.local) en la red local. Apagado, se dan de alta
+      a mano con su IP.
+  clave:
+    name: Contraseña propia de setops
+    description: >-
+      Opcional. Home Assistant ya pide su sesión para abrir el panel: con ella, setops pide
+      además la suya.
+  carpeta_copias:
+    name: Carpeta de las copias automáticas
+    description: >-
+      Opcional. Una carpeta dentro de /share (por ejemplo /share/setops/copias) donde setops deja
+      una copia diaria de su base de datos. Vacía: sin copias propias (las de Home Assistant
+      siguen incluyendo la app).
+  variables:
+    name: Otras variables de setops
+    description: >-
+      Opcional, para lo que no tiene opción propia: una por línea, SETOPS_NOMBRE=valor (por
+      ejemplo SETOPS_NTFY_URL=http://ntfy.lan/setops). Están en el README de la web.

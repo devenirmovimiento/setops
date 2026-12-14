@@ -41,6 +41,7 @@ import { ZoomLineaDeVida } from "./zoom-linea-de-vida";
 import { Plegable } from "./plegable";
 import { Explicacion } from "./compartidos";
 import { formatoFecha } from "@/lib/fechas";
+import { conRutaBase } from "@/lib/ruta-base";
 
 const SIMBOLO_HITO: Record<TipoHito, string> = { cosecha: "◆", incidencia: "▲", nota: "●" };
 const SIMBOLO_TAREA: Record<TareaVida["estado"], string> = { hecha: "✓", pendiente: "○", vencida: "!" };
@@ -161,7 +162,7 @@ export function LineaDeVidaCultivo({
                 aria-label={etiqueta}
               >
                 {/* eslint-disable-next-line @next/next/no-img-element -- miniatura ya pequeña, servida por la propia web */}
-                <img src={conFoto[0].foto!.mini} alt="" loading="lazy" decoding="async" />
+                <img src={conRutaBase(conFoto[0].foto!.mini)} alt="" loading="lazy" decoding="async" />
                 {total > 1 ? (
                   <span className="lv-cuenta" aria-hidden="true">
                     {total}

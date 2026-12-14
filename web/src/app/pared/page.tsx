@@ -26,6 +26,7 @@ import { Aviso } from "@/app/componentes/aviso";
 import { formatoFecha } from "@/lib/fechas";
 import { EstadoVacio } from "@/app/componentes/compartidos";
 import { clasesBoton } from "@/app/componentes/boton";
+import { conRutaBase } from "@/lib/ruta-base";
 
 // Lee el estado del recolector y la base de datos en cada visita, como el panel.
 export const dynamic = "force-dynamic";
@@ -279,7 +280,7 @@ export default async function Pared({
                     dibujo="caja"
                     motivo={pedidas ? "filtro" : "todavia"}
                     accion={
-                      <a href={pedidas ? "/pared" : "/estaciones"} className={clasesBoton({ variante: "secundario" })}>
+                      <a href={conRutaBase(pedidas ? "/pared" : "/estaciones")} className={clasesBoton({ variante: "secundario" })}>
                         {pedidas ? "Ver todas las cajas" : "Dar de alta una estación"}
                       </a>
                     }
