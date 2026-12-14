@@ -284,9 +284,11 @@ button:disabled {
   cursor: not-allowed;
 }
 
-/* Pantallas estrechas o táctiles: el resumen de un desplegable, más fácil de tocar. */
+/* Pantallas estrechas o táctiles: el resumen de un desplegable, más fácil de tocar. Con la
+   densidad compacta el relleno baja, pero el alto no pasa de la zona táctil (--toque-min). */
 @media (width <= 40rem), (pointer: coarse) {
   summary {
+    min-height: var(--toque-min);
     padding: var(--espacio-4) 0;
   }
 }

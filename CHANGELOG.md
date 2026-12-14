@@ -9,6 +9,12 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+- (web) **El «?» de las explicaciones en el móvil, y la densidad compacta sin zonas táctiles
+  de menos de 44 px.** Tocar fuera del «?» y de su texto cierra la explicación, como la de un
+  término. Con las explicaciones plegadas, la del Histórico de una caja sale bajo su título,
+  junto al «?», y no al final de la página. Con la densidad compacta, los desplegables y el
+  «⋯» de las tareas y anotaciones vuelven a medir 44 px de alto en el móvil. Lo comprueba un
+  e2e nuevo a 390 px y táctil (`tests/e2e/explicaciones-movil.e2e.ts`).
 - (web) **El ventilador de la caja mete aire a través del HEPA (sobrepresión); no lo extrae.**
   La guía de construcción, el plano de perforado y la documentación ponen el filtro en la
   entrada y una salida pasiva en la pared de enfrente, y la web deja de llamar «de extracción»

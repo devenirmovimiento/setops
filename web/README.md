@@ -1471,7 +1471,9 @@ cosa hasta diciembre de 2026 y no se reutiliza).
   `plegaExplicaciones`). En una vista que las pliega (de fábrica, «Por defecto»; una nueva copia
   lo que tenga su origen) la explicación de cada `Seccion` sigue en el HTML, pero tras un «?»
   junto al título (`InterruptorAyuda`, un `Plegable` de forma `ayuda`) que la abre en su sitio
-  sin JavaScript (`ayuda.css`, con `:has()`; sin `:has()` se ve abierta). «Todo» las enseña
+  sin JavaScript (`ayuda.css`, con `:has()`; sin `:has()` se ve abierta), bajo el título aunque
+  la sección la lleve abajo (`ayudaAbajo`). Tocar fuera del «?» y de su texto la cierra
+  (`CerrarAyudas`, en el layout), como la de un término. «Todo» las enseña
   siempre abiertas, y al editar la vista también. El layout pone `data-explicaciones="plegadas"`
   en `<html>` para lo que no es una sección: `Explicacion` (el cómo se lee de un bloque, tras su
   propio «?») y los resúmenes de las gráficas que repiten su tabla (`data-resumen-lista`), que
@@ -4210,6 +4212,11 @@ alto (salvo las listas paginables, como el calendario, que va por meses). Compru
 que el «⋯» de la cabecera abre sus acciones y, en una tablet táctil de 1024 px, que la zona
 táctil sale por `pointer: coarse` aunque la pantalla sea ancha. Con `SETOPS_E2E_INFORME=1`
 dice, de cada página, cuántos controles pequeños tiene y dónde están.
+`tests/e2e/explicaciones-movil.e2e.ts` repite la medida de 44 px y la de desbordes en las mismas
+páginas con la densidad compacta (que baja el relleno, no la zona táctil), y toca cada «?» a la
+vista (el de una sección, el de un bloque, como el «Por qué» de la columna «Estado» de las
+salidas en Placa y composición, y el de un término): mide 44 × 44, abre su texto junto a él y
+dentro de la pantalla, no descuadra la ficha de la tabla y se cierra al tocar fuera.
 
 ### Regresión visual
 
