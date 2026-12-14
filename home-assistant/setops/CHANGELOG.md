@@ -6,6 +6,8 @@ en las secciones «Web». Aquí solo lo propio de la app.
 
 ## Sin publicar
 
+## 0.21.0 — 2026-12-14
+
 - Primera versión de la app: la web en el panel de Home Assistant (ingress), con las opciones
   de zona horaria, días de lecturas por minuto, descubrimiento mDNS, contraseña propia,
   copias automáticas en `/share` y otras variables de setops. Imagen para amd64 y aarch64.
