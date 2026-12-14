@@ -11,6 +11,7 @@ import { useId, useSyncExternalStore } from "react";
 import type { VistaGuardada } from "@/lib/vistas-claves";
 import Link from "./enlace";
 import { Boton } from "./boton";
+import { conRutaBase } from "@/lib/ruta-base";
 
 const nada = () => () => {};
 
@@ -27,7 +28,7 @@ export function SelectorVista({ vistas, actual, volverInicial }: { vistas: reado
   const q = busqueda?.toString() ?? "";
   const volver = ruta ? `${ruta}${q ? `?${q}` : ""}` : volverInicial;
   return (
-    <form method="get" action="/vistas/usar" className="selector-vista" data-selector-vista>
+    <form method="get" action={conRutaBase("/vistas/usar")} className="selector-vista" data-selector-vista>
       <label htmlFor={id} className="selector-vista-etiqueta">
         Vista
       </label>

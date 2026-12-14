@@ -585,6 +585,10 @@ estación (`setops_<mac>_<medida>`), no de su nombre, y el token va como `!secre
 Genera también el `scrape_config` de Prometheus y una tarjeta de Lovelace de ejemplo. Lo de
 abajo es un ejemplo a mano, más corto.
 
+Es para una web de setops en otra máquina (Docker o Node). La [app de Home
+Assistant](home-assistant.md) no sirve esta API hacia fuera: su panel solo se abre con una
+sesión de Home Assistant en el navegador, y un sensor `rest` no la tiene.
+
 En `configuration.yaml`, con el token en `secrets.yaml` (`setops_api: "Bearer <token>"`):
 
 ```yaml

@@ -28,6 +28,7 @@ import { Plegable } from "@/app/componentes/plegable";
 import { Aviso } from "@/app/componentes/aviso";
 import { CabeceraTarjeta } from "@/app/componentes/tarjeta";
 import { formatoFecha } from "@/lib/fechas";
+import { conRutaBase } from "@/lib/ruta-base";
 
 export const dynamic = "force-dynamic";
 
@@ -83,7 +84,7 @@ export default async function InformeCultivo({ params }: Props) {
             <figure className="portada-informe" data-informe-portada={informe.portada.elegida ? "elegida" : "reciente"}>
               {/* eslint-disable-next-line @next/next/no-img-element -- foto servida por la propia web, con sesión */}
               <img
-                src={urlFoto(informe.portada.id, "media")}
+                src={conRutaBase(urlFoto(informe.portada.id, "media"))}
                 width={medidasMiniatura(informe.portada.ancho, informe.portada.alto, TAMANOS_FOTO.media).ancho}
                 height={medidasMiniatura(informe.portada.ancho, informe.portada.alto, TAMANOS_FOTO.media).alto}
                 alt={`Foto de ${cultivo.nombre}${informe.portada.texto ? `: ${informe.portada.texto}` : ""}`}
@@ -308,7 +309,7 @@ export default async function InformeCultivo({ params }: Props) {
                       <figure>
                         {/* La miniatura basta para el papel y no carga las originales. */}
                         {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={`/cultivos/fotos/${f.id}?miniatura=1`} width={m.ancho} height={m.alto} alt={`Día ${f.dia}, ${f.fase}${f.texto ? `: ${f.texto}` : ""}`} />
+                        <img src={conRutaBase(`/cultivos/fotos/${f.id}?miniatura=1`)} width={m.ancho} height={m.alto} alt={`Día ${f.dia}, ${f.fase}${f.texto ? `: ${f.texto}` : ""}`} />
                         <figcaption>
                           Día {f.dia} · {f.fase}
                           {f.texto ? <span className="meta"> · {f.texto}</span> : null}

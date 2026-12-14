@@ -28,6 +28,7 @@ import { Ilustracion, type ClaveIlustracion } from "./ilustracion";
 import { MedidasPrincipales } from "./tarjeta-estado";
 import { BotonEnlace } from "./boton";
 import { Tarjeta } from "./tarjeta";
+import { conRutaBase, conRutaBaseSrcset } from "@/lib/ruta-base";
 
 /** Lo que hace setops, en cuatro mensajes, cada uno con su dibujo. */
 const MENSAJES: readonly { titulo: string; texto: string; ruta: string; dibujo: ClaveIlustracion }[] = [
@@ -84,7 +85,7 @@ async function VistaEnVivo() {
       data-promocion-vivo={estacion.nombre}
       titulo={
         <>
-          <a href={`/estaciones/${estacion.id}`}>{estacion.nombre}</a>, ahora mismo
+          <a href={conRutaBase(`/estaciones/${estacion.id}`)}>{estacion.nombre}</a>, ahora mismo
         </>
       }
       junto={<EstadoConexion conexion={conexion} />}
@@ -135,7 +136,7 @@ function Captura({ captura, tema, primera }: { captura: CapturaPortada; tema: Te
   const oscuro = rutaCaptura(captura.id, "oscuro");
   const img = (
     <img
-      src={tema === "oscuro" ? oscuro : claro}
+      src={conRutaBase(tema === "oscuro" ? oscuro : claro)}
       width={captura.ancho}
       height={captura.alto}
       alt={captura.alt}
@@ -150,7 +151,7 @@ function Captura({ captura, tema, primera }: { captura: CapturaPortada; tema: Te
     >
       {tema === "auto" ? (
         <picture>
-          <source srcSet={oscuro} media="(prefers-color-scheme: dark)" />
+          <source srcSet={conRutaBaseSrcset(oscuro)} media="(prefers-color-scheme: dark)" />
           {img}
         </picture>
       ) : (
@@ -168,7 +169,7 @@ export async function Promocion() {
     <div className="promocion" data-promocion>
       <header className="promocion-cabecera">
         <p className="promocion-marca">
-          <img src="/icon.svg" alt="" width={40} height={40} />
+          <img src={conRutaBase("/icon.svg")} alt="" width={40} height={40} />
           setops
         </p>
         <h1>Cajas de cultivo de setas que se cuidan solas</h1>
@@ -206,8 +207,7 @@ export async function Promocion() {
               <div>
                 <h3>
                   {/* Un <a> y no el enlace de la web: al salir de la portada el layout tiene que pintar la barra. */}
-                  {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
-                  <a href={m.ruta}>{m.titulo}</a>
+                  <a href={conRutaBase(m.ruta)}>{m.titulo}</a>
                 </h3>
                 <p>{m.texto}</p>
               </div>

@@ -4,7 +4,14 @@
 
    - Cada bloque va en una capa (`@layer`), declaradas aquí en su orden: variables, base,
      componentes (estructura y componentes comparten capa: se pisan entre ellas por orden y
-     especificidad, como siempre) y páginas. Una regla de una capa posterior manda sobre las
+     especificidad, como siempre) y páginas. Entre medias van las de @bardioc/ui, la galería
+     de componentes (web/README.md, «Componentes de Bardioc»), que se importa entera al
+     principio: su `properties` y su `theme` delante; su `base` (el preflight de Tailwind) es
+     la misma capa que la nuestra y va antes en ella, así que nuestra base le gana; y su
+     `components` y sus `utilities` entre la base y los componentes, para que lo de Bardioc
+     gane a los estilos de elemento de base.css y los retoques de un componente o una página
+     sigan ganando a lo de Bardioc. Su tema va sin capa y se ata a nuestros tokens en el
+     bloque 6, la única hoja sin capa. Una regla de una capa posterior manda sobre las
      de las anteriores sea cual sea su especificidad, así que una página no necesita
      selectores más largos que el componente para ganarle; al revés, para que algo de un
      componente no lo pise una página hay que excluirlo en la regla de la página.
@@ -19,7 +26,8 @@
 /* ==========================================================================
    1. Variables. Colores de los dos temas y escalas de letra, espaciado y radio.
    ========================================================================== */
-@layer variables, base, componentes, paginas;
+@layer properties, theme, variables, base, components, utilities, componentes, paginas;
+@import "@bardioc/ui/styles/bardioc-ui.css";
 @import "./estilos/variables.css" layer(variables);
 
 /* ==========================================================================
@@ -128,3 +136,8 @@
 @import "./estilos/paginas/promocion.css" layer(paginas);
 @import "./estilos/paginas/vistas.css" layer(paginas);
 @import "./estilos/paginas/construir.css" layer(paginas);
+
+/* ==========================================================================
+   6. Bardioc. Los tokens de @bardioc/ui atados a los de la web: sin capa, como los suyos.
+   ========================================================================== */
+@import "./estilos/bardioc.css";

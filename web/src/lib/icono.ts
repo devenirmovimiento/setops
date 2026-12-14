@@ -1,4 +1,4 @@
-// Icono de la web: una seta sobre fondo musgo. Una sola geometría (en un lienzo de 512 x 512)
+// Icono de la web: una seta sobre fondo musgo, con los tonos de icono de la paleta. Una sola geometría (en un lienzo de 512 x 512)
 // de la que salen el SVG (src/app/icon.svg) y los PNG (src/app/apple-icon.png y los del
 // manifiesto en public/), dibujados aquí mismo, sin dependencias. Los del manifiesto van en
 // dos formas: los normales (`any`, public/icono-*.png), con las esquinas redondeadas y
@@ -14,12 +14,12 @@ import { crc32, deflateSync } from "node:zlib";
 import { valorEn } from "./paleta";
 
 export const COLORES_ICONO = {
-  /** --musgo del tema claro. */
-  fondo: valorEn("musgo", "claro"),
-  /** --ambar del tema oscuro. */
-  sombrero: valorEn("ambar", "oscuro"),
-  /** --papel del tema claro. */
-  pie: valorEn("papel", "claro"),
+  /** --icono-fondo del tema claro. */
+  fondo: valorEn("icono-fondo", "claro"),
+  /** --icono-sombrero del tema oscuro. */
+  sombrero: valorEn("icono-sombrero", "oscuro"),
+  /** --icono-pie del tema claro. */
+  pie: valorEn("icono-pie", "claro"),
 } as const;
 
 const LADO = 512;
@@ -177,5 +177,7 @@ export function archivosIconos(): { ruta: string; contenido: string | Buffer }[]
     { ruta: "src/app/icon.svg", contenido: iconoSvg() },
     { ruta: "src/app/apple-icon.png", contenido: iconoPng(180) },
     ...ICONOS_MANIFIESTO.map((i) => ({ ruta: `public${i.src}`, contenido: iconoPng(i.lado, { redondeado: i.proposito === "any" }) })),
+    // El de la app de Home Assistant (en su tienda y en la lista de apps): cuadrado de 128 px.
+    { ruta: "../home-assistant/setops/icon.png", contenido: iconoPng(128, { redondeado: true }) },
   ];
 }

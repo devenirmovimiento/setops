@@ -12,8 +12,14 @@
 /* Un botón: `.boton` más su variante (`primario`, `secundario`, `discreto`, `peligro` o
    `plano`) y, si es pequeño, `pequeno`. La misma geometría para `<button>` y `<a>`: con la
    misma variante y tamaño miden lo mismo. Las variantes van en `:where()` para no subir la
-   especificidad: un componente que retoca su botón (`.x .boton`) les gana sin más. */
-.boton {
+   especificidad: un componente que retoca su botón (`.x .boton`) les gana sin más.
+
+   Casi todos son el `Button` de @bardioc/ui (`Boton`, `componentes/boton.tsx`), que lleva
+   `data-slot="button"` y se pinta con sus clases: el aspecto de aquí abajo es solo para los
+   demás (`plano` y lo que pinta otro componente con `clasesBoton`), con
+   `:where(:not([data-slot]))`, que no sube la especificidad. Lo que el aspecto de Home
+   Assistant cambia en los de Bardioc va después, en «Botones de Bardioc». */
+.boton:where(:not([data-slot])) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -34,7 +40,7 @@
   display: none;
 }
 
-.boton:is(:active, [data-muestra="activo"]):not(:disabled, [aria-disabled="true"]) {
+.boton:where(:not([data-slot])):is(:active, [data-muestra="activo"]):not(:disabled, [aria-disabled="true"]) {
   transform: translateY(1px);
 }
 
@@ -49,7 +55,7 @@
    de lejos se le parecen (y en el tema oscuro, el sepia y el rojo casi son el mismo). Sobre lo
    relleno, el foco lleva además una línea interior del color del texto del botón: un cambio en
    el propio botón, que ningún otro estado tiene, y que se ve sea cual sea el relleno. */
-.boton:where(.primario, .peligro):is(:focus-visible, [data-muestra="foco"]) {
+.boton:where(:not([data-slot])):where(.primario, .peligro):is(:focus-visible, [data-muestra="foco"]) {
   box-shadow: var(--sombra-foco-relleno);
 }
 
@@ -70,36 +76,36 @@
   flex: none;
 }
 
-.boton:where(.pequeno) {
+.boton:where(:not([data-slot])):where(.pequeno) {
   padding: var(--espacio-1) var(--espacio-3);
   font-size: var(--letra-pequena);
 }
 
 /* Primario: la acción principal, relleno de acento. */
-.boton:where(.primario) {
+.boton:where(:not([data-slot])):where(.primario) {
   border-color: var(--acento);
   background: var(--acento);
   color: var(--sobre-acento);
 }
 
-.boton:where(.primario):is(:hover, [data-muestra="hover"]):not(:disabled, [aria-disabled="true"]) {
+.boton:where(:not([data-slot])):where(.primario):is(:hover, [data-muestra="hover"]):not(:disabled, [aria-disabled="true"]) {
   border-color: var(--acento-hover);
   background: var(--acento-hover);
 }
 
 /* Secundario: borde de acento y fondo transparente; al pasar por encima, el fondo de acento. */
-.boton:where(.secundario) {
+.boton:where(:not([data-slot])):where(.secundario) {
   border-color: var(--acento);
   background: transparent;
   color: var(--acento);
 }
 
-.boton:where(.secundario):is(:hover, [data-muestra="hover"]):not(:disabled, [aria-disabled="true"]) {
+.boton:where(:not([data-slot])):where(.secundario):is(:hover, [data-muestra="hover"]):not(:disabled, [aria-disabled="true"]) {
   background: var(--acento-fondo);
 }
 
 /* Discreto: aspecto de enlace («Borrar», «Quitar», «Ver todas»), sin caja. */
-.boton:where(.discreto) {
+.boton:where(:not([data-slot])):where(.discreto) {
   padding: 0;
   border: none;
   background: transparent;
@@ -108,7 +114,7 @@
   text-decoration: underline;
 }
 
-.boton:where(.discreto):is(:hover, [data-muestra="hover"]):not(:disabled, [aria-disabled="true"]) {
+.boton:where(:not([data-slot])):where(.discreto):is(:hover, [data-muestra="hover"]):not(:disabled, [aria-disabled="true"]) {
   color: var(--texto);
 }
 
@@ -177,15 +183,48 @@
 }
 
 /* Peligro: lo que borra o no se deshace. */
-.boton:where(.peligro) {
+.boton:where(:not([data-slot])):where(.peligro) {
   border-color: var(--peligro-borde);
   background: var(--peligro);
   color: var(--sobre-acento);
 }
 
-.boton:where(.peligro):is(:hover, [data-muestra="hover"]):not(:disabled, [aria-disabled="true"]) {
+.boton:where(:not([data-slot])):where(.peligro):is(:hover, [data-muestra="hover"]):not(:disabled, [aria-disabled="true"]) {
   border-color: var(--peligro-hover);
   background: var(--peligro-hover);
+}
+
+/* Botones de Bardioc, con el aspecto de los de Home Assistant: una pastilla, en Roboto de peso
+   medio y sin versalitas (Bardioc los pone en mayúsculas y monoespaciados). El texto puede
+   partirse en dos líneas en una pantalla estrecha en vez de salirse, así que el alto es un
+   mínimo. Esta capa gana a las utilidades de Bardioc (globals.css). */
+.boton[data-slot="button"] {
+  height: auto;
+  min-height: 2.25rem;
+  padding-block: var(--espacio-2);
+  border-radius: var(--radio-pildora);
+  font-family: var(--fuente-texto);
+  font-weight: var(--peso-medio);
+  text-transform: none;
+  white-space: normal;
+}
+
+.boton[data-slot="button"]:where(.pequeno) {
+  min-height: 2rem;
+  font-size: var(--letra-pequena);
+}
+
+/* El discreto («Borrar», «Ver todas») es un enlace: sin caja ni alto mínimo. */
+.boton[data-slot="button"]:where(.discreto) {
+  min-height: 0;
+  padding: 0;
+  color: var(--texto-secundario);
+  font-size: var(--letra-pequena);
+  text-decoration: underline;
+}
+
+.boton[data-slot="button"]:where(.discreto):hover {
+  color: var(--texto);
 }
 
 /* Colores forzados: el sistema pinta el borde (también el transparente) de todos los botones
@@ -278,7 +317,9 @@
    coarse`: una tablet): todo lo que se toca mide al menos 44 px de alto y de ancho
    (--toque-min; WCAG 2.5.5 y la guía de Apple), sin cambiar cómo se ve en el escritorio. */
 @media (width <= 40rem), (pointer: coarse) {
-  .boton {
+  .boton,
+  .boton[data-slot="button"],
+  .boton[data-slot="button"]:where(.pequeno, .discreto) {
     min-height: var(--toque-min);
     min-width: var(--toque-min);
   }
@@ -350,13 +391,13 @@
     justify-content: flex-start;
   }
 
-  .boton:where(.pequeno) {
+  .boton:where(:not([data-slot])):where(.pequeno) {
     padding: var(--espacio-2) var(--espacio-4);
   }
 
   /* Los botones con aspecto de enlace («Borrar», «Quitar»): tan fáciles de tocar como los
      demás. */
-  .boton:where(.discreto),
+  .boton:where(:not([data-slot])):where(.discreto),
   a.discreto {
     display: inline-flex;
     align-items: center;

@@ -217,7 +217,7 @@ describe("service worker", () => {
     const fuente = readFileSync(path.join(WEB, "src/app/componentes/registro-service-worker.tsx"), "utf8");
     expect(fuente).toContain("window.isSecureContext");
     expect(fuente).toContain('process.env.NODE_ENV !== "production"');
-    expect(fuente).toMatch(/serviceWorker\.register\(RUTA_SW/);
+    expect(fuente).toMatch(/serviceWorker\.register\(conRutaBase\(RUTA_SW\)/);
     // Y es el único sitio que lo registra.
     const layout = readFileSync(path.join(WEB, "src/app/layout.tsx"), "utf8");
     expect(layout.match(/<RegistroServiceWorker \/>/g)?.length).toBe(2);
@@ -237,7 +237,7 @@ describe("página sin conexión", () => {
   });
 
   it("con los colores de la paleta en los dos temas", () => {
-    for (const nombre of ["fondo", "tinta", "musgo"] as const) {
+    for (const nombre of ["fondo", "tinta", "primario"] as const) {
       expect(html).toContain(`light-dark(${valorEn(nombre, "claro")}, ${valorEn(nombre, "oscuro")})`);
     }
     expect(html).toContain(`<meta name="theme-color" media="(prefers-color-scheme: dark)" content="${valorEn("fondo", "oscuro")}">`);

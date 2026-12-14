@@ -6,6 +6,7 @@ import { afecta, esperaParaRefrescar, FlujoEnVivo, type AmbitoVista, type ModoAc
 import { estadoRefresco, horaDe, intervaloMs, sinRespuesta } from "@/lib/refresco";
 import { Boton } from "./boton";
 import { Aviso } from "./aviso";
+import { conRutaBase } from "@/lib/ruta-base";
 
 /** Clave de localStorage: la pausa se mantiene al cambiar de página y al recargar. */
 const CLAVE_PAUSA = "setops:refresco-pausado";
@@ -54,7 +55,7 @@ const TIC_MS = 1000;
  */
 async function servidorResponde(limite_ms: number): Promise<boolean> {
   try {
-    await fetch("/manifest.webmanifest", { method: "HEAD", cache: "no-store", signal: AbortSignal.timeout(limite_ms) });
+    await fetch(conRutaBase("/manifest.webmanifest"), { method: "HEAD", cache: "no-store", signal: AbortSignal.timeout(limite_ms) });
     return true;
   } catch {
     return false;
@@ -167,7 +168,7 @@ export function AutoRefresco({
         }, espera);
     };
     const flujo = new FlujoEnVivo({
-      abrir: () => new EventSource(RUTA_EVENTOS),
+      abrir: () => new EventSource(conRutaBase(RUTA_EVENTOS)),
       programar: (fn, ms) => {
         const t = setTimeout(fn, ms);
         return () => clearTimeout(t);

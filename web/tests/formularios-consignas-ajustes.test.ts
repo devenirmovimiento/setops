@@ -130,7 +130,7 @@ describe("formulario de consignas", () => {
     expect(aplicar).not.toContain('name="nombre_perfil"');
     expect(perfil).toContain('name="nombre_perfil"');
     expect(perfil).not.toContain("Aplicar a la estación");
-    expect(perfil).toMatch(/<button type="submit"[^>]*>Guardar<\/button>/);
+    expect(perfil).toMatch(/<button (?=[^>]*type="submit")[^>]*>Guardar<\/button>/);
     // Lleva los valores del formulario de arriba que guarda un perfil, y nada de la caja.
     expect(perfil).toContain('type="hidden" name="humedad.objetivo_pct" value="90"');
     expect(perfil).not.toContain('name="humedad.rafaga_s"');
@@ -149,7 +149,7 @@ describe("formularios de la instalación", () => {
     const h = renderToStaticMarkup(
       createElement(FormularioAjustes, { estacionId: 1, ajustes: AJUSTES_DE_FABRICA, sensorConfigurable: true }),
     );
-    expect(h).toMatch(/<button type="submit"[^>]*>Aplicar a la estación<\/button>/);
+    expect(h).toMatch(/<button (?=[^>]*type="submit")[^>]*>Aplicar a la estación<\/button>/);
   });
 
   it("los pasos de la calibración van plegados", () => {

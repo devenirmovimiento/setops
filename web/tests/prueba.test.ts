@@ -466,7 +466,7 @@ describe("panel: sección, acción y evento", () => {
     // El simulador anuncia `prueba_fuera_de_servicio`: botones activos.
     const admite = seccion({ ...estacion, capacidades: sim.estacion.info().capacidades });
     expect(botones(admite).length).toBeGreaterThan(0);
-    expect(botones(admite).filter((b) => b.includes("disabled"))).toEqual([]);
+    expect(botones(admite).filter((b) => /\sdisabled=/.test(b))).toEqual([]);
     // Un firmware anterior: desactivados, con el motivo.
     const viejo = seccion({ ...estacion, capacidades: [CAPACIDADES.prueba, CAPACIDADES.fuera_de_servicio] });
     expect(botones(viejo).every((b) => b.includes("disabled"))).toBe(true);

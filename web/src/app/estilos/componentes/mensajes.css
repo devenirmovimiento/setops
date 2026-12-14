@@ -91,18 +91,12 @@
 }
 
 /* Insignia de estado (Chip, chip.tsx): píldora con texto, el color solo refuerza. Un tono
-   por estado (tono.ts): éxito, aviso, peligro, información y neutro. */
+   por estado (tono.ts): éxito, aviso, peligro, información y neutro. La forma es la del
+   `Badge` de Bardioc (una pastilla en letra pequeña, como las de Home Assistant); aquí, lo que
+   le cambia la web: un alto de línea que no corte acentos y los colores de cada tono. */
 .chip {
-  display: inline-block;
-  border: var(--grosor-fino) solid currentColor;
-  border-radius: var(--radio-pildora);
-  padding: 0 var(--espacio-3);
-  font-size: var(--letra-minima);
-  font-weight: var(--peso-medio);
   line-height: var(--interlinea-holgada);
-  text-transform: uppercase;
-  letter-spacing: var(--espaciado-rotulo);
-  white-space: nowrap;
+  vertical-align: middle;
 }
 
 .chip-exito {

@@ -17,6 +17,7 @@ import { GaleriaDiario, type FotoVista } from "../../../componentes/galeria-diar
 import { EnlacePanel } from "../../../componentes/panel-derecho";
 import { ilustracionDeEspecie } from "../../../componentes/ilustracion";
 import type { ContextoCultivo, PintoresCultivo } from "./contexto";
+import { conRutaBase } from "@/lib/ruta-base";
 
 /** Lado mayor de cada foto en la rejilla, en píxeles CSS (el `width`/`height` de la etiqueta). */
 const LADO_EN_REJILLA = 360;
@@ -66,7 +67,7 @@ export function SeccionGaleria({ ctx }: { ctx: ContextoCultivo }) {
           <figure className="portada-cultivo" data-portada={portada.elegida ? "elegida" : "reciente"}>
             {/* eslint-disable-next-line @next/next/no-img-element -- foto servida por la propia web, con sesión */}
             <img
-              src={urlFoto(portada.id, "miniatura")}
+              src={conRutaBase(urlFoto(portada.id, "miniatura"))}
               width={medidasMiniatura(portada.ancho, portada.alto, 96).ancho}
               height={medidasMiniatura(portada.ancho, portada.alto, 96).alto}
               alt=""

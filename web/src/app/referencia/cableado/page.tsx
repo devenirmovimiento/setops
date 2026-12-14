@@ -18,6 +18,7 @@ import { cargarVista } from "@/lib/vista-activa";
 import { Boton } from "@/app/componentes/boton";
 import { Aviso, ListaAvisos } from "@/app/componentes/aviso";
 import { SelectorSegmentado } from "@/app/componentes/selector-segmentado";
+import { conRutaBase } from "@/lib/ruta-base";
 
 export const metadata: Metadata = { title: tituloSubseccion(TITULO_REFERENCIA, SUBSECCIONES_REFERENCIA, "cableado") };
 
@@ -93,7 +94,7 @@ export default async function Cableado({ searchParams }: { searchParams: Promise
         <SelectorSegmentado etiqueta="Preajustes" actual={preajuste} opciones={VARIANTES.map((v) => ({ id: v.id, texto: v.nombre, href: hrefPreajuste(v.id) }))} />
         {preajuste ? <p className="ayuda-seccion" data-ayuda-seccion>{datosVariante(preajuste).descripcion}</p> : null}
         {estaciones.length > 0 ? (
-          <form method="get" action="/referencia/cableado" className="fila partir-de-estacion" data-partir-de-estacion>
+          <form method="get" action={conRutaBase("/referencia/cableado")} className="fila partir-de-estacion" data-partir-de-estacion>
             <label htmlFor="cfg-estacion">Estación</label>
             <select id="cfg-estacion" name="estacion" defaultValue={pedida ? String(pedida.id) : String(estaciones[0].id)}>
               {estaciones.map((e) => (

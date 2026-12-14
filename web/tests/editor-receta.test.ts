@@ -354,7 +354,7 @@ describe("página /recetas", () => {
     expect(html).toMatch(/<aside[^>]*data-panel="nueva-receta"/);
     expect(html).toContain('<h2 id="panel-derecho-titulo">Nueva receta</h2>');
     // «Importar una receta», al lado: otro panel derecho con el formulario del archivo.
-    expect(acciones).toMatch(/<a[^>]*data-abre-panel="importar-receta" href="\/recetas\?panel=importar-receta">Importar una receta<\/a>/);
+    expect(acciones).toMatch(/<a (?=[^>]*data-abre-panel="importar-receta")(?=[^>]*href="\/recetas\?panel=importar-receta")[^>]*>Importar una receta<\/a>/);
     const importar = await pintar({ panel: "importar-receta" });
     expect(importar).toMatch(/<aside[^>]*data-panel="importar-receta"/);
     expect(importar).toMatch(/<input id="importar-receta-archivo" type="file" accept=".json,application\/json" required="" name="archivo"\/>/);

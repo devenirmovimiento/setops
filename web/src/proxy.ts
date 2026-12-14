@@ -19,6 +19,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { respuestaNoAutorizadoApiV1, rutaApiV1, traeBearerDeApi, traeTokenEnUrl } from "@/lib/api-v1-acceso";
 import { TEXTO_SOLO_LECTURA, metodoQueEscribe, modoDemo, rutaVetadaEnDemo } from "@/lib/demo";
 import { CABECERA_RUTA } from "@/lib/pared";
+import { conRutaBase } from "@/lib/ruta-base";
 import { CABECERA_URL } from "@/lib/vistas-claves";
 import { COOKIE_SESION, RUTA_ENTRAR, claveConfigurada, respondeCon401, rutaLibre, sesionValida } from "@/lib/sesion";
 
@@ -49,7 +50,10 @@ function paginaSoloLectura(volver: string): string {
 `;
 }
 
-/** A dónde vuelve «Volver»: la página de la que venía, si es de esta web; si no, la portada. */
+/**
+ * A dónde vuelve «Volver»: la página de la que venía, si es de esta web; si no, la portada. La
+ * del `Referer` ya lleva la ruta base (src/lib/ruta-base.ts): es la que vio el navegador.
+ */
 function rutaDeVuelta(peticion: NextRequest): string {
   try {
     const desde = new URL(peticion.headers.get("referer") ?? "");
@@ -57,7 +61,7 @@ function rutaDeVuelta(peticion: NextRequest): string {
   } catch {
     // sin cabecera o mal formada
   }
-  return "/";
+  return conRutaBase("/");
 }
 
 /**
@@ -99,12 +103,17 @@ export function proxy(peticion: NextRequest) {
       { status: 401, headers: { "Cache-Control": "no-store" } },
     );
   }
-  const destino = new URL(RUTA_ENTRAR, peticion.url);
+  // `nextUrl` lleva la ruta base (src/lib/ruta-base.ts) y la pone al escribirse; `ruta`, no.
+  const destino = peticion.nextUrl.clone();
+  destino.pathname = RUTA_ENTRAR;
+  destino.search = "";
   if (ruta !== "/" || peticion.nextUrl.search) destino.searchParams.set("desde", ruta + peticion.nextUrl.search);
   return NextResponse.redirect(destino);
 }
 
 export const config = {
-  // Todo menos los recursos estáticos que genera Next (JS, CSS, imágenes optimizadas).
-  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
+  // Todo menos los recursos estáticos que genera Next (JS, CSS, imágenes optimizadas). La raíz va
+  // aparte: con ruta base (src/lib/ruta-base.ts) Next la escribe «/base», sin la barra que pide
+  // el segundo patrón, y la portada quedaría sin contraseña.
+  matcher: ["/", "/((?!_next/static|_next/image|favicon.ico).*)"],
 };

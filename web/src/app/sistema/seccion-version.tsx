@@ -19,6 +19,7 @@ import { actualizarWeb, comprobarVersionesAhora, descargarFirmwareDeRelease, vol
 import { DetallesTecnicos, Seccion } from "@/app/componentes/compartidos";
 import { Plegable } from "@/app/componentes/plegable";
 import { Tarjeta } from "@/app/componentes/tarjeta";
+import { conRutaBase } from "@/lib/ruta-base";
 
 const cuando = (t_s: number) => `${fechaHoraFormulario(t_s, zonaHoraria()).replace("T", " ")} (hace ${haceCuanto(t_s, Date.now())})`;
 
@@ -131,7 +132,7 @@ export function SeccionVersion({ actualizador }: { actualizador: EstadoActualiza
       {!activa ? (
         <>
           <p className="meta" data-busqueda-versiones="apagada">
-            La web no busca versiones nuevas. Las publicadas están en <a href={releases}>GitHub</a>.
+            La web no busca versiones nuevas. Las publicadas están en <a href={conRutaBase(releases)}>GitHub</a>.
           </p>
           <DetallesTecnicos>
             <p className="meta">
@@ -169,7 +170,7 @@ export function SeccionVersion({ actualizador }: { actualizador: EstadoActualiza
                 </ul>
               ) : null}
               <p className="meta">
-                <a href={nueva.url}>Notas completas de la versión {nueva.version}</a>
+                <a href={conRutaBase(nueva.url)}>Notas completas de la versión {nueva.version}</a>
               </p>
               {actualizador.configurado && actualizador.ok && !actualizador.en_curso ? (
                 <>

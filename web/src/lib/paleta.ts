@@ -23,34 +23,50 @@ type Grupo = {
 /** Los grupos de la paleta, en el orden en que van en variables.css. */
 export const GRUPOS_PALETA = {
   tonos: {
-    nota: "Tonos crudos: solo los usa esta hoja, para la capa semántica de más abajo.",
+    nota:
+      "Tonos crudos: solo los usa esta hoja, para la capa semántica de más abajo. Son los del panel de Home " +
+      "Assistant (su tema por defecto, claro y oscuro), para que la web y la app de Home Assistant se vean igual; los " +
+      "que llevan texto encima están oscurecidos (o aclarados en oscuro) lo justo para el contraste AA.",
     colores: {
-      fondo: { claro: "#efe7d6", oscuro: "#15120e" },
-      papel: { claro: "#fbf6ea", oscuro: "#1f1b15" },
-      hundido: { claro: "#e6dcc6", oscuro: "#292319" },
-      elevado: { claro: "#fffaf0", oscuro: "#27221a" },
-      tinta: { claro: "#2a2118", oscuro: "#efe6d4" },
-      suave: { claro: "#65553f", oscuro: "#b6a88f" },
-      borde: { claro: "#d8cbb0", oscuro: "#3b3329" },
+      fondo: { claro: "#fafafa", oscuro: "#111111" },
+      papel: { claro: "#ffffff", oscuro: "#1c1c1c" },
+      hundido: { claro: "#f2f2f2", oscuro: "#282828" },
+      elevado: { claro: "#ffffff", oscuro: "#242424" },
+      tinta: { claro: "#141414", oscuro: "#e1e1e1" },
+      suave: { claro: "#5e5e5e", oscuro: "#9b9b9b" },
+      borde: { claro: "#e0e0e0", oscuro: "#333333" },
       "borde-campo": {
-        claro: "#8a785c",
-        oscuro: "#8f8270",
+        claro: "#858585",
+        oscuro: "#7a7a7a",
         nota: "Borde de campos y botones: 3:1 sobre papel, fondo y ámbar claro (WCAG 1.4.11).",
       },
-      musgo: { claro: "#435a2e", oscuro: "#adc78c", nota: "Musgo: solo acción y «en consigna»." },
-      "musgo-claro": { claro: "#e1e5cc", oscuro: "#2b3820" },
-      "sobre-musgo": {
-        claro: "#fbf6ea",
-        oscuro: "#141a0e",
-        nota: "Texto sobre fondo musgo (botón principal, rango activo, «Saltar al contenido»).",
+      primario: {
+        claro: "#006f99",
+        oscuro: "#37c8fd",
+        nota: "Primario: el azul de Home Assistant (#009ac7), más oscuro en claro para el texto blanco encima. Acción y «en consigna».",
       },
-      sepia: { claro: "#7d3c17", oscuro: "#e8ab7f", nota: "Sepia: enlaces y anillo de foco." },
-      ambar: { claro: "#87500f", oscuro: "#e8ae5f", nota: "Contraste de texto comprobado (AA, 4,5:1)." },
-      "ambar-claro": { claro: "#f3e2c2", oscuro: "#3e2c13" },
-      rojo: { claro: "#9b3122", oscuro: "#f2957f" },
-      "rojo-claro": { claro: "#f4d9cd", oscuro: "#47211a" },
-      azul: { claro: "#2c5c75", oscuro: "#8ec3dc", nota: "Azul: información (una versión nueva, un aviso que se va solo)." },
-      "azul-claro": { claro: "#dde7e8", oscuro: "#1b3240" },
+      "primario-claro": { claro: "#dff3fc", oscuro: "#002e3e" },
+      "sobre-primario": {
+        claro: "#ffffff",
+        oscuro: "#002e3e",
+        nota: "Texto sobre fondo primario (botón principal, rango activo, «Saltar al contenido»).",
+      },
+      vinculo: { claro: "#00668c", oscuro: "#6fd6ff", nota: "Vínculo: enlaces y anillo de foco." },
+      verde: { claro: "#2e7d32", oscuro: "#81c784", nota: "Verde: lo que va bien (el éxito de Home Assistant, #43a047)." },
+      "verde-claro": { claro: "#e8f5e9", oscuro: "#1b3a1d" },
+      ambar: { claro: "#8a5300", oscuro: "#ffb74d", nota: "Contraste de texto comprobado (AA, 4,5:1)." },
+      "ambar-claro": { claro: "#fff3dc", oscuro: "#3a2a00" },
+      rojo: { claro: "#c62828", oscuro: "#ff8a80" },
+      "rojo-claro": { claro: "#fdecea", oscuro: "#3d1a17" },
+      azul: { claro: "#0270a8", oscuro: "#6cc4f5", nota: "Azul: información (una versión nueva, un aviso que se va solo)." },
+      "azul-claro": { claro: "#e1f2fc", oscuro: "#0d2a3a" },
+      "icono-fondo": {
+        claro: "#435a2e",
+        oscuro: "#adc78c",
+        nota: "Icono: los tres colores del icono de setops (src/lib/icono.ts), el fondo musgo, el sombrero ámbar y el pie de papel. Solo el icono.",
+      },
+      "icono-sombrero": { claro: "#87500f", oscuro: "#e8ae5f" },
+      "icono-pie": { claro: "#fbf6ea", oscuro: "#1f1b15" },
     },
   },
   series: {

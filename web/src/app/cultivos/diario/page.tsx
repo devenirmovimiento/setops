@@ -15,6 +15,7 @@ import { nombreOleada } from "../../componentes/rendimiento-cultivo";
 import { cargarVista } from "@/lib/vista-activa";
 import { formatoFecha } from "@/lib/fechas";
 import { InsigniaAnotacion } from "@/app/componentes/filtro-diario";
+import { conRutaBase } from "@/lib/ruta-base";
 
 export const dynamic = "force-dynamic";
 
@@ -125,11 +126,11 @@ export default async function DiarioDeTodos({
                         const mini = medidasMiniatura(f.ancho, f.alto);
                         return (
                           <li key={f.id}>
-                            <a href={`/cultivos/fotos/${f.id}`}>
+                            <a href={conRutaBase(`/cultivos/fotos/${f.id}`)}>
                               {/* La foto sale de la base y pide sesión: no pasa por el optimizador de Next. */}
                               {/* eslint-disable-next-line @next/next/no-img-element */}
                               <img
-                                src={`/cultivos/fotos/${f.id}?miniatura=1`}
+                                src={conRutaBase(`/cultivos/fotos/${f.id}?miniatura=1`)}
                                 width={mini.ancho}
                                 height={mini.alto}
                                 loading="lazy"

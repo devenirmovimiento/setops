@@ -555,14 +555,14 @@ describe("página /calendario", () => {
     const nueva = await pagina({ panel: "nueva-tarea", dia: "2026-10-24" });
     expect(nueva).toContain('data-panel="nueva-tarea"');
     expect(nueva).toContain("Para el sábado, 24 de octubre");
-    expect(nueva).toMatch(/<input id="vence-tarea-c-e" [^>]*value="2026-10-24"/);
+    expect(nueva).toMatch(/<input (?=[^>]*id="vence-tarea-c-e")(?=[^>]*value="2026-10-24")/);
     // Cerrar el panel no deja el día en la URL.
-    expect(nueva).toContain('data-cierra-panel="true" href="/calendario"');
+    expect(nueva).toMatch(/<a (?=[^>]*data-cierra-panel="true")(?=[^>]*href="\/calendario")[^>]*>/);
     const t = crearTarea({ tipo: "compra", titulo: "Comprar grano", vence: dia("2026-10-22") }, ZONA, AHORA, db);
     const panel = await pagina({ ver: "semana", panel: `tarea-${t.id}` });
     expect(panel).toContain(`data-panel-tarea="${t.id}"`);
     expect(panel).toContain('data-formulario="mover-tarea"');
-    expect(panel).toMatch(/<input id="mover-tarea-\d+" [^>]*name="fecha" value="2026-10-22"/);
+    expect(panel).toMatch(/<input (?=[^>]*id="mover-tarea-\d+")(?=[^>]*name="fecha")(?=[^>]*value="2026-10-22")/);
     expect(panel).toContain(`name="volver" value="/calendario?ver=semana&amp;panel=tarea-${t.id}"`);
     expect(panel).toContain(`href="/tareas#tarea-${t.id}"`);
     // Una hecha no se mueve.

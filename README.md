@@ -63,6 +63,11 @@ publicado». El firmware de las placas, la primera vez por USB con la imagen com
 release (`firmware/README.md`) o desde el navegador con el
 [instalador web](https://devenirmovimiento.github.io/setops/instalar/); después se actualizan solas por WiFi desde la web.
 
+**Con Home Assistant** (HA OS o Supervised): setops se instala como app, con su panel en la
+barra lateral de Home Assistant. En **Ajustes › Apps › Instalar app › ⋮ › Repositorios**,
+añade `https://github.com/devenirmovimiento/setops`, instala **setops** y ábrelo desde la
+barra. Detalle, opciones y límites en [docs/home-assistant.md](docs/home-assistant.md).
+
 **Demo**: [setops.devenirmovimiento.es](https://setops.devenirmovimiento.es), con datos de
 ejemplo y estaciones simuladas, de solo lectura.
 
@@ -73,15 +78,18 @@ con `scripts/publicar.sh` desde un PC con [`gh`](https://cli.github.com/) y Dock
 `buildx` y sesión iniciada en GHCR. Las dos tienen GitHub Release: la del firmware con el
 binario para WiFi y la imagen completa para USB; la de la web con
 `instalacion/docker-compose.yml`, `.env.ejemplo`, `instalar.sh` y `SHA256SUMS`. Las imágenes
-`setops-web` y `setops-actualizador` se publican para `linux/amd64` y `linux/arm64`
-(`SETOPS_PLATAFORMAS` cambia la lista; `--en-seco` con varias pide un builder
-`docker-container`: `docker buildx create --use`). `--desde-dist` publica el firmware ya
+`setops-web`, `setops-ha` (la [app de Home Assistant](docs/home-assistant.md)) y
+`setops-actualizador` se publican para `linux/amd64` y `linux/arm64` (`SETOPS_PLATAFORMAS`
+cambia la lista; `--en-seco` con varias pide un builder `docker-container`: `docker buildx
+create --use`). Las dos de la web no necesitan emular arm64 (compilan en la arquitectura de
+la máquina y no ejecutan nada en la de destino); la del actualizador sí: sin la emulación de
+arm64 registrada, `SETOPS_PLATAFORMAS_ACTUALIZADOR=linux/amd64`. `--desde-dist` publica el firmware ya
 compilado en `dist/`. Cada versión vive en varios archivos, que tienen que coincidir:
 
 | Pieza | Archivos con la versión | Etiqueta | Se publica como |
 |---|---|---|---|
 | Firmware | `firmware/include/config.h` (`SETOPS_VERSION`) y `firmware/lib/setops_core/library.json` | `firmware-vX.Y.Z` | GitHub Release con la aplicación, la imagen completa, `LICENSE`, los avisos de terceros, la fuente del núcleo Arduino (LGPL) y `SHA256SUMS` |
-| Web | `web/package.json` y `web/package-lock.json` | `web-vX.Y.Z` | Imagen `ghcr.io/devenirmovimiento/setops-web:X.Y.Z` y `:latest`, con `LICENSE` y los avisos de terceros en `/app` |
+| Web | `web/package.json`, `web/package-lock.json` y `home-assistant/setops/config.yaml` (`version`) | `web-vX.Y.Z` | Imágenes `ghcr.io/devenirmovimiento/setops-web:X.Y.Z` y `setops-ha:X.Y.Z` (la app de Home Assistant), y `:latest`, con `LICENSE` y los avisos de terceros en `/app` |
 
 El simulador de la web anuncia la versión del firmware que lee de `config.h`, con el
 sufijo `-sim`. `node scripts/comprobar-version.mjs` (o `npm run comprobar-version` en
@@ -96,7 +104,8 @@ placas con firmwares distintos no dicen la misma.
 Pasos, p. ej. para el firmware 0.4.0:
 
 1. En un PR: sube la versión en sus archivos si no lo está ya (en la web, `npm version
-   X.Y.Z --no-git-tag-version` dentro de `web/` cambia los dos) y pasa lo de «Sin publicar»
+   X.Y.Z --no-git-tag-version` dentro de `web/` cambia los dos de `web/`, y `version` de
+   `home-assistant/setops/config.yaml` va a mano) y pasa lo de «Sin publicar»
    de [CHANGELOG.md](CHANGELOG.md) a una sección `## Firmware 0.4.0 — <fecha>`, que
    serán las notas de la release. Fusiónalo.
 2. Etiqueta `main` y sube la etiqueta:

@@ -12,14 +12,19 @@
 #   versión en CHANGELOG.md. Después pone la imagen completa en el instalador desde el
 #   navegador (docs/instalar/, con scripts/instalador-web.mjs) y dice cómo subirlo a main.
 # web-v*: construye con `docker buildx` para linux/amd64 y linux/arm64 la imagen de web/
-#   (lleva LICENSE y los avisos de terceros en /app) y la del actualizador (actualizador/),
-#   las sube a GHCR con la versión y `latest` (ghcr.io/<dueño>/setops-web y
-#   ghcr.io/<dueño>/setops-actualizador; otras con SETOPS_IMAGEN y
-#   SETOPS_IMAGEN_ACTUALIZADOR) y crea la GitHub Release con la instalación de referencia:
+#   (lleva LICENSE y los avisos de terceros en /app), la de la app de Home Assistant (la etapa
+#   `ha` del mismo Dockerfile; home-assistant/setops/config.yaml la pide con la versión de la
+#   web) y la del actualizador (actualizador/), las sube a GHCR con la versión y `latest`
+#   (ghcr.io/<dueño>/setops-web, ghcr.io/<dueño>/setops-ha y ghcr.io/<dueño>/setops-actualizador;
+#   otras con SETOPS_IMAGEN, SETOPS_IMAGEN_HA y SETOPS_IMAGEN_ACTUALIZADOR) y crea la GitHub
+#   Release con la instalación de referencia:
 #   instalacion/docker-compose.yml, instalacion/.env.ejemplo (con la versión puesta),
 #   instalar.sh y SHA256SUMS. Las imágenes se suben antes que la release: cuando una web
-#   instalada ve la release, sus imágenes ya existen. SETOPS_PLATAFORMAS cambia las
-#   arquitecturas (p. ej. `linux/amd64` en una máquina sin QEMU para arm64).
+#   instalada ve la release, sus imágenes ya existen. El Dockerfile de la web compila en la
+#   arquitectura de la máquina y no ejecuta nada en la de destino, así que arm64 no necesita
+#   QEMU; el del actualizador sí ejecuta (apk), y para él hace falta la emulación de arm64
+#   (binfmt) o SETOPS_PLATAFORMAS_ACTUALIZADOR=linux/amd64. SETOPS_PLATAFORMAS cambia las
+#   arquitecturas de todas.
 #
 # --en-seco hace todo menos publicar: comprueba versiones y CHANGELOG, compila, genera
 # los archivos en dist/<etiqueta>/ o construye las imágenes (sin subirlas), y dice qué
@@ -202,7 +207,9 @@ else
     imagen="ghcr.io/$dueno/setops-web"
   fi
   imagen_actualizador="${SETOPS_IMAGEN_ACTUALIZADOR:-${imagen%/*}/setops-actualizador}"
+  imagen_ha="${SETOPS_IMAGEN_HA:-${imagen%/*}/setops-ha}"
   plataformas="${SETOPS_PLATAFORMAS:-linux/amd64,linux/arm64}"
+  plataformas_actualizador="${SETOPS_PLATAFORMAS_ACTUALIZADOR:-$plataformas}"
   etiquetas_oci=(--label "org.opencontainers.image.version=$version"
     --label "org.opencontainers.image.revision=$(git rev-parse HEAD)")
   [ -z "$repo" ] || etiquetas_oci+=(--label "org.opencontainers.image.source=https://github.com/$repo")
@@ -230,7 +237,7 @@ else
 - Instalación nueva con Docker: baja \`instalar.sh\`, léelo y ejecútalo (\`sh instalar.sh\`). Deja la web en \`~/setops\`.
 - Con el actualizador instalado, la web avisa de esta versión y se actualiza desde **Sistema › Versión**.
 - A mano: \`SETOPS_WEB_VERSION=$version\` en el \`.env\` y \`docker compose pull && docker compose up -d\`.
-- Imágenes (amd64 y arm64): \`$imagen:$version\` y \`$imagen_actualizador:$version\`.
+- Imágenes (amd64 y arm64): \`$imagen:$version\`, \`$imagen_ha:$version\` (la app de Home Assistant) y \`$imagen_actualizador:$version\`.
 
 ### Archivos
 
@@ -246,24 +253,32 @@ FIN
   trap 'rm -f "$raiz/web/CHANGELOG.md"' EXIT
   docker buildx build --platform "$plataformas" "${etiquetas_oci[@]}" ${subir[@]+"${subir[@]}"} \
     -t "$imagen:$version" -t "$imagen:latest" web/ ||
-    falla "no se pudo construir o subir $imagen (para subir: «gh auth token | docker login ghcr.io -u <usuario> --password-stdin», con write:packages; sin QEMU para arm64: SETOPS_PLATAFORMAS=linux/amd64)"
+    falla "no se pudo construir o subir $imagen (para subir: «gh auth token | docker login ghcr.io -u <usuario> --password-stdin», con write:packages)"
+
+  paso "Construir $imagen_ha:$version ($plataformas)"
+  # La app de Home Assistant: la etapa `ha` (docs/home-assistant.md). Su config.yaml pide
+  # exactamente esta etiqueta; comprobar-version.mjs ya ha visto que dice la misma versión.
+  docker buildx build --platform "$plataformas" --target ha "${etiquetas_oci[@]}" ${subir[@]+"${subir[@]}"} \
+    --build-arg "VERSION=$version" \
+    -t "$imagen_ha:$version" -t "$imagen_ha:latest" web/ ||
+    falla "no se pudo construir o subir $imagen_ha"
   rm -f web/CHANGELOG.md
 
-  paso "Construir $imagen_actualizador:$version ($plataformas)"
-  docker buildx build --platform "$plataformas" "${etiquetas_oci[@]}" ${subir[@]+"${subir[@]}"} \
+  paso "Construir $imagen_actualizador:$version ($plataformas_actualizador)"
+  docker buildx build --platform "$plataformas_actualizador" "${etiquetas_oci[@]}" ${subir[@]+"${subir[@]}"} \
     --build-arg "VERSION=$version" \
     -t "$imagen_actualizador:$version" -t "$imagen_actualizador:latest" actualizador/ ||
-    falla "no se pudo construir o subir $imagen_actualizador"
+    falla "no se pudo construir o subir $imagen_actualizador (sin emulación de arm64: SETOPS_PLATAFORMAS_ACTUALIZADOR=linux/amd64)"
 
   if [ "$en_seco" = si ]; then
     paso "En seco: no se publica nada"
-    echo "Se subirían $imagen:$version, $imagen:latest, $imagen_actualizador:$version y $imagen_actualizador:latest ($plataformas)."
+    echo "Se subirían $imagen:$version, $imagen_ha:$version ($plataformas), $imagen_actualizador:$version ($plataformas_actualizador) y sus :latest."
     echo "Se crearía la release $etiqueta («Web $version») con:"
     ls -la "$dist"
     echo "Comando: gh release create $etiqueta --verify-tag --title \"Web $version\" --notes-file $dist/NOTAS.md$(printf ' %s' "${archivos[@]/#/$dist/}") $dist/SHA256SUMS"
     exit 0
   fi
-  echo "Subidas: $imagen:$version, $imagen_actualizador:$version y sus :latest."
+  echo "Subidas: $imagen:$version, $imagen_ha:$version, $imagen_actualizador:$version y sus :latest."
 
   paso "Crear la GitHub Release"
   gh release create "$etiqueta" --verify-tag --title "Web $version" --notes-file "$dist/NOTAS.md" \

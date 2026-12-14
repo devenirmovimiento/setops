@@ -1,6 +1,7 @@
 import type { ComponentProps } from "react";
 import { trozos } from "@/lib/busqueda-formato";
 import Link from "./enlace";
+import { conRutaBase } from "@/lib/ruta-base";
 
 /**
  * El enlace de un resultado de la búsqueda. Si lleva a un ancla (`/tareas#tarea-3`) es un
@@ -9,7 +10,7 @@ import Link from "./enlace";
  */
 export function EnlaceResultado({ href, children, ...resto }: Omit<ComponentProps<"a">, "href"> & { href: string }) {
   return href.includes("#") ? (
-    <a href={href} {...resto}>
+    <a href={conRutaBase(href)} {...resto}>
       {children}
     </a>
   ) : (
