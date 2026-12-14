@@ -28,6 +28,14 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* `.con-unidad` es una `.fila`, y ahí un control pide 14rem como poco (utilidades.css): más que
+   la celda, ensancha la columna del campo, con ella la etiqueta, y la página acaba
+   desplazándose de lado. */
+.con-unidad input,
+.con-unidad select {
+  min-width: 0;
+}
+
 .unidad {
   color: var(--texto-secundario);
   font-size: var(--letra-pequena);
