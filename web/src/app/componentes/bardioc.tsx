@@ -6,8 +6,8 @@
 // los importa de aquí, que los convierte en componentes de cliente. Se pintan igual en el
 // servidor (el HTML sale entero y funciona sin JavaScript) y luego se hidratan.
 //
-// Solo se tocan desde las primitivas de `componentes/` (`Boton`, `Chip`, `Campo`, `Aviso`):
+// Solo se tocan desde las primitivas de `componentes/` (`Boton`, `Chip`, `Campo`):
 // el resto de la web sigue usando esas primitivas, con su API en español.
 
 export { Button as BotonBardioc, Badge as InsigniaBardioc, Input as EntradaBardioc } from "@bardioc/ui/components";
-export { Alert as AlertaShadcn, AlertDescription as DescripcionAlertaShadcn, AlertTitle as TituloAlertaShadcn, Textarea as AreaTextoShadcn } from "@bardioc/ui/shadcn";
+export { Textarea as AreaTextoShadcn } from "@bardioc/ui/shadcn";

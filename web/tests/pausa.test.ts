@@ -515,7 +515,7 @@ describe("lo que se ve en el panel", () => {
     const html = render([CAPACIDADES.pausa], { activa: false, restante_s: 0 });
     expect(html).toContain("Pausar la caja");
     for (const minutos of [10, 20, 30]) {
-      expect(html).toMatch(new RegExp(`<button type="submit" value="${minutos}"[^>]* name="minutos">Pausar ${minutos} min</button>`));
+      expect(html).toMatch(new RegExp(`<button (?=[^>]*type="submit")(?=[^>]*value="${minutos}")(?=[^>]*name="minutos")[^>]*>Pausar ${minutos} min</button>`));
     }
     expect(html).not.toContain("Reanudar");
     expect(html).toContain('data-pausa="no"');
@@ -529,8 +529,8 @@ describe("lo que se ve en el panel", () => {
     expect(html).toMatch(/La caja está en pausa:.*en unos 12 min 5 s/);
     expect(html).toMatch(/<button[^>]*name="reanudar"[^>]*>Reanudar<\/button>/);
     expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Alargar a 10 min<\/button>/);
-    expect(html).toMatch(/<button(?![^>]*disabled)[^>]*>Alargar a 20 min<\/button>/);
-    expect(html).toMatch(/<button(?![^>]*disabled)[^>]*>Alargar a 30 min<\/button>/);
+    expect(html).toMatch(/<button(?![^>]*\sdisabled=)[^>]*>Alargar a 20 min<\/button>/);
+    expect(html).toMatch(/<button(?![^>]*\sdisabled=)[^>]*>Alargar a 30 min<\/button>/);
   });
 
   it("con una estación incompatible o que no responde no ofrece botones", () => {

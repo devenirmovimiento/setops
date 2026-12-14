@@ -82,6 +82,6 @@ describe("botón de conmutador", () => {
     envio.estado = { pending: true, data };
     expect(pintar("oscuro")).toContain('aria-busy="true"');
     expect(pintar("claro")).not.toContain("aria-busy");
-    expect(pintar("oscuro")).not.toContain("disabled");
+    expect(pintar("oscuro")).not.toMatch(/\sdisabled=/);
   });
 });

@@ -275,9 +275,10 @@
   --letra-pequena: 0.875rem;
   --letra-base: 1rem;
   --letra-titulo: 1.5rem;
-  /* La cifra de una medida en su tesela (85,4 %, 1 450 ppm), en Plex Mono. */
-  --letra-cifra: 2rem;
-  --letra-grande: 2.5rem;
+  /* La cifra de una medida en su tesela (85,4 %, 1 450 ppm), con cifras tabulares. */
+  --letra-cifra: 1.625rem;
+  /* El título de una página: el 3xl de Home Assistant (28 px), no un cartel. */
+  --letra-grande: 1.75rem;
   /* Letra de la vista de pared (/pared, paginas/pared.css), para leerla a tres metros:
      crece con la ventana (más con el alto, que es lo que se acaba antes) y nunca baja del
      título de la escala. */
@@ -463,8 +464,8 @@
 @media (width <= 40rem) {
   :root {
     --letra-titulo: 1.375rem;
-    --letra-cifra: 1.625rem;
-    --letra-grande: 2rem;
+    --letra-cifra: 1.4375rem;
+    --letra-grande: 1.5rem;
   }
 }
 

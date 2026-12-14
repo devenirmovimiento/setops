@@ -727,7 +727,7 @@ describe("lo que se ve", () => {
     expect(html).toContain('<section id="servicio">');
     expect(html).toContain('data-servicio="en-servicio"');
     expect(html).toMatch(/Estado: <strong>En servicio<\/strong>/);
-    expect(html).toMatch(/<button type="button"[^>]*data-cambiar-servicio="true"[^>]*>Poner fuera de servicio…<\/button>/);
+    expect(html).toMatch(/<button (?=[^>]*type="button")[^>]*data-cambiar-servicio="true"[^>]*>Poner fuera de servicio…<\/button>/);
     // El primer botón solo abre la confirmación: no hay ningún botón de envío a la vista.
     expect(html).not.toContain('type="submit"');
     expect(html).toContain('<input type="hidden" name="fuera" value="1"/>');

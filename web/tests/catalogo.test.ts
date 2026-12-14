@@ -136,9 +136,9 @@ describe("catálogo de componentes", () => {
     expect(tarjetas).toMatch(/>caja2<\/a><\/h3><span[^>]*data-tono="peligro">sin conexión<\/span><\/div><p[^>]*>Último estado conocido/);
     expect(html).toContain("<caption>Cosechas del cultivo, por oleada</caption>");
     // Campos: con unidad, cambiado, no válido (aria-invalid y su error) y la casilla.
-    expect(html).toMatch(/<input id="ej-objetivo" type="number"[^>]*><span[^>]*>%<\/span>/);
+    expect(html).toMatch(/<input (?=[^>]*id="ej-objetivo")(?=[^>]*type="number")[^>]*><span[^>]*>%<\/span>/);
     expect(html).toContain('<label for="ej-banda">Banda (cambiado)</label>');
-    expect(html).toMatch(/<input id="ej-maximo" type="number"[^>]*aria-describedby="ej-maximo-error" aria-invalid="true"/);
+    expect(html).toMatch(/<input (?=[^>]*id="ej-maximo")(?=[^>]*type="number")(?=[^>]*aria-describedby="ej-maximo-error")(?=[^>]*aria-invalid="true")/);
     expect(html).toMatch(/<small id="ej-maximo-error"[^>]*>Entre 400 y 5000 ppm\.<\/small>/);
     expect(html).toContain('<input id="ej-casilla" type="checkbox"');
     expect(html).toMatch(/<fieldset[^>]*role="radiogroup"/);

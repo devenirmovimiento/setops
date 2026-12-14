@@ -269,10 +269,11 @@ a.marca {
   }
 }
 
-/* La entrada de la página actual: rellena y en negrita, no solo de otro color. */
+/* La entrada de la página actual, como la de la barra de Home Assistant: el fondo tintado del
+   acento, el texto y el icono en acento, y en negrita, no solo de otro color. */
 .navegacion a[aria-current="page"] {
-  background: var(--acento);
-  color: var(--sobre-acento);
+  background: var(--acento-fondo);
+  color: var(--acento);
   font-weight: var(--peso-fuerte);
 }
 

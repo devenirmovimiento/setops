@@ -84,8 +84,8 @@ describe("Boton y BotonEnlace", () => {
     expect(html).toMatch(/^<button [^>]*>Guardar<\/button>$/);
     expect(html).toContain('name="accion"');
     expect(html).toContain('value="guardar"');
-    // Los atributos, no las clases: las de Bardioc dicen `disabled:opacity-50`.
-    expect(html.replace(/ class="[^"]*"/, "")).not.toMatch(/type=|disabled|aria-busy/);
+    // Los atributos (con su `=`), no el texto de las clases de Bardioc, que dicen `disabled:opacity-50`.
+    expect(html).not.toMatch(/\s(?:type|disabled|aria-busy)=/);
   });
 
   it("ocupado lleva aria-busy y no se puede volver a pulsar", () => {
@@ -118,7 +118,8 @@ describe("Campo", () => {
     expect(input).toContain('id="obj"');
     expect(input).toContain('aria-describedby="obj-ayuda"');
     expect(html).toContain('<small id="obj-ayuda"');
-    expect(html).not.toContain("aria-invalid");
+    // El atributo, no el texto de las clases de Bardioc (`aria-invalid:border-destructive`).
+    expect(html).not.toMatch(/\saria-invalid=/);
   });
 
   it("con error, el control marca aria-invalid y se lee con el error, la ayuda y lo que ya traía", () => {
