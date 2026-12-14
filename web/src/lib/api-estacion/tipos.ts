@@ -270,7 +270,7 @@ export interface EstadoActuador {
 
 /**
  * Qué hace una salida (`/api/composicion`, `actuadores.<id>.funcion`): `humedad`
- * (atomizadores), `extraccion` (ventiladores que sacan aire), `calor` (calentadores) y, en
+ * (atomizadores), `extraccion` (ventiladores que renuevan el aire), `calor` (calentadores) y, en
  * firmwares posteriores, `luz`, `recirculacion` (ventilador interior) y `rellenado` (bomba del
  * depósito). La web acepta otras cadenas: las trata como una función que no conoce.
  */
@@ -287,7 +287,7 @@ export const FUNCIONES_CON_CAPACIDAD = ["luz", "recirculacion", "rellenado"] as 
 /** Nombre para la persona de cada función, en singular. */
 export const NOMBRES_FUNCION: Record<FuncionConocida, string> = {
   humedad: "Humedad (atomizador)",
-  extraccion: "Extracción (ventilador)",
+  extraccion: "Renovación de aire (ventilador)",
   calor: "Calor (calentador)",
   luz: "Luz",
   recirculacion: "Recirculación (ventilador interior)",

@@ -192,7 +192,7 @@ export const PIEZAS_CARGA: readonly PiezaCarga[] = [
   {
     id: "ventilador-usb",
     nombre: "Ventilador USB de 5 V (50 mm, sin escobillas)",
-    resumen: "Ventilador de extracción de 50 mm por USB",
+    resumen: "Ventilador de 50 mm por USB, para meter aire por el filtro",
     funcion: "extraccion",
     tension_v: 5,
     corriente_ma: [100, 200],
@@ -274,7 +274,7 @@ export const PIEZAS_CARGA: readonly PiezaCarga[] = [
     pwm: false,
     pines: "salida",
     notas: [
-      "Diodo en antiparalelo como el de extracción.",
+      "Diodo en antiparalelo como el de renovación.",
       "Que no apunte al SHT45 ni a la niebla directamente: mezcla el aire, no lo seca.",
     ],
   },
@@ -412,7 +412,7 @@ export function textoConsumo(p: { corriente_ma: readonly [number, number]; tensi
   return `${min === max ? n(max) : `${n(min)}–${n(max)}`} ${unidad} a ${v} V`;
 }
 
-/** `true` si las piezas del catálogo son coherentes: ids únicos y PWM solo en lo de extracción. */
+/** `true` si las piezas del catálogo son coherentes: ids únicos y PWM solo en lo de renovación. */
 export function catalogoCompletoCoherente(): boolean {
   const ids = PIEZAS_CATALOGO.map((p) => p.id);
   return (

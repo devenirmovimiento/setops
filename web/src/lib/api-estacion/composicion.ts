@@ -394,7 +394,7 @@ export function pinesLibres(m: ModeloComposicion, salvo?: readonly number[]): nu
   return PINES_LIBRES.filter((p) => !usados.has(p));
 }
 
-/** Si la salida se regularía por PWM: de extracción y con un conmutador que lo admite. */
+/** Si la salida se regularía por PWM: de renovación y con un conmutador que lo admite. */
 export function salidaConPwm(s: Pick<SalidaModelo, "funcion" | "conmutador" | "activoBajo">): boolean {
   return s.funcion === "extraccion" && admitePwm(s.conmutador, s.activoBajo);
 }
@@ -630,7 +630,7 @@ export function combinarModelo(actual: ModeloComposicion, cuerpo: unknown, alcan
     if (contarPwm(nueva) > MAX_PWM) {
       errores.push({
         campo: "salidas",
-        motivo: `como mucho ${MAX_PWM} salidas regulables por PWM (MOSFET de extracción activos a nivel alto)`,
+        motivo: `como mucho ${MAX_PWM} salidas regulables por PWM (ventiladores de renovación con MOSFET activo a nivel alto)`,
       });
     }
   }

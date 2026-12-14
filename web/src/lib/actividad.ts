@@ -20,7 +20,7 @@
 //   cada atomizador. Todo es una estimación y se presenta con su dato de partida.
 // - Las salidas añadidas (capacidad `salidas_extra`) cuentan igual, con su id: su actividad
 //   sale de `actividad_salidas` y lo que hacen, de su función (`humedad` lleva agua como los
-//   atomizadores; las de extracción con PWM gastan según su carga, como el ventilador). Las
+//   atomizadores; las de renovación con PWM gastan según su carga, como el ventilador). Las
 //   cuatro de siempre están siempre; las añadidas, solo si tienen algún dato.
 
 import { funcionDe } from "./api-estacion/composicion";
@@ -112,7 +112,7 @@ export interface FilaActividad {
   /** Carga media del ventilador (encendido × potencia del PWM, 0–1) y en cuántos minutos se guardó. */
   carga: number | null;
   cargaN: number;
-  /** Lo mismo de las salidas añadidas que dicen su potencia (las de extracción), por id. */
+  /** Lo mismo de las salidas añadidas que dicen su potencia (las de renovación), por id. */
   cargas?: Record<string, { media: number | null; n: number }>;
   /** La función de cada salida añadida de la fila, por id (`null` si no se sabía). */
   funciones?: Record<string, FuncionSalida | null>;

@@ -214,7 +214,7 @@ describe("pasos de montaje", () => {
 
   it("dice qué declarar en la placa", () => {
     const placa = pasosDe(configuracionDe("con-reles-ky019")).find((p) => p.id === "placa")!.texto.join(" ");
-    expect(placa).toContain("«ventilador»: extracción (ventilador), GPIO 27, Relé KY-019");
+    expect(placa).toContain("«ventilador»: renovación de aire (ventilador), GPIO 27, Relé KY-019");
     expect(placa).not.toContain("0.21.0");
     expect(pasosDe(ampliada()).find((p) => p.id === "placa")!.texto.join(" ")).toContain("0.21.0");
   });

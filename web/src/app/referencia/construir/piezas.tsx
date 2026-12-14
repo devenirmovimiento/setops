@@ -196,7 +196,7 @@ export function PasosCableado() {
 
 /**
  * Plano de perforado: la caja vista de lado, con la entrada de aire (ventilador de 50 mm y
- * filtro HEPA) arriba en una pared corta, la salida (tubo de 10/13 mm) abajo en la de enfrente
+ * filtro HEPA) arriba en una pared corta, la salida pasiva (tubo de 10/13 mm) abajo en la de enfrente
  * y el paso de cables. Cotas orientativas: es una propuesta, se ajusta con las piezas reales.
  */
 export function PlanoCaja() {
@@ -213,7 +213,7 @@ export function PlanoCaja() {
         <desc id="plano-caja-desc">
           Caja de 41,5 cm de largo y 35 cm de alto. En la pared corta de la izquierda, a unos 25 cm del fondo, la entrada de
           aire: un agujero de unos 45 mm con el ventilador de 50 mm por dentro, soplando hacia dentro, y el filtro HEPA por
-          fuera. En la pared corta de la derecha, a unos 10 cm del fondo y por encima del agua del depósito, la salida: un
+          fuera. En la pared corta de la derecha, a unos 10 cm del fondo y por encima del agua del depósito, la salida pasiva: un
           agujero de 13 mm con un trozo de tubo de 10/13 mm. Arriba en la pared de la derecha, a unos 30 cm del fondo, el
           paso de cables con su pasamuros. El depósito con los atomizadores va en el fondo, junto a la salida; los sensores, a
           media altura y lejos de la niebla.
@@ -234,8 +234,8 @@ export function PlanoCaja() {
         {/* Salida: tubo de 10/13 mm a 10 cm del fondo. */}
         <rect className="plano-tubo" x={x0 + largo - 20} y={suelo - 100 - 6} width="50" height="12" />
         <line className="plano-flujo" x1={x0 + largo - 80} y1={suelo - 100} x2={x0 + largo + 40} y2={suelo - 100} markerEnd="url(#plano-flecha)" />
-        <text className="plano-texto" x={x0 + largo - 200} y={suelo - 100 - 16}>
-          Salida: ⌀ 13 mm, tubo 10/13
+        <text className="plano-texto" x={x0 + largo - 250} y={suelo - 100 - 16}>
+          Salida pasiva: ⌀ 13 mm, tubo 10/13
         </text>
         {/* Paso de cables a 30 cm del fondo. */}
         <circle className="plano-paso" cx={x0 + largo} cy={suelo - 300} r="9" />

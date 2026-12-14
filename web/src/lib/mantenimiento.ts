@@ -15,7 +15,7 @@
 // agregados de `lecturas_hora`. «Horas de atomizador» son las de cualquiera de ellos
 // encendido (el más usado de cada minuto o de cada hora), también los añadidos con función
 // `humedad`: van a la vez y gastan el mismo depósito. «Horas de ventilador», igual con los de
-// extracción (el de siempre y los añadidos): el aire de todos pasa por el filtro. Una tarea
+// renovación (el de siempre y los añadidos): el aire de todos pasa por el filtro. Una tarea
 // que nunca se ha apuntado cuenta desde el alta de la estación.
 //
 // Al pasar un umbral, el motor de alertas (src/lib/alertas.ts) da una alerta de regla
@@ -174,7 +174,7 @@ export function horasDeActuador(
   db: DatabaseSync = dbCompartida(),
 ): number {
   if (hasta_s <= desde_s) return 0;
-  // Por función: cualquier atomizador (humedad) o cualquier ventilador de extracción, también
+  // Por función: cualquier atomizador (humedad) o cualquier ventilador de renovación, también
   // los añadidos, el más usado de cada minuto o de cada hora. Sin añadidos de esa función, solo
   // las columnas de los de siempre.
   const funcion = actuador === "atomizador" ? "humedad" : "extraccion";
@@ -195,7 +195,7 @@ export function horasDeActuador(
         : "COALESCE(ventilador_on_media * ventilador_on_n, 0)";
   const sumaEntre = db.prepare(`SELECT COALESCE(SUM(${minuto}), 0) AS m FROM lecturas WHERE estacion_id = ? AND ts >= ? AND ts < ?`);
   // Lo mismo de una hora entera ya resumida con su actividad (migración 42): sus minutos con
-  // algún atomizador, o los del ventilador. No con ventiladores de extracción añadidos: el
+  // algún atomizador, o los del ventilador. No con ventiladores de renovación añadidos: el
   // mayor de cada minuto no se guarda por hora.
   const deHoraResumida =
     actuador === "atomizador" ? "atomizador_alguno_min" : conAnadidas ? null : "COALESCE(ventilador_on_media * ventilador_on_n, 0)";
