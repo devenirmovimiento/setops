@@ -13,6 +13,10 @@ publica: «Publicar una versión» en [README.md](README.md).
   se siembra a 1600 × 1200 y sin miniatura del navegador, así que sus `?tam=media` y
   `?tam=miniatura` los genera el servidor con sharp en JPEG: desde fuera se ve si sharp carga
   en la imagen Docker.
+- (web) **La demo arranca ya con la alerta activa del depósito de caja1.** La siembra la deja
+  puesta, como la daría el motor en su primera vuelta, en vez de esperar a que el recolector
+  la cree unos segundos después de arrancar. Así `npm run test:visual` filtrado (`-t inicio`)
+  y la batería entera ven lo mismo y comparten referencias.
 - (web) **La API cuenta aparte las alertas pospuestas.** `GET /api/v1/estaciones` añade
   `resumen.alertas_pospuestas`; `GET /api/v1/alertas` y `GET /api/v1/resumen`, `pospuestas` en
   su resumen de alertas; y `/api/v1/metricas`, `setops_alertas_pospuestas`. Las pospuestas
