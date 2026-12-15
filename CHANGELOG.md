@@ -9,6 +9,10 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+- (web) **Una foto de la demo de verdad grande.** La de «Primeras setas» del cultivo en curso
+  se siembra a 1600 × 1200 y sin miniatura del navegador, así que sus `?tam=media` y
+  `?tam=miniatura` los genera el servidor con sharp en JPEG: desde fuera se ve si sharp carga
+  en la imagen Docker.
 - (web) **La API cuenta aparte las alertas pospuestas.** `GET /api/v1/estaciones` añade
   `resumen.alertas_pospuestas`; `GET /api/v1/alertas` y `GET /api/v1/resumen`, `pospuestas` en
   su resumen de alertas; y `/api/v1/metricas`, `setops_alertas_pospuestas`. Las pospuestas

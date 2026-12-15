@@ -19,7 +19,8 @@ import { guardarEstacion, listarEstaciones } from "../src/lib/estaciones";
 import { contarActividad, listarActividad } from "../src/lib/centro-actividad";
 import { centroAlertas, historialAlertas } from "../src/lib/centro-alertas";
 import { eventosCalendario } from "../src/lib/calendario";
-import { reconocerImagen } from "../src/lib/fotos-formato";
+import { LADO_MAXIMO_PX, MAX_BYTES_FOTO, TAMANOS_FOTO, reconocerImagen } from "../src/lib/fotos-formato";
+import { leerFotoEnTamano } from "../src/lib/fotos-tamanos";
 import { descendencia, hermanos } from "../src/lib/genealogia";
 import { costeDeCultivo, crearInsumo, listaDeCompra, tareaDeCompra } from "../src/lib/inventario";
 import { lineaDeVida } from "../src/lib/linea-de-vida";
@@ -130,6 +131,22 @@ describe("npm run sembrar", () => {
     db.close();
   }, 30_000);
 
+  it("la foto grande de la demo sale de sharp en JPEG reducido en sus dos tamaños", async () => {
+    const db = abrirBaseDeDatos(":memory:");
+    sembrar(db, { dias: 1, ahora_s: AHORA, zona: ZONA });
+    const grande = db.prepare("SELECT id, length(datos) AS bytes FROM fotos WHERE ancho = 1600 AND miniatura IS NULL").get() as {
+      id: number;
+      bytes: number;
+    };
+    for (const tam of ["media", "miniatura"] as const) {
+      const r = await leerFotoEnTamano(grande.id, tam, db);
+      expect(r).toMatchObject({ origen: "servidor", mime: "image/jpeg" });
+      expect(Math.max(reconocerImagen(r!.datos)!.ancho, reconocerImagen(r!.datos)!.alto)).toBe(TAMANOS_FOTO[tam]);
+      expect(r!.datos.length).toBeLessThan(grande.bytes);
+    }
+    db.close();
+  }, 30_000);
+
   it("siembra tareas, inventario, una receta con oleadas, linaje, fotos, reglas con disparos y papelera", () => {
     const db = abrirBaseDeDatos(":memory:");
     const r = sembrar(db, { dias: 2, ahora_s: AHORA, zona: ZONA });
@@ -196,17 +213,23 @@ describe("npm run sembrar", () => {
     expect(costeDeCultivo(segunda.id, db).lineas).toHaveLength(3);
     expect(costeDeCultivo(cerrado.id, db).coste).toBeGreaterThan(0);
 
-    // Fotos: PNG de verdad, con su miniatura, fechadas con su anotación.
+    // Fotos: PNG de verdad, fechadas con su anotación. Todas con su miniatura salvo una grande,
+    // por encima del tamaño «media», cuyos tamaños tiene que generar el servidor con sharp.
     const fotos = db
       .prepare("SELECT f.datos, f.miniatura, f.ancho, f.alto, f.creada_en, a.ts FROM fotos f JOIN anotaciones a ON a.id = f.anotacion_id")
-      .all() as { datos: Uint8Array; miniatura: Uint8Array; ancho: number; alto: number; creada_en: number; ts: number }[];
+      .all() as { datos: Uint8Array; miniatura: Uint8Array | null; ancho: number; alto: number; creada_en: number; ts: number }[];
     expect(fotos).toHaveLength(r.fotos);
     expect(r.fotos).toBe(4);
     for (const f of fotos) {
       expect(reconocerImagen(f.datos)).toEqual({ mime: "image/png", ancho: f.ancho, alto: f.alto });
-      expect(reconocerImagen(f.miniatura)).toMatchObject({ mime: "image/png", ancho: 200 });
+      expect(f.datos.length).toBeLessThanOrEqual(MAX_BYTES_FOTO);
+      expect(Math.max(f.ancho, f.alto)).toBeLessThanOrEqual(LADO_MAXIMO_PX);
       expect(f.creada_en).toBe(f.ts);
     }
+    const [grande, ...otras] = [...fotos].sort((x, y) => y.ancho - x.ancho);
+    expect(grande).toMatchObject({ ancho: 1600, alto: 1200, miniatura: null });
+    expect(grande.ancho).toBeGreaterThan(TAMANOS_FOTO.media * 1.1);
+    for (const f of otras) expect(reconocerImagen(f.miniatura!)).toMatchObject({ mime: "image/png", ancho: 200 });
 
     // Reglas: dos con un disparo cada una (con su tarea) y una en pausa.
     const reglas = listarReglas(db);
