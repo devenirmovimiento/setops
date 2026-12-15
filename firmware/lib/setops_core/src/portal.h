@@ -28,8 +28,9 @@ struct FormularioPortal {
 struct EstadoPortal {
   std::string ssid;       // red WiFi guardada; vacía si no hay
   std::string clave_ota;  // contraseña de actualización guardada en la NVS; vacía si no hay
-  // Hay contraseña de actualización de secrets.h (y ninguna en la NVS que la tape).
-  bool clave_ota_fija = false;
+  // Contraseña de actualización de secrets.h, si es la que vale (ninguna en la NVS que la
+  // tape); vacía si no hay. Para sustituirla por otra en la NVS hay que saberla.
+  std::string clave_ota_fija;
   bool api_protegida = false;  // la casilla del token, tal como está guardada
   uint8_t salidas_activas_bajo = 0;  // la polaridad guardada
 };
@@ -59,8 +60,8 @@ bool portal_toca_la_clave_ota(const FormularioPortal& formulario, const EstadoPo
 // true si el formulario cambia la polaridad de alguna salida respecto a lo guardado.
 bool portal_cambia_la_polaridad(const FormularioPortal& formulario, const EstadoPortal& estado);
 
-// Valida el formulario entero. Con una contraseña de actualización guardada en la NVS,
-// todo lo que la cambie, la quite, cambie la casilla del token o cambie la polaridad de
+// Valida el formulario entero. Con una contraseña de actualización vigente (la de la NVS
+// o, si no hay, la de secrets.h), todo lo que la cambie, la quite, cambie la casilla del token o cambie la polaridad de
 // una salida exige la actual (se compara en tiempo constante, como en `POST /api/ota`);
 // sin ella, ni siquiera la WiFi o el nombre de esa petición se guardan. Cambiar solo la
 // WiFi, el nombre, el calentador o si la caja está fuera de servicio no la pide.

@@ -12,6 +12,7 @@ using namespace setops;
 namespace {
 
 const char* const GUARDADA = "clave-guardada";
+const char* const DE_SECRETS = "clave-de-secrets";
 
 // Formulario que no cambia nada de lo guardado en estado_con_clave().
 FormularioPortal formulario_base() {
@@ -24,6 +25,13 @@ FormularioPortal formulario_base() {
 EstadoPortal estado_sin_clave() {
   EstadoPortal e;
   e.ssid = "casa";
+  return e;
+}
+
+// Sin contraseña en la NVS y con la de secrets.h en vigor.
+EstadoPortal estado_con_clave_de_secrets() {
+  EstadoPortal e = estado_sin_clave();
+  e.clave_ota_fija = DE_SECRETS;
   return e;
 }
 
@@ -173,10 +181,9 @@ void test_token_sin_clave_no_se_puede_marcar() {
   f.api_protegida = true;
   rechazado(validar_portal(f, estado_sin_clave()));
 
-  // Con la de secrets.h sí.
-  EstadoPortal fija = estado_sin_clave();
-  fija.clave_ota_fija = true;
-  CambiosPortal c = validar_portal(f, fija);
+  // Con la de secrets.h sí (sabiéndola: marcar la casilla también la pide).
+  f.clave_ota_actual = DE_SECRETS;
+  CambiosPortal c = validar_portal(f, estado_con_clave_de_secrets());
   aceptado(c);
   TEST_ASSERT_TRUE(c.api_protegida);
 }
@@ -314,14 +321,58 @@ void test_la_actual_de_mas_no_estorba() {
   aceptado(validar_portal(f, estado_con_clave()));
 }
 
-void test_clave_de_secrets_no_pide_la_actual() {
-  // Sin contraseña en la NVS todo sigue como antes, aunque haya una en secrets.h.
-  EstadoPortal fija = estado_sin_clave();
-  fija.clave_ota_fija = true;
+void test_clave_de_secrets_pide_la_actual_para_sustituirla() {
+  // Sin contraseña en la NVS pero con la de secrets.h, guardar otra en la NVS (que manda
+  // sobre ella) exige saberla: si no, cualquiera cerca del portal subiría su firmware.
+  FormularioPortal f = formulario_base();
+  f.clave_ota = "la-del-intruso";
+  CambiosPortal c = validar_portal(f, estado_con_clave_de_secrets());
+  rechazado(c);
+  TEST_ASSERT_TRUE(c.clave_ota == CambioClaveOta::conservar);
+
+  f.clave_ota_actual = "otra-clave-distinta";
+  rechazado(validar_portal(f, estado_con_clave_de_secrets()));
+
+  f.clave_ota = "clave-nueva";
+  f.clave_ota_actual = DE_SECRETS;
+  c = validar_portal(f, estado_con_clave_de_secrets());
+  aceptado(c);
+  TEST_ASSERT_TRUE(c.clave_ota == CambioClaveOta::guardar);
+  TEST_ASSERT_EQUAL_STRING("clave-nueva", c.clave_ota_nueva.c_str());
+}
+
+void test_clave_de_secrets_pide_la_actual_para_el_token_y_la_polaridad() {
+  FormularioPortal f = formulario_base();
+  f.api_protegida = true;
+  rechazado(validar_portal(f, estado_con_clave_de_secrets()));
+
+  FormularioPortal p = formulario_base();
+  p.salidas_activas_bajo = SALIDA_CALENTADOR;
+  rechazado(validar_portal(p, estado_con_clave_de_secrets()));
+  p.clave_ota_actual = DE_SECRETS;
+  aceptado(validar_portal(p, estado_con_clave_de_secrets()));
+}
+
+void test_clave_de_secrets_no_pide_nada_para_la_wifi_y_el_nombre() {
+  FormularioPortal f = formulario_base();
+  f.ssid = "vecina";
+  f.nombre = "caja2";
+  f.calentador = true;
+  CambiosPortal c = validar_portal(f, estado_con_clave_de_secrets());
+  aceptado(c);
+  TEST_ASSERT_TRUE(c.clave_ota == CambioClaveOta::conservar);
+}
+
+void test_con_clave_en_la_nvs_la_de_secrets_no_vale_como_actual() {
+  // La de la NVS manda: la de secrets.h ya no abre nada.
+  EstadoPortal e = estado_con_clave();
+  e.clave_ota_fija = DE_SECRETS;
   FormularioPortal f = formulario_base();
   f.clave_ota = "clave-nueva";
-  f.api_protegida = true;
-  aceptado(validar_portal(f, fija));
+  f.clave_ota_actual = DE_SECRETS;
+  rechazado(validar_portal(f, e));
+  f.clave_ota_actual = GUARDADA;
+  aceptado(validar_portal(f, e));
 }
 
 void test_toca_la_clave() {
@@ -412,7 +463,10 @@ int main(int, char**) {
   RUN_TEST(test_marcar_o_desmarcar_el_token_pide_la_actual);
   RUN_TEST(test_wifi_nombre_y_calentador_sin_la_actual);
   RUN_TEST(test_la_actual_de_mas_no_estorba);
-  RUN_TEST(test_clave_de_secrets_no_pide_la_actual);
+  RUN_TEST(test_clave_de_secrets_pide_la_actual_para_sustituirla);
+  RUN_TEST(test_clave_de_secrets_pide_la_actual_para_el_token_y_la_polaridad);
+  RUN_TEST(test_clave_de_secrets_no_pide_nada_para_la_wifi_y_el_nombre);
+  RUN_TEST(test_con_clave_en_la_nvs_la_de_secrets_no_vale_como_actual);
   RUN_TEST(test_toca_la_clave);
   RUN_TEST(test_la_polaridad_se_guarda_sin_contrasena_si_no_hay_ninguna);
   RUN_TEST(test_cambiar_la_polaridad_pide_la_actual);

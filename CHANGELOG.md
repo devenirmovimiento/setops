@@ -9,6 +9,11 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+- (firmware 0.27.1) **El portal pide la contraseña de `secrets.h` antes de guardar otra que la
+  sustituya.** Sin ninguna en la placa y con `OTA_CLAVE` en `secrets.h`, cambiar la contraseña
+  de actualización, la casilla del token o la polaridad de una salida desde el portal pide
+  escribir la actual, como con una guardada. Antes se podía guardar otra sin saberla y, como
+  la de la placa manda, subir cualquier firmware.
 - (web) **El «?» de las explicaciones en el móvil, y la densidad compacta sin zonas táctiles
   de menos de 44 px.** Tocar fuera del «?» y de su texto cierra la explicación, como la de un
   término. Con las explicaciones plegadas, la del Histórico de una caja sale bajo su título,

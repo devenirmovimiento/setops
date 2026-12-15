@@ -214,14 +214,16 @@ ni tildes. En el mismo portal se puede quitar. También vale `OTA_CLAVE` en `sec
 primer arranque si no tiene ninguna, y a partir de ahí vale cualquier binario),
 que solo se usa si en el portal no hay ninguna.
 
-Con una contraseña ya guardada en el portal, el formulario muestra el campo
+Con una contraseña ya guardada en el portal, o con la de `secrets.h` como única, el
+formulario muestra el campo
 «Contraseña de actualización actual». Hay que escribirla para cambiar la contraseña,
 quitarla o marcar o desmarcar la casilla del token («Proteger los cambios con la
 contraseña»); se compara igual que en `POST /api/ota`. Si falta o no coincide, el
 portal lo dice y **no guarda nada** de esa petición, tampoco la WiFi ni el nombre.
 También para cambiar la polaridad de una salida. Cambiar solo la WiFi, el nombre o el
-calentador no la pide. La de `secrets.h` no cuenta
-como guardada: mientras sea la única, el portal no pide nada (como antes).
+calentador no la pide. Desde el 0.27.1 la de `secrets.h` también cuenta: mientras sea la
+única, guardar otra en el portal (que mandaría sobre ella) pide escribirla. Lo que no se
+puede es quitarla desde el portal.
 
 **Si se olvida la contraseña**, no hay forma de recuperarla desde la red ni desde el
 portal: hay que flashear por USB la **imagen completa** (`setops-firmware-X.Y.Z-completo.bin`
