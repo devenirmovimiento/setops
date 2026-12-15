@@ -286,6 +286,74 @@ export function reabrirTarea(id: number, db: DatabaseSync = dbCompartida()): Tar
   return buscarTarea(id, db);
 }
 
+/**
+ * Lo que dejó «Deshacer» tras marcar una tarea hecha: la tarea reabierta (`null` si ya no
+ * estaba hecha o no existe, y entonces no se ha tocado nada) y qué ha pasado con la siguiente
+ * de una que se repite: quitada, conservada porque alguien la cambió, o ninguna que quitar.
+ */
+export interface TareaDeshecha {
+  reabierta: TareaConNombres | null;
+  siguiente: "quitada" | "tocada" | "ninguna";
+}
+
+/**
+ * «Deshacer» del aviso que sale al marcar una tarea hecha: la reabre y, si al completarla se
+ * creó la siguiente (`siguienteId`, la que devolvió `completarTarea`), la quita, pero solo si
+ * nadie la ha tocado: sigue pendiente y fuera de la papelera, con la misma fecha con la que se
+ * creó y lo mismo que la reabierta. Si se cambió (otra fecha, otro título, ya hecha…), se
+ * queda y lo dice `siguiente: "tocada"`. La siguiente se borra del todo, no va a la papelera:
+ * es la copia que creó la web sin que nadie la pidiera, y volver a marcar hecha la tarea la crea
+ * otra vez.
+ */
+export function deshacerTareaHecha(
+  id: number,
+  siguienteId: number | null,
+  zona: string,
+  db: DatabaseSync = dbCompartida(),
+): TareaDeshecha {
+  const tarea = buscarTarea(id, db);
+  if (!tarea || tarea.hecha_en === null) return { reabierta: null, siguiente: "ninguna" };
+  const hecha_en = tarea.hecha_en;
+  let siguiente: TareaDeshecha["siguiente"] = "ninguna";
+  db.exec("SAVEPOINT deshacer_hecha");
+  try {
+    db.prepare("UPDATE tareas SET hecha_en = NULL WHERE id = ? AND borrada_en IS NULL").run(id);
+    const s = siguienteId !== null && siguienteId !== id ? (db.prepare("SELECT * FROM tareas WHERE id = ?").get(siguienteId) as Tarea | undefined) : undefined;
+    // En la papelera o ya borrada: alguien la quitó, no hay nada que hacer con ella.
+    if (s && s.borrada_en === null) {
+      const intacta =
+        tarea.repetir_dias !== null &&
+        s.hecha_en === null &&
+        s.creada_en === hecha_en &&
+        s.vence === sumarDias(hecha_en, tarea.repetir_dias, zona) &&
+        s.tipo === tarea.tipo &&
+        s.titulo === tarea.titulo &&
+        s.detalle === tarea.detalle &&
+        s.cultivo_id === tarea.cultivo_id &&
+        s.estacion_id === tarea.estacion_id &&
+        s.repetir_dias === tarea.repetir_dias &&
+        s.fase === tarea.fase &&
+        s.programacion_id === tarea.programacion_id &&
+        s.mantenimiento === tarea.mantenimiento &&
+        s.insumo_id === tarea.insumo_id;
+      if (intacta) {
+        db.prepare("DELETE FROM tareas WHERE id = ? AND hecha_en IS NULL AND borrada_en IS NULL").run(s.id);
+        siguiente = "quitada";
+      } else {
+        siguiente = "tocada";
+      }
+    }
+    db.exec("RELEASE deshacer_hecha");
+  } catch (e) {
+    db.exec("ROLLBACK TO deshacer_hecha");
+    db.exec("RELEASE deshacer_hecha");
+    throw e;
+  }
+  // La siguiente era del mismo cultivo y de la misma caja: con avisar de esta basta.
+  avisarTarea(id, db);
+  return { reabierta: buscarTarea(id, db), siguiente };
+}
+
 /** Pasa una tarea pendiente a `dias` días después de hoy (o de su fecha, si esa es posterior). */
 export function posponerTarea(
   id: number,

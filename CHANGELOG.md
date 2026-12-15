@@ -9,6 +9,11 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+- (web) **«Deshacer» al marcar una tarea hecha.** Sale el aviso temporal «Hecha: «…».» con
+  «Deshacer», en `/tareas`, en el panel, en su cultivo o su caja y en la acción rápida: la
+  reabre y, si se repite, quita la siguiente que se acaba de crear, salvo que alguien la haya
+  cambiado (entonces la reabre sin quitarla y lo dice). La de un aviso de mantenimiento sale
+  sin «Deshacer»: reabrirla no quitaría el mantenimiento apuntado.
 - (firmware 0.27.1) **El portal pide la contraseña de `secrets.h` antes de guardar otra que la
   sustituya.** Sin ninguna en la placa y con `OTA_CLAVE` en `secrets.h`, cambiar la contraseña
   de actualización, la casilla del token o la polaridad de una salida desde el portal pide

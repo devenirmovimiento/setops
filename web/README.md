@@ -946,7 +946,8 @@ y `<kbd class="atajo">` pinta una tecla.
 **Aviso temporal** (`src/app/componentes/aviso-temporal.tsx`, con su cookie en
 `src/lib/aviso-temporal.ts`): la frase corta que sale fija abajo tras una acción y se va
 sola a los 8 segundos (`DURACION_AVISO_MS`). Es para lo que se puede recuperar: en vez de
-preguntar antes de borrar, se borra y se ofrece **Deshacer**; lo que no se puede deshacer
+preguntar antes de borrar, se borra y se ofrece **Deshacer** (también al marcar una tarea
+hecha: `deshacer` de tipo `tarea_hecha`, que la reabre en vez de sacar algo de la papelera); lo que no se puede deshacer
 sigue con el modal de confirmación (`BotonConfirmar`, `dialogo-confirmar.tsx`). Una acción
 de servidor lo deja con `ponerAviso({ texto, deshacer?, error? })`
 (`src/lib/aviso-servidor.ts`), que lo guarda en la cookie `setops_aviso` (10 segundos,
@@ -1263,8 +1264,9 @@ navegación inferior, que abre una hoja (`<dialog>`) con las acciones:
 Cada acción es una sola pantalla (`/rapido?accion=…`) con pocos campos, botones de al menos
 44 px (los grandes, 3,5rem) y, al terminar, una confirmación clara («Anotado en Bloque A.»,
 «Hecha: «Girar los bloques».») con **Deshacer** donde existe: la anotación va a la papelera
-(`borrarAnotacion`) y la tarea se reabre (`reabrir`); son formularios, así que también
-funcionan sin JavaScript. **Sobre qué**: si solo hay un cultivo en curso o una caja, no se
+(`borrarAnotacion`) y la tarea se reabre con el aviso temporal de la propia acción (el mismo
+que en `/tareas`, que también quita la siguiente de una que se repite); son formularios, así
+que también funcionan sin JavaScript. **Sobre qué**: si solo hay un cultivo en curso o una caja, no se
 pregunta; si hay varios, se eligen con botones grandes, con el **último usado primero**
 (cookie del dispositivo `setops_rapido`, `c<id>-e<id>`, que escribe el navegador al elegir).
 Si se abre desde la página de un cultivo (también desde el QR de su etiqueta) o de una caja,
@@ -2347,7 +2349,14 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   repuestos), **preparación** (pasteurizar, inocular) y **general**. Una tarea puede ir
   ligada a un cultivo o a una estación (se borra con ellos; la de un cultivo es también de su
   caja), tener fecha (un día, en `SETOPS_TZ`) y **repetirse** cada N días: al marcarla hecha
-  se crea la siguiente, contando desde hoy. Se puede posponer un día o una semana, reabrir
+  se crea la siguiente, contando desde hoy. Al marcarla hecha sale el aviso temporal
+  («Hecha: «Regar».») con **Deshacer** (`deshacerHecha`, `deshacerTareaHecha`): la reabre y,
+  si se repite, quita la siguiente que se acaba de crear, siempre que nadie la haya tocado
+  (sigue pendiente, con su fecha y lo mismo que la reabierta); si se cambió, la reabre sin
+  quitarla y lo dice. Esa siguiente se borra del todo, no va a la papelera: es la copia que
+  hizo la web y vuelve a salir al marcarla hecha otra vez. La de un aviso de mantenimiento
+  («Hecha y apuntar») sale sin «Deshacer», porque reabrirla no quitaría el mantenimiento
+  apuntado. Se puede posponer un día o una semana, reabrir
   y borrar (sin preguntar: va a la papelera y el aviso que sale ofrece deshacerlo; ver
   «Papelera»). Se ven en `/tareas` (agrupadas en vencidas, hoy, próximas y sin fecha, con
   filtro por tipo y las hechas plegadas, en una tabla de datos), en el panel de inicio (las vencidas y las

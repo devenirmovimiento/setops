@@ -15,7 +15,7 @@ import {
   type IdAccionRapida,
 } from "@/lib/acciones-rapidas";
 import { anotarEnDiario, borrarAnotacion, type EstadoCultivo } from "../cultivos/acciones";
-import { completar, completarConMantenimiento, reabrir } from "../tareas/acciones";
+import { completar, completarConMantenimiento } from "../tareas/acciones";
 import { marcarMantenimiento, type EstadoAccionMantenimiento } from "../estaciones/[id]/acciones-mantenimiento";
 import { CampoFotos } from "./campo-fotos";
 import { EstadoVacio, MensajeResultado } from "./compartidos";
@@ -196,13 +196,13 @@ export interface TareaRapida {
 
 /**
  * Las tareas de hoy y las vencidas, cada una con su botón «Hecha» (un formulario con la acción
- * de las tareas: funciona sin JavaScript) y, después, «Deshacer» (la reabre).
+ * de las tareas: funciona sin JavaScript). La confirmación con «Deshacer» es el aviso temporal
+ * que pone la propia acción, el mismo que en `/tareas`: reabre la tarea y quita la siguiente
+ * de una que se repite.
  */
 export function TareasRapidas({ tareas }: { tareas: TareaRapida[] }) {
-  const [hecha, setHecha] = useState<{ id: number; titulo: string; marca: number } | null>(null);
   return (
     <>
-      {hecha ? <Hecho key={hecha.marca} mensaje={`Hecha: «${hecha.titulo}».`} deshacer={{ accion: reabrir, id: hecha.id }} /> : null}
       {tareas.length === 0 ? (
         <EstadoVacio dibujo="en-orden">No queda ninguna tarea para hoy ni vencida.</EstadoVacio>
       ) : (
@@ -216,10 +216,7 @@ export function TareasRapidas({ tareas }: { tareas: TareaRapida[] }) {
                   {t.deQue ? ` · ${t.deQue}` : ""}
                 </span>
               </div>
-              <form
-                action={t.mantenimiento ? completarConMantenimiento : completar}
-                onSubmit={() => setHecha({ id: t.id, titulo: t.titulo, marca: Date.now() })}
-              >
+              <form action={t.mantenimiento ? completarConMantenimiento : completar}>
                 <input type="hidden" name="id" value={t.id} />
                 <Boton type="submit" aria-label={`Marcar hecha: ${t.titulo}`}>
                   Hecha
