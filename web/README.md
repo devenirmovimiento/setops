@@ -4199,7 +4199,10 @@ la ejecución dice cuántos archivos se han saltado y por qué (`tests/e2e/naveg
 `globalSetup` de las dos configuraciones): la batería sale en verde, pero sin haber medido lo del
 navegador. En CI o antes de dar algo por probado, córrelas con `SETOPS_E2E_NAVEGADOR=obligatorio`
 (`SETOPS_E2E_NAVEGADOR=obligatorio npm run test:e2e`): si Chromium no arranca, cada archivo con
-navegador falla con el motivo y cómo instalarlo.
+navegador falla con el motivo y cómo instalarlo. Para probar con el motor de Safari,
+`abrirNavegadorDispositivo` (el mismo archivo) arranca WebKit (`npx playwright install --with-deps
+webkit`) y, si no arranca (en Fedora faltan bibliotecas que pide, como `libicu74`), lo avisa y
+sigue con Chromium y el mismo perfil de dispositivo.
 
 **Los tests no miran el aspecto.** Prueban lo que la página enseña y hace, y buscan cada
 pieza por su rol, su texto accesible (`aria-label`, el texto visible), su `id` o un atributo
@@ -4301,6 +4304,15 @@ páginas con la densidad compacta (que baja el relleno, no la zona táctil), y t
 vista (el de una sección, el de un bloque, como el «Por qué» de la columna «Estado» de las
 salidas en Placa y composición, y el de un término): mide 44 × 44, abre su texto junto a él y
 dentro de la pantalla, no descuadra la ficha de la tabla y se cierra al tocar fuera.
+`tests/e2e/dispositivos.e2e.ts` usa los perfiles «iPhone 13» e «iPad (gen 7)» de Playwright
+(`devices`), con WebKit o, si no arranca, con Chromium (lo dice al empezar): en el iPhone, el «⋯»
+de la cabecera abre la hoja de acciones dentro de la pantalla, debajo del «⋯» y de la leyenda de
+la demo y sin que nada la tape, arriba del todo y con la página desplazada, y se cierra al tocar
+fuera, con Escape y con el propio «⋯»; en el iPad el «⋯» no sale y las pestañas y acciones de la
+cabecera miden 44 px. En los dos, las secciones plegadas (Rendimiento, Ayuda, «Equipo de las
+cajas» de Inventario, «Filtros» del Calendario) se abren y se cierran al tocarlas, y un ancla
+(`/referencia/ayuda#vpd`, el índice de la Ayuda, «Más en el glosario») despliega su sección y
+lleva a ella. Si el título cortado con «…» se lee bien no lo mide: es de mirarlo.
 
 ### Regresión visual
 
