@@ -10,7 +10,7 @@
 import { appendFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { chromium, type Browser, type LaunchOptions } from "playwright-core";
+import { chromium, webkit, type Browser, type LaunchOptions } from "playwright-core";
 import { inject } from "vitest";
 import { INSTALAR } from "./navegador-registro";
 
@@ -28,9 +28,11 @@ export function navegadorObligatorio(entorno: Record<string, string | undefined>
 }
 
 /** La primera línea del error de Playwright, que es la que dice qué falta. */
-function motivo(error: unknown): string {
+export function motivo(error: unknown): string {
   const texto = error instanceof Error ? error.message : String(error);
-  return texto.split("\n").map((l) => l.trim()).find((l) => l && !/^=+$/.test(l)) ?? "error desconocido";
+  // Sin el marco de caracteres de caja ni la línea «browserType.launch:», que no dicen qué falta.
+  const lineas = texto.split("\n").map((l) => l.replace(/[═║╔╗╚╝]/g, "").trim());
+  return lineas.find((l) => l && !/^=+$/.test(l) && !/^browserType\.\w+:$/.test(l)) ?? "error desconocido";
 }
 
 /**
@@ -53,6 +55,30 @@ export async function abrirNavegador(archivo: string, opciones?: LaunchOptions):
     console.warn(`${nombre}: sin Chromium se saltan sus pruebas con navegador (${porque}). Para correrlas: \`${INSTALAR}\`.`);
     apuntarSaltado(nombre, porque);
     return null;
+  }
+}
+
+/** El motor con el que arrancó `abrirNavegadorDispositivo`. */
+export type Motor = "webkit" | "chromium";
+
+/**
+ * Arranca WebKit (el motor de Safari) para probar con el perfil de un iPhone o un iPad
+ * (`devices` de Playwright). Si WebKit no arranca (en Linux, si faltan las bibliotecas del
+ * sistema que pide, como `libicu74` en una distribución que trae otra versión), avisa del motivo
+ * y cae a Chromium con `abrirNavegador`, que mantiene su regla de saltarse o fallar. Devuelve el
+ * navegador y el motor con el que arrancó, o null si tampoco hay Chromium.
+ */
+export async function abrirNavegadorDispositivo(archivo: string): Promise<{ navegador: Browser; motor: Motor } | null> {
+  try {
+    return { navegador: await webkit.launch(), motor: "webkit" };
+  } catch (error) {
+    const nombre = path.basename(archivo.startsWith("file:") ? fileURLToPath(archivo) : archivo);
+    console.warn(
+      `${nombre}: WebKit no arranca (${motivo(error)}); se prueba con Chromium y el perfil del dispositivo. ` +
+        "Para WebKit: `npx playwright install --with-deps webkit`.",
+    );
+    const navegador = await abrirNavegador(archivo);
+    return navegador ? { navegador, motor: "chromium" } : null;
   }
 }
 

@@ -227,7 +227,7 @@ html[data-demo] main :target {
 
 /* El móvil: la cabecera ocupa como mucho dos filas. La del título, que no se parte (el título
    se corta con «…» y lo de junto a él no encoge), con el «⋯» al final; y la de las pestañas,
-   que se desplazan. Las acciones salen al tocar el «⋯», en una hoja bajo la esquina de arriba. */
+   que se desplazan. Las acciones salen al tocar el «⋯», en una hoja justo debajo de él. */
 @media (width <= 40rem) {
   .cabecera-seccion:not(.no-pegada) .cabecera-seccion-fila {
     flex-wrap: nowrap;
@@ -258,6 +258,8 @@ html[data-demo] main :target {
     justify-content: center;
     min-width: var(--toque-min);
     margin-left: auto;
+    /* La hoja de acciones sale justo debajo (abajo). */
+    anchor-name: --mas-cabecera;
   }
 
   /* El panel de inicio no repite su resumen: lo dicen sus teselas y su cola, que así caben en
@@ -285,6 +287,29 @@ html[data-demo] main :target {
     border: var(--grosor-fino) solid var(--borde-sutil);
     border-radius: var(--radio);
     box-shadow: var(--sombra-3);
+  }
+
+  /* La hoja, justo debajo del «⋯» (que es su ancla): esté la página arriba del todo, con la
+     barra de la marca y la leyenda de la demo encima de la cabecera, o desplazada, con la
+     cabecera pegada arriba, ni tapa el «⋯» que la cierra ni queda bajo la leyenda
+     (tests/e2e/dispositivos.e2e.ts). Crece hacia abajo hasta el margen de la ventana y, si no
+     cabe, se desplaza dentro. Sin anchor positioning (Safari antes del 26), se queda en su
+     sitio fijo de arriba, que en la demo baja lo que mide la leyenda. */
+  @supports (anchor-name: --a) {
+    .cabecera-seccion-acciones[popover]:popover-open {
+      position-anchor: --mas-cabecera;
+      top: calc(anchor(bottom) + var(--espacio-2));
+      bottom: var(--espacio-4);
+      height: fit-content;
+      max-height: none;
+    }
+  }
+
+  @supports not (anchor-name: --a) {
+    html[data-demo] .cabecera-seccion-acciones[popover]:popover-open {
+      top: calc(var(--espacio-9) + var(--alto-leyenda-demo));
+      max-height: calc(100dvh - 2 * var(--espacio-9) - var(--alto-leyenda-demo));
+    }
   }
 
   /* Lo que va agrupado en las acciones (los botones de una estación, los de inicio), en columna. */

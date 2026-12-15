@@ -6,17 +6,17 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { navegadorObligatorio } from "./e2e/navegador";
+import { motivo, navegadorObligatorio } from "./e2e/navegador";
 import { resumirSaltados } from "./e2e/navegador-registro";
 
 const TESTS = fileURLToPath(new URL(".", import.meta.url));
 
 describe("navegador de las pruebas", () => {
-  it("nadie arranca Chromium fuera de tests/e2e/navegador.ts", () => {
+  it("nadie arranca Chromium ni WebKit fuera de tests/e2e/navegador.ts", () => {
     const fuera = ["e2e", "visual"].flatMap((carpeta) =>
       readdirSync(path.join(TESTS, carpeta))
         .filter((f) => f.endsWith(".ts") && f !== "navegador.ts")
-        .filter((f) => /chromium\.launch\(/.test(readFileSync(path.join(TESTS, carpeta, f), "utf8")))
+        .filter((f) => /(chromium|webkit)\.launch\(/.test(readFileSync(path.join(TESTS, carpeta, f), "utf8")))
         .map((f) => `${carpeta}/${f}`),
     );
     expect(fuera).toEqual([]);
@@ -27,6 +27,21 @@ describe("navegador de las pruebas", () => {
     expect(navegadorObligatorio({ SETOPS_E2E_NAVEGADOR: " Obligatorio " })).toBe(true);
     expect(navegadorObligatorio({})).toBe(false);
     expect(navegadorObligatorio({ SETOPS_E2E_NAVEGADOR: "no" })).toBe(false);
+  });
+
+  it("el motivo es la primera línea que dice qué falta, sin el marco de Playwright", () => {
+    expect(motivo(new Error("browserType.launch: Executable doesn't exist at /ruta\n=====\nmás"))).toBe(
+      "browserType.launch: Executable doesn't exist at /ruta",
+    );
+    const sinBibliotecas = [
+      "browserType.launch: ",
+      "╔══════════════════════════════════════════════════════╗",
+      "║ Host system is missing dependencies to run browsers. ║",
+      "║     sudo npx playwright install-deps                 ║",
+      "╚══════════════════════════════════════════════════════╝",
+    ].join("\n");
+    expect(motivo(new Error(sinBibliotecas))).toBe("Host system is missing dependencies to run browsers.");
+    expect(motivo("")).toBe("error desconocido");
   });
 
   it("el resumen dice cuántos archivos se saltaron y por qué; sin ninguno, nada", () => {
