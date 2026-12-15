@@ -9,6 +9,11 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+- (web) **La API cuenta aparte las alertas pospuestas.** `GET /api/v1/estaciones` añade
+  `resumen.alertas_pospuestas`; `GET /api/v1/alertas` y `GET /api/v1/resumen`, `pospuestas` en
+  su resumen de alertas; y `/api/v1/metricas`, `setops_alertas_pospuestas`. Las pospuestas
+  siguen contando como activas donde contaban: un panel que quiera el número de la insignia
+  de la web las resta.
 - (web) **«Deshacer» al marcar una tarea hecha.** Sale el aviso temporal «Hecha: «…».» con
   «Deshacer», en `/tareas`, en el panel, en su cultivo o su caja y en la acción rápida: la
   reabre y, si se repite, quita la siguiente que se acaba de crear, salvo que alguien la haya

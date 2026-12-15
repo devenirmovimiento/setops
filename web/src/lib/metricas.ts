@@ -8,7 +8,7 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import { alertasActivas } from "./alertas";
-import { controlDe, frescura, type FuenteVivo } from "./api-v1";
+import { controlDe, frescura, pospuestas, type FuenteVivo } from "./api-v1";
 import { db as dbCompartida } from "./db";
 import { listarEstaciones } from "./estaciones";
 
@@ -23,6 +23,7 @@ export const METRICAS = {
   setops_conectada: "La estación responde (1) o no (0).",
   setops_actuador_encendido: "El actuador está encendido (1) o apagado (0).",
   setops_alertas_activas: "Alertas activas de la estación.",
+  setops_alertas_pospuestas: "Alertas activas de la estación pospuestas en el centro de alertas de la web (también cuentan en setops_alertas_activas).",
   setops_wifi_rssi_dbm: "Señal WiFi de la estación, en dBm.",
   setops_uptime_segundos: "Tiempo en marcha de la placa, en segundos.",
   setops_edad_dato_segundos: "Segundos desde la última respuesta de la estación.",
@@ -74,7 +75,9 @@ export function muestrasDeEstaciones(
     const vivo = fuente.vivo(e.id);
     const { conexion, edad_dato_s } = frescura(vivo, ahora);
     anotar("setops_conectada", conexion === "comprobando" ? null : Number(conexion === "conectada"));
-    anotar("setops_alertas_activas", alertas.filter((a) => a.estacion_id === e.id).length);
+    const suyas = alertas.filter((a) => a.estacion_id === e.id);
+    anotar("setops_alertas_activas", suyas.length);
+    anotar("setops_alertas_pospuestas", pospuestas(suyas, ahora));
     anotar("setops_edad_dato_segundos", edad_dato_s);
 
     const estado = conexion === "conectada" ? (vivo?.estado ?? null) : null;

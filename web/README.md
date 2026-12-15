@@ -3618,7 +3618,9 @@ la barra lleva a él. Cada alerta tiene uno de cuatro estados:
   «Diagnóstico» de la caja dice de qué no avisa. Lo callado se borra con la estación.
 - Las acciones son formularios (funcionan sin JavaScript), piden sesión y en la demo no
   escriben. La API de lectura y las métricas siguen contando las pospuestas como activas y
-  dicen hasta cuándo lo están en `pospuesta_hasta` (`docs/api-web.md`).
+  dicen hasta cuándo lo están en `pospuesta_hasta`; además las cuentan aparte
+  (`resumen.alertas_pospuestas`, `pospuestas` y `setops_alertas_pospuestas`, en
+  `docs/api-web.md`), para que un panel pueda restarlas y ver el número de la insignia.
 
 | Regla | Salta cuando… | Se resuelve cuando… | Variable (por defecto) |
 |---|---|---|---|
