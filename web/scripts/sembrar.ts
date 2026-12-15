@@ -38,9 +38,9 @@
 //   una compra y el repuesto del filtro HEPA cambiado en caja1; el grano queda por debajo de
 //   su mínimo, con su tarea de compra (lista de la compra). La receta lleva su consumo.
 // - Mantenimiento: el filtro HEPA de caja1 cambiado y la duración de su depósito.
-// - Alertas de caja2 para el centro de alertas: el corte y el fallo del SCD40, resueltos, y
-//   su depósito por rellenar, pospuesto hasta mañana (la activa, el depósito de caja1, la da
-//   el motor al arrancar).
+// - Alertas para el centro de alertas: de caja2, el corte y el fallo del SCD40, resueltos, y
+//   su depósito por rellenar, pospuesto hasta mañana; de caja1, su depósito por rellenar,
+//   activa y sin ver, como la daría el motor en su primera vuelta.
 // - Tres reglas: dos con disparos en el histórico (caja2 deja de responder → tarea; cosecha
 //   del cultivo por oleadas → tarea de rehidratar), sacados con `ensayarRegla` y apuntados
 //   como lo hace el motor, y una en pausa.
@@ -228,9 +228,10 @@ export interface ResultadoSembrado {
   reglas: { desconexion: number; cosecha: number; pausada: number; disparos: number };
   /**
    * Ids de alertas de caja2: las resueltas (el corte y el fallo del SCD40) y la del depósito
-   * pospuesta, `null` si con tan pocos días aún no le toca rellenarlo.
+   * pospuesta, `null` si con tan pocos días aún no le toca rellenarlo. `activas`, las de caja1:
+   * sus mantenimientos vencidos (el depósito), vacía si aún no le toca ninguno.
    */
-  alertas: { resueltas: number[]; pospuesta: number | null };
+  alertas: { resueltas: number[]; pospuesta: number | null; activas: number[] };
   /** Lo que se ha mandado a la papelera: una tarea, una anotación y un cambio de fase cancelado. */
   papelera: { tarea: number; anotacion: number; fase: number };
   /** Estaciones de demostración que había y se han quitado por `forzar`. */
@@ -611,6 +612,24 @@ function sembrarAlertas(
     pospuesta = posponerAlerta(id, hasta_s, { ahora_s: ahora_s - 3_600, db })?.id ?? null;
   }
   return { resueltas, pospuesta };
+}
+
+/**
+ * Los mantenimientos vencidos de una estación, como alertas activas sin ver, tal como las da el
+ * motor (src/lib/alertas.ts) en su primera vuelta: desde ahora, ya avisadas y con los mismos
+ * textos. El motor las encuentra al arrancar y las deja como están. Devuelve sus ids.
+ */
+function sembrarMantenimientoVencido(estacionId: number, ahora_s: number, db: DatabaseSync): number[] {
+  const insertar = db.prepare(
+    `INSERT INTO alertas (estacion_id, regla, clave, estado, gravedad, titulo, mensaje, desde, activada_en, notificada_en)
+     VALUES (?, 'mantenimiento', ?, 'activa', 'aviso', ?, ?, ?, ?, ?)`,
+  );
+  return estadoMantenimiento(estacionId, { db, ahora: ahora_s * 1000 })
+    .filter((e) => e.vencido)
+    .map((e) => {
+      const { titulo, mensaje } = textosVencido(e);
+      return Number(insertar.run(estacionId, e.tipo, titulo, mensaje, ahora_s, ahora_s, ahora_s).lastInsertRowid);
+    });
 }
 
 /**
@@ -1117,8 +1136,10 @@ export function sembrar(db: DatabaseSync, opciones: OpcionesSembrado = {}): Resu
     // caja2, como las habría dado el motor (src/lib/alertas.ts) con sus esperas por defecto, y
     // el depósito de caja2 pospuesto hasta mañana. Pospuesta y no activa: el motor la
     // encuentra al arrancar y la deja como está (su condición se cumple), y no cuenta en la
-    // insignia de la barra. La activa la da el motor solo: el depósito de caja1.
-    const alertas = sembrarAlertas(caja2.id, fin, elDia(1, HORA_VUELTA), db);
+    // insignia de la barra. La activa, el depósito de caja1, también va ya sembrada: si la diera
+    // el motor en su primera vuelta, unos segundos después de arrancar, lo que se mira justo al
+    // arrancar (las capturas de `npm run test:visual` filtradas) saldría sin ella.
+    const alertas = { ...sembrarAlertas(caja2.id, fin, elDia(1, HORA_VUELTA), db), activas: sembrarMantenimientoVencido(caja1.id, fin, db) };
 
     // Tareas a mano, de todas las urgencias (las fechas son días: salen igual a cualquier hora).
     const tarea = (d: NuevaTarea, creada: number) => crearTarea(d, zona, creada, db).id;

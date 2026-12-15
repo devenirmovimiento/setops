@@ -4426,7 +4426,7 @@ reglas); un inventario con cinco insumos, sus movimientos y el grano por debajo 
 en la lista de la compra; tres reglas, dos con disparos en el histórico y una en pausa; el
 consumo de las salidas de caja1; un mantenimiento hecho; alertas de caja2 para el centro de
 alertas (el corte y el fallo del SCD40, resueltos, y su depósito de 8 h por rellenar, pospuesto
-hasta mañana a las 8:00; la activa, el depósito de caja1, la da el motor al arrancar); y algo en la papelera (una tarea,
+hasta mañana a las 8:00; la activa, el depósito de caja1, ya sembrada y sin ver, como la daría el motor en su primera vuelta, para que esté desde el arranque); y algo en la papelera (una tarea,
 una anotación y un cambio de fase cancelado). Todo se fecha desde el final del histórico en
 la zona de la web (`SETOPS_TZ`), así que las urgencias salen igual a cualquier hora. Lo de
 demostración lleva «demostración» en el nombre: `--forzar` lo quita y lo vuelve a crear, sin

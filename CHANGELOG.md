@@ -9,6 +9,10 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+- (web) **La demo arranca ya con la alerta activa del depósito de caja1.** La siembra la deja
+  puesta, como la daría el motor en su primera vuelta, en vez de esperar a que el recolector
+  la cree unos segundos después de arrancar. Así `npm run test:visual` filtrado (`-t inicio`)
+  y la batería entera ven lo mismo y comparten referencias.
 - (web) **En el móvil, la hoja del «⋯» de la cabecera sale justo debajo del «⋯».** Antes, con
   la página arriba del todo (la barra de la marca, y en la demo su leyenda, bajan la cabecera),
   la hoja de acciones tapaba el propio «⋯» y no se podía cerrar con él. Lo comprueba un e2e
