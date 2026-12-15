@@ -406,9 +406,11 @@
   }
 
   /* El «⋯» de `MenuAcciones` es el resumen de un desplegable: el mismo relleno vertical que
-     los demás en pantallas estrechas (base.css), para que no quede más pequeño. */
+     los demás en pantallas estrechas (base.css), para que no quede más pequeño, y la zona
+     táctil entera también con la densidad compacta, que baja el relleno. */
   .menu-acciones > summary {
     min-width: var(--toque-min);
+    min-height: var(--toque-min);
     padding: var(--espacio-4) 0;
   }
 }

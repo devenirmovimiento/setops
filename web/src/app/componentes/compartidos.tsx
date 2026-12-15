@@ -271,7 +271,7 @@ export function Seccion({
   acciones?: ReactNode;
   /** La explicación de cómo leer la sección (una `Ayuda`): en las vistas, «Explicación». */
   ayuda?: ReactNode;
-  /** La explicación va debajo de los datos (la leyenda de unas gráficas), no bajo el título. */
+  /** La explicación va debajo de los datos (la leyenda de unas gráficas), no bajo el título; plegada tras su «?», bajo el título. */
   ayudaAbajo?: boolean;
   /** El título solo para los lectores de pantalla (la sección «Ahora» de una estación, la introducción de una página); en «Editar vista» se ve. */
   tituloSoloLector?: boolean;
@@ -335,12 +335,14 @@ export function Seccion({
     ) : (
       ayuda
     );
+    // Plegada, la explicación sale bajo el título aunque vaya abajo: junto al «?» que la abre.
+    const abajo = ayudaAbajo && !plegada;
     return (
       <section id={id} className={className} aria-labelledby={etiqueta} {...data}>
         {cabeza}
-        {!ayudaAbajo ? laAyuda : null}
+        {!abajo ? laAyuda : null}
         {ve.datos ? children : null}
-        {ayudaAbajo ? laAyuda : null}
+        {abajo ? laAyuda : null}
       </section>
     );
   }
