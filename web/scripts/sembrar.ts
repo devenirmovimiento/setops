@@ -30,7 +30,8 @@
 //   - «Gírgola del segundo lote (demostración)», cerrado en caja2, del mismo lote de
 //     proveedor que la primera, y «División de la gírgola (demostración)», cerrado
 //     (contaminado), división de la primera: genealogía y medias del tablero de rendimiento.
-// - Fotos del diario: PNG pequeños generados aquí mismo, con su miniatura.
+// - Fotos del diario: PNG generados aquí mismo; pequeños y con su miniatura, salvo uno grande
+//   y sin ella cuyos tamaños genera el servidor con sharp.
 // - Tareas de todos los tipos: manuales (vencida, para hoy, futura, hecha, una que se repite
 //   y una borrada en la papelera), la de un aviso de mantenimiento de caja1, la de compra de un
 //   insumo bajo mínimos, las de las fases de la receta y las que crean las reglas.
@@ -418,9 +419,25 @@ export function pngDeDemostracion(ancho: number, alto: number, motivo: number): 
 /** Lado de las fotos de demostración y de sus miniaturas (por debajo del máximo de la galería). */
 const FOTO_PX = { ancho: 400, alto: 300 } as const;
 const MINIATURA_PX = { ancho: 200, alto: 150 } as const;
+/**
+ * Una foto grande y sin miniatura del navegador, como la de un móvil que no la hizo: la
+ * única de la demo cuyos `?tam=media` y `?tam=miniatura` genera el servidor con sharp
+ * (src/lib/fotos-tamanos.ts), y así se ve desde fuera si sharp carga. Al lado máximo de la
+ * galería (`LADO_MAXIMO_PX`) y muy por debajo de `MAX_BYTES_FOTO`.
+ */
+const FOTO_GRANDE_PX = { ancho: 1600, alto: 1200 } as const;
 
-/** Apunta una anotación con fotos de demostración, como el formulario del diario, fechadas con ella. */
-function anotarConFotosDeDemostracion(cultivoId: number, a: NuevaAnotacion & { ts: number }, motivos: number[], db: DatabaseSync) {
+/**
+ * Apunta una anotación con fotos de demostración, como el formulario del diario, fechadas con
+ * ella. Con `grande`, la foto va a `FOTO_GRANDE_PX` y sin miniatura.
+ */
+function anotarConFotosDeDemostracion(
+  cultivoId: number,
+  a: NuevaAnotacion & { ts: number },
+  motivos: number[],
+  db: DatabaseSync,
+  { grande = false }: { grande?: boolean } = {},
+) {
   const archivo = (lado: { ancho: number; alto: number }, m: number): ArchivoFoto => ({
     nombre: `demostracion-${m}.png`,
     bytes: pngDeDemostracion(lado.ancho, lado.alto, m),
@@ -428,9 +445,9 @@ function anotarConFotosDeDemostracion(cultivoId: number, a: NuevaAnotacion & { t
   const anotacion = anotarConFotos(
     cultivoId,
     a,
-    motivos.map((m) => archivo(FOTO_PX, m)),
+    motivos.map((m) => archivo(grande ? FOTO_GRANDE_PX : FOTO_PX, m)),
     db,
-    motivos.map((m) => archivo(MINIATURA_PX, m)),
+    grande ? [] : motivos.map((m) => archivo(MINIATURA_PX, m)),
   );
   // `guardarFotos` las fecha con el reloj de la máquina: se llevan a la hora de la anotación.
   db.prepare("UPDATE fotos SET creada_en = ? WHERE anotacion_id = ?").run(a.ts, anotacion.id);
@@ -955,7 +972,9 @@ export function sembrar(db: DatabaseSync, opciones: OpcionesSembrado = {}): Resu
     const repetida = anotar(enCurso.id, { tipo: "nota", ts: enCaja2(0.06), texto: "Bloques sin la bolsa y a la caja (repetida)." }, db);
     eliminarAnotacion(repetida.id, db, Math.min(fin, repetida.ts + 3600));
     anotar(enCurso.id, { tipo: "fase", ts: enCaja2(0.4), texto: "Choque de frío hecho." }, db);
-    anotarConFotosDeDemostracion(enCurso.id, { tipo: "cosecha", ts: enCaja2(0.8), texto: "Primeras setas", peso_g: 150 }, [3], dbt);
+    anotarConFotosDeDemostracion(enCurso.id, { tipo: "cosecha", ts: enCaja2(0.8), texto: "Primeras setas", peso_g: 150 }, [3], dbt, {
+      grande: true,
+    });
     // Un cambio de perfil programado a mano para dentro de tres días y otro cancelado (en la papelera).
     const programadas = elDia(-1, 20);
     programar(enCurso.id, { perfil: "predefinido:shiitake", cuando: elDia(3, 9) }, programadas, db);

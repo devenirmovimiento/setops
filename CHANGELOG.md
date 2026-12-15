@@ -9,6 +9,10 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+- (web) **Una foto de la demo de verdad grande.** La de «Primeras setas» del cultivo en curso
+  se siembra a 1600 × 1200 y sin miniatura del navegador, así que sus `?tam=media` y
+  `?tam=miniatura` los genera el servidor con sharp en JPEG: desde fuera se ve si sharp carga
+  en la imagen Docker.
 - (web) **La demo arranca ya con la alerta activa del depósito de caja1.** La siembra la deja
   puesta, como la daría el motor en su primera vuelta, en vez de esperar a que el recolector
   la cree unos segundos después de arrancar. Así `npm run test:visual` filtrado (`-t inicio`)
