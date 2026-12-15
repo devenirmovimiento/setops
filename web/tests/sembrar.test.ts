@@ -23,6 +23,7 @@ import { reconocerImagen } from "../src/lib/fotos-formato";
 import { descendencia, hermanos } from "../src/lib/genealogia";
 import { costeDeCultivo, crearInsumo, listaDeCompra, tareaDeCompra } from "../src/lib/inventario";
 import { lineaDeVida } from "../src/lib/linea-de-vida";
+import { estadoMantenimiento, textosVencido } from "../src/lib/mantenimiento";
 import { listarPapelera } from "../src/lib/papelera";
 import { listarProgramaciones } from "../src/lib/programaciones";
 import { buscarReceta, guardarReceta, lineaDeTiempo, recetaPorNombre, tieneBucles } from "../src/lib/recetas";
@@ -246,6 +247,9 @@ describe("npm run sembrar", () => {
     expect(centro.pospuestas.map((a) => [a.id, a.estacion_id, a.regla, a.clave])).toEqual([[r.alertas.pospuesta, caja2.id, "mantenimiento", "deposito"]]);
     expect(centro.pospuestas[0].pospuesta_hasta).toBe(instanteLocal(2026, 12, 2, 8, ZONA));
     expect(centro.pendientes.filter((a) => a.estacion_id === caja2.id)).toEqual([]);
+    // Con dos días, caja1 aún no ha gastado las 48 h de su depósito: ninguna activa.
+    expect(r.alertas.activas).toEqual([]);
+    expect(centro.pendientes).toEqual([]);
 
     // Papelera: una tarea, una anotación y un cambio de fase cancelado.
     const papelera = listarPapelera(AHORA, db);
@@ -271,6 +275,21 @@ describe("npm run sembrar", () => {
     expect(vida.hitos.length).toBeGreaterThan(0);
     db.close();
   }, 30_000);
+
+  it("con una semana, el depósito vencido de caja1 sale ya activo y sin ver, como lo daría el motor", () => {
+    const db = abrirBaseDeDatos(":memory:");
+    const r = sembrar(db, { dias: 7, ahora_s: AHORA, zona: ZONA });
+    const [caja1] = r.estaciones;
+    const fin = Math.floor(AHORA / 60) * 60;
+    const vencidos = estadoMantenimiento(caja1.id, { db, ahora: fin * 1000 }).filter((e) => e.vencido);
+    expect(vencidos.map((e) => e.tipo)).toEqual(["deposito"]);
+    const centro = centroAlertas(AHORA, db);
+    expect(centro.pendientes.map((a) => [a.id, a.estacion_id, a.regla, a.clave, a.estado, a.desde, a.vista_en])).toEqual([
+      [r.alertas.activas[0], caja1.id, "mantenimiento", "deposito", "activa", fin, null],
+    ]);
+    expect(centro.pendientes[0]).toMatchObject(textosVencido(vencidos[0]));
+    expect(centro.nuevas).toBe(1);
+  });
 
   it("las urgencias y las fases salen igual a cualquier hora y en cualquier zona", () => {
     const casos: [string, number][] = [
