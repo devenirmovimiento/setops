@@ -348,6 +348,7 @@ describe("contenido de las respuestas", () => {
           vpd_kpa: expect.closeTo(1.169, 2),
           en_pausa: false,
           alertas_activas: 1,
+          alertas_pospuestas: 0,
           cultivo: { nombre: "Ostra gris", dia: 3 },
           cultivos_en_curso: 1,
         },
@@ -478,7 +479,7 @@ describe("cultivos, alertas y resumen", () => {
       )
       .run(estacion.id, ahora_s - 900, ahora_s - 300, estacion.id, ahora_s - 7200, ahora_s - 7000);
     const cuerpo = await (await llamar("/api/v1/alertas")).json();
-    expect(cuerpo.resumen).toEqual({ activas: 2, graves: 1 });
+    expect(cuerpo.resumen).toEqual({ activas: 2, graves: 1, pospuestas: 0 });
     expect(cuerpo.alertas.map((a: { titulo: string }) => a.titulo)).toEqual(["Sin conexión", "Humedad baja"]);
     expect(cuerpo.alertas[1]).toEqual({
       id: expect.any(Number),
@@ -508,7 +509,7 @@ describe("cultivos, alertas y resumen", () => {
       generado_en: new Date(AHORA).toISOString(),
       zona: "UTC",
       estaciones: { total: 2, conectadas: 1, desconectadas: 0 },
-      alertas: { activas: 1, graves: 0 },
+      alertas: { activas: 1, graves: 0, pospuestas: 0 },
       tareas: { vencidas: 1, hoy: 1, pendientes: 3 },
       cultivos_en_curso: 1,
       proximo_cambio_fase: {
@@ -525,15 +526,33 @@ describe("cultivos, alertas y resumen", () => {
     expect(cuerpo.proximo_cambio_fase.fase).toBe("Fructificación");
   });
 
+  it("las pospuestas siguen contando como activas y se cuentan aparte en la API y en las métricas", async () => {
+    prueba.db!
+      .prepare(
+        `INSERT INTO alertas (estacion_id, regla, clave, estado, gravedad, titulo, mensaje, desde, activada_en, pospuesta_hasta)
+         VALUES (?, 'co2', '', 'activa', 'aviso', 'CO2 alto', 'Pospuesta hasta mañana', ?, ?, ?),
+                (?, 'temperatura', '', 'activa', 'grave', 'Frío', 'Su posposición ya venció', ?, ?, ?)`,
+      )
+      .run(estacion.id, ahora_s - 900, ahora_s - 300, ahora_s + 86_400, estacion.id, ahora_s - 900, ahora_s - 300, ahora_s - 60);
+    // Tres activas: la de siempre, la pospuesta y la que ya volvió.
+    expect((await (await llamar("/api/v1/alertas")).json()).resumen).toEqual({ activas: 3, graves: 1, pospuestas: 1 });
+    expect((await (await llamar("/api/v1/resumen")).json()).alertas).toEqual({ activas: 3, graves: 1, pospuestas: 1 });
+    expect((await (await llamar("/api/v1/estaciones")).json()).estaciones[0].resumen).toMatchObject({ alertas_activas: 3, alertas_pospuestas: 1 });
+    expect((await (await llamar(`/api/v1/estaciones/${estacion.id}`)).json()).alertas_activas).toHaveLength(3);
+    const metricas = await (await llamar("/api/v1/metricas")).text();
+    expect(metricas).toContain('setops_alertas_activas{estacion="caja1"} 3\n');
+    expect(metricas).toContain('setops_alertas_pospuestas{estacion="caja1"} 1\n');
+  });
+
   it("sin datos: listas vacías, ceros y null", async () => {
     prueba.db!.close();
     prueba.db = abrirBaseDeDatos(":memory:");
     expect(await (await llamar("/api/v1/cultivos")).json()).toMatchObject({ cultivos: [] });
-    expect(await (await llamar("/api/v1/alertas")).json()).toMatchObject({ resumen: { activas: 0, graves: 0 }, alertas: [] });
+    expect(await (await llamar("/api/v1/alertas")).json()).toMatchObject({ resumen: { activas: 0, graves: 0, pospuestas: 0 }, alertas: [] });
     expect(await (await llamar("/api/v1/tareas")).json()).toMatchObject({ resumen: { vencidas: 0, hoy: 0, pendientes: 0 }, tareas: [] });
     expect(await (await llamar("/api/v1/resumen")).json()).toMatchObject({
       estaciones: { total: 0, conectadas: 0, desconectadas: 0 },
-      alertas: { activas: 0, graves: 0 },
+      alertas: { activas: 0, graves: 0, pospuestas: 0 },
       tareas: { vencidas: 0, hoy: 0, pendientes: 0 },
       cultivos_en_curso: 0,
       proximo_cambio_fase: null,
@@ -572,6 +591,7 @@ describe("métricas de Prometheus", () => {
         'setops_vpd_kpa{estacion="caja1"} 1.169',
         'setops_conectada{estacion="caja1"} 1',
         'setops_alertas_activas{estacion="caja1"} 1',
+        'setops_alertas_pospuestas{estacion="caja1"} 0',
         'setops_edad_dato_segundos{estacion="caja1"} 4',
       ]),
     );
@@ -596,12 +616,16 @@ describe("métricas de Prometheus", () => {
     expect(muestras()).toEqual([
       'setops_conectada{estacion="caja1"} 0',
       'setops_alertas_activas{estacion="caja1"} 1',
+      'setops_alertas_pospuestas{estacion="caja1"} 0',
       'setops_edad_dato_segundos{estacion="caja1"} 60',
     ]);
   });
 
   it("sin sondear todavía, solo las alertas", () => {
-    expect(muestras({ ...recolectorFalso(), vivo: () => undefined })).toEqual(['setops_alertas_activas{estacion="caja1"} 1']);
+    expect(muestras({ ...recolectorFalso(), vivo: () => undefined })).toEqual([
+      'setops_alertas_activas{estacion="caja1"} 1',
+      'setops_alertas_pospuestas{estacion="caja1"} 0',
+    ]);
   });
 
   it("escapa las etiquetas", () => {
