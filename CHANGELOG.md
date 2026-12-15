@@ -13,6 +13,11 @@ publica: «Publicar una versión» en [README.md](README.md).
   puesta, como la daría el motor en su primera vuelta, en vez de esperar a que el recolector
   la cree unos segundos después de arrancar. Así `npm run test:visual` filtrado (`-t inicio`)
   y la batería entera ven lo mismo y comparten referencias.
+- (web) **La API cuenta aparte las alertas pospuestas.** `GET /api/v1/estaciones` añade
+  `resumen.alertas_pospuestas`; `GET /api/v1/alertas` y `GET /api/v1/resumen`, `pospuestas` en
+  su resumen de alertas; y `/api/v1/metricas`, `setops_alertas_pospuestas`. Las pospuestas
+  siguen contando como activas donde contaban: un panel que quiera el número de la insignia
+  de la web las resta.
 - (web) **En el móvil, la hoja del «⋯» de la cabecera sale justo debajo del «⋯».** Antes, con
   la página arriba del todo (la barra de la marca, y en la demo su leyenda, bajan la cabecera),
   la hoja de acciones tapaba el propio «⋯» y no se podía cerrar con él. Lo comprueba un e2e

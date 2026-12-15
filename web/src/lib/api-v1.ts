@@ -7,7 +7,7 @@
 // petición a las estaciones. El acceso (token y sesión) está en api-v1-acceso.ts.
 
 import type { DatabaseSync } from "node:sqlite";
-import { alertasActivas, type Alerta } from "./alertas";
+import { alertasActivas, estaPospuesta, type Alerta } from "./alertas";
 import { temperaturaSustrato, type Consignas, type EstadoActuador, type EstadoEstacion } from "./api-estacion/tipos";
 import { cultivosEnCurso, diasTranscurridos, type CultivoConTotales } from "./cultivos";
 import { db as dbCompartida } from "./db";
@@ -169,6 +169,7 @@ export function listaEstaciones(
   return {
     generado_en: iso(ahora),
     estaciones: listarEstaciones(db).map((e) => {
+      const suyas = alertas.filter((a) => a.estacion_id === e.id);
       const vivo = fuente.vivo(e.id);
       const estado = vivo?.estado ?? null;
       const cultivos = cultivosDe(e.id, ahora, db, zona);
@@ -183,7 +184,10 @@ export function listaEstaciones(
           co2_ppm,
           vpd_kpa,
           en_pausa: estado?.pausa?.activa ?? false,
-          alertas_activas: alertas.filter((a) => a.estacion_id === e.id).length,
+          // Las pospuestas siguen contando en `alertas_activas` (el contrato de siempre);
+          // `alertas_pospuestas` dice cuántas son, para quien quiera restarlas.
+          alertas_activas: suyas.length,
+          alertas_pospuestas: pospuestas(suyas, ahora),
           cultivo: cultivo ? { nombre: cultivo.nombre, dia: cultivo.dia } : null,
           cultivos_en_curso: cultivos.length,
         },
@@ -319,16 +323,26 @@ export function listaCultivos(ahora = Date.now(), db: DatabaseSync = dbCompartid
   };
 }
 
+/**
+ * Cuántas de esas alertas activas están pospuestas en el centro de alertas de la web. Siguen
+ * contando como activas: este número es aparte, para que un panel pueda restarlas.
+ */
+export function pospuestas(alertas: Alerta[], ahora = Date.now()): number {
+  const ahora_s = Math.floor(ahora / 1000);
+  return alertas.filter((a) => estaPospuesta(a, ahora_s)).length;
+}
+
 /** `GET /api/v1/alertas`: las alertas activas de todas las cajas, con su caja. */
 export function listaAlertas(ahora = Date.now(), db: DatabaseSync = dbCompartida()) {
   const estaciones = new Map(listarEstaciones(db).map((e) => [e.id, e.nombre]));
-  const alertas = alertasActivas(undefined, db)
+  const activas = alertasActivas(undefined, db);
+  const alertas = activas
     .map((a) => ({ ...alertaDe(a), estacion: { id: a.estacion_id, nombre: estaciones.get(a.estacion_id) ?? null } }))
     // Las graves primero; dentro de cada gravedad, la más reciente primero.
     .sort((a, b) => Number(b.gravedad === "grave") - Number(a.gravedad === "grave") || (b.activada_en ?? "").localeCompare(a.activada_en ?? "") || b.id - a.id);
   return {
     generado_en: iso(ahora),
-    resumen: { activas: alertas.length, graves: alertas.filter((a) => a.gravedad === "grave").length },
+    resumen: { activas: alertas.length, graves: alertas.filter((a) => a.gravedad === "grave").length, pospuestas: pospuestas(activas, ahora) },
     alertas,
   };
 }
@@ -369,7 +383,7 @@ export function resumenGeneral(
       conectadas: conexiones.filter((c) => c === "conectada").length,
       desconectadas: conexiones.filter((c) => c === "desconectada").length,
     },
-    alertas: { activas: alertas.length, graves: alertas.filter((a) => a.gravedad === "grave").length },
+    alertas: { activas: alertas.length, graves: alertas.filter((a) => a.gravedad === "grave").length, pospuestas: pospuestas(alertas, ahora) },
     tareas,
     cultivos_en_curso: cultivos,
     proximo_cambio_fase: proximo

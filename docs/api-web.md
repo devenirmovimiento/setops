@@ -87,6 +87,7 @@ curl -H "Authorization: Bearer $SETOPS_API_TOKEN" http://setops.lan:3000/api/v1/
         "vpd_kpa": 0.284,
         "en_pausa": false,
         "alertas_activas": 1,
+        "alertas_pospuestas": 0,
         "cultivo": { "nombre": "Ostra gris", "dia": 3 },
         "cultivos_en_curso": 1
       }
@@ -104,7 +105,8 @@ curl -H "Authorization: Bearer $SETOPS_API_TOKEN" http://setops.lan:3000/api/v1/
 | `resumen.temperatura_c`, `humedad_pct`, `co2_ppm` | Valores de control (los que usa el lazo, ver [api.md](api.md)); `null` si falta el sensor o el dato. |
 | `resumen.vpd_kpa` | Déficit de presión de vapor, calculado por la web de la temperatura y la humedad. |
 | `resumen.en_pausa` | La caja está en pausa de mantenimiento. |
-| `resumen.alertas_activas` | Número de alertas activas de la estación. |
+| `resumen.alertas_activas` | Número de alertas activas de la estación, también las pospuestas. |
+| `resumen.alertas_pospuestas` | Cuántas de esas activas están pospuestas en el centro de alertas de la web (`pospuesta_hasta` en el futuro). Ya cuentan en `alertas_activas`: para ver el mismo número que la insignia de la web, réstalas. |
 | `resumen.cultivo` | Cultivo en curso (`nombre` y `dia`, contando desde 0 el día que empezó, en la zona de `SETOPS_TZ`) o `null`. Si la caja tiene varios, el que manda en sus consignas. |
 | `resumen.cultivos_en_curso` | Cuántos cultivos en curso hay en la caja (una caja admite varios). |
 
@@ -386,7 +388,7 @@ estación y su `estacion` (`id` y `nombre`).
 ```json
 {
   "generado_en": "2026-12-04T12:00:00.000Z",
-  "resumen": { "activas": 1, "graves": 0 },
+  "resumen": { "activas": 1, "graves": 0, "pospuestas": 0 },
   "alertas": [
     {
       "id": 7,
@@ -404,13 +406,17 @@ estación y su `estacion` (`id` y `nombre`).
 }
 ```
 
-- `gravedad`: `aviso` o `grave`. `resumen.graves` cuenta las graves.
+- `gravedad`: `aviso` o `grave`. `resumen.graves` cuenta las graves y `resumen.pospuestas`,
+  las pospuestas (contadas también en `activas`).
 - `desde`: desde cuándo se cumple la condición; `activada_en`: cuándo pasó la espera y se dio
   la alerta.
 - `pospuesta_hasta`: si alguien la pospuso en el centro de alertas de la web, hasta cuándo;
   `null` si no. Una alerta pospuesta sigue activa y sigue saliendo aquí, en `alertas_activas`,
   en `resumen` y en las métricas: lo que deja de contarla hasta esa hora es la insignia de la
-  web y «Qué toca ahora». Pasada la hora vuelve a ser `null`.
+  web y «Qué toca ahora». Pasada la hora vuelve a ser `null`. Para que un panel vea el mismo
+  número que la insignia, resta las pospuestas: `resumen.pospuestas` aquí y en
+  `GET /api/v1/resumen`, `resumen.alertas_pospuestas` en `GET /api/v1/estaciones` y
+  `setops_alertas_pospuestas` en las métricas.
 
 ## `GET /api/v1/resumen`
 
@@ -422,7 +428,7 @@ una sola petición dice si todo va bien.
   "generado_en": "2026-12-04T12:00:00.000Z",
   "zona": "Europe/Madrid",
   "estaciones": { "total": 2, "conectadas": 2, "desconectadas": 0 },
-  "alertas": { "activas": 1, "graves": 0 },
+  "alertas": { "activas": 1, "graves": 0, "pospuestas": 0 },
   "tareas": { "vencidas": 1, "hoy": 1, "pendientes": 3 },
   "cultivos_en_curso": 2,
   "proximo_cambio_fase": {
@@ -438,7 +444,7 @@ una sola petición dice si todo va bien.
 | Campo | Qué es |
 |---|---|
 | `estaciones` | Dadas de alta, `conectadas` (respondieron hace menos de 25 s) y `desconectadas`. Las que faltan hasta `total` están «comprobando» (la web aún no las ha sondeado desde que arrancó). |
-| `alertas` | Activas y, de ellas, graves. |
+| `alertas` | Activas y, de ellas, graves y pospuestas (como en `GET /api/v1/alertas`). |
 | `tareas` | Lo mismo que `resumen` en `GET /api/v1/tareas`. |
 | `cultivos_en_curso` | Cultivos sin cerrar, en todas las cajas. |
 | `proximo_cambio_fase` | El cambio de fase pendiente más cercano de todos los cultivos en curso, como `siguiente_fase` en `GET /api/v1/cultivos` con su cultivo y su caja; `null` si no hay ninguno. |
@@ -544,16 +550,17 @@ estaciones se llaman igual, las dos llevan además `id`, para no repetir series.
 | `setops_vpd_kpa` | Déficit de presión de vapor, calculado por la web. |
 | `setops_conectada` | `1` si respondió hace menos de 25 s, `0` si no. |
 | `setops_actuador_encendido{actuador="…"}` | `1` encendido, `0` apagado; uno por actuador instalado. |
-| `setops_alertas_activas` | Número de alertas activas. |
+| `setops_alertas_activas` | Número de alertas activas, también las pospuestas. |
+| `setops_alertas_pospuestas` | Cuántas de esas activas están pospuestas en el centro de alertas de la web; `setops_alertas_activas - setops_alertas_pospuestas` es el número de la insignia. |
 | `setops_wifi_rssi_dbm` | Señal WiFi. |
 | `setops_uptime_segundos` | Tiempo en marcha de la placa. |
 | `setops_edad_dato_segundos` | Segundos desde la última respuesta. |
 
 Un valor desconocido **no se emite** (nunca `0` ni `NaN`); sus líneas `# HELP` y `# TYPE`
 salen siempre. A diferencia del JSON, que conserva el último dato, con la estación
-desconectada solo salen `setops_conectada` (0), `setops_alertas_activas` y, si alguna vez
+desconectada solo salen `setops_conectada` (0), `setops_alertas_activas`, `setops_alertas_pospuestas` y, si alguna vez
 respondió, `setops_edad_dato_segundos`: así la gráfica muestra un hueco en vez de una línea plana. Si
-la web aún no la ha sondeado desde que arrancó, solo sale `setops_alertas_activas`.
+la web aún no la ha sondeado desde que arrancó, solo salen `setops_alertas_activas` y `setops_alertas_pospuestas`.
 
 En `prometheus.yml`, con el token (sin `Bearer`) en un archivo que solo lea Prometheus:
 
