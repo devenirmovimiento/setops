@@ -9,6 +9,10 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+- (web) **En la demo, el aviso «En la demo no se puede modificar nada» sale encima de los
+  modales.** Al enviar un formulario de un modal (el «Anotar» en un toque del panel), el aviso
+  se pinta dentro del modal como `popover`: se lee entero a 390 y a 1280 px y su `aria-live`
+  no queda en la parte inerte. Lo comprueba un e2e nuevo en `tests/e2e/demo.e2e.ts`.
 - (web) **Una foto de la demo de verdad grande.** La de «Primeras setas» del cultivo en curso
   se siembra a 1600 × 1200 y sin miniatura del navegador, así que sus `?tam=media` y
   `?tam=miniatura` los genera el servidor con sharp en JPEG: desde fuera se ve si sharp carga

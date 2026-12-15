@@ -517,7 +517,9 @@ exponer la web fuera de una red privada:
   JavaScript), `exigirSesion()` la rechaza también (`SoloLectura`) y
   `tests/acciones-protegidas.test.ts` comprueba que toda acción de servidor pasa por ahí.
   `GET /api/copia` y `GET /api/copia/<nombre>` dan 403. Los botones que escribirían enseñan «En la demo no se puede
-  modificar nada» sin enviar nada (`guarda-demo.tsx`); los filtros y la búsqueda funcionan.
+  modificar nada» sin enviar nada (`guarda-demo.tsx`); con un modal abierto, el aviso va
+  dentro de él como `popover`, encima del modal y fuera de lo inerte. Los filtros y la
+  búsqueda funcionan.
   Ni el tema ni plegar la barra se guardan: también son POST. Las **vistas** se miran y se
   cambian (el desplegable de la barra es un GET que deja una cookie, ver «Vistas»; la demo
   siembra «Solo lo diario (demostración)» para que haya a cuál cambiar), pero no se editan:

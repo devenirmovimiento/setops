@@ -60,6 +60,20 @@ body.con-barra .leyenda-demo {
   max-width: calc(100vw - 2 * var(--espacio-5));
 }
 
+/* Con un modal abierto, la guarda va dentro de él como `popover` (guarda-demo.tsx): fuera lo
+   que el navegador pone a un popover (centrado, borde, fondo), y queda donde la de siempre. */
+.guarda-demo-en-modal {
+  top: auto;
+  right: auto;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+  border: 0;
+  background: transparent;
+  color: inherit;
+}
+
 .aviso-demo {
   margin: 0;
   padding: var(--espacio-4) var(--espacio-5);
