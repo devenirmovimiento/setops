@@ -47,7 +47,8 @@ export async function generateMetadata(): Promise<Metadata> {
   // Con sesión (o en una web sin contraseña) y alertas pendientes, «(N)» al principio del
   // título: se ve con la pestaña en segundo plano. Las mismas que cuenta `ContadorAlertas`;
   // en /entrar nada, y la vista de pared y la portada de la demo quedan como están. El
-  // refresco en vivo (`router.refresh()`) vuelve a calcularlo.
+  // refresco en vivo (`router.refresh()`) y las acciones de servidor vuelven a calcularlo sin
+  // recargar (tests/e2e/titulo-pestana.e2e.ts, con JavaScript).
   const ruta = (await headers()).get(CABECERA_RUTA);
   const conPestana = !rutaSinBarra(ruta) && !(modoDemo() && ruta === "/");
   const dentro = !claveConfigurada() || (await haySesion());
