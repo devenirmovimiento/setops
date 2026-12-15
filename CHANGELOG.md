@@ -9,6 +9,11 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+- (web) **En el móvil, la hoja del «⋯» de la cabecera sale justo debajo del «⋯».** Antes, con
+  la página arriba del todo (la barra de la marca, y en la demo su leyenda, bajan la cabecera),
+  la hoja de acciones tapaba el propio «⋯» y no se podía cerrar con él. Lo comprueba un e2e
+  nuevo con los perfiles «iPhone 13» e «iPad (gen 7)» de Playwright, con WebKit si arranca
+  (`tests/e2e/dispositivos.e2e.ts`): el «⋯», las secciones plegadas y sus anclas.
 - (web) **«Deshacer» al marcar una tarea hecha.** Sale el aviso temporal «Hecha: «…».» con
   «Deshacer», en `/tareas`, en el panel, en su cultivo o su caja y en la acción rápida: la
   reabre y, si se repite, quita la siguiente que se acaba de crear, salvo que alguien la haya
