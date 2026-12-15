@@ -9,6 +9,9 @@ import { equiposDeEstaciones } from "@/lib/integraciones";
 import { recolector } from "@/lib/recolector";
 import { SUBSECCIONES_SISTEMA, tituloSubseccion, TITULO_SISTEMA } from "@/lib/secciones-web";
 import { claveConfigurada } from "@/lib/sesion";
+import { publicadorMqtt } from "@/lib/mqtt-publicador";
+import { Chip } from "@/app/componentes/chip";
+import { Fecha } from "@/app/componentes/fecha";
 import { GeneradorIntegraciones } from "./generador";
 import { Seccion } from "@/app/componentes/compartidos";
 import { cargarVista } from "@/lib/vista-activa";
@@ -20,8 +23,9 @@ export const metadata: Metadata = { title: tituloSubseccion(TITULO_SISTEMA, SUBS
 
 /**
  * Integraciones (`/sistema/integraciones`): el estado de la API de lectura y el texto para
- * llevar las estaciones a Home Assistant y a Prometheus. Solo genera texto: no llama a
- * Home Assistant ni a ningún servicio, y el token no sale nunca en la página.
+ * llevar las estaciones a Home Assistant y a Prometheus, y si hay MQTT, cómo va la publicación
+ * de las entidades (src/lib/mqtt-publicador.ts). Solo genera texto: no llama a Home Assistant
+ * ni a ningún servicio, y el token no sale nunca en la página.
  */
 export default async function Integraciones() {
   // La vista de este navegador (src/lib/vista-activa.ts), para sus secciones y su «Editar vista».
@@ -32,6 +36,7 @@ export default async function Integraciones() {
   const baseInicial = normalizarBase(origen ?? "") ?? leerDireccionQr() ?? "http://setops.local:3000";
   const equipos = equiposDeEstaciones(recolector());
   const sinEstado = equipos.filter((e) => !e.conocido);
+  const mqtt = publicadorMqtt()?.estado() ?? null;
 
   return (
     <>
@@ -44,8 +49,8 @@ export default async function Integraciones() {
 
       <Seccion id="intro" titulo="Sobre las integraciones" tituloSoloLector ayuda={<p className="ayuda-seccion" data-ayuda-seccion>
           Para ver las cajas en Home Assistant, Prometheus u otro programa. Todo pasa por la API de lectura (
-          <code>{PREFIJO_API_V1}</code>, en <code>docs/api-web.md</code>): solo lee, y no pregunta a las estaciones. Esta
-          página solo genera texto para copiar; no se conecta a nada.
+          <code>{PREFIJO_API_V1}</code>, en <code>docs/api-web.md</code>) o, para Home Assistant, también por MQTT: solo
+          lee, y no pregunta a las estaciones. Esta página solo genera texto para copiar; no se conecta a nada.
         </p>} />
 
       <Seccion id="api" data-seccion-integraciones="api" titulo="API de lectura" ayuda={<p className="ayuda-seccion" data-ayuda-seccion data-token-api={conToken ? "definido" : "sin-definir"}>
@@ -75,8 +80,58 @@ export default async function Integraciones() {
         </p>
       </Seccion>
 
+      <Seccion id="mqtt" data-seccion-integraciones="mqtt" titulo="Home Assistant por MQTT" ayuda={<p className="ayuda-seccion" data-ayuda-seccion>
+          Con un broker MQTT (en Home Assistant, el add-on Mosquitto), las cajas y los cultivos aparecen solos en Home
+          Assistant como dispositivos, sin copiar nada: un dispositivo por caja, con sus medidas, sus salidas, su cultivo
+          y su fase, y otro «SetOps» con las cajas conectadas, los cultivos en curso, las tareas y las alertas. Son las
+          mismas entidades, con el mismo nombre, que las del paquete de abajo, que queda para quien no tenga MQTT: usa una
+          cosa o la otra, no las dos.
+        </p>}>
+        {mqtt ? (
+          <>
+            <p className="meta" data-mqtt={mqtt.conectado ? "conectado" : "desconectado"}>
+              <Chip tono={mqtt.conectado ? "exito" : "aviso"}>{mqtt.conectado ? "Conectado" : "Sin conexión"}</Chip>{" "}
+              {mqtt.publica
+                ? `${mqtt.entidades} ${mqtt.entidades === 1 ? "entidad publicada" : "entidades publicadas"}.`
+                : "Este proceso no sondea las estaciones: publica el que lo hace."}
+            </p>
+            <dl className="datos-cultivo">
+              <div>
+                <dt>Broker</dt>
+                <dd>
+                  <code>{mqtt.broker}</code>
+                </dd>
+              </div>
+              <div>
+                <dt>Prefijo de descubrimiento</dt>
+                <dd>
+                  <code>{mqtt.prefijo}</code>
+                </dd>
+              </div>
+              <div>
+                <dt>Última publicación</dt>
+                <dd>{mqtt.ultimaPublicacion ? <Fecha t={mqtt.ultimaPublicacion / 1000} estilo="fechaHoraSegundos" /> : "Todavía ninguna"}</dd>
+              </div>
+              {mqtt.ultimoError ? (
+                <div>
+                  <dt>Último fallo</dt>
+                  <dd data-mqtt-error>{mqtt.ultimoError}</dd>
+                </div>
+              ) : null}
+            </dl>
+          </>
+        ) : (
+          <p className="meta" data-mqtt="sin-configurar">
+            MQTT no está configurado. En Docker, define <code>SETOPS_MQTT_URL</code> (por ejemplo{" "}
+            <code>mqtt://192.168.1.10:1883</code>) y, si el broker los pide, <code>SETOPS_MQTT_USUARIO</code> y{" "}
+            <code>SETOPS_MQTT_CLAVE</code>, y reinicia la web. En la app de Home Assistant se configura sola con el add-on
+            Mosquitto (opción <code>mqtt</code>).
+          </p>
+        )}
+      </Seccion>
+
       <Seccion id="generador" data-seccion-integraciones="generador" titulo="Configuración generada" ayuda={<p className="ayuda-seccion" data-ayuda-seccion>
-          Un paquete con sensores <code>rest</code>: por cada estación, sus medidas, el estado de cada salida, la
+          Sin MQTT, un paquete con sensores <code>rest</code>: por cada estación, sus medidas, el estado de cada salida, la
           conexión, el cultivo y su fase; y en general, las alertas activas y las tareas pendientes. Una petición por
           estación cada 30 s y tres generales cada minuto. El token va como <code>!secret setops_api</code>, nunca en el
           archivo.
