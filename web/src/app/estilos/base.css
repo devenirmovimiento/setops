@@ -10,6 +10,13 @@ body {
   line-height: var(--interlinea-texto);
 }
 
+/* Los modales, centrados como los pone el navegador: el preflight de @bardioc/ui quita el
+   margen a todo, y sin `margin: auto` un <dialog> abierto con showModal() sale arriba a la
+   izquierda. */
+dialog:modal {
+  margin: auto;
+}
+
 /* Foco visible en todo lo que se puede activar con el teclado. */
 :focus-visible {
   outline: var(--grosor-grueso) solid var(--foco);
