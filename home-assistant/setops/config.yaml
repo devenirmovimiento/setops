@@ -27,7 +27,12 @@ panel_title: setops
 host_network: true
 # Para saber la ruta y el puerto de ingress al arrancar (GET /addons/self/info).
 hassio_api: true
-# /data (la base SQLite) va siempre. /share, para las copias automáticas si se piden.
+# El broker MQTT de Home Assistant (add-on Mosquitto), si lo hay, para publicar las cajas y los
+# cultivos como entidades por MQTT discovery (GET /services/mqtt). Sin él, la app va igual.
+services:
+  - mqtt:want
+# /data (la base SQLite) va siempre. /share, para las copias automáticas si se piden y para
+# importar la base de otra instalación (/share/setops/importar.db, docs/home-assistant.md).
 map:
   - type: share
     read_only: false
@@ -40,6 +45,8 @@ options:
   descubrir_estaciones: true
   clave: ""
   carpeta_copias: ""
+  mqtt: true
+  puerto_web: 0
   variables: []
 schema:
   zona_horaria: str?
@@ -47,5 +54,7 @@ schema:
   descubrir_estaciones: bool
   clave: password?
   carpeta_copias: str?
+  mqtt: bool
+  puerto_web: int(0,65535)
   variables:
     - match(^SETOPS_[A-Z0-9_]+=.*$)

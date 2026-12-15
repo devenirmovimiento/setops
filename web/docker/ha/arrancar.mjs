@@ -7,11 +7,17 @@
 //    «/api/hassio_ingress/<token>») y en qué puerto la espera (`ingress_port`).
 // 3. Cambia la ruta marcadora de lo compilado por la ruta base de verdad, `<ingress_entry>/setops`
 //    (ruta-base.mjs).
-// 4. Da la carpeta `/data` (de root, la crea el Supervisor) al usuario `setops`.
-// 5. Abre el puerto de ingress con un proxy mínimo (`servidorIngress`) que solo acepta al
+// 4. Si hay una base para importar (`/share/setops/importar.db`), la pone en lugar de la de la
+//    app (`importarBase`), guardando la anterior.
+// 5. Da la carpeta `/data` (de root, la crea el Supervisor) al usuario `setops`.
+// 6. Con la opción `mqtt` (por defecto, sí) y sin broker propio en `variables`, pide al
+//    Supervisor el del add-on Mosquitto (`GET /services/mqtt`) para las entidades de Home
+//    Assistant por MQTT discovery (src/lib/mqtt-publicador.ts).
+// 7. Abre el puerto de ingress con un proxy mínimo (`servidorIngress`) que solo acepta al
 //    Supervisor (172.30.32.2) y pasa cada petición a Next con la ruta base delante: el
-//    Supervisor se la quita, y Next, compilado con `basePath`, la espera.
-// 6. Deja de ser root (pasa a `setops`) y arranca Next (`server.js`) en 127.0.0.1, en un puerto
+//    Supervisor se la quita, y Next, compilado con `basePath`, la espera. Con la opción
+//    `puerto_web`, abre además ese puerto para entrar sin Home Assistant (`servidorDirecto`).
+// 8. Deja de ser root (pasa a `setops`) y arranca Next (`server.js`) en 127.0.0.1, en un puerto
 //    libre, dentro de este mismo proceso.
 //
 // ¿Por qué `<ingress_entry>/setops` y no solo `<ingress_entry>`? Next escribe la raíz de la web
@@ -22,9 +28,26 @@
 //
 // Para probarlo fuera de Home Assistant (tests/e2e o a mano): `SETOPS_HA_ENTRADA` y
 // `SETOPS_HA_PUERTO` evitan preguntar al Supervisor, `SETOPS_HA_CLIENTES` cambia las IP
-// admitidas, `SETOPS_HA_OPCIONES` el archivo de opciones y `SETOPS_HA_APP` la carpeta de la web.
+// admitidas, `SETOPS_HA_OPCIONES` el archivo de opciones, `SETOPS_HA_APP` la carpeta de la web y
+// `SETOPS_HA_IMPORTAR` la base que se importa.
 
-import { chownSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import {
+  chownSync,
+  closeSync,
+  copyFileSync,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  openSync,
+  readFileSync,
+  readSync,
+  readdirSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
+import { lookup } from "node:dns/promises";
 import http from "node:http";
 import net from "node:net";
 import path from "node:path";
@@ -36,6 +59,11 @@ export const SEGMENTO = "/setops";
 export const IP_SUPERVISOR = "172.30.32.2";
 /** Lo que el arranque deja para la comprobación de salud de la imagen (salud.mjs). */
 export const ARCHIVO_ESTADO = "/tmp/setops-ha.json";
+
+/** La base que se importa al arrancar si existe (`importarBase`). */
+export const ARCHIVO_IMPORTAR = "/share/setops/importar.db";
+/** Opciones que usa el propio arranque, no la web: no pasan a variables. */
+export const OPCIONES_DEL_ARRANQUE = ["puerto_web", "mqtt"];
 
 /** Variables que pone el arranque y que la opción `variables` no puede cambiar. */
 const RESERVADAS = new Set(["SETOPS_RUTA_BASE", "SETOPS_HOME_ASSISTANT", "SETOPS_DB", "SETOPS_DEMO_DB"]);
@@ -79,7 +107,118 @@ export function entornoDeOpciones(opciones, entorno = {}) {
     else avisos.push(`carpeta_copias ignorada: tiene que estar dentro de /share o de /data («${copias}»).`);
   }
 
-  return { variables, avisos };
+  // Sin MQTT, aunque se haya puesto un broker en `variables`.
+  const mqtt = opciones.mqtt !== false;
+  if (!mqtt) {
+    for (const nombre of Object.keys(variables)) {
+      if (nombre.startsWith("SETOPS_MQTT_")) {
+        delete variables[nombre];
+        avisos.push(`Variable ignorada: ${nombre} (la opción mqtt está apagada).`);
+      }
+    }
+  }
+
+  let puertoWeb = 0;
+  if (opciones.puerto_web !== undefined && opciones.puerto_web !== 0) {
+    if (Number.isInteger(opciones.puerto_web) && opciones.puerto_web > 0 && opciones.puerto_web < 65536) puertoWeb = opciones.puerto_web;
+    else avisos.push(`puerto_web ignorado: tiene que ser un puerto entre 1 y 65535 («${opciones.puerto_web}»).`);
+  }
+
+  return { variables, avisos, mqtt, puertoWeb };
+}
+
+/**
+ * Las variables del broker MQTT a partir de lo que da el Supervisor (`GET /services/mqtt`:
+ * `host`, `port`, `ssl`, `username`, `password`). `host` es el que se usa de verdad (el
+ * arranque lo cambia por 127.0.0.1 si no se resuelve). `null` si faltan datos.
+ */
+export function variablesMqtt(datos, host = datos?.host) {
+  if (!datos || typeof host !== "string" || !host || !Number.isInteger(datos.port)) return null;
+  const esquema = datos.ssl ? "mqtts" : "mqtt";
+  const h = host.includes(":") ? `[${host}]` : host;
+  return {
+    SETOPS_MQTT_URL: `${esquema}://${h}:${datos.port}`,
+    ...(datos.username ? { SETOPS_MQTT_USUARIO: String(datos.username) } : {}),
+    ...(datos.password ? { SETOPS_MQTT_CLAVE: String(datos.password) } : {}),
+  };
+}
+
+/** «2026-12-15T09-30-05»: una fecha para el nombre de un archivo (sin «:»). */
+export function fechaArchivo(fecha = new Date()) {
+  return fecha.toISOString().slice(0, 19).replace(/:/g, "-");
+}
+
+/** Si el archivo empieza por la cabecera de SQLite («SQLite format 3\0»). */
+export function esSqlite(ruta) {
+  const cabecera = Buffer.alloc(16);
+  let fd;
+  try {
+    fd = openSync(ruta, "r");
+    if (readSync(fd, cabecera, 0, 16, 0) < 16) return false;
+  } catch {
+    return false;
+  } finally {
+    if (fd !== undefined) closeSync(fd);
+  }
+  return cabecera.equals(Buffer.from("SQLite format 3\0", "latin1"));
+}
+
+/**
+ * Pone `origen` (la base de otra instalación, en /share) en lugar de `destino` (la de la app),
+ * antes de arrancar la web, que le aplica sus migraciones. La anterior, si la había, queda como
+ * `<destino>.antes-<fecha>` (con su `-wal`, para que la copia salga entera) y los `-shm` viejos se
+ * borran; `origen` pasa a `<origen>.importada-<fecha>` para no importarlo otra vez. Si `origen`
+ * no es una base SQLite, o trae al lado un `-wal` con datos (se copió con la web en marcha y le
+ * faltaría lo último), no toca nada y lo dice. Devuelve qué ha hecho; `null` si no hay nada que
+ * importar.
+ */
+export function importarBase({ origen, destino, fecha = new Date(), propietario = null }) {
+  if (!existsSync(origen)) return null;
+  const sufijo = fechaArchivo(fecha);
+  if (!statSync(origen).isFile() || !esSqlite(origen)) {
+    return { importada: false, mensaje: `${origen} no es una base de datos SQLite: no se importa (la base de la app no cambia).` };
+  }
+  const walOrigen = `${origen}-wal`;
+  if (existsSync(walOrigen) && statSync(walOrigen).size > 0) {
+    return {
+      importada: false,
+      mensaje:
+        `${origen} trae al lado ${path.basename(walOrigen)} con datos: se copió con la web en marcha. No se importa; ` +
+        "cópiala con la web parada o con «sqlite3 setops.db \".backup importar.db\"».",
+    };
+  }
+
+  mkdirSync(path.dirname(destino), { recursive: true });
+  // Primero la copia al lado, y luego el cambio: nunca queda una base a medias en su sitio.
+  const temporal = `${destino}.importando`;
+  copyFileSync(origen, temporal);
+  let antes = null;
+  if (existsSync(destino)) {
+    antes = `${destino}.antes-${sufijo}`;
+    renameSync(destino, antes);
+    if (existsSync(`${destino}-wal`)) renameSync(`${destino}-wal`, `${antes}-wal`);
+  }
+  rmSync(`${destino}-wal`, { force: true });
+  rmSync(`${destino}-shm`, { force: true });
+  rmSync(`${destino}-journal`, { force: true });
+  renameSync(temporal, destino);
+  if (propietario) {
+    for (const ruta of [destino, antes, antes && `${antes}-wal`]) {
+      if (ruta && existsSync(ruta)) chownSync(ruta, propietario.uid, propietario.gid);
+    }
+  }
+  const importada = `${origen}.importada-${sufijo}`;
+  renameSync(origen, importada);
+  rmSync(walOrigen, { force: true });
+  rmSync(`${origen}-shm`, { force: true });
+  return {
+    importada: true,
+    antes,
+    mensaje:
+      `Base importada de ${origen} a ${destino}` +
+      (antes ? `; la anterior queda en ${antes}` : "") +
+      `. El archivo importado pasa a ${importada}.`,
+  };
 }
 
 /** La ruta de ingress que da el Supervisor («/api/hassio_ingress/<token>»), si vale. */
@@ -116,29 +255,71 @@ function normalizarIp(ip) {
   return (ip ?? "").replace(/^::ffff:/, "");
 }
 
-/** El proxy del puerto de ingress (punto 5 de arriba). */
-export function servidorIngress({ entrada, puertoNext, clientes = [IP_SUPERVISOR] }) {
+/**
+ * Qué hacer con una petición del puerto directo (`puerto_web`): la web está compilada con la
+ * ruta de ingress, así que lo que ya la trae pasa tal cual (los enlaces de la web la llevan) y
+ * lo que no, se le pone delante (`http://host:puerto/` y `/tareas` funcionan).
+ */
+export function destinoDirecto(url, rutaBase) {
+  const ruta = url.split(/[?#]/)[0];
+  if (ruta === rutaBase || ruta.startsWith(`${rutaBase}/`)) return { pasar: url };
+  if (ruta === "/") return { pasar: rutaBase + url.slice(1) };
+  return { pasar: rutaBase + url };
+}
+
+/**
+ * Cabeceras que solo pone Home Assistant (el Supervisor, en ingress): en el puerto directo
+ * puede mandarlas cualquiera, así que no pasan a Next.
+ */
+export const CABECERAS_DE_HOME_ASSISTANT = [
+  "x-ingress-path",
+  "x-forwarded-prefix",
+  "x-hass-source",
+  "x-remote-user-id",
+  "x-remote-user-name",
+  "x-remote-user-display-name",
+  "x-supervisor-token",
+];
+
+/**
+ * Las cabeceras de una petición del puerto directo para Next: sin las de Home Assistant y con
+ * la IP de quien conecta al final de `X-Forwarded-For`, como haría cualquier proxy (lo mismo que
+ * ve la imagen de Docker detrás de un proxy inverso).
+ */
+export function cabecerasDirecto(cabeceras, ip) {
+  const limpias = { ...cabeceras };
+  for (const nombre of CABECERAS_DE_HOME_ASSISTANT) delete limpias[nombre];
+  const previa = typeof limpias["x-forwarded-for"] === "string" ? limpias["x-forwarded-for"].trim() : "";
+  if (ip) limpias["x-forwarded-for"] = previa ? `${previa}, ${ip}` : ip;
+  return limpias;
+}
+
+/**
+ * Un proxy hacia Next: `destino(url)` dice a dónde pasa cada petición (o a dónde redirigir),
+ * `admitir(peticion)` si se atiende (si no, 403) y `cabeceras(peticion)` con qué cabeceras.
+ */
+function servidorProxy({ puertoNext, destino, admitir = () => true, cabeceras = (p) => p.headers }) {
   const servidor = http.createServer((peticion, respuesta) => {
-    if (!clientes.includes(normalizarIp(peticion.socket.remoteAddress))) {
+    if (!admitir(peticion)) {
       respuesta.writeHead(403, { "Content-Type": "text/plain; charset=utf-8" });
       respuesta.end("setops solo se abre desde Home Assistant.\n");
       return;
     }
-    const destino = destinoIngress(peticion.url ?? "/", entrada);
-    if (destino.redirigir) {
-      respuesta.writeHead(302, { Location: destino.redirigir, "Cache-Control": "no-store" });
+    const d = destino(peticion.url ?? "/");
+    if (d.redirigir) {
+      respuesta.writeHead(302, { Location: d.redirigir, "Cache-Control": "no-store" });
       respuesta.end();
       return;
     }
     const haciaNext = http.request(
-      { host: "127.0.0.1", port: puertoNext, method: peticion.method, path: destino.pasar, headers: peticion.headers },
+      { host: "127.0.0.1", port: puertoNext, method: peticion.method, path: d.pasar, headers: cabeceras(peticion) },
       (deNext) => {
-        const cabeceras = { ...deNext.headers };
-        if (typeof cabeceras.location === "string") {
+        const salida = { ...deNext.headers };
+        if (typeof salida.location === "string") {
           const hosts = [`127.0.0.1:${puertoNext}`, peticion.headers.host, peticion.headers["x-forwarded-host"]].filter(Boolean);
-          cabeceras.location = limpiarLocation(cabeceras.location, hosts);
+          salida.location = limpiarLocation(salida.location, hosts);
         }
-        respuesta.writeHead(deNext.statusCode ?? 502, cabeceras);
+        respuesta.writeHead(deNext.statusCode ?? 502, salida);
         // Sin búfer: el flujo de avisos (SSE, /api/eventos) pasa trozo a trozo.
         respuesta.flushHeaders();
         deNext.pipe(respuesta);
@@ -157,6 +338,28 @@ export function servidorIngress({ entrada, puertoNext, clientes = [IP_SUPERVISOR
   // El flujo de avisos dura lo que la página abierta.
   servidor.requestTimeout = 0;
   return servidor;
+}
+
+/** El proxy del puerto de ingress (punto 7 de arriba): solo el Supervisor. */
+export function servidorIngress({ entrada, puertoNext, clientes = [IP_SUPERVISOR] }) {
+  return servidorProxy({
+    puertoNext,
+    destino: (url) => destinoIngress(url, entrada),
+    admitir: (peticion) => clientes.includes(normalizarIp(peticion.socket.remoteAddress)),
+  });
+}
+
+/**
+ * El proxy del puerto directo (`puerto_web`): cualquiera de la red, sin pasar por Home
+ * Assistant, así que sin filtro de IP y sin fiarse de las cabeceras de Home Assistant. Lo que
+ * protege la web aquí es su contraseña (`clave`).
+ */
+export function servidorDirecto({ rutaBase, puertoNext }) {
+  return servidorProxy({
+    puertoNext,
+    destino: (url) => destinoDirecto(url, rutaBase),
+    cabeceras: (peticion) => cabecerasDirecto(peticion.headers, normalizarIp(peticion.socket.remoteAddress)),
+  });
 }
 
 /** Un puerto libre en 127.0.0.1 para Next. */
@@ -210,19 +413,92 @@ function darCarpeta(ruta, uid, gid) {
   if (datos.isDirectory()) for (const nombre of readdirSync(ruta)) darCarpeta(path.join(ruta, nombre), uid, gid);
 }
 
+function sinCredenciales(url) {
+  return url.replace(/\/\/[^@/]*@/, "//");
+}
+
+/**
+ * Pide al Supervisor el broker MQTT (el del add-on Mosquitto; `services: mqtt:want` en
+ * config.yaml) y lo pone en `SETOPS_MQTT_*`. Con la red del sistema (`host_network`), el nombre
+ * interno del broker («core-mosquitto») puede no resolverse: entonces se usa 127.0.0.1 con el
+ * mismo puerto, el que Mosquitto publica en el sistema. Sin broker, sigue sin MQTT.
+ */
+async function brokerDelSupervisor(entorno) {
+  const token = entorno.SUPERVISOR_TOKEN;
+  if (!token) return;
+  let datos;
+  try {
+    const r = await fetch("http://supervisor/services/mqtt", { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(10_000) });
+    const cuerpo = await r.json();
+    if (cuerpo.result !== "ok") {
+      log("No hay broker MQTT en Home Assistant (instala el add-on Mosquitto para tener las entidades por MQTT).");
+      return;
+    }
+    datos = cuerpo.data;
+  } catch (e) {
+    aviso(`No se ha podido preguntar al Supervisor por el broker MQTT: ${e.message}`);
+    return;
+  }
+  let host = datos?.host;
+  if (typeof host === "string" && host && net.isIP(host) === 0) {
+    try {
+      await lookup(host);
+    } catch {
+      log(`El broker MQTT «${host}» no se resuelve desde la red del sistema: se usa 127.0.0.1:${datos.port}.`);
+      host = "127.0.0.1";
+    }
+  }
+  const variables = variablesMqtt(datos, host);
+  if (variables) Object.assign(entorno, variables);
+  else aviso("El Supervisor no da los datos del broker MQTT: sin MQTT.");
+}
+
+/**
+ * Abre el puerto directo (`puerto_web`). Si no se puede (ocupado, o es el de ingress), lo dice
+ * y sigue: el panel de Home Assistant va igual.
+ */
+async function abrirPuertoDirecto({ puertoWeb, puertoIngress, rutaBase, puertoNext, conClave }) {
+  if (puertoWeb === puertoIngress) {
+    aviso(`puerto_web ${puertoWeb} es el de ingress: no se abre.`);
+    return null;
+  }
+  const servidor = servidorDirecto({ rutaBase, puertoNext });
+  try {
+    await new Promise((resolver, rechazar) => {
+      servidor.once("error", rechazar);
+      servidor.listen(puertoWeb, "0.0.0.0", resolver);
+    });
+  } catch (e) {
+    aviso(`No se puede abrir puerto_web ${puertoWeb}: ${e.message}. La web sigue en el panel de Home Assistant.`);
+    return null;
+  }
+  log(`Acceso directo en el puerto ${puertoWeb}, sin pasar por Home Assistant.`);
+  if (!conClave) {
+    aviso(
+      `ATENCIÓN: el puerto ${puertoWeb} está abierto a toda la red SIN CONTRASEÑA: cualquiera que llegue a él ve y cambia ` +
+        "las cajas. Pon una en la opción clave (y más aún si un proxy inverso lo publica en internet).",
+    );
+  }
+  return servidor;
+}
+
 async function principal() {
   const entorno = process.env;
   const app = entorno.SETOPS_HA_APP ?? "/app";
   const archivoOpciones = entorno.SETOPS_HA_OPCIONES ?? "/data/options.json";
 
   const opciones = existsSync(archivoOpciones) ? JSON.parse(readFileSync(archivoOpciones, "utf8")) : {};
-  const { variables, avisos } = entornoDeOpciones(opciones, entorno);
+  const { variables, avisos, mqtt, puertoWeb } = entornoDeOpciones(opciones, entorno);
   for (const a of avisos) aviso(a);
+  // Con la opción mqtt apagada no vale ni un broker que viniera en el entorno del contenedor.
+  if (!mqtt) for (const nombre of Object.keys(entorno)) if (nombre.startsWith("SETOPS_MQTT_")) delete entorno[nombre];
   Object.assign(entorno, variables, { SETOPS_HOME_ASSISTANT: "si" });
   log(
     `App de Home Assistant. Zona horaria: ${entorno.SETOPS_TZ ?? "la del sistema"}; descubrimiento mDNS: ${entorno.SETOPS_MDNS ?? "no"}; ` +
       `contraseña propia: ${entorno.SETOPS_CLAVE ? "sí" : "no"}; copias automáticas: ${entorno.SETOPS_COPIAS_DIR ?? "no"}.`,
   );
+  if (mqtt && !entorno.SETOPS_MQTT_URL) await brokerDelSupervisor(entorno);
+  log(entorno.SETOPS_MQTT_URL ? `Entidades de Home Assistant por MQTT: ${sinCredenciales(entorno.SETOPS_MQTT_URL)}.` : "Sin MQTT.");
 
   const { entrada, puerto } = await datosDeIngress(entorno);
   if (!entradaValida(entrada)) throw new Error(`ruta de ingress no válida: «${entrada}»`);
@@ -233,7 +509,15 @@ async function principal() {
 
   const root = typeof process.getuid === "function" && process.getuid() === 0;
   const usuario = root ? usuarioSetops() : null;
-  const datos = path.dirname(entorno.DATABASE_URL?.replace(/^file:/, "") || "/data/setops.db");
+  const base = entorno.DATABASE_URL?.replace(/^file:/, "") || "/data/setops.db";
+  const datos = path.dirname(base);
+  try {
+    const importacion = importarBase({ origen: entorno.SETOPS_HA_IMPORTAR ?? ARCHIVO_IMPORTAR, destino: base, propietario: usuario });
+    if (importacion?.importada) log(importacion.mensaje);
+    else if (importacion) aviso(importacion.mensaje);
+  } catch (e) {
+    aviso(`No se ha podido importar la base: ${e.message}. Se arranca con la de la app.`);
+  }
   if (usuario) {
     mkdirSync(datos, { recursive: true });
     darCarpeta(datos, usuario.uid, usuario.gid);
@@ -247,13 +531,17 @@ async function principal() {
     servidor.listen(puerto, "0.0.0.0", resolver);
   });
   log(`Ingress en el puerto ${puerto} (solo ${clientes.join(", ")}); la web, en 127.0.0.1:${puertoNext}.`);
+  const directo = puertoWeb ? await abrirPuertoDirecto({ puertoWeb, puertoIngress: puerto, rutaBase, puertoNext, conClave: Boolean(entorno.SETOPS_CLAVE) }) : null;
   writeFileSync(ARCHIVO_ESTADO, JSON.stringify({ puerto: puertoNext, rutaBase }));
   // Al parar la app: se cortan las conexiones de ingress (el flujo de avisos de cada página
   // abierta), para que Next pueda cerrar las suyas y salir (lo hace él con SIGTERM). Si en
   // unos segundos no ha salido, sale esto: el Supervisor espera `timeout` (config.yaml).
   process.once("SIGTERM", () => {
-    servidor.close();
-    servidor.closeAllConnections();
+    for (const s of [servidor, directo]) {
+      if (!s) continue;
+      s.close();
+      s.closeAllConnections();
+    }
     setTimeout(() => process.exit(143), 10_000).unref();
   });
 
