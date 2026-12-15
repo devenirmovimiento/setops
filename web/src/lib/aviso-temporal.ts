@@ -1,5 +1,5 @@
 // Avisos temporales: el mensaje corto que sale abajo tras una acción («Tarea borrada.
-// Deshacer») y se va solo a los pocos segundos (src/app/componentes/aviso-temporal.tsx).
+// Deshacer», «Hecha: «Regar». Deshacer») y se va solo a los pocos segundos (src/app/componentes/aviso-temporal.tsx).
 //
 // El aviso viaja en una cookie de vida muy corta que pone la acción de servidor y lee el
 // layout al repintar: así sale igual con JavaScript (la acción repinta la página) que sin
@@ -25,9 +25,20 @@ export interface AvisoTemporal {
   marca: number;
   /** Algo ha ido mal (no se pudo recuperar): se pinta como error. */
   error?: boolean;
-  /** Lo que se acaba de mandar a la papelera, para ofrecer «Deshacer». */
-  deshacer?: { tipo: TipoPapelera; id: number };
+  /** Lo que se puede deshacer desde el aviso: ver `DeshacerAviso`. */
+  deshacer?: DeshacerAviso;
 }
+
+/**
+ * Lo que deshace el «Deshacer» de un aviso: sacar de la papelera lo que se acaba de mandar a
+ * ella (`tipo` de la papelera), o reabrir la tarea que se acaba de marcar hecha
+ * (`tarea_hecha`), con la siguiente que se creó si se repite, para quitarla también.
+ */
+export type DeshacerAviso =
+  | { tipo: TipoPapelera; id: number }
+  | { tipo: "tarea_hecha"; id: number; siguiente: number | null };
+
+const idValido = (n: unknown): n is number => Number.isInteger(n) && (n as number) > 0;
 
 /** El aviso, como valor de la cookie. */
 export function codificarAviso(aviso: AvisoTemporal): string {
@@ -35,7 +46,14 @@ export function codificarAviso(aviso: AvisoTemporal): string {
     t: aviso.texto.slice(0, LARGO_AVISO),
     m: aviso.marca,
     ...(aviso.error ? { e: 1 } : {}),
-    ...(aviso.deshacer ? { d: [aviso.deshacer.tipo, aviso.deshacer.id] } : {}),
+    ...(aviso.deshacer
+      ? {
+          d:
+            aviso.deshacer.tipo === "tarea_hecha"
+              ? [aviso.deshacer.tipo, aviso.deshacer.id, aviso.deshacer.siguiente ?? 0]
+              : [aviso.deshacer.tipo, aviso.deshacer.id],
+        }
+      : {}),
   });
 }
 
@@ -54,8 +72,10 @@ export function leerAviso(valor: string | undefined | null): AvisoTemporal | nul
   if (typeof m !== "number" || !Number.isFinite(m)) return null;
   const aviso: AvisoTemporal = { texto: t, marca: m };
   if (e === 1) aviso.error = true;
-  if (Array.isArray(d) && d.length === 2 && esTipoPapelera(d[0]) && Number.isInteger(d[1]) && d[1] > 0) {
-    aviso.deshacer = { tipo: d[0], id: d[1] as number };
+  if (Array.isArray(d) && d.length === 2 && esTipoPapelera(d[0]) && idValido(d[1])) {
+    aviso.deshacer = { tipo: d[0], id: d[1] };
+  } else if (Array.isArray(d) && d.length === 3 && d[0] === "tarea_hecha" && idValido(d[1]) && (d[2] === 0 || idValido(d[2]))) {
+    aviso.deshacer = { tipo: "tarea_hecha", id: d[1], siguiente: d[2] === 0 ? null : d[2] };
   }
   return aviso;
 }

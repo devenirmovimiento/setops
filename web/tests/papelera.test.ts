@@ -435,6 +435,14 @@ describe("aviso temporal", () => {
     // Un «deshacer» que no vale se ignora, pero el aviso sale.
     expect(leerAviso('{"t":"hola","m":1,"d":["cultivo",3]}')).toEqual({ texto: "hola", marca: 1 });
     expect(leerAviso('{"t":"hola","m":1,"d":["tarea","3"]}')).toEqual({ texto: "hola", marca: 1 });
+    // El de una tarea recién hecha lleva también la siguiente que se creó (0 si ninguna).
+    const hecha = { texto: "Hecha: «Regar».", marca: 2, deshacer: { tipo: "tarea_hecha" as const, id: 7, siguiente: 8 } };
+    expect(leerAviso(codificarAviso(hecha))).toEqual(hecha);
+    const sola = { texto: "Hecha.", marca: 2, deshacer: { tipo: "tarea_hecha" as const, id: 7, siguiente: null } };
+    expect(leerAviso(codificarAviso(sola))).toEqual(sola);
+    for (const d of ['["tarea_hecha",7]', '["tarea_hecha",7,-1]', '["tarea_hecha",0,0]', '["tarea_hecha",7,"8"]', '["tarea",7,8]']) {
+      expect(leerAviso(`{"t":"hola","m":1,"d":${d}}`), d).toEqual({ texto: "hola", marca: 1 });
+    }
     expect(codificarAviso({ texto: "a".repeat(500), marca: 1 }).length).toBeLessThan(LARGO_AVISO + 30);
     // Dura «unos 8 segundos» y la cookie, poco más.
     expect(DURACION_AVISO_MS).toBe(8000);
@@ -454,6 +462,12 @@ describe("aviso temporal", () => {
     expect(html).not.toContain("data-error");
     expect(html).toMatch(/<form[^>]*><input type="hidden" name="tipo" value="tarea"\/><input type="hidden" name="id" value="7"\/><button (?=[^>]*type="submit")[^>]*>Deshacer<\/button><\/form>/);
     expect(html).toMatch(/<form[^>]*><button (?=[^>]*type="submit")[^>]*aria-label="Cerrar el aviso"/);
+
+    // El de una tarea hecha: «Deshacer» la reabre, con la siguiente que hay que quitar.
+    compartida.cookies.set(COOKIE_AVISO, codificarAviso({ texto: "Hecha: «Regar».", marca: 44, deshacer: { tipo: "tarea_hecha", id: 7, siguiente: 8 } }));
+    expect(renderToStaticMarkup(await AvisoDeLaAccion())).toMatch(
+      /<form[^>]*><input type="hidden" name="siguiente" value="8"\/><input type="hidden" name="id" value="7"\/><button (?=[^>]*type="submit")[^>]*>Deshacer<\/button><\/form>/,
+    );
 
     compartida.cookies.set(COOKIE_AVISO, codificarAviso({ texto: "No se ha recuperado.", marca: 43, error: true }));
     const error = renderToStaticMarkup(await AvisoDeLaAccion());

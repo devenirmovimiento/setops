@@ -2,7 +2,7 @@
 
 // Acciones de las tareas: apuntar una, editarla, marcarla hecha (y crear la siguiente si se repite; si
 // es de un aviso de mantenimiento, también apuntando el mantenimiento),
-// reabrirla, posponerla y borrarla (va a la papelera y se puede deshacer). Las de un botón no
+// reabrirla (también con el «Deshacer» del aviso que sale al marcarla hecha), posponerla y borrarla (va a la papelera y se puede deshacer). Las de un botón no
 // devuelven nada: la lista se repinta.
 
 import { revalidatePath } from "next/cache";
@@ -17,6 +17,7 @@ import {
   buscarTarea,
   completarTarea,
   crearTarea,
+  deshacerTareaHecha,
   editarTarea,
   eliminarTarea,
   esTipoTarea,
@@ -116,9 +117,41 @@ function id(datos: FormData): number {
   return /^\d+$/.test(v) ? Number(v) : NaN;
 }
 
+/** El aviso de una tarea recién hecha, con «Deshacer». */
+async function avisarHecha(hecho: NonNullable<ReturnType<typeof completarTarea>>): Promise<void> {
+  await ponerAviso({
+    texto: `Hecha: «${hecho.hecha.titulo}».`,
+    deshacer: { tipo: "tarea_hecha", id: hecho.hecha.id, siguiente: hecho.siguiente?.id ?? null },
+  });
+}
+
+/** Marca hecha una tarea; el aviso que sale ofrece «Deshacer» (`deshacerHecha`). */
 export async function completar(datos: FormData): Promise<void> {
   await exigirSesion();
-  if (Number.isInteger(id(datos))) completarTarea(id(datos), zonaHoraria());
+  const hecho = Number.isInteger(id(datos)) ? completarTarea(id(datos), zonaHoraria()) : null;
+  if (hecho) await avisarHecha(hecho);
+  revalidatePath("/", "layout");
+}
+
+/**
+ * «Deshacer» del aviso de una tarea hecha: la reabre y quita la siguiente que se creó al
+ * completarla si se repite, salvo que alguien la haya cambiado (entonces se queda, y se dice).
+ */
+export async function deshacerHecha(datos: FormData): Promise<void> {
+  await exigirSesion();
+  const siguiente = texto(datos, "siguiente");
+  const r = Number.isInteger(id(datos))
+    ? deshacerTareaHecha(id(datos), /^\d+$/.test(siguiente) ? Number(siguiente) : null, zonaHoraria())
+    : null;
+  if (!r?.reabierta) {
+    await ponerAviso({ texto: "No se ha reabierto: esa tarea ya no está hecha.", error: true });
+  } else if (r.siguiente === "quitada") {
+    await ponerAviso({ texto: `Reabierta: «${r.reabierta.titulo}». Se ha quitado la siguiente repetición.` });
+  } else if (r.siguiente === "tocada") {
+    await ponerAviso({ texto: `Reabierta: «${r.reabierta.titulo}». La siguiente repetición ya se había cambiado y se queda: bórrala si sobra.` });
+  } else {
+    await ponerAviso({ texto: `Reabierta: «${r.reabierta.titulo}».` });
+  }
   revalidatePath("/", "layout");
 }
 
@@ -131,10 +164,15 @@ export async function completarConMantenimiento(datos: FormData): Promise<void> 
   const tarea = Number.isInteger(id(datos)) ? buscarTarea(id(datos)) : null;
   if (tarea && tarea.hecha_en === null) {
     if (tarea.mantenimiento !== null && tarea.estacion_id !== null) {
-      // Apuntarlo ya deja hecha la tarea del aviso.
+      // Apuntarlo ya deja hecha la tarea del aviso. Sin «Deshacer»: reabrirla no quitaría el
+      // mantenimiento apuntado.
       registrarMantenimiento(tarea.estacion_id, tarea.mantenimiento, "Desde su tarea.");
+      completarTarea(tarea.id, zonaHoraria());
+      await ponerAviso({ texto: `Hecha: «${tarea.titulo}». Mantenimiento apuntado.` });
+    } else {
+      const hecho = completarTarea(tarea.id, zonaHoraria());
+      if (hecho) await avisarHecha(hecho);
     }
-    completarTarea(tarea.id, zonaHoraria());
   }
   revalidatePath("/", "layout");
 }

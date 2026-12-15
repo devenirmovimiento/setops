@@ -11,6 +11,7 @@ import {
   completarTarea,
   crearTarea,
   crearTareaDeMantenimiento,
+  deshacerTareaHecha,
   editarTarea,
   eliminarTarea,
   fechaParaCampo,
@@ -174,6 +175,73 @@ describe("tareas", () => {
     });
     expect(tareasPendientes({}, db).map((x) => x.id)).toEqual([r.siguiente!.id]);
     expect(tareasHechas({}, 20, db).map((x) => x.id)).toEqual([t.id]);
+  });
+
+  describe("deshacerTareaHecha («Deshacer» del aviso de una tarea hecha)", () => {
+    const quedan = () => db.prepare("SELECT id FROM tareas ORDER BY id").all().map((f) => Number((f as { id: number }).id));
+
+    it("una que no se repite: la reabre", () => {
+      const t = nueva("Limpiar la caja");
+      completarTarea(t.id, ZONA, AHORA, db);
+      const r = deshacerTareaHecha(t.id, null, ZONA, db);
+      expect(r.reabierta).toMatchObject({ id: t.id, hecha_en: null });
+      expect(r.siguiente).toBe("ninguna");
+      expect(tareasPendientes({}, db).map((x) => x.id)).toEqual([t.id]);
+    });
+
+    it("una que se repite: la reabre y quita la siguiente que no ha tocado nadie", () => {
+      const t = nueva("Rellenar el depósito", { tipo: "mantenimiento", estacion_id: 1, vence: AHORA - 2 * DIA, repetir_dias: 7 });
+      const { siguiente } = completarTarea(t.id, ZONA, AHORA, db)!;
+      const r = deshacerTareaHecha(t.id, siguiente!.id, ZONA, db);
+      expect(r.siguiente).toBe("quitada");
+      expect(r.reabierta).toMatchObject({ id: t.id, hecha_en: null, vence: t.vence });
+      // Borrada del todo: ni pendiente ni en la papelera.
+      expect(quedan()).toEqual([t.id]);
+      // Y al volver a hacerla se crea otra vez.
+      expect(completarTarea(t.id, ZONA, AHORA + 60, db)!.siguiente).not.toBeNull();
+    });
+
+    it("si la siguiente se cambió, la reabre sin quitarla y lo dice", () => {
+      const cambios: [string, (id: number) => void][] = [
+        ["otra fecha", (id) => posponerTarea(id, 3, ZONA, AHORA, db)],
+        ["otro título", (id) => editarTarea(id, { tipo: "general", titulo: "Regar mucho", vence: sumarDias(HOY, 2, ZONA), repetir_dias: 2 }, ZONA, db)],
+        ["ya hecha", (id) => completarTarea(id, ZONA, AHORA + 30, db)],
+      ];
+      for (const [que, cambiar] of cambios) {
+        const t = nueva("Regar", { vence: HOY, repetir_dias: 2 });
+        const { siguiente } = completarTarea(t.id, ZONA, AHORA, db)!;
+        cambiar(siguiente!.id);
+        const r = deshacerTareaHecha(t.id, siguiente!.id, ZONA, db);
+        expect(r.siguiente, que).toBe("tocada");
+        expect(r.reabierta?.hecha_en, que).toBeNull();
+        expect(quedan(), que).toContain(siguiente!.id);
+      }
+    });
+
+    it("si la siguiente ya está en la papelera, la deja allí y solo reabre", () => {
+      const t = nueva("Regar", { vence: HOY, repetir_dias: 2 });
+      const { siguiente } = completarTarea(t.id, ZONA, AHORA, db)!;
+      eliminarTarea(siguiente!.id, db, AHORA);
+      const r = deshacerTareaHecha(t.id, siguiente!.id, ZONA, db);
+      expect(r.siguiente).toBe("ninguna");
+      expect(r.reabierta?.hecha_en).toBeNull();
+      expect(quedan()).toContain(siguiente!.id);
+    });
+
+    it("no toca nada si la tarea ya no está hecha, si no existe o si el id de la siguiente es de otra", () => {
+      const t = nueva("Regar", { vence: HOY, repetir_dias: 2 });
+      const { siguiente } = completarTarea(t.id, ZONA, AHORA, db)!;
+      reabrirTarea(t.id, db);
+      expect(deshacerTareaHecha(t.id, siguiente!.id, ZONA, db)).toEqual({ reabierta: null, siguiente: "ninguna" });
+      expect(deshacerTareaHecha(999, null, ZONA, db)).toEqual({ reabierta: null, siguiente: "ninguna" });
+      expect(quedan()).toContain(siguiente!.id);
+      // Un id de siguiente que es de otra tarea cualquiera: no la borra.
+      const otra = nueva("Comprar grano");
+      const u = nueva("Girar", { vence: HOY, repetir_dias: 3 });
+      completarTarea(u.id, ZONA, AHORA, db);
+      expect(deshacerTareaHecha(u.id, otra.id, ZONA, db).siguiente).toBe("tocada");
+      expect(quedan()).toContain(otra.id);
+    });
   });
 
   it("posponer: desde hoy si estaba vencida o sin fecha; desde su fecha si era futura", () => {
@@ -394,5 +462,55 @@ describe("la acción «Posponer» (src/app/tareas/acciones.ts)", () => {
     await posponer(datos({ id: String(t.id), dias: "1" }));
     expect(await aviso()).toBeNull();
     expect(tareasPendientes({}, db).find((x) => x.id === t.id)!.vence).toBeGreaterThan(HOY);
+  });
+});
+
+describe("las acciones «Hecha» y «Deshacer» (src/app/tareas/acciones.ts)", () => {
+  const datos = (campos: Record<string, string>) => {
+    const d = new FormData();
+    for (const [k, v] of Object.entries(campos)) d.set(k, v);
+    return d;
+  };
+  const aviso = async () => {
+    const { leerAviso, COOKIE_AVISO } = await import("@/lib/aviso-temporal");
+    return leerAviso(compartida.cookies.get(COOKIE_AVISO));
+  };
+  const crearAhora = (titulo: string, extra: Partial<Parameters<typeof crearTarea>[0]> = {}) =>
+    crearTarea({ tipo: "general", titulo, ...extra }, zonaHoraria(), Math.floor(Date.now() / 1000), db);
+
+  it("marcarla hecha deja el aviso con «Deshacer», y deshacer la reabre y quita la siguiente", async () => {
+    const { completar, deshacerHecha } = await import("@/app/tareas/acciones");
+    const t = crearAhora("Regar", { repetir_dias: 2, vence: Math.floor(Date.now() / 1000) });
+    await completar(datos({ id: String(t.id) }));
+    const hecho = await aviso();
+    const siguiente = tareasPendientes({}, db)[0];
+    expect(siguiente.id).not.toBe(t.id);
+    expect(hecho).toMatchObject({ texto: "Hecha: «Regar».", deshacer: { tipo: "tarea_hecha", id: t.id, siguiente: siguiente.id } });
+    await deshacerHecha(datos({ id: String(t.id), siguiente: String(siguiente.id) }));
+    expect(await aviso()).toMatchObject({ texto: "Reabierta: «Regar». Se ha quitado la siguiente repetición." });
+    expect(tareasPendientes({}, db).map((x) => x.id)).toEqual([t.id]);
+  });
+
+  it("si la siguiente se cambió, reabre sin quitarla y lo dice; dos veces, avisa de que ya no está hecha", async () => {
+    const { completar, deshacerHecha } = await import("@/app/tareas/acciones");
+    const t = crearAhora("Regar", { repetir_dias: 2, vence: Math.floor(Date.now() / 1000) });
+    await completar(datos({ id: String(t.id) }));
+    const siguiente = (await aviso())!.deshacer as { siguiente: number };
+    posponerTarea(siguiente.siguiente, 1, zonaHoraria(), Math.floor(Date.now() / 1000), db);
+    const pedido = datos({ id: String(t.id), siguiente: String(siguiente.siguiente) });
+    await deshacerHecha(pedido);
+    expect((await aviso())!.texto).toBe("Reabierta: «Regar». La siguiente repetición ya se había cambiado y se queda: bórrala si sobra.");
+    expect(tareasPendientes({}, db)).toHaveLength(2);
+    await deshacerHecha(pedido);
+    expect(await aviso()).toMatchObject({ texto: "No se ha reabierto: esa tarea ya no está hecha.", error: true });
+  });
+
+  it("la de un aviso de mantenimiento sale sin «Deshacer»: reabrirla no quitaría el mantenimiento apuntado", async () => {
+    const { completarConMantenimiento } = await import("@/app/tareas/acciones");
+    const t = crearAhora("Rellenar el depósito", { tipo: "mantenimiento", estacion_id: 1, mantenimiento: "deposito" });
+    await completarConMantenimiento(datos({ id: String(t.id) }));
+    const a = await aviso();
+    expect(a?.texto).toBe("Hecha: «Rellenar el depósito». Mantenimiento apuntado.");
+    expect(a?.deshacer).toBeUndefined();
   });
 });

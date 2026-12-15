@@ -44,6 +44,7 @@ beforeAll(async () => {
     bloqueA = crearCultivo(estaciones.caja1.id, { nombre: "Bloque A", inicio: ahora - 86_400 }, db).id;
     crearCultivo(estaciones.caja2.id, { nombre: "Bloque B", inicio: ahora - 86_400 }, db);
     crearTarea({ tipo: "cultivo", titulo: "Girar los bloques", cultivo_id: bloqueA, vence: ahora - 2 * 86_400 }, "Europe/Madrid", ahora, db);
+    crearTarea({ tipo: "cultivo", titulo: "Pulverizar el bloque", cultivo_id: bloqueA, vence: ahora - 86_400, repetir_dias: 2 }, "Europe/Madrid", ahora, db);
     guardarDuracionDeposito(estaciones.caja1.id, 40, db);
     paja = crearInsumo(
       { nombre: "Paja picada", categoria: "sustrato", unidad: "kg", minimo: 4, precio: 0.5 },
@@ -247,17 +248,44 @@ describe.skipIf(!navegador)("acciones rápidas en el móvil", () => {
     await p.close();
   });
 
-  it("tarea hecha: la vencida, de un toque, y «Deshacer» la reabre", async () => {
+  it("tarea hecha: la vencida, de un toque, y «Deshacer» del aviso la reabre", async () => {
     const p = await abrir("/");
     await desdeElBoton(p, "tarea");
     const fila = p.locator("[data-tarea-rapida]", { hasText: "Girar los bloques" });
     expect(await fila.getAttribute("data-urgencia")).toBe("vencida");
     expect(await pequenos(p, "[data-tarea-rapida] button")).toEqual([]);
     await fila.getByRole("button", { name: "Marcar hecha: Girar los bloques" }).click();
-    await expect.poll(() => p.locator("[data-hecho-rapido]").textContent()).toContain("Hecha: «Girar los bloques».");
+    await expect.poll(() => p.locator("[data-aviso-temporal]").textContent()).toContain("Hecha: «Girar los bloques».");
     await expect.poll(() => fila.count()).toBe(0);
-    await p.locator("[data-deshacer-rapido]").click();
+    await p.locator("[data-aviso-temporal] [data-deshacer]").click();
+    await expect.poll(() => p.locator("[data-aviso-temporal]").textContent()).toContain("Reabierta: «Girar los bloques».");
     await expect.poll(() => p.locator("[data-tarea-rapida]", { hasText: "Girar los bloques" }).count()).toBe(1);
+    await p.close();
+  });
+
+  it("tarea que se repite: «Deshacer» la reabre y quita la siguiente que se había creado", async () => {
+    const p = await abrir("/rapido?accion=tarea");
+    /** Las tareas pendientes con ese título en /tareas. */
+    const pendientes = async () => {
+      const t = await contexto.newPage();
+      await t.goto(`${e.url}/tareas`);
+      const n = await t.locator(`li[data-tarea]:not([data-urgencia="hecha"])`, { hasText: "Pulverizar el bloque" }).count();
+      await t.close();
+      return n;
+    };
+    expect(await pendientes()).toBe(1);
+    await p.getByRole("button", { name: "Marcar hecha: Pulverizar el bloque" }).click();
+    await expect.poll(() => p.locator("[data-aviso-temporal]").textContent()).toContain("Hecha: «Pulverizar el bloque».");
+    // La hecha sale de la lista y la siguiente, para dentro de dos días, no es de hoy.
+    await expect.poll(() => p.locator("[data-tarea-rapida]", { hasText: "Pulverizar el bloque" }).count()).toBe(0);
+    expect(await pendientes()).toBe(1);
+    await p.locator("[data-aviso-temporal] [data-deshacer]").click();
+    await expect
+      .poll(() => p.locator("[data-aviso-temporal]").textContent())
+      .toContain("Reabierta: «Pulverizar el bloque». Se ha quitado la siguiente repetición.");
+    await expect.poll(() => p.locator("[data-tarea-rapida]", { hasText: "Pulverizar el bloque" }).count()).toBe(1);
+    // Queda una sola: la reabierta, vencida como estaba.
+    expect(await pendientes()).toBe(1);
     await p.close();
   });
 
