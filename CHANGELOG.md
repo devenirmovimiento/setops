@@ -9,6 +9,13 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+- (web) **El «?» de las explicaciones en el móvil, y la densidad compacta sin zonas táctiles
+  de menos de 44 px.** Tocar fuera del «?» y de su texto cierra la explicación, como la de un
+  término. Con las explicaciones plegadas, la del Histórico de una caja sale bajo su título,
+  junto al «?», y no al final de la página. Con la densidad compacta, los desplegables y el
+  «⋯» de las tareas y anotaciones vuelven a medir 44 px de alto en el móvil. Lo comprueba un
+  e2e nuevo a 390 px y táctil (`tests/e2e/explicaciones-movil.e2e.ts`).
+
 ## Web 0.21.0 — 2026-12-14
 
 - (web) **«Placa y composición» y «Configuración» de una caja ya no se desplazan de lado.** En

@@ -9,6 +9,7 @@ import { BotonSalir } from "./componentes/boton-salir";
 import { GuardaDemo } from "./componentes/guarda-demo";
 import { LeyendaDemo } from "./componentes/leyenda-demo";
 import { ConmutadorTema } from "./componentes/conmutador-tema";
+import { CerrarAyudas } from "./componentes/cerrar-ayudas";
 import { ConmutadorDensidad } from "./componentes/conmutador-densidad";
 import { ContadorAlertas } from "./componentes/contador-alertas";
 import { EsperaNavegacion } from "./componentes/espera-navegacion";
@@ -224,6 +225,8 @@ export default async function Layout({ children }: { children: React.ReactNode }
         {/* Lo que dejó dicho la última acción («Tarea borrada. Deshacer»); solo con sesión. */}
         {dentro ? <AvisoDeLaAccion /> : null}
         {demo ? <GuardaDemo /> : null}
+        {/* Tocar fuera cierra la explicación abierta tras un «?». */}
+        <CerrarAyudas />
         {/* Con HTTPS o en localhost, la página propia cuando no se llega a la web (src/lib/aplicacion.ts). */}
         <RegistroServiceWorker />
       </body>
