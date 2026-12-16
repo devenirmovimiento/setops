@@ -1,7 +1,7 @@
 /* 4. Componentes · Menú de una salida (`MenuSalida`, menu-salida.tsx): su nombre como botón y,
    al tocarlo, un `popover` con su modo manual (Auto, Encendido, Apagado) y sus pruebas. El
-   botón pulsado del selector (`.conmutador-manual .boton[aria-pressed]`) se pinta en
-   componentes/botones.css, con los demás conmutadores. */
+   selector del modo es un `GrupoBotones`: su botón pulsado se pinta en componentes/botones.css,
+   con los demás conmutadores. */
 
 .menu-salida {
   display: inline;
@@ -111,12 +111,6 @@
 
 .menu-salida-nota {
   margin: 0;
-}
-
-.conmutador-manual {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: var(--espacio-2);
 }
 
 /* Pantalla táctil o estrecha: el nombre, tan alto como una zona de toque. */

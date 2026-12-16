@@ -1,5 +1,5 @@
 import { cloneElement, createElement, isValidElement, useId, type AriaAttributes, type ReactElement, type ReactNode } from "react";
-import { AreaTextoShadcn, EntradaBardioc } from "./bardioc";
+import { AnadidoGrupoBardioc, AreaTextoShadcn, EntradaBardioc, EntradaDeGrupoBardioc, GrupoEntradaBardioc, TextoGrupoBardioc } from "./bardioc";
 
 /**
  * Campos de formulario de toda la web. Un campo no se escribe a mano (`className="campo"`): se
@@ -17,6 +17,10 @@ import { AreaTextoShadcn, EntradaBardioc } from "./bardioc";
  * de Bardioc»): siguen siendo el mismo elemento HTML, con sus atributos. El `<select>`, las
  * casillas, los radios y los archivos se quedan nativos: los de Bardioc son de Radix y sin
  * JavaScript no funcionan.
+ *
+ * Un campo con `unidad` (y `ConUnidad`, la unidad de un control suelto) es el `InputGroup` de
+ * @bardioc/ui: la unidad va dentro del borde del campo, a la derecha, como en Home Assistant, y
+ * el control la lleva en `aria-describedby`, así que el lector la lee con él.
  */
 
 type PropsControl = Pick<AriaAttributes, "aria-describedby" | "aria-labelledby" | "aria-invalid"> & {
@@ -56,7 +60,14 @@ function hayError(error: ReactNode): boolean {
 /** El id del control y de sus textos, y el control con sus atributos puestos. */
 function useControl(
   control: ControlConProps,
-  { id, ayuda, error, obligatorio, etiquetadoPor }: { id?: string; ayuda?: ReactNode; error?: ReactNode; obligatorio?: boolean; etiquetadoPor?: string },
+  {
+    id,
+    ayuda,
+    error,
+    obligatorio,
+    etiquetadoPor,
+    conUnidad,
+  }: { id?: string; ayuda?: ReactNode; error?: ReactNode; obligatorio?: boolean; etiquetadoPor?: string; conUnidad?: boolean },
 ) {
   const generado = useId();
   if (!isValidElement(control)) throw new Error("Un campo lleva un solo control como hijo.");
@@ -64,27 +75,109 @@ function useControl(
   const idControl = id ?? props.id ?? `campo${generado.replace(/[^\w-]/g, "")}`;
   const idAyuda = ayuda ? `${idControl}-ayuda` : undefined;
   const idError = hayError(error) ? `${idControl}-error` : undefined;
+  const idUnidad = conUnidad ? `${idControl}-unidad` : undefined;
   const conProps = cloneElement(control as ReactElement<PropsControl>, {
     id: idControl,
-    "aria-describedby": unirIds(props["aria-describedby"], idError, idAyuda),
+    "aria-describedby": unirIds(props["aria-describedby"], idUnidad, idError, idAyuda),
     "aria-labelledby": unirIds(props["aria-labelledby"], etiquetadoPor),
     "aria-invalid": idError ? true : props["aria-invalid"],
     required: obligatorio || props.required,
   });
-  return { idControl, idAyuda, idError, conProps };
+  return { idControl, idAyuda, idError, idUnidad, conProps };
 }
 
 /** Los `<input>` que no son de texto: se quedan nativos (`Opcion`, `CampoCasilla`, archivos…). */
 const INPUTS_NATIVOS = new Set(["checkbox", "radio", "hidden", "file", "range", "color", "submit", "button", "reset", "image"]);
 
+/** ¿Es un `<input>` de texto (número, fecha, búsqueda…)? Esos son el `Input` de Bardioc. */
+function esEntradaDeTexto(control: ReactElement): boolean {
+  return control.type === "input" && !INPUTS_NATIVOS.has(String((control.props as { type?: unknown }).type ?? "text"));
+}
+
 /** El control de texto, con el componente de Bardioc que le toca; lo demás, tal cual. */
 function conBardioc(control: ReactElement): ReactElement {
   const props = control.props as Record<string, unknown>;
   if (control.type === "textarea") return createElement(AreaTextoShadcn, { ...props, key: control.key });
-  if (control.type === "input" && !INPUTS_NATIVOS.has(String(props.type ?? "text"))) {
-    return createElement(EntradaBardioc, { ...props, key: control.key });
-  }
+  if (esEntradaDeTexto(control)) return createElement(EntradaBardioc, { ...props, key: control.key });
   return control;
+}
+
+/** Un texto (o una cifra) que puede ir dentro del borde del campo; un control, no. */
+function esTextoSuelto(nodo: ReactNode): nodo is string | number {
+  return typeof nodo === "string" || typeof nodo === "number";
+}
+
+/**
+ * Un control de texto con su unidad dentro del borde (el `InputGroup` de Bardioc), y `antes`,
+ * lo que va delante («cada» 7 «días»). Cada texto lleva su id y el control los suma a su
+ * `aria-describedby`. Si el control no es un `<input>` de texto (un `<select>`) o la unidad no
+ * es un texto (un desplegable de unidades), van uno al lado del otro, fuera del borde
+ * (`.con-unidad` sin `data-slot`): un desplegable dentro del grupo se quedaría sin poder
+ * abrirse, porque el grupo lleva el foco a su `<input>`.
+ */
+function GrupoConUnidad({
+  control,
+  unidad,
+  antes,
+  idUnidad,
+  idAntes,
+}: {
+  control: ReactElement;
+  unidad: ReactNode;
+  antes?: ReactNode;
+  idUnidad: string;
+  idAntes?: string;
+}) {
+  const enGrupo = esEntradaDeTexto(control) && esTextoSuelto(unidad) && (antes === undefined || esTextoSuelto(antes));
+  if (!enGrupo) {
+    return (
+      <div className="con-unidad fila fila-continua">
+        {antes !== undefined ? (
+          <span id={idAntes} className="unidad">
+            {antes}
+          </span>
+        ) : null}
+        {conBardioc(control)}
+        <span id={idUnidad} className="unidad">
+          {unidad}
+        </span>
+      </div>
+    );
+  }
+  return (
+    <GrupoEntradaBardioc className="con-unidad">
+      {createElement(EntradaDeGrupoBardioc, { ...(control.props as Record<string, unknown>), key: control.key })}
+      {antes !== undefined ? (
+        <AnadidoGrupoBardioc align="inline-start">
+          <TextoGrupoBardioc id={idAntes} className="unidad">
+            {antes}
+          </TextoGrupoBardioc>
+        </AnadidoGrupoBardioc>
+      ) : null}
+      <AnadidoGrupoBardioc align="inline-end">
+        <TextoGrupoBardioc id={idUnidad} className="unidad">
+          {unidad}
+        </TextoGrupoBardioc>
+      </AnadidoGrupoBardioc>
+    </GrupoEntradaBardioc>
+  );
+}
+
+/**
+ * Un control suelto (fuera de un `Campo`: una celda de tabla, el «cada 7 días» de una tarea)
+ * con su unidad dentro del borde. El control lleva su nombre accesible (`aria-label`) y la
+ * unidad, y lo de `antes`, en su `aria-describedby`.
+ */
+export function ConUnidad({ unidad, antes, children }: { unidad: ReactNode; antes?: ReactNode; children: ReactElement }) {
+  const base = `unidad${useId().replace(/[^\w-]/g, "")}`;
+  if (!isValidElement(children)) throw new Error("Una unidad acompaña a un solo control.");
+  const idAntes = antes !== undefined ? `${base}-antes` : undefined;
+  const idUnidad = `${base}-despues`;
+  const props = children.props as PropsControl;
+  const control = cloneElement(children as ReactElement<PropsControl>, {
+    "aria-describedby": unirIds(idAntes, idUnidad, props["aria-describedby"]),
+  });
+  return <GrupoConUnidad control={control} unidad={unidad} antes={antes} idUnidad={idUnidad} idAntes={idAntes} />;
 }
 
 function Textos({ ayuda, error, idAyuda, idError }: { ayuda?: ReactNode; error?: ReactNode; idAyuda?: string; idError?: string }) {
@@ -139,7 +232,7 @@ export function Campo({
   children: ControlConProps;
   /** El id del control, si hace falta conocerlo fuera (un enlace, un test). */
   id?: string;
-  /** La unidad, a la derecha del control (`%`, `ppm`, `°C`). */
+  /** La unidad, dentro del borde del control, a la derecha (`%`, `ppm`, `°C`). */
   unidad?: ReactNode;
   obligatorio?: boolean;
   etiquetaComo?: "label" | "texto";
@@ -149,23 +242,16 @@ export function Campo({
   trasEtiqueta?: ReactNode;
 }) {
   const idEtiqueta = `${useId().replace(/[^\w-]/g, "")}-etiqueta`;
-  const { idControl, idAyuda, idError, conProps } = useControl(children, {
+  const { idControl, idAyuda, idError, idUnidad, conProps } = useControl(children, {
     id,
     ayuda,
     error,
     obligatorio,
     etiquetadoPor: etiquetaComo === "texto" ? `campo${idEtiqueta}` : undefined,
+    conUnidad: unidad !== undefined,
   });
-  const deBardioc = conBardioc(conProps);
   const control =
-    unidad !== undefined ? (
-      <div className="con-unidad fila fila-continua">
-        {deBardioc}
-        <span className="unidad">{unidad}</span>
-      </div>
-    ) : (
-      deBardioc
-    );
+    unidad !== undefined && idUnidad ? <GrupoConUnidad control={conProps} unidad={unidad} idUnidad={idUnidad} /> : conBardioc(conProps);
   return (
     <div className={clases("campo", { estado, error, className })}>
       {etiquetaComo === "texto" ? (

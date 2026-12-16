@@ -1,5 +1,5 @@
 import { Boton } from "@/app/componentes/boton";
-import { Campo, CampoCasilla, GrupoOpciones, Opcion } from "@/app/componentes/campo";
+import { Campo, CampoCasilla, ConUnidad, GrupoOpciones, Opcion } from "@/app/componentes/campo";
 import { Ejemplo, Pieza, type PropsPieza } from "../pieza";
 import { conRutaBase } from "@/lib/ruta-base";
 
@@ -15,6 +15,8 @@ export function CatalogoCampos({ ruta }: PropsPieza) {
           <code>id</code>, <code>aria-describedby</code> (ayuda y error) y, con error, <code>aria-invalid</code>.{" "}
           <code>estado=&quot;cambiado&quot;</code> marca lo que aún no se ha enviado y <code>obligatorio</code>, lo
           que no puede quedar vacío. Un grupo es un <code>&lt;fieldset&gt;</code> con su <code>&lt;legend&gt;</code>.
+          La <code>unidad</code> va dentro del borde del campo y el control la lleva en su{" "}
+          <code>aria-describedby</code>; <code>ConUnidad</code> hace lo mismo con un control suelto.
         </>
       }
     >
@@ -111,6 +113,19 @@ export function CatalogoCampos({ ruta }: PropsPieza) {
           >
             <input id="ej-precio" type="text" inputMode="decimal" defaultValue="0,18" />
           </Campo>
+        </Ejemplo>
+        <Ejemplo
+          nombre={
+            <>
+              <code>ConUnidad</code>: un control suelto (una celda, «cada 7 días») con lo de <code>antes</code> y su unidad
+            </>
+          }
+        >
+          <div className="repetir-cada">
+            <ConUnidad antes="cada" unidad="días">
+              <input name="ej-repetir" inputMode="numeric" defaultValue="7" aria-label="Cada cuántos días se repite" />
+            </ConUnidad>
+          </div>
         </Ejemplo>
         <Ejemplo
           nombre={

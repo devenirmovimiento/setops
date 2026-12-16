@@ -1,5 +1,6 @@
 // `EstadoActuador`: la única forma de pintar una salida de la caja. El icono de su función,
-// su nombre, su estado en palabra y forma (● encendido, ○ apagado, ‖ pausado, ◆ en prueba) y
+// su nombre, su estado en palabra y forma (● encendido, ○ apagado, ‖ pausado, ◆ en prueba; en
+// la fila, una `EtiquetaEstado`, el `StatusLabel` de Bardioc) y
 // el motivo en dos o tres palabras; la frase entera de qué hace y por qué
 // (`explicarActuador`) va en el detalle, al desplegar. Dos formas: `fila` (una `<li>` de la
 // lista de salidas) y `punto` (en línea, compacto: el icono, la forma y el nombre, con el
@@ -18,9 +19,18 @@ import {
   type TonoExplicacion,
 } from "@/lib/explicacion";
 import type { OpcionesSalida } from "@/lib/menu-salida";
+import { EtiquetaEstado } from "./etiqueta-estado";
 import { MenuSalida } from "./menu-salida";
 import { Plegable } from "./plegable";
-import { clases } from "./tono";
+import { clases, type TonoChip } from "./tono";
+
+/** El tono de cada estado de una salida en su `EtiquetaEstado`: el color acompaña a la forma. */
+const TONO_ESTADO_SALIDA: Record<ReturnType<typeof estadoSalida>, TonoChip> = {
+  encendido: "exito",
+  apagado: "neutro",
+  pausado: "neutro",
+  "en prueba": "info",
+};
 
 /** Lo que necesita el menú de una salida (`MenuSalida`): la estación y lo que ofrece. */
 export interface MenuDeSalida {
@@ -195,10 +205,9 @@ export function EstadoActuador({
           {nombre}
         </span>
       )}
-      <span className="estado" data-estado-texto>
-        {forma_}
-        {` ${textoEstado(a)}`}
-      </span>
+      <EtiquetaEstado tono={TONO_ESTADO_SALIDA[estado]} forma={FORMA_ESTADO_SALIDA[estado]} className="estado" data-estado-texto>
+        {textoEstado(a)}
+      </EtiquetaEstado>
       <Plegable forma="discreto" className="motivo" resumen={motivoBreve(id, a)} abierto={detalleAbierto} data-motivo-breve>
         <span className="detalle" data-detalle-salida>
           {frase}

@@ -27,6 +27,7 @@ import { IconoNav } from "./icono-nav";
 import { EnlaceResultado, Resaltado, vaConCargaNormal } from "./resaltado";
 import { useModal } from "./usar-modal";
 import { conRutaBase } from "@/lib/ruta-base";
+import { Tecla } from "@/app/componentes/tecla";
 
 /** Dónde está la página de resultados, con la consulta. */
 export function rutaBuscar(consulta: string): string {
@@ -253,8 +254,8 @@ export function DialogoPaleta({ alCerrar, inicial }: { alCerrar: () => void; ini
         </p>
         <p className="paleta-ayuda">
           <span aria-hidden="true">
-            <kbd className="atajo">↑</kbd> <kbd className="atajo">↓</kbd> moverse · <kbd className="atajo">Intro</kbd> abrir ·{" "}
-            <kbd className="atajo">Esc</kbd> cerrar
+            <Tecla>↑</Tecla> <Tecla>↓</Tecla> moverse · <Tecla>Intro</Tecla> abrir ·{" "}
+            <Tecla>Esc</Tecla> cerrar
           </span>
           <span className="solo-lector">Flechas arriba y abajo para moverse, Intro para abrir y Escape para cerrar.</span>
           {buscada ? (
@@ -302,9 +303,9 @@ export function Paleta() {
       >
         <IconoNav entrada="buscar" />
         <span className="texto-nav">Buscar</span>
-        <kbd className="atajo texto-nav" aria-hidden="true">
+        <Tecla className="texto-nav" aria-hidden="true">
           {atajo}
-        </kbd>
+        </Tecla>
       </Link>
       {/* En <body>, no dentro de la barra: los estilos de sus enlaces no son los de las opciones. */}
       {abierta ? createPortal(<DialogoPaleta alCerrar={() => setAbierta(false)} />, document.body) : null}

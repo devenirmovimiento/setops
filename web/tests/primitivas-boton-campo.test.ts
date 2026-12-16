@@ -10,7 +10,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import { Boton, BotonEnlace } from "@/app/componentes/boton";
-import { Campo, CampoCasilla, GrupoOpciones, Opcion } from "@/app/componentes/campo";
+import { Campo, CampoCasilla, ConUnidad, GrupoOpciones, Opcion } from "@/app/componentes/campo";
 
 const SRC = fileURLToPath(new URL("../src", import.meta.url));
 const PRIMITIVAS = new Set(["app/componentes/boton.tsx", "app/componentes/campo.tsx"]);
@@ -92,6 +92,10 @@ describe("Boton y BotonEnlace", () => {
     const html = pintar(h(Boton, { type: "submit", ocupado: true }, "Aplicando…"));
     expect(html).toContain('disabled=""');
     expect(html).toContain('aria-busy="true"');
+    // El `Spinner` de Bardioc gira delante del texto, decorativo: sin su role="status" ni su «Loading».
+    expect(html).toMatch(/<span[^>]*aria-hidden="true"><svg[^>]*aria-hidden="true"[^>]*>[\s\S]*<\/svg><\/span>Aplicando…<\/button>$/);
+    expect(html).not.toMatch(/role="status"|Loading/);
+    expect(pintar(h(Boton, { type: "submit" }, "Aplicar"))).not.toContain("<svg");
   });
 
   it("el icono es decorativo: el nombre del botón es su texto", () => {
@@ -136,10 +140,32 @@ describe("Campo", () => {
         },
       ),
     );
-    expect(html).toContain('aria-describedby="otra co2-error co2-ayuda"');
+    // La unidad va primero: se lee con la cifra («450, ppm»).
+    expect(html).toContain('aria-describedby="otra co2-unidad co2-error co2-ayuda"');
     expect(html).toContain('aria-invalid="true"');
     expect(html).toMatch(/<small id="co2-error"[^>]*>No vale\.<\/small>/);
-    expect(html).toContain(">ppm</span>");
+    expect(html).toMatch(/<span (?=[^>]*id="co2-unidad")[^>]*>ppm<\/span>/);
+  });
+
+  it("la unidad va dentro del borde del campo (InputGroup) y el control la lleva en aria-describedby", () => {
+    const html = pintar(h(Campo, { etiqueta: "Humedad", unidad: "%", id: "hr", children: h("input", { name: "hr", inputMode: "decimal" }) }));
+    // El grupo, con el control y la unidad dentro; el control sigue siendo el mismo <input>.
+    expect(html).toMatch(/<div (?=[^>]*data-slot="input-group")[^>]*><input (?=[^>]*data-slot="input-group-control")(?=[^>]*id="hr")(?=[^>]*name="hr")(?=[^>]*aria-describedby="hr-unidad")[^>]*\/><div (?=[^>]*data-slot="input-group-addon")[^>]*><span (?=[^>]*id="hr-unidad")[^>]*>%<\/span><\/div><\/div>/);
+    // Un desplegable de unidades no cabe dentro del grupo: va al lado, fuera del borde.
+    const conSelect = pintar(
+      h(Campo, { etiqueta: "Tiempo", id: "t", unidad: h("select", { name: "u", "aria-label": "Unidad" }, h("option", null, "min")), children: h("input", { name: "t" }) }),
+    );
+    expect(conSelect).not.toContain('data-slot="input-group"');
+    expect(conSelect).toMatch(/<input (?=[^>]*data-slot="input")(?=[^>]*aria-describedby="t-unidad")[^>]*\/><span id="t-unidad"[^>]*><select/);
+  });
+
+  it("ConUnidad: un control suelto con lo de antes y la unidad dentro del borde, los dos en su aria-describedby", () => {
+    const html = pintar(h(ConUnidad, { antes: "cada", unidad: "días", children: h("input", { name: "n", "aria-label": "Cada cuántos días" }) }));
+    const ids = html.match(/aria-describedby="([^"]+)"/)?.[1].split(" ") ?? [];
+    expect(ids).toHaveLength(2);
+    expect(html).toMatch(new RegExp(`<span (?=[^>]*id="${ids[0]}")[^>]*>cada</span>`));
+    expect(html).toMatch(new RegExp(`<span (?=[^>]*id="${ids[1]}")[^>]*>días</span>`));
+    expect(html).toContain('data-slot="input-group"');
   });
 
   it("sin id pone uno propio, y obligatorio pone required y la marca fuera del nombre accesible", () => {

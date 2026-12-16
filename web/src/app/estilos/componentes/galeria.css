@@ -204,16 +204,6 @@
   font-size: var(--letra-titulo);
 }
 
-.conmutador-comparar {
-  display: inline-flex;
-  gap: var(--espacio-2);
-}
-
-.conmutador-comparar [aria-pressed="true"] {
-  border-color: var(--acento);
-  background: var(--acento-fondo);
-}
-
 .comparar-lado {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

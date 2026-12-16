@@ -68,7 +68,9 @@ describe("Ayuda, EstadoVacio y NoDisponible", () => {
   it("cada una se distingue de las otras por su atributo", () => {
     expect(pintar(createElement(Ayuda, null, "Para qué sirve"))).toMatch(/^<p[^>]*data-ayuda-seccion="true">Para qué sirve<\/p>$/);
     const vacio = pintar(createElement(EstadoVacio, null, "No hay nada"));
-    expect(vacio).toMatch(/^<p[^>]*data-vacio="todavia">No hay nada<\/p>$/);
+    // El `Empty` de shadcn (un <div>, sin título) con la frase en un párrafo.
+    expect(vacio).toMatch(/^<div (?=[^>]*data-slot="empty")[^>]*data-vacio="todavia"><p>No hay nada<\/p><\/div>$/);
+    expect(vacio).not.toMatch(/<h\d/);
     expect(vacio).not.toMatch(/data-ayuda-seccion|data-no-disponible/);
     const noDisponible = pintar(createElement(NoDisponible, { "data-sin-capacidad": "nombre" }, "No se puede"));
     expect(noDisponible).toMatch(/^<p[^>]*data-no-disponible="true"[^>]*data-sin-capacidad="nombre">No se puede<\/p>$/);
@@ -76,11 +78,11 @@ describe("Ayuda, EstadoVacio y NoDisponible", () => {
   });
 
   it("el estado vacío distingue «todavía» de «con este filtro» y lleva para qué sirve y la primera acción", () => {
-    expect(pintar(createElement(EstadoVacio, { motivo: "filtro" }, "Nada coincide"))).toMatch(/^<p[^>]*data-vacio="filtro">Nada coincide<\/p>$/);
+    expect(pintar(createElement(EstadoVacio, { motivo: "filtro" }, "Nada coincide"))).toMatch(/^<div[^>]*data-vacio="filtro"><p>Nada coincide<\/p><\/div>$/);
     const completo = pintar(createElement(EstadoVacio, { para: "Para qué sirve.", accion: createElement("a", { href: "/x" }, "Hacer") }, "Por qué."));
     // El dibujo (por defecto, «sin datos») y al lado: para qué sirve, el porqué y la acción.
     expect(completo).toMatch(
-      /^<div[^>]*data-vacio="todavia"><svg[^>]*data-ilustracion="sin-datos"[^>]*>.*<\/svg><div[^>]*><p[^>]*>Para qué sirve\.<\/p><p>Por qué\.<\/p><p[^>]*><a href="\/x">Hacer<\/a><\/p><\/div><\/div>$/,
+      /^<div[^>]*data-vacio="todavia"><div (?=[^>]*data-slot="empty-icon")[^>]*><svg[^>]*data-ilustracion="sin-datos"[^>]*>.*<\/svg><\/div><div (?=[^>]*data-slot="empty-header")[^>]*><p[^>]*>Para qué sirve\.<\/p><p>Por qué\.<\/p><p[^>]*><a href="\/x">Hacer<\/a><\/p><\/div><\/div>$/,
     );
     // Con otro dibujo, ese; con el filtro o `dibujo={null}`, ninguno.
     expect(pintar(createElement(EstadoVacio, { dibujo: "sin-cultivos" }, "Nada"))).toMatch(/data-ilustracion="sin-cultivos"/);
@@ -129,9 +131,11 @@ describe("insignias", () => {
   });
 
   it("conexión: data-conexion igual que antes y texto además del color", () => {
-    expect(pintar(createElement(EstadoConexion, { conexion: "conectada" }))).toMatch(/^<span[^>]*data-conexion="conectada">conectada<\/span>$/);
+    // Conectada, con el punto lleno (el `StatusDot` de Bardioc, decorativo); comprobando, hueco; desconectada, sin punto.
+    const punto = (variante: string) => `<span (?=[^>]*data-slot="status-dot")(?=[^>]*data-variant="${variante}")[^>]*aria-hidden="true"></span>`;
+    expect(pintar(createElement(EstadoConexion, { conexion: "conectada" }))).toMatch(new RegExp(`^<span[^>]*data-conexion="conectada">${punto("filled")}conectada</span>$`));
     expect(pintar(createElement(EstadoConexion, { conexion: "desconectada" }))).toMatch(/^<span[^>]*data-conexion="desconectada">desconectada<\/span>$/);
-    expect(pintar(createElement(EstadoConexion, { conexion: "comprobando" }))).toMatch(/data-conexion="comprobando">[^<]+<\/span>$/);
+    expect(pintar(createElement(EstadoConexion, { conexion: "comprobando" }))).toMatch(new RegExp(`data-conexion="comprobando">${punto("hollow")}[^<]+</span>$`));
   });
 
   it("gravedad de un evento, estado del cultivo y fuera de servicio", () => {

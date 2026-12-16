@@ -19,6 +19,7 @@ import { inicioDelDia, tareasPendientes } from "@/lib/tareas";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { AutoRefresco } from "../componentes/auto-refresco";
 import { EstadoActuador } from "../componentes/estado-actuador";
+import { EtiquetaEstado } from "../componentes/etiqueta-estado";
 import { GrupoMedidas, Medida } from "../componentes/medida";
 import { ParedCliente } from "./pared-cliente";
 import { Tarjeta } from "@/app/componentes/tarjeta";
@@ -154,10 +155,13 @@ function ColumnaCaja({ caja, ahora_s, zona }: { caja: DatosCaja; ahora_s: number
     <Tarjeta como="section" className="pared-caja" data-caja={estacion.nombre} data-conexion={conexion} aria-labelledby={`pared-caja-${estacion.id}`}>
       <header className="fila fila-extremos alinear-base">
         <h2 id={`pared-caja-${estacion.id}`}>{estacion.nombre}</h2>
-        <span className={`pared-conexion ${conexion}`}>
-          <span aria-hidden="true">{conexion === "conectada" ? "●" : conexion === "desconectada" ? "■" : "○"}</span>{" "}
+        <EtiquetaEstado
+          tono={conexion === "conectada" ? "exito" : conexion === "desconectada" ? "peligro" : "neutro"}
+          forma={conexion === "conectada" ? "●" : conexion === "desconectada" ? "■" : "○"}
+          className="pared-conexion"
+        >
           {TEXTO_CONEXION[conexion]}
-        </span>
+        </EtiquetaEstado>
       </header>
       {conDatos ? (
         <>

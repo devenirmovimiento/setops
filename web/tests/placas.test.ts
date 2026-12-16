@@ -452,7 +452,7 @@ describe("páginas contra el simulador", () => {
     return html;
   }
 
-  const dato = (html: string, nombre: string) => new RegExp(`data-dato="${nombre}"><dt>[^<]*</dt><dd>(.*?)</dd>`).exec(html)?.[1] ?? null;
+  const dato = (html: string, nombre: string) => new RegExp(`data-dato="${nombre}"><dt[^>]*>[^<]*</dt><dd[^>]*>(.*?)</dd>`).exec(html)?.[1] ?? null;
   const fila = (html: string, atributo: "sensor" | "salida", id: string) =>
     new RegExp(`<tr data-${atributo}="${id}"[^>]*>(.*?)</tr>`).exec(html)?.[0] ?? "";
   // Sin el menú de la salida (`MenuSalida`): su `popover` va dentro de la celda del nombre.

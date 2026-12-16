@@ -5,6 +5,7 @@ import type { ComponentType } from "react";
 import type { IdSeccion } from "../secciones";
 import type { PropsPieza } from "../pieza";
 import { CatalogoFundamentos } from "./fundamentos";
+import { CatalogoBardioc } from "./bardioc";
 import { CatalogoBotones } from "./botones";
 import { CatalogoInsignias } from "./insignias";
 import { CatalogoResultado } from "./resultado";
@@ -19,6 +20,7 @@ import { CatalogoSeccion } from "./seccion";
 import { CatalogoVistas } from "./vistas";
 import { CatalogoTarjetas } from "./tarjetas";
 import { CatalogoComposicion } from "./composicion";
+import { CatalogoListaDatos } from "./lista-datos";
 import { CatalogoTabla } from "./tabla";
 import { CatalogoTablaDatos } from "./tabla-datos";
 import { CatalogoCampos } from "./campos";
@@ -57,6 +59,7 @@ import { CatalogoDemo } from "./demo";
 /** El componente que pinta cada sección del catálogo. */
 export const PIEZAS: Record<IdSeccion, ComponentType<PropsPieza>> = {
   fundamentos: CatalogoFundamentos,
+  bardioc: CatalogoBardioc,
   botones: CatalogoBotones,
   insignias: CatalogoInsignias,
   resultado: CatalogoResultado,
@@ -71,6 +74,7 @@ export const PIEZAS: Record<IdSeccion, ComponentType<PropsPieza>> = {
   vistas: CatalogoVistas,
   tarjetas: CatalogoTarjetas,
   composicion: CatalogoComposicion,
+  "lista-datos": CatalogoListaDatos,
   tabla: CatalogoTabla,
   "tabla-datos": CatalogoTablaDatos,
   campos: CatalogoCampos,

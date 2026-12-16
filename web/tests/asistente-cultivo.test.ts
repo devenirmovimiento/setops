@@ -364,7 +364,7 @@ describe("páginas y alta", () => {
 
   it("sin receta, el resumen dice que no cambia nada de la caja", async () => {
     const html = await pagina({ nombre: "Suelto", inicio: "2026-12-01", receta: "", estacion: String(caja1), marca_gastos: "1", paso: "resumen" });
-    expect(html).toContain('data-resumen="receta">sin receta');
+    expect(html).toMatch(/data-resumen="receta"><dt[^>]*>Receta<\/dt><dd[^>]*>sin receta/);
     expect(html).toContain('data-resumen="sin-fases"');
     expect(html).toContain("No cambian: sin receta");
   });

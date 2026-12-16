@@ -71,12 +71,19 @@
 
 /* Estado vacío (EstadoVacio): aquí no hay nada todavía. Recuadro discontinuo, para no confundirlo
    con la ayuda. */
+/* El estado vacío (`EstadoVacio`) es el `Empty` de shadcn, que lo centra todo en una caja
+   grande que se estira: aquí, el recuadro discontinuo con el texto a la izquierda, del ancho de
+   su texto. */
 .vacio {
+  display: block;
+  flex: 0 1 auto;
   color: var(--texto-secundario);
   max-width: var(--ancho-lectura);
   border: var(--grosor-fino) dashed var(--borde-control);
   border-radius: var(--radio-pequeno);
   padding: var(--espacio-3) var(--espacio-4);
+  text-align: start;
+  text-wrap: wrap;
 }
 
 /* Lo que no se puede usar ahora, con el porqué (NoDisponible): gris y hundido, con borde
@@ -125,17 +132,13 @@
 }
 
 /* El estado de la conexión de una caja (EstadoConexion, avisos.tsx): «conectada» lleva un
-   punto que late despacio mientras lo está, como un piloto encendido. Con «reducir
-   movimiento», el punto se queda quieto. */
-.chip.conexion[data-conexion="conectada"]::before {
-  content: "";
-  display: inline-block;
-  width: 0.45rem;
-  height: 0.45rem;
-  margin-right: var(--espacio-2);
-  border-radius: var(--radio-pildora);
-  background: currentColor;
-  vertical-align: 0.05em;
+   punto (`PuntoEstado`) que late despacio mientras lo está, como un piloto encendido. Con
+   «reducir movimiento», el punto se queda quieto. */
+.chip.conexion {
+  gap: var(--espacio-2);
+}
+
+.chip.conexion[data-conexion="conectada"] > [data-slot="status-dot"] {
   animation: latido var(--mov-pulso) var(--curva) infinite;
 }
 
@@ -145,11 +148,8 @@
    pantalla; «desconectada» y «comprobando…» se leen enteras. */
 @media (width <= 40rem) {
   .cabecera-seccion-titulo .chip.conexion[data-conexion="conectada"] {
+    gap: 0;
     font-size: 0;
-  }
-
-  .cabecera-seccion-titulo .chip.conexion[data-conexion="conectada"]::before {
-    margin-right: 0;
   }
 }
 

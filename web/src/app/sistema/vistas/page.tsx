@@ -16,7 +16,7 @@ import { SUBSECCIONES_SISTEMA, tituloSubseccion, TITULO_SISTEMA } from "@/lib/se
 import { cargarVista } from "@/lib/vista-activa";
 import { describirClave, enlaceEditarVista, LARGO_NOMBRE_VISTA, rutaDeVuelta, type VistaGuardada } from "@/lib/vistas-claves";
 import { cuentaOcultos, ocultosDe } from "@/lib/vistas";
-import { Boton, BotonEnlace } from "@/app/componentes/boton";
+import { Boton, BotonEnlace, GrupoBotones } from "@/app/componentes/boton";
 import { Campo } from "@/app/componentes/campo";
 import { Chip } from "@/app/componentes/chip";
 import { Plegable } from "@/app/componentes/plegable";
@@ -97,12 +97,12 @@ export default async function PaginaVistas({ searchParams }: { searchParams: Pro
                 </p>
                 {v.tipo === "todo" ? null : (
                   // Cómo enseña las explicaciones de las secciones: tras su «?» o abiertas.
-                  <form action={cambiarExplicacionesVista} className="conmutador-explicaciones fila hueco-2" data-explicaciones-de={v.nombre}>
+                  <form action={cambiarExplicacionesVista} className="fila hueco-2" data-explicaciones-de={v.nombre}>
                     <input type="hidden" name="vista" value={v.id} />
                     <span className="meta" id={`explicaciones-${v.id}`}>
                       Explicaciones de las secciones:
                     </span>
-                    <span role="group" aria-labelledby={`explicaciones-${v.id}`} className="fila hueco-2">
+                    <GrupoBotones aria-labelledby={`explicaciones-${v.id}`}>
                       <BotonConmutador
                         name="explicaciones"
                         value="plegadas"
@@ -121,7 +121,7 @@ export default async function PaginaVistas({ searchParams }: { searchParams: Pro
                       >
                         Abiertas
                       </BotonConmutador>
-                    </span>
+                    </GrupoBotones>
                   </form>
                 )}
                 <p className="fila hueco-2">

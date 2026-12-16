@@ -8,6 +8,7 @@ import { ALTO_ESTRECHO, ANCHO_ESTRECHO, escalaVertical, geometria, redondear, ty
 import { dias, porcentaje } from "./lista-cultivos";
 import { MarcoGrafica } from "./marco-grafica";
 import { Barras } from "./primitivas-grafica";
+import { Dato, ListaDatos } from "@/app/componentes/lista-datos";
 
 /** «Oleada 2» o «Sin oleada». */
 export function nombreOleada(oleada: number | null): string {
@@ -115,28 +116,19 @@ export function TablaRendimiento({
 }) {
   return (
     <>
-      <dl className="datos-cultivo">
-        <div>
-          <dt>Hasta la primera cosecha</dt>
-          <dd>
-            {r.dias_hasta_primera === null ? "sin cosechas" : `${dias(r.dias_hasta_primera)} desde el inicio`}
-            {r.dias_desde_fase !== null && r.fase_previa !== null
-              ? ` (${dias(r.dias_desde_fase)} desde «${r.fase_previa}»)`
-              : ""}
-          </dd>
-        </div>
-        <div>
-          <dt>Entre oleadas</dt>
-          <dd>{r.dias_entre_oleadas === null ? "hace falta una segunda oleada" : `${decimal(r.dias_entre_oleadas)} días de media`}</dd>
-        </div>
-        <div>
-          <dt>Por día de cultivo</dt>
-          <dd>
-            {r.gramos_por_dia === null ? "sin cosechas pesadas" : `${gramos(Math.round(r.gramos_por_dia * 10) / 10)} al día`}{" "}
-            <span className="meta">({dias(r.dias_cultivo)})</span>
-          </dd>
-        </div>
-      </dl>
+      <ListaDatos>
+        <Dato termino="Hasta la primera cosecha">
+          {r.dias_hasta_primera === null ? "sin cosechas" : `${dias(r.dias_hasta_primera)} desde el inicio`}
+          {r.dias_desde_fase !== null && r.fase_previa !== null
+            ? ` (${dias(r.dias_desde_fase)} desde «${r.fase_previa}»)`
+            : ""}
+        </Dato>
+        <Dato termino="Entre oleadas">{r.dias_entre_oleadas === null ? "hace falta una segunda oleada" : `${decimal(r.dias_entre_oleadas)} días de media`}</Dato>
+        <Dato termino="Por día de cultivo">
+          {r.gramos_por_dia === null ? "sin cosechas pesadas" : `${gramos(Math.round(r.gramos_por_dia * 10) / 10)} al día`}{" "}
+          <span className="meta">({dias(r.dias_cultivo)})</span>
+        </Dato>
+      </ListaDatos>
       <div className="tabla-desplazable tabla-clima" tabIndex={0} role="region" aria-label={`Rendimiento por oleada de ${nombre}`}>
         <table data-tabla-oleadas>
           <thead>

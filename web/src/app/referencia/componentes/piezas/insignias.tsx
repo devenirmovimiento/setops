@@ -5,6 +5,7 @@ import { InsigniaManual } from "@/app/componentes/insignia-manual";
 import { MANUAL_DE_ARRANQUE } from "@/lib/api-estacion/manual";
 import { Ejemplo, Pieza } from "../pieza";
 import { Chip } from "@/app/componentes/chip";
+import { EtiquetaEstado, PuntoEstado } from "@/app/componentes/etiqueta-estado";
 
 export function CatalogoInsignias() {
   return (
@@ -37,6 +38,38 @@ export function CatalogoInsignias() {
             <EstadoConexion conexion="desconectada" />
             <EstadoConexion conexion="comprobando" />
           </div>
+        </Ejemplo>
+        <Ejemplo
+          nombre={
+            <>
+              <code>EtiquetaEstado</code> y <code>PuntoEstado</code> (<code>etiqueta-estado.tsx</code>, el{" "}
+              <code>StatusLabel</code> y el <code>StatusDot</code> de Bardioc)
+            </>
+          }
+        >
+          <div className="fila">
+            <EtiquetaEstado tono="exito" forma="✓">
+              En orden
+            </EtiquetaEstado>
+            <EtiquetaEstado tono="aviso" forma="▲">
+              2 avisos
+            </EtiquetaEstado>
+            <EtiquetaEstado tono="peligro" forma="✕">
+              Grave
+            </EtiquetaEstado>
+            <EtiquetaEstado tono="neutro" forma="‖">
+              Parada
+            </EtiquetaEstado>
+            <EtiquetaEstado tono="info" forma="◆">
+              en prueba
+            </EtiquetaEstado>
+          </div>
+          <p className="meta">
+            El estado sin fondo, para filas, listas y cabeceras: la forma (la que se lee sin color) en el color de su tono
+            y la palabra al lado; aviso y peligro, enteros en su color. Lo usan <code>EstadoGeneral</code>, la fila de{" "}
+            <code>EstadoActuador</code> y la conexión de la pared. Nunca se parte: si no cabe, acaba en «…». El punto (
+            <PuntoEstado vivo /> lleno, <PuntoEstado vivo={false} /> hueco) es decorativo, siempre junto a su palabra.
+          </p>
         </Ejemplo>
         <Ejemplo nombre={<code>InsigniaCultivo</code>}>
           <div className="fila">

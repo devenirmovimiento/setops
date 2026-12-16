@@ -3,6 +3,7 @@ import type { Aviso, Conexion } from "@/lib/recolector";
 import { AnuncioNuevos } from "./anuncio";
 import { Aviso as CajaAviso, ListaAvisos } from "./aviso";
 import { Chip } from "./chip";
+import { PuntoEstado } from "./etiqueta-estado";
 import type { TonoChip } from "./tono";
 
 const TEXTO_CONEXION: Record<Conexion, string> = {
@@ -17,10 +18,15 @@ const TONO_CONEXION: Record<Conexion, TonoChip> = {
   comprobando: "neutro",
 };
 
-/** Insignia con el estado de la conexión: color y texto. */
+/**
+ * Insignia con el estado de la conexión: color y texto, y delante, un `PuntoEstado` (el
+ * `StatusDot` de Bardioc) lleno que late mientras está conectada, como un piloto encendido, o
+ * hueco mientras se comprueba. Desconectada no lleva punto: lo dice en rojo.
+ */
 export function EstadoConexion({ conexion }: { conexion: Conexion }) {
   return (
     <Chip tono={TONO_CONEXION[conexion]} className="conexion" data-conexion={conexion}>
+      {conexion === "desconectada" ? null : <PuntoEstado vivo={conexion === "conectada"} />}
       {TEXTO_CONEXION[conexion]}
     </Chip>
   );

@@ -1,12 +1,13 @@
 "use client";
 
-// `EstadoGeneral`: el estado de una caja en una píldora con forma, para leerlo sin color:
-// ✓ en orden, ▲ avisos, ✕ grave, ‖ parada (pausa o fuera de servicio), ○ sin datos. Lo calcula
+// `EstadoGeneral`: el estado de una caja en una `EtiquetaEstado` (el `StatusLabel` de
+// Bardioc) con su forma, para leerlo sin color: ✓ en orden, ▲ avisos, ✕ grave, ‖ parada
+// (pausa o fuera de servicio), ○ sin datos. Lo calcula
 // `estadoGeneral` (src/lib/estado-general.ts) con la misma cola que «Qué toca ahora». Va en la
 // cabecera de la estación (en sus siete subsecciones), en la tesela de cada caja del inicio y
 // en «Estaciones».
 //
-// Con algo que mirar (un nivel distinto de «En orden» y `conMotivos`), la píldora es un botón
+// Con algo que mirar (un nivel distinto de «En orden» y `conMotivos`), la etiqueta es un botón
 // que abre la lista de motivos, cada uno con su frase y su enlace («Ir a la caja», «Ver su
 // placa», «Apuntarlo»). Usa el atributo `popover` del navegador, como la ayuda de un término
 // (ayuda-termino.tsx): se abre sin JavaScript (`popovertarget`) y con el teclado, y Escape o
@@ -20,7 +21,7 @@ import { useId } from "react";
 import { FORMA_NIVEL, type EstadoGeneralCaja, type NivelEstado } from "@/lib/estado-general";
 import Link from "./enlace";
 import { Boton } from "./boton";
-import { Chip } from "./chip";
+import { EtiquetaEstado } from "./etiqueta-estado";
 import type { TonoChip } from "./tono";
 
 const TONO_NIVEL: Record<NivelEstado, TonoChip> = {
@@ -46,13 +47,16 @@ export function EstadoGeneral({
   const motivos = conMotivos ? general.motivos.join(" · ") : undefined;
   const detalles = general.detalles;
   const chip = (
-    <Chip tono={TONO_NIVEL[general.nivel]} className="estado-general" data-estado-general={general.nivel} title={motivos}>
-      <span className="estado-general-forma" aria-hidden="true">
-        {FORMA_NIVEL[general.nivel]}
-      </span>
+    <EtiquetaEstado
+      tono={TONO_NIVEL[general.nivel]}
+      forma={FORMA_NIVEL[general.nivel]}
+      className="estado-general"
+      data-estado-general={general.nivel}
+      title={motivos}
+    >
       {general.texto}
       {general.nivel === "bien" || !motivos ? null : <span className="solo-lector">: {motivos}</span>}
-    </Chip>
+    </EtiquetaEstado>
   );
   if (general.nivel === "bien" || !conMotivos || detalles.length === 0) return chip;
 

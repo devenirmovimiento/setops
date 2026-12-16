@@ -221,7 +221,10 @@ describe("EstadoActuador", () => {
       createElement(EstadoActuador, { id: "ventilador", actuador: salida(true, "renovacion", { potencia_pct: 60 }), contexto }),
     );
     expect(html).toMatch(/^<li[^>]* data-fila-salida="true" data-salida="ventilador" data-tono="activo" data-motivo="renovacion" data-estado-salida="encendido"><svg[^>]* data-icono-salida="ventilador"[^>]*aria-hidden="true"/);
-    expect(html).toMatch(/<span[^>]*data-nombre-salida="true">Ventilador<\/span><span[^>]*data-estado-texto="true"><span[^>]*data-forma="true" aria-hidden="true">●<\/span> encendido al 60 %<\/span>/);
+    // El estado, una `EtiquetaEstado` (el `StatusLabel` de Bardioc): la forma, decorativa, y la palabra.
+    expect(html).toMatch(
+      /<span[^>]*data-nombre-salida="true">Ventilador<\/span><span (?=[^>]*data-slot="status-label")(?=[^>]*data-variant="success")[^>]*data-estado-texto="true"><span (?=[^>]*data-forma="true")[^>]*aria-hidden="true">●<\/span><span[^>]*>encendido al 60 %<\/span><\/span>/,
+    );
     expect(html).toMatch(/<details[^>]*data-motivo-breve="true"><summary>renovación del aire<\/summary><span[^>]*data-detalle-salida="true">Renovando el aire/);
   });
 

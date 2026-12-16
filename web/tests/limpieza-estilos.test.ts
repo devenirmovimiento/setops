@@ -139,7 +139,7 @@ describe("foco y colores forzados", () => {
 
   it.each([
     ["componentes/botones.css", ".boton:where(.primario)"],
-    ["componentes/enlaces-y-rangos.css", '.selector-segmentado a[aria-current="page"]'],
+    ["componentes/botones.css", '.selector-segmentado .boton[aria-current="page"]'],
     ["estructura/cabecera-seccion.css", ".pestanas a"],
     ["componentes/graficas.css", ".grafica .banda"],
   ])("%s retoca %s con colores forzados", (ruta, selector) => {

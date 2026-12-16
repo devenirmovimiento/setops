@@ -6,7 +6,7 @@
 // enlazar. Sin JavaScript se ven lado a lado.
 
 import { useState, useSyncExternalStore, type CSSProperties } from "react";
-import { Boton, BotonEnlace } from "./boton";
+import { Boton, BotonEnlace, GrupoBotones } from "./boton";
 import { altFoto, sinSuscripcion, type FotoVista } from "./galeria-diario";
 import { CabeceraTarjeta } from "./tarjeta";
 import { Tarjeta } from "./tarjeta";
@@ -50,7 +50,7 @@ export function CompararFotos({ a, b, quitar }: { a: FotoVista; b: FotoVista; qu
         }
         acciones={
           <>
-            <div className="conmutador-comparar" role="group" aria-label="Cómo comparar" hidden={!conJs}>
+            <GrupoBotones etiqueta="Cómo comparar" hidden={!conJs}>
               <Boton
                 type="button"
                 variante="secundario"
@@ -70,7 +70,7 @@ export function CompararFotos({ a, b, quitar }: { a: FotoVista; b: FotoVista; qu
               >
                 Deslizador
               </Boton>
-            </div>
+            </GrupoBotones>
             <BotonEnlace href={quitar} scroll={false} variante="discreto" tamano="pequeno" data-quitar-comparacion>
               Dejar de comparar
             </BotonEnlace>

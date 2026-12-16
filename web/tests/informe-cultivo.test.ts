@@ -178,9 +178,10 @@ describe("informe", () => {
     expect(html).toContain('data-cerrado="true"');
     expect(html).toContain("Informe de cierre");
     expect(html).toContain('data-informe-motivo="terminado"');
-    expect(html).toMatch(/data-informe-cajas="true">caja1 \([^)]+\) → caja2/);
+    // Cada dato lleva su `data-*` en su <div>, con su <dt> y su <dd> dentro (ListaDatos).
+    expect(html).toMatch(/data-informe-cajas="true"><dt[^>]*>Cajas<\/dt><dd[^>]*>caja1 \([^)]+\) → caja2/);
     expect(html).toContain("400 g en 1 cosecha");
-    expect(html).toContain('data-informe-eficiencia="true">20 %');
+    expect(html).toMatch(/data-informe-eficiencia="true"><dt[^>]*>Eficiencia biológica<\/dt><dd[^>]*>20 %/);
     expect(html).toContain("data-tabla-oleadas");
     expect(html).toContain("data-tabla-clima-informe");
     expect((html.match(/<figure [^>]*data-grafica-comparar="true"/g) ?? []).length).toBe(3);

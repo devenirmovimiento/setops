@@ -1,26 +1,6 @@
 /* 4. Componentes · Un cultivo en otras páginas: sus datos, su rendimiento por oleada
    (rendimiento-cultivo.tsx) y su genealogía (genealogia.tsx). */
 
-.datos-cultivo {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--espacio-3) var(--espacio-7);
-  margin: 0;
-}
-
-.datos-cultivo dt {
-  color: var(--texto-secundario);
-  font-size: var(--letra-pequena);
-}
-
-/* Los datos de la ficha son frases (fechas, insumos, procedencia): en la letra del texto, con
-   las cifras tabulares. */
-.datos-cultivo dd {
-  margin: 0;
-  font-family: var(--fuente-texto);
-  font-variant-numeric: tabular-nums;
-}
-
 .notas-cultivo {
   margin: 0;
   white-space: pre-line;

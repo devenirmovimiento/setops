@@ -1,4 +1,4 @@
-import { Boton, BotonEnlace, type VarianteBoton } from "@/app/componentes/boton";
+import { Boton, BotonEnlace, GrupoBotones, type VarianteBoton } from "@/app/componentes/boton";
 import { BotonConmutador } from "@/app/componentes/boton-conmutador";
 import { BotonImprimirInforme } from "@/app/componentes/boton-imprimir-informe";
 import { IconoNav } from "@/app/componentes/icono-nav";
@@ -129,17 +129,20 @@ export function CatalogoBotones({ ruta, parametros }: PropsPieza) {
           nombre={
             <>
               <code>BotonConmutador</code> (<code>boton-conmutador.tsx</code>): con <code>aria-pressed</code>, y{" "}
-              <code>aria-busy</code> mientras se envía
+              <code>aria-busy</code> mientras se envía; juntos, en un <code>GrupoBotones</code> (<code>boton.tsx</code>, el{" "}
+              <code>ButtonGroup</code> de shadcn)
             </>
           }
         >
-          <form action={conRutaBase(`${ruta}#botones`)} method="get" className="fila" aria-label="Conmutador de ejemplo">
-            <BotonConmutador name="ejemplo-conmutador" value="si" aria-pressed={encendido} variante="secundario" tamano="pequeno">
-              Encendidos
-            </BotonConmutador>
-            <BotonConmutador name="ejemplo-conmutador" value="no" aria-pressed={!encendido} variante="secundario" tamano="pequeno">
-              Apagados
-            </BotonConmutador>
+          <form action={conRutaBase(`${ruta}#botones`)} method="get" aria-label="Conmutador de ejemplo">
+            <GrupoBotones>
+              <BotonConmutador name="ejemplo-conmutador" value="si" aria-pressed={encendido} variante="secundario" tamano="pequeno">
+                Encendidos
+              </BotonConmutador>
+              <BotonConmutador name="ejemplo-conmutador" value="no" aria-pressed={!encendido} variante="secundario" tamano="pequeno">
+                Apagados
+              </BotonConmutador>
+            </GrupoBotones>
           </form>
         </Ejemplo>
         <Ejemplo

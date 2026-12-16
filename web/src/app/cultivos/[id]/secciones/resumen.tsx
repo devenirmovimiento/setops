@@ -23,6 +23,7 @@ import { portadaDeCultivo } from "@/lib/fotos";
 import { srcsetFoto, urlFoto } from "@/lib/fotos-formato";
 import { BloqueTareas } from "../../../componentes/tareas";
 import type { ContextoCultivo, PintoresCultivo } from "./contexto";
+import { Dato, ListaDatos } from "@/app/componentes/lista-datos";
 
 /** La fase en la que va, para la cabecera: la de su receta o, sin ella, la última anotada. */
 function faseFoco(ctx: ContextoCultivo): FaseFoco | null {
@@ -150,71 +151,59 @@ export function SeccionResumen({ ctx }: { ctx: ContextoCultivo }) {
         foto={fotoPortada(ctx)}
         anotar={enCurso ? enlacePanel(ctx.ruta, ctx.parametros, "anotar") : null}
       />
-      <dl className="datos-cultivo">
-        <div>
-          <dt>{enCurso ? "Día" : "Duración"}</dt>
-          <dd>
-            {enCurso
-              ? `${diasTranscurridos(cultivo.inicio, ahora_s, zona)}, desde el ${fecha.format(new Date(cultivo.inicio * 1000))}`
-              : `${dias(diasTranscurridos(cultivo.inicio, cultivo.fin!, zona))}, del ${fecha.format(
-                  new Date(cultivo.inicio * 1000),
-                )} al ${fecha.format(new Date(cultivo.fin! * 1000))}`}
-          </dd>
-        </div>
-        <div>
-          <dt>Cosechado</dt>
-          <dd>
-            {gramos(cultivo.cosechado_g)} en {cultivo.cosechas} {cultivo.cosechas === 1 ? "cosecha" : "cosechas"}
-          </dd>
-        </div>
-        <div>
-          <dt>
-            Eficiencia biológica
-            <AyudaTermino clave="eficiencia-biologica" />
-          </dt>
-          <dd>{eficiencia ?? "sin peso del sustrato"}</dd>
-        </div>
+      <ListaDatos>
+        <Dato termino={enCurso ? "Día" : "Duración"}>
+          {enCurso
+            ? `${diasTranscurridos(cultivo.inicio, ahora_s, zona)}, desde el ${fecha.format(new Date(cultivo.inicio * 1000))}`
+            : `${dias(diasTranscurridos(cultivo.inicio, cultivo.fin!, zona))}, del ${fecha.format(
+                new Date(cultivo.inicio * 1000),
+              )} al ${fecha.format(new Date(cultivo.fin! * 1000))}`}
+        </Dato>
+        <Dato termino="Cosechado">
+          {gramos(cultivo.cosechado_g)} en {cultivo.cosechas} {cultivo.cosechas === 1 ? "cosecha" : "cosechas"}
+        </Dato>
+        <Dato
+          termino={
+            <>
+              Eficiencia biológica
+              <AyudaTermino clave="eficiencia-biologica" />
+            </>
+          }
+        >
+          {eficiencia ?? "sin peso del sustrato"}
+        </Dato>
         {gastoInsumos.lineas.length > 0 ? (
-          <div data-coste-insumos={gastoInsumos.coste ?? ""}>
-            <dt>Insumos</dt>
-            <dd>
-              {gastoInsumos.lineas.map((l) => `${textoCantidad(l.cantidad, l.unidad)} de ${l.nombre}`).join(", ")}
-              {gastoInsumos.coste !== null ? (
-                <span className="meta">
-                  {" "}
-                  · coste {textoCosteInsumos(gastoInsumos.coste)}
-                  {gastoInsumos.incompleto ? " (alguno sin precio)" : ""}
-                </span>
-              ) : null}
+          <Dato termino="Insumos" data-coste-insumos={gastoInsumos.coste ?? ""}>
+            {gastoInsumos.lineas.map((l) => `${textoCantidad(l.cantidad, l.unidad)} de ${l.nombre}`).join(", ")}
+            {gastoInsumos.coste !== null ? (
               <span className="meta">
-                {" · "}
-                <Link href="/inventario">ver el inventario</Link>
+                {" "}
+                · coste {textoCosteInsumos(gastoInsumos.coste)}
+                {gastoInsumos.incompleto ? " (alguno sin precio)" : ""}
               </span>
-            </dd>
-          </div>
+            ) : null}
+            <span className="meta">
+              {" · "}
+              <Link href="/inventario">ver el inventario</Link>
+            </span>
+          </Dato>
         ) : null}
         {hayCoste(coste) ? (
           <>
-            <div data-coste-total={coste.total ?? ""}>
-              <dt>Coste</dt>
-              <dd>
-                {textoCosteTotal(coste)}
-                {coste.energia !== null ? (
-                  <span className="meta">
-                    {" "}
-                    · {coste.insumos !== null ? `${textoCosteInsumos(coste.insumos)} de insumos y ` : ""}
-                    {textoCosteInsumos(coste.energia)} de energía estimada
-                  </span>
-                ) : null}
-              </dd>
-            </div>
-            <div data-coste-kilo={coste.por_kg ?? ""}>
-              <dt>Coste por kilo</dt>
-              <dd>{textoCostePorKilo(coste)}</dd>
-            </div>
+            <Dato termino="Coste" data-coste-total={coste.total ?? ""}>
+              {textoCosteTotal(coste)}
+              {coste.energia !== null ? (
+                <span className="meta">
+                  {" "}
+                  · {coste.insumos !== null ? `${textoCosteInsumos(coste.insumos)} de insumos y ` : ""}
+                  {textoCosteInsumos(coste.energia)} de energía estimada
+                </span>
+              ) : null}
+            </Dato>
+            <Dato termino="Coste por kilo" data-coste-kilo={coste.por_kg ?? ""}>{textoCostePorKilo(coste)}</Dato>
           </>
         ) : null}
-      </dl>
+      </ListaDatos>
       {cultivo.notas ? <p className="notas-cultivo">{cultivo.notas}</p> : null}
       <div className="linaje-cultivo" data-linaje>
         <h3>Origen y linaje</h3>

@@ -152,17 +152,26 @@ section:not(.panel-derecho-cuerpo > *):has(> :first-child > .plegable-ayuda:not(
    estrecho el dibujo va encima. */
 .vacio-completo {
   display: flex;
-  flex-wrap: wrap;
+  flex-flow: row wrap;
   gap: var(--espacio-3) var(--espacio-5);
   align-items: center;
+  justify-content: flex-start;
   max-width: calc(var(--ancho-lectura) + 10rem);
 }
 
+/* El dibujo va en el `EmptyMedia` de shadcn, que le deja un margen debajo. */
+.vacio-completo > [data-slot="empty-icon"] {
+  margin: 0;
+}
+
+/* Los textos, en su `EmptyHeader`, que los centra en 24rem: aquí, a la izquierda y a lo ancho. */
 .vacio-texto {
   display: grid;
   gap: var(--espacio-3);
   flex: 1 1 18rem;
   min-width: 0;
+  max-width: none;
+  text-align: start;
 }
 
 .vacio-texto > p {

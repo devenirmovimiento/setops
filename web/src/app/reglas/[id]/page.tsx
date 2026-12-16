@@ -16,6 +16,7 @@ import { EditorRegla } from "../editor";
 import { ResultadoEnsayoVista, TablaDisparos } from "../piezas";
 import { cargarVista } from "@/lib/vista-activa";
 import { Chip } from "@/app/componentes/chip";
+import { Dato, ListaDatos } from "@/app/componentes/lista-datos";
 
 export const dynamic = "force-dynamic";
 
@@ -52,34 +53,19 @@ export default async function FichaRegla({ params, searchParams }: Parametros) {
       />
 
       <Seccion id="resumen" className="panel" titulo="Qué hace" tituloSoloLector>
-        <dl className="datos-cultivo">
-          <div>
-            <dt>Cuando</dt>
-            <dd>{describirCondicion(regla.condicion)}</dd>
-          </div>
-          <div>
-            <dt>Dónde</dt>
-            <dd>{ambitoDe(regla)}</dd>
-          </div>
-          <div>
-            <dt>Hace</dt>
-            <dd>
-              <ul className="acciones-regla pila hueco-2">
-                {regla.acciones.map((a) => (
-                  <li key={a.tipo}>{describirAccion(a)}</li>
-                ))}
-              </ul>
-            </dd>
-          </div>
-          <div>
-            <dt>Entre disparos</dt>
-            <dd>{regla.espera_min === 0 ? "Sin tiempo mínimo" : `Al menos ${textoMinutos(regla.espera_min)}`}</dd>
-          </div>
-          <div>
-            <dt>Cuenta desde</dt>
-            <dd>{fechaHora(regla.vigente_desde, zona)}</dd>
-          </div>
-        </dl>
+        <ListaDatos>
+          <Dato termino="Cuando">{describirCondicion(regla.condicion)}</Dato>
+          <Dato termino="Dónde">{ambitoDe(regla)}</Dato>
+          <Dato termino="Hace">
+            <ul className="acciones-regla pila hueco-2">
+              {regla.acciones.map((a) => (
+                <li key={a.tipo}>{describirAccion(a)}</li>
+              ))}
+            </ul>
+          </Dato>
+          <Dato termino="Entre disparos">{regla.espera_min === 0 ? "Sin tiempo mínimo" : `Al menos ${textoMinutos(regla.espera_min)}`}</Dato>
+          <Dato termino="Cuenta desde">{fechaHora(regla.vigente_desde, zona)}</Dato>
+        </ListaDatos>
         <div className="fila">
           <form action={activar}>
             <input type="hidden" name="id" value={regla.id} />

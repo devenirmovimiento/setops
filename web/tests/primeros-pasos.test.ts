@@ -198,9 +198,9 @@ describe("portada", () => {
       expect(html).toContain(`data-paso="${paso}" data-hecho="no"`);
     }
     expect(html).toContain("Descartar los primeros pasos");
-    const vacio = /<div[^>]*data-vacio="todavia" data-sin-estaciones[^>]*>([\s\S]*?)<\/div>/.exec(html)?.[1] ?? "";
+    const vacio = /<div[^>]*data-vacio="todavia" data-sin-estaciones[^>]*>([\s\S]*?)<\/div><\/div>/.exec(html)?.[1] ?? "";
     // Primero para qué sirve el panel, y luego la primera acción.
-    expect(vacio).toMatch(/^<svg[^>]*data-ilustracion="caja"[\s\S]*?<\/svg><div[^>]*><p[^>]*>Aquí se siguen los cultivos en marcha de cada caja/);
+    expect(vacio).toMatch(/^<div[^>]*><svg[^>]*data-ilustracion="caja"[\s\S]*?<\/svg><\/div><div[^>]*><p[^>]*>Aquí se siguen los cultivos en marcha de cada caja/);
     expect(vacio).toMatch(/<a(?=[^>]*href="\/estaciones")[^>]*>Dar de alta una estación<\/a>/);
   });
 

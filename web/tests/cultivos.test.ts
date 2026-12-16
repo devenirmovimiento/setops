@@ -674,9 +674,9 @@ describe("páginas de un cultivo, de /cultivos y de /cultivos/todos", () => {
     const html = await paginaCultivo(c.id, {}, "resumen");
     expect(secciones(html)).toEqual(["resumen", "estado", "tareas", "caja"]);
     expect(html).toMatch(/<header[^>]*data-cabecera-seccion[\s\S]*?<h1>Gírgola de prueba<\/h1>/);
-    expect(html).toContain("<dt>Día</dt>");
-    expect(html).toContain("<dt>Cosechado</dt>");
-    expect(html).toMatch(/<dt>Eficiencia biológica<span[^>]*data-ayuda-termino="eficiencia-biologica">/);
+    expect(html).toMatch(/<dt[^>]*>Día<\/dt>/);
+    expect(html).toMatch(/<dt[^>]*>Cosechado<\/dt>/);
+    expect(html).toMatch(/<dt[^>]*>Eficiencia biológica<span[^>]*data-ayuda-termino="eficiencia-biologica">/);
     // «Anotar» abre el panel derecho; el formulario no se pinta hasta abrirlo.
     expect(html).toMatch(new RegExp(`<a[^>]*data-abre-panel="anotar"[^>]* href="/cultivos/${c.id}\\?panel=anotar">Anotar</a>`));
     expect(html).not.toContain("data-tipo-anotacion");

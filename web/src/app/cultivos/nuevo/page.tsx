@@ -47,6 +47,7 @@ import { Ilustracion, ilustracionDeEspecie } from "@/app/componentes/ilustracion
 import { Aviso } from "@/app/componentes/aviso";
 import { formatoFecha } from "@/lib/fechas";
 import { conRutaBase } from "@/lib/ruta-base";
+import { Dato, ListaDatos } from "@/app/componentes/lista-datos";
 
 export const dynamic = "force-dynamic";
 
@@ -500,39 +501,21 @@ function Resumen({
   return (
     <div className="resumen-asistente" data-resumen-asistente>
       <h2>Lo que se va a crear</h2>
-      <dl className="datos-cultivo datos-resumen">
-        <div>
-          <dt>Cultivo</dt>
-          <dd data-resumen="nombre">
-            «{estado.nombre}»{estado.especie ? ` · ${estado.especie}` : ""}
-          </dd>
-        </div>
-        <div>
-          <dt>Inicio</dt>
-          <dd>{dia(inicio)}</dd>
-        </div>
-        <div>
-          <dt>Receta</dt>
-          <dd data-resumen="receta">{receta ? `«${receta.nombre}»` : "sin receta"}</dd>
-        </div>
-        <div>
-          <dt>Caja</dt>
-          <dd data-resumen="caja">
-            {caja.nombre}, plaza {caja.ocupadas + 1} de {caja.plazas}
-          </dd>
-        </div>
-        <div>
-          <dt>Sustrato</dt>
-          <dd>
-            {estado.sustrato || "sin indicar"}
-            {peso !== null && !Number.isNaN(peso) ? ` (${gramos(peso)})` : ""}
-          </dd>
-        </div>
-        <div>
-          <dt>Origen</dt>
-          <dd>{origen}</dd>
-        </div>
-      </dl>
+      <ListaDatos className="datos-resumen">
+        <Dato termino="Cultivo" data-resumen="nombre">
+          «{estado.nombre}»{estado.especie ? ` · ${estado.especie}` : ""}
+        </Dato>
+        <Dato termino="Inicio">{dia(inicio)}</Dato>
+        <Dato termino="Receta" data-resumen="receta">{receta ? `«${receta.nombre}»` : "sin receta"}</Dato>
+        <Dato termino="Caja" data-resumen="caja">
+          {caja.nombre}, plaza {caja.ocupadas + 1} de {caja.plazas}
+        </Dato>
+        <Dato termino="Sustrato">
+          {estado.sustrato || "sin indicar"}
+          {peso !== null && !Number.isNaN(peso) ? ` (${gramos(peso)})` : ""}
+        </Dato>
+        <Dato termino="Origen">{origen}</Dato>
+      </ListaDatos>
       {estado.notas ? <p className="notas-cultivo">{estado.notas}</p> : null}
 
       <h3>Cambios de fase</h3>

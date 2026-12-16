@@ -11,6 +11,7 @@ import { SeccionPlegable } from "@/app/componentes/seccion-plegable";
 import { AbrirPlegada } from "@/app/componentes/abrir-plegada";
 import { cargarVista } from "@/lib/vista-activa";
 import { Boton, BotonEnlace } from "@/app/componentes/boton";
+import { Tecla } from "@/app/componentes/tecla";
 
 // Lee si los primeros pasos están descartados en cada visita.
 export const dynamic = "force-dynamic";
@@ -117,8 +118,8 @@ export default async function Ayuda() {
       <SeccionPlegable id="atajos" titulo="Atajos de teclado" soloEstrecho>
         <Seccion id="atajos" titulo="Atajos de teclado" ayuda={<p className="ayuda-seccion" data-ayuda-seccion>
             Teclas sueltas, sin Ctrl ni Alt: no pisan las del navegador. Las de «Ir a» son dos, una detrás de otra:{" "}
-            <kbd className="atajo">G</kbd> y luego <kbd className="atajo">C</kbd> lleva a Cultivos. No actúan mientras
-            escribes en un campo ni con una ventana abierta, y <kbd className="atajo">?</kbd> enseña esta misma lista en
+            <Tecla>G</Tecla> y luego <Tecla>C</Tecla> lleva a Cultivos. No actúan mientras
+            escribes en un campo ni con una ventana abierta, y <Tecla>?</Tecla> enseña esta misma lista en
             cualquier página. Se encienden y se apagan, en cada dispositivo, en <Link href="/sistema#atajos">Sistema</Link>.
           </p>}>
           <TablaAtajos />

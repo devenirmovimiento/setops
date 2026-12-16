@@ -110,7 +110,7 @@ describe("las microinteracciones", () => {
 
   it("el punto de «conectada» late (con el token del pulso)", () => {
     expect(hoja("componentes/mensajes.css")).toMatch(
-      /\.chip\.conexion\[data-conexion="conectada"\]::before\s*\{[^}]*animation: latido var\(--mov-pulso\) var\(--curva\) infinite;/,
+      /\.chip\.conexion\[data-conexion="conectada"\] > \[data-slot="status-dot"\]\s*\{[^}]*animation: latido var\(--mov-pulso\) var\(--curva\) infinite;/,
     );
   });
 

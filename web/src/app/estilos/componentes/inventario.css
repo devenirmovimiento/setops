@@ -43,10 +43,6 @@
   text-align: left;
 }
 
-.tabla-sugeridos .con-unidad input {
-  width: 6rem;
-}
-
 /* La casilla «Usar» de un insumo sugerido, dentro de su etiqueta: en pantallas estrechas o
    táctiles, la etiqueta mide la zona táctil (--toque-min) y la casilla va en medio. */
 .casilla-sugerido {
@@ -75,8 +71,3 @@
   font-size: var(--letra-pequena);
 }
 
-/* «Hecha y apuntar la compra»: la cantidad, el botón y el enlace al insumo en una fila. */
-
-.tarea-compra .con-unidad input {
-  width: 6rem;
-}

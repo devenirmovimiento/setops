@@ -293,8 +293,8 @@ describe("/inventario", () => {
     const id = (db.prepare("SELECT id FROM insumos WHERE equipo = 'placa:esp32'").get() as { id: number }).id;
     const { default: Ficha } = await import("@/app/inventario/[id]/page");
     const ficha = html(await Ficha({ params: Promise.resolve({ id: String(id) }), searchParams: Promise.resolve({}) }));
-    expect(ficha).toMatch(/data-en-uso="1"><dt>En uso<\/dt><dd><span>1: <a href="\/estaciones\/1\/composicion">caja1<\/a>/);
-    expect(ficha).toContain("<dt>Repuestos</dt>");
+    expect(ficha).toMatch(/data-en-uso="1"><dt[^>]*>En uso<\/dt><dd[^>]*><span>1: <a href="\/estaciones\/1\/composicion">caja1<\/a>/);
+    expect(ficha).toMatch(/<dt[^>]*>Repuestos<\/dt>/);
     expect(ficha).toContain("data-equipo-auto");
     expect(ficha).not.toContain('id="retirar"');
   });

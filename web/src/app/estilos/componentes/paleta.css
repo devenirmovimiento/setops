@@ -5,9 +5,11 @@
   margin-left: auto;
 }
 
-/* Una tecla o un atajo de teclado (`<kbd class="atajo">`). */
+/* Una tecla o un atajo de teclado (`Tecla`, tecla.tsx: el `Kbd` de Bardioc, que pone el fondo
+   hundido y la caja de 20 px de alto). */
 .atajo {
   padding: 0 var(--espacio-2);
+  font-weight: var(--peso-medio);
   border: var(--grosor-fino) solid var(--borde-control);
   border-radius: var(--radio-pequeno);
   color: var(--texto-secundario);

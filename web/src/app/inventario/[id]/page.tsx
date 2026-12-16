@@ -14,6 +14,7 @@ import { Existencias, TablaMovimientos } from "../piezas";
 import { cargarVista } from "@/lib/vista-activa";
 import { Chip } from "@/app/componentes/chip";
 import { Plegable } from "@/app/componentes/plegable";
+import { Dato, ListaDatos } from "@/app/componentes/lista-datos";
 
 export const dynamic = "force-dynamic";
 
@@ -58,42 +59,27 @@ export default async function FichaInsumo({ params, searchParams }: Parametros) 
       />
 
       <Seccion id="datos" className="panel" titulo="Datos" tituloSoloLector>
-        <dl className="datos-cultivo">
+        <ListaDatos>
           {enUso ? (
-            <div data-en-uso={enUso.total}>
-              <dt>En uso</dt>
-              <dd>
-                {enUso.total === 0
-                  ? "ninguna caja lo lleva ahora"
-                  : enUso.cajas.map((c, n) => (
-                      <span key={c.id}>
-                        {n > 0 ? ", " : `${enUso.total}: `}
-                        <Link href={rutaPagina(c.id, "composicion")}>{c.nombre}</Link>
-                        {c.cantidad > 1 ? ` (×${c.cantidad})` : ""}
-                      </span>
-                    ))}
-              </dd>
-            </div>
+            <Dato termino="En uso" data-en-uso={enUso.total}>
+              {enUso.total === 0
+                ? "ninguna caja lo lleva ahora"
+                : enUso.cajas.map((c, n) => (
+                    <span key={c.id}>
+                      {n > 0 ? ", " : `${enUso.total}: `}
+                      <Link href={rutaPagina(c.id, "composicion")}>{c.nombre}</Link>
+                      {c.cantidad > 1 ? ` (×${c.cantidad})` : ""}
+                    </span>
+                  ))}
+            </Dato>
           ) : null}
-          <div>
-            <dt>{enUso ? "Repuestos" : "Hay"}</dt>
-            <dd>
-              <Existencias insumo={insumo} />
-            </dd>
-          </div>
-          <div>
-            <dt>Mínimo</dt>
-            <dd>{textoCantidad(insumo.minimo, insumo.unidad)}</dd>
-          </div>
-          <div>
-            <dt>Categoría</dt>
-            <dd>{CATEGORIAS_INSUMO[insumo.categoria]}</dd>
-          </div>
-          <div>
-            <dt>Precio</dt>
-            <dd>{insumo.precio === null ? "sin precio" : `${textoCoste(insumo.precio)} por ${porUnidad}`}</dd>
-          </div>
-        </dl>
+          <Dato termino={enUso ? "Repuestos" : "Hay"}>
+            <Existencias insumo={insumo} />
+          </Dato>
+          <Dato termino="Mínimo">{textoCantidad(insumo.minimo, insumo.unidad)}</Dato>
+          <Dato termino="Categoría">{CATEGORIAS_INSUMO[insumo.categoria]}</Dato>
+          <Dato termino="Precio">{insumo.precio === null ? "sin precio" : `${textoCoste(insumo.precio)} por ${porUnidad}`}</Dato>
+        </ListaDatos>
         {insumo.notas ? <p className="notas-cultivo">{insumo.notas}</p> : null}
         {insumo.equipo ? (
           <p className="meta" data-equipo-auto>

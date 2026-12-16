@@ -6,15 +6,17 @@
 //
 // Cada opción es un enlace (funciona sin JavaScript) y la elegida lleva `aria-current`. Una
 // opción sin `href` sale inactiva: se ve, pero no se puede pulsar (el «Alejar» del zoom
-// cuando no hay nada acercado). Estilos en `estilos/componentes/enlaces-y-rangos.css`; se
-// enseña en el catálogo (/referencia/componentes/selectores).
+// cuando no hay nada acercado). Las opciones son `BotonEnlace` (el `Button` de @bardioc/ui)
+// en un `GrupoBotones` de lista (su `ButtonGroup`), dentro de un `<nav>` con su nombre. Estilos
+// en `estilos/componentes/enlaces-y-rangos.css`; se enseña en el catálogo
+// (/referencia/componentes/selectores).
 //
 // Con `elegidas` en vez de `actual` es un selector de varias (las cajas o las magnitudes del
 // explorador de gráficas): cada opción es el enlace que la pone o la quita, la que está puesta
 // sale rellena en tono suave con ✓, y para los lectores de pantalla dice «Quitar» o «Añadir».
 
 import type { ReactNode } from "react";
-import Link from "./enlace";
+import { BotonEnlace, GrupoBotones } from "./boton";
 import { clases, type AtributosData } from "./tono";
 
 export interface OpcionSelector {
@@ -55,29 +57,28 @@ export function SelectorSegmentado({
       data-varias={elegidas ? "" : undefined}
       {...data}
     >
-      <ul>
-        {opciones.map((o) => (
-          <li key={o.id}>
-            {o.href === null ? (
-              <span aria-disabled="true" data-opcion={o.id} {...o.datos}>
-                {o.texto}
-              </span>
-            ) : (
-              <Link
-                href={o.href}
-                scroll={desplazar ? undefined : false}
-                aria-current={elegidas === undefined && o.id === actual ? "page" : undefined}
-                data-opcion={o.id}
-                data-puesta={elegidas?.includes(o.id) ? "" : undefined}
-                {...o.datos}
-              >
-                {elegidas ? <MarcaPuesta puesta={elegidas.includes(o.id)} /> : null}
-                {o.texto}
-              </Link>
-            )}
-          </li>
-        ))}
-      </ul>
+      <GrupoBotones lista>
+        {opciones.map((o) => {
+          const elegida = elegidas === undefined && o.id === actual;
+          return (
+            <BotonEnlace
+              key={o.id}
+              href={o.href ?? ""}
+              deshabilitado={o.href === null}
+              variante={elegida ? "primario" : "secundario"}
+              tamano="pequeno"
+              scroll={desplazar ? undefined : false}
+              aria-current={elegida ? "page" : undefined}
+              data-opcion={o.id}
+              data-puesta={elegidas?.includes(o.id) ? "" : undefined}
+              {...o.datos}
+            >
+              {elegidas ? <MarcaPuesta puesta={elegidas.includes(o.id)} /> : null}
+              {o.texto}
+            </BotonEnlace>
+          );
+        })}
+      </GrupoBotones>
     </nav>
   );
 }

@@ -15,6 +15,7 @@ import { Fecha } from "@/app/componentes/fecha";
 import { GeneradorIntegraciones } from "./generador";
 import { Seccion } from "@/app/componentes/compartidos";
 import { cargarVista } from "@/lib/vista-activa";
+import { Dato, ListaDatos } from "@/app/componentes/lista-datos";
 
 // Lee las estaciones y su último estado en cada visita.
 export const dynamic = "force-dynamic";
@@ -95,30 +96,18 @@ export default async function Integraciones() {
                 ? `${mqtt.entidades} ${mqtt.entidades === 1 ? "entidad publicada" : "entidades publicadas"}.`
                 : "Este proceso no sondea las estaciones: publica el que lo hace."}
             </p>
-            <dl className="datos-cultivo">
-              <div>
-                <dt>Broker</dt>
-                <dd>
-                  <code>{mqtt.broker}</code>
-                </dd>
-              </div>
-              <div>
-                <dt>Prefijo de descubrimiento</dt>
-                <dd>
-                  <code>{mqtt.prefijo}</code>
-                </dd>
-              </div>
-              <div>
-                <dt>Última publicación</dt>
-                <dd>{mqtt.ultimaPublicacion ? <Fecha t={mqtt.ultimaPublicacion / 1000} estilo="fechaHoraSegundos" /> : "Todavía ninguna"}</dd>
-              </div>
+            <ListaDatos>
+              <Dato termino="Broker">
+                <code>{mqtt.broker}</code>
+              </Dato>
+              <Dato termino="Prefijo de descubrimiento">
+                <code>{mqtt.prefijo}</code>
+              </Dato>
+              <Dato termino="Última publicación">{mqtt.ultimaPublicacion ? <Fecha t={mqtt.ultimaPublicacion / 1000} estilo="fechaHoraSegundos" /> : "Todavía ninguna"}</Dato>
               {mqtt.ultimoError ? (
-                <div>
-                  <dt>Último fallo</dt>
-                  <dd data-mqtt-error>{mqtt.ultimoError}</dd>
-                </div>
+                <Dato termino="Último fallo" data-mqtt-error>{mqtt.ultimoError}</Dato>
               ) : null}
-            </dl>
+            </ListaDatos>
           </>
         ) : (
           <p className="meta" data-mqtt="sin-configurar">

@@ -1,0 +1,70 @@
+/* 4. Componentes · El estado de algo en palabra y forma (`EtiquetaEstado`, etiqueta-estado.tsx:
+   el `StatusLabel` de Bardioc) y su punto (`PuntoEstado`: el `StatusDot`). */
+
+/* La palabra, en el texto secundario y al tamaño de lo que la rodea (Bardioc la pone en
+   `text-sm` gris); la forma delante, del color de su tono. Lo que pide que se mire (aviso,
+   peligro) va entero en su color: también la palabra. */
+.etiqueta-estado {
+  gap: var(--espacio-1);
+  color: var(--texto-secundario);
+  font-size: inherit;
+}
+
+.etiqueta-estado-forma {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1em;
+  height: auto;
+  line-height: var(--interlinea-justa);
+}
+
+.etiqueta-estado[data-variant="success"] > .etiqueta-estado-forma {
+  color: var(--exito);
+}
+
+.etiqueta-estado[data-variant="info"] > .etiqueta-estado-forma {
+  color: var(--info);
+}
+
+.etiqueta-estado[data-variant="neutral"] > .etiqueta-estado-forma {
+  color: var(--texto-secundario);
+}
+
+.etiqueta-estado[data-variant="warning"] {
+  color: var(--aviso);
+}
+
+.etiqueta-estado[data-variant="error"] {
+  color: var(--peligro);
+}
+
+.etiqueta-estado:is([data-variant="warning"], [data-variant="error"]) > .etiqueta-estado-forma {
+  color: inherit;
+}
+
+/* El punto, del color del texto que lo acompaña: lleno, o hueco con su borde. */
+.punto-estado {
+  display: inline-block;
+  width: 0.45rem;
+  height: 0.45rem;
+  background: currentColor;
+}
+
+.punto-estado[data-variant="hollow"] {
+  border: var(--grosor-fino) solid currentColor;
+  background: transparent;
+}
+
+/* Colores forzados: el sistema quitaría el relleno del punto lleno y se confundiría con el
+   hueco. */
+@media (forced-colors: active) {
+  .punto-estado {
+    forced-color-adjust: none;
+    border-color: var(--sistema-texto);
+  }
+
+  .punto-estado[data-variant="filled"] {
+    background: var(--sistema-texto);
+  }
+}

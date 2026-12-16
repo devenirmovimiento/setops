@@ -166,6 +166,21 @@
   overflow-x: auto;
 }
 
+/* La tabla es el `Table` de shadcn (@bardioc/ui, `componentes/tabla.tsx`), que trae su propia
+   caja desplazable: la que se desplaza es `.tabla-caja` (la región con nombre, que se enfoca con
+   el teclado y contra la que se pega la primera columna con `desplaza`), no esa. Sus celdas no
+   parten el texto (`whitespace-nowrap`), van en medio (`align-middle`) y miden 40 px (`h-10`):
+   aquí, como las demás tablas de la web (`base.css`), parten, van arriba y crecen con el texto. */
+.tabla-caja > [data-slot="table-container"] {
+  overflow: visible;
+}
+
+.tabla-caja :where([data-slot="table-head"], [data-slot="table-cell"]) {
+  height: auto;
+  white-space: normal;
+  vertical-align: top;
+}
+
 .tabla-caja table {
   width: 100%;
   font-size: var(--letra-pequena);
@@ -261,8 +276,25 @@
   margin: 0;
 }
 
+/* La paginación es el `Pagination` de shadcn: «Anterior» y «Siguiente» y los tamaños son sus
+   `PaginationLink` (fantasma; el tamaño elegido, con su borde). */
+.tabla-pie [data-slot="pagination-link"] {
+  text-decoration: none;
+}
+
 .tabla-pie .inactivo {
+  padding: 0 var(--espacio-4);
   color: var(--texto-tenue);
+}
+
+.tabla-tamanos [aria-current] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.25rem;
+  min-height: 2.25rem;
+  border: var(--grosor-fino) solid var(--borde-control);
+  border-radius: var(--radio-pequeno);
 }
 
 /* Listas que ya usan la tabla: cultivos, eventos y tareas hechas. */
@@ -387,6 +419,12 @@
 @media (width <= 40rem), (pointer: coarse) {
   .orden-columna {
     min-width: var(--toque-min);
+  }
+
+  /* Los enlaces ya miden la zona táctil (`componentes/botones.css`); el tamaño elegido, igual. */
+  .tabla-tamanos [aria-current] {
+    min-width: var(--toque-min);
+    min-height: var(--toque-min);
   }
 }
 

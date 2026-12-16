@@ -10,6 +10,12 @@
 // - `Tabla`: se le da la página ya resuelta (p. ej. por una consulta SQL con LIMIT). Sin
 //   `url`, es una tabla quieta: mismas columnas y mismo aspecto, sin controles.
 //
+// Por dentro, el `Table` de las primitivas de shadcn de @bardioc/ui (`TableHeader`, `TableBody`,
+// `TableRow`, `TableHead`, `TableCell`, `TableCaption`) y su `Pagination` (`PaginationContent`,
+// `PaginationItem` y el `PaginationLink` con el `Enlace` de la web, `EnlacePaginacionBardioc`):
+// web/README.md, «Componentes de Bardioc». Su HTML es el de siempre (`table`, `th scope`,
+// `aria-sort`, `nav` con su lista), con sus `data-slot`.
+//
 // Sin hooks ni "use client". Sus clases están en src/app/estilos/componentes/tablas.css y
 // se enseña en /referencia/componentes.
 
@@ -33,6 +39,19 @@ import { EstadoVacio } from "./compartidos";
 import Link from "./enlace";
 import { Campo } from "@/app/componentes/campo";
 import { BarraFiltros } from "./barra-filtros";
+import {
+  CabeceraTablaShadcn,
+  CeldaCabeceraShadcn,
+  CeldaShadcn,
+  ContenidoPaginacionShadcn,
+  CuerpoTablaShadcn,
+  ElementoPaginacionShadcn,
+  EnlacePaginacionBardioc,
+  FilaTablaShadcn,
+  PaginacionShadcn,
+  TablaShadcn,
+  TituloTablaShadcn,
+} from "./bardioc";
 
 /** Atributos `data-*` que se pasan tal cual al elemento (los usan los tests y el e2e). */
 type AtributosData = { [k: `data-${string}`]: string | number | boolean | undefined };
@@ -143,16 +162,16 @@ export function Tabla<F>({
         )
       ) : (
         <div className="tabla-caja" tabIndex={0} role="region" aria-label={titulo}>
-          <table role={rol("table")}>
-            <caption className="solo-lector">{titulo}</caption>
-            <thead role={rol("rowgroup")}>
-              <tr role={rol("row")}>
+          <TablaShadcn role={rol("table")}>
+            <TituloTablaShadcn className="solo-lector">{titulo}</TituloTablaShadcn>
+            <CabeceraTablaShadcn role={rol("rowgroup")}>
+              <FilaTablaShadcn role={rol("row")}>
                 {columnas.map((c) => {
                   const ordenable = viva !== null && c.orden !== undefined;
                   const manda = viva?.estado.orden?.columna === c.id ? viva.estado.orden.sentido : null;
                   const siguiente = viva ? sentidoAlPulsar(viva.estado, c) : "asc";
                   return (
-                    <th
+                    <CeldaCabeceraShadcn
                       key={c.id}
                       scope="col"
                       role={rol("columnheader")}
@@ -175,94 +194,102 @@ export function Tabla<F>({
                       ) : (
                         c.titulo
                       )}
-                    </th>
+                    </CeldaCabeceraShadcn>
                   );
                 })}
                 {acciones ? (
-                  <th scope="col" role={rol("columnheader")} className="columna-acciones" data-columna="acciones">
+                  <CeldaCabeceraShadcn scope="col" role={rol("columnheader")} className="columna-acciones" data-columna="acciones">
                     Acciones
-                  </th>
+                  </CeldaCabeceraShadcn>
                 ) : null}
-              </tr>
-            </thead>
-            <tbody role={rol("rowgroup")}>
+              </FilaTablaShadcn>
+            </CabeceraTablaShadcn>
+            <CuerpoTablaShadcn role={rol("rowgroup")}>
               {pagina.filas.map((f) => {
                 const { className: claseFila, ...dataFila } = atributosFila?.(f) ?? {};
                 return (
-                  <tr key={clave(f)} role={rol("row")} className={claseFila} {...dataFila}>
+                  <FilaTablaShadcn key={clave(f)} role={rol("row")} className={claseFila} {...dataFila}>
                     {columnas.map((c) =>
                       c.cabeceraDeFila ? (
-                        <th key={c.id} scope="row" role={rol("rowheader")}>
+                        <CeldaCabeceraShadcn key={c.id} scope="row" role={rol("rowheader")}>
                           {c.celda(f)}
-                        </th>
+                        </CeldaCabeceraShadcn>
                       ) : (
-                        <td
+                        <CeldaShadcn
                           key={c.id}
                           role={rol("cell")}
                           className={c.numerica ? "numerica" : undefined}
                           data-titulo={c.sinEtiqueta ? undefined : c.titulo}
                         >
                           {c.celda(f)}
-                        </td>
+                        </CeldaShadcn>
                       ),
                     )}
                     {acciones ? (
-                      <td role={rol("cell")} className="columna-acciones">
+                      <CeldaShadcn role={rol("cell")} className="columna-acciones">
                         <div className="acciones-de-fila">{acciones(f)}</div>
-                      </td>
+                      </CeldaShadcn>
                     ) : null}
-                  </tr>
+                  </FilaTablaShadcn>
                 );
               })}
-            </tbody>
-          </table>
+            </CuerpoTablaShadcn>
+          </TablaShadcn>
         </div>
       )}
 
       {viva && pagina.porPagina > 0 && pagina.total > 0 ? (
-        <nav className="tabla-pie" aria-label={`Páginas de ${titulo.toLowerCase()}`}>
+        <PaginacionShadcn className="tabla-pie" aria-label={`Páginas de ${titulo.toLowerCase()}`}>
           <p className="meta" data-tabla-cuenta>
             {`Del ${desde + 1} al ${desde + pagina.filas.length} de ${pagina.total}`}
             {pagina.total !== pagina.sinFiltrar ? ` (filtrado de ${pagina.sinFiltrar})` : ""}
           </p>
           {pagina.paginas > 1 ? (
-            <p className="tabla-paginas fila fila-continua hueco-4">
-              {pagina.pagina > 1 ? (
-                <Link href={enlace({ pagina: pagina.pagina - 1 })} rel="prev" scroll={false}>
-                  ← Anterior
-                </Link>
-              ) : (
-                <span className="inactivo">← Anterior</span>
-              )}
-              <span className="meta" aria-current="page">
-                {`Página ${pagina.pagina} de ${pagina.paginas}`}
-              </span>
-              {pagina.pagina < pagina.paginas ? (
-                <Link href={enlace({ pagina: pagina.pagina + 1 })} rel="next" scroll={false}>
-                  Siguiente →
-                </Link>
-              ) : (
-                <span className="inactivo">Siguiente →</span>
-              )}
-            </p>
+            <ContenidoPaginacionShadcn className="tabla-paginas lista-limpia fila hueco-2">
+              <ElementoPaginacionShadcn>
+                {pagina.pagina > 1 ? (
+                  <EnlacePaginacionBardioc tamano="default" href={enlace({ pagina: pagina.pagina - 1 })} rel="prev" scroll={false}>
+                    ← Anterior
+                  </EnlacePaginacionBardioc>
+                ) : (
+                  <span className="inactivo">← Anterior</span>
+                )}
+              </ElementoPaginacionShadcn>
+              <ElementoPaginacionShadcn>
+                <span className="meta" aria-current="page">
+                  {`Página ${pagina.pagina} de ${pagina.paginas}`}
+                </span>
+              </ElementoPaginacionShadcn>
+              <ElementoPaginacionShadcn>
+                {pagina.pagina < pagina.paginas ? (
+                  <EnlacePaginacionBardioc tamano="default" href={enlace({ pagina: pagina.pagina + 1 })} rel="next" scroll={false}>
+                    Siguiente →
+                  </EnlacePaginacionBardioc>
+                ) : (
+                  <span className="inactivo">Siguiente →</span>
+                )}
+              </ElementoPaginacionShadcn>
+            </ContenidoPaginacionShadcn>
           ) : null}
           {pagina.total > Math.min(...tamanos) ? (
-            <p className="tabla-tamanos fila fila-continua hueco-4">
-              Por página:{" "}
-              {tamanos.map((n) =>
-                n === pagina.porPagina ? (
-                  <strong key={n} aria-current="true">
-                    {n}
-                  </strong>
-                ) : (
-                  <Link key={n} href={enlace({ porPagina: n })} scroll={false} aria-label={`${n} por página`}>
-                    {n}
-                  </Link>
-                ),
-              )}
-            </p>
+            <div className="tabla-tamanos fila hueco-2">
+              <span>Por página:</span>
+              <ContenidoPaginacionShadcn className="lista-limpia fila hueco-2">
+                {tamanos.map((n) => (
+                  <ElementoPaginacionShadcn key={n}>
+                    {n === pagina.porPagina ? (
+                      <strong aria-current="true">{n}</strong>
+                    ) : (
+                      <EnlacePaginacionBardioc href={enlace({ porPagina: n })} scroll={false} aria-label={`${n} por página`}>
+                        {n}
+                      </EnlacePaginacionBardioc>
+                    )}
+                  </ElementoPaginacionShadcn>
+                ))}
+              </ContenidoPaginacionShadcn>
+            </div>
           ) : null}
-        </nav>
+        </PaginacionShadcn>
       ) : null}
     </div>
   );

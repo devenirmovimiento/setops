@@ -13,6 +13,7 @@ import { Aviso } from "./aviso";
 import { Ilustracion, type ClaveIlustracion } from "./ilustracion";
 import { ControlesSeccion } from "./controles-vista";
 import { Plegable } from "./plegable";
+import { CabeceraVacioShadcn, DibujoVacioShadcn, VacioShadcn } from "./bardioc";
 
 /** Atributos `data-*` que se pasan tal cual al elemento (los usan los tests y el e2e). */
 type AtributosData = { [k: `data-${string}`]: string | number | boolean | undefined };
@@ -112,6 +113,13 @@ export type MotivoVacio = "todavia" | "filtro";
  * tarjeta); con alguno, un bloque con el dibujo (`dibujo`, una escena o una especie de
  * ilustracion.tsx; por defecto «sin datos», y ninguno con `motivo="filtro"` o `dibujo={null}`)
  * y al lado los tres textos en ese orden. Lleva `data-vacio` con su `motivo`.
+ *
+ * Es el `Empty` de las primitivas de shadcn de @bardioc/ui (web/README.md, «Componentes de
+ * Bardioc»), con su `EmptyMedia` para el dibujo y su `EmptyHeader` para los textos: todos son
+ * `<div>`, así que no mete ningún título en la página (el `Empty` de Bardioc pone siempre un
+ * `<h2>`). Los textos siguen siendo párrafos, no su `EmptyTitle` ni su `EmptyDescription`
+ * (dos `<div>`): son frases, no un título. El aspecto (recuadro discontinuo, texto a la
+ * izquierda) es el de la web: `estilos/componentes/mensajes.css` y `ayuda.css`.
  */
 export function EstadoVacio({
   children,
@@ -129,21 +137,25 @@ export function EstadoVacio({
 } & AtributosData) {
   if (!para && !accion && !dibujo) {
     return (
-      <p className="vacio" data-vacio={motivo} {...data}>
-        {children}
-      </p>
+      <VacioShadcn className="vacio" data-vacio={motivo} {...data}>
+        <p>{children}</p>
+      </VacioShadcn>
     );
   }
   const escena = dibujo === undefined ? (motivo === "filtro" ? null : "sin-datos") : dibujo;
   return (
-    <div className="vacio vacio-completo" data-vacio={motivo} {...data}>
-      {escena ? <Ilustracion nombre={escena} tamano="grande" /> : null}
-      <div className="vacio-texto">
+    <VacioShadcn className="vacio vacio-completo" data-vacio={motivo} {...data}>
+      {escena ? (
+        <DibujoVacioShadcn>
+          <Ilustracion nombre={escena} tamano="grande" />
+        </DibujoVacioShadcn>
+      ) : null}
+      <CabeceraVacioShadcn className="vacio-texto">
         {para ? <p className="vacio-para">{para}</p> : null}
         {children ? <p>{children}</p> : null}
         {accion ? <p className="fila">{accion}</p> : null}
-      </div>
-    </div>
+      </CabeceraVacioShadcn>
+    </VacioShadcn>
   );
 }
 

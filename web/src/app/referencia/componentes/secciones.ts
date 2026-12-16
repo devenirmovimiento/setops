@@ -7,6 +7,7 @@
 /** Las secciones del catálogo, en su orden: el índice de arriba y los `id` de las anclas. */
 export const SECCIONES_CATALOGO = [
   { id: "fundamentos", titulo: "Fundamentos: colores, letra, espacios, radios y sombras" },
+  { id: "bardioc", titulo: "Bardioc en setops" },
   { id: "botones", titulo: "Botones" },
   { id: "insignias", titulo: "Insignias (Chip)" },
   { id: "resultado", titulo: "MensajeResultado" },
@@ -21,6 +22,7 @@ export const SECCIONES_CATALOGO = [
   { id: "vistas", titulo: "Vistas: casillas y desplegable" },
   { id: "tarjetas", titulo: "Tarjetas" },
   { id: "composicion", titulo: "Composición: pila, fila, rejilla y lista" },
+  { id: "lista-datos", titulo: "Lista de datos" },
   { id: "tabla", titulo: "Tabla" },
   { id: "tabla-datos", titulo: "Tabla de datos" },
   { id: "campos", titulo: "Campos de formulario" },

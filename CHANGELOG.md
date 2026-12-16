@@ -9,6 +9,29 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+## Web 0.23.0 — 2026-12-16
+
+- (web) **Más componentes de @bardioc/ui por debajo de los de la web.** Con la misma API en
+  español y el mismo HTML, que sigue funcionando sin JavaScript: la tabla de datos (`Tabla`,
+  `TablaDatos`) es su `Table` y su paginación su `Pagination` (con el enlace de la web, que no
+  recarga la página); los campos con unidad son su `InputGroup`, con la unidad **dentro del borde
+  del campo**, como en Home Assistant, y leída con él (`aria-describedby`), también en los que se
+  escribían a mano (`ConUnidad`: la compra de una tarea, la lista sugerida del inventario, «cada 7
+  días»); las listas de datos de un cultivo, una regla, un insumo, la integración MQTT y una placa
+  son `ListaDatos` y `Dato`, sobre su `DescriptionList`; las teclas, `Tecla`, sobre su `Kbd` (con
+  fondo hundido); y el estado vacío, sobre el `Empty` de shadcn, sin meter ningún título. Las
+  páginas de la tabla tienen ahora el aspecto de botones fantasma y el tamaño elegido, su borde.
+- (web) **Selectores, conmutadores y estados, también sobre @bardioc/ui.** Las opciones de los
+  selectores (periodo, tipo, vista, zoom…) son botones de Bardioc en su `ButtonGroup`, siguen
+  siendo enlaces y el lector sigue contando cuántas hay; los conmutadores (tema, densidad,
+  atajos, el modo a mano de una salida…) van en el mismo grupo, y el pulsado que se envía enseña
+  su `Spinner` girando. El estado de una caja, el de cada salida en su fila y la conexión en la
+  pared son su `StatusLabel`, con la forma de siempre (✓ ▲ ✕ ‖ ○ ● ◆) en el color de su tono y
+  sin fondo; el punto que late en «conectada» es su `StatusDot`. El esqueleto de la página que
+  llega es su `Skeleton`, quieto como antes. En el catálogo, cada sección dice qué componente de
+  Bardioc lleva debajo, y una nueva, «Bardioc en setops», tiene la tabla entera y lo que se
+  queda nativo con su porqué. Un test nuevo (`tests/a-mano.test.ts`) no deja escribir a mano
+  tablas, teclas, listas de datos ni estados vacíos fuera de su componente.
 - (web) **El «Histórico» de una caja, más corto en el móvil.** La actividad de las salidas (una
   tarjeta por salida) va plegada en pantallas estrechas, con «Actividad» como título; con sitio
   se ve abierta como siempre, y un enlace a `#actividad` la abre. A 390 px la página baja de
