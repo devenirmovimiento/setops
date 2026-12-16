@@ -826,16 +826,36 @@ La web no la usa directamente: la usan sus primitivas, que mantienen su API en e
 
 | Primitiva | De Bardioc | Notas |
 |---|---|---|
-| `Boton`, `BotonEnlace` | `Button` (`asChild` en los enlaces) | `primario` → `default`, `secundario` → `outline`, `discreto` → `link`, `peligro` → `destructive`; `normal` → `lg`, `pequeno` → `default`. `plano` y `clasesBoton` siguen siendo nativos. |
+| `Boton`, `BotonEnlace` | `Button` (`asChild` en los enlaces) | `primario` → `default`, `secundario` → `outline`, `discreto` → `link`, `peligro` → `destructive`; `normal` → `lg`, `pequeno` → `default`. `plano` y `clasesBoton` siguen siendo nativos. Ocupado (`aria-busy`), el `Spinner` de shadcn gira en el sitio del icono, decorativo (sin su `role="status"` ni su «Loading»). |
+| `GrupoBotones` (`boton.tsx`) | `ButtonGroup` de shadcn | Los conmutadores (`BotonConmutador`: tema, densidad, atajos…, el modo a mano de una salida, comparar fotos) y las opciones de `SelectorSegmentado` (enlaces con `aria-current`, en un grupo `lista`). Los botones van sueltos y bajan de línea: pegados, como los pone shadcn, no caben a 390 px. |
 | `Chip` | `Badge` (`neutral`, `info`, `success`, `warning`, `error`) | La forma es suya; los colores de cada tono, los de la web, con su contraste comprobado. |
+| `EtiquetaEstado`, `PuntoEstado` (`etiqueta-estado.tsx`) | `StatusLabel`, `StatusDot` | El estado sin fondo (`EstadoGeneral`, la fila de `EstadoActuador`, la conexión de la pared), con la forma de la web (✓ ▲ ✕ ‖ ○ ● ◆) en lugar de su icono; el punto que late en «conectada». |
 | `Campo` | `Input` y el `Textarea` de shadcn | Solo los controles de texto, número, fecha… dentro de un `Campo`: siguen siendo el mismo `<input>` o `<textarea>`, con sus atributos. |
+| `Campo` con `unidad`, `ConUnidad` | `InputGroup` (`InputGroupInput`, `InputGroupAddon`, `InputGroupText`) | La unidad dentro del borde del campo, como en Home Assistant, y leída con él (`aria-describedby`). |
+| `Tabla`, `TablaDatos` | `Table` (y sus partes) y `Pagination` de shadcn | Los enlaces de la paginación son el `Enlace` de la web con el aspecto de `PaginationLink` (el de shadcn es un `<a>` que recarga la página). |
+| `ListaDatos`, `Dato` (`lista-datos.tsx`) | `DescriptionList`, `DescriptionListItem` | Las listas de datos de un cultivo, una regla, un insumo, una placa…; `forma="columnas"` para la ficha de una placa. |
+| `Tecla` (`tecla.tsx`) | `Kbd` | Una tecla o un atajo, con la clase `.atajo`. |
+| `EstadoVacio` | `Empty` de shadcn | El de shadcn y no el de Bardioc, que pone siempre un `<h2>`. |
+| `Esqueleto` (`esqueleto.tsx`) | `Skeleton` de shadcn | Sin su parpadeo: entra apagado y se queda quieto. |
 
 Lo demás se queda nativo a propósito: el `<select>`, las casillas y los radios (los de Bardioc
 son de Radix y sin JavaScript no funcionan), `Plegable` (`<details>`), el modal de confirmación
-(`<dialog>`), `Aviso` y `Tarjeta` (el `Alert` y el `Card` de Bardioc son siempre un `<div>`,
+(`<dialog>`), la ayuda de un término y los menús (`popover` del navegador, en vez de su
+`Tooltip`, `Popover` o `DropdownMenu`), las pestañas (enlaces, no su `Tabs`), las barras de
+avance (`<progress>` y `<meter>`, no su `Progress`), las gráficas (SVG propio pintado en el
+servidor; las suyas son de Recharts), `Medida` (su estado no cabría en un `StatusLabel`, que no
+se parte), `Aviso` y `Tarjeta` (el `Alert` y el `Card` de Bardioc son siempre un `<div>`,
 y los nuestros son también `li`, `p`, `article` o `section`, con su `role`). Pendientes de
 mirar si conviene: el modal de confirmación sobre su `AlertDialog` y el aviso temporal sobre
 su `Sonner`.
+
+La tabla entera, con el porqué de cada pieza nativa, está en el catálogo
+(`/referencia/componentes/bardioc`, «Bardioc en setops»), que sale de
+`src/app/referencia/componentes/bardioc.ts`; cada sección del catálogo dice además qué
+componente de Bardioc lleva debajo. Y `tests/a-mano.test.ts` no deja escribir a mano lo que
+tiene su componente: `<table>` fuera de `Tabla`, `<kbd>` fuera de `Tecla`, `<dl>` fuera de
+`ListaDatos` ni un estado vacío fuera de `EstadoVacio`, salvo una lista blanca de excepciones
+con su porqué.
 
 Cómo encaja:
 
@@ -883,7 +903,9 @@ sus clases en las hojas de `src/app/estilos/componentes/`. No se vuelve a escrib
 | `Campo`, `CampoCasilla`, `GrupoOpciones`, `Opcion` (`campo.tsx`) | `.campo`, `.con-unidad`, `.casilla`, `.grupo-opciones` | Todo campo de formulario. El control va como hijo, tal cual; el campo pinta la etiqueta, la `unidad`, la `ayuda` y el `error`, y le pone al control el `id`, `aria-describedby` (lo que ya traía, el error y la ayuda) y, con error, `aria-invalid`. `estado="cambiado"` marca lo que aún no se ha enviado; `obligatorio` pone `required` y un asterisco fuera del nombre accesible; `accion`, un botón en la misma línea; `trasEtiqueta`, la «?» de un término; `extra`, lo que va al final; `etiquetaComo="texto"`, para un control que no se etiqueta con `for`. `CampoCasilla` es una casilla con su texto al lado y `GrupoOpciones` un `<fieldset>` de radios (`radios`: un `radiogroup`) o casillas, cada una en una `Opcion`. No se escribe `className="campo"` a mano (mismo test). |
 | `Aviso`, `ListaAvisos`, `IconoTono` (`aviso.tsx`) | `.aviso`, `.aviso-info` / `-exito` / `-aviso` / `-peligro`, `.aviso-en-linea`; `.avisos` (la lista) | Todo aviso, resultado o advertencia. Cuatro tonos (`tono`: `info`, `exito`, `aviso`, `peligro`) que se leen por el icono, el fondo y el borde completo, nunca por un borde lateral solo. Dos formas: en línea (`enLinea`: icono y frase) y bloque (con `titulo` y `acciones`). `como` elige el elemento (`div`, `p`, `li`, `section`, `aside`), `role` lo anuncia (`alert`, `status`, `note`) e `icono={false}` lo quita. `ListaAvisos` es la `<ul>` con su `aria-label` para varios. El tono va en `data-tono`. |
 | `Chip` (`chip.tsx`) | `.chip`, `.chip-info` / `-exito` / `-aviso` / `-peligro` / `-neutro` | Un estado en una píldora, siempre con texto además del color, con el mismo vocabulario de tonos que `Aviso` más `neutro` (el tipo es `TonoChip`, en `tono.ts`). Lo envuelven la conexión (`EstadoConexion`), el cultivo (`InsigniaCultivo`), la gravedad de un evento (`InsigniaGravedad`), una programación y «Fuera de servicio». El tono va en `data-tono`. |
-| `EstadoGeneral` (`estado-general.tsx`) | `.estado-general`, `.estado-general-forma`, `.estado-general-boton`, `.estado-general-lista` | El estado de una caja en una píldora con forma, de un vistazo: ✓ en orden, ▲ avisos, ✕ grave, ‖ parada (fuera de servicio o en pausa), ○ sin datos. Lo calcula `estadoGeneral` (`src/lib/estado-general.ts`) sobre lo mismo que «Qué toca» (`colaQueToca`): alertas sin posponer, avisos y salidas paradas por una salvaguarda; una medida fuera de consigna no cuenta (ya se ve en su tesela). En la cabecera de la estación (todas sus subsecciones), la tesela del inicio y la portada; en el móvil, «en orden» no se pinta. Con algo que mirar (y `conMotivos`), el chip es un botón que abre en un `popover` la lista `detalles`: cada motivo con su frase y su enlace («Ir a la caja», «Ver su placa», «Apuntarlo»); se abre sin JavaScript y con el teclado, y en el móvil se toca en 44 px. En la tesela del inicio (`conMotivos={false}`) sigue siendo un chip. |
+| `EtiquetaEstado`, `PuntoEstado` (`etiqueta-estado.tsx`) | `.etiqueta-estado`, `.etiqueta-estado-forma`, `.punto-estado` | Un estado en palabra y forma, sin fondo, para filas, listas y cabeceras (el `StatusLabel` y el `StatusDot` de Bardioc): la forma (✓ ▲ ✕ ‖ ○ ● ◆) en el color de su `tono`, y aviso y peligro enteros en su color. Nunca se parte. El punto, lleno o hueco, es decorativo. |
+| `ListaDatos`, `Dato` (`lista-datos.tsx`) | `.lista-datos`, `.lista-datos-columnas` | Toda lista de datos (término y valor: los datos de un cultivo, una regla, un insumo, una placa), sobre el `DescriptionList` de Bardioc. `forma="fila"` (los datos seguidos, en varias líneas si no caben) o `"columnas"` (término a la izquierda, valor a la derecha); un `Dato` sin valor dice «—». No se escribe un `<dl>` a mano (`tests/a-mano.test.ts`). |
+| `EstadoGeneral` (`estado-general.tsx`) | `.estado-general`, `.estado-general-boton`, `.estado-general-lista` | El estado de una caja en una `EtiquetaEstado` (el `StatusLabel` de Bardioc) con forma, de un vistazo: ✓ en orden, ▲ avisos, ✕ grave, ‖ parada (fuera de servicio o en pausa), ○ sin datos. Lo calcula `estadoGeneral` (`src/lib/estado-general.ts`) sobre lo mismo que «Qué toca» (`colaQueToca`): alertas sin posponer, avisos y salidas paradas por una salvaguarda; una medida fuera de consigna no cuenta (ya se ve en su tesela). En la cabecera de la estación (todas sus subsecciones), la tesela del inicio y la portada; en el móvil, «en orden» no se pinta. Con algo que mirar (y `conMotivos`), el chip es un botón que abre en un `popover` la lista `detalles`: cada motivo con su frase y su enlace («Ir a la caja», «Ver su placa», «Apuntarlo»); se abre sin JavaScript y con el teclado, y en el móvil se toca en 44 px. En la tesela del inicio (`conMotivos={false}`) sigue siendo un chip. |
 | `Tarjeta`, `CabeceraTarjeta` (`tarjeta.tsx`) | `.tarjeta`, `.tarjeta-cabecera`, `.tarjeta-acciones`, `.tarjeta-pie`; `.tarjeta-enlace`, `-caducada`, `-destacada`, `-aviso` | La única caja de papel: cabecera opcional (`titulo` con su `nivel`, lo que va `junto` y sus `acciones`), contenido y `pie`. Con `href`, la tarjeta entera lleva al enlace del título (lo demás que se pulsa queda por encima). `variante`: `caducada` (último estado conocido de algo que no responde), `destacada` (lo que está en curso) y `aviso` (lo que pide atención: borde completo del tono, no lateral). `CabeceraTarjeta` es la cabecera sola. Los marcos que no son tarjeta (gráfica, tabla, foto, nodo del flujo) comparten la caja de papel en `tarjetas.css`. |
 | `Plegable` (`plegable.tsx`) | `.plegable`, `.plegable-titulo`, `.plegable-discreto` | Lo único que pinta un `<details>`: `resumen` es el `<summary>` y lo demás, el contenido. `forma`: `enlace` (la de siempre), `titulo` (un bloque de formulario que casi no se toca) o `discreto` (lo que casi nadie necesita); `abierto`, `propsResumen` (un `aria-label`, un `onClick`) y `onToggle`. `SeccionPlegable` y `BotonConfirmar` lo usan por dentro. |
 | `ConIndice` (`indice-lateral.tsx`) | `.con-indice`, `.indice-lateral`, `.plegable-estrecho` | Una página de ajustes larga con su índice: fijo a la izquierda en escritorio, con un enlace al ancla de cada grupo (`entradas`) y el que se ve marcado con `aria-current` (`MarcarIndice`, con JavaScript); en el móvil no se pinta y cada grupo es una `SeccionPlegable` con `soloEstrecho`, que hace de acordeón. Sistema › Ajustes y la Configuración de una estación. |
@@ -968,7 +990,7 @@ nueva necesita su referencia (`npm run test:visual -- --actualizar`).
 desmontarse: atrapa el foco, deja el resto inerte y lo devuelve a donde estaba. Un modal
 nuevo usa ese gancho y la clase `.dialogo`. `Resaltado` (`resaltado.tsx`) marca con
 `<mark class="resaltado">` lo buscado dentro de un texto, sin mirar acentos ni mayúsculas,
-y `<kbd class="atajo">` pinta una tecla.
+y `Tecla` (`tecla.tsx`, el `Kbd` de Bardioc) pinta una tecla.
 
 **Aviso temporal** (`src/app/componentes/aviso-temporal.tsx`, con su cookie en
 `src/lib/aviso-temporal.ts`): la frase corta que sale fija abajo tras una acción y se va

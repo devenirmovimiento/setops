@@ -399,3 +399,34 @@ describe("catálogo de componentes", () => {
     expect(REDIRECCIONES_REFERENCIA).toContainEqual({ source: "/sistema/componentes/:resto*", destination: "/referencia/componentes/:resto*" });
   });
 });
+
+describe("Bardioc en el catálogo", () => {
+  it("cada sección dice qué componente de @bardioc/ui lleva debajo (o que ninguno)", async () => {
+    const { bardiocDe } = await import("@/app/referencia/componentes/bardioc");
+    for (const { id } of SECCIONES_CATALOGO) {
+      if (id === "bardioc") continue;
+      const html = await pintarSeccion(id);
+      const linea = /<p[^>]*data-bardioc="([^"]*)"[^>]*>([\s\S]*?)<\/p>/.exec(html);
+      expect(linea, id).not.toBeNull();
+      const de = bardiocDe(id);
+      if (de.length === 0) expect(linea![1], id).toBe("ninguno");
+      for (const e of de) expect(linea![2], id).toContain(`<code>${e.bardioc}</code>`);
+    }
+    expect(await pintarSeccion("botones")).toMatch(/data-bardioc="[^"]*Button/);
+  });
+
+  it("«Bardioc en setops»: la tabla de equivalencias y lo que se queda nativo, y cada pieza usa de verdad lo que dice", async () => {
+    const { EQUIVALENCIAS, NATIVOS } = await import("@/app/referencia/componentes/bardioc");
+    const html = await pintarSeccion("bardioc");
+    expect(html.match(/data-equivalencia="/g)).toHaveLength(EQUIVALENCIAS.length);
+    expect(html.match(/data-nativo="/g)).toHaveLength(NATIVOS.length);
+    // El archivo de cada pieza toma algo de bardioc.tsx, el único que importa @bardioc/ui (o de
+    // boton.tsx, que lo toma de él).
+    for (const e of EQUIVALENCIAS) expect(fuente(`componentes/${e.archivo}`), e.archivo).toMatch(/from "\.\/(bardioc|boton)"/);
+    // Y cada componente de Bardioc de la tabla sale de bardioc.tsx.
+    const bardioc = fuente("componentes/bardioc.tsx");
+    for (const nombre of EQUIVALENCIAS.flatMap((e) => e.bardioc.split(/,? y |, | \(|\)/)).filter((n) => /^[A-Z]\w+$/.test(n))) {
+      expect(bardioc, nombre).toMatch(new RegExp(`\\b${nombre}\\b`));
+    }
+  });
+});

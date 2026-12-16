@@ -5,6 +5,7 @@ import type { ComponentType } from "react";
 import type { IdSeccion } from "../secciones";
 import type { PropsPieza } from "../pieza";
 import { CatalogoFundamentos } from "./fundamentos";
+import { CatalogoBardioc } from "./bardioc";
 import { CatalogoBotones } from "./botones";
 import { CatalogoInsignias } from "./insignias";
 import { CatalogoResultado } from "./resultado";
@@ -58,6 +59,7 @@ import { CatalogoDemo } from "./demo";
 /** El componente que pinta cada sección del catálogo. */
 export const PIEZAS: Record<IdSeccion, ComponentType<PropsPieza>> = {
   fundamentos: CatalogoFundamentos,
+  bardioc: CatalogoBardioc,
   botones: CatalogoBotones,
   insignias: CatalogoInsignias,
   resultado: CatalogoResultado,
