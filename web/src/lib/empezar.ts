@@ -1,7 +1,8 @@
 // «Cómo empezar»: el recorrido de quien llega a setops, de la caja vacía a la caja en la web.
 // Lo cuentan entero la página /referencia/empezar (con /empezar, la dirección corta) y, en
-// corto, la portada de la demo (componentes/promocion.tsx). Los textos y las direcciones que
-// comparten salen de aquí, para que las dos no digan cosas distintas.
+// la portada de la demo (componentes/promocion.tsx), con las mismas piezas
+// (componentes/como-empezar.tsx). Los textos y las direcciones salen de aquí, para que las dos no
+// digan cosas distintas.
 //
 // Sin React ni Next: lo usan las páginas y los tests.
 
@@ -57,8 +58,6 @@ export type IdOpcionEmpezar = "docker" | "home-assistant" | "solo-caja";
 export interface OpcionEmpezar {
   id: IdOpcionEmpezar;
   titulo: string;
-  /** Una frase, para la portada. */
-  resumen: string;
   necesitas: string;
   consigues: string;
   /** Todavía no se puede: sale con «Próximamente». */
@@ -70,7 +69,6 @@ export const OPCIONES_EMPEZAR: readonly OpcionEmpezar[] = [
   {
     id: "docker",
     titulo: "En tu servidor, con Docker",
-    resumen: "Un equipo siempre encendido de tu red y el instalador, instalar.sh, que pregunta lo justo.",
     necesitas:
       "Un equipo siempre encendido en la misma red que las cajas (un mini PC, una Raspberry Pi, un NAS) con Docker y su complemento de Compose.",
     consigues:
@@ -80,7 +78,6 @@ export const OPCIONES_EMPEZAR: readonly OpcionEmpezar[] = [
   {
     id: "home-assistant",
     titulo: "En Home Assistant, como app",
-    resumen: "La misma web en la barra lateral de Home Assistant y, con Mosquitto, las cajas como entidades.",
     necesitas:
       "Home Assistant OS o Supervised en un equipo amd64 o aarch64, como una Raspberry Pi 4 o 5 con el sistema de 64 bits, en la misma red que las cajas.",
     consigues:
@@ -90,7 +87,6 @@ export const OPCIONES_EMPEZAR: readonly OpcionEmpezar[] = [
   {
     id: "solo-caja",
     titulo: "Solo la caja",
-    resumen: "La caja ya se regula sola; poder ajustarla también sin ningún otro equipo llegará con una versión del firmware.",
     necesitas: "La caja con su firmware, y nada más.",
     consigues:
       "Hoy la caja ya se regula sola: el control vive en su placa y sus consignas quedan guardadas en ella, así que sigue igual con la web apagada. Lo que llegará es ajustarla sin la web.",

@@ -109,11 +109,21 @@ describe("modo demo", () => {
     const pagina = (await r.text()).replaceAll("<!-- -->", "");
     expect(pagina).toContain("data-promocion");
     expect(pagina).toMatch(/<a[^>]*href="\/inicio"[^>]*data-ver-demo/);
-    // Cómo empezar, en corto: los tres pasos, las tres formas y el enlace a la página entera.
+    // Cómo empezar: los tres pasos, con las instrucciones de la caja y de cada forma de instalar
+    // (las mismas piezas que la página entera), y el enlace a la página.
     expect(pagina).toContain("data-instalar");
     expect([...pagina.matchAll(/data-paso-empezar="([^"]+)"/g)].map((m) => m[1])).toEqual(["caja", "donde", "despues"]);
     expect([...pagina.matchAll(/data-opcion-empezar="([^"]+)"/g)].map((m) => m[1])).toEqual(["docker", "home-assistant", "solo-caja"]);
     expect(pagina).toContain("Próximamente");
+    expect(pagina).toContain("data-pasos-caja");
+    expect(pagina).toContain("https://devenirmovimiento.github.io/setops/instalar/");
+    expect(pagina).toContain("data-copiar-ordenes");
+    expect(pagina).toContain("https://raw.githubusercontent.com/devenirmovimiento/setops/main/instalar.sh");
+    expect(pagina).toContain("https://my.home-assistant.io/redirect/supervisor_add_addon_repository/");
+    expect(pagina).toMatch(/data-opcion-empezar="solo-caja"[^>]*data-proximamente/);
+    expect(pagina).toContain("data-docker-y-home-assistant");
+    // Sin barra lateral: los enlaces a la web, <a> normales (sin la señal de navegación del enlace de la web).
+    expect(pagina).toMatch(/<a href="\/referencia\/construir">guía de construcción<\/a>/);
     expect(pagina).toMatch(/<a[^>]*href="\/referencia\/empezar"[^>]*data-ver-empezar/);
     expect(pagina).toMatch(/<a[^>]*href="\/referencia\/empezar"[^>]*data-leyenda-empezar/);
     expect(pagina).toContain("https://github.com/devenirmovimiento/setops/releases");

@@ -2,8 +2,9 @@
 // quien entra a la demo pública: el titular, la primera caja simulada en vivo a tamaño grande
 // (sus medidas y su humedad de las últimas 24 h), capturas reales de la web (en el tema de
 // quien mira; las regenera `npm run capturas-portada`, src/lib/capturas-portada.ts), cuatro
-// mensajes con las ilustraciones de la web, cómo empezar en tres pasos (en corto: lo entero va
-// en /referencia/empezar, con los mismos textos de src/lib/empezar.ts) y el botón «Ver la
+// mensajes con las ilustraciones de la web, cómo empezar en tres pasos, con las instrucciones
+// de la caja y de cada forma de instalar la web (las mismas piezas que /referencia/empezar,
+// componentes/como-empezar.tsx; la página añade lo de después de instalar) y el botón «Ver la
 // demo», que lleva al panel (`/inicio`). Se pinta sin la barra lateral
 // (src/app/layout.tsx); estilos en src/app/estilos/paginas/promocion.css.
 //
@@ -15,7 +16,7 @@
 import { cookies } from "next/headers";
 import { CAPTURAS_PORTADA, rutaCaptura, type CapturaPortada } from "@/lib/capturas-portada";
 import { RUTA_PANEL_DEMO, URL_RELEASES, URL_REPOSITORIO } from "@/lib/demo";
-import { OPCIONES_EMPEZAR, PASOS_EMPEZAR, RUTA_EMPEZAR } from "@/lib/empezar";
+import { PASOS_EMPEZAR, RUTA_EMPEZAR } from "@/lib/empezar";
 import { listarEstaciones } from "@/lib/estaciones";
 import { RANGOS_HISTORICO, historicoEnCache, leerHistoricoEntre } from "@/lib/historico";
 import { VERSION_WEB } from "@/lib/novedades";
@@ -23,8 +24,8 @@ import { recolector } from "@/lib/recolector";
 import { COOKIE_TEMA, leerTema, type Tema } from "@/lib/tema";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { EstadoConexion } from "./avisos";
+import { MetodosInstalacion, PasosCaja } from "./como-empezar";
 import { NoDisponible } from "./compartidos";
-import { Chip } from "./chip";
 import { Grafica } from "./grafica";
 import { Ilustracion, type ClaveIlustracion } from "./ilustracion";
 import { MedidasPrincipales } from "./tarjeta-estado";
@@ -221,27 +222,24 @@ export async function Promocion() {
 
       <section id="instalar" className="promocion-instalar" aria-labelledby="titulo-instalar" data-instalar>
         <h2 id="titulo-instalar">Cómo empezar</h2>
+        <p className="promocion-instalar-intro">
+          Hacen falta dos cosas: al menos una caja con su placa y su firmware, y un sitio de tu red en el que corra la web
+          para verla y ajustarla. Sin cuenta ni nube: todo se queda en tu casa.
+        </p>
         <ol className="promocion-pasos">
           {PASOS_EMPEZAR.map((p) => (
             <li key={p.id} data-paso-empezar={p.id}>
               <h3>{p.titulo}</h3>
-              <p>{p.resumen}</p>
-              {p.id === "donde" ? (
-                <ul className="promocion-opciones">
-                  {OPCIONES_EMPEZAR.map((o) => (
-                    <li key={o.id} data-opcion-empezar={o.id}>
-                      <strong>{o.titulo}</strong>
-                      {o.proximamente ? (
-                        <>
-                          {" "}
-                          <Chip tono="info">Próximamente</Chip>
-                        </>
-                      ) : null}
-                      <span className="promocion-opcion-resumen">{o.resumen}</span>
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
+              {p.id === "caja" ? (
+                <PasosCaja nativo />
+              ) : p.id === "donde" ? (
+                <>
+                  <p>{p.resumen}</p>
+                  <MetodosInstalacion nativo nivel={4} />
+                </>
+              ) : (
+                <p>{p.resumen}</p>
+              )}
             </li>
           ))}
         </ol>
