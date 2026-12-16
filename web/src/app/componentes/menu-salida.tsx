@@ -18,7 +18,7 @@ import { TEXTOS_MODO } from "@/lib/api-estacion/manual";
 import { MODOS_MANUAL } from "@/lib/api-estacion/tipos";
 import { anclaSalida, type OpcionesSalida } from "@/lib/menu-salida";
 import { accionMenuSalida, type EstadoAccionManual } from "../estaciones/[id]/acciones";
-import { Boton } from "./boton";
+import { Boton, GrupoBotones } from "./boton";
 import { Campo } from "./campo";
 import { MensajeResultado } from "./compartidos";
 import { Plegable } from "./plegable";
@@ -159,7 +159,7 @@ export function MenuSalida({
               <legend>A mano</legend>
               {manual.disponible ? (
                 <>
-                  <span className="conmutador-manual" role="group" aria-label={`Modo de ${nombre}`}>
+                  <GrupoBotones etiqueta={`Modo de ${nombre}`}>
                     {MODOS_MANUAL.filter((m) => m !== "encendido" || manual.instalada).map((m) => (
                       <Boton
                         key={m}
@@ -175,7 +175,7 @@ export function MenuSalida({
                         {TEXTOS_MODO[m]}
                       </Boton>
                     ))}
-                  </span>
+                  </GrupoBotones>
                   <small className="ayuda menu-salida-nota">
                     {manual.instalada
                       ? "Encendida a mano no se apaga sola por tiempo: sigue hasta «Auto». La paran el SHT45 caído, el depósito sin agua o una pausa; un reinicio la vuelve a «Auto»."

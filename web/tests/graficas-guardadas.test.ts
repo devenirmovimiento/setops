@@ -212,8 +212,8 @@ describe("la página", () => {
     const html = await pagina({ r: "7d" });
     const fila = html.slice(html.indexOf("data-graficas-guardadas"), html.indexOf("data-ajustes-rapidos"));
     expect(fila).toContain('aria-label="Gráficas guardadas"');
-    expect(fila).toMatch(/<a aria-current="page" data-opcion="\d+" data-guardada="Semana" href="\/graficas\?m=humedad,temperatura,co2&amp;r=7d">/);
-    expect(fila).toMatch(new RegExp(`<a data-opcion="\\d+" data-guardada="Mes" href="/graficas\\?e=${caja}&amp;m=co2&amp;r=30d">`));
+    expect(fila).toMatch(/<a (?=[^>]*aria-current="page")[^>]*data-opcion="\d+" data-guardada="Semana"[^>]*href="\/graficas\?m=humedad,temperatura,co2&amp;r=7d">/);
+    expect(fila).toMatch(new RegExp(`<a (?![^>]*aria-current)[^>]*data-opcion="\\d+" data-guardada="Mes"[^>]*href="/graficas\\?e=${caja}&amp;m=co2&amp;r=30d">`));
     const panel = await pagina({ r: "7d", panel: "configurar" });
     expect(panel.match(/data-guardada-fila="[^"]+"/g)).toEqual(['data-guardada-fila="Mes"', 'data-guardada-fila="Semana"']);
     expect(panel).toContain("Renombrar");

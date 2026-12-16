@@ -985,7 +985,7 @@ describe("página /graficas", () => {
 
   it("con una sola magnitud puesta, quitarla no se puede: sale inactiva", async () => {
     const html = await pagina({ m: "co2" });
-    expect(html).toMatch(/<span aria-disabled="true" data-opcion="co2">/);
+    expect(html).toMatch(/<a (?=[^>]*aria-disabled="true")(?![^>]*href)[^>]*data-opcion="co2"/);
   });
 
   it("de entrada: todas las cajas en la misma gráfica, una figura por magnitud, y el panel «Configurar» lo refleja", async () => {
@@ -1083,10 +1083,15 @@ describe("página /graficas", () => {
   it("acercar, alejar y desplazar son enlaces (valen con teclado y sin JavaScript); el estado va en la dirección", async () => {
     const html = await pagina({ e: String(caja1), r: "24h" });
     const base = `/graficas?e=${caja1}&amp;m=humedad,temperatura,co2&amp;r=24h`;
+    // Las opciones son `BotonEnlace`: el enlace de cada una (sus atributos, en cualquier orden) y su texto.
+    const opcion = (h: string, id: string) => {
+      const m = new RegExp(`<a ([^>]*data-opcion="${id}"[^>]*)>([^<]*)`).exec(h);
+      return { href: /href="([^"]*)"/.exec(m?.[1] ?? "")?.[1], inactiva: m?.[1].includes('aria-disabled="true"'), texto: m?.[2] };
+    };
     // Sin acercar: solo «Acercar» es un enlace.
-    expect(html).toContain(`<a data-opcion="acercar" href="${base}&amp;z=${AHORA - 18 * HORA}-${AHORA - 6 * HORA}">Acercar`);
-    for (const texto of ["← Antes", "Alejar", "Después →", "Ver todo el periodo"]) {
-      expect(html).toMatch(new RegExp(`<span aria-disabled="true"[^>]*>${texto}</span>`));
+    expect(opcion(html, "acercar")).toEqual({ href: `${base}&amp;z=${AHORA - 18 * HORA}-${AHORA - 6 * HORA}`, inactiva: false, texto: "Acercar" });
+    for (const [id, texto] of [["antes", "← Antes"], ["alejar", "Alejar"], ["despues", "Después →"], ["todo", "Ver todo el periodo"]]) {
+      expect(opcion(html, id)).toEqual({ href: undefined, inactiva: true, texto });
     }
     expect(html).toContain(`href="/graficas/exportar.csv?e=${caja1}&amp;m=humedad,temperatura,co2&amp;r=24h"`);
 
@@ -1094,10 +1099,11 @@ describe("página /graficas", () => {
     const cerca = await pagina({ e: String(caja1), r: "24h", z });
     expect(cerca).toContain(`data-desde="${AHORA - 4 * HORA}" data-hasta="${AHORA - 2 * HORA}"`);
     expect(cerca).toContain("del 4 dic, 08:00 al 4 dic, 10:00");
-    expect(cerca).toContain(`<a data-opcion="todo" data-volver="" href="${base}">Ver todo el periodo`);
-    expect(cerca).toContain(`<a data-opcion="antes" href="${base}&amp;z=${AHORA - 5 * HORA}-${AHORA - 3 * HORA}">← Antes`);
-    expect(cerca).toContain(`<a data-opcion="despues" href="${base}&amp;z=${AHORA - 3 * HORA}-${AHORA - HORA}">Después →`);
-    expect(cerca).toContain(`<a data-opcion="alejar" href="${base}&amp;z=${AHORA - 5 * HORA}-${AHORA - HORA}">Alejar`);
+    expect(cerca).toMatch(/<a [^>]*data-opcion="todo"[^>]*data-volver=""/);
+    expect(opcion(cerca, "todo")).toEqual({ href: base, inactiva: false, texto: "Ver todo el periodo" });
+    expect(opcion(cerca, "antes")).toEqual({ href: `${base}&amp;z=${AHORA - 5 * HORA}-${AHORA - 3 * HORA}`, inactiva: false, texto: "← Antes" });
+    expect(opcion(cerca, "despues")).toEqual({ href: `${base}&amp;z=${AHORA - 3 * HORA}-${AHORA - HORA}`, inactiva: false, texto: "Después →" });
+    expect(opcion(cerca, "alejar")).toEqual({ href: `${base}&amp;z=${AHORA - 5 * HORA}-${AHORA - HORA}`, inactiva: false, texto: "Alejar" });
     // La exportación lleva el mismo tramo.
     expect(cerca).toContain(`href="/graficas/exportar.csv?e=${caja1}&amp;m=humedad,temperatura,co2&amp;r=24h&amp;z=${z}"`);
     expect(cerca).toContain("Tramo acercado dentro del periodo elegido");

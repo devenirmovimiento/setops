@@ -284,17 +284,28 @@
   justify-self: start;
 }
 
-/* También al pasar por encima: el hover de `secundario` no lo aclara. */
-.conmutador-tema .boton[aria-pressed="true"],
-.conmutador-atajos .boton[aria-pressed="true"],
-.conmutador-al-abrir .boton[aria-pressed="true"],
-.conmutador-explicaciones .boton[aria-pressed="true"],
-.conmutador-manual .boton[aria-pressed="true"],
-.conmutador-tema .boton[aria-pressed="true"]:hover,
-.conmutador-atajos .boton[aria-pressed="true"]:hover,
-.conmutador-al-abrir .boton[aria-pressed="true"]:hover,
-.conmutador-explicaciones .boton[aria-pressed="true"]:hover,
-.conmutador-manual .boton[aria-pressed="true"]:hover {
+/* Botones que van juntos (`GrupoBotones`, boton.tsx: el `ButtonGroup` de shadcn). Shadcn los
+   pega en una pieza (sin radio ni borde entre ellos); aquí siguen siendo píldoras sueltas, con
+   su hueco, y bajan de línea si no caben. Con `lista`, cada botón va en su elemento. */
+.grupo-botones {
+  flex-wrap: wrap;
+  gap: var(--espacio-2);
+  max-width: 100%;
+}
+
+.grupo-botones > [role="listitem"] {
+  display: flex;
+}
+
+.grupo-botones .boton[data-slot="button"] {
+  border-width: var(--grosor-fino);
+  border-radius: var(--radio-pildora);
+}
+
+/* El pulsado de un conmutador (`aria-pressed`), relleno como el botón principal; también al
+   pasar por encima: el hover de `secundario` no lo aclara. */
+.grupo-botones .boton[aria-pressed="true"],
+.grupo-botones .boton[aria-pressed="true"]:hover {
   background: var(--acento);
   color: var(--sobre-acento);
 }
@@ -305,11 +316,65 @@
   justify-self: start;
 }
 
+/* El selector de una opción (`SelectorSegmentado`, selector-segmentado.tsx): la única forma
+   de elegir el periodo, el tipo, la vista o el paso del zoom. Cada opción es un `BotonEnlace`
+   (el `Button` de Bardioc) en un `GrupoBotones`: la elegida, el botón primario (relleno de
+   acento); las demás, una píldora de borde tenue, más callada que el botón secundario; una
+   inactiva, tenue y sin borde que la marque. */
+.selector-segmentado .boton:not([aria-current="page"]) {
+  border-color: var(--borde-sutil);
+  background: var(--superficie-papel);
+  color: var(--texto);
+}
+
+.selector-segmentado .boton:not([aria-current="page"], [aria-disabled="true"]):hover {
+  border-color: var(--acento);
+  background: var(--superficie-papel);
+}
+
+/* El de varias: delante de cada opción, ✓ si está puesta y + si no; la puesta, en tono suave. */
+.selector-segmentado .marca-puesta {
+  margin-inline-end: var(--espacio-1);
+  color: var(--texto-tenue);
+  font-weight: var(--peso-medio);
+}
+
+.selector-segmentado .boton[data-puesta],
+.selector-segmentado .boton[data-puesta]:hover {
+  border-color: var(--acento);
+  background: var(--acento-fondo);
+}
+
+.selector-segmentado .boton[data-puesta] .marca-puesta {
+  color: var(--acento);
+}
+
+.selector-segmentado .boton[aria-disabled="true"] {
+  border-color: transparent;
+  background: transparent;
+  color: var(--texto-tenue);
+  opacity: 1;
+}
+
+/* Colores forzados: la elegida conserva su relleno, del color de la selección (variables.css),
+   y la inactiva su gris; si no, el sistema se los quitaría y se confundirían con las demás. */
+@media (forced-colors: active) {
+  .selector-segmentado .boton[aria-current="page"] {
+    forced-color-adjust: none;
+    --acento: var(--sistema-seleccion);
+    --sobre-acento: var(--sistema-sobre-seleccion);
+    --foco: var(--sistema-texto);
+  }
+
+  .selector-segmentado .boton[aria-disabled="true"] {
+    forced-color-adjust: none;
+    --texto-tenue: var(--sistema-tenue);
+    --borde-sutil: var(--sistema-tenue);
+  }
+}
+
 /* El botón de un conmutador que se está enviando, también a la vista. */
-.conmutador-tema .boton[aria-busy="true"],
-.conmutador-atajos .boton[aria-busy="true"],
-.conmutador-al-abrir .boton[aria-busy="true"],
-.conmutador-explicaciones .boton[aria-busy="true"] {
+.grupo-botones .boton[aria-busy="true"] {
   border-style: dashed;
 }
 

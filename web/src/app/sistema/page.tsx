@@ -39,7 +39,7 @@ import { Plegable } from "@/app/componentes/plegable";
 import { Tabla } from "@/app/componentes/tabla";
 import { GRUPOS_VARIABLES, VARIABLES_DESPLIEGUE, estadoVariable, type VariableDespliegue } from "@/lib/variables-despliegue";
 import { cargarVista } from "@/lib/vista-activa";
-import { BotonEnlace } from "@/app/componentes/boton";
+import { BotonEnlace, GrupoBotones } from "@/app/componentes/boton";
 import { conRutaBase } from "@/lib/ruta-base";
 import { Tecla } from "@/app/componentes/tecla";
 
@@ -385,12 +385,14 @@ export default async function Sistema({
               <Link href="/referencia/ayuda#atajos">ayuda</Link>.
             </p>}>
             <form action={cambiarAtajos} className="conmutador-atajos" aria-label="Atajos de teclado">
-              <BotonConmutador name="atajos" value="si" aria-pressed={atajos} variante="secundario" tamano="pequeno" data-atajos-si>
-                Encendidos
-              </BotonConmutador>
-              <BotonConmutador name="atajos" value="no" aria-pressed={!atajos} variante="secundario" tamano="pequeno" data-atajos-no>
-                Apagados
-              </BotonConmutador>
+              <GrupoBotones>
+                <BotonConmutador name="atajos" value="si" aria-pressed={atajos} variante="secundario" tamano="pequeno" data-atajos-si>
+                  Encendidos
+                </BotonConmutador>
+                <BotonConmutador name="atajos" value="no" aria-pressed={!atajos} variante="secundario" tamano="pequeno" data-atajos-no>
+                  Apagados
+                </BotonConmutador>
+              </GrupoBotones>
             </form>
           </Seccion>,
         )}
@@ -412,19 +414,21 @@ export default async function Sistema({
             )}
             <p>Al tocar el icono, en este dispositivo, se abre:</p>
             <form action={cambiarAlAbrir} className="conmutador-al-abrir" aria-label="Qué abre el icono de la aplicación">
-              {OPCIONES_AL_ABRIR.map((o) => (
-                <BotonConmutador
-                  key={o.valor}
-                  name="al_abrir"
-                  value={o.valor}
-                  aria-pressed={alAbrir === o.valor}
-                  variante="secundario"
-                  tamano="pequeno"
-                  data-al-abrir={o.valor}
-                >
-                  {o.texto}
-                </BotonConmutador>
-              ))}
+              <GrupoBotones>
+                {OPCIONES_AL_ABRIR.map((o) => (
+                  <BotonConmutador
+                    key={o.valor}
+                    name="al_abrir"
+                    value={o.valor}
+                    aria-pressed={alAbrir === o.valor}
+                    variante="secundario"
+                    tamano="pequeno"
+                    data-al-abrir={o.valor}
+                  >
+                    {o.texto}
+                  </BotonConmutador>
+                ))}
+              </GrupoBotones>
             </form>
           </Seccion>,
         )}

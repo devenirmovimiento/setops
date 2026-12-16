@@ -1,6 +1,7 @@
 import { cambiarTema } from "../acciones";
 import type { Tema } from "@/lib/tema";
 import { BotonConmutador } from "./boton-conmutador";
+import { GrupoBotones } from "./boton";
 
 const OPCIONES: { valor: Tema; texto: string }[] = [
   { valor: "auto", texto: "Auto" },
@@ -15,18 +16,20 @@ const OPCIONES: { valor: Tema; texto: string }[] = [
 export function ConmutadorTema({ tema }: { tema: Tema }) {
   return (
     <form action={cambiarTema} className="conmutador-tema" aria-label="Tema de colores">
-      {OPCIONES.map((o) => (
-        <BotonConmutador
-          key={o.valor}
-          name="tema"
-          value={o.valor}
-          aria-pressed={tema === o.valor}
-          variante="secundario"
-          tamano="pequeno"
-        >
-          {o.texto}
-        </BotonConmutador>
-      ))}
+      <GrupoBotones>
+        {OPCIONES.map((o) => (
+          <BotonConmutador
+            key={o.valor}
+            name="tema"
+            value={o.valor}
+            aria-pressed={tema === o.valor}
+            variante="secundario"
+            tamano="pequeno"
+          >
+            {o.texto}
+          </BotonConmutador>
+        ))}
+      </GrupoBotones>
     </form>
   );
 }

@@ -1,5 +1,5 @@
-import type { ComponentProps, ReactNode } from "react";
-import { BotonBardioc } from "./bardioc";
+import { Children, type ComponentProps, type ReactNode } from "react";
+import { BotonBardioc, GrupoBotonesShadcn } from "./bardioc";
 import Enlace from "./enlace";
 import { conRutaBase } from "@/lib/ruta-base";
 
@@ -163,5 +163,40 @@ export function BotonEnlace({
     <BotonBardioc asChild variant={VARIANTE_BARDIOC[variante ?? "primario"]} size={TAMANO_BARDIOC[tamano ?? "normal"]}>
       {enlace}
     </BotonBardioc>
+  );
+}
+
+/**
+ * Botones que van juntos: los conmutadores (el tema, la densidad, los atajos, el modo a mano de
+ * una salida…, con `aria-pressed`) y las opciones de un `SelectorSegmentado` (enlaces con
+ * `aria-current`). Es el `ButtonGroup` de las primitivas de shadcn de @bardioc/ui, un `<div
+ * role="group">`: `etiqueta` es su nombre (o `aria-labelledby`, si lo nombra un texto que ya
+ * está a la vista). Con `lista`, es una lista (`role="list"`, cada botón en su elemento): el
+ * lector de pantalla dice cuántas opciones hay, como la `<ul>` de antes.
+ *
+ * Shadcn pega los botones en una sola pieza; aquí van sueltos, separados, y bajan de línea si
+ * no caben (un selector de seis periodos no cabe en 390 px). Sus reglas, en
+ * `estilos/componentes/botones.css`.
+ */
+export function GrupoBotones({
+  etiqueta,
+  lista,
+  className,
+  children,
+  ...resto
+}: Omit<ComponentProps<"div">, "role"> & { etiqueta?: string; lista?: boolean }) {
+  return (
+    <GrupoBotonesShadcn
+      aria-label={etiqueta}
+      role={lista ? "list" : undefined}
+      className={["grupo-botones", className].filter(Boolean).join(" ")}
+      {...resto}
+    >
+      {lista
+        ? Children.map(children, (hijo) =>
+            hijo === null || hijo === undefined || hijo === false ? null : <span role="listitem">{hijo}</span>,
+          )
+        : children}
+    </GrupoBotonesShadcn>
   );
 }

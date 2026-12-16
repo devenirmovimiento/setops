@@ -40,6 +40,7 @@ export {
   Empty as VacioShadcn,
   EmptyHeader as CabeceraVacioShadcn,
   EmptyMedia as DibujoVacioShadcn,
+  ButtonGroup as GrupoBotonesShadcn,
 } from "@bardioc/ui/shadcn";
 
 /**

@@ -9,14 +9,13 @@
   align-self: center;
 }
 
-/* Conmutador de tema (Auto / Claro / Oscuro): el activo, relleno como el botón principal. El
-   de los atajos de teclado y el de qué abre el icono (/sistema) son iguales. */
+/* Conmutador de tema (Auto / Claro / Oscuro), en un `GrupoBotones` (botones.css: el activo,
+   relleno como el botón principal). El de los atajos de teclado y el de qué abre el icono
+   (/sistema) son iguales. */
 .conmutador-tema,
 .conmutador-atajos,
 .conmutador-al-abrir {
   align-self: center;
-  display: inline-flex;
-  gap: var(--espacio-2);
 }
 
 .titulo-seccion {
