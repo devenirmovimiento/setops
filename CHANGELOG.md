@@ -15,6 +15,10 @@ publica: «Publicar una versión» en [README.md](README.md).
   Con una contraseña puesta (para entrar sin Home Assistant, por el puerto directo), el panel
   la pedía también a quien ya había entrado en Home Assistant. Ahora la app da la sesión de
   setops a todo lo que llega por ingress; el puerto directo la sigue pidiendo.
+- (web) **En la demo, el aviso «En la demo no se puede modificar nada» sale encima de los
+  modales.** Al enviar un formulario de un modal (el «Anotar» en un toque del panel), el aviso
+  se pinta dentro del modal como `popover`: se lee entero a 390 y a 1280 px y su `aria-live`
+  no queda en la parte inerte. Lo comprueba un e2e nuevo en `tests/e2e/demo.e2e.ts`.
 
 ## Web 0.22.0 — 2026-12-16
 

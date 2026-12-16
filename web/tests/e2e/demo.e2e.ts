@@ -415,4 +415,65 @@ describe("modo demo", () => {
     await contexto.close();
     expect(recuento()).toEqual(antes);
   });
+
+  it.skipIf(!navegador)("con un modal abierto, el aviso sale entero encima de él y fuera de lo inerte", { timeout: 60_000 }, async () => {
+    const [cultivo] = idsDe("SELECT id FROM cultivos WHERE fin IS NULL ORDER BY id");
+    const antes = recuento();
+    for (const viewport of [
+      { width: 390, height: 844 },
+      { width: 1280, height: 800 },
+    ]) {
+      const contexto = await navegador!.newContext({ locale: "es-ES", viewport });
+      const p = await contexto.newPage();
+      const peticiones: string[] = [];
+      p.on("request", (r) => {
+        if (r.method() !== "GET" && r.method() !== "HEAD") peticiones.push(`${r.method()} ${r.url()}`);
+      });
+      await p.goto(`${e.url}/inicio`);
+      // «Anotar» en un toque: el modal del panel de inicio.
+      await p.locator(`[data-anotar-un-toque="${cultivo}"]`).first().click();
+      const dialogo = p.locator(`dialog[data-dialogo-un-toque="${cultivo}"]`);
+      await expect.poll(() => dialogo.evaluate((d: HTMLDialogElement) => d.matches(":modal"))).toBe(true);
+      await dialogo.locator('input[name="texto"]').fill("No se guarda");
+      await dialogo.locator("[data-enviar-un-toque]").click();
+      const aviso = p.locator("[data-aviso-demo]");
+      await expect.poll(() => aviso.count(), { timeout: 10_000 }).toBe(1);
+      expect(await aviso.textContent()).toContain("En la demo no se puede modificar nada");
+      // Termina de entrar (la animación del modal) antes de medir.
+      await p.waitForTimeout(400);
+      const medida = await aviso.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        const dentro = r.left >= 0 && r.top >= 0 && r.right <= window.innerWidth && r.bottom <= window.innerHeight;
+        // Las cuatro esquinas (un poco hacia dentro) y el centro: lo de arriba es el aviso (o, en
+        // sus esquinas redondeadas, la guarda que lo contiene).
+        const guarda = el.closest("[aria-live]") ?? el;
+        const puntos = [
+          [r.left + 3, r.top + 3],
+          [r.right - 3, r.top + 3],
+          [r.left + 3, r.bottom - 3],
+          [r.right - 3, r.bottom - 3],
+          [r.left + r.width / 2, r.top + r.height / 2],
+        ];
+        const tapados = puntos
+          .map(([x, y]) => document.elementFromPoint(x, y))
+          .filter((arriba) => !arriba || !guarda.contains(arriba))
+          .map((arriba) => arriba?.outerHTML.slice(0, 80) ?? "nada");
+        // Dentro del modal abierto (lo único que no es inerte) y en la región que se lee.
+        const modal = el.closest("dialog");
+        const region = el.closest("[aria-live]");
+        return {
+          dentro,
+          tapados,
+          enModal: modal !== null && modal.matches(":modal"),
+          region: region !== null && modal !== null && modal.contains(region),
+        };
+      });
+      expect(medida, `${viewport.width} px`).toEqual({ dentro: true, tapados: [], enModal: true, region: true });
+      // El modal sigue abierto y no se ha enviado nada.
+      expect(await dialogo.evaluate((d: HTMLDialogElement) => d.open)).toBe(true);
+      expect(peticiones).toEqual([]);
+      await contexto.close();
+    }
+    expect(recuento()).toEqual(antes);
+  });
 });
