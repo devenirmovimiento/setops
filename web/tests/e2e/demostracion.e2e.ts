@@ -174,7 +174,7 @@ describe("web con una base sembrada", () => {
     const caja2 = estacion("caja2");
     const historico = (await html(`/estaciones/${caja1.id}/historico?rango=7d`)).replaceAll("<!-- -->", "");
     expect(historico).toContain('id="actividad"');
-    expect(historico).toMatch(/<tr role="row" data-salida-actividad="ventilador"><th scope="row" role="rowheader">Ventilador<\/th>/);
+    expect(historico).toMatch(/<tr (?=[^>]*role="row")[^>]*data-salida-actividad="ventilador"><th (?=[^>]*scope="row")[^>]*role="rowheader">Ventilador<\/th>/);
     // caja1 tiene el consumo sembrado: estima, con su dato de partida.
     expect(historico).toContain("data-estimacion");
     expect(historico).toMatch(/<small[^>]*data-dato-partida[^>]*>a 300 ml\/h<\/small>/);
@@ -244,10 +244,10 @@ describe("web con una base sembrada", () => {
     const historico = (await html(`/estaciones/${caja1.id}/historico?rango=7d`)).replaceAll("<!-- -->", "");
     // Una fila por salida añadida en la actividad, por función como en «Ahora» (el atomizador C
     // junto a A y B), con su estimación.
-    const filas = [...historico.matchAll(/<tr role="row" data-salida-actividad="([a-z_]+)">/g)].map((m) => m[1]);
+    const filas = [...historico.matchAll(/<tr (?=[^>]*role="row")[^>]*data-salida-actividad="([a-z_]+)">/g)].map((m) => m[1]);
     expect(filas).toEqual(["atomizador_a", "atomizador_b", "atomizador_c", "ventilador", "ventilador_int", "calentador", "luz", "bomba"]);
-    expect(historico).toMatch(/<tr role="row" data-salida-actividad="atomizador_c"><th scope="row" role="rowheader">Atomizador C<\/th>/);
-    expect(historico).toMatch(/<tr role="row" data-salida-actividad="atomizador_c">[\s\S]*?a 300 ml\/h[\s\S]*?<\/tr>/);
+    expect(historico).toMatch(/<tr (?=[^>]*role="row")[^>]*data-salida-actividad="atomizador_c"><th (?=[^>]*scope="row")[^>]*role="rowheader">Atomizador C<\/th>/);
+    expect(historico).toMatch(/<tr (?=[^>]*role="row")[^>]*data-salida-actividad="atomizador_c">[\s\S]*?a 300 ml\/h[\s\S]*?<\/tr>/);
     expect(historico).toContain("Luz: tiempo encendida por día");
     // Franjas bajo las gráficas de lo que mueven: el tercer atomizador con la humedad, el
     // ventilador interior con el CO₂.
