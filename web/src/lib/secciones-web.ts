@@ -72,7 +72,7 @@ export const SUBSECCIONES_SISTEMA = [
 export type SubseccionSistema = (typeof SUBSECCIONES_SISTEMA)[number]["id"];
 
 /**
- * Referencia: lo que se consulta y no se configura. Hasta diciembre de 2026 eran pestañas de
+ * Referencia: lo que se consulta y no se configura, también cómo empezar. Hasta diciembre de 2026 eran pestañas de
  * Sistema (/sistema/ayuda, /sistema/novedades, /cableado y /sistema/componentes): esas
  * direcciones redirigen aquí (`REDIRECCIONES_REFERENCIA`, next.config.ts) y su ámbito en las
  * vistas sigue siendo el de entonces (src/lib/vistas-claves.ts). `/referencia` lleva a la ayuda
@@ -81,6 +81,9 @@ export type SubseccionSistema = (typeof SUBSECCIONES_SISTEMA)[number]["id"];
 export const SUBSECCIONES_REFERENCIA = [
   { id: "ayuda", titulo: "Ayuda", href: "/referencia/ayuda" },
   { id: "novedades", titulo: "Novedades", href: "/referencia/novedades" },
+  // El recorrido de quien empieza: la caja, dónde se ve (Docker, Home Assistant o, más adelante,
+  // solo la caja) y lo de después (src/lib/empezar.ts). Va delante de Construir: es su paso 1.
+  { id: "empezar", titulo: "Cómo empezar", href: "/referencia/empezar" },
   // La guía de construcción de una estación, de la caja vacía a la caja en marcha (contenido en
   // MDX: src/app/referencia/construir/guia.mdx). Va junto a Cableado: las dos son el montaje.
   { id: "construir", titulo: "Construir", href: "/referencia/construir" },
@@ -97,6 +100,8 @@ export const REDIRECCIONES_REFERENCIA = [
   { source: "/cableado", destination: "/referencia/cableado" },
   // La dirección corta de la guía de construcción (la que se cita en la documentación).
   { source: "/construir", destination: "/referencia/construir" },
+  // La dirección corta de «Cómo empezar» (la del README del repositorio y la demo).
+  { source: "/empezar", destination: "/referencia/empezar" },
   { source: "/sistema/componentes", destination: "/referencia/componentes" },
   { source: "/sistema/componentes/:resto*", destination: "/referencia/componentes/:resto*" },
 ] as const;

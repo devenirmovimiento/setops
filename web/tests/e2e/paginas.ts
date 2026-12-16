@@ -78,6 +78,7 @@ export function pantallasAccesibilidad({ estacion, cultivo, insumo, regla }: Ids
     "/sistema/version",
     "/sistema/vistas",
     "/referencia/ayuda",
+    "/referencia/empezar",
     "/referencia/construir",
     "/referencia/componentes",
     "/referencia/componentes/botones",
@@ -144,6 +145,7 @@ export function paginasMovil({ estacion, cultivo, insumo, regla }: IdsPaginas): 
     "/referencia/ayuda",
     "/referencia/novedades",
     "/referencia/cableado",
+    "/referencia/empezar",
     "/referencia/construir",
     "/referencia/componentes/botones",
   ];

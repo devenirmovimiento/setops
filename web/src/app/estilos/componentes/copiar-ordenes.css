@@ -1,0 +1,36 @@
+/* 4. Componentes · Órdenes para copiar (`CopiarOrdenes`, componentes/copiar-ordenes.tsx): el
+   bloque de órdenes de la terminal con su «Copiar», en la portada de la demo y en «Cómo
+   empezar» (/referencia/empezar). */
+
+.copiar-ordenes {
+  display: grid;
+  gap: var(--espacio-3);
+  padding: var(--espacio-4) var(--espacio-5);
+  border-radius: var(--radio);
+  background: var(--superficie-hundida);
+  border: var(--grosor-fino) solid var(--borde-sutil);
+}
+
+.copiar-ordenes pre {
+  margin: 0;
+  /* Las órdenes parten de línea (la dirección del instalador es larga) en vez de desbordar. */
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-family: var(--fuente-mono);
+  font-size: var(--letra-pequena);
+  line-height: var(--interlinea-media);
+}
+
+.copiar-ordenes-pie {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--espacio-4);
+}
+
+/* Al imprimir, las órdenes sin el botón. */
+@media print {
+  .copiar-ordenes-pie {
+    display: none;
+  }
+}

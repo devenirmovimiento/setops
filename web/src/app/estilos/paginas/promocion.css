@@ -1,7 +1,7 @@
 /* 5. Páginas · Promoción (`/` en modo demo, src/app/componentes/promocion.tsx): titular, una
    caja en vivo a tamaño grande, capturas reales de la web, cuatro mensajes con su dibujo,
-   cómo instalarlo (con el bloque de órdenes de copiar-ordenes.tsx) y «Ver la demo». Sin
-   barra lateral. */
+   cómo empezar en tres pasos (lo entero, en /referencia/empezar) y «Ver la demo». Sin barra
+   lateral. */
 
 .promocion {
   display: grid;
@@ -152,10 +152,10 @@
   line-height: var(--interlinea-lectura);
 }
 
-/* Cómo instalarlo: a ancho de lectura, con el bloque de órdenes que parte y se copia. */
+/* Cómo empezar: a ancho de lectura, los tres pasos numerados y el enlace a la página entera. */
 .promocion-instalar {
   display: grid;
-  gap: var(--espacio-4);
+  gap: var(--espacio-5);
   max-width: var(--ancho-lectura);
 }
 
@@ -164,30 +164,74 @@
   margin: 0;
 }
 
-.copiar-ordenes {
+/* Cada paso con su número grande al lado, en el acento de la web. */
+.promocion-pasos {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--espacio-6);
+  counter-reset: paso;
+}
+
+.promocion-pasos > li {
+  display: grid;
+  grid-template-columns: 2.5rem minmax(0, 1fr);
+  column-gap: var(--espacio-4);
+  row-gap: var(--espacio-2);
+  counter-increment: paso;
+}
+
+.promocion-pasos > li::before {
+  content: counter(paso);
+  grid-row: 1 / span 3;
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: var(--radio-pildora);
+  background: var(--acento-fondo);
+  color: var(--acento);
+  font-weight: var(--peso-fuerte);
+  font-size: var(--letra-titulo);
+}
+
+.promocion-pasos h3 {
+  margin: 0;
+  font-size: var(--letra-titulo);
+  line-height: var(--interlinea-titulo);
+  align-self: center;
+}
+
+.promocion-pasos p {
+  color: var(--texto-secundario);
+  line-height: var(--interlinea-lectura);
+}
+
+/* Las tres formas de ver las cajas, una por línea: el nombre y, debajo, su frase. */
+.promocion-opciones {
+  list-style: none;
+  margin: 0;
+  padding: 0;
   display: grid;
   gap: var(--espacio-3);
-  padding: var(--espacio-4) var(--espacio-5);
-  border-radius: var(--radio);
-  background: var(--superficie-hundida);
-  border: var(--grosor-fino) solid var(--borde-sutil);
 }
 
-.copiar-ordenes pre {
-  margin: 0;
-  /* Las órdenes parten de línea (la dirección del instalador es larga) en vez de desbordar. */
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  font-family: var(--fuente-mono);
-  font-size: var(--letra-pequena);
-  line-height: var(--interlinea-media);
-}
-
-.copiar-ordenes-pie {
+.promocion-opciones > li {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: flex-end;
-  gap: var(--espacio-4);
+  gap: var(--espacio-1) var(--espacio-3);
+  padding: var(--espacio-3) var(--espacio-4);
+  border: var(--grosor-fino) solid var(--borde-sutil);
+  border-radius: var(--radio-pequeno);
+  background: var(--superficie-papel);
+}
+
+.promocion-opcion-resumen {
+  flex-basis: 100%;
+  color: var(--texto-secundario);
+  line-height: var(--interlinea-lectura);
 }
 
 .promocion-pie {
@@ -222,9 +266,5 @@
 @media print {
   .promocion-captura img {
     box-shadow: none;
-  }
-
-  .copiar-ordenes-pie {
-    display: none;
   }
 }
