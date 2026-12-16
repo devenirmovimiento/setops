@@ -6,7 +6,7 @@
 // servidor (src/app/inventario/acciones.ts).
 
 import { Boton } from "./boton";
-import { Campo } from "./campo";
+import { Campo, ConUnidad } from "./campo";
 import { useState } from "react";
 import {
   CATEGORIAS_INSUMO,
@@ -288,13 +288,12 @@ export function FormularioSugeridos({ sugeridos }: { sugeridos: Sugerido[] }) {
                   </span>
                 </th>
                 <td>
-                  <span className="con-unidad fila fila-continua">
+                  <ConUnidad unidad={abreviaturaUnidad(s.unidad)}>
                     <input name={`${campo}-existencias`} inputMode="decimal" autoComplete="off" aria-label={`Cuánto hay de «${s.nombre}»`} />
-                    <span className="unidad">{abreviaturaUnidad(s.unidad)}</span>
-                  </span>
+                  </ConUnidad>
                 </td>
                 <td>
-                  <span className="con-unidad fila fila-continua">
+                  <ConUnidad unidad={abreviaturaUnidad(s.unidad)}>
                     <input
                       name={`${campo}-minimo`}
                       inputMode="decimal"
@@ -302,8 +301,7 @@ export function FormularioSugeridos({ sugeridos }: { sugeridos: Sugerido[] }) {
                       defaultValue={paraCampo(s.minimo)}
                       aria-label={`Mínimo de «${s.nombre}»`}
                     />
-                    <span className="unidad">{abreviaturaUnidad(s.unidad)}</span>
-                  </span>
+                  </ConUnidad>
                 </td>
               </tr>
             );

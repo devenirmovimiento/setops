@@ -12,7 +12,7 @@ import { EJEMPLOS_TAREA, LONGITUD_TAREA, TIPOS_TAREA, type TipoTarea } from "@/l
 import { crear, editar, type EstadoTarea } from "../tareas/acciones";
 import { MensajeResultado } from "./compartidos";
 import { Boton } from "@/app/componentes/boton";
-import { Campo, CampoCasilla } from "@/app/componentes/campo";
+import { Campo, CampoCasilla, ConUnidad } from "@/app/componentes/campo";
 import { Plegable } from "./plegable";
 import { prepararPlegado } from "./transicion-tarea";
 import { useAccionFormulario } from "./usar-accion-formulario";
@@ -161,18 +161,18 @@ export function FormularioTarea({
             etiqueta="Se repite"
             extra={
               repite ? (
-                <span className="con-unidad fila fila-continua aparece">
-                  <span className="unidad">cada</span>
-                  <input
-                    name="repetir_dias"
-                    inputMode="numeric"
-                    required
-                    defaultValue={String(tarea?.repetir_dias ?? 7)}
-                    aria-label="Cada cuántos días se repite"
-                    autoComplete="off"
-                  />
-                  <span className="unidad">días</span>
-                </span>
+                <div className="repetir-cada aparece">
+                  <ConUnidad antes="cada" unidad="días">
+                    <input
+                      name="repetir_dias"
+                      inputMode="numeric"
+                      required
+                      defaultValue={String(tarea?.repetir_dias ?? 7)}
+                      aria-label="Cada cuántos días se repite"
+                      autoComplete="off"
+                    />
+                  </ConUnidad>
+                </div>
               ) : null
             }
           >

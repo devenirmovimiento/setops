@@ -23,6 +23,7 @@ import { BotonHecha, FormularioTarea, type TareaEnFormulario } from "./formulari
 import { EnlacePanel, PanelDerecho, enlacePanel } from "./panel-derecho";
 import { TablaDatos, type ColumnaTabla, type UrlTabla } from "./tabla";
 import { Boton } from "@/app/componentes/boton";
+import { ConUnidad } from "./campo";
 import { Plegable } from "./plegable";
 import { TransicionTarea } from "./transicion-tarea";
 import { BotonBorrar, MenuAcciones } from "./menu-acciones";
@@ -121,16 +122,9 @@ export function ListaTareas({
                   // Hacer la tarea de compra de un insumo ofrece apuntar lo comprado a la vez.
                   <form action={completarConEntrada} className="tarea-mantenimiento tarea-compra fila" data-compra-insumo={t.insumo_id}>
                     <input type="hidden" name="id" value={t.id} />
-                    <span className="con-unidad fila fila-continua">
-                      <input
-                        name="cantidad"
-                        inputMode="decimal"
-                        autoComplete="off"
-                        aria-label={`Cuánto has comprado (${t.insumo_unidad ?? ""})`}
-                        placeholder="Cantidad"
-                      />
-                      <span className="unidad">{abreviaturaUnidad(t.insumo_unidad)}</span>
-                    </span>
+                    <ConUnidad unidad={abreviaturaUnidad(t.insumo_unidad)}>
+                      <input name="cantidad" inputMode="decimal" autoComplete="off" aria-label="Cuánto has comprado" placeholder="Cantidad" />
+                    </ConUnidad>
                     <Boton type="submit" variante="secundario" tamano="pequeno" data-hecha-y-apuntada>
                       Hecha y apuntar la compra
                     </Boton>

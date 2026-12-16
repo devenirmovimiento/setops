@@ -13,7 +13,15 @@ import type { ComponentProps } from "react";
 import { buttonVariants } from "@bardioc/ui/shadcn";
 import Enlace from "./enlace";
 
-export { Button as BotonBardioc, Badge as InsigniaBardioc, Input as EntradaBardioc } from "@bardioc/ui/components";
+export {
+  Button as BotonBardioc,
+  Badge as InsigniaBardioc,
+  Input as EntradaBardioc,
+  InputGroup as GrupoEntradaBardioc,
+  InputGroupInput as EntradaDeGrupoBardioc,
+  InputGroupAddon as AnadidoGrupoBardioc,
+  InputGroupText as TextoGrupoBardioc,
+} from "@bardioc/ui/components";
 export {
   Textarea as AreaTextoShadcn,
   Table as TablaShadcn,

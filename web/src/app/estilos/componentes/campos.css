@@ -42,6 +42,43 @@
   min-width: 2rem;
 }
 
+/* Con la unidad dentro del borde (`unidad` de Campo y `ConUnidad`): el `InputGroup` de Bardioc,
+   como los campos de Home Assistant. El borde, el foco y el error son del grupo; el control de
+   dentro va sin borde, de alto a alto, y la unidad pegada a la derecha. Bardioc lo deja en 32 px:
+   aquí, el alto de los demás campos. */
+.con-unidad[data-slot="input-group"] {
+  height: auto;
+  min-height: 2.5rem;
+}
+
+.con-unidad [data-slot="input-group-control"] {
+  align-self: stretch;
+  height: auto;
+  min-height: 0;
+  font-size: var(--letra-base);
+}
+
+/* La unidad, en la letra normal de las de Home Assistant (Bardioc la pone en negrita). */
+.con-unidad [data-slot="input-group-addon"] {
+  font-weight: var(--peso-normal);
+}
+
+.con-unidad[data-slot="input-group"] .unidad {
+  min-width: 0;
+}
+
+/* Donde el hueco lo pone otro (una celda de tabla, la compra de una tarea, «cada 7 días»), el
+   grupo mide lo que una cifra corta con su unidad. */
+.tabla-sugeridos .con-unidad,
+.tarea-compra .con-unidad {
+  width: 9rem;
+}
+
+.repetir-cada {
+  max-width: 13rem;
+  margin-top: var(--espacio-2);
+}
+
 .campo small {
   font-size: var(--letra-pequena);
 }
@@ -69,12 +106,13 @@
   height: auto;
 }
 
-.campo.cambiado input {
+/* Lo cambiado y lo inválido, en el borde y el fondo del control o, con unidad, de su grupo. */
+.campo.cambiado :is(input:not([data-slot="input-group-control"]), [data-slot="input-group"]) {
   border-color: var(--aviso-borde);
   background: var(--aviso-fondo);
 }
 
-.campo.invalido :is(input, select, textarea) {
+.campo.invalido :is(input:not([data-slot="input-group-control"]), select, textarea, [data-slot="input-group"]) {
   border-color: var(--peligro-borde);
   background: var(--peligro-fondo);
 }
@@ -189,9 +227,8 @@
     grid-row: 1;
   }
 
-  .campos-en-fila .con-unidad input {
-    width: 5.5rem;
-    min-width: 0;
+  .campos-en-fila .con-unidad {
+    width: 8rem;
   }
 
   /* Las horas de la variante de noche, con el reloj del navegador al lado. */
@@ -275,8 +312,14 @@
     min-height: var(--toque-min);
   }
 
-  .campo :is([data-slot="input"], [data-slot="textarea"]) {
+  .campo :is([data-slot="input"], [data-slot="textarea"]),
+  .con-unidad[data-slot="input-group"] {
     min-height: var(--toque-min);
+  }
+
+  /* El de dentro de un grupo ya está en uno de 44 px: lo llena. */
+  .con-unidad [data-slot="input-group-control"] {
+    min-height: 0;
   }
 }
 
