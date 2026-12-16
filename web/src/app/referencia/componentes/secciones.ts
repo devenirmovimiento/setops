@@ -21,6 +21,7 @@ export const SECCIONES_CATALOGO = [
   { id: "vistas", titulo: "Vistas: casillas y desplegable" },
   { id: "tarjetas", titulo: "Tarjetas" },
   { id: "composicion", titulo: "Composición: pila, fila, rejilla y lista" },
+  { id: "lista-datos", titulo: "Lista de datos" },
   { id: "tabla", titulo: "Tabla" },
   { id: "tabla-datos", titulo: "Tabla de datos" },
   { id: "campos", titulo: "Campos de formulario" },

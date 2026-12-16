@@ -42,6 +42,7 @@ import { MenuSalida } from "@/app/componentes/menu-salida";
 import { opcionesSalida } from "@/lib/menu-salida";
 import { contextoDe, estadoSalida, motivoBreve } from "@/lib/explicacion";
 import { formatoFecha } from "@/lib/fechas";
+import { Dato, ListaDatos } from "@/app/componentes/lista-datos";
 
 export { rutaPlaca };
 
@@ -90,16 +91,6 @@ export function AvisoComposicionVista({ datos, zona }: { datos: DatosPlaca; zona
       último que la web vio, el <Hora ms={datos.composicionVista} formato={formatoHora(zona, true)} />. Sin su estado de
       ahora.
     </Aviso>
-  );
-}
-
-/** Un término y su valor en una lista de datos; sin valor, la raya de «sin dato». */
-function Dato({ termino, children, ...data }: { termino: string; children: ReactNode; [k: `data-${string}`]: string }) {
-  return (
-    <div {...data}>
-      <dt>{termino}</dt>
-      <dd>{children ?? "—"}</dd>
-    </div>
   );
 }
 
@@ -171,7 +162,7 @@ export function BloquePlaca({ datos, vista, zona }: { datos: DatosPlaca; vista: 
         </Ayuda>
       }
     >
-      <dl className="datos-placa">
+      <ListaDatos forma="columnas">
         <Dato termino="Chip" data-dato="chip">
           {ficha ? `${ficha.chip.modelo}${profundo ? ` (revisión ${textoRevision(ficha.chip.revision)})` : ""}` : null}
         </Dato>
@@ -227,7 +218,7 @@ export function BloquePlaca({ datos, vista, zona }: { datos: DatosPlaca; vista: 
         <Dato termino="Señal WiFi" data-dato="senal">
           {textoSenal(datos.rssi_dbm)}
         </Dato>
-      </dl>
+      </ListaDatos>
 
       <h3>Diagnóstico</h3>
       {!estado ? (
@@ -244,7 +235,7 @@ export function BloquePlaca({ datos, vista, zona }: { datos: DatosPlaca; vista: 
               actual.
             </p>
           ) : null}
-          <dl className="datos-placa">
+          <ListaDatos forma="columnas">
             <Dato termino="Encendida" data-dato="uptime">
               {caducado ? `llevaba ${duracion(estado.uptime_s)}` : `desde hace ${duracion(estado.uptime_s)}`}
             </Dato>
@@ -266,7 +257,7 @@ export function BloquePlaca({ datos, vista, zona }: { datos: DatosPlaca; vista: 
               </>
             ) : null}
             {filasRed}
-          </dl>
+          </ListaDatos>
           {!diagnostico ? (
             <NoDisponible data-sin-diagnostico>
               Su firmware no da el diagnóstico (motivo del último reinicio, memoria libre y retraso del lazo).
@@ -276,7 +267,7 @@ export function BloquePlaca({ datos, vista, zona }: { datos: DatosPlaca; vista: 
       )}
 
       {/* Sin el último estado no hay lista de diagnóstico donde ponerlas: van en la suya. */}
-      {!estado && filasRed ? <dl className="datos-placa">{filasRed}</dl> : null}
+      {!estado && filasRed ? <ListaDatos forma="columnas">{filasRed}</ListaDatos> : null}
       {ficha
         ? pistasDeFallos(ficha).map((pista) => (
             <p className="meta" key={pista} data-pista-fallo>
@@ -288,14 +279,14 @@ export function BloquePlaca({ datos, vista, zona }: { datos: DatosPlaca; vista: 
       {ficha?.nvs ? (
         <>
           <h3 id="nvs">Memoria de la placa (NVS)</h3>
-          <dl className="datos-placa" data-nvs>
+          <ListaDatos forma="columnas" data-nvs>
             <Dato termino="Entradas" data-dato="nvs-entradas">
               {textoEntradasNvs(ficha.nvs)}
             </Dato>
             <Dato termino="Último error al guardar" data-dato="nvs-error">
               {textoUltimoErrorNvs(ficha.nvs.ultimo_error)}
             </Dato>
-          </dl>
+          </ListaDatos>
           {nvsCasiLlena(ficha.nvs) ? (
             <Aviso tono="aviso" como="p" data-nvs-llena>
               Quedan menos de {NVS_POCAS_LIBRES} entradas libres en la memoria de la placa: los cambios pueden empezar a

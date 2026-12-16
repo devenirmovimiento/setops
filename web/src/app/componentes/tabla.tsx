@@ -245,7 +245,7 @@ export function Tabla<F>({
             {pagina.total !== pagina.sinFiltrar ? ` (filtrado de ${pagina.sinFiltrar})` : ""}
           </p>
           {pagina.paginas > 1 ? (
-            <ContenidoPaginacionShadcn className="tabla-paginas">
+            <ContenidoPaginacionShadcn className="tabla-paginas lista-limpia fila hueco-2">
               <ElementoPaginacionShadcn>
                 {pagina.pagina > 1 ? (
                   <EnlacePaginacionBardioc tamano="default" href={enlace({ pagina: pagina.pagina - 1 })} rel="prev" scroll={false}>
@@ -272,9 +272,9 @@ export function Tabla<F>({
             </ContenidoPaginacionShadcn>
           ) : null}
           {pagina.total > Math.min(...tamanos) ? (
-            <div className="tabla-tamanos">
+            <div className="tabla-tamanos fila hueco-2">
               <span>Por página:</span>
-              <ContenidoPaginacionShadcn>
+              <ContenidoPaginacionShadcn className="lista-limpia fila hueco-2">
                 {tamanos.map((n) => (
                   <ElementoPaginacionShadcn key={n}>
                     {n === pagina.porPagina ? (

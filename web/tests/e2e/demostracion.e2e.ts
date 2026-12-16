@@ -77,9 +77,9 @@ describe("web con una base sembrada", () => {
     expect(pagina).toMatch(/<span[^>]*data-estado-cultivo="cerrado"[^>]*>cerrado<\/span>/);
     // React separa los trozos de texto con comentarios <!-- -->: se quitan para comparar.
     const texto = pagina.replaceAll("<!-- -->", "");
-    expect(texto).toMatch(/<dt>Cosechado<\/dt><dd>1,57 kg en 3 cosechas<\/dd>/);
+    expect(texto).toMatch(/<dt[^>]*>Cosechado<\/dt><dd[^>]*>1,57 kg en 3 cosechas<\/dd>/);
     // 1570 g de 5000 g de sustrato.
-    expect(texto).toMatch(/<dt>Eficiencia biológica<span[^>]*data-ayuda-termino=[\s\S]*?<\/dt><dd>31,4\s?%/);
+    expect(texto).toMatch(/<dt[^>]*>Eficiencia biológica<span[^>]*data-ayuda-termino=[\s\S]*?<\/dt><dd[^>]*>31,4\s?%/);
     const diario = /<ol[^>]*data-diario[^>]*>([\s\S]*?)<\/ol>/.exec(pagina)?.[1] ?? "";
     const tipos = [...diario.matchAll(/data-tipo="([a-z]+)"/g)].map((m) => m[1]);
     expect(tipos).toHaveLength(6);
@@ -95,7 +95,7 @@ describe("web con una base sembrada", () => {
   it("la página del cultivo en curso dice el día en «Resumen» y ofrece cerrarlo en «Ajustes»", async () => {
     const resumen = await html(rutaPaginaCultivo(siembra.cultivos.enCurso, "resumen"));
     expect(resumen).toMatch(/<span[^>]*data-estado-cultivo="en-curso"[^>]*>en curso<\/span>/);
-    expect(resumen.replaceAll("<!-- -->", "")).toMatch(/<dt>Día<\/dt><dd>\d+, desde el /);
+    expect(resumen.replaceAll("<!-- -->", "")).toMatch(/<dt[^>]*>Día<\/dt><dd[^>]*>\d+, desde el /);
     expect(resumen).toContain("Primeras setas");
     expect(resumen).not.toContain("<h2>Cerrar el cultivo</h2>");
     expect(await html(rutaPaginaCultivo(siembra.cultivos.enCurso, "ajustes"))).toContain("<h2>Cerrar el cultivo</h2>");

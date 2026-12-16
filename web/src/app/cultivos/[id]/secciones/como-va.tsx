@@ -23,6 +23,7 @@ import { porcentaje } from "../../../componentes/lista-cultivos";
 import { ResumenActividadMicelio } from "../../../componentes/micelio";
 import { TarjetaEstado } from "../../../componentes/tarjeta-estado";
 import type { ContextoCultivo, PintoresCultivo } from "./contexto";
+import { Dato, ListaDatos } from "@/app/componentes/lista-datos";
 
 type Instantanea = Awaited<ReturnType<ReturnType<typeof recolector>["instantanea"]>>;
 
@@ -113,7 +114,7 @@ export function SeccionComoVa({ ctx, vivoCaja }: { ctx: ContextoCultivo; vivoCaj
             )}
             <h3>Últimas 24 horas</h3>
             {ultimoDia && ultimoDia.minutos_con_dato > 0 ? (
-              <dl className="datos-cultivo" data-ultimo-dia>
+              <ListaDatos data-ultimo-dia>
                 {(
                   [
                     ["Humedad en consigna", ultimoDia.humedad],
@@ -121,16 +122,10 @@ export function SeccionComoVa({ ctx, vivoCaja }: { ctx: ContextoCultivo; vivoCaj
                     ["CO₂ en consigna", ultimoDia.co2],
                   ] as const
                 ).map(([etiqueta, e]) => (
-                  <div key={etiqueta}>
-                    <dt>{etiqueta}</dt>
-                    <dd>{e.en_consigna_pct === null ? "sin datos" : (porcentaje(e.en_consigna_pct) ?? "sin datos")}</dd>
-                  </div>
+                  <Dato termino={etiqueta} key={etiqueta}>{e.en_consigna_pct === null ? "sin datos" : (porcentaje(e.en_consigna_pct) ?? "sin datos")}</Dato>
                 ))}
-                <div>
-                  <dt>Lecturas guardadas</dt>
-                  <dd>{ultimoDia.cobertura_pct === null ? "sin datos" : (porcentaje(ultimoDia.cobertura_pct) ?? "sin datos")}</dd>
-                </div>
-              </dl>
+                <Dato termino="Lecturas guardadas">{ultimoDia.cobertura_pct === null ? "sin datos" : (porcentaje(ultimoDia.cobertura_pct) ?? "sin datos")}</Dato>
+              </ListaDatos>
             ) : (
               <p className="meta">Todavía no hay lecturas de las últimas 24 horas.</p>
             )}

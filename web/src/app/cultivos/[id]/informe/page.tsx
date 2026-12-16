@@ -29,6 +29,7 @@ import { Aviso } from "@/app/componentes/aviso";
 import { CabeceraTarjeta } from "@/app/componentes/tarjeta";
 import { formatoFecha } from "@/lib/fechas";
 import { conRutaBase } from "@/lib/ruta-base";
+import { Dato, ListaDatos } from "@/app/componentes/lista-datos";
 
 export const dynamic = "force-dynamic";
 
@@ -112,68 +113,41 @@ export default async function InformeCultivo({ params }: Props) {
         </header>
 
         <Bloque clave="ficha" titulo="Ficha" className="bloque-informe" data-informe-bloque="ficha">
-          <dl className="datos-cultivo datos-informe">
-            <div>
-              <dt>Especie</dt>
-              <dd>{cultivo.especie || SIN_DATO}</dd>
-            </div>
-            <div>
-              <dt>Receta</dt>
-              <dd>{cultivo.receta ? `«${cultivo.receta}»` : "sin receta"}</dd>
-            </div>
-            <div>
-              <dt>Fechas</dt>
-              <dd>
-                {informe.cerrado ? `Del ${dia(cultivo.inicio)} al ${dia(cultivo.fin!)}` : `Desde el ${dia(cultivo.inicio)}`} ·{" "}
-                {dias(informe.duracion_dias)}
-              </dd>
-            </div>
-            <div>
-              <dt>{informe.estancias.length > 1 ? "Cajas" : "Caja"}</dt>
-              <dd data-informe-cajas>
-                {informe.estancias.length === 0
-                  ? cultivo.estacion_nombre
-                  : informe.estancias
-                      .map((e) => `${e.estacion_nombre} (${dia(e.desde)}${e.hasta !== null ? ` – ${dia(e.hasta)}` : " – hoy"})`)
-                      .join(" → ")}
-              </dd>
-            </div>
-            <div>
-              <dt>Sustrato</dt>
-              <dd>
-                {cultivo.sustrato || "sin indicar"}
-                {cultivo.sustrato_g !== null ? ` (${gramos(cultivo.sustrato_g)})` : ""}
-              </dd>
-            </div>
-            <div>
-              <dt>Origen</dt>
-              <dd>{informe.origen ?? "sin indicar"}</dd>
-            </div>
+          <ListaDatos className="datos-informe">
+            <Dato termino="Especie">{cultivo.especie || SIN_DATO}</Dato>
+            <Dato termino="Receta">{cultivo.receta ? `«${cultivo.receta}»` : "sin receta"}</Dato>
+            <Dato termino="Fechas">
+              {informe.cerrado ? `Del ${dia(cultivo.inicio)} al ${dia(cultivo.fin!)}` : `Desde el ${dia(cultivo.inicio)}`} ·{" "}
+              {dias(informe.duracion_dias)}
+            </Dato>
+            <Dato termino={informe.estancias.length > 1 ? "Cajas" : "Caja"} data-informe-cajas>
+              {informe.estancias.length === 0
+                ? cultivo.estacion_nombre
+                : informe.estancias
+                    .map((e) => `${e.estacion_nombre} (${dia(e.desde)}${e.hasta !== null ? ` – ${dia(e.hasta)}` : " – hoy"})`)
+                    .join(" → ")}
+            </Dato>
+            <Dato termino="Sustrato">
+              {cultivo.sustrato || "sin indicar"}
+              {cultivo.sustrato_g !== null ? ` (${gramos(cultivo.sustrato_g)})` : ""}
+            </Dato>
+            <Dato termino="Origen">{informe.origen ?? "sin indicar"}</Dato>
             {informe.cerrado ? (
-              <div>
-                <dt>Motivo del cierre</dt>
-                <dd data-informe-motivo={cultivo.cierre_motivo ?? ""}>
-                  {cultivo.cierre_motivo ? MOTIVOS_CIERRE[cultivo.cierre_motivo] : "sin indicar"}
-                </dd>
-              </div>
+              <Dato termino="Motivo del cierre" data-informe-motivo={cultivo.cierre_motivo ?? ""}>
+                {cultivo.cierre_motivo ? MOTIVOS_CIERRE[cultivo.cierre_motivo] : "sin indicar"}
+              </Dato>
             ) : null}
-          </dl>
+          </ListaDatos>
           {cultivo.notas ? <p className="notas-cultivo">{cultivo.notas}</p> : null}
         </Bloque>
 
         <Bloque clave="cosechas" titulo="Cosechas" className="bloque-informe" data-informe-bloque="cosechas">
-          <dl className="datos-cultivo datos-informe cifras-informe">
-            <div>
-              <dt>Cosechado</dt>
-              <dd data-informe-total>
-                {gramos(r.total_g)} en {r.cosechas} {r.cosechas === 1 ? "cosecha" : "cosechas"}
-              </dd>
-            </div>
-            <div>
-              <dt>Eficiencia biológica</dt>
-              <dd data-informe-eficiencia>{porcentaje(r.eficiencia_pct) ?? "sin peso del sustrato"}</dd>
-            </div>
-          </dl>
+          <ListaDatos className="datos-informe cifras-informe">
+            <Dato termino="Cosechado" data-informe-total>
+              {gramos(r.total_g)} en {r.cosechas} {r.cosechas === 1 ? "cosecha" : "cosechas"}
+            </Dato>
+            <Dato termino="Eficiencia biológica" data-informe-eficiencia>{porcentaje(r.eficiencia_pct) ?? "sin peso del sustrato"}</Dato>
+          </ListaDatos>
           {r.cosechas === 0 ? (
             <EstadoVacio data-sin-cosechas>No se anotó ninguna cosecha.</EstadoVacio>
           ) : (
@@ -331,53 +305,38 @@ export default async function InformeCultivo({ params }: Props) {
 
         {informe.insumos.lineas.length > 0 || informe.consumo ? (
           <Bloque clave="consumos" titulo="Consumos y coste" className="bloque-informe" data-informe-bloque="consumos">
-            <dl className="datos-cultivo datos-informe">
+            <ListaDatos className="datos-informe">
               {informe.insumos.lineas.length > 0 ? (
-                <div>
-                  <dt>Insumos</dt>
-                  <dd>
-                    {informe.insumos.lineas.map((l) => `${textoCantidad(l.cantidad, l.unidad)} de ${l.nombre}`).join(", ")}
-                    {informe.insumos.coste !== null ? ` · ${textoCoste(informe.insumos.coste)}${informe.insumos.incompleto ? " (alguno sin precio)" : ""}` : ""}
-                  </dd>
-                </div>
+                <Dato termino="Insumos">
+                  {informe.insumos.lineas.map((l) => `${textoCantidad(l.cantidad, l.unidad)} de ${l.nombre}`).join(", ")}
+                  {informe.insumos.coste !== null ? ` · ${textoCoste(informe.insumos.coste)}${informe.insumos.incompleto ? " (alguno sin precio)" : ""}` : ""}
+                </Dato>
               ) : null}
               {informe.consumo ? (
-                <div>
-                  <dt>Energía y agua (estimadas)</dt>
-                  <dd data-informe-consumo>
-                    {[
-                      informe.consumo.energia_kwh !== null ? textoEnergia(informe.consumo.energia_kwh) : null,
-                      informe.consumo.agua_l !== null ? `${textoAgua(informe.consumo.agua_l)} de agua` : null,
-                    ]
-                      .filter(Boolean)
-                      .join(" y ")}
-                    {informe.consumo.compartido ? <span className="meta"> · a partes iguales con los cultivos con los que compartió caja</span> : null}
-                  </dd>
-                </div>
+                <Dato termino="Energía y agua (estimadas)" data-informe-consumo>
+                  {[
+                    informe.consumo.energia_kwh !== null ? textoEnergia(informe.consumo.energia_kwh) : null,
+                    informe.consumo.agua_l !== null ? `${textoAgua(informe.consumo.agua_l)} de agua` : null,
+                  ]
+                    .filter(Boolean)
+                    .join(" y ")}
+                  {informe.consumo.compartido ? <span className="meta"> · a partes iguales con los cultivos con los que compartió caja</span> : null}
+                </Dato>
               ) : null}
               {informe.consumo
                 ? Object.entries(informe.consumo.encendido_s)
                     .filter((e): e is [string, number] => (e[1] ?? 0) > 0)
                     .map(([a, s]) => (
-                      <div key={a}>
-                        <dt>{nombreSalida(a)}</dt>
-                        <dd>{duracion(s)} encendido</dd>
-                      </div>
+                      <Dato termino={nombreSalida(a)} key={a}>{duracion(s)} encendido</Dato>
                     ))
                 : null}
               {hayCoste(informe.coste) ? (
                 <>
-                  <div>
-                    <dt>Coste</dt>
-                    <dd data-informe-coste>{textoCosteTotal(informe.coste)}</dd>
-                  </div>
-                  <div>
-                    <dt>Coste por kilo</dt>
-                    <dd data-informe-coste-kilo={informe.coste.por_kg ?? ""}>{textoCostePorKilo(informe.coste)}</dd>
-                  </div>
+                  <Dato termino="Coste" data-informe-coste>{textoCosteTotal(informe.coste)}</Dato>
+                  <Dato termino="Coste por kilo" data-informe-coste-kilo={informe.coste.por_kg ?? ""}>{textoCostePorKilo(informe.coste)}</Dato>
                 </>
               ) : null}
-            </dl>
+            </ListaDatos>
           </Bloque>
         ) : null}
 

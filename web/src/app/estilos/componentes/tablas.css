@@ -278,20 +278,6 @@
 
 /* La paginación es el `Pagination` de shadcn: «Anterior» y «Siguiente» y los tamaños son sus
    `PaginationLink` (fantasma; el tamaño elegido, con su borde). */
-.tabla-pie ul {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.tabla-paginas,
-.tabla-tamanos {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--espacio-2);
-}
-
 .tabla-pie [data-slot="pagination-link"] {
   text-decoration: none;
 }

@@ -1,29 +1,5 @@
 /* 5. Páginas · Sección «Placas» (/placas y /placas/<id>): las listas de datos y las tablas. */
 
-/* Lista de términos de una placa: el término a la izquierda, en suave, y su valor. */
-.datos-placa {
-  display: grid;
-  grid-template-columns: minmax(8rem, max-content) 1fr;
-  gap: var(--espacio-2) var(--espacio-5);
-  margin: 0;
-  font-family: var(--fuente-datos);
-  font-variant-numeric: tabular-nums;
-}
-
-.datos-placa > div {
-  display: contents;
-}
-
-.datos-placa dt {
-  color: var(--texto-secundario);
-}
-
-.datos-placa dd {
-  margin: 0;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-
 /* main es una rejilla: sin min-width, una tabla ancha ensancha la página en vez de
    desplazarse. */
 .bloque-placa {
@@ -119,18 +95,6 @@
 
 .tabla-placa .estado-salida .detalle-fila {
   margin-top: var(--espacio-1);
-}
-
-/* Contenido estrecho: en «Placas» el valor va debajo de su término. */
-@container contenido (width <= 40rem) {
-  .datos-placa {
-    grid-template-columns: 1fr;
-    gap: 0;
-  }
-
-  .datos-placa dd {
-    margin-bottom: var(--espacio-3);
-  }
 }
 
 /* Contenido estrecho: en «Placa y composición» las tablas de salidas y sensores van en fichas

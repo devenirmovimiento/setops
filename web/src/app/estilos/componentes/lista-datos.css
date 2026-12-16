@@ -1,0 +1,61 @@
+/* 4. Componentes · Lista de datos (`ListaDatos` y `Dato`, componentes/lista-datos.tsx): los datos
+   de un cultivo, una regla, un insumo o una placa, cada uno con su nombre en pequeño y suave.
+   Es el `DescriptionList` de @bardioc/ui (`data-slot="description-list"`), que trae una rejilla
+   de una columna, el nombre en 12 px y el valor en 14: aquí, como antes, los datos en fila y el
+   valor a la letra del texto. */
+
+/* `forma="fila"`: uno al lado del otro, que bajan si no caben; el nombre encima del valor. */
+.lista-datos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espacio-3) var(--espacio-7);
+  margin: 0;
+}
+
+.lista-datos dt {
+  color: var(--texto-secundario);
+  font-size: var(--letra-pequena);
+}
+
+/* Los datos son frases (fechas, insumos, procedencia): en la letra del texto, con las cifras
+   tabulares. */
+.lista-datos dd {
+  margin: 0;
+  font-size: var(--letra-base);
+  font-family: var(--fuente-texto);
+  font-variant-numeric: tabular-nums;
+}
+
+/* `forma="columnas"` (la ficha de una placa): el nombre a la izquierda, en suave, y su valor. */
+.lista-datos-columnas {
+  display: grid;
+  grid-template-columns: minmax(8rem, max-content) 1fr;
+  gap: var(--espacio-2) var(--espacio-5);
+  font-family: var(--fuente-datos);
+}
+
+.lista-datos-columnas > div {
+  display: contents;
+}
+
+.lista-datos-columnas dt {
+  font-size: inherit;
+}
+
+.lista-datos-columnas dd {
+  min-width: 0;
+  font-family: inherit;
+  overflow-wrap: anywhere;
+}
+
+/* Contenido estrecho: el valor va debajo de su nombre. */
+@container contenido (width <= 40rem) {
+  .lista-datos-columnas {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+
+  .lista-datos-columnas dd {
+    margin-bottom: var(--espacio-3);
+  }
+}

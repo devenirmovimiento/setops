@@ -21,6 +21,8 @@ export {
   InputGroupInput as EntradaDeGrupoBardioc,
   InputGroupAddon as AnadidoGrupoBardioc,
   InputGroupText as TextoGrupoBardioc,
+  DescriptionList as ListaDescripcionBardioc,
+  DescriptionListItem as ElementoDescripcionBardioc,
 } from "@bardioc/ui/components";
 export {
   Textarea as AreaTextoShadcn,
