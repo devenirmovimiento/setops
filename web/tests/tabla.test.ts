@@ -238,9 +238,9 @@ describe("componente Tabla", () => {
     const html = pintar();
     expect(html).toMatch(/<caption[^>]*>Setas<\/caption>/);
     expect(html).toMatch(/<div[^>]* tabindex="0" role="region" aria-label="Setas">/);
-    expect([...html.matchAll(/<th scope="col"[^>]*data-columna="([a-z]+)"/g)].map((m) => m[1])).toEqual(["nombre", "caja", "peso", "nota"]);
-    expect(html).toMatch(/<th scope="row"[^>]*>Gírgola<\/th>/);
-    expect(html).toMatch(/<td role="cell"[^>]* data-titulo="Peso">300 g<\/td>/);
+    expect([...html.matchAll(/<th (?=[^>]*scope="col")[^>]*data-columna="([a-z]+)"/g)].map((m) => m[1])).toEqual(["nombre", "caja", "peso", "nota"]);
+    expect(html).toMatch(/<th (?=[^>]*scope="row")[^>]*>Gírgola<\/th>/);
+    expect(html).toMatch(/<td (?=[^>]*role="cell")[^>]* data-titulo="Peso">300 g<\/td>/);
     expect(filas(html)).toEqual([1, 2]);
   });
 
@@ -286,7 +286,7 @@ describe("componente Tabla", () => {
 
   it("la paginación enlaza anterior y siguiente, dice dónde se está y deja elegir el tamaño", () => {
     const p1 = pintar();
-    expect(p1).toMatch(/<nav[^>]* aria-label="Páginas de setas">/);
+    expect(p1).toMatch(/<nav (?=[^>]*aria-label="Páginas de setas")[^>]*data-slot="pagination"[^>]*>/);
     expect(p1).toContain("Del 1 al 2 de 5");
     expect(p1).toContain("Página 1 de 3");
     // En la primera página, «Anterior» no es un enlace.
@@ -319,8 +319,8 @@ describe("componente Tabla", () => {
 
   it("columna de acciones, fila vacía y sin resultados", () => {
     const conAcciones = pintar({}, { acciones: (s: Seta) => createElement("button", { type: "button" }, `Ver ${s.id}`) });
-    expect(conAcciones).toMatch(/<th scope="col" role="columnheader"[^>]* data-columna="acciones">Acciones<\/th>/);
-    expect(conAcciones).toMatch(/<td role="cell"[^>]*><div[^>]*><button type="button">Ver 1<\/button><\/div><\/td>/);
+    expect(conAcciones).toMatch(/<th (?=[^>]*scope="col")(?=[^>]*role="columnheader")[^>]* data-columna="acciones">Acciones<\/th>/);
+    expect(conAcciones).toMatch(/<td (?=[^>]*role="cell")[^>]*><div[^>]*><button type="button">Ver 1<\/button><\/div><\/td>/);
 
     const vacia = pintar({}, { filas: [], vacio: "Aún no hay setas." });
     expect(vacia).toMatch(/<p[^>]* data-vacio="todavia" data-tabla-vacia="sin-datos">Aún no hay setas\.<\/p>/);
@@ -339,15 +339,15 @@ describe("componente Tabla", () => {
       createElement(TablaDatos<Seta>, { titulo: "Setas", columnas: COLUMNAS, filas: SETAS, clave: (s: Seta) => s.id, estrecho: "desplaza" }),
     );
     expect(html).toMatch(/<div[^>]* data-estrecho="desplaza">/);
-    expect((html.match(/<tr>/g) ?? []).length).toBe(6);
+    expect((html.match(/<tr data-slot="table-row"[^>]*>/g) ?? []).length).toBe(6);
     expect(html).not.toMatch(/<a |<form|aria-label="Páginas de|aria-sort| role="table"/);
   });
 
   it("en ficha conserva los roles de tabla y el título de cada celda", () => {
     const html = pintar();
     expect(html).toMatch(/<div[^>]* data-estrecho="fichas">/);
-    expect(html).toContain('<table role="table">');
-    expect(html).toMatch(/<th scope="row" role="rowheader">/);
+    expect(html).toMatch(/<table (?=[^>]*data-slot="table")[^>]*role="table">/);
+    expect(html).toMatch(/<th (?=[^>]*scope="row")[^>]*role="rowheader">/);
     expect(html).toContain('data-titulo="Caja"');
   });
 });
@@ -387,7 +387,7 @@ describe("las tres pantallas que usan la tabla", () => {
       sembrar();
       const html = lista();
       const cerrado = fila(html, "Gírgola A");
-      expect(cerrado).toMatch(/<th scope="row"[^>]*><svg[^>]*data-ilustracion="girgola"[\s\S]*?<\/svg> <a href="\/cultivos\/\d+">Gírgola A<\/a> <span[^>]*data-estado-cultivo="cerrado"[^>]*>cerrado<\/span><span[^>]*>Pleurotus ostreatus · paja<\/span><\/th>/);
+      expect(cerrado).toMatch(/<th (?=[^>]*scope="row")[^>]*><svg[^>]*data-ilustracion="girgola"[\s\S]*?<\/svg> <a href="\/cultivos\/\d+">Gírgola A<\/a> <span[^>]*data-estado-cultivo="cerrado"[^>]*>cerrado<\/span><span[^>]*>Pleurotus ostreatus · paja<\/span><\/th>/);
       expect(cerrado).toContain(`<a href="/estaciones/${caja1}">caja1</a>`);
       expect(texto(cerrado)).toContain("1 oct 2026");
       expect(texto(cerrado)).toContain("21 oct 2026");
@@ -512,7 +512,7 @@ describe("las tres pantallas que usan la tabla", () => {
       const { eventos } = listarEventos(caja1, { porPagina: 5 }, db);
       const html = renderToStaticMarkup(createElement(ListaEventos, { eventos, zona: ZONA }));
       expect((html.match(/<tr[^>]*data-evento="/g) ?? []).length).toBe(5);
-      expect(html).toMatch(/<tr role="row"[^>]* data-evento="\d+" data-tipo="desconexion"><td role="cell"><time dateTime="2096-10-02T07:07:39\.000Z">2 oct 2096, 09:07:39<\/time><\/td><td role="cell"><span[^>]* data-tono="peligro">grave<\/span><\/td><td role="cell"><span[^>]*>Evento 59 de la caja 100%<\/span><\/td><\/tr>/i);
+      expect(html).toMatch(/<tr (?=[^>]*role="row")[^>]* data-evento="\d+" data-tipo="desconexion"><td [^>]*role="cell"><time dateTime="2096-10-02T07:07:39\.000Z">2 oct 2096, 09:07:39<\/time><\/td><td [^>]*role="cell"><span[^>]* data-tono="peligro">grave<\/span><\/td><td [^>]*role="cell"><span[^>]*>Evento 59 de la caja 100%<\/span><\/td><\/tr>/i);
       expect(html).not.toMatch(/<form|<a |aria-label="Páginas de/);
     });
 

@@ -480,8 +480,8 @@ describe("página /informes", () => {
     anotar(cultivo.id, { tipo: "cosecha", peso_g: 250, ts: s.desde_s + 2 * 86_400 }, db);
     const html = await pagina("2026-W48");
     // La tabla común (TablaDatos), con la misma cabecera y caja que las demás.
-    expect(html).toMatch(/<div[^>]*role="region" aria-label="Informe de caja1"><table role="table">/);
-    expect(html).toMatch(/<tr[^>]*data-dato-informe="datos"><th scope="row"[^>]*>Datos<\/th>/);
+    expect(html).toMatch(/<div[^>]*role="region" aria-label="Informe de caja1"><div data-slot="table-container"[^>]*><table (?=[^>]*data-slot="table")[^>]*role="table">/);
+    expect(html).toMatch(/<tr[^>]*data-dato-informe="datos"><th (?=[^>]*scope="row")[^>]*>Datos<\/th>/);
     expect(html).toContain("87,5 %");
     expect(html).toContain("Atomizador A");
     expect(html).toContain("Humedad baja");
