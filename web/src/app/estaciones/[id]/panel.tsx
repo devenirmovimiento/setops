@@ -135,8 +135,10 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
   // Arriba de «Placa y composición»: los avisos de la placa y por qué falta su ficha.
   const cabezaPlaca = pagina === "composicion" ? await ctx.datosPlaca() : null;
 
-  // Un enlace al ancla de una sección plegada (o a algo de dentro) la abre.
-  const conPlegadas = grupos.some((g) => g.secciones.some((s) => SECCIONES_PLEGADAS.has(s.id as IdSeccionEstacion)));
+  // Un enlace al ancla de una sección plegada (o a algo de dentro) la abre. En «Histórico», la
+  // actividad va plegada en el móvil (`#actividad`, secciones/historico.tsx).
+  const conPlegadas =
+    pagina === "historico" || grupos.some((g) => g.secciones.some((s) => SECCIONES_PLEGADAS.has(s.id as IdSeccionEstacion)));
 
   const pintados = await Promise.all(
     grupos.map(async (g) => ({

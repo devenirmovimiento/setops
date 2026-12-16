@@ -167,7 +167,6 @@ export const SIN_TOPE_DE_ALTO: Record<string, string> = {
   "/calendario":
     "va por meses (o semanas) con «Mes anterior» y «Mes siguiente», y en un mes cargado su agenda es tan larga como lo que tenga",
   "/cultivos/[id]/informe": "es el informe para imprimir: una hoja tras otra",
-  "/estaciones/[id]/historico": "una gráfica por medida y por salida, una debajo de otra; partirlas en pestañas no es pequeño",
   "/estaciones/[id]/composicion": "la placa entera: salidas, sensores, el esquema dibujado, sus cambios, la corrección y el consumo",
   "/estaciones/[id]/composicion/armado": "la hoja de armado para imprimir: material, esquema y pasos de cableado",
   "/referencia/cableado": "el configurador con su lista, su esquema y sus pasos de cableado, como la hoja de armado",

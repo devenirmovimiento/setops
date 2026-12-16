@@ -9,6 +9,10 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+- (web) **El «Histórico» de una caja, más corto en el móvil.** La actividad de las salidas (una
+  tarjeta por salida) va plegada en pantallas estrechas, con «Actividad» como título; con sitio
+  se ve abierta como siempre, y un enlace a `#actividad` la abre. A 390 px la página baja de
+  7,1 a 4,3 pantallas en la demo y sale de `SIN_TOPE_DE_ALTO` (`tests/e2e/paginas.ts`).
 - (web) **La línea de vida de un cultivo se toca con el dedo en el móvil.** En «Rendimiento y
   clima», a 390 px, cada foto, cosecha, nota, tarea, fase y caja mide al menos 44 × 44 px sin
   pisarse: un renglón de 44 px por día, columnas de 44 px para las marcas y las fases y las
