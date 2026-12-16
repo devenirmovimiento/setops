@@ -425,7 +425,7 @@
   .barra-filtros-acciones > a,
   /* Los resultados de «Buscar», el nombre en una tarjeta del tablero de fases, las etiquetas
      de una anotación, «Comparar» en la tabla de cultivos, los enlaces del esquema de la placa
-     y del armado, y los índices de la guía y del catálogo. (`.galeria-comparar` y
+     y del armado, y los índices de la guía, de «Cómo empezar» y del catálogo. (`.galeria-comparar` y
      `.enlace-panel` llevan la suya en su hoja.) */
   .buscar-resultados a,
   .tarjeta-tablero-titulo > a,
@@ -434,6 +434,7 @@
   .acciones-esquema a,
   .acciones-informe > a,
   .guia-construir nav a,
+  .empezar-indice a,
   .indice-catalogo a,
   .volver-catalogo > a {
     display: inline-flex;
