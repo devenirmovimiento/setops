@@ -9,6 +9,16 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+- (web) **Más componentes de @bardioc/ui por debajo de los de la web.** Con la misma API en
+  español y el mismo HTML, que sigue funcionando sin JavaScript: la tabla de datos (`Tabla`,
+  `TablaDatos`) es su `Table` y su paginación su `Pagination` (con el enlace de la web, que no
+  recarga la página); los campos con unidad son su `InputGroup`, con la unidad **dentro del borde
+  del campo**, como en Home Assistant, y leída con él (`aria-describedby`), también en los que se
+  escribían a mano (`ConUnidad`: la compra de una tarea, la lista sugerida del inventario, «cada 7
+  días»); las listas de datos de un cultivo, una regla, un insumo, la integración MQTT y una placa
+  son `ListaDatos` y `Dato`, sobre su `DescriptionList`; las teclas, `Tecla`, sobre su `Kbd` (con
+  fondo hundido); y el estado vacío, sobre el `Empty` de shadcn, sin meter ningún título. Las
+  páginas de la tabla tienen ahora el aspecto de botones fantasma y el tamaño elegido, su borde.
 - (web) **El «Histórico» de una caja, más corto en el móvil.** La actividad de las salidas (una
   tarjeta por salida) va plegada en pantallas estrechas, con «Actividad» como título; con sitio
   se ve abierta como siempre, y un enlace a `#actividad` la abre. A 390 px la página baja de
