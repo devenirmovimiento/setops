@@ -37,6 +37,9 @@ export {
   Pagination as PaginacionShadcn,
   PaginationContent as ContenidoPaginacionShadcn,
   PaginationItem as ElementoPaginacionShadcn,
+  Empty as VacioShadcn,
+  EmptyHeader as CabeceraVacioShadcn,
+  EmptyMedia as DibujoVacioShadcn,
 } from "@bardioc/ui/shadcn";
 
 /**

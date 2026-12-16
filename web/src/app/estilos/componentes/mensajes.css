@@ -71,12 +71,19 @@
 
 /* Estado vacío (EstadoVacio): aquí no hay nada todavía. Recuadro discontinuo, para no confundirlo
    con la ayuda. */
+/* El estado vacío (`EstadoVacio`) es el `Empty` de shadcn, que lo centra todo en una caja
+   grande que se estira: aquí, el recuadro discontinuo con el texto a la izquierda, del ancho de
+   su texto. */
 .vacio {
+  display: block;
+  flex: 0 1 auto;
   color: var(--texto-secundario);
   max-width: var(--ancho-lectura);
   border: var(--grosor-fino) dashed var(--borde-control);
   border-radius: var(--radio-pequeno);
   padding: var(--espacio-3) var(--espacio-4);
+  text-align: start;
+  text-wrap: wrap;
 }
 
 /* Lo que no se puede usar ahora, con el porqué (NoDisponible): gris y hundido, con borde

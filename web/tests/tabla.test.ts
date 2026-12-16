@@ -323,13 +323,13 @@ describe("componente Tabla", () => {
     expect(conAcciones).toMatch(/<td (?=[^>]*role="cell")[^>]*><div[^>]*><button type="button">Ver 1<\/button><\/div><\/td>/);
 
     const vacia = pintar({}, { filas: [], vacio: "Aún no hay setas." });
-    expect(vacia).toMatch(/<p[^>]* data-vacio="todavia" data-tabla-vacia="sin-datos">Aún no hay setas\.<\/p>/);
+    expect(vacia).toMatch(/<div[^>]* data-vacio="todavia" data-tabla-vacia="sin-datos"><p>Aún no hay setas\.<\/p><\/div>/);
     expect(vacia).not.toContain("<table");
     expect(vacia).not.toContain("<form");
     expect(vacia).not.toContain('aria-label="Páginas de setas"');
 
     const sinResultados = pintar({ buscar: "trufa", orden: "peso" });
-    expect(sinResultados).toMatch(/<p[^>]* data-vacio="filtro" data-tabla-vacia="filtro">Nada coincide con el filtro\. <a[^>]*href="\/setas\?orden=peso#lista"/);
+    expect(sinResultados).toMatch(/<div[^>]* data-vacio="filtro" data-tabla-vacia="filtro"><p>Nada coincide con el filtro\. <a[^>]*href="\/setas\?orden=peso#lista"/);
     // El formulario sigue ahí para cambiar el filtro.
     expect(sinResultados).toContain('value="trufa"');
   });
