@@ -33,6 +33,19 @@ export interface Termino {
 
 export const TERMINOS = [
   {
+    clave: "estacion",
+    termino: "Estación y caja",
+    breve:
+      "La estación es lo que la web vigila: la placa con su nombre, su conexión, sus consignas y su firmware. La caja es el recinto físico en el que va montada.",
+    explicacion:
+      "Casi siempre son lo mismo visto desde dos lados: se da de alta una estación, y se monta, se abre o se limpia una caja. Cada caja lleva su placa con el firmware de setops, que la regula sola aunque la web esté apagada.",
+    usos: [
+      { texto: "Estaciones", href: "/estaciones" },
+      { texto: "Cómo empezar", href: "/referencia/empezar" },
+      { texto: "Construir una estación", href: "/referencia/construir" },
+    ],
+  },
+  {
     clave: "consigna",
     termino: "Consigna",
     breve:

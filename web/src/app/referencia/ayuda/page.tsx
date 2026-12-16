@@ -49,7 +49,7 @@ export default async function Ayuda() {
           <p className="meta enlaces-tarjeta">
             <a href="#glosario">Glosario</a> <a href="#como-se-hace">Cómo se hace</a> <a href="#problemas">Si algo falla</a>{" "}
             <a href="#atajos">Atajos de teclado</a> <a href="#accesibilidad">Accesibilidad</a>{" "}
-            <Link href="/referencia/novedades">Novedades de esta versión</Link>
+            <Link href="/referencia/empezar">Cómo empezar</Link> <Link href="/referencia/novedades">Novedades de esta versión</Link>
           </p>
         </nav>
       </Seccion>
@@ -182,6 +182,10 @@ export default async function Ayuda() {
             ? "Has descartado la lista de primeros pasos del panel de inicio."
             : "El panel de inicio enseña la lista de primeros pasos mientras quede alguno por hacer."}
         </p>}>
+        <p data-ayuda-empezar>
+          Antes, para instalar la web y tener la primera caja en la red (o para añadir otra):{" "}
+          <Link href="/referencia/empezar">Cómo empezar</Link>.
+        </p>
         {descartados ? (
           <form action={cambiarPrimerosPasos}>
             <Boton type="submit" name="pasos" value="ensenar" variante="secundario">
