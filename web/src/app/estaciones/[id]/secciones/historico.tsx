@@ -17,6 +17,7 @@ import { enlaceCon } from "@/lib/vista";
 import { BloqueActividad } from "../../../componentes/actividad";
 import { Boton } from "../../../componentes/boton";
 import { Campo } from "../../../componentes/campo";
+import { Plegable } from "../../../componentes/plegable";
 import { Explicacion, Seccion, EstadoVacio } from "../../../componentes/compartidos";
 import { Grafica, type ActuadorFranja } from "../../../componentes/grafica";
 import { SelectorSegmentado } from "../../../componentes/selector-segmentado";
@@ -232,37 +233,46 @@ export function SeccionHistorico({ ctx }: { ctx: ContextoPanel }) {
         </Link>
       </p>
       {actividad ? (
-        <div id="actividad">
-          <h3>Actividad</h3>
-          <Explicacion>
-            <p className="ayuda-seccion" data-ayuda-seccion>
-              Cuánto trabajó cada salida en este periodo y, con la potencia y el caudal puestos en «Placa y composición»,
-              la energía y el agua que gastó (estimadas). En el explorador de gráficas (abajo), varias cajas a la vez y
-              fechas libres.
+        // Una tarjeta por salida: en el móvil es lo más largo de la página y lo que menos se
+        // mira, así que ahí va plegado (`plegable-estrecho`, como los grupos de Rendimiento);
+        // con sitio, abierto y con su título de siempre. `#actividad` lo abre (`AbrirPlegada`).
+        <Plegable
+          className="seccion-plegable plegable-estrecho"
+          data-plegable="actividad"
+          resumen={<h3 className="titulo-plegable">Actividad</h3>}
+        >
+          <div id="actividad">
+            <h3>Actividad</h3>
+            <Explicacion>
+              <p className="ayuda-seccion" data-ayuda-seccion>
+                Cuánto trabajó cada salida en este periodo y, con la potencia y el caudal puestos en «Placa y composición»,
+                la energía y el agua que gastó (estimadas). En el explorador de gráficas (abajo), varias cajas a la vez y
+                fechas libres.
+              </p>
+            </Explicacion>
+            <BloqueActividad
+              id="actividad-estacion"
+              actividad={actividad}
+              enlaceConsumo={`${rutaPlaca(estacion.id)}#consumo`}
+              deposito={actividad.deposito}
+              deposito_h={actividad.deposito_h}
+              cultivos={actividad.cultivos.map((c) => ({
+                id: c.cultivo_id,
+                nombre: c.nombre,
+                energia_kwh: c.energia_kwh,
+                agua_l: c.agua_l,
+                coste: c.coste,
+                compartido: c.compartido,
+              }))}
+              graficas={rango !== "24h"}
+            />
+            <p className="meta" data-enlace-actividad>
+              <Link href={enlaceAGraficas({ estaciones: [estacion.id], rango: rango === "24h" ? "7d" : rango, tipo: "actividad" })}>
+                Actividad en el explorador de gráficas
+              </Link>
             </p>
-          </Explicacion>
-          <BloqueActividad
-            id="actividad-estacion"
-            actividad={actividad}
-            enlaceConsumo={`${rutaPlaca(estacion.id)}#consumo`}
-            deposito={actividad.deposito}
-            deposito_h={actividad.deposito_h}
-            cultivos={actividad.cultivos.map((c) => ({
-              id: c.cultivo_id,
-              nombre: c.nombre,
-              energia_kwh: c.energia_kwh,
-              agua_l: c.agua_l,
-              coste: c.coste,
-              compartido: c.compartido,
-            }))}
-            graficas={rango !== "24h"}
-          />
-          <p className="meta" data-enlace-actividad>
-            <Link href={enlaceAGraficas({ estaciones: [estacion.id], rango: rango === "24h" ? "7d" : rango, tipo: "actividad" })}>
-              Actividad en el explorador de gráficas
-            </Link>
-          </p>
-        </div>
+          </div>
+        </Plegable>
       ) : null}
       {profundo ? (
         <div className="exportar">

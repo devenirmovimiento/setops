@@ -9,6 +9,11 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+- (web) **El «Histórico» de una caja, más corto en el móvil.** La actividad de las salidas (una
+  tarjeta por salida) va plegada en pantallas estrechas, con «Actividad» como título; con sitio
+  se ve abierta como siempre, y un enlace a `#actividad` la abre. A 390 px la página baja de
+  7,1 a 4,3 pantallas en la demo y sale de `SIN_TOPE_DE_ALTO` (`tests/e2e/paginas.ts`).
+
 ## Web 0.22.1 — 2026-12-16
 
 - (web) **La app de Home Assistant no pide la contraseña de setops dentro de Home Assistant.**
