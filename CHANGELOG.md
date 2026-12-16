@@ -9,6 +9,12 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+- (web) **La línea de vida de un cultivo se toca con el dedo en el móvil.** En «Rendimiento y
+  clima», a 390 px, cada foto, cosecha, nota, tarea, fase y caja mide al menos 44 × 44 px sin
+  pisarse: un renglón de 44 px por día, columnas de 44 px para las marcas y las fases y las
+  cajas en días enteros. El dibujo se desplaza dentro de su caja con los nombres de las bandas
+  y las fechas fijos. La página vuelve a medirse en `tests/e2e/movil.e2e.ts`.
+
 ## Web 0.22.1 — 2026-12-16
 
 - (web) **La app de Home Assistant no pide la contraseña de setops dentro de Home Assistant.**

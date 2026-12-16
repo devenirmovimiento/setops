@@ -441,6 +441,40 @@ export function posicion(linea: Pick<LineaDeVida, "desde_s" | "hasta_s">, t_s: n
   return Math.round(Math.min(100, Math.max(0, p)) * 1000) / 1000;
 }
 
+/**
+ * Los tramos (fases, cajas) en renglones enteros, para el móvil: allí el eje baja con un renglón
+ * de 44 px por día (`--toque-min`) y un tramo de unas horas no se tocaría. Cada tramo empieza y
+ * acaba en el límite de día más cercano, mide al menos un día y no se monta sobre el anterior
+ * (si dos cambian el mismo día, el segundo baja al siguiente). Devuelve, en el orden de
+ * `tramos`, dónde empieza y cuánto ocupa, en % del eje como `posicion`.
+ */
+export function tramosEnRenglones(
+  dias: Pick<DiaVida, "desde_s" | "hasta_s">[],
+  tramos: { desde_s: number; hasta_s: number }[],
+): { i: number; l: number }[] {
+  const n = dias.length;
+  if (n === 0) return tramos.map(() => ({ i: 0, l: 0 }));
+  /** En qué renglón cae un instante, con decimales (0 al principio del eje, `n` al final). */
+  const renglon = (t: number) => {
+    if (t <= dias[0].desde_s) return 0;
+    const k = dias.findIndex((x) => t < x.hasta_s);
+    if (k === -1) return n;
+    const x = dias[k];
+    return k + (t - x.desde_s) / Math.max(1, x.hasta_s - x.desde_s);
+  };
+  const pct = (k: number) => Math.round((k / n) * 100 * 1000) / 1000;
+  const orden = tramos.map((_, j) => j).sort((a, b) => tramos[a].desde_s - tramos[b].desde_s || a - b);
+  const salida: { i: number; l: number }[] = new Array(tramos.length);
+  let anterior = 0;
+  for (const j of orden) {
+    const desde = Math.min(n - 1, Math.max(Math.round(renglon(tramos[j].desde_s)), anterior));
+    const hasta = Math.min(n, Math.max(Math.round(renglon(tramos[j].hasta_s)), desde + 1));
+    salida[j] = { i: pct(desde), l: pct(hasta - desde) };
+    anterior = hasta;
+  }
+  return salida;
+}
+
 export function construirLineaDeVida(entrada: EntradaLineaDeVida, ahora_s: number, zona: string): LineaDeVida {
   const { cultivo } = entrada;
   const enCurso = cultivo.fin === null;

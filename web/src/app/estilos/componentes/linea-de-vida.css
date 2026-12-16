@@ -425,25 +425,34 @@ details.tabla-vida .lv-numero {
 
 /* Línea de vida de un cultivo (`LineaDeVidaCultivo`) en un hueco estrecho: el eje baja en
    vertical, con un renglón por día y una columna por banda; los mismos `--i` y `--l` pasan de
-   colocar a lo ancho a colocar a lo alto. La compacta se queda como está. */
+   colocar a lo ancho a colocar a lo alto. La compacta se queda como está.
+
+   Todo lo que se toca mide 44 × 44 px (--toque-min) sin pisarse: el renglón de cada día y la
+   columna de cada banda de marcas (fotos, cosechas, incidencias, notas y tareas) miden eso, y
+   las fases y las cajas van en renglones enteros (`--ir` y `--lr`, de `tramosEnRenglones`).
+   Como no cabe en 390 px, el dibujo se desplaza en los dos sentidos dentro de su caja, con los
+   nombres de las bandas fijos arriba y las fechas fijas a la izquierda. */
 @container contenido (width <= 40rem) {
   .linea-de-vida:not([data-compacta]) .lv-zoom {
     display: none;
   }
 
   .linea-de-vida:not([data-compacta]) .lv-desplazable {
-    overflow-x: visible;
+    overflow: auto;
+    max-height: 75svh;
   }
 
   .linea-de-vida:not([data-compacta]) .lv-lienzo {
-    --alto-dia: 1.75rem;
+    --alto-dia: var(--toque-min);
     --alto-etiqueta: 6.5rem;
     display: flex;
-    width: 100%;
+    width: max-content;
+    min-width: 100%;
   }
 
   .linea-de-vida:not([data-compacta]) .lv-banda {
-    flex: 0 0 1.5rem;
+    /* Con su filete de la derecha: lo de dentro, 44 px. */
+    flex: 0 0 calc(var(--toque-min) + var(--grosor-fino));
     flex-direction: column;
     min-width: 0;
     border-bottom: 0;
@@ -455,23 +464,23 @@ details.tabla-vida .lv-numero {
   }
 
   .linea-de-vida:not([data-compacta]) .lv-banda[data-banda="eje"] {
+    position: sticky;
+    left: 0;
+    z-index: var(--capa-esquina);
     flex-basis: 3.25rem;
+    background: var(--superficie-papel);
   }
 
   .linea-de-vida:not([data-compacta]) .lv-banda[data-banda="fases"] {
-    flex: 1.4 1 0;
+    flex: 1.4 0 6rem;
   }
 
   .linea-de-vida:not([data-compacta]) .lv-banda[data-banda="cajas"] {
-    flex: 1 1 0;
+    flex: 1 0 4.5rem;
   }
 
   .linea-de-vida:not([data-compacta]) .lv-banda[data-banda^="clima-"] {
     flex-basis: 1.125rem;
-  }
-
-  .linea-de-vida:not([data-compacta]) .lv-banda[data-banda="fotos"] {
-    flex-basis: 2.75rem;
   }
 
   .linea-de-vida:not([data-compacta]) .lv-etiqueta {
@@ -525,8 +534,8 @@ details.tabla-vida .lv-numero {
   }
 
   .linea-de-vida:not([data-compacta]) .lv-pista .lv-tramo {
-    height: calc(var(--l) * 1%);
-    min-height: var(--espacio-2);
+    top: calc(var(--ir, var(--i)) * 1%);
+    height: calc(var(--lr, var(--l)) * 1%);
     margin: 0 var(--espacio-1);
     font-size: var(--letra-minima);
     line-height: var(--interlinea-compacta);
@@ -554,7 +563,7 @@ details.tabla-vida .lv-numero {
     width: auto;
     height: var(--alto-dia);
     transform: translateY(-50%);
-    padding: 0 var(--espacio-1);
+    padding: var(--espacio-1);
   }
 
   .linea-de-vida:not([data-compacta]) .lv-pista .lv-celda {
