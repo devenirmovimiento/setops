@@ -11,6 +11,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { parse } from "yaml";
+import { COOKIE_SESION, crearValorSesion, sesionValida } from "../src/lib/sesion";
 // @ts-expect-error: script de Node en JavaScript, sin tipos.
 import { RUTA_MARCADORA, aplicar, marcadoraEnFilaDeTexto, preparar, sustituir } from "../docker/ha/ruta-base.mjs";
 import {
@@ -25,6 +26,8 @@ import {
   limpiarLocation,
   servidorDirecto,
   servidorIngress,
+  cabecerasIngress,
+  valorSesion,
   variablesMqtt,
   // @ts-expect-error: script de Node en JavaScript, sin tipos.
 } from "../docker/ha/arrancar.mjs";
@@ -251,6 +254,46 @@ describe("proxy de ingress", () => {
     const rechazada = await fetch(`http://127.0.0.1:${soloOtro}/setops/tareas`);
     expect(rechazada.status).toBe(403);
     expect(vistas).toHaveLength(3); // la raíz y la rechazada no llegan a Next
+  });
+});
+
+describe("sesión de setops por ingress", () => {
+  it("la cookie que firma el arranque es la misma que la de la web y la web la da por buena", () => {
+    expect(valorSesion("secreta", 1_800_000_000)).toBe(crearValorSesion("secreta", 1_800_000_000));
+    expect(sesionValida(valorSesion("secreta"), "secreta")).toBe(true);
+    expect(sesionValida(valorSesion("otra"), "secreta")).toBe(false);
+  });
+
+  it("con contraseña cambia la cookie de sesión del navegador y deja las demás; sin ella no toca nada", () => {
+    const h = cabecerasIngress({ cookie: `setops_tema=oscuro; ${COOKIE_SESION}=viejo.x; otra=1`, host: "h" }, "secreta", 1_800_000_000);
+    expect(h.host).toBe("h");
+    expect(h.cookie).toBe(`setops_tema=oscuro; otra=1; ${COOKIE_SESION}=${crearValorSesion("secreta", 1_800_000_000)}`);
+    expect(cabecerasIngress({}, "secreta").cookie).toMatch(new RegExp(`^${COOKIE_SESION}=\\d+\\.`));
+    const sin = { cookie: "a=1" };
+    expect(cabecerasIngress(sin, null)).toBe(sin);
+  });
+
+  it("de verdad: Next recibe la sesión por ingress", async () => {
+    let cookie = "";
+    const next = http.createServer((pet, res) => {
+      cookie = String(pet.headers.cookie ?? "");
+      res.end("ok");
+    });
+    await new Promise<void>((r) => next.listen(0, "127.0.0.1", () => r()));
+    const puertoNext = (next.address() as AddressInfo).port;
+    const ingress = servidorIngress({ entrada: ENTRADA, puertoNext, clientes: ["127.0.0.1"], clave: "secreta" });
+    await new Promise<void>((r) => ingress.listen(0, "127.0.0.1", () => r()));
+    try {
+      await fetch(`http://127.0.0.1:${(ingress.address() as AddressInfo).port}/setops/tareas`, { headers: { cookie: "setops_tema=claro" } });
+      const valor = /setops_sesion=([^;]+)/.exec(cookie)?.[1];
+      expect(cookie).toContain("setops_tema=claro");
+      expect(sesionValida(valor, "secreta")).toBe(true);
+    } finally {
+      for (const s of [ingress, next]) {
+        s.closeAllConnections();
+        await new Promise((r) => s.close(r));
+      }
+    }
   });
 });
 

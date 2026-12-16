@@ -127,7 +127,12 @@ administrador: `panel_admin`), y el proxy solo acepta las del Supervisor: con `h
 el puerto se comparte con el sistema, y sin ese filtro se podría entrar desde la LAN sin sesión.
 Con el puerto directo (`puerto_web`, arriba) hay además una entrada sin Home Assistant, que solo
 protege la contraseña propia. La contraseña propia de setops (`SETOPS_CLAVE`, opción `clave`) es
-opcional y se suma a la de Home Assistant; su cookie va con `path=/` en la dirección de Home Assistant, como la del tema y la
+opcional y **por ingress no se pide**: el proxy de ingress (`cabecerasIngress` en `arrancar.mjs`)
+cambia la cookie `setops_sesion` de cada petición por una recién firmada con la contraseña (el
+mismo formato que `crearValorSesion` de `src/lib/sesion.ts`, comprobado en los tests), porque
+por ahí solo llega quien ya tiene sesión de Home Assistant. Así la web (proxy, acciones de
+servidor y rutas) ve una sesión válida sin cambiar nada en ella. El puerto directo no la
+pone: allí se entra con la contraseña. Las cookies van con `path=/`, como la del tema y la
 vista. Las cabeceras `X-Remote-User-*` que manda el Supervisor no se usan.
 
 ### Puerto directo (`puerto_web`)
