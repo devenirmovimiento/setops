@@ -9,6 +9,13 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+## Web 0.22.1 — 2026-12-16
+
+- (web) **La app de Home Assistant no pide la contraseña de setops dentro de Home Assistant.**
+  Con una contraseña puesta (para entrar sin Home Assistant, por el puerto directo), el panel
+  la pedía también a quien ya había entrado en Home Assistant. Ahora la app da la sesión de
+  setops a todo lo que llega por ingress; el puerto directo la sigue pidiendo.
+
 ## Web 0.22.0 — 2026-12-16
 
 - (web) **Las cajas y los cultivos, entidades de Home Assistant por MQTT.** Con
