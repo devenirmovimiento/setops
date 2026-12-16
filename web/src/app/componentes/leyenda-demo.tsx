@@ -3,6 +3,7 @@
 // La pinta el layout solo en modo demo. Estilos en src/app/estilos/componentes/demo.css.
 
 import { TEXTO_LEYENDA_DEMO } from "@/lib/demo";
+import { RUTA_EMPEZAR } from "@/lib/empezar";
 import { conRutaBase } from "@/lib/ruta-base";
 
 /** `ejemplo`: la del catálogo (/referencia/componentes), sin pegarse arriba y con otro nombre. */
@@ -16,9 +17,12 @@ export function LeyendaDemo({ ejemplo = false }: { ejemplo?: boolean }) {
     >
       <p role="note">
         <span>{TEXTO_LEYENDA_DEMO}</span>{" "}
-        {/* Un <a> y no el enlace de la web: la promoción se pinta sin barra, y eso lo decide el
-            layout, que solo se vuelve a pintar con una carga completa. */}
-        <a href={conRutaBase("/#instalar")}>Instalar setops</a>
+        {/* A «Cómo empezar», el recorrido entero (la portada solo lo resume). Un <a> y no el
+            enlace de la web: la promoción se pinta sin barra, y eso lo decide el layout, que solo
+            se vuelve a pintar con una carga completa. */}
+        <a href={conRutaBase(RUTA_EMPEZAR)} data-leyenda-empezar>
+          Instalar setops
+        </a>
       </p>
     </aside>
   );

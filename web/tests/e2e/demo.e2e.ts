@@ -103,18 +103,22 @@ async function html(ruta: string): Promise<string> {
 }
 
 describe("modo demo", () => {
-  it("la portada es la promoción, sin contraseña: qué hace, la caja en vivo, capturas, cómo instalar y «Ver la demo»", async () => {
+  it("la portada es la promoción, sin contraseña: qué hace, la caja en vivo, capturas, cómo empezar y «Ver la demo»", async () => {
     const r = await e.pedir("/", { redirect: "manual" });
     expect(r.status).toBe(200);
     const pagina = (await r.text()).replaceAll("<!-- -->", "");
     expect(pagina).toContain("data-promocion");
     expect(pagina).toMatch(/<a[^>]*href="\/inicio"[^>]*data-ver-demo/);
+    // Cómo empezar, en corto: los tres pasos, las tres formas y el enlace a la página entera.
     expect(pagina).toContain("data-instalar");
-    expect(pagina).toContain("instalar.sh");
+    expect([...pagina.matchAll(/data-paso-empezar="([^"]+)"/g)].map((m) => m[1])).toEqual(["caja", "donde", "despues"]);
+    expect([...pagina.matchAll(/data-opcion-empezar="([^"]+)"/g)].map((m) => m[1])).toEqual(["docker", "home-assistant", "solo-caja"]);
+    expect(pagina).toContain("Próximamente");
+    expect(pagina).toMatch(/<a[^>]*href="\/referencia\/empezar"[^>]*data-ver-empezar/);
+    expect(pagina).toMatch(/<a[^>]*href="\/referencia\/empezar"[^>]*data-leyenda-empezar/);
     expect(pagina).toContain("https://github.com/devenirmovimiento/setops/releases");
-    // Las capturas reales, servidas desde el repositorio, y las órdenes con su «Copiar».
+    // Las capturas reales, servidas desde el repositorio.
     for (const c of CAPTURAS_PORTADA) expect(pagina).toContain(`data-captura="${c.id}"`);
-    expect(pagina).toContain("data-copiar-ordenes");
     const captura = await e.pedir(rutaCaptura(CAPTURAS_PORTADA[0].id, "oscuro"));
     expect(captura.status).toBe(200);
     expect(captura.headers.get("content-type")).toBe("image/webp");
@@ -123,6 +127,23 @@ describe("modo demo", () => {
     // Sin barra lateral; solo esta página se deja indexar.
     expect(pagina).not.toContain("data-barra-lateral");
     expect(pagina).toMatch(/<meta name="robots" content="index, follow"/);
+  });
+
+  it("«Cómo empezar» cuenta el recorrido entero: la caja, Docker con sus órdenes, Home Assistant y solo la caja", async () => {
+    const corta = await e.pedir("/empezar", { redirect: "manual" });
+    expect(corta.status).toBe(308);
+    expect(corta.headers.get("location")).toMatch(/\/referencia\/empezar$/);
+    const pagina = await html("/referencia/empezar");
+    expect(pagina).toContain("data-empezar");
+    expect(pagina).toContain("data-leyenda-demo");
+    expect(pagina).toContain("https://devenirmovimiento.github.io/setops/instalar/");
+    expect(pagina).toContain("data-copiar-ordenes");
+    expect(pagina).toContain("https://raw.githubusercontent.com/devenirmovimiento/setops/main/instalar.sh");
+    expect(pagina).toContain("https://my.home-assistant.io/redirect/supervisor_add_addon_repository/");
+    expect(pagina).toMatch(/data-opcion-empezar="solo-caja"[^>]*data-proximamente/);
+    expect(pagina).toContain('href="/referencia/construir#puesta-en-marcha"');
+    // Ninguna imagen de fuera: los enlaces a terceros se pulsan, no se cargan.
+    expect(pagina).not.toMatch(/<img[^>]*src="https?:/);
   });
 
   it("las dos cajas simuladas salen conectadas, con datos de ahora", async () => {
@@ -170,6 +191,7 @@ describe("modo demo", () => {
       "/sistema/version",
       "/referencia/ayuda",
       "/referencia/novedades",
+      "/referencia/empezar",
       "/sistema/papelera",
       "/referencia/componentes",
       "/sistema/integraciones",
