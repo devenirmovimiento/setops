@@ -1,8 +1,8 @@
 #!/bin/sh
 # Instala la web de setops en este servidor con Docker, a partir de la última versión
 # publicada: baja docker-compose.yml y .env.ejemplo de la release web-vX.Y.Z, comprueba sus
-# sumas, pregunta lo justo (dónde escucha, zona horaria, contraseña, actualizador), escribe
-# el .env y arranca. No pide sudo ni toca nada fuera de su carpeta (por defecto ~/setops).
+# sumas, pregunta lo justo (dónde escucha, zona horaria, contraseña, actualizador y si se
+# quieren las cajas en Home Assistant por MQTT), escribe el .env y arranca. No pide sudo ni toca nada fuera de su carpeta (por defecto ~/setops).
 # Volver a ejecutarlo no pisa un .env que ya exista.
 #
 #   sh instalar.sh [--dir CARPETA] [--version X.Y.Z] [--desde CARPETA] [--si] [--en-seco]
@@ -12,7 +12,8 @@
 #   --desde     usar los archivos de una carpeta (docker-compose.yml, .env.ejemplo y
 #               SHA256SUMS de la release, ya descargados) en vez de bajarlos
 #   --si        no preguntar: valores por defecto (o los de SETOPS_ESCUCHA, SETOPS_PUERTO,
-#               SETOPS_TZ, SETOPS_CLAVE y SETOPS_CON_ACTUALIZADOR=si del entorno)
+#               SETOPS_TZ, SETOPS_CLAVE, SETOPS_CON_ACTUALIZADOR=si y SETOPS_MQTT_URL,
+#               SETOPS_MQTT_USUARIO y SETOPS_MQTT_CLAVE del entorno)
 #   --en-seco   decir lo que haría sin escribir nada ni arrancar nada
 #
 # Necesita Docker con el complemento de Compose, y curl o wget.
@@ -30,7 +31,7 @@ falla() {
   exit 1
 }
 uso() {
-  sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'
+  sed -n '2,19p' "$0" | sed 's/^# \{0,1\}//'
   exit 2
 }
 
@@ -139,7 +140,7 @@ preguntar_valor() {
     printf '%s\n' "$2"
     return
   fi
-  printf '%s [%s]: ' "$1" "$2" >/dev/tty
+  if [ -n "$2" ]; then printf '%s [%s]: ' "$1" "$2" >/dev/tty; else printf '%s: ' "$1" >/dev/tty; fi
   IFS= read -r respuesta </dev/tty || respuesta=""
   if [ -n "$respuesta" ]; then printf '%s\n' "$respuesta"; else printf '%s\n' "$2"; fi
 }
@@ -189,6 +190,38 @@ EOF
   con_actualizador="$(preguntar_valor "¿Instalar el actualizador? (s/n)" "$([ "${SETOPS_CON_ACTUALIZADOR:-no}" = si ] && echo s || echo n)")"
   case "$con_actualizador" in s | S | si | sí | Si | SI) con_actualizador=si ;; *) con_actualizador=no ;; esac
 
+  if [ "$preguntar" = si ]; then
+    cat >/dev/tty <<'EOF'
+
+Con Home Assistant y un broker MQTT en tu red (el add-on Mosquitto, por ejemplo), la web
+publica cada caja y sus cultivos como dispositivos y entidades de Home Assistant. Es para
+Home Assistant Container o Core, o en otro equipo: la app de Home Assistant no lo necesita.
+EOF
+  fi
+  mqtt_url="${SETOPS_MQTT_URL:-}"
+  mqtt_usuario="${SETOPS_MQTT_USUARIO:-}"
+  mqtt_clave="${SETOPS_MQTT_CLAVE:-}"
+  con_mqtt="$(preguntar_valor "¿Ver las cajas en Home Assistant por MQTT? (s/n)" "$([ -n "$mqtt_url" ] && echo s || echo n)")"
+  case "$con_mqtt" in s | S | si | sí | Si | SI) con_mqtt=si ;; *) con_mqtt=no ;; esac
+  if [ "$con_mqtt" = si ]; then
+    mqtt_url="$(preguntar_valor "Dirección del broker, como mqtt://192.168.1.10:1883" "$mqtt_url")"
+    printf '%s\n' "$mqtt_url" | grep -Eq '^(mqtts?|tcp|ssl|wss?)://[^/[:space:]][^[:space:]]*$' ||
+      falla "«$mqtt_url» no es la dirección de un broker MQTT (mqtt://IP:1883)"
+    mqtt_usuario="$(preguntar_valor "Usuario del broker (vacío: sin usuario)" "$mqtt_usuario")"
+    if [ "$preguntar" = si ]; then
+      printf 'Contraseña del broker (vacía: sin contraseña; no se ve al escribir): ' >/dev/tty
+      stty -echo </dev/tty 2>/dev/null || true
+      IFS= read -r mqtt_clave </dev/tty || mqtt_clave=""
+      stty echo </dev/tty 2>/dev/null || true
+      printf '\n' >/dev/tty
+    fi
+    case "$mqtt_usuario$mqtt_clave" in *"'"*) falla "el usuario y la contraseña del broker no pueden llevar comillas simples" ;; esac
+  else
+    mqtt_url=""
+    mqtt_usuario=""
+    mqtt_clave=""
+  fi
+
   token=""
   url_actualizador=""
   perfiles=""
@@ -220,13 +253,18 @@ EOF
   E_SETOPS_GID="$(id -g)"
   export E_SETOPS_UID E_SETOPS_GID
   export E_SETOPS_DOCKER_GID="$grupo_docker"
+  export E_SETOPS_MQTT_URL="$mqtt_url"
+  export E_SETOPS_MQTT_USUARIO="$mqtt_usuario"
+  export E_SETOPS_MQTT_CLAVE="$mqtt_clave"
   awk '
     /^[A-Z_][A-Z0-9_]*=/ {
       clave = substr($0, 1, index($0, "=") - 1)
       if (("E_" clave) in ENVIRON) {
         valor = ENVIRON["E_" clave]
-        # La contraseña, entre comillas simples: Compose no interpreta nada dentro (ni «$» ni «#»).
-        if (clave == "SETOPS_CLAVE" && valor != "") valor = sprintf("%c%s%c", 39, valor, 39)
+        # Las contraseñas (y el usuario del broker), entre comillas simples: Compose no
+        # interpreta nada dentro (ni «$» ni «#»).
+        if ((clave == "SETOPS_CLAVE" || clave == "SETOPS_MQTT_USUARIO" || clave == "SETOPS_MQTT_CLAVE") && valor != "")
+          valor = sprintf("%c%s%c", 39, valor, 39)
         print clave "=" valor
         next
       }
@@ -244,7 +282,7 @@ if [ "$en_seco" = si ]; then
     echo "Ya hay un $dir/.env: no se tocaría."
   else
     echo "Se escribiría $dir/.env (permisos 600), con los secretos tapados:"
-    sed -E 's/^(SETOPS_CLAVE|SETOPS_ACTUALIZADOR_TOKEN)=.+$/\1=********/' "$temporal/.env"
+    sed -E 's/^(SETOPS_CLAVE|SETOPS_ACTUALIZADOR_TOKEN|SETOPS_MQTT_CLAVE)=.+$/\1=********/' "$temporal/.env"
   fi
   echo "Órdenes: cd $dir && docker compose pull && docker compose up -d"
   exit 0
@@ -286,7 +324,9 @@ i=0
 while [ "$i" -lt 60 ]; do
   if leer_url "$direccion/api/salud" 2>/dev/null | grep -q '"ok":true'; then
     printf '\nsetops está en marcha: %s\n' "$direccion"
-    echo "Las estaciones se dan de alta en Sistema; el firmware para una placa nueva está en https://github.com/$REPO/releases."
+    echo "Da de alta las estaciones en Sistema › Estaciones, con su IP: el anuncio mDNS de las cajas no"
+    echo "llega dentro de Docker. Una placa nueva se graba desde el navegador:"
+    echo "https://devenirmovimiento.github.io/setops/instalar/ y lo que sigue está en $direccion/empezar"
     exit 0
   fi
   i=$((i + 1))

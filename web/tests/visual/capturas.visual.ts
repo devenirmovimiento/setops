@@ -302,6 +302,7 @@ const ANCHOS_PANTALLAS = Object.keys(ANCHOS) as Ancho[];
 /** Las pantallas reales, en claro y a los dos anchos. `ruta` recibe los id de la demo. */
 const PANTALLAS: { nombre: string; ruta: (ids: { estacion: number; cultivo: number }) => string }[] = [
   { nombre: "promocion", ruta: () => "/" },
+  { nombre: "empezar", ruta: () => "/referencia/empezar" },
   { nombre: "inicio", ruta: () => "/inicio" },
   { nombre: "estaciones", ruta: () => "/estaciones" },
   { nombre: "estacion-ahora", ruta: ({ estacion }) => `/estaciones/${estacion}` },

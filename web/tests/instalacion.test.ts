@@ -41,7 +41,7 @@ describe("instalacion/", () => {
   });
 
   it("el ejemplo no trae secretos", () => {
-    for (const v of ["SETOPS_CLAVE", "SETOPS_API_TOKEN", "SETOPS_ACTUALIZADOR_TOKEN"]) {
+    for (const v of ["SETOPS_CLAVE", "SETOPS_API_TOKEN", "SETOPS_ACTUALIZADOR_TOKEN", "SETOPS_MQTT_URL", "SETOPS_MQTT_CLAVE"]) {
       expect(EJEMPLO).toMatch(new RegExp(`^${v}=$`, "m"));
     }
   });
@@ -117,6 +117,43 @@ describe("instalar.sh", () => {
     expect(r.stdout).toMatch(/^COMPOSE_PROFILES=$/m);
     expect(r.stdout).toMatch(/^SETOPS_ACTUALIZADOR_TOKEN=$/m);
     expect(r.stdout).toMatch(/^SETOPS_ESCUCHA=127\.0\.0\.1$/m);
+  });
+
+  it("sin broker, sin MQTT: las variables de MQTT quedan vacías", () => {
+    const r = instalar(["--en-seco", "--si", "--desde", release(), "--dir", path.join(carpeta(), "s")]);
+    expect(r.status, r.stderr).toBe(0);
+    for (const v of ["SETOPS_MQTT_URL", "SETOPS_MQTT_USUARIO", "SETOPS_MQTT_CLAVE"]) expect(r.stdout).toMatch(new RegExp(`^${v}=$`, "m"));
+  });
+
+  it("con un broker, las cajas en Home Assistant por MQTT: la dirección, el usuario y la contraseña tapada", () => {
+    const r = instalar(["--en-seco", "--si", "--desde", release(), "--dir", path.join(carpeta(), "s")], {
+      SETOPS_MQTT_URL: "mqtt://192.168.1.10:1883",
+      SETOPS_MQTT_USUARIO: "setops",
+      SETOPS_MQTT_CLAVE: "otra $ # rara",
+    });
+    expect(r.status, r.stderr).toBe(0);
+    expect(r.stdout).toMatch(/^SETOPS_MQTT_URL=mqtt:\/\/192\.168\.1\.10:1883$/m);
+    // Entre comillas simples, como la contraseña de la web: Compose no interpreta nada dentro.
+    expect(r.stdout).toMatch(/^SETOPS_MQTT_USUARIO='setops'$/m);
+    expect(r.stdout).toMatch(/^SETOPS_MQTT_CLAVE=\*{8}$/m);
+    expect(r.stdout).not.toContain("otra $");
+    // El prefijo, el de siempre (vacío: homeassistant).
+    expect(r.stdout).toMatch(/^SETOPS_MQTT_PREFIJO=$/m);
+  });
+
+  it("una dirección de broker que no es mqtt:// para la instalación", () => {
+    const r = instalar(["--en-seco", "--si", "--desde", release(), "--dir", path.join(carpeta(), "s")], {
+      SETOPS_MQTT_URL: "192.168.1.10:1883",
+    });
+    expect(r.status).not.toBe(0);
+    expect(r.stderr).toMatch(/no es la dirección de un broker MQTT/);
+  });
+
+  it("el Compose pasa a la web las variables de MQTT", () => {
+    const web = servicio("web");
+    for (const v of ["SETOPS_MQTT_URL", "SETOPS_MQTT_USUARIO", "SETOPS_MQTT_CLAVE", "SETOPS_MQTT_PREFIJO"]) {
+      expect(web).toContain(`${v}: \${${v}:-}`);
+    }
   });
 
   it("no pisa un .env que ya existe", () => {

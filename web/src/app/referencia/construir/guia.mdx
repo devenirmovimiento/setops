@@ -9,6 +9,8 @@
 
 Esta guía lleva de una caja de almacenaje vacía a una estación que mantiene sola la humedad, el CO₂ y la temperatura. Es la caja del proyecto: un ESP32 con un SHT45 y un SCD40, dos atomizadores, un ventilador que mete aire a través de un filtro HEPA y un calentador de dos almohadillas, con un relé KY-019 en cada salida. Si tienes otras piezas (MOSFET en vez de relés, sin calentador, más atomizadores, luz, bomba…), el [configurador de cableado](/referencia/cableado) saca su lista, su esquema y sus pasos; el resto de la guía vale igual.
 
+Es la primera parte del recorrido de [Cómo empezar](/referencia/empezar): con la caja montada, allí se elige dónde ver y manejar las cajas, en tu servidor con Docker o en Home Assistant.
+
 > Las cotas del perforado y la colocación de las piezas son **una propuesta**, igual que el cableado: contrástalas con tus piezas antes de taladrar o de conectar nada. Lo que se ha medido y lo que falta por comprobar está en [docs/hardware.md](https://github.com/devenirmovimiento/setops/blob/main/docs/hardware.md).
 
 En resumen, nueve pasos:
@@ -139,7 +141,7 @@ La imagen completa borra lo que hubiera en la placa, también la WiFi. Desde un 
 
 «Guardar y reiniciar». Más tarde, el portal se vuelve a abrir manteniendo **BOOT** 3 segundos.
 
-**La web.** La estación aparece sola en la web si están en la misma red (se anuncia por mDNS); si no, dala de alta con su IP o con `setops-caja1.local` en [Sistema → Estaciones](/sistema#estaciones). Después, en la estación:
+**La web.** Si aún no la tienes, instálala en un equipo de tu red, con Docker o como app de Home Assistant: [Cómo empezar](/referencia/empezar#donde) explica las dos formas. La estación aparece sola en la web si están en la misma red (se anuncia por mDNS; con Docker, ese anuncio no llega al contenedor); si no, dala de alta con su IP o con `setops-caja1.local` en [Sistema → Estaciones](/sistema#estaciones). Después, en la estación:
 
 1. **Placa y composición** → «Cambiar la composición»: declara las cuatro salidas como **relé KY-019**, cada una en su GPIO. Pide la contraseña y reinicia la placa. Hasta entonces las salidas quedan «sin declarar» y funcionan todo o nada.
 2. **Placa y composición** → toca cada salida en la tabla «Salidas» y pruébala desde su menú, con la fuente de las cargas ya enchufada y **una salida cada vez**: primero sin la carga conectada a su relé, «Parpadear 3 veces» y mira el LED del relé; si cambia al ritmo, desenchufa la fuente, conecta la carga (los atomizadores, con agua; el calentador, sin nada encima) y prueba otra vez. Si una va al revés, encendida en reposo, desconéctala y corrige su conmutador o su polaridad en la composición; nunca pases la carga a NC.

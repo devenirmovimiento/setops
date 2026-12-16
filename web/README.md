@@ -286,6 +286,12 @@ con el paquete `mqtt`); tests en `tests/mqtt-home-assistant.test.ts`, con un bro
 | `SETOPS_MQTT_CLAVE` | (ninguna) | Contraseña del broker |
 | `SETOPS_MQTT_PREFIJO` | `homeassistant` | Prefijo de descubrimiento de Home Assistant |
 
+Con Docker y la instalación de referencia, `instalar.sh` pregunta si se quieren las cajas en
+Home Assistant y, si sí, la dirección del broker, su usuario y su contraseña, y las deja en el
+`.env` (`instalacion/docker-compose.yml` se las pasa a la web). Sirve con Home Assistant
+Container o Core, que no tienen apps, o con Home Assistant en otro equipo. En la app de Home
+Assistant no hace falta: pide el broker al Supervisor ([docs/home-assistant.md](../docs/home-assistant.md)).
+
 **Sin TLS la contraseña y la cookie viajan en claro** por la red: cualquiera que pueda
 escuchar el tráfico de la LAN puede leerlas. Sirve para que no entre cualquiera que pase
 por la red, no como protección frente a quien ya está dentro de ella. Detrás de un proxy
@@ -392,8 +398,7 @@ lateral: [docs/home-assistant.md](../docs/home-assistant.md).
 
 Cada versión de la web (etiqueta `web-vX.Y.Z`) se publica como imagen en GHCR, para
 `linux/amd64` y `linux/arm64`, con su número y con `latest`, y como GitHub Release con la
-instalación de referencia (cómo se publica: «Publicar una versión» en el
-[README](../README.md)). Así no hace falta compilar en el servidor.
+instalación de referencia (cómo se publica: [docs/publicar.md](../docs/publicar.md)). Así no hace falta compilar en el servidor.
 
 **Con `instalar.sh`** (lo corto): en un servidor con Docker y su complemento de Compose,
 
@@ -406,12 +411,15 @@ sh instalar.sh
 (también va como archivo en cada release `web-vX.Y.Z`). El script baja de la última release
 de la web `docker-compose.yml` y `.env.ejemplo`, comprueba sus sumas con `SHA256SUMS`,
 pregunta la IP y el puerto en los que escucha (es para una red privada), la zona horaria, si
-se quiere contraseña y si se instala el actualizador, escribe el `.env` (permisos `600`),
+se quiere contraseña, si se instala el actualizador y si se quieren las cajas en Home Assistant
+por MQTT (con la dirección, el usuario y la contraseña del broker; «Home Assistant por MQTT»),
+escribe el `.env` (permisos `600`),
 arranca y espera a `/api/salud`. Deja todo en `~/setops` (`--dir` para otra carpeta), no
 pide `sudo` ni toca nada fuera de su carpeta, y volver a ejecutarlo no pisa un `.env` que ya
 exista. `--en-seco` dice lo que haría sin escribir ni arrancar nada; `--si` no pregunta
 (valores por defecto o los de `SETOPS_ESCUCHA`, `SETOPS_PUERTO`, `SETOPS_TZ`,
-`SETOPS_CLAVE` y `SETOPS_CON_ACTUALIZADOR=si`); `--version X.Y.Z` instala una concreta.
+`SETOPS_CLAVE`, `SETOPS_CON_ACTUALIZADOR=si`, `SETOPS_MQTT_URL`, `SETOPS_MQTT_USUARIO` y
+`SETOPS_MQTT_CLAVE`); `--version X.Y.Z` instala una concreta.
 
 **A mano**: baja `docker-compose.yml`, `.env.ejemplo` y `SHA256SUMS` de la release,
 `sha256sum -c SHA256SUMS --ignore-missing`, copia `.env.ejemplo` a `.env`, rellénalo (cada
@@ -555,9 +563,9 @@ exponer la web fuera de una red privada:
   «Primeros pasos» y «Salir» no salen.
 - **Portada de promoción.** `/` enseña qué hace setops: el titular, la primera caja de la
   demo en vivo a tamaño grande (sus tres medidas y su humedad de las últimas 24 h en tramos de
-  10 minutos), capturas reales de la web, cuatro mensajes con las ilustraciones, cómo
-  instalarlo (`instalar.sh`, en un bloque que parte de línea y se copia con un botón) con los
-  enlaces al repositorio y a las versiones, y «Ver la demo», que lleva al panel en `/inicio`
+  10 minutos), capturas reales de la web, cuatro mensajes con las ilustraciones, cómo empezar
+  en corto (los tres pasos y las tres formas de ver las cajas, con el enlace a la página entera,
+  «Cómo empezar») con los enlaces al repositorio y a las versiones, y «Ver la demo», que lleva al panel en `/inicio`
   (sin demo, `/inicio` redirige a `/` y la portada sigue siendo el panel). Solo esa página se
   deja indexar.
 - **Capturas de la portada.** Son archivos del repositorio, `public/portada/<id>-<tema>.webp`
@@ -573,7 +581,8 @@ exponer la web fuera de una red privada:
   `tests/capturas-portada.test.ts` falla si falta o sobra alguna, si no mide lo que dice la
   lista o si pasan de 120 KB cada una o 600 KB entre todas.
 - **Leyenda fija** arriba en todas las páginas: «Instancia de demostración: datos de ejemplo
-  y estaciones simuladas. Nada de lo que hagas se guarda.»
+  y estaciones simuladas. Nada de lo que hagas se guarda.», con «Instalar setops», que lleva a
+  «Cómo empezar» (`/referencia/empezar`).
 - **Reinicio diario.** A la hora de `SETOPS_DEMO_REINICIO` (por defecto `04:30`, en
   `SETOPS_TZ`; `no` lo apaga) el proceso sale con código 0 para que el supervisor lo relance
   (`restart: unless-stopped`, o la política de Coolify) y vuelva a sembrar con las fechas de
@@ -1428,7 +1437,7 @@ a día, y lleva lo demás —más complejidad o más profundidad— a sus subsec
 | Un cultivo (`/cultivos/<id>`) | **Resumen**: `#resumen`, `#estado` («Cómo va»), `#tareas` y `#caja` | **Diario** (`#galeria` y todas las anotaciones en `#diario`), **Fases** (`#programadas`: todos los cambios y el formulario para programar otro), **Rendimiento y clima** (`#vida`, `#micelio`, `#rendimiento` con su tabla y sus barras, `#clima`) y **Ajustes** (`#traslado`, `#cerrar`, `#editar`, `#borrar`) |
 | Cultivos (`/cultivos`) | **En curso**: los cultivos en curso con su fase y su día | **Todos** (`/cultivos/todos`: en curso y cerrados, tablas que se ordenan, filtran y paginan, casillas para comparar —con 2 a 4 marcados la comparación sale arriba, en `#comparacion`— y el CSV), **Diario**, **Flujo de fases** (`/flujo`: el tablero por fase y, en «Por receta», el flujo de cada receta), **Especies y recetas** (`/recetas`, cada especie plegada con su ficha y sus recetas, y el alta de una receta en el panel derecho; `/especies` redirige aquí) y **Etiquetas** |
 | Sistema (`/sistema`) | **Ajustes**: cada grupo con su estado y sus controles, que se guarda por separado, con índice lateral en escritorio y acordeón en el móvil (`ConIndice`); lo que solo se cambia al desplegar, en la tabla plegada «Solo desde el despliegue» (`src/lib/variables-despliegue.ts`) | Vistas, Integraciones, **Versión** (`/sistema/version`; antes, `/sistema#version`) y Papelera |
-| Referencia (`/referencia/ayuda`; `/referencia` lleva aquí) | **Ayuda** | Novedades, Construir, Cableado y Componentes. `/construir` lleva a Construir. Fueron pestañas de Sistema: `/sistema/ayuda`, `/sistema/novedades`, `/cableado` y `/sistema/componentes/…` redirigen (308, con la consulta) a su sitio (`REDIRECCIONES_REFERENCIA`, next.config.ts), y en las vistas conservan su clave de entonces (`seccion:sistema/cableado/…`) |
+| Referencia (`/referencia/ayuda`; `/referencia` lleva aquí) | **Ayuda** | Novedades, Cómo empezar, Construir, Cableado y Componentes. `/empezar` lleva a Cómo empezar y `/construir` a Construir. Fueron pestañas de Sistema: `/sistema/ayuda`, `/sistema/novedades`, `/cableado` y `/sistema/componentes/…` redirigen (308, con la consulta) a su sitio (`REDIRECCIONES_REFERENCIA`, next.config.ts), y en las vistas conservan su clave de entonces (`seccion:sistema/cableado/…`) |
 | Estaciones (`/estaciones`) | Comparar cajas (`#comparar`, con dos o más) y, por caja, lo del día a día (lo demás, en las subsecciones de cada estación, también su placa) | — |
 
 Las secciones de una estación y de un cultivo salen de sus listas (`SECCIONES_ESTACION` y
@@ -4036,6 +4045,28 @@ las añadidas con su función, conmutador, polaridad, pines y si están montadas
 los sensores, con el aviso «La placa no responde: esto es lo último que la web vio, el …» y
 sin estado ni motivos. Una estación que la web nunca vio solo enseña lo de su alta, y también
 se dice.
+
+## Cómo empezar
+
+La pestaña **Cómo empezar** de Referencia (`/referencia/empezar`; `/empezar` redirige, y es la
+dirección que se cita fuera: el README del repositorio, la app de Home Assistant) es el
+recorrido entero de quien llega a setops, en tres pasos: **la caja** (montarla con la guía de
+abajo, grabar el firmware con el instalador del navegador y ponerle la WiFi en su portal),
+**dónde se ven y se manejan las cajas** (tres tarjetas, cada una con qué necesitas y qué
+consigues: en tu servidor con Docker, con las órdenes de `instalar.sh`; en Home Assistant como
+app, con el enlace de my.home-assistant.io y la ruta a mano; y solo la caja, «Próximamente», que
+cuenta lo que ya hace sin la web y lo que falta) y **después de instalar** (dar de alta la
+estación, los primeros pasos del panel y la puesta en marcha de la guía). Sale igual en la demo
+y en cada instalación: sirve también para añadir otra caja. Es texto y enlaces, sin
+JavaScript (salvo el «Copiar» de las órdenes), y no carga nada de fuera: el enlace a
+my.home-assistant.io se pulsa, no trae su imagen.
+
+La portada de la demo lo cuenta en corto (su sección `#instalar`, «Cómo empezar») y la leyenda
+de la demo lleva a la página. Los textos que comparten (los pasos, las tres formas, las
+direcciones del instalador del firmware y de my.home-assistant.io y las órdenes de instalar)
+están en `src/lib/empezar.ts`, para que no digan cosas distintas. Estilos en
+`estilos/paginas/empezar.css`; el bloque de órdenes es `CopiarOrdenes` (en el catálogo, en
+Botones).
 
 ## Guía de construcción
 

@@ -125,6 +125,7 @@ const PAGINAS: readonly Pagina[] = [
   { titulo: "Papelera", href: "/sistema/papelera", detalle: "Sistema", claves: "borrado recuperar deshacer" },
   { titulo: "Ayuda", href: "/referencia/ayuda", detalle: "Referencia", claves: "referencia documentación glosario términos cómo se hace vpd rocío banda oleada problemas" },
   { titulo: "Novedades", href: "/referencia/novedades", detalle: "Referencia", claves: "cambios changelog" },
+  { titulo: "Cómo empezar", href: "/referencia/empezar", claves: "instalar instalación docker home assistant app firmware wifi primeros pasos otra caja mqtt", detalle: "Referencia" },
   { titulo: "Construir una estación", href: "/referencia/construir", claves: "guía montaje caja taladrar perforar hepa atomizadores depósito flashear firmware puesta en marcha", detalle: "Referencia" },
   { titulo: "Cableado", href: "/referencia/cableado", claves: "esquema conexiones montaje", detalle: "Referencia" },
   { titulo: "Catálogo de componentes", href: "/referencia/componentes", detalle: "Referencia" },

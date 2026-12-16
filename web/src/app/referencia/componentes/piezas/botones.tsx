@@ -1,9 +1,11 @@
 import { Boton, BotonEnlace, GrupoBotones, type VarianteBoton } from "@/app/componentes/boton";
 import { BotonConmutador } from "@/app/componentes/boton-conmutador";
 import { BotonImprimirInforme } from "@/app/componentes/boton-imprimir-informe";
+import { CopiarOrdenes } from "@/app/componentes/copiar-ordenes";
 import { IconoNav } from "@/app/componentes/icono-nav";
 import { Ejemplo, Pieza, type PropsPieza } from "../pieza";
 import { conRutaBase } from "@/lib/ruta-base";
+import { ORDENES_INSTALAR } from "@/lib/empezar";
 
 const VARIANTES: { variante: VarianteBoton; texto: string }[] = [
   { variante: "primario", texto: "Aplicar a la estación" },
@@ -155,6 +157,16 @@ export function CatalogoBotones({ ruta, parametros }: PropsPieza) {
           <div className="fila">
             <BotonImprimirInforme />
           </div>
+        </Ejemplo>
+        <Ejemplo
+          nombre={
+            <>
+              <code>CopiarOrdenes</code> (<code>copiar-ordenes.tsx</code>): órdenes de la terminal que parten de línea y
+              su «Copiar» (sin JavaScript, se seleccionan a mano); en «Cómo empezar»
+            </>
+          }
+        >
+          <CopiarOrdenes etiqueta="Órdenes para instalar" ordenes={ORDENES_INSTALAR} />
         </Ejemplo>
       </div>
     </Pieza>

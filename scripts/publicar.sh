@@ -34,7 +34,7 @@
 # anterior, sin compilar: la compilación puede correr en un contenedor sin credenciales y
 # la publicación en el host. Comprueba antes las sumas de SHA256SUMS.
 #
-# Pasos completos en «Publicar una versión» de README.md.
+# Pasos completos en docs/publicar.md.
 set -euo pipefail
 
 raiz="$(cd "$(dirname "$0")/.." && pwd)"

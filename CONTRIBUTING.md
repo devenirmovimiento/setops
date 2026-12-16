@@ -26,8 +26,9 @@ npm run dev           # en otra terminal: http://localhost:3000
 
 ## Comprobaciones antes de abrir un PR
 
-El proyecto no usa GitHub Actions: un verificador propio pasa en cada PR los comandos de
-abajo. Ejecútalos antes en tu equipo.
+El proyecto no usa GitHub Actions: un verificador propio, fuera del repositorio, pasa en cada
+PR y en cada push a `main` los comandos de abajo y publica el resultado como estado de commit
+`ci/propio`. Ejecútalos antes en tu equipo.
 
 ```sh
 # en firmware/
@@ -51,6 +52,12 @@ navegador se saltan y lo dicen al final; con `SETOPS_E2E_NAVEGADOR=obligatorio n
 fallan en vez de saltarse, que es como hay que correrlas para darlas por buenas. `npm test` fija
 la zona horaria a `Europe/Madrid`: tus tests no deben depender de la de tu máquina (detalle en
 «Comprobaciones» de [web/README.md](web/README.md)).
+
+## Publicar una versión
+
+Las versiones del firmware y de la web las publica a mano quien mantiene el proyecto, con
+`scripts/publicar.sh`: qué archivos llevan la versión, cómo se comprueban y los pasos, en
+[docs/publicar.md](docs/publicar.md).
 
 ## Reglas
 

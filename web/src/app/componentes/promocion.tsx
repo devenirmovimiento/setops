@@ -2,8 +2,9 @@
 // quien entra a la demo pública: el titular, la primera caja simulada en vivo a tamaño grande
 // (sus medidas y su humedad de las últimas 24 h), capturas reales de la web (en el tema de
 // quien mira; las regenera `npm run capturas-portada`, src/lib/capturas-portada.ts), cuatro
-// mensajes con las ilustraciones de la web, cómo instalarlo con un bloque que se copia y el
-// botón «Ver la demo», que lleva al panel (`/inicio`). Se pinta sin la barra lateral
+// mensajes con las ilustraciones de la web, cómo empezar en tres pasos (en corto: lo entero va
+// en /referencia/empezar, con los mismos textos de src/lib/empezar.ts) y el botón «Ver la
+// demo», que lleva al panel (`/inicio`). Se pinta sin la barra lateral
 // (src/app/layout.tsx); estilos en src/app/estilos/paginas/promocion.css.
 //
 // «Ver la demo» y los enlaces a la web son `<a>` normales: el layout decide si hay barra y
@@ -13,7 +14,8 @@
 
 import { cookies } from "next/headers";
 import { CAPTURAS_PORTADA, rutaCaptura, type CapturaPortada } from "@/lib/capturas-portada";
-import { RUTA_PANEL_DEMO, URL_INSTALAR, URL_RELEASES, URL_REPOSITORIO } from "@/lib/demo";
+import { RUTA_PANEL_DEMO, URL_RELEASES, URL_REPOSITORIO } from "@/lib/demo";
+import { OPCIONES_EMPEZAR, PASOS_EMPEZAR, RUTA_EMPEZAR } from "@/lib/empezar";
 import { listarEstaciones } from "@/lib/estaciones";
 import { RANGOS_HISTORICO, historicoEnCache, leerHistoricoEntre } from "@/lib/historico";
 import { VERSION_WEB } from "@/lib/novedades";
@@ -22,7 +24,7 @@ import { COOKIE_TEMA, leerTema, type Tema } from "@/lib/tema";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { EstadoConexion } from "./avisos";
 import { NoDisponible } from "./compartidos";
-import { CopiarOrdenes } from "./copiar-ordenes";
+import { Chip } from "./chip";
 import { Grafica } from "./grafica";
 import { Ilustracion, type ClaveIlustracion } from "./ilustracion";
 import { MedidasPrincipales } from "./tarjeta-estado";
@@ -55,7 +57,8 @@ const MENSAJES: readonly { titulo: string; texto: string; ruta: string; dibujo: 
   },
   {
     titulo: "En tu red, sin cuenta",
-    texto: "Corre en tu casa o en tu servidor con Docker: sin nube, sin suscripción y libre, con licencia MIT.",
+    texto:
+      "Corre en tu servidor con Docker o como app de Home Assistant: sin nube, sin suscripción y libre, con licencia MIT.",
     ruta: "#instalar",
     dibujo: "melena",
   },
@@ -182,7 +185,7 @@ export async function Promocion() {
             Ver la demo
           </BotonEnlace>
           <BotonEnlace nativo href="#instalar" variante="secundario">
-            Cómo instalarlo
+            Cómo empezar
           </BotonEnlace>
         </p>
       </header>
@@ -217,20 +220,41 @@ export async function Promocion() {
       </section>
 
       <section id="instalar" className="promocion-instalar" aria-labelledby="titulo-instalar" data-instalar>
-        <h2 id="titulo-instalar">Cómo instalarlo</h2>
+        <h2 id="titulo-instalar">Cómo empezar</h2>
+        <ol className="promocion-pasos">
+          {PASOS_EMPEZAR.map((p) => (
+            <li key={p.id} data-paso-empezar={p.id}>
+              <h3>{p.titulo}</h3>
+              <p>{p.resumen}</p>
+              {p.id === "donde" ? (
+                <ul className="promocion-opciones">
+                  {OPCIONES_EMPEZAR.map((o) => (
+                    <li key={o.id} data-opcion-empezar={o.id}>
+                      <strong>{o.titulo}</strong>
+                      {o.proximamente ? (
+                        <>
+                          {" "}
+                          <Chip tono="info">Próximamente</Chip>
+                        </>
+                      ) : null}
+                      <span className="promocion-opcion-resumen">{o.resumen}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+            </li>
+          ))}
+        </ol>
         <p>
-          Necesitas un ordenador o servidor siempre encendido con Docker, en la misma red que las cajas. Baja el
-          instalador, léelo y ejecútalo: pregunta lo justo, deja la web en marcha y te dice su dirección.
-        </p>
-        <CopiarOrdenes etiqueta="Órdenes para instalar" ordenes={`curl -fsSLO ${URL_INSTALAR}\nless instalar.sh\nsh instalar.sh`} />
-        <p>
-          Si prefieres hacerlo a mano, cada versión publicada trae su <code>docker-compose.yml</code> y su{" "}
-          <code>.env.ejemplo</code> en las <a href={URL_RELEASES}>versiones del repositorio</a>, y el firmware para la
-          primera vez de cada caja. Una vez instalada, la web avisa cuando hay una versión nueva.
+          {/* Un <a> y no el enlace de la web: al salir de la portada el layout tiene que pintar la barra. */}
+          <BotonEnlace nativo href={RUTA_EMPEZAR} data-ver-empezar>
+            Cómo empezar, paso a paso
+          </BotonEnlace>
         </p>
         <p className="meta">
           Esta demo es la versión <strong data-version-web>{VERSION_WEB}</strong> de la web. Código, documentación y
-          cableado en <a href={URL_REPOSITORIO}>github.com/devenirmovimiento/setops</a>.
+          cableado en <a href={URL_REPOSITORIO}>github.com/devenirmovimiento/setops</a>; cada versión, con el firmware,
+          en las <a href={URL_RELEASES}>versiones publicadas</a>.
         </p>
       </section>
 

@@ -105,6 +105,7 @@
 @import "./estilos/componentes/selector-caja.css" layer(componentes);
 @import "./estilos/componentes/lista-datos.css" layer(componentes);
 @import "./estilos/componentes/etiqueta-estado.css" layer(componentes);
+@import "./estilos/componentes/copiar-ordenes.css" layer(componentes);
 
 /* ==========================================================================
    5. Páginas. Lo que solo usa una página: portada, entrar, cableado, informes, comparar,
@@ -138,6 +139,7 @@
 @import "./estilos/paginas/promocion.css" layer(paginas);
 @import "./estilos/paginas/vistas.css" layer(paginas);
 @import "./estilos/paginas/construir.css" layer(paginas);
+@import "./estilos/paginas/empezar.css" layer(paginas);
 
 /* ==========================================================================
    6. Bardioc. Los tokens de @bardioc/ui atados a los de la web: sin capa, como los suyos.

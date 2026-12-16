@@ -7,10 +7,18 @@ cuenta ni servicios en la nube: los datos se quedan en Home Assistant.
 
 Las estaciones funcionan solas aunque la app esté parada: el control vive en cada caja.
 
+**Antes, la caja.** Hace falta al menos una caja de setops con su firmware y conectada a la
+misma red que Home Assistant: cómo montarla está en la
+[guía de construcción](https://setops.devenirmovimiento.es/referencia/construir), y el firmware
+se graba desde el navegador con el
+[instalador](https://devenirmovimiento.github.io/setops/instalar/). El recorrido entero, en
+[Cómo empezar](https://setops.devenirmovimiento.es/empezar).
+
 ## Instalar
 
 1. En Home Assistant, **Ajustes › Apps › Instalar app**, menú **⋮ › Repositorios**, añade
-   `https://github.com/devenirmovimiento/setops` y cierra.
+   `https://github.com/devenirmovimiento/setops` y cierra. O, con un clic,
+   [añade el repositorio a tu Home Assistant](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Fdevenirmovimiento%2Fsetops).
 2. Busca **setops** en la tienda, ábrelo e **Instalar**. Baja una imagen ya hecha (amd64 o
    aarch64, como una Raspberry Pi 4 o 5 de 64 bits): no compila nada en tu equipo.
 3. En **Configuración**, pon lo que necesites (abajo) y **Iniciar**.
