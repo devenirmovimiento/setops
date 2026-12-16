@@ -10,7 +10,6 @@ import { GuardaDemo } from "./componentes/guarda-demo";
 import { LeyendaDemo } from "./componentes/leyenda-demo";
 import { ConmutadorTema } from "./componentes/conmutador-tema";
 import { CerrarAyudas } from "./componentes/cerrar-ayudas";
-import { ConmutadorDensidad } from "./componentes/conmutador-densidad";
 import { ContadorAlertas } from "./componentes/contador-alertas";
 import { EsperaNavegacion } from "./componentes/espera-navegacion";
 import { TIPO_PESTANA } from "./componentes/transiciones-vista";
@@ -38,7 +37,6 @@ import { claveConfigurada } from "@/lib/sesion";
 import { haySesion } from "@/lib/sesion-servidor";
 import { valorEn } from "@/lib/paleta";
 import { COOKIE_TEMA, atributoTema, leerTema } from "@/lib/tema";
-import { COOKIE_DENSIDAD, atributoDensidad, leerDensidad } from "@/lib/densidad";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import "./globals.css";
 import { conRutaBase } from "@/lib/ruta-base";
@@ -88,7 +86,7 @@ export default async function Layout({ children }: { children: React.ReactNode }
   if (rutaSinBarra(ruta) || (demo && ruta === "/")) {
     const temaPared = leerTema(almacen.get(COOKIE_TEMA)?.value);
     return (
-      <html lang="es" data-tema={atributoTema(temaPared)} data-densidad={atributoDensidad(leerDensidad(almacen.get(COOKIE_DENSIDAD)?.value))} {...atributosDemo}>
+      <html lang="es" data-tema={atributoTema(temaPared)} {...atributosDemo}>
         <body>
           {demo ? <LeyendaDemo /> : null}
           {demo ? <GuardaDemo /> : null}
@@ -101,7 +99,6 @@ export default async function Layout({ children }: { children: React.ReactNode }
     );
   }
   const tema = leerTema(almacen.get(COOKIE_TEMA)?.value);
-  const densidad = leerDensidad(almacen.get(COOKIE_DENSIDAD)?.value);
   const barra = leerBarra(almacen.get(COOKIE_BARRA)?.value);
   // Sin sesión en una web con contraseña (/entrar) no hay barra: no se dice ni qué cajas hay.
   const dentro = !claveConfigurada() || (await haySesion());
@@ -146,7 +143,6 @@ export default async function Layout({ children }: { children: React.ReactNode }
     <html
       lang="es"
       data-tema={atributoTema(tema)}
-      data-densidad={atributoDensidad(densidad)}
       // La vista pliega las explicaciones de los bloques (`Explicacion`, compartidos.tsx); al editarla, abiertas.
       data-explicaciones={vista?.plegarExplicaciones && !editandoVista(vista) ? "plegadas" : undefined}
       {...atributosDemo}
@@ -194,7 +190,6 @@ export default async function Layout({ children }: { children: React.ReactNode }
           ) : null}
           <div className="cabecera-pie fila hueco-4">
             <ConmutadorTema tema={tema} />
-            <ConmutadorDensidad densidad={densidad} />
             <div className="fila fila-continua hueco-4">
               <BotonSalir />
             </div>

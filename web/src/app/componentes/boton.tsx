@@ -172,8 +172,8 @@ export function BotonEnlace({
 }
 
 /**
- * Botones que van juntos: los conmutadores (el tema, la densidad, los atajos, el modo a mano de
- * una salida…, con `aria-pressed`) y las opciones de un `SelectorSegmentado` (enlaces con
+ * Botones que van juntos: los conmutadores (el tema, los atajos, el modo a mano de una
+ * salida…, con `aria-pressed`) y las opciones de un `SelectorSegmentado` (enlaces con
  * `aria-current`). Es el `ButtonGroup` de las primitivas de shadcn de @bardioc/ui, un `<div
  * role="group">`: `etiqueta` es su nombre (o `aria-labelledby`, si lo nombra un texto que ya
  * está a la vista). Con `lista`, es una lista (`role="list"`, cada botón en su elemento): el

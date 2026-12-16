@@ -12,7 +12,6 @@ import { COOKIE_AL_ABRIR, DURACION_AL_ABRIR_S, leerAlAbrir } from "@/lib/aplicac
 import { COOKIE_ATAJOS } from "@/lib/atajos";
 import { COOKIE_BARRA, leerBarra } from "@/lib/navegacion";
 import { COOKIE_TEMA, DURACION_TEMA_S, TEMAS, type Tema } from "@/lib/tema";
-import { COOKIE_DENSIDAD, DENSIDADES, DURACION_DENSIDAD_S, type Densidad } from "@/lib/densidad";
 import { CONFIRMACION_QUITAR, buscarEstacion, darDeAltaPorDireccion, eliminarEstacion } from "@/lib/estaciones";
 import { guardarHoraResumen, textoHora } from "@/lib/resumen-tareas";
 import { zonaHoraria } from "@/lib/zona-horaria";
@@ -132,25 +131,6 @@ export async function cambiarTema(datos: FormData): Promise<void> {
     almacen.delete(COOKIE_TEMA);
   } else {
     almacen.set(COOKIE_TEMA, valor, { path: "/", sameSite: "lax", maxAge: DURACION_TEMA_S, httpOnly: true });
-  }
-  revalidatePath("/", "layout");
-}
-
-/**
- * Guarda la densidad elegida junto al tema (src/lib/densidad.ts), con las mismas reglas que
- * el tema: sin sesión (es una preferencia de presentación de este dispositivo) y nada en la
- * demo. «Cómoda», la de fábrica, borra la cookie.
- */
-export async function cambiarDensidad(datos: FormData): Promise<void> {
-  // Ni siquiera una cookie de presentación en la demo: ningún POST escribe (src/lib/demo.ts).
-  rechazarEnDemo();
-  const valor = datos.get("densidad");
-  if (typeof valor !== "string" || !DENSIDADES.includes(valor as Densidad)) return;
-  const almacen = await cookies();
-  if (valor === "comoda") {
-    almacen.delete(COOKIE_DENSIDAD);
-  } else {
-    almacen.set(COOKIE_DENSIDAD, valor, { path: "/", sameSite: "lax", maxAge: DURACION_DENSIDAD_S, httpOnly: true });
   }
   revalidatePath("/", "layout");
 }

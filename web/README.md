@@ -761,7 +761,7 @@ estas escalas de `:root`:
 | Escala | Variables |
 |---|---|
 | Letra | `--letra-minima` 0.75rem (versalitas, `dt` de las medidas) · `--letra-pequena` 0.875rem (ayudas, metadatos, tablas, etiquetas) · `--letra-base` 1rem (`h3`) · `--letra-titulo` 1.5rem (`h2`, marca) · `--letra-cifra` 1.625rem (la cifra de una tesela de medida) · `--letra-grande` 1.75rem (`h1`). Son los pasos de Home Assistant (12, 14, 16, 24 y 28 px). En el móvil (hasta 40rem) los tres más grandes bajan a 1.375, 1.4375 y 1.5rem. El texto corrido va a 16 px, el del navegador. Aparte, la de la vista de pared (`--letra-pared-texto`, `--letra-pared-titulo` y `--letra-pared-cifra`, con `clamp()` que crece con la ventana): solo para `/pared` |
-| Espaciado | `--espacio-1` 0.125rem · `--espacio-2` 0.3rem · `--espacio-3` 0.6rem · `--espacio-4` 0.875rem · `--espacio-5` 1.15rem · `--espacio-6` 1.75rem · `--espacio-7` 2.5rem · `--espacio-8` 3.5rem · `--espacio-9` 5rem (bloques grandes de una página) |
+| Espaciado | `--espacio-1` 0.125rem · `--espacio-2` 0.3rem · `--espacio-3` 0.4rem · `--espacio-4` 0.6rem · `--espacio-5` 0.8rem · `--espacio-6` 1.2rem · `--espacio-7` 1.75rem · `--espacio-8` 2.5rem · `--espacio-9` 3.5rem (bloques grandes de una página). Son los apretados de la que era la densidad «compacta», la única desde que no se elige |
 | Radio | `--radio-pequeno` 3px (campos, botones, avisos) · `--radio` 6px (tarjetas, gráficas, grupos de campos) · `--radio-pildora` 999px (insignias, rangos) |
 
 **No se escriben medidas sueltas** de esas tres cosas: solo una variable de su escala, `0`,
@@ -836,7 +836,7 @@ La web no la usa directamente: la usan sus primitivas, que mantienen su API en e
 | Primitiva | De Bardioc | Notas |
 |---|---|---|
 | `Boton`, `BotonEnlace` | `Button` (`asChild` en los enlaces) | `primario` → `default`, `secundario` → `outline`, `discreto` → `link`, `peligro` → `destructive`; `normal` → `lg`, `pequeno` → `default`. `plano` y `clasesBoton` siguen siendo nativos. Ocupado (`aria-busy`), el `Spinner` de shadcn gira en el sitio del icono, decorativo (sin su `role="status"` ni su «Loading»). |
-| `GrupoBotones` (`boton.tsx`) | `ButtonGroup` de shadcn | Los conmutadores (`BotonConmutador`: tema, densidad, atajos…, el modo a mano de una salida, comparar fotos) y las opciones de `SelectorSegmentado` (enlaces con `aria-current`, en un grupo `lista`). Los botones van sueltos y bajan de línea: pegados, como los pone shadcn, no caben a 390 px. |
+| `GrupoBotones` (`boton.tsx`) | `ButtonGroup` de shadcn | Los conmutadores (`BotonConmutador`: tema, atajos…, el modo a mano de una salida, comparar fotos) y las opciones de `SelectorSegmentado` (enlaces con `aria-current`, en un grupo `lista`). Los botones van sueltos y bajan de línea: pegados, como los pone shadcn, no caben a 390 px. |
 | `Chip` | `Badge` (`neutral`, `info`, `success`, `warning`, `error`) | La forma es suya; los colores de cada tono, los de la web, con su contraste comprobado. |
 | `EtiquetaEstado`, `PuntoEstado` (`etiqueta-estado.tsx`) | `StatusLabel`, `StatusDot` | El estado sin fondo (`EstadoGeneral`, la fila de `EstadoActuador`, la conexión de la pared), con la forma de la web (✓ ▲ ✕ ‖ ○ ● ◆) en lugar de su icono; el punto que late en «conectada». |
 | `Campo` | `Input` y el `Textarea` de shadcn | Solo los controles de texto, número, fecha… dentro de un `Campo`: siguen siendo el mismo `<input>` o `<textarea>`, con sus atributos. |
@@ -2085,11 +2085,10 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   `light-dark(<claro>, <oscuro>)`; `color-scheme` decide cuál se usa. Un navegador sin
   `light-dark()` se queda en claro. Los tests comprueban el contraste de los dos temas y
   que no haya colores escritos a mano fuera de esas variables.
-- **Densidad cómoda o compacta**: junto al tema, el mismo tipo de formulario guarda la cookie
-  `setops_densidad` (`compacta`, un año; «Cómoda» la borra) y el servidor pinta
-  `data-densidad="compacta"` en `<html>`. Solo cambia tokens de `variables.css` (los pasos de
-  espacio desde `--espacio-3` y los interlineados), así que todo lo que se maqueta con ellos se
-  aprieta a la vez, filas de tabla y tarjetas incluidas.
+- **Una sola densidad, la apretada**: hasta la 0.24 se elegía junto al tema entre «Cómoda» y
+  «Compacta». Ahora la web es siempre como era la compacta: sus valores (los pasos de espacio
+  desde `--espacio-3` y los interlineados de lectura) son los de `:root` en `variables.css`, sin
+  variante ni atributo en `<html>`. Una cookie `setops_densidad` que quedara de antes no se lee.
 - **En el móvil**: la web se adapta a pantallas de 360 px de ancho (nada ensancha la
   página; las tablas se desplazan dentro de su caja) y en pantallas de hasta 40rem, o
   táctiles de cualquier ancho, todo lo que se toca mide al menos 44 × 44 px (los círculos
@@ -4387,7 +4386,7 @@ que el «⋯» de la cabecera abre sus acciones y, en una tablet táctil de 1024
 táctil sale por `pointer: coarse` aunque la pantalla sea ancha. Con `SETOPS_E2E_INFORME=1`
 dice, de cada página, cuántos controles pequeños tiene y dónde están.
 `tests/e2e/explicaciones-movil.e2e.ts` repite la medida de 44 px y la de desbordes en las mismas
-páginas con la densidad compacta (que baja el relleno, no la zona táctil), y toca cada «?» a la
+páginas (el relleno apretado no baja la zona táctil), y toca cada «?» a la
 vista (el de una sección, el de un bloque, como el «Por qué» de la columna «Estado» de las
 salidas en Placa y composición, y el de un término): mide 44 × 44, abre su texto junto a él y
 dentro de la pantalla, no descuadra la ficha de la tabla y se cierra al tocar fuera.
