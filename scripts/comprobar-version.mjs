@@ -214,7 +214,7 @@ if (esPrincipal) {
   for (const l of lineas) console.log(l);
   if (errores.length > 0) {
     for (const e of errores) console.error(`ERROR ${e}`);
-    console.error("Revisa las versiones: se cambian a la vez (ver «Publicar una versión» en README.md).");
+    console.error("Revisa las versiones: se cambian a la vez (ver docs/publicar.md).");
     process.exit(1);
   }
   console.log("Versiones alineadas.");

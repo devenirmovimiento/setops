@@ -75,7 +75,7 @@ conecta, su IP:
 ### Desde una versión publicada
 
 Cada versión del firmware (etiqueta `firmware-vX.Y.Z`) tiene una GitHub Release con estos
-archivos; cómo se publica, en «Publicar una versión» del [README](../README.md):
+archivos; cómo se publica, en [docs/publicar.md](../docs/publicar.md):
 
 | Archivo | Para qué | Se escribe en |
 |---|---|---|

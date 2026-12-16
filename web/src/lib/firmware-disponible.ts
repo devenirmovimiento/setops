@@ -2,7 +2,7 @@
 //
 // La web no compila el firmware: lo lee de una carpeta (`SETOPS_FIRMWARE_DIR`) en la que
 // alguien deja los binarios de la aplicación con su nombre de publicación,
-// `setops-firmware-X.Y.Z.bin` (los de «Publicar una versión», o los que copie el
+// `setops-firmware-X.Y.Z.bin` (los de una release, docs/publicar.md, o los que copie el
 // despliegue). El más nuevo es «el disponible»; una estación con una versión anterior
 // tiene una actualización pendiente.
 //
