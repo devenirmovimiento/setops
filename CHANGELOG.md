@@ -5,9 +5,25 @@ Lo que cambia en cada versión del firmware y de la web, que se versionan por se
 en «Sin publicar»; al publicar, esa parte pasa a una sección `## Firmware X.Y.Z` o
 `## Web X.Y.Z` (en el firmware, cada cambio de código sube además la versión: ver
 [AGENTS.md](AGENTS.md)), que `scripts/publicar.sh` usa como notas de la versión. Cómo se
-publica: «Publicar una versión» en [README.md](README.md).
+publica: [docs/publicar.md](docs/publicar.md).
 
 ## Sin publicar
+
+- (web) **«Cómo empezar», el recorrido entero en una página.** Nueva pestaña de Referencia
+  (`/referencia/empezar`; `/empezar` lleva a ella), en la demo y en cada instalación: la caja
+  (montarla con la guía, grabar el firmware con el instalador del navegador y ponerle la WiFi),
+  dónde se ven y se manejan las cajas, en tres tarjetas con qué necesitas y qué consigues (en tu
+  servidor con Docker, con las órdenes de `instalar.sh`; en Home Assistant como app, con el
+  enlace para añadir el repositorio; y solo la caja, «Próximamente», con lo que ya hace sin la
+  web y lo que falta) y lo de después (el alta de la estación, los primeros pasos y la puesta en
+  marcha). La portada de la demo lo cuenta en corto en «Cómo empezar», que nombra también Home
+  Assistant, y su leyenda «Instalar setops» lleva a la página. La guía de construcción, la ayuda
+  y la app de Home Assistant remiten a ella, y el glosario explica «Estación y caja».
+- (web) **`instalar.sh` pregunta si quieres las cajas en Home Assistant por MQTT.** Con la
+  dirección, el usuario y la contraseña del broker (sin eco, como la de la web), las deja en el
+  `.env` y la instalación de referencia se las pasa a la web: sirve con Home Assistant Container
+  o Core, o en otro equipo. `.env.ejemplo` explica las `SETOPS_MQTT_*`, y `--si` las toma del
+  entorno.
 
 ## Web 0.23.0 — 2026-12-16
 
