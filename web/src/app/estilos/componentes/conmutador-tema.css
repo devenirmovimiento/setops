@@ -1,0 +1,43 @@
+/* 4. Componentes · El conmutador de tema (componentes/conmutador-tema.tsx): sol, luna y
+   pantalla, solo con su icono, en una pastilla al pie de la barra lateral. El formulario que
+   lo envuelve (`.conmutador-tema`) está en estructura/navegacion.css. */
+
+/* La pastilla: un solo borde alrededor de los tres, que van juntos dentro, sin bajar de línea. */
+.selector-tema {
+  flex-wrap: nowrap;
+  gap: var(--espacio-1);
+  padding: var(--espacio-1);
+  border: var(--grosor-fino) solid var(--borde-control);
+  border-radius: var(--radio-pildora);
+  background: var(--superficie-papel);
+}
+
+/* Cada opción, un círculo con su icono y sin borde propio (lo pone la pastilla), en el tono del
+   texto secundario. La elegida lleva el relleno de acento de todo conmutador
+   (componentes/botones.css, `aria-pressed`), que gana a esto. */
+.boton.boton-tema {
+  min-width: 2rem;
+  min-height: 2rem;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+  color: var(--texto-secundario);
+}
+
+/* Sin la sombra del botón secundario de Bardioc, salvo la que es su anillo de foco. */
+.boton.boton-tema:not(:focus-visible) {
+  box-shadow: none;
+}
+
+.boton.boton-tema:hover {
+  background: var(--superficie-hundida);
+  color: var(--texto);
+}
+
+/* Pantallas estrechas o táctiles: cada opción, la zona táctil entera (44 × 44 px). */
+@media (width <= 40rem), (pointer: coarse) {
+  .boton.boton-tema {
+    min-width: var(--toque-min);
+    min-height: var(--toque-min);
+  }
+}

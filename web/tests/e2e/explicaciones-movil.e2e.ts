@@ -1,14 +1,14 @@
-// El «?» de las explicaciones y la densidad compacta en un móvil (`npm run test:e2e`): con
+// El «?» de las explicaciones y los espacios apretados en un móvil (`npm run test:e2e`): con
 // Chromium de Playwright (`playwright-core`) a 390 × 844, táctil (`hasTouch`), sobre la web en
-// modo demo y con la densidad compacta (la cookie de src/lib/densidad.ts), en cada página de
-// tests/e2e/paginas.ts:
+// modo demo (con los espacios apretados de la que era la densidad «compacta», ya la única), en
+// cada página de tests/e2e/paginas.ts:
 //
 // - cada «?» a la vista (el de una sección o un bloque, `Seccion` y `Explicacion` en
 //   compartidos.tsx, también el «Por qué» de la columna «Estado» de las salidas en «Placa y
 //   composición»; y el de un término, `AyudaTermino`) se toca en 44 × 44 px, abre su texto
 //   junto al control, dentro de la pantalla, y se cierra al tocar fuera;
 // - nada de lo que se toca mide menos de 44 × 44 px (el mismo criterio que movil.e2e.ts, la
-//   auditoría del PR #255, pero con la densidad compacta);
+//   auditoría del PR #255: el relleno apretado no baja la zona táctil);
 // - nada desborda en horizontal: el documento no pasa de 390 px de ancho.
 //
 // Si no hay Chromium instalado (`npx playwright install chromium`), se salta.
@@ -22,7 +22,6 @@ import { abrirNavegador } from "./navegador";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { arrancarEntorno, type EntornoE2E } from "./entorno";
 import { paginasMovil } from "./paginas";
-import { COOKIE_DENSIDAD } from "@/lib/densidad";
 
 const navegador: Browser | null = await abrirNavegador(import.meta.url);
 
@@ -49,7 +48,6 @@ beforeAll(async () => {
     SETOPS_DEMO_REINICIO: "no",
   });
   contexto = await navegador.newContext({ viewport: { width: ANCHO, height: ALTO }, isMobile: true, hasTouch: true, locale: "es-ES" });
-  await contexto.addCookies([{ name: COOKIE_DENSIDAD, value: "compacta", url: e.url }]);
   estacion = primerId("SELECT id FROM estaciones ORDER BY id");
   paginas = paginasMovil({
     estacion,
@@ -202,12 +200,12 @@ async function probarInterruptores(p: Page): Promise<{ probados: number; fallos:
   return { probados, fallos };
 }
 
-describe("el «?» de las explicaciones y la densidad compacta en un móvil de 390 px", () => {
-  it.skipIf(!navegador)("la densidad compacta llega a la página", async () => {
+describe("el «?» de las explicaciones y los espacios apretados en un móvil de 390 px", () => {
+  it.skipIf(!navegador)("el móvil se emula táctil y la densidad ya no es un atributo", async () => {
     const p = await contexto.newPage();
     try {
       await abrir(p, "/sistema");
-      expect(await p.locator("html").getAttribute("data-densidad")).toBe("compacta");
+      expect(await p.locator("html").getAttribute("data-densidad")).toBeNull();
       expect(await p.evaluate(() => matchMedia("(pointer: coarse)").matches), "el móvil se emula táctil").toBe(true);
     } finally {
       await p.close();
@@ -255,7 +253,7 @@ describe("el «?» de las explicaciones y la densidad compacta en un móvil de 3
         await abrir(p, ruta);
         const m = await medir(p, TOQUE);
         const fallos: string[] = [];
-        if (m.pequenos.length) fallos.push(`${m.pequenos.length} controles de menos de ${TOQUE} px con la densidad compacta:\n      ${m.pequenos.join("\n      ")}`);
+        if (m.pequenos.length) fallos.push(`${m.pequenos.length} controles de menos de ${TOQUE} px:\n      ${m.pequenos.join("\n      ")}`);
         if (m.ancho > ANCHO) fallos.push(`desborda: ${m.ancho} px de ancho\n      ${m.desbordan.join("\n      ")}`);
         const r = await probarInterruptores(p);
         probados += r.probados;
@@ -269,7 +267,7 @@ describe("el «?» de las explicaciones y la densidad compacta en un móvil de 3
     } finally {
       await p.close();
     }
-    expect(informe.join("\n"), "el «?» y la densidad compacta en el móvil").toBe("");
+    expect(informe.join("\n"), "el «?» y los espacios apretados en el móvil").toBe("");
     // Que la prueba no pase en vacío: la demo trae explicaciones plegadas en muchas páginas.
     expect(probados).toBeGreaterThan(10);
   });

@@ -2,10 +2,12 @@ import { Boton, BotonEnlace, GrupoBotones, type VarianteBoton } from "@/app/comp
 import { BotonConmutador } from "@/app/componentes/boton-conmutador";
 import { BotonImprimirInforme } from "@/app/componentes/boton-imprimir-informe";
 import { CopiarOrdenes } from "@/app/componentes/copiar-ordenes";
+import { BotonesTema } from "@/app/componentes/conmutador-tema";
 import { IconoNav } from "@/app/componentes/icono-nav";
 import { Ejemplo, Pieza, type PropsPieza } from "../pieza";
 import { conRutaBase } from "@/lib/ruta-base";
 import { ORDENES_INSTALAR } from "@/lib/empezar";
+import { leerTema } from "@/lib/tema";
 
 const VARIANTES: { variante: VarianteBoton; texto: string }[] = [
   { variante: "primario", texto: "Aplicar a la estación" },
@@ -25,6 +27,8 @@ const ESTADOS = [
 export function CatalogoBotones({ ruta, parametros }: PropsPieza) {
   // El conmutador de ejemplo manda un GET a esta misma página: lo pulsado queda en la dirección.
   const encendido = parametros["ejemplo-conmutador"] !== "no";
+  // El de tema, igual: un GET con su propio nombre, que no cambia el tema de la página.
+  const temaEjemplo = leerTema(parametros["ejemplo-tema"]);
   return (
     <Pieza
       id="botones"
@@ -145,6 +149,20 @@ export function CatalogoBotones({ ruta, parametros }: PropsPieza) {
                 Apagados
               </BotonConmutador>
             </GrupoBotones>
+          </form>
+        </Ejemplo>
+        <Ejemplo
+          nombre={
+            <>
+              <code>ConmutadorTema</code> (<code>conmutador-tema.tsx</code>): el tema, al pie de la barra lateral. Tres{" "}
+              <code>BotonConmutador</code> solo con icono (sol, luna y pantalla, de <code>IconoNav</code>), con su nombre
+              en <code>aria-label</code> y <code>title</code>, juntos en una pastilla; el elegido, relleno de acento. En
+              pantallas táctiles, 44 px cada uno. Aquí, <code>BotonesTema</code> en un formulario de ejemplo
+            </>
+          }
+        >
+          <form action={conRutaBase(`${ruta}#botones`)} method="get" aria-label="Tema (ejemplo)">
+            <BotonesTema tema={temaEjemplo} nombre="ejemplo-tema" />
           </form>
         </Ejemplo>
         <Ejemplo

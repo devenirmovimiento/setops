@@ -358,9 +358,12 @@
 }
 
 /* Colores forzados: la elegida conserva su relleno, del color de la selección (variables.css),
-   y la inactiva su gris; si no, el sistema se los quitaría y se confundirían con las demás. */
+   y la inactiva su gris; si no, el sistema se los quitaría y se confundirían con las demás. Lo
+   mismo el pulsado de un conmutador (`aria-pressed`), y con él el icono del de tema
+   (`currentColor`). */
 @media (forced-colors: active) {
-  .selector-segmentado .boton[aria-current="page"] {
+  .selector-segmentado .boton[aria-current="page"],
+  .grupo-botones .boton[aria-pressed="true"] {
     forced-color-adjust: none;
     --acento: var(--sistema-seleccion);
     --sobre-acento: var(--sistema-sobre-seleccion);
@@ -469,7 +472,7 @@
 
   /* El «⋯» de `MenuAcciones` es el resumen de un desplegable: el mismo relleno vertical que
      los demás en pantallas estrechas (base.css), para que no quede más pequeño, y la zona
-     táctil entera también con la densidad compacta, que baja el relleno. */
+     táctil entera aunque el relleno no llegue. */
   .menu-acciones > summary {
     min-width: var(--toque-min);
     min-height: var(--toque-min);

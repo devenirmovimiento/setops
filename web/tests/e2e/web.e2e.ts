@@ -705,7 +705,7 @@ describe("web contra el simulador", () => {
     expect(portada).not.toContain("Añadir una estación");
     expect(portada).not.toMatch(/SETOPS_[A-Z_]+/);
     // Lema y conmutador de tema, al pie de la barra lateral.
-    expect(/<header[^>]*data-barra-lateral[^>]*>([\s\S]*?)<\/header>/.exec(portada)?.[1]).toMatch(/aria-label="Secciones"[\s\S]*aria-label="Tema de colores"[\s\S]*>estaciones de fructificación</);
+    expect(/<header[^>]*data-barra-lateral[^>]*>([\s\S]*?)<\/header>/.exec(portada)?.[1]).toMatch(/aria-label="Secciones"[\s\S]*aria-label="Tema"[\s\S]*>estaciones de fructificación</);
     // Flujo y «Especies y recetas» son subsecciones de Cultivos.
     expect(actual(await html("/recetas"))).toBe("Cultivos");
     expect(actual(await html("/flujo"))).toBe("Cultivos");

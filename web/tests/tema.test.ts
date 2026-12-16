@@ -1,6 +1,6 @@
 // Tema claro/oscuro: data-tema en <html> según la cookie, conmutador sin JavaScript y la
-// acción de servidor que guarda la preferencia (src/lib/tema.ts, src/app/acciones.ts). Y la
-// densidad (cómoda o compacta), que va junto al tema y funciona igual (src/lib/densidad.ts).
+// acción de servidor que guarda la preferencia (src/lib/tema.ts, src/app/acciones.ts). Y que la
+// densidad ya no es una opción: la web es siempre la que era la «compacta».
 
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
@@ -32,10 +32,9 @@ vi.mock("next/cache", () => ({ revalidatePath: (...args: unknown[]) => peticion.
 
 const { default: Layout } = await import("@/app/layout");
 const { ConmutadorTema } = await import("@/app/componentes/conmutador-tema");
-const { ConmutadorDensidad } = await import("@/app/componentes/conmutador-densidad");
-const { cambiarTema, cambiarDensidad } = await import("@/app/acciones");
+const acciones = await import("@/app/acciones");
+const { cambiarTema } = acciones;
 const { COOKIE_TEMA } = await import("@/lib/tema");
-const { COOKIE_DENSIDAD } = await import("@/lib/densidad");
 
 beforeEach(() => {
   delete process.env.SETOPS_CLAVE;
@@ -82,17 +81,23 @@ describe("layout y cookie del tema", () => {
 });
 
 describe("conmutador de tema", () => {
-  it("es un formulario con tres botones de envío, el activo con aria-pressed, sin onClick", () => {
+  it("es un formulario con tres botones de envío solo con icono (sol, luna, pantalla), cada uno con su nombre, el activo con aria-pressed, sin onClick", () => {
     const salida = renderToStaticMarkup(createElement(ConmutadorTema, { tema: "oscuro" }));
-    expect(salida).toMatch(/^<form[^>]*aria-label="Tema de colores"/);
+    expect(salida).toMatch(/^<form[^>]*aria-label="Tema"/);
     expect(salida).not.toMatch(/onclick/i);
-    const botones = [...salida.matchAll(/<button([^>]*)>([^<]*)<\/button>/g)];
-    expect(botones.map((b) => b[2])).toEqual(["Auto", "Claro", "Oscuro"]);
-    for (const [, atributos] of botones) {
+    const botones = [...salida.matchAll(/<button([^>]*)>([\s\S]*?)<\/button>/g)];
+    expect(botones.map((b) => /aria-label="([^"]*)"/.exec(b[1])?.[1])).toEqual(["Tema claro", "Tema oscuro", "Tema del sistema"]);
+    for (const [, atributos, contenido] of botones) {
       expect(atributos).toContain('type="submit"');
       expect(atributos).toContain('name="tema"');
+      // El mismo nombre al pasar el ratón; dentro, solo el icono, decorativo.
+      expect(/title="([^"]*)"/.exec(atributos)?.[1]).toBe(/aria-label="([^"]*)"/.exec(atributos)?.[1]);
+      expect(contenido).toMatch(/<svg[^>]*aria-hidden="true"/);
+      expect(contenido.replace(/<[^>]*>/g, "").trim()).toBe("");
     }
-    expect(botones.map((b) => /aria-pressed="true"/.test(b[1]))).toEqual([false, false, true]);
+    expect(botones.map((b) => /value="([^"]*)"/.exec(b[1])?.[1])).toEqual(["claro", "oscuro", "auto"]);
+    expect(botones.map((b) => /icono-nav[^>]*data-icono="([^"]*)"/.exec(b[2])?.[1])).toEqual(["tema-claro", "tema-oscuro", "tema-auto"]);
+    expect(botones.map((b) => /aria-pressed="true"/.test(b[1]))).toEqual([false, true, false]);
   });
 
   it("el elemento form no lleva manejadores de eventos", () => {
@@ -144,63 +149,25 @@ describe("acción cambiarTema", () => {
   });
 });
 
-describe("densidad, junto al tema", () => {
-  const datos = (densidad?: string) => {
-    const f = new FormData();
-    if (densidad !== undefined) f.set("densidad", densidad);
-    return f;
-  };
-
-  it("con setops_densidad=compacta, <html> lleva data-densidad=\"compacta\"; sin ella o con otra cosa, nada", async () => {
-    peticion.cookies.set(COOKIE_DENSIDAD, "compacta");
-    expect(await etiquetaHtml()).toBe('<html lang="es" data-densidad="compacta"></html>');
-    peticion.cookies.set(COOKIE_DENSIDAD, "apretada");
+describe("una sola densidad", () => {
+  it("una cookie setops_densidad que quedara de antes no cambia nada: <html> no lleva data-densidad", async () => {
+    peticion.cookies.set("setops_densidad", "compacta");
     expect(await etiquetaHtml()).toBe('<html lang="es"></html>');
+    peticion.cookies.set("setops_densidad", "comoda");
+    expect(await etiquetaHtml()).toBe('<html lang="es"></html>');
+  });
+
+  it("no queda acción para elegirla", () => {
+    expect("cambiarDensidad" in acciones).toBe(false);
   });
 
   it("la vista «Por defecto» de fábrica pliega las explicaciones de los bloques: data-explicaciones en <html>", async () => {
     expect((await html()).props["data-explicaciones"]).toBe("plegadas");
   });
 
-  it("el conmutador es un formulario con dos botones de envío, sin JavaScript", () => {
-    const salida = renderToStaticMarkup(createElement(ConmutadorDensidad, { densidad: "compacta" }));
-    expect(salida).toMatch(/^<form[^>]*aria-label="Densidad"/);
-    expect(salida).not.toMatch(/onclick/i);
-    const botones = [...salida.matchAll(/<button([^>]*)>([^<]*)<\/button>/g)];
-    expect(botones.map((b) => b[2])).toEqual(["Cómoda", "Compacta"]);
-    for (const [, atributos] of botones) {
-      expect(atributos).toContain('type="submit"');
-      expect(atributos).toContain('name="densidad"');
-    }
-    expect(botones.map((b) => /aria-pressed="true"/.test(b[1]))).toEqual([false, true]);
-  });
-
-  it("la acción guarda la compacta un año, la cómoda borra la cookie y otra cosa no toca nada; sin sesión", async () => {
-    process.env.SETOPS_CLAVE = "una clave larga de prueba";
-    await cambiarDensidad(datos("compacta"));
-    expect(peticion.puestas).toEqual([
-      { nombre: COOKIE_DENSIDAD, valor: "compacta", opciones: expect.objectContaining({ path: "/", sameSite: "lax", maxAge: 365 * 24 * 60 * 60 }) },
-    ]);
-    for (const v of [undefined, "", "COMPACTA", "densa"]) await cambiarDensidad(datos(v));
-    expect(peticion.cookies.get(COOKIE_DENSIDAD)).toBe("compacta");
-    await cambiarDensidad(datos("comoda"));
-    expect(peticion.borradas).toEqual([COOKIE_DENSIDAD]);
-    expect(peticion.revalidadas).toEqual([
-      ["/", "layout"],
-      ["/", "layout"],
-    ]);
-  });
-
-  it("la compacta solo cambia tokens: la escala de espaciado y los interlineados, no la letra ni la zona táctil", () => {
-    const variables = readFileSync(path.join(process.cwd(), "src/app/estilos/variables.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
-    const bloque = /:root\[data-densidad="compacta"\]\s*\{([^}]*)\}/.exec(variables)?.[1] ?? "";
-    const tokens = [...bloque.matchAll(/--([\w-]+):/g)].map((m) => m[1]);
-    expect(tokens.length).toBeGreaterThan(0);
-    for (const t of tokens) expect(t, t).toMatch(/^(espacio|interlinea)-/);
-    // Fuera de variables.css nadie pregunta por la densidad: va solo por tokens.
+  it("ninguna hoja pregunta por una densidad: la escala de espaciado es una sola, la de :root", () => {
     const hojas = readdirSync(path.join(process.cwd(), "src/app/estilos"), { recursive: true, encoding: "utf8" }).filter((f) => f.endsWith(".css"));
     for (const h of hojas) {
-      if (h === "variables.css") continue;
       expect(readFileSync(path.join(process.cwd(), "src/app/estilos", h), "utf8"), h).not.toContain("data-densidad");
     }
   });

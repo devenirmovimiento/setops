@@ -9,9 +9,9 @@
   align-self: center;
 }
 
-/* Conmutador de tema (Auto / Claro / Oscuro), en un `GrupoBotones` (botones.css: el activo,
-   relleno como el botón principal). El de los atajos de teclado y el de qué abre el icono
-   (/sistema) son iguales. */
+/* El formulario del conmutador de tema (sol, luna y pantalla: componentes/conmutador-tema.css)
+   y los de los atajos de teclado y de qué abre el icono (/sistema), en un `GrupoBotones`
+   (botones.css: el activo, relleno como el botón principal). */
 .conmutador-tema,
 .conmutador-atajos,
 .conmutador-al-abrir {

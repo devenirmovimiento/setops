@@ -20,7 +20,6 @@ const SIN_SESION: Record<string, string> = {
   salir: "solo borra la cookie de sesión",
   cambiarTema: "cookie de presentación; tiene que ir también en /entrar",
   cambiarBarra: "cookie de presentación",
-  cambiarDensidad: "cookie de presentación, como el tema",
   cambiarAtajos: "cookie de presentación",
 };
 
