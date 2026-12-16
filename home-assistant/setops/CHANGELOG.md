@@ -6,6 +6,12 @@ en las secciones «Web». Aquí solo lo propio de la app.
 
 ## Sin publicar
 
+## 0.24.0 — 2026-12-16
+
+- Página «Cómo empezar» (Referencia): la caja, dónde verla (Docker, esta app o, más adelante,
+  solo la caja) y qué hacer después. La documentación de la app recuerda que hace falta una
+  caja con su firmware en la red.
+
 ## 0.23.0 — 2026-12-16
 
 - Más componentes de la web sobre @bardioc/ui (tablas, campos con unidad, listas de datos,

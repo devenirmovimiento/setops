@@ -9,6 +9,8 @@ publica: [docs/publicar.md](docs/publicar.md).
 
 ## Sin publicar
 
+## Web 0.24.0 — 2026-12-16
+
 - (web) **«Cómo empezar», el recorrido entero en una página.** Nueva pestaña de Referencia
   (`/referencia/empezar`; `/empezar` lleva a ella), en la demo y en cada instalación: la caja
   (montarla con la guía, grabar el firmware con el instalador del navegador y ponerle la WiFi),
