@@ -9,6 +9,23 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+- (web) **Las cajas y los cultivos, entidades de Home Assistant por MQTT.** Con
+  `SETOPS_MQTT_URL` (y `SETOPS_MQTT_USUARIO`, `SETOPS_MQTT_CLAVE`, `SETOPS_MQTT_PREFIJO`) la web
+  publica por MQTT discovery las mismas entidades que el paquete `rest` de
+  `/sistema/integraciones`, con los mismos `unique_id` y `entity_id` (un panel hecho con el
+  paquete sigue valiendo): un dispositivo por caja y uno general «SetOps», con el JSON de
+  `/api/v1` como estado y disponibilidad con LWT. Lo publica el proceso que sondea, tras cada
+  vuelta del recolector; al quitar una caja borra lo suyo. En la app de Home Assistant se
+  configura solo con el add-on Mosquitto (opción `mqtt`). `/sistema/integraciones` dice si está
+  conectado y cuántas entidades publica. El paquete `rest` queda para quien no tenga MQTT.
+- (web) **La app de Home Assistant se abre también sin Home Assistant.** Opción `puerto_web`
+  (cerrada por defecto): la misma web en `http://<ip>:<puerto>`, para la LAN o detrás de un
+  proxy inverso con dominio propio, sin el filtro de IP del Supervisor y sin pasar las cabeceras
+  de Home Assistant. Sin contraseña de setops arranca, pero lo avisa en el registro.
+- (web) **Pasar una instalación de Docker a la app de Home Assistant.** Una base dejada en
+  `/share/setops/importar.db` se pone en lugar de la de la app al arrancar; la anterior queda
+  como `setops.db.antes-<fecha>` y el archivo pasa a `importar.db.importada-<fecha>`. Si no es
+  una base SQLite, o se copió con la web en marcha, no toca nada y lo dice.
 - (web) **Una foto de la demo de verdad grande.** La de «Primeras setas» del cultivo en curso
   se siembra a 1600 × 1200 y sin miniatura del navegador, así que sus `?tam=media` y
   `?tam=miniatura` los genera el servidor con sharp en JPEG: desde fuera se ve si sharp carga

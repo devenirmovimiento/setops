@@ -32,7 +32,7 @@ GHCR: el equipo no compila nada.
 | `home-assistant/setops/DOCS.md`, `README.md`, `CHANGELOG.md`, `translations/` | Lo que enseña Home Assistant: documentación, presentación en la tienda, cambios de la app y los nombres de las opciones. |
 | `home-assistant/setops/icon.png`, `logo.png` | El icono (`npm run iconos`, de `web/src/lib/icono.ts`) y el logo (`npm run logo-home-assistant`, con sharp). |
 | `web/Dockerfile`, etapa `ha` | La imagen `setops-ha`: la web compilada con la ruta marcadora y el arranque de `web/docker/ha/`. |
-| `web/docker/ha/arrancar.mjs` | El arranque: opciones, ruta base, permisos de `/data`, proxy de ingress y Next. |
+| `web/docker/ha/arrancar.mjs` | El arranque: opciones, ruta base, importación de una base, permisos de `/data`, broker MQTT, proxy de ingress, puerto directo y Next. |
 | `web/docker/ha/ruta-base.mjs` | Cambia la ruta marcadora por la de verdad en lo compilado. |
 | `web/docker/ha/salud.mjs` | La comprobación de salud de la imagen. |
 
@@ -73,6 +73,10 @@ Cómo va:
    con la dirección interna, y lleva la raíz de ingress (`/`) a la web.
 4. Deja de ser root (pasa a `setops`, uid 100) y arranca `server.js` de Next en el mismo
    proceso.
+
+Antes de dar `/data` a `setops` importa la base de otra instalación si la hay (abajo,
+«Importar una base»), y antes de arrancar Next pide el broker MQTT al Supervisor (abajo,
+«Entidades por MQTT»). Con `puerto_web`, abre además el puerto directo (abajo).
 
 ¿Por qué `<token>/setops` y no solo `<token>`? Next escribe la raíz de la web sin barra final
 (`/api/hassio_ingress/<token>`), y Home Assistant solo atiende las direcciones de ingress con
@@ -121,9 +125,76 @@ la imagen `setops-web` sigue igual de estricta (`web/tests/cabeceras-seguridad.t
 Home Assistant solo pasa peticiones al panel con una sesión suya (por defecto, de un
 administrador: `panel_admin`), y el proxy solo acepta las del Supervisor: con `host_network`
 el puerto se comparte con el sistema, y sin ese filtro se podría entrar desde la LAN sin sesión.
-La contraseña propia de setops (`SETOPS_CLAVE`, opción `clave`) es opcional y se suma a la de Home
-Assistant; su cookie va con `path=/` en la dirección de Home Assistant, como la del tema y la
+Con el puerto directo (`puerto_web`, arriba) hay además una entrada sin Home Assistant, que solo
+protege la contraseña propia. La contraseña propia de setops (`SETOPS_CLAVE`, opción `clave`) es
+opcional y se suma a la de Home Assistant; su cookie va con `path=/` en la dirección de Home Assistant, como la del tema y la
 vista. Las cabeceras `X-Remote-User-*` que manda el Supervisor no se usan.
+
+### Puerto directo (`puerto_web`)
+
+Con la opción `puerto_web` (0, cerrado, por defecto), `arrancar.mjs` abre además ese puerto en
+`0.0.0.0` (la app usa la red del sistema: es un puerto del equipo de Home Assistant) con otro
+proxy, `servidorDirecto`, que pasa las peticiones a la misma Next que el de ingress. Es para
+entrar sin Home Assistant: desde la LAN (`http://<ip>:<puerto>`) o detrás de un proxy inverso
+en otro equipo (Traefik, Coolify…) que publica la web con su dominio apuntando a
+`<ip-de-la-pi>:<puerto>`. Una sola web, dos puertas.
+
+- **Ruta base.** La web está compilada con la de ingress (`<ingress_entry>/setops`). Lo que la
+  trae (todos los enlaces de la web) pasa tal cual; lo que no (`/`, `/tareas`, lo que se
+  escribe a mano), se le pone delante (`destinoDirecto`). Las direcciones que ve el navegador
+  llevan esa ruta; no hay redirección. El token de ingress que va en ella no da acceso a nada:
+  Home Assistant pide su sesión aparte.
+- **Sin filtro de IP.** Lo atiende para todos: lo que protege la web aquí es su contraseña
+  (`clave`). Sin ella, la app arranca igual pero lo avisa en el registro, en mayúsculas. Se
+  decidió no negarse a arrancar porque el uso típico es la LAN de casa, donde la imagen de
+  Docker también va sin contraseña por defecto, y porque negarse dejaría la opción a medias sin
+  que se vea por qué en el panel (que sí funciona). La descripción de la opción lo pide.
+- **Cabeceras.** No pasan a Next las que solo pone Home Assistant (`X-Ingress-Path`,
+  `X-Forwarded-Prefix`, `X-Hass-Source`, `X-Remote-User-*`): por aquí cualquiera puede
+  mandarlas. La web no las usa para nada hoy (`src/proxy.ts` decide solo por la cookie de
+  sesión, el token de la API y la ruta), pero así no puede empezar a fiarse de ellas sin
+  querer. La IP de quien conecta va al final de `X-Forwarded-For`, como en cualquier proxy:
+  detrás de Traefik, el límite de intentos de contraseña cuenta por la IP del cliente que manda
+  Traefik, igual que la imagen de Docker detrás de un proxy (con el tope global de 50 fallos
+  por si alguien falsea la cabecera). `X-Forwarded-Proto` y `X-Forwarded-Host` pasan: con
+  HTTPS en el proxy, la cookie de sesión sale `Secure` y las direcciones absolutas (QR,
+  calendario) llevan el dominio.
+- **Cookies.** Todas van con `path=/` y sin dominio: valen igual en la dirección de Home
+  Assistant y en la del puerto directo (en el mismo host comparten cookie, que es la misma
+  porque la contraseña es la misma).
+- Si el puerto está ocupado o es el de ingress, lo dice y sigue sin él.
+
+## Importar una base
+
+Para pasar una instalación de Docker a la app (los pasos, en DOCS.md): si existe
+`/share/setops/importar.db` (`SETOPS_HA_IMPORTAR` lo cambia, para las pruebas),
+`importarBase` en `arrancar.mjs`, antes de arrancar Next:
+
+1. Comprueba que empieza por la cabecera de SQLite (`SQLite format 3\0`) y que no trae al lado
+   un `importar.db-wal` con datos (copiada con la web en marcha: le faltaría lo último). Si
+   no, lo dice en el registro y no toca nada.
+2. La copia a `/data/setops.db.importando` y la pone en su sitio con un `rename`. La anterior
+   queda como `setops.db.antes-<fecha>`, con su `-wal` como `setops.db.antes-<fecha>-wal`
+   (SQLite lo encuentra con ese nombre: la copia sale entera); los `-shm` y `-journal` viejos se
+   borran. Los archivos pasan a `setops`.
+3. Renombra el origen a `importar.db.importada-<fecha>`: no se vuelve a importar.
+
+Las migraciones las aplica la web al arrancar, como siempre.
+
+## Entidades por MQTT
+
+`services: - mqtt:want` en `config.yaml` deja a la app pedir al Supervisor el broker MQTT
+(`GET http://supervisor/services/mqtt` con `SUPERVISOR_TOKEN`: `host`, `port`, `ssl`,
+`username`, `password`), el del add-on Mosquitto. `arrancar.mjs` lo hace con la opción `mqtt`
+encendida (por defecto) y si la persona no puso su broker en `variables` (`SETOPS_MQTT_URL`), y
+lo pasa a `SETOPS_MQTT_URL`, `SETOPS_MQTT_USUARIO` y `SETOPS_MQTT_CLAVE` (`variablesMqtt`). Con
+la red del sistema, el nombre interno del broker (`core-mosquitto`) puede no resolverse: si no,
+usa `127.0.0.1` con el mismo puerto, que Mosquitto publica en el sistema. Sin broker (`result`
+distinto de `ok`), sigue sin MQTT. Con `mqtt` apagado se quitan las `SETOPS_MQTT_*` de
+`variables`.
+
+Lo demás lo hace la web, igual que en Docker: [«Home Assistant por MQTT» en
+docs/api-web.md](api-web.md#home-assistant-por-mqtt).
 
 ## Red
 
@@ -144,6 +215,8 @@ pasa a las variables de la web (`entornoDeOpciones`):
 | `descubrir_estaciones` | `SETOPS_MDNS` |
 | `clave` | `SETOPS_CLAVE` |
 | `carpeta_copias` | `SETOPS_COPIAS_DIR`, solo dentro de `/share` o `/data` |
+| `mqtt` | Pedir el broker al Supervisor (`SETOPS_MQTT_*`); apagada, sin MQTT |
+| `puerto_web` | El puerto directo, que abre el propio arranque (0: cerrado) |
 | `variables` | `SETOPS_NOMBRE=valor`, salvo las que pone la app (`SETOPS_RUTA_BASE`, `SETOPS_HOME_ASSISTANT`, `SETOPS_DB`, `SETOPS_DEMO_DB`) |
 
 Además, siempre: `DATABASE_URL=file:/data/setops.db`, `SETOPS_FIRMWARE_DIR=/data/firmware` y
@@ -191,6 +264,9 @@ SETOPS_HA_ENTRADA=/api/hassio_ingress/prueba SETOPS_HA_PUERTO=8099 SETOPS_HA_CLI
 ```
 
 `SETOPS_HA_ENTRADA` y `SETOPS_HA_PUERTO` evitan preguntar al Supervisor y `SETOPS_HA_CLIENTES`
-cambia las IP admitidas. Delante hace falta algo que haga de Home Assistant: que atienda
+cambia las IP admitidas. Con `"puerto_web":8100` en las opciones, `http://127.0.0.1:8100/` abre la
+web sin nada delante; con `SETOPS_HA_IMPORTAR=/tmp/importar.db` se prueba la importación, y con
+`"variables":["SETOPS_MQTT_URL=mqtt://127.0.0.1:1883"]` (sin demo), MQTT contra un broker local
+(sin `SUPERVISOR_TOKEN` no se pregunta por el de Home Assistant). Delante hace falta algo que haga de Home Assistant: que atienda
 `/api/hassio_ingress/prueba/<ruta>` y lo pase a `127.0.0.1:8099/<ruta>`. Con la imagen:
 `docker build --target ha -t setops-ha web/` y el mismo entorno con `-e`.

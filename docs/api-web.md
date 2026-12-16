@@ -579,6 +579,53 @@ scrape_configs:
 Si la web va sin `SETOPS_CLAVE` ni `SETOPS_API_TOKEN`, quita `authorization`. Con
 `SETOPS_CLAVE` hace falta `SETOPS_API_TOKEN`: Prometheus no puede iniciar sesión.
 
+## Home Assistant por MQTT
+
+Con `SETOPS_MQTT_URL` (y `SETOPS_MQTT_USUARIO`, `SETOPS_MQTT_CLAVE`, `SETOPS_MQTT_PREFIJO`, por
+defecto `homeassistant`), la web publica en un broker MQTT de la LAN las mismas entidades que el
+paquete `rest` de abajo, por [MQTT discovery](https://www.home-assistant.io/integrations/mqtt/):
+aparecen solas en Home Assistant, sin copiar nada. En la [app de Home Assistant](home-assistant.md)
+el broker (el del add-on Mosquitto) se configura solo. Lo publica solo el proceso que sondea
+las estaciones, al acabar cada vuelta del recolector (cada 10 s), con el mismo JSON que dan estas
+rutas: no hace ninguna petición más. Todo va retenido.
+
+| Tema | Qué lleva |
+|---|---|
+| `<prefijo>/sensor/setops/<unique_id>/config`, `<prefijo>/binary_sensor/setops/<unique_id>/config` | La configuración de cada entidad. Se manda solo si cambia; carga vacía para quitarla |
+| `setops/estaciones/<id estable>` | El JSON de `GET /api/v1/estaciones/<id>` de esa caja (`<id estable>`: `setops_` y su MAC sin separadores) |
+| `setops/general/resumen`, `setops/general/alertas`, `setops/general/tareas` | El JSON de `GET /api/v1/resumen`, `/alertas` y `/tareas` |
+| `setops/disponible` | `online` al conectar; `offline` al parar o como última voluntad (LWT) si se cae |
+
+Un estado se vuelve a mandar si cambia algo más que `generado_en` y `edad_dato_s`, o cada 5 min.
+Al arrancar Home Assistant (`<prefijo>/status` = `online`) se manda todo otra vez.
+
+- **Dispositivos.** Uno por caja (identificador: su id estable; nombre: el de la web; con su MAC
+  como número de serie) y uno general, **SetOps**, con lo que no es de una caja. Las cajas
+  cuelgan de él (`via_device`).
+- **Entidades.** Salen de la misma lista que el paquete `rest` (`gruposDeEntidades` en
+  `web/src/lib/home-assistant.ts`): mismo nombre (el de la entidad, sin el del dispositivo, que
+  Home Assistant pone delante), mismo `unique_id` (son de plataformas distintas, `rest` y `mqtt`,
+  así que no chocan) y el mismo `entity_id`, que va en `default_entity_id`
+  (`sensor.estacion_1_temperatura`, `binary_sensor.estacion_1_conectada`…; `object_id`, que
+  hacía lo mismo antes, no se usa). Un panel hecho con el paquete sigue valiendo. Cada una lee su tema de
+  estado con la misma plantilla que en el paquete; la condición de disponibilidad va como
+  segunda disponibilidad sobre ese tema (con `availability_mode: all`, junto a
+  `setops/disponible`), y en la plantilla del valor (`'None'`, desconocido, si no se cumple).
+  Los binarios usan `payload_on: "True"` y `payload_off: "False"`, que es lo que da la plantilla.
+- **Quitar.** Al quitar una caja (o cambiar su MAC), se borran su configuración y su estado.
+  La web se suscribe a sus propios temas de configuración para saber qué hay retenido: lo
+  borra aunque la caja se quitara con la web parada. Una caja que no ha respondido desde que
+  arrancó la web conserva lo que tenía (no se le quitan las salidas ni los sensores
+  opcionales que no se saben aún). Renombrar una caja no cambia sus `unique_id`: el
+  dispositivo cambia de nombre y sus `entity_id` se quedan.
+- **Fallos.** Sin broker, o si se cae, reintenta cada 15 s; los fallos se registran una vez y
+  se ven en `/sistema/integraciones`. Nunca para la web ni el recolector.
+
+Si se usaba el paquete `rest`, hay que quitarlo y borrar en Home Assistant sus entidades
+huérfanas antes de que lleguen las de MQTT: si no, sus `entity_id` están cogidos y las nuevas
+salen con `_2` (los pasos, en [DOCS.md de la app](../home-assistant/setops/DOCS.md)). Una
+sola web con MQTT por broker: dos publicarían las mismas entidades.
+
 ## Ejemplo: sensores `rest` de Home Assistant
 
 La página **Integraciones** de la web (`/sistema/integraciones`) genera el paquete entero
@@ -592,9 +639,10 @@ estación (`setops_<mac>_<medida>`), no de su nombre, y el token va como `!secre
 Genera también el `scrape_config` de Prometheus y una tarjeta de Lovelace de ejemplo. Lo de
 abajo es un ejemplo a mano, más corto.
 
-Es para una web de setops en otra máquina (Docker o Node). La [app de Home
-Assistant](home-assistant.md) no sirve esta API hacia fuera: su panel solo se abre con una
-sesión de Home Assistant en el navegador, y un sensor `rest` no la tiene.
+Con MQTT no hace falta: es para quien no tenga broker, con una web de setops en otra máquina
+(Docker o Node). La [app de Home Assistant](home-assistant.md) solo sirve esta API hacia fuera
+con el puerto directo (`puerto_web`): su panel solo se abre con una sesión de Home Assistant en
+el navegador, y un sensor `rest` no la tiene.
 
 En `configuration.yaml`, con el token en `secrets.yaml` (`setops_api: "Bearer <token>"`):
 

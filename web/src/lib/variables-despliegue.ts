@@ -6,7 +6,7 @@
 // De un secreto (contraseña, tokens, direcciones que los llevan) solo se dice si está definido:
 // su valor no sale nunca en la página.
 
-export type GrupoVariable = "acceso" | "avisos" | "datos" | "estaciones" | "version" | "web";
+export type GrupoVariable = "acceso" | "avisos" | "datos" | "estaciones" | "integraciones" | "version" | "web";
 
 export interface VariableDespliegue {
   /** El nombre, o el prefijo con `…` de una familia (`SETOPS_ALERTA_…`). */
@@ -23,6 +23,7 @@ export const GRUPOS_VARIABLES: readonly { id: GrupoVariable; titulo: string }[] 
   { id: "avisos", titulo: "Alertas y avisos" },
   { id: "datos", titulo: "Datos y copias" },
   { id: "estaciones", titulo: "Estaciones" },
+  { id: "integraciones", titulo: "Home Assistant por MQTT" },
   { id: "version", titulo: "Versión" },
   { id: "web", titulo: "La web" },
 ];
@@ -49,6 +50,10 @@ export const VARIABLES_DESPLIEGUE: readonly VariableDespliegue[] = [
   { nombre: "SETOPS_FIRMWARE_DIR", para: "Carpeta con el firmware que se ofrece a las estaciones.", grupo: "estaciones" },
   { nombre: "SETOPS_OTA_AUTO", para: "Con «no», ninguna estación se actualiza sola (el clic sigue).", grupo: "estaciones" },
   { nombre: "SETOPS_MDNS", para: "Con «no», no busca estaciones por mDNS en la red.", grupo: "estaciones" },
+  { nombre: "SETOPS_MQTT_URL", para: "Broker MQTT en el que se publican las entidades de Home Assistant.", grupo: "integraciones", secreto: true },
+  { nombre: "SETOPS_MQTT_USUARIO", para: "Usuario del broker MQTT.", grupo: "integraciones" },
+  { nombre: "SETOPS_MQTT_CLAVE", para: "Contraseña del broker MQTT.", grupo: "integraciones", secreto: true },
+  { nombre: "SETOPS_MQTT_PREFIJO", para: "Prefijo de descubrimiento de Home Assistant (homeassistant).", grupo: "integraciones" },
   { nombre: "SETOPS_BUSCAR_VERSIONES", para: "Con «no», no pregunta a GitHub por versiones nuevas.", grupo: "version" },
   { nombre: "SETOPS_ACTUALIZADOR_URL", para: "Actualizador que pone la versión nueva con un botón.", grupo: "version" },
   { nombre: "SETOPS_ACTUALIZADOR_TOKEN", para: "Token para hablar con el actualizador.", grupo: "version", secreto: true },

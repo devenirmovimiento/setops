@@ -264,6 +264,28 @@ Una estación que no ha respondido desde que arrancó la web sale con las cuatro
 siempre y sin sensores opcionales (la página lo avisa). Tests en `tests/api-v1.test.ts` y
 `tests/integraciones.test.ts` (este valida el YAML con la librería `yaml`, solo de desarrollo).
 
+**Home Assistant por MQTT.** Con un broker MQTT en la LAN (en Home Assistant, el add-on
+Mosquitto), la web publica las mismas entidades que el paquete `rest` por MQTT discovery, sin
+nada que copiar: un dispositivo por caja (identificado por su MAC) y uno general «SetOps».
+Mismos `unique_id` y, con `default_entity_id`, mismos `entity_id` que el paquete, de la misma
+lista (`gruposDeEntidades` en `src/lib/home-assistant.ts`); su estado es el JSON de la ruta de
+`/api/v1` de cada grupo, que cada entidad lee con la misma plantilla que en el paquete. Lo
+publica el proceso que sondea, al acabar cada vuelta del recolector (configuración retenida
+solo si cambia, estado si cambia o cada 5 min, disponibilidad con LWT), y al quitar una caja
+borra lo suyo, aunque se quitara con la web parada. Sin broker reintenta cada 15 s y no tumba
+nada; `/sistema/integraciones` dice si está conectado y cuántas entidades publica. Temas y
+mensajes: «Home Assistant por MQTT» en [`docs/api-web.md`](../docs/api-web.md). Código en
+`src/lib/mqtt-home-assistant.ts` (los mensajes) y `src/lib/mqtt-publicador.ts` (la conexión,
+con el paquete `mqtt`); tests en `tests/mqtt-home-assistant.test.ts`, con un broker en memoria
+(`aedes`, solo de desarrollo).
+
+| Variable | Por defecto | Qué hace |
+|---|---|---|
+| `SETOPS_MQTT_URL` | (sin definir: sin MQTT) | Broker: `mqtt://host:1883`, `mqtts://…`, `ws://…` o `wss://…` |
+| `SETOPS_MQTT_USUARIO` | (ninguno) | Usuario del broker |
+| `SETOPS_MQTT_CLAVE` | (ninguna) | Contraseña del broker |
+| `SETOPS_MQTT_PREFIJO` | `homeassistant` | Prefijo de descubrimiento de Home Assistant |
+
 **Sin TLS la contraseña y la cookie viajan en claro** por la red: cualquiera que pueda
 escuchar el tráfico de la LAN puede leerlas. Sirve para que no entre cualquiera que pase
 por la red, no como protección frente a quien ya está dentro de ella. Detrás de un proxy
@@ -425,6 +447,9 @@ de arrancar; con dos procesos sobre la misma base pregunta solo uno. Lo que sabe
 `ajustes_web` (`version_disponible`) y un fallo (sin red, el límite de 60 peticiones por hora
 y dirección de GitHub) se anota y se reintenta al día siguiente. `SETOPS_REPO=dueño/repo`
 mira otro repositorio (una copia propia).
+Lo demás que sale de la web es lo que se configura: las estaciones de la LAN, los canales de
+aviso que pongas y, con `SETOPS_MQTT_URL`, un broker MQTT de la LAN («Home Assistant por
+MQTT»).
 
 Con una versión de la web mayor que la instalada, arriba sale «Hay una versión nueva de
 setops (X.Y.Z)» con «Ver» y «Ahora no» (no vuelve a salir hasta la siguiente), y la sección
