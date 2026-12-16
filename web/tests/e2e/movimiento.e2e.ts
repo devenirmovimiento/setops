@@ -115,8 +115,33 @@ const queSeMueven = <T extends { duracion: number }>(as: T[]) => as.filter((a) =
  * la salida se anima antes de navegar, así que no depende de lo que tarde la navegación.
  */
 async function abrirYCerrarPanel(p: Page, como: "boton" | "escape" = "boton"): Promise<{ nombre: string; duracion: number }[]> {
-  await p.locator('[data-abre-panel="ejemplo"]').first().click();
-  await p.locator('aside[data-panel="ejemplo"]').waitFor();
+  const boton = p.locator('[data-abre-panel="ejemplo"]').first();
+  // Tras hidratar, React vuelve a pintar el catálogo desde cero (el error de hidratación #418
+  // que cuenta teclado.e2e.ts): el botón de antes se descarta y un clic que cae en él se pierde,
+  // y el panel no llega a abrirse. Se espera a que el botón sea un nodo que no cambia.
+  await expect
+    .poll(
+      async () => {
+        const nodo = await boton.elementHandle();
+        await p.waitForTimeout(300);
+        return (await nodo?.evaluate((n) => n.isConnected)) ?? false;
+      },
+      { timeout: 10_000 },
+    )
+    .toBe(true);
+  // Si aun así el repintado llega tarde y se come el clic, se vuelve a pulsar: abrir el panel
+  // es solo ir a su enlace.
+  const panel = p.locator('aside[data-panel="ejemplo"]');
+  for (let intento = 1; ; intento++) {
+    // El velo del panel tapa el botón: si el clic anterior llegó tarde, ya no se pulsa.
+    if ((await panel.count()) === 0) await boton.click({ timeout: 5000 });
+    try {
+      await panel.waitFor({ timeout: 4000 });
+      break;
+    } catch (error) {
+      if (intento === 3) throw error;
+    }
+  }
   await p.waitForLoadState("networkidle");
   // Que acabe la entrada (en una página larga como el catálogo puede arrancar tarde): lo que se
   // apunta después es solo la salida.
@@ -130,7 +155,9 @@ async function abrirYCerrarPanel(p: Page, como: "boton" | "escape" = "boton"): P
     w.__salida = [];
     document.addEventListener("animationstart", (ev) => {
       const el = ev.target as HTMLElement;
-      if (!el.matches("aside[data-panel], [data-panel-fondo]")) return;
+      // Solo la salida: la pieza ya lleva `data-saliendo`. Una entrada (`aclarar`) que arranque
+      // tarde o de nuevo, en el catálogo entero, no es lo que se mide aquí.
+      if (!el.matches("aside[data-panel][data-saliendo], [data-panel-fondo][data-saliendo]")) return;
       w.__salida.push({ nombre: ev.animationName, duracion: parseFloat(getComputedStyle(el).animationDuration) * 1000 });
     });
   });
@@ -183,7 +210,7 @@ describe.skipIf(!navegador)("movimiento sin preferencia", () => {
     await p.close();
   });
 
-  it("el panel derecho sale por la derecha al cerrarse, también en el catálogo entero y con Escape", async () => {
+  it("el panel derecho sale por la derecha al cerrarse, también en el catálogo entero y con Escape", { timeout: 60_000 }, async () => {
     const p = await abrir(ctx, "/referencia/componentes");
     const hechas = await abrirYCerrarPanel(p);
     expect(nombres(queSeMueven(hechas))).toEqual(["apagar", "salir-por-la-derecha"]);
