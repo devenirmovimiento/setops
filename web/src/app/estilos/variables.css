@@ -224,6 +224,8 @@
   --capa-resalte: 1;
   --capa-linea: 2;
   --capa-rotulo: 3;
+  /* Lo fijo en dos sentidos, encima de los rótulos (la columna de las fechas de la línea de vida en el móvil). */
+  --capa-esquina: 4;
   /* De la página, de abajo arriba. */
   --capa-saltar: 10;
   --capa-cabecera: 20;

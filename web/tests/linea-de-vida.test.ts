@@ -9,7 +9,7 @@ import { anotar, cerrarCultivo, crearCultivo, cultivoConTotales, editarCultivo, 
 import { abrirBaseDeDatos } from "@/lib/db";
 import { leerEstado } from "@/lib/explorador";
 import { cambiarFase } from "@/lib/flujo";
-import { lineaDeVida, nivelClima, nivelesZoom, pasoEje, posicion, textoClima } from "@/lib/linea-de-vida";
+import { lineaDeVida, nivelClima, nivelesZoom, pasoEje, posicion, textoClima, tramosEnRenglones } from "@/lib/linea-de-vida";
 import { programar } from "@/lib/programaciones";
 import { crearCultivoConReceta, guardarReceta } from "@/lib/recetas";
 import { completarTarea, crearTarea } from "@/lib/tareas";
@@ -428,6 +428,54 @@ describe("eje y acercamiento", () => {
     expect([...html.matchAll(/data-pasos-eje="[^"]*"/g)]).toHaveLength(101);
     expect(html).toContain('data-pasos-eje="2 7 14 28 56 112"');
     expect(html).toContain('data-pasos-eje="2 7 14"');
+  });
+});
+
+describe("tramos en renglones enteros (el móvil)", () => {
+  // Cuatro días de 24 h desde las 0:00: cada renglón es el 25 % del eje.
+  const T0 = Date.UTC(2026, 11, 1) / 1000;
+  const dias = [0, 1, 2, 3].map((k) => ({ desde_s: T0 + k * DIA, hasta_s: T0 + (k + 1) * DIA }));
+  const h = (horas: number) => T0 + horas * 3600;
+
+  it("cada tramo empieza y acaba en el límite de día más cercano", () => {
+    expect(tramosEnRenglones(dias, [{ desde_s: h(10), hasta_s: h(40) }, { desde_s: h(40), hasta_s: h(96) }])).toEqual([
+      { i: 0, l: 50 },
+      { i: 50, l: 50 },
+    ]);
+  });
+
+  it("uno de unas horas mide un día y empuja al siguiente sin montarse", () => {
+    const r = tramosEnRenglones(dias, [
+      { desde_s: h(14), hasta_s: h(20) },
+      { desde_s: h(20), hasta_s: h(30) },
+      { desde_s: h(30), hasta_s: h(96) },
+    ]);
+    expect(r).toEqual([
+      { i: 25, l: 25 },
+      { i: 50, l: 25 },
+      { i: 75, l: 25 },
+    ]);
+  });
+
+  it("no se sale del eje y respeta el orden en que vienen", () => {
+    const r = tramosEnRenglones(dias, [
+      { desde_s: h(90), hasta_s: h(200) },
+      { desde_s: h(-50), hasta_s: h(5) },
+    ]);
+    expect(r).toEqual([
+      { i: 75, l: 25 },
+      { i: 0, l: 25 },
+    ]);
+    expect(tramosEnRenglones([], [{ desde_s: 0, hasta_s: 1 }])).toEqual([{ i: 0, l: 0 }]);
+  });
+
+  it("el dibujo lleva el sitio de renglones de las fases y las cajas", () => {
+    const id = crearCultivo(caja1, { nombre: "Corto", inicio: AHORA - 2 * DIA }, db).id;
+    const html = pintar(id);
+    const fases = /data-banda="fases">([\s\S]*?)<\/div><\/div>/.exec(html)?.[1] ?? "";
+    const cajas = /data-banda="cajas">([\s\S]*?)<\/div><\/div>/.exec(html)?.[1] ?? "";
+    expect(fases).toMatch(/<a [^>]*style="--i:[^"]*--ir:[^"]*--lr:/);
+    expect(cajas).toMatch(/<a [^>]*style="--i:[^"]*--ir:[^"]*--lr:/);
   });
 });
 

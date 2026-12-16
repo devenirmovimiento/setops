@@ -3427,7 +3427,12 @@ semanas se puede **acercar** (×2, ×4… hasta dejar unas dos semanas a la vist
 en horizontal, también con el teclado; las fechas del eje se espacian solas. En pantallas
 estrechas el eje **baja en vertical**, con un renglón por día y una columna por banda: los
 elementos traen su sitio en dos variables (`--i` y `--l`, en %) y la hoja de estilos las usa
-a lo ancho o a lo alto. Nada depende solo del color (trazo, símbolo y altura de la barra
+a lo ancho o a lo alto. En el móvil todo lo que se toca mide 44 × 44 px sin pisarse: cada
+renglón y cada columna de marcas (fotos, cosechas, incidencias, notas y tareas) miden eso, y
+las fases y las cajas van en renglones enteros (`tramosEnRenglones`: al día más cercano, al
+menos uno y sin montarse sobre el anterior, en `--ir` y `--lr`); como no cabe en 390 px, el
+dibujo se desplaza en los dos sentidos con los nombres de las bandas y las fechas fijos. Nada
+depende solo del color (trazo, símbolo y altura de la barra
 dicen lo mismo). La alternativa accesible es la **tabla cronológica** de debajo, con un
 renglón por día y los mismos enlaces; las celdas del clima del dibujo no reciben el foco
 (son una por día y magnitud) porque están en la tabla. Con `compacta`, el componente se

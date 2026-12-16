@@ -118,8 +118,7 @@ export function paginasMovil({ estacion, cultivo, insumo, regla }: IdsPaginas): 
     "/cultivos/etiquetas",
     "/cultivos/nuevo",
     "/cultivos/todos",
-    // Menos «Rendimiento y clima» (EXCLUIDAS_MOVIL).
-    ...PAGINAS_CULTIVO.filter((p) => p.id !== "rendimiento").map((p) => rutaPaginaCultivo(cultivo, p.id)),
+    ...PAGINAS_CULTIVO.map((p) => rutaPaginaCultivo(cultivo, p.id)),
     `/cultivos/${cultivo}/informe`,
     `/cultivos/${cultivo}/etiqueta`,
     "/rendimiento",
@@ -154,12 +153,9 @@ export function paginasMovil({ estacion, cultivo, insumo, regla }: IdsPaginas): 
 export const EXCLUIDAS_MOVIL: Record<string, string> = {
   ...REDIRECCIONES,
   "/entrar": "en la demo no hay contraseña y redirige al panel; su accesibilidad se audita aparte (PANTALLAS_SIN_SESION)",
-  "/cultivos/[id]/rendimiento":
-    "las marcas de la línea de vida (cosechas, fotos, momentos y la caja que manda) miden de 23 a 56 px: agrandarlas " +
-    "a 44 px sin que se pisen en un cultivo de pocos días es rediseñar la gráfica",
   "/referencia/componentes":
-    "el catálogo entero pinta las piezas fuera de su página, también la línea de vida y el mapa de calor, cuyas " +
-    "marcas no llegan a 44 px; se mide una sección suelta (/referencia/componentes/botones)",
+    "el catálogo entero pinta las piezas fuera de su página (el mapa de calor, con celdas de 21 × 19 px, enlaces " +
+    "sueltos de las tarjetas) y mide más de 90 pantallas; se mide una sección suelta (/referencia/componentes/botones)",
 };
 
 /**
