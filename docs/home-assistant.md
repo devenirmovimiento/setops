@@ -21,7 +21,11 @@ en la pestaña **Documentación** de la app. Aquí, cómo está hecha.
 
 Requisitos: Home Assistant OS o Supervised (no Container ni Core, que no tienen apps), en
 amd64 o aarch64 (una Raspberry Pi 4 o 5 con el sistema de 64 bits). La imagen viene hecha de
-GHCR: el equipo no compila nada.
+GHCR: el equipo no compila nada. Con Container o Core, o con Home Assistant en otro equipo, la
+web va con Docker (`instalar.sh`) y las cajas salen igual como entidades por MQTT («Home
+Assistant por MQTT» en [web/README.md](../web/README.md)). Antes de todo hace falta al menos una
+caja con su firmware en la red: el recorrido entero, en «Cómo empezar» de la web
+(`/empezar`, también en la [demo](https://setops.devenirmovimiento.es/empezar)).
 
 ## Piezas
 

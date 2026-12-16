@@ -6,6 +6,9 @@ Las estaciones de cultivo de setas [setops](https://github.com/devenirmovimiento
 el panel de Home Assistant: cada caja en vivo (humedad, CO₂, temperatura y sus salidas), el
 histórico, los cultivos con su diario, las tareas y las consignas.
 
+Necesita al menos una caja de setops con su firmware en la misma red: cómo montarla y grabarle
+el firmware, en [Cómo empezar](https://setops.devenirmovimiento.es/empezar).
+
 Es la web de setops de siempre, local y sin cuenta, dentro de la barra lateral de Home
 Assistant. Encuentra las estaciones solas en la red local y las cajas siguen funcionando
 aunque la app esté parada. Con el add-on Mosquitto, cada caja y sus cultivos salen además como
