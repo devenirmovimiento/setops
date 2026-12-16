@@ -133,17 +133,15 @@ html[data-demo] .pared {
   border-color: var(--peligro-borde);
 }
 
+/* El estado de la conexión de cada caja, una `EtiquetaEstado` (etiqueta-estado.css): se lee
+   de lejos, así que en peso medio, y desconectada, en fuerte. */
 .pared-conexion {
-  color: var(--exito);
+  flex: none;
+  font-weight: var(--peso-medio);
 }
 
-.pared-conexion.desconectada {
-  color: var(--peligro);
+.pared-conexion[data-variant="error"] {
   font-weight: var(--peso-fuerte);
-}
-
-.pared-conexion.comprobando {
-  color: var(--texto-secundario);
 }
 
 .pared-etiqueta {

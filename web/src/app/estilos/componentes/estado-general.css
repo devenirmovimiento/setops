@@ -1,23 +1,16 @@
-/* 4. Componentes · Estado general de una caja (`EstadoGeneral`, estado-general.tsx): un `.chip`
-   con su forma delante. Entra con un fundido al aparecer o cambiar de nivel (la animación se
-   apaga sola con «reducir movimiento», base.css). Con algo que mirar, el chip va dentro de un
-   botón (`.estado-general-boton`) que abre la lista de motivos (`.estado-general-lista`, un
-   `popover`). */
+/* 4. Componentes · Estado general de una caja (`EstadoGeneral`, estado-general.tsx): una
+   `EtiquetaEstado` (etiqueta-estado.css) con su forma delante. Entra con un fundido al
+   aparecer o cambiar de nivel (la animación se apaga sola con «reducir movimiento», base.css).
+   Con algo que mirar, la etiqueta va dentro de un botón (`.estado-general-boton`) que abre la
+   lista de motivos (`.estado-general-lista`, un `popover`). */
 
 .estado-general {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--espacio-1);
+  font-weight: var(--peso-medio);
   animation: entrar var(--mov) var(--curva);
 }
 
-.estado-general-forma {
-  font-size: var(--letra-pequena);
-  line-height: var(--interlinea-justa);
-}
-
-/* El botón no se ve: lo que se ve es su chip. Al pasar por encima o con el foco, el chip se
-   rodea con un aro para decir que se puede abrir. */
+/* El botón no se ve: lo que se ve es su etiqueta. Al pasar por encima o con el foco, la
+   etiqueta se rodea con un aro para decir que se puede abrir. */
 .estado-general-boton {
   display: inline-flex;
   align-items: center;
@@ -29,6 +22,8 @@
 .estado-general-boton:hover > .estado-general,
 .estado-general-boton:focus-visible > .estado-general {
   outline: var(--grosor-fino) solid currentColor;
+  outline-offset: var(--espacio-1);
+  border-radius: var(--radio-pequeno);
 }
 
 /* La lista de motivos (atributo `popover`): el panel flotante es el de la ayuda de un término

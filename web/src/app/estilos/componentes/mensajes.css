@@ -132,17 +132,13 @@
 }
 
 /* El estado de la conexión de una caja (EstadoConexion, avisos.tsx): «conectada» lleva un
-   punto que late despacio mientras lo está, como un piloto encendido. Con «reducir
-   movimiento», el punto se queda quieto. */
-.chip.conexion[data-conexion="conectada"]::before {
-  content: "";
-  display: inline-block;
-  width: 0.45rem;
-  height: 0.45rem;
-  margin-right: var(--espacio-2);
-  border-radius: var(--radio-pildora);
-  background: currentColor;
-  vertical-align: 0.05em;
+   punto (`PuntoEstado`) que late despacio mientras lo está, como un piloto encendido. Con
+   «reducir movimiento», el punto se queda quieto. */
+.chip.conexion {
+  gap: var(--espacio-2);
+}
+
+.chip.conexion[data-conexion="conectada"] > [data-slot="status-dot"] {
   animation: latido var(--mov-pulso) var(--curva) infinite;
 }
 
@@ -152,11 +148,8 @@
    pantalla; «desconectada» y «comprobando…» se leen enteras. */
 @media (width <= 40rem) {
   .cabecera-seccion-titulo .chip.conexion[data-conexion="conectada"] {
+    gap: 0;
     font-size: 0;
-  }
-
-  .cabecera-seccion-titulo .chip.conexion[data-conexion="conectada"]::before {
-    margin-right: 0;
   }
 }
 

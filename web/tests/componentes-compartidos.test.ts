@@ -131,9 +131,11 @@ describe("insignias", () => {
   });
 
   it("conexión: data-conexion igual que antes y texto además del color", () => {
-    expect(pintar(createElement(EstadoConexion, { conexion: "conectada" }))).toMatch(/^<span[^>]*data-conexion="conectada">conectada<\/span>$/);
+    // Conectada, con el punto lleno (el `StatusDot` de Bardioc, decorativo); comprobando, hueco; desconectada, sin punto.
+    const punto = (variante: string) => `<span (?=[^>]*data-slot="status-dot")(?=[^>]*data-variant="${variante}")[^>]*aria-hidden="true"></span>`;
+    expect(pintar(createElement(EstadoConexion, { conexion: "conectada" }))).toMatch(new RegExp(`^<span[^>]*data-conexion="conectada">${punto("filled")}conectada</span>$`));
     expect(pintar(createElement(EstadoConexion, { conexion: "desconectada" }))).toMatch(/^<span[^>]*data-conexion="desconectada">desconectada<\/span>$/);
-    expect(pintar(createElement(EstadoConexion, { conexion: "comprobando" }))).toMatch(/data-conexion="comprobando">[^<]+<\/span>$/);
+    expect(pintar(createElement(EstadoConexion, { conexion: "comprobando" }))).toMatch(new RegExp(`data-conexion="comprobando">${punto("hollow")}[^<]+</span>$`));
   });
 
   it("gravedad de un evento, estado del cultivo y fuera de servicio", () => {
