@@ -1,6 +1,7 @@
-// Iconos de la barra lateral: uno por entrada (src/lib/navegacion.ts), dibujados a mano en
-// SVG para no depender de una librería. Toman el color del texto (`currentColor`) y son
-// decorativos: el nombre de la entrada está al lado, o en su `title` con la barra plegada.
+// Iconos de la barra lateral: uno por entrada (src/lib/navegacion.ts) y los tres del tema de su
+// pie, dibujados a mano en SVG para no depender de una librería. Toman el color del texto
+// (`currentColor`) y son decorativos: el nombre de la entrada está al lado, o en su `title` con
+// la barra plegada; el del tema, en el `aria-label` de su botón.
 
 import type { ReactNode } from "react";
 
@@ -105,6 +106,23 @@ const TRAZOS: Record<string, ReactNode> = {
     <>
       <path d="M10 5.5C8.5 4.3 6 3.8 3 4v11.5c3-.2 5.5.3 7 1.5 1.5-1.2 4-1.7 7-1.5V4c-3-.2-5.5.3-7 1.5z" />
       <path d="M10 5.5V17" />
+    </>
+  ),
+  // Los tres del conmutador de tema (conmutador-tema.tsx), al pie de la barra.
+  // Tema claro: un sol.
+  "tema-claro": (
+    <>
+      <circle cx="10" cy="10" r="3.5" />
+      <path d="M10 2v2M10 16v2M2 10h2M16 10h2M4.3 4.3l1.4 1.4M14.3 14.3l1.4 1.4M4.3 15.7l1.4-1.4M14.3 5.7l1.4-1.4" />
+    </>
+  ),
+  // Tema oscuro: una luna.
+  "tema-oscuro": <path d="M10 2.5a5.5 5.5 0 0 0 7.5 7.5A7.5 7.5 0 1 1 10 2.5z" />,
+  // Tema del sistema: una pantalla.
+  "tema-auto": (
+    <>
+      <rect x="2.5" y="3.5" width="15" height="10" rx="1.5" />
+      <path d="M7 17h6M10 13.5V17" />
     </>
   ),
 };

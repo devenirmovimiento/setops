@@ -2076,9 +2076,12 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   monta el componente. Un atajo nuevo se añade a `ATAJOS` y, si hace algo que no sea
   navegar, a `hacer` en el componente: la hoja y la ayuda salen solas.
 - **Tema claro y oscuro**: por defecto sigue al sistema (`prefers-color-scheme`). El
-  conmutador de la cabecera («Auto», «Claro», «Oscuro») es un formulario con acción de
-  servidor, así que funciona sin JavaScript y también en `/entrar`, sin sesión: guarda la
-  cookie `setops_tema` (`claro` u `oscuro`, un año, `path=/`, `SameSite=Lax`; «Auto» la
+  conmutador del pie de la barra lateral (`ConmutadorTema`, `conmutador-tema.tsx`; en el móvil,
+  dentro de «Más») son tres botones solo con icono en una pastilla: sol («Tema claro»), luna
+  («Tema oscuro») y pantalla («Tema del sistema»), con ese nombre en `aria-label` y en `title`,
+  `aria-pressed` en el elegido y 44 px cada uno en pantallas táctiles. Es un formulario con acción
+  de servidor, así que funciona sin JavaScript y también en `/entrar`, sin sesión: guarda la
+  cookie `setops_tema` (`claro` u `oscuro`, un año, `path=/`, `SameSite=Lax`; el del sistema la
   borra) y el servidor pinta `data-tema` en `<html>` ya en el primer HTML, sin parpadeo.
   Los colores son variables de `src/app/estilos/variables.css`: en `:root` van los valores claros y,
   dentro de `@supports (color: light-dark(...))`, cada una como

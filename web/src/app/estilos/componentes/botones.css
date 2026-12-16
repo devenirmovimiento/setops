@@ -358,9 +358,12 @@
 }
 
 /* Colores forzados: la elegida conserva su relleno, del color de la selección (variables.css),
-   y la inactiva su gris; si no, el sistema se los quitaría y se confundirían con las demás. */
+   y la inactiva su gris; si no, el sistema se los quitaría y se confundirían con las demás. Lo
+   mismo el pulsado de un conmutador (`aria-pressed`), y con él el icono del de tema
+   (`currentColor`). */
 @media (forced-colors: active) {
-  .selector-segmentado .boton[aria-current="page"] {
+  .selector-segmentado .boton[aria-current="page"],
+  .grupo-botones .boton[aria-pressed="true"] {
     forced-color-adjust: none;
     --acento: var(--sistema-seleccion);
     --sobre-acento: var(--sistema-sobre-seleccion);

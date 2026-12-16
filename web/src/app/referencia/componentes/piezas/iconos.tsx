@@ -8,8 +8,10 @@ export function CatalogoIconos() {
       origen={
         <>
           <code>IconoNav</code> (<code>icono-nav.tsx</code>): un icono por entrada de la barra lateral, dibujado a mano
-          en SVG. Toma el color del texto y es decorativo: el nombre va al lado. Una entrada sin icono propio (una
-          estación, <code>estacion-3</code>) lleva el de estación.
+          en SVG, y los tres del conmutador de tema de su pie (<code>tema-claro</code>, <code>tema-oscuro</code> y{" "}
+          <code>tema-auto</code>). Toma el color del texto y es decorativo: el nombre va al lado, o en el{" "}
+          <code>aria-label</code> de su botón. Una entrada sin icono propio (una estación, <code>estacion-3</code>) lleva
+          el de estación.
         </>
       }
     >

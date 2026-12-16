@@ -81,17 +81,23 @@ describe("layout y cookie del tema", () => {
 });
 
 describe("conmutador de tema", () => {
-  it("es un formulario con tres botones de envío, el activo con aria-pressed, sin onClick", () => {
+  it("es un formulario con tres botones de envío solo con icono (sol, luna, pantalla), cada uno con su nombre, el activo con aria-pressed, sin onClick", () => {
     const salida = renderToStaticMarkup(createElement(ConmutadorTema, { tema: "oscuro" }));
-    expect(salida).toMatch(/^<form[^>]*aria-label="Tema de colores"/);
+    expect(salida).toMatch(/^<form[^>]*aria-label="Tema"/);
     expect(salida).not.toMatch(/onclick/i);
-    const botones = [...salida.matchAll(/<button([^>]*)>([^<]*)<\/button>/g)];
-    expect(botones.map((b) => b[2])).toEqual(["Auto", "Claro", "Oscuro"]);
-    for (const [, atributos] of botones) {
+    const botones = [...salida.matchAll(/<button([^>]*)>([\s\S]*?)<\/button>/g)];
+    expect(botones.map((b) => /aria-label="([^"]*)"/.exec(b[1])?.[1])).toEqual(["Tema claro", "Tema oscuro", "Tema del sistema"]);
+    for (const [, atributos, contenido] of botones) {
       expect(atributos).toContain('type="submit"');
       expect(atributos).toContain('name="tema"');
+      // El mismo nombre al pasar el ratón; dentro, solo el icono, decorativo.
+      expect(/title="([^"]*)"/.exec(atributos)?.[1]).toBe(/aria-label="([^"]*)"/.exec(atributos)?.[1]);
+      expect(contenido).toMatch(/<svg[^>]*aria-hidden="true"/);
+      expect(contenido.replace(/<[^>]*>/g, "").trim()).toBe("");
     }
-    expect(botones.map((b) => /aria-pressed="true"/.test(b[1]))).toEqual([false, false, true]);
+    expect(botones.map((b) => /value="([^"]*)"/.exec(b[1])?.[1])).toEqual(["claro", "oscuro", "auto"]);
+    expect(botones.map((b) => /icono-nav[^>]*data-icono="([^"]*)"/.exec(b[2])?.[1])).toEqual(["tema-claro", "tema-oscuro", "tema-auto"]);
+    expect(botones.map((b) => /aria-pressed="true"/.test(b[1]))).toEqual([false, true, false]);
   });
 
   it("el elemento form no lleva manejadores de eventos", () => {
