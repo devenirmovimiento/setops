@@ -204,4 +204,24 @@ describe("dos recolectores sobre la misma base", () => {
     expect(lecturas(viejo.db)).toHaveLength(antes.lecturas);
     expect(viejo.db.prepare("SELECT COUNT(*) AS n FROM eventos").get()).toEqual(antes.eventos);
   });
+
+  it("avisa al acabar cada vuelta de si este proceso sondeó (lo usa el publicador de MQTT)", async () => {
+    const viejo = proceso("viejo");
+    const nuevo = proceso("nuevo");
+    const avisos: string[] = [];
+    viejo.recolector.alTerminarVuelta((s) => avisos.push(`viejo:${s}`));
+    const dejar = nuevo.recolector.alTerminarVuelta((s) => avisos.push(`nuevo:${s}`));
+    nuevo.recolector.alTerminarVuelta(() => {
+      throw new Error("un oyente que falla no para nada");
+    });
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    await vueltas([viejo, nuevo], 1);
+    expect(avisos).toEqual(["viejo:true", "nuevo:false"]);
+    viejo.recolector.parar();
+    await vueltas([nuevo], 1);
+    expect(avisos.at(-1)).toBe("nuevo:true");
+    dejar();
+    await vueltas([nuevo], 1);
+    expect(avisos).toHaveLength(3);
+  });
 });

@@ -1,10 +1,11 @@
 // Se ejecuta una vez al arrancar el servidor (`next dev`, `next start` o `node server.js`
 // en el contenedor), antes de atender peticiones: aplica las migraciones pendientes y
 // arranca el recolector, el planificador de cambios de fase, el mantenimiento del histórico,
-// el informe semanal, el resumen de la mañana, las copias programadas (si están configuradas) y el descubrimiento
+// el informe semanal, el resumen de la mañana, las copias programadas (si están configuradas), las
+// entidades de Home Assistant por MQTT (si hay broker) y el descubrimiento
 // por mDNS. En modo demo (`SETOPS_DEMO`, src/lib/demo.ts) antes siembra su propia base y
 // arranca dos estaciones simuladas (src/lib/demo-arranque.ts), y no arranca lo que escribe
-// fuera o avisa: copias, actualizador de firmware, informe, resumen de tareas ni mDNS.
+// fuera o avisa: copias, actualizador de firmware, informe, resumen de tareas, MQTT ni mDNS.
 
 export async function register() {
   if (process.env.NEXT_RUNTIME !== "nodejs") return;
@@ -30,6 +31,11 @@ export async function register() {
   if (process.env.NEXT_PHASE !== "phase-production-build") {
     const { iniciarRecolector, recolector } = await import("./lib/recolector");
     iniciarRecolector();
+
+    // Entidades de Home Assistant por MQTT discovery, solo con SETOPS_MQTT_URL: las publica el
+    // proceso que sondea, al acabar cada vuelta del recolector (src/lib/mqtt-publicador.ts).
+    const { iniciarMqttHomeAssistant } = await import("./lib/mqtt-publicador");
+    if (!demo) iniciarMqttHomeAssistant(recolector());
 
     // Cambios de fase programados: una vuelta por minuto (y otra nada más arrancar, que
     // aplica lo vencido hace menos de 24 h y marca fallido lo más antiguo).

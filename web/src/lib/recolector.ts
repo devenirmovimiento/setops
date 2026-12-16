@@ -324,6 +324,8 @@ export class Recolector {
   readonly instancia: string;
   /** Si en la última vuelta este proceso tenía el cerrojo. */
   private lider = false;
+  /** A quién avisar al acabar cada vuelta (src/lib/mqtt-publicador.ts), y si este proceso sondeó. */
+  private readonly oyentesVuelta = new Set<(sondea: boolean) => void>();
 
   constructor(opciones: OpcionesRecolector = {}) {
     this.db = opciones.db ? () => opciones.db! : dbCompartida;
@@ -401,6 +403,26 @@ export class Recolector {
 
   vivo(estacionId: number): EstadoVivo | undefined {
     return this.vivos.get(estacionId);
+  }
+
+  /**
+   * Avisa a `oyente` al acabar cada vuelta: con `true` si este proceso sondeó (tiene el
+   * cerrojo) y con `false` si no. Un fallo del oyente se registra y no toca al recolector.
+   * Devuelve con qué dejar de avisar.
+   */
+  alTerminarVuelta(oyente: (sondea: boolean) => void): () => void {
+    this.oyentesVuelta.add(oyente);
+    return () => this.oyentesVuelta.delete(oyente);
+  }
+
+  private avisarVuelta(sondea: boolean): void {
+    for (const oyente of this.oyentesVuelta) {
+      try {
+        oyente(sondea);
+      } catch (e) {
+        console.warn(`[setops] Fallo al acabar la vuelta del recolector: ${(e as Error).message}`);
+      }
+    }
   }
 
   /**
@@ -1040,7 +1062,10 @@ export class Recolector {
    * `liderazgo`, solo si este proceso tiene el cerrojo (o lo toma ahora).
    */
   async vuelta(): Promise<void> {
-    if (!this.renovarLiderazgo()) return;
+    if (!this.renovarLiderazgo()) {
+      this.avisarVuelta(false);
+      return;
+    }
     const estaciones = listarEstaciones(this.db());
     const ids = new Set(estaciones.map((e) => e.id));
     for (const id of this.vivos.keys()) {
@@ -1064,6 +1089,7 @@ export class Recolector {
     if (this.reglas) {
       void this.reglas.vuelta(this.ahora()).catch((e: unknown) => console.warn(`[setops] Fallo en las reglas: ${(e as Error).message}`));
     }
+    this.avisarVuelta(true);
   }
 
   /**

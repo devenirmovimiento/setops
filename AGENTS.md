@@ -28,8 +28,10 @@
 - La web es local y sin cuenta: nada de servicios en la nube. Su única salida a internet es
   la comprobación diaria de versiones en la API pública de GitHub (apagable con
   `SETOPS_BUSCAR_VERSIONES=no`) y la descarga del firmware de una release cuando la persona
-  la pide. El modo demo (`SETOPS_DEMO`) no escribe nada: toda petición que no sea GET/HEAD
-  se rechaza en `web/src/proxy.ts`. Base de datos SQLite, y las
+  la pide. Lo demás, solo si la persona lo configura: las estaciones de la LAN, los canales de
+  aviso que ponga y un broker MQTT de la LAN para las entidades de Home Assistant
+  (`SETOPS_MQTT_URL`). El modo demo (`SETOPS_DEMO`) no escribe nada: toda petición que no sea
+  GET/HEAD se rechaza en `web/src/proxy.ts`. Base de datos SQLite, y las
   migraciones se aplican solas al arrancar (`prisma migrate deploy` o equivalente), sin
   pasos manuales.
 - Una migración que ya está en `main` no cambia nunca de número ni de contenido: la web

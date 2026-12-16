@@ -1,6 +1,6 @@
 {
   "name": "setops-web",
-  "version": "0.21.0",
+  "version": "0.22.0",
   "private": true,
   "license": "MIT",
   "type": "module",
@@ -29,6 +29,7 @@
     "@bardioc/i18n-core": "^0.1.3",
     "@bardioc/ui": "^0.11.2",
     "bonjour-service": "^1.4.4",
+    "mqtt": "^5.17.0",
     "next": "^16.5.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
@@ -43,6 +44,7 @@
     "@types/node": "^22.20.7",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
+    "aedes": "^2.1.0",
     "axe-core": "^4.14.1",
     "eslint": "^9.39.5",
     "eslint-config-next": "^16.5.0",

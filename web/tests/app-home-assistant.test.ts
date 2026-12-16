@@ -3,7 +3,8 @@
 // el proxy de ingress (web/docker/ha/arrancar.mjs), y que config.yaml y sus traducciones digan
 // lo mismo que ese arranque.
 
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { DatabaseSync } from "node:sqlite";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
@@ -12,8 +13,21 @@ import { afterEach, describe, expect, it } from "vitest";
 import { parse } from "yaml";
 // @ts-expect-error: script de Node en JavaScript, sin tipos.
 import { RUTA_MARCADORA, aplicar, marcadoraEnFilaDeTexto, preparar, sustituir } from "../docker/ha/ruta-base.mjs";
-// @ts-expect-error: script de Node en JavaScript, sin tipos.
-import { SEGMENTO, destinoIngress, entornoDeOpciones, limpiarLocation, servidorIngress } from "../docker/ha/arrancar.mjs";
+import {
+  OPCIONES_DEL_ARRANQUE,
+  SEGMENTO,
+  cabecerasDirecto,
+  destinoDirecto,
+  destinoIngress,
+  entornoDeOpciones,
+  esSqlite,
+  importarBase,
+  limpiarLocation,
+  servidorDirecto,
+  servidorIngress,
+  variablesMqtt,
+  // @ts-expect-error: script de Node en JavaScript, sin tipos.
+} from "../docker/ha/arrancar.mjs";
 
 const RAIZ = path.resolve(__dirname, "../..");
 const APP = path.join(RAIZ, "home-assistant/setops");
@@ -126,6 +140,28 @@ describe("opciones de la app", () => {
     expect(variables).toEqual({ SETOPS_TZ: "Europe/Lisbon", SETOPS_MDNS: "no", SETOPS_BUSCAR_VERSIONES: "no", SETOPS_FIRMWARE_DIR: "/data/firmware" });
   });
 
+  it("mqtt y puerto_web los usa el arranque: MQTT por defecto, sin puerto directo", () => {
+    expect(entornoDeOpciones({})).toMatchObject({ mqtt: true, puertoWeb: 0 });
+    expect(entornoDeOpciones({ mqtt: true, puerto_web: 3000 })).toMatchObject({ mqtt: true, puertoWeb: 3000, avisos: [] });
+    // Un broker propio en variables vale con mqtt; sin mqtt, se quita.
+    const propio = ["SETOPS_MQTT_URL=mqtt://otro:1883", "SETOPS_MQTT_CLAVE=x"];
+    expect(entornoDeOpciones({ variables: propio }).variables.SETOPS_MQTT_URL).toBe("mqtt://otro:1883");
+    const apagado = entornoDeOpciones({ mqtt: false, variables: propio });
+    expect(apagado.mqtt).toBe(false);
+    expect(Object.keys(apagado.variables).filter((v) => v.startsWith("SETOPS_MQTT_"))).toEqual([]);
+    expect(apagado.avisos).toHaveLength(2);
+    expect(entornoDeOpciones({ puerto_web: 70000 })).toMatchObject({ puertoWeb: 0, avisos: [expect.stringMatching(/puerto_web/)] });
+  });
+
+  it("el broker del Supervisor pasa a SETOPS_MQTT_*", () => {
+    const datos = { host: "core-mosquitto", port: 1883, ssl: false, username: "addons", password: "secreta", protocol: "3.1.1" };
+    expect(variablesMqtt(datos)).toEqual({ SETOPS_MQTT_URL: "mqtt://core-mosquitto:1883", SETOPS_MQTT_USUARIO: "addons", SETOPS_MQTT_CLAVE: "secreta" });
+    expect(variablesMqtt({ ...datos, ssl: true }, "127.0.0.1").SETOPS_MQTT_URL).toBe("mqtts://127.0.0.1:1883");
+    expect(variablesMqtt({ host: "::1", port: 1883 }).SETOPS_MQTT_URL).toBe("mqtt://[::1]:1883");
+    expect(variablesMqtt({ host: "", port: 1883 })).toBeNull();
+    expect(variablesMqtt(undefined)).toBeNull();
+  });
+
   it("lo que no vale se ignora con un aviso", () => {
     const { variables, avisos } = entornoDeOpciones({
       carpeta_copias: "/etc/copias",
@@ -218,6 +254,160 @@ describe("proxy de ingress", () => {
   });
 });
 
+describe("importar una base al arrancar", () => {
+  let dir: string;
+  afterEach(() => rmSync(dir, { recursive: true, force: true }));
+
+  /** Una base SQLite de verdad con una fila que la distingue. */
+  function base(ruta: string, marca: string) {
+    mkdirSync(path.dirname(ruta), { recursive: true });
+    const db = new DatabaseSync(ruta);
+    db.exec("PRAGMA journal_mode = DELETE; CREATE TABLE marca (texto TEXT)");
+    db.prepare("INSERT INTO marca VALUES (?)").run(marca);
+    db.close();
+  }
+  const marcaDe = (ruta: string) => {
+    const db = new DatabaseSync(ruta, { readOnly: true });
+    const fila = db.prepare("SELECT texto FROM marca").get() as { texto: string };
+    db.close();
+    return fila.texto;
+  };
+  const FECHA = new Date("2026-12-15T09:30:05Z");
+
+  function preparar() {
+    dir = mkdtempSync(path.join(process.env.TMPDIR ?? tmpdir(), "setops-importar-"));
+    return { origen: path.join(dir, "share/setops/importar.db"), destino: path.join(dir, "data/setops.db") };
+  }
+
+  it("sin archivo no hace nada", () => {
+    const { origen, destino } = preparar();
+    expect(importarBase({ origen, destino })).toBeNull();
+    expect(existsSync(destino)).toBe(false);
+  });
+
+  it("pone la importada, guarda la anterior con su WAL, quita el -shm y renombra el origen", () => {
+    const { origen, destino } = preparar();
+    base(origen, "docker");
+    base(destino, "app");
+    writeFileSync(`${destino}-wal`, "wal viejo");
+    writeFileSync(`${destino}-shm`, "shm viejo");
+
+    const r = importarBase({ origen, destino, fecha: FECHA });
+    expect(r).toMatchObject({ importada: true, antes: `${destino}.antes-2026-12-15T09-30-05` });
+    expect(readdirSync(path.dirname(destino)).sort()).toEqual(["setops.db", "setops.db.antes-2026-12-15T09-30-05", "setops.db.antes-2026-12-15T09-30-05-wal"]);
+    expect(marcaDe(destino)).toBe("docker");
+    expect(marcaDe(`${destino}.antes-2026-12-15T09-30-05`)).toBe("app");
+    expect(readFileSync(`${destino}.antes-2026-12-15T09-30-05-wal`, "utf8")).toBe("wal viejo");
+    expect(existsSync(`${destino}-wal`)).toBe(false);
+    expect(existsSync(`${destino}-shm`)).toBe(false);
+    expect(existsSync(origen)).toBe(false);
+    expect(existsSync(`${origen}.importada-2026-12-15T09-30-05`)).toBe(true);
+    // La siguiente vez no hay nada que importar.
+    expect(importarBase({ origen, destino })).toBeNull();
+  });
+
+  it("sin base anterior, solo la pone", () => {
+    const { origen, destino } = preparar();
+    base(origen, "docker");
+    expect(importarBase({ origen, destino, fecha: FECHA })).toMatchObject({ importada: true, antes: null });
+    expect(marcaDe(destino)).toBe("docker");
+  });
+
+  it("si no es SQLite, o se copió con la web en marcha (con -wal), avisa y no toca nada", () => {
+    const { origen, destino } = preparar();
+    base(destino, "app");
+    mkdirSync(path.dirname(origen), { recursive: true });
+    writeFileSync(origen, "esto no es una base");
+    expect(esSqlite(origen)).toBe(false);
+    expect(importarBase({ origen, destino })).toMatchObject({ importada: false, mensaje: expect.stringMatching(/no es una base de datos SQLite/) });
+    expect(marcaDe(destino)).toBe("app");
+    expect(existsSync(origen)).toBe(true);
+
+    rmSync(origen);
+    base(origen, "docker");
+    expect(esSqlite(origen)).toBe(true);
+    writeFileSync(`${origen}-wal`, "datos sin pasar a la base");
+    expect(importarBase({ origen, destino })).toMatchObject({ importada: false, mensaje: expect.stringMatching(/\.backup/) });
+    expect(marcaDe(destino)).toBe("app");
+    expect(existsSync(origen)).toBe(true);
+  });
+});
+
+describe("puerto directo", () => {
+  it("respeta la ruta base si la trae y la pone si no", () => {
+    expect(destinoDirecto("/", BASE)).toEqual({ pasar: BASE });
+    expect(destinoDirecto("/?x=1", BASE)).toEqual({ pasar: `${BASE}?x=1` });
+    expect(destinoDirecto("/tareas?x=1", BASE)).toEqual({ pasar: `${BASE}/tareas?x=1` });
+    expect(destinoDirecto(`${BASE}/tareas`, BASE)).toEqual({ pasar: `${BASE}/tareas` });
+    expect(destinoDirecto(BASE, BASE)).toEqual({ pasar: BASE });
+    expect(destinoDirecto(`${BASE}x`, BASE)).toEqual({ pasar: `${BASE}${BASE}x` });
+    expect(destinoDirecto("/_next/static/a.js", BASE)).toEqual({ pasar: `${BASE}/_next/static/a.js` });
+  });
+
+  it("no pasa las cabeceras de Home Assistant y añade la IP de quien conecta", () => {
+    const limpias = cabecerasDirecto(
+      {
+        host: "pi.lan:3000",
+        cookie: "setops_sesion=x",
+        "x-ingress-path": "/api/hassio_ingress/falso",
+        "x-forwarded-prefix": "/api/hassio_ingress/falso",
+        "x-remote-user-name": "admin",
+        "x-hass-source": "core.ingress",
+        "x-forwarded-for": "203.0.113.9",
+        "x-forwarded-proto": "https",
+      },
+      "192.168.1.5",
+    );
+    expect(limpias).toEqual({ host: "pi.lan:3000", cookie: "setops_sesion=x", "x-forwarded-for": "203.0.113.9, 192.168.1.5", "x-forwarded-proto": "https" });
+    expect(cabecerasDirecto({}, "192.168.1.5")["x-forwarded-for"]).toBe("192.168.1.5");
+  });
+
+  const servidores: http.Server[] = [];
+  afterEach(async () => {
+    await Promise.all(
+      servidores.splice(0).map((s) => {
+        s.closeAllConnections();
+        return new Promise((r) => s.close(r));
+      }),
+    );
+  });
+  async function escuchar(s: http.Server): Promise<number> {
+    servidores.push(s);
+    await new Promise<void>((r) => s.listen(0, "127.0.0.1", () => r()));
+    return (s.address() as AddressInfo).port;
+  }
+
+  it("de verdad: sin filtro de IP, con la ruta base, cookies y Location en su ruta", async () => {
+    const vistas: { url: string; cabeceras: http.IncomingHttpHeaders }[] = [];
+    const next = http.createServer((pet, res) => {
+      vistas.push({ url: pet.url!, cabeceras: pet.headers });
+      if (pet.url!.endsWith("/entrar")) {
+        res.writeHead(303, { Location: `http://${pet.headers.host}${BASE}/`, "Set-Cookie": "setops_sesion=abc; Path=/; HttpOnly; SameSite=Lax" });
+        res.end();
+      } else {
+        res.writeHead(200, { "Content-Type": "text/plain" });
+        res.end("ok");
+      }
+    });
+    const puertoNext = await escuchar(next);
+    // Aunque el ingress solo admita al Supervisor, el directo atiende a cualquiera.
+    const puerto = await escuchar(servidorDirecto({ rutaBase: BASE, puertoNext }));
+    const url = `http://127.0.0.1:${puerto}`;
+
+    expect(await (await fetch(`${url}/`)).text()).toBe("ok");
+    expect(await (await fetch(`${url}/tareas`, { headers: { "X-Ingress-Path": "/api/hassio_ingress/falso" } })).text()).toBe("ok");
+    expect(await (await fetch(`${url}${BASE}/estaciones`)).text()).toBe("ok");
+    expect(vistas.map((v) => v.url)).toEqual([BASE, `${BASE}/tareas`, `${BASE}/estaciones`]);
+    expect(vistas[1].cabeceras["x-ingress-path"]).toBeUndefined();
+    expect(vistas[1].cabeceras["x-forwarded-for"]).toBe("127.0.0.1");
+
+    const entrar = await fetch(`${url}/entrar`, { method: "POST", redirect: "manual" });
+    expect(entrar.status).toBe(303);
+    expect(entrar.headers.get("location")).toBe(`${BASE}/`);
+    expect(entrar.headers.get("set-cookie")).toContain("Path=/");
+  });
+});
+
 describe("config.yaml de la app", () => {
   const config = parse(readFileSync(path.join(APP, "config.yaml"), "utf8"));
 
@@ -246,8 +436,12 @@ describe("config.yaml de la app", () => {
       const traduccion = parse(readFileSync(path.join(APP, `translations/${idioma}.yaml`), "utf8"));
       expect(Object.keys(traduccion.configuration), idioma).toEqual(opciones);
     }
-    // Con todas puestas, cada una cambia algo.
+    // Con todas puestas, cada una cambia algo: las de la web, sus variables; las del arranque, lo suyo.
     const base = entornoDeOpciones(config.options, {}).variables;
+    expect(config.options).toMatchObject({ mqtt: true, puerto_web: 0 });
+    expect(config.services).toEqual(["mqtt:want"]);
+    expect(entornoDeOpciones({ ...config.options, mqtt: false }, {}).mqtt).toBe(false);
+    expect(entornoDeOpciones({ ...config.options, puerto_web: 8080 }, {}).puertoWeb).toBe(8080);
     const puestas: Record<string, unknown> = {
       zona_horaria: "Europe/Madrid",
       retencion_dias: 30,
@@ -256,7 +450,7 @@ describe("config.yaml de la app", () => {
       carpeta_copias: "/share/c",
       variables: ["SETOPS_NTFY_URL=http://n"],
     };
-    expect(Object.keys(puestas).sort()).toEqual([...opciones].sort());
+    expect(Object.keys(puestas).sort()).toEqual(opciones.filter((o) => !OPCIONES_DEL_ARRANQUE.includes(o)).sort());
     for (const [clave, valor] of Object.entries(puestas)) {
       expect(entornoDeOpciones({ ...config.options, [clave]: valor }, {}).variables, clave).not.toEqual(base);
     }

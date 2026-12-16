@@ -19,13 +19,24 @@ configuration:
     name: Contraseña propia de setops
     description: >-
       Opcional. Home Assistant ya pide su sesión para abrir el panel: con ella, setops pide
-      además la suya.
+      además la suya. Imprescindible si abres el puerto para entrar sin Home Assistant.
   carpeta_copias:
     name: Carpeta de las copias automáticas
     description: >-
       Opcional. Una carpeta dentro de /share (por ejemplo /share/setops/copias) donde setops deja
       una copia diaria de su base de datos. Vacía: sin copias propias (las de Home Assistant
       siguen incluyendo la app).
+  mqtt:
+    name: Entidades por MQTT
+    description: >-
+      Con el add-on Mosquitto, publica las cajas y los cultivos como dispositivos y entidades de
+      Home Assistant (MQTT discovery), sin paquete que copiar. Apagado, sin MQTT.
+  puerto_web:
+    name: Puerto para entrar sin Home Assistant
+    description: >-
+      Opcional. Un puerto (por ejemplo 3000) para abrir la web en http://<ip>:<puerto> sin pasar
+      por Home Assistant, o detrás de un proxy inverso con tu dominio. Ahí no hay sesión de Home
+      Assistant: pon una contraseña propia de setops. 0: cerrado.
   variables:
     name: Otras variables de setops
     description: >-

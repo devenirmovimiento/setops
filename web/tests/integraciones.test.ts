@@ -346,4 +346,30 @@ describe("equipo de las estaciones y página", () => {
     expect(html).not.toContain("Authorization");
     expect(html).toContain('data-calendario-integraciones="sin-token"');
   });
+
+  it("sin MQTT explica cómo configurarlo; con él, si está conectado y cuántas entidades publica", async () => {
+    const { default: Integraciones } = await import("@/app/sistema/integraciones/page");
+    const global_ = globalThis as { __setopsMqtt?: unknown };
+    try {
+      global_.__setopsMqtt = null;
+      let html = renderToStaticMarkup(await Integraciones());
+      expect(html).toContain('data-mqtt="sin-configurar"');
+      expect(html).toContain("SETOPS_MQTT_URL");
+      global_.__setopsMqtt = {
+        estado: () => ({ broker: "mqtt://broker.lan:1883", prefijo: "homeassistant", conectado: true, publica: true, entidades: 21, ultimaPublicacion: Date.now(), ultimoError: null }),
+      };
+      html = renderToStaticMarkup(await Integraciones());
+      expect(html).toContain('data-mqtt="conectado"');
+      expect(html).toContain("21 entidades publicadas");
+      expect(html).toContain("mqtt://broker.lan:1883");
+      global_.__setopsMqtt = {
+        estado: () => ({ broker: "mqtt://broker.lan:1883", prefijo: "homeassistant", conectado: false, publica: true, entidades: 0, ultimaPublicacion: null, ultimoError: "connect ECONNREFUSED" }),
+      };
+      html = renderToStaticMarkup(await Integraciones());
+      expect(html).toContain('data-mqtt="desconectado"');
+      expect(html).toContain("connect ECONNREFUSED");
+    } finally {
+      delete global_.__setopsMqtt;
+    }
+  });
 });

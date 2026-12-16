@@ -341,7 +341,10 @@ describe("páginas y alta", () => {
 
   it("«Con qué» propone el gasto de la receta y el sustrato; el resumen lo enseña todo", async () => {
     const paja = crearInsumo({ nombre: "Paja picada", categoria: "sustrato", unidad: "kg" }, { existenciasIniciales: 5, zona: ZONA }, db);
-    const base = { especie: "Pleurotus ostreatus", nombre: "Lote A", inicio: "2026-12-01", receta: "predefinida:girgola", estacion: String(caja1) };
+    // Inicio hoy: la página mira la hora real, y con un inicio fijo la incubación acaba quedando
+    // en el pasado («ya habría terminado») y sus tareas no salen en el resumen.
+    const hoy = new Date().toISOString().slice(0, 10);
+    const base = { especie: "Pleurotus ostreatus", nombre: "Lote A", inicio: hoy, receta: "predefinida:girgola", estacion: String(caja1) };
     const conQue = await pagina({ ...base, sustrato: "Paja", sustrato_g: "2000", paso: "con-que" });
     expect(conQue).toContain('data-asistente="con-que"');
     expect(conQue).toMatch(new RegExp(`name="gasto-${paja.id}"[^>]*value="2"`));
