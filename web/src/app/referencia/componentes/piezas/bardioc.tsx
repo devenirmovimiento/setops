@@ -47,23 +47,25 @@ export function CatalogoBardioc() {
         </>
       }
     >
-      <TablaDatos
-        titulo="Piezas de la web sobre Bardioc"
-        columnas={COLUMNAS_EQUIVALENCIAS}
-        filas={EQUIVALENCIAS}
-        clave={(e) => e.setops}
-        fila={(e) => ({ "data-equivalencia": e.bardioc })}
-        estrecho="fichas"
-      />
-      <h3>Lo que se queda nativo, a propósito</h3>
-      <TablaDatos
-        titulo="Lo que se queda nativo"
-        columnas={COLUMNAS_NATIVOS}
-        filas={NATIVOS}
-        clave={(n) => n.pieza}
-        fila={(n) => ({ "data-nativo": n.bardioc })}
-        estrecho="fichas"
-      />
+      <div className="pila">
+        <TablaDatos
+          titulo="Piezas de la web sobre Bardioc"
+          columnas={COLUMNAS_EQUIVALENCIAS}
+          filas={EQUIVALENCIAS}
+          clave={(e) => e.setops}
+          fila={(e) => ({ "data-equivalencia": e.bardioc })}
+          estrecho="fichas"
+        />
+        <h3>Lo que se queda nativo, a propósito</h3>
+        <TablaDatos
+          titulo="Lo que se queda nativo"
+          columnas={COLUMNAS_NATIVOS}
+          filas={NATIVOS}
+          clave={(n) => n.pieza}
+          fila={(n) => ({ "data-nativo": n.bardioc })}
+          estrecho="fichas"
+        />
+      </div>
     </Pieza>
   );
 }

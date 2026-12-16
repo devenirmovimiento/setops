@@ -352,6 +352,7 @@
 .selector-segmentado .boton[aria-disabled="true"] {
   border-color: transparent;
   background: transparent;
+  box-shadow: none;
   color: var(--texto-tenue);
   opacity: 1;
 }

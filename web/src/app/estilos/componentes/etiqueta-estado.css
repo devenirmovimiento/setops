@@ -45,6 +45,7 @@
 
 /* El punto, del color del texto que lo acompaña: lleno, o hueco con su borde. */
 .punto-estado {
+  display: inline-block;
   width: 0.45rem;
   height: 0.45rem;
   background: currentColor;
