@@ -6,6 +6,16 @@ en las secciones «Web». Aquí solo lo propio de la app.
 
 ## Sin publicar
 
+## 0.22.0 — 2026-12-16
+
+- Opción `mqtt` (encendida): con el add-on Mosquitto, las cajas y los cultivos salen como
+  dispositivos y entidades de Home Assistant, sin configurar nada (pide el broker al
+  Supervisor: `services: mqtt:want`).
+- Opción `puerto_web` (cerrada): abre la web también en un puerto propio, sin pasar por Home
+  Assistant (para la LAN o un proxy inverso con dominio). Pide la contraseña propia de setops.
+- Importar la base de una instalación de Docker: se deja en `/share/setops/importar.db` y se
+  reinicia la app.
+
 ## 0.21.0 — 2026-12-14
 
 - Primera versión de la app: la web en el panel de Home Assistant (ingress), con las opciones

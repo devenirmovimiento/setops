@@ -1,6 +1,8 @@
 // Generadores de texto de /sistema/integraciones: el paquete de Home Assistant con sensores
 // `rest` sobre /api/v1 (docs/api-web.md), el `scrape_config` de Prometheus y una tarjeta de
-// Lovelace de ejemplo. Solo generan texto: no llaman a Home Assistant ni a nada.
+// Lovelace de ejemplo. Solo generan texto: no llaman a Home Assistant ni a nada. Aquí está
+// también la lista de entidades (`gruposDeEntidades`) que comparten el paquete REST y el
+// descubrimiento por MQTT (src/lib/mqtt-home-assistant.ts).
 //
 // Sin dependencias del servidor (ni base de datos ni Node), para que la página los use
 // también en el navegador al cambiar la dirección base. Lo que necesitan de cada estación
@@ -74,8 +76,10 @@ export function idEstable(e: Pick<EquipoEstacion, "id" | "mac">): string {
 
 /**
  * El `entity_id` que Home Assistant da a una entidad con ese nombre (sin `unique_id`
- * registrado antes): minúsculas, sin tildes y con `_` entre palabras. Solo sirve para la
- * tarjeta de ejemplo: si se renombra la entidad en Home Assistant, cambia.
+ * registrado antes): minúsculas, sin tildes y con `_` entre palabras. Lo usan la tarjeta de
+ * ejemplo y el `default_entity_id` del descubrimiento por MQTT, para que las entidades de MQTT
+ * tengan el mismo `entity_id` que las del paquete REST. Si se renombra la entidad en Home
+ * Assistant, cambia.
  */
 export function slugHomeAssistant(texto: string): string {
   const s = texto
@@ -92,33 +96,88 @@ function q(texto: string): string {
   return JSON.stringify(texto);
 }
 
-interface Sensor {
+/**
+ * Una entidad de Home Assistant, tal como la definen a la vez el paquete REST de aquí abajo y
+ * el descubrimiento por MQTT (src/lib/mqtt-home-assistant.ts): la misma lista para los dos, para
+ * que den las mismas entidades con los mismos `unique_id` y `entity_id`. El valor y la
+ * disponibilidad son expresiones de plantilla de Home Assistant (Jinja, sin las llaves) sobre
+ * `value_json`, el JSON de su recurso de /api/v1: el paquete REST las evalúa sobre la respuesta
+ * de la ruta, y MQTT sobre el mismo JSON publicado en su tema de estado.
+ */
+export interface DefinicionEntidad {
   dominio: "sensor" | "binary_sensor";
+  /** El nombre sin el del dispositivo («temperatura»); el completo es «<dispositivo> <nombre>». */
   nombre: string;
+  /** El nombre completo, el que da el `entity_id` («Caja 1 temperatura»). */
+  nombreCompleto: string;
   unique_id: string;
-  plantilla: string;
+  /** Expresión del valor. En los binarios da `True` o `False`. */
+  valor: string;
+  /** Expresión que dice si hay valor; sin ella, siempre. */
   disponible?: string;
   unidad?: string;
   clase?: string;
   estado?: "measurement";
+  /** Claves de `value_json` que van como atributos de la entidad. */
   atributos?: string[];
+}
+
+/** Lo que identifica un dispositivo de Home Assistant: una caja, o el general «SetOps». */
+export interface DispositivoHomeAssistant {
+  /** El identificador del dispositivo: `idEstable` de la caja, o `setops`. */
+  id: string;
+  nombre: string;
+  /** La MAC de la caja, si la tiene. */
+  mac?: string;
+  /** La estación de la web, si es una caja. */
+  estacionId?: number;
+}
+
+/** Las entidades que salen de un mismo recurso de /api/v1 (un JSON, una petición). */
+export interface GrupoEntidades {
+  dispositivo: DispositivoHomeAssistant;
+  /** La ruta de /api/v1 que da su JSON («/api/v1/estaciones/3», «/api/v1/resumen»…). */
+  ruta: string;
+  /** Cada cuántos segundos la pide el paquete REST. */
+  intervalo: number;
+  entidades: DefinicionEntidad[];
+}
+
+/** El dispositivo general, con las entidades que no son de una caja. */
+export const DISPOSITIVO_GENERAL: DispositivoHomeAssistant = { id: "setops", nombre: "SetOps" };
+
+/** El `entity_id` que tiene la entidad en Home Assistant (el que daría su nombre completo). */
+export function entityIdDe(d: Pick<DefinicionEntidad, "dominio" | "nombreCompleto">): string {
+  return `${d.dominio}.${slugHomeAssistant(d.nombreCompleto)}`;
 }
 
 const CONECTADA = "value_json.conexion == 'conectada'";
 
-function sensoresDeEstacion(e: EquipoEstacion): Sensor[] {
-  const id = idEstable(e);
-  const medida = (clave: string, nombre: string, ruta: string, unidad: string, clase?: string): Sensor => ({
+type Entrada = Omit<DefinicionEntidad, "nombreCompleto" | "unique_id"> & { clave: string };
+
+/** Pone el nombre completo y el `unique_id` (`<id del dispositivo>_<clave>`) a cada entrada. */
+function delDispositivo(d: DispositivoHomeAssistant, entradas: Entrada[]): DefinicionEntidad[] {
+  return entradas.map(({ clave, ...e }) => ({ ...e, nombreCompleto: `${d.nombre} ${e.nombre}`, unique_id: `${d.id}_${clave}` }));
+}
+
+/** El dispositivo de una caja: su `idEstable` (la MAC) y su nombre de la web. */
+export function dispositivoDeEstacion(e: EquipoEstacion): DispositivoHomeAssistant {
+  return { id: idEstable(e), nombre: e.nombre, ...(e.mac ? { mac: e.mac } : {}), estacionId: e.id };
+}
+
+/** Las entidades de una caja, sobre el JSON de `GET /api/v1/estaciones/<id>`. */
+export function entidadesDeEstacion(e: EquipoEstacion): DefinicionEntidad[] {
+  const medida = (clave: string, nombre: string, ruta: string, unidad: string, clase?: string): Entrada => ({
     dominio: "sensor",
-    nombre: `${e.nombre} ${nombre}`,
-    unique_id: `${id}_${clave}`,
-    plantilla: `{{ value_json.${ruta} }}`,
-    disponible: `{{ ${CONECTADA} and value_json.${ruta} is not none }}`,
+    clave,
+    nombre,
+    valor: `value_json.${ruta}`,
+    disponible: `${CONECTADA} and value_json.${ruta} is not none`,
     unidad,
     clase,
     estado: "measurement",
   });
-  const sensores: Sensor[] = [
+  const entradas: Entrada[] = [
     medida("temperatura", "temperatura", "control.temperatura_c", "°C", "temperature"),
     medida("humedad", "humedad", "control.humedad_pct", "%", "humidity"),
     medida("co2", "CO2", "control.co2_ppm", "ppm", "carbon_dioxide"),
@@ -127,115 +186,104 @@ function sensoresDeEstacion(e: EquipoEstacion): Sensor[] {
   ];
   if (e.sustrato) {
     const s = medida("sustrato", "temperatura del sustrato", "sustrato.temperatura_c", "°C", "temperature");
-    s.disponible = `{{ ${CONECTADA} and value_json.sustrato is not none and value_json.sustrato.temperatura_c is not none }}`;
-    sensores.push(s);
+    s.disponible = `${CONECTADA} and value_json.sustrato is not none and value_json.sustrato.temperatura_c is not none`;
+    entradas.push(s);
   }
-  sensores.push(
+  entradas.push(
+    { dominio: "sensor", clave: "alertas", nombre: "alertas activas", valor: "value_json.alertas_activas | count", estado: "measurement" },
+    { dominio: "sensor", clave: "cultivo", nombre: "cultivo", valor: "value_json.cultivo.nombre if value_json.cultivo else 'Sin cultivo'" },
+    { dominio: "sensor", clave: "fase", nombre: "fase", valor: "value_json.cultivo.fase.nombre if value_json.cultivo else 'Sin cultivo'" },
     {
       dominio: "sensor",
-      nombre: `${e.nombre} alertas activas`,
-      unique_id: `${id}_alertas`,
-      plantilla: "{{ value_json.alertas_activas | count }}",
-      estado: "measurement",
-    },
-    {
-      dominio: "sensor",
-      nombre: `${e.nombre} cultivo`,
-      unique_id: `${id}_cultivo`,
-      plantilla: "{{ value_json.cultivo.nombre if value_json.cultivo else 'Sin cultivo' }}",
-    },
-    {
-      dominio: "sensor",
-      nombre: `${e.nombre} fase`,
-      unique_id: `${id}_fase`,
-      plantilla: "{{ value_json.cultivo.fase.nombre if value_json.cultivo else 'Sin cultivo' }}",
-    },
-    {
-      dominio: "sensor",
-      nombre: `${e.nombre} día del cultivo`,
-      unique_id: `${id}_dia_cultivo`,
-      plantilla: "{{ value_json.cultivo.dia }}",
-      disponible: "{{ value_json.cultivo is not none }}",
+      clave: "dia_cultivo",
+      nombre: "día del cultivo",
+      valor: "value_json.cultivo.dia",
+      disponible: "value_json.cultivo is not none",
       unidad: "d",
       clase: "duration",
     },
     {
       dominio: "sensor",
-      nombre: `${e.nombre} próximo cambio de fase`,
-      unique_id: `${id}_proximo_cambio_fase`,
-      plantilla: "{{ value_json.cultivo.siguiente_fase.cuando }}",
-      disponible: "{{ value_json.cultivo is not none and value_json.cultivo.siguiente_fase is not none }}",
+      clave: "proximo_cambio_fase",
+      nombre: "próximo cambio de fase",
+      valor: "value_json.cultivo.siguiente_fase.cuando",
+      disponible: "value_json.cultivo is not none and value_json.cultivo.siguiente_fase is not none",
       clase: "timestamp",
     },
-    {
-      dominio: "binary_sensor",
-      nombre: `${e.nombre} conectada`,
-      unique_id: `${id}_conectada`,
-      plantilla: `{{ ${CONECTADA} }}`,
-      clase: "connectivity",
-    },
+    { dominio: "binary_sensor", clave: "conectada", nombre: "conectada", valor: CONECTADA, clase: "connectivity" },
   );
   for (const a of e.actuadores) {
-    sensores.push({
+    entradas.push({
       dominio: "binary_sensor",
-      nombre: `${e.nombre} ${NOMBRES_SALIDA[a] ?? nombreSalida(a).replace(/^./, (l) => l.toLowerCase())}`,
-      unique_id: `${id}_${a}`,
-      plantilla: `{{ value_json.actuadores.${a}.encendido }}`,
-      disponible: `{{ ${CONECTADA} and value_json.actuadores.${a} is defined }}`,
+      clave: a,
+      nombre: NOMBRES_SALIDA[a] ?? nombreSalida(a).replace(/^./, (l) => l.toLowerCase()),
+      valor: `value_json.actuadores.${a}.encendido`,
+      disponible: `${CONECTADA} and value_json.actuadores.${a} is defined`,
       clase: "running",
     });
   }
   if (e.deposito) {
-    sensores.push({
+    entradas.push({
       dominio: "binary_sensor",
-      nombre: `${e.nombre} depósito sin agua`,
-      unique_id: `${id}_deposito_sin_agua`,
-      plantilla: "{{ value_json.deposito.sin_agua }}",
-      disponible: `{{ ${CONECTADA} and value_json.deposito is not none and value_json.deposito.ok is not none }}`,
+      clave: "deposito_sin_agua",
+      nombre: "depósito sin agua",
+      valor: "value_json.deposito.sin_agua",
+      disponible: `${CONECTADA} and value_json.deposito is not none and value_json.deposito.ok is not none`,
       clase: "problem",
     });
   }
-  return sensores;
+  return delDispositivo(dispositivoDeEstacion(e), entradas);
 }
 
-function sensoresGenerales(): { ruta: string; sensores: Sensor[] }[] {
+/** Las entidades generales, en tres grupos: resumen, alertas y tareas. */
+function gruposGenerales(): GrupoEntidades[] {
+  const d = DISPOSITIVO_GENERAL;
+  const grupo = (ruta: string, entradas: Entrada[]): GrupoEntidades => ({ dispositivo: d, ruta, intervalo: INTERVALO_GENERAL_S, entidades: delDispositivo(d, entradas) });
   return [
-    {
-      ruta: "/api/v1/resumen",
-      sensores: [
-        { dominio: "sensor", nombre: "SetOps cajas conectadas", unique_id: "setops_cajas_conectadas", plantilla: "{{ value_json.estaciones.conectadas }}", estado: "measurement" },
-        { dominio: "sensor", nombre: "SetOps tareas vencidas", unique_id: "setops_tareas_vencidas", plantilla: "{{ value_json.tareas.vencidas }}", estado: "measurement" },
-        { dominio: "sensor", nombre: "SetOps tareas para hoy", unique_id: "setops_tareas_hoy", plantilla: "{{ value_json.tareas.hoy }}", estado: "measurement" },
-        { dominio: "sensor", nombre: "SetOps cultivos en curso", unique_id: "setops_cultivos_en_curso", plantilla: "{{ value_json.cultivos_en_curso }}", estado: "measurement" },
-        {
-          dominio: "sensor",
-          nombre: "SetOps próximo cambio de fase",
-          unique_id: "setops_proximo_cambio_fase",
-          plantilla: "{{ value_json.proximo_cambio_fase.cuando }}",
-          disponible: "{{ value_json.proximo_cambio_fase is not none }}",
-          clase: "timestamp",
-        },
-      ],
-    },
-    {
-      ruta: "/api/v1/alertas",
-      sensores: [
-        { dominio: "sensor", nombre: "SetOps alertas activas", unique_id: "setops_alertas_activas", plantilla: "{{ value_json.resumen.activas }}", estado: "measurement", atributos: ["alertas"] },
-        { dominio: "binary_sensor", nombre: "SetOps alerta grave", unique_id: "setops_alerta_grave", plantilla: "{{ value_json.resumen.graves > 0 }}", clase: "problem" },
-      ],
-    },
-    {
-      ruta: "/api/v1/tareas",
-      sensores: [
-        { dominio: "sensor", nombre: "SetOps tareas pendientes", unique_id: "setops_tareas_pendientes", plantilla: "{{ value_json.resumen.pendientes }}", estado: "measurement", atributos: ["tareas"] },
-      ],
-    },
+    grupo("/api/v1/resumen", [
+      { dominio: "sensor", clave: "cajas_conectadas", nombre: "cajas conectadas", valor: "value_json.estaciones.conectadas", estado: "measurement" },
+      { dominio: "sensor", clave: "tareas_vencidas", nombre: "tareas vencidas", valor: "value_json.tareas.vencidas", estado: "measurement" },
+      { dominio: "sensor", clave: "tareas_hoy", nombre: "tareas para hoy", valor: "value_json.tareas.hoy", estado: "measurement" },
+      { dominio: "sensor", clave: "cultivos_en_curso", nombre: "cultivos en curso", valor: "value_json.cultivos_en_curso", estado: "measurement" },
+      {
+        dominio: "sensor",
+        clave: "proximo_cambio_fase",
+        nombre: "próximo cambio de fase",
+        valor: "value_json.proximo_cambio_fase.cuando",
+        disponible: "value_json.proximo_cambio_fase is not none",
+        clase: "timestamp",
+      },
+    ]),
+    grupo("/api/v1/alertas", [
+      { dominio: "sensor", clave: "alertas_activas", nombre: "alertas activas", valor: "value_json.resumen.activas", estado: "measurement", atributos: ["alertas"] },
+      { dominio: "binary_sensor", clave: "alerta_grave", nombre: "alerta grave", valor: "value_json.resumen.graves > 0", clase: "problem" },
+    ]),
+    grupo("/api/v1/tareas", [
+      { dominio: "sensor", clave: "tareas_pendientes", nombre: "tareas pendientes", valor: "value_json.resumen.pendientes", estado: "measurement", atributos: ["tareas"] },
+    ]),
   ];
 }
 
-function bloqueSensor(s: Sensor): string[] {
-  const l = [`      - name: ${q(s.nombre)}`, `        unique_id: ${s.unique_id}`, `        value_template: ${q(s.plantilla)}`];
-  if (s.disponible) l.push(`        availability: ${q(s.disponible)}`);
+/**
+ * Todas las entidades de setops en Home Assistant: un grupo por caja (su recurso de
+ * /api/v1/estaciones/<id>) y los tres generales. Es la única lista: la usan el paquete REST
+ * (`paqueteHomeAssistant`) y el descubrimiento por MQTT.
+ */
+export function gruposDeEntidades(estaciones: EquipoEstacion[]): GrupoEntidades[] {
+  return [
+    ...estaciones.map((e) => ({
+      dispositivo: dispositivoDeEstacion(e),
+      ruta: `/api/v1/estaciones/${e.id}`,
+      intervalo: INTERVALO_ESTACION_S,
+      entidades: entidadesDeEstacion(e),
+    })),
+    ...gruposGenerales(),
+  ];
+}
+
+function bloqueSensor(s: DefinicionEntidad): string[] {
+  const l = [`      - name: ${q(s.nombreCompleto)}`, `        unique_id: ${s.unique_id}`, `        value_template: ${q(`{{ ${s.valor} }}`)}`];
+  if (s.disponible) l.push(`        availability: ${q(`{{ ${s.disponible} }}`)}`);
   if (s.unidad) l.push(`        unit_of_measurement: ${q(s.unidad)}`);
   if (s.clase) l.push(`        device_class: ${s.clase}`);
   if (s.estado) l.push(`        state_class: ${s.estado}`);
@@ -243,11 +291,11 @@ function bloqueSensor(s: Sensor): string[] {
   return l;
 }
 
-function recurso(base: string, ruta: string, intervalo: number, conToken: boolean, sensores: Sensor[], comentario: string): string[] {
-  const l = [`  # ${comentario}`, `  - resource: ${q(`${base}${ruta}`)}`, `    scan_interval: ${intervalo}`, "    timeout: 10"];
+function recurso(base: string, g: GrupoEntidades, conToken: boolean, comentario: string): string[] {
+  const l = [`  # ${comentario}`, `  - resource: ${q(`${base}${g.ruta}`)}`, `    scan_interval: ${g.intervalo}`, "    timeout: 10"];
   if (conToken) l.push("    headers:", `      Authorization: !secret ${SECRETO_HOME_ASSISTANT}`);
   for (const dominio of ["sensor", "binary_sensor"] as const) {
-    const deEste = sensores.filter((s) => s.dominio === dominio);
+    const deEste = g.entidades.filter((s) => s.dominio === dominio);
     if (deEste.length === 0) continue;
     l.push(`    ${dominio}:`);
     for (const s of deEste) l.push(...bloqueSensor(s));
@@ -278,13 +326,9 @@ export function paqueteHomeAssistant(estaciones: EquipoEstacion[], opciones: { b
     "",
     "rest:",
   ];
-  for (const e of estaciones) {
-    l.push(
-      ...recurso(base, `/api/v1/estaciones/${e.id}`, INTERVALO_ESTACION_S, conToken, sensoresDeEstacion(e), enComentario(`Estación «${e.nombre}» (${e.mac})`)),
-    );
-  }
-  for (const g of sensoresGenerales()) {
-    l.push(...recurso(base, g.ruta, INTERVALO_GENERAL_S, conToken, g.sensores, `General: ${g.ruta}`));
+  for (const g of gruposDeEntidades(estaciones)) {
+    const e = estaciones.find((x) => x.id === g.dispositivo.estacionId);
+    l.push(...recurso(base, g, conToken, e ? enComentario(`Estación «${e.nombre}» (${e.mac})`) : `General: ${g.ruta}`));
   }
   return `${l.join("\n")}\n`;
 }
@@ -315,8 +359,8 @@ export function scrapePrometheus(base: string, conToken: boolean): string {
  * Assistant da por defecto a las entidades del paquete.
  */
 export function tarjetaLovelace(e: EquipoEstacion): string {
-  const entidad = (s: Sensor) => `${s.dominio}.${slugHomeAssistant(s.nombre)}`;
-  const sensores = sensoresDeEstacion(e);
+  const entidad = entityIdDe;
+  const sensores = entidadesDeEstacion(e);
   const de = (clave: string) => sensores.find((s) => s.unique_id === `${idEstable(e)}_${clave}`)!;
   const medidas = ["temperatura", "humedad", "co2", "vpd", ...(e.sustrato ? ["sustrato"] : [])].map(de);
   const estado = [
