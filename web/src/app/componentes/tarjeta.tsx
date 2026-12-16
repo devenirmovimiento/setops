@@ -1,5 +1,5 @@
 // `Tarjeta`: la caja de papel con borde y radio de la web, la única. Con `titulo`, una
-// cabecera con el título (`h2` o `h3`), lo que va `junto` a él (una insignia) y sus
+// cabecera con el título (`h2` a `h4`), lo que va `junto` a él (una insignia) y sus
 // `acciones` a la derecha; con `pie`, una fila al pie (enlaces a un lado, la hora al otro).
 //
 // Variante enlace: con `href`, el título es un enlace que cubre la tarjeta entera, y lo que
@@ -32,7 +32,7 @@ export function CabeceraTarjeta({
   idTitulo,
 }: {
   titulo: ReactNode;
-  nivel?: 1 | 2 | 3;
+  nivel?: 1 | 2 | 3 | 4;
   href?: string;
   junto?: ReactNode;
   acciones?: ReactNode;
@@ -66,7 +66,7 @@ export function Tarjeta({
 }: {
   como?: Elemento;
   titulo?: ReactNode;
-  nivel?: 1 | 2 | 3;
+  nivel?: 1 | 2 | 3 | 4;
   /** La tarjeta entera lleva aquí (variante enlace). Necesita `titulo`: es el enlace. */
   href?: string;
   /** Junto al título: una insignia de estado. */

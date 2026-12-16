@@ -166,6 +166,8 @@ export const EXCLUIDAS_MOVIL: Record<string, string> = {
  * cabecera se miden igual.
  */
 export const SIN_TOPE_DE_ALTO: Record<string, string> = {
+  "/":
+    "la portada de la demo: qué hace, la caja en vivo, capturas y las instrucciones de instalación de cada forma (Docker, Home Assistant), enteras, como pidió el usuario el 2026-12-16",
   "/calendario":
     "va por meses (o semanas) con «Mes anterior» y «Mes siguiente», y en un mes cargado su agenda es tan larga como lo que tenga",
   "/cultivos/[id]/informe": "es el informe para imprimir: una hoja tras otra",

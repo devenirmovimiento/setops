@@ -1,6 +1,6 @@
 /* 5. Páginas · Cómo empezar (/referencia/empezar): los tres pasos de quien llega a setops. El
-   texto, a ancho de lectura; las tres formas de ver las cajas, en tarjetas que van una al lado
-   de otra donde caben. El bloque de órdenes es el de componentes/copiar-ordenes.css. */
+   texto, a ancho de lectura. Los pasos de la caja y las tres formas de ver las cajas son las
+   piezas de componentes/como-empezar.css, las mismas de la portada de la demo. */
 
 .empezar {
   display: grid;
@@ -13,8 +13,7 @@
 }
 
 /* Aire entre los párrafos y las listas de un paso. */
-.empezar-texto > :is(p, ol, nav),
-.empezar-opciones + p {
+.empezar-texto > :is(p, ol, nav) {
   margin-block: 0 var(--espacio-4);
 }
 
@@ -32,40 +31,6 @@
   gap: var(--espacio-4);
   margin: 0;
   padding-left: var(--espacio-5);
-}
-
-/* Las tres formas: tres columnas con sitio, una debajo de otra en el móvil. */
-.empezar-opciones {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
-  gap: var(--espacio-5);
-  align-items: stretch;
-  margin-block: var(--espacio-4) var(--espacio-5);
-}
-
-.empezar-opciones p {
-  margin: 0;
-}
-
-/* Las direcciones largas (la del repositorio) parten en vez de ensanchar la tarjeta. */
-.empezar-opciones code {
-  overflow-wrap: anywhere;
-}
-
-/* Lo que todavía no se puede, con el borde discontinuo: además de su «Próximamente». */
-.empezar-opciones > [data-proximamente] {
-  border-style: dashed;
-}
-
-/* «Qué necesitas» y «Qué consigues», uno encima del otro: son frases, no cifras. */
-.empezar-datos {
-  flex-direction: column;
-  gap: var(--espacio-3);
-  padding-bottom: var(--espacio-3);
-  border-bottom: var(--grosor-fino) solid var(--borde-sutil);
 }
 
 /* Pantallas estrechas: menos aire entre los pasos. */

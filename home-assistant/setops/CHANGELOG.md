@@ -6,6 +6,11 @@ en las secciones «Web». Aquí solo lo propio de la app.
 
 ## Sin publicar
 
+## 0.24.1 — 2026-12-16
+
+- Sin cambios propios de la app: la portada de la demo enseña las instrucciones de instalación
+  enteras.
+
 ## 0.24.0 — 2026-12-16
 
 - Página «Cómo empezar» (Referencia): la caja, dónde verla (Docker, esta app o, más adelante,

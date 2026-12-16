@@ -152,16 +152,21 @@
   line-height: var(--interlinea-lectura);
 }
 
-/* Cómo empezar: a ancho de lectura, los tres pasos numerados y el enlace a la página entera. */
+/* Cómo empezar: los tres pasos numerados, con las instrucciones de la caja y de cada forma de
+   instalar la web (componentes/como-empezar.css), y el enlace a la página entera. Lo que es
+   texto, a ancho de lectura; las tarjetas de las formas, a todo el ancho. */
 .promocion-instalar {
   display: grid;
   gap: var(--espacio-5);
-  max-width: var(--ancho-lectura);
 }
 
-.promocion-instalar h2,
-.promocion-instalar p {
+.promocion-instalar > :is(h2, p) {
   margin: 0;
+}
+
+.promocion-instalar-intro {
+  max-width: var(--ancho-lectura);
+  line-height: var(--interlinea-lectura);
 }
 
 /* Cada paso con su número grande al lado, en el acento de la web. */
@@ -170,7 +175,7 @@
   margin: 0;
   padding: 0;
   display: grid;
-  gap: var(--espacio-6);
+  gap: var(--espacio-7);
   counter-reset: paso;
 }
 
@@ -178,13 +183,19 @@
   display: grid;
   grid-template-columns: 2.5rem minmax(0, 1fr);
   column-gap: var(--espacio-4);
-  row-gap: var(--espacio-2);
+  row-gap: var(--espacio-3);
   counter-increment: paso;
+}
+
+/* Todo lo del paso, en la columna del texto, por muchas piezas que lleve. */
+.promocion-pasos > li > * {
+  grid-column: 2;
 }
 
 .promocion-pasos > li::before {
   content: counter(paso);
-  grid-row: 1 / span 3;
+  grid-column: 1;
+  grid-row: 1 / span 2;
   display: grid;
   place-items: center;
   width: 2.5rem;
@@ -203,33 +214,9 @@
   align-self: center;
 }
 
-.promocion-pasos p {
-  color: var(--texto-secundario);
-  line-height: var(--interlinea-lectura);
-}
-
-/* Las tres formas de ver las cajas, una por línea: el nombre y, debajo, su frase. */
-.promocion-opciones {
-  list-style: none;
+.promocion-pasos > li > p {
   margin: 0;
-  padding: 0;
-  display: grid;
-  gap: var(--espacio-3);
-}
-
-.promocion-opciones > li {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--espacio-1) var(--espacio-3);
-  padding: var(--espacio-3) var(--espacio-4);
-  border: var(--grosor-fino) solid var(--borde-sutil);
-  border-radius: var(--radio-pequeno);
-  background: var(--superficie-papel);
-}
-
-.promocion-opcion-resumen {
-  flex-basis: 100%;
+  max-width: var(--ancho-lectura);
   color: var(--texto-secundario);
   line-height: var(--interlinea-lectura);
 }
@@ -259,6 +246,16 @@
 
   .promocion-mensajes h3 {
     font-size: var(--letra-base);
+  }
+
+  /* El número, junto al título; lo demás del paso, debajo y a todo el ancho: las tarjetas
+     de las formas de instalar no caben al lado del número. */
+  .promocion-pasos > li::before {
+    grid-row: 1;
+  }
+
+  .promocion-pasos > li > :not(h3) {
+    grid-column: 1 / -1;
   }
 }
 

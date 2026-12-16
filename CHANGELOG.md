@@ -9,6 +9,16 @@ publica: [docs/publicar.md](docs/publicar.md).
 
 ## Sin publicar
 
+## Web 0.24.1 — 2026-12-16
+
+- (web) **La portada de la demo, con las instrucciones de instalación enteras.** «Cómo empezar»
+  enseña ahí mismo los tres pasos de la caja (montarla, el firmware desde el navegador y la
+  WiFi) y, en una tarjeta por forma, qué necesitas, qué consigues y cómo se instala: Docker con
+  las órdenes de `instalar.sh` para copiar, Home Assistant con el enlace que añade el repositorio
+  y los pasos de la tienda, y «Solo la caja», próximamente. Son las mismas piezas que la página
+  «Cómo empezar» (`componentes/como-empezar.tsx`), así que las dos no pueden decir cosas
+  distintas. En el móvil, lo de cada paso va a todo el ancho bajo su título.
+
 ## Web 0.24.0 — 2026-12-16
 
 - (web) **«Cómo empezar», el recorrido entero en una página.** Nueva pestaña de Referencia

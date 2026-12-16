@@ -1,0 +1,54 @@
+/* 4. Componentes · Cómo empezar (componentes/como-empezar.tsx): los pasos de la caja y las
+   tres formas de ver las cajas, en la portada de la demo y en /referencia/empezar. El bloque de
+   órdenes es el de componentes/copiar-ordenes.css. */
+
+/* Los tres pasos de la caja, numerados, con aire entre ellos. */
+.pasos-caja {
+  display: grid;
+  gap: var(--espacio-4);
+  margin: 0;
+  max-width: var(--ancho-lectura);
+  padding-left: var(--espacio-5);
+  line-height: var(--interlinea-lectura);
+}
+
+/* Las tres formas: tres columnas con sitio, una debajo de otra en el móvil. */
+.metodos-instalacion {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  gap: var(--espacio-5);
+  align-items: stretch;
+  margin-block: var(--espacio-4) var(--espacio-5);
+}
+
+.metodos-instalacion p {
+  margin: 0;
+}
+
+/* Las direcciones largas (la del repositorio) parten en vez de ensanchar la tarjeta. */
+.metodos-instalacion code {
+  overflow-wrap: anywhere;
+}
+
+/* Lo que todavía no se puede, con el borde discontinuo: además de su «Próximamente». */
+.metodos-instalacion > [data-proximamente] {
+  border-style: dashed;
+}
+
+/* «Qué necesitas» y «Qué consigues», uno encima del otro: son frases, no cifras. */
+.metodos-instalacion-datos {
+  flex-direction: column;
+  gap: var(--espacio-3);
+  padding-bottom: var(--espacio-3);
+  border-bottom: var(--grosor-fino) solid var(--borde-sutil);
+}
+
+/* La nota de Docker con Home Assistant, a ancho de lectura. */
+.metodos-instalacion-nota {
+  max-width: var(--ancho-lectura);
+  margin: 0;
+  line-height: var(--interlinea-lectura);
+}
