@@ -9,6 +9,11 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+- (web) **La línea de vida de un cultivo se toca con el dedo en el móvil.** En «Rendimiento y
+  clima», a 390 px, cada foto, cosecha, nota, tarea, fase y caja mide al menos 44 × 44 px sin
+  pisarse: un renglón de 44 px por día, columnas de 44 px para las marcas y las fases y las
+  cajas en días enteros. El dibujo se desplaza dentro de su caja con los nombres de las bandas
+  y las fechas fijos. La página vuelve a medirse en `tests/e2e/movil.e2e.ts`.
 - (web) **En la demo, el aviso «En la demo no se puede modificar nada» sale encima de los
   modales.** Al enviar un formulario de un modal (el «Anotar» en un toque del panel), el aviso
   se pinta dentro del modal como `popover`: se lee entero a 390 y a 1280 px y su `aria-live`

@@ -28,6 +28,7 @@ import {
   pasoEje,
   posicion,
   textoClima,
+  tramosEnRenglones,
   type CajaVida,
   type DiaVida,
   type FaseVida,
@@ -55,6 +56,11 @@ const plural = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno
 
 function sitio(i: number, l?: number): CSSProperties {
   return { "--i": i, ...(l === undefined ? {} : { "--l": l }) } as CSSProperties;
+}
+
+/** El sitio de un tramo: el real (`--i`, `--l`) y el de renglones enteros del móvil (`--ir`, `--lr`). */
+function sitioTramo(i: number, l: number, r: { i: number; l: number }): CSSProperties {
+  return { ...sitio(i, l), "--ir": r.i, "--lr": r.l } as CSSProperties;
 }
 
 /** Enlace en la versión normal; texto sin más en la compacta. */
@@ -119,6 +125,9 @@ export function LineaDeVidaCultivo({
   const ocurridas = linea.fases.filter((f) => f.estado === "pasada" || f.estado === "actual");
   const programadas = linea.fases.filter((f) => f.estado === "programada").length;
   const vividos = linea.dias.filter((x) => x.hasta_s > linea.inicio_s && x.desde_s < linea.fin_s).length;
+
+  const renglonesFases = tramosEnRenglones(linea.dias, linea.fases);
+  const renglonesCajas = tramosEnRenglones(linea.dias, linea.cajas);
 
   const tituloFase = (f: FaseVida) =>
     `${f.texto}${f.aviso ? ` (${f.aviso})` : ""}, ${f.estado === "programada" || f.estado === "prevista" ? "previsto " : ""}${tramo(f)}`;
@@ -185,7 +194,7 @@ export function LineaDeVidaCultivo({
             data-momento={f.estado}
             data-par={i % 2 === 0 || undefined}
             data-aviso={f.aviso ? "si" : undefined}
-            style={sitio(pos(f.desde_s), largo(f.desde_s, f.hasta_s))}
+            style={sitioTramo(pos(f.desde_s), largo(f.desde_s, f.hasta_s), renglonesFases[i])}
             title={tituloFase(f)}
             aria-label={`Fase ${tituloFase(f)}`}
           >
@@ -211,7 +220,7 @@ export function LineaDeVidaCultivo({
       </Banda>
 
       <Banda id="cajas" titulo="Cajas">
-        {linea.cajas.map((c) => (
+        {linea.cajas.map((c, i) => (
           <Pieza
             key={`${c.estacion_id}-${c.desde_s}`}
             href={c.href}
@@ -219,7 +228,7 @@ export function LineaDeVidaCultivo({
             className="lv-tramo lv-caja"
             data-par={c.estancia % 2 === 0 || undefined}
             data-manda={c.manda === null ? "sin-dato" : c.manda ? "si" : "no"}
-            style={sitio(pos(c.desde_s), largo(c.desde_s, c.hasta_s))}
+            style={sitioTramo(pos(c.desde_s), largo(c.desde_s, c.hasta_s), renglonesCajas[i])}
             title={tituloCaja(c)}
             aria-label={`Caja ${tituloCaja(c)}. Ver sus gráficas`}
           >

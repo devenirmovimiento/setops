@@ -173,6 +173,7 @@ export const CAPAS: readonly (readonly [string, string])[] = [
   ["capa-resalte", "dentro de un componente: lo resaltado"],
   ["capa-linea", "dentro de un componente: la línea de hoy"],
   ["capa-rotulo", "dentro de un componente: el rótulo fijo"],
+  ["capa-esquina", "dentro de un componente: lo fijo en dos sentidos, encima del rótulo"],
   ["capa-saltar", "«Saltar al contenido»"],
   ["capa-cabecera", "la cabecera de sección pegada arriba"],
   ["capa-nav-inferior", "la navegación de abajo del móvil"],
