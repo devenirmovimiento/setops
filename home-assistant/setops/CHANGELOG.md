@@ -6,6 +6,11 @@ en las secciones «Web». Aquí solo lo propio de la app.
 
 ## Sin publicar
 
+## 0.22.1 — 2026-12-16
+
+- Dentro de Home Assistant ya no se pide la contraseña propia de setops: vale la sesión de Home
+  Assistant. El puerto directo la sigue pidiendo.
+
 ## 0.22.0 — 2026-12-16
 
 - Opción `mqtt` (encendida): con el add-on Mosquitto, las cajas y los cultivos salen como

@@ -27,7 +27,7 @@ Luego da de alta las estaciones en **Estaciones** (las encuentra solas en la red
 | Zona horaria | la de Home Assistant | Nombre IANA (`Europe/Madrid`) de las horas de las gráficas y de las tareas |
 | Días de lecturas por minuto | `0` (todo) | Cuántos días se guardan las lecturas de cada minuto; los resúmenes por hora se guardan siempre |
 | Encontrar las estaciones en la red | encendido | Busca las cajas por mDNS (`setops-<nombre>.local`). Apagado, se dan de alta a mano con su IP |
-| Contraseña propia de setops | vacía | Home Assistant ya pide su sesión para abrir el panel. Con ella, setops pide además la suya (abajo) |
+| Contraseña propia de setops | vacía | Para entrar sin Home Assistant (abajo). Dentro de Home Assistant no se pide: ya vale su sesión |
 | Carpeta de las copias automáticas | vacía | Una carpeta dentro de `/share` (`/share/setops/copias`) en la que setops deja una copia de su base cada día y guarda las 14 últimas |
 | Entidades por MQTT | encendido | Con el add-on Mosquitto, las cajas y los cultivos salen como dispositivos y entidades de Home Assistant (abajo). Apagado, sin MQTT |
 | Puerto para entrar sin Home Assistant | `0` (cerrado) | Abre la web también en `http://<ip-de-home-assistant>:<puerto>`, sin la sesión de Home Assistant (abajo). Pon entonces una contraseña propia |
@@ -41,9 +41,10 @@ El panel solo se abre con una sesión de Home Assistant: sin el puerto directo, 
 escucha en ningún puerto de la red, solo atiende lo que le pasa Home Assistant. Por defecto la
 entrada es solo para administradores de Home Assistant.
 
-La contraseña propia de setops es opcional y se suma a la sesión de Home Assistant: sirve si
-quieres que un administrador de Home Assistant tenga que saber además la de setops. Su sesión
-dura 30 días en cada navegador.
+La contraseña propia de setops es opcional y **no se pide dentro de Home Assistant**: quien abre
+el panel ya ha entrado en Home Assistant, así que la app le da la sesión de setops sin
+preguntar. Sirve para la entrada sin Home Assistant (abajo), donde es lo único que protege la
+web; allí la sesión dura 30 días en cada navegador.
 
 ### Entrar sin Home Assistant (puerto directo)
 

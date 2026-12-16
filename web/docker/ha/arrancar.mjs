@@ -47,6 +47,7 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
+import { createHmac } from "node:crypto";
 import { lookup } from "node:dns/promises";
 import http from "node:http";
 import net from "node:net";
@@ -340,12 +341,46 @@ function servidorProxy({ puertoNext, destino, admitir = () => true, cabeceras = 
   return servidor;
 }
 
+/** Nombre de la cookie de sesión de la web (src/lib/sesion.ts, `COOKIE_SESION`). */
+export const COOKIE_SESION = "setops_sesion";
+/** Lo que dura una sesión (src/lib/sesion.ts, `DURACION_SESION_S`). */
+const DURACION_SESION_S = 30 * 24 * 3600;
+
+/**
+ * Una cookie de sesión válida para `clave`, con el mismo formato y la misma firma que
+ * `crearValorSesion` de src/lib/sesion.ts (`<caduca>.<HMAC en base64url>`; lo comprueba
+ * tests/app-home-assistant.test.ts contra ese módulo).
+ */
+export function valorSesion(clave, ahora = Math.floor(Date.now() / 1000)) {
+  const caduca = ahora + DURACION_SESION_S;
+  const deFirma = createHmac("sha256", "setops-sesion-v1").update(clave, "utf8").digest();
+  return `${caduca}.${createHmac("sha256", deFirma).update(`sesion.${caduca}`).digest("base64url")}`;
+}
+
+/**
+ * Las cabeceras de una petición de ingress para Next. Con contraseña de setops (`clave`), la
+ * sesión la pone este proxy: por ingress solo llega quien ya ha entrado en Home Assistant (lo
+ * comprueba el Supervisor, la única IP que se admite aquí), y pedirle además la de setops sería
+ * entrar dos veces. Se cambia la cookie de sesión que traiga el navegador por una recién firmada;
+ * las demás cookies pasan tal cual. El puerto directo no hace esto: allí la contraseña es lo único
+ * que protege la web.
+ */
+export function cabecerasIngress(cabeceras, clave, ahora) {
+  if (!clave) return cabeceras;
+  const otras = String(cabeceras.cookie ?? "")
+    .split(";")
+    .map((c) => c.trim())
+    .filter((c) => c && !c.startsWith(`${COOKIE_SESION}=`));
+  return { ...cabeceras, cookie: [...otras, `${COOKIE_SESION}=${valorSesion(clave, ahora)}`].join("; ") };
+}
+
 /** El proxy del puerto de ingress (punto 7 de arriba): solo el Supervisor. */
-export function servidorIngress({ entrada, puertoNext, clientes = [IP_SUPERVISOR] }) {
+export function servidorIngress({ entrada, puertoNext, clientes = [IP_SUPERVISOR], clave = null }) {
   return servidorProxy({
     puertoNext,
     destino: (url) => destinoIngress(url, entrada),
     admitir: (peticion) => clientes.includes(normalizarIp(peticion.socket.remoteAddress)),
+    cabeceras: (peticion) => cabecerasIngress(peticion.headers, clave),
   });
 }
 
@@ -525,7 +560,7 @@ async function principal() {
 
   const puertoNext = await puertoLibre();
   const clientes = (entorno.SETOPS_HA_CLIENTES ?? IP_SUPERVISOR).split(",").map((s) => s.trim()).filter(Boolean);
-  const servidor = servidorIngress({ entrada, puertoNext, clientes });
+  const servidor = servidorIngress({ entrada, puertoNext, clientes, clave: entorno.SETOPS_CLAVE || null });
   await new Promise((resolver, rechazar) => {
     servidor.once("error", rechazar);
     servidor.listen(puerto, "0.0.0.0", resolver);

@@ -18,8 +18,8 @@ configuration:
   clave:
     name: Contraseña propia de setops
     description: >-
-      Opcional. Home Assistant ya pide su sesión para abrir el panel: con ella, setops pide
-      además la suya. Imprescindible si abres el puerto para entrar sin Home Assistant.
+      Opcional. Dentro de Home Assistant no se pide (ya vale su sesión). Imprescindible si
+      abres el puerto para entrar sin Home Assistant.
   carpeta_copias:
     name: Carpeta de las copias automáticas
     description: >-
