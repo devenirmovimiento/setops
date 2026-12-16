@@ -9,6 +9,13 @@ publica: [docs/publicar.md](docs/publicar.md).
 
 ## Sin publicar
 
+- (web) **El tema, con iconos, y una sola densidad.** Al pie de la barra lateral (y en «Más», en
+  el móvil), el tema se elige con tres botones de icono en una pastilla: sol (claro), luna
+  (oscuro) y pantalla (el del sistema), cada uno con su nombre para el lector de pantalla y al
+  pasar el ratón, y 44 px en pantallas táctiles; sigue funcionando sin JavaScript. Desaparece
+  «Cómoda / Compacta»: la web es siempre como era la compacta (sus espacios e interlineados son
+  ya los de base en `variables.css`), y una cookie `setops_densidad` que quedara ya no se lee.
+
 ## Web 0.24.1 — 2026-12-16
 
 - (web) **La portada de la demo, con las instrucciones de instalación enteras.** «Cómo empezar»
