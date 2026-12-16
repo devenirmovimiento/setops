@@ -9,6 +9,8 @@ publica: «Publicar una versión» en [README.md](README.md).
 
 ## Sin publicar
 
+## Web 0.23.0 — 2026-12-16
+
 - (web) **Más componentes de @bardioc/ui por debajo de los de la web.** Con la misma API en
   español y el mismo HTML, que sigue funcionando sin JavaScript: la tabla de datos (`Tabla`,
   `TablaDatos`) es su `Table` y su paginación su `Pagination` (con el enlace de la web, que no

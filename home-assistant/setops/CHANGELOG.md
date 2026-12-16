@@ -6,6 +6,11 @@ en las secciones «Web». Aquí solo lo propio de la app.
 
 ## Sin publicar
 
+## 0.23.0 — 2026-12-16
+
+- Más componentes de la web sobre @bardioc/ui (tablas, campos con unidad, listas de datos,
+  estados, selectores); sin cambios propios de la app.
+
 ## 0.22.1 — 2026-12-16
 
 - Dentro de Home Assistant ya no se pide la contraseña propia de setops: vale la sesión de Home
