@@ -2,6 +2,7 @@ import { TablaAtajos } from "@/app/componentes/atajos-teclado";
 import { Resaltado } from "@/app/componentes/resaltado";
 import { EjemploPaleta } from "../ejemplos-cliente";
 import { Ejemplo, Pieza } from "../pieza";
+import { Tecla } from "@/app/componentes/tecla";
 
 export function CatalogoPaleta() {
   return (
@@ -14,7 +15,7 @@ export function CatalogoPaleta() {
           cierra. <code>Resaltado</code> (<code>resaltado.tsx</code>) marca lo buscado sin mirar acentos ni mayúsculas,
           y <code>&lt;kbd className=&quot;atajo&quot;&gt;</code> pinta una tecla. Los atajos de teclado
           (<code>atajos-teclado.tsx</code>, definidos en <code>src/lib/atajos.ts</code>) salen en la hoja que abre{" "}
-          <kbd className="atajo">?</kbd> y en la ayuda con <code>TablaAtajos</code>.
+          <Tecla>?</Tecla> y en la ayuda con <code>TablaAtajos</code>.
         </>
       }
     >
@@ -29,7 +30,7 @@ export function CatalogoPaleta() {
         </Ejemplo>
         <Ejemplo nombre="Atajo de teclado">
           <p>
-            <kbd className="atajo">Ctrl K</kbd> <kbd className="atajo">Esc</kbd>
+            <Tecla>Ctrl K</Tecla> <Tecla>Esc</Tecla>
           </p>
         </Ejemplo>
         <Ejemplo nombre={<code>TablaAtajos</code>}>

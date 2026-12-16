@@ -41,6 +41,7 @@ import { GRUPOS_VARIABLES, VARIABLES_DESPLIEGUE, estadoVariable, type VariableDe
 import { cargarVista } from "@/lib/vista-activa";
 import { BotonEnlace } from "@/app/componentes/boton";
 import { conRutaBase } from "@/lib/ruta-base";
+import { Tecla } from "@/app/componentes/tecla";
 
 // Cuenta estaciones y alertas en cada visita.
 export const dynamic = "force-dynamic";
@@ -377,8 +378,8 @@ export default async function Sistema({
         {grupo(
           "atajos",
           <Seccion id="atajos" data-seccion-sistema="atajos" titulo={titulo("atajos")} ayuda={<p className="ayuda-seccion" data-ayuda-seccion>
-              Teclas sueltas para ir a las secciones (<kbd className="atajo">G</kbd> y luego <kbd className="atajo">C</kbd>,
-              Cultivos), buscar, anotar o apuntar una tarea; <kbd className="atajo">?</kbd> enseña todos. No actúan
+              Teclas sueltas para ir a las secciones (<Tecla>G</Tecla> y luego <Tecla>C</Tecla>,
+              Cultivos), buscar, anotar o apuntar una tarea; <Tecla>?</Tecla> enseña todos. No actúan
               mientras se escribe en un campo. Si molestan (por ejemplo, con un lector de pantalla o un programa de
               dictado), se apagan aquí, solo en este dispositivo. La lista está también en la{" "}
               <Link href="/referencia/ayuda#atajos">ayuda</Link>.

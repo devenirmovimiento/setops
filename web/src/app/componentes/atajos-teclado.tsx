@@ -16,6 +16,7 @@ import { ATAJOS, GRUPOS_ATAJOS, esCampo, nombreTecla, resolverAtajo, teclaDeAtaj
 import Link from "./enlace";
 import { useModal } from "./usar-modal";
 import { Boton } from "./boton";
+import { Tecla } from "@/app/componentes/tecla";
 
 /** Las teclas de un atajo, como se ven (`G` `T`) y como se leen («G y luego T»). */
 export function TeclasAtajo({ atajo }: { atajo: Pick<Atajo, "teclas"> }) {
@@ -25,7 +26,7 @@ export function TeclasAtajo({ atajo }: { atajo: Pick<Atajo, "teclas"> }) {
         {atajo.teclas.map((t, i) => (
           <span key={i}>
             {i > 0 ? " luego " : null}
-            <kbd className="atajo">{nombreTecla(t)}</kbd>
+            <Tecla>{nombreTecla(t)}</Tecla>
           </span>
         ))}
       </span>

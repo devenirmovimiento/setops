@@ -23,6 +23,7 @@ export {
   InputGroupText as TextoGrupoBardioc,
   DescriptionList as ListaDescripcionBardioc,
   DescriptionListItem as ElementoDescripcionBardioc,
+  Kbd as TeclaBardioc,
 } from "@bardioc/ui/components";
 export {
   Textarea as AreaTextoShadcn,

@@ -10,6 +10,7 @@ import { cargarVista } from "@/lib/vista-activa";
 import { Boton } from "@/app/componentes/boton";
 import { Bloque, claveBloque } from "@/app/componentes/bloque";
 import { conRutaBase } from "@/lib/ruta-base";
+import { Tecla } from "@/app/componentes/tecla";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Buscar" };
@@ -38,8 +39,8 @@ export default async function Buscar({
         debajo={
           <p className="resumen-portada">
             Cultivos, estaciones, tareas, recetas, especies, anotaciones del diario y las páginas de la web. No distingue
-            mayúsculas ni acentos. Desde cualquier página, con <kbd className="atajo">Ctrl</kbd>{" "}
-            <kbd className="atajo">K</kbd>.
+            mayúsculas ni acentos. Desde cualquier página, con <Tecla>Ctrl</Tecla>{" "}
+            <Tecla>K</Tecla>.
           </p>
         }
       />
