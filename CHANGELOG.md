@@ -9,6 +9,8 @@ publica: [docs/publicar.md](docs/publicar.md).
 
 ## Sin publicar
 
+## Web 0.25.0 — 2026-12-16
+
 - (web) **El tema, con iconos, y una sola densidad.** Al pie de la barra lateral (y en «Más», en
   el móvil), el tema se elige con tres botones de icono en una pastilla: sol (claro), luna
   (oscuro) y pantalla (el del sistema), cada uno con su nombre para el lector de pantalla y al

@@ -6,6 +6,11 @@ en las secciones «Web». Aquí solo lo propio de la app.
 
 ## Sin publicar
 
+## 0.25.0 — 2026-12-16
+
+- Una sola densidad, la compacta (ya no se elige), y el tema con un conmutador de iconos
+  (claro, oscuro y el del sistema) al pie de la barra.
+
 ## 0.24.1 — 2026-12-16
 
 - Sin cambios propios de la app: la portada de la demo enseña las instrucciones de instalación
