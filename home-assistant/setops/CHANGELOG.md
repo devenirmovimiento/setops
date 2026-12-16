@@ -6,6 +6,8 @@ en las secciones «Web». Aquí solo lo propio de la app.
 
 ## Sin publicar
 
+## 0.22.0 — 2026-12-16
+
 - Opción `mqtt` (encendida): con el add-on Mosquitto, las cajas y los cultivos salen como
   dispositivos y entidades de Home Assistant, sin configurar nada (pide el broker al
   Supervisor: `services: mqtt:want`).
