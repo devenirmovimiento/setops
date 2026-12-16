@@ -312,14 +312,14 @@
     min-height: var(--toque-min);
   }
 
-  .campo :is([data-slot="input"], [data-slot="textarea"]),
-  .con-unidad[data-slot="input-group"] {
+  .campo :is([data-slot="input"], [data-slot="textarea"]) {
     min-height: var(--toque-min);
   }
 
-  /* El de dentro de un grupo ya está en uno de 44 px: lo llena. */
+  /* Con unidad, lo que se toca es el campo de dentro del grupo: él mide los 44 px, y el grupo,
+     con su borde, dos más. */
   .con-unidad [data-slot="input-group-control"] {
-    min-height: 0;
+    min-height: var(--toque-min);
   }
 }
 
