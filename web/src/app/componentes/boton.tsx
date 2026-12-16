@@ -1,5 +1,5 @@
 import { Children, type ComponentProps, type ReactNode } from "react";
-import { BotonBardioc, GrupoBotonesShadcn } from "./bardioc";
+import { BotonBardioc, GiroBardioc, GrupoBotonesShadcn } from "./bardioc";
 import Enlace from "./enlace";
 import { conRutaBase } from "@/lib/ruta-base";
 
@@ -14,8 +14,9 @@ import { conRutaBase } from "@/lib/ruta-base";
  *   que borra o no se deshace) y `plano` (sin aspecto: los que pinta su propio componente,
  *   como una pestaña, la «?» de la ayuda o la casilla de una tarea; su hoja pone el hover).
  * - **Tamaño**: `normal` o `pequeno`.
- * - **Estados**: hover, activo, foco visible, deshabilitado y `ocupado` (`aria-busy`, y
- *   deshabilitado mientras dura). Un `<button>` y un `<a>` con la misma variante y tamaño
+ * - **Estados**: hover, activo, foco visible, deshabilitado y `ocupado` (`aria-busy`, el
+ *   `Spinner` de Bardioc girando en el sitio del icono, y deshabilitado mientras dura; con
+ *   `aria-busy` a secas, como `BotonConmutador`, gira pero no se desactiva). Un `<button>` y un `<a>` con la misma variante y tamaño
  *   miden lo mismo.
  *
  * Por dentro, todas las variantes menos `plano` son el `Button` de @bardioc/ui (web/README.md,
@@ -88,10 +89,11 @@ export function Boton({
     /** Trabajando: lleva `aria-busy` y no se puede volver a pulsar. */
     ocupado?: boolean;
   }) {
+  const ocupadoYa = ocupado || resto["aria-busy"] === true || resto["aria-busy"] === "true";
   const comunes = {
     className: clasesBoton({ variante, tamano, className }),
     disabled: disabled || ocupado || undefined,
-    "aria-busy": ocupado || resto["aria-busy"] || undefined,
+    "aria-busy": ocupadoYa || undefined,
   };
   if (variante === "plano") {
     return (
@@ -102,7 +104,10 @@ export function Boton({
   }
   return (
     <BotonBardioc {...resto} {...comunes} variant={VARIANTE_BARDIOC[variante ?? "primario"]} size={TAMANO_BARDIOC[tamano ?? "normal"]}>
-      <Contenido icono={icono}>{children}</Contenido>
+      {/* Ocupado, el `Spinner` de Bardioc gira en el sitio del icono (o delante del texto):
+          decorativo, lo que dice que trabaja es `aria-busy`. Solo en el navegador: el servidor
+          nunca pinta un botón ocupado. */}
+      <Contenido icono={ocupadoYa ? <GiroBardioc /> : icono}>{children}</Contenido>
     </BotonBardioc>
   );
 }

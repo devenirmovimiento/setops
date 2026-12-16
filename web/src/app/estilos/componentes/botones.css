@@ -373,11 +373,6 @@
   }
 }
 
-/* El botón de un conmutador que se está enviando, también a la vista. */
-.grupo-botones .boton[aria-busy="true"] {
-  border-style: dashed;
-}
-
 /* Pantallas estrechas (el móvil, 360 px incluidos) y táctiles de cualquier ancho (`pointer:
    coarse`: una tablet): todo lo que se toca mide al menos 44 px de alto y de ancho
    (--toque-min; WCAG 2.5.5 y la guía de Apple), sin cambiar cómo se ve en el escritorio. */

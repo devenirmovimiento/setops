@@ -13,8 +13,14 @@ main:has(> .esqueleto) > :not(.esqueleto, .anuncio-navegacion) {
   animation: aclarar var(--mov) var(--curva);
 }
 
+/* Cada pieza es un `Skeleton` de Bardioc (`data-slot="skeleton"`): sin su parpadeo
+   (`animate-pulse`) y con los colores de la web. */
+[data-slot="skeleton"] {
+  animation-name: none;
+}
+
 .esqueleto-titulo,
-.esqueleto-pestanas span,
+.esqueleto-pestana,
 .esqueleto-linea {
   border-radius: var(--radio-pequeno);
   background: var(--borde-sutil);
@@ -32,7 +38,7 @@ main:has(> .esqueleto) > :not(.esqueleto, .anuncio-navegacion) {
   border-bottom: var(--grosor-fino) solid var(--borde-sutil);
 }
 
-.esqueleto-pestanas span {
+.esqueleto-pestana {
   width: 5rem;
   height: 1rem;
 }

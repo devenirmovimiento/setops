@@ -92,6 +92,10 @@ describe("Boton y BotonEnlace", () => {
     const html = pintar(h(Boton, { type: "submit", ocupado: true }, "Aplicando…"));
     expect(html).toContain('disabled=""');
     expect(html).toContain('aria-busy="true"');
+    // El `Spinner` de Bardioc gira delante del texto, decorativo: sin su role="status" ni su «Loading».
+    expect(html).toMatch(/<span[^>]*aria-hidden="true"><svg[^>]*aria-hidden="true"[^>]*>[\s\S]*<\/svg><\/span>Aplicando…<\/button>$/);
+    expect(html).not.toMatch(/role="status"|Loading/);
+    expect(pintar(h(Boton, { type: "submit" }, "Aplicar"))).not.toContain("<svg");
   });
 
   it("el icono es decorativo: el nombre del botón es su texto", () => {

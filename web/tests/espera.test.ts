@@ -37,6 +37,8 @@ describe("esqueleto de navegación", () => {
     expect(html.match(/data-esqueleto="tesela"/g)).toHaveLength(6);
     // Solo dibujos: ningún texto que leer.
     expect(html.replace(/<[^>]+>/g, "")).toBe("");
+    // Cada pieza gris es el `Skeleton` de Bardioc.
+    expect(html.match(/data-slot="skeleton"/g)).toHaveLength(1 + 3 + 2 * (2 + 3));
   });
 
   it("no lleva colores fijos ni estilos en línea", () => {
