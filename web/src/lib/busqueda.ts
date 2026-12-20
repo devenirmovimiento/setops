@@ -1,11 +1,13 @@
 // Búsqueda global (la paleta de Ctrl+K y la página `/buscar`): cultivos, estaciones, tareas,
-// recetas, especies, anotaciones del diario, las páginas de la web y las acciones frecuentes
-// (entre ellas, abrir cada gráfica guardada del explorador).
+// recetas, especies, anotaciones del diario, las páginas de la web, las acciones frecuentes
+// (entre ellas, abrir cada gráfica guardada del explorador) y los ajustes: cada sección de
+// ajustes de cada estación y los grupos de `/sistema`, por sus palabras clave
+// (src/lib/busqueda-ajustes.ts), sin preguntar nada a las placas.
 //
 // Se resuelve aquí, en el servidor. Lo que vive en SQLite se busca con `LIKE` sobre el texto
 // pasado por `sin_acentos()`, una función que se registra en la conexión y que normaliza
 // igual que el código (src/lib/busqueda-formato.ts): así «girgola» encuentra «Gírgola» y
-// «GÍRGOLA». Lo que vive en el código (especies, recetas predefinidas, páginas y acciones)
+// «GÍRGOLA». Lo que vive en el código (especies, recetas predefinidas, páginas, acciones y ajustes)
 // se filtra con esa misma normalización. Cada palabra de la consulta tiene que aparecer.
 // Quien la llama comprueba antes la sesión (la ruta `/api/buscar` y la página).
 
@@ -25,11 +27,15 @@ import {
 } from "./busqueda-formato";
 import { TIPOS_ANOTACION, type TipoAnotacion } from "./cultivos";
 import { db as dbCompartida } from "./db";
+import { AJUSTES_ESTACION, AJUSTES_SISTEMA } from "./busqueda-ajustes";
 import { ESPECIES } from "./especies";
+import { listarEstaciones } from "./estaciones";
 import { listarGraficasGuardadas } from "./graficas-guardadas";
 import { RECETAS_PREDEFINIDAS, anclaReceta } from "./recetas";
 import { enlaceAnotacion, enlaceAnotar, enlaceNuevoCultivo } from "./secciones-cultivo";
-import { PAGINAS_ESTACION, rutaPagina, rutaSeccion } from "./secciones-estacion";
+import { PAGINAS_ESTACION, SECCIONES_ESTACION, paginaDeSeccion, rutaPagina, rutaSeccion, seccionesDe } from "./secciones-estacion";
+import { seccionesPresentes } from "./secciones-presentes";
+import { GRUPOS_AJUSTES } from "./secciones-web";
 import { TIPOS_TAREA, type TipoTarea } from "./tareas-formato";
 import { enlaceCon } from "./vista";
 import { zonaHoraria } from "./zona-horaria";
@@ -194,7 +200,7 @@ export function buscar(consulta: unknown, opciones: OpcionesBusqueda = {}, db: D
   };
 
   // Acciones: las dos fijas, anotar en cada cultivo en curso y las consignas de cada caja.
-  const estaciones = db.prepare("SELECT id, nombre FROM estaciones ORDER BY nombre, id").all() as unknown as { id: number; nombre: string }[];
+  const estaciones = listarEstaciones(db);
   const enCurso = db
     .prepare("SELECT id, nombre FROM cultivos WHERE fin IS NULL ORDER BY inicio DESC, id DESC")
     .all() as unknown as { id: number; nombre: string }[];
@@ -212,7 +218,8 @@ export function buscar(consulta: unknown, opciones: OpcionesBusqueda = {}, db: D
       titulo: `Abrir las consignas de ${e.nombre}`,
       detalle: "Configuración de la estación",
       href: enlaceCon(rutaSeccion(e.id, "consignas"), {}, "consignas"),
-    })),    // Las gráficas guardadas del explorador (src/lib/graficas-guardadas.ts).
+    })),
+    // Las gráficas guardadas del explorador (src/lib/graficas-guardadas.ts).
     ...listarGraficasGuardadas(db).map((g) => ({
       id: `accion-grafica-${g.id}`,
       titulo: `Abrir la gráfica «${g.nombre}»`,
@@ -222,6 +229,43 @@ export function buscar(consulta: unknown, opciones: OpcionesBusqueda = {}, db: D
   ];
   const suyas = filtrar(acciones, (a) => a.titulo, terminos, limite);
   poner("accion", suyas.filas, suyas.total);
+
+  // Ajustes, solo al buscar: cada sección de ajustes de cada caja que la tiene (las mismas que
+  // pinta su panel) y los grupos de Ajustes de la web. Se encuentran por el título, el detalle
+  // y sus palabras clave; ningún valor de la estación.
+  if (hayConsulta) {
+    const tiene = new Map(
+      estaciones.map((e) => [e.id, new Set<string>(seccionesDe(seccionesPresentes(e, false)).map((x) => x.id))] as const),
+    );
+    const ajustes: (Omit<ResultadoBusqueda, "tipo"> & { claves: string })[] = [
+      ...AJUSTES_ESTACION.flatMap((a) => {
+        const seccion = SECCIONES_ESTACION.find((x) => x.id === a.seccion)!;
+        const pagina = PAGINAS_ESTACION.find((p) => p.id === paginaDeSeccion(a.seccion))!.titulo;
+        return estaciones
+          .filter((e) => tiene.get(e.id)!.has(a.seccion) && (a.requiere?.(e) ?? true))
+          .map((e) => ({
+            id: `ajuste-${e.id}-${a.seccion}`,
+            titulo: `${seccion.titulo} de ${e.nombre}`,
+            detalle: unir(pagina, a.detalle),
+            href: enlaceCon(rutaSeccion(e.id, a.seccion), {}, a.seccion),
+            claves: a.claves,
+          }));
+      }),
+      ...AJUSTES_SISTEMA.map((a) => ({
+        id: `ajuste-sistema-${a.grupo}`,
+        titulo: GRUPOS_AJUSTES.find((g) => g.id === a.grupo)!.titulo,
+        detalle: unir("Sistema", a.detalle),
+        href: `/sistema#${a.grupo}`,
+        claves: a.claves,
+      })),
+    ];
+    const losAjustes = filtrar(ajustes, (a) => `${a.titulo} ${a.detalle} ${a.claves}`, terminos, limite);
+    poner(
+      "ajuste",
+      losAjustes.filas.map((a) => ({ id: a.id, titulo: a.titulo, detalle: a.detalle, href: a.href })),
+      losAjustes.total,
+    );
+  }
 
   // Páginas: las fijas y, al buscar, las subpáginas de cada estación.
   const paginas: Pagina[] = [

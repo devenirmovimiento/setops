@@ -1,0 +1,136 @@
+// Lo que el buscador (src/lib/busqueda.ts) sabe de los ajustes: para cada sección de una
+// estación que tiene ajustes o acciones, y para cada grupo de Ajustes de la web (`/sistema`),
+// las palabras por las que se encuentra y la línea de detalle que lo resume. Buscar «sonda»
+// lleva a «Instalación» de cada caja; «copia», al grupo de copias de seguridad.
+//
+// Solo nombres y palabras fijas: ningún valor de la estación (ni tokens, ni contraseñas, ni
+// direcciones) y ninguna petición a la placa. Los `id` son los de `SECCIONES_ESTACION`
+// (src/lib/secciones-estacion.ts) y `GRUPOS_AJUSTES` (src/lib/secciones-web.ts); un test
+// comprueba que no hay ninguno inventado (tests/busqueda.test.ts).
+
+import { CAPACIDADES } from "./api-estacion/tipos";
+import { tieneCapacidad, type Estacion } from "./estaciones";
+import type { IdSeccionEstacion } from "./secciones-estacion";
+import type { GrupoAjustes } from "./secciones-web";
+
+export interface AjusteEstacion {
+  seccion: IdSeccionEstacion;
+  /** Lo que se ve en la segunda línea del resultado: lo que hay dentro. */
+  detalle: string;
+  /** Otras palabras por las que se encuentra, además del título de la sección y del detalle. */
+  claves: string;
+  /**
+   * Además de estar la sección (src/lib/secciones-presentes.ts), la estación tiene que poder
+   * con ello: sin la capacidad, la sección solo diría que no está disponible.
+   */
+  requiere?: (estacion: Pick<Estacion, "capacidades">) => boolean;
+}
+
+/** Las secciones de una estación con ajustes o acciones, en el orden en que se pintan. */
+export const AJUSTES_ESTACION: readonly AjusteEstacion[] = [
+  {
+    seccion: "pausa",
+    detalle: "pausa de mantenimiento, todo apagado",
+    claves: "parar detener apagar todo limpiar limpieza mantenimiento reanudar",
+  },
+  {
+    seccion: "servicio",
+    detalle: "fuera de servicio, caja vacía o guardada",
+    claves: "fuera de servicio en servicio vacia guardada parada sin uso",
+  },
+  {
+    seccion: "mantenimiento",
+    detalle: "filtros, limpieza y recambios",
+    claves: "filtro hepa limpiar limpieza recambio repuesto vencido intervalo hecho",
+  },
+  {
+    seccion: "firmware",
+    detalle: "actualizar el firmware de la placa",
+    claves: "actualizar actualizacion ota version nueva subir binario release automatico",
+  },
+  {
+    seccion: "consignas",
+    detalle: "temperatura, humedad y CO₂ objetivo",
+    claves: "consigna objetivo temperatura humedad co2 co₂ ventilacion niebla banda margen dia noche perfil fase",
+  },
+  {
+    seccion: "funciones",
+    detalle: "horario de la luz, recirculación y bomba de rellenado",
+    claves: "luz horario encender apagar recirculacion ventilador interior aire bomba rellenado llenado deposito rearmar",
+  },
+  {
+    seccion: "plazas",
+    detalle: "cuántos cultivos caben a la vez",
+    claves: "plazas cultivos a la vez capacidad compartir",
+  },
+  {
+    seccion: "instalacion",
+    detalle: "sonda del sustrato, calentador, altitud, flotador, calibrar el CO₂…",
+    claves:
+      "calentador altitud presion autocalibracion co2 co₂ calibrar calibracion scd40 flotador nivel deposito agua " +
+      "sonda sustrato ds18b20 correccion potencia ventilador pwm autoajuste rafaga niebla atomizadores polaridad salidas " +
+      "contraseña de actualizacion",
+    requiere: (e) => tieneCapacidad(e, CAPACIDADES.ajustes) || tieneCapacidad(e, CAPACIDADES.calibracion_co2),
+  },
+  {
+    seccion: "alertas-caja",
+    detalle: "alertas calladas en esta caja y volver a avisar",
+    claves: "alertas calladas silenciar avisar avisos notificaciones",
+  },
+  {
+    seccion: "nombre",
+    detalle: "el nombre de la caja y el de la red",
+    claves: "nombre renombrar cambiar nombre red mdns local",
+  },
+  {
+    seccion: "token",
+    detalle: "el token que pide la estación para los cambios",
+    claves: "token clave contraseña autenticacion seguridad",
+  },
+  {
+    seccion: "salidas",
+    detalle: "modo manual y prueba de cada salida",
+    claves: "salidas manual encender a mano probar prueba rele mosfet",
+  },
+  {
+    seccion: "piezas",
+    detalle: "composición: piezas, pines y relés",
+    claves: "composicion piezas pines pin rele reles mosfet ssr conmutador sensores i2c cambiar",
+  },
+  {
+    seccion: "correccion",
+    detalle: "calibrar la temperatura y la humedad del SHT45",
+    claves: "corregir correccion calibrar calibracion sht45 temperatura humedad desfase referencia",
+    requiere: (e) => tieneCapacidad(e, CAPACIDADES.correccion_sht45),
+  },
+  {
+    seccion: "entregar",
+    detalle: "preparar la caja para otra persona",
+    claves: "entregar traspaso regalar vender dar otra persona",
+  },
+  {
+    seccion: "quitar",
+    detalle: "quitar la estación de la lista",
+    claves: "quitar borrar eliminar dar de baja",
+  },
+];
+
+export interface AjusteSistema {
+  grupo: GrupoAjustes;
+  detalle: string;
+  claves: string;
+}
+
+/** Los grupos de Ajustes de la web (`/sistema#<grupo>`), en su orden. */
+export const AJUSTES_SISTEMA: readonly AjusteSistema[] = [
+  { grupo: "estaciones", detalle: "dar de alta una estación por su IP o su nombre", claves: "añadir alta nueva caja ip mdns direccion" },
+  { grupo: "alertas", detalle: "canales de aviso e informe semanal", claves: "alertas avisos notificaciones canal telegram ntfy correo email informe semanal" },
+  { grupo: "consumo", detalle: "precio del agua y de la luz", claves: "agua energia luz electricidad precio coste kwh litros" },
+  { grupo: "etiquetas", detalle: "hoja de etiquetas para imprimir", claves: "etiquetas qr imprimir pegatinas" },
+  { grupo: "calendario", detalle: "suscribirse al calendario desde otra aplicación", claves: "calendario ical ics suscribir google agenda" },
+  { grupo: "copia", detalle: "copias de seguridad, descargar y restaurar", claves: "copia copias seguridad backup restaurar descargar exportar programadas" },
+  { grupo: "atajos", detalle: "atajos de teclado", claves: "atajos teclado teclas" },
+  { grupo: "aplicacion", detalle: "instalar la web como aplicación", claves: "aplicacion instalar pwa icono movil al abrir" },
+  { grupo: "acceso", detalle: "contraseña de la web y sesión", claves: "acceso contraseña clave sesion entrar" },
+  { grupo: "despliegue", detalle: "variables de entorno", claves: "despliegue variables entorno docker env" },
+];

@@ -38,7 +38,7 @@ export default async function Buscar({
         titulo="Buscar"
         debajo={
           <p className="resumen-portada">
-            Cultivos, estaciones, tareas, recetas, especies, anotaciones del diario y las páginas de la web. No distingue
+            Cultivos, estaciones, tareas, recetas, especies, anotaciones del diario, los ajustes y las páginas de la web. No distingue
             mayúsculas ni acentos. Desde cualquier página, con <Tecla>Ctrl</Tecla>{" "}
             <Tecla>K</Tecla>.
           </p>

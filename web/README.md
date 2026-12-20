@@ -1152,6 +1152,7 @@ en Mac), y con la misma combinación se cierra. Encuentra:
 | Grupo | Qué busca | A dónde lleva |
 |---|---|---|
 | Acciones | Empezar un cultivo, apuntar una tarea, «Anotar en…» cada cultivo en curso y «Abrir las consignas de…» cada caja | Al formulario correspondiente |
+| Ajustes | Al buscar, cada sección de ajustes o acciones de cada estación por sus palabras clave («sonda» o «calibrar» dan «Instalación de caja1»; «token», solo en las cajas que tienen esa sección) y los grupos de Ajustes de `/sistema` («copia» da «Copia de seguridad») | A la sección, con su ancla (`/estaciones/<id>/configuracion#instalacion`, `/sistema#copia`); si va plegada, llega abierta (`AbrirPlegada`) |
 | Páginas | Las de la web por su nombre («Flujo de fases», «Informes»…, y algún sinónimo: «copia de seguridad» da «Sistema») y las subpáginas de cada estación («Histórico de caja1») | A la página |
 | Cultivos | En curso y cerrados: nombre, especie, sustrato, notas, receta y caja | `/cultivos/<id>` |
 | Estaciones | Nombre en la web, nombre de la placa, dirección y MAC | `/estaciones/<id>` |
@@ -1163,6 +1164,7 @@ en Mac), y con la misma combinación se cierra. Encuentra:
 No distingue mayúsculas ni acentos («girgola» encuentra «Gírgola»), cada palabra de la
 consulta tiene que aparecer (en cualquier orden y en cualquier parte del texto) y lo
 encontrado sale resaltado. Sin escribir nada ofrece los atajos: las acciones y las páginas.
+«Ajustes» va justo debajo de «Acciones», por encima de «Páginas».
 Cada grupo enseña como mucho 5 resultados (`LIMITE_PALETA`) y dice cuántos hay; «Ver todos
 los resultados» lleva a la página **`/buscar?q=…`**, que da lo mismo con 25 por grupo
 (`LIMITE_PAGINA`) y un formulario normal: es a donde lleva «Buscar» **sin JavaScript**.
@@ -1181,7 +1183,7 @@ los resultados» lleva a la página **`/buscar?q=…`**, que da lo mismo con 25 
   conexión (`node:sqlite`) y que normaliza igual que el código (`normalizar` en
   `src/lib/busqueda-formato.ts`, que es lo que comparte con el navegador); los comodines
   `%` y `_` de lo escrito se buscan como letras. Lo que vive en el código (especies,
-  recetas predefinidas, páginas y acciones) se filtra con la misma normalización. No hay
+  recetas predefinidas, páginas, acciones y ajustes) se filtra con la misma normalización. No hay
   índice ni migración: con el tamaño de una base local, recorrer las tablas es inmediato.
   La paleta pregunta a `GET /api/buscar?q=…` (JSON, `no-store`) tras 150 ms sin teclear
   (`ESPERA_BUSQUEDA_MS`) y cancela la petición anterior. Es una ruta interna de la web, no
@@ -1189,7 +1191,13 @@ los resultados» lleva a la página **`/buscar?q=…`**, que da lo mismo con 25 
   token de `SETOPS_API_TOKEN` no la abre), igual que la página `/buscar`.
 - **Añadir algo a la búsqueda**: un tipo nuevo va en `GRUPOS_BUSQUEDA`
   (`busqueda-formato.ts`) y su consulta en `buscar()`; una página nueva, en `PAGINAS`
-  (`busqueda.ts`). Tests en `tests/busqueda.test.ts`.
+  (`busqueda.ts`); un ajuste nuevo, con sus palabras clave en la sección o el grupo de
+  `src/lib/busqueda-ajustes.ts` (por su `id` de `SECCIONES_ESTACION` o de `GRUPOS_AJUSTES`,
+  que un test comprueba). Los ajustes se buscan solo por esas palabras fijas: ningún valor de
+  la estación (ni token, ni contraseña, ni dirección) y ninguna petición a la placa; qué
+  secciones tiene cada caja lo dice `seccionesPresentes` (`src/lib/secciones-presentes.ts`),
+  lo mismo que usa su panel. Tests en `tests/busqueda.test.ts` y
+  `tests/e2e/busqueda-ajustes.e2e.ts`.
 
 Cada entrada lleva delante su **icono** (`icono-nav.tsx`, SVG propios, sin librería); la de
 un cultivo, el **dibujo de su especie** (`ilustracion.tsx`, la genérica si no es del catálogo),
