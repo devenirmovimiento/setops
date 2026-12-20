@@ -138,12 +138,38 @@ Las tareas viven en Incubar (objetivo «Setops»), encadenadas con dependencias 
   cuando la placa no responde.
 - Son 15 tareas de web en Incubar (objetivo «Setops»), más 5 de firmware que se siguen en
   `docs/roadmap.md` (ola 18); cada una marca aquí lo suyo como hecho al cerrar.
+- Hecho (comprobado el 2026-12-20 contra `CHANGELOG.md`): las copias de seguridad avisan
+  cuando fallan y se listan en «Sistema»; fuera el código muerto; el resumen de la mañana
+  completo por el canal; callar una regla de alerta en una caja; añadir fotos a una anotación
+  ya hecha; oleadas y coste por kilo al comparar cultivos y en el tablero de rendimiento;
+  «Placa y composición» con la última composición vista.
+
+### 9. Jerarquía, descubribilidad y sistema de diseño (trazada el 2026-12-20 sobre la web 0.25.0)
+
+Lo que queda tras las secciones anteriores no es que falte algo, sino que lo importante no
+destaca y algunos ajustes no se encuentran: una caja con problemas se ve igual que una sana,
+«Lo último» llama más que «Qué toca ahora», y el 2026-12-20 hubo que buscar a mano la casilla
+de la sonda del sustrato, plegada dentro de «Instalación».
+
+- Jerarquía: la portada destaca las cajas que piden atención; «Qué toca ahora» por grupos y
+  «Lo último» más callado; «Ahora» dice cada problema una vez y avisa de los datos viejos; el
+  contador de alertas con el tono de su gravedad.
+- Usabilidad: el buscador encuentra los ajustes de cada estación; «Configuración» sin
+  ajustes escondidos; las pestañas del móvil enseñan que hay más; «Aplicar a la estación»
+  igual en todos los formularios y a la vista.
+- Sistema de diseño: @bardioc/ui 0.11.4 (lo nuevo de esa versión casi no encaja con una web
+  que funciona sin JavaScript: `Tile`, `FacetedFilter` y el `details` de `StatusLabel` se
+  apuntan como no usados); `ListaDatos` sobre el `DescriptionList` horizontal; todas las
+  casillas con `CampoCasilla`; un solo botón «Copiar».
+- Son 13 tareas en Incubar (objetivo «Setops»), con sus dependencias; cada una marca aquí lo
+  suyo como hecho al cerrar. Para no chocar en los PNG, ninguna actualiza las referencias de
+  `test:visual`: la última de la lista las regenera todas.
 
 ## Reglas para todas las tareas
 
 - Cada cambio de aspecto pasa por las capturas de regresión (fase 1) y actualiza sus líneas
   base a propósito, en el mismo PR.
-- Todo componente nuevo se enseña en el catálogo (`/sistema/componentes`).
+- Todo componente nuevo se enseña en el catálogo (`/referencia/componentes`).
 - Nada de quitar información o funciones: reordenar, agrupar, plegar o dibujar.
 - La web sigue siendo local: fuentes e ilustraciones se sirven desde el repositorio.
 - Se mantiene lo que ya está bien: tema oscuro, vista de pared, línea de vida, paleta Ctrl+K,
