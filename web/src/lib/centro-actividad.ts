@@ -103,6 +103,7 @@ const NOMBRE_SUBTIPO: Record<string, string> = {
   manual: "Modo manual",
   firmware_web: "Firmware desde la web",
   firmware_auto_fallido: "Firmware automático",
+  entrega_clave: "Preparar para entregar",
   copia_fallida: "Copia fallida",
   copia_descargada: "Copia descargada",
   canal_fallo: "Canal de aviso caído",

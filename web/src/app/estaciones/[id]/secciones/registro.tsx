@@ -1,5 +1,5 @@
 // Secciones de «Registro» del panel de una estación (eventos, arranques, alertas e informe
-// semanal) y la zona de peligro (quitarla).
+// semanal) y la zona de peligro (prepararla para entregarla y quitarla).
 
 import Link from "@/app/componentes/enlace";
 import { alertasResueltas } from "@/lib/alertas";
@@ -114,6 +114,27 @@ export function SeccionInforme({ ctx }: { ctx: ContextoPanel }) {
   );
 }
 
+export function SeccionEntregar({ ctx }: { ctx: ContextoPanel }) {
+  return (
+    <Seccion
+      id="entregar"
+      titulo="Preparar para entregar"
+      ayuda={
+        <Ayuda>
+          Para dar la caja a otra persona: comprueba en la placa el firmware, el servicio, las salidas, los sensores y la
+          contraseña de actualización, ofrece lo que los arregla y prepara una ficha para imprimir. No borra nada.
+        </Ayuda>
+      }
+    >
+      <p>
+        <Link href={`${ctx.base}/entregar`} className="discreto">
+          Preparar para entregar…
+        </Link>
+      </p>
+    </Seccion>
+  );
+}
+
 export function SeccionQuitar({ ctx }: { ctx: ContextoPanel }) {
   return (
     <Seccion
@@ -135,7 +156,7 @@ export function SeccionQuitar({ ctx }: { ctx: ContextoPanel }) {
   );
 }
 
-export const PINTORES_REGISTRO: Pintores<"eventos" | "arranques" | "alertas" | "informe" | "quitar" | "salud"> = {
+export const PINTORES_REGISTRO: Pintores<"eventos" | "arranques" | "alertas" | "informe" | "entregar" | "quitar" | "salud"> = {
   // Cómo han ido la placa y sus sensores en los últimos 30 días.
   salud: async (ctx) => {
     const datos = await ctx.datosPlaca();
@@ -147,5 +168,6 @@ export const PINTORES_REGISTRO: Pintores<"eventos" | "arranques" | "alertas" | "
   ),
   alertas: (ctx) => <SeccionAlertas ctx={ctx} />,
   informe: (ctx) => <SeccionInforme ctx={ctx} />,
+  entregar: (ctx) => <SeccionEntregar ctx={ctx} />,
   quitar: (ctx) => <SeccionQuitar ctx={ctx} />,
 };

@@ -141,6 +141,8 @@ export const SECCIONES_ESTACION = [
   { id: "informe", titulo: "Informe semanal", grupo: "registro" },
   // Cómo han ido la placa y sus sensores en los últimos 30 días.
   { id: "salud", titulo: "Salud en el último mes", grupo: "registro" },
+  // Preparar la caja para dársela a otra persona (`/estaciones/<id>/entregar`, src/lib/entrega.ts).
+  { id: "entregar", titulo: "Entregar", grupo: "peligro" },
   { id: "quitar", titulo: "Quitar", grupo: "peligro" },
 ] as const satisfies readonly SeccionEstacion[];
 

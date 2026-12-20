@@ -111,6 +111,35 @@ export async function actualizarAlDisponible(
   return actualizarFirmware(estacion, { nombre: para.archivo, bytes }, usada, opciones);
 }
 
+/**
+ * Vuelve a mandar a la estación el firmware disponible que ya lleva, para que quede también en
+ * su otra partición de aplicación (preparar la caja para entregarla, src/lib/entrega.ts). Solo
+ * si la estación tiene justo esa versión. Nunca lanza.
+ */
+export async function reinstalarDisponible(
+  estacion: Estacion,
+  clave: string | null,
+  opciones: OpcionesActualizacion = {},
+  disponible: FirmwareDisponible | null = firmwareDisponible(),
+): Promise<ResultadoActualizacion> {
+  const no = (mensaje: string): ResultadoActualizacion => ({ ok: false, mensaje, enviado: false });
+  if (!disponible) return no("La web no tiene ningún firmware disponible. No se ha enviado nada.");
+  if (compararVersiones(estacion.version_firmware, disponible.version) !== 0) {
+    return no(
+      `«${estacion.nombre}» tiene el firmware ${estacion.version_firmware ?? "?"} y la web el ${disponible.version}: primero actualízala. No se ha enviado nada.`,
+    );
+  }
+  const usada = clave?.trim() || claveOtaDe(estacion.id, opciones.db);
+  if (!usada) return no("Falta la contraseña de actualización de la estación. No se ha enviado nada.");
+  let bytes: Uint8Array;
+  try {
+    bytes = new Uint8Array(readFileSync(disponible.ruta));
+  } catch (e) {
+    return no(`No se ha podido leer ${disponible.archivo}: ${(e as Error).message}. No se ha enviado nada.`);
+  }
+  return actualizarFirmware(estacion, { nombre: disponible.archivo, bytes }, usada, { ...opciones, reinstalar: true });
+}
+
 /** Cada cuánto mira el actualizador si alguna estación tiene una actualización pendiente. */
 export const PERIODO_ACTUALIZADOR_MS = 5 * 60_000;
 /** Tras un intento fallido, cuánto se espera para volver a intentar la misma versión en esa estación. */

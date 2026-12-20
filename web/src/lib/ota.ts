@@ -49,6 +49,12 @@ export interface OpcionesActualizacion extends OpcionesEnvioOta {
   esperaVueltaMs?: number;
   /** Cada cuánto preguntarle mientras tanto. Por defecto 2 s. */
   intervaloVueltaMs?: number;
+  /**
+   * Se manda la misma versión que ya lleva, a propósito, para que quede también en la otra
+   * partición de aplicación (preparar una caja para entregarla, src/lib/entrega.ts): si vuelve
+   * con la misma versión pero en la otra partición, ha salido bien.
+   */
+  reinstalar?: boolean;
   /** Para tests: reloj en ms y espera. */
   ahora?: () => number;
   dormir?: (ms: number) => Promise<void>;
@@ -235,6 +241,29 @@ export async function actualizarFirmware(
 
       // La versión nueva queda ya en la tabla, sin esperar al refresco del recolector.
       if (buscarEstacion(estacion.id, db)) actualizarIdentidad(estacion.id, despues, db);
+      const particionAntes = antes.ota?.particion ?? null;
+      const particionDespues = despues.ota?.particion ?? null;
+      if (
+        opciones.reinstalar &&
+        despues.version === antes.version &&
+        particionAntes &&
+        particionDespues &&
+        particionAntes !== particionDespues
+      ) {
+        anotar({
+          tipo: "firmware_web",
+          gravedad: "info",
+          mensaje: `Firmware ${despues.version} reinstalado desde la web en la otra partición (${particionAntes} → ${particionDespues}, ${archivo.nombre})`,
+          datos: { ...datosArchivo, resultado: "reinstalada", anterior: antes.version, nuevo: despues.version, particion: particionDespues },
+        });
+        return {
+          ok: true,
+          enviado: true,
+          versionAnterior: antes.version,
+          versionNueva: despues.version,
+          mensaje: `«${estacion.nombre}» ha reinstalado el firmware ${despues.version} en la otra partición (${particionDespues}): las dos llevan ya el mismo. Durante el primer minuto lo está probando.`,
+        };
+      }
       if (despues.version === antes.version) {
         anotar({
           tipo: "firmware_web",
@@ -254,7 +283,7 @@ export async function actualizarFirmware(
         tipo: "firmware_web",
         gravedad: "info",
         mensaje: `Firmware actualizado desde la web: ${antes.version} → ${despues.version} (${archivo.nombre})`,
-        datos: { ...datosArchivo, resultado: "actualizada", anterior: antes.version, nuevo: despues.version },
+        datos: { ...datosArchivo, resultado: "actualizada", anterior: antes.version, nuevo: despues.version, particion: particionDespues },
       });
       return {
         ok: true,

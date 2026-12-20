@@ -672,7 +672,7 @@ Dónde va lo nuevo:
   dos anchos con nombre de `variables.css`: `--ancho-datos` (todo el ancho útil, con tope de
   120rem en una pantalla muy ancha), el de casi todas las páginas, o `--ancho-lectura` (42rem,
   unos 70 caracteres), el de las de texto o de una sola acción (Ayuda, Novedades, Buscar,
-  Acciones rápidas, quitar una estación, error, entrar). La página lo pide con
+  Acciones rápidas, preparar una estación para entregarla, quitarla, error, entrar). La página lo pide con
   `ancho="lectura"` en su `CabeceraSeccion` o, si no tiene, con `data-ancho-pagina="lectura"`
   en su raíz; ninguna hoja de página pone su propio `max-width`. El texto corrido (`main p`)
   no pasa del ancho de lectura en ninguna página: lo que se ensancha son las rejillas, las
@@ -1096,7 +1096,7 @@ configuración son subsecciones de su página («Secciones y subsecciones», aba
 |---|---|---|
 | **Día a día** | Panel (`/`), Actividad (`/actividad`, con su pestaña Alertas en `/actividad/alertas`), Tareas (`/tareas`) y Calendario (`/calendario`) | Lo que se mira a diario: los cultivos en marcha, lo que ha pasado en todas las cajas y cultivos, lo que hay que hacer y cuándo |
 | **Cultivos** | Cultivos (`/cultivos/*`, y también `/flujo` y `/recetas`; `/especies` redirige a `/recetas`), cada cultivo en curso si son menos de cinco (`/cultivos/<id>`) y Rendimiento (`/rendimiento`) | Todo lo del cultivo; Cultivos tiene sus subsecciones En curso, Todos (`/cultivos/todos`, con la comparación), Diario (`/cultivos/diario`), Flujo de fases (`/flujo`), Especies y recetas (`/recetas`) y Etiquetas |
-| **Estaciones** | Todas (`/estaciones`, solo sin estaciones o con cinco o más), una por estación (`/estaciones/<id>`, todas sus subsecciones, sus `/eventos`, `/quitar` y `/etiqueta`; `/placas/<id>` redirige a su «Placa y composición»), Gráficas (`/graficas`) y Reglas (`/reglas`, `/reglas/nueva` y `/reglas/<id>`) | Cómo está cada caja, su histórico, su diagnóstico, su mantenimiento, su configuración, su placa y su registro; el explorador de gráficas y las reglas («cuando pase esto, haz esto») |
+| **Estaciones** | Todas (`/estaciones`, solo sin estaciones o con cinco o más), una por estación (`/estaciones/<id>`, todas sus subsecciones, sus `/eventos`, `/entregar` (prepararla para dársela a otra persona: el repaso de `docs/traspaso.md` comprobado en la placa, con su ficha de entrega para imprimir), `/quitar` y `/etiqueta`; `/placas/<id>` redirige a su «Placa y composición»), Gráficas (`/graficas`) y Reglas (`/reglas`, `/reglas/nueva` y `/reglas/<id>`) | Cómo está cada caja, su histórico, su diagnóstico, su mantenimiento, su configuración, su placa y su registro; el explorador de gráficas y las reglas («cuando pase esto, haz esto») |
 
 **Reorganización de diciembre de 2026.** Flujo de fases, Recetas y Especies dejaron de
 tener entrada propia: son pestañas de Cultivos (`SUBSECCIONES_CULTIVOS`) y conservan sus
