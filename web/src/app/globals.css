@@ -142,6 +142,7 @@
 @import "./estilos/paginas/vistas.css" layer(paginas);
 @import "./estilos/paginas/construir.css" layer(paginas);
 @import "./estilos/paginas/empezar.css" layer(paginas);
+@import "./estilos/paginas/entregar.css" layer(paginas);
 
 /* ==========================================================================
    6. Bardioc. Los tokens de @bardioc/ui atados a los de la web: sin capa, como los suyos.

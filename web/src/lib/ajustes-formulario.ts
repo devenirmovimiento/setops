@@ -211,7 +211,8 @@ export function validarFormularioAjustes(base: Ajustes, valores: ValoresAjustes)
   return { ok: true, cambio, ajustes: r.ajustes };
 }
 
-function textoValor(campo: keyof Ajustes, v: boolean | number | readonly string[]): string {
+/** Un ajuste para leer: «instalado», «620 m», «+1,5 %», «ventilador y calentador». */
+export function textoAjuste(campo: keyof Ajustes, v: boolean | number | readonly string[]): string {
   if (typeof v === "object") {
     return v.length === 0 ? "ninguna" : v.map((id) => (NOMBRES_ACTUADOR[id] ?? id).toLowerCase()).join(" y ");
   }
@@ -245,8 +246,8 @@ export function cambiosDeAjustes(
 export function describirCambiosAjustes(anteriores: Ajustes, nuevos: Ajustes): string[] {
   const { anterior, nuevo } = cambiosDeAjustes(anteriores, nuevos);
   return (Object.keys(nuevo) as (keyof Ajustes)[]).map((k) => {
-    const a = textoValor(k, anterior[k]!);
-    const b = textoValor(k, nuevo[k]!);
+    const a = textoAjuste(k, anterior[k]!);
+    const b = textoAjuste(k, nuevo[k]!);
     // «Altitud 0 m → 620 m» se lee mejor como «Altitud 0 → 620 m».
     const unidad = UNIDADES_AJUSTES[k];
     const aCorto = unidad && a.endsWith(` ${unidad}`) ? a.slice(0, -unidad.length - 1) : a;
