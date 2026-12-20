@@ -164,6 +164,7 @@ de la sonda del sustrato, plegada dentro de «Instalación».
 - Son 13 tareas en Incubar (objetivo «Setops»), con sus dependencias; cada una marca aquí lo
   suyo como hecho al cerrar. Para no chocar en los PNG, ninguna actualiza las referencias de
   `test:visual`: la última de la lista las regenera todas.
+- Hecho: la portada destaca las cajas que piden atención.
 
 ## Reglas para todas las tareas
 

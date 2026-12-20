@@ -7,7 +7,13 @@ import type { DatabaseSync } from "node:sqlite";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const compartida = vi.hoisted(() => ({ db: null as DatabaseSync | null, url: "/", cacheadas: [] as Map<unknown, unknown>[] }));
+const compartida = vi.hoisted(() => ({
+  db: null as DatabaseSync | null,
+  url: "/",
+  cacheadas: [] as Map<unknown, unknown>[],
+  // Las cajas que el recolector da por desconectadas, con su último estado.
+  desconectadas: new Map<number, unknown>(),
+}));
 // `cache()` de React solo guarda en el servidor de Next: aquí, una vez por «petición» (se
 // vacía en cada test), para que la vista que carga el panel llegue a sus secciones.
 vi.mock("react", async (original) => {
@@ -38,12 +44,21 @@ vi.mock("next/navigation", async (original) => ({
   useRouter: () => ({ refresh: () => {}, push: () => {}, replace: () => {} }),
 }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
-// El panel no sondea nada en los tests: las cajas están «comprobando».
+// El panel no sondea nada en los tests: las cajas están «comprobando», salvo las que el test
+// da por desconectadas (con su último estado).
 vi.mock("@/lib/recolector", () => ({
   recolector: () => ({
     instantanea: async (estacion: { id: number }) => ({
-      vivo: { estacionId: estacion.id, estado: null, consignas: null, ultimaRespuesta: null, consignasLeidas: null, ultimoIntento: null, error: null },
-      conexion: "comprobando",
+      vivo: {
+        estacionId: estacion.id,
+        estado: compartida.desconectadas.get(estacion.id) ?? null,
+        consignas: null,
+        ultimaRespuesta: null,
+        consignasLeidas: null,
+        ultimoIntento: null,
+        error: null,
+      },
+      conexion: compartida.desconectadas.has(estacion.id) ? "desconectada" : "comprobando",
       avisos: [],
       ahora: Date.now(),
     }),
@@ -51,6 +66,7 @@ vi.mock("@/lib/recolector", () => ({
 }));
 
 import { abrirBaseDeDatos } from "@/lib/db";
+import { ESTADO } from "@/app/referencia/componentes/piezas/estado-estacion";
 import { inicioDelDia } from "@/lib/tareas";
 import { zonaHoraria } from "@/lib/zona-horaria";
 
@@ -95,6 +111,7 @@ beforeEach(() => {
   db = abrirBaseDeDatos(":memory:");
   compartida.db = db;
   compartida.url = "/";
+  compartida.desconectadas.clear();
   for (const m of compartida.cacheadas) m.clear();
   caja1 = estacion("caja1", "aa:aa:aa:aa:aa:01");
   caja2 = estacion("caja2", "aa:aa:aa:aa:aa:02");
@@ -193,6 +210,53 @@ describe("panel de inicio como cuadro de mandos", () => {
     expect(anotar?.[0]).toContain('aria-haspopup="dialog"');
     // El modal no está en la página hasta que se abre.
     expect(html).not.toContain("data-dialogo-un-toque");
+  });
+
+  it("la tesela destaca la caja que pide atención: peligro con algo grave, aviso con avisos, hundida sin conexión", async () => {
+    const tesela = (html: string, id: number) => new RegExp(`<section[^>]*data-tesela="${id}"[^>]*>`).exec(html)?.[0] ?? "";
+    // Sin nada, las dos normales y el estado sin más peso.
+    let html = await pintar();
+    expect(tesela(html, caja1)).not.toMatch(/tarjeta-(?:peligro|aviso|caducada)/);
+    expect(tesela(html, caja2)).not.toMatch(/tarjeta-(?:peligro|aviso|caducada)/);
+
+    alerta(caja1, "tiempo_maximo", "Atomizador al máximo una y otra vez", "grave");
+    alerta(caja2, "humedad", "Humedad baja en caja2");
+    const caja3 = estacion("caja3", "aa:aa:aa:aa:aa:03");
+    compartida.desconectadas.set(caja3, ESTADO);
+    html = await pintar();
+    expect(tesela(html, caja1)).toContain("tarjeta-peligro");
+    expect(tesela(html, caja1)).toContain('data-nivel="grave"');
+    expect(tesela(html, caja2)).toContain("tarjeta-aviso");
+    expect(tesela(html, caja2)).toContain('data-nivel="aviso"');
+    // La desconectada, con su último estado: hundida, aunque su estado general sea grave.
+    expect(tesela(html, caja3)).toContain("tarjeta-caducada");
+    expect(tesela(html, caja3)).not.toContain("tarjeta-peligro");
+    // El color no va solo: la forma y el texto del estado siguen ahí.
+    expect(html).toMatch(new RegExp(`data-tesela="${caja1}"[\\s\\S]*?✕[\\s\\S]*?1 grave`));
+  });
+
+  it("en el móvil, un aviso encima de las teselas dice lo que pide atención y lleva a la cola", async () => {
+    // Sin nada grave ni avisos (una tarea de hoy no cuenta), no sale.
+    tarea("Girar los bloques", inicioDelDia(ahora(), zonaHoraria()), { cultivo: lote });
+    expect(await pintar()).not.toContain("atencion-inicio");
+
+    alerta(caja1, "humedad", "Humedad baja en la caja");
+    let html = await pintar();
+    let aviso = /<div[^>]*atencion-inicio[\s\S]*?<\/div><\/div>/.exec(html)?.[0] ?? "";
+    expect(aviso).toContain("aviso-aviso");
+    expect(aviso).toContain("1 cosa pide atención");
+    expect(aviso).toContain("caja1: humedad baja en la caja");
+
+    compartida.desconectadas.set(caja2, ESTADO);
+    html = await pintar();
+    aviso = /<div[^>]*atencion-inicio[\s\S]*?<\/div><\/div>/.exec(html)?.[0] ?? "";
+    // El tono del más grave, y lo grave primero.
+    expect(aviso).toContain("aviso-peligro");
+    expect(aviso).toContain("2 cosas piden atención");
+    expect(aviso.indexOf("caja2: no responde")).toBeLessThan(aviso.indexOf("caja1: humedad baja"));
+    expect(aviso).toContain('href="#que-toca"');
+    // Antes de la primera tesela.
+    expect(html.indexOf("atencion-inicio")).toBeLessThan(html.indexOf("data-tesela="));
   });
 
   it("sin nada que hacer, la cola lo dice", async () => {

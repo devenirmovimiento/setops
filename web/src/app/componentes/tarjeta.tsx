@@ -5,8 +5,10 @@
 // Variante enlace: con `href`, el título es un enlace que cubre la tarjeta entera, y lo que
 // haya dentro que se pulse (otros enlaces, botones) sigue por encima. `variante`:
 // `caducada` (último estado conocido de algo que ya no responde: hundida y con borde
-// discontinuo), `destacada` (lo que está en curso: borde del acento) y `aviso` (algo que
-// pide atención, como un mantenimiento vencido: borde del aviso, y el porqué en el texto).
+// discontinuo), `destacada` (lo que está en curso: borde del acento), `aviso` (algo que
+// pide atención, como un mantenimiento vencido: borde del aviso, y el porqué en el texto) y
+// `peligro` (algo grave, como una caja con una alerta grave: borde del peligro). El color
+// nunca va solo: la forma y el texto de dentro dicen lo mismo.
 //
 // Sin hooks: sirve en el servidor y en el navegador. Estilos en
 // `estilos/componentes/tarjetas.css`; se enseña en el catálogo (/referencia/componentes/tarjetas).
@@ -15,7 +17,7 @@ import type { ReactNode } from "react";
 import Link from "./enlace";
 import { clases, type AtributosData } from "./tono";
 
-export type VarianteTarjeta = "normal" | "caducada" | "destacada" | "aviso";
+export type VarianteTarjeta = "normal" | "caducada" | "destacada" | "aviso" | "peligro";
 
 type Elemento = "div" | "li" | "article" | "section";
 

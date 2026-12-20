@@ -9,6 +9,12 @@
   animation: entrar var(--mov) var(--curva);
 }
 
+/* En la tesela de una caja con algo grave o un aviso (`data-nivel`, panel-inicio.tsx), el
+   estado se lee con más peso que en las sanas: al tamaño del texto, no al de la cabecera. */
+.tesela-caja:is([data-nivel="grave"], [data-nivel="aviso"]) .estado-general {
+  font-size: var(--letra-base);
+}
+
 /* El botón no se ve: lo que se ve es su etiqueta. Al pasar por encima o con el foco, la
    etiqueta se rodea con un aro para decir que se puede abrir. */
 .estado-general-boton {

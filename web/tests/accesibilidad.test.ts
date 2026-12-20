@@ -428,6 +428,7 @@ const PARES_GRAFICOS: [color: string, fondo: string, donde: string][] = [
   ["foco", "superficie-fondo", "anillo de foco"],
   ["foco", "superficie-hundida", "anillo de foco en lo hundido"],
   ["consigna", "superficie-papel", "objetivo de las gráficas"],
+  ["peligro-borde", "superficie-papel", "borde de .tarjeta-peligro (la tesela de una caja con algo grave)"],
   ...(["serie-hr", "serie-co2", "serie-temp", "serie-vpd"] as const).flatMap((s): [string, string, string][] => [
     [s, "superficie-papel", "serie de su magnitud"],
     // La cifra de una tesela (32 px, seminegra: texto grande) va del color de su magnitud.
