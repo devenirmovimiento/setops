@@ -34,7 +34,7 @@ import {
 import { normalizar } from "@/lib/tabla";
 import { enlaceNuevoCultivo } from "@/lib/secciones-cultivo";
 import { rutaPlaca, rutaSeccion } from "@/lib/secciones-estacion";
-import { cajaQueToca, estadoGeneral, type EstadoGeneralCaja } from "@/lib/estado-general";
+import { cajaQueToca, estadoGeneral, type EstadoGeneralCaja, type NivelEstado } from "@/lib/estado-general";
 import { EstadoGeneral } from "./componentes/estado-general";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { AnotarUnToque } from "./componentes/anotar-un-toque";
@@ -59,7 +59,8 @@ import { completar, completarConMantenimiento, posponer } from "./tareas/accione
 import { inicioDelDia, resumenTareas, sumarDias, tareasPendientes, tareasQueTocan, textoResumenTareas, textoVence, TIPOS_TAREA } from "@/lib/tareas";
 import { Boton, BotonEnlace } from "@/app/componentes/boton";
 import { Chip } from "@/app/componentes/chip";
-import { Tarjeta } from "./componentes/tarjeta";
+import { Tarjeta, type VarianteTarjeta } from "./componentes/tarjeta";
+import { Aviso } from "./componentes/aviso";
 import { portadaDeCultivo } from "@/lib/fotos";
 import { medidasMiniatura, urlFoto } from "@/lib/fotos-formato";
 import { formatoFecha } from "@/lib/fechas";
@@ -123,7 +124,7 @@ function SalidasCaja({ estado, consignas }: { estado: EstadoEstacion; consignas:
   );
 }
 
-interface DatosCaja {
+export interface DatosCaja {
   estacion: ReturnType<typeof listarEstaciones>[number];
   cultivos: CultivoConTotales[];
   conexion: "conectada" | "desconectada" | "comprobando";
@@ -328,12 +329,25 @@ function CultivoEnTesela({
 }
 
 /**
+ * Cómo se pinta la tesela de una caja según su estado general: lo grave con el borde del
+ * peligro, los avisos con el del aviso y una caja que no responde (con su último estado) hundida
+ * y con el borde discontinuo; lo demás, normal. El color no va solo: la forma y el texto del
+ * estado general dicen lo mismo.
+ */
+export function varianteTesela(nivel: NivelEstado, conexion: DatosCaja["conexion"], conEstado: boolean): VarianteTarjeta {
+  if (conexion === "desconectada" && conEstado) return "caducada";
+  if (nivel === "grave") return "peligro";
+  if (nivel === "aviso") return "aviso";
+  return "normal";
+}
+
+/**
  * La tesela de una caja: su estado de conexión, sus tres medidas con su franja, los puntos
  * de sus salidas, sus cultivos (el que manda, primero) y sus plazas libres. Es también el
  * destino del arrastre de un cultivo. Las alertas no se repiten aquí: solo cuántas hay, que
  * llevan a «Qué toca ahora».
  */
-function TeselaCaja({
+export function TeselaCaja({
   caja,
   ahora_s,
   zona,
@@ -359,8 +373,12 @@ function TeselaCaja({
     <Tarjeta
       como="section"
       className="tesela-caja"
+      variante={varianteTesela(caja.general.nivel, conexion, estado !== null)}
       nivel={3}
       data-caja={estacion.nombre}
+      // El nivel del estado general: con «grave» o «aviso», el estado se lee con más peso
+      // (estado-general.css).
+      data-nivel={caja.general.nivel}
       data-tesela={estacion.id}
       data-conexion-caja={conexion}
       // Destino del arrastre de un cultivo (arrastrar-cultivos.tsx).
@@ -452,6 +470,32 @@ function ResumenDia({ partes }: { partes: ParteResumen[] }) {
             </span>
           ))}
     </p>
+  );
+}
+
+/**
+ * En el móvil, encima de las teselas: cuántas cosas de la cola (sin las tareas) son graves o
+ * avisos, las dos primeras dichas y un enlace a «Qué toca ahora». Ahí el resumen del día de
+ * arriba no se pinta (cabecera-seccion.css), y la cola queda debajo de todas las cajas; en
+ * escritorio, tampoco se pinta este (paginas/inicio.css). Sin nada grave ni avisos, nada.
+ */
+function AtencionInicio({ cola }: { cola: ElementoQueToca[] }) {
+  const piden = cola.filter((e) => e.tipo !== "tarea" && (e.gravedad === "grave" || e.gravedad === "aviso"));
+  if (piden.length === 0) return null;
+  const grave = piden.some((e) => e.gravedad === "grave");
+  const dichas = piden.slice(0, 2).map((e) => (e.caja ? `${e.caja.nombre}: ${e.titulo.charAt(0).toLowerCase()}${e.titulo.slice(1)}` : e.titulo));
+  const resto = piden.length - dichas.length;
+  return (
+    <Aviso tono={grave ? "peligro" : "aviso"} enLinea className="atencion-inicio" data-atencion-inicio={piden.length}>
+      <span className="atencion-inicio-fila">
+        {/* Una sola fila: lo que no cabe acaba en «…» (el lector de pantalla lo lee entero). */}
+        <span className="atencion-inicio-texto">
+          <strong>{piden.length === 1 ? "1 cosa pide atención" : `${piden.length} cosas piden atención`}:</strong> {dichas.join("; ")}
+          {resto > 0 ? ` y ${resto === 1 ? "otra más" : `${resto} más`}` : ""}.
+        </span>
+        <a href="#que-toca">Ver qué toca</a>
+      </span>
+    </Aviso>
   );
 }
 
@@ -822,6 +866,7 @@ export async function PanelInicio({
               titulo="Las cajas, ahora"
               tituloSoloLector
             >
+              <AtencionInicio cola={cola} />
               {arrastrable && conCultivo.length > 0 ? <ArrastrarCultivos /> : null}
               {conCultivo.length === 0 ? (
                 <EstadoVacio

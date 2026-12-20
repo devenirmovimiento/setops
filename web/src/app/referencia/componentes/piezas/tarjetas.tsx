@@ -5,10 +5,62 @@ import { EstadoActuador } from "@/app/componentes/estado-actuador";
 import { MedidasPrincipales } from "@/app/componentes/tarjeta-estado";
 import type { EstadoEstacion } from "@/lib/api-estacion/tipos";
 import { contextoDe } from "@/lib/explicacion";
+import type { EstadoGeneralCaja } from "@/lib/estado-general";
+import type { Estacion } from "@/lib/estaciones";
+import { TeselaCaja, type DatosCaja } from "@/app/panel-inicio";
+import { AHORA_S, ZONA } from "../datos";
 import { CONSIGNAS, ESTADO } from "./estado-estacion";
 
 /** El último estado conocido de una caja que ya no responde. */
 const CADUCADO: EstadoEstacion = { ...ESTADO, control: { humedad_pct: 88, co2_ppm: 640, temperatura_c: 18.9 } };
+
+/** Una estación de ejemplo para las teselas de la portada. */
+const estacion = (id: number, nombre: string): Estacion => ({
+  id,
+  mac: `aa:bb:cc:dd:ee:0${id}`,
+  nombre,
+  nombre_red: nombre,
+  nombre_propio: false,
+  direccion: `setops-${nombre}.local`,
+  origen: "manual",
+  version_firmware: "0.28.0",
+  version_api: 1,
+  hardware: null,
+  capacidades: [],
+  auth: "token",
+  tiene_token: true,
+  tiene_clave_ota: false,
+  ota_auto: false,
+  plazas: 1,
+  creada_en: "2026-11-01 10:00:00",
+  actualizada_en: "2026-12-05 10:00:00",
+  vista_en: "2026-12-05 10:00:00",
+});
+
+const general = (nivel: EstadoGeneralCaja["nivel"], texto: string, motivos: string[]): EstadoGeneralCaja => ({ nivel, texto, motivos, detalles: [] });
+
+/** La tesela de una caja de la portada en cada nivel de su estado general (y sin conexión). */
+const TESELAS: DatosCaja[] = [
+  tesela(1, "caja1", "conectada", general("bien", "En orden", ["Nada pendiente: sin alertas ni avisos"])),
+  tesela(2, "caja2", "conectada", general("aviso", "1 aviso", ["Humedad baja en la caja"])),
+  tesela(3, "caja3", "conectada", general("grave", "1 grave", ["Depósito sin agua"])),
+  tesela(4, "caja4", "conectada", general("parada", "En pausa", ["Pausa de mantenimiento"])),
+  tesela(5, "caja5", "desconectada", general("grave", "No responde", ["No responde"])),
+];
+
+function tesela(id: number, nombre: string, conexion: DatosCaja["conexion"], g: EstadoGeneralCaja): DatosCaja {
+  return {
+    estacion: estacion(id, nombre),
+    cultivos: [],
+    conexion,
+    estado: ESTADO,
+    consignas: CONSIGNAS,
+    alertas: 0,
+    alertaGrave: g.nivel === "grave",
+    general: g,
+    deposito: { tipo: "sin-capacidad" },
+  };
+}
 
 export function CatalogoTarjetas() {
   return (
@@ -19,8 +71,8 @@ export function CatalogoTarjetas() {
           <code>Tarjeta</code> (<code>tarjeta.tsx</code>): la única caja de papel de la web, con su cabecera (
           <code>titulo</code>, lo que va <code>junto</code> y sus <code>acciones</code>) y su <code>pie</code>. Con{" "}
           <code>href</code> la tarjeta entera es un enlace. Variantes: <code>caducada</code> (el último estado conocido
-          de algo que ya no responde), <code>destacada</code> (lo que está en curso) y <code>aviso</code> (lo que pide
-          atención). <code>CabeceraTarjeta</code> es su cabecera sola, para un bloque que no es una caja.
+          de algo que ya no responde), <code>destacada</code> (lo que está en curso), <code>aviso</code> (lo que pide
+          atención) y <code>peligro</code> (lo grave). <code>CabeceraTarjeta</code> es su cabecera sola, para un bloque que no es una caja.
         </>
       }
     >
@@ -63,8 +115,31 @@ export function CatalogoTarjetas() {
             <strong>Toca cambiarlo:</strong> lleva 2.100 h de las 2.000 que aguanta.
           </p>
         </Tarjeta>
+        <Tarjeta como="li" nivel={3} titulo="Depósito de caja3" variante="peligro">
+          <p className="meta">
+            <strong>✕ Sin agua:</strong> los atomizadores no echan niebla hasta que se rellene.
+          </p>
+        </Tarjeta>
       </ul>
       <div className="ejemplos">
+        <Ejemplo
+          nombre={
+            <>
+              <code>TeselaCaja</code> (portada), en cada nivel
+            </>
+          }
+        >
+          <p className="meta">
+            La tesela de una caja en el inicio elige su variante por el estado general: <code>peligro</code> con algo grave,{" "}
+            <code>aviso</code> con avisos, <code>caducada</code> sin conexión y normal lo demás. Con algo grave o un aviso, el estado
+            se lee al tamaño del texto.
+          </p>
+          <div className="teselas-cajas">
+            {TESELAS.map((caja) => (
+              <TeselaCaja key={caja.estacion.id} caja={caja} ahora_s={AHORA_S} zona={ZONA} parametros={{}} arrastrable={false} oleadas={new Map()} />
+            ))}
+          </div>
+        </Ejemplo>
         <Ejemplo nombre={<code>CabeceraTarjeta</code>}>
           <CabeceraTarjeta nivel={3} titulo="Mantenimiento" junto={<Chip tono="aviso">1 pendiente</Chip>} />
           <p className="meta">La cabecera de una tarjeta, sola, para un bloque que no es una caja.</p>

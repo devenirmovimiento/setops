@@ -104,6 +104,12 @@
   border-color: var(--aviso-borde);
 }
 
+/* Lo grave (una caja con una alerta grave): borde del peligro; la forma y el texto lo dicen
+   también, el color nunca va solo. */
+.tarjeta-peligro {
+  border-color: var(--peligro-borde);
+}
+
 /* Una receta con dibujo (las de ramas) o con el editor abierto ocupa todo el ancho de la
    lista: en una ficha estrecha, el dibujo se quedaría casi entero fuera de la vista. */
 .recetas > .tarjeta:has(.flujo-grafo),

@@ -50,6 +50,37 @@
   }
 }
 
+/* Lo que pide atención, encima de las teselas (`AtencionInicio`): solo en el móvil, donde el
+   resumen del día no se pinta y «Qué toca ahora» queda debajo de todas las cajas. */
+@media (width > 40rem) {
+  .atencion-inicio {
+    display: none;
+  }
+}
+
+/* Compacto: una fila con la frase y el enlace; lo que no cabe de la frase acaba en «…». */
+.atencion-inicio {
+  padding-block: 0;
+}
+
+.atencion-inicio-fila {
+  display: flex;
+  align-items: center;
+  gap: var(--espacio-3);
+}
+
+.atencion-inicio-texto {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.atencion-inicio-fila > a {
+  flex: none;
+}
+
 /* Las teselas: una por caja, tantas por fila como quepan (dos en un portátil, una en el
    móvil). Lo justo para que el estado de todas se vea en la primera pantalla. */
 .cajas-ahora {

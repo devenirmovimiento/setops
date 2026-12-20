@@ -9,6 +9,12 @@ publica: [docs/publicar.md](docs/publicar.md).
 
 ## Sin publicar
 
+- (web) **La portada destaca las cajas que piden atención.** La tesela de una caja con algo
+  grave lleva el borde del peligro (variante nueva `peligro` de `Tarjeta`), la de una con
+  avisos el del aviso y la de una que no responde va hundida, con el borde discontinuo; en
+  esas, el estado general se lee al tamaño del texto. En el móvil, si en «Qué toca ahora» hay
+  algo grave o un aviso que no es una tarea, un aviso encima de las cajas dice cuántas cosas
+  piden atención y lleva a la cola. El catálogo enseña la tesela en cada nivel.
 - (web) **«Preparar para entregar» una estación.** En Configuración › Zona de peligro, junto a
   «Quitar esta estación», lleva a `/estaciones/<id>/entregar` (funciona sin JavaScript): el
   repaso de la guía de traspaso comprobado en vivo contra la placa, con hecho o falta en cada
