@@ -2,11 +2,13 @@
 // resultado, cómo se compara un texto sin acentos ni mayúsculas, el resaltado del término y
 // los extractos. Sin base de datos ni nada de Node. La búsqueda en sí está en busqueda.ts.
 
-export type TipoResultado = "accion" | "pagina" | "cultivo" | "estacion" | "tarea" | "receta" | "especie" | "anotacion";
+export type TipoResultado = "accion" | "ajuste" | "pagina" | "cultivo" | "estacion" | "tarea" | "receta" | "especie" | "anotacion";
 
 /** Los grupos, en el orden en que salen, con su título. */
 export const GRUPOS_BUSQUEDA: readonly { tipo: TipoResultado; titulo: string }[] = [
   { tipo: "accion", titulo: "Acciones" },
+  // Las secciones de ajustes de cada estación y los grupos de `/sistema` (src/lib/busqueda-ajustes.ts).
+  { tipo: "ajuste", titulo: "Ajustes" },
   { tipo: "pagina", titulo: "Páginas" },
   { tipo: "cultivo", titulo: "Cultivos" },
   { tipo: "estacion", titulo: "Estaciones" },

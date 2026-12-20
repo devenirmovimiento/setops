@@ -72,6 +72,25 @@ export const SUBSECCIONES_SISTEMA = [
 export type SubseccionSistema = (typeof SUBSECCIONES_SISTEMA)[number]["id"];
 
 /**
+ * Los grupos de Ajustes (`/sistema`), en su orden: el índice lateral y el acordeón del móvil.
+ * Su `id` es el ancla de cada uno; el buscador lleva a ellos (src/lib/busqueda-ajustes.ts).
+ */
+export const GRUPOS_AJUSTES = [
+  { id: "estaciones", titulo: "Estaciones" },
+  { id: "alertas", titulo: "Alertas e informe" },
+  { id: "consumo", titulo: "Agua y energía" },
+  { id: "etiquetas", titulo: "Etiquetas con QR" },
+  { id: "calendario", titulo: "Calendario en otras aplicaciones" },
+  { id: "copia", titulo: "Copia de seguridad" },
+  { id: "atajos", titulo: "Atajos de teclado" },
+  { id: "aplicacion", titulo: "Como aplicación" },
+  { id: "acceso", titulo: "Acceso" },
+  { id: "despliegue", titulo: "Solo desde el despliegue" },
+] as const;
+
+export type GrupoAjustes = (typeof GRUPOS_AJUSTES)[number]["id"];
+
+/**
  * Referencia: lo que se consulta y no se configura, también cómo empezar. Hasta diciembre de 2026 eran pestañas de
  * Sistema (/sistema/ayuda, /sistema/novedades, /cableado y /sistema/componentes): esas
  * direcciones redirigen aquí (`REDIRECCIONES_REFERENCIA`, next.config.ts) y su ámbito en las

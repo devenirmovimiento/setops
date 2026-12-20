@@ -2,8 +2,8 @@ import Link from "@/app/componentes/enlace";
 import { EstadoGeneral } from "../../componentes/estado-general";
 import { notFound } from "next/navigation";
 import { Fragment } from "react";
-import { CAPACIDADES } from "@/lib/api-estacion/tipos";
-import { buscarEstacion, listarEstaciones, tieneCapacidad } from "@/lib/estaciones";
+import { buscarEstacion, listarEstaciones } from "@/lib/estaciones";
+import { seccionesPresentes } from "@/lib/secciones-presentes";
 import { alertasPendientes } from "@/lib/alertas";
 import { hrefEstacionEn, insigniaEstacion } from "@/lib/navegacion";
 import {
@@ -91,16 +91,9 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
   const ctx = await contextoPanel(estacion, pagina, parametros);
   const { ruta, conexion, ahora, zona, fuera, cultivo, loPide, actualizacionPendiente } = ctx;
 
-  // Las secciones que esta estación no tiene: las mismas condiciones con las que su
-  // componente no pinta nada. `capacidades` null = aún sin leer (alta anterior).
-  const presentes: Partial<Record<IdSeccionEstacion, boolean>> = {
-    pausa: tieneCapacidad(estacion, CAPACIDADES.pausa),
-    servicio: estacion.capacidades !== null,
-    anotar: cultivo !== null,
-    token: loPide || estacion.tiene_token,
-    arranques: tieneCapacidad(estacion, CAPACIDADES.registro),
-    funciones: [CAPACIDADES.luz, CAPACIDADES.recirculacion, CAPACIDADES.rellenado].some((x) => tieneCapacidad(estacion, x)),
-  };
+  // Las secciones que esta estación no tiene (src/lib/secciones-presentes.ts; el buscador usa
+  // las mismas).
+  const presentes = seccionesPresentes(estacion, cultivo !== null);
   // Lo que oculta la vista no se calcula: sale de los grupos (y un grupo vacío, con él).
   const grupos = gruposDe(presentes, pagina)
     .map((g) => ({ ...g, secciones: g.secciones.filter((x) => !seccionOculta(x.id)) }))

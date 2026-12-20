@@ -60,6 +60,9 @@ const {
   textoTotal,
   trozos,
 } = await import("@/lib/busqueda");
+const { AJUSTES_ESTACION, AJUSTES_SISTEMA } = await import("@/lib/busqueda-ajustes");
+const { SECCIONES_ESTACION } = await import("@/lib/secciones-estacion");
+const { GRUPOS_AJUSTES } = await import("@/lib/secciones-web");
 const { GET } = await import("@/app/api/buscar/route");
 const { default: PaginaBuscar, metadata } = await import("@/app/buscar/page");
 const { DialogoPaleta, Paleta, esAtajoPaleta, moverActiva, rutaBuscar } = await import("@/app/componentes/paleta");
@@ -263,6 +266,94 @@ describe("buscar", () => {
     expect(grupo("grafica sotano", "accion")!.resultados).toEqual([
       expect.objectContaining({ titulo: "Abrir la gráfica «Humedad del sótano»", detalle: "Gráficas guardadas", href: "/graficas?e=1&m=humedad&r=7d" }),
     ]);
+  });
+
+  describe("ajustes", () => {
+    /** La caja 1 con firmware moderno: ajustes, corrección del SHT45, luz y pide token; la 2, sin leer aún. */
+    const conCapacidades = () => {
+      db.prepare("UPDATE estaciones SET capacidades = ?, auth = 'token' WHERE id = 1").run(
+        JSON.stringify(["consignas", "ajustes", "calibracion_co2", "correccion_sht45", "luz", "pausa"]),
+      );
+    };
+    const hrefs = (consulta: string) => grupo(consulta, "ajuste", 50)?.resultados.map((r) => r.href) ?? [];
+
+    it("«sonda» y «sustrato» llevan a «Instalación» de cada caja con capacidad `ajustes`, con su ancla", () => {
+      conCapacidades();
+      db.prepare("INSERT INTO estaciones (mac, nombre, nombre_red, direccion, origen, capacidades) VALUES (?, ?, ?, ?, 'manual', ?)").run(
+        "AA:BB:CC:DD:EE:03",
+        "caja3",
+        "caja3",
+        "setops-caja3.local",
+        JSON.stringify(["consignas", "ajustes"]),
+      );
+      for (const consulta of ["sonda", "sustrato", "SONDA del sustrato"]) {
+        expect(hrefs(consulta), consulta).toEqual(["/estaciones/1/configuracion#instalacion", "/estaciones/3/configuracion#instalacion"]);
+      }
+      expect(grupo("sonda", "ajuste")!.resultados[0]).toMatchObject({
+        id: "ajuste-1-instalacion",
+        titulo: "Instalación de Caja del sótano",
+        detalle: expect.stringMatching(/^Configuración · sonda del sustrato/),
+      });
+      // La caja 2 aún no ha dicho qué sabe hacer: no se le ofrece.
+      expect(hrefs("sonda caja2")).toEqual([]);
+      // Por encima de «Páginas».
+      const tipos = busca("instalacion").grupos.map((g) => g.tipo);
+      expect(tipos.indexOf("ajuste")).toBeLessThan(tipos.indexOf("pagina") === -1 ? Infinity : tipos.indexOf("pagina"));
+      expect(GRUPOS_BUSQUEDA.map((g) => g.tipo).slice(0, 3)).toEqual(["accion", "ajuste", "pagina"]);
+    });
+
+    it("«calibrar» da la instalación y la corrección del SHT45", () => {
+      conCapacidades();
+      expect(titulos("calibrar", "ajuste", 50)).toEqual(["Instalación de Caja del sótano", "Corrección del SHT45 de Caja del sótano"]);
+      expect(grupo("calibrar sht45", "ajuste")!.resultados[0].href).toBe("/estaciones/1/composicion#correccion");
+    });
+
+    it("«token» y «luz» solo en las cajas que tienen la sección", () => {
+      expect(hrefs("token")).toEqual([]);
+      expect(hrefs("horario luz")).toEqual([]);
+      conCapacidades();
+      expect(hrefs("token")).toEqual(["/estaciones/1/configuracion#token"]);
+      expect(hrefs("horario luz")).toEqual(["/estaciones/1/configuracion#funciones"]);
+      // Sin pedirlo, pero con uno guardado, también.
+      db.prepare("UPDATE estaciones SET token = 'secreto' WHERE id = 2").run();
+      expect(hrefs("token")).toEqual(["/estaciones/1/configuracion#token", "/estaciones/2/configuracion#token"]);
+      // Ningún valor de la estación entra en lo que se busca ni en lo que se ve.
+      expect(busca("secreto").grupos).toEqual([]);
+      expect(JSON.stringify(busca("token"))).not.toContain("secreto");
+      expect(busca("192.168.1.61").grupos.map((g) => g.tipo)).toEqual(["estacion"]);
+    });
+
+    it("«copia» da el grupo de copias de seguridad de Sistema", () => {
+      expect(grupo("copia", "ajuste")!.resultados).toEqual([
+        { id: "ajuste-sistema-copia", tipo: "ajuste", titulo: "Copia de seguridad", detalle: "Sistema · copias de seguridad, descargar y restaurar", href: "/sistema#copia" },
+      ]);
+      expect(hrefs("atajos teclado")).toEqual(["/sistema#atajos"]);
+    });
+
+    it("sin consulta no hay ajustes, y buscar no pregunta a ninguna placa", () => {
+      const pedidas = vi.spyOn(globalThis, "fetch");
+      conCapacidades();
+      expect(busca("").grupos.map((g) => g.tipo)).toEqual(["accion", "pagina"]);
+      busca("sonda");
+      busca("calibrar");
+      expect(pedidas).not.toHaveBeenCalled();
+      pedidas.mockRestore();
+    });
+
+    it("todo `id` de busqueda-ajustes.ts existe en SECCIONES_ESTACION o en GRUPOS_AJUSTES, sin repetirse", () => {
+      const secciones = new Set<string>(SECCIONES_ESTACION.map((s) => s.id));
+      const grupos = new Set<string>(GRUPOS_AJUSTES.map((g) => g.id));
+      for (const a of AJUSTES_ESTACION) expect(secciones.has(a.seccion), a.seccion).toBe(true);
+      for (const a of AJUSTES_SISTEMA) expect(grupos.has(a.grupo), a.grupo).toBe(true);
+      expect(new Set(AJUSTES_ESTACION.map((a) => a.seccion)).size).toBe(AJUSTES_ESTACION.length);
+      expect(new Set(AJUSTES_SISTEMA.map((a) => a.grupo)).size).toBe(AJUSTES_SISTEMA.length);
+      // Todos los grupos de Sistema se encuentran.
+      expect([...grupos].sort()).toEqual(AJUSTES_SISTEMA.map((a) => a.grupo).sort());
+      // Las secciones que pide la tarea, como mínimo.
+      for (const id of ["consignas", "funciones", "plazas", "instalacion", "alertas-caja", "nombre", "token", "mantenimiento", "firmware", "piezas", "correccion", "pausa", "servicio", "quitar"]) {
+        expect(AJUSTES_ESTACION.some((a) => a.seccion === id), id).toBe(true);
+      }
+    });
   });
 
   it("sin consulta da solo los atajos: acciones y páginas", () => {
