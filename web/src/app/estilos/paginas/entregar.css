@@ -1,0 +1,87 @@
+/* 5. Páginas · Preparar para entregar (`/estaciones/<id>/entregar`): los pasos comprobados en la
+   placa, cada uno con su estado y el formulario que lo arregla, y la ficha de entrega, que se
+   imprime sola (`hoja-impresion`, componentes/utilidades.css). */
+
+.pasos-entrega {
+  display: grid;
+  gap: var(--espacio-4);
+  margin: var(--espacio-5) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.paso-entrega {
+  display: grid;
+  gap: var(--espacio-2);
+  padding: var(--espacio-4) var(--espacio-5);
+  border: var(--grosor-fino) solid var(--borde-sutil);
+  border-radius: var(--radio);
+}
+
+.paso-entrega > p {
+  margin: 0;
+}
+
+/* El título del paso y, a su lado, su estado; en un hueco estrecho, el estado debajo. */
+.paso-entrega-cabeza {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--espacio-2) var(--espacio-4);
+}
+
+.paso-entrega-cabeza h3 {
+  margin: 0;
+  font-size: var(--letra-base);
+  font-weight: var(--peso-medio);
+}
+
+.formulario-paso {
+  display: grid;
+  justify-items: start;
+  gap: var(--espacio-3);
+  margin: var(--espacio-2) 0 0;
+}
+
+.ficha-entrega {
+  display: grid;
+  gap: var(--espacio-5);
+  padding: var(--espacio-5);
+  border: var(--grosor-fino) solid var(--borde-sutil);
+  border-radius: var(--radio);
+}
+
+.ficha-entrega header h2,
+.ficha-entrega header p {
+  margin: 0;
+}
+
+/* El enlace a la guía es una dirección larga: se parte donde haga falta en el móvil y en papel. */
+.ficha-entrega a {
+  overflow-wrap: anywhere;
+}
+
+.ficha-entrega-bloque h3 {
+  margin: 0 0 var(--espacio-2);
+  font-size: var(--letra-base);
+}
+
+@container contenido (width <= 40rem) {
+  .paso-entrega,
+  .ficha-entrega {
+    padding: var(--espacio-3) var(--espacio-4);
+  }
+}
+
+/* En papel, la ficha sin marco y sin partir un bloque entre dos hojas. */
+@media print {
+  .ficha-entrega {
+    padding: 0;
+    border: none;
+  }
+
+  .ficha-entrega-bloque {
+    break-inside: avoid;
+  }
+}

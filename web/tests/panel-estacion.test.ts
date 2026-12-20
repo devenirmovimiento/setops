@@ -57,7 +57,7 @@ const DE_CADA_PAGINA: Record<PaginaEstacion, string[]> = {
   historico: ["historico"],
   diagnostico: ["diagnostico", "placa"],
   mantenimiento: ["mantenimiento", "tareas", "firmware"],
-  configuracion: ["consignas", "funciones", "plazas", "instalacion", "alertas-caja", "nombre", "token", "quitar"],
+  configuracion: ["consignas", "funciones", "plazas", "instalacion", "alertas-caja", "nombre", "token", "entregar", "quitar"],
   composicion: ["salidas", "sensores", "piezas", "esquema", "cambios", "correccion", "consumo"],
   registro: ["eventos", "arranques", "alertas", "informe", "salud"],
 };
@@ -79,7 +79,7 @@ describe("lista de secciones", () => {
     const sin = { token: false, pausa: false, anotar: false };
     expect(ids(seccionesDe(sin))).toEqual(ids(SECCIONES_ESTACION).filter((id) => !["token", "pausa", "anotar"].includes(id)));
     expect(gruposDe(sin, "ahora").flatMap((g) => ids(g.secciones))).toEqual(["ahora", "servicio", "cultivo"]);
-    expect(gruposDe(sin, "configuracion").flatMap((g) => ids(g.secciones))).toEqual(["consignas", "funciones", "plazas", "instalacion", "alertas-caja", "nombre", "quitar"]);
+    expect(gruposDe(sin, "configuracion").flatMap((g) => ids(g.secciones))).toEqual(["consignas", "funciones", "plazas", "instalacion", "alertas-caja", "nombre", "entregar", "quitar"]);
     // Un grupo que se queda sin secciones no se pinta.
     expect(gruposDe({ pausa: false, servicio: false, anotar: false }).map((g) => g.id)).not.toContain("acciones");
     expect(gruposDe().map((g) => g.id)).toEqual(GRUPOS_ESTACION.map((g) => g.id));
@@ -621,6 +621,9 @@ describe("panel contra el simulador", () => {
     // «Quitar» está en Configuración, en la zona de peligro.
     const quitar = /<section id="quitar">([\s\S]*?)<\/section>/.exec(html)?.[1] ?? "";
     expect(quitar).toContain(`href="/estaciones/${estacion.id}/quitar"`);
+    // «Preparar para entregar», junto a «Quitar», lleva a su página.
+    const entregar = /<section id="entregar">([\s\S]*?)<\/section>/.exec(html)?.[1] ?? "";
+    expect(entregar).toContain(`href="/estaciones/${estacion.id}/entregar"`);
   });
 
   it("sin token que pedir ni guardado, ni la sección ni un enlace a ella", async () => {

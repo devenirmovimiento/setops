@@ -242,3 +242,12 @@
     max-width: none;
   }
 }
+
+/* En papel no se navega: una hoja A4 mide menos de 56rem y, sin esto, la navegación de abajo
+   y el botón de acción saldrían impresos al pie de cada página. */
+@media print {
+  body.con-barra .nav-inferior,
+  body.con-barra .boton-accion {
+    display: none;
+  }
+}

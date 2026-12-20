@@ -9,6 +9,18 @@ publica: [docs/publicar.md](docs/publicar.md).
 
 ## Sin publicar
 
+- (web) **«Preparar para entregar» una estación.** En Configuración › Zona de peligro, junto a
+  «Quitar esta estación», lleva a `/estaciones/<id>/entregar` (funciona sin JavaScript): el
+  repaso de la guía de traspaso comprobado en vivo contra la placa, con hecho o falta en cada
+  paso y el botón que lo arregla. El firmware publicado en las **dos** particiones (primera
+  pasada, esperar a que se confirme y segunda pasada con el mismo binario, que la web reconoce
+  porque la placa vuelve en la otra partición: evento `firmware_web` con `resultado:
+  "reinstalada"`), en servicio, todas las salidas en automático, los sensores sin fallos y la
+  contraseña de actualización, que la web no lee ni cambia: dice si la caja tiene una, explica
+  cómo cambiarla o quitarla en el portal y la persona la marca a mano (evento `entrega_clave`).
+  Lleva la ficha de entrega para imprimir (nombre de red, MAC, firmware, composición, ajustes,
+  consignas y el enlace a `docs/traspaso.md`) y termina con el CSV y «Quitar esta estación»,
+  con el aviso de que la app de Home Assistant la vuelve a encontrar por mDNS si sigue enchufada.
 - (firmware 0.28.0 y web) **Corrección de calibración de la sonda del sustrato.** Ajuste
   nuevo `correccion_sustrato_c` en `/api/ajustes` (de −10 a 10 °C, un decimal como mucho, 0
   de fábrica, guardado en la NVS) y capacidad `correccion_sustrato`: se suma a cada lectura
