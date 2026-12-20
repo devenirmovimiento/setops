@@ -425,6 +425,11 @@ export function comprobarEstado(v: unknown): EstadoEstacion {
         temperatura_c: numeroONulo(s, "temperatura_c", "sensores.sustrato."),
         edad_s: numeroONulo(s, "edad_s", "sensores.sustrato."),
       };
+      // Opcional: solo con la capacidad `correccion_sustrato`.
+      if ("medido" in s && s.medido !== null) {
+        const m = objeto(s, "medido", "sensores.sustrato.");
+        sustrato.medido = { temperatura_c: numeroONulo(m, "temperatura_c", "sensores.sustrato.medido.") };
+      }
     }
 
     // Opcional: solo lo mandan los firmwares con la capacidad `prueba`.
@@ -635,6 +640,8 @@ export function comprobarAjustes(v: unknown): Ajustes {
       ...("correccion_temperatura_c" in v
         ? { correccion_temperatura_c: numero(v, "correccion_temperatura_c") }
         : {}),
+      // Opcional: solo lo mandan los firmwares con la capacidad `correccion_sustrato`.
+      ...("correccion_sustrato_c" in v ? { correccion_sustrato_c: numero(v, "correccion_sustrato_c") } : {}),
       // Opcional: solo lo mandan los firmwares con la capacidad `polaridad`.
       ...("salidas_activas_bajo" in v ? { salidas_activas_bajo: salidasActivasBajo(v.salidas_activas_bajo) } : {}),
     };

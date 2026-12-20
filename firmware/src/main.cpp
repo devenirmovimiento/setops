@@ -265,6 +265,7 @@ setops::Instantanea instantanea() {
   foto.sustrato_instalada = sonda_sustrato::sonda().instalada();
   foto.sustrato = sonda_sustrato::sonda().seguimiento();
   foto.sustrato_c = sonda_sustrato::sonda().temperatura_c();
+  foto.correccion_sustrato_c = ajustes.correccion_sustrato_c;
   setops::volcar_actuadores(lazo.salidas(), foto);
   // Los pines y la polaridad que usan las salidas (los del arranque), no los que haya
   // pendientes de reinicio.

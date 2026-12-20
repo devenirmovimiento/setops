@@ -2171,7 +2171,11 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   3000), autocalibración del CO₂ y, si el firmware trae el ajuste `deposito_sensor`
   (capacidad `deposito`), «El depósito lleva sensor de nivel (flotador)», y si trae
   `sonda_sustrato` (capacidad `sustrato`), «Hay una sonda de temperatura en el sustrato
-  (DS18B20)», y si trae `ventilador_potencia_pct` (capacidad `ventilador_pwm`), el
+  (DS18B20)»; con la sonda marcada y si trae `correccion_sustrato_c` (capacidad
+  `correccion_sustrato`, firmware 0.28.0), el campo «Corrección de la sonda del sustrato» (de
+  −10 a 10 °C con un decimal; cómo calibrarla junto al SHT45 y, si la sonda está leyendo, lo
+  que mide sin corregir, de `sensores.sustrato.medido`, y lo que publicaría con lo escrito; el
+  cambio queda en el registro como los demás ajustes), y si trae `ventilador_potencia_pct` (capacidad `ventilador_pwm`), el
   desplegable «Potencia del ventilador» (de 30 a 100 % en pasos de 5), que avisa de que
   por debajo de cierta potencia el ventilador puede no girar y de que se compruebe con la
   prueba de salidas, y si trae `atomizadores_autoajuste` (capacidad `autoajuste_rafaga`,
@@ -4140,11 +4144,13 @@ npm run simulador -- --sin-manual          # firmware anterior al 0.22.0: sin /a
 npm run simulador -- --sin-autoajuste      # firmware anterior al 0.23.0: sin el ajuste atomizadores_autoajuste ni el grupo autoajuste
 npm run simulador -- --sin-diagnostico-red # firmware anterior al 0.26.0: la ficha sin las caídas de la WiFi, los fallos por tipo ni las recuperaciones del bus
 npm run simulador -- --sin-ciclo           # firmware anterior al 0.27.0: sin el ciclo día y noche en la placa (la web escribe las consignas de cada tramo)
+npm run simulador -- --sonda-sustrato --sin-correccion-sustrato  # firmware anterior al 0.28.0: sin la corrección de la sonda del sustrato
 npm run simulador -- --salida-extra atomizador_c:humedad:13  # la primera caja arranca con un tercer atomizador en el GPIO 13
 npm run simulador -- --salida-extra luz_1:luz:13 --salida-extra aire:recirculacion:16  # con una luz con horario y un ventilador interior
 npm run simulador -- --sensor-deposito --sin-agua --salida-extra bomba:rellenado:14    # con bomba de rellenado: llena el depósito en unos 10 s
 npm run simulador -- --sensor-deposito --flotador-roto --salida-extra bomba:rellenado:14  # flotador roto: la bomba agota su tiempo y se bloquea
 npm run simulador -- --sesgo-sht45 2.5,-0.4  # el SHT45 de la primera caja mide 2,5 % y −0,4 °C de más: para probar la corrección
+npm run simulador -- --sonda-sustrato --sesgo-sustrato -4.3  # la sonda del sustrato de la primera caja mide 4,3 °C de menos
 npm run simulador -- --sin-mdns            # sin anunciarse: alta a mano con 127.0.0.1:8081
 npm run simulador -- --fabrica             # borra consignas y ajustes guardados y arranca con los de fábrica
 npm run simulador -- --clave-ota otra-clave # contraseña de POST /api/ota (por defecto «simulador»)

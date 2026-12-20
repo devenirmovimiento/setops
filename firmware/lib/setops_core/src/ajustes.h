@@ -1,7 +1,7 @@
 // Ajustes de la instalación: lo que describe la caja y no el cultivo (si lleva
 // calentador, a qué altitud está, si el SCD40 se autocalibra, si el depósito lleva
 // sensor de nivel, si hay sonda de temperatura en el sustrato, a qué potencia gira el
-// ventilador, qué corrección de calibración lleva el SHT45 y qué salidas se activan a
+// ventilador, qué corrección de calibración llevan el SHT45 y la sonda del sustrato y qué salidas se activan a
 // nivel bajo). Valores de fábrica,
 // validación y JSON. Lógica pura (sin Arduino). Contrato: docs/api.md, «/api/ajustes».
 #pragma once
@@ -14,6 +14,7 @@
 #include "consignas.h"  // DetalleError
 #include "polaridad.h"
 #include "sensores.h"    // límites de la corrección del SHT45
+#include "sustrato.h"    // límite de la corrección de la sonda del sustrato
 #include "ventilador.h"  // rango de la potencia
 
 namespace setops {
@@ -45,6 +46,10 @@ struct Ajustes {
   // De fábrica 0: se publica lo que mide el sensor.
   double correccion_humedad_pct;
   double correccion_temperatura_c;
+  // Corrección de calibración de la sonda del sustrato (sustrato.h, corregir_sustrato): lo
+  // que se suma a cada lectura válida antes de publicarla. Con un decimal, dentro de
+  // ±sustrato::CORRECCION_MAXIMA_C. De fábrica 0. Como la sonda, solo informa.
+  double correccion_sustrato_c;
   // Salidas que se activan con el pin a nivel bajo (polaridad.h): máscara de SALIDA_*.
   // Aquí, ninguna; la de fábrica de cada binario la pone src/almacen.cpp. Es lo guardado:
   // lo que los pines usan es lo que había al arrancar, y cambiarla reinicia la placa.
@@ -53,8 +58,8 @@ struct Ajustes {
 
 // De fábrica: con calentador (como el portal hasta ahora), a nivel del mar, sin
 // autocalibración del CO2, sin sensor de nivel en el depósito, sin sonda en el sustrato
-// con el ventilador al 100 %, con el autoajuste de la ráfaga, el SHT45 sin corrección y todas las salidas activas a nivel
-// alto.
+// con el ventilador al 100 %, con el autoajuste de la ráfaga, el SHT45 y la sonda del
+// sustrato sin corrección y todas las salidas activas a nivel alto.
 Ajustes ajustes_de_fabrica();
 
 // Combina `cambios` (parcial) con `actuales` y valida el resultado. Todo o nada:

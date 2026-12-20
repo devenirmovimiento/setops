@@ -328,12 +328,21 @@ void estado_a_json(const Instantanea& estado, JsonObject destino) {
     JsonObject sustrato = sensores["sustrato"].to<JsonObject>();
     bool sustrato_ok = estado.sustrato.ok(ahora);
     sustrato["ok"] = sustrato_ok;
+    // Como el SHT45: lo publicado lleva la corrección de calibración y lo que mide la
+    // sonda va aparte, en `medido`.
     if (sustrato_ok) {
-      sustrato["temperatura_c"] = estado.sustrato_c;
+      sustrato["temperatura_c"] =
+          corregir_sustrato(estado.sustrato_c, estado.correccion_sustrato_c);
     } else {
       sustrato["temperatura_c"] = nullptr;
     }
     edad_a_json(estado.sustrato, ahora, sustrato);
+    JsonObject medido_sustrato = sustrato["medido"].to<JsonObject>();
+    if (sustrato_ok) {
+      medido_sustrato["temperatura_c"] = estado.sustrato_c;
+    } else {
+      medido_sustrato["temperatura_c"] = nullptr;
+    }
   }
 
   // Lo que usa el lazo: T y HR del SHT45 ya corregidas, CO2 del SCD40. Sin respaldo entre sensores.

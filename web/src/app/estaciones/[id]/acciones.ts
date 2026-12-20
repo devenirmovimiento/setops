@@ -360,8 +360,8 @@ export async function cambiarAjustes(
 
   let original: Ajustes;
   try {
-    // Lo que vio la persona: con `deposito_sensor`, `sonda_sustrato`, `ventilador_potencia_pct`
-    // y `atomizadores_autoajuste` solo si el firmware los trae.
+    // Lo que vio la persona: con `deposito_sensor`, `sonda_sustrato`, `ventilador_potencia_pct`,
+    // `atomizadores_autoajuste` y `correccion_sustrato_c` solo si el firmware los trae.
     const visto: unknown = JSON.parse(String(datos.get("original") ?? ""));
     const r = combinarYValidarAjustes(ajustesDeFabricaComo(visto), visto);
     if (!r.ok) throw new Error("original no válido");
@@ -379,6 +379,10 @@ export async function cambiarAjustes(
     atomizadores_autoajuste: datos.get("atomizadores_autoajuste") !== null,
     ...(datos.get("ventilador_potencia_pct") !== null
       ? { ventilador_potencia_pct: String(datos.get("ventilador_potencia_pct")) }
+      : {}),
+    // Solo llega con la sonda marcada y un firmware con `correccion_sustrato`.
+    ...(datos.get("correccion_sustrato_c") !== null
+      ? { correccion_sustrato_c: String(datos.get("correccion_sustrato_c")) }
       : {}),
   });
   if (!leido.ok) return falloAjustes("Revisa los campos marcados; no se ha cambiado nada.", leido.detalles);

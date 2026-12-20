@@ -12,9 +12,11 @@ import {
   AJUSTES_DE_FABRICA,
   combinarYValidarAjustes,
   corregirSht45,
+  corregirSustrato,
   leerSalidasActivasBajo,
   mismasSalidas,
   sinCorreccionSht45,
+  sinCorreccionSustrato,
   sinPolaridad,
   sinPotenciaVentilador,
   sinAutoajuste,
@@ -277,6 +279,13 @@ export interface OpcionesSimulador {
    */
   sinCiclo?: boolean;
   /**
+   * Imita un firmware anterior al 0.28.0: sin la capacidad `correccion_sustrato`, sin
+   * `correccion_sustrato_c` en `/api/ajustes` (un `PUT` con él se rechaza como campo
+   * desconocido) y sin `sensores.sustrato.medido` en `/api/estado`. También lo hacen `sinCiclo`
+   * y los anteriores.
+   */
+  sinCorreccionSustrato?: boolean;
+  /**
    * El flotador del depósito está roto (cable cortado, atascado abajo): lee «sin agua» siempre,
    * haya o no. Los atomizadores se apagan con `sin_agua` y la bomba de rellenado llena hasta
    * agotar su tiempo y se bloquea (`sin_nivel`), como en el firmware. Con `sensorDeposito`.
@@ -294,6 +303,11 @@ export interface OpcionesSimulador {
    * sensor descalibrado, que es lo que la corrección de los ajustes compensa. De fábrica 0.
    */
   sesgoSht45?: { humedad_pct?: number; temperatura_c?: number };
+  /**
+   * Lo que la sonda del sustrato simulada mide de más (o de menos, en negativo): una DS18B20
+   * descalibrada, que es lo que compensa `correccion_sustrato_c`. De fábrica 0.
+   */
+  sesgoSustrato_c?: number;
   /** Generador aleatorio, para tests deterministas. Manda sobre `semilla`. */
   aleatorio?: () => number;
   /** Semilla del ruido de las medidas: con la misma, la misma serie. Sin ella, `Math.random`. */
@@ -629,6 +643,14 @@ export class EstacionSimulada {
    */
   readonly conCiclo: boolean;
   /**
+   * La corrección de calibración de la sonda del sustrato: `correccion_sustrato_c` en
+   * `/api/ajustes` y `sensores.sustrato.medido` (capacidad `correccion_sustrato`, firmware
+   * 0.28.0; opción `sinCorreccionSustrato`).
+   */
+  readonly conCorreccionSustrato: boolean;
+  /** Lo que la sonda del sustrato mide de más (opción `sesgoSustrato_c`). Se cambia en los tests. */
+  sesgoSustrato_c = 0;
+  /**
    * Las caídas de la WiFi desde el arranque, como `SeguimientoRed` del firmware: las cuenta
    * `paso()` mirando `sinRed`. Tras un arranque la placa aún no está conectada, así que el
    * primer segundo (o lo que tarde en responder) es tiempo sin red, no una caída.
@@ -857,6 +879,8 @@ export class EstacionSimulada {
     // Y el ciclo día y noche en la placa, después del diagnóstico de la red.
     this.conCiclo = this.conDiagnosticoRed && !(opciones.sinCiclo ?? false);
     if (this.conCiclo) this.funciones.ciclo = structuredClone(CICLO_DE_FABRICA);
+    this.conCorreccionSustrato = this.conCiclo && this.conSustrato && !(opciones.sinCorreccionSustrato ?? false);
+    this.sesgoSustrato_c = opciones.sesgoSustrato_c ?? 0;
     this.flotadorRoto = opciones.flotadorRoto ?? false;
     this.sesgoSht45 = {
       humedad_pct: opciones.sesgoSht45?.humedad_pct ?? 0,
@@ -892,7 +916,8 @@ export class EstacionSimulada {
       sonda_sustrato: opciones.sondaSustrato ?? false,
     };
     const conCorreccion = this.conCorreccionSht45 ? fabrica : sinCorreccionSht45(fabrica);
-    const conSonda = this.conSustrato ? conCorreccion : sinSondaSustrato(conCorreccion);
+    const conCorreccionDeLaSonda = this.conCorreccionSustrato ? conCorreccion : sinCorreccionSustrato(conCorreccion);
+    const conSonda = this.conSustrato ? conCorreccionDeLaSonda : sinSondaSustrato(conCorreccionDeLaSonda);
     const conPotenciaSola = this.conVentiladorPwm ? conSonda : sinPotenciaVentilador(conSonda);
     const conPotencia = this.conAutoajuste ? conPotenciaSola : sinAutoajuste(conPotenciaSola);
     const conocidos = this.conPolaridad
@@ -968,6 +993,9 @@ export class EstacionSimulada {
       if (!this.conCorreccionSht45 && typeof guardado === "object" && guardado !== null) {
         delete (guardado as Record<string, unknown>).correccion_humedad_pct;
         delete (guardado as Record<string, unknown>).correccion_temperatura_c;
+      }
+      if (!this.conCorreccionSustrato && typeof guardado === "object" && guardado !== null) {
+        delete (guardado as Record<string, unknown>).correccion_sustrato_c;
       }
       const r = combinarYValidarAjustes(fabrica, guardado);
       if (r.ok) return r.ajustes;
@@ -1355,6 +1383,7 @@ export class EstacionSimulada {
         ...(this.conAutoajuste ? [CAPACIDADES.autoajuste_rafaga] : []),
         ...(this.conDiagnosticoRed ? [CAPACIDADES.diagnostico_red] : []),
         ...(this.conCiclo ? [CAPACIDADES.ciclo] : []),
+        ...(this.conCorreccionSustrato ? [CAPACIDADES.correccion_sustrato] : []),
       ],
       ...(this.conOta
         ? { ota: { habilitado: this.claveOta !== null, particion: this.particion, confirmado: !this.otaAPrueba } }
@@ -2534,10 +2563,14 @@ export class EstacionSimulada {
     }
 
     // Sonda del sustrato: la temperatura real del aire (sin el ruido del SHT45) más el calor
-    // del micelio, en los escalones de 1/16 °C de una DS18B20. Sin tirar de this.aleatorio,
-    // para no mover la secuencia de los tests.
+    // del micelio y su sesgo, en los escalones de 1/16 °C de una DS18B20. Sin tirar de
+    // this.aleatorio, para no mover la secuencia de los tests. Como el firmware, publica lo
+    // medido con la corrección sumada y, aparte, lo medido.
     const conSonda = this.conSustrato && this.ajustes.sonda_sustrato === true;
     const sustratoOk = conSonda && this.sustratoCaidoDesde_s === null;
+    const sustratoMedido = sustratoOk
+      ? Math.round((this.temperatura_c + this.sustratoExceso_c + this.sesgoSustrato_c) * 16) / 16
+      : null;
     if (conSonda && this.sustratoCaidoDesde_s !== null) {
       fallos.push({
         sensor: ORIGEN_SUSTRATO,
@@ -2662,9 +2695,13 @@ export class EstacionSimulada {
           ? {
               sustrato: {
                 ok: sustratoOk,
-                temperatura_c: sustratoOk ? Math.round((this.temperatura_c + this.sustratoExceso_c) * 16) / 16 : null,
+                temperatura_c:
+                  sustratoMedido === null
+                    ? null
+                    : corregirSustrato(sustratoMedido, this.ajustes.correccion_sustrato_c ?? 0),
                 // La sonda se lee cada 5 s; caída, lo que lleva sin contestar.
                 edad_s: sustratoOk ? this.uptime_s % 5 : this.uptime_s - this.sustratoCaidoDesde_s!,
+                ...(this.conCorreccionSustrato ? { medido: { temperatura_c: sustratoMedido } } : {}),
               },
             }
           : {}),

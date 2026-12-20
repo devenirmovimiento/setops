@@ -9,6 +9,20 @@ publica: [docs/publicar.md](docs/publicar.md).
 
 ## Sin publicar
 
+- (firmware 0.28.0 y web) **Corrección de calibración de la sonda del sustrato.** Ajuste
+  nuevo `correccion_sustrato_c` en `/api/ajustes` (de −10 a 10 °C, un decimal como mucho, 0
+  de fábrica, guardado en la NVS) y capacidad `correccion_sustrato`: se suma a cada lectura
+  válida de la DS18B20 antes de publicarla en `sensores.sustrato.temperatura_c`, y lo medido
+  sin corregir va aparte en `sensores.sustrato.medido`. Hay DS18B20 no originales con un
+  desfase fijo de varios grados (la de la Estación 1 medía 4,3 °C de menos que el SHT45). No
+  cambia ninguna decisión de control: la sonda sigue solo informando. En la web, el campo
+  «Corrección de la sonda del sustrato» en Configuración › Instalación, solo con la sonda
+  marcada y un firmware que lo admita, con cómo calibrarla junto al SHT45 y lo que mide ahora
+  sin corregir; el cambio queda como evento de la estación. El simulador lo imita
+  (`--sesgo-sustrato`, `--sin-correccion-sustrato`). De paso, el firmware deja de rechazar
+  correcciones como `4.3` o `9.7` (las del SHT45 también): ArduinoJson las guarda como
+  `float` y la comprobación del decimal era demasiado estricta para ese error.
+
 ## Web 0.25.0 — 2026-12-16
 
 - (web) **El tema, con iconos, y una sola densidad.** Al pie de la barra lateral (y en «Más», en

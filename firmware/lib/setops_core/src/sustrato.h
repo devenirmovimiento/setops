@@ -27,6 +27,10 @@ constexpr uint32_t CONVERSION_MS = 800;
 // Cada cuánto se pide una medida. El sustrato cambia despacio; con este ritmo, tres
 // fallos seguidos (FALLOS_SEGUIDOS_PARA_CAIDO) son 15 s, dentro de EDAD_MAXIMA_S.
 constexpr uint32_t PERIODO_MS = 5000;
+// Límite de la corrección de calibración (ajuste `correccion_sustrato_c` de /api/ajustes).
+// Más ancho que el del SHT45: hay DS18B20 no originales que se desvían varios grados con
+// una diferencia fija, y eso es lo que se corrige.
+constexpr double CORRECCION_MAXIMA_C = 10.0;
 }  // namespace sustrato
 
 // Filtra una lectura de la sonda, en °C tal como la da la biblioteca. Devuelve Ninguno y
@@ -38,6 +42,13 @@ CodigoFallo interpretar_sustrato(double bruta_c, double& temperatura_c);
 // El código ROM de 8 bytes de una sonda de un hilo (familia, 6 de serie y CRC) como 16
 // cifras hexadecimales en mayúsculas, en el orden en que la sonda lo da: es su número de
 // serie en `GET /api/placa`.
+// La lectura válida de la sonda con la corrección de calibración sumada, que es la que se
+// publica en `sensores.sustrato.temperatura_c`. Se redondea a cuatro decimales (la sonda
+// da dieciseisavos y la corrección décimas, así que no se pierde nada y no sale ruido
+// binario en el JSON); con la corrección a 0 devuelve la medida tal cual. Ningún
+// actuador la mira.
+double corregir_sustrato(double medida_c, double correccion_c);
+
 std::string serie_un_hilo(const uint8_t rom[8]);
 
 // Lo que le toca hacer al bus en esta vuelta de loop().

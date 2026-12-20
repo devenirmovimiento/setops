@@ -268,7 +268,7 @@ void test_info() {
   TEST_ASSERT_EQUAL(200, r.codigo);
   TEST_ASSERT_EQUAL_STRING(
       "{\"nombre\":\"caja1\",\"mac\":\"24:6F:28:A1:B2:C3\",\"version\":\"0.1.0\",\"api\":1,"
-      "\"hardware\":\"esp32-devkit-38\",\"auth\":\"ninguna\",\"capacidades\":[\"consignas\",\"ota\",\"diagnostico\",\"ajustes\",\"calibracion_co2\",\"pausa\",\"prueba\",\"fuera_de_servicio\",\"rafagas\",\"historial\",\"nombre\",\"registro\",\"deposito\",\"sustrato\",\"ventilador_pwm\",\"polaridad\",\"prueba_fuera_de_servicio\",\"placa\",\"correccion_sht45\",\"composicion\",\"composicion_pines\",\"salidas_extra\",\"hora\",\"luz\",\"recirculacion\",\"rellenado\",\"manual\",\"nvs\",\"autoajuste_rafaga\",\"diagnostico_red\",\"ciclo\"],"
+      "\"hardware\":\"esp32-devkit-38\",\"auth\":\"ninguna\",\"capacidades\":[\"consignas\",\"ota\",\"diagnostico\",\"ajustes\",\"calibracion_co2\",\"pausa\",\"prueba\",\"fuera_de_servicio\",\"rafagas\",\"historial\",\"nombre\",\"registro\",\"deposito\",\"sustrato\",\"ventilador_pwm\",\"polaridad\",\"prueba_fuera_de_servicio\",\"placa\",\"correccion_sht45\",\"composicion\",\"composicion_pines\",\"salidas_extra\",\"hora\",\"luz\",\"recirculacion\",\"rellenado\",\"manual\",\"nvs\",\"autoajuste_rafaga\",\"diagnostico_red\",\"ciclo\",\"correccion_sustrato\"],"
       "\"ota\":{\"habilitado\":true,"
       "\"particion\":\"app1\",\"confirmado\":false}}",
       r.cuerpo.c_str());
@@ -278,7 +278,7 @@ void test_capacidades_en_info_y_en_el_txt_de_mdns() {
   JsonDocument d;
   TEST_ASSERT_TRUE(deserializeJson(d, pedir("GET", "/api/info").cuerpo) == DeserializationError::Ok);
   JsonArrayConst lista = d["capacidades"].as<JsonArrayConst>();
-  TEST_ASSERT_EQUAL(31, lista.size());
+  TEST_ASSERT_EQUAL(32, lista.size());
   TEST_ASSERT_EQUAL_STRING(capacidad::CONSIGNAS, lista[0].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::OTA, lista[1].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::DIAGNOSTICO, lista[2].as<const char*>());
@@ -307,6 +307,7 @@ void test_capacidades_en_info_y_en_el_txt_de_mdns() {
   TEST_ASSERT_EQUAL_STRING(capacidad::NVS, lista[27].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::DIAGNOSTICO_RED, lista[29].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::CICLO, lista[30].as<const char*>());
+  TEST_ASSERT_EQUAL_STRING(capacidad::CORRECCION_SUSTRATO, lista[31].as<const char*>());
   // Sin contraseña de OTA la capacidad sigue: es lo que sabe hacer el firmware.
   TEST_ASSERT_FALSE(d["ota"]["habilitado"].as<bool>());
   TEST_ASSERT_EQUAL_STRING("consignas,ota,diagnostico,ajustes,calibracion_co2,pausa,prueba,fuera_de_servicio,rafagas,historial,nombre,registro,deposito,sustrato,ventilador_pwm,polaridad,prueba_fuera_de_servicio,placa,correccion_sht45,composicion,composicion_pines", capacidades_txt().c_str());
@@ -631,7 +632,7 @@ void test_metodo_no_permitido_lleva_allow() {
 const char* const AJUSTES_FABRICA =
     "{\"calentador_instalado\":true,\"altitud_m\":0,\"co2_autocalibracion\":false,"
     "\"deposito_sensor\":false,\"sonda_sustrato\":false,"
-    "\"ventilador_potencia_pct\":100,\"atomizadores_autoajuste\":true,\"correccion_humedad_pct\":0,\"correccion_temperatura_c\":0,\"salidas_activas_bajo\":[]}";
+    "\"ventilador_potencia_pct\":100,\"atomizadores_autoajuste\":true,\"correccion_humedad_pct\":0,\"correccion_temperatura_c\":0,\"correccion_sustrato_c\":0,\"salidas_activas_bajo\":[]}";
 
 Respuesta put_ajustes(const std::string& cuerpo, const char* tipo = "application/json") {
   return put(cuerpo, tipo, "/api/ajustes");
@@ -650,7 +651,7 @@ void test_put_ajustes_parcial() {
   const char* esperado =
       "{\"calentador_instalado\":false,\"altitud_m\":620,\"co2_autocalibracion\":false,"
       "\"deposito_sensor\":false,\"sonda_sustrato\":false,"
-    "\"ventilador_potencia_pct\":100,\"atomizadores_autoajuste\":true,\"correccion_humedad_pct\":0,\"correccion_temperatura_c\":0,\"salidas_activas_bajo\":[]}";
+    "\"ventilador_potencia_pct\":100,\"atomizadores_autoajuste\":true,\"correccion_humedad_pct\":0,\"correccion_temperatura_c\":0,\"correccion_sustrato_c\":0,\"salidas_activas_bajo\":[]}";
   TEST_ASSERT_EQUAL_STRING(esperado, r.cuerpo.c_str());
   TEST_ASSERT_EQUAL(1, ajustes_guardados);
   TEST_ASSERT_FALSE(ultimos_ajustes_guardados.calentador_instalado);
@@ -1500,7 +1501,7 @@ void test_put_ajustes_pone_la_correccion_del_sht45() {
   TEST_ASSERT_EQUAL_STRING(
       "{\"calentador_instalado\":true,\"altitud_m\":0,\"co2_autocalibracion\":false,"
       "\"deposito_sensor\":false,\"sonda_sustrato\":false,\"ventilador_potencia_pct\":100,\"atomizadores_autoajuste\":true,"
-      "\"correccion_humedad_pct\":-2.5,\"correccion_temperatura_c\":0.4,"
+      "\"correccion_humedad_pct\":-2.5,\"correccion_temperatura_c\":0.4,\"correccion_sustrato_c\":0,"
       "\"salidas_activas_bajo\":[]}",
       r.cuerpo.c_str());
   TEST_ASSERT_EQUAL_DOUBLE(-2.5, ajustes.correccion_humedad_pct);
@@ -1560,7 +1561,7 @@ void test_put_ajustes_activa_el_sensor_de_nivel() {
   TEST_ASSERT_EQUAL_STRING(
       "{\"calentador_instalado\":true,\"altitud_m\":0,\"co2_autocalibracion\":false,"
       "\"deposito_sensor\":true,\"sonda_sustrato\":false,"
-    "\"ventilador_potencia_pct\":100,\"atomizadores_autoajuste\":true,\"correccion_humedad_pct\":0,\"correccion_temperatura_c\":0,\"salidas_activas_bajo\":[]}",
+    "\"ventilador_potencia_pct\":100,\"atomizadores_autoajuste\":true,\"correccion_humedad_pct\":0,\"correccion_temperatura_c\":0,\"correccion_sustrato_c\":0,\"salidas_activas_bajo\":[]}",
       r.cuerpo.c_str());
   TEST_ASSERT_TRUE(ajustes.deposito_sensor);
   TEST_ASSERT_TRUE(ultimos_ajustes_guardados.deposito_sensor);
@@ -1573,7 +1574,7 @@ void test_put_ajustes_cambia_la_potencia_del_ventilador() {
   TEST_ASSERT_EQUAL(200, r.codigo);
   TEST_ASSERT_EQUAL_STRING(
       "{\"calentador_instalado\":true,\"altitud_m\":0,\"co2_autocalibracion\":false,"
-      "\"deposito_sensor\":false,\"sonda_sustrato\":false,\"ventilador_potencia_pct\":60,\"atomizadores_autoajuste\":true,\"correccion_humedad_pct\":0,\"correccion_temperatura_c\":0,\"salidas_activas_bajo\":[]}",
+      "\"deposito_sensor\":false,\"sonda_sustrato\":false,\"ventilador_potencia_pct\":60,\"atomizadores_autoajuste\":true,\"correccion_humedad_pct\":0,\"correccion_temperatura_c\":0,\"correccion_sustrato_c\":0,\"salidas_activas_bajo\":[]}",
       r.cuerpo.c_str());
   TEST_ASSERT_EQUAL(60, ajustes.ventilador_potencia_pct);
   TEST_ASSERT_EQUAL(60, ultimos_ajustes_guardados.ventilador_potencia_pct);
@@ -1652,7 +1653,7 @@ void test_put_ajustes_activa_la_sonda_del_sustrato() {
   TEST_ASSERT_EQUAL_STRING(
       "{\"calentador_instalado\":true,\"altitud_m\":0,\"co2_autocalibracion\":false,"
       "\"deposito_sensor\":false,\"sonda_sustrato\":true,"
-    "\"ventilador_potencia_pct\":100,\"atomizadores_autoajuste\":true,\"correccion_humedad_pct\":0,\"correccion_temperatura_c\":0,\"salidas_activas_bajo\":[]}",
+    "\"ventilador_potencia_pct\":100,\"atomizadores_autoajuste\":true,\"correccion_humedad_pct\":0,\"correccion_temperatura_c\":0,\"correccion_sustrato_c\":0,\"salidas_activas_bajo\":[]}",
       r.cuerpo.c_str());
   TEST_ASSERT_TRUE(ajustes.sonda_sustrato);
   TEST_ASSERT_TRUE(ultimos_ajustes_guardados.sonda_sustrato);
@@ -1686,11 +1687,62 @@ void test_estado_con_la_sonda_del_sustrato_leyendo() {
   TEST_ASSERT_NOT_NULL(std::strstr(
       r.cuerpo.c_str(),
       "\"deposito\":{\"instalado\":false,\"ok\":null},"
-      "\"sustrato\":{\"ok\":true,\"temperatura_c\":24.5625,\"edad_s\":4}},"
+      "\"sustrato\":{\"ok\":true,\"temperatura_c\":24.5625,\"edad_s\":4,"
+      "\"medido\":{\"temperatura_c\":24.5625}}},"
       "\"control\":{\"temperatura_c\":21.4,\"humedad_pct\":91.2,\"co2_ppm\":734},"));
   JsonDocument d;
   deserializeJson(d, r.cuerpo);
   TEST_ASSERT_EQUAL(0, d["fallos"].size());
+}
+
+void test_put_ajustes_pone_la_correccion_de_la_sonda_del_sustrato() {
+  Respuesta r = put_ajustes("{\"correccion_sustrato_c\": 4.3}");
+  TEST_ASSERT_EQUAL(200, r.codigo);
+  TEST_ASSERT_NOT_NULL(std::strstr(r.cuerpo.c_str(), "\"correccion_sustrato_c\":4.3,"));
+  TEST_ASSERT_EQUAL_DOUBLE(4.3, ajustes.correccion_sustrato_c);
+  TEST_ASSERT_EQUAL_DOUBLE(4.3, ultimos_ajustes_guardados.correccion_sustrato_c);
+  // Fuera de rango o con dos decimales, 422 como las del SHT45, y no cambia nada.
+  r = put_ajustes("{\"correccion_sustrato_c\": 10.5, \"altitud_m\": 300}");
+  espera_error(r, 422, "ajuste_invalido");
+  JsonDocument d;
+  deserializeJson(d, r.cuerpo);
+  TEST_ASSERT_EQUAL_STRING("correccion_sustrato_c",
+                           d["error"]["detalles"][0]["campo"].as<const char*>());
+  TEST_ASSERT_EQUAL_STRING("debe estar entre -10 y 10",
+                           d["error"]["detalles"][0]["motivo"].as<const char*>());
+  espera_error(put_ajustes("{\"correccion_sustrato_c\": -4.35}"), 422, "ajuste_invalido");
+  TEST_ASSERT_EQUAL_DOUBLE(4.3, ajustes.correccion_sustrato_c);
+  TEST_ASSERT_EQUAL(0, ajustes.altitud_m);
+}
+
+void test_estado_publica_la_sonda_del_sustrato_corregida_y_aparte_lo_medido() {
+  JsonDocument sin_correccion;
+  foto.sustrato_instalada = true;
+  foto.sustrato = SeguimientoSensor(0);
+  foto.sustrato.lectura_valida(86408);
+  foto.sustrato_c = 20.0625;
+  deserializeJson(sin_correccion, pedir("GET", "/api/estado").cuerpo);
+
+  foto.correccion_sustrato_c = 4.3;
+  Respuesta r = pedir("GET", "/api/estado");
+  // Cuatro decimales como mucho, sin ruido binario.
+  TEST_ASSERT_NOT_NULL(std::strstr(r.cuerpo.c_str(),
+                                   "\"sustrato\":{\"ok\":true,\"temperatura_c\":24.3625,"
+                                   "\"edad_s\":4,\"medido\":{\"temperatura_c\":20.0625}}"));
+  JsonDocument d;
+  deserializeJson(d, r.cuerpo);
+  // La sonda solo informa: ni los actuadores ni lo que usa el lazo cambian.
+  TEST_ASSERT_TRUE(d["actuadores"] == sin_correccion["actuadores"]);
+  TEST_ASSERT_TRUE(d["control"] == sin_correccion["control"]);
+  TEST_ASSERT_TRUE(d["sensores"]["sht45"] == sin_correccion["sensores"]["sht45"]);
+
+  // Caída: null en las dos, nunca la última lectura ni la corrección sola.
+  for (uint8_t i = 0; i < FALLOS_SEGUIDOS_PARA_CAIDO; i++) {
+    foto.sustrato.fallo(86409, CodigoFallo::SinRespuesta);
+  }
+  deserializeJson(d, pedir("GET", "/api/estado").cuerpo);
+  TEST_ASSERT_TRUE(d["sensores"]["sustrato"]["temperatura_c"].isNull());
+  TEST_ASSERT_TRUE(d["sensores"]["sustrato"]["medido"]["temperatura_c"].isNull());
 }
 
 void test_estado_con_la_sonda_del_sustrato_caida_avisa_y_no_toca_los_actuadores() {
@@ -2793,6 +2845,8 @@ int main(int, char**) {
   RUN_TEST(test_put_ajustes_activa_la_sonda_del_sustrato);
   RUN_TEST(test_estado_sin_sonda_del_sustrato_no_trae_el_grupo);
   RUN_TEST(test_estado_con_la_sonda_del_sustrato_leyendo);
+  RUN_TEST(test_put_ajustes_pone_la_correccion_de_la_sonda_del_sustrato);
+  RUN_TEST(test_estado_publica_la_sonda_del_sustrato_corregida_y_aparte_lo_medido);
   RUN_TEST(test_estado_con_la_sonda_del_sustrato_caida_avisa_y_no_toca_los_actuadores);
   RUN_TEST(test_pausar_corta_la_prueba_en_curso);
   RUN_TEST(test_prueba_con_otros_metodos_da_405_y_mientras_arranca_503);

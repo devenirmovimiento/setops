@@ -336,6 +336,13 @@ con la temperatura del aire, y si la sonda falla no se apaga ni se bloquea nada.
   haber medido, que suelen delatar un cable flojo o una alimentación justa
   (`firmware/lib/setops_core/src/sustrato.h`). Precisión de la sonda: ±0,5 °C entre −10 y
   85 °C según su hoja de datos; compárala con un termómetro al montarla.
+- **Calibrarla**: hay DS18B20 no originales que miden varios grados de menos (o de más),
+  siempre con la misma diferencia. Antes de clavarla, déjala pegada al SHT45 unos minutos,
+  hasta que las dos lecturas se estabilicen, y pon la diferencia (lo que marca el SHT45
+  menos lo que marca la sonda; con una que mide 4,3 °C de menos, `+4,3`) en «Corrección de
+  la sonda del sustrato», en los mismos ajustes (`correccion_sustrato_c`, de −10 a 10 °C,
+  firmware 0.28.0 o posterior). Se suma a cada lectura; el panel enseña también lo medido
+  sin corregir. No cambia nada del control.
 - **La alerta**: la web avisa («sustrato demasiado caliente») si pasa de 30 °C durante
   30 min (`SETOPS_ALERTA_SUSTRATO_C` y `SETOPS_ALERTA_SUSTRATO_MIN`, en `web/README.md`).
 

@@ -8,6 +8,7 @@ import {
   ALTITUD_MINIMA_M,
   CAMPOS_CORRECCION,
   CORRECCION_HUMEDAD_MAXIMA_PCT,
+  CORRECCION_SUSTRATO_MAXIMA_C,
   CORRECCION_TEMPERATURA_MAXIMA_C,
   combinarYValidarAjustes,
   conCorreccionSht45,
@@ -40,6 +41,11 @@ export interface ValoresAjustes {
   ventilador_potencia_pct?: string;
   /** Solo si el firmware lo trae (capacidad `autoajuste_rafaga`). */
   atomizadores_autoajuste?: boolean;
+  /**
+   * Solo si el firmware lo trae (capacidad `correccion_sustrato`). Se lee solo con la sonda
+   * marcada: sin ella el campo no se enseña y la corrección guardada no cambia.
+   */
+  correccion_sustrato_c?: string;
 }
 
 export const ETIQUETAS_AJUSTES: Record<keyof Ajustes, string> = {
@@ -52,6 +58,7 @@ export const ETIQUETAS_AJUSTES: Record<keyof Ajustes, string> = {
   atomizadores_autoajuste: "Autoajuste de la ráfaga de niebla",
   correccion_humedad_pct: "Corrección de la humedad del SHT45",
   correccion_temperatura_c: "Corrección de la temperatura del SHT45",
+  correccion_sustrato_c: "Corrección de la sonda del sustrato",
   salidas_activas_bajo: "Salidas activas a nivel bajo",
 };
 
@@ -60,10 +67,12 @@ const UNIDADES_AJUSTES: Partial<Record<keyof Ajustes, string>> = {
   ventilador_potencia_pct: "%",
   correccion_humedad_pct: "%",
   correccion_temperatura_c: "°C",
+  correccion_sustrato_c: "°C",
 };
 
-function esCorreccion(campo: string): campo is CampoCorreccion {
-  return campo in CAMPOS_CORRECCION;
+/** Las correcciones de calibración (las del SHT45 y la de la sonda del sustrato) llevan signo. */
+function esCorreccion(campo: string): campo is CampoCorreccion | "correccion_sustrato_c" {
+  return campo in CAMPOS_CORRECCION || campo === "correccion_sustrato_c";
 }
 
 /** Una corrección o una diferencia con su signo: «+1,5», «−0,3», «0». */
@@ -77,6 +86,13 @@ export const TEXTO_RANGO_CORRECCION: Record<CampoCorreccion, string> = {
   correccion_humedad_pct: `De −${CORRECCION_HUMEDAD_MAXIMA_PCT} a ${CORRECCION_HUMEDAD_MAXIMA_PCT} %, con un decimal`,
   correccion_temperatura_c: `De −${CORRECCION_TEMPERATURA_MAXIMA_C} a ${CORRECCION_TEMPERATURA_MAXIMA_C} °C, con un decimal`,
 };
+
+export const TEXTO_RANGO_CORRECCION_SUSTRATO = `De −${CORRECCION_SUSTRATO_MAXIMA_C} a ${CORRECCION_SUSTRATO_MAXIMA_C} °C, con un decimal`;
+
+/** Un número con decimales como se escribe en un campo: «0», «4,3», «-0,5». */
+function textoDecimal(n: number | undefined): string {
+  return String(n ?? 0).replace(".", ",");
+}
 
 export const TEXTO_RANGO_ALTITUD = `Entero de ${ALTITUD_MINIMA_M} a ${ALTITUD_MAXIMA_M.toLocaleString("es-ES")} m`;
 export const TEXTO_RANGO_REFERENCIA = `Entero de ${REFERENCIA_CO2_MINIMA_PPM} a ${REFERENCIA_CO2_MAXIMA_PPM.toLocaleString("es-ES")} ppm`;
@@ -92,6 +108,7 @@ export function valoresAjustesDesde(a: Ajustes): ValoresAjustes {
       ? { ventilador_potencia_pct: String(a.ventilador_potencia_pct) }
       : {}),
     ...(a.atomizadores_autoajuste !== undefined ? { atomizadores_autoajuste: a.atomizadores_autoajuste } : {}),
+    ...(a.correccion_sustrato_c !== undefined ? { correccion_sustrato_c: textoDecimal(a.correccion_sustrato_c) } : {}),
   };
 }
 
@@ -190,6 +207,24 @@ export function validarFormularioAjustes(base: Ajustes, valores: ValoresAjustes)
     }
     potencia = leida;
   }
+  // La corrección de la sonda, solo con un firmware que la trae y con la sonda marcada (si
+  // no, el campo no se ve y se queda la guardada).
+  let correccionSustrato: number | undefined = base.correccion_sustrato_c;
+  if (base.correccion_sustrato_c !== undefined && valores.sonda_sustrato && valores.correccion_sustrato_c !== undefined) {
+    const leida = leerDecimal(valores.correccion_sustrato_c);
+    if (typeof leida !== "number") {
+      return {
+        ok: false,
+        detalles: [
+          {
+            campo: "correccion_sustrato_c",
+            motivo: leida === "vacio" ? "falta el valor (0 es sin corrección)" : "no es un número",
+          },
+        ],
+      };
+    }
+    correccionSustrato = leida;
+  }
   const leidos: Ajustes = {
     calentador_instalado: valores.calentador_instalado,
     altitud_m: altitud,
@@ -201,6 +236,7 @@ export function validarFormularioAjustes(base: Ajustes, valores: ValoresAjustes)
     ...(base.atomizadores_autoajuste !== undefined
       ? { atomizadores_autoajuste: valores.atomizadores_autoajuste ?? false }
       : {}),
+    ...(correccionSustrato !== undefined ? { correccion_sustrato_c: correccionSustrato } : {}),
   };
   const cambio: AjustesParciales = {};
   for (const k of Object.keys(leidos) as (keyof Ajustes)[]) {
@@ -262,10 +298,9 @@ export interface ValoresCorreccion {
 
 /** La corrección en uso como texto para el formulario: «0», «1,5», «-0,3». */
 export function valoresCorreccionDesde(a: Ajustes): ValoresCorreccion {
-  const texto = (n: number | undefined) => String(n ?? 0).replace(".", ",");
   return {
-    correccion_humedad_pct: texto(a.correccion_humedad_pct),
-    correccion_temperatura_c: texto(a.correccion_temperatura_c),
+    correccion_humedad_pct: textoDecimal(a.correccion_humedad_pct),
+    correccion_temperatura_c: textoDecimal(a.correccion_temperatura_c),
   };
 }
 
