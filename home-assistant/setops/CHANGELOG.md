@@ -6,6 +6,11 @@ en las secciones «Web». Aquí solo lo propio de la app.
 
 ## Sin publicar
 
+## 0.26.0 — 2026-12-20
+
+- Sin cambios propios de la app: la portada destaca las cajas que piden atención, «Preparar
+  para entregar» una estación y la corrección de calibración de la sonda del sustrato.
+
 ## 0.25.0 — 2026-12-16
 
 - Una sola densidad, la compacta (ya no se elige), y el tema con un conmutador de iconos
