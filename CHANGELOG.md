@@ -9,6 +9,8 @@ publica: [docs/publicar.md](docs/publicar.md).
 
 ## Sin publicar
 
+## Web 0.26.0 — 2026-12-20
+
 - (web) **El buscador encuentra los ajustes.** La paleta (Ctrl+K) y `/buscar` tienen un grupo
   nuevo, «Ajustes», por encima de «Páginas»: cada sección de ajustes o acciones de cada estación
   por sus palabras clave («sonda», «sustrato», «calentador», «altitud» o «calibrar» dan
@@ -35,6 +37,22 @@ publica: [docs/publicar.md](docs/publicar.md).
   Lleva la ficha de entrega para imprimir (nombre de red, MAC, firmware, composición, ajustes,
   consignas y el enlace a `docs/traspaso.md`) y termina con el CSV y «Quitar esta estación»,
   con el aviso de que la app de Home Assistant la vuelve a encontrar por mDNS si sigue enchufada.
+- (firmware 0.28.0 y web) **Corrección de calibración de la sonda del sustrato.** Ajuste
+  nuevo `correccion_sustrato_c` en `/api/ajustes` (de −10 a 10 °C, un decimal como mucho, 0
+  de fábrica, guardado en la NVS) y capacidad `correccion_sustrato`: se suma a cada lectura
+  válida de la DS18B20 antes de publicarla en `sensores.sustrato.temperatura_c`, y lo medido
+  sin corregir va aparte en `sensores.sustrato.medido`. Hay DS18B20 no originales con un
+  desfase fijo de varios grados (la de la Estación 1 medía 4,3 °C de menos que el SHT45). No
+  cambia ninguna decisión de control: la sonda sigue solo informando. En la web, el campo
+  «Corrección de la sonda del sustrato» en Configuración › Instalación, solo con la sonda
+  marcada y un firmware que lo admita, con cómo calibrarla junto al SHT45 y lo que mide ahora
+  sin corregir; el cambio queda como evento de la estación. El simulador lo imita
+  (`--sesgo-sustrato`, `--sin-correccion-sustrato`). De paso, el firmware deja de rechazar
+  correcciones como `4.3` o `9.7` (las del SHT45 también): ArduinoJson las guarda como
+  `float` y la comprobación del decimal era demasiado estricta para ese error.
+
+## Firmware 0.28.0 — 2026-12-20
+
 - (firmware 0.28.0 y web) **Corrección de calibración de la sonda del sustrato.** Ajuste
   nuevo `correccion_sustrato_c` en `/api/ajustes` (de −10 a 10 °C, un decimal como mucho, 0
   de fábrica, guardado en la NVS) y capacidad `correccion_sustrato`: se suma a cada lectura
