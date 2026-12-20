@@ -9,7 +9,7 @@ import { textoBytes } from "@/lib/placas";
 import { ahoraSegundos, fechaHoraFormulario } from "@/lib/cultivos";
 import { informeActivado } from "@/lib/informes";
 import { leerRetencion } from "@/lib/mantenimiento-historico";
-import { SUBSECCIONES_SISTEMA, tituloSubseccion, TITULO_SISTEMA } from "@/lib/secciones-web";
+import { GRUPOS_AJUSTES, SUBSECCIONES_SISTEMA, tituloSubseccion, TITULO_SISTEMA } from "@/lib/secciones-web";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { listarEstaciones } from "@/lib/estaciones";
 import { carpetaFirmware, firmwareDisponible } from "@/lib/firmware-disponible";
@@ -57,20 +57,6 @@ function haceDesdeAhora(t_s: number): string {
 async function origenDeLaPeticion(): Promise<string | null> {
   return origenDeCabeceras(await headers());
 }
-
-/** Los grupos de Ajustes, en su orden: el índice lateral y el acordeón del móvil. */
-const GRUPOS_AJUSTES = [
-  { id: "estaciones", titulo: "Estaciones" },
-  { id: "alertas", titulo: "Alertas e informe" },
-  { id: "consumo", titulo: "Agua y energía" },
-  { id: "etiquetas", titulo: "Etiquetas con QR" },
-  { id: "calendario", titulo: "Calendario en otras aplicaciones" },
-  { id: "copia", titulo: "Copia de seguridad" },
-  { id: "atajos", titulo: "Atajos de teclado" },
-  { id: "aplicacion", titulo: "Como aplicación" },
-  { id: "acceso", titulo: "Acceso" },
-  { id: "despliegue", titulo: "Solo desde el despliegue" },
-] as const;
 
 /** Anclas de cuando Ajustes llevaba también lo que ahora tiene pestaña propia o está en Referencia. */
 const ANCLAS_MOVIDAS: Record<string, string> = {

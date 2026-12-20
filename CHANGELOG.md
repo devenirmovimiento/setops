@@ -9,6 +9,14 @@ publica: [docs/publicar.md](docs/publicar.md).
 
 ## Sin publicar
 
+- (web) **El buscador encuentra los ajustes.** La paleta (Ctrl+K) y `/buscar` tienen un grupo
+  nuevo, «Ajustes», por encima de «Páginas»: cada sección de ajustes o acciones de cada estación
+  por sus palabras clave («sonda», «sustrato», «calentador», «altitud» o «calibrar» dan
+  «Instalación de caja1»; «calibrar», también la corrección del SHT45; «luz», «Luz, aire y
+  bomba») y los grupos de Ajustes de «Sistema» («copia» da «Copia de seguridad»). Lleva al ancla
+  de la sección, que llega abierta aunque vaya plegada, también en el móvil. Solo ofrece las
+  secciones que la caja tiene («Token», solo donde lo pide o hay uno guardado), no busca en
+  ningún valor de la estación y no pregunta nada a la placa.
 - (web) **La portada destaca las cajas que piden atención.** La tesela de una caja con algo
   grave lleva el borde del peligro (variante nueva `peligro` de `Tarjeta`), la de una con
   avisos el del aviso y la de una que no responde va hundida, con el borde discontinuo; en
