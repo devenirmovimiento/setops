@@ -2,7 +2,7 @@
 
 // La paleta de comandos: el buscador global de la web. Se abre con Ctrl+K (⌘K en Mac) o con
 // «Buscar» en la barra lateral, y encuentra cultivos, estaciones, tareas, recetas, especies,
-// anotaciones del diario, páginas y acciones frecuentes (src/lib/busqueda.ts).
+// anotaciones del diario, páginas, acciones frecuentes y ajustes (src/lib/busqueda.ts).
 //
 // Es un modal (`<dialog>`, como el de confirmación) con el patrón accesible de combobox con
 // lista: el foco no sale del campo; las flechas mueven la opción activa (`aria-activedescendant`),
@@ -184,7 +184,7 @@ export function DialogoPaleta({ alCerrar, inicial }: { alCerrar: () => void; ini
         }}
       >
         <label htmlFor={`${id}-campo`} className="solo-lector">
-          Buscar cultivos, estaciones, tareas, recetas, especies, anotaciones, páginas y acciones
+          Buscar cultivos, estaciones, tareas, recetas, especies, anotaciones, páginas, acciones y ajustes
         </label>
         <input
           id={`${id}-campo`}

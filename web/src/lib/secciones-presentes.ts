@@ -1,0 +1,28 @@
+// Qué secciones del panel tiene una estación: las mismas condiciones con las que su componente
+// no pinta nada. Sin React: la usan el panel (src/app/estaciones/[id]/panel.tsx) y el buscador
+// (src/lib/busqueda.ts), que así no ofrece «Token» ni «Luz, aire y bomba» donde no están.
+
+import { CAPACIDADES } from "./api-estacion/tipos";
+import { pideToken, tieneCapacidad, type Estacion } from "./estaciones";
+import type { IdSeccionEstacion } from "./secciones-estacion";
+
+export type SeccionesPresentes = Partial<Record<IdSeccionEstacion, boolean>>;
+
+/**
+ * Las secciones que esta estación no tiene, a `false` (lo que no se nombra, está; lo lee
+ * `seccionesDe`). `capacidades` null = aún sin leer (alta anterior). `conCultivo`: tiene un
+ * cultivo en curso (la sección «Anotar»).
+ */
+export function seccionesPresentes(
+  estacion: Pick<Estacion, "capacidades" | "auth" | "tiene_token">,
+  conCultivo: boolean,
+): SeccionesPresentes {
+  return {
+    pausa: tieneCapacidad(estacion, CAPACIDADES.pausa),
+    servicio: estacion.capacidades !== null,
+    anotar: conCultivo,
+    token: pideToken(estacion) || estacion.tiene_token,
+    arranques: tieneCapacidad(estacion, CAPACIDADES.registro),
+    funciones: [CAPACIDADES.luz, CAPACIDADES.recirculacion, CAPACIDADES.rellenado].some((x) => tieneCapacidad(estacion, x)),
+  };
+}

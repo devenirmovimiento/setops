@@ -8,7 +8,8 @@ en las secciones «Web». Aquí solo lo propio de la app.
 
 ## 0.26.0 — 2026-12-20
 
-- Sin cambios propios de la app: la portada destaca las cajas que piden atención, «Preparar
+- Sin cambios propios de la app: el buscador encuentra los ajustes, la portada destaca las
+  cajas que piden atención, «Preparar
   para entregar» una estación y la corrección de calibración de la sonda del sustrato.
 
 ## 0.25.0 — 2026-12-16
