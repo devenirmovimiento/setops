@@ -50,6 +50,10 @@ empezar](https://setops.devenirmovimiento.es/empezar)** (en una instalación, `/
    panel y acaba la puesta en marcha de la guía: composición, prueba de salidas, altitud y
    calibración del CO₂ y una prueba de 48 horas.
 
+**¿Te han dado una caja ya montada, o vas a entregar una tuya?** Viene con su composición,
+sus ajustes y sus consignas: basta con ponerle tu WiFi, darla de alta y fijar tu contraseña de
+actualización. Los pasos de quien entrega y de quien recibe, en [docs/traspaso.md](docs/traspaso.md).
+
 Sin Docker ni Home Assistant, desde un clon del repositorio: `scripts/actualizar.sh` y
 [web/README.md](web/README.md).
 
