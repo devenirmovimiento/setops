@@ -1,6 +1,6 @@
 // npm run simulador -- [--estaciones 2] [--nombre caja1] [--puerto 8081]
 //                      [--sin-calentador] [--fallo sht45|scd40] [--bus CODIGO] [--sin-agua] [--sin-rafagas] [--sin-nombre] [--sin-placa] [--sin-correccion]
-//                      [--sin-composicion] [--sin-salidas-extra] [--sin-hora] [--sin-manual] [--sin-autoajuste] [--sin-diagnostico-red] [--sin-ciclo] [--salida-extra ID:FUNCION:PIN]
+//                      [--sin-composicion] [--sin-salidas-extra] [--sin-hora] [--sin-manual] [--sin-autoajuste] [--sin-diagnostico-red] [--sin-ciclo] [--sin-correccion-sustrato] [--salida-extra ID:FUNCION:PIN]
 //                      [--flotador-roto]
 //                      [--sensor-deposito] [--sin-deposito] [--sonda-sustrato] [--sin-ventilador-pwm]
 //                      [--reles] [--sin-polaridad]
@@ -108,6 +108,10 @@ Uso: npm run simulador -- [opciones]
                       ciclo día y noche de las consignas lo lleva la estación: cambia de tramo
                       con su hora de pared aunque la web esté parada; con ella, la web le
                       escribe las consignas de cada tramo, como antes.
+  --sin-correccion-sustrato
+                      Imita un firmware anterior al 0.28.0: sin la capacidad
+                      «correccion_sustrato» (sin «correccion_sustrato_c» en los ajustes ni
+                      «sensores.sustrato.medido» en el estado).
   --salida-extra ID:FUNCION:PIN
                       La primera estación arranca con esa salida añadida (si no tiene otra
                       composición guardada), p. ej. «atomizador_c:humedad:13», «luz_1:luz:13»
@@ -117,6 +121,9 @@ Uso: npm run simulador -- [opciones]
                       tiempo y se bloquea, como en el firmware. Con --sensor-deposito.
   --sesgo-sht45 HR,T  El SHT45 de la primera estación mide de más: tantos puntos de humedad y
                       tantos grados (p. ej. «2.5,-0.4»). Es lo que la corrección compensa.
+  --sesgo-sustrato T  La sonda del sustrato de la primera estación mide T grados de más (de
+                      menos si es negativo, p. ej. «-4.3»). Es lo que compensa
+                      «correccion_sustrato_c». Con --sonda-sustrato.
   --sin-mdns          No anunciar por mDNS (dar de alta a mano con 127.0.0.1:PUERTO).
   --fuera-de-servicio La última estación arranca fuera de servicio (montada pero sin usar:
                       no regula nada), si no tiene otra cosa guardada.
@@ -194,6 +201,8 @@ const { values } = parseArgs({
     "sin-autoajuste": { type: "boolean", default: false },
     "sin-diagnostico-red": { type: "boolean", default: false },
     "sin-ciclo": { type: "boolean", default: false },
+    "sin-correccion-sustrato": { type: "boolean", default: false },
+    "sesgo-sustrato": { type: "string" },
     "flotador-roto": { type: "boolean", default: false },
     "salida-extra": { type: "string", multiple: true, default: [] },
     "sesgo-sht45": { type: "string" },
@@ -262,6 +271,13 @@ if (values["sesgo-sht45"] !== undefined) {
     throw new Error("--sesgo-sht45: dos números separados por una coma, humedad y temperatura (p. ej. 2.5,-0.4)");
   }
   sesgoSht45 = { humedad_pct: partes[0], temperatura_c: partes[1] };
+}
+let sesgoSustrato_c: number | undefined;
+if (values["sesgo-sustrato"] !== undefined) {
+  sesgoSustrato_c = Number(values["sesgo-sustrato"].trim());
+  if (values["sesgo-sustrato"].trim() === "" || !Number.isFinite(sesgoSustrato_c)) {
+    throw new Error("--sesgo-sustrato: un número de grados (p. ej. -4.3)");
+  }
 }
 
 /** `1d 02:03:04` del reloj de la simulación. */
@@ -337,9 +353,11 @@ for (const [i, nombre] of nombres.entries()) {
     sinAutoajuste: values["sin-autoajuste"],
     sinDiagnosticoRed: values["sin-diagnostico-red"],
     sinCiclo: values["sin-ciclo"],
+    sinCorreccionSustrato: values["sin-correccion-sustrato"],
     flotadorRoto: values["flotador-roto"],
     ...(i === 0 ? { salidasExtra } : {}),
     ...(i === 0 && sesgoSht45 ? { sesgoSht45 } : {}),
+    ...(i === 0 && sesgoSustrato_c !== undefined ? { sesgoSustrato_c } : {}),
     claveOta,
     tokenEnEscrituras: values.token,
     ambiente,

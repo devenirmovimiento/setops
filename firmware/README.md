@@ -509,7 +509,10 @@ Salvaguardas, que no se pueden desactivar desde la API:
   esperar la conversión. `interpretar_sustrato` (`lib/setops_core/src/sustrato.h`)
   descarta −127 °C (no contesta), los 85 °C de arranque y lo que quede fuera de −55 a
   125 °C; con tres lecturas malas seguidas, o 30 s sin una válida, `sensores.sustrato.ok`
-  pasa a `false` y `fallos` lleva `sustrato`. Con el ajuste apagado el pin no se toca y
+  pasa a `false` y `fallos` lleva `sustrato`. A cada lectura válida se le suma la
+  corrección de calibración `correccion_sustrato_c` de `/api/ajustes` (de −10 a 10 °C; de
+  fábrica 0) al publicarla, con lo medido aparte en `sensores.sustrato.medido`
+  (`corregir_sustrato()` en `sustrato.h`). Con el ajuste apagado el pin no se toca y
   `/api/estado` es el de antes. Cableado: `docs/hardware.md`, «Sonda de temperatura del
   sustrato».
 - Si el bucle principal se cuelga, el perro guardián reinicia la placa a los 30 s

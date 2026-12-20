@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { POTENCIAS_VENTILADOR, mismasSalidas } from "@/lib/api-estacion/ajustes";
+import { POTENCIAS_VENTILADOR, corregirSustrato, mismasSalidas } from "@/lib/api-estacion/ajustes";
 import { NOMBRES_CONMUTADOR } from "@/lib/api-estacion/composicion";
 import {
   IDS_ACTUADOR,
@@ -10,10 +10,13 @@ import {
   type ComposicionEstacion,
   type EstadoAutoajuste,
   type IdActuador,
+  type LecturaSustrato,
 } from "@/lib/api-estacion/tipos";
 import {
   REFERENCIA_CO2_POR_DEFECTO_PPM,
   TEXTO_RANGO_ALTITUD,
+  TEXTO_RANGO_CORRECCION_SUSTRATO,
+  leerDecimal,
   TEXTO_RANGO_REFERENCIA,
   mensajeDeDetalleAjustes,
   mensajeDeDetalleCalibracion,
@@ -48,14 +51,21 @@ function iguales(a: ValoresAjustes, b: ValoresAjustes): boolean {
     a.sonda_sustrato === b.sonda_sustrato &&
     a.ventilador_potencia_pct === b.ventilador_potencia_pct &&
     a.atomizadores_autoajuste === b.atomizadores_autoajuste &&
+    a.correccion_sustrato_c?.trim() === b.correccion_sustrato_c?.trim() &&
     a.altitud_m.trim() === b.altitud_m.trim()
   );
+}
+
+/** Una temperatura de la sonda para leerla: «20,06 °C» (la sonda da dieciseisavos). */
+function textoTemperaturaSonda(c: number): string {
+  return `${c.toLocaleString("es-ES", { maximumFractionDigits: 2 })} °C`;
 }
 
 /**
  * Casilla del calentador, altitud, autocalibración del CO₂ y, si el firmware los trae, sensor
  * de nivel del depósito, sonda del sustrato, potencia del ventilador y autoajuste de la ráfaga
- * de niebla, con lo aprendido (`PUT /api/ajustes`).
+ * de niebla, con lo aprendido, y la corrección de calibración de la sonda del sustrato
+ * (`PUT /api/ajustes`).
  */
 export function FormularioAjustes({
   estacionId,
@@ -63,6 +73,7 @@ export function FormularioAjustes({
   sensorConfigurable,
   ventilador,
   autoajuste,
+  sustrato,
 }: {
   estacionId: number;
   ajustes: Ajustes;
@@ -75,6 +86,8 @@ export function FormularioAjustes({
   ventilador?: ComposicionEstacion["salidas"]["ventilador"];
   /** El grupo `autoajuste` del último estado (capacidad `autoajuste_rafaga`): lo aprendido. */
   autoajuste?: EstadoAutoajuste;
+  /** El grupo `sensores.sustrato` del último estado, si la estación está dando datos: lo medido. */
+  sustrato?: LecturaSustrato;
 }) {
   const [resultado, accion, enviando] = useAccionFormulario<EstadoAccionAjustes>(cambiarAjustes);
   // Igual que el formulario de consignas: lo confirmado por la estación pasa a ser la
@@ -99,8 +112,23 @@ export function FormularioAjustes({
   const erroresAltitud = validacion.ok
     ? []
     : validacion.detalles.filter((d) => d.campo === "altitud_m").map(mensajeDeDetalleAjustes);
+  const erroresCorreccionSustrato = validacion.ok
+    ? []
+    : validacion.detalles.filter((d) => d.campo === "correccion_sustrato_c").map(mensajeDeDetalleAjustes);
   const cambiado = (k: keyof ValoresAjustes) =>
-    k === "altitud_m" ? valores.altitud_m.trim() !== valoresBase.altitud_m.trim() : valores[k] !== valoresBase[k];
+    k === "altitud_m" || k === "correccion_sustrato_c"
+      ? (valores[k] ?? "").trim() !== (valoresBase[k] ?? "").trim()
+      : valores[k] !== valoresBase[k];
+  // La corrección de la sonda, solo si el firmware la trae (capacidad `correccion_sustrato`) y la
+  // sonda está marcada. Lo medido sin corregir es lo que da la sonda ahora; con lo escrito, lo
+  // que publicaría.
+  const conCorreccionSustrato = valores.correccion_sustrato_c !== undefined && valores.sonda_sustrato === true;
+  const medidoSustrato = sustrato?.ok ? (sustrato.medido?.temperatura_c ?? null) : null;
+  const correccionEscrita = valores.correccion_sustrato_c === undefined ? null : leerDecimal(valores.correccion_sustrato_c);
+  const sustratoCorregido =
+    medidoSustrato !== null && typeof correccionEscrita === "number" && erroresCorreccionSustrato.length === 0
+      ? corregirSustrato(medidoSustrato, correccionEscrita)
+      : null;
   const sinPwm = ventilador !== undefined && !ventilador.admite_pwm;
   // Lo aprendido es lo que hace la placa ahora: se enseña con el ajuste que tiene guardado, no
   // con lo que se esté marcando sin aplicar.
@@ -209,6 +237,53 @@ export function FormularioAjustes({
             </div>
           </div>
         )}
+        {conCorreccionSustrato ? (
+          <>
+            <div className="campos">
+              <Campo
+                etiqueta="Corrección de la sonda del sustrato"
+                unidad="°C"
+                estado={cambiado("correccion_sustrato_c") ? "cambiado" : undefined}
+                error={erroresCorreccionSustrato.length ? erroresCorreccionSustrato.join(" · ") : undefined}
+                ayuda={
+                  erroresCorreccionSustrato.length
+                    ? undefined
+                    : `${TEXTO_RANGO_CORRECCION_SUSTRATO}. Se suma a cada lectura de la sonda; 0 es sin corrección.`
+                }
+              >
+                <input
+                  id="ajuste-correccion-sustrato"
+                  name="correccion_sustrato_c"
+                  inputMode="decimal"
+                  autoComplete="off"
+                  value={valores.correccion_sustrato_c}
+                  onChange={(e) => setValores((v) => ({ ...v, correccion_sustrato_c: e.target.value }))}
+                  aria-describedby="ajuste-correccion-sustrato-explicacion"
+                />
+              </Campo>
+            </div>
+            <p id="ajuste-correccion-sustrato-explicacion" className="ayuda" data-correccion-sustrato>
+              Para calibrarla, deja la sonda junto al SHT45 unos minutos, hasta que las dos se estabilicen, y escribe
+              la diferencia: lo que marca el SHT45 menos lo que marca la sonda sin corregir. Solo cambia lo que se
+              publica; nada del control mira la sonda.
+              {medidoSustrato !== null ? (
+                <>
+                  {" "}
+                  Ahora la sonda mide <strong data-sustrato-medido>{textoTemperaturaSonda(medidoSustrato)}</strong> sin
+                  corregir
+                  {sustratoCorregido !== null ? (
+                    <>
+                      {" "}
+                      y, con esta corrección, publicaría{" "}
+                      <strong data-sustrato-corregido>{textoTemperaturaSonda(sustratoCorregido)}</strong>
+                    </>
+                  ) : null}
+                  .
+                </>
+              ) : null}
+            </p>
+          </>
+        ) : null}
         {valores.atomizadores_autoajuste === undefined ? null : (
           <div className={`casilla${cambiado("atomizadores_autoajuste") ? " cambiado" : ""}`}>
             <input

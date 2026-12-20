@@ -16,6 +16,7 @@ const char* const CAMPO_POTENCIA = "ventilador_potencia_pct";
 const char* const CAMPO_AUTOAJUSTE = "atomizadores_autoajuste";
 const char* const CAMPO_CORRECCION_HUMEDAD = "correccion_humedad_pct";
 const char* const CAMPO_CORRECCION_TEMPERATURA = "correccion_temperatura_c";
+const char* const CAMPO_CORRECCION_SUSTRATO = "correccion_sustrato_c";
 const char* const CAMPO_POLARIDAD = "salidas_activas_bajo";
 
 bool asignar_booleano(const char* campo, JsonVariantConst valor, bool& destino,
@@ -100,8 +101,11 @@ bool asignar_correccion(const char* campo, JsonVariantConst valor, double limite
         {campo, "debe estar entre -" + texto_limite(limite) + " y " + texto_limite(limite)});
     return false;
   }
+  // ArduinoJson guarda como float los números que caben en uno («4.3» llega como
+  // 4.30000019...): la tolerancia cubre ese error (hasta ~2e-6 en décimas con |x| <= 10) y
+  // sigue rechazando de sobra un segundo decimal, que está a 0,1 décimas como poco.
   double decimas = numero * 10.0;
-  if (std::fabs(decimas - std::round(decimas)) > 1e-6) {
+  if (std::fabs(decimas - std::round(decimas)) > 1e-3) {
     errores.push_back({campo, "debe tener un decimal como mucho"});
     return false;
   }
@@ -124,6 +128,7 @@ Ajustes ajustes_de_fabrica() {
   a.ventilador_potencia_pct = VENTILADOR_POTENCIA_MAXIMA_PCT;
   a.correccion_humedad_pct = 0;
   a.correccion_temperatura_c = 0;
+  a.correccion_sustrato_c = 0;
   a.salidas_activas_bajo = 0;
   return a;
 }
@@ -158,6 +163,9 @@ bool combinar_ajustes(const Ajustes& actuales, JsonObjectConst cambios, Ajustes&
       asignar_correccion(CAMPO_CORRECCION_TEMPERATURA, par.value(),
                          CORRECCION_TEMPERATURA_MAXIMA_C, candidatos.correccion_temperatura_c,
                          errores);
+    } else if (std::strcmp(nombre, CAMPO_CORRECCION_SUSTRATO) == 0) {
+      asignar_correccion(CAMPO_CORRECCION_SUSTRATO, par.value(), sustrato::CORRECCION_MAXIMA_C,
+                         candidatos.correccion_sustrato_c, errores);
     } else if (std::strcmp(nombre, CAMPO_POLARIDAD) == 0) {
       if (!polaridad_desde_json(par.value(), candidatos.salidas_activas_bajo)) {
         errores.push_back({CAMPO_POLARIDAD, MOTIVO_POLARIDAD_INVALIDA});
@@ -189,6 +197,7 @@ void ajustes_a_json(const Ajustes& ajustes, JsonObject destino, bool con_polarid
   destino[CAMPO_AUTOAJUSTE] = ajustes.atomizadores_autoajuste;
   destino[CAMPO_CORRECCION_HUMEDAD] = ajustes.correccion_humedad_pct;
   destino[CAMPO_CORRECCION_TEMPERATURA] = ajustes.correccion_temperatura_c;
+  destino[CAMPO_CORRECCION_SUSTRATO] = ajustes.correccion_sustrato_c;
   if (con_polaridad) {
     polaridad_a_json(ajustes.salidas_activas_bajo, destino[CAMPO_POLARIDAD].to<JsonArray>());
   }

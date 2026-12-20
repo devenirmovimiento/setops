@@ -20,6 +20,7 @@ import {
   conSondaSustrato,
   sinSensorDeposito,
   sinCorreccionSht45,
+  sinCorreccionSustrato,
   sinPolaridad,
   sinPotenciaVentilador,
   sinSondaSustrato,
@@ -106,7 +107,7 @@ describe("simulador: sonda del sustrato", () => {
       expect(mal.estado().actuadores).toEqual(bien.estado().actuadores);
     }
     const estado = mal.estado();
-    expect(estado.sensores.sustrato).toEqual({ ok: false, temperatura_c: null, edad_s: 600 });
+    expect(estado.sensores.sustrato).toEqual({ ok: false, temperatura_c: null, edad_s: 600, medido: { temperatura_c: null } });
     expect(estado.fallos).toEqual([{ sensor: "sustrato", codigo: "sin_respuesta", mensaje: MENSAJE, desde_s: 30 }]);
     expect(estado.control).toEqual(bien.estado().control);
     expect(temperaturaSustrato(estado)).toBeNull();
@@ -131,7 +132,7 @@ describe("simulador: sonda del sustrato", () => {
     expect(e.info().capacidades).not.toContain(CAPACIDADES.sustrato);
     expect(e.info().capacidades).toContain(CAPACIDADES.deposito);
     // Un firmware sin la sonda tampoco regula el ventilador, que llegó después.
-    expect(e.ajustes).toEqual(sinCorreccionSht45(sinPolaridad(sinAutoajuste(sinPotenciaVentilador(sinSondaSustrato(AJUSTES_DE_FABRICA))))));
+    expect(e.ajustes).toEqual(sinCorreccionSustrato(sinCorreccionSht45(sinPolaridad(sinAutoajuste(sinPotenciaVentilador(sinSondaSustrato(AJUSTES_DE_FABRICA)))))));
     expect(e.estado().sensores).not.toHaveProperty("sustrato");
     expect(combinarYValidarAjustes(e.ajustes, { sonda_sustrato: true })).toEqual({
       ok: false,
@@ -162,7 +163,7 @@ describe("validación de sonda_sustrato y de sensores.sustrato", () => {
     const antiguo = { calentador_instalado: true, altitud_m: 0, co2_autocalibracion: false };
     expect(ajustesDeFabricaComo(antiguo)).toEqual(antiguo);
     expect(ajustesDeFabricaComo(null)).toEqual(antiguo);
-    expect(sinCorreccionSht45(sinPolaridad(sinAutoajuste(sinPotenciaVentilador(sinSondaSustrato(sinSensorDeposito(AJUSTES_DE_FABRICA))))))).toEqual(antiguo);
+    expect(sinCorreccionSustrato(sinCorreccionSht45(sinPolaridad(sinAutoajuste(sinPotenciaVentilador(sinSondaSustrato(sinSensorDeposito(AJUSTES_DE_FABRICA)))))))).toEqual(antiguo);
   });
 
   it("comprobarAjustes acepta el ajuste y también su falta", () => {

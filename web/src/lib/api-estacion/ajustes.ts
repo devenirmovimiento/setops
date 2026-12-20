@@ -28,6 +28,35 @@ export const CAMPOS_CORRECCION = {
 export type CampoCorreccion = keyof typeof CAMPOS_CORRECCION;
 
 /**
+ * Límite de la corrección de calibración de la sonda del sustrato (`correccion_sustrato_c`):
+ * de −10 a 10 °C. Más ancho que el del SHT45: hay DS18B20 no originales que se desvían varios
+ * grados con una diferencia fija.
+ */
+export const CORRECCION_SUSTRATO_MAXIMA_C = 10;
+
+/**
+ * La lectura de la sonda del sustrato con la corrección sumada, como la publica el firmware
+ * (`corregir_sustrato`): a cuatro decimales (la sonda da dieciseisavos) y, con la corrección a
+ * 0, la medida tal cual.
+ */
+export function corregirSustrato(medido_c: number, correccion_c: number): number {
+  if (correccion_c === 0) return medido_c;
+  return Math.round((medido_c + correccion_c) * 10000) / 10000 + 0;
+}
+
+/**
+ * Valida una corrección de calibración como el firmware (`asignar_correccion`): un número de
+ * −limite a +limite con un decimal como mucho. Devuelve el motivo del error o el valor limpio.
+ */
+function validarCorreccion(valor: unknown, limite: number): { motivo: string } | { valor: number } {
+  if (typeof valor !== "number" || !Number.isFinite(valor)) return { motivo: "debe ser un número" };
+  if (valor < -limite || valor > limite) return { motivo: `debe estar entre -${limite} y ${limite}` };
+  if (Math.abs(valor * 10 - Math.round(valor * 10)) > 1e-6) return { motivo: "debe tener un decimal como mucho" };
+  // Sin ruido binario ni «-0».
+  return { valor: Math.round(valor * 10) / 10 + 0 };
+}
+
+/**
  * La lectura del SHT45 con la corrección sumada, como la publica el firmware
  * (`corregir_sht45`): con un decimal y la humedad recortada a 0–100 %.
  */
@@ -70,10 +99,11 @@ export function mismoValorDeAjuste(a: unknown, b: unknown): boolean {
 
 /**
  * Valores de fábrica de un firmware con las capacidades `deposito`, `sustrato`,
- * `ventilador_pwm`, `autoajuste_rafaga`, `correccion_sht45` y `polaridad`: con calentador, a
- * nivel del mar, sin autocalibración del CO₂, sin sensor de nivel en el depósito, sin sonda en
- * el sustrato, con el ventilador al 100 %, con el autoajuste de la ráfaga, el SHT45 sin
- * corrección y todas las salidas activas a nivel alto.
+ * `ventilador_pwm`, `autoajuste_rafaga`, `correccion_sht45`, `correccion_sustrato` y
+ * `polaridad`: con calentador, a nivel del mar, sin autocalibración del CO₂, sin sensor de
+ * nivel en el depósito, sin sonda en el sustrato, con el ventilador al 100 %, con el
+ * autoajuste de la ráfaga, el SHT45 y la sonda sin corrección y todas las salidas activas a
+ * nivel alto.
  */
 export const AJUSTES_DE_FABRICA: Ajustes = {
   calentador_instalado: true,
@@ -85,6 +115,7 @@ export const AJUSTES_DE_FABRICA: Ajustes = {
   atomizadores_autoajuste: true,
   correccion_humedad_pct: 0,
   correccion_temperatura_c: 0,
+  correccion_sustrato_c: 0,
   salidas_activas_bajo: [],
 };
 
@@ -151,6 +182,18 @@ export function sinCorreccionSht45(a: Ajustes): Ajustes {
   return resto;
 }
 
+/** `true` si esos ajustes traen `correccion_sustrato_c` (firmware con la capacidad `correccion_sustrato`). */
+export function conCorreccionSustrato(a: Ajustes): a is Ajustes & { correccion_sustrato_c: number } {
+  return a.correccion_sustrato_c !== undefined;
+}
+
+/** Los mismos ajustes sin `correccion_sustrato_c`, como los da un firmware sin la capacidad `correccion_sustrato`. */
+export function sinCorreccionSustrato(a: Ajustes): Ajustes {
+  const { correccion_sustrato_c: _sin, ...resto } = a;
+  void _sin;
+  return resto;
+}
+
 /** `true` si esos ajustes traen `salidas_activas_bajo` (firmware con la capacidad `polaridad`). */
 export function conPolaridad(a: Ajustes): a is Ajustes & { salidas_activas_bajo: IdActuador[] } {
   return a.salidas_activas_bajo !== undefined;
@@ -166,8 +209,8 @@ export function sinPolaridad(a: Ajustes): Ajustes {
 /**
  * Los valores de fábrica con los mismos campos opcionales que trae `visto` (lo que un
  * firmware dio en su `GET /api/ajustes`): sin `deposito_sensor`, sin `sonda_sustrato`, sin
- * `ventilador_potencia_pct`, sin `atomizadores_autoajuste`, sin la corrección del SHT45 o sin
- * `salidas_activas_bajo` si ese firmware no los conoce.
+ * `ventilador_potencia_pct`, sin `atomizadores_autoajuste`, sin la corrección del SHT45, sin
+ * la de la sonda del sustrato o sin `salidas_activas_bajo` si ese firmware no los conoce.
  */
 export function ajustesDeFabricaComo(visto: unknown): Ajustes {
   let base = AJUSTES_DE_FABRICA;
@@ -178,6 +221,7 @@ export function ajustesDeFabricaComo(visto: unknown): Ajustes {
   if (!esObjeto(visto) || !("correccion_humedad_pct" in visto) || !("correccion_temperatura_c" in visto)) {
     base = sinCorreccionSht45(base);
   }
+  if (!esObjeto(visto) || !("correccion_sustrato_c" in visto)) base = sinCorreccionSustrato(base);
   if (!esObjeto(visto) || !("salidas_activas_bajo" in visto)) base = sinPolaridad(base);
   return base;
 }
@@ -244,19 +288,24 @@ export function combinarYValidarAjustes(actuales: Ajustes, cambio: unknown): Res
       case "correccion_humedad_pct":
       case "correccion_temperatura_c": {
         // Y con la capacidad `correccion_sht45`.
-        const limite = CAMPOS_CORRECCION[campo];
         if (!conCorreccionSht45(actuales)) {
           detalles.push({ campo, motivo: "campo desconocido" });
-        } else if (typeof valor !== "number" || !Number.isFinite(valor)) {
-          detalles.push({ campo, motivo: "debe ser un número" });
-        } else if (valor < -limite || valor > limite) {
-          detalles.push({ campo, motivo: `debe estar entre -${limite} y ${limite}` });
-        } else if (Math.abs(valor * 10 - Math.round(valor * 10)) > 1e-6) {
-          detalles.push({ campo, motivo: "debe tener un decimal como mucho" });
-        } else {
-          // Sin ruido binario ni «-0».
-          resultado[campo] = Math.round(valor * 10) / 10 + 0;
+          break;
         }
+        const r = validarCorreccion(valor, CAMPOS_CORRECCION[campo]);
+        if ("motivo" in r) detalles.push({ campo, motivo: r.motivo });
+        else resultado[campo] = r.valor;
+        break;
+      }
+      case "correccion_sustrato_c": {
+        // Y con la capacidad `correccion_sustrato`.
+        if (!conCorreccionSustrato(actuales)) {
+          detalles.push({ campo, motivo: "campo desconocido" });
+          break;
+        }
+        const r = validarCorreccion(valor, CORRECCION_SUSTRATO_MAXIMA_C);
+        if ("motivo" in r) detalles.push({ campo, motivo: r.motivo });
+        else resultado.correccion_sustrato_c = r.valor;
         break;
       }
       case "salidas_activas_bajo": {

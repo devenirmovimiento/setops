@@ -59,7 +59,7 @@ void test_fabrica() {
   TEST_ASSERT_EQUAL(100, a.ventilador_potencia_pct);
   TEST_ASSERT_EQUAL_STRING(
       "{\"calentador_instalado\":true,\"altitud_m\":0,\"co2_autocalibracion\":false,"
-      "\"deposito_sensor\":false,\"sonda_sustrato\":false,\"ventilador_potencia_pct\":100,\"atomizadores_autoajuste\":true,\"correccion_humedad_pct\":0,\"correccion_temperatura_c\":0,\"salidas_activas_bajo\":[]}",
+      "\"deposito_sensor\":false,\"sonda_sustrato\":false,\"ventilador_potencia_pct\":100,\"atomizadores_autoajuste\":true,\"correccion_humedad_pct\":0,\"correccion_temperatura_c\":0,\"correccion_sustrato_c\":0,\"salidas_activas_bajo\":[]}",
       serializar_ajustes(a).c_str());
 }
 
@@ -156,7 +156,7 @@ void test_limites_de_la_correccion_del_sht45() {
   Ajustes r;
   std::vector<DetalleError> errores;
   // Humedad: de -10 a 10 %, los dos extremos incluidos.
-  for (const char* valor : {"-10", "-0.1", "0", "2.5", "10", "10.0"}) {
+  for (const char* valor : {"-10", "-0.1", "0", "2.5", "4.3", "-9.7", "10", "10.0"}) {
     std::string json = std::string("{\"correccion_humedad_pct\":") + valor + "}";
     TEST_ASSERT_TRUE_MESSAGE(aplicar_sobre(ajustes_de_fabrica(), json.c_str(), r, errores),
                              json.c_str());
@@ -215,6 +215,47 @@ void test_la_correccion_del_sht45_se_guarda_y_se_vuelve_a_leer() {
   TEST_ASSERT_FALSE(ajustes_desde_texto("{\"correccion_humedad_pct\":40}", ajustes_de_fabrica(),
                                         leidos));
   TEST_ASSERT_EQUAL_DOUBLE(0.0, leidos.correccion_humedad_pct);
+}
+
+void test_la_correccion_de_la_sonda_del_sustrato() {
+  // De fábrica 0.
+  TEST_ASSERT_EQUAL_DOUBLE(0.0, ajustes_de_fabrica().correccion_sustrato_c);
+  Ajustes r;
+  std::vector<DetalleError> errores;
+  // De -10 a 10 °C, los dos extremos incluidos.
+  for (const char* valor : {"-10", "-4.3", "0", "0.1", "10", "10.0"}) {
+    std::string json = std::string("{\"correccion_sustrato_c\":") + valor + "}";
+    TEST_ASSERT_TRUE_MESSAGE(aplicar_sobre(ajustes_de_fabrica(), json.c_str(), r, errores),
+                             json.c_str());
+    TEST_ASSERT_DOUBLE_WITHIN(1e-9, std::stod(valor), r.correccion_sustrato_c);
+    // No toca las del SHT45.
+    TEST_ASSERT_EQUAL_DOUBLE(0.0, r.correccion_temperatura_c);
+  }
+  TEST_ASSERT_TRUE(errores.empty());
+  const char* campo = "correccion_sustrato_c";
+  espera_error("{\"correccion_sustrato_c\":10.1}", campo, "debe estar entre -10 y 10");
+  espera_error("{\"correccion_sustrato_c\":-10.1}", campo, "debe estar entre -10 y 10");
+  espera_error("{\"correccion_sustrato_c\":1e9}", campo, "debe estar entre -10 y 10");
+  espera_error("{\"correccion_sustrato_c\":4.35}", campo, "debe tener un decimal como mucho");
+  for (const char* malo : {"\"1\"", "true", "null", "[1]", "{}"}) {
+    std::string json = std::string("{\"correccion_sustrato_c\":") + malo + "}";
+    espera_error(json.c_str(), campo, "debe ser un número");
+  }
+
+  // Va a la NVS con los demás ajustes y se vuelve a leer al arrancar.
+  Ajustes a = ajustes_de_fabrica();
+  a.correccion_sustrato_c = -4.3;
+  std::string texto = serializar_ajustes(a, false);
+  TEST_ASSERT_NOT_NULL(strstr(texto.c_str(), "\"correccion_sustrato_c\":-4.3"));
+  Ajustes leidos = ajustes_de_fabrica();
+  TEST_ASSERT_TRUE(ajustes_desde_texto(texto, ajustes_de_fabrica(), leidos));
+  TEST_ASSERT_EQUAL_DOUBLE(-4.3, leidos.correccion_sustrato_c);
+  // Unos ajustes guardados antes de que existiera no la traen: queda en 0.
+  TEST_ASSERT_TRUE(ajustes_desde_texto("{\"sonda_sustrato\":true}", ajustes_de_fabrica(), leidos));
+  TEST_ASSERT_EQUAL_DOUBLE(0.0, leidos.correccion_sustrato_c);
+  // Volver a 0 no deja un «-0» en el JSON.
+  TEST_ASSERT_TRUE(aplicar_sobre(a, "{\"correccion_sustrato_c\":-0.0}", r, errores));
+  TEST_ASSERT_NOT_NULL(strstr(serializar_ajustes(r).c_str(), "\"correccion_sustrato_c\":0,"));
 }
 
 void test_campos_desconocidos() {
@@ -383,6 +424,7 @@ int main(int, char**) {
   RUN_TEST(test_la_correccion_del_sht45_de_fabrica_es_cero);
   RUN_TEST(test_limites_de_la_correccion_del_sht45);
   RUN_TEST(test_la_correccion_del_sht45_se_guarda_y_se_vuelve_a_leer);
+  RUN_TEST(test_la_correccion_de_la_sonda_del_sustrato);
   RUN_TEST(test_campos_desconocidos);
   RUN_TEST(test_tipos_incorrectos);
   RUN_TEST(test_todo_o_nada_y_todos_los_errores);

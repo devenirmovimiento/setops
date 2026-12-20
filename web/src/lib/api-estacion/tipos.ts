@@ -145,6 +145,11 @@ export const CAPACIDADES = {
    * (`i2c.recuperaciones`) (firmware 0.26.0).
    */
   diagnostico_red: "diagnostico_red",
+  /**
+   * Corrección de calibración de la sonda del sustrato: `correccion_sustrato_c` en
+   * `/api/ajustes` y `sensores.sustrato.medido` en `GET /api/estado` (firmware 0.28.0).
+   */
+  correccion_sustrato: "correccion_sustrato",
 } as const;
 
 /** Rango de `referencia_ppm` en `POST /api/calibracion/co2`. */
@@ -368,8 +373,14 @@ export function depositoSinAgua(estado: Pick<EstadoEstacion, "sensores"> | null 
  */
 export interface LecturaSustrato {
   ok: boolean;
+  /** Con la capacidad `correccion_sustrato`, ya con la corrección de calibración sumada. */
   temperatura_c: number | null;
   edad_s: number | null;
+  /**
+   * Lo que mide la sonda, sin la corrección (capacidad `correccion_sustrato`). Falta en los
+   * firmwares sin ella, que publican lo medido tal cual.
+   */
+  medido?: { temperatura_c: number | null };
 }
 
 /** `fallos[].sensor` de la sonda del sustrato. */
@@ -1106,6 +1117,13 @@ export interface Ajustes {
    */
   correccion_humedad_pct?: number;
   correccion_temperatura_c?: number;
+  /**
+   * Corrección de calibración de la sonda del sustrato: lo que se suma a cada lectura de la
+   * DS18B20 antes de publicarla, de −10 a 10 °C con un decimal como mucho. De fábrica 0. Como
+   * la sonda, solo informa. Falta en los firmwares sin la capacidad `correccion_sustrato`: la
+   * web entonces ni la muestra ni la envía.
+   */
+  correccion_sustrato_c?: number;
   /**
    * Salidas que se activan con el pin a nivel bajo (módulos de relé que cierran con la
    * entrada a masa; la carga va al borne NO). De fábrica, ninguna. Es lo guardado en la

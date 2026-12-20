@@ -17,6 +17,11 @@ CodigoFallo interpretar_sustrato(double bruta_c, double& temperatura_c) {
   return CodigoFallo::Ninguno;
 }
 
+double corregir_sustrato(double medida_c, double correccion_c) {
+  if (correccion_c == 0.0) return medida_c;
+  return std::round((medida_c + correccion_c) * 10000.0) / 10000.0 + 0.0;
+}
+
 std::string serie_un_hilo(const uint8_t rom[8]) {
   static const char CIFRAS[] = "0123456789ABCDEF";
   std::string texto;

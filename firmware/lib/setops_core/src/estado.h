@@ -12,6 +12,7 @@
 #include "manual.h"
 #include "rellenado.h"
 #include "sensores.h"
+#include "sustrato.h"
 
 namespace setops {
 
@@ -119,10 +120,13 @@ struct Instantanea {
   uint32_t deposito_sin_agua_desde_s = 0;
 
   // Sonda de temperatura del sustrato (sustrato.h): si la caja la lleva (ajuste
-  // `sonda_sustrato`), su seguimiento y su última lectura válida. Solo informa.
+  // `sonda_sustrato`), su seguimiento y su última lectura válida, sin corregir. Solo
+  // informa. /api/estado publica la lectura con `correccion_sustrato_c` sumada
+  // (corregir_sustrato) y, aparte, la medida.
   bool sustrato_instalada = false;
   SeguimientoSensor sustrato;
   double sustrato_c = 0;
+  double correccion_sustrato_c = 0;
 
   EstadoActuador atomizador_a;
   EstadoActuador atomizador_b;

@@ -110,6 +110,7 @@ export const PINTORES_CONFIGURACION: Pintores<"consignas" | "funciones" | "plaza
         errorAjustes={errorAjustes}
         {...(composicion ? { composicion } : {})}
         {...(ctx.vivo.estado?.autoajuste ? { autoajuste: ctx.vivo.estado.autoajuste } : {})}
+        {...(ctx.vivo.estado?.sensores.sustrato ? { sustrato: ctx.vivo.estado.sensores.sustrato } : {})}
         sensorConfigurado={ctx.vivo.estado?.sensores.scd40.configurado}
       />
     );

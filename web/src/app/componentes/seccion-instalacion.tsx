@@ -3,7 +3,13 @@
 // `calibracion_co2`, y si no, qué hace falta.
 
 import type { ReactNode } from "react";
-import { CAPACIDADES, type Ajustes, type ComposicionEstacion, type EstadoAutoajuste } from "@/lib/api-estacion/tipos";
+import {
+  CAPACIDADES,
+  type Ajustes,
+  type ComposicionEstacion,
+  type EstadoAutoajuste,
+  type LecturaSustrato,
+} from "@/lib/api-estacion/tipos";
 import { avisoIncompatible, tieneCapacidad, type Estacion } from "@/lib/estaciones";
 import { rutaPagina } from "@/lib/secciones-estacion";
 import Link from "./enlace";
@@ -17,6 +23,7 @@ export function SeccionInstalacion({
   sensorConfigurado,
   composicion,
   autoajuste,
+  sustrato,
 }: {
   estacion: Pick<Estacion, "id" | "capacidades" | "version_api">;
   /** Lo que devuelve `GET /api/ajustes`, o `null` si no se ha podido leer. */
@@ -29,6 +36,8 @@ export function SeccionInstalacion({
   composicion?: ComposicionEstacion;
   /** El grupo `autoajuste` del último estado (capacidad `autoajuste_rafaga`), si viene. */
   autoajuste?: EstadoAutoajuste;
+  /** `sensores.sustrato` del último estado (con la sonda activada), si viene: lo medido. */
+  sustrato?: LecturaSustrato;
 }) {
   const incompatible = avisoIncompatible(estacion);
   const conAjustes = tieneCapacidad(estacion, CAPACIDADES.ajustes);
@@ -66,6 +75,7 @@ export function SeccionInstalacion({
           sensorConfigurable={conCalibracion}
           {...(conComposicion && composicion ? { ventilador: composicion.salidas.ventilador } : {})}
           {...(autoajuste ? { autoajuste } : {})}
+          {...(sustrato ? { sustrato } : {})}
         />
         {conCalibracion && sensorConfigurado === false ? (
           <p className="ayuda">
