@@ -16,6 +16,13 @@ publica: [docs/publicar.md](docs/publicar.md).
   como estaban. Un error del servidor en una salida plegada la abre y le da el foco. Las notas de
   cada pieza, salvo la primera, van tras «Cómo se conecta». Lo que se envía no cambia: también
   sin JavaScript, con las salidas plegadas.
+- (web) **«Placa y composición», en acordeón en el móvil y con resumen en cada sección.** A 390 px
+  la página medía unos 21 000 px; ahora cada sección es un panel con su valor junto al título
+  («8 salidas · 2 encendidas», «SHT45 y SCD40 responden», «4 sin declarar», «38 cables», «el
+  último, 11 dic 2026», «sin corrección», «9 de 10 salidas con potencia»), abiertas «Salidas» y
+  «Sensores», sin preguntar más a la placa. Un enlace a `#correccion` o a otra ancla abre su
+  panel, y los atajos «Más abajo:» ya no salen en el móvil. Cada ficha de salida enseña función,
+  pin y estado, y lo demás tras «Más datos». En escritorio, igual que antes.
 - (web) **En el móvil, la portada dice qué pide atención y qué está encendido.** El aviso de
   encima de las cajas ya no se corta en «caja1: t…»: dice entero lo primero que pide atención y
   después su caja («Depósito sin agua en caja4»), las dos cosas más graves, «y N más» y «Ver qué

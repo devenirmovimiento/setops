@@ -36,6 +36,7 @@ import { rutaPlaca, rutaSeccion } from "@/lib/secciones-estacion";
 import { NOMBRES_FUNCION, esIdFijo, type FuncionConocida } from "@/lib/api-estacion/tipos";
 import { enlaceCon, type Vista } from "@/lib/vista";
 import { Chip } from "@/app/componentes/chip";
+import { Plegable } from "@/app/componentes/plegable";
 import { Aviso, ListaAvisos } from "@/app/componentes/aviso";
 import { EstadoActuador } from "@/app/componentes/estado-actuador";
 import { MenuSalida } from "@/app/componentes/menu-salida";
@@ -616,10 +617,10 @@ export function BloqueSalidas({
                     {s.funcion ? (NOMBRES_FUNCION[s.funcion as FuncionConocida] ?? s.funcion) : "—"}
                   </td>
                 ) : null}
-                {conPieza ? <td data-titulo="Pieza" data-pieza-salida={s.id}>{textoPieza(piezas, s.id, "carga") ?? "—"}</td> : null}
+                {conPieza ? <td data-titulo="Pieza" data-pieza-salida={s.id} data-secundario>{textoPieza(piezas, s.id, "carga") ?? "—"}</td> : null}
                 <td data-titulo="Pin" className="sin-partir">{s.pin === null ? "—" : `GPIO ${s.pin}`}</td>
                 {conConmutador ? (
-                  <td data-titulo="Conmutador" data-conmutador={s.conmutador ?? undefined}>
+                  <td data-titulo="Conmutador" data-conmutador={s.conmutador ?? undefined} data-secundario>
                     {s.conmutador === null ? (
                       "—"
                     ) : s.conmutador === "sin_declarar" && s.instalada !== false ? (
@@ -630,12 +631,12 @@ export function BloqueSalidas({
                   </td>
                 ) : null}
                 {profundo ? (
-                  <td data-titulo="Nivel activo">{s.activoBajo === null ? "—" : s.activoBajo ? "bajo" : "alto"}</td>
+                  <td data-titulo="Nivel activo" data-secundario>{s.activoBajo === null ? "—" : s.activoBajo ? "bajo" : "alto"}</td>
                 ) : null}
                 {profundo ? (
-                  <td data-titulo="PWM" className="sin-partir">{s.pwm === null ? "—" : s.pwm ? `sí${s.canal !== null ? ` (canal ${s.canal})` : ""}` : "no"}</td>
+                  <td data-titulo="PWM" className="sin-partir" data-secundario>{s.pwm === null ? "—" : s.pwm ? `sí${s.canal !== null ? ` (canal ${s.canal})` : ""}` : "no"}</td>
                 ) : null}
-                <td data-titulo="Instalada">{siNo(s.instalada)}</td>
+                <td data-titulo="Instalada" data-secundario>{siNo(s.instalada)}</td>
                 <td data-titulo="Estado" className="estado-salida">
                   {s.encendida === null || s.instalada === false || !vivo.estado?.actuadores[s.id] ? (
                     s.frase ? null : "—"
@@ -648,6 +649,11 @@ export function BloqueSalidas({
                       <span className="detalle-fila">{s.frase}</span>
                     </Explicacion>
                   ) : null}
+                </td>
+                {/* En el móvil, cada salida es una ficha con su función, su pin y su estado a la
+                    vista; lo demás (`data-secundario`), tras «Más datos». En la tabla no se pinta. */}
+                <td className="mas-datos-salida" data-mas-datos={s.id}>
+                  <Plegable resumen="Más datos" />
                 </td>
               </tr>
             ))}

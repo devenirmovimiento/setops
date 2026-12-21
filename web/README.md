@@ -1482,8 +1482,9 @@ Configuración de una estación, cada panel del acordeón lleva junto al título
 («HR 90 % · CO₂ 800 ppm · 21 °C», «2 plazas», «con calentador · flotador · sin sonda del
 sustrato», «avisa de todo»), sacado de lo que ya tiene el contexto, sin preguntar a la placa
 (`src/lib/resumen-secciones.ts`); si un valor no está ahí, dice lo que hay dentro. «Placa y
-composición» no lo lleva: su tabla de salidas no cabe con él al lado; tiene sus atajos «Más
-abajo:». En escritorio ningún grupo pasa de dos pantallas.
+composición» lleva el índice solo desde 80rem de contenido (su tabla de salidas no cabe con él
+al lado antes) y, en el móvil, el mismo acordeón con resumen, con «Salidas» y «Sensores»
+abiertas; entre los dos, sus atajos «Más abajo:». En escritorio ningún grupo pasa de dos pantallas.
 `tests/secciones.test.ts` pinta cada subsección de una estación y de un cultivo con los
 cargadores caros vigilados (`ajustesDelPanel`, `placaDeLaEstacion`, `listarPerfiles`, `climaCultivoEnCache`…):
 la del día a día no llama a ninguno, y cada uno solo se llama en su subsección.
@@ -3930,8 +3931,17 @@ SHT45 y consumo; «Chip, red y diagnóstico» (`#placa`) pasó a «Diagnóstico�
 necesitan el ancho. Encima, los avisos de la placa, por qué falta su ficha si falta, los
 enlaces a otras páginas («Armado» y el equipo en el inventario) y, aparte y en pequeño, «Más
 abajo:» con los atajos (cambiar la composición, el esquema, los cambios, la corrección y el
-consumo). La placa se pregunta una sola vez por página
-(las mismas cachés de un minuto que «Instalación»).
+consumo), que solo salen entre el acordeón del móvil y el índice lateral (desde 80rem). La
+placa se pregunta una sola vez por página (las mismas cachés de un minuto que «Instalación»).
+
+En el móvil (hasta 56rem de contenido) cada sección es un panel de un acordeón
+(`SeccionPlegable` con `soloEstrecho`), abiertas «Salidas» y «Sensores», y cada panel lleva
+junto al título su resumen (`src/lib/resumen-secciones.ts`), sacado de la placa ya leída y de lo
+que guarda la web, sin otra petición: «8 salidas · 2 encendidas», «SHT45 y SCD40 responden»,
+«4 sin declarar» o «todo declarado» (conmutadores), «38 cables», «el último, 11 dic 2026»,
+«sin corrección» o «+1,5 % · −0,3 °C» (corregido menos medido en el último estado) y «9 de 10
+salidas con potencia». Un enlace a un ancla de dentro (`#correccion`, `#piezas`, el buscador)
+abre su panel y lo que lo envuelva (`AbrirPlegada`). En escritorio se ve como siempre.
 
 - **Salidas** (`#salidas`) y **Sensores** (`#sensores`), abiertas: las tablas de la placa
   (`src/app/placas/piezas.tsx`, abajo en «Placas») con, además, la **pieza** que la web sabe
@@ -3942,7 +3952,9 @@ consumo). La placa se pregunta una sola vez por página
   «Conmutador» la pieza que la conmuta si está declarada. De los sensores, la pieza sale si
   alguna está apuntada. En el móvil las dos tablas van en fichas (`tabla-fichas`, como las
   tablas de datos): una por salida o sensor, con el título de cada columna delante, para que
-  el estado y el motivo se vean sin desplazar la tabla.
+  el estado y el motivo se vean sin desplazar la tabla. Cada ficha de salida deja a la vista
+  su función, su pin y su estado; la pieza, el conmutador, el nivel activo, el PWM y si está
+  instalada (`data-secundario`) van tras su «Más datos».
 - **Cambiar la composición** (`#piezas`; `seccion-composicion.tsx` y
   `formulario-composicion.tsx`). Los datos salen de `GET /api/composicion` y de la ficha de la
   placa; sin la capacidad `composicion`, lo dice y lo de arriba es lo que cuenta la ficha.

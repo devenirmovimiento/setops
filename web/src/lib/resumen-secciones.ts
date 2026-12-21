@@ -1,13 +1,17 @@
-// La línea junto al título de cada panel del acordeón de «Configuración» de una estación (y de
-// lo que va plegado): el valor actual, para no tener que abrirlo a ciegas. Sale de lo que ya
-// tiene el contexto del panel (`secciones/contexto.ts`: estado y consignas del recolector,
-// funciones, alertas calladas, la propia estación), sin preguntar nada a la placa. Lo que no está
-// ahí sin preguntar (p. ej. la altitud, que vive en `/api/ajustes`) no se resume: el resumen dice
-// lo que hay dentro. Sin React: lo usan el panel y los tests.
+// La línea junto al título de cada panel del acordeón de «Configuración» y de «Placa y
+// composición» de una estación (y de lo que va plegado): el valor actual, para no tener que
+// abrirlo a ciegas. Sale de lo que ya tiene el contexto del panel (`secciones/contexto.ts`: estado
+// y consignas del recolector, funciones, alertas calladas, la propia estación y, en «Placa y
+// composición», la placa que ya ha leído `ctx.datosPlaca()` con lo que la web guarda de ella), sin
+// preguntar nada más a la placa. Lo que no está ahí sin preguntar (p. ej. la altitud, que vive en
+// `/api/ajustes`) no se resume: el resumen dice lo que hay dentro. Sin React: lo usan el panel y
+// los tests.
 
 import { CAPACIDADES, type Consignas, type EstadoEstacion, type FuncionesEstacion } from "./api-estacion/tipos";
 import { textoMinuto } from "./api-estacion/funciones";
 import type { Estacion } from "./estaciones";
+import { formatoFecha } from "./fechas";
+import type { FilaSalida, FilaSensor } from "./placas";
 import type { IdSeccionEstacion } from "./secciones-estacion";
 
 /** Lo que necesita el resumen: un trozo del contexto del panel. */
@@ -20,6 +24,23 @@ export interface DatosResumen {
   calladas: number;
   /** La estación pide token en las escrituras. */
   loPide: boolean;
+  /** Solo en «Placa y composición»: lo que ya se ha leído de la placa y lo que la web guarda de ella. */
+  placa?: DatosResumenPlaca;
+}
+
+/** Lo de «Placa y composición» que usan sus resúmenes, sacado de `ctx.datosPlaca()` y de la base. */
+export interface DatosResumenPlaca {
+  salidas: readonly Pick<FilaSalida, "id" | "instalada" | "encendida" | "conmutador">[];
+  sensores: readonly Pick<FilaSensor, "nombre" | "instalado" | "responde">[];
+  /** El estado es de ahora: sin eso, «encendidas» sería de un estado viejo. */
+  enVivo: boolean;
+  /** Los cables del esquema de conexión; `null` si la web no sabe cómo está montada. */
+  cables: number | null;
+  /** s Unix del último cambio apuntado de la composición; `null` si no hay ninguno. */
+  ultimoCambio_s: number | null;
+  /** La potencia apuntada de cada salida (`consumo_salidas`). */
+  consumo: Partial<Record<string, { potencia_w: number | null }>>;
+  zona: string;
 }
 
 function numero(v: number): string {
@@ -91,6 +112,82 @@ function resumenToken({ estacion, loPide }: DatosResumen): string {
   return `${loPide ? "lo pide" : "no lo pide"} · ${estacion.tiene_token ? "guardado" : "sin guardar"}`;
 }
 
+/** Con signo siempre («+1,5», «−0,3», «0»): es lo que se suma. */
+function conSigno(v: number): string {
+  const r = Math.round(v * 10) / 10;
+  if (r === 0) return "0";
+  return `${r > 0 ? "+" : "−"}${numero(Math.abs(r))}`;
+}
+
+/** El modelo tal cual («SHT45»); un nombre común, en minúscula dentro de la frase. */
+function enFrase(nombre: string): string {
+  return /^[A-Z0-9]+$/.test(nombre) ? nombre : nombre.charAt(0).toLowerCase() + nombre.slice(1);
+}
+
+/** Las salidas que la caja lleva: las que no dicen que no están instaladas. */
+function salidasMontadas(placa: DatosResumenPlaca) {
+  return placa.salidas.filter((s) => s.instalada !== false);
+}
+
+function resumenSalidas({ placa }: DatosResumen): string {
+  const montadas = placa ? salidasMontadas(placa) : [];
+  if (!placa || montadas.length === 0) return "el pin y el estado de cada salida";
+  const total = `${montadas.length} ${montadas.length === 1 ? "salida" : "salidas"}`;
+  if (!placa.enVivo || montadas.every((s) => s.encendida === null)) return total;
+  const encendidas = montadas.filter((s) => s.encendida === true).length;
+  return `${total} · ${encendidas === 0 ? "ninguna encendida" : encendidas === 1 ? "1 encendida" : `${encendidas} encendidas`}`;
+}
+
+function resumenSensores({ placa }: DatosResumen): string {
+  const sabidos = (placa?.sensores ?? []).filter((s) => s.instalado !== false && s.responde !== null);
+  if (sabidos.length === 0) return "cada sensor, su conexión y su última lectura";
+  const verbo = (n: number) => (n === 1 ? "responde" : "responden");
+  const bien = sabidos.filter((s) => s.responde).map((s) => enFrase(s.nombre));
+  const mal = sabidos.filter((s) => !s.responde).map((s) => enFrase(s.nombre));
+  return [bien.length ? `${enumerar(bien)} ${verbo(bien.length)}` : null, mal.length ? `${enumerar(mal)} no ${verbo(mal.length)}` : null]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+/** Los conmutadores sin declarar de las salidas montadas (solo los firmwares con la capacidad `composicion` lo dicen). */
+function resumenPiezas({ placa }: DatosResumen): string {
+  const montadas = placa ? salidasMontadas(placa) : [];
+  if (!montadas.some((s) => s.conmutador !== null)) return "qué lleva cada salida, sus pines y sus conmutadores";
+  const sinDeclarar = montadas.filter((s) => s.conmutador === "sin_declarar").length;
+  return sinDeclarar === 0 ? "todo declarado" : `${sinDeclarar} sin declarar`;
+}
+
+function resumenEsquema({ placa }: DatosResumen): string {
+  if (!placa || placa.cables === null) return "el cableado de la estación";
+  return placa.cables === 1 ? "1 cable" : `${placa.cables} cables`;
+}
+
+function resumenCambios({ placa }: DatosResumen): string {
+  if (!placa) return "lo que ha cambiado en la composición";
+  if (placa.ultimoCambio_s === null) return "ninguno apuntado";
+  return `el último, ${formatoFecha("fecha", placa.zona).format(new Date(placa.ultimoCambio_s * 1000))}`;
+}
+
+/** Lo que se suma a lo que mide el SHT45: corregido menos medido, del último estado. */
+function resumenCorreccion({ estacion, estado }: DatosResumen): string {
+  if (!tiene(estacion, CAPACIDADES.correccion_sht45)) return "el firmware no la admite";
+  const sht45 = estado?.sensores.sht45;
+  const medido = sht45?.medido;
+  if (!sht45 || !medido) return "lo que se suma a la humedad y a la temperatura";
+  const partes: string[] = [];
+  if (sht45.humedad_pct !== null && medido.humedad_pct !== null) partes.push(`${conSigno(sht45.humedad_pct - medido.humedad_pct)} %`);
+  if (sht45.temperatura_c !== null && medido.temperatura_c !== null) partes.push(`${conSigno(sht45.temperatura_c - medido.temperatura_c)} °C`);
+  if (partes.length === 0) return "lo que se suma a la humedad y a la temperatura";
+  return partes.every((p) => p.startsWith("0 ")) ? "sin corrección" : partes.join(" · ");
+}
+
+function resumenConsumo({ placa }: DatosResumen): string {
+  const montadas = placa ? salidasMontadas(placa) : [];
+  if (!placa || montadas.length === 0) return "lo que gasta cada salida";
+  const con = montadas.filter((s) => placa.consumo[s.id]?.potencia_w != null).length;
+  return `${con} de ${montadas.length} ${montadas.length === 1 ? "salida" : "salidas"} con potencia`;
+}
+
 const RESUMENES: Partial<Record<IdSeccionEstacion, (d: DatosResumen) => string>> = {
   consignas: resumenConsignas,
   funciones: resumenFunciones,
@@ -101,6 +198,13 @@ const RESUMENES: Partial<Record<IdSeccionEstacion, (d: DatosResumen) => string>>
   token: resumenToken,
   entregar: () => "comprobar la caja e imprimir su ficha",
   quitar: () => "dejar de vigilarla y borrar su histórico",
+  salidas: resumenSalidas,
+  sensores: resumenSensores,
+  piezas: resumenPiezas,
+  esquema: resumenEsquema,
+  cambios: resumenCambios,
+  correccion: resumenCorreccion,
+  consumo: resumenConsumo,
 };
 
 /** El resumen de una sección, o `undefined` si no lleva (las que no van en el acordeón). */
