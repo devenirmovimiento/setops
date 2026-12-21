@@ -853,7 +853,7 @@ Lo demás se queda nativo a propósito: el `<select>`, las casillas y los radios
 son de Radix y sin JavaScript no funcionan), `Plegable` (`<details>`), el modal de confirmación
 (`<dialog>`), la ayuda de un término y los menús (`popover` del navegador, en vez de su
 `Tooltip`, `Popover` o `DropdownMenu`), las pestañas (enlaces, no su `Tabs`), las barras de
-avance (`<progress>` y `<meter>`, no su `Progress`), las gráficas (SVG propio pintado en el
+avance (`<progress>`, `<meter>` y el `role="progressbar"` de `BarraProgreso`, no su `Progress`), las gráficas (SVG propio pintado en el
 servidor; las suyas son de Recharts), `Medida` (su estado no cabría en un `StatusLabel`, que no
 se parte), `Aviso` y `Tarjeta` (el `Alert` y el `Card` de Bardioc son siempre un `<div>`,
 y los nuestros son también `li`, `p`, `article` o `section`, con su `role`). Tampoco se usa lo nuevo de la 0.11.4: `Tile` y `TileGrid` (su
@@ -2392,8 +2392,13 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   tiene la contraseña de actualización de esa caja. No llega al navegador, ni a los
   eventos, ni al registro del servidor, y «Quitar el token guardado» lo borra.
 - **Mantenimiento** (subsección «Mantenimiento» de la estación;
-  `src/lib/mantenimiento.ts`, tabla `mantenimientos`): una tarjeta por tarea con la última
-  vez que se hizo, el uso desde entonces, lo que falta para el recordatorio y un botón
+  `src/lib/mantenimiento.ts`, tabla `mantenimientos`): una tarjeta por tarea, de la más
+  urgente a la que menos (las vencidas primero y después por lo andado), con lo que falta para
+  el recordatorio («Faltan 481 h», o «Toca ya»), una **barra de progreso** del uso hasta el
+  recordatorio (`BarraProgreso`, `src/app/componentes/barra-progreso.tsx`: lejos, y en ámbar
+  «pronto» desde el 80 % y «toca ya», llena; sin recordatorio, sin barra), debajo y en
+  pequeño el uso desde la última vez («19 h de ventilador desde el 9 dic 2026 · aviso a las
+  500 h») y un botón
   **Hecho hoy** con nota opcional, que apunta la fecha, deja un evento `mantenimiento` y
   resuelve su alerta si la había. Lo que nunca se ha apuntado cuenta desde el alta de la
   estación.
@@ -2437,7 +2442,10 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   archivo— o sin respuesta). **La contraseña se pide en cada actualización y no se
   guarda**: no va a la base, ni a los eventos, ni al registro del servidor. El panel
   avisa de que durante la actualización la caja no controla (todo apagado) y de que no
-  se debe cortar la alimentación. Si el firmware de la estación es anterior al 0.3.0
+  se debe cortar la alimentación, junto a lo que actualiza: el botón de la versión
+  pendiente y el plegable «Subir un archivo de firmware a mano». Sin nada que actualizar,
+  «Firmware» dice la versión y que está al día (o que la web no tiene firmwares que
+  ofrecer), sin el aviso. Si el firmware de la estación es anterior al 0.3.0
   (sin capacidad `ota`), hay que flashearla una vez por USB (`firmware/README.md`). Las
   acciones de servidor admiten cuerpos de hasta 3 MB (`next.config.ts`) para que quepa el
   firmware.

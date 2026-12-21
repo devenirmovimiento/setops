@@ -438,6 +438,13 @@ const PARES_GRAFICOS: [color: string, fondo: string, donde: string][] = [
   ["acento", "superficie-fondo", "marca lateral de lo nuevo en /actividad (.nuevo-actividad > h2)"],
   ["acento", "superficie-papel", "marca lateral de lo nuevo en /actividad dentro de una tarjeta"],
   ["peligro-borde", "superficie-papel", "borde de .tarjeta-peligro (la tesela de una caja con algo grave)"],
+  // BarraProgreso (barra-progreso.css): el relleno de cada tono contra su pista hundida y contra
+  // el papel de la tarjeta, y el borde de la pista contra el papel.
+  ...(["acento", "aviso", "peligro"] as const).flatMap((t): [string, string, string][] => [
+    [t, "superficie-hundida", "relleno de una barra de progreso sobre su pista"],
+    [t, "superficie-papel", "relleno de una barra de progreso sobre la tarjeta"],
+  ]),
+  ["borde-control", "superficie-hundida", "borde de la pista de una barra de progreso"],
   ...(["serie-hr", "serie-co2", "serie-temp", "serie-vpd"] as const).flatMap((s): [string, string, string][] => [
     [s, "superficie-papel", "serie de su magnitud"],
     // La cifra de una tesela (32 px, seminegra: texto grande) va del color de su magnitud.
