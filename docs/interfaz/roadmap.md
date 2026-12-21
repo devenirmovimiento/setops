@@ -171,6 +171,7 @@ de la sonda del sustrato, plegada dentro de «Instalación».
 - Hecho: el buscador y la paleta encuentran los ajustes de cada estación y los grupos de «Sistema».
 - Hecho: @bardioc/ui 0.11.4, con lo que no se usa de esa versión apuntado en el catálogo y en el README.
 - Hecho: las pestañas del móvil enseñan que hay más (degradado y marca en el borde) y traen la activa a la vista.
+- Hecho: el contador de alertas lleva el tono de su gravedad y «Sistema» cuenta lo mismo que la barra.
 
 ## Reglas para todas las tareas
 

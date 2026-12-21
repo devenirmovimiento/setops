@@ -12,10 +12,14 @@ import { haySesion } from "@/lib/sesion-servidor";
  */
 export async function ContadorAlertas() {
   if (claveConfigurada() && !(await haySesion())) return null;
-  const texto = textoContadorAlertas(alertasPendientes().length);
+  const pendientes = alertasPendientes();
+  const texto = textoContadorAlertas(pendientes.length);
   if (!texto) return null;
+  // Rojo solo si alguna es grave; si no (un recordatorio de mantenimiento, una anomalía), ámbar:
+  // la misma regla que la insignia de cada caja (`insigniaEstacion`).
+  const gravedad = pendientes.some((a) => a.gravedad === "grave") ? "grave" : "aviso";
   return (
-    <Link href="/actividad/alertas" className="contador-alertas" data-alertas>
+    <Link href="/actividad/alertas" className="contador-alertas" data-alertas data-gravedad={gravedad}>
       {texto}
     </Link>
   );
