@@ -1948,7 +1948,8 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   de mantenimiento; vuelve en unos 10 min», «Fuera de servicio: la caja no regula nada».
   Cubre todos los motivos, también las ráfagas (`reposo`; con el autoajuste de la ráfaga, la
   ráfaga calculada, el reposo de 60 s si `reposo_s` es 0 y el tope en el objetivo, no en
-  objetivo + banda), la prueba de salidas y el
+  objetivo + banda; con la capacidad `rafagas_caja`, «Ahora» y «Diagnóstico» leen la ráfaga y el
+  reposo de los ajustes, de la caché de un minuto, y sin ellos la frase no cita segundos), la prueba de salidas y el
   sensor caído (si el diagnóstico del bus I²C da la causa, lo dice). Con la histéresis no
   miente: si los atomizadores siguen encendidos con la humedad ya por encima del umbral de
   abajo, dice «hasta que la humedad (88 %) llegue a 95 %». Sin consignas leídas no cita
@@ -2212,8 +2213,12 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   trae (capacidad `rafagas`), el grupo de humedad lleva además «Ráfaga de niebla» y
   «Reposo tras la ráfaga» (nebulizar a ráfagas y esperar a que la niebla se reparta antes
   de volver a medir; con reposo 0, niebla seguida); con un firmware anterior esos dos
-  campos ni se muestran ni se envían. Su ayuda dice que, con el autoajuste de la ráfaga
-  (abajo), la ráfaga es el máximo de cada una y un reposo de 0 cuenta como 60 s. Avisa mientras se
+  campos ni se muestran ni se envían, y con uno con `rafagas_caja` (0.29.0) tampoco: ahí son
+  ajustes de la caja y se editan en «Ajustes de la instalación» (abajo). Su ayuda dice que, con el autoajuste de la ráfaga
+  (abajo), la ráfaga es el máximo de cada una y un reposo de 0 cuenta como 60 s. Si la estación
+  rechaza una pausa de seguridad que no pasa del reposo de la caja, el error sale en la pausa y
+  dice dónde se cambia el reposo; los errores de la estación salen en su campo mientras siga
+  con lo que se envió (`usar-errores-estacion.ts`). Avisa mientras se
   escribe de lo que está fuera de rango o incumple una regla entre campos (p. ej. HR
   objetivo + banda ≤ 99), con el mismo criterio que la estación (`src/lib/api-estacion/consignas.ts`),
   y no manda nada si algo no vale. Al aplicar envía solo los campos que has tocado, la
@@ -2244,7 +2249,12 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   máximo y siempre reposa después, 60 s si `reposo_s` es 0), con lo aprendido debajo, sacado
   del grupo `autoajuste` del último estado («Aprendido: sube 0,55 % de HR por segundo de
   niebla (6 ráfagas medidas); última ráfaga, 8 s», o «Aún aprendiendo…»; nada si está
-  desactivado), con la misma mecánica que las consignas: se valida
+  desactivado), y si trae `atomizadores_rafaga_s` y `atomizadores_reposo_s` (capacidad
+  `rafagas_caja`, firmware 0.29.0), «Ráfaga de niebla» (de 5 a 600 s) y «Reposo tras la
+  ráfaga» (de 0 a 600 s), una sola vez para la caja y para el día y la noche, que con ese
+  firmware ya no están en las consignas; un reposo que no cabe en la pausa de seguridad de día
+  o de noche lo rechaza la estación y sale en el campo, en un solo mensaje que dice dónde se
+  cambia la pausa. Todo con la misma mecánica que las consignas: se valida
   antes de enviar (`src/lib/ajustes-formulario.ts`, con las reglas de
   `src/lib/api-estacion/ajustes.ts`), se manda solo lo que has tocado con
   `PUT /api/ajustes` (botón «Aplicar a la estación») y la estación vuelve a validarlo. Los que se ven salen de la caché

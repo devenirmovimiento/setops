@@ -16,6 +16,15 @@ export const POTENCIAS_VENTILADOR: readonly number[] = Array.from(
   (_, i) => VENTILADOR_POTENCIA_MINIMA_PCT + i * VENTILADOR_POTENCIA_PASO_PCT,
 );
 
+/**
+ * La ráfaga y el reposo de la niebla como ajustes de la caja (capacidad `rafagas_caja`, firmware
+ * 0.29.0): enteros, en segundos.
+ */
+export const RAFAGA_MINIMA_S = 5;
+export const RAFAGA_MAXIMA_S = 600;
+export const REPOSO_MINIMO_S = 0;
+export const REPOSO_MAXIMO_S = 600;
+
 /** Límites de la corrección de calibración del SHT45: de −límite a +límite. */
 export const CORRECCION_HUMEDAD_MAXIMA_PCT = 10;
 export const CORRECCION_TEMPERATURA_MAXIMA_C = 3;
@@ -103,7 +112,8 @@ export function mismoValorDeAjuste(a: unknown, b: unknown): boolean {
  * `polaridad`: con calentador, a nivel del mar, sin autocalibración del CO₂, sin sensor de
  * nivel en el depósito, sin sonda en el sustrato, con el ventilador al 100 %, con el
  * autoajuste de la ráfaga, el SHT45 y la sonda sin corrección y todas las salidas activas a
- * nivel alto.
+ * nivel alto. La ráfaga y el reposo de un firmware con `rafagas_caja` van aparte
+ * (`RAFAGA_CAJA_DE_FABRICA`): el simulador los lleva fuera de estos ajustes.
  */
 export const AJUSTES_DE_FABRICA: Ajustes = {
   calentador_instalado: true,
@@ -167,6 +177,27 @@ export function sinAutoajuste(a: Ajustes): Ajustes {
   return resto;
 }
 
+/** De fábrica en un firmware con la capacidad `rafagas_caja` (0.29.0): 30 s de niebla y 90 s de reposo. */
+export const RAFAGA_CAJA_DE_FABRICA = { atomizadores_rafaga_s: 30, atomizadores_reposo_s: 90 } as const;
+
+/**
+ * `true` si esos ajustes traen la ráfaga y el reposo de la niebla (firmware con la capacidad
+ * `rafagas_caja`): entonces se editan aquí y no en las consignas.
+ */
+export function conRafagaCaja(
+  a: Ajustes,
+): a is Ajustes & { atomizadores_rafaga_s: number; atomizadores_reposo_s: number } {
+  return a.atomizadores_rafaga_s !== undefined && a.atomizadores_reposo_s !== undefined;
+}
+
+/** Los mismos ajustes sin la ráfaga ni el reposo, como los da un firmware sin la capacidad `rafagas_caja`. */
+export function sinRafagaCaja(a: Ajustes): Ajustes {
+  const { atomizadores_rafaga_s: _r, atomizadores_reposo_s: _p, ...resto } = a;
+  void _r;
+  void _p;
+  return resto;
+}
+
 /** `true` si esos ajustes traen la corrección del SHT45 (firmware con la capacidad `correccion_sht45`). */
 export function conCorreccionSht45(
   a: Ajustes,
@@ -210,7 +241,8 @@ export function sinPolaridad(a: Ajustes): Ajustes {
  * Los valores de fábrica con los mismos campos opcionales que trae `visto` (lo que un
  * firmware dio en su `GET /api/ajustes`): sin `deposito_sensor`, sin `sonda_sustrato`, sin
  * `ventilador_potencia_pct`, sin `atomizadores_autoajuste`, sin la corrección del SHT45, sin
- * la de la sonda del sustrato o sin `salidas_activas_bajo` si ese firmware no los conoce.
+ * la de la sonda del sustrato o sin `salidas_activas_bajo` si ese firmware no los conoce, y con
+ * la ráfaga y el reposo de la caja si los trae (capacidad `rafagas_caja`).
  */
 export function ajustesDeFabricaComo(visto: unknown): Ajustes {
   let base = AJUSTES_DE_FABRICA;
@@ -218,6 +250,9 @@ export function ajustesDeFabricaComo(visto: unknown): Ajustes {
   if (!esObjeto(visto) || !("sonda_sustrato" in visto)) base = sinSondaSustrato(base);
   if (!esObjeto(visto) || !("ventilador_potencia_pct" in visto)) base = sinPotenciaVentilador(base);
   if (!esObjeto(visto) || !("atomizadores_autoajuste" in visto)) base = sinAutoajuste(base);
+  if (esObjeto(visto) && "atomizadores_rafaga_s" in visto && "atomizadores_reposo_s" in visto) {
+    base = { ...base, ...RAFAGA_CAJA_DE_FABRICA };
+  }
   if (!esObjeto(visto) || !("correccion_humedad_pct" in visto) || !("correccion_temperatura_c" in visto)) {
     base = sinCorreccionSht45(base);
   }
@@ -285,6 +320,21 @@ export function combinarYValidarAjustes(actuales: Ajustes, cambio: unknown): Res
         else if (typeof valor !== "boolean") detalles.push({ campo, motivo: "debe ser true o false" });
         else resultado.atomizadores_autoajuste = valor;
         break;
+      case "atomizadores_rafaga_s":
+      case "atomizadores_reposo_s": {
+        // Y con la capacidad `rafagas_caja`. La regla del reposo frente a la pausa de seguridad
+        // de las consignas de día y de noche la aplica la estación, que las tiene a mano.
+        if (!conRafagaCaja(actuales)) {
+          detalles.push({ campo, motivo: "campo desconocido" });
+          break;
+        }
+        const [min, max] =
+          campo === "atomizadores_rafaga_s" ? [RAFAGA_MINIMA_S, RAFAGA_MAXIMA_S] : [REPOSO_MINIMO_S, REPOSO_MAXIMO_S];
+        if (typeof valor !== "number" || !Number.isInteger(valor)) detalles.push({ campo, motivo: "debe ser un número entero" });
+        else if (valor < min || valor > max) detalles.push({ campo, motivo: `debe estar entre ${min} y ${max}` });
+        else resultado[campo] = valor;
+        break;
+      }
       case "correccion_humedad_pct":
       case "correccion_temperatura_c": {
         // Y con la capacidad `correccion_sht45`.

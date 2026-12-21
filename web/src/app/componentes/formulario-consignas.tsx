@@ -27,6 +27,7 @@ import {
 import { BotonConfirmar } from "./boton-confirmar";
 import { Explicacion, MensajeResultado } from "./compartidos";
 import { useBaseEditable } from "./usar-base-editable";
+import { useErroresEstacion } from "./usar-errores-estacion";
 import { AyudaTermino } from "./ayuda-termino";
 import { Boton } from "./boton";
 import { BarraAplicar } from "./barra-aplicar";
@@ -113,6 +114,12 @@ export function FormularioConsignas({
       lista.push(mensajeDeDetalle(d));
       erroresPorCampo.set(d.campo, lista);
     }
+  }
+  // Lo que rechazó la estación (p. ej. una pausa que no pasa del reposo de la niebla de la caja),
+  // en su campo mientras siga con lo que se envió y la web no tenga ya su propio error.
+  const erroresEstacion = useErroresEstacion(cambio, valores);
+  for (const [ruta, mensajes] of erroresEstacion) {
+    if (!erroresPorCampo.has(ruta)) erroresPorCampo.set(ruta, mensajes);
   }
   // Lo mismo que marca cada campo en ámbar, en una lista junto al botón de aplicar.
   const pendientes = cambiosPendientes(valoresBase, valores, campos);

@@ -1,6 +1,8 @@
 // Al trasladar un cultivo a una caja en la que va a mandar, llevarse las consignas de la
 // caja de origen: humedad, CO₂, temperatura y renovación. Nunca los tiempos máximos, que
-// son salvaguardas de cada caja (como en src/lib/programaciones.ts).
+// son salvaguardas de cada caja (como en src/lib/programaciones.ts), ni la ráfaga y el
+// reposo de la niebla (`humedad.rafaga_s` y `humedad.reposo_s` de un firmware anterior al
+// 0.29.0), que dependen de cómo reparte la niebla cada caja, como en los perfiles.
 //
 // Las consignas de origen se leen de la propia caja; si no responde (el caso de un traslado
 // por avería), valen las últimas que leyó la web. De cada grupo solo se mandan los campos
@@ -15,6 +17,9 @@ import { clienteDe, type Estacion } from "./estaciones";
 
 const GRUPOS = ["humedad", "co2", "temperatura", "renovacion"] as const;
 
+/** Campos de esos grupos que son de la caja y no del cultivo: no viajan. */
+const DE_LA_CAJA: Readonly<Record<string, readonly string[]>> = { humedad: ["rafaga_s", "reposo_s"] };
+
 export type ConsignasLlevadas =
   | {
       ok: true;
@@ -27,7 +32,10 @@ export type ConsignasLlevadas =
     }
   | { ok: false; motivo: string };
 
-/** Lo que hay que cambiar en `destino` para que quede como `origen`, sin campos que no conozca. */
+/**
+ * Lo que hay que cambiar en `destino` para que quede como `origen`, sin campos que no conozca
+ * y sin la ráfaga y el reposo de la niebla, que se quedan los de la caja de destino.
+ */
 export function consignasQueViajan(origen: Consignas, destino: Consignas): ConsignasParciales {
   const cambio: Record<string, Record<string, number>> = {};
   for (const grupo of GRUPOS) {
@@ -35,7 +43,7 @@ export function consignasQueViajan(origen: Consignas, destino: Consignas): Consi
     const a = destino[grupo] as unknown as Record<string, number> | undefined;
     if (!de || !a) continue;
     for (const [campo, valor] of Object.entries(de)) {
-      if (campo in a) (cambio[grupo] ??= {})[campo] = valor;
+      if (campo in a && !DE_LA_CAJA[grupo]?.includes(campo)) (cambio[grupo] ??= {})[campo] = valor;
     }
   }
   return cambio as ConsignasParciales;

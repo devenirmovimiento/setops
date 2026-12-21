@@ -70,6 +70,12 @@ export const CAPACIDADES = {
   prueba: "prueba",
   fuera_de_servicio: "fuera_de_servicio",
   rafagas: "rafagas",
+  /**
+   * La ráfaga y el reposo de la niebla son ajustes de la caja (`atomizadores_rafaga_s` y
+   * `atomizadores_reposo_s` de `/api/ajustes`), iguales de día y de noche, y ya no van en las
+   * consignas (firmware 0.29.0). Se anuncia en lugar de `rafagas`.
+   */
+  rafagas_caja: "rafagas_caja",
   historial: "historial",
   nombre: "nombre",
   registro: "registro",
@@ -216,7 +222,7 @@ export const MOTIVO_NIEBLA = "niebla";
 /** Motivo de la bomba de rellenado llenando el depósito (capacidad `rellenado`). */
 export const MOTIVO_RELLENANDO = "rellenando";
 
-/** Motivo de un atomizador que espera entre dos ráfagas de niebla (capacidad `rafagas`). */
+/** Motivo de un atomizador que espera entre dos ráfagas de niebla (capacidad `rafagas_caja` o `rafagas`). */
 export const MOTIVO_REPOSO = "reposo";
 
 /** Motivo de un atomizador apagado porque el sensor de nivel no detecta agua (capacidad `deposito`). */
@@ -1056,8 +1062,10 @@ export interface Consignas {
     banda_pct: number;
     /**
      * Nebulización por ráfagas: segundos de niebla y segundos de reposo antes de volver a
-     * medir. Con `reposo_s` a 0 la niebla es seguida. Faltan los dos en los firmwares sin
-     * la capacidad `rafagas`: la web entonces ni los muestra ni los envía.
+     * medir. Con `reposo_s` a 0 la niebla es seguida. Solo con la capacidad `rafagas`: faltan
+     * en los firmwares anteriores a las ráfagas y en los que tienen `rafagas_caja` (0.29.0), que
+     * los llevan en los ajustes (`atomizadores_rafaga_s` y `atomizadores_reposo_s`). Si faltan,
+     * el formulario de consignas ni los muestra ni los envía.
      */
     rafaga_s?: number;
     reposo_s?: number;
@@ -1104,11 +1112,24 @@ export interface Ajustes {
   ventilador_potencia_pct?: number;
   /**
    * Autoajuste de la ráfaga de niebla: cada ráfaga dura lo que hace falta para llegar al
-   * objetivo de humedad sin pasarse (como mucho `humedad.rafaga_s`), con reposo siempre
-   * detrás. De fábrica `true`. Falta en los firmwares sin la capacidad `autoajuste_rafaga`:
+   * objetivo de humedad sin pasarse (como mucho `atomizadores_rafaga_s`, o `humedad.rafaga_s`
+   * en un firmware anterior al 0.29.0), con reposo siempre detrás. De fábrica `true`. Falta en los firmwares sin la capacidad `autoajuste_rafaga`:
    * la web entonces ni lo muestra ni lo envía.
    */
   atomizadores_autoajuste?: boolean;
+  /**
+   * Segundos de niebla de cada ráfaga (5 a 600, de fábrica 30); con el autoajuste, el máximo.
+   * Vale igual de día y de noche. Faltan los dos en los firmwares sin la capacidad
+   * `rafagas_caja` (anteriores al 0.29.0), que llevan la ráfaga en las consignas
+   * (`humedad.rafaga_s` y `humedad.reposo_s`).
+   */
+  atomizadores_rafaga_s?: number;
+  /**
+   * Segundos que esperan apagados los atomizadores tras cada ráfaga (0 a 600, de fábrica 90);
+   * 0 es niebla seguida (con el autoajuste, 60 s). Tiene que ser menor que
+   * `tiempos_maximos.pausa_s` de las consignas de día y de las de noche.
+   */
+  atomizadores_reposo_s?: number;
   /**
    * Corrección de calibración del SHT45: lo que se suma a su humedad (de −10 a 10 %) y a su
    * temperatura (de −3 a 3 °C) antes de publicarlas y de regular con ellas, con un decimal

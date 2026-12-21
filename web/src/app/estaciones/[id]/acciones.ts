@@ -55,7 +55,7 @@ import {
 import {
   calibracionIncierta,
   describirCambiosAjustes,
-  mensajeDeDetalleAjustes,
+  mensajesDeDetallesAjustes,
   mensajeDeDetalleCalibracion,
   mensajeErrorCalibracion,
   mensajeErrorPolaridad,
@@ -325,14 +325,15 @@ function falloAjustes(mensaje: string, detalles: DetalleError[] = []): EstadoAcc
   return {
     ok: false,
     mensaje,
-    errores: detalles.map((d) => ({ campo: d.campo, mensaje: mensajeDeDetalleAjustes(d) })),
+    errores: mensajesDeDetallesAjustes(detalles),
     marca: Date.now(),
   };
 }
 
 /**
  * Cambia los ajustes de la instalación (calentador, altitud, autocalibración del CO₂, sensor
- * de nivel del depósito, sonda del sustrato, potencia del ventilador y autoajuste de la ráfaga).
+ * de nivel del depósito, sonda del sustrato, potencia del ventilador, autoajuste de la ráfaga y,
+ * con la capacidad `rafagas_caja`, la ráfaga y el reposo de la niebla).
  * Misma mecánica que las consignas: solo manda lo que la persona ha tocado respecto a lo
  * que vio (`original`), valida antes con las reglas de docs/api.md y la estación vuelve a
  * validar todo o nada.
@@ -354,7 +355,8 @@ export async function cambiarAjustes(
   let original: Ajustes;
   try {
     // Lo que vio la persona: con `deposito_sensor`, `sonda_sustrato`, `ventilador_potencia_pct`,
-    // `atomizadores_autoajuste` y `correccion_sustrato_c` solo si el firmware los trae.
+    // `atomizadores_autoajuste`, la ráfaga y el reposo y `correccion_sustrato_c` solo si el
+    // firmware los trae.
     const visto: unknown = JSON.parse(String(datos.get("original") ?? ""));
     const r = combinarYValidarAjustes(ajustesDeFabricaComo(visto), visto);
     if (!r.ok) throw new Error("original no válido");
@@ -376,6 +378,13 @@ export async function cambiarAjustes(
     // Solo llega con la sonda marcada y un firmware con `correccion_sustrato`.
     ...(datos.get("correccion_sustrato_c") !== null
       ? { correccion_sustrato_c: String(datos.get("correccion_sustrato_c")) }
+      : {}),
+    // Solo llegan con un firmware con `rafagas_caja` (en uno anterior van en las consignas).
+    ...(datos.get("atomizadores_rafaga_s") !== null
+      ? { atomizadores_rafaga_s: String(datos.get("atomizadores_rafaga_s")) }
+      : {}),
+    ...(datos.get("atomizadores_reposo_s") !== null
+      ? { atomizadores_reposo_s: String(datos.get("atomizadores_reposo_s")) }
       : {}),
   });
   if (!leido.ok) return falloAjustes("Revisa los campos marcados; no se ha cambiado nada.", leido.detalles);
