@@ -1,4 +1,5 @@
 import { Boton } from "@/app/componentes/boton";
+import { AyudaTermino } from "@/app/componentes/ayuda-termino";
 import { Campo, CampoCasilla, ConUnidad, GrupoOpciones, Opcion } from "@/app/componentes/campo";
 import { Ejemplo, Pieza, type PropsPieza } from "../pieza";
 import { conRutaBase } from "@/lib/ruta-base";
@@ -68,6 +69,13 @@ export function CatalogoCampos({ ruta }: PropsPieza) {
             }
           >
             <input id="ej-casilla" type="checkbox" defaultChecked />
+          </CampoCasilla>
+          <CampoCasilla
+            etiqueta="Autocalibración del sensor de CO₂"
+            trasEtiqueta={<AyudaTermino clave="autocalibracion-co2" />}
+            ayuda="Con ayuda larga: la casilla no encoge y mantiene su tamaño, la «?» queda en la línea de la etiqueta y este texto, que ocupa tres líneas o más en una pantalla estrecha, va debajo de las dos. Sirve para comprobar que ninguna casilla cambia de medida según lo que tenga al lado."
+          >
+            <input id="ej-casilla-larga" type="checkbox" defaultChecked />
           </CampoCasilla>
           <CampoCasilla etiqueta="Avisar al quedarse sin agua (cambiado)" estado="cambiado">
             <input id="ej-casilla-cambiada" type="checkbox" />

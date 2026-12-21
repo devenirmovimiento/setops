@@ -238,7 +238,7 @@ export function Campo({
   etiquetaComo?: "label" | "texto";
   /** Un botón en la misma línea que el control («Guardar» de un ajuste suelto). */
   accion?: ReactNode;
-  /** Lo que va entre la etiqueta y el control, fuera de la etiqueta (la «?» de un término). */
+  /** Lo que va junto a la etiqueta, en su línea y fuera de ella (la «?» de un término). */
   trasEtiqueta?: ReactNode;
 }) {
   const idEtiqueta = `${useId().replace(/[^\w-]/g, "")}-etiqueta`;
@@ -252,20 +252,28 @@ export function Campo({
   });
   const control =
     unidad !== undefined && idUnidad ? <GrupoConUnidad control={conProps} unidad={unidad} idUnidad={idUnidad} /> : conBardioc(conProps);
+  const rotulo =
+    etiquetaComo === "texto" ? (
+      <span id={`campo${idEtiqueta}`} className="campo-etiqueta">
+        {etiqueta}
+        <MarcaObligatorio obligatorio={obligatorio} />
+      </span>
+    ) : (
+      <label htmlFor={idControl}>
+        {etiqueta}
+        <MarcaObligatorio obligatorio={obligatorio} />
+      </label>
+    );
   return (
     <div className={clases("campo", { estado, error, className })}>
-      {etiquetaComo === "texto" ? (
-        <span id={`campo${idEtiqueta}`} className="campo-etiqueta">
-          {etiqueta}
-          <MarcaObligatorio obligatorio={obligatorio} />
-        </span>
+      {trasEtiqueta ? (
+        <div className="campo-cabecera">
+          {rotulo}
+          {trasEtiqueta}
+        </div>
       ) : (
-        <label htmlFor={idControl}>
-          {etiqueta}
-          <MarcaObligatorio obligatorio={obligatorio} />
-        </label>
+        rotulo
       )}
-      {trasEtiqueta}
       {accion ? (
         <div className="fila">
           {control}
@@ -301,7 +309,7 @@ export function CampoCasilla({
   etiqueta: ReactNode;
   children: ControlConProps;
   id?: string;
-  /** Lo que va entre la etiqueta y la ayuda, fuera de la etiqueta (la «?» de un término). */
+  /** Lo que va junto a la etiqueta, en su línea y fuera de ella (la «?» de un término). */
   trasEtiqueta?: ReactNode;
 } & { [dato: `data-${string}`]: string | number | boolean | undefined }) {
   const { idControl, idAyuda, idError, conProps } = useControl(children, { id, ayuda, error });

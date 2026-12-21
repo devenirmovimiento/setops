@@ -9,6 +9,12 @@ publica: [docs/publicar.md](docs/publicar.md).
 
 ## Sin publicar
 
+- (web) **Las casillas no encogen y su «?» va junto a la etiqueta.** En «Configuración › Instalación»
+  las casillas salían de tres tamaños según la ayuda que tuvieran al lado, y la «?» de
+  «Autocalibración del sensor de CO₂» y de «Ajustar la ráfaga de niebla sola» quedaba sola bajo
+  su etiqueta. Ahora la casilla mide siempre lo mismo (también en el móvil), etiqueta y «?» van en
+  la misma línea con la ayuda debajo, y la «?» de «Altitud» (`Campo` con `trasEtiqueta`) también
+  junto a su etiqueta. El catálogo enseña una casilla con ayuda larga y «?».
 - (web) **«En orden» solo cuando no hay nada pendiente.** Una caja sin alertas ni avisos pero con
   un mantenimiento vencido (sin posponer) ya no dice «✓ En orden» junto a «Alerta: toca rellenar
   el depósito»: el chip dice «En orden · 1 mantenimiento» y se abre con el motivo y su

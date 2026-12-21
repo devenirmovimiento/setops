@@ -4,6 +4,7 @@
 // - a 1440 px, «Instalación» se ve abierta al cargar, con sus casillas, y el índice lateral marca
 //   la sección que se está viendo al bajar hasta ella;
 // - a 390 px, cada sección es un panel del acordeón con su resumen (el valor actual) junto al título;
+// - las casillas de «Instalación» miden lo mismo (no encogen) y la «?» de «Autocalibración» va en la línea de su etiqueta;
 // - en «Placa y composición › Sensores», la fila de un sensor opcional sin configurar enlaza a
 //   «Configuración › Instalación», y el enlace la abre (también en el móvil, donde va plegada).
 //
@@ -108,6 +109,34 @@ describe("Configuración de una estación", () => {
     [1440, 900, false],
     [390, 844, true],
   ] as const) {
+    it.skipIf(!navegador)(`a ${ancho} px, las casillas de «Instalación» miden lo mismo y la «?» va en la línea de su etiqueta`, { timeout: 120_000 }, async () => {
+      await conVentana(
+        ancho,
+        alto,
+        async (p) => {
+          await p.goto(ruta(), { waitUntil: "networkidle" });
+          if (movil) await p.locator('details[data-plegable="instalacion"] > summary').click();
+          const casillas = p.locator('section#instalacion input[type="checkbox"]');
+          expect(await casillas.count()).toBeGreaterThan(2);
+          const medidas = await casillas.evaluateAll((l) =>
+            l.map((c) => {
+              const r = c.getBoundingClientRect();
+              return `${Math.round(r.width)}x${Math.round(r.height)}`;
+            }),
+          );
+          expect(new Set(medidas).size, medidas.join(" ")).toBe(1);
+          // La «?» de «Autocalibración», junto a su etiqueta y no en una línea aparte.
+          const et = await p.locator('label[for="ajuste-autocalibracion"]').boundingBox();
+          const ayuda = await p.locator('[data-ayuda-termino="autocalibracion-co2"] button').boundingBox();
+          expect(et && ayuda).toBeTruthy();
+          const centro = (b: { y: number; height: number }) => b.y + b.height / 2;
+          expect(Math.abs(centro(ayuda!) - centro(et!))).toBeLessThanOrEqual(Math.max(et!.height, ayuda!.height) / 2);
+          expect(ayuda!.x).toBeGreaterThanOrEqual(et!.x + et!.width - 1);
+        },
+        movil,
+      );
+    });
+
     it.skipIf(!navegador)(`a ${ancho} px, «Activarlo en Instalación» de un sensor sin configurar abre la instalación`, { timeout: 120_000 }, async () => {
       await conVentana(
         ancho,
