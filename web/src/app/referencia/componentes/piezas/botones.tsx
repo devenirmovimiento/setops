@@ -1,4 +1,5 @@
 import { Boton, BotonEnlace, GrupoBotones, type VarianteBoton } from "@/app/componentes/boton";
+import { BotonCopiar } from "@/app/componentes/boton-copiar";
 import { BotonConmutador } from "@/app/componentes/boton-conmutador";
 import { BotonImprimirInforme } from "@/app/componentes/boton-imprimir-informe";
 import { CopiarOrdenes } from "@/app/componentes/copiar-ordenes";
@@ -188,6 +189,20 @@ export function CatalogoBotones({ ruta, parametros }: PropsPieza) {
         >
           <div className="fila">
             <BotonImprimirInforme />
+          </div>
+        </Ejemplo>
+        <Ejemplo
+          nombre={
+            <>
+              <code>BotonCopiar</code> (<code>boton-copiar.tsx</code>): el único «Copiar» de la web y el único que toca el
+              portapapeles. Recibe <code>texto</code> (o una función que lo da), <code>etiqueta</code>, <code>copiado</code>{" "}
+              y <code>fallo</code>; dice el resultado en un <code>role=&quot;status&quot;</code> a su lado y a los pocos
+              segundos lo borra. Sin JavaScript no hace nada y el texto se selecciona a mano
+            </>
+          }
+        >
+          <div className="fila">
+            <BotonCopiar texto="http://setops.local:3000" />
           </div>
         </Ejemplo>
         <Ejemplo

@@ -8,10 +8,11 @@
 // como texto. Sin JavaScript, «Comprado» funciona igual (es un formulario); las casillas se
 // marcan pero no se recuerdan.
 
-import { useState, useSyncExternalStore } from "react";
+import { useRef, useState, useSyncExternalStore } from "react";
 import { useFormStatus } from "react-dom";
 import Link from "./enlace";
 import { Boton } from "./boton";
+import { BotonCopiar } from "./boton-copiar";
 import { Campo, CampoCasilla } from "./campo";
 import { Plegable } from "./plegable";
 import { abreviaturaUnidad, textoCantidad, textoCoste } from "@/lib/inventario-formato";
@@ -102,24 +103,16 @@ function CompartirLista({ texto }: { texto: string }) {
     () => typeof navigator !== "undefined" && typeof navigator.share === "function",
     () => false,
   );
-  const [estado, setEstado] = useState<"" | "copiada" | "compartida" | "fallo">("");
-
-  async function copiar() {
-    try {
-      await navigator.clipboard.writeText(texto);
-      setEstado("copiada");
-    } catch {
-      setEstado("fallo");
-    }
-  }
+  const [compartida, setCompartida] = useState(false);
+  const botonCopiar = useRef<HTMLButtonElement>(null);
 
   async function compartir() {
     try {
       await navigator.share({ title: "Lista de la compra", text: texto });
-      setEstado("compartida");
+      setCompartida(true);
     } catch (e) {
-      // Cancelar la hoja de compartir no es un error.
-      if ((e as Error).name !== "AbortError") await copiar();
+      // Cancelar la hoja de compartir no es un error; otro fallo, se copia.
+      if ((e as Error).name !== "AbortError") botonCopiar.current?.click();
     }
   }
 
@@ -130,17 +123,16 @@ function CompartirLista({ texto }: { texto: string }) {
           Compartir
         </Boton>
       ) : null}
-      <Boton type="button" variante="secundario" tamano="pequeno" onClick={copiar} data-copiar-lista>
-        Copiar la lista
-      </Boton>
+      <BotonCopiar
+        ref={botonCopiar}
+        texto={texto}
+        etiqueta="Copiar la lista"
+        data-copiar-lista
+        copiado="Copiada."
+        fallo="No se pudo copiar: selecciona el texto a mano."
+      />
       <span role="status" className="meta">
-        {estado === "copiada"
-          ? "Copiada."
-          : estado === "compartida"
-            ? "Compartida."
-            : estado === "fallo"
-              ? "No se pudo copiar: selecciona el texto a mano."
-              : ""}
+        {compartida ? "Compartida." : ""}
       </span>
     </div>
   );
