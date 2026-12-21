@@ -13,7 +13,7 @@ import {
 } from "../estaciones/[id]/acciones";
 import { MensajeResultado } from "./compartidos";
 import { Boton } from "./boton";
-import { Campo } from "./campo";
+import { Campo, CampoCasilla } from "./campo";
 import { useAccionFormulario } from "./usar-accion-formulario";
 
 function Esperando() {
@@ -59,10 +59,9 @@ export function FormularioActualizar({
               disabled={enviando}
             />
           </Campo>
-          <label className="casilla">
+          <CampoCasilla etiqueta="Recordarla en la web, para que la próxima vez baste un clic">
             <input type="checkbox" name="recordar" value="si" defaultChecked />
-            <span>Recordarla en la web, para que la próxima vez baste un clic</span>
-          </label>
+          </CampoCasilla>
         </>
       )}
       <Boton type="submit" disabled={enviando}>
@@ -108,12 +107,9 @@ export function FormularioPreferenciasOta({
           placeholder={tieneClave ? "La web ya tiene una guardada" : undefined}
         />
       </Campo>
-      <label className="casilla">
+      <CampoCasilla etiqueta="Actualizar sola esta estación cuando haya un firmware nuevo (nunca en pausa ni con una prueba en marcha)">
         <input type="checkbox" name="auto" value="si" defaultChecked={auto} />
-        <span>
-          Actualizar sola esta estación cuando haya un firmware nuevo (nunca en pausa ni con una prueba en marcha)
-        </span>
-      </label>
+      </CampoCasilla>
       <div className="fila">
         <Boton type="submit" disabled={enviando}>
           {enviando ? "Guardando…" : "Guardar"}

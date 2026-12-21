@@ -43,7 +43,7 @@ import { cambiarComposicion, type EstadoAccionComposicion } from "../estaciones/
 import { MensajeResultado } from "./compartidos";
 import { useBaseEditable } from "./usar-base-editable";
 import { BarraAplicar } from "./barra-aplicar";
-import { Campo } from "./campo";
+import { Campo, CampoCasilla } from "./campo";
 import { Aviso } from "./aviso";
 import { useAccionFormulario } from "./usar-accion-formulario";
 
@@ -236,7 +236,7 @@ export function FormularioComposicion({
                     ))}
                   </select>
                 </Campo>
-                <div className="casilla">
+                <CampoCasilla etiqueta="Se activa a nivel bajo">
                   <input
                     id={`composicion-bajo-${v.id}`}
                     type="checkbox"
@@ -245,8 +245,7 @@ export function FormularioComposicion({
                     disabled={v.quitar}
                     onChange={(e) => cambiar(v.id, { activoBajo: e.target.checked })}
                   />
-                  <label htmlFor={`composicion-bajo-${v.id}`}>Se activa a nivel bajo</label>
-                </div>
+                </CampoCasilla>
                 <div className="campos">
                   <Campo
                     etiqueta="Carga"
@@ -317,7 +316,7 @@ export function FormularioComposicion({
                 </div>
                 {alcance.extras && !v.fija ? (
                   <div className="fila">
-                    <span className="casilla">
+                    <CampoCasilla etiqueta="Montada (sin marcar no se enciende nunca)">
                       <input
                         id={`composicion-instalada-${v.id}`}
                         type="checkbox"
@@ -326,9 +325,8 @@ export function FormularioComposicion({
                         disabled={v.quitar}
                         onChange={(e) => cambiar(v.id, { instalada: e.target.checked })}
                       />
-                      <label htmlFor={`composicion-instalada-${v.id}`}>Montada (sin marcar no se enciende nunca)</label>
-                    </span>
-                    <span className="casilla">
+                    </CampoCasilla>
+                    <CampoCasilla etiqueta="Quitar esta salida">
                       <input
                         id={`composicion-quitar-${v.id}`}
                         type="checkbox"
@@ -336,8 +334,7 @@ export function FormularioComposicion({
                         checked={v.quitar}
                         onChange={(e) => cambiar(v.id, { quitar: e.target.checked })}
                       />
-                      <label htmlFor={`composicion-quitar-${v.id}`}>Quitar esta salida</label>
-                    </span>
+                    </CampoCasilla>
                   </div>
                 ) : null}
                 {fallos.length ? (
@@ -474,7 +471,7 @@ export function FormularioComposicion({
               nivel (flotador)»). Como mucho una bomba por caja.
             </p>
           ) : null}
-          <div className="casilla">
+          <CampoCasilla etiqueta="Se activa a nivel bajo">
             <input
               id="composicion-nueva-bajo"
               type="checkbox"
@@ -482,8 +479,7 @@ export function FormularioComposicion({
               checked={valores.nueva.activoBajo}
               onChange={(e) => setValores((v) => ({ ...v, nueva: { ...v.nueva, activoBajo: e.target.checked } }))}
             />
-            <label htmlFor="composicion-nueva-bajo">Se activa a nivel bajo</label>
-          </div>
+          </CampoCasilla>
         </fieldset>
       ) : null}
 
@@ -499,7 +495,7 @@ export function FormularioComposicion({
 
       {modificado && cambiaPlaca ? (
         <>
-          <div className="casilla">
+          <CampoCasilla etiqueta="He comprobado lo montado en cada salida y las cargas con relé van al borne NO">
             <input
               id="composicion-confirmar"
               type="checkbox"
@@ -507,10 +503,7 @@ export function FormularioComposicion({
               checked={confirmado}
               onChange={(e) => setConfirmado(e.target.checked)}
             />
-            <label htmlFor="composicion-confirmar">
-              He comprobado lo montado en cada salida y las cargas con relé van al borne NO
-            </label>
-          </div>
+          </CampoCasilla>
           <div className="campos">
             <Campo
               etiqueta="Contraseña de actualización de la estación"

@@ -28,7 +28,7 @@ import {
 } from "@/lib/ajustes-formulario";
 import { MensajeResultado } from "./compartidos";
 import { Boton } from "./boton";
-import { Campo } from "./campo";
+import { Campo, CampoCasilla } from "./campo";
 import { useBaseEditable } from "./usar-base-editable";
 import { BarraAplicar } from "./barra-aplicar";
 import {
@@ -144,23 +144,19 @@ export function FormularioAjustes({
         <p className="ayuda">
           Describen la caja, no el cultivo: se cambian al montarla o moverla. Los perfiles no los tocan.
         </p>
-        <div className={`casilla${cambiado("calentador_instalado") ? " cambiado" : ""}`}>
+        <CampoCasilla
+          etiqueta="Esta caja lleva calentador"
+          estado={cambiado("calentador_instalado") ? "cambiado" : undefined}
+          ayuda="Sin marcar, el calentador va siempre apagado. Si está encendido al quitarlo, se apaga en el siguiente ciclo."
+        >
           <input
             id="ajuste-calentador"
             type="checkbox"
             name="calentador_instalado"
             checked={valores.calentador_instalado}
             onChange={(e) => setValores((v) => ({ ...v, calentador_instalado: e.target.checked }))}
-            aria-describedby="ajuste-calentador-ayuda"
           />
-          <div>
-            <label htmlFor="ajuste-calentador">Esta caja lleva calentador</label>
-            <small id="ajuste-calentador-ayuda" className="ayuda">
-              Sin marcar, el calentador va siempre apagado. Si está encendido al quitarlo, se apaga en el siguiente
-              ciclo.
-            </small>
-          </div>
-        </div>
+        </CampoCasilla>
         <div className="campos">
           <Campo
             etiqueta="Altitud"
@@ -180,63 +176,49 @@ export function FormularioAjustes({
             />
           </Campo>
         </div>
-        <div className={`casilla${cambiado("co2_autocalibracion") ? " cambiado" : ""}`}>
+        <CampoCasilla
+          etiqueta="Autocalibración del sensor de CO₂"
+          estado={cambiado("co2_autocalibracion") ? "cambiado" : undefined}
+          trasEtiqueta={<AyudaTermino clave="autocalibracion-co2" />}
+          ayuda="Supone que el sensor ve aire exterior (~420 ppm) al menos una vez por semana. En una caja de fructificación cerrada no pasa: déjala apagada y calibra a mano."
+        >
           <input
             id="ajuste-autocalibracion"
             type="checkbox"
             name="co2_autocalibracion"
             checked={valores.co2_autocalibracion}
             onChange={(e) => setValores((v) => ({ ...v, co2_autocalibracion: e.target.checked }))}
-            aria-describedby="ajuste-autocalibracion-ayuda"
           />
-          <div>
-            <label htmlFor="ajuste-autocalibracion">Autocalibración del sensor de CO₂</label>
-            <AyudaTermino clave="autocalibracion-co2" />
-            <small id="ajuste-autocalibracion-ayuda" className="ayuda">
-              Supone que el sensor ve aire exterior (~420 ppm) al menos una vez por semana. En una caja de
-              fructificación cerrada no pasa: déjala apagada y calibra a mano.
-            </small>
-          </div>
-        </div>
+        </CampoCasilla>
         {valores.deposito_sensor === undefined ? null : (
-          <div className={`casilla${cambiado("deposito_sensor") ? " cambiado" : ""}`}>
+          <CampoCasilla
+            etiqueta="El depósito lleva sensor de nivel (flotador)"
+            estado={cambiado("deposito_sensor") ? "cambiado" : undefined}
+            ayuda="Un interruptor de flotador entre el GPIO 32 y masa, que cierra cuando hay agua. Marcado, los atomizadores se apagan si pasa 5 s sin detectarla y vuelven cuando la detecta 30 s seguidos. Sin flotador conectado déjalo sin marcar: se leería siempre «sin agua»."
+          >
             <input
               id="ajuste-deposito"
               type="checkbox"
               name="deposito_sensor"
               checked={valores.deposito_sensor}
               onChange={(e) => setValores((v) => ({ ...v, deposito_sensor: e.target.checked }))}
-              aria-describedby="ajuste-deposito-ayuda"
             />
-            <div>
-              <label htmlFor="ajuste-deposito">El depósito lleva sensor de nivel (flotador)</label>
-              <small id="ajuste-deposito-ayuda" className="ayuda">
-                Un interruptor de flotador entre el GPIO 32 y masa, que cierra cuando hay agua. Marcado, los
-                atomizadores se apagan si pasa 5 s sin detectarla y vuelven cuando la detecta 30 s seguidos. Sin
-                flotador conectado déjalo sin marcar: se leería siempre «sin agua».
-              </small>
-            </div>
-          </div>
+          </CampoCasilla>
         )}
         {valores.sonda_sustrato === undefined ? null : (
-          <div className={`casilla${cambiado("sonda_sustrato") ? " cambiado" : ""}`}>
+          <CampoCasilla
+            etiqueta="Hay una sonda de temperatura en el sustrato (DS18B20)"
+            estado={cambiado("sonda_sustrato") ? "cambiado" : undefined}
+            ayuda="Una sonda DS18B20 con el hilo de datos en el GPIO 4 y una resistencia de 4,7 kΩ a 3,3 V. Solo informa: el micelio genera calor al colonizar y el aire no lo muestra. No cambia lo que hacen el calentador ni el resto de salidas. Sin sonda conectada déjalo sin marcar: daría siempre fallo."
+          >
             <input
               id="ajuste-sustrato"
               type="checkbox"
               name="sonda_sustrato"
               checked={valores.sonda_sustrato}
               onChange={(e) => setValores((v) => ({ ...v, sonda_sustrato: e.target.checked }))}
-              aria-describedby="ajuste-sustrato-ayuda"
             />
-            <div>
-              <label htmlFor="ajuste-sustrato">Hay una sonda de temperatura en el sustrato (DS18B20)</label>
-              <small id="ajuste-sustrato-ayuda" className="ayuda">
-                Una sonda DS18B20 con el hilo de datos en el GPIO 4 y una resistencia de 4,7 kΩ a 3,3 V. Solo
-                informa: el micelio genera calor al colonizar y el aire no lo muestra. No cambia lo que hacen el
-                calentador ni el resto de salidas. Sin sonda conectada déjalo sin marcar: daría siempre fallo.
-              </small>
-            </div>
-          </div>
+          </CampoCasilla>
         )}
         {conCorreccionSustrato ? (
           <>
@@ -286,30 +268,29 @@ export function FormularioAjustes({
           </>
         ) : null}
         {valores.atomizadores_autoajuste === undefined ? null : (
-          <div className={`casilla${cambiado("atomizadores_autoajuste") ? " cambiado" : ""}`}>
+          <CampoCasilla
+            etiqueta="Ajustar la ráfaga de niebla sola"
+            estado={cambiado("atomizadores_autoajuste") ? "cambiado" : undefined}
+            trasEtiqueta={<AyudaTermino clave="autoajuste-rafaga" />}
+            ayuda="La caja calcula cuánto nebulizar para llegar a la humedad objetivo sin pasarse y aprende cuánto sube con cada ráfaga. La ráfaga de las consignas pasa a ser el máximo, y siempre reposa después (un minuto si el reposo es 0). Sin marcar, ráfagas fijas, como antes."
+            extra={
+              aprendido ? (
+                <small id="ajuste-autoajuste-aprendido" className="ayuda" data-autoajuste-aprendido>
+                  {aprendido}
+                </small>
+              ) : null
+            }
+          >
             <input
               id="ajuste-autoajuste"
               type="checkbox"
               name="atomizadores_autoajuste"
               checked={valores.atomizadores_autoajuste}
               onChange={(e) => setValores((v) => ({ ...v, atomizadores_autoajuste: e.target.checked }))}
-              aria-describedby={`ajuste-autoajuste-ayuda${aprendido ? " ajuste-autoajuste-aprendido" : ""}`}
+              // La ayuda primero y lo aprendido después, como se leen (CampoCasilla no repite la ayuda).
+              aria-describedby={aprendido ? "ajuste-autoajuste-ayuda ajuste-autoajuste-aprendido" : undefined}
             />
-            <div>
-              <label htmlFor="ajuste-autoajuste">Ajustar la ráfaga de niebla sola</label>
-              <AyudaTermino clave="autoajuste-rafaga" />
-              <small id="ajuste-autoajuste-ayuda" className="ayuda">
-                La caja calcula cuánto nebulizar para llegar a la humedad objetivo sin pasarse y aprende cuánto sube
-                con cada ráfaga. La ráfaga de las consignas pasa a ser el máximo, y siempre reposa después (un minuto
-                si el reposo es 0). Sin marcar, ráfagas fijas, como antes.
-              </small>
-              {aprendido ? (
-                <small id="ajuste-autoajuste-aprendido" className="ayuda" data-autoajuste-aprendido>
-                  {aprendido}
-                </small>
-              ) : null}
-            </div>
-          </div>
+          </CampoCasilla>
         )}
         {valores.ventilador_potencia_pct === undefined ? null : (
           <>
@@ -418,7 +399,15 @@ export function FormularioPolaridad({ estacionId, salidas }: { estacionId: numbe
           cambiarlo y comprueba cada salida con la prueba de salidas.
         </Aviso>
         {IDS_ACTUADOR.map((id) => (
-          <div key={id} className={`casilla${valores.includes(id) !== valoresBase.includes(id) ? " cambiado" : ""}`}>
+          <CampoCasilla
+            key={id}
+            etiqueta={
+              <>
+                {NOMBRES_ACTUADOR[id]} (GPIO {PINES_SALIDA[id]}) se activa a nivel bajo
+              </>
+            }
+            estado={valores.includes(id) !== valoresBase.includes(id) ? "cambiado" : undefined}
+          >
             <input
               id={`polaridad-${id}`}
               type="checkbox"
@@ -426,10 +415,7 @@ export function FormularioPolaridad({ estacionId, salidas }: { estacionId: numbe
               checked={valores.includes(id)}
               onChange={(e) => marcar(id, e.target.checked)}
             />
-            <label htmlFor={`polaridad-${id}`}>
-              {NOMBRES_ACTUADOR[id]} (GPIO {PINES_SALIDA[id]}) se activa a nivel bajo
-            </label>
-          </div>
+          </CampoCasilla>
         ))}
         {valores.includes("ventilador") ? (
           <p className="ayuda">
@@ -438,7 +424,7 @@ export function FormularioPolaridad({ estacionId, salidas }: { estacionId: numbe
         ) : null}
         {modificado ? (
           <>
-            <div className="casilla">
+            <CampoCasilla etiqueta="He comprobado cómo se activa cada módulo y las cargas con relé van al borne NO">
               <input
                 id="polaridad-confirmar"
                 type="checkbox"
@@ -446,10 +432,7 @@ export function FormularioPolaridad({ estacionId, salidas }: { estacionId: numbe
                 checked={confirmado}
                 onChange={(e) => setConfirmado(e.target.checked)}
               />
-              <label htmlFor="polaridad-confirmar">
-                He comprobado cómo se activa cada módulo y las cargas con relé van al borne NO
-              </label>
-            </div>
+            </CampoCasilla>
             <div className="campos">
               <Campo
                 etiqueta="Contraseña de actualización de la estación"
@@ -548,7 +531,7 @@ export function FormularioCalibracion({ estacionId }: { estacionId: number }) {
             />
           </Campo>
         </div>
-        <div className="casilla">
+        <CampoCasilla etiqueta="La caja lleva varios minutos abierta y ventilada al aire exterior (o junto a un medidor de referencia)">
           <input
             id="calibracion-confirmar"
             type="checkbox"
@@ -556,10 +539,7 @@ export function FormularioCalibracion({ estacionId }: { estacionId: number }) {
             checked={confirmado}
             onChange={(e) => setConfirmado(e.target.checked)}
           />
-          <label htmlFor="calibracion-confirmar">
-            La caja lleva varios minutos abierta y ventilada al aire exterior (o junto a un medidor de referencia)
-          </label>
-        </div>
+        </CampoCasilla>
       </fieldset>
 
       <div className="fila">

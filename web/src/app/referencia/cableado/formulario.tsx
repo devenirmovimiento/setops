@@ -9,7 +9,7 @@ import { PIEZAS_CONMUTADOR, cargasDeFuncion, piezaDe, textoConsumo } from "@/lib
 import type { ErrorCampo } from "@/lib/cableado/configurador";
 import { pinSensor, type Configuracion, type PinSensor } from "@/lib/cableado/datos";
 import { Boton } from "@/app/componentes/boton";
-import { Campo } from "@/app/componentes/campo";
+import { Campo, CampoCasilla } from "@/app/componentes/campo";
 import { conRutaBase } from "@/lib/ruta-base";
 
 function Pin({
@@ -105,10 +105,9 @@ export function FormularioConfigurador({
               ) : null}
             </div>
             {s.id === "calentador" ? (
-              <div className="casilla">
+              <CampoCasilla etiqueta="La caja lleva calentador">
                 <input id="cfg-x3" type="checkbox" name="x3" value="1" defaultChecked={s.instalada} />
-                <label htmlFor="cfg-x3">La caja lleva calentador</label>
-              </div>
+              </CampoCasilla>
             ) : null}
             {!fija ? (
               <Boton type="submit" name="accion" value={`quitar-${k}`} variante="secundario" tamano="pequeno">
@@ -148,28 +147,12 @@ export function FormularioConfigurador({
 
       <fieldset className="salida-configurador">
         <legend>Sensores opcionales y pines del bus</legend>
-        <div className={`casilla${errorDe("fl").length ? " invalido" : ""}`}>
-          <input
-            id="cfg-fl"
-            type="checkbox"
-            name="fl"
-            value="1"
-            defaultChecked={c.flotador}
-            {...(errorDe("fl").length ? { "aria-invalid": true, "aria-describedby": "cfg-fl-error" } : {})}
-          />
-          <div>
-            <label htmlFor="cfg-fl">Flotador en el depósito (sensor de nivel)</label>
-            {errorDe("fl").length ? (
-              <small className="error" id="cfg-fl-error">
-                {errorDe("fl")[0].mensaje}
-              </small>
-            ) : null}
-          </div>
-        </div>
-        <div className="casilla">
+        <CampoCasilla etiqueta="Flotador en el depósito (sensor de nivel)" error={errorDe("fl")[0]?.mensaje}>
+          <input id="cfg-fl" type="checkbox" name="fl" value="1" defaultChecked={c.flotador} />
+        </CampoCasilla>
+        <CampoCasilla etiqueta="Sonda DS18B20 en el sustrato">
           <input id="cfg-so" type="checkbox" name="so" value="1" defaultChecked={c.sonda} />
-          <label htmlFor="cfg-so">Sonda DS18B20 en el sustrato</label>
-        </div>
+        </CampoCasilla>
         <p className="ayuda">El SHT45 y el SCD40 van siempre, en el bus I²C.</p>
         <div className="campos">
           {pinesSensor.map(([nombre, pin, etiqueta]) => (

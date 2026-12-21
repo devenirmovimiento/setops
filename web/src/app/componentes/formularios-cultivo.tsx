@@ -28,7 +28,7 @@ import { CampoFotos } from "./campo-fotos";
 import { CamposGasto, propuestaDeGasto, type InsumoDelAlta } from "./formularios-inventario";
 import { MensajeResultado } from "./compartidos";
 import { Boton } from "./boton";
-import { Campo } from "./campo";
+import { Campo, CampoCasilla } from "./campo";
 import type { ValoresOrigen } from "@/lib/origen-formulario";
 import { useAccionFormulario } from "./usar-accion-formulario";
 
@@ -265,7 +265,7 @@ function CamposOrigen({
             ["lote", "Lote externo"],
           ] as const
         ).map(([valor, texto]) => (
-          <label key={valor} className="casilla">
+          <CampoCasilla key={valor} etiqueta={texto}>
             <input
               type="radio"
               name="origen_tipo"
@@ -274,8 +274,7 @@ function CamposOrigen({
               onChange={() => setTipo(valor)}
               disabled={valor === "cultivo" && origenes.length === 0 && valores.tipo !== "cultivo"}
             />
-            <span>{texto}</span>
-          </label>
+          </CampoCasilla>
         ))}
       </div>
       {tipo === "cultivo" ? (
@@ -369,13 +368,9 @@ export function FormularioTraslado({
         <label htmlFor={`cuando-${id}`}>Cuándo</label>
         <input id={`cuando-${id}`} name="cuando" type="datetime-local" max={ahora} aria-describedby={`cuando-ayuda-${id}`} />
       </div>
-      <label className="casilla">
+      <CampoCasilla etiqueta="Llevar a la caja nueva las consignas de esta (humedad, CO₂, temperatura y renovación), si el cultivo va a mandar allí">
         <input type="checkbox" name="consignas" value="si" defaultChecked />
-        <span>
-          Llevar a la caja nueva las consignas de esta (humedad, CO₂, temperatura y renovación), si el cultivo va a
-          mandar allí
-        </span>
-      </label>
+      </CampoCasilla>
       <div className="fila">
         <Boton type="submit" variante="secundario" disabled={enviando}>
           {enviando ? "Trasladando…" : "Trasladar"}

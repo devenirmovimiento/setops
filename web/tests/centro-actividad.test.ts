@@ -460,7 +460,7 @@ describe("páginas", () => {
     const solo = await pintar({ importante: "1" });
     expect(solo).toContain("moho");
     expect(solo).not.toContain("nota 0");
-    expect(solo).toMatch(/<input type="checkbox" name="importante" checked=""/);
+    expect(solo).toMatch(/<input type="checkbox"[^>]* name="importante" checked=""/);
     expect(solo).toContain("Quitar los filtros");
 
     const notas = await pintar({ tipo: "anotacion", cultivo: String(lote) });

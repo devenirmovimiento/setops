@@ -58,7 +58,9 @@
   margin: 0;
 }
 
-.cal-leyenda {
+/* La casilla de un tipo y, dentro, su etiqueta (el icono y el nombre), con el mismo hueco. */
+.cal-leyenda,
+.cal-leyenda label {
   display: inline-flex;
   align-items: center;
   gap: var(--espacio-2);

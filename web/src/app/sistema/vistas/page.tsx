@@ -17,7 +17,7 @@ import { cargarVista } from "@/lib/vista-activa";
 import { describirClave, enlaceEditarVista, LARGO_NOMBRE_VISTA, rutaDeVuelta, type VistaGuardada } from "@/lib/vistas-claves";
 import { cuentaOcultos, ocultosDe } from "@/lib/vistas";
 import { Boton, BotonEnlace, GrupoBotones } from "@/app/componentes/boton";
-import { Campo } from "@/app/componentes/campo";
+import { Campo, CampoCasilla } from "@/app/componentes/campo";
 import { Chip } from "@/app/componentes/chip";
 import { Plegable } from "@/app/componentes/plegable";
 import { Tarjeta } from "@/app/componentes/tarjeta";
@@ -218,9 +218,9 @@ export default async function PaginaVistas({ searchParams }: { searchParams: Pro
           {volver ? (
             <p className="meta">Al crearla, este navegador pasa a usarla y vuelves a la página para editarla.</p>
           ) : (
-            <label className="casilla">
-              <input type="checkbox" name="usar" value="si" defaultChecked /> Usarla en este navegador
-            </label>
+            <CampoCasilla etiqueta="Usarla en este navegador">
+              <input type="checkbox" name="usar" value="si" defaultChecked />
+            </CampoCasilla>
           )}
           <p>
             <Boton type="submit">Crear la vista</Boton>

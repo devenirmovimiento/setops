@@ -504,7 +504,7 @@ describe("página /calendario", () => {
     expect(html).toMatch(/data-tramo-fase="[^"]+"[^>]*style="--desde:25;--hasta:32;--total:35"/);
     // La leyenda: cada tipo con su icono y su nombre.
     for (const nombre of ["Cambios de fase", "Tareas", "Cosechas", "Mantenimiento", "Inicio y cierre de cultivos"]) expect(html).toContain(nombre);
-    expect([...html.matchAll(/<label[^>]* data-tipo="([a-z]+)"><input[^>]*\/><svg[^>]*data-icono="([a-z]+)"/g)].map((m) => [m[1], m[2]])).toEqual([
+    expect([...html.matchAll(/<div[^>]* data-tipo="([a-z]+)"><input[^>]*\/><div><label[^>]*><svg[^>]*data-icono="([a-z]+)"/g)].map((m) => [m[1], m[2]])).toEqual([
       ["fase", "fase"],
       ["tarea", "tarea"],
       ["cosecha", "cosecha"],

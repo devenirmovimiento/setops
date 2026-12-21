@@ -1,7 +1,8 @@
 // Lo que tiene su componente no se escribe a mano: una tabla de datos es `Tabla` o
 // `TablaDatos` (tabla.tsx, el `Table` de @bardioc/ui), una tecla es `Tecla` (tecla.tsx, su
-// `Kbd`), una lista de datos es `ListaDatos` (lista-datos.tsx, su `DescriptionList`) y un
-// estado vacío es `EstadoVacio` (compartidos.tsx, el `Empty` de shadcn). Como la guarda de
+// `Kbd`), una lista de datos es `ListaDatos` (lista-datos.tsx, su `DescriptionList`), un
+// estado vacío es `EstadoVacio` (compartidos.tsx, el `Empty` de shadcn) y una casilla con su
+// etiqueta es `CampoCasilla` (campo.tsx, que enlaza etiqueta, ayuda y error). Como la guarda de
 // `<button>` (tests/primitivas-boton-campo.test.ts), se lee el JSX de cada `.tsx` de `src/`.
 //
 // Las excepciones van en una lista blanca, archivo a archivo y con su porqué. Un archivo de la
@@ -16,7 +17,7 @@ import { describe, expect, it } from "vitest";
 
 const SRC = fileURLToPath(new URL("../src", import.meta.url));
 
-type Pieza = "table" | "kbd" | "dl" | "vacio";
+type Pieza = "table" | "kbd" | "dl" | "vacio" | "casilla";
 
 /** El componente de cada pieza: el único archivo que la escribe. */
 const COMPONENTE: Record<Pieza, string> = {
@@ -24,10 +25,14 @@ const COMPONENTE: Record<Pieza, string> = {
   kbd: "app/componentes/tecla.tsx",
   dl: "app/componentes/lista-datos.tsx",
   vacio: "app/componentes/compartidos.tsx",
+  casilla: "app/componentes/campo.tsx",
 };
 
 /** Las clases de un estado vacío: solo las pone `EstadoVacio`. */
 const CLASES_VACIO = new Set(["vacio", "vacio-completo"]);
+
+/** La clase de una casilla con su etiqueta al lado: solo la ponen `CampoCasilla` y `Opcion`. */
+const CLASE_CASILLA = "casilla";
 
 /**
  * Las excepciones justificadas. `Tabla` es para listas de filas (ordenar, paginar, una fila por
@@ -67,6 +72,7 @@ const LISTA_BLANCA: Record<Pieza, Record<string, string>> = {
     "app/rendimiento/page.tsx": "los indicadores de rendimiento: teselas grandes con su cifra",
   },
   vacio: {},
+  casilla: {},
 };
 
 /** Las piezas que una fuente TSX escribe a mano, con su línea. */
@@ -91,6 +97,7 @@ export function piezasAMano(fuente: string, archivo = "x.tsx"): { pieza: Pieza; 
         if (!ts.isJsxAttribute(a) || !/^class(Name)?$/.test(a.name.getText(sf)) || !a.initializer) continue;
         const palabras = textos(a.initializer).flatMap((t) => t.split(/\s+/));
         if (palabras.some((p) => CLASES_VACIO.has(p))) usos.push({ pieza: "vacio", linea: linea(n) });
+        if (palabras.includes(CLASE_CASILLA)) usos.push({ pieza: "casilla", linea: linea(n) });
       }
     }
     ts.forEachChild(n, visitar);
@@ -106,17 +113,20 @@ function fuentes(): string[] {
     .sort();
 }
 
+/** Cómo se nombra en el fallo lo que no es una etiqueta HTML. */
+const NOMBRE_PIEZA: Partial<Record<Pieza, string>> = { vacio: "estado vacío", casilla: "casilla a mano (usa CampoCasilla)" };
+
 const usosPorArchivo = () =>
   fuentes().map((f) => ({ archivo: f, usos: piezasAMano(readFileSync(path.join(SRC, f), "utf8"), f) }));
 
-describe("tablas, teclas, listas de datos y estados vacíos, con su componente", () => {
+describe("tablas, teclas, listas de datos, estados vacíos y casillas, con su componente", () => {
   it("ningún .tsx las escribe a mano fuera de su componente y de la lista blanca", () => {
     const archivos = usosPorArchivo();
     expect(archivos.length).toBeGreaterThan(100);
     const fuera = archivos.flatMap(({ archivo, usos }) =>
       usos
         .filter(({ pieza }) => archivo !== COMPONENTE[pieza] && !(archivo in LISTA_BLANCA[pieza]))
-        .map(({ pieza, linea }) => `${archivo}, línea ${linea}: ${pieza === "vacio" ? "estado vacío" : `<${pieza}>`}`),
+        .map(({ pieza, linea }) => `${archivo}, línea ${linea}: ${NOMBRE_PIEZA[pieza] ?? `<${pieza}>`}`),
     );
     expect(fuera).toEqual([]);
   });
@@ -133,10 +143,17 @@ describe("tablas, teclas, listas de datos y estados vacíos, con su componente",
 
   it("cada componente escribe su pieza", () => {
     for (const [pieza, archivo] of Object.entries(COMPONENTE) as [Pieza, string][]) {
-      // Tabla, Tecla y ListaDatos pintan la pieza con el componente de Bardioc: basta con que lo nombren.
+      // Tabla, Tecla y ListaDatos pintan la pieza con el componente de Bardioc: basta con que lo
+      // nombren. CampoCasilla pone la clase con `clases`, como los demás campos.
       const fuente = readFileSync(path.join(SRC, archivo), "utf8");
-      const nombre = { table: "TablaShadcn", kbd: "TeclaBardioc", dl: "ListaDescripcionBardioc", vacio: "VacioShadcn" }[pieza];
-      expect(fuente, archivo).toContain(`<${nombre}`);
+      const marca = {
+        table: "<TablaShadcn",
+        kbd: "<TeclaBardioc",
+        dl: "<ListaDescripcionBardioc",
+        vacio: "<VacioShadcn",
+        casilla: 'clases("casilla"',
+      }[pieza];
+      expect(fuente, archivo).toContain(marca);
     }
   });
 
@@ -147,11 +164,18 @@ describe("tablas, teclas, listas de datos y estados vacíos, con su componente",
     expect(piezasAMano(`<dl ${cl}="datos-cultivo" />`)).toEqual([{ pieza: "dl", linea: 1 }]);
     expect(piezasAMano(`<p ${cl}="vacio">Nada todavía.</p>`)).toEqual([{ pieza: "vacio", linea: 1 }]);
     expect(piezasAMano(`<div ${cl}={\`vacio-completo \${x}\`} />`)).toEqual([{ pieza: "vacio", linea: 1 }]);
+    expect(piezasAMano(`<div ${cl}="casilla"><input type="checkbox" /></div>`)).toEqual([{ pieza: "casilla", linea: 1 }]);
+    expect(piezasAMano(`<label ${cl}="casilla aviso-negativo"><input type="checkbox" /> Sí</label>`)).toEqual([
+      { pieza: "casilla", linea: 1 },
+    ]);
+    expect(piezasAMano(`<div ${cl}={\`casilla\${x ? " cambiado" : ""}\`} />`)).toEqual([{ pieza: "casilla", linea: 1 }]);
 
     expect(piezasAMano(`<Tabla filas={[]} columnas={[]} />`)).toEqual([]);
     expect(piezasAMano(`<Tecla>G</Tecla>`)).toEqual([]);
     expect(piezasAMano(`<ListaDatos><Dato termino="Especie">Ostra</Dato></ListaDatos>`)).toEqual([]);
     expect(piezasAMano(`<div ${cl}="pared-vacia" data-vacio="si" />`)).toEqual([]);
+    expect(piezasAMano(`<CampoCasilla etiqueta="Activa"><input type="checkbox" /></CampoCasilla>`)).toEqual([]);
+    expect(piezasAMano(`<label ${cl}="casilla-comparar"><input type="checkbox" /></label>`)).toEqual([]);
     expect(piezasAMano(`<p>Una <code>&lt;table&gt;</code> no se escribe a mano.</p>`)).toEqual([]);
   });
 });

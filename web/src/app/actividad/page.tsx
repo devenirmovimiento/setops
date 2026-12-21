@@ -28,7 +28,7 @@ import { DiasActividad } from "../componentes/lista-actividad";
 import { MarcarActividad } from "../componentes/marcar-actividad";
 import { cargarVista } from "@/lib/vista-activa";
 import { BotonEnlace } from "@/app/componentes/boton";
-import { Campo } from "@/app/componentes/campo";
+import { Campo, CampoCasilla } from "@/app/componentes/campo";
 import { BarraFiltros } from "@/app/componentes/barra-filtros";
 
 export const dynamic = "force-dynamic";
@@ -163,10 +163,9 @@ export default async function Actividad({ searchParams }: { searchParams: Promis
         <Campo etiqueta="Hasta">
           <input id="actividad-hasta" type="date" name="hasta" defaultValue={filtro.hasta !== undefined ? uno(p, "hasta") : ""} />
         </Campo>
-        <label className="casilla">
+        <CampoCasilla etiqueta="Solo lo importante (alertas, incidencias y desconexiones)">
           <input type="checkbox" name="importante" value="1" defaultChecked={filtro.importante === true} />
-          Solo lo importante (alertas, incidencias y desconexiones)
-        </label>
+        </CampoCasilla>
       </BarraFiltros>
 
       {pagina.entradas.length === 0 ? (
