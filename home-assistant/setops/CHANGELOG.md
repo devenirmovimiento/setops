@@ -6,6 +6,12 @@ en las secciones «Web». Aquí solo lo propio de la app.
 
 ## Sin publicar
 
+## 0.27.0 — 2026-12-21
+
+- Sin cambios propios de la app: «Configuración» sin ajustes escondidos, «Qué toca ahora»
+  separa lo urgente de lo rutinario, «Aplicar a la estación» siempre a la vista, avisos de
+  datos viejos en «Ahora» y @bardioc/ui 0.11.4.
+
 ## 0.26.0 — 2026-12-20
 
 - Sin cambios propios de la app: el buscador encuentra los ajustes, la portada destaca las

@@ -4,7 +4,7 @@
 # por scripts/publicar.sh junto con la web. `version` es siempre la de la web
 # (web/package.json; lo comprueba scripts/comprobar-version.mjs) y es la etiqueta de la imagen.
 name: setops
-version: "0.26.0"
+version: "0.27.0"
 slug: setops
 description: Estaciones de cultivo de setas setops, en vivo y con su histórico, en el panel de Home Assistant.
 url: https://github.com/devenirmovimiento/setops
