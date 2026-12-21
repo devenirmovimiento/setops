@@ -3,7 +3,7 @@
 // de lo vencido, que salen arriba en los dos modos.
 
 import Link from "./enlace";
-import { textoUso, textosVencido, type EstadoMantenimiento, type TipoMantenimiento } from "@/lib/mantenimiento";
+import { textoUso, textosVencido, vencidosSinPosponer, type EstadoMantenimiento, type TipoMantenimiento } from "@/lib/mantenimiento";
 import { REPUESTO_DE_MANTENIMIENTO, listarInsumos } from "@/lib/inventario";
 import { tareasDeMantenimiento } from "@/lib/tareas";
 import { crearTareaMantenimiento } from "../estaciones/[id]/acciones-mantenimiento";
@@ -12,7 +12,9 @@ import { Ayuda, Seccion } from "./compartidos";
 import { Boton } from "./boton";
 import { Aviso, ListaAvisos } from "./aviso";
 import { Tarjeta } from "./tarjeta";
-import { formatoFecha } from "@/lib/fechas";
+import { formatearFecha, formatoFecha } from "@/lib/fechas";
+import { zonaHoraria } from "@/lib/zona-horaria";
+import { apuntarMantenimiento } from "../actividad/alertas/acciones";
 
 /**
  * La tarea de un aviso vencido: «Crear tarea» si aún no la hay, o el enlace a la que ya está
@@ -62,31 +64,83 @@ function Falta({ e }: { e: EstadoMantenimiento }) {
   );
 }
 
+/** «mar, 22 dic, 08:00»: hasta cuándo está pospuesta la alerta de un mantenimiento. */
+function hastaCuando(hasta_s: number, zona: string): string {
+  return formatearFecha(hasta_s, "diaSemanaHora", zona);
+}
+
 /**
- * Avisos de los mantenimientos vencidos, con un enlace a la sección y, con `estacionId`,
- * «Crear tarea» (o el enlace a la suya). Nada si no hay ninguno.
+ * Avisos de los mantenimientos vencidos. Con `estacionId`, cada uno se apunta ahí mismo
+ * («Hecho hoy», un formulario que funciona sin JavaScript), se pasa a una tarea («Crear
+ * tarea», o el enlace a la suya) o se apunta con nota o repuesto en la sección; sin él, solo
+ * el enlace a la sección. Los de `pospuestos` (tipo → hasta cuándo, `mantenimientosPospuestos`)
+ * no son aviso: una línea discreta dice hasta cuándo, con el enlace al centro de alertas.
+ * Nada si no hay ninguno vencido.
  */
-export function AvisosMantenimiento({ estado, enlace, estacionId }: { estado: EstadoMantenimiento[]; enlace: string; estacionId?: number }) {
+export function AvisosMantenimiento({
+  estado,
+  enlace,
+  estacionId,
+  pospuestos = {},
+  zona,
+}: {
+  estado: EstadoMantenimiento[];
+  enlace: string;
+  estacionId?: number;
+  pospuestos?: Partial<Record<TipoMantenimiento, number>>;
+  zona?: string;
+}) {
   const vencidos = estado.filter((e) => e.vencido);
   if (vencidos.length === 0) return null;
-  const tareas = estacionId === undefined ? {} : tareasDeMantenimiento(estacionId);
+  const avisar = vencidosSinPosponer(estado, pospuestos);
+  const callados = vencidos.filter((e) => pospuestos[e.tipo] !== undefined);
+  const tareas = estacionId === undefined || avisar.length === 0 ? {} : tareasDeMantenimiento(estacionId);
   return (
-    <ListaAvisos etiqueta="Mantenimiento pendiente" data-mantenimiento-vencido>
-      {vencidos.map((e) => {
-        const { titulo, mensaje } = textosVencido(e);
-        return (
-          <Aviso key={e.tipo} como="li" tono="aviso" data-tipo={e.tipo}>
-            {titulo[0].toUpperCase() + titulo.slice(1)}. {mensaje}. <Link href={enlace}>Apuntarlo</Link>
-            {estacionId === undefined ? null : (
-              <>
-                {" · "}
-                <TareaDelAviso estacionId={estacionId} tipo={e.tipo} tareaId={tareas[e.tipo]} />
-              </>
-            )}
-          </Aviso>
-        );
-      })}
-    </ListaAvisos>
+    <>
+      {avisar.length > 0 ? (
+        <ListaAvisos etiqueta="Mantenimiento pendiente" data-mantenimiento-vencido>
+          {avisar.map((e) => {
+            const { titulo, mensaje } = textosVencido(e);
+            return (
+              <Aviso
+                key={e.tipo}
+                como="li"
+                tono="aviso"
+                data-tipo={e.tipo}
+                titulo={titulo[0].toUpperCase() + titulo.slice(1)}
+                acciones={
+                  estacionId === undefined ? (
+                    <Link href={enlace}>Apuntarlo</Link>
+                  ) : (
+                    <>
+                      <form action={apuntarMantenimiento} data-hecho-hoy={e.tipo}>
+                        <input type="hidden" name="estacion_id" value={estacionId} />
+                        <input type="hidden" name="tipo" value={e.tipo} />
+                        <Boton type="submit" tamano="pequeno" aria-label={`Hecho hoy: ${e.nombre}`}>
+                          Hecho hoy
+                        </Boton>
+                      </form>
+                      <TareaDelAviso estacionId={estacionId} tipo={e.tipo} tareaId={tareas[e.tipo]} />
+                      <Link href={enlace} className="meta" data-con-nota={e.tipo}>
+                        Con nota o repuesto
+                      </Link>
+                    </>
+                  )
+                }
+              >
+                <p className="meta">{mensaje}.</p>
+              </Aviso>
+            );
+          })}
+        </ListaAvisos>
+      ) : null}
+      {callados.map((e) => (
+        <p key={e.tipo} className="meta" data-mantenimiento-pospuesto={e.tipo}>
+          {e.nombre}: pospuesto hasta el {hastaCuando(pospuestos[e.tipo]!, zona ?? zonaHoraria())} ·{" "}
+          <Link href="/actividad/alertas">Reanudar en el centro de alertas</Link>
+        </p>
+      ))}
+    </>
   );
 }
 
@@ -95,11 +149,14 @@ export function SeccionMantenimiento({
   estado,
   deposito_h,
   zona,
+  pospuestos = {},
 }: {
   estacionId: number;
   estado: EstadoMantenimiento[];
   deposito_h: number | null;
   zona: string;
+  /** Tipo → hasta cuándo está pospuesta su alerta (`mantenimientosPospuestos`). */
+  pospuestos?: Partial<Record<TipoMantenimiento, number>>;
 }) {
   const tareas = tareasDeMantenimiento(estacionId);
   // Los repuestos del inventario (filtros, discos) que se ofrece descontar al cambiar la pieza.
@@ -140,6 +197,14 @@ export function SeccionMantenimiento({
             </p>
             <p>
               <span data-uso>{textoUso(e.uso, e.unidad)}</span> desde entonces. <Falta e={e} />
+              {e.vencido && pospuestos[e.tipo] !== undefined ? (
+                <>
+                  {" "}
+                  <span className="meta" data-pospuesto>
+                    Pospuesto hasta el {hastaCuando(pospuestos[e.tipo]!, zona)}.
+                  </span>
+                </>
+              ) : null}
             </p>
             <FormularioHechoHoy estacionId={estacionId} tipo={e.tipo} nombre={e.nombre} repuestos={repuestosDe(e.tipo)} />
             {e.vencido || tareas[e.tipo] !== undefined ? (

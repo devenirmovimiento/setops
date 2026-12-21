@@ -15,6 +15,12 @@ publica: [docs/publicar.md](docs/publicar.md).
   su etiqueta. Ahora la casilla mide siempre lo mismo (también en el móvil), etiqueta y «?» van en
   la misma línea con la ayuda debajo, y la «?» de «Altitud» (`Campo` con `trasEtiqueta`) también
   junto a su etiqueta. El catálogo enseña una casilla con ayuda larga y «?».
+- (web) **Los avisos de mantenimiento de «Ahora» se apuntan en un toque y respetan lo pospuesto.**
+  El aviso de un mantenimiento vencido dice «Toca rellenar el depósito» en negrita, el detalle
+  debajo y lleva «Hecho hoy» (funciona sin JavaScript), «Crear tarea» y «Con nota o repuesto»;
+  antes había que seguir «Apuntarlo» hasta la subpágina «Mantenimiento». Con su alerta pospuesta
+  en el centro de alertas, ya no sale en ámbar: una línea dice hasta cuándo, la pestaña
+  «Mantenimiento» va sin marca y la fila «Depósito» dice «Pospuesto hasta…»; vuelve al vencer.
 - (web) **«En orden» solo cuando no hay nada pendiente.** Una caja sin alertas ni avisos pero con
   un mantenimiento vencido (sin posponer) ya no dice «✓ En orden» junto a «Alerta: toca rellenar
   el depósito»: el chip dice «En orden · 1 mantenimiento» y se abre con el motivo y su

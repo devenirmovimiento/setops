@@ -5,6 +5,7 @@ import { Fragment } from "react";
 import { buscarEstacion, listarEstaciones } from "@/lib/estaciones";
 import { seccionesPresentes } from "@/lib/secciones-presentes";
 import { alertasPendientes } from "@/lib/alertas";
+import { vencidosSinPosponer } from "@/lib/mantenimiento";
 import { hrefEstacionEn, insigniaEstacion } from "@/lib/navegacion";
 import {
   PAGINAS_ESTACION,
@@ -228,7 +229,7 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
             </span>
           ) : null
         }
-        pestanas={pestanasConMarcas(pestanasEstacion(estacion.id), ctx.general, ctx.mantenimiento.filter((m) => m.vencido).length, actualizacionPendiente && !estacion.ota_auto ? actualizacionPendiente.version : null)}
+        pestanas={pestanasConMarcas(pestanasEstacion(estacion.id), ctx.general, vencidosSinPosponer(ctx.mantenimiento, ctx.mantenimientoPospuesto).length, actualizacionPendiente && !estacion.ota_auto ? actualizacionPendiente.version : null)}
         actual={pagina}
         etiqueta="Subsecciones de la estación"
       />

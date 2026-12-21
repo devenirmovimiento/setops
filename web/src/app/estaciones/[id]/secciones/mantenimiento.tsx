@@ -116,6 +116,7 @@ export const PINTORES_MANTENIMIENTO: Pintores<"mantenimiento" | "tareas" | "firm
       estado={ctx.mantenimiento}
       deposito_h={duracionDeposito(ctx.estacion.id)}
       zona={ctx.zona}
+      pospuestos={ctx.mantenimientoPospuesto}
     />
   ),
   tareas: (ctx) => <SeccionTareas ctx={ctx} />,

@@ -90,9 +90,11 @@ import { avisarCambio } from "./en-vivo-servidor";
 import type { Estacion } from "./estaciones";
 import {
   estadoMantenimiento,
+  esTipoMantenimiento,
   textosVencido,
   ultimoIdMantenimiento,
   umbralesMantenimiento,
+  type TipoMantenimiento,
   type UmbralesMantenimiento,
 } from "./mantenimiento";
 import type { Conexion, EstadoVivo } from "./recolector";
@@ -1390,6 +1392,22 @@ export function alertasActivas(estacionId?: number, db: DatabaseSync = dbCompart
 /** ¿Está pospuesta ahora mismo? (`ahora_s`, segundos Unix). */
 export function estaPospuesta(a: Pick<Alerta, "estado" | "pospuesta_hasta">, ahora_s: number): boolean {
   return a.estado === "activa" && a.pospuesta_hasta !== null && a.pospuesta_hasta > ahora_s;
+}
+
+/**
+ * Los mantenimientos cuya alerta está pospuesta ahora (la clave de una alerta de mantenimiento
+ * es su tipo), con la hora a la que vuelve (segundos Unix). Lo vencido de esos tipos no se
+ * pinta como aviso en «Ahora» ni marca la pestaña «Mantenimiento» hasta que venza el plazo.
+ */
+export function mantenimientosPospuestos(
+  alertas: Pick<Alerta, "regla" | "clave" | "estado" | "pospuesta_hasta">[],
+  ahora_s: number,
+): Partial<Record<TipoMantenimiento, number>> {
+  const pospuestos: Partial<Record<TipoMantenimiento, number>> = {};
+  for (const a of alertas) {
+    if (a.regla === "mantenimiento" && esTipoMantenimiento(a.clave) && estaPospuesta(a, ahora_s)) pospuestos[a.clave] = a.pospuesta_hasta!;
+  }
+  return pospuestos;
 }
 
 /**
