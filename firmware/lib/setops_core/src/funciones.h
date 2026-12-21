@@ -91,16 +91,19 @@ bool luz_dentro(const HorarioLuz& horario, int minuto_del_dia);
 
 // Rangos (tabla de docs/api.md) y reglas entre campos. `consignas` (puede ser nullptr) añade
 // la regla `recirculacion.duracion_s` ≤ `tiempos_maximos.ventilador_s`. Las consignas de noche
-// se validan enteras, con el campo de cada error detrás de `ciclo.noche.`.
+// se validan enteras, con el campo de cada error detrás de `ciclo.noche.`. `reposo_caja_s` (el
+// ajuste `atomizadores_reposo_s`; negativo = no se mira) añade la regla
+// `ciclo.noche.tiempos_maximos.pausa_s` > reposo de la caja.
 bool validar_funciones(const Funciones& funciones, const Consignas* consignas,
-                       std::vector<DetalleError>& errores);
+                       std::vector<DetalleError>& errores, int reposo_caja_s = -1);
 
 // Combina un PUT /api/funciones (parcial por grupo y campo) con lo actual y valida el
 // resultado. Todo o nada: rellena `resultado` solo si no hay ningún error. Rechaza grupos y
-// campos desconocidos.
+// campos desconocidos (también `humedad.rafaga_s` y `humedad.reposo_s` en `ciclo.noche`: son
+// ajustes de la caja).
 bool combinar_funciones(const Funciones& actuales, JsonObjectConst cambios,
                         const Consignas& consignas, Funciones& resultado,
-                        std::vector<DetalleError>& errores);
+                        std::vector<DetalleError>& errores, int reposo_caja_s = -1);
 
 void funciones_a_json(const Funciones& funciones, JsonObject destino);
 std::string serializar_funciones(const Funciones& funciones);
@@ -108,7 +111,8 @@ std::string serializar_funciones(const Funciones& funciones);
 // Lee las guardadas en la NVS. Tolerante con grupos y campos que no conoce (de un firmware
 // posterior); false, sin tocar `resultado`, si no es un objeto o algo conocido no vale. Unas
 // consignas de noche que no se entienden no tiran lo demás: el ciclo queda como de fábrica
-// (apagado) y se regula con las de día.
+// (apagado) y se regula con las de día. La ráfaga y el reposo que guardaba en las de noche un
+// firmware anterior se descartan (ahora son ajustes de la caja) sin tirar el ciclo.
 bool funciones_desde_texto(const std::string& texto, Funciones& resultado);
 
 }  // namespace setops

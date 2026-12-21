@@ -46,6 +46,16 @@ import {
 } from "../src/lib/api-estacion/composicion";
 import { CONSIGNAS_DE_FABRICA, combinarYValidar, sinRafagas } from "../src/lib/api-estacion/consignas";
 import {
+  CAPACIDAD_RAFAGAS_CAJA,
+  RAFAGA_CAJA_DE_FABRICA,
+  apartarRafagaCaja,
+  combinarRafagaCaja,
+  migrarRafagaCaja,
+  pausaAdmiteReposo,
+  rafagaAntigua,
+  type RafagaCaja,
+} from "./rafagas-caja";
+import {
   CAMPOS_HISTORIAL,
   CAPACIDAD_HISTORIAL,
   PERIODO_HISTORIAL_S,
@@ -285,6 +295,16 @@ export interface OpcionesSimulador {
    * y los anteriores.
    */
   sinCorreccionSustrato?: boolean;
+  /**
+   * Imita el firmware 0.29.0: la capacidad `rafagas_caja` en lugar de `rafagas`, y la ráfaga y el
+   * reposo en `/api/ajustes` (`atomizadores_rafaga_s`, de fábrica 30, y `atomizadores_reposo_s`,
+   * 90, iguales de día y de noche; simulador/rafagas-caja.ts) y no en las consignas ni en
+   * `ciclo.noche`. Al revés que las demás opciones, de momento hay que pedirlo: la web todavía no
+   * ofrece esos ajustes, y sus tests y el modo demo siguen con el firmware que conoce. El
+   * simulador de la línea de órdenes (index.ts) sí lo imita de fábrica (`--sin-rafagas-caja`
+   * para el anterior). No vale con `sinCorreccionSustrato`, `sinRafagas` ni los anteriores.
+   */
+  conRafagasCaja?: boolean;
   /**
    * El flotador del depósito está roto (cable cortado, atascado abajo): lee «sin agua» siempre,
    * haya o no. Los atomizadores se apagan con `sin_agua` y la bomba de rellenado llena hasta
@@ -648,6 +668,16 @@ export class EstacionSimulada {
    * 0.28.0; opción `sinCorreccionSustrato`).
    */
   readonly conCorreccionSustrato: boolean;
+  /**
+   * La ráfaga y el reposo de la niebla son ajustes de la caja (capacidad `rafagas_caja`,
+   * firmware 0.29.0; opción `conRafagasCaja`): van en `rafagaCaja`, no en las consignas.
+   */
+  readonly conRafagasCaja: boolean;
+  /** `atomizadores_rafaga_s` y `atomizadores_reposo_s` de `/api/ajustes`, con `conRafagasCaja`. */
+  rafagaCaja: RafagaCaja = { ...RAFAGA_CAJA_DE_FABRICA };
+  /** La ráfaga que traían las consignas guardadas por un firmware anterior, para migrarla. */
+  private rafagaGuardadaEnConsignas: RafagaCaja | null = null;
+  private consignasConRafaga = false;
   /** Lo que la sonda del sustrato mide de más (opción `sesgoSustrato_c`). Se cambia en los tests. */
   sesgoSustrato_c = 0;
   /**
@@ -880,6 +910,12 @@ export class EstacionSimulada {
     this.conCiclo = this.conDiagnosticoRed && !(opciones.sinCiclo ?? false);
     if (this.conCiclo) this.funciones.ciclo = structuredClone(CICLO_DE_FABRICA);
     this.conCorreccionSustrato = this.conCiclo && this.conSustrato && !(opciones.sinCorreccionSustrato ?? false);
+    // Y la ráfaga y el reposo como ajustes de la caja, después de la corrección de la sonda.
+    this.conRafagasCaja =
+      this.conCorreccionSustrato && this.conRafagas && (opciones.conRafagasCaja ?? false);
+    if (this.conRafagasCaja && this.funciones.ciclo) {
+      this.funciones.ciclo.noche = sinRafagas(this.funciones.ciclo.noche);
+    }
     this.sesgoSustrato_c = opciones.sesgoSustrato_c ?? 0;
     this.flotadorRoto = opciones.flotadorRoto ?? false;
     this.sesgoSht45 = {
@@ -924,6 +960,7 @@ export class EstacionSimulada {
       ? { ...conPotencia, salidas_activas_bajo: leerSalidasActivasBajo(opciones.salidasActivasBajo ?? []) ?? [] }
       : sinPolaridad(conPotencia);
     this.ajustes = this.leerAjustesGuardados(this.conDeposito ? conocidos : sinSensorDeposito(conocidos));
+    if (this.conRafagasCaja) this.migrarRafagaCaja();
     // Como el firmware al arrancar: los pines usan la polaridad guardada.
     this.activoBajo = Object.fromEntries(
       (this.ajustes.salidas_activas_bajo ?? opciones.salidasActivasBajo ?? []).map((id) => [id, true]),
@@ -950,11 +987,17 @@ export class EstacionSimulada {
     const archivo = this.archivoConsignas;
     // Lo que falte en el archivo se toma de fábrica, como el firmware con lo que dejó en
     // NVS una versión anterior a las ráfagas.
-    const fabrica = this.conRafagas ? structuredClone(CONSIGNAS_DE_FABRICA) : sinRafagas(CONSIGNAS_DE_FABRICA);
+    const fabrica =
+      this.conRafagas && !this.conRafagasCaja ? structuredClone(CONSIGNAS_DE_FABRICA) : sinRafagas(CONSIGNAS_DE_FABRICA);
     if (!archivo || !existsSync(archivo)) return fabrica;
     try {
       const guardado = JSON.parse(readFileSync(archivo, "utf8"));
-      if (!this.conRafagas && typeof guardado?.humedad === "object" && guardado.humedad !== null) {
+      if (this.conRafagasCaja && typeof guardado?.humedad === "object" && guardado.humedad !== null) {
+        // Las de un firmware anterior al 0.29.0: la ráfaga se aparta para los ajustes.
+        this.consignasConRafaga = "rafaga_s" in guardado.humedad || "reposo_s" in guardado.humedad;
+        this.rafagaGuardadaEnConsignas = rafagaAntigua(guardado);
+      }
+      if ((!this.conRafagas || this.conRafagasCaja) && typeof guardado?.humedad === "object" && guardado.humedad !== null) {
         delete guardado.humedad.rafaga_s;
         delete guardado.humedad.reposo_s;
       }
@@ -997,7 +1040,13 @@ export class EstacionSimulada {
       if (!this.conCorreccionSustrato && typeof guardado === "object" && guardado !== null) {
         delete (guardado as Record<string, unknown>).correccion_sustrato_c;
       }
-      const r = combinarYValidarAjustes(fabrica, guardado);
+      // La ráfaga y el reposo no son de los ajustes que conoce la web: se leen aparte.
+      const { resto, rafaga } = apartarRafagaCaja(guardado);
+      if (this.conRafagasCaja) {
+        const leida = combinarRafagaCaja(RAFAGA_CAJA_DE_FABRICA, rafaga, null, null);
+        if (leida.ok) this.rafagaCaja = leida.rafaga;
+      }
+      const r = combinarYValidarAjustes(fabrica, resto);
       if (r.ok) return r.ajustes;
       console.warn(`[simulador] ${archivo} no tiene ajustes válidos; se usan los de fábrica`);
     } catch (e) {
@@ -1210,6 +1259,48 @@ export class EstacionSimulada {
     return { activo, tramo: this.tramoEnVigor(), sin_hora: activo && !this.reloj.valida() };
   }
 
+  /**
+   * Al arrancar, como el firmware 0.29.0 (`migrar_rafaga`): la ráfaga afinada en las consignas
+   * de día de un firmware anterior (`reposo_s` > 0) pasa a los ajustes; si no, quedan los
+   * guardados o los de fábrica. El reposo, siempre por debajo de las dos pausas. Si cambia algo
+   * o las consignas guardadas aún traían la ráfaga, se reescriben ajustes y consignas.
+   */
+  private migrarRafagaCaja(): void {
+    const antes = this.rafagaCaja;
+    this.rafagaCaja = migrarRafagaCaja(
+      antes,
+      this.rafagaGuardadaEnConsignas,
+      this.consignas,
+      this.funciones.ciclo?.noche ?? null,
+    );
+    const cambia =
+      antes.atomizadores_rafaga_s !== this.rafagaCaja.atomizadores_rafaga_s ||
+      antes.atomizadores_reposo_s !== this.rafagaCaja.atomizadores_reposo_s;
+    if (cambia && this.archivoAjustes) guardarJson(this.archivoAjustes, this.ajustesJson());
+    if (this.consignasConRafaga && this.archivoConsignas) guardarJson(this.archivoConsignas, this.consignas);
+    this.rafagaGuardadaEnConsignas = null;
+    this.consignasConRafaga = false;
+  }
+
+  /**
+   * `/api/ajustes` como lo da el firmware: los ajustes y, con `conRafagasCaja`, la ráfaga y el
+   * reposo detrás de `atomizadores_autoajuste`.
+   */
+  ajustesJson(): Record<string, unknown> {
+    if (!this.conRafagasCaja) return { ...this.ajustes };
+    const salida: Record<string, unknown> = {};
+    let puesta = false;
+    for (const [campo, valor] of Object.entries(this.ajustes)) {
+      salida[campo] = valor;
+      if (campo === "atomizadores_autoajuste") {
+        Object.assign(salida, this.rafagaCaja);
+        puesta = true;
+      }
+    }
+    if (!puesta) Object.assign(salida, this.rafagaCaja);
+    return salida;
+  }
+
   /** Aplica consignas ya validadas y las guarda (como el firmware en NVS). */
   aplicarConsignas(consignas: Consignas): void {
     if (this.archivoConsignas) guardarJson(this.archivoConsignas, consignas);
@@ -1220,9 +1311,17 @@ export class EstacionSimulada {
    * Aplica ajustes ya validados y los guarda. Como el firmware: quitar el calentador lo
    * apaga (en el firmware, en el siguiente ciclo del lazo) y ponerlo lo deja decidir.
    */
-  aplicarAjustes(ajustes: Ajustes): void {
-    if (this.archivoAjustes) guardarJson(this.archivoAjustes, ajustes);
+  aplicarAjustes(ajustes: Ajustes, rafaga: RafagaCaja = this.rafagaCaja): void {
+    const anteriores = { ajustes: this.ajustes, rafaga: this.rafagaCaja };
     this.ajustes = ajustes;
+    this.rafagaCaja = rafaga;
+    try {
+      if (this.archivoAjustes) guardarJson(this.archivoAjustes, this.ajustesJson());
+    } catch (e) {
+      this.ajustes = anteriores.ajustes;
+      this.rafagaCaja = anteriores.rafaga;
+      throw e;
+    }
     const calentador = this.actuadores.calentador;
     if (calentador.instalado !== ajustes.calentador_instalado) {
       Object.assign(calentador, actuador(ajustes.calentador_instalado));
@@ -1365,7 +1464,8 @@ export class EstacionSimulada {
         ...(this.conPausa ? [CAPACIDADES.pausa] : []),
         ...(this.conPrueba ? [CAPACIDADES.prueba] : []),
         ...(this.conServicio ? [CAPACIDADES.fuera_de_servicio] : []),
-        ...(this.conRafagas ? [CAPACIDADES.rafagas] : []),
+        // Desde la 0.29.0 la ráfaga va en los ajustes: `rafagas_caja` en lugar de `rafagas`.
+        ...(this.conRafagas ? [this.conRafagasCaja ? CAPACIDAD_RAFAGAS_CAJA : CAPACIDADES.rafagas] : []),
         ...(this.conHistorial ? [CAPACIDADES.historial] : []),
         ...(this.conNombre ? [CAPACIDADES.nombre] : []),
         ...(this.conRegistro ? [CAPACIDADES.registro] : []),
@@ -2402,7 +2502,13 @@ export class EstacionSimulada {
     // trae): una ráfaga de niebla, el reposo sin mirar la humedad y vuelta a decidir.
     const hrBaja = lectura.humedad_pct < c.humedad.objetivo_pct - c.humedad.banda_pct;
     const hrAlta = lectura.humedad_pct >= c.humedad.objetivo_pct + c.humedad.banda_pct;
-    const reposo_s = c.humedad.reposo_s ?? 0;
+    // Desde la 0.29.0, de los ajustes de la caja (iguales de día y de noche) y nunca más que la
+    // pausa de seguridad menos 1, como el lazo del firmware.
+    const rafaga_s = this.conRafagasCaja ? this.rafagaCaja.atomizadores_rafaga_s : (c.humedad.rafaga_s ?? 0);
+    const reposo_s = Math.min(
+      this.conRafagasCaja ? this.rafagaCaja.atomizadores_reposo_s : (c.humedad.reposo_s ?? 0),
+      c.tiempos_maximos.pausa_s - 1,
+    );
     const conRafagas = sht && reposo_s > 0;
     if (!conRafagas) {
       this.pideNiebla = this.enRafaga = this.enReposo = false;
@@ -2415,7 +2521,7 @@ export class EstacionSimulada {
         } else if (!this.enRafaga) {
           this.enRafaga = true;
           this.rafagaDesde_s = this.uptime_s;
-        } else if (this.uptime_s - this.rafagaDesde_s >= (c.humedad.rafaga_s ?? 0)) {
+        } else if (this.uptime_s - this.rafagaDesde_s >= rafaga_s) {
           this.enRafaga = false;
           this.enReposo = true;
           this.rafagaDesde_s = this.uptime_s;
@@ -2885,7 +2991,7 @@ export function manejador(estacion: EstacionSimulada): http.RequestListener {
     if (metodo === "GET") {
       if (ruta === "/api/info") return enviar(res, 200, estacion.info());
       if (ruta === "/api/estado") return enviar(res, 200, estacion.estado());
-      if (ruta === "/api/ajustes") return enviar(res, 200, estacion.ajustes);
+      if (ruta === "/api/ajustes") return enviar(res, 200, estacion.ajustesJson());
       if (ruta === "/api/servicio") return enviar(res, 200, estacion.servicio());
       if (ruta === "/api/registro") return enviar(res, 200, estacion.registroArranques());
       if (ruta === "/api/placa") return enviar(res, 200, estacion.placa());
@@ -3044,6 +3150,12 @@ export function manejador(estacion: EstacionSimulada): http.RequestListener {
       if (ruta === "/api/funciones") {
         const r = combinarFunciones(estacion.funciones, cuerpo, estacion.consignas.tiempos_maximos.ventilador_s);
         if (!r.ok) return error(res, 422, "funcion_invalida", "Hay parámetros que no valen; no se ha cambiado nada", r.detalles);
+        // La pausa de noche no baja hasta el reposo de la niebla de la caja.
+        const noche = estacion.conRafagasCaja && r.funciones.ciclo ? r.funciones.ciclo.noche : null;
+        const pausa = noche
+          ? pausaAdmiteReposo(noche, estacion.rafagaCaja.atomizadores_reposo_s, "ciclo.noche.tiempos_maximos.pausa_s")
+          : null;
+        if (pausa) return error(res, 422, "funcion_invalida", "Hay parámetros que no valen; no se ha cambiado nada", [pausa]);
         estacion.funciones = r.funciones;
         return enviar(res, 200, estacion.funciones);
       }
@@ -3233,9 +3345,19 @@ export function manejador(estacion: EstacionSimulada): http.RequestListener {
         return;
       }
       if (ruta === "/api/ajustes") {
-        const r = combinarYValidarAjustes(estacion.ajustes, cuerpo);
-        if (!r.ok) {
-          return error(res, 422, "ajuste_invalido", "Hay ajustes que no valen; no se ha cambiado nada", r.detalles);
+        // Con `rafagas_caja`, la ráfaga y el reposo se validan aparte (con la regla de las pausas
+        // de día y de noche) y el resto, como siempre.
+        const { resto, rafaga } = estacion.conRafagasCaja ? apartarRafagaCaja(cuerpo) : { resto: cuerpo, rafaga: {} };
+        const r = combinarYValidarAjustes(estacion.ajustes, resto);
+        const rr = combinarRafagaCaja(
+          estacion.rafagaCaja,
+          rafaga,
+          estacion.consignas,
+          estacion.funciones.ciclo?.noche ?? null,
+        );
+        if (!r.ok || !rr.ok) {
+          const detalles = [...(r.ok ? [] : r.detalles), ...(rr.ok ? [] : rr.detalles)];
+          return error(res, 422, "ajuste_invalido", "Hay ajustes que no valen; no se ha cambiado nada", detalles);
         }
         // Cambiar la polaridad pide siempre la contraseña de actualización, como el firmware.
         const cambiaPolaridad = !mismasSalidas(
@@ -3264,11 +3386,11 @@ export function manejador(estacion: EstacionSimulada): http.RequestListener {
           }
         }
         try {
-          estacion.aplicarAjustes(r.ajustes);
+          estacion.aplicarAjustes(r.ajustes, rr.rafaga);
         } catch (e) {
           return error(res, 500, "error_interno", `No se pudieron guardar los ajustes: ${(e as Error).message}`, estacion.falloNvs("ajustes"));
         }
-        enviar(res, 200, estacion.ajustes);
+        enviar(res, 200, estacion.ajustesJson());
         // Y la aplica reiniciándose, como el firmware: los pines no cambian en marcha.
         if (cambiaPolaridad) estacion.reiniciarPorPolaridad();
         return;
@@ -3276,6 +3398,13 @@ export function manejador(estacion: EstacionSimulada): http.RequestListener {
       const r = combinarYValidar(estacion.consignas, cuerpo);
       if (!r.ok) {
         return error(res, 422, "consigna_invalida", "Hay consignas que no valen; no se ha cambiado nada", r.detalles);
+      }
+      // La pausa de seguridad no baja hasta el reposo de la niebla de la caja.
+      const pausa = estacion.conRafagasCaja
+        ? pausaAdmiteReposo(r.consignas, estacion.rafagaCaja.atomizadores_reposo_s, "tiempos_maximos.pausa_s")
+        : null;
+      if (pausa) {
+        return error(res, 422, "consigna_invalida", "Hay consignas que no valen; no se ha cambiado nada", [pausa]);
       }
       try {
         estacion.aplicarConsignas(r.consignas);

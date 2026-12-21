@@ -179,6 +179,9 @@ void controlar(uint32_t ahora_ms) {
   // Las de extracción añadidas que se regulan giran a la misma potencia (control.h).
   entradas.extraccion_potencia_pct = ajustes.ventilador_potencia_pct;
   entradas.autoajuste_rafaga = ajustes.atomizadores_autoajuste;
+  // La ráfaga y el reposo de la niebla son de la caja: los mismos de día y de noche.
+  entradas.atomizadores_rafaga_s = ajustes.atomizadores_rafaga_s;
+  entradas.atomizadores_reposo_s = ajustes.atomizadores_reposo_s;
   entradas.en_pausa = pausa.activa(entradas.ahora_s);
   lazo_en_pausa = entradas.en_pausa;
   uint64_t ahora_prueba_ms = uptime_ms();
@@ -442,6 +445,26 @@ void atender_boton(uint32_t ahora_ms) {
   }
 }
 
+// La ráfaga y el reposo de la niebla pasaron de las consignas a los ajustes en la 0.29.0
+// (ajustes.h, migrar_rafaga()). Si las consignas guardadas aún los traían (las escribió un
+// firmware anterior), se pasan a los ajustes y se reescriben las consignas sin ellos; los
+// ajustes van primero: si no quedan escritos, las consignas tampoco se tocan y se migra otra
+// vez en el siguiente arranque. En cualquier caso el reposo queda por debajo de las dos pausas.
+void pasar_rafaga_a_ajustes(const setops::RafagaAntigua& antigua) {
+  bool cambia = antigua.hay ? setops::migrar_rafaga(antigua, consignas, funciones.ciclo.noche, ajustes)
+                            : setops::ajustar_reposo_a_pausas(consignas, funciones.ciclo.noche, ajustes);
+  if (cambia && !almacen::guardar_ajustes(ajustes)) {
+    Serial.println("[nvs] No se pudieron guardar la ráfaga y el reposo de la niebla");
+    return;
+  }
+  if (!antigua.hay) return;
+  Serial.printf("[nvs] Ráfaga y reposo de la niebla en los ajustes: %d s y %d s\n",
+                ajustes.atomizadores_rafaga_s, ajustes.atomizadores_reposo_s);
+  if (!almacen::guardar_consignas(consignas)) {
+    Serial.println("[nvs] No se pudieron reescribir las consignas sin la ráfaga");
+  }
+}
+
 }  // namespace
 
 void setup() {
@@ -517,7 +540,8 @@ void setup() {
   }
   almacen::guardar_uptime(0);
   Serial.printf("[setops] Arranque n.º %lu\n", static_cast<unsigned long>(registro.arranques()));
-  consignas = almacen::leer_consignas();
+  setops::RafagaAntigua rafaga_antigua;
+  consignas = almacen::leer_consignas(&rafaga_antigua);
   funciones = almacen::leer_funciones();
   // La bomba de rellenado bloqueada sigue bloqueada, y la que se quedó llenando se bloquea: lo
   // que quede de esto se guarda en el primer ciclo, antes de tocar ningún pin.
@@ -528,6 +552,7 @@ void setup() {
                   setops::id_causa_bloqueo(lazo.rellenado().causa()));
   }
   ajustes = ajustes_arranque;
+  pasar_rafaga_a_ajustes(rafaga_antigua);
   composicion = salidas::composicion();
   fuera_de_servicio = almacen::leer_fuera_de_servicio();
   if (fuera_de_servicio) Serial.println("[setops] Caja fuera de servicio: no se regula nada");

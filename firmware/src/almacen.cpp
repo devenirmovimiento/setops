@@ -220,11 +220,11 @@ bool guardar_rellenado(uint8_t valor) {
   return preferencias.getUChar(CLAVE_RELLENADO, 0xFF) == valor;
 }
 
-setops::Consignas leer_consignas() {
+setops::Consignas leer_consignas(setops::RafagaAntigua* antigua) {
   setops::Consignas consignas = setops::consignas_de_fabrica();
   if (!preferencias.isKey(CLAVE_CONSIGNAS)) return consignas;
   String texto = preferencias.getString(CLAVE_CONSIGNAS, "");
-  if (!setops::consignas_desde_texto(texto.c_str(), consignas)) {
+  if (!setops::consignas_desde_texto(texto.c_str(), consignas, antigua)) {
     Serial.println("[nvs] Las consignas guardadas no valen; se usan las de fábrica");
   }
   return consignas;

@@ -9,6 +9,22 @@ publica: [docs/publicar.md](docs/publicar.md).
 
 ## Sin publicar
 
+- (firmware) **La ráfaga y el reposo de la niebla pasan a ser ajustes de la caja, y de fábrica
+  la niebla va por ráfagas.** `atomizadores_rafaga_s` (5–600 s, de fábrica 30) y
+  `atomizadores_reposo_s` (0–600 s, de fábrica 90; con 0, niebla seguida) van en `/api/ajustes`,
+  se guardan en la NVS y valen igual con las consignas de día y con las de noche; ya no están en
+  `/api/consignas` ni en `ciclo.noche` (un `PUT` con ellos da `422` de campo desconocido). La
+  capacidad nueva `rafagas_caja` sustituye a `rafagas`, que deja de anunciarse para que una web
+  anterior no los mande en las consignas. Antes, de fábrica, la niebla era seguida y la caja se
+  pasaba nebulizando: con el autoajuste (de fábrica activado) los 30 s son el tope de cada
+  ráfaga y los 90 s dan tiempo a que la niebla llegue al SHT45. Al actualizar, una caja cuyas
+  consignas de día tenían `reposo_s` mayor que 0 conserva su ráfaga y su reposo; una con la
+  niebla seguida queda en 30 y 90; los de la noche se descartan. El reposo sigue siendo menor
+  que la pausa de seguridad, ahora la de día y la de noche: `PUT /api/ajustes` lo rechaza en
+  `atomizadores_reposo_s`, y `PUT /api/consignas` o el ciclo de noche, en
+  `tiempos_maximos.pausa_s`; si la migración dejara un reposo que no cabe, se recorta a la pausa
+  menor menos 1. El simulador de la web imita este firmware (`--sin-rafagas-caja`, el anterior);
+  la web todavía no ofrece estos ajustes.
 - (web) **«Mantenimiento» dibuja cuánto falta, y el aviso del firmware solo sale cuando se va a
   actualizar.** Cada tarjeta lleva una barra del uso hasta su recordatorio (lejos, «pronto»
   desde el 80 % y «toca ya»), dice primero lo que falta («Faltan 481 h») y en pequeño el uso

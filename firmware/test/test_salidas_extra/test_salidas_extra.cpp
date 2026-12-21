@@ -199,8 +199,8 @@ void test_la_prueba_del_segundo_calentador_respeta_el_techo_de_temperatura() {
 }
 
 void test_las_rafagas_se_comparten_con_el_tercer_atomizador() {
-  consignas.humedad_rafaga_s = 30;
-  consignas.humedad_reposo_s = 60;
+  entradas.atomizadores_rafaga_s = 30;
+  entradas.atomizadores_reposo_s = 60;
   entradas.humedad_pct = 60.0;
   espera(extra(avanzar(0, 29), ATOMIZADOR_C), true, motivo::BAJO_CONSIGNA);
   const SalidasControl& reposo = ciclo(30);

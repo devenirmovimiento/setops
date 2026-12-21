@@ -59,7 +59,7 @@ void test_fabrica() {
   TEST_ASSERT_EQUAL(100, a.ventilador_potencia_pct);
   TEST_ASSERT_EQUAL_STRING(
       "{\"calentador_instalado\":true,\"altitud_m\":0,\"co2_autocalibracion\":false,"
-      "\"deposito_sensor\":false,\"sonda_sustrato\":false,\"ventilador_potencia_pct\":100,\"atomizadores_autoajuste\":true,\"correccion_humedad_pct\":0,\"correccion_temperatura_c\":0,\"correccion_sustrato_c\":0,\"salidas_activas_bajo\":[]}",
+      "\"deposito_sensor\":false,\"sonda_sustrato\":false,\"ventilador_potencia_pct\":100,\"atomizadores_autoajuste\":true,\"atomizadores_rafaga_s\":30,\"atomizadores_reposo_s\":90,\"correccion_humedad_pct\":0,\"correccion_temperatura_c\":0,\"correccion_sustrato_c\":0,\"salidas_activas_bajo\":[]}",
       serializar_ajustes(a).c_str());
 }
 
@@ -300,7 +300,7 @@ void test_todo_o_nada_y_todos_los_errores() {
 }
 
 void test_ida_y_vuelta_por_texto() {
-  Ajustes a;
+  Ajustes a = ajustes_de_fabrica();
   a.calentador_instalado = false;
   a.altitud_m = 2750;
   a.co2_autocalibracion = true;
@@ -414,6 +414,158 @@ void test_el_texto_de_la_nvs_no_lleva_la_polaridad() {
   TEST_ASSERT_EQUAL(SALIDA_VENTILADOR, leidos.salidas_activas_bajo);
 }
 
+// --- Ráfaga y reposo de la niebla (`atomizadores_rafaga_s` y `atomizadores_reposo_s`) ---
+
+void test_de_fabrica_la_niebla_va_por_rafagas() {
+  Ajustes a = ajustes_de_fabrica();
+  TEST_ASSERT_EQUAL(30, a.atomizadores_rafaga_s);
+  TEST_ASSERT_EQUAL(90, a.atomizadores_reposo_s);
+  // Y valen con las consignas de fábrica, de día y de noche.
+  Consignas c = consignas_de_fabrica();
+  Ajustes resultado;
+  std::vector<DetalleError> errores;
+  JsonDocument documento;
+  deserializeJson(documento, "{}");
+  TEST_ASSERT_TRUE(
+      combinar_ajustes(a, documento.as<JsonObjectConst>(), resultado, errores, &c, &c));
+}
+
+void test_rangos_de_la_rafaga_y_el_reposo() {
+  espera_error("{\"atomizadores_rafaga_s\":4}", "atomizadores_rafaga_s", "debe estar entre 5 y 600");
+  espera_error("{\"atomizadores_rafaga_s\":601}", "atomizadores_rafaga_s",
+               "debe estar entre 5 y 600");
+  espera_error("{\"atomizadores_rafaga_s\":10.5}", "atomizadores_rafaga_s",
+               "debe ser un número entero");
+  espera_error("{\"atomizadores_rafaga_s\":true}", "atomizadores_rafaga_s",
+               "debe ser un número entero");
+  espera_error("{\"atomizadores_reposo_s\":-1}", "atomizadores_reposo_s",
+               "debe estar entre 0 y 600");
+  espera_error("{\"atomizadores_reposo_s\":601}", "atomizadores_reposo_s",
+               "debe estar entre 0 y 600");
+  espera_error("{\"atomizadores_reposo_s\":\"30\"}", "atomizadores_reposo_s",
+               "debe ser un número entero");
+  Ajustes r;
+  std::vector<DetalleError> errores;
+  TEST_ASSERT_TRUE(aplicar_sobre(ajustes_de_fabrica(),
+                                 "{\"atomizadores_rafaga_s\":5,\"atomizadores_reposo_s\":0}", r,
+                                 errores));
+  TEST_ASSERT_EQUAL(5, r.atomizadores_rafaga_s);
+  TEST_ASSERT_EQUAL(0, r.atomizadores_reposo_s);
+  // Sin consignas no hay regla con la pausa: los topes del rango valen.
+  TEST_ASSERT_TRUE(aplicar_sobre(ajustes_de_fabrica(),
+                                 "{\"atomizadores_rafaga_s\":600,\"atomizadores_reposo_s\":600}",
+                                 r, errores));
+  TEST_ASSERT_EQUAL(600, r.atomizadores_reposo_s);
+}
+
+void test_el_reposo_tiene_que_ser_menor_que_las_dos_pausas() {
+  Consignas dia = consignas_de_fabrica();    // pausa 300
+  Consignas noche = consignas_de_fabrica();
+  noche.max_pausa_s = 120;
+  JsonDocument documento;
+  Ajustes r = ajustes_de_fabrica();
+  std::vector<DetalleError> errores;
+  // Por debajo de las dos, vale.
+  deserializeJson(documento, "{\"atomizadores_reposo_s\":119}");
+  TEST_ASSERT_TRUE(combinar_ajustes(ajustes_de_fabrica(), documento.as<JsonObjectConst>(), r,
+                                    errores, &dia, &noche));
+  TEST_ASSERT_EQUAL(119, r.atomizadores_reposo_s);
+  // Igual que la de noche, no: el error va en el reposo.
+  r = ajustes_de_fabrica();
+  deserializeJson(documento, "{\"atomizadores_reposo_s\":120}");
+  TEST_ASSERT_FALSE(combinar_ajustes(ajustes_de_fabrica(), documento.as<JsonObjectConst>(), r,
+                                     errores, &dia, &noche));
+  TEST_ASSERT_TRUE(tiene_error(errores, "atomizadores_reposo_s",
+                               "debe ser menor que tiempos_maximos.pausa_s de las consignas de "
+                               "noche (120)"));
+  TEST_ASSERT_EQUAL(90, r.atomizadores_reposo_s);
+  // Igual que la de día, los dos errores.
+  errores.clear();
+  noche.max_pausa_s = 200;
+  deserializeJson(documento, "{\"atomizadores_reposo_s\":300}");
+  TEST_ASSERT_FALSE(combinar_ajustes(ajustes_de_fabrica(), documento.as<JsonObjectConst>(), r,
+                                     errores, &dia, &noche));
+  TEST_ASSERT_TRUE(tiene_error(errores, "atomizadores_reposo_s",
+                               "debe ser menor que tiempos_maximos.pausa_s de las consignas de "
+                               "día (300)"));
+  TEST_ASSERT_EQUAL(2, errores.size());
+  // Un reposo fuera de rango da solo su error de rango.
+  errores.clear();
+  deserializeJson(documento, "{\"atomizadores_reposo_s\":700}");
+  TEST_ASSERT_FALSE(combinar_ajustes(ajustes_de_fabrica(), documento.as<JsonObjectConst>(), r,
+                                     errores, &dia, &noche));
+  TEST_ASSERT_EQUAL(1, errores.size());
+}
+
+void test_migrar_la_rafaga_afinada_de_un_firmware_anterior() {
+  Consignas dia = consignas_de_fabrica();
+  Consignas noche = consignas_de_fabrica();
+  RafagaAntigua antigua;
+  antigua.hay = true;
+  antigua.rafaga_s = 15;
+  antigua.reposo_s = 45;
+  Ajustes a = ajustes_de_fabrica();
+  TEST_ASSERT_TRUE(migrar_rafaga(antigua, dia, noche, a));
+  TEST_ASSERT_EQUAL(15, a.atomizadores_rafaga_s);
+  TEST_ASSERT_EQUAL(45, a.atomizadores_reposo_s);
+  // Otra vez lo mismo no cambia nada.
+  TEST_ASSERT_FALSE(migrar_rafaga(antigua, dia, noche, a));
+}
+
+void test_migrar_sin_reposo_deja_los_de_fabrica() {
+  Consignas c = consignas_de_fabrica();
+  RafagaAntigua antigua;
+  antigua.hay = true;
+  antigua.rafaga_s = 120;
+  antigua.reposo_s = 0;  // niebla seguida: lo de fábrica de entonces
+  Ajustes a = ajustes_de_fabrica();
+  TEST_ASSERT_FALSE(migrar_rafaga(antigua, c, c, a));
+  TEST_ASSERT_EQUAL(30, a.atomizadores_rafaga_s);
+  TEST_ASSERT_EQUAL(90, a.atomizadores_reposo_s);
+  // Sin consignas antiguas, igual.
+  TEST_ASSERT_FALSE(migrar_rafaga(RafagaAntigua(), c, c, a));
+  TEST_ASSERT_EQUAL(90, a.atomizadores_reposo_s);
+}
+
+void test_migrar_recorta_el_reposo_a_la_pausa_mas_corta() {
+  Consignas dia = consignas_de_fabrica();
+  dia.max_pausa_s = 200;
+  Consignas noche = consignas_de_fabrica();
+  noche.max_pausa_s = 60;  // la de noche nunca se comparó con el reposo de día
+  RafagaAntigua antigua;
+  antigua.hay = true;
+  antigua.rafaga_s = 20;
+  antigua.reposo_s = 150;
+  Ajustes a = ajustes_de_fabrica();
+  TEST_ASSERT_TRUE(migrar_rafaga(antigua, dia, noche, a));
+  TEST_ASSERT_EQUAL(20, a.atomizadores_rafaga_s);
+  TEST_ASSERT_EQUAL(59, a.atomizadores_reposo_s);
+  // Y el de fábrica (90) también, con una pausa de 30 s.
+  noche.max_pausa_s = 30;
+  Ajustes b = ajustes_de_fabrica();
+  TEST_ASSERT_TRUE(migrar_rafaga(RafagaAntigua(), dia, noche, b));
+  TEST_ASSERT_EQUAL(29, b.atomizadores_reposo_s);
+  TEST_ASSERT_EQUAL(30, b.atomizadores_rafaga_s);
+  TEST_ASSERT_EQUAL(29, reposo_maximo_s(dia, noche));
+  TEST_ASSERT_FALSE(ajustar_reposo_a_pausas(dia, noche, b));
+}
+
+void test_ajustes_guardados_sin_rafaga_toman_los_de_fabrica() {
+  // Lo que dejó en la NVS un firmware anterior al 0.29.0.
+  Ajustes leidos;
+  TEST_ASSERT_TRUE(ajustes_desde_texto("{\"calentador_instalado\":false,\"altitud_m\":300}",
+                                       ajustes_de_fabrica(), leidos));
+  TEST_ASSERT_EQUAL(30, leidos.atomizadores_rafaga_s);
+  TEST_ASSERT_EQUAL(90, leidos.atomizadores_reposo_s);
+  // Y los guardados vuelven tal cual.
+  Ajustes a = ajustes_de_fabrica();
+  a.atomizadores_rafaga_s = 12;
+  a.atomizadores_reposo_s = 0;
+  TEST_ASSERT_TRUE(ajustes_desde_texto(serializar_ajustes(a, false), ajustes_de_fabrica(), leidos));
+  TEST_ASSERT_EQUAL(12, leidos.atomizadores_rafaga_s);
+  TEST_ASSERT_EQUAL(0, leidos.atomizadores_reposo_s);
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_fabrica);
@@ -435,5 +587,12 @@ int main(int, char**) {
   RUN_TEST(test_la_polaridad_se_lee_como_lista_de_salidas);
   RUN_TEST(test_una_polaridad_que_no_vale_se_rechaza);
   RUN_TEST(test_el_texto_de_la_nvs_no_lleva_la_polaridad);
+  RUN_TEST(test_de_fabrica_la_niebla_va_por_rafagas);
+  RUN_TEST(test_rangos_de_la_rafaga_y_el_reposo);
+  RUN_TEST(test_el_reposo_tiene_que_ser_menor_que_las_dos_pausas);
+  RUN_TEST(test_migrar_la_rafaga_afinada_de_un_firmware_anterior);
+  RUN_TEST(test_migrar_sin_reposo_deja_los_de_fabrica);
+  RUN_TEST(test_migrar_recorta_el_reposo_a_la_pausa_mas_corta);
+  RUN_TEST(test_ajustes_guardados_sin_rafaga_toman_los_de_fabrica);
   return UNITY_END();
 }

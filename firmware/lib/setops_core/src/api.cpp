@@ -87,8 +87,10 @@ Respuesta cambiar_consignas(const Peticion& peticion, Entorno& entorno) {
 
   Consignas nuevas;
   std::vector<DetalleError> errores;
-  if (!combinar_consignas(*entorno.consignas, documento.as<JsonObjectConst>(), nuevas,
-                          errores)) {
+  // La pausa de seguridad no puede bajar hasta el reposo de la niebla de la caja.
+  int reposo_caja_s = entorno.ajustes != nullptr ? entorno.ajustes->atomizadores_reposo_s : -1;
+  if (!combinar_consignas(*entorno.consignas, documento.as<JsonObjectConst>(), nuevas, errores,
+                          reposo_caja_s)) {
     return respuesta_error(422, "consigna_invalida",
                            "Hay consignas que no valen; no se ha cambiado nada", errores);
   }
@@ -107,7 +109,10 @@ Respuesta cambiar_ajustes(const Peticion& peticion, Entorno& entorno) {
 
   Ajustes nuevos;
   std::vector<DetalleError> errores;
-  if (!combinar_ajustes(*entorno.ajustes, documento.as<JsonObjectConst>(), nuevos, errores)) {
+  // El reposo de la niebla, más corto que la pausa de seguridad de día y de noche.
+  const Consignas* noche = entorno.funciones != nullptr ? &entorno.funciones->ciclo.noche : nullptr;
+  if (!combinar_ajustes(*entorno.ajustes, documento.as<JsonObjectConst>(), nuevos, errores,
+                        entorno.consignas, noche)) {
     return respuesta_error(422, "ajuste_invalido",
                            "Hay ajustes que no valen; no se ha cambiado nada", errores);
   }
@@ -258,8 +263,9 @@ Respuesta cambiar_funciones(const Peticion& peticion, Entorno& entorno) {
   if (!leer_objeto_json(peticion, documento, error)) return error;
   Funciones nuevas;
   std::vector<DetalleError> errores;
+  int reposo_caja_s = entorno.ajustes != nullptr ? entorno.ajustes->atomizadores_reposo_s : -1;
   if (!combinar_funciones(*entorno.funciones, documento.as<JsonObjectConst>(), *entorno.consignas,
-                          nuevas, errores)) {
+                          nuevas, errores, reposo_caja_s)) {
     return respuesta_error(422, "funcion_invalida",
                            "Hay parámetros que no valen; no se ha cambiado nada", errores);
   }
