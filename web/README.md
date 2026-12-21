@@ -2514,7 +2514,9 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   quitarla y lo dice. Esa siguiente se borra del todo, no va a la papelera: es la copia que
   hizo la web y vuelve a salir al marcarla hecha otra vez. La de un aviso de mantenimiento
   («Hecha y apuntar») sale sin «Deshacer», porque reabrirla no quitaría el mantenimiento
-  apuntado. Se puede posponer un día o una semana, reabrir
+  apuntado. Cada pendiente lleva a la vista **Mañana** (la pasa un día) y, tras su «⋯»,
+  posponerla una semana, editarla y borrarla; la línea de datos empieza por el cultivo o la
+  caja de la que es. Se puede posponer un día o una semana, reabrir
   y borrar (sin preguntar: va a la papelera y el aviso que sale ofrece deshacerlo; ver
   «Papelera»). Se ven en `/tareas` (agrupadas en vencidas, hoy, próximas y sin fecha, con
   filtro por tipo y las hechas plegadas, en una tabla de datos), en el panel de inicio (las vencidas y las
@@ -2577,8 +2579,8 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
     fase y si se repite; tabla `receta_tareas` en las propias). Se crean al empezar el
     cultivo con receta, al cambiarlo de fase a mano y cuando el planificador llega a un
     cambio de fase programado (aplicado, solo anotado o fallido), ligadas al cultivo y
-    marcadas con su fase («de la fase «Incubación»» en la lista; `tareas.fase` y
-    `tareas.programacion_id`). No se duplican: un cambio de fase no crea dos veces las suyas
+    marcadas con su fase (`tareas.fase` y `tareas.programacion_id`; la lista la dice una vez,
+    en el detalle, y solo la añade a la línea de datos si el detalle ya no la nombra). No se duplican: un cambio de fase no crea dos veces las suyas
     (el planificador, al aplicar el que dejó el cambio a mano, ve que ya están) y volver a la
     misma fase el mismo día no repite las que ya se crearon hoy. Con la fase ya empezada (un
     cultivo dado de alta con fecha anterior), las que ya habrían pasado antes de ayer no se

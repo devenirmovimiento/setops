@@ -324,9 +324,19 @@ describe("al entrar un cultivo en una fase", () => {
     ).toEqual([]);
   });
 
-  it("en la lista, la tarea dice de qué fase viene", () => {
+  it("en la lista, la tarea dice de qué fase viene, una sola vez", () => {
     const { cultivo } = crearCultivoConReceta(estacion.id, { nombre: "Gírgola 1", inicio: INICIO }, GIRGOLA, ZONA, INICIO, db);
     const html = renderToStaticMarkup(createElement(ListaTareas, { tareas: delCultivo(cultivo.id), ahora_s: INICIO, zona: ZONA }));
+    // Cada tarea, una vez: la nombra su detalle y la línea de datos no la repite.
+    const tareas = html.split("<li ").slice(1);
+    expect(tareas.length).toBeGreaterThan(0);
+    for (const tarea of tareas) expect(tarea.match(/«Incubación»/g)).toHaveLength(1);
+  });
+
+  it("si el detalle ya no nombra la fase, la dice la línea de datos", () => {
+    const { cultivo } = crearCultivoConReceta(estacion.id, { nombre: "Gírgola 1", inicio: INICIO }, GIRGOLA, ZONA, INICIO, db);
+    const [tarea] = delCultivo(cultivo.id);
+    const html = renderToStaticMarkup(createElement(ListaTareas, { tareas: [{ ...tarea, detalle: "" }], ahora_s: INICIO, zona: ZONA }));
     expect(html).toContain("de la fase «Incubación»");
   });
 });

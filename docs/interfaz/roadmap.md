@@ -224,6 +224,7 @@ tareas», que mandan salvo en lo de las capturas):
 - Hecho: en «Histórico», las alertas y notas del periodo se listan una vez bajo las gráficas (`sinListaMarcas` en `Grafica`), y `/graficas` ya no repite el tipo.
 - Hecho: las alertas con el tono de su gravedad en el centro de alertas y un mismo título en todas partes (`tituloAlerta`); «Registro › Alertas» sin resueltas con su estado vacío; el título de lo nuevo de `/actividad` sin el color de los enlaces.
 - Hecho: «Mantenimiento» con una barra de progreso por tarjeta (`BarraProgreso`), las vencidas primero, y el aviso del firmware solo junto a lo que actualiza.
+- Hecho: en «Tareas», «Mañana» a la vista y con el «⋯» en la fila del título, el dueño delante en la línea de datos y la fase dicha una vez.
 
 ## Reglas para todas las tareas
 

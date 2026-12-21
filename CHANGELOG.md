@@ -9,6 +9,12 @@ publica: [docs/publicar.md](docs/publicar.md).
 
 ## Sin publicar
 
+- (web) **«Tareas»: «Mañana» a la vista, la fase una sola vez y sin fila para el «⋯».** En
+  `/tareas`, en la estación y en el cultivo, cada pendiente lleva «Mañana» junto al «⋯», en la
+  fila del título (posponer una semana, editar y borrar siguen en el menú). La línea de datos
+  empieza por el cultivo o la caja, como en la portada, y no repite la fase que ya dice el
+  detalle de una tarea de receta. A 390 px, `/tareas` de la demo mide unos 360 px menos.
+
 ## Web 0.28.0 — 2026-12-21
 
 - (web) **La ráfaga y el reposo de la niebla se editan en «Ajustes de la instalación», no en las
