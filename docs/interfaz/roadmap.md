@@ -168,6 +168,7 @@ de la sonda del sustrato, plegada dentro de «Instalación».
 - Hecho: «Qué toca ahora» por grupos (urgente, las cajas, tareas vencidas, para hoy) y «Lo último» más callado.
 - Hecho: «Configuración» de una estación sin ajustes escondidos.
 - Hecho: el buscador y la paleta encuentran los ajustes de cada estación y los grupos de «Sistema».
+- Hecho: @bardioc/ui 0.11.4, con lo que no se usa de esa versión apuntado en el catálogo y en el README.
 
 ## Reglas para todas las tareas
 

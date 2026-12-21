@@ -27,7 +27,7 @@
   },
   "dependencies": {
     "@bardioc/i18n-core": "^0.1.3",
-    "@bardioc/ui": "^0.11.2",
+    "@bardioc/ui": "^0.11.4",
     "bonjour-service": "^1.4.4",
     "mqtt": "^5.17.0",
     "next": "^16.5.0",

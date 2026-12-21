@@ -204,6 +204,36 @@ export const NATIVOS: readonly Nativo[] = [
     porque: "No son listas de filas que ordenar o paginar: van a mano, con su porqué en tests/a-mano.test.ts.",
     secciones: ["tabla"],
   },
+  {
+    pieza: "Las teselas de la portada",
+    bardioc: "Tile, TileGrid",
+    porque: "Su TileTrigger es un <button> con onClick, no un enlace: sin JavaScript no abre nada; la Tarjeta con href sí.",
+    secciones: ["tarjetas"],
+  },
+  {
+    pieza: "Los filtros de las listas",
+    bardioc: "FacetedFilter",
+    porque: "Es un menú de Radix con su estado en el cliente; los filtros de la web son formularios GET que funcionan sin JavaScript.",
+    secciones: ["campos"],
+  },
+  {
+    pieza: "El detalle de un estado",
+    bardioc: "StatusLabel con details",
+    porque: "El detalle sale en un tooltip de Radix; EstadoGeneral usa el popover nativo del navegador.",
+    secciones: ["estado-estacion"],
+  },
+  {
+    pieza: "El botón de copiar",
+    bardioc: "CopyButton",
+    porque: "Sus textos vienen de @bardioc/i18n-core, con respaldo en inglés, y la web va en español; además copia con JavaScript.",
+    secciones: ["campos"],
+  },
+  {
+    pieza: "El aviso temporal (ponerAviso)",
+    bardioc: "Sonner",
+    porque: "Necesita JavaScript para mostrarse; el aviso de la web llega también tras recargar la página.",
+    secciones: ["avisos"],
+  },
 ];
 
 /** Lo de Bardioc que enseña una sección del catálogo. */
