@@ -2,20 +2,26 @@
 // firmware 0.29.0): `atomizadores_rafaga_s` y `atomizadores_reposo_s` en `/api/ajustes`, iguales
 // de día y de noche, y ya no en `/api/consignas` ni en `ciclo.noche`. Solo del simulador: imita
 // lib/setops_core/src/ajustes.cpp del firmware (contrato: docs/api.md, «/api/ajustes»). La web
-// aún no los conoce; los ofrecerá en su propia tarea.
+// los valida y los ofrece en «Ajustes de la instalación» (src/lib/api-estacion/ajustes.ts, con
+// los mismos rangos); aquí van aparte de los demás ajustes, con la regla de las pausas.
 
-import type { Consignas, DetalleError } from "../src/lib/api-estacion/tipos";
+import {
+  RAFAGA_CAJA_DE_FABRICA as DE_FABRICA,
+  RAFAGA_MAXIMA_S,
+  RAFAGA_MINIMA_S,
+  REPOSO_MAXIMO_S,
+  REPOSO_MINIMO_S,
+} from "../src/lib/api-estacion/ajustes";
+import { CAPACIDADES, type Consignas, type DetalleError } from "../src/lib/api-estacion/tipos";
+
+export { RAFAGA_MAXIMA_S, RAFAGA_MINIMA_S, REPOSO_MAXIMO_S, REPOSO_MINIMO_S };
 
 /** Nombre de la capacidad: el firmware la anuncia en lugar de `rafagas`. */
-export const CAPACIDAD_RAFAGAS_CAJA = "rafagas_caja";
+export const CAPACIDAD_RAFAGAS_CAJA = CAPACIDADES.rafagas_caja;
 
 export const CAMPO_RAFAGA = "atomizadores_rafaga_s";
 export const CAMPO_REPOSO = "atomizadores_reposo_s";
 
-export const RAFAGA_MINIMA_S = 5;
-export const RAFAGA_MAXIMA_S = 600;
-export const REPOSO_MINIMO_S = 0;
-export const REPOSO_MAXIMO_S = 600;
 
 export interface RafagaCaja {
   atomizadores_rafaga_s: number;
@@ -23,7 +29,7 @@ export interface RafagaCaja {
 }
 
 /** De fábrica, por ráfagas: 30 s de niebla como mucho y 90 s de reposo. */
-export const RAFAGA_CAJA_DE_FABRICA: RafagaCaja = { atomizadores_rafaga_s: 30, atomizadores_reposo_s: 90 };
+export const RAFAGA_CAJA_DE_FABRICA: RafagaCaja = { ...DE_FABRICA };
 
 function esObjeto(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null && !Array.isArray(v);

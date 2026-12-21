@@ -9,6 +9,17 @@ publica: [docs/publicar.md](docs/publicar.md).
 
 ## Sin publicar
 
+- (web) **La ráfaga y el reposo de la niebla se editan en «Ajustes de la instalación», no en las
+  consignas.** Con un firmware con `rafagas_caja` (0.29.0), «Ráfaga de niebla» y «Reposo tras la
+  ráfaga» salen una sola vez para la caja, junto al autoajuste de la ráfaga, con su ayuda (valen de
+  día y de noche; con el autoajuste la ráfaga es el máximo), y se guardan con `PUT /api/ajustes`;
+  el formulario de consignas ya no los enseña. Con un firmware anterior, todo como antes. Un reposo
+  que no cabe en la pausa de seguridad sale en su campo, en un solo mensaje para el día y la
+  noche, diciendo dónde se cambia la pausa; y una pausa que no pasa del reposo de la caja sale en
+  la pausa, diciendo dónde se cambia el reposo. Los errores con los que la estación rechaza un
+  cambio de consignas o de ajustes se ven ahora también en su campo mientras siga con lo que se
+  envió. Trasladar un cultivo ya no se lleva la ráfaga y el reposo de la caja de origen, y las
+  frases de «Ahora» citan los de los ajustes.
 - (firmware) **La ráfaga y el reposo de la niebla pasan a ser ajustes de la caja, y de fábrica
   la niebla va por ráfagas.** `atomizadores_rafaga_s` (5–600 s, de fábrica 30) y
   `atomizadores_reposo_s` (0–600 s, de fábrica 90; con 0, niebla seguida) van en `/api/ajustes`,

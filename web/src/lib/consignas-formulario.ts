@@ -283,6 +283,13 @@ const NOMBRES_EN_MOTIVO: Record<string, string> = {
 };
 
 /**
+ * El motivo con el que la estación rechaza una pausa de seguridad que no pasa del reposo de la
+ * caja (docs/api.md, «Validación»): «debe ser mayor que el reposo de la niebla de la caja
+ * (atomizadores_reposo_s en /api/ajustes: 90)».
+ */
+const MOTIVO_PAUSA_REPOSO = /^debe ser mayor que el reposo de la niebla de la caja \(atomizadores_reposo_s en \/api\/ajustes: (\d+)\)$/;
+
+/**
  * Mensaje claro para un detalle de error, venga de la estación o de la web:
  * «HR objetivo: debe estar entre 60 y 98 %».
  */
@@ -291,6 +298,15 @@ export function mensajeDeDetalle(d: DetalleError): string {
   if (d.campo === "noche.dia_desde") return `Empieza el día: ${d.motivo}`;
   if (d.campo === "noche.noche_desde") return `Empieza la noche: ${d.motivo}`;
   if (d.campo.startsWith("noche.")) return `De noche, ${mensajeDeDetalle({ ...d, campo: d.campo.slice("noche.".length) })}`;
+  // La pausa frente al reposo de la niebla de la caja (capacidad `rafagas_caja`): el reposo no
+  // está en este formulario, así que se dice dónde se cambia.
+  const reposo = MOTIVO_PAUSA_REPOSO.exec(d.motivo);
+  if (reposo) {
+    return (
+      `${etiquetaDe(d.campo)}: debe ser mayor que el reposo de la niebla de la caja (${reposo[1]} s). ` +
+      "Sube la pausa, o baja el reposo en «Ajustes de la instalación», «Reposo tras la ráfaga»"
+    );
+  }
   let motivo = d.motivo;
   for (const [clave, nombre] of Object.entries(NOMBRES_EN_MOTIVO)) motivo = motivo.split(clave).join(nombre);
   const c = POR_RUTA.get(d.campo);
