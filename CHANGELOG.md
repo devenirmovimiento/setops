@@ -9,6 +9,8 @@ publica: [docs/publicar.md](docs/publicar.md).
 
 ## Sin publicar
 
+## Web 0.28.0 — 2026-12-21
+
 - (web) **La ráfaga y el reposo de la niebla se editan en «Ajustes de la instalación», no en las
   consignas.** Con un firmware con `rafagas_caja` (0.29.0), «Ráfaga de niebla» y «Reposo tras la
   ráfaga» salen una sola vez para la caja, junto al autoajuste de la ráfaga, con su ayuda (valen de
@@ -31,22 +33,6 @@ publica: [docs/publicar.md](docs/publicar.md).
   actual, la página avisa de que su caja lo recibe en el siguiente cambio de fase o de día a
   noche. Los propios guardan descripción (migración 50, se aplica sola). La demo trae un perfil
   propio en la fase de reposo de su receta de oleadas.
-- (firmware) **La ráfaga y el reposo de la niebla pasan a ser ajustes de la caja, y de fábrica
-  la niebla va por ráfagas.** `atomizadores_rafaga_s` (5–600 s, de fábrica 30) y
-  `atomizadores_reposo_s` (0–600 s, de fábrica 90; con 0, niebla seguida) van en `/api/ajustes`,
-  se guardan en la NVS y valen igual con las consignas de día y con las de noche; ya no están en
-  `/api/consignas` ni en `ciclo.noche` (un `PUT` con ellos da `422` de campo desconocido). La
-  capacidad nueva `rafagas_caja` sustituye a `rafagas`, que deja de anunciarse para que una web
-  anterior no los mande en las consignas. Antes, de fábrica, la niebla era seguida y la caja se
-  pasaba nebulizando: con el autoajuste (de fábrica activado) los 30 s son el tope de cada
-  ráfaga y los 90 s dan tiempo a que la niebla llegue al SHT45. Al actualizar, una caja cuyas
-  consignas de día tenían `reposo_s` mayor que 0 conserva su ráfaga y su reposo; una con la
-  niebla seguida queda en 30 y 90; los de la noche se descartan. El reposo sigue siendo menor
-  que la pausa de seguridad, ahora la de día y la de noche: `PUT /api/ajustes` lo rechaza en
-  `atomizadores_reposo_s`, y `PUT /api/consignas` o el ciclo de noche, en
-  `tiempos_maximos.pausa_s`; si la migración dejara un reposo que no cabe, se recorta a la pausa
-  menor menos 1. El simulador de la web imita este firmware (`--sin-rafagas-caja`, el anterior);
-  la web todavía no ofrece estos ajustes.
 - (web) **«Mantenimiento» dibuja cuánto falta, y el aviso del firmware solo sale cuando se va a
   actualizar.** Cada tarjeta lleva una barra del uso hasta su recordatorio (lejos, «pronto»
   desde el 80 % y «toca ya»), dice primero lo que falta («Faltan 481 h») y en pequeño el uso
@@ -112,6 +98,25 @@ publica: [docs/publicar.md](docs/publicar.md).
   salía siempre con 143. Corta los flujos de avisos de las páginas abiertas, espera a las
   peticiones en curso, cierra la base y sale con 0 en menos de un segundo (10 s como mucho, y
   también con 0, si algo no acaba).
+
+## Firmware 0.29.0 — 2026-12-21
+
+- (firmware 0.29.0) **La ráfaga y el reposo de la niebla pasan a ser ajustes de la caja, y de fábrica
+  la niebla va por ráfagas.** `atomizadores_rafaga_s` (5–600 s, de fábrica 30) y
+  `atomizadores_reposo_s` (0–600 s, de fábrica 90; con 0, niebla seguida) van en `/api/ajustes`,
+  se guardan en la NVS y valen igual con las consignas de día y con las de noche; ya no están en
+  `/api/consignas` ni en `ciclo.noche` (un `PUT` con ellos da `422` de campo desconocido). La
+  capacidad nueva `rafagas_caja` sustituye a `rafagas`, que deja de anunciarse para que una web
+  anterior no los mande en las consignas. Antes, de fábrica, la niebla era seguida y la caja se
+  pasaba nebulizando: con el autoajuste (de fábrica activado) los 30 s son el tope de cada
+  ráfaga y los 90 s dan tiempo a que la niebla llegue al SHT45. Al actualizar, una caja cuyas
+  consignas de día tenían `reposo_s` mayor que 0 conserva su ráfaga y su reposo; una con la
+  niebla seguida queda en 30 y 90; los de la noche se descartan. El reposo sigue siendo menor
+  que la pausa de seguridad, ahora la de día y la de noche: `PUT /api/ajustes` lo rechaza en
+  `atomizadores_reposo_s`, y `PUT /api/consignas` o el ciclo de noche, en
+  `tiempos_maximos.pausa_s`; si la migración dejara un reposo que no cabe, se recorta a la pausa
+  menor menos 1. El simulador de la web imita este firmware (`--sin-rafagas-caja`, el anterior);
+  la web los ofrece desde la 0.28.0.
 
 ## Web 0.27.0 — 2026-12-21
 
