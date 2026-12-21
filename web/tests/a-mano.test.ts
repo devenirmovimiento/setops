@@ -31,7 +31,7 @@ const COMPONENTE: Record<Pieza, string> = {
 /** Las clases de un estado vacío: solo las pone `EstadoVacio`. */
 const CLASES_VACIO = new Set(["vacio", "vacio-completo"]);
 
-/** La clase de una casilla con su etiqueta al lado: solo la pone `CampoCasilla`. */
+/** La clase de una casilla con su etiqueta al lado: solo la ponen `CampoCasilla` y `Opcion`. */
 const CLASE_CASILLA = "casilla";
 
 /**

@@ -282,8 +282,9 @@ export function Campo({
 
 /**
  * Una casilla (`<input type="checkbox">`, o un radio suelto) a la izquierda y, a su lado, la
- * etiqueta con su ayuda. Es la única que escribe la clase `casilla`: lo comprueba
- * `tests/a-mano.test.ts`. Los `data-*` van a la caja (`div.casilla`).
+ * etiqueta con su ayuda. Con `Opcion` (la casilla dentro de su etiqueta, en un grupo), es lo
+ * único que escribe la clase `casilla`: lo comprueba `tests/a-mano.test.ts`. Los `data-*` van
+ * a la caja (`div.casilla`).
  */
 export function CampoCasilla({
   etiqueta,

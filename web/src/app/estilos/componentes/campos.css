@@ -298,7 +298,13 @@
     margin-top: calc((var(--toque-min) - 1.35rem) / 2);
   }
 
+  /* Una casilla dentro de su etiqueta (`label.casilla`): ya va centrada en ella. */
+  label.casilla input {
+    margin: 0;
+  }
+
   .casilla label,
+  label.casilla,
   .tipos-anotacion label {
     display: inline-flex;
     align-items: center;
