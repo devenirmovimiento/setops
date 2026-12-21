@@ -6,6 +6,7 @@ import { cajaQueToca, estadoGeneral } from "@/lib/estado-general";
 import { pestanasConMarcas, pestanasEstacion, rutaPlaca } from "@/lib/secciones-estacion";
 import { ordenarSalidas } from "@/lib/explicacion";
 import { colaQueToca, type AlertaQueToca, type AvisoQueToca } from "@/lib/que-toca";
+import { estaPospuesta } from "@/lib/alertas";
 import { ESTADO } from "@/app/referencia/componentes/piezas/estado-estacion";
 
 const cola = (
@@ -115,6 +116,57 @@ describe("estadoGeneral: detalles (la lista que abre el chip)", () => {
     expect(estadoGeneral(cola(con({ pausa: { activa: true, restante_s: 600 } }))).detalles).toEqual([
       expect.objectContaining({ gravedad: "info", titulo: "En pausa de mantenimiento", ir: { href: "/estaciones/1", texto: "Ir a la caja" } }),
     ]);
+  });
+});
+
+describe("estadoGeneral: un mantenimiento que toca", () => {
+  const deposito: AlertaQueToca = {
+    id: 7,
+    regla: "mantenimiento",
+    clave: "deposito",
+    gravedad: "aviso",
+    titulo: "toca rellenar el depósito",
+    mensaje: "Hace 9 días que no se apunta.",
+    desde: 0,
+  };
+  const ahora_s = 1_000_000;
+
+  it("solo un mantenimiento vencido: sigue «bien», pero lo nombra y lo lista con su enlace para apuntarlo", () => {
+    const g = estadoGeneral(cola(ESTADO, { alertas: [deposito] }));
+    expect(g).toMatchObject({ nivel: "bien", texto: "En orden · 1 mantenimiento", mantenimientos: 1, motivos: ["Toca rellenar el depósito"] });
+    expect(g.detalles).toEqual([
+      {
+        clave: "1:alerta:7",
+        gravedad: "aviso",
+        titulo: "Toca rellenar el depósito",
+        detalle: "Hace 9 días que no se apunta.",
+        ir: { href: "/estaciones/1/mantenimiento#mantenimiento", texto: "Apuntarlo" },
+      },
+    ]);
+  });
+
+  it("varios: «· N mantenimientos»", () => {
+    const g = estadoGeneral(cola(ESTADO, { alertas: [deposito, { ...deposito, id: 8, clave: "filtro", titulo: "toca limpiar el filtro" }] }));
+    expect(g).toMatchObject({ nivel: "bien", texto: "En orden · 2 mantenimientos", mantenimientos: 2 });
+    expect(g.detalles).toHaveLength(2);
+  });
+
+  it("pospuesto: «En orden» a secas (las páginas no pasan las alertas pospuestas)", () => {
+    const pospuesta = { ...deposito, estado: "activa" as const, pospuesta_hasta: ahora_s + 3600 };
+    const alertas = [pospuesta].filter((a) => !estaPospuesta(a, ahora_s));
+    const g = estadoGeneral(cola(ESTADO, { alertas }));
+    expect(g).toMatchObject({ nivel: "bien", texto: "En orden", detalles: [] });
+    expect(g.mantenimientos).toBeUndefined();
+  });
+
+  it("con un aviso además: como siempre («1 aviso»), sin contar el mantenimiento", () => {
+    const g = estadoGeneral(cola(ESTADO, { alertas: [deposito, alerta("aviso", "humedad fuera de consigna")] }));
+    expect(g).toMatchObject({ nivel: "aviso", texto: "1 aviso", motivos: ["humedad fuera de consigna"] });
+    expect(g.mantenimientos).toBeUndefined();
+  });
+
+  it("en pausa: la pausa, como siempre", () => {
+    expect(estadoGeneral(cola(con({ pausa: { activa: true, restante_s: 600 } }), { alertas: [deposito] }))).toMatchObject({ nivel: "parada", texto: "En pausa" });
   });
 });
 
