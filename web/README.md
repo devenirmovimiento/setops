@@ -1258,7 +1258,12 @@ pantalla táctil se usa «Trasladar».
 Debajo, **«Qué toca ahora»**: una sola cola con las tareas vencidas y las de hoy y lo que pasa
 ahora en las cajas (alertas activas sin posponer, caja que no responde, depósito sin agua, avisos del
 recolector, pausa y fuera de servicio), priorizada: lo grave, las tareas vencidas, los avisos y
-mantenimientos, las tareas de hoy y lo que solo informa. Cada cosa sale **una vez**: la caja
+mantenimientos, las tareas de hoy y lo que solo informa. Se pinta en grupos, cada uno con su
+rótulo (un título de nivel 3) y su lista: **«Urgente»** (lo grave, con el fondo y el borde del
+peligro, como un aviso de peligro), **«Las cajas»** (avisos, mantenimientos, pausa, fuera de
+servicio y el aviso de las copias), **«Tareas vencidas»** y **«Para hoy»**, en ese orden
+también en el móvil (`gruposQueToca`, `src/lib/que-toca.ts`); un grupo vacío no sale y, si
+solo hay uno, va la lista sin rótulo. Cada cosa sale **una vez**: la caja
 caída es un solo elemento aunque estén su alerta y su aviso de desconexión, el depósito vacío
 tapa el fallo de su sensor y un mantenimiento vencido con su tarea pendiente sale como la tarea.
 Cada elemento lleva su acción, con formularios y enlaces (sin JavaScript): la casilla para
@@ -1267,7 +1272,9 @@ hacer la tarea (o «Hecha y apuntar» si sale de un mantenimiento), «Mañana» 
 **«Lo próximo»** (los cambios de fase programados, que dicen si solo se anotarán porque en la
 caja manda otro; las cosechas esperadas, con la fecha aproximada del fin de la fase si tiene
 duración, y las tareas de los próximos tres días) y **«Lo último»** (ver «Actividad»), sin las
-alertas que siguen activas: esas ya están en la cola. Desde unos 1600 px de ventana (80rem de
+alertas que siguen activas: esas ya están en la cola. «Lo último» es historia ya pasada y va
+callado: sin la raya de color de /actividad y con el tipo («Alerta», «Incidencia») y su icono
+en el tono del texto secundario, para no competir con la cola. Desde unos 1600 px de ventana (80rem de
 contenido), lo próximo y lo último van en un lateral. Las cuatro partes son secciones que se
 ocultan con las vistas (`seccion:inicio/cajas`, `…/que-toca`, `…/proximos` y `…/lo-ultimo`).
 La lista de estaciones con su alta está en `/estaciones`.

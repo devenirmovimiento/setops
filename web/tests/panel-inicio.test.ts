@@ -150,8 +150,9 @@ describe("panel de inicio como cuadro de mandos", () => {
     const html = await pintar();
     const cola = seccion(html, "que-toca");
     const elementos = [...cola.matchAll(/<li[^>]*data-que-toca="([^"]+)"[^>]*data-clave="([^"]+)"/g)].map((m) => m[2]);
-    // La vencida, luego la alerta (aviso) y luego la de hoy; la de pasado mañana, en «Lo próximo».
-    expect(elementos).toEqual([`tarea:${vencida}`, expect.stringMatching(new RegExp(`^${caja2}:alerta:`)), `tarea:${deHoy}`]);
+    // Lo de las cajas (la alerta, un aviso), luego la vencida y luego la de hoy; la de pasado
+    // mañana, en «Lo próximo».
+    expect(elementos).toEqual([expect.stringMatching(new RegExp(`^${caja2}:alerta:`)), `tarea:${vencida}`, `tarea:${deHoy}`]);
     expect(seccion(html, "proximos")).toContain("Pedir sustrato");
     expect(cola).not.toContain("Pedir sustrato");
     // Hacer y posponer son formularios de verdad (funcionan sin JavaScript): un <form> con su id.
@@ -163,6 +164,36 @@ describe("panel de inicio como cuadro de mandos", () => {
     expect(deLaTarea).toContain(`href="/cultivos/${lote}"`);
     // La alerta lleva a su caja con un enlace.
     expect(cola).toContain(`data-ir="true" href="/estaciones/${caja2}">Ir a la caja</a>`);
+  });
+
+  it("la cola va en grupos con su rótulo: urgente, las cajas, tareas vencidas y para hoy", async () => {
+    alerta(caja2, "humedad", "Humedad baja en caja2");
+    alerta(caja1, "tiempo_maximo", "Atomizador al máximo", "grave");
+    const vencida = tarea("Girar los bloques", ahora() - 3 * 86_400, { cultivo: lote });
+    const deHoy = tarea("Revisar el depósito", inicioDelDia(ahora(), zonaHoraria()));
+    const cola = seccion(await pintar(), "que-toca");
+    const grupos = [...cola.matchAll(/data-grupo-que-toca="([^"]+)"/g)].map((m) => m[1]);
+    expect(grupos).toEqual(["urgente", "cajas", "vencidas", "hoy"]);
+    const rotulos = [...cola.matchAll(/<h3 id="(que-toca-[a-z]+)"[^>]*>([^<]+)</g)].map((m) => m[2].trim());
+    expect(rotulos).toEqual(["Urgente", "Las cajas", "Tareas vencidas", "Para hoy"]);
+    // Cada lista se nombra por su rótulo, y cada elemento conserva sus atributos.
+    for (const g of grupos) expect(cola).toContain(`aria-labelledby="que-toca-${g}"`);
+    const urgente = /data-grupo-que-toca="urgente"[\s\S]*?<\/ol>/.exec(cola)?.[0] ?? "";
+    expect(urgente).toMatch(/<li[^>]*data-que-toca="alerta" data-gravedad="grave" data-clave="[^"]+"/);
+    expect(urgente).not.toContain("Humedad baja");
+    const vencidas = /data-grupo-que-toca="vencidas"[\s\S]*?<\/ol>/.exec(cola)?.[0] ?? "";
+    expect(vencidas).toContain(`data-clave="tarea:${vencida}" data-tarea="${vencida}"`);
+    const hoy = /data-grupo-que-toca="hoy"[\s\S]*?<\/ol>/.exec(cola)?.[0] ?? "";
+    expect(hoy).toContain(`data-clave="tarea:${deHoy}" data-tarea="${deHoy}"`);
+  });
+
+  it("con un solo grupo, la lista va sin rótulo", async () => {
+    alerta(caja2, "humedad", "Humedad baja en caja2");
+    alerta(caja1, "co2", "CO₂ alto en caja1");
+    const cola = seccion(await pintar(), "que-toca");
+    expect(cola.match(/<li[^>]*data-que-toca=/g)).toHaveLength(2);
+    expect(cola).not.toContain("data-grupo-que-toca");
+    expect(cola).not.toContain("<h3");
   });
 
   it("un mantenimiento vencido con su tarea sale una vez, como la tarea, con «Hecha y apuntar»", async () => {

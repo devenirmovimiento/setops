@@ -265,6 +265,30 @@
   display: grid;
 }
 
+/* En grupos («Urgente», «Las cajas», «Tareas vencidas», «Para hoy»): cada uno con su rótulo
+   pequeño encima de su lista. */
+.grupos-que-toca {
+  display: grid;
+  gap: var(--espacio-5);
+}
+
+.grupo-que-toca {
+  display: grid;
+  gap: var(--espacio-2);
+}
+
+.que-toca-ahora .grupo-que-toca-titulo {
+  margin: 0;
+  flex: none;
+  font-size: var(--letra-pequena);
+  font-weight: var(--peso-medio);
+  color: var(--texto-secundario);
+}
+
+.grupo-que-toca-cuenta {
+  font-weight: var(--peso-normal);
+}
+
 .que-toca {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
@@ -276,6 +300,19 @@
 
 .que-toca:last-child {
   border-bottom: 0;
+}
+
+/* Lo grave, con el fondo y el borde del tono de peligro (como un aviso de peligro), no solo con
+   su marca: no queda con el mismo peso que una tarea. */
+.que-toca[data-gravedad="grave"] {
+  padding: var(--espacio-3);
+  background: var(--peligro-fondo);
+  border: var(--grosor-fino) solid var(--peligro-borde);
+  border-radius: var(--radio-pequeno);
+}
+
+.que-toca[data-gravedad="grave"] + .que-toca[data-gravedad="grave"] {
+  margin-top: var(--espacio-2);
 }
 
 .que-toca-hecha {
