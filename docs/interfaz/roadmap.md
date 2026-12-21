@@ -194,6 +194,7 @@ móvil miden veinte pantallas y sitios donde hay que leer para saber cuánto fal
   del firmware; «Tareas» con «Mañana» a la vista.
 - Son 13 tareas en Incubar (objetivo «Setops»); cada una marca aquí lo suyo como hecho al
   cerrar, con una línea «Hecho: …» al final de esta sección.
+- Hecho: los avisos de mantenimiento de «Ahora» se apuntan con «Hecho hoy» y lo pospuesto no sale en ámbar.
 
 Reglas comunes de las tareas de esta sección (además de las de «Reglas para todas las
 tareas», que mandan salvo en lo de las capturas):

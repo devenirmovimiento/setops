@@ -273,7 +273,8 @@ describe("con la estación", () => {
     expect(html).toContain("Sin recordatorio: define abajo lo que aguanta el depósito.");
     expect(html.match(/>Hecho hoy</g)).toHaveLength(5);
     const avisos = renderToStaticMarkup(AvisosMantenimiento({ estado, enlace: "/estaciones/1?vista=profundo#mantenimiento" }));
-    expect(avisos).toContain("Toca limpiar la caja.");
+    expect(avisos).toMatch(/<strong[^>]*>Toca limpiar la caja<\/strong>/);
+    expect(avisos).toContain(">Apuntarlo</a>");
     expect(avisos).toContain('href="/estaciones/1?vista=profundo#mantenimiento"');
     expect(AvisosMantenimiento({ estado: estadoMantenimiento(caja, { db, ahora: (ALTA + DIA) * 1000 }), enlace: "" })).toBeNull();
   });
