@@ -160,7 +160,8 @@ para que la web no tenga que deducirlo de `version`:
 | `calibracion_co2` | `POST /api/calibracion/co2`, y además el firmware envía al SCD40 `altitud_m` y `co2_autocalibracion` de `/api/ajustes` y lo cuenta en `sensores.scd40.configurado` de `GET /api/estado`. Sin ella esos dos ajustes solo se guardan |
 | `pausa` | `POST` y `DELETE /api/pausa`, el grupo `pausa` de `GET /api/estado` y el motivo `pausa` de los actuadores |
 | `fuera_de_servicio` | `GET` y `PUT /api/servicio`, el campo `fuera_de_servicio` de `GET /api/estado` y el motivo `fuera_de_servicio` de los actuadores. Sin ella la caja no se puede dejar sin regular |
-| `rafagas` | Las consignas `humedad.rafaga_s` y `humedad.reposo_s` (nebulización por ráfagas con reposo) y el motivo `reposo` de los atomizadores. Sin ella `GET /api/consignas` no trae esos dos campos y `PUT` los rechaza como desconocidos |
+| `rafagas` | Las consignas `humedad.rafaga_s` y `humedad.reposo_s` (nebulización por ráfagas con reposo, también en `ciclo.noche`) y el motivo `reposo` de los atomizadores. Sin ella `GET /api/consignas` no trae esos dos campos y `PUT` los rechaza como desconocidos. **Desde el 0.29.0 ya no se anuncia**: la ráfaga y el reposo pasan a los ajustes (`rafagas_caja`), y una web anterior que viera `rafagas` los mandaría en las consignas |
+| `rafagas_caja` | La ráfaga y el reposo de la niebla son ajustes de la caja (desde el 0.29.0): `atomizadores_rafaga_s` y `atomizadores_reposo_s` de `/api/ajustes` (de fábrica 30 y 90), iguales con las consignas de día y con las de noche, y el motivo `reposo` de los atomizadores. Ya no van en `/api/consignas` ni en `ciclo.noche` de `/api/funciones` (un `PUT` con ellos se rechaza como campo desconocido). Se anuncia en lugar de `rafagas`, en su mismo sitio de la lista |
 | `prueba` | `POST /api/prueba`, los grupos `prueba` y `actuadores.<id>.salida` de `GET /api/estado` y el motivo `prueba` de los actuadores. Que el firmware lo sepa hacer no quiere decir que se pueda usar: hace falta que la estación tenga contraseña de actualización (`ota.habilitado`) |
 | `historial` | `GET /api/historial`: las muestras por minuto de las últimas 24 h que la estación guarda en memoria |
 | `nombre` | `PUT /api/nombre`: cambiar el nombre de la estación sin pasar por el portal. Sin ella, el nombre solo se cambia en el portal de configuración (botón BOOT 3 s) |
@@ -211,7 +212,9 @@ Reglas:
   potencia regulable del ventilador (`--sin-ventilador-pwm`), con la polaridad fijada al
   compilar (`--sin-polaridad`), uno anterior al 0.17.0 que no deja probar fuera de
   servicio (`--sin-prueba-fuera`) y uno sin la corrección del SHT45
-  (`--sin-correccion`; con `--sesgo-sht45` su sensor mide de más, para probarla).
+  (`--sin-correccion`; con `--sesgo-sht45` su sensor mide de más, para probarla). De fábrica
+  imita el 0.29.0, con la ráfaga y el reposo en los ajustes (`rafagas_caja`); con
+  `--sin-rafagas-caja`, uno anterior, con la ráfaga en las consignas (`rafagas`).
 
 ### `GET /api/estado`
 
@@ -447,7 +450,7 @@ la bomba de rellenado tienen además los suyos (abajo).
 |---|---|---|
 | `en_consigna` | apagado | La variable está dentro de banda (el ventilador: CO₂ bien y fuera de la renovación; la recirculación: fuera de su ciclo y sin niebla; la bomba de rellenado: el flotador detecta agua) |
 | `bajo_consigna` | encendido | Atomizadores o calentador actuando por debajo de objetivo − banda |
-| `reposo` | apagado | Atomizadores entre dos ráfagas de niebla (`humedad.reposo_s` mayor que 0): sigue faltando humedad, pero se espera a que la niebla se reparta antes de volver a medir. No es un bloqueo: `bloqueo_restante_s` va a 0. Solo con la capacidad `rafagas`. En la bomba de rellenado: el flotador sigue sin agua pero no ha pasado `rellenado.pausa_s` desde el último llenado (lo que falta, en `rellenado.espera_s`) |
+| `reposo` | apagado | Atomizadores entre dos ráfagas de niebla (el ajuste `atomizadores_reposo_s` mayor que 0; antes del 0.29.0, la consigna `humedad.reposo_s`): sigue faltando humedad, pero se espera a que la niebla se reparta antes de volver a medir. No es un bloqueo: `bloqueo_restante_s` va a 0. Solo con la capacidad `rafagas_caja` (o `rafagas`). En la bomba de rellenado: el flotador sigue sin agua pero no ha pasado `rellenado.pausa_s` desde el último llenado (lo que falta, en `rellenado.espera_s`) |
 | `renovacion` | encendido | Ventilador en su ciclo mínimo de renovación |
 | `co2_alto` | encendido | Ventilador por CO₂ por encima del máximo. Si coincide con una renovación, el motivo es este |
 | `tiempo_maximo` | apagado | Agotó su tiempo máximo encendido; sigue bloqueado `bloqueo_restante_s` |
@@ -575,9 +578,11 @@ desactivar desde la API:
   calentador no dependen del agua. Los dos tiempos son constantes del firmware
   (`firmware/lib/setops_core/src/deposito.h`) y el filtro vive en RAM. Con el ajuste
   apagado (de fábrica) el pin no se mira y todo funciona como en un firmware anterior.
-- **Ráfagas con reposo** (`humedad.reposo_s` mayor que 0): solo añaden apagado. El
-  tiempo de niebla de todas las ráfagas suma para `tiempos_maximos.atomizadores_s`,
-  porque el reposo es siempre más corto que `pausa_s` y no pone la cuenta a cero: al
+- **Ráfagas con reposo** (ajuste `atomizadores_reposo_s` mayor que 0, como de fábrica): solo
+  añaden apagado. El tiempo de niebla de todas las ráfagas suma para
+  `tiempos_maximos.atomizadores_s`, porque el reposo es siempre más corto que `pausa_s` (la de
+  día y la de noche; el lazo lo recorta además a `pausa_s − 1` de las consignas en vigor) y no
+  pone la cuenta a cero: al
   agotarlo, la pausa de seguridad entera, y después las ráfagas empiezan de nuevo. Por
   eso «sin efecto» cuenta igual que con la niebla seguida: cada vez que las ráfagas
   agotan el tiempo máximo es un ciclo. El reposo no cuenta como haber llegado a
@@ -1034,9 +1039,7 @@ Host: setops-caja1.local
 {
   "humedad": {
     "objetivo_pct": 90,
-    "banda_pct": 5,
-    "rafaga_s": 120,
-    "reposo_s": 0
+    "banda_pct": 5
   },
   "co2": {
     "maximo_ppm": 800
@@ -1060,8 +1063,12 @@ Host: setops-caja1.local
 
 - **Humedad**: los atomizadores (los dos a la vez) encienden por debajo de
   `objetivo_pct − banda_pct` y apagan al llegar a `objetivo_pct + banda_pct`.
-- **Ráfagas** (capacidad `rafagas`): con `reposo_s` a 0, el valor de fábrica, la niebla
-  es seguida y `rafaga_s` no hace nada. Con `reposo_s` mayor que 0, mientras falte
+- **Ráfagas** (capacidad `rafagas_caja`): la ráfaga y el reposo son los ajustes
+  `atomizadores_rafaga_s` y `atomizadores_reposo_s` de `/api/ajustes` (ver allí), los mismos
+  con las consignas de día y con las de noche; hasta el 0.28.0 eran las consignas
+  `humedad.rafaga_s` y `humedad.reposo_s` (capacidad `rafagas`, de fábrica 120 y 0). Con
+  `reposo_s` a 0 la niebla es seguida y `rafaga_s` no hace nada. Con `reposo_s` mayor que 0
+  (de fábrica, 30 y 90), mientras falte
   humedad los atomizadores nebulizan `rafaga_s`, se apagan `reposo_s` (motivo `reposo`)
   y al acabar el reposo se vuelve a mirar la histéresis: otra ráfaga si la humedad sigue
   por debajo de `objetivo_pct + banda_pct`, o `en_consigna` si ya llegó. Durante el
@@ -1071,16 +1078,16 @@ Host: setops-caja1.local
   SHT45 o se pasa de la consigna. Una ráfaga más larga que `atomizadores_s` no llega a
   terminar: la corta el tiempo máximo. Con un reposo largo para lo que nebuliza la
   ráfaga la caja puede no llegar al objetivo, y entonces acaba en `sin_efecto` como si
-  faltara agua. Son de la caja, no del cultivo: los perfiles de
-  la web no las tocan.
+  faltara agua. Son de la caja, no del cultivo ni del tramo del día: por eso son ajustes, y
+  los perfiles de la web no las tocan.
 - **Autoajuste de la ráfaga** (capacidad `autoajuste_rafaga`, ajuste
   `atomizadores_autoajuste`, de fábrica activado): la niebla tarda en llegar al SHT45, y con
   la niebla seguida la caja se pasa de la consigna varios puntos después de apagar los
   atomizadores. Con el autoajuste:
   - cada ráfaga dura `(objetivo_pct − humedad) × 0,8 / ganancia` segundos, entre 2 y
-    `rafaga_s`, que pasa a ser el **máximo** de una ráfaga;
-  - tras cada ráfaga hay siempre reposo: `reposo_s`, o 60 s si es 0 (siempre por debajo de
-    `pausa_s`);
+    `atomizadores_rafaga_s`, que pasa a ser el **máximo** de una ráfaga;
+  - tras cada ráfaga hay siempre reposo: `atomizadores_reposo_s`, o 60 s si es 0 (siempre por
+    debajo de `pausa_s`);
   - los atomizadores dejan de pedir al llegar a `objetivo_pct` (no a `objetivo_pct +
     banda_pct`): lo que va de camino al sensor pone el resto. Siguen empezando por debajo de
     `objetivo_pct − banda_pct`;
@@ -1113,8 +1120,6 @@ Valores de fábrica: los del ejemplo, pensados para fructificación de gírgola
 |---|---|---|---|---|
 | `humedad.objetivo_pct` | número | 60 | 98 | 0,5 |
 | `humedad.banda_pct` | número | 1 | 10 | 0,5 |
-| `humedad.rafaga_s` | entero | 5 | 600 | 1 |
-| `humedad.reposo_s` | entero | 0 | 600 | 1 |
 | `co2.maximo_ppm` | entero | 400 | 5000 | 1 |
 | `temperatura.objetivo_c` | número | 10 | 30 | 0,1 |
 | `temperatura.banda_c` | número | 0,5 | 5 | 0,1 |
@@ -1129,9 +1134,11 @@ Reglas entre campos:
 
 - `humedad.objetivo_pct + humedad.banda_pct ≤ 99` y
   `humedad.objetivo_pct − humedad.banda_pct ≥ 50`.
-- `humedad.reposo_s < tiempos_maximos.pausa_s` (si no, cada reposo pondría a cero la
-  cuenta del tiempo máximo y las ráfagas nunca lo agotarían). El error va en
-  `humedad.reposo_s`, también si lo que se cambia es `pausa_s`.
+- `tiempos_maximos.pausa_s` mayor que el reposo de la caja (`atomizadores_reposo_s` de
+  `/api/ajustes`; si no, cada reposo pondría a cero la cuenta del tiempo máximo y las ráfagas
+  nunca lo agotarían). El error va en `tiempos_maximos.pausa_s`: «debe ser mayor que el reposo
+  de la niebla de la caja (atomizadores_reposo_s en /api/ajustes: 90)». Antes del 0.29.0 la
+  regla era `humedad.reposo_s < tiempos_maximos.pausa_s`, con el error en `humedad.reposo_s`.
 - `temperatura.objetivo_c + temperatura.banda_c ≤ 32`.
 - `renovacion.duracion_s < renovacion.periodo_s`.
 - `renovacion.duracion_s ≤ tiempos_maximos.ventilador_s` (si no, la renovación nunca
@@ -1167,9 +1174,7 @@ Respuesta `200`: las consignas completas que quedan en uso.
 {
   "humedad": {
     "objetivo_pct": 92,
-    "banda_pct": 5,
-    "rafaga_s": 120,
-    "reposo_s": 0
+    "banda_pct": 5
   },
   "co2": {
     "maximo_ppm": 800
@@ -1234,7 +1239,8 @@ Un campo desconocido (p. ej. `humedad.objetivo` sin `_pct`) es un error `422` co
 
 Lo que describe **la instalación** y no el cultivo: si la caja lleva calentador, a qué
 altitud está, si el SCD40 se autocalibra, si el depósito lleva sensor de nivel, si hay una
-sonda de temperatura en el sustrato, a qué potencia gira el ventilador, qué corrección de
+sonda de temperatura en el sustrato, a qué potencia gira el ventilador, cómo reparte la niebla
+(ráfaga y reposo), qué corrección de
 calibración lleva el SHT45 y qué salidas se activan a nivel bajo. Se cambia al montar o mover la caja, no con
 cada cultivo; por eso va aparte de las consignas y los perfiles de la web no lo tocan.
 Solo con la capacidad `ajustes`.
@@ -1253,6 +1259,8 @@ Host: setops-caja1.local
   "sonda_sustrato": false,
   "ventilador_potencia_pct": 100,
   "atomizadores_autoajuste": true,
+  "atomizadores_rafaga_s": 30,
+  "atomizadores_reposo_s": 90,
   "correccion_humedad_pct": 0,
   "correccion_temperatura_c": 0,
   "correccion_sustrato_c": 0,
@@ -1268,7 +1276,9 @@ Host: setops-caja1.local
 | `deposito_sensor` | booleano | `true` / `false` | `false` | El depósito lleva un interruptor de flotador en el GPIO 32 (cierra a masa cuando hay agua): con `true`, sin agua los atomizadores no encienden (motivo `sin_agua`, ver las salvaguardas de `/api/estado`). De fábrica apagado: en una caja sin flotador el pin se lee siempre «sin agua». Tiene efecto en el siguiente ciclo del lazo. Solo con la capacidad `deposito` |
 | `sonda_sustrato` | booleano | `true` / `false` | `false` | Hay una sonda DS18B20 en el sustrato, con el hilo de datos en el GPIO 4 y una resistencia de 4,7 kΩ a 3,3 V: con `true`, `/api/estado` añade `sensores.sustrato` y, si la sonda falla, un fallo `sustrato`. Solo informa: no cambia lo que hace ningún actuador. De fábrica apagado: una caja sin sonda daría siempre fallo, y con `false` el pin ni se usa. La primera lectura llega unos segundos después de activarlo. Solo con la capacidad `sustrato` |
 | `ventilador_potencia_pct` | entero | 30 a 100, múltiplo de 5 | `100` | Potencia a la que gira el ventilador cuando el lazo lo enciende (PWM de 25 kHz en el GPIO 27). **No cambia cuándo se enciende ni cuánto**: la histéresis del CO₂, la renovación y el tiempo máximo son los mismos; solo cambia el ciclo de trabajo. En cada encendido va medio segundo al 100 % para arrancar el motor y después a este valor. Con `100` la salida no conmuta: es todo o nada, como antes. Por debajo de cierta potencia un ventilador puede no girar (se comprueba con la prueba de salidas, que usa esta potencia). Tiene efecto en el siguiente ciclo del lazo, también con el ventilador en marcha. Si el conmutador del ventilador no es un MOSFET activo a nivel alto (un relé, de cualquier polaridad, un SSR o `sin_declarar`, ver `/api/composicion`; sin esa capacidad, si es activo a nivel bajo) se guarda pero no se aplica: gira al 100 %. Fuera del rango o con otro paso, `422` (`debe estar entre 30 y 100`, `debe ser múltiplo de 5`). Solo con la capacidad `ventilador_pwm` |
-| `atomizadores_autoajuste` | booleano | `true` / `false` | `true` | Autoajuste de la ráfaga de niebla: cada ráfaga se calcula para llegar al objetivo de humedad sin pasarse, aprendiendo cuánto sube la caja (ver «Autoajuste de la ráfaga» en `GET /api/consignas`). Con `false`, ráfagas fijas de `rafaga_s` como en un firmware anterior. Tiene efecto en el siguiente ciclo del lazo. Al actualizar desde un firmware sin la capacidad, queda en `true`. Solo con la capacidad `autoajuste_rafaga` |
+| `atomizadores_autoajuste` | booleano | `true` / `false` | `true` | Autoajuste de la ráfaga de niebla: cada ráfaga se calcula para llegar al objetivo de humedad sin pasarse, aprendiendo cuánto sube la caja (ver «Autoajuste de la ráfaga» en `GET /api/consignas`). Con `false`, ráfagas fijas de `atomizadores_rafaga_s` como en un firmware anterior. Tiene efecto en el siguiente ciclo del lazo. Al actualizar desde un firmware sin la capacidad, queda en `true`. Solo con la capacidad `autoajuste_rafaga` |
+| `atomizadores_rafaga_s` | entero | 5 a 600 | `30` | Segundos de niebla de cada ráfaga; con el autoajuste, el **máximo** de cada una. Vale igual con las consignas de día y con las de noche. Con `atomizadores_reposo_s` a 0 no hace nada. Una ráfaga más larga que `tiempos_maximos.atomizadores_s` la corta el tiempo máximo. Tiene efecto en el siguiente ciclo del lazo. Solo con la capacidad `rafagas_caja` (antes, la consigna `humedad.rafaga_s`) |
+| `atomizadores_reposo_s` | entero | 0 a 600 | `90` | Segundos que los atomizadores esperan apagados tras cada ráfaga (motivo `reposo`) antes de volver a mirar la humedad, para que la niebla llegue al SHT45. Con `0`, niebla seguida (con el autoajuste, 60 s). Tiene que ser **menor que `tiempos_maximos.pausa_s` de las consignas de día y de las de noche** (`ciclo.noche`): si no, `422` en `atomizadores_reposo_s` («debe ser menor que tiempos_maximos.pausa_s de las consignas de noche (60)»). Solo con la capacidad `rafagas_caja` (antes, la consigna `humedad.reposo_s`) |
 | `correccion_humedad_pct` | número | −10 a 10, con un decimal como mucho | `0` | Corrección de calibración del SHT45: puntos de humedad relativa que se **suman** a cada lectura válida (negativo si el sensor mide de más). El resultado, recortado a 0–100 %, es lo que publica `/api/estado`, lo que guarda `/api/historial` y **con lo que regula el lazo**; lo medido sin corregir va en `sensores.sht45.medido`. Sirve para igualar dos sensores que difieren unas décimas, no para tapar uno roto: por eso el margen es estrecho. Tiene efecto en el siguiente ciclo del lazo (250 ms), sin reiniciar. Fuera del rango, `422` (`debe estar entre -10 y 10`); con más decimales, `debe tener un decimal como mucho`. No toca el SCD40 (ni su humedad de contraste ni el CO₂, que se recalibra con `POST /api/calibracion/co2`). Solo con la capacidad `correccion_sht45` |
 | `correccion_temperatura_c` | número | −3 a 3, con un decimal como mucho | `0` | Lo mismo para la temperatura del SHT45, en °C. Fuera del rango, `422` (`debe estar entre -3 y 3`). Solo con la capacidad `correccion_sht45` |
 | `correccion_sustrato_c` | número | −10 a 10, con un decimal como mucho | `0` | Corrección de calibración de la sonda del sustrato: grados que se **suman** a cada lectura válida de la DS18B20 (positivo si la sonda mide de menos) antes de publicarla en `sensores.sustrato.temperatura_c`; lo medido sin corregir va en `sensores.sustrato.medido`. Hay DS18B20 no originales con un desfase fijo de varios grados, y por eso el margen es más ancho que el del SHT45. Se calibra con la sonda junto al SHT45 unos minutos: la corrección es lo que marca el SHT45 menos lo que marca la sonda. **No cambia ninguna decisión de control**: la sonda solo informa, y que esté caída se decide con lo que mide, antes de corregir. Se guarda en la NVS con los demás ajustes, también con `sonda_sustrato` apagado, y vale desde el siguiente `GET /api/estado`, sin reiniciar. Fuera del rango, `422` (`debe estar entre -10 y 10`); con más decimales, `debe tener un decimal como mucho`. Solo con la capacidad `correccion_sustrato` |
@@ -1291,6 +1301,16 @@ ajustes guardados se conservan, `deposito_sensor` y `sonda_sustrato` quedan en `
 quedan en `0`, y desde uno sin `correccion_sustrato`, `correccion_sustrato_c` también. Al actualizar desde uno sin `polaridad`,
 `salidas_activas_bajo` queda con la polaridad de fábrica del binario que arranca primero
 (ver «Polaridad de las salidas»).
+
+**Al actualizar desde un firmware sin `rafagas_caja`** (anterior al 0.29.0), la ráfaga y el
+reposo pasan de las consignas a los ajustes en el primer arranque: si las consignas de día
+guardadas tenían `humedad.reposo_s` mayor que 0 (la persona había afinado las ráfagas), su
+`rafaga_s` y su `reposo_s` pasan a `atomizadores_rafaga_s` y `atomizadores_reposo_s`; si no
+(niebla seguida, lo de fábrica de entonces), quedan los de fábrica, 30 y 90. Las de las
+consignas de noche se descartan. Si el reposo resultante no es menor que las dos pausas de
+seguridad (la de día y la de noche), se recorta a la menor de ellas menos 1. Los ajustes se
+guardan primero y luego las consignas, ya sin esos campos: si los ajustes no quedan escritos,
+la migración se repite en el siguiente arranque.
 
 ### `PUT /api/ajustes`
 
@@ -1319,6 +1339,8 @@ Respuesta `200`: los ajustes completos que quedan en uso.
   "sonda_sustrato": false,
   "ventilador_potencia_pct": 100,
   "atomizadores_autoajuste": true,
+  "atomizadores_rafaga_s": 30,
+  "atomizadores_reposo_s": 90,
   "correccion_humedad_pct": 0,
   "correccion_temperatura_c": 0,
   "correccion_sustrato_c": 0,
@@ -1634,7 +1656,7 @@ esas salidas y se aplican **sin reinicio**, en el siguiente ciclo del lazo.
     "dia_desde_min": 480,
     "noche_desde_min": 1200,
     "noche": {
-      "humedad": { "objetivo_pct": 90, "banda_pct": 5, "rafaga_s": 120, "reposo_s": 0 },
+      "humedad": { "objetivo_pct": 90, "banda_pct": 5 },
       "co2": { "maximo_ppm": 800 },
       "temperatura": { "objetivo_c": 21, "banda_c": 1.5 },
       "renovacion": { "periodo_s": 900, "duracion_s": 60 },
@@ -1677,13 +1699,18 @@ y cambiar sola de uno a otro, sin que nadie le escriba nada a la hora del cambio
 - **Sin hora de pared** (`hora.valida` a `false`: tras un encendido o un corte de luz, hasta
   que la web la ponga) **regula con las de día**, y `GET /api/estado` lo dice con
   `ciclo.sin_hora` a `true`. Con `activo` a `false` (de fábrica) también, siempre.
-- `ciclo.noche` son unas **consignas completas**, con sus propios tiempos máximos y ráfagas,
-  y se validan **enteras** con las mismas reglas que las de día («Rangos válidos»): cada
+- `ciclo.noche` son unas **consignas completas**, con sus propios tiempos máximos, y se
+  validan **enteras** con las mismas reglas que las de día («Rangos válidos»): cada
   campo en su rango, `objetivo ± banda` de la humedad y de la temperatura,
   `renovacion.duracion_s` menor que su periodo y no mayor que `tiempos_maximos.ventilador_s`
-  de la noche, y `humedad.reposo_s` menor que `tiempos_maximos.pausa_s` de la noche. Un error
-  lleva el campo detrás de `ciclo.noche.` (`ciclo.noche.temperatura.objetivo_c`,
-  `ciclo.noche.humedad`). Se validan también con el ciclo apagado.
+  de la noche, y `tiempos_maximos.pausa_s` mayor que el reposo de la caja
+  (`atomizadores_reposo_s` de `/api/ajustes`; si no, `422` en
+  `ciclo.noche.tiempos_maximos.pausa_s`). Un error lleva el campo detrás de `ciclo.noche.`
+  (`ciclo.noche.temperatura.objetivo_c`, `ciclo.noche.humedad`). Se validan también con el
+  ciclo apagado. La ráfaga y el reposo no van aquí (desde el 0.29.0, capacidad
+  `rafagas_caja`): son ajustes de la caja y valen igual de noche; un firmware anterior los
+  llevaba también en `ciclo.noche` (`humedad.rafaga_s` y `humedad.reposo_s`), y al actualizar
+  se descartan.
 - El `PUT` es parcial hasta dentro de `noche`: `{"ciclo": {"noche": {"temperatura":
   {"objetivo_c": 16}}}}` cambia solo ese campo de las de noche. El cuerpo más grande posible
   (los cuatro grupos con todos sus campos) ocupa menos de 1 KiB, la mitad del límite de 2 KiB.

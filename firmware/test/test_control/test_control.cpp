@@ -1835,8 +1835,8 @@ void test_el_estado_de_la_api_lleva_el_motivo_prueba() {
 // --- Nebulización por ráfagas con reposo ---
 
 void test_con_rafaga_y_reposo_el_atomizador_alterna() {
-  consignas.humedad_rafaga_s = 10;
-  consignas.humedad_reposo_s = 30;
+  entradas.atomizadores_rafaga_s = 10;
+  entradas.atomizadores_reposo_s = 30;
   entradas.humedad_pct = 80.0;
   // 10 s de niebla...
   const SalidasControl& empieza = ciclo(0);
@@ -1862,8 +1862,8 @@ void test_con_rafaga_y_reposo_el_atomizador_alterna() {
 }
 
 void test_durante_el_reposo_no_se_decide_con_la_humedad() {
-  consignas.humedad_rafaga_s = 10;
-  consignas.humedad_reposo_s = 30;
+  entradas.atomizadores_rafaga_s = 10;
+  entradas.atomizadores_reposo_s = 30;
   entradas.humedad_pct = 80.0;
   avanzar(0, 10);
   // La niebla pasa por delante del sensor: un pico por encima de objetivo + banda en
@@ -1878,8 +1878,8 @@ void test_durante_el_reposo_no_se_decide_con_la_humedad() {
 }
 
 void test_si_tras_el_reposo_hay_humedad_no_hay_otra_rafaga() {
-  consignas.humedad_rafaga_s = 10;
-  consignas.humedad_reposo_s = 30;
+  entradas.atomizadores_rafaga_s = 10;
+  entradas.atomizadores_reposo_s = 30;
   entradas.humedad_pct = 80.0;
   avanzar(0, 10);
   entradas.humedad_pct = 95.0;  // objetivo + banda
@@ -1894,8 +1894,8 @@ void test_si_tras_el_reposo_hay_humedad_no_hay_otra_rafaga() {
 }
 
 void test_la_rafaga_se_corta_al_llegar_a_consigna() {
-  consignas.humedad_rafaga_s = 60;
-  consignas.humedad_reposo_s = 30;
+  entradas.atomizadores_rafaga_s = 60;
+  entradas.atomizadores_reposo_s = 30;
   entradas.humedad_pct = 80.0;
   espera(avanzar(0, 20).atomizador_a, true, motivo::BAJO_CONSIGNA);
   entradas.humedad_pct = 95.0;
@@ -1906,8 +1906,8 @@ void test_la_rafaga_se_corta_al_llegar_a_consigna() {
 }
 
 void test_con_rafagas_nunca_se_supera_el_tiempo_maximo_acumulado() {
-  consignas.humedad_rafaga_s = 10;
-  consignas.humedad_reposo_s = 30;
+  entradas.atomizadores_rafaga_s = 10;
+  entradas.atomizadores_reposo_s = 30;
   entradas.humedad_pct = 60.0;  // no sube: pide niebla todo el rato
   uint32_t niebla_s = 0;        // segundos encendido desde el último bloqueo
   int rafagas = 0;
@@ -1944,8 +1944,8 @@ void test_con_rafagas_nunca_se_supera_el_tiempo_maximo_acumulado() {
 }
 
 void test_tras_la_pausa_de_seguridad_las_rafagas_empiezan_de_nuevo() {
-  consignas.humedad_rafaga_s = 10;
-  consignas.humedad_reposo_s = 30;
+  entradas.atomizadores_rafaga_s = 10;
+  entradas.atomizadores_reposo_s = 30;
   entradas.humedad_pct = 60.0;
   const SalidasControl& tope = avanzar(0, 480);
   espera(tope.atomizador_a, false, motivo::TIEMPO_MAXIMO);
@@ -1958,8 +1958,8 @@ void test_tras_la_pausa_de_seguridad_las_rafagas_empiezan_de_nuevo() {
 }
 
 void test_sin_efecto_cuenta_rafagas_equivalentes_a_un_ciclo() {
-  consignas.humedad_rafaga_s = 10;
-  consignas.humedad_reposo_s = 30;
+  entradas.atomizadores_rafaga_s = 10;
+  entradas.atomizadores_reposo_s = 30;
   entradas.humedad_pct = 60.0;  // depósito vacío
   // Cada 120 s de niebla (12 ráfagas) cuentan como un ciclo al máximo: 480, 1260 y 2040.
   espera(avanzar(0, 480).atomizador_a, false, motivo::TIEMPO_MAXIMO);
@@ -1980,8 +1980,8 @@ void test_sin_efecto_cuenta_rafagas_equivalentes_a_un_ciclo() {
 }
 
 void test_con_rafagas_y_subida_suficiente_no_hay_sin_efecto() {
-  consignas.humedad_rafaga_s = 10;
-  consignas.humedad_reposo_s = 30;
+  entradas.atomizadores_rafaga_s = 10;
+  entradas.atomizadores_reposo_s = 30;
   entradas.humedad_pct = 60.0;
   for (uint32_t t = 0; t < 4000; t++) {
     // Sube poco a poco, sin llegar a consigna: 2 puntos o más por cada ciclo de niebla.
@@ -1995,8 +1995,8 @@ void test_con_rafagas_y_subida_suficiente_no_hay_sin_efecto() {
 void test_el_reposo_no_cuenta_como_llegar_a_consigna_para_sin_efecto() {
   // Si el reposo borrara la cuenta de ciclos sin efecto, con ráfagas nunca se detectaría
   // el depósito vacío: tiene que saltar igual con una ráfaga larga y pocos reposos.
-  consignas.humedad_rafaga_s = 60;
-  consignas.humedad_reposo_s = 60;
+  entradas.atomizadores_rafaga_s = 60;
+  entradas.atomizadores_reposo_s = 60;
   entradas.humedad_pct = 60.0;
   bool sin_efecto = false;
   for (uint32_t t = 0; t < 2000 && !sin_efecto; t++) sin_efecto = ciclo(t).atomizador_a.sin_efecto;
@@ -2004,8 +2004,8 @@ void test_el_reposo_no_cuenta_como_llegar_a_consigna_para_sin_efecto() {
 }
 
 void test_sin_sht45_el_reposo_se_olvida_y_manda_el_fallo() {
-  consignas.humedad_rafaga_s = 10;
-  consignas.humedad_reposo_s = 30;
+  entradas.atomizadores_rafaga_s = 10;
+  entradas.atomizadores_reposo_s = 30;
   entradas.humedad_pct = 80.0;
   espera(avanzar(0, 15).atomizador_a, false, motivo::REPOSO);
   entradas.sht45_ok = false;
@@ -2023,8 +2023,8 @@ void test_sin_sht45_el_reposo_se_olvida_y_manda_el_fallo() {
 }
 
 void test_la_pausa_de_mantenimiento_gana_al_reposo() {
-  consignas.humedad_rafaga_s = 10;
-  consignas.humedad_reposo_s = 30;
+  entradas.atomizadores_rafaga_s = 10;
+  entradas.atomizadores_reposo_s = 30;
   entradas.humedad_pct = 80.0;
   espera(avanzar(0, 15).atomizador_a, false, motivo::REPOSO);
   entradas.en_pausa = true;
@@ -2035,11 +2035,11 @@ void test_la_pausa_de_mantenimiento_gana_al_reposo() {
 }
 
 void test_quitar_el_reposo_a_medias_vuelve_a_la_niebla_seguida() {
-  consignas.humedad_rafaga_s = 10;
-  consignas.humedad_reposo_s = 30;
+  entradas.atomizadores_rafaga_s = 10;
+  entradas.atomizadores_reposo_s = 30;
   entradas.humedad_pct = 80.0;
   espera(avanzar(0, 15).atomizador_a, false, motivo::REPOSO);
-  consignas.humedad_reposo_s = 0;
+  entradas.atomizadores_reposo_s = 0;
   espera(ciclo(16).atomizador_a, true, motivo::BAJO_CONSIGNA);
   // Sin reposo, `rafaga_s` no hace nada: sigue hasta el tiempo máximo (lleva 10 s).
   espera(avanzar(17, 125).atomizador_a, true, motivo::BAJO_CONSIGNA);
@@ -2047,15 +2047,18 @@ void test_quitar_el_reposo_a_medias_vuelve_a_la_niebla_seguida() {
 }
 
 void test_sin_reposo_la_rafaga_no_cambia_nada() {
-  // Reposo 0 (de fábrica) con una ráfaga corta: niebla seguida hasta el tiempo máximo,
+  // Reposo 0 con una ráfaga corta: niebla seguida hasta el tiempo máximo,
   // pausa de seguridad y vuelta a empezar, sin pasar nunca por `reposo`.
-  consignas.humedad_rafaga_s = 5;
   entradas.humedad_pct = 60.0;
-  LazoControl de_fabrica;
-  const Consignas fabrica = consignas_de_fabrica();
+  entradas.atomizadores_reposo_s = 0;
+  LazoControl de_otra;
+  EntradasControl otra = entradas;
+  entradas.atomizadores_rafaga_s = 5;
+  otra.atomizadores_rafaga_s = 600;
   for (uint32_t t = 0; t < 1500; t++) {
     const EstadoActuador a = ciclo(t).atomizador_a;
-    const EstadoActuador f = de_fabrica.actualizar(entradas, fabrica).atomizador_a;
+    otra.ahora_s = t;
+    const EstadoActuador f = de_otra.actualizar(otra, consignas).atomizador_a;
     TEST_ASSERT_EQUAL(f.encendido, a.encendido);
     TEST_ASSERT_EQUAL_STRING(f.motivo, a.motivo);
     TEST_ASSERT_EQUAL(f.encendido_s, a.encendido_s);
@@ -2065,8 +2068,8 @@ void test_sin_reposo_la_rafaga_no_cambia_nada() {
 }
 
 void test_una_rafaga_mas_larga_que_el_tiempo_maximo_la_corta_el_tiempo_maximo() {
-  consignas.humedad_rafaga_s = 600;
-  consignas.humedad_reposo_s = 30;
+  entradas.atomizadores_rafaga_s = 600;
+  entradas.atomizadores_reposo_s = 30;
   entradas.humedad_pct = 60.0;
   espera(avanzar(0, 119).atomizador_a, true, motivo::BAJO_CONSIGNA);
   const SalidasControl& tope = ciclo(120);
@@ -2077,8 +2080,8 @@ void test_una_rafaga_mas_larga_que_el_tiempo_maximo_la_corta_el_tiempo_maximo() 
 }
 
 void test_la_prueba_de_una_salida_manda_sobre_el_reposo() {
-  consignas.humedad_rafaga_s = 10;
-  consignas.humedad_reposo_s = 30;
+  entradas.atomizadores_rafaga_s = 10;
+  entradas.atomizadores_reposo_s = 30;
   entradas.humedad_pct = 80.0;
   espera(avanzar(0, 15).atomizador_a, false, motivo::REPOSO);
   entradas.prueba = Actuador::AtomizadorA;
@@ -2089,8 +2092,8 @@ void test_la_prueba_de_una_salida_manda_sobre_el_reposo() {
 }
 
 void test_las_rafagas_aguantan_el_desbordamiento_del_reloj() {
-  consignas.humedad_rafaga_s = 10;
-  consignas.humedad_reposo_s = 30;
+  entradas.atomizadores_rafaga_s = 10;
+  entradas.atomizadores_reposo_s = 30;
   entradas.humedad_pct = 80.0;
   uint32_t inicio = 0xFFFFFFF0u;
   espera(ciclo(inicio).atomizador_a, true, motivo::BAJO_CONSIGNA);
@@ -2238,8 +2241,8 @@ void test_la_prueba_de_una_salida_no_enciende_un_atomizador_sin_agua() {
 }
 
 void test_sin_agua_en_mitad_de_una_rafaga_la_rafaga_empieza_entera_al_volver() {
-  consignas.humedad_rafaga_s = 10;
-  consignas.humedad_reposo_s = 30;
+  entradas.atomizadores_rafaga_s = 10;
+  entradas.atomizadores_reposo_s = 30;
   entradas.humedad_pct = 80.0;
   espera(avanzar(0, 5).atomizador_a, true, motivo::BAJO_CONSIGNA);
   entradas.sin_agua = true;
@@ -2261,8 +2264,8 @@ void guion(uint32_t t, EntradasControl& e, Consignas& c) {
   e.en_pausa = t >= 3000 && t < 3200;
   e.prueba = t >= 4000 && t < 4005 ? Actuador::AtomizadorB : Actuador::Ninguno;
   e.prueba_encendida = e.prueba != Actuador::Ninguno;
-  c.humedad_rafaga_s = t >= 5000 ? 10 : c.humedad_rafaga_s;
-  c.humedad_reposo_s = t >= 5000 ? 30 : 0;
+  e.atomizadores_rafaga_s = t >= 5000 ? 10 : e.atomizadores_rafaga_s;
+  e.atomizadores_reposo_s = t >= 5000 ? 30 : 0;
 }
 
 void test_con_el_sensor_desactivado_el_lazo_decide_exactamente_lo_mismo() {

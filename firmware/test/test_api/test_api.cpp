@@ -136,7 +136,7 @@ void llenar_historial(uint32_t cuantas) {
 }
 
 const char* const FABRICA =
-    "{\"humedad\":{\"objetivo_pct\":90,\"banda_pct\":5,\"rafaga_s\":120,\"reposo_s\":0},"
+    "{\"humedad\":{\"objetivo_pct\":90,\"banda_pct\":5},"
     "\"co2\":{\"maximo_ppm\":800},"
     "\"temperatura\":{\"objetivo_c\":21,\"banda_c\":1.5},"
     "\"renovacion\":{\"periodo_s\":900,\"duracion_s\":60},"
@@ -268,7 +268,7 @@ void test_info() {
   TEST_ASSERT_EQUAL(200, r.codigo);
   TEST_ASSERT_EQUAL_STRING(
       "{\"nombre\":\"caja1\",\"mac\":\"24:6F:28:A1:B2:C3\",\"version\":\"0.1.0\",\"api\":1,"
-      "\"hardware\":\"esp32-devkit-38\",\"auth\":\"ninguna\",\"capacidades\":[\"consignas\",\"ota\",\"diagnostico\",\"ajustes\",\"calibracion_co2\",\"pausa\",\"prueba\",\"fuera_de_servicio\",\"rafagas\",\"historial\",\"nombre\",\"registro\",\"deposito\",\"sustrato\",\"ventilador_pwm\",\"polaridad\",\"prueba_fuera_de_servicio\",\"placa\",\"correccion_sht45\",\"composicion\",\"composicion_pines\",\"salidas_extra\",\"hora\",\"luz\",\"recirculacion\",\"rellenado\",\"manual\",\"nvs\",\"autoajuste_rafaga\",\"diagnostico_red\",\"ciclo\",\"correccion_sustrato\"],"
+      "\"hardware\":\"esp32-devkit-38\",\"auth\":\"ninguna\",\"capacidades\":[\"consignas\",\"ota\",\"diagnostico\",\"ajustes\",\"calibracion_co2\",\"pausa\",\"prueba\",\"fuera_de_servicio\",\"rafagas_caja\",\"historial\",\"nombre\",\"registro\",\"deposito\",\"sustrato\",\"ventilador_pwm\",\"polaridad\",\"prueba_fuera_de_servicio\",\"placa\",\"correccion_sht45\",\"composicion\",\"composicion_pines\",\"salidas_extra\",\"hora\",\"luz\",\"recirculacion\",\"rellenado\",\"manual\",\"nvs\",\"autoajuste_rafaga\",\"diagnostico_red\",\"ciclo\",\"correccion_sustrato\"],"
       "\"ota\":{\"habilitado\":true,"
       "\"particion\":\"app1\",\"confirmado\":false}}",
       r.cuerpo.c_str());
@@ -287,7 +287,7 @@ void test_capacidades_en_info_y_en_el_txt_de_mdns() {
   TEST_ASSERT_EQUAL_STRING(capacidad::PAUSA, lista[5].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::PRUEBA, lista[6].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::FUERA_DE_SERVICIO, lista[7].as<const char*>());
-  TEST_ASSERT_EQUAL_STRING(capacidad::RAFAGAS, lista[8].as<const char*>());
+  TEST_ASSERT_EQUAL_STRING(capacidad::RAFAGAS_CAJA, lista[8].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::HISTORIAL, lista[9].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::NOMBRE, lista[10].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::REGISTRO, lista[11].as<const char*>());
@@ -308,9 +308,13 @@ void test_capacidades_en_info_y_en_el_txt_de_mdns() {
   TEST_ASSERT_EQUAL_STRING(capacidad::DIAGNOSTICO_RED, lista[29].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::CICLO, lista[30].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::CORRECCION_SUSTRATO, lista[31].as<const char*>());
+  // `rafagas` ya no se anuncia: una web anterior mandaría la ráfaga en las consignas.
+  for (JsonVariantConst c : lista) {
+    TEST_ASSERT_NOT_EQUAL(0, std::strcmp(capacidad::RAFAGAS, c.as<const char*>()));
+  }
   // Sin contraseña de OTA la capacidad sigue: es lo que sabe hacer el firmware.
   TEST_ASSERT_FALSE(d["ota"]["habilitado"].as<bool>());
-  TEST_ASSERT_EQUAL_STRING("consignas,ota,diagnostico,ajustes,calibracion_co2,pausa,prueba,fuera_de_servicio,rafagas,historial,nombre,registro,deposito,sustrato,ventilador_pwm,polaridad,prueba_fuera_de_servicio,placa,correccion_sht45,composicion,composicion_pines", capacidades_txt().c_str());
+  TEST_ASSERT_EQUAL_STRING("consignas,ota,diagnostico,ajustes,calibracion_co2,pausa,prueba,fuera_de_servicio,rafagas_caja,historial,nombre,registro,deposito,sustrato,ventilador_pwm,polaridad,prueba_fuera_de_servicio,placa,correccion_sht45,composicion,composicion_pines", capacidades_txt().c_str());
   // El TXT de mDNS no pasa de 255 bytes con su clave: `salidas_extra` ya no cabe y solo sale
   // en /api/info.
   TEST_ASSERT_TRUE(std::string("capacidades=").size() + capacidades_txt().size() <= 255);
@@ -524,7 +528,7 @@ void test_put_parcial_del_contrato() {
   Respuesta r = put("{\"humedad\": { \"objetivo_pct\": 92 },\"renovacion\": { \"periodo_s\": 600 }}");
   TEST_ASSERT_EQUAL(200, r.codigo);
   const char* esperado =
-      "{\"humedad\":{\"objetivo_pct\":92,\"banda_pct\":5,\"rafaga_s\":120,\"reposo_s\":0},"
+      "{\"humedad\":{\"objetivo_pct\":92,\"banda_pct\":5},"
       "\"co2\":{\"maximo_ppm\":800},"
       "\"temperatura\":{\"objetivo_c\":21,\"banda_c\":1.5},"
       "\"renovacion\":{\"periodo_s\":600,\"duracion_s\":60},"
@@ -632,7 +636,7 @@ void test_metodo_no_permitido_lleva_allow() {
 const char* const AJUSTES_FABRICA =
     "{\"calentador_instalado\":true,\"altitud_m\":0,\"co2_autocalibracion\":false,"
     "\"deposito_sensor\":false,\"sonda_sustrato\":false,"
-    "\"ventilador_potencia_pct\":100,\"atomizadores_autoajuste\":true,\"correccion_humedad_pct\":0,\"correccion_temperatura_c\":0,\"correccion_sustrato_c\":0,\"salidas_activas_bajo\":[]}";
+    "\"ventilador_potencia_pct\":100,\"atomizadores_autoajuste\":true,\"atomizadores_rafaga_s\":30,\"atomizadores_reposo_s\":90,\"correccion_humedad_pct\":0,\"correccion_temperatura_c\":0,\"correccion_sustrato_c\":0,\"salidas_activas_bajo\":[]}";
 
 Respuesta put_ajustes(const std::string& cuerpo, const char* tipo = "application/json") {
   return put(cuerpo, tipo, "/api/ajustes");
@@ -651,7 +655,7 @@ void test_put_ajustes_parcial() {
   const char* esperado =
       "{\"calentador_instalado\":false,\"altitud_m\":620,\"co2_autocalibracion\":false,"
       "\"deposito_sensor\":false,\"sonda_sustrato\":false,"
-    "\"ventilador_potencia_pct\":100,\"atomizadores_autoajuste\":true,\"correccion_humedad_pct\":0,\"correccion_temperatura_c\":0,\"correccion_sustrato_c\":0,\"salidas_activas_bajo\":[]}";
+    "\"ventilador_potencia_pct\":100,\"atomizadores_autoajuste\":true,\"atomizadores_rafaga_s\":30,\"atomizadores_reposo_s\":90,\"correccion_humedad_pct\":0,\"correccion_temperatura_c\":0,\"correccion_sustrato_c\":0,\"salidas_activas_bajo\":[]}";
   TEST_ASSERT_EQUAL_STRING(esperado, r.cuerpo.c_str());
   TEST_ASSERT_EQUAL(1, ajustes_guardados);
   TEST_ASSERT_FALSE(ultimos_ajustes_guardados.calentador_instalado);
@@ -679,6 +683,52 @@ void test_put_ajustes_rechazado() {
   TEST_ASSERT_EQUAL(0, ajustes_guardados);
   TEST_ASSERT_TRUE(ajustes.calentador_instalado);
   TEST_ASSERT_EQUAL_STRING(AJUSTES_FABRICA, pedir("GET", "/api/ajustes").cuerpo.c_str());
+}
+
+void test_put_ajustes_rafaga_y_reposo_de_la_caja() {
+  // Sin ciclo de noche en el entorno (funciones), solo la pausa de día (300 s).
+  Respuesta r = put_ajustes("{\"atomizadores_rafaga_s\":20,\"atomizadores_reposo_s\":120}");
+  TEST_ASSERT_EQUAL(200, r.codigo);
+  TEST_ASSERT_EQUAL(20, ajustes.atomizadores_rafaga_s);
+  TEST_ASSERT_EQUAL(120, ajustes.atomizadores_reposo_s);
+  TEST_ASSERT_EQUAL(120, ultimos_ajustes_guardados.atomizadores_reposo_s);
+  // Un reposo igual a la pausa de día: 422 en el reposo y nada guardado.
+  r = put_ajustes("{\"atomizadores_reposo_s\":300}");
+  TEST_ASSERT_EQUAL(422, r.codigo);
+  TEST_ASSERT_NOT_NULL(strstr(r.cuerpo.c_str(), "\"campo\":\"atomizadores_reposo_s\""));
+  TEST_ASSERT_EQUAL(1, ajustes_guardados);
+  TEST_ASSERT_EQUAL(120, ajustes.atomizadores_reposo_s);
+  // Con el ciclo de noche, también su pausa.
+  Funciones funciones = funciones_de_fabrica();
+  funciones.ciclo.noche.max_pausa_s = 100;
+  entorno.funciones = &funciones;
+  r = put_ajustes("{\"atomizadores_reposo_s\":100}");
+  TEST_ASSERT_EQUAL(422, r.codigo);
+  TEST_ASSERT_NOT_NULL(strstr(r.cuerpo.c_str(), "consignas de noche (100)"));
+  r = put_ajustes("{\"atomizadores_reposo_s\":99}");
+  TEST_ASSERT_EQUAL(200, r.codigo);
+  TEST_ASSERT_EQUAL(99, ajustes.atomizadores_reposo_s);
+  entorno.funciones = nullptr;
+}
+
+void test_put_consignas_no_baja_la_pausa_hasta_el_reposo_de_la_caja() {
+  // El reposo de fábrica de la caja es 90 s.
+  Respuesta r = put("{\"tiempos_maximos\":{\"pausa_s\":90}}");
+  TEST_ASSERT_EQUAL(422, r.codigo);
+  TEST_ASSERT_NOT_NULL(strstr(r.cuerpo.c_str(), "\"campo\":\"tiempos_maximos.pausa_s\""));
+  TEST_ASSERT_EQUAL(0, guardados);
+  TEST_ASSERT_EQUAL(300, consignas.max_pausa_s);
+  r = put("{\"tiempos_maximos\":{\"pausa_s\":91}}");
+  TEST_ASSERT_EQUAL(200, r.codigo);
+  TEST_ASSERT_EQUAL(91, consignas.max_pausa_s);
+  // La ráfaga y el reposo ya no son consignas.
+  r = put("{\"humedad\":{\"reposo_s\":30}}");
+  TEST_ASSERT_EQUAL(422, r.codigo);
+  TEST_ASSERT_NOT_NULL(strstr(r.cuerpo.c_str(), "\"humedad.reposo_s\""));
+  // Con la niebla seguida (reposo 0), la pausa más corta vale.
+  ajustes.atomizadores_reposo_s = 0;
+  r = put("{\"tiempos_maximos\":{\"pausa_s\":30}}");
+  TEST_ASSERT_EQUAL(200, r.codigo);
 }
 
 void test_put_ajustes_campo_desconocido() {
@@ -1500,7 +1550,7 @@ void test_put_ajustes_pone_la_correccion_del_sht45() {
   TEST_ASSERT_EQUAL(200, r.codigo);
   TEST_ASSERT_EQUAL_STRING(
       "{\"calentador_instalado\":true,\"altitud_m\":0,\"co2_autocalibracion\":false,"
-      "\"deposito_sensor\":false,\"sonda_sustrato\":false,\"ventilador_potencia_pct\":100,\"atomizadores_autoajuste\":true,"
+      "\"deposito_sensor\":false,\"sonda_sustrato\":false,\"ventilador_potencia_pct\":100,\"atomizadores_autoajuste\":true,\"atomizadores_rafaga_s\":30,\"atomizadores_reposo_s\":90,"
       "\"correccion_humedad_pct\":-2.5,\"correccion_temperatura_c\":0.4,\"correccion_sustrato_c\":0,"
       "\"salidas_activas_bajo\":[]}",
       r.cuerpo.c_str());
@@ -1561,7 +1611,7 @@ void test_put_ajustes_activa_el_sensor_de_nivel() {
   TEST_ASSERT_EQUAL_STRING(
       "{\"calentador_instalado\":true,\"altitud_m\":0,\"co2_autocalibracion\":false,"
       "\"deposito_sensor\":true,\"sonda_sustrato\":false,"
-    "\"ventilador_potencia_pct\":100,\"atomizadores_autoajuste\":true,\"correccion_humedad_pct\":0,\"correccion_temperatura_c\":0,\"correccion_sustrato_c\":0,\"salidas_activas_bajo\":[]}",
+    "\"ventilador_potencia_pct\":100,\"atomizadores_autoajuste\":true,\"atomizadores_rafaga_s\":30,\"atomizadores_reposo_s\":90,\"correccion_humedad_pct\":0,\"correccion_temperatura_c\":0,\"correccion_sustrato_c\":0,\"salidas_activas_bajo\":[]}",
       r.cuerpo.c_str());
   TEST_ASSERT_TRUE(ajustes.deposito_sensor);
   TEST_ASSERT_TRUE(ultimos_ajustes_guardados.deposito_sensor);
@@ -1574,7 +1624,7 @@ void test_put_ajustes_cambia_la_potencia_del_ventilador() {
   TEST_ASSERT_EQUAL(200, r.codigo);
   TEST_ASSERT_EQUAL_STRING(
       "{\"calentador_instalado\":true,\"altitud_m\":0,\"co2_autocalibracion\":false,"
-      "\"deposito_sensor\":false,\"sonda_sustrato\":false,\"ventilador_potencia_pct\":60,\"atomizadores_autoajuste\":true,\"correccion_humedad_pct\":0,\"correccion_temperatura_c\":0,\"correccion_sustrato_c\":0,\"salidas_activas_bajo\":[]}",
+      "\"deposito_sensor\":false,\"sonda_sustrato\":false,\"ventilador_potencia_pct\":60,\"atomizadores_autoajuste\":true,\"atomizadores_rafaga_s\":30,\"atomizadores_reposo_s\":90,\"correccion_humedad_pct\":0,\"correccion_temperatura_c\":0,\"correccion_sustrato_c\":0,\"salidas_activas_bajo\":[]}",
       r.cuerpo.c_str());
   TEST_ASSERT_EQUAL(60, ajustes.ventilador_potencia_pct);
   TEST_ASSERT_EQUAL(60, ultimos_ajustes_guardados.ventilador_potencia_pct);
@@ -1653,7 +1703,7 @@ void test_put_ajustes_activa_la_sonda_del_sustrato() {
   TEST_ASSERT_EQUAL_STRING(
       "{\"calentador_instalado\":true,\"altitud_m\":0,\"co2_autocalibracion\":false,"
       "\"deposito_sensor\":false,\"sonda_sustrato\":true,"
-    "\"ventilador_potencia_pct\":100,\"atomizadores_autoajuste\":true,\"correccion_humedad_pct\":0,\"correccion_temperatura_c\":0,\"correccion_sustrato_c\":0,\"salidas_activas_bajo\":[]}",
+    "\"ventilador_potencia_pct\":100,\"atomizadores_autoajuste\":true,\"atomizadores_rafaga_s\":30,\"atomizadores_reposo_s\":90,\"correccion_humedad_pct\":0,\"correccion_temperatura_c\":0,\"correccion_sustrato_c\":0,\"salidas_activas_bajo\":[]}",
       r.cuerpo.c_str());
   TEST_ASSERT_TRUE(ajustes.sonda_sustrato);
   TEST_ASSERT_TRUE(ultimos_ajustes_guardados.sonda_sustrato);
@@ -2777,6 +2827,8 @@ int main(int, char**) {
   RUN_TEST(test_get_ajustes);
   RUN_TEST(test_put_ajustes_parcial);
   RUN_TEST(test_put_ajustes_rechazado);
+  RUN_TEST(test_put_ajustes_rafaga_y_reposo_de_la_caja);
+  RUN_TEST(test_put_consignas_no_baja_la_pausa_hasta_el_reposo_de_la_caja);
   RUN_TEST(test_put_ajustes_campo_desconocido);
   RUN_TEST(test_put_ajustes_json_invalido_y_tipo);
   RUN_TEST(test_put_ajustes_cuerpo_demasiado_grande);

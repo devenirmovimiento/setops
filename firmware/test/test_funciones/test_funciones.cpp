@@ -236,7 +236,7 @@ void test_get_y_put_de_funciones() {
       "\"recirculacion\":{\"periodo_s\":1800,\"duracion_s\":120,\"con_niebla\":true},"
       "\"rellenado\":{\"max_s\":30,\"pausa_s\":1800,\"rellenados_dia_max\":4},"
       "\"ciclo\":{\"activo\":false,\"dia_desde_min\":480,\"noche_desde_min\":1200,\"noche\":"
-      "{\"humedad\":{\"objetivo_pct\":90,\"banda_pct\":5,\"rafaga_s\":120,\"reposo_s\":0},"
+      "{\"humedad\":{\"objetivo_pct\":90,\"banda_pct\":5},"
       "\"co2\":{\"maximo_ppm\":800},\"temperatura\":{\"objetivo_c\":21,\"banda_c\":1.5},"
       "\"renovacion\":{\"periodo_s\":900,\"duracion_s\":60},"
       "\"tiempos_maximos\":{\"atomizadores_s\":120,\"ventilador_s\":900,\"calentador_s\":600,"
@@ -560,8 +560,12 @@ void test_ciclo_put_parcial_y_las_de_noche_se_validan_enteras() {
   TEST_ASSERT_FALSE(combinar("{\"ciclo\":{\"noche\":{\"tiempos_maximos\":{\"ventilador_s\":30}}}}", r, r, errores));
   TEST_ASSERT_TRUE(hay_error(errores, "ciclo.noche.renovacion.duracion_s"));
   errores.clear();
-  TEST_ASSERT_FALSE(combinar("{\"ciclo\":{\"noche\":{\"humedad\":{\"reposo_s\":300}}}}", r, r, errores));
+  // La ráfaga y el reposo ya no son consignas (ni de día ni de noche): son ajustes de la caja.
+  TEST_ASSERT_FALSE(combinar("{\"ciclo\":{\"noche\":{\"humedad\":{\"reposo_s\":30}}}}", r, r, errores));
   TEST_ASSERT_TRUE(hay_error(errores, "ciclo.noche.humedad.reposo_s"));
+  errores.clear();
+  TEST_ASSERT_FALSE(combinar("{\"ciclo\":{\"noche\":{\"humedad\":{\"rafaga_s\":30}}}}", r, r, errores));
+  TEST_ASSERT_TRUE(hay_error(errores, "ciclo.noche.humedad.rafaga_s"));
   // Campos y tipos.
   errores.clear();
   TEST_ASSERT_FALSE(combinar("{\"ciclo\":{\"noche\":{\"luz\":{\"lux\":3}}}}", r, r, errores));
@@ -615,6 +619,16 @@ void test_ciclo_nvs_ida_y_vuelta_y_una_noche_ilegible_lo_deja_apagado() {
   TEST_ASSERT_FALSE(leida.ciclo.activo);
   TEST_ASSERT_EQUAL(480, leida.ciclo.dia_desde_min);
   TEST_ASSERT_EQUAL_DOUBLE(90, leida.ciclo.noche.humedad_objetivo_pct);
+  // Unas de noche de un firmware anterior al 0.29.0, con ráfaga y reposo: se descartan
+  // (ahora son ajustes de la caja) y lo demás del ciclo se conserva.
+  TEST_ASSERT_TRUE(leer_texto(
+      "{\"ciclo\":{\"activo\":true,\"dia_desde_min\":300,\"noche\":{\"humedad\":"
+      "{\"objetivo_pct\":86,\"banda_pct\":5,\"rafaga_s\":20,\"reposo_s\":40}}}}",
+      leida));
+  TEST_ASSERT_TRUE(leida.ciclo.activo);
+  TEST_ASSERT_EQUAL(300, leida.ciclo.dia_desde_min);
+  TEST_ASSERT_EQUAL_DOUBLE(86, leida.ciclo.noche.humedad_objetivo_pct);
+  TEST_ASSERT_EQUAL(std::string::npos, serializar_funciones(leida).find("reposo_s"));
   // Un campo de más en el ciclo, de un firmware posterior, se ignora.
   TEST_ASSERT_TRUE(leer_texto("{\"ciclo\":{\"activo\":true,\"atardecer_min\":30}}", leida));
   TEST_ASSERT_TRUE(leida.ciclo.activo);
@@ -634,8 +648,6 @@ void test_ciclo_el_put_mas_grande_cabe_en_el_cuerpo_y_se_guarda() {
   Consignas& n = f.ciclo.noche;
   n.humedad_objetivo_pct = 88.5;
   n.humedad_banda_pct = 9.5;
-  n.humedad_rafaga_s = 600;
-  n.humedad_reposo_s = 599;
   n.co2_maximo_ppm = 5000;
   n.temperatura_objetivo_c = 26.9;
   n.temperatura_banda_c = 4.9;
@@ -691,6 +703,80 @@ void test_ciclo_el_estado_dice_el_tramo_en_vigor_y_si_falta_la_hora() {
   TEST_ASSERT_FALSE(d["ciclo"]["sin_hora"].as<bool>());
 }
 
+void test_ciclo_la_pausa_de_noche_no_baja_hasta_el_reposo_de_la_caja() {
+  // Con el reposo de la caja (90 s, de fábrica) una pausa de noche de 90 no vale.
+  Funciones r = funciones_de_fabrica();
+  std::vector<DetalleError> errores;
+  JsonDocument d;
+  deserializeJson(d, "{\"ciclo\":{\"noche\":{\"tiempos_maximos\":{\"pausa_s\":90}}}}");
+  TEST_ASSERT_FALSE(combinar_funciones(funciones_de_fabrica(), d.as<JsonObjectConst>(), consignas,
+                                       r, errores, 90));
+  TEST_ASSERT_TRUE(hay_error(errores, "ciclo.noche.tiempos_maximos.pausa_s"));
+  errores.clear();
+  TEST_ASSERT_TRUE(combinar_funciones(funciones_de_fabrica(), d.as<JsonObjectConst>(), consignas,
+                                      r, errores, 89));
+  TEST_ASSERT_EQUAL(90, r.ciclo.noche.max_pausa_s);
+  // Por la API, con los ajustes de la caja en el entorno: 422 en la pausa de noche.
+  Ajustes ajustes = ajustes_de_fabrica();
+  entorno.ajustes = &ajustes;
+  Respuesta respuesta =
+      put_funciones("{\"ciclo\":{\"noche\":{\"tiempos_maximos\":{\"pausa_s\":60}}}}");
+  TEST_ASSERT_EQUAL(422, respuesta.codigo);
+  TEST_ASSERT_NOT_NULL(strstr(respuesta.cuerpo.c_str(), "\"ciclo.noche.tiempos_maximos.pausa_s\""));
+  TEST_ASSERT_EQUAL(0, guardadas);
+  TEST_ASSERT_EQUAL(300, funciones_api.ciclo.noche.max_pausa_s);
+  respuesta = put_funciones("{\"ciclo\":{\"noche\":{\"tiempos_maximos\":{\"pausa_s\":91}}}}");
+  TEST_ASSERT_EQUAL(200, respuesta.codigo);
+  TEST_ASSERT_EQUAL(91, funciones_api.ciclo.noche.max_pausa_s);
+  entorno.ajustes = nullptr;
+}
+
+void test_ciclo_la_rafaga_y_el_reposo_de_la_caja_valen_de_dia_y_de_noche() {
+  entradas.funciones = funciones_de_fabrica();
+  entradas.funciones.ciclo.activo = true;
+  entradas.funciones.ciclo.noche.humedad_objetivo_pct = 85;
+  entradas.sht45_ok = true;
+  entradas.humedad_pct = 60.0;
+  entradas.temperatura_c = 22.0;
+  entradas.scd40_ok = true;
+  entradas.co2_ppm = 600;
+  entradas.atomizadores_rafaga_s = 10;
+  entradas.atomizadores_reposo_s = 30;
+  // De noche: 10 s de niebla y 30 de reposo.
+  a_las(22 * 60);
+  espera(ciclo(0).atomizador_a, true, motivo::BAJO_CONSIGNA);
+  espera(ciclo(9).atomizador_a, true, motivo::BAJO_CONSIGNA);
+  espera(ciclo(10).atomizador_a, false, motivo::REPOSO);
+  espera(ciclo(39).atomizador_a, false, motivo::REPOSO);
+  espera(ciclo(40).atomizador_a, true, motivo::BAJO_CONSIGNA);
+  // De día, lo mismo: la ráfaga y el reposo no dependen del tramo.
+  a_las(12 * 60);
+  espera(ciclo(49).atomizador_a, true, motivo::BAJO_CONSIGNA);
+  espera(ciclo(50).atomizador_a, false, motivo::REPOSO);
+  espera(ciclo(79).atomizador_a, false, motivo::REPOSO);
+  espera(ciclo(80).atomizador_a, true, motivo::BAJO_CONSIGNA);
+}
+
+void test_ciclo_el_reposo_no_pasa_de_la_pausa_de_las_consignas_en_vigor() {
+  // Aunque llegara un reposo que no cabe (la validación no lo deja), el lazo lo recorta a la
+  // pausa de seguridad de las consignas en vigor menos 1.
+  entradas.funciones = funciones_de_fabrica();
+  entradas.funciones.ciclo.activo = true;
+  entradas.funciones.ciclo.noche.max_pausa_s = 30;
+  entradas.sht45_ok = true;
+  entradas.humedad_pct = 60.0;
+  entradas.temperatura_c = 22.0;
+  entradas.scd40_ok = true;
+  entradas.co2_ppm = 600;
+  entradas.atomizadores_rafaga_s = 10;
+  entradas.atomizadores_reposo_s = 90;
+  a_las(22 * 60);
+  espera(ciclo(0).atomizador_a, true, motivo::BAJO_CONSIGNA);
+  espera(ciclo(10).atomizador_a, false, motivo::REPOSO);
+  espera(ciclo(38).atomizador_a, false, motivo::REPOSO);
+  espera(ciclo(39).atomizador_a, true, motivo::BAJO_CONSIGNA);
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_de_fabrica_valen_y_la_luz_va_de_8_a_20);
@@ -721,5 +807,8 @@ int main(int, char**) {
   RUN_TEST(test_ciclo_el_put_mas_grande_cabe_en_el_cuerpo_y_se_guarda);
   RUN_TEST(test_ciclo_put_que_no_vale_da_422_y_no_guarda);
   RUN_TEST(test_ciclo_el_estado_dice_el_tramo_en_vigor_y_si_falta_la_hora);
+  RUN_TEST(test_ciclo_la_pausa_de_noche_no_baja_hasta_el_reposo_de_la_caja);
+  RUN_TEST(test_ciclo_la_rafaga_y_el_reposo_de_la_caja_valen_de_dia_y_de_noche);
+  RUN_TEST(test_ciclo_el_reposo_no_pasa_de_la_pausa_de_las_consignas_en_vigor);
   return UNITY_END();
 }

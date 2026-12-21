@@ -22,6 +22,18 @@ namespace setops {
 constexpr int ALTITUD_MINIMA_M = 0;
 constexpr int ALTITUD_MAXIMA_M = 3000;
 
+// Ráfaga y reposo de la niebla (ajustes `atomizadores_rafaga_s` y `atomizadores_reposo_s`).
+constexpr int RAFAGA_MINIMA_S = 5;
+constexpr int RAFAGA_MAXIMA_S = 600;
+constexpr int REPOSO_MINIMO_S = 0;
+constexpr int REPOSO_MAXIMO_S = 600;
+// De fábrica, por ráfagas: con la niebla seguida la caja se pasaba nebulizando. Con el
+// autoajuste (de fábrica activado) la ráfaga es el máximo y cada una se calcula más corta;
+// 30 s de tope evitan pasarse aunque la ganancia aprendida sea mala, y 90 s de reposo dan
+// tiempo a que la niebla llegue al SHT45 antes de volver a medir.
+constexpr int RAFAGA_DE_FABRICA_S = 30;
+constexpr int REPOSO_DE_FABRICA_S = 90;
+
 struct Ajustes {
   bool calentador_instalado;
   int altitud_m;
@@ -40,6 +52,12 @@ struct Ajustes {
   // Autoajuste de la ráfaga de niebla (autoajuste.h): cada ráfaga se calcula para llegar al
   // objetivo de humedad sin pasarse, aprendiendo cuánto sube la caja. De fábrica, activado.
   bool atomizadores_autoajuste;
+  // Nebulización por ráfagas (control.h, Rafagas): segundos de niebla y segundos de reposo
+  // antes de volver a medir y decidir, iguales con las consignas de día y con las de noche.
+  // Con reposo 0, niebla seguida. El reposo es siempre menor que `tiempos_maximos.pausa_s` de
+  // las consignas de día y de las de noche (reposo_admitido()).
+  int atomizadores_rafaga_s;
+  int atomizadores_reposo_s;
   // Corrección de calibración del SHT45 (sensores.h, corregir_sht45): lo que se suma a su
   // humedad y a su temperatura antes de publicarlas y de regular con ellas. Con un
   // decimal, dentro de ±CORRECCION_HUMEDAD_MAXIMA_PCT y ±CORRECCION_TEMPERATURA_MAXIMA_C.
@@ -63,9 +81,28 @@ struct Ajustes {
 Ajustes ajustes_de_fabrica();
 
 // Combina `cambios` (parcial) con `actuales` y valida el resultado. Todo o nada:
-// devuelve true y rellena `resultado` solo si no hay ningún error.
+// devuelve true y rellena `resultado` solo si no hay ningún error. Con `dia` y `noche` (las
+// consignas de /api/consignas y las de `ciclo.noche` de /api/funciones) añade la regla
+// `atomizadores_reposo_s` < `tiempos_maximos.pausa_s` de las dos, con el error en
+// `atomizadores_reposo_s`.
 bool combinar_ajustes(const Ajustes& actuales, JsonObjectConst cambios, Ajustes& resultado,
-                      std::vector<DetalleError>& errores);
+                      std::vector<DetalleError>& errores, const Consignas* dia = nullptr,
+                      const Consignas* noche = nullptr);
+
+// El reposo más largo que admiten esas consignas: la menor de sus dos `pausa_s` menos 1.
+int reposo_maximo_s(const Consignas& dia, const Consignas& noche);
+
+// Al arrancar un firmware que trae la ráfaga en los ajustes sobre la NVS de uno anterior, que
+// la tenía en las consignas. Si las de día guardadas tenían `reposo_s` > 0 (la persona había
+// afinado las ráfagas), se copian su `rafaga_s` y su `reposo_s`; si no (o no las había), se
+// quedan los de fábrica (30 y 90). Las de noche se descartan. Y en cualquier caso, si el
+// reposo no es menor que alguna de las dos pausas, se recorta a reposo_maximo_s(). Devuelve
+// true si ha cambiado algo de `ajustes`.
+bool migrar_rafaga(const RafagaAntigua& dia_antigua, const Consignas& dia, const Consignas& noche,
+                   Ajustes& ajustes);
+
+// Recorta el reposo a reposo_maximo_s() si no cabe en las pausas. true si lo ha cambiado.
+bool ajustar_reposo_a_pausas(const Consignas& dia, const Consignas& noche, Ajustes& ajustes);
 
 // `con_polaridad` = false deja fuera `salidas_activas_bajo`: así se guardan en la NVS,
 // donde la polaridad tiene su propia clave (src/almacen.cpp).

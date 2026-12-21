@@ -1,5 +1,6 @@
 #include "ajustes.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 
@@ -18,6 +19,28 @@ const char* const CAMPO_CORRECCION_HUMEDAD = "correccion_humedad_pct";
 const char* const CAMPO_CORRECCION_TEMPERATURA = "correccion_temperatura_c";
 const char* const CAMPO_CORRECCION_SUSTRATO = "correccion_sustrato_c";
 const char* const CAMPO_POLARIDAD = "salidas_activas_bajo";
+const char* const CAMPO_RAFAGA = "atomizadores_rafaga_s";
+const char* const CAMPO_REPOSO = "atomizadores_reposo_s";
+
+bool asignar_entero(const char* campo, JsonVariantConst valor, int minimo, int maximo,
+                    int& destino, std::vector<DetalleError>& errores) {
+  if (!valor.is<double>() || valor.is<bool>()) {
+    errores.push_back({campo, "debe ser un número entero"});
+    return false;
+  }
+  double numero = valor.as<double>();
+  if (!std::isfinite(numero) || std::fabs(numero - std::round(numero)) > 1e-6) {
+    errores.push_back({campo, "debe ser un número entero"});
+    return false;
+  }
+  if (numero < minimo || numero > maximo) {
+    errores.push_back(
+        {campo, "debe estar entre " + std::to_string(minimo) + " y " + std::to_string(maximo)});
+    return false;
+  }
+  destino = static_cast<int>(std::lround(numero));
+  return true;
+}
 
 bool asignar_booleano(const char* campo, JsonVariantConst valor, bool& destino,
                       std::vector<DetalleError>& errores) {
@@ -125,6 +148,8 @@ Ajustes ajustes_de_fabrica() {
   a.deposito_sensor = false;
   a.sonda_sustrato = false;
   a.atomizadores_autoajuste = true;
+  a.atomizadores_rafaga_s = RAFAGA_DE_FABRICA_S;
+  a.atomizadores_reposo_s = REPOSO_DE_FABRICA_S;
   a.ventilador_potencia_pct = VENTILADOR_POTENCIA_MAXIMA_PCT;
   a.correccion_humedad_pct = 0;
   a.correccion_temperatura_c = 0;
@@ -134,7 +159,8 @@ Ajustes ajustes_de_fabrica() {
 }
 
 bool combinar_ajustes(const Ajustes& actuales, JsonObjectConst cambios, Ajustes& resultado,
-                      std::vector<DetalleError>& errores) {
+                      std::vector<DetalleError>& errores, const Consignas* dia,
+                      const Consignas* noche) {
   size_t antes = errores.size();
   Ajustes candidatos = actuales;
 
@@ -154,6 +180,12 @@ bool combinar_ajustes(const Ajustes& actuales, JsonObjectConst cambios, Ajustes&
     } else if (std::strcmp(nombre, CAMPO_AUTOAJUSTE) == 0) {
       asignar_booleano(CAMPO_AUTOAJUSTE, par.value(), candidatos.atomizadores_autoajuste,
                        errores);
+    } else if (std::strcmp(nombre, CAMPO_RAFAGA) == 0) {
+      asignar_entero(CAMPO_RAFAGA, par.value(), RAFAGA_MINIMA_S, RAFAGA_MAXIMA_S,
+                     candidatos.atomizadores_rafaga_s, errores);
+    } else if (std::strcmp(nombre, CAMPO_REPOSO) == 0) {
+      asignar_entero(CAMPO_REPOSO, par.value(), REPOSO_MINIMO_S, REPOSO_MAXIMO_S,
+                     candidatos.atomizadores_reposo_s, errores);
     } else if (std::strcmp(nombre, CAMPO_POTENCIA) == 0) {
       asignar_potencia(par.value(), candidatos.ventilador_potencia_pct, errores);
     } else if (std::strcmp(nombre, CAMPO_CORRECCION_HUMEDAD) == 0) {
@@ -176,8 +208,44 @@ bool combinar_ajustes(const Ajustes& actuales, JsonObjectConst cambios, Ajustes&
   }
 
   if (errores.size() != antes) return false;
+  // El reposo, más corto que la pausa de seguridad de día y de noche (consignas.h,
+  // pausa_admite_reposo()). Se mira siempre, cambie o no el reposo en este PUT.
+  for (const Consignas* consignas : {dia, noche}) {
+    if (consignas == nullptr) continue;
+    if (candidatos.atomizadores_reposo_s >= consignas->max_pausa_s) {
+      errores.push_back(
+          {CAMPO_REPOSO,
+           std::string("debe ser menor que tiempos_maximos.pausa_s de las consignas de ") +
+               (consignas == dia ? "día" : "noche") + " (" +
+               std::to_string(consignas->max_pausa_s) + ")"});
+    }
+  }
+  if (errores.size() != antes) return false;
   resultado = candidatos;
   return true;
+}
+
+int reposo_maximo_s(const Consignas& dia, const Consignas& noche) {
+  return std::min(dia.max_pausa_s, noche.max_pausa_s) - 1;
+}
+
+bool ajustar_reposo_a_pausas(const Consignas& dia, const Consignas& noche, Ajustes& ajustes) {
+  const int maximo = reposo_maximo_s(dia, noche);
+  if (ajustes.atomizadores_reposo_s <= maximo) return false;
+  ajustes.atomizadores_reposo_s = std::max(REPOSO_MINIMO_S, maximo);
+  return true;
+}
+
+bool migrar_rafaga(const RafagaAntigua& dia_antigua, const Consignas& dia, const Consignas& noche,
+                   Ajustes& ajustes) {
+  bool cambia = false;
+  if (dia_antigua.hay && dia_antigua.reposo_s > 0) {
+    cambia = ajustes.atomizadores_rafaga_s != dia_antigua.rafaga_s ||
+             ajustes.atomizadores_reposo_s != dia_antigua.reposo_s;
+    ajustes.atomizadores_rafaga_s = dia_antigua.rafaga_s;
+    ajustes.atomizadores_reposo_s = dia_antigua.reposo_s;
+  }
+  return ajustar_reposo_a_pausas(dia, noche, ajustes) || cambia;
 }
 
 CorreccionSht45 correccion_sht45(const Ajustes& ajustes) {
@@ -195,6 +263,8 @@ void ajustes_a_json(const Ajustes& ajustes, JsonObject destino, bool con_polarid
   destino[CAMPO_SUSTRATO] = ajustes.sonda_sustrato;
   destino[CAMPO_POTENCIA] = ajustes.ventilador_potencia_pct;
   destino[CAMPO_AUTOAJUSTE] = ajustes.atomizadores_autoajuste;
+  destino[CAMPO_RAFAGA] = ajustes.atomizadores_rafaga_s;
+  destino[CAMPO_REPOSO] = ajustes.atomizadores_reposo_s;
   destino[CAMPO_CORRECCION_HUMEDAD] = ajustes.correccion_humedad_pct;
   destino[CAMPO_CORRECCION_TEMPERATURA] = ajustes.correccion_temperatura_c;
   destino[CAMPO_CORRECCION_SUSTRATO] = ajustes.correccion_sustrato_c;
