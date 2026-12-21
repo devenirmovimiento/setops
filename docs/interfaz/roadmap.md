@@ -177,6 +177,43 @@ de la sonda del sustrato, plegada dentro de «Instalación».
 - Hecho: el contador de alertas lleva el tono de su gravedad y «Sistema» cuenta lo mismo que la barra.
 - Hecho: `ListaDatos` en columnas es el `DescriptionList` horizontal de Bardioc, sin rejilla ni apilado a mano.
 
+### 10. Lo importante de un vistazo y el uso en el móvil (trazada el 2026-12-21 sobre la web 0.27.0)
+
+La ronda anterior ordenó la portada y la configuración. Al usarla a diario quedan
+contradicciones («En orden» junto a una alerta, lo pospuesto en ámbar), páginas que en el
+móvil miden veinte pantallas y sitios donde hay que leer para saber cuánto falta.
+
+- Estado y acciones: «En orden» solo sin nada pendiente; los avisos de mantenimiento de
+  «Ahora» se apuntan en un toque y respetan lo pospuesto; las alertas con el tono de su
+  gravedad y un mismo título en todas partes.
+- Móvil: la portada dice qué pide atención y qué está encendido; «Placa y composición» en
+  acordeón; el dibujo de la caja legible y las salidas en una línea; el resumen de un cultivo
+  con lo diario primero.
+- Menos ruido: las casillas no encogen; las salidas de «Cambiar la composición» plegadas; las
+  marcas del «Histórico» una vez; «Mantenimiento» con barra de progreso y sin el aviso fijo
+  del firmware; «Tareas» con «Mañana» a la vista.
+- Son 13 tareas en Incubar (objetivo «Setops»); cada una marca aquí lo suyo como hecho al
+  cerrar, con una línea «Hecho: …» al final de esta sección.
+
+Reglas comunes de las tareas de esta sección (además de las de «Reglas para todas las
+tareas», que mandan salvo en lo de las capturas):
+
+- Lee antes `CLAUDE.md`, `web/AGENTS.md` (esta versión de Next difiere de la habitual:
+  consulta `web/node_modules/next/dist/docs/`) y `web/README.md` («Estilos»).
+- Una clase, una hoja; solo tokens de la capa semántica; nada de colores, pesos ni medidas
+  sueltas; los cortes de anchura, solo los de `variables.css`.
+- Enlaces internos con el `Enlace` de la web (`@/app/componentes/enlace`): la web corre
+  también bajo una ruta base en Home Assistant.
+- Tiene que seguir funcionando sin JavaScript y en modo demo (que no escribe nada; los
+  botones nuevos que escriben pasan por la guarda de la demo como los demás).
+- No quites información ni funciones: reordena, agrupa, pliega o dibuja.
+- No toques `firmware/` ni `docs/api.md`. No subas la versión de la web.
+- No actualices ni crees referencias de `test:visual` (`web/tests/visual/referencias/`): si
+  puedes, corre `npm run test:visual` y lista en el PR qué capturas cambian. La última tarea
+  de la sección las regenera todas, para no chocar en los PNG.
+- Docs: entrada `(web)` en «Sin publicar» de `CHANGELOG.md`, `web/README.md` donde describa
+  lo que cambias, y tu línea «Hecho: …» aquí.
+
 ## Reglas para todas las tareas
 
 - Cada cambio de aspecto pasa por las capturas de regresión (fase 1) y actualiza sus líneas
