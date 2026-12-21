@@ -197,7 +197,7 @@ describe("lo urgente", () => {
       ["Caja 3", "pausa", false],
     ]);
     expect(u.find((x) => x.tipo === "pausa")?.texto).toContain("10 min");
-    expect(u.find((x) => x.tipo === "alerta")?.texto).toBe("Alerta: humedad fuera de consigna");
+    expect(u.find((x) => x.tipo === "alerta")?.texto).toBe("Alerta: Humedad fuera de consigna");
   });
 
   it("no repite la desconexión ni el depósito vacío que ya dice su alerta", () => {
@@ -342,11 +342,11 @@ describe("la página", () => {
     const html = await pintar();
     expect(html).not.toContain("data-en-orden");
     expect(html).toContain('data-urgencias="2"');
-    const grave = html.indexOf("fallo del sensor SHT45");
-    const aviso = html.indexOf("humedad fuera de consigna");
+    const grave = html.indexOf("Fallo del sensor SHT45");
+    const aviso = html.indexOf("Humedad fuera de consigna");
     expect(grave).toBeGreaterThan(-1);
     expect(grave).toBeLessThan(aviso);
-    expect(html).toMatch(/<li [^>]*data-tono="peligro"[^>]*data-urgencia="alerta" data-gravedad="grave"><svg.*?<\/svg><div[^>]*><strong>Caja 1<\/strong>: Alerta: fallo del sensor SHT45/);
+    expect(html).toMatch(/<li [^>]*data-tono="peligro"[^>]*data-urgencia="alerta" data-gravedad="grave"><svg.*?<\/svg><div[^>]*><strong>Caja 1<\/strong>: Alerta: Fallo del sensor SHT45/);
     // Lo urgente va antes que las cajas.
     expect(html.indexOf("data-urgencias")).toBeLessThan(html.indexOf('data-caja="Caja 1"'));
   });

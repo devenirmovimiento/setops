@@ -20,7 +20,7 @@
 // Sin React ni Next: lo usan la página, sus acciones y los tests (tests/centro-alertas.test.ts).
 
 import type { DatabaseSync } from "node:sqlite";
-import { estaPospuesta, type Alerta } from "./alertas";
+import { estaPospuesta, type Alerta, type GravedadAlerta } from "./alertas";
 import { db as dbCompartida } from "./db";
 import { avisarCambio } from "./en-vivo-servidor";
 import { esTipoMantenimiento, type TipoMantenimiento } from "./mantenimiento";
@@ -41,6 +41,16 @@ export function estadoAlerta(a: Pick<Alerta, "estado" | "vista_en" | "pospuesta_
   if (a.estado === "resuelta") return "resuelta";
   if (estaPospuesta(a, ahora_s)) return "pospuesta";
   return a.vista_en !== null ? "vista" : "activa";
+}
+
+/**
+ * El tono de la tarjeta de una alerta en el centro de alertas: la que sigue en pie (nueva o vista),
+ * con el de su gravedad (`peligro` la grave, `aviso` la de aviso); la pospuesta, sin tono, que ya
+ * no pide atención hasta que vuelva. El chip de gravedad dice lo mismo con palabras.
+ */
+export function varianteTarjetaAlerta(estado: EstadoAlerta, gravedad: GravedadAlerta): "peligro" | "aviso" | "normal" {
+  if (estado === "pospuesta" || estado === "resuelta") return "normal";
+  return gravedad === "grave" ? "peligro" : "aviso";
 }
 
 /** Hora del día (reloj de la web) a la que vuelve una alerta pospuesta «hasta mañana» o hasta una fecha. */

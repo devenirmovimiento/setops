@@ -8,6 +8,7 @@ import { recolector } from "@/lib/recolector";
 import { EVENTOS_EN_PANEL, rutaSeccion } from "@/lib/secciones-estacion";
 import { enlaceCon } from "@/lib/vista";
 import { AlertasResueltas } from "../../../componentes/alertas";
+import { BotonEnlace } from "../../../componentes/boton";
 import { Ayuda, Seccion, EstadoVacio } from "../../../componentes/compartidos";
 import { ListaEventos } from "../../../componentes/lista-eventos";
 import { SeccionArranques } from "../../../componentes/seccion-arranques";
@@ -90,7 +91,24 @@ export function SeccionAlertas({ ctx }: { ctx: ContextoPanel }) {
           <h3>Resueltas</h3>
           <AlertasResueltas alertas={resueltas} zona={ctx.zona} url={{ ruta, parametros, ancla: "alertas" }} />
         </>
-      ) : null}
+      ) : (
+        <EstadoVacio
+          dibujo={ctx.alertas.length > 0 ? null : "en-orden"}
+          data-sin-resueltas
+          accion={
+            <BotonEnlace href="/actividad/alertas" variante="secundario">
+              Ir al centro de alertas
+            </BotonEnlace>
+          }
+        >
+          Esta caja no tiene alertas resueltas.
+          {ctx.alertas.length > 0
+            ? ctx.alertas.length === 1
+              ? " Tiene 1 alerta activa: la verás en el centro de alertas."
+              : ` Tiene ${ctx.alertas.length} alertas activas: las verás en el centro de alertas.`
+            : null}
+        </EstadoVacio>
+      )}
     </Seccion>
   );
 }

@@ -24,6 +24,7 @@ import {
   posponerAlerta,
   reanudarAlerta,
   textoResumenCentro,
+  varianteTarjetaAlerta,
 } from "@/lib/centro-alertas";
 import { abrirBaseDeDatos } from "@/lib/db";
 import { guardarEstacion, type Estacion } from "@/lib/estaciones";
@@ -47,6 +48,12 @@ vi.mock("next/headers", () => ({
   }),
 }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
+// Para pintar la página entera (su `AutoRefresco` y sus enlaces usan el router).
+vi.mock("next/navigation", async (original) => ({
+  ...(await original<typeof import("next/navigation")>()),
+  usePathname: () => "/actividad/alertas",
+  useRouter: () => ({ refresh: () => {}, push: () => {}, replace: () => {} }),
+}));
 
 const INICIO = Date.UTC(2026, 11, 1, 10, 0, 0);
 const MIN = 60_000;
@@ -538,6 +545,46 @@ describe("acciones del centro", () => {
     expect(estado(alerta.id)).toBe("resuelta");
     expect((await aviso())?.texto).toBe("Apuntado en caja1: limpiar la caja, hoy.");
     expect(ahora().html).toBe("");
+  });
+});
+
+describe("el tono de cada tarjeta", () => {
+  it("la que sigue en pie va con el de su gravedad; la pospuesta y la resuelta, sin tono", () => {
+    expect(varianteTarjetaAlerta("activa", "grave")).toBe("peligro");
+    expect(varianteTarjetaAlerta("vista", "grave")).toBe("peligro");
+    expect(varianteTarjetaAlerta("activa", "aviso")).toBe("aviso");
+    expect(varianteTarjetaAlerta("vista", "aviso")).toBe("aviso");
+    expect(varianteTarjetaAlerta("pospuesta", "grave")).toBe("normal");
+    expect(varianteTarjetaAlerta("pospuesta", "aviso")).toBe("normal");
+    expect(varianteTarjetaAlerta("resuelta", "grave")).toBe("normal");
+  });
+
+  it("la página pinta la grave en tono peligro (tarjeta-peligro), la de aviso en tono aviso (tarjeta-aviso) y la pospuesta sin tono, con el título en mayúscula", async () => {
+    const { default: Pagina } = await import("../src/app/actividad/alertas/page");
+    const tarjeta = async (id: number) => {
+      const html = renderToStaticMarkup(await Pagina({ searchParams: Promise.resolve({}) }));
+      const li = new RegExp(`<li [^>]*data-alerta="${id}"[^>]*>`).exec(html);
+      expect(li).not.toBeNull();
+      return { tono: /data-tono="([^"]+)"/.exec(li![0])?.[1] ?? null, html };
+    };
+    const id = await activarHumedad(motorCon());
+    let t = await tarjeta(id);
+    expect(t.tono).toBe("aviso");
+    // El título se guarda en minúscula y se enseña con mayúscula inicial.
+    expect(t.html).toContain(">Humedad fuera de consigna<");
+    expect(t.html).not.toContain(">humedad fuera de consigna<");
+
+    db.prepare("UPDATE alertas SET gravedad = 'grave' WHERE id = ?").run(id);
+    t = await tarjeta(id);
+    expect(t.tono).toBe("peligro");
+
+    // Vista sigue en pie: mismo tono.
+    marcarAlertaVista(id, s(), db);
+    expect((await tarjeta(id)).tono).toBe("peligro");
+
+    posponerAlerta(id, s() + 3600, { ahora_s: s(), db });
+    t = await tarjeta(id);
+    expect(t.tono).toBeNull();
   });
 });
 

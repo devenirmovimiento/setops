@@ -394,6 +394,8 @@ const PARES_TEXTO: [texto: string, fondo: string, donde: string][] = [
   ["texto-secundario", "peligro-fondo", ".meta de un elemento grave de «Qué toca ahora»"],
   ["enlace", "peligro-fondo", "enlaces de un elemento grave de «Qué toca ahora»"],
   ["texto", "info-fondo", ".aviso-info"],
+  ["texto", "superficie-fondo", "título de lo nuevo en /actividad (.nuevo-actividad > h2), sin el color de los enlaces"],
+  ["texto", "superficie-papel", "título de lo nuevo en /actividad dentro de una tarjeta"],
   ["texto-secundario", "superficie-fondo", ".meta, .ayuda, .vacio sobre el fondo"],
   ["texto-secundario", "superficie-papel", ".meta en tarjetas, ejes de las gráficas"],
   ["texto-secundario", "superficie-hundida", "rótulo de una medida (.medida dt)"],
@@ -433,6 +435,8 @@ const PARES_GRAFICOS: [color: string, fondo: string, donde: string][] = [
   ["foco", "superficie-fondo", "anillo de foco"],
   ["foco", "superficie-hundida", "anillo de foco en lo hundido"],
   ["consigna", "superficie-papel", "objetivo de las gráficas"],
+  ["acento", "superficie-fondo", "marca lateral de lo nuevo en /actividad (.nuevo-actividad > h2)"],
+  ["acento", "superficie-papel", "marca lateral de lo nuevo en /actividad dentro de una tarjeta"],
   ["peligro-borde", "superficie-papel", "borde de .tarjeta-peligro (la tesela de una caja con algo grave)"],
   ...(["serie-hr", "serie-co2", "serie-temp", "serie-vpd"] as const).flatMap((s): [string, string, string][] => [
     [s, "superficie-papel", "serie de su magnitud"],
@@ -474,6 +478,13 @@ describe("contraste de los estilos", () => {
     const visible = (tema: NombreTema) =>
       contraste(mezcla(color("consigna-fondo", tema), color("superficie-papel", tema), 0.8), color("superficie-papel", tema));
     expect(visible("oscuro")).toBeGreaterThanOrEqual(visible("claro"));
+  });
+
+  it("el título de lo nuevo en /actividad va en la tinta del texto, con su marca lateral, no en el color de los enlaces", () => {
+    const regla = /\.nuevo-actividad > h2\s*\{([^}]*)\}/.exec(sinComentarios)?.[1] ?? "";
+    expect(regla).toContain("color: var(--texto)");
+    expect(regla).toMatch(/border-left:[^;]*var\(--acento\)/);
+    expect(regla).not.toMatch(/color: var\(--(acento|enlace)\)/);
   });
 
   it("las gráficas usan la variable de serie de cada magnitud", () => {
