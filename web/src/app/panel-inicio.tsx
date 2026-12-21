@@ -16,7 +16,7 @@ import type { Magnitud } from "@/lib/portada";
 import { progresoFase, proximosPasos, resumenPanel } from "@/lib/panel-cultivos";
 import { datosPrimerosPasos, mostrarPrimerosPasos, primerosPasos, primerosPasosDescartados } from "@/lib/primeros-pasos";
 import { listarProgramaciones } from "@/lib/programaciones";
-import { colaQueToca, elementosCopias, finDeFase, loProximo, sinAlertasActivas, type ElementoProximo, type ElementoQueToca } from "@/lib/que-toca";
+import { colaQueToca, elementosCopias, finDeFase, gruposQueToca, loProximo, sinAlertasActivas, type ElementoProximo, type ElementoQueToca } from "@/lib/que-toca";
 import { lineaDeTiempo, recetaPorNombre } from "@/lib/recetas";
 import { recolector } from "@/lib/recolector";
 import {
@@ -511,6 +511,35 @@ function etiquetaDe(e: ElementoQueToca): string {
   return e.gravedad === "grave" ? "Grave" : e.tipo === "aviso" ? "Aviso" : "Alerta";
 }
 
+/**
+ * La cola en sus grupos (src/lib/que-toca.ts, `gruposQueToca`): «Urgente», «Las cajas», «Tareas
+ * vencidas» y «Para hoy», cada uno con su rótulo (un título de nivel 3, para saltar de uno a
+ * otro) y su lista. Los vacíos no salen; con un solo grupo, la lista sin rótulo.
+ */
+function ColaQueToca({ cola, ahora_s, zona }: { cola: ElementoQueToca[]; ahora_s: number; zona: string }) {
+  const grupos = gruposQueToca(cola);
+  const lista = (elementos: ElementoQueToca[], idTitulo?: string) => (
+    <ol className="cola-que-toca lista-limpia" aria-labelledby={idTitulo}>
+      {elementos.map((e) => (
+        <ElementoCola key={e.clave} e={e} ahora_s={ahora_s} zona={zona} />
+      ))}
+    </ol>
+  );
+  if (grupos.length === 1) return lista(grupos[0].elementos);
+  return (
+    <div className="grupos-que-toca">
+      {grupos.map((g) => (
+        <div key={g.grupo} className="grupo-que-toca" data-grupo-que-toca={g.grupo}>
+          <h3 id={`que-toca-${g.grupo}`} className="grupo-que-toca-titulo">
+            {g.rotulo} <span className="grupo-que-toca-cuenta">({g.elementos.length})</span>
+          </h3>
+          {lista(g.elementos, `que-toca-${g.grupo}`)}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 /** Un elemento de «Qué toca ahora», con sus acciones: formularios y enlaces, sin JavaScript. */
 function ElementoCola({ e, ahora_s, zona }: { e: ElementoQueToca; ahora_s: number; zona: string }) {
   const t = e.tarea;
@@ -924,11 +953,7 @@ export async function PanelInicio({
               {cola.length === 0 ? (
                 <EstadoVacio data-nada-que-toca>Nada que hacer ahora: ni tareas para hoy ni alertas activas.</EstadoVacio>
               ) : (
-                <ol className="cola-que-toca lista-limpia">
-                  {cola.map((e) => (
-                    <ElementoCola key={e.clave} e={e} ahora_s={ahora_s} zona={zona} />
-                  ))}
-                </ol>
+                <ColaQueToca cola={cola} ahora_s={ahora_s} zona={zona} />
               )}
             </Seccion>
           </div>

@@ -19,7 +19,8 @@
 //
 // El orden: lo grave primero; luego las tareas vencidas; luego los avisos y los
 // mantenimientos; luego las tareas de hoy, y al final lo que solo informa (pausa, fuera de
-// servicio). Dentro de cada grupo, lo más antiguo primero.
+// servicio). Dentro de cada grupo, lo más antiguo primero. La portada la pinta luego en grupos
+// con su rótulo (`gruposQueToca`): lo urgente, lo de las cajas, las tareas vencidas y las de hoy.
 
 import type { TareaConNombres } from "./tareas";
 
@@ -276,6 +277,37 @@ export function colaQueToca({
       return a.i - b.i;
     })
     .map(({ e }) => e);
+}
+
+// ------------------------------------------------------------------ los grupos
+
+/**
+ * Los grupos en que se pinta la cola, en este orden: lo grave («Urgente»), lo de las cajas que
+ * no es una tarea (avisos, mantenimientos, pausa, fuera de servicio y el aviso de las copias),
+ * las tareas vencidas y las de hoy. Lo urgente, lo de las cajas y luego las tareas, para que lo
+ * rutinario no tape una alerta.
+ */
+export type GrupoQueToca = "urgente" | "cajas" | "vencidas" | "hoy";
+
+export const GRUPOS_QUE_TOCA: readonly { grupo: GrupoQueToca; rotulo: string }[] = [
+  { grupo: "urgente", rotulo: "Urgente" },
+  { grupo: "cajas", rotulo: "Las cajas" },
+  { grupo: "vencidas", rotulo: "Tareas vencidas" },
+  { grupo: "hoy", rotulo: "Para hoy" },
+];
+
+export function grupoDe(e: ElementoQueToca): GrupoQueToca {
+  if (e.gravedad === "grave") return "urgente";
+  if (e.tipo === "tarea") return e.vencida ? "vencidas" : "hoy";
+  return "cajas";
+}
+
+/**
+ * La cola de `colaQueToca` partida en sus grupos, sin los vacíos. Dentro de cada grupo, el orden
+ * de la cola (lo más antiguo primero).
+ */
+export function gruposQueToca(cola: readonly ElementoQueToca[]): { grupo: GrupoQueToca; rotulo: string; elementos: ElementoQueToca[] }[] {
+  return GRUPOS_QUE_TOCA.map((g) => ({ ...g, elementos: cola.filter((e) => grupoDe(e) === g.grupo) })).filter((g) => g.elementos.length > 0);
 }
 
 /** Lo que hace falta del estado de las copias programadas (`estadoCopias`, src/lib/copias-programadas.ts). */

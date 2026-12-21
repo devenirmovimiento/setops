@@ -9,6 +9,11 @@ publica: [docs/publicar.md](docs/publicar.md).
 
 ## Sin publicar
 
+- (web) **«Qué toca ahora» separa lo urgente de lo rutinario.** La cola de la portada va en
+  grupos con su rótulo: «Urgente», «Las cajas», «Tareas vencidas» y «Para hoy» (los vacíos no
+  salen, y con uno solo no hay rótulo). Lo grave lleva el fondo y el borde del peligro, no solo
+  su marca. «Lo último» deja de competir: sin la raya de color a la izquierda y con el tipo
+  («Alerta», «Incidencia») en el tono del texto secundario; `/actividad` no cambia.
 - (web) **«Configuración» de una estación, sin ajustes escondidos.** «Instalación» ya no va
   plegada: en escritorio se ve abierta como las demás, con su entrada en el índice lateral, y
   en el móvil es un panel más del acordeón. Cada panel del acordeón lleva junto al título su

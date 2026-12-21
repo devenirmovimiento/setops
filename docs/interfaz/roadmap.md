@@ -165,6 +165,7 @@ de la sonda del sustrato, plegada dentro de «Instalación».
   suyo como hecho al cerrar. Para no chocar en los PNG, ninguna actualiza las referencias de
   `test:visual`: la última de la lista las regenera todas.
 - Hecho: la portada destaca las cajas que piden atención.
+- Hecho: «Qué toca ahora» por grupos (urgente, las cajas, tareas vencidas, para hoy) y «Lo último» más callado.
 - Hecho: «Configuración» de una estación sin ajustes escondidos.
 - Hecho: el buscador y la paleta encuentran los ajustes de cada estación y los grupos de «Sistema».
 

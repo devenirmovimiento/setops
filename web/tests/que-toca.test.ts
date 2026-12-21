@@ -2,7 +2,7 @@
 // las tareas que tocan y lo que pasa en las cajas, priorizada y sin repetir nada.
 
 import { describe, expect, it } from "vitest";
-import { COPIA_ATRASADA_S, colaQueToca, elementosCopias, finDeFase, loProximo, sinAlertasActivas, type AlertaQueToca, type CajaQueToca } from "@/lib/que-toca";
+import { COPIA_ATRASADA_S, colaQueToca, elementosCopias, finDeFase, gruposQueToca, loProximo, sinAlertasActivas, type AlertaQueToca, type CajaQueToca } from "@/lib/que-toca";
 import type { TareaConNombres } from "@/lib/tareas";
 
 const HOY = 1_780_000_000;
@@ -194,6 +194,38 @@ describe("colaQueToca", () => {
       { href: "/cultivos/7", texto: "Ir a Gírgola" },
       { href: "/inventario/3", texto: "Ir al inventario" },
     ]);
+  });
+});
+
+describe("gruposQueToca", () => {
+  it("parte la cola en urgente, las cajas, tareas vencidas y para hoy, sin los grupos vacíos", () => {
+    const cola = colaQueToca({
+      cajas: [
+        caja(1, { alertas: [alerta("humedad")], fueraDeServicio: true }),
+        caja(2, { alertas: [alerta("fallo_sensor", "grave")], pausa_s: 600 }),
+      ],
+      tareas: [tarea(10, HOY + 3600), tarea(11, HOY - 2 * 86_400)],
+      inicioHoy_s: HOY,
+      sistema: elementosCopias({ configuradas: true, ultima: HOY - 3 * 86_400, ok: true, error: null, fallandoDesde: null }, HOY),
+    });
+    const grupos = gruposQueToca(cola);
+    expect(grupos.map((g) => [g.grupo, g.rotulo])).toEqual([
+      ["urgente", "Urgente"],
+      ["cajas", "Las cajas"],
+      ["vencidas", "Tareas vencidas"],
+      ["hoy", "Para hoy"],
+    ]);
+    expect(grupos.map((g) => g.elementos.map((e) => e.tipo))).toEqual([
+      ["alerta"],
+      // Dentro del grupo, el orden de la cola: los avisos antes de lo que solo informa.
+      ["copia", "alerta", "fuera_de_servicio", "pausa"],
+      ["tarea"],
+      ["tarea"],
+    ]);
+    // No se pierde ni se repite nada.
+    expect(grupos.flatMap((g) => g.elementos).length).toBe(cola.length);
+    expect(gruposQueToca(colaQueToca({ cajas: [], tareas: [tarea(10, HOY + 3600)], inicioHoy_s: HOY })).map((g) => g.grupo)).toEqual(["hoy"]);
+    expect(gruposQueToca([])).toEqual([]);
   });
 });
 
