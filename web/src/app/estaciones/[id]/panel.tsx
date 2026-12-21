@@ -21,7 +21,10 @@ import {
   type IdSeccionEstacion,
   type PaginaEstacion,
 } from "@/lib/secciones-estacion";
-import { resumenSeccion } from "@/lib/resumen-secciones";
+import { resumenSeccion, type DatosResumenPlaca } from "@/lib/resumen-secciones";
+import { leerConsumo } from "@/lib/actividad-datos";
+import { listarCambios } from "@/lib/composicion";
+import { esquemaDePlaca } from "@/lib/esquema-placa";
 import { enlaceCon } from "@/lib/vista";
 import { cargarVista } from "@/lib/vista-activa";
 import { seccionOculta } from "@/lib/vistas-estado";
@@ -50,6 +53,8 @@ const BOTONES_DE_PANEL: Partial<Record<IdSeccionEstacion, string>> = {
   instalacion: "Instalación",
   mantenimiento: "Mantenimiento",
 };
+/** Los paneles del acordeón de «Placa y composición» que van abiertos de entrada en el móvil. */
+const ABIERTAS_COMPOSICION: ReadonlySet<string> = new Set<IdSeccionEstacion>(["salidas", "sensores"]);
 
 
 export type ParametrosPanel = {
@@ -121,6 +126,22 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
   // subpáginas (ajustes de la placa, alertas resueltas, perfiles, retención) no se lee en
   // «Ahora».
   const contenido = (s: string) => PINTORES_ESTACION[s as IdSeccionEstacion](ctx);
+  // Arriba de «Placa y composición»: los avisos de la placa y por qué falta su ficha. Es la misma
+  // lectura (una por petición) que usan sus secciones y sus resúmenes.
+  const cabezaPlaca = pagina === "composicion" ? await ctx.datosPlaca() : null;
+  // Lo de la placa para los resúmenes del acordeón de «Placa y composición»: lo ya leído y lo
+  // que la web guarda (cambios y consumo), sin preguntar nada más a la placa.
+  const placaResumen: DatosResumenPlaca | undefined = cabezaPlaca
+    ? {
+        salidas: cabezaPlaca.salidas,
+        sensores: cabezaPlaca.sensores,
+        enVivo: cabezaPlaca.enVivo,
+        cables: esquemaDePlaca(cabezaPlaca)?.esquema.conexiones.length ?? null,
+        ultimoCambio_s: listarCambios(estacion.id, 1)[0]?.ts ?? null,
+        consumo: leerConsumo(estacion.id),
+        zona,
+      }
+    : undefined;
   // La línea junto al título de un panel del acordeón (o de una sección plegada): su valor
   // actual, con lo que ya tiene el contexto (src/lib/resumen-secciones.ts), sin preguntar a la placa.
   const resumen = (s: string) =>
@@ -131,10 +152,8 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
       funciones: ctx.vivo.funciones ?? null,
       calladas: ctx.calladas.length,
       loPide,
+      ...(placaResumen ? { placa: placaResumen } : {}),
     });
-
-  // Arriba de «Placa y composición»: los avisos de la placa y por qué falta su ficha.
-  const cabezaPlaca = pagina === "composicion" ? await ctx.datosPlaca() : null;
 
   // Un enlace al ancla de una sección plegada (o a algo de dentro) la abre. En «Histórico», la
   // actividad va plegada en el móvil (`#actividad`, secciones/historico.tsx).
@@ -151,10 +170,11 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
   // «Configuración» es una página de ajustes larga: índice lateral en escritorio y, en el
   // móvil, cada sección es un acordeón (la primera, abierta), con su valor actual junto al
   // título. Lo que va plegado (`SECCIONES_PLEGADAS`, hoy nada) sigue plegado en los dos.
-  // «Registro» también es larga: el mismo índice, pero sin el acordeón en el móvil (sus
-  // secciones son cortas). «Placa y composición» lo lleva solo desde 80rem de contenido (su tabla
-  // de salidas no cabe con el índice al lado antes); por debajo, sus atajos «Más abajo:».
-  const acordeon = pagina === "configuracion";
+  // «Placa y composición», igual en el móvil (abiertas «Salidas» y «Sensores»), pero con el
+  // índice solo desde 80rem de contenido (su tabla de salidas no cabe con el índice al lado
+  // antes); entre el acordeón y el índice, sus atajos «Más abajo:». «Registro» también es larga:
+  // el mismo índice, pero sin el acordeón en el móvil (sus secciones son cortas).
+  const acordeon = pagina === "configuracion" || pagina === "composicion";
   const anchoComposicion = pagina === "composicion";
   const conIndice = acordeon || pagina === "registro" || anchoComposicion;
   const gruposPintados = pintados.map((g) => (
@@ -189,7 +209,7 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
                 titulo={s.titulo}
                 resumen={resumen(s.id)}
                 soloEstrecho
-                abierta={g === pintados[0] && i === 0}
+                abierta={pagina === "composicion" ? ABIERTAS_COMPOSICION.has(s.id) : g === pintados[0] && i === 0}
               >
                 {g.nodos[i]}
               </SeccionPlegable>
@@ -258,7 +278,8 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
             <>
               <AvisosPlaca avisos={cabezaPlaca.avisos} />
               <NotaSinFicha datos={cabezaPlaca} zona={zona} />
-              {/* Lo que está en otras páginas, y aparte los atajos a lo de más abajo. */}
+              {/* Lo que está en otras páginas, y aparte los atajos a lo de más abajo (solo entre el
+                  acordeón del móvil y el índice lateral: paginas/placas.css). */}
               <p className="fila hueco-2 enlaces-placa" data-enlace-armado>
                 <Link href={rutaArmado(estacion.id)}>Armado: materiales, esquema y pasos de montaje</Link>
                 <Link href="/inventario#equipo">Equipo en el inventario</Link>

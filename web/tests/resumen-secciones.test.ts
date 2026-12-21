@@ -4,7 +4,7 @@
 
 import { describe, expect, it } from "vitest";
 import { CAPACIDADES, type Consignas, type EstadoEstacion, type FuncionesEstacion } from "@/lib/api-estacion/tipos";
-import { resumenSeccion, type DatosResumen } from "@/lib/resumen-secciones";
+import { resumenSeccion, type DatosResumen, type DatosResumenPlaca } from "@/lib/resumen-secciones";
 
 const consignas = {
   humedad: { objetivo_pct: 90, banda_pct: 3 },
@@ -86,5 +86,101 @@ describe("resúmenes de los paneles de Configuración", () => {
     expect(resumenSeccion("entregar", datos())).toBeTruthy();
     expect(resumenSeccion("quitar", datos())).toBeTruthy();
     expect(resumenSeccion("ahora", datos())).toBeUndefined();
+  });
+});
+
+describe("resúmenes de los paneles de Placa y composición", () => {
+  type Salida = DatosResumenPlaca["salidas"][number];
+  const salida = (id: string, cambios: Partial<Salida> = {}): Salida => ({ id, instalada: true, encendida: false, conmutador: "mosfet", ...cambios });
+  const ocho = ["humedad", "calentador", "extraccion", "luz", "extra1", "extra2", "extra3", "extra4"];
+  function placa(cambios: Partial<DatosResumenPlaca> = {}): DatosResumenPlaca {
+    return {
+      salidas: ocho.map((id, i) => salida(id, { encendida: i < 2 })),
+      sensores: [
+        { nombre: "SHT45", instalado: true, responde: true },
+        { nombre: "SCD40", instalado: true, responde: true },
+        { nombre: "Nivel del depósito", instalado: true, responde: null },
+        { nombre: "Sonda del sustrato", instalado: false, responde: null },
+      ],
+      enVivo: true,
+      cables: 38,
+      ultimoCambio_s: Date.UTC(2026, 11, 11, 10, 0, 0) / 1000,
+      consumo: {},
+      zona: "Europe/Madrid",
+      ...cambios,
+    };
+  }
+  const con = (p: Partial<DatosResumenPlaca> = {}, d: Partial<DatosResumen> = {}, capacidades: string[] = []) =>
+    datos({ placa: placa(p), ...d }, capacidades);
+
+  it("salidas: cuántas lleva y cuántas están encendidas; sin estado de ahora, solo cuántas", () => {
+    expect(resumenSeccion("salidas", con())).toBe("8 salidas · 2 encendidas");
+    expect(resumenSeccion("salidas", con({ salidas: [salida("humedad", { encendida: true })] }))).toBe("1 salida · 1 encendida");
+    expect(resumenSeccion("salidas", con({ salidas: ocho.map((id) => salida(id)) }))).toBe("8 salidas · ninguna encendida");
+    // Las que no están instaladas no cuentan.
+    expect(resumenSeccion("salidas", con({ salidas: [...ocho.map((id) => salida(id)), salida("extra5", { instalada: false })] }))).toBe(
+      "8 salidas · ninguna encendida",
+    );
+    expect(resumenSeccion("salidas", con({ enVivo: false }))).toBe("8 salidas");
+    expect(resumenSeccion("salidas", con({ salidas: ocho.map((id) => salida(id, { encendida: null })) }))).toBe("8 salidas");
+    expect(resumenSeccion("salidas", datos())).toBe("el pin y el estado de cada salida");
+  });
+
+  it("sensores: los que responden y los que no, entre los instalados que dan lecturas", () => {
+    expect(resumenSeccion("sensores", con())).toBe("SHT45 y SCD40 responden");
+    expect(
+      resumenSeccion(
+        "sensores",
+        con({
+          sensores: [
+            { nombre: "SHT45", instalado: true, responde: true },
+            { nombre: "SCD40", instalado: true, responde: false },
+            { nombre: "Sonda del sustrato", instalado: true, responde: true },
+          ],
+        }),
+      ),
+    ).toBe("SHT45 y sonda del sustrato responden · SCD40 no responde");
+    expect(resumenSeccion("sensores", con({ sensores: [{ nombre: "SHT45", instalado: null, responde: null }] }))).toBe(
+      "cada sensor, su conexión y su última lectura",
+    );
+  });
+
+  it("cambiar la composición: los conmutadores sin declarar, o todo declarado", () => {
+    expect(resumenSeccion("piezas", con())).toBe("todo declarado");
+    const sinDeclarar = ocho.map((id, i) => salida(id, { conmutador: i < 4 ? "sin_declarar" : "rele" }));
+    expect(resumenSeccion("piezas", con({ salidas: sinDeclarar }))).toBe("4 sin declarar");
+    // Una salida no instalada no se declara.
+    expect(resumenSeccion("piezas", con({ salidas: [salida("humedad"), salida("extra1", { instalada: false, conmutador: "sin_declarar" })] }))).toBe(
+      "todo declarado",
+    );
+    // Un firmware sin la capacidad `composicion` no dice qué conmuta cada salida.
+    expect(resumenSeccion("piezas", con({ salidas: ocho.map((id) => salida(id, { conmutador: null })) }))).toBe(
+      "qué lleva cada salida, sus pines y sus conmutadores",
+    );
+  });
+
+  it("esquema y cambios", () => {
+    expect(resumenSeccion("esquema", con())).toBe("38 cables");
+    expect(resumenSeccion("esquema", con({ cables: null }))).toBe("el cableado de la estación");
+    expect(resumenSeccion("cambios", con())).toBe("el último, 11 dic 2026");
+    expect(resumenSeccion("cambios", con({ ultimoCambio_s: null }))).toBe("ninguno apuntado");
+  });
+
+  it("corrección del SHT45: lo que se suma, del último estado", () => {
+    const sht45 = (humedad: number, temperatura: number, medido = { humedad_pct: 80, temperatura_c: 20 }) =>
+      ({ sensores: { sht45: { ok: true, humedad_pct: humedad, temperatura_c: temperatura, edad_s: 1, medido } }, actuadores: {} }) as unknown as EstadoEstacion;
+    const capacidad = [CAPACIDADES.correccion_sht45];
+    expect(resumenSeccion("correccion", con({}, { estado: sht45(81.5, 19.7) }, capacidad))).toBe("+1,5 % · −0,3 °C");
+    expect(resumenSeccion("correccion", con({}, { estado: sht45(80, 20) }, capacidad))).toBe("sin corrección");
+    expect(resumenSeccion("correccion", con({}, { estado: sht45(80, 21) }, capacidad))).toBe("0 % · +1 °C");
+    expect(resumenSeccion("correccion", con({}, {}, capacidad))).toBe("lo que se suma a la humedad y a la temperatura");
+    expect(resumenSeccion("correccion", con({}, { estado: sht45(81.5, 19.7) }))).toBe("el firmware no la admite");
+  });
+
+  it("consumo: cuántas salidas tienen su potencia apuntada", () => {
+    const consumo = Object.fromEntries(ocho.slice(0, 7).map((id) => [id, { potencia_w: 10 }]));
+    expect(resumenSeccion("consumo", con({ consumo }))).toBe("7 de 8 salidas con potencia");
+    expect(resumenSeccion("consumo", con({ consumo: { humedad: { potencia_w: null } } }))).toBe("0 de 8 salidas con potencia");
+    expect(resumenSeccion("consumo", datos())).toBe("lo que gasta cada salida");
   });
 });

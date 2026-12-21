@@ -80,8 +80,16 @@
   font-size: var(--letra-pequena);
 }
 
-/* Con el índice lateral a la vista (desde 80rem) los atajos sobran. */
+/* Con el índice lateral a la vista (desde 80rem) los atajos sobran, y con el acordeón del móvil
+   (hasta 56rem, `.plegable-estrecho` en plegables.css) también: cada sección es un panel con su
+   título a la vista. Quedan entre los dos. */
 @container contenido (width >= 80rem) {
+  .enlaces-placa.atajos-plegadas {
+    display: none;
+  }
+}
+
+@container contenido (width <= 56rem) {
   .enlaces-placa.atajos-plegadas {
     display: none;
   }
@@ -95,6 +103,12 @@
 
 .tabla-placa .estado-salida .detalle-fila {
   margin-top: var(--espacio-1);
+}
+
+/* «Más datos» de cada salida: solo en el móvil, con la tabla en fichas (abajo). La tabla ancha
+   lo enseña todo. */
+.tabla-placa .mas-datos-salida {
+  display: none;
 }
 
 /* Contenido estrecho: en «Placa y composición» las tablas de salidas y sensores van en fichas
@@ -131,5 +145,26 @@
      (paginas/placas.css). */
   .tabla-placa.tabla-fichas tbody th[scope="row"] {
     white-space: nowrap;
+  }
+
+  /* Cada ficha de salida, con su función, su pin y su estado; lo demás (`data-secundario`:
+     pieza, conmutador, nivel activo, PWM, instalada), debajo de «Más datos» y solo con él
+     abierto. */
+  .tabla-placa.tabla-fichas tbody tr:has(> .mas-datos-salida) {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .tabla-placa.tabla-fichas .mas-datos-salida {
+    display: flex;
+    order: 1;
+  }
+
+  .tabla-placa.tabla-fichas tbody td[data-secundario] {
+    order: 2;
+  }
+
+  .tabla-placa.tabla-fichas tbody tr:not(:has(> .mas-datos-salida > details[open])) > td[data-secundario] {
+    display: none;
   }
 }

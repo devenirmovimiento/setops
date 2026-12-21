@@ -541,6 +541,34 @@ describe("panel contra el simulador", () => {
     expect(indice).toContain('href="#instalacion"');
   });
 
+  it("Placa y composición: en el móvil, un acordeón con «Salidas» y «Sensores» abiertas y el resumen de cada panel", async () => {
+    await panel();
+    const html = await panel({}, "composicion");
+    const paneles = [...html.matchAll(/<details\b([^>]*data-plegable="([^"]+)"[^>]*)>\s*<summary[^>]*>([\s\S]*?)<\/summary>/g)].map((m) => ({
+      id: m[2],
+      estrecho: m[1].includes("data-solo-estrecho"),
+      abierto: /\sopen(=|\s|$)/.test(m[1]),
+      resumen: /<span[^>]*data-resumen-plegable[^>]*>([^<]*)<\/span>/.exec(m[3])?.[1] ?? null,
+    }));
+    // El orden y los `id` de siempre (son anclas publicadas).
+    expect(paneles.map((p) => p.id)).toEqual(["salidas", "sensores", "piezas", "esquema", "cambios", "correccion", "consumo"]);
+    expect(paneles.every((p) => p.estrecho)).toBe(true);
+    expect(paneles.filter((p) => p.abierto).map((p) => p.id)).toEqual(["salidas", "sensores"]);
+    for (const p of paneles) expect(p.resumen, p.id).toBeTruthy();
+    const resumen = Object.fromEntries(paneles.map((p) => [p.id, p.resumen]));
+    // Lo que ya está en el contexto: la placa leída una vez, lo que guarda la web y el estado.
+    expect(resumen.salidas).toMatch(/^4 salidas · (\d+ encendidas?|ninguna encendida)$/);
+    expect(resumen.sensores).toBe("SHT45 y SCD40 responden");
+    expect(resumen.piezas).toMatch(/^(\d+ sin declarar|todo declarado)$/);
+    expect(resumen.esquema).toMatch(/^\d+ cables$/);
+    expect(resumen.cambios).toBe("ninguno apuntado");
+    expect(resumen.correccion).toBe("sin corrección");
+    expect(resumen.consumo).toBe("0 de 4 salidas con potencia");
+    // El índice lateral (desde 80rem) sigue con las siete.
+    const indice = /<nav[^>]*aria-label="Secciones de la placa"[^>]*>([\s\S]*?)<\/nav>/.exec(html)?.[1] ?? "";
+    expect([...indice.matchAll(/data-indice="([^"]+)"/g)].map((m) => m[1])).toEqual(paneles.map((p) => p.id));
+  });
+
   it("«Alertas de esta caja»: Configuración enseña lo callado con «Volver a avisar» en un formulario, y Diagnóstico lo dice", async () => {
     const { callarRegla } = await import("@/lib/alertas-calladas");
     const seccion = (h: string) => /<section[^>]*\sid="alertas-caja"[^>]*>([\s\S]*?)<\/section>/.exec(h)?.[1] ?? "";

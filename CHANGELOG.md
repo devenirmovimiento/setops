@@ -9,6 +9,13 @@ publica: [docs/publicar.md](docs/publicar.md).
 
 ## Sin publicar
 
+- (web) **«Placa y composición», en acordeón en el móvil y con resumen en cada sección.** A 390 px
+  la página medía unos 21 000 px; ahora cada sección es un panel con su valor junto al título
+  («8 salidas · 2 encendidas», «SHT45 y SCD40 responden», «4 sin declarar», «38 cables», «el
+  último, 11 dic 2026», «sin corrección», «9 de 10 salidas con potencia»), abiertas «Salidas» y
+  «Sensores», sin preguntar más a la placa. Un enlace a `#correccion` o a otra ancla abre su
+  panel, y los atajos «Más abajo:» ya no salen en el móvil. Cada ficha de salida enseña función,
+  pin y estado, y lo demás tras «Más datos». En escritorio, igual que antes.
 - (web) **Las casillas no encogen y su «?» va junto a la etiqueta.** En «Configuración › Instalación»
   las casillas salían de tres tamaños según la ayuda que tuvieran al lado, y la «?» de
   «Autocalibración del sensor de CO₂» y de «Ajustar la ráfaga de niebla sola» quedaba sola bajo
