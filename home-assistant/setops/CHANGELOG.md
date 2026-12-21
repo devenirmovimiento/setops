@@ -6,6 +6,9 @@ en las secciones «Web». Aquí solo lo propio de la app.
 
 ## Sin publicar
 
+- Para limpia: al pararla o actualizarla, sale con 0 en menos de un segundo y el registro del
+  Supervisor ya no dice «did not handle SIGTERM … exit code 143».
+
 ## 0.27.0 — 2026-12-21
 
 - Sin cambios propios de la app: «Configuración» sin ajustes escondidos, «Qué toca ahora»

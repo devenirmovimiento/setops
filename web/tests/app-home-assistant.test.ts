@@ -3,6 +3,7 @@
 // el proxy de ingress (web/docker/ha/arrancar.mjs), y que config.yaml y sus traducciones digan
 // lo mismo que ese arranque.
 
+import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import http from "node:http";
@@ -24,6 +25,8 @@ import {
   esSqlite,
   importarBase,
   limpiarLocation,
+  parar,
+  puertoLibre,
   servidorDirecto,
   servidorIngress,
   cabecerasIngress,
@@ -448,6 +451,162 @@ describe("puerto directo", () => {
     expect(entrar.status).toBe(303);
     expect(entrar.headers.get("location")).toBe(`${BASE}/`);
     expect(entrar.headers.get("set-cookie")).toContain("Path=/");
+  });
+});
+
+describe("parada (SIGTERM del Supervisor)", () => {
+  const servidores: http.Server[] = [];
+  afterEach(async () => {
+    await Promise.all(
+      servidores.splice(0).map((s) => {
+        s.closeAllConnections();
+        return new Promise((r) => (s.listening ? s.close(r) : r(undefined)));
+      }),
+    );
+  });
+  async function escuchar(s: http.Server): Promise<number> {
+    servidores.push(s);
+    await new Promise<void>((r) => s.listen(0, "127.0.0.1", () => r()));
+    return (s.address() as AddressInfo).port;
+  }
+  /** Un Next de mentira: el flujo de avisos no acaba nunca, `/lenta` tarda y `/nunca` no responde. */
+  function nextFalso() {
+    return http.createServer((pet, res) => {
+      if (pet.url!.endsWith("/api/eventos")) {
+        res.writeHead(200, { "Content-Type": "text/event-stream" });
+        res.write("data: hola\n\n");
+      } else if (pet.url!.endsWith("/lenta")) {
+        setTimeout(() => res.end("guardado"), 300);
+      } else if (!pet.url!.endsWith("/nunca")) {
+        res.end("ok");
+      }
+    });
+  }
+
+  it("corta el flujo de avisos, deja acabar lo que está en curso, cierra la base y sale con 0", async () => {
+    const puertoNext = await escuchar(nextFalso());
+    const ingress = servidorIngress({ entrada: ENTRADA, puertoNext, clientes: ["127.0.0.1"] });
+    const url = `http://127.0.0.1:${await escuchar(ingress)}`;
+    // Una conexión keep-alive ya libre tampoco retiene la parada.
+    expect(await (await fetch(`${url}/setops/tareas`)).text()).toBe("ok");
+    const flujo = await fetch(`${url}/setops/api/eventos`);
+    const lector = flujo.body!.getReader();
+    await lector.read();
+    const lenta = fetch(`${url}/setops/lenta`, { method: "POST" }).then((r) => r.text());
+    await new Promise((r) => setTimeout(r, 50));
+
+    const avisos: string[] = [];
+    let baseCerrada = false;
+    const inicio = Date.now();
+    const codigo = await parar({
+      servidores: [ingress, null],
+      cerrarBase: () => (baseCerrada = true),
+      registrar: () => {},
+      avisar: (t: string) => avisos.push(t),
+    });
+    expect(codigo).toBe(0);
+    expect(Date.now() - inicio).toBeLessThan(2_000);
+    expect(await lenta).toBe("guardado");
+    expect(baseCerrada).toBe(true);
+    expect(avisos).toEqual([]);
+    expect(ingress.listening).toBe(false);
+    // El flujo de avisos se ha cortado.
+    expect(await lector.read().then((r) => r.done, () => true)).toBe(true);
+  });
+
+  it("si algo no acaba en el tope, lo corta, lo dice y sale con 0 igualmente", async () => {
+    const puertoNext = await escuchar(nextFalso());
+    const ingress = servidorIngress({ entrada: ENTRADA, puertoNext, clientes: ["127.0.0.1"] });
+    const url = `http://127.0.0.1:${await escuchar(ingress)}`;
+    const colgada = fetch(`${url}/setops/nunca`).catch(() => "cortada");
+    await new Promise((r) => setTimeout(r, 50));
+
+    const avisos: string[] = [];
+    let baseCerrada = false;
+    const codigo = await parar({
+      servidores: [ingress],
+      cerrarBase: () => (baseCerrada = true),
+      tope: 200,
+      registrar: () => {},
+      avisar: (t: string) => avisos.push(t),
+    });
+    expect(codigo).toBe(0);
+    expect(avisos).toEqual([expect.stringMatching(/Parada forzada/)]);
+    expect(baseCerrada).toBe(true);
+    expect(await colgada).toBe("cortada");
+  });
+
+  let dir: string | null = null;
+  afterEach(() => {
+    if (dir) rmSync(dir, { recursive: true, force: true });
+    dir = null;
+  });
+
+  it("de verdad: arrancar.mjs sale con 0 y enseguida tras SIGTERM, con una página con el flujo de avisos abierta", async () => {
+    dir = mkdtempSync(path.join(process.env.TMPDIR ?? tmpdir(), "setops-parada-"));
+    // La web, de mentira: como Next 16, con SIGTERM saldría con 143 si no fuera por
+    // NEXT_MANUAL_SIG_HANDLE; el flujo de avisos mantiene vivo el proceso con su latido, y deja
+    // la base abierta en `globalThis.__setopsDb`, como src/lib/db/index.ts.
+    writeFileSync(
+      path.join(dir, "server.js"),
+      `const http = require("node:http");
+const { DatabaseSync } = require("node:sqlite");
+const basePath = "${RUTA_MARCADORA}";
+if (!process.env.NEXT_MANUAL_SIG_HANDLE) process.on("SIGTERM", () => process.exit(143));
+const db = new DatabaseSync(process.env.DATABASE_URL.replace(/^file:/, ""));
+db.exec("PRAGMA journal_mode = WAL; CREATE TABLE IF NOT EXISTS t (x); INSERT INTO t VALUES (1);");
+globalThis.__setopsDb = db;
+http.createServer((pet, res) => {
+  if (pet.url.endsWith("/api/eventos")) {
+    res.writeHead(200, { "Content-Type": "text/event-stream" });
+    res.write("data: hola\\n\\n");
+    const latido = setInterval(() => res.write(": latido\\n\\n"), 200);
+    res.on("close", () => clearInterval(latido));
+  } else res.end(basePath.length ? "ok" : "");
+}).listen(Number(process.env.PORT), process.env.HOSTNAME);
+`,
+    );
+    preparar(dir);
+    const puerto = await puertoLibre();
+    const entorno: NodeJS.ProcessEnv = {
+      ...process.env,
+      SETOPS_HA_ENTRADA: ENTRADA,
+      SETOPS_HA_PUERTO: String(puerto),
+      SETOPS_HA_CLIENTES: "127.0.0.1",
+      SETOPS_HA_APP: dir,
+      SETOPS_HA_OPCIONES: path.join(dir, "opciones.json"),
+      SETOPS_HA_IMPORTAR: path.join(dir, "importar.db"),
+      SETOPS_HA_ESTADO: path.join(dir, "estado.json"),
+      DATABASE_URL: `file:${path.join(dir, "setops.db")}`,
+    };
+    for (const nombre of ["SUPERVISOR_TOKEN", "SETOPS_MQTT_URL", "NEXT_MANUAL_SIG_HANDLE"]) delete entorno[nombre];
+    const hijo = spawn(process.execPath, [path.resolve(__dirname, "../docker/ha/arrancar.mjs")], { env: entorno, stdio: ["ignore", "pipe", "pipe"] });
+    let salida = "";
+    hijo.stdout.on("data", (d) => (salida += d));
+    hijo.stderr.on("data", (d) => (salida += d));
+    const fin = new Promise<number | null>((r) => hijo.on("exit", (codigo) => r(codigo)));
+    try {
+      const url = `http://127.0.0.1:${puerto}`;
+      for (let i = 0; ; i++) {
+        const r = await fetch(`${url}/setops/tareas`).catch(() => null);
+        if (r?.ok) break;
+        if (i > 100) throw new Error(`no arranca: ${salida}`);
+        await new Promise((res) => setTimeout(res, 100));
+      }
+      const flujo = await fetch(`${url}/setops/api/eventos`);
+      expect(new TextDecoder().decode((await flujo.body!.getReader().read()).value)).toBe("data: hola\n\n");
+
+      const inicio = Date.now();
+      hijo.kill("SIGTERM");
+      expect(await fin).toBe(0);
+      expect(Date.now() - inicio).toBeLessThan(3_000);
+      expect(salida).toMatch(/SIGTERM: parando/);
+      expect(salida).toMatch(/Parada limpia/);
+      // La base se ha cerrado: SQLite vuelca el WAL y lo borra al cerrar la última conexión.
+      expect(existsSync(path.join(dir, "setops.db-wal"))).toBe(false);
+    } finally {
+      hijo.kill("SIGKILL");
+    }
   });
 });
 

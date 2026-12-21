@@ -20,6 +20,11 @@
 // 8. Deja de ser root (pasa a `setops`) y arranca Next (`server.js`) en 127.0.0.1, en un puerto
 //    libre, dentro de este mismo proceso.
 //
+// Al parar (SIGTERM del Supervisor, o SIGINT), la parada es de este arranque, no de Next
+// (`NEXT_MANUAL_SIG_HANDLE`): Next sale siempre con 143 (128 + SIGTERM) y el Supervisor lo
+// anota como una app que no atiende SIGTERM. `parar` deja de aceptar peticiones, corta los
+// flujos de avisos, espera a las que estén en curso, cierra la base y sale con 0.
+//
 // ¿Por qué `<ingress_entry>/setops` y no solo `<ingress_entry>`? Next escribe la raíz de la web
 // sin barra final («/api/hassio_ingress/<token>»), y Home Assistant solo atiende las direcciones
 // de ingress con algo detrás del token: la portada daría 404. Con un segmento más, la raíz es
@@ -28,8 +33,9 @@
 //
 // Para probarlo fuera de Home Assistant (tests/e2e o a mano): `SETOPS_HA_ENTRADA` y
 // `SETOPS_HA_PUERTO` evitan preguntar al Supervisor, `SETOPS_HA_CLIENTES` cambia las IP
-// admitidas, `SETOPS_HA_OPCIONES` el archivo de opciones, `SETOPS_HA_APP` la carpeta de la web y
-// `SETOPS_HA_IMPORTAR` la base que se importa.
+// admitidas, `SETOPS_HA_OPCIONES` el archivo de opciones, `SETOPS_HA_APP` la carpeta de la web,
+// `SETOPS_HA_IMPORTAR` la base que se importa y `SETOPS_HA_ESTADO` el archivo de
+// `ARCHIVO_ESTADO`.
 
 import {
   chownSync,
@@ -60,6 +66,12 @@ export const SEGMENTO = "/setops";
 export const IP_SUPERVISOR = "172.30.32.2";
 /** Lo que el arranque deja para la comprobación de salud de la imagen (salud.mjs). */
 export const ARCHIVO_ESTADO = "/tmp/setops-ha.json";
+
+/**
+ * Lo que espera como mucho la parada a las peticiones en curso antes de cortarlas. Muy por
+ * debajo del `timeout` de config.yaml (30 s), tras el que el Supervisor mata la app.
+ */
+export const TOPE_PARADA_MS = 10_000;
 
 /** La base que se importa al arrancar si existe (`importarBase`). */
 export const ARCHIVO_IMPORTAR = "/share/setops/importar.db";
@@ -300,6 +312,8 @@ export function cabecerasDirecto(cabeceras, ip) {
  * `admitir(peticion)` si se atiende (si no, 403) y `cabeceras(peticion)` con qué cabeceras.
  */
 function servidorProxy({ puertoNext, destino, admitir = () => true, cabeceras = (p) => p.headers }) {
+  /** Las respuestas abiertas del flujo de avisos: no acaban solas, `parar` las corta. */
+  const flujos = new Set();
   const servidor = http.createServer((peticion, respuesta) => {
     if (!admitir(peticion)) {
       respuesta.writeHead(403, { "Content-Type": "text/plain; charset=utf-8" });
@@ -323,6 +337,10 @@ function servidorProxy({ puertoNext, destino, admitir = () => true, cabeceras = 
         respuesta.writeHead(deNext.statusCode ?? 502, salida);
         // Sin búfer: el flujo de avisos (SSE, /api/eventos) pasa trozo a trozo.
         respuesta.flushHeaders();
+        if (String(salida["content-type"] ?? "").startsWith("text/event-stream")) {
+          flujos.add(respuesta);
+          respuesta.on("close", () => flujos.delete(respuesta));
+        }
         deNext.pipe(respuesta);
       },
     );
@@ -338,6 +356,7 @@ function servidorProxy({ puertoNext, destino, admitir = () => true, cabeceras = 
   });
   // El flujo de avisos dura lo que la página abierta.
   servidor.requestTimeout = 0;
+  servidor.flujos = flujos;
   return servidor;
 }
 
@@ -517,10 +536,77 @@ async function abrirPuertoDirecto({ puertoWeb, puertoIngress, rutaBase, puertoNe
   return servidor;
 }
 
+/**
+ * Parada ordenada de los proxys (ingress y directo) y de la base: deja de aceptar conexiones,
+ * corta los flujos de avisos (no acaban nunca solos), espera a que acaben las peticiones en
+ * curso (un formulario que guarda llega a Next y vuelve) cerrando cada conexión en cuanto se
+ * queda libre y, cuando no queda ninguna, cierra la base (`cerrarBase`). Si en `tope` ms
+ * sigue habiendo alguna, la corta, lo dice en el log y cierra igual. Devuelve el código con
+ * el que salir: 0 en los dos casos, porque la app ha atendido la parada.
+ *
+ * La base (`node:sqlite`, síncrona) nunca está a medias entre dos vueltas del bucle de
+ * eventos: sus transacciones empiezan y acaban sin un `await` en medio, así que cerrarla aquí no
+ * corta ninguna escritura; el cierre además vuelca el WAL en el archivo de la base.
+ */
+export async function parar({ servidores, cerrarBase = () => {}, tope = TOPE_PARADA_MS, registrar = log, avisar = aviso }) {
+  const activos = servidores.filter(Boolean);
+  const cerrados = Promise.all(activos.map((s) => new Promise((resolver) => (s.listening ? s.close(() => resolver()) : resolver()))));
+  for (const s of activos) for (const flujo of s.flujos ?? []) flujo.destroy();
+  // Las conexiones que quedan libres al acabar su petición (keep-alive) se cierran enseguida.
+  const libres = () => activos.forEach((s) => s.closeIdleConnections());
+  libres();
+  const vigilancia = setInterval(libres, 50);
+  let temporizador;
+  const forzada = await Promise.race([
+    cerrados.then(() => false),
+    new Promise((resolver) => {
+      temporizador = setTimeout(() => resolver(true), tope);
+    }),
+  ]);
+  clearInterval(vigilancia);
+  clearTimeout(temporizador);
+  if (forzada) {
+    for (const s of activos) s.closeAllConnections();
+    avisar(`Parada forzada: tras ${Math.round(tope / 1000)} s seguía habiendo peticiones en curso y se han cortado.`);
+  }
+  try {
+    cerrarBase();
+  } catch (e) {
+    avisar(`No se ha podido cerrar la base de datos: ${e.message}`);
+  }
+  registrar(forzada ? "Parada (forzada)." : "Parada limpia.");
+  return 0;
+}
+
+/** Cierra la conexión de la web con la base (`globalThis.__setopsDb`, src/lib/db/index.ts), si está abierta. */
+function cerrarBaseDeLaWeb() {
+  const base = globalThis.__setopsDb;
+  if (base?.isOpen !== false) base?.close();
+}
+
 async function principal() {
   const entorno = process.env;
   const app = entorno.SETOPS_HA_APP ?? "/app";
   const archivoOpciones = entorno.SETOPS_HA_OPCIONES ?? "/data/options.json";
+
+  // La parada es de este arranque desde el principio: antes de abrir los puertos no hay nada
+  // que cerrar, y luego `parar` cierra lo que haya (los proxys se apuntan aquí al abrirse).
+  const abiertos = [];
+  let parando = false;
+  const alParar = (senal) => {
+    if (parando) return;
+    parando = true;
+    log(`${senal}: parando…`);
+    parar({ servidores: abiertos, cerrarBase: cerrarBaseDeLaWeb }).then(
+      (codigo) => process.exit(codigo),
+      (e) => {
+        aviso(`Error al parar: ${e.message}`);
+        process.exit(0);
+      },
+    );
+  };
+  process.on("SIGTERM", () => alParar("SIGTERM"));
+  process.on("SIGINT", () => alParar("SIGINT"));
 
   const opciones = existsSync(archivoOpciones) ? JSON.parse(readFileSync(archivoOpciones, "utf8")) : {};
   const { variables, avisos, mqtt, puertoWeb } = entornoDeOpciones(opciones, entorno);
@@ -565,27 +651,19 @@ async function principal() {
     servidor.once("error", rechazar);
     servidor.listen(puerto, "0.0.0.0", resolver);
   });
+  abiertos.push(servidor);
   log(`Ingress en el puerto ${puerto} (solo ${clientes.join(", ")}); la web, en 127.0.0.1:${puertoNext}.`);
   const directo = puertoWeb ? await abrirPuertoDirecto({ puertoWeb, puertoIngress: puerto, rutaBase, puertoNext, conClave: Boolean(entorno.SETOPS_CLAVE) }) : null;
-  writeFileSync(ARCHIVO_ESTADO, JSON.stringify({ puerto: puertoNext, rutaBase }));
-  // Al parar la app: se cortan las conexiones de ingress (el flujo de avisos de cada página
-  // abierta), para que Next pueda cerrar las suyas y salir (lo hace él con SIGTERM). Si en
-  // unos segundos no ha salido, sale esto: el Supervisor espera `timeout` (config.yaml).
-  process.once("SIGTERM", () => {
-    for (const s of [servidor, directo]) {
-      if (!s) continue;
-      s.close();
-      s.closeAllConnections();
-    }
-    setTimeout(() => process.exit(143), 10_000).unref();
-  });
+  if (directo) abiertos.push(directo);
+  writeFileSync(entorno.SETOPS_HA_ESTADO ?? ARCHIVO_ESTADO, JSON.stringify({ puerto: puertoNext, rutaBase }));
 
   if (usuario) {
     process.setgroups([usuario.gid]);
     process.setgid(usuario.gid);
     process.setuid(usuario.uid);
   }
-  Object.assign(entorno, { PORT: String(puertoNext), HOSTNAME: "127.0.0.1" });
+  // Next no se queda con SIGTERM ni SIGINT: los atiende `alParar` (arriba).
+  Object.assign(entorno, { PORT: String(puertoNext), HOSTNAME: "127.0.0.1", NEXT_MANUAL_SIG_HANDLE: "1" });
   await import(path.join(app, "server.js"));
 }
 

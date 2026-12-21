@@ -237,6 +237,13 @@ app; nunca impide arrancar.
 
 `backup: cold`: Home Assistant para la app mientras copia sus datos, para que el SQLite (con su
 WAL) salga entero. Son unos segundos; las cajas siguen solas y falta ese rato en el histórico.
+
+Al parar la app (copia, actualización o parada desde el Supervisor), la parada es de
+`arrancar.mjs`, no de Next (`NEXT_MANUAL_SIG_HANDLE`; Next sale siempre con 143 y el Supervisor
+lo anota como «did not handle SIGTERM»): `parar` deja de aceptar peticiones, corta los flujos de
+avisos de las páginas abiertas, espera a las peticiones en curso, cierra la base (que vuelca su
+WAL) y sale con 0. Si en 10 s (`TOPE_PARADA_MS`, por debajo del `timeout: 30` de `config.yaml`)
+queda alguna, la corta, lo dice en el registro y sale con 0 igual.
 Las copias propias de setops (`carpeta_copias`) van en `/share` (`map: share`), fuera de las
 copias de la app.
 
@@ -276,6 +283,6 @@ SETOPS_HA_ENTRADA=/api/hassio_ingress/prueba SETOPS_HA_PUERTO=8099 SETOPS_HA_CLI
 cambia las IP admitidas. Con `"puerto_web":8100` en las opciones, `http://127.0.0.1:8100/` abre la
 web sin nada delante; con `SETOPS_HA_IMPORTAR=/tmp/importar.db` se prueba la importación, y con
 `"variables":["SETOPS_MQTT_URL=mqtt://127.0.0.1:1883"]` (sin demo), MQTT contra un broker local
-(sin `SUPERVISOR_TOKEN` no se pregunta por el de Home Assistant). Delante hace falta algo que haga de Home Assistant: que atienda
+(sin `SUPERVISOR_TOKEN` no se pregunta por el de Home Assistant); `SETOPS_HA_ESTADO` cambia el archivo que deja para la comprobación de salud (por defecto `/tmp/setops-ha.json`). Delante hace falta algo que haga de Home Assistant: que atienda
 `/api/hassio_ingress/prueba/<ruta>` y lo pase a `127.0.0.1:8099/<ruta>`. Con la imagen:
 `docker build --target ha -t setops-ha web/` y el mismo entorno con `-e`.

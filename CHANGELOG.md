@@ -9,6 +9,12 @@ publica: [docs/publicar.md](docs/publicar.md).
 
 ## Sin publicar
 
+- (web) **La app de Home Assistant para limpia.** Al pararla o actualizarla, el Supervisor ya no
+  anota «did not handle SIGTERM … exit code 143»: la parada la hace el arranque, no Next, que
+  salía siempre con 143. Corta los flujos de avisos de las páginas abiertas, espera a las
+  peticiones en curso, cierra la base y sale con 0 en menos de un segundo (10 s como mucho, y
+  también con 0, si algo no acaba).
+
 ## Web 0.27.0 — 2026-12-21
 
 - (web) **El contador de alertas de la barra lleva el tono de su gravedad, y «Sistema» cuenta lo
