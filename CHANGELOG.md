@@ -9,6 +9,11 @@ publica: [docs/publicar.md](docs/publicar.md).
 
 ## Sin publicar
 
+- (web) **Las pestañas del móvil enseñan que hay más y traen la activa a la vista.** Cuando la fila
+  de pestañas de una cabecera no cabe (siete en una estación a 390 px), el borde por el que sigue
+  se desvanece y, si por ahí queda fuera una pestaña con marca, enseña la forma de la más grave
+  (▲, ✕, ●). La pestaña de la página se centra al cargar y al pasar de una a otra, sin mover la
+  página en vertical. Sin JavaScript, la fila se desplaza como antes.
 - (web) **«Aplicar a la estación» igual en todos los formularios y siempre a la vista.** Las
   consignas, la luz, el aire y la bomba, los ajustes de la instalación, la polaridad y la
   composición terminan en la misma barra: el botón se desactiva sin cambios o con errores (sin

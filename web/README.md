@@ -1407,7 +1407,10 @@ a día, y lleva lo demás —más complejidad o más profundidad— a sus subsec
   el catálogo): la usan todas las secciones. Lleva el `<h1>`, lo que va junto a él (estado de
   la conexión, insignias, el refresco), los botones (los que abren el panel derecho) y las
   **pestañas** de sus subsecciones, enlaces normales con la actual marcada
-  (`aria-current="page"`). Una pestaña puede llevar una **marca** (`marca`: tono y etiqueta,
+  (`aria-current="page"`). Si no caben (a 390 px, las siete de una estación), la fila se desplaza
+  y `IndicioPestanas` (`indicio-pestanas.tsx`) trae la actual a la vista y pone en el `<nav>`
+  `data-mas-izquierda` / `data-mas-derecha` (con el tono de la marca más grave que queda fuera):
+  el CSS desvanece ese borde y enseña su forma; sin JavaScript no hay indicio. Una pestaña puede llevar una **marca** (`marca`: tono y etiqueta,
   ▲ aviso, ✕ peligro, ● info) cuando dentro hay algo pendiente: en una estación, «Ahora» con
   avisos o algo grave y «Mantenimiento» con tareas vencidas o un firmware nuevo
   (`pestanasConMarcas`, `src/lib/secciones-estacion.ts`). Se queda **pegada arriba** al desplazarse (`position: sticky`), y

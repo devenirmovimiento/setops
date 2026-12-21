@@ -171,6 +171,7 @@ de la sonda del sustrato, plegada dentro de «Instalación».
 - Hecho: el buscador y la paleta encuentran los ajustes de cada estación y los grupos de «Sistema».
 - Hecho: @bardioc/ui 0.11.4, con lo que no se usa de esa versión apuntado en el catálogo y en el README.
 - Hecho: «Aplicar a la estación» igual en todos los formularios que cambian la placa (`BarraAplicar`), pegada abajo mientras hay cambios sin aplicar y con aviso al salir de la página.
+- Hecho: las pestañas del móvil enseñan que hay más (degradado y marca en el borde) y traen la activa a la vista.
 
 ## Reglas para todas las tareas
 

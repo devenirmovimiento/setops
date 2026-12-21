@@ -32,6 +32,7 @@ import { clavePestana, enlaceEditarVista } from "@/lib/vistas-claves";
 import { editandoVista, estadoVista, type EstadoVista } from "@/lib/vistas-estado";
 import { CasillaVista } from "./controles-vista";
 import Link from "./enlace";
+import { IndicioPestanas } from "./indicio-pestanas";
 import { TeclasPestanas } from "./teclas-pestanas";
 import { TIPO_PESTANA } from "./transiciones-vista";
 import { Boton, BotonEnlace } from "./boton";
@@ -189,6 +190,7 @@ export function CabeceraSeccion({
               );
             })}
           </ul>
+          <IndicioPestanas />
           {conTeclas ? <TeclasPestanas anterior={anterior ? hrefDe(anterior) : null} siguiente={siguiente ? hrefDe(siguiente) : null} /> : null}
         </nav>
       ) : null}

@@ -117,6 +117,60 @@ body.con-barra .cabecera-seccion.no-pegada {
   scrollbar-width: thin;
 }
 
+/* Por dónde sigue la fila (IndicioPestanas pone `data-mas-izquierda` y `data-mas-derecha` solo
+   cuando se desplaza): un degradado hacia el fondo de la cabecera en ese borde y, si por ahí
+   queda fuera una pestaña con marca, la forma de la más grave. Sin JavaScript no hay indicio. */
+.pestanas {
+  position: relative;
+}
+
+.pestanas::before,
+.pestanas::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  width: var(--espacio-7);
+  display: none;
+  align-items: center;
+  font-size: var(--letra-minima);
+  pointer-events: none;
+}
+
+.pestanas::before {
+  inset-inline-start: 0;
+  justify-content: flex-start;
+  background: linear-gradient(to right, var(--superficie-fondo) 25%, transparent);
+}
+
+.pestanas::after {
+  inset-inline-end: 0;
+  justify-content: flex-end;
+  background: linear-gradient(to left, var(--superficie-fondo) 25%, transparent);
+}
+
+.pestanas[data-mas-izquierda]::before,
+.pestanas[data-mas-derecha]::after {
+  display: flex;
+}
+
+.pestanas[data-mas-izquierda="aviso"]::before,
+.pestanas[data-mas-derecha="aviso"]::after {
+  content: "▲";
+  color: var(--aviso);
+}
+
+.pestanas[data-mas-izquierda="peligro"]::before,
+.pestanas[data-mas-derecha="peligro"]::after {
+  content: "✕";
+  color: var(--peligro);
+}
+
+.pestanas[data-mas-izquierda="info"]::before,
+.pestanas[data-mas-derecha="info"]::after {
+  content: "●";
+  color: var(--info);
+}
+
 .pestanas a {
   display: block;
   padding: var(--espacio-3) var(--espacio-4);
