@@ -10,19 +10,33 @@
   align-items: start;
 }
 
+/* Cada salida es un `<details>` (`Plegable`): plegada, solo su resumen. */
 .salida-composicion {
-  display: grid;
-  gap: var(--espacio-3);
   border: var(--grosor-fino) solid var(--borde-control);
   border-radius: var(--radio-pequeno);
   padding: var(--espacio-3) var(--espacio-4);
   min-width: 0;
 }
 
+.salida-composicion > summary {
+  cursor: pointer;
+}
+
+/* El resumen: nombre, pin, qué la conmuta y la carga, con sus chips («sin declarar», «sin
+   aplicar»). Parte donde haga falta: el nombre de una carga puede ser más ancho que el móvil. */
+.resumen-salida-composicion {
+  overflow-wrap: anywhere;
+}
+
 /* El nombre de la salida, título de su ficha. */
 .titulo-salida-composicion {
-  margin: 0;
   font-weight: var(--peso-fuerte);
+}
+
+/* Lo de dentro de la ficha abierta. */
+.cuerpo-salida-composicion {
+  display: grid;
+  gap: var(--espacio-3);
 }
 
 .salida-composicion.cambiado {

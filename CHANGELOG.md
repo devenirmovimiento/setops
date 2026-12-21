@@ -14,6 +14,13 @@ publica: [docs/publicar.md](docs/publicar.md).
   una sola, bajo las gráficas, con el título «Alertas y diario del periodo» y el aviso de las
   omitidas. Las líneas verticales y el texto alternativo de cada gráfica siguen igual. En
   «Marcas del periodo» de `/graficas` ya no sale «Alerta: Alerta: …» ni «Nota: Nota …».
+- (web) **«Cambiar la composición» pliega las salidas que no se están tocando.** Cada salida va
+  en un desplegable con su resumen («Luz · GPIO 16 · MOSFET · tira LED de 5 V», o «Atomizador A ·
+  GPIO 25 · sin declarar» con su chip). Salen abiertas las que están sin declarar, con un error,
+  con cambios sin aplicar o para quitar; las demás, plegadas, y «Deshacer cambios» las devuelve a
+  como estaban. Un error del servidor en una salida plegada la abre y le da el foco. Las notas de
+  cada pieza, salvo la primera, van tras «Cómo se conecta». Lo que se envía no cambia: también
+  sin JavaScript, con las salidas plegadas.
 - (web) **«Placa y composición», en acordeón en el móvil y con resumen en cada sección.** A 390 px
   la página medía unos 21 000 px; ahora cada sección es un panel con su valor junto al título
   («8 salidas · 2 encendidas», «SHT45 y SCD40 responden», «4 sin declarar», «38 cables», «el
