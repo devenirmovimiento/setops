@@ -167,12 +167,27 @@ async function abrirYCerrarPanel(p: Page, como: "boton" | "escape" = "boton"): P
   return p.evaluate(() => (window as unknown as { __salida: { nombre: string; duracion: number }[] }).__salida);
 }
 
+interface CambioDePestana {
+  hechas: AnimacionVista[][];
+  /** Si la página tardó más de 150 ms y salió el esqueleto de espera (`EsperaNavegacion`). */
+  esqueleto: boolean;
+}
+
 /** Pasa a la segunda pestaña de la estación y devuelve las transiciones que hubo. */
-async function cambiarDePestana(p: Page): Promise<AnimacionVista[][]> {
+async function cambiarDePestana(p: Page): Promise<CambioDePestana> {
   await transiciones(p);
+  await p.evaluate(() => {
+    const w = window as unknown as { __esqueleto: boolean };
+    w.__esqueleto = false;
+    new MutationObserver(() => {
+      if (document.querySelector("main [data-esqueleto]")) w.__esqueleto = true;
+    }).observe(document.querySelector("main")!, { childList: true });
+  });
   await p.locator("nav[data-pestanas] li:nth-child(2) a").click();
   await expect.poll(() => p.locator('nav[data-pestanas] li:nth-child(2) a[aria-current="page"]').count(), { timeout: 10_000 }).toBe(1);
-  return transiciones(p);
+  const hechas = await transiciones(p);
+  const esqueleto = await p.evaluate(() => (window as unknown as { __esqueleto: boolean }).__esqueleto);
+  return { hechas, esqueleto };
 }
 
 /** Marca hecha la primera tarea pendiente de /tareas y devuelve las transiciones que hubo. */
@@ -202,11 +217,39 @@ describe.skipIf(!navegador)("movimiento sin preferencia", () => {
     await p.close();
   });
 
-  it("al cambiar de pestaña la página se funde con la siguiente", async () => {
+  it("al cambiar de pestaña la página se funde con la siguiente", { timeout: 60_000 }, async () => {
+    // Si el servidor tarda más de 150 ms (con la máquina cargada pasa), sale el esqueleto y la
+    // página llega sin fundido, a propósito (el test siguiente): eso no es lo que se mide aquí,
+    // así que se vuelve a probar. El fundido es el de una pestaña que llega a tiempo.
+    let cambio: CambioDePestana | undefined;
+    for (let intento = 1; intento <= 4; intento++) {
+      const p = await abrir(ctx, `/estaciones/${estacion}`);
+      cambio = await cambiarDePestana(p);
+      await p.close();
+      if (!cambio.esqueleto) break;
+    }
+    expect(cambio!.esqueleto, "la pestaña tardó más que el esqueleto en las cuatro pasadas").toBe(false);
+    expect(cambio!.hechas.length).toBeGreaterThanOrEqual(1);
+    expect(nombres(cambio!.hechas.flat())).toEqual(expect.arrayContaining(["apagar", "entrar"]));
+  });
+
+  it("si la pestaña tarda, sale el esqueleto y la página llega sin fundido", async () => {
     const p = await abrir(ctx, `/estaciones/${estacion}`);
-    const hechas = await cambiarDePestana(p);
-    expect(hechas.length).toBeGreaterThanOrEqual(1);
-    expect(nombres(hechas.flat())).toEqual(expect.arrayContaining(["apagar", "entrar"]));
+    const destino = await p.locator("nav[data-pestanas] li:nth-child(2) a").getAttribute("href");
+    // La respuesta de la pestaña tarda 400 ms, más que los 150 ms del esqueleto.
+    await p.route(
+      (url) => url.pathname === destino,
+      async (ruta) => {
+        await new Promise((listo) => setTimeout(listo, 400));
+        await ruta.continue();
+      },
+    );
+    const { hechas, esqueleto } = await cambiarDePestana(p);
+    expect(esqueleto).toBe(true);
+    // El esqueleto ya ocultó la página vieja: React cancela la transición de la pestaña (con
+    // animaciones de duración 0 propias) y nada se funde.
+    expect(queSeMueven(hechas.flat())).toEqual([]);
+    expect(nombres(hechas.flat())).not.toContain("entrar");
     await p.close();
   });
 
@@ -243,7 +286,7 @@ describe.skipIf(!navegador)("con «reducir movimiento» no se anima nada", () =>
 
   it("ni al cambiar de pestaña, ni al cerrar el panel, ni al marcar una tarea hay transiciones de vista que se muevan", async () => {
     const estacionP = await abrir(ctx, `/estaciones/${estacion}`);
-    expect(queSeMueven((await cambiarDePestana(estacionP)).flat())).toEqual([]);
+    expect(queSeMueven((await cambiarDePestana(estacionP)).hechas.flat())).toEqual([]);
     await estacionP.close();
 
     const panel = await abrir(ctx, "/referencia/componentes/panel-derecho");

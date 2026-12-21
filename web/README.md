@@ -2638,7 +2638,9 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
     `transitionTypes={[TIPO_PESTANA]}`, `transiciones-vista.ts`), la página se funde con la
     siguiente. Es una transición de vista (`<ViewTransition>` de React): solo donde el
     navegador la tiene y con JavaScript; si no, el cambio es de golpe y todo funciona igual.
-    El resto de la pantalla no se funde;
+    El resto de la pantalla no se funde. Si la pestaña tarda más que el esqueleto (150 ms),
+    no hay fundido: la página vieja ya se ha ocultado tras el esqueleto y React cancela la
+    transición, así que la nueva llega de golpe en su sitio;
   - el **esqueleto** de una página que tarda tiene la forma de lo que llega (título,
     pestañas, tarjetas con sus teselas de medida) y entra apagándose.
 
