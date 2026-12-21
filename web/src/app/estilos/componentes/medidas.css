@@ -132,6 +132,28 @@
   outline-offset: calc(var(--grosor-fino) * -1);
 }
 
+/* Dentro de una tarjeta caducada (la caja no responde) las cifras son de hace un rato: bajan
+   de peso para que no se lean como de ahora. Tinta secundaria en vez del color de su magnitud
+   (también la muestra del rótulo), y sin el anillo ni el color de fuera de consigna, que ya no
+   es actual; la palabra y la forma del estado siguen ahí. */
+.tarjeta-caducada .medida[data-medida] {
+  --magnitud: var(--texto-secundario);
+}
+
+/* También las secundarias (VPD, rocío, sustrato), que van en tinta normal. */
+.tarjeta-caducada .medidas .medida[data-medida] > dt + dd {
+  color: var(--texto-secundario);
+}
+
+.tarjeta-caducada .medida[data-frente]:not([data-tamano="enorme"]):not([data-frente="sin datos"]) {
+  outline: none;
+}
+
+.tarjeta-caducada .medida-estado[data-estado] {
+  color: var(--texto-secundario);
+  font-weight: var(--peso-normal);
+}
+
 /* La forma de un estado (● ▼ ▲ ○ en una medida, ● ○ ‖ ◆ en una salida), en su hueco fijo. */
 .forma-estado {
   display: inline-block;

@@ -14,6 +14,14 @@ publica: [docs/publicar.md](docs/publicar.md).
   se desvanece y, si por ahí queda fuera una pestaña con marca, enseña la forma de la más grave
   (▲, ✕, ●). La pestaña de la página se centra al cargar y al pasar de una a otra, sin mover la
   página en vertical. Sin JavaScript, la fila se desplaza como antes.
+- (web) **«Ahora» de una estación dice cada problema una vez y avisa cuando los datos son
+  viejos.** Con la caja sin responder, la tarjeta de «Ahora» y la de «Diagnóstico» llevan un
+  aviso con la hora de sus medidas («Estas medidas son de las 08:12 (hace 3 h): la caja no
+  responde.») y las cifras se atenúan: tinta secundaria, sin el color de su magnitud ni el
+  anillo de fuera de consigna. Un problema que ya sale como aviso arriba (el depósito por
+  rellenar, sin agua o con la bomba bloqueada) conserva en «Qué hacer con la caja» su icono,
+  su texto y su enlace, pero sin el fondo tintado; la pausa y lo que está a mano, que solo
+  salen ahí, siguen con su tono.
 - (web) **@bardioc/ui 0.11.4.** Sin cambios a la vista (los tokens son idénticos). El catálogo
   «Bardioc en setops» y el README apuntan lo que se decide no usar de esa versión (`Tile`,
   `FacetedFilter`, el `details` de `StatusLabel`, `CopyButton`, `AlertDialog` y `Sonner`) y por qué.

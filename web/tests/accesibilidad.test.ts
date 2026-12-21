@@ -397,6 +397,8 @@ const PARES_TEXTO: [texto: string, fondo: string, donde: string][] = [
   ["texto-secundario", "superficie-fondo", ".meta, .ayuda, .vacio sobre el fondo"],
   ["texto-secundario", "superficie-papel", ".meta en tarjetas, ejes de las gráficas"],
   ["texto-secundario", "superficie-hundida", "rótulo de una medida (.medida dt)"],
+  // Con la caja sin responder, la cifra de cada tesela baja a la tinta secundaria (medidas.css).
+  ["texto-secundario", "superficie-hundida", "cifra atenuada de una tesela caducada (.tarjeta-caducada .medida)"],
   ["texto-secundario", "superficie-elevada", "meta en un diálogo"],
   ["texto-secundario", "acento-fondo", ".estado-actuador .detalle encendido"],
   ["texto-secundario", "aviso-fondo", ".estado-actuador.tono-alerta .detalle"],
