@@ -76,11 +76,30 @@
   justify-self: start;
 }
 
-/* En estrecho la fila del título no puede partirse (tests/e2e/movil.e2e.ts): «En orden» no se
-   pinta (lo dice que no haya nada), y lo demás va solo con su forma y su cifra. */
+/* «En orden · 1 mantenimiento» (`data-mantenimientos`): el texto largo en ancho; en estrecho,
+   a la vista el corto («1 mant.», oculto al lector) y el largo solo para el lector. */
+.estado-general-corto {
+  display: none;
+}
+
+/* En estrecho la fila del título no puede partirse (tests/e2e/movil.e2e.ts): «En orden» a secas
+   no se pinta (lo dice que no haya nada); con un mantenimiento pendiente, sí, en corto. */
 @media (width <= 40rem) {
-  .estado-general[data-estado-general="bien"] {
+  .estado-general[data-estado-general="bien"]:not([data-mantenimientos]) {
     display: none;
+  }
+
+  .estado-general-largo {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  .estado-general-corto {
+    display: inline;
   }
 }
 

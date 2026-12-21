@@ -208,6 +208,82 @@ describe("ordenar la barra con el dedo", () => {
   });
 });
 
+describe("«En orden · 1 mantenimiento»: la caja de la demo con el depósito por rellenar", () => {
+  /** La caja de la demo con un mantenimiento vencido y nada más pendiente (caja1, el depósito). */
+  const conMantenimiento = () =>
+    primerId(
+      `SELECT e.id FROM estaciones e
+        WHERE EXISTS (SELECT 1 FROM alertas a WHERE a.estacion_id = e.id AND a.estado = 'activa' AND a.regla = 'mantenimiento')
+          AND NOT EXISTS (SELECT 1 FROM alertas a WHERE a.estacion_id = e.id AND a.estado = 'activa' AND a.regla <> 'mantenimiento')
+        ORDER BY e.id`,
+    );
+
+  it.skipIf(!navegador)("a 390 px, el chip se pinta en corto, se abre con «Apuntarlo» y la fila del título no se parte", async () => {
+    const estacion = conMantenimiento();
+    const p = await contexto.newPage();
+    try {
+      await p.goto(`${e.url}/estaciones/${estacion}`, { waitUntil: "load" });
+      const chip = p.locator("[data-cabecera-seccion] [data-estado-general][data-mantenimientos]");
+      expect(await chip.isVisible()).toBe(true);
+      expect(await chip.getAttribute("data-estado-general")).toBe("bien");
+      // Lo que se ve, en corto; el lector sigue leyendo el largo y el motivo.
+      expect(await chip.locator("[data-texto-estado=corto]").isVisible()).toBe(true);
+      expect((await chip.locator("[data-texto-estado=corto]").innerText()).trim()).toBe("1 mant.");
+      expect((await chip.locator("[data-texto-estado=largo]").boundingBox())!.width).toBeLessThanOrEqual(1);
+      expect(await p.getByRole("button", { name: /En orden · 1 mantenimiento ?: Toca rellenar el depósito/ }).count()).toBe(1);
+      // El nombre de la caja se lee entero: el chip no lo recorta.
+      const h1 = p.locator("[data-cabecera-seccion] h1");
+      expect(await h1.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+      if (process.env.SETOPS_E2E_CAPTURAS) await p.screenshot({ path: path.join(process.env.SETOPS_E2E_CAPTURAS, "cabecera-390.png") });
+      // La fila del título: el nombre y el chip a la misma altura.
+      const titulo = await p.locator("[data-cabecera-seccion] h1").boundingBox();
+      const caja = await chip.boundingBox();
+      expect(Math.abs(titulo!.y + titulo!.height / 2 - (caja!.y + caja!.height / 2))).toBeLessThan(TOQUE / 2);
+      expect((await medir(p, TOQUE)).filasCabecera).toBeLessThanOrEqual(2);
+
+      await p.locator("[data-cabecera-seccion] [data-abrir-estado-general]").tap();
+      const lista = p.locator("[data-cabecera-seccion] [data-lista-estado-general]");
+      await expect.poll(() => lista.isVisible()).toBe(true);
+      expect(await lista.locator("li").count()).toBe(1);
+      expect(await lista.locator("a", { hasText: "Apuntarlo" }).getAttribute("href")).toMatch(new RegExp(`/estaciones/${estacion}/mantenimiento#mantenimiento$`));
+    } finally {
+      await p.close();
+    }
+  });
+
+  it.skipIf(!navegador)("en ancho, «En orden · 1 mantenimiento» en la cabecera y en «Estaciones»; la tesela del inicio, sin tinte de aviso", { timeout: 120_000 }, async () => {
+    const estacion = conMantenimiento();
+    const ancho = await navegador!.newContext({ viewport: { width: 1280, height: 900 }, locale: "es-ES" });
+    try {
+      const p = await ancho.newPage();
+      for (const [ruta, donde] of [
+        [`/estaciones/${estacion}`, "[data-cabecera-seccion]"],
+        ["/estaciones", `li[data-estacion]:has(a[href$="/estaciones/${estacion}"])`],
+      ] as const) {
+        await p.goto(`${e.url}${ruta}`, { waitUntil: "load" });
+        const zona = p.locator(donde).first();
+        const chip = zona.locator("[data-estado-general][data-mantenimientos]");
+        expect((await chip.innerText()).replace(/\s+/g, " ").trim(), ruta).toMatch(/^✓? ?En orden · 1 mantenimiento : Toca rellenar el depósito$/);
+        await zona.locator("[data-abrir-estado-general]").click();
+        const lista = zona.locator("[data-lista-estado-general]");
+        await expect.poll(() => lista.isVisible(), { message: ruta }).toBe(true);
+        expect(await lista.locator("a", { hasText: "Apuntarlo" }).count(), ruta).toBe(1);
+        if (process.env.SETOPS_E2E_CAPTURAS) await p.screenshot({ path: path.join(process.env.SETOPS_E2E_CAPTURAS, `ancho-${ruta.replaceAll("/", "_")}.png`) });
+        await p.keyboard.press("Escape");
+      }
+      // En la demo, «/» es la promoción y el panel de inicio está en «/inicio».
+      await p.goto(`${e.url}/inicio`, { waitUntil: "load" });
+      const tesela = p.locator(`[data-tesela="${estacion}"]`);
+      expect(await tesela.getAttribute("data-nivel")).toBe("bien");
+      // Sin variante de aviso ni de peligro (`varianteTesela` mira el nivel, que sigue «bien»).
+      expect(await tesela.getAttribute("class")).not.toMatch(/aviso|peligro/);
+      expect(await tesela.locator("[data-estado-general]").innerText()).toContain("1 mantenimiento");
+    } finally {
+      await ancho.close();
+    }
+  });
+});
+
 describe("el «⋯» de la cabecera en el móvil", () => {
   it.skipIf(!navegador)("abre las acciones de la sección (y «Editar vista») y se cierra con Escape", async () => {
     const estacion = primerId("SELECT id FROM estaciones ORDER BY id");
