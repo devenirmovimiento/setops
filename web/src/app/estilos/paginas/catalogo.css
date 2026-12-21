@@ -36,6 +36,13 @@
   max-inline-size: calc(12 * var(--espacio-7));
 }
 
+/* Un ejemplo que se pinta como en un móvil: es su propio contenedor `contenido`, así que las
+   reglas de `@container contenido (width <= 40rem)` de las piezas valen dentro (el dibujo de la
+   caja y la lista de salidas de «Ahora»). */
+.ejemplo-movil {
+  container: contenido / inline-size;
+}
+
 .ejemplo-nombre {
   margin: 0;
 }
