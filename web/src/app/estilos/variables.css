@@ -229,6 +229,9 @@
   /* De la página, de abajo arriba. */
   --capa-saltar: 10;
   --capa-cabecera: 20;
+  /* La barra de «Aplicar a la estación» pegada abajo (barra-aplicar.css): encima del
+     contenido, debajo de la navegación de abajo del móvil, que nunca tapa. */
+  --capa-barra-aplicar: 22;
   --capa-nav-inferior: 24;
   --capa-accion: 25;
   --capa-cabecera-menu: 26;

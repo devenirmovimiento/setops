@@ -42,7 +42,7 @@ import { enlaceCon } from "@/lib/vista";
 import { cambiarComposicion, type EstadoAccionComposicion } from "../estaciones/[id]/acciones";
 import { MensajeResultado } from "./compartidos";
 import { useBaseEditable } from "./usar-base-editable";
-import { Boton } from "./boton";
+import { BarraAplicar } from "./barra-aplicar";
 import { Campo } from "./campo";
 import { Aviso } from "./aviso";
 import { useAccionFormulario } from "./usar-accion-formulario";
@@ -531,25 +531,22 @@ export function FormularioComposicion({
         </>
       ) : null}
 
-      <div className="fila">
-        <Boton type="submit" disabled={enviando || !modificado || errores.length > 0 || (cambiaPlaca && !confirmado)}>
-          {enviando ? "Guardando…" : cambiaPlaca || !modificado ? "Guardar y reiniciar la estación" : "Guardar"}
-        </Boton>
-        <Boton type="button" variante="secundario" onClick={() => setValores(valoresBase)} disabled={!modificado}>
-          Deshacer cambios
-        </Boton>
-        <span className="ayuda">
-          {!modificado
-            ? "El formulario muestra lo declarado en la estación."
-            : errores.length > 0
-              ? "Corrige lo que la estación no aceptaría."
-              : cambiaPlaca
-                ? confirmado
-                  ? "Al guardar, la estación se reinicia y deja de responder unos segundos."
-                  : "Marca la casilla de confirmación para poder guardar."
-                : "Solo cambian las piezas: la estación no se reinicia."}
-        </span>
-      </div>
+      <BarraAplicar
+        enviando={enviando}
+        modificado={modificado}
+        errores={errores.length > 0}
+        bloqueado={cambiaPlaca && !confirmado}
+        texto={cambiaPlaca || !modificado ? "Guardar y reiniciar la estación" : "Guardar"}
+        textoOcupado="Guardando…"
+        motivo={
+          cambiaPlaca
+            ? confirmado
+              ? "Al guardar, la estación se reinicia y deja de responder unos segundos."
+              : "Marca la casilla de confirmación para poder guardar."
+            : "Solo cambian las piezas: la estación no se reinicia."
+        }
+        deshacer={() => setValores(valoresBase)}
+      />
 
       <MensajeResultado resultado={resultado}>
         {resultado?.ok && resultado.cambiadas?.length ? (

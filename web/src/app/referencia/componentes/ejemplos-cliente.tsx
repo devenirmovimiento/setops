@@ -11,6 +11,8 @@ import { DialogoConfirmar, useConfirmacion } from "@/app/componentes/dialogo-con
 import { DialogoPaleta } from "@/app/componentes/paleta";
 import { accionDeEjemplo } from "./acciones";
 import { Boton } from "@/app/componentes/boton";
+import { BarraAplicar } from "@/app/componentes/barra-aplicar";
+import { Campo } from "@/app/componentes/campo";
 
 /** `useConfirmacion()`: el modal dentro de un manejador, y lo que se respondió. */
 export function EjemploConfirmacion() {
@@ -94,6 +96,43 @@ export function EjemploBotonConfirmar() {
       objeto="la anotación de ejemplo"
       aviso="Es un ejemplo: no se borra nada. Aquí se dice lo que se pierde."
     />
+  );
+}
+
+/**
+ * `BarraAplicar`: cambia la cifra y la barra se activa, cuenta el cambio y se queda pegada abajo
+ * mientras se ve el formulario. «Aplicar» no envía nada: es un ejemplo.
+ */
+export function EjemploBarraAplicar() {
+  const BASE = "85";
+  const [base, setBase] = useState(BASE);
+  const [valor, setValor] = useState(BASE);
+  const modificado = valor.trim() !== base;
+  const numero = Number(valor.replace(",", "."));
+  const errores = modificado && !(Number.isFinite(numero) && numero >= 50 && numero <= 100);
+  return (
+    <form
+      className="formulario-consignas"
+      data-ejemplo-barra-aplicar
+      noValidate
+      onSubmit={(e) => {
+        e.preventDefault();
+        setBase(valor.trim());
+      }}
+    >
+      <div className="campos">
+        <Campo
+          etiqueta="Humedad mínima"
+          unidad="%"
+          estado={modificado ? "cambiado" : undefined}
+          error={errores ? "Entre 50 y 100 %." : undefined}
+          ayuda={errores ? undefined : "De 50 a 100 %."}
+        >
+          <input id="ejemplo-barra-aplicar" name="humedad" inputMode="decimal" autoComplete="off" value={valor} onChange={(e) => setValor(e.target.value)} />
+        </Campo>
+      </div>
+      <BarraAplicar enviando={false} modificado={modificado} cambios={modificado ? 1 : 0} errores={errores} deshacer={() => setValor(base)} />
+    </form>
   );
 }
 

@@ -176,6 +176,7 @@ export const CAPAS: readonly (readonly [string, string])[] = [
   ["capa-esquina", "dentro de un componente: lo fijo en dos sentidos, encima del rótulo"],
   ["capa-saltar", "«Saltar al contenido»"],
   ["capa-cabecera", "la cabecera de sección pegada arriba"],
+  ["capa-barra-aplicar", "«Aplicar a la estación» pegada abajo con cambios sin aplicar"],
   ["capa-nav-inferior", "la navegación de abajo del móvil"],
   ["capa-accion", "el botón de acción del móvil"],
   ["capa-cabecera-menu", "la cabecera con el menú del móvil abierto"],

@@ -1,0 +1,46 @@
+/* 4. Componentes · Barra de aplicar (`barra-aplicar.tsx`): «Aplicar a la estación», «Deshacer cambios» y el estado, al final de los formularios que cambian algo en la placa. */
+
+/* Sin cambios, una fila más del formulario, en su sitio: no pinta nada propio. */
+
+/* Con cambios sin aplicar, pegada al borde de abajo del área de contenido (la ventana, o el
+   cuerpo del panel derecho, que tiene su propio desplazamiento) mientras se ve algo del
+   formulario: el botón queda a mano en formularios de más de una pantalla. */
+.barra-aplicar[data-pendiente] {
+  position: sticky;
+  bottom: 0;
+  z-index: var(--capa-barra-aplicar);
+  padding: var(--espacio-4) var(--espacio-5);
+  background: var(--superficie-elevada);
+  border: var(--grosor-fino) solid var(--borde-sutil);
+  border-radius: var(--radio);
+  box-shadow: var(--sombra-1);
+}
+
+/* En pantallas sin barra lateral, encima de la navegación de abajo, que no tapa; con el teclado
+   en pantalla la navegación se oculta (acciones-rapidas.css) y la barra baja al borde. Dentro del
+   panel derecho, que tapa la navegación, al borde de su cuerpo. */
+@media (width < 56rem) {
+  body.con-barra .barra-aplicar[data-pendiente] {
+    bottom: var(--alto-nav-inferior);
+  }
+
+  body.con-barra:has(:is(input:not([type="checkbox"], [type="radio"], [type="file"]), textarea, select):focus) .barra-aplicar[data-pendiente] {
+    bottom: 0;
+  }
+}
+
+/* En el cuerpo del panel derecho, pegada al borde de abajo del panel y no al de su relleno
+   (--espacio-7 abajo, panel-derecho.css): que no asome el formulario por debajo. Va después de
+   lo de arriba para ganarle también en pantallas estrechas, donde el panel tapa la navegación. */
+.panel-derecho-cuerpo .barra-aplicar[data-pendiente],
+body.con-barra .panel-derecho-cuerpo .barra-aplicar[data-pendiente],
+body.con-barra:has(:is(input:not([type="checkbox"], [type="radio"], [type="file"]), textarea, select):focus) .panel-derecho-cuerpo .barra-aplicar[data-pendiente] {
+  bottom: calc(-1 * var(--espacio-7));
+}
+
+/* En papel no hay nada que aplicar. */
+@media print {
+  .barra-aplicar {
+    display: none;
+  }
+}

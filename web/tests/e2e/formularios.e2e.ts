@@ -17,11 +17,13 @@ const navegador: Browser | null = await abrirNavegador(import.meta.url);
 let e: EntornoE2E;
 let contexto: BrowserContext;
 let bloqueA = 0;
+let caja1 = 0;
 
 beforeAll(async () => {
   if (!navegador) return;
   e = await arrancarEntorno([{ nombre: "caja1" }, { nombre: "caja2" }], (db, estaciones) => {
     const ahora = Math.floor(Date.now() / 1000);
+    caja1 = estaciones.caja1.id;
     bloqueA = crearCultivo(estaciones.caja1.id, { nombre: "Bloque A", inicio: ahora - 86_400 }, db).id;
   });
   contexto = await navegador.newContext({ viewport: { width: 1280, height: 900 }, locale: "es-ES" });
@@ -193,5 +195,69 @@ describe.skipIf(!navegador)("los formularios no pierden lo escrito cuando el ser
     await p.waitForLoadState("load");
     await expect.poll(async () => (await (await e.pedir(`/cultivos/${bloqueA}/diario`)).text()).includes("Anotada sin JavaScript")).toBe(true);
     await sinJs.close();
+  });
+
+  it("las consignas sin JavaScript se aplican con «Aplicar a la estación» como antes", { timeout: 60_000 }, async () => {
+    const sinJs = await navegador!.newContext({ javaScriptEnabled: false, locale: "es-ES" });
+    const p = await sinJs.newPage();
+    await p.goto(`${e.url}/estaciones/${caja1}/configuracion`);
+    const f = await formulario(p, 'form[data-formulario="aplicar"]');
+    const boton = f.getByRole("button", { name: "Aplicar a la estación" });
+    // Sin JavaScript no se desactiva: la estación valida lo que llega.
+    expect(await boton.isDisabled()).toBe(false);
+    await boton.click();
+    await p.waitForLoadState("load");
+    expect(await p.locator('form[data-formulario="aplicar"] [data-resultado]').count()).toBeGreaterThan(0);
+    await sinJs.close();
+  });
+});
+
+describe.skipIf(!navegador)("la barra de «Aplicar a la estación» (barra-aplicar.tsx)", () => {
+  it("a 390 px, con un cambio en las consignas queda a la vista sin desplazarse y sin tapar la navegación de abajo; al deshacer, vuelve a su sitio", { timeout: 60_000 }, async () => {
+    const movil = await navegador!.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: "es-ES" });
+    const p = await abrir(`/estaciones/${caja1}/configuracion`, movil);
+    const f = await formulario(p, 'form[data-formulario="aplicar"]');
+    const barra = f.locator("[data-barra-aplicar]");
+    const aplicar = barra.getByRole("button", { name: "Aplicar a la estación" });
+    // Hidratada y sin cambios: el botón principal, desactivado; la barra, en su sitio.
+    expect(await aplicar.isDisabled()).toBe(true);
+    expect(await barra.getAttribute("role")).toBe("group");
+    expect(await barra.getAttribute("aria-label")).toBeTruthy();
+    expect(await barra.evaluate((el) => getComputedStyle(el).position)).toBe("static");
+
+    // El primer campo arriba de la pantalla: el final del formulario queda varias pantallas abajo.
+    const campo = f.locator('input[inputmode="decimal"]').first();
+    await campo.evaluate((el) => el.scrollIntoView({ block: "start" }));
+    const antes = Number((await campo.inputValue()).replace(",", "."));
+    await campo.fill(String(antes - 1));
+    // Sin el teclado en pantalla (el foco fuera del campo), la navegación de abajo vuelve.
+    await p.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    const desplazado = await p.evaluate(() => window.scrollY);
+
+    await expect.poll(() => barra.getAttribute("data-pendiente")).not.toBeNull();
+    expect(await barra.locator('[role="status"]').textContent()).toContain("Un cambio sin aplicar.");
+    expect(await aplicar.isDisabled()).toBe(false);
+    const nav = (await p.locator('nav[aria-label="Principal"]').boundingBox())!;
+    expect(nav).not.toBeNull();
+    const caja = (await barra.boundingBox())!;
+    // A la vista sin desplazarse…
+    expect(await p.evaluate(() => window.scrollY)).toBe(desplazado);
+    expect(caja.y).toBeGreaterThanOrEqual(0);
+    expect(caja.y + caja.height).toBeLessThanOrEqual(844);
+    // …y encima de la navegación de abajo, sin taparla.
+    expect(caja.y + caja.height).toBeLessThanOrEqual(nav.y + 1);
+    expect(await aplicar.isVisible()).toBe(true);
+    // El botón «+» se aparta mientras hay cambios sin aplicar.
+    expect(await p.locator("[data-boton-accion]").isVisible()).toBe(false);
+
+    await barra.getByRole("button", { name: "Deshacer cambios" }).click();
+    await expect.poll(() => barra.getAttribute("data-pendiente")).toBeNull();
+    expect(await barra.evaluate((el) => getComputedStyle(el).position)).toBe("static");
+    expect(Number((await campo.inputValue()).replace(",", "."))).toBe(antes);
+    // Vuelve al final del formulario: con el primer campo arriba, fuera de la pantalla.
+    const despues = (await barra.boundingBox())!;
+    expect(despues.y).toBeGreaterThan(844);
+    expect(await barra.locator('[role="status"]').textContent()).toContain("Lo que tiene la estación.");
+    await movil.close();
   });
 });

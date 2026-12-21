@@ -24,6 +24,7 @@ import {
 } from "../estaciones/[id]/acciones";
 import { Explicacion, MensajeResultado } from "./compartidos";
 import { Boton } from "./boton";
+import { BarraAplicar } from "./barra-aplicar";
 import { Campo as CampoPrimitiva, CampoCasilla } from "./campo";
 import { DialogoConfirmar } from "./dialogo-confirmar";
 import { useBaseEditable } from "./usar-base-editable";
@@ -83,18 +84,9 @@ function Campo({
   );
 }
 
-function Botones({ enviando, modificado, hayErrores, deshacer }: { enviando: boolean; modificado: boolean; hayErrores: boolean; deshacer: () => void }) {
-  return (
-    <div className="fila">
-      <Boton type="submit" disabled={enviando || !modificado || hayErrores}>
-        {enviando ? "Aplicando…" : "Aplicar a la estación"}
-      </Boton>
-      <Boton type="button" variante="secundario" onClick={deshacer} disabled={!modificado}>
-        Deshacer cambios
-      </Boton>
-      <span className="ayuda">{modificado ? "Hay cambios sin aplicar." : "Lo que tiene la estación."}</span>
-    </div>
-  );
+/** Cuántos campos del grupo difieren de lo que tiene la estación. */
+function cambiosDe<V extends object>(valores: V, base: V): number {
+  return (Object.keys(valores) as (keyof V)[]).filter((k) => JSON.stringify(valores[k]) !== JSON.stringify(base[k])).length;
 }
 
 /** Horario de la luz: enciende y apaga a una hora (hh:mm) de la zona de la web. */
@@ -139,7 +131,13 @@ export function FormularioLuz({ estacionId, funciones }: { estacionId: number; f
           </p>
         </Explicacion>
       </fieldset>
-      <Botones enviando={f.enviando} modificado={f.modificado} hayErrores={f.hayErrores} deshacer={() => f.setValores(f.valoresBase)} />
+      <BarraAplicar
+        enviando={f.enviando}
+        modificado={f.modificado}
+        cambios={cambiosDe(f.valores, f.valoresBase)}
+        errores={f.hayErrores}
+        deshacer={() => f.setValores(f.valoresBase)}
+      />
       <MensajeResultado resultado={f.resultado} />
     </form>
   );
@@ -212,7 +210,13 @@ export function FormularioRecirculacion({
           />
         </CampoCasilla>
       </fieldset>
-      <Botones enviando={f.enviando} modificado={f.modificado} hayErrores={f.hayErrores} deshacer={() => f.setValores(f.valoresBase)} />
+      <BarraAplicar
+        enviando={f.enviando}
+        modificado={f.modificado}
+        cambios={cambiosDe(f.valores, f.valoresBase)}
+        errores={f.hayErrores}
+        deshacer={() => f.setValores(f.valoresBase)}
+      />
       <MensajeResultado resultado={f.resultado} />
     </form>
   );
@@ -271,7 +275,13 @@ export function FormularioRellenado({ estacionId, funciones }: { estacionId: num
           </p>
         </Explicacion>
       </fieldset>
-      <Botones enviando={f.enviando} modificado={f.modificado} hayErrores={f.hayErrores} deshacer={() => f.setValores(f.valoresBase)} />
+      <BarraAplicar
+        enviando={f.enviando}
+        modificado={f.modificado}
+        cambios={cambiosDe(f.valores, f.valoresBase)}
+        errores={f.hayErrores}
+        deshacer={() => f.setValores(f.valoresBase)}
+      />
       <MensajeResultado resultado={f.resultado} />
     </form>
   );
