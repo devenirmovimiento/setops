@@ -171,6 +171,33 @@ describe("las páginas principales en un móvil de 390 px", () => {
   });
 });
 
+describe("las tareas en el móvil", () => {
+  // Medía 3300 px con «Mañana» dentro del menú y el «⋯» en una fila propia bajo cada tarea.
+  it.skipIf(!navegador)("/tareas de la demo mide al menos 300 px menos, y «Mañana» y «⋯» van en la fila del título", { timeout: 120_000 }, async () => {
+    const p = await contexto.newPage();
+    try {
+      await p.goto(`${e.url}/tareas`, { waitUntil: "load" });
+      const medidas = await p.evaluate(() => ({
+        alto: document.documentElement.scrollHeight,
+        ancho: document.documentElement.scrollWidth,
+        filas: [...document.querySelectorAll("li[data-tarea]:not([data-urgencia='hecha'])")].map((li) => {
+          const titulo = li.querySelector("[data-tarea-titulo]")!.getBoundingClientRect();
+          return [...li.querySelectorAll("[data-posponer], [data-menu-acciones] > summary")].map((boton) => {
+            const r = boton.getBoundingClientRect();
+            return r.left >= titulo.right - 0.5 && r.top < titulo.bottom && r.bottom > titulo.top;
+          });
+        }),
+      }));
+      expect(medidas.filas.length).toBeGreaterThan(0);
+      expect(medidas.filas).toEqual(medidas.filas.map(() => [true, true]));
+      expect(medidas.ancho).toBeLessThanOrEqual(ANCHO);
+      expect(medidas.alto).toBeLessThanOrEqual(3300 - 300);
+    } finally {
+      await p.close();
+    }
+  });
+});
+
 describe("ordenar la barra con el dedo", () => {
   it.skipIf(!navegador)("«Ordenar» pone «Subir» y «Bajar» de 44 px; el orden se guarda y sigue al recargar", { timeout: 120_000 }, async () => {
     // Un contexto propio: la cookie del orden no llega a las demás pruebas.

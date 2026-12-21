@@ -1,13 +1,13 @@
 /* 4. Componentes · Lista de tareas (`tareas.tsx`): la tarea, marcarla hecha y lo que se despliega para apuntar una. */
 
 /* Tareas (tareas.tsx): cada una con su círculo para marcarla hecha, lo que es y, a la
-   derecha, posponer y borrar. Lo vencido y lo de hoy llevan el borde de su tono, y la fecha
+   derecha, «Mañana» y el «⋯» con el resto. Lo vencido y lo de hoy llevan el borde de su tono, y la fecha
    en negrita y del mismo color. */
 
 .tarea {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
-  gap: var(--espacio-4);
+  gap: var(--espacio-1) var(--espacio-4);
   align-items: start;
   max-width: none;
   padding: var(--espacio-4) var(--espacio-5);
@@ -46,8 +46,26 @@
   text-decoration: line-through;
 }
 
+/* «Mañana» y el «⋯» van en la fila del título, a la derecha; el detalle, los datos y los
+   botones de debajo usan también su sitio. Por eso el cuerpo no tiene caja propia: sus líneas
+   son filas de la rejilla de la tarjeta. */
+.tarea > form {
+  grid-column: 1;
+  grid-row: 1;
+}
+
 .tarea-cuerpo {
+  display: contents;
+}
+
+.tarea-cuerpo > * {
+  grid-column: 2 / -1;
   min-width: 0;
+}
+
+.tarea-cuerpo > .tarea-titulo {
+  grid-column: 2;
+  grid-row: 1;
 }
 
 .tarea-cuerpo p {
@@ -64,10 +82,13 @@
 }
 
 .tarea-acciones {
+  grid-column: 3;
+  grid-row: 1;
   display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
+  align-items: center;
   gap: var(--espacio-2);
+  /* Los botones son más altos que la línea del título: que no la separen del detalle. */
+  margin-block: calc(-1 * var(--espacio-2));
 }
 
 /* El círculo de «hecha» (BotonHecha, un Boton plano): su aspecto y su hover son estos. */
@@ -153,17 +174,7 @@
   font-weight: var(--peso-normal);
 }
 
-/* Contenido estrecho: posponer y borrar van debajo del texto de la tarea. */
 @container contenido (width <= 40rem) {
-  .tarea {
-    grid-template-columns: auto minmax(0, 1fr);
-  }
-
-  .tarea-acciones {
-    grid-column: 2;
-    justify-content: flex-start;
-  }
-
   .boton.marcar-tarea {
     width: 2rem;
     height: 2rem;
@@ -174,6 +185,13 @@
    (--toque-min). Alrededor, un borde transparente que es parte del botón; el círculo y su aro
    (del color que tendría el borde) se pintan en el fondo, con el relleno de cada estado. */
 @media (width <= 40rem), (pointer: coarse) {
+  /* Las zonas de 44 px se meten en el relleno de la tarjeta: la fila del título no crece, y
+     el círculo y los botones quedan a su altura. */
+  .tarea > form,
+  .tarea-acciones {
+    margin-block: calc(-1 * var(--espacio-4));
+  }
+
   .boton.marcar-tarea {
     --aro: var(--borde-control);
     --relleno: var(--superficie-papel);

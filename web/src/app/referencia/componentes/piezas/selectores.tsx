@@ -93,7 +93,7 @@ export function CatalogoSelectores({ ruta }: PropsPieza) {
             <MenuAcciones nombre="la tarea de ejemplo">
               <form action={accionDeEjemplo}>
                 <Boton type="submit" variante="discreto" tamano="pequeno">
-                  Posponer 1 día
+                  Posponer 1 semana
                 </Boton>
               </form>
               <BotonBorrar accion={accionDeEjemplo} campos={{ id: 1 }} objeto="la tarea de ejemplo" />

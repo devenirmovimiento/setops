@@ -375,7 +375,7 @@ describe("las tareas en pantalla", () => {
     expect(html).toContain("vencida hace 3 días");
     expect(html).toContain("2 pacas");
     // La del cultivo enlaza a él y dice que se repite.
-    expect(html).toMatch(new RegExp(`cada 3 días[\\s\\S]{0,80}href="/cultivos/${cultivo}"`));
+    expect(html).toMatch(new RegExp(`href="/cultivos/${cultivo}"[\\s\\S]{0,200}cada 3 días`));
     expect(html).toContain('aria-label="Marcar como hecha: Cosechar"');
     // Filtros con su cuenta, y las hechas, plegadas.
     expect(html).toContain('href="/tareas?tipo=compra">Compra (1)</a>');

@@ -9,6 +9,11 @@ publica: [docs/publicar.md](docs/publicar.md).
 
 ## Sin publicar
 
+- (web) **«Tareas»: «Mañana» a la vista, la fase una sola vez y sin fila para el «⋯».** En
+  `/tareas`, en la estación y en el cultivo, cada pendiente lleva «Mañana» junto al «⋯», en la
+  fila del título (posponer una semana, editar y borrar siguen en el menú). La línea de datos
+  empieza por el cultivo o la caja, como en la portada, y no repite la fase que ya dice el
+  detalle de una tarea de receta. A 390 px, `/tareas` de la demo mide unos 360 px menos.
 - (web) **«Ahora» en el móvil: el dibujo de la caja se lee y las salidas van en una línea.** En
   estrecho, los rótulos del dibujo de la caja ya no encogen con él: miden 12 px de pantalla (antes,
   unos 9 a 390 px y 8 a 320), con la misma técnica que las gráficas (`--unidades-por-px`); el de

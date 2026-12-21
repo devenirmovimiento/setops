@@ -2,6 +2,7 @@
 // bloque «Tareas» que se repite en el panel de inicio, en un cultivo y en una estación, y el
 // panel derecho de editar una (`?panel=editar-tarea-<id>`, `PanelEditarTarea`).
 
+import { Fragment } from "react";
 import Link from "@/app/componentes/enlace";
 import { listarCultivos } from "@/lib/cultivos";
 import { listarEstaciones } from "@/lib/estaciones";
@@ -48,6 +49,49 @@ export function tareaDelPanel(panel: string | null): number | null {
   return m ? Number(m[1]) : null;
 }
 
+/**
+ * La línea de datos de una tarea. Primero de quién es (cultivo o caja), como en la portada;
+ * luego el tipo, cuándo toca y cada cuánto se repite. La fase solo se añade si el detalle no
+ * la nombra ya (las tareas de receta lo hacen). La lista `compacta` conserva su orden.
+ */
+function DatosTarea({
+  tarea: t,
+  ahora_s,
+  zona,
+  conVinculo,
+  compacta,
+}: {
+  tarea: TareaConNombres;
+  ahora_s: number;
+  zona: string;
+  conVinculo: boolean;
+  compacta: boolean;
+}) {
+  const deCultivo = conVinculo && t.cultivo_id !== null ? <Link href={`/cultivos/${t.cultivo_id}`}>{t.cultivo_nombre}</Link> : null;
+  const deCaja =
+    conVinculo && t.cultivo_id === null && t.estacion_id !== null ? (
+      <Link href={`/estaciones/${t.estacion_id}/mantenimiento`}>{t.estacion_nombre}</Link>
+    ) : null;
+  const tipo = <span data-tarea-tipo>{TIPOS_TAREA[t.tipo]}</span>;
+  const cuando =
+    t.hecha_en !== null ? (
+      `hecha el ${fechaHecha.format(new Date(t.hecha_en * 1000))}`
+    ) : (
+      <span className="tarea-vence">{textoVence(t, ahora_s, zona)}</span>
+    );
+  const repite = t.repetir_dias === null ? null : `cada ${t.repetir_dias === 1 ? "día" : `${t.repetir_dias} días`}`;
+  const fase = t.fase !== null && (compacta || !t.detalle.includes(`fase «${t.fase}»`)) ? `de la fase «${t.fase}»` : null;
+  const partes = compacta ? [tipo, cuando, repite, deCultivo, fase, deCaja] : [deCultivo ?? deCaja, tipo, cuando, repite, fase];
+  return partes
+    .filter((parte) => parte !== null)
+    .map((parte, i) => (
+      <Fragment key={i}>
+        {i > 0 ? " · " : null}
+        {parte}
+      </Fragment>
+    ));
+}
+
 /** Una lista de tareas. `conVinculo`: enseña de qué cultivo o estación es cada una. */
 export function ListaTareas({
   tareas,
@@ -84,30 +128,11 @@ export function ListaTareas({
                 <input type="hidden" name="id" value={t.id} />
                 <BotonHecha titulo={t.titulo} hecha={hecha} />
               </form>
-              <div className="tarea-cuerpo pila hueco-1">
+              <div className="tarea-cuerpo">
                 <p className="tarea-titulo" data-tarea-titulo>{t.titulo}</p>
                 {t.detalle ? <p className="meta tarea-detalle" data-tarea-detalle>{t.detalle}</p> : null}
                 <p className="meta tarea-datos">
-                  <span data-tarea-tipo>{TIPOS_TAREA[t.tipo]}</span>
-                  {hecha ? (
-                    <span> · hecha el {fechaHecha.format(new Date(t.hecha_en! * 1000))}</span>
-                  ) : (
-                    <span className="tarea-vence"> · {textoVence(t, ahora_s, zona)}</span>
-                  )}
-                  {t.repetir_dias !== null ? <span> · cada {t.repetir_dias === 1 ? "día" : `${t.repetir_dias} días`}</span> : null}
-                  {conVinculo && t.cultivo_id !== null ? (
-                    <span>
-                      {" "}
-                      · <Link href={`/cultivos/${t.cultivo_id}`}>{t.cultivo_nombre}</Link>
-                    </span>
-                  ) : null}
-                  {t.fase !== null ? <span> · de la fase «{t.fase}»</span> : null}
-                  {conVinculo && t.cultivo_id === null && t.estacion_id !== null ? (
-                    <span>
-                      {" "}
-                      · <Link href={`/estaciones/${t.estacion_id}/mantenimiento`}>{t.estacion_nombre}</Link>
-                    </span>
-                  ) : null}
+                  <DatosTarea tarea={t} ahora_s={ahora_s} zona={zona} conVinculo={conVinculo} compacta={compacta} />
                 </p>
                 {!compacta && !hecha && t.mantenimiento !== null && t.estacion_id !== null ? (
                   // Hacer la tarea de un aviso ofrece apuntar el mantenimiento a la vez.
@@ -135,39 +160,44 @@ export function ListaTareas({
                 ) : null}
               </div>
               {compacta ? null : (
-                <MenuAcciones nombre={`la tarea: ${t.titulo}`} className="tarea-acciones">
+                <div className="tarea-acciones">
                   {hecha ? null : (
-                    <>
-                      {pagina ? (
-                        <EnlacePanel
-                          ruta={pagina.ruta}
-                          parametros={pagina.parametros}
-                          panel={panelEditarTarea(t.id)}
-                          variante="discreto"
-                          tamano="pequeno"
-                          aria-label={`Editar la tarea: ${t.titulo}`}
-                        >
-                          Editar
-                        </EnlacePanel>
-                      ) : null}
-                      <form action={posponer}>
-                        <input type="hidden" name="id" value={t.id} />
-                        <input type="hidden" name="dias" value="1" />
-                        <Boton type="submit" variante="discreto" tamano="pequeno" title="Pasarla a mañana (o un día más)">
-                          Posponer 1 día
-                        </Boton>
-                      </form>
-                      <form action={posponer}>
-                        <input type="hidden" name="id" value={t.id} />
-                        <input type="hidden" name="dias" value="7" />
-                        <Boton type="submit" variante="discreto" tamano="pequeno" title="Pasarla una semana">
-                          Posponer 1 semana
-                        </Boton>
-                      </form>
-                    </>
+                    // «Mañana», lo más usado, a la vista; el resto, tras el «⋯».
+                    <form action={posponer}>
+                      <input type="hidden" name="id" value={t.id} />
+                      <input type="hidden" name="dias" value="1" />
+                      <Boton type="submit" variante="discreto" tamano="pequeno" data-posponer title="Pasarla a mañana (o un día más)" aria-label={`Mañana (pasar «${t.titulo}» un día)`}>
+                        Mañana
+                      </Boton>
+                    </form>
                   )}
-                  <BotonBorrar accion={borrar} campos={{ id: t.id }} objeto={`la tarea: ${t.titulo}`} />
-                </MenuAcciones>
+                  <MenuAcciones nombre={`la tarea: ${t.titulo}`}>
+                    {hecha ? null : (
+                      <>
+                        {pagina ? (
+                          <EnlacePanel
+                            ruta={pagina.ruta}
+                            parametros={pagina.parametros}
+                            panel={panelEditarTarea(t.id)}
+                            variante="discreto"
+                            tamano="pequeno"
+                            aria-label={`Editar la tarea: ${t.titulo}`}
+                          >
+                            Editar
+                          </EnlacePanel>
+                        ) : null}
+                        <form action={posponer}>
+                          <input type="hidden" name="id" value={t.id} />
+                          <input type="hidden" name="dias" value="7" />
+                          <Boton type="submit" variante="discreto" tamano="pequeno" title="Pasarla una semana">
+                            Posponer 1 semana
+                          </Boton>
+                        </form>
+                      </>
+                    )}
+                    <BotonBorrar accion={borrar} campos={{ id: t.id }} objeto={`la tarea: ${t.titulo}`} />
+                  </MenuAcciones>
+                </div>
               )}
             </li>
           </TransicionTarea>
