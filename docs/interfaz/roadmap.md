@@ -173,6 +173,7 @@ de la sonda del sustrato, plegada dentro de «Instalación».
 - Hecho: «Aplicar a la estación» igual en todos los formularios que cambian la placa (`BarraAplicar`), pegada abajo mientras hay cambios sin aplicar y con aviso al salir de la página.
 - Hecho: las pestañas del móvil enseñan que hay más (degradado y marca en el borde) y traen la activa a la vista.
 - Hecho: todas las casillas con `CampoCasilla`, y `tests/a-mano.test.ts` no deja escribirlas a mano.
+- Hecho: el contador de alertas lleva el tono de su gravedad y «Sistema» cuenta lo mismo que la barra.
 
 ## Reglas para todas las tareas
 

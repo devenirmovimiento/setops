@@ -54,6 +54,7 @@ const {
   ordenarNav,
   numerosCajas,
   textoContadorAlertas,
+  textoEstadoAlertas,
   titulosPestana,
 } = await import("@/lib/navegacion");
 const { iconoDe } = await import("@/app/componentes/icono-nav");
@@ -295,6 +296,11 @@ describe("barra lateral", () => {
     expect(marca(renderToStaticMarkup(nav(conInsignia(2, 100))))).toBe(false);
     // Es otra cosa que el contador de alertas activas: no se mezclan.
     expect(textoContadorAlertas(2)).toBe("2 alertas activas");
+    // «Sistema» cuenta como la barra y dice aparte las pospuestas.
+    expect(textoEstadoAlertas(1, 1)).toBe("Hay 1 alerta activa y 1 pospuesta.");
+    expect(textoEstadoAlertas(2, 0)).toBe("Hay 2 alertas activas.");
+    expect(textoEstadoAlertas(0, 0)).toBe("Ahora no hay ninguna alerta activa.");
+    expect(textoEstadoAlertas(0, 2)).toBe("Ahora no hay ninguna alerta activa; 2 pospuestas.");
   });
 
   it("con menos de cinco cultivos en curso, cada uno tiene su entrada bajo «Cultivos» y se marca en sus páginas", () => {
