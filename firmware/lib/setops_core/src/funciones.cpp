@@ -54,8 +54,7 @@ void errores_de_noche(const std::vector<DetalleError>& de_noche,
 
 bool mismas_consignas(const Consignas& a, const Consignas& b) {
   return a.humedad_objetivo_pct == b.humedad_objetivo_pct &&
-         a.humedad_banda_pct == b.humedad_banda_pct && a.humedad_rafaga_s == b.humedad_rafaga_s &&
-         a.humedad_reposo_s == b.humedad_reposo_s && a.co2_maximo_ppm == b.co2_maximo_ppm &&
+         a.humedad_banda_pct == b.humedad_banda_pct && a.co2_maximo_ppm == b.co2_maximo_ppm &&
          a.temperatura_objetivo_c == b.temperatura_objetivo_c &&
          a.temperatura_banda_c == b.temperatura_banda_c &&
          a.renovacion_periodo_s == b.renovacion_periodo_s &&
@@ -204,7 +203,7 @@ bool luz_dentro(const HorarioLuz& horario, int minuto_del_dia) {
 }
 
 bool validar_funciones(const Funciones& funciones, const Consignas* consignas,
-                       std::vector<DetalleError>& errores) {
+                       std::vector<DetalleError>& errores, int reposo_caja_s) {
   size_t antes = errores.size();
   Funciones copia = funciones;
   for (const CampoEntero& campo : CAMPOS) {
@@ -232,18 +231,23 @@ bool validar_funciones(const Funciones& funciones, const Consignas* consignas,
     errores.push_back({"ciclo.noche_desde_min", "debe ser distinto de dia_desde_min"});
   }
   std::vector<DetalleError> de_noche;
-  if (!validar_consignas(funciones.ciclo.noche, de_noche)) errores_de_noche(de_noche, errores);
+  if (!validar_consignas(funciones.ciclo.noche, de_noche)) {
+    errores_de_noche(de_noche, errores);
+  } else if (reposo_caja_s >= 0) {
+    pausa_admite_reposo(funciones.ciclo.noche, reposo_caja_s,
+                        std::string(PREFIJO_NOCHE) + ".tiempos_maximos.pausa_s", errores);
+  }
   return errores.size() == antes;
 }
 
 bool combinar_funciones(const Funciones& actuales, JsonObjectConst cambios,
                         const Consignas& consignas, Funciones& resultado,
-                        std::vector<DetalleError>& errores) {
+                        std::vector<DetalleError>& errores, int reposo_caja_s) {
   size_t antes = errores.size();
   Funciones nuevas = actuales;
   aplicar(nuevas, cambios, true, errores);
   if (errores.size() != antes) return false;
-  if (!validar_funciones(nuevas, &consignas, errores)) return false;
+  if (!validar_funciones(nuevas, &consignas, errores, reposo_caja_s)) return false;
   resultado = nuevas;
   return true;
 }
@@ -278,6 +282,12 @@ std::string serializar_funciones(const Funciones& funciones) {
 bool funciones_desde_texto(const std::string& texto, Funciones& resultado) {
   JsonDocument documento;
   if (deserializeJson(documento, texto) || !documento.is<JsonObjectConst>()) return false;
+  // Un firmware anterior al 0.29.0 guardaba la ráfaga y el reposo también en las de noche.
+  JsonObject noche = documento["ciclo"]["noche"];
+  if (!noche.isNull()) {
+    RafagaAntigua descartada;
+    apartar_rafaga_antigua(noche, descartada);
+  }
   std::vector<DetalleError> errores;
   Funciones leidas = funciones_de_fabrica();
   aplicar(leidas, documento.as<JsonObjectConst>(), false, errores);

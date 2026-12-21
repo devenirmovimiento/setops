@@ -114,9 +114,10 @@ la cámara en marcha ni en una habitación cerrada con gente: le estarías dicie
       y comprobar en la caja el sentido del contacto y los tiempos.
 - [ ] **Condensación**: el SHT45 cerca del 100 % se satura. Colocarlo lejos de la niebla
       y protegido; el firmware puede usar su calentador interno para recuperarlo. Si aun
-      así la niebla seguida lo satura, probar la nebulización por ráfagas con reposo
-      (`humedad.rafaga_s` y `humedad.reposo_s`, en `docs/api.md`): falta probarla en una
-      caja real y anotar con qué valores mejora.
+      así la niebla lo satura, ajustar la nebulización por ráfagas con reposo (los ajustes
+      `atomizadores_rafaga_s` y `atomizadores_reposo_s` de la caja, de fábrica 30 y 90 s
+      desde el firmware 0.29.0; ver `docs/api.md`): falta probarla en una caja real y anotar
+      con qué valores mejora.
 
 ## Etapa de potencia y alimentación
 

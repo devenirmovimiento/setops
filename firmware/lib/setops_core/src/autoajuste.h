@@ -5,8 +5,8 @@
 // llevar la humedad hasta el objetivo sin pasarse, y la caja aprende cuánto sube:
 //
 // - Al empezar una ráfaga: duración = (objetivo − humedad) × FRACCION_DEL_CAMINO / ganancia,
-//   entre RAFAGA_AUTO_MINIMA_S y `humedad.rafaga_s` (que pasa a ser el máximo).
-// - Después, con los atomizadores apagados, se espera el reposo (`humedad.reposo_s`, o
+//   entre RAFAGA_AUTO_MINIMA_S y el ajuste `atomizadores_rafaga_s` (que pasa a ser el máximo).
+// - Después, con los atomizadores apagados, se espera el reposo (ajuste `atomizadores_reposo_s`, o
 //   REPOSO_AUTO_S si es 0) a que la niebla llegue al sensor, mirando la humedad más alta.
 // - Al acabar: ganancia medida = lo que subió (máximo − humedad al empezar) / segundos de
 //   niebla, y la ganancia pasa a la media con la anterior (PESO_MEDIDA). La primera medida
@@ -34,7 +34,7 @@ constexpr double PESO_MEDIDA = 0.5;
 // Se apunta un poco por debajo del objetivo: lo que falte lo pone la ráfaga siguiente.
 constexpr double FRACCION_DEL_CAMINO = 0.8;
 constexpr uint32_t RAFAGA_AUTO_MINIMA_S = 2;
-// Espera tras la ráfaga si `humedad.reposo_s` es 0 (siempre menor que la pausa de seguridad).
+// Espera tras la ráfaga si `atomizadores_reposo_s` es 0 (siempre menor que la pausa de seguridad).
 constexpr uint32_t REPOSO_AUTO_S = 60;
 // Con menos niebla que esto no se aprende: la medida sería sobre todo ruido.
 constexpr uint32_t NIEBLA_MINIMA_PARA_APRENDER_S = 2;

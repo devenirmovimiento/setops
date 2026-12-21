@@ -140,14 +140,14 @@ class PausaMantenimiento {
   uint32_t duracion_s_ = 0;
 };
 
-// Nebulización por ráfagas (`humedad.rafaga_s` y `humedad.reposo_s`): con la niebla
-// seguida, el SHT45 puede saturarse o la humedad pasarse de la consigna antes de que la
-// niebla se reparta por la caja. Con `reposo_s` mayor que 0 los atomizadores nebulizan
-// `rafaga_s`, se apagan `reposo_s` (motivo `reposo`) y solo entonces se vuelve a mirar la
-// histéresis: durante el reposo no se decide nada con la humedad. Con `reposo_s` a 0 (de
-// fábrica) no hay ráfagas y nada cambia.
+// Nebulización por ráfagas (ajustes `atomizadores_rafaga_s` y `atomizadores_reposo_s` de la
+// caja): con la niebla seguida, el SHT45 puede saturarse o la humedad pasarse de la consigna
+// antes de que la niebla se reparta por la caja. Con `reposo_s` mayor que 0 (de fábrica, 90)
+// los atomizadores nebulizan `rafaga_s`, se apagan `reposo_s` (motivo `reposo`) y solo
+// entonces se vuelve a mirar la histéresis: durante el reposo no se decide nada con la
+// humedad. Con `reposo_s` a 0 no hay ráfagas: niebla seguida.
 // Solo añade apagado. El tiempo máximo sigue por encima: como el reposo es más corto que
-// la pausa de seguridad (regla de las consignas), las ráfagas suman en GuardaTiempo hasta
+// la pausa de seguridad (regla entre ajustes y consignas), las ráfagas suman en GuardaTiempo hasta
 // agotar `atomizadores_s` de niebla, y entonces toca la pausa entera. Por eso
 // `sin_efecto` cuenta lo mismo que sin ráfagas: cada agotamiento son las ráfagas
 // equivalentes a un ciclo de `atomizadores_s`.
@@ -233,10 +233,18 @@ struct EntradasControl {
   // `sin_agua`.
   bool deposito_sensor = false;
   bool agua_confirmada = false;
+  // Ráfaga y reposo de la niebla (ajustes `atomizadores_rafaga_s` y `atomizadores_reposo_s`):
+  // son de la caja, los mismos con las consignas de día y con las de noche. src/main.cpp los
+  // pone en cada ciclo desde los ajustes (de fábrica 30 y 90); aquí, niebla seguida (reposo 0),
+  // lo que hace el lazo sin ajustes. El reposo se recorta siempre por debajo de la pausa de
+  // seguridad de las consignas en vigor, aunque la validación ya lo asegura.
+  int atomizadores_rafaga_s = 120;
+  int atomizadores_reposo_s = 0;
   // Autoajuste de la ráfaga de niebla (ajuste `atomizadores_autoajuste`, autoajuste.h): cada
-  // ráfaga se calcula para llegar al objetivo sin pasarse, `humedad.rafaga_s` es su máximo,
-  // con `humedad.reposo_s` a 0 se espera REPOSO_AUTO_S tras cada una, y los atomizadores
-  // dejan de pedir al llegar a `objetivo_pct` (no a objetivo + banda). Solo añade apagado.
+  // ráfaga se calcula para llegar al objetivo sin pasarse, `atomizadores_rafaga_s` es su
+  // máximo, con `atomizadores_reposo_s` a 0 se espera REPOSO_AUTO_S tras cada una, y los
+  // atomizadores dejan de pedir al llegar a `objetivo_pct` (no a objetivo + banda). Solo añade
+  // apagado.
   bool autoajuste_rafaga = false;
 };
 

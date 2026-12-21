@@ -52,8 +52,10 @@ setops::PinesFabrica pines_de_fabrica();
 // Guarda y relee para comprobar. No escribe si ya es la guardada.
 bool guardar_composicion(const setops::Composicion& composicion);
 
-// Consignas guardadas; las de fábrica si no hay ninguna o no valen.
-setops::Consignas leer_consignas();
+// Consignas guardadas; las de fábrica si no hay ninguna o no valen. Si las escribió un
+// firmware anterior al 0.29.0 y traen `humedad.rafaga_s` y `humedad.reposo_s`, se devuelven en
+// `antigua` (si no es nullptr) para migrarlas a los ajustes.
+setops::Consignas leer_consignas(setops::RafagaAntigua* antigua = nullptr);
 // Guarda y relee para comprobar. false si no quedaron escritas.
 bool guardar_consignas(const setops::Consignas& consignas);
 

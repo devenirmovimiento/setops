@@ -22,8 +22,6 @@ struct Campo {
 const Campo CAMPOS[] = {
     {"humedad", "objetivo_pct", &Consignas::humedad_objetivo_pct, nullptr, 60, 98, 0.5},
     {"humedad", "banda_pct", &Consignas::humedad_banda_pct, nullptr, 1, 10, 0.5},
-    {"humedad", "rafaga_s", nullptr, &Consignas::humedad_rafaga_s, 5, 600, 1},
-    {"humedad", "reposo_s", nullptr, &Consignas::humedad_reposo_s, 0, 600, 1},
     {"co2", "maximo_ppm", nullptr, &Consignas::co2_maximo_ppm, 400, 5000, 1},
     {"temperatura", "objetivo_c", &Consignas::temperatura_objetivo_c, nullptr, 10, 30, 0.1},
     {"temperatura", "banda_c", &Consignas::temperatura_banda_c, nullptr, 0.5, 5, 0.1},
@@ -122,7 +120,7 @@ bool grupo_con_error(const std::vector<DetalleError>& errores, const char* grupo
 
 // Reglas entre campos. Solo se miran en los grupos cuyos campos ya valen por separado,
 // para no repetir el mismo problema con dos mensajes.
-void validar_reglas(const Consignas& c, std::vector<DetalleError>& errores) {
+void validar_reglas(const Consignas& c, std::vector<DetalleError>& errores, int reposo_caja_s) {
   bool humedad_mal = grupo_con_error(errores, "humedad");
   bool temperatura_mal = grupo_con_error(errores, "temperatura");
   bool renovacion_mal = grupo_con_error(errores, "renovacion");
@@ -139,13 +137,9 @@ void validar_reglas(const Consignas& c, std::vector<DetalleError>& errores) {
       errores.push_back({"humedad", "objetivo_pct − banda_pct debe ser como mínimo 50 (es " +
                                         formatear_numero(bajo) + ")"});
     }
-    // El reposo tiene que ser más corto que la pausa de seguridad: así nunca pone a cero
-    // la cuenta del tiempo máximo, las ráfagas suman hasta agotarlo y `sin_efecto` sigue
-    // contando ciclos de `atomizadores_s` de niebla.
-    if (!tiempos_mal && c.humedad_reposo_s >= c.max_pausa_s) {
-      errores.push_back({"humedad.reposo_s", "debe ser menor que tiempos_maximos.pausa_s (" +
-                                                 std::to_string(c.max_pausa_s) + ")"});
-    }
+  }
+  if (!tiempos_mal && reposo_caja_s >= 0) {
+    pausa_admite_reposo(c, reposo_caja_s, "tiempos_maximos.pausa_s", errores);
   }
   if (!temperatura_mal) {
     double alto = c.temperatura_objetivo_c + c.temperatura_banda_c;
@@ -183,8 +177,6 @@ Consignas consignas_de_fabrica() {
   Consignas c;
   c.humedad_objetivo_pct = 90;
   c.humedad_banda_pct = 5;
-  c.humedad_rafaga_s = 120;
-  c.humedad_reposo_s = 0;
   c.co2_maximo_ppm = 800;
   c.temperatura_objetivo_c = 21;
   c.temperatura_banda_c = 1.5;
@@ -204,12 +196,22 @@ bool validar_consignas(const Consignas& consignas, std::vector<DetalleError>& er
       errores.push_back({ruta_de(campo), motivo_rango(campo)});
     }
   }
-  validar_reglas(consignas, errores);
+  validar_reglas(consignas, errores, -1);
   return errores.size() == antes;
 }
 
+bool pausa_admite_reposo(const Consignas& consignas, int reposo_caja_s, const std::string& campo,
+                         std::vector<DetalleError>& errores) {
+  if (reposo_caja_s < consignas.max_pausa_s) return true;
+  errores.push_back({campo, "debe ser mayor que el reposo de la niebla de la caja "
+                            "(atomizadores_reposo_s en /api/ajustes: " +
+                                std::to_string(reposo_caja_s) + ")"});
+  return false;
+}
+
 bool combinar_consignas(const Consignas& actuales, JsonObjectConst cambios,
-                        Consignas& resultado, std::vector<DetalleError>& errores) {
+                        Consignas& resultado, std::vector<DetalleError>& errores,
+                        int reposo_caja_s) {
   size_t antes = errores.size();
   Consignas candidatas = actuales;
 
@@ -234,7 +236,7 @@ bool combinar_consignas(const Consignas& actuales, JsonObjectConst cambios,
     }
   }
 
-  validar_reglas(candidatas, errores);
+  validar_reglas(candidatas, errores, reposo_caja_s);
   if (errores.size() != antes) return false;
   resultado = candidatas;
   return true;
@@ -262,10 +264,39 @@ std::string serializar_consignas(const Consignas& consignas) {
   return texto;
 }
 
-bool consignas_desde_texto(const std::string& texto, Consignas& resultado) {
+void apartar_rafaga_antigua(JsonObject consignas, RafagaAntigua& antigua) {
+  antigua = RafagaAntigua();
+  JsonObject humedad = consignas["humedad"];
+  if (humedad.isNull()) return;
+  JsonVariant rafaga = humedad["rafaga_s"];
+  JsonVariant reposo = humedad["reposo_s"];
+  // Los rangos de entonces: ráfaga de 5 a 600 s y reposo de 0 a 600 s, enteros.
+  auto entero = [](JsonVariant v, int minimo, int maximo, int& destino) {
+    if (v.isNull() || !v.is<double>() || v.is<bool>()) return false;
+    double numero = v.as<double>();
+    if (!std::isfinite(numero) || std::fabs(numero - std::round(numero)) > EPSILON) return false;
+    if (numero < minimo || numero > maximo) return false;
+    destino = static_cast<int>(std::lround(numero));
+    return true;
+  };
+  int rafaga_s = 0;
+  int reposo_s = 0;
+  if (entero(rafaga, 5, 600, rafaga_s) && entero(reposo, 0, 600, reposo_s)) {
+    antigua.hay = true;
+    antigua.rafaga_s = rafaga_s;
+    antigua.reposo_s = reposo_s;
+  }
+  humedad.remove("rafaga_s");
+  humedad.remove("reposo_s");
+}
+
+bool consignas_desde_texto(const std::string& texto, Consignas& resultado,
+                           RafagaAntigua* antigua) {
   JsonDocument documento;
   if (deserializeJson(documento, texto) != DeserializationError::Ok) return false;
-  if (!documento.is<JsonObjectConst>()) return false;
+  if (!documento.is<JsonObject>()) return false;
+  RafagaAntigua apartada;
+  apartar_rafaga_antigua(documento.as<JsonObject>(), apartada);
   std::vector<DetalleError> errores;
   Consignas leidas;
   if (!combinar_consignas(consignas_de_fabrica(), documento.as<JsonObjectConst>(), leidas,
@@ -273,6 +304,7 @@ bool consignas_desde_texto(const std::string& texto, Consignas& resultado) {
     return false;
   }
   resultado = leidas;
+  if (antigua != nullptr) *antigua = apartada;
   return true;
 }
 

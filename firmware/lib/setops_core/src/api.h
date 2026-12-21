@@ -42,8 +42,13 @@ constexpr const char* PRUEBA = "prueba";
 // GET y PUT /api/servicio, `fuera_de_servicio` en GET /api/estado y el motivo
 // `fuera_de_servicio`
 constexpr const char* FUERA_DE_SERVICIO = "fuera_de_servicio";
-// `humedad.rafaga_s` y `humedad.reposo_s` en /api/consignas y el motivo `reposo`
+// `humedad.rafaga_s` y `humedad.reposo_s` en /api/consignas y el motivo `reposo`. Ya no se
+// anuncia: desde la 0.29.0 la ráfaga y el reposo son ajustes de la caja (RAFAGAS_CAJA), y
+// una web anterior que viera `rafagas` los mandaría en las consignas.
 constexpr const char* RAFAGAS = "rafagas";
+// `atomizadores_rafaga_s` y `atomizadores_reposo_s` en /api/ajustes (iguales de día y de
+// noche; ya no van en /api/consignas ni en `ciclo.noche`) y el motivo `reposo`
+constexpr const char* RAFAGAS_CAJA = "rafagas_caja";
 constexpr const char* HISTORIAL = "historial";  // GET /api/historial
 constexpr const char* NOMBRE = "nombre";        // PUT /api/nombre
 // GET /api/registro y `diagnostico.arranques` en GET /api/estado
@@ -116,7 +121,7 @@ constexpr const char* const CAPACIDADES[] = {capacidad::CONSIGNAS, capacidad::OT
                                              capacidad::CALIBRACION_CO2, capacidad::PAUSA,
                                              capacidad::PRUEBA,
                                              capacidad::FUERA_DE_SERVICIO,
-                                             capacidad::RAFAGAS,
+                                             capacidad::RAFAGAS_CAJA,
                                              capacidad::HISTORIAL,
                                              capacidad::NOMBRE,
                                              capacidad::REGISTRO,

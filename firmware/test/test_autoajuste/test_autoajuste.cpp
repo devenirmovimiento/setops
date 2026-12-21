@@ -5,9 +5,11 @@
 #include <unity.h>
 
 #include <algorithm>
+#include <cstdio>
 #include <cstring>
 #include <deque>
 
+#include "ajustes.h"
 #include "autoajuste.h"
 #include "control.h"
 
@@ -35,8 +37,6 @@ Consignas consignas_de_prueba() {
   Consignas c = consignas_de_fabrica();
   c.humedad_objetivo_pct = 80;
   c.humedad_banda_pct = 5;
-  c.humedad_rafaga_s = 120;
-  c.humedad_reposo_s = 0;
   return c;
 }
 
@@ -49,6 +49,9 @@ EntradasControl entradas_con(double humedad, bool autoajuste) {
   e.co2_ppm = 600;
   e.calentador_instalado = false;
   e.autoajuste_rafaga = autoajuste;
+  // Ráfaga de 120 s como máximo y reposo 0 (REPOSO_AUTO_S con el autoajuste).
+  e.atomizadores_rafaga_s = 120;
+  e.atomizadores_reposo_s = 0;
   return e;
 }
 
@@ -60,7 +63,9 @@ struct Resultado {
 };
 
 // Hace correr el lazo `segundos` contra la caja; mide desde `desde_s`.
-Resultado correr(bool autoajuste, uint32_t segundos, uint32_t desde_s) {
+// `rafaga_s` y `reposo_s`, los ajustes de la caja; negativos, los de entradas_con().
+Resultado correr(bool autoajuste, uint32_t segundos, uint32_t desde_s, int rafaga_s = -1,
+                 int reposo_s = -1) {
   LazoControl lazo;
   CajaSimulada caja;
   Consignas consignas = consignas_de_prueba();
@@ -69,6 +74,8 @@ Resultado correr(bool autoajuste, uint32_t segundos, uint32_t desde_s) {
   for (uint32_t t = 0; t < segundos; t++) {
     caja.paso(nebulizando);
     EntradasControl e = entradas_con(caja.humedad, autoajuste);
+    if (rafaga_s >= 0) e.atomizadores_rafaga_s = rafaga_s;
+    if (reposo_s >= 0) e.atomizadores_reposo_s = reposo_s;
     e.ahora_s = t;
     const SalidasControl& s = lazo.actualizar(e, consignas);
     nebulizando = s.atomizador_a.encendido || s.atomizador_b.encendido;
@@ -169,11 +176,39 @@ void test_con_autoajuste_llega_al_objetivo_sin_pasarse_y_aprende_la_ganancia() {
   TEST_ASSERT_DOUBLE_WITHIN(0.15, 0.55, r.ganancia);
 }
 
+void test_con_la_rafaga_y_el_reposo_de_fabrica_llega_al_objetivo_sin_pasarse() {
+  // Los ajustes de fábrica (30 s de ráfaga como máximo y 90 s de reposo) con el autoajuste,
+  // también de fábrica: la caja llega a la banda y no se pasa, y aprende la ganancia.
+  const Ajustes fabrica = ajustes_de_fabrica();
+  TEST_ASSERT_TRUE(fabrica.atomizadores_autoajuste);
+  Resultado r = correr(true, 3600, 900, fabrica.atomizadores_rafaga_s,
+                       fabrica.atomizadores_reposo_s);
+  TEST_ASSERT_TRUE(r.maximo <= 85.0);
+  TEST_ASSERT_TRUE(r.minimo >= 74.0);
+  TEST_ASSERT_TRUE(r.ciclos >= 3);
+  TEST_ASSERT_DOUBLE_WITHIN(0.15, 0.55, r.ganancia);
+}
+
+void test_con_la_rafaga_de_fabrica_sin_autoajuste_se_pasa_menos_que_la_niebla_seguida() {
+  // Aunque lo aprendido no valga (aquí, sin autoajuste: cada ráfaga dura el máximo), los 30 s
+  // de tope y el reposo limitan lo que se pasa: en esta caja, unos 92,5 frente a 94,3 con la
+  // niebla seguida. Con el autoajuste (de fábrica) no se pasa de la banda.
+  const Ajustes fabrica = ajustes_de_fabrica();
+  Resultado seguida = correr(false, 3600, 0);
+  Resultado por_rafagas = correr(false, 3600, 0, fabrica.atomizadores_rafaga_s,
+                                 fabrica.atomizadores_reposo_s);
+  char texto[96];
+  snprintf(texto, sizeof(texto), "seguida %.2f, por rafagas %.2f-%.2f", seguida.maximo,
+           por_rafagas.minimo, por_rafagas.maximo);
+  TEST_MESSAGE(texto);
+  TEST_ASSERT_TRUE(por_rafagas.maximo < seguida.maximo);
+}
+
 void test_con_autoajuste_deja_de_pedir_al_llegar_al_objetivo() {
   LazoControl lazo;
   Consignas c = consignas_de_prueba();
-  c.humedad_reposo_s = 30;
   EntradasControl e = entradas_con(70.0, true);
+  e.atomizadores_reposo_s = 30;
   e.ahora_s = 0;
   TEST_ASSERT_TRUE(lazo.actualizar(e, c).atomizador_a.encendido);
   // Llega al objetivo en plena ráfaga: se apaga ya, sin esperar a objetivo + banda.
@@ -230,6 +265,8 @@ int main(int, char**) {
   RUN_TEST(test_cancelado_no_aprende_y_con_poca_niebla_tampoco);
   RUN_TEST(test_sin_autoajuste_la_niebla_seguida_se_pasa_de_la_consigna);
   RUN_TEST(test_con_autoajuste_llega_al_objetivo_sin_pasarse_y_aprende_la_ganancia);
+  RUN_TEST(test_con_la_rafaga_y_el_reposo_de_fabrica_llega_al_objetivo_sin_pasarse);
+  RUN_TEST(test_con_la_rafaga_de_fabrica_sin_autoajuste_se_pasa_menos_que_la_niebla_seguida);
   RUN_TEST(test_con_autoajuste_deja_de_pedir_al_llegar_al_objetivo);
   RUN_TEST(test_el_tiempo_maximo_sigue_mandando_con_el_autoajuste);
   RUN_TEST(test_lo_encendido_a_mano_no_cuenta_para_aprender);

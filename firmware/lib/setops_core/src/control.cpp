@@ -382,14 +382,18 @@ const SalidasControl& LazoControl::actualizar(const EntradasControl& entradas,
   // decide de nuevo desde apagado. Igual durante la pausa de mantenimiento.
   // Entre dos ráfagas de niebla la humedad no se mira: se espera a que la niebla se
   // reparta y se decide al acabar el reposo. Con `reposo_s` a 0 nunca hay reposo.
-  const uint32_t rafaga = segundos(consignas.humedad_rafaga_s);
+  // La ráfaga y el reposo son de la caja (ajustes), iguales de día y de noche.
+  const uint32_t rafaga = segundos(entradas.atomizadores_rafaga_s);
   const bool autoajuste = entradas.autoajuste_rafaga;
-  // Con el autoajuste siempre hay reposo: si `reposo_s` es 0, REPOSO_AUTO_S, y siempre por
-  // debajo de la pausa de seguridad (la misma regla que valida las consignas).
+  // Con el autoajuste siempre hay reposo: si `reposo_s` es 0, REPOSO_AUTO_S. Y siempre por
+  // debajo de la pausa de seguridad de las consignas en vigor (la misma regla que validan
+  // /api/ajustes, /api/consignas y el ciclo de noche).
+  const uint32_t reposo_maximo = pausa > 1 ? pausa - 1 : 0;
   const uint32_t reposo =
-      autoajuste && consignas.humedad_reposo_s <= 0
-          ? std::min<uint32_t>(REPOSO_AUTO_S, pausa > 1 ? pausa - 1 : 0)
-          : segundos(consignas.humedad_reposo_s);
+      std::min<uint32_t>(autoajuste && entradas.atomizadores_reposo_s <= 0
+                             ? REPOSO_AUTO_S
+                             : segundos(entradas.atomizadores_reposo_s),
+                         reposo_maximo);
   const bool con_ajuste = autoajuste && entradas.sht45_ok && !en_pausa && reposo > 0;
   if (con_ajuste) {
     // Lo que hicieron los atomizadores desde el ciclo anterior. Encendidos a mano o por una
