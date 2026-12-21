@@ -1874,8 +1874,16 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   | Zona de peligro | «Quitar de la lista…» (`#quitar`) |
 
   **Un problema, un sitio con color.** En «Ahora», la zona de avisos de arriba (alertas,
-  avisos de la estación y mantenimiento vencido, este con «Apuntarlo») lleva el color y la
-  acción principal. Si el mismo problema sale también en «Qué hacer con la caja» (el depósito
+  avisos de la estación y mantenimiento vencido) lleva el color y la acción principal. El
+  aviso de un mantenimiento vencido lleva su título en negrita («Toca rellenar el depósito»),
+  el detalle debajo y una fila de acciones: **Hecho hoy** (un formulario que lo apunta ahí
+  mismo, sin nota, y resuelve su alerta; la misma acción que «Apuntarlo» del centro de
+  alertas), «Crear tarea» y «Con nota o repuesto», que lleva a su tarjeta de «Mantenimiento».
+  Si su alerta está pospuesta en el centro de alertas, no es aviso: una línea discreta dice
+  «Depósito de agua: pospuesto hasta el mar, 22 dic, 08:00 · Reanudar en el centro de
+  alertas», no cuenta para la marca de la pestaña «Mantenimiento», la fila «Depósito» de «Qué
+  hacer con la caja» va sin icono y con «Pospuesto hasta…», y su tarjeta sigue diciendo «Toca
+  ya» con esa nota; al vencer el plazo, todo vuelve. Si el mismo problema sale también en «Qué hacer con la caja» (el depósito
   vencido, sin agua o con la bomba bloqueada), su fila conserva el icono, el texto y el enlace
   pero no el fondo tintado (`data-arriba` en vez de `data-tono`); las filas cuyo problema solo
   sale ahí (la pausa, lo que está a mano) conservan su tono, y la marca de la pestaña

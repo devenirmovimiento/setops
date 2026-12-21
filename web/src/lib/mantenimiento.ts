@@ -385,6 +385,18 @@ export function textoUmbral(umbral: number, unidad: UnidadUso): string {
   return `${unidad === "dias" ? "a los" : "a las"} ${textoUso(umbral, unidad)}`;
 }
 
+/**
+ * Lo vencido que pide atención: todo lo vencido menos lo que tiene su alerta pospuesta
+ * (`pospuestos`, tipo → hasta cuándo; `mantenimientosPospuestos` en src/lib/alertas.ts). Es lo
+ * que sale como aviso en «Ahora» y lo que cuenta la marca de la pestaña «Mantenimiento».
+ */
+export function vencidosSinPosponer(
+  estado: EstadoMantenimiento[],
+  pospuestos: Partial<Record<TipoMantenimiento, number>>,
+): EstadoMantenimiento[] {
+  return estado.filter((e) => e.vencido && pospuestos[e.tipo] === undefined);
+}
+
 /** Título y mensaje de la alerta (y del aviso del panel) de un mantenimiento vencido. */
 export function textosVencido(e: EstadoMantenimiento): { titulo: string; mensaje: string } {
   const desde = e.ultimo ? "desde la última vez" : "desde el alta de la estación (nunca se ha apuntado)";

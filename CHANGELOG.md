@@ -9,6 +9,12 @@ publica: [docs/publicar.md](docs/publicar.md).
 
 ## Sin publicar
 
+- (web) **Los avisos de mantenimiento de «Ahora» se apuntan en un toque y respetan lo pospuesto.**
+  El aviso de un mantenimiento vencido dice «Toca rellenar el depósito» en negrita, el detalle
+  debajo y lleva «Hecho hoy» (funciona sin JavaScript), «Crear tarea» y «Con nota o repuesto»;
+  antes había que seguir «Apuntarlo» hasta la subpágina «Mantenimiento». Con su alerta pospuesta
+  en el centro de alertas, ya no sale en ámbar: una línea dice hasta cuándo, la pestaña
+  «Mantenimiento» va sin marca y la fila «Depósito» dice «Pospuesto hasta…»; vuelve al vencer.
 - (web) **«En orden» solo cuando no hay nada pendiente.** Una caja sin alertas ni avisos pero con
   un mantenimiento vencido (sin posponer) ya no dice «✓ En orden» junto a «Alerta: toca rellenar
   el depósito»: el chip dice «En orden · 1 mantenimiento» y se abre con el motivo y su

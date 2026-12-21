@@ -8,6 +8,7 @@ import { nombreReglaCallada } from "@/lib/alertas-calladas";
 import { CAPACIDADES, ORIGEN_DEPOSITO, ORIGEN_RELLENADO, bombaBloqueada } from "@/lib/api-estacion/tipos";
 import { diasTranscurridos } from "@/lib/cultivos";
 import { duracion } from "@/lib/duracion";
+import { formatearFecha } from "@/lib/fechas";
 import { esquemaDeEstado, type EsquemaCaja as DatosEsquemaCaja } from "@/lib/esquema-caja";
 import { tieneCapacidad } from "@/lib/estaciones";
 import { contextoDe, ventiladorCitaRenovacion } from "@/lib/explicacion";
@@ -102,7 +103,10 @@ export function AccionesCaja({ ctx, esquema }: { ctx: ContextoPanel; esquema: Da
   }
   if (esquema.deposito) {
     const bloqueada = bombaBloqueada(estado);
-    const vencido = mantenimiento.find((m) => m.tipo === "deposito")?.vencido ?? false;
+    // Con su alerta pospuesta, el vencido no pide atención hasta que vuelva: lo dice sin icono.
+    const pospuesto = ctx.mantenimientoPospuesto.deposito;
+    const vencidoSinPosponer = mantenimiento.find((m) => m.tipo === "deposito")?.vencido ?? false;
+    const vencido = vencidoSinPosponer && pospuesto === undefined;
     const { agua } = esquema.deposito;
     filas.push({
       clave: "deposito",
@@ -121,7 +125,9 @@ export function AccionesCaja({ ctx, esquema }: { ctx: ContextoPanel; esquema: Da
           ? "Sin agua: los atomizadores no nebulizan."
           : vencido
             ? "Toca rellenarlo."
-            : agua === true
+            : vencidoSinPosponer
+              ? `Pospuesto hasta el ${formatearFecha(pospuesto!, "diaSemanaHora", zona)}.`
+              : agua === true
               ? "Con agua."
               : "Sin aviso de rellenarlo.",
       enlace: bloqueada
@@ -200,7 +206,13 @@ export function SeccionAhora({ ctx }: { ctx: ContextoPanel }) {
     <Seccion id="ahora" titulo="Ahora" tituloSoloLector className="panel" data-estacion={estacion.nombre}>
       <AlertasActivas alertas={ctx.alertasArriba} ahora={ctx.ahora} marcar />
       <Avisos avisos={ctx.avisos} />
-      <AvisosMantenimiento estacionId={estacion.id} estado={ctx.mantenimiento} enlace={enlaceCon(rutaSeccion(estacion.id, "mantenimiento"), {}, "mantenimiento")} />
+      <AvisosMantenimiento
+        estacionId={estacion.id}
+        estado={ctx.mantenimiento}
+        pospuestos={ctx.mantenimientoPospuesto}
+        zona={zona}
+        enlace={enlaceCon(rutaSeccion(estacion.id, "mantenimiento"), {}, "mantenimiento")}
+      />
 
       {estado && esquema ? (
         <Tarjeta variante={conexion === "desconectada" ? "caducada" : "normal"}>

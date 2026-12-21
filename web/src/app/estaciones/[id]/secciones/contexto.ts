@@ -6,7 +6,7 @@
 import { cajaQueToca, estadoGeneral } from "@/lib/estado-general";
 import { colaQueToca } from "@/lib/que-toca";
 import type { ReactNode } from "react";
-import { alertasActivas, estaPospuesta } from "@/lib/alertas";
+import { alertasActivas, estaPospuesta, mantenimientosPospuestos } from "@/lib/alertas";
 import { reglasCalladas } from "@/lib/alertas-calladas";
 import { ajustesDelPanel } from "@/lib/ajustes-en-cache";
 import { fueraDeServicio } from "@/lib/api-estacion/tipos";
@@ -121,6 +121,9 @@ export async function contextoPanel(estacion: Estacion, pagina: PaginaEstacion, 
     // Lo que toca de mantenimiento sale arriba como aviso (con caché de un minuto: suma horas
     // de actividad). Sus alertas no se repiten encima: dicen lo mismo.
     mantenimiento: estadoMantenimientoEnCache(estacion.id),
+    // Los tipos de mantenimiento con su alerta pospuesta, y hasta cuándo: no salen como aviso
+    // ni marcan la pestaña «Mantenimiento» hasta que vence el plazo (una línea discreta lo dice).
+    mantenimientoPospuesto: mantenimientosPospuestos(alertas, hasta_s),
     // Tampoco las pospuestas en el centro de alertas (/actividad/alertas), hasta que venza su plazo.
     alertasArriba: alertas.filter((a) => a.regla !== "mantenimiento" && !estaPospuesta(a, hasta_s)),
     // El estado general de la caja (src/lib/estado-general.ts), con la misma cola que el inicio.

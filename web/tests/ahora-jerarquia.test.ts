@@ -74,6 +74,7 @@ function contexto(over: Partial<ContextoPanel> & { estado?: Partial<typeof ESTAD
     cultivo: null,
     cultivos: [],
     mantenimiento: [],
+    mantenimientoPospuesto: {},
     hasta_s: AHORA / 1000,
     zona: ZONA,
     avisos: [],
@@ -96,6 +97,20 @@ describe("AccionesCaja: un problema, un sitio con color", () => {
     expect(deposito).toContain('data-arriba="aviso"');
     expect(deposito).toMatch(/<svg[^>]*aria-hidden="true"/);
     expect(deposito).toContain("Toca rellenarlo.");
+    expect(deposito).toContain("Apuntar que lo has rellenado</a>");
+  });
+
+  it("el depósito vencido con su alerta pospuesta: sin icono ni tono, y hasta cuándo", () => {
+    const ctx = contexto({
+      mantenimiento: [{ tipo: "deposito", vencido: true }] as unknown as ContextoPanel["mantenimiento"],
+      // Martes 8 de diciembre de 2026, 08:00 en Madrid.
+      mantenimientoPospuesto: { deposito: Date.UTC(2026, 11, 8, 7, 0) / 1000 },
+    });
+    const deposito = fila(renderToStaticMarkup(createElement(AccionesCaja, { ctx, esquema: ESQUEMA })), "deposito");
+    expect(deposito).not.toContain("data-tono=");
+    expect(deposito).not.toContain("data-arriba=");
+    expect(deposito).not.toContain("<svg");
+    expect(deposito).toMatch(/Pospuesto hasta el mar, 8 dic\.?, 08:00\./);
     expect(deposito).toContain("Apuntar que lo has rellenado</a>");
   });
 

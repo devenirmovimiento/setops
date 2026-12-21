@@ -407,6 +407,7 @@
   :is(td, th) > a,
   :is(td, th) > .detalle-fila > a,
   .acciones-de-fila > a,
+  .aviso-acciones > a,
   p.meta > a,
   .tarea-datos a,
   .tarea-mantenimiento > a,

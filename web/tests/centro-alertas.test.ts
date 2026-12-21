@@ -7,7 +7,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { MotorAlertas, alertasActivas, alertasPendientes } from "@/lib/alertas";
+import { MotorAlertas, alertasActivas, alertasPendientes, mantenimientosPospuestos } from "@/lib/alertas";
 import { callarRegla, reglasCalladas } from "@/lib/alertas-calladas";
 import { CONSIGNAS_DE_FABRICA } from "@/lib/api-estacion/consignas";
 import type { EstadoEstacion } from "@/lib/api-estacion/tipos";
@@ -27,6 +27,7 @@ import {
 } from "@/lib/centro-alertas";
 import { abrirBaseDeDatos } from "@/lib/db";
 import { guardarEstacion, type Estacion } from "@/lib/estaciones";
+import { estadoMantenimiento, vencidosSinPosponer } from "@/lib/mantenimiento";
 import { conexionDe, type EstadoVivo } from "@/lib/recolector";
 import { tareaDeMantenimiento } from "@/lib/tareas";
 import { partesLocales } from "@/lib/zona-horaria";
@@ -477,6 +478,66 @@ describe("acciones del centro", () => {
     expect(tareaDeMantenimiento(estacion.id, "limpieza", db)).toBeNull();
     expect((await aviso())?.texto).toBe("Apuntado en caja1: limpiar la caja, hoy.");
     expect(historialAlertas(10, db).map((a) => a.id)).toEqual([alerta.id]);
+  });
+
+  it("el aviso de «Ahora» lo apunta con «Hecho hoy» y, con su alerta pospuesta, no avisa hasta que vence el plazo", async () => {
+    const { AvisosMantenimiento } = await import("../src/app/componentes/seccion-mantenimiento");
+    const motor = motorCon({ mantenimiento: { filtro_h: null, discos_h: null, calibracion_dias: null, limpieza_dias: 30 } });
+    reloj += 40 * 24 * HORA;
+    await vuelta(motor, estadoBueno());
+    const [alerta] = centroAlertas(s(), db).pendientes;
+    expect(alerta).toMatchObject({ regla: "mantenimiento", clave: "limpieza" });
+    // Lo que lee «Ahora» (contexto.ts y panel.tsx), con el reloj de cada momento.
+    const ahora = () => {
+      const estado = estadoMantenimiento(estacion.id, { db, ahora: reloj });
+      const pospuestos = mantenimientosPospuestos(alertasActivas(estacion.id, db), s());
+      return {
+        marca: vencidosSinPosponer(estado, pospuestos).length,
+        html: renderToStaticMarkup(
+          AvisosMantenimiento({ estado, enlace: "/estaciones/1/mantenimiento", estacionId: estacion.id, pospuestos, zona: ZONA }),
+        ),
+      };
+    };
+
+    // Vencido: el aviso ámbar con su título, el detalle aparte y «Hecho hoy» en un formulario
+    // (sin JavaScript se envía igual), «Crear tarea» y «Con nota o repuesto».
+    let vista = ahora();
+    expect(vista.marca).toBe(1);
+    expect(vista.html).toContain("data-mantenimiento-vencido");
+    expect(vista.html).toMatch(/<strong[^>]*>Toca limpiar la caja<\/strong><p[^>]*>Limpieza de la caja: /);
+    const form = /<form[^>]*data-hecho-hoy="limpieza"[^>]*>([\s\S]*?)<\/form>/.exec(vista.html)?.[1] ?? "";
+    expect(form).toMatch(/<button[^>]*aria-label="Hecho hoy: Limpieza de la caja"[^>]*type="submit"[^>]*>Hecho hoy<\/button>/);
+    expect(vista.html).toContain('data-crear-tarea="limpieza"');
+    expect(vista.html).toMatch(/<a[^>]*href="\/estaciones\/1\/mantenimiento"[^>]*>Con nota o repuesto<\/a>/);
+    expect(vista.html).not.toContain("data-mantenimiento-pospuesto");
+
+    // Pospuesta: sin aviso ni marca, una línea discreta con hasta cuándo y el centro de alertas.
+    posponerAlerta(alerta.id, s() + 2 * HORA / 1000, { ahora_s: s(), db });
+    vista = ahora();
+    expect(vista.marca).toBe(0);
+    expect(vista.html).not.toContain("data-mantenimiento-vencido");
+    expect(vista.html).not.toContain("Hecho hoy");
+    expect(vista.html.replaceAll("<!-- -->", "")).toMatch(
+      /<p[^>]*data-mantenimiento-pospuesto="limpieza">Limpieza de la caja: pospuesto hasta el [^<]+ · <a[^>]*href="\/actividad\/alertas"[^>]*>Reanudar en el centro de alertas<\/a><\/p>/,
+    );
+
+    // Al vencer el plazo, vuelve el aviso.
+    reloj += 2 * HORA + 1000;
+    vi.setSystemTime(reloj);
+    vista = ahora();
+    expect(vista.marca).toBe(1);
+    expect(vista.html).toContain('data-hecho-hoy="limpieza"');
+    expect(vista.html).not.toContain("data-mantenimiento-pospuesto");
+
+    // Enviar el formulario (sus campos, tal cual) lo apunta y resuelve la alerta.
+    const datos = new FormData();
+    for (const [, nombre, valor] of form.matchAll(/<input type="hidden" name="([^"]+)" value="([^"]*)"\/>/g)) datos.set(nombre, valor);
+    expect(Object.fromEntries(datos)).toEqual({ estacion_id: String(estacion.id), tipo: "limpieza" });
+    const { apuntarMantenimiento } = await acciones();
+    await apuntarMantenimiento(datos);
+    expect(estado(alerta.id)).toBe("resuelta");
+    expect((await aviso())?.texto).toBe("Apuntado en caja1: limpiar la caja, hoy.");
+    expect(ahora().html).toBe("");
   });
 });
 
