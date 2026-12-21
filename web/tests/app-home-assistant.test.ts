@@ -542,7 +542,11 @@ describe("parada (SIGTERM del Supervisor)", () => {
     dir = null;
   });
 
-  it("de verdad: arrancar.mjs sale con 0 y enseguida tras SIGTERM, con una página con el flujo de avisos abierta", async () => {
+  // Como root, arrancar.mjs se pasa al usuario `setops` de la imagen, que fuera de ella no existe
+  // (el CI propio de atlas corre los tests como root en un contenedor): ahí no se puede arrancar
+  // de verdad y la prueba se salta. Fuera de root (el PC de desarrollo, el orquestador) corre.
+  const comoRoot = typeof process.getuid === "function" && process.getuid() === 0;
+  it.skipIf(comoRoot)("de verdad: arrancar.mjs sale con 0 y enseguida tras SIGTERM, con una página con el flujo de avisos abierta", async () => {
     dir = mkdtempSync(path.join(process.env.TMPDIR ?? tmpdir(), "setops-parada-"));
     // La web, de mentira: como Next 16, con SIGTERM saldría con 143 si no fuera por
     // NEXT_MANUAL_SIG_HANDLE; el flujo de avisos mantiene vivo el proceso con su latido, y deja
