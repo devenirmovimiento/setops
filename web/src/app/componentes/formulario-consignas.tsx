@@ -29,6 +29,7 @@ import { Explicacion, MensajeResultado } from "./compartidos";
 import { useBaseEditable } from "./usar-base-editable";
 import { AyudaTermino } from "./ayuda-termino";
 import { Boton } from "./boton";
+import { BarraAplicar } from "./barra-aplicar";
 import { Campo } from "./campo";
 import { Plegable } from "./plegable";
 import { Aviso } from "./aviso";
@@ -300,14 +301,14 @@ export function FormularioConsignas({
           )}
         </div>
 
-        <div className="fila">
-          <Boton type="submit" disabled={cambiando || guardando}>
-            {cambiando ? "Aplicando…" : "Aplicar a la estación"}
-          </Boton>
-          <Boton type="button" variante="secundario" onClick={deshacer} disabled={!modificado}>
-            Deshacer cambios
-          </Boton>
-        </div>
+        <BarraAplicar
+          enviando={cambiando}
+          bloqueado={guardando}
+          modificado={modificado}
+          cambios={pendientes.length}
+          errores={!validacion.ok}
+          deshacer={deshacer}
+        />
 
         <MensajeResultado resultado={cambio} />
       </form>

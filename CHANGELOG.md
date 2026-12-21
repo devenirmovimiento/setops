@@ -9,6 +9,12 @@ publica: [docs/publicar.md](docs/publicar.md).
 
 ## Sin publicar
 
+- (web) **«Aplicar a la estación» igual en todos los formularios y siempre a la vista.** Las
+  consignas, la luz, el aire y la bomba, los ajustes de la instalación, la polaridad y la
+  composición terminan en la misma barra: el botón se desactiva sin cambios o con errores (sin
+  JavaScript se envía igual), dice cuántos cambios hay sin aplicar y, mientras los haya, se
+  queda pegada abajo, encima de la navegación del móvil y también en el panel derecho. Salir
+  de la página con cambios a medias pide confirmación.
 - (web) **«Ahora» de una estación dice cada problema una vez y avisa cuando los datos son
   viejos.** Con la caja sin responder, la tarjeta de «Ahora» y la de «Diagnóstico» llevan un
   aviso con la hora de sus medidas («Estas medidas son de las 08:12 (hace 3 h): la caja no

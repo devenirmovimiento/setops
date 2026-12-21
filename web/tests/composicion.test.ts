@@ -535,9 +535,13 @@ describe("subsección «Composición»: qué conmuta cada salida (y la potencia 
     // Sin las capacidades de pines y salidas añadidas, ni pines ni salida nueva.
     expect(form).not.toContain('name="pin_ventilador"');
     expect(form).not.toContain("data-salida-nueva");
-    // Sin cambios no pide la contraseña ni deja guardar, y no hay avisos de lo sin declarar.
+    // Sin cambios no pide la contraseña y no hay avisos de lo sin declarar. El botón va en la
+    // barra de aplicar: antes de hidratar (sin JavaScript) no se desactiva, para que el
+    // formulario se pueda enviar igual (la acción vuelve a pedir la confirmación si cambia la
+    // placa); con JavaScript, sin cambios, sí (barra-aplicar.tsx).
     expect(form).not.toContain("composicion-clave");
-    expect(form).toMatch(/<button (?=[^>]*type="submit")(?=[^>]*\sdisabled="")[^>]*>Guardar y reiniciar la estación<\/button>/);
+    expect(form).toContain("data-barra-aplicar");
+    expect(form).toMatch(/<button (?=[^>]*type="submit")(?![^>]*\sdisabled="")[^>]*>Guardar y reiniciar la estación<\/button>/);
     expect(form).not.toContain("data-sin-declarar");
     expect(form).not.toContain("data-ventilador-pwm");
   });

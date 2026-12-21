@@ -427,8 +427,12 @@ describe("modo demo", () => {
     expect(await p.locator("[data-aviso-demo]").textContent()).toContain("En la demo no se puede modificar nada");
 
     // Las consignas de una caja, en el panel derecho del panel de inicio.
-    await p.goto(`${e.url}/inicio?panel=consignas-2`);
-    await p.locator('aside form button[type="submit"]').first().click();
+    // Sin cambios, «Aplicar a la estación» está desactivado (barra-aplicar.tsx): se cambia un campo.
+    await p.goto(`${e.url}/inicio?panel=consignas-2`, { waitUntil: "networkidle" });
+    const consignas = p.locator('aside form[data-formulario="aplicar"]');
+    const campo = consignas.locator('input[inputmode="decimal"]').first();
+    await campo.fill(String(Number((await campo.inputValue()).replace(",", ".")) - 1));
+    await consignas.locator("[data-barra-aplicar] button[type=\"submit\"]").click();
     await expect.poll(() => p.locator("[data-aviso-demo]").count(), { timeout: 10_000 }).toBe(1);
     expect(p.url()).toBe(`${e.url}/inicio?panel=consignas-2`);
 

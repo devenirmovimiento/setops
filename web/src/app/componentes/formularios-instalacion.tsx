@@ -30,6 +30,7 @@ import { MensajeResultado } from "./compartidos";
 import { Boton } from "./boton";
 import { Campo } from "./campo";
 import { useBaseEditable } from "./usar-base-editable";
+import { BarraAplicar } from "./barra-aplicar";
 import {
   calibrarCo2,
   cambiarAjustes,
@@ -364,22 +365,13 @@ export function FormularioAjustes({
         )}
       </fieldset>
 
-      <div className="fila">
-        <Boton type="submit" disabled={enviando}>
-          {enviando ? "Aplicando…" : "Aplicar a la estación"}
-        </Boton>
-        <Boton
-          type="button"
-          variante="secundario"
-          onClick={() => setValores(valoresBase)}
-          disabled={!modificado}
-        >
-          Deshacer cambios
-        </Boton>
-        <span className="ayuda">
-          {modificado ? "Hay cambios sin aplicar." : "El formulario muestra los ajustes en uso."}
-        </span>
-      </div>
+      <BarraAplicar
+        enviando={enviando}
+        modificado={modificado}
+        cambios={(Object.keys(valores) as (keyof ValoresAjustes)[]).filter(cambiado).length}
+        errores={!validacion.ok}
+        deshacer={() => setValores(valoresBase)}
+      />
 
       <MensajeResultado resultado={resultado} />
     </form>
@@ -479,21 +471,19 @@ export function FormularioPolaridad({ estacionId, salidas }: { estacionId: numbe
         ) : null}
       </fieldset>
 
-      <div className="fila">
-        <Boton type="submit" disabled={enviando || !modificado || !confirmado}>
-          {enviando ? "Guardando…" : "Guardar y reiniciar la estación"}
-        </Boton>
-        <Boton type="button" variante="secundario" onClick={() => setValores(valoresBase)} disabled={!modificado}>
-          Deshacer cambios
-        </Boton>
-        <span className="ayuda">
-          {modificado
-            ? confirmado
-              ? "Al guardar, la estación se reinicia y deja de responder unos segundos."
-              : "Marca la casilla de confirmación para poder guardar."
-            : "El formulario muestra la polaridad guardada en la estación."}
-        </span>
-      </div>
+      <BarraAplicar
+        enviando={enviando}
+        modificado={modificado}
+        bloqueado={!confirmado}
+        texto="Guardar y reiniciar la estación"
+        textoOcupado="Guardando…"
+        motivo={
+          confirmado
+            ? "Al guardar, la estación se reinicia y deja de responder unos segundos."
+            : "Marca la casilla de confirmación para poder guardar."
+        }
+        deshacer={() => setValores(valoresBase)}
+      />
 
       <MensajeResultado resultado={resultado} />
     </form>

@@ -228,6 +228,12 @@
     display: none;
   }
 
+  /* Con cambios sin aplicar, la barra de aplicar (barra-aplicar.css) va pegada encima de la
+     navegación: el botón «+» le taparía el estado, y lo pendiente es aplicar o deshacer. */
+  body.con-barra:has(.barra-aplicar[data-pendiente]) .boton-accion {
+    display: none;
+  }
+
   body.con-barra:has(.menu-casilla:checked) .mas-nav {
     color: var(--acento);
     font-weight: var(--peso-fuerte);

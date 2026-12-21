@@ -5,6 +5,7 @@ import { CopiarOrdenes } from "@/app/componentes/copiar-ordenes";
 import { BotonesTema } from "@/app/componentes/conmutador-tema";
 import { IconoNav } from "@/app/componentes/icono-nav";
 import { Ejemplo, Pieza, type PropsPieza } from "../pieza";
+import { EjemploBarraAplicar } from "../ejemplos-cliente";
 import { conRutaBase } from "@/lib/ruta-base";
 import { ORDENES_INSTALAR } from "@/lib/empezar";
 import { leerTema } from "@/lib/tema";
@@ -98,6 +99,19 @@ export function CatalogoBotones({ ruta, parametros }: PropsPieza) {
               Enlace sin destino
             </BotonEnlace>
           </div>
+        </Ejemplo>
+        <Ejemplo
+          nombre={
+            <>
+              <code>BarraAplicar</code> (<code>barra-aplicar.tsx</code>): el final de todo formulario que cambia algo en la
+              placa. Botón principal (<code>texto</code> y <code>textoOcupado</code>), «Deshacer cambios» y el estado en
+              palabras, en un <code>role=&quot;status&quot;</code>. Con JavaScript, el botón se desactiva sin cambios o con{" "}
+              <code>errores</code>; sin él, se envía igual (<code>bloqueado</code>, una confirmación propia, lo desactiva
+              siempre). Con cambios se queda pegada abajo y salir de la página pide confirmación
+            </>
+          }
+        >
+          <EjemploBarraAplicar />
         </Ejemplo>
         <Ejemplo
           nombre={
