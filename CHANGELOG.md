@@ -9,6 +9,10 @@ publica: [docs/publicar.md](docs/publicar.md).
 
 ## Sin publicar
 
+- (web) **El contador de alertas de la barra lleva el tono de su gravedad, y «Sistema» cuenta lo
+  mismo que la barra.** Rojo solo si alguna alerta pendiente es grave; con solo avisos (un
+  recordatorio de mantenimiento), ámbar, como la insignia de cada caja. «Sistema» dice «Hay 1
+  alerta activa y 1 pospuesta.» en vez de sumar las pospuestas.
 - (web) **Las pestañas del móvil enseñan que hay más y traen la activa a la vista.** Cuando la fila
   de pestañas de una cabecera no cabe (siete en una estación a 390 px), el borde por el que sigue
   se desvanece y, si por ahí queda fuera una pestaña con marca, enseña la forma de la más grave

@@ -433,6 +433,14 @@ export function titulosPestana(pendientes: number): { default: string; template:
   return { default: `${prefijo}setops`, template: `${prefijo}%s · setops` };
 }
 
+/** «Hay 1 alerta activa y 1 pospuesta.»: las pendientes como la barra, las pospuestas aparte. */
+export function textoEstadoAlertas(activas: number, pospuestas: number): string {
+  const pos = pospuestas === 1 ? "1 pospuesta" : `${pospuestas} pospuestas`;
+  if (activas === 0) return pospuestas === 0 ? "Ahora no hay ninguna alerta activa." : `Ahora no hay ninguna alerta activa; ${pos}.`;
+  const act = activas === 1 ? "1 alerta activa" : `${activas} alertas activas`;
+  return pospuestas === 0 ? `Hay ${act}.` : `Hay ${act} y ${pos}.`;
+}
+
 /** Texto del contador de alertas de la barra; vacío si no hay ninguna. */
 export function textoContadorAlertas(n: number): string {
   if (n <= 0) return "";

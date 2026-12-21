@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import Link from "@/app/componentes/enlace";
-import { alertasActivas, haceCuanto, motorAlertas } from "@/lib/alertas";
+import { textoEstadoAlertas } from "@/lib/navegacion";
+import { alertasActivas, alertasPendientes, haceCuanto, motorAlertas } from "@/lib/alertas";
 import { recolector } from "@/lib/recolector";
 import { EstadoCanales } from "./estado-canales";
 import { estadoCopias, listarCopias, type CopiaEnDisco } from "@/lib/copias-programadas";
@@ -96,7 +97,9 @@ export default async function Sistema({
   const instalable = origen === null || esOrigenSeguro(origen);
   const estaciones = listarEstaciones().length;
   const firmware = firmwareDisponible();
-  const alertas = alertasActivas().length;
+  // Como la barra: las pendientes; las pospuestas, aparte.
+  const alertas = alertasPendientes().length;
+  const pospuestas = alertasActivas().length - alertas;
   const canales = motorAlertas().canales();
   const copias = estadoCopias();
   // Las copias de la carpeta, de la más reciente a la más antigua; `null` si no se puede leer
@@ -186,11 +189,7 @@ export default async function Sistema({
               panel de cada estación.
             </p>}>
             <p data-estado-ajuste="alertas">
-              {alertas === 0
-                ? "Ahora no hay ninguna alerta activa."
-                : alertas === 1
-                  ? "Hay 1 alerta activa."
-                  : `Hay ${alertas} alertas activas.`}{" "}
+              {textoEstadoAlertas(alertas, pospuestas)}{" "}
               {canales.length > 0 ? (
                 <>
                   Se notifican por <strong>{canales.join(", ")}</strong>.

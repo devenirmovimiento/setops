@@ -308,14 +308,20 @@ a.marca {
 }
 
 .contador-alertas {
-  color: var(--peligro);
-  background: var(--peligro-fondo);
+  color: var(--aviso);
+  background: var(--aviso-fondo);
   border-radius: var(--radio-pildora);
   padding: var(--espacio-1) var(--espacio-4);
   font-size: var(--letra-pequena);
   font-weight: var(--peso-medio);
   text-decoration: none;
   white-space: nowrap;
+}
+
+/* Con alguna alerta grave, el tono de peligro (si no, el de aviso de arriba). */
+.contador-alertas[data-gravedad="grave"] {
+  color: var(--peligro);
+  background: var(--peligro-fondo);
 }
 
 /* Pantallas estrechas o táctiles: los enlaces de la navegación, tan altos como la zona táctil (el

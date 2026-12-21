@@ -500,4 +500,16 @@ describe("la insignia de la barra", () => {
     vi.setSystemTime(reloj);
     expect(await html()).toContain("1 alerta activa");
   });
+
+  it("lleva el tono de su gravedad: ámbar con avisos, rojo con alguna grave", async () => {
+    const { ContadorAlertas } = await import("../src/app/componentes/contador-alertas");
+    const html = async () => {
+      const nodo = await ContadorAlertas();
+      return nodo ? renderToStaticMarkup(nodo) : "";
+    };
+    await activarHumedad(motorCon());
+    expect(await html()).toContain('data-gravedad="aviso"');
+    db.prepare("UPDATE alertas SET gravedad = 'grave' WHERE estado = 'activa'").run();
+    expect(await html()).toContain('data-gravedad="grave"');
+  });
 });
