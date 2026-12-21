@@ -25,6 +25,13 @@ publica: [docs/publicar.md](docs/publicar.md).
   `tiempos_maximos.pausa_s`; si la migración dejara un reposo que no cabe, se recorta a la pausa
   menor menos 1. El simulador de la web imita este firmware (`--sin-rafagas-caja`, el anterior);
   la web todavía no ofrece estos ajustes.
+- (web) **«Mantenimiento» dibuja cuánto falta, y el aviso del firmware solo sale cuando se va a
+  actualizar.** Cada tarjeta lleva una barra del uso hasta su recordatorio (lejos, «pronto»
+  desde el 80 % y «toca ya»), dice primero lo que falta («Faltan 481 h») y en pequeño el uso
+  desde la última vez y el aviso; las vencidas van primero y después las más avanzadas. En
+  «Firmware», el aviso ámbar de «Mientras se actualiza, la caja no regula» va junto al botón de
+  la versión pendiente y dentro de «Subir un archivo de firmware a mano», no cuando no hay nada
+  que actualizar. Componente nuevo `BarraProgreso`, en el catálogo.
 - (web) **Las alertas se pintan con el tono de su gravedad y se titulan igual en todas partes.**
   En el centro de alertas, una alerta grave que sigue en pie lleva el borde rojo de peligro (antes,
   el ámbar), una de aviso el ámbar (antes, ninguno) y una pospuesta ninguno; el chip de gravedad

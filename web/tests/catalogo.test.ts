@@ -334,6 +334,19 @@ describe("catálogo de componentes", () => {
     expect(await pintar({ "ejemplo-conmutador": "no" })).toMatch(/value="no" aria-pressed="true"[^>]*name="ejemplo-conmutador"/);
   });
 
+  it("la barra de progreso sale en sus tres estados (lejos, cerca y vencido) y en sus tres tonos, con su valor para el lector de pantalla", async () => {
+    const html = await pintarSeccion("barra-progreso");
+    for (const [tono, valor, texto] of [
+      ["normal", "4", "4 %"],
+      ["aviso", "84", "84 % · pronto"],
+      ["aviso", "100", "toca ya"],
+      ["peligro", "62", "62 %"],
+    ]) {
+      expect(html, tono).toMatch(new RegExp(`data-tono="${tono}" data-barra-progreso="${valor}"[^>]*><div[^>]*role="progressbar"[^>]*aria-valuenow="${valor}"`));
+      expect(html, tono).toContain(`aria-hidden="true">${texto}</span>`);
+    }
+  });
+
   it("los datos son fijos: dos pintadas dan lo mismo", async () => {
     expect(await pintar()).toBe(await pintar());
   });

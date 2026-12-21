@@ -1,0 +1,59 @@
+/* 4. Componentes · Barra de progreso (`BarraProgreso`, componentes/barra-progreso.tsx): la
+   pista hundida con su borde de control y el relleno del tono (acento, aviso o peligro), y al
+   lado la cifra o el estado en palabras. El contraste del relleno contra la pista y contra el
+   papel se comprueba en tests/accesibilidad.test.ts. */
+
+.barra-progreso {
+  display: flex;
+  align-items: center;
+  gap: var(--espacio-3);
+  min-width: 0;
+}
+
+.barra-progreso-pista {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: var(--espacio-3);
+  border: var(--grosor-fino) solid var(--borde-control);
+  border-radius: var(--radio-pildora);
+  background: var(--superficie-hundida);
+  overflow: hidden;
+}
+
+.barra-progreso-relleno {
+  display: block;
+  height: 100%;
+  inline-size: calc(var(--avance, 0) * 1%);
+  border-radius: inherit;
+  background: var(--acento);
+}
+
+.barra-progreso[data-tono="aviso"] .barra-progreso-relleno {
+  background: var(--aviso);
+}
+
+.barra-progreso[data-tono="peligro"] .barra-progreso-relleno {
+  background: var(--peligro);
+}
+
+.barra-progreso-texto {
+  flex: none;
+  font-size: var(--letra-pequena);
+  font-variant-numeric: tabular-nums;
+  color: var(--texto-secundario);
+}
+
+.barra-progreso[data-tono="aviso"] .barra-progreso-texto {
+  color: var(--aviso);
+}
+
+.barra-progreso[data-tono="peligro"] .barra-progreso-texto {
+  color: var(--peligro);
+}
+
+/* Al imprimir, el relleno se conserva: es el dato. */
+@media print {
+  .barra-progreso-relleno {
+    print-color-adjust: exact;
+  }
+}

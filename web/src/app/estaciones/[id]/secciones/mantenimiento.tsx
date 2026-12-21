@@ -34,6 +34,28 @@ export function SeccionTareas({ ctx }: { ctx: ContextoPanel }) {
   );
 }
 
+/**
+ * Lo que pasa mientras se actualiza: solo junto a lo que actualiza (el botón de la versión
+ * pendiente o la subida a mano), no cuando no hay nada que actualizar.
+ */
+function AvisoMientrasActualiza() {
+  return (
+    <Aviso tono="aviso" className="aviso-de-pagina" data-aviso-actualizar>
+      <p>
+        <strong>Mientras se actualiza, la caja no regula</strong>: <strong>no la desenchufes</strong> hasta un
+        minuto después.
+      </p>
+      <Explicacion resumen="Por qué">
+        <p>
+          Apaga los atomizadores, el ventilador y el calentador hasta que arranca con el firmware nuevo (unos 15–30
+          s de subida y unos segundos de reinicio). El firmware nuevo queda a prueba 60 s y, si se reinicia en ese
+          rato, vuelve solo al anterior.
+        </p>
+      </Explicacion>
+    </Aviso>
+  );
+}
+
 export function SeccionFirmware({ ctx }: { ctx: ContextoPanel }) {
   const { estacion, vivo } = ctx;
   const sinOta = estacion.capacidades !== null && !tieneCapacidad(estacion, CAPACIDADES.ota);
@@ -52,22 +74,10 @@ export function SeccionFirmware({ ctx }: { ctx: ContextoPanel }) {
         </NoDisponible>
       ) : (
         <>
-          <Aviso tono="aviso" className="aviso-de-pagina">
-            <p>
-              <strong>Mientras se actualiza, la caja no regula</strong>: <strong>no la desenchufes</strong> hasta un
-              minuto después.
-            </p>
-            <Explicacion resumen="Por qué">
-              <p>
-                Apaga los atomizadores, el ventilador y el calentador hasta que arranca con el firmware nuevo (unos 15–30
-                s de subida y unos segundos de reinicio). El firmware nuevo queda a prueba 60 s y, si se reinicia en ese
-                rato, vuelve solo al anterior.
-              </p>
-            </Explicacion>
-          </Aviso>
           {pendiente ? (
             <div data-actualizacion={pendiente.version}>
               <h3>Hay una versión nueva: {pendiente.version}</h3>
+              <AvisoMientrasActualiza />
               <FormularioActualizar estacionId={estacion.id} version={pendiente.version} tieneClave={estacion.tiene_clave_ota} />
             </div>
           ) : disponible ? (
@@ -101,6 +111,7 @@ export function SeccionFirmware({ ctx }: { ctx: ContextoPanel }) {
             <FormularioPreferenciasOta estacionId={estacion.id} tieneClave={estacion.tiene_clave_ota} auto={estacion.ota_auto} />
           </Plegable>
           <Plegable resumen="Subir un archivo de firmware a mano">
+            <AvisoMientrasActualiza />
             <FormularioFirmware estacionId={estacion.id} maximoBytes={TAMANO_MAXIMO_FIRMWARE} />
           </Plegable>
         </>

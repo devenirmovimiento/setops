@@ -46,6 +46,7 @@ import { CatalogoDistribucion } from "./distribucion";
 import { CatalogoOleadasComparar } from "./oleadas-comparar";
 import { CatalogoLineaDeVida } from "./linea-de-vida";
 import { CatalogoFocoCultivo } from "./foco-cultivo";
+import { CatalogoBarraProgreso } from "./barra-progreso";
 import { CatalogoActividad } from "./actividad";
 import { CatalogoMicelio } from "./micelio";
 import { CatalogoCiclo } from "./ciclo";
@@ -100,6 +101,7 @@ export const PIEZAS: Record<IdSeccion, ComponentType<PropsPieza>> = {
   "oleadas-comparar": CatalogoOleadasComparar,
   "linea-de-vida": CatalogoLineaDeVida,
   "foco-cultivo": CatalogoFocoCultivo,
+  "barra-progreso": CatalogoBarraProgreso,
   actividad: CatalogoActividad,
   micelio: CatalogoMicelio,
   ciclo: CatalogoCiclo,
