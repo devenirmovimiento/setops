@@ -364,6 +364,9 @@ function textoPieza(piezas: readonly PiezaMontada[] | undefined, elemento: strin
   return [nombre, p.modelo].filter(Boolean).join(" · ") || null;
 }
 
+/** Los sensores que la caja puede llevar o no: se activan en «Configuración › Instalación». */
+const SENSORES_OPCIONALES: ReadonlySet<string> = new Set(["deposito", "sustrato"]);
+
 function siNo(valor: boolean | null): string {
   return valor === null ? "—" : valor ? "sí" : "no";
 }
@@ -436,7 +439,17 @@ export function BloqueSensores({
                 <td data-titulo="Estado">
                   <Chip tono={s.estado.tono}>{s.estado.texto}</Chip>
                 </td>
-                <td data-titulo="Configurado">{siNo(s.instalado)}</td>
+                <td data-titulo="Configurado">
+                  {siNo(s.instalado)}
+                  {/* Los opcionales (flotador, sonda del sustrato) se activan en la instalación. */}
+                  {s.instalado === false && SENSORES_OPCIONALES.has(s.id) ? (
+                    <span className="detalle-fila">
+                      <Link href={enlaceCon(rutaSeccion(datos.estacion.id, "instalacion"), {}, "instalacion")} data-activar-sensor={s.id}>
+                        Activarlo en Instalación
+                      </Link>
+                    </span>
+                  ) : null}
+                </td>
                 <td data-titulo="Detectado">{s.detectado === null ? (s.instalado && ficha ? "no se puede saber" : "—") : siNo(s.detectado)}</td>
                 <td data-titulo="Dirección o pin" className="sin-partir">{s.conexion ?? "—"}</td>
                 {conPieza ? <td data-titulo="Pieza" data-pieza-sensor={s.id}>{textoPieza(piezas, s.id, "sensor") ?? "—"}</td> : null}
