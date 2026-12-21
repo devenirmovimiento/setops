@@ -78,7 +78,9 @@ export function CatalogoEstadoActuador() {
           <code>menu</code>, el nombre despliega <code>MenuSalida</code> (<code>menu-salida.tsx</code>): el modo manual
           (Auto, Encendido, Apagado) y las dos pruebas de esa salida, con lo que no se puede ahora y por qué (
           <code>opcionesSalida</code>, <code>src/lib/menu-salida.ts</code>). Lo lleva cada salida en «Ahora» y en la
-          tabla «Salidas» de «Placa y composición».
+          tabla «Salidas» de «Placa y composición». En un hueco estrecho (el móvil), la lista va en una línea por
+          salida y el dibujo mantiene su letra a 12 px de pantalla, pero sus piezas dejan de ser botones: no caben
+          44 px por pieza sin pisar la vecina, y su pista remite a la lista.
         </>
       }
     >
@@ -146,6 +148,27 @@ export function CatalogoEstadoActuador() {
             esquema={esquemaDeEstado(ESTADO, contexto)}
             menus={(id) => ({ estacionId: 0, tieneClave: true, opciones: opcionesDe(id) })}
           />
+        </Ejemplo>
+        <Ejemplo nombre={<>En un móvil: rótulos a 12 px, el dibujo no se toca y remite a la lista, una salida por línea</>}>
+          {/* Un hueco de móvil que es su propio contenedor `contenido`: se ve como en «Ahora» a 390 px. */}
+          <div className="ejemplo-estrecho ejemplo-movil">
+            <EsquemaCaja
+              esquema={esquemaDeEstado(ocho, contextoDe(ocho, CONSIGNAS))}
+              menus={(id) => ({ estacionId: 0, tieneClave: true, opciones: opcionesDe(id) })}
+            />
+            <ul className="actuadores lista-limpia pila hueco-2">
+              {Object.entries(ocho.actuadores).map(([id, a]) => (
+                <EstadoActuador
+                  key={id}
+                  id={id}
+                  actuador={a}
+                  contexto={contextoDe(ocho, CONSIGNAS)}
+                  // Otro id para el ancla (`#salida-<id>`): las de los ejemplos de arriba ya lo llevan.
+                  menu={{ estacionId: 0, tieneClave: true, opciones: opcionesDe(`${id}_movil`) }}
+                />
+              ))}
+            </ul>
+          </div>
         </Ejemplo>
         <Ejemplo nombre={<><code>MenuSalida</code> suelto</>}>
           <MenuSalida estacionId={0} nombre="Enchufe" opciones={opcionesDe("enchufe")} tieneClave ahora="apagado · en consigna" />

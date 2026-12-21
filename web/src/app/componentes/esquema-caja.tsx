@@ -8,9 +8,12 @@
 // `pieza`: un `foreignObject` sobre su círculo): al tocarla se despliegan su modo manual y sus
 // pruebas. Todo lo que dice el dibujo está también en texto: el pie (qué salidas hay, sensores
 // y depósito) y, al lado, la lista de salidas (`EstadoActuador`). Sin JavaScript: es SVG
-// pintado en el servidor y el motivo sale con CSS. Estilos en estilos/componentes/actuadores.css.
+// pintado en el servidor y el motivo sale con CSS. En estrecho (el móvil), los rótulos no
+// encogen con el dibujo (miden 12 px de pantalla, con `--unidades-por-px`) y, con `menus`, las
+// piezas dejan de ser botones: no caben 44 px por pieza sin pisar la vecina, y la pista remite a
+// la lista de salidas. Estilos en estilos/componentes/actuadores.css.
 
-import { useId } from "react";
+import { useId, type CSSProperties } from "react";
 import {
   ALTO_ESQUEMA,
   ANCHO_ESQUEMA,
@@ -78,11 +81,11 @@ function Pieza({ p, enVivo, menu }: { p: PiezaEsquema; enVivo: boolean; menu: Me
           {FORMA_ESTADO_SALIDA[p.estado]}
         </text>
       ) : null}
-      <text className="pieza-rotulo" y={R + 12} fontSize={ROTULO} textAnchor="middle" aria-hidden="true">
+      <text className="pieza-rotulo" data-rotulo-pieza y={R + 12} fontSize={ROTULO} textAnchor="middle" aria-hidden="true">
         {p.rotulo}
       </text>
       {conMenu ? (
-        <foreignObject data-pieza-menu x={-ZONA / 2} y={-R - 8} width={ZONA} height={ZONA}>
+        <foreignObject className="pieza-menu" data-pieza-menu x={-ZONA / 2} y={-R - 8} width={ZONA} height={ZONA}>
           <MenuSalida
             estacionId={menu.estacionId}
             nombre={p.nombre}
@@ -125,14 +128,18 @@ export function EsquemaCaja({
   const { enVivo, deposito } = esquema;
   const bomba = esquema.piezas.find((p) => p.clase === "bomba");
   const titulo = `${esquema.resumen}.`;
+  const conMenus = enVivo && menus !== undefined && esquema.piezas.length > 0;
   return (
     <figure
       className={["esquema-caja", className].filter(Boolean).join(" ")}
       data-esquema-caja={enVivo ? "vivo" : "estatico"}
       data-piezas={esquema.piezas.length}
+      data-con-menus={conMenus ? "" : undefined}
     >
       <svg
         viewBox={`0 0 ${ANCHO_ESQUEMA} ${ALTO_ESQUEMA}`}
+        // El ancho del viewBox, para que la letra de los rótulos no encoja con el dibujo en estrecho (actuadores.css).
+        style={{ "--ancho-vb": ANCHO_ESQUEMA } as CSSProperties}
         role={enVivo ? "group" : "img"}
         aria-labelledby={`${id}-titulo`}
         aria-describedby={`${id}-pie`}
@@ -168,7 +175,7 @@ export function EsquemaCaja({
                 <circle cx={DEPOSITO.x + DEPOSITO.ancho - 14} cy={DEPOSITO.y + (deposito.agua === false ? 28 : 12)} r="3.5" />
               </g>
             ) : null}
-            <text className="deposito-rotulo" x={DEPOSITO.x + DEPOSITO.ancho / 2} y={DEPOSITO.y + DEPOSITO.alto - 6} fontSize={ROTULO} textAnchor="middle">
+            <text className="deposito-rotulo" data-rotulo-deposito x={DEPOSITO.x + DEPOSITO.ancho / 2} y={DEPOSITO.y + DEPOSITO.alto - 6} fontSize={ROTULO} textAnchor="middle">
               {deposito.agua === false ? "Depósito · sin agua" : "Depósito"}
             </text>
           </g>
@@ -199,8 +206,24 @@ export function EsquemaCaja({
           <Pieza key={p.id} p={p} enVivo={enVivo} menu={menus?.(p.id) ?? null} />
         ))}
         {enVivo && esquema.piezas.length > 0 ? (
-          <text className="esquema-caja-pista" x={ANCHO_ESQUEMA / 2} y={FRANJA_MOTIVO_Y} fontSize={FRANJA} textAnchor="middle" aria-hidden="true">
+          <text className="esquema-caja-pista" data-pista-esquema="dibujo" x={ANCHO_ESQUEMA / 2} y={FRANJA_MOTIVO_Y} fontSize={FRANJA} textAnchor="middle" aria-hidden="true">
             {menus ? "Toca una pieza para encenderla, apagarla o probarla" : "Toca o enfoca una pieza para ver por qué está así"}
+          </text>
+        ) : null}
+        {/* En estrecho las piezas quedan demasiado juntas para tocarlas una a una (los tres
+            atomizadores, a unos 30 px): el dibujo deja de ser tocable y remite a la lista,
+            que abre el mismo menú. Se elige con CSS, así que vale sin JavaScript. */}
+        {conMenus ? (
+          <text
+            className="esquema-caja-pista esquema-caja-pista-lista"
+            data-pista-esquema="lista"
+            x={ANCHO_ESQUEMA / 2}
+            y={FRANJA_MOTIVO_Y}
+            fontSize={FRANJA}
+            textAnchor="middle"
+            aria-hidden="true"
+          >
+            Toca una salida en la lista de abajo
           </text>
         ) : null}
       </svg>

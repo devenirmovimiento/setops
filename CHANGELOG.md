@@ -9,6 +9,16 @@ publica: [docs/publicar.md](docs/publicar.md).
 
 ## Sin publicar
 
+- (web) **«Ahora» en el móvil: el dibujo de la caja se lee y las salidas van en una línea.** En
+  estrecho, los rótulos del dibujo de la caja ya no encogen con él: miden 12 px de pantalla (antes,
+  unos 9 a 390 px y 8 a 320), con la misma técnica que las gráficas (`--unidades-por-px`); el de
+  la luz pasa a su derecha y «Depósito» bajo el vaso para no pisar a sus vecinos. Sus piezas
+  quedaban a unos 30 px unas de otras (los tres atomizadores), sin sitio para 44 px de zona
+  táctil cada una, así que en estrecho el dibujo deja de ser tocable y su pista dice «Toca una
+  salida en la lista de abajo», que abre el mismo menú; en escritorio no cambia. La lista de
+  salidas va en una línea por salida también en estrecho (icono, nombre con su menú, motivo
+  recortado con «…» y estado): las ocho de una caja pasan de unos 830 px a unos 420 a 390 px; el
+  detalle se sigue abriendo debajo, a lo ancho. El catálogo enseña los dos en un hueco de móvil.
 - (web) **Página «Perfiles» para crear, editar, duplicar y borrar los perfiles de consignas.**
   Nueva subsección de Cultivos, `/perfiles` (enlazada también desde el formulario de consignas
   de cada caja): los perfiles propios y los predefinidos con sus valores, su noche y en qué
