@@ -790,7 +790,7 @@ describe("páginas de un cultivo, de /cultivos y de /cultivos/todos", () => {
     expect(html).not.toContain('<select');
     expect(html).not.toMatch(/<aside[^>]*data-panel=/);
     // Las pestañas de Cultivos, con «En curso» marcada.
-    expect([...html.matchAll(/<li data-pestana="([^"]+)"/g)].map((m) => m[1])).toEqual(["cultivos", "todos", "diario", "flujo", "recetas", "etiquetas"]);
+    expect([...html.matchAll(/<li data-pestana="([^"]+)"/g)].map((m) => m[1])).toEqual(["cultivos", "todos", "diario", "flujo", "recetas", "perfiles", "etiquetas"]);
     expect(html).toMatch(/<li data-pestana="cultivos"><a aria-current="page"/);
   });
 

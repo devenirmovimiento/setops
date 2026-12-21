@@ -22,7 +22,7 @@
 //     cancelado (en la papelera);
 //   - «Gírgola por oleadas de demostración», en curso en caja2 con la receta propia
 //     «Gírgola por oleadas (demostración)» (incubación → fructificación → reposo →
-//     fructificación…): inoculado con la gírgola cerrada, ya ha pasado por una cosecha y un
+//     fructificación…; el reposo, con el perfil propio «Reposo entre oleadas (demostración)»): inoculado con la gírgola cerrada, ya ha pasado por una cosecha y un
 //     reposo y está en su 2.ª vuelta de fructificación. Sus cambios de fase son los que deja
 //     la web: `crearCultivoConReceta`, el planificador (aquí, como lo haría con un cultivo que
 //     no manda en la caja: solo anota la fase) y `pasarPorHito` al anotar la cosecha. Necesita
@@ -55,7 +55,7 @@
 // Se niega a escribir si la base ya tiene estaciones, salvo con `--forzar`: entonces quita
 // solo las dos de demostración (con todo lo que cuelga de ellas: histórico, cultivos, tareas,
 // reglas de su ámbito) y lo que no cuelga de ellas pero tiene nombre de demostración (la
-// receta, los insumos con sus tareas de compra y las reglas), y lo vuelve a crear; lo demás
+// receta con su perfil propio, los insumos con sus tareas de compra y las reglas), y lo vuelve a crear; lo demás
 // no se toca.
 
 import path from "node:path";
@@ -79,7 +79,7 @@ import { crearInsumo, gastar, guardarConsumoDeReceta, registrarMovimiento, tarea
 import { ALERTAS_POR_DEFECTO } from "../src/lib/alertas";
 import { HORA_VUELTA, posponerAlerta } from "../src/lib/centro-alertas";
 import { estadoMantenimiento, guardarDuracionDeposito, registrarMantenimiento, textosVencido } from "../src/lib/mantenimiento";
-import { buscarPerfil } from "../src/lib/perfiles";
+import { buscarPerfil, crearPerfil } from "../src/lib/perfiles";
 import { cancelarProgramacion, programar, type Programacion } from "../src/lib/programaciones";
 import { crearCultivoConReceta, eliminarReceta, etiquetaFase, guardarReceta } from "../src/lib/recetas";
 import { PLANTILLAS_REGLA, crearRegla, ensayarRegla, rellenarTexto, sujetosDe, type Regla } from "../src/lib/reglas";
@@ -152,6 +152,8 @@ export const CULTIVOS_DEMOSTRACION = {
  * que se quita al volver a sembrar.
  */
 export const RECETA_DEMOSTRACION = "Gírgola por oleadas (demostración)";
+/** El perfil propio de la fase de reposo de esa receta (/perfiles): con descripción y noche. */
+export const PERFIL_DEMOSTRACION = "Reposo entre oleadas (demostración)";
 export const INSUMOS_DEMOSTRACION = {
   paja: "Paja de trigo (demostración)",
   serrin: "Serrín de roble (demostración)",
@@ -553,7 +555,7 @@ function dispararEnElHistorico(regla: Regla, fin: number, zona: string, db: Data
 
 /**
  * Quita lo de demostración que no cuelga de las estaciones (lo demás se va con ellas): la
- * receta (con su consumo), los insumos (con sus movimientos y sus tareas de compra) y las
+ * receta (con su consumo) y el perfil propio de su reposo, los insumos (con sus movimientos y sus tareas de compra) y las
  * reglas, todo por su nombre fijo.
  */
 function quitarDemostracion(db: DatabaseSync): void {
@@ -563,6 +565,7 @@ function quitarDemostracion(db: DatabaseSync): void {
   db.prepare(`DELETE FROM insumos WHERE nombre IN (${marcas})`).run(...insumos);
   const receta = db.prepare("SELECT id FROM recetas WHERE nombre = ?").get(RECETA_DEMOSTRACION) as { id: number } | undefined;
   if (receta) eliminarReceta(receta.id, db);
+  db.prepare("DELETE FROM perfiles WHERE nombre = ?").run(PERFIL_DEMOSTRACION);
   const reglas = Object.values(REGLAS_DEMOSTRACION);
   db.prepare(`DELETE FROM reglas WHERE nombre IN (${reglas.map(() => "?").join(", ")})`).run(...reglas);
 }
@@ -985,6 +988,32 @@ export function sembrar(db: DatabaseSync, opciones: OpcionesSembrado = {}): Resu
     // reposo de cinco días) y un cultivo que la sigue en caja2, inoculado con el de caja1:
     // incubación de hace 21 días, primera fructificación, cosecha hace 7, reposo y, desde
     // anteayer, la 2.ª vuelta de fructificación. No manda en la caja (manda el shiitake).
+    // El reposo entre oleadas con un perfil propio: fresco de noche y algo menos húmedo que la
+    // fructificación, para que /perfiles enseñe uno con descripción, noche y una receta que lo usa.
+    const reposo = crearPerfil(
+      {
+        nombre: PERFIL_DEMOSTRACION,
+        descripcion: "Perfil de ejemplo de npm run sembrar: el bloque descansa entre dos oleadas, algo más seco y con poca renovación.",
+        consignas: {
+          humedad: { objetivo_pct: 85, banda_pct: 5 },
+          co2: { maximo_ppm: 2000 },
+          temperatura: { objetivo_c: 20, banda_c: 1.5 },
+          renovacion: { periodo_s: 1800, duracion_s: 30 },
+        },
+        noche: {
+          activa: true,
+          dia_desde: "8:00",
+          noche_desde: "21:00",
+          consignas: {
+            humedad: { objetivo_pct: 85, banda_pct: 5 },
+            co2: { maximo_ppm: 2000 },
+            temperatura: { objetivo_c: 17, banda_c: 1.5 },
+            renovacion: { periodo_s: 1800, duracion_s: 30 },
+          },
+        },
+      },
+      dbt,
+    );
     const receta = guardarReceta(
       {
         nombre: RECETA_DEMOSTRACION,
@@ -1010,7 +1039,7 @@ export function sembrar(db: DatabaseSync, opciones: OpcionesSembrado = {}): Resu
           },
           {
             nombre: "Reposo",
-            perfil: "predefinido:incubacion",
+            perfil: reposo.id,
             dias: 5,
             tareas: [{ titulo: "Rehidratar el bloque si ha perdido peso", tipo: "cultivo", dia: 0, repetir_dias: null }],
           },

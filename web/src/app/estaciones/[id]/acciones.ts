@@ -64,10 +64,10 @@ import {
 } from "@/lib/ajustes-formulario";
 import {
   CAMPOS,
-  GRUPOS_PERFIL,
   diferencias,
   etiquetaDe,
   formatearValor,
+  leerPerfilDeFormulario,
   leerValores,
   mensajeDeDetalle,
   type ValoresFormulario,
@@ -113,7 +113,9 @@ import {
 } from "@/lib/eventos";
 import { actualizarAlDisponible } from "@/lib/firmware-disponible";
 import { TAMANO_MAXIMO_FIRMWARE, actualizarFirmware, comprobarClaveOta } from "@/lib/ota";
-import { PerfilInvalido, eliminarPerfil, guardarPerfil, textoHora } from "@/lib/perfiles";
+import { PerfilInvalido, guardarPerfil, textoHora } from "@/lib/perfiles";
+import { borrarPerfilSinUso } from "@/lib/perfiles-usos";
+import { ponerAviso } from "@/lib/aviso-servidor";
 import { TIMEOUT_PETICION_MS, recolector } from "@/lib/recolector";
 
 export interface ErrorCampo {
@@ -245,30 +247,11 @@ export async function guardarPerfilPropio(
 ): Promise<EstadoAccionConsignas> {
   await exigirSesion();
   const nombre = String(datos.get("nombre_perfil") ?? "");
-  const leido = leerValores(valoresDe(datos), GRUPOS_PERFIL, { soloPerfil: true });
-  // Variante de noche: los mismos campos con el prefijo `noche.` y las dos horas.
-  const nocheActiva = datos.get("noche_activa") === "si";
-  const valoresNoche: ValoresFormulario = {};
-  for (const c of CAMPOS) {
-    if (datos.has(`noche.${c.ruta}`)) valoresNoche[c.ruta] = String(datos.get(`noche.${c.ruta}`) ?? "");
-  }
-  const leidoNoche = leerValores(valoresNoche, GRUPOS_PERFIL, { soloPerfil: true });
-  const erroresNoche = nocheActiva ? leidoNoche.errores.map((d) => ({ ...d, campo: `noche.${d.campo}` })) : [];
-  if (leido.errores.length > 0 || erroresNoche.length > 0) {
-    return fallo("Revisa los campos marcados; el perfil no se ha guardado.", [...leido.errores, ...erroresNoche]);
-  }
-  // Desactivada y a medio rellenar, la noche no se guarda; desactivada y completa, sí.
-  const noche =
-    nocheActiva || leidoNoche.errores.length === 0
-      ? {
-          activa: nocheActiva,
-          dia_desde: String(datos.get("noche.dia_desde") ?? ""),
-          noche_desde: String(datos.get("noche.noche_desde") ?? ""),
-          consignas: leidoNoche.cambio,
-        }
-      : null;
+  // Las consignas del formulario de arriba y la variante de noche (`noche.` y las dos horas).
+  const leido = leerPerfilDeFormulario(datos);
+  if (leido.errores.length > 0) return fallo("Revisa los campos marcados; el perfil no se ha guardado.", leido.errores);
   try {
-    const { perfil, nuevo } = guardarPerfil(nombre, leido.cambio, undefined, noche);
+    const { perfil, nuevo } = guardarPerfil(nombre, leido.consignas, undefined, leido.noche);
     revalidarPaneles();
     const conNoche = perfil.noche?.activa
       ? ` Con ciclo día y noche: de día desde las ${textoHora(perfil.noche.dia_desde_min)} y de noche desde las ${textoHora(perfil.noche.noche_desde_min)}.`
@@ -312,11 +295,21 @@ export async function volverAlCicloAhora(datos: FormData): Promise<void> {
   revalidatePath("/cultivos/[id]", "page");
 }
 
+/** Borra un perfil propio, salvo si lo usa una receta o un cultivo en curso (lo dice el aviso). */
 export async function borrarPerfilPropio(datos: FormData): Promise<void> {
   await exigirSesion();
   const id = Number(datos.get("perfil_id"));
-  if (Number.isInteger(id)) eliminarPerfil(id);
+  if (Number.isInteger(id)) {
+    try {
+      const nombre = borrarPerfilSinUso(id);
+      await ponerAviso({ texto: `Perfil «${nombre}» borrado.` });
+    } catch (e) {
+      if (!(e instanceof PerfilInvalido)) throw e;
+      await ponerAviso({ texto: e.message, error: true });
+    }
+  }
   revalidarPaneles();
+  revalidatePath("/perfiles");
 }
 
 export interface EstadoAccionAjustes {

@@ -99,6 +99,7 @@ describe("entradaActiva", () => {
     ["/recetas", "cultivos"],
     ["/recetas?panel=nueva-receta", "cultivos"],
     ["/especies#shiitake", "cultivos"],
+    ["/perfiles?panel=nuevo-perfil", "cultivos"],
     ["/cultivos/todos?ids=1,2#comparacion", "cultivos"],
     ["/rendimiento?agrupar=caja", "rendimiento"],
     ["/calendario?ver=semana&fecha=2026-12-01", "calendario"],
@@ -493,7 +494,7 @@ describe("barra lateral", () => {
 });
 
 describe("subsecciones de Cultivos", () => {
-  it("En curso (el día a día) | Todos | Diario | Flujo de fases | Especies y recetas | Etiquetas", () => {
+  it("En curso (el día a día) | Todos | Diario | Flujo de fases | Especies y recetas | Perfiles | Etiquetas", () => {
     // Comparar está dentro de Todos; Flujo y «Especies y recetas» conservan sus rutas (/especies redirige a /recetas).
     expect(SUBSECCIONES_CULTIVOS.map((p) => [p.titulo, p.href])).toEqual([
       ["En curso", "/cultivos"],
@@ -501,6 +502,7 @@ describe("subsecciones de Cultivos", () => {
       ["Diario", "/cultivos/diario"],
       ["Flujo de fases", "/flujo"],
       ["Especies y recetas", "/recetas"],
+      ["Perfiles", "/perfiles"],
       ["Etiquetas", "/cultivos/etiquetas"],
     ]);
   });

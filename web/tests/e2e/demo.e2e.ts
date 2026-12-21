@@ -187,6 +187,7 @@ describe("modo demo", () => {
       `/cultivos/${cultivo}/informe`,
       "/flujo",
       "/recetas",
+      "/perfiles",
       "/rendimiento",
       "/estaciones",
       ...PAGINAS_ESTACION.map((p) => rutaPagina(1, p.id)),
@@ -222,6 +223,11 @@ describe("modo demo", () => {
     // La barra lleva al panel en /inicio, y no hay «Salir» ni primeros pasos.
     expect(inicio).toMatch(/href="\/inicio"/);
     expect(inicio).not.toContain("data-primeros-pasos");
+    // «Perfiles» enseña el propio de la demo con su descripción, su noche y la receta que lo usa.
+    const perfiles = await html("/perfiles");
+    expect(perfiles).toContain('data-perfil="Reposo entre oleadas (demostración)"');
+    expect(perfiles).toContain('data-uso-receta="Gírgola por oleadas (demostración)"');
+    expect(perfiles).toContain("data-no-se-borra");
     // Ver la web entera no escribe nada de lo de la persona.
     expect(recuento()).toEqual(antes);
   });
