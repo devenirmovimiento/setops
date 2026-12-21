@@ -15,12 +15,12 @@ import {
   type EquipoEstacion,
 } from "@/lib/home-assistant";
 import { Boton } from "@/app/componentes/boton";
+import { BotonCopiar } from "@/app/componentes/boton-copiar";
 import { Campo } from "@/app/componentes/campo";
 import { Plegable } from "@/app/componentes/plegable";
 
 /** Un bloque de texto generado, con su título y sus botones. */
 function BloqueGenerado({ titulo, archivo, texto, children }: { titulo: string; archivo: string; texto: string; children?: React.ReactNode }) {
-  const [copiado, setCopiado] = useState<boolean | null>(null);
   const id = useId();
   const descargar = () => {
     const url = URL.createObjectURL(new Blob([texto], { type: "text/yaml;charset=utf-8" }));
@@ -35,28 +35,10 @@ function BloqueGenerado({ titulo, archivo, texto, children }: { titulo: string; 
       <div className="integracion-cabecera fila fila-extremos">
         <h3 id={id}>{titulo}</h3>
         <div className="fila">
-          <Boton
-            type="button"
-            variante="secundario"
-            tamano="pequeno"
-            data-copiar={archivo}
-            onClick={async () => {
-              try {
-                await navigator.clipboard.writeText(texto);
-                setCopiado(true);
-              } catch {
-                setCopiado(false);
-              }
-            }}
-          >
-            Copiar
-          </Boton>
+          <BotonCopiar texto={texto} data-copiar={archivo} />
           <Boton type="button" variante="secundario" tamano="pequeno" data-descargar={archivo} onClick={descargar}>
             Descargar
           </Boton>
-          <span role="status" className="meta">
-            {copiado === true ? "Copiado." : copiado === false ? "No se pudo copiar: selecciona el texto a mano." : ""}
-          </span>
         </div>
       </div>
       {children}
