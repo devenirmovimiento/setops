@@ -166,6 +166,7 @@ de la sonda del sustrato, plegada dentro de «Instalación».
   `test:visual`: la última de la lista las regenera todas.
 - Hecho: la portada destaca las cajas que piden atención.
 - Hecho: el buscador y la paleta encuentran los ajustes de cada estación y los grupos de «Sistema».
+- Hecho: @bardioc/ui 0.11.4, con lo que no se usa de esa versión apuntado en el catálogo y en el README.
 
 ## Reglas para todas las tareas
 

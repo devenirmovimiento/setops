@@ -9,6 +9,10 @@ publica: [docs/publicar.md](docs/publicar.md).
 
 ## Sin publicar
 
+- (web) **@bardioc/ui 0.11.4.** Sin cambios a la vista (los tokens son idénticos). El catálogo
+  «Bardioc en setops» y el README apuntan lo que se decide no usar de esa versión (`Tile`,
+  `FacetedFilter`, el `details` de `StatusLabel`, `CopyButton`, `AlertDialog` y `Sonner`) y por qué.
+
 ## Web 0.26.0 — 2026-12-20
 
 - (web) **El buscador encuentra los ajustes.** La paleta (Ctrl+K) y `/buscar` tienen un grupo

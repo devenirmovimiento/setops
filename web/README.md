@@ -854,9 +854,13 @@ son de Radix y sin JavaScript no funcionan), `Plegable` (`<details>`), el modal 
 avance (`<progress>` y `<meter>`, no su `Progress`), las gráficas (SVG propio pintado en el
 servidor; las suyas son de Recharts), `Medida` (su estado no cabría en un `StatusLabel`, que no
 se parte), `Aviso` y `Tarjeta` (el `Alert` y el `Card` de Bardioc son siempre un `<div>`,
-y los nuestros son también `li`, `p`, `article` o `section`, con su `role`). Pendientes de
-mirar si conviene: el modal de confirmación sobre su `AlertDialog` y el aviso temporal sobre
-su `Sonner`.
+y los nuestros son también `li`, `p`, `article` o `section`, con su `role`). Tampoco se usa lo nuevo de la 0.11.4: `Tile` y `TileGrid` (su
+`TileTrigger` es un `<button>` con `onClick`, no un enlace: sin JavaScript no abre nada; la
+`Tarjeta` con `href` sí), `FacetedFilter` (menú de Radix con estado en el cliente; los filtros
+son formularios GET), el `details` de `StatusLabel` (tooltip de Radix; `EstadoGeneral` usa
+`popover`) ni `CopyButton` (textos de `@bardioc/i18n-core` con respaldo en inglés). El modal
+de confirmación y el aviso temporal se quedan nativos: `AlertDialog` y `Sonner` necesitan
+JavaScript.
 
 La tabla entera, con el porqué de cada pieza nativa, está en el catálogo
 (`/referencia/componentes/bardioc`, «Bardioc en setops»), que sale de
