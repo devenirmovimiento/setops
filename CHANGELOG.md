@@ -17,6 +17,9 @@ publica: [docs/publicar.md](docs/publicar.md).
   rellenar, sin agua o con la bomba bloqueada) conserva en «Qué hacer con la caja» su icono,
   su texto y su enlace, pero sin el fondo tintado; la pausa y lo que está a mano, que solo
   salen ahí, siguen con su tono.
+- (web) **@bardioc/ui 0.11.4.** Sin cambios a la vista (los tokens son idénticos). El catálogo
+  «Bardioc en setops» y el README apuntan lo que se decide no usar de esa versión (`Tile`,
+  `FacetedFilter`, el `details` de `StatusLabel`, `CopyButton`, `AlertDialog` y `Sonner`) y por qué.
 - (web) **«Qué toca ahora» separa lo urgente de lo rutinario.** La cola de la portada va en
   grupos con su rótulo: «Urgente», «Las cajas», «Tareas vencidas» y «Para hoy» (los vacíos no
   salen, y con uno solo no hay rótulo). Lo grave lleva el fondo y el borde del peligro, no solo

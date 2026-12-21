@@ -169,6 +169,7 @@ de la sonda del sustrato, plegada dentro de «Instalación».
 - Hecho: «Ahora» dice cada problema una vez (el color, en el aviso de arriba) y avisa de cuándo son las medidas de una caja que no responde, con las cifras atenuadas.
 - Hecho: «Configuración» de una estación sin ajustes escondidos.
 - Hecho: el buscador y la paleta encuentran los ajustes de cada estación y los grupos de «Sistema».
+- Hecho: @bardioc/ui 0.11.4, con lo que no se usa de esa versión apuntado en el catálogo y en el README.
 
 ## Reglas para todas las tareas
 
