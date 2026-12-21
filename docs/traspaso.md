@@ -28,6 +28,16 @@ vuelve a `auto` en cada arranque.
 
 ## Quien entrega
 
+Este repaso se hace desde la web: estación › Configuración › «Zona de peligro» › **Preparar
+para entregar** (`/estaciones/<id>/entregar`). La página lo comprueba en vivo contra la placa
+y dice, paso a paso, qué está hecho y qué falta, con el botón que lo arregla cuando se puede:
+el firmware publicado en las dos particiones (lleva las dos pasadas), la caja en servicio,
+todas las salidas en automático y los sensores sin fallos. La contraseña de actualización no
+la puede leer ni cambiar: explica cómo hacerlo en el portal y la marcas tú a mano. Saca la
+ficha de entrega para imprimir (nombre de red, MAC, firmware, composición, ajustes, consignas
+y el enlace a esta guía) y termina con el CSV y «Quitar esta estación». Los pasos, por si
+prefieres hacerlos a mano o la web no llega a la placa:
+
 1. **Actualiza la caja a la última versión publicada** (web: estación › Mantenimiento ›
    Firmware, o `firmware/tools/ota.sh` con el `.bin` de la
    [versión publicada](https://github.com/devenirmovimiento/setops/releases)). Hazlo
