@@ -375,6 +375,37 @@ void test_con_clave_en_la_nvs_la_de_secrets_no_vale_como_actual() {
   aceptado(validar_portal(f, e));
 }
 
+void test_la_clave_de_secrets_tambien_se_quita_con_la_actual() {
+  // Quien guarda deja la marca de «quitada a propósito»: la de secrets.h no vuelve.
+  FormularioPortal f = formulario_base();
+  f.quitar_ota = true;
+  rechazado(validar_portal(f, estado_con_clave_de_secrets()));
+  f.clave_ota_actual = "otra-clave-distinta";
+  rechazado(validar_portal(f, estado_con_clave_de_secrets()));
+  f.clave_ota_actual = DE_SECRETS;
+  CambiosPortal c = validar_portal(f, estado_con_clave_de_secrets());
+  aceptado(c);
+  TEST_ASSERT_TRUE(c.clave_ota == CambioClaveOta::borrar);
+  TEST_ASSERT_FALSE(c.api_protegida);
+
+  // Quitarla y pedir el token a la vez no vale: no quedaría contraseña que pedir.
+  f.api_protegida = true;
+  rechazado(validar_portal(f, estado_con_clave_de_secrets()));
+}
+
+void test_tras_quitarla_el_portal_vuelve_a_poner_una_sin_pedir_nada() {
+  // Quitada a propósito (por el portal o por PUT /api/clave) no hay ninguna en vigor, ni
+  // la de secrets.h: poner otra es como la primera vez.
+  FormularioPortal f = formulario_base();
+  f.clave_ota = "clave-nueva";
+  f.api_protegida = true;
+  CambiosPortal c = validar_portal(f, estado_sin_clave());
+  aceptado(c);
+  TEST_ASSERT_TRUE(c.clave_ota == CambioClaveOta::guardar);
+  TEST_ASSERT_EQUAL_STRING("clave-nueva", c.clave_ota_nueva.c_str());
+  TEST_ASSERT_TRUE(c.api_protegida);
+}
+
 void test_toca_la_clave() {
   EstadoPortal e = estado_con_clave(true);
   FormularioPortal f = formulario_base();
@@ -467,6 +498,8 @@ int main(int, char**) {
   RUN_TEST(test_clave_de_secrets_pide_la_actual_para_el_token_y_la_polaridad);
   RUN_TEST(test_clave_de_secrets_no_pide_nada_para_la_wifi_y_el_nombre);
   RUN_TEST(test_con_clave_en_la_nvs_la_de_secrets_no_vale_como_actual);
+  RUN_TEST(test_la_clave_de_secrets_tambien_se_quita_con_la_actual);
+  RUN_TEST(test_tras_quitarla_el_portal_vuelve_a_poner_una_sin_pedir_nada);
   RUN_TEST(test_toca_la_clave);
   RUN_TEST(test_la_polaridad_se_guarda_sin_contrasena_si_no_hay_ninguna);
   RUN_TEST(test_cambiar_la_polaridad_pide_la_actual);

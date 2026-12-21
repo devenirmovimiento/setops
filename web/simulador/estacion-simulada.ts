@@ -307,6 +307,11 @@ export interface OpcionesSimulador {
    */
   conRafagasCaja?: boolean;
   /**
+   * Imita un firmware anterior al 0.30.0: sin la capacidad `cambiar_clave` ni `PUT /api/clave`.
+   * También lo hace no pedir `conRafagasCaja` (el firmware anterior al 0.29.0) y los anteriores.
+   */
+  sinCambiarClave?: boolean;
+  /**
    * El flotador del depósito está roto (cable cortado, atascado abajo): lee «sin agua» siempre,
    * haya o no. Los atomizadores se apagan con `sin_agua` y la bomba de rellenado llena hasta
    * agotar su tiempo y se bloquea (`sin_nivel`), como en el firmware. Con `sensorDeposito`.
@@ -674,6 +679,17 @@ export class EstacionSimulada {
    * firmware 0.29.0; opción `conRafagasCaja`): van en `rafagaCaja`, no en las consignas.
    */
   readonly conRafagasCaja: boolean;
+  /**
+   * `PUT /api/clave`: cambiar o quitar `claveOta` con la actual (capacidad `cambiar_clave`,
+   * firmware 0.30.0; opción `sinCambiarClave`). En RAM: el simulador vuelve a arrancar con la
+   * contraseña de sus opciones.
+   */
+  readonly conCambiarClave: boolean;
+  /** Para los tests: la «NVS» no deja guardar el cambio de contraseña. */
+  falloAlGuardarClave = false;
+  /** Intentos fallidos seguidos de `PUT /api/clave` y desde cuándo (uptime_s) está frenada. */
+  private fallosClave = 0;
+  private claveFrenadaDesde_s: number | null = null;
   /** `atomizadores_rafaga_s` y `atomizadores_reposo_s` de `/api/ajustes`, con `conRafagasCaja`. */
   rafagaCaja: RafagaCaja = { ...RAFAGA_CAJA_DE_FABRICA };
   /** La ráfaga que traían las consignas guardadas por un firmware anterior, para migrarla. */
@@ -914,6 +930,8 @@ export class EstacionSimulada {
     // Y la ráfaga y el reposo como ajustes de la caja, después de la corrección de la sonda.
     this.conRafagasCaja =
       this.conCorreccionSustrato && this.conRafagas && (opciones.conRafagasCaja ?? false);
+    // Y `PUT /api/clave`, después de la ráfaga de la caja.
+    this.conCambiarClave = this.conRafagasCaja && !(opciones.sinCambiarClave ?? false);
     if (this.conRafagasCaja && this.funciones.ciclo) {
       this.funciones.ciclo.noche = sinRafagas(this.funciones.ciclo.noche);
     }
@@ -1443,6 +1461,60 @@ export class EstacionSimulada {
     return this.prueba();
   }
 
+  /**
+   * Segundos que le quedan al freno de `PUT /api/clave` (0 si se puede intentar): tras
+   * `INTENTOS_CLAVE_MAXIMOS` fallos seguidos no se compara nada durante `INTENTOS_CLAVE_ESPERA_S`.
+   */
+  esperaClave_s(): number {
+    if (this.claveFrenadaDesde_s === null) return 0;
+    const pasados = this.uptime_s - this.claveFrenadaDesde_s;
+    // Un reinicio pone el reloj a cero y, como en el firmware, se lleva el freno (va en RAM).
+    if (pasados < 0 || pasados >= INTENTOS_CLAVE_ESPERA_S) return 0;
+    return Math.ceil(INTENTOS_CLAVE_ESPERA_S - pasados);
+  }
+
+  /** Un intento de `PUT /api/clave` con la contraseña mala o sin ella. */
+  anotarFalloClave(): void {
+    if (this.claveFrenadaDesde_s !== null && this.esperaClave_s() === 0) {
+      this.claveFrenadaDesde_s = null;
+      this.fallosClave = 0;
+    }
+    this.fallosClave++;
+    if (this.fallosClave >= INTENTOS_CLAVE_MAXIMOS) this.claveFrenadaDesde_s = this.uptime_s;
+  }
+
+  /** La contraseña de `PUT /api/clave` era la buena: la cuenta de fallos vuelve a cero. */
+  anotarAciertoClave(): void {
+    this.fallosClave = 0;
+    this.claveFrenadaDesde_s = null;
+  }
+
+  /**
+   * `PUT /api/clave` ya autorizado: `nueva` sustituye a la contraseña, o `null` la quita. Al
+   * quitarla se apagan el OTA y el token de las escrituras, y lo encendido a mano vuelve al lazo
+   * (sin contraseña no habría cómo devolverlo a `auto`), como el firmware.
+   */
+  cambiarClave(nueva: string | null): { clave: boolean; auth: "ninguna" | "token"; ota: { habilitado: boolean } } {
+    if (nueva !== this.claveOta) {
+      if (this.falloAlGuardarClave) throw new Error("la NVS no responde");
+      this.claveOta = nueva;
+      if (nueva === null) {
+        this.tokenEnEscrituras = false;
+        this.manual = { ...MANUAL_DE_ARRANQUE };
+        if (this.pruebaEnCurso) {
+          this.finPrueba_s[this.pruebaEnCurso.actuador] = this.uptime_s;
+          this.pruebaEnCurso = null;
+        }
+        this.controlar(0);
+      }
+    }
+    return {
+      clave: this.claveOta !== null,
+      auth: this.token() === null ? "ninguna" : "token",
+      ota: { habilitado: this.claveOta !== null },
+    };
+  }
+
   /** Token que piden las escrituras, o `null` si están abiertas. */
   token(): string | null {
     return this.tokenEnEscrituras ? this.claveOta : null;
@@ -1485,6 +1557,7 @@ export class EstacionSimulada {
         ...(this.conDiagnosticoRed ? [CAPACIDADES.diagnostico_red] : []),
         ...(this.conCiclo ? [CAPACIDADES.ciclo] : []),
         ...(this.conCorreccionSustrato ? [CAPACIDADES.correccion_sustrato] : []),
+        ...(this.conCambiarClave ? [CAPACIDADES.cambiar_clave] : []),
       ],
       ...(this.conOta
         ? { ota: { habilitado: this.claveOta !== null, particion: this.particion, confirmado: !this.otaAPrueba } }
@@ -2876,6 +2949,35 @@ function error(
 
 const LIMITE_CUERPO = 2048;
 
+/** Como `intentos.h` del firmware: fallos seguidos de `PUT /api/clave` antes del freno, y lo que dura. */
+export const INTENTOS_CLAVE_MAXIMOS = 5;
+export const INTENTOS_CLAVE_ESPERA_S = 60;
+
+/**
+ * El cuerpo de `PUT /api/clave`, como `leer_clave_nueva` de api.cpp: `nueva` obligatoria, un
+ * texto de 8 a 64 caracteres ASCII imprimibles sin espacios, o `null` para quitarla.
+ */
+function validarClaveNueva(
+  cuerpo: object,
+): { ok: true; nueva: string | null } | { ok: false; detalles: { campo: string; motivo: string }[] } {
+  const detalles: { campo: string; motivo: string }[] = [];
+  let nueva: string | null = null;
+  let visto = false;
+  for (const [campo, valor] of Object.entries(cuerpo)) {
+    if (campo !== "nueva") {
+      detalles.push({ campo, motivo: "campo desconocido" });
+      continue;
+    }
+    visto = true;
+    if (valor === null) nueva = null;
+    else if (typeof valor !== "string") detalles.push({ campo, motivo: "debe ser un texto, o null para quitar la contraseña" });
+    else if (!/^[\x21-\x7e]{8,64}$/.test(valor)) detalles.push({ campo, motivo: "debe tener de 8 a 64 caracteres, sin espacios ni tildes" });
+    else nueva = valor;
+  }
+  if (!visto) detalles.push({ campo: "nueva", motivo: "falta" });
+  return detalles.length > 0 ? { ok: false, detalles } : { ok: true, nueva };
+}
+
 function mismaClave(a: string, b: string): boolean {
   const x = createHash("sha256").update(a).digest();
   const y = createHash("sha256").update(b).digest();
@@ -2978,6 +3080,7 @@ export function manejador(estacion: EstacionSimulada): http.RequestListener {
         : {}),
       ...(estacion.conOta ? { "/api/ota": ["POST"] } : {}),
       ...(estacion.conManual ? { "/api/manual": ["GET", "PUT"] } : {}),
+      ...(estacion.conCambiarClave ? { "/api/clave": ["PUT"] } : {}),
     };
     const permitidos = rutas[ruta];
     if (!permitidos) return error(res, 404, "no_encontrado", `No existe ${ruta}`);
@@ -3075,6 +3178,44 @@ export function manejador(estacion: EstacionSimulada): http.RequestListener {
           { "WWW-Authenticate": "Bearer" },
         );
       }
+    } else if (ruta === "/api/clave") {
+      // Siempre la contraseña de actualización en vigor, antes de mirar el cuerpo, y con freno:
+      // tras varios fallos seguidos ni siquiera se compara durante un rato.
+      if (estacion.claveOta === null) {
+        req.resume();
+        return error(
+          res,
+          403,
+          "clave_desactivada",
+          "Esta estación no tiene contraseña de actualización: no hay nada que cambiar por aquí. Se pone en el portal de configuración",
+        );
+      }
+      const espera_s = estacion.esperaClave_s();
+      if (espera_s > 0) {
+        req.resume();
+        return error(
+          res,
+          429,
+          "demasiados_intentos",
+          `Demasiados intentos con una contraseña que no es; no se ha cambiado nada. Reintenta en ${espera_s} s`,
+          [],
+          { "Retry-After": String(espera_s) },
+        );
+      }
+      const m = /^Bearer +(\S+) *$/i.exec(req.headers.authorization ?? "");
+      if (!m || !mismaClave(m[1], estacion.claveOta)) {
+        estacion.anotarFalloClave();
+        req.resume();
+        return error(
+          res,
+          401,
+          "no_autorizado",
+          "Falta la contraseña de actualización actual o no es correcta; no se ha cambiado nada",
+          [],
+          { "WWW-Authenticate": "Bearer" },
+        );
+      }
+      estacion.anotarAciertoClave();
     } else if (token !== null && ruta !== "/api/composicion") {
       // La composición no pide el token de las escrituras sino la contraseña de
       // actualización, y después de mirar el cuerpo, como el firmware.
@@ -3188,6 +3329,23 @@ export function manejador(estacion: EstacionSimulada): http.RequestListener {
             "error_interno",
             "No se pudo guardar el nombre; la estación sigue con el que tenía",
             estacion.falloNvs("nombre"),
+          );
+        }
+      }
+      if (ruta === "/api/clave") {
+        const r = validarClaveNueva(cuerpo);
+        if (!r.ok) {
+          return error(res, 422, "clave_invalida", "La petición no vale; la contraseña sigue siendo la que era", r.detalles);
+        }
+        try {
+          return enviar(res, 200, estacion.cambiarClave(r.nueva));
+        } catch {
+          return error(
+            res,
+            500,
+            "error_interno",
+            "No se pudo guardar el cambio; la contraseña sigue siendo la que era",
+            estacion.falloNvs(r.nueva === null ? "ota_quitada" : "ota_clave"),
           );
         }
       }

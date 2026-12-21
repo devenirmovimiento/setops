@@ -104,6 +104,7 @@ Prueba rápida desde Linux: `avahi-browse -rt _setops._tcp`.
 | `POST` | `/api/prueba` | Encender una salida unos segundos para comprobar el cableado (con contraseña) |
 | `GET` | `/api/manual` | Modo de cada salida de siempre: automático, encendida o apagada a mano |
 | `PUT` | `/api/manual` | Encender o apagar a mano una salida, sin tiempo máximo, o devolverla a automático (con contraseña) |
+| `PUT` | `/api/clave` | Cambiar o quitar la contraseña de actualización (con la actual) |
 | `POST` | `/api/ota` | Actualizar el firmware por WiFi (con contraseña) |
 
 ### `GET /api/info`
@@ -186,6 +187,7 @@ para que la web no tenga que deducirlo de `version`:
 | `manual` | Modo manual de las cuatro salidas de siempre (desde el 0.22.0): `GET` y `PUT /api/manual`, el grupo `manual` de `GET /api/estado`, el motivo `manual` de los actuadores y el error `409 manual` de `POST /api/prueba`. Encender a mano no tiene tiempo máximo: ver «Modo manual» en las salvaguardas |
 | `autoajuste_rafaga` | El ajuste `atomizadores_autoajuste` de `/api/ajustes` (de fábrica `true`) y el grupo `autoajuste` de `GET /api/estado`: la caja calcula cada ráfaga de niebla para llegar al objetivo de humedad sin pasarse y aprende cuánto sube (ver «Autoajuste de la ráfaga» en `GET /api/consignas`). Sin ella `GET /api/ajustes` no trae ese campo, `PUT` lo rechaza como desconocido y las ráfagas son siempre de `rafaga_s` (desde el 0.23.0) |
 | `nvs` | El grupo `nvs` de `GET /api/placa` (entradas usadas y libres de la NVS y el último error al escribir en ella) y, en los `500 error_interno` por no poder guardar, el código del ESP-IDF en `detalles` como `{"campo": "nvs", "motivo": "ESP_ERR_…"}` (desde el 0.22.0) |
+| `cambiar_clave` | `PUT /api/clave` (desde el 0.30.0): cambiar o quitar la contraseña de actualización con la actual, sin pasar por el portal. Sin ella la ruta responde `404` y la contraseña solo se cambia o se quita en el portal de configuración (botón BOOT 3 s) |
 
 Reglas:
 
@@ -2163,6 +2165,77 @@ Con una salida en manual, `POST /api/prueba` de esa salida responde `409 manual`
 hay que devolverla a `auto`. Se comprueba después de `sin_agua` y `rellenado_bloqueado` y
 antes de los demás `409` de la prueba.
 
+### `PUT /api/clave`
+
+Cambia o quita la **contraseña de actualización** de la estación, la de `POST /api/ota`,
+`POST /api/prueba`, `PUT /api/manual`, la polaridad y la composición y, con la casilla del
+portal, el token de las escrituras, sin tocar la placa: es lo que hace falta para entregar
+una caja a otra persona. Solo con la capacidad `cambiar_clave` (desde el 0.30.0).
+
+```http
+PUT /api/clave HTTP/1.1
+Authorization: Bearer <contraseña de actualización actual>
+Content-Type: application/json
+
+{ "nueva": "otra-clave-9876" }
+```
+
+| Campo | Tipo | Notas |
+|---|---|---|
+| `nueva` | string o `null` | Obligatorio. La contraseña nueva, con las reglas del portal (de 8 a 64 caracteres ASCII imprimibles, sin espacios ni tildes), o `null` para **quitarla** |
+
+Responde `200` con lo que queda, nunca con la contraseña:
+
+```json
+{ "clave": true, "auth": "ninguna", "ota": { "habilitado": true } }
+```
+
+| Campo | Tipo | Significado |
+|---|---|---|
+| `clave` | booleano | Si la estación tiene contraseña de actualización después del cambio |
+| `auth` | string | Lo mismo que `auth` de `/api/info`: `token` o `ninguna` |
+| `ota.habilitado` | booleano | Lo mismo que `ota.habilitado` de `/api/info` |
+
+- **Pide siempre la contraseña actual** como `Authorization: Bearer`, comparada en tiempo
+  constante como en `POST /api/ota` y antes de mirar el cuerpo, anuncie la estación `auth:
+  "token"` o `"ninguna"`. Sin contraseña en la estación no hay nada que cambiar por aquí
+  (`403 clave_desactivada`): ponerla la primera vez, o volver a ponerla tras quitarla, es
+  cosa del portal de configuración (o de `OTA_CLAVE` en `secrets.h` en una placa nueva).
+- **Cambiarla**: la nueva vale desde la siguiente petición, en todo lo que pide la
+  contraseña, y la anterior deja de valer. Si el token de las escrituras estaba activado
+  (`auth: "token"`), el token pasa a ser la nueva. No reinicia ni toca lo que esté en marcha.
+  Pedir la que ya tiene responde `200` sin escribir nada.
+- **Quitarla** (`"nueva": null`): la actualización por WiFi queda desactivada
+  (`ota.habilitado: false`), la protección de las escrituras se apaga (`auth: "ninguna"`,
+  también en el TXT de mDNS, y la casilla del portal queda desmarcada) y la prueba de
+  salidas, el modo manual y los cambios de polaridad y de composición dejan de admitirse
+  (`403`), como al quitarla en el portal. Como sin contraseña ya no habría cómo devolver una
+  salida a `auto`, **lo que estuviera encendido o apagado a mano vuelve al lazo** y la
+  prueba en curso se corta. **No vuelve sola**: la estación guarda en la NVS una marca de
+  «quitada a propósito» (clave `ota_quitada`), y con ella un binario compilado con
+  `OTA_CLAVE` en `secrets.h` no la reinstala al arrancar. La marca se borra cuando el portal
+  guarda otra contraseña. Un firmware anterior al 0.30.0 no conoce la marca: si se vuelve a
+  uno compilado con `OTA_CLAVE`, la reinstala.
+- Se guarda en la NVS antes de aplicarse: si la escritura falla, `500 error_interno` y
+  sigue valiendo la que había. La contraseña no sale en ninguna respuesta ni por el puerto
+  serie (el serie solo dice que se ha cambiado o quitado).
+- **Los intentos fallidos se frenan**: tras 5 seguidos con la contraseña mala o sin ella,
+  la ruta responde `429 demasiados_intentos` durante 60 s, con `Retry-After` en segundos, **también a quien
+  traiga la buena** (no se compara nada mientras dura), y después admite otra tanda. Acertar
+  pone la cuenta a cero. La cuenta va en RAM y es solo de esta ruta: las demás que piden la
+  contraseña no se frenan. Quien esté en la LAN puede así retrasar un cambio de contraseña,
+  pero no impedir que la caja regule ni que se actualice.
+
+Errores, en este orden: `405` con cualquier otro método (`Allow: PUT`), `503 ocupado`
+mientras arranca, `403 clave_desactivada` sin contraseña en la estación, `429
+demasiados_intentos` con el freno puesto, `401 no_autorizado` (con `WWW-Authenticate:
+Bearer`) si falta la actual o no vale, `400`, `413` y `415` como en las demás escrituras,
+`422 clave_invalida` si falta `nueva`, no es un texto ni `null`, no cumple las reglas o el
+cuerpo trae otro campo (`detalles` dice cuál; el motivo no repite el valor) y `500
+error_interno` si no se pudo guardar. En todos los casos no se ha cambiado nada.
+
+Sin TLS, la contraseña actual y la nueva viajan en claro por la LAN, como en el portal.
+
 ### `POST /api/ota`
 
 Actualiza el firmware sin cable. La estación **recibe** el binario; nunca abre ella una
@@ -2173,7 +2246,8 @@ petición.
 Pide autenticación siempre, como `POST /api/prueba` y el cambio de `salidas_activas_bajo`
 en `PUT /api/ajustes`. La contraseña (de 8 a 64 caracteres ASCII sin
 espacios) se fija en el portal de configuración o con `OTA_CLAVE` en `secrets.h` (ver
-`firmware/README.md`) y se envía como `Authorization: Bearer`. **Sin contraseña
+`firmware/README.md`), se cambia o se quita también con `PUT /api/clave` y se envía como
+`Authorization: Bearer`. **Sin contraseña
 configurada la ruta está desactivada** y responde `403`. Sin TLS viaja en claro por la
 LAN, como todo lo demás.
 
@@ -2265,7 +2339,7 @@ puede cambiar; `detalles` es una lista (puede ir vacía) de `{ "campo", "motivo"
 | HTTP | `codigo` | Cuándo |
 |---|---|---|
 | 400 | `json_invalido` | El cuerpo no es JSON o no es un objeto |
-| 401 | `no_autorizado` | Falta `Authorization: Bearer` o no vale: en `POST /api/ota`, en `POST /api/prueba`, al cambiar `salidas_activas_bajo` en `PUT /api/ajustes` y al cambiar algo en `PUT /api/composicion` siempre, y en las demás escrituras si la estación anuncia `auth: "token"`. Lleva `WWW-Authenticate: Bearer` |
+| 401 | `no_autorizado` | Falta `Authorization: Bearer` o no vale: en `POST /api/ota`, en `POST /api/prueba`, en `PUT /api/manual`, en `PUT /api/clave`, al cambiar `salidas_activas_bajo` en `PUT /api/ajustes` y al cambiar algo en `PUT /api/composicion` siempre, y en las demás escrituras si la estación anuncia `auth: "token"`. Lleva `WWW-Authenticate: Bearer` |
 | 404 | `no_encontrado` | Ruta que no existe |
 | 405 | `metodo_no_permitido` | Método no admitido en esa ruta. Lleva cabecera `Allow` |
 | 413 | `cuerpo_demasiado_grande` | Cuerpo de más de 2 KiB |
@@ -2273,6 +2347,7 @@ puede cambiar; `detalles` es una lista (puede ir vacía) de `{ "campo", "motivo"
 | 403 | `polaridad_protegida` | `PUT /api/ajustes` que cambia `salidas_activas_bajo` en una estación sin contraseña de actualización |
 | 403 | `composicion_protegida` | `PUT /api/composicion` que cambia algo en una estación sin contraseña de actualización |
 | 403 | `manual_desactivado` | `PUT /api/manual` en una estación sin contraseña de actualización |
+| 403 | `clave_desactivada` | `PUT /api/clave` en una estación sin contraseña de actualización: no hay nada que cambiar |
 | 409 | `no_preparado` | `POST /api/calibracion/co2` con el SCD40 sin 3 minutos midiendo sin fallos |
 | 409 | `prueba_en_curso`, `espera`, `no_instalado`, `bloqueado`, `en_pausa`, `sin_agua`, `rellenado_bloqueado`, `manual` | `POST /api/prueba` que ahora no se puede hacer (ver su apartado) |
 | 409 | `no_instalado` | `PUT /api/manual` que enciende el calentador en una caja sin él |
@@ -2291,6 +2366,8 @@ puede cambiar; `detalles` es una lista (puede ir vacía) de `{ "campo", "motivo"
 | 422 | `nombre_invalido` | Lo mismo en `PUT /api/nombre` |
 | 422 | `prueba_invalida` | Lo mismo en `POST /api/prueba` |
 | 422 | `manual_invalido` | Lo mismo en `PUT /api/manual` |
+| 422 | `clave_invalida` | `PUT /api/clave` sin `nueva`, con otro campo o con una contraseña nueva que no cumple las reglas |
+| 429 | `demasiados_intentos` | `PUT /api/clave` tras 5 intentos seguidos con la contraseña mala: no se admite otro durante 60 s. Lleva `Retry-After` |
 | 422 | `historial_invalido` | `GET /api/historial` con `desde_s` o `limite` que no son enteros válidos |
 | 500 | `calibracion_rechazada` | El SCD40 no aceptó la recalibración |
 | 500 | `error_interno` | Fallo al guardar en NVS u otro error del firmware. Las consignas (o los ajustes, el servicio, el nombre, los parámetros de las funciones o el bloqueo de la bomba) anteriores siguen en uso. Con la capacidad `nvs`, si fue la NVS, `detalles` lleva `{"campo": "nvs", "motivo": "<código del ESP-IDF>"}` (p. ej. `ESP_ERR_NVS_NOT_ENOUGH_SPACE` si está llena, `ESP_FAIL` o `ESP_ERR_FLASH_OP_FAIL` si la flash no acepta la escritura, lo típico de una alimentación floja) |
@@ -2309,7 +2386,9 @@ puede hacerlo. Es aceptable porque los tiempos máximos tienen tope en el firmwa
 hay forma de saltarse las salvaguardas desde la API. Las excepciones son `POST /api/ota`,
 que cambia el firmware entero, `POST /api/prueba`, que enciende una salida sin mirar
 los sensores, y cambiar `salidas_activas_bajo` en `PUT /api/ajustes`: las tres piden
-siempre la contraseña de actualización (ver sus apartados).
+siempre la contraseña de actualización (ver sus apartados). También la piden siempre
+`PUT /api/manual`, los cambios de `PUT /api/composicion` y `PUT /api/clave`, que es la que
+cambia o quita esa contraseña.
 
 ### Token opcional de las escrituras
 
@@ -2323,8 +2402,8 @@ Apagado de fábrica.
   secreto por estación, guardado una vez en NVS y comparado con la misma función en
   tiempo constante. No hay un segundo secreto que poner, recordar y rotar. Sin
   contraseña de actualización la casilla no se puede marcar (no habría qué pedir), y al
-  quitar la contraseña se apaga la protección. Cambiar la contraseña en el portal cambia
-  el token.
+  quitar la contraseña se apaga la protección. Cambiar la contraseña en el portal o con
+  `PUT /api/clave` cambia el token.
 - Con el token activo, `PUT /api/consignas`, `PUT /api/ajustes`, `PUT /api/servicio`,
   `PUT /api/nombre`, `PUT /api/hora`, `PUT /api/funciones`, `POST /api/calibracion/co2`,
   `POST /api/rellenado/rearmar` y `POST` y `DELETE /api/pausa` piden

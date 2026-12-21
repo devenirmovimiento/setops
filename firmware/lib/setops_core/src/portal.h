@@ -29,12 +29,15 @@ struct EstadoPortal {
   std::string ssid;       // red WiFi guardada; vacía si no hay
   std::string clave_ota;  // contraseña de actualización guardada en la NVS; vacía si no hay
   // Contraseña de actualización de secrets.h, si es la que vale (ninguna en la NVS que la
-  // tape); vacía si no hay. Para sustituirla por otra en la NVS hay que saberla.
+  // tape ni la marca de «quitada a propósito»); vacía si no hay. Para sustituirla por otra
+  // en la NVS o para quitarla hay que saberla.
   std::string clave_ota_fija;
   bool api_protegida = false;  // la casilla del token, tal como está guardada
   uint8_t salidas_activas_bajo = 0;  // la polaridad guardada
 };
 
+// `borrar` quita la que haya, sea la de la NVS o la de secrets.h: quien guarda deja además
+// la marca de «quitada a propósito» para que la de secrets.h no vuelva en el arranque.
 enum class CambioClaveOta { conservar, guardar, borrar };
 
 // Lo que hay que guardar. Si `valido` es false no se guarda nada y `error` dice por qué.

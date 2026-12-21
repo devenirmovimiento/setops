@@ -47,6 +47,9 @@ Composicion composicion;
 bool composicion_guardada_ok;
 int composiciones_guardadas;
 uint8_t ultima_polaridad_guardada;
+bool clave_guardada_ok;
+int claves_guardadas;
+std::string ultima_clave_guardada;
 
 Instantanea foto_base() {
   Instantanea f;
@@ -211,6 +214,14 @@ void setUp() {
   entorno.clave_actualizacion = "clave-de-la-caja";
   manual_api = ModosManuales();
   entorno.manual = &manual_api;
+  clave_guardada_ok = true;
+  claves_guardadas = 0;
+  ultima_clave_guardada = "sin-llamar";
+  entorno.guardar_clave = [](const std::string& nueva) {
+    claves_guardadas++;
+    if (clave_guardada_ok) ultima_clave_guardada = nueva;
+    return clave_guardada_ok;
+  };
   composicion = Composicion();
   composicion_guardada_ok = true;
   composiciones_guardadas = 0;
@@ -268,7 +279,7 @@ void test_info() {
   TEST_ASSERT_EQUAL(200, r.codigo);
   TEST_ASSERT_EQUAL_STRING(
       "{\"nombre\":\"caja1\",\"mac\":\"24:6F:28:A1:B2:C3\",\"version\":\"0.1.0\",\"api\":1,"
-      "\"hardware\":\"esp32-devkit-38\",\"auth\":\"ninguna\",\"capacidades\":[\"consignas\",\"ota\",\"diagnostico\",\"ajustes\",\"calibracion_co2\",\"pausa\",\"prueba\",\"fuera_de_servicio\",\"rafagas_caja\",\"historial\",\"nombre\",\"registro\",\"deposito\",\"sustrato\",\"ventilador_pwm\",\"polaridad\",\"prueba_fuera_de_servicio\",\"placa\",\"correccion_sht45\",\"composicion\",\"composicion_pines\",\"salidas_extra\",\"hora\",\"luz\",\"recirculacion\",\"rellenado\",\"manual\",\"nvs\",\"autoajuste_rafaga\",\"diagnostico_red\",\"ciclo\",\"correccion_sustrato\"],"
+      "\"hardware\":\"esp32-devkit-38\",\"auth\":\"ninguna\",\"capacidades\":[\"consignas\",\"ota\",\"diagnostico\",\"ajustes\",\"calibracion_co2\",\"pausa\",\"prueba\",\"fuera_de_servicio\",\"rafagas_caja\",\"historial\",\"nombre\",\"registro\",\"deposito\",\"sustrato\",\"ventilador_pwm\",\"polaridad\",\"prueba_fuera_de_servicio\",\"placa\",\"correccion_sht45\",\"composicion\",\"composicion_pines\",\"salidas_extra\",\"hora\",\"luz\",\"recirculacion\",\"rellenado\",\"manual\",\"nvs\",\"autoajuste_rafaga\",\"diagnostico_red\",\"ciclo\",\"correccion_sustrato\",\"cambiar_clave\"],"
       "\"ota\":{\"habilitado\":true,"
       "\"particion\":\"app1\",\"confirmado\":false}}",
       r.cuerpo.c_str());
@@ -278,7 +289,7 @@ void test_capacidades_en_info_y_en_el_txt_de_mdns() {
   JsonDocument d;
   TEST_ASSERT_TRUE(deserializeJson(d, pedir("GET", "/api/info").cuerpo) == DeserializationError::Ok);
   JsonArrayConst lista = d["capacidades"].as<JsonArrayConst>();
-  TEST_ASSERT_EQUAL(32, lista.size());
+  TEST_ASSERT_EQUAL(33, lista.size());
   TEST_ASSERT_EQUAL_STRING(capacidad::CONSIGNAS, lista[0].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::OTA, lista[1].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::DIAGNOSTICO, lista[2].as<const char*>());
@@ -308,6 +319,7 @@ void test_capacidades_en_info_y_en_el_txt_de_mdns() {
   TEST_ASSERT_EQUAL_STRING(capacidad::DIAGNOSTICO_RED, lista[29].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::CICLO, lista[30].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::CORRECCION_SUSTRATO, lista[31].as<const char*>());
+  TEST_ASSERT_EQUAL_STRING(capacidad::CAMBIAR_CLAVE, lista[32].as<const char*>());
   // `rafagas` ya no se anuncia: una web anterior mandaría la ráfaga en las consignas.
   for (JsonVariantConst c : lista) {
     TEST_ASSERT_NOT_EQUAL(0, std::strcmp(capacidad::RAFAGAS, c.as<const char*>()));
@@ -2776,6 +2788,245 @@ void test_prueba_de_una_salida_en_manual_da_409() {
 
 // --- El código de la NVS en los 500 ---
 
+// --- /api/clave ---
+
+const char* const RUTA_CLAVE = "/api/clave";
+
+Respuesta put_clave(const std::string& cuerpo, const char* autorizacion = CLAVE_PRUEBA,
+                    const char* tipo = "application/json") {
+  Peticion p;
+  p.metodo = "PUT";
+  p.ruta = RUTA_CLAVE;
+  if (tipo != nullptr) {
+    p.tiene_tipo_contenido = true;
+    p.tipo_contenido = tipo;
+  }
+  p.cuerpo = cuerpo;
+  p.longitud_cuerpo = cuerpo.size();
+  if (autorizacion != nullptr) {
+    p.tiene_autorizacion = true;
+    p.autorizacion = autorizacion;
+  }
+  return atender(p, entorno);
+}
+
+void test_clave_se_cambia_con_la_actual_y_la_vieja_deja_de_valer() {
+  entorno.ota.habilitado = true;
+  Respuesta r = put_clave("{\"nueva\":\"otra-clave-9876\"}");
+  TEST_ASSERT_EQUAL(200, r.codigo);
+  TEST_ASSERT_EQUAL_STRING("{\"clave\":true,\"auth\":\"ninguna\",\"ota\":{\"habilitado\":true}}",
+                           r.cuerpo.c_str());
+  TEST_ASSERT_EQUAL(1, claves_guardadas);
+  TEST_ASSERT_EQUAL_STRING("otra-clave-9876", ultima_clave_guardada.c_str());
+  TEST_ASSERT_EQUAL_STRING("otra-clave-9876", entorno.clave_actualizacion.c_str());
+  // Sin la casilla del token, las escrituras siguen abiertas.
+  TEST_ASSERT_EQUAL_STRING("", entorno.token.c_str());
+
+  // Desde la siguiente petición: la vieja ya no abre nada y la nueva sí.
+  espera_error(put_clave("{\"nueva\":\"una-tercera-123\"}"), 401, "no_autorizado");
+  espera_error(post_prueba("{\"actuador\":\"ventilador\",\"duracion_s\":5}"), 401, "no_autorizado");
+  espera_error(put_manual("{\"ventilador\":\"apagado\"}"), 401, "no_autorizado");
+  TEST_ASSERT_EQUAL(200, post_prueba("{\"actuador\":\"ventilador\",\"duracion_s\":5}",
+                                     "Bearer otra-clave-9876").codigo);
+  TEST_ASSERT_EQUAL(200, put_clave("{\"nueva\":\"una-tercera-123\"}", "Bearer otra-clave-9876").codigo);
+  TEST_ASSERT_EQUAL_STRING("una-tercera-123", entorno.clave_actualizacion.c_str());
+  // Cambiarla no toca lo que estuviera en marcha.
+  TEST_ASSERT_TRUE(prueba.activa(reloj_ms));
+}
+
+void test_clave_con_el_token_activado_el_token_pasa_a_ser_la_nueva() {
+  entorno.token = "clave-de-la-caja";
+  entorno.ota.habilitado = true;
+  Respuesta r = put_clave("{\"nueva\":\"otra-clave-9876\"}");
+  TEST_ASSERT_EQUAL(200, r.codigo);
+  TEST_ASSERT_EQUAL_STRING("{\"clave\":true,\"auth\":\"token\",\"ota\":{\"habilitado\":true}}",
+                           r.cuerpo.c_str());
+  TEST_ASSERT_EQUAL_STRING("otra-clave-9876", entorno.token.c_str());
+  // Las escrituras piden ya la nueva; la vieja no vale.
+  espera_error(escribir("PUT", "/api/servicio", "{\"fuera_de_servicio\":true}",
+                        "Bearer clave-de-la-caja"),
+               401, "no_autorizado");
+  TEST_ASSERT_EQUAL(200, escribir("PUT", "/api/servicio", "{\"fuera_de_servicio\":true}",
+                                  "Bearer otra-clave-9876").codigo);
+  JsonDocument d;
+  deserializeJson(d, pedir("GET", "/api/info").cuerpo);
+  TEST_ASSERT_EQUAL_STRING("token", d["auth"].as<const char*>());
+}
+
+void test_clave_se_quita_con_null() {
+  entorno.token = "clave-de-la-caja";
+  entorno.ota.habilitado = true;
+  // Algo encendido a mano y una prueba en curso: sin contraseña no habría cómo apagarlos.
+  TEST_ASSERT_EQUAL(200, put_manual("{\"calentador\":\"encendido\"}").codigo);
+  TEST_ASSERT_EQUAL(200, post_prueba("{\"actuador\":\"ventilador\",\"duracion_s\":10}").codigo);
+
+  Respuesta r = put_clave("{\"nueva\":null}");
+  TEST_ASSERT_EQUAL(200, r.codigo);
+  TEST_ASSERT_EQUAL_STRING("{\"clave\":false,\"auth\":\"ninguna\",\"ota\":{\"habilitado\":false}}",
+                           r.cuerpo.c_str());
+  TEST_ASSERT_EQUAL(1, claves_guardadas);
+  TEST_ASSERT_EQUAL_STRING("", ultima_clave_guardada.c_str());
+  TEST_ASSERT_EQUAL_STRING("", entorno.clave_actualizacion.c_str());
+  TEST_ASSERT_EQUAL_STRING("", entorno.token.c_str());
+  TEST_ASSERT_FALSE(manual_api.alguna());
+  TEST_ASSERT_FALSE(prueba.activa(reloj_ms));
+
+  JsonDocument d;
+  deserializeJson(d, pedir("GET", "/api/info").cuerpo);
+  TEST_ASSERT_EQUAL_STRING("ninguna", d["auth"].as<const char*>());
+  TEST_ASSERT_FALSE(d["ota"]["habilitado"].as<bool>());
+  // Las escrituras quedan abiertas, y la prueba y el modo manual, cerrados.
+  TEST_ASSERT_EQUAL(200, escribir("PUT", "/api/servicio", "{\"fuera_de_servicio\":true}", nullptr).codigo);
+  espera_error(post_prueba("{\"actuador\":\"ventilador\",\"duracion_s\":5}"), 403, "prueba_desactivada");
+  espera_error(put_manual("{\"calentador\":\"encendido\"}"), 403, "manual_desactivado");
+  // Y ya no hay nada que cambiar por aquí: ponerla otra vez es cosa del portal.
+  espera_error(put_clave("{\"nueva\":\"otra-clave-9876\"}"), 403, "clave_desactivada");
+  espera_error(put_clave("{\"nueva\":\"otra-clave-9876\"}", nullptr), 403, "clave_desactivada");
+  TEST_ASSERT_EQUAL(1, claves_guardadas);
+}
+
+void test_clave_sin_la_actual_o_con_una_mala_da_401_y_no_cambia_nada() {
+  entorno.token = "clave-de-la-caja";
+  const char* const malas[] = {nullptr, "Bearer otra-clave-1234", "Bearer ", "clave-de-la-caja"};
+  for (const char* mala : malas) {
+    Respuesta r = put_clave("{\"nueva\":\"la-del-intruso\"}", mala);
+    espera_error(r, 401, "no_autorizado");
+    TEST_ASSERT_EQUAL_STRING("Bearer", r.autenticar.c_str());
+  }
+  TEST_ASSERT_EQUAL(0, claves_guardadas);
+  TEST_ASSERT_EQUAL_STRING("clave-de-la-caja", entorno.clave_actualizacion.c_str());
+  TEST_ASSERT_EQUAL_STRING("clave-de-la-caja", entorno.token.c_str());
+  // No es una escritura de las del token: pide siempre la contraseña, con casilla o sin ella.
+  TEST_ASSERT_FALSE(es_escritura("PUT", RUTA_CLAVE));
+  setUp();
+  // Antes de mirar el cuerpo: sin la contraseña no se dice si el cambio valdría.
+  espera_error(put_clave("{no es json", nullptr), 401, "no_autorizado");
+  espera_error(put_clave("{\"nueva\":null}", "Bearer otra-clave-1234"), 401, "no_autorizado");
+  TEST_ASSERT_EQUAL(0, claves_guardadas);
+}
+
+void test_clave_los_intentos_fallidos_se_frenan() {
+  for (uint32_t i = 0; i < INTENTOS_CLAVE_MAXIMOS; i++) {
+    reloj++;
+    espera_error(put_clave("{\"nueva\":null}", "Bearer probando-0000"), 401, "no_autorizado");
+  }
+  // Con el freno puesto no vale ni la buena, y la respuesta dice cuánto esperar.
+  Respuesta r = put_clave("{\"nueva\":null}");
+  espera_error(r, 429, "demasiados_intentos");
+  TEST_ASSERT_EQUAL(INTENTOS_CLAVE_ESPERA_S, r.reintentar_s);
+  reloj += INTENTOS_CLAVE_ESPERA_S - 1;
+  r = put_clave("{\"nueva\":null}", "Bearer probando-0001");
+  espera_error(r, 429, "demasiados_intentos");
+  TEST_ASSERT_EQUAL(1, r.reintentar_s);
+  TEST_ASSERT_EQUAL(0, claves_guardadas);
+  TEST_ASSERT_EQUAL_STRING("clave-de-la-caja", entorno.clave_actualizacion.c_str());
+  // Lo demás no se frena: solo esta ruta.
+  TEST_ASSERT_EQUAL(200, post_prueba("{\"actuador\":\"ventilador\",\"duracion_s\":5}").codigo);
+
+  // Pasada la espera se puede otra vez, y acertar pone la cuenta a cero.
+  reloj += 1;
+  for (uint32_t i = 0; i + 1 < INTENTOS_CLAVE_MAXIMOS; i++) {
+    espera_error(put_clave("{\"nueva\":null}", "Bearer probando-0002"), 401, "no_autorizado");
+  }
+  TEST_ASSERT_EQUAL(200, put_clave("{\"nueva\":\"otra-clave-9876\"}").codigo);
+  for (uint32_t i = 0; i + 1 < INTENTOS_CLAVE_MAXIMOS; i++) {
+    espera_error(put_clave("{\"nueva\":null}", "Bearer probando-0003"), 401, "no_autorizado");
+  }
+  TEST_ASSERT_EQUAL(200, put_clave("{\"nueva\":null}", "Bearer otra-clave-9876").codigo);
+}
+
+void test_clave_nueva_que_no_vale_da_422() {
+  const char* const malos[] = {
+      "{\"nueva\":\"corta\"}",          "{\"nueva\":\"con espacios dentro\"}",
+      "{\"nueva\":\"contraseña-con-eñe\"}", "{\"nueva\":\"\"}",
+      "{\"nueva\":12345678}",           "{\"nueva\":true}",
+      "{\"nueva\":[\"clave-de-otra\"]}", "{}",
+      "{\"nueva\":\"otra-clave-9876\",\"actual\":\"clave-de-la-caja\"}"};
+  for (const char* malo : malos) {
+    Respuesta r = put_clave(malo);
+    TEST_ASSERT_EQUAL_MESSAGE(422, r.codigo, malo);
+    espera_error(r, 422, "clave_invalida");
+  }
+  Respuesta r = put_clave(std::string("{\"nueva\":\"") + std::string(65, 'a') + "\"}");
+  espera_error(r, 422, "clave_invalida");
+  JsonDocument d;
+  deserializeJson(d, r.cuerpo);
+  TEST_ASSERT_EQUAL_STRING("nueva", d["error"]["detalles"][0]["campo"].as<const char*>());
+  TEST_ASSERT_EQUAL(200, put_clave(std::string("{\"nueva\":\"") + std::string(64, 'a') + "\"}").codigo);
+  TEST_ASSERT_EQUAL(1, claves_guardadas);
+}
+
+void test_clave_cuerpo_que_no_es_json_y_otros_metodos() {
+  espera_error(put_clave("{no es json"), 400, "json_invalido");
+  espera_error(put_clave("[]"), 400, "json_invalido");
+  espera_error(put_clave("{\"nueva\":null}", CLAVE_PRUEBA, "text/plain"), 415, "tipo_no_soportado");
+  espera_error(put_clave("{\"nueva\":null}", CLAVE_PRUEBA, nullptr), 415, "tipo_no_soportado");
+  espera_error(put_clave(std::string(CUERPO_MAXIMO + 1, ' ')), 413, "cuerpo_demasiado_grande");
+  TEST_ASSERT_EQUAL(0, claves_guardadas);
+  for (const char* metodo : {"GET", "POST", "DELETE"}) {
+    Respuesta r = pedir(metodo, RUTA_CLAVE);
+    espera_error(r, 405, "metodo_no_permitido");
+    TEST_ASSERT_EQUAL_STRING("PUT", r.allow.c_str());
+  }
+  entorno.reloj_s = nullptr;
+  espera_error(put_clave("{\"nueva\":null}"), 503, "ocupado");
+}
+
+void test_clave_si_no_se_puede_guardar_da_500_y_no_cambia_nada() {
+  entorno.token = "clave-de-la-caja";
+  entorno.ota.habilitado = true;
+  TEST_ASSERT_EQUAL(200, put_manual("{\"ventilador\":\"encendido\"}").codigo);
+  clave_guardada_ok = false;
+  entorno.error_nvs = []() { return std::string("ESP_ERR_NVS_NOT_ENOUGH_SPACE"); };
+  for (const char* cuerpo : {"{\"nueva\":\"otra-clave-9876\"}", "{\"nueva\":null}"}) {
+    Respuesta r = put_clave(cuerpo);
+    espera_error(r, 500, "error_interno");
+    TEST_ASSERT_NOT_NULL(std::strstr(r.cuerpo.c_str(), "ESP_ERR_NVS_NOT_ENOUGH_SPACE"));
+  }
+  TEST_ASSERT_EQUAL(2, claves_guardadas);
+  TEST_ASSERT_EQUAL_STRING("clave-de-la-caja", entorno.clave_actualizacion.c_str());
+  TEST_ASSERT_EQUAL_STRING("clave-de-la-caja", entorno.token.c_str());
+  TEST_ASSERT_TRUE(entorno.ota.habilitado);
+  TEST_ASSERT_TRUE(manual_api.alguna());
+  // Sin quien guarde, lo mismo.
+  entorno.guardar_clave = nullptr;
+  espera_error(put_clave("{\"nueva\":null}"), 500, "error_interno");
+  TEST_ASSERT_EQUAL_STRING("clave-de-la-caja", entorno.clave_actualizacion.c_str());
+}
+
+void test_clave_la_misma_no_gasta_una_escritura() {
+  Respuesta r = put_clave("{\"nueva\":\"clave-de-la-caja\"}");
+  TEST_ASSERT_EQUAL(200, r.codigo);
+  TEST_ASSERT_EQUAL(0, claves_guardadas);
+}
+
+void test_clave_nunca_sale_en_las_respuestas() {
+  entorno.token = "clave-de-la-caja";
+  const char* const NUEVA = "otra-clave-9876";
+  std::vector<Respuesta> respuestas;
+  respuestas.push_back(put_clave("{\"nueva\":\"la-del-intruso\"}", "Bearer la-que-no-es-1"));
+  respuestas.push_back(put_clave("{\"nueva\":\"corta\"}"));
+  respuestas.push_back(put_clave("{\"nueva\":\"con espacio\",\"otra-clave-9876\":1}"));
+  clave_guardada_ok = false;
+  respuestas.push_back(put_clave(std::string("{\"nueva\":\"") + NUEVA + "\"}"));
+  clave_guardada_ok = true;
+  respuestas.push_back(put_clave(std::string("{\"nueva\":\"") + NUEVA + "\"}"));
+  respuestas.push_back(pedir("GET", "/api/info"));
+  respuestas.push_back(pedir("GET", "/api/estado"));
+  respuestas.push_back(put_clave("{\"nueva\":null}", "Bearer otra-clave-9876"));
+  for (const Respuesta& r : respuestas) {
+    for (const char* secreto : {"clave-de-la-caja", "la-que-no-es-1", "la-del-intruso", "corta\"",
+                                "con espacio"}) {
+      TEST_ASSERT_TRUE_MESSAGE(r.cuerpo.find(secreto) == std::string::npos, r.cuerpo.c_str());
+    }
+  }
+  // La nueva solo aparece como nombre de un campo desconocido que mandó el cliente.
+  TEST_ASSERT_TRUE(respuestas[4].cuerpo.find(NUEVA) == std::string::npos);
+  TEST_ASSERT_TRUE(respuestas[5].cuerpo.find(NUEVA) == std::string::npos);
+  TEST_ASSERT_TRUE(respuestas[6].cuerpo.find(NUEVA) == std::string::npos);
+}
+
+
 void test_un_fallo_al_guardar_dice_el_codigo_de_la_nvs() {
   servicio_guardado_ok = false;
   entorno.error_nvs = []() { return std::string("ESP_FAIL"); };
@@ -2942,6 +3193,16 @@ int main(int, char**) {
   RUN_TEST(test_manual_otros_metodos_405_y_sin_entorno_503);
   RUN_TEST(test_manual_sale_en_el_estado);
   RUN_TEST(test_prueba_de_una_salida_en_manual_da_409);
+  RUN_TEST(test_clave_se_cambia_con_la_actual_y_la_vieja_deja_de_valer);
+  RUN_TEST(test_clave_con_el_token_activado_el_token_pasa_a_ser_la_nueva);
+  RUN_TEST(test_clave_se_quita_con_null);
+  RUN_TEST(test_clave_sin_la_actual_o_con_una_mala_da_401_y_no_cambia_nada);
+  RUN_TEST(test_clave_los_intentos_fallidos_se_frenan);
+  RUN_TEST(test_clave_nueva_que_no_vale_da_422);
+  RUN_TEST(test_clave_cuerpo_que_no_es_json_y_otros_metodos);
+  RUN_TEST(test_clave_si_no_se_puede_guardar_da_500_y_no_cambia_nada);
+  RUN_TEST(test_clave_la_misma_no_gasta_una_escritura);
+  RUN_TEST(test_clave_nunca_sale_en_las_respuestas);
   RUN_TEST(test_un_fallo_al_guardar_dice_el_codigo_de_la_nvs);
   return UNITY_END();
 }

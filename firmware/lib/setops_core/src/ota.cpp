@@ -43,6 +43,16 @@ bool clave_ota_valida(const std::string& clave) {
   return true;
 }
 
+std::string clave_ota_vigente(const std::string& guardada, const std::string& fija, bool quitada) {
+  if (clave_ota_valida(guardada)) return guardada;
+  if (!quitada && clave_ota_valida(fija)) return fija;
+  return "";
+}
+
+bool toca_guardar_clave_fija(const std::string& guardada, const std::string& fija, bool quitada) {
+  return !clave_ota_valida(guardada) && !quitada && clave_ota_valida(fija);
+}
+
 bool iguales_tiempo_constante(const std::string& a, const std::string& b) {
   // Se recorre siempre la longitud de `b` (lo que envía el cliente): el tiempo no
   // depende de dónde está la primera diferencia.
