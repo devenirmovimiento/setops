@@ -525,7 +525,12 @@ describe("páginas contra el simulador", () => {
     expect(sht45.slice(1, 5)).toEqual(["responde", "sí", "sí", "I²C 0x44"]);
     expect(sht45[6]).toMatch(/°C · .* %/);
     expect(fila(html, "sensor", "sht45")).toContain("<time dateTime=");
-    expect(celdas(fila(html, "sensor", "deposito")).slice(1, 5)).toEqual(["no instalado", "no", "—", "GPIO 32 (contacto)"]);
+    expect(celdas(fila(html, "sensor", "deposito")).slice(1, 5)).toEqual(["no instalado", "no Activarlo en Instalación", "—", "GPIO 32 (contacto)"]);
+    // Un sensor opcional sin configurar enlaza a donde se activa: la instalación, en Configuración.
+    for (const id of ["deposito", "sustrato"]) {
+      expect(fila(html, "sensor", id)).toContain(`<a data-activar-sensor="${id}" href="/estaciones/${estacion.id}/configuracion#instalacion">Activarlo en Instalación</a>`);
+    }
+    expect(fila(html, "sensor", "sht45")).not.toContain("data-activar-sensor");
     // Salidas: una fila por actuador, con su pieza, su pin, su estado y su menú (modo manual y prueba).
     expect([...html.matchAll(/<tr data-salida="([^"]+)"/g)].map((m) => m[1])).toEqual(["atomizador_a", "atomizador_b", "ventilador", "calentador"]);
     const ventilador = celdas(fila(html, "salida", "ventilador"));

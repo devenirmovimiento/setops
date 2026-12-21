@@ -20,6 +20,7 @@ import {
   type IdSeccionEstacion,
   type PaginaEstacion,
 } from "@/lib/secciones-estacion";
+import { resumenSeccion } from "@/lib/resumen-secciones";
 import { enlaceCon } from "@/lib/vista";
 import { cargarVista } from "@/lib/vista-activa";
 import { seccionOculta } from "@/lib/vistas-estado";
@@ -49,11 +50,6 @@ const BOTONES_DE_PANEL: Partial<Record<IdSeccionEstacion, string>> = {
   mantenimiento: "Mantenimiento",
 };
 
-/** La línea junto al título de una sección plegada: lo que hay dentro, para no tener que abrirla a ciegas. */
-function resumenPlegada(id: IdSeccionEstacion): string | undefined {
-  if (id === "instalacion") return "calentador, altitud, sensores y calibración del CO₂";
-  return undefined;
-}
 
 export type ParametrosPanel = {
   params: Promise<{ id: string }>;
@@ -93,7 +89,7 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
   const estacion = estacionPedida(id);
   if (!estacion) notFound();
   const ctx = await contextoPanel(estacion, pagina, parametros);
-  const { ruta, conexion, ahora, zona, fuera, cultivo, actualizacionPendiente } = ctx;
+  const { ruta, conexion, ahora, zona, fuera, cultivo, loPide, actualizacionPendiente } = ctx;
 
   // Las secciones que esta estación no tiene (src/lib/secciones-presentes.ts; el buscador usa
   // las mismas).
@@ -124,6 +120,17 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
   // subpáginas (ajustes de la placa, alertas resueltas, perfiles, retención) no se lee en
   // «Ahora».
   const contenido = (s: string) => PINTORES_ESTACION[s as IdSeccionEstacion](ctx);
+  // La línea junto al título de un panel del acordeón (o de una sección plegada): su valor
+  // actual, con lo que ya tiene el contexto (src/lib/resumen-secciones.ts), sin preguntar a la placa.
+  const resumen = (s: string) =>
+    resumenSeccion(s as IdSeccionEstacion, {
+      estacion,
+      estado: ctx.vivo.estado,
+      consignas: ctx.consignas,
+      funciones: ctx.vivo.funciones ?? null,
+      calladas: ctx.calladas.length,
+      loPide,
+    });
 
   // Arriba de «Placa y composición»: los avisos de la placa y por qué falta su ficha.
   const cabezaPlaca = pagina === "composicion" ? await ctx.datosPlaca() : null;
@@ -141,8 +148,8 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
   );
 
   // «Configuración» es una página de ajustes larga: índice lateral en escritorio y, en el
-  // móvil, cada sección es un acordeón (la primera, abierta). Lo que ya va plegado
-  // (Instalación) sigue plegado en los dos.
+  // móvil, cada sección es un acordeón (la primera, abierta), con su valor actual junto al
+  // título. Lo que va plegado (`SECCIONES_PLEGADAS`, hoy nada) sigue plegado en los dos.
   // «Registro» también es larga: el mismo índice, pero sin el acordeón en el móvil (sus
   // secciones son cortas). «Placa y composición» lo lleva solo desde 80rem de contenido (su tabla
   // de salidas no cabe con el índice al lado antes); por debajo, sus atajos «Más abajo:».
@@ -170,12 +177,19 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
                 key={s.id}
                 id={s.id}
                 titulo={s.titulo}
-                resumen={resumenPlegada(s.id as IdSeccionEstacion)}
+                resumen={resumen(s.id)}
               >
                 {g.nodos[i]}
               </SeccionPlegable>
             ) : acordeon ? (
-              <SeccionPlegable key={s.id} id={s.id} titulo={s.titulo} soloEstrecho abierta={g === pintados[0] && i === 0}>
+              <SeccionPlegable
+                key={s.id}
+                id={s.id}
+                titulo={s.titulo}
+                resumen={resumen(s.id)}
+                soloEstrecho
+                abierta={g === pintados[0] && i === 0}
+              >
                 {g.nodos[i]}
               </SeccionPlegable>
             ) : (

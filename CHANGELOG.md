@@ -9,6 +9,14 @@ publica: [docs/publicar.md](docs/publicar.md).
 
 ## Sin publicar
 
+- (web) **«Configuración» de una estación, sin ajustes escondidos.** «Instalación» ya no va
+  plegada: en escritorio se ve abierta como las demás, con su entrada en el índice lateral, y
+  en el móvil es un panel más del acordeón. Cada panel del acordeón lleva junto al título su
+  valor actual («HR 90 % · CO₂ 800 ppm · 21 °C», «luz de 08:00 a 20:00», «2 plazas», «con
+  calentador · flotador · sin sonda del sustrato», «avisa de todo»…), sacado de lo que la web
+  ya sabe, sin preguntar más a la placa. En «Placa y composición › Sensores», el flotador del
+  depósito o la sonda del sustrato sin configurar enlazan a «Activarlo en Instalación».
+
 ## Web 0.26.0 — 2026-12-20
 
 - (web) **El buscador encuentra los ajustes.** La paleta (Ctrl+K) y `/buscar` tienen un grupo
