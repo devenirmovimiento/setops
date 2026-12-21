@@ -86,6 +86,7 @@ const AMBITOS_FIJOS: Record<string, string> = {
   flujo: "cultivos/flujo",
   recetas: "cultivos/recetas",
   especies: "cultivos/recetas",
+  perfiles: "cultivos/perfiles",
   sistema: "sistema/ajustes",
   "inventario/:id": "inventario/insumo",
   "reglas/:id": "reglas/regla",

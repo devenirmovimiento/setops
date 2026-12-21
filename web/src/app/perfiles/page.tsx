@@ -1,0 +1,316 @@
+import type { Metadata } from "next";
+import { Aviso } from "@/app/componentes/aviso";
+import { BotonEnlace } from "@/app/componentes/boton";
+import { BotonConfirmar } from "@/app/componentes/boton-confirmar";
+import { CabeceraSeccion } from "@/app/componentes/cabecera-seccion";
+import { textoConsignas } from "@/app/componentes/ciclo-dia-noche";
+import { Chip } from "@/app/componentes/chip";
+import { EstadoVacio, Seccion } from "@/app/componentes/compartidos";
+import Link from "@/app/componentes/enlace";
+import { EnlacePanel, PanelDerecho, panelPedido } from "@/app/componentes/panel-derecho";
+import { Plegable } from "@/app/componentes/plegable";
+import { Tarjeta } from "@/app/componentes/tarjeta";
+import { buscarPerfil, idPropioDe, listarPerfiles, nombreDeCopiaPerfil, textoHora, type Perfil } from "@/lib/perfiles";
+import { enUso, usosDePerfiles, type UsosPerfil } from "@/lib/perfiles-usos";
+import { anclaReceta } from "@/lib/recetas";
+import { SUBSECCIONES_CULTIVOS, TITULO_CULTIVOS, tituloSubseccion } from "@/lib/secciones-web";
+import { enlaceCon } from "@/lib/vista";
+import { cargarVista } from "@/lib/vista-activa";
+import { borrarPerfilDePagina } from "./acciones";
+import { anclaPerfil } from "./ancla";
+import { FormularioPerfil } from "./formulario-perfil";
+import { valoresDeFabrica, valoresDePerfil } from "./valores";
+
+export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = { title: tituloSubseccion(TITULO_CULTIVOS, SUBSECCIONES_CULTIVOS, "perfiles") };
+
+type Parametros = Record<string, string | string[] | undefined>;
+
+/** El panel derecho con el alta (`?panel=nuevo-perfil`, y `&desde=<id>` para duplicar uno). */
+const PANEL_NUEVO = "nuevo-perfil";
+/** El panel derecho con la edición de un propio (`?panel=editar-perfil&perfil=<número>`). */
+const PANEL_EDITAR = "editar-perfil";
+const RUTA = "/perfiles";
+
+const SIN_USOS: UsosPerfil = { recetas: [], cultivos: [] };
+
+/** «De noche desde las 20:00 hasta las 8:00: HR…», o lo que haya si no se usa. */
+function Noche({ perfil }: { perfil: Perfil }) {
+  const n = perfil.noche;
+  if (!n) return <p className="meta">Sin variante de noche: los mismos valores todo el día.</p>;
+  const horas = `de noche desde las ${textoHora(n.noche_desde_min)} hasta las ${textoHora(n.dia_desde_min)}`;
+  return n.activa ? (
+    <p className="meta" data-con-noche>
+      <strong>Con noche</strong>, {horas}: {textoConsignas(n.consignas)}.
+    </p>
+  ) : (
+    <p className="meta" data-noche-desactivada>
+      {perfil.propio
+        ? "Variante de noche guardada pero desactivada"
+        : "Trae una noche prudente, desactivada: se usa duplicándolo y activándola"}{" "}
+      ({horas}).
+    </p>
+  );
+}
+
+/** Hasta cuántos usos se enseñan a la vista; con más, la lista va plegada tras su cuenta. */
+const USOS_A_LA_VISTA = 4;
+
+/** «3 recetas y 1 cultivo en curso». */
+function cuentaUsos(usos: UsosPerfil): string {
+  const r = usos.recetas.length;
+  const c = usos.cultivos.length;
+  return [
+    r ? `${r} ${r === 1 ? "receta" : "recetas"}` : "",
+    c ? `${c} ${c === 1 ? "cultivo en curso" : "cultivos en curso"}` : "",
+  ]
+    .filter(Boolean)
+    .join(" y ");
+}
+
+/** En qué recetas y cultivos en curso se usa, con enlaces. */
+function Usos({ usos }: { usos: UsosPerfil }) {
+  if (!enUso(usos))
+    return (
+      <p className="meta" data-usos="0">
+        No lo usa ninguna receta ni ningún cultivo en curso.
+      </p>
+    );
+  const total = usos.recetas.length + usos.cultivos.length;
+  const lista = (
+    <ul>
+      {usos.recetas.map((r) => (
+        <li key={r.id} data-uso-receta={r.nombre}>
+          Receta <Link href={`/recetas#${anclaReceta(r.id)}`}>{r.nombre}</Link>
+          <span className="meta">
+            {" "}
+            ({r.fases.length === 1 ? "fase" : "fases"} {r.fases.map((f) => `«${f}»`).join(", ")})
+          </span>
+        </li>
+      ))}
+      {usos.cultivos.map((c) => (
+        <li key={c.id} data-uso-cultivo={c.nombre}>
+          Cultivo <Link href={`/cultivos/${c.id}`}>{c.nombre}</Link>
+          <span className="meta">
+            {" "}
+            (en {c.estacion}
+            {c.ahora ? ", fase actual" : ""}
+            {c.programado ? ", cambio de fase programado" : ""})
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+  return (
+    <div className="usos-perfil" data-usos={total}>
+      {total > USOS_A_LA_VISTA ? (
+        <Plegable forma="titulo" resumen={`Se usa en ${cuentaUsos(usos)}`}>
+          {lista}
+        </Plegable>
+      ) : (
+        <>
+          <p className="meta">Se usa en:</p>
+          {lista}
+        </>
+      )}
+    </div>
+  );
+}
+
+function FichaPerfil({ perfil, usos }: { perfil: Perfil; usos: UsosPerfil }) {
+  const id = idPropioDe(perfil.id);
+  return (
+    <Tarjeta
+      como="li"
+      id={anclaPerfil(perfil.id)}
+      titulo={perfil.nombre}
+      nivel={3}
+      junto={perfil.noche?.activa ? <Chip tono="neutro">Con noche</Chip> : null}
+      data-perfil={perfil.nombre}
+      data-propio={perfil.propio ? "" : undefined}
+    >
+      <p className="meta">
+        {perfil.propio ? "Propio" : "Predefinido"}
+        {perfil.descripcion ? ` · ${perfil.descripcion}` : ""}
+      </p>
+      <p data-valores>{textoConsignas(perfil.consignas)}</p>
+      <Noche perfil={perfil} />
+      <Usos usos={usos} />
+      <div className="fila acciones-perfil">
+        {id !== null ? (
+          <BotonEnlace
+            href={enlaceCon(RUTA, { panel: PANEL_EDITAR, perfil: String(id) })}
+            tamano="pequeno"
+            scroll={false}
+            data-editar-perfil={id}
+          >
+            Editar
+          </BotonEnlace>
+        ) : null}
+        <BotonEnlace
+          href={enlaceCon(RUTA, { panel: PANEL_NUEVO, desde: perfil.id })}
+          variante="secundario"
+          tamano="pequeno"
+          scroll={false}
+          data-duplicar-perfil={perfil.id}
+          aria-label={`Duplicar el perfil «${perfil.nombre}»`}
+        >
+          Duplicar
+        </BotonEnlace>
+        {id === null ? null : enUso(usos) ? (
+          <span className="meta" data-no-se-borra>
+            No se puede borrar mientras lo use una receta o un cultivo en curso.
+          </span>
+        ) : (
+          <BotonConfirmar
+            accion={borrarPerfilDePagina}
+            campos={{ id }}
+            objeto={`el perfil «${perfil.nombre}»`}
+            aviso="Se borra el perfil. Las cajas siguen con las consignas que tienen puestas, y los cambios de fase ya hechos con él no cambian. No se puede deshacer."
+          />
+        )}
+      </div>
+    </Tarjeta>
+  );
+}
+
+/**
+ * Perfiles, una subsección de Cultivos: los juegos de consignas (humedad, CO₂, temperatura,
+ * renovación y la variante de noche) que usan las recetas y los cambios de fase. Los propios,
+ * primero, con lo que se puede hacer con ellos (editar por su id, duplicar y borrar si nada los
+ * usa); después los predefinidos, que solo se duplican. Cada uno dice dónde se usa. El alta y la
+ * edición son el panel derecho (`?panel=nuevo-perfil`, `&desde=<id>` para duplicar, y
+ * `?panel=editar-perfil&perfil=<número>`), así que todo funciona sin JavaScript.
+ */
+export default async function Perfiles({ searchParams }: { searchParams?: Promise<Parametros> } = {}) {
+  await cargarVista();
+  const parametros: Parametros = (await searchParams) ?? {};
+  const uno = (k: string) => (typeof parametros[k] === "string" ? (parametros[k] as string) : null);
+  const perfiles = listarPerfiles();
+  const usos = usosDePerfiles();
+  const usosDe = (p: Perfil) => usos.get(p.id) ?? SIN_USOS;
+  const propios = perfiles.filter((p) => p.propio);
+  const predefinidos = perfiles.filter((p) => !p.propio);
+  const panel = panelPedido(parametros);
+
+  // El panel pedido: alta (en blanco o copia de otro) o edición de un propio.
+  const origen = panel === PANEL_NUEVO && uno("desde") ? buscarPerfil(uno("desde")!) : null;
+  const editado = panel === PANEL_EDITAR && /^\d+$/.test(uno("perfil") ?? "") ? buscarPerfil(`propio:${uno("perfil")}`) : null;
+  const usadoAhora = editado ? usosDe(editado).cultivos.filter((c) => c.ahora) : [];
+
+  return (
+    <>
+      <CabeceraSeccion
+        titulo={TITULO_CULTIVOS}
+        acciones={
+          <EnlacePanel ruta={RUTA} parametros={{}} panel={PANEL_NUEVO} variante="primario">
+            Nuevo perfil
+          </EnlacePanel>
+        }
+        pestanas={SUBSECCIONES_CULTIVOS}
+        actual="perfiles"
+        etiqueta="Subsecciones de Cultivos"
+      />
+
+      <Seccion
+        id="propios"
+        titulo="Tus perfiles"
+        ayuda={
+          <p className="ayuda-seccion" data-ayuda-seccion>
+            Un perfil es un juego de consignas para una fase del cultivo: humedad, CO₂, temperatura, renovación y, si quieres,
+            otras para la noche. Lo usan las <Link href="/recetas">recetas</Link> en cada fase y se aplica a la caja en cada
+            cambio de fase; también se carga a mano desde las consignas de una caja. Los tiempos máximos y la ráfaga y el reposo
+            de la niebla no van en un perfil: son de cada caja.
+          </p>
+        }
+      >
+        {propios.length === 0 ? (
+          <EstadoVacio
+            para="Un perfil propio guarda tus ajustes de consignas para usarlos en tus recetas y en cualquier caja."
+            accion={
+              <EnlacePanel ruta={RUTA} parametros={{}} panel={PANEL_NUEVO} tamano="normal">
+                Crear un perfil
+              </EnlacePanel>
+            }
+          >
+            Todavía no tienes ninguno: créalo desde cero o duplica uno predefinido.
+          </EstadoVacio>
+        ) : (
+          <ul className="lista-limpia rejilla rejilla-ancha" aria-label="Tus perfiles">
+            {propios.map((p) => (
+              <FichaPerfil key={p.id} perfil={p} usos={usosDe(p)} />
+            ))}
+          </ul>
+        )}
+      </Seccion>
+
+      <Seccion
+        id="predefinidos"
+        titulo="Predefinidos"
+        ayuda={
+          <p className="ayuda-seccion" data-ayuda-seccion>
+            Valores de partida de la bibliografía de cultivo: no se cambian. Para ajustar uno, «Duplicar» y edita la copia. Los de
+            fructificación traen una noche prudente desactivada.
+          </p>
+        }
+      >
+        <ul className="lista-limpia rejilla rejilla-ancha" aria-label="Perfiles predefinidos">
+          {predefinidos.map((p) => (
+            <FichaPerfil key={p.id} perfil={p} usos={usosDe(p)} />
+          ))}
+        </ul>
+      </Seccion>
+
+      {panel === PANEL_NUEVO ? (
+        <PanelDerecho
+          id={PANEL_NUEVO}
+          titulo={origen ? `Duplicar «${origen.nombre}»` : "Nuevo perfil"}
+          subtitulo={origen ? "Una copia propia que puedes cambiar" : "Arranca con los valores de fábrica de la estación"}
+          ruta={RUTA}
+          parametros={parametros}
+        >
+          <FormularioPerfil
+            inicial={
+              origen
+                ? valoresDePerfil(
+                    origen,
+                    nombreDeCopiaPerfil(
+                      origen.nombre,
+                      perfiles.map((p) => p.nombre),
+                    ),
+                  )
+                : valoresDeFabrica()
+            }
+          />
+        </PanelDerecho>
+      ) : null}
+      {panel === PANEL_EDITAR ? (
+        <PanelDerecho
+          id={PANEL_EDITAR}
+          titulo={editado ? `Editar «${editado.nombre}»` : "Editar un perfil"}
+          ruta={RUTA}
+          parametros={parametros}
+        >
+          {editado ? (
+            <>
+              {usadoAhora.length > 0 ? (
+                <Aviso tono="info" como="p" data-aviso-uso-actual>
+                  Lo tiene en su fase actual {usadoAhora.map((c) => `«${c.nombre}» (${c.estacion})`).join(", ")}. Al guardar, la
+                  caja no cambia todavía: recibe los valores nuevos en su siguiente cambio de fase o, si el perfil tiene noche, en
+                  el siguiente cambio de día a noche. Para ponerlos ya, cárgalo y aplícalo desde las consignas de la caja.
+                </Aviso>
+              ) : null}
+              <FormularioPerfil id={idPropioDe(editado.id)!} inicial={valoresDePerfil(editado, editado.nombre)} />
+            </>
+          ) : (
+            <EstadoVacio para="Solo se editan los perfiles propios.">
+              Ese perfil no existe o es predefinido: los predefinidos no se cambian, se duplican.{" "}
+              <Link href={RUTA}>Volver a los perfiles</Link>
+            </EstadoVacio>
+          )}
+        </PanelDerecho>
+      ) : null}
+    </>
+  );
+}

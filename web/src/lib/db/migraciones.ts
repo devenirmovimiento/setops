@@ -1269,6 +1269,16 @@ export const MIGRACIONES: Migracion[] = [
       );
     `,
   },
+  {
+    id: 50,
+    nombre: "descripción de los perfiles propios",
+    sql: `
+      -- Lo que la persona cuenta de un perfil propio en la página «Perfiles» (src/lib/perfiles.ts),
+      -- como la de los predefinidos. Vacía en los que ya había y en los que se guardan desde el
+      -- formulario de consignas de una estación, que no la pide.
+      ALTER TABLE perfiles ADD COLUMN descripcion TEXT NOT NULL DEFAULT '';
+    `,
+  },
 ];
 
 /**

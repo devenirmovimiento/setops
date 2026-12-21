@@ -2378,6 +2378,25 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   predefinidos de fructificación traen una noche prudente (dos o tres grados menos) desactivada:
   se activa marcando la casilla y guardando el perfil como propio. Cómo se aplica: «Ciclo día
   y noche de consignas», más abajo.
+- **Página «Perfiles»** (`/perfiles`, subsección de Cultivos junto a «Especies y recetas»,
+  enlazada también desde «Perfiles propios» del formulario de consignas): todos los perfiles,
+  los propios primero, cada uno con sus valores, su noche y dónde se usa (las recetas, con sus
+  fases, y los cultivos en curso que lo tienen en su fase actual o en un cambio de fase
+  programado: `usosDePerfiles`, `src/lib/perfiles-usos.ts`). «Nuevo perfil» abre en el panel
+  derecho un formulario con nombre, descripción, los mismos campos y rangos que las consignas
+  de un perfil y la variante de noche, que arranca con los valores de fábrica. Un propio se
+  edita por su id (`crearPerfil` y `actualizarPerfil` en `src/lib/perfiles.ts`; el nombre se
+  puede cambiar sin crear otro y no puede repetir el de otro propio ni el de un predefinido),
+  y «Guardar como perfil propio» de una estación sigue guardando por nombre (`guardarPerfil`).
+  Los predefinidos no se editan: «Duplicar» abre el alta con sus valores y «(copia)» en el
+  nombre, igual que en los propios. Un propio que usa una receta o un cultivo en curso no se
+  borra, ni aquí ni desde la estación (`borrarPerfilSinUso`): sin él, la receta ya no
+  empezaría cultivos y sus cambios de fase fallarían. Guardar un perfil no cambia las cajas al
+  momento: la que lo tiene en su fase actual recibe los valores nuevos en su siguiente cambio
+  de fase o de día a noche (el panel de edición lo dice), o antes si se aplica a mano desde sus
+  consignas. La descripción de los propios es la columna `descripcion` (migración 50). Todo va
+  por la URL (`?panel=nuevo-perfil&desde=<id>`, `?panel=editar-perfil&perfil=<número>`), así
+  que funciona sin JavaScript.
 - **Token de la estación**: si la estación anuncia `auth: "token"` (la casilla «Pedir
   esta contraseña también para cambiar consignas…» de su portal, ver
   `firmware/README.md`), el panel muestra la sección «Token de la estación» y, hasta que

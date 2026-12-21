@@ -9,6 +9,17 @@ publica: [docs/publicar.md](docs/publicar.md).
 
 ## Sin publicar
 
+- (web) **Página «Perfiles» para crear, editar, duplicar y borrar los perfiles de consignas.**
+  Nueva subsección de Cultivos, `/perfiles` (enlazada también desde el formulario de consignas
+  de cada caja): los perfiles propios y los predefinidos con sus valores, su noche y en qué
+  recetas y cultivos en curso se usa cada uno. «Nuevo perfil» crea uno desde cero, con
+  descripción y variante de noche, sin pasar por una caja; un propio se edita por su id, también
+  el nombre, sin crear otro; los predefinidos no se editan y se duplican como propios con
+  «(copia)» en el nombre. Un perfil que usa una receta o un cultivo en curso no se deja borrar
+  (tampoco desde la caja) y se dice quién lo usa. Al editar uno que un cultivo tiene en su fase
+  actual, la página avisa de que su caja lo recibe en el siguiente cambio de fase o de día a
+  noche. Los propios guardan descripción (migración 50, se aplica sola). La demo trae un perfil
+  propio en la fase de reposo de su receta de oleadas.
 - (web) **«Mantenimiento» dibuja cuánto falta, y el aviso del firmware solo sale cuando se va a
   actualizar.** Cada tarjeta lleva una barra del uso hasta su recordatorio (lejos, «pronto»
   desde el 80 % y «toca ya»), dice primero lo que falta («Faltan 481 h») y en pequeño el uso

@@ -1,0 +1,178 @@
+"use client";
+
+// Alta y edición de un perfil propio en la página «Perfiles»: nombre, descripción, las
+// consignas que lleva un perfil (humedad, CO₂, temperatura y renovación, con los mismos campos
+// y rangos que el formulario de consignas de una estación) y la variante de noche. Funciona sin
+// JavaScript: es un formulario con una acción de servidor y, tras un error, vuelve con lo que se
+// había escrito y cada error junto a su campo.
+
+import { useActionState } from "react";
+import { AVISO_LIMITE_CICLO, CAMPOS, GRUPOS, GRUPOS_PERFIL, esDePerfil, textoRango } from "@/lib/consignas-formulario";
+import { LONGITUD_MAXIMA_DESCRIPCION, LONGITUD_MAXIMA_NOMBRE } from "@/lib/perfiles-limites";
+import { AyudaTermino } from "../componentes/ayuda-termino";
+import { Aviso } from "../componentes/aviso";
+import { Boton } from "../componentes/boton";
+import { Campo, CampoCasilla } from "../componentes/campo";
+import { Explicacion, MensajeResultado } from "../componentes/compartidos";
+import { Plegable } from "../componentes/plegable";
+import { guardarPerfilDePagina, type EstadoPerfil, type ValoresPerfil } from "./acciones";
+
+const GRUPOS_DEL_PERFIL = GRUPOS.filter((g) => (GRUPOS_PERFIL as readonly string[]).includes(g.grupo));
+const CAMPOS_DEL_PERFIL = CAMPOS.filter(esDePerfil);
+
+export function FormularioPerfil({
+  id,
+  inicial,
+}: {
+  /** Número del perfil propio que se edita; sin él, es un alta. */ id?: number;
+  inicial: ValoresPerfil;
+}) {
+  const [estado, accion, enviando] = useActionState<EstadoPerfil | null, FormData>(guardarPerfilDePagina, null);
+  // Tras un error se pinta lo escrito (el formulario se vuelve a montar con `key`).
+  const v = estado?.valores ?? inicial;
+  const errores = new Map<string, string[]>();
+  for (const e of estado?.errores ?? []) errores.set(e.campo, [...(errores.get(e.campo) ?? []), e.mensaje]);
+  const error = (campo: string) => errores.get(campo)?.join(" · ");
+  const sufijo = id === undefined ? "nuevo" : `perfil-${id}`;
+  const conNoche = v.noche_activa === "si";
+  const errorDeNoche = [...errores.keys()].some((c) => c.startsWith("noche."));
+
+  const camposDe = (grupo: string, prefijo: "" | "noche.") =>
+    CAMPOS_DEL_PERFIL.filter((c) => c.grupo === grupo).map((c) => (
+      <Campo
+        key={c.ruta}
+        etiqueta={
+          prefijo ? (
+            <>
+              {c.etiqueta}
+              <span className="solo-lector"> de noche</span>
+            </>
+          ) : (
+            c.etiqueta
+          )
+        }
+        unidad={c.unidad}
+        error={error(`${prefijo}${c.ruta}`)}
+        ayuda={textoRango(c.ruta)}
+      >
+        <input
+          id={`${sufijo}-${prefijo.replace(".", "-")}${c.ruta.replace(".", "-")}`}
+          name={`${prefijo}${c.ruta}`}
+          inputMode="decimal"
+          autoComplete="off"
+          defaultValue={v[`${prefijo}${c.ruta}`] ?? ""}
+        />
+      </Campo>
+    ));
+
+  return (
+    <form
+      action={accion}
+      className="formulario-consignas"
+      key={estado?.marca ?? 0}
+      data-formulario-perfil={id ?? "nuevo"}
+      noValidate
+    >
+      {id === undefined ? null : <input type="hidden" name="id" value={id} />}
+      <div className="campos">
+        <Campo etiqueta="Nombre" error={error("nombre")} obligatorio>
+          <input
+            id={`${sufijo}-nombre`}
+            name="nombre"
+            defaultValue={v.nombre ?? ""}
+            maxLength={LONGITUD_MAXIMA_NOMBRE}
+            placeholder="Gírgola rosa de invierno"
+            autoComplete="off"
+          />
+        </Campo>
+        <Campo etiqueta="Descripción" ayuda="Para qué es y en qué se diferencia. Opcional." error={error("descripcion")}>
+          <textarea
+            id={`${sufijo}-descripcion`}
+            name="descripcion"
+            defaultValue={v.descripcion ?? ""}
+            maxLength={LONGITUD_MAXIMA_DESCRIPCION}
+            rows={2}
+          />
+        </Campo>
+      </div>
+
+      {/* Las cifras, como en el formulario de consignas: en el panel y en el móvil, cada campo en
+            una fila con la cifra a la derecha (campos.css). El nombre y la descripción, no. */}
+      <div className="consignas campos-en-fila">
+        {GRUPOS_DEL_PERFIL.map((g) => (
+          <fieldset key={g.grupo} data-grupo={g.grupo}>
+            <legend>
+              {g.titulo}
+              {g.grupo === "humedad" || g.grupo === "temperatura" ? <AyudaTermino clave="banda" /> : null}
+              {g.grupo === "renovacion" ? <AyudaTermino clave="renovacion" /> : null}
+            </legend>
+            <Explicacion resumen="Cómo regula">
+              <p className="ayuda">{g.ayuda}</p>
+            </Explicacion>
+            <div className="campos">{camposDe(g.grupo, "")}</div>
+            {error(g.grupo) ? (
+              <p className="error" role="alert">
+                {error(g.grupo)}
+              </p>
+            ) : null}
+          </fieldset>
+        ))}
+
+        <Plegable
+          className="variante-noche"
+          abierto={conNoche || errorDeNoche}
+          data-variante-noche={conNoche ? "activa" : "desactivada"}
+          resumen={
+            <>
+              Variante de noche
+              <span className="ayuda">
+                {conNoche
+                  ? ` · de noche desde las ${v["noche.noche_desde"]} hasta las ${v["noche.dia_desde"]}`
+                  : " · desactivada"}
+              </span>
+            </>
+          }
+        >
+          <p className="ayuda">
+            <AyudaTermino clave="ciclo-dia-noche" /> Otras consignas para la noche, p. ej. unos grados menos para que fructifique
+            mejor. La web pone cada juego a su hora (zona horaria de la web) en la caja cuyo cultivo manda, al aplicar el perfil
+            en un cambio de fase. Desactivada, los valores se guardan pero no se usan.
+          </p>
+          <Aviso tono="aviso" como="p">
+            {AVISO_LIMITE_CICLO}
+          </Aviso>
+          <CampoCasilla etiqueta="Usar la variante de noche">
+            <input id={`${sufijo}-noche-activa`} type="checkbox" name="noche_activa" value="si" defaultChecked={conNoche} />
+          </CampoCasilla>
+          <div className="campos">
+            <Campo etiqueta="Empieza el día" error={error("noche.dia_desde")}>
+              <input
+                id={`${sufijo}-noche-dia-desde`}
+                name="noche.dia_desde"
+                type="time"
+                defaultValue={v["noche.dia_desde"] ?? ""}
+              />
+            </Campo>
+            <Campo etiqueta="Empieza la noche" error={error("noche.noche_desde")}>
+              <input
+                id={`${sufijo}-noche-noche-desde`}
+                name="noche.noche_desde"
+                type="time"
+                defaultValue={v["noche.noche_desde"] ?? ""}
+              />
+            </Campo>
+            {GRUPOS_DEL_PERFIL.flatMap((g) => camposDe(g.grupo, "noche."))}
+          </div>
+        </Plegable>
+      </div>
+
+      <p className="ayuda">Los tiempos máximos y la ráfaga y el reposo de la niebla no van en un perfil: son de cada caja.</p>
+      <MensajeResultado resultado={estado} enviando={enviando} />
+      <div className="fila">
+        <Boton type="submit" disabled={enviando}>
+          {enviando ? "Guardando…" : id === undefined ? "Crear el perfil" : "Guardar los cambios"}
+        </Boton>
+      </div>
+    </form>
+  );
+}

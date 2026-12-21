@@ -313,9 +313,9 @@ export function entradaActiva(ruta: string | null | undefined, entradas: readonl
   // La página de un cultivo marca su propia entrada, si la tiene en la barra (`entradas`).
   const cultivo = /^\/cultivos\/(\d+)(?:\/|$)/.exec(limpia);
   if (cultivo && entradas.some((e) => e.id === `cultivo-${cultivo[1]}`)) return `cultivo-${cultivo[1]}`;
-  // Flujo de fases y «Especies y recetas» son subsecciones de Cultivos con sus rutas de siempre
+  // Flujo de fases, «Especies y recetas» y «Perfiles» son subsecciones de Cultivos fuera de /cultivos
   // (/especies, que redirige a /recetas, también).
-  if (bajo(limpia, "/cultivos") || bajo(limpia, "/flujo") || bajo(limpia, "/recetas") || bajo(limpia, "/especies")) {
+  if (bajo(limpia, "/cultivos") || bajo(limpia, "/flujo") || bajo(limpia, "/recetas") || bajo(limpia, "/especies") || bajo(limpia, "/perfiles")) {
     return "cultivos";
   }
   if (bajo(limpia, "/rendimiento")) return "rendimiento";
