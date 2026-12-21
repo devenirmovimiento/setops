@@ -6,7 +6,10 @@
 // - a 390 px, cada sección es un panel del acordeón con su resumen (el valor actual) junto al título;
 // - las casillas de «Instalación» miden lo mismo (no encogen) y la «?» de «Autocalibración» va en la línea de su etiqueta;
 // - en «Placa y composición › Sensores», la fila de un sensor opcional sin configurar enlaza a
-//   «Configuración › Instalación», y el enlace la abre (también en el móvil, donde va plegada).
+//   «Configuración › Instalación», y el enlace la abre (también en el móvil, donde va plegada);
+// - en «Placa y composición › Cambiar la composición», las salidas sin declarar salen abiertas y
+//   las declaradas plegadas con su resumen; lo que manda el formulario es lo mismo abiertas o
+//   plegadas; una salida cambiada queda abierta y marcada, y «Deshacer cambios» la devuelve.
 //
 // Si no hay Chromium instalado (`npx playwright install chromium`), se salta.
 
@@ -14,7 +17,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { type Browser, type Page } from "playwright-core";
+import { type Browser, type Locator, type Page } from "playwright-core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { abrirNavegador } from "./navegador";
 import { arrancarEntorno, type EntornoE2E } from "./entorno";
@@ -157,4 +160,81 @@ describe("Configuración de una estación", () => {
       );
     });
   }
+});
+
+describe("«Cambiar la composición» con las salidas plegadas (formulario-composicion.tsx)", () => {
+  const abrirFormulario = async (p: Page) => {
+    await p.goto(`${e.url}/estaciones/${estacion}/composicion`, { waitUntil: "networkidle" });
+    const f = p.locator("form[data-composicion]");
+    // Si la sección va plegada (el móvil), se abre: solo lo que contiene al formulario.
+    await f.evaluate((el) => {
+      for (let d = el.closest("details"); d; d = d.parentElement?.closest("details") ?? null) d.open = true;
+    });
+    return f;
+  };
+  const fichas = (f: Locator) =>
+    f.locator("[data-salida-composicion]").evaluateAll((ds) =>
+      (ds as HTMLDetailsElement[]).map((d) => ({
+        id: d.dataset.salidaComposicion!,
+        abierta: d.open,
+        sinDeclarar: d.querySelector(":scope > summary [data-chip-sin-declarar]") !== null,
+        cambiada: d.hasAttribute("data-cambiada"),
+      })),
+    );
+  const enviado = (f: Locator) => f.evaluate((form: HTMLFormElement) => [...new FormData(form)].map(([k, v]) => `${k}=${String(v)}`));
+
+  it.skipIf(!navegador)("en la demo (caja1), las sin declarar abiertas y las declaradas plegadas con su resumen; lo enviado no cambia al plegarlas", { timeout: 120_000 }, async () => {
+    await conVentana(1440, 900, async (p) => {
+      const f = await abrirFormulario(p);
+      const estado = await fichas(f);
+      expect(estado.some((s) => s.sinDeclarar), "la caja de la demo tiene alguna salida sin declarar").toBe(true);
+      expect(estado.some((s) => !s.sinDeclarar), "y alguna declarada").toBe(true);
+      for (const s of estado) expect(s.abierta, s.id).toBe(s.sinDeclarar);
+      expect(await f.locator('[data-resumen-salida="luz"]').textContent()).toBe("Luz · GPIO 16 · MOSFET · tira LED de 5 V");
+      expect(await f.locator('[data-resumen-salida="atomizador_a"]').textContent()).toBe("Atomizador A · GPIO 25 · sin declarar");
+      // Plegada, lo de dentro no se ve; abierta, sí.
+      expect(await f.locator("#composicion-modelo-luz").isVisible()).toBe(false);
+      expect(await f.locator("#composicion-modelo-atomizador_a").isVisible()).toBe(true);
+
+      // Lo que se manda, igual con todas abiertas, todas plegadas o como salen.
+      const deEntrada = await enviado(f);
+      expect(deEntrada).toContain("conmutador_luz=mosfet");
+      expect(deEntrada).toContain("modelo_luz=");
+      const todas = f.locator("[data-salida-composicion]");
+      await todas.evaluateAll((ds) => (ds as HTMLDetailsElement[]).forEach((d) => (d.open = true)));
+      expect(await enviado(f)).toEqual(deEntrada);
+      await todas.evaluateAll((ds) => (ds as HTMLDetailsElement[]).forEach((d) => (d.open = false)));
+      expect(await enviado(f)).toEqual(deEntrada);
+    });
+  });
+
+  it.skipIf(!navegador)("una salida cambiada queda abierta y marcada; «Deshacer cambios» la devuelve a como estaba", { timeout: 120_000 }, async () => {
+    await conVentana(1440, 900, async (p) => {
+      const f = await abrirFormulario(p);
+      const luz = f.locator('[data-salida-composicion="luz"]');
+      const modelo = f.locator("#composicion-modelo-luz");
+      await luz.locator(":scope > summary").click();
+      const antes = await modelo.inputValue();
+      await modelo.fill(`${antes} cambiada`);
+      await p.locator("body").click({ position: { x: 1, y: 1 } });
+      await expect.poll(() => luz.getAttribute("data-cambiada")).toBe("true");
+      expect(await luz.evaluate((d: HTMLDetailsElement) => d.open)).toBe(true);
+      expect(await luz.locator(":scope > summary").textContent()).toContain("sin aplicar");
+
+      // Una sin declarar cambiada sigue abierta y marcada.
+      const atomizador = f.locator('[data-salida-composicion="atomizador_a"]');
+      await f.locator("#composicion-carga-atomizador_a").selectOption("atomizador");
+      await expect.poll(() => atomizador.getAttribute("data-cambiada")).toBe("true");
+      expect(await atomizador.evaluate((d: HTMLDetailsElement) => d.open)).toBe(true);
+
+      await f.getByRole("button", { name: "Deshacer cambios" }).click();
+      await expect.poll(() => luz.getAttribute("data-cambiada")).toBeNull();
+      expect(await atomizador.getAttribute("data-cambiada")).toBeNull();
+      expect(await modelo.inputValue()).toBe(antes);
+      expect(await f.locator("#composicion-carga-atomizador_a").inputValue()).toBe("");
+      // Cada una, como salió: la declarada, plegada; la sin declarar, abierta.
+      await expect.poll(() => luz.evaluate((d: HTMLDetailsElement) => d.open)).toBe(false);
+      expect(await atomizador.evaluate((d: HTMLDetailsElement) => d.open)).toBe(true);
+    });
+  });
 });

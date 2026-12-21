@@ -6,8 +6,13 @@
 // pines de los sensores; y una salida nueva. Valida como el firmware antes de enviar. Lo que
 // cambia en la placa pide confirmar y la contraseña de actualización y reinicia la estación;
 // las piezas solas no.
+//
+// Cada salida va plegada en su `<details>` (`Plegable`), con un resumen de lo que tiene; sale
+// abierta la que no tiene declarado qué la conmuta, tiene un error, cambios sin aplicar o se va
+// a quitar. Un campo dentro de un `<details>` cerrado se envía igual: plegar no cambia qué se
+// manda. Si el servidor devuelve un error de una salida, se abre y su campo recibe el foco.
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "./enlace";
 import { VENTILADOR_POTENCIA_MAXIMA_PCT } from "@/lib/api-estacion/ajustes";
 import {
@@ -20,7 +25,7 @@ import {
   modeloDeEstacion,
   type AlcanceComposicion,
 } from "@/lib/api-estacion/composicion";
-import { NOMBRES_FUNCION, nombreSalida, type ComposicionEstacion, type FuncionConocida } from "@/lib/api-estacion/tipos";
+import { NOMBRES_FUNCION, nombreSalida, type ComposicionEstacion, type DetalleError, type FuncionConocida } from "@/lib/api-estacion/tipos";
 import { cargasDeFuncion, piezaCarga, piezaConmutador, textoConsumo, TEXTO_PINES } from "@/lib/componentes/catalogo";
 import type { PiezaMontada } from "@/lib/composicion";
 import {
@@ -45,6 +50,8 @@ import { useBaseEditable } from "./usar-base-editable";
 import { BarraAplicar } from "./barra-aplicar";
 import { Campo, CampoCasilla } from "./campo";
 import { Aviso } from "./aviso";
+import { Chip } from "./chip";
+import { Plegable } from "./plegable";
 import { useAccionFormulario } from "./usar-accion-formulario";
 
 interface Base {
@@ -69,6 +76,24 @@ function OpcionesPin({ pines, vacia }: { pines: readonly number[]; vacia?: strin
     </>
   );
 }
+
+/**
+ * Las salidas con un error que ha devuelto el servidor, en orden, con el `id` del campo que
+ * recibe el foco: el del pin, el del pulso o, si no, el de «Qué la conmuta».
+ */
+export function salidasConError(detalles: readonly DetalleError[] | undefined): { id: string; campo: string }[] {
+  const vistas = new Map<string, string>();
+  for (const d of detalles ?? []) {
+    const m = /^salidas\.([^.]+)(?:\.(.+))?$/.exec(d.campo);
+    if (!m || vistas.has(m[1])) continue;
+    const id = m[1];
+    vistas.set(id, m[2] === "pin" ? `composicion-pin-${id}` : m[2] === "pin_pulso" ? `composicion-pulso-${id}` : `composicion-${id}`);
+  }
+  return [...vistas].map(([id, campo]) => ({ id, campo }));
+}
+
+/** La primera letra en minúscula, para seguir una frase («tira LED de 5 V»). */
+const enFrase = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
 
 export function FormularioComposicion({
   estacionId,
@@ -117,6 +142,28 @@ export function FormularioComposicion({
       if (selector instanceof HTMLSelectElement) selector.value = s.opcion;
     }
   }, [marca, valores]);
+
+  // Lo que la persona ha abierto o plegado a mano, por salida; sin elegir, cada una sale abierta
+  // o plegada según lo que tenga (`debeAbrirse`). Cada respuesta del servidor y «Deshacer
+  // cambios» lo olvidan; un error del servidor abre su salida y enfoca su campo.
+  const [eleccion, setEleccion] = useState<Record<string, boolean>>({});
+  const [porEnfocar, setPorEnfocar] = useState<{ campo: string; salida: string; marca: number } | null>(null);
+  const [marcaVista, setMarcaVista] = useState(marca);
+  if (marca !== marcaVista) {
+    setMarcaVista(marca);
+    const conError = resultado && !resultado.ok ? salidasConError(resultado.detalles) : [];
+    setEleccion(Object.fromEntries(conError.map((e) => [e.id, true])));
+    if (conError.length > 0 && marca !== undefined) setPorEnfocar({ campo: conError[0].campo, salida: conError[0].id, marca });
+  }
+  useEffect(() => {
+    if (!porEnfocar) return;
+    const ficha = formulario.current?.querySelector<HTMLDetailsElement>(`[data-salida-composicion="${porEnfocar.salida}"]`);
+    if (ficha) ficha.open = true;
+    const campo = document.getElementById(porEnfocar.campo);
+    const destino = campo instanceof HTMLElement && !(campo as HTMLInputElement).disabled ? campo : ficha?.querySelector("summary");
+    destino?.focus();
+    destino?.scrollIntoView({ block: "center" });
+  }, [porEnfocar]);
 
   const actual = modeloDeEstacion(base.composicion);
   const errores = erroresDeValores(actual, valores, alcance);
@@ -175,174 +222,221 @@ export function FormularioComposicion({
         <div className="salidas-composicion">
           {valores.salidas.map((v) => {
             const guardado = valoresBase.salidas.find((s) => s.id === v.id);
-            const salida = base.composicion.salidas[v.id];
             const pieza = piezaConmutador(v.opcion);
             const carga = piezaCarga(v.carga);
             const cambiada = !guardado || JSON.stringify(guardado) !== JSON.stringify(v);
             const pwm = admitePwm(v.conmutador, v.activoBajo);
             const nombre = nombreSalida(v.id);
+            const funcion = NOMBRES_FUNCION[v.funcion as FuncionConocida] ?? v.funcion;
             const cargas = cargasDeFuncion(v.funcion);
             const fallos = errorDe(`salidas.${v.id}`);
+            const sinDeclararla = v.conmutador === "sin_declarar" && v.instalada;
+            const debeAbrirse = sinDeclararla || fallos.length > 0 || cambiada || v.quitar;
+            // Con un error de la validación siempre abierta: el error está dentro.
+            const abierta = fallos.length > 0 || (eleccion[v.id] ?? debeAbrirse);
+            // Lo que se ve plegada: nombre, pin, función (las añadidas), qué la conmuta y la carga.
+            const partes: ReactNode[] = [`GPIO ${v.pin}`];
+            if (!v.fija && enFrase(funcion) !== enFrase(nombre)) partes.push(enFrase(funcion));
+            partes.push(
+              sinDeclararla ? (
+                <Chip tono="aviso" data-chip-sin-declarar>
+                  sin declarar
+                </Chip>
+              ) : (
+                NOMBRES_CONMUTADOR[v.conmutador]
+              ),
+            );
+            if (carga) partes.push(enFrase(carga.nombre));
+            if (!v.instalada) partes.push("sin instalar");
             return (
-              <div
+              <Plegable
                 key={v.id}
+                forma="titulo"
+                abierto={abierta}
+                onToggle={(e) => {
+                  const abiertaAhora = e.currentTarget.open;
+                  setEleccion((previa) => (previa[v.id] === abiertaAhora ? previa : { ...previa, [v.id]: abiertaAhora }));
+                }}
                 className={`salida-composicion${cambiada ? " cambiado" : ""}${v.quitar ? " quitada" : ""}`}
                 data-salida-composicion={v.id}
                 data-conmutador={v.conmutador}
-                role="group"
-                aria-labelledby={`composicion-titulo-${v.id}`}
-              >
-                {/* El nombre de la salida es el título de su ficha; cada desplegable lleva su propia etiqueta. */}
-                <p className="titulo-salida-composicion" id={`composicion-titulo-${v.id}`}>
-                  {nombre} (GPIO {salida?.pin ?? v.pin}){salida && !salida.instalada ? ", sin instalar" : ""}
-                  {v.fija ? "" : ` · ${NOMBRES_FUNCION[v.funcion as FuncionConocida] ?? v.funcion}`}
-                </p>
-                <Campo
-                  etiqueta="Qué la conmuta"
-                  ayuda={
-                    <>
-                      {pieza
-                        ? `${pieza.resumen}. ${pieza.bornes}. ${pieza.alimentacion}.`
-                        : v.conmutador === "sin_declarar"
-                          ? "Sin declarar: va todo o nada y no se regula por PWM."
-                          : `${NOMBRES_CONMUTADOR[v.conmutador]}.`}
-                      {v.funcion === "extraccion" ? (pwm ? " Se regula por PWM." : " No se regula por PWM: gira al 100 %.") : ""}
-                    </>
-                  }
-                  extra={
-                    <>
-                      <input type="hidden" name={`conmutador_${v.id}`} value={v.conmutador} />
-                      {pieza ? (
-                        <ul className="notas-pieza ayuda">
-                          {pieza.notas.map((n) => (
-                            <li key={n}>{n}</li>
-                          ))}
-                        </ul>
-                      ) : null}
-                    </>
-                  }
-                >
-                  <select
-                    id={`composicion-${v.id}`}
-                    name={`pieza_${v.id}`}
-                    value={v.opcion}
-                    disabled={v.quitar}
-                    onChange={(e) => cambiar(v.id, elegirOpcion(v, e.target.value))}
-                  >
-                    {opcionesDe(guardado ?? v).map((o) => (
-                      <option key={o.valor} value={o.valor}>
-                        {o.texto}
-                      </option>
+                data-cambiada={cambiada || undefined}
+                propsResumen={{ id: `composicion-titulo-${v.id}` }}
+                resumen={
+                  <span className="resumen-salida-composicion" data-resumen-salida={v.id}>
+                    <span className="titulo-salida-composicion">{nombre}</span>
+                    {partes.map((p, i) => (
+                      <span key={i}>
+                        {" · "}
+                        {p}
+                      </span>
                     ))}
-                  </select>
-                </Campo>
-                <CampoCasilla etiqueta="Se activa a nivel bajo">
-                  <input
-                    id={`composicion-bajo-${v.id}`}
-                    type="checkbox"
-                    name={`bajo_${v.id}`}
-                    checked={v.activoBajo}
-                    disabled={v.quitar}
-                    onChange={(e) => cambiar(v.id, { activoBajo: e.target.checked })}
-                  />
-                </CampoCasilla>
-                <div className="campos">
+                    {v.quitar || cambiada ? " " : null}
+                    {v.quitar ? (
+                      <Chip tono="peligro">se quita</Chip>
+                    ) : cambiada ? (
+                      <Chip tono="aviso">sin aplicar</Chip>
+                    ) : null}
+                    {fallos.length ? " " : null}
+                    {fallos.length ? <Chip tono="peligro">con un error</Chip> : null}
+                  </span>
+                }
+              >
+                <div className="cuerpo-salida-composicion">
                   <Campo
-                    etiqueta="Carga"
+                    etiqueta="Qué la conmuta"
+                    ayuda={
+                      <>
+                        {pieza
+                          ? `${pieza.resumen}. ${pieza.bornes}. ${pieza.alimentacion}.`
+                          : v.conmutador === "sin_declarar"
+                            ? "Sin declarar: va todo o nada y no se regula por PWM."
+                            : `${NOMBRES_CONMUTADOR[v.conmutador]}.`}
+                        {v.funcion === "extraccion" ? (pwm ? " Se regula por PWM." : " No se regula por PWM: gira al 100 %.") : ""}
+                      </>
+                    }
                     extra={
-                      carga ? (
-                        <small className="ayuda" data-carga={carga.id}>
-                          {textoConsumo(carga)}
-                          {carga.diodo ? " · con diodo en antiparalelo" : ""} · {TEXTO_PINES[carga.pines]}.
-                        </small>
-                      ) : null
+                      <>
+                        <input type="hidden" name={`conmutador_${v.id}`} value={v.conmutador} />
+                        {pieza && pieza.notas.length > 0 ? (
+                          <ul className="notas-pieza ayuda">
+                            <li>{pieza.notas[0]}</li>
+                          </ul>
+                        ) : null}
+                        {pieza && pieza.notas.length > 1 ? (
+                          <Plegable forma="discreto" resumen="Cómo se conecta" data-como-se-conecta={v.id}>
+                            <ul className="notas-pieza ayuda">
+                              {pieza.notas.slice(1).map((n) => (
+                                <li key={n}>{n}</li>
+                              ))}
+                            </ul>
+                          </Plegable>
+                        ) : null}
+                      </>
                     }
                   >
                     <select
-                      id={`composicion-carga-${v.id}`}
-                      name={`carga_${v.id}`}
-                      value={v.carga}
+                      id={`composicion-${v.id}`}
+                      name={`pieza_${v.id}`}
+                      value={v.opcion}
                       disabled={v.quitar}
-                      onChange={(e) => cambiar(v.id, { carga: e.target.value })}
+                      onChange={(e) => cambiar(v.id, elegirOpcion(v, e.target.value))}
                     >
-                      <option value="">Sin decir</option>
-                      {cargas.map((c) => (
-                        <option key={c.id} value={c.id}>
-                          {c.nombre}
+                      {opcionesDe(guardado ?? v).map((o) => (
+                        <option key={o.valor} value={o.valor}>
+                          {o.texto}
                         </option>
                       ))}
                     </select>
                   </Campo>
-                  <Campo etiqueta="Marca y modelo">
+                  <CampoCasilla etiqueta="Se activa a nivel bajo">
                     <input
-                      id={`composicion-modelo-${v.id}`}
-                      name={`modelo_${v.id}`}
-                      value={v.modelo}
-                      maxLength={120}
-                      autoComplete="off"
+                      id={`composicion-bajo-${v.id}`}
+                      type="checkbox"
+                      name={`bajo_${v.id}`}
+                      checked={v.activoBajo}
                       disabled={v.quitar}
-                      onChange={(e) => cambiar(v.id, { modelo: e.target.value })}
+                      onChange={(e) => cambiar(v.id, { activoBajo: e.target.checked })}
                     />
-                  </Campo>
-                  {alcance.pines ? (
-                    // El error del pin sale abajo, con los de toda la salida (data-error-salida): se enlaza con él.
-                    <Campo etiqueta="GPIO" className={errorDe(`salidas.${v.id}.pin`).length ? "invalido" : undefined}>
+                  </CampoCasilla>
+                  <div className="campos">
+                    <Campo
+                      etiqueta="Carga"
+                      extra={
+                        carga ? (
+                          <small className="ayuda" data-carga={carga.id}>
+                            {textoConsumo(carga)}
+                            {carga.diodo ? " · con diodo en antiparalelo" : ""} · {TEXTO_PINES[carga.pines]}.
+                          </small>
+                        ) : null
+                      }
+                    >
                       <select
-                        id={`composicion-pin-${v.id}`}
-                        name={`pin_${v.id}`}
-                        value={String(v.pin)}
+                        id={`composicion-carga-${v.id}`}
+                        name={`carga_${v.id}`}
+                        value={v.carga}
                         disabled={v.quitar}
-                        onChange={(e) => cambiar(v.id, { pin: Number(e.target.value) })}
-                        aria-invalid={errorDe(`salidas.${v.id}.pin`).length > 0 || undefined}
-                        aria-describedby={errorDe(`salidas.${v.id}.pin`).length ? `composicion-error-${v.id}` : undefined}
+                        onChange={(e) => cambiar(v.id, { carga: e.target.value })}
                       >
-                        <OpcionesPin pines={elegibles(v.pin)} />
+                        <option value="">Sin decir</option>
+                        {cargas.map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.nombre}
+                          </option>
+                        ))}
                       </select>
                     </Campo>
+                    <Campo etiqueta="Marca y modelo">
+                      <input
+                        id={`composicion-modelo-${v.id}`}
+                        name={`modelo_${v.id}`}
+                        value={v.modelo}
+                        maxLength={120}
+                        autoComplete="off"
+                        disabled={v.quitar}
+                        onChange={(e) => cambiar(v.id, { modelo: e.target.value })}
+                      />
+                    </Campo>
+                    {alcance.pines ? (
+                      // El error del pin sale abajo, con los de toda la salida (data-error-salida): se enlaza con él.
+                      <Campo etiqueta="GPIO" className={errorDe(`salidas.${v.id}.pin`).length ? "invalido" : undefined}>
+                        <select
+                          id={`composicion-pin-${v.id}`}
+                          name={`pin_${v.id}`}
+                          value={String(v.pin)}
+                          disabled={v.quitar}
+                          onChange={(e) => cambiar(v.id, { pin: Number(e.target.value) })}
+                          aria-invalid={errorDe(`salidas.${v.id}.pin`).length > 0 || undefined}
+                          aria-describedby={errorDe(`salidas.${v.id}.pin`).length ? `composicion-error-${v.id}` : undefined}
+                        >
+                          <OpcionesPin pines={elegibles(v.pin)} />
+                        </select>
+                      </Campo>
+                    ) : null}
+                    {alcance.pines && v.funcion === "humedad" ? (
+                      <Campo etiqueta="GPIO del pulso" ayuda="Solo si la placa del atomizador pide pulsar su botón tras recibir alimentación.">
+                        <select
+                          id={`composicion-pulso-${v.id}`}
+                          name={`pulso_${v.id}`}
+                          value={v.pinPulso === null ? "" : String(v.pinPulso)}
+                          disabled={v.quitar}
+                          onChange={(e) => cambiar(v.id, { pinPulso: e.target.value === "" ? null : Number(e.target.value) })}
+                        >
+                          <OpcionesPin pines={elegibles(v.pinPulso)} vacia="Sin pulso" />
+                        </select>
+                      </Campo>
+                    ) : null}
+                  </div>
+                  {alcance.extras && !v.fija ? (
+                    <div className="fila">
+                      <CampoCasilla etiqueta="Montada (sin marcar no se enciende nunca)">
+                        <input
+                          id={`composicion-instalada-${v.id}`}
+                          type="checkbox"
+                          name={`instalada_${v.id}`}
+                          checked={v.instalada}
+                          disabled={v.quitar}
+                          onChange={(e) => cambiar(v.id, { instalada: e.target.checked })}
+                        />
+                      </CampoCasilla>
+                      <CampoCasilla etiqueta="Quitar esta salida">
+                        <input
+                          id={`composicion-quitar-${v.id}`}
+                          type="checkbox"
+                          name={`quitar_${v.id}`}
+                          checked={v.quitar}
+                          onChange={(e) => cambiar(v.id, { quitar: e.target.checked })}
+                        />
+                      </CampoCasilla>
+                    </div>
                   ) : null}
-                  {alcance.pines && v.funcion === "humedad" ? (
-                    <Campo etiqueta="GPIO del pulso" ayuda="Solo si la placa del atomizador pide pulsar su botón tras recibir alimentación.">
-                      <select
-                        id={`composicion-pulso-${v.id}`}
-                        name={`pulso_${v.id}`}
-                        value={v.pinPulso === null ? "" : String(v.pinPulso)}
-                        disabled={v.quitar}
-                        onChange={(e) => cambiar(v.id, { pinPulso: e.target.value === "" ? null : Number(e.target.value) })}
-                      >
-                        <OpcionesPin pines={elegibles(v.pinPulso)} vacia="Sin pulso" />
-                      </select>
-                    </Campo>
+                  {fallos.length ? (
+                    <small className="error" id={`composicion-error-${v.id}`} data-error-salida={v.id}>
+                      {fallos.map((f) => f.motivo).join(" · ")}
+                    </small>
                   ) : null}
                 </div>
-                {alcance.extras && !v.fija ? (
-                  <div className="fila">
-                    <CampoCasilla etiqueta="Montada (sin marcar no se enciende nunca)">
-                      <input
-                        id={`composicion-instalada-${v.id}`}
-                        type="checkbox"
-                        name={`instalada_${v.id}`}
-                        checked={v.instalada}
-                        disabled={v.quitar}
-                        onChange={(e) => cambiar(v.id, { instalada: e.target.checked })}
-                      />
-                    </CampoCasilla>
-                    <CampoCasilla etiqueta="Quitar esta salida">
-                      <input
-                        id={`composicion-quitar-${v.id}`}
-                        type="checkbox"
-                        name={`quitar_${v.id}`}
-                        checked={v.quitar}
-                        onChange={(e) => cambiar(v.id, { quitar: e.target.checked })}
-                      />
-                    </CampoCasilla>
-                  </div>
-                ) : null}
-                {fallos.length ? (
-                  <small className="error" id={`composicion-error-${v.id}`} data-error-salida={v.id}>
-                    {fallos.map((f) => f.motivo).join(" · ")}
-                  </small>
-                ) : null}
-              </div>
+              </Plegable>
             );
           })}
         </div>
@@ -538,7 +632,10 @@ export function FormularioComposicion({
               : "Marca la casilla de confirmación para poder guardar."
             : "Solo cambian las piezas: la estación no se reinicia."
         }
-        deshacer={() => setValores(valoresBase)}
+        deshacer={() => {
+          setValores(valoresBase);
+          setEleccion({});
+        }}
       />
 
       <MensajeResultado resultado={resultado}>

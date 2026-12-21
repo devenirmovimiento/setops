@@ -9,6 +9,13 @@ publica: [docs/publicar.md](docs/publicar.md).
 
 ## Sin publicar
 
+- (web) **«Cambiar la composición» pliega las salidas que no se están tocando.** Cada salida va
+  en un desplegable con su resumen («Luz · GPIO 16 · MOSFET · tira LED de 5 V», o «Atomizador A ·
+  GPIO 25 · sin declarar» con su chip). Salen abiertas las que están sin declarar, con un error,
+  con cambios sin aplicar o para quitar; las demás, plegadas, y «Deshacer cambios» las devuelve a
+  como estaban. Un error del servidor en una salida plegada la abre y le da el foco. Las notas de
+  cada pieza, salvo la primera, van tras «Cómo se conecta». Lo que se envía no cambia: también
+  sin JavaScript, con las salidas plegadas.
 - (web) **En el móvil, la portada dice qué pide atención y qué está encendido.** El aviso de
   encima de las cajas ya no se corta en «caja1: t…»: dice entero lo primero que pide atención y
   después su caja («Depósito sin agua en caja4»), las dos cosas más graves, «y N más» y «Ver qué
