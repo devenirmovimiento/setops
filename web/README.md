@@ -1227,11 +1227,17 @@ hoy y las vencidas, los cambios de fase de los próximos siete días, lo que cad
 fuera de consigna una hora o más en las últimas 24 h («caja2 estuvo fría 3 h esta noche»: de
 noche si dos tercios o más cayeron entre las 22:00 y las 8:00) y las alertas activas, solo
 contadas. Debajo, una línea de recuentos («2 cultivos en marcha en 2 cajas · sin alertas
-activas · 2 plazas libres»). En el móvil no sale ninguna de las dos, para que quepan las cajas.
+activas · 2 plazas libres»). En el móvil no sale ninguna de las dos, para que quepan las cajas;
+en su lugar, si algo grave o un aviso pide atención, un aviso encima de las teselas
+(`AtencionInicio`) dice las dos cosas más graves, primero lo que pasa y después la caja
+(«Depósito sin agua en caja4; …»), «y N más» si hay más, y «Ver qué toca» al final: parte en
+líneas, sin recortar nada con «…».
 Después, **una tesela por caja** (también las vacías): su
 conexión, sus tres medidas con su indicador de franja (`Medida` compacta), los puntos de sus
-salidas (`EstadoActuador` en punto; en un hueco estrecho, solo el icono y la forma, con el
-nombre en su `title` y para el lector), sus cultivos (el que manda señalado si hay varios, con
+salidas (`EstadoActuador` en punto; en un hueco estrecho, en su lugar una línea que se lee
+sin `title`, que en una pantalla táctil no existe: primero lo parado por una salvaguarda, a mano
+o en prueba, con su motivo breve, después «Encendido: calentador, luz» con el icono delante de
+cada nombre y el resto contado, «6 apagadas»), sus cultivos (el que manda señalado si hay varios, con
 su fase, su día y el avance, los enlaces «Anotar» y «Trasladar» y, si tiene fotos, su foto de
 portada en pequeño) y sus plazas libres con
 «Empezar un cultivo», «Histórico» y «Consignas». De las alertas, la tesela solo dice cuántas

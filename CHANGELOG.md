@@ -9,6 +9,12 @@ publica: [docs/publicar.md](docs/publicar.md).
 
 ## Sin publicar
 
+- (web) **En el móvil, la portada dice qué pide atención y qué está encendido.** El aviso de
+  encima de las cajas ya no se corta en «caja1: t…»: dice entero lo primero que pide atención y
+  después su caja («Depósito sin agua en caja4»), las dos cosas más graves, «y N más» y «Ver qué
+  toca» al final. Y en cada tesela, donde las salidas eran iconos con el nombre escondido, una
+  línea: lo parado por una salvaguarda o a mano primero, «Encendido: calentador, luz» y «1
+  apagada». En escritorio no cambia nada.
 - (web) **Los avisos de mantenimiento de «Ahora» se apuntan en un toque y respetan lo pospuesto.**
   El aviso de un mantenimiento vencido dice «Toca rellenar el depósito» en negrita, el detalle
   debajo y lleva «Hecho hoy» (funciona sin JavaScript), «Crear tarea» y «Con nota o repuesto»;

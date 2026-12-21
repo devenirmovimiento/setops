@@ -37,23 +37,29 @@ const estacion = (id: number, nombre: string): Estacion => ({
   vista_en: "2026-12-05 10:00:00",
 });
 
+/** La caja sin agua: los atomizadores, parados por la salvaguarda (salen primero en la línea de salidas del móvil). */
+const SIN_AGUA: EstadoEstacion = {
+  ...ESTADO,
+  actuadores: { ...ESTADO.actuadores, atomizador_a: { ...ESTADO.actuadores.atomizador_a, encendido: false, motivo: "sin_agua", encendido_s: 0 } },
+};
+
 const general = (nivel: EstadoGeneralCaja["nivel"], texto: string, motivos: string[]): EstadoGeneralCaja => ({ nivel, texto, motivos, detalles: [] });
 
 /** La tesela de una caja de la portada en cada nivel de su estado general (y sin conexión). */
 const TESELAS: DatosCaja[] = [
   tesela(1, "caja1", "conectada", general("bien", "En orden", ["Nada pendiente: sin alertas ni avisos"])),
   tesela(2, "caja2", "conectada", general("aviso", "1 aviso", ["Humedad baja en la caja"])),
-  tesela(3, "caja3", "conectada", general("grave", "1 grave", ["Depósito sin agua"])),
+  tesela(3, "caja3", "conectada", general("grave", "1 grave", ["Depósito sin agua"]), SIN_AGUA),
   tesela(4, "caja4", "conectada", general("parada", "En pausa", ["Pausa de mantenimiento"])),
   tesela(5, "caja5", "desconectada", general("grave", "No responde", ["No responde"])),
 ];
 
-function tesela(id: number, nombre: string, conexion: DatosCaja["conexion"], g: EstadoGeneralCaja): DatosCaja {
+function tesela(id: number, nombre: string, conexion: DatosCaja["conexion"], g: EstadoGeneralCaja, estado: EstadoEstacion = ESTADO): DatosCaja {
   return {
     estacion: estacion(id, nombre),
     cultivos: [],
     conexion,
-    estado: ESTADO,
+    estado,
     consignas: CONSIGNAS,
     alertas: 0,
     alertaGrave: g.nivel === "grave",
@@ -132,7 +138,8 @@ export function CatalogoTarjetas() {
           <p className="meta">
             La tesela de una caja en el inicio elige su variante por el estado general: <code>peligro</code> con algo grave,{" "}
             <code>aviso</code> con avisos, <code>caducada</code> sin conexión y normal lo demás. Con algo grave o un aviso, el estado
-            se lee al tamaño del texto.
+            se lee al tamaño del texto. En un hueco estrecho, las salidas son una línea: lo parado por una salvaguarda
+            (caja3), lo encendido por su nombre y lo demás contado.
           </p>
           <div className="teselas-cajas">
             {TESELAS.map((caja) => (
