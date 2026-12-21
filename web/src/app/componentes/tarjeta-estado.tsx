@@ -9,6 +9,8 @@ import {
 } from "@/lib/api-estacion/tipos";
 import { textoMotivo } from "@/lib/arranques";
 import { duracion } from "@/lib/duracion";
+import { formatearMs } from "@/lib/fechas";
+import type { ReactNode } from "react";
 import { resumenManual, salidasEnManual } from "@/lib/api-estacion/manual";
 import { contextoDe, type ContextoExplicacion, ordenarSalidas } from "@/lib/explicacion";
 import type { PuntoHistorico } from "@/lib/historico";
@@ -78,6 +80,31 @@ function MinigraficaMedida({ historico, medida: m }: { historico: Historico24h; 
       {...(historico.cubo_s ? { cubo_s: historico.cubo_s } : {})}
       {...(texto ? { texto } : {})}
     />
+  );
+}
+
+/**
+ * El aviso de una tarjeta `caducada` (la caja no responde): de cuándo son las medidas que
+ * enseña, para que no se lean como de ahora. «Estas medidas son de las 08:12 (hace 3 h): la
+ * caja no responde.»; de otro día, con la fecha. `desde` y `ahora` en milisegundos Unix
+ * (`vivo.ultimaRespuesta` del recolector); sin `desde`, sin hora.
+ */
+export function AvisoMedidasViejas({ desde, ahora, zona }: { desde: number | null; ahora: number; zona: string }) {
+  let cuando: ReactNode = "el último estado conocido";
+  if (desde !== null) {
+    const hora = formatearMs(desde, "hora", zona);
+    const mismoDia = formatearMs(desde, "fecha", zona) === formatearMs(ahora, "fecha", zona);
+    cuando = (
+      <>
+        {mismoDia ? "de las " : `del ${formatearMs(desde, "corta", zona)} a las `}
+        <time dateTime={new Date(desde).toISOString()}>{hora}</time> (hace {duracion((ahora - desde) / 1000)})
+      </>
+    );
+  }
+  return (
+    <Aviso tono="aviso" data-medidas-viejas>
+      Estas medidas son {cuando}: la caja no responde.
+    </Aviso>
   );
 }
 

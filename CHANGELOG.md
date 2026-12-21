@@ -9,6 +9,14 @@ publica: [docs/publicar.md](docs/publicar.md).
 
 ## Sin publicar
 
+- (web) **«Ahora» de una estación dice cada problema una vez y avisa cuando los datos son
+  viejos.** Con la caja sin responder, la tarjeta de «Ahora» y la de «Diagnóstico» llevan un
+  aviso con la hora de sus medidas («Estas medidas son de las 08:12 (hace 3 h): la caja no
+  responde.») y las cifras se atenúan: tinta secundaria, sin el color de su magnitud ni el
+  anillo de fuera de consigna. Un problema que ya sale como aviso arriba (el depósito por
+  rellenar, sin agua o con la bomba bloqueada) conserva en «Qué hacer con la caja» su icono,
+  su texto y su enlace, pero sin el fondo tintado; la pausa y lo que está a mano, que solo
+  salen ahí, siguen con su tono.
 - (web) **«Qué toca ahora» separa lo urgente de lo rutinario.** La cola de la portada va en
   grupos con su rótulo: «Urgente», «Las cajas», «Tareas vencidas» y «Para hoy» (los vacíos no
   salen, y con uno solo no hay rótulo). Lo grave lleva el fondo y el borde del peligro, no solo

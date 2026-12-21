@@ -166,6 +166,7 @@ de la sonda del sustrato, plegada dentro de «Instalación».
   `test:visual`: la última de la lista las regenera todas.
 - Hecho: la portada destaca las cajas que piden atención.
 - Hecho: «Qué toca ahora» por grupos (urgente, las cajas, tareas vencidas, para hoy) y «Lo último» más callado.
+- Hecho: «Ahora» dice cada problema una vez (el color, en el aviso de arriba) y avisa de cuándo son las medidas de una caja que no responde, con las cifras atenuadas.
 - Hecho: «Configuración» de una estación sin ajustes escondidos.
 - Hecho: el buscador y la paleta encuentran los ajustes de cada estación y los grupos de «Sistema».
 

@@ -5,7 +5,7 @@
 import { IconoTono } from "../../../componentes/aviso";
 import Link from "@/app/componentes/enlace";
 import { nombreReglaCallada } from "@/lib/alertas-calladas";
-import { CAPACIDADES, bombaBloqueada } from "@/lib/api-estacion/tipos";
+import { CAPACIDADES, ORIGEN_DEPOSITO, ORIGEN_RELLENADO, bombaBloqueada } from "@/lib/api-estacion/tipos";
 import { diasTranscurridos } from "@/lib/cultivos";
 import { duracion } from "@/lib/duracion";
 import { esquemaDeEstado, type EsquemaCaja as DatosEsquemaCaja } from "@/lib/esquema-caja";
@@ -26,7 +26,7 @@ import { SeccionServicio } from "../../../componentes/seccion-servicio";
 import { resumenManual, salidasEnManual } from "@/lib/api-estacion/manual";
 import { Tarjeta } from "../../../componentes/tarjeta";
 import { EsquemaCaja } from "../../../componentes/esquema-caja";
-import { ListaSalidas, MedidaSustrato, MedidasPrincipales, TarjetaEstado } from "../../../componentes/tarjeta-estado";
+import { AvisoMedidasViejas, ListaSalidas, MedidaSustrato, MedidasPrincipales, TarjetaEstado } from "../../../componentes/tarjeta-estado";
 import type { ContextoPanel, Pintores } from "./contexto";
 import { BloquePlaca } from "../../../placas/piezas";
 import { opcionesSalida } from "@/lib/menu-salida";
@@ -57,6 +57,18 @@ function hora(minuto: number): string {
 }
 
 /**
+ * Si un problema de una pieza ya sale en la zona de avisos de arriba de «Ahora»: el aviso de
+ * su sensor (`avisosDe` en el recolector, clave `fallo_sensor:<origen>:<código>`) o una alerta
+ * activa de las que se enseñan arriba, de esa regla o de fallo de ese sensor.
+ */
+function saleArriba(ctx: Pick<ContextoPanel, "avisos" | "alertasArriba">, origen: string, regla?: string): boolean {
+  return (
+    ctx.avisos.some((a) => a.clave?.startsWith(`fallo_sensor:${origen}:`)) ||
+    ctx.alertasArriba.some((a) => (regla !== undefined && a.regla === regla) || (a.regla === "fallo_sensor" && a.clave === origen))
+  );
+}
+
+/**
  * Lo que se puede hacer con la caja, junto a su esquema: pausarla, el depósito, la luz y el
  * cultivo en curso. Cada una con su estado en una línea y un enlace a donde se hace. Ninguna
  * enciende nada: llevan a la pausa, al mantenimiento, a los horarios o al cultivo.
@@ -64,8 +76,18 @@ function hora(minuto: number): string {
 export function AccionesCaja({ ctx, esquema }: { ctx: ContextoPanel; esquema: DatosEsquemaCaja }) {
   const { estacion, vivo, fuera, cultivo, mantenimiento, hasta_s, zona } = ctx;
   const estado = vivo.estado;
-  // `tono`: lo que pide atención se pinta con el suyo (aviso o peligro) y su icono; lo normal, sin.
-  const filas: { clave: string; titulo: string; estado: string; enlace: { href: string; texto: string }; tono?: "aviso" | "peligro" }[] = [];
+  // `tono`: lo que pide atención lleva su icono y, si no sale ya arriba, el fondo de su tono
+  // (aviso o peligro); lo normal, sin. `arriba`: el mismo problema ya es un aviso o una alerta
+  // de la zona de arriba, que lleva el color y la acción principal («un problema, un sitio
+  // con color»): la fila se queda con su icono, su texto y su enlace, sin fondo tintado.
+  const filas: {
+    clave: string;
+    titulo: string;
+    estado: string;
+    enlace: { href: string; texto: string };
+    tono?: "aviso" | "peligro";
+    arriba?: boolean;
+  }[] = [];
   if (tieneCapacidad(estacion, CAPACIDADES.pausa) || fuera) {
     const pausa = estado?.pausa;
     filas.push({
@@ -86,6 +108,13 @@ export function AccionesCaja({ ctx, esquema }: { ctx: ContextoPanel; esquema: Da
       clave: "deposito",
       titulo: "Depósito",
       tono: bloqueada || agua === false ? "peligro" : vencido ? "aviso" : undefined,
+      // El vencido siempre sale arriba (`AvisosMantenimiento`); la bomba bloqueada y la falta
+      // de agua, solo si hay su aviso de sensor o su alerta (no con la caja sin responder).
+      arriba: bloqueada
+        ? saleArriba(ctx, ORIGEN_RELLENADO, "bomba_bloqueada")
+        : agua === false
+          ? saleArriba(ctx, ORIGEN_DEPOSITO)
+          : vencido,
       estado: bloqueada
         ? "La bomba de rellenado está bloqueada."
         : agua === false
@@ -140,7 +169,7 @@ export function AccionesCaja({ ctx, esquema }: { ctx: ContextoPanel; esquema: Da
   return (
     <ul className="acciones-caja lista-limpia pila hueco-2" aria-label="Qué hacer con la caja" data-acciones-caja>
       {filas.map((f) => (
-        <li key={f.clave} data-accion-caja={f.clave} data-tono={f.tono}>
+        <li key={f.clave} data-accion-caja={f.clave} data-tono={f.arriba ? undefined : f.tono} data-arriba={f.tono && f.arriba ? f.tono : undefined}>
           <span className="accion-caja-titulo">
             {f.tono ? <IconoTono tono={f.tono} /> : null}
             {f.titulo}
@@ -175,9 +204,7 @@ export function SeccionAhora({ ctx }: { ctx: ContextoPanel }) {
 
       {estado && esquema ? (
         <Tarjeta variante={conexion === "desconectada" ? "caducada" : "normal"}>
-          {conexion === "desconectada" ? (
-            <p className="meta">Último estado conocido, ya no es actual:</p>
-          ) : null}
+          {conexion === "desconectada" ? <AvisoMedidasViejas desde={vivo.ultimaRespuesta} ahora={ctx.ahora} zona={ctx.zona} /> : null}
           <MedidasPrincipales estado={estado} consignas={c} historico={ultimaHora} />
           <MedidaSustrato estado={estado} />
           {/* La caja dibujada y, a su lado, lo que se puede hacer con ella. Lo que dice el
@@ -219,9 +246,7 @@ export function SeccionDiagnostico({ ctx }: { ctx: ContextoPanel }) {
       </p>
       {vivo.estado ? (
         <Tarjeta variante={conexion === "desconectada" ? "caducada" : "normal"}>
-          {conexion === "desconectada" ? (
-            <p className="meta">Último estado conocido, ya no es actual:</p>
-          ) : null}
+          {conexion === "desconectada" ? <AvisoMedidasViejas desde={vivo.ultimaRespuesta} ahora={ctx.ahora} zona={ctx.zona} /> : null}
           {/* Todo: las medidas derivadas (punto de rocío, VPD) y el pie con el diagnóstico de la placa. */}
           <TarjetaEstado estado={vivo.estado} consignas={ctx.consignas} funciones={vivo.funciones} vista="profundo" />
         </Tarjeta>

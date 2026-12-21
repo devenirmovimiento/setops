@@ -1,7 +1,9 @@
 import { GrupoMedidas, Medida, MedidaPeriodo } from "@/app/componentes/medida";
 import { Minigrafica } from "@/app/componentes/minigrafica";
 import { AyudaTermino } from "@/app/componentes/ayuda-termino";
-import { AHORA_S, DIA_S, PUNTOS } from "../datos";
+import { AHORA_S, DIA_S, PUNTOS, ZONA } from "../datos";
+import { Tarjeta } from "@/app/componentes/tarjeta";
+import { AvisoMedidasViejas, MedidasPrincipales } from "@/app/componentes/tarjeta-estado";
 import { Ejemplo, Pieza } from "../pieza";
 import type { Consignas } from "@/lib/api-estacion/tipos";
 import { FranjasCajas, type CajaComparada } from "@/app/componentes/comparar-cajas";
@@ -17,6 +19,9 @@ function cajaFranjas(id: number, nombre: string, consignas: Consignas, temperatu
     historico: null,
   };
 }
+
+/** El último estado conocido de una caja que no responde: la humedad, fuera de su consigna. */
+const CADUCADO = { ...ESTADO, control: { ...ESTADO.control, humedad_pct: 78.2 } };
 
 /** Dos cajas con consignas distintas, para enseñar sus franjas con la escala común. */
 const CAJAS_FRANJAS = [
@@ -126,6 +131,18 @@ export function CatalogoMedida() {
           }
         >
           <FranjasCajas cajas={CAJAS_FRANJAS} />
+        </Ejemplo>
+        <Ejemplo
+          nombre={
+            <>
+              Caducadas: en una <code>Tarjeta variante=&quot;caducada&quot;</code> con <code>AvisoMedidasViejas</code>
+            </>
+          }
+        >
+          <Tarjeta variante="caducada">
+            <AvisoMedidasViejas desde={(AHORA_S - 3 * 3_600 - 12 * 60) * 1000} ahora={AHORA_S * 1000} zona={ZONA} />
+            <MedidasPrincipales estado={CADUCADO} consignas={CONSIGNAS} />
+          </Tarjeta>
         </Ejemplo>
         <Ejemplo nombre="Sin consignas: el valor y una nota (fuera de servicio)">
           <GrupoMedidas columnas={2}>
