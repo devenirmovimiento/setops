@@ -11,7 +11,8 @@ import { duracion } from "@/lib/duracion";
 import { formatearFecha } from "@/lib/fechas";
 import { esquemaDeEstado, type EsquemaCaja as DatosEsquemaCaja } from "@/lib/esquema-caja";
 import { tieneCapacidad } from "@/lib/estaciones";
-import { contextoDe, ventiladorCitaRenovacion } from "@/lib/explicacion";
+import { contextoDe, rafagaDeAjustes, ventiladorCitaRenovacion, type RafagaNiebla } from "@/lib/explicacion";
+import { ajustesDelPanel } from "@/lib/ajustes-en-cache";
 import { historicoEnCache } from "@/lib/historico";
 import { enlaceNuevoCultivo } from "@/lib/secciones-cultivo";
 import { rutaPlaca, rutaSeccion } from "@/lib/secciones-estacion";
@@ -188,10 +189,20 @@ export function AccionesCaja({ ctx, esquema }: { ctx: ContextoPanel; esquema: Da
   );
 }
 
-export function SeccionAhora({ ctx }: { ctx: ContextoPanel }) {
+/**
+ * La ráfaga y el reposo de la niebla de una caja que los lleva en sus ajustes (capacidad
+ * `rafagas_caja`), para que las frases de los atomizadores los citen. De la caché de los ajustes
+ * (un minuto); `null` si el firmware los lleva en las consignas o no se han podido leer.
+ */
+async function rafagaDeLaCaja(ctx: ContextoPanel): Promise<RafagaNiebla | null> {
+  if (!tieneCapacidad(ctx.estacion, CAPACIDADES.rafagas_caja)) return null;
+  return rafagaDeAjustes((await ajustesDelPanel(ctx.estacion, ctx.conexion)).ajustes);
+}
+
+export function SeccionAhora({ ctx, rafagaCaja = null }: { ctx: ContextoPanel; rafagaCaja?: RafagaNiebla | null }) {
   const { estacion, vivo, conexion, consignas: c, ciclo, zona, fuera, hasta_s } = ctx;
   const estado = vivo.estado;
-  const contexto = estado ? contextoDe(estado, c, vivo.funciones) : null;
+  const contexto = estado ? { ...contextoDe(estado, c, vivo.funciones), rafagaCaja } : null;
   const esquema = estado && contexto ? esquemaDeEstado(estado, contexto) : null;
   const ultimaHora = estado
     ? {
@@ -225,7 +236,7 @@ export function SeccionAhora({ ctx }: { ctx: ContextoPanel }) {
             <EsquemaCaja esquema={esquema} menus={menusDe(ctx)} />
             <AccionesCaja ctx={ctx} esquema={esquema} />
           </div>
-          <ListaSalidas estado={estado} consignas={c} funciones={vivo.funciones} menus={menusDe(ctx)} />
+          <ListaSalidas estado={estado} consignas={c} funciones={vivo.funciones} rafagaCaja={rafagaCaja} menus={menusDe(ctx)} />
         </Tarjeta>
       ) : null}
 
@@ -248,7 +259,7 @@ export function SeccionAhora({ ctx }: { ctx: ContextoPanel }) {
   );
 }
 
-export function SeccionDiagnostico({ ctx }: { ctx: ContextoPanel }) {
+export function SeccionDiagnostico({ ctx, rafagaCaja = null }: { ctx: ContextoPanel; rafagaCaja?: RafagaNiebla | null }) {
   const { estacion, vivo, conexion } = ctx;
   return (
     <Seccion id="diagnostico" titulo="Diagnóstico" className="panel" data-estacion={estacion.nombre}>
@@ -260,7 +271,13 @@ export function SeccionDiagnostico({ ctx }: { ctx: ContextoPanel }) {
         <Tarjeta variante={conexion === "desconectada" ? "caducada" : "normal"}>
           {conexion === "desconectada" ? <AvisoMedidasViejas desde={vivo.ultimaRespuesta} ahora={ctx.ahora} zona={ctx.zona} /> : null}
           {/* Todo: las medidas derivadas (punto de rocío, VPD) y el pie con el diagnóstico de la placa. */}
-          <TarjetaEstado estado={vivo.estado} consignas={ctx.consignas} funciones={vivo.funciones} vista="profundo" />
+          <TarjetaEstado
+            estado={vivo.estado}
+            consignas={ctx.consignas}
+            funciones={vivo.funciones}
+            rafagaCaja={rafagaCaja}
+            vista="profundo"
+          />
         </Tarjeta>
       ) : (
         <EstadoVacio>La estación todavía no ha respondido: su diagnóstico sale en cuanto lo haga.</EstadoVacio>
@@ -301,8 +318,8 @@ export function SeccionAnotar({ ctx }: { ctx: ContextoPanel }) {
 }
 
 export const PINTORES_AHORA: Pintores<"ahora" | "diagnostico" | "placa" | "pausa" | "servicio" | "anotar"> = {
-  ahora: (ctx) => <SeccionAhora ctx={ctx} />,
-  diagnostico: (ctx) => <SeccionDiagnostico ctx={ctx} />,
+  ahora: async (ctx) => <SeccionAhora ctx={ctx} rafagaCaja={await rafagaDeLaCaja(ctx)} />,
+  diagnostico: async (ctx) => <SeccionDiagnostico ctx={ctx} rafagaCaja={await rafagaDeLaCaja(ctx)} />,
   // Lo que la placa dice de sí misma (GET /api/placa), bajo «Diagnóstico».
   placa: async (ctx) => <BloquePlaca datos={await ctx.datosPlaca()} vista={ctx.vista} zona={ctx.zona} />,
   pausa: (ctx) => (

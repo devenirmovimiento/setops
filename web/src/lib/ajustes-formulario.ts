@@ -10,6 +10,10 @@ import {
   CORRECCION_HUMEDAD_MAXIMA_PCT,
   CORRECCION_SUSTRATO_MAXIMA_C,
   CORRECCION_TEMPERATURA_MAXIMA_C,
+  RAFAGA_MAXIMA_S,
+  RAFAGA_MINIMA_S,
+  REPOSO_MAXIMO_S,
+  REPOSO_MINIMO_S,
   combinarYValidarAjustes,
   conCorreccionSht45,
   mismoValorDeAjuste,
@@ -42,6 +46,12 @@ export interface ValoresAjustes {
   /** Solo si el firmware lo trae (capacidad `autoajuste_rafaga`). */
   atomizadores_autoajuste?: boolean;
   /**
+   * Solo si el firmware los trae (capacidad `rafagas_caja`): la ráfaga y el reposo de la
+   * niebla, que en un firmware anterior van en las consignas.
+   */
+  atomizadores_rafaga_s?: string;
+  atomizadores_reposo_s?: string;
+  /**
    * Solo si el firmware lo trae (capacidad `correccion_sustrato`). Se lee solo con la sonda
    * marcada: sin ella el campo no se enseña y la corrección guardada no cambia.
    */
@@ -56,6 +66,8 @@ export const ETIQUETAS_AJUSTES: Record<keyof Ajustes, string> = {
   sonda_sustrato: "Sonda de temperatura del sustrato",
   ventilador_potencia_pct: "Potencia del ventilador",
   atomizadores_autoajuste: "Autoajuste de la ráfaga de niebla",
+  atomizadores_rafaga_s: "Ráfaga de niebla",
+  atomizadores_reposo_s: "Reposo tras la ráfaga",
   correccion_humedad_pct: "Corrección de la humedad del SHT45",
   correccion_temperatura_c: "Corrección de la temperatura del SHT45",
   correccion_sustrato_c: "Corrección de la sonda del sustrato",
@@ -65,6 +77,8 @@ export const ETIQUETAS_AJUSTES: Record<keyof Ajustes, string> = {
 const UNIDADES_AJUSTES: Partial<Record<keyof Ajustes, string>> = {
   altitud_m: "m",
   ventilador_potencia_pct: "%",
+  atomizadores_rafaga_s: "s",
+  atomizadores_reposo_s: "s",
   correccion_humedad_pct: "%",
   correccion_temperatura_c: "°C",
   correccion_sustrato_c: "°C",
@@ -95,6 +109,18 @@ function textoDecimal(n: number | undefined): string {
 }
 
 export const TEXTO_RANGO_ALTITUD = `Entero de ${ALTITUD_MINIMA_M} a ${ALTITUD_MAXIMA_M.toLocaleString("es-ES")} m`;
+export const TEXTO_RANGO_RAFAGA = `Entero de ${RAFAGA_MINIMA_S} a ${RAFAGA_MAXIMA_S} s`;
+export const TEXTO_RANGO_REPOSO = `Entero de ${REPOSO_MINIMO_S} a ${REPOSO_MAXIMO_S} s`;
+
+/**
+ * Ayuda de la ráfaga y el reposo en «Ajustes de la instalación» (capacidad `rafagas_caja`). Es la
+ * que tenían en las consignas, dicha para la caja: valen igual de día y de noche.
+ */
+export const AYUDA_RAFAGA_CAJA =
+  "Lo que nebuliza cada vez; solo cuenta con reposo. Con el autoajuste de la ráfaga, es el máximo de cada una. Vale de día y de noche.";
+export const AYUDA_REPOSO_CAJA =
+  "0 es niebla seguida (con el autoajuste de la ráfaga, 60 s). Menor que la pausa de seguridad de las consignas de día y de las de noche.";
+
 export const TEXTO_RANGO_REFERENCIA = `Entero de ${REFERENCIA_CO2_MINIMA_PPM} a ${REFERENCIA_CO2_MAXIMA_PPM.toLocaleString("es-ES")} ppm`;
 
 export function valoresAjustesDesde(a: Ajustes): ValoresAjustes {
@@ -108,6 +134,8 @@ export function valoresAjustesDesde(a: Ajustes): ValoresAjustes {
       ? { ventilador_potencia_pct: String(a.ventilador_potencia_pct) }
       : {}),
     ...(a.atomizadores_autoajuste !== undefined ? { atomizadores_autoajuste: a.atomizadores_autoajuste } : {}),
+    ...(a.atomizadores_rafaga_s !== undefined ? { atomizadores_rafaga_s: String(a.atomizadores_rafaga_s) } : {}),
+    ...(a.atomizadores_reposo_s !== undefined ? { atomizadores_reposo_s: String(a.atomizadores_reposo_s) } : {}),
     ...(a.correccion_sustrato_c !== undefined ? { correccion_sustrato_c: textoDecimal(a.correccion_sustrato_c) } : {}),
   };
 }
@@ -171,11 +199,57 @@ export function mensajeErrorPolaridad(codigo: string, mensajeEstacion: string): 
   }
 }
 
+/**
+ * El motivo con el que la estación rechaza un reposo que no cabe en la pausa de seguridad
+ * (docs/api.md, `atomizadores_reposo_s`): «debe ser menor que tiempos_maximos.pausa_s de las
+ * consignas de noche (60)».
+ */
+const MOTIVO_REPOSO_PAUSA = /^debe ser menor que tiempos_maximos\.pausa_s de las consignas de (día|noche) \((\d+)\)$/;
+
+/**
+ * «Reposo tras la ráfaga: debe ser menor que la pausa de seguridad (300 s de día y de noche)…»,
+ * con dónde se cambia la pausa. La pausa es de la caja: el formulario de consignas la escribe
+ * de día y de noche a la vez.
+ */
+function mensajeReposoPausa(pausas: { tramo: string; pausa_s: number }[]): string {
+  const iguales = pausas.every((x) => x.pausa_s === pausas[0].pausa_s);
+  const cuales =
+    pausas.length > 1 && iguales
+      ? `${pausas[0].pausa_s} s de día y de noche`
+      : pausas.map((x) => `${x.pausa_s} s de ${x.tramo}`).join(" y ");
+  return (
+    `${ETIQUETAS_AJUSTES.atomizadores_reposo_s}: debe ser menor que la pausa de seguridad (${cuales}). ` +
+    "Baja el reposo, o sube la pausa en «Cambiar consignas», «Salvaguardas: tiempos máximos»"
+  );
+}
+
+/**
+ * Los mensajes de unos detalles de error de ajustes, por campo. El reposo que no cabe en la
+ * pausa de día ni en la de noche llega como dos detalles: sale uno solo.
+ */
+export function mensajesDeDetallesAjustes(detalles: readonly DetalleError[]): { campo: string; mensaje: string }[] {
+  const pausas: { tramo: string; pausa_s: number }[] = [];
+  const mensajes: { campo: string; mensaje: string }[] = [];
+  for (const d of detalles) {
+    const pausa = d.campo === "atomizadores_reposo_s" ? MOTIVO_REPOSO_PAUSA.exec(d.motivo) : null;
+    if (!pausa) {
+      mensajes.push({ campo: d.campo, mensaje: mensajeDeDetalleAjustes(d) });
+      continue;
+    }
+    if (pausas.length === 0) mensajes.push({ campo: d.campo, mensaje: "" });
+    pausas.push({ tramo: pausa[1], pausa_s: Number(pausa[2]) });
+  }
+  return mensajes.map((m) => (m.campo === "atomizadores_reposo_s" && m.mensaje === "" ? { ...m, mensaje: mensajeReposoPausa(pausas) } : m));
+}
+
 /** Mensaje para mostrar de un detalle de error de ajustes (de la web o de la estación). */
 export function mensajeDeDetalleAjustes(d: DetalleError): string {
   const campo = d.campo as keyof Ajustes;
   const etiqueta = ETIQUETAS_AJUSTES[campo];
   if (!etiqueta) return d.campo ? `${d.campo}: ${d.motivo}` : d.motivo;
+  // El reposo frente a la pausa: dónde se cambia la pausa, que está en otra sección.
+  const pausa = campo === "atomizadores_reposo_s" ? MOTIVO_REPOSO_PAUSA.exec(d.motivo) : null;
+  if (pausa) return mensajeReposoPausa([{ tramo: pausa[1], pausa_s: Number(pausa[2]) }]);
   const unidad = UNIDADES_AJUSTES[campo];
   // «debe estar entre -10 y 10» se lee mejor con el signo menos de verdad y su unidad.
   const motivo =
@@ -225,6 +299,17 @@ export function validarFormularioAjustes(base: Ajustes, valores: ValoresAjustes)
     }
     correccionSustrato = leida;
   }
+  // La ráfaga y el reposo, solo con un firmware que los trae (capacidad `rafagas_caja`). Un campo
+  // que no llega (el formulario no lo enseñaba) se queda como estaba.
+  const rafagaCaja: Pick<Ajustes, "atomizadores_rafaga_s" | "atomizadores_reposo_s"> = {};
+  const erroresRafaga: DetalleError[] = [];
+  for (const campo of ["atomizadores_rafaga_s", "atomizadores_reposo_s"] as const) {
+    if (base[campo] === undefined) continue;
+    const leida = leerEntero(valores[campo] ?? String(base[campo]));
+    if (typeof leida !== "number") erroresRafaga.push({ campo, motivo: motivoDeLectura(leida) });
+    else rafagaCaja[campo] = leida;
+  }
+  if (erroresRafaga.length > 0) return { ok: false, detalles: erroresRafaga };
   const leidos: Ajustes = {
     calentador_instalado: valores.calentador_instalado,
     altitud_m: altitud,
@@ -236,6 +321,7 @@ export function validarFormularioAjustes(base: Ajustes, valores: ValoresAjustes)
     ...(base.atomizadores_autoajuste !== undefined
       ? { atomizadores_autoajuste: valores.atomizadores_autoajuste ?? false }
       : {}),
+    ...rafagaCaja,
     ...(correccionSustrato !== undefined ? { correccion_sustrato_c: correccionSustrato } : {}),
   };
   const cambio: AjustesParciales = {};

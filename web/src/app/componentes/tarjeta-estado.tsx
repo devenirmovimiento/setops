@@ -12,7 +12,7 @@ import { duracion } from "@/lib/duracion";
 import { formatearMs } from "@/lib/fechas";
 import type { ReactNode } from "react";
 import { resumenManual, salidasEnManual } from "@/lib/api-estacion/manual";
-import { contextoDe, type ContextoExplicacion, ordenarSalidas } from "@/lib/explicacion";
+import { contextoDe, type ContextoExplicacion, ordenarSalidas, type RafagaNiebla } from "@/lib/explicacion";
 import type { PuntoHistorico } from "@/lib/historico";
 import { tendencia, type EscalaFranja } from "@/lib/medida";
 import type { Magnitud } from "@/lib/portada";
@@ -217,6 +217,7 @@ export function ListaSalidas({
   estado,
   consignas,
   funciones,
+  rafagaCaja,
   detalleAbierto,
   menus,
 }: {
@@ -224,12 +225,14 @@ export function ListaSalidas({
   consignas?: Consignas | null;
   /** `/api/funciones`, si se ha leído: las frases de la luz, la recirculación y la bomba citan sus horas y tiempos. */
   funciones?: FuncionesEstacion | null;
+  /** La ráfaga y el reposo de los ajustes de la caja (capacidad `rafagas_caja`), si se han leído. */
+  rafagaCaja?: RafagaNiebla | null;
   /** La frase de cada salida, desplegada (la vista a fondo). */
   detalleAbierto?: boolean;
   /** El menú de cada salida (modo manual y prueba), en el panel de la estación: tocar su nombre lo despliega. */
   menus?: (id: string) => MenuDeSalida | null;
 }) {
-  const contexto: ContextoExplicacion = contextoDe(estado, consignas, funciones);
+  const contexto: ContextoExplicacion = { ...contextoDe(estado, consignas, funciones), rafagaCaja };
   // Las luces siguen su horario en la pausa de mantenimiento: quien abre la caja necesita ver.
   const conLuz = Object.values(estado.actuadores).some((a) => a.instalado && a.funcion === "luz");
   return (
@@ -288,6 +291,7 @@ export function TarjetaEstado({
   historico,
   vista = "profundo",
   funciones,
+  rafagaCaja,
   tamano = "normal",
 }: {
   estado: EstadoEstacion;
@@ -298,6 +302,8 @@ export function TarjetaEstado({
   tamano?: TamanoMedida;
   /** `/api/funciones`, si se ha leído (para las frases de la luz, la recirculación y la bomba). */
   funciones?: FuncionesEstacion | null;
+  /** La ráfaga y el reposo de los ajustes de la caja (capacidad `rafagas_caja`), si se han leído. */
+  rafagaCaja?: RafagaNiebla | null;
 }) {
   const profundo = vista === "profundo";
   return (
@@ -305,7 +311,7 @@ export function TarjetaEstado({
       <MedidasPrincipales estado={estado} consignas={consignas} historico={historico} tamano={tamano} />
       <MedidaSustrato estado={estado} />
       {profundo ? <MedidasDerivadas control={estado.control} /> : null}
-      <ListaSalidas estado={estado} consignas={consignas} funciones={funciones} detalleAbierto={profundo} />
+      <ListaSalidas estado={estado} consignas={consignas} funciones={funciones} rafagaCaja={rafagaCaja} detalleAbierto={profundo} />
       {profundo ? <PieDiagnostico estado={estado} /> : null}
     </>
   );

@@ -13,8 +13,12 @@ import {
   type LecturaSustrato,
 } from "@/lib/api-estacion/tipos";
 import {
+  AYUDA_RAFAGA_CAJA,
+  AYUDA_REPOSO_CAJA,
   REFERENCIA_CO2_POR_DEFECTO_PPM,
   TEXTO_RANGO_ALTITUD,
+  TEXTO_RANGO_RAFAGA,
+  TEXTO_RANGO_REPOSO,
   TEXTO_RANGO_CORRECCION_SUSTRATO,
   leerDecimal,
   TEXTO_RANGO_REFERENCIA,
@@ -43,6 +47,25 @@ import { AyudaTermino } from "./ayuda-termino";
 import { Plegable } from "./plegable";
 import { Aviso } from "./aviso";
 import { useAccionFormulario } from "./usar-accion-formulario";
+import { useErroresEstacion } from "./usar-errores-estacion";
+
+/** Los dos campos de la ráfaga de la caja (capacidad `rafagas_caja`), en el orden en que se ven. */
+const CAMPOS_RAFAGA = [
+  {
+    campo: "atomizadores_rafaga_s",
+    id: "ajuste-rafaga",
+    etiqueta: "Ráfaga de niebla",
+    rango: TEXTO_RANGO_RAFAGA,
+    ayuda: AYUDA_RAFAGA_CAJA,
+  },
+  {
+    campo: "atomizadores_reposo_s",
+    id: "ajuste-reposo",
+    etiqueta: "Reposo tras la ráfaga",
+    rango: TEXTO_RANGO_REPOSO,
+    ayuda: AYUDA_REPOSO_CAJA,
+  },
+] as const;
 
 function iguales(a: ValoresAjustes, b: ValoresAjustes): boolean {
   return (
@@ -52,6 +75,8 @@ function iguales(a: ValoresAjustes, b: ValoresAjustes): boolean {
     a.sonda_sustrato === b.sonda_sustrato &&
     a.ventilador_potencia_pct === b.ventilador_potencia_pct &&
     a.atomizadores_autoajuste === b.atomizadores_autoajuste &&
+    a.atomizadores_rafaga_s?.trim() === b.atomizadores_rafaga_s?.trim() &&
+    a.atomizadores_reposo_s?.trim() === b.atomizadores_reposo_s?.trim() &&
     a.correccion_sustrato_c?.trim() === b.correccion_sustrato_c?.trim() &&
     a.altitud_m.trim() === b.altitud_m.trim()
   );
@@ -65,8 +90,8 @@ function textoTemperaturaSonda(c: number): string {
 /**
  * Casilla del calentador, altitud, autocalibración del CO₂ y, si el firmware los trae, sensor
  * de nivel del depósito, sonda del sustrato, potencia del ventilador y autoajuste de la ráfaga
- * de niebla, con lo aprendido, y la corrección de calibración de la sonda del sustrato
- * (`PUT /api/ajustes`).
+ * de niebla, con lo aprendido, la ráfaga y el reposo de la niebla (capacidad `rafagas_caja`) y
+ * la corrección de calibración de la sonda del sustrato (`PUT /api/ajustes`).
  */
 export function FormularioAjustes({
   estacionId,
@@ -110,14 +135,17 @@ export function FormularioAjustes({
   }, [marca, potencia]);
 
   const validacion = validarFormularioAjustes(base, valores);
-  const erroresAltitud = validacion.ok
-    ? []
-    : validacion.detalles.filter((d) => d.campo === "altitud_m").map(mensajeDeDetalleAjustes);
-  const erroresCorreccionSustrato = validacion.ok
-    ? []
-    : validacion.detalles.filter((d) => d.campo === "correccion_sustrato_c").map(mensajeDeDetalleAjustes);
+  // Lo que rechazó la estación (p. ej. un reposo que no cabe en la pausa de seguridad), en su
+  // campo mientras siga con lo que se envió.
+  const erroresEstacion = useErroresEstacion(resultado, valores as unknown as Record<string, unknown>);
+  const erroresDe = (campo: keyof ValoresAjustes) => {
+    const deLaWeb = validacion.ok ? [] : validacion.detalles.filter((d) => d.campo === campo).map(mensajeDeDetalleAjustes);
+    return deLaWeb.length ? deLaWeb : (erroresEstacion.get(campo) ?? []);
+  };
+  const erroresAltitud = erroresDe("altitud_m");
+  const erroresCorreccionSustrato = erroresDe("correccion_sustrato_c");
   const cambiado = (k: keyof ValoresAjustes) =>
-    k === "altitud_m" || k === "correccion_sustrato_c"
+    k === "altitud_m" || k === "correccion_sustrato_c" || k === "atomizadores_rafaga_s" || k === "atomizadores_reposo_s"
       ? (valores[k] ?? "").trim() !== (valoresBase[k] ?? "").trim()
       : valores[k] !== valoresBase[k];
   // La corrección de la sonda, solo si el firmware la trae (capacidad `correccion_sustrato`) y la
@@ -272,7 +300,11 @@ export function FormularioAjustes({
             etiqueta="Ajustar la ráfaga de niebla sola"
             estado={cambiado("atomizadores_autoajuste") ? "cambiado" : undefined}
             trasEtiqueta={<AyudaTermino clave="autoajuste-rafaga" />}
-            ayuda="La caja calcula cuánto nebulizar para llegar a la humedad objetivo sin pasarse y aprende cuánto sube con cada ráfaga. La ráfaga de las consignas pasa a ser el máximo, y siempre reposa después (un minuto si el reposo es 0). Sin marcar, ráfagas fijas, como antes."
+            ayuda={
+              valores.atomizadores_rafaga_s === undefined
+                ? "La caja calcula cuánto nebulizar para llegar a la humedad objetivo sin pasarse y aprende cuánto sube con cada ráfaga. La ráfaga de las consignas pasa a ser el máximo, y siempre reposa después (un minuto si el reposo es 0). Sin marcar, ráfagas fijas, como antes."
+                : "La caja calcula cuánto nebulizar para llegar a la humedad objetivo sin pasarse y aprende cuánto sube con cada ráfaga. La ráfaga de aquí abajo pasa a ser el máximo, y siempre reposa después (un minuto si el reposo es 0). Sin marcar, ráfagas fijas."
+            }
             extra={
               aprendido ? (
                 <small id="ajuste-autoajuste-aprendido" className="ayuda" data-autoajuste-aprendido>
@@ -291,6 +323,42 @@ export function FormularioAjustes({
               aria-describedby={aprendido ? "ajuste-autoajuste-ayuda ajuste-autoajuste-aprendido" : undefined}
             />
           </CampoCasilla>
+        )}
+        {valores.atomizadores_rafaga_s === undefined || valores.atomizadores_reposo_s === undefined ? null : (
+          <>
+            <p className="ayuda" data-rafaga-caja>
+              La niebla va por ráfagas
+              <AyudaTermino clave="rafagas" />: una ráfaga, el reposo sin mirar la humedad (para que la niebla se reparta
+              antes de volver a medir) y vuelta a decidir. Son de la caja, valen con las consignas de día y con las de
+              noche, y los perfiles no las cambian. Si el reposo es largo para lo que nebuliza la ráfaga, la humedad no
+              llegará al objetivo.
+            </p>
+            <div className="campos">
+              {CAMPOS_RAFAGA.map((c) => {
+                const errores = erroresDe(c.campo);
+                return (
+                  <Campo
+                    key={c.campo}
+                    etiqueta={c.etiqueta}
+                    unidad="s"
+                    estado={cambiado(c.campo) ? "cambiado" : undefined}
+                    className="campo-explicado"
+                    error={errores.length ? errores.join(" · ") : undefined}
+                    ayuda={errores.length ? undefined : `${c.rango}. ${c.ayuda}`}
+                  >
+                    <input
+                      id={c.id}
+                      name={c.campo}
+                      inputMode="numeric"
+                      autoComplete="off"
+                      value={valores[c.campo] ?? ""}
+                      onChange={(e) => setValores((v) => ({ ...v, [c.campo]: e.target.value }))}
+                    />
+                  </Campo>
+                );
+              })}
+            </div>
+          </>
         )}
         {valores.ventilador_potencia_pct === undefined ? null : (
           <>

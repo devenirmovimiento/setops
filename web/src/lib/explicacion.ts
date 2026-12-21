@@ -23,7 +23,7 @@ import {
   type Prueba,
 } from "./api-estacion/tipos";
 
-/** El reposo tras cada ráfaga con el autoajuste y `humedad.reposo_s` a 0 (docs/api.md). */
+/** El reposo tras cada ráfaga con el autoajuste y el reposo a 0 (docs/api.md). */
 export const REPOSO_AUTOAJUSTE_S = 60;
 
 /**
@@ -59,6 +59,32 @@ export interface ContextoExplicacion {
   deposito?: NivelDeposito;
   /** El autoajuste de la ráfaga (grupo `autoajuste`), si viene. */
   autoajuste?: EstadoAutoajuste;
+  /**
+   * La ráfaga y el reposo de la niebla de los ajustes de la caja (capacidad `rafagas_caja`), si se
+   * han leído. En un firmware anterior van en las consignas (`humedad.rafaga_s` y `reposo_s`).
+   */
+  rafagaCaja?: RafagaNiebla | null;
+}
+
+/** La ráfaga y el reposo de la niebla, vengan de los ajustes o de las consignas. */
+export interface RafagaNiebla {
+  rafaga_s: number;
+  reposo_s: number;
+}
+
+/** La ráfaga y el reposo de unos ajustes, si los traen (capacidad `rafagas_caja`). */
+export function rafagaDeAjustes(
+  a: { atomizadores_rafaga_s?: number; atomizadores_reposo_s?: number } | null | undefined,
+): RafagaNiebla | null {
+  if (a?.atomizadores_rafaga_s === undefined || a.atomizadores_reposo_s === undefined) return null;
+  return { rafaga_s: a.atomizadores_rafaga_s, reposo_s: a.atomizadores_reposo_s };
+}
+
+/** La ráfaga y el reposo con los que nebuliza la caja: los de sus ajustes o, si no, los de las consignas. */
+function rafagaNiebla(ctx: ContextoExplicacion): Partial<RafagaNiebla> {
+  if (ctx.rafagaCaja) return ctx.rafagaCaja;
+  const h = ctx.consignas?.humedad;
+  return { rafaga_s: h?.rafaga_s, reposo_s: h?.reposo_s };
 }
 
 /** Lo que hace falta del estado para el contexto de las frases (todo menos las consignas). */
@@ -254,8 +280,9 @@ function trabajando(c: "atomizador" | "calentador", a: EstadoActuador, ctx: Cont
   const auto = c === "atomizador" && ctx.autoajuste?.activo === true;
   const rafagaAuto = auto && ctx.autoajuste!.rafaga_s > 0 ? ctx.autoajuste!.rafaga_s : null;
   // Ráfagas con reposo: la niebla va a tramos de `rafaga_s`.
+  const r = rafagaNiebla(ctx);
   const rafagaFija =
-    c === "atomizador" && !auto && h?.reposo_s !== undefined && h.reposo_s > 0 && h.rafaga_s !== undefined ? h.rafaga_s : null;
+    c === "atomizador" && !auto && r.reposo_s !== undefined && r.reposo_s > 0 && r.rafaga_s !== undefined ? r.rafaga_s : null;
   const rafaga = rafagaAuto ?? rafagaFija;
   const verbo = c === "atomizador" ? (rafaga !== null ? `Nebulizando una ráfaga de ${duracion(rafaga)}` : "Nebulizando") : "Calentando";
   const lleva = rafaga !== null ? (a.encendido_s > 0 ? ` (lleva ${duracion(a.encendido_s)})` : "") : desde(a);
@@ -409,9 +436,10 @@ export function explicarActuador(id: string, a: EstadoActuador, ctx: ContextoExp
       return { frase: "Parado: no hace falta", tono: "normal" };
 
     case "reposo": {
-      const h = ctx.consignas?.humedad;
+      const r = rafagaNiebla(ctx);
       // Con el autoajuste, un reposo de 0 es de 60 s (docs/api.md, «Autoajuste de la ráfaga»).
-      const reposo = h?.reposo_s ? h.reposo_s : ctx.autoajuste?.activo ? REPOSO_AUTOAJUSTE_S : 0;
+      // Sin saber el reposo (firmware 0.29.0 sin los ajustes leídos), no se cita.
+      const reposo = r.reposo_s ? r.reposo_s : ctx.autoajuste?.activo && r.reposo_s === 0 ? REPOSO_AUTOAJUSTE_S : 0;
       const espera = reposo ? ` ${duracion(reposo)}` : "";
       return {
         frase: `En reposo entre ráfagas: espera${espera} a que la niebla se reparta antes de volver a medir la humedad`,

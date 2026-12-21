@@ -633,6 +633,9 @@ export function comprobarAjustes(v: unknown): Ajustes {
       ...("atomizadores_autoajuste" in v
         ? { atomizadores_autoajuste: booleano(v, "atomizadores_autoajuste") }
         : {}),
+      // Opcionales: solo los mandan los firmwares con la capacidad `rafagas_caja` (0.29.0).
+      ...("atomizadores_rafaga_s" in v ? { atomizadores_rafaga_s: numero(v, "atomizadores_rafaga_s") } : {}),
+      ...("atomizadores_reposo_s" in v ? { atomizadores_reposo_s: numero(v, "atomizadores_reposo_s") } : {}),
       // Opcionales: solo los mandan los firmwares con la capacidad `correccion_sht45`.
       ...("correccion_humedad_pct" in v
         ? { correccion_humedad_pct: numero(v, "correccion_humedad_pct") }

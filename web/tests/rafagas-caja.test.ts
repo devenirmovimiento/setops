@@ -1,6 +1,6 @@
 // La ráfaga y el reposo de la niebla como ajustes de la caja (capacidad `rafagas_caja`, firmware
 // 0.29.0) en el simulador: que imite al firmware nuevo (`conRafagasCaja`) y siga imitando al
-// anterior sin la opción. La web aún no ofrece estos ajustes: eso llega en su propia tarea.
+// anterior sin la opción. Lo que hace la web con ellos, en tests/rafagas-caja-web.test.ts.
 
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
