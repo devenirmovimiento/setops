@@ -218,6 +218,7 @@ tareas», que mandan salvo en lo de las capturas):
 - Hecho: «En orden» solo sin nada pendiente; con un mantenimiento vencido, «En orden · 1
   mantenimiento», que se abre con su «Apuntarlo» (en el móvil, «✓ 1 mant.»).
 - Hecho: en el móvil, el aviso de atención dice entero qué pasa y en qué caja, y la tesela nombra lo encendido.
+- Hecho: las casillas no encogen y su «?» va junto a la etiqueta (`CampoCasilla` y `Campo` con `trasEtiqueta`).
 
 ## Reglas para todas las tareas
 

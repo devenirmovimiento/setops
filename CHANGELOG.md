@@ -15,6 +15,12 @@ publica: [docs/publicar.md](docs/publicar.md).
   toca» al final. Y en cada tesela, donde las salidas eran iconos con el nombre escondido, una
   línea: lo parado por una salvaguarda o a mano primero, «Encendido: calentador, luz» y «1
   apagada». En escritorio no cambia nada.
+- (web) **Las casillas no encogen y su «?» va junto a la etiqueta.** En «Configuración › Instalación»
+  las casillas salían de tres tamaños según la ayuda que tuvieran al lado, y la «?» de
+  «Autocalibración del sensor de CO₂» y de «Ajustar la ráfaga de niebla sola» quedaba sola bajo
+  su etiqueta. Ahora la casilla mide siempre lo mismo (también en el móvil), etiqueta y «?» van en
+  la misma línea con la ayuda debajo, y la «?» de «Altitud» (`Campo` con `trasEtiqueta`) también
+  junto a su etiqueta. El catálogo enseña una casilla con ayuda larga y «?».
 - (web) **Los avisos de mantenimiento de «Ahora» se apuntan en un toque y respetan lo pospuesto.**
   El aviso de un mantenimiento vencido dice «Toca rellenar el depósito» en negrita, el detalle
   debajo y lleva «Hecho hoy» (funciona sin JavaScript), «Crear tarea» y «Con nota o repuesto»;
