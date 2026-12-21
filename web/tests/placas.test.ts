@@ -493,8 +493,10 @@ describe("páginas contra el simulador", () => {
       "correccion",
       "consumo",
     ]);
-    // Nada plegado.
-    expect(composicion).not.toMatch(/<details [^>]*data-plegable=/);
+    // Nada plegado en escritorio: cada sección es un panel del acordeón solo en el móvil.
+    const plegables = [...composicion.matchAll(/<details [^>]*data-plegable="[^"]+"[^>]*>/g)].map((m) => m[0]);
+    expect(plegables).toHaveLength(7);
+    for (const d of plegables) expect(d).toContain("data-solo-estrecho");
     expect(await ficha({}, String(estacion.id), ["diagnostico"])).toContain('<section id="placa"');
     expect(await ficha({}, String(estacion.id), ["registro"])).toContain('<section id="salud"');
     // Es una subsección de su estación: sin migas, el título es el nombre de la estación y su
@@ -538,7 +540,9 @@ describe("páginas contra el simulador", () => {
     expect([ventilador[0], ventilador[1], ventilador[2], ventilador[3], ventilador[6]]).toEqual(["Ventilador", "—", "GPIO 27", "sin declarar", "sí"]);
     // «Estado y motivo»: `EstadoActuador` en punto (forma y palabra) y, debajo, la frase de por qué.
     expect(ventilador[7]).toMatch(/^[●○‖◆] (encendido|apagado)\S*.{5,}/);
-    expect(ventilador).toHaveLength(8);
+    // Y la celda de «Más datos», que solo se ve con la tabla en fichas (el móvil).
+    expect(ventilador).toHaveLength(9);
+    expect(ventilador[8]).toBe("Más datos");
     expect(fila(html, "salida", "ventilador")).toContain(`data-motivo="${sim.estacion.estado().actuadores.ventilador.motivo}"`);
     expect(fila(html, "salida", "ventilador")).toContain('data-menu-salida="ventilador"');
     expect(fila(html, "salida", "ventilador")).toContain('value="ventilador:encender"');

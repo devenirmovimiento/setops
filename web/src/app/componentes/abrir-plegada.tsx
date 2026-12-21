@@ -13,10 +13,15 @@ export function AbrirPlegada() {
       const ancla = decodeURIComponent(window.location.hash.slice(1));
       if (!ancla) return;
       const destino = document.getElementById(ancla);
-      const plegada = destino?.closest("details");
-      if (!destino || !plegada || plegada.open) return;
-      plegada.open = true;
-      destino.scrollIntoView();
+      if (!destino) return;
+      // Todas las que lo envuelven: un panel del acordeón y, dentro, lo que vaya plegado.
+      let abierta = false;
+      for (let plegada = destino.closest("details"); plegada; plegada = plegada.parentElement?.closest("details") ?? null) {
+        if (plegada.open) continue;
+        plegada.open = true;
+        abierta = true;
+      }
+      if (abierta) destino.scrollIntoView();
     };
     abrir();
     window.addEventListener("hashchange", abrir);
