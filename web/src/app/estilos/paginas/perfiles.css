@@ -1,0 +1,14 @@
+/* 5. Páginas · Perfiles (`/perfiles`): la ficha de cada perfil, con sus valores, dónde se usa y
+   sus acciones al pie. */
+
+/* Las recetas y los cultivos que usan el perfil, en lista corta bajo sus valores. */
+.usos-perfil ul {
+  margin: var(--espacio-2) 0 0;
+  padding-left: var(--espacio-5);
+  font-size: var(--letra-pequena);
+}
+
+/* Editar, duplicar y borrar, al pie de la ficha; el porqué de no poder borrar, a su lado. */
+.acciones-perfil {
+  margin-top: var(--espacio-3);
+}

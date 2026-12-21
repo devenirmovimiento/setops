@@ -120,6 +120,7 @@ const PAGINAS: readonly Pagina[] = [
   { titulo: "Cultivos", href: "/cultivos" },
   { titulo: "Comparar cultivos", href: "/cultivos/todos#comparar", claves: "lado a lado", detalle: "Cultivos" },
   { titulo: "Especies y recetas", href: "/recetas", claves: "catálogo fichas", detalle: "Cultivos" },
+  { titulo: "Perfiles", href: "/perfiles", claves: "consignas humedad temperatura co2 noche duplicar", detalle: "Cultivos" },
   { titulo: "Rendimiento", href: "/rendimiento", claves: "cosechas eficiencia oleadas tablero kilos" },
   { titulo: "Estaciones", href: "/estaciones", claves: "todas cajas" },
   { titulo: "Gráficas", href: "/graficas", claves: "explorador histórico comparar cajas zoom", detalle: "Estaciones" },

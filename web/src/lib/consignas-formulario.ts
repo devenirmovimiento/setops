@@ -196,6 +196,48 @@ export function leerValores(
   return { cambio: cambio as ConsignasParciales, errores };
 }
 
+/** Lo que se lee de un formulario de perfil: las consignas de día y la variante de noche. */
+export interface PerfilDelFormulario {
+  consignas: ConsignasParciales;
+  /**
+   * La noche tal como llega, para `validarVarianteNoche` (src/lib/perfiles.ts), o `null` si está
+   * desactivada y a medio rellenar (entonces no se guarda).
+   */
+  noche: { activa: boolean; dia_desde: string; noche_desde: string; consignas: ConsignasParciales } | null;
+  /** Lo que no se ha podido leer; los de la noche, con el prefijo `noche.` (solo si está activada). */
+  errores: DetalleError[];
+}
+
+/**
+ * Lee un formulario de perfil: los campos de un perfil por su ruta (`humedad.objetivo_pct`…), la
+ * casilla `noche_activa` (valor `si`), las horas `noche.dia_desde` y `noche.noche_desde` y los
+ * campos de noche con el prefijo `noche.`. Lo usan «Guardar como perfil propio» de una estación y
+ * la página «Perfiles», que tienen los mismos campos.
+ */
+export function leerPerfilDeFormulario(datos: FormData): PerfilDelFormulario {
+  const texto = (campo: string) => {
+    const v = datos.get(campo);
+    return typeof v === "string" ? v : "";
+  };
+  const dia: ValoresFormulario = {};
+  const deNoche: ValoresFormulario = {};
+  for (const c of CAMPOS) {
+    if (!esDePerfil(c)) continue;
+    dia[c.ruta] = texto(c.ruta);
+    if (datos.has(`noche.${c.ruta}`)) deNoche[c.ruta] = texto(`noche.${c.ruta}`);
+  }
+  const leido = leerValores(dia, GRUPOS_PERFIL, { soloPerfil: true });
+  const activa = texto("noche_activa") === "si";
+  const leidoNoche = leerValores(deNoche, GRUPOS_PERFIL, { soloPerfil: true });
+  const erroresNoche = activa ? leidoNoche.errores.map((d) => ({ ...d, campo: `noche.${d.campo}` })) : [];
+  // Desactivada y a medio rellenar, la noche no se guarda; desactivada y completa, sí.
+  const noche =
+    activa || leidoNoche.errores.length === 0
+      ? { activa, dia_desde: texto("noche.dia_desde"), noche_desde: texto("noche.noche_desde"), consignas: leidoNoche.cambio }
+      : null;
+  return { consignas: leido.cambio, noche, errores: [...leido.errores, ...erroresNoche] };
+}
+
 /** Un campo del formulario con un valor distinto del que tiene la estación. */
 export interface CambioPendiente {
   ruta: string;

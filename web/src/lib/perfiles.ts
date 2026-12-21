@@ -10,11 +10,13 @@ import { CONSIGNAS_DE_FABRICA, RANGOS, combinarYValidar, sinRafagas } from "./ap
 import type { DetalleError } from "./api-estacion/tipos";
 import { GRUPOS_PERFIL, type ConsignasPerfil } from "./consignas-formulario";
 import { db as dbCompartida } from "./db";
+import { LONGITUD_MAXIMA_DESCRIPCION, LONGITUD_MAXIMA_NOMBRE } from "./perfiles-limites";
 
 export interface Perfil {
   /** `predefinido:<clave>` o `propio:<id>`. */
   id: string;
   nombre: string;
+  /** En un propio, la que le puso la persona; vacía si no le puso ninguna. */
   descripcion: string;
   propio: boolean;
   consignas: ConsignasPerfil;
@@ -215,7 +217,7 @@ export const PERFILES_PREDEFINIDOS: Perfil[] = PREDEFINIDOS_SIN_NOCHE.map((p) =>
   noche: p.noche === null ? null : nochePrudente(p.consignas, BAJADA_NOCHE_C[p.id] ?? 3),
 }));
 
-export const LONGITUD_MAXIMA_NOMBRE = 60;
+export { LONGITUD_MAXIMA_DESCRIPCION, LONGITUD_MAXIMA_NOMBRE };
 
 /**
  * Valida un perfil con los rangos y las reglas entre campos de docs/api.md. La regla que
@@ -306,6 +308,7 @@ export function validarVarianteNoche(
 interface FilaPerfil {
   id: number;
   nombre: string;
+  descripcion: string;
   hr_objetivo_pct: number;
   hr_banda_pct: number;
   co2_maximo_ppm: number;
@@ -356,7 +359,7 @@ function deFila(f: FilaPerfil): Perfil {
   return {
     id: `propio:${f.id}`,
     nombre: f.nombre,
-    descripcion: "Perfil propio",
+    descripcion: f.descripcion ?? "",
     propio: true,
     consignas: {
       humedad: { objetivo_pct: f.hr_objetivo_pct, banda_pct: f.hr_banda_pct },
@@ -398,17 +401,14 @@ export class PerfilInvalido extends Error {
   }
 }
 
-/**
- * Guarda un perfil propio. Si ya hay uno con ese nombre (sin distinguir mayúsculas), lo
- * sustituye. No deja usar el nombre de un predefinido. La variante de noche: `undefined`
- * deja la que tuviera, `null` la quita; desactivada se guarda igual si sus valores valen.
- */
-export function guardarPerfil(
-  nombreEntrada: string,
-  consignas: unknown,
-  db: DatabaseSync = dbCompartida(),
-  noche?: EntradaNoche | null,
-): { perfil: Perfil; nuevo: boolean } {
+/** Número de un perfil propio (`propio:<id>` → id), o `null` si es un predefinido o no vale. */
+export function idPropioDe(id: string): number | null {
+  const m = /^propio:(\d+)$/.exec(id);
+  return m ? Number(m[1]) : null;
+}
+
+/** El nombre limpio (sin espacios de más), o un error si está vacío, es largo o es de un predefinido. */
+function nombreValido(nombreEntrada: string): string {
   const nombre = nombreEntrada.trim().replace(/\s+/g, " ");
   if (!nombre) throw new PerfilInvalido("Pon un nombre al perfil.");
   if (nombre.length > LONGITUD_MAXIMA_NOMBRE) {
@@ -417,6 +417,27 @@ export function guardarPerfil(
   if (PERFILES_PREDEFINIDOS.some((p) => p.nombre.toLowerCase() === nombre.toLowerCase())) {
     throw new PerfilInvalido(`«${nombre}» es un perfil predefinido; elige otro nombre.`);
   }
+  return nombre;
+}
+
+/**
+ * El propio que se llama así, sin distinguir mayúsculas (tampoco en las letras con tilde, que
+ * el `COLLATE NOCASE` de SQLite sí distingue), o `undefined`.
+ */
+function propioLlamado(nombre: string, db: DatabaseSync): { id: number; nombre: string } | undefined {
+  const buscado = nombre.toLocaleLowerCase("es");
+  const filas = db.prepare("SELECT id, nombre FROM perfiles").all() as { id: number; nombre: string }[];
+  return filas.find((f) => f.nombre.toLocaleLowerCase("es") === buscado);
+}
+
+/**
+ * Valida las consignas de día y la variante de noche. La noche desactivada y con valores que
+ * no valen (el formulario sin rellenar) no es un error: se queda sin variante.
+ */
+function consignasValidas(
+  consignas: unknown,
+  noche: EntradaNoche | null | undefined,
+): { consignas: ConsignasPerfil; noche: VarianteNoche | null } {
   const r = validarPerfil(consignas);
   const rn = noche ? validarVarianteNoche(noche) : null;
   if (!r.ok || (rn && !rn.ok && noche?.activa)) {
@@ -425,8 +446,11 @@ export function guardarPerfil(
       ...(rn && !rn.ok ? rn.detalles : []),
     ]);
   }
-  const c = r.consignas;
-  const valores = [
+  return { consignas: r.consignas, noche: rn?.ok ? rn.noche : null };
+}
+
+function valoresDia(c: ConsignasPerfil): number[] {
+  return [
     c.humedad.objetivo_pct,
     c.humedad.banda_pct,
     c.co2.maximo_ppm,
@@ -435,53 +459,159 @@ export function guardarPerfil(
     c.renovacion.periodo_s,
     c.renovacion.duracion_s,
   ];
-  const existente = db.prepare("SELECT id FROM perfiles WHERE nombre = ?").get(nombre) as { id: number } | undefined;
+}
+
+function escribirDia(id: number, nombre: string, c: ConsignasPerfil, db: DatabaseSync): void {
+  db.prepare(
+    `UPDATE perfiles
+        SET nombre = ?, hr_objetivo_pct = ?, hr_banda_pct = ?, co2_maximo_ppm = ?, t_objetivo_c = ?,
+            t_banda_c = ?, renovacion_periodo_s = ?, renovacion_duracion_s = ?,
+            actualizado_en = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+      WHERE id = ?`,
+  ).run(nombre, ...valoresDia(c), id);
+}
+
+function insertar(nombre: string, c: ConsignasPerfil, db: DatabaseSync): number {
+  return Number(
+    db
+      .prepare(
+        `INSERT INTO perfiles (nombre, hr_objetivo_pct, hr_banda_pct, co2_maximo_ppm, t_objetivo_c, t_banda_c,
+                               renovacion_periodo_s, renovacion_duracion_s)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .run(nombre, ...valoresDia(c)).lastInsertRowid,
+  );
+}
+
+function escribirNoche(id: number, v: VarianteNoche | null, db: DatabaseSync): void {
+  db.prepare(
+    `UPDATE perfiles
+        SET noche_activa = ?, noche_dia_desde_min = ?, noche_desde_min = ?, noche_hr_objetivo_pct = ?,
+            noche_hr_banda_pct = ?, noche_co2_maximo_ppm = ?, noche_t_objetivo_c = ?, noche_t_banda_c = ?,
+            noche_renovacion_periodo_s = ?, noche_renovacion_duracion_s = ?
+      WHERE id = ?`,
+  ).run(
+    v?.activa ? 1 : 0,
+    v?.dia_desde_min ?? null,
+    v?.noche_desde_min ?? null,
+    v?.consignas.humedad.objetivo_pct ?? null,
+    v?.consignas.humedad.banda_pct ?? null,
+    v?.consignas.co2.maximo_ppm ?? null,
+    v?.consignas.temperatura.objetivo_c ?? null,
+    v?.consignas.temperatura.banda_c ?? null,
+    v?.consignas.renovacion.periodo_s ?? null,
+    v?.consignas.renovacion.duracion_s ?? null,
+    id,
+  );
+}
+
+function leerPropio(id: number, db: DatabaseSync): Perfil {
+  return deFila(db.prepare("SELECT * FROM perfiles WHERE id = ?").get(id) as unknown as FilaPerfil);
+}
+
+/**
+ * Guarda un perfil propio por su nombre: lo que hace «Guardar como perfil propio» en el
+ * formulario de consignas de una estación. Si ya hay uno con ese nombre (sin distinguir
+ * mayúsculas), lo sustituye. No deja usar el nombre de un predefinido. La variante de noche:
+ * `undefined` deja la que tuviera, `null` la quita; desactivada se guarda igual si sus valores
+ * valen. La descripción no se toca. Para crear o cambiar uno concreto (también su nombre), la
+ * página «Perfiles» usa `crearPerfil` y `actualizarPerfil`.
+ */
+export function guardarPerfil(
+  nombreEntrada: string,
+  consignas: unknown,
+  db: DatabaseSync = dbCompartida(),
+  noche?: EntradaNoche | null,
+): { perfil: Perfil; nuevo: boolean } {
+  const nombre = nombreValido(nombreEntrada);
+  const v = consignasValidas(consignas, noche);
+  const existente = propioLlamado(nombre, db);
   let id: number;
   if (existente) {
-    db.prepare(
-      `UPDATE perfiles
-          SET nombre = ?, hr_objetivo_pct = ?, hr_banda_pct = ?, co2_maximo_ppm = ?, t_objetivo_c = ?,
-              t_banda_c = ?, renovacion_periodo_s = ?, renovacion_duracion_s = ?,
-              actualizado_en = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
-        WHERE id = ?`,
-    ).run(nombre, ...valores, existente.id);
+    escribirDia(existente.id, nombre, v.consignas, db);
     id = existente.id;
   } else {
-    id = Number(
-      db
-        .prepare(
-          `INSERT INTO perfiles (nombre, hr_objetivo_pct, hr_banda_pct, co2_maximo_ppm, t_objetivo_c, t_banda_c,
-                                 renovacion_periodo_s, renovacion_duracion_s)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-        )
-        .run(nombre, ...valores).lastInsertRowid,
-    );
+    id = insertar(nombre, v.consignas, db);
   }
-  if (noche !== undefined) {
-    // Desactivada y con valores que no valen (el formulario sin rellenar): sin variante.
-    const v = rn?.ok ? rn.noche : null;
-    db.prepare(
-      `UPDATE perfiles
-          SET noche_activa = ?, noche_dia_desde_min = ?, noche_desde_min = ?, noche_hr_objetivo_pct = ?,
-              noche_hr_banda_pct = ?, noche_co2_maximo_ppm = ?, noche_t_objetivo_c = ?, noche_t_banda_c = ?,
-              noche_renovacion_periodo_s = ?, noche_renovacion_duracion_s = ?
-        WHERE id = ?`,
-    ).run(
-      v?.activa ? 1 : 0,
-      v?.dia_desde_min ?? null,
-      v?.noche_desde_min ?? null,
-      v?.consignas.humedad.objetivo_pct ?? null,
-      v?.consignas.humedad.banda_pct ?? null,
-      v?.consignas.co2.maximo_ppm ?? null,
-      v?.consignas.temperatura.objetivo_c ?? null,
-      v?.consignas.temperatura.banda_c ?? null,
-      v?.consignas.renovacion.periodo_s ?? null,
-      v?.consignas.renovacion.duracion_s ?? null,
-      id,
-    );
+  if (noche !== undefined) escribirNoche(id, v.noche, db);
+  return { perfil: leerPropio(id, db), nuevo: !existente };
+}
+
+/** Lo que llega del formulario de la página «Perfiles» para crear o cambiar un perfil propio. */
+export interface DatosPerfil {
+  nombre: string;
+  descripcion: string;
+  consignas: unknown;
+  /** `null`: sin variante de noche. */
+  noche: EntradaNoche | null;
+}
+
+function descripcionValida(texto: string): string {
+  const d = texto.trim();
+  if (d.length > LONGITUD_MAXIMA_DESCRIPCION) {
+    throw new PerfilInvalido(`La descripción no puede pasar de ${LONGITUD_MAXIMA_DESCRIPCION} caracteres.`);
   }
-  const fila = db.prepare("SELECT * FROM perfiles WHERE id = ?").get(id) as unknown as FilaPerfil;
-  return { perfil: deFila(fila), nuevo: !existente };
+  return d;
+}
+
+/**
+ * Crea un perfil propio nuevo. Su nombre no puede ser el de otro propio (sin distinguir
+ * mayúsculas) ni el de un predefinido: aquí no se sustituye nada por nombre.
+ */
+export function crearPerfil(datos: DatosPerfil, db: DatabaseSync = dbCompartida()): Perfil {
+  const nombre = nombreValido(datos.nombre);
+  const descripcion = descripcionValida(datos.descripcion);
+  const v = consignasValidas(datos.consignas, datos.noche);
+  if (propioLlamado(nombre, db)) throw new PerfilInvalido(`Ya tienes un perfil que se llama «${nombre}»; elige otro nombre.`);
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    const id = insertar(nombre, v.consignas, db);
+    db.prepare("UPDATE perfiles SET descripcion = ? WHERE id = ?").run(descripcion, id);
+    escribirNoche(id, v.noche, db);
+    db.exec("COMMIT");
+    return leerPropio(id, db);
+  } catch (e) {
+    db.exec("ROLLBACK");
+    throw e;
+  }
+}
+
+/**
+ * Cambia un perfil propio por su id: nombre, descripción, consignas y noche. Cambiarle el
+ * nombre no crea otro; el nuevo no puede ser el de otro propio ni el de un predefinido. Las
+ * recetas y los cultivos lo siguen por su id, así que lo siguen usando con el nombre nuevo.
+ */
+export function actualizarPerfil(id: number, datos: DatosPerfil, db: DatabaseSync = dbCompartida()): Perfil {
+  if (!db.prepare("SELECT 1 FROM perfiles WHERE id = ?").get(id)) throw new PerfilInvalido("Ese perfil ya no existe.");
+  const nombre = nombreValido(datos.nombre);
+  const descripcion = descripcionValida(datos.descripcion);
+  const v = consignasValidas(datos.consignas, datos.noche);
+  const otro = propioLlamado(nombre, db);
+  if (otro && otro.id !== id) throw new PerfilInvalido(`Ya tienes otro perfil que se llama «${otro.nombre}»; elige otro nombre.`);
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    escribirDia(id, nombre, v.consignas, db);
+    db.prepare("UPDATE perfiles SET descripcion = ? WHERE id = ?").run(descripcion, id);
+    escribirNoche(id, v.noche, db);
+    db.exec("COMMIT");
+    return leerPropio(id, db);
+  } catch (e) {
+    db.exec("ROLLBACK");
+    throw e;
+  }
+}
+
+/**
+ * Nombre libre para la copia de un perfil: «Gírgola (copia)», o «(copia 2)», «(copia 3)»…
+ * si ya está cogido, recortando el original para no pasar del largo máximo.
+ */
+export function nombreDeCopiaPerfil(nombre: string, ocupados: string[]): string {
+  const cogidos = new Set(ocupados.map((x) => x.toLocaleLowerCase("es")));
+  for (let n = 1; ; n++) {
+    const sufijo = n === 1 ? " (copia)" : ` (copia ${n})`;
+    const candidato = `${nombre.slice(0, LONGITUD_MAXIMA_NOMBRE - sufijo.length).trimEnd()}${sufijo}`;
+    if (!cogidos.has(candidato.toLocaleLowerCase("es"))) return candidato;
+  }
 }
 
 export function eliminarPerfil(id: number, db: DatabaseSync = dbCompartida()): boolean {

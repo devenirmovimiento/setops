@@ -205,6 +205,7 @@ describe("claves", () => {
       "/cultivos/todos": "cultivos/todos",
       "/flujo": "cultivos/flujo",
       "/recetas": "cultivos/recetas",
+      "/perfiles": "cultivos/perfiles",
       "/sistema": "sistema/ajustes",
       "/sistema/vistas": "sistema/vistas",
       "/referencia/cableado": "sistema/cableado",

@@ -23,12 +23,20 @@ function Juego({ titulo, desde, consignas, vigente }: { titulo: string; desde: n
         {titulo} <span className="meta">desde las {textoHora(desde)}</span>
         {vigente ? <span className="solo-lector"> (en vigor)</span> : null}
       </h3>
-      <p className="meta">
-        HR {n(consignas.humedad.objetivo_pct)} ± {n(consignas.humedad.banda_pct)} % · CO₂ máx. {n(consignas.co2.maximo_ppm)} ppm ·{" "}
-        {n(consignas.temperatura.objetivo_c)} ± {n(consignas.temperatura.banda_c)} °C · renovación{" "}
-        {duracion(consignas.renovacion.duracion_s)} cada {duracion(consignas.renovacion.periodo_s)}
-      </p>
+      <p className="meta">{textoConsignas(consignas)}</p>
     </div>
+  );
+}
+
+/**
+ * Los valores de un juego de consignas en una línea: «HR 90 ± 4 % · CO₂ máx. 900 ppm · 22 ± 1,5 °C
+ * · renovación 1 min cada 15 min». Lo usan los dos juegos del ciclo y la página «Perfiles».
+ */
+export function textoConsignas(consignas: ConsignasPerfil): string {
+  return (
+    `HR ${n(consignas.humedad.objetivo_pct)} ± ${n(consignas.humedad.banda_pct)} % · CO₂ máx. ${n(consignas.co2.maximo_ppm)} ppm · ` +
+    `${n(consignas.temperatura.objetivo_c)} ± ${n(consignas.temperatura.banda_c)} °C · renovación ` +
+    `${duracion(consignas.renovacion.duracion_s)} cada ${duracion(consignas.renovacion.periodo_s)}`
   );
 }
 

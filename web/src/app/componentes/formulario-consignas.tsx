@@ -34,6 +34,7 @@ import { BarraAplicar } from "./barra-aplicar";
 import { Campo, CampoCasilla } from "./campo";
 import { Plegable } from "./plegable";
 import { Aviso } from "./aviso";
+import Link from "./enlace";
 import { useAccionFormulario } from "./usar-accion-formulario";
 
 /** Lo que necesita el navegador de un perfil (sin nada del servidor). */
@@ -263,7 +264,7 @@ export function FormularioConsignas({
             ) : null}
           </select>
         </div>
-        {perfilActual ? <p className="ayuda">{perfilActual.descripcion}</p> : null}
+        {perfilActual ? <p className="ayuda">{perfilActual.descripcion || "Perfil propio."}</p> : null}
         {nota ? <p className="nota-perfil">{nota}</p> : null}
 
         {gruposCultivo.map(grupo)}
@@ -467,7 +468,7 @@ export function FormularioConsignas({
                     accion={borrarPerfilPropio}
                     campos={{ perfil_id: p.id.replace("propio:", "") }}
                     objeto={`el perfil «${p.nombre}»`}
-                    aviso="Se borra el perfil de la lista. Las estaciones siguen con las consignas que tienen puestas. No se puede deshacer."
+                    aviso="Se borra el perfil de la lista. Las estaciones siguen con las consignas que tienen puestas. Si lo usa una receta o un cultivo en curso, no se borra. No se puede deshacer."
                   />
                 </li>
               ))}
@@ -476,6 +477,10 @@ export function FormularioConsignas({
         ) : (
           <p className="ayuda">Todavía no hay perfiles propios.</p>
         )}
+        <p className="ayuda" data-enlace-perfiles>
+          Para crear uno desde cero, cambiarle el nombre o la descripción, duplicar uno predefinido o ver dónde se usa
+          cada uno: <Link href="/perfiles">Perfiles</Link>.
+        </p>
       </Plegable>
     </div>
   );
