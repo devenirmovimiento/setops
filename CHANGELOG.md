@@ -9,6 +9,11 @@ publica: [docs/publicar.md](docs/publicar.md).
 
 ## Sin publicar
 
+- (web) **En «Histórico», las alertas y notas del periodo se listan una vez, no bajo cada gráfica.**
+  La misma línea «Alerta: toca rellenar el depósito, 21 dic, 13:00» salía cuatro veces; ahora va
+  una sola, bajo las gráficas, con el título «Alertas y diario del periodo» y el aviso de las
+  omitidas. Las líneas verticales y el texto alternativo de cada gráfica siguen igual. En
+  «Marcas del periodo» de `/graficas` ya no sale «Alerta: Alerta: …» ni «Nota: Nota …».
 - (web) **«Placa y composición», en acordeón en el móvil y con resumen en cada sección.** A 390 px
   la página medía unos 21 000 px; ahora cada sección es un panel con su valor junto al título
   («8 salidas · 2 encendidas», «SHT45 y SCD40 responden», «4 sin declarar», «38 cables», «el

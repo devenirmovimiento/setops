@@ -220,6 +220,7 @@ tareas», que mandan salvo en lo de las capturas):
 - Hecho: en el móvil, el aviso de atención dice entero qué pasa y en qué caja, y la tesela nombra lo encendido.
 - Hecho: las casillas no encogen y su «?» va junto a la etiqueta (`CampoCasilla` y `Campo` con `trasEtiqueta`).
 - Hecho: «Placa y composición» en acordeón en el móvil, con el resumen de cada sección y «Más datos» en cada ficha de salida.
+- Hecho: en «Histórico», las alertas y notas del periodo se listan una vez bajo las gráficas (`sinListaMarcas` en `Grafica`), y `/graficas` ya no repite el tipo.
 
 ## Reglas para todas las tareas
 
