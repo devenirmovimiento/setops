@@ -670,7 +670,7 @@ export interface MarcaExplorador {
   /** Segundos Unix. */
   t: number;
   tipo: TipoMarca;
-  /** Lo que se lee al señalarla: «Fase: fructificación», «Alerta: humedad baja». */
+  /** Lo que se lee al señalarla: «Fase: fructificación», «Alerta: humedad baja». Ya lleva el tipo delante: no se antepone otra vez (lista de marcas de /graficas). */
   texto: string;
   /** Caja a la que pertenece (en una gráfica por caja, solo sale en la suya). */
   estacion_id: number;

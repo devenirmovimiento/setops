@@ -11,6 +11,7 @@ import { GrupoMedidas, MedidaPeriodo } from "../../../componentes/medida";
 import { RANGOS_HISTORICO, historicoEnCache, type RangoHistorico } from "@/lib/historico";
 import { leerRetencion } from "@/lib/mantenimiento-historico";
 import { periodoHistoricoEnCache } from "@/lib/periodo-historico";
+import { fechaHora } from "@/lib/grafica";
 import { serieVpd } from "@/lib/psicrometria";
 import { rutaPlaca } from "@/lib/secciones-estacion";
 import { enlaceCon } from "@/lib/vista";
@@ -74,6 +75,7 @@ export function SeccionHistorico({ ctx }: { ctx: ContextoPanel }) {
     zona,
     marcas,
     tituloMarcas: "Diario y alertas",
+    sinListaMarcas: true,
     cursor: `historico-${estacion.id}`,
   };
   // Franjas de actividad bajo cada gráfica. Si la estación dice ahora que un actuador no
@@ -215,6 +217,20 @@ export function SeccionHistorico({ ctx }: { ctx: ContextoPanel }) {
           />
         ) : null}
       </div>
+      {marcas.length > 0 ? (
+        <div data-marcas-periodo>
+          <h3 className="meta">Alertas y diario del periodo</h3>
+          <ul className="resumen-actividad resumen-marcas">
+            {[...marcas]
+              .sort((a, b) => a.t - b.t)
+              .map((m, i) => (
+                <li key={i} className={`marca-${m.tipo}`}>
+                  {m.etiqueta}, {fechaHora(m.t, zona)}
+                </li>
+              ))}
+          </ul>
+        </div>
+      ) : null}
       {marcasOmitidas > 0 ? (
         <p className="meta" data-marcas-omitidas={marcasOmitidas}>
           Hay {marcasOmitidas} {marcasOmitidas === 1 ? "marca más que no se dibuja" : "marcas más que no se dibujan"} para no

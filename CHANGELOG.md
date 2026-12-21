@@ -9,6 +9,11 @@ publica: [docs/publicar.md](docs/publicar.md).
 
 ## Sin publicar
 
+- (web) **En «Histórico», las alertas y notas del periodo se listan una vez, no bajo cada gráfica.**
+  La misma línea «Alerta: toca rellenar el depósito, 21 dic, 13:00» salía cuatro veces; ahora va
+  una sola, bajo las gráficas, con el título «Alertas y diario del periodo» y el aviso de las
+  omitidas. Las líneas verticales y el texto alternativo de cada gráfica siguen igual. En
+  «Marcas del periodo» de `/graficas` ya no sale «Alerta: Alerta: …» ni «Nota: Nota …».
 - (web) **«Cambiar la composición» pliega las salidas que no se están tocando.** Cada salida va
   en un desplegable con su resumen («Luz · GPIO 16 · MOSFET · tira LED de 5 V», o «Atomizador A ·
   GPIO 25 · sin declarar» con su chip). Salen abiertas las que están sin declarar, con un error,

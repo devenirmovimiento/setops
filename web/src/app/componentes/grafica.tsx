@@ -111,6 +111,8 @@ type Props = Datos & {
   marcas?: MarcaGrafica[];
   /** De dónde salen las marcas, para el texto alternativo. Por defecto, «Diario». */
   tituloMarcas?: string;
+  /** No lista las marcas bajo la gráfica (siguen las líneas, el texto alternativo y la lectura): para cuando varias gráficas comparten marcas y se listan una vez aparte. */
+  sinListaMarcas?: boolean;
   /** Frase que explica la magnitud, bajo el título. */
   nota?: string;
   /**
@@ -332,7 +334,7 @@ export function Grafica(props: Props) {
               ) : null}
             </Explicacion>
           )}
-          {marcas.length ? (
+          {marcas.length && !props.sinListaMarcas ? (
             <ul className="resumen-actividad resumen-marcas">
               {marcas.map((m, i) => (
                 <li key={i} className={`marca-${m.tipo}`}>

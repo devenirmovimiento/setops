@@ -802,7 +802,9 @@ cuatro del tablero de rendimiento y la minigráfica) se pintan con `MarcoGrafica
 (`marco-grafica.tsx`): la figura con su título, el SVG con su texto alternativo, el resumen, la
 tabla de datos (`TablaGrafica`) y la capa de lectura. Las del histórico (`Grafica`) resaltan
 con un segundo trazo en el color de aviso (`serie-fuera`, de `serieFueraDeConsigna`) los ratos
-fuera de la consigna, y su texto alternativo lo dice. Dentro van las primitivas de
+fuera de la consigna, y su texto alternativo lo dice. Cada `Grafica` lista sus marcas debajo; si
+varias comparten las mismas (el «Histórico», con cuatro), pasan `sinListaMarcas` y la sección las lista
+una vez, bajo todas, en «Alertas y diario del periodo». Dentro van las primitivas de
 `primitivas-grafica.tsx` (`EjeY`, `EjeX`, `LineaBase`, `SerieLinea`, `BandaConsigna`,
 `BandaExtremos`, `Barras`, `FranjasActuador` —cada franja con el nombre entero de su salida
 encima; agranda el margen de abajo en `ALTO_FRANJA`—, `MarcasVerticales`, `SinDatos`, `Leyenda`

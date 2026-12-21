@@ -9,7 +9,6 @@ import {
   MAX_ESTACIONES,
   RANGOS_RAPIDOS,
   TIPOS_GRAFICA,
-  TIPOS_MARCA,
   acercar,
   alejar,
   consultaExplorador,
@@ -243,7 +242,7 @@ export default async function Graficas({ searchParams }: { searchParams: Promise
                   <ul className="lista-marcas">
                     {marcasJuntas.map((m, i) => (
                       <li key={i} className={`marca-${m.tipo}`} data-marca={m.tipo}>
-                        <time>{fechaHora(m.t, zona)}</time> · {TIPOS_MARCA[m.tipo]}: {m.texto}
+                        <time>{fechaHora(m.t, zona)}</time> · {m.texto}
                       </li>
                     ))}
                   </ul>
