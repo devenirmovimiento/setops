@@ -3959,8 +3959,16 @@ abre su panel y lo que lo envuelva (`AbrirPlegada`). En escritorio se ve como si
   `formulario-composicion.tsx`). Los datos salen de `GET /api/composicion` y de la ficha de la
   placa; sin la capacidad `composicion`, lo dice y lo de arriba es lo que cuenta la ficha.
   El **formulario** (antes «Qué conmuta cada salida» en «Instalación»): una ficha por salida,
-  titulada con su nombre y su GPIO y en columnas cuando caben; en cada una, «Qué la conmuta» (la pieza
-  que la conmuta (fija el `conmutador` y propone la polaridad), la casilla de nivel bajo, la
+  en columnas cuando caben, plegada en su `<details>` (`Plegable`) con un resumen de lo que tiene
+  («Luz · GPIO 16 · MOSFET · tira LED de 5 V»; lo sin declarar, con su chip «sin declarar»). Sale
+  abierta la que está montada sin declarar qué la conmuta, tiene un error, cambios sin aplicar
+  (chip «sin aplicar») o se va a quitar; las demás, plegadas. «Deshacer cambios» las devuelve a
+  como salieron, y un error del servidor en una salida la abre y enfoca su campo. Plegar no
+  cambia lo que se envía: un campo dentro de un `<details>` cerrado se manda igual, también sin
+  JavaScript (`tests/composicion-plegada.test.ts` y los e2e de `formularios.e2e.ts` y
+  `configuracion-estacion.e2e.ts`). Dentro, «Qué la conmuta» (la pieza
+  que la conmuta (fija el `conmutador` y propone la polaridad), con la primera nota de la pieza a
+  la vista y las demás tras «Cómo se conecta», plegado), la casilla de nivel bajo, la
   carga y su modelo y, con `composicion_pines`, su GPIO y el del pulso elegidos entre los
   libres que da `GET /api/placa` (`pines.libres_salida`); con `salidas_extra`, «Montada» y
   «Quitar esta salida» en las añadidas y un bloque **«Añadir una salida»** (id, función de las

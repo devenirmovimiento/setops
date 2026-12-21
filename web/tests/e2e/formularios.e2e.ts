@@ -3,7 +3,8 @@
 // Playwright) contra la web compilada: una cosecha con el peso «abc» deja el comentario, la
 // fecha y la foto donde estaban, con el error a la vista, y tras corregirlo el formulario se
 // vacía; lo mismo al dar de alta un cultivo, una tarea y un insumo, y al probar una regla. Sin
-// JavaScript se sigue pudiendo enviar. Si no hay Chromium instalado
+// JavaScript se sigue pudiendo enviar, también «Cambiar la composición» con sus salidas
+// plegadas; y un error del servidor en una salida plegada la abre y le da el foco. Si no hay Chromium instalado
 // (`npx playwright install chromium`), se salta.
 
 import { type Browser, type BrowserContext, type Locator, type Page } from "playwright-core";
@@ -195,6 +196,52 @@ describe.skipIf(!navegador)("los formularios no pierden lo escrito cuando el ser
     await p.waitForLoadState("load");
     await expect.poll(async () => (await (await e.pedir(`/cultivos/${bloqueA}/diario`)).text()).includes("Anotada sin JavaScript")).toBe(true);
     await sinJs.close();
+  });
+
+  it("«Cambiar la composición» sin JavaScript manda también lo de las salidas plegadas", { timeout: 60_000 }, async () => {
+    const sinJs = await navegador!.newContext({ javaScriptEnabled: false, locale: "es-ES" });
+    const p = await sinJs.newPage();
+    await p.goto(`${e.url}/estaciones/${caja1}/composicion`);
+    const f = await formulario(p, "form[data-composicion]");
+    // Una pieza de la carga (no toca la placa ni pide contraseña) y, después, todas plegadas.
+    const atomizador = f.locator('[data-salida-composicion="atomizador_a"]');
+    if (!(await atomizador.evaluate((d: HTMLDetailsElement) => d.open))) await atomizador.locator(":scope > summary").click();
+    await f.locator("#composicion-carga-atomizador_a").selectOption("atomizador");
+    const abiertas = f.locator("[data-salida-composicion][open] > summary");
+    for (let n = await abiertas.count(); n > 0; n = await abiertas.count()) await abiertas.first().click();
+    expect(await f.locator("[data-salida-composicion][open]").count()).toBe(0);
+    await f.getByRole("button", { name: "Guardar y reiniciar la estación" }).click();
+    await p.waitForLoadState("load");
+    // Si faltara lo de las plegadas (qué conmuta cada una), la acción diría que falta declararlo.
+    const bien = p.locator('form[data-composicion] [data-resultado="bien"]');
+    expect(await bien.count()).toBe(1);
+    expect(await bien.textContent()).toContain("Atomizador ultrasónico");
+    await sinJs.close();
+  });
+
+  it("un error del servidor en una salida plegada la abre y le da el foco", { timeout: 60_000 }, async () => {
+    const p = await abrir(`/estaciones/${caja1}/composicion`);
+    const f = await formulario(p, "form[data-composicion]");
+    const ventilador = f.locator('[data-salida-composicion="ventilador"]');
+    if (!(await ventilador.evaluate((d: HTMLDetailsElement) => d.open))) await ventilador.locator(":scope > summary").click();
+    await f.locator("#composicion-carga-ventilador").selectOption("ventilador-usb");
+    await ventilador.locator(":scope > summary").click();
+    expect(await ventilador.evaluate((d: HTMLDetailsElement) => d.open)).toBe(false);
+    // Un GPIO ya ocupado que la página no sabe (como si otro lo hubiera cambiado mientras):
+    // solo lo rechaza el servidor, con el error en `salidas.ventilador.pin`.
+    await f.locator("#composicion-pin-ventilador").evaluate((s: HTMLSelectElement) => {
+      const o = document.createElement("option");
+      o.value = "25";
+      o.textContent = "GPIO 25";
+      s.append(o);
+      s.value = "25";
+    });
+    await f.locator("[data-barra-aplicar] button[type=submit]").click();
+    await expect.poll(() => mensaje(f, "mal").count()).toBe(1);
+    expect(await mensaje(f, "mal").textContent()).toContain("GPIO 25");
+    await expect.poll(() => ventilador.evaluate((d: HTMLDetailsElement) => d.open)).toBe(true);
+    await expect.poll(() => p.evaluate(() => document.activeElement?.id)).toBe("composicion-pin-ventilador");
+    await p.close();
   });
 
   it("las consignas sin JavaScript se aplican con «Aplicar a la estación» como antes", { timeout: 60_000 }, async () => {

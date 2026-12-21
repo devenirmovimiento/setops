@@ -529,7 +529,9 @@ describe("subsección «Composición»: qué conmuta cada salida (y la potencia 
     expect(form).toContain('<input type="hidden" name="conmutador_ventilador" value="rele"/>');
     expect(form).toMatch(/<input id="composicion-bajo-calentador"[^>]*name="bajo_calentador"[^>]* checked=""/);
     expect(form).not.toMatch(/<input id="composicion-bajo-ventilador"[^>]* checked=""/);
-    expect(form).toContain("Calentador (GPIO 33)");
+    // Cada salida, plegada en su <details> con su resumen (todas declaradas: ninguna abierta).
+    expect(form).toMatch(/<summary id="composicion-titulo-calentador">[\s\S]*?Calentador<\/span><span> · GPIO 33<\/span><span> · relé<\/span>/);
+    expect(form).not.toMatch(/<details[^>]*data-salida-composicion[^>]*\sopen=""/);
     expect(form).toContain("borne <strong>NO</strong>");
     expect(form).toContain("S (señal), + y −");
     // Sin las capacidades de pines y salidas añadidas, ni pines ni salida nueva.
