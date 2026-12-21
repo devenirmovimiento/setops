@@ -98,6 +98,23 @@ const GENERAL_PAUSA: EstadoGeneralCaja = {
   detalles: [{ clave: "pausa", gravedad: "info", titulo: "En pausa de mantenimiento", detalle: "Vuelve a regular en unos 10 min.", ir: IR_CAJA }],
 };
 
+/** Sin alertas ni avisos, con un mantenimiento vencido: sigue «En orden», pero lo nombra y se abre. */
+const GENERAL_MANTENIMIENTO: EstadoGeneralCaja = {
+  nivel: "bien",
+  texto: "En orden · 1 mantenimiento",
+  mantenimientos: 1,
+  motivos: ["Toca rellenar el depósito"],
+  detalles: [
+    {
+      clave: "mantenimiento",
+      gravedad: "aviso",
+      titulo: "Toca rellenar el depósito",
+      detalle: "Hace 9 días que no se apunta.",
+      ir: { href: "/estaciones/1/mantenimiento#mantenimiento", texto: "Apuntarlo" },
+    },
+  ],
+};
+
 export const HISTORICO = { puntos: PUNTOS, desde_s: AHORA_S - DIA_S, hasta_s: AHORA_S };
 
 export function CatalogoEstadoEstacion() {
@@ -143,7 +160,7 @@ export function CatalogoEstadoEstacion() {
           nombre={
             <>
               <code>EstadoGeneral</code>: los cinco niveles (forma y texto). Con algo que mirar, se toca y abre los motivos con su
-              frase y a dónde ir
+              frase y a dónde ir; un mantenimiento que toca no cambia el nivel, pero se nombra («En orden · 1 mantenimiento»)
             </>
           }
         >
@@ -151,6 +168,7 @@ export function CatalogoEstadoEstacion() {
             <EstadoGeneral general={{ nivel: "bien", texto: "En orden", motivos: ["Nada pendiente: sin alertas ni avisos"], detalles: [] }} />
             <EstadoGeneral general={GENERAL_AVISOS} />
             <EstadoGeneral general={GENERAL_GRAVE} />
+            <EstadoGeneral general={GENERAL_MANTENIMIENTO} />
             <EstadoGeneral general={GENERAL_PAUSA} />
             <EstadoGeneral general={{ nivel: "sin-datos", texto: "Sin datos", motivos: ["Aún no ha llegado su primer estado"], detalles: [] }} />
           </p>

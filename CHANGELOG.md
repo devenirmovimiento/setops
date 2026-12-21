@@ -15,6 +15,12 @@ publica: [docs/publicar.md](docs/publicar.md).
   antes había que seguir «Apuntarlo» hasta la subpágina «Mantenimiento». Con su alerta pospuesta
   en el centro de alertas, ya no sale en ámbar: una línea dice hasta cuándo, la pestaña
   «Mantenimiento» va sin marca y la fila «Depósito» dice «Pospuesto hasta…»; vuelve al vencer.
+- (web) **«En orden» solo cuando no hay nada pendiente.** Una caja sin alertas ni avisos pero con
+  un mantenimiento vencido (sin posponer) ya no dice «✓ En orden» junto a «Alerta: toca rellenar
+  el depósito»: el chip dice «En orden · 1 mantenimiento» y se abre con el motivo y su
+  «Apuntarlo», en «Estaciones», la cabecera de la estación y la tesela del inicio. No sube de
+  nivel (la tesela no se tiñe por un depósito por rellenar) y, con avisos o graves, el chip sigue
+  como antes. En el móvil se pinta en corto («✓ 1 mant.») sin partir la fila del título.
 - (web) **La app de Home Assistant para limpia.** Al pararla o actualizarla, el Supervisor ya no
   anota «did not handle SIGTERM … exit code 143»: la parada la hace el arranque, no Next, que
   salía siempre con 143. Corta los flujos de avisos de las páginas abiertas, espera a las

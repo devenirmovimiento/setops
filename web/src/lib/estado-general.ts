@@ -1,5 +1,5 @@
-// El estado general de una caja en una palabra: «En orden», «2 avisos», «1 grave», «En pausa»,
-// «Fuera de servicio», «No responde» o «Sin datos». Lo pinta `EstadoGeneral`
+// El estado general de una caja en una palabra: «En orden», «En orden · 1 mantenimiento», «2 avisos», «1 grave»,
+// «En pausa», «Fuera de servicio», «No responde» o «Sin datos». Lo pinta `EstadoGeneral`
 // (src/app/componentes/estado-general.tsx) en la cabecera de la estación, en la tesela de cada
 // caja del inicio y en «Estaciones».
 //
@@ -21,13 +21,19 @@ export type NivelEstado = "bien" | "aviso" | "grave" | "parada" | "sin-datos";
 
 export interface EstadoGeneralCaja {
   nivel: NivelEstado;
-  /** Lo que dice el chip: «En orden», «2 avisos», «1 grave», «No responde»… */
+  /** Lo que dice el chip: «En orden», «En orden · 1 mantenimiento», «2 avisos», «1 grave», «No responde»… */
   texto: string;
+  /**
+   * Con nivel `bien`, cuántos mantenimientos tocan (vencidos y sin posponer). No cambian el
+   * nivel, pero el chip los nombra y se abre con ellos; en estrecho, el chip dice solo «1 mant.».
+   */
+  mantenimientos?: number;
   /** Por qué, una frase por cosa (para el `title` y el lector de pantalla). */
   motivos: string[];
   /**
    * Los mismos motivos, con su frase y a dónde ir: la lista que abre el chip. Vacía con «En
-   * orden» y «Sin datos» (no hay nada que mirar ni dónde arreglarlo).
+   * orden» a secas y «Sin datos» (no hay nada que mirar ni dónde arreglarlo); con «En orden ·
+   * 1 mantenimiento», el mantenimiento con su enlace para apuntarlo.
    */
   detalles: DetalleEstado[];
 }
@@ -124,7 +130,9 @@ export function estadoGeneral({
   cola: ElementoQueToca[];
 }): EstadoGeneralCaja {
   // Las tareas y los mantenimientos que tocan no dicen que la caja vaya mal: tienen su sitio
-  // (la cola del inicio y la marca de la pestaña «Mantenimiento»).
+  // (la cola del inicio y la marca de la pestaña «Mantenimiento»). Los mantenimientos sí se
+  // nombran cuando no hay nada más (abajo): «En orden» a secas solo sin nada pendiente. Los
+  // pospuestos no llegan aquí: las páginas pasan a `cajaQueToca` las alertas sin posponer.
   const propios = cola.filter((e) => e.tipo !== "tarea" && e.tipo !== "mantenimiento");
   if (propios.some((e) => e.tipo === "sin_respuesta")) {
     const detalles = propios.map(detalleDe);
@@ -166,5 +174,15 @@ export function estadoGeneral({
   if (fuera) return { nivel: "parada", texto: "Fuera de servicio", motivos: ["No regula nada"], detalles: [detalleDe(fuera)] };
   const pausa = propios.find((e) => e.tipo === "pausa");
   if (pausa) return { nivel: "parada", texto: "En pausa", motivos: [pausa.detalle ?? "Pausa de mantenimiento"], detalles: [detalleDe(pausa)] };
+  const mantenimientos = cola.filter((e) => e.tipo === "mantenimiento").map(detalleDe);
+  if (mantenimientos.length > 0) {
+    return {
+      nivel: "bien",
+      texto: `En orden · ${cuantos(mantenimientos.length, "mantenimiento", "mantenimientos")}`,
+      mantenimientos: mantenimientos.length,
+      motivos: titulos(mantenimientos),
+      detalles: mantenimientos,
+    };
+  }
   return { nivel: "bien", texto: "En orden", motivos: ["Nada pendiente: sin alertas ni avisos"], detalles: [] };
 }

@@ -7,7 +7,7 @@
 // cabecera de la estación (en sus siete subsecciones), en la tesela de cada caja del inicio y
 // en «Estaciones».
 //
-// Con algo que mirar (un nivel distinto de «En orden» y `conMotivos`), la etiqueta es un botón
+// Con algo que mirar (`detalles`, incluido «En orden · 1 mantenimiento», y `conMotivos`), la etiqueta es un botón
 // que abre la lista de motivos, cada uno con su frase y su enlace («Ir a la caja», «Ver su
 // placa», «Apuntarlo»). Usa el atributo `popover` del navegador, como la ayuda de un término
 // (ayuda-termino.tsx): se abre sin JavaScript (`popovertarget`) y con el teclado, y Escape o
@@ -46,19 +46,32 @@ export function EstadoGeneral({
   const id = `estado-general-${useId().replace(/[^a-zA-Z0-9_-]/g, "")}`;
   const motivos = conMotivos ? general.motivos.join(" · ") : undefined;
   const detalles = general.detalles;
+  // «En orden · 1 mantenimiento»: en estrecho, solo «1 mant.» (estado-general.css).
+  const mantenimientos = general.nivel === "bien" && general.mantenimientos ? general.mantenimientos : 0;
   const chip = (
     <EtiquetaEstado
       tono={TONO_NIVEL[general.nivel]}
       forma={FORMA_NIVEL[general.nivel]}
       className="estado-general"
       data-estado-general={general.nivel}
+      data-mantenimientos={mantenimientos || undefined}
       title={motivos}
     >
-      {general.texto}
-      {general.nivel === "bien" || !motivos ? null : <span className="solo-lector">: {motivos}</span>}
+      {mantenimientos ? (
+        <>
+          <span className="estado-general-largo" data-texto-estado="largo">{general.texto}</span>
+          {/* Lo que se ve en estrecho; el lector sigue leyendo el largo (estado-general.css). */}
+          <span className="estado-general-corto" aria-hidden="true" data-texto-estado="corto">
+            {mantenimientos} mant.
+          </span>
+        </>
+      ) : (
+        general.texto
+      )}
+      {(general.nivel === "bien" && detalles.length === 0) || !motivos ? null : <span className="solo-lector">: {motivos}</span>}
     </EtiquetaEstado>
   );
-  if (general.nivel === "bien" || !conMotivos || detalles.length === 0) return chip;
+  if (!conMotivos || detalles.length === 0) return chip;
 
   return (
     <>

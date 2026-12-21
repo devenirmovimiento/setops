@@ -215,6 +215,9 @@ tareas», que mandan salvo en lo de las capturas):
 - Docs: entrada `(web)` en «Sin publicar» de `CHANGELOG.md`, `web/README.md` donde describa
   lo que cambias, y tu línea «Hecho: …» aquí.
 
+- Hecho: «En orden» solo sin nada pendiente; con un mantenimiento vencido, «En orden · 1
+  mantenimiento», que se abre con su «Apuntarlo» (en el móvil, «✓ 1 mant.»).
+
 ## Reglas para todas las tareas
 
 - Cada cambio de aspecto pasa por las capturas de regresión (fase 1) y actualiza sus líneas
