@@ -9,6 +9,8 @@ publica: [docs/publicar.md](docs/publicar.md).
 
 ## Sin publicar
 
+## Web 0.27.0 — 2026-12-21
+
 - (web) **El contador de alertas de la barra lleva el tono de su gravedad, y «Sistema» cuenta lo
   mismo que la barra.** Rojo solo si alguna alerta pendiente es grave; con solo avisos (un
   recordatorio de mantenimiento), ámbar, como la insignia de cada caja. «Sistema» dice «Hay 1
