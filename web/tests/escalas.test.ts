@@ -63,6 +63,12 @@ const EXCEPCIONES: { selector: string; propiedad: string; valor: string; porque:
     porque: "texto dentro del SVG de la gráfica, en unidades del viewBox: se compensa la escala del SVG para que en pantalla mida 12 px (14 el «sin datos»), con tope; tope menor, las filas de la leyenda van a 16 unidades",
   },
   {
+    selector: ".deposito-rotulo, .sensor-rotulo, .pieza-rotulo, .pieza-forma, .pieza-motivo, .esquema-caja-pista",
+    propiedad: "font-size",
+    valor: "max(var(--letra-minima), calc(var(--letra-minima) * var(--unidades-por-px, 1)))",
+    porque: "texto dentro del SVG del dibujo de la caja en estrecho, en unidades del viewBox: se compensa la escala del SVG para que en pantalla mida --letra-minima (12 px), y nunca menos de 12 unidades",
+  },
+  {
     selector: ".casilla input",
     propiedad: "margin-top",
     valor: "calc((var(--toque-min) - 1.35rem) / 2)",

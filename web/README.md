@@ -768,7 +768,7 @@ estas escalas de `:root`:
 `auto`, un porcentaje o un `calc()` sin unidades sobre variables de la escala
 (`calc(-1 * var(--espacio-5))`). `tests/escalas.test.ts` lo comprueba en todas las reglas,
 también las de `@media`; las pocas excepciones (el texto de dentro de los SVG de las
-gráficas, en unidades del `viewBox`, el `-1px` de `.solo-lector` y el centrado de la casilla
+gráficas y del dibujo de la caja en estrecho, en unidades del `viewBox`, el `-1px` de `.solo-lector` y el centrado de la casilla
 en su zona táctil de `--toque-min`) están listadas en el propio test con su porqué. Anchos máximos,
 alturas y columnas de rejilla no entran en la regla.
 
@@ -785,7 +785,10 @@ no escala**: la capa de lectura es contenedor de anchura y `MarcoGrafica` pone e
 (`--unidades-por-px`, con división de unidades en `calc()`) y los ejes salen a 12 px en
 pantalla, del móvil (donde antes quedaban en 5 px) al monitor, con un tope de 20 unidades
 (15 y 16 en los rótulos de franja y la leyenda del explorador, que tienen menos hueco). Sin esa
-división, el tamaño de siempre. **En el móvil, además, otra forma**: un `viewBox` de 720 × 220
+división, el tamaño de siempre. El dibujo de la caja de «Ahora» (`EsquemaCaja`) hace lo mismo
+en estrecho: su figura es contenedor de anchura, `EsquemaCaja` pone `--ancho-vb` y sus rótulos
+miden `--letra-minima` (12 px) de pantalla, nunca menos de 12 unidades (`actuadores.css`); en
+escritorio, la letra del atributo, como siempre. **En el móvil, además, otra forma**: un `viewBox` de 720 × 220
 en 320 px de pantalla deja el área en unos 80 px de alto. Las gráficas de líneas (`Grafica`,
 `GraficaExplorador`, la de «Comparar cajas»), la distribución, las barras de la actividad, las
 del rendimiento (curvas de cosecha, cosechas apiladas, nubes de clima, barras por oleada) y las de
@@ -930,8 +933,8 @@ sus clases en las hojas de `src/app/estilos/componentes/`. No se vuelve a escrib
 | `BarraFiltros` (`barra-filtros.tsx`) | `.barra-filtros` (con `.tabla-filtros`), `.barra-filtros-acciones` | La única barra con la que se filtra una lista (actividad, calendario, diario, rendimiento y toda `TablaDatos`): un formulario GET con sus campos (`Campo`, y los grupos de casillas en un `<fieldset>` con leyenda), y al final siempre «Filtrar» pequeño y secundario y, con `quitar`, «Quitar los filtros» (`data-quitar-filtro`). `ocultos` conserva lo demás de la URL. Con `plegarEnEstrecho`, en pantallas estrechas sale plegada tras «Filtros» (abierta si hay algo filtrado; `.filtros-plegables`, un `Plegable` con `.plegable-estrecho`). |
 | `MenuAcciones`, `BotonBorrar` (`menu-acciones.tsx`) | `.menu-acciones`, `.menu-acciones-lista`, `.boton-borrar` | Las acciones de una tarjeta o fila (posponer, borrar, cancelar) tras «⋯», un `Plegable` que se abre sin JavaScript, en vez de varios enlaces sueltos. `BotonBorrar` es el único «Borrar» de lo que va a la papelera (un formulario con su `Boton` discreto, `data-borrar`); lo irreversible sigue con `BotonConfirmar`, cuyo «Borrar…» tiene el mismo aspecto (discreto y del color de peligro). |
 | `Medida`, `GrupoMedidas` (`medida.tsx`) | `.medidas`, `.medida`, `.franja`, `.forma-estado` | Toda lectura en vivo (la tarjeta de una caja, «Ahora» y «Diagnóstico» de la estación, el cultivo, la vista de pared): el valor grande con su unidad y el color de su magnitud (`data-medida`), su estado frente a la consigna en palabra y forma (● en consigna, ▼ por debajo, ▲ por encima, ○ sin datos), el **indicador de franja** (la banda de la consigna, la raya del objetivo, la marca del valor y los límites, una imagen con su texto alternativo) y el objetivo; con `minigrafica`, las últimas 24 h. Tamaños `compacta` (tarjeta de una caja), `normal` (estación) y `enorme` (pared). Sin consignas (o fuera de servicio), solo el valor y una `nota`. Va siempre dentro de un `GrupoMedidas` (un `<dl>`). La lógica, en `src/lib/medida.ts`. Fuera de consigna, la tesela lleva un anillo de aviso, y sin datos uno discontinuo; la marca de la franja se desliza a su sitio nuevo. En «Ahora», por debajo de 30rem, una medida por fila. Dentro de una `Tarjeta` `caducada`, las cifras van en tinta secundaria, sin el color de su magnitud ni el anillo de fuera de consigna; el aviso de cuándo son, `AvisoMedidasViejas` (`tarjeta-estado.tsx`). `MedidaPeriodo`, en la misma hoja: el tiempo en consigna de un periodo con su barra, la media y los extremos («Histórico») y, con `anteriorPct` y `periodoAnterior`, la diferencia con el periodo anterior bajo la cifra (▲ ▼ = y texto, sin color de aviso; `diferenciaConsigna` en `src/lib/medida.ts`). No se escribe una tesela a mano (`tests/medida-y-actuador.test.ts`). |
-| `EstadoActuador` (`estado-actuador.tsx`) | `.estado-actuador`, `.estado-actuador-punto`, `.icono-salida` | Toda salida de la caja: el icono de su función, su nombre, su estado en palabra y forma (● encendido, ○ apagado, ‖ pausado, ◆ en prueba; `estadoSalida`) y el motivo breve (`motivoBreve`), con la frase de qué hace y por qué al desplegarlo. `forma="fila"` en la lista de salidas; `forma="punto"` en línea (la pared), y con `rotulo="estado"` en una tabla que ya nombra la salida (placa, prueba de salidas). Desde 56rem de contenido, cada fila en una sola línea (icono, nombre, motivo y estado). Las listas de salidas van ordenadas por función con `ordenarSalidas` (`src/lib/explicacion.ts`): atomizadores, ventilador, recirculación, calentador, luz, bomba y otras. |
-| `EsquemaCaja` (`esquema-caja.tsx`) | `.esquema-caja`, `.pieza-caja`, `.sensor-caja`, `.caja-deposito` | La caja dibujada: la estación de frente con cada salida montada en el sitio de su función (atomizadores sobre el depósito, ventilador de renovación en la pared, luz en el techo, ventilador interior arriba, calentador en el suelo, bomba fuera con su tubo), sus sensores y el depósito, generada de su composición por `src/lib/esquema-caja.ts` (`esquemaDeEstado` del estado en vivo, `esquemaDePlaca` de la ficha). En vivo («Ahora»), cada pieza en su estado con color y forma (● ○ ‖ ◆), animada lo que se mueve, y su motivo al tocarla, pasar por encima o enfocarla; en estático («Placa y composición», `#salidas`), solo lo montado. Lo que dice está también en texto: el nombre accesible de cada pieza, el pie (salidas, sensores y depósito) y la lista de `EstadoActuador` de al lado. No enciende nada (`tests/esquema-caja.test.ts`). |
+| `EstadoActuador` (`estado-actuador.tsx`) | `.estado-actuador`, `.estado-actuador-punto`, `.icono-salida` | Toda salida de la caja: el icono de su función, su nombre, su estado en palabra y forma (● encendido, ○ apagado, ‖ pausado, ◆ en prueba; `estadoSalida`) y el motivo breve (`motivoBreve`), con la frase de qué hace y por qué al desplegarlo. `forma="fila"` en la lista de salidas; `forma="punto"` en línea (la pared), y con `rotulo="estado"` en una tabla que ya nombra la salida (placa, prueba de salidas). Cada fila en una sola línea (icono, nombre, motivo y estado); por debajo de 56rem de contenido, compacta: el motivo se recorta con «…» (con la zona táctil como mínimo), el estado se lee entero, un nombre largo se parte en dos renglones dentro de su fila y, al desplegar el motivo, baja a su propia fila a lo ancho con el detalle (las ocho salidas de una caja, unos 420 px a 390). Fuera de un contenedor `contenido`, dos líneas. Las listas de salidas van ordenadas por función con `ordenarSalidas` (`src/lib/explicacion.ts`): atomizadores, ventilador, recirculación, calentador, luz, bomba y otras. |
+| `EsquemaCaja` (`esquema-caja.tsx`) | `.esquema-caja`, `.pieza-caja`, `.sensor-caja`, `.caja-deposito` | La caja dibujada: la estación de frente con cada salida montada en el sitio de su función (atomizadores sobre el depósito, ventilador de renovación en la pared, luz en el techo, ventilador interior arriba, calentador en el suelo, bomba fuera con su tubo), sus sensores y el depósito, generada de su composición por `src/lib/esquema-caja.ts` (`esquemaDeEstado` del estado en vivo, `esquemaDePlaca` de la ficha). En vivo («Ahora»), cada pieza en su estado con color y forma (● ○ ‖ ◆), animada lo que se mueve, y su motivo al tocarla, pasar por encima o enfocarla; en estático («Placa y composición», `#salidas`), solo lo montado. Lo que dice está también en texto: el nombre accesible de cada pieza, el pie (salidas, sensores y depósito) y la lista de `EstadoActuador` de al lado. En estrecho, sus rótulos miden 12 px de pantalla (el de la luz a su derecha, «Depósito» bajo el vaso) y, con `menus`, sus piezas no se tocan: la pista remite a la lista (`tests/e2e/ahora-movil.e2e.ts`; en el catálogo, en un hueco de móvil, `.ejemplo-movil`). No enciende nada (`tests/esquema-caja.test.ts`). |
 | `Fecha` (`fecha.tsx`) | — | Una fecha en pantalla: un `<time datetime>` con el instante completo y el texto en uno de los estilos de `src/lib/fechas.ts` (`fecha` «7 dic 2026», `fechaHora` «7 dic 2026, 23:12», `corta` «7 dic»…); con `ahora`, relativa si es cercana («hace 3 h»). Si el texto abrevia, la fecha entera sale al pasar por encima. |
 
 **Fechas**: todas salen de `src/lib/fechas.ts`, con un conjunto cerrado de estilos
@@ -2345,8 +2348,11 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   siguen, en «Alertas».
 - **Menú de cada salida** (`MenuSalida`, `src/app/componentes/menu-salida.tsx`; qué ofrece,
   `opcionesSalida` en `src/lib/menu-salida.ts`). Cada pieza del dibujo de la caja en «Ahora»
-  (`EsquemaCaja` con `menus`: un botón transparente de 44 px en un móvil sobre su icono y su
-  rótulo, en un `foreignObject`, sin quitar el motivo que sale al pasar por encima) y el nombre
+  (`EsquemaCaja` con `menus`: un botón transparente sobre su icono y su rótulo, en un
+  `foreignObject`, sin quitar el motivo que sale al pasar por encima; en estrecho, con
+  `@container contenido (width <= 40rem)`, el dibujo deja de ser tocable, porque sus piezas
+  quedan a unos 30 px unas de otras y no caben 44 px de zona táctil cada una sin pisar la
+  vecina, y su pista dice «Toca una salida en la lista de abajo») y el nombre
   de cada salida, en la lista bajo ese dibujo y en la tabla «Salidas» de «Placa y composición»,
   son un botón que despliega un `popover` (se cierra al pulsar fuera o con Escape; va en la capa de arriba,
   así que no lo recorta la tabla) con dos partes. Desde diciembre de 2026 sustituye a las
@@ -4525,6 +4531,12 @@ alto (salvo las listas paginables, como el calendario, que va por meses). Compru
 que el «⋯» de la cabecera abre sus acciones y, en una tablet táctil de 1024 px, que la zona
 táctil sale por `pointer: coarse` aunque la pantalla sea ancha. Con `SETOPS_E2E_INFORME=1`
 dice, de cada página, cuántos controles pequeños tiene y dónde están.
+`tests/e2e/ahora-movil.e2e.ts` mira «Ahora» de la caja1 de la demo: a 390 px, que ningún texto
+visible del dibujo de la caja mide menos de 11 px de pantalla ni pisa a otro, que el dibujo no se
+toca y su pista remite a la lista, y que las ocho salidas, una línea cada una, miden menos de
+500 px con el detalle abriéndose debajo; a 320 px, que el estado de «Ventilador interior» se lee
+entero; a 1440 px, que el dibujo es el de siempre (letra del atributo y piezas tocables). Con
+`SETOPS_E2E_CAPTURAS=<carpeta>` deja las capturas del dibujo y de la lista en cada ancho.
 `tests/e2e/explicaciones-movil.e2e.ts` repite la medida de 44 px y la de desbordes en las mismas
 páginas (el relleno apretado no baja la zona táctil), y toca cada «?» a la
 vista (el de una sección, el de un bloque, como el «Por qué» de la columna «Estado» de las
