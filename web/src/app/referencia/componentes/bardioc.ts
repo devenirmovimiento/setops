@@ -105,7 +105,8 @@ export const EQUIVALENCIAS: readonly Equivalencia[] = [
     archivo: "lista-datos.tsx",
     bardioc: "DescriptionList, DescriptionListItem",
     de: "Bardioc",
-    notas: "En fila o en columnas; un dato vacío dice «—».",
+    notas:
+      "En fila o en columnas; un dato vacío dice «—». Columnas es orientation=\"horizontal\": el nombre en una columna de 10rem (--description-list-label-width) y apilado cuando la lista mide menos de 28rem.",
     secciones: ["lista-datos"],
   },
   {

@@ -6,7 +6,8 @@
 //
 // - `forma="fila"` (por defecto): los datos uno al lado del otro, y bajan si no caben.
 // - `forma="columnas"`: el nombre a la izquierda y el valor a la derecha, uno por línea (la ficha
-//   de una placa); en un hueco estrecho, el valor debajo de su nombre.
+//   de una placa); es el `orientation="horizontal"` de Bardioc, que pone el valor debajo de su
+//   nombre cuando la propia lista mide menos de 28rem.
 //
 // Sin hooks: sirve en el servidor y en el navegador. Clases en estilos/componentes/lista-datos.css;
 // se enseña en el catálogo (/referencia/componentes/composicion).
@@ -21,9 +22,13 @@ export function ListaDatos({
   children,
   ...data
 }: { forma?: "fila" | "columnas"; className?: string; children?: ReactNode } & AtributosData) {
-  const deForma = forma === "columnas" ? "lista-datos-columnas" : null;
+  const columnas = forma === "columnas";
   return (
-    <ListaDescripcionBardioc className={clases("lista-datos", deForma, className)} {...data}>
+    <ListaDescripcionBardioc
+      orientation={columnas ? "horizontal" : "vertical"}
+      className={clases("lista-datos", columnas ? "lista-datos-columnas" : null, className)}
+      {...data}
+    >
       {children}
     </ListaDescripcionBardioc>
   );

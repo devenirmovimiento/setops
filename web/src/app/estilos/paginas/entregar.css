@@ -52,6 +52,13 @@
   border-radius: var(--radio);
 }
 
+/* Los nombres de la ficha son largos («Corrección de la temperatura del SHT45»): su columna, la
+   misma en todos los bloques para que los valores se alineen, y nunca más del 40 % de la lista,
+   que los valores también son largos; el nombre que no cabe baja de línea. */
+.ficha-entrega [data-slot="description-list"] {
+  --description-list-label-width: min(16rem, 40%);
+}
+
 .ficha-entrega header h2,
 .ficha-entrega header p {
   margin: 0;
