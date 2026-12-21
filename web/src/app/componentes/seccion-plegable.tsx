@@ -47,11 +47,16 @@ export function SeccionPlegable({
     <Plegable
       className={soloEstrecho ? "seccion-plegable plegable-estrecho" : "seccion-plegable"}
       data-plegable={id}
+      data-solo-estrecho={soloEstrecho || undefined}
       abierto={abierta || editando}
       resumen={
         <>
           <h2 className="titulo-plegable">{titulo}</h2>
-          {resumen ? <span className="meta">{resumen}</span> : null}
+          {resumen ? (
+            <span className="meta" data-resumen-plegable>
+              {resumen}
+            </span>
+          ) : null}
         </>
       }
     >

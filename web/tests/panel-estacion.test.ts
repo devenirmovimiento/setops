@@ -149,8 +149,9 @@ describe("lista de secciones", () => {
       { id: "composicion", titulo: "Placa y composición", href: "/estaciones/7/composicion" },
       { id: "registro", titulo: "Registro", href: "/estaciones/7/registro" },
     ]);
-    // Solo la instalación va plegada; «Placa y composición» va toda desplegada.
-    expect([...SECCIONES_PLEGADAS]).toEqual(["instalacion"]);
+    // Nada va plegado en escritorio: ni la instalación (escondía sus ajustes) ni «Placa y composición».
+    expect([...SECCIONES_PLEGADAS]).toEqual([]);
+    expect(SECCIONES_PLEGADAS.has("instalacion")).toBe(false);
     expect(SECCIONES_PLEGADAS.has("salidas")).toBe(false);
   });
 
@@ -512,6 +513,32 @@ describe("panel contra el simulador", () => {
     await panel({}, "diagnostico");
     await panel({}, "registro");
     expect(peticiones).toEqual([]);
+  });
+
+  it("Configuración: la instalación va abierta como las demás y cada panel del acordeón lleva su valor actual", async () => {
+    // El primer panel hace que el recolector sondee: el estado y las consignas ya están en su instantánea.
+    await panel();
+    const html = await panel({}, "configuracion");
+    const paneles = [...html.matchAll(/<details\b([^>]*data-plegable="([^"]+)"[^>]*)>\s*<summary[^>]*>([\s\S]*?)<\/summary>/g)].map((m) => ({
+      id: m[2],
+      estrecho: m[1].includes("data-solo-estrecho"),
+      resumen: /<span[^>]*data-resumen-plegable[^>]*>([^<]*)<\/span>/.exec(m[3])?.[1] ?? null,
+    }));
+    expect(paneles.map((p) => p.id)).toEqual(["consignas", "funciones", "plazas", "instalacion", "alertas-caja", "nombre", "entregar", "quitar"]);
+    // Ninguno va plegado en escritorio: todos son paneles del acordeón del móvil, cada uno con su resumen.
+    expect(paneles.every((p) => p.estrecho)).toBe(true);
+    for (const p of paneles) expect(p.resumen, p.id).toBeTruthy();
+    const resumen = Object.fromEntries(paneles.map((p) => [p.id, p.resumen]));
+    expect(resumen.consignas).toMatch(/^HR [\d,]+ % · CO₂ [\d.,]+ ppm · [\d,]+ °C$/);
+    expect(resumen.plazas).toBe("2 plazas");
+    expect(resumen.funciones).toBe("luz de 08:00 a 20:00 · aire 120 s cada 30 min · bomba hasta 4 llenados al día");
+    // Lo que lleva la caja, con lo que falta: así se ve que la sonda del sustrato está aquí.
+    expect(resumen.instalacion).toBe("con calentador · sin flotador ni sonda del sustrato");
+    expect(resumen["alertas-caja"]).toBe("avisa de todo");
+    expect(resumen.nombre).toBe("caja1");
+    // La instalación sigue en el índice lateral, como las demás.
+    const indice = /<nav[^>]*aria-label="Secciones de la configuración"[^>]*>([\s\S]*?)<\/nav>/.exec(html)?.[1] ?? "";
+    expect(indice).toContain('href="#instalacion"');
   });
 
   it("«Alertas de esta caja»: Configuración enseña lo callado con «Volver a avisar» en un formulario, y Diagnóstico lo dice", async () => {

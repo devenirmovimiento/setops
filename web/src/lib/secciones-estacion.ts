@@ -112,8 +112,10 @@ export const SECCIONES_ESTACION = [
   { id: "tareas", titulo: "Tareas", grupo: "mantenimiento" },
   { id: "firmware", titulo: "Firmware", grupo: "mantenimiento" },
   // «Configuración», de lo que más se toca a lo que se pone una vez: las consignas; la luz,
-  // el aire y la bomba; las plazas; la instalación (plegada: se ajusta al montar la caja); las
-  // alertas calladas; el nombre y el token.
+  // el aire y la bomba; las plazas; la instalación; las alertas calladas; el nombre y el token.
+  // La instalación iba plegada (se ajusta al montar la caja), pero un formulario plegado con seis
+  // ajustes los esconde: el 2026-12-20 no se encontraba la casilla de la sonda del sustrato. Ahora
+  // va abierta como las demás y, en el móvil, es un panel más del acordeón, con su resumen.
   { id: "consignas", titulo: "Consignas", grupo: "configuracion" },
   // Horario de la luz, recirculación y bomba de rellenado (GET y PUT /api/funciones).
   { id: "funciones", titulo: "Luz, aire y bomba", grupo: "configuracion" },
@@ -149,10 +151,11 @@ export const SECCIONES_ESTACION = [
 export type IdSeccionEstacion = (typeof SECCIONES_ESTACION)[number]["id"];
 
 /**
- * Las secciones que se pintan plegadas (un `<details>` con su título): lo que no se mira a
- * diario. Un enlace a su ancla las abre (`SeccionPlegable`).
+ * Las secciones que se pintan plegadas también en escritorio (un `<details>` con su título y su
+ * resumen): lo que no se mira a diario. Un enlace a su ancla las abre (`SeccionPlegable`). Hoy
+ * no hay ninguna: plegar un formulario esconde sus ajustes (ver «Configuración» arriba).
  */
-export const SECCIONES_PLEGADAS: ReadonlySet<IdSeccionEstacion> = new Set<IdSeccionEstacion>(["instalacion"]);
+export const SECCIONES_PLEGADAS: ReadonlySet<IdSeccionEstacion> = new Set<IdSeccionEstacion>([]);
 
 /** Eventos de la subpágina «Registro»; el registro completo está en `/estaciones/<id>/eventos`. */
 export const EVENTOS_EN_PANEL = 20;

@@ -401,9 +401,11 @@
   .cal-agenda a,
   .cal-fases-agenda a,
   /* Los enlaces sueltos (no los de una frase): el nombre o la ficha en una celda o en la
-     cabecera de una tarjeta, los pies con «Histórico», «Anotar» o «Ver el diario», la
+     cabecera de una tarjeta (o en su segunda línea, como «Activarlo en Instalación» de un
+     sensor), los pies con «Histórico», «Anotar» o «Ver el diario», la
      paginación, las listas de enlaces y los títulos que enlazan. */
   :is(td, th) > a,
+  :is(td, th) > .detalle-fila > a,
   .acciones-de-fila > a,
   p.meta > a,
   .tarea-datos a,
