@@ -16,6 +16,12 @@ publica: [docs/publicar.md](docs/publicar.md).
   «Sensores», sin preguntar más a la placa. Un enlace a `#correccion` o a otra ancla abre su
   panel, y los atajos «Más abajo:» ya no salen en el móvil. Cada ficha de salida enseña función,
   pin y estado, y lo demás tras «Más datos». En escritorio, igual que antes.
+- (web) **En el móvil, la portada dice qué pide atención y qué está encendido.** El aviso de
+  encima de las cajas ya no se corta en «caja1: t…»: dice entero lo primero que pide atención y
+  después su caja («Depósito sin agua en caja4»), las dos cosas más graves, «y N más» y «Ver qué
+  toca» al final. Y en cada tesela, donde las salidas eran iconos con el nombre escondido, una
+  línea: lo parado por una salvaguarda o a mano primero, «Encendido: calentador, luz» y «1
+  apagada». En escritorio no cambia nada.
 - (web) **Las casillas no encogen y su «?» va junto a la etiqueta.** En «Configuración › Instalación»
   las casillas salían de tres tamaños según la ayuda que tuvieran al lado, y la «?» de
   «Autocalibración del sensor de CO₂» y de «Ajustar la ráfaga de niebla sola» quedaba sola bajo

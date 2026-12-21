@@ -7,10 +7,10 @@ import Link from "@/app/componentes/enlace";
 import { alertasPendientes } from "@/lib/alertas";
 import { estadoCopias } from "@/lib/copias-programadas";
 import { loUltimo, LO_ULTIMO_LIMITE } from "@/lib/lo-ultimo-visto";
-import { fueraDeServicio, type Consignas, type EstadoEstacion } from "@/lib/api-estacion/tipos";
+import { fueraDeServicio, nombreSalida, type Consignas, type EstadoEstacion } from "@/lib/api-estacion/tipos";
 import { modoDemo, rutaInicio } from "@/lib/demo";
 import { ahoraSegundos, cultivosEnCurso, diasTranscurridos, type CultivoConTotales } from "@/lib/cultivos";
-import { contextoDe, ordenarSalidas } from "@/lib/explicacion";
+import { contextoDe, explicarActuador, motivoBreve, ordenarSalidas } from "@/lib/explicacion";
 import { listarEstaciones } from "@/lib/estaciones";
 import type { Magnitud } from "@/lib/portada";
 import { progresoFase, proximosPasos, resumenPanel } from "@/lib/panel-cultivos";
@@ -105,21 +105,67 @@ function MedidasCaja({ estado, consignas }: { estado: EstadoEstacion; consignas:
   );
 }
 
-/** Las salidas instaladas, cada una en su punto: icono, forma del estado y nombre. */
+/** El nombre de una salida dentro de una frase: «calentador», «atomizador 1». */
+const enFrase = (id: string) => {
+  const n = nombreSalida(id);
+  return n.charAt(0).toLowerCase() + n.slice(1);
+};
+
+/**
+ * Las salidas instaladas. En ancho, cada una en su punto (icono, forma del estado y nombre). En
+ * un hueco estrecho, donde el nombre de cada punto no cabe y el `title` no existe en una
+ * pantalla táctil, una línea que se lee: primero lo parado por una salvaguarda, lo que va a mano
+ * y lo que está en prueba, con su motivo breve; después lo encendido, por su nombre, y lo demás
+ * contado («Encendido: calentador, luz · 6 apagadas»). Las dos formas salen siempre y el CSS
+ * enseña una (paginas/inicio.css): funciona sin JavaScript.
+ */
 function SalidasCaja({ estado, consignas }: { estado: EstadoEstacion; consignas: Consignas | null }) {
   const contexto = contextoDe(estado, consignas);
   const instaladas = ordenarSalidas(estado.actuadores).filter(([, a]) => a.instalado);
   if (instaladas.length === 0) return null;
+  const destacadas = instaladas.filter(([id, a]) => a.motivo === "manual" || a.motivo === "prueba" || explicarActuador(id, a, contexto).tono === "alerta");
+  const resto = instaladas.filter((s) => !destacadas.includes(s));
+  const encendidas = resto.filter(([, a]) => a.encendido);
+  const apagadas = resto.length - encendidas.length;
+  const punto = ([id, a]: (typeof instaladas)[number]) => <EstadoActuador id={id} actuador={a} contexto={contexto} forma="punto" nombre={enFrase(id)} />;
+  const separados = (salidas: typeof instaladas, conMotivo: boolean) =>
+    salidas.map((s, i) => (
+      <span key={s[0]}>
+        {i > 0 ? ", " : null}
+        {punto(s)}
+        {conMotivo ? ` (${motivoBreve(s[0], s[1])})` : null}
+      </span>
+    ));
   return (
     <div className="tesela-salidas" data-salidas={instaladas.filter(([, a]) => a.encendido).length}>
       <h3 className="solo-lector">Salidas</h3>
-      <ul className="lista-limpia fila hueco-4">
+      <ul className="lista-limpia fila hueco-4" data-puntos-salidas>
         {instaladas.map(([id, a]) => (
           <li key={id}>
             <EstadoActuador id={id} actuador={a} contexto={contexto} forma="punto" />
           </li>
         ))}
       </ul>
+      <p className="tesela-salidas-resumen" data-resumen-salidas>
+        {destacadas.length > 0 ? (
+          <>
+            <span data-salidas-destacadas={destacadas.length}>{separados(destacadas, true)}</span>
+            {" · "}
+          </>
+        ) : null}
+        <span data-salidas-encendidas={encendidas.length}>
+          {encendidas.length > 0 ? (
+            <>
+              <span className="tesela-salidas-rotulo">Encendido:</span> {separados(encendidas, false)}
+            </>
+          ) : destacadas.length > 0 ? (
+            "nada más encendido"
+          ) : (
+            "Nada encendido"
+          )}
+        </span>
+        {apagadas > 0 ? <span data-salidas-apagadas={apagadas}>{` · ${apagadas} ${apagadas === 1 ? "apagada" : "apagadas"}`}</span> : null}
+      </p>
     </div>
   );
 }
@@ -473,28 +519,44 @@ function ResumenDia({ partes }: { partes: ParteResumen[] }) {
   );
 }
 
+/** El orden de lo que pide atención en el aviso del móvil: lo grave, antes. */
+const PESO_ATENCION = { grave: 0, aviso: 1, info: 2 } as const;
+
 /**
- * En el móvil, encima de las teselas: cuántas cosas de la cola (sin las tareas) son graves o
- * avisos, las dos primeras dichas y un enlace a «Qué toca ahora». Ahí el resumen del día de
- * arriba no se pinta (cabecera-seccion.css), y la cola queda debajo de todas las cajas; en
+ * En el móvil, encima de las teselas: las dos cosas más graves de la cola (sin las tareas), cada
+ * una por lo que pasa y después su caja («Depósito sin agua en caja1»), «y N más» si hay más, y
+ * un enlace a «Qué toca ahora». La frase parte en líneas, sin recortar nada. Ahí el resumen del
+ * día de arriba no se pinta (cabecera-seccion.css), y la cola queda debajo de todas las cajas; en
  * escritorio, tampoco se pinta este (paginas/inicio.css). Sin nada grave ni avisos, nada.
  */
 function AtencionInicio({ cola }: { cola: ElementoQueToca[] }) {
-  const piden = cola.filter((e) => e.tipo !== "tarea" && (e.gravedad === "grave" || e.gravedad === "aviso"));
+  const piden = cola
+    .filter((e) => e.tipo !== "tarea" && (e.gravedad === "grave" || e.gravedad === "aviso"))
+    .map((e, i) => ({ e, i }))
+    .sort((a, b) => PESO_ATENCION[a.e.gravedad] - PESO_ATENCION[b.e.gravedad] || a.i - b.i)
+    .map(({ e }) => e);
   if (piden.length === 0) return null;
-  const grave = piden.some((e) => e.gravedad === "grave");
-  const dichas = piden.slice(0, 2).map((e) => (e.caja ? `${e.caja.nombre}: ${e.titulo.charAt(0).toLowerCase()}${e.titulo.slice(1)}` : e.titulo));
+  const grave = piden[0].gravedad === "grave";
+  const dichas = piden.slice(0, 2).map((e) => {
+    const titulo = `${e.titulo.charAt(0).toUpperCase()}${e.titulo.slice(1)}`;
+    return e.caja ? `${titulo} en ${e.caja.nombre}` : titulo;
+  });
   const resto = piden.length - dichas.length;
   return (
     <Aviso tono={grave ? "peligro" : "aviso"} enLinea className="atencion-inicio" data-atencion-inicio={piden.length}>
-      <span className="atencion-inicio-fila">
-        {/* Una sola fila: lo que no cabe acaba en «…» (el lector de pantalla lo lee entero). */}
-        <span className="atencion-inicio-texto">
-          <strong>{piden.length === 1 ? "1 cosa pide atención" : `${piden.length} cosas piden atención`}:</strong> {dichas.join("; ")}
-          {resto > 0 ? ` y ${resto === 1 ? "otra más" : `${resto} más`}` : ""}.
-        </span>
+      <p className="atencion-inicio-fila">
+        <span>
+          <span className="solo-lector">{piden.length === 1 ? "1 cosa pide atención: " : `${piden.length} cosas piden atención: `}</span>
+          {dichas.map((d, i) => (
+            <span key={i} data-atencion-dicha>
+              {i > 0 ? "; " : null}
+              {i === 0 ? <strong>{d}</strong> : d}
+            </span>
+          ))}
+          {resto > 0 ? ` y ${resto} más` : ""}.
+        </span>{" "}
         <a href="#que-toca">Ver qué toca</a>
-      </span>
+      </p>
     </Aviso>
   );
 }

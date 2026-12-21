@@ -67,6 +67,9 @@ vi.mock("@/lib/recolector", () => ({
 
 import { abrirBaseDeDatos } from "@/lib/db";
 import { ESTADO } from "@/app/referencia/componentes/piezas/estado-estacion";
+import type { EstadoEstacion } from "@/lib/api-estacion/tipos";
+import type { DatosCaja } from "@/app/panel-inicio";
+import { createElement } from "react";
 import { inicioDelDia } from "@/lib/tareas";
 import { zonaHoraria } from "@/lib/zona-horaria";
 
@@ -105,6 +108,8 @@ async function pintar(): Promise<string> {
   return renderToStaticMarkup(await Panel({ searchParams: Promise.resolve({}) }));
 }
 
+/** El HTML sin el aviso de atención del móvil (`AtencionInicio`), que repite a propósito lo primero de la cola. */
+const sinAtencion = (html: string) => html.replace(/<div[^>]*atencion-inicio[\s\S]*?<\/div><\/div>/, "");
 const seccion = (html: string, id: string) => new RegExp(`<section id="${id}"[\\s\\S]*?</section>`).exec(html)?.[0] ?? "";
 
 beforeEach(() => {
@@ -127,8 +132,8 @@ describe("panel de inicio como cuadro de mandos", () => {
     // Algo importante que no es una alerta sigue en «Lo último».
     db.prepare("INSERT INTO anotaciones (cultivo_id, ts, tipo, texto) VALUES (?, ?, 'incidencia', 'moho en un bloque')").run(lote, ahora() - 60);
     const html = await pintar();
-    expect(html.match(/Humedad baja en la caja/g)).toHaveLength(1);
-    expect(html.match(/Atomizador al máximo una y otra vez/g)).toHaveLength(1);
+    expect(sinAtencion(html).match(/Humedad baja en la caja/g)).toHaveLength(1);
+    expect(sinAtencion(html).match(/Atomizador al máximo una y otra vez/g)).toHaveLength(1);
     const cola = seccion(html, "que-toca");
     expect(cola).toContain("Humedad baja en la caja");
     // Lo grave, primero.
@@ -215,7 +220,7 @@ describe("panel de inicio como cuadro de mandos", () => {
     expect(resumen).toContain(">1 tarea</a>");
     expect(resumen).toContain('<a href="#que-toca">1 alerta activa</a>');
     // La alerta, por su título, sigue saliendo una sola vez (en la cola).
-    expect(html.match(/Humedad baja en caja2/g)).toHaveLength(1);
+    expect(sinAtencion(html).match(/Humedad baja en caja2/g)).toHaveLength(1);
   });
 
   it("cuentas atrás en la tesela: el depósito sin relleno apuntado y la oleada sin cosechas dicen que no hay estimación", async () => {
@@ -276,7 +281,8 @@ describe("panel de inicio como cuadro de mandos", () => {
     let aviso = /<div[^>]*atencion-inicio[\s\S]*?<\/div><\/div>/.exec(html)?.[0] ?? "";
     expect(aviso).toContain("aviso-aviso");
     expect(aviso).toContain("1 cosa pide atención");
-    expect(aviso).toContain("caja1: humedad baja en la caja");
+    // Primero lo que pasa, entero, y después la caja.
+    expect(aviso).toContain("<strong>Humedad baja en la caja en caja1</strong>");
 
     compartida.desconectadas.set(caja2, ESTADO);
     html = await pintar();
@@ -284,10 +290,54 @@ describe("panel de inicio como cuadro de mandos", () => {
     // El tono del más grave, y lo grave primero.
     expect(aviso).toContain("aviso-peligro");
     expect(aviso).toContain("2 cosas piden atención");
-    expect(aviso.indexOf("caja2: no responde")).toBeLessThan(aviso.indexOf("caja1: humedad baja"));
+    expect(aviso.indexOf("No responde en caja2")).toBeLessThan(aviso.indexOf("Humedad baja en la caja en caja1"));
+    expect(aviso).not.toContain("más");
+
+    // Con más de dos, las dos más graves y «y N más».
+    alerta(caja1, "co2", "CO₂ alto", "grave");
+    alerta(caja2, "temperatura", "Temperatura baja");
+    html = await pintar();
+    aviso = /<div[^>]*atencion-inicio[\s\S]*?<\/div><\/div>/.exec(html)?.[0] ?? "";
+    expect(aviso).toContain("4 cosas piden atención");
+    expect(aviso.match(/data-atencion-dicha/g)).toHaveLength(2);
+    expect(aviso).not.toContain("Humedad baja");
+    expect(aviso).toContain(" y 2 más.");
     expect(aviso).toContain('href="#que-toca"');
     // Antes de la primera tesela.
     expect(html.indexOf("atencion-inicio")).toBeLessThan(html.indexOf("data-tesela="));
+  });
+
+  it("las salidas de la tesela: en estrecho, una línea con lo encendido por su nombre y lo demás contado", async () => {
+    const { TeselaCaja } = await import("@/app/panel-inicio");
+    const estado: EstadoEstacion = {
+      ...ESTADO,
+      actuadores: {
+        ...ESTADO.actuadores,
+        calentador: { ...ESTADO.actuadores.calentador, encendido: true, motivo: "bajo_consigna" },
+        atomizador_a: { ...ESTADO.actuadores.atomizador_a, encendido: false, motivo: "sin_agua" },
+      },
+    };
+    const caja: DatosCaja = {
+      estacion: { id: 1, nombre: "caja1", plazas: 1 } as DatosCaja["estacion"],
+      cultivos: [],
+      conexion: "conectada",
+      estado,
+      consignas: null,
+      alertas: 0,
+      alertaGrave: false,
+      general: { nivel: "aviso", texto: "1 aviso", motivos: [], detalles: [] },
+      deposito: { tipo: "sin-capacidad" },
+    };
+    const html = renderToStaticMarkup(createElement(TeselaCaja, { caja, ahora_s: ahora(), zona: "Europe/Madrid", parametros: {}, arrastrable: false, oleadas: new Map() }));
+    const linea = /<p[^>]*data-resumen-salidas[\s\S]*?<\/p>/.exec(html)?.[0] ?? "";
+    // Lo parado por una salvaguarda, primero y con su motivo; después lo encendido, por su
+    // nombre en minúscula, y el resto contado.
+    expect(linea).toMatch(/data-salidas-destacadas="1"[\s\S]*atomizador[\s\S]*\(sin agua\)/);
+    expect(linea).toMatch(/Encendido:<\/span> [\s\S]*data-nombre-salida="true">ventilador<[\s\S]*data-nombre-salida="true">calentador</);
+    expect(linea).not.toContain("apagada");
+    expect(linea.indexOf("sin agua")).toBeLessThan(linea.indexOf("Encendido:"));
+    // En ancho, los puntos de siempre siguen ahí.
+    expect(html).toMatch(/<ul[^>]*>(?:<li>[\s\S]*?<\/li>){3}<\/ul>/);
   });
 
   it("sin nada que hacer, la cola lo dice", async () => {

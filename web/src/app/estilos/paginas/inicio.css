@@ -58,27 +58,15 @@
   }
 }
 
-/* Compacto: una fila con la frase y el enlace; lo que no cabe de la frase acaba en «…». */
+/* Compacto: la frase parte en líneas sin recortar nada, y «Ver qué toca» va al final de la
+   última, entero. */
 .atencion-inicio {
   padding-block: 0;
 }
 
-.atencion-inicio-fila {
-  display: flex;
-  align-items: center;
-  gap: var(--espacio-3);
-}
-
-.atencion-inicio-texto {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
 .atencion-inicio-fila > a {
-  flex: none;
+  margin-left: var(--espacio-2);
+  white-space: nowrap;
 }
 
 /* Las teselas: una por caja, tantas por fila como quepan (dos en un portátil, una en el
@@ -114,8 +102,20 @@
   row-gap: var(--espacio-2);
 }
 
-/* En un hueco estrecho, las salidas son solo puntos (icono y forma del estado) en una fila: el
-   nombre queda para el lector de pantalla y en el `title` de cada punto. */
+/* Las salidas: en ancho, sus puntos; la línea que las resume (`SalidasCaja`), solo en estrecho. */
+.tesela-salidas-resumen {
+  display: none;
+  margin: 0;
+  font-size: var(--letra-pequena);
+}
+
+.tesela-salidas-rotulo {
+  font-weight: var(--peso-medio);
+}
+
+/* En un hueco estrecho, donde el nombre de cada punto no cabe (y el `title` no existe en una
+   pantalla táctil), una línea que se lee: lo parado por una salvaguarda o a mano, lo encendido
+   por su nombre y lo demás contado. */
 @container contenido (width <= 40rem) {
   .teselas-cajas {
     gap: var(--espacio-3);
@@ -131,16 +131,11 @@
   }
 
   .tesela-salidas ul {
-    gap: 0 var(--espacio-4);
+    display: none;
   }
 
-  .tesela-salidas [data-nombre-salida] {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-    white-space: nowrap;
+  .tesela-salidas-resumen {
+    display: block;
   }
 }
 
