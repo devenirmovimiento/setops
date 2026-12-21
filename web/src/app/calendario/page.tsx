@@ -38,7 +38,7 @@ import { ArrastrarTareas } from "./arrastrar-tareas";
 import { IconoCalendario } from "./iconos";
 import { cargarVista } from "@/lib/vista-activa";
 import { Boton, BotonEnlace } from "@/app/componentes/boton";
-import { Campo } from "@/app/componentes/campo";
+import { Campo, CampoCasilla } from "@/app/componentes/campo";
 import { SelectorSegmentado } from "@/app/componentes/selector-segmentado";
 import { BarraFiltros } from "@/app/componentes/barra-filtros";
 import { IlustracionEspecie } from "@/app/componentes/ilustracion";
@@ -376,10 +376,18 @@ export default async function Calendario({ searchParams }: { searchParams: Promi
         <fieldset>
           <legend>Qué sale</legend>
           {(Object.keys(TIPOS_CALENDARIO) as TipoCalendario[]).map((t) => (
-            <label key={t} className="casilla cal-leyenda" data-tipo={t}>
+            <CampoCasilla
+              key={t}
+              className="cal-leyenda"
+              data-tipo={t}
+              etiqueta={
+                <>
+                  <IconoCalendario tipo={t} /> {TIPOS_CALENDARIO[t]}
+                </>
+              }
+            >
               <input type="checkbox" name="tipo" value={t} defaultChecked={filtro.tipos.length === 0 || filtro.tipos.includes(t)} />
-              <IconoCalendario tipo={t} /> {TIPOS_CALENDARIO[t]}
-            </label>
+            </CampoCasilla>
           ))}
         </fieldset>
         <Campo etiqueta="Caja">

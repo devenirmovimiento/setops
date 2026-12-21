@@ -19,7 +19,7 @@ import { MODOS_MANUAL } from "@/lib/api-estacion/tipos";
 import { anclaSalida, type OpcionesSalida } from "@/lib/menu-salida";
 import { accionMenuSalida, type EstadoAccionManual } from "../estaciones/[id]/acciones";
 import { Boton, GrupoBotones } from "./boton";
-import { Campo } from "./campo";
+import { Campo, CampoCasilla } from "./campo";
 import { MensajeResultado } from "./compartidos";
 import { Plegable } from "./plegable";
 import { useAccionFormulario } from "./usar-accion-formulario";
@@ -239,9 +239,9 @@ export function MenuSalida({
                 <Campo etiqueta="Contraseña de actualización de la estación" ayuda="La del portal de configuración de la caja.">
                   <input name="clave" type="password" minLength={8} maxLength={64} autoComplete="off" disabled={enviando} />
                 </Campo>
-                <label className="casilla">
-                  <input type="checkbox" name="recordar" value="si" defaultChecked /> Recordarla en la web
-                </label>
+                <CampoCasilla etiqueta="Recordarla en la web">
+                  <input type="checkbox" name="recordar" value="si" defaultChecked />
+                </CampoCasilla>
               </div>
             )
           ) : null}

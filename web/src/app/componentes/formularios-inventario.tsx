@@ -6,7 +6,7 @@
 // servidor (src/app/inventario/acciones.ts).
 
 import { Boton } from "./boton";
-import { Campo, ConUnidad } from "./campo";
+import { Campo, CampoCasilla, ConUnidad } from "./campo";
 import { useState } from "react";
 import {
   CATEGORIAS_INSUMO,
@@ -226,12 +226,17 @@ export function FormularioMovimiento({ insumos }: { insumos: InsumoElegible[] })
         </Campo>
       </div>
       {negativo ? (
-        <label className="casilla aviso-negativo" data-aviso-negativo>
+        <CampoCasilla
+          className="aviso-negativo"
+          data-aviso-negativo
+          etiqueta={
+            quedarian !== null && insumo
+              ? `Apuntarla aunque quede en negativo (quedarían ${textoCantidad(Math.round(quedarian * 1000) / 1000, insumo.unidad)})`
+              : "Apuntarla aunque quede en negativo"
+          }
+        >
           <input type="checkbox" name="forzar" value="1" required />
-          {quedarian !== null && insumo
-            ? `Apuntarla aunque quede en negativo (quedarían ${textoCantidad(Math.round(quedarian * 1000) / 1000, insumo.unidad)})`
-            : "Apuntarla aunque quede en negativo"}
-        </label>
+        </CampoCasilla>
       ) : null}
       <div className="fila">
         <Boton type="submit" disabled={enviando}>
@@ -395,18 +400,20 @@ export function CamposGasto({
         })}
       </div>
       {faltan.length > 0 ? (
-        <label className="casilla aviso-negativo" data-aviso-negativo>
-          <input type="checkbox" name="forzar_gasto" value="1" required />
-          {`Descontarlo aunque ${faltan.length === 1 ? `«${faltan[0].nombre}» quede` : "queden"} en negativo (no hay bastante de ${faltan
+        <CampoCasilla
+          className="aviso-negativo"
+          data-aviso-negativo
+          etiqueta={`Descontarlo aunque ${faltan.length === 1 ? `«${faltan[0].nombre}» quede` : "queden"} en negativo (no hay bastante de ${faltan
             .map((f) => f.nombre)
             .join(", ")})`}
-        </label>
+        >
+          <input type="checkbox" name="forzar_gasto" value="1" required />
+        </CampoCasilla>
       ) : null}
       {receta && algo ? (
-        <label className="casilla">
+        <CampoCasilla etiqueta={`Recordarlo como el consumo habitual de «${receta}»`}>
           <input type="checkbox" name="recordar_consumo" value="1" />
-          {`Recordarlo como el consumo habitual de «${receta}»`}
-        </label>
+        </CampoCasilla>
       ) : null}
     </fieldset>
   );

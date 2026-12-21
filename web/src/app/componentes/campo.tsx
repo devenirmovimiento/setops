@@ -280,7 +280,11 @@ export function Campo({
   );
 }
 
-/** Una casilla (`<input type="checkbox">`) a la izquierda y, a su lado, la etiqueta con su ayuda. */
+/**
+ * Una casilla (`<input type="checkbox">`, o un radio suelto) a la izquierda y, a su lado, la
+ * etiqueta con su ayuda. Es la única que escribe la clase `casilla`: lo comprueba
+ * `tests/a-mano.test.ts`. Los `data-*` van a la caja (`div.casilla`).
+ */
 export function CampoCasilla({
   etiqueta,
   children,
@@ -290,13 +294,22 @@ export function CampoCasilla({
   estado,
   className,
   extra,
-}: PropsComunes & { etiqueta: ReactNode; children: ControlConProps; id?: string }) {
+  trasEtiqueta,
+  ...datos
+}: PropsComunes & {
+  etiqueta: ReactNode;
+  children: ControlConProps;
+  id?: string;
+  /** Lo que va entre la etiqueta y la ayuda, fuera de la etiqueta (la «?» de un término). */
+  trasEtiqueta?: ReactNode;
+} & { [dato: `data-${string}`]: string | number | boolean | undefined }) {
   const { idControl, idAyuda, idError, conProps } = useControl(children, { id, ayuda, error });
   return (
-    <div className={clases("casilla", { estado, error, className })}>
+    <div className={clases("casilla", { estado, error, className })} {...datos}>
       {conProps}
       <div>
         <label htmlFor={idControl}>{etiqueta}</label>
+        {trasEtiqueta}
         <Textos ayuda={ayuda} error={error} idAyuda={idAyuda} idError={idError} />
         {extra}
       </div>

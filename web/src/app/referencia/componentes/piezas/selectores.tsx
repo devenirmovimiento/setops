@@ -1,6 +1,6 @@
 import { BarraFiltros } from "@/app/componentes/barra-filtros";
 import { Boton } from "@/app/componentes/boton";
-import { Campo } from "@/app/componentes/campo";
+import { Campo, CampoCasilla } from "@/app/componentes/campo";
 import { Fecha } from "@/app/componentes/fecha";
 import { BotonBorrar, MenuAcciones } from "@/app/componentes/menu-acciones";
 import { SelectorSegmentado } from "@/app/componentes/selector-segmentado";
@@ -78,12 +78,12 @@ export function CatalogoSelectores({ ruta }: PropsPieza) {
             </Campo>
             <fieldset>
               <legend>Tipo</legend>
-              <label className="casilla">
-                <input type="checkbox" name="tipo" value="nota" defaultChecked /> Nota
-              </label>
-              <label className="casilla">
-                <input type="checkbox" name="tipo" value="cosecha" /> Cosecha
-              </label>
+              <CampoCasilla etiqueta="Nota">
+                <input type="checkbox" name="tipo" value="nota" defaultChecked />
+              </CampoCasilla>
+              <CampoCasilla etiqueta="Cosecha">
+                <input type="checkbox" name="tipo" value="cosecha" />
+              </CampoCasilla>
             </fieldset>
           </BarraFiltros>
         </Ejemplo>

@@ -30,7 +30,7 @@ import { useBaseEditable } from "./usar-base-editable";
 import { AyudaTermino } from "./ayuda-termino";
 import { Boton } from "./boton";
 import { BarraAplicar } from "./barra-aplicar";
-import { Campo } from "./campo";
+import { Campo, CampoCasilla } from "./campo";
 import { Plegable } from "./plegable";
 import { Aviso } from "./aviso";
 import { useAccionFormulario } from "./usar-accion-formulario";
@@ -358,16 +358,15 @@ export function FormularioConsignas({
             <Aviso tono="aviso" como="p" data-aviso-ciclo>
               {AVISO_LIMITE_CICLO}
             </Aviso>
-            <label className="casilla">
+            <CampoCasilla etiqueta="Usar la variante de noche">
               <input
                 type="checkbox"
                 name="noche_activa"
                 value="si"
                 checked={noche.activa}
                 onChange={(e) => setNoche((n) => ({ ...n, activa: e.target.checked }))}
-              />{" "}
-              Usar la variante de noche
-            </label>
+              />
+            </CampoCasilla>
             <div className="campos">
               <Campo etiqueta="Empieza el día">
                 <input

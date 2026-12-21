@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "@/app/componentes/enlace";
 import { BotonEnlace } from "@/app/componentes/boton";
+import { CampoCasilla } from "@/app/componentes/campo";
 import { listarCultivos } from "@/lib/cultivos";
 import { listarEstaciones } from "@/lib/estaciones";
 import {
@@ -86,17 +87,21 @@ export default async function HojaDeEtiquetas({
               <fieldset className="eleccion-etiquetas" data-eleccion="cultivos">
                 <legend>Cultivos</legend>
                 {cultivos.map((c) => (
-                  <label key={c.id} className="casilla">
+                  <CampoCasilla
+                    key={c.id}
+                    etiqueta={
+                      <>
+                        {c.nombre}
+                        <span className="meta">
+                          {" "}
+                          · {c.estacion_nombre}
+                          {c.fin === null ? "" : " · cerrado"}
+                        </span>
+                      </>
+                    }
+                  >
                     <input type="checkbox" name="ids" value={c.id} defaultChecked={elegidos.includes(c.id)} />
-                    <span>
-                      {c.nombre}
-                      <span className="meta">
-                        {" "}
-                        · {c.estacion_nombre}
-                        {c.fin === null ? "" : " · cerrado"}
-                      </span>
-                    </span>
-                  </label>
+                  </CampoCasilla>
                 ))}
               </fieldset>
             ) : null}
@@ -104,10 +109,9 @@ export default async function HojaDeEtiquetas({
               <fieldset className="eleccion-etiquetas" data-eleccion="estaciones">
                 <legend>Estaciones</legend>
                 {estaciones.map((e) => (
-                  <label key={e.id} className="casilla">
+                  <CampoCasilla key={e.id} etiqueta={e.nombre}>
                     <input type="checkbox" name="estaciones" value={e.id} defaultChecked={elegidas.includes(e.id)} />
-                    <span>{e.nombre}</span>
-                  </label>
+                  </CampoCasilla>
                 ))}
               </fieldset>
             ) : null}

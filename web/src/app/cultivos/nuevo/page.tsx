@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import Link from "@/app/componentes/enlace";
 import { Boton } from "@/app/componentes/boton";
-import { Campo } from "@/app/componentes/campo";
+import { Campo, CampoCasilla } from "@/app/componentes/campo";
 import {
   PASOS_ASISTENTE,
   cajasAsistente,
@@ -401,7 +401,7 @@ function PasoConQue({
                 ["lote", "Lote externo"],
               ] as const
             ).map(([valor, texto]) => (
-              <label key={valor} className="casilla">
+              <CampoCasilla key={valor} etiqueta={texto}>
                 <input
                   type="radio"
                   name="origen_tipo"
@@ -409,8 +409,7 @@ function PasoConQue({
                   defaultChecked={o.tipo === valor}
                   disabled={valor === "cultivo" && origenes.length === 0}
                 />
-                <span>{texto}</span>
-              </label>
+              </CampoCasilla>
             ))}
           </div>
           {/* Sin JavaScript se ven los dos grupos; con :has(), solo el del tipo marcado. */}

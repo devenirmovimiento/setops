@@ -3,7 +3,7 @@
 // (src/lib/diario-filtro.ts). Lo resuelve el servidor (src/lib/diario.ts).
 
 import Link from "./enlace";
-import { Campo } from "./campo";
+import { Campo, CampoCasilla } from "./campo";
 import { TIPOS_ANOTACION, type TipoAnotacion } from "@/lib/cultivos";
 import { hayFiltro, type FiltroDiario } from "@/lib/diario-filtro";
 import { BarraFiltros } from "./barra-filtros";
@@ -80,15 +80,13 @@ export function FiltroDiarioFormulario({
       <fieldset>
         <legend>Tipo</legend>
         {(Object.keys(TIPOS_ANOTACION) as TipoAnotacion[]).map((t) => (
-          <label key={t} className="casilla">
+          <CampoCasilla key={t} etiqueta={TIPOS_ANOTACION[t]}>
             <input type="checkbox" name="tipo" value={t} defaultChecked={filtro.tipos.includes(t)} />
-            {TIPOS_ANOTACION[t]}
-          </label>
+          </CampoCasilla>
         ))}
-        <label className="casilla">
+        <CampoCasilla etiqueta="Solo con fotos">
           <input type="checkbox" name="fotos" value="1" defaultChecked={filtro.soloFotos} />
-          Solo con fotos
-        </label>
+        </CampoCasilla>
       </fieldset>
     </BarraFiltros>
   );

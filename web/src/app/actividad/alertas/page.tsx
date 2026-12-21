@@ -4,6 +4,7 @@ import { AutoRefresco } from "@/app/componentes/auto-refresco";
 import { Boton } from "@/app/componentes/boton";
 import { BotonConfirmar } from "@/app/componentes/boton-confirmar";
 import { CabeceraSeccion } from "@/app/componentes/cabecera-seccion";
+import { CampoCasilla } from "@/app/componentes/campo";
 import { Chip } from "@/app/componentes/chip";
 import { Ayuda, EstadoVacio, Seccion } from "@/app/componentes/compartidos";
 import { Fecha } from "@/app/componentes/fecha";
@@ -91,10 +92,9 @@ function Posponer({ alerta, ahora_s, zona, hayCanales }: { alerta: AlertaDelCent
           </Boton>
         </div>
         {alerta.gravedad === "grave" && hayCanales ? (
-          <label className="casilla">
+          <CampoCasilla etiqueta="Silenciar también los recordatorios por el canal de aviso (es grave: si no, se sigue recordando)">
             <input type="checkbox" name="silenciar" value="1" />
-            Silenciar también los recordatorios por el canal de aviso (es grave: si no, se sigue recordando)
-          </label>
+          </CampoCasilla>
         ) : null}
         <p className="meta">«Hasta mañana» y «hasta el día» vuelven a las {HORA_VUELTA}:00. Si se arregla antes, se resuelve sola.</p>
       </form>

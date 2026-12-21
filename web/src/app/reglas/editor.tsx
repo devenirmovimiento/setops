@@ -212,9 +212,9 @@ export function EditorRegla({
           {`Una o varias. En los textos puedes usar ${HUECOS_TEXTO}. Una regla nunca enciende ni apaga nada ni cambia consignas: eso lo decide la caja.`}
         </p>
         <div className="accion-regla" data-accion-regla="tarea">
-          <label className="casilla">
-            <input type="checkbox" name="acc_tarea" value="1" checked={conTarea} onChange={(e) => setConTarea(e.target.checked)} /> Crear una tarea
-          </label>
+          <CampoCasilla etiqueta="Crear una tarea">
+            <input type="checkbox" name="acc_tarea" value="1" checked={conTarea} onChange={(e) => setConTarea(e.target.checked)} />
+          </CampoCasilla>
           {conTarea ? (
             <div className="campos aparece">
               <Campo etiqueta="Qué hay que hacer" className="campo-ancho">
@@ -232,9 +232,9 @@ export function EditorRegla({
           ) : null}
         </div>
         <div className="accion-regla" data-accion-regla="aviso">
-          <label className="casilla">
-            <input type="checkbox" name="acc_aviso" value="1" checked={conAviso} onChange={(e) => setConAviso(e.target.checked)} /> Mandar un aviso
-          </label>
+          <CampoCasilla etiqueta="Mandar un aviso">
+            <input type="checkbox" name="acc_aviso" value="1" checked={conAviso} onChange={(e) => setConAviso(e.target.checked)} />
+          </CampoCasilla>
           {conAviso ? (
             <Campo
               etiqueta="Texto del aviso"
@@ -246,9 +246,9 @@ export function EditorRegla({
           ) : null}
         </div>
         <div className="accion-regla" data-accion-regla="anotar">
-          <label className="casilla">
-            <input type="checkbox" name="acc_anotar" value="1" checked={conAnotar} onChange={(e) => setConAnotar(e.target.checked)} /> Anotar en el diario
-          </label>
+          <CampoCasilla etiqueta="Anotar en el diario">
+            <input type="checkbox" name="acc_anotar" value="1" checked={conAnotar} onChange={(e) => setConAnotar(e.target.checked)} />
+          </CampoCasilla>
           {conAnotar ? (
             <Campo
               etiqueta="Texto de la anotación"
