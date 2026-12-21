@@ -9,6 +9,20 @@ publica: [docs/publicar.md](docs/publicar.md).
 
 ## Sin publicar
 
+- (firmware 0.30.0) **La contraseña de actualización se cambia o se quita por la API, sin el
+  portal.** `PUT /api/clave` (capacidad `cambiar_clave`) con la contraseña actual en
+  `Authorization: Bearer` y `{"nueva": "..."}` la cambia (mismas reglas que el portal: de 8 a
+  64 caracteres sin espacios ni tildes) y con `{"nueva": null}` la quita. La nueva vale desde
+  la siguiente petición y, si el token de las escrituras estaba activado, pasa a ser el token.
+  Quitarla desactiva la actualización por WiFi (`ota.habilitado: false`), apaga la protección
+  de las escrituras (`auth: "ninguna"`) y deja sin prueba de salidas ni modo manual; lo que
+  estuviera encendido a mano vuelve al control automático. **Quitada, no vuelve sola**: queda
+  una marca en la NVS (`ota_quitada`) y un binario con `OTA_CLAVE` en `secrets.h` ya no la
+  reinstala al arrancar; el portal puede volver a poner una, y ahora también quitar la de
+  `secrets.h`. Sin contraseña en la estación la ruta responde `403` (ponerla sigue siendo
+  cosa del portal), y tras 5 intentos seguidos con una contraseña mala, `429` durante 60 s.
+  La contraseña no sale en ninguna respuesta ni por el puerto serie. El simulador lo imita
+  (`--sin-cambiar-clave` para un firmware anterior).
 - (web) **«Tareas»: «Mañana» a la vista, la fase una sola vez y sin fila para el «⋯».** En
   `/tareas`, en la estación y en el cultivo, cada pendiente lleva «Mañana» junto al «⋯», en la
   fila del título (posponer una semana, editar y borrar siguen en el menú). La línea de datos

@@ -201,6 +201,13 @@ bool cambiar_nombre(const std::string& nombre) {
   return anunciado;
 }
 
+void cambiar_auth(const std::string& auth) {
+  if (auth == auth_estacion) return;
+  auth_estacion = auth;
+  // Con el servicio ya anunciado, volver a poner el registro TXT cambia su valor.
+  if (mdns_listo) MDNS.addServiceTxt("_setops", "_tcp", "auth", auth.c_str());
+}
+
 bool conectada() { return WiFi.status() == WL_CONNECTED; }
 
 const setops::SeguimientoRed& seguimiento() { return caidas; }

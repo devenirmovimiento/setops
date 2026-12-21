@@ -26,6 +26,7 @@ void enviar(const setops::Respuesta& respuesta) {
   if (!respuesta.autenticar.empty()) {
     web.sendHeader("WWW-Authenticate", respuesta.autenticar.c_str());
   }
+  if (respuesta.reintentar_s > 0) web.sendHeader("Retry-After", String(respuesta.reintentar_s));
   // El cuerpo sale tal cual, sin copiarlo antes a un String: una página de
   // /api/historial son varios KiB y no hace falta tenerla dos veces en memoria.
   web.setContentLength(respuesta.cuerpo.size());
@@ -252,7 +253,8 @@ const SalidaPortal SALIDAS_PORTAL[] = {
 String html(const String& texto) { return setops::escapar_html(texto.c_str()).c_str(); }
 
 // Contraseña de actualización de secrets.h, si es la que está en vigor: la que usa la API
-// cuando la NVS no tiene ninguna. Vacía si no hay o si la tapa la de la NVS.
+// cuando la NVS no tiene ninguna. Vacía si no hay, si la tapa la de la NVS o si se quitó a
+// propósito (entonces `clave_actualizacion` ya está vacía).
 std::string clave_ota_fija() {
   if (entorno_api == nullptr || !almacen::leer_clave_ota().empty()) return "";
   return entorno_api->clave_actualizacion;
@@ -284,7 +286,7 @@ void pagina_portal(const String& error) {
             "<label><input type=\"checkbox\" name=\"calentador\" value=\"1\"";
   if (almacen::leer_calentador()) pagina += " checked";
   bool hay_clave_ota = !almacen::leer_clave_ota().empty();
-  // La de secrets.h no se puede quitar desde aquí, pero cambiarla también pide saberla.
+  // La de secrets.h también se cambia y se quita desde aquí, sabiéndola.
   bool pide_clave_actual = hay_clave_ota || !clave_ota_fija().empty();
   pagina += "> Esta caja lleva calentador</label>";
   uint8_t polaridad = almacen::leer_polaridad();
@@ -331,7 +333,7 @@ void pagina_portal(const String& error) {
               "la casilla de abajo o para cambiar la polaridad de una salida. La WiFi, el "
               "nombre, el calentador y el fuera de servicio se cambian sin ella.</small>";
   }
-  if (hay_clave_ota) {
+  if (pide_clave_actual) {
     pagina += "<label><input type=\"checkbox\" name=\"ota_quitar\" value=\"1\"> Quitar la "
               "contraseña y desactivar la actualización por WiFi</label>";
   }
@@ -393,7 +395,8 @@ void guardar_portal() {
     guardado = almacen::guardar_wifi(ssid, cambios.clave.c_str());
   }
   if (guardado && cambios.clave_ota == setops::CambioClaveOta::borrar) {
-    guardado = almacen::borrar_clave_ota();
+    // Con la marca de «quitada a propósito»: la de secrets.h no vuelve al arrancar.
+    guardado = almacen::quitar_clave_ota();
   } else if (guardado && cambios.clave_ota == setops::CambioClaveOta::guardar) {
     guardado = almacen::guardar_clave_ota(cambios.clave_ota_nueva);
   }

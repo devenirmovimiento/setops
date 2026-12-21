@@ -91,6 +91,12 @@ void iniciar(const std::string& clave) {
                                : "[ota] Actualización por WiFi habilitada");
 }
 
+void cambiar_clave(const std::string& clave) {
+  if (actualizacion) actualizacion->cambiar_clave(clave);
+  Serial.println(clave.empty() ? "[ota] Contraseña quitada: actualización por WiFi desactivada"
+                               : "[ota] Contraseña de actualización cambiada");
+}
+
 setops::ActualizacionOta& subida() { return *actualizacion; }
 
 void atender(uint32_t uptime_s) {

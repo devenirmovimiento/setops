@@ -84,12 +84,10 @@ CambiosPortal validar_portal(const FormularioPortal& formulario, const EstadoPor
   }
 
   // El token de la API es la contraseña de actualización: sin una no hay qué pedir, y
-  // decir que sí dejaría la API abierta creyendo que está protegida. La de secrets.h
-  // cuenta solo si no hay ninguna en la NVS (el portal no la quita).
-  bool clave_fija = !estado.clave_ota_fija.empty() && !clave_guardada;
+  // decir que sí dejaría la API abierta creyendo que está protegida. Quitarla quita la que
+  // haya, también la de secrets.h (queda la marca de «quitada a propósito»).
   bool habra_clave_ota =
-      clave_fija ||
-      (!formulario.quitar_ota && (!formulario.clave_ota.empty() || clave_guardada));
+      !formulario.quitar_ota && (!formulario.clave_ota.empty() || !clave_vigente.empty());
   if (formulario.api_protegida && !habra_clave_ota) {
     return error("Para proteger los cambios hace falta una contraseña de actualización: "
                  "escríbela o desmarca esa casilla.");
