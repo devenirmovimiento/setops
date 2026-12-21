@@ -2,7 +2,11 @@
 // Expect: 100-continue, las comprobaciones previas, la espera a que la estación vuelva,
 // el evento y que la contraseña no se guarda en ningún sitio.
 
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import type { DatabaseSync } from "node:sqlite";
+import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ClienteEstacion } from "@/lib/api-estacion/cliente";
 import { enviarFirmware, md5Hex, TAMANO_MAXIMO_FIRMWARE } from "@/lib/api-estacion/ota";
@@ -287,4 +291,55 @@ describe("la contraseña no se guarda en ningún sitio", () => {
     expect(mala.mensaje).not.toContain(CLAVE_MALA);
     expect(buena.mensaje).not.toContain(CLAVE);
   }, 20_000);
+});
+
+describe("la sección «Firmware» del panel", () => {
+  let carpeta: string;
+  const anterior = process.env.SETOPS_FIRMWARE_DIR;
+  beforeEach(() => {
+    carpeta = mkdtempSync(path.join(tmpdir(), "setops-firmware-"));
+  });
+  afterEach(() => {
+    rmSync(carpeta, { recursive: true, force: true });
+    if (anterior === undefined) delete process.env.SETOPS_FIRMWARE_DIR;
+    else process.env.SETOPS_FIRMWARE_DIR = anterior;
+  });
+
+  const pintar = async (version: string) => {
+    const { SeccionFirmware } = await import("@/app/estaciones/[id]/secciones/mantenimiento");
+    const ctx = {
+      estacion: { id: 1, capacidades: ["ota"], version_firmware: version, tiene_clave_ota: false, ota_auto: false },
+      vivo: { estado: null },
+    } as unknown as Parameters<typeof SeccionFirmware>[0]["ctx"];
+    return renderToStaticMarkup(SeccionFirmware({ ctx }));
+  };
+  /** Sin el plegable de la subida a mano, que se pinta cerrado. */
+  const sinSubida = (html: string) => html.replace(/<details[^>]*>(?:(?!<\/details>)[\s\S])*?Subir un archivo de firmware a mano[\s\S]*?<\/details>/, "");
+  const avisosAmbar = (html: string) => html.match(/<div[^>]*data-tono="aviso"/g) ?? [];
+
+  it("sin nada que actualizar, ni el aviso ámbar (solo dentro del plegable de la subida)", async () => {
+    delete process.env.SETOPS_FIRMWARE_DIR;
+    const sinCarpeta = await pintar("0.28.0");
+    expect(sinCarpeta).toContain("data-sin-carpeta");
+    expect(avisosAmbar(sinSubida(sinCarpeta))).toEqual([]);
+    expect(sinCarpeta).toContain("Subir un archivo de firmware a mano");
+    // Dentro del plegable de la subida, sí: ahí se actualiza.
+    expect(avisosAmbar(sinCarpeta)).toHaveLength(1);
+
+    process.env.SETOPS_FIRMWARE_DIR = carpeta;
+    writeFileSync(path.join(carpeta, "setops-firmware-0.28.0.bin"), imagen("0.28.0"));
+    const alDia = await pintar("0.28.0");
+    expect(alDia).toContain("data-al-dia");
+    expect(avisosAmbar(sinSubida(alDia))).toEqual([]);
+  });
+
+  it("con una versión pendiente, el aviso va junto al botón de actualizar", async () => {
+    process.env.SETOPS_FIRMWARE_DIR = carpeta;
+    writeFileSync(path.join(carpeta, "setops-firmware-0.29.0.bin"), imagen("0.29.0"));
+    const html = sinSubida(await pintar("0.28.0"));
+    const bloque = /<div data-actualizacion="0\.29\.0">[\s\S]*$/.exec(html)?.[0] ?? "";
+    expect(bloque).toMatch(/<div[^>]*data-tono="aviso"[^>]*data-aviso-actualizar/);
+    expect(bloque).toContain("Mientras se actualiza, la caja no regula");
+    expect(avisosAmbar(html)).toHaveLength(1);
+  });
 });

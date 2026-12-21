@@ -9,6 +9,13 @@ publica: [docs/publicar.md](docs/publicar.md).
 
 ## Sin publicar
 
+- (web) **«Mantenimiento» dibuja cuánto falta, y el aviso del firmware solo sale cuando se va a
+  actualizar.** Cada tarjeta lleva una barra del uso hasta su recordatorio (lejos, «pronto»
+  desde el 80 % y «toca ya»), dice primero lo que falta («Faltan 481 h») y en pequeño el uso
+  desde la última vez y el aviso; las vencidas van primero y después las más avanzadas. En
+  «Firmware», el aviso ámbar de «Mientras se actualiza, la caja no regula» va junto al botón de
+  la versión pendiente y dentro de «Subir un archivo de firmware a mano», no cuando no hay nada
+  que actualizar. Componente nuevo `BarraProgreso`, en el catálogo.
 - (web) **En «Histórico», las alertas y notas del periodo se listan una vez, no bajo cada gráfica.**
   La misma línea «Alerta: toca rellenar el depósito, 21 dic, 13:00» salía cuatro veces; ahora va
   una sola, bajo las gráficas, con el título «Alertas y diario del periodo» y el aviso de las

@@ -1,5 +1,8 @@
-// Sección «Mantenimiento» del panel de una estación (subsección «Mantenimiento»): una fila por
-// tarea con la última vez, el uso desde entonces, lo que falta y «Hecho hoy». Y los avisos
+// Sección «Mantenimiento» del panel de una estación (subsección «Mantenimiento»): una tarjeta
+// por tarea, de la más urgente a la que menos, con lo que falta, una barra del uso hasta el
+// recordatorio (`BarraProgreso`: lejos, «pronto» desde el 80 % y «toca ya», estos dos en ámbar),
+// el uso desde la
+// última vez y «Hecho hoy». Y los avisos
 // de lo vencido, que salen arriba en los dos modos.
 
 import Link from "./enlace";
@@ -12,6 +15,7 @@ import { Ayuda, Seccion } from "./compartidos";
 import { Boton } from "./boton";
 import { Aviso, ListaAvisos } from "./aviso";
 import { Tarjeta } from "./tarjeta";
+import { BarraProgreso, porcentajeDe } from "./barra-progreso";
 import { formatearFecha, formatoFecha } from "@/lib/fechas";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { apuntarMantenimiento } from "../actividad/alertas/acciones";
@@ -49,17 +53,83 @@ function umbralCorto(valor: number, unidad: EstadoMantenimiento["unidad"], conAr
   return conArticulo ? `${unidad === "dias" ? "a los" : "a las"} ${texto}` : texto;
 }
 
+/** Dónde va cada mantenimiento respecto a su recordatorio. `null` sin recordatorio. */
+export interface AvanceMantenimiento {
+  /** Uso sobre el umbral, de 0 a 100 (100 si ya ha vencido). */
+  porcentaje: number;
+  /** Lejos del aviso, cerca (desde el 80 %) o vencido. */
+  estado: "lejos" | "cerca" | "vencido";
+}
+
+/** Desde qué porcentaje del umbral un mantenimiento está «cerca» (sale «pronto»). */
+export const CERCA_DESDE_PCT = 80;
+
+export function avanceMantenimiento(e: EstadoMantenimiento): AvanceMantenimiento | null {
+  if (e.umbral === null) return null;
+  if (e.vencido) return { porcentaje: 100, estado: "vencido" };
+  const porcentaje = porcentajeDe(e.uso, e.umbral);
+  return { porcentaje, estado: porcentaje >= CERCA_DESDE_PCT ? "cerca" : "lejos" };
+}
+
+/**
+ * Las tarjetas en el orden en que piden atención: lo vencido primero, luego de más a menos
+ * avanzado, y al final lo que no tiene recordatorio. A igualdad, el orden de siempre.
+ */
+export function ordenarMantenimientos(estado: EstadoMantenimiento[]): EstadoMantenimiento[] {
+  const peso = (e: EstadoMantenimiento) => {
+    const a = avanceMantenimiento(e);
+    return a === null ? -1 : a.estado === "vencido" ? 1_000 : a.porcentaje;
+  };
+  return estado
+    .map((e, i) => ({ e, i, p: peso(e) }))
+    .sort((x, y) => y.p - x.p || x.i - y.i)
+    .map(({ e }) => e);
+}
+
+const TEXTO_BARRA: Record<AvanceMantenimiento["estado"], (pct: number) => { texto: string; valor: string }> = {
+  lejos: (pct) => ({ texto: `${pct} %`, valor: `${pct} %` }),
+  cerca: (pct) => ({ texto: `${pct} % · pronto`, valor: `${pct} %, pronto` }),
+  vencido: () => ({ texto: "toca ya", valor: "100 %, toca ya" }),
+};
+
+/** La barra del uso hasta el recordatorio; sin recordatorio, nada. */
+function BarraMantenimiento({ e }: { e: EstadoMantenimiento }) {
+  const avance = avanceMantenimiento(e);
+  if (avance === null) return null;
+  const { texto, valor } = TEXTO_BARRA[avance.estado](avance.porcentaje);
+  return (
+    <BarraProgreso
+      porcentaje={avance.porcentaje}
+      etiqueta={`${e.nombre}: uso hasta el aviso`}
+      texto={texto}
+      textoValor={valor}
+      // Lo vencido, en el tono de su alerta (gravedad «aviso») y del borde de su tarjeta: lo
+      // distingue de lo cercano que va lleno y que dice «toca ya».
+      tono={avance.estado === "lejos" ? "normal" : "aviso"}
+    />
+  );
+}
+
+/** Lo que la barra no dice: cuánto falta («Faltan 481 h»), o que toca ya y cuánto se ha pasado. */
 function Falta({ e }: { e: EstadoMantenimiento }) {
   if (e.umbral === null) {
     return <>{e.tipo === "deposito" ? "Sin recordatorio: define abajo lo que aguanta el depósito." : "Sin recordatorio."}</>;
   }
-  if (e.vencido) return <strong>Toca ya (aviso {umbralCorto(e.umbral, e.unidad)}).</strong>;
+  if (e.vencido) {
+    const pasado = e.falta !== null && e.falta < 0 ? -e.falta : 0;
+    const textoPasado = pasado > 0 && !(e.unidad === "dias" && Math.floor(pasado) === 0) ? umbralCorto(pasado, e.unidad, false) : null;
+    return (
+      <>
+        <strong>Toca ya</strong>
+        {textoPasado ? ` · ${textoPasado} de más` : null}
+      </>
+    );
+  }
   // En días, lo que falta se redondea hacia arriba: con medio día por delante no faltan «0 días».
   const falta = e.unidad === "dias" ? Math.ceil(e.falta!) : e.falta!;
   return (
     <>
-      {falta === 1 && e.unidad === "dias" ? "Falta" : "Faltan"} {umbralCorto(falta, e.unidad, false)} (aviso{" "}
-      {umbralCorto(e.umbral, e.unidad)}).
+      {falta === 1 && e.unidad === "dias" ? "Falta" : "Faltan"} {umbralCorto(falta, e.unidad, false)}
     </>
   );
 }
@@ -182,27 +252,22 @@ export function SeccionMantenimiento({
       }
     >
       <ul className="mantenimientos">
-        {estado.map((e) => (
+        {ordenarMantenimientos(estado).map((e) => (
           <Tarjeta como="li" key={e.tipo} variante={e.vencido ? "aviso" : "normal"} data-tipo={e.tipo} data-vencido={e.vencido || undefined} titulo={e.nombre} nivel={3}>
-            <p className="meta">
-              {e.ultimo ? (
-                <>
-                  Última vez: <time dateTime={new Date(e.ultimo.fecha * 1000).toISOString()}>{fecha(e.ultimo.fecha, zona)}</time>
-                  {e.ultimo.origen === "calibracion" ? " (recalibración desde el panel)" : ""}
-                  {e.ultimo.nota ? ` · ${e.ultimo.nota}` : ""}
-                </>
-              ) : (
-                "Nunca apuntado."
-              )}
+            <p className="mantenimiento-falta" data-falta>
+              <Falta e={e} />
             </p>
-            <p>
-              <span data-uso>{textoUso(e.uso, e.unidad)}</span> desde entonces. <Falta e={e} />
+            <BarraMantenimiento e={e} />
+            <p className="meta">
+              <span data-uso>{textoUso(e.uso, e.unidad)}</span> desde {e.ultimo === null ? "el alta, el" : "el"}{" "}
+              <time dateTime={new Date(e.desde * 1000).toISOString()}>{fecha(e.desde, zona)}</time>
+              {e.ultimo === null ? " · nunca apuntado" : e.ultimo.origen === "calibracion" ? " (recalibración desde el panel)" : ""}
+              {e.ultimo?.nota ? ` · ${e.ultimo.nota}` : ""}
+              {e.umbral !== null ? ` · aviso ${umbralCorto(e.umbral, e.unidad)}` : ""}
               {e.vencido && pospuestos[e.tipo] !== undefined ? (
                 <>
-                  {" "}
-                  <span className="meta" data-pospuesto>
-                    Pospuesto hasta el {hastaCuando(pospuestos[e.tipo]!, zona)}.
-                  </span>
+                  {" · "}
+                  <span data-pospuesto>Pospuesto hasta el {hastaCuando(pospuestos[e.tipo]!, zona)}.</span>
                 </>
               ) : null}
             </p>

@@ -268,8 +268,9 @@ describe("con la estación", () => {
     const html = renderToStaticMarkup(SeccionMantenimiento({ estacionId: caja, estado, deposito_h: null, zona: "Europe/Madrid" }));
     expect(html).toContain('id="mantenimiento"');
     expect(html).toMatch(/data-tipo="limpieza" data-vencido="true"/);
-    expect(html).toContain("Toca ya (aviso a los 30 días).");
-    expect(html).toContain("Faltan 140 días (aviso a los 180 días).");
+    expect(html).toMatch(/<strong>Toca ya<\/strong> · 10 días de más/);
+    expect(html).toMatch(/>Faltan 140 días</);
+    expect(html).toContain(" · aviso a los 180 días");
     expect(html).toContain("Sin recordatorio: define abajo lo que aguanta el depósito.");
     expect(html.match(/>Hecho hoy</g)).toHaveLength(5);
     const avisos = renderToStaticMarkup(AvisosMantenimiento({ estado, enlace: "/estaciones/1?vista=profundo#mantenimiento" }));
@@ -277,5 +278,71 @@ describe("con la estación", () => {
     expect(avisos).toContain(">Apuntarlo</a>");
     expect(avisos).toContain('href="/estaciones/1?vista=profundo#mantenimiento"');
     expect(AvisosMantenimiento({ estado: estadoMantenimiento(caja, { db, ahora: (ALTA + DIA) * 1000 }), enlace: "" })).toBeNull();
+  });
+});
+
+describe("tarjetas con barra de progreso", () => {
+  /** Un estado de mantenimiento a mano, sin pasar por la base. */
+  const estadoDe = (
+    tipo: EstadoMantenimiento["tipo"],
+    uso: number,
+    umbral: number | null,
+    unidad: EstadoMantenimiento["unidad"] = "h_ventilador",
+  ): EstadoMantenimiento => ({
+    tipo,
+    nombre: `Mantenimiento ${tipo}`,
+    accion: tipo,
+    unidad,
+    ultimo: { fecha: Date.UTC(2026, 11, 9, 10) / 1000, nota: "", origen: "mantenimiento" },
+    desde: Date.UTC(2026, 11, 9, 10) / 1000,
+    uso,
+    umbral,
+    falta: umbral === null ? null : umbral - uso,
+    vencido: umbral !== null && uso >= umbral,
+  });
+  const pintar = async (estado: EstadoMantenimiento[]) => {
+    const { SeccionMantenimiento } = await import("../src/app/componentes/seccion-mantenimiento");
+    return renderToStaticMarkup(SeccionMantenimiento({ estacionId: caja, estado, deposito_h: null, zona: "Europe/Madrid" }));
+  };
+  /** El trozo de una tarjeta, por su tipo. */
+  const tarjeta = (html: string, tipo: string) => new RegExp(`<li[^>]*data-tipo="${tipo}"[\\s\\S]*?</li>`).exec(html)?.[0] ?? "";
+
+  it("al 4 % (19 de 500 h), la barra dice 4; vencida, 100 y «toca ya»; sin umbral, sin barra", async () => {
+    const html = await pintar([estadoDe("filtro", 19, 500), estadoDe("limpieza", 40, 30, "dias"), estadoDe("deposito", 3, null, "h_atomizador")]);
+    const filtro = tarjeta(html, "filtro");
+    expect(filtro).toMatch(/role="progressbar"[^>]*aria-valuenow="4"/);
+    expect(filtro).toMatch(/data-barra-progreso="4"/);
+    expect(filtro).toMatch(/data-tono="normal"/);
+    // La frase, a lo que la barra no dice: lo que falta, y en secundario el uso, desde cuándo y el aviso.
+    expect(filtro).toContain(">Faltan 481 h</p>");
+    expect(filtro).toMatch(/<span data-uso="true">19 h de ventilador<\/span> desde el <time[^>]*>9 dic 2026<\/time> · aviso a las 500 h/);
+    const limpieza = tarjeta(html, "limpieza");
+    expect(limpieza).toMatch(/role="progressbar"[^>]*aria-valuenow="100"/);
+    expect(limpieza).toMatch(/aria-valuetext="100 %, toca ya"/);
+    expect(limpieza).toMatch(/aria-hidden="true">toca ya<\/span>/);
+    expect(limpieza).toMatch(/data-tono="aviso"/);
+    const deposito = tarjeta(html, "deposito");
+    expect(deposito).not.toContain("progressbar");
+    expect(deposito).toContain("Sin recordatorio: define abajo lo que aguanta el depósito.");
+  });
+
+  it("desde el 80 % sale «pronto», en el tono del aviso", async () => {
+    const html = await pintar([estadoDe("filtro", 420, 500)]);
+    expect(html).toMatch(/aria-valuenow="84"/);
+    expect(html).toMatch(/aria-valuetext="84 %, pronto"/);
+    expect(html).toMatch(/>84 % · pronto<\/span>/);
+    expect(html).toMatch(/data-tono="aviso"/);
+  });
+
+  it("las vencidas van primero; después, de más a menos avanzadas, y lo que no tiene umbral al final", async () => {
+    const html = await pintar([
+      estadoDe("deposito", 3, null, "h_atomizador"),
+      estadoDe("filtro", 19, 500),
+      estadoDe("discos", 2_700, 3_000, "h_atomizador"),
+      estadoDe("calibracion_co2", 200, 180, "dias"),
+      estadoDe("limpieza", 40, 30, "dias"),
+    ]);
+    const orden = [...html.matchAll(/<li[^>]*data-tipo="([^"]+)"/g)].map((m) => m[1]);
+    expect(orden).toEqual(["calibracion_co2", "limpieza", "discos", "filtro", "deposito"]);
   });
 });

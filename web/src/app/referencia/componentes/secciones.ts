@@ -48,6 +48,7 @@ export const SECCIONES_CATALOGO = [
   { id: "oleadas-comparar", titulo: "Oleadas de varios cultivos" },
   { id: "linea-de-vida", titulo: "Línea de vida de un cultivo" },
   { id: "foco-cultivo", titulo: "Cabecera de un cultivo y avance de fase" },
+  { id: "barra-progreso", titulo: "Barra de progreso" },
   { id: "actividad", titulo: "Actividad de las salidas" },
   { id: "micelio", titulo: "Actividad del micelio" },
   { id: "ciclo", titulo: "Ciclo día y noche" },

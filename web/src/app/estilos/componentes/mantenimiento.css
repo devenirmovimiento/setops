@@ -19,6 +19,11 @@
   color: var(--aviso);
 }
 
+/* Lo que falta («Faltan 481 h», «Toca ya»): lo primero que se lee, encima de su barra. */
+.mantenimiento-falta {
+  font-weight: var(--peso-medio);
+}
+
 .formulario-mantenimiento {
   display: grid;
   /* Su columna no se ensancha con el texto de la opción más larga de «Descontar del

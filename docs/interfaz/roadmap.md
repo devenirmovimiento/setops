@@ -222,6 +222,7 @@ tareas», que mandan salvo en lo de las capturas):
 - Hecho: «Cambiar la composición» pliega las salidas que no se están tocando, con su resumen.
 - Hecho: «Placa y composición» en acordeón en el móvil, con el resumen de cada sección y «Más datos» en cada ficha de salida.
 - Hecho: en «Histórico», las alertas y notas del periodo se listan una vez bajo las gráficas (`sinListaMarcas` en `Grafica`), y `/graficas` ya no repite el tipo.
+- Hecho: «Mantenimiento» con una barra de progreso por tarjeta (`BarraProgreso`), las vencidas primero, y el aviso del firmware solo junto a lo que actualiza.
 
 ## Reglas para todas las tareas
 

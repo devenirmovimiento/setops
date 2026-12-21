@@ -101,6 +101,7 @@
 @import "./estilos/componentes/arrastres.css" layer(componentes);
 @import "./estilos/componentes/ilustraciones.css" layer(componentes);
 @import "./estilos/componentes/foco-cultivo.css" layer(componentes);
+@import "./estilos/componentes/barra-progreso.css" layer(componentes);
 @import "./estilos/componentes/estado-general.css" layer(componentes);
 @import "./estilos/componentes/selector-caja.css" layer(componentes);
 @import "./estilos/componentes/lista-datos.css" layer(componentes);
