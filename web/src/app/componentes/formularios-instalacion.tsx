@@ -164,7 +164,7 @@ export function FormularioAjustes({
             estado={cambiado("altitud_m") ? "cambiado" : undefined}
             error={erroresAltitud.length ? erroresAltitud.join(" · ") : undefined}
             ayuda={erroresAltitud.length ? undefined : `${TEXTO_RANGO_ALTITUD}. Compensa la presión en la medida del CO₂.`}
-            extra={<AyudaTermino clave="altitud" />}
+            trasEtiqueta={<AyudaTermino clave="altitud" />}
           >
             <input
               id="ajuste-altitud"

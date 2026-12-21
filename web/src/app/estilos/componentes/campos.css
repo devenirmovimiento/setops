@@ -126,15 +126,33 @@
 }
 
 .casilla input {
+  flex: none;
   width: 1.1rem;
   height: 1.1rem;
   margin: var(--espacio-1) 0 0;
   accent-color: var(--acento);
 }
 
+/* Etiqueta y `trasEtiqueta` (la «?», con su propio margen) en la misma línea; la ayuda, el error y
+   `extra`, debajo. */
 .casilla > div {
   display: grid;
-  gap: var(--espacio-1);
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  column-gap: 0;
+  row-gap: var(--espacio-1);
+  min-width: 0;
+}
+
+.casilla > div > :not(label, .termino-ayuda) {
+  grid-column: 1 / -1;
+}
+
+/* La cabecera de un `Campo` con `trasEtiqueta`: la etiqueta y la «?» (con su margen) en una línea. */
+.campo-cabecera {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
 }
 
 .casilla small {
@@ -289,6 +307,7 @@
      táctil. */
   .casilla input,
   .tipos-anotacion input {
+    flex: none;
     width: 1.35rem;
     height: 1.35rem;
   }
