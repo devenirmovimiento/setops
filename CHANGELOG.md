@@ -9,6 +9,11 @@ publica: [docs/publicar.md](docs/publicar.md).
 
 ## Sin publicar
 
+- (web) **«Qué toca ahora» separa lo urgente de lo rutinario.** La cola de la portada va en
+  grupos con su rótulo: «Urgente», «Las cajas», «Tareas vencidas» y «Para hoy» (los vacíos no
+  salen, y con uno solo no hay rótulo). Lo grave lleva el fondo y el borde del peligro, no solo
+  su marca. «Lo último» deja de competir: sin la raya de color a la izquierda y con el tipo
+  («Alerta», «Incidencia») en el tono del texto secundario; `/actividad` no cambia.
 - (web) **El buscador encuentra los ajustes.** La paleta (Ctrl+K) y `/buscar` tienen un grupo
   nuevo, «Ajustes», por encima de «Páginas»: cada sección de ajustes o acciones de cada estación
   por sus palabras clave («sonda», «sustrato», «calentador», «altitud» o «calibrar» dan

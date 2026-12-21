@@ -63,8 +63,9 @@ export function CatalogoLineaActividad() {
         <>
           <code>DiasActividad</code> y <code>ListaActividad</code> (<code>lista-actividad.tsx</code>): las entradas del
           centro de actividad, con el icono y el nombre de su tipo, qué pasó, dónde (cultivo y caja, enlazados) y
-          cuándo. Lo importante lleva una raya de color a la izquierda; lo nuevo desde la última visita, el fondo
-          verde. <code>ListaActividad</code> es la de «Lo último» del panel, con fecha y hora.
+          cuándo. En la lista por días, lo importante lleva una raya de color a la izquierda; lo nuevo desde la
+          última visita, el fondo verde. <code>ListaActividad</code> es la de «Lo último» del panel, con fecha y hora,
+          y sin raya ni rótulo en color: es historia ya pasada y no compite con «Qué toca ahora».
         </>
       }
     >

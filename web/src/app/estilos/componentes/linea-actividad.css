@@ -1,7 +1,9 @@
 /* 4. Componentes · Entradas del centro de actividad (`lista-actividad.tsx`): la lista por
    días de /actividad y el bloque «Lo último» del panel. Cada entrada: icono y nombre del
-   tipo, qué pasó con dónde (cultivo y caja) y la hora. Lo importante lleva una raya de color
-   a la izquierda, además del texto del tipo: nunca solo color. */
+   tipo, qué pasó con dónde (cultivo y caja) y la hora. En /actividad, lo importante lleva una
+   raya de color a la izquierda, además del texto del tipo: nunca solo color. En «Lo último» de
+   la portada (`.compacta`), que es historia ya pasada, no: ni raya ni rótulo en color, solo el
+   icono y la palabra en el tono del texto secundario, para que no compita con «Qué toca ahora». */
 
 .entrada-actividad {
   display: grid;
@@ -17,12 +19,11 @@
   border-top: none;
 }
 
-.entrada-actividad[data-gravedad="aviso"] {
+.lista-actividad:not(.compacta) .entrada-actividad[data-gravedad="aviso"] {
   border-left-color: var(--aviso-borde);
 }
 
-.entrada-actividad[data-gravedad="grave"],
-.entrada-actividad[data-tipo="alerta"][data-gravedad="grave"] {
+.lista-actividad:not(.compacta) .entrada-actividad[data-gravedad="grave"] {
   border-left-color: var(--peligro-borde);
 }
 
@@ -44,11 +45,11 @@
   align-self: center;
 }
 
-.entrada-actividad[data-importante="1"] .tipo-actividad {
+.lista-actividad:not(.compacta) .entrada-actividad[data-importante="1"] .tipo-actividad {
   color: var(--texto);
 }
 
-.entrada-actividad[data-gravedad="grave"] .tipo-actividad {
+.lista-actividad:not(.compacta) .entrada-actividad[data-gravedad="grave"] .tipo-actividad {
   color: var(--peligro);
 }
 
