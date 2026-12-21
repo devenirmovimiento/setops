@@ -31,6 +31,11 @@
   min-width: 0;
 }
 
+/* Un ejemplo estrecho (un móvil): para enseñar lo que solo pasa cuando algo no cabe. */
+.ejemplo-estrecho {
+  max-inline-size: calc(12 * var(--espacio-7));
+}
+
 .ejemplo-nombre {
   margin: 0;
 }

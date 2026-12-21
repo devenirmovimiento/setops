@@ -61,6 +61,24 @@ export function CatalogoPestanas() {
           etiqueta="Pestañas con marcas"
         />
       </Ejemplo>
+      <Ejemplo nombre="Con más pestañas de las que caben: el borde se desvanece y trae la activa a la vista">
+        <div className="ejemplo-estrecho">
+          <CabeceraSeccion
+            titulo="caja1"
+            nivel={3}
+            pegada={false}
+            pestanas={[
+              { id: "ahora", titulo: "Ahora", href: `${RUTA_CATALOGO}#pestanas` },
+              { id: "historico", titulo: "Histórico", href: `${RUTA_CATALOGO}#grafica` },
+              { id: "mantenimiento", titulo: "Mantenimiento", href: `${RUTA_CATALOGO}#tareas`, marca: { tono: "aviso", etiqueta: "1 mantenimiento vencido" } },
+              { id: "configuracion", titulo: "Configuración", href: `${RUTA_CATALOGO}#tabla` },
+              { id: "registro", titulo: "Registro", href: `${RUTA_CATALOGO}#panel-derecho` },
+            ]}
+            actual="registro"
+            etiqueta="Pestañas que no caben"
+          />
+        </div>
+      </Ejemplo>
       <Ejemplo nombre="Con el selector de caja: el ▾ junto al nombre abre las demás">
         <CabeceraSeccion
           titulo="caja1"

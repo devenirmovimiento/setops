@@ -9,6 +9,11 @@ publica: [docs/publicar.md](docs/publicar.md).
 
 ## Sin publicar
 
+- (web) **Las pestañas del móvil enseñan que hay más y traen la activa a la vista.** Cuando la fila
+  de pestañas de una cabecera no cabe (siete en una estación a 390 px), el borde por el que sigue
+  se desvanece y, si por ahí queda fuera una pestaña con marca, enseña la forma de la más grave
+  (▲, ✕, ●). La pestaña de la página se centra al cargar y al pasar de una a otra, sin mover la
+  página en vertical. Sin JavaScript, la fila se desplaza como antes.
 - (web) **«Ahora» de una estación dice cada problema una vez y avisa cuando los datos son
   viejos.** Con la caja sin responder, la tarjeta de «Ahora» y la de «Diagnóstico» llevan un
   aviso con la hora de sus medidas («Estas medidas son de las 08:12 (hace 3 h): la caja no

@@ -431,3 +431,38 @@ describe("una tablet táctil de 1024 px", () => {
     expect(informe.join("\n"), "controles pequeños en una tablet táctil").toBe("");
   });
 });
+
+describe("las pestañas que no caben, en el móvil", () => {
+  it.skipIf(!navegador)("traen la activa a la vista sin mover la página y enseñan que hay más", { timeout: 120_000 }, async () => {
+    const p = await contexto.newPage();
+    try {
+      const estacion = primerId("SELECT id FROM estaciones ORDER BY id");
+      await p.goto(`${e.url}/estaciones/${estacion}/registro`, { waitUntil: "load" });
+      await p.waitForLoadState("networkidle").catch(() => {});
+      await p.waitForSelector("nav[data-pestanas][data-mas-izquierda], nav[data-pestanas][data-mas-derecha]");
+      const medida = await p.evaluate(() => {
+        const fila = document.querySelector("nav[data-pestanas] ul")!.getBoundingClientRect();
+        const enlace = document.querySelector("nav[data-pestanas] a[aria-current='page']")!.getBoundingClientRect();
+        const nav = document.querySelector<HTMLElement>("nav[data-pestanas]")!;
+        return {
+          dentro: enlace.left >= fila.left - 1 && enlace.right <= fila.right + 1,
+          scrollY,
+          izquierda: nav.hasAttribute("data-mas-izquierda"),
+          fondo: getComputedStyle(nav, "::before").display,
+        };
+      });
+      expect(medida.dentro, "«Registro» dentro del área visible de la fila").toBe(true);
+      expect(medida.scrollY, "la página no se desplaza en vertical").toBe(0);
+      expect(medida.izquierda, "la fila sigue por la izquierda").toBe(true);
+      expect(medida.fondo).toBe("flex");
+      // A 1440 px caben todas: ni degradado ni atributos.
+      await p.setViewportSize({ width: 1440, height: 900 });
+      await p.waitForFunction(() => {
+        const nav = document.querySelector("nav[data-pestanas]")!;
+        return !nav.hasAttribute("data-mas-izquierda") && !nav.hasAttribute("data-mas-derecha");
+      });
+    } finally {
+      await p.close();
+    }
+  });
+});
