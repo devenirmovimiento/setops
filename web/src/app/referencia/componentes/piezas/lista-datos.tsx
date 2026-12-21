@@ -10,7 +10,9 @@ export function CatalogoListaDatos() {
           Los datos de una cosa (un cultivo, una regla, un insumo, una placa) son una <code>ListaDatos</code> con un{" "}
           <code>Dato</code> por cada uno (<code>lista-datos.tsx</code>): un <code>&lt;dl&gt;</code> con su{" "}
           <code>&lt;dt&gt;</code> y su <code>&lt;dd&gt;</code>, en fila o, con <code>forma=&quot;columnas&quot;</code>, el
-          nombre a la izquierda y el valor a la derecha. Un dato sin valor dice «—».
+          nombre a la izquierda y el valor a la derecha: es el <code>orientation=&quot;horizontal&quot;</code> de Bardioc,
+          con el nombre en una columna de 10rem, y apila nombre y valor cuando la propia lista mide menos de 28rem. Un
+          dato sin valor dice «—».
         </>
       }
     >

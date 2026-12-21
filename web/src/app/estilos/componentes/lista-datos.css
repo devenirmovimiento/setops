@@ -4,12 +4,16 @@
    de una columna, el nombre en 12 px y el valor en 14: aquí, como antes, los datos en fila y el
    valor a la letra del texto. */
 
-/* `forma="fila"`: uno al lado del otro, que bajan si no caben; el nombre encima del valor. */
+/* `forma="fila"`: uno al lado del otro, que bajan si no caben; el nombre encima del valor. La
+   forma columnas es la rejilla horizontal de Bardioc: el `display: flex` no la pisa. */
 .lista-datos {
+  margin: 0;
+}
+
+.lista-datos[data-orientation="vertical"] {
   display: flex;
   flex-wrap: wrap;
   gap: var(--espacio-3) var(--espacio-7);
-  margin: 0;
 }
 
 .lista-datos dt {
@@ -26,36 +30,21 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* `forma="columnas"` (la ficha de una placa): el nombre a la izquierda, en suave, y su valor. */
+/* `forma="columnas"` (la ficha de una placa): el `DescriptionList` horizontal de Bardioc, que
+   pone el nombre en una columna propia y apila nombre y valor cuando la lista mide menos de
+   28rem. Aquí solo el ancho de esa columna (el de «Último error al guardar», el nombre más
+   largo de la ficha de una placa) y la letra: los datos en la de las cifras, y el nombre a su
+   tamaño, en suave. */
 .lista-datos-columnas {
-  display: grid;
-  grid-template-columns: minmax(8rem, max-content) 1fr;
-  gap: var(--espacio-2) var(--espacio-5);
+  --description-list-label-width: 10rem;
   font-family: var(--fuente-datos);
 }
 
-.lista-datos-columnas > div {
-  display: contents;
-}
-
-.lista-datos-columnas dt {
+.lista-datos-columnas [data-slot="description-list-label"] {
   font-size: inherit;
 }
 
-.lista-datos-columnas dd {
-  min-width: 0;
+.lista-datos-columnas [data-slot="description-list-value"] {
   font-family: inherit;
   overflow-wrap: anywhere;
-}
-
-/* Contenido estrecho: el valor va debajo de su nombre. */
-@container contenido (width <= 40rem) {
-  .lista-datos-columnas {
-    grid-template-columns: 1fr;
-    gap: 0;
-  }
-
-  .lista-datos-columnas dd {
-    margin-bottom: var(--espacio-3);
-  }
 }

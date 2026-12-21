@@ -174,6 +174,7 @@ de la sonda del sustrato, plegada dentro de «Instalación».
 - Hecho: las pestañas del móvil enseñan que hay más (degradado y marca en el borde) y traen la activa a la vista.
 - Hecho: todas las casillas con `CampoCasilla`, y `tests/a-mano.test.ts` no deja escribirlas a mano.
 - Hecho: el contador de alertas lleva el tono de su gravedad y «Sistema» cuenta lo mismo que la barra.
+- Hecho: `ListaDatos` en columnas es el `DescriptionList` horizontal de Bardioc, sin rejilla ni apilado a mano.
 
 ## Reglas para todas las tareas
 

@@ -842,7 +842,7 @@ La web no la usa directamente: la usan sus primitivas, que mantienen su API en e
 | `Campo` | `Input` y el `Textarea` de shadcn | Solo los controles de texto, número, fecha… dentro de un `Campo`: siguen siendo el mismo `<input>` o `<textarea>`, con sus atributos. |
 | `Campo` con `unidad`, `ConUnidad` | `InputGroup` (`InputGroupInput`, `InputGroupAddon`, `InputGroupText`) | La unidad dentro del borde del campo, como en Home Assistant, y leída con él (`aria-describedby`). |
 | `Tabla`, `TablaDatos` | `Table` (y sus partes) y `Pagination` de shadcn | Los enlaces de la paginación son el `Enlace` de la web con el aspecto de `PaginationLink` (el de shadcn es un `<a>` que recarga la página). |
-| `ListaDatos`, `Dato` (`lista-datos.tsx`) | `DescriptionList`, `DescriptionListItem` | Las listas de datos de un cultivo, una regla, un insumo, una placa…; `forma="columnas"` para la ficha de una placa. |
+| `ListaDatos`, `Dato` (`lista-datos.tsx`) | `DescriptionList`, `DescriptionListItem` | Las listas de datos de un cultivo, una regla, un insumo, una placa…; `forma="columnas"` para la ficha de una placa: es `orientation="horizontal"`, con el nombre en una columna de 10rem (`--description-list-label-width`, más ancha en la ficha de entrega) que apila nombre y valor cuando la propia lista mide menos de 28rem. Sin `divided`: la ficha comparte su sección con otros bloques. |
 | `Tecla` (`tecla.tsx`) | `Kbd` | Una tecla o un atajo, con la clase `.atajo`. |
 | `EstadoVacio` | `Empty` de shadcn | El de shadcn y no el de Bardioc, que pone siempre un `<h2>`. |
 | `Esqueleto` (`esqueleto.tsx`) | `Skeleton` de shadcn | Sin su parpadeo: entra apagado y se queda quieto. |
