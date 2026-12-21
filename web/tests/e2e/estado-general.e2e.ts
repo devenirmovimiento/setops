@@ -81,7 +81,7 @@ describe("el chip de estado general se abre con sus motivos", () => {
       const p = await contexto.newPage();
       await p.goto(`${e.url}/estaciones/${caja}`);
       // Lo que lee el lector de pantalla: el nivel y los motivos, en el nombre del botón.
-      expect(await p.getByRole("button", { name: /^No responde ?: No responde · humedad fuera de consigna$/ }).count()).toBe(1);
+      expect(await p.getByRole("button", { name: /^No responde ?: No responde · Humedad fuera de consigna$/ }).count()).toBe(1);
       await boton(p).focus();
       await p.keyboard.press("Enter");
       await expect.poll(() => lista(p).isVisible()).toBe(true);

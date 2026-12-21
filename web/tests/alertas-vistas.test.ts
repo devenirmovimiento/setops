@@ -48,3 +48,12 @@ describe("AlertasActivas: marcar como vista", () => {
     expect(html([], true)).not.toContain("Alertas activas");
   });
 });
+
+describe("AlertasActivas: el título, con mayúscula inicial", () => {
+  it("la nueva y la vista se enseñan con mayúscula aunque se guarden en minúscula", () => {
+    const m = html([alerta(1, "humedad fuera de consigna", null), alerta(2, "toca rellenar el depósito", AHORA - 60)]);
+    expect(m).toContain("Alerta: Humedad fuera de consigna");
+    expect(m).toContain("Toca rellenar el depósito (desde hace");
+    expect(m).not.toContain("humedad fuera de consigna");
+  });
+});

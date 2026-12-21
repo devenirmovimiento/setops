@@ -134,7 +134,7 @@ describe("centro de alertas", () => {
     await p.locator(`[data-apuntar="${limpieza}"]`).click();
     await p.waitForSelector(`tr[data-alerta="${limpieza}"]`);
     expect(await tarjeta(p, limpieza).count()).toBe(0);
-    expect(await p.locator(`tr[data-alerta="${limpieza}"]`).innerText()).toMatch(/toca limpiar la caja[\s\S]*caja1[\s\S]*24 h/);
+    expect(await p.locator(`tr[data-alerta="${limpieza}"]`).innerText()).toMatch(/Toca limpiar la caja[\s\S]*caja1[\s\S]*24 h/);
     expect(await p.locator("[data-avisos-temporales]").innerText()).toContain("Apuntado en caja1: limpiar la caja, hoy.");
     expect(await insignia(p).innerText()).toBe("1 alerta activa");
     await p.close();

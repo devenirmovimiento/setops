@@ -4,6 +4,8 @@
 // desplazamiento periódico que evita marcar la pantalla. La página está en
 // src/app/pared/page.tsx y la parte de cliente en src/app/pared/pared-cliente.tsx.
 
+import { tituloAlerta } from "./titulo-alerta";
+
 /** Ruta de la vista. El layout (src/app/layout.tsx) la pinta sin la barra lateral. */
 export const RUTA_PARED = "/pared";
 
@@ -132,7 +134,7 @@ export function urgenciasPared(cajas: CajaParaUrgencias[]): UrgenciaPared[] {
     for (const a of c.alertas) {
       if (a.regla === "desconectada" && caida) continue;
       if (a.regla === "fallo_sensor" && a.clave === "deposito" && conDatos && c.sinAgua) continue;
-      res.push({ tipo: "alerta", caja: c.nombre, texto: `Alerta: ${a.titulo}`, grave: a.gravedad === "grave", clave: `${c.id}:alerta:${a.id}` });
+      res.push({ tipo: "alerta", caja: c.nombre, texto: `Alerta: ${tituloAlerta(a.titulo)}`, grave: a.gravedad === "grave", clave: `${c.id}:alerta:${a.id}` });
     }
   }
   // Orden estable: lo grave primero, y dentro de cada grupo como venía (por caja).

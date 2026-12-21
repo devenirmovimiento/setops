@@ -2,6 +2,7 @@
 // tarea con la última vez, el uso desde entonces, lo que falta y «Hecho hoy». Y los avisos
 // de lo vencido, que salen arriba en los dos modos.
 
+import { tituloAlerta } from "@/lib/titulo-alerta";
 import Link from "./enlace";
 import { textoUso, textosVencido, vencidosSinPosponer, type EstadoMantenimiento, type TipoMantenimiento } from "@/lib/mantenimiento";
 import { REPUESTO_DE_MANTENIMIENTO, listarInsumos } from "@/lib/inventario";
@@ -107,7 +108,7 @@ export function AvisosMantenimiento({
                 como="li"
                 tono="aviso"
                 data-tipo={e.tipo}
-                titulo={titulo[0].toUpperCase() + titulo.slice(1)}
+                titulo={tituloAlerta(titulo)}
                 acciones={
                   estacionId === undefined ? (
                     <Link href={enlace}>Apuntarlo</Link>

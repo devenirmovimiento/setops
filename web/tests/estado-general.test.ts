@@ -39,7 +39,7 @@ describe("estadoGeneral", () => {
     });
     const g = estadoGeneral(cola(ESTADO, { alertas: [alerta("grave", "sensor caído", "fallo_sensor"), alerta("aviso", "humedad fuera de consigna")] }));
     expect(g).toMatchObject({ nivel: "grave", texto: "1 grave · 1 aviso" });
-    expect(g.motivos).toEqual(["sensor caído", "humedad fuera de consigna"]);
+    expect(g.motivos).toEqual(["Sensor caído", "Humedad fuera de consigna"]);
   });
 
   it("desconectada: «No responde»; sin primer estado: «Sin datos»", () => {
@@ -89,7 +89,7 @@ describe("estadoGeneral: detalles (la lista que abre el chip)", () => {
     const a = { ...alerta("aviso", "humedad fuera de consigna"), mensaje: "Lleva 20 min por debajo de 87 %." };
     const g = estadoGeneral(cola(ESTADO, { alertas: [a, alerta("grave", "sensor caído", "fallo_sensor")] }));
     expect(g.detalles.map((d) => d.titulo)).toEqual(g.motivos);
-    expect(g.detalles[0]).toMatchObject({ gravedad: "grave", titulo: "sensor caído" });
+    expect(g.detalles[0]).toMatchObject({ gravedad: "grave", titulo: "Sensor caído" });
     expect(g.detalles[1]).toMatchObject({ gravedad: "aviso", detalle: "Lleva 20 min por debajo de 87 %.", ir: { href: "/estaciones/1", texto: "Ir a la caja" } });
   });
 
@@ -161,7 +161,7 @@ describe("estadoGeneral: un mantenimiento que toca", () => {
 
   it("con un aviso además: como siempre («1 aviso»), sin contar el mantenimiento", () => {
     const g = estadoGeneral(cola(ESTADO, { alertas: [deposito, alerta("aviso", "humedad fuera de consigna")] }));
-    expect(g).toMatchObject({ nivel: "aviso", texto: "1 aviso", motivos: ["humedad fuera de consigna"] });
+    expect(g).toMatchObject({ nivel: "aviso", texto: "1 aviso", motivos: ["Humedad fuera de consigna"] });
     expect(g.mantenimientos).toBeUndefined();
   });
 
