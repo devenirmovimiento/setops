@@ -23,6 +23,7 @@
 // las entradas nuevas que llegan mientras se lee no desplazan las siguientes páginas, y dos
 // sucesos con la misma hora se ordenan siempre igual por su clave.
 
+import { tituloAlerta } from "./titulo-alerta";
 import type { DatabaseSync } from "node:sqlite";
 import { MOTIVOS_CIERRE_CORTOS, esMotivoCierre } from "./cierre-cultivo";
 import { db as dbCompartida } from "./db";
@@ -414,6 +415,9 @@ function deFila(f: Fila): EntradaActividad {
     texto = texto ? `${peso}: ${texto}` : peso;
   } else if (f.tipo === "cultivo_cierre" && esMotivoCierre(f.subtipo)) {
     texto = `${texto} (${MOTIVOS_CIERRE_CORTOS[f.subtipo]})`;
+  } else if (f.tipo === "alerta" || f.tipo === "alerta_resuelta") {
+    // «Título: mensaje» o el título solo: el título, como en el resto de la web.
+    texto = tituloAlerta(texto);
   } else if ((f.tipo === "anotacion" || f.tipo === "fase" || f.tipo === "incidencia") && !texto) {
     texto = "(sin texto)";
   }

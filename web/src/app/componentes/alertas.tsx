@@ -1,3 +1,4 @@
+import { tituloAlerta } from "@/lib/titulo-alerta";
 import { haceCuanto, type Alerta, type GravedadAlerta } from "@/lib/alertas";
 import { duracion } from "@/lib/duracion";
 import type { OpcionesTabla } from "@/lib/tabla";
@@ -34,13 +35,13 @@ export function AlertasActivas({ alertas, ahora, marcar = false }: { alertas: Al
               key={a.id}
               como="li"
               tono={a.gravedad === "grave" ? "peligro" : "aviso"}
-              titulo={`Alerta: ${a.titulo}`}
+              titulo={`Alerta: ${tituloAlerta(a.titulo)}`}
               data-regla={a.regla}
               acciones={
                 marcar ? (
                   <form action={marcarVista}>
                     <input type="hidden" name="id" value={a.id} />
-                    <Boton variante="secundario" tamano="pequeno" aria-label={`Marcar como vista la alerta ${a.titulo}`} data-marcar-vista={a.id}>
+                    <Boton variante="secundario" tamano="pequeno" aria-label={`Marcar como vista la alerta ${tituloAlerta(a.titulo)}`} data-marcar-vista={a.id}>
                       Marcar como vista
                     </Boton>
                   </form>
@@ -59,7 +60,7 @@ export function AlertasActivas({ alertas, ahora, marcar = false }: { alertas: Al
                 {vistas.map((a, i) => (
                   <span key={a.id} data-regla={a.regla}>
                     {i > 0 ? " · " : null}
-                    {a.titulo} (desde hace {haceCuanto(a.desde, ahora)})
+                    {tituloAlerta(a.titulo)} (desde hace {haceCuanto(a.desde, ahora)})
                   </span>
                 ))}
               </span>
@@ -95,10 +96,10 @@ export function columnasAlertasResueltas(zona: string): ColumnaTabla<Alerta>[] {
       titulo: "Alerta",
       cabeceraDeFila: true,
       orden: (a) => a.titulo,
-      texto: (a) => `${a.titulo} ${a.mensaje}`,
+      texto: (a) => `${tituloAlerta(a.titulo)} ${a.mensaje}`,
       celda: (a) => (
         <>
-          {a.titulo}
+          {tituloAlerta(a.titulo)}
           <span className="meta mensaje-alerta">{a.mensaje}</span>
         </>
       ),

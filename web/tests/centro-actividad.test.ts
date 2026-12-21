@@ -181,6 +181,14 @@ describe("mezcla de fuentes", () => {
     expect(es.some((e) => e.texto === "en la papelera" || e.texto === "Borrada")).toBe(false);
   });
 
+  it("el título de la alerta, con mayúscula inicial como en el resto de la web, sin tocar lo guardado", () => {
+    alerta(caja1, AHORA - 2 * H, AHORA - H, "toca rellenar el depósito");
+    const es = todas();
+    expect(es.find((e) => e.tipo === "alerta")!.texto).toBe("Toca rellenar el depósito: por debajo de la banda");
+    expect(es.find((e) => e.tipo === "alerta_resuelta")!.texto).toBe("Toca rellenar el depósito");
+    expect(db.prepare("SELECT titulo FROM alertas").get()).toEqual({ titulo: "toca rellenar el depósito" });
+  });
+
   it("da a cada evento de la caja su tipo y su nombre: consignas a mano, por fase y por ciclo; pausa; servicio; firmware", () => {
     evento(caja1, AHORA - 9 * H, "consignas", "Consignas cambiadas desde la web");
     evento(caja1, AHORA - 8 * H, "fase_programada", "Perfil programado aplicado", { cultivo: lote });

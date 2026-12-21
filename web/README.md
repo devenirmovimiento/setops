@@ -3620,8 +3620,9 @@ nombre de su tipo, qué pasó, dónde (cultivo y caja, enlazados) y la hora.
   cuándo se ha mirado; la escribe la página al entrar y cada minuto mientras sigue abierta.
   Junto a «Actividad», la barra cuenta lo importante posterior a eso (sin cookie, lo de las
   últimas 24 h) y deja de enseñarlo al abrir la página. La página separa «Nuevo desde tu
-  última visita» del resto, con el mismo corte mientras dure la visita (refrescos y vueltas
-  antes de 30 min). No es el contador de alertas activas de la cabecera, que sigue contando
+  última visita» (o «De las últimas 24 horas») del resto, con el mismo corte mientras dure la
+  visita (refrescos y vueltas antes de 30 min). Ese título va en la tinta del texto, no en el
+  color de los enlaces: lo nuevo se distingue por la marca lateral del acento. No es el contador de alertas activas de la cabecera, que sigue contando
   solo las que están activas y sin posponer (ver «Centro de alertas» en «Alertas y notificaciones»).
 - **Arriba**, el resumen de las últimas 24 h: cuántas alertas y desconexiones, qué fases han
   cambiado y qué se ha cosechado. En el **panel de inicio**, el bloque «Lo último» enseña las
@@ -3694,14 +3695,26 @@ mal más que su espera, para no avisar por un parpadeo. Las evalúa el motor de
 `src/lib/alertas.ts` en cada vuelta del recolector (cada 10 s) y las guarda en la tabla
 `alertas` del SQLite con su estado, **activa** o **resuelta**. Las activas salen en el
 centro de alertas, en la tarjeta de la estación y arriba en su panel; el panel lista además
-las últimas resueltas. Se borran con la estación. Arriba del panel de la estación y en «Cómo
+las últimas resueltas («Registro › Alertas»; sin ninguna, un estado vacío lo dice, cuenta las
+activas si las hay y enlaza al centro de alertas). Se borran con la estación. Arriba del panel de la estación y en «Cómo
 va» del cultivo (`AlertasActivas` con `marcar`), cada alerta nueva lleva «Marcar como vista»
 (la acción del centro de alertas); las vistas que siguen activas van juntas en una línea
 discreta, con el enlace al centro.
 
+**El título de una alerta** se guarda como lo escribe su regla, en minúscula («toca rellenar el
+depósito»), porque también va dentro de frases: lo que mandan los canales de aviso
+(«caja1: toca rellenar el depósito») y la nota al callar una regla. Al pintarlo como título pasa
+por `tituloAlerta` (`src/lib/titulo-alerta.ts`), que le pone la mayúscula inicial, y sale igual
+en el centro de alertas (activas, pospuestas y resueltas), en los avisos del panel, en
+«Mantenimiento», en «Qué toca ahora» y el estado de cada caja, en «Lo último» y `/actividad`
+y en la vista de pared. Ningún sitio la arregla por su cuenta.
+
 **Centro de alertas** (`/actividad/alertas`, la pestaña «Alertas» de Actividad;
 `src/lib/centro-alertas.ts`). Todas las alertas de todas las cajas en un sitio; la insignia de
-la barra lleva a él. Cada alerta tiene uno de cuatro estados:
+la barra lleva a él. Cada tarjeta lleva el tono de su gravedad mientras sigue en pie (nueva o
+vista): la grave, el borde de peligro (`tarjeta-peligro`); la de aviso, el de aviso
+(`tarjeta-aviso`); la pospuesta, ninguno (`varianteTarjetaAlerta`). El chip «Grave» o «Aviso»
+dice lo mismo con palabras. Cada alerta tiene uno de cuatro estados:
 
 | Estado | Qué es | Cuenta en la insignia y en «Qué toca ahora» |
 |---|---|---|

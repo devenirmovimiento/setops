@@ -612,7 +612,7 @@ describe("panel contra el simulador", () => {
     const html = await registro({});
     // Lo que enseñaba la lista: el título, el mensaje, cuándo saltó y cuándo se resolvió; ahora también cuánto duró.
     expect(html).toMatch(/<caption[^>]*>Alertas resueltas<\/caption>/);
-    expect(html).toMatch(/humedad fuera de consigna 11<span[^>]*>Mensaje 11<\/span>/);
+    expect(html).toMatch(/Humedad fuera de consigna 11<span[^>]*>Mensaje 11<\/span>/);
     expect(html).toContain(`<time dateTime="${new Date((T + 11 * 3600) * 1000).toISOString()}">`);
     expect(html).toContain(`<time dateTime="${new Date((T + 11 * 3600 + 660) * 1000).toISOString()}">`);
     expect(html).toContain(">11 min<");

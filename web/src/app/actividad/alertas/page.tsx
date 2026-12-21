@@ -13,6 +13,7 @@ import { TablaDatos, type ColumnaTabla } from "@/app/componentes/tabla";
 import { Tarjeta } from "@/app/componentes/tarjeta";
 import { crearTareaMantenimiento } from "@/app/estaciones/[id]/acciones-mantenimiento";
 import { haceCuanto, motorAlertas, type GravedadAlerta } from "@/lib/alertas";
+import { tituloAlerta } from "@/lib/titulo-alerta";
 import { esReglaCallable, nombreReglaCallada } from "@/lib/alertas-calladas";
 import {
   HORA_VUELTA,
@@ -21,6 +22,7 @@ import {
   centroAlertas,
   duracionAlerta,
   estadoAlerta,
+  varianteTarjetaAlerta,
   historialAlertas,
   mantenimientoDeAlerta,
   textoResumenCentro,
@@ -67,7 +69,7 @@ function diaLocal(ahora_s: number, dias: number, zona: string): string {
 /** «Posponer»: tres plazos en un formulario plegado. Cada botón envía su `plazo`; sin JavaScript, igual. */
 function Posponer({ alerta, ahora_s, zona, hayCanales }: { alerta: AlertaDelCentro; ahora_s: number; zona: string; hayCanales: boolean }) {
   return (
-    <Plegable resumen="Posponer" propsResumen={{ "aria-label": `Posponer la alerta «${alerta.titulo}» de ${alerta.estacion_nombre}` }} data-posponer={alerta.id}>
+    <Plegable resumen="Posponer" propsResumen={{ "aria-label": `Posponer la alerta «${tituloAlerta(alerta.titulo)}» de ${alerta.estacion_nombre}` }} data-posponer={alerta.id}>
       <form action={posponer} className="formulario-posponer">
         <input type="hidden" name="id" value={alerta.id} />
         <div className="fila">
@@ -112,7 +114,7 @@ function AccionesMantenimiento({ alerta }: { alerta: AlertaDelCentro }) {
       <form action={apuntarMantenimiento}>
         <input type="hidden" name="estacion_id" value={alerta.estacion_id} />
         <input type="hidden" name="tipo" value={tipo} />
-        <Boton tamano="pequeno" aria-label={`Apuntarlo: ${alerta.titulo} en ${alerta.estacion_nombre}, hecho hoy`} data-apuntar={alerta.id}>
+        <Boton tamano="pequeno" aria-label={`Apuntarlo: ${tituloAlerta(alerta.titulo)} en ${alerta.estacion_nombre}, hecho hoy`} data-apuntar={alerta.id}>
           Apuntarlo
         </Boton>
       </form>
@@ -124,7 +126,7 @@ function AccionesMantenimiento({ alerta }: { alerta: AlertaDelCentro }) {
         <form action={crearTareaMantenimiento}>
           <input type="hidden" name="estacion_id" value={alerta.estacion_id} />
           <input type="hidden" name="tipo" value={tipo} />
-          <Boton variante="secundario" tamano="pequeno" aria-label={`Crear tarea: ${alerta.titulo} en ${alerta.estacion_nombre}`} data-crear-tarea={alerta.id}>
+          <Boton variante="secundario" tamano="pequeno" aria-label={`Crear tarea: ${tituloAlerta(alerta.titulo)} en ${alerta.estacion_nombre}`} data-crear-tarea={alerta.id}>
             Crear tarea
           </Boton>
         </form>
@@ -145,7 +147,7 @@ function NoAvisarMas({ alerta }: { alerta: AlertaDelCentro }) {
         accion={noAvisarMas}
         campos={{ id: alerta.id }}
         etiqueta={`No avisar más de esto en ${alerta.estacion_nombre}`}
-        objeto={`(«${alerta.titulo}»)`}
+        objeto={`(«${tituloAlerta(alerta.titulo)}»)`}
         confirmar="Sí, no avisar más"
         peligro={false}
         aviso={
@@ -163,14 +165,16 @@ function NoAvisarMas({ alerta }: { alerta: AlertaDelCentro }) {
 function TarjetaAlerta({ alerta, ahora_s, zona, hayCanales }: { alerta: AlertaDelCentro; ahora_s: number; zona: string; hayCanales: boolean }) {
   const estado = estadoAlerta(alerta, ahora_s);
   const pospuesta = estado === "pospuesta";
-  const de = `la alerta «${alerta.titulo}» de ${alerta.estacion_nombre}`;
+  const de = `la alerta «${tituloAlerta(alerta.titulo)}» de ${alerta.estacion_nombre}`;
+  // El tono de su gravedad (`tarjeta-peligro`, `tarjeta-aviso`); pospuesta, ninguno. `data-tono` lo dice sin la clase.
+  const variante = varianteTarjetaAlerta(estado, alerta.gravedad);
   return (
     <Tarjeta
       como="li"
       nivel={3}
       className="alerta-centro"
-      variante={!pospuesta && alerta.gravedad === "grave" ? "aviso" : "normal"}
-      titulo={alerta.titulo}
+      variante={variante}
+      titulo={tituloAlerta(alerta.titulo)}
       junto={
         <>
           <ChipGravedad gravedad={alerta.gravedad} />
@@ -182,6 +186,7 @@ function TarjetaAlerta({ alerta, ahora_s, zona, hayCanales }: { alerta: AlertaDe
       data-alerta={alerta.id}
       data-regla={alerta.regla}
       data-estado={estado}
+      data-tono={variante === "normal" ? undefined : variante}
       pie={
         <div className="fila acciones-alerta">
           {pospuesta ? (
@@ -232,10 +237,10 @@ function columnasHistorial(zona: string): ColumnaTabla<AlertaDelCentro>[] {
       titulo: "Alerta",
       cabeceraDeFila: true,
       orden: (a) => a.titulo,
-      texto: (a) => `${a.titulo} ${a.mensaje} ${a.estacion_nombre}`,
+      texto: (a) => `${tituloAlerta(a.titulo)} ${a.mensaje} ${a.estacion_nombre}`,
       celda: (a) => (
         <>
-          {a.titulo}
+          {tituloAlerta(a.titulo)}
           <span className="meta mensaje-alerta">{a.mensaje}</span>
         </>
       ),

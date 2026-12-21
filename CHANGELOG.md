@@ -16,6 +16,16 @@ publica: [docs/publicar.md](docs/publicar.md).
   «Firmware», el aviso ámbar de «Mientras se actualiza, la caja no regula» va junto al botón de
   la versión pendiente y dentro de «Subir un archivo de firmware a mano», no cuando no hay nada
   que actualizar. Componente nuevo `BarraProgreso`, en el catálogo.
+- (web) **Las alertas se pintan con el tono de su gravedad y se titulan igual en todas partes.**
+  En el centro de alertas, una alerta grave que sigue en pie lleva el borde rojo de peligro (antes,
+  el ámbar), una de aviso el ámbar (antes, ninguno) y una pospuesta ninguno; el chip de gravedad
+  sigue. El título se enseña con mayúscula inicial («Toca rellenar el depósito») en el centro de
+  alertas, los avisos del panel, «Mantenimiento», «Qué toca ahora», «Lo último», `/actividad` y la
+  vista de pared, con una sola función (`tituloAlerta`); lo guardado y lo que mandan los canales
+  de aviso no cambian. «Registro › Alertas» de una caja sin alertas resueltas ya no es un título
+  sin nada debajo: lo dice, cuenta las activas si las hay y enlaza al centro de alertas. En
+  `/actividad`, el título de lo nuevo va en el color del texto, con una marca lateral, y no en el
+  de los enlaces.
 - (web) **En «Histórico», las alertas y notas del periodo se listan una vez, no bajo cada gráfica.**
   La misma línea «Alerta: toca rellenar el depósito, 21 dic, 13:00» salía cuatro veces; ahora va
   una sola, bajo las gráficas, con el título «Alertas y diario del periodo» y el aviso de las
