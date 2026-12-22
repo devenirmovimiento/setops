@@ -346,6 +346,7 @@ describe("secciones y subsecciones de un cultivo", () => {
       "resumen",
       "estado",
       "tareas",
+      "ficha",
       "caja",
       "diario",
       "galeria",
@@ -372,7 +373,7 @@ describe("secciones y subsecciones de un cultivo", () => {
     expect(PAGINAS_CULTIVO.map((p) => p.id)).toEqual(["resumen", "diario", "fotos", "fases", "rendimiento", "ajustes"]);
     expect(PAGINAS_CULTIVO.flatMap((p) => ids(seccionesCultivo({}, p.id)))).toEqual(ids(SECCIONES_CULTIVO));
     expect(Object.fromEntries(PAGINAS_CULTIVO.map((p) => [p.id, ids(seccionesCultivo({}, p.id))]))).toEqual({
-      resumen: ["resumen", "estado", "tareas", "caja"],
+      resumen: ["resumen", "estado", "tareas", "ficha", "caja"],
       diario: ["diario"],
       fotos: ["galeria"],
       fases: ["programadas"],
@@ -669,10 +670,24 @@ describe("páginas de un cultivo, de /cultivos y de /cultivos/todos", () => {
     expect(secciones(await paginaCultivo(a.id))).not.toContain("caja");
   });
 
+  it("la ficha: sin gastos ni notas solo lleva el linaje; con notas, su plegable «Notas», que sigue en el HTML", async () => {
+    const ahora = Math.floor(Date.now() / 1000);
+    const sin = crearCultivo(caja1, { nombre: "Sin notas", inicio: ahora - 86_400 }, db);
+    const htmlSin = await paginaCultivo(sin.id, {}, "resumen");
+    expect([...htmlSin.matchAll(/data-plegable="(\w+)"/g)].map((m) => m[1])).toEqual(["linaje"]);
+    expect(htmlSin).toContain('data-resumen-plegable="true">sin origen apuntado<');
+    const con = crearCultivo(caja1, { nombre: "Con notas", inicio: ahora - 86_400, notas: "Bolsa de prueba" }, db);
+    const html = await paginaCultivo(con.id, {}, "resumen");
+    expect([...html.matchAll(/data-plegable="(\w+)"/g)].map((m) => m[1])).toEqual(["coste", "linaje"]);
+    expect(html).toMatch(/<summary><h3[^>]*>Notas<\/h3><\/summary><div id="coste"[^>]*><h3>Notas<\/h3><p[^>]*>Bolsa de prueba<\/p>/);
+    // Las notas ya no van en el resumen, sino detrás de «Tareas».
+    expect(html.indexOf("Bolsa de prueba")).toBeGreaterThan(html.indexOf('id="tareas"'));
+  });
+
   it("Resumen, el día a día: sus datos, cómo va, sus tareas y su caja; el botón «Anotar» y las pestañas en la cabecera", async () => {
     const c = sembrar();
     const html = await paginaCultivo(c.id, {}, "resumen");
-    expect(secciones(html)).toEqual(["resumen", "estado", "tareas", "caja"]);
+    expect(secciones(html)).toEqual(["resumen", "estado", "tareas", "ficha", "caja"]);
     expect(html).toMatch(/<header[^>]*data-cabecera-seccion[\s\S]*?<h1>Gírgola de prueba<\/h1>/);
     expect(html).toMatch(/<dt[^>]*>Día<\/dt>/);
     expect(html).toMatch(/<dt[^>]*>Cosechado<\/dt>/);
@@ -773,7 +788,7 @@ describe("páginas de un cultivo, de /cultivos y de /cultivos/todos", () => {
     anotar(c.id, { tipo: "nota", texto: "única", ts: ahora - 20 * 86_400 }, db);
     cerrarCultivo(c.id, ahora - 10 * 86_400, db);
     const html = await paginaCultivo(c.id);
-    expect(secciones(html)).toEqual(["resumen", "estado", "tareas", "diario", "galeria", "vida", "micelio", "clima", "editar", "borrar"]);
+    expect(secciones(html)).toEqual(["resumen", "estado", "tareas", "ficha", "diario", "galeria", "vida", "micelio", "clima", "editar", "borrar"]);
     expect(html).toContain(`data-linea-de-vida="${c.id}"`);
     const resumen = await paginaCultivo(c.id, {}, "resumen");
     expect([...resumen.matchAll(/<li data-pestana="([^"]+)"/g)].map((m) => m[1])).toEqual(["resumen", "diario", "fotos", "rendimiento", "ajustes"]);

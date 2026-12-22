@@ -226,6 +226,7 @@ tareas», que mandan salvo en lo de las capturas):
 - Hecho: «Mantenimiento» con una barra de progreso por tarjeta (`BarraProgreso`), las vencidas primero, y el aviso del firmware solo junto a lo que actualiza.
 - Hecho: en el móvil, el dibujo de la caja con los rótulos a 12 px y remitiendo a la lista, y las salidas en una línea.
 - Hecho: en «Tareas», «Mañana» a la vista y con el «⋯» en la fila del título, el dueño delante en la línea de datos y la fase dicha una vez.
+- Hecho: en el resumen de un cultivo, «Cómo va» y «Tareas» antes que la ficha (`#ficha`: insumos, coste, notas y linaje en plegables con su resumen, cerrados en el móvil).
 
 ## Reglas para todas las tareas
 
