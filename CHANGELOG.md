@@ -9,6 +9,18 @@ publica: [docs/publicar.md](docs/publicar.md).
 
 ## Sin publicar
 
+- (web) **«Ahora» y «Diagnóstico» de la caja aprovechan el ancho, y cada salida va junto a su
+  estado.** En un monitor ancho (2560 px), la lista de salidas ocupaba todo el ancho con el
+  nombre a la izquierda y «apagado» a unos 1900 px: ahora va en columnas de celdas compactas
+  (icono, nombre, motivo y estado juntos), tantas como quepan, en «Ahora», en «Diagnóstico» y en
+  las tarjetas de `/estaciones`. «Ahora» pone en fila el dibujo de la caja, su estado (pausa,
+  depósito, control manual, luz, cultivo) y las salidas, y lleva «Pausar la caja», «Servicio»,
+  el diario y «Cultivo» a un lateral en vez de dejarlos debajo con media pantalla vacía. Las
+  teselas del sustrato van en la fila de humedad, CO₂ y temperatura, del mismo ancho, cuando
+  caben (en «Diagnóstico», también el VPD y el punto de rocío si hay sitio). En `/estaciones`,
+  las tarjetas de las cajas se reparten el ancho (hasta 72rem cada una) en vez de quedarse en
+  unos 460 px. No cambia lo que se ve ni lo que se puede hacer; en el portátil las salidas pasan
+  a dos columnas y lo demás sigue igual, y en el móvil no cambia nada.
 - (web) **La contraseña de la caja se cambia o se quita desde «Configuración».** La estación
   tiene una sección «Contraseña de la caja» que dice si la caja tiene contraseña de
   actualización y si protege también los cambios. Con el firmware 0.30.0 (`cambiar_clave`) se
