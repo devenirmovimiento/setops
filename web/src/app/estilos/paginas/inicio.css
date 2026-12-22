@@ -25,6 +25,14 @@
   margin-bottom: var(--espacio-1);
 }
 
+/* Es una lista de enlaces separados por punto y coma, no texto corrido: en un monitor ancho
+   usa el ancho de la página en vez de partirse en el de lectura con media cabecera vacía. */
+@container contenido (width >= 80rem) {
+  .cabecera-seccion-debajo .resumen-dia {
+    max-width: none;
+  }
+}
+
 /* El panel en dos partes: lo principal (las teselas de las cajas y la cola) y el lateral (lo
    próximo y lo último). Hasta 80rem de contenido, uno encima del otro; desde ahí (unos
    1600 px de ventana), el lateral a la derecha con su propio ancho, en vez de estirar lo
@@ -270,6 +278,34 @@
 .grupo-que-toca {
   display: grid;
   gap: var(--espacio-2);
+}
+
+/* En un monitor ancho los grupos se reparten en dos columnas (lo urgente y las cajas arriba a
+   la izquierda, y se sigue leyendo hacia abajo), en vez de una fila por cosa con sus acciones
+   a 1500 px del título. Un grupo no se parte entre columnas mientras quepa en una, y nunca
+   una fila ni el rótulo de su lista. */
+@container contenido (width >= 80rem) {
+  .grupos-que-toca {
+    display: block;
+    columns: 2 36rem;
+    column-gap: var(--espacio-8);
+  }
+
+  .grupo-que-toca {
+    break-inside: avoid;
+  }
+
+  .grupo-que-toca + .grupo-que-toca {
+    margin-top: var(--espacio-5);
+  }
+
+  .que-toca {
+    break-inside: avoid;
+  }
+
+  .que-toca-ahora .grupo-que-toca-titulo {
+    break-after: avoid;
+  }
 }
 
 .que-toca-ahora .grupo-que-toca-titulo {

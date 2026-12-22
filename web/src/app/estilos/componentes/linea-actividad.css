@@ -5,9 +5,12 @@
    la portada (`.compacta`), que es historia ya pasada, no: ni raya ni rótulo en color, solo el
    icono y la palabra en el tono del texto secundario, para que no compita con «Qué toca ahora». */
 
+/* La hora va delante, junto a lo que pasó (como la fecha en una tabla de eventos): al final de
+   la fila, en un monitor ancho quedaba a un palmo de su texto. En el documento sigue detrás
+   (`order`); no hay nada que enfocar en medio. */
 .entrada-actividad {
   display: grid;
-  grid-template-columns: 11rem 1fr auto;
+  grid-template-columns: 4rem 11rem 1fr;
   gap: var(--espacio-4);
   align-items: baseline;
   padding: var(--espacio-3) var(--espacio-5);
@@ -71,11 +74,17 @@
   font-family: var(--fuente-datos);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+  order: -1;
 }
 
-/* «Lo último» del panel: lleva fecha y hora, más ancha. */
+/* «Lo último» del panel: lleva fecha y hora, más ancha, y al final de la fila (su hueco es
+   estrecho). */
 .lista-actividad.compacta .entrada-actividad {
   grid-template-columns: 10rem 1fr auto;
+}
+
+.lista-actividad.compacta .entrada-actividad time {
+  order: 0;
 }
 
 /* Con acción al final («Marcar como visto» en «Lo último»): una columna más. */
@@ -93,6 +102,10 @@
   .lista-actividad.compacta .entrada-actividad {
     grid-template-columns: 1fr auto;
     gap: var(--espacio-2) var(--espacio-4);
+  }
+
+  .entrada-actividad time {
+    order: 0;
   }
 
   .que-actividad {

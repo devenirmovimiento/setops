@@ -654,8 +654,8 @@ Dónde va lo nuevo:
   - lo que se adapta al hueco que le dan (tarjetas, tablas en fichas, listas, la línea de
     vida, formularios) pregunta a su contenedor, `@container contenido (width <= 40rem)`.
     El contenedor `contenido` es `main` (`estructura/pagina.css`), el cuerpo del panel
-    derecho (`estructura/panel-derecho.css`) y el lateral del panel de inicio
-    (`paginas/inicio.css`): con el panel abierto, lo de dentro se pone en estrecho aunque la
+    derecho (`estructura/panel-derecho.css`), el lateral del panel de inicio
+    (`paginas/inicio.css`) y el de `/actividad` (`paginas/actividad.css`): con el panel abierto, lo de dentro se pone en estrecho aunque la
     pantalla sea ancha;
   - lo que depende de la pantalla y no del hueco (la barra lateral que pasa arriba, la
     navegación de abajo, lo fijo, las zonas táctiles de 44 px) pregunta a la ventana,
@@ -682,10 +682,21 @@ Dónde va lo nuevo:
   (`.buscar-grupos`), las acciones de `/rapido` (`.rejilla-opciones`), el «Cuando…» y el «…haz
   esto» del editor de reglas (`.bloques-regla`), las comprobaciones y la ficha de «Preparar para
   entregar» (`.reparto-entrega`), la lista y el alta de `/sistema/vistas` (`.reparto-vistas`) y
-  lo que se elige y la hoja de `/cultivos/etiquetas` (`.reparto-etiquetas`). La página pide el de lectura con
+  lo que se elige y la hoja de `/cultivos/etiquetas` (`.reparto-etiquetas`). Las de datos hacen lo
+  mismo con sus listas: las especies de `/recetas` son una rejilla de fichas plegadas
+  (`.rejilla-especies`; la que se abre ocupa la fila, con su ficha a un lado y sus recetas al otro),
+  `/actividad` lleva el resumen de 24 h y los filtros a un lateral (`.reparto-actividad`),
+  `/perfiles` pone los propios, si son pocos, al lado de los predefinidos (`.reparto-perfiles`),
+  «Qué toca ahora» del panel reparte sus grupos en dos columnas (`.grupos-que-toca`) y, en «Placa y
+  composición», la tabla de salidas va junto al dibujo (`.salidas-placa`) y los avisos en fila
+  (`.avisos-composicion`). Una tabla (`.tabla-datos`, `.tabla-caja`, `.tabla-placa`) mide desde el
+  corte amplio lo que piden sus datos, no toda la página: ninguna columna queda a cientos de
+  píxeles de la anterior. En la lista de actividad la hora va delante de lo que pasó, no al final
+  de la fila. La página pide el de lectura con
   `ancho="lectura"` en su `CabeceraSeccion` o, si no tiene, con `data-ancho-pagina="lectura"`
   en su raíz; ninguna hoja de página pone su propio `max-width`. El texto corrido (`main p`)
-  no pasa del ancho de lectura en ninguna página: lo que se ensancha son las rejillas, las
+  no pasa del ancho de lectura en ninguna página (la única excepción es el resumen «Hoy:» del
+  panel, `.resumen-dia`, que es una fila de enlaces y desde el corte amplio usa el ancho): lo que se ensancha son las rejillas, las
   tablas y las tarjetas. Los formularios largos y las páginas de ajustes van en dos columnas
   en escritorio (`.dos-columnas`, `utilidades.css`), y a partir del corte amplio el panel de
   inicio pone las tareas y lo último en un lateral en vez de estirarlos.

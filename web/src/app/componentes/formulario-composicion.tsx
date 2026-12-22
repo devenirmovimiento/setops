@@ -194,31 +194,34 @@ export function FormularioComposicion({
           una pieza propone su polaridad; cámbiala si tu módulo es distinto (por ejemplo, con un puente H/L).
           {alcance.pines ? " Cada salida va en el GPIO que elijas entre los libres." : ""}
         </p>
-        {sinDeclarar.length > 0 ? (
-          <Aviso tono="aviso" como="p" role="note" data-sin-declarar>
-            {sinDeclarar.length === 1 ? "La salida " : "Las salidas "}
-            <strong>{sinDeclarar.join(", ")}</strong> no {sinDeclarar.length === 1 ? "tiene" : "tienen"} declarado
-            qué {sinDeclarar.length === 1 ? "la" : "las"} conmuta: {sinDeclarar.length === 1 ? "va" : "van"} todo o
-            nada, sin PWM, y el esquema de la placa {sinDeclarar.length === 1 ? "la dibuja" : "las dibuja"} con un
-            MOSFET. Decláralo aquí.
+        {/* Los avisos, uno al lado de otro en un monitor ancho (componentes/composicion.css). */}
+        <div className="avisos-composicion">
+          {sinDeclarar.length > 0 ? (
+            <Aviso tono="aviso" como="p" role="note" data-sin-declarar>
+              {sinDeclarar.length === 1 ? "La salida " : "Las salidas "}
+              <strong>{sinDeclarar.join(", ")}</strong> no {sinDeclarar.length === 1 ? "tiene" : "tienen"} declarado
+              qué {sinDeclarar.length === 1 ? "la" : "las"} conmuta: {sinDeclarar.length === 1 ? "va" : "van"} todo o
+              nada, sin PWM, y el esquema de la placa {sinDeclarar.length === 1 ? "la dibuja" : "las dibuja"} con un
+              MOSFET. Decláralo aquí.
+            </Aviso>
+          ) : null}
+          {ventiladorConPwm && potenciaReducida ? (
+            <Aviso tono="peligro" como="p" role="note" data-ventilador-pwm>
+              El ventilador está declarado como <strong>MOSFET</strong> y recibe PWM de 25 kHz al {potenciaVentilador} %.
+              Si en esta caja lo conmuta un <strong>relé</strong> (como el KY-019), decláralo ya: un relé no conmuta a
+              25 kHz y se estropea. Mientras, pon la potencia del ventilador al 100 %.
+            </Aviso>
+          ) : null}
+          <Aviso tono="aviso" como="p" role="note">
+            Con un relé, la carga va al borne <strong>NO</strong> (normalmente abierto), nunca al NC. Si lo declarado
+            aquí no coincide con lo montado, una salida puede quedar <strong>encendida cuando el control la quiere
+            apagada</strong>, sin tiempo máximo que la corte: desconecta el calentador y los atomizadores antes de
+            cambiarlo y comprueba cada salida con la prueba de salidas.
+            {alcance.pines
+              ? " Antes de volver a un firmware anterior, deja los pines como los de fábrica: uno anterior vuelve a ellos y lo movido queda sin control."
+              : ""}
           </Aviso>
-        ) : null}
-        {ventiladorConPwm && potenciaReducida ? (
-          <Aviso tono="peligro" como="p" role="note" data-ventilador-pwm>
-            El ventilador está declarado como <strong>MOSFET</strong> y recibe PWM de 25 kHz al {potenciaVentilador} %.
-            Si en esta caja lo conmuta un <strong>relé</strong> (como el KY-019), decláralo ya: un relé no conmuta a
-            25 kHz y se estropea. Mientras, pon la potencia del ventilador al 100 %.
-          </Aviso>
-        ) : null}
-        <Aviso tono="aviso" como="p" role="note">
-          Con un relé, la carga va al borne <strong>NO</strong> (normalmente abierto), nunca al NC. Si lo declarado
-          aquí no coincide con lo montado, una salida puede quedar <strong>encendida cuando el control la quiere
-          apagada</strong>, sin tiempo máximo que la corte: desconecta el calentador y los atomizadores antes de
-          cambiarlo y comprueba cada salida con la prueba de salidas.
-          {alcance.pines
-            ? " Antes de volver a un firmware anterior, deja los pines como los de fábrica: uno anterior vuelve a ellos y lo movido queda sin control."
-            : ""}
-        </Aviso>
+        </div>
         <div className="salidas-composicion">
           {valores.salidas.map((v) => {
             const guardado = valoresBase.salidas.find((s) => s.id === v.id);

@@ -10,6 +10,22 @@
   align-items: start;
 }
 
+/* Los avisos de encima de las fichas (lo sin declarar, el relé): en un monitor ancho, uno al
+   lado de otro, cada uno como mucho del ancho de lectura, en vez de apilados en una columna
+   estrecha sobre las fichas de todo el ancho. Hasta ahí son hijos del `fieldset`, como siempre. */
+.avisos-composicion {
+  display: contents;
+}
+
+@container contenido (width >= 80rem) {
+  .avisos-composicion {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 30rem), var(--ancho-lectura)));
+    gap: var(--espacio-3) var(--espacio-4);
+    align-items: start;
+  }
+}
+
 /* Cada salida es un `<details>` (`Plegable`): plegada, solo su resumen. */
 .salida-composicion {
   border: var(--grosor-fino) solid var(--borde-control);
