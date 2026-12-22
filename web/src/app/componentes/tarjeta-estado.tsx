@@ -153,6 +153,19 @@ export function MedidasPrincipales({
   );
 }
 
+/**
+ * Los grupos de medidas de una caja (las tres principales, el sustrato, las derivadas), juntos:
+ * en la misma fila cuando caben, con todas las teselas del mismo ancho, y si no, cada grupo en
+ * la suya (`.caja-medidas`, estilos/componentes/medidas.css).
+ */
+export function MedidasCaja({ children }: { children: ReactNode }) {
+  return (
+    <div className="caja-medidas" data-medidas-caja>
+      {children}
+    </div>
+  );
+}
+
 /** VPD y punto de rocío, derivadas de la temperatura y la humedad: sin una de las dos, la raya de «sin dato». */
 export function MedidasDerivadas({ control }: { control: EstadoEstacion["control"] }) {
   return (
@@ -308,9 +321,11 @@ export function TarjetaEstado({
   const profundo = vista === "profundo";
   return (
     <>
-      <MedidasPrincipales estado={estado} consignas={consignas} historico={historico} tamano={tamano} />
-      <MedidaSustrato estado={estado} />
-      {profundo ? <MedidasDerivadas control={estado.control} /> : null}
+      <MedidasCaja>
+        <MedidasPrincipales estado={estado} consignas={consignas} historico={historico} tamano={tamano} />
+        <MedidaSustrato estado={estado} />
+        {profundo ? <MedidasDerivadas control={estado.control} /> : null}
+      </MedidasCaja>
       <ListaSalidas estado={estado} consignas={consignas} funciones={funciones} rafagaCaja={rafagaCaja} detalleAbierto={profundo} />
       {profundo ? <PieDiagnostico estado={estado} /> : null}
     </>
