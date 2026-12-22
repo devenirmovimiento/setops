@@ -9,6 +9,17 @@ publica: [docs/publicar.md](docs/publicar.md).
 
 ## Sin publicar
 
+- (web) **En pantallas anchas la página usa todo el ancho.** A 2560 px (un monitor 4K con escala
+  del 150 %) la columna de datos se cortaba a 1920 px y dejaba unos 370 px vacíos a la derecha en
+  todas las páginas, con «Editar vista» en medio de la cabecera: ahora llega al borde (el tope de
+  `--ancho-datos` pasa de 120rem a 160rem) y, en una ventana aún más ancha (3440, 3840 px), la
+  columna va centrada en lo que deja la barra en vez de dejar el hueco a un lado. El texto corrido
+  sigue sin pasar del ancho de lectura y la portada de promoción, sin barra, se queda como estaba.
+  Las páginas que son una herramienta dejan el ancho de lectura y reparten lo suyo en columnas
+  cuando caben: `/buscar` pone un grupo de resultados por columna, `/rapido` sus acciones en
+  rejilla, el editor de reglas el «Cuando…» junto al «…haz esto», «Preparar para entregar» las
+  comprobaciones a un lado y la ficha al otro, `/sistema/vistas` el alta junto a la lista y
+  `/cultivos/etiquetas` la hoja junto a lo que se elige. En el móvil y hasta 1440 px, como antes.
 - (firmware 0.30.0) **La contraseña de actualización se cambia o se quita por la API, sin el
   portal.** `PUT /api/clave` (capacidad `cambiar_clave`) con la contraseña actual en
   `Authorization: Bearer` y `{"nueva": "..."}` la cambia (mismas reglas que el portal: de 8 a

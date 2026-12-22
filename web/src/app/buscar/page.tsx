@@ -34,7 +34,6 @@ export default async function Buscar({
   return (
     <>
       <CabeceraSeccion
-        ancho="lectura"
         titulo="Buscar"
         debajo={
           <p className="resumen-portada">
@@ -44,7 +43,7 @@ export default async function Buscar({
           </p>
         }
       />
-      <form className="fila" action={conRutaBase("/buscar")} method="get" role="search">
+      <form className="fila buscar-formulario" action={conRutaBase("/buscar")} method="get" role="search">
         <label htmlFor="buscar-q" className="solo-lector">
           Qué buscar
         </label>
@@ -61,30 +60,35 @@ export default async function Buscar({
           Prueba con otra palabra o con menos letras: se busca cada palabra por separado, en cualquier parte del texto.
         </EstadoVacio>
       ) : null}
-      {grupos.map((g) => (
-        <Bloque key={g.tipo} clave={claveBloque("grupo", g.tipo)} titulo={g.titulo} data-grupo={g.tipo}>
-          <ul className="buscar-resultados lista-limpia pila">
-            {g.resultados.map((r) => (
-              <li key={r.id} data-resultado={r.id}>
-                <EnlaceResultado href={r.href}>
-                  {/* Un solo hijo: en el móvil el enlace es flexible (44 px de alto) y el texto resaltado no se parte. */}
-                  <span>
-                    <Resaltado texto={r.titulo} terminos={terminos} />
-                  </span>
-                </EnlaceResultado>
-                {r.detalle ? (
-                  <span className="meta">
-                    <Resaltado texto={r.detalle} terminos={terminos} />
-                  </span>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-          {g.total > g.resultados.length ? (
-            <p className="meta">{`Se ven ${g.resultados.length} de ${g.total}: afina la búsqueda para ver el resto.`}</p>
-          ) : null}
-        </Bloque>
-      ))}
+      {/* Un grupo por columna, tantas como quepan: en una pantalla ancha se ven todos de un vistazo. */}
+      {grupos.length > 0 ? (
+        <div className="buscar-grupos" data-buscar-grupos>
+          {grupos.map((g) => (
+            <Bloque key={g.tipo} clave={claveBloque("grupo", g.tipo)} titulo={g.titulo} data-grupo={g.tipo}>
+              <ul className="buscar-resultados lista-limpia pila">
+                {g.resultados.map((r) => (
+                  <li key={r.id} data-resultado={r.id}>
+                    <EnlaceResultado href={r.href}>
+                      {/* Un solo hijo: en el móvil el enlace es flexible (44 px de alto) y el texto resaltado no se parte. */}
+                      <span>
+                        <Resaltado texto={r.titulo} terminos={terminos} />
+                      </span>
+                    </EnlaceResultado>
+                    {r.detalle ? (
+                      <span className="meta">
+                        <Resaltado texto={r.detalle} terminos={terminos} />
+                      </span>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+              {g.total > g.resultados.length ? (
+                <p className="meta">{`Se ven ${g.resultados.length} de ${g.total}: afina la búsqueda para ver el resto.`}</p>
+              ) : null}
+            </Bloque>
+          ))}
+        </div>
+      ) : null}
     </>
   );
 }

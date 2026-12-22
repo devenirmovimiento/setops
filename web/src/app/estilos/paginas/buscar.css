@@ -1,5 +1,19 @@
 /* 5. Páginas · Buscar (`/buscar`): el formulario y los resultados por grupo. */
 
+/* El campo y su botón, en el ancho de lectura aunque la página sea de datos. */
+.buscar-formulario {
+  max-width: var(--ancho-lectura);
+}
+
+/* Los grupos (cultivos, tareas, ajustes…), uno al lado de otro: tantas columnas como quepan,
+   ninguna más estrecha que 20rem, cada una tan alta como sus resultados. En el móvil, una. */
+.buscar-grupos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+  gap: var(--espacio-7) var(--espacio-8);
+  align-items: start;
+}
+
 .buscar-resultados li {
   display: grid;
   gap: var(--espacio-1);

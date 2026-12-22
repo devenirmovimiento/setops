@@ -59,9 +59,27 @@
   border-color: var(--acento);
 }
 
+/* El editor: sus campos sueltos (nombre, dónde, cada cuánto) no pasan del ancho de lectura; los
+   dos bloques, «Cuando…» y «…haz esto», van lado a lado en cuanto caben dos columnas de ese
+   ancho (desde unos 1700 px de ventana con la barra) y, si no, uno encima del otro como en el
+   móvil. */
 .editor-regla {
   display: grid;
+  /* Una columna que encoge: sin ella, las dos de los bloques la ensanchan en el móvil. */
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--espacio-5);
+  max-width: none;
+}
+
+.editor-regla > :not(.bloques-regla) {
+  max-width: var(--ancho-lectura);
+}
+
+.bloques-regla {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(0, var(--ancho-lectura)));
+  gap: var(--espacio-5) var(--espacio-7);
+  align-items: start;
 }
 
 .bloque-regla {

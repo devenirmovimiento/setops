@@ -98,168 +98,171 @@ export function EditorRegla({
         </Campo>
       </div>
 
-      <fieldset className="bloque-regla" data-bloque="cuando">
-        <legend>Cuando…</legend>
-        <div className="campos">
-          <Campo etiqueta="Qué tiene que pasar">
-            <select id="regla-tipo" name="cond_tipo" value={tipo} onChange={(e) => setTipo(e.target.value as TipoCondicion)}>
-              {opciones(TIPOS_CONDICION)}
-            </select>
-          </Campo>
-          {tipo === "medida" ? (
-            <>
-              <Campo etiqueta="Medida">
-                <select id="regla-medida" name="medida" value={medida} onChange={(e) => {
-                    const nueva = e.target.value as Medida;
-                    setMedida(nueva);
-                    if (!MEDIDAS[nueva].consigna && comparacion === "fuera_consigna") setComparacion("mayor");
-                  }}>
-                  {Object.entries(MEDIDAS).map(([k, v]) => (
-                    <option key={k} value={k}>
-                      {v.nombre}
-                    </option>
-                  ))}
-                </select>
-              </Campo>
-              <Campo etiqueta="Está">
-                <select id="regla-comparacion" name="comparacion" value={comparacion} onChange={(e) => setComparacion(e.target.value)}>
-                  {Object.entries(COMPARACIONES)
-                    .filter(([k]) => k !== "fuera_consigna" || m.consigna)
-                    .map(([k, v]) => (
+      {/* El «Cuando…» y el «…haz esto», lado a lado si caben los dos (paginas/reglas.css). */}
+      <div className="bloques-regla">
+        <fieldset className="bloque-regla" data-bloque="cuando">
+          <legend>Cuando…</legend>
+          <div className="campos">
+            <Campo etiqueta="Qué tiene que pasar">
+              <select id="regla-tipo" name="cond_tipo" value={tipo} onChange={(e) => setTipo(e.target.value as TipoCondicion)}>
+                {opciones(TIPOS_CONDICION)}
+              </select>
+            </Campo>
+            {tipo === "medida" ? (
+              <>
+                <Campo etiqueta="Medida">
+                  <select id="regla-medida" name="medida" value={medida} onChange={(e) => {
+                      const nueva = e.target.value as Medida;
+                      setMedida(nueva);
+                      if (!MEDIDAS[nueva].consigna && comparacion === "fuera_consigna") setComparacion("mayor");
+                    }}>
+                    {Object.entries(MEDIDAS).map(([k, v]) => (
                       <option key={k} value={k}>
-                        {v}
+                        {v.nombre}
                       </option>
                     ))}
-                </select>
-              </Campo>
-              {!fueraConsigna ? (
-                <Campo etiqueta="Valor" unidad={m.unidad}>
-                  <input id="regla-valor" name="valor" inputMode="decimal" required defaultValue={inicial.valor} autoComplete="off" />
+                  </select>
                 </Campo>
-              ) : null}
-            </>
-          ) : null}
-          {tipo === "actuador" ? (
-            <>
-              <Campo etiqueta="Salida">
-                <select id="regla-actuador" name="actuador" defaultValue={inicial.actuador}>
-                  {opciones(ACTUADORES_REGLA)}
+                <Campo etiqueta="Está">
+                  <select id="regla-comparacion" name="comparacion" value={comparacion} onChange={(e) => setComparacion(e.target.value)}>
+                    {Object.entries(COMPARACIONES)
+                      .filter(([k]) => k !== "fuera_consigna" || m.consigna)
+                      .map(([k, v]) => (
+                        <option key={k} value={k}>
+                          {v}
+                        </option>
+                      ))}
+                  </select>
+                </Campo>
+                {!fueraConsigna ? (
+                  <Campo etiqueta="Valor" unidad={m.unidad}>
+                    <input id="regla-valor" name="valor" inputMode="decimal" required defaultValue={inicial.valor} autoComplete="off" />
+                  </Campo>
+                ) : null}
+              </>
+            ) : null}
+            {tipo === "actuador" ? (
+              <>
+                <Campo etiqueta="Salida">
+                  <select id="regla-actuador" name="actuador" defaultValue={inicial.actuador}>
+                    {opciones(ACTUADORES_REGLA)}
+                  </select>
+                </Campo>
+                <Campo etiqueta="Está">
+                  <select id="regla-modo" name="modo" defaultValue={inicial.modo}>
+                    {opciones(MODOS_ACTUADOR)}
+                  </select>
+                </Campo>
+              </>
+            ) : null}
+            {tipo === "suceso" ? (
+              <Campo etiqueta="Suceso">
+                <select id="regla-suceso" name="suceso" value={suceso} onChange={(e) => setSuceso(e.target.value)}>
+                  {opciones(SUCESOS)}
                 </select>
               </Campo>
-              <Campo etiqueta="Está">
-                <select id="regla-modo" name="modo" defaultValue={inicial.modo}>
-                  {opciones(MODOS_ACTUADOR)}
+            ) : null}
+            {tipo === "fecha" ? (
+              <Campo etiqueta="Contando desde">
+                <select id="regla-desde" name="desde" value={desde} onChange={(e) => setDesde(e.target.value)}>
+                  {opciones(DESDE_FECHA)}
                 </select>
               </Campo>
-            </>
-          ) : null}
-          {tipo === "suceso" ? (
-            <Campo etiqueta="Suceso">
-              <select id="regla-suceso" name="suceso" value={suceso} onChange={(e) => setSuceso(e.target.value)}>
-                {opciones(SUCESOS)}
-              </select>
-            </Campo>
-          ) : null}
-          {tipo === "fecha" ? (
-            <Campo etiqueta="Contando desde">
-              <select id="regla-desde" name="desde" value={desde} onChange={(e) => setDesde(e.target.value)}>
-                {opciones(DESDE_FECHA)}
-              </select>
-            </Campo>
-          ) : null}
-          {pideFase ? (
-            <Campo
-              etiqueta="Fase"
-              ayuda="Parte del nombre de la fase, sin importar tildes ni mayúsculas. Vacío: cualquiera."
-            >
-              <input id="regla-fase" name="fase" maxLength={LIMITES_REGLA.fase} defaultValue={inicial.fase} autoComplete="off" placeholder="Incubación" />
-            </Campo>
-          ) : null}
-          {pideDias ? (
-            <Campo etiqueta={tipo === "dias_en_fase" ? "Lleva" : "Pasados"} unidad="días">
-              <input id="regla-dias" name="dias" inputMode="numeric" required defaultValue={inicial.dias} autoComplete="off" />
-            </Campo>
-          ) : null}
-          {pideDuracion ? (
-            <Campo
-              etiqueta={tipo === "medida" ? "Durante" : "Tiempo"}
-              unidad={
-                <select name="duracion_unidad" defaultValue={inicial.duracion_unidad} aria-label="Unidad del tiempo">
-                  <option value="min">min</option>
-                  <option value="h">horas</option>
-                  <option value="d">días</option>
-                </select>
-              }
-            >
-              <input id="regla-duracion" name="duracion" inputMode="decimal" required defaultValue={inicial.duracion} autoComplete="off" />
-            </Campo>
-          ) : null}
-          {tipo === "medida" ? (
-            <Campo
-              etiqueta="Margen para rearmarse"
-              unidad={m.unidad}
-              ayuda="Cuánto tiene que volver al lado bueno para que pueda dispararse otra vez."
-            >
-              <input id="regla-margen" name="margen" inputMode="decimal" defaultValue={inicial.margen} placeholder={String(m.margen).replace(".", ",")} autoComplete="off" />
-            </Campo>
-          ) : null}
-        </div>
-      </fieldset>
+            ) : null}
+            {pideFase ? (
+              <Campo
+                etiqueta="Fase"
+                ayuda="Parte del nombre de la fase, sin importar tildes ni mayúsculas. Vacío: cualquiera."
+              >
+                <input id="regla-fase" name="fase" maxLength={LIMITES_REGLA.fase} defaultValue={inicial.fase} autoComplete="off" placeholder="Incubación" />
+              </Campo>
+            ) : null}
+            {pideDias ? (
+              <Campo etiqueta={tipo === "dias_en_fase" ? "Lleva" : "Pasados"} unidad="días">
+                <input id="regla-dias" name="dias" inputMode="numeric" required defaultValue={inicial.dias} autoComplete="off" />
+              </Campo>
+            ) : null}
+            {pideDuracion ? (
+              <Campo
+                etiqueta={tipo === "medida" ? "Durante" : "Tiempo"}
+                unidad={
+                  <select name="duracion_unidad" defaultValue={inicial.duracion_unidad} aria-label="Unidad del tiempo">
+                    <option value="min">min</option>
+                    <option value="h">horas</option>
+                    <option value="d">días</option>
+                  </select>
+                }
+              >
+                <input id="regla-duracion" name="duracion" inputMode="decimal" required defaultValue={inicial.duracion} autoComplete="off" />
+              </Campo>
+            ) : null}
+            {tipo === "medida" ? (
+              <Campo
+                etiqueta="Margen para rearmarse"
+                unidad={m.unidad}
+                ayuda="Cuánto tiene que volver al lado bueno para que pueda dispararse otra vez."
+              >
+                <input id="regla-margen" name="margen" inputMode="decimal" defaultValue={inicial.margen} placeholder={String(m.margen).replace(".", ",")} autoComplete="off" />
+              </Campo>
+            ) : null}
+          </div>
+        </fieldset>
 
-      <fieldset className="bloque-regla" data-bloque="haz">
-        <legend>…haz esto</legend>
-        <p className="ayuda">
-          {`Una o varias. En los textos puedes usar ${HUECOS_TEXTO}. Una regla nunca enciende ni apaga nada ni cambia consignas: eso lo decide la caja.`}
-        </p>
-        <div className="accion-regla" data-accion-regla="tarea">
-          <CampoCasilla etiqueta="Crear una tarea">
-            <input type="checkbox" name="acc_tarea" value="1" checked={conTarea} onChange={(e) => setConTarea(e.target.checked)} />
-          </CampoCasilla>
-          {conTarea ? (
-            <div className="campos aparece">
-              <Campo etiqueta="Qué hay que hacer" className="campo-ancho">
-                <input id="regla-tarea-titulo" name="tarea_titulo" required maxLength={LIMITES_REGLA.texto} defaultValue={inicial.tarea_titulo} autoComplete="off" placeholder="Revisar {cultivo}" />
+        <fieldset className="bloque-regla" data-bloque="haz">
+          <legend>…haz esto</legend>
+          <p className="ayuda">
+            {`Una o varias. En los textos puedes usar ${HUECOS_TEXTO}. Una regla nunca enciende ni apaga nada ni cambia consignas: eso lo decide la caja.`}
+          </p>
+          <div className="accion-regla" data-accion-regla="tarea">
+            <CampoCasilla etiqueta="Crear una tarea">
+              <input type="checkbox" name="acc_tarea" value="1" checked={conTarea} onChange={(e) => setConTarea(e.target.checked)} />
+            </CampoCasilla>
+            {conTarea ? (
+              <div className="campos aparece">
+                <Campo etiqueta="Qué hay que hacer" className="campo-ancho">
+                  <input id="regla-tarea-titulo" name="tarea_titulo" required maxLength={LIMITES_REGLA.texto} defaultValue={inicial.tarea_titulo} autoComplete="off" placeholder="Revisar {cultivo}" />
+                </Campo>
+                <Campo etiqueta="Tipo">
+                  <select id="regla-tarea-tipo" name="tarea_tipo" defaultValue={inicial.tarea_tipo}>
+                    {opciones(TIPOS_TAREA)}
+                  </select>
+                </Campo>
+                <Campo etiqueta="Para dentro de" unidad="días" ayuda="0: el mismo día. Vacío: sin fecha.">
+                  <input id="regla-tarea-plazo" name="tarea_plazo" inputMode="numeric" defaultValue={inicial.tarea_plazo} autoComplete="off" />
+                </Campo>
+              </div>
+            ) : null}
+          </div>
+          <div className="accion-regla" data-accion-regla="aviso">
+            <CampoCasilla etiqueta="Mandar un aviso">
+              <input type="checkbox" name="acc_aviso" value="1" checked={conAviso} onChange={(e) => setConAviso(e.target.checked)} />
+            </CampoCasilla>
+            {conAviso ? (
+              <Campo
+                etiqueta="Texto del aviso"
+                ayuda="Sale por los canales de aviso configurados (los de las alertas). Vacío: lo que ha pasado."
+                className="aparece"
+              >
+                <input id="regla-aviso-texto" name="aviso_texto" maxLength={LIMITES_REGLA.texto} defaultValue={inicial.aviso_texto} autoComplete="off" placeholder="{caja}: {valor}" />
               </Campo>
-              <Campo etiqueta="Tipo">
-                <select id="regla-tarea-tipo" name="tarea_tipo" defaultValue={inicial.tarea_tipo}>
-                  {opciones(TIPOS_TAREA)}
-                </select>
+            ) : null}
+          </div>
+          <div className="accion-regla" data-accion-regla="anotar">
+            <CampoCasilla etiqueta="Anotar en el diario">
+              <input type="checkbox" name="acc_anotar" value="1" checked={conAnotar} onChange={(e) => setConAnotar(e.target.checked)} />
+            </CampoCasilla>
+            {conAnotar ? (
+              <Campo
+                etiqueta="Texto de la anotación"
+                ayuda="Una nota en el diario del cultivo (o de los cultivos en curso de la caja), con la etiqueta «regla»."
+                className="aparece"
+              >
+                <input id="regla-anotar-texto" name="anotar_texto" required maxLength={LIMITES_REGLA.texto} defaultValue={inicial.anotar_texto} autoComplete="off" placeholder="{valor}" />
               </Campo>
-              <Campo etiqueta="Para dentro de" unidad="días" ayuda="0: el mismo día. Vacío: sin fecha.">
-                <input id="regla-tarea-plazo" name="tarea_plazo" inputMode="numeric" defaultValue={inicial.tarea_plazo} autoComplete="off" />
-              </Campo>
-            </div>
-          ) : null}
-        </div>
-        <div className="accion-regla" data-accion-regla="aviso">
-          <CampoCasilla etiqueta="Mandar un aviso">
-            <input type="checkbox" name="acc_aviso" value="1" checked={conAviso} onChange={(e) => setConAviso(e.target.checked)} />
-          </CampoCasilla>
-          {conAviso ? (
-            <Campo
-              etiqueta="Texto del aviso"
-              ayuda="Sale por los canales de aviso configurados (los de las alertas). Vacío: lo que ha pasado."
-              className="aparece"
-            >
-              <input id="regla-aviso-texto" name="aviso_texto" maxLength={LIMITES_REGLA.texto} defaultValue={inicial.aviso_texto} autoComplete="off" placeholder="{caja}: {valor}" />
-            </Campo>
-          ) : null}
-        </div>
-        <div className="accion-regla" data-accion-regla="anotar">
-          <CampoCasilla etiqueta="Anotar en el diario">
-            <input type="checkbox" name="acc_anotar" value="1" checked={conAnotar} onChange={(e) => setConAnotar(e.target.checked)} />
-          </CampoCasilla>
-          {conAnotar ? (
-            <Campo
-              etiqueta="Texto de la anotación"
-              ayuda="Una nota en el diario del cultivo (o de los cultivos en curso de la caja), con la etiqueta «regla»."
-              className="aparece"
-            >
-              <input id="regla-anotar-texto" name="anotar_texto" required maxLength={LIMITES_REGLA.texto} defaultValue={inicial.anotar_texto} autoComplete="off" placeholder="{valor}" />
-            </Campo>
-          ) : null}
-        </div>
-      </fieldset>
+            ) : null}
+          </div>
+        </fieldset>
+      </div>
 
       <div className="campos">
         <Campo

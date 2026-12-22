@@ -662,17 +662,27 @@ Dónde va lo nuevo:
     `@media (width <= 40rem)` o `@media (width < 56rem)`. Las zonas táctiles, además, a si
     la pantalla es táctil: `@media (width <= 40rem), (pointer: coarse)`, para que una tablet
     ancha también las tenga.
-  Los cortes son cuatro y tienen nombre (`variables.css`, «Cortes de anchura»): estrecho
-  (30rem), móvil (40rem), barra (56rem) y amplio (80rem, solo como `@container contenido`:
-  desde ahí una página de datos pone a un lado lo secundario). Una variable no vale dentro de `@media` ni de
+  Los cortes son cinco y tienen nombre (`variables.css`, «Cortes de anchura»): estrecho
+  (30rem), móvil (40rem), barra (56rem), amplio (80rem, solo como `@container contenido`:
+  desde ahí una página de datos pone a un lado lo secundario) y tope (160rem, solo como
+  `@media` en `estructura/`: el tope de `--ancho-datos`, desde donde la página reparte lo que
+  sobra). Una variable no vale dentro de `@media` ni de
   `@container`, y `@custom-media` no lo entienden ni Chromium ni la compilación, así que se
   escriben a mano; `tests/reparto-estilos.test.ts` falla con cualquier otra anchura o con
   otro contenedor.
 - **Dos anchos de página.** La columna de `main` (`estructura/pagina.css`) tiene uno de los
-  dos anchos con nombre de `variables.css`: `--ancho-datos` (todo el ancho útil, con tope de
-  120rem en una pantalla muy ancha), el de casi todas las páginas, o `--ancho-lectura` (42rem,
-  unos 70 caracteres), el de las de texto o de una sola acción (Ayuda, Novedades, Buscar,
-  Acciones rápidas, preparar una estación para entregarla, quitarla, error, entrar). La página lo pide con
+  dos anchos con nombre de `variables.css`: `--ancho-datos` (todo el ancho útil: a 2560 px, un
+  monitor 4K con escala del 150 %, la columna llega al borde derecho; su tope de 160rem solo se
+  nota en una ventana aún más ancha, donde la columna va centrada en lo que deja la barra, y sin
+  la barra, en la portada de promoción, el tope es `--ancho-sin-barra`, 120rem), el de casi
+  todas las páginas, o `--ancho-lectura` (42rem, unos 70 caracteres), el de las de texto o de
+  una sola acción (Ayuda, Novedades, la guía de construcción, cada acción rápida, quitar una
+  estación, error, entrar). Las páginas que son una herramienta y no un texto van en el de datos
+  y reparten lo suyo en columnas cuando caben: los grupos de resultados de `/buscar`
+  (`.buscar-grupos`), las acciones de `/rapido` (`.rejilla-opciones`), el «Cuando…» y el «…haz
+  esto» del editor de reglas (`.bloques-regla`), las comprobaciones y la ficha de «Preparar para
+  entregar» (`.reparto-entrega`), la lista y el alta de `/sistema/vistas` (`.reparto-vistas`) y
+  lo que se elige y la hoja de `/cultivos/etiquetas` (`.reparto-etiquetas`). La página pide el de lectura con
   `ancho="lectura"` en su `CabeceraSeccion` o, si no tiene, con `data-ancho-pagina="lectura"`
   en su raíz; ninguna hoja de página pone su propio `max-width`. El texto corrido (`main p`)
   no pasa del ancho de lectura en ninguna página: lo que se ensancha son las rejillas, las
@@ -717,7 +727,7 @@ SVG. Cada token semántico es un alias; cambiar la identidad es cambiar a qué a
 | Sombras | `--sombra-1`, `-2` y `-3` (elevación, de menos a más) · anillos y marcas dibujados con sombra: `--sombra-anillo`, `-anillo-control`, `-anillo-acento`, `--sombra-seleccion`, `--sombra-marca-lateral`, `--sombra-marca-encima` |
 | Capas | `z-index` con nombre: dentro de un componente `--capa-base`, `-resalte`, `-linea`, `-rotulo`; de la página, de abajo arriba, `--capa-saltar`, `-cabecera`, `-nav-inferior`, `-accion`, `-cabecera-menu`, `-avisos`, `-demo`, `-demo-guarda`, `-velo`, `-panel` |
 | Letra | `--fuente-texto` y `--fuente-titulos` (Roboto, la de Home Assistant; los `h1`–`h3` en peso medio), `--fuente-datos` (las cifras de las medidas y los datos, en Roboto con `tabular-nums`) y `--fuente-mono` (IBM Plex Mono, el código) · `--peso-normal`, `-medio`, `-fuerte` · `--interlinea-nula`, `-justa`, `-titulo`, `-compacta`, `-media`, `-lectura`, `-texto`, `-holgada` · `--espaciado-rotulo` (rótulos en versalitas) |
-| Medidas | `--grosor-fino`, `-medio`, `-grueso`, `-marca` (bordes) · `--toque-min` (44 px, zona táctil) · `--ancho-lectura` (42rem, unos 70 caracteres: página de lectura, un párrafo, un aviso, un formulario) · `--ancho-datos` (120rem: página de datos) · `--ancho-max-grafica` (64rem) y `--ancho-max-esquema` (72rem) |
+| Medidas | `--grosor-fino`, `-medio`, `-grueso`, `-marca` (bordes) · `--toque-min` (44 px, zona táctil) · `--ancho-lectura` (42rem, unos 70 caracteres: página de lectura, un párrafo, un aviso, un formulario) · `--ancho-datos` (160rem: página de datos) y `--ancho-sin-barra` (120rem: su tope sin la barra lateral) · `--ancho-max-grafica` (64rem) y `--ancho-max-esquema` (72rem) |
 
 **Fuera de `variables.css` no se escriben** colores, sombras, `z-index`, pesos,
 interlineados ni familias, ni se usa un tono crudo: `tests/paleta.test.ts` lo comprueba en

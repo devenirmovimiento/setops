@@ -312,12 +312,18 @@
   --toque-min: 44px;
   /* Los dos anchos de página (estructura/pagina.css): la columna de `main` es uno de los dos.
      - Lectura, unos 70 caracteres por línea: el de una página de texto o de una sola acción
-       (Ayuda, Novedades, Buscar, Acciones rápidas…) y el tope de un párrafo, un aviso o un
+       (Ayuda, Novedades, la guía de construcción, una acción rápida, quitar una estación…) y el tope de un párrafo, un aviso o un
        formulario de una columna en cualquier página.
-     - Datos: el de las demás, todo el ancho útil, con tope en una pantalla muy ancha (a 2560 px
-       la columna se queda en 1920 en vez de estirar tarjetas y filas hasta 2240). */
+     - Datos: el de las demás, todo el ancho útil. A 2560 px (un monitor 4K con escala del
+       150 %) la columna llega al borde derecho; el tope solo se nota en una ventana aún más
+       ancha (3440, 3840 sin escalar), donde la columna se queda en 2560 y el sobrante se
+       reparte a los dos lados (estructura/pagina.css). Dentro, el texto corrido no pasa del
+       ancho de lectura y lo que se ensancha son las rejillas, las tablas y las tarjetas. */
   --ancho-lectura: 42rem;
-  --ancho-datos: 120rem;
+  --ancho-datos: 160rem;
+  /* Sin la barra lateral (la portada de promoción) la columna de datos va centrada y se queda
+     en 1920 px: es una página para leerla de arriba abajo, no un cuadro de mandos. */
+  --ancho-sin-barra: 120rem;
   /* El tope de una gráfica (componentes/graficas.css). Sus SVG tienen viewBox y ocupan el
      ancho que les dan, así que crecen a escala, en alto y en letra: sin tope, en un monitor de
      2560 px una gráfica de viewBox 720 se iba a 800 px de alto con letra de 35 px. Con el
@@ -328,13 +334,15 @@
   --ancho-max-esquema: 72rem;
   /* Cortes de anchura. Una variable no vale dentro de @media ni de @container, y @custom-media
      no lo entienden ni el navegador ni la compilación, así que se escriben a mano y solo
-     pueden ser estos cuatro (tests/reparto-estilos.test.ts):
+     pueden ser estos cinco (tests/reparto-estilos.test.ts):
      - estrecho, 30rem: un móvil pequeño o un hueco así de estrecho;
      - móvil, 40rem: el móvil, 360 px incluidos;
      - barra, 56rem: desde aquí cabe la barra lateral;
      - amplio, 80rem: solo como `@container contenido`; desde aquí (unos 1600 px de ventana
        con la barra) una página de datos pone a un lado lo secundario (la actividad junto a las
-       cajas en el panel) en vez de estirar sus tarjetas.
+       cajas en el panel) en vez de estirar sus tarjetas;
+     - tope, 160rem: solo como `@media` y solo en estructura/; es el tope de `--ancho-datos`, y
+       en una ventana más ancha la página reparte lo que sobra.
      Lo que se adapta al hueco que le dan (tarjetas, tablas, listas, formularios) pregunta al
      contenedor `contenido`, que son `main`, el cuerpo del panel derecho y el lateral del panel
      de inicio:

@@ -32,6 +32,23 @@
   padding: var(--espacio-3) var(--espacio-4);
 }
 
+/* La página de etiquetas: lo que se elige y, desde el corte amplio, la hoja a su lado (a su
+   tamaño real, 210 mm) en vez de debajo. */
+.reparto-etiquetas {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-7);
+}
+
+@container contenido (width >= 80rem) {
+  .reparto-etiquetas:has(> .hojas-etiquetas) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: var(--espacio-8);
+    align-items: start;
+  }
+}
+
 /* Las hojas: en pantalla, una vista previa a tamaño real que se desplaza si no cabe. */
 .hojas-etiquetas {
   display: grid;
@@ -121,9 +138,15 @@
     background: var(--etiqueta-papel);
   }
 
+  /* Las hojas van dentro de `.reparto-etiquetas`: se queda él, sin rejilla, y se va lo demás. */
   body:has(.hojas-etiquetas) > :not(main),
-  body:has(.hojas-etiquetas) main > :not(.hojas-etiquetas) {
+  body:has(.hojas-etiquetas) main > :not(.hojas-etiquetas, :has(.hojas-etiquetas)),
+  body:has(.hojas-etiquetas) main :has(.hojas-etiquetas) > :not(.hojas-etiquetas, :has(.hojas-etiquetas)) {
     display: none;
+  }
+
+  .reparto-etiquetas {
+    display: block;
   }
 
   body:has(.hojas-etiquetas) main {

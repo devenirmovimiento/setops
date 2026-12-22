@@ -121,8 +121,11 @@
     color: var(--etiqueta-tinta);
   }
 
+  /* La hoja suele ser hija de `main`; si va dentro de las columnas de su página (Preparar para
+     entregar), se quedan sus envoltorios y se va lo demás de cada uno. */
   body:has(.hoja-impresion) > :not(main),
-  body:has(.hoja-impresion) main > :not(.hoja-impresion) {
+  body:has(.hoja-impresion) main > :not(.hoja-impresion, :has(.hoja-impresion)),
+  body:has(.hoja-impresion) main :has(.hoja-impresion) > :not(.hoja-impresion, :has(.hoja-impresion)) {
     display: none;
   }
 

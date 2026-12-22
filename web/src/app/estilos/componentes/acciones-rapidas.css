@@ -76,6 +76,14 @@
 
 /* Las acciones y las opciones (qué cultivo, qué caja): una debajo de otra, grandes. */
 
+/* La lista de acciones de `/rapido`: en el móvil, una debajo de otra; con sitio, en rejilla,
+   tantas columnas como quepan. */
+.rejilla-opciones {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+  gap: var(--espacio-3);
+}
+
 .opcion-grande {
   display: grid;
   gap: var(--espacio-1);
