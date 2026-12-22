@@ -70,10 +70,11 @@
   padding-top: var(--espacio-3);
 }
 
-/* En una página de una estación que reparte sus secciones en dos columnas (Configuración,
-   estructura/panel-estacion.css), la sección plegada va a lo ancho de las dos: abierta es larga. */
+/* En una página de una estación que reparte sus secciones en columnas (Configuración,
+   estructura/panel-estacion.css), la sección plegada va a lo ancho de todas: abierta es larga.
+   Las cortas (`enColumna`: plazas, alertas, nombre, contraseña…) ocupan una columna. */
 @container contenido (width > 56rem) {
-  .grupo-estacion > .seccion-plegable {
+  .grupo-estacion > .seccion-plegable:not([data-en-columna]) {
     grid-column: 1 / -1;
   }
 }

@@ -16,7 +16,9 @@ export function CatalogoComposicion() {
           <code>fila-continua</code> y <code>alinear-base</code>), <code>rejilla</code> (tantas columnas como quepan;{" "}
           <code>rejilla-ancha</code>), <code>dos-columnas</code> (las secciones de una página de ajustes o los bloques
           de un formulario largo, en dos columnas cuando el contenido pasa de 56rem; lo que va a lo ancho de las dos,
-          con <code>ancho-completo</code>), <code>lista-limpia</code> (sin viñetas ni sangría) y los huecos de la
+          con <code>ancho-completo</code>), <code>rejilla-secciones</code> (los grupos de un formulario o las
+          secciones de una página de ajustes en tantas columnas como quepan, de 36rem como poco: una en el portátil,
+          dos a 1920 px y tres a 2560; reparte las cajas sin ensanchar los campos), <code>lista-limpia</code> (sin viñetas ni sangría) y los huecos de la
           escala, <code>hueco-1</code> a <code>hueco-6</code>.
         </>
       }
@@ -59,6 +61,14 @@ export function CatalogoComposicion() {
               <Tarjeta key={m}>{m}</Tarjeta>
             ))}
             <Tarjeta className="ancho-completo">{MUESTRAS[2]}, con ancho-completo</Tarjeta>
+          </div>
+        </Ejemplo>
+        <Ejemplo nombre={<code>rejilla-secciones</code>}>
+          <div className="rejilla-secciones hueco-3">
+            {MUESTRAS.map((m) => (
+              <Tarjeta key={m}>{m}</Tarjeta>
+            ))}
+            <Tarjeta className="ancho-completo">Cuarta, con ancho-completo</Tarjeta>
           </div>
         </Ejemplo>
       </div>

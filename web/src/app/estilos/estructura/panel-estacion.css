@@ -74,9 +74,10 @@
   }
 }
 
-/* «Configuración» lleva índice lateral (componentes/indice-lateral.css): sus secciones van una
-   debajo de otra, cada una a todo el ancho que deja el índice, y cada formulario pone sus
-   campos de dos en dos. */
+/* «Configuración» lleva índice lateral (componentes/indice-lateral.css) y sus grupos son una
+   rejilla de secciones (`rejilla-secciones`, componentes/utilidades.css): las largas
+   (consignas, luz, aire y bomba, instalación) van a todo el ancho que deja el índice y reparten
+   dentro sus grupos de campos; las cortas, en columnas cuando caben. */
 
 /* «Placa y composición»: las tablas de salidas y sensores, el esquema y sus conexiones necesitan
    todo el ancho, y lo plegado se lee como una lista de títulos. Una sola columna. */

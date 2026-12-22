@@ -20,6 +20,11 @@
   gap: var(--espacio-3);
 }
 
+/* El desplegable de perfiles no se estira con la página: en un monitor ancho medía 2000 px. */
+.formulario-consignas > .fila > select {
+  max-width: var(--ancho-lectura);
+}
+
 /* En el móvil, el formulario de consignas (`.campos-en-fila`) con menos aire entre los grupos
    y menos relleno a los lados: más sitio para la etiqueta y el rango de cada campo, que van
    junto a la cifra (campos.css). */

@@ -94,61 +94,64 @@ export default async function FichaInsumo({ params, searchParams }: Parametros) 
         ) : null}
       </Seccion>
 
-      {insumo.retirado_en === null ? (
-        <Seccion
-          id="apuntar"
-          titulo="Apuntar un movimiento"
-          ayuda={<Ayuda>Una entrada al comprar, una salida al gastar y un ajuste para dejar lo que hay de verdad tras un recuento.</Ayuda>}
-        >
-          <FormularioMovimiento insumos={[{ id: insumo.id, nombre: insumo.nombre, unidad: insumo.unidad, existencias: insumo.existencias }]} />
+      {/* En un monitor ancho, apuntar, los movimientos y lo de editar van lado a lado (utilidades.css). */}
+      <div className="rejilla-secciones" data-reparto-insumo>
+        {insumo.retirado_en === null ? (
+          <Seccion
+            id="apuntar"
+            titulo="Apuntar un movimiento"
+            ayuda={<Ayuda>Una entrada al comprar, una salida al gastar y un ajuste para dejar lo que hay de verdad tras un recuento.</Ayuda>}
+          >
+            <FormularioMovimiento insumos={[{ id: insumo.id, nombre: insumo.nombre, unidad: insumo.unidad, existencias: insumo.existencias }]} />
+          </Seccion>
+        ) : null}
+
+        <Seccion id="movimientos" titulo={`Movimientos (${movimientos.length})`}>
+          <TablaMovimientos
+            movimientos={movimientos}
+            zona={zona}
+            conInsumo={false}
+            url={{ ruta: `/inventario/${insumo.id}`, parametros, ancla: "movimientos" }}
+          />
         </Seccion>
-      ) : null}
 
-      <Seccion id="movimientos" titulo={`Movimientos (${movimientos.length})`}>
-        <TablaMovimientos
-          movimientos={movimientos}
-          zona={zona}
-          conInsumo={false}
-          url={{ ruta: `/inventario/${insumo.id}`, parametros, ancla: "movimientos" }}
-        />
-      </Seccion>
+        <Plegable id="editar" className="inventario-nuevo" resumen="Editar el insumo">
+          <FormularioInsumo
+            valores={{
+              id: insumo.id,
+              nombre: insumo.nombre,
+              categoria: insumo.categoria,
+              unidad: insumo.unidad,
+              minimo: insumo.minimo,
+              precio: insumo.precio,
+              notas: insumo.notas,
+            }}
+          />
+          <p className="meta">Las existencias no se editan aquí: se corrigen con un ajuste, que queda en los movimientos.</p>
+        </Plegable>
 
-      <Plegable id="editar" className="inventario-nuevo" resumen="Editar el insumo">
-        <FormularioInsumo
-          valores={{
-            id: insumo.id,
-            nombre: insumo.nombre,
-            categoria: insumo.categoria,
-            unidad: insumo.unidad,
-            minimo: insumo.minimo,
-            precio: insumo.precio,
-            notas: insumo.notas,
-          }}
-        />
-        <p className="meta">Las existencias no se editan aquí: se corrigen con un ajuste, que queda en los movimientos.</p>
-      </Plegable>
-
-      {enUso && enUso.total > 0 ? null : (
-      <Seccion
-        id="retirar"
-        titulo={insumo.retirado_en === null ? "Retirar" : "Volver a usar"}
-        ayuda={
-          <Ayuda>
-            {insumo.retirado_en === null
-              ? "Si ya no lo usas: sale de la lista y del alta de los cultivos, y su tarea de compra va a la papelera. Se conservan sus movimientos y se puede volver a usar."
-              : "Vuelve a la lista y, si está por debajo de su mínimo, a la lista de la compra."}
-          </Ayuda>
-        }
-      >
-        <form action={retirar}>
-          <input type="hidden" name="id" value={insumo.id} />
-          {insumo.retirado_en !== null ? <input type="hidden" name="volver" value="1" /> : null}
-          <Boton type="submit" variante="secundario">
-            {insumo.retirado_en === null ? "Retirar el insumo" : "Volver a usarlo"}
-          </Boton>
-        </form>
-      </Seccion>
-      )}
+        {enUso && enUso.total > 0 ? null : (
+        <Seccion
+          id="retirar"
+          titulo={insumo.retirado_en === null ? "Retirar" : "Volver a usar"}
+          ayuda={
+            <Ayuda>
+              {insumo.retirado_en === null
+                ? "Si ya no lo usas: sale de la lista y del alta de los cultivos, y su tarea de compra va a la papelera. Se conservan sus movimientos y se puede volver a usar."
+                : "Vuelve a la lista y, si está por debajo de su mínimo, a la lista de la compra."}
+            </Ayuda>
+          }
+        >
+          <form action={retirar}>
+            <input type="hidden" name="id" value={insumo.id} />
+            {insumo.retirado_en !== null ? <input type="hidden" name="volver" value="1" /> : null}
+            <Boton type="submit" variante="secundario">
+              {insumo.retirado_en === null ? "Retirar el insumo" : "Volver a usarlo"}
+            </Boton>
+          </form>
+        </Seccion>
+        )}
+      </div>
     </>
   );
 }

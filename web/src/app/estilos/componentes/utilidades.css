@@ -75,6 +75,35 @@
   }
 }
 
+/* Rejilla de secciones: los grupos de un formulario (las consignas de una estación), las
+   secciones de una página de ajustes (Sistema, Configuración) o las cajas de un informe, en
+   tantas columnas como quepan, ninguna más estrecha que 36rem: una en el portátil y en el móvil,
+   dos a 1920 px y tres a 2560. Reparte las cajas, no ensancha lo de dentro: un campo de un número
+   sigue midiendo lo suyo y el texto corrido no pasa del ancho de lectura. `auto-fill`, no
+   `auto-fit`: con menos cajas que columnas, cada una conserva su ancho en vez de estirarse. Se
+   lee por filas, como el orden del teclado, y lo que no se parte (una tabla, un plegable grande)
+   va con `.ancho-completo`. */
+.rejilla-secciones {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 36rem), 1fr));
+  gap: var(--espacio-7) var(--espacio-8);
+  align-items: start;
+}
+
+/* Una caja de la rejilla no se ensancha por lo que lleve dentro (un desplegable de texto largo,
+   una tabla): encoge con su columna. */
+.rejilla-secciones > * {
+  min-width: 0;
+}
+
+/* En el móvil, los grupos del formulario de consignas (`.campos-en-fila`) con el aire justo de
+   siempre entre uno y otro (consignas.css). */
+@container contenido (width <= 40rem) {
+  .campos-en-fila .rejilla-secciones {
+    gap: var(--espacio-4);
+  }
+}
+
 /* Lista sin viñetas ni sangría. */
 .lista-limpia {
   list-style: none;

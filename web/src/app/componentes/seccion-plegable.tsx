@@ -15,6 +15,7 @@
 
 import type { ReactNode } from "react";
 import { Plegable } from "./plegable";
+import { clases } from "./tono";
 import { claveDeSeccion, editandoVista, estadoVista } from "@/lib/vistas-estado";
 
 export function SeccionPlegable({
@@ -25,6 +26,8 @@ export function SeccionPlegable({
   children,
   clave,
   soloEstrecho = false,
+  enColumna = false,
+  anchoCompleto = false,
 }: {
   /** El `id` de la sección que envuelve: va en `data-plegable`. */
   id: string;
@@ -38,6 +41,13 @@ export function SeccionPlegable({
   clave?: string | false;
   /** Plegada solo en pantallas estrechas (un grupo de una página con `ConIndice`). */
   soloEstrecho?: boolean;
+  /**
+   * En un grupo que reparte sus secciones en columnas (`rejilla-secciones`, «Configuración» de
+   * una estación), ocupa una columna: una sección corta. Sin él, va a lo ancho de todas.
+   */
+  enColumna?: boolean;
+  /** En una rejilla de secciones (`ConIndice` con `rejilla`), a lo ancho de todas: lleva una tabla. */
+  anchoCompleto?: boolean;
 }) {
   const estado = estadoVista();
   const claveVista = claveDeSeccion(id, clave, estado);
@@ -45,7 +55,8 @@ export function SeccionPlegable({
   if (claveVista && !editando && estado.ocultos.has(claveVista)) return null;
   return (
     <Plegable
-      className={soloEstrecho ? "seccion-plegable plegable-estrecho" : "seccion-plegable"}
+      className={clases("seccion-plegable", soloEstrecho && "plegable-estrecho", anchoCompleto && "ancho-completo")}
+      data-en-columna={enColumna || undefined}
       data-plegable={id}
       data-solo-estrecho={soloEstrecho || undefined}
       abierto={abierta || editando}

@@ -9,6 +9,19 @@ publica: [docs/publicar.md](docs/publicar.md).
 
 ## Sin publicar
 
+- (web) **Formularios y ajustes en varias columnas en pantallas anchas.** A 2560 px muchas páginas
+  de ajustes eran una columna estrecha con el 60–70 % de la pantalla vacío. Ahora, cuando caben
+  (columnas de 36rem como poco: tres a 2560 px, dos a 1920), van lado a lado: en «Configuración»
+  de una caja, los grupos de consignas (humedad, CO₂, temperatura y renovación), la luz, el aire y
+  la bomba, la instalación con la calibración del CO₂, las alertas calladas y las secciones cortas
+  (plazas, alertas, nombre, contraseña, entregar y quitar); los ajustes de `/sistema`; en
+  `/inventario`, los insumos junto al equipo de las cajas, con cada tabla a la medida de sus
+  datos, y en la ficha de un insumo, apuntar junto a los movimientos; los ajustes de un cultivo, y
+  las cajas del informe semanal. Los campos no se estiran (un número sigue siendo un campo corto,
+  y el desplegable de perfiles ya no mide 2000 px) ni el texto corrido. El índice lateral marca
+  la sección a la que se salta aunque sea corta o comparta fila con otras. En el portátil y en el
+  móvil todo sigue en una columna; lo único que cambia ahí es que la luz, el aire y la bomba ya
+  no llevan una raya entre ellos. Funciona sin JavaScript.
 - (web) **Exportar e importar un paquete de perfiles de consignas entre instalaciones.** En
   «Perfiles», «Exportar» baja un `perfiles.json` con todos los perfiles propios, con los que se
   marquen o con uno solo (nombre, descripción, consignas y variante de noche; sin ids de la

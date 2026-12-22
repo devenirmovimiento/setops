@@ -56,14 +56,10 @@
   border-top: var(--grosor-fino) solid var(--borde-sutil);
 }
 
-/* Luz, aire y bomba (sección «funciones» de «Configuración»). */
+/* Luz, aire y bomba (sección «funciones» de «Configuración»): cada función es un bloque de la
+   rejilla de secciones (utilidades.css), una al lado de otra cuando caben. */
 .bloque-funcion {
   max-width: var(--ancho-lectura);
-}
-
-.bloque-funcion + .bloque-funcion {
-  border-top: var(--grosor-fino) solid var(--borde-sutil);
-  padding-top: var(--espacio-5);
 }
 
 .rearmar-bomba {

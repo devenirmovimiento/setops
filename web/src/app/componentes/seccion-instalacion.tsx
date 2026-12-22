@@ -136,9 +136,12 @@ export function SeccionInstalacion({
         {/* El enlace a «Placa y composición» va primero: dice dónde está lo que antes vivía aquí. El
             formulario de polaridad de los firmwares sin `composicion`, detrás de los ajustes. */}
         {conComposicion ? contenidoPolaridad : null}
-        {contenidoAjustes}
-        {conComposicion ? null : contenidoPolaridad}
-        {contenidoCalibracion}
+        {/* Los ajustes, la polaridad y la calibración, cada uno en su columna cuando caben. */}
+        <div className="rejilla-secciones hueco-5" data-bloques-instalacion>
+          <div className="consignas">{contenidoAjustes}</div>
+          {conComposicion || !contenidoPolaridad ? null : <div className="consignas">{contenidoPolaridad}</div>}
+          {contenidoCalibracion ? <div className="consignas">{contenidoCalibracion}</div> : null}
+        </div>
       </div>
     </Seccion>
   );

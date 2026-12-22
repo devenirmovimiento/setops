@@ -47,7 +47,7 @@ export function SeccionAlertasCaja({ ctx }: { ctx: ContextoPanel }) {
       {calladas.length === 0 ? (
         <EstadoVacio data-sin-calladas>Esta caja avisa de todo: no tiene ninguna alerta callada.</EstadoVacio>
       ) : (
-        <ul className="lista-limpia pila hueco-4" data-alertas-calladas={calladas.length}>
+        <ul className="lista-limpia rejilla-secciones hueco-4" data-alertas-calladas={calladas.length}>
           {calladas.map((c) => (
             <li key={c.regla} className="pila hueco-2" data-callada={c.regla}>
               <strong>{nombreReglaCallada(c.regla)}</strong>
