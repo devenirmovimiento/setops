@@ -162,7 +162,7 @@ export function SeccionHistorico({ ctx }: { ctx: ContextoPanel }) {
           <MedidaPeriodo magnitud="temperatura" titulo="Temperatura" unidad="°C" decimales={1} recortado={periodo.recortado} enConsignaPct={periodo.temperatura.en_consigna_pct} anteriorPct={anterior?.temperatura} {...comparar} media={periodo.temperatura.media} minimo={periodo.temperatura.minimo} maximo={periodo.temperatura.maximo} />
         </GrupoMedidas>
       ) : null}
-      <div className="graficas">
+      <div className="graficas" data-graficas="historico">
         <Grafica
           titulo="Humedad relativa"
           unidad="%"

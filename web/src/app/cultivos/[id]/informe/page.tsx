@@ -213,7 +213,7 @@ export default async function InformeCultivo({ params }: Props) {
                 </table>
               </div>
               {informe.medias.length > 0 ? (
-                <div className="graficas graficas-informe">
+                <div className="graficas graficas-informe" data-graficas="informe">
                   <GraficaComparar cultivos={comparado} variable="humedad" titulo="Humedad relativa" unidad="%" decimales={1} minimoRango={4} />
                   <GraficaComparar cultivos={comparado} variable="temperatura" titulo="Temperatura" unidad="°C" decimales={1} minimoRango={2} />
                   <GraficaComparar cultivos={comparado} variable="co2" titulo="CO₂" unidad="ppm" decimales={0} minimoRango={200} />

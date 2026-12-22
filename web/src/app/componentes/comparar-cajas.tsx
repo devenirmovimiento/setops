@@ -380,7 +380,7 @@ export function ComparacionCajas({
       ) : (
         <FranjasCajas cajas={cajas} escalas={escalas} />
       )}
-      <div className="graficas-cajas" data-graficas-cajas>
+      <div className="graficas graficas-cajas" data-graficas-cajas>
         {MEDIDAS.map((m) => (
           <GraficaUltimaHoraCajas key={m.magnitud} cajas={cajas} medida={m} desde_s={desde_s} hasta_s={hasta_s} zona={zona} />
         ))}

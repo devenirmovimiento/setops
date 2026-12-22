@@ -25,9 +25,17 @@
   margin: 0;
 }
 
-/* Una gráfica por fila: todas comparten el eje del tiempo, y así quedan alineadas. La columna,
-   `minmax(0, 1fr)`: si no, una tabla ancha (la comparación de distribuciones) ensanchaba toda la
-   página en el móvil en vez de desplazarse en su sitio. */
+/* Las series en el tiempo, en la rejilla `.graficas` (componentes/graficas.css) con un mínimo
+   algo mayor: a 2560 px, tres por fila y no cuatro, que arrastrando para acercar se quedan
+   cortas. Las de una fila miden lo mismo, así que sus ejes del tiempo siguen alineados. */
+.series-explorador {
+  --min-grafica: 38rem;
+  margin-top: var(--espacio-4);
+}
+
+/* Los patrones (mapas de calor y distribuciones), uno por fila. La columna, `minmax(0, 1fr)`:
+   si no, una tabla ancha (la comparación de distribuciones) ensanchaba toda la página en el
+   móvil en vez de desplazarse en su sitio. */
 .graficas-explorador {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

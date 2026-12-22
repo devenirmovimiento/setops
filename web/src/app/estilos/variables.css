@@ -326,11 +326,13 @@
   --ancho-sin-barra: 120rem;
   /* El tope de una gráfica (componentes/graficas.css). Sus SVG tienen viewBox y ocupan el
      ancho que les dan, así que crecen a escala, en alto y en letra: sin tope, en un monitor de
-     2560 px una gráfica de viewBox 720 se iba a 800 px de alto con letra de 35 px. Con el
-     tope, escala como mucho ×1,4 (letra de 11 → 15 px). El de un esquema de conexión
+     2560 px una gráfica de viewBox 720 se iba a 1000 px de alto. Con el tope, la que se queda
+     sola en su fila mide como mucho 1280 × unos 600 px, y su letra sigue en 12 px (el SVG la
+     mantiene, componentes/graficas.css). Varias gráficas se reparten la fila en la rejilla
+     `.graficas` y no llegan al tope. El de un esquema de conexión
      (componentes/cableado.css) es algo mayor: el de /placas se iba a 2500 px y con el tope
      escala ×1,1. */
-  --ancho-max-grafica: 64rem;
+  --ancho-max-grafica: 80rem;
   --ancho-max-esquema: 72rem;
   /* Cortes de anchura. Una variable no vale dentro de @media ni de @container, y @custom-media
      no lo entienden ni el navegador ni la compilación, así que se escriben a mano y solo
