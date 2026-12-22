@@ -2,6 +2,44 @@
    placa, cada uno con su estado y el formulario que lo arregla, y la ficha de entrega, que se
    imprime sola (`hoja-impresion`, componentes/utilidades.css). */
 
+/* La página en dos columnas desde el corte amplio: las comprobaciones a un lado y, al otro, la
+   ficha con lo de exportar y quitar. Por debajo, una columna en el ancho de lectura. */
+.reparto-entrega,
+.columna-entrega {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--espacio-7);
+  align-items: start;
+  align-content: start;
+}
+
+.reparto-entrega {
+  max-width: var(--ancho-lectura);
+}
+
+@container contenido (width >= 80rem) {
+  .reparto-entrega {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--espacio-7) var(--espacio-8);
+    max-width: none;
+  }
+}
+
+/* Al imprimir sale solo la ficha (`hoja-impresion`, componentes/utilidades.css esconde lo
+   demás, también la otra columna): su envoltorio, sin las dos columnas ni el tope. */
+@media print {
+  .reparto-entrega {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: none;
+  }
+
+  /* La columna sin la ficha se esconde aquí: esta hoja va en la capa de las páginas, que gana
+     a la de los componentes, y su `display: grid` de arriba taparía el de utilidades.css. */
+  .columna-entrega:not(:has(.hoja-impresion)) {
+    display: none;
+  }
+}
+
 .pasos-entrega {
   display: grid;
   gap: var(--espacio-4);

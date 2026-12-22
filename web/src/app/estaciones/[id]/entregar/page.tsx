@@ -221,178 +221,185 @@ export default async function EntregarEstacion({ params }: Parametros) {
     <>
       {/* Sin migas: la cabecera de la estación, con «Configuración» (de donde se llega) marcada, lleva de vuelta. */}
       <CabeceraSeccion
-        ancho="lectura"
         titulo={`Preparar «${estacion.nombre}» para entregar`}
         pestanas={pestanasEstacion(estacion.id)}
         actual="configuracion"
         etiqueta="Subsecciones de la estación"
       />
 
-      <Seccion
-        id="comprobaciones"
-        clave={false}
-        titulo="Lo que hay que dejar hecho"
-        tituloSoloLector
-        className="panel"
-        data-estacion={estacion.nombre}
-        data-lista={comprobacion.lista ? "si" : "no"}
-      >
-        <p>
-          Lo que hay que dejar hecho antes de dar la caja a otra persona, comprobado ahora mismo en la placa. La placa
-          guarda en su memoria la composición, los ajustes, las consignas, el nombre y la WiFi: viajan con ella. El
-          histórico, los cultivos, las alertas y los mantenimientos se quedan en esta web. Todo, en la{" "}
-          <a href={URL_GUIA}>guía de traspaso</a>.
-        </p>
-        {placa.otra ? (
-          <Aviso tono="peligro" como="p" data-otra-estacion>
-            En {estacion.direccion} contesta otra estación ({placa.otra}): no se puede comprobar nada.
-          </Aviso>
-        ) : !placa.info ? (
-          <Aviso tono="aviso" como="p" data-sin-respuesta>
-            La placa no contesta en {estacion.direccion}: enchúfala a la red y vuelve a cargar la página.
-          </Aviso>
-        ) : comprobacion.lista ? (
-          <Aviso tono="exito" como="p" data-todo-hecho>
-            Todo hecho: imprime la ficha, exporta lo que quieras conservar y quítala de la web.
-          </Aviso>
-        ) : null}
-
-        <ol className="pasos-entrega">
-          <Paso paso={paso.firmware}>
-            <AccionFirmware estacion={estacion} fase={comprobacion.firmware} />
-          </Paso>
-
-          <Paso paso={paso.servicio}>
-            {comprobacion.fuera ? (
-              <form action={reactivarServicio} className="formulario-paso">
-                <input type="hidden" name="estacion_id" value={estacion.id} />
-                <BotonPaso data-accion="reactivar">Reactivar la caja</BotonPaso>
-              </form>
+      {/* Lo que hay que hacer, a un lado; la ficha que se entrega y el final, al otro (paginas/entregar.css). */}
+      <div className="reparto-entrega">
+        <div className="columna-entrega">
+          <Seccion
+            id="comprobaciones"
+            clave={false}
+            titulo="Lo que hay que dejar hecho"
+            tituloSoloLector
+            className="panel"
+            data-estacion={estacion.nombre}
+            data-lista={comprobacion.lista ? "si" : "no"}
+          >
+            <p>
+              Lo que hay que dejar hecho antes de dar la caja a otra persona, comprobado ahora mismo en la placa. La placa
+              guarda en su memoria la composición, los ajustes, las consignas, el nombre y la WiFi: viajan con ella. El
+              histórico, los cultivos, las alertas y los mantenimientos se quedan en esta web. Todo, en la{" "}
+              <a href={URL_GUIA}>guía de traspaso</a>.
+            </p>
+            {placa.otra ? (
+              <Aviso tono="peligro" como="p" data-otra-estacion>
+                En {estacion.direccion} contesta otra estación ({placa.otra}): no se puede comprobar nada.
+              </Aviso>
+            ) : !placa.info ? (
+              <Aviso tono="aviso" como="p" data-sin-respuesta>
+                La placa no contesta en {estacion.direccion}: enchúfala a la red y vuelve a cargar la página.
+              </Aviso>
+            ) : comprobacion.lista ? (
+              <Aviso tono="exito" como="p" data-todo-hecho>
+                Todo hecho: imprime la ficha, exporta lo que quieras conservar y quítala de la web.
+              </Aviso>
             ) : null}
-          </Paso>
 
-          <Paso paso={paso.automatico}>
-            {comprobacion.enManual.length > 0 ? (
-              <form action={volverAAutomatico} className="formulario-paso">
-                <input type="hidden" name="estacion_id" value={estacion.id} />
-                <CampoClave estacion={estacion} para="cambiar el modo manual" />
-                <BotonPaso data-accion="auto">Devolver todas a automático</BotonPaso>
-              </form>
+            <ol className="pasos-entrega">
+              <Paso paso={paso.firmware}>
+                <AccionFirmware estacion={estacion} fase={comprobacion.firmware} />
+              </Paso>
+
+              <Paso paso={paso.servicio}>
+                {comprobacion.fuera ? (
+                  <form action={reactivarServicio} className="formulario-paso">
+                    <input type="hidden" name="estacion_id" value={estacion.id} />
+                    <BotonPaso data-accion="reactivar">Reactivar la caja</BotonPaso>
+                  </form>
+                ) : null}
+              </Paso>
+
+              <Paso paso={paso.automatico}>
+                {comprobacion.enManual.length > 0 ? (
+                  <form action={volverAAutomatico} className="formulario-paso">
+                    <input type="hidden" name="estacion_id" value={estacion.id} />
+                    <CampoClave estacion={estacion} para="cambiar el modo manual" />
+                    <BotonPaso data-accion="auto">Devolver todas a automático</BotonPaso>
+                  </form>
+                ) : null}
+              </Paso>
+
+              <Paso paso={paso.sensores}>
+                {comprobacion.fallos.length > 0 ? (
+                  <p className="meta">
+                    Revisa el cableado en <Link href={`/estaciones/${estacion.id}/composicion#sensores`}>Placa y composición</Link>.
+                    Si una sonda lee con un desfase conocido, apúntalo en la ficha para quien la recibe.
+                  </p>
+                ) : null}
+              </Paso>
+
+              <Paso paso={paso.clave}>
+                {placa.info?.capacidades.includes(CAPACIDADES.cambiar_clave) ? (
+                  <p className="meta" data-clave-desde-la-web>
+                    Se cambia o se quita sin tocar la placa en{" "}
+                    <Link href={enlaceCon(rutaSeccion(estacion.id, "clave"), {}, "clave")}>Configuración › Contraseña de la caja</Link>.
+                  </p>
+                ) : null}
+                <Explicacion resumen="Cómo cambiarla o quitarla en el portal">
+                  <p>
+                    La web no la puede leer: se cambia con la actual, aquí o en el portal de la placa. Pulsa el botón <strong>BOOT</strong> 3
+                    segundos, conéctate a la red <code>setops-{nombreRed}</code> y abre <code>http://192.168.4.1/</code>.
+                    Escribe la actual y una nueva para quien la recibe, o marca «Quitar la contraseña y desactivar la
+                    actualización por WiFi». No entregues la de tu instalación: es la de tus otras cajas.
+                  </p>
+                </Explicacion>
+                <form action={marcarClave} className="formulario-paso">
+                  <input type="hidden" name="estacion_id" value={estacion.id} />
+                  <input type="hidden" name="revisada" value={paso.clave.estado === "hecho" ? "no" : "si"} />
+                  <BotonPaso variante="secundario" data-accion="clave">
+                    {paso.clave.estado === "hecho" ? "Desmarcar" : "Ya la he cambiado o quitado"}
+                  </BotonPaso>
+                </form>
+              </Paso>
+            </ol>
+          </Seccion>
+
+        </div>
+
+        <div className="columna-entrega">
+          <Seccion id="ficha" clave={false} titulo="Ficha de entrega" className="panel">
+            <p>
+              Para dársela a quien la recibe, con la caja. Al imprimir sale solo la ficha. Sin JavaScript, imprime desde el
+              menú del navegador.
+            </p>
+            <p>
+              <BotonImprimirInforme />
+            </p>
+          </Seccion>
+
+          <article className="ficha-entrega hoja-impresion" data-ficha-entrega>
+            <header>
+              <h2>Caja «{nombreRed}»</h2>
+              <p className="meta">Ficha de entrega de una estación setops</p>
+            </header>
+            <ListaDatos forma="columnas" data-identidad>
+              <Dato termino="Nombre de red">
+                <code>setops-{nombreRed}.local</code>
+              </Dato>
+              <Dato termino="MAC">
+                <code>{estacion.mac}</code>
+              </Dato>
+              <Dato termino="Firmware">{placa.info?.version ?? estacion.version_firmware ?? "desconocido"}</Dato>
+              <Dato termino="Placa">{placa.info?.hardware ?? estacion.hardware ?? "desconocida"}</Dato>
+              <Dato termino="Contraseña de actualización">
+                {comprobacion.conClave === null ? "no se sabe" : comprobacion.conClave ? "tiene (te la dan aparte)" : "no tiene: pónsela en el portal"}
+              </Dato>
+            </ListaDatos>
+            <Ficha
+              termino="Composición"
+              data-ficha="composicion"
+              lineas={instalacion?.composicion ? lineasComposicion(instalacion.composicion, instalacion.ajustes) : null}
+              vacio={placa.info ? "Esta placa no dice su composición (firmware sin la capacidad)." : "La placa no contesta."}
+            />
+            <Ficha
+              termino="Ajustes de la instalación"
+              data-ficha="ajustes"
+              lineas={instalacion?.ajustes ? lineasAjustes(instalacion.ajustes) : null}
+              vacio="La placa no contesta."
+            />
+            <Ficha
+              termino={placa.consignasNoche ? "Consignas de día" : "Consignas"}
+              data-ficha="consignas"
+              lineas={placa.consignas ? lineasConsignas(placa.consignas) : null}
+              vacio="La placa no contesta."
+            />
+            {placa.consignasNoche ? (
+              <Ficha termino="Consignas de noche" data-ficha="consignas-noche" lineas={lineasConsignas(placa.consignasNoche)} vacio="" />
             ) : null}
-          </Paso>
+            <p className="meta">
+              Qué hacer al recibirla (ponerle tu WiFi, darla de alta, tu contraseña): <a href={URL_GUIA}>{URL_GUIA}</a>
+            </p>
+          </article>
 
-          <Paso paso={paso.sensores}>
-            {comprobacion.fallos.length > 0 ? (
-              <p className="meta">
-                Revisa el cableado en <Link href={`/estaciones/${estacion.id}/composicion#sensores`}>Placa y composición</Link>.
-                Si una sonda lee con un desfase conocido, apúntalo en la ficha para quien la recibe.
-              </p>
-            ) : null}
-          </Paso>
-
-          <Paso paso={paso.clave}>
-            {placa.info?.capacidades.includes(CAPACIDADES.cambiar_clave) ? (
-              <p className="meta" data-clave-desde-la-web>
-                Se cambia o se quita sin tocar la placa en{" "}
-                <Link href={enlaceCon(rutaSeccion(estacion.id, "clave"), {}, "clave")}>Configuración › Contraseña de la caja</Link>.
-              </p>
-            ) : null}
-            <Explicacion resumen="Cómo cambiarla o quitarla en el portal">
-              <p>
-                La web no la puede leer: se cambia con la actual, aquí o en el portal de la placa. Pulsa el botón <strong>BOOT</strong> 3
-                segundos, conéctate a la red <code>setops-{nombreRed}</code> y abre <code>http://192.168.4.1/</code>.
-                Escribe la actual y una nueva para quien la recibe, o marca «Quitar la contraseña y desactivar la
-                actualización por WiFi». No entregues la de tu instalación: es la de tus otras cajas.
-              </p>
-            </Explicacion>
-            <form action={marcarClave} className="formulario-paso">
-              <input type="hidden" name="estacion_id" value={estacion.id} />
-              <input type="hidden" name="revisada" value={paso.clave.estado === "hecho" ? "no" : "si"} />
-              <BotonPaso variante="secundario" data-accion="clave">
-                {paso.clave.estado === "hecho" ? "Desmarcar" : "Ya la he cambiado o quitado"}
-              </BotonPaso>
-            </form>
-          </Paso>
-        </ol>
-      </Seccion>
-
-      <Seccion id="ficha" clave={false} titulo="Ficha de entrega" className="panel">
-        <p>
-          Para dársela a quien la recibe, con la caja. Al imprimir sale solo la ficha. Sin JavaScript, imprime desde el
-          menú del navegador.
-        </p>
-        <p>
-          <BotonImprimirInforme />
-        </p>
-      </Seccion>
-
-      <article className="ficha-entrega hoja-impresion" data-ficha-entrega>
-        <header>
-          <h2>Caja «{nombreRed}»</h2>
-          <p className="meta">Ficha de entrega de una estación setops</p>
-        </header>
-        <ListaDatos forma="columnas" data-identidad>
-          <Dato termino="Nombre de red">
-            <code>setops-{nombreRed}.local</code>
-          </Dato>
-          <Dato termino="MAC">
-            <code>{estacion.mac}</code>
-          </Dato>
-          <Dato termino="Firmware">{placa.info?.version ?? estacion.version_firmware ?? "desconocido"}</Dato>
-          <Dato termino="Placa">{placa.info?.hardware ?? estacion.hardware ?? "desconocida"}</Dato>
-          <Dato termino="Contraseña de actualización">
-            {comprobacion.conClave === null ? "no se sabe" : comprobacion.conClave ? "tiene (te la dan aparte)" : "no tiene: pónsela en el portal"}
-          </Dato>
-        </ListaDatos>
-        <Ficha
-          termino="Composición"
-          data-ficha="composicion"
-          lineas={instalacion?.composicion ? lineasComposicion(instalacion.composicion, instalacion.ajustes) : null}
-          vacio={placa.info ? "Esta placa no dice su composición (firmware sin la capacidad)." : "La placa no contesta."}
-        />
-        <Ficha
-          termino="Ajustes de la instalación"
-          data-ficha="ajustes"
-          lineas={instalacion?.ajustes ? lineasAjustes(instalacion.ajustes) : null}
-          vacio="La placa no contesta."
-        />
-        <Ficha
-          termino={placa.consignasNoche ? "Consignas de día" : "Consignas"}
-          data-ficha="consignas"
-          lineas={placa.consignas ? lineasConsignas(placa.consignas) : null}
-          vacio="La placa no contesta."
-        />
-        {placa.consignasNoche ? (
-          <Ficha termino="Consignas de noche" data-ficha="consignas-noche" lineas={lineasConsignas(placa.consignasNoche)} vacio="" />
-        ) : null}
-        <p className="meta">
-          Qué hacer al recibirla (ponerle tu WiFi, darla de alta, tu contraseña): <a href={URL_GUIA}>{URL_GUIA}</a>
-        </p>
-      </article>
-
-      <Seccion id="exportar-y-quitar" clave={false} titulo="Exportar y quitar" className="panel" data-final-entrega="">
-        <p>
-          El histórico se queda en esta web: descarga antes lo que quieras conservar. Después, quita la estación de la
-          lista.
-        </p>
-        <p className="enlaces-tarjeta">
-          <a href={conRutaBase(`/estaciones/${estacion.id}/exportar.csv`)} download data-exportar>
-            CSV de 30 días
-          </a>
-        </p>
-        <Aviso tono="aviso" como="p" data-aviso-mdns>
-          Si la caja sigue enchufada en esta red, la app de Home Assistant la vuelve a encontrar por mDNS y la da de alta
-          otra vez: quítala cuando ya esté desenchufada.
-        </Aviso>
-        <p>
-          <BotonEnlace href={quitar} variante="peligro" data-quitar>
-            Quitar esta estación…
-          </BotonEnlace>{" "}
-          <Link href={volverA} className="enlace-panel">
-            Volver a la configuración
-          </Link>
-        </p>
-      </Seccion>
+          <Seccion id="exportar-y-quitar" clave={false} titulo="Exportar y quitar" className="panel" data-final-entrega="">
+            <p>
+              El histórico se queda en esta web: descarga antes lo que quieras conservar. Después, quita la estación de la
+              lista.
+            </p>
+            <p className="enlaces-tarjeta">
+              <a href={conRutaBase(`/estaciones/${estacion.id}/exportar.csv`)} download data-exportar>
+                CSV de 30 días
+              </a>
+            </p>
+            <Aviso tono="aviso" como="p" data-aviso-mdns>
+              Si la caja sigue enchufada en esta red, la app de Home Assistant la vuelve a encontrar por mDNS y la da de alta
+              otra vez: quítala cuando ya esté desenchufada.
+            </Aviso>
+            <p>
+              <BotonEnlace href={quitar} variante="peligro" data-quitar>
+                Quitar esta estación…
+              </BotonEnlace>{" "}
+              <Link href={volverA} className="enlace-panel">
+                Volver a la configuración
+              </Link>
+            </p>
+          </Seccion>
+        </div>
+      </div>
     </>
   );
 }

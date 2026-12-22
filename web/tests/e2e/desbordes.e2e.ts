@@ -186,3 +186,80 @@ describe("sin desbordes en los formularios de una caja", () => {
     expect(informe.join("\n")).toBe("");
   });
 });
+
+// Pantallas anchas: a 2560 px (un monitor 4K con escala del 150 %) la columna de datos llega al
+// borde derecho, sin hueco; a 3440, más allá del tope de `--ancho-datos`, va centrada en lo que
+// deja la barra; el texto corrido no pasa del ancho de lectura, y nada desborda.
+describe("pantallas anchas", () => {
+  it.skipIf(!navegador)("la página usa el ancho a 2560 px, centra lo que sobra a 3440 y reparte en columnas", { timeout: 300_000 }, async () => {
+    const estacion = primerId("SELECT id FROM estaciones ORDER BY id");
+    const informe: string[] = [];
+    /** Borde izquierdo y derecho de la columna de `main`, de la ventana, y el párrafo más ancho. */
+    const columna = (p: Page) =>
+      p.evaluate(() => {
+        const main = document.querySelector("main")!;
+        const hijos = [...main.children].filter((h) => !h.hasAttribute("data-cabecera-seccion")).map((h) => h.getBoundingClientRect());
+        // Sin lo que es solo para lectores de pantalla (1 px).
+        const cajas = hijos.filter((c) => c.width > 1 && c.height > 1);
+        const barra = document.querySelector("[data-barra-lateral]")?.getBoundingClientRect().right ?? 0;
+        const editar = document.querySelector("[data-cabecera-seccion] > div")?.getBoundingClientRect();
+        return {
+          izquierda: Math.min(...cajas.map((c) => c.left)) - barra,
+          derecha: document.documentElement.clientWidth - Math.max(...cajas.map((c) => c.right)),
+          cabeceraDerecha: editar ? document.documentElement.clientWidth - editar.right : null,
+          parrafo: Math.max(0, ...[...main.querySelectorAll("p")].map((x) => x.getBoundingClientRect().width)),
+        };
+      });
+    const columnasDe = (p: Page, selector: string) =>
+      // Sin las vacías: `auto-fit` deja a 0 px las que no tienen nada.
+      p.$eval(selector, (el) => getComputedStyle(el).gridTemplateColumns.split(" ").filter((c) => parseFloat(c) > 0).length);
+    const RELLENO = 28; // --espacio-7; con 3 px de margen (el borde de la barra, el redondeo)
+    for (const ancho of [2560, 3440]) {
+      const ctx = await navegador!.newContext({ viewport: { width: ancho, height: 1440 }, locale: "es-ES" });
+      try {
+        const p = await ctx.newPage();
+        for (const ruta of ["/inicio", "/cultivos", `/estaciones/${estacion}`, "/buscar?q=a", "/rapido", "/reglas/nueva", `/estaciones/${estacion}/entregar`, "/sistema/vistas", "/cultivos/etiquetas", "/referencia/ayuda"]) {
+          const r = await p.goto(`${e.url}${ruta}`, { waitUntil: "load" });
+          expect(r?.status(), `GET ${ruta}`).toBe(200);
+          const medida = await medir(p);
+          if (medida.ancho > medida.ventana) informe.push(`${ruta} a ${ancho}: ${medida.ancho} px\n    ${medida.culpables.join("\n    ")}`);
+          const c = await columna(p);
+          expect(c.parrafo, `${ruta} a ${ancho}: texto corrido`).toBeLessThanOrEqual(672.5);
+          if (ruta === "/referencia/ayuda") continue; // de lectura: su columna no llega al borde
+          if (ancho === 2560) {
+            expect(Math.abs(c.izquierda - RELLENO), `${ruta}: empieza junto a la barra`).toBeLessThan(3);
+            expect(Math.abs(c.derecha - RELLENO), `${ruta}: llega al borde derecho`).toBeLessThan(3);
+            if (c.cabeceraDerecha !== null) expect(Math.abs(c.cabeceraDerecha - RELLENO), `${ruta}: la cabecera, también`).toBeLessThan(3);
+          } else {
+            // 2560 px de columna, centrada.
+            expect(c.izquierda, `${ruta}: centrada`).toBeGreaterThan(RELLENO + 100);
+            expect(Math.abs(c.izquierda - c.derecha), `${ruta}: centrada`).toBeLessThan(2);
+          }
+        }
+        // Las herramientas reparten lo suyo en columnas.
+        await p.goto(`${e.url}/buscar?q=a`, { waitUntil: "load" });
+        expect(await columnasDe(p, "[data-buscar-grupos]")).toBeGreaterThan(2);
+        await p.goto(`${e.url}/rapido`, { waitUntil: "load" });
+        expect(await columnasDe(p, "[data-acciones-rapidas]")).toBeGreaterThan(2);
+        await p.goto(`${e.url}/reglas/nueva`, { waitUntil: "load" });
+        expect(await columnasDe(p, ".bloques-regla")).toBe(2);
+        await p.goto(`${e.url}/estaciones/${estacion}/entregar`, { waitUntil: "load" });
+        expect(await columnasDe(p, ".reparto-entrega")).toBe(2);
+        // Y al imprimir «Preparar para entregar» sigue saliendo solo la ficha.
+        await p.emulateMedia({ media: "print" });
+        expect(await p.locator("[data-ficha-entrega]").isVisible()).toBe(true);
+        expect(await p.locator("#comprobaciones").isVisible()).toBe(false);
+        expect(await p.locator("[data-final-entrega]").isVisible()).toBe(false);
+        // Y de las etiquetas, solo la hoja, que en pantalla va al lado de lo que se elige.
+        await p.goto(`${e.url}/cultivos/etiquetas`, { waitUntil: "load" });
+        expect(await p.locator("[data-hojas]").isVisible()).toBe(true);
+        expect(await p.locator("[data-eleccion]").first().isVisible()).toBe(false);
+        await p.emulateMedia({ media: "screen" });
+        expect(await columnasDe(p, ".reparto-etiquetas")).toBe(2);
+      } finally {
+        await ctx.close();
+      }
+    }
+    expect(informe.join("\n")).toBe("");
+  });
+});

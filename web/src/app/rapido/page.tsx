@@ -90,11 +90,11 @@ export default async function Rapido({ searchParams }: { searchParams: Promise<R
   if (!accion) {
     return (
       <>
-        <header className="cabecera-panel" data-ancho-pagina="lectura">
+        <header className="cabecera-panel">
           <h1>Acciones rápidas</h1>
           <p className="resumen-portada">Lo que se hace delante de las cajas, cada cosa en una sola pantalla.</p>
         </header>
-        <ul className="lista-limpia pila" data-acciones-rapidas>
+        <ul className="lista-limpia rejilla-opciones" data-acciones-rapidas>
           {disponibles.map((a) => (
             <li key={a.id}>
               <Link href={enlaceRapido(a.id, contexto)} className="opcion-grande" data-accion={a.id}>

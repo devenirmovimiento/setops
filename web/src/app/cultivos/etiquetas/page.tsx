@@ -64,69 +64,72 @@ export default async function HojaDeEtiquetas({
         actual="etiquetas"
         etiqueta="Subsecciones de Cultivos"
       />
-      <section>
-        <Ayuda>
-          Marca los cultivos y las cajas, elige el formato de la hoja y dale a «Ver la hoja»; luego, a imprimir (en el
-          diálogo de impresión, a tamaño real, sin ajustar a la página y sin márgenes). Cada QR abre la página de lo
-          suyo; el de un cultivo, con lo que se hace con el bloque delante. La dirección de los QR se cambia en{" "}
-          <Link href="/sistema#etiquetas">Sistema</Link>.
-        </Ayuda>
-        {cultivos.length === 0 && estaciones.length === 0 ? (
-          <EstadoVacio
-            accion={
-              <BotonEnlace href="/cultivos/nuevo">Empezar un cultivo</BotonEnlace>
-            }
-          >
-            No hay cultivos ni estaciones de los que imprimir etiquetas.
-          </EstadoVacio>
-        ) : (
-          <OpcionesImpresion accion="/cultivos/etiquetas" formato={formato} formatos={FORMATOS_ETIQUETA}>
-            {/* Un campo vacío para que «nada marcado» no vuelva a proponer los en curso. */}
-            <input type="hidden" name="ids" value="" />
-            {cultivos.length > 0 ? (
-              <fieldset className="eleccion-etiquetas" data-eleccion="cultivos">
-                <legend>Cultivos</legend>
-                {cultivos.map((c) => (
-                  <CampoCasilla
-                    key={c.id}
-                    etiqueta={
-                      <>
-                        {c.nombre}
-                        <span className="meta">
-                          {" "}
-                          · {c.estacion_nombre}
-                          {c.fin === null ? "" : " · cerrado"}
-                        </span>
-                      </>
-                    }
-                  >
-                    <input type="checkbox" name="ids" value={c.id} defaultChecked={elegidos.includes(c.id)} />
-                  </CampoCasilla>
-                ))}
-              </fieldset>
-            ) : null}
-            {estaciones.length > 0 ? (
-              <fieldset className="eleccion-etiquetas" data-eleccion="estaciones">
-                <legend>Estaciones</legend>
-                {estaciones.map((e) => (
-                  <CampoCasilla key={e.id} etiqueta={e.nombre}>
-                    <input type="checkbox" name="estaciones" value={e.id} defaultChecked={elegidas.includes(e.id)} />
-                  </CampoCasilla>
-                ))}
-              </fieldset>
-            ) : null}
-          </OpcionesImpresion>
-        )}
-        {etiquetas.length > 0 ? (
-          <p className="meta" data-resumen-etiquetas>
-            {etiquetas.length} {etiquetas.length === 1 ? "etiqueta" : "etiquetas"} en {hojas} {hojas === 1 ? "hoja" : "hojas"}{" "}
-            de {porHoja(formato)}.
-          </p>
-        ) : cultivos.length > 0 || estaciones.length > 0 ? (
-          <EstadoVacio>Marca algún cultivo o alguna estación.</EstadoVacio>
-        ) : null}
-      </section>
-      {etiquetas.length > 0 ? <HojasEtiquetas etiquetas={etiquetas} formato={formato} /> : null}
+      {/* Lo que se elige, a un lado; la hoja, al otro en cuanto cabe a su tamaño (componentes/etiquetas.css). */}
+      <div className="reparto-etiquetas">
+        <section>
+          <Ayuda>
+            Marca los cultivos y las cajas, elige el formato de la hoja y dale a «Ver la hoja»; luego, a imprimir (en el
+            diálogo de impresión, a tamaño real, sin ajustar a la página y sin márgenes). Cada QR abre la página de lo
+            suyo; el de un cultivo, con lo que se hace con el bloque delante. La dirección de los QR se cambia en{" "}
+            <Link href="/sistema#etiquetas">Sistema</Link>.
+          </Ayuda>
+          {cultivos.length === 0 && estaciones.length === 0 ? (
+            <EstadoVacio
+              accion={
+                <BotonEnlace href="/cultivos/nuevo">Empezar un cultivo</BotonEnlace>
+              }
+            >
+              No hay cultivos ni estaciones de los que imprimir etiquetas.
+            </EstadoVacio>
+          ) : (
+            <OpcionesImpresion accion="/cultivos/etiquetas" formato={formato} formatos={FORMATOS_ETIQUETA}>
+              {/* Un campo vacío para que «nada marcado» no vuelva a proponer los en curso. */}
+              <input type="hidden" name="ids" value="" />
+              {cultivos.length > 0 ? (
+                <fieldset className="eleccion-etiquetas" data-eleccion="cultivos">
+                  <legend>Cultivos</legend>
+                  {cultivos.map((c) => (
+                    <CampoCasilla
+                      key={c.id}
+                      etiqueta={
+                        <>
+                          {c.nombre}
+                          <span className="meta">
+                            {" "}
+                            · {c.estacion_nombre}
+                            {c.fin === null ? "" : " · cerrado"}
+                          </span>
+                        </>
+                      }
+                    >
+                      <input type="checkbox" name="ids" value={c.id} defaultChecked={elegidos.includes(c.id)} />
+                    </CampoCasilla>
+                  ))}
+                </fieldset>
+              ) : null}
+              {estaciones.length > 0 ? (
+                <fieldset className="eleccion-etiquetas" data-eleccion="estaciones">
+                  <legend>Estaciones</legend>
+                  {estaciones.map((e) => (
+                    <CampoCasilla key={e.id} etiqueta={e.nombre}>
+                      <input type="checkbox" name="estaciones" value={e.id} defaultChecked={elegidas.includes(e.id)} />
+                    </CampoCasilla>
+                  ))}
+                </fieldset>
+              ) : null}
+            </OpcionesImpresion>
+          )}
+          {etiquetas.length > 0 ? (
+            <p className="meta" data-resumen-etiquetas>
+              {etiquetas.length} {etiquetas.length === 1 ? "etiqueta" : "etiquetas"} en {hojas} {hojas === 1 ? "hoja" : "hojas"}{" "}
+              de {porHoja(formato)}.
+            </p>
+          ) : cultivos.length > 0 || estaciones.length > 0 ? (
+            <EstadoVacio>Marca algún cultivo o alguna estación.</EstadoVacio>
+          ) : null}
+        </section>
+        {etiquetas.length > 0 ? <HojasEtiquetas etiquetas={etiquetas} formato={formato} /> : null}
+      </div>
     </>
   );
 }
