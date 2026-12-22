@@ -1,7 +1,8 @@
 "use server";
 
 // Acciones de la página «Perfiles»: crear un perfil propio desde cero o a partir de otro
-// (duplicar), cambiar uno propio por su id (también el nombre) y borrarlo si nada lo usa. La
+// (duplicar), cambiar uno propio por su id (también el nombre), borrarlo si nada lo usa e
+// importar un paquete de perfiles en dos pasos (src/lib/perfiles-archivo.ts). La
 // validación vive en src/lib/perfiles.ts y dónde se usa cada uno en src/lib/perfiles-usos.ts; si
 // algo falla, lo escrito vuelve al formulario para no perderlo. Los predefinidos no se cambian:
 // aquí solo llegan ids de propios.
@@ -10,7 +11,19 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { ponerAviso } from "@/lib/aviso-servidor";
 import { leerPerfilDeFormulario, mensajeDeDetalle } from "@/lib/consignas-formulario";
-import { PerfilInvalido, actualizarPerfil, crearPerfil, type Perfil } from "@/lib/perfiles";
+import { textoConsignas } from "@/app/componentes/ciclo-dia-noche";
+import { PerfilInvalido, actualizarPerfil, crearPerfil, textoHora, type Perfil } from "@/lib/perfiles";
+import {
+  FORMATO_ARCHIVO_PERFILES,
+  TAMANO_MAXIMO_ARCHIVO_PERFILES,
+  VERSION_ARCHIVO_PERFILES,
+  importarPerfiles,
+  leerArchivoPerfiles,
+  planDeImportacion,
+  type DecisionChoque,
+  type PerfilArchivo,
+  type SituacionPerfil,
+} from "@/lib/perfiles-archivo";
 import { borrarPerfilSinUso, usosDePerfil } from "@/lib/perfiles-usos";
 import { exigirSesion } from "@/lib/sesion-servidor";
 import { anclaPerfil } from "./ancla";
@@ -106,4 +119,120 @@ export async function borrarPerfilDePagina(datos: FormData): Promise<void> {
   }
   revalidatePath("/perfiles");
   revalidatePath("/estaciones/[id]", "page");
+}
+
+/** Un perfil del paquete que se revisa, con lo que pasará con él si se importa. */
+export interface PerfilRevisado {
+  nombre: string;
+  descripcion: string;
+  /** Sus consignas en una línea, como en la ficha. */
+  valores: string;
+  /** Su variante de noche en una línea, o `null` si no trae. */
+  noche: string | null;
+  situacion: SituacionPerfil;
+  /** `igual`: el de aquí que ya tiene esos valores. `choque`: el que se llama igual. */
+  existente: string | null;
+  /** El nombre con el que entraría como copia. */
+  nombreCopia: string | null;
+}
+
+export interface EstadoPaquete {
+  ok: boolean;
+  mensaje: string;
+  /** Cambia en cada respuesta. */
+  marca: number;
+  /**
+   * Tras leer el archivo: qué trae y qué pasará con cada perfil, y el paquete ya leído
+   * (`contenido`), que vuelve en un campo oculto al confirmar: así el segundo paso no necesita
+   * el archivo ni guardar nada entre los dos.
+   */
+  revision?: { contenido: string; perfiles: PerfilRevisado[] };
+}
+
+function textoNoche(p: PerfilArchivo): string | null {
+  const n = p.noche;
+  if (!n) return null;
+  const horas = `desde las ${textoHora(n.noche_desde_min)} hasta las ${textoHora(n.dia_desde_min)}`;
+  return `${n.activa ? "De noche" : "Noche guardada y desactivada"}, ${horas}: ${textoConsignas(n.consignas)}`;
+}
+
+const CUENTAS: Record<string, [string, string]> = {
+  creado: ["nuevo", "nuevos"],
+  copiado: ["como copia", "como copia"],
+  sustituido: ["sustituido", "sustituidos"],
+};
+
+/**
+ * Importar un paquete de perfiles, en dos pasos con la misma acción (campo `paso`). `revisar`
+ * lee el archivo del campo `archivo` y devuelve qué pasará con cada perfil, sin guardar nada.
+ * `importar` recibe el paquete ya leído (`contenido`) y, por cada perfil que choca con uno de
+ * aquí, `decision_<posición>` (`copia` o `sustituir`); lo vuelve a validar entero, guarda todos
+ * o ninguno y vuelve a la lista con un aviso.
+ */
+export async function importarPaquete(_previo: EstadoPaquete | null, datos: FormData): Promise<EstadoPaquete> {
+  await exigirSesion();
+  const mal = (mensaje: string): EstadoPaquete => ({ ok: false, mensaje, marca: Date.now() });
+  const demasiado = `El archivo es demasiado grande: un paquete de perfiles ocupa como mucho ${TAMANO_MAXIMO_ARCHIVO_PERFILES / 1024} KB.`;
+
+  if (texto(datos, "paso") !== "importar") {
+    const archivo = datos.get("archivo");
+    if (!(archivo instanceof File) || archivo.size === 0) return mal("Elige el archivo perfiles.json de un paquete de perfiles.");
+    if (archivo.size > TAMANO_MAXIMO_ARCHIVO_PERFILES) return mal(demasiado);
+    try {
+      const leidos = leerArchivoPerfiles(await archivo.text());
+      const perfiles = planDeImportacion(leidos).map(
+        (p): PerfilRevisado => ({
+          nombre: p.perfil.nombre,
+          descripcion: p.perfil.descripcion,
+          valores: textoConsignas(p.perfil.consignas),
+          noche: textoNoche(p.perfil),
+          situacion: p.situacion,
+          existente: p.existente?.nombre ?? null,
+          nombreCopia: p.nombreCopia,
+        }),
+      );
+      const contenido = JSON.stringify({ formato: FORMATO_ARCHIVO_PERFILES, version: VERSION_ARCHIVO_PERFILES, perfiles: leidos });
+      return { ok: true, mensaje: "", marca: Date.now(), revision: { contenido, perfiles } };
+    } catch (e) {
+      if (e instanceof PerfilInvalido) return mal(`No se ha importado nada. ${e.message}`);
+      console.error(e);
+      return mal("No se pudo leer el archivo.");
+    }
+  }
+
+  const contenido = texto(datos, "contenido");
+  if (!contenido) return mal("No ha llegado el paquete: vuelve a elegir el archivo.");
+  if (Buffer.byteLength(contenido, "utf8") > TAMANO_MAXIMO_ARCHIVO_PERFILES) return mal(demasiado);
+  let hechos: ReturnType<typeof importarPerfiles>;
+  try {
+    const decisiones: Record<string, DecisionChoque> = {};
+    leerArchivoPerfiles(contenido).forEach((p, i) => {
+      if (texto(datos, `decision_${i}`) === "sustituir") decisiones[p.nombre] = "sustituir";
+    });
+    hechos = importarPerfiles(contenido, decisiones);
+  } catch (e) {
+    if (e instanceof PerfilInvalido) return mal(`No se ha importado nada. ${e.message}`);
+    console.error(e);
+    return mal("No se pudieron importar los perfiles; no se ha guardado ninguno.");
+  }
+  const partes = Object.entries(CUENTAS)
+    .map(([hecho, [uno, varios]]) => {
+      const n = hechos.filter((h) => h.hecho === hecho).length;
+      return n === 0 ? "" : `${n} ${n === 1 ? uno : varios}`;
+    })
+    .filter(Boolean);
+  const omitidos = hechos.filter((h) => h.hecho === "omitido").length;
+  const guardados = hechos.length - omitidos;
+  await ponerAviso({
+    texto:
+      (guardados === 0
+        ? "No se ha importado ningún perfil"
+        : `${guardados === 1 ? "Perfil importado" : `${guardados} perfiles importados`} (${partes.join(", ")})`) +
+      (omitidos ? `; ${omitidos === 1 ? "1 omitido, que ya lo tenías igual" : `${omitidos} omitidos, que ya los tenías iguales`}.` : "."),
+  });
+  revalidatePath("/perfiles");
+  revalidatePath("/recetas");
+  revalidatePath("/estaciones/[id]", "page");
+  const primero = hechos.find((h) => h.hecho !== "omitido") ?? hechos[0];
+  redirect(`/perfiles#${anclaPerfil(primero.perfil.id)}`);
 }

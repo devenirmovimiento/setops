@@ -22,7 +22,7 @@ import {
   type DatosReceta,
   type TipoHito,
 } from "@/lib/recetas";
-import { TAMANO_MAXIMO_ARCHIVO_RECETA, importarReceta } from "@/lib/recetas-archivo";
+import { FaltaPerfilDeReceta, TAMANO_MAXIMO_ARCHIVO_RECETA, importarReceta } from "@/lib/recetas-archivo";
 import type { TipoTarea } from "@/lib/tareas-formato";
 import { exigirSesion } from "@/lib/sesion-servidor";
 
@@ -224,6 +224,8 @@ export interface EstadoImportacion {
   ancla?: string;
   /** Insumos del archivo que no están en el inventario y quedan sin enlazar. */
   sinEnlazar?: string[];
+  /** Falla porque aquí falta un perfil propio de la receta: se enlaza a importar perfiles. */
+  faltaPerfil?: boolean;
 }
 
 /**
@@ -248,7 +250,9 @@ export async function importar(_previo: EstadoImportacion | null, datos: FormDat
       : `Receta «${receta.nombre}» importada.`;
     return { ok: true, mensaje: nombre, marca: Date.now(), ancla: anclaReceta(receta.id), sinEnlazar };
   } catch (e) {
-    if (e instanceof RecetaInvalida) return mal(`No se ha importado nada. ${e.message}`);
+    if (e instanceof RecetaInvalida) {
+      return { ...mal(`No se ha importado nada. ${e.message}`), faltaPerfil: e instanceof FaltaPerfilDeReceta };
+    }
     console.error(e);
     return mal("No se pudo importar la receta.");
   }

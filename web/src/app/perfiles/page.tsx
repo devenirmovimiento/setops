@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import { Aviso } from "@/app/componentes/aviso";
-import { BotonEnlace } from "@/app/componentes/boton";
+import { Boton, BotonEnlace } from "@/app/componentes/boton";
 import { BotonConfirmar } from "@/app/componentes/boton-confirmar";
 import { CabeceraSeccion } from "@/app/componentes/cabecera-seccion";
+import { CampoCasilla } from "@/app/componentes/campo";
 import { textoConsignas } from "@/app/componentes/ciclo-dia-noche";
 import { Chip } from "@/app/componentes/chip";
 import { EstadoVacio, Seccion } from "@/app/componentes/compartidos";
@@ -10,15 +11,24 @@ import Link from "@/app/componentes/enlace";
 import { EnlacePanel, PanelDerecho, panelPedido } from "@/app/componentes/panel-derecho";
 import { Plegable } from "@/app/componentes/plegable";
 import { Tarjeta } from "@/app/componentes/tarjeta";
+import { modoDemo } from "@/lib/demo";
 import { buscarPerfil, idPropioDe, listarPerfiles, nombreDeCopiaPerfil, textoHora, type Perfil } from "@/lib/perfiles";
+import {
+  NOMBRE_ARCHIVO_PERFILES,
+  RUTA_ARCHIVO_PERFILES,
+  TAMANO_MAXIMO_ARCHIVO_PERFILES,
+  rutaDescargaPerfiles,
+} from "@/lib/perfiles-archivo";
 import { enUso, usosDePerfiles, type UsosPerfil } from "@/lib/perfiles-usos";
+import { conRutaBase } from "@/lib/ruta-base";
 import { anclaReceta } from "@/lib/recetas";
 import { SUBSECCIONES_CULTIVOS, TITULO_CULTIVOS, tituloSubseccion } from "@/lib/secciones-web";
 import { enlaceCon } from "@/lib/vista";
 import { cargarVista } from "@/lib/vista-activa";
 import { borrarPerfilDePagina } from "./acciones";
-import { anclaPerfil } from "./ancla";
+import { PANEL_EXPORTAR_PERFILES, PANEL_IMPORTAR_PERFILES, anclaPerfil } from "./ancla";
 import { FormularioPerfil } from "./formulario-perfil";
+import { ImportarPerfiles } from "./importar-perfiles";
 import { valoresDeFabrica, valoresDePerfil } from "./valores";
 
 export const dynamic = "force-dynamic";
@@ -158,6 +168,19 @@ function FichaPerfil({ perfil, usos }: { perfil: Perfil; usos: UsosPerfil }) {
         >
           Duplicar
         </BotonEnlace>
+        {id !== null ? (
+          <BotonEnlace
+            nativo
+            href={rutaDescargaPerfiles([id])}
+            download={NOMBRE_ARCHIVO_PERFILES}
+            variante="secundario"
+            tamano="pequeno"
+            data-exportar-perfil={id}
+            aria-label={`Exportar el perfil «${perfil.nombre}» como archivo`}
+          >
+            Exportar
+          </BotonEnlace>
+        ) : null}
         {id === null ? null : enUso(usos) ? (
           <span className="meta" data-no-se-borra>
             No se puede borrar mientras lo use una receta o un cultivo en curso.
@@ -181,7 +204,10 @@ function FichaPerfil({ perfil, usos }: { perfil: Perfil; usos: UsosPerfil }) {
  * primero, con lo que se puede hacer con ellos (editar por su id, duplicar y borrar si nada los
  * usa); después los predefinidos, que solo se duplican. Cada uno dice dónde se usa. El alta y la
  * edición son el panel derecho (`?panel=nuevo-perfil`, `&desde=<id>` para duplicar, y
- * `?panel=editar-perfil&perfil=<número>`), así que todo funciona sin JavaScript.
+ * `?panel=editar-perfil&perfil=<número>`), así que todo funciona sin JavaScript. Los propios se
+ * llevan a otra instalación en un archivo (src/lib/perfiles-archivo.ts): «Exportar» de cada uno,
+ * o el panel `?panel=exportar-perfiles` para elegir varios, e «Importar»
+ * (`?panel=importar-perfiles`), que enseña qué pasará con cada uno antes de guardar.
  */
 export default async function Perfiles({ searchParams }: { searchParams?: Promise<Parametros> } = {}) {
   await cargarVista();
@@ -204,9 +230,19 @@ export default async function Perfiles({ searchParams }: { searchParams?: Promis
       <CabeceraSeccion
         titulo={TITULO_CULTIVOS}
         acciones={
-          <EnlacePanel ruta={RUTA} parametros={{}} panel={PANEL_NUEVO} variante="primario">
-            Nuevo perfil
-          </EnlacePanel>
+          <span className="botones-panel">
+            {propios.length > 0 ? (
+              <EnlacePanel ruta={RUTA} parametros={{}} panel={PANEL_EXPORTAR_PERFILES}>
+                Exportar
+              </EnlacePanel>
+            ) : null}
+            <EnlacePanel ruta={RUTA} parametros={{}} panel={PANEL_IMPORTAR_PERFILES}>
+              Importar
+            </EnlacePanel>
+            <EnlacePanel ruta={RUTA} parametros={{}} panel={PANEL_NUEVO} variante="primario">
+              Nuevo perfil
+            </EnlacePanel>
+          </span>
         }
         pestanas={SUBSECCIONES_CULTIVOS}
         actual="perfiles"
@@ -234,7 +270,11 @@ export default async function Perfiles({ searchParams }: { searchParams?: Promis
               </EnlacePanel>
             }
           >
-            Todavía no tienes ninguno: créalo desde cero o duplica uno predefinido.
+            Todavía no tienes ninguno: créalo desde cero, duplica uno predefinido o{" "}
+            <Link href={enlaceCon(RUTA, { panel: PANEL_IMPORTAR_PERFILES })} scroll={false}>
+              importa los de otra instalación
+            </Link>
+            .
           </EstadoVacio>
         ) : (
           <ul className="lista-limpia rejilla rejilla-ancha" aria-label="Tus perfiles">
@@ -283,6 +323,60 @@ export default async function Perfiles({ searchParams }: { searchParams?: Promis
                 : valoresDeFabrica()
             }
           />
+        </PanelDerecho>
+      ) : null}
+      {panel === PANEL_EXPORTAR_PERFILES ? (
+        <PanelDerecho
+          id={PANEL_EXPORTAR_PERFILES}
+          titulo="Exportar perfiles"
+          subtitulo="Un archivo para llevarlos a otra instalación"
+          ruta={RUTA}
+          parametros={parametros}
+        >
+          {propios.length === 0 ? (
+            <EstadoVacio para="Solo se exportan los perfiles propios: los predefinidos ya están en todas las instalaciones.">
+              Todavía no tienes ningún perfil propio que exportar.
+            </EstadoVacio>
+          ) : (
+            <form method="get" action={conRutaBase(RUTA_ARCHIVO_PERFILES)} className="pila" data-exportar-perfiles>
+              <input type="hidden" name="marcados" value="1" />
+              <p className="meta">
+                Descarga un {NOMBRE_ARCHIVO_PERFILES} con los perfiles marcados (nombre, descripción, consignas y variante de
+                noche). En la otra instalación se trae con «Importar» de esta misma página; llévalo antes de importar una receta
+                que use alguno. Los predefinidos no van: ya están en todas.
+              </p>
+              {uno("ninguno") ? (
+                <Aviso tono="peligro" como="p" data-ninguno-marcado>
+                  Marca al menos un perfil para exportar.
+                </Aviso>
+              ) : null}
+              <fieldset className="perfiles-a-exportar">
+                <legend>Perfiles que van en el archivo</legend>
+                {propios.map((p) => (
+                  <CampoCasilla key={p.id} etiqueta={p.nombre} ayuda={textoConsignas(p.consignas)}>
+                    <input type="checkbox" name="perfil" value={idPropioDe(p.id)!} defaultChecked={!uno("ninguno")} />
+                  </CampoCasilla>
+                ))}
+              </fieldset>
+              <div className="fila">
+                <Boton type="submit">Descargar {NOMBRE_ARCHIVO_PERFILES}</Boton>
+                <BotonEnlace nativo href={rutaDescargaPerfiles()} download={NOMBRE_ARCHIVO_PERFILES} variante="secundario" data-exportar-todos>
+                  Descargar todos
+                </BotonEnlace>
+              </div>
+            </form>
+          )}
+        </PanelDerecho>
+      ) : null}
+      {panel === PANEL_IMPORTAR_PERFILES ? (
+        <PanelDerecho
+          id={PANEL_IMPORTAR_PERFILES}
+          titulo="Importar perfiles"
+          subtitulo="Desde el archivo que da «Exportar»"
+          ruta={RUTA}
+          parametros={parametros}
+        >
+          <ImportarPerfiles maximoBytes={TAMANO_MAXIMO_ARCHIVO_PERFILES} demo={modoDemo()} />
         </PanelDerecho>
       ) : null}
       {panel === PANEL_EDITAR ? (

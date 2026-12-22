@@ -1,5 +1,5 @@
 /* 5. Páginas · Perfiles (`/perfiles`): la ficha de cada perfil, con sus valores, dónde se usa y
-   sus acciones al pie. */
+   sus acciones al pie, y los paneles de exportar e importar un paquete de perfiles. */
 
 /* Las recetas y los cultivos que usan el perfil, en lista corta bajo sus valores. */
 .usos-perfil ul {
@@ -11,4 +11,39 @@
 /* Editar, duplicar y borrar, al pie de la ficha; el porqué de no poder borrar, a su lado. */
 .acciones-perfil {
   margin-top: var(--espacio-3);
+}
+
+/* «Exportar perfiles»: una casilla por perfil propio, sin el recuadro del fieldset. */
+.perfiles-a-exportar {
+  display: grid;
+  gap: var(--espacio-4);
+  /* Un fieldset no encoge por debajo de su contenido si no se le dice. */
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.perfiles-a-exportar legend {
+  padding: 0;
+  margin-bottom: var(--espacio-2);
+  font-weight: var(--peso-medio);
+}
+
+/* «Importar perfiles», paso de confirmar: qué trae el archivo y qué pasará con cada perfil. */
+.perfiles-revisados {
+  display: grid;
+  gap: var(--espacio-4);
+}
+
+.perfil-revisado {
+  display: grid;
+  gap: var(--espacio-2);
+  padding: var(--espacio-4);
+  border: var(--grosor-fino) solid var(--borde-sutil);
+  border-radius: var(--radio-pequeno);
+}
+
+.perfil-revisado p {
+  margin: 0;
 }

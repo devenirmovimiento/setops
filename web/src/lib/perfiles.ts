@@ -555,6 +555,24 @@ function descripcionValida(texto: string): string {
 }
 
 /**
+ * Hace `tarea` entera o nada. Si ya hay una transacción abierta (la importación de un paquete
+ * de perfiles, src/lib/perfiles-archivo.ts, que crea y cambia varios), se suma a ella: quien
+ * la abrió es quien la cierra o la deshace.
+ */
+export function enTransaccion<T>(db: DatabaseSync, tarea: () => T): T {
+  if (db.isTransaction) return tarea();
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    const resultado = tarea();
+    db.exec("COMMIT");
+    return resultado;
+  } catch (e) {
+    db.exec("ROLLBACK");
+    throw e;
+  }
+}
+
+/**
  * Crea un perfil propio nuevo. Su nombre no puede ser el de otro propio (sin distinguir
  * mayúsculas) ni el de un predefinido: aquí no se sustituye nada por nombre.
  */
@@ -563,17 +581,12 @@ export function crearPerfil(datos: DatosPerfil, db: DatabaseSync = dbCompartida(
   const descripcion = descripcionValida(datos.descripcion);
   const v = consignasValidas(datos.consignas, datos.noche);
   if (propioLlamado(nombre, db)) throw new PerfilInvalido(`Ya tienes un perfil que se llama «${nombre}»; elige otro nombre.`);
-  db.exec("BEGIN IMMEDIATE");
-  try {
+  return enTransaccion(db, () => {
     const id = insertar(nombre, v.consignas, db);
     db.prepare("UPDATE perfiles SET descripcion = ? WHERE id = ?").run(descripcion, id);
     escribirNoche(id, v.noche, db);
-    db.exec("COMMIT");
     return leerPropio(id, db);
-  } catch (e) {
-    db.exec("ROLLBACK");
-    throw e;
-  }
+  });
 }
 
 /**
@@ -588,17 +601,12 @@ export function actualizarPerfil(id: number, datos: DatosPerfil, db: DatabaseSyn
   const v = consignasValidas(datos.consignas, datos.noche);
   const otro = propioLlamado(nombre, db);
   if (otro && otro.id !== id) throw new PerfilInvalido(`Ya tienes otro perfil que se llama «${otro.nombre}»; elige otro nombre.`);
-  db.exec("BEGIN IMMEDIATE");
-  try {
+  return enTransaccion(db, () => {
     escribirDia(id, nombre, v.consignas, db);
     db.prepare("UPDATE perfiles SET descripcion = ? WHERE id = ?").run(descripcion, id);
     escribirNoche(id, v.noche, db);
-    db.exec("COMMIT");
     return leerPropio(id, db);
-  } catch (e) {
-    db.exec("ROLLBACK");
-    throw e;
-  }
+  });
 }
 
 /**
