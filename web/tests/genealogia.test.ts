@@ -24,6 +24,7 @@ import {
   hermanos,
   linajes,
   opcionesOrigen,
+  resumenLinaje,
   type NodoDescendencia,
 } from "@/lib/genealogia";
 import { agruparFichas, fichasRendimiento, leerPeticionRendimiento } from "@/lib/tablero-rendimiento";
@@ -372,6 +373,28 @@ describe("página del cultivo", () => {
     expect(linaje).toContain(`href="/cultivos/${B.id}/etiqueta"`);
     expect(linaje).toContain(`/cultivos/todos?ids=${B.id},`);
     expect(linaje).toContain(`href="/cultivos?panel=nuevo&amp;origen=${B.id}"`);
+  });
+
+  it("el linaje va en la ficha, detrás de «Cómo va» y de «Tareas», en un plegable con su resumen en el título", async () => {
+    const { B } = linajeDeEjemplo();
+    const html = await paginaCultivo(B.id);
+    const orden = ['id="resumen"', 'id="estado"', 'id="tareas"', 'id="ficha"', 'data-plegable="linaje"', 'id="linaje"'].map((t) => html.indexOf(t));
+    expect(orden.every((i) => i >= 0)).toBe(true);
+    expect([...orden].sort((a, b) => a - b)).toEqual(orden);
+    // Plegable solo en estrecho y sin `open`: lo abre la hoja con sitio, un toque o su ancla.
+    expect(html).toMatch(
+      /<details[^>]*data-plegable="linaje"><summary><h3[^>]*>Origen y linaje<\/h3><span[^>]*data-resumen-plegable="true">viene de «A», 1 hermano, 2 descendientes<\/span><\/summary><div id="linaje"/,
+    );
+  });
+
+  it("el resumen del linaje para el título de su plegable", () => {
+    const { A, B, C } = linajeDeEjemplo();
+    const de = (id: number) => resumenLinaje(ascendencia(id, db)!, descendencia(id, db), hermanos(id, db));
+    expect(de(A.id)).toMatch(/^lote externo, /);
+    expect(de(B.id)).toBe("viene de «A», 1 hermano, 2 descendientes");
+    expect(de(C.id)).toBe("viene de «B», 1 hermano");
+    const suelto = crearCultivo(caja1, { nombre: "Sin origen", inicio: DIA1 }, db);
+    expect(de(suelto.id)).toBe("sin origen apuntado");
   });
 
   it("sin origen ni descendencia lo dice en una línea", async () => {

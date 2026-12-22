@@ -9,6 +9,16 @@ publica: [docs/publicar.md](docs/publicar.md).
 
 ## Sin publicar
 
+- (web) **En el resumen de un cultivo, lo que cambia cada día va antes que la ficha.** Arriba
+  quedan el aviso de contaminación de los hermanos, la cabecera (especie, caja, fase, lo
+  siguiente y la foto) y los tres números (día, cosechado y eficiencia); después «Cómo va» y
+  «Tareas», y detrás la sección nueva «Ficha» (`#ficha`): «Insumos y coste» con las notas y
+  «Origen y linaje», cada uno en un plegable con su resumen en el título («Insumos y coste ·
+  1,95 · 13,00 por kg»; «Origen y linaje · lote externo, 1 hermano»), abiertos en escritorio y
+  cerrados en pantallas estrechas. No se quita ningún dato: todo sigue en el HTML, se abre sin
+  JavaScript y un enlace a `#coste` o a `#linaje` abre su plegable. A 390 px, «Cómo va»
+  empieza antes de los 900 px (antes, pasados los 1 500). En las vistas, la ficha tiene su
+  propia casilla. Un cultivo cerrado conserva arriba «Ver el informe de cierre».
 - (web) **La contraseña de la caja se cambia o se quita desde «Configuración».** La estación
   tiene una sección «Contraseña de la caja» que dice si la caja tiene contraseña de
   actualización y si protege también los cambios. Con el firmware 0.30.0 (`cambiar_clave`) se

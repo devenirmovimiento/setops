@@ -20,6 +20,7 @@ import { CabeceraSeccion } from "../../componentes/cabecera-seccion";
 import { cargarVista } from "@/lib/vista-activa";
 import { seccionOculta } from "@/lib/vistas-estado";
 import { RedirigirAncla } from "../../componentes/redirigir-ancla";
+import { AbrirPlegada } from "../../componentes/abrir-plegada";
 import { EnlacePanel, PanelDerecho, panelPedido } from "../../componentes/panel-derecho";
 import { SeccionConsignas } from "../../componentes/seccion-consignas";
 import { PanelEditarTarea } from "../../componentes/tareas";
@@ -53,7 +54,7 @@ export async function tituloCultivo(params: ParametrosCultivo["params"], pagina:
  * arriba, con las pestañas; ← y → pasan de una a otra). Qué secciones hay y en qué subpágina
  * lo dice `src/lib/secciones-cultivo.ts`; el contenido de cada una está en `secciones/` (un
  * archivo por subpágina, con el mismo `id`), y aquí solo se decide cuáles se pintan.
- * Resumen (el día a día): sus datos, cómo va, sus tareas y su caja. Diario: las
+ * Resumen (el día a día): su foco, cómo va, sus tareas, su ficha (plegada en el móvil) y su caja. Diario: las
  * anotaciones con sus fotos, de 50 en 50. Fases: los cambios de fase. Rendimiento y clima: su línea de
  * vida, lo cosechado por oleada y el clima por fases. Ajustes: mandar en la caja o
  * trasladarlo, cerrarlo, editar sus datos y borrarlo. Anotar se abre en el panel derecho
@@ -125,6 +126,8 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
           )}
         />
       ) : null}
+      {/* La ficha va en plegables, cerrados en el móvil: un ancla a `#coste` o a `#linaje` abre el suyo. */}
+      {pagina === "resumen" ? <AbrirPlegada /> : null}
 
       {desdeQr ? (
         <nav className="acciones-qr fila" aria-label="Con el bloque delante" data-desde-qr>

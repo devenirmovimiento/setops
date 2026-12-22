@@ -173,6 +173,21 @@ export function hermanos(id: number, db: DatabaseSync = dbCompartida()): Hermano
     .sort((a, b) => Number(b.en_curso) - Number(a.en_curso) || a.inicio - b.inicio || a.id - b.id);
 }
 
+/**
+ * El linaje en una línea, para el título de su plegable en la ficha del cultivo: «lote
+ * externo, 1 hermano», «viene de «Gírgola madre», 2 descendientes» o «sin origen apuntado».
+ */
+export function resumenLinaje(asc: Ascendencia, desc: readonly NodoDescendencia[], hermanosDe: readonly Hermano[]): string {
+  const padre = asc.antepasados[0];
+  const hijos = contarDescendencia(desc);
+  const partes = [
+    padre ? `viene de «${padre.nombre}»` : asc.lote ? "lote externo" : null,
+    hermanosDe.length > 0 ? `${hermanosDe.length} ${hermanosDe.length === 1 ? "hermano" : "hermanos"}` : null,
+    hijos > 0 ? `${hijos} ${hijos === 1 ? "descendiente" : "descendientes"}` : null,
+  ].filter(Boolean);
+  return partes.length > 0 ? partes.join(", ") : "sin origen apuntado";
+}
+
 /** Linaje y lote de origen de un cultivo, para agrupar. */
 export interface Linaje {
   /** El primero de su cadena (él mismo si no viene de otro cultivo). */

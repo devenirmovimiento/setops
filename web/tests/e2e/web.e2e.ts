@@ -552,7 +552,7 @@ describe("web contra el simulador", () => {
       expect(h, p.id).not.toContain("data-vista-forzada");
     }
     const resumen = await pagina("resumen");
-    for (const id of ["resumen", "estado", "tareas", "caja"]) expect(resumen, id).toContain(`<section id="${id}"`);
+    for (const id of ["resumen", "estado", "tareas", "ficha", "caja"]) expect(resumen, id).toContain(`<section id="${id}"`);
     expect(resumen).not.toContain("Cerrar el cultivo");
     expect(resumen).not.toContain("Editar los datos del cultivo");
     const fases = await pagina("fases");
