@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import Link from "@/app/componentes/enlace";
 import { notFound } from "next/navigation";
 import { cacheAjustes } from "@/lib/ajustes-en-cache";
-import type { Consignas, EstadoEstacion, InfoEstacion } from "@/lib/api-estacion/tipos";
+import { CAPACIDADES, type Consignas, type EstadoEstacion, type InfoEstacion } from "@/lib/api-estacion/tipos";
 import {
   claveRevisada,
   comprobarEntrega,
@@ -291,9 +291,15 @@ export default async function EntregarEstacion({ params }: Parametros) {
           </Paso>
 
           <Paso paso={paso.clave}>
+            {placa.info?.capacidades.includes(CAPACIDADES.cambiar_clave) ? (
+              <p className="meta" data-clave-desde-la-web>
+                Se cambia o se quita sin tocar la placa en{" "}
+                <Link href={enlaceCon(rutaSeccion(estacion.id, "clave"), {}, "clave")}>Configuración › Contraseña de la caja</Link>.
+              </p>
+            ) : null}
             <Explicacion resumen="Cómo cambiarla o quitarla en el portal">
               <p>
-                La web no la puede leer ni cambiar: solo el portal de la placa. Pulsa el botón <strong>BOOT</strong> 3
+                La web no la puede leer: se cambia con la actual, aquí o en el portal de la placa. Pulsa el botón <strong>BOOT</strong> 3
                 segundos, conéctate a la red <code>setops-{nombreRed}</code> y abre <code>http://192.168.4.1/</code>.
                 Escribe la actual y una nueva para quien la recibe, o marca «Quitar la contraseña y desactivar la
                 actualización por WiFi». No entregues la de tu instalación: es la de tus otras cajas.

@@ -6,10 +6,12 @@
 // pausarla para abrir la caja y reanudarla (POST y DELETE /api/pausa), ponerla fuera de
 // servicio y reactivarla (PUT /api/servicio), renombrarla (PUT /api/nombre), probar sus salidas
 // al cablear (POST /api/prueba), encender y apagar a mano las cuatro de siempre (PUT /api/manual), gestionar los perfiles de cultivo propios, actualizar su firmware (POST /api/ota) y
-// guardar el token que la estación pide en las escrituras.
+// guardar el token que la estación pide en las escrituras, y cambiar o quitar la contraseña de
+// la caja (PUT /api/clave).
 // La llamada a la estación sale del servidor.
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { exigirSesion } from "@/lib/sesion-servidor";
 import { cacheAjustes } from "@/lib/ajustes-en-cache";
 import { cachePlaca } from "@/lib/placa-en-cache";
@@ -73,6 +75,10 @@ import {
   type ValoresFormulario,
 } from "@/lib/consignas-formulario";
 import { CLAVE_OTA_VALIDA } from "@/lib/api-estacion/ota";
+import type { ErroresClave } from "@/lib/api-estacion/clave";
+import { cambiarClaveDeLaCaja, quitarClaveDeLaCaja } from "@/lib/clave-caja";
+import { enlaceCon } from "@/lib/vista";
+import { rutaSeccion } from "@/lib/secciones-estacion";
 import {
   avisoIncompatible,
   buscarEstacion,
@@ -1346,6 +1352,67 @@ export async function guardarTokenEstacion(
       ? `Token guardado: «${estacion.nombre}» lo acepta.`
       : `Token guardado. «${estacion.nombre}» no lo pide ahora mismo; se usará cuando lo pida.`,
   );
+}
+
+export interface EstadoAccionClave {
+  ok: boolean;
+  mensaje: string;
+  /** El error de cada campo (`actual`, `nueva`, `repetir`), dicho junto a él. */
+  errores: ErroresClave;
+  /** Cambia en cada respuesta. */
+  marca: number;
+}
+
+/** Tras un cambio de contraseña: el panel enseña ya lo que queda (y lo que estaba a mano, de vuelta al lazo). */
+async function trasCambiarClave(estacionId: number): Promise<void> {
+  const alDia = buscarEstacion(estacionId);
+  if (alDia) await recolector().sondearDeNuevo(alDia).catch(() => {});
+  revalidarPaneles();
+  revalidatePath("/");
+}
+
+/**
+ * Cambia la contraseña de la caja (`PUT /api/clave`): `actual` (vacía = la que guarda la web),
+ * `nueva` y `repetir`. Si la caja la acepta, la web guarda la nueva donde tenía la anterior
+ * (src/lib/clave-caja.ts). Ninguna de las tres se anota ni se devuelve.
+ */
+export async function cambiarClaveCaja(_previo: EstadoAccionClave | null, datos: FormData): Promise<EstadoAccionClave> {
+  await exigirSesion();
+  const id = Number(datos.get("estacion_id"));
+  const estacion = Number.isInteger(id) ? buscarEstacion(id) : null;
+  if (!estacion) return { ok: false, mensaje: "Esa estación ya no está dada de alta.", errores: {}, marca: Date.now() };
+  const texto = (campo: string) => {
+    const v = datos.get(campo);
+    return typeof v === "string" ? v : "";
+  };
+  const r = await cambiarClaveDeLaCaja(estacion, {
+    actual: texto("actual"),
+    nueva: texto("nueva"),
+    repetir: texto("repetir"),
+    recordar: datos.get("recordar") === "si",
+  });
+  if (r.ok) await trasCambiarClave(estacion.id);
+  return { ok: r.ok, mensaje: r.mensaje, errores: r.errores, marca: Date.now() };
+}
+
+/**
+ * Quita la contraseña de la caja (`PUT /api/clave` con `null`), tras confirmar. Es un formulario
+ * normal que vuelve a «Contraseña de la caja» con un aviso: funciona igual sin JavaScript. Si
+ * falla, la dirección lleva el código del error (`?clave=`), para decirlo junto al botón.
+ */
+export async function quitarClaveCaja(datos: FormData): Promise<void> {
+  await exigirSesion();
+  const id = Number(datos.get("estacion_id"));
+  const estacion = Number.isInteger(id) ? buscarEstacion(id) : null;
+  if (!estacion) {
+    await ponerAviso({ texto: "Esa estación ya no está dada de alta.", error: true });
+    redirect("/");
+  }
+  const actual = datos.get("actual");
+  const r = await quitarClaveDeLaCaja(estacion, { actual: typeof actual === "string" ? actual : "" });
+  if (r.ok) await trasCambiarClave(estacion.id);
+  await ponerAviso({ texto: r.mensaje, error: !r.ok });
+  redirect(enlaceCon(rutaSeccion(estacion.id, "clave"), r.ok ? {} : { clave: r.codigo ?? "error" }, "clave"));
 }
 
 export interface EstadoAccionFunciones {

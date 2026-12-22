@@ -195,6 +195,8 @@ const RESUMENES: Partial<Record<IdSeccionEstacion, (d: DatosResumen) => string>>
   instalacion: resumenInstalacion,
   "alertas-caja": resumenAlertas,
   nombre: ({ estacion }) => (estacion.nombre === estacion.nombre_red ? estacion.nombre : `${estacion.nombre} · en la red, ${estacion.nombre_red}`),
+  // Si la caja la tiene lo dice su `/api/info`, que el resumen no pregunta: aquí, lo que se puede hacer.
+  clave: ({ estacion }) => (tiene(estacion, CAPACIDADES.cambiar_clave) ? "cambiarla o quitarla" : "se cambia en el portal de la placa"),
   token: resumenToken,
   entregar: () => "comprobar la caja e imprimir su ficha",
   quitar: () => "dejar de vigilarla y borrar su histórico",

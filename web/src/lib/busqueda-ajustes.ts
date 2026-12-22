@@ -83,6 +83,11 @@ export const AJUSTES_ESTACION: readonly AjusteEstacion[] = [
     claves: "nombre renombrar cambiar nombre red mdns local",
   },
   {
+    seccion: "clave",
+    detalle: "cambiar o quitar la contraseña de la caja",
+    claves: "contraseña clave password cambiar quitar actualizacion ota seguridad entregar",
+  },
+  {
     seccion: "token",
     detalle: "el token que pide la estación para los cambios",
     claves: "token clave contraseña autenticacion seguridad",

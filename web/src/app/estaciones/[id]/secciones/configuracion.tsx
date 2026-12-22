@@ -1,5 +1,5 @@
 // Secciones de «Configuración» del panel de una estación: consignas, luz, aire y bomba,
-// plazas, instalación, alertas calladas, nombre y token.
+// plazas, instalación, alertas calladas, nombre, contraseña de la caja y token.
 
 import { volverAvisar } from "@/app/actividad/alertas/acciones";
 import { Boton } from "@/app/componentes/boton";
@@ -7,10 +7,12 @@ import Link from "@/app/componentes/enlace";
 import { Fecha } from "@/app/componentes/fecha";
 import { ajustesDelPanel } from "@/lib/ajustes-en-cache";
 import { nombreReglaCallada } from "@/lib/alertas-calladas";
+import { estadoClaveDelPanel } from "@/lib/clave-caja";
 import { PLAZAS } from "@/lib/cultivos";
 import { listarEstaciones } from "@/lib/estaciones";
 import { Ayuda, EstadoVacio, Seccion } from "../../../componentes/compartidos";
 import { FormularioPlazas } from "../../../componentes/formularios-cultivo";
+import { SeccionClave } from "../../../componentes/seccion-clave";
 import { FormularioToken } from "../../../componentes/formulario-token";
 import { SeccionConsignas } from "../../../componentes/seccion-consignas";
 import { SeccionFunciones } from "../../../componentes/seccion-funciones";
@@ -88,7 +90,7 @@ export function SeccionToken({ ctx }: { ctx: ContextoPanel }) {
   );
 }
 
-export const PINTORES_CONFIGURACION: Pintores<"consignas" | "funciones" | "plazas" | "instalacion" | "alertas-caja" | "nombre" | "token"> = {
+export const PINTORES_CONFIGURACION: Pintores<"consignas" | "funciones" | "plazas" | "instalacion" | "alertas-caja" | "nombre" | "clave" | "token"> = {
   consignas: (ctx) => <SeccionConsignas estacion={ctx.estacion} consignas={ctx.consignas} />,
 
   // Lo lee el recolector (como las consignas): no pregunta a la placa.
@@ -127,6 +129,19 @@ export const PINTORES_CONFIGURACION: Pintores<"consignas" | "funciones" | "plaza
       conexion={ctx.conexion}
     />
   ),
+
+  // Si la caja tiene contraseña lo dice su `/api/info`, con caché de un minuto (como los ajustes).
+  clave: async (ctx) => {
+    // Detrás de la lectura de «Instalación» (la misma de la caché): la placa atiende las peticiones de una en una.
+    await ajustesDelPanel(ctx.estacion, ctx.conexion);
+    return (
+      <SeccionClave
+        estacion={ctx.estacion}
+        clave={await estadoClaveDelPanel(ctx.estacion, ctx.conexion)}
+        errorQuitar={typeof ctx.parametros.clave === "string" ? ctx.parametros.clave : null}
+      />
+    );
+  },
 
   token: (ctx) => <SeccionToken ctx={ctx} />,
 };

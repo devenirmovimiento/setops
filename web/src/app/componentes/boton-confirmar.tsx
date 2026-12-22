@@ -13,6 +13,9 @@ import { Plegable } from "./plegable";
  * (aviso-temporal.tsx). Con JavaScript abre el modal de confirmación (dialogo-confirmar.tsx). Sin
  * JavaScript sigue funcionando: es un `Plegable` cuyo resumen («Borrar…») despliega lo
  * que se pierde y el botón que envía.
+ *
+ * `children` son campos a la vista que viajan con el formulario, en el desplegable y en el
+ * modal: lo que hay que escribir para confirmar (la contraseña actual de la caja, al quitarla).
  */
 export function BotonConfirmar({
   accion,
@@ -22,6 +25,7 @@ export function BotonConfirmar({
   etiqueta = "Borrar",
   confirmar = "Sí, borrar",
   peligro = true,
+  children,
 }: {
   /** Acción de servidor que recibe el formulario. */
   accion: (datos: FormData) => void | Promise<void>;
@@ -37,6 +41,8 @@ export function BotonConfirmar({
   confirmar?: string;
   /** El botón que confirma va en rojo. */
   peligro?: boolean;
+  /** Campos visibles que se envían con el formulario (sin `id` fijo: se pintan dos veces). */
+  children?: ReactNode;
 }) {
   const [abierto, setAbierto] = useState(false);
   return (
@@ -61,6 +67,7 @@ export function BotonConfirmar({
             {Object.entries(campos).map(([nombre, valor]) => (
               <input key={nombre} type="hidden" name={nombre} value={valor} />
             ))}
+            {children}
             <Boton type="submit" variante={peligro ? "peligro" : "primario"} tamano="pequeno" aria-label={`${confirmar}: ${objeto}`}>
               {confirmar}
             </Boton>
@@ -75,6 +82,7 @@ export function BotonConfirmar({
           peligro={peligro}
           accion={accion}
           campos={campos}
+          extra={children}
           alConfirmar={() => setAbierto(false)}
           alCancelar={() => setAbierto(false)}
         >

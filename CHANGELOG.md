@@ -9,6 +9,18 @@ publica: [docs/publicar.md](docs/publicar.md).
 
 ## Sin publicar
 
+- (web) **La contraseña de la caja se cambia o se quita desde «Configuración».** La estación
+  tiene una sección «Contraseña de la caja» que dice si la caja tiene contraseña de
+  actualización y si protege también los cambios. Con el firmware 0.30.0 (`cambiar_clave`) se
+  cambia ahí (la actual, la nueva y repetirla; si la web ya la guarda, la actual se puede dejar
+  vacía) y se quita tras confirmar lo que deja de funcionar: la actualización por WiFi y
+  «Actualizar sola», la prueba de salidas, el modo manual y la protección de los cambios. Al
+  cambiarla, la web guarda la nueva donde tenía la anterior, así que sigue actualizando la caja
+  y probando sus salidas; al quitarla, olvida la guardada y apaga «Actualizar sola». Los
+  errores de la caja salen en su campo (la actual no es, demasiados intentos, la nueva no
+  vale). Con un firmware anterior explica que hace falta actualizarlo, y sin contraseña en la
+  caja, cómo ponerla en el portal. La contraseña no se pinta en ninguna página ni sale en los
+  registros. Funciona sin JavaScript, y «Preparar para entregar» enlaza a la sección.
 - (firmware 0.30.0) **La contraseña de actualización se cambia o se quita por la API, sin el
   portal.** `PUT /api/clave` (capacidad `cambiar_clave`) con la contraseña actual en
   `Authorization: Bearer` y `{"nueva": "..."}` la cambia (mismas reglas que el portal: de 8 a
