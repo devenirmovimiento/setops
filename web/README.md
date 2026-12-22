@@ -670,7 +670,8 @@ Dónde va lo nuevo:
   `@container`, y `@custom-media` no lo entienden ni Chromium ni la compilación, así que se
   escriben a mano; `tests/reparto-estilos.test.ts` falla con cualquier otra anchura o con
   otro contenedor.
-- **Dos anchos de página.** La columna de `main` (`estructura/pagina.css`) tiene uno de los
+- **Dos anchos de página** (la pauta resumida para pantallas grandes, en
+  [`docs/interfaz/pantallas-anchas.md`](../docs/interfaz/pantallas-anchas.md)). La columna de `main` (`estructura/pagina.css`) tiene uno de los
   dos anchos con nombre de `variables.css`: `--ancho-datos` (todo el ancho útil: a 2560 px, un
   monitor 4K con escala del 150 %, la columna llega al borde derecho; su tope de 160rem solo se
   nota en una ventana aún más ancha, donde la columna va centrada en lo que deja la barra, y sin
@@ -4682,10 +4683,10 @@ lleva a ella. Si el título cortado con «…» se lee bien no lo mide: es de mi
 
 `npm run test:visual` (configuración en `vitest.visual.config.ts`, todo en `tests/visual/`)
 captura la web con Chromium de `playwright-core` y compara cada captura con su referencia,
-guardada en el repositorio en `tests/visual/referencias/<plataforma>/`. Son 256: cada sección
+guardada en el repositorio en `tests/visual/referencias/<plataforma>/`. Son 276: cada sección
 del catálogo (`/referencia/componentes/<id>`, solo el contenido, sin la barra) en claro y en
-oscuro a 1440 y a 390 px, y dieciséis pantallas en claro a 390, 1440, 1920 y 2560 px (la portada
-de promoción, inicio, Estaciones,
+oscuro a 1440 y a 390 px, y diecisiete pantallas en claro a 390, 1440, 1920 y 2560 px (la portada
+de promoción, «Cómo empezar», inicio, Estaciones,
 una estación en Ahora, Histórico, Configuración y Placa y composición, un cultivo en Resumen y en Fotos, Cultivos, Gráficas,
 Tareas, el Calendario en mes y en agenda, el centro de alertas y Sistema): las dos anchas son las de los anchos de página, el lateral del panel y los
 formularios en dos columnas. Tarda unos ocho minutos, más la compilación si hace falta; no entra en
