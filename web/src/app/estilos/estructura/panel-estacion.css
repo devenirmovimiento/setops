@@ -53,6 +53,27 @@
   align-items: start;
 }
 
+/* «Ahora» en un monitor ancho: la tarjeta de la caja a la izquierda y, en un lateral, las
+   acciones (pausa, servicio, anotar) y el cultivo, que debajo y a lo ancho dejaban media
+   pantalla vacía. Solo si la vista pinta la tarjeta y algo que poner al lado. La última fila,
+   flexible, se lleva lo que la tarjeta mida de más: el lateral queda arriba, sin huecos. */
+@container contenido (width > 80rem) {
+  .contenido-pagina[data-pagina-estacion="ahora"]:has(> .grupo-estacion[data-grupo="ahora"]):has(> .grupo-estacion:not([data-grupo="ahora"])) {
+    grid-template-columns: minmax(0, 1fr) 26rem;
+    grid-template-rows: auto auto 1fr;
+    align-items: start;
+  }
+
+  .contenido-pagina[data-pagina-estacion="ahora"] > .grupo-estacion[data-grupo="ahora"] {
+    grid-column: 1;
+    grid-row: 1 / span 3;
+  }
+
+  .contenido-pagina[data-pagina-estacion="ahora"]:has(> .grupo-estacion[data-grupo="ahora"]) > .grupo-estacion:not([data-grupo="ahora"]) {
+    grid-column: -2;
+  }
+}
+
 /* «Configuración» lleva índice lateral (componentes/indice-lateral.css): sus secciones van una
    debajo de otra, cada una a todo el ancho que deja el índice, y cada formulario pone sus
    campos de dos en dos. */

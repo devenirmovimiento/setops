@@ -14,3 +14,15 @@
 .cabecera-panel + .cabecera-seccion-debajo .resumen-portada {
   margin: 0;
 }
+
+/* Las tarjetas de las cajas en `/estaciones`: se reparten el ancho en vez de quedarse en su
+   mínimo (con dos cajas en un monitor ancho, media pantalla vacía). Con una sola, o con pocas
+   en una pantalla muy ancha, ninguna pasa de 72rem: más ancha, sus medidas y sus salidas se
+   desparraman. */
+.rejilla-cajas {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
+}
+
+.rejilla-cajas > li {
+  max-width: 72rem;
+}

@@ -28,7 +28,7 @@ import { SeccionServicio } from "../../../componentes/seccion-servicio";
 import { resumenManual, salidasEnManual } from "@/lib/api-estacion/manual";
 import { Tarjeta } from "../../../componentes/tarjeta";
 import { EsquemaCaja } from "../../../componentes/esquema-caja";
-import { AvisoMedidasViejas, ListaSalidas, MedidaSustrato, MedidasPrincipales, TarjetaEstado } from "../../../componentes/tarjeta-estado";
+import { AvisoMedidasViejas, ListaSalidas, MedidaSustrato, MedidasCaja, MedidasPrincipales, TarjetaEstado } from "../../../componentes/tarjeta-estado";
 import type { ContextoPanel, Pintores } from "./contexto";
 import { BloquePlaca } from "../../../placas/piezas";
 import { opcionesSalida } from "@/lib/menu-salida";
@@ -228,15 +228,20 @@ export function SeccionAhora({ ctx, rafagaCaja = null }: { ctx: ContextoPanel; r
       {estado && esquema ? (
         <Tarjeta variante={conexion === "desconectada" ? "caducada" : "normal"}>
           {conexion === "desconectada" ? <AvisoMedidasViejas desde={vivo.ultimaRespuesta} ahora={ctx.ahora} zona={ctx.zona} /> : null}
-          <MedidasPrincipales estado={estado} consignas={c} historico={ultimaHora} />
-          <MedidaSustrato estado={estado} />
-          {/* La caja dibujada y, a su lado, lo que se puede hacer con ella. Lo que dice el
-              dibujo está en su pie y en la lista de salidas de debajo. */}
+          <MedidasCaja>
+            <MedidasPrincipales estado={estado} consignas={c} historico={ultimaHora} />
+            <MedidaSustrato estado={estado} />
+          </MedidasCaja>
+          {/* La caja dibujada, lo que se puede hacer con ella y sus salidas: en fila cuando
+              caben los tres, y si no, las salidas debajo, a lo ancho. Lo que dice el dibujo
+              está en su pie y en la lista de salidas. */}
           <div className="ahora-caja" data-ahora-caja>
             <EsquemaCaja esquema={esquema} menus={menusDe(ctx)} />
             <AccionesCaja ctx={ctx} esquema={esquema} />
+            <div className="ahora-salidas pila" data-ahora-salidas>
+              <ListaSalidas estado={estado} consignas={c} funciones={vivo.funciones} rafagaCaja={rafagaCaja} menus={menusDe(ctx)} />
+            </div>
           </div>
-          <ListaSalidas estado={estado} consignas={c} funciones={vivo.funciones} rafagaCaja={rafagaCaja} menus={menusDe(ctx)} />
         </Tarjeta>
       ) : null}
 

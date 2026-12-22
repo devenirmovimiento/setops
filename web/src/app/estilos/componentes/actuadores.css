@@ -5,6 +5,12 @@
 
 .actuadores {
   font-size: var(--letra-pequena);
+  /* En columnas, tantas como quepan de 24rem: en una pantalla ancha, una sola columna dejaba
+     el nombre a la izquierda y su estado a 1900 px. Cada salida es una celda con su icono, su
+     nombre, su motivo y su estado juntos; se leen por filas, en el orden del teclado. En el
+     móvil y en la tarjeta de una caja cabe una columna, como antes. */
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr));
+  column-gap: var(--espacio-5);
 }
 
 /* Fuera de un contenedor `contenido`, dos líneas: icono, nombre y estado arriba; el motivo
@@ -16,6 +22,8 @@
   align-items: baseline;
   column-gap: var(--espacio-3);
   row-gap: var(--espacio-1);
+  /* Junto a una salida con el detalle abierto, la celda es más alta que su línea: arriba. */
+  align-content: start;
   padding: var(--espacio-2) var(--espacio-3);
   border-radius: var(--radio-pequeno);
 }
@@ -430,12 +438,32 @@
   stroke-width: 3;
 }
 
-/* «Ahora»: el esquema y, a su lado, lo que se puede hacer con la caja; en estrecho, debajo. */
+/* «Ahora»: el dibujo, lo que se puede hacer con la caja y sus salidas. En fila cuando caben los
+   tres (un monitor ancho: el dibujo, que no pasa de su tope, y el resto repartido entre el
+   estado y las salidas, que piden sitio para dos columnas); si no, las salidas bajan a su
+   fila, a lo ancho, y el estado ocupa lo que deja el dibujo; en estrecho, uno debajo de otro.
+   Sin corte de anchura salvo el del móvil: lo decide el hueco de la tarjeta. */
 .ahora-caja {
-  display: grid;
-  grid-template-columns: minmax(0, 3fr) minmax(12rem, 2fr);
-  gap: var(--espacio-4);
-  align-items: start;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espacio-4) var(--espacio-6);
+  align-items: flex-start;
+}
+
+.ahora-caja > * {
+  min-width: 0;
+}
+
+.ahora-caja > .esquema-caja {
+  flex: 3 1 24rem;
+}
+
+.ahora-caja > .acciones-caja {
+  flex: 2 1 14rem;
+}
+
+.ahora-salidas {
+  flex: 4 1 50rem;
 }
 
 .acciones-caja {
@@ -494,7 +522,13 @@
 
 @container contenido (width <= 40rem) {
   .ahora-caja {
+    display: grid;
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Las salidas, a la distancia de antes del estado (la de dos piezas de una tarjeta). */
+  .ahora-salidas {
+    margin-top: calc(var(--espacio-3) - var(--espacio-4));
   }
 
   .esquema-caja {

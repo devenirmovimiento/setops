@@ -24,6 +24,31 @@
   margin-top: var(--espacio-3);
 }
 
+/* Los grupos de una caja, juntos (`MedidasCaja`, tarjeta-estado.tsx): en una pantalla ancha
+   las dos teselas del sustrato se estiraban a media pantalla cada una, bajo las tres
+   principales. Cada grupo pide 12rem por tesela y crece en proporción a las que lleva: cuando
+   caben, van en la misma fila y todas las teselas miden lo mismo; cuando no (el portátil, el
+   móvil, la tarjeta de una caja), cada grupo va en su fila, como antes. Sin corte de anchura:
+   lo decide el hueco. */
+.caja-medidas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(var(--espacio-3) * 2) var(--espacio-3);
+}
+
+.caja-medidas > .medidas {
+  flex: 3 1 36rem;
+  min-width: 0;
+}
+
+.caja-medidas > .medidas[data-columnas="2"] {
+  flex: 2 1 24rem;
+}
+
+.caja-medidas > .medidas.secundarias {
+  margin-top: 0;
+}
+
 /* Cada medida lleva el color de su magnitud, el mismo que su serie en las gráficas y su fila
    en la línea de vida: en la cifra y en la muestra junto al rótulo. */
 .medida {
