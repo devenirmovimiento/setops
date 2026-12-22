@@ -670,7 +670,8 @@ Dónde va lo nuevo:
   `@container`, y `@custom-media` no lo entienden ni Chromium ni la compilación, así que se
   escriben a mano; `tests/reparto-estilos.test.ts` falla con cualquier otra anchura o con
   otro contenedor.
-- **Dos anchos de página.** La columna de `main` (`estructura/pagina.css`) tiene uno de los
+- **Dos anchos de página** (la pauta resumida para pantallas grandes, en
+  [`docs/interfaz/pantallas-anchas.md`](../docs/interfaz/pantallas-anchas.md)). La columna de `main` (`estructura/pagina.css`) tiene uno de los
   dos anchos con nombre de `variables.css`: `--ancho-datos` (todo el ancho útil: a 2560 px, un
   monitor 4K con escala del 150 %, la columna llega al borde derecho; su tope de 160rem solo se
   nota en una ventana aún más ancha, donde la columna va centrada en lo que deja la barra, y sin
