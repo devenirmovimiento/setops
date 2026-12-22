@@ -228,6 +228,9 @@ tareas», que mandan salvo en lo de las capturas):
 - Hecho: en el móvil, el dibujo de la caja con los rótulos a 12 px y remitiendo a la lista, y las salidas en una línea.
 - Hecho: en «Tareas», «Mañana» a la vista y con el «⋯» en la fila del título, el dueño delante en la línea de datos y la fase dicha una vez.
 - Hecho: en el resumen de un cultivo, «Cómo va» y «Tareas» antes que la ficha (`#ficha`: insumos, coste, notas y linaje en plegables con su resumen, cerrados en el móvil).
+- Hecho: las referencias de `test:visual` al día, con Diagnóstico, Mantenimiento y Registro de una
+  estación y Actividad entre las pantallas.
+- Queda: nada de esta lista.
 
 ## Reglas para todas las tareas
 
