@@ -2,10 +2,9 @@
 // Playwright (`playwright-core`) sobre la web en modo demo, captura:
 // - cada sección del catálogo (`/referencia/componentes/<id>`, solo el contenido, sin la barra),
 //   en claro y en oscuro, a 1440 y a 390 px;
-// - las pantallas principales (la portada de promoción, inicio, una estación en Ahora, Configuración y Placa y
-//   composición, un cultivo en Resumen y en Fotos, cultivos, gráficas, tareas, el calendario en mes y en agenda, y sistema), enteras, en claro, a 1440
-//   y a 390 px, y también a 1920 y a 2560 (los dos anchos de página, el lateral del panel y
-//   las dos columnas de los formularios en pantallas anchas);
+// - las pantallas principales (`PANTALLAS`, abajo), enteras, en claro, a 1440 y a 390 px, y
+//   también a 1920 y a 2560 (los dos anchos de página, el lateral del panel y las columnas de
+//   los formularios en pantallas anchas);
 // y compara cada una con su referencia de `tests/visual/referencias/<plataforma>/`. Si no
 // coincide (comparar.ts dice el umbral), deja en `tests/visual/resultados/` la captura nueva,
 // la referencia y la imagen de diferencias, y falla diciendo dónde están.
@@ -299,7 +298,7 @@ const TEMAS: Tema[] = ["claro", "oscuro"];
 const ANCHOS_CATALOGO: Ancho[] = ["escritorio", "movil"];
 const ANCHOS_PANTALLAS = Object.keys(ANCHOS) as Ancho[];
 
-/** Las pantallas reales, en claro y a los dos anchos. `ruta` recibe los id de la demo. */
+/** Las pantallas reales, en claro y a los cuatro anchos. `ruta` recibe los id de la demo. */
 const PANTALLAS: { nombre: string; ruta: (ids: { estacion: number; cultivo: number }) => string }[] = [
   { nombre: "promocion", ruta: () => "/" },
   { nombre: "empezar", ruta: () => "/referencia/empezar" },
@@ -307,8 +306,11 @@ const PANTALLAS: { nombre: string; ruta: (ids: { estacion: number; cultivo: numb
   { nombre: "estaciones", ruta: () => "/estaciones" },
   { nombre: "estacion-ahora", ruta: ({ estacion }) => `/estaciones/${estacion}` },
   { nombre: "estacion-historico", ruta: ({ estacion }) => `/estaciones/${estacion}/historico` },
+  { nombre: "estacion-diagnostico", ruta: ({ estacion }) => `/estaciones/${estacion}/diagnostico` },
+  { nombre: "estacion-mantenimiento", ruta: ({ estacion }) => `/estaciones/${estacion}/mantenimiento` },
   { nombre: "estacion-configuracion", ruta: ({ estacion }) => `/estaciones/${estacion}/configuracion` },
   { nombre: "estacion-composicion", ruta: ({ estacion }) => `/estaciones/${estacion}/composicion` },
+  { nombre: "estacion-registro", ruta: ({ estacion }) => `/estaciones/${estacion}/registro` },
   { nombre: "cultivo-resumen", ruta: ({ cultivo }) => `/cultivos/${cultivo}` },
   { nombre: "cultivo-fotos", ruta: ({ cultivo }) => `/cultivos/${cultivo}/fotos` },
   { nombre: "cultivos", ruta: () => "/cultivos" },
@@ -316,6 +318,7 @@ const PANTALLAS: { nombre: string; ruta: (ids: { estacion: number; cultivo: numb
   { nombre: "tareas", ruta: () => "/tareas" },
   { nombre: "calendario", ruta: () => "/calendario" },
   { nombre: "calendario-agenda", ruta: () => "/calendario?ver=agenda" },
+  { nombre: "actividad", ruta: () => "/actividad" },
   { nombre: "alertas", ruta: () => "/actividad/alertas" },
   { nombre: "sistema", ruta: () => "/sistema" },
 ];

@@ -4683,13 +4683,14 @@ lleva a ella. Si el título cortado con «…» se lee bien no lo mide: es de mi
 
 `npm run test:visual` (configuración en `vitest.visual.config.ts`, todo en `tests/visual/`)
 captura la web con Chromium de `playwright-core` y compara cada captura con su referencia,
-guardada en el repositorio en `tests/visual/referencias/<plataforma>/`. Son 276: cada sección
+guardada en el repositorio en `tests/visual/referencias/<plataforma>/`. Son 292: cada sección
 del catálogo (`/referencia/componentes/<id>`, solo el contenido, sin la barra) en claro y en
-oscuro a 1440 y a 390 px, y diecisiete pantallas en claro a 390, 1440, 1920 y 2560 px (la portada
-de promoción, «Cómo empezar», inicio, Estaciones,
-una estación en Ahora, Histórico, Configuración y Placa y composición, un cultivo en Resumen y en Fotos, Cultivos, Gráficas,
-Tareas, el Calendario en mes y en agenda, el centro de alertas y Sistema): las dos anchas son las de los anchos de página, el lateral del panel y los
-formularios en dos columnas. Tarda unos ocho minutos, más la compilación si hace falta; no entra en
+oscuro a 1440 y a 390 px, y veintiuna pantallas en claro a 390, 1440, 1920 y 2560 px (la portada
+de promoción, Cómo empezar, inicio, Estaciones, una estación en Ahora, Histórico, Diagnóstico,
+Mantenimiento, Configuración, Placa y composición y Registro, un cultivo en Resumen y en Fotos,
+Cultivos, Gráficas, Tareas, el Calendario en mes y en agenda, Actividad, el centro de alertas y
+Sistema): las dos anchas son las de los anchos de página, el lateral del panel y los
+formularios en columnas. Tarda unos once minutos, más la compilación si hace falta; no entra en
 `npm test` ni en `npm run test:e2e`, y es un paso aparte: no hay CI en el repositorio que lo
 corra, así que se lanza a mano antes y después de tocar estilos o componentes. Sin Chromium
 (`npx playwright install chromium`) se salta.
