@@ -207,7 +207,9 @@ describe("pantallas anchas", () => {
           izquierda: Math.min(...cajas.map((c) => c.left)) - barra,
           derecha: document.documentElement.clientWidth - Math.max(...cajas.map((c) => c.right)),
           cabeceraDerecha: editar ? document.documentElement.clientWidth - editar.right : null,
-          parrafo: Math.max(0, ...[...main.querySelectorAll("p")].map((x) => x.getBoundingClientRect().width)),
+          // Menos el resumen «Hoy:» del panel: es una lista de enlaces, no texto corrido, y en un
+          // monitor ancho usa el ancho de la página (estilos/paginas/inicio.css).
+          parrafo: Math.max(0, ...[...main.querySelectorAll("p:not([data-resumen-dia])")].map((x) => x.getBoundingClientRect().width)),
         };
       });
     const columnasDe = (p: Page, selector: string) =>

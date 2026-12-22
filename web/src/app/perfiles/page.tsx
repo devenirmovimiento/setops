@@ -66,6 +66,8 @@ function Noche({ perfil }: { perfil: Perfil }) {
 
 /** Hasta cuántos usos se enseñan a la vista; con más, la lista va plegada tras su cuenta. */
 const USOS_A_LA_VISTA = 4;
+/** Hasta cuántos perfiles propios van en una columna al lado de los predefinidos en un monitor ancho. */
+const POCOS_PROPIOS = 2;
 
 /** «3 recetas y 1 cultivo en curso». */
 function cuentaUsos(usos: UsosPerfil): string {
@@ -249,58 +251,62 @@ export default async function Perfiles({ searchParams }: { searchParams?: Promis
         etiqueta="Subsecciones de Cultivos"
       />
 
-      <Seccion
-        id="propios"
-        titulo="Tus perfiles"
-        ayuda={
-          <p className="ayuda-seccion" data-ayuda-seccion>
-            Un perfil es un juego de consignas para una fase del cultivo: humedad, CO₂, temperatura, renovación y, si quieres,
-            otras para la noche. Lo usan las <Link href="/recetas">recetas</Link> en cada fase y se aplica a la caja en cada
-            cambio de fase; también se carga a mano desde las consignas de una caja. Los tiempos máximos y la ráfaga y el reposo
-            de la niebla no van en un perfil: son de cada caja.
-          </p>
-        }
-      >
-        {propios.length === 0 ? (
-          <EstadoVacio
-            para="Un perfil propio guarda tus ajustes de consignas para usarlos en tus recetas y en cualquier caja."
-            accion={
-              <EnlacePanel ruta={RUTA} parametros={{}} panel={PANEL_NUEVO} tamano="normal">
-                Crear un perfil
-              </EnlacePanel>
-            }
-          >
-            Todavía no tienes ninguno: créalo desde cero, duplica uno predefinido o{" "}
-            <Link href={enlaceCon(RUTA, { panel: PANEL_IMPORTAR_PERFILES })} scroll={false}>
-              importa los de otra instalación
-            </Link>
-            .
-          </EstadoVacio>
-        ) : (
-          <ul className="lista-limpia rejilla rejilla-ancha" aria-label="Tus perfiles">
-            {propios.map((p) => (
+      {/* Con pocos perfiles propios (o ninguno), en un monitor ancho van al lado de los
+          predefinidos en vez de dejar su fila casi vacía (estilos/paginas/perfiles.css). */}
+      <div className="reparto-perfiles pila" data-pocos-propios={propios.length <= POCOS_PROPIOS ? "" : undefined}>
+        <Seccion
+          id="propios"
+          titulo="Tus perfiles"
+          ayuda={
+            <p className="ayuda-seccion" data-ayuda-seccion>
+              Un perfil es un juego de consignas para una fase del cultivo: humedad, CO₂, temperatura, renovación y, si quieres,
+              otras para la noche. Lo usan las <Link href="/recetas">recetas</Link> en cada fase y se aplica a la caja en cada
+              cambio de fase; también se carga a mano desde las consignas de una caja. Los tiempos máximos y la ráfaga y el reposo
+              de la niebla no van en un perfil: son de cada caja.
+            </p>
+          }
+        >
+          {propios.length === 0 ? (
+            <EstadoVacio
+              para="Un perfil propio guarda tus ajustes de consignas para usarlos en tus recetas y en cualquier caja."
+              accion={
+                <EnlacePanel ruta={RUTA} parametros={{}} panel={PANEL_NUEVO} tamano="normal">
+                  Crear un perfil
+                </EnlacePanel>
+              }
+            >
+              Todavía no tienes ninguno: créalo desde cero, duplica uno predefinido o{" "}
+              <Link href={enlaceCon(RUTA, { panel: PANEL_IMPORTAR_PERFILES })} scroll={false}>
+                importa los de otra instalación
+              </Link>
+              .
+            </EstadoVacio>
+          ) : (
+            <ul className="lista-limpia rejilla rejilla-ancha" aria-label="Tus perfiles">
+              {propios.map((p) => (
+                <FichaPerfil key={p.id} perfil={p} usos={usosDe(p)} />
+              ))}
+            </ul>
+          )}
+        </Seccion>
+
+        <Seccion
+          id="predefinidos"
+          titulo="Predefinidos"
+          ayuda={
+            <p className="ayuda-seccion" data-ayuda-seccion>
+              Valores de partida de la bibliografía de cultivo: no se cambian. Para ajustar uno, «Duplicar» y edita la copia. Los de
+              fructificación traen una noche prudente desactivada.
+            </p>
+          }
+        >
+          <ul className="lista-limpia rejilla rejilla-ancha" aria-label="Perfiles predefinidos">
+            {predefinidos.map((p) => (
               <FichaPerfil key={p.id} perfil={p} usos={usosDe(p)} />
             ))}
           </ul>
-        )}
-      </Seccion>
-
-      <Seccion
-        id="predefinidos"
-        titulo="Predefinidos"
-        ayuda={
-          <p className="ayuda-seccion" data-ayuda-seccion>
-            Valores de partida de la bibliografía de cultivo: no se cambian. Para ajustar uno, «Duplicar» y edita la copia. Los de
-            fructificación traen una noche prudente desactivada.
-          </p>
-        }
-      >
-        <ul className="lista-limpia rejilla rejilla-ancha" aria-label="Perfiles predefinidos">
-          {predefinidos.map((p) => (
-            <FichaPerfil key={p.id} perfil={p} usos={usosDe(p)} />
-          ))}
-        </ul>
-      </Seccion>
+        </Seccion>
+      </div>
 
       {panel === PANEL_NUEVO ? (
         <PanelDerecho

@@ -26,6 +26,7 @@ export function SeccionPlegable({
   children,
   clave,
   soloEstrecho = false,
+  className,
   enColumna = false,
   anchoCompleto = false,
 }: {
@@ -41,6 +42,8 @@ export function SeccionPlegable({
   clave?: string | false;
   /** Plegada solo en pantallas estrechas (un grupo de una página con `ConIndice`). */
   soloEstrecho?: boolean;
+  /** Clases de más para el `<details>` (la ficha de una especie en la rejilla de `/recetas`). */
+  className?: string;
   /**
    * En un grupo que reparte sus secciones en columnas (`rejilla-secciones`, «Configuración» de
    * una estación), ocupa una columna: una sección corta. Sin él, va a lo ancho de todas.
@@ -55,7 +58,12 @@ export function SeccionPlegable({
   if (claveVista && !editando && estado.ocultos.has(claveVista)) return null;
   return (
     <Plegable
-      className={clases("seccion-plegable", soloEstrecho && "plegable-estrecho", anchoCompleto && "ancho-completo")}
+      className={clases(
+        "seccion-plegable",
+        soloEstrecho && "plegable-estrecho",
+        anchoCompleto && "ancho-completo",
+        className,
+      )}
       data-en-columna={enColumna || undefined}
       data-plegable={id}
       data-solo-estrecho={soloEstrecho || undefined}

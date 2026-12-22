@@ -9,6 +9,19 @@ publica: [docs/publicar.md](docs/publicar.md).
 
 ## Sin publicar
 
+- (web) **Listas y tarjetas en rejilla en pantallas anchas.** En un monitor ancho (2560 px):
+  en «Especies y recetas» las especies son una rejilla de fichas (nombre, nombre científico,
+  recetas, dificultad y temperatura de fructificación) y la que se abre ocupa la fila, con su
+  ficha a un lado y sus recetas al otro; en «Actividad» la hora va delante de lo que pasó, no a
+  1900 px, y el resumen de 24 h y los filtros pasan a un lateral; en «Perfiles», con dos
+  perfiles propios o menos, «Tus perfiles» va al lado de «Predefinidos»; en el panel, el resumen
+  «Hoy:» usa el ancho y «Qué toca ahora» reparte sus grupos en dos columnas; en «Placa y
+  composición» la tabla de salidas va junto al dibujo de la caja y los avisos, en fila; y las
+  tablas (cultivos en curso, arranques, salidas, sensores, salud) miden lo que piden sus datos en
+  vez de separar las columnas por toda la página. No cambia lo que se ve ni lo que se puede
+  hacer, y sigue yendo sin JavaScript; el portátil y el móvil quedan como estaban, salvo la hora
+  de «Actividad», que va delante también en el portátil, y el dato de dificultad y temperatura
+  junto al nombre de cada especie.
 - (web) **Formularios y ajustes en varias columnas en pantallas anchas.** A 2560 px muchas páginas
   de ajustes eran una columna estrecha con el 60–70 % de la pantalla vacío. Ahora, cuando caben
   (columnas de 36rem como poco: tres a 2560 px, dos a 1920), van lado a lado: en «Configuración»

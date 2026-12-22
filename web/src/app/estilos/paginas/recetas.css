@@ -39,6 +39,71 @@
   margin-top: var(--espacio-4);
 }
 
+/* Las especies, una debajo de otra (una `pila`) con el hueco de las secciones de la página. Con sitio
+   (desde el corte de la barra), una rejilla de fichas: cada especie plegada es una tarjeta con
+   su nombre y, debajo, el científico, sus recetas y el dato clave; la que se abre ocupa la
+   fila entera, sin caja, como una sección. En orden del documento, sin `dense`: el teclado y
+   el lector las recorren como se ven. */
+.rejilla-especies {
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--espacio-7);
+}
+
+@container contenido (width > 56rem) {
+  .rejilla-especies {
+    grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
+    gap: var(--espacio-5);
+    align-items: start;
+  }
+
+  .seccion-plegable.especie-plegable {
+    margin-top: 0;
+  }
+
+  .seccion-plegable.especie-plegable:not([open]) {
+    height: 100%;
+    padding: var(--espacio-4) var(--espacio-5);
+    background: var(--superficie-papel);
+    border: var(--grosor-fino) solid var(--borde-sutil);
+    border-radius: var(--radio);
+  }
+
+  .seccion-plegable.especie-plegable:not([open]):hover {
+    border-color: var(--borde-control);
+  }
+
+  .seccion-plegable.especie-plegable[open] {
+    grid-column: 1 / -1;
+  }
+
+  /* Plegada, el resumen en dos líneas: el triángulo y el nombre arriba, y los datos debajo
+     del nombre. */
+  .seccion-plegable.especie-plegable:not([open]) > summary {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--espacio-1) var(--espacio-2);
+  }
+
+  .seccion-plegable.especie-plegable:not([open]) > summary > span {
+    grid-column: 2;
+  }
+}
+
+/* La especie abierta en un monitor ancho: la ficha a la izquierda, del ancho de lectura, y sus
+   recetas a la derecha, en vez de la ficha sola sobre media pantalla vacía. */
+@container contenido (width > 80rem) {
+  .especie-abierta {
+    display: grid;
+    grid-template-columns: minmax(0, var(--ancho-lectura)) minmax(0, 1fr);
+    gap: var(--espacio-5);
+    align-items: start;
+  }
+
+  .especie-abierta > .recetas {
+    margin-top: 0;
+  }
+}
+
 .como-funcionan-recetas {
   margin-top: var(--espacio-6);
 }

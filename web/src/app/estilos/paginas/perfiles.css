@@ -13,6 +13,24 @@
   margin-top: var(--espacio-3);
 }
 
+/* «Tus perfiles» y «Predefinidos», uno debajo de otro con el hueco de las secciones de la
+   página. En un monitor ancho y con pocos perfiles propios (o ninguno: `data-pocos-propios`),
+   los propios van en una columna a la izquierda, del ancho de una ficha, y los predefinidos a su
+   lado: una ficha sola no deja su fila vacía. Con más, cada sección llena su rejilla. Si la
+   vista esconde una de las dos, la otra se queda con todo el ancho. */
+.reparto-perfiles {
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--espacio-7);
+  align-items: start;
+}
+
+@container contenido (width >= 80rem) {
+  .reparto-perfiles[data-pocos-propios]:has(> :nth-child(2)) {
+    grid-template-columns: minmax(0, 28rem) minmax(0, 1fr);
+    column-gap: var(--espacio-6);
+  }
+}
+
 /* «Exportar perfiles»: una casilla por perfil propio, sin el recuadro del fieldset. */
 .perfiles-a-exportar {
   display: grid;

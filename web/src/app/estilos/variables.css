@@ -346,8 +346,8 @@
      - tope, 160rem: solo como `@media` y solo en estructura/; es el tope de `--ancho-datos`, y
        en una ventana más ancha la página reparte lo que sobra.
      Lo que se adapta al hueco que le dan (tarjetas, tablas, listas, formularios) pregunta al
-     contenedor `contenido`, que son `main`, el cuerpo del panel derecho y el lateral del panel
-     de inicio:
+     contenedor `contenido`, que son `main`, el cuerpo del panel derecho y los laterales del
+     panel de inicio y de /actividad:
      `@container contenido (width <= 40rem)`. Lo que depende de la pantalla (la barra, la
      navegación de abajo, las zonas táctiles, lo fijo) pregunta a la ventana:
      `@media (width <= 40rem)`, `@media (width < 56rem)`. */

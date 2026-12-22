@@ -19,6 +19,41 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* «Salidas»: el dibujo de la caja y, debajo, la tabla. En un monitor ancho, donde quepan los
+   dos (el dibujo y al menos 60rem de tabla), la tabla va al lado del dibujo en vez de debajo
+   con media pantalla vacía a su derecha; si no caben, la tabla baja, como siempre. */
+.salidas-placa,
+.salidas-placa-tabla {
+  display: contents;
+}
+
+@container contenido (width >= 80rem) {
+  .salidas-placa:has(> .esquema-caja) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: var(--espacio-4) var(--espacio-7);
+  }
+
+  .salidas-placa:has(> .esquema-caja) > .salidas-placa-tabla {
+    display: block;
+    flex: 1 1 60rem;
+    min-width: 0;
+  }
+}
+
+/* En un monitor ancho la tabla mide lo que piden sus datos, con algo más de aire entre
+   columnas, en vez de repartirlas por toda la página. */
+@container contenido (width >= 80rem) {
+  .tabla-placa table {
+    min-width: 0;
+  }
+
+  .tabla-placa :is(th, td) {
+    padding-right: var(--espacio-7);
+  }
+}
+
 .tabla-placa th[scope="row"],
 .tabla-placa .sin-partir {
   white-space: nowrap;

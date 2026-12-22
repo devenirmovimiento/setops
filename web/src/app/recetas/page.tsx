@@ -1,7 +1,7 @@
 import { Boton, BotonEnlace } from "@/app/componentes/boton";
 import type { Metadata } from "next";
 import Link from "@/app/componentes/enlace";
-import { ESPECIES, TEMPERATURA_HABITACION_FRESCA_C, recetasPorEspecie, type Especie } from "@/lib/especies";
+import { ESPECIES, TEMPERATURA_HABITACION_FRESCA_C, recetasPorEspecie, textoRango, type Especie } from "@/lib/especies";
 import { ahoraSegundos, fechaFormulario } from "@/lib/cultivos";
 import type { Borrador } from "@/lib/editor-receta";
 import { nodosDeReceta } from "@/lib/flujo";
@@ -354,29 +354,38 @@ export default async function Recetas({ searchParams }: { searchParams?: Promise
         </nav>
       </Seccion>
 
-      {ESPECIES.map((e) => {
-        const recetas = porEspecie.get(e.clave)!;
-        return (
-          <SeccionPlegable
-            key={e.clave}
-            id={e.clave}
-            titulo={e.nombre}
-            resumen={
-              <>
-                <i>{e.cientifico}</i> · {cuentaRecetas(recetas)}
-              </>
-            }
-            abierta={recetas.some((r) => r.propia || pedida(r))}
-          >
-            <Seccion id={e.clave} titulo={e.nombre} data-especie={e.nombre}>
-              <FichaEspecie especie={e} />
-              <ul className="lista-limpia rejilla rejilla-ancha recetas" aria-label={`Recetas de ${e.nombre}`}>
-                {recetas.map((r) => tarjeta(r, e))}
-              </ul>
-            </Seccion>
-          </SeccionPlegable>
-        );
-      })}
+      {/* Las especies: con sitio, en rejilla de fichas (el nombre, el científico, sus recetas y
+          a qué temperatura fructifica); la que se abre ocupa todo el ancho, con su ficha a un
+          lado y sus recetas al otro (estilos/paginas/recetas.css). */}
+      <div className="rejilla-especies pila" data-rejilla-especies>
+        {ESPECIES.map((e) => {
+          const recetas = porEspecie.get(e.clave)!;
+          return (
+            <SeccionPlegable
+              key={e.clave}
+              id={e.clave}
+              className="especie-plegable"
+              titulo={e.nombre}
+              resumen={
+                <>
+                  <i>{e.cientifico}</i> · {cuentaRecetas(recetas)} · dificultad {e.notas.dificultad} · fructifica a{" "}
+                  {textoRango(e.temperatura.fructificacion)} °C
+                </>
+              }
+              abierta={recetas.some((r) => r.propia || pedida(r))}
+            >
+              <Seccion id={e.clave} titulo={e.nombre} data-especie={e.nombre}>
+                <div className="especie-abierta">
+                  <FichaEspecie especie={e} />
+                  <ul className="lista-limpia rejilla rejilla-ancha recetas" aria-label={`Recetas de ${e.nombre}`}>
+                    {recetas.map((r) => tarjeta(r, e))}
+                  </ul>
+                </div>
+              </Seccion>
+            </SeccionPlegable>
+          );
+        })}
+      </div>
 
       <Seccion id="propias" titulo="Recetas sin especie">
         {propias.length === 0 ? (

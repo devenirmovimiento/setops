@@ -166,6 +166,18 @@
   overflow-x: auto;
 }
 
+/* En un monitor ancho, la tabla mide lo que piden sus datos (y la barra de filtros, si es más
+   ancha) en vez de estirarse a toda la página con cada columna a cientos de píxeles de la
+   anterior. Nunca más estrecha que el ancho de lectura ni más ancha que su hueco. */
+@container contenido (width >= 80rem) {
+  .tabla-datos,
+  .tabla-caja {
+    width: fit-content;
+    min-width: min(100%, var(--ancho-lectura));
+    max-width: 100%;
+  }
+}
+
 /* La tabla es el `Table` de shadcn (@bardioc/ui, `componentes/tabla.tsx`), que trae su propia
    caja desplazable: la que se desplaza es `.tabla-caja` (la región con nombre, que se enfoca con
    el teclado y contra la que se pega la primera columna con `desplaza`), no esa. Sus celdas no

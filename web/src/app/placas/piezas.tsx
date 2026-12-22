@@ -561,104 +561,109 @@ export function BloqueSalidas({
     >
       {/* La caja dibujada con lo que lleva montado, en estático: el estado de cada salida va en
           «Ahora» y en la tabla. */}
-      {datos.salidas.length > 0 && (placa.ficha || vivo.estado) ? <EsquemaCaja esquema={esquemaDePlaca(datos)} /> : null}
-      <AvisoComposicionVista datos={datos} zona={zona} />
-      <div className="tabla-placa tabla-fichas" tabIndex={0} role="region" aria-label="Salidas de la placa">
-        <table data-salidas>
-          <caption>
-            {datos.composicionVista !== null ? (
-              "Cada actuador como lo vio la web por última vez, sin su estado."
-            ) : caducado && vivo.ultimaRespuesta !== null ? (
-              <>
-                Cada actuador y su último estado conocido, del{" "}
-                <Hora ms={vivo.ultimaRespuesta} formato={formatoHora(zona, true)} />: ya no es actual.
-              </>
-            ) : (
-              "Cada actuador y lo que hace ahora."
-            )}
-          </caption>
-          <thead>
-            <tr>
-              <th scope="col">Salida</th>
-              {conFuncion ? <th scope="col">Función</th> : null}
-              {conPieza ? <th scope="col">Pieza</th> : null}
-              <th scope="col">Pin</th>
-              {conConmutador ? <th scope="col">Conmutador</th> : null}
-              {profundo ? <th scope="col">Nivel activo</th> : null}
-              {profundo ? <th scope="col">PWM</th> : null}
-              <th scope="col">Instalada</th>
-              {/* Qué hace y por qué, en una sola columna: con el motivo aparte la tabla no cabía y lo
-                  que más se mira quedaba al fondo del desplazamiento. */}
-              <th scope="col">Estado y motivo</th>
-            </tr>
-          </thead>
-          <tbody>
-            {datos.salidas.map((s) => (
-              <tr key={s.id} data-salida={s.id} data-motivo={s.motivo ?? undefined} className={s.tono ? CLASE_TONO[s.tono] || undefined : undefined}>
-                <th scope="row">
-                  {opciones(s.id) ? (
-                    <MenuSalida
-                      estacionId={estacion.id}
-                      tieneClave={estacion.tiene_clave_ota === true}
-                      opciones={opciones(s.id)!}
-                      nombre={s.nombre}
-                      {...(enVivo && vivo.estado?.actuadores[s.id]
-                        ? { ahora: `${estadoSalida(vivo.estado.actuadores[s.id])} · ${motivoBreve(s.id, vivo.estado.actuadores[s.id])}` }
-                        : {})}
-                    >
-                      {s.nombre}
-                    </MenuSalida>
-                  ) : (
-                    s.nombre
-                  )}
-                </th>
-                {conFuncion ? (
-                  <td data-titulo="Función" data-funcion={s.funcion ?? undefined}>
-                    {s.funcion ? (NOMBRES_FUNCION[s.funcion as FuncionConocida] ?? s.funcion) : "—"}
-                  </td>
-                ) : null}
-                {conPieza ? <td data-titulo="Pieza" data-pieza-salida={s.id} data-secundario>{textoPieza(piezas, s.id, "carga") ?? "—"}</td> : null}
-                <td data-titulo="Pin" className="sin-partir">{s.pin === null ? "—" : `GPIO ${s.pin}`}</td>
-                {conConmutador ? (
-                  <td data-titulo="Conmutador" data-conmutador={s.conmutador ?? undefined} data-secundario>
-                    {s.conmutador === null ? (
-                      "—"
-                    ) : s.conmutador === "sin_declarar" && s.instalada !== false ? (
-                      <Chip tono="aviso">sin declarar</Chip>
-                    ) : (
-                      (textoPieza(piezas, s.id, "conmutador") ?? NOMBRES_CONMUTADOR[s.conmutador])
-                    )}
-                  </td>
-                ) : null}
-                {profundo ? (
-                  <td data-titulo="Nivel activo" data-secundario>{s.activoBajo === null ? "—" : s.activoBajo ? "bajo" : "alto"}</td>
-                ) : null}
-                {profundo ? (
-                  <td data-titulo="PWM" className="sin-partir" data-secundario>{s.pwm === null ? "—" : s.pwm ? `sí${s.canal !== null ? ` (canal ${s.canal})` : ""}` : "no"}</td>
-                ) : null}
-                <td data-titulo="Instalada" data-secundario>{siNo(s.instalada)}</td>
-                <td data-titulo="Estado" className="estado-salida">
-                  {s.encendida === null || s.instalada === false || !vivo.estado?.actuadores[s.id] ? (
-                    s.frase ? null : "—"
-                  ) : (
-                    <EstadoActuador id={s.id} actuador={vivo.estado.actuadores[s.id]} contexto={contexto!} forma="punto" rotulo="estado" />
-                  )}
-                  {/* El motivo, tras su «?» en la vista «Por defecto»: la insignia ya dice qué hace. */}
-                  {s.frase ? (
-                    <Explicacion resumen="Por qué">
-                      <span className="detalle-fila">{s.frase}</span>
-                    </Explicacion>
-                  ) : null}
-                </td>
-                {/* En el móvil, cada salida es una ficha con su función, su pin y su estado a la
-                    vista; lo demás (`data-secundario`), tras «Más datos». En la tabla no se pinta. */}
-                <td className="mas-datos-salida" data-mas-datos={s.id}>
-                  <Plegable resumen="Más datos" />
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      {/* En un monitor ancho, el dibujo a la izquierda y la tabla a su lado (paginas/placas.css). */}
+      <div className="salidas-placa">
+        {datos.salidas.length > 0 && (placa.ficha || vivo.estado) ? <EsquemaCaja esquema={esquemaDePlaca(datos)} /> : null}
+        <div className="salidas-placa-tabla">
+          <AvisoComposicionVista datos={datos} zona={zona} />
+          <div className="tabla-placa tabla-fichas" tabIndex={0} role="region" aria-label="Salidas de la placa">
+            <table data-salidas>
+              <caption>
+                {datos.composicionVista !== null ? (
+                  "Cada actuador como lo vio la web por última vez, sin su estado."
+                ) : caducado && vivo.ultimaRespuesta !== null ? (
+                  <>
+                    Cada actuador y su último estado conocido, del{" "}
+                    <Hora ms={vivo.ultimaRespuesta} formato={formatoHora(zona, true)} />: ya no es actual.
+                  </>
+                ) : (
+                  "Cada actuador y lo que hace ahora."
+                )}
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">Salida</th>
+                  {conFuncion ? <th scope="col">Función</th> : null}
+                  {conPieza ? <th scope="col">Pieza</th> : null}
+                  <th scope="col">Pin</th>
+                  {conConmutador ? <th scope="col">Conmutador</th> : null}
+                  {profundo ? <th scope="col">Nivel activo</th> : null}
+                  {profundo ? <th scope="col">PWM</th> : null}
+                  <th scope="col">Instalada</th>
+                  {/* Qué hace y por qué, en una sola columna: con el motivo aparte la tabla no cabía y lo
+                      que más se mira quedaba al fondo del desplazamiento. */}
+                  <th scope="col">Estado y motivo</th>
+                </tr>
+              </thead>
+              <tbody>
+                {datos.salidas.map((s) => (
+                  <tr key={s.id} data-salida={s.id} data-motivo={s.motivo ?? undefined} className={s.tono ? CLASE_TONO[s.tono] || undefined : undefined}>
+                    <th scope="row">
+                      {opciones(s.id) ? (
+                        <MenuSalida
+                          estacionId={estacion.id}
+                          tieneClave={estacion.tiene_clave_ota === true}
+                          opciones={opciones(s.id)!}
+                          nombre={s.nombre}
+                          {...(enVivo && vivo.estado?.actuadores[s.id]
+                            ? { ahora: `${estadoSalida(vivo.estado.actuadores[s.id])} · ${motivoBreve(s.id, vivo.estado.actuadores[s.id])}` }
+                            : {})}
+                        >
+                          {s.nombre}
+                        </MenuSalida>
+                      ) : (
+                        s.nombre
+                      )}
+                    </th>
+                    {conFuncion ? (
+                      <td data-titulo="Función" data-funcion={s.funcion ?? undefined}>
+                        {s.funcion ? (NOMBRES_FUNCION[s.funcion as FuncionConocida] ?? s.funcion) : "—"}
+                      </td>
+                    ) : null}
+                    {conPieza ? <td data-titulo="Pieza" data-pieza-salida={s.id} data-secundario>{textoPieza(piezas, s.id, "carga") ?? "—"}</td> : null}
+                    <td data-titulo="Pin" className="sin-partir">{s.pin === null ? "—" : `GPIO ${s.pin}`}</td>
+                    {conConmutador ? (
+                      <td data-titulo="Conmutador" data-conmutador={s.conmutador ?? undefined} data-secundario>
+                        {s.conmutador === null ? (
+                          "—"
+                        ) : s.conmutador === "sin_declarar" && s.instalada !== false ? (
+                          <Chip tono="aviso">sin declarar</Chip>
+                        ) : (
+                          (textoPieza(piezas, s.id, "conmutador") ?? NOMBRES_CONMUTADOR[s.conmutador])
+                        )}
+                      </td>
+                    ) : null}
+                    {profundo ? (
+                      <td data-titulo="Nivel activo" data-secundario>{s.activoBajo === null ? "—" : s.activoBajo ? "bajo" : "alto"}</td>
+                    ) : null}
+                    {profundo ? (
+                      <td data-titulo="PWM" className="sin-partir" data-secundario>{s.pwm === null ? "—" : s.pwm ? `sí${s.canal !== null ? ` (canal ${s.canal})` : ""}` : "no"}</td>
+                    ) : null}
+                    <td data-titulo="Instalada" data-secundario>{siNo(s.instalada)}</td>
+                    <td data-titulo="Estado" className="estado-salida">
+                      {s.encendida === null || s.instalada === false || !vivo.estado?.actuadores[s.id] ? (
+                        s.frase ? null : "—"
+                      ) : (
+                        <EstadoActuador id={s.id} actuador={vivo.estado.actuadores[s.id]} contexto={contexto!} forma="punto" rotulo="estado" />
+                      )}
+                      {/* El motivo, tras su «?» en la vista «Por defecto»: la insignia ya dice qué hace. */}
+                      {s.frase ? (
+                        <Explicacion resumen="Por qué">
+                          <span className="detalle-fila">{s.frase}</span>
+                        </Explicacion>
+                      ) : null}
+                    </td>
+                    {/* En el móvil, cada salida es una ficha con su función, su pin y su estado a la
+                        vista; lo demás (`data-secundario`), tras «Más datos». En la tabla no se pinta. */}
+                    <td className="mas-datos-salida" data-mas-datos={s.id}>
+                      <Plegable resumen="Más datos" />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
       </div>
       {!vivo.estado ? (
         <NoDisponible data-sin-estado-salidas>

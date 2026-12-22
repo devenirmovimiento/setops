@@ -164,6 +164,13 @@ describe("página «Especies y recetas» (/recetas)", () => {
     expect(plegadas.map((p) => p[1])).toEqual(ESPECIES.map((e) => e.clave));
     // Sin recetas propias, todas plegadas: la página no es interminable.
     expect(plegadas.every((p) => p[2] === undefined)).toBe(true);
+    // Todas dentro de la rejilla de fichas, y cada una dice plegada su dato clave.
+    const rejilla = html.slice(html.indexOf("data-rejilla-especies"), html.indexOf('id="propias"'));
+    expect([...rejilla.matchAll(/<details [^>]*data-plegable="/g)]).toHaveLength(ESPECIES.length);
+    for (const e of ESPECIES) {
+      const resumen = new RegExp(`data-plegable="${e.clave}"[^>]*><summary>([\\s\\S]*?)</summary>`).exec(html)?.[1].replace(/<[^>]+>|<!-- -->/g, "");
+      expect(resumen, e.clave).toContain(`dificultad ${e.notas.dificultad} · fructifica a ${textoRango(e.temperatura.fructificacion)} °C`);
+    }
     for (const e of ESPECIES) {
       const s = seccion(html, e.clave);
       expect(s, e.clave).toContain(`data-ficha-especie="${e.clave}"`);
