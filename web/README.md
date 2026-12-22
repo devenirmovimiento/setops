@@ -1489,7 +1489,7 @@ a día, y lleva lo demás —más complejidad o más profundidad— a sus subsec
 | Sección | Primera subsección (día a día) | Las siguientes |
 |---|---|---|
 | Una estación (`/estaciones/<id>`) | **Ahora**: `#ahora` (medidas frente a su consigna con la minigráfica de la última hora, la caja dibujada con, a su lado, pausa, depósito, luz y cultivo en curso, y los actuadores; en un monitor ancho, dibujo, estado y salidas en fila, y las acciones y el cultivo en un lateral: `tests/e2e/ahora-ancho.e2e.ts`), `#pausa`, `#servicio`, `#anotar` (con cultivo en curso) y `#cultivo` | **Histórico** (`/historico`: periodo de 24 h a 1 año, VPD, actividad de las salidas, CSV), **Diagnóstico** (`/diagnostico`: dirección · MAC · firmware · origen, punto de rocío, VPD, tiempo en marcha, WiFi y último reinicio; y `#placa` —chip, red, diagnóstico y pines—), **Mantenimiento** (`#mantenimiento`, `#tareas`, `#firmware`), **Configuración** (`#consignas`, `#funciones` —luz, recirculación y bomba, con sus capacidades—, `#plazas`, `#instalacion`, `#alertas-caja` —las reglas de alerta calladas en esta caja—, `#nombre`, `#token`, `#quitar`), **Placa y composición** (`/composicion`, todo desplegado: `#salidas` y `#sensores`, cada una con su pieza, su pin, su conmutador y su estado; `#piezas` —el formulario para cambiar la composición— con `#esquema` justo debajo, `#cambios`, `#correccion` y `#consumo`) y **Registro** (`#eventos` —los 20 últimos—, `#arranques`, `#alertas`, `#informe` y `#salud`). Cada salida, en el dibujo y la lista de «Ahora» y en la tabla `#salidas`, despliega al tocarla su menú: modo manual y prueba («Menú de cada salida», abajo) |
-| Un cultivo (`/cultivos/<id>`) | **Resumen**: `#resumen`, `#estado` («Cómo va»), `#tareas` y `#caja` | **Diario** (`#galeria` y todas las anotaciones en `#diario`), **Fases** (`#programadas`: todos los cambios y el formulario para programar otro), **Rendimiento y clima** (`#vida`, `#micelio`, `#rendimiento` con su tabla y sus barras, `#clima`) y **Ajustes** (`#traslado`, `#cerrar`, `#editar`, `#borrar`) |
+| Un cultivo (`/cultivos/<id>`) | **Resumen**: `#resumen`, `#estado` («Cómo va»), `#tareas`, `#ficha` (con `#coste` y `#linaje`) y `#caja` | **Diario** (`#galeria` y todas las anotaciones en `#diario`), **Fases** (`#programadas`: todos los cambios y el formulario para programar otro), **Rendimiento y clima** (`#vida`, `#micelio`, `#rendimiento` con su tabla y sus barras, `#clima`) y **Ajustes** (`#traslado`, `#cerrar`, `#editar`, `#borrar`) |
 | Cultivos (`/cultivos`) | **En curso**: los cultivos en curso con su fase y su día | **Todos** (`/cultivos/todos`: en curso y cerrados, tablas que se ordenan, filtran y paginan, casillas para comparar —con 2 a 4 marcados la comparación sale arriba, en `#comparacion`— y el CSV), **Diario**, **Flujo de fases** (`/flujo`: el tablero por fase y, en «Por receta», el flujo de cada receta), **Especies y recetas** (`/recetas`, cada especie plegada con su ficha y sus recetas, y el alta de una receta en el panel derecho; `/especies` redirige aquí) y **Etiquetas** |
 | Sistema (`/sistema`) | **Ajustes**: cada grupo con su estado y sus controles, que se guarda por separado, con índice lateral en escritorio y acordeón en el móvil (`ConIndice`); lo que solo se cambia al desplegar, en la tabla plegada «Solo desde el despliegue» (`src/lib/variables-despliegue.ts`) | Vistas, Integraciones, **Versión** (`/sistema/version`; antes, `/sistema#version`) y Papelera |
 | Referencia (`/referencia/ayuda`; `/referencia` lleva aquí) | **Ayuda** | Novedades, Cómo empezar, Construir, Cableado y Componentes. `/empezar` lleva a Cómo empezar y `/construir` a Construir. Fueron pestañas de Sistema: `/sistema/ayuda`, `/sistema/novedades`, `/cableado` y `/sistema/componentes/…` redirigen (308, con la consulta) a su sitio (`REDIRECCIONES_REFERENCIA`, next.config.ts), y en las vistas conservan su clave de entonces (`seccion:sistema/cableado/…`) |
@@ -2863,18 +2863,32 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   primera de la anotación más reciente que lleva alguna), enlazada a la pestaña Fotos. Sin
   fotos, un enlace para anotar una. El mismo avance
   (`ProgresoFase`, en barra) va bajo la fase en las listas de cultivos.
-- **«Cómo va»** (`#estado`, en el Resumen de un cultivo, tras sus datos): lo inmediato para
+- **«Cómo va»** (`#estado`, en el Resumen de un cultivo, tras su cabecera y sus tres números): lo inmediato para
   evaluarlo. A un lado, el clima de su caja ahora (las tres medidas frente a su consigna con
   la minigráfica de 24 h y cada salida con su frase), con sus alertas y avisos; al otro, su
   fase con el avance y la siguiente, cuánto de las últimas 24 h ha estado cada medida en
   consigna (en las cajas por las que pasó) y las tres últimas anotaciones.
+- **La ficha, detrás de lo que cambia cada día** (`#ficha`, `SeccionFicha` en
+  `src/app/cultivos/[id]/secciones/resumen.tsx`). El Resumen abre con el aviso de
+  contaminación de los hermanos si lo hay, el enlace al informe en un cultivo cerrado, la
+  cabecera y los tres números (día, cosechado y eficiencia); siguen «Cómo va» y «Tareas», y
+  solo entonces la ficha: «Insumos y coste» con las notas (`#coste`; solo «Notas» si no gastó
+  nada) y «Origen y linaje» (`#linaje`, con la etiqueta, «Empezar uno que salga de este» y la
+  comparación con sus hermanos). Cada bloque es un `Plegable` con su resumen en el título
+  («Insumos y coste · 1,95 · 13,00 por kg · con notas»; «Origen y linaje · lote externo, 1
+  hermano», `resumenLinaje` en `src/lib/genealogia.ts`): con sitio se ve abierto y con su
+  título de siempre, y en pantallas estrechas, cerrado (`plegable-estrecho`, como los grupos de
+  «Rendimiento»). Todo sigue en el HTML; sin JavaScript se abre con un toque, y un enlace a
+  `#coste` o a `#linaje` abre el suyo (`AbrirPlegada`). En las vistas, la ficha se oculta con
+  su propia clave (`seccion:cultivo/resumen/ficha`), aparte de la del resumen. Lo comprueba
+  `tests/e2e/resumen-cultivo.e2e.ts` (a 390 px, «Cómo va» empieza antes de los 900 px).
 - **Cultivos en la barra lateral.** Con menos de cinco cultivos en curso, cada uno tiene su
   entrada bajo «Cultivos», con sus siglas, y sus páginas la marcan (`CULTIVOS_EN_LA_BARRA`).
 - **Un cultivo, en seis subsecciones con pestañas** (`src/lib/secciones-cultivo.ts` y
   `src/app/cultivos/[id]/cultivo.tsx`, con el mismo patrón que la estación: la página es el
   índice y cada sección está en `src/app/cultivos/[id]/secciones/`, un archivo por
   subsección): Resumen
-  (`/cultivos/<id>`: sus datos, cómo va, sus tareas y su caja), Diario (`/diario`), Fotos
+  (`/cultivos/<id>`: su cabecera, cómo va, sus tareas, su ficha y su caja), Diario (`/diario`), Fotos
   (`/fotos`: la galería, la comparación, la portada y «Hacer una foto»), Fases
   (`/fases`: los cambios de fase programados), Rendimiento y clima (`/rendimiento`: su
   línea de vida, lo cosechado por oleada y el clima por fases) y Ajustes (`/ajustes`:
@@ -3181,8 +3195,8 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
     los suyos), sus hijos pasan a colgar de su origen (el abuelo o su lote) y se apunta en
     su diario. «Empezar uno que salga de este» abre el alta con el origen ya puesto
     (`/cultivos?origen=<id>`).
-  - **Linaje.** El resumen del cultivo enseña la ascendencia y la descendencia como un
-    árbol pequeño con enlaces. Si el cultivo tiene apuntada una contaminación (una
+  - **Linaje.** La ficha del cultivo (`#linaje`, en su Resumen) enseña la ascendencia y la
+    descendencia como un árbol pequeño con enlaces. Si el cultivo tiene apuntada una contaminación (una
     incidencia o una anotación que la nombra: moho, trichoderma, bacterias…), avisa de sus
     **hermanos** en curso (mismo cultivo o mismo lote de origen) y ofrece crearles la tarea
     «Revisar si hay contaminación» (sin repetirla a quien ya la tiene pendiente).

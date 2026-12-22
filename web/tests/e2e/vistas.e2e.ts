@@ -3,13 +3,15 @@
 // vista» va por la URL y cada casilla es un formulario, así que todo el recorrido funciona con
 // formularios normales. Ocultar la explicación de una sección (vale para todas las estaciones),
 // una pestaña y una entrada de la barra; crear una vista, cambiar de una a otra con el
-// desplegable de la barra, «Todo» que no se edita y borrar la vista en uso. Si no hay Chromium
+// desplegable de la barra, «Todo» que no se edita y borrar la vista en uso. Y las secciones del
+// resumen de un cultivo, cada una con su casilla (la ficha, aparte del resumen). Si no hay Chromium
 // instalado (`npx playwright install chromium`), se salta.
 
 import { type Browser, type BrowserContext, type Page } from "playwright-core";
 import { abrirNavegador } from "./navegador";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { arrancarEntorno, type EntornoE2E } from "./entorno";
+import { crearCultivo } from "../../src/lib/cultivos";
 
 const navegador: Browser | null = await abrirNavegador(import.meta.url);
 
@@ -17,10 +19,13 @@ let e: EntornoE2E;
 let contexto: BrowserContext;
 let caja1 = 0;
 let caja2 = 0;
+let cultivo = 0;
 
 beforeAll(async () => {
   if (!navegador) return;
-  e = await arrancarEntorno([{ nombre: "caja1" }, { nombre: "caja2" }]);
+  e = await arrancarEntorno([{ nombre: "caja1" }, { nombre: "caja2" }], (db, estaciones) => {
+    cultivo = crearCultivo(estaciones.caja1.id, { nombre: "Gírgola de la vista", inicio: Math.floor(Date.now() / 1000) - 86_400 }, db).id;
+  });
   caja1 = e.estaciones.caja1.id;
   caja2 = e.estaciones.caja2.id;
   contexto = await navegador.newContext({ viewport: { width: 1280, height: 900 }, locale: "es-ES", javaScriptEnabled: false });
@@ -70,6 +75,29 @@ describe.skipIf(!navegador)("vistas sin JavaScript", () => {
       // Los datos (el formulario) siguen.
       expect(await pagina.locator("#plazas form").count()).toBeGreaterThan(0);
     }
+  });
+
+  it("el resumen de un cultivo: la ficha y «Cómo va» se ocultan cada una con su casilla, y lo demás sigue", async () => {
+    const todas = ["resumen", "estado", "tareas", "ficha", "caja"];
+    const pintadas = async () => (await pagina.locator("main section[id]").evaluateAll((ss) => ss.map((s) => s.id))).filter((id) => todas.includes(id));
+    const p = await ir(`/cultivos/${cultivo}?editar-vista=1`);
+    expect(await pintadas()).toEqual(todas);
+    for (const id of todas) expect(await p.locator(`[data-casilla-vista="seccion:cultivo/resumen/${id}"]`).count(), id).toBeGreaterThan(0);
+    await marcar(p, "seccion:cultivo/resumen/ficha");
+    await ir(`/cultivos/${cultivo}`);
+    expect(await pintadas()).toEqual(["resumen", "estado", "tareas", "caja"]);
+    expect(await pagina.locator("[data-linaje]").count()).toBe(0);
+    await ir(`/cultivos/${cultivo}?editar-vista=1`);
+    await marcar(pagina, "seccion:cultivo/resumen/estado");
+    await ir(`/cultivos/${cultivo}`);
+    expect(await pintadas()).toEqual(["resumen", "tareas", "caja"]);
+    // De vuelta a como estaba: la ficha con su linaje, detrás de «Tareas».
+    await ir(`/cultivos/${cultivo}?editar-vista=1`);
+    await marcar(pagina, "seccion:cultivo/resumen/ficha");
+    await marcar(pagina, "seccion:cultivo/resumen/estado");
+    await ir(`/cultivos/${cultivo}`);
+    expect(await pintadas()).toEqual(todas);
+    expect(await pagina.locator("#ficha [data-linaje]").count()).toBe(1);
   });
 
   it("ocultar una pestaña y una entrada de la barra", async () => {

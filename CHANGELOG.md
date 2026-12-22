@@ -19,6 +19,16 @@ publica: [docs/publicar.md](docs/publicar.md).
   o con un valor fuera de rango no guarda ninguno y dice cuál y por qué. Funciona sin JavaScript
   y la demo avisa de que allí no se importa. Al importar una receta a la que le falta un perfil
   propio, el error enlaza ahora a importar antes ese paquete. Formato en `web/README.md`.
+- (web) **En el resumen de un cultivo, lo que cambia cada día va antes que la ficha.** Arriba
+  quedan el aviso de contaminación de los hermanos, la cabecera (especie, caja, fase, lo
+  siguiente y la foto) y los tres números (día, cosechado y eficiencia); después «Cómo va» y
+  «Tareas», y detrás la sección nueva «Ficha» (`#ficha`): «Insumos y coste» con las notas y
+  «Origen y linaje», cada uno en un plegable con su resumen en el título («Insumos y coste ·
+  1,95 · 13,00 por kg»; «Origen y linaje · lote externo, 1 hermano»), abiertos en escritorio y
+  cerrados en pantallas estrechas. No se quita ningún dato: todo sigue en el HTML, se abre sin
+  JavaScript y un enlace a `#coste` o a `#linaje` abre su plegable. A 390 px, «Cómo va»
+  empieza antes de los 900 px (antes, pasados los 1 500). En las vistas, la ficha tiene su
+  propia casilla. Un cultivo cerrado conserva arriba «Ver el informe de cierre».
 - (web) **«Ahora» y «Diagnóstico» de la caja aprovechan el ancho, y cada salida va junto a su
   estado.** En un monitor ancho (2560 px), la lista de salidas ocupaba todo el ancho con el
   nombre a la izquierda y «apagado» a unos 1900 px: ahora va en columnas de celdas compactas

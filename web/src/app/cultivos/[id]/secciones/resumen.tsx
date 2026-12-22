@@ -1,15 +1,16 @@
-// Secciones de «Resumen» de un cultivo: sus datos (con el linaje y lo que costó), sus tareas
-// y su caja. «Cómo va» está en como-va.tsx.
+// Secciones de «Resumen» de un cultivo: su foco y sus tres números, sus tareas, su ficha (lo
+// que costó, sus notas y el linaje, en plegables) y su caja. «Cómo va» está en como-va.tsx.
 
 import type { ReactNode } from "react";
 import Link from "@/app/componentes/enlace";
 import { AyudaTermino } from "@/app/componentes/ayuda-termino";
 import { BotonEnlace } from "@/app/componentes/boton";
+import { Plegable } from "@/app/componentes/plegable";
 import { costeCultivo, hayCoste, textoCostePorKilo, textoCosteTotal } from "@/lib/coste-cultivo";
 import { costeEnergiaDeCultivo } from "@/lib/coste-cultivo-datos";
 import { enlaceComparar } from "@/lib/comparar";
 import { MOTIVOS_CIERRE_CORTOS, diasTranscurridos, gramos } from "@/lib/cultivos";
-import { ascendencia, avisoHermanos, descendencia, hermanos } from "@/lib/genealogia";
+import { ascendencia, avisoHermanos, descendencia, hermanos, resumenLinaje } from "@/lib/genealogia";
 import { costeDeCultivo, textoCantidad, textoCoste as textoCosteInsumos } from "@/lib/inventario";
 import { enlaceNuevoCultivo, rutaInformeCultivo, rutaPaginaCultivo } from "@/lib/secciones-cultivo";
 import { faseDelCultivo } from "@/lib/recetas";
@@ -112,16 +113,7 @@ function fotoPortada(ctx: ContextoCultivo): FotoFoco | null {
 export function SeccionResumen({ ctx }: { ctx: ContextoCultivo }) {
   const { cultivo, enCurso, fecha, zona, ahora_s } = ctx;
   const eficiencia = porcentaje(cultivo.eficiencia_pct);
-  // Lo que gastó del inventario y lo que costó; con el precio del kWh puesto, más la energía
-  // estimada que le toca (src/lib/actividad-datos.ts).
-  // El total y el coste por kilo salen de la misma cuenta que el informe y la comparación
-  // (src/lib/coste-cultivo.ts).
-  const gastoInsumos = costeDeCultivo(cultivo.id);
-  const costeEnergia = costeEnergiaDeCultivo(cultivo.id, { zona, ahora_s });
-  const coste = costeCultivo({ insumos: gastoInsumos, energia: costeEnergia, gramos: cultivo.cosechado_g });
-  // Trazabilidad (src/lib/genealogia.ts): de dónde viene, qué ha salido de él, sus hermanos
-  // y, si se ha contaminado, los hermanos en curso que conviene revisar.
-  const linaje = { asc: ascendencia(cultivo.id)!, desc: descendencia(cultivo.id), hermanos: hermanos(cultivo.id) };
+  // Si se ha contaminado, los hermanos en curso que conviene revisar (src/lib/genealogia.ts).
   const contaminacion = avisoHermanos(cultivo.id);
   return (
     <Seccion id="resumen" className="panel" data-cultivo={cultivo.nombre} titulo="Resumen" tituloSoloLector>
@@ -172,72 +164,7 @@ export function SeccionResumen({ ctx }: { ctx: ContextoCultivo }) {
         >
           {eficiencia ?? "sin peso del sustrato"}
         </Dato>
-        {gastoInsumos.lineas.length > 0 ? (
-          <Dato termino="Insumos" data-coste-insumos={gastoInsumos.coste ?? ""}>
-            {gastoInsumos.lineas.map((l) => `${textoCantidad(l.cantidad, l.unidad)} de ${l.nombre}`).join(", ")}
-            {gastoInsumos.coste !== null ? (
-              <span className="meta">
-                {" "}
-                · coste {textoCosteInsumos(gastoInsumos.coste)}
-                {gastoInsumos.incompleto ? " (alguno sin precio)" : ""}
-              </span>
-            ) : null}
-            <span className="meta">
-              {" · "}
-              <Link href="/inventario">ver el inventario</Link>
-            </span>
-          </Dato>
-        ) : null}
-        {hayCoste(coste) ? (
-          <>
-            <Dato termino="Coste" data-coste-total={coste.total ?? ""}>
-              {textoCosteTotal(coste)}
-              {coste.energia !== null ? (
-                <span className="meta">
-                  {" "}
-                  · {coste.insumos !== null ? `${textoCosteInsumos(coste.insumos)} de insumos y ` : ""}
-                  {textoCosteInsumos(coste.energia)} de energía estimada
-                </span>
-              ) : null}
-            </Dato>
-            <Dato termino="Coste por kilo" data-coste-kilo={coste.por_kg ?? ""}>{textoCostePorKilo(coste)}</Dato>
-          </>
-        ) : null}
       </ListaDatos>
-      {cultivo.notas ? <p className="notas-cultivo">{cultivo.notas}</p> : null}
-      <div className="linaje-cultivo" data-linaje>
-        <h3>Origen y linaje</h3>
-        <ArbolGenealogia
-          cultivo={{ id: cultivo.id, nombre: cultivo.nombre, relacion: cultivo.origen_cultivo_id === null ? null : cultivo.origen_relacion }}
-          ascendencia={linaje.asc}
-          descendencia={linaje.desc}
-          hermanos={linaje.hermanos}
-          fecha={fecha}
-        />
-        <p className="fila hueco-2">
-          <BotonEnlace href={`/cultivos/${cultivo.id}/etiqueta`} variante="secundario" tamano="pequeno" data-enlace-etiqueta>
-            Etiqueta con QR
-          </BotonEnlace>
-          <BotonEnlace
-            href={enlaceNuevoCultivo(undefined, cultivo.id)}
-            variante="secundario"
-            tamano="pequeno"
-            data-enlace-derivar
-          >
-            Empezar uno que salga de este
-          </BotonEnlace>
-          {linaje.hermanos.length > 0 ? (
-            <BotonEnlace
-              href={enlaceComparar([cultivo.id, ...linaje.hermanos.slice(0, 3).map((h) => h.id)])}
-              variante="secundario"
-              tamano="pequeno"
-              data-comparar-hermanos
-            >
-              Comparar con sus hermanos
-            </BotonEnlace>
-          ) : null}
-        </p>
-      </div>
     </Seccion>
   );
 }
@@ -254,6 +181,144 @@ export function SeccionTareasCultivo({ ctx }: { ctx: ContextoCultivo }) {
         vacio="No hay tareas pendientes para este cultivo."
         pagina={{ ruta: ctx.ruta, parametros: ctx.parametros }}
       />
+    </Seccion>
+  );
+}
+
+/**
+ * La ficha: lo que se apunta una vez y se consulta de tarde en tarde (lo que gastó y costó, sus
+ * notas y de dónde viene). Va detrás de lo que cambia cada día («Cómo va» y «Tareas»). Cada
+ * bloque es un plegable con su resumen en el título: con sitio se ve abierto y con su título
+ * de siempre; en pantallas estrechas, cerrado (`plegable-estrecho`, plegables.css). Un enlace a
+ * `#coste` o a `#linaje` abre el suyo (`AbrirPlegada`); sin JavaScript se abren con un toque.
+ */
+export function SeccionFicha({ ctx }: { ctx: ContextoCultivo }) {
+  const { cultivo, fecha, zona, ahora_s } = ctx;
+  // Lo que gastó del inventario y lo que costó; con el precio del kWh puesto, más la energía
+  // estimada que le toca (src/lib/actividad-datos.ts).
+  // El total y el coste por kilo salen de la misma cuenta que el informe y la comparación
+  // (src/lib/coste-cultivo.ts).
+  const gastoInsumos = costeDeCultivo(cultivo.id);
+  const costeEnergia = costeEnergiaDeCultivo(cultivo.id, { zona, ahora_s });
+  const coste = costeCultivo({ insumos: gastoInsumos, energia: costeEnergia, gramos: cultivo.cosechado_g });
+  // Trazabilidad (src/lib/genealogia.ts): de dónde viene, qué ha salido de él y sus hermanos.
+  const linaje = { asc: ascendencia(cultivo.id)!, desc: descendencia(cultivo.id), hermanos: hermanos(cultivo.id) };
+  const conGasto = gastoInsumos.lineas.length > 0 || hayCoste(coste);
+  const tituloCoste = conGasto ? "Insumos y coste" : "Notas";
+  const resumenCoste = [
+    coste.total !== null ? textoCosteTotal(coste) : null,
+    coste.por_kg !== null ? textoCostePorKilo(coste) : null,
+    coste.total === null && gastoInsumos.lineas.length > 0
+      ? `${gastoInsumos.lineas.length} ${gastoInsumos.lineas.length === 1 ? "insumo" : "insumos"}`
+      : null,
+    conGasto && cultivo.notas ? "con notas" : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  return (
+    <Seccion id="ficha" titulo="Ficha" data-ficha-cultivo>
+      {conGasto || cultivo.notas ? (
+        <Plegable
+          className="seccion-plegable plegable-estrecho"
+          data-plegable="coste"
+          resumen={
+            <>
+              <h3 className="titulo-plegable">{tituloCoste}</h3>
+              {resumenCoste ? (
+                <span className="meta" data-resumen-plegable>
+                  {resumenCoste}
+                </span>
+              ) : null}
+            </>
+          }
+        >
+          <div id="coste" className="bloque-ficha-cultivo pila hueco-3" data-coste-cultivo>
+            <h3>{tituloCoste}</h3>
+            {conGasto ? (
+              <ListaDatos>
+                {gastoInsumos.lineas.length > 0 ? (
+                  <Dato termino="Insumos" data-coste-insumos={gastoInsumos.coste ?? ""}>
+                    {gastoInsumos.lineas.map((l) => `${textoCantidad(l.cantidad, l.unidad)} de ${l.nombre}`).join(", ")}
+                    {gastoInsumos.coste !== null ? (
+                      <span className="meta">
+                        {" "}
+                        · coste {textoCosteInsumos(gastoInsumos.coste)}
+                        {gastoInsumos.incompleto ? " (alguno sin precio)" : ""}
+                      </span>
+                    ) : null}
+                    <span className="meta">
+                      {" · "}
+                      <Link href="/inventario">ver el inventario</Link>
+                    </span>
+                  </Dato>
+                ) : null}
+                {hayCoste(coste) ? (
+                  <>
+                    <Dato termino="Coste" data-coste-total={coste.total ?? ""}>
+                      {textoCosteTotal(coste)}
+                      {coste.energia !== null ? (
+                        <span className="meta">
+                          {" "}
+                          · {coste.insumos !== null ? `${textoCosteInsumos(coste.insumos)} de insumos y ` : ""}
+                          {textoCosteInsumos(coste.energia)} de energía estimada
+                        </span>
+                      ) : null}
+                    </Dato>
+                    <Dato termino="Coste por kilo" data-coste-kilo={coste.por_kg ?? ""}>{textoCostePorKilo(coste)}</Dato>
+                  </>
+                ) : null}
+              </ListaDatos>
+            ) : null}
+            {cultivo.notas ? <p className="notas-cultivo">{cultivo.notas}</p> : null}
+          </div>
+        </Plegable>
+      ) : null}
+      <Plegable
+        className="seccion-plegable plegable-estrecho"
+        data-plegable="linaje"
+        resumen={
+          <>
+            <h3 className="titulo-plegable">Origen y linaje</h3>
+            <span className="meta" data-resumen-plegable>
+              {resumenLinaje(linaje.asc, linaje.desc, linaje.hermanos)}
+            </span>
+          </>
+        }
+      >
+        <div id="linaje" className="bloque-ficha-cultivo pila hueco-3" data-linaje>
+          <h3>Origen y linaje</h3>
+          <ArbolGenealogia
+            cultivo={{ id: cultivo.id, nombre: cultivo.nombre, relacion: cultivo.origen_cultivo_id === null ? null : cultivo.origen_relacion }}
+            ascendencia={linaje.asc}
+            descendencia={linaje.desc}
+            hermanos={linaje.hermanos}
+            fecha={fecha}
+          />
+          <p className="fila hueco-2">
+            <BotonEnlace href={`/cultivos/${cultivo.id}/etiqueta`} variante="secundario" tamano="pequeno" data-enlace-etiqueta>
+              Etiqueta con QR
+            </BotonEnlace>
+            <BotonEnlace
+              href={enlaceNuevoCultivo(undefined, cultivo.id)}
+              variante="secundario"
+              tamano="pequeno"
+              data-enlace-derivar
+            >
+              Empezar uno que salga de este
+            </BotonEnlace>
+            {linaje.hermanos.length > 0 ? (
+              <BotonEnlace
+                href={enlaceComparar([cultivo.id, ...linaje.hermanos.slice(0, 3).map((h) => h.id)])}
+                variante="secundario"
+                tamano="pequeno"
+                data-comparar-hermanos
+              >
+                Comparar con sus hermanos
+              </BotonEnlace>
+            ) : null}
+          </p>
+        </div>
+      </Plegable>
     </Seccion>
   );
 }
@@ -327,8 +392,9 @@ export function SeccionCaja({ ctx }: { ctx: ContextoCultivo }) {
   );
 }
 
-export const PINTORES_RESUMEN: PintoresCultivo<"resumen" | "tareas" | "caja"> = {
+export const PINTORES_RESUMEN: PintoresCultivo<"resumen" | "tareas" | "ficha" | "caja"> = {
   resumen: (ctx) => <SeccionResumen ctx={ctx} />,
   tareas: (ctx) => <SeccionTareasCultivo ctx={ctx} />,
+  ficha: (ctx) => <SeccionFicha ctx={ctx} />,
   caja: (ctx) => <SeccionCaja ctx={ctx} />,
 };

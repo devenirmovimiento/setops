@@ -77,18 +77,23 @@
   margin-bottom: var(--espacio-5);
 }
 
-/* Trazabilidad (componentes/genealogia.tsx): el origen y el linaje en el resumen, el aviso de
-   los hermanos de un cultivo contaminado y, al llegar desde el QR, lo que se hace con el
-   bloque delante. */
-.linaje-cultivo {
-  display: grid;
-  gap: var(--espacio-3);
-  margin-top: var(--espacio-5);
+/* La ficha de un cultivo (`SeccionFicha`, cultivos/[id]/secciones/resumen.tsx): lo que costó con
+   sus notas y el origen y el linaje (componentes/genealogia.tsx), cada bloque en un plegable
+   que en pantallas estrechas sale cerrado (`plegable-estrecho`, componentes/plegables.css). Lo de
+   dentro se apila con `.pila` y `.hueco-3` (componentes/utilidades.css). */
+.bloque-ficha-cultivo {
+  margin-top: var(--espacio-3);
 }
 
-.linaje-cultivo h3 {
+.bloque-ficha-cultivo h3 {
   margin: 0;
   font-size: var(--letra-base);
+}
+
+@container contenido (width > 56rem) {
+  .bloque-ficha-cultivo {
+    margin-top: var(--espacio-5);
+  }
 }
 
 .comparar-por-origen ul {
