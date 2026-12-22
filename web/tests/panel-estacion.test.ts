@@ -57,7 +57,7 @@ const DE_CADA_PAGINA: Record<PaginaEstacion, string[]> = {
   historico: ["historico"],
   diagnostico: ["diagnostico", "placa"],
   mantenimiento: ["mantenimiento", "tareas", "firmware"],
-  configuracion: ["consignas", "funciones", "plazas", "instalacion", "alertas-caja", "nombre", "token", "entregar", "quitar"],
+  configuracion: ["consignas", "funciones", "plazas", "instalacion", "alertas-caja", "nombre", "clave", "token", "entregar", "quitar"],
   composicion: ["salidas", "sensores", "piezas", "esquema", "cambios", "correccion", "consumo"],
   registro: ["eventos", "arranques", "alertas", "informe", "salud"],
 };
@@ -79,7 +79,7 @@ describe("lista de secciones", () => {
     const sin = { token: false, pausa: false, anotar: false };
     expect(ids(seccionesDe(sin))).toEqual(ids(SECCIONES_ESTACION).filter((id) => !["token", "pausa", "anotar"].includes(id)));
     expect(gruposDe(sin, "ahora").flatMap((g) => ids(g.secciones))).toEqual(["ahora", "servicio", "cultivo"]);
-    expect(gruposDe(sin, "configuracion").flatMap((g) => ids(g.secciones))).toEqual(["consignas", "funciones", "plazas", "instalacion", "alertas-caja", "nombre", "entregar", "quitar"]);
+    expect(gruposDe(sin, "configuracion").flatMap((g) => ids(g.secciones))).toEqual(["consignas", "funciones", "plazas", "instalacion", "alertas-caja", "nombre", "clave", "entregar", "quitar"]);
     // Un grupo que se queda sin secciones no se pinta.
     expect(gruposDe({ pausa: false, servicio: false, anotar: false }).map((g) => g.id)).not.toContain("acciones");
     expect(gruposDe().map((g) => g.id)).toEqual(GRUPOS_ESTACION.map((g) => g.id));
@@ -188,6 +188,7 @@ describe("panel contra el simulador", () => {
   const limpiarGlobales = () => {
     delete (globalThis as { __setopsRecolector?: unknown }).__setopsRecolector;
     delete (globalThis as { __setopsCacheAjustes?: unknown }).__setopsCacheAjustes;
+    delete (globalThis as { __setopsCacheClave?: unknown }).__setopsCacheClave;
   };
 
   beforeEach(async () => {
@@ -498,7 +499,8 @@ describe("panel contra el simulador", () => {
     expect(peticiones).toEqual([]);
     await panel({}, "configuracion");
     // Con la capacidad `composicion`, en la misma lectura de la caché, una detrás de otra.
-    expect(peticiones).toEqual(["GET /api/ajustes", "GET /api/composicion"]);
+    // Y, detrás, si la caja tiene contraseña («Contraseña de la caja»), con su propia caché de un minuto.
+    expect(peticiones).toEqual(["GET /api/ajustes", "GET /api/composicion", "GET /api/info"]);
     // Y la caché vale para los dos: otro refresco no pregunta nada.
     peticiones.length = 0;
     await panel({}, "configuracion");
@@ -524,7 +526,7 @@ describe("panel contra el simulador", () => {
       estrecho: m[1].includes("data-solo-estrecho"),
       resumen: /<span[^>]*data-resumen-plegable[^>]*>([^<]*)<\/span>/.exec(m[3])?.[1] ?? null,
     }));
-    expect(paneles.map((p) => p.id)).toEqual(["consignas", "funciones", "plazas", "instalacion", "alertas-caja", "nombre", "entregar", "quitar"]);
+    expect(paneles.map((p) => p.id)).toEqual(["consignas", "funciones", "plazas", "instalacion", "alertas-caja", "nombre", "clave", "entregar", "quitar"]);
     // Ninguno va plegado en escritorio: todos son paneles del acordeón del móvil, cada uno con su resumen.
     expect(paneles.every((p) => p.estrecho)).toBe(true);
     for (const p of paneles) expect(p.resumen, p.id).toBeTruthy();

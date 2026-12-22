@@ -1,4 +1,4 @@
-/* 4. Componentes · Formularios de una estación: calibración, firmware, token, servicio, pausa, nombre y luz, aire y bomba. */
+/* 4. Componentes · Formularios de una estación: calibración, firmware, token, contraseña de la caja, servicio, pausa, nombre y luz, aire y bomba. */
 
 .pasos-calibracion {
   margin: 0;
@@ -6,7 +6,8 @@
 }
 
 .formulario-firmware,
-.formulario-token {
+.formulario-token,
+.formulario-clave {
   display: grid;
   gap: var(--espacio-5);
   max-width: var(--ancho-lectura);
@@ -47,8 +48,9 @@
 }
 
 /* «Nombre en la red», el segundo formulario de «Nombre de la estación»: separado del botón del
-   primero, que si no parecía su título. */
-.titulo-nombre-red {
+   primero, que si no parecía su título. Igual los de «Contraseña de la caja» («Cambiar…», «Quitar…»). */
+.titulo-nombre-red,
+.titulo-clave {
   margin-top: var(--espacio-6);
   padding-top: var(--espacio-4);
   border-top: var(--grosor-fino) solid var(--borde-sutil);

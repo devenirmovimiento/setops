@@ -125,6 +125,8 @@ export const SECCIONES_ESTACION = [
   // Las reglas de alerta calladas en esta caja (src/lib/alertas-calladas.ts) y «Volver a avisar».
   { id: "alertas-caja", titulo: "Alertas de esta caja", grupo: "configuracion" },
   { id: "nombre", titulo: "Nombre", grupo: "configuracion" },
+  // La contraseña de actualización de la placa: si la tiene, y cambiarla o quitarla (PUT /api/clave).
+  { id: "clave", titulo: "Contraseña de la caja", grupo: "configuracion" },
   { id: "token", titulo: "Token", grupo: "configuracion" },
   // «Placa y composición», todo desplegado: cada salida y cada sensor con su pieza, su pin, su
   // conmutador y su estado (src/lib/placas.ts y la composición de la web; el nombre de cada

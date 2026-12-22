@@ -52,12 +52,15 @@ export function DialogoConfirmar({
   alCancelar,
   accion,
   campos = {},
+  extra,
 }: Omit<OpcionesConfirmacion, "texto"> & {
   children?: ReactNode;
   alConfirmar: () => void;
   alCancelar: () => void;
   accion?: (datos: FormData) => void | Promise<void>;
   campos?: Record<string, string | number>;
+  /** Con `accion`: campos visibles que se envían con el formulario, antes de los botones. */
+  extra?: ReactNode;
 }) {
   const ref = useModal();
   const idTitulo = useId();
@@ -110,6 +113,7 @@ export function DialogoConfirmar({
             {Object.entries(campos).map(([nombre, valor]) => (
               <input key={nombre} type="hidden" name={nombre} value={valor} />
             ))}
+            {extra}
             {botones}
           </form>
         ) : (

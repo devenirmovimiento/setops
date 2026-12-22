@@ -6,6 +6,7 @@ import { leerSalidasActivasBajo } from "./ajustes";
 import { esConmutador, idSalidaValido } from "./composicion";
 import { combinarYValidar, parteDeLaCaja } from "./consignas";
 import { CAMPOS_HISTORIAL } from "./historial";
+import { leerRespuestaClave, type RespuestaClave } from "./clave";
 import { esModoManual } from "./manual";
 import { mensajeConNvs } from "./nvs";
 import {
@@ -1483,5 +1484,21 @@ export class ClienteEstacion {
       throw new ErrorEstacion("api_incompatible", `No se le envían cambios: ${motivoIncompatible(this.versionApi!)}`);
     }
     return comprobarManual(await this.peticion("PUT", "/api/manual", cambio, clave));
+  }
+
+  /**
+   * `PUT /api/clave` (capacidad `cambiar_clave`): cambia la contraseña de actualización por
+   * `nueva`, o la quita con `null`, con la actual (`actual`) como `Authorization: Bearer`. Falla
+   * con `no_autorizado` (401) si la actual no vale, `demasiados_intentos` (429) tras cinco
+   * fallos seguidos, `clave_desactivada` (403) si la estación no tiene contraseña y
+   * `clave_invalida` (422) si la nueva no cumple las reglas. Ninguna de las dos sale en un error.
+   */
+  async cambiarClave(nueva: string | null, actual: string): Promise<RespuestaClave> {
+    if (!apiCompatible(this.versionApi)) {
+      throw new ErrorEstacion("api_incompatible", `No se le envían cambios: ${motivoIncompatible(this.versionApi!)}`);
+    }
+    const respuesta = leerRespuestaClave(await this.peticion("PUT", "/api/clave", { nueva }, actual));
+    if (!respuesta) throw new ErrorEstacion("respuesta_invalida", "La respuesta de /api/clave no tiene la forma esperada");
+    return respuesta;
   }
 }

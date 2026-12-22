@@ -258,7 +258,7 @@ export function comprobarEntrega(d: DatosEntrega): ComprobacionEntrega {
           : conClave
             ? "La caja tiene contraseña de actualización."
             : "La caja no tiene contraseña de actualización.") +
-        (d.claveRevisada ? " Marcado a mano como hecho." : " Se cambia en el portal de la placa; márcalo cuando lo hayas hecho."),
+        (d.claveRevisada ? " Marcado a mano como hecho." : " Se cambia en «Contraseña de la caja» (Configuración) o en el portal de la placa; márcalo cuando lo hayas hecho."),
     },
   ];
   return { pasos, firmware, enManual, fallos, fuera, conClave, lista: pasos.every((p) => p.estado === "hecho") };
