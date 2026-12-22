@@ -37,11 +37,37 @@ main:has([data-ancho-pagina="lectura"]) {
   --ancho-pagina: var(--ancho-lectura);
 }
 
-/* Con la barra, la columna empieza junto a ella y, en una pantalla más ancha que su tope, el
-   hueco queda a la derecha. */
+/* Sin la barra (la portada de promoción), el ancho de datos tiene un tope más corto. */
+body:not(.con-barra) main {
+  --ancho-datos: var(--ancho-sin-barra);
+}
+
+/* Con la barra, la columna empieza junto a ella y llega al borde derecho: hasta el tope del
+   ancho de datos (una ventana de 2560 px incluida) no sobra nada. */
 body.con-barra main {
   justify-content: start;
   padding: var(--espacio-6) var(--espacio-7) var(--espacio-7);
+}
+
+/* Una ventana más ancha que el tope (3440, 3840 px sin escalar): la columna de datos se queda
+   en su tope y lo que sobra se reparte a los dos lados, en vez de dejar todo el hueco a la
+   derecha. Una página de lectura empieza donde empezaría la de datos (una primera columna
+   vacía de ese ancho), para que su texto siga debajo del título de la cabecera, que se alinea
+   con la columna de datos (estructura/cabecera-seccion.css). */
+@media (width > 160rem) {
+  body.con-barra main {
+    justify-content: center;
+  }
+
+  body.con-barra main:has([data-ancho-pagina="lectura"]) {
+    grid-template-columns: max(0px, calc((100% - var(--ancho-datos)) / 2)) minmax(0, var(--ancho-pagina));
+    justify-content: start;
+    column-gap: 0;
+  }
+
+  body.con-barra main:has([data-ancho-pagina="lectura"]) > * {
+    grid-column: 2;
+  }
 }
 
 /* El texto corrido no pasa del ancho de lectura, también en una página de datos: lo que se

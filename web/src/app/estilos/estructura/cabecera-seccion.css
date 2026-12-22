@@ -28,7 +28,18 @@
 body.con-barra .cabecera-seccion {
   width: calc(100cqi + 2 * var(--espacio-7));
   margin-inline: calc(-1 * var(--espacio-7)) 0;
-  padding-inline: var(--espacio-7) max(var(--espacio-7), calc(var(--espacio-7) + 100cqi - var(--ancho-datos)));
+  padding-inline: var(--espacio-7);
+}
+
+/* Una ventana más ancha que el tope del ancho de datos: la columna de datos va centrada en lo
+   que deja la barra (estructura/pagina.css) y el título, los botones y las pestañas, con ella.
+   La cabecera empieza en esa columna (en una página de lectura, tras una primera columna vacía
+   que mide lo mismo), así que para llegar al borde sale también de ese sobrante. */
+@media (width > 160rem) {
+  body.con-barra .cabecera-seccion:not(.no-pegada) {
+    margin-inline-start: calc(-1 * var(--espacio-7) - max(0px, (100cqi - var(--ancho-datos)) / 2));
+    padding-inline: max(var(--espacio-7), calc(var(--espacio-7) + (100cqi - var(--ancho-datos)) / 2));
+  }
 }
 
 /* Enseñada dentro de otra página (el catálogo): no se queda pegada ni sale del ancho de su

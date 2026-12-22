@@ -133,7 +133,7 @@ function incumplimientos(lista: Selector[]): string[] {
 }
 
 /** Los cortes de anchura con nombre (variables.css, «Cortes de anchura»). */
-const CORTES: Record<string, string> = { estrecho: "30rem", movil: "40rem", barra: "56rem", amplio: "80rem" };
+const CORTES: Record<string, string> = { estrecho: "30rem", movil: "40rem", barra: "56rem", amplio: "80rem", tope: "160rem" };
 
 /** Las condiciones de anchura de cada @media y @container: `width <= 40rem`, `min-width: 56rem`… */
 function condicionesDeAnchura(css: string): { regla: string; anchura: string; contenedor: string | null }[] {
@@ -171,6 +171,15 @@ describe("cortes con nombre", () => {
   it("el corte amplio solo se pregunta al contenedor: es el de una página de datos que usa el lateral", () => {
     const enVentana = condiciones.filter((c) => c.anchura === CORTES.amplio && c.contenedor === null).map((c) => `${c.hoja}: ${c.regla}`);
     expect(enVentana).toEqual([]);
+  });
+
+  it("el corte del tope solo se pregunta a la ventana y solo en la estructura: es donde la página reparte lo que sobra", () => {
+    const fuera = condiciones
+      .filter((c) => c.anchura === CORTES.tope && (c.contenedor !== null || !c.hoja.startsWith("estructura/")))
+      .map((c) => `${c.hoja}: ${c.regla}`);
+    expect(fuera).toEqual([]);
+    const variables = leerHojas().find((h) => h.ruta === "variables.css")!.css;
+    expect(variables).toMatch(new RegExp(`--ancho-datos:\\s*${CORTES.tope};`));
   });
 
   it("los cortes de variables.css son los del test", () => {

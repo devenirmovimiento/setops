@@ -1,5 +1,20 @@
 /* 5. Páginas · Vistas (/sistema/vistas): la lista de vistas y el alta. */
 
+/* La lista y, desde el corte amplio, el alta a su lado en vez de debajo con media pantalla
+   vacía. Por debajo, una encima de otra con el hueco entre bloques de `main`. */
+.reparto-vistas {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--espacio-7) var(--espacio-8);
+  align-items: start;
+}
+
+@container contenido (width >= 80rem) {
+  .reparto-vistas {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 28rem);
+  }
+}
+
 .lista-vistas {
   list-style: none;
   margin: 0;

@@ -82,9 +82,14 @@ const EXCEPCIONES: { selector: string; propiedad: string; valor: string; porque:
       valor: "var(--espacio-4) max(var(--espacio-5), calc(var(--espacio-5) + (100cqi - var(--ancho-datos)) / 2)) 0",
     },
     {
-      selector: "body.con-barra .cabecera-seccion",
+      selector: "body.con-barra .cabecera-seccion:not(.no-pegada)",
+      propiedad: "margin-inline-start",
+      valor: "calc(-1 * var(--espacio-7) - max(0px, (100cqi - var(--ancho-datos)) / 2))",
+    },
+    {
+      selector: "body.con-barra .cabecera-seccion:not(.no-pegada)",
       propiedad: "padding-inline",
-      valor: "var(--espacio-7) max(var(--espacio-7), calc(var(--espacio-7) + 100cqi - var(--ancho-datos)))",
+      valor: "max(var(--espacio-7), calc(var(--espacio-7) + (100cqi - var(--ancho-datos)) / 2))",
     },
   ].map((d) => ({
     ...d,
