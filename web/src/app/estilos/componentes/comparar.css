@@ -130,9 +130,8 @@
   grid-column: 2 / -1;
 }
 
+/* Las tres gráficas de la última hora, en la rejilla `.graficas` (componentes/graficas.css). */
 .graficas-cajas {
-  display: grid;
-  gap: var(--espacio-6);
   margin-top: var(--espacio-6);
 }
 

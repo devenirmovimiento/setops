@@ -4,21 +4,46 @@
    `--serie`: lo pone la clase de la magnitud (`hr`, `co2`, `temp`, `vpd`, de los tokens
    `--serie-*`) o la de su categoría (`linea-N` en comparar.css, `serie-eN` en explorador.css). */
 
+/* La rejilla de gráficas (`.graficas`): en un monitor ancho, dos o más por fila, y en un
+   portátil o un móvil, una. Cada una pide `--min-grafica` y las de una fila se reparten lo que
+   sobra, así que la última fila no deja hueco: una gráfica que se queda sola se estira hasta su
+   tope (`--ancho-max-grafica`). Es flex y no grid porque en una rejilla `auto-fit` la que se
+   queda sola solo ocupa su columna, con el resto de la fila vacío. */
 .graficas {
-  display: grid;
-  /* En un monitor ancho, dos o más gráficas por fila. */
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 34rem), 1fr));
+  --min-grafica: 34rem;
+  display: flex;
+  flex-wrap: wrap;
   gap: var(--espacio-5);
+}
+
+.graficas > * {
+  flex: 1 1 min(100%, var(--min-grafica));
+  min-width: 0;
+}
+
+/* Con cuatro gráficas (el histórico de una caja), nunca tres y una: mientras no caben las
+   cuatro en una fila, van de dos en dos. El producto por 9999 hace de escalón: positivo (y
+   entonces manda el tope, media fila) si a la rejilla le falta ancho para cuatro, negativo (y
+   manda el mínimo) si le llega. */
+.graficas:has(> :nth-child(4):last-child) > * {
+  flex-basis: min(
+    100%,
+    clamp(
+      var(--min-grafica),
+      calc((4 * var(--min-grafica) + 3 * var(--espacio-5) - 100%) * 9999),
+      calc(50% - var(--espacio-5))
+    )
+  );
 }
 
 .grafica {
   margin: 0;
   padding: var(--espacio-4) var(--espacio-5) var(--espacio-3);
   --serie: var(--texto);
-  /* El SVG escala con el ancho, alto y letra incluidos: con tope (variables.css) para que en
-     una pantalla ancha no se dispare. La figura entera, para que el marco abrace la gráfica y
-     la capa de lectura siga alineada con ella. En una rejilla (.graficas) solo se nota si la
-     celda es más ancha que el tope. */
+  /* El SVG escala con el ancho, y su alto con él: con tope (variables.css) para que en una
+     pantalla ancha no se dispare. La figura entera, para que el marco abrace la gráfica y la
+     capa de lectura siga alineada con ella. En una rejilla (.graficas) solo se nota en la
+     gráfica que se queda sola en su fila. */
   max-width: var(--ancho-max-grafica);
 }
 
@@ -182,7 +207,9 @@
    dos columnas del histórico, en 8. La capa de lectura es contenedor de anchura, así que 100cqi
    es lo que mide el SVG en pantalla, y `--unidades-por-px` (con `--ancho-vb`, el ancho del
    viewBox que pone MarcoGrafica) lo que vale un píxel en unidades del viewBox. Con un tope:
-   los rótulos no caben en sus márgenes más allá del doble. Sin división de unidades en calc(),
+   los rótulos no caben en sus márgenes más allá del doble. Y con un suelo de 7 unidades, que no
+   se alcanza hasta casi el doble del viewBox: en una gráfica sola a su ancho máximo (80rem) la letra
+   sigue en 12 px, no crece con ella. Sin división de unidades en calc(),
    queda el tamaño de siempre (11 unidades). */
 .grafica .lienzo-grafica {
   container-type: inline-size;
@@ -201,7 +228,7 @@
 
 .grafica .eje {
   fill: var(--texto-secundario);
-  font-size: clamp(9px, calc(12px * var(--unidades-por-px, 0.9167)), 20px);
+  font-size: clamp(7px, calc(12px * var(--unidades-por-px, 0.9167)), 20px);
   font-family: var(--fuente-datos);
   font-variant-numeric: tabular-nums;
 }
@@ -306,7 +333,7 @@
 
 .grafica .sin-datos {
   fill: var(--texto-secundario);
-  font-size: clamp(11px, calc(14px * var(--unidades-por-px, 0.9286)), 26px);
+  font-size: clamp(7px, calc(14px * var(--unidades-por-px, 0.9286)), 26px);
 }
 
 /* Colores forzados: las series, los ejes y la rejilla ya salen de los tokens (base.css, `svg`);

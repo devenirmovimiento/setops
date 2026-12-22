@@ -21,6 +21,16 @@ publica: [docs/publicar.md](docs/publicar.md).
   vale). Con un firmware anterior explica que hace falta actualizarlo, y sin contraseña en la
   caja, cómo ponerla en el portal. La contraseña no se pinta en ninguna página ni sale en los
   registros. Funciona sin JavaScript, y «Preparar para entregar» enlaza a la sección.
+- (web) **Las gráficas llenan el ancho en pantallas grandes.** A 2560 px cada gráfica se cortaba a
+  1024 px e iban una por fila, con dos tercios de pantalla vacíos. Ahora `/graficas`, «Comparar
+  cajas», el informe de un cultivo y las demás rejillas de gráficas ponen tres por fila a 2560 px
+  y dos a 1920, y la que se queda sola en la última fila se estira en vez de dejar el hueco; en
+  `/rendimiento`, las curvas de cosecha van junto a las cosechas en el tiempo. En el histórico de
+  una caja, con cuatro gráficas ya no quedan tres y el VPD solo: van las cuatro en fila o de dos
+  en dos. Una gráfica sola (una magnitud, la actividad del micelio de un cultivo, la señal wifi)
+  llega hasta 1280 px en vez de 1024. Los rótulos siguen a 12 px a cualquier ancho, y leer una
+  gráfica sigue marcando el instante en las demás y arrastrar, acercando. En portátil y móvil,
+  una por fila como antes.
 - (web) **En pantallas anchas la página usa todo el ancho.** A 2560 px (un monitor 4K con escala
   del 150 %) la columna de datos se cortaba a 1920 px y dejaba unos 370 px vacíos a la derecha en
   todas las páginas, con «Editar vista» en medio de la cabecera: ahora llega al borde (el tope de

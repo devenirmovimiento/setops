@@ -186,7 +186,7 @@ export default async function Graficas({ searchParams }: { searchParams: Promise
             </ExplicacionMicelio>
           ) : null}
 
-          <div className="graficas-explorador">
+          <div className="graficas series-explorador" data-graficas="series">
             {estado.magnitudes.flatMap((m): ReactNode[] =>
               estado.modo === "juntas"
                 ? [

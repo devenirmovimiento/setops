@@ -727,7 +727,7 @@ SVG. Cada token semántico es un alias; cambiar la identidad es cambiar a qué a
 | Sombras | `--sombra-1`, `-2` y `-3` (elevación, de menos a más) · anillos y marcas dibujados con sombra: `--sombra-anillo`, `-anillo-control`, `-anillo-acento`, `--sombra-seleccion`, `--sombra-marca-lateral`, `--sombra-marca-encima` |
 | Capas | `z-index` con nombre: dentro de un componente `--capa-base`, `-resalte`, `-linea`, `-rotulo`; de la página, de abajo arriba, `--capa-saltar`, `-cabecera`, `-nav-inferior`, `-accion`, `-cabecera-menu`, `-avisos`, `-demo`, `-demo-guarda`, `-velo`, `-panel` |
 | Letra | `--fuente-texto` y `--fuente-titulos` (Roboto, la de Home Assistant; los `h1`–`h3` en peso medio), `--fuente-datos` (las cifras de las medidas y los datos, en Roboto con `tabular-nums`) y `--fuente-mono` (IBM Plex Mono, el código) · `--peso-normal`, `-medio`, `-fuerte` · `--interlinea-nula`, `-justa`, `-titulo`, `-compacta`, `-media`, `-lectura`, `-texto`, `-holgada` · `--espaciado-rotulo` (rótulos en versalitas) |
-| Medidas | `--grosor-fino`, `-medio`, `-grueso`, `-marca` (bordes) · `--toque-min` (44 px, zona táctil) · `--ancho-lectura` (42rem, unos 70 caracteres: página de lectura, un párrafo, un aviso, un formulario) · `--ancho-datos` (160rem: página de datos) y `--ancho-sin-barra` (120rem: su tope sin la barra lateral) · `--ancho-max-grafica` (64rem) y `--ancho-max-esquema` (72rem) |
+| Medidas | `--grosor-fino`, `-medio`, `-grueso`, `-marca` (bordes) · `--toque-min` (44 px, zona táctil) · `--ancho-lectura` (42rem, unos 70 caracteres: página de lectura, un párrafo, un aviso, un formulario) · `--ancho-datos` (160rem: página de datos) y `--ancho-sin-barra` (120rem: su tope sin la barra lateral) · `--ancho-max-grafica` (80rem) y `--ancho-max-esquema` (72rem) |
 
 **Fuera de `variables.css` no se escriben** colores, sombras, `z-index`, pesos,
 interlineados ni familias, ni se usa un tono crudo: `tests/paleta.test.ts` lo comprueba en
@@ -786,14 +786,24 @@ alturas y columnas de rejilla no entran en la regla.
 dan (`width: 100%; height: auto`), así que crecen a escala: en alto y también en letra. Sin
 tope, en un monitor de 2560 px una gráfica sola en su fila (las de `/graficas`, las de
 `/rendimiento`, la de salud de `/placas/<id>`) llegaba a 2200 × 800 px con letra de 35 px y el
-esquema de conexión a 2250 × 2500. Por eso `.grafica` no pasa de `--ancho-max-grafica` (64rem:
-la gráfica escala como mucho ×1,4) y `.esquema` de `--ancho-max-esquema` (72rem). Se pone
+esquema de conexión a 2250 × 2500. Por eso `.grafica` no pasa de `--ancho-max-grafica` (80rem:
+una gráfica sola mide como mucho 1280 × unos 600 px) y `.esquema` de `--ancho-max-esquema` (72rem). Se pone
 tope al ancho y no al alto para no deformar nada: nada de `preserveAspectRatio="none"` en una
-gráfica con texto (solo la minigráfica, que no lleva). **La letra de los rótulos, en cambio,
+gráfica con texto (solo la minigráfica, que no lleva). **Varias gráficas se reparten la fila**
+en la rejilla `.graficas` (`componentes/graficas.css`): cada una pide `--min-grafica` (34rem; 38rem
+las series de `/graficas`, `.series-explorador`) y las de una fila se reparten lo que sobra, así
+que a 2560 px van tres o cuatro por fila, a 1920 dos y en un portátil o un móvil una. Es flex
+y no una rejilla `auto-fit` para que la última fila no deje hueco: la gráfica que se queda sola
+se estira hasta el tope. Con cuatro (el histórico de una caja con VPD) nunca van tres y una: de
+dos en dos hasta que caben las cuatro. La usan `/graficas`, «Comparar cajas», el histórico de la
+caja, la actividad, el informe del cultivo, comparar cultivos y, en `/rendimiento`, las curvas de
+cosecha junto a las cosechas en el tiempo (`.pareja-rendimiento`); las figuras pequeñas de
+`/rendimiento` (barras por grupo, nubes de clima) siguen en columnas iguales
+(`tests/e2e/graficas-anchas.e2e.ts`). **La letra de los rótulos, en cambio,
 no escala**: la capa de lectura es contenedor de anchura y `MarcoGrafica` pone en el SVG su
 `--ancho-vb`, así que `graficas.css` sabe cuántas unidades del `viewBox` vale un píxel
 (`--unidades-por-px`, con división de unidades en `calc()`) y los ejes salen a 12 px en
-pantalla, del móvil (donde antes quedaban en 5 px) al monitor, con un tope de 20 unidades
+pantalla, del móvil (donde antes quedaban en 5 px) a la gráfica sola a su ancho máximo, con un suelo de 7 unidades y un tope de 20
 (15 y 16 en los rótulos de franja y la leyenda del explorador, que tienen menos hueco). Sin esa
 división, el tamaño de siempre. El dibujo de la caja de «Ahora» (`EsquemaCaja`) hace lo mismo
 en estrecho: su figura es contenedor de anchura, `EsquemaCaja` pone `--ancho-vb` y sus rótulos

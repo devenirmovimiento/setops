@@ -44,12 +44,20 @@
 .barras-rendimiento,
 .nubes-clima {
   margin-top: var(--espacio-5);
+  /* En columnas iguales y sin estirar la última fila, no como las demás `.graficas`. */
+  display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
 }
 
 .barras-rendimiento .grafica svg,
 .nubes-clima .grafica svg {
   max-width: 30rem;
+}
+
+/* Las curvas de cosecha y las cosechas en el tiempo, una al lado de la otra cuando caben (la
+   rejilla `.graficas`). Entre filas, lo que separa dos secciones de la página. */
+.pareja-rendimiento {
+  gap: 0 var(--espacio-7);
 }
 
 /* Nube de clima y rendimiento: el color de la magnitud (.grafica.hr, .temp, .co2). */

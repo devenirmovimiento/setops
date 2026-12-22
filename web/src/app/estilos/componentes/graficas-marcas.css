@@ -13,7 +13,7 @@
    unidades: la letra crece menos que la de los ejes (graficas.css) para no pisar la franja de arriba. */
 .grafica .rotulo-franja {
   fill: var(--texto);
-  font-size: clamp(9px, calc(12px * var(--unidades-por-px, 0.9167)), 15px);
+  font-size: clamp(7px, calc(12px * var(--unidades-por-px, 0.9167)), 15px);
 }
 
 .resumen-marcas li::before {
