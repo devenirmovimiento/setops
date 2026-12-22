@@ -6,6 +6,11 @@ en las secciones «Web». Aquí solo lo propio de la app.
 
 ## Sin publicar
 
+## 0.29.0 — 2026-12-22
+
+- Sin cambios propios de la app: la web aprovecha el ancho en pantallas grandes, exporta e
+  importa perfiles de consignas y cambia o quita la contraseña de la caja (firmware 0.30.0).
+
 ## 0.28.0 — 2026-12-21
 
 - Para limpia: al pararla o actualizarla, sale con 0 en menos de un segundo y el registro del
