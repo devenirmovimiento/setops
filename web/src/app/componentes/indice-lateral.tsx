@@ -23,6 +23,7 @@ export function ConIndice({
   entradas,
   etiqueta = "En esta página",
   ancho = false,
+  rejilla = false,
   className,
   children,
   ...data
@@ -32,6 +33,12 @@ export function ConIndice({
   etiqueta?: string;
   /** Solo en pantallas muy anchas (desde 80rem de contenido): para una página cuya tabla no cabe con el índice al lado antes. */
   ancho?: boolean;
+  /**
+   * Los grupos, en tantas columnas como quepan (`rejilla-secciones`, utilidades.css) en vez de
+   * uno debajo de otro: para una página de grupos cortos (Sistema › Ajustes). El índice marca el
+   * grupo al que se saltó aunque comparta fila con otros.
+   */
+  rejilla?: boolean;
   className?: string;
   children: ReactNode;
 } & AtributosData) {
@@ -49,7 +56,7 @@ export function ConIndice({
         </ol>
         <MarcarIndice />
       </nav>
-      <div className="con-indice-contenido">{children}</div>
+      <div className={clases("con-indice-contenido", rejilla && "rejilla-secciones")}>{children}</div>
     </div>
   );
 }

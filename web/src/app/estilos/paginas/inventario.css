@@ -15,10 +15,35 @@
   align-content: start;
 }
 
+/* En una columna de la rejilla de secciones (monitor ancho), el nombre del insumo o de la pieza
+   conserva su sitio: sin esto, la tabla lo partía en tres líneas para dárselo a las cifras. */
+.inventario-insumos tbody th {
+  min-width: 13rem;
+}
+
 .inventario-compra h2,
 .inventario-apuntar h2,
 .inventario-insumos h2 {
   margin: 0;
+}
+
+/* Los insumos, el equipo de las cajas y lo plegado: la rejilla de secciones (utilidades.css) con
+   columnas más anchas, porque una tabla de seis columnas no cabe en 36rem. Dos a 1920 y a
+   2560 px, una en el portátil. */
+.inventario-reparto {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 48rem), 1fr));
+}
+
+/* Lo plegado de abajo (lista sugerida, alta, movimientos y retirados): una caja de la rejilla
+   de secciones de la página, con el aire de siempre entre uno y otro. */
+.inventario-plegados {
+  display: grid;
+  gap: var(--espacio-7);
+}
+
+/* Abierto, uno con una tabla ancha no ensancha la columna. */
+.inventario-plegados > * {
+  min-width: 0;
 }
 
 .inventario-sugeridos,

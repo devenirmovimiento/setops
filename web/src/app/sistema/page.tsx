@@ -121,8 +121,10 @@ export default async function Sistema({
 
   const titulo = (id: (typeof GRUPOS_AJUSTES)[number]["id"]) => GRUPOS_AJUSTES.find((g) => g.id === id)!.titulo;
   // Cada grupo: en el móvil, un acordeón (el primero, abierto); en escritorio, abierto y en el índice.
+  // En un monitor ancho se reparten en columnas (`rejilla` de `ConIndice`); el de la tabla de
+  // variables, a lo ancho de todas.
   const grupo = (id: (typeof GRUPOS_AJUSTES)[number]["id"], seccion: ReactNode, abierta = false) => (
-    <SeccionPlegable id={id} titulo={titulo(id)} soloEstrecho abierta={abierta}>
+    <SeccionPlegable id={id} titulo={titulo(id)} soloEstrecho abierta={abierta} anchoCompleto={id === "despliegue"}>
       {seccion}
     </SeccionPlegable>
   );
@@ -148,7 +150,7 @@ export default async function Sistema({
           al desplegar la web está al final, en «Solo desde el despliegue».
         </p>} />
 
-      <ConIndice entradas={GRUPOS_AJUSTES} etiqueta="Grupos de ajustes" data-secciones-sistema>
+      <ConIndice entradas={GRUPOS_AJUSTES} etiqueta="Grupos de ajustes" rejilla data-secciones-sistema>
         {grupo(
           "estaciones",
           <Seccion id="estaciones" data-seccion-sistema="estaciones" titulo={titulo("estaciones")} ayuda={<p className="ayuda-seccion" data-ayuda-seccion>

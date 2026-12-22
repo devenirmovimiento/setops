@@ -152,9 +152,16 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
       ) : null}
 
 
-      {secciones.map((s, i) => (
-        <Fragment key={s.id}>{pintadas[i]}</Fragment>
-      ))}
+      {pagina === "ajustes" ? (
+        // «Ajustes» son formularios cortos: en un monitor ancho, lado a lado (utilidades.css).
+        <div className="rejilla-secciones" data-ajustes-cultivo>
+          {secciones.map((s, i) => (
+            <Fragment key={s.id}>{pintadas[i]}</Fragment>
+          ))}
+        </div>
+      ) : (
+        secciones.map((s, i) => <Fragment key={s.id}>{pintadas[i]}</Fragment>)
+      )}
 
       {anotarEnPanel ? (
         <PanelDerecho id="anotar" titulo="Anotar" subtitulo={cultivo.nombre} ruta={ruta} parametros={parametros}>

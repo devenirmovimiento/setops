@@ -143,7 +143,10 @@ export function SeccionFunciones({
         </Ayuda>
       }
     >
-      <div className="consignas">{contenido}</div>
+      {/* Cada función, en su columna cuando caben (utilidades.css). */}
+      <div className="rejilla-secciones hueco-6" data-bloques-funciones>
+        {contenido}
+      </div>
     </Seccion>
   );
 }

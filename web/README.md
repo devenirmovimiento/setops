@@ -698,7 +698,15 @@ Dónde va lo nuevo:
   no pasa del ancho de lectura en ninguna página (la única excepción es el resumen «Hoy:» del
   panel, `.resumen-dia`, que es una fila de enlaces y desde el corte amplio usa el ancho): lo que se ensancha son las rejillas, las
   tablas y las tarjetas. Los formularios largos y las páginas de ajustes van en dos columnas
-  en escritorio (`.dos-columnas`, `utilidades.css`), y a partir del corte amplio el panel de
+  en escritorio (`.dos-columnas`, `utilidades.css`), o en tantas como quepan con
+  `.rejilla-secciones` (columnas de 36rem como poco: una en el portátil y en el móvil, dos a
+  1920 px y tres a 2560), que reparte las cajas sin ensanchar los campos: los grupos de
+  consignas, «Luz, aire y bomba», la instalación y las secciones cortas de «Configuración» de
+  una estación, los ajustes de `/sistema` (`ConIndice` con `rejilla`), las tablas de
+  `/inventario` (con columnas de 48rem, `.inventario-reparto`) y la ficha de un insumo, los
+  ajustes de un cultivo y las cajas del informe semanal. Lo que no se parte va con
+  `.ancho-completo`. El índice lateral (`MarcarIndice`) marca el grupo al que se saltó aunque
+  comparta fila con otros. Y a partir del corte amplio el panel de
   inicio pone las tareas y lo último en un lateral en vez de estirarlos.
 - Dentro de un bloque el orden de las hojas es el de la cascada: a igual especificidad
   gana la que se importa después. Una hoja nueva va al final de su bloque.

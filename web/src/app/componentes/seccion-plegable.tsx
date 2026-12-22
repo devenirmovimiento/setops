@@ -27,6 +27,8 @@ export function SeccionPlegable({
   clave,
   soloEstrecho = false,
   className,
+  enColumna = false,
+  anchoCompleto = false,
 }: {
   /** El `id` de la sección que envuelve: va en `data-plegable`. */
   id: string;
@@ -42,6 +44,13 @@ export function SeccionPlegable({
   soloEstrecho?: boolean;
   /** Clases de más para el `<details>` (la ficha de una especie en la rejilla de `/recetas`). */
   className?: string;
+  /**
+   * En un grupo que reparte sus secciones en columnas (`rejilla-secciones`, «Configuración» de
+   * una estación), ocupa una columna: una sección corta. Sin él, va a lo ancho de todas.
+   */
+  enColumna?: boolean;
+  /** En una rejilla de secciones (`ConIndice` con `rejilla`), a lo ancho de todas: lleva una tabla. */
+  anchoCompleto?: boolean;
 }) {
   const estado = estadoVista();
   const claveVista = claveDeSeccion(id, clave, estado);
@@ -49,7 +58,13 @@ export function SeccionPlegable({
   if (claveVista && !editando && estado.ocultos.has(claveVista)) return null;
   return (
     <Plegable
-      className={clases("seccion-plegable", soloEstrecho && "plegable-estrecho", className)}
+      className={clases(
+        "seccion-plegable",
+        soloEstrecho && "plegable-estrecho",
+        anchoCompleto && "ancho-completo",
+        className,
+      )}
+      data-en-columna={enColumna || undefined}
       data-plegable={id}
       data-solo-estrecho={soloEstrecho || undefined}
       abierto={abierta || editando}
