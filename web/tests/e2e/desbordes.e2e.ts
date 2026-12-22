@@ -198,11 +198,11 @@ describe("pantallas anchas", () => {
     const columna = (p: Page) =>
       p.evaluate(() => {
         const main = document.querySelector("main")!;
-        const hijos = [...main.children].filter((h) => !h.classList.contains("cabecera-seccion")).map((h) => h.getBoundingClientRect());
+        const hijos = [...main.children].filter((h) => !h.hasAttribute("data-cabecera-seccion")).map((h) => h.getBoundingClientRect());
         // Sin lo que es solo para lectores de pantalla (1 px).
         const cajas = hijos.filter((c) => c.width > 1 && c.height > 1);
-        const barra = document.querySelector(".cabecera")?.getBoundingClientRect().right ?? 0;
-        const editar = document.querySelector(".cabecera-seccion-fila")?.getBoundingClientRect();
+        const barra = document.querySelector("[data-barra-lateral]")?.getBoundingClientRect().right ?? 0;
+        const editar = document.querySelector("[data-cabecera-seccion] > div")?.getBoundingClientRect();
         return {
           izquierda: Math.min(...cajas.map((c) => c.left)) - barra,
           derecha: document.documentElement.clientWidth - Math.max(...cajas.map((c) => c.right)),
@@ -252,7 +252,7 @@ describe("pantallas anchas", () => {
         expect(await p.locator("[data-final-entrega]").isVisible()).toBe(false);
         // Y de las etiquetas, solo la hoja, que en pantalla va al lado de lo que se elige.
         await p.goto(`${e.url}/cultivos/etiquetas`, { waitUntil: "load" });
-        expect(await p.locator(".hojas-etiquetas").isVisible()).toBe(true);
+        expect(await p.locator("[data-hojas]").isVisible()).toBe(true);
         expect(await p.locator("[data-eleccion]").first().isVisible()).toBe(false);
         await p.emulateMedia({ media: "screen" });
         expect(await columnasDe(p, ".reparto-etiquetas")).toBe(2);
