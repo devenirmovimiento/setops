@@ -2433,6 +2433,58 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   consignas. La descripción de los propios es la columna `descripcion` (migración 50). Todo va
   por la URL (`?panel=nuevo-perfil&desde=<id>`, `?panel=editar-perfil&perfil=<número>`), así
   que funciona sin JavaScript.
+  **Exportar e importar un paquete de perfiles** (`src/lib/perfiles-archivo.ts`): para llevar
+  los propios a otra instalación, y lo que hay que traer antes de importar una receta que usa
+  alguno. «Exportar» de cada propio, o el panel `?panel=exportar-perfiles` (una casilla por
+  propio, todas marcadas, y «Descargar todos»), bajan `GET /perfiles/perfiles.json` (todos los
+  propios) o `?perfil=<número>` repetido (solo esos), con sesión como los CSV y como adjunto
+  `perfiles.json`; `404` si alguno no existe o no hay propios. El formulario manda además
+  `marcados=1`: sin ninguno marcado vuelve al panel, que lo dice, en vez de bajar todos. El
+  archivo:
+
+  ```json
+  {
+    "formato": "setops-perfiles",
+    "version": 1,
+    "exportado_en": "2026-12-22T10:00:00.000Z",
+    "perfiles": [
+      {
+        "nombre": "Shiitake de invierno",
+        "descripcion": "Con noche fría",
+        "consignas": {
+          "humedad": { "objetivo_pct": 87, "banda_pct": 4 },
+          "co2": { "maximo_ppm": 1000 },
+          "temperatura": { "objetivo_c": 18, "banda_c": 2 },
+          "renovacion": { "periodo_s": 1200, "duracion_s": 60 }
+        },
+        "noche": {
+          "activa": true,
+          "dia_desde_min": 480,
+          "noche_desde_min": 1230,
+          "consignas": { "humedad": {}, "co2": {}, "temperatura": {}, "renovacion": {} }
+        }
+      }
+    ]
+  }
+  ```
+
+  Sin ids de la base. `noche` es `null` si el perfil no tiene variante; sus horas van en minutos
+  desde la medianoche y sus `consignas` tienen los mismos campos que las de día (en el ejemplo,
+  abreviadas). `exportado_en` es informativa. «Importar» (`?panel=importar-perfiles`, acción
+  `importarPaquete`, con sesión y rechazada en la demo, donde el panel lo avisa) va en dos pasos
+  con la misma acción, así que funciona sin JavaScript: primero sube el archivo y no guarda
+  nada; más de 256 KB, un JSON roto, otro formato, otra versión, más de 200 perfiles, dos con el
+  mismo nombre o uno que no valida (los mismos rangos y reglas que uno escrito a mano:
+  `validarPerfil` y `validarVarianteNoche`, también con la noche desactivada) dan un error que
+  dice qué perfil y por qué. Si vale, se enseña qué pasará con cada uno (`planDeImportacion`):
+  **nuevo**; **igual** a uno que ya hay (mismo nombre, sin distinguir mayúsculas, y mismos
+  valores, noche y descripción; o una copia suya de una importación anterior), que se omite;
+  **mismo nombre con otros valores**, a elegir por perfil entre guardarlo como «… (copia)» (por
+  defecto) o sustituir el de aquí, que conserva su id, así que las recetas y los cultivos que lo
+  usan pasan a los valores del archivo; y con el **nombre de un predefinido**, siempre como copia.
+  Al confirmar, el paquete ya leído vuelve en un campo oculto, se valida y se planifica otra vez
+  y se guarda en una transacción (`importarPerfiles`): o todos o ninguno. La ráfaga y el reposo
+  de la niebla, si vinieran, se ignoran como en cualquier perfil.
 - **Contraseña de la caja** (sección `clave` de «Configuración»;
   `src/lib/clave-caja.ts`, `src/app/componentes/seccion-clave.tsx`): dice si la caja tiene
   contraseña de actualización (`ota.habilitado` de su `/api/info`, con caché de un minuto como
@@ -3257,7 +3309,9 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   `guardarReceta` (`validarReceta` y `validarTransiciones`), como una escrita a mano. Se guarda
   siempre como propia, y si el nombre está cogido (también el de una predefinida), con
   `nombreDeCopia`. Los perfiles predefinidos van por id; los propios, por nombre (sin distinguir
-  mayúsculas): si aquí no hay uno que se llame igual, no se importa y se dice cuál falta. Los
+  mayúsculas): si aquí no hay uno que se llame igual, no se importa, se dice cuál falta y el
+  error enlaza a importar antes el paquete de perfiles de la otra instalación
+  (`/perfiles?panel=importar-perfiles`; ver «Página «Perfiles»»). Los
   insumos se enlazan por nombre y unidad con los del inventario en uso; los que no están quedan
   sin enlazar y el mensaje los nombra.
   **Ramas, bucles y condiciones de paso** (`src/lib/recetas.ts` y `src/lib/transiciones.ts`,
@@ -4785,6 +4839,7 @@ vuelve a crear; las demás estaciones no se tocan. Mejor usarla con una base apa
 | `src/lib/consignas-formulario.ts` | Lectura, validación y mensajes del formulario de consignas |
 | `src/lib/ajustes-formulario.ts` | Lectura, validación y mensajes de los ajustes de la instalación y de la calibración del CO₂ |
 | `src/lib/perfiles.ts` | Perfiles de cultivo predefinidos y propios, con su variante de noche |
+| `src/lib/perfiles-archivo.ts`, `src/app/perfiles/perfiles.json/`, `src/app/perfiles/importar-perfiles.tsx` | Exportar los perfiles propios como paquete JSON e importarlo (validado, con vista previa y todo o nada) |
 | `src/lib/ciclo.ts`, `src/app/componentes/ciclo-dia-noche.tsx` | Ciclo día y noche de consignas: tramo en vigor, revisión del planificador y el bloque del panel |
 | `src/lib/especies.ts`, `src/app/recetas/ficha-especie.tsx`, `src/app/especies/` | Catálogo de especies (perfiles, receta de partida, días y notas de cada una), a qué especie va cada receta, la ficha que se pinta en «Especies y recetas» y la redirección de `/especies` |
 | `src/lib/cultivos.ts` | Cultivos (lotes), su diario, totales de cosecha, rendimiento por oleada, orden de los cerrados y marcas de las gráficas |

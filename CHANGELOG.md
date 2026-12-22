@@ -9,6 +9,16 @@ publica: [docs/publicar.md](docs/publicar.md).
 
 ## Sin publicar
 
+- (web) **Exportar e importar un paquete de perfiles de consignas entre instalaciones.** En
+  «Perfiles», «Exportar» baja un `perfiles.json` con todos los perfiles propios, con los que se
+  marquen o con uno solo (nombre, descripción, consignas y variante de noche; sin ids de la
+  base), e «Importar» lo trae en otra web: antes de guardar enseña qué perfiles trae y qué
+  pasará con cada uno (nuevo; igual a uno que ya hay, que se omite; mismo nombre con otros
+  valores, a elegir entre guardarlo como «… (copia)», por defecto, o sustituir el que hay; con el
+  nombre de un predefinido, como copia). Todo o nada: un archivo roto, de otro formato o versión,
+  o con un valor fuera de rango no guarda ninguno y dice cuál y por qué. Funciona sin JavaScript
+  y la demo avisa de que allí no se importa. Al importar una receta a la que le falta un perfil
+  propio, el error enlaza ahora a importar antes ese paquete. Formato en `web/README.md`.
 - (web) **«Ahora» y «Diagnóstico» de la caja aprovechan el ancho, y cada salida va junto a su
   estado.** En un monitor ancho (2560 px), la lista de salidas ocupaba todo el ancho con el
   nombre a la izquierda y «apagado» a unos 1900 px: ahora va en columnas de celdas compactas

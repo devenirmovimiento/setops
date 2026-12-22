@@ -454,6 +454,19 @@ describe("modo demo", () => {
     await p.locator('aside[data-panel="importar-receta"] button[type="submit"]').click();
     await expect.poll(() => p.locator("[data-aviso-demo]").count(), { timeout: 10_000 }).toBe(1);
     expect(peticiones).toEqual([]);
+
+    // «Importar perfiles»: exportar (GET) va; importar dice que en la demo no se puede y no envía nada.
+    expect((await e.pedir("/perfiles/perfiles.json")).status).toBe(200);
+    await p.goto(`${e.url}/perfiles?panel=importar-perfiles`);
+    expect(await p.locator('aside[data-panel="importar-perfiles"] [data-importar-en-demo]').textContent()).toContain("En la demo no se puede modificar nada");
+    await p.locator("#importar-perfiles-archivo").setInputFiles({
+      name: "perfiles.json",
+      mimeType: "application/json",
+      buffer: Buffer.from(await (await e.pedir("/perfiles/perfiles.json")).text()),
+    });
+    await p.locator('aside[data-panel="importar-perfiles"] button[type="submit"]').click();
+    await expect.poll(() => p.locator("[data-aviso-demo]").count(), { timeout: 10_000 }).toBe(1);
+    expect(peticiones).toEqual([]);
     await contexto.close();
     expect(recuento()).toEqual(antes);
   });

@@ -14,7 +14,8 @@
 //
 // Los perfiles predefinidos se reconocen por su id; los propios, por su nombre (un perfil
 // propio de otra instalación tiene otro id): si no hay ninguno que se llame igual, la
-// receta no se importa y se dice cuál falta. Los insumos se enlazan por nombre (sin
+// receta no se importa, se dice cuál falta y se remite a importar antes el paquete de perfiles
+// (src/lib/perfiles-archivo.ts). Los insumos se enlazan por nombre (sin
 // distinguir mayúsculas) y unidad con los del inventario en uso; los que no están quedan sin
 // enlazar y se dice cuáles. La especie no se lee: sale sola de los perfiles.
 
@@ -38,6 +39,17 @@ import {
   type Receta,
   type TransicionReceta,
 } from "./recetas";
+
+/**
+ * A la receta del archivo le falta aquí un perfil propio: se arregla importando antes el
+ * paquete de perfiles (src/lib/perfiles-archivo.ts), y el formulario lo enlaza.
+ */
+export class FaltaPerfilDeReceta extends RecetaInvalida {
+  constructor(mensaje: string) {
+    super(mensaje);
+    this.name = "FaltaPerfilDeReceta";
+  }
+}
 
 /** Marca del formato, para no confundirlo con otro JSON. */
 export const FORMATO_ARCHIVO_RECETA = "setops-receta";
@@ -233,8 +245,8 @@ export function leerArchivoReceta(texto: string, db: DatabaseSync = dbCompartida
     if (!predefinidos.has(perfil)) {
       const igual = propios.find((p) => p.nombre.toLowerCase() === perfilNombre.toLowerCase());
       if (!perfilNombre || !igual) {
-        throw new RecetaInvalida(
-          `La fase ${i + 1} («${nombre.trim()}») usa el perfil ${perfilNombre ? `«${perfilNombre}»` : "propio de otra instalación"}, que aquí no existe: crea en Perfiles uno con ese nombre y vuelve a importarla.`,
+        throw new FaltaPerfilDeReceta(
+          `La fase ${i + 1} («${nombre.trim()}») usa el perfil ${perfilNombre ? `«${perfilNombre}»` : "propio de otra instalación"}, que aquí no existe: importa antes en Perfiles el paquete de perfiles de la instalación de origen (su «Exportar»), o crea uno con ese nombre, y vuelve a importarla.`,
         );
       }
       perfilLocal = igual.id;
