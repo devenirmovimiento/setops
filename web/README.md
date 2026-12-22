@@ -2423,6 +2423,24 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   consignas. La descripción de los propios es la columna `descripcion` (migración 50). Todo va
   por la URL (`?panel=nuevo-perfil&desde=<id>`, `?panel=editar-perfil&perfil=<número>`), así
   que funciona sin JavaScript.
+- **Contraseña de la caja** (sección `clave` de «Configuración»;
+  `src/lib/clave-caja.ts`, `src/app/componentes/seccion-clave.tsx`): dice si la caja tiene
+  contraseña de actualización (`ota.habilitado` de su `/api/info`, con caché de un minuto como
+  los ajustes) y si protege también los cambios (`auth: "token"`). Con la capacidad
+  `cambiar_clave` (firmware 0.30.0, `PUT /api/clave`) se **cambia** (la actual, la nueva y
+  repetirla, con las reglas del firmware: de 8 a 64 caracteres sin espacios ni tildes) y se
+  **quita**, tras confirmar en el modal lo que deja de funcionar. La contraseña actual es la que
+  la web tiene guardada si el campo se deja vacío: no viaja nunca al navegador ni se pinta en
+  el HTML, y no sale en los eventos ni en el registro del servidor. Si la caja acepta el
+  cambio, la web guarda la nueva donde tenía la anterior (`estaciones.clave_ota`, que usan la
+  actualización con un clic y sola, la prueba de salidas y el modo manual, y `estaciones.token`
+  si la tenía como token), o donde diga «Recordar» si no guardaba ninguna; al quitarla, borra
+  las dos y apaga «Actualizar sola». Los errores de la caja salen en su campo: la actual que
+  no es (`401`), demasiados intentos (`429`, un minuto de espera) y la nueva que no vale
+  (`422`). Sin la capacidad, la sección dice que hace falta un firmware más nuevo y enlaza a
+  «Firmware»; sin contraseña en la caja, explica cómo ponerla en el portal (botón BOOT 3 s),
+  que es el único sitio donde se pone. Quitarla es un formulario normal que vuelve a la
+  sección con un aviso (y el código del error en `?clave=`): todo funciona sin JavaScript.
 - **Token de la estación**: si la estación anuncia `auth: "token"` (la casilla «Pedir
   esta contraseña también para cambiar consignas…» de su portal, ver
   `firmware/README.md`), el panel muestra la sección «Token de la estación» y, hasta que
@@ -4701,6 +4719,7 @@ vuelve a crear; las demás estaciones no se tocan. Mejor usarla con una base apa
 | `src/lib/recolector.ts` | Sondeo de las estaciones, estado en vivo, desconexión y avisos |
 | `src/lib/historico.ts` | Lecturas por minuto y resúmenes por hora: guardarlos y leerlos agregados por rango, y la caché del panel |
 | `src/lib/ajustes-en-cache.ts` | Ajustes de la instalación del panel, guardados un minuto por estación para no pedirlos a la placa en cada refresco |
+| `src/lib/clave-caja.ts`, `src/lib/api-estacion/clave.ts` | La contraseña de la caja: si la tiene (caché de un minuto de su `/api/info`), y cambiarla o quitarla con `PUT /api/clave` poniendo al día lo que la web guarda de ella |
 | `src/lib/refresco.ts` | Qué dice el indicador de refresco: al día (en vivo o cada 5 s), en pausa o sin respuesta, con la hora de los datos |
 | `src/lib/en-vivo.ts`, `src/lib/en-vivo-servidor.ts`, `src/app/api/eventos/` | Actualización en vivo: avisos del servidor por un flujo de eventos, con vuelta atrás al refresco periódico |
 | `src/lib/relleno-historial.ts` | Relleno de los huecos del histórico con el historial que guarda la estación (`/api/historial`) |

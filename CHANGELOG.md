@@ -9,6 +9,18 @@ publica: [docs/publicar.md](docs/publicar.md).
 
 ## Sin publicar
 
+- (web) **La contraseña de la caja se cambia o se quita desde «Configuración».** La estación
+  tiene una sección «Contraseña de la caja» que dice si la caja tiene contraseña de
+  actualización y si protege también los cambios. Con el firmware 0.30.0 (`cambiar_clave`) se
+  cambia ahí (la actual, la nueva y repetirla; si la web ya la guarda, la actual se puede dejar
+  vacía) y se quita tras confirmar lo que deja de funcionar: la actualización por WiFi y
+  «Actualizar sola», la prueba de salidas, el modo manual y la protección de los cambios. Al
+  cambiarla, la web guarda la nueva donde tenía la anterior, así que sigue actualizando la caja
+  y probando sus salidas; al quitarla, olvida la guardada y apaga «Actualizar sola». Los
+  errores de la caja salen en su campo (la actual no es, demasiados intentos, la nueva no
+  vale). Con un firmware anterior explica que hace falta actualizarlo, y sin contraseña en la
+  caja, cómo ponerla en el portal. La contraseña no se pinta en ninguna página ni sale en los
+  registros. Funciona sin JavaScript, y «Preparar para entregar» enlaza a la sección.
 - (web) **En pantallas anchas la página usa todo el ancho.** A 2560 px (un monitor 4K con escala
   del 150 %) la columna de datos se cortaba a 1920 px y dejaba unos 370 px vacíos a la derecha en
   todas las páginas, con «Editar vista» en medio de la cabecera: ahora llega al borde (el tope de

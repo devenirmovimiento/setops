@@ -19,7 +19,7 @@ conserva tras reinicios, cortes de luz y actualizaciones por WiFi:
 | El **nombre** de red (`setops-<nombre>.local`) | Portal o web |
 | La **WiFi** | Portal |
 | Si está **fuera de servicio** | Web |
-| La **contraseña de actualización** y si protege también los cambios | Portal |
+| La **contraseña de actualización** y si protege también los cambios | Portal; cambiarla o quitarla, también en la web (estación › Configuración › Contraseña de la caja, con el firmware 0.30.0) |
 | Las **últimas 24 h** de historial de la propia placa | — (la web nueva las recupera al darla de alta) |
 
 **No viaja**, porque vive en la web de quien entrega: el histórico completo, los cultivos y
@@ -53,6 +53,8 @@ prefieres hacerlos a mano o la web no llega a la placa:
 2. **Cambia la contraseña de actualización** por una nueva, para quien la recibe, o
    **quítala**: botón **BOOT** 3 segundos, conéctate a la red `setops-<nombre>` y, en
    `http://192.168.4.1/`, escribe la actual y la nueva (o marca «Quitar la contraseña y desactivar la actualización por WiFi»).
+   Con el firmware 0.30.0 se hace también sin tocar la placa, desde la web: estación ›
+   Configuración › «Contraseña de la caja» («Cambiar la contraseña» o «Quitar la contraseña»).
    No entregues la de tu instalación: es la que usan tus otras cajas. Si la quitas, quien
    la recibe pone la suya en el mismo portal, sin necesitar ninguna.
 

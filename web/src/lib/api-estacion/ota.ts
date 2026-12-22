@@ -5,6 +5,7 @@
 // estación rechaza la petición por las cabeceras (contraseña, tamaño…) contesta sin leer
 // el cuerpo y cierra; con la espera, el cliente recibe limpio el error y no manda nada.
 
+import { CLAVE_VALIDA } from "./clave";
 import { createHash } from "node:crypto";
 import http from "node:http";
 import { ErrorEstacion } from "./cliente";
@@ -15,8 +16,8 @@ import type { RespuestaOta } from "./tipos";
 export const TAMANO_MAXIMO_FIRMWARE = 1_966_080;
 /** Primer byte de una imagen de aplicación de ESP32 (`ESP_IMAGE_HEADER_MAGIC`). */
 export const BYTE_MAGICO_ESP32 = 0xe9;
-/** Contraseña de actualización: de 8 a 64 caracteres ASCII imprimibles sin espacios. */
-export const CLAVE_OTA_VALIDA = /^[\x21-\x7e]{8,64}$/;
+/** Contraseña de actualización: de 8 a 64 caracteres ASCII imprimibles sin espacios (la regla, en clave.ts). */
+export const CLAVE_OTA_VALIDA = CLAVE_VALIDA;
 
 export function md5Hex(datos: Uint8Array): string {
   return createHash("md5").update(datos).digest("hex");
