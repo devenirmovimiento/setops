@@ -46,6 +46,9 @@ import { contextoPanel } from "./secciones/contexto";
 import { PINTORES_ESTACION } from "./secciones";
 
 /** Secciones de otras subpáginas que se pueden abrir en el panel derecho desde «Ahora» e «Histórico». */
+/** Las secciones de «Configuración» que van a todo el ancho: reparten dentro sus grupos de campos. */
+const SECCIONES_ANCHAS: ReadonlySet<string> = new Set(["consignas", "funciones", "instalacion"]);
+
 const PANELES_DE_CONTROL = ["consignas", "instalacion", "mantenimiento", "firmware", "nombre", "token"] as const;
 /** Las que llevan botón propio junto a las pestañas; las demás se abren por su enlace. */
 const BOTONES_DE_PANEL: Partial<Record<IdSeccionEstacion, string>> = {
@@ -169,7 +172,9 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
 
   // «Configuración» es una página de ajustes larga: índice lateral en escritorio y, en el
   // móvil, cada sección es un acordeón (la primera, abierta), con su valor actual junto al
-  // título. Lo que va plegado (`SECCIONES_PLEGADAS`, hoy nada) sigue plegado en los dos.
+  // título. En un monitor ancho, las secciones cortas (plazas, alertas, nombre, contraseña…) se
+  // reparten en columnas (`rejilla-secciones`) y las largas (`SECCIONES_ANCHAS`), que reparten
+  // sus propios grupos, van a todo el ancho. Lo que va plegado (`SECCIONES_PLEGADAS`, hoy nada) sigue plegado en los dos.
   // «Placa y composición», igual en el móvil (abiertas «Salidas» y «Sensores»), pero con el
   // índice solo desde 80rem de contenido (su tabla de salidas no cabe con el índice al lado
   // antes); entre el acordeón y el índice, sus atajos «Más abajo:». «Registro» también es larga:
@@ -180,7 +185,7 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
   const gruposPintados = pintados.map((g) => (
         <div
           key={g.id}
-          className="grupo-estacion"
+          className={pagina === "configuracion" ? "grupo-estacion rejilla-secciones" : "grupo-estacion"}
           data-grupo={g.id}
           role="group"
           aria-label={g.conTitulo && g.titulo !== titulo ? undefined : g.titulo}
@@ -209,6 +214,7 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
                 titulo={s.titulo}
                 resumen={resumen(s.id)}
                 soloEstrecho
+                enColumna={pagina === "configuracion" && !SECCIONES_ANCHAS.has(s.id)}
                 abierta={pagina === "composicion" ? ABIERTAS_COMPOSICION.has(s.id) : g === pintados[0] && i === 0}
               >
                 {g.nodos[i]}

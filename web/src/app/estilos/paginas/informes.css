@@ -1,5 +1,11 @@
 /* 5. Páginas · Informe semanal (/informes). */
 
+/* Con las cajas lado a lado (rejilla de secciones), el nombre de cada dato no se parte en dos
+   líneas («Ventilador interior») para dejarle sitio a un valor largo. */
+.informe tbody th {
+  white-space: nowrap;
+}
+
 .alertas-informe time {
   color: var(--texto-secundario);
 }

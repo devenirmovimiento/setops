@@ -267,7 +267,10 @@ export function FormularioConsignas({
         {perfilActual ? <p className="ayuda">{perfilActual.descripcion || "Perfil propio."}</p> : null}
         {nota ? <p className="nota-perfil">{nota}</p> : null}
 
-        {gruposCultivo.map(grupo)}
+        {/* En un monitor ancho, los grupos van de dos en dos o de tres en tres (utilidades.css). */}
+        <div className="rejilla-secciones hueco-5" data-grupos-consignas>
+          {gruposCultivo.map(grupo)}
+        </div>
 
         <Plegable
           className="salvaguardas"

@@ -257,7 +257,12 @@ export default async function Informes({ searchParams }: { searchParams: Promise
           </EstadoVacio>
         </Seccion>
       ) : (
-        informes.map((i) => <Informe key={i.estacion.id} informe={i} fechaHora={fechaHora} />)
+        // En un monitor ancho, las cajas lado a lado (utilidades.css): cada tabla junto a su dato.
+        <div className="rejilla-secciones" data-informes>
+          {informes.map((i) => (
+            <Informe key={i.estacion.id} informe={i} fechaHora={fechaHora} />
+          ))}
+        </div>
       )}
 
       <Seccion id="envio" titulo="Envío" ayuda={<p className="ayuda-seccion" data-ayuda-seccion>

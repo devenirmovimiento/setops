@@ -192,155 +192,161 @@ export default async function Inventario({
         ) : null}
       </div>
 
-      <Seccion
-        id="insumos"
-        titulo="Insumos"
-        className="inventario-insumos pila hueco-4"
-        ayuda={
-          <Ayuda>
-            Las existencias salen de las entradas, las salidas y los ajustes apuntados; para corregirlas, un ajuste con lo que
-            hay de verdad. Al empezar un cultivo se descuenta lo que gasta.
-          </Ayuda>
-        }
-      >
-        {insumos.length === 0 ? (
-          <EstadoVacio
-            para="El inventario lleva lo que se gasta y se compra, y avisa de lo que baja de su mínimo."
-            accion={
-              <>
-                {sugeridos.length > 0 ? (
-                  <BotonEnlace nativo href="#sugeridos">
-                    Empezar con la lista sugerida
+      {/* En un monitor ancho, los insumos, el equipo y lo plegado van lado a lado (utilidades.css):
+          cada tabla mide lo que su contenido, sin separar el nombre de sus cifras. */}
+      <div className="rejilla-secciones inventario-reparto" data-reparto-inventario>
+        <Seccion
+          id="insumos"
+          titulo="Insumos"
+          className="inventario-insumos pila hueco-4"
+          ayuda={
+            <Ayuda>
+              Las existencias salen de las entradas, las salidas y los ajustes apuntados; para corregirlas, un ajuste con lo que
+              hay de verdad. Al empezar un cultivo se descuenta lo que gasta.
+            </Ayuda>
+          }
+        >
+          {insumos.length === 0 ? (
+            <EstadoVacio
+              para="El inventario lleva lo que se gasta y se compra, y avisa de lo que baja de su mínimo."
+              accion={
+                <>
+                  {sugeridos.length > 0 ? (
+                    <BotonEnlace nativo href="#sugeridos">
+                      Empezar con la lista sugerida
+                    </BotonEnlace>
+                  ) : null}
+                  <BotonEnlace nativo href="#nuevo" variante="secundario">
+                    Dar de alta un insumo
                   </BotonEnlace>
-                ) : null}
-                <BotonEnlace nativo href="#nuevo" variante="secundario">
-                  Dar de alta un insumo
-                </BotonEnlace>
-              </>
-            }
-          >
-            Aún no hay insumos.
-          </EstadoVacio>
-        ) : (
-          <TablaDatos
-            titulo="Insumos"
-            columnas={columnas}
-            filas={insumos}
-            clave={(i) => i.id}
-            fila={(i) => ({ "data-insumo": i.id, "data-falta": i.falta ? "si" : "no" })}
-            url={{ ruta: "/inventario", parametros, ancla: "insumos" }}
-            opciones={{ prefijo: "ins", porPagina: 0 }}
-            buscar="Buscar un insumo"
-            acciones={(i) => (
-              <Link href={`/inventario/${i.id}`} className="pequeno" aria-label={`Ficha de ${i.nombre}`}>
-                Ficha
-              </Link>
-            )}
-          />
-        )}
-      </Seccion>
-
-      {equipo.length > 0 ? (
-        // En el móvil sale plegado: es lo que menos se mira y la página no se alarga.
-        <SeccionPlegable id="equipo" titulo="Equipo de las cajas" soloEstrecho>
-          <Seccion
-            id="equipo"
-            titulo="Equipo de las cajas"
-            className="inventario-insumos pila hueco-4"
-            ayuda={
-              <Ayuda>
-                Lo que monta cada caja, al día solo: la placa, los sensores y las piezas de su composición. «En uso» se
-                calcula; lo que se apunta son los repuestos, con su precio y, si quieres que entren en la lista de la compra,
-                un mínimo.
-              </Ayuda>
-            }
-          >
+                </>
+              }
+            >
+              Aún no hay insumos.
+            </EstadoVacio>
+          ) : (
             <TablaDatos
-              titulo="Equipo de las cajas"
-              columnas={columnasEquipo}
-              filas={equipo}
+              titulo="Insumos"
+              columnas={columnas}
+              filas={insumos}
               clave={(i) => i.id}
-              fila={(i) => ({ "data-equipo": i.equipo ?? "", "data-insumo": i.id, "data-falta": i.falta ? "si" : "no" })}
-              url={{ ruta: "/inventario", parametros, ancla: "equipo" }}
-              opciones={{ prefijo: "equ", porPagina: 0 }}
+              fila={(i) => ({ "data-insumo": i.id, "data-falta": i.falta ? "si" : "no" })}
+              url={{ ruta: "/inventario", parametros, ancla: "insumos" }}
+              opciones={{ prefijo: "ins", porPagina: 0 }}
+              buscar="Buscar un insumo"
               acciones={(i) => (
                 <Link href={`/inventario/${i.id}`} className="pequeno" aria-label={`Ficha de ${i.nombre}`}>
                   Ficha
                 </Link>
               )}
             />
-          </Seccion>
-        </SeccionPlegable>
-      ) : null}
+          )}
+        </Seccion>
 
-      {sugeridos.length > 0 ? (
-        <Plegable id="sugeridos" className="inventario-sugeridos" abierto={insumos.length === 0} resumen={insumos.length === 0 ? "Empezar con la lista sugerida" : `Lista sugerida (${sugeridos.length} que no tienes)`}>
-          <Ayuda>
-            Lo que suele hacer falta. Marca lo que uses, apunta cuánto hay y ajusta el mínimo; luego se edita cada uno en su
-            ficha.
-          </Ayuda>
-          <FormularioSugeridos
-            sugeridos={sugeridos.map((s) => ({
-              nombre: s.nombre,
-              categoria: s.categoria,
-              unidad: s.unidad,
-              minimo: s.minimo ?? 0,
-              notas: s.notas ?? "",
-              indice: INSUMOS_SUGERIDOS.indexOf(s),
-            }))}
-          />
-        </Plegable>
-      ) : null}
+        {equipo.length > 0 ? (
+          // En el móvil sale plegado: es lo que menos se mira y la página no se alarga.
+          <SeccionPlegable id="equipo" titulo="Equipo de las cajas" soloEstrecho>
+            <Seccion
+              id="equipo"
+              titulo="Equipo de las cajas"
+              className="inventario-insumos pila hueco-4"
+              ayuda={
+                <Ayuda>
+                  Lo que monta cada caja, al día solo: la placa, los sensores y las piezas de su composición. «En uso» se
+                  calcula; lo que se apunta son los repuestos, con su precio y, si quieres que entren en la lista de la compra,
+                  un mínimo.
+                </Ayuda>
+              }
+            >
+              <TablaDatos
+                titulo="Equipo de las cajas"
+                columnas={columnasEquipo}
+                filas={equipo}
+                clave={(i) => i.id}
+                fila={(i) => ({ "data-equipo": i.equipo ?? "", "data-insumo": i.id, "data-falta": i.falta ? "si" : "no" })}
+                url={{ ruta: "/inventario", parametros, ancla: "equipo" }}
+                opciones={{ prefijo: "equ", porPagina: 0 }}
+                acciones={(i) => (
+                  <Link href={`/inventario/${i.id}`} className="pequeno" aria-label={`Ficha de ${i.nombre}`}>
+                    Ficha
+                  </Link>
+                )}
+              />
+            </Seccion>
+          </SeccionPlegable>
+        ) : null}
 
-      <Plegable id="nuevo" className="inventario-nuevo" abierto={insumos.length === 0 && sugeridos.length === 0} resumen="Dar de alta un insumo">
-        <FormularioInsumo />
-      </Plegable>
+        <div className="inventario-plegados">
+          {sugeridos.length > 0 ? (
+            <Plegable id="sugeridos" className="inventario-sugeridos" abierto={insumos.length === 0} resumen={insumos.length === 0 ? "Empezar con la lista sugerida" : `Lista sugerida (${sugeridos.length} que no tienes)`}>
+              <Ayuda>
+                Lo que suele hacer falta. Marca lo que uses, apunta cuánto hay y ajusta el mínimo; luego se edita cada uno en su
+                ficha.
+              </Ayuda>
+              <FormularioSugeridos
+                sugeridos={sugeridos.map((s) => ({
+                  nombre: s.nombre,
+                  categoria: s.categoria,
+                  unidad: s.unidad,
+                  minimo: s.minimo ?? 0,
+                  notas: s.notas ?? "",
+                  indice: INSUMOS_SUGERIDOS.indexOf(s),
+                }))}
+              />
+            </Plegable>
+          ) : null}
 
-      <Plegable id="movimientos" className="inventario-movimientos" abierto={movimientosAbiertos || undefined} resumen={movimientos.length === MAXIMO_MOVIMIENTOS ? `Movimientos (los últimos ${movimientos.length})` : `Movimientos (${movimientos.length})`}>
-        <TablaMovimientos
-          movimientos={movimientos}
-          zona={zona}
-          url={{ ruta: "/inventario", parametros, ancla: "movimientos" }}
-          vacioAccion={
-            todos.length > 0 ? (
-              <BotonEnlace nativo href="#apuntar" variante="secundario">
-                Apuntar un movimiento
-              </BotonEnlace>
-            ) : (
-              <BotonEnlace nativo href="#nuevo" variante="secundario">
-                Dar de alta un insumo
-              </BotonEnlace>
-            )
-          }
-        />
-        <p className="meta">
-          Exportar a CSV: <a href={conRutaBase("/inventario/insumos.csv")} download>insumos</a> ·{" "}
-          <a href={conRutaBase("/inventario/movimientos.csv")} download>
-            movimientos
-          </a>
-        </p>
-      </Plegable>
+          <Plegable id="nuevo" className="inventario-nuevo" abierto={insumos.length === 0 && sugeridos.length === 0} resumen="Dar de alta un insumo">
+            <FormularioInsumo />
+          </Plegable>
 
-      {retirados.length > 0 ? (
-        <Plegable id="retirados" className="inventario-retirados" resumen={`Retirados (${retirados.length})`}>
-          <Ayuda>Ya no se usan: no salen en la lista ni en el alta de los cultivos, y sus movimientos se conservan.</Ayuda>
-          <ul className="lista-limpia pila">
-            {retirados.map((i) => (
-              <li key={i.id} className="fila" data-retirado={i.id}>
-                <Link href={`/inventario/${i.id}`}>{i.nombre}</Link>
-                <span className="meta"> · quedan {textoCantidad(i.existencias, i.unidad)}</span>
-                <form action={retirar}>
-                  <input type="hidden" name="id" value={i.id} />
-                  <input type="hidden" name="volver" value="1" />
-                  <Boton type="submit" variante="discreto" tamano="pequeno">
-                    Volver a usar
-                  </Boton>
-                </form>
-              </li>
-            ))}
-          </ul>
-        </Plegable>
-      ) : null}
+          <Plegable id="movimientos" className="inventario-movimientos" abierto={movimientosAbiertos || undefined} resumen={movimientos.length === MAXIMO_MOVIMIENTOS ? `Movimientos (los últimos ${movimientos.length})` : `Movimientos (${movimientos.length})`}>
+            <TablaMovimientos
+              movimientos={movimientos}
+              zona={zona}
+              url={{ ruta: "/inventario", parametros, ancla: "movimientos" }}
+              vacioAccion={
+                todos.length > 0 ? (
+                  <BotonEnlace nativo href="#apuntar" variante="secundario">
+                    Apuntar un movimiento
+                  </BotonEnlace>
+                ) : (
+                  <BotonEnlace nativo href="#nuevo" variante="secundario">
+                    Dar de alta un insumo
+                  </BotonEnlace>
+                )
+              }
+            />
+            <p className="meta">
+              Exportar a CSV: <a href={conRutaBase("/inventario/insumos.csv")} download>insumos</a> ·{" "}
+              <a href={conRutaBase("/inventario/movimientos.csv")} download>
+                movimientos
+              </a>
+            </p>
+          </Plegable>
+
+          {retirados.length > 0 ? (
+            <Plegable id="retirados" className="inventario-retirados" resumen={`Retirados (${retirados.length})`}>
+              <Ayuda>Ya no se usan: no salen en la lista ni en el alta de los cultivos, y sus movimientos se conservan.</Ayuda>
+              <ul className="lista-limpia pila">
+                {retirados.map((i) => (
+                  <li key={i.id} className="fila" data-retirado={i.id}>
+                    <Link href={`/inventario/${i.id}`}>{i.nombre}</Link>
+                    <span className="meta"> · quedan {textoCantidad(i.existencias, i.unidad)}</span>
+                    <form action={retirar}>
+                      <input type="hidden" name="id" value={i.id} />
+                      <input type="hidden" name="volver" value="1" />
+                      <Boton type="submit" variante="discreto" tamano="pequeno">
+                        Volver a usar
+                      </Boton>
+                    </form>
+                  </li>
+                ))}
+              </ul>
+            </Plegable>
+          ) : null}
+        </div>
+      </div>
     </>
   );
 }
