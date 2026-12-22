@@ -11,6 +11,7 @@ import { Campo } from "../componentes/campo";
 import { MensajeResultado } from "../componentes/compartidos";
 import { importar, type EstadoImportacion } from "./acciones";
 import { useAccionFormulario } from "@/app/componentes/usar-accion-formulario";
+import { RUTA_IMPORTAR_PERFILES } from "@/app/perfiles/ancla";
 import { conRutaBase } from "@/lib/ruta-base";
 
 export function ImportarReceta({ maximoBytes }: { maximoBytes: number }) {
@@ -21,7 +22,8 @@ export function ImportarReceta({ maximoBytes }: { maximoBytes: number }) {
     <form {...accion} className="pila" data-importar-receta>
       <p className="meta">
         El archivo .json que da «Descargar» en cada receta, de esta web o de otra. Se guarda como receta tuya; si ya hay
-        una con ese nombre, como copia. Sus perfiles propios tienen que existir aquí con el mismo nombre.
+        una con ese nombre, como copia. Sus perfiles propios tienen que existir aquí con el mismo nombre: tráelos antes con{" "}
+        <a href={conRutaBase(RUTA_IMPORTAR_PERFILES)}>«Importar» en Perfiles</a>.
       </p>
       <Campo etiqueta="Archivo de la receta (.json)" error={problema ? <span role="alert">{problema}</span> : undefined}>
         <input
@@ -62,6 +64,11 @@ export function ImportarReceta({ maximoBytes }: { maximoBytes: number }) {
               </p>
             ) : null}
           </>
+        ) : null}
+        {resultado?.faltaPerfil && !enviando ? (
+          <p data-falta-perfil>
+            <a href={conRutaBase(RUTA_IMPORTAR_PERFILES)}>Importar perfiles</a>
+          </p>
         ) : null}
       </MensajeResultado>
     </form>
