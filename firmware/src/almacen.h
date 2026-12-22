@@ -104,8 +104,14 @@ bool guardar_fuera_de_servicio(bool fuera);
 
 // Contraseña de la actualización por WiFi (POST /api/ota). Vacía si no hay o no vale.
 std::string leer_clave_ota();
+// La guarda y borra la marca de «quitada a propósito»: vuelve a haber contraseña.
 bool guardar_clave_ota(const std::string& clave);
-bool borrar_clave_ota();
+// La quita a propósito (portal o PUT /api/clave): primero deja la marca `ota_quitada`, para
+// que la `OTA_CLAVE` de secrets.h no se reinstale en el siguiente arranque, y después borra
+// la guardada. false = no se pudo y sigue habiendo la contraseña que había.
+bool quitar_clave_ota();
+// true si la contraseña se quitó a propósito y nadie ha vuelto a poner una.
+bool clave_ota_quitada();
 
 // Si la contraseña de actualización protege también las escrituras de la API (el token
 // de docs/api.md). Apagado de fábrica; sin contraseña no tiene efecto.

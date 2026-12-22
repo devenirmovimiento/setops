@@ -16,6 +16,9 @@ namespace actualizador {
 // el OTA desactivado.
 void iniciar(const std::string& clave);
 
+// PUT /api/clave: la contraseña nueva vale desde la siguiente subida; vacía desactiva el OTA.
+void cambiar_clave(const std::string& clave);
+
 // La subida en curso (o en reposo). Vive siempre.
 setops::ActualizacionOta& subida();
 

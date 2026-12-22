@@ -18,6 +18,10 @@ void iniciar(const std::string& nombre, const std::string& mac, const std::strin
 // setops-<nombre>.local sin tocar la WiFi. false si mDNS no ha vuelto a arrancar.
 bool cambiar_nombre(const std::string& nombre);
 
+// Cambia en marcha lo que el TXT de mDNS dice de `auth` (PUT /api/clave quita la contraseña
+// y con ella el token).
+void cambiar_auth(const std::string& auth);
+
 // Se llama en cada vuelta de loop().
 void atender(uint32_t ahora_ms);
 

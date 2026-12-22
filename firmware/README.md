@@ -214,6 +214,32 @@ ni tildes. En el mismo portal se puede quitar. También vale `OTA_CLAVE` en `sec
 primer arranque si no tiene ninguna, y a partir de ahí vale cualquier binario),
 que solo se usa si en el portal no hay ninguna.
 
+Desde el 0.30.0 también se cambia o se quita **sin tocar la placa**, con `PUT /api/clave`
+(capacidad `cambiar_clave`) y la contraseña actual; es lo que hace falta para entregar la
+caja a otra persona. Lo que no hace esa ruta es ponerla cuando no hay ninguna: eso sigue
+siendo cosa del portal. Tras 5 intentos seguidos con una contraseña que no es, deja de
+admitir intentos durante 60 s.
+
+```sh
+# Cambiarla
+curl -X PUT http://setops-caja1.local/api/clave \
+  -H 'Content-Type: application/json' -H "Authorization: Bearer $SETOPS_OTA_CLAVE" \
+  -d '{"nueva":"otra-clave-9876"}'
+# Quitarla
+curl -X PUT http://setops-caja1.local/api/clave \
+  -H 'Content-Type: application/json' -H "Authorization: Bearer $SETOPS_OTA_CLAVE" \
+  -d '{"nueva":null}'
+```
+
+**Quitada, no vuelve sola.** Al quitarla (en el portal o con `PUT /api/clave`) la placa
+guarda en la NVS una marca de «quitada a propósito» (`ota_quitada`): aunque el binario
+traiga `OTA_CLAVE` en `secrets.h`, no la reinstala en el siguiente arranque. La
+actualización por WiFi queda desactivada, la protección de los cambios se apaga, la prueba
+de salidas y el modo manual dejan de funcionar y, si se quita por la API (que no
+reinicia), lo que estuviera encendido a mano vuelve al control automático. Para volver a
+tener contraseña, escribe una en el portal: la marca se borra. Un firmware anterior al
+0.30.0 no conoce la marca y, si lleva `OTA_CLAVE`, la reinstala.
+
 Con una contraseña ya guardada en el portal, o con la de `secrets.h` como única, el
 formulario muestra el campo
 «Contraseña de actualización actual». Hay que escribirla para cambiar la contraseña,
@@ -222,8 +248,9 @@ contraseña»); se compara igual que en `POST /api/ota`. Si falta o no coincide,
 portal lo dice y **no guarda nada** de esa petición, tampoco la WiFi ni el nombre.
 También para cambiar la polaridad de una salida. Cambiar solo la WiFi, el nombre o el
 calentador no la pide. Desde el 0.27.1 la de `secrets.h` también cuenta: mientras sea la
-única, guardar otra en el portal (que mandaría sobre ella) pide escribirla. Lo que no se
-puede es quitarla desde el portal.
+única, guardar otra en el portal (que mandaría sobre ella) pide escribirla. Desde el
+0.30.0 también se puede quitar desde el portal, escribiéndola: la casilla «Quitar la
+contraseña y desactivar la actualización por WiFi» sale también con la de `secrets.h`.
 
 **Si se olvida la contraseña**, no hay forma de recuperarla desde la red ni desde el
 portal: hay que flashear por USB la **imagen completa** (`setops-firmware-X.Y.Z-completo.bin`
@@ -251,7 +278,8 @@ contraseña de la actualización (el «token» de [docs/api.md](../docs/api.md),
 la caja no cambia.
 
 - Hace falta una contraseña de actualización: sin ella el portal no deja marcar la
-  casilla, y al quitarla se apaga la protección.
+  casilla, y al quitarla se apaga la protección. Cambiar la contraseña (en el portal o
+  con `PUT /api/clave`) cambia también la que piden estos cambios.
 - `POST /api/prueba` (probar una salida) y `PUT /api/manual` (encender o apagar a mano) no
   dependen de esta casilla: piden la contraseña siempre, y sin contraseña de actualización
   no funcionan.

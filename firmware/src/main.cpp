@@ -413,19 +413,18 @@ setops::FichaPlaca ficha_placa() {
 }
 
 // Contraseña de la actualización por WiFi: la del portal (NVS) o, si no hay, la de
-// secrets.h. Vacía = OTA desactivado.
+// secrets.h, salvo que se haya quitado a propósito (portal o PUT /api/clave): entonces la de
+// secrets.h no vuelve. Vacía = OTA desactivado.
 std::string clave_ota() {
-  std::string clave = almacen::leer_clave_ota();
+  std::string fija;
 #ifdef OTA_CLAVE
-  if (clave.empty()) {
-    if (setops::clave_ota_valida(OTA_CLAVE)) {
-      clave = OTA_CLAVE;
-    } else {
-      Serial.println("[ota] OTA_CLAVE de secrets.h no vale (8 a 64 caracteres sin espacios)");
-    }
+  if (setops::clave_ota_valida(OTA_CLAVE)) {
+    fija = OTA_CLAVE;
+  } else {
+    Serial.println("[ota] OTA_CLAVE de secrets.h no vale (8 a 64 caracteres sin espacios)");
   }
 #endif
-  return clave;
+  return setops::clave_ota_vigente(almacen::leer_clave_ota(), fija, almacen::clave_ota_quitada());
 }
 
 void atender_boton(uint32_t ahora_ms) {
@@ -560,8 +559,10 @@ void setup() {
   // La contraseña de actualización de secrets.h se guarda en la NVS la primera vez: así una
   // placa flasheada por USB con ella queda lista para actualizarse por WiFi con cualquier
   // binario posterior, también uno compilado sin secrets.h. La del portal sigue mandando:
-  // si ya hay una guardada, no se toca.
-  if (nvs_abierta && almacen::leer_clave_ota().empty() && setops::clave_ota_valida(OTA_CLAVE)) {
+  // si ya hay una guardada, no se toca. Y si se quitó a propósito (marca `ota_quitada`), no
+  // vuelve: la caja entregada sin contraseña sigue sin ella aunque el binario la traiga.
+  if (nvs_abierta && setops::toca_guardar_clave_fija(almacen::leer_clave_ota(), OTA_CLAVE,
+                                                     almacen::clave_ota_quitada())) {
     if (almacen::guardar_clave_ota(OTA_CLAVE)) {
       Serial.println("[ota] Contraseña de actualización de secrets.h guardada en la placa");
     }
@@ -657,6 +658,20 @@ void setup() {
                                        : "[api] Las escrituras piden el token");
   // POST /api/prueba la pide siempre, con token o sin él.
   entorno.clave_actualizacion = clave;
+  // PUT /api/clave: primero queda guardado y solo entonces cambia lo que está en marcha
+  // (la subida de firmware y, si se quita, el `auth` de mDNS). Quitarla apaga también la
+  // casilla del token: sin contraseña no protege nada, y así no vuelve sola con la siguiente.
+  entorno.guardar_clave = [](const std::string& nueva) {
+    if (nueva.empty()) {
+      if (!almacen::quitar_clave_ota()) return false;
+      almacen::guardar_api_protegida(false);
+      red::cambiar_auth(setops::texto_auth(""));
+    } else if (!almacen::guardar_clave_ota(nueva)) {
+      return false;
+    }
+    actualizador::cambiar_clave(nueva);
+    return true;
+  };
   actualizador::iniciar(clave);
   entorno.ota = actualizador::info();
 

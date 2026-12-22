@@ -1,6 +1,6 @@
 // npm run simulador -- [--estaciones 2] [--nombre caja1] [--puerto 8081]
 //                      [--sin-calentador] [--fallo sht45|scd40] [--bus CODIGO] [--sin-agua] [--sin-rafagas] [--sin-nombre] [--sin-placa] [--sin-correccion]
-//                      [--sin-composicion] [--sin-salidas-extra] [--sin-hora] [--sin-manual] [--sin-autoajuste] [--sin-diagnostico-red] [--sin-ciclo] [--sin-correccion-sustrato] [--sin-rafagas-caja] [--salida-extra ID:FUNCION:PIN]
+//                      [--sin-composicion] [--sin-salidas-extra] [--sin-hora] [--sin-manual] [--sin-autoajuste] [--sin-diagnostico-red] [--sin-ciclo] [--sin-correccion-sustrato] [--sin-rafagas-caja] [--sin-cambiar-clave] [--salida-extra ID:FUNCION:PIN]
 //                      [--flotador-roto]
 //                      [--sensor-deposito] [--sin-deposito] [--sonda-sustrato] [--sin-ventilador-pwm]
 //                      [--reles] [--sin-polaridad]
@@ -119,6 +119,10 @@ Uso: npm run simulador -- [opciones]
                       atomizadores_reposo_s, 90), iguales de día y de noche. Con la
                       física de juguete, que pierde mucha humedad, esas ráfagas no llegan a
                       la consigna: usa --fisica realista o baja el reposo desde la API.
+  --sin-cambiar-clave Imita un firmware anterior al 0.30.0: sin la capacidad «cambiar_clave» ni
+                      PUT /api/clave. Sin esta opción, la contraseña de --clave-ota se cambia
+                      o se quita con esa ruta (en memoria: al volver a arrancar el simulador
+                      vale otra vez la de --clave-ota). También lo hace --sin-rafagas-caja.
   --salida-extra ID:FUNCION:PIN
                       La primera estación arranca con esa salida añadida (si no tiene otra
                       composición guardada), p. ej. «atomizador_c:humedad:13», «luz_1:luz:13»
@@ -210,6 +214,7 @@ const { values } = parseArgs({
     "sin-ciclo": { type: "boolean", default: false },
     "sin-correccion-sustrato": { type: "boolean", default: false },
     "sin-rafagas-caja": { type: "boolean", default: false },
+    "sin-cambiar-clave": { type: "boolean", default: false },
     "sesgo-sustrato": { type: "string" },
     "flotador-roto": { type: "boolean", default: false },
     "salida-extra": { type: "string", multiple: true, default: [] },
@@ -364,6 +369,7 @@ for (const [i, nombre] of nombres.entries()) {
     sinCorreccionSustrato: values["sin-correccion-sustrato"],
     // La 0.29.0, salvo que se pida la anterior (la clase, al revés: ver `conRafagasCaja`).
     conRafagasCaja: !values["sin-rafagas-caja"],
+    sinCambiarClave: values["sin-cambiar-clave"],
     flotadorRoto: values["flotador-roto"],
     ...(i === 0 ? { salidasExtra } : {}),
     ...(i === 0 && sesgoSht45 ? { sesgoSht45 } : {}),

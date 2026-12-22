@@ -453,6 +453,79 @@ void test_confirmacion_del_firmware_nuevo() {
   TEST_ASSERT_FALSE(normal.toca_confirmar(OTA_CONFIRMACION_S + 100));
 }
 
+void test_cambiar_la_clave_vale_desde_la_siguiente_subida() {
+  ActualizacionOta ota = nueva();
+  ota.cambiar_clave("otra-clave-9876");
+  TEST_ASSERT_TRUE(ota.habilitado());
+  // La vieja ya no abre.
+  espera_rechazo(ota, cabeceras(), 401, "no_autorizado");
+  TEST_ASSERT_EQUAL(0, escritor->inicios);
+  CabecerasOta c = cabeceras();
+  c.autorizacion = "Bearer otra-clave-9876";
+  // Quitarla desactiva el OTA; ni la última que valió abre.
+  ActualizacionOta quitada = nueva();
+  quitada.cambiar_clave("");
+  TEST_ASSERT_FALSE(quitada.habilitado());
+  espera_rechazo(quitada, cabeceras(), 403, "ota_desactivado");
+  // Con la nueva, la subida empieza.
+  TEST_ASSERT_TRUE(ota.empezar(c, 0));
+  ota.cortar();
+}
+
+void test_la_clave_de_secrets_no_vuelve_si_se_quito_a_proposito() {
+  const std::string guardada = "clave-guardada";
+  const std::string fija = "clave-de-secrets";
+  // La de la NVS manda siempre; la de secrets.h, solo sin ninguna guardada.
+  TEST_ASSERT_EQUAL_STRING("clave-guardada", clave_ota_vigente(guardada, fija, false).c_str());
+  TEST_ASSERT_EQUAL_STRING("clave-guardada", clave_ota_vigente(guardada, "", false).c_str());
+  TEST_ASSERT_EQUAL_STRING("clave-de-secrets", clave_ota_vigente("", fija, false).c_str());
+  TEST_ASSERT_EQUAL_STRING("", clave_ota_vigente("", "", false).c_str());
+  // Quitada a propósito: aunque el binario traiga OTA_CLAVE, no hay contraseña.
+  TEST_ASSERT_EQUAL_STRING("", clave_ota_vigente("", fija, true).c_str());
+  TEST_ASSERT_EQUAL_STRING("", clave_ota_vigente("", "", true).c_str());
+  // Una guardada después (el portal vuelve a poner una) vale aunque la marca siguiera ahí.
+  TEST_ASSERT_EQUAL_STRING("clave-guardada", clave_ota_vigente(guardada, fija, true).c_str());
+  // Lo que no vale como contraseña no cuenta.
+  TEST_ASSERT_EQUAL_STRING("clave-de-secrets", clave_ota_vigente("corta", fija, false).c_str());
+  TEST_ASSERT_EQUAL_STRING("", clave_ota_vigente("", "corta", false).c_str());
+
+  // Guardarla en la NVS en el arranque: solo la primera vez, nunca tras quitarla.
+  TEST_ASSERT_TRUE(toca_guardar_clave_fija("", fija, false));
+  TEST_ASSERT_FALSE(toca_guardar_clave_fija("", fija, true));
+  TEST_ASSERT_FALSE(toca_guardar_clave_fija(guardada, fija, false));
+  TEST_ASSERT_FALSE(toca_guardar_clave_fija(guardada, fija, true));
+  TEST_ASSERT_FALSE(toca_guardar_clave_fija("", "", false));
+  TEST_ASSERT_FALSE(toca_guardar_clave_fija("", "con espacio", false));
+}
+
+void test_freno_de_intentos() {
+  FrenoIntentos freno;
+  TEST_ASSERT_EQUAL(0, freno.espera_s(100));
+  for (uint32_t i = 0; i + 1 < INTENTOS_CLAVE_MAXIMOS; i++) freno.fallo(100 + i);
+  TEST_ASSERT_EQUAL(0, freno.espera_s(110));
+  freno.fallo(110);
+  TEST_ASSERT_EQUAL(INTENTOS_CLAVE_ESPERA_S, freno.espera_s(110));
+  TEST_ASSERT_EQUAL(1, freno.espera_s(110 + INTENTOS_CLAVE_ESPERA_S - 1));
+  TEST_ASSERT_EQUAL(0, freno.espera_s(110 + INTENTOS_CLAVE_ESPERA_S));
+  // Tras el freno hace falta otra tanda entera para volver a frenar.
+  uint32_t despues = 110 + INTENTOS_CLAVE_ESPERA_S;
+  for (uint32_t i = 0; i + 1 < INTENTOS_CLAVE_MAXIMOS; i++) freno.fallo(despues);
+  TEST_ASSERT_EQUAL(0, freno.espera_s(despues));
+  freno.fallo(despues);
+  TEST_ASSERT_EQUAL(INTENTOS_CLAVE_ESPERA_S, freno.espera_s(despues));
+  // Acertar pone la cuenta a cero.
+  FrenoIntentos otro;
+  for (uint32_t i = 0; i + 1 < INTENTOS_CLAVE_MAXIMOS; i++) otro.fallo(5);
+  otro.acierto();
+  otro.fallo(6);
+  TEST_ASSERT_EQUAL(0, otro.espera_s(6));
+  // El reloj de 32 bits da la vuelta sin dejar el freno puesto para siempre.
+  FrenoIntentos vuelta;
+  for (uint32_t i = 0; i < INTENTOS_CLAVE_MAXIMOS; i++) vuelta.fallo(0xFFFFFFF0u);
+  TEST_ASSERT_EQUAL(INTENTOS_CLAVE_ESPERA_S - 26, vuelta.espera_s(10));
+  TEST_ASSERT_EQUAL(0, vuelta.espera_s(INTENTOS_CLAVE_ESPERA_S));
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_clave_valida);
@@ -475,5 +548,8 @@ int main(int, char**) {
   RUN_TEST(test_fallo_al_empezar_a_escribir);
   RUN_TEST(test_cuerpo_mas_corto_o_mas_largo_que_lo_declarado);
   RUN_TEST(test_confirmacion_del_firmware_nuevo);
+  RUN_TEST(test_cambiar_la_clave_vale_desde_la_siguiente_subida);
+  RUN_TEST(test_la_clave_de_secrets_no_vuelve_si_se_quito_a_proposito);
+  RUN_TEST(test_freno_de_intentos);
   return UNITY_END();
 }

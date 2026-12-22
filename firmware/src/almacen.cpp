@@ -29,6 +29,9 @@ const char* const CLAVE_AJUSTES = "ajustes";
 const char* const CLAVE_CALENTADOR_ANTIGUA = "calentador";
 const char* const CLAVE_FUERA_DE_SERVICIO = "fuera_serv";
 const char* const CLAVE_OTA = "ota_clave";
+// Marca de «contraseña de actualización quitada a propósito»: con ella, la OTA_CLAVE de
+// secrets.h no se reinstala al arrancar. Clave propia: un firmware anterior no la lee.
+const char* const CLAVE_OTA_QUITADA = "ota_quitada";
 const char* const CLAVE_API_PROTEGIDA = "api_token";
 const char* const CLAVE_REGISTRO = "arranques";
 const char* const CLAVE_UPTIME = "uptime_s";
@@ -332,12 +335,24 @@ std::string leer_clave_ota() {
 
 bool guardar_clave_ota(const std::string& clave) {
   if (!setops::clave_ota_valida(clave)) return false;
-  return escribir_str(CLAVE_OTA, clave.c_str());
+  if (!escribir_str(CLAVE_OTA, clave.c_str())) return false;
+  if (leer_clave_ota() != clave) return false;
+  // Con una guardada la marca ya no pinta nada (la guardada manda): si no se pudiera borrar,
+  // no cambia qué contraseña vale.
+  if (preferencias.isKey(CLAVE_OTA_QUITADA)) borrar_clave(CLAVE_OTA_QUITADA);
+  return true;
 }
 
-bool borrar_clave_ota() {
-  return !preferencias.isKey(CLAVE_OTA) || preferencias.remove(CLAVE_OTA);
+bool quitar_clave_ota() {
+  // La marca va antes: sola no cambia nada (con una contraseña guardada no se mira), y así
+  // nunca hay un momento sin la guardada y sin la marca en el que la de secrets.h volvería.
+  if (!clave_ota_quitada() && !escribir_u8(CLAVE_OTA_QUITADA, 1)) return false;
+  if (!clave_ota_quitada()) return false;
+  if (preferencias.isKey(CLAVE_OTA) && !borrar_clave(CLAVE_OTA)) return false;
+  return !preferencias.isKey(CLAVE_OTA);
 }
+
+bool clave_ota_quitada() { return preferencias.getUChar(CLAVE_OTA_QUITADA, 0) == 1; }
 
 bool leer_api_protegida() { return preferencias.getBool(CLAVE_API_PROTEGIDA, false); }
 

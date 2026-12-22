@@ -552,6 +552,107 @@ Respuesta cambiar_nombre(const Peticion& peticion, Entorno& entorno) {
   return respuesta_nombre(nombre, !anunciado);
 }
 
+// Lee `nueva` del cuerpo de PUT /api/clave: obligatoria; un texto que valga como contraseña
+// de actualización (clave_ota_valida) o `null` para quitarla, que deja `nueva` vacía.
+// Cualquier otro campo es un error.
+bool leer_clave_nueva(JsonObjectConst cuerpo, std::string& nueva,
+                      std::vector<DetalleError>& errores) {
+  const char* const CAMPO = "nueva";
+  bool visto = false;
+  for (JsonPairConst par : cuerpo) {
+    if (std::strcmp(par.key().c_str(), CAMPO) != 0) {
+      errores.push_back({par.key().c_str(), "campo desconocido"});
+      continue;
+    }
+    visto = true;
+    if (par.value().isNull()) {
+      nueva.clear();
+    } else if (!par.value().is<const char*>()) {
+      errores.push_back({CAMPO, "debe ser un texto, o null para quitar la contraseña"});
+    } else if (!clave_ota_valida(par.value().as<const char*>())) {
+      errores.push_back({CAMPO, "debe tener de 8 a 64 caracteres, sin espacios ni tildes"});
+    } else {
+      nueva = par.value().as<const char*>();
+    }
+  }
+  if (!visto) errores.push_back({CAMPO, "falta"});
+  return errores.empty();
+}
+
+// Nunca lleva la contraseña: solo si hay una y lo que eso cambia en /api/info.
+Respuesta respuesta_clave(const Entorno& entorno) {
+  JsonDocument documento;
+  documento["clave"] = !entorno.clave_actualizacion.empty();
+  documento["auth"] = texto_auth(entorno.token);
+  documento["ota"]["habilitado"] = entorno.ota.habilitado;
+  return {200, serializar(documento), ""};
+}
+
+// PUT /api/clave. Pide siempre la contraseña de actualización en vigor, antes de mirar el
+// cuerpo, y frena los intentos fallidos: es la llave de todo lo demás (firmware, prueba de
+// salidas, modo manual, polaridad y, con la casilla del portal, el token).
+Respuesta cambiar_clave(const Peticion& peticion, Entorno& entorno) {
+  if (entorno.clave_actualizacion.empty()) {
+    return respuesta_error(403, "clave_desactivada",
+                           "Esta estación no tiene contraseña de actualización: no hay nada "
+                           "que cambiar por aquí. Se pone en el portal de configuración");
+  }
+  uint32_t ahora_s = entorno.reloj_s();
+  uint32_t espera_s = entorno.freno_clave.espera_s(ahora_s);
+  if (espera_s > 0) {
+    // Ni siquiera se compara: con el freno puesto, acertar tampoco vale.
+    Respuesta respuesta = respuesta_error(
+        429, "demasiados_intentos",
+        "Demasiados intentos con una contraseña que no es; no se ha cambiado nada. "
+        "Reintenta en " + std::to_string(espera_s) + " s");
+    respuesta.reintentar_s = espera_s;
+    return respuesta;
+  }
+  std::string clave;
+  bool hay_clave = peticion.tiene_autorizacion && token_bearer(peticion.autorizacion, clave);
+  // Se compara aunque no haya clave, para que los dos rechazos tarden lo mismo.
+  bool coincide = iguales_tiempo_constante(entorno.clave_actualizacion, clave);
+  if (!hay_clave || !coincide) {
+    entorno.freno_clave.fallo(ahora_s);
+    Respuesta respuesta = respuesta_error(
+        401, "no_autorizado",
+        "Falta la contraseña de actualización actual o no es correcta; no se ha cambiado nada");
+    respuesta.autenticar = "Bearer";
+    return respuesta;
+  }
+  entorno.freno_clave.acierto();
+
+  JsonDocument documento;
+  Respuesta error;
+  if (!leer_objeto_json(peticion, documento, error)) return error;
+
+  std::string nueva;
+  std::vector<DetalleError> errores;
+  if (!leer_clave_nueva(documento.as<JsonObjectConst>(), nueva, errores)) {
+    return respuesta_error(422, "clave_invalida",
+                           "La petición no vale; la contraseña sigue siendo la que era", errores);
+  }
+  // Pedir la que ya tiene no es un error ni gasta una escritura en la NVS.
+  if (nueva == entorno.clave_actualizacion) return respuesta_clave(entorno);
+  if (!entorno.guardar_clave || !entorno.guardar_clave(nueva)) {
+    return error_al_guardar(
+        entorno, "No se pudo guardar el cambio; la contraseña sigue siendo la que era");
+  }
+  // Desde la siguiente petición vale la nueva. El token de las escrituras es esa misma
+  // contraseña: si estaba activado pasa a ser la nueva, y sin contraseña se apaga.
+  if (!entorno.token.empty()) entorno.token = nueva;
+  entorno.clave_actualizacion = nueva;
+  entorno.ota.habilitado = !nueva.empty();
+  if (nueva.empty()) {
+    // Sin contraseña ya no se puede volver a `auto` por PUT /api/manual ni cortar una prueba
+    // con otra: nada que se haya encendido a mano puede quedarse así. Todo vuelve al lazo,
+    // como tras el reinicio con el que el portal la quita.
+    if (entorno.manual != nullptr) *entorno.manual = ModosManuales();
+    if (entorno.prueba != nullptr && entorno.reloj_ms) entorno.prueba->cortar(entorno.reloj_ms());
+  }
+  return respuesta_clave(entorno);
+}
+
 // Un entero dentro de [minimo, maximo]; si no, apunta el motivo en `errores`.
 bool leer_entero(JsonVariantConst valor, const char* campo, uint32_t minimo, uint32_t maximo,
                  uint32_t& destino, std::vector<DetalleError>& errores) {
@@ -1022,6 +1123,13 @@ Respuesta atender(const Peticion& peticion, Entorno& entorno) {
   if (ruta == "/api/nombre") {
     if (metodo != "PUT") return metodo_no_permitido("PUT", "Esta ruta solo admite PUT");
     return cambiar_nombre(peticion, entorno);
+  }
+  if (ruta == "/api/clave") {
+    if (metodo != "PUT") return metodo_no_permitido("PUT", "Esta ruta solo admite PUT");
+    if (!entorno.reloj_s) {
+      return respuesta_error(503, "ocupado", "La estación está arrancando; reintenta en unos segundos");
+    }
+    return cambiar_clave(peticion, entorno);
   }
   if (ruta == "/api/prueba") {
     if (metodo != "POST") return metodo_no_permitido("POST", "Esta ruta solo admite POST");

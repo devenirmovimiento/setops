@@ -156,6 +156,11 @@ export const CAPACIDADES = {
    * `/api/ajustes` y `sensores.sustrato.medido` en `GET /api/estado` (firmware 0.28.0).
    */
   correccion_sustrato: "correccion_sustrato",
+  /**
+   * `PUT /api/clave`: cambiar o quitar la contraseña de actualización de la caja sin pasar por
+   * el portal, con la actual (firmware 0.30.0).
+   */
+  cambiar_clave: "cambiar_clave",
 } as const;
 
 /** Rango de `referencia_ppm` en `POST /api/calibracion/co2`. */

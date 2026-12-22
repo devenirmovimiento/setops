@@ -17,6 +17,7 @@
 #include "funciones.h"
 #include "historial.h"
 #include "hora.h"
+#include "intentos.h"
 #include "placa.h"
 
 namespace setops {
@@ -114,6 +115,8 @@ constexpr const char* CICLO = "ciclo";
 // `correccion_sustrato_c` en /api/ajustes: lo que se suma a la lectura de la sonda del
 // sustrato, y `sensores.sustrato.medido` (sin corregir) en GET /api/estado
 constexpr const char* CORRECCION_SUSTRATO = "correccion_sustrato";
+// PUT /api/clave: cambiar o quitar la contraseña de actualización sin pasar por el portal
+constexpr const char* CAMBIAR_CLAVE = "cambiar_clave";
 }  // namespace capacidad
 
 constexpr const char* const CAPACIDADES[] = {capacidad::CONSIGNAS, capacidad::OTA,
@@ -144,7 +147,8 @@ constexpr const char* const CAPACIDADES[] = {capacidad::CONSIGNAS, capacidad::OT
                                              capacidad::AUTOAJUSTE_RAFAGA,
                                              capacidad::DIAGNOSTICO_RED,
                                              capacidad::CICLO,
-                                             capacidad::CORRECCION_SUSTRATO};
+                                             capacidad::CORRECCION_SUSTRATO,
+                                             capacidad::CAMBIAR_CLAVE};
 
 // Rango de `referencia_ppm` en POST /api/calibracion/co2. Por debajo de 400 ppm no hay
 // aire real; por encima de 2000 ppm ya no es una referencia fiable para calibrar.
@@ -180,6 +184,7 @@ struct Respuesta {
   std::string cuerpo;
   std::string allow;  // cabecera Allow; vacía si no lleva
   std::string autenticar;  // cabecera WWW-Authenticate; vacía si no lleva
+  uint32_t reintentar_s = 0;  // cabecera Retry-After, en segundos; 0 si no lleva
 };
 
 struct Identidad {
@@ -244,6 +249,13 @@ struct Entorno {
   // token de las escrituras; vacía = no se puede probar ninguna salida ni cambiar la
   // polaridad por la API. No sale en ninguna respuesta.
   std::string clave_actualizacion;
+  // Cambiar o quitar esa contraseña (PUT /api/clave). `guardar_clave` la persiste en la NVS
+  // (`nueva` vacía = quitarla, con la marca de «quitada a propósito» para que la de secrets.h
+  // no vuelva) y la lleva a POST /api/ota y al anuncio de mDNS; false = no se pudo guardar y
+  // no cambia nada. `clave_actualizacion`, `token` y `ota.habilitado` los pone al día la API.
+  // `freno_clave` cuenta los intentos fallidos de esa ruta, con el reloj `reloj_s`.
+  std::function<bool(const std::string& nueva)> guardar_clave;
+  FrenoIntentos freno_clave;
   // Modo manual de las cuatro salidas de siempre (GET y PUT /api/manual); el lazo lo mira en
   // cada ciclo. En RAM. PUT pide siempre `clave_actualizacion`, como POST /api/prueba.
   ModosManuales* manual = nullptr;
@@ -286,8 +298,8 @@ struct Entorno {
 };
 
 // true si esa petición cambia algo en la estación y por tanto pide el token cuando lo hay.
-// `POST /api/ota` y `POST /api/prueba` no pasan por aquí: siempre piden la contraseña de
-// actualización (ota.h y `Entorno::clave_actualizacion`).
+// `POST /api/ota`, `POST /api/prueba`, `PUT /api/manual` y `PUT /api/clave` no pasan por
+// aquí: siempre piden la contraseña de actualización (ota.h y `Entorno::clave_actualizacion`).
 bool es_escritura(const std::string& metodo, const std::string& ruta);
 
 // El token que protege las escrituras: la contraseña de actualización si la protección

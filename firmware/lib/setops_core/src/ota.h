@@ -9,6 +9,7 @@
 
 #include <functional>
 #include <string>
+#include <utility>
 
 #include "api.h"
 
@@ -33,6 +34,17 @@ constexpr const char* TIPO_BINARIO = "application/octet-stream";
 
 // De 8 a 64 caracteres ASCII imprimibles y sin espacios (viaja en una cabecera HTTP).
 bool clave_ota_valida(const std::string& clave);
+
+// La contraseña que vale al arrancar. `guardada` es la de la NVS (la del portal o la de
+// `PUT /api/clave`) y manda siempre; `fija`, la `OTA_CLAVE` de secrets.h con la que se compiló
+// (vacía si no hay o no vale), que solo cuenta sin ninguna guardada y si `quitada` es false:
+// con la marca de «quitada a propósito» de la NVS no vuelve aunque el binario la traiga.
+// Vacía = sin contraseña (OTA desactivado).
+std::string clave_ota_vigente(const std::string& guardada, const std::string& fija, bool quitada);
+
+// true si en este arranque hay que guardar en la NVS la de secrets.h: la primera vez, sin
+// ninguna guardada y sin la marca de «quitada a propósito».
+bool toca_guardar_clave_fija(const std::string& guardada, const std::string& fija, bool quitada);
 
 // Compara sin salir en la primera diferencia, para que el tiempo de respuesta no
 // diga cuántos caracteres del principio se han acertado.
@@ -89,6 +101,8 @@ class ActualizacionOta {
                    std::function<void()> alimentar_perro = nullptr);
 
   bool habilitado() const { return !clave_.empty(); }
+  // `PUT /api/clave`: la contraseña nueva vale desde la siguiente subida; vacía la desactiva.
+  void cambiar_clave(std::string clave) { clave_ = std::move(clave); }
   Fase fase() const { return fase_; }
   // true mientras el lazo de control debe estar parado con todo apagado.
   bool en_curso() const { return fase_ == Fase::Recibiendo || fase_ == Fase::Descartando; }
