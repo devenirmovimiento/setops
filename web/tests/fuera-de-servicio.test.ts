@@ -40,10 +40,13 @@ const MIN = 60_000;
 
 /** Caja seca, fría y cargada de CO₂: en servicio lo tendría todo encendido. */
 function cajaQueLoPideTodo(e: EstacionSimulada): void {
-  e.humedad_pct = 70;
-  e.temperatura_c = 15;
-  e.co2_ppm = 1500;
-  e.paso(1);
+  // Si pilla a los atomizadores en el reposo de una ráfaga, hasta que empiece la siguiente.
+  do {
+    e.humedad_pct = 70;
+    e.temperatura_c = 15;
+    e.co2_ppm = 1500;
+    e.paso(1);
+  } while (e.actuadores.atomizador_a.motivo === "reposo");
 }
 
 function encendidos(e: EstacionSimulada): string[] {

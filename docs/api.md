@@ -1097,7 +1097,9 @@ Host: setops-caja1.local
     segundo de niebla) se promedia con la anterior; la primera sustituye a la inicial, y una
     medida no mueve la ganancia más del doble o la mitad. No se aprende de una ráfaga cortada
     por una pausa, el SHT45 caído, el modo manual o una prueba de salidas, ni de una de menos
-    de 2 s.
+    de 2 s. Tampoco (desde el 0.30.1) de un ciclo en el que haya funcionado un ventilador de
+    extracción, sea por la renovación (la del arranque coincide con la primera ráfaga), por el
+    CO₂, a mano o en prueba: seca la caja mientras se mide y la ganancia saldría de menos.
   
   Solo añade apagado: el tiempo máximo, la pausa de seguridad, `sin_efecto`, el SHT45 caído y
   el depósito sin agua siguen igual. Lo aprendido va en el grupo `autoajuste` de

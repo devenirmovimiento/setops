@@ -23,13 +23,15 @@ struct CajaSimulada {
   double humedad = 69.0;
   double ganancia = 0.6;
   double perdida = 0.01;
+  double perdida_ventilando = 0.0;  // lo que se lleva de más un ventilador de extracción
   std::deque<bool> camino = std::deque<bool>(15, false);  // la niebla de camino al sensor
 
-  void paso(bool nebulizando) {
+  void paso(bool nebulizando, bool ventilando = false) {
     camino.push_back(nebulizando);
     const bool llega = camino.front();
     camino.pop_front();
-    humedad = std::min(100.0, humedad + (llega ? ganancia : 0.0) - perdida);
+    humedad = std::min(100.0, humedad + (llega ? ganancia : 0.0) - perdida -
+                                  (ventilando ? perdida_ventilando : 0.0));
   }
 };
 
@@ -244,6 +246,40 @@ void test_el_tiempo_maximo_sigue_mandando_con_el_autoajuste() {
   TEST_ASSERT_TRUE(bloqueos >= 1);
 }
 
+void test_la_renovacion_del_arranque_no_falsea_la_primera_medida() {
+  // Caja seca recién arrancada: la primera ráfaga coincide con la renovación del arranque y
+  // el ventilador se lleva la niebla mientras se mide. Aprendiendo de ese ciclo la ganancia
+  // caía al mínimo (la primera medida sustituye a la inicial sin límite) y la ráfaga
+  // siguiente iba al máximo.
+  LazoControl lazo;
+  CajaSimulada caja;
+  caja.humedad = 50.0;
+  caja.perdida_ventilando = 0.7;
+  Consignas c = consignas_de_prueba();
+  bool nebulizando = false;
+  bool ventilando = false;
+  bool hubo_renovacion = false;
+  double maximo = 0;
+  double ganancia_minima = GANANCIA_INICIAL_PCT_S;
+  for (uint32_t t = 0; t < 1800; t++) {
+    caja.paso(nebulizando, ventilando);
+    EntradasControl e = entradas_con(caja.humedad, true);
+    e.ahora_s = t;
+    const SalidasControl& s = lazo.actualizar(e, c);
+    nebulizando = s.atomizador_a.encendido || s.atomizador_b.encendido;
+    ventilando = s.ventilador.encendido;
+    hubo_renovacion = hubo_renovacion || ventilando;
+    maximo = std::max(maximo, caja.humedad);
+    ganancia_minima = std::min(ganancia_minima, lazo.autoajuste().ganancia_pct_s());
+  }
+  TEST_ASSERT_TRUE(hubo_renovacion);
+  TEST_ASSERT_TRUE(lazo.autoajuste().aprendida());
+  // Nunca cae al mínimo: aprende la de la caja con el ventilador ya parado.
+  TEST_ASSERT_TRUE(ganancia_minima > 0.3);
+  TEST_ASSERT_DOUBLE_WITHIN(0.15, 0.55, lazo.autoajuste().ganancia_pct_s());
+  TEST_ASSERT_TRUE(maximo <= 85.0);
+}
+
 void test_lo_encendido_a_mano_no_cuenta_para_aprender() {
   LazoControl lazo;
   Consignas c = consignas_de_prueba();
@@ -269,6 +305,7 @@ int main(int, char**) {
   RUN_TEST(test_con_la_rafaga_de_fabrica_sin_autoajuste_se_pasa_menos_que_la_niebla_seguida);
   RUN_TEST(test_con_autoajuste_deja_de_pedir_al_llegar_al_objetivo);
   RUN_TEST(test_el_tiempo_maximo_sigue_mandando_con_el_autoajuste);
+  RUN_TEST(test_la_renovacion_del_arranque_no_falsea_la_primera_medida);
   RUN_TEST(test_lo_encendido_a_mano_no_cuenta_para_aprender);
   return UNITY_END();
 }
