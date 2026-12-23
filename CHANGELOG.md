@@ -9,6 +9,13 @@ publica: [docs/publicar.md](docs/publicar.md).
 
 ## Sin publicar
 
+- (firmware 0.30.1) **El autoajuste de la ráfaga no aprende con el ventilador en marcha.** La
+  renovación de aire del arranque coincidía con la primera ráfaga de niebla: el ventilador secaba
+  la caja mientras se medía, la subida salía casi nula y, como la primera medida sustituye a la
+  inicial, la ganancia caía al mínimo y la ráfaga siguiente iba al máximo, con la humedad por
+  encima de la consigna. Ahora un ciclo en el que haya funcionado un ventilador de extracción
+  (renovación, CO₂, a mano o en prueba) no cuenta, como ya pasaba con la pausa o el modo manual.
+  Las salvaguardas no cambian. El simulador de la web hace lo mismo.
 - (web) **La demo imita el firmware 0.30.0.** Las cajas simuladas del modo demo llevan la ráfaga y el
   reposo de la niebla en «Ajustes de la instalación» (30 s cada 90, de fábrica) y no en las consignas,
   y enseñan «Contraseña de la caja». El simulador lo imita ya de fábrica también desde los tests.

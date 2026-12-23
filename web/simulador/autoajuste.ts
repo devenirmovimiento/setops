@@ -71,7 +71,10 @@ export class AutoajusteRafaga {
     this.ciclos++;
   }
 
-  /** Algo ajeno a la ráfaga (pausa, SHT45 caído, modo manual, prueba): el ciclo no cuenta. */
+  /**
+   * Algo ajeno a la ráfaga (pausa, SHT45 caído, modo manual, prueba, un ventilador de
+   * extracción en marcha): el ciclo no cuenta.
+   */
   cancelar(): void {
     this.abierto = false;
   }
