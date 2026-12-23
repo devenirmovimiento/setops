@@ -407,7 +407,15 @@ const SalidasControl& LazoControl::actualizar(const EntradasControl& entradas,
       por_otro = por_otro || nebuliza_por_otro(salidas_.extras[i].estado);
       por_el_lazo = por_el_lazo || nebuliza_por_el_lazo(salidas_.extras[i].estado);
     }
-    if (por_otro) {
+    // Con un ventilador de extracción en marcha (la renovación del arranque y las periódicas,
+    // el CO2, a mano o en prueba) la caja se seca mientras se mide y la subida sale de menos:
+    // de ese ciclo tampoco se aprende. La ráfaga en curso sigue con su duración.
+    bool extrayendo = salidas_.ventilador.encendido;
+    for (int i = 0; i < cuantas_extras_; i++) {
+      if (config_extras_[i].funcion != Funcion::Extraccion) continue;
+      extrayendo = extrayendo || salidas_.extras[i].estado.encendido;
+    }
+    if (por_otro || extrayendo) {
       autoajuste_.cancelar();
     } else {
       autoajuste_.observar(entradas.humedad_pct, por_el_lazo, ahora, reposo);

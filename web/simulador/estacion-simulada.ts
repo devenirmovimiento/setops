@@ -2602,12 +2602,14 @@ export class EstacionSimulada {
     const reposo_s = Math.min(autoajuste && reposoPedido_s <= 0 ? REPOSO_AUTO_S : reposoPedido_s, c.tiempos_maximos.pausa_s - 1);
     const conRafagas = sht && reposo_s > 0;
     // Lo que hicieron los atomizadores desde el ciclo anterior. A mano o en una prueba, la
-    // medida no vale.
+    // medida no vale. Tampoco con un ventilador de extracción en marcha (la renovación del
+    // arranque y las periódicas, el CO₂, a mano o en prueba): seca la caja mientras se mide.
     if (autoajuste && conRafagas) {
       const nebulizando = [atomizador_a, atomizador_b, ...this.extras.filter((e) => e.funcion === "humedad").map((e) => e.a)].filter(
         (a) => a.encendido,
       );
-      if (nebulizando.some((a) => a.motivo === MOTIVO_MANUAL || a.motivo === MOTIVO_PRUEBA)) this.aprendido.cancelar();
+      const extrayendo = ventilador.encendido || this.extras.some((e) => e.funcion === "extraccion" && e.a.encendido);
+      if (extrayendo || nebulizando.some((a) => a.motivo === MOTIVO_MANUAL || a.motivo === MOTIVO_PRUEBA)) this.aprendido.cancelar();
       else this.aprendido.observar(lectura.humedad_pct, nebulizando.length > 0, this.uptime_s, reposo_s);
     } else {
       this.aprendido.cancelar();

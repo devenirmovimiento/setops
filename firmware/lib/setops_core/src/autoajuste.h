@@ -11,6 +11,9 @@
 // - Al acabar: ganancia medida = lo que subió (máximo − humedad al empezar) / segundos de
 //   niebla, y la ganancia pasa a la media con la anterior (PESO_MEDIDA). La primera medida
 //   sustituye a la inicial, que es alta a propósito: sin saber nada, ráfagas cortas.
+// - No se aprende de un ciclo en el que haya funcionado un ventilador de extracción (la
+//   renovación del arranque coincide con la primera ráfaga): seca la caja mientras se mide y
+//   la ganancia saldría de menos, con la ráfaga siguiente demasiado larga.
 //
 // Solo acorta la niebla: el tiempo máximo, la pausa de seguridad, `sin_efecto`, el SHT45
 // caído y el depósito sin agua siguen igual (control.cpp). La ganancia vive en RAM: tras un
@@ -47,7 +50,8 @@ class AutoajusteRafaga {
   // atomizadores desde la llamada anterior. Cuando llevan `reposo_s` apagados tras la
   // niebla, cierra el ciclo y aprende.
   void observar(double humedad, bool atomizando, uint32_t ahora_s, uint32_t reposo_s);
-  // Algo ajeno a la ráfaga (pausa, SHT45 caído, modo manual, prueba): el ciclo no cuenta.
+  // Algo ajeno a la ráfaga (pausa, SHT45 caído, modo manual, prueba, un ventilador de
+  // extracción en marcha): el ciclo no cuenta.
   void cancelar() { abierto_ = false; }
 
   double ganancia_pct_s() const { return ganancia_; }
