@@ -9,9 +9,9 @@
 // pruebas. Todo lo que dice el dibujo está también en texto: el pie (qué salidas hay, sensores
 // y depósito) y, al lado, la lista de salidas (`EstadoActuador`). Sin JavaScript: es SVG
 // pintado en el servidor y el motivo sale con CSS. En estrecho (el móvil), los rótulos no
-// encogen con el dibujo (miden 12 px de pantalla, con `--unidades-por-px`) y, con `menus`, las
-// piezas dejan de ser botones: no caben 44 px por pieza sin pisar la vecina, y la pista remite a
-// la lista de salidas. Estilos en estilos/componentes/actuadores.css.
+// encogen con el dibujo (miden 12 px de pantalla, con `--unidades-por-px`). En estrecho y en
+// cualquier pantalla táctil (una tablet), con `menus`, las piezas dejan de ser botones: no caben
+// 44 px por pieza sin pisar la vecina, y la pista remite a la lista de salidas. Estilos en estilos/componentes/actuadores.css.
 
 import { useId, type CSSProperties } from "react";
 import {
@@ -30,7 +30,7 @@ import { MenuSalida } from "./menu-salida";
 
 /** Radio del círculo de cada pieza. */
 const R = 15;
-/** Lo que se toca para abrir el menú de una pieza: su círculo y su rótulo (44 px en un móvil). */
+/** Lo que se toca para abrir el menú de una pieza: su círculo y su rótulo (con ratón: en táctil no se toca). */
 const ZONA = 58;
 /** Tamaños de letra, en unidades del viewBox (se escalan con la figura): rótulos y franja del motivo. */
 const ROTULO = 10;
@@ -210,8 +210,8 @@ export function EsquemaCaja({
             {menus ? "Toca una pieza para encenderla, apagarla o probarla" : "Toca o enfoca una pieza para ver por qué está así"}
           </text>
         ) : null}
-        {/* En estrecho las piezas quedan demasiado juntas para tocarlas una a una (los tres
-            atomizadores, a unos 30 px): el dibujo deja de ser tocable y remite a la lista,
+        {/* En estrecho o en una pantalla táctil las piezas quedan demasiado juntas para tocarlas
+            una a una (los tres atomizadores, a 30-50 px): el dibujo deja de ser tocable y remite a la lista,
             que abre el mismo menú. Se elige con CSS, así que vale sin JavaScript. */}
         {conMenus ? (
           <text
@@ -223,7 +223,7 @@ export function EsquemaCaja({
             textAnchor="middle"
             aria-hidden="true"
           >
-            Toca una salida en la lista de abajo
+            Toca una salida en la lista<tspan className="pista-lista-abajo"> de abajo</tspan>
           </text>
         ) : null}
       </svg>

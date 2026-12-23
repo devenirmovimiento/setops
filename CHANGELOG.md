@@ -12,6 +12,10 @@ publica: [docs/publicar.md](docs/publicar.md).
 - (web) **Las medidas de la vista de pared no se montan en un hueco estrecho.** Cuando el estado o
   el objetivo no caben junto al nombre o la cifra (una columna estrecha en una pantalla alta), bajan
   a su propia línea. Se veía en el ejemplo de «Medida» del catálogo a 390 px.
+- (web) **En una tablet, el dibujo de la caja ya no abre el menú de la salida vecina.** Las piezas
+  del dibujo de «Ahora» quedan demasiado juntas para el dedo (los tres atomizadores se pisaban),
+  así que en cualquier pantalla táctil, como ya pasaba en el móvil, el dibujo no se toca y su
+  pista remite a la lista de salidas, que abre el mismo menú. Con ratón no cambia.
 - (web) **El simulador ajusta la ráfaga de niebla como el firmware.** El lazo simulado calcula cada
   ráfaga y aprende cuánto sube la humedad (el grupo `autoajuste` del estado ya no son valores
   fijos), y la niebla tarda unos segundos en llegar al sensor. La caja de juguete pierde menos
