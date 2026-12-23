@@ -79,8 +79,9 @@ export function CatalogoEstadoActuador() {
           (Auto, Encendido, Apagado) y las dos pruebas de esa salida, con lo que no se puede ahora y por qué (
           <code>opcionesSalida</code>, <code>src/lib/menu-salida.ts</code>). Lo lleva cada salida en «Ahora» y en la
           tabla «Salidas» de «Placa y composición». En un hueco estrecho (el móvil), la lista va en una línea por
-          salida y el dibujo mantiene su letra a 12 px de pantalla, pero sus piezas dejan de ser botones: no caben
-          44 px por pieza sin pisar la vecina, y su pista remite a la lista.
+          salida y el dibujo mantiene su letra a 12 px de pantalla. Ahí, y en
+          cualquier pantalla táctil (una tablet), sus piezas dejan de ser botones: no caben 44 px por pieza sin
+          pisar la vecina, y su pista remite a la lista.
         </>
       }
     >

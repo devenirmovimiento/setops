@@ -9,6 +9,8 @@
 // - A 390 px, la lista de las ocho salidas, una línea por salida, mide menos de 500 px con los
 //   detalles cerrados; el detalle sigue abriéndose debajo.
 // - A 320 px, «Ventilador interior» cabe en su fila: su estado se lee entero.
+// - En una tablet táctil de 1024 × 768, el dibujo tampoco se toca (`pointer: coarse`) y la lista
+//   abre los menús.
 // - A 1440 px, «Ahora» es el de antes: letra del atributo, cada pieza con su menú y la pista de
 //   tocar las piezas.
 //
@@ -57,9 +59,9 @@ afterAll(async () => {
 });
 
 /** «Ahora» de la caja1 en un móvil (táctil) o en un escritorio de `ancho` px. */
-async function abrir(ancho: number, movil: boolean): Promise<{ p: Page; cerrar: () => Promise<void> }> {
+async function abrir(ancho: number, movil: boolean, alto = 2400): Promise<{ p: Page; cerrar: () => Promise<void> }> {
   // Alto de sobra: las capturas no quedan tapadas por la cabecera pegada.
-  const ctx = await navegador!.newContext({ viewport: { width: ancho, height: 2400 }, isMobile: movil, hasTouch: movil, locale: "es-ES" });
+  const ctx = await navegador!.newContext({ viewport: { width: ancho, height: alto }, isMobile: movil, hasTouch: movil, locale: "es-ES" });
   const p = await ctx.newPage();
   await p.goto(`${e.url}/estaciones/${caja1}`, { waitUntil: "load" });
   await p.waitForLoadState("networkidle").catch(() => {});
@@ -220,6 +222,48 @@ describe("«Ahora» en un móvil de 320 px", () => {
       expect(await p.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
       const pequenos = (await textosDibujo(p)).filter((t) => t.px < 11).map((t) => t.texto);
       expect(pequenos).toEqual([]);
+    } finally {
+      await cerrar();
+    }
+  });
+});
+
+describe("«Ahora» en una tablet táctil de 1024 × 768", () => {
+  it.skipIf(!navegador)("el dibujo no se toca y su pista remite a la lista, que abre el menú de cada salida", { timeout: 120_000 }, async () => {
+    const { p, cerrar } = await abrir(1024, true, 768);
+    try {
+      await capturar(p, "1024-tactil");
+      expect(await p.evaluate(() => matchMedia("(pointer: coarse)").matches)).toBe(true);
+      const figura = p.locator("[data-ahora-caja] figure[data-esquema-caja]");
+      // El contenido es ancho: no vale la regla del móvil, sino la de pantalla táctil.
+      expect(await p.locator("main").evaluate((m) => m.clientWidth / parseFloat(getComputedStyle(document.documentElement).fontSize))).toBeGreaterThan(40);
+      const botones = figura.locator("[data-abrir-menu-pieza]");
+      expect(await botones.count()).toBe(8);
+      for (const b of await botones.all()) expect(await b.isVisible()).toBe(false);
+      expect(await figura.getByRole("button").count()).toBe(0);
+      expect(await figura.locator('[data-pista-esquema="dibujo"]').isVisible()).toBe(false);
+      const pista = figura.locator('[data-pista-esquema="lista"]');
+      expect(await pista.isVisible()).toBe(true);
+      expect(await pista.locator("tspan").evaluate((t) => getComputedStyle(t).display)).toBe("none");
+      // Tocar una pieza no abre nada ni quita la pista.
+      await figura.locator('[data-pieza="luz"] > circle').tap();
+      expect(await p.locator("[data-panel-salida]:popover-open").count()).toBe(0);
+      expect(await pista.evaluate((t) => getComputedStyle(t).opacity)).toBe("1");
+      // La lista sí: cada salida con su menú, de 44 px y sin pisar la vecina.
+      const zonas = [];
+      for (const b of await p.locator("#lista-salidas [data-abrir-menu-salida]").all()) zonas.push((await b.boundingBox())!);
+      expect(zonas.length).toBe(8);
+      for (const [i, a] of zonas.entries()) {
+        expect(a.height).toBeGreaterThanOrEqual(TOQUE - 0.5);
+        expect(a.width).toBeGreaterThanOrEqual(TOQUE - 0.5);
+        for (const b of zonas.slice(i + 1)) {
+          const ancho = Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x);
+          const alto = Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y);
+          expect(ancho > 0.5 && alto > 0.5, "dos zonas de la lista se pisan").toBe(false);
+        }
+      }
+      await p.locator('#lista-salidas [data-abrir-menu-salida="ventilador_int"]').tap();
+      await expect.poll(() => p.locator('#lista-salidas [data-panel-salida="ventilador_int"]').isVisible()).toBe(true);
     } finally {
       await cerrar();
     }
