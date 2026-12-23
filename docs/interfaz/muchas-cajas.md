@@ -47,15 +47,18 @@ Máquina: 12th Gen Intel(R) Core(TM) i9-12900H (20 hilos), Node v22.23.4.
 
 | Página | Primera petición | Mediana | Máximo | HTML |
 |---|---:|---:|---:|---:|
-| `/inicio` | 365 ms | 161 ms | 254 ms | 1148 kB |
-| `/estaciones` | 602 ms | 455 ms | 465 ms | 2115 kB |
-| `/cultivos` | 42 ms | 36 ms | 40 ms | 390 kB |
-| `/tareas` | 86 ms | 71 ms | 77 ms | 1136 kB |
-| `/graficas` | 470 ms | 423 ms | 446 ms | 1852 kB |
-| `/pared` | 66 ms | 58 ms | 62 ms | 544 kB |
+| `/` | 494 ms | 145 ms | 192 ms | 1148 kB |
+| `/estaciones` | 658 ms | 466 ms | 481 ms | 2119 kB |
+| `/cultivos` | 50 ms | 43 ms | 53 ms | 390 kB |
+| `/tareas` | 111 ms | 77 ms | 81 ms | 1136 kB |
+| `/graficas` | 571 ms | 499 ms | 549 ms | 1851 kB |
+| `/pared` | 64 ms | 58 ms | 67 ms | 550 kB |
 
 Los tiempos dependen de la máquina: valen para comparar antes y después en la misma. Con las
-dos cajas de la demo ninguna de estas páginas pasa de unas decenas de milisegundos.
+dos cajas de la demo ninguna de estas páginas pasa de unas decenas de milisegundos. El inicio es
+`/`: sin modo demo el panel es la portada (`/inicio` solo redirige a ella). En una de seis pasadas
+`/graficas` respondió en 146 ms con 734 kB en vez de los 1,85 MB de las demás, sin que se haya
+buscado por qué: al comparar, mira también el tamaño.
 
 ## Consultas SQL por carga
 
@@ -64,14 +67,14 @@ mínimo de cinco cargas, para dejar fuera las del sondeo de fondo.
 
 | Página | Consultas SQL por carga | Consultas distintas |
 |---|---:|---:|
-| `/inicio` | 543 | 26 |
+| `/` | 529 | 26 |
 | `/estaciones` | 45 | 11 |
 | `/cultivos` | 133 | 13 |
 | `/tareas` | 18 | 13 |
 | `/graficas` | 65 | 21 |
 | `/pared` | 90 | 7 |
 
-**El inicio hace 543 consultas por carga**, y casi todas son la misma repetida por cultivo o por
+**El inicio hace 529 consultas por carga**, y casi todas son la misma repetida por cultivo o por
 caja (N+1):
 
 | Veces | Consulta |
@@ -85,9 +88,9 @@ caja (N+1):
 | 30 | `SELECT c.*, e.nombre AS estacion_nombre, COALESCE((SELECT SUM(peso_g) FROM anotaciones a WHERE a.cultivo_id = c.id AND a.tipo = 'cosecha' AND a.borrad…` |
 | 30 | `SELECT COALESCE(SUM(CASE WHEN temperatura_c < t_objetivo_c - t_banda_c THEN 1 ELSE 0 END), 0) AS t0, COALESCE(SUM(CASE WHEN ts >= :noche_desde AND ts …` |
 | 30 | `SELECT (SELECT COALESCE(MAX(id), 0) FROM mantenimientos WHERE estacion_id = ?) AS m, (SELECT COALESCE(MAX(id), 0) FROM eventos WHERE estacion_id = ? A…` |
-| 8 | `SELECT * FROM alertas WHERE estado = 'activa' ORDER BY activada_en, id` |
-| 4 | `SELECT deposito_horas FROM estaciones WHERE id = ?` |
-| 4 | `SELECT valor FROM ajustes_web WHERE clave = ?` |
+| 4 | `SELECT * FROM alertas WHERE estado = 'activa' ORDER BY activada_en, id` |
+| 3 | `SELECT valor FROM ajustes_web WHERE clave = ?` |
+| 2 | `SELECT * FROM estaciones ORDER BY nombre, id` |
 
 ## Tamaño de las páginas en el navegador
 
@@ -96,15 +99,15 @@ el de la ventana: lo que hay que desplazarse para llegar al final.
 
 | Página | Ancho | Alto del documento | Pantallas | Elementos | Desborde horizontal |
 |---|---:|---:|---:|---:|---|
-| `/inicio` | 390 px | 29.914 px | 35.4 | 5492 | no |
-| `/estaciones` | 390 px | 25.516 px | 30.2 | 6341 | no |
+| `/` | 390 px | 29.934 px | 35.5 | 5509 | no |
+| `/estaciones` | 390 px | 25.516 px | 30.2 | 6335 | no |
 | `/cultivos` | 390 px | 16.562 px | 19.6 | 1768 | no |
 | `/tareas` | 390 px | 17.392 px | 20.6 | 4672 | no |
 | `/graficas` | 390 px | 2827 px | 3.3 | 2828 | no |
-| `/pared` | 390 px | 844 px | 1.0 | 244 | no |
-| `/inicio` | 1440 px | 14.650 px | 16.3 | 5492 | no |
+| `/pared` | 390 px | 844 px | 1.0 | 2776 | no |
+| `/` | 1440 px | 14.650 px | 16.3 | 5509 | no |
 | barra lateral | 1440 px | 2155 px (se ven 900) | 2.4 | 47 enlaces | |
-| `/estaciones` | 1440 px | 9845 px | 10.9 | 6341 | no |
+| `/estaciones` | 1440 px | 9845 px | 10.9 | 6335 | no |
 | `/cultivos` | 1440 px | 3830 px | 4.3 | 1768 | no |
 | `/tareas` | 1440 px | 10.810 px | 12.0 | 4672 | no |
 | `/graficas` | 1440 px | 2780 px | 3.1 | 2828 | no |
@@ -151,7 +154,7 @@ Sin arreglar todavía; entre paréntesis, la tarea «Escala» a la que apunta ca
    pero la forma no escala igual.) (Escala 4)
 6. **«Primeros pasos» enumera las 30 cajas** en «Poner su altitud y calibrar el CO₂», nombre a
    nombre (Escala 4 y 7: es un trabajo por lotes).
-7. **543 consultas SQL por carga**, casi todas repetidas por cultivo o por caja, y 1,1 MB de HTML
+7. **529 consultas SQL por carga**, casi todas repetidas por cultivo o por caja, y 1,1 MB de HTML
    que se vuelve a pedir con cada refresco en vivo (Escala 9).
 
 ### `/estaciones`

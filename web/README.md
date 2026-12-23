@@ -4789,7 +4789,7 @@ depósito por rellenar, una **en pausa** (`incubacion-06`) y una fuera de servic
 solo comando lo siembra, lo simula y arranca la web:
 
 ```sh
-npm run muchas-cajas                 # unos 15 s de siembra; la web, en http://127.0.0.1:3030/inicio
+npm run muchas-cajas                 # unos 15 s de siembra; la web, en http://127.0.0.1:3030/
 npm run muchas-cajas -- --ayuda      # --puerto, --puerto-cajas, --horas, --base, --conservar, --compilada, --sin-web
 ```
 
@@ -4802,7 +4802,7 @@ Ctrl+C lo para todo. Las dos mitades también van por separado: `SETOPS_DB=ruta 
 caja, sus cultivos con la receta de serie de su especie, unas 110 tareas y las alertas activas que
 daría el motor) y `npm run simulador -- --escenario muchas-cajas`.
 
-`tests/e2e/muchas-cajas.e2e.ts` arranca ese escenario y recorre inicio, `/estaciones`,
+`tests/e2e/muchas-cajas.e2e.ts` arranca ese escenario y recorre el inicio (`/`), `/estaciones`,
 `/cultivos`, `/tareas`, `/graficas` y `/pared` a 390 y 1440 px: cargan sin error ni desborde
 horizontal. `npm run medir:muchas-cajas` mide el tiempo de respuesta del servidor y las consultas
 SQL de cada una (`tests/e2e/contar-sql.mjs`, que solo se carga para esa medición) y saca las

@@ -1,7 +1,7 @@
 // La web con muchas cajas (`npm run test:e2e`): arranca el escenario de 30 estaciones
 // (simulador/muchas-cajas.ts) —sus estaciones simuladas vivas, menos la caída, y la base
 // sembrada con 24 h de lecturas, cultivos, tareas y alertas (scripts/sembrar-muchas-cajas.ts)—
-// y recorre las pantallas principales: inicio, /estaciones, /cultivos, /tareas, /graficas y
+// y recorre las pantallas principales: el inicio (`/`: sin modo demo el panel es la portada), /estaciones, /cultivos, /tareas, /graficas y
 // /pared. A 390 px (móvil) y a 1440 px, cada una tiene que cargar con un 200, sin errores de
 // JavaScript ni la página de error, y sin desborde horizontal.
 //
@@ -19,7 +19,7 @@ import { abrirNavegador } from "./navegador";
 
 const navegador: Browser | null = await abrirNavegador(import.meta.url);
 
-const PAGINAS = ["/inicio", "/estaciones", "/cultivos", "/tareas", "/graficas", "/pared"] as const;
+const PAGINAS = ["/", "/estaciones", "/cultivos", "/tareas", "/graficas", "/pared"] as const;
 const VENTANAS = [
   { ancho: 390, alto: 844, movil: true },
   { ancho: 1440, alto: 900, movil: false },
@@ -94,7 +94,7 @@ describe("la web con 30 cajas", () => {
       const r = await e.pedir(ruta);
       expect(r.status, `GET ${ruta}`).toBe(200);
       const html = await r.text();
-      if (ruta === "/inicio" || ruta === "/estaciones" || ruta === "/pared") {
+      if (ruta === "/" || ruta === "/estaciones" || ruta === "/pared") {
         const faltan = CAJAS_MUCHAS_CAJAS.filter((c) => !html.includes(c.nombre)).map((c) => c.nombre);
         expect(faltan, `cajas que no salen en ${ruta}`).toEqual([]);
       }

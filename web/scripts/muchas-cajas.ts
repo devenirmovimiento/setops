@@ -104,7 +104,7 @@ async function principal(): Promise<void> {
   const orden = values.compilada ? ["start", "-p", String(puertoWeb), "-H", "127.0.0.1"] : ["dev", "-p", String(puertoWeb), "-H", "127.0.0.1"];
   web = spawn(process.execPath, [NEXT, ...orden], { cwd: WEB, env, stdio: "inherit" });
   web.once("exit", (codigo) => void parar(codigo ?? 0));
-  console.log(`La web del escenario: http://127.0.0.1:${puertoWeb}/inicio (Ctrl+C para pararlo todo).`);
+  console.log(`La web del escenario: http://127.0.0.1:${puertoWeb}/ (Ctrl+C para pararlo todo).`);
 }
 
 principal().catch((e: unknown) => {

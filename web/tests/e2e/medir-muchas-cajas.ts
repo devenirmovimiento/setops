@@ -32,7 +32,7 @@ const AQUI = path.dirname(fileURLToPath(import.meta.url));
 const CAPTURAS = path.resolve(AQUI, "..", "..", "..", "docs", "interfaz", "capturas");
 
 /** Las pantallas principales: las mismas que recorre tests/e2e/muchas-cajas.e2e.ts. */
-export const PAGINAS_MEDIDAS = ["/inicio", "/estaciones", "/cultivos", "/tareas", "/graficas", "/pared"] as const;
+export const PAGINAS_MEDIDAS = ["/", "/estaciones", "/cultivos", "/tareas", "/graficas", "/pared"] as const;
 const ANCHOS = [390, 1440] as const;
 const REPETICIONES = 9;
 const PANTALLAS_CAPTURADAS = 3;
@@ -103,7 +103,7 @@ async function principal(): Promise<void> {
         const cuenta = await sql();
         if (mejor === null || cuenta.total < mejor.total) mejor = cuenta;
       }
-      if (ruta === "/inicio") delInicio = mejor;
+      if (ruta === "/") delInicio = mejor;
       console.log(`| \`${ruta}\` | ${mejor!.total} | ${mejor!.consultas.length} |`);
     }
     console.log("\nLas que más se repiten en una carga del inicio:\n");
@@ -151,7 +151,7 @@ async function principal(): Promise<void> {
         console.log(
           `| \`${ruta}\` | ${ancho} px | ${m.alto.toLocaleString("es-ES")} px | ${(m.alto / alto).toFixed(1)} | ${m.elementos.toLocaleString("es-ES")} | ${m.ancho > m.ventana ? `sí: ${m.ancho} px` : "no"} |`,
         );
-        if (ruta === "/inicio") {
+        if (ruta === "/") {
           await captura("inicio", await principio());
           // La barra lateral: a 1440 px, la columna de la izquierda; en el móvil, tras «Más».
           if (ancho === 390) {
