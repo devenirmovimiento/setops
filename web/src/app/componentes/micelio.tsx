@@ -112,6 +112,7 @@ export function SeccionMicelio(props: {
             zona={zona}
             marcas={marcas}
             consigna={false}
+            sola
           />
           <Explicacion resumen="De dónde sale">
             <p className="meta" data-micelio-resumen>

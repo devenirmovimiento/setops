@@ -43,7 +43,8 @@
   /* El SVG escala con el ancho, y su alto con él: con tope (variables.css) para que en una
      pantalla ancha no se dispare. La figura entera, para que el marco abrace la gráfica y la
      capa de lectura siga alineada con ella. En una rejilla (.graficas) solo se nota en la
-     gráfica que se queda sola en su fila. */
+     gráfica que se queda sola en su fila; la que va sola en su sección lo cambia por la variante
+     panorámica (abajo). */
   max-width: var(--ancho-max-grafica);
 }
 
@@ -78,10 +79,29 @@
   font-weight: var(--peso-medio);
 }
 
-/* Las dos variantes de una gráfica con `estrecha` (marco-grafica.tsx): la ancha, y en un
-   hueco de móvil la estrecha, más alta. */
-.grafica .variante-estrecha {
+/* Las variantes de una gráfica (marco-grafica.tsx): la ancha; en un hueco de móvil la estrecha,
+   más alta; y, si va sola en su sección, desde el corte «amplio» la panorámica, que llena la
+   fila: su dibujo es el doble de ancho y casi igual de alto, así que no necesita el tope. La
+   que la lleva es su propio contenedor: cuenta lo que mide ella y no la página, que puede tener
+   un índice al lado. Hasta 80rem, el dibujo ancho llena la fila sin pasar del tope. */
+.grafica .variante-estrecha,
+.grafica .variante-panoramica {
   display: none;
+}
+
+.grafica:has(> .variante-panoramica) {
+  max-width: none;
+  container: contenido / inline-size;
+}
+
+@container contenido (width >= 80rem) {
+  .grafica:has(> .variante-panoramica) > .variante-ancha {
+    display: none;
+  }
+
+  .grafica .variante-panoramica {
+    display: block;
+  }
 }
 
 @container contenido (width <= 40rem) {

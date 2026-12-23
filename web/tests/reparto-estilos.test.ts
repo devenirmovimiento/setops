@@ -156,16 +156,17 @@ describe("cortes con nombre", () => {
     expect(otras).toEqual([]);
   });
 
-  it("los @container preguntan al contenedor `contenido`, el de `main`, el del panel derecho, el lateral del panel de inicio, el de /actividad y el ejemplo de móvil del catálogo", () => {
+  it("los @container preguntan al contenedor `contenido`, el de `main`, el del panel derecho, el lateral del panel de inicio, el de /actividad, la gráfica sola y el ejemplo de móvil del catálogo", () => {
     const otros = condiciones.filter((c) => c.contenedor !== null && c.contenedor !== "contenido").map((c) => `${c.hoja}: ${c.regla}`);
     expect(otros).toEqual([]);
     const declaran = leerHojas()
       .filter((h) => /container:\s*contenido\s*\/\s*inline-size/.test(h.css))
       .map((h) => h.ruta)
       .sort();
+    // La gráfica que va sola lo es de sí misma: su dibujo panorámico depende de lo que mide ella.
     // El catálogo declara uno en `.ejemplo-movil`: un hueco de móvil donde se ve lo que solo
     // pasa en estrecho (el dibujo de la caja y la lista de salidas de «Ahora»).
-    expect(declaran).toEqual(["estructura/pagina.css", "estructura/panel-derecho.css", "paginas/actividad.css", "paginas/catalogo.css", "paginas/inicio.css"]);
+    expect(declaran).toEqual(["componentes/graficas.css", "estructura/pagina.css", "estructura/panel-derecho.css", "paginas/actividad.css", "paginas/catalogo.css", "paginas/inicio.css"]);
   });
 
   it("el corte amplio solo se pregunta al contenedor: es el de una página de datos que usa el lateral", () => {

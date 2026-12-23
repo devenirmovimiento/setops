@@ -116,6 +116,49 @@ describe("Capa de lectura de la gráfica", () => {
   });
 });
 
+describe("la variante panorámica (una gráfica sola en su sección)", () => {
+  const wifi = (sola: boolean) => {
+    capas.length = 0;
+    const salida = renderToStaticMarkup(
+      createElement(Grafica, {
+        titulo: "Señal WiFi",
+        unidad: "dBm",
+        decimales: 0,
+        minimoRango: 20,
+        id: "wifi",
+        serie: [
+          { t: 0, v: -60 },
+          { t: 3600, v: -64 },
+        ],
+        consigna: { tipo: "ninguna" },
+        tono: "wifi",
+        puntos: [],
+        desde_s: 0,
+        hasta_s: 7200,
+        cubo_s: 3600,
+        zona: "UTC",
+        sola,
+      }),
+    );
+    return { salida, capas: capas.slice() as unknown as { geometria: { ancho: number; x0: number; x1: number }; puntos: PuntoLectura[] }[] };
+  };
+
+  it("solo la lleva la que va sola: es otro dibujo entero en el HTML", () => {
+    expect(wifi(false).salida).not.toContain("panoramica");
+    const { salida } = wifi(true);
+    expect(salida).toMatch(/<div[^>]* data-variante="panoramica"><div[^>]*><svg viewBox="0 0 1440 300" role="img"/);
+    expect(soloAncha(salida)).toBe(soloAncha(wifi(false).salida));
+  });
+
+  it("lee los mismos puntos, colocados en su propia geometría", () => {
+    const [ancha, , panoramica] = wifi(true).capas;
+    expect(panoramica.geometria.ancho).toBe(1440);
+    expect(panoramica.puntos.map(textoLectura)).toEqual(ancha.puntos.map(textoLectura));
+    const fraccion = (c: typeof ancha) => c.puntos.map((p) => ((p.x - c.geometria.x0) / (c.geometria.x1 - c.geometria.x0)).toFixed(2));
+    expect(fraccion(panoramica)).toEqual(fraccion(ancha));
+  });
+});
+
 describe("lectura de las dos variantes (ancha y del móvil)", () => {
   type Capa = { geometria: { ancho: number; alto: number; x0: number; x1: number; y0: number; y1: number }; puntos: PuntoLectura[]; nombre: string; eje?: EjeLectura; distanciaMax?: number };
   /** Las capas de lectura que pinta un componente: la de la variante ancha y la del móvil. */

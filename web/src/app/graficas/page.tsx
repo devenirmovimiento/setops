@@ -107,6 +107,8 @@ export default async function Graficas({ searchParams }: { searchParams: Promise
   const paso = (a: Ventana | null, activo: boolean) => (a && activo ? enlaceExplorador(estado, { zoom: a }) : null);
   const consulta = consultaExplorador(estado);
   const variasCajas = series.length > 1;
+  // Con una sola gráfica en la página, su dibujo panorámico: en un monitor ancho llena la fila.
+  const unaSola = estado.magnitudes.length * (estado.modo === "juntas" ? 1 : series.length) === 1;
   // Con una gráfica por caja, las de una misma magnitud comparten escala: lo que abarcan todas.
   const dominio = (m: IdSerie): readonly number[] | undefined => {
     if (estado.modo !== "separadas" || !variasCajas) return undefined;
@@ -202,6 +204,7 @@ export default async function Graficas({ searchParams }: { searchParams: Promise
                       consigna={estado.consigna}
                       hrefZoom={hrefSinZoom}
                       cursor="explorador"
+                      sola={unaSola}
                     />,
                   ]
                 : series.map((s) => (
@@ -219,6 +222,7 @@ export default async function Graficas({ searchParams }: { searchParams: Promise
                       hrefZoom={hrefSinZoom}
                       dominio={dominio(m)}
                       cursor="explorador"
+                      sola={unaSola}
                     />
                   )),
             )}
