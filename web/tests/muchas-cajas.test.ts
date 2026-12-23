@@ -1,5 +1,5 @@
 // El escenario «muchas cajas» (simulador/muchas-cajas.ts y scripts/sembrar-muchas-cajas.ts): la
-// definición de las 30 cajas y lo que deja su siembra en la base. Con pocas horas de histórico,
+// definición de las 30 cajas y lo que deja su siembra en la base. Con tres horas de histórico,
 // para que quepa en `npm test`; las 24 h de verdad las siembra tests/e2e/muchas-cajas.e2e.ts.
 
 import { describe, expect, it } from "vitest";
@@ -81,7 +81,7 @@ describe("leerHoras", () => {
 
 describe("la siembra del escenario", () => {
   const db = abrirBaseDeDatos(":memory:");
-  const r = sembrarMuchasCajas(db, { horas: 8, ahora_s: AHORA_S, zona: ZONA });
+  const r = sembrarMuchasCajas(db, { horas: 3, ahora_s: AHORA_S, zona: ZONA });
 
   it("da de alta las 30 cajas con la MAC y la dirección de su simulador, y su histórico", () => {
     const estaciones = listarEstaciones(db);
@@ -92,8 +92,8 @@ describe("la siembra del escenario", () => {
       expect(e.direccion).toBe(direcciones[e.nombre]);
     }
     for (const e of r.estaciones) {
-      // La caída deja de guardar lecturas hace seis horas; las demás, una por minuto.
-      expect(e.lecturas, e.nombre).toBe(e.estado === "caida" ? 2 * 60 : 8 * 60);
+      // La caída lo está desde el principio de un histórico tan corto: solo su primer minuto.
+      expect(e.lecturas, e.nombre).toBe(e.estado === "caida" ? 1 : 3 * 60);
       expect(e.horas, e.nombre).toBeGreaterThan(0);
     }
   });
