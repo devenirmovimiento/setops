@@ -37,6 +37,14 @@ export const ALTO_GRAFICA = 220;
 export const ANCHO_ESTRECHO = 360;
 export const ALTO_ESTRECHO = 270;
 
+/**
+ * La variante panorámica (una gráfica sola en su sección, en un monitor ancho): el doble de
+ * ancho y poco más de alto, para que llene la fila sin dispararse en alto. Solo se dibuja
+ * donde la gráfica va sola (`MarcoGrafica`, `panoramica`).
+ */
+export const ANCHO_PANORAMICO = 1440;
+export const ALTO_PANORAMICO = 300;
+
 /** Como mucho `maximo` marcas, tomando una de cada pocas: las del eje X en la variante estrecha. */
 export function aclararMarcas<T>(marcas: readonly T[], maximo: number): T[] {
   const cada = Math.max(1, Math.ceil(marcas.length / maximo));

@@ -16,6 +16,10 @@ publica: [docs/publicar.md](docs/publicar.md).
   del dibujo de «Ahora» quedan demasiado juntas para el dedo (los tres atomizadores se pisaban),
   así que en cualquier pantalla táctil, como ya pasaba en el móvil, el dibujo no se toca y su
   pista remite a la lista de salidas, que abre el mismo menú. Con ratón no cambia.
+- (web) **Una gráfica sola llena el ancho en un monitor grande.** La actividad del micelio de un
+  cultivo, la señal WiFi del registro de una caja y «Gráficas» con una sola gráfica se quedaban en
+  1280 px, con casi media fila vacía a 2560 px. Ahora usan un dibujo panorámico, el doble de ancho y
+  de alto parecido, con los rótulos al tamaño de siempre y la misma lectura y zoom.
 - (web) **El simulador ajusta la ráfaga de niebla como el firmware.** El lazo simulado calcula cada
   ráfaga y aprende cuánto sube la humedad (el grupo `autoajuste` del estado ya no son valores
   fijos), y la niebla tarda unos segundos en llegar al sensor. La caja de juguete pierde menos

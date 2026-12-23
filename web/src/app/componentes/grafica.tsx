@@ -15,7 +15,9 @@
 import {
   ALTO_ESTRECHO,
   ALTO_GRAFICA,
+  ALTO_PANORAMICO,
   ANCHO_ESTRECHO,
+  ANCHO_PANORAMICO,
   MARGENES,
   aclararMarcas,
   cifra,
@@ -121,6 +123,8 @@ type Props = Datos & {
    * caja no lleva esa sonda) no sale ni la línea ni la leyenda.
    */
   segunda?: { campo: "sustrato_c"; nombre: string; nombrePrincipal: string };
+  /** Va sola en su sección: en una pantalla ancha llena la fila con un dibujo panorámico. */
+  sola?: boolean;
   /** Grupo del cursor compartido: las gráficas apiladas de la sección marcan el mismo instante. */
   cursor?: string;
 };
@@ -191,6 +195,8 @@ export function Grafica(props: Props) {
   const geo = geometria({ alto: ALTO_GRAFICA + altoFranjas, margenes });
   // La del móvil: más estrecha y más alta (MarcoGrafica enseña una u otra).
   const geoEstrecha = geometria({ ancho: ANCHO_ESTRECHO, alto: ALTO_ESTRECHO + altoFranjas, margenes });
+  // La de una gráfica sola en una pantalla ancha.
+  const geoPanoramica = geometria({ ancho: ANCHO_PANORAMICO, alto: ALTO_PANORAMICO + altoFranjas, margenes });
 
   const ultimo = [...serie].reverse().find((p) => p.v !== null);
   const resumen = resumenSerie(serie);
@@ -230,7 +236,7 @@ export function Grafica(props: Props) {
   const instantes = [...new Set([...principal.keys(), ...deSegunda.keys()])].sort((a, b) => a - b);
   const ticks = marcasX(desde_s, hasta_s, zona);
 
-  // El dibujo y su lectura en una geometría: la ancha o la estrecha del móvil.
+  // El dibujo y su lectura en una geometría: la ancha, la estrecha del móvil o la panorámica.
   const dibujar = (g: Geometria, estrecha: boolean) => {
     const px = escalaX(g, desde_s, hasta_s);
     const py = escalaVertical(g, y.min, y.max);
@@ -269,6 +275,7 @@ export function Grafica(props: Props) {
   };
   const ancha = dibujar(geo, false);
   const estrecha = dibujar(geoEstrecha, true);
+  const panoramica = props.sola ? dibujar(geoPanoramica, false) : null;
 
   return (
     <MarcoGrafica
@@ -301,6 +308,7 @@ export function Grafica(props: Props) {
         cursor: props.cursor ? { grupo: props.cursor, desde_s, hasta_s } : undefined,
       }}
       estrecha={{ geo: geoEstrecha, lectura: estrecha.lectura, children: estrecha.nodo }}
+      panoramica={panoramica && { geo: geoPanoramica, lectura: panoramica.lectura, children: panoramica.nodo }}
       despues={
         <>
           {segunda ? (
