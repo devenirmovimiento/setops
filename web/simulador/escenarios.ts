@@ -5,7 +5,7 @@
 import type { EstacionSimulada } from "./estacion-simulada";
 
 export const ESCENARIOS = {
-  "deposito-que-se-vacia": "depósito de 60 ml que se vacía en minutos: atomizadores en «sin_efecto»",
+  "deposito-que-se-vacia": "depósito de 20 ml que se vacía en menos de una hora: atomizadores en «sin_efecto»",
   "wifi-inestable": "señal floja y, cada 10 min, tres ratos sin responder (15, 45 y 90 s)",
   reinicios: "cada 10 min se reinicia por «perro_guardian» y tarda 5 s en volver",
   "sensor-intermitente": "lecturas fallidas sueltas, nunca tres seguidas: no hay sensor caído",
@@ -22,7 +22,7 @@ export function esEscenario(nombre: string): nombre is NombreEscenario {
 }
 
 /** Depósito con el que arranca `deposito-que-se-vacia` si no se dice otro volumen. */
-export const DEPOSITO_ESCENARIO_ML = 60;
+export const DEPOSITO_ESCENARIO_ML = 20;
 
 /** Tramos `[desde, hasta)` en segundos dentro de un ciclo que se repite cada `periodo_s`. */
 interface Guion {

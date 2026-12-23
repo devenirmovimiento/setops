@@ -106,6 +106,19 @@ export interface Entradas {
 // cambia su aire cada medio minuto; cerrada pierde una renovación cada cuarto de hora.
 const FUGA_POR_S = 0.001;
 const VENTILADOR_POR_S = 0.03;
+/**
+ * Lo que la física de juguete acerca la humedad a la de fuera por segundo. Es una caja bien
+ * cerrada: con las ráfagas de fábrica (30 s cada 90) y el autoajuste llega a la consigna. Con
+ * el doble o más, lo que pierde en cada reposo iguala a lo que sube la ráfaga calculada, la
+ * humedad se queda rozando el objetivo y la niebla suma hasta el tiempo máximo.
+ */
+export const FUGA_JUGUETE_POR_S = 0.0004;
+/**
+ * Lo que tarda la niebla en evaporarse y llegar al SHT45 (constante de tiempo), en las dos
+ * físicas. Con los dos atomizadores seguidos, la humedad de la de juguete sube aún unos 6 puntos al
+ * apagarlos, como en la caja real (5–7, firmware/lib/setops_core/src/autoajuste.h).
+ */
+export const RETARDO_NIEBLA_S = 10;
 /** Lo que añade una puerta abierta, a las renovaciones (física realista) o al tirón hacia fuera (de juguete). */
 export const PUERTA_POR_S = 0.05;
 // La temperatura va más despacio que el aire: paredes, sustrato y agua guardan calor.

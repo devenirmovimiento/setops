@@ -164,6 +164,8 @@ export async function arrancarEntorno(
     try {
       for (const opciones of estaciones) {
         const sim = await arrancarSimulador({ ...opciones, host: "127.0.0.1", puerto: 0 });
+        // En consigna: recién arrancada se pasa un poco y saldría el aviso de condensación.
+        sim.estacion.humedad_pct = 90;
         sims.push(sim);
         const { estacion } = guardarEstacion(sim.estacion.info(), `127.0.0.1:${sim.puerto}`, "manual", db);
         deAlta[opciones.nombre] = { id: estacion.id, nombre: estacion.nombre, sim };

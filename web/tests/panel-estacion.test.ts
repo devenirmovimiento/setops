@@ -193,6 +193,8 @@ describe("panel contra el simulador", () => {
 
   beforeEach(async () => {
     sim = await arrancarSimulador({ nombre: "caja1", host: "127.0.0.1", reloj: false, aleatorio: () => 0.5 });
+    // En consigna: recién arrancada se pasa un poco y saldría el aviso de condensación.
+    sim.estacion.humedad_pct = 90;
     // Sin historial en la placa: el relleno de huecos pide /api/historial en segundo plano
     // (tiene sus tests en relleno-historial.test.ts) y aquí solo se cuentan las peticiones del panel.
     sim.estacion.conHistorial = false;

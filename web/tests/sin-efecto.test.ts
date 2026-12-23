@@ -31,6 +31,7 @@ function avanzarHasta(e: EstacionSimulada, hasta: () => boolean, limite_s = 4 * 
 describe("simulador sin agua", () => {
   it("tres ciclos al máximo sin subir la humedad dejan los atomizadores en sin_efecto 30 min", () => {
     const e = new EstacionSimulada({ nombre: "x", aleatorio: () => 0.5, sinAgua: true });
+    e.ajustes.atomizadores_autoajuste = false; // niebla seguida: cada apagado es un tope
     const a = e.actuadores.atomizador_a;
     let topes = 0;
     let antes = false;
