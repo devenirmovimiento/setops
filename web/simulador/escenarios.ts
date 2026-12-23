@@ -21,6 +21,16 @@ export function esEscenario(nombre: string): nombre is NombreEscenario {
   return Object.hasOwn(ESCENARIOS, nombre);
 }
 
+/**
+ * Escenarios de conjunto: no le pasan algo a cada estación, sino que deciden cuáles se
+ * levantan y cómo está cada una. Con uno de estos, `--estaciones` y las opciones por
+ * estación no cuentan.
+ */
+export const ESCENARIOS_DE_CONJUNTO = {
+  "muchas-cajas":
+    "30 cajas con nombre propio en los puertos 8101 a 8130, unas con un sensor caído, sin agua o la puerta abierta, una caída (no se levanta), una en pausa y una fuera de servicio (simulador/muchas-cajas.ts)",
+} as const;
+
 /** Depósito con el que arranca `deposito-que-se-vacia` si no se dice otro volumen. */
 export const DEPOSITO_ESCENARIO_ML = 20;
 

@@ -1,0 +1,191 @@
+# La web con muchas cajas: línea base
+
+Medición del 2026-12-24 sobre la web 0.29.0 (rama de «Escala 1»), antes de tocar la interfaz.
+La web está pensada para 2–5 cajas; aquí se la mira con **30**. Es la referencia de las tareas
+«Escala» (objetivo «Setops» en Incubar): cada una debería poder decir qué fila de estas tablas
+mejora y cuál de los problemas de abajo cierra.
+
+## El escenario
+
+`simulador/muchas-cajas.ts` define 30 cajas en cuatro salas (`incubacion-01`…`08`,
+`fruct-a-01`…`10`, `fruct-b-01`…`08` y `lab-01`…`04`) con 59 cultivos de ocho especies, cada
+uno con la receta de serie de su especie y empezado hace entre 1 y 90 días, así que unos
+incuban y otros fructifican (24 con una cosecha apuntada). Lo que les pasa:
+
+| Caja | Qué le pasa | Qué se ve |
+|---|---|---|
+| `fruct-a-06` | caída desde hace 6 h (el simulador no la levanta) | alerta grave «sin conexión», sin lecturas desde entonces |
+| `incubacion-06` | en pausa de mantenimiento | todo apagado con el motivo `pausa` |
+| `lab-02` | fuera de servicio, sin cultivos | no regula ni avisa |
+| `incubacion-03` | el SCD40 no responde desde hace 3 h | alerta grave de fallo de sensor |
+| `fruct-b-07` | el SHT45 no responde desde hace 3 h | alerta grave; atomizadores y calentador apagados |
+| `fruct-a-03` | depósito vacío, sin flotador | los dos atomizadores «sin efecto» |
+| `fruct-b-04` | depósito vacío, con flotador | «depósito sin agua» |
+| `fruct-a-08` | puerta abierta desde hace 2 h | humedad fuera de consigna y atomizadores «sin efecto» |
+| `incubacion-04`, `fruct-a-02`, `fruct-b-05` | toca rellenar el depósito | aviso de mantenimiento vencido |
+| `lab-04` | recién montada, sin cultivos | caja vacía |
+
+Además hay unas 110 tareas pendientes: las de las fases de las recetas y 14 manuales (3
+vencidas, 5 para hoy y 6 futuras). No hay zonas: la sala solo va en el nombre de la caja.
+
+```sh
+npm run muchas-cajas          # siembra, simula y arranca la web en http://127.0.0.1:3030
+npm run medir:muchas-cajas    # repite esta medición y las capturas
+npm run test:e2e -- tests/e2e/muchas-cajas.e2e.ts
+```
+
+Detalle en [`web/README.md`](../../web/README.md), «Probar la web con muchas cajas».
+
+## Tiempo de respuesta del servidor
+
+`next start` (web compilada) con las 30 cajas, 24 h de lecturas por minuto de cada una (42 840
+filas en `lecturas`; la caída, 18 h) y 29 estaciones simuladas contestando al sondeo. Cada
+página se pide nueve veces seguidas desde la misma máquina: la primera y, de las ocho
+siguientes, la mediana y el máximo, hasta recibir el HTML entero.
+
+Máquina: 12th Gen Intel(R) Core(TM) i9-12900H (20 hilos), Node v22.23.4.
+
+| Página | Primera petición | Mediana | Máximo | HTML |
+|---|---:|---:|---:|---:|
+| `/inicio` | 365 ms | 161 ms | 254 ms | 1148 kB |
+| `/estaciones` | 602 ms | 455 ms | 465 ms | 2115 kB |
+| `/cultivos` | 42 ms | 36 ms | 40 ms | 390 kB |
+| `/tareas` | 86 ms | 71 ms | 77 ms | 1136 kB |
+| `/graficas` | 470 ms | 423 ms | 446 ms | 1852 kB |
+| `/pared` | 66 ms | 58 ms | 62 ms | 544 kB |
+
+Los tiempos dependen de la máquina: valen para comparar antes y después en la misma. Con las
+dos cajas de la demo ninguna de estas páginas pasa de unas decenas de milisegundos.
+
+## Consultas SQL por carga
+
+Contadas en el proceso de la web con `web/tests/e2e/contar-sql.mjs` (envuelve `node:sqlite`): el
+mínimo de cinco cargas, para dejar fuera las del sondeo de fondo.
+
+| Página | Consultas SQL por carga | Consultas distintas |
+|---|---:|---:|
+| `/inicio` | 543 | 26 |
+| `/estaciones` | 45 | 11 |
+| `/cultivos` | 133 | 13 |
+| `/tareas` | 18 | 13 |
+| `/graficas` | 65 | 21 |
+| `/pared` | 90 | 7 |
+
+**El inicio hace 543 consultas por carga**, y casi todas son la misma repetida por cultivo o por
+caja (N+1):
+
+| Veces | Consulta |
+|---:|---|
+| 118 | `SELECT * FROM programaciones WHERE cultivo_id = ? AND borrada_en IS NULL ORDER BY (estado = 'pendiente') DESC, cuando, id` |
+| 118 | `SELECT id, nombre, descripcion FROM recetas ORDER BY nombre COLLATE NOCASE, id` |
+| 59 | `SELECT f.id, f.anotacion_id, f.ancho, f.alto, a.ts, a.texto FROM cultivos c JOIN fotos f ON f.id = c.foto_portada JOIN anotaciones a ON a.id = f.anota…` |
+| 59 | `SELECT f.id, f.anotacion_id, f.ancho, f.alto, a.ts, a.texto FROM fotos f JOIN anotaciones a ON a.id = f.anotacion_id WHERE a.cultivo_id = ? AND a.borr…` |
+| 30 | `SELECT 1 FROM lecturas WHERE estacion_id = ? AND humedad_pct IS NOT NULL AND co2_ppm IS NOT NULL LIMIT 1` |
+| 30 | `SELECT 1 WHERE EXISTS (SELECT 1 FROM mantenimientos WHERE estacion_id = ?1 AND tipo = 'calibracion_co2') OR EXISTS (SELECT 1 FROM eventos WHERE estaci…` |
+| 30 | `SELECT c.*, e.nombre AS estacion_nombre, COALESCE((SELECT SUM(peso_g) FROM anotaciones a WHERE a.cultivo_id = c.id AND a.tipo = 'cosecha' AND a.borrad…` |
+| 30 | `SELECT COALESCE(SUM(CASE WHEN temperatura_c < t_objetivo_c - t_banda_c THEN 1 ELSE 0 END), 0) AS t0, COALESCE(SUM(CASE WHEN ts >= :noche_desde AND ts …` |
+| 30 | `SELECT (SELECT COALESCE(MAX(id), 0) FROM mantenimientos WHERE estacion_id = ?) AS m, (SELECT COALESCE(MAX(id), 0) FROM eventos WHERE estacion_id = ? A…` |
+| 8 | `SELECT * FROM alertas WHERE estado = 'activa' ORDER BY activada_en, id` |
+| 4 | `SELECT deposito_horas FROM estaciones WHERE id = ?` |
+| 4 | `SELECT valor FROM ajustes_web WHERE clave = ?` |
+
+## Tamaño de las páginas en el navegador
+
+Chromium a 390 × 844 (móvil, táctil) y a 1440 × 900. «Pantallas» es el alto del documento entre
+el de la ventana: lo que hay que desplazarse para llegar al final.
+
+| Página | Ancho | Alto del documento | Pantallas | Elementos | Desborde horizontal |
+|---|---:|---:|---:|---:|---|
+| `/inicio` | 390 px | 29.914 px | 35.4 | 5492 | no |
+| `/estaciones` | 390 px | 25.516 px | 30.2 | 6341 | no |
+| `/cultivos` | 390 px | 16.562 px | 19.6 | 1768 | no |
+| `/tareas` | 390 px | 17.392 px | 20.6 | 4672 | no |
+| `/graficas` | 390 px | 2827 px | 3.3 | 2828 | no |
+| `/pared` | 390 px | 844 px | 1.0 | 244 | no |
+| `/inicio` | 1440 px | 14.650 px | 16.3 | 5492 | no |
+| barra lateral | 1440 px | 2155 px (se ven 900) | 2.4 | 47 enlaces | |
+| `/estaciones` | 1440 px | 9845 px | 10.9 | 6341 | no |
+| `/cultivos` | 1440 px | 3830 px | 4.3 | 1768 | no |
+| `/tareas` | 1440 px | 10.810 px | 12.0 | 4672 | no |
+| `/graficas` | 1440 px | 2780 px | 3.1 | 2828 | no |
+| `/pared` | 1440 px | 900 px | 1.0 | 2776 | no |
+
+Ninguna desborda en horizontal, ni a 390 ni a 1440 px.
+
+## Capturas de partida
+
+Las tres primeras pantallas de cada página (el alto entero está en la tabla de arriba). En las
+del móvil, la navegación de abajo y el botón «+» salen a media imagen: van fijos a la ventana y la
+captura junta tres pantallas.
+
+| | 390 px | 1440 px |
+|---|---|---|
+| Inicio | ![Inicio a 390 px](capturas/muchas-cajas-inicio-390.jpg) | ![Inicio a 1440 px](capturas/muchas-cajas-inicio-1440.jpg) |
+| Barra lateral | ![Barra a 390 px, tras «Más»](capturas/muchas-cajas-barra-390.jpg) | ![Barra a 1440 px](capturas/muchas-cajas-barra-1440.jpg) |
+| `/estaciones` | ![Estaciones a 390 px](capturas/muchas-cajas-estaciones-390.jpg) | ![Estaciones a 1440 px](capturas/muchas-cajas-estaciones-1440.jpg) |
+
+## Problemas que se ven
+
+Sin arreglar todavía; entre paréntesis, la tarea «Escala» a la que apunta cada uno.
+
+### Barra lateral
+
+1. **Un enlace por caja, sin agrupar ni filtrar.** La barra mide 2155 px en una ventana de 900:
+   de las 30 cajas se ven siete, y «Sistema», «Referencia» y el cambio de tema quedan dos
+   pantallas más abajo. En el móvil, tras «Más», pasa lo mismo: caben tres cajas (Escala 3).
+2. **Orden alfabético.** `fruct-a-01` va antes que `incubacion-01`; la caída (`fruct-a-06`) es
+   una más de la lista, con una insignia «1» igual que la de un aviso de mantenimiento. No hay
+   forma de agrupar por sala (Escala 2 y 3).
+
+### Inicio
+
+3. **16 pantallas a 1440 px y 35 en el móvil.** Una tarjeta completa por caja (medidas, salidas,
+   depósito y cada cultivo con sus acciones), a dos columnas en 1440 px. Para ver la caja caída
+   hay que bajar tres pantallas; no hay vista compacta (Escala 4).
+4. **Lo urgente no va arriba.** Las tarjetas salen por nombre, no por gravedad: la caída es la
+   sexta, la del SHT45 caído la decimoséptima (Escala 4).
+5. **El resumen «Hoy» es un párrafo de 40 líneas.** Lleva una frase por caja («fruct-a-01 estuvo
+   fría 14 h en las últimas 24 h y seca 2 h 30 min…»), 28 seguidas, antes de las alertas activas,
+   que quedan al final del párrafo. (Que casi todas hayan estado «frías» es del escenario: las
+   cajas sin calentador siguen al aire de fuera del simulador; con cajas de verdad serían menos,
+   pero la forma no escala igual.) (Escala 4)
+6. **«Primeros pasos» enumera las 30 cajas** en «Poner su altitud y calibrar el CO₂», nombre a
+   nombre (Escala 4 y 7: es un trabajo por lotes).
+7. **543 consultas SQL por carga**, casi todas repetidas por cultivo o por caja, y 1,1 MB de HTML
+   que se vuelve a pedir con cada refresco en vivo (Escala 9).
+
+### `/estaciones`
+
+8. **11 pantallas a 1440 px y 30 en el móvil**, con la misma tarjeta grande por caja: no se puede
+   ordenar, filtrar por estado ni elegir cuáles comparar (Escala 5).
+9. **La página más lenta y pesada**: unos 450 ms y 2,1 MB de HTML, con tres gráficas pequeñas en
+   línea por caja (Escala 5 y 9).
+10. **El resumen de cabecera no separa lo grave**: «30 estaciones, 29 conectadas, 1 fuera de
+    servicio · 12 alertas activas» no dice cuáles; hay que recorrer la página (Escala 5).
+
+### Cultivos, tareas, gráficas y pared
+
+11. **`/cultivos`: 59 cultivos en una lista de 20 pantallas en el móvil**, sin filtro por caja ni
+    por sala, y 133 consultas por carga (Escala 6 y 9).
+12. **`/tareas`: 12 pantallas a 1440 px y 1,1 MB de HTML** para unas 110 tareas, sin filtro por
+    caja (Escala 6).
+13. **`/graficas` tarda entre 420 y 510 ms según la pasada y pesa 1,9 MB** con las 30 cajas elegibles a la vez; no se
+    puede elegir por sala (Escala 10).
+14. **`/pared` cabe en una pantalla, pero con 30 cajas cada una queda diminuta**; no hay densidad
+    ni elección por sala (Escala 10).
+
+### Avisos
+
+15. **Una alerta por caja y por salida.** La caja con la puerta abierta da tres (la humedad y un
+    «sin efecto» por atomizador), y una caída general del WiFi serían 30 mensajes (Escala 8).
+16. **La misma avería sale dos veces en la tarjeta de la caja**: la alerta («Atomizador a sin
+    efecto») y, debajo, el fallo que la causa con casi el mismo texto; en `fruct-a-03` son cuatro
+    recuadros antes de las medidas, que en el móvil ocupan media pantalla (Escala 4 y 8).
+
+## Cómo repetirla
+
+`npm run medir:muchas-cajas` (en `web/`) siembra el escenario en una base temporal, levanta
+las estaciones y la web compilada, y saca por la salida las cuatro tablas de este documento;
+las capturas van a `docs/interfaz/capturas/muchas-cajas-*.jpg` (`--capturas DIR` para otra
+carpeta, `--sin-capturas` para no tocarlas). Necesita el Chromium de Playwright para las
+alturas y las capturas; sin él, da solo tiempos y consultas.

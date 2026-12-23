@@ -6,6 +6,8 @@
 // - Sin la variable, el archivo salta sus pruebas con navegador (devuelve null) y lo dice: un
 //   aviso por archivo y, al final de la ejecución, el resumen de cuántos se saltaron y por qué
 //   (navegador-registro.ts, el globalSetup de vitest.e2e.config.ts y vitest.visual.config.ts).
+// - Con `SETOPS_E2E_CHROMIUM=/ruta/al/ejecutable` arranca ese Chromium en vez del que descarga
+//   Playwright: para una máquina sin salida a internet que ya tiene uno instalado.
 
 import { appendFileSync } from "node:fs";
 import path from "node:path";
@@ -35,6 +37,12 @@ export function motivo(error: unknown): string {
   return lineas.find((l) => l && !/^=+$/.test(l) && !/^browserType\.\w+:$/.test(l)) ?? "error desconocido";
 }
 
+/** El Chromium de `SETOPS_E2E_CHROMIUM`, si se ha dado: opciones de `launch` que lo eligen. */
+export function chromiumPropio(entorno: Record<string, string | undefined> = process.env): LaunchOptions {
+  const ruta = entorno.SETOPS_E2E_CHROMIUM?.trim();
+  return ruta ? { executablePath: ruta } : {};
+}
+
 /**
  * Arranca Chromium para el archivo de pruebas `archivo` (su `import.meta.url`). Sin navegador,
  * lanza un error si `SETOPS_E2E_NAVEGADOR=obligatorio`; si no, devuelve null, avisa y lo apunta
@@ -42,7 +50,7 @@ export function motivo(error: unknown): string {
  */
 export async function abrirNavegador(archivo: string, opciones?: LaunchOptions): Promise<Browser | null> {
   try {
-    return await chromium.launch(opciones);
+    return await chromium.launch({ ...chromiumPropio(), ...opciones });
   } catch (error) {
     const nombre = path.basename(archivo.startsWith("file:") ? fileURLToPath(archivo) : archivo);
     const porque = motivo(error);

@@ -4432,6 +4432,8 @@ npm run simulador -- --token               # las escrituras piden esa contraseñ
 npm run simulador -- --fuera-de-servicio   # la última estación arranca fuera de servicio
 npm run simulador -- --fisica realista --ambiente ciclo --velocidad 60   # un día de clima en 24 minutos
 npm run simulador -- --escenario wifi-inestable --semilla 7             # un fallo con guion, siempre igual
+npm run simulador -- --estaciones 50       # hasta 50 a la vez: caja1 (8081) … caja50 (8130)
+npm run simulador -- --escenario muchas-cajas  # las 30 cajas de «Probar la web con muchas cajas», en 8101–8130
 npm run simulador -- --ayuda
 ```
 
@@ -4576,7 +4578,8 @@ navegador. En CI o antes de dar algo por probado, córrelas con `SETOPS_E2E_NAVE
 navegador falla con el motivo y cómo instalarlo. Para probar con el motor de Safari,
 `abrirNavegadorDispositivo` (el mismo archivo) arranca WebKit (`npx playwright install --with-deps
 webkit`) y, si no arranca (en Fedora faltan bibliotecas que pide, como `libicu74`), lo avisa y
-sigue con Chromium y el mismo perfil de dispositivo.
+sigue con Chromium y el mismo perfil de dispositivo. En una máquina sin salida a internet que ya
+tiene un Chromium, `SETOPS_E2E_CHROMIUM=/ruta/al/ejecutable` arranca ese en vez del de Playwright.
 
 **Los tests no miran el aspecto.** Prueban lo que la página enseña y hace, y buscan cada
 pieza por su rol, su texto accesible (`aria-label`, el texto visible), su `id` o un atributo
@@ -4775,6 +4778,37 @@ el diff), añade las que faltan y, si se corre la batería entera, borra las que
 capturan. Mira las nuevas antes de hacer commit: son lo que la batería dará por bueno. Una
 sección nueva del catálogo entra sola (sale de `SECCIONES_CATALOGO`); una pantalla nueva se
 añade a `PANTALLAS` en `tests/visual/capturas.visual.ts`.
+
+### Probar la web con muchas cajas
+
+La web se pensó para 2–5 cajas. Para verla y medirla con muchas hay un escenario de **30
+estaciones** (`simulador/muchas-cajas.ts`): cuatro salas (`incubacion-01`…, `fruct-a-01`…,
+`fruct-b-01`… y `lab-01`…), 59 cultivos de ocho especies en fases distintas, seis cajas con una
+alerta (un sensor caído, sin agua, la puerta abierta y una **caída**, `fruct-a-06`), tres con el
+depósito por rellenar, una **en pausa** (`incubacion-06`) y una fuera de servicio (`lab-02`). Un
+solo comando lo siembra, lo simula y arranca la web:
+
+```sh
+npm run muchas-cajas                 # unos 15 s de siembra; la web, en http://127.0.0.1:3030/inicio
+npm run muchas-cajas -- --ayuda      # --puerto, --puerto-cajas, --horas, --base, --conservar, --compilada, --sin-web
+```
+
+Usa su propia base (`datos/muchas-cajas.db`, que borra y vuelve a sembrar en cada arranque salvo
+con `--conservar`): la de siempre no se toca, y la demo pública sigue con sus dos cajas. Levanta
+29 estaciones simuladas en `127.0.0.1:8101`–`8130` (la caída no se levanta), sin mDNS y sin
+guardar nada en `datos/simulador`, y la web con `next dev` (`--compilada` para `next start`).
+Ctrl+C lo para todo. Las dos mitades también van por separado: `SETOPS_DB=ruta npm run sembrar --
+--escenario muchas-cajas [--horas N]` (solo en una base vacía; 24 h de lecturas por minuto de cada
+caja, sus cultivos con la receta de serie de su especie, unas 110 tareas y las alertas activas que
+daría el motor) y `npm run simulador -- --escenario muchas-cajas`.
+
+`tests/e2e/muchas-cajas.e2e.ts` arranca ese escenario y recorre inicio, `/estaciones`,
+`/cultivos`, `/tareas`, `/graficas` y `/pared` a 390 y 1440 px: cargan sin error ni desborde
+horizontal. `npm run medir:muchas-cajas` mide el tiempo de respuesta del servidor y las consultas
+SQL de cada una (`tests/e2e/contar-sql.mjs`, que solo se carga para esa medición) y saca las
+capturas; el resultado y los problemas que se ven están en
+[`docs/interfaz/muchas-cajas.md`](../docs/interfaz/muchas-cajas.md), la línea base de las mejoras
+para muchas cajas.
 
 ### Probar la web con datos de ejemplo
 

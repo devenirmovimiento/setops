@@ -52,6 +52,9 @@
 // las tareas son días enteros (`sumarDias`), así que salen vencidas, para hoy o futuras igual
 // a cualquier hora del día.
 //
+// Con `--escenario muchas-cajas` no siembra esto, sino las 30 cajas de
+// scripts/sembrar-muchas-cajas.ts (para ver y medir la web con muchas estaciones).
+//
 // Se niega a escribir si la base ya tiene estaciones, salvo con `--forzar`: entonces quita
 // solo las dos de demostración (con todo lo que cuelga de ellas: histórico, cultivos, tareas,
 // reglas de su ámbito) y lo que no cuelga de ellas pero tiene nombre de demostración (la
@@ -265,12 +268,12 @@ export function leerDias(texto: string | undefined): number {
 }
 
 /** Cambia la marca de tiempo de un evento (el alta se anota con la hora de ahora). */
-function fecharEvento(id: number | null, ts_s: number, db: DatabaseSync): void {
+export function fecharEvento(id: number | null, ts_s: number, db: DatabaseSync): void {
   if (id !== null) db.prepare("UPDATE eventos SET ts = ? WHERE id = ?").run(ts_s, id);
 }
 
 /** Algo que le pasa a una estación en un instante de la siembra. */
-interface Suceso {
+export interface Suceso {
   ts: number;
   hacer: () => void;
 }
@@ -281,7 +284,7 @@ interface Suceso {
  * lectura por minuto. Los sucesos se aplican en su instante. `desconectada(ts)` dice si a
  * esa hora la web no la veía: ese minuto no se guarda (el hueco del histórico).
  */
-function generarHistorico(
+export function generarHistorico(
   estacionId: number,
   sim: EstacionSimulada,
   inicio_s: number,
@@ -313,7 +316,7 @@ function generarHistorico(
  * `crearCultivoConReceta`, `anotarConFotos`, `registrarMantenimiento`) pasan a usar un
  * SAVEPOINT, que sí se anida. Lo demás llega tal cual a la conexión.
  */
-function anidable(db: DatabaseSync): DatabaseSync {
+export function anidable(db: DatabaseSync): DatabaseSync {
   const abiertos: string[] = [];
   let n = 0;
   const exec = (sql: string): void => {
@@ -639,7 +642,7 @@ function sembrarAlertas(
  * motor (src/lib/alertas.ts) en su primera vuelta: desde ahora, ya avisadas y con los mismos
  * textos. El motor las encuentra al arrancar y las deja como están. Devuelve sus ids.
  */
-function sembrarMantenimientoVencido(estacionId: number, ahora_s: number, db: DatabaseSync): number[] {
+export function sembrarMantenimientoVencido(estacionId: number, ahora_s: number, db: DatabaseSync): number[] {
   const insertar = db.prepare(
     `INSERT INTO alertas (estacion_id, regla, clave, estado, gravedad, titulo, mensaje, desde, activada_en, notificada_en)
      VALUES (?, 'mantenimiento', ?, 'activa', 'aviso', ?, ?, ?, ?, ?)`,
@@ -1338,6 +1341,7 @@ function sembrarGraficas(db: DatabaseSync, estaciones: ResultadoSembrado["estaci
 }
 
 const AYUDA = `npm run sembrar -- [--dias N] [--forzar]
+npm run sembrar -- --escenario muchas-cajas [--horas N]
 
 Llena la base de SETOPS_DB (o web/datos/setops.db) con datos de demostración: dos
 estaciones (caja1, ampliada con un tercer atomizador, un ventilador interior, una tira LED y
@@ -1352,13 +1356,22 @@ algo en la papelera.
   --forzar   Siembra aunque la base ya tenga estaciones: quita y vuelve a crear solo lo de
              demostración (caja1 y caja2 con lo suyo, y la receta, los insumos y las reglas
              «(demostración)»); lo demás no se toca.
+
+  --escenario muchas-cajas
+             En vez de la demostración, el escenario de 30 cajas para ver y medir la web con
+             muchas (scripts/sembrar-muchas-cajas.ts), solo en una base vacía. Para verlas
+             conectadas: npm run simulador -- --escenario muchas-cajas. Las dos cosas y la web,
+             con su propia base: npm run muchas-cajas.
+  --horas N  Con --escenario, horas de histórico de cada caja (por defecto 24).
 `;
 
-function principal(): number {
+async function principal(): Promise<number> {
   const { values } = parseArgs({
     options: {
       dias: { type: "string" },
       forzar: { type: "boolean", default: false },
+      escenario: { type: "string" },
+      horas: { type: "string" },
       ayuda: { type: "boolean", short: "h", default: false },
     },
   });
@@ -1366,6 +1379,15 @@ function principal(): number {
     console.log(AYUDA);
     return 0;
   }
+  if (values.escenario !== undefined) {
+    if (values.escenario !== "muchas-cajas") throw new Error(`--escenario: no existe «${values.escenario}». Hay: muchas-cajas`);
+    if (values.dias !== undefined || values.forzar) throw new Error("--escenario muchas-cajas no admite --dias ni --forzar: usa --horas y una base vacía.");
+    // Solo como programa: fuera del paquete de la web, que lleva este archivo por el modo demo.
+    const m = await import(/* webpackIgnore: true */ /* turbopackIgnore: true */ "./sembrar-muchas-cajas");
+    m.sembrarYContar(rutaBaseDeDatos(), m.leerHoras(values.horas));
+    return 0;
+  }
+  if (values.horas !== undefined) throw new Error("--horas solo vale con --escenario muchas-cajas; la demostración va por --dias.");
   const dias = leerDias(values.dias);
   const ruta = rutaBaseDeDatos();
   const db = abrirBaseDeDatos(ruta);
@@ -1399,10 +1421,13 @@ function principal(): number {
 
 // Solo al ejecutarlo como programa: los tests importan `sembrar` sin efectos.
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  try {
-    process.exitCode = principal();
-  } catch (e) {
-    console.error(e instanceof Error ? e.message : String(e));
-    process.exitCode = 1;
-  }
+  principal().then(
+    (codigo) => {
+      process.exitCode = codigo;
+    },
+    (e: unknown) => {
+      console.error(e instanceof Error ? e.message : String(e));
+      process.exitCode = 1;
+    },
+  );
 }

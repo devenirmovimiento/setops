@@ -9,6 +9,13 @@ publica: [docs/publicar.md](docs/publicar.md).
 
 ## Sin publicar
 
+- (web) **Un escenario de 30 cajas para ver y medir la web con muchas.** `npm run muchas-cajas`
+  siembra, simula y arranca la web con 30 estaciones en cuatro salas, 59 cultivos en fases
+  distintas, alertas, una caída y una en pausa, en su propia base (la demo sigue con dos cajas);
+  también `npm run sembrar -- --escenario muchas-cajas` y `npm run simulador -- --escenario
+  muchas-cajas`, y el simulador admite hasta 50 con `--estaciones`. Una prueba de extremo a extremo
+  recorre las pantallas principales con las 30, y `docs/interfaz/muchas-cajas.md` deja medidos los
+  tiempos, las consultas SQL y los problemas de partida.
 - (web) **La demo imita el firmware 0.30.0.** Las cajas simuladas del modo demo llevan la ráfaga y el
   reposo de la niebla en «Ajustes de la instalación» (30 s cada 90, de fábrica) y no en las consignas,
   y enseñan «Contraseña de la caja». El simulador lo imita ya de fábrica también desde los tests.

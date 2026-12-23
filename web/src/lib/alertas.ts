@@ -361,7 +361,7 @@ export interface EntradaAlertas {
 }
 
 /** Fuera de `objetivo ± banda`: la frase que lo cuenta, o `null` si está dentro. */
-function fueraDeBanda(valor: number, objetivo: number, banda: number, unidad: string): string | null {
+export function fueraDeBanda(valor: number, objetivo: number, banda: number, unidad: string): string | null {
   const consigna = `consigna ${n(objetivo, 1)} ± ${n(banda, 1)} ${unidad}`;
   if (valor < objetivo - banda) return `${n(valor, 1)} ${unidad}, por debajo de ${n(objetivo - banda, 1)} ${unidad} (${consigna})`;
   if (valor > objetivo + banda) return `${n(valor, 1)} ${unidad}, por encima de ${n(objetivo + banda, 1)} ${unidad} (${consigna})`;
