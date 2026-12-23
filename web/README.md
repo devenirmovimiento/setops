@@ -4721,9 +4721,13 @@ sembrados y:
 
 El render de la letra cambia entre máquinas (sistema, tipos instalados, versión de Chromium),
 así que las referencias van **por plataforma**: el sistema de `/etc/os-release` y la versión
-mayor de Chromium, por ejemplo `fedora-45-chromium-158`, o lo que diga
+mayor de Chromium, por ejemplo `fedora-45-chromium-159`, o lo que diga
 `SETOPS_VISUAL_PLATAFORMA`. Se comparan solo en la misma plataforma en que se generaron; en
-otra, la batería falla diciendo que no hay referencias para ella.
+otra, la batería falla diciendo que no hay referencias para ella. La versión que toca es la que
+fija el `playwright-core` del lock (`browserVersion` de `chromium` en
+`node_modules/playwright-core/browsers.json`; la 1.65.2 pide el build 1255, Chromium 159). Si falta
+ese navegador, se instala (`PLAYWRIGHT_SKIP_BROWSER_GC=1 npx playwright-core install chromium`):
+no se renombra la carpeta a la versión que haya en la máquina.
 
 **Umbral** (`tests/visual/comparar.ts`): un píxel cuenta como distinto si alguno de sus
 canales se mueve más de 4 (de 255), y una captura falla con más de 8 píxeles distintos. En
