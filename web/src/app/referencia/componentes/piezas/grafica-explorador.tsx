@@ -25,7 +25,8 @@ export function CatalogoGraficaExplorador() {
           encima de la consigna. Cada caja se distingue por el trazo y el marcador de su línea además del color, la
           leyenda va dentro del SVG y las marcas del periodo son líneas verticales con su texto. Con{" "}
           <code>dominio</code> comparte la escala con otras gráficas de la magnitud, con <code>cursor</code> marca el
-          instante que se lee en las demás de su grupo y con <code>hrefZoom</code> se acerca arrastrando; debajo, la
+          instante que se lee en las demás de su grupo y con <code>hrefZoom</code> se acerca arrastrando; con <code>sola</code> (una gráfica sola en
+          su sección) lleva además un dibujo panorámico que en una pantalla ancha llena la fila; debajo, la
           descarga en PNG o SVG, el resumen por caja y la tabla.
         </>
       }
@@ -42,6 +43,7 @@ export function CatalogoGraficaExplorador() {
           cubo_s={CUBO_S}
           zona={ZONA}
           cursor="catalogo-explorador"
+          sola
           marcas={[
             { t: AHORA_S - DIA_S / 2, tipo: "fase", texto: "Fase: fructificación", estacion_id: 1 },
             { t: AHORA_S - DIA_S / 4, tipo: "alerta", texto: "Alerta: humedad baja", estacion_id: 2 },

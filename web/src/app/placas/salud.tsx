@@ -247,6 +247,7 @@ export function BloqueSalud({ salud, nombre, vista, zona }: { salud: SaludPlaca;
         hasta_s={salud.hasta}
         cubo_s={HORA_S}
         tono="wifi"
+        sola
         zona={zona}
         marcas={marcasReinicios(reinicios)}
         tituloMarcas="Reinicios"

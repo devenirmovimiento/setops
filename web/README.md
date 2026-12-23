@@ -839,7 +839,13 @@ comparar cultivos pasan a `MarcoGrafica` un segundo dibujo (`estrecha`: `ANCHO_E
 `.variante-estrecha` en vez de `.variante-ancha` con `@container contenido (width <= 40rem)`. El
 título, el resumen y la tabla van una sola vez; lo que se duplica es el SVG con su capa de
 lectura (en los tests, `soloAncha` quita el segundo). Una gráfica nueva usa `.grafica` y
-hereda el tope.
+hereda el tope. **Y sola en un monitor ancho, panorámica**: la gráfica que va sola en su sección (la
+actividad del micelio de un cultivo, la señal WiFi del registro de una caja, `/graficas` con una sola gráfica) lleva
+`sola` (`Grafica`, `GraficaExplorador`), que pasa a `MarcoGrafica` un tercer dibujo (`panoramica`:
+`ANCHO_PANORAMICO` 1440 × `ALTO_PANORAMICO` 300). Esa figura es su propio contenedor
+`contenido` y no tiene tope: desde `@container contenido (width >= 80rem)` se ve
+`.variante-panoramica`, que a 2560 px llena la fila con menos de 500 px de alto. Es otro dibujo
+entero en el HTML, así que solo lo llevan esas; en una rejilla con varias no se pone.
 
 **Una gráfica nueva, con `MarcoGrafica`.** Todas las gráficas SVG (las del histórico y del
 explorador, la distribución, las barras por día, la comparación de cultivos, las oleadas, las

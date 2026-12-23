@@ -1,8 +1,8 @@
 // Las gráficas en pantallas anchas (web/README.md, «Gráficas y esquemas con tope de ancho»), en un
 // navegador de verdad (Chromium de Playwright) contra la web compilada en modo demo, que trae
 // histórico y dos cajas. La rejilla `.graficas` pone varias por fila cuando caben y estira la
-// última fila; una gráfica no pasa de `--ancho-max-grafica` y sus rótulos miden 12 px a cualquier
-// ancho. En `/graficas`, leer una gráfica marca el instante en las demás y arrastrar acerca,
+// última fila; una gráfica no pasa de `--ancho-max-grafica`, salvo la que va sola en su sección,
+// que llena la fila con su dibujo panorámico, y sus rótulos miden 12 px a cualquier ancho. En `/graficas`, leer una gráfica marca el instante en las demás y arrastrar acerca,
 // también con tres por fila. Si no hay Chromium instalado, se salta.
 
 import { mkdtempSync, rmSync } from "node:fs";
@@ -139,15 +139,105 @@ describe.skipIf(!navegador)("las gráficas en pantallas anchas", () => {
     });
   }
 
-  it("una sola magnitud a 2560 px: la gráfica llega a su tope y no pasa de él", async () => {
+  /** La gráfica que va sola: qué variante se ve, lo que mide su dibujo y lo que mide su sección. */
+  async function medirSola(p: Page, figura: string) {
+    return p.locator(figura).evaluate((f) => {
+      const visibles = [...f.querySelectorAll<HTMLElement>("[data-variante]")].filter((v) => v.getBoundingClientRect().width > 0);
+      const svg = visibles[0].querySelector("svg")!;
+      const r = svg.getBoundingClientRect();
+      const letras = [...svg.querySelectorAll("text")].map((t) => (parseFloat(getComputedStyle(t).fontSize) * r.width) / svg.viewBox.baseVal.width);
+      const padre = getComputedStyle(f.parentElement!);
+      return {
+        variantes: visibles.map((v) => v.dataset.variante),
+        ancho: f.getBoundingClientRect().width,
+        hueco: f.parentElement!.clientWidth - parseFloat(padre.paddingLeft) - parseFloat(padre.paddingRight),
+        alto: r.height,
+        letras,
+        desborda: document.documentElement.scrollWidth > window.innerWidth,
+      };
+    });
+  }
+
+  /** Las tres páginas con una gráfica sola en su sección, y su figura. */
+  async function solas(p: Page): Promise<{ ruta: string; figura: string }[]> {
+    await p.goto(`${e.url}/estaciones`);
+    const estacion = /\/estaciones\/(\d+)/.exec((await p.locator('a[href*="/estaciones/"]').first().getAttribute("href")) ?? "")?.[1];
+    expect(estacion).toBeTruthy();
+    // El primer cultivo de /rendimiento con actividad del micelio calculada.
+    await p.goto(`${e.url}/rendimiento`);
+    const informes = await p.locator('a[href*="/cultivos/"][href$="/informe"]').evaluateAll((as) => as.map((a) => a.getAttribute("href")!));
+    let micelio: string | null = null;
+    for (const informe of informes) {
+      const ruta = informe.replace(/\/informe$/, "/rendimiento");
+      await p.goto(new URL(ruta, e.url).href);
+      if ((await p.locator('figure[data-magnitud="micelio"]').count()) > 0) {
+        micelio = ruta;
+        break;
+      }
+    }
+    expect(micelio, "algún cultivo de la demo trae la actividad del micelio").not.toBeNull();
+    return [
+      { ruta: "/graficas?m=humedad", figura: '[data-graficas="series"] figure' },
+      { ruta: `/estaciones/${estacion}/registro`, figura: 'figure[data-grafica-lineas="wifi"]' },
+      { ruta: micelio!, figura: 'figure[data-magnitud="micelio"]' },
+    ];
+  }
+
+  it("una gráfica sola en su sección: a 2560 px llena el ancho, con 400–500 px de alto y rótulos a 12 px", async () => {
     const p = await pagina(2560);
-    await p.goto(`${e.url}/graficas?m=humedad`);
-    const m = await medir(p, '[data-graficas="series"]');
-    expect(m.figuras.length).toBe(1);
-    expect(m.figuras[0].ancho).toBe(TOPE);
-    // Proporción de siempre: ni una tira ni más alta que media pantalla de 1440.
-    expect(m.figuras[0].alto).toBeLessThan(720);
-    esperarLetra(m.figuras, "una magnitud a 2560");
+    for (const { ruta, figura } of await solas(p)) {
+      await p.goto(new URL(ruta, e.url).href);
+      const m = await medirSola(p, figura);
+      expect(m.variantes, ruta).toEqual(["panoramica"]);
+      expect(m.ancho, ruta).toBeGreaterThan(TOPE);
+      expect(m.ancho / m.hueco, ruta).toBeGreaterThan(0.98);
+      expect(m.alto, ruta).toBeGreaterThan(400);
+      expect(m.alto, ruta).toBeLessThan(500);
+      expect(m.letras.length, ruta).toBeGreaterThan(0);
+      for (const letra of m.letras) {
+        expect(letra, ruta).toBeGreaterThan(11.4);
+        expect(letra, ruta).toBeLessThan(12.6);
+      }
+      expect(m.desborda, ruta).toBe(false);
+    }
+  });
+
+  it("una gráfica sola en el portátil y en el móvil: el dibujo de siempre", async () => {
+    for (const [ancho, variante] of [
+      [1280, "ancha"],
+      [390, "estrecha"],
+    ] as const) {
+      const p = await pagina(ancho);
+      await p.goto(`${e.url}/graficas?m=humedad`);
+      const m = await medirSola(p, '[data-graficas="series"] figure');
+      expect(m.variantes, `a ${ancho}`).toEqual([variante]);
+      expect(m.ancho).toBeLessThanOrEqual(TOPE);
+    }
+    // Una página ancha con el índice al lado: la figura no llega al tope y no se aplana.
+    const p = await pagina(1600);
+    const wifi = (await solas(p))[1];
+    await p.goto(new URL(wifi.ruta, e.url).href);
+    const m = await medirSola(p, wifi.figura);
+    expect(m.variantes).toEqual(["ancha"]);
+    expect(m.ancho / m.hueco).toBeGreaterThan(0.98);
+  });
+
+  it("la panorámica se lee con el puntero y se acerca arrastrando", async () => {
+    const p = await pagina(2560);
+    await p.goto(`${e.url}/graficas?m=humedad`, { waitUntil: "networkidle" });
+    const lienzo = p.locator('[data-graficas="series"] [data-variante="panoramica"]');
+    const caja = (await lienzo.locator("svg").first().boundingBox())!;
+    const y = caja.y + caja.height / 2;
+    await p.mouse.move(caja.x + caja.width * 0.4, y);
+    const linea = (await lienzo.locator('span[aria-hidden="true"] line').boundingBox())!;
+    expect(Math.abs((linea.x - caja.x) / caja.width - 0.4)).toBeLessThan(0.02);
+    await p.mouse.down();
+    await p.mouse.move(caja.x + caja.width * 0.7, y, { steps: 8 });
+    await p.mouse.up();
+    await p.waitForURL((u) => u.searchParams.has("z"));
+    const [desde, hasta] = new URL(p.url()).searchParams.get("z")!.split("-").map(Number);
+    expect(hasta - desde).toBeGreaterThan(5 * 3600);
+    expect(hasta - desde).toBeLessThan(10 * 3600);
   });
 
   it("«Comparar cajas» a 2560 px: las tres de la última hora en una fila", async () => {

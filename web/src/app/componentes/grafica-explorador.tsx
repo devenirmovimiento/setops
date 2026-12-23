@@ -26,6 +26,7 @@ import {
 } from "@/lib/explorador";
 import {
   ANCHO_ESTRECHO,
+  ANCHO_PANORAMICO,
   MARGENES,
   aclararMarcas,
   cifra,
@@ -76,17 +77,21 @@ interface Props {
    * una gráfica por caja, para que todas tengan la misma escala y se puedan comparar.
    */
   dominio?: readonly number[];
+  /** Va sola en su sección: en una pantalla ancha llena la fila con un dibujo panorámico. */
+  sola?: boolean;
   /** Grupo del cursor compartido: las gráficas apiladas de la página marcan el mismo instante. */
   cursor?: string;
 }
 
-/** Alto del área de dibujo, sin la leyenda de arriba; en la variante estrecha (el móvil), más. */
+/** Alto del área de dibujo, sin la leyenda de arriba; en la estrecha (el móvil) y en la panorámica, más. */
 const ALTO_AREA = 210;
 const ALTO_AREA_ESTRECHA = 240;
-/** Alto de cada fila de la leyenda y entradas por fila (en la estrecha, dos). */
+const ALTO_AREA_PANORAMICA = 250;
+/** Alto de cada fila de la leyenda y entradas por fila (en la estrecha, dos; en la panorámica, cinco). */
 const FILA_LEYENDA = 16;
 const POR_FILA = 3;
 const POR_FILA_ESTRECHA = 2;
+const POR_FILA_PANORAMICA = 5;
 /** Marcadores que lleva cada línea, más o menos. */
 const MARCADORES_POR_SERIE = 8;
 
@@ -130,6 +135,8 @@ export function GraficaExplorador(props: Props) {
   const geo = geometriaCon(POR_FILA, ALTO_AREA);
   // La del móvil: más estrecha y más alta (MarcoGrafica enseña una u otra).
   const geoEstrecha = geometriaCon(POR_FILA_ESTRECHA, ALTO_AREA_ESTRECHA, ANCHO_ESTRECHO);
+  // La de una gráfica sola en una pantalla ancha.
+  const geoPanoramica = geometriaCon(POR_FILA_PANORAMICA, ALTO_AREA_PANORAMICA, ANCHO_PANORAMICO);
 
   const datos = series.map((s) => {
     const serie = serieDe(s.puntos, magnitud);
@@ -180,16 +187,17 @@ export function GraficaExplorador(props: Props) {
   const instantes = [...new Set(porCaja.flatMap((m) => [...m.keys()]))].sort((a, b) => a - b);
   const ticks = marcasX(desde_s, hasta_s, zona);
 
-  // El dibujo y su lectura en una geometría: la ancha o la estrecha del móvil.
-  const dibujar = (geo: Geometria, estrecha: boolean) => {
+  // El dibujo y su lectura en una geometría: la ancha, la estrecha del móvil o la panorámica.
+  const dibujar = (geo: Geometria, variante: "ancha" | "estrecha" | "panoramica") => {
+    const estrecha = variante === "estrecha";
     const px = escalaX(geo, desde_s, hasta_s);
     const py = escalaVertical(geo, y.min, y.max);
     // Cada punto representa su cubo: se dibuja en el centro.
     const xc = (t: number) => px(t + cubo_s / 2);
     const marcas = posicionarMarcas(props.marcas ?? [], desde_s, hasta_s, geo.x0, geo.anchoArea);
-    const porFila = estrecha ? POR_FILA_ESTRECHA : POR_FILA;
-    // Recorte propio de cada variante: los dos SVG están en la misma página.
-    const recorte = estrecha ? `${idRecorte}-estrecha` : idRecorte;
+    const porFila = { ancha: POR_FILA, estrecha: POR_FILA_ESTRECHA, panoramica: POR_FILA_PANORAMICA }[variante];
+    // Recorte propio de cada variante: los SVG están en la misma página.
+    const recorte = variante === "ancha" ? idRecorte : `${idRecorte}-${variante}`;
     const lectura: PuntoLectura[] = instantes.map((t) => ({
       x: redondear(xc(t)),
       titulo: fechaHora(t, zona),
@@ -300,8 +308,9 @@ export function GraficaExplorador(props: Props) {
       ),
     };
   };
-  const ancha = dibujar(geo, false);
-  const estrecha = dibujar(geoEstrecha, true);
+  const ancha = dibujar(geo, "ancha");
+  const estrecha = dibujar(geoEstrecha, "estrecha");
+  const panoramica = props.sola ? dibujar(geoPanoramica, "panoramica") : null;
 
   return (
     <MarcoGrafica
@@ -322,6 +331,7 @@ export function GraficaExplorador(props: Props) {
           : `${titulo}: sin datos en este periodo`,
       }}
       estrecha={{ geo: geoEstrecha, lectura: estrecha.lectura, children: estrecha.nodo }}
+      panoramica={panoramica && { geo: geoPanoramica, lectura: panoramica.lectura, children: panoramica.nodo }}
       lectura={{
         ...ancha.lectura,
         nombre: `Leer los valores de ${titulo}`,

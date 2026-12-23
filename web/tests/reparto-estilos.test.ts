@@ -156,7 +156,7 @@ describe("cortes con nombre", () => {
     expect(otras).toEqual([]);
   });
 
-  it("los @container preguntan al contenedor `contenido`, el de `main`, el del panel derecho, el lateral del panel de inicio, el de /actividad y el ejemplo de móvil del catálogo; solo la lista de salidas pregunta, además, a sí misma", () => {
+  it("los @container preguntan al contenedor `contenido`, el de `main`, el del panel derecho, el lateral del panel de inicio, el de /actividad, la gráfica sola y el ejemplo de móvil del catálogo; solo la lista de salidas pregunta, además, a sí misma", () => {
     // `salidas` es la propia lista (`.actuadores`): si cada salida cabe en una línea lo decide su
     // hueco (una tarjeta estrecha de una página ancha), no el de `main`.
     const deLaLista = (c: { contenedor: string | null; anchura: string; hoja: string }) =>
@@ -167,9 +167,10 @@ describe("cortes con nombre", () => {
       .filter((h) => /container:\s*contenido\s*\/\s*inline-size/.test(h.css))
       .map((h) => h.ruta)
       .sort();
+    // La gráfica que va sola lo es de sí misma: su dibujo panorámico depende de lo que mide ella.
     // El catálogo declara uno en `.ejemplo-movil`: un hueco de móvil donde se ve lo que solo
     // pasa en estrecho (el dibujo de la caja y la lista de salidas de «Ahora»).
-    expect(declaran).toEqual(["estructura/pagina.css", "estructura/panel-derecho.css", "paginas/actividad.css", "paginas/catalogo.css", "paginas/inicio.css"]);
+    expect(declaran).toEqual(["componentes/graficas.css", "estructura/pagina.css", "estructura/panel-derecho.css", "paginas/actividad.css", "paginas/catalogo.css", "paginas/inicio.css"]);
   });
 
   it("el corte de la salida solo se pregunta a la lista de salidas, y es el mínimo de sus columnas", () => {

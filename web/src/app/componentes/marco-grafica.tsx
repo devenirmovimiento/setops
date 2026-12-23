@@ -8,7 +8,10 @@
 //
 // Con `estrecha`, la figura lleva dos dibujos: el de siempre y otro con un viewBox más
 // estrecho y alto, para el móvil; el CSS (graficas.css) enseña solo uno según el ancho de
-// `contenido`. El título, el resumen y la tabla van una vez.
+// `contenido`. El título, el resumen y la tabla van una vez. Con `panoramica`, además, un
+// tercero muy ancho para la gráfica que va sola en su sección: en un monitor ancho llena la
+// fila en vez de quedarse en su tope. Solo lo piden las que van solas (`sola` en `Grafica` y
+// `GraficaExplorador`), porque es otro dibujo entero en el HTML.
 //
 // `como="span"` es la forma en línea (la minigráfica, dentro de un texto): sin figura ni
 // título, solo el SVG con su lectura.
@@ -28,6 +31,13 @@ type AtributosSvg = {
   fontSize?: number;
 };
 
+/** Otro dibujo de la misma gráfica, con su geometría y su lectura (lo que cambia de `lectura`). */
+interface Variante {
+  geo: Geometria;
+  lectura: Partial<PropsLectura>;
+  children: ReactNode;
+}
+
 export function MarcoGrafica({
   className,
   como = "figure",
@@ -43,6 +53,7 @@ export function MarcoGrafica({
   lectura,
   children,
   estrecha,
+  panoramica,
   ...data
 }: {
   className?: string;
@@ -62,8 +73,10 @@ export function MarcoGrafica({
   lectura: PropsLectura;
   /** El dibujo: primitivas dentro del SVG. */
   children: ReactNode;
-  /** El dibujo para pantallas estrechas, con su geometría y su lectura (lo que cambia de `lectura`). */
-  estrecha?: { geo: Geometria; lectura: Partial<PropsLectura>; children: ReactNode };
+  /** El dibujo para pantallas estrechas. */
+  estrecha?: Variante;
+  /** El dibujo para una gráfica sola en una pantalla ancha. Va siempre con `estrecha`. */
+  panoramica?: Variante | null;
 } & AtributosData) {
   const estirada = como === "span";
   // Solo el explorador acerca arrastrando, y solo esa capa necesita el enrutador.
@@ -87,6 +100,9 @@ export function MarcoGrafica({
     <>
       <div className="variante-ancha" data-variante="ancha">{capa(geo, lectura, children)}</div>
       <div className="variante-estrecha" data-variante="estrecha">{capa(estrecha.geo, { ...lectura, ...estrecha.lectura }, estrecha.children)}</div>
+      {panoramica ? (
+        <div className="variante-panoramica" data-variante="panoramica">{capa(panoramica.geo, { ...lectura, ...panoramica.lectura }, panoramica.children)}</div>
+      ) : null}
     </>
   ) : (
     capa(geo, lectura, children)
