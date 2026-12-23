@@ -505,7 +505,7 @@
   color: var(--texto-secundario);
 }
 
-/* La pista que remite a la lista solo sale en estrecho (abajo). */
+/* La pista que remite a la lista solo sale en estrecho o en una pantalla táctil (abajo). */
 .esquema-caja-pista-lista {
   display: none;
 }
@@ -577,5 +577,32 @@
 
   .esquema-caja[data-esquema-caja="vivo"][data-con-menus] .pieza-caja[data-con-menu] {
     cursor: default;
+  }
+}
+
+/* En una pantalla táctil ancha (una tablet), lo mismo que en estrecho: con el dibujo a su tope
+   (34rem) los atomizadores quedan a unos 50 px y las zonas de sus piezas se pisan. No se toca: se
+   toca la lista. La letra y los rótulos, los de escritorio. */
+@media (pointer: coarse) {
+  .esquema-caja[data-con-menus] .pieza-menu,
+  .esquema-caja[data-con-menus] .pieza-motivo,
+  .esquema-caja[data-con-menus] .esquema-caja-pista:not(.esquema-caja-pista-lista) {
+    display: none;
+  }
+
+  .esquema-caja[data-con-menus] .esquema-caja-pista.esquema-caja-pista-lista {
+    display: inline;
+    opacity: 1;
+  }
+
+  .esquema-caja[data-esquema-caja="vivo"][data-con-menus] .pieza-caja[data-con-menu] {
+    cursor: default;
+  }
+
+  /* Con sitio, la lista puede ir al lado del dibujo: la pista no dice «de abajo». */
+  @container contenido (width > 40rem) {
+    .pista-lista-abajo {
+      display: none;
+    }
   }
 }
