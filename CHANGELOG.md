@@ -9,6 +9,9 @@ publica: [docs/publicar.md](docs/publicar.md).
 
 ## Sin publicar
 
+- (web) **El motivo de cada salida se lee entero en una tarjeta estrecha.** En una página ancha con
+  la lista de salidas en un hueco de unos 370 px, el motivo se partía palabra a palabra: ahora va
+  debajo del nombre. Donde hay sitio sigue en una línea.
 - (web) **La demo imita el firmware 0.30.0.** Las cajas simuladas del modo demo llevan la ráfaga y el
   reposo de la niebla en «Ajustes de la instalación» (30 s cada 90, de fábrica) y no en las consignas,
   y enseñan «Contraseña de la caja». El simulador lo imita ya de fábrica también desde los tests.

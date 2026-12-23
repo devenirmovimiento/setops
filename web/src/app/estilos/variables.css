@@ -336,7 +336,9 @@
   --ancho-max-esquema: 72rem;
   /* Cortes de anchura. Una variable no vale dentro de @media ni de @container, y @custom-media
      no lo entienden ni el navegador ni la compilación, así que se escriben a mano y solo
-     pueden ser estos cinco (tests/reparto-estilos.test.ts):
+     pueden ser estos seis (tests/reparto-estilos.test.ts):
+     - salida, 26rem: solo como `@container salidas` (la lista de salidas, actuadores.css); lo
+       que pide una salida para leerse en una línea;
      - estrecho, 30rem: un móvil pequeño o un hueco así de estrecho;
      - móvil, 40rem: el móvil, 360 px incluidos;
      - barra, 56rem: desde aquí cabe la barra lateral;
