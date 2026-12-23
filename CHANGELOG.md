@@ -9,6 +9,13 @@ publica: [docs/publicar.md](docs/publicar.md).
 
 ## Sin publicar
 
+- (web) **El simulador ajusta la ráfaga de niebla como el firmware.** El lazo simulado calcula cada
+  ráfaga y aprende cuánto sube la humedad (el grupo `autoajuste` del estado ya no son valores
+  fijos), y la niebla tarda unos segundos en llegar al sensor. La caja de juguete pierde menos
+  humedad: con las ráfagas de fábrica (30 s cada 90) llega al 90 % sin avisos de tiempo máximo ni
+  «sin efecto». La demo, que ahora gasta menos niebla, lleva depósitos más pequeños (4 h y 1 h), y
+  el escenario `deposito-que-se-vacia` arranca con 20 ml.
+
 ## Web 0.29.0 — 2026-12-22
 
 - (web) **Listas y tarjetas en rejilla en pantallas anchas.** En un monitor ancho (2560 px):

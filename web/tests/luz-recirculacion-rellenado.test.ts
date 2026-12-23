@@ -141,10 +141,13 @@ describe("simulador: luz con horario", () => {
 describe("simulador: recirculación", () => {
   it("un ciclo al arrancar, después mientras nebuliza y, sin con_niebla, parada entre ciclos", () => {
     const e = estacion({ salidasExtra: [AIRE] });
+    e.ajustes.atomizadores_autoajuste = false; // niebla seguida
     e.paso(1);
     expect(salida(e, "aire")).toMatchObject({ encendido: true, motivo: "recirculacion", funcion: "recirculacion" });
     avanzar(e, 120);
-    // La humedad de partida (82 %) está por debajo de la consigna: los atomizadores nebulizan.
+    e.humedad_pct = 60;
+    e.paso(1);
+    // La humedad está por debajo de la consigna: los atomizadores nebulizan.
     expect(salida(e, "atomizador_a").encendido).toBe(true);
     expect(salida(e, "aire")).toMatchObject({ encendido: true, motivo: "niebla" });
     e.funciones.recirculacion.con_niebla = false;

@@ -197,7 +197,8 @@ describe("simulador: prueba de una salida", () => {
     const e = cajaEnReposo({ conCalentador: false });
     expect(e.probar("calentador", 5)).toMatchObject({ ok: false, codigo: "no_instalado" });
 
-    // Atomizadores hasta su tiempo máximo: quedan en pausa de seguridad.
+    // Atomizadores hasta su tiempo máximo, con niebla seguida: quedan en pausa de seguridad.
+    e.ajustes.atomizadores_autoajuste = false;
     e.humedad_pct = 60;
     e.sinAgua = true;
     for (let s = 0; s < e.consignas.tiempos_maximos.atomizadores_s + 2; s++) e.paso(1);

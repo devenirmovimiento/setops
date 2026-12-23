@@ -270,7 +270,7 @@ describe("npm run sembrar", () => {
     expect(centro.pospuestas.map((a) => [a.id, a.estacion_id, a.regla, a.clave])).toEqual([[r.alertas.pospuesta, caja2.id, "mantenimiento", "deposito"]]);
     expect(centro.pospuestas[0].pospuesta_hasta).toBe(instanteLocal(2026, 12, 2, 8, ZONA));
     expect(centro.pendientes.filter((a) => a.estacion_id === caja2.id)).toEqual([]);
-    // Con dos días, caja1 aún no ha gastado las 48 h de su depósito: ninguna activa.
+    // Con dos días, caja1 aún no ha gastado las 4 h de su depósito: ninguna activa.
     expect(r.alertas.activas).toEqual([]);
     expect(centro.pendientes).toEqual([]);
 

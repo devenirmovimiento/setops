@@ -97,8 +97,8 @@ Uso: npm run simulador -- [opciones]
                       desde la página de la estación.
   --sin-autoajuste    Imita un firmware anterior al 0.23.0: sin la capacidad
                       «autoajuste_rafaga» (sin el ajuste «atomizadores_autoajuste» ni el
-                      grupo «autoajuste» del estado). Sin esta opción, la estación anuncia lo
-                      aprendido con valores fijos; el simulador no ajusta sus ráfagas.
+                      grupo «autoajuste» del estado). Sin esta opción, la estación calcula
+                      cada ráfaga y aprende cuánto sube la humedad, como el firmware.
   --sin-diagnostico-red
                       Imita un firmware anterior al 0.26.0: sin la capacidad
                       «diagnostico_red» (la ficha de la placa no trae las caídas de la WiFi,
@@ -116,9 +116,7 @@ Uso: npm run simulador -- [opciones]
                       ráfaga y el reposo en las consignas (humedad.rafaga_s y reposo_s, también
                       en «ciclo.noche»). Sin esta opción, la estación anuncia «rafagas_caja» y
                       los lleva en los ajustes (atomizadores_rafaga_s, de fábrica 30, y
-                      atomizadores_reposo_s, 90), iguales de día y de noche. Con la
-                      física de juguete, que pierde mucha humedad, esas ráfagas no llegan a
-                      la consigna: usa --fisica realista o baja el reposo desde la API.
+                      atomizadores_reposo_s, 90), iguales de día y de noche.
   --sin-cambiar-clave Imita un firmware anterior al 0.30.0: sin la capacidad «cambiar_clave» ni
                       PUT /api/clave. Sin esta opción, la contraseña de --clave-ota se cambia
                       o se quita con esa ruta (en memoria: al volver a arrancar el simulador

@@ -61,6 +61,7 @@ import {
   PERIODO_HISTORIAL_S,
   validarConsultaHistorial,
 } from "../src/lib/api-estacion/historial";
+import { AutoajusteRafaga, REPOSO_AUTO_S } from "./autoajuste";
 import { CICLO_DE_FABRICA, combinarFunciones, FUNCIONES_DE_FABRICA, luzDentro, tramoDeLaPlaca } from "../src/lib/api-estacion/funciones";
 import { RelojPared, validarHora } from "../src/lib/api-estacion/hora";
 import { AGUA_CONFIRMADA_S, BombaRellenado } from "../src/lib/api-estacion/rellenado";
@@ -139,9 +140,11 @@ import {
   AMBIENTE_CONSTANTE,
   CONSUMO_ATOMIZADOR_ML_S,
   DEPOSITO_REALISTA_ML,
+  FUGA_JUGUETE_POR_S,
   PRODUCCION_CO2_PPM_S,
   PUERTA_CALOR_POR_S,
   PUERTA_POR_S,
+  RETARDO_NIEBLA_S,
   aleatorioConSemilla,
   ambienteEn,
   caudalVentilador,
@@ -300,8 +303,7 @@ export interface OpcionesSimulador {
    * reposo en `/api/ajustes` (`atomizadores_rafaga_s`, de fábrica 30, y `atomizadores_reposo_s`,
    * 90, iguales de día y de noche; simulador/rafagas-caja.ts) y no en las consignas ni en
    * `ciclo.noche`. Al revés que las demás opciones, de momento hay que pedirlo: los tests y el
-   * modo demo siguen con el firmware anterior (la física de juguete no llega a la consigna con
-   * las ráfagas de fábrica, 30/90), y la web conoce los dos. El
+   * modo demo siguen con el firmware anterior, y la web conoce los dos. El
    * simulador de la línea de órdenes (index.ts) sí lo imita de fábrica (`--sin-rafagas-caja`
    * para el anterior). No vale con `sinCorreccionSustrato`, `sinRafagas` ni los anteriores.
    */
@@ -353,7 +355,7 @@ export interface OpcionesSimulador {
   /**
    * Mililitros de agua del depósito, que se gastan al atomizar; al acabarse, como `sinAgua`.
    * Por defecto no se acaba nunca, salvo con la física realista (2000 ml) y con el
-   * escenario `deposito-que-se-vacia` (60 ml).
+   * escenario `deposito-que-se-vacia` (20 ml).
    */
   depositoMl?: number;
   /** Guion de fallos determinista (ver `escenarios.ts`). Por defecto, ninguno. */
@@ -655,7 +657,8 @@ export class EstacionSimulada {
   manual: ModosManual = { ...MANUAL_DE_ARRANQUE };
   /**
    * Autoajuste de la ráfaga de niebla (capacidad `autoajuste_rafaga`, firmware 0.23.0; opción
-   * `sinAutoajuste`). El simulador no lo aplica a su lazo: solo sirve el ajuste y el grupo.
+   * `sinAutoajuste`): con el ajuste activado, el lazo calcula cada ráfaga y aprende como el
+   * firmware (simulador/autoajuste.ts).
    */
   readonly conAutoajuste: boolean;
   /**
@@ -705,12 +708,10 @@ export class EstacionSimulada {
   private red = { conectada: false, caidas: 0, enCaida: false, ultimaCaida_s: null as number | null, sinRed_s: 0, seguidos_s: 0, portales: 0 };
   /** Veces que se liberó el bus I²C en averías ya arregladas; las de la avería en curso se suman al contarlas. */
   private recuperacionesBus = 0;
-  /**
-   * Lo que publica el grupo `autoajuste` de `/api/estado` aparte de `activo` (que es el
-   * ajuste). Valores verosímiles fijos, como una caja que ya lleva unas ráfagas: el simulador
-   * no aprende nada. Se cambia en los tests.
-   */
-  aprendido = { ganancia_pct_s: 0.55, aprendida: true, ciclos: 6, rafaga_s: 8 };
+  /** Lo aprendido por el autoajuste. En RAM, como en el firmware: un reinicio lo olvida. */
+  aprendido = new AutoajusteRafaga();
+  /** Niebla en el aire que aún no ha llegado al SHT45, en segundos de un atomizador (`RETARDO_NIEBLA_S`). */
+  private nieblaEnCamino_s = 0;
   /** El código del ESP-IDF con el que falla la «NVS» simulada cuando no deja guardar. Se cambia en los tests. */
   codigoFalloNvs = "ESP_FAIL";
   /** El último fallo al escribir en la «NVS» desde el arranque (grupo `nvs` de `/api/placa`). */
@@ -1621,6 +1622,9 @@ export class EstacionSimulada {
     // El modo manual vive en RAM: todo vuelve a `auto`. El último error de la NVS también se olvida.
     this.manual = { ...MANUAL_DE_ARRANQUE };
     this.ultimoErrorNvs = null;
+    // Lo aprendido y la ráfaga a medias, también en RAM.
+    this.aprendido = new AutoajusteRafaga();
+    this.pideNiebla = this.enRafaga = this.enReposo = false;
     this.nivel = null;
     // Lo que cuenta la ficha de la placa también empieza de cero.
     this.escaneoI2c = null;
@@ -2127,13 +2131,18 @@ export class EstacionSimulada {
     const { atomizador_a, atomizador_b, ventilador, calentador } = this.actuadores;
 
     const atomizando = this.sinAgua ? 0 : Number(atomizador_a.encendido) + Number(atomizador_b.encendido);
+    // La niebla tarda en evaporarse y llegar al sensor: lo que sube la humedad en este paso.
+    this.nieblaEnCamino_s += atomizando * dt;
+    const llega_s = this.nieblaEnCamino_s * (1 - Math.exp(-dt / RETARDO_NIEBLA_S));
+    this.nieblaEnCamino_s -= llega_s;
+    const nieblaQueLlega = dt > 0 ? llega_s / dt : 0;
     const exterior = this.ambienteAhora();
     const produccionCo2 = PRODUCCION_CO2_PPM_S[this.micelio];
     if (this.fisica === "realista") {
       const aire = pasoRealista(
         this,
         {
-          atomizando,
+          atomizando: nieblaQueLlega,
           ventilador: ventilador.encendido,
           potenciaVentilador: this.potenciaVentilador_pct() / 100,
           calentador: calentador.encendido,
@@ -2149,7 +2158,7 @@ export class EstacionSimulada {
     } else {
       // Física de juguete.
       const aire = caudalVentilador(ventilador.encendido, this.potenciaVentilador_pct() / 100);
-      this.humedad_pct += dt * (0.35 * atomizando - 0.25 * aire - 0.01 * (this.humedad_pct - exterior.humedad_pct));
+      this.humedad_pct += dt * (0.35 * nieblaQueLlega - 0.25 * aire - FUGA_JUGUETE_POR_S * (this.humedad_pct - exterior.humedad_pct));
       this.temperatura_c += dt * ((calentador.encendido ? 0.02 : 0) - 0.002 * (this.temperatura_c - exterior.temperatura_c));
       this.co2_ppm += dt * (produccionCo2 - aire * 0.03 * (this.co2_ppm - exterior.co2_ppm));
       if (this.puertaAbierta) {
@@ -2331,9 +2340,16 @@ export class EstacionSimulada {
     a.motivo = MOTIVO_MANUAL;
   }
 
-  /** El grupo `autoajuste` de `/api/estado`: el ajuste y lo «aprendido» (fijo en el simulador). */
+  /** El grupo `autoajuste` de `/api/estado`: el ajuste y lo aprendido. */
   autoajuste(): EstadoAutoajuste {
-    return { activo: this.ajustes.atomizadores_autoajuste ?? false, ...this.aprendido };
+    const { ganancia_pct_s, ciclos, rafaga_s } = this.aprendido;
+    return {
+      activo: this.ajustes.atomizadores_autoajuste ?? false,
+      ganancia_pct_s: Math.round(ganancia_pct_s * 100) / 100,
+      aprendida: ciclos > 0,
+      ciclos,
+      rafaga_s,
+    };
   }
 
   /** `GET` y `PUT /api/manual`, y el grupo `manual` de `/api/estado`. */
@@ -2548,6 +2564,7 @@ export class EstacionSimulada {
       }
       this.ventiladorPorCo2 = false;
       this.pideNiebla = this.enRafaga = this.enReposo = false;
+      this.aprendido.cancelar();
       // La renovación a medias, o la que toque mientras tanto, se hace entera al terminar.
       if (this.enRenovacion || this.uptime_s - this.renovacionDesde_s >= c.renovacion.periodo_s) {
         this.renovacionPendiente = true;
@@ -2575,15 +2592,27 @@ export class EstacionSimulada {
     // Ráfagas con reposo (`humedad.reposo_s` mayor que 0; un firmware anterior no lo
     // trae): una ráfaga de niebla, el reposo sin mirar la humedad y vuelta a decidir.
     const hrBaja = lectura.humedad_pct < c.humedad.objetivo_pct - c.humedad.banda_pct;
-    const hrAlta = lectura.humedad_pct >= c.humedad.objetivo_pct + c.humedad.banda_pct;
+    // Con el autoajuste la niebla para en el objetivo (la que va de camino pone el resto) y hay
+    // siempre reposo. Un firmware sin ráfagas no lo tiene.
+    const autoajuste = this.conRafagas && this.ajustes.atomizadores_autoajuste === true;
+    const hrAlta = lectura.humedad_pct >= c.humedad.objetivo_pct + (autoajuste ? 0 : c.humedad.banda_pct);
     // Desde la 0.29.0, de los ajustes de la caja (iguales de día y de noche) y nunca más que la
     // pausa de seguridad menos 1, como el lazo del firmware.
     const rafaga_s = this.conRafagasCaja ? this.rafagaCaja.atomizadores_rafaga_s : (c.humedad.rafaga_s ?? 0);
-    const reposo_s = Math.min(
-      this.conRafagasCaja ? this.rafagaCaja.atomizadores_reposo_s : (c.humedad.reposo_s ?? 0),
-      c.tiempos_maximos.pausa_s - 1,
-    );
+    const reposoPedido_s = this.conRafagasCaja ? this.rafagaCaja.atomizadores_reposo_s : (c.humedad.reposo_s ?? 0);
+    const reposo_s = Math.min(autoajuste && reposoPedido_s <= 0 ? REPOSO_AUTO_S : reposoPedido_s, c.tiempos_maximos.pausa_s - 1);
     const conRafagas = sht && reposo_s > 0;
+    // Lo que hicieron los atomizadores desde el ciclo anterior. A mano o en una prueba, la
+    // medida no vale.
+    if (autoajuste && conRafagas) {
+      const nebulizando = [atomizador_a, atomizador_b, ...this.extras.filter((e) => e.funcion === "humedad").map((e) => e.a)].filter(
+        (a) => a.encendido,
+      );
+      if (nebulizando.some((a) => a.motivo === MOTIVO_MANUAL || a.motivo === MOTIVO_PRUEBA)) this.aprendido.cancelar();
+      else this.aprendido.observar(lectura.humedad_pct, nebulizando.length > 0, this.uptime_s, reposo_s);
+    } else {
+      this.aprendido.cancelar();
+    }
     if (!conRafagas) {
       this.pideNiebla = this.enRafaga = this.enReposo = false;
     } else {
@@ -2595,7 +2624,11 @@ export class EstacionSimulada {
         } else if (!this.enRafaga) {
           this.enRafaga = true;
           this.rafagaDesde_s = this.uptime_s;
-        } else if (this.uptime_s - this.rafagaDesde_s >= rafaga_s) {
+          if (autoajuste) this.aprendido.empezar(lectura.humedad_pct, c.humedad.objetivo_pct, rafaga_s, this.uptime_s);
+        } else if (
+          this.uptime_s - this.rafagaDesde_s >=
+          (autoajuste && this.aprendido.rafaga_s > 0 ? Math.min(rafaga_s, this.aprendido.rafaga_s) : rafaga_s)
+        ) {
           this.enRafaga = false;
           this.enReposo = true;
           this.rafagaDesde_s = this.uptime_s;
@@ -3599,7 +3632,7 @@ const TIC_MINIMO_MS = 50;
  * o `velocidad` segundos simulados por cada segundo real.
  */
 export async function arrancarSimulador(
-  opciones: OpcionesSimulador & { puerto?: number; host?: string; reloj?: boolean; velocidad?: number },
+  opciones: OpcionesSimulador & { puerto?: number; host?: string; reloj?: boolean; velocidad?: number; calentamiento_s?: number },
 ): Promise<SimuladorEnMarcha> {
   const velocidad = opciones.velocidad ?? 1;
   if (!Number.isInteger(velocidad) || velocidad < 1 || velocidad > VELOCIDAD_MAXIMA) {
@@ -3607,7 +3640,8 @@ export async function arrancarSimulador(
   }
   const estacion = new EstacionSimulada(opciones);
   // Arranca con un rato de historia para que haya lecturas y actuadores en marcha.
-  for (let i = 0; i < 120; i++) estacion.paso(1);
+  const calentamiento_s = opciones.calentamiento_s ?? 120;
+  for (let i = 0; i < calentamiento_s; i++) estacion.paso(1);
   const servidor = http.createServer(manejador(estacion));
   // El firmware no contesta «100 Continue»: el cliente espera un momento y manda el
   // cuerpo, o recibe antes el rechazo. Sin este oyente Node lo contestaría solo.

@@ -1,7 +1,7 @@
 // Autoajuste de la ráfaga de niebla (docs/api.md: capacidad `autoajuste_rafaga`, ajuste
 // `atomizadores_autoajuste` y grupo `autoajuste` de `/api/estado`, firmware 0.23.0): la
 // validación copia la del firmware, el cliente lo lee si viene y lo tolera si no, el simulador
-// lo anuncia, la casilla solo sale con la capacidad y lo aprendido se cuenta en una frase.
+// lo anuncia y lo aplica, la casilla solo sale con la capacidad y lo aprendido se cuenta en una frase.
 
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -29,9 +29,11 @@ import {
   type EstadoAutoajuste,
 } from "@/lib/api-estacion/tipos";
 import { explicarActuador, type ContextoExplicacion } from "@/lib/explicacion";
+import { AutoajusteRafaga } from "../simulador/autoajuste";
 import { EstacionSimulada } from "../simulador/estacion-simulada";
 
 const APRENDIDO: EstadoAutoajuste = { activo: true, ganancia_pct_s: 0.55, aprendida: true, ciclos: 6, rafaga_s: 8 };
+const RECIEN_ARRANCADA: EstadoAutoajuste = { activo: true, ganancia_pct_s: 1, aprendida: false, ciclos: 0, rafaga_s: 0 };
 
 describe("validación de atomizadores_autoajuste (copia de la del firmware)", () => {
   it("de fábrica activado, y se cambia con un booleano", () => {
@@ -70,7 +72,7 @@ describe("cliente: lectura del ajuste y del grupo", () => {
   });
 
   it("lee el grupo autoajuste del estado, lo tolera ausente y rechaza uno mal formado", () => {
-    const estado = new EstacionSimulada({ nombre: "x", aleatorio: () => 0.5 }).estado();
+    const estado = { ...new EstacionSimulada({ nombre: "x", aleatorio: () => 0.5 }).estado(), autoajuste: APRENDIDO };
     expect(comprobarEstado(JSON.parse(JSON.stringify(estado))).autoajuste).toEqual(APRENDIDO);
     const { autoajuste: _fuera, ...sinGrupo } = estado;
     void _fuera;
@@ -80,6 +82,22 @@ describe("cliente: lectura del ajuste y del grupo", () => {
   });
 });
 
+/** Una caja seca, con el autoajuste de fábrica y la niebla del firmware anterior (120/0). */
+function seca(): EstacionSimulada {
+  const e = new EstacionSimulada({ nombre: "x", aleatorio: () => 0.5 });
+  e.humedad_pct = 60;
+  return e;
+}
+
+/** Avanza hasta que los atomizadores tengan ese motivo y devuelve los segundos. */
+function hasta(e: EstacionSimulada, motivo: string): number {
+  for (let s = 1; s <= 900; s++) {
+    e.paso(1);
+    if (e.actuadores.atomizador_a.motivo === motivo) return s;
+  }
+  throw new Error(`no llega a ${motivo}`);
+}
+
 describe("simulador", () => {
   it("anuncia la capacidad, sirve el ajuste y el grupo detrás del modo manual", () => {
     const e = new EstacionSimulada({ nombre: "x", aleatorio: () => 0.5 });
@@ -87,7 +105,8 @@ describe("simulador", () => {
     expect(e.ajustes.atomizadores_autoajuste).toBe(true);
     const estado = e.estado();
     expect(Object.keys(estado).at(-1)).toBe("autoajuste");
-    expect(estado.autoajuste).toEqual(APRENDIDO);
+    // Recién arrancada no ha aprendido nada: la ganancia inicial del firmware.
+    expect(estado.autoajuste).toEqual(RECIEN_ARRANCADA);
     e.aplicarAjustes({ ...e.ajustes, atomizadores_autoajuste: false });
     expect(e.estado().autoajuste?.activo).toBe(false);
   });
@@ -99,6 +118,102 @@ describe("simulador", () => {
       expect(e.ajustes).not.toHaveProperty("atomizadores_autoajuste");
       expect(e.estado()).not.toHaveProperty("autoajuste");
     }
+  });
+});
+
+describe("simulador: aprende como el firmware (test_autoajuste.cpp)", () => {
+  it("la primera ráfaga es corta, la primera medida sustituye a la inicial y las siguientes promedian", () => {
+    const a = new AutoajusteRafaga();
+    // (90 − 80) × 0,8 / 1 = 8 s.
+    expect(a.empezar(80, 90, 30, 100)).toBe(8);
+    a.observar(80, true, 108, 60);
+    a.observar(84, false, 120, 60);
+    expect(a.ciclos).toBe(0);
+    a.observar(83, false, 168, 60);
+    expect(a.ciclos).toBe(1);
+    expect(a.ganancia_pct_s).toBeCloseTo(0.5); // subió 4 puntos en 8 s
+    // (90 − 80) × 0,8 / 0,5 = 16 s. Una medida de 0 cuenta como la mitad (0,25), y se promedia.
+    expect(a.empezar(80, 90, 30, 200)).toBe(16);
+    a.observar(80, true, 216, 60);
+    a.observar(80, false, 276, 60);
+    expect(a.ganancia_pct_s).toBeCloseTo(0.375);
+  });
+
+  it("la ráfaga va de 2 s al máximo de la caja, y un ciclo cancelado no cuenta", () => {
+    const a = new AutoajusteRafaga();
+    expect(a.empezar(89.9, 90, 30, 0)).toBe(2);
+    expect(a.empezar(20, 90, 30, 0)).toBe(30);
+    a.observar(20, true, 30, 60);
+    a.cancelar();
+    a.observar(50, false, 200, 60);
+    expect(a.ciclos).toBe(0);
+  });
+
+  it("con reposo 0 reposa 60 s, mide la ráfaga y un reinicio olvida lo aprendido", () => {
+    const e = seca();
+    expect(hasta(e, "reposo")).toBeLessThan(120);
+    expect(hasta(e, "bajo_consigna")).toBe(60);
+    expect(e.autoajuste()).toMatchObject({ aprendida: true, ciclos: 1 });
+    e.reiniciar("reinicio_pedido");
+    expect(e.autoajuste()).toEqual(RECIEN_ARRANCADA);
+  });
+
+  it("una pausa o una salida a mano durante el ciclo lo dejan sin medir", () => {
+    const pausada = seca();
+    hasta(pausada, "reposo");
+    pausada.pausar(60);
+    for (let s = 0; s < 61; s++) pausada.paso(1);
+    expect(pausada.autoajuste().ciclos).toBe(0);
+
+    const aMano = seca();
+    hasta(aMano, "reposo");
+    aMano.cambiarManual({ atomizador_b: "encendido" });
+    for (let s = 0; s < 62; s++) aMano.paso(1);
+    expect(aMano.autoajuste().ciclos).toBe(0);
+  });
+
+  it("la niebla tarda en llegar: con la niebla seguida, al apagar la humedad aún sube varios puntos", () => {
+    for (const fisica of ["juguete", "realista"] as const) {
+      const e = new EstacionSimulada({ nombre: "x", aleatorio: () => 0.5, fisica });
+      e.ajustes.atomizadores_autoajuste = false;
+      e.consignas.humedad.objetivo_pct = 80;
+      // Pasada la renovación del arranque, seca y sin ventilador.
+      for (let s = 0; s < 120; s++) e.paso(1);
+      e.humedad_pct = 60;
+      e.paso(1);
+      expect(e.actuadores.atomizador_a.encendido).toBe(true);
+      while (e.actuadores.atomizador_a.encendido) e.paso(1);
+      const alApagar = e.humedad_pct;
+      let maxima = alApagar;
+      for (let s = 0; s < 60; s++) {
+        e.paso(1);
+        maxima = Math.max(maxima, e.humedad_pct);
+      }
+      expect(maxima - alApagar, fisica).toBeGreaterThan(3);
+      expect(maxima - alApagar, fisica).toBeLessThan(7.5);
+    }
+  });
+
+  it("con las ráfagas de fábrica (30/90) la caja llega al 90 % una y otra vez, sin tiempo máximo ni sin efecto", () => {
+    const e = new EstacionSimulada({ nombre: "x", aleatorio: () => 0.5, conRafagasCaja: true });
+    const total = 24 * 3600;
+    let dentro = 0;
+    let llegadas = 0;
+    let antes = e.humedad_pct;
+    const motivos = new Set<string>();
+    for (let s = 0; s < total; s++) {
+      e.paso(1);
+      if (e.humedad_pct >= 85) dentro++;
+      if (e.humedad_pct >= 90 && antes < 90) llegadas++;
+      antes = e.humedad_pct;
+      motivos.add(e.actuadores.atomizador_a.motivo);
+    }
+    expect([...motivos].sort()).toEqual(["bajo_consigna", "en_consigna", "reposo"]);
+    expect(dentro / total).toBeGreaterThan(0.85);
+    expect(llegadas).toBeGreaterThan(24);
+    expect(e.estado().fallos).toEqual([]);
+    expect(e.autoajuste().ganancia_pct_s).toBeGreaterThan(0.3);
+    expect(e.autoajuste().ganancia_pct_s).toBeLessThan(0.7);
   });
 });
 

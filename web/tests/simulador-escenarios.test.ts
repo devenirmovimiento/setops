@@ -93,6 +93,8 @@ describe("composición: qué conmuta cada salida", () => {
   it("primer arranque de unas cajas como las del proyecto (nada a nivel bajo, potencia 100): todo sin declarar y nada cambia", () => {
     const nueva = estacion({ semilla: 3 });
     const vieja = estacion({ semilla: 3, sinComposicion: true });
+    // Un firmware sin composición tampoco trae el autoajuste de la ráfaga: se compara sin él.
+    nueva.ajustes.atomizadores_autoajuste = false;
     expect(Object.values(nueva.conmutadores)).toEqual(["sin_declarar", "sin_declarar", "sin_declarar", "sin_declarar"]);
     // Los mismos niveles en los pines y la misma regulación, segundo a segundo.
     const pines = (e: EstacionSimulada) =>
@@ -326,13 +328,15 @@ describe("escenarios", () => {
     (fisica) => {
       const mensajes: string[] = [];
       const e = estacion({ escenario: "deposito-que-se-vacia", fisica, registro: (m) => mensajes.push(m) });
-      expect(e.deposito_ml).toBe(60);
-      let vacio_s: number | null = null;
-      let sinEfecto_s: number | null = null;
-      avanzar(e, 3600, (s) => {
+      expect(e.deposito_ml).toBe(20);
+      let vacio_s = null as number | null;
+      let sinEfecto_s = null as number | null;
+      // Hasta el bloqueo largo: con ráfagas, lo que tarda en sumar tres veces el tiempo máximo.
+      for (let s = 0; s < 2 * 3600 && sinEfecto_s === null; s++) {
+        e.paso(1);
         if (vacio_s === null && e.sinAgua) vacio_s = s;
-        if (sinEfecto_s === null && e.actuadores.atomizador_a.motivo === "sin_efecto") sinEfecto_s = s;
-      });
+        if (e.actuadores.atomizador_a.motivo === "sin_efecto") sinEfecto_s = s;
+      }
       expect(vacio_s).not.toBeNull();
       expect(sinEfecto_s).not.toBeNull();
       expect(sinEfecto_s!).toBeGreaterThan(vacio_s!);
@@ -346,7 +350,7 @@ describe("escenarios", () => {
     },
   );
 
-  it("deposito-que-se-vacia: --deposito-ml manda sobre los 60 ml", () => {
+  it("deposito-que-se-vacia: --deposito-ml manda sobre los 20 ml", () => {
     expect(estacion({ escenario: "deposito-que-se-vacia", depositoMl: 500 }).deposito_ml).toBe(500);
   });
 

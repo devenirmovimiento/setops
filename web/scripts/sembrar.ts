@@ -575,8 +575,8 @@ function quitarDemostracion(db: DatabaseSync): void {
  * - resueltas, sacadas del registro de eventos: el corte de WiFi («sin conexión», grave) y el
  *   fallo pasajero del SCD40, cada una activada tras su espera por defecto
  *   (`ALERTAS_POR_DEFECTO`) y resuelta al volver;
- * - el depósito por rellenar, pospuesto hasta `hasta_s`. Es uno pequeño, de 8 h de atomizador
- *   (caja2 gasta unas once al día), para que toque ya con un día de histórico; si caja2 aún no
+ * - el depósito por rellenar, pospuesto hasta `hasta_s`. Es uno pequeño, de 1 h de atomizador
+ *   (caja2 gasta casi una al día), para que toque ya con dos días de histórico; si caja2 aún no
  *   lleva esas horas, no se crea: el motor tampoco la daría.
  */
 function sembrarAlertas(
@@ -619,7 +619,7 @@ function sembrarAlertas(
     );
   }
 
-  guardarDuracionDeposito(estacionId, 8, db);
+  guardarDuracionDeposito(estacionId, 1, db);
   const deposito = estadoMantenimiento(estacionId, { db, ahora: ahora_s * 1000 }).find((e) => e.tipo === "deposito");
   let pospuesta: number | null = null;
   if (deposito?.vencido) {
@@ -1169,7 +1169,7 @@ export function sembrar(db: DatabaseSync, opciones: OpcionesSembrado = {}): Resu
     // Mantenimiento de caja1: el filtro HEPA cambiado, lo que dura su depósito y la tarea de
     // un aviso de limpieza de hace tres días, sin hacer.
     registrarMantenimiento(caja1.id, "filtro", "Filtro nuevo; el viejo estaba gris.", { db: dbt, ahora: tFiltro * 1000 });
-    guardarDuracionDeposito(caja1.id, 48, db);
+    guardarDuracionDeposito(caja1.id, 4, db);
     const mantenimiento = crearTareaDeMantenimiento(
       caja1.id,
       "limpieza",

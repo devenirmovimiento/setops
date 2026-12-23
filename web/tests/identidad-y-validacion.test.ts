@@ -39,6 +39,8 @@ let estacion: Estacion;
 
 beforeEach(async () => {
   sim = await arrancarSimulador({ nombre: "caja1", host: "127.0.0.1", reloj: false });
+  // En consigna: recién arrancada se pasa un poco y saldría el aviso de condensación.
+  sim.estacion.humedad_pct = 90;
   db = abrirBaseDeDatos(":memory:");
   estacion = guardarEstacion(sim.estacion.info(), `127.0.0.1:${sim.puerto}`, "manual", db).estacion;
   reloj = INICIO;

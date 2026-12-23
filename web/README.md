@@ -4478,7 +4478,12 @@ segundos y vuelve recién arrancado con la versión que lleva la imagen (la de
 prueba durante 60 s.
 
 Sin más opciones, el clima de la caja sale de una física de juguete con el aire de fuera
-fijo (17 °C, 55 %, 450 ppm). En las dos físicas el aire que mueve el ventilador escala con
+fijo (17 °C, 55 %, 450 ppm), la de una caja bien cerrada que llega a su consigna con las ráfagas
+de fábrica. En las dos físicas la niebla tarda unos segundos en llegar al sensor (al apagar los
+atomizadores la humedad aún sube entre 3 y 7 puntos) y el lazo aplica el autoajuste de la ráfaga como
+el firmware (`simulador/autoajuste.ts`): lo aprendido sale en el grupo `autoajuste` y se olvida al
+reiniciar. Con la realista, que cambia casi todo el aire en cada renovación, la humedad pasa más
+rato por debajo de la banda. En las dos físicas el aire que mueve el ventilador escala con
 el ajuste `ventilador_potencia_pct` (al 50 % renueva la mitad de deprisa), y
 `potencia_pct` del estado dice esa potencia. Estas opciones la cambian; la API que sirve
 es la misma:
@@ -4499,7 +4504,7 @@ simulada. Combinan con las demás opciones (con `--velocidad` se llega antes al 
 
 | Escenario | Qué pasa | Qué se ve en la web |
 | --- | --- | --- |
-| `deposito-que-se-vacia` | El depósito arranca con 60 ml (u otro volumen con `--deposito-ml`) y se vacía a los pocos minutos | La humedad cae y, tras tres ciclos al máximo, los atomizadores quedan en «sin efecto» |
+| `deposito-que-se-vacia` | El depósito arranca con 20 ml (u otro volumen con `--deposito-ml`) y se vacía en menos de una hora (un cuarto de hora con `--fisica realista`) | La humedad cae y, tras tres ciclos al máximo (media hora más, o algo más), los atomizadores quedan en «sin efecto» |
 | `wifi-inestable` | Señal de unos −84 dBm y, cada 10 minutos, tres ratos sin responder: 15, 45 y 90 s (en los minutos 2, 5 y 8). El control sigue | La estación deja de contestar a ratos y vuelve sola |
 | `reinicios` | Cada 10 minutos la placa se reinicia: `uptime_s` a cero, `motivo_reinicio: "perro_guardian"`, pausa y prueba perdidas y 5 s sin responder. Cada reinicio entra en su registro de arranques (`GET /api/registro`); a mano, `reinicio [motivo]` en la terminal | El motivo del reinicio en el diagnóstico, un evento «reinicio» cada vez con su número de arranque y, al cuarto en 24 h, la alerta de reinicios repetidos |
 | `sensor-intermitente` | Fallan lecturas sueltas: dos seguidas del SHT45 cada minuto y dos del SCD40 cada dos. Nunca tres, que es lo que da un sensor por caído | Nada: `ok` sigue en `true` y `fallos` vacío; solo crece `edad_s` (hasta 2 s y 14 s) |
@@ -4791,7 +4796,7 @@ urgencias (vencidas, para hoy, próximas, hechas, de fase, de mantenimiento, de 
 reglas); un inventario con cinco insumos, sus movimientos y el grano por debajo del mínimo,
 en la lista de la compra; tres reglas, dos con disparos en el histórico y una en pausa; el
 consumo de las salidas de caja1; un mantenimiento hecho; alertas de caja2 para el centro de
-alertas (el corte y el fallo del SCD40, resueltos, y su depósito de 8 h por rellenar, pospuesto
+alertas (el corte y el fallo del SCD40, resueltos, y su depósito de 1 h por rellenar, pospuesto
 hasta mañana a las 8:00; la activa, el depósito de caja1, ya sembrada y sin ver, como la daría el motor en su primera vuelta, para que esté desde el arranque); y algo en la papelera (una tarea,
 una anotación y un cambio de fase cancelado). Todo se fecha desde el final del histórico en
 la zona de la web (`SETOPS_TZ`), así que las urgencias salen igual a cualquier hora. Lo de
