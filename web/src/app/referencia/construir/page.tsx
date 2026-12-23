@@ -14,7 +14,9 @@ const PIEZAS = { ConexionesCableado, EsquemaCableado, MaterialesElectronica, Pas
  * Guía de construcción de una estación (`/referencia/construir`; `/construir` redirige aquí):
  * de la caja vacía a la caja en marcha, en nueve pasos. El texto está en MDX (./guia.mdx), junto
  * al código, y lo que sale de datos (materiales de la electrónica, pines, esquema, cables y pasos
- * de cableado) lo pintan las piezas de ./piezas.tsx con el generador de src/lib/cableado/.
+ * de cableado) lo pintan las piezas de ./piezas.tsx con el generador de src/lib/cableado/. La página
+ * es de datos y el texto se limita solo al ancho de lectura: en una pantalla ancha, el plano, los
+ * pines, el esquema y la tabla de cables van a su lado (estilos/paginas/construir.css).
  */
 export default async function Construir() {
   // La vista de este navegador (src/lib/vista-activa.ts), para sus secciones y su «Editar vista».
@@ -22,7 +24,6 @@ export default async function Construir() {
   return (
     <>
       <CabeceraSeccion
-        ancho="lectura"
         titulo={TITULO_REFERENCIA}
         pestanas={SUBSECCIONES_REFERENCIA}
         actual="construir"

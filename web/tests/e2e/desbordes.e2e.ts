@@ -220,7 +220,7 @@ describe("pantallas anchas", () => {
       const ctx = await navegador!.newContext({ viewport: { width: ancho, height: 1440 }, locale: "es-ES" });
       try {
         const p = await ctx.newPage();
-        for (const ruta of ["/inicio", "/cultivos", `/estaciones/${estacion}`, "/buscar?q=a", "/rapido", "/reglas/nueva", `/estaciones/${estacion}/entregar`, "/sistema/vistas", "/cultivos/etiquetas", "/referencia/ayuda"]) {
+        for (const ruta of ["/inicio", "/cultivos", `/estaciones/${estacion}`, "/buscar?q=a", "/rapido", "/reglas/nueva", `/estaciones/${estacion}/entregar`, "/sistema/vistas", "/cultivos/etiquetas", "/referencia/construir", "/referencia/ayuda"]) {
           const r = await p.goto(`${e.url}${ruta}`, { waitUntil: "load" });
           expect(r?.status(), `GET ${ruta}`).toBe(200);
           const medida = await medir(p);
@@ -263,5 +263,58 @@ describe("pantallas anchas", () => {
       }
     }
     expect(informe.join("\n")).toBe("");
+  });
+
+  it.skipIf(!navegador)("la guía de construcción pone sus esquemas al lado del texto a 1920 y 2560 px, y entre el texto a 1440 y al imprimir", { timeout: 120_000 }, async () => {
+    const LADO = ["[data-plano-caja]", "[data-lado]:has([data-pines-guia])", "[data-esquema-guia]", "[data-lado]:has([data-conexiones-guia])"];
+    const TEXTO = 672; // --ancho-lectura
+    const ESQUEMA = 1152; // --ancho-max-esquema
+    const p = await navegador!.newPage({ viewport: { width: 2560, height: 1440 }, locale: "es-ES" });
+    /** Cada pieza, medida desde el borde izquierdo de la guía y si tiene texto a su altura. */
+    const medirGuia = () =>
+      p.evaluate((selectores) => {
+        const guia = document.querySelector("[data-guia-construir]")!;
+        const x0 = guia.getBoundingClientRect().left;
+        const texto = [...guia.children].filter((h) => !h.hasAttribute("data-lado")).map((h) => h.getBoundingClientRect());
+        return {
+          texto: Math.max(...texto.map((c) => c.right)) - x0,
+          piezas: selectores.map((s) => {
+            const c = guia.querySelector(s)!.getBoundingClientRect();
+            // Lo que queda a su altura en la columna del texto.
+            const alLado = texto.some((t) => t.height > 0 && t.top < c.bottom && t.bottom > c.top);
+            return { s, izquierda: c.left - x0, ancho: c.width, arriba: c.top, abajo: c.bottom, alLado };
+          }),
+        };
+      }, LADO);
+    try {
+      for (const ancho of [2560, 1920]) {
+        await p.setViewportSize({ width: ancho, height: 1440 });
+        await p.goto(`${e.url}/referencia/construir`, { waitUntil: "load" });
+        const m = await medirGuia();
+        expect(m.texto, `texto a ${ancho}`).toBeLessThanOrEqual(TEXTO + 0.5);
+        for (const x of m.piezas) {
+          expect(x.izquierda, `${x.s} a ${ancho}: a la derecha del texto`).toBeGreaterThan(TEXTO);
+          expect(x.ancho, `${x.s} a ${ancho}: tope`).toBeLessThanOrEqual(ESQUEMA + 0.5);
+          expect(x.alLado, `${x.s} a ${ancho}: con texto a su altura`).toBe(true);
+        }
+        // Una debajo de otra, sin pisarse.
+        for (let i = 1; i < m.piezas.length; i++) expect(m.piezas[i].arriba, m.piezas[i].s).toBeGreaterThanOrEqual(m.piezas[i - 1].abajo);
+      }
+      const enColumna = async (cuando: string) => {
+        const m = await medirGuia();
+        for (const x of m.piezas) {
+          expect(Math.abs(x.izquierda), `${x.s} ${cuando}`).toBeLessThan(1);
+          expect(x.ancho, `${x.s} ${cuando}`).toBeLessThanOrEqual(TEXTO + 0.5);
+          expect(x.alLado, `${x.s} ${cuando}: entre el texto`).toBe(false);
+        }
+      };
+      await p.emulateMedia({ media: "print" });
+      await enColumna("al imprimir");
+      await p.emulateMedia({ media: "screen" });
+      await p.setViewportSize({ width: 1440, height: 900 });
+      await enColumna("a 1440");
+    } finally {
+      await p.close();
+    }
   });
 });

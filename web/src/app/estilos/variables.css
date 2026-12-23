@@ -312,8 +312,8 @@
   --toque-min: 44px;
   /* Los dos anchos de página (estructura/pagina.css): la columna de `main` es uno de los dos.
      - Lectura, unos 70 caracteres por línea: el de una página de texto o de una sola acción
-       (Ayuda, Novedades, la guía de construcción, una acción rápida, quitar una estación…) y el tope de un párrafo, un aviso o un
-       formulario de una columna en cualquier página.
+       (Ayuda, Novedades, una acción rápida, quitar una estación…) y el tope de un párrafo,
+       un aviso o un formulario de una columna en cualquier página.
      - Datos: el de las demás, todo el ancho útil. A 2560 px (un monitor 4K con escala del
        150 %) la columna llega al borde derecho; el tope solo se nota en una ventana aún más
        ancha (3440, 3840 sin escalar), donde la columna se queda en 2560 y el sobrante se
