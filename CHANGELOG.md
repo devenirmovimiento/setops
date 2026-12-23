@@ -9,6 +9,9 @@ publica: [docs/publicar.md](docs/publicar.md).
 
 ## Sin publicar
 
+- (web) **Las medidas de la vista de pared no se montan en un hueco estrecho.** Cuando el estado o
+  el objetivo no caben junto al nombre o la cifra (una columna estrecha en una pantalla alta), bajan
+  a su propia línea. Se veía en el ejemplo de «Medida» del catálogo a 390 px.
 - (web) **El simulador ajusta la ráfaga de niebla como el firmware.** El lazo simulado calcula cada
   ráfaga y aprende cuánto sube la humedad (el grupo `autoajuste` del estado ya no son valores
   fijos), y la niebla tarda unos segundos en llegar al sensor. La caja de juguete pierde menos
