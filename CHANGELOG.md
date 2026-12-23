@@ -9,6 +9,9 @@ publica: [docs/publicar.md](docs/publicar.md).
 
 ## Sin publicar
 
+- (web) **Las medidas de la vista de pared no se montan en un hueco estrecho.** Cuando el estado o
+  el objetivo no caben junto al nombre o la cifra (una columna estrecha en una pantalla alta), bajan
+  a su propia línea. Se veía en el ejemplo de «Medida» del catálogo a 390 px.
 - (web) **En una tablet, el dibujo de la caja ya no abre el menú de la salida vecina.** Las piezas
   del dibujo de «Ahora» quedan demasiado juntas para el dedo (los tres atomizadores se pisaban),
   así que en cualquier pantalla táctil, como ya pasaba en el móvil, el dibujo no se toca y su

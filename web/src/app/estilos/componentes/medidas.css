@@ -232,25 +232,36 @@
 }
 
 /* Enorme (la vista de pared): sin tesela, cada medida en dos líneas (nombre y estado; cifra
-   y objetivo) con la franja debajo, en la letra de la pared. */
+   y objetivo) con la franja debajo, en la letra de la pared. Esa letra crece con la ventana, no
+   con el hueco: donde el estado o el objetivo no caben junto a lo suyo (un hueco estrecho en
+   una pantalla alta), bajan a su propia línea en vez de montarse. El `::after` es el salto
+   entre las dos líneas; la separación va en el relleno, para que el salto no la cuente dos veces. */
 .medida[data-tamano="enorme"] {
-  grid-template-columns: auto minmax(0, 1fr);
+  display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
-  column-gap: var(--espacio-5);
-  row-gap: var(--espacio-2);
+  align-content: flex-start;
+  justify-content: space-between;
+  gap: 0 var(--espacio-3);
   background: none;
   padding: 0;
 }
 
+.medida[data-tamano="enorme"]::after {
+  content: "";
+  order: 1;
+  flex: 0 0 100%;
+}
+
 .medida[data-tamano="enorme"] > dt {
-  grid-area: 1 / 1;
   font-size: inherit;
   text-transform: none;
   letter-spacing: normal;
 }
 
 .medida[data-tamano="enorme"] > dt + dd {
-  grid-area: 2 / 1;
+  order: 2;
+  padding-top: var(--espacio-2);
   font-size: var(--letra-pared-cifra);
   font-weight: var(--peso-fuerte);
   line-height: var(--interlinea-justa);
@@ -263,25 +274,20 @@
 }
 
 .medida[data-tamano="enorme"] .medida-estado {
-  grid-area: 1 / 2;
   font-size: inherit;
   font-weight: var(--peso-medio);
-  white-space: nowrap;
 }
 
 .medida[data-tamano="enorme"] .medida-objetivo {
-  grid-area: 2 / 2;
+  order: 3;
+  padding-top: var(--espacio-2);
   font-size: inherit;
-}
-
-.medida[data-tamano="enorme"] .medida-estado,
-.medida[data-tamano="enorme"] .medida-objetivo {
-  justify-self: end;
-  text-align: end;
 }
 
 .medida[data-tamano="enorme"] .medida-franja {
-  grid-area: 3 / 1 / 4 / -1;
+  order: 4;
+  flex: 0 0 100%;
+  padding-top: var(--espacio-2);
 }
 
 /* Indicador de franja: la pista de la escala, la banda de la consigna, la raya del
