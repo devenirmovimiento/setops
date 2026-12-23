@@ -44,6 +44,8 @@ beforeAll(async () => {
     SETOPS_DEMO_PUERTO: "0",
     SETOPS_DEMO_DIAS: "7",
     SETOPS_DEMO_REINICIO: "no",
+    // Sin que avancen las cajas: al pasar la ráfaga saldría a ratos el aviso de condensación.
+    SETOPS_DEMO_CONGELADA: "si",
   });
   contexto = await navegador.newContext({ viewport: { width: ANCHO, height: ALTO }, isMobile: true, hasTouch: true, locale: "es-ES" });
   // Todas las de tests/e2e/paginas.ts, con la estación, el cultivo, el insumo y la regla de la demo.

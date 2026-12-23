@@ -93,8 +93,9 @@ describe("composición: qué conmuta cada salida", () => {
   it("primer arranque de unas cajas como las del proyecto (nada a nivel bajo, potencia 100): todo sin declarar y nada cambia", () => {
     const nueva = estacion({ semilla: 3 });
     const vieja = estacion({ semilla: 3, sinComposicion: true });
-    // Un firmware sin composición tampoco trae el autoajuste de la ráfaga: se compara sin él.
+    // Un firmware sin composición tampoco trae el autoajuste ni el reposo de la caja: se compara sin ellos.
     nueva.ajustes.atomizadores_autoajuste = false;
+    nueva.rafagaCaja.atomizadores_reposo_s = 0;
     expect(Object.values(nueva.conmutadores)).toEqual(["sin_declarar", "sin_declarar", "sin_declarar", "sin_declarar"]);
     // Los mismos niveles en los pines y la misma regulación, segundo a segundo.
     const pines = (e: EstacionSimulada) =>
@@ -234,15 +235,19 @@ describe("física realista", () => {
     expect(aire.humedad_pct).toBe(99.5);
   });
 
-  it("el lazo de control mantiene la caja en consigna", () => {
-    const e = estacion({ fisica: "realista", ambiente: "ciclo" });
+  // Cada renovación cambia casi todo el aire: con las ráfagas de fábrica (30/90) tarda más en volver a la banda.
+  it.each([
+    ["con la niebla seguida de un firmware anterior", false, 0.8],
+    ["con las ráfagas de fábrica", true, 0.5],
+  ] as const)("el lazo de control mantiene la caja en consigna: %s", (_nombre, conRafagasCaja, minimo) => {
+    const e = estacion({ fisica: "realista", ambiente: "ciclo", conRafagasCaja });
     avanzar(e, 3600);
     let enBanda = 0;
     avanzar(e, 6 * 3600, () => {
       if (e.humedad_pct >= 85) enBanda++;
       expect(e.co2_ppm).toBeLessThan(e.consignas.co2.maximo_ppm + 60);
     });
-    expect(enBanda / (6 * 3600)).toBeGreaterThan(0.8);
+    expect(enBanda / (6 * 3600)).toBeGreaterThan(minimo);
     expect(e.estado().fallos).toEqual([]);
   });
 
@@ -481,7 +486,9 @@ describe("escenarios", () => {
       // Cerrada, vuelve a consigna antes de la siguiente apertura.
       avanzar(e, PUERTA_ABIERTA.periodo_s - cierra_s + abre_s - 1);
       expect(e.puertaAbierta).toBe(false);
-      expect(e.humedad_pct).toBeGreaterThanOrEqual(c.humedad.objetivo_pct - c.humedad.banda_pct - 1);
+      // Con la física realista y ráfagas ronda algo por debajo de la banda.
+      const margen = fisica === "realista" ? 3 : 1;
+      expect(e.humedad_pct).toBeGreaterThanOrEqual(c.humedad.objetivo_pct - c.humedad.banda_pct - margen);
       e.paso(1);
       expect(e.puertaAbierta).toBe(true);
     },

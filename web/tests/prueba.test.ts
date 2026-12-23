@@ -199,6 +199,7 @@ describe("simulador: prueba de una salida", () => {
 
     // Atomizadores hasta su tiempo máximo, con niebla seguida: quedan en pausa de seguridad.
     e.ajustes.atomizadores_autoajuste = false;
+    e.rafagaCaja.atomizadores_reposo_s = 0;
     e.humedad_pct = 60;
     e.sinAgua = true;
     for (let s = 0; s < e.consignas.tiempos_maximos.atomizadores_s + 2; s++) e.paso(1);

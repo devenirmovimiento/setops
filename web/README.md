@@ -595,7 +595,7 @@ exponer la web fuera de una red privada:
 | `SETOPS_DEMO_PUERTO` | `8081` | Puerto de la primera caja simulada (la segunda, el siguiente); `0`, libres |
 | `SETOPS_DEMO_REINICIO` | `04:30` | Hora del reinicio diario, o `no` |
 | `SETOPS_DEMO_DB` | `<temporal>/setops-demo.db` | Dónde va la base desechable |
-| `SETOPS_DEMO_CONGELADA` | (apagada) | `si` congela las cajas simuladas (sin tic ni ruido); para las capturas de `npm run test:visual` |
+| `SETOPS_DEMO_CONGELADA` | (apagada) | `si` congela las cajas simuladas (sin tic ni ruido); para las capturas de `npm run test:visual` y el e2e del móvil |
 
 ```sh
 docker run -d --name setops-demo --restart unless-stopped -p 127.0.0.1:3000:3000 \

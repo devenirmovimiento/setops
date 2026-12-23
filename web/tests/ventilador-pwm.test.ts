@@ -17,6 +17,7 @@ import {
 } from "@/lib/ajustes-formulario";
 import {
   AJUSTES_DE_FABRICA,
+  RAFAGA_CAJA_DE_FABRICA,
   POTENCIAS_VENTILADOR,
   ajustesDeFabricaComo,
   combinarYValidarAjustes,
@@ -296,7 +297,7 @@ describe("cliente y acción contra el simulador: potencia del ventilador", () =>
   it("PUT /api/ajustes cambia la potencia y devuelve los ajustes completos", async () => {
     const cliente = new ClienteEstacion(`127.0.0.1:${sim.puerto}`);
     const nuevos = await cliente.cambiarAjustes({ ventilador_potencia_pct: 55 });
-    expect(nuevos).toEqual({ ...AJUSTES_DE_FABRICA, ventilador_potencia_pct: 55 });
+    expect(nuevos).toEqual({ ...AJUSTES_DE_FABRICA, ...RAFAGA_CAJA_DE_FABRICA, ventilador_potencia_pct: 55 });
     expect(await cliente.ajustes()).toEqual(nuevos);
   });
 
@@ -327,7 +328,7 @@ describe("cliente y acción contra el simulador: potencia del ventilador", () =>
     datos.set("atomizadores_autoajuste", "on");
     const r = await cambiarAjustes(null, datos);
     expect(r.ok).toBe(true);
-    expect(r.ajustes).toEqual({ ...AJUSTES_DE_FABRICA, ventilador_potencia_pct: 40 });
+    expect(r.ajustes).toEqual({ ...AJUSTES_DE_FABRICA, ...RAFAGA_CAJA_DE_FABRICA, ventilador_potencia_pct: 40 });
     expect(sim.estacion.ajustes.ventilador_potencia_pct).toBe(40);
     expect(r.mensaje).toMatch(/Potencia del ventilador 100 → 40 %/);
     const [e] = listarEventos(estacion.id, { porPagina: 1000 }, db).eventos.filter((x) => x.tipo === "ajustes");

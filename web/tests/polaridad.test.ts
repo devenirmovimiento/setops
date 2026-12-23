@@ -21,6 +21,7 @@ import {
 } from "@/lib/ajustes-formulario";
 import {
   AJUSTES_DE_FABRICA,
+  RAFAGA_CAJA_DE_FABRICA,
   MOTIVO_POLARIDAD_INVALIDA,
   ajustesDeFabricaComo,
   combinarYValidarAjustes,
@@ -256,7 +257,7 @@ describe("cliente y acción contra el simulador: polaridad de las salidas", () =
     const cliente = new ClienteEstacion(`127.0.0.1:${sim.puerto}`);
     const antes = (await cliente.estado()).diagnostico!.arranques!;
     const nuevos = await cliente.cambiarPolaridad(["calentador", "ventilador"], CLAVE);
-    expect(nuevos).toEqual({ ...AJUSTES_DE_FABRICA, salidas_activas_bajo: ["ventilador", "calentador"] });
+    expect(nuevos).toEqual({ ...AJUSTES_DE_FABRICA, ...RAFAGA_CAJA_DE_FABRICA, salidas_activas_bajo: ["ventilador", "calentador"] });
     expect(await cliente.ajustes()).toEqual(nuevos);
     const estado = await cliente.estado();
     expect(estado.diagnostico!.arranques).toBe(antes + 1);

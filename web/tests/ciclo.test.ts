@@ -9,7 +9,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { ClienteEstacion } from "@/lib/api-estacion/cliente";
-import { CONSIGNAS_DE_FABRICA } from "@/lib/api-estacion/consignas";
+import { CONSIGNAS_DE_FABRICA, sinRafagas } from "@/lib/api-estacion/consignas";
 import { CICLO_DE_FABRICA, combinarFunciones, tramoDeLaPlaca } from "@/lib/api-estacion/funciones";
 import { horaDeLaWeb } from "@/lib/api-estacion/hora";
 import { CAPACIDADES } from "@/lib/api-estacion/tipos";
@@ -54,6 +54,9 @@ const ponerHoraDeMadrid = (s: SimuladorEnMarcha, t_s: number) => s.estacion.relo
 
 const DIA_C = { humedad: { objetivo_pct: 90, banda_pct: 4 }, co2: { maximo_ppm: 900 }, temperatura: { objetivo_c: 20, banda_c: 1.5 }, renovacion: { periodo_s: 900, duracion_s: 60 } };
 const NOCHE_C = { humedad: { objetivo_pct: 92, banda_pct: 4 }, co2: { maximo_ppm: 1200 }, temperatura: { objetivo_c: 16, banda_c: 1.5 }, renovacion: { periodo_s: 1800, duracion_s: 60 } };
+
+/** El grupo `ciclo` de fábrica desde el 0.29.0: sin la ráfaga, que va en los ajustes de la caja. */
+const CICLO_0_29 = { ...CICLO_DE_FABRICA, noche: sinRafagas(CICLO_DE_FABRICA.noche) };
 
 describe("tramoEn", () => {
   const horas = { dia_desde_min: 8 * 60, noche_desde_min: 20 * 60 };
@@ -505,13 +508,13 @@ describe("ciclo día y noche con el horario en la placa", () => {
 
   it("la estación anuncia la capacidad y el cambio de fase le deja las consignas de día y el ciclo del perfil", async () => {
     expect(cicloEnPlaca(estacion)).toBe(true);
-    expect(sim.estacion.funciones.ciclo).toEqual(CICLO_DE_FABRICA);
+    expect(sim.estacion.funciones.ciclo).toEqual(CICLO_0_29);
     await aplicarFase();
     expect(sim.estacion.consignas).toMatchObject(DIA_C);
     expect(sim.estacion.funciones.ciclo).toMatchObject({ activo: true, dia_desde_min: 480, noche_desde_min: 1200, noche: NOCHE_C });
-    // Lo que no es de un perfil (tiempos máximos y ráfagas) es lo mismo de día y de noche.
+    // Lo que no es de un perfil (los tiempos máximos) es lo mismo de día y de noche; la ráfaga va en los ajustes.
     expect(sim.estacion.funciones.ciclo!.noche.tiempos_maximos).toEqual(sim.estacion.consignas.tiempos_maximos);
-    expect(sim.estacion.funciones.ciclo!.noche.humedad.rafaga_s).toBe(sim.estacion.consignas.humedad.rafaga_s);
+    expect(sim.estacion.funciones.ciclo!.noche.humedad).not.toHaveProperty("rafaga_s");
     expect(escrituras()).toEqual(["PUT /api/consignas", "PUT /api/funciones"]);
     expect(estadoCiclo(estacion.id, ahora, ZONA, db)).toMatchObject({ aplicado: true, en_placa: true });
     expect(AVISO_CICLO_EN_PLACA).toMatch(/aunque la web esté parada/);
@@ -611,7 +614,11 @@ describe("ciclo día y noche con el horario en la placa", () => {
     expect(eventos("ciclo_tramo")).toHaveLength(1);
   });
 
-  it("los tiempos máximos y las ráfagas cambiados a mano valen para los dos tramos y no se pierden", async () => {
+  it("los tiempos máximos y, con un firmware anterior al 0.29.0, las ráfagas cambiados a mano valen para los dos tramos y no se pierden", async () => {
+    const puerto = sim.puerto;
+    await sim.parar();
+    sim = await arrancarSimulador({ nombre: "caja1", host: "127.0.0.1", reloj: false, puerto, conRafagasCaja: false });
+    estacion = guardarEstacion(sim.estacion.info(), `127.0.0.1:${puerto}`, "manual", db).estacion;
     await aplicarFase();
     await vuelta(madridInvierno(2026, 12, 1, 22));
     const nuevas = await cliente().cambiarConsignas({ tiempos_maximos: { calentador_s: 300 }, humedad: { reposo_s: 30, banda_pct: 3 } });
@@ -790,7 +797,8 @@ describe("ciclo día y noche con el horario en la placa", () => {
     expect(estadoCiclo(estacion.id, ahora, ZONA, db)).toMatchObject({ aplicado: true, en_placa: false });
 
     // Se actualiza: mismas consignas guardadas, el grupo `ciclo` de fábrica y la capacidad nueva.
-    const guardadas = structuredClone(sim.estacion.consignas);
+    // La ráfaga y el reposo salen de las consignas al arrancar (`migrar_rafaga`).
+    const guardadas = sinRafagas(sim.estacion.consignas);
     await sim.parar();
     sim = await arrancarSimulador({ nombre: "caja1", host: "127.0.0.1", reloj: false, puerto });
     sim.estacion.aplicarConsignas(guardadas);
@@ -834,7 +842,7 @@ describe("grupo ciclo de /api/funciones en el simulador y en el cliente", () => 
     sim = await arrancarSimulador({ nombre: "caja1", host: "127.0.0.1", reloj: false, puerto: 0 });
     const cliente = new ClienteEstacion(`127.0.0.1:${sim.puerto}`, { versionApi: 1 });
     expect((await cliente.info()).capacidades).toContain(CAPACIDADES.ciclo);
-    expect((await cliente.funciones()).ciclo).toEqual(CICLO_DE_FABRICA);
+    expect((await cliente.funciones()).ciclo).toEqual(CICLO_0_29);
     expect((await cliente.estado()).ciclo).toEqual({ activo: false, tramo: "dia", sin_hora: false });
     const f = await cliente.cambiarFunciones({ ciclo: { activo: true, noche_desde_min: 1260, noche: { temperatura: { objetivo_c: 17 } } } });
     expect(f.ciclo).toMatchObject({ activo: true, dia_desde_min: 480, noche_desde_min: 1260, noche: { temperatura: { objetivo_c: 17, banda_c: 1.5 }, co2: { maximo_ppm: 800 } } });

@@ -91,6 +91,9 @@ type Pagina = "estacion" | "cultivo";
 
 /** Lo que es caro de cargar, la sección que lo usa y la subsección en la que está. */
 const CARGAS: readonly { pagina: Pagina; carga: string; seccion: string; subpagina: string }[] = [
+  // La ráfaga y el reposo de la caja (`rafagas_caja`), que citan las frases de los atomizadores.
+  { pagina: "estacion", carga: "ajustesDelPanel", seccion: "ahora", subpagina: "ahora" },
+  { pagina: "estacion", carga: "ajustesDelPanel", seccion: "diagnostico", subpagina: "diagnostico" },
   { pagina: "estacion", carga: "ajustesDelPanel", seccion: "instalacion", subpagina: "configuracion" },
   { pagina: "estacion", carga: "listarPerfiles", seccion: "consignas", subpagina: "configuracion" },
   { pagina: "estacion", carga: "ajustesDelPanel", seccion: "piezas", subpagina: "composicion" },
@@ -192,7 +195,8 @@ describe("pintado de las subsecciones", () => {
 
   it.each(["estacion", "cultivo"] as const)("%s: la subsección del día a día no carga nada caro", async (pagina) => {
     const { llamadas } = await pintar(pagina, SUBPAGINAS[pagina][0]);
-    expect(llamadas).toEqual([]);
+    // Los ajustes, de su caché de un minuto, solo con la ráfaga en la caja (`rafagas_caja`).
+    expect(llamadas).toEqual(pagina === "estacion" ? ["ajustesDelPanel"] : []);
   });
 
   it.each(["estacion", "cultivo"] as const)("%s: cada carga cara solo en su subsección, y entre todas salen todas las secciones", async (pagina) => {

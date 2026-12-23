@@ -98,6 +98,9 @@ describe("simulador en modo manual", () => {
 
   it("apagado a mano no enciende aunque la caja lo pida", () => {
     const e = simulada();
+    // Con niebla seguida: el otro atomizador no para a reposar.
+    e.ajustes.atomizadores_autoajuste = false;
+    e.rafagaCaja.atomizadores_reposo_s = 0;
     e.humedad_pct = 60;
     e.cambiarManual({ atomizador_a: "apagado" });
     for (let s = 0; s < 30; s++) e.paso(1);

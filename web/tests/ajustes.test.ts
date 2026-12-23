@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { AJUSTES_DE_FABRICA, combinarYValidarAjustes } from "@/lib/api-estacion/ajustes";
+import { AJUSTES_DE_FABRICA, RAFAGA_CAJA_DE_FABRICA, combinarYValidarAjustes } from "@/lib/api-estacion/ajustes";
 import { ClienteEstacion, ErrorEstacion, comprobarAjustes } from "@/lib/api-estacion/cliente";
 import { CAPACIDADES } from "@/lib/api-estacion/tipos";
 import { EstacionSimulada, arrancarSimulador, type SimuladorEnMarcha } from "../simulador/estacion-simulada";
@@ -76,12 +76,12 @@ describe("cliente contra el simulador: /api/ajustes", () => {
   });
 
   it("lee los de fábrica", async () => {
-    expect(await cliente.ajustes()).toEqual(AJUSTES_DE_FABRICA);
+    expect(await cliente.ajustes()).toEqual({ ...AJUSTES_DE_FABRICA, ...RAFAGA_CAJA_DE_FABRICA });
   });
 
   it("cambia parcialmente y devuelve los completos", async () => {
     const nuevos = await cliente.cambiarAjustes({ altitud_m: 620, co2_autocalibracion: true });
-    expect(nuevos).toEqual({ calentador_instalado: true, altitud_m: 620, co2_autocalibracion: true, deposito_sensor: false, sonda_sustrato: false, ventilador_potencia_pct: 100, atomizadores_autoajuste: true, correccion_humedad_pct: 0, correccion_temperatura_c: 0, correccion_sustrato_c: 0, salidas_activas_bajo: [] });
+    expect(nuevos).toEqual({ calentador_instalado: true, altitud_m: 620, co2_autocalibracion: true, deposito_sensor: false, sonda_sustrato: false, ventilador_potencia_pct: 100, atomizadores_autoajuste: true, atomizadores_rafaga_s: 30, atomizadores_reposo_s: 90, correccion_humedad_pct: 0, correccion_temperatura_c: 0, correccion_sustrato_c: 0, salidas_activas_bajo: [] });
     expect(await cliente.ajustes()).toEqual(nuevos);
   });
 
@@ -143,11 +143,11 @@ describe("simulador: los ajustes persisten como en la NVS", () => {
     const opciones = { nombre: "caja2", host: "127.0.0.1", reloj: false, conCalentador: false, archivoAjustes: archivo };
     const sim = await arrancarSimulador(opciones);
     const cliente = new ClienteEstacion(`127.0.0.1:${sim.puerto}`);
-    expect(await cliente.ajustes()).toEqual({ ...AJUSTES_DE_FABRICA, calentador_instalado: false });
+    expect(await cliente.ajustes()).toEqual({ ...AJUSTES_DE_FABRICA, ...RAFAGA_CAJA_DE_FABRICA, calentador_instalado: false });
     await cliente.cambiarAjustes({ calentador_instalado: true, altitud_m: 850 });
     await cliente.cambiarAjustes({ altitud_m: -3 }).catch(() => null); // rechazado: no toca lo guardado
     await sim.parar();
-    expect(JSON.parse(readFileSync(archivo, "utf8"))).toEqual({ calentador_instalado: true, altitud_m: 850, co2_autocalibracion: false, deposito_sensor: false, sonda_sustrato: false, ventilador_potencia_pct: 100, atomizadores_autoajuste: true, correccion_humedad_pct: 0, correccion_temperatura_c: 0, correccion_sustrato_c: 0, salidas_activas_bajo: [] });
+    expect(JSON.parse(readFileSync(archivo, "utf8"))).toEqual({ calentador_instalado: true, altitud_m: 850, co2_autocalibracion: false, deposito_sensor: false, sonda_sustrato: false, ventilador_potencia_pct: 100, atomizadores_autoajuste: true, atomizadores_rafaga_s: 30, atomizadores_reposo_s: 90, correccion_humedad_pct: 0, correccion_temperatura_c: 0, correccion_sustrato_c: 0, salidas_activas_bajo: [] });
 
     const otra = await arrancarSimulador(opciones);
     expect(await new ClienteEstacion(`127.0.0.1:${otra.puerto}`).ajustes()).toMatchObject({ calentador_instalado: true, altitud_m: 850 });
