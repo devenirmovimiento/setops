@@ -317,8 +317,11 @@ describe("simulador: pines y salidas añadidas", () => {
   it("una añadida de humedad nebuliza con las de siempre y lleva su propio tiempo máximo", async () => {
     await arrancar({ salidasExtra: [{ id: "atomizador_c", funcion: "humedad", pin: 13 }] });
     const e = sim!.estacion;
-    e.humedad_pct = 50;
-    e.paso(1);
+    // Si pilla a los atomizadores en el reposo de una ráfaga, hasta que empiece la siguiente.
+    do {
+      e.humedad_pct = 50;
+      e.paso(1);
+    } while (e.actuadores.atomizador_a.motivo === "reposo");
     expect(e.estado().actuadores.atomizador_c).toMatchObject({ encendido: true, motivo: "bajo_consigna" });
     expect(e.estado().actuadores.atomizador_c.encendido).toBe(e.estado().actuadores.atomizador_a.encendido);
   });

@@ -82,9 +82,22 @@ describe("cliente: lectura del ajuste y del grupo", () => {
   });
 });
 
-/** Una caja seca, con el autoajuste de fábrica y la niebla del firmware anterior (120/0). */
-function seca(): EstacionSimulada {
+/**
+ * Una caja seca, con el autoajuste de fábrica y la niebla del firmware anterior (120/0).
+ * Pasada la renovación del arranque (con el ventilador en marcha no se aprende), salvo que
+ * se pida `recienArrancada`.
+ */
+function seca(recienArrancada = false): EstacionSimulada {
   const e = new EstacionSimulada({ nombre: "x", aleatorio: () => 0.5, conRafagasCaja: false });
+  if (!recienArrancada) {
+    // Sin pedir niebla mientras tanto: ninguna ráfaga ni reposo a medias.
+    for (let s = 0; s < 120; s++) {
+      e.humedad_pct = 95;
+      e.paso(1);
+    }
+    expect(e.actuadores.ventilador.encendido).toBe(false);
+    expect(e.autoajuste()).toMatchObject({ ciclos: 0, rafaga_s: 0 });
+  }
   e.humedad_pct = 60;
   return e;
 }
@@ -156,6 +169,37 @@ describe("simulador: aprende como el firmware (test_autoajuste.cpp)", () => {
     expect(e.autoajuste()).toMatchObject({ aprendida: true, ciclos: 1 });
     e.reiniciar("reinicio_pedido");
     expect(e.autoajuste()).toEqual(RECIEN_ARRANCADA);
+  });
+
+  it("recién arrancada y seca, la renovación del arranque no falsea la primera medida", () => {
+    // La primera ráfaga coincide con la renovación: el ventilador seca la caja mientras se
+    // mide. Aprendiendo de ese ciclo la ganancia caía al mínimo, la ráfaga siguiente iba al
+    // máximo (120 s) y la humedad pasaba del 95 %.
+    const e = seca(true);
+    let ventilo = false;
+    let gananciaMinima = e.autoajuste().ganancia_pct_s;
+    let maxima = 0;
+    for (let s = 0; s < 900; s++) {
+      e.paso(1);
+      ventilo ||= e.actuadores.ventilador.encendido;
+      // Mientras dura la renovación del arranque no se aprende nada.
+      if (s < e.consignas.renovacion.duracion_s) expect(e.autoajuste().ciclos).toBe(0);
+      gananciaMinima = Math.min(gananciaMinima, e.autoajuste().ganancia_pct_s);
+      maxima = Math.max(maxima, e.humedad_pct);
+    }
+    expect(ventilo).toBe(true);
+    expect(e.autoajuste().aprendida).toBe(true);
+    expect(gananciaMinima).toBeGreaterThan(0.3);
+    expect(maxima).toBeLessThan(e.consignas.humedad.objetivo_pct + e.consignas.humedad.banda_pct);
+  });
+
+  it("un ventilador de extracción en marcha durante el ciclo lo deja sin medir", () => {
+    // Por el CO₂, en plena espera tras la ráfaga.
+    const e = seca();
+    hasta(e, "reposo");
+    e.co2_ppm = e.consignas.co2.maximo_ppm + 500;
+    for (let s = 0; s < 62; s++) e.paso(1);
+    expect(e.autoajuste().ciclos).toBe(0);
   });
 
   it("una pausa o una salida a mano durante el ciclo lo dejan sin medir", () => {
