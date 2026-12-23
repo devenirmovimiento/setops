@@ -5,6 +5,7 @@
 // src/lib/cableado/datos.ts, que tests/cableado.test.ts compara con firmware/include/config.h:
 // así el diagrama de la guía no puede decir otros pines que docs/hardware.md y el firmware.
 // El plano de perforado sí es un dibujo fijo (no depende de la composición).
+// Las que llevan `lado-guia` van al lado del texto en pantallas anchas (estilos/paginas/construir.css).
 
 import Link from "@/app/componentes/enlace";
 import { Aviso } from "@/app/componentes/aviso";
@@ -93,7 +94,7 @@ export function TablaPines() {
   ];
   const hex = (n: number) => `0x${n.toString(16).toUpperCase().padStart(2, "0")}`;
   return (
-    <div className="conexiones" tabIndex={0} role="region" aria-label="Pines de fábrica del ESP32">
+    <div className="conexiones lado-guia" data-lado tabIndex={0} role="region" aria-label="Pines de fábrica del ESP32">
       <table data-pines-guia>
         <caption>
           Pines de fábrica del ESP32. Direcciones I²C: SHT45 en {hex(I2C.sht45)}, SCD40 en {hex(I2C.scd40)}.
@@ -129,14 +130,14 @@ export function EsquemaCableado() {
   });
   // SVG generado por nuestro propio código; todo texto de fuera va escapado (svg.ts).
   // Se desplaza en horizontal en pantallas estrechas: con foco de teclado para poder hacerlo sin ratón.
-  return <figure className="esquema" data-esquema-guia tabIndex={0} role="region" aria-label={titulo} dangerouslySetInnerHTML={{ __html: svg }} />;
+  return <figure className="esquema lado-guia lado-amplio" data-lado data-esquema-guia tabIndex={0} role="region" aria-label={titulo} dangerouslySetInnerHTML={{ __html: svg }} />;
 }
 
 /** Un cable por fila, con el código que lleva en el esquema. */
 export function ConexionesCableado() {
   const filas = tablaDe(esquema);
   return (
-    <div className="conexiones" tabIndex={0} role="region" aria-label="Conexiones, un cable por fila">
+    <div className="conexiones lado-guia lado-amplio" data-lado tabIndex={0} role="region" aria-label="Conexiones, un cable por fila">
       <table data-conexiones-guia>
         <caption>Un cable por fila, con el código que lleva en el esquema ({filas.length} cables).</caption>
         <thead>
@@ -207,7 +208,7 @@ export function PlanoCaja() {
   const alto = 350;
   const suelo = y0 + alto;
   return (
-    <figure className="plano-caja" data-plano-caja>
+    <figure className="plano-caja lado-guia" data-lado data-plano-caja>
       <svg viewBox="0 0 600 440" fontSize="14" role="img" aria-labelledby="plano-caja-titulo plano-caja-desc">
         <title id="plano-caja-titulo">Plano de perforado de la caja, vista de lado</title>
         <desc id="plano-caja-desc">

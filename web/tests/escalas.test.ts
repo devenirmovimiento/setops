@@ -74,6 +74,12 @@ const EXCEPCIONES: { selector: string; propiedad: string; valor: string; porque:
     valor: "calc((var(--toque-min) - 1.35rem) / 2)",
     porque: "en el móvil centra la casilla en la zona táctil de 44 px de su etiqueta",
   },
+  {
+    selector: ".lado-guia",
+    propiedad: "margin-right",
+    valor: "max(0px, var(--hueco-lado) - var(--ancho-lado))",
+    porque: "lo que sobra a la derecha de un esquema de la guía de construcción, para que empiece junto al texto: es la diferencia entre dos anchos, no un espaciado",
+  },
   ...[
     { selector: ".cabecera-seccion", propiedad: "margin-inline", valor: "calc((100% - 100cqi) / 2 - var(--espacio-5)) 0" },
     {

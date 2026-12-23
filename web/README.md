@@ -690,7 +690,8 @@ Dónde va lo nuevo:
   `/perfiles` pone los propios, si son pocos, al lado de los predefinidos (`.reparto-perfiles`),
   «Qué toca ahora» del panel reparte sus grupos en dos columnas (`.grupos-que-toca`) y, en «Placa y
   composición», la tabla de salidas va junto al dibujo (`.salidas-placa`) y los avisos en fila
-  (`.avisos-composicion`). Una tabla (`.tabla-datos`, `.tabla-caja`, `.tabla-placa`) mide desde el
+  (`.avisos-composicion`). En `/referencia/construir` el texto sigue en su ancho de lectura y el
+  plano, los pines, el esquema y la tabla de cables van a su derecha (`.lado-guia`). Una tabla (`.tabla-datos`, `.tabla-caja`, `.tabla-placa`) mide desde el
   corte amplio lo que piden sus datos, no toda la página: ninguna columna queda a cientos de
   píxeles de la anterior. En la lista de actividad la hora va delante de lo que pasó, no al final
   de la fila. La página pide el de lectura con
@@ -4353,7 +4354,9 @@ esquema de conexión, la tabla de cables y los pasos de cableado los pintan las 
 `src/app/referencia/construir/piezas.tsx` con el generador de Cableado (abajo), para la caja del
 proyecto (preajuste `con-reles-ky019`). Así los pines de la guía son los de `src/lib/cableado/datos.ts`,
 que `tests/cableado.test.ts` compara con el firmware. El plano de perforado es un SVG fijo de esa
-misma hoja. Si cambia `docs/hardware.md` (material, medidas, protecciones), repasa la guía en el
+misma hoja. Lo que ilustra un paso lleva la clase `lado-guia` (y `lado-amplio` si pide el ancho de
+un esquema): desde el corte amplio flota a la derecha del texto; en pantallas más estrechas y al
+imprimir va en su sitio, entre los párrafos. Si cambia `docs/hardware.md` (material, medidas, protecciones), repasa la guía en el
 mismo PR.
 
 ## Cableado

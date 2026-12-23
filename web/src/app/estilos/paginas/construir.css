@@ -7,6 +7,11 @@
   margin-top: var(--espacio-7);
 }
 
+/* El texto, al ancho de lectura (la página es de datos: ver el corte amplio, más abajo). */
+.guia-construir {
+  max-width: var(--ancho-lectura);
+}
+
 .guia-construir > blockquote {
   margin: var(--espacio-4) 0;
   padding: var(--espacio-3) var(--espacio-4);
@@ -104,6 +109,42 @@
 
 .plano-texto.plano-suave {
   fill: var(--texto-secundario);
+}
+
+/* Desde el corte amplio la guía ocupa la página: el texto sigue en su columna y lo que lo
+   ilustra (.lado-guia: el plano, los pines, el esquema y la tabla de cables) va a su derecha,
+   desde la altura en la que se nombra. Son flotantes y no una rejilla para que el
+   orden del documento sea el del móvil y el texto siga corrido junto a un esquema más alto que su
+   párrafo. Cada paso empieza debajo de lo que ilustra el anterior. */
+@container contenido (width >= 80rem) {
+  .guia-construir {
+    --ancho-lado: var(--ancho-lectura);
+    --hueco-lado: calc(100% - var(--ancho-lectura) - var(--espacio-8));
+    display: flow-root;
+    max-width: none;
+  }
+
+  .guia-construir > :not(.lado-guia) {
+    max-width: var(--ancho-lectura);
+  }
+
+  .guia-construir > h2 {
+    clear: both;
+  }
+
+  /* El margen derecho es lo que sobra: así todas empiezan junto al texto, no en el borde. */
+  .lado-guia {
+    float: right;
+    clear: right;
+    box-sizing: border-box;
+    width: min(var(--ancho-lado), var(--hueco-lado));
+    margin: 0 0 var(--espacio-6);
+    margin-right: max(0px, var(--hueco-lado) - var(--ancho-lado));
+  }
+
+  .lado-amplio {
+    --ancho-lado: var(--ancho-max-esquema);
+  }
 }
 
 /* Al imprimir, el plano no se parte entre dos hojas. */

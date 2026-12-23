@@ -20,6 +20,11 @@ publica: [docs/publicar.md](docs/publicar.md).
   «sin efecto». La demo, que ahora gasta menos niebla, lleva depósitos más pequeños (4 h y 1 h), y
   el escenario `deposito-que-se-vacia` arranca con 20 ml.
 
+- (web) **La guía de construcción, con los esquemas al lado del texto en pantallas anchas.** El
+  plano de la caja, los pines, el esquema de conexión y la tabla de cables van a la derecha del
+  paso que los explica; el texto conserva su ancho de lectura. En el portátil, en el móvil y al
+  imprimir, la guía queda como estaba.
+
 ## Web 0.29.0 — 2026-12-22
 
 - (web) **Listas y tarjetas en rejilla en pantallas anchas.** En un monitor ancho (2560 px):
