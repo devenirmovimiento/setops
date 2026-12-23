@@ -365,7 +365,6 @@ for (const [i, nombre] of nombres.entries()) {
     sinDiagnosticoRed: values["sin-diagnostico-red"],
     sinCiclo: values["sin-ciclo"],
     sinCorreccionSustrato: values["sin-correccion-sustrato"],
-    // La 0.29.0, salvo que se pida la anterior (la clase, al revés: ver `conRafagasCaja`).
     conRafagasCaja: !values["sin-rafagas-caja"],
     sinCambiarClave: values["sin-cambiar-clave"],
     flotadorRoto: values["flotador-roto"],

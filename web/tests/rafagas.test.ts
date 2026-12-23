@@ -55,6 +55,8 @@ async function simulador(sinRafagasEnFirmware: boolean): Promise<SimuladorEnMarc
     host: "127.0.0.1",
     reloj: false,
     sinRafagas: sinRafagasEnFirmware,
+    // La ráfaga en las consignas: el firmware anterior al 0.29.0 (el nuevo, en rafagas-caja*.test.ts).
+    conRafagasCaja: false,
   });
   simuladores.push(sim);
   return sim;
@@ -350,7 +352,7 @@ describe("la web con un firmware con ráfagas", () => {
 describe("simulador: nebulización por ráfagas", () => {
   /** Estación seca, sin agua y con ráfagas fijas (sin autoajuste): pide niebla todo el rato y la humedad no sube. */
   function seca(rafaga_s: number, reposo_s: number): EstacionSimulada {
-    const e = new EstacionSimulada({ nombre: "x", aleatorio: () => 0.5, sinAgua: true });
+    const e = new EstacionSimulada({ nombre: "x", aleatorio: () => 0.5, sinAgua: true, conRafagasCaja: false });
     e.ajustes.atomizadores_autoajuste = false;
     e.consignas.humedad.rafaga_s = rafaga_s;
     e.consignas.humedad.reposo_s = reposo_s;
@@ -428,7 +430,7 @@ describe("simulador: nebulización por ráfagas", () => {
   });
 
   it("con agua, la humedad llega a consigna a base de ráfagas y deja de nebulizar", () => {
-    const e = new EstacionSimulada({ nombre: "x", aleatorio: () => 0.5 });
+    const e = new EstacionSimulada({ nombre: "x", aleatorio: () => 0.5, conRafagasCaja: false });
     e.ajustes.atomizadores_autoajuste = false;
     e.consignas.humedad.rafaga_s = 30;
     e.consignas.humedad.reposo_s = 10;

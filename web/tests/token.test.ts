@@ -6,7 +6,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { DatabaseSync as BaseDeDatos } from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ClienteEstacion, ErrorEstacion } from "@/lib/api-estacion/cliente";
-import { CONSIGNAS_DE_FABRICA } from "@/lib/api-estacion/consignas";
+import { CONSIGNAS_DE_FABRICA, sinRafagas } from "@/lib/api-estacion/consignas";
 import { mensajeErrorCalibracion, valoresAjustesDesde } from "@/lib/ajustes-formulario";
 import { valoresDesde } from "@/lib/consignas-formulario";
 import { abrirBaseDeDatos } from "@/lib/db";
@@ -163,7 +163,7 @@ describe("simulador con token y cliente", () => {
         expect(cuerpo).not.toContain(TOKEN);
       }
     }
-    expect(sim.estacion.consignas).toEqual(CONSIGNAS_DE_FABRICA);
+    expect(sim.estacion.consignas).toEqual(sinRafagas(CONSIGNAS_DE_FABRICA));
     expect(sim.estacion.ajustes.altitud_m).toBe(0);
   });
 
@@ -258,7 +258,7 @@ describe("panel de una estación que pide token", () => {
     expect(r.mensaje).toMatch(/pide un token/);
     expect(r.mensaje).toMatch(/«Token de la estación»/);
     expect(r.mensaje).toMatch(/sigue con las que tenía/);
-    expect(sim.estacion.consignas).toEqual(CONSIGNAS_DE_FABRICA);
+    expect(sim.estacion.consignas).toEqual(sinRafagas(CONSIGNAS_DE_FABRICA));
     expect(escrituras).toEqual([{ peticion: "PUT /api/consignas", autorizacion: undefined }]);
   });
 
@@ -270,7 +270,7 @@ describe("panel de una estación que pide token", () => {
     expect(tokenDe(estacion.id, db)).toBe(TOKEN);
     expect(buscarEstacion(estacion.id, db)!.tiene_token).toBe(true);
     // La comprobación es un cambio vacío: la estación sigue con lo que tenía.
-    expect(sim.estacion.consignas).toEqual(CONSIGNAS_DE_FABRICA);
+    expect(sim.estacion.consignas).toEqual(sinRafagas(CONSIGNAS_DE_FABRICA));
 
     const r = await cambiarConsignas(null, formularioConsignas({ "humedad.objetivo_pct": "85" }));
     expect(r.ok).toBe(true);

@@ -295,6 +295,9 @@ describe("arranque", () => {
       const r = await prepararDemo(process.env, { salir });
       expect(r.ruta).toBe(demo);
       expect(r.dias).toBe(1);
+      // Las cajas imitan el firmware de hoy: la ráfaga y el reposo, en los ajustes de la instalación.
+      const ajustes = await (await fetch(`http://${r.direcciones.caja1}/api/ajustes`)).json();
+      expect(ajustes).toMatchObject({ atomizadores_rafaga_s: 30, atomizadores_reposo_s: 90 });
       expect(Object.keys(r.direcciones)).toEqual(["caja1", "caja2"]);
       for (const d of Object.values(r.direcciones)) {
         expect(d).toMatch(/^127\.0\.0\.1:\d+$/);

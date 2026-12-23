@@ -9,6 +9,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   AJUSTES_DE_FABRICA,
+  RAFAGA_CAJA_DE_FABRICA,
   ajustesDeFabricaComo,
   combinarYValidarAjustes,
   conCorreccionSht45,
@@ -331,7 +332,7 @@ describe("cliente, acción y ficha contra el simulador", () => {
     const cliente = new ClienteEstacion(`127.0.0.1:${sim.puerto}`);
     const antes = (await cliente.estado()).sensores.sht45;
     const nuevos = await cliente.cambiarAjustes({ correccion_humedad_pct: -2.5, correccion_temperatura_c: 0.4 });
-    expect(nuevos).toEqual({ ...AJUSTES_DE_FABRICA, correccion_humedad_pct: -2.5, correccion_temperatura_c: 0.4 });
+    expect(nuevos).toEqual({ ...AJUSTES_DE_FABRICA, ...RAFAGA_CAJA_DE_FABRICA, correccion_humedad_pct: -2.5, correccion_temperatura_c: 0.4 });
     const despues = (await cliente.estado()).sensores.sht45;
     expect(despues.medido).toEqual({ temperatura_c: antes.temperatura_c, humedad_pct: antes.humedad_pct });
     expect(despues.humedad_pct).toBeCloseTo(antes.humedad_pct! - 2.5, 5);

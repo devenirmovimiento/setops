@@ -84,7 +84,7 @@ describe("cliente: lectura del ajuste y del grupo", () => {
 
 /** Una caja seca, con el autoajuste de fábrica y la niebla del firmware anterior (120/0). */
 function seca(): EstacionSimulada {
-  const e = new EstacionSimulada({ nombre: "x", aleatorio: () => 0.5 });
+  const e = new EstacionSimulada({ nombre: "x", aleatorio: () => 0.5, conRafagasCaja: false });
   e.humedad_pct = 60;
   return e;
 }
@@ -174,7 +174,7 @@ describe("simulador: aprende como el firmware (test_autoajuste.cpp)", () => {
 
   it("la niebla tarda en llegar: con la niebla seguida, al apagar la humedad aún sube varios puntos", () => {
     for (const fisica of ["juguete", "realista"] as const) {
-      const e = new EstacionSimulada({ nombre: "x", aleatorio: () => 0.5, fisica });
+      const e = new EstacionSimulada({ nombre: "x", aleatorio: () => 0.5, fisica, conRafagasCaja: false });
       e.ajustes.atomizadores_autoajuste = false;
       e.consignas.humedad.objetivo_pct = 80;
       // Pasada la renovación del arranque, seca y sin ventilador.
@@ -195,7 +195,7 @@ describe("simulador: aprende como el firmware (test_autoajuste.cpp)", () => {
   });
 
   it("con las ráfagas de fábrica (30/90) la caja llega al 90 % una y otra vez, sin tiempo máximo ni sin efecto", () => {
-    const e = new EstacionSimulada({ nombre: "x", aleatorio: () => 0.5, conRafagasCaja: true });
+    const e = new EstacionSimulada({ nombre: "x", aleatorio: () => 0.5 });
     const total = 24 * 3600;
     let dentro = 0;
     let llegadas = 0;

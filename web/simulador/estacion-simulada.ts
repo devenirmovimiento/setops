@@ -302,15 +302,14 @@ export interface OpcionesSimulador {
    * Imita el firmware 0.29.0: la capacidad `rafagas_caja` en lugar de `rafagas`, y la ráfaga y el
    * reposo en `/api/ajustes` (`atomizadores_rafaga_s`, de fábrica 30, y `atomizadores_reposo_s`,
    * 90, iguales de día y de noche; simulador/rafagas-caja.ts) y no en las consignas ni en
-   * `ciclo.noche`. Al revés que las demás opciones, de momento hay que pedirlo: los tests y el
-   * modo demo siguen con el firmware anterior, y la web conoce los dos. El
-   * simulador de la línea de órdenes (index.ts) sí lo imita de fábrica (`--sin-rafagas-caja`
-   * para el anterior). No vale con `sinCorreccionSustrato`, `sinRafagas` ni los anteriores.
+   * `ciclo.noche`. Es lo de fábrica, también en el modo demo; con `false` imita un firmware
+   * anterior al 0.29.0, con la ráfaga en las consignas (en la línea de órdenes,
+   * `--sin-rafagas-caja`). No vale con `sinCorreccionSustrato`, `sinRafagas` ni los anteriores.
    */
   conRafagasCaja?: boolean;
   /**
    * Imita un firmware anterior al 0.30.0: sin la capacidad `cambiar_clave` ni `PUT /api/clave`.
-   * También lo hace no pedir `conRafagasCaja` (el firmware anterior al 0.29.0) y los anteriores.
+   * También lo hace `conRafagasCaja: false` (un firmware anterior al 0.29.0) y los anteriores.
    */
   sinCambiarClave?: boolean;
   /**
@@ -679,7 +678,7 @@ export class EstacionSimulada {
   readonly conCorreccionSustrato: boolean;
   /**
    * La ráfaga y el reposo de la niebla son ajustes de la caja (capacidad `rafagas_caja`,
-   * firmware 0.29.0; opción `conRafagasCaja`): van en `rafagaCaja`, no en las consignas.
+   * firmware 0.29.0; con `conRafagasCaja: false`, no): van en `rafagaCaja`, no en las consignas.
    */
   readonly conRafagasCaja: boolean;
   /**
@@ -930,7 +929,7 @@ export class EstacionSimulada {
     this.conCorreccionSustrato = this.conCiclo && this.conSustrato && !(opciones.sinCorreccionSustrato ?? false);
     // Y la ráfaga y el reposo como ajustes de la caja, después de la corrección de la sonda.
     this.conRafagasCaja =
-      this.conCorreccionSustrato && this.conRafagas && (opciones.conRafagasCaja ?? false);
+      this.conCorreccionSustrato && this.conRafagas && (opciones.conRafagasCaja ?? true);
     // Y `PUT /api/clave`, después de la ráfaga de la caja.
     this.conCambiarClave = this.conRafagasCaja && !(opciones.sinCambiarClave ?? false);
     if (this.conRafagasCaja && this.funciones.ciclo) {

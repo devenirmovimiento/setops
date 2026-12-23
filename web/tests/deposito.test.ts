@@ -27,10 +27,11 @@ import {
 
 const MENSAJE = "El flotador no detecta agua; los atomizadores quedan apagados hasta rellenarlo";
 
-/** Una estación con el flotador activado, con niebla seguida (sin autoajuste), la caja seca (pide niebla) y agua en el depósito. */
+/** Una estación con el flotador activado, con niebla seguida (sin autoajuste ni reposo), la caja seca (pide niebla) y agua en el depósito. */
 function conFlotador(opciones: Partial<ConstructorParameters<typeof EstacionSimulada>[0]> = {}): EstacionSimulada {
   const e = new EstacionSimulada({ nombre: "x", aleatorio: () => 0.5, sensorDeposito: true, ...opciones });
   e.ajustes.atomizadores_autoajuste = false;
+  e.rafagaCaja.atomizadores_reposo_s = 0;
   e.humedad_pct = 60;
   return e;
 }

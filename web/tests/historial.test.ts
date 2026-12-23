@@ -104,6 +104,7 @@ describe("historial del simulador", () => {
     const e = estacion();
     // Caja seca y niebla seguida: los atomizadores trabajan. La primera renovación de aire dura 60 s.
     e.ajustes.atomizadores_autoajuste = false;
+    e.rafagaCaja.atomizadores_reposo_s = 0;
     e.humedad_pct = 60;
     avanzar(e, 60);
     const [primera] = e.historial().muestras;

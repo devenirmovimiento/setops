@@ -31,7 +31,9 @@ function avanzarHasta(e: EstacionSimulada, hasta: () => boolean, limite_s = 4 * 
 describe("simulador sin agua", () => {
   it("tres ciclos al máximo sin subir la humedad dejan los atomizadores en sin_efecto 30 min", () => {
     const e = new EstacionSimulada({ nombre: "x", aleatorio: () => 0.5, sinAgua: true });
-    e.ajustes.atomizadores_autoajuste = false; // niebla seguida: cada apagado es un tope
+    // Niebla seguida: cada apagado es un tope.
+    e.ajustes.atomizadores_autoajuste = false;
+    e.rafagaCaja.atomizadores_reposo_s = 0;
     const a = e.actuadores.atomizador_a;
     let topes = 0;
     let antes = false;
@@ -76,8 +78,9 @@ describe("simulador sin agua", () => {
     avanzarHasta(e, () => a.motivo === "sin_efecto");
     e.sinAgua = false;
     avanzarHasta(e, () => a.encendido);
-    avanzarHasta(e, () => !a.encendido);
-    expect(a.motivo).not.toBe("sin_efecto");
+    // Con ráfagas el efecto se sabe al llegar a consigna, tras las que hagan falta.
+    avanzarHasta(e, () => !a.encendido && a.motivo !== "reposo");
+    expect(a.motivo).toBe("en_consigna");
     expect(e.estado().fallos).toEqual([]);
   });
 

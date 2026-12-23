@@ -85,8 +85,8 @@ describe("acción de ajustes de la instalación", () => {
       formularioAjustes(original, { calentador_instalado: false, altitud_m: "620" }),
     );
     expect(r.ok).toBe(true);
-    expect(r.ajustes).toEqual({ calentador_instalado: false, altitud_m: 620, co2_autocalibracion: false, deposito_sensor: false, sonda_sustrato: false, ventilador_potencia_pct: 100, atomizadores_autoajuste: true, correccion_humedad_pct: 0, correccion_temperatura_c: 0, correccion_sustrato_c: 0, salidas_activas_bajo: [] });
-    expect(sim.estacion.ajustes).toEqual(r.ajustes);
+    expect(r.ajustes).toEqual({ calentador_instalado: false, altitud_m: 620, co2_autocalibracion: false, deposito_sensor: false, sonda_sustrato: false, ventilador_potencia_pct: 100, atomizadores_autoajuste: true, atomizadores_rafaga_s: 30, atomizadores_reposo_s: 90, correccion_humedad_pct: 0, correccion_temperatura_c: 0, correccion_sustrato_c: 0, salidas_activas_bajo: [] });
+    expect(sim.estacion.ajustesJson()).toEqual(r.ajustes);
     expect(sim.estacion.estado().actuadores.calentador.instalado).toBe(false);
     // Solo se manda lo que cambia.
     expect(peticiones).toEqual(["PUT /api/ajustes"]);

@@ -350,11 +350,11 @@ describe("panel contra el simulador", () => {
     expect(diagnostico).toContain("Punto de rocío");
     expect(diagnostico).toContain("En marcha desde hace");
     expect(diagnostico).toContain(`href="/estaciones/${estacion.id}/composicion"`);
-    // Ni gráficas, ni el panel derecho, ni peticiones a la placa.
+    // Ni gráficas ni el panel derecho; a la placa, solo la ráfaga de sus ajustes, una vez (con caché).
     expect(graficas(html)).toHaveLength(0);
     expect(html).not.toContain("data-botones-panel");
     expect(await panel({ panel: "consignas" }, "diagnostico")).not.toMatch(/<aside[^>]*data-panel=/);
-    expect(peticiones.filter((p) => p.includes("/api/ajustes"))).toEqual([]);
+    expect(peticiones.filter((p) => p.includes("/api/ajustes"))).toEqual(["GET /api/ajustes"]);
     const { generateMetadata } = await import("@/app/estaciones/[id]/diagnostico/page");
     expect(await generateMetadata({ params: Promise.resolve({ id: String(estacion.id) }) })).toEqual({ title: "Diagnóstico · caja1 · Estaciones" });
   });
@@ -486,12 +486,13 @@ describe("panel contra el simulador", () => {
     expect(plazas).toContain('data-formulario="plazas"');
   });
 
-  it("Ahora no hace ninguna petición a la placa; de las demás subsecciones, solo Configuración y Composición leen los ajustes (y su composición), y Diagnóstico y Registro la ficha", async () => {
+  it("Ahora solo lee de la placa los ajustes (la ráfaga de la caja), con caché; Configuración y Composición usan esa misma lectura, y Diagnóstico y Registro la ficha", async () => {
     // El primer sondeo es del recolector (aquí no hay sondeo periódico en marcha), no del panel.
     await panel();
     // Ese primer sondeo lee además el registro de arranques, en segundo plano.
     await recolector().registrosLeidos();
-    expect(peticiones.filter((p) => p.includes("/api/ajustes"))).toEqual([]);
+    // Con la capacidad `composicion`, en la misma lectura de la caché, una detrás de otra.
+    expect(peticiones.filter((p) => /ajustes|composicion/.test(p))).toEqual(["GET /api/ajustes", "GET /api/composicion"]);
     peticiones.length = 0;
 
     await panel();
@@ -500,9 +501,8 @@ describe("panel contra el simulador", () => {
     for (const p of PAGINAS_ESTACION) if (!conPlaca.includes(p.id)) await panel({}, p.id);
     expect(peticiones).toEqual([]);
     await panel({}, "configuracion");
-    // Con la capacidad `composicion`, en la misma lectura de la caché, una detrás de otra.
-    // Y, detrás, si la caja tiene contraseña («Contraseña de la caja»), con su propia caché de un minuto.
-    expect(peticiones).toEqual(["GET /api/ajustes", "GET /api/composicion", "GET /api/info"]);
+    // Los ajustes ya están en la caché. Lo que falta es si la caja tiene contraseña («Contraseña de la caja»), con su propia caché de un minuto.
+    expect(peticiones).toEqual(["GET /api/info"]);
     // Y la caché vale para los dos: otro refresco no pregunta nada.
     peticiones.length = 0;
     await panel({}, "configuracion");

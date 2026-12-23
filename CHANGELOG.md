@@ -9,6 +9,9 @@ publica: [docs/publicar.md](docs/publicar.md).
 
 ## Sin publicar
 
+- (web) **La demo imita el firmware 0.30.0.** Las cajas simuladas del modo demo llevan la ráfaga y el
+  reposo de la niebla en «Ajustes de la instalación» (30 s cada 90, de fábrica) y no en las consignas,
+  y enseñan «Contraseña de la caja». El simulador lo imita ya de fábrica también desde los tests.
 - (web) **Las medidas de la vista de pared no se montan en un hueco estrecho.** Cuando el estado o
   el objetivo no caben junto al nombre o la cifra (una columna estrecha en una pantalla alta), bajan
   a su propia línea. Se veía en el ejemplo de «Medida» del catálogo a 390 px.

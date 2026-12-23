@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { ClienteEstacion } from "@/lib/api-estacion/cliente";
-import { CONSIGNAS_DE_FABRICA, combinarYValidar } from "@/lib/api-estacion/consignas";
+import { CONSIGNAS_DE_FABRICA, sinRafagas, combinarYValidar } from "@/lib/api-estacion/consignas";
 import {
   diferencias,
   leerValores,
@@ -181,7 +181,7 @@ describe("simulador: las consignas persisten como en la NVS", () => {
     const archivo = path.join(carpetaTemporal(), "caja2.json");
     writeFileSync(archivo, "{ no es json");
     const sim = await arrancarSimulador({ nombre: "caja2", host: "127.0.0.1", reloj: false, archivoConsignas: archivo });
-    expect(sim.estacion.consignas).toEqual(CONSIGNAS_DE_FABRICA);
+    expect(sim.estacion.consignas).toEqual(sinRafagas(CONSIGNAS_DE_FABRICA));
     await sim.parar();
   });
 });
