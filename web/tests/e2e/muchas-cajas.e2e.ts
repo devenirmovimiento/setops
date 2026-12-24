@@ -101,9 +101,21 @@ describe("la web con 30 cajas", () => {
         expect(faltan, `cajas que no salen en ${ruta}`).toEqual([]);
       }
     }
-    // La barra lateral lleva un enlace por caja en cualquier página.
+    // La barra lateral ya no lleva un enlace por caja: con más de `UMBRAL_CAJAS_BARRA`, solo las
+    // que tienen alertas (y las fijadas y la abierta); las demás, tras «Todas las cajas (30)».
     const html = await (await e.pedir("/tareas")).text();
-    for (const id of sembrado.estaciones.map((x) => x.id)) expect(html, `enlace a la caja ${id}`).toContain(`/estaciones/${id}`);
+    const enLaBarra = [...html.matchAll(/data-entrada="estacion-(\d+)"/g)].map((m) => Number(m[1]));
+    expect(enLaBarra.length).toBeGreaterThanOrEqual(6);
+    expect(enLaBarra.length).toBeLessThan(CAJAS_MUCHAS_CAJAS.length / 2);
+    expect(html).toContain(`Todas las cajas (${CAJAS_MUCHAS_CAJAS.length})`);
+    expect(html).toContain("data-filtro-cajas");
+    // Cada una de las que salen lleva su contador de alertas.
+    const caida = sembrado.estaciones.find((x) => x.nombre === CAJAS_MUCHAS_CAJAS.find((c) => c.estado === "caida")!.nombre)!;
+    expect(enLaBarra).toContain(caida.id);
+    // Abierta una caja sin alertas, también sale ella.
+    const tranquila = sembrado.estaciones.find((x) => !enLaBarra.includes(x.id))!;
+    const suya = await (await e.pedir(`/estaciones/${tranquila.id}`)).text();
+    expect(suya).toMatch(new RegExp(`aria-current="page"[^>]*data-entrada="estacion-${tranquila.id}"`));
   });
 
   it("/estaciones?zona= deja solo las cajas de esa zona y el selector dice cuántas tiene cada una", { timeout: 120_000 }, async () => {
@@ -167,6 +179,149 @@ describe("la web con 30 cajas", () => {
       await dialogo.getByRole("button", { name: "Sí, borrar" }).click();
       await expect.poll(nombres).toEqual(ZONAS_MUCHAS_CAJAS);
       expect(await p.locator(`select[name="zona-${lab04.id}"]`).inputValue()).toBe("");
+    } finally {
+      await contexto.close();
+    }
+    expect(errores, "errores de JavaScript").toEqual([]);
+  });
+
+  it.skipIf(!navegador)("a 1440×900 la barra enseña todas sus secciones sin desplazarse; las zonas se pliegan y se recuerdan, y las cajas se filtran y se fijan", { timeout: 180_000 }, async () => {
+    const contexto = await navegador!.newContext({ viewport: { width: 1440, height: 900 }, locale: "es-ES" });
+    const p = await contexto.newPage();
+    const errores: string[] = [];
+    p.on("pageerror", (error) => errores.push(error.message));
+    /** Las entradas de la barra que no son cajas y que no caben en la ventana sin desplazar la barra. */
+    const fuera = () =>
+      p.evaluate(() =>
+        [...document.querySelectorAll<HTMLElement>("[data-barra-lateral] nav a[data-entrada]")]
+          .filter((a) => !a.dataset.entrada!.startsWith("estacion-"))
+          .filter((a) => a.getBoundingClientRect().bottom > innerHeight || a.getBoundingClientRect().top < 0)
+          .map((a) => a.dataset.entrada),
+      );
+    const cajasALaVista = () => p.locator("[data-barra-lateral] [data-entrada^='estacion-'] [data-texto-nav]").allTextContents();
+    const zona = (nombre: string) => p.locator("[data-barra-lateral] [data-zona-nav]").filter({ hasText: nombre }).locator("button[aria-expanded]");
+    try {
+      await p.goto(`${e.url}/tareas`, { waitUntil: "load" });
+      await p.locator("[data-barra-lateral] [data-filtro-cajas]").waitFor();
+      // 1. Lo que no son cajas (Gráficas, Reglas, Gestión…) se ve entero sin desplazar la barra.
+      await expect.poll(fuera).toEqual([]);
+      expect(await p.locator("[data-barra-lateral] a[data-entrada='referencia']").isVisible()).toBe(true);
+      // Y la lista de cajas enseña alguna.
+      const lista = await p.locator("[data-lista-cajas-nav]").boundingBox();
+      expect(lista!.height).toBeGreaterThanOrEqual(100);
+
+      // 2. Un grupo por zona, cada uno un botón con aria-expanded; solo las cajas con alertas.
+      const zonas = await p.locator("[data-barra-lateral] [data-nombre-zona-nav]").allTextContents();
+      expect(zonas.length).toBeGreaterThanOrEqual(3);
+      for (const z of zonas) expect(ZONAS_MUCHAS_CAJAS).toContain(z);
+      const antes = await p.locator("[data-barra-lateral] [data-entrada^='estacion-']").count();
+      expect(antes).toBeGreaterThanOrEqual(6);
+      expect(antes).toBeLessThan(15);
+      expect(await p.locator("[data-barra-lateral] [data-entrada^='estacion-'] [data-insignia]").count()).toBe(antes);
+
+      // Plegar la primera con el teclado: sus cajas se van y queda la suma de sus alertas.
+      const primera = zona(zonas[0]);
+      const suyas = await p.locator("[data-barra-lateral] [data-zona-nav]").first().locator("[data-entrada^='estacion-']").count();
+      expect(await primera.getAttribute("aria-expanded")).toBe("true");
+      expect(await primera.locator("[data-insignia]").count()).toBe(0);
+      await primera.focus();
+      await p.keyboard.press("Enter");
+      await expect.poll(() => primera.getAttribute("aria-expanded")).toBe("false");
+      expect(await p.locator("[data-barra-lateral] [data-entrada^='estacion-']").count()).toBe(antes - suyas);
+      expect(await primera.locator("[data-insignia]").textContent()).toMatch(/\d+, \d+ alertas? activas? en «/);
+      // Se recuerda al recargar (cookie del dispositivo): el servidor la pinta ya plegada.
+      await p.reload({ waitUntil: "load" });
+      expect(await primera.getAttribute("aria-expanded")).toBe("false");
+      expect(await p.locator("[data-barra-lateral] [data-entrada^='estacion-']").count()).toBe(antes - suyas);
+      const sinJs = await (await e.pedir("/tareas", { headers: { cookie: (await contexto.cookies()).map((c) => `${c.name}=${c.value}`).join("; ") } })).text();
+      expect(sinJs).toMatch(/aria-expanded="false"/);
+      await expect.poll(fuera).toEqual([]);
+
+      // 3. El filtro busca entre las 30, tengan o no alertas, y despliega lo plegado.
+      await p.fill("[data-barra-lateral] [data-filtro-cajas]", "LAB-0");
+      await expect.poll(cajasALaVista).toEqual(["lab-01", "lab-02", "lab-03", "lab-04"]);
+      expect(await p.locator("[data-resultado-filtro]").textContent()).toBe("4 cajas");
+      await p.fill("[data-barra-lateral] [data-filtro-cajas]", "no hay ninguna");
+      await expect.poll(() => p.locator("[data-resultado-filtro]").textContent()).toBe("Ninguna caja con ese nombre.");
+      // Fijar una caja sin alertas: sigue en la barra sin filtro y tras recargar.
+      await p.fill("[data-barra-lateral] [data-filtro-cajas]", "lab-01");
+      const fijar = p.getByRole("button", { name: "Fijar «lab-01» en la barra" });
+      await fijar.click();
+      await p.getByRole("button", { name: "Dejar de fijar «lab-01» en la barra" }).waitFor();
+      await p.fill("[data-barra-lateral] [data-filtro-cajas]", "");
+      await expect.poll(cajasALaVista).toContain("lab-01");
+      await p.reload({ waitUntil: "load" });
+      expect(await cajasALaVista()).toContain("lab-01");
+      expect(await p.getByRole("button", { name: "Dejar de fijar «lab-01» en la barra" }).getAttribute("aria-pressed")).toBe("true");
+      await expect.poll(fuera).toEqual([]);
+      // Dejar de fijarla la devuelve tras «Todas las cajas (30)».
+      await p.getByRole("button", { name: "Dejar de fijar «lab-01» en la barra" }).click();
+      await expect.poll(cajasALaVista).not.toContain("lab-01");
+      expect(await p.locator("[data-barra-lateral] a[data-entrada='todas']").textContent()).toContain("Todas las cajas (30)");
+
+      // «Ordenar» con el dedo: dentro de una zona, una caja baja un puesto y se queda en su zona.
+      const segunda = p.locator("[data-barra-lateral] [data-zona-nav]").nth(1);
+      const ordenDeLaZona = () => segunda.locator("[data-entrada^='estacion-']").evaluateAll((as) => as.map((a) => a.getAttribute("data-entrada")));
+      const [a, b, ...resto] = await ordenDeLaZona();
+      expect(b, "la segunda zona enseña al menos dos cajas").toBeDefined();
+      await p.locator("[data-ordenar-nav]").click();
+      await segunda.locator(`[data-mover-nav="entrada:${a}"] [data-sentido="bajar"]`).click();
+      await expect.poll(ordenDeLaZona).toEqual([b, a, ...resto]);
+      await p.reload({ waitUntil: "load" });
+      expect(await ordenDeLaZona()).toEqual([b, a, ...resto]);
+      await p.locator("[data-restablecer-nav]").click();
+      await expect.poll(ordenDeLaZona).toEqual([a, b, ...resto]);
+    } finally {
+      await contexto.close();
+    }
+    expect(errores, "errores de JavaScript").toEqual([]);
+  });
+
+  it.skipIf(!navegador)("a 390 px el selector de caja tiene buscador y grupos por zona con las alertas primero, y la barra tras «Más» va recortada", { timeout: 180_000 }, async () => {
+    const contexto = await navegador!.newContext({ viewport: { width: 390, height: 844 }, locale: "es-ES", isMobile: true, hasTouch: true });
+    const p = await contexto.newPage();
+    const errores: string[] = [];
+    p.on("pageerror", (error) => errores.push(error.message));
+    try {
+      const lab04 = sembrado.estaciones.find((x) => x.nombre === "lab-04")!;
+      await p.goto(`${e.url}/estaciones/${lab04.id}/historico`, { waitUntil: "load" });
+      await p.locator("[data-selector-caja]").click();
+      const lista = p.locator("[data-lista-selector-caja]");
+      await lista.locator("[data-buscador-selector-caja]").waitFor();
+      expect(await lista.locator("[data-zona-selector-caja]").allTextContents()).toEqual(ZONAS_MUCHAS_CAJAS);
+      expect(await lista.locator("[data-caja-selector]").count()).toBe(29);
+      // En cada zona, las que tienen alertas van delante de las que no.
+      const porGrupo = await lista.locator("[data-grupo-selector-caja]").evaluateAll((gs) => gs.map((g) => [...g.querySelectorAll("a")].map((a) => (a.querySelector("[data-insignia]") ? 1 : 0))));
+      for (const g of porGrupo) expect(g, "alertas primero").toEqual([...g].sort((x, y) => y - x));
+      expect(porGrupo.flat().includes(1)).toBe(true);
+      // El popover no se sale de la ventana y la lista se desplaza dentro.
+      const caja = (await lista.boundingBox())!;
+      expect(caja.y).toBeGreaterThanOrEqual(0);
+      expect(caja.y + caja.height).toBeLessThanOrEqual(844);
+      expect(caja.x + caja.width).toBeLessThanOrEqual(390);
+      // El buscador deja las que coinciden, cada una en la misma subsección.
+      await lista.locator("[data-buscador-selector-caja]").fill("fruct-b-0");
+      await expect.poll(() => lista.locator("[data-caja-selector]").count()).toBe(8);
+      expect(await lista.locator("[data-zona-selector-caja]").allTextContents()).toEqual([ZONAS_MUCHAS_CAJAS[2]]);
+      expect(await lista.locator("[data-resultado-selector-caja]").textContent()).toBe("8 cajas");
+      const destino = await lista.locator("[data-caja-selector]").first().getAttribute("href");
+      expect(destino).toMatch(/^\/estaciones\/\d+\/historico$/);
+      expect((await desborde(p)).ancho).toBeLessThanOrEqual(390);
+
+      // La barra, tras «Más» (con el foco en un campo la navegación de abajo se esconde: se
+      // vuelve a cargar): recortada, con sus zonas, el filtro y cada chincheta a la vista y de 44 px.
+      await p.reload({ waitUntil: "load" });
+      await p.locator('label[for="menu-abierto"]').click();
+      await p.locator("[data-barra-lateral] [data-filtro-cajas]").waitFor();
+      const cajas = await p.locator("[data-barra-lateral] [data-entrada^='estacion-']").count();
+      expect(cajas).toBeLessThan(15);
+      expect(await p.locator(`[data-barra-lateral] [data-entrada="estacion-${lab04.id}"]`).getAttribute("aria-current")).toBe("page");
+      const chincheta = (await p.locator("[data-barra-lateral] [data-fijar-caja]").first().boundingBox())!;
+      expect(chincheta.width).toBeGreaterThanOrEqual(44);
+      expect(chincheta.height).toBeGreaterThanOrEqual(44);
+      const boton = (await p.locator("[data-barra-lateral] [data-boton-zona-nav]").first().boundingBox())!;
+      expect(boton.height).toBeGreaterThanOrEqual(44);
+      expect((await desborde(p)).ancho).toBeLessThanOrEqual(390);
     } finally {
       await contexto.close();
     }

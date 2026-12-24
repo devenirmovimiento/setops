@@ -26,7 +26,8 @@ import { ahoraSegundos, cultivosEnCursoBarra } from "@/lib/cultivos";
 import { listarEstaciones } from "@/lib/estaciones";
 import { duracionDeposito } from "@/lib/mantenimiento";
 import { leerVisto, novedadesActividad } from "@/lib/centro-actividad";
-import { COOKIE_ACTIVIDAD, COOKIE_BARRA, COOKIE_ORDEN_NAV, entradasNav, insigniaActividad, insigniaEstacion, insigniaTareas, leerBarra, leerOrdenNav, ordenarNav, titulosPestana } from "@/lib/navegacion";
+import { COOKIE_ACTIVIDAD, COOKIE_BARRA, COOKIE_CAJAS_NAV, COOKIE_ORDEN_NAV, entradasNav, insigniaActividad, insigniaEstacion, insigniaTareas, leerBarra, leerCajasNav, leerOrdenNav, ordenarNav, titulosPestana } from "@/lib/navegacion";
+import { listarZonas } from "@/lib/zonas";
 import { alertasPendientes } from "@/lib/alertas";
 import { CABECERA_RUTA, rutaSinBarra } from "@/lib/pared";
 import { modoDemo, rutaInicio } from "@/lib/demo";
@@ -103,11 +104,14 @@ export default async function Layout({ children }: { children: React.ReactNode }
   // Sin sesión en una web con contraseña (/entrar) no hay barra: no se dice ni qué cajas hay.
   const dentro = !claveConfigurada() || (await haySesion());
   const estaciones = dentro ? listarEstaciones() : [];
+  // Las zonas (src/lib/zonas.ts): con alguna, las cajas de la barra van agrupadas por zona.
+  const zonas = dentro ? listarZonas().map((z) => ({ id: z.id, nombre: z.nombre })) : [];
   const entradas = dentro
     ? entradasNav(
-        estaciones.map((e) => ({ id: e.id, nombre: e.nombre })),
+        estaciones.map((e) => ({ id: e.id, nombre: e.nombre, zona_id: e.zona_id })),
         // Los cultivos en curso: si son pocos, cada uno tiene su entrada en la barra.
         cultivosEnCursoBarra(),
+        zonas,
       )
     : [];
   // Junto a «Tareas», cuántas hay vencidas o para hoy (como el contador de alertas).
@@ -137,6 +141,13 @@ export default async function Layout({ children }: { children: React.ReactNode }
     // Una cookie mal codificada: el orden de fábrica.
   }
   const grupos = ordenarNav(entradas, orden);
+  // Las cajas que este dispositivo ha fijado en la barra y las zonas que tiene plegadas (cookie).
+  let cajasNav = leerCajasNav("");
+  try {
+    cajasNav = leerCajasNav(decodeURIComponent(almacen.get(COOKIE_CAJAS_NAV)?.value ?? ""));
+  } catch {
+    // Una cookie mal codificada: nada fijado ni plegado.
+  }
   // La vista de este navegador (src/lib/vista-activa.ts): el desplegable y lo que oculta de la barra.
   const vista = dentro ? await leerVista() : null;
   return (
@@ -186,6 +197,8 @@ export default async function Layout({ children }: { children: React.ReactNode }
               grupos={grupos}
               ocultas={[...(vista?.ocultos ?? [])].filter((c) => c.startsWith("nav:"))}
               vistaEditable={vista?.editable && vista.vista ? vista.vista.id : null}
+              zonas={zonas}
+              cajas={cajasNav}
             />
           ) : null}
           <div className="cabecera-pie fila hueco-4">

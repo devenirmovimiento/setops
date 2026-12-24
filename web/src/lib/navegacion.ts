@@ -18,6 +18,11 @@
 // otro): el orden va en una cookie (`COOKIE_ORDEN_NAV`) para que el servidor la pinte ya
 // ordenada, y `ordenarNav` lo aplica sobre las entradas de ahora (las estaciones y cultivos
 // nuevos caen junto a sus vecinos de fábrica).
+//
+// Con muchas cajas («Las cajas de la barra», más abajo): si hay zonas (src/lib/zonas.ts) van
+// agrupadas por zona, cada grupo plegable; con más de `UMBRAL_CAJAS_BARRA` solo salen las que
+// tienen alertas, las fijadas y la abierta, y el resto queda tras «Todas las cajas (N)» y el
+// filtro por nombre. Con pocas cajas y sin zonas la barra es la de siempre.
 
 import { RUTA_PANEL_DEMO, rutaInicio } from "./demo";
 import { PAGINAS_ESTACION } from "./secciones-estacion";
@@ -49,6 +54,8 @@ export interface EntradaNav {
    * de su especie (componentes/ilustracion.tsx). Sin él, el icono de la entrada.
    */
   distintivo?: { tipo: "caja"; numero: string } | { tipo: "especie"; especie: string };
+  /** De una estación: el id de su zona (src/lib/zonas.ts); sin zona, `null` o nada. */
+  zona?: number | null;
 }
 
 /** Con menos cultivos en curso que estos, cada uno tiene su entrada en la barra. */
@@ -62,18 +69,39 @@ export const CULTIVOS_EN_LA_BARRA = 5;
 export const ESTACIONES_SIN_TODAS = 5;
 
 /**
+ * Con más cajas que estas, la barra no las enseña todas: solo las que tienen alertas, las
+ * fijadas y la abierta (`cajasDeLaBarra`); las demás, tras «Todas las cajas (N)» y el filtro.
+ * El selector de caja del móvil saca su buscador con el mismo número.
+ */
+export const UMBRAL_CAJAS_BARRA = 8;
+
+/** Lo que la barra necesita de una zona: su id y su nombre, ya en su orden. */
+export interface ZonaNav {
+  id: number;
+  nombre: string;
+}
+
+/**
  * Las entradas de la barra, en el orden de fábrica, con las estaciones dadas de alta y los
  * cultivos en curso. Los cultivos salen, bajo «Cultivos», solo si son menos de
  * `CULTIVOS_EN_LA_BARRA`. Cada estación sale una sola vez, y «Todas» solo sin ninguna o con
- * `ESTACIONES_SIN_TODAS` o más.
+ * `ESTACIONES_SIN_TODAS` o más; con más de `UMBRAL_CAJAS_BARRA` se llama «Todas las cajas (N)»,
+ * porque es donde están las que la barra ya no enseña. Con `zonas`, las estaciones van en el
+ * orden de sus zonas (las que no tienen, al final) y, dentro de cada una, como llegan.
  */
 export function entradasNav(
-  estaciones: readonly { id: number; nombre: string }[] = [],
+  estaciones: readonly { id: number; nombre: string; zona_id?: number | null }[] = [],
   cultivos: readonly { id: number; nombre: string; especie?: string }[] = [],
+  zonas: readonly ZonaNav[] = [],
 ): EntradaNav[] {
   const numeros = numerosCajas(estaciones);
   const enLaBarra = cultivos.length < CULTIVOS_EN_LA_BARRA ? cultivos : [];
   const conTodas = estaciones.length === 0 || estaciones.length >= ESTACIONES_SIN_TODAS;
+  const puesto = new Map(zonas.map((z, i) => [z.id, i]));
+  const puestoDe = (e: { zona_id?: number | null }) => (e.zona_id != null ? puesto.get(e.zona_id) : undefined) ?? zonas.length;
+  // `sort` es estable: dentro de una zona, el orden en que llegan.
+  const porZona = zonas.length > 0 ? [...estaciones].sort((a, b) => puestoDe(a) - puestoDe(b)) : estaciones;
+  const todas = estaciones.length > UMBRAL_CAJAS_BARRA ? `Todas las cajas (${estaciones.length})` : "Todas";
   return [
     { id: "panel", texto: "Panel", href: rutaInicio(), grupo: "dia" },
     { id: "actividad", texto: "Actividad", href: "/actividad", grupo: "dia" },
@@ -90,14 +118,15 @@ export function entradasNav(
       }),
     ),
     { id: "rendimiento", texto: "Rendimiento", href: "/rendimiento", grupo: "cultivo" },
-    ...(conTodas ? [{ id: "todas", texto: "Todas", href: "/estaciones", grupo: "estaciones" } satisfies EntradaNav] : []),
-    ...estaciones.map(
+    ...(conTodas ? [{ id: "todas", texto: todas, href: "/estaciones", grupo: "estaciones" } satisfies EntradaNav] : []),
+    ...porZona.map(
       (e): EntradaNav => ({
         id: `estacion-${e.id}`,
         texto: e.nombre,
         href: `/estaciones/${e.id}`,
         grupo: "estaciones",
         distintivo: { tipo: "caja", numero: numeros.get(e.id)! },
+        ...(e.zona_id != null ? { zona: e.zona_id } : {}),
       }),
     ),
     { id: "graficas", texto: "Gráficas", href: "/graficas", grupo: "estaciones" },
@@ -290,6 +319,215 @@ export function desplazarGrupoEnNav(grupos: readonly GrupoOrdenado[], id: GrupoN
 /** ¿El orden es el de fábrica? (Entonces no hace falta el botón de restablecerlo.) */
 export function esOrdenDeFabrica(grupos: readonly GrupoOrdenado[], entradas: readonly EntradaNav[]): boolean {
   return escribirOrdenNav(ordenDe(grupos)) === escribirOrdenNav(ordenDe(ordenarNav(entradas)));
+}
+
+/* ---------- Las cajas de la barra: grupos por zona, fijadas, filtro y tope ---------- */
+
+/**
+ * Cookie con lo que este dispositivo ha elegido para las cajas de la barra: las que ha fijado
+ * y las zonas que tiene plegadas. Como el orden propio (`COOKIE_ORDEN_NAV`), va en una cookie
+ * para que el servidor pinte la barra ya así, y dura lo mismo.
+ */
+export const COOKIE_CAJAS_NAV = "setops_cajas_nav";
+
+/** La clave del grupo de las cajas sin zona (ninguna zona tiene el id 0), como en `?zona=0`. */
+export const CLAVE_SIN_ZONA = 0;
+
+/** Las cajas fijadas (ids de estación) y las zonas plegadas (ids de zona; `CLAVE_SIN_ZONA`, las sin zona). */
+export interface CajasNav {
+  fijadas: number[];
+  plegadas: number[];
+}
+
+const numerosDe = (lista: string): number[] => {
+  const res: number[] = [];
+  for (const x of lista.split(",")) {
+    if (!/^\d{1,9}$/.test(x)) continue;
+    const n = Number(x);
+    if (!res.includes(n)) res.push(n);
+  }
+  return res;
+};
+
+/** Interpreta el valor de la cookie (`f:3,7|p:0,2`); lo que no se entiende se descarta. */
+export function leerCajasNav(valor: unknown): CajasNav {
+  const res: CajasNav = { fijadas: [], plegadas: [] };
+  if (typeof valor !== "string" || valor.length > 3000) return res;
+  for (const parte of valor.split("|")) {
+    const [clave, lista = ""] = parte.split(":");
+    if (clave === "f") res.fijadas = numerosDe(lista);
+    else if (clave === "p") res.plegadas = numerosDe(lista);
+  }
+  return res;
+}
+
+/** El valor de la cookie (lo inverso de `leerCajasNav`); vacío si no hay nada que recordar. */
+export function escribirCajasNav(c: CajasNav): string {
+  return [c.fijadas.length > 0 ? `f:${c.fijadas.join(",")}` : "", c.plegadas.length > 0 ? `p:${c.plegadas.join(",")}` : ""].filter(Boolean).join("|");
+}
+
+/** Fija o deja de fijar una caja, o pliega o despliega una zona: devuelve las preferencias nuevas. */
+export function alternarCajasNav(c: CajasNav, que: keyof CajasNav, id: number): CajasNav {
+  const lista = c[que];
+  return { ...c, [que]: lista.includes(id) ? lista.filter((x) => x !== id) : [...lista, id] };
+}
+
+/** ¿La entrada es la de una estación? */
+export function esCajaNav(e: Pick<EntradaNav, "distintivo">): boolean {
+  return e.distintivo?.tipo === "caja";
+}
+
+/** El id de la estación de una entrada `estacion-N`; `null` si no es de una estación. */
+export function idCajaNav(e: Pick<EntradaNav, "id">): number | null {
+  const m = /^estacion-(\d+)$/.exec(e.id);
+  return m ? Number(m[1]) : null;
+}
+
+/** Para comparar nombres sin mayúsculas ni tildes («Fructificación» coincide con «fructificacion»). */
+function sinTildes(texto: string): string {
+  return texto.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
+}
+
+/** Un grupo de cajas de la barra: las de una zona, o todas si no hay zonas. */
+export interface GrupoCajas {
+  /** El id de la zona; `CLAVE_SIN_ZONA` para las que no tienen (o si no hay zonas). */
+  clave: number;
+  /** El nombre de la zona («Sin zona» para las que no tienen); `null` sin zonas: no hay cabecera. */
+  titulo: string | null;
+  /** Cuántas cajas tiene la zona, se enseñen o no. */
+  total: number;
+  /** Plegado por la persona: no enseña sus cajas, solo sus alertas. */
+  plegado: boolean;
+  /** Las cajas que se enseñan (ninguna si está plegado), en el orden en que llegan. */
+  entradas: EntradaNav[];
+  /** Las alertas de todas las cajas de la zona, sumadas: lo que se ve con el grupo plegado. */
+  insignia?: EntradaNav["insignia"];
+}
+
+export interface CajasBarra {
+  /** Hay más cajas que el umbral: solo salen las que tienen alertas, las fijadas y la abierta. */
+  recortada: boolean;
+  /** Se está filtrando por nombre: salen las que coinciden, tengan o no alertas. */
+  filtrando: boolean;
+  grupos: GrupoCajas[];
+  /** Cuántas cajas hay en los grupos (plegados incluidos): las que coinciden, al filtrar. */
+  visibles: number;
+  /** Cuántas se quedan fuera, tras «Todas las cajas (N)». */
+  ocultas: number;
+}
+
+/** La suma de las alertas de unas cajas, con su texto para lectores; `undefined` si ninguna. */
+export function insigniaGrupoCajas(cajas: readonly Pick<EntradaNav, "insignia">[], zona: string | null): EntradaNav["insignia"] {
+  let n = 0;
+  let urgente = false;
+  for (const c of cajas) {
+    if (!c.insignia) continue;
+    n += Number.parseInt(c.insignia.texto, 10) || 1;
+    urgente ||= c.insignia.urgente;
+  }
+  if (n === 0) return undefined;
+  const alertas = n === 1 ? "1 alerta activa" : `${n} alertas activas`;
+  return { texto: n > 99 ? "99+" : String(n), etiqueta: zona === null ? alertas : `${alertas} en «${zona}»`, urgente };
+}
+
+/**
+ * Cómo salen en la barra las entradas de las estaciones (`cajas`, ya en su orden):
+ *
+ * - Sin zonas y con `UMBRAL_CAJAS_BARRA` cajas o menos, `null`: la barra las pinta una detrás
+ *   de otra, como siempre.
+ * - Con zonas, un grupo por zona en el orden de `zonas` y, al final, «Sin zona». Los que la
+ *   persona tiene plegados (`plegadas`) no enseñan sus cajas, pero sí la suma de sus alertas.
+ * - Con más cajas que el umbral (`total`, si las de `cajas` no son todas las de la web), solo
+ *   salen las que tienen alertas (su `insignia`), las fijadas (`fijadas`) y la abierta
+ *   (`actual`, el id de su entrada); las demás se cuentan en `ocultas`. Una zona sin ninguna
+ *   que enseñar no sale.
+ * - Con `filtro`, salen todas las que lo llevan en el nombre (sin mirar mayúsculas ni tildes),
+ *   con sus grupos desplegados. Con `todo` (al editar una vista), todas y desplegadas.
+ *
+ * Dentro de cada grupo las cajas conservan el orden en que llegan: el orden propio de la
+ * barra sigue valiendo, zona a zona.
+ */
+export function cajasDeLaBarra(
+  cajas: readonly EntradaNav[],
+  zonas: readonly ZonaNav[] = [],
+  opciones: {
+    fijadas?: readonly number[];
+    plegadas?: readonly number[];
+    actual?: string | null;
+    filtro?: string;
+    total?: number;
+    todo?: boolean;
+    umbral?: number;
+  } = {},
+): CajasBarra | null {
+  const recortada = (opciones.total ?? cajas.length) > (opciones.umbral ?? UMBRAL_CAJAS_BARRA);
+  if (zonas.length === 0 && !recortada) return null;
+  const filtro = sinTildes(opciones.filtro ?? "");
+  const todo = opciones.todo === true;
+  const fijadas = new Set(opciones.fijadas);
+  const plegadas = new Set(opciones.plegadas);
+  const seVe = (e: EntradaNav) => {
+    if (todo) return true;
+    if (filtro !== "") return sinTildes(e.texto).includes(filtro);
+    if (!recortada) return true;
+    const id = idCajaNav(e);
+    return e.insignia !== undefined || e.id === opciones.actual || (id !== null && fijadas.has(id));
+  };
+  const conocidas = new Set(zonas.map((z) => z.id));
+  const claveDe = (e: EntradaNav) => (e.zona != null && conocidas.has(e.zona) ? e.zona : CLAVE_SIN_ZONA);
+  const conZonas = zonas.length > 0;
+  const grupos: GrupoCajas[] = [];
+  let visibles = 0;
+  for (const z of [...zonas.map((x) => ({ clave: x.id, titulo: x.nombre as string | null })), { clave: CLAVE_SIN_ZONA, titulo: conZonas ? "Sin zona" : null }]) {
+    const suyas = cajas.filter((e) => claveDe(e) === z.clave);
+    const candidatas = suyas.filter(seVe);
+    if (candidatas.length === 0) continue;
+    visibles += candidatas.length;
+    const plegado = z.titulo !== null && !todo && filtro === "" && plegadas.has(z.clave);
+    grupos.push({ clave: z.clave, titulo: z.titulo, total: suyas.length, plegado, entradas: plegado ? [] : candidatas, insignia: insigniaGrupoCajas(suyas, z.titulo) });
+  }
+  return { recortada, filtrando: !todo && filtro !== "", grupos, visibles, ocultas: cajas.length - visibles };
+}
+
+/**
+ * Sube o baja una entrada un puesto entre sus `hermanos` (los ids de las cajas de su zona que
+ * se ven, en su orden): cambia de sitio con la de al lado aunque en el orden guardado haya
+ * otras entre medias (las de otras zonas, las que no se enseñan). `null` si ya está en el borde.
+ */
+export function desplazarEntreHermanos(grupos: readonly GrupoOrdenado[], id: string, sentido: -1 | 1, hermanos: readonly string[]): GrupoOrdenado[] | null {
+  const i = hermanos.indexOf(id);
+  const vecino = i < 0 ? undefined : hermanos[i + sentido];
+  const grupo = grupos.find((g) => g.entradas.some((e) => e.id === id));
+  if (vecino === undefined || !grupo || !grupo.entradas.some((e) => e.id === vecino)) return null;
+  // Subir es ponerse delante de la de arriba; bajar, poner la de abajo delante de esta.
+  return sentido === -1
+    ? moverEnNav(grupos, { tipo: "entrada", id, grupo: grupo.id, antesDe: vecino })
+    : moverEnNav(grupos, { tipo: "entrada", id: vecino, grupo: grupo.id, antesDe: id });
+}
+
+/**
+ * Las cajas del selector del móvil (componentes/selector-caja.tsx), por zona si hay zonas y,
+ * dentro de cada grupo, las que tienen alertas primero (las graves, antes). Con `filtro`, solo
+ * las que lo llevan en el nombre. Los grupos sin ninguna no salen; sin zonas, un solo grupo
+ * sin título.
+ */
+export function gruposSelectorCaja<C extends { nombre: string; zona?: number | null; insignia?: EntradaNav["insignia"] }>(
+  cajas: readonly C[],
+  zonas: readonly ZonaNav[] = [],
+  filtro = "",
+): { clave: number; titulo: string | null; cajas: C[] }[] {
+  const busca = sinTildes(filtro);
+  const conocidas = new Set(zonas.map((z) => z.id));
+  const peso = (c: C) => (c.insignia ? (c.insignia.urgente ? 0 : 1) : 2);
+  const grupos: { clave: number; titulo: string | null; cajas: C[] }[] = [];
+  for (const z of [...zonas.map((x) => ({ clave: x.id, titulo: x.nombre as string | null })), { clave: CLAVE_SIN_ZONA, titulo: zonas.length > 0 ? "Sin zona" : null }]) {
+    const suyas = cajas
+      .filter((c) => (c.zona != null && conocidas.has(c.zona) ? c.zona : CLAVE_SIN_ZONA) === z.clave)
+      .filter((c) => busca === "" || sinTildes(c.nombre).includes(busca))
+      .sort((a, b) => peso(a) - peso(b));
+    if (suyas.length > 0) grupos.push({ clave: z.clave, titulo: z.titulo, cajas: suyas });
+  }
+  return grupos;
 }
 
 /** ¿La ruta es `base` o algo debajo de ella? (`/cultivos/3` sí; `/cultivosx` no). */

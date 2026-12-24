@@ -7,6 +7,7 @@ import { seccionesPresentes } from "@/lib/secciones-presentes";
 import { alertasPendientes } from "@/lib/alertas";
 import { vencidosSinPosponer } from "@/lib/mantenimiento";
 import { hrefEstacionEn, insigniaEstacion } from "@/lib/navegacion";
+import { listarZonas } from "@/lib/zonas";
 import {
   PAGINAS_ESTACION,
   SECCIONES_ESTACION,
@@ -124,7 +125,9 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
     nombre: x.nombre,
     href: hrefEstacionEn(ruta, `/estaciones/${x.id}`),
     insignia: insigniaEstacion(pendientes.filter((a) => a.estacion_id === x.id)),
+    zona: x.zona_id,
   }));
+  const zonasSelector = otrasCajas.length > 0 ? listarZonas().map((z) => ({ id: z.id, nombre: z.nombre })) : [];
   // El contenido de cada sección, que solo se calcula si la sección se pinta: lo de otras
   // subpáginas (ajustes de la placa, alertas resueltas, perfiles, retención) no se lee en
   // «Ahora».
@@ -234,7 +237,7 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
         titulo={estacion.nombre}
         junto={
           <>
-            <SelectorCaja actual={estacion.nombre} otras={selector} />
+            <SelectorCaja actual={estacion.nombre} otras={selector} zonas={zonasSelector} />
             {fuera ? <InsigniaFueraDeServicio /> : null}
             <InsigniaManual estado={ctx.vivo.estado} />
             {fuera && ctx.general.nivel === "parada" ? null : <EstadoGeneral general={ctx.general} />}

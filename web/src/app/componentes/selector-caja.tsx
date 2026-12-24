@@ -4,15 +4,20 @@
 // «Histórico» de una al «Histórico» de la otra, `hrefEstacionEn` en src/lib/navegacion.ts) y
 // dice cuántas alertas pendientes tiene, como la barra (`insigniaEstacion`).
 //
+// Con zonas, las cajas van agrupadas por zona; en cada grupo, las que tienen alertas primero. Con
+// más de `UMBRAL_CAJAS_BARRA` cajas, arriba hay un buscador por nombre (la lista, con su campo,
+// es `ListaSelectorCaja`, selector-caja-lista.tsx: el filtro necesita JavaScript; sin él queda
+// la lista entera).
+//
 // Usa el atributo `popover` del navegador, como el «⋯» de la cabecera y el estado general: se
 // abre sin JavaScript (`popovertarget`) y con el teclado, y Escape o tocar fuera lo cierran.
 // Con una sola caja no pinta nada. Sale hasta 56rem, donde no hay barra lateral; con la barra a
 // la vista no hace falta (y no estorba en la fila del título). Estilos en
 // estilos/componentes/selector-caja.css.
 
-import type { EntradaNav } from "@/lib/navegacion";
-import Link from "./enlace";
+import { UMBRAL_CAJAS_BARRA, type EntradaNav, type ZonaNav } from "@/lib/navegacion";
 import { Boton } from "./boton";
+import { ListaSelectorCaja } from "./selector-caja-lista";
 
 /** El id del `popover` (solo hay una cabecera de estación por página). */
 const ID_SELECTOR = "selector-caja";
@@ -24,11 +29,14 @@ export interface CajaSelector {
   href: string;
   /** Sus alertas pendientes (`insigniaEstacion`); sin ninguna, `undefined`. */
   insignia?: EntradaNav["insignia"];
+  /** El id de su zona; sin zona, `null` o nada. */
+  zona?: number | null;
 }
 
 export function SelectorCaja({
   actual,
   otras,
+  zonas = [],
   id = ID_SELECTOR,
   siempre = false,
 }: {
@@ -36,6 +44,8 @@ export function SelectorCaja({
   actual: string;
   /** Las demás cajas, en el orden de la barra. */
   otras: readonly CajaSelector[];
+  /** Las zonas, en su orden; sin ninguna, una sola lista. */
+  zonas?: readonly ZonaNav[];
   /** El id del `popover`; otro solo si hay más de un selector en la página (el catálogo). */
   id?: string;
   /** Visible a cualquier ancho (el catálogo); si no, solo sin barra lateral. */
@@ -62,21 +72,8 @@ export function SelectorCaja({
         <p className="selector-caja-titulo">
           <strong>Ir a otra caja</strong>
         </p>
-        <ul>
-          {otras.map((c) => (
-            <li key={c.id}>
-              <Link href={c.href} className="selector-caja-enlace" data-caja-selector={c.id}>
-                <span className="selector-caja-nombre">{c.nombre}</span>
-                {c.insignia ? (
-                  <span className="insignia-nav" data-insignia={c.insignia.urgente ? "urgente" : "hoy"}>
-                    <span aria-hidden="true">{c.insignia.texto}</span>
-                    <span className="solo-lector">{c.insignia.etiqueta}</span>
-                  </span>
-                ) : null}
-              </Link>
-            </li>
-          ))}
-        </ul>
+        {/* Con la caja en la que se está, más cajas que el umbral de la barra: buscador. */}
+        <ListaSelectorCaja otras={otras} zonas={zonas} id={id} buscador={otras.length + 1 > UMBRAL_CAJAS_BARRA} />
       </div>
     </>
   );

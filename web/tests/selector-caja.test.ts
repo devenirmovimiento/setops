@@ -32,5 +32,39 @@ describe("SelectorCaja", () => {
     // caja3 no tiene alertas: un solo contador.
     expect(html.match(/insignia-nav/g)).toHaveLength(1);
     expect(html).not.toContain(">caja1<");
+    // Pocas cajas y sin zonas: ni buscador ni títulos de grupo.
+    expect(html).not.toContain("data-buscador-selector-caja");
+    expect(html).not.toContain("data-zona-selector-caja");
+  });
+
+  it("con muchas cajas y zonas: buscador, un grupo por zona y, en cada uno, las que tienen alertas primero", () => {
+    const zonas = [
+      { id: 1, nombre: "Sala de incubación" },
+      { id: 2, nombre: "Laboratorio" },
+    ];
+    const otras = Array.from({ length: 29 }, (_, i) => ({
+      id: i + 2,
+      nombre: `caja${String(i + 2).padStart(2, "0")}`,
+      href: `/estaciones/${i + 2}`,
+      zona: i < 14 ? 1 : i < 28 ? 2 : null,
+      insignia: i === 5 || i === 20 ? insigniaEstacion([{ gravedad: "grave" }]) : undefined,
+    }));
+    const html = pintar({ actual: "caja01", otras, zonas });
+    expect(html).toMatch(/<input[^>]*type="search"[^>]*aria-label="Buscar una caja por nombre"/);
+    expect([...html.matchAll(/<p[^>]*data-zona-selector-caja[^>]*>([^<]*)</g)].map((m) => m[1])).toEqual(["Sala de incubación", "Laboratorio", "Sin zona"]);
+    // Cada lista se llama como su zona.
+    expect(html).toMatch(/<p[^>]*id="selector-caja-zona-1"[^>]*>[^<]*<\/p><ul aria-labelledby="selector-caja-zona-1">/);
+    const orden = [...html.matchAll(/data-caja-selector="(\d+)"/g)].map((m) => Number(m[1]));
+    expect(orden).toHaveLength(29);
+    // La caja07 (alerta) abre la sala; la caja22, el laboratorio; la última, la que no tiene zona.
+    expect(orden[0]).toBe(7);
+    expect(orden[14]).toBe(22);
+    expect(orden[28]).toBe(30);
+  });
+
+  it("el buscador sale por encima del umbral de la barra, contando la caja en la que se está", () => {
+    const otras = (n: number) => Array.from({ length: n }, (_, i) => ({ id: i + 2, nombre: `caja${i + 2}`, href: `/estaciones/${i + 2}` }));
+    expect(pintar({ actual: "caja1", otras: otras(7) })).not.toContain("data-buscador-selector-caja");
+    expect(pintar({ actual: "caja1", otras: otras(8) })).toContain("data-buscador-selector-caja");
   });
 });
