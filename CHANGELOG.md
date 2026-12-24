@@ -16,6 +16,9 @@ publica: [docs/publicar.md](docs/publicar.md).
   muchas-cajas`, y el simulador admite hasta 50 con `--estaciones`. Una prueba de extremo a extremo
   recorre las pantallas principales con las 30, y `docs/interfaz/muchas-cajas.md` deja medidos los
   tiempos, las consultas SQL y los problemas de partida.
+- (web) **El motivo de cada salida se lee entero en una tarjeta estrecha.** En una página ancha con
+  la lista de salidas en un hueco de unos 370 px, el motivo se partía palabra a palabra: ahora va
+  debajo del nombre. Donde hay sitio sigue en una línea.
 - (firmware 0.30.1) **El autoajuste de la ráfaga no aprende con el ventilador en marcha.** La
   renovación de aire del arranque coincidía con la primera ráfaga de niebla: el ventilador secaba
   la caja mientras se medía, la subida salía casi nula y, como la primera medida sustituye a la

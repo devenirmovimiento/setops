@@ -9,6 +9,8 @@
 // - A 2560 px, las tarjetas de dos cajas en `/estaciones` ocupan casi todo el ancho.
 // - A 1280 px, «Ahora» es el de antes: sin lateral (las acciones debajo), el estado junto al
 //   dibujo y las salidas debajo, a lo ancho. A 1920 px nada se sale de la página.
+// - A 1440 px, en una tarjeta estrecha (el catálogo, unos 370 px), el motivo de cada salida va
+//   debajo de su nombre y en una línea; en `/estaciones`, donde hay sitio, en la del nombre.
 //
 // Con SETOPS_E2E_CAPTURAS=<carpeta>, deja una captura de cada página en cada ancho.
 // Si no hay Chromium instalado (`npx playwright install chromium`), se salta.
@@ -188,6 +190,54 @@ describe("a 1920 y a 1280 px", () => {
       expect(arribas[1]).toBeGreaterThan(arribas[0] + 20);
       for (const f of await separaciones(p)) expect(f.px, `${f.salida}: del nombre al estado`).toBeLessThan(JUNTOS);
       await sinDesborde(p, 1280);
+    } finally {
+      await cerrar();
+    }
+  });
+});
+
+describe("a 1440 px, el motivo de cada salida según el hueco de su lista", () => {
+  /** De cada salida: si su motivo va debajo del nombre, cuántos renglones ocupa y lo que mide su lista. */
+  async function motivos(p: Page): Promise<{ salida: string | null; debajo: boolean; renglones: number; lista: number }[]> {
+    return p.locator("[data-fila-salida]").evaluateAll((filas) =>
+      filas.map((li) => {
+        const nombre = li.querySelector("[data-nombre-salida]")!.getBoundingClientRect();
+        const resumen = li.querySelector("[data-motivo-breve] > summary")!;
+        const texto = document.createRange();
+        texto.selectNodeContents(resumen);
+        const arribas = new Set([...texto.getClientRects()].filter((r) => r.width > 0).map((r) => Math.round(r.top / 8)));
+        return {
+          salida: li.getAttribute("data-salida"),
+          debajo: resumen.getBoundingClientRect().top >= nombre.bottom - 2,
+          renglones: arribas.size,
+          lista: li.parentElement!.getBoundingClientRect().width,
+        };
+      }),
+    );
+  }
+
+  it.skipIf(!navegador)("en una tarjeta estrecha, debajo del nombre y sin partirse", { timeout: 120_000 }, async () => {
+    const { p, cerrar } = await abrir("/referencia/componentes/estado-estacion", 1440);
+    try {
+      const filas = await motivos(p);
+      expect(filas.length).toBeGreaterThanOrEqual(4);
+      for (const f of filas) {
+        expect(f.lista, `${f.salida}: ancho de la lista`).toBeLessThan(400);
+        expect(f.debajo, `${f.salida}: el motivo, debajo del nombre`).toBe(true);
+        expect(f.renglones, `${f.salida}: renglones del motivo`).toBe(1);
+      }
+      await sinDesborde(p, 1440);
+    } finally {
+      await cerrar();
+    }
+  });
+
+  it.skipIf(!navegador)("en las tarjetas de `/estaciones`, con sitio, en la línea del nombre", { timeout: 120_000 }, async () => {
+    const { p, cerrar } = await abrir("/estaciones", 1440);
+    try {
+      const filas = await motivos(p);
+      expect(filas.length).toBeGreaterThanOrEqual(8);
+      for (const f of filas) expect(f.debajo, `${f.salida}: el motivo, en la línea del nombre`).toBe(false);
     } finally {
       await cerrar();
     }
