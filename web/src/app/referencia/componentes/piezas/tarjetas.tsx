@@ -32,6 +32,7 @@ const estacion = (id: number, nombre: string): Estacion => ({
   tiene_clave_ota: false,
   ota_auto: false,
   plazas: 1,
+  zona_id: null,
   creada_en: "2026-11-01 10:00:00",
   actualizada_en: "2026-12-05 10:00:00",
   vista_en: "2026-12-05 10:00:00",

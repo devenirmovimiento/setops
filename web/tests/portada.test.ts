@@ -42,6 +42,7 @@ const ESTACION: Estacion = {
   tiene_clave_ota: false,
   ota_auto: false,
   plazas: 2,
+  zona_id: null,
   creada_en: "2026-01-01 00:00:00",
   actualizada_en: "2026-01-01 00:00:00",
   vista_en: null,

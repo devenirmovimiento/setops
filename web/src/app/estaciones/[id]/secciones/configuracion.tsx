@@ -1,5 +1,5 @@
 // Secciones de «Configuración» del panel de una estación: consignas, luz, aire y bomba,
-// plazas, instalación, alertas calladas, nombre, contraseña de la caja y token.
+// plazas, instalación, alertas calladas, nombre (y zona), contraseña de la caja y token.
 
 import { volverAvisar } from "@/app/actividad/alertas/acciones";
 import { Boton } from "@/app/componentes/boton";
@@ -10,6 +10,7 @@ import { nombreReglaCallada } from "@/lib/alertas-calladas";
 import { estadoClaveDelPanel } from "@/lib/clave-caja";
 import { PLAZAS } from "@/lib/cultivos";
 import { listarEstaciones } from "@/lib/estaciones";
+import { listarZonas } from "@/lib/zonas";
 import { Ayuda, EstadoVacio, Seccion } from "../../../componentes/compartidos";
 import { FormularioPlazas } from "../../../componentes/formularios-cultivo";
 import { SeccionClave } from "../../../componentes/seccion-clave";
@@ -127,6 +128,7 @@ export const PINTORES_CONFIGURACION: Pintores<"consignas" | "funciones" | "plaza
         .filter((e) => e.id !== ctx.estacion.id)
         .map((e) => e.nombre_red)}
       conexion={ctx.conexion}
+      zonas={listarZonas()}
     />
   ),
 

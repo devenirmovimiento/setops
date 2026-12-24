@@ -1279,6 +1279,23 @@ export const MIGRACIONES: Migracion[] = [
       ALTER TABLE perfiles ADD COLUMN descripcion TEXT NOT NULL DEFAULT '';
     `,
   },
+  {
+    id: 51,
+    nombre: "zonas de las estaciones",
+    sql: `
+      -- Zonas (src/lib/zonas.ts): la sala o la estantería donde está cada caja, para agruparlas
+      -- cuando son muchas. \`orden\` es el sitio de la zona en las listas (de menor a mayor). Una
+      -- caja sin zona (\`zona_id\` NULL) es válida y es lo normal con pocas cajas; borrar una zona
+      -- deja las suyas sin zona. Sin zonas creadas, la web no enseña nada de esto.
+      CREATE TABLE zonas (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        nombre TEXT NOT NULL UNIQUE COLLATE NOCASE,
+        orden INTEGER NOT NULL DEFAULT 0
+      );
+      ALTER TABLE estaciones ADD COLUMN zona_id INTEGER REFERENCES zonas(id) ON DELETE SET NULL;
+      CREATE INDEX estaciones_zona ON estaciones (zona_id) WHERE zona_id IS NOT NULL;
+    `,
+  },
 ];
 
 /**

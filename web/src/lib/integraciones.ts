@@ -8,6 +8,7 @@ import { salidasInstaladas } from "./api-estacion/salidas";
 import { db as dbCompartida } from "./db";
 import { listarEstaciones } from "./estaciones";
 import type { EquipoEstacion } from "./home-assistant";
+import { listarZonas } from "./zonas";
 
 /**
  * El equipo de cada estación, en el orden de la lista: salidas instaladas y sensores
@@ -15,9 +16,11 @@ import type { EquipoEstacion } from "./home-assistant";
  * siempre y ningún sensor opcional (`conocido: false`).
  */
 export function equiposDeEstaciones(fuente: FuenteVivo, db: DatabaseSync = dbCompartida()): EquipoEstacion[] {
+  const zonas = new Map(listarZonas(db).map((z) => [z.id, z.nombre]));
   return listarEstaciones(db).map((e) => {
     const estado = fuente.vivo(e.id)?.estado ?? null;
-    const base = { id: e.id, mac: e.mac, nombre: e.nombre };
+    const zona = e.zona_id !== null ? zonas.get(e.zona_id) : undefined;
+    const base = { id: e.id, mac: e.mac, nombre: e.nombre, ...(zona ? { zona } : {}) };
     // Sin estado, las cuatro de siempre; con él, las instaladas, añadidas incluidas.
     if (!estado) return { ...base, actuadores: salidasInstaladas(null).map((s) => s.id), sustrato: false, deposito: false, conocido: false };
     return {

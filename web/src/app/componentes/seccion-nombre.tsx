@@ -9,6 +9,8 @@ import type { Conexion } from "@/lib/recolector";
 import { FormularioNombre } from "./formulario-nombre";
 import { FormularioNombreWeb } from "./formulario-nombre-web";
 import { Ayuda, Explicacion, NoDisponible, Seccion } from "./compartidos";
+import { FormularioZona } from "./formulario-zona";
+import type { Zona } from "@/lib/zonas";
 
 /** Cómo se cambia el nombre en el portal de configuración de la placa. */
 export function ComoCambiarEnElPortal({ nombre }: { nombre: string }) {
@@ -25,11 +27,14 @@ export function SeccionNombre({
   estacion,
   otrosNombres,
   conexion,
+  zonas = [],
 }: {
-  estacion: Pick<Estacion, "id" | "nombre" | "nombre_red" | "nombre_propio" | "capacidades" | "version_api">;
+  estacion: Pick<Estacion, "id" | "nombre" | "nombre_red" | "nombre_propio" | "capacidades" | "version_api"> & Partial<Pick<Estacion, "zona_id">>;
   /** Nombres de red de las demás estaciones dadas de alta, para avisar si se repite. */
   otrosNombres: string[];
   conexion: Conexion;
+  /** Las zonas creadas (src/lib/zonas.ts): con alguna, aquí se elige la de la caja; sin ninguna, no sale nada. */
+  zonas?: readonly Zona[];
 }) {
   const incompatible = avisoIncompatible(estacion);
   return (
@@ -77,6 +82,14 @@ export function SeccionNombre({
       ) : (
         <FormularioNombre estacionId={estacion.id} nombre={estacion.nombre_red} otrosNombres={otrosNombres} />
       )}
+      {zonas.length > 0 ? (
+        <>
+          <h3 className="titulo-zonas" id="zona">
+            Zona
+          </h3>
+          <FormularioZona estacionId={estacion.id} zonaId={estacion.zona_id ?? null} zonas={zonas} />
+        </>
+      ) : null}
     </Seccion>
   );
 }

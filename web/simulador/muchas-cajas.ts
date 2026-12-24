@@ -58,8 +58,13 @@ export interface CultivoEscenario {
 
 export interface CajaEscenario {
   nombre: string;
-  /** Dónde está: hoy solo se cuenta en la documentación (las zonas llegan con «Escala 2»). */
+  /** La sala en la que está. */
   sala: string;
+  /**
+   * Su zona en la web (src/lib/zonas.ts): la sala, o `null` si aún no se le ha puesto (la caja
+   * recién montada), que también hay que ver cómo queda.
+   */
+  zona: string | null;
   estado: EstadoCaja;
   conCalentador: boolean;
   /** Lleva flotador en el depósito. */
@@ -69,7 +74,7 @@ export interface CajaEscenario {
   cultivos: CultivoEscenario[];
 }
 
-type Fila = [nombre: string, estado: EstadoCaja, cultivos: [EspecieEscenario, number][], extras?: { flotador?: true; rellenar?: true }];
+type Fila = [nombre: string, estado: EstadoCaja, cultivos: [EspecieEscenario, number][], extras?: { flotador?: true; rellenar?: true; sinZona?: true }];
 
 const SALAS: { sala: string; conCalentador: (i: number) => boolean; cajas: Fila[] }[] = [
   {
@@ -123,7 +128,7 @@ const SALAS: { sala: string; conCalentador: (i: number) => boolean; cajas: Fila[
       ["lab-01", "normal", [["girgola", 6], ["melena", 9]]],
       ["lab-02", "fuera-de-servicio", []],
       ["lab-03", "normal", [["chopo", 3]]],
-      ["lab-04", "normal", []],
+      ["lab-04", "normal", [], { sinZona: true }],
     ],
   },
 ];
@@ -133,6 +138,7 @@ export const CAJAS_MUCHAS_CAJAS: readonly CajaEscenario[] = SALAS.flatMap(({ sal
   cajas.map(([nombre, estado, cultivos, extras], i) => ({
     nombre,
     sala,
+    zona: extras?.sinZona ? null : sala,
     estado,
     conCalentador: conCalentador(i),
     sensorDeposito: extras?.flotador === true,
@@ -140,6 +146,9 @@ export const CAJAS_MUCHAS_CAJAS: readonly CajaEscenario[] = SALAS.flatMap(({ sal
     cultivos: cultivos.map(([especie, dias]) => ({ especie, dias })),
   })),
 );
+
+/** Las zonas del escenario, en su orden: una por sala. */
+export const ZONAS_MUCHAS_CAJAS: readonly string[] = SALAS.map((s) => s.sala);
 
 /** Una frase con lo que trae el escenario, para la ayuda de la siembra y del simulador. */
 export const DESCRIPCION_MUCHAS_CAJAS =

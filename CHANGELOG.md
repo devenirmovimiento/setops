@@ -9,6 +9,13 @@ publica: [docs/publicar.md](docs/publicar.md).
 
 ## Sin publicar
 
+- (web) **Zonas: agrupar las cajas por sala o estantería.** En «Sistema › Estaciones» se crean,
+  se renombran, se ordenan y se borran zonas (borrar una deja sus cajas sin zona) y se dice en
+  cuál está cada caja; también en «Nombre», en la «Configuración» de la caja. Con alguna zona,
+  «Estaciones» lleva un selector («Todas», cada zona, «Sin zona») que filtra con
+  `/estaciones?zona=<id>`. Sin zonas creadas la web es la de antes. La zona sale en
+  `GET /api/v1/estaciones` (`zona`) y, con MQTT, como área sugerida del dispositivo en Home
+  Assistant. El escenario de 30 cajas trae sus cuatro zonas.
 - (web) **Un escenario de 30 cajas para ver y medir la web con muchas.** `npm run muchas-cajas`
   siembra, simula y arranca la web con 30 estaciones en cuatro salas, 59 cultivos en fases
   distintas, alertas, una caída y una en pausa, en su propia base (la demo sigue con dos cajas);

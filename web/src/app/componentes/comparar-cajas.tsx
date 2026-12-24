@@ -54,6 +54,7 @@ import { InsigniaFueraDeServicio } from "./seccion-servicio";
 import { ListaSalidas, MEDIDAS, MedidasPrincipales } from "./tarjeta-estado";
 import { Tarjeta } from "./tarjeta";
 import { conRutaBase } from "@/lib/ruta-base";
+import { PARAMETRO_ZONA } from "@/lib/zonas";
 
 /** Una caja de la comparación: lo del recolector y su histórico reciente (`null` si no se ha leído). */
 export interface CajaComparada {
@@ -69,9 +70,19 @@ function consignasDe(c: CajaComparada): Consignas | null {
 }
 
 /** Las casillas para elegir qué cajas se comparan: solo si hay más de las que caben de una vez o de dos. */
-export function ElegirCajas({ todas, elegidas }: { todas: readonly Pick<Estacion, "id" | "nombre">[]; elegidas: readonly number[] }) {
+export function ElegirCajas({
+  todas,
+  elegidas,
+  filtroZona = null,
+}: {
+  todas: readonly Pick<Estacion, "id" | "nombre">[];
+  elegidas: readonly number[];
+  /** El `?zona=` con el que está filtrada la página (src/lib/zonas.ts), para no perderlo al comparar. */
+  filtroZona?: string | null;
+}) {
   return (
     <form method="get" action={conRutaBase(`/estaciones#${ANCLA_COMPARAR_CAJAS}`)} className="formulario-comparar" data-elegir-cajas>
+      {filtroZona ? <input type="hidden" name={PARAMETRO_ZONA} value={filtroZona} /> : null}
       <fieldset className="elegir-cajas">
         <legend>Cajas que comparar</legend>
         {todas.map((e) => (
@@ -348,6 +359,7 @@ export function ComparacionCajas({
   hasta_s,
   zona,
   columnas = true,
+  filtroZona = null,
 }: {
   /** Las elegidas, en orden. */
   cajas: readonly CajaComparada[];
@@ -360,6 +372,8 @@ export function ComparacionCajas({
    * la columna de cada una, solo la fila compacta de franjas con la escala común.
    */
   columnas?: boolean;
+  /** El `?zona=` con el que está filtrada la página, que las casillas conservan. */
+  filtroZona?: string | null;
 }) {
   const escalas = escalasComunes(cajas);
   const desde_s = hasta_s - PERIODO_COMPARAR_S;
@@ -370,7 +384,7 @@ export function ComparacionCajas({
           {eleccion.aviso}
         </Aviso>
       ) : null}
-      {todas.length > MINIMO_CAJAS ? <ElegirCajas todas={todas} elegidas={eleccion.ids} /> : null}
+      {todas.length > MINIMO_CAJAS ? <ElegirCajas todas={todas} elegidas={eleccion.ids} filtroZona={filtroZona} /> : null}
       {columnas ? (
         <ul className="lista-limpia comparar-cajas" data-cajas={cajas.length}>
           {cajas.map((c, i) => (

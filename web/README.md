@@ -123,6 +123,10 @@ La 49 crea `alertas_calladas` (`src/lib/alertas-calladas.ts`, ver «Alertas y no
 las reglas de alerta que una caja ya no evalúa, con clave `(estacion_id, regla)`, `desde` y
 `nota`. Se borran con la estación.
 
+La 51 crea las **zonas** (`src/lib/zonas.ts`, ver «Zonas»): la tabla `zonas` (`nombre`, único
+sin mirar mayúsculas, y `orden`) y la columna `estaciones.zona_id`, opcional, con `ON DELETE SET
+NULL`: borrar una zona deja sus cajas sin zona.
+
 **Papelera** (`src/lib/papelera.ts`, `/sistema/papelera`, una pestaña de «Sistema»). Lo que
 se puede recuperar no se borra al momento ni pregunta antes: las **tareas**, las
 **anotaciones del diario** (con sus fotos) y los **cambios de fase que se cancelan** desde
@@ -978,6 +982,7 @@ sus clases en las hojas de `src/app/estilos/componentes/`. No se vuelve a escrib
 | `Plegable` (`plegable.tsx`) | `.plegable`, `.plegable-titulo`, `.plegable-discreto` | Lo único que pinta un `<details>`: `resumen` es el `<summary>` y lo demás, el contenido. `forma`: `enlace` (la de siempre), `titulo` (un bloque de formulario que casi no se toca) o `discreto` (lo que casi nadie necesita); `abierto`, `propsResumen` (un `aria-label`, un `onClick`) y `onToggle`. `SeccionPlegable` y `BotonConfirmar` lo usan por dentro. |
 | `ConIndice` (`indice-lateral.tsx`) | `.con-indice`, `.indice-lateral`, `.plegable-estrecho` | Una página de ajustes larga con su índice: fijo a la izquierda en escritorio, con un enlace al ancla de cada grupo (`entradas`) y el que se ve marcado con `aria-current` (`MarcarIndice`, con JavaScript); en el móvil no se pinta y cada grupo es una `SeccionPlegable` con `soloEstrecho`, que hace de acordeón. Sistema › Ajustes y la Configuración de una estación. |
 | `SelectorSegmentado` (`selector-segmentado.tsx`) | `.selector-segmentado` | La única forma de elegir una opción que cambia lo que se ve: el periodo del histórico, el tipo de tarea, Mes/Semana/Agenda, cómo agrupar el rendimiento, el color de un mapa de calor, el preajuste del cableado o el paso del zoom de las gráficas. Cada opción es un enlace (sin JavaScript también) y la elegida lleva `aria-current`; una opción con `href: null` sale inactiva. `desplazar={false}` cuando está a media página. Las pestañas de la cabecera son otra cosa: cambian de subsección. |
+| `SelectorZona` (`selector-zona.tsx`) | `.selector-zona-cajas` (sobre `.selector-segmentado`) | Filtrar una lista de cajas por su zona (ver «Zonas»): un `SelectorSegmentado` con «Todas», cada zona con cuántas cajas tiene y «Sin zona», que lleva a la misma página con `?zona=<id>`. Recibe la `ruta`, las `opciones` de `opcionesZona` y el `filtro` de `leerFiltroZona`; sin zonas creadas no pinta nada. |
 | `BarraFiltros` (`barra-filtros.tsx`) | `.barra-filtros` (con `.tabla-filtros`), `.barra-filtros-acciones` | La única barra con la que se filtra una lista (actividad, calendario, diario, rendimiento y toda `TablaDatos`): un formulario GET con sus campos (`Campo`, y los grupos de casillas en un `<fieldset>` con leyenda), y al final siempre «Filtrar» pequeño y secundario y, con `quitar`, «Quitar los filtros» (`data-quitar-filtro`). `ocultos` conserva lo demás de la URL. Con `plegarEnEstrecho`, en pantallas estrechas sale plegada tras «Filtros» (abierta si hay algo filtrado; `.filtros-plegables`, un `Plegable` con `.plegable-estrecho`). |
 | `MenuAcciones`, `BotonBorrar` (`menu-acciones.tsx`) | `.menu-acciones`, `.menu-acciones-lista`, `.boton-borrar` | Las acciones de una tarjeta o fila (posponer, borrar, cancelar) tras «⋯», un `Plegable` que se abre sin JavaScript, en vez de varios enlaces sueltos. `BotonBorrar` es el único «Borrar» de lo que va a la papelera (un formulario con su `Boton` discreto, `data-borrar`); lo irreversible sigue con `BotonConfirmar`, cuyo «Borrar…» tiene el mismo aspecto (discreto y del color de peligro). |
 | `Medida`, `GrupoMedidas` (`medida.tsx`) | `.medidas`, `.medida`, `.franja`, `.forma-estado` | Toda lectura en vivo (la tarjeta de una caja, «Ahora» y «Diagnóstico» de la estación, el cultivo, la vista de pared): el valor grande con su unidad y el color de su magnitud (`data-medida`), su estado frente a la consigna en palabra y forma (● en consigna, ▼ por debajo, ▲ por encima, ○ sin datos), el **indicador de franja** (la banda de la consigna, la raya del objetivo, la marca del valor y los límites, una imagen con su texto alternativo) y el objetivo; con `minigrafica`, las últimas 24 h. Tamaños `compacta` (tarjeta de una caja), `normal` (estación) y `enorme` (pared). Sin consignas (o fuera de servicio), solo el valor y una `nota`. Va siempre dentro de un `GrupoMedidas` (un `<dl>`). La lógica, en `src/lib/medida.ts`. Fuera de consigna, la tesela lleva un anillo de aviso, y sin datos uno discontinuo; la marca de la franja se desliza a su sitio nuevo. En «Ahora», por debajo de 30rem, una medida por fila. Los grupos de una caja (las tres principales, el sustrato, las derivadas) van dentro de `MedidasCaja` (`.caja-medidas`, `tarjeta-estado.tsx`): en la misma fila cuando caben a 12rem por tesela, todas del mismo ancho, y si no, cada grupo en su fila. Dentro de una `Tarjeta` `caducada`, las cifras van en tinta secundaria, sin el color de su magnitud ni el anillo de fuera de consigna; el aviso de cuándo son, `AvisoMedidasViejas` (`tarjeta-estado.tsx`). `MedidaPeriodo`, en la misma hoja: el tiempo en consigna de un periodo con su barra, la media y los extremos («Histórico») y, con `anteriorPct` y `periodoAnterior`, la diferencia con el periodo anterior bajo la cifra (▲ ▼ = y texto, sin color de aviso; `diferenciaConsigna` en `src/lib/medida.ts`). No se escribe una tesela a mano (`tests/medida-y-actuador.test.ts`). |
@@ -1790,6 +1795,37 @@ actualizar (el firmware de la estación o la web) y no se le envía ningún camb
 consignas. Para
 desactivar el descubrimiento automático (por ejemplo en un servidor sin mDNS):
 `SETOPS_MDNS=no`; el botón **Buscar en la red** lo dirá y el alta por IP sigue igual.
+
+### Zonas
+
+Con muchas cajas, una **zona** dice dónde está cada una: la sala o la estantería. Una caja sin
+zona es válida y es lo normal con pocas: **con ninguna zona creada la web no cambia en nada** (ni
+selector ni cabeceras de grupo, y `?zona=` se ignora).
+
+- **Gestión** en **Sistema › Estaciones** (`/sistema#zonas`, `src/app/sistema/zonas.tsx`): crear
+  una zona (va al final), renombrarla, subirla o bajarla con ↑ y ↓ y borrarla, con confirmación:
+  sus cajas quedan sin zona y de ellas no se borra nada (las zonas no van a la papelera). Debajo,
+  «La zona de cada caja»: un desplegable por caja y un solo «Guardar». La de una caja se cambia
+  también en su «Configuración», en «Nombre» (`formulario-zona.tsx`), que solo lo enseña si hay
+  alguna zona. Las acciones están en `src/app/acciones-zonas.ts`.
+- **Datos** (`src/lib/zonas.ts`, migración 51): `listarZonas` las da en su `orden`; el nombre
+  tiene hasta 40 caracteres y no se repite. `estacionesPorZona()` es **la función única de las
+  listas**: las estaciones agrupadas por zona en su orden (dentro de cada una, por nombre) y, al
+  final, las que no tienen zona (`zona: null`); las zonas sin cajas no salen salvo con
+  `{ vacias: true }`. `agruparPorZona(estaciones, zonas)` hace lo mismo con una lista que ya se
+  tiene (las lecturas de la portada, por ejemplo). Quien pinta no pone cabeceras de grupo si
+  `listarZonas()` está vacía.
+- **Filtro común `?zona=<id>`**: `leerFiltroZona(parametros.zona, zonas)` lo lee (`0` son las
+  cajas sin zona; sin parámetro, con una zona que ya no existe o sin zonas creadas, todas),
+  `filtrarPorZona` lo aplica y `hrefConZona(ruta, valor)` hace el enlace conservando lo demás de
+  la dirección. El selector es `SelectorZona` (`selector-zona.tsx`, en el catálogo, con los
+  demás selectores): «Todas», cada zona con cuántas cajas tiene y «Sin zona» si hay alguna; sin
+  zonas no pinta nada. Hoy lo usa **`/estaciones`** (`/estaciones?zona=3`): filtra las tarjetas,
+  el resumen y las cajas que se pueden comparar, y una zona sin cajas lo dice y ofrece verlas
+  todas. La barra, el inicio y las demás listas lo irán usando.
+- **Fuera de la web**: `zona` (`id`, `nombre`, `orden`, o `null`) en `GET /api/v1/estaciones` y
+  en `GET /api/v1/estaciones/<id>`, y con MQTT es el área sugerida del dispositivo en Home
+  Assistant (`docs/api-web.md`). La copia de seguridad es la base entera: las lleva.
 
 ## Panel e histórico
 
@@ -4784,7 +4820,7 @@ añade a `PANTALLAS` en `tests/visual/capturas.visual.ts`.
 
 La web se pensó para 2–5 cajas. Para verla y medirla con muchas hay un escenario de **30
 estaciones** (`simulador/muchas-cajas.ts`): cuatro salas (`incubacion-01`…, `fruct-a-01`…,
-`fruct-b-01`… y `lab-01`…), 59 cultivos de ocho especies en fases distintas, seis cajas con una
+`fruct-b-01`… y `lab-01`…, cada una una zona de la web, menos `lab-04`, que queda sin zona), 59 cultivos de ocho especies en fases distintas, seis cajas con una
 alerta (un sensor caído, sin agua, la puerta abierta y una **caída**, `fruct-a-06`), tres con el
 depósito por rellenar, una **en pausa** (`incubacion-06`) y una fuera de servicio (`lab-02`). Un
 solo comando lo siembra, lo simula y arranca la web:
@@ -4889,6 +4925,7 @@ vuelve a crear; las demás estaciones no se tocan. Mejor usarla con una base apa
 | `src/lib/inventario.ts`, `src/lib/inventario-formato.ts`, `src/lib/lista-compra.ts`, `src/app/inventario/`, `src/app/componentes/formularios-inventario.tsx`, `lista-compra.tsx` | Inventario de insumos: existencias por movimientos, tarea de compra, lista de la compra marcable con «Comprado», gasto de los cultivos y del mantenimiento, coste por cultivo (`inventario-formato.ts` y `lista-compra.ts`, sin base de datos: los usa también el navegador) |
 | `src/lib/equipo.ts` | El equipo de las cajas en el inventario (migración 40): lo que monta cada estación (`equipo_montado`), sus filas de categoría `equipo` y su «en uso» |
 | `src/lib/vistas.ts`, `src/lib/vistas-claves.ts`, `src/lib/vistas-estado.ts`, `src/lib/vista-activa.ts`, `src/app/acciones-vistas.ts`, `src/app/vistas/usar/`, `src/app/sistema/vistas/`, `src/app/componentes/controles-vista.tsx`, `src/app/componentes/selector-vista.tsx` | Vistas (migración 41): las vistas y lo que oculta cada una, sus claves por patrón de página, la vista de la petición, sus acciones, el cambio de vista por GET, «Gestionar vistas», las casillas de «Editar vista» y el desplegable de la barra |
+| `src/lib/zonas.ts`, `src/app/acciones-zonas.ts`, `src/app/sistema/zonas.tsx`, `src/app/componentes/selector-zona.tsx`, `src/app/componentes/formulario-zona.tsx` | Zonas (ver «Zonas»): la sala o la estantería de cada caja, su gestión en «Sistema › Estaciones», la agrupación de las listas (`estacionesPorZona`) y el filtro común `?zona=<id>` con su selector |
 | `src/lib/exportar-inventario.ts`, `src/app/inventario/insumos.csv/`, `src/app/inventario/movimientos.csv/` | Exportación del inventario a CSV |
 | `src/lib/recetas-archivo.ts`, `src/app/recetas/[id]/receta.json/`, `src/app/recetas/importar-receta.tsx` | Exportar una receta como archivo JSON e importarla (validada y como propia) |
 | `src/lib/copia.ts`, `src/app/api/copia/` | `GET /api/copia`: copia de seguridad de la base de datos; `GET /api/copia/<nombre>`: descarga de una copia automática |

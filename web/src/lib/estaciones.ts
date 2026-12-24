@@ -49,6 +49,8 @@ export interface Estacion {
   ota_auto: boolean;
   /** Cuántos cultivos en curso caben a la vez en la caja (src/lib/cultivos.ts). */
   plazas: number;
+  /** La zona (sala o estantería) en la que está, o `null` si no tiene (src/lib/zonas.ts). */
+  zona_id: number | null;
   creada_en: string;
   actualizada_en: string;
   vista_en: string | null;

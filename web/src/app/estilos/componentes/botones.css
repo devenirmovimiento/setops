@@ -312,7 +312,8 @@
 
 /* El botón suelto del nombre en la web, de su tamaño como el del nombre en la red (en la rejilla
    se estiraba a todo el ancho). */
-.formulario-nombre > .boton {
+.formulario-nombre > .boton,
+.formulario-zona > .boton {
   justify-self: start;
 }
 
@@ -347,6 +348,14 @@
 
 .selector-segmentado .boton[data-puesta] .marca-puesta {
   color: var(--acento);
+}
+
+/* El selector de zona (`SelectorZona`, selector-zona.tsx): tras el nombre de cada zona, cuántas
+   cajas tiene, con cifras de ancho fijo y algo más finas que el nombre. */
+.selector-zona-cajas {
+  margin-inline-start: var(--espacio-1);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--peso-normal);
 }
 
 .selector-segmentado .boton[aria-disabled="true"] {

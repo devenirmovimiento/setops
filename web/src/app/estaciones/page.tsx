@@ -17,6 +17,8 @@ import { Ayuda, Seccion, EstadoVacio } from "@/app/componentes/compartidos";
 import { ComparacionCajas } from "@/app/componentes/comparar-cajas";
 import { ANCLA_COMPARAR_CAJAS, MAXIMO_CAJAS, PARAMETRO_CAJAS, elegirCajas } from "@/lib/comparar-cajas";
 import { cargarVista } from "@/lib/vista-activa";
+import { SelectorZona } from "@/app/componentes/selector-zona";
+import { filtrarPorZona, hrefConZona, leerFiltroZona, listarZonas, opcionesZona, PARAMETRO_ZONA, valorFiltroZona } from "@/lib/zonas";
 
 // Lee la base de datos y el estado de las estaciones en cada visita: nada se genera al
 // compilar. El estado viene del recolector (src/lib/recolector.ts), no de las estaciones.
@@ -38,7 +40,12 @@ export default async function Estaciones({
   // La vista de este navegador (src/lib/vista-activa.ts), para sus secciones y su «Editar vista».
   await cargarVista();
   const parametros = await searchParams;
-  const estaciones = listarEstaciones();
+  // El filtro común `?zona=<id>` (src/lib/zonas.ts): sin zonas creadas no hay filtro ni selector
+  // y la página es la de siempre. Lo que no es de la zona elegida ni se sondea ni se pinta.
+  const todas = listarEstaciones();
+  const zonas = listarZonas();
+  const filtro = leerFiltroZona(parametros[PARAMETRO_ZONA], zonas);
+  const estaciones = filtrarPorZona(todas, filtro);
   const r = recolector();
   const lecturas = await Promise.all(
     estaciones.map(async (estacion) => {
@@ -85,16 +92,22 @@ export default async function Estaciones({
           cajas={cajas}
           todas={lecturas.map((l) => l.estacion)}
           eleccion={eleccion}
+          filtroZona={valorFiltroZona(filtro)}
           hasta_s={hasta_s}
           zona={zona}
           columnas={!pocas}
         />
       </Seccion>
     ) : null;
+  // Las alertas del resumen, las de las cajas que se ven.
+  const alertasVistas = filtro.tipo === "todas" ? alertas : alertas.filter((a) => estaciones.some((e) => e.id === a.estacion_id));
+  // El selector conserva las cajas elegidas para comparar solo si siguen a la vista: al cambiar
+  // de zona se vuelve a las primeras de esa zona.
+  const selector = <SelectorZona ruta={hrefConZona("/estaciones", null)} opciones={opcionesZona(todas, zonas)} filtro={filtro} />;
   const resumen = resumenPortada({
     estaciones: lecturas.length,
     conectadas: lecturas.filter((l) => l.conexion === "conectada").length,
-    alertas: alertas.length,
+    alertas: alertasVistas.length,
     cultivos: lecturas.reduce((n, l) => n + (l.cultivo ? 1 + l.otrosCultivos.length : 0), 0),
     fueraDeServicio: lecturas.filter((l) => fueraDeServicio(l.vivo.estado)).length,
   });
@@ -103,12 +116,18 @@ export default async function Estaciones({
     <>
       <CabeceraSeccion titulo="Estaciones" junto={<AutoRefresco segundos={5} datos={datos} zona={zona} />} />
       <Seccion id="estaciones" titulo="Las estaciones" tituloSoloLector>
+        {selector}
         {lecturas.length > 0 ? (
           <p className="resumen-portada" data-resumen>
             {resumen}
           </p>
         ) : null}
-        {lecturas.length === 0 ? (
+        {lecturas.length === 0 && todas.length > 0 ? (
+          <EstadoVacio data-sin-cajas-en-zona accion={<BotonEnlace href="/estaciones">Ver todas las cajas</BotonEnlace>}>
+            {filtro.tipo === "zona" ? `No hay ninguna caja en «${filtro.zona.nombre}».` : "Todas las cajas tienen zona."} La zona de cada
+            caja se elige en <Link href="/sistema#zonas">Sistema › Estaciones</Link>.
+          </EstadoVacio>
+        ) : lecturas.length === 0 ? (
           <EstadoVacio
             data-sin-estaciones
             para="Aquí se ve cómo está cada caja ahora: sus medidas frente a sus consignas, sus actuadores y sus alertas."
@@ -152,7 +171,7 @@ export default async function Estaciones({
 
       {comparacion}
 
-      {lecturas.length === 0 ? (
+      {todas.length === 0 ? (
         <Seccion id="alta" titulo="Añadir una estación">
           <FormularioAlta />
         </Seccion>

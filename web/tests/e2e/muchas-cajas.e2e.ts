@@ -13,13 +13,15 @@ import { DatabaseSync } from "node:sqlite";
 import { type Browser, type Page } from "playwright-core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { sembrarMuchasCajas, type ResultadoMuchasCajas } from "../../scripts/sembrar-muchas-cajas";
-import { CAJAS_MUCHAS_CAJAS, arrancarMuchasCajas, type MuchasCajasEnMarcha } from "../../simulador/muchas-cajas";
+import { CAJAS_MUCHAS_CAJAS, ZONAS_MUCHAS_CAJAS, arrancarMuchasCajas, type MuchasCajasEnMarcha } from "../../simulador/muchas-cajas";
 import { arrancarEntorno, type EntornoE2E } from "./entorno";
 import { abrirNavegador } from "./navegador";
 
 const navegador: Browser | null = await abrirNavegador(import.meta.url);
 
-const PAGINAS = ["/", "/estaciones", "/cultivos", "/tareas", "/graficas", "/pared"] as const;
+// Con las zonas del escenario (la primera, la sala de incubación, es la 1): el filtro de
+// /estaciones y su gestión en Sistema, que con 30 cajas es una lista larga.
+const PAGINAS = ["/", "/estaciones", "/estaciones?zona=1", "/cultivos", "/tareas", "/graficas", "/pared", "/sistema"] as const;
 const VENTANAS = [
   { ancho: 390, alto: 844, movil: true },
   { ancho: 1440, alto: 900, movil: false },
@@ -102,6 +104,73 @@ describe("la web con 30 cajas", () => {
     // La barra lateral lleva un enlace por caja en cualquier página.
     const html = await (await e.pedir("/tareas")).text();
     for (const id of sembrado.estaciones.map((x) => x.id)) expect(html, `enlace a la caja ${id}`).toContain(`/estaciones/${id}`);
+  });
+
+  it("/estaciones?zona= deja solo las cajas de esa zona y el selector dice cuántas tiene cada una", { timeout: 120_000 }, async () => {
+    const db = new DatabaseSync(e.base, { readOnly: true });
+    let zonas: { id: number; nombre: string }[];
+    try {
+      zonas = db.prepare("SELECT id, nombre FROM zonas ORDER BY orden").all() as { id: number; nombre: string }[];
+    } finally {
+      db.close();
+    }
+    expect(zonas.map((z) => z.nombre)).toEqual(ZONAS_MUCHAS_CAJAS);
+    const cajasDe = (html: string) => CAJAS_MUCHAS_CAJAS.filter((c) => new RegExp(`<h[23][^>]*>(<a[^>]*>)?${c.nombre}<`).test(html)).map((c) => c.nombre);
+    for (const z of zonas) {
+      const html = await (await e.pedir(`/estaciones?zona=${z.id}`)).text();
+      const suyas = CAJAS_MUCHAS_CAJAS.filter((c) => c.zona === z.nombre).map((c) => c.nombre);
+      expect(cajasDe(html), z.nombre).toEqual(suyas);
+      expect(html).toMatch(new RegExp(`aria-current="page"[^>]*data-zona="${z.id}"|data-zona="${z.id}"[^>]*aria-current="page"`));
+      expect(html).toMatch(new RegExp(`data-resumen[^>]*>${suyas.length} estaciones`));
+    }
+    const sinZona = await (await e.pedir("/estaciones?zona=0")).text();
+    expect(cajasDe(sinZona)).toEqual(["lab-04"]);
+    const todas = await (await e.pedir("/estaciones")).text();
+    expect(cajasDe(todas)).toHaveLength(30);
+    expect([...todas.matchAll(/data-zona="(\w+)"/g)].map((m) => m[1])).toEqual(["todas", ...zonas.map((z) => String(z.id)), "0"]);
+  });
+
+  it.skipIf(!navegador)("en Sistema se crea una zona, se le pone una caja, se sube y se borra con su confirmación", { timeout: 180_000 }, async () => {
+    const contexto = await navegador!.newContext({ viewport: { width: 1440, height: 900 }, locale: "es-ES" });
+    const p = await contexto.newPage();
+    const errores: string[] = [];
+    p.on("pageerror", (error) => errores.push(error.message));
+    const nombres = () => p.locator("[data-lista-zonas] > li").evaluateAll((lis) => lis.map((li) => li.getAttribute("data-zona")));
+    try {
+      await p.goto(`${e.url}/sistema#zonas`, { waitUntil: "load" });
+      expect(await nombres()).toEqual(ZONAS_MUCHAS_CAJAS);
+      await p.fill("#zona-nueva", "Estantería de prueba");
+      await p.locator("[data-crear-zona] button[type=submit]").click();
+      await p.locator('[data-zona="Estantería de prueba"]').waitFor();
+      expect(await nombres()).toEqual([...ZONAS_MUCHAS_CAJAS, "Estantería de prueba"]);
+
+      // lab-04 no tenía zona: a la nueva.
+      const lab04 = sembrado.estaciones.find((x) => x.nombre === "lab-04")!;
+      await p.selectOption(`select[name="zona-${lab04.id}"]`, { label: "Estantería de prueba" });
+      await p.locator("[data-asignar-zonas] button[type=submit]").click();
+      await p.locator('[data-zona="Estantería de prueba"] [data-cajas-zona="1"]').waitFor();
+
+      // Sube un puesto: queda delante del laboratorio.
+      await p.getByRole("button", { name: "Subir la zona «Estantería de prueba»" }).click();
+      await expect.poll(nombres).toEqual([...ZONAS_MUCHAS_CAJAS.slice(0, 3), "Estantería de prueba", "Laboratorio"]);
+
+      // En la configuración de la caja sale elegida.
+      await p.goto(`${e.url}/estaciones/${lab04.id}/configuracion#zona`, { waitUntil: "load" });
+      expect(await p.locator("#zona-estacion option:checked").textContent()).toBe("Estantería de prueba");
+
+      // Borrarla pide confirmación y deja la caja sin zona.
+      await p.goto(`${e.url}/sistema#zonas`, { waitUntil: "load" });
+      await p.locator('[data-zona="Estantería de prueba"] [data-boton-confirmar] summary').click();
+      const dialogo = p.getByRole("dialog");
+      await dialogo.waitFor();
+      expect(await dialogo.textContent()).toContain("su caja queda sin zona");
+      await dialogo.getByRole("button", { name: "Sí, borrar" }).click();
+      await expect.poll(nombres).toEqual(ZONAS_MUCHAS_CAJAS);
+      expect(await p.locator(`select[name="zona-${lab04.id}"]`).inputValue()).toBe("");
+    } finally {
+      await contexto.close();
+    }
+    expect(errores, "errores de JavaScript").toEqual([]);
   });
 
   for (const v of VENTANAS) {
