@@ -398,7 +398,7 @@ describe("web contra el simulador", () => {
       expect(seccion(pagina)).toContain(">Poner en servicio…</button>");
       // En la cabecera, con texto; todo apagado con su motivo; y las medidas siguen.
       // (Entre el título y la insignia, el ▾ que cambia de caja y su lista.)
-      expect(pagina).toMatch(/<h1>caja1<\/h1>(?:<button[^>]*data-selector-caja[\s\S]*?<\/ul><\/div>)?<span[^>]*data-servicio="fuera"[^>]*>Fuera de servicio<\/span>/);
+      expect(pagina).toMatch(/<h1>caja1<\/h1>(?:<button[^>]*data-selector-caja[\s\S]*?<\/ul>(?:<\/div>)+)?<span[^>]*data-servicio="fuera"[^>]*>Fuera de servicio<\/span>/);
       expect(pagina.match(/<span[^>]*data-detalle-salida[^>]*>Fuera de servicio: la caja no regula nada/g)).toHaveLength(4);
       expect(pagina).not.toContain('data-estado-salida="encendido"');
       expect(pagina).toMatch(/<dt>Humedad<\/dt><dd>\d/);

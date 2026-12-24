@@ -22,7 +22,8 @@ export function CatalogoPestanas() {
           En la de una estación, con más de una caja, va junto al nombre el ▾ de <code>SelectorCaja</code>
           (<code>selector-caja.tsx</code>): abre otro <code>popover</code> con las demás cajas, cada una en la
           misma subsección y con sus alertas pendientes; sale sin barra lateral (hasta 56rem) y con una sola
-          caja no se pinta. Aquí, con <code>nivel=&#123;3&#125;</code> y <code>pegada=&#123;false&#125;</code> para enseñarla dentro
+          caja no se pinta. Con zonas las agrupa por zona (<code>zonas</code>), las que tienen alertas primero, y con
+          más de ocho cajas lleva arriba un buscador por nombre. Aquí, con <code>nivel=&#123;3&#125;</code> y <code>pegada=&#123;false&#125;</code> para enseñarla dentro
           de la página (así ni se pega ni le quita las flechas a la de arriba).
         </>
       }
@@ -91,8 +92,10 @@ export function CatalogoPestanas() {
               siempre
               otras={[
                 { id: 2, nombre: "caja2", href: `${RUTA_CATALOGO}#pestanas`, insignia: { texto: "2", etiqueta: "2 alertas activas", urgente: true } },
-                { id: 3, nombre: "caja3", href: `${RUTA_CATALOGO}#pestanas` },
+                { id: 3, nombre: "caja3", href: `${RUTA_CATALOGO}#pestanas`, zona: 1 },
+                { id: 4, nombre: "caja4", href: `${RUTA_CATALOGO}#pestanas`, zona: 1, insignia: { texto: "1", etiqueta: "1 alerta activa", urgente: false } },
               ]}
+              zonas={[{ id: 1, nombre: "Sala de incubación" }]}
             />
           }
           pestanas={[

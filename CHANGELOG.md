@@ -9,6 +9,13 @@ publica: [docs/publicar.md](docs/publicar.md).
 
 ## Sin publicar
 
+- (web) **La barra lateral aguanta 30 cajas.** Con zonas, las cajas van agrupadas por zona y
+  cada grupo se pliega (plegado dice cuántas alertas tiene dentro). Con más de ocho cajas la barra
+  enseña solo las que tienen alertas, las que fijes con su chincheta y la que tienes abierta; las
+  demás quedan tras «Todas las cajas (N)», y un campo encima de la lista las filtra por nombre.
+  Lo fijado y lo plegado se recuerdan en cada dispositivo, y el orden propio sigue valiendo dentro
+  de cada zona. En el móvil, el ▾ para cambiar de caja agrupa por zona, pone primero las que
+  tienen alertas y trae un buscador. Con ocho cajas o menos y sin zonas, la barra es la de antes.
 - (web) **Zonas: agrupar las cajas por sala o estantería.** En «Sistema › Estaciones» se crean,
   se renombran, se ordenan y se borran zonas (borrar una deja sus cajas sin zona) y se dice en
   cuál está cada caja; también en «Nombre», en la «Configuración» de la caja. Con alguna zona,

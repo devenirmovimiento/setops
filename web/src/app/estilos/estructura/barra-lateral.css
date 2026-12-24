@@ -168,6 +168,198 @@ a.marca {
   column-gap: var(--espacio-2);
 }
 
+/* Las cajas de la barra cuando hay zonas o son muchas (`cajasDeLaBarra`, src/lib/navegacion.ts):
+   un bloque con el filtro por nombre, un grupo plegable por zona y, en cada caja, su chincheta. */
+.cajas-nav,
+.cajas-nav-lista {
+  display: flex;
+  flex-direction: column;
+  gap: var(--espacio-2);
+  min-width: 0;
+}
+
+/* En «Ordenar» la lista va entera, sin su desplazamiento: se ordena viendo las vecinas. */
+.navegacion[data-ordenando] .cajas-nav[data-recortada] .cajas-nav-lista {
+  max-height: none;
+}
+
+/* En «Ordenar» cada fila es una rejilla (enlace y botones); el bloque no. */
+.navegacion[data-ordenando] li.cajas-nav {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-auto-flow: row;
+}
+
+.filtro-cajas-nav {
+  width: 100%;
+  min-width: 0;
+  font-size: var(--letra-pequena);
+}
+
+/* Con más cajas que el umbral y la barra al lado (desde 56rem), la lista tiene su propio
+   desplazamiento y ocupa lo que deja libre lo demás (`--alto-cajas-nav`, que mide
+   navegacion.tsx; hasta que lo mide, un tercio de la ventana): lo que va detrás (Gráficas,
+   Reglas, Gestión) se ve sin desplazar la barra, haya las alertas que haya. */
+@media (width >= 56rem) {
+  .cajas-nav[data-recortada] .cajas-nav-lista {
+    max-height: var(--alto-cajas-nav, 34vh);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+  }
+
+  /* Con tantas cajas la barra va más apretada (filas más bajas y menos aire entre grupos),
+     para que quepan sus secciones y unas cuantas cajas en una ventana de 900 px de alto. En
+     pantallas táctiles no: ahí cada fila mide lo que el dedo necesita. */
+  @media (pointer: fine) {
+    body.con-barra:not(.barra-plegada) .cabecera:has(.navegacion[data-cajas="recortadas"]) {
+      gap: var(--espacio-4);
+      padding-block: var(--espacio-4);
+    }
+
+    body:not(.barra-plegada) .navegacion[data-cajas="recortadas"] {
+      gap: var(--espacio-4);
+    }
+
+    body:not(.barra-plegada) .navegacion[data-cajas="recortadas"] a {
+      padding-block: var(--espacio-1);
+    }
+
+    body:not(.barra-plegada) .navegacion[data-cajas="recortadas"] .titulo-nav {
+      margin-bottom: var(--espacio-1);
+    }
+  }
+}
+
+.cajas-nav-nota {
+  margin: 0;
+  padding: 0 var(--espacio-4);
+  color: var(--texto-secundario);
+  font-size: var(--letra-pequena);
+}
+
+.zona-nav {
+  display: grid;
+  gap: var(--espacio-1);
+  min-width: 0;
+}
+
+/* El botón de una zona: la flecha, el nombre (en una línea), cuántas cajas y, plegada, sus alertas. */
+.zona-nav-boton {
+  display: flex;
+  align-items: center;
+  gap: var(--espacio-2);
+  justify-content: flex-start;
+  width: 100%;
+  min-width: 0;
+  padding: var(--espacio-1) var(--espacio-4) var(--espacio-1) var(--espacio-2);
+  border: 0;
+  border-radius: var(--radio-pequeno);
+  background: none;
+  color: var(--texto-secundario);
+  font: inherit;
+  font-size: var(--letra-pequena);
+  font-weight: var(--peso-medio);
+  text-align: left;
+  cursor: pointer;
+}
+
+.zona-nav-boton:hover:not(:disabled) {
+  background: var(--superficie-hundida);
+  color: var(--texto);
+}
+
+.zona-nav-boton:disabled {
+  cursor: default;
+}
+
+/* La flecha: hacia abajo desplegada, hacia la derecha plegada. */
+.zona-nav-flecha {
+  flex: none;
+  width: 0.45rem;
+  height: 0.45rem;
+  margin: 0 var(--espacio-1);
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(45deg) translate(-15%, -15%);
+}
+
+.zona-nav-boton[aria-expanded="false"] .zona-nav-flecha {
+  transform: rotate(-45deg);
+}
+
+.zona-nav-nombre {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.zona-nav-cuenta {
+  flex: none;
+  margin-left: auto;
+  font-size: var(--letra-minima);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Plegada la zona, sus alertas van pegadas a la cuenta. */
+.zona-nav-boton .insignia-nav {
+  flex: none;
+  margin-left: 0;
+}
+
+/* La fila de una caja que se puede fijar: el enlace y, detrás, su chincheta. */
+.fila-caja-nav {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+
+/* La chincheta: tenue hasta que se pasa por la fila o se llega con el teclado; fijada, en acento
+   y siempre a la vista. En pantallas táctiles no hay «pasar por encima»: siempre se ve. */
+.fijar-nav {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radio-pequeno);
+  background: none;
+  color: var(--texto-secundario);
+  cursor: pointer;
+  opacity: 0;
+}
+
+.fila-caja-nav:hover .fijar-nav,
+.fijar-nav:focus-visible,
+.fijar-nav[aria-pressed="true"] {
+  opacity: 1;
+}
+
+.fijar-nav:hover {
+  background: var(--superficie-hundida);
+  color: var(--texto);
+}
+
+.fijar-nav[aria-pressed="true"] {
+  color: var(--acento);
+}
+
+@media (width <= 40rem), (pointer: coarse) {
+  .fijar-nav {
+    width: var(--toque-min);
+    height: var(--toque-min);
+    opacity: 1;
+  }
+
+  .zona-nav-boton {
+    min-height: var(--toque-min);
+  }
+}
+
 /* Delante de cada entrada, su icono (icono-nav.tsx); en un cultivo, el dibujo de su especie
    (ilustracion.tsx) y en una estación, una cajita con su número, distinto en cada caja. */
 .icono-nav {
@@ -235,8 +427,24 @@ a.marca {
   body.barra-plegada .titulo-nav,
   body.barra-plegada .orden-nav,
   body.barra-plegada .mover-nav,
+  body.barra-plegada .filtro-cajas-nav,
+  body.barra-plegada .cajas-nav-nota,
+  body.barra-plegada .fijar-nav,
+  body.barra-plegada .zona-nav-nombre,
+  body.barra-plegada .zona-nav-cuenta,
   body.barra-plegada .cabecera-pie {
     display: none;
+  }
+
+  /* Plegada, de cada zona quedan su flecha (se sigue pudiendo plegar) y, plegada, sus alertas. */
+  body.barra-plegada .zona-nav-boton {
+    position: relative;
+    justify-content: center;
+    padding: var(--espacio-2);
+  }
+
+  body.barra-plegada .fila-caja-nav {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   body.barra-plegada .plegar-barra {

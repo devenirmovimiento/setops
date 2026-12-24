@@ -1192,6 +1192,31 @@ recarga también). Una entrada se mueve un puesto como con el teclado (`desplaza
 grupo cambia de sitio con el de al lado (`desplazarGrupoEnNav`); se guarda en la misma cookie
 y el foco sigue al botón (`tests/e2e/movil.e2e.ts`, «ordenar la barra con el dedo»).
 
+**Con muchas cajas.** La barra no crece con cada caja (`cajasDeLaBarra`,
+`src/lib/navegacion.ts`; medido con 30 en `docs/interfaz/muchas-cajas.md`):
+
+- **Con zonas** («Zonas»), las cajas van en un grupo por zona, en el orden de las zonas y con
+  «Sin zona» al final. Cada grupo es un botón (`aria-expanded`, `aria-controls`) que lo pliega;
+  plegado enseña la suma de las alertas de sus cajas (`insigniaGrupoCajas`).
+- **Con más de `UMBRAL_CAJAS_BARRA` (8)**, solo salen las cajas con alertas pendientes, las
+  **fijadas** (la chincheta de cada fila, un botón con `aria-pressed`) y la que está abierta;
+  las demás quedan tras «Todas las cajas (N)», que es la entrada «Todas» con otro nombre y
+  lleva a `/estaciones`. Encima de la lista, un campo **filtra por nombre** entre todas (sin
+  mirar mayúsculas ni tildes), tengan o no alertas: así se llega a una caja para abrirla o
+  fijarla. Con la barra al lado, la lista tiene su propio desplazamiento y ocupa lo que deja
+  libre lo demás (lo mide `navegacion.tsx` y lo deja en `--alto-cajas-nav`; unas cuatro filas
+  como poco), y la barra va más apretada: a 1440 × 900 Gráficas, Reglas y «Gestión» se ven sin
+  desplazarla. En el móvil, tras «Más», la lista va entera.
+- Lo fijado y lo plegado son del dispositivo, como el orden: cookie `setops_cajas_nav`
+  (`f:<ids de caja>|p:<ids de zona>`, `0` es «Sin zona»; un año), que escribe el navegador y
+  lee el layout para pintar la barra ya así.
+- **El orden propio vale dentro de cada zona**: una caja se arrastra entre las de su zona, y
+  Alt+Mayús+↑/↓ y «Subir»/«Bajar» la cambian de sitio con su vecina a la vista
+  (`desplazarEntreHermanos`). El bloque de las cajas va donde la primera caja de su grupo de la
+  barra. Al editar una vista salen todas las cajas, desplegadas, para poder ocultar cualquiera.
+- **Con `UMBRAL_CAJAS_BARRA` cajas o menos y sin zonas no cambia nada**: una entrada por caja,
+  una detrás de otra (`tests/navegacion-cajas.test.ts`, `tests/e2e/muchas-cajas.e2e.ts`).
+
 **Sin entrada en la barra.** Algunas páginas no tienen entrada propia: se llega a ellas
 desde otra. Las que cuelgan de una entrada la marcan (`entradaActiva`); las demás no marcan
 ninguna.
@@ -1498,7 +1523,11 @@ a día, y lleva lo demás —más complejidad o más profundidad— a sus subsec
   En la de una estación, con más de una caja, el nombre lleva al lado un ▾ (`SelectorCaja`,
   `selector-caja.tsx`) que abre en otro `popover` las demás cajas, cada una en la misma
   subsección (`hrefEstacionEn`) y con sus alertas pendientes (`insigniaEstacion`): se cambia
-  de caja en dos toques sin abrir «Más». Sale mientras no hay barra lateral (hasta 56rem); para
+  de caja en dos toques sin abrir «Más». Con zonas las agrupa por zona, y en cada grupo van
+  primero las que tienen alertas (`gruposSelectorCaja`); con más de `UMBRAL_CAJAS_BARRA` cajas
+  lleva arriba un buscador por nombre (`ListaSelectorCaja`, `selector-caja-lista.tsx`: el
+  filtro necesita JavaScript; sin él queda la lista entera) y la lista se desplaza dentro del
+  `popover`. Sale mientras no hay barra lateral (hasta 56rem); para
   hacerle sitio, «conectada» se queda en su punto en el móvil (la palabra, para el lector).
 - **Títulos**: en cada pestaña el `<h1>` es el de la sección («Cultivos», «Sistema», el nombre
   de la estación o del cultivo) y no cambia al cambiar de pestaña; la pestaña marcada dice

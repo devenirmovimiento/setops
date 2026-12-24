@@ -127,7 +127,7 @@ captura junta tres pantallas.
 | | 390 px | 1440 px |
 |---|---|---|
 | Inicio | ![Inicio a 390 px](capturas/muchas-cajas-inicio-390.jpg) | ![Inicio a 1440 px](capturas/muchas-cajas-inicio-1440.jpg) |
-| Barra lateral | ![Barra a 390 px, tras «Más»](capturas/muchas-cajas-barra-390.jpg) | ![Barra a 1440 px](capturas/muchas-cajas-barra-1440.jpg) |
+| Barra lateral | ![Barra a 390 px, tras «Más»](capturas/muchas-cajas-barra-antes-390.jpg) | ![Barra a 1440 px](capturas/muchas-cajas-barra-antes-1440.jpg) |
 | `/estaciones` | ![Estaciones a 390 px](capturas/muchas-cajas-estaciones-390.jpg) | ![Estaciones a 1440 px](capturas/muchas-cajas-estaciones-1440.jpg) |
 
 ## Problemas que se ven
@@ -135,6 +135,8 @@ captura junta tres pantallas.
 Sin arreglar todavía; entre paréntesis, la tarea «Escala» a la que apunta cada uno.
 
 ### Barra lateral
+
+Arreglados en «Escala 3»: ver [«La barra lateral, antes y después»](#la-barra-lateral-antes-y-después).
 
 1. **Un enlace por caja, sin agrupar ni filtrar.** La barra mide 2155 px en una ventana de 900:
    de las 30 cajas se ven siete, y «Sistema», «Referencia» y el cambio de tema quedan dos
@@ -187,6 +189,43 @@ Sin arreglar todavía; entre paréntesis, la tarea «Escala» a la que apunta ca
 16. **La misma avería sale dos veces en la tarjeta de la caja**: la alerta («Atomizador a sin
     efecto») y, debajo, el fallo que la causa con casi el mismo texto; en `fruct-a-03` son cuatro
     recuadros antes de las medidas, que en el móvil ocupan media pantalla (Escala 4 y 8).
+
+## La barra lateral, antes y después
+
+«Escala 3» (2026-12-24), con el mismo escenario y la web compilada. Las cajas de la barra van
+agrupadas por zona, cada grupo plegable; con más de ocho (`UMBRAL_CAJAS_BARRA`) solo salen las
+que tienen alertas, las fijadas y la abierta, bajo un campo que filtra por nombre entre las 30;
+el resto queda tras «Todas las cajas (30)». Detalle en [`web/README.md`](../../web/README.md),
+«Con muchas cajas».
+
+| A 1440 × 900 | Antes | Después |
+|---|---:|---:|
+| Alto de la barra | 2155 px (2,4 pantallas) | 1018 px (1,1) |
+| Enlaces | 47 | 26 |
+| Cajas a la vista sin desplazar nada | 7 de 30, por orden alfabético | 4 de las 9 que tienen alertas; las otras 5, desplazando su lista |
+| Final de «Referencia», la última sección | a unos 2000 px: dos pantallas más abajo | a 891 px: se ve sin desplazar |
+| Llegar a una caja sin alertas | desplazar la barra hasta dar con ella | escribir parte del nombre en el filtro, o fijarla |
+
+Lo único que queda bajo el pliegue a 900 px de alto es el pie (el tema, «Salir» y el lema) y
+«Ordenar», como ya pasaba con cinco cajas. La lista de cajas ocupa lo que dejan libre las demás
+secciones (169 px a 900 de alto, unas cuatro filas como poco; más en una ventana más alta) y
+tiene su propio desplazamiento; plegando una zona caben las demás.
+
+| | Antes | Después |
+|---|---|---|
+| 1440 px, claro | ![Antes](capturas/muchas-cajas-barra-antes-1440.jpg) | ![Después](capturas/muchas-cajas-barra-1440.jpg) |
+| 1440 px, oscuro | | ![Después, en oscuro](capturas/muchas-cajas-barra-oscuro-1440.jpg) |
+| 1440 px, dos zonas plegadas | | ![Con dos zonas plegadas](capturas/muchas-cajas-barra-plegadas-1440.jpg) |
+| 390 px, tras «Más» | ![Antes](capturas/muchas-cajas-barra-antes-390.jpg) | ![Después](capturas/muchas-cajas-barra-390.jpg) ![Después, en oscuro](capturas/muchas-cajas-barra-oscuro-390.jpg) |
+| 390 px, selector de caja | una lista plana de 29 cajas, sin buscador | ![Selector](capturas/muchas-cajas-selector-390.jpg) ![Selector, en oscuro](capturas/muchas-cajas-selector-oscuro-390.jpg) |
+
+En el móvil la captura de «después» está desplazada hasta «Estaciones»; la de «antes», también
+tras «Más», enseña el principio de la barra. El selector de caja del móvil (el ▾ junto al nombre
+de la caja) agrupa por zona, pone primero las que tienen alertas y busca por nombre.
+
+`npm run medir:muchas-cajas` vuelve a hacer `muchas-cajas-barra-390.jpg` y `-1440.jpg` con la
+barra de ahora; las de partida se guardan aparte, en `muchas-cajas-barra-antes-*.jpg`, que ya no
+se regeneran.
 
 ## Cómo repetirla
 

@@ -41,6 +41,35 @@
   font-size: var(--letra-base);
 }
 
+/* Con muchas cajas: el buscador arriba y la lista, con su propio desplazamiento, sin pasar de
+   la mitad de la ventana (el popover no se sale de ella). */
+.selector-caja-buscador {
+  width: 100%;
+}
+
+.selector-caja-grupos {
+  display: grid;
+  gap: var(--espacio-3);
+  max-height: 55vh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* El nombre de la zona, sobre sus cajas: como el rótulo de un grupo de la barra. */
+.selector-caja-zona {
+  margin: 0;
+  color: var(--texto-secundario);
+  font-size: var(--letra-minima);
+  font-weight: var(--peso-fuerte);
+  letter-spacing: var(--espaciado-rotulo);
+  text-transform: uppercase;
+}
+
+.selector-caja-resultado {
+  margin: 0;
+  color: var(--texto-secundario);
+}
+
 /* Las cajas, pegadas: cada enlace ya lleva su relleno. */
 .selector-caja-lista ul {
   display: grid;
