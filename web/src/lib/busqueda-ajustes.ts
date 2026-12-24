@@ -128,7 +128,11 @@ export interface AjusteSistema {
 
 /** Los grupos de Ajustes de la web (`/sistema#<grupo>`), en su orden. */
 export const AJUSTES_SISTEMA: readonly AjusteSistema[] = [
-  { grupo: "estaciones", detalle: "dar de alta una estación por su IP o su nombre", claves: "añadir alta nueva caja ip mdns direccion" },
+  {
+    grupo: "estaciones",
+    detalle: "dar de alta una estación por su IP o su nombre, y las zonas (salas o estanterías) de las cajas",
+    claves: "añadir alta nueva caja ip mdns direccion zona zonas sala salas estanteria agrupar",
+  },
   { grupo: "alertas", detalle: "canales de aviso e informe semanal", claves: "alertas avisos notificaciones canal telegram ntfy correo email informe semanal" },
   { grupo: "consumo", detalle: "precio del agua y de la luz", claves: "agua energia luz electricidad precio coste kwh litros" },
   { grupo: "etiquetas", detalle: "hoja de etiquetas para imprimir", claves: "etiquetas qr imprimir pegatinas" },

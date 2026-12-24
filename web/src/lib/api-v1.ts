@@ -12,6 +12,7 @@ import { temperaturaSustrato, type Consignas, type EstadoActuador, type EstadoEs
 import { cultivosEnCurso, diasTranscurridos, type CultivoConTotales } from "./cultivos";
 import { db as dbCompartida } from "./db";
 import { buscarEstacion, listarEstaciones, type Estacion } from "./estaciones";
+import { listarZonas, type Zona } from "./zonas";
 import { esRangoHistorico, leerHistorico, RANGOS_HISTORICO, type PuntoHistorico, type RangoHistorico } from "./historico";
 import { listarProgramaciones } from "./programaciones";
 import { puntoRocio_c, vpd_kPa } from "./psicrometria";
@@ -154,8 +155,14 @@ function sensoresOpcionalesDe(estado: EstadoEstacion | null) {
   };
 }
 
-function identidad(e: Estacion) {
-  return { id: e.id, nombre: e.nombre, nombre_red: e.nombre_red, mac: e.mac };
+/** Las zonas por id, para poner la de cada caja (`zona` en las estaciones; `null` sin zona). */
+function zonasPorId(db: DatabaseSync): Map<number, Zona> {
+  return new Map(listarZonas(db).map((z) => [z.id, z]));
+}
+
+function identidad(e: Estacion, zonas: Map<number, Zona>) {
+  const z = e.zona_id !== null ? zonas.get(e.zona_id) : undefined;
+  return { id: e.id, nombre: e.nombre, nombre_red: e.nombre_red, mac: e.mac, zona: z ? { id: z.id, nombre: z.nombre, orden: z.orden } : null };
 }
 
 /** `GET /api/v1/estaciones`. */
@@ -166,6 +173,7 @@ export function listaEstaciones(
   zona: string = zonaHoraria(),
 ) {
   const alertas = alertasActivas(undefined, db);
+  const zonas = zonasPorId(db);
   return {
     generado_en: iso(ahora),
     estaciones: listarEstaciones(db).map((e) => {
@@ -176,7 +184,7 @@ export function listaEstaciones(
       const cultivo = cultivoDe(cultivos);
       const { vpd_kpa, temperatura_c, humedad_pct, co2_ppm } = controlDe(estado);
       return {
-        ...identidad(e),
+        ...identidad(e, zonas),
         ...frescura(vivo, ahora),
         resumen: {
           temperatura_c,
@@ -211,7 +219,7 @@ export function detalleEstacion(
   const consignas: Consignas | null = vivo?.consignas ?? null;
   const cultivos = cultivosDe(e.id, ahora, db, zona);
   return {
-    ...identidad(e),
+    ...identidad(e, zonasPorId(db)),
     version_firmware: estado?.version ?? e.version_firmware,
     generado_en: iso(ahora),
     ...frescura(vivo, ahora),

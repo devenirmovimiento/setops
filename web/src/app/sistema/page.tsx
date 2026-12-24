@@ -13,6 +13,8 @@ import { leerRetencion } from "@/lib/mantenimiento-historico";
 import { GRUPOS_AJUSTES, SUBSECCIONES_SISTEMA, tituloSubseccion, TITULO_SISTEMA } from "@/lib/secciones-web";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { listarEstaciones } from "@/lib/estaciones";
+import { cajasPorZona, listarZonas } from "@/lib/zonas";
+import { GestionZonas } from "./zonas";
 import { carpetaFirmware, firmwareDisponible } from "@/lib/firmware-disponible";
 import { leerPrecioKwh } from "@/lib/actividad-datos";
 import { CabeceraSeccion } from "../componentes/cabecera-seccion";
@@ -95,7 +97,8 @@ export default async function Sistema({
   const alAbrir = leerAlAbrir(almacen.get(COOKIE_AL_ABRIR)?.value);
   // Los navegadores solo instalan la web (y registran su service worker) por HTTPS o en localhost.
   const instalable = origen === null || esOrigenSeguro(origen);
-  const estaciones = listarEstaciones().length;
+  const listaEstaciones = listarEstaciones();
+  const estaciones = listaEstaciones.length;
   const firmware = firmwareDisponible();
   // Como la barra: las pendientes; las pospuestas, aparte.
   const alertas = alertasPendientes().length;
@@ -178,6 +181,7 @@ export default async function Sistema({
                 "Sin firmware que ofrecer a las estaciones: se sube a mano en cada una (la carpeta se define al desplegar)."
               )}
             </p>
+            <GestionZonas zonas={listarZonas()} estaciones={listaEstaciones} cajas={cajasPorZona()} />
           </Seccion>,
           true,
         )}

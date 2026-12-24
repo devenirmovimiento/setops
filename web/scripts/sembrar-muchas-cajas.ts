@@ -5,6 +5,8 @@
 //
 // - cada caja con la MAC, las capacidades y la dirección de su estación simulada, de modo que
 //   al levantar el simulador del escenario la web las reconoce y pasan a conectadas;
+// - las cuatro zonas (una por sala, en su orden) y cada caja en la suya, menos la recién
+//   montada, que queda sin zona;
 // - sus lecturas por minuto de las últimas `horas` (24 por defecto) y los resúmenes por hora,
 //   generados avanzando `EstacionSimulada` segundo a segundo, como la siembra de demostración;
 // - lo que le pasa a cada una, ya dentro del histórico: el sensor que falla desde hace tres
@@ -25,6 +27,7 @@ import { EstacionSimulada } from "../simulador/estacion-simulada";
 import {
   CAJAS_MUCHAS_CAJAS,
   ESPECIES_ESCENARIO,
+  ZONAS_MUCHAS_CAJAS,
   consignasDeCaja,
   diasDeIncubacion,
   direccionesMuchasCajas,
@@ -52,6 +55,7 @@ import { crearTarea, sumarDias, type NuevaTarea } from "../src/lib/tareas";
 import { tareasAlEntrarEnFase } from "../src/lib/tareas-receta";
 import { continuarRecorrido } from "../src/lib/transiciones";
 import { partesLocales, zonaHoraria } from "../src/lib/zona-horaria";
+import { crearZona, ponerZonaDeEstacion } from "../src/lib/zonas";
 import { anidable, fecharEvento, generarHistorico, sembrarMantenimientoVencido, type Suceso } from "./sembrar";
 
 export const HORAS_POR_DEFECTO = 24;
@@ -232,6 +236,9 @@ export function sembrarMuchasCajas(db: DatabaseSync, opciones: OpcionesMuchasCaj
     const p = partesLocales(inicio, zona);
     const segundoDelDia = p.hora * 3600 + p.minuto * 60 + p.segundo;
 
+    // Las zonas (src/lib/zonas.ts): una por sala, en su orden.
+    const zonaDe = new Map(ZONAS_MUCHAS_CAJAS.map((nombre) => [nombre, crearZona(nombre, db).id]));
+
     for (const [i, caja] of CAJAS_MUCHAS_CAJAS.entries()) {
       const sim = new EstacionSimulada(opcionesSimuladorMuchasCajas(caja, false));
       sims.set(caja.nombre, sim);
@@ -247,6 +254,7 @@ export function sembrarMuchasCajas(db: DatabaseSync, opciones: OpcionesMuchasCaj
       const alta = db.prepare("SELECT id FROM eventos WHERE estacion_id = ? AND tipo = 'alta'").get(estacion.id) as { id: number } | undefined;
       fecharEvento(alta?.id ?? null, inicio, db);
       db.prepare("UPDATE estaciones SET creada_en = ? WHERE id = ?").run(new Date(inicio * 1000).toISOString(), estacion.id);
+      if (caja.zona !== null) ponerZonaDeEstacion(estacion.id, zonaDe.get(caja.zona)!, db);
       if (caja.estado === "fuera-de-servicio") anotarServicio(estacion.id, true, "web", inicio + 5 * MINUTO_S, db);
 
       // Lo que le pasa, en su momento; si el histórico es más corto, desde su principio.

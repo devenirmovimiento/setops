@@ -4,9 +4,19 @@ import { Campo, CampoCasilla } from "@/app/componentes/campo";
 import { Fecha } from "@/app/componentes/fecha";
 import { BotonBorrar, MenuAcciones } from "@/app/componentes/menu-acciones";
 import { SelectorSegmentado } from "@/app/componentes/selector-segmentado";
+import { SelectorZona } from "@/app/componentes/selector-zona";
+import { leerFiltroZona, opcionesZona, type Zona } from "@/lib/zonas";
 import { accionDeEjemplo } from "../acciones";
 import { AHORA_S, ZONA } from "../datos";
 import { Ejemplo, Pieza, type PropsPieza } from "../pieza";
+
+/** Zonas y cajas de ejemplo para el selector de zona: dos zonas con cajas, una vacía y una caja sin zona. */
+const ZONAS: Zona[] = [
+  { id: 1, nombre: "Sala de incubación", orden: 1 },
+  { id: 2, nombre: "Fructificación", orden: 2 },
+  { id: 3, nombre: "Laboratorio", orden: 3 },
+];
+const CAJAS = [{ zona_id: 1 }, { zona_id: 1 }, { zona_id: 1 }, { zona_id: 2 }, { zona_id: 2 }, { zona_id: null }];
 
 export function CatalogoSelectores({ ruta }: PropsPieza) {
   const aqui = `${ruta}#selectores`;
@@ -18,7 +28,10 @@ export function CatalogoSelectores({ ruta }: PropsPieza) {
           Un concepto, una forma. <code>SelectorSegmentado</code> (<code>selector-segmentado.tsx</code>): elegir una
           opción que cambia lo que se ve (periodo, tipo, vista, cómo agrupar, el paso del zoom); cada opción es un
           enlace, la elegida lleva <code>aria-current</code> y una sin <code>href</code> sale inactiva. Con{" "}
-          <code>elegidas</code> es de varias (las cajas y magnitudes del explorador): cada opción pone o quita la suya. Las pestañas de
+          <code>elegidas</code> es de varias (las cajas y magnitudes del explorador): cada opción pone o quita la suya. <code>SelectorZona</code> (<code>selector-zona.tsx</code>) es
+          el mismo selector para filtrar una lista de cajas por su zona (<code>?zona=&lt;id&gt;</code>, que lee{" "}
+          <code>leerFiltroZona</code> de <code>lib/zonas.ts</code>): «Todas», cada zona con sus cajas y «Sin zona»; sin
+          zonas creadas no pinta nada. Las pestañas de
           la cabecera son otra cosa: cambian de subsección. <code>BarraFiltros</code> (<code>barra-filtros.tsx</code>):
           el formulario GET con el que se filtra una lista, siempre con «Filtrar» y, si hay algo filtrado, «Quitar los
           filtros»; con <code>plegarEnEstrecho</code>, en el móvil sale plegada tras «Filtros». <code>MenuAcciones</code> (<code>menu-acciones.tsx</code>): las acciones de una tarjeta o fila tras
@@ -64,6 +77,12 @@ export function CatalogoSelectores({ ruta }: PropsPieza) {
               { id: "co2", texto: "CO₂", href: aqui },
             ]}
           />
+        </Ejemplo>
+        <Ejemplo nombre={<code>SelectorZona filtro (una zona elegida)</code>}>
+          <SelectorZona ruta={aqui} opciones={opcionesZona(CAJAS, ZONAS)} filtro={leerFiltroZona("1", ZONAS)} etiqueta="Zona de ejemplo, con una elegida" data-ejemplo-zona="elegida" />
+        </Ejemplo>
+        <Ejemplo nombre={<code>SelectorZona sin filtro («Todas»)</code>}>
+          <SelectorZona ruta={aqui} opciones={opcionesZona(CAJAS, ZONAS)} filtro={leerFiltroZona(undefined, ZONAS)} etiqueta="Zona de ejemplo, sin filtro" data-ejemplo-zona="todas" />
         </Ejemplo>
         <Ejemplo nombre={<code>BarraFiltros quitar</code>}>
           <BarraFiltros accion={aqui} etiqueta="Filtro de ejemplo" quitar={aqui} desplazar={false}>

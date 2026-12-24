@@ -26,7 +26,10 @@ incuban y otros fructifican (24 con una cosecha apuntada). Lo que les pasa:
 | `lab-04` | recién montada, sin cultivos | caja vacía |
 
 Además hay unas 110 tareas pendientes: las de las fases de las recetas y 14 manuales (3
-vencidas, 5 para hoy y 6 futuras). No hay zonas: la sala solo va en el nombre de la caja.
+vencidas, 5 para hoy y 6 futuras). Cada sala es una zona de la web («Escala 2»), en este orden:
+«Sala de incubación», «Fructificación A (gírgolas)», «Fructificación B (shiitake y melena)» y
+«Laboratorio»; `lab-04`, recién montada, queda sin zona. Las medidas de abajo son de antes de
+que hubiera zonas.
 
 ```sh
 npm run muchas-cajas          # siembra, simula y arranca la web en http://127.0.0.1:3030

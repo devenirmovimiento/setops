@@ -338,6 +338,7 @@ describe("contenido de las respuestas", () => {
         nombre: "caja1",
         nombre_red: "caja1",
         mac: estacion.mac,
+        zona: null,
         conexion: "conectada",
         ultimo_dato: new Date(AHORA - 4_000).toISOString(),
         edad_dato_s: 4,

@@ -95,7 +95,9 @@ export function configDeEntidad(d: DefinicionEntidad, g: GrupoEntidades, o: Opci
     name: disp.nombre,
     manufacturer: "setops",
     model: caja ? "Estación de cultivo" : "Web de setops",
-    ...(caja ? { via_device: "setops", ...(disp.mac ? { serial_number: disp.mac } : {}) } : { sw_version: o.version }),
+    // La zona de la caja es el área que Home Assistant le propone al dispositivo cuando lo
+    // descubre (si ya tiene un área puesta allí, no la cambia).
+    ...(caja ? { via_device: "setops", ...(disp.mac ? { serial_number: disp.mac } : {}), ...(disp.zona ? { suggested_area: disp.zona } : {}) } : { sw_version: o.version }),
   };
   c.origin = { name: "setops", sw: o.version, url: "https://github.com/devenirmovimiento/setops" };
   return c;

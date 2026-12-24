@@ -22,6 +22,8 @@ export interface EquipoEstacion {
   mac: string;
   /** El nombre que se ve en la web: solo para los nombres de las entidades. */
   nombre: string;
+  /** El nombre de su zona (src/lib/zonas.ts), si tiene: el área que se le sugiere a Home Assistant. */
+  zona?: string;
   /** Salidas instaladas, en el orden de la estación. */
   actuadores: string[];
   /** Lleva sonda de temperatura del sustrato. */
@@ -131,6 +133,8 @@ export interface DispositivoHomeAssistant {
   mac?: string;
   /** La estación de la web, si es una caja. */
   estacionId?: number;
+  /** La zona de la caja, si tiene: el `suggested_area` del dispositivo en MQTT. */
+  zona?: string;
 }
 
 /** Las entidades que salen de un mismo recurso de /api/v1 (un JSON, una petición). */
@@ -162,7 +166,7 @@ function delDispositivo(d: DispositivoHomeAssistant, entradas: Entrada[]): Defin
 
 /** El dispositivo de una caja: su `idEstable` (la MAC) y su nombre de la web. */
 export function dispositivoDeEstacion(e: EquipoEstacion): DispositivoHomeAssistant {
-  return { id: idEstable(e), nombre: e.nombre, ...(e.mac ? { mac: e.mac } : {}), estacionId: e.id };
+  return { id: idEstable(e), nombre: e.nombre, ...(e.mac ? { mac: e.mac } : {}), estacionId: e.id, ...(e.zona ? { zona: e.zona } : {}) };
 }
 
 /** Las entidades de una caja, sobre el JSON de `GET /api/v1/estaciones/<id>`. */
@@ -328,7 +332,7 @@ export function paqueteHomeAssistant(estaciones: EquipoEstacion[], opciones: { b
   ];
   for (const g of gruposDeEntidades(estaciones)) {
     const e = estaciones.find((x) => x.id === g.dispositivo.estacionId);
-    l.push(...recurso(base, g, conToken, e ? enComentario(`Estación «${e.nombre}» (${e.mac})`) : `General: ${g.ruta}`));
+    l.push(...recurso(base, g, conToken, e ? enComentario(`Estación «${e.nombre}» (${e.mac})${e.zona ? `, en «${e.zona}»` : ""}`) : `General: ${g.ruta}`));
   }
   return `${l.join("\n")}\n`;
 }

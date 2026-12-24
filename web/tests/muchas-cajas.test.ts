@@ -8,6 +8,7 @@ import { ESTACIONES_DEMOSTRACION } from "../scripts/sembrar";
 import { EstacionSimulada, macDeNombre } from "../simulador/estacion-simulada";
 import {
   CAJAS_MUCHAS_CAJAS,
+  ZONAS_MUCHAS_CAJAS,
   consignasDeCaja,
   cultivoQueManda,
   direccionesMuchasCajas,
@@ -18,6 +19,7 @@ import {
 import { validarNombre } from "../src/lib/api-estacion/nombre";
 import { abrirBaseDeDatos } from "../src/lib/db";
 import { listarEstaciones } from "../src/lib/estaciones";
+import { estacionesPorZona, listarZonas } from "../src/lib/zonas";
 
 const AHORA_S = Date.UTC(2026, 11, 10, 12, 0, 0) / 1000;
 const ZONA = "Europe/Madrid";
@@ -95,6 +97,23 @@ describe("la siembra del escenario", () => {
       // La caída lo está desde el principio de un histórico tan corto: solo su primer minuto.
       expect(e.lecturas, e.nombre).toBe(e.estado === "caida" ? 1 : 3 * 60);
       expect(e.horas, e.nombre).toBeGreaterThan(0);
+    }
+  });
+
+  it("deja las cuatro zonas en el orden de las salas y cada caja en la suya, menos la recién montada", () => {
+    expect(listarZonas(db).map((z) => z.nombre)).toEqual([...ZONAS_MUCHAS_CAJAS]);
+    expect(ZONAS_MUCHAS_CAJAS).toHaveLength(4);
+    const grupos = estacionesPorZona(db);
+    expect(grupos.map((g) => [g.zona?.nombre ?? null, g.estaciones.length])).toEqual([
+      ["Sala de incubación", 8],
+      ["Fructificación A (gírgolas)", 10],
+      ["Fructificación B (shiitake y melena)", 8],
+      ["Laboratorio", 3],
+      [null, 1],
+    ]);
+    expect(grupos.at(-1)!.estaciones.map((e) => e.nombre)).toEqual(["lab-04"]);
+    for (const g of grupos) {
+      for (const e of g.estaciones) expect(CAJAS_MUCHAS_CAJAS.find((c) => c.nombre === e.nombre)!.zona, e.nombre).toBe(g.zona?.nombre ?? null);
     }
   });
 

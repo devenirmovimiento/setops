@@ -77,6 +77,7 @@ curl -H "Authorization: Bearer $SETOPS_API_TOKEN" http://setops.lan:3000/api/v1/
       "nombre": "caja1",
       "nombre_red": "caja1",
       "mac": "24:6F:28:AA:BB:01",
+      "zona": { "id": 2, "nombre": "Sala de incubación", "orden": 1 },
       "conexion": "conectada",
       "ultimo_dato": "2026-12-04T11:59:56.000Z",
       "edad_dato_s": 4,
@@ -99,6 +100,7 @@ curl -H "Authorization: Bearer $SETOPS_API_TOKEN" http://setops.lan:3000/api/v1/
 | Campo | Qué es |
 |---|---|
 | `nombre`, `nombre_red` | `nombre` es el que se ve en la web, que puede ser uno puesto a mano («Caja 1 · Gírgola»); `nombre_red`, el de la placa, con el que se anuncia (`setops-<nombre_red>.local`). Sin nombre puesto a mano son iguales. |
+| `zona` | La zona de la caja (la sala o la estantería, que se pone en «Sistema › Estaciones» de la web): su `id`, su `nombre` y su `orden` en las listas (de menor a mayor). `null` si la caja no tiene zona, que es lo normal con pocas cajas. La lista sigue ordenada por nombre: para agrupar, ordena por `zona.orden`. |
 | `conexion` | `conectada` (respondió hace menos de 25 s), `desconectada` o `comprobando` (la web aún no la ha sondeado desde que arrancó). |
 | `ultimo_dato` | Hora de la última respuesta buena de la estación; `null` si no ha respondido nunca desde que arrancó la web. |
 | `edad_dato_s` | Segundos desde `ultimo_dato`; `null` sin dato. |
@@ -123,6 +125,7 @@ Estado en vivo de una estación. `404` (`{"error":"no_encontrada",…}`) si no e
   "nombre": "caja1",
   "nombre_red": "caja1",
   "mac": "24:6F:28:AA:BB:01",
+  "zona": { "id": 2, "nombre": "Sala de incubación", "orden": 1 },
   "version_firmware": "0.4.0",
   "generado_en": "2026-12-04T12:00:00.000Z",
   "conexion": "conectada",
@@ -601,7 +604,9 @@ Al arrancar Home Assistant (`<prefijo>/status` = `online`) se manda todo otra ve
 
 - **Dispositivos.** Uno por caja (identificador: su id estable; nombre: el de la web; con su MAC
   como número de serie) y uno general, **SetOps**, con lo que no es de una caja. Las cajas
-  cuelgan de él (`via_device`).
+  cuelgan de él (`via_device`). Si la caja tiene zona en la web, su nombre va como área sugerida
+  (`suggested_area`): Home Assistant la propone al descubrir el dispositivo y no cambia la que
+  ya tuviera.
 - **Entidades.** Salen de la misma lista que el paquete `rest` (`gruposDeEntidades` en
   `web/src/lib/home-assistant.ts`): mismo nombre (el de la entidad, sin el del dispositivo, que
   Home Assistant pone delante), mismo `unique_id` (son de plataformas distintas, `rest` y `mqtt`,
@@ -636,6 +641,8 @@ lleva sensor de nivel, el cultivo, su fase, su día y el próximo cambio; y en g
 conectadas, tareas vencidas, para hoy y pendientes (con la lista como atributo), alertas
 activas (también con la lista) y si hay alguna grave. Los `unique_id` salen de la MAC de la
 estación (`setops_<mac>_<medida>`), no de su nombre, y el token va como `!secret setops_api`.
+El comentario de cada estación dice su zona, si la tiene (el paquete `rest` no crea
+dispositivos, así que no hay área que sugerir: la zona está en el JSON, en `zona`).
 Genera también el `scrape_config` de Prometheus y una tarjeta de Lovelace de ejemplo. Lo de
 abajo es un ejemplo a mano, más corto.
 
