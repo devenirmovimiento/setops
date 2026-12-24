@@ -9,6 +9,13 @@ publica: [docs/publicar.md](docs/publicar.md).
 
 ## Sin publicar
 
+- (web) **Un escenario de 30 cajas para ver y medir la web con muchas.** `npm run muchas-cajas`
+  siembra, simula y arranca la web con 30 estaciones en cuatro salas, 59 cultivos en fases
+  distintas, alertas, una caída y una en pausa, en su propia base (la demo sigue con dos cajas);
+  también `npm run sembrar -- --escenario muchas-cajas` y `npm run simulador -- --escenario
+  muchas-cajas`, y el simulador admite hasta 50 con `--estaciones`. Una prueba de extremo a extremo
+  recorre las pantallas principales con las 30, y `docs/interfaz/muchas-cajas.md` deja medidos los
+  tiempos, las consultas SQL y los problemas de partida.
 - (web) **El motivo de cada salida se lee entero en una tarjeta estrecha.** En una página ancha con
   la lista de salidas en un hueco de unos 370 px, el motivo se partía palabra a palabra: ahora va
   debajo del nombre. Donde hay sitio sigue en una línea.

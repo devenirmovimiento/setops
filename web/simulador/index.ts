@@ -19,7 +19,8 @@ import { parseArgs } from "node:util";
 import { Bonjour } from "bonjour-service";
 import { MOTIVO_ID, idSalidaValido } from "../src/lib/api-estacion/composicion";
 import { CODIGOS_BUS, type CodigoBus, type SensorId } from "../src/lib/api-estacion/tipos";
-import { ESCENARIOS, NOMBRES_ESCENARIO, esEscenario } from "./escenarios";
+import { ESCENARIOS, ESCENARIOS_DE_CONJUNTO, NOMBRES_ESCENARIO, esEscenario } from "./escenarios";
+import { ESCENARIO_MUCHAS_CAJAS, PUERTO_BASE_MUCHAS_CAJAS, arrancarMuchasCajas } from "./muchas-cajas";
 import { VELOCIDAD_MAXIMA, arrancarSimulador, type SimuladorEnMarcha } from "./estacion-simulada";
 import {
   NIVELES_MICELIO,
@@ -34,7 +35,7 @@ const AYUDA = `Simulador de estaciones setops
 
 Uso: npm run simulador -- [opciones]
 
-  --estaciones N      Cuántas estaciones levantar (por defecto 1). Se llaman caja1, caja2…
+  --estaciones N      Cuántas estaciones levantar (por defecto 1, hasta 50). Se llaman caja1, caja2…
                       y la segunda y siguientes no tienen calentador, como las cajas reales.
   --nombre NOMBRE     Nombre de la primera estación (por defecto caja1).
   --puerto P          Puerto de la primera (por defecto 8081); las demás, los siguientes.
@@ -165,6 +166,12 @@ Uso: npm run simulador -- [opciones]
                       con --fisica realista y con el escenario deposito-que-se-vacia.
   --escenario NOMBRE  Guion de fallos, siempre igual en cada ejecución:
 ${NOMBRES_ESCENARIO.map((n) => `                        ${n}\n                          ${ESCENARIOS[n]}.`).join("\n")}
+                      Y uno de conjunto, que decide qué estaciones hay (sin --estaciones ni
+                      las opciones por estación, y sin guardar nada en --datos):
+                        muchas-cajas
+                          ${ESCENARIOS_DE_CONJUNTO["muchas-cajas"]}.
+                          La base que las trae dadas de alta: npm run sembrar -- --escenario
+                          muchas-cajas. Todo junto, con la web: npm run muchas-cajas.
   --velocidad N       Segundos simulados por cada segundo real (por defecto 1, hasta
                       ${VELOCIDAD_MAXIMA}): con 30, una salvaguarda de 30 minutos se ve en uno. El
                       uptime_s de la estación corre igual de deprisa; la web sigue fechando
@@ -182,6 +189,9 @@ Mientras corre, escribe en la terminal:
   f sustrato / r sustrato  suelta o conecta la sonda del sustrato (con --sonda-sustrato)
   f calor / r calor   el sustrato se calienta 12 °C por encima del aire, o vuelve a 2,5 °C
 `;
+
+/** Con más, cada una con su servidor y su reloj, una máquina normal ya no las mueve a tiempo. */
+const ESTACIONES_MAXIMAS = 50;
 
 const { values } = parseArgs({
   options: {
@@ -243,7 +253,9 @@ if (values.ayuda) {
 const cuantas = Number(values.estaciones);
 const puertoBase = Number(values.puerto);
 const fallos = values.fallo as string[];
-if (!Number.isInteger(cuantas) || cuantas < 1 || cuantas > 20) throw new Error("--estaciones debe estar entre 1 y 20");
+if (!Number.isInteger(cuantas) || cuantas < 1 || cuantas > ESTACIONES_MAXIMAS) {
+  throw new Error(`--estaciones debe estar entre 1 y ${ESTACIONES_MAXIMAS}`);
+}
 if (!Number.isInteger(puertoBase) || puertoBase < 1 || puertoBase > 65535) throw new Error("--puerto no válido");
 const claveOta = values["clave-ota"] === "" ? null : values["clave-ota"];
 if (claveOta !== null && !/^[\x21-\x7e]{8,64}$/.test(claveOta)) {
@@ -256,7 +268,10 @@ for (const f of fallos) if (f !== "sht45" && f !== "scd40") throw new Error(`--f
 const incluye = <T extends string>(lista: readonly T[], valor: string): valor is T => lista.includes(valor as T);
 const bus = values.bus;
 if (bus !== undefined && !incluye<CodigoBus>(CODIGOS_BUS, bus)) throw new Error(`--bus: ${CODIGOS_BUS.join(", ")}`);
-const { ambiente, fisica, micelio, escenario } = values;
+const { ambiente, fisica, micelio } = values;
+// El escenario de conjunto decide qué estaciones hay; los demás le pasan algo a cada una.
+const conjunto = values.escenario === ESCENARIO_MUCHAS_CAJAS;
+const escenario = conjunto ? undefined : values.escenario;
 if (!incluye<TipoAmbiente>(TIPOS_AMBIENTE, ambiente)) throw new Error(`--ambiente: ${TIPOS_AMBIENTE.join(" o ")}`);
 if (!incluye<TipoFisica>(TIPOS_FISICA, fisica)) throw new Error(`--fisica: ${TIPOS_FISICA.join(" o ")}`);
 if (!incluye<NivelMicelio>(NIVELES_MICELIO, micelio)) throw new Error(`--micelio: ${NIVELES_MICELIO.join(", ")}`);
@@ -304,7 +319,26 @@ const primerNumero = Number(/\d+$/.exec(values.nombre)?.[0] ?? 1);
 const nombres = Array.from({ length: cuantas }, (_, i) => (i === 0 ? values.nombre : `${base}${primerNumero + i}`));
 
 const enMarcha: SimuladorEnMarcha[] = [];
-for (const [i, nombre] of nombres.entries()) {
+if (conjunto) {
+  // Sin persistencia y cada caja con sus opciones: las de la línea de órdenes por estación no cuentan.
+  const horaDe = (nombre: string) => {
+    const reloj_s = enMarcha.find((s) => s.estacion.nombre === nombre)?.estacion.reloj_s;
+    return reloj_s === undefined ? "" : ` ${horaSimulada(reloj_s)}`;
+  };
+  const cajas = await arrancarMuchasCajas({
+    puertoBase: values.puerto === "8081" ? PUERTO_BASE_MUCHAS_CAJAS : puertoBase,
+    velocidad,
+    registro: (nombre, mensaje) => console.log(`[${nombre}${horaDe(nombre)}] ${mensaje}`),
+  });
+  for (const { caja, sim } of cajas.simuladores) {
+    enMarcha.push(sim);
+    console.log(`Estación «${caja.nombre}» (${caja.sala}) en http://127.0.0.1:${sim.puerto}/api/estado${caja.estado === "normal" ? "" : ` · ${caja.estado}`}`);
+  }
+  const caidas = Object.entries(cajas.direcciones).filter(([nombre]) => !cajas.simuladores.some((s) => s.caja.nombre === nombre));
+  for (const [nombre, direccion] of caidas) console.log(`Estación «${nombre}» caída: no se levanta (su dirección es ${direccion})`);
+  console.log(`Escenario «${ESCENARIO_MUCHAS_CAJAS}»: ${ESCENARIOS_DE_CONJUNTO[ESCENARIO_MUCHAS_CAJAS]}.`);
+}
+for (const [i, nombre] of conjunto ? [] : nombres.entries()) {
   const archivoConsignas = values["sin-persistencia"]
     ? undefined
     : path.resolve(values.datos, `${nombre}.json`);

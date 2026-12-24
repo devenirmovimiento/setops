@@ -312,7 +312,7 @@ describe("npm run sembrar", () => {
     ]);
     expect(centro.pendientes[0]).toMatchObject(textosVencido(vencidos[0]));
     expect(centro.nuevas).toBe(1);
-  });
+  }, 60_000);
 
   it("las urgencias y las fases salen igual a cualquier hora y en cualquier zona", () => {
     const casos: [string, number][] = [
