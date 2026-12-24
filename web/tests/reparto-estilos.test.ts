@@ -133,7 +133,7 @@ function incumplimientos(lista: Selector[]): string[] {
 }
 
 /** Los cortes de anchura con nombre (variables.css, «Cortes de anchura»). */
-const CORTES: Record<string, string> = { estrecho: "30rem", movil: "40rem", barra: "56rem", amplio: "80rem", tope: "160rem" };
+const CORTES: Record<string, string> = { salida: "26rem", estrecho: "30rem", movil: "40rem", barra: "56rem", amplio: "80rem", tope: "160rem" };
 
 /** Las condiciones de anchura de cada @media y @container: `width <= 40rem`, `min-width: 56rem`… */
 function condicionesDeAnchura(css: string): { regla: string; anchura: string; contenedor: string | null }[] {
@@ -156,8 +156,12 @@ describe("cortes con nombre", () => {
     expect(otras).toEqual([]);
   });
 
-  it("los @container preguntan al contenedor `contenido`, el de `main`, el del panel derecho, el lateral del panel de inicio, el de /actividad, la gráfica sola y el ejemplo de móvil del catálogo", () => {
-    const otros = condiciones.filter((c) => c.contenedor !== null && c.contenedor !== "contenido").map((c) => `${c.hoja}: ${c.regla}`);
+  it("los @container preguntan al contenedor `contenido`, el de `main`, el del panel derecho, el lateral del panel de inicio, el de /actividad, la gráfica sola y el ejemplo de móvil del catálogo; solo la lista de salidas pregunta, además, a sí misma", () => {
+    // `salidas` es la propia lista (`.actuadores`): si cada salida cabe en una línea lo decide su
+    // hueco (una tarjeta estrecha de una página ancha), no el de `main`.
+    const deLaLista = (c: { contenedor: string | null; anchura: string; hoja: string }) =>
+      c.contenedor === "salidas" && c.anchura === CORTES.salida && c.hoja === "componentes/actuadores.css";
+    const otros = condiciones.filter((c) => c.contenedor !== null && c.contenedor !== "contenido" && !deLaLista(c)).map((c) => `${c.hoja}: ${c.regla}`);
     expect(otros).toEqual([]);
     const declaran = leerHojas()
       .filter((h) => /container:\s*contenido\s*\/\s*inline-size/.test(h.css))
@@ -167,6 +171,13 @@ describe("cortes con nombre", () => {
     // El catálogo declara uno en `.ejemplo-movil`: un hueco de móvil donde se ve lo que solo
     // pasa en estrecho (el dibujo de la caja y la lista de salidas de «Ahora»).
     expect(declaran).toEqual(["componentes/graficas.css", "estructura/pagina.css", "estructura/panel-derecho.css", "paginas/actividad.css", "paginas/catalogo.css", "paginas/inicio.css"]);
+  });
+
+  it("el corte de la salida solo se pregunta a la lista de salidas, y es el mínimo de sus columnas", () => {
+    const fuera = condiciones.filter((c) => c.anchura === CORTES.salida && c.contenedor !== "salidas").map((c) => `${c.hoja}: ${c.regla}`);
+    expect(fuera).toEqual([]);
+    const hoja = leerHojas().find((h) => h.ruta === "componentes/actuadores.css")!.css;
+    expect(hoja).toContain(`repeat(auto-fill, minmax(min(100%, ${CORTES.salida}), 1fr))`);
   });
 
   it("el corte amplio solo se pregunta al contenedor: es el de una página de datos que usa el lateral", () => {
