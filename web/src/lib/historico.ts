@@ -26,6 +26,7 @@ import {
   sqlGruposAnadidas,
   sqlGruposLecturas,
 } from "./actividad-sql";
+import { regula } from "./api-estacion/consignas";
 import { db as dbCompartida } from "./db";
 import { instanteLocal, partesLocales, zonaHoraria } from "./zona-horaria";
 
@@ -230,6 +231,11 @@ export function guardarLectura(
   db: DatabaseSync = dbCompartida(),
 ): void {
   const scd40 = estado.sensores.scd40;
+  // La consigna de un lazo apagado no se guarda: sin ella, las gráficas, el tiempo en consigna,
+  // los patrones y las reglas tratan ese minuto como solo informativo.
+  const humedad = regula(consignas, "humedad") ? consignas?.humedad : null;
+  const co2 = regula(consignas, "co2") ? consignas?.co2 : null;
+  const temperatura = regula(consignas, "temperatura") ? consignas?.temperatura : null;
   db.prepare(
     `INSERT INTO lecturas (estacion_id, ts, temperatura_c, humedad_pct, co2_ppm,
                            hr_objetivo_pct, hr_banda_pct, co2_maximo_ppm, t_objetivo_c, t_banda_c, fallos,
@@ -243,11 +249,11 @@ export function guardarLectura(
     estado.control.temperatura_c,
     estado.control.humedad_pct,
     estado.control.co2_ppm,
-    consignas?.humedad.objetivo_pct ?? null,
-    consignas?.humedad.banda_pct ?? null,
-    consignas?.co2.maximo_ppm ?? null,
-    consignas?.temperatura.objetivo_c ?? null,
-    consignas?.temperatura.banda_c ?? null,
+    humedad?.objetivo_pct ?? null,
+    humedad?.banda_pct ?? null,
+    co2?.maximo_ppm ?? null,
+    temperatura?.objetivo_c ?? null,
+    temperatura?.banda_c ?? null,
     estado.fallos.length,
     actividad?.atomizador_a ?? null,
     actividad?.atomizador_b ?? null,

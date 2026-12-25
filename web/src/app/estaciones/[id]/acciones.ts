@@ -25,7 +25,7 @@ import { cambioDeModelo, combinarModelo, erroresRellenadoSinFlotador, modeloDeEs
 import { piezaCatalogo } from "@/lib/componentes/catalogo";
 import { recalcularEquipo } from "@/lib/equipo";
 import { ajustesDeFabricaComo, combinarYValidarAjustes, mismasSalidas } from "@/lib/api-estacion/ajustes";
-import { CONSIGNAS_DE_FABRICA, combinarYValidar, sinRafagas, tieneRafagas } from "@/lib/api-estacion/consignas";
+import { CONSIGNAS_DE_FABRICA, LAZOS, cambioParaCaja, combinarYValidar, sinLazos, sinRafagas, tieneLazos, tieneRafagas } from "@/lib/api-estacion/consignas";
 import { avisoNombreRepetido, validarNombre } from "@/lib/api-estacion/nombre";
 import { PAUSA_MAXIMA_S, PAUSA_MINIMA_S, validarPausa } from "@/lib/api-estacion/pausa";
 import { PRUEBAS_DEL_PANEL, duracionTotal_s, validarPrueba } from "@/lib/api-estacion/prueba";
@@ -66,8 +66,10 @@ import {
 } from "@/lib/ajustes-formulario";
 import {
   CAMPOS,
+  CONMUTADORES,
   diferencias,
   etiquetaDe,
+  rutaNoRegular,
   formatearValor,
   leerPerfilDeFormulario,
   leerValores,
@@ -148,12 +150,18 @@ function fallo(mensaje: string, detalles: DetalleError[] = []): EstadoAccionCons
   return { ok: false, mensaje, errores: errores(detalles), marca: Date.now() };
 }
 
-function valoresDe(datos: FormData): ValoresFormulario {
+function valoresDe(datos: FormData, conLazos: boolean): ValoresFormulario {
   const valores: ValoresFormulario = {};
   for (const c of CAMPOS) {
     // Un campo de la caja que el formulario no traía (la estación no lo tiene) no se lee.
     if (c.deLaCaja && !datos.has(c.ruta)) continue;
     valores[c.ruta] = String(datos.get(c.ruta) ?? "");
+  }
+  // Una casilla «no regular» sin marcar no llega. Si la caja no apaga lazos, solo cuenta la marcada
+  // (la de un perfil): se rechaza con su motivo en lugar de regular lo que se pidió no regular.
+  for (const ruta of LAZOS.map(rutaNoRegular)) {
+    const marcada = datos.get(ruta) === "si";
+    if (conLazos || marcada) valores[ruta] = marcada ? "si" : "";
   }
   return valores;
 }
@@ -182,8 +190,9 @@ export async function cambiarConsignas(
   let original: Consignas;
   try {
     const crudo: unknown = JSON.parse(String(datos.get("original") ?? ""));
-    // Lo que vio la persona, con o sin ráfagas según el firmware de la estación.
-    const fabrica = tieneRafagas(crudo) ? CONSIGNAS_DE_FABRICA : sinRafagas(CONSIGNAS_DE_FABRICA);
+    // Lo que vio la persona, con o sin ráfagas y lazos que se apagan según el firmware de la estación.
+    const deLazos = tieneLazos(crudo) ? CONSIGNAS_DE_FABRICA : sinLazos(CONSIGNAS_DE_FABRICA);
+    const fabrica = tieneRafagas(crudo) ? deLazos : sinRafagas(deLazos);
     const r = combinarYValidar(fabrica, crudo);
     if (!r.ok) throw new Error("original no válido");
     original = r.consignas;
@@ -191,9 +200,9 @@ export async function cambiarConsignas(
     return fallo("El formulario está incompleto; recarga la página.");
   }
 
-  const leido = leerValores(valoresDe(datos));
+  const leido = leerValores(valoresDe(datos, tieneLazos(original)));
   if (leido.errores.length > 0) return fallo("Revisa los campos marcados; no se ha cambiado nada.", leido.errores);
-  const cambio = diferencias(original, leido.cambio);
+  const cambio = diferencias(original, cambioParaCaja(original, leido.cambio));
   if (Object.keys(cambio).length === 0) {
     return { ok: true, mensaje: "No has cambiado ningún valor.", errores: [], marca: Date.now() };
   }
@@ -219,12 +228,14 @@ export async function cambiarConsignas(
     const resumen = Object.entries(cambio).flatMap(([grupo, campos]) =>
       Object.keys(campos ?? {}).map((campo) => {
         const ruta = `${grupo}.${campo}`;
-        const valor = (nuevas as unknown as Record<string, Record<string, number>>)[grupo][campo];
+        const valor = (nuevas as unknown as Record<string, Record<string, number | boolean>>)[grupo][campo];
         const unidad = CAMPOS.find((c) => c.ruta === ruta)?.unidad ?? "";
-        const etiqueta = etiquetaDe(ruta);
+        const lazo = LAZOS.find((l) => ruta === `${l}.regular`);
+        const etiqueta = etiquetaDe(lazo ?? ruta);
         // «Banda de HR» → «banda de HR»; «HR objetivo» y «CO₂ máximo» se quedan como están.
         const texto = /^.[a-záéíóúñ]/.test(etiqueta) ? etiqueta[0].toLowerCase() + etiqueta.slice(1) : etiqueta;
-        return `${texto} ${formatearValor(valor)} ${unidad}`;
+        if (lazo) return `${texto}: ${CONMUTADORES[lazo][valor ? "encendido" : "apagado"]}`;
+        return `${texto} ${formatearValor(valor as number)} ${unidad}`;
       }),
     );
     return {

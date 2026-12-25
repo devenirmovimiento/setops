@@ -5,6 +5,7 @@
 import { IconoTono } from "../../../componentes/aviso";
 import Link from "@/app/componentes/enlace";
 import { nombreReglaCallada } from "@/lib/alertas-calladas";
+import { regula } from "@/lib/api-estacion/consignas";
 import { CAPACIDADES, ORIGEN_DEPOSITO, ORIGEN_RELLENADO, bombaBloqueada } from "@/lib/api-estacion/tipos";
 import { diasTranscurridos } from "@/lib/cultivos";
 import { duracion } from "@/lib/duracion";
@@ -22,7 +23,7 @@ import { enlaceCon } from "@/lib/vista";
 import { AlertasActivas } from "../../../componentes/alertas";
 import { Avisos } from "../../../componentes/avisos";
 import { BotonEnlace } from "../../../componentes/boton";
-import { CicloDiaNoche } from "../../../componentes/ciclo-dia-noche";
+import { CicloDiaNoche, textoConsignas } from "../../../componentes/ciclo-dia-noche";
 import { Seccion, EstadoVacio } from "../../../componentes/compartidos";
 import { AvisosMantenimiento } from "../../../componentes/seccion-mantenimiento";
 import { SeccionPausa } from "../../../componentes/seccion-pausa";
@@ -46,10 +47,6 @@ export function menusDe(ctx: Pick<ContextoPanel, "estacion" | "vivo" | "conexion
     const opciones = opcionesSalida(estacion, vivo.estado ?? null, conexion, id);
     return opciones ? { estacionId: estacion.id, tieneClave: estacion.tiene_clave_ota === true, opciones } : null;
   };
-}
-
-function n(v: number): string {
-  return v.toLocaleString("es-ES", { maximumFractionDigits: 1 });
 }
 
 /** Las medidas de «Ahora» llevan la minigráfica de la última hora, minuto a minuto. */
@@ -256,13 +253,12 @@ export function SeccionAhora({ ctx, rafagaCaja = null }: { ctx: ContextoPanel; r
           el aire; aquí solo queda lo que no diga ninguna de las dos. */}
       {c && !vivo.estado ? (
         <p className="meta">
-          Consignas: HR {n(c.humedad.objetivo_pct)} ± {n(c.humedad.banda_pct)} % · {piezas.co2 ? <>CO₂ máx. {n(c.co2.maximo_ppm)} ppm · </> : null}
-          {n(c.temperatura.objetivo_c)} ± {n(c.temperatura.banda_c)} °C
-          {piezas.ventilador ? ` · renovación ${duracion(c.renovacion.duracion_s)} cada ${duracion(c.renovacion.periodo_s)}` : null}
+          Consignas: {textoConsignas(c, piezas)}
         </p>
       ) : c && !fuera && piezas.ventilador && !ventiladorCitaRenovacion(vivo.estado?.actuadores.ventilador, c) ? (
         <p className="meta">
-          Renovación del aire: {duracion(c.renovacion.duracion_s)} cada {duracion(c.renovacion.periodo_s)}
+          Renovación del aire:{" "}
+          {regula(c, "renovacion") ? `${duracion(c.renovacion.duracion_s)} cada ${duracion(c.renovacion.periodo_s)}` : "sin renovación periódica"}
         </p>
       ) : null}
     </Seccion>

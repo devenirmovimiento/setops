@@ -2,6 +2,7 @@
 // frente a su consigna y la serie reducida de las minigráficas. Separado de los
 // componentes para poder probarlo.
 
+import { regula } from "./api-estacion/consignas";
 import type { Consignas } from "./api-estacion/tipos";
 import type { PuntoSerie } from "./grafica";
 
@@ -20,7 +21,7 @@ export function frenteConsigna(
   valor: number | null,
   consignas: Consignas | null | undefined,
 ): FrenteConsigna | null {
-  if (valor === null || !consignas) return null;
+  if (valor === null || !consignas || !regula(consignas, magnitud)) return null;
   if (magnitud === "co2") return valor > consignas.co2.maximo_ppm ? "por encima" : "en consigna";
   const { objetivo, banda } =
     magnitud === "humedad"
@@ -41,6 +42,8 @@ function num(v: number): string {
  */
 export function objetivoMedida(magnitud: Magnitud, consignas: Consignas | null | undefined): string | null {
   if (!consignas) return null;
+  // Con su lazo apagado, la medida es solo informativa.
+  if (!regula(consignas, magnitud)) return magnitud === "co2" ? "sin límite" : "sin regular";
   if (magnitud === "co2") return `máx. ${num(consignas.co2.maximo_ppm)} ppm`;
   if (magnitud === "humedad") return `objetivo ${num(consignas.humedad.objetivo_pct)} ± ${num(consignas.humedad.banda_pct)} %`;
   return `objetivo ${num(consignas.temperatura.objetivo_c)} ± ${num(consignas.temperatura.banda_c)} °C`;

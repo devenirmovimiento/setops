@@ -71,7 +71,7 @@ describe("crear y cambiar un perfil propio por su id", () => {
     } catch (e) {
       error = e as PerfilInvalido;
     }
-    expect(error?.detalles.map(mensajeDeDetalle)).toContain("HR objetivo: debe estar entre 60 y 98 %");
+    expect(error?.detalles.map(mensajeDeDetalle)).toContain("HR objetivo: debe estar entre 30 y 98 %");
     expect(listarPerfilesPropios(db)).toEqual([]);
   });
 

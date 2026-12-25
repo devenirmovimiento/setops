@@ -115,9 +115,9 @@ describe("planificador", () => {
     expect(buscarProgramacion(p.id, db)).toMatchObject({ estado: "aplicada", actualizada_en: INICIO + 14 * DIA + 30 });
     const consignas = await cliente().consignas();
     expect(consignas.humedad).toMatchObject(SHIITAKE.consignas.humedad);
-    expect(consignas.co2).toEqual(SHIITAKE.consignas.co2);
-    expect(consignas.temperatura).toEqual(SHIITAKE.consignas.temperatura);
-    expect(consignas.renovacion).toEqual(SHIITAKE.consignas.renovacion);
+    expect(consignas.co2).toEqual({ ...SHIITAKE.consignas.co2, regular: true });
+    expect(consignas.temperatura).toEqual({ ...SHIITAKE.consignas.temperatura, regular: true });
+    expect(consignas.renovacion).toEqual({ ...SHIITAKE.consignas.renovacion, regular: true });
 
     const fases = listarAnotaciones(cultivoId, db).filter((x) => x.tipo === "fase");
     expect(fases).toHaveLength(1);

@@ -11,6 +11,7 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import { LONGITUD_MAXIMA, cultivosEnCurso, leerFecha, leerGramos, type CultivoConTotales } from "./cultivos";
+import { regula } from "./api-estacion/consignas";
 import { db as dbCompartida } from "./db";
 import { buscarEspecie, type Especie } from "./especies";
 import { listarEstaciones } from "./estaciones";
@@ -20,7 +21,7 @@ import type { ValoresOrigen } from "./origen-formulario";
 import { listarPerfiles, type Perfil } from "./perfiles";
 import { listarProgramaciones } from "./programaciones";
 import { faseDelCultivo, resumenReceta, type PlantillaTarea, type Receta } from "./recetas";
-import type { ConsignasPerfil } from "./consignas-formulario";
+import { CONMUTADORES, type ConsignasPerfil } from "./consignas-formulario";
 import { sumarDias } from "./tareas";
 import { TIPO_POR_DEFECTO, conArticulo, deTermino, leerTipoCultivo, mayuscula, vocabulario, type TipoCultivo } from "./tipo-cultivo";
 
@@ -229,9 +230,9 @@ export interface DiferenciaConsigna {
 }
 
 type ConsignasComparables = {
-  humedad: Pick<ConsignasPerfil["humedad"], "objetivo_pct">;
-  temperatura: Pick<ConsignasPerfil["temperatura"], "objetivo_c">;
-  co2: Pick<ConsignasPerfil["co2"], "maximo_ppm">;
+  humedad: Pick<ConsignasPerfil["humedad"], "objetivo_pct" | "regular">;
+  temperatura: Pick<ConsignasPerfil["temperatura"], "objetivo_c" | "regular">;
+  co2: Pick<ConsignasPerfil["co2"], "maximo_ppm" | "regular">;
 };
 
 /**
@@ -241,16 +242,27 @@ type ConsignasComparables = {
 export function compararConsignas(nuevas: ConsignasComparables, actuales: ConsignasComparables): DiferenciaConsigna[] {
   const fmt = (v: number) => v.toLocaleString("es-ES", { maximumFractionDigits: 1 });
   const d: DiferenciaConsigna[] = [];
+  const NOMBRES = { humedad: "humedad", temperatura: "temperatura", co2: "CO₂" } as const;
+  /** Si hay que comparar los valores: las dos regulan. Una sí y otra no ya es una diferencia. */
+  const comparables = (variable: DiferenciaConsigna["variable"]): boolean => {
+    const [una, otra] = [regula(nuevas, variable), regula(actuales, variable)];
+    if (una !== otra) {
+      const { encendido, apagado } = CONMUTADORES[variable];
+      const [nueva, actual] = una ? [encendido, apagado] : [apagado, encendido];
+      d.push({ variable, texto: `${NOMBRES[variable]} ${nueva} frente a ${actual}` });
+    }
+    return una && otra;
+  };
   const hr = [nuevas.humedad.objetivo_pct, actuales.humedad.objetivo_pct];
-  if (Math.abs(hr[0] - hr[1]) > TOLERANCIA_CONSIGNAS.humedad_pct) {
+  if (comparables("humedad") && Math.abs(hr[0] - hr[1]) > TOLERANCIA_CONSIGNAS.humedad_pct) {
     d.push({ variable: "humedad", texto: `humedad ${fmt(hr[0])} % frente a ${fmt(hr[1])} %` });
   }
   const t = [nuevas.temperatura.objetivo_c, actuales.temperatura.objetivo_c];
-  if (Math.abs(t[0] - t[1]) > TOLERANCIA_CONSIGNAS.temperatura_c) {
+  if (comparables("temperatura") && Math.abs(t[0] - t[1]) > TOLERANCIA_CONSIGNAS.temperatura_c) {
     d.push({ variable: "temperatura", texto: `temperatura ${fmt(t[0])} °C frente a ${fmt(t[1])} °C` });
   }
   const co2 = [nuevas.co2.maximo_ppm, actuales.co2.maximo_ppm];
-  if (Math.abs(co2[0] - co2[1]) > TOLERANCIA_CONSIGNAS.co2_ppm) {
+  if (comparables("co2") && Math.abs(co2[0] - co2[1]) > TOLERANCIA_CONSIGNAS.co2_ppm) {
     d.push({ variable: "co2", texto: `CO₂ máximo ${fmt(co2[0])} ppm frente a ${fmt(co2[1])} ppm` });
   }
   return d;

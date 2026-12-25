@@ -7,7 +7,17 @@
 // había escrito y cada error junto a su campo.
 
 import { useActionState } from "react";
-import { AVISO_LIMITE_CICLO, CAMPOS, GRUPOS, GRUPOS_PERFIL, esDePerfil, textoRango } from "@/lib/consignas-formulario";
+import type { Lazo } from "@/lib/api-estacion/consignas";
+import {
+  AVISO_LIMITE_CICLO,
+  CAMPOS,
+  CONMUTADORES,
+  GRUPOS,
+  GRUPOS_PERFIL,
+  esDePerfil,
+  rutaNoRegular,
+  textoRango,
+} from "@/lib/consignas-formulario";
 import { LONGITUD_MAXIMA_DESCRIPCION, LONGITUD_MAXIMA_NOMBRE } from "@/lib/perfiles-limites";
 import { AyudaTermino } from "../componentes/ayuda-termino";
 import { Aviso } from "../componentes/aviso";
@@ -18,6 +28,7 @@ import { Plegable } from "../componentes/plegable";
 import { guardarPerfilDePagina, type EstadoPerfil, type ValoresPerfil } from "./acciones";
 
 const GRUPOS_DEL_PERFIL = GRUPOS.filter((g) => (GRUPOS_PERFIL as readonly string[]).includes(g.grupo));
+const LAZOS_DEL_PERFIL: readonly Lazo[] = GRUPOS_PERFIL;
 const CAMPOS_DEL_PERFIL = CAMPOS.filter(esDePerfil);
 
 export function FormularioPerfil({
@@ -65,6 +76,36 @@ export function FormularioPerfil({
       </Campo>
     ));
 
+  /** La casilla «no regular» de un lazo, de día o de noche. */
+  const casillaDe = (lazo: Lazo, prefijo: "" | "noche.") => {
+    const ruta = `${prefijo}${rutaNoRegular(lazo)}`;
+    return (
+      <CampoCasilla
+        key={ruta}
+        etiqueta={
+          prefijo ? (
+            <>
+              {CONMUTADORES[lazo].etiqueta}
+              <span className="solo-lector"> de noche</span>
+            </>
+          ) : (
+            CONMUTADORES[lazo].etiqueta
+          )
+        }
+        ayuda={prefijo ? undefined : CONMUTADORES[lazo].ayuda}
+        error={error(`${prefijo}${lazo}.regular`)}
+      >
+        <input
+          id={`${sufijo}-${ruta.replaceAll(".", "-")}`}
+          type="checkbox"
+          name={ruta}
+          value="si"
+          defaultChecked={v[ruta] === "si"}
+        />
+      </CampoCasilla>
+    );
+  };
+
   return (
     <form
       action={accion}
@@ -109,6 +150,7 @@ export function FormularioPerfil({
             <Explicacion resumen="Cómo regula">
               <p className="ayuda">{g.ayuda}</p>
             </Explicacion>
+            {casillaDe(g.grupo as Lazo, "")}
             <div className="campos">{camposDe(g.grupo, "")}</div>
             {error(g.grupo) ? (
               <p className="error" role="alert">
@@ -163,10 +205,15 @@ export function FormularioPerfil({
             </Campo>
             {GRUPOS_DEL_PERFIL.flatMap((g) => camposDe(g.grupo, "noche."))}
           </div>
+          <div className="campos">{LAZOS_DEL_PERFIL.map((lazo) => casillaDe(lazo, "noche."))}</div>
         </Plegable>
       </div>
 
       <p className="ayuda">Los tiempos máximos y la ráfaga y el reposo de la niebla no van en un perfil: son de cada caja.</p>
+      <p className="ayuda">
+        Dejar algo sin regular, y los valores para plantas (menos del 60 % de humedad o de 10 °C, o renovar cada más de dos horas),
+        necesitan el firmware 0.32.0 o posterior: una caja con uno anterior no admite ese perfil.
+      </p>
       <MensajeResultado resultado={estado} enviando={enviando} />
       <div className="fila">
         <Boton type="submit" disabled={enviando}>

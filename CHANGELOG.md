@@ -9,6 +9,20 @@ publica: [docs/publicar.md](docs/publicar.md).
 
 ## Sin publicar
 
+- (firmware y web) **Consignas para plantas y lazos que se pueden apagar (firmware 0.32.0).** La
+  humedad objetivo baja hasta el 30 % (antes, 60 %), la temperatura objetivo hasta 5 °C y la
+  renovación puede ser de hasta una vez al día; los techos de temperatura no suben. Y cada lazo se
+  apaga por separado desde las consignas, de día y de noche: «No regular la humedad», «No regular
+  la temperatura», «Sin límite de CO₂» y «Sin renovación periódica» (`regular`, capacidad
+  `lazos_apagables`). Su salida no enciende por ese lazo (motivo `sin_regular`), y tiempos máximos,
+  pausas y demás salvaguardas siguen igual. La web trata esa medida como informativa: sin franja,
+  sin alerta por fuera de consigna y fuera del «tiempo en consigna». Los perfiles lo guardan
+  (migración 53, se aplica sola) y viaja en su archivo. Con un firmware anterior la web enseña los
+  rangos de antes y no ofrece las casillas. Los valores de fábrica no cambian. Al volver a un
+  firmware anterior la caja no pierde sus consignas, pero **un lazo apagado se vuelve a encender**,
+  con el valor que menos lo mueve: está en [docs/api.md](docs/api.md), «Volver a un firmware
+  anterior al 0.32.0». De paso se arregla que, tras aplicar unos ajustes, sus casillas se vieran
+  como antes del cambio y el siguiente envío lo deshiciera.
 - (firmware y web) **Declarar lo que la caja no lleva: atomizadores, ventilador, calentador o
   sensor de CO₂ (firmware 0.31.0).** Un propagador de esquejes o una bandeja de brotes puede no
   tener niebla ni SCD40, y hasta ahora esa caja vivía con un fallo permanente y, de fábrica,

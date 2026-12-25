@@ -3,6 +3,7 @@
 // indicador de franja (dónde cae el valor dentro de su banda, con objetivo y límites) y su
 // texto alternativo.
 
+import { regula } from "./api-estacion/consignas";
 import type { Consignas } from "./api-estacion/tipos";
 import { frenteConsigna, type FrenteConsigna, type Magnitud } from "./portada";
 
@@ -40,7 +41,7 @@ export interface Banda {
 }
 
 export function bandaDe(magnitud: Magnitud, consignas: Consignas | null | undefined): Banda | null {
-  if (!consignas) return null;
+  if (!consignas || !regula(consignas, magnitud)) return null;
   if (magnitud === "co2") return { desde: null, hasta: consignas.co2.maximo_ppm, objetivo: null };
   const { objetivo, banda } =
     magnitud === "humedad"

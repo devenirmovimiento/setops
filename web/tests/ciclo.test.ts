@@ -9,7 +9,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { ClienteEstacion } from "@/lib/api-estacion/cliente";
-import { CONSIGNAS_DE_FABRICA, sinRafagas } from "@/lib/api-estacion/consignas";
+import { CONSIGNAS_DE_FABRICA, sinLazos, sinRafagas } from "@/lib/api-estacion/consignas";
 import { CICLO_DE_FABRICA, combinarFunciones, tramoDeLaPlaca } from "@/lib/api-estacion/funciones";
 import { horaDeLaWeb } from "@/lib/api-estacion/hora";
 import { CAPACIDADES } from "@/lib/api-estacion/tipos";
@@ -835,7 +835,7 @@ describe("grupo ciclo de /api/funciones en el simulador y en el cliente", () => 
       detalles: [{ campo: "ciclo", motivo: "grupo desconocido" }],
     });
     // Sin la opción `ciclo`, el cliente lee y escribe /api/consignas, como siempre.
-    expect(await cliente.consignas()).toEqual(CONSIGNAS_DE_FABRICA);
+    expect(await cliente.consignas()).toEqual(sinLazos(CONSIGNAS_DE_FABRICA));
   });
 
   it("el grupo se lee, se cambia por partes y valida la noche entera", async () => {

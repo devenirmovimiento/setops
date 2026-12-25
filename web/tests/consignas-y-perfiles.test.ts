@@ -148,7 +148,7 @@ describe("perfiles de cultivo", () => {
         return e as PerfilInvalido;
       }
     })();
-    expect(fuera?.detalles.map(mensajeDeDetalle)).toContain("HR objetivo: debe estar entre 60 y 98 %");
+    expect(fuera?.detalles.map(mensajeDeDetalle)).toContain("HR objetivo: debe estar entre 30 y 98 %");
     expect(() => guardarPerfil("con tiempos", { ...valido, tiempos_maximos: { pausa_s: 60 } }, db)).toThrow(
       PerfilInvalido,
     );

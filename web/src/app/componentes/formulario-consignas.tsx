@@ -1,19 +1,23 @@
 "use client";
 
 import { useState } from "react";
+import { LAZOS, regula, tieneLazos, type Lazo } from "@/lib/api-estacion/consignas";
 import type { Consignas } from "@/lib/api-estacion/tipos";
 import type { VarianteNoche } from "@/lib/perfiles";
 import {
   AVISO_LIMITE_CICLO,
   CAMPOS,
+  CONMUTADORES,
   GRUPOS,
   GRUPOS_PERFIL,
   camposDe,
   cambiosPendientes,
   esDePerfil,
   mensajeDeDetalle,
+  rutaNoRegular,
   textoRango,
   validarFormulario,
+  valoresConLazos,
   valoresDesde,
   type ConsignasPerfil,
   type ValoresFormulario,
@@ -67,15 +71,28 @@ function nocheDe(consignas: ConsignasPerfil, noche: VarianteNoche | null): Noche
     activa: noche?.activa ?? false,
     dia_desde: hora(noche?.dia_desde_min ?? 8 * 60),
     noche_desde: hora(noche?.noche_desde_min ?? 20 * 60),
-    valores: valoresDesde(noche?.consignas ?? consignas),
+    valores: valoresConLazos(noche?.consignas ?? consignas),
   };
 }
 
 /** Grupo de los tiempos máximos: salvaguardas de la caja, plegadas. */
 const GRUPO_SALVAGUARDAS = "tiempos_maximos";
 
+/** Las consignas de un perfil en una línea; lo que no se regula, dicho así. */
+function resumenPerfil(c: ConsignasPerfil): string {
+  const n = (v: number) => String(v).replace(".", ",");
+  return [
+    regula(c, "humedad") ? `HR ${n(c.humedad.objetivo_pct)} ± ${n(c.humedad.banda_pct)} %` : "HR sin regular",
+    regula(c, "co2") ? `CO₂ máx. ${c.co2.maximo_ppm} ppm` : "CO₂ sin límite",
+    regula(c, "temperatura") ? `${n(c.temperatura.objetivo_c)} ± ${n(c.temperatura.banda_c)} °C` : "temperatura sin regular",
+  ].join(" · ");
+}
+
 function iguales(a: ValoresFormulario, b: ValoresFormulario): boolean {
-  return CAMPOS.every((c) => (a[c.ruta] ?? "").trim() === (b[c.ruta] ?? "").trim());
+  return (
+    CAMPOS.every((c) => (a[c.ruta] ?? "").trim() === (b[c.ruta] ?? "").trim()) &&
+    LAZOS.every((lazo) => (a[rutaNoRegular(lazo)] === "si") === (b[rutaNoRegular(lazo)] === "si"))
+  );
 }
 
 export function FormularioConsignas({
@@ -91,8 +108,8 @@ export function FormularioConsignas({
   const [nota, setNota] = useState<string | null>(null);
   const [noche, setNoche] = useState<NocheFormulario>(() => nocheDe(consignas, null));
 
-  const [cambio, accionCambiar, cambiando] = useAccionFormulario<EstadoAccionConsignas>(cambiarConsignas);
-  const [guardado, accionGuardar, guardando] = useAccionFormulario<EstadoAccionConsignas>(guardarPerfilPropio);
+  const [cambio, accionCambiar, cambiando] = useAccionFormulario<EstadoAccionConsignas>(cambiarConsignas, { casillasControladas: true });
+  const [guardado, accionGuardar, guardando] = useAccionFormulario<EstadoAccionConsignas>(guardarPerfilPropio, { casillasControladas: true });
 
   // Lo confirmado por la estación pasa a ser la base; si sus consignas cambian por otro
   // lado y no hay nada a medio editar, el formulario se pone al día (usar-base-editable.ts).
@@ -104,6 +121,10 @@ export function FormularioConsignas({
   // Los campos de la caja que el firmware de esta estación no trae (ráfaga y reposo en
   // uno anterior) no se muestran, y así tampoco se envían.
   const campos = camposDe(base);
+  // Con un firmware que no apaga lazos (capacidad `lazos_apagables`), los rangos de antes y sin
+  // casillas «no regular», salvo la de un perfil cargado que apaga uno: con su error, para quitarla.
+  const lazos = tieneLazos(base);
+  const conCasilla = (lazo: Lazo, v: ValoresFormulario) => lazos || v[rutaNoRegular(lazo)] === "si";
 
   const [salvaguardasAbiertas, setSalvaguardasAbiertas] = useState<boolean | null>(null);
   const validacion = validarFormulario(base, valores);
@@ -151,7 +172,7 @@ export function FormularioConsignas({
     setPerfilElegido(id);
     const perfil = perfiles.find((p) => p.id === id);
     if (!perfil) return;
-    setValores((v) => ({ ...v, ...valoresDesde(perfil.consignas) }));
+    setValores((v) => ({ ...v, ...valoresConLazos(perfil.consignas) }));
     setNoche(nocheDe(perfil.consignas, perfil.noche ?? null));
     setNota(`Perfil «${perfil.nombre}» cargado en el formulario. Revísalo y pulsa «Aplicar a la estación».`);
   }
@@ -160,6 +181,30 @@ export function FormularioConsignas({
     setValores(valoresBase);
     setPerfilElegido("");
     setNota(null);
+  }
+
+  /** La casilla «no regular» de un grupo con lazo (los tiempos máximos no tienen). */
+  function casillaLazo(grupo: string) {
+    const lazo = LAZOS.find((l) => l === grupo);
+    if (!lazo || !conCasilla(lazo, valores)) return null;
+    const ruta = rutaNoRegular(lazo);
+    return (
+      <CampoCasilla
+        etiqueta={CONMUTADORES[lazo].etiqueta}
+        ayuda={CONMUTADORES[lazo].ayuda}
+        error={erroresPorCampo.get(`${lazo}.regular`)?.join(" · ")}
+        estado={rutasCambiadas.has(ruta) ? "cambiado" : undefined}
+      >
+        <input
+          id={`consigna-${lazo}-no-regular`}
+          type="checkbox"
+          name={ruta}
+          value="si"
+          checked={valores[ruta] === "si"}
+          onChange={(e) => cambiarValor(ruta, e.target.checked ? "si" : "")}
+        />
+      </CampoCasilla>
+    );
   }
 
   const predefinidos = perfiles.filter((p) => !p.propio);
@@ -191,6 +236,7 @@ export function FormularioConsignas({
             </p>
           </Explicacion>
         )}
+        {casillaLazo(g.grupo)}
         <div className="campos">
           {campos
             .filter((c) => c.grupo === g.grupo)
@@ -208,7 +254,7 @@ export function FormularioConsignas({
                   // ancho y no junto a la cifra (campos.css).
                   className={c.ayuda ? "campo-explicado" : undefined}
                   error={errs.length ? errs.join(" · ") : undefined}
-                  ayuda={errs.length ? undefined : c.ayuda ? `${textoRango(c.ruta)}. ${c.ayuda}` : textoRango(c.ruta)}
+                  ayuda={errs.length ? undefined : c.ayuda ? `${textoRango(c.ruta, lazos)}. ${c.ayuda}` : textoRango(c.ruta, lazos)}
                 >
                   <input
                     id={idInput}
@@ -348,6 +394,9 @@ export function FormularioConsignas({
           {campos.filter(esDePerfil).map((c) => (
             <input key={c.ruta} type="hidden" name={c.ruta} value={valores[c.ruta] ?? ""} />
           ))}
+          {LAZOS.map(rutaNoRegular).map((ruta) => (
+            <input key={ruta} type="hidden" name={ruta} value={valores[ruta] ?? ""} />
+          ))}
           <Plegable
             className="variante-noche"
             data-variante-noche={noche.activa ? "activa" : "desactivada"}
@@ -409,7 +458,7 @@ export function FormularioConsignas({
                       </>
                     }
                     unidad={c.unidad}
-                    ayuda={textoRango(c.ruta)}
+                    ayuda={textoRango(c.ruta, lazos)}
                   >
                     <input
                       id={idInput}
@@ -423,6 +472,34 @@ export function FormularioConsignas({
                       }}
                     />
                   </Campo>
+                );
+              })}
+            </div>
+            <div className="campos">
+              {LAZOS.filter((lazo) => conCasilla(lazo, noche.valores)).map((lazo) => {
+                const ruta = rutaNoRegular(lazo);
+                return (
+                  <CampoCasilla
+                    key={lazo}
+                    etiqueta={
+                      <>
+                        {CONMUTADORES[lazo].etiqueta}
+                        <span className="solo-lector"> de noche</span>
+                      </>
+                    }
+                  >
+                    <input
+                      id={`noche-${lazo}-no-regular`}
+                      type="checkbox"
+                      name={`noche.${ruta}`}
+                      value="si"
+                      checked={noche.valores[ruta] === "si"}
+                      onChange={(e) => {
+                        const marcada = e.target.checked ? "si" : "";
+                        setNoche((n) => ({ ...n, valores: { ...n.valores, [ruta]: marcada } }));
+                      }}
+                    />
+                  </CampoCasilla>
                 );
               })}
             </div>
@@ -455,14 +532,15 @@ export function FormularioConsignas({
               {propios.map((p) => (
                 <li key={p.id}>
                   <span>
-                    {p.nombre}: HR {String(p.consignas.humedad.objetivo_pct).replace(".", ",")} ±{" "}
-                    {String(p.consignas.humedad.banda_pct).replace(".", ",")} % · CO₂ máx. {p.consignas.co2.maximo_ppm}{" "}
-                    ppm · {String(p.consignas.temperatura.objetivo_c).replace(".", ",")} ±{" "}
-                    {String(p.consignas.temperatura.banda_c).replace(".", ",")} °C
+                    {p.nombre}: {resumenPerfil(p.consignas)}
                     {p.noche?.activa ? (
                       <span data-con-noche>
                         {" "}
-                        · de noche {String(p.noche.consignas.temperatura.objetivo_c).replace(".", ",")} °C desde las{" "}
+                        · de noche{" "}
+                        {regula(p.noche.consignas, "temperatura")
+                          ? `${String(p.noche.consignas.temperatura.objetivo_c).replace(".", ",")} °C`
+                          : "temperatura sin regular"}{" "}
+                        desde las{" "}
                         {hora(p.noche.noche_desde_min)} hasta las {hora(p.noche.dia_desde_min)}
                       </span>
                     ) : null}

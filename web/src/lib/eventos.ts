@@ -5,7 +5,8 @@
 import type { DatabaseSync } from "node:sqlite";
 import { nombreSalida, type Ajustes, type CalibracionCo2, type Consignas, type IdActuador, type ModoManual } from "./api-estacion/tipos";
 import { cambiosDeAjustes, describirCambiosAjustes } from "./ajustes-formulario";
-import { CAMPOS, formatearValor } from "./consignas-formulario";
+import { LAZOS, regula } from "./api-estacion/consignas";
+import { CAMPOS, CONMUTADORES, etiquetaDe, formatearValor } from "./consignas-formulario";
 import { db as dbCompartida } from "./db";
 import { avisarCambio } from "./en-vivo-servidor";
 
@@ -174,9 +175,15 @@ export function listarEventos(
 export function cambiosDeConsignas(
   anteriores: Consignas,
   nuevas: Consignas,
-): { anterior: Record<string, number>; nuevo: Record<string, number> } {
-  const anterior: Record<string, number> = {};
-  const nuevo: Record<string, number> = {};
+): { anterior: Record<string, number | boolean>; nuevo: Record<string, number | boolean> } {
+  const anterior: Record<string, number | boolean> = {};
+  const nuevo: Record<string, number | boolean> = {};
+  // Un lazo que se apaga o se vuelve a regular (firmware con la capacidad `lazos_apagables`).
+  for (const lazo of LAZOS) {
+    if (regula(anteriores, lazo) === regula(nuevas, lazo)) continue;
+    anterior[`${lazo}.regular`] = regula(anteriores, lazo);
+    nuevo[`${lazo}.regular`] = regula(nuevas, lazo);
+  }
   for (const c of CAMPOS) {
     const a = (anteriores[c.grupo] as unknown as Record<string, number>)[c.campo];
     const b = (nuevas[c.grupo] as unknown as Record<string, number>)[c.campo];
@@ -203,8 +210,10 @@ export function anotarCambioConsignas(
   const rutas = Object.keys(nuevo);
   if (rutas.length === 0) return null;
   const partes = rutas.map((ruta) => {
+    const lazo = LAZOS.find((l) => ruta === `${l}.regular`);
+    if (lazo) return `${etiquetaDe(lazo)}: ${CONMUTADORES[lazo][nuevo[ruta] ? "encendido" : "apagado"]}`;
     const c = CAMPOS.find((x) => x.ruta === ruta)!;
-    return `${c.etiqueta} ${formatearValor(anterior[ruta])} → ${formatearValor(nuevo[ruta])} ${c.unidad}`;
+    return `${c.etiqueta} ${formatearValor(anterior[ruta] as number)} → ${formatearValor(nuevo[ruta] as number)} ${c.unidad}`;
   });
   return anotarEvento(
     estacionId,

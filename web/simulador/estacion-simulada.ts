@@ -48,7 +48,8 @@ import {
   type ModeloComposicion,
   type SalidaModelo,
 } from "../src/lib/api-estacion/composicion";
-import { CONSIGNAS_DE_FABRICA, combinarYValidar, sinRafagas } from "../src/lib/api-estacion/consignas";
+import { CONSIGNAS_DE_FABRICA, combinarYValidar, regula, sinLazos, sinRafagas } from "../src/lib/api-estacion/consignas";
+import { MOTIVO_SIN_REGULAR, consignasParaAnterior } from "./lazos-apagables";
 import {
   CAPACIDAD_RAFAGAS_CAJA,
   RAFAGA_CAJA_DE_FABRICA,
@@ -321,6 +322,13 @@ export interface OpcionesSimulador {
    * ignora. También lo hacen `sinCambiarClave` y los anteriores.
    */
   sinPiezasAusentes?: boolean;
+  /**
+   * Imita un firmware anterior al 0.32.0: sin la capacidad `lazos_apagables`. Las consignas y
+   * `ciclo.noche` no traen `regular` (un `PUT` con él responde `422`) y los rangos son los de
+   * antes. Unas consignas guardadas que no entendería se leen como las dejó el 0.32.0 para él
+   * (docs/api.md, «Volver a un firmware anterior al 0.32.0»). También lo hacen `sinPiezasAusentes` y los anteriores.
+   */
+  sinLazosApagables?: boolean;
   /**
    * La caja no lleva los dos atomizadores de siempre (`salidas.atomizador_a` y `atomizador_b`
    * con `instalada: false`), como si estuviera guardado en la composición: solo sin nada válido
@@ -721,6 +729,8 @@ export class EstacionSimulada {
    * instalar en `PUT /api/composicion`. Lo que falta es lo de `modeloEnPines` (lo del arranque).
    */
   readonly conPiezasAusentes: boolean;
+  /** Lazos que se apagan con `regular: false` (capacidad `lazos_apagables`, firmware 0.32.0; opción `sinLazosApagables`). */
+  readonly conLazosApagables: boolean;
   /** Para los tests: la «NVS» no deja guardar el cambio de contraseña. */
   falloAlGuardarClave = false;
   /** Intentos fallidos seguidos de `PUT /api/clave` y desde cuándo (uptime_s) está frenada. */
@@ -968,6 +978,11 @@ export class EstacionSimulada {
     this.conCambiarClave = this.conRafagasCaja && !(opciones.sinCambiarClave ?? false);
     // Y las piezas que la caja no lleva, después de `PUT /api/clave`.
     this.conPiezasAusentes = this.conCambiarClave && !(opciones.sinPiezasAusentes ?? false);
+    // Y los lazos que se apagan, después de las piezas que la caja no lleva.
+    this.conLazosApagables = this.conPiezasAusentes && !(opciones.sinLazosApagables ?? false);
+    if (!this.conLazosApagables && this.funciones.ciclo) {
+      this.funciones.ciclo.noche = sinLazos(this.funciones.ciclo.noche);
+    }
     if (this.conRafagasCaja && this.funciones.ciclo) {
       this.funciones.ciclo.noche = sinRafagas(this.funciones.ciclo.noche);
     }
@@ -1042,8 +1057,9 @@ export class EstacionSimulada {
     const archivo = this.archivoConsignas;
     // Lo que falte en el archivo se toma de fábrica, como el firmware con lo que dejó en
     // NVS una versión anterior a las ráfagas.
-    const fabrica =
+    const conLazos =
       this.conRafagas && !this.conRafagasCaja ? structuredClone(CONSIGNAS_DE_FABRICA) : sinRafagas(CONSIGNAS_DE_FABRICA);
+    const fabrica = this.conLazosApagables ? conLazos : sinLazos(conLazos);
     if (!archivo || !existsSync(archivo)) return fabrica;
     try {
       const guardado = JSON.parse(readFileSync(archivo, "utf8"));
@@ -1056,8 +1072,8 @@ export class EstacionSimulada {
         delete guardado.humedad.rafaga_s;
         delete guardado.humedad.reposo_s;
       }
-      const r = combinarYValidar(fabrica, guardado);
-      if (r.ok) return r.consignas;
+      const r = combinarYValidar(conLazos, guardado);
+      if (r.ok) return this.conLazosApagables ? r.consignas : consignasParaAnterior(r.consignas);
       console.warn(`[simulador] ${archivo} no tiene consignas válidas; se usan las de fábrica`);
     } catch (e) {
       console.warn(`[simulador] No se puede leer ${archivo} (${(e as Error).message}); se usan las de fábrica`);
@@ -1666,6 +1682,7 @@ export class EstacionSimulada {
         ...(this.conCorreccionSustrato ? [CAPACIDADES.correccion_sustrato] : []),
         ...(this.conCambiarClave ? [CAPACIDADES.cambiar_clave] : []),
         ...(this.conPiezasAusentes ? [CAPACIDADES.piezas_ausentes] : []),
+        ...(this.conLazosApagables ? [CAPACIDADES.lazos_apagables] : []),
       ],
       ...(this.conOta
         ? { ota: { habilitado: this.claveOta !== null, particion: this.particion, confirmado: !this.otaAPrueba } }
@@ -2743,7 +2760,9 @@ export class EstacionSimulada {
     const hayHumedad = [atomizador_a, atomizador_b, ...this.extras.filter((e) => e.funcion === "humedad").map((e) => e.a)].some(
       (a) => a.instalado,
     );
-    const conRafagas = sht && reposo_s > 0 && hayHumedad;
+    // Un lazo apagado en las consignas no pide nada: sus salidas, con `sin_regular`.
+    const regulaHumedad = regula(c, "humedad");
+    const conRafagas = sht && reposo_s > 0 && hayHumedad && regulaHumedad;
     // Lo que hicieron los atomizadores desde el ciclo anterior. A mano o en una prueba, la
     // medida no vale. Tampoco con un ventilador de extracción en marcha (la renovación del
     // arranque y las periódicas, el CO₂, a mano o en prueba): seca la caja mientras se mide.
@@ -2792,6 +2811,10 @@ export class EstacionSimulada {
         continue;
       }
       if (enPrueba(a, c.tiempos_maximos.atomizadores_s)) continue;
+      if (!regulaHumedad) {
+        this.mandar(a, false, "", MOTIVO_SIN_REGULAR, c.tiempos_maximos.atomizadores_s, dt);
+        continue;
+      }
       if (!sht) {
         this.mandar(a, false, "", "fallo_sensor", c.tiempos_maximos.atomizadores_s, dt);
         continue;
@@ -2822,6 +2845,8 @@ export class EstacionSimulada {
     for (const a of [calentador, ...deFuncion("calor")]) {
       if (enPrueba(a, c.tiempos_maximos.calentador_s, techo)) {
         // Lo manda la prueba.
+      } else if (!regula(c, "temperatura")) {
+        this.mandar(a, false, "", MOTIVO_SIN_REGULAR, c.tiempos_maximos.calentador_s, dt);
       } else if (!sht) {
         this.mandar(a, false, "", "fallo_sensor", c.tiempos_maximos.calentador_s, dt);
       } else {
@@ -2838,18 +2863,20 @@ export class EstacionSimulada {
     // CO₂ y renovación. Sin SCD40 (caído o porque la caja no lo lleva), solo el ciclo de
     // renovación. El ventilador de siempre que la caja no lleva no enciende (`mandar` no lo
     // toca) y la renovación y el CO₂ siguen con los de extracción añadidos.
-    if (scd) {
+    if (scd && regula(c, "co2")) {
       if (this.co2_ppm > c.co2.maximo_ppm) this.ventiladorPorCo2 = true;
       else if (this.co2_ppm < c.co2.maximo_ppm - 100) this.ventiladorPorCo2 = false;
     } else {
       this.ventiladorPorCo2 = false;
     }
+    const renueva = regula(c, "renovacion");
+    const parado = regula(c, "co2") || renueva ? "en_consigna" : MOTIVO_SIN_REGULAR;
     // Los ventiladores añadidos siguen al de siempre (CO₂ y renovación), cada uno con sus guardas.
     const extraccion = () => {
       for (const a of deFuncion("extraccion")) {
         if (enPrueba(a, c.tiempos_maximos.ventilador_s)) continue;
         const quiere = this.ventiladorPorCo2 || this.enRenovacion;
-        this.mandar(a, quiere, this.ventiladorPorCo2 ? "co2_alto" : "renovacion", "en_consigna", c.tiempos_maximos.ventilador_s, dt);
+        this.mandar(a, quiere, this.ventiladorPorCo2 ? "co2_alto" : "renovacion", parado, c.tiempos_maximos.ventilador_s, dt);
       }
     };
     // Con el ventilador en prueba, la renovación que tocaba empezar espera a que termine.
@@ -2857,15 +2884,17 @@ export class EstacionSimulada {
       extraccion();
       return null;
     }
-    const enCiclo = this.uptime_s - this.renovacionDesde_s;
-    if (enCiclo >= c.renovacion.periodo_s || this.renovacionPendiente) this.renovacionDesde_s = this.uptime_s;
-    this.renovacionPendiente = false;
-    this.enRenovacion = this.uptime_s - this.renovacionDesde_s < c.renovacion.duracion_s;
+    if (renueva) {
+      const enCiclo = this.uptime_s - this.renovacionDesde_s;
+      if (enCiclo >= c.renovacion.periodo_s || this.renovacionPendiente) this.renovacionDesde_s = this.uptime_s;
+      this.renovacionPendiente = false;
+    }
+    this.enRenovacion = renueva && this.uptime_s - this.renovacionDesde_s < c.renovacion.duracion_s;
     this.mandar(
       ventilador,
       this.ventiladorPorCo2 || this.enRenovacion,
       this.ventiladorPorCo2 ? "co2_alto" : "renovacion",
-      "en_consigna",
+      parado,
       c.tiempos_maximos.ventilador_s,
       dt,
     );

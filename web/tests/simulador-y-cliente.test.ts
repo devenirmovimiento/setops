@@ -38,7 +38,7 @@ describe("cliente contra el simulador", () => {
 
   it("anuncia sus capacidades en la info y su MAC en el estado", async () => {
     const info = await cliente.info();
-    expect(info.capacidades).toEqual(["consignas", "ota", "diagnostico", "ajustes", "calibracion_co2", "pausa", "prueba", "fuera_de_servicio", "rafagas_caja", "historial", "nombre", "registro", "deposito", "sustrato", "ventilador_pwm", "polaridad", "prueba_fuera_de_servicio", "placa", "correccion_sht45", "composicion", "composicion_pines", "salidas_extra", "hora", "luz", "recirculacion", "rellenado", "manual", "nvs", "autoajuste_rafaga", "diagnostico_red", "ciclo", "correccion_sustrato", "cambiar_clave", "piezas_ausentes"]);
+    expect(info.capacidades).toEqual(["consignas", "ota", "diagnostico", "ajustes", "calibracion_co2", "pausa", "prueba", "fuera_de_servicio", "rafagas_caja", "historial", "nombre", "registro", "deposito", "sustrato", "ventilador_pwm", "polaridad", "prueba_fuera_de_servicio", "placa", "correccion_sht45", "composicion", "composicion_pines", "salidas_extra", "hora", "luz", "recirculacion", "rellenado", "manual", "nvs", "autoajuste_rafaga", "diagnostico_red", "ciclo", "correccion_sustrato", "cambiar_clave", "piezas_ausentes", "lazos_apagables"]);
     const estado = await cliente.estado();
     expect(estado.mac).toBe(info.mac);
   });
@@ -72,7 +72,7 @@ describe("cliente contra el simulador", () => {
 
   it("cambia consignas parcialmente y devuelve las completas", async () => {
     const nuevas = await cliente.cambiarConsignas({ humedad: { objetivo_pct: 92 } });
-    expect(nuevas.humedad).toEqual({ objetivo_pct: 92, banda_pct: 5 });
+    expect(nuevas.humedad).toEqual({ objetivo_pct: 92, banda_pct: 5, regular: true });
     expect((await cliente.consignas()).humedad.objetivo_pct).toBe(92);
   });
 

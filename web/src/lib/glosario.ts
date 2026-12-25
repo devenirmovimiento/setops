@@ -52,7 +52,7 @@ export const TERMINOS = [
     breve:
       "Lo que se le pide a la estación: un objetivo con su banda para la humedad y la temperatura, un máximo para el CO₂ y cada cuánto renovar el aire.",
     explicacion:
-      "Las consignas viven en la placa: la estación las cumple aunque la web esté apagada. Se cambian a mano en «Consignas» o solas, al cambiar de fase un cultivo con receta que manda en la caja.",
+      "Las consignas viven en la placa: la estación las cumple aunque la web esté apagada. Se cambian a mano en «Consignas» o solas, al cambiar de fase un cultivo con receta que manda en la caja. Desde el firmware 0.32.0 cada una se puede dejar sin regular: la caja la mide, pero no actúa ni avisa por ella.",
     usos: [
       { texto: "Consignas de una estación", href: "/estaciones" },
       { texto: "Panel de inicio, «Cambiar consignas»", href: rutaInicio() },

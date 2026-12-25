@@ -67,9 +67,9 @@ describe("simulador del firmware 0.29.0 (conRafagasCaja)", () => {
     expect(orden.indexOf("atomizadores_rafaga_s")).toBe(orden.indexOf("atomizadores_autoajuste") + 1);
 
     const consignas = await pedir(sim, "GET", "/api/consignas");
-    expect(consignas.cuerpo.humedad).toEqual({ objetivo_pct: 90, banda_pct: 5 });
+    expect(consignas.cuerpo.humedad).toEqual({ objetivo_pct: 90, banda_pct: 5, regular: true });
     const funciones = await pedir(sim, "GET", "/api/funciones");
-    expect(funciones.cuerpo.ciclo!.noche.humedad).toEqual({ objetivo_pct: 90, banda_pct: 5 });
+    expect(funciones.cuerpo.ciclo!.noche.humedad).toEqual({ objetivo_pct: 90, banda_pct: 5, regular: true });
   });
 
   it("sin la opción imita el firmware anterior: rafagas y la ráfaga en las consignas", async () => {
@@ -169,9 +169,9 @@ describe("simulador del firmware 0.29.0 (conRafagasCaja)", () => {
     writeFileSync(archivoAjustes, JSON.stringify({ altitud_m: 300 }));
     const e = new EstacionSimulada({ nombre: "caja1", archivoConsignas, archivoAjustes, conRafagasCaja: true });
     expect(e.rafagaCaja).toEqual({ atomizadores_rafaga_s: 15, atomizadores_reposo_s: 45 });
-    expect(e.consignas.humedad).toEqual({ objetivo_pct: 88, banda_pct: 5 });
+    expect(e.consignas.humedad).toEqual({ objetivo_pct: 88, banda_pct: 5, regular: true });
     // Y queda guardado: las consignas sin la ráfaga y los ajustes con ella.
-    expect(JSON.parse(readFileSync(archivoConsignas, "utf8")).humedad).toEqual({ objetivo_pct: 88, banda_pct: 5 });
+    expect(JSON.parse(readFileSync(archivoConsignas, "utf8")).humedad).toEqual({ objetivo_pct: 88, banda_pct: 5, regular: true });
     expect(JSON.parse(readFileSync(archivoAjustes, "utf8"))).toMatchObject({
       altitud_m: 300,
       atomizadores_rafaga_s: 15,
@@ -188,7 +188,7 @@ describe("simulador del firmware 0.29.0 (conRafagasCaja)", () => {
     writeFileSync(archivoConsignas, JSON.stringify(CONSIGNAS_DE_FABRICA)); // rafaga_s 120, reposo_s 0
     const e = new EstacionSimulada({ nombre: "caja1", archivoConsignas, conRafagasCaja: true });
     expect(e.rafagaCaja).toEqual(RAFAGA_CAJA_DE_FABRICA);
-    expect(JSON.parse(readFileSync(archivoConsignas, "utf8")).humedad).toEqual({ objetivo_pct: 90, banda_pct: 5 });
+    expect(JSON.parse(readFileSync(archivoConsignas, "utf8")).humedad).toEqual({ objetivo_pct: 90, banda_pct: 5, regular: true });
   });
 
   it("la migración recorta el reposo a la pausa más corta menos 1", () => {

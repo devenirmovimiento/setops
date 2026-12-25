@@ -149,10 +149,10 @@ Estado en vivo de una estación. `404` (`{"error":"no_encontrada",…}`) si no e
   "pausa": { "activa": false, "restante_s": 0 },
   "fallos": [],
   "consignas": {
-    "humedad": { "objetivo_pct": 90, "banda_pct": 5 },
-    "co2": { "maximo_ppm": 800 },
-    "temperatura": { "objetivo_c": 21, "banda_c": 1.5 },
-    "renovacion": { "periodo_s": 900, "duracion_s": 60 },
+    "humedad": { "objetivo_pct": 90, "banda_pct": 5, "regular": true },
+    "co2": { "maximo_ppm": 800, "regular": true },
+    "temperatura": { "objetivo_c": 21, "banda_c": 1.5, "regular": true },
+    "renovacion": { "periodo_s": 900, "duracion_s": 60, "regular": true },
     "tiempos_maximos": { "atomizadores_s": 120, "ventilador_s": 900, "calentador_s": 600, "pausa_s": 300 }
   },
   "consignas_leidas_en": "2026-12-04T11:59:30.000Z",
@@ -211,7 +211,7 @@ Estado en vivo de una estación. `404` (`{"error":"no_encontrada",…}`) si no e
 | `actuadores` | Uno por actuador, con su `motivo` (los códigos de [api.md](api.md): `en_consigna`, `bajo_consigna`, `renovacion`, `co2_alto`, `tiempo_maximo`, `sin_efecto`, `pausa`, `prueba`, `fallo_sensor`, `no_instalado`…). `potencia_pct` solo en el ventilador. Vacío si la estación no ha respondido nunca. |
 | `pausa` | Pausa de mantenimiento; `null` si el firmware no la tiene o no hay dato. |
 | `fallos` | Sensores que fallan y actuadores sin efecto (`sensor`, `codigo`, `mensaje`). |
-| `consignas` | Las de la estación, con la misma forma que `GET /api/consignas` de [api.md](api.md); se releen cada minuto. `null` si aún no se han leído. |
+| `consignas` | Las de la estación, con la misma forma que `GET /api/consignas` de [api.md](api.md); se releen cada minuto. `regular`, solo con un firmware 0.32.0 o posterior: `false` si esa variable no se regula. `null` si aún no se han leído. |
 | `avisos` | Lo que el panel muestra como aviso (desconexión, sensor sin lectura, riesgo de condensación…): `tipo`, `mensaje` y `grave`. No son alertas: no se notifican. |
 | `sustrato` | Sonda de temperatura del sustrato: `ok` y `temperatura_c` (`null` si la sonda no está bien: nunca su último valor). `null` si la caja no la lleva o el firmware no la conoce. |
 | `deposito` | Sensor de nivel del depósito: `ok` (`null` sin lectura) y `sin_agua` (`true` si el flotador no detecta agua). `null` si la caja no lo lleva instalado. |

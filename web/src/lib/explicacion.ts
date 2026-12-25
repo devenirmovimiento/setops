@@ -4,6 +4,7 @@
 // Función pura: no lee nada ni pide nada a la placa. Sin consignas leídas no cita umbrales.
 
 import { duracion } from "./duracion";
+import { regula } from "./api-estacion/consignas";
 import { textoMinuto } from "./api-estacion/funciones";
 import { textoCausaBloqueo } from "./api-estacion/rellenado";
 import {
@@ -29,7 +30,7 @@ export const REPOSO_AUTOAJUSTE_S = 60;
 /**
  * Cómo pintar la frase: `activo`, la salida trabaja; `normal`, parada porque no hace
  * falta; `alerta`, parada por una salvaguarda (tiempo máximo, sin efecto, sin agua, sensor caído);
- * `detenido`, parada a propósito (pausa, fuera de servicio, prueba, sin lazo, no instalada).
+ * `detenido`, parada a propósito (pausa, fuera de servicio, prueba, sin lazo o con él apagado, no instalada).
  */
 export type TonoExplicacion = "activo" | "normal" | "alerta" | "detenido";
 
@@ -181,9 +182,14 @@ function variable(c: "atomizador" | "calentador", ctx: ContextoExplicacion) {
   };
 }
 
-/** «; renueva el aire 60 s cada 15 min», o nada sin consignas. */
+/** El ventilador no mira el CO₂: la caja no lleva su sensor o las consignas no le ponen límite. */
+function sinLazoCo2(ctx: Pick<ContextoExplicacion, "sinCo2" | "consignas">): boolean {
+  return ctx.sinCo2 === true || !regula(ctx.consignas, "co2");
+}
+
+/** «; renueva el aire 60 s cada 15 min», o nada sin consignas o sin renovación periódica. */
 function renovacion(ctx: ContextoExplicacion): string {
-  const r = ctx.consignas?.renovacion;
+  const r = regula(ctx.consignas, "renovacion") ? ctx.consignas?.renovacion : null;
   return r ? `; renueva el aire ${duracion(r.duracion_s)} cada ${duracion(r.periodo_s)}` : "";
 }
 
@@ -328,6 +334,7 @@ function falloSensor(c: Clase, ctx: ContextoExplicacion): string {
         ? `falla ${variable(c, ctx).sensor}`
         : "falla el sensor del que depende";
   if (c === "ventilador") {
+    if (!regula(ctx.consignas, "renovacion")) return `Parado porque ${causa}, y sin renovación periódica no enciende`;
     const r = ctx.consignas?.renovacion;
     const ciclo = r ? `: solo renueva el aire ${duracion(r.duracion_s)} cada ${duracion(r.periodo_s)}` : ": solo hace la renovación periódica";
     return `Parado entre renovaciones porque ${causa}${ciclo}`;
@@ -367,8 +374,8 @@ export const FORMA_ESTADO_SALIDA: Record<EstadoSalida, string> = {
 export function motivoBreve(
   id: string,
   a: Pick<EstadoActuador, "motivo" | "funcion" | "instalado">,
-  /** El contexto de la caja, si se tiene: sin sensor de CO₂ (`sinCo2`), el ventilador parado no dice «CO₂ en consigna». */
-  ctx?: Pick<ContextoExplicacion, "sinCo2">,
+  /** El contexto de la caja, si se tiene: sin sensor o sin límite de CO₂, el ventilador parado no dice «CO₂ en consigna». */
+  ctx?: Pick<ContextoExplicacion, "sinCo2" | "consignas">,
 ): string {
   const c = clase(id, a.funcion);
   if (!a.instalado) return "no instalada";
@@ -376,7 +383,7 @@ export function motivoBreve(
     case "en_consigna":
       if (c === "recirculacion") return "entre ciclos";
       if (c === "bomba") return "hay agua";
-      if (c === "ventilador") return ctx?.sinCo2 ? "entre renovaciones" : "CO₂ en consigna";
+      if (c === "ventilador") return ctx && sinLazoCo2(ctx) ? "entre renovaciones" : "CO₂ en consigna";
       return "en consigna";
     case "bajo_consigna":
       return c === "calentador" ? "temperatura baja" : c === "atomizador" ? "humedad baja" : "bajo consigna";
@@ -406,6 +413,8 @@ export function motivoBreve(
       return "sensor caído";
     case "no_instalado":
       return "no instalada";
+    case "sin_regular":
+      return c === "ventilador" ? "sin límite ni renovación" : "sin regular";
     case "horario":
       return "en su horario";
     case "fuera_de_horario":
@@ -437,11 +446,13 @@ export function explicarActuador(id: string, a: EstadoActuador, ctx: ContextoExp
 
     case "en_consigna":
       if (c === "atomizador" || c === "calentador") return { frase: enFranja(c, ctx), tono: "normal" };
-      if (c === "ventilador" && ctx.sinCo2) {
-        // Sin SCD40 no hay lazo de CO₂ (docs/api.md, «Piezas que la caja no lleva»): solo renueva por tiempo.
+      if (c === "ventilador" && sinLazoCo2(ctx)) {
+        // Sin SCD40 (docs/api.md, «Piezas que la caja no lleva») o sin límite, no hay lazo de CO₂: solo renueva por tiempo.
+        const porque = ctx.sinCo2 ? "la caja no lleva sensor de CO₂" : "el CO₂ no tiene límite";
+        if (!regula(ctx.consignas, "renovacion")) return { frase: `Parado: ${porque} ni hay renovación periódica`, tono: "normal" };
         const r = ctx.consignas?.renovacion;
         const ciclo = r ? `renueva el aire ${duracion(r.duracion_s)} cada ${duracion(r.periodo_s)}` : "solo hace la renovación periódica";
-        return { frase: `Parado entre renovaciones: la caja no lleva sensor de CO₂ y ${ciclo}`, tono: "normal" };
+        return { frase: `Parado entre renovaciones: ${porque} y ${ciclo}`, tono: "normal" };
       }
       if (c === "ventilador") {
         const maximo = ctx.consignas?.co2.maximo_ppm;
@@ -548,6 +559,19 @@ export function explicarActuador(id: string, a: EstadoActuador, ctx: ContextoExp
           : `Apagado aunque está encendido a mano: la temperatura pasa de ${TEMPERATURA_TECHO_MANUAL_C} °C; vuelve a encender solo al bajar de ${vuelta}`,
         tono: "alerta",
       };
+    }
+
+    case "sin_regular": {
+      // El lazo apagado en las consignas (docs/api.md, «Lazos que se pueden apagar»).
+      const frase =
+        c === "atomizador"
+          ? "Apagado: las consignas dicen que no se regule la humedad; su medida es solo informativa"
+          : c === "calentador"
+            ? "Apagado: las consignas dicen que no se regule la temperatura; su medida es solo informativa"
+            : c === "ventilador"
+              ? "Parado: las consignas no ponen límite de CO₂ ni renovación periódica"
+              : "Apagado: las consignas dicen que no se regule";
+      return { frase, tono: "detenido" };
     }
 
     case "fallo_sensor":
