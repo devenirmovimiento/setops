@@ -22,6 +22,7 @@ import { listarProgramaciones } from "./programaciones";
 import { faseDelCultivo, resumenReceta, type PlantillaTarea, type Receta } from "./recetas";
 import type { ConsignasPerfil } from "./consignas-formulario";
 import { sumarDias } from "./tareas";
+import { TIPO_POR_DEFECTO, conArticulo, deTermino, leerTipoCultivo, mayuscula, vocabulario, type TipoCultivo } from "./tipo-cultivo";
 
 export type PasoAsistente = "que" | "como" | "donde" | "con-que" | "resumen";
 
@@ -44,6 +45,8 @@ export function indicePaso(paso: PasoAsistente): number {
 
 /** Lo elegido hasta ahora. Los textos van tal cual se escribieron; se validan al pasar de paso. */
 export interface EstadoAsistente {
+  /** Tipo de cultivo (src/lib/tipo-cultivo.ts): se elige lo primero, antes de la especie. */
+  tipo: TipoCultivo;
   especie: string;
   nombre: string;
   /** `AAAA-MM-DD`. */
@@ -84,6 +87,7 @@ export function leerAsistente(p: Parametros, inicioPorDefecto: string): EstadoAs
     if (v) gastos[Number(m[1])] = v;
   }
   return {
+    tipo: leerTipoCultivo(uno(p, "tipo")),
     // En «Qué», las especies del catálogo son opciones (`especie`) y la de «Otra» va vacía:
     // entonces cuenta lo escrito en `especie_otra`.
     especie: uno(p, "especie") || uno(p, "especie_otra"),
@@ -111,7 +115,7 @@ export function leerAsistente(p: Parametros, inicioPorDefecto: string): EstadoAs
 
 /** Los campos de cada paso: los que su formulario enseña y los demás llevan ocultos. */
 const CAMPOS_PASO: Record<PasoAsistente, (clave: string) => boolean> = {
-  que: (c) => c === "especie" || c === "nombre" || c === "inicio",
+  que: (c) => c === "tipo" || c === "especie" || c === "nombre" || c === "inicio",
   como: (c) => c === "receta",
   donde: (c) => c === "estacion",
   "con-que": (c) =>
@@ -138,6 +142,8 @@ export function camposAsistente(e: EstadoAsistente, excepto?: PasoAsistente): [s
     ["notas", e.notas],
     ["origen_tipo", e.origen.tipo],
   ];
+  // El tipo solo se escribe si no es el de por defecto: sin él, se lee como seta.
+  if (e.tipo !== TIPO_POR_DEFECTO) pares.unshift(["tipo", e.tipo]);
   // La receta se escribe también vacía: «sin receta» es una elección.
   if (e.receta !== null) pares.push(["receta", e.receta]);
   if (e.origen.tipo === "cultivo") {
@@ -396,9 +402,12 @@ export function erroresPaso(paso: PasoAsistente, e: EstadoAsistente, ctx: Contex
       );
     }
   } else if (paso === "con-que") {
-    if (e.sustrato.trim().length > LONGITUD_MAXIMA.sustrato) errores.push(`El sustrato no puede pasar de ${LONGITUD_MAXIMA.sustrato} caracteres.`);
+    const { sustrato } = vocabulario(e.tipo);
+    if (e.sustrato.trim().length > LONGITUD_MAXIMA.sustrato) {
+      errores.push(`${mayuscula(conArticulo(sustrato))} no puede pasar de ${LONGITUD_MAXIMA.sustrato} caracteres.`);
+    }
     const g = leerGramos(e.sustrato_g);
-    if (Number.isNaN(g) || (g !== null && g <= 0)) errores.push("El peso del sustrato tiene que ser un número de gramos mayor que 0.");
+    if (Number.isNaN(g) || (g !== null && g <= 0)) errores.push(`El peso ${deTermino(sustrato)} tiene que ser un número de gramos mayor que 0.`);
     if (e.notas.length > LONGITUD_MAXIMA.notas) errores.push(`Las notas no pueden pasar de ${LONGITUD_MAXIMA.notas} caracteres.`);
     if (e.origen.tipo === "cultivo" && (e.origen.cultivo === null || !ctx.origenes.includes(e.origen.cultivo))) {
       errores.push("Elige el cultivo de origen.");

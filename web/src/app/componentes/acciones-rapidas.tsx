@@ -24,6 +24,7 @@ import { Boton } from "@/app/componentes/boton";
 import { Campo } from "@/app/componentes/campo";
 import { Tarjeta } from "./tarjeta";
 import { useAccionFormulario } from "./usar-accion-formulario";
+import { TIPO_POR_DEFECTO, mayuscula, vocabulario, type TipoCultivo } from "@/lib/tipo-cultivo";
 
 const UN_ANO_S = 365 * 24 * 3600;
 
@@ -77,9 +78,11 @@ export function AnotarRapido({
   ultimaOleada,
 }: {
   accion: Extract<IdAccionRapida, "anotar" | "foto" | "cosecha">;
-  cultivo: { id: number; nombre: string };
+  cultivo: { id: number; nombre: string; tipo?: TipoCultivo };
   ultimaOleada: number | null;
 }) {
+  // Cómo se llama la tanda de una cosecha en este cultivo: «oleada» en setas, «corte» en plantas.
+  const { tanda } = vocabulario(cultivo.tipo ?? TIPO_POR_DEFECTO);
   const [estado, enviar, enviando] = useAccionFormulario<EstadoCultivo>(anotarEnDiario);
   const [reduciendo, setReduciendo] = useState(false);
   const hecho = estado?.ok ? mensajeHecho(accion, cultivo.nombre, estado.mensaje) : null;
@@ -141,9 +144,13 @@ export function AnotarRapido({
                 />
               </Campo>
               <Campo
-                etiqueta="Oleada"
-                ayuda={ultimaOleada === null ? "La primera: 1." : `La última apuntada es la ${ultimaOleada}.`}
-                trasEtiqueta={<AyudaTermino clave="oleada" />}
+                etiqueta={mayuscula(tanda.singular)}
+                ayuda={
+                  ultimaOleada === null
+                    ? `${tanda.femenino ? "La primera" : "El primero"}: 1.`
+                    : `${tanda.femenino ? "La última apuntada es la" : "El último apuntado es el"} ${ultimaOleada}.`
+                }
+                trasEtiqueta={<AyudaTermino clave={(cultivo.tipo ?? TIPO_POR_DEFECTO) === TIPO_POR_DEFECTO ? "oleada" : "tipo-cultivo"} />}
               >
                 <input
                   // key: tras apuntar una oleada nueva, propone esa.

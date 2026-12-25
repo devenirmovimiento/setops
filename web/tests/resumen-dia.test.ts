@@ -200,6 +200,7 @@ describe("con datos insuficientes no hay estimación", () => {
     id: 1,
     nombre: "A",
     especie: "shiitake",
+    tipo: "seta",
     ultima_oleada: 2,
     ultima_desde_s: 0,
     dias_desde_ultima,

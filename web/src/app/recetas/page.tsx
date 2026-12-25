@@ -49,6 +49,8 @@ import { Aviso } from "@/app/componentes/aviso";
 import { Tarjeta } from "@/app/componentes/tarjeta";
 import { IlustracionEspecie } from "../componentes/ilustracion";
 import { conRutaBase } from "@/lib/ruta-base";
+import { TIPO_POR_DEFECTO, nombreTipo } from "@/lib/tipo-cultivo";
+import { seEnsenaElTipo } from "../componentes/chip-tipo";
 
 export const dynamic = "force-dynamic";
 
@@ -110,6 +112,7 @@ function valoresDe(r: Receta): ValoresReceta {
   return {
     nombre: r.nombre,
     descripcion: r.descripcion,
+    tipo: r.tipo,
     fases: r.fases.map((f) => ({
       nombre: f.nombre,
       perfil: f.perfil,
@@ -255,7 +258,12 @@ export default async function Recetas({ searchParams }: { searchParams?: Promise
     const valores = id === null ? null : valoresDe(r);
     return (
       <Tarjeta como="li" key={r.id} id={anclaReceta(r.id)} data-receta={r.nombre} data-propia={r.propia ? "" : undefined} titulo={r.nombre} nivel={3}>
-        <p className="meta">{r.propia ? "Propia" : "Predefinida"}{r.descripcion ? ` · ${r.descripcion}` : ""}</p>
+        <p className="meta">
+          {r.propia ? "Propia" : "Predefinida"}
+          {/* El tipo, solo si la receta o algún cultivo no son de setas (chip-tipo.tsx). */}
+          {r.tipo !== TIPO_POR_DEFECTO || seEnsenaElTipo() ? ` · ${nombreTipo(r.tipo).toLowerCase()}` : ""}
+          {r.descripcion ? ` · ${r.descripcion}` : ""}
+        </p>
         {/* Las fases en una línea; el dibujo, sus salidas y sus tareas, al desplegarla. */}
         <Plegable
           forma="titulo"

@@ -55,6 +55,7 @@ import { TIMEOUT_PETICION_MS, recolector } from "@/lib/recolector";
 import { llevarConsignas } from "@/lib/traslado-consignas";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { rutaDeVuelta } from "@/lib/vistas-claves";
+import { esTipoCultivo } from "@/lib/tipo-cultivo";
 
 export interface EstadoCultivo {
   ok: boolean;
@@ -81,8 +82,12 @@ function entero(datos: FormData, campo: string): number {
 function datosCultivo(datos: FormData): DatosCultivo {
   const sustrato_g = leerGramos(datos.get("sustrato_g"));
   if (Number.isNaN(sustrato_g)) throw new CultivoInvalido("El peso del sustrato tiene que ser un número de gramos.");
+  // Sin el campo (un formulario que no lo enseña) no se toca; con él, tiene que ser uno de los tipos.
+  const tipo = datos.has("tipo") ? texto(datos, "tipo").trim() : undefined;
+  if (tipo !== undefined && !esTipoCultivo(tipo)) throw new CultivoInvalido("Ese tipo de cultivo no existe.");
   return {
     nombre: texto(datos, "nombre"),
+    tipo,
     especie: texto(datos, "especie"),
     sustrato: texto(datos, "sustrato"),
     sustrato_g,

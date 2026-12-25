@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import Link from "@/app/componentes/enlace";
 import { nombreSalida } from "@/lib/api-estacion/tipos";
 import { textoAgua, textoEnergia } from "@/lib/actividad";
-import { MOTIVOS_CIERRE, ahoraSegundos, cultivoConTotales, gramos } from "@/lib/cultivos";
+import { ahoraSegundos, cultivoConTotales, gramos } from "@/lib/cultivos";
+import { motivosCierre } from "@/lib/cierre-cultivo";
 import { TAMANOS_FOTO, medidasMiniatura, urlFoto } from "@/lib/fotos-formato";
 import { informeCultivo, type EntradaCronologia } from "@/lib/informe-cultivo";
 import { hayCoste, textoCostePorKilo, textoCosteTotal } from "@/lib/coste-cultivo";
@@ -23,6 +24,8 @@ import { FormularioValoracion } from "../../../componentes/formularios-cultivo";
 import { LineaDeVidaCultivo } from "../../../componentes/linea-de-vida";
 import { InsigniaCultivo, dias, porcentaje } from "../../../componentes/lista-cultivos";
 import { BarrasOleadas, TablaRendimiento } from "../../../componentes/rendimiento-cultivo";
+import { seEnsenaElTipo } from "../../../componentes/chip-tipo";
+import { aplicaModulo, mayuscula, nombreTipo, vocabulario } from "@/lib/tipo-cultivo";
 import { Chip } from "@/app/componentes/chip";
 import { Plegable } from "@/app/componentes/plegable";
 import { Aviso } from "@/app/componentes/aviso";
@@ -67,6 +70,7 @@ export default async function InformeCultivo({ params }: Props) {
   const informe = informeCultivo(Number(id), ahora_s, zona);
   if (!informe) notFound();
   const { cultivo, rendimiento: r, clima } = informe;
+  const voc = vocabulario(cultivo.tipo);
   const fecha = formatoFecha("fecha", zona);
   const fechaHora = formatoFecha("fechaHora", zona);
   const dia = (t: number) => fecha.format(new Date(t * 1000));
@@ -114,6 +118,7 @@ export default async function InformeCultivo({ params }: Props) {
 
         <Bloque clave="ficha" titulo="Ficha" className="bloque-informe" data-informe-bloque="ficha">
           <ListaDatos className="datos-informe">
+            {seEnsenaElTipo() ? <Dato termino="Tipo" data-informe-tipo={cultivo.tipo}>{nombreTipo(cultivo.tipo)}</Dato> : null}
             <Dato termino="Especie">{cultivo.especie || SIN_DATO}</Dato>
             <Dato termino="Receta">{cultivo.receta ? `«${cultivo.receta}»` : "sin receta"}</Dato>
             <Dato termino="Fechas">
@@ -127,14 +132,14 @@ export default async function InformeCultivo({ params }: Props) {
                     .map((e) => `${e.estacion_nombre} (${dia(e.desde)}${e.hasta !== null ? ` – ${dia(e.hasta)}` : " – hoy"})`)
                     .join(" → ")}
             </Dato>
-            <Dato termino="Sustrato">
+            <Dato termino={mayuscula(voc.sustrato.singular)}>
               {cultivo.sustrato || "sin indicar"}
               {cultivo.sustrato_g !== null ? ` (${gramos(cultivo.sustrato_g)})` : ""}
             </Dato>
             <Dato termino="Origen">{informe.origen ?? "sin indicar"}</Dato>
             {informe.cerrado ? (
               <Dato termino="Motivo del cierre" data-informe-motivo={cultivo.cierre_motivo ?? ""}>
-                {cultivo.cierre_motivo ? MOTIVOS_CIERRE[cultivo.cierre_motivo] : "sin indicar"}
+                {cultivo.cierre_motivo ? motivosCierre(cultivo.tipo)[cultivo.cierre_motivo] : "sin indicar"}
               </Dato>
             ) : null}
           </ListaDatos>
@@ -146,14 +151,16 @@ export default async function InformeCultivo({ params }: Props) {
             <Dato termino="Cosechado" data-informe-total>
               {gramos(r.total_g)} en {r.cosechas} {r.cosechas === 1 ? "cosecha" : "cosechas"}
             </Dato>
-            <Dato termino="Eficiencia biológica" data-informe-eficiencia>{porcentaje(r.eficiencia_pct) ?? "sin peso del sustrato"}</Dato>
+            {aplicaModulo(cultivo.tipo, "eficiencia") ? (
+              <Dato termino="Eficiencia biológica" data-informe-eficiencia>{porcentaje(r.eficiencia_pct) ?? "sin peso del sustrato"}</Dato>
+            ) : null}
           </ListaDatos>
           {r.cosechas === 0 ? (
             <EstadoVacio data-sin-cosechas>No se anotó ninguna cosecha.</EstadoVacio>
           ) : (
             <div className="rendimiento-informe">
               <TablaRendimiento rendimiento={r} nombre={cultivo.nombre} fecha={fecha} />
-              <BarrasOleadas oleadas={r.oleadas} id={`barras-informe-${cultivo.id}`} />
+              <BarrasOleadas oleadas={r.oleadas} id={`barras-informe-${cultivo.id}`} tipo={cultivo.tipo} />
             </div>
           )}
         </Bloque>
@@ -352,7 +359,7 @@ export default async function InformeCultivo({ params }: Props) {
           )}
           {informe.cerrado ? (
             <Plegable className="editar-valoracion no-imprimir" data-editar-valoracion resumen={cultivo.cierre_valoracion || cultivo.cierre_motivo ? "Cambiar el motivo o la valoración" : "Escribir el motivo y la valoración"}>
-              <FormularioValoracion id={cultivo.id} motivo={cultivo.cierre_motivo ?? ""} valoracion={cultivo.cierre_valoracion} />
+              <FormularioValoracion id={cultivo.id} motivo={cultivo.cierre_motivo ?? ""} valoracion={cultivo.cierre_valoracion} tipo={cultivo.tipo} />
             </Plegable>
           ) : null}
         </Bloque>

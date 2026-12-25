@@ -27,6 +27,7 @@ import { fechaParaCampo, inicioDelDia, sumarDias, tareasDeMantenimiento, type Ta
 import { TIPOS_TAREA } from "./tareas-formato";
 import { instanteLocal, partesLocales } from "./zona-horaria";
 import { formatoFecha } from "./fechas";
+import { deTermino, nombreTanda, vocabulario, type TipoCultivo } from "./tipo-cultivo";
 
 export type TipoCalendario = "fase" | "tarea" | "cosecha" | "mantenimiento" | "cultivo";
 
@@ -209,6 +210,8 @@ export function carrilesDe(barras: readonly Pick<Barra<unknown>, "carril">[]): n
 interface FilaCultivo {
   id: number;
   nombre: string;
+  /** Con él se nombra la tanda de sus cosechas («oleada», «corte»: src/lib/tipo-cultivo.ts). */
+  tipo: TipoCultivo;
   estacion_id: number;
   inicio: number;
   fin: number | null;
@@ -404,7 +407,7 @@ function cosechas(
       tipo: "cosecha",
       clase: "cosecha",
       titulo: `Cosecha de ${c.nombre}${cuanto}`,
-      detalle: f.oleada === null ? "Sin oleada." : `Oleada ${f.oleada}.`,
+      detalle: `${nombreTanda(vocabulario(c.tipo).tanda, f.oleada === null ? null : Number(f.oleada))}.`,
       dia_s: dia,
       hasta_dia_s: dia,
       hora_s: null,
@@ -426,12 +429,13 @@ function cosechas(
     if (!p.base || p.base.estado === "pasada") continue;
     const c = cultivos.get(p.id);
     if (!c) continue;
+    const { tanda } = vocabulario(c.tipo);
     eventos.push({
       uid: `oleada-${p.id}-${p.ultima_oleada + 1}`,
       tipo: "cosecha",
       clase: "oleada",
-      titulo: `Oleada ${p.ultima_oleada + 1} de ${c.nombre} (estimada)`,
-      detalle: `Entre ${p.base.minimo} y ${p.base.maximo} días después de la primera cosecha de la oleada ${p.ultima_oleada}.`,
+      titulo: `${nombreTanda(tanda, p.ultima_oleada + 1)} de ${c.nombre} (${tanda.femenino ? "estimada" : "estimado"})`,
+      detalle: `Entre ${p.base.minimo} y ${p.base.maximo} días después de la primera cosecha ${deTermino(tanda)} ${p.ultima_oleada}.`,
       dia_s: p.base.desde_s,
       hasta_dia_s: p.base.hasta_s,
       hora_s: null,
@@ -552,7 +556,7 @@ export function eventosCalendario(desde_s: number, hasta_s: number, opciones: Op
     filtro.tipos && filtro.tipos.length > 0 ? filtro.tipos : (Object.keys(TIPOS_CALENDARIO) as TipoCalendario[]),
   );
   const cultivos = new Map(
-    (db.prepare("SELECT id, nombre, estacion_id, inicio, fin FROM cultivos").all() as unknown as FilaCultivo[]).map((c) => [
+    (db.prepare("SELECT id, nombre, tipo, estacion_id, inicio, fin FROM cultivos").all() as unknown as FilaCultivo[]).map((c) => [
       Number(c.id),
       c,
     ]),

@@ -110,6 +110,8 @@ function cultivoApi(c: CultivoConTotales, ahora: number, db: DatabaseSync, zona:
   return {
     id: c.id,
     nombre: c.nombre,
+    // `seta`, `planta`, `brotes` o `propagacion` (src/lib/tipo-cultivo.ts).
+    tipo: c.tipo,
     especie: c.especie,
     receta: c.receta,
     inicio: iso(c.inicio * 1000),
@@ -132,6 +134,8 @@ function cultivoDe(cultivos: ReturnType<typeof cultivosDe>) {
   return {
     id: c.id,
     nombre: c.nombre,
+    // `seta`, `planta`, `brotes` o `propagacion` (src/lib/tipo-cultivo.ts).
+    tipo: c.tipo,
     especie: c.especie,
     receta: c.receta,
     inicio: c.inicio,

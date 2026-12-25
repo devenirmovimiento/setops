@@ -25,6 +25,7 @@ import {
 import { FaltaPerfilDeReceta, TAMANO_MAXIMO_ARCHIVO_RECETA, importarReceta } from "@/lib/recetas-archivo";
 import type { TipoTarea } from "@/lib/tareas-formato";
 import { exigirSesion } from "@/lib/sesion-servidor";
+import type { TipoCultivo } from "@/lib/tipo-cultivo";
 
 /** Lo que se escribió en una fila de tarea plantilla de una fase, tal cual. */
 export interface TareaEscrita {
@@ -59,6 +60,8 @@ export interface TransicionEscrita {
 export interface ValoresReceta {
   nombre: string;
   descripcion: string;
+  /** Tipo de cultivo de la receta (src/lib/tipo-cultivo.ts); sin él, no se toca. */
+  tipo?: string;
   fases: FaseEscrita[];
   /** Sin ninguna escrita, la receta es una lista: cada fase pasa por días a la siguiente. */
   transiciones?: TransicionEscrita[];
@@ -113,7 +116,13 @@ function leerValores(datos: FormData): ValoresReceta {
       nombre: campo("nombre"),
     });
   }
-  return { nombre: texto(datos, "nombre"), descripcion: texto(datos, "descripcion"), fases, transiciones };
+  return {
+    nombre: texto(datos, "nombre"),
+    descripcion: texto(datos, "descripcion"),
+    tipo: datos.has("tipo") ? texto(datos, "tipo") : undefined,
+    fases,
+    transiciones,
+  };
 }
 
 const entero = (v: string): number => (/^\d+$/.test(v) ? Number(v) : NaN);
@@ -159,7 +168,14 @@ function aDatos(v: ValoresReceta): DatosReceta {
           repetir_dias: t.repetir === "" ? null : entero(t.repetir),
         })),
     }));
-  return { nombre: v.nombre, descripcion: v.descripcion, fases, transiciones: escritas.length > 0 ? transiciones : undefined };
+  return {
+    nombre: v.nombre,
+    descripcion: v.descripcion,
+    // Lo que no sea un tipo lo rechaza `validarReceta`.
+    tipo: v.tipo === undefined ? undefined : (v.tipo as TipoCultivo),
+    fases,
+    transiciones: escritas.length > 0 ? transiciones : undefined,
+  };
 }
 
 export async function guardar(_previo: EstadoReceta | null, datos: FormData): Promise<EstadoReceta> {

@@ -242,6 +242,7 @@ describe("tarjeta de la portada", () => {
       id: 3,
       estacion_id: ESTACION.id,
       nombre: "Ostra gris de otoño",
+      tipo: "seta",
       especie: "Pleurotus ostreatus",
       sustrato: "paja",
       sustrato_g: 5000,

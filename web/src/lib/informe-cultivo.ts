@@ -31,6 +31,7 @@ import { costeDeCultivo, type CosteDeCultivo } from "./inventario";
 import { partirTextoFase } from "./nombre-fase";
 import type { ConsumoCultivo } from "./actividad";
 import { formatoFecha } from "@/lib/fechas";
+import { vocabulario } from "./tipo-cultivo";
 
 /** Fotos que entran en el informe, como mucho. */
 export const FOTOS_EN_INFORME = 8;
@@ -137,7 +138,7 @@ export function informeCultivo(
       cronologia.push({
         ts: a.ts,
         tipo: "cosecha",
-        texto: `Cosecha${a.oleada !== null ? `, oleada ${a.oleada}` : ""}${a.peso_g !== null ? `: ${a.peso_g.toLocaleString("es-ES")} g` : ""}`,
+        texto: `Cosecha${a.oleada !== null ? `, ${vocabulario(cultivo.tipo).tanda.singular} ${a.oleada}` : ""}${a.peso_g !== null ? `: ${a.peso_g.toLocaleString("es-ES")} g` : ""}`,
       });
     }
     if (a.tipo === "incidencia") cronologia.push({ ts: a.ts, tipo: "incidencia", texto: a.texto });

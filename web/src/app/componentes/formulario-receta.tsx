@@ -14,6 +14,7 @@ import { TIPOS_TAREA } from "@/lib/tareas-formato";
 import { guardar, type EstadoReceta, type TareaEscrita, type TransicionEscrita, type ValoresReceta } from "../recetas/acciones";
 import { MensajeResultado } from "./compartidos";
 import { Plegable } from "./plegable";
+import { NOMBRES_TIPO, TIPOS_CULTIVO, TIPO_POR_DEFECTO } from "@/lib/tipo-cultivo";
 
 const TAREA_VACIA: TareaEscrita = { titulo: "", tipo: "cultivo", dia: "", repetir: "" };
 const TRANSICION_VACIA: TransicionEscrita = { desde: "", a: "", condicion: "dias", hito_tipo: "", hito_marca: "", vueltas: "", nombre: "" };
@@ -69,6 +70,15 @@ export function FormularioReceta({
             maxLength={300}
             autoComplete="off"
           />
+        </Campo>
+        <Campo etiqueta="Tipo de cultivo" ayuda="Para qué clase de cultivo es la receta.">
+          <select id={campo("tipo")} name="tipo" defaultValue={v.tipo ?? TIPO_POR_DEFECTO}>
+            {TIPOS_CULTIVO.map((t) => (
+              <option key={t} value={t}>
+                {NOMBRES_TIPO[t].nombre}
+              </option>
+            ))}
+          </select>
         </Campo>
       </div>
       <p className="ayuda" id={campo("ayuda")}>

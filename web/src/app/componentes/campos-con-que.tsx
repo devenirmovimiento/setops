@@ -8,6 +8,7 @@ import { useState } from "react";
 import { Campo } from "./campo";
 import { propuestaDeGasto } from "@/lib/inventario-formato";
 import { CamposGasto, type InsumoDelAlta } from "./formularios-inventario";
+import { TIPO_POR_DEFECTO, aplicaModulo, mayuscula, vocabulario, type TipoCultivo } from "@/lib/tipo-cultivo";
 
 export function CamposSustratoYGasto({
   sustrato: inicialSustrato,
@@ -16,7 +17,10 @@ export function CamposSustratoYGasto({
   consumoReceta,
   escritos,
   receta,
+  tipo = TIPO_POR_DEFECTO,
 }: {
+  /** El tipo del cultivo: de él sale cómo se llama en lo que crece (src/lib/tipo-cultivo.ts). */
+  tipo?: TipoCultivo;
   sustrato: string;
   sustratoG: string;
   insumos: InsumoDelAlta[];
@@ -29,21 +33,26 @@ export function CamposSustratoYGasto({
   const [sustrato, setSustrato] = useState(inicialSustrato);
   const [peso, setPeso] = useState(inicialPeso);
   const propuesta = escritos ?? propuestaDeGasto(insumos, consumoReceta, sustrato, peso);
+  const voc = vocabulario(tipo);
   return (
     <>
       <div className="campos">
-        <Campo etiqueta="Sustrato">
+        <Campo etiqueta={mayuscula(voc.sustrato.singular)}>
           <input
             id="sustrato-asistente"
             name="sustrato"
             defaultValue={inicialSustrato}
             onChange={(e) => setSustrato(e.target.value)}
             maxLength={120}
-            placeholder="Paja pasteurizada"
+            placeholder={voc.ejemplos.sustrato}
             autoComplete="off"
           />
         </Campo>
-        <Campo etiqueta="Peso del sustrato" unidad="g" ayuda="Opcional. En seco, para calcular la eficiencia biológica.">
+        <Campo
+          etiqueta={`Peso del ${voc.sustrato.singular}`}
+          unidad="g"
+          ayuda={aplicaModulo(tipo, "eficiencia") ? "Opcional. En seco, para calcular la eficiencia biológica." : "Opcional. En seco."}
+        >
           <input
             id="sustrato_g-asistente"
             name="sustrato_g"

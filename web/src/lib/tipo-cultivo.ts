@@ -1,0 +1,253 @@
+// Tipo de cultivo: qué se cultiva en términos de cómo se habla de ello y de qué módulos de la
+// web le aplican. Es el único sitio que lo decide: los nombres visibles de cada tipo, su
+// vocabulario (cómo se llama cada tanda de cosecha, en qué crece y de dónde sale) y los
+// módulos que solo tienen sentido para algunos (la actividad del micelio y la eficiencia
+// biológica son de setas). La interfaz pregunta aquí en vez de llevar los textos fijos; lo que
+// no aplica a un tipo no se enseña (no «sin datos»: ausente).
+//
+// El tipo se guarda en `cultivos.tipo` y en `recetas.tipo` (migración 52); todo lo anterior
+// es `seta`. Sin dependencias de la base ni de React: lo usan el servidor, los formularios
+// del navegador y los tests.
+
+export type TipoCultivo = "seta" | "planta" | "brotes" | "propagacion";
+
+/** Los tipos, en el orden en que se ofrecen. */
+export const TIPOS_CULTIVO: readonly TipoCultivo[] = ["seta", "planta", "brotes", "propagacion"];
+
+/** El de todo lo que había antes de que hubiera tipos, y el que se supone si no se dice. */
+export const TIPO_POR_DEFECTO: TipoCultivo = "seta";
+
+export interface NombreTipo {
+  /** «Planta», para el chip y los selectores. */
+  nombre: string;
+  /** «Plantas», para los filtros y los títulos. */
+  plural: string;
+  /** Qué entra en el tipo, para quien lo elige. */
+  descripcion: string;
+}
+
+/** Los nombres visibles de cada tipo: solo se escriben aquí. */
+export const NOMBRES_TIPO: Record<TipoCultivo, NombreTipo> = {
+  seta: { nombre: "Seta", plural: "Setas", descripcion: "Hongos sobre sustrato: gírgola, shiitake, melena de león…" },
+  planta: { nombre: "Planta", plural: "Plantas", descripcion: "Hortalizas y aromáticas, de la siembra o el trasplante a la cosecha." },
+  brotes: { nombre: "Brotes", plural: "Brotes", descripcion: "Microgreens y germinados: ciclos cortos de una sola siega." },
+  propagacion: { nombre: "Propagación", plural: "Propagación", descripcion: "Esquejes y plantel: enraizar y sacar plantones." },
+};
+
+export function esTipoCultivo(v: unknown): v is TipoCultivo {
+  return typeof v === "string" && (TIPOS_CULTIVO as readonly string[]).includes(v);
+}
+
+/** El tipo que dice un valor cualquiera (un campo de formulario, una fila antigua); si no vale, el de por defecto. */
+export function leerTipoCultivo(v: unknown): TipoCultivo {
+  return esTipoCultivo(v) ? v : TIPO_POR_DEFECTO;
+}
+
+export function nombreTipo(tipo: TipoCultivo): string {
+  return NOMBRES_TIPO[tipo].nombre;
+}
+
+/** Una palabra del vocabulario con lo que hace falta para concordarla. */
+export interface Termino {
+  singular: string;
+  plural: string;
+  femenino: boolean;
+}
+
+/** De qué manera procede un cultivo de otro (`RelacionOrigen` de src/lib/cultivos.ts). */
+export type RelacionVocabulario = "inoculo" | "division";
+
+export interface Vocabulario {
+  /** Cada tanda de cosecha del mismo cultivo: «oleada» en setas, «corte» en plantas y brotes. */
+  tanda: Termino;
+  /** En qué crece: «sustrato» o «medio de cultivo». */
+  sustrato: Termino;
+  /** De qué sale: «inóculo», «semilla» o «planta madre». */
+  inoculo: Termino;
+  /** Cómo se dice que procede de otro cultivo de la web. */
+  relaciones: Record<RelacionVocabulario, string>;
+  /** Lo mismo en una palabra, delante de un cultivo en el árbol de su linaje («Inoculado: X»). */
+  relacionesCortas: Record<RelacionVocabulario, string>;
+  /** Qué es una tanda, en una frase, para la ayuda del rendimiento. */
+  explicacionTanda: string;
+  /** Ejemplos para los campos vacíos de los formularios. */
+  ejemplos: { nombre: string; especie: string; sustrato: string; lote: string };
+}
+
+const SUSTRATO: Termino = { singular: "sustrato", plural: "sustratos", femenino: false };
+const MEDIO: Termino = { singular: "medio de cultivo", plural: "medios de cultivo", femenino: false };
+const CORTE: Termino = { singular: "corte", plural: "cortes", femenino: false };
+
+/** El vocabulario de cada tipo: solo se escribe aquí. */
+export const VOCABULARIO: Record<TipoCultivo, Vocabulario> = {
+  seta: {
+    tanda: { singular: "oleada", plural: "oleadas", femenino: true },
+    sustrato: SUSTRATO,
+    inoculo: { singular: "inóculo", plural: "inóculos", femenino: false },
+    relaciones: { inoculo: "Inoculado con", division: "División de" },
+    relacionesCortas: { inoculo: "Inoculado", division: "División" },
+    explicacionTanda: "Una oleada es una tanda de setas: tras cosecharla, el sustrato descansa y vuelve a fructificar.",
+    ejemplos: { nombre: "Gírgola, lote 3", especie: "Pleurotus ostreatus", sustrato: "Paja pasteurizada", lote: "Grano PO-2211, cepa HK35" },
+  },
+  planta: {
+    tanda: CORTE,
+    sustrato: MEDIO,
+    inoculo: { singular: "semilla", plural: "semillas", femenino: true },
+    relaciones: { inoculo: "Semilla de", division: "División de" },
+    relacionesCortas: { inoculo: "De semilla", division: "División" },
+    explicacionTanda: "Un corte es una pasada de recolección: tras él, la planta rebrota o sigue madurando fruto.",
+    ejemplos: { nombre: "Albahaca, lote 3", especie: "Ocimum basilicum", sustrato: "Fibra de coco y perlita", lote: "Sobre 2026-04, genovesa" },
+  },
+  brotes: {
+    tanda: CORTE,
+    sustrato: MEDIO,
+    inoculo: { singular: "semilla", plural: "semillas", femenino: true },
+    relaciones: { inoculo: "Semilla de", division: "División de" },
+    relacionesCortas: { inoculo: "De semilla", division: "División" },
+    explicacionTanda: "Un corte es cada siega de la bandeja; lo normal en brotes es que haya uno solo.",
+    ejemplos: { nombre: "Rabanito, bandeja 3", especie: "Raphanus sativus", sustrato: "Manta de cáñamo", lote: "Saco 2026-04, rabanito rosa" },
+  },
+  propagacion: {
+    tanda: { singular: "tanda", plural: "tandas", femenino: true },
+    sustrato: MEDIO,
+    inoculo: { singular: "planta madre", plural: "plantas madre", femenino: true },
+    relaciones: { inoculo: "Esqueje de", division: "División de" },
+    relacionesCortas: { inoculo: "Esqueje", division: "División" },
+    explicacionTanda: "Una tanda es cada grupo de esquejes o plantones que se saca ya enraizado.",
+    ejemplos: { nombre: "Romero, esquejes 3", especie: "Salvia rosmarinus", sustrato: "Turba y perlita", lote: "Madre del invernadero, bancal 2" },
+  },
+};
+
+export function vocabulario(tipo: TipoCultivo): Vocabulario {
+  return VOCABULARIO[tipo];
+}
+
+/**
+ * El vocabulario para hablar de varios cultivos a la vez (una comparación, un tablero): el de
+ * su tipo si todos son del mismo; con tipos mezclados, el de la mayoría de tandas que coinciden
+ * o, si no coinciden, uno neutro («tanda», «medio de cultivo»). Sin cultivos, el de setas.
+ */
+export function vocabularioComun(tipos: Iterable<TipoCultivo>): Vocabulario {
+  const distintos = [...new Set(tipos)];
+  if (distintos.length === 0) return VOCABULARIO[TIPO_POR_DEFECTO];
+  if (distintos.length === 1) return VOCABULARIO[distintos[0]];
+  const primero = VOCABULARIO[distintos[0]];
+  const mismaTanda = distintos.every((t) => VOCABULARIO[t].tanda.singular === primero.tanda.singular);
+  const mismoSustrato = distintos.every((t) => VOCABULARIO[t].sustrato.singular === primero.sustrato.singular);
+  const mismoInoculo = distintos.every((t) => VOCABULARIO[t].inoculo.singular === primero.inoculo.singular);
+  return {
+    tanda: mismaTanda ? primero.tanda : { singular: "tanda", plural: "tandas", femenino: true },
+    sustrato: mismoSustrato ? primero.sustrato : MEDIO,
+    inoculo: mismoInoculo ? primero.inoculo : { singular: "origen", plural: "orígenes", femenino: false },
+    relaciones: mismoInoculo ? primero.relaciones : { inoculo: "Sale de", division: "División de" },
+    relacionesCortas: mismoInoculo ? primero.relacionesCortas : { inoculo: "Sale de", division: "División" },
+    explicacionTanda: mismaTanda ? primero.explicacionTanda : "Una tanda es cada vez que el mismo cultivo vuelve a dar cosecha.",
+    ejemplos: primero.ejemplos,
+  };
+}
+
+/** «Oleada» con la primera en mayúscula. */
+export function mayuscula(texto: string): string {
+  return texto.charAt(0).toLocaleUpperCase("es-ES") + texto.slice(1);
+}
+
+/** «Oleada 2» / «Corte 2», o «Sin oleada» para las cosechas que no la llevan. */
+export function nombreTanda(t: Termino, numero: number | null): string {
+  return numero === null ? `Sin ${t.singular}` : `${mayuscula(t.singular)} ${numero}`;
+}
+
+/** «última oleada» / «último corte». */
+export function ultimaTanda(t: Termino): string {
+  return `${t.femenino ? "última" : "último"} ${t.singular}`;
+}
+
+/** «la 2» / «el 2»: una tanda por su número, ya nombrada antes. */
+export function laTanda(t: Termino, numero: number): string {
+  return `${t.femenino ? "la" : "el"} ${numero}`;
+}
+
+/** «una segunda oleada» / «un segundo corte». */
+export function segundaTanda(t: Termino): string {
+  return t.femenino ? `una segunda ${t.singular}` : `un segundo ${t.singular}`;
+}
+
+/** «la oleada» / «el corte» / «la semilla». */
+export function conArticulo(t: Termino): string {
+  return `${t.femenino ? "la" : "el"} ${t.singular}`;
+}
+
+/** «del sustrato» / «de la semilla». */
+export function deTermino(t: Termino): string {
+  return t.femenino ? `de la ${t.singular}` : `del ${t.singular}`;
+}
+
+/** Módulos de la web que no valen para todos los tipos. */
+export type ModuloCultivo =
+  /** Actividad del micelio: la subida del CO₂ con el ventilador parado (src/lib/micelio.ts). */
+  | "micelio"
+  /** Eficiencia biológica: gramos cosechados por cada 100 g de sustrato seco. */
+  | "eficiencia";
+
+/** Qué módulos aplican a cada tipo: solo se escribe aquí. */
+export const MODULOS_TIPO: Record<TipoCultivo, Record<ModuloCultivo, boolean>> = {
+  seta: { micelio: true, eficiencia: true },
+  planta: { micelio: false, eficiencia: false },
+  brotes: { micelio: false, eficiencia: false },
+  propagacion: { micelio: false, eficiencia: false },
+};
+
+/** Si un módulo aplica a un cultivo de ese tipo. Lo que no aplica no se enseña. */
+export function aplicaModulo(tipo: TipoCultivo, modulo: ModuloCultivo): boolean {
+  return MODULOS_TIPO[tipo][modulo];
+}
+
+/** Si un módulo aplica a alguno de varios cultivos (una columna de una tabla que los mezcla). */
+export function aplicaModuloAAlguno(tipos: Iterable<TipoCultivo>, modulo: ModuloCultivo): boolean {
+  for (const t of tipos) if (MODULOS_TIPO[t][modulo]) return true;
+  return false;
+}
+
+// --- Textos de ayuda (el glosario, src/lib/glosario.ts) ---------------------------------------
+
+/** «plantas y brotes»: los tipos que comparten algo, en una lista para una frase. */
+function listaDeTipos(tipos: readonly TipoCultivo[]): string {
+  const nombres = tipos.map((t) => NOMBRES_TIPO[t].plural.toLowerCase());
+  return nombres.length <= 1 ? nombres.join("") : `${nombres.slice(0, -1).join(", ")} y ${nombres[nombres.length - 1]}`;
+}
+
+/** Los tipos agrupados por cómo llaman a un término: `[["corte", ["planta", "brotes"]], …]`, sin el de setas. */
+function otrosNombres(termino: "tanda" | "sustrato" | "inoculo"): [string, TipoCultivo[]][] {
+  const propio = VOCABULARIO[TIPO_POR_DEFECTO][termino].singular;
+  const grupos = new Map<string, TipoCultivo[]>();
+  for (const t of TIPOS_CULTIVO) {
+    const nombre = VOCABULARIO[t][termino].singular;
+    if (nombre === propio) continue;
+    grupos.set(nombre, [...(grupos.get(nombre) ?? []), t]);
+  }
+  return [...grupos];
+}
+
+/** «En plantas y brotes se llama «corte»; en propagación, «tanda».» */
+export function fraseOtrosNombres(termino: "tanda" | "sustrato" | "inoculo"): string {
+  const grupos = otrosNombres(termino);
+  if (grupos.length === 0) return "";
+  return `${grupos.map(([nombre, tipos], i) => (i === 0 ? `En ${listaDeTipos(tipos)} se llama «${nombre}»` : `en ${listaDeTipos(tipos)}, «${nombre}»`)).join("; ")}.`;
+}
+
+/** «Solo en los cultivos de setas.»: a qué tipos aplica un módulo. */
+export function fraseSoloEn(modulo: ModuloCultivo): string {
+  const con = TIPOS_CULTIVO.filter((t) => MODULOS_TIPO[t][modulo]);
+  return con.length === TIPOS_CULTIVO.length ? "" : `Solo en los cultivos de ${listaDeTipos(con)}: en los demás tipos no se enseña.`;
+}
+
+/** Qué cambia con el tipo, para la entrada «Tipo de cultivo» del glosario. */
+export function explicacionTipos(): string {
+  const tipos = TIPOS_CULTIVO.map((t) => `${NOMBRES_TIPO[t].nombre.toLowerCase()} (${NOMBRES_TIPO[t].descripcion.replace(/\.$/, "").toLowerCase()})`).join("; ");
+  const setas = VOCABULARIO[TIPO_POR_DEFECTO];
+  return [
+    `Hay ${TIPOS_CULTIVO.length}: ${tipos}.`,
+    "Con el tipo cambian las palabras respecto a las de las setas.",
+    ...(["tanda", "sustrato", "inoculo"] as const).map((t) => `${mayuscula(conArticulo(setas[t]))}: ${fraseOtrosNombres(t).replace(/^E/, "e")}`),
+    "La actividad del micelio y la eficiencia biológica solo salen en los cultivos de setas. El tipo se puede corregir en los ajustes del cultivo sin perder nada de lo anotado.",
+  ].join(" ");
+}

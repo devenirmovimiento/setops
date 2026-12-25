@@ -110,6 +110,7 @@ const TABLERO = tableroDeFlujo({
         nombre: "Gírgola por oleadas",
         descripcion: "",
         propia: false,
+        tipo: "seta",
         fases: NODOS_OLEADAS.map((n) => ({ nombre: n.nombre, perfil: n.perfil, dias: n.dias })),
         transiciones: TRANSICIONES_OLEADAS,
       },

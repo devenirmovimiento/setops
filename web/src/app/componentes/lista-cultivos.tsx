@@ -6,6 +6,8 @@ import { Chip } from "@/app/componentes/chip";
 import { formatoFecha } from "@/lib/fechas";
 import { IlustracionEspecie } from "./ilustracion";
 import { ProgresoFase } from "./foco-cultivo";
+import { ChipTipo, seEnsenaElTipo } from "./chip-tipo";
+import { aplicaModuloAAlguno } from "@/lib/tipo-cultivo";
 
 /** Insignia «en curso» o «cerrado» de un cultivo. */
 export function InsigniaCultivo({ enCurso }: { enCurso: boolean }) {
@@ -101,6 +103,13 @@ export function ListaCultivos({
         <>
           <IlustracionEspecie especie={c.especie} tamano="pequena" />{" "}
           <Link href={`/cultivos/${c.id}`}>{c.nombre}</Link> <InsigniaCultivo enCurso={c.fin === null} />
+          {/* Solo si algún cultivo de la web no es de setas (chip-tipo.tsx). */}
+          {seEnsenaElTipo() ? (
+            <>
+              {" "}
+              <ChipTipo tipo={c.tipo} />
+            </>
+          ) : null}
           <span className="meta especie-cultivo">{[c.especie, c.sustrato].filter(Boolean).join(" · ") || "Sin especie ni sustrato"}</span>
         </>
       ),
@@ -171,14 +180,19 @@ export function ListaCultivos({
       celda: (c) =>
         c.cosechas === 0 ? "sin cosechas todavía" : `${c.cosechas} ${c.cosechas === 1 ? "cosecha" : "cosechas"}, ${gramos(c.cosechado_g)}`,
     },
-    {
-      id: "eficiencia",
-      titulo: "Eficiencia",
-      numerica: true,
-      primero: "desc",
-      orden: (c) => c.eficiencia_pct,
-      celda: (c) => porcentaje(c.eficiencia_pct),
-    },
+    // La eficiencia biológica es de setas: sin ninguna en la lista, la columna no está.
+    ...(cultivos.length === 0 || aplicaModuloAAlguno(cultivos.map((c) => c.tipo), "eficiencia")
+      ? [
+          {
+            id: "eficiencia",
+            titulo: "Eficiencia",
+            numerica: true,
+            primero: "desc" as const,
+            orden: (c: CultivoConTotales) => c.eficiencia_pct,
+            celda: (c: CultivoConTotales) => porcentaje(c.eficiencia_pct),
+          },
+        ]
+      : []),
     ...(comparar
       ? [
           {

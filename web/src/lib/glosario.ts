@@ -8,6 +8,7 @@
 // la web vigila y caja el recinto físico; consigna es lo que se le pide, objetivo su centro.
 
 import { rutaInicio } from "./demo";
+import { explicacionTipos, fraseOtrosNombres, fraseSoloEn } from "./tipo-cultivo";
 
 /** Dirección de la guía de problemas, en el repositorio. */
 export const URL_PROBLEMAS = "https://github.com/devenirmovimiento/setops/blob/main/docs/problemas.md";
@@ -215,11 +216,21 @@ export const TERMINOS = [
     ],
   },
   {
+    clave: "tipo-cultivo",
+    termino: "Tipo de cultivo",
+    breve: "Qué clase de cultivo es: seta, planta, brotes o propagación. De él salen las palabras que usa la web y lo que enseña de cada cultivo.",
+    // Los nombres, el vocabulario y los módulos de cada tipo salen de src/lib/tipo-cultivo.ts.
+    explicacion: explicacionTipos(),
+    usos: [
+      { texto: "Al empezar un cultivo", href: "/cultivos/nuevo" },
+      { texto: "Ajustes de cada cultivo, «Editar»", href: "/cultivos" },
+    ],
+  },
+  {
     clave: "oleada",
     termino: "Oleada",
     breve: "Cada tanda de setas que da un mismo bloque de sustrato. Tras cosechar una, el micelio descansa y puede dar otra.",
-    explicacion:
-      "Las cosechas se anotan con su número de oleada. Así se ve cuánto da cada una (la primera suele ser la mayor) y cuántos días pasan entre ellas.",
+    explicacion: `Las cosechas se anotan con su número de oleada. Así se ve cuánto da cada una (la primera suele ser la mayor) y cuántos días pasan entre ellas. ${fraseOtrosNombres("tanda")}`,
     usos: [
       { texto: "Diario de cada cultivo, al anotar una cosecha", href: "/cultivos" },
       { texto: "Rendimiento", href: "/rendimiento" },
@@ -229,8 +240,7 @@ export const TERMINOS = [
     clave: "eficiencia-biologica",
     termino: "Eficiencia biológica",
     breve: "Gramos de setas cosechados por cada 100 g de sustrato. Necesita el peso del sustrato del cultivo.",
-    explicacion:
-      "Sirve para comparar cultivos de distinto tamaño. Se calcula con el peso del sustrato tal como lo apuntas al empezar el cultivo; si no lo apuntas, no sale.",
+    explicacion: `Sirve para comparar cultivos de distinto tamaño. Se calcula con el peso del sustrato tal como lo apuntas al empezar el cultivo; si no lo apuntas, no sale. ${fraseSoloEn("eficiencia")}`,
     usos: [
       { texto: "Panel de inicio y página de cada cultivo", href: rutaInicio() },
       { texto: "Rendimiento", href: "/rendimiento" },
@@ -240,8 +250,7 @@ export const TERMINOS = [
     clave: "actividad-micelio",
     termino: "Actividad del micelio",
     breve: "Cuánto CO₂ suelta el cultivo, estimado en los ratos en que el ventilador está parado. Más CO₂, micelio más activo.",
-    explicacion:
-      "Es una estimación: se calcula cada hora con los tramos de lecturas guardadas en los que la caja está cerrada y sin ventilar. Si el ventilador enciende muy a menudo, no hay tramos útiles.",
+    explicacion: `Es una estimación: se calcula cada hora con los tramos de lecturas guardadas en los que la caja está cerrada y sin ventilar. Si el ventilador enciende muy a menudo, no hay tramos útiles. ${fraseSoloEn("micelio")}`,
     usos: [{ texto: "Página de cada cultivo, «Clima del cultivo»", href: "/cultivos" }],
   },
   {

@@ -44,6 +44,7 @@ import { FormularioAnotacion } from "../../../componentes/formularios-cultivo";
 import { EnlacePanel, PanelDerecho, enlacePanel } from "../../../componentes/panel-derecho";
 import { ilustracionDeEspecie } from "../../../componentes/ilustracion";
 import { nombreOleada } from "../../../componentes/rendimiento-cultivo";
+import { vocabulario } from "@/lib/tipo-cultivo";
 import type { ContextoCultivo, ParametrosBusqueda, PintoresCultivo } from "./contexto";
 import { conRutaBase } from "@/lib/ruta-base";
 
@@ -152,7 +153,7 @@ export function SeccionDiario({ ctx }: { ctx: ContextoCultivo }) {
                 <span className="mensaje">
                   {a.tipo === "cosecha" ? (
                     <span data-oleada={a.oleada ?? "sin"}>
-                      {nombreOleada(a.oleada)}
+                      {nombreOleada(a.oleada, vocabulario(cultivo.tipo).tanda)}
                       {a.peso_g !== null || a.texto ? " · " : null}
                     </span>
                   ) : null}
@@ -249,6 +250,7 @@ export function PanelEditarAnotacion({ ctx, panel }: { ctx: ContextoCultivo; pan
         key={a.id}
         cultivoId={cultivo.id}
         ultimaOleada={cosecha.ultima_oleada}
+        tipoCultivo={cultivo.tipo}
         etiquetasUsadas={usadas}
         anotacion={{
           id: a.id,

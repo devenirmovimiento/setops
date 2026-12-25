@@ -9,6 +9,16 @@ publica: [docs/publicar.md](docs/publicar.md).
 
 ## Sin publicar
 
+- (web) **Tipo de cultivo: seta, planta, brotes o propagación.** Cada cultivo y cada receta
+  dice qué es, y la web habla según eso: una planta da «cortes» sobre un «medio de cultivo»
+  desde «semilla», no «oleadas» sobre un «sustrato» con «inóculo», y lo que es solo de las setas
+  (la actividad del micelio y la eficiencia biológica) no se le enseña. El tipo se elige al
+  empezar el cultivo, antes de la especie, se corrige en los ajustes de su ficha y sale como
+  chip junto al nombre en cuanto hay algún cultivo que no es una seta; con solo setas la web se
+  ve igual que antes. Todo lo que ya había queda como seta (migración 52, se aplica sola).
+  `GET /api/v1/cultivos` y la exportación a CSV (`cultivos.csv`, `rendimiento.csv`, columna
+  `tipo` al final) llevan el tipo, y el archivo de una receta pasa a la versión 2 (la 1 se sigue
+  importando, como seta).
 - (web) **La barra lateral aguanta 30 cajas.** Con zonas, las cajas van agrupadas por zona y
   cada grupo se pliega (plegado dice cuántas alertas tiene dentro). Con más de ocho cajas la barra
   enseña solo las que tienen alertas, las que fijes con su chincheta y la que tienes abierta; las

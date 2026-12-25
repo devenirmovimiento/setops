@@ -36,7 +36,9 @@ import {
   CosechasApiladas,
   CurvasCosecha,
   decimal,
-  METRICAS_GRUPO,
+  lexicoTablero,
+  metricasGrupo,
+  type LexicoTablero,
   NubeClima,
   textoMedia,
 } from "../componentes/tablero-rendimiento";
@@ -52,6 +54,8 @@ import { BarraFiltros } from "@/app/componentes/barra-filtros";
 import { SeccionPlegable } from "@/app/componentes/seccion-plegable";
 import { AbrirPlegada } from "@/app/componentes/abrir-plegada";
 import { conRutaBase } from "@/lib/ruta-base";
+import { aplicaModulo, conArticulo, deTermino, mayuscula, nombreTanda, segundaTanda, ultimaTanda, vocabulario, type Termino } from "@/lib/tipo-cultivo";
+import { ChipTipo, seEnsenaElTipo } from "../componentes/chip-tipo";
 
 export const dynamic = "force-dynamic";
 
@@ -74,6 +78,10 @@ export default async function Rendimiento({ searchParams }: { searchParams: Prom
   const peticion = leerPeticionRendimiento(parametros, zona);
   const t = tableroRendimiento(peticion, zona, ahora_s);
   const fecha = formatoFecha("fecha", zona);
+  // Las palabras («oleada», «corte») y los módulos (la eficiencia, solo de setas) de los cultivos
+  // que pasan el filtro (src/lib/tipo-cultivo.ts): con solo setas, los de siempre.
+  const lex = lexicoTablero(t.fichas.map((f) => f.cultivo.tipo));
+  const { tanda } = lex.voc;
   const enlace = (cambio: Partial<{ agrupar: Agrupacion; periodo: Periodo | null }>, ancla?: string) =>
     enlaceCon(RUTA, { ...parametros, ...parametrosRendimiento({ ...peticion, ...cambio }) }, ancla);
 
@@ -84,7 +92,7 @@ export default async function Rendimiento({ searchParams }: { searchParams: Prom
       <AbrirPlegada />
       <Seccion id="intro" titulo="Sobre el rendimiento" tituloSoloLector ayuda={<Ayuda>
           Qué funciona mejor: lo cosechado por todos los cultivos, agrupado por especie, receta, caja, linaje o lote de origen, con sus curvas
-          de cosecha, el clima de la fructificación y cuándo vendrá la próxima oleada. Para ver un cultivo a fondo, su
+          de cosecha, el clima de la fructificación y cuándo vendrá {conArticulo(tanda)} siguiente. Para ver un cultivo a fondo, su
           página («Rendimiento y clima»); para poner unos pocos lado a lado,{" "}
           <Link href="/cultivos/todos#comparar">Comparar</Link> (en Todos).
         </Ayuda>}>
@@ -122,14 +130,14 @@ export default async function Rendimiento({ searchParams }: { searchParams: Prom
         </EstadoVacio>
       ) : (
         <>
-          <Indicadores t={t} />
+          <Indicadores t={t} lex={lex} />
 
           <Seccion
             id="grupos"
             titulo="Por grupos"
             ayuda={
               <Ayuda>
-                Las medias de eficiencia, gramos por oleada y oleadas son de los cultivos cerrados (los en curso aún no han
+                Las medias de {lex.conEficiencia ? "eficiencia, " : ""}gramos por {tanda.singular} y {tanda.plural} son de los cultivos cerrados (los en curso aún no han
                 dado todo); los días hasta la primera cosecha cuentan también los en curso que ya la tienen. Con menos de{" "}
                 {MINIMO_GRUPO} cultivos en un grupo no se da media: se dice cuántos hay. La caja de un cultivo es en la que
                 estaba en su primera cosecha. El linaje es el primer cultivo de su cadena de origen (él mismo si no viene
@@ -146,8 +154,8 @@ export default async function Rendimiento({ searchParams }: { searchParams: Prom
               actual={peticion.agrupar}
               opciones={(Object.keys(AGRUPACIONES) as Agrupacion[]).map((a) => ({ id: a, texto: AGRUPACIONES[a], href: enlace({ agrupar: a }, "grupos") }))}
             />
-            <TablaGrupos grupos={t.grupos} parametros={parametros} agrupar={peticion.agrupar} />
-            <BarrasRendimiento grupos={t.grupos} />
+            <TablaGrupos grupos={t.grupos} parametros={parametros} agrupar={peticion.agrupar} lex={lex} />
+            <BarrasRendimiento grupos={t.grupos} lex={lex} />
           </Seccion>
 
           <SeccionPlegable id="cultivos" titulo="Cultivo a cultivo" soloEstrecho>
@@ -156,7 +164,7 @@ export default async function Rendimiento({ searchParams }: { searchParams: Prom
               titulo="Cultivo a cultivo"
               ayuda={
                 <Ayuda>
-                  Cerrados y en curso. En los en curso, lo cosechado y la eficiencia son hasta hoy.{" "}
+                  Cerrados y en curso. En los en curso, lo cosechado{lex.conEficiencia ? " y la eficiencia" : ""} son hasta hoy.{" "}
                   <a href={conRutaBase(enlaceCon(`${RUTA}/rendimiento.csv`, parametrosRendimiento({ ...peticion, agrupar: "especie", periodo: null })))} download data-csv-rendimiento>
                     Descargar esta tabla en CSV
                   </a>{" "}
@@ -164,7 +172,7 @@ export default async function Rendimiento({ searchParams }: { searchParams: Prom
                 </Ayuda>
               }
             >
-              <TablaCultivos fichas={t.fichas} parametros={parametros} fecha={fecha} />
+              <TablaCultivos fichas={t.fichas} parametros={parametros} fecha={fecha} lex={lex} />
             </Seccion>
           </SeccionPlegable>
 
@@ -225,12 +233,15 @@ export default async function Rendimiento({ searchParams }: { searchParams: Prom
             </SeccionPlegable>
           </div>
 
-          <SeccionPlegable id="clima" titulo="Clima y rendimiento" soloEstrecho>
-            <SeccionClima puntos={t.clima} />
-          </SeccionPlegable>
+          {/* La eficiencia frente al clima: solo si hay cultivos de setas, que son los que la llevan. */}
+          {lex.conEficiencia ? (
+            <SeccionPlegable id="clima" titulo="Clima y rendimiento" soloEstrecho>
+              <SeccionClima puntos={t.clima} />
+            </SeccionPlegable>
+          ) : null}
 
-          <SeccionPlegable id="proxima" titulo="Próxima oleada" soloEstrecho>
-            <SeccionProximas proximas={t.proximas} fecha={fecha} />
+          <SeccionPlegable id="proxima" titulo={tituloProxima(tanda)} soloEstrecho>
+            <SeccionProximas proximas={t.proximas} fecha={fecha} tanda={tanda} />
           </SeccionPlegable>
         </>
       )}
@@ -288,7 +299,12 @@ function FiltrosRendimiento({ t }: { t: Tablero }) {
   );
 }
 
-function Indicadores({ t }: { t: Tablero }) {
+/** «Próxima oleada» / «Próximo corte». */
+function tituloProxima(tanda: Termino): string {
+  return `${tanda.femenino ? "Próxima" : "Próximo"} ${tanda.singular}`;
+}
+
+function Indicadores({ t, lex }: { t: Tablero; lex: LexicoTablero }) {
   const i = t.indicadores;
   const filtrado = hayFiltrosRendimiento(t.peticion.filtros);
   return (
@@ -304,18 +320,20 @@ function Indicadores({ t }: { t: Tablero }) {
           <dd>{gramos(i.anio_g)}</dd>
           <dd className="meta">{i.anio}</dd>
         </div>
-        <div>
-          <dt>
-            Eficiencia biológica media
-            <AyudaTermino clave="eficiencia-biologica" />
-          </dt>
-          <dd>{i.eficiencia.media === null ? SIN_DATO : `${decimal(i.eficiencia.media)} %`}</dd>
-          <dd className="meta">
-            {i.eficiencia.n === 0
-              ? "ningún cerrado con peso de sustrato"
-              : `de ${i.eficiencia.n} ${i.eficiencia.n === 1 ? "cultivo cerrado" : "cultivos cerrados"}`}
-          </dd>
-        </div>
+        {lex.conEficiencia ? (
+          <div>
+            <dt>
+              Eficiencia biológica media
+              <AyudaTermino clave="eficiencia-biologica" />
+            </dt>
+            <dd>{i.eficiencia.media === null ? SIN_DATO : `${decimal(i.eficiencia.media)} %`}</dd>
+            <dd className="meta">
+              {i.eficiencia.n === 0
+                ? "ningún cerrado con peso de sustrato"
+                : `de ${i.eficiencia.n} ${i.eficiencia.n === 1 ? "cultivo cerrado" : "cultivos cerrados"}`}
+            </dd>
+          </div>
+        ) : null}
         <div>
           <dt>Cultivos cerrados</dt>
           <dd>{i.cerrados}</dd>
@@ -335,8 +353,8 @@ function Indicadores({ t }: { t: Tablero }) {
 }
 
 /** Una gráfica de barras por cifra, solo de las que algún grupo tiene media. */
-function BarrasRendimiento({ grupos }: { grupos: GrupoRendimiento[] }) {
-  const conMedia = METRICAS_GRUPO.filter((m) => grupos.some((g) => m.valor(g).media !== null));
+function BarrasRendimiento({ grupos, lex }: { grupos: GrupoRendimiento[]; lex: LexicoTablero }) {
+  const conMedia = metricasGrupo(lex).filter((m) => grupos.some((g) => m.valor(g).media !== null));
   if (conMedia.length === 0) {
     return (
       <p className="meta" data-sin-barras>
@@ -354,7 +372,17 @@ function BarrasRendimiento({ grupos }: { grupos: GrupoRendimiento[] }) {
   );
 }
 
-function TablaGrupos({ grupos, parametros, agrupar }: { grupos: GrupoRendimiento[]; parametros: ParametrosPagina; agrupar: Agrupacion }) {
+function TablaGrupos({
+  grupos,
+  parametros,
+  agrupar,
+  lex,
+}: {
+  grupos: GrupoRendimiento[];
+  parametros: ParametrosPagina;
+  agrupar: Agrupacion;
+  lex: LexicoTablero;
+}) {
   const titulo = { especie: "Especie", receta: "Receta", caja: "Caja", linaje: "Linaje", lote: "Lote de origen" }[agrupar];
   const columnas: ColumnaTabla<GrupoRendimiento>[] = [
     { id: "grupo", titulo, celda: (g) => g.nombre, cabeceraDeFila: true, orden: (g) => g.nombre },
@@ -366,7 +394,7 @@ function TablaGrupos({ grupos, parametros, agrupar }: { grupos: GrupoRendimiento
       primero: "desc",
       numerica: true,
     },
-    ...METRICAS_GRUPO.map(
+    ...metricasGrupo(lex).map(
       (m): ColumnaTabla<GrupoRendimiento> => ({
         id: m.id,
         titulo: m.titulo,
@@ -393,7 +421,18 @@ function TablaGrupos({ grupos, parametros, agrupar }: { grupos: GrupoRendimiento
   );
 }
 
-function TablaCultivos({ fichas, parametros, fecha }: { fichas: FichaRendimiento[]; parametros: ParametrosPagina; fecha: Intl.DateTimeFormat }) {
+function TablaCultivos({
+  fichas,
+  parametros,
+  fecha,
+  lex,
+}: {
+  fichas: FichaRendimiento[];
+  parametros: ParametrosPagina;
+  fecha: Intl.DateTimeFormat;
+  lex: LexicoTablero;
+}) {
+  const { tanda } = lex.voc;
   const columnas: ColumnaTabla<FichaRendimiento>[] = [
     {
       id: "cultivo",
@@ -401,6 +440,12 @@ function TablaCultivos({ fichas, parametros, fecha }: { fichas: FichaRendimiento
       celda: (f) => (
         <>
           <Link href={`/cultivos/${f.cultivo.id}/rendimiento`}>{f.cultivo.nombre}</Link>
+          {seEnsenaElTipo() ? (
+            <>
+              {" "}
+              <ChipTipo tipo={f.cultivo.tipo} />
+            </>
+          ) : null}
           {f.en_curso ? null : (
             <>
               {" "}
@@ -445,18 +490,23 @@ function TablaCultivos({ fichas, parametros, fecha }: { fichas: FichaRendimiento
       primero: "desc",
       numerica: true,
     },
-    {
-      id: "eficiencia",
-      titulo: "Eficiencia",
-      celda: (f) => porcentaje(f.cultivo.eficiencia_pct) ?? "sin peso de sustrato",
-      orden: (f) => f.cultivo.eficiencia_pct,
-      primero: "desc",
-      numerica: true,
-    },
-    { id: "oleadas", titulo: "Oleadas", celda: (f) => String(f.oleadas), orden: (f) => f.oleadas, primero: "desc", numerica: true },
+    ...(lex.conEficiencia
+      ? [
+          {
+            id: "eficiencia",
+            titulo: "Eficiencia",
+            celda: (f: FichaRendimiento) =>
+              aplicaModulo(f.cultivo.tipo, "eficiencia") ? (porcentaje(f.cultivo.eficiencia_pct) ?? "sin peso de sustrato") : SIN_DATO,
+            orden: (f: FichaRendimiento) => f.cultivo.eficiencia_pct,
+            primero: "desc" as const,
+            numerica: true,
+          },
+        ]
+      : []),
+    { id: "oleadas", titulo: mayuscula(tanda.plural), celda: (f) => String(f.oleadas), orden: (f) => f.oleadas, primero: "desc", numerica: true },
     {
       id: "por_oleada",
-      titulo: "Por oleada",
+      titulo: `Por ${tanda.singular}`,
       celda: (f) => (f.gramos_por_oleada === null ? SIN_DATO : gramos(Math.round(f.gramos_por_oleada))),
       orden: (f) => f.gramos_por_oleada,
       primero: "desc",
@@ -583,23 +633,27 @@ function SeccionClima({ puntos }: { puntos: PuntoClima[] }) {
   );
 }
 
-function SeccionProximas({ proximas, fecha }: { proximas: EstimacionOleada[]; fecha: Intl.DateTimeFormat }) {
+function SeccionProximas({ proximas, fecha, tanda }: { proximas: EstimacionOleada[]; fecha: Intl.DateTimeFormat; tanda: Termino }) {
   const dia = (t: number) => fecha.format(new Date(t * 1000));
+  // Cada cultivo, con la palabra de su tipo; los textos de la sección, con la común.
+  const de = (p: EstimacionOleada) => vocabulario(p.tipo).tanda;
   return (
     <Seccion
       id="proxima"
-      titulo="Próxima oleada"
+      titulo={tituloProxima(tanda)}
       ayuda={
         <Ayuda>
-          Para los cultivos en curso con alguna oleada: cuándo vendría la siguiente, contando desde la primera cosecha de
-          la última oleada. El rango va del intervalo entre oleadas más corto al más largo que se han visto en ese cultivo
+          Para los cultivos en curso con {tanda.femenino ? "alguna" : "algún"} {tanda.singular}: cuándo vendría{" "}
+          {tanda.femenino ? "la" : "el"} siguiente, contando desde la primera cosecha {deTermino({ ...tanda, singular: ultimaTanda(tanda) })}. El rango va del intervalo entre {tanda.plural} más corto al más largo que se han visto en ese cultivo
           y en los cerrados de su misma especie. Es una estimación sencilla: sin intervalos de los que partir, no se
           estima.
         </Ayuda>
       }
     >
       {proximas.length === 0 ? (
-        <EstadoVacio>Ningún cultivo en curso tiene todavía una oleada cosechada.</EstadoVacio>
+        <EstadoVacio>
+          Ningún cultivo en curso tiene todavía {tanda.femenino ? "una" : "un"} {tanda.singular} {tanda.femenino ? "cosechada" : "cosechado"}.
+        </EstadoVacio>
       ) : (
         <ul className="lista-proximas" data-proximas>
           {proximas.map((p) => (
@@ -608,20 +662,20 @@ function SeccionProximas({ proximas, fecha }: { proximas: EstimacionOleada[]; fe
                 <Link href={`/cultivos/${p.id}/rendimiento`}>
                   <strong>{p.nombre}</strong>
                 </Link>
-                {p.especie ? ` (${p.especie})` : ""}: oleada {p.ultima_oleada} desde el {dia(p.ultima_desde_s)}, hace{" "}
+                {p.especie ? ` (${p.especie})` : ""}: {de(p).singular} {p.ultima_oleada} desde el {dia(p.ultima_desde_s)}, hace{" "}
                 {dias(p.dias_desde_ultima)}.
               </p>
               {p.base === null ? (
                 <Explicacion resumen="Sin estimación">
                   <p className="meta">
-                    Sin estimación: hace falta una segunda oleada en este cultivo
+                    Sin estimación: hace falta {segundaTanda(de(p))} en este cultivo
                     {p.especie ? ` o algún cultivo cerrado de «${p.especie}» con dos o más` : " (no tiene especie, así que no se puede mirar a otros)"}.
                   </p>
                 </Explicacion>
               ) : (
                 <>
                   <p>
-                    Oleada {p.ultima_oleada + 1}:{" "}
+                    {nombreTanda(de(p), p.ultima_oleada + 1)}:{" "}
                     <strong>
                       {p.base.minimo === p.base.maximo
                         ? `hacia el ${dia(p.base.desde_s)}`

@@ -1,6 +1,8 @@
 // Motivos del cierre de un cultivo (src/lib/cultivos.ts, `cerrarCultivo`). Aparte, sin base
 // de datos, porque también los usa el formulario de cierre en el navegador.
 
+import { TIPO_POR_DEFECTO, vocabulario, type TipoCultivo } from "./tipo-cultivo";
+
 /** Por qué se cierra un cultivo. */
 export type MotivoCierre = "terminado" | "agotado" | "contaminado" | "otro";
 
@@ -10,6 +12,14 @@ export const MOTIVOS_CIERRE: Record<MotivoCierre, string> = {
   contaminado: "Contaminado",
   otro: "Otro motivo",
 };
+
+/**
+ * Los motivos con las palabras del tipo de cultivo (src/lib/tipo-cultivo.ts): «ya no da más
+ * oleadas» en setas, «ya no da más cortes» en plantas. Sin tipo, los de setas.
+ */
+export function motivosCierre(tipo: TipoCultivo = TIPO_POR_DEFECTO): Record<MotivoCierre, string> {
+  return { ...MOTIVOS_CIERRE, agotado: `Agotado: ya no da más ${vocabulario(tipo).tanda.plural}` };
+}
 
 /** El motivo en corto, para fichas y tablas. */
 export const MOTIVOS_CIERRE_CORTOS: Record<MotivoCierre, string> = {

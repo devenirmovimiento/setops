@@ -22,7 +22,7 @@ import {
   valorar,
   type EstadoCultivo,
 } from "../cultivos/acciones";
-import { MOTIVOS_CIERRE } from "@/lib/cierre-cultivo";
+import { motivosCierre } from "@/lib/cierre-cultivo";
 import { CampoEtiquetas } from "./campo-etiquetas";
 import { CampoFotos } from "./campo-fotos";
 import { CamposGasto, propuestaDeGasto, type InsumoDelAlta } from "./formularios-inventario";
@@ -31,11 +31,24 @@ import { Boton } from "./boton";
 import { Campo, CampoCasilla } from "./campo";
 import type { ValoresOrigen } from "@/lib/origen-formulario";
 import { useAccionFormulario } from "./usar-accion-formulario";
+import { AyudaTermino } from "./ayuda-termino";
+import {
+  NOMBRES_TIPO,
+  TIPOS_CULTIVO,
+  TIPO_POR_DEFECTO,
+  aplicaModulo,
+  laTanda,
+  mayuscula,
+  vocabulario,
+  type TipoCultivo,
+} from "@/lib/tipo-cultivo";
 
 export interface ValoresCultivo {
   id?: number;
   estacion?: number;
   nombre: string;
+  /** Tipo de cultivo (src/lib/tipo-cultivo.ts); sin él, seta. */
+  tipo?: TipoCultivo;
   especie: string;
   sustrato: string;
   sustrato_g: number | null;
@@ -80,6 +93,10 @@ export function FormularioCultivo({
   // Lo que hace falta para proponer el gasto de insumos: el sustrato y su peso.
   const [sustrato, setSustrato] = useState(valores.sustrato);
   const [sustratoG, setSustratoG] = useState(valores.sustrato_g === null ? "" : String(valores.sustrato_g));
+  // El tipo decide cómo se llama cada campo y qué ejemplos se proponen (src/lib/tipo-cultivo.ts).
+  const [tipo, setTipo] = useState<TipoCultivo>(valores.tipo ?? TIPO_POR_DEFECTO);
+  const voc = vocabulario(tipo);
+  const nombreSustrato = mayuscula(voc.sustrato.singular);
   const alCambiarEspecie = (texto: string) => {
     if (!alta || !recetas) return;
     const especie = buscarEspecie(texto);
@@ -122,22 +139,40 @@ export function FormularioCultivo({
             defaultValue={valores.nombre}
             required
             maxLength={80}
-            placeholder="Gírgola, lote 3"
+            placeholder={voc.ejemplos.nombre}
             autoComplete="off"
           />
+        </Campo>
+        {/* Antes de la especie: de él depende cómo se llama lo demás. */}
+        <Campo
+          etiqueta="Tipo"
+          trasEtiqueta={<AyudaTermino clave="tipo-cultivo" />}
+          ayuda={alta ? NOMBRES_TIPO[tipo].descripcion : `${NOMBRES_TIPO[tipo].descripcion} Cambiarlo no toca lo ya anotado.`}
+        >
+          <select id={id("tipo")} name="tipo" value={tipo} onChange={(e) => setTipo(e.target.value as TipoCultivo)}>
+            {TIPOS_CULTIVO.map((t) => (
+              <option key={t} value={t}>
+                {NOMBRES_TIPO[t].nombre}
+              </option>
+            ))}
+          </select>
         </Campo>
         <Campo
           etiqueta="Especie"
           ayuda={
-            <>
-              Texto libre. Las del catálogo tienen <Link href="/recetas">ficha</Link>
-              {alta && recetas ? " y proponen su receta" : ""}.
-            </>
+            tipo === "seta" ? (
+              <>
+                Texto libre. Las del catálogo tienen <Link href="/recetas">ficha</Link>
+                {alta && recetas ? " y proponen su receta" : ""}.
+              </>
+            ) : (
+              "Texto libre."
+            )
           }
           extra={
-            // Sugerencias del catálogo (src/lib/especies.ts); se puede escribir cualquier otra.
+            // Sugerencias del catálogo (src/lib/especies.ts), que es de setas; se puede escribir cualquier otra.
             <datalist id={id("especies")}>
-              {ESPECIES.map((e) => (
+              {(tipo === "seta" ? ESPECIES : []).map((e) => (
                 <option key={e.clave} value={e.cientifico}>
                   {e.nombre}
                 </option>
@@ -150,24 +185,28 @@ export function FormularioCultivo({
             name="especie"
             defaultValue={valores.especie}
             maxLength={80}
-            placeholder="Pleurotus ostreatus"
+            placeholder={voc.ejemplos.especie}
             autoComplete="off"
             list={id("especies")}
             onChange={(e) => alCambiarEspecie(e.target.value)}
           />
         </Campo>
-        <Campo etiqueta="Sustrato">
+        <Campo etiqueta={nombreSustrato}>
           <input
             id={id("sustrato")}
             name="sustrato"
             defaultValue={valores.sustrato}
             onChange={(e) => setSustrato(e.target.value)}
             maxLength={120}
-            placeholder="Paja pasteurizada"
+            placeholder={voc.ejemplos.sustrato}
             autoComplete="off"
           />
         </Campo>
-        <Campo etiqueta="Peso del sustrato" unidad="g" ayuda="Opcional. En seco, para calcular la eficiencia biológica.">
+        <Campo
+          etiqueta={`Peso del ${voc.sustrato.singular}`}
+          unidad="g"
+          ayuda={aplicaModulo(tipo, "eficiencia") ? "Opcional. En seco, para calcular la eficiencia biológica." : "Opcional. En seco."}
+        >
           <input
             id={id("sustrato_g")}
             name="sustrato_g"
@@ -216,7 +255,7 @@ export function FormularioCultivo({
           </Campo>
         ) : null}
       </div>
-      {valores.origen ? <CamposOrigen valores={valores.origen} origenes={origenes} sufijo={sufijo} /> : null}
+      {valores.origen ? <CamposOrigen valores={valores.origen} origenes={origenes} sufijo={sufijo} tipo={tipo} /> : null}
       <Campo etiqueta="Notas">
         <textarea id={id("notas")} name="notas" defaultValue={valores.notas} maxLength={2000} rows={3} />
       </Campo>
@@ -247,11 +286,15 @@ function CamposOrigen({
   valores,
   origenes,
   sufijo,
+  tipo: tipoCultivo,
 }: {
   valores: ValoresOrigen;
   origenes: { id: number; nombre: string; detalle: string }[];
   sufijo: string;
+  /** El tipo del cultivo: de él sale cómo se dice que procede de otro. */
+  tipo: TipoCultivo;
 }) {
+  const voc = vocabulario(tipoCultivo);
   const [tipo, setTipo] = useState(valores.tipo);
   const id = (campo: string) => `${campo}-${sufijo}`;
   return (
@@ -281,8 +324,8 @@ function CamposOrigen({
         <div className="campos">
           <Campo etiqueta="Cómo">
             <select id={id("origen-relacion")} name="origen_relacion" defaultValue={valores.relacion}>
-              <option value="inoculo">Inoculado con</option>
-              <option value="division">División de</option>
+              <option value="inoculo">{voc.relaciones.inoculo}</option>
+              <option value="division">{voc.relaciones.division}</option>
             </select>
           </Campo>
           <Campo etiqueta="Cultivo">
@@ -316,7 +359,7 @@ function CamposOrigen({
               name="lote_referencia"
               defaultValue={valores.referencia}
               maxLength={80}
-              placeholder="Grano PO-2211, cepa HK35"
+              placeholder={voc.ejemplos.lote}
               autoComplete="off"
               aria-describedby={id("ayuda-lote")}
             />
@@ -518,7 +561,7 @@ export function FormularioPlazas({ estacionId, plazas: actuales, maximo }: { est
 }
 
 /** Motivo del cierre y «qué haría distinto»: al cerrar un cultivo y, después, en su informe. */
-function CamposCierre({ id, motivo, valoracion }: { id: string; motivo: string; valoracion: string }) {
+function CamposCierre({ id, motivo, valoracion, tipo }: { id: string; motivo: string; valoracion: string; tipo?: TipoCultivo }) {
   return (
     <>
       <Campo etiqueta="Por qué se cierra">
@@ -526,7 +569,7 @@ function CamposCierre({ id, motivo, valoracion }: { id: string; motivo: string; 
           <option value="" disabled>
             Elige uno
           </option>
-          {Object.entries(MOTIVOS_CIERRE).map(([v, t]) => (
+          {Object.entries(motivosCierre(tipo)).map(([v, t]) => (
             <option key={v} value={v}>
               {t}
             </option>
@@ -548,7 +591,7 @@ function CamposCierre({ id, motivo, valoracion }: { id: string; motivo: string; 
 }
 
 /** Cierre de un cultivo: fecha, motivo y valoración. Al cerrarlo lleva a su informe. */
-export function FormularioCierre({ id, hoy }: { id: number; hoy: string }) {
+export function FormularioCierre({ id, hoy, tipo }: { id: number; hoy: string; tipo?: TipoCultivo }) {
   const [estado, accion, enviando] = useAccionFormulario<EstadoCultivo>(cerrar);
   return (
     <form {...accion} className="formulario-cultivo pila hueco-4" data-formulario="cierre">
@@ -557,7 +600,7 @@ export function FormularioCierre({ id, hoy }: { id: number; hoy: string }) {
         <Campo etiqueta="Fecha de cierre">
           <input id={`fin-${id}`} name="fin" type="date" defaultValue={hoy} max={hoy} required className="corto" />
         </Campo>
-        <CamposCierre id={String(id)} motivo="terminado" valoracion="" />
+        <CamposCierre id={String(id)} motivo="terminado" valoracion="" tipo={tipo} />
       </div>
       <div className="fila">
         <Boton type="submit" variante="secundario" disabled={enviando}>
@@ -570,13 +613,24 @@ export function FormularioCierre({ id, hoy }: { id: number; hoy: string }) {
 }
 
 /** Motivo y valoración de un cultivo ya cerrado, para completarlos o corregirlos desde su informe. */
-export function FormularioValoracion({ id, motivo, valoracion }: { id: number; motivo: string; valoracion: string }) {
+export function FormularioValoracion({
+  id,
+  motivo,
+  valoracion,
+  tipo,
+}: {
+  id: number;
+  motivo: string;
+  valoracion: string;
+  /** El tipo del cultivo, para las palabras de los motivos. */
+  tipo?: TipoCultivo;
+}) {
   const [estado, accion, enviando] = useAccionFormulario<EstadoCultivo>(valorar);
   return (
     <form {...accion} className="formulario-cultivo pila hueco-4" data-formulario="valoracion">
       <input type="hidden" name="id" value={id} />
       <div className="campos">
-        <CamposCierre id={`valorar-${id}`} motivo={motivo} valoracion={valoracion} />
+        <CamposCierre id={`valorar-${id}`} motivo={motivo} valoracion={valoracion} tipo={tipo} />
       </div>
       <div className="fila">
         <Boton type="submit" variante="secundario" disabled={enviando}>
@@ -636,6 +690,7 @@ export interface AnotacionEnFormulario {
 export function FormularioAnotacion({
   cultivoId,
   ultimaOleada,
+  tipoCultivo = TIPO_POR_DEFECTO,
   tipoInicial = "nota",
   etiquetasUsadas = [],
   anotacion,
@@ -643,6 +698,8 @@ export function FormularioAnotacion({
 }: {
   cultivoId: number;
   ultimaOleada: number | null;
+  /** El tipo del cultivo: de él sale cómo se llama la tanda de una cosecha («oleada», «corte»). */
+  tipoCultivo?: TipoCultivo;
   /** El tipo con el que se abre (p. ej. «cosecha» al llegar desde el QR de la etiqueta). */
   tipoInicial?: string;
   /** Las etiquetas ya usadas en el diario, para el autocompletado. */
@@ -734,7 +791,7 @@ export function FormularioAnotacion({
               />
             </Campo>
             {/* Al editar, la suya elegida; una cosecha antigua «sin oleada» se queda así. */}
-            {anotacion?.oleada === null ? null : <CampoOleada ultima={ultimaOleada} elegida={anotacion?.oleada ?? undefined} />}
+            {anotacion?.oleada === null ? null : <CampoOleada ultima={ultimaOleada} elegida={anotacion?.oleada ?? undefined} tipo={tipoCultivo} />}
           </div>
         ) : null}
         {texto}
@@ -768,17 +825,29 @@ export function FormularioAnotacion({
  * Selector de la oleada de una cosecha: de la 1 a la siguiente de la última, con la última
  * elegida (o `elegida`, la de la cosecha que se edita).
  */
-export function CampoOleada({ ultima, elegida }: { ultima: number | null; elegida?: number }) {
+export function CampoOleada({
+  ultima,
+  elegida,
+  tipo = TIPO_POR_DEFECTO,
+}: {
+  ultima: number | null;
+  elegida?: number;
+  /** El tipo del cultivo: en setas es «Oleada»; en plantas y brotes, «Corte». */
+  tipo?: TipoCultivo;
+}) {
+  const { tanda } = vocabulario(tipo);
   const actual = ultima ?? 1;
   const siguiente = ultima === null ? null : ultima + 1;
   const numeros = Array.from({ length: siguiente ?? actual }, (_, i) => i + 1);
   return (
     <Campo
-      etiqueta="Oleada"
+      etiqueta={mayuscula(tanda.singular)}
       ayuda={
         ultima === null
-          ? "Es la primera cosecha con oleada: la 1."
-          : `La última apuntada es la ${ultima}. Elige la ${siguiente} cuando empiece otra tanda.`
+          ? `Es la primera cosecha con ${tanda.singular}: ${laTanda(tanda, 1)}.`
+          : tanda.femenino
+            ? `La última apuntada es la ${ultima}. Elige la ${siguiente} cuando empiece otra tanda.`
+            : `El último apuntado es el ${ultima}. Elige el ${siguiente} cuando empiece otro.`
       }
     >
       {/* key: al apuntar una oleada nueva, el selector vuelve a proponer la última. */}

@@ -54,6 +54,7 @@ import {
 } from "./resumen-dia";
 import { fechaParaCampo, tareasQueTocan, textoVence, urgencia, type TareaConNombres } from "./tareas";
 import { partesLocales, zonaHoraria } from "./zona-horaria";
+import { TIPO_POR_DEFECTO, mayuscula, vocabulario, vocabularioComun, type TipoCultivo } from "./tipo-cultivo";
 
 /** Clave de `ajustes_web` con la hora del resumen (`0`–`23`); sin ella, apagado. */
 export const AJUSTE_HORA_RESUMEN = "resumen_tareas_hora";
@@ -172,7 +173,7 @@ export interface DatosResumenManana {
   /** La cuenta atrás del depósito de cada caja. */
   depositos: { estacion_id: number; nombre: string; cuenta: CuentaDeposito }[];
   /** La próxima oleada de cada cultivo en curso con oleadas. */
-  oleadas: { cultivo_id: number; cultivo: string; cuenta: CuentaOleada }[];
+  oleadas: { cultivo_id: number; cultivo: string; cuenta: CuentaOleada; tipo?: TipoCultivo }[];
   /** Alertas activas (sin las pospuestas). */
   alertas: number;
 }
@@ -269,10 +270,17 @@ export function textoResumenManana(d: DatosResumenManana, ahora_s: number, zona:
     secciones.push(["Depósitos", ...lineas].join("\n"));
   }
   if (oleadas.length > 0) {
-    for (const { cultivo, cuenta: c } of oleadas) {
-      titulo.push(`oleada ${c.siguiente} de ${cultivo} ${c.estado === "pasada" ? "se retrasa" : "ya puede llegar"}`);
+    // Cada una con la palabra de su tipo («oleada», «corte»: src/lib/tipo-cultivo.ts).
+    const tanda = (tipo?: TipoCultivo) => vocabulario(tipo ?? TIPO_POR_DEFECTO).tanda;
+    for (const { cultivo, cuenta: c, tipo } of oleadas) {
+      titulo.push(`${tanda(tipo).singular} ${c.siguiente} de ${cultivo} ${c.estado === "pasada" ? "se retrasa" : "ya puede llegar"}`);
     }
-    secciones.push(["Oleadas", ...oleadas.map(({ cultivo, cuenta: c }) => `- ${cultivo}, oleada ${c.siguiente}: ${textoCuentaOleada(c)}`)].join("\n"));
+    secciones.push(
+      [
+        mayuscula(vocabularioComun(oleadas.map((o) => o.tipo ?? TIPO_POR_DEFECTO)).tanda.plural),
+        ...oleadas.map(({ cultivo, cuenta: c, tipo }) => `- ${cultivo}, ${tanda(tipo).singular} ${c.siguiente}: ${textoCuentaOleada(c)}`),
+      ].join("\n"),
+    );
   }
   if (d.alertas > 0) {
     titulo.push(cuenta(d.alertas, "alerta activa", "alertas activas"));
@@ -296,7 +304,7 @@ export function datosResumenManana(ahora_ms: number, zona: string, db: DatabaseS
     fases: dia.fases,
     fuera: dia.fuera,
     depositos: estaciones.map((e) => ({ estacion_id: e.id, nombre: e.nombre, cuenta: datosDeposito(e.id, ahora_s, db) })),
-    oleadas: [...oleadasEnCurso(zona, ahora_s, db).values()].map((e) => ({ cultivo_id: e.id, cultivo: e.nombre, cuenta: cuentaOleada(e) })),
+    oleadas: [...oleadasEnCurso(zona, ahora_s, db).values()].map((e) => ({ cultivo_id: e.id, cultivo: e.nombre, cuenta: cuentaOleada(e), tipo: e.tipo })),
     alertas,
   };
 }

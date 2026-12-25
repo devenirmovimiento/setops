@@ -62,7 +62,7 @@ export function SeccionCerrar({ ctx }: { ctx: ContextoCultivo }) {
         </p>
       }
     >
-      <FormularioCierre id={ctx.cultivo.id} hoy={fechaFormulario(ctx.ahora_s, ctx.zona)} />
+      <FormularioCierre id={ctx.cultivo.id} hoy={fechaFormulario(ctx.ahora_s, ctx.zona)} tipo={ctx.cultivo.tipo} />
     </Seccion>
   );
 }
@@ -76,6 +76,7 @@ export function SeccionEditar({ ctx }: { ctx: ContextoCultivo }) {
           valores={{
             id: cultivo.id,
             nombre: cultivo.nombre,
+            tipo: cultivo.tipo,
             especie: cultivo.especie,
             sustrato: cultivo.sustrato,
             sustrato_g: cultivo.sustrato_g,

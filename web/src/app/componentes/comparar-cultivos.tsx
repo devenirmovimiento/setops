@@ -33,6 +33,7 @@ import { dias, porcentaje } from "./lista-cultivos";
 import { MarcoGrafica } from "./marco-grafica";
 import { Barras, EjeY, EjeX, LineaBase, Leyenda, MuestraColor, MuestraTrazo, SerieLinea, SinDatos, TablaGrafica } from "./primitivas-grafica";
 import { nombreOleada } from "./rendimiento-cultivo";
+import { TIPO_POR_DEFECTO, aplicaModulo, aplicaModuloAAlguno, mayuscula, nombreTipo, vocabularioComun } from "@/lib/tipo-cultivo";
 
 /** Trazo de la línea de cada cultivo, por su posición; el dibujo va en globals.css. */
 export const TRAZOS = ["continua", "discontinua", "punteada", "de raya y punto"] as const;
@@ -65,12 +66,15 @@ export function TablaComparar({ cultivos }: { cultivos: CultivoComparado[] }) {
     </tr>
   );
   const recortado = cultivos.some((c) => c.clima.recortado);
+  // Las palabras de su tipo si todos son del mismo; mezclados, las comunes (src/lib/tipo-cultivo.ts).
+  const tipos = cultivos.map((c) => c.cultivo.tipo ?? TIPO_POR_DEFECTO);
+  const voc = vocabularioComun(tipos);
   return (
     <>
       <div className="tabla-desplazable tabla-clima" tabIndex={0} role="region" aria-label="Tabla comparativa">
         <table>
           <caption>
-            Cultivos lado a lado: rendimiento, oleadas (gramos y día de cultivo de su primera cosecha), coste, duración y
+            Cultivos lado a lado: rendimiento, {voc.tanda.plural} (gramos y día de cultivo de su primera cosecha), coste, duración y
             clima de todo el cultivo (media y, entre paréntesis, mínimo y máximo).
           </caption>
           <thead>
@@ -86,8 +90,9 @@ export function TablaComparar({ cultivos }: { cultivos: CultivoComparado[] }) {
           </thead>
           <tbody>
             {fila("Estación", (c) => c.cultivo.estacion_nombre)}
+            {new Set(tipos).size > 1 ? fila("Tipo", (c) => nombreTipo(c.cultivo.tipo ?? TIPO_POR_DEFECTO)) : null}
             {fila("Especie", (c) => c.cultivo.especie || SIN_DATO)}
-            {fila("Sustrato", (c) => c.cultivo.sustrato || SIN_DATO)}
+            {fila(mayuscula(voc.sustrato.singular), (c) => c.cultivo.sustrato || SIN_DATO)}
             {fila("Origen", (c) => c.origen ?? SIN_DATO)}
             {fila("Linaje", (c) =>
               c.linaje.raiz.id === c.cultivo.id ? (
@@ -103,16 +108,23 @@ export function TablaComparar({ cultivos }: { cultivos: CultivoComparado[] }) {
             )}
             {fila("Cosechado", (c) => gramos(c.cultivo.cosechado_g))}
             {fila("Cosechas", (c) => String(c.cultivo.cosechas))}
-            {fila("Eficiencia biológica", (c) => porcentaje(c.cultivo.eficiencia_pct) ?? "sin peso de sustrato")}
+            {/* Solo si alguno es de setas; al que no lo es, no le aplica. */}
+            {aplicaModuloAAlguno(tipos, "eficiencia")
+              ? fila("Eficiencia biológica", (c) =>
+                  aplicaModulo(c.cultivo.tipo ?? TIPO_POR_DEFECTO, "eficiencia")
+                    ? (porcentaje(c.cultivo.eficiencia_pct) ?? "sin peso de sustrato")
+                    : "no aplica",
+                )
+              : null}
             {oleadasComunes(cultivos).map((o) => (
               <tr key={o ?? "sin"} data-fila-oleada={o ?? "sin"}>
-                <th scope="row">{nombreOleada(o)}</th>
+                <th scope="row">{nombreOleada(o, voc.tanda)}</th>
                 {cultivos.map((c) => (
                   <td key={c.cultivo.id}>{textoOleada(oleadaDe(c, o))}</td>
                 ))}
               </tr>
             ))}
-            {fila("Días entre oleadas", (c) => textoEntreOleadas(c.dias_entre_oleadas))}
+            {fila(`Días entre ${voc.tanda.plural}`, (c) => textoEntreOleadas(c.dias_entre_oleadas))}
             {fila("Coste", (c) => (
               <span data-coste={c.coste.total ?? ""}>
                 {textoCosteTotal(c.coste)}
@@ -336,7 +348,8 @@ export function BarrasOleadasComparar({ cultivos }: { cultivos: Pick<CultivoComp
   const geo = geometria(GEOMETRIA_BARRAS);
   // La del móvil: más estrecha y más alta (MarcoGrafica enseña una u otra).
   const geoEstrecha = geometria({ ancho: ANCHO_ESTRECHO, alto: ALTO_ESTRECHO });
-  const rotulo = (o: number | null, corto: boolean) => (o === null ? (corto ? "sin" : "Sin oleada") : corto ? String(o) : `Oleada ${o}`);
+  const { tanda } = vocabularioComun(cultivos.map((c) => c.cultivo.tipo ?? TIPO_POR_DEFECTO));
+  const rotulo = (o: number | null, corto: boolean) => (o === null ? (corto ? "sin" : nombreOleada(null, tanda)) : corto ? String(o) : nombreOleada(o, tanda));
   const dibujar = (g: Geometria, estrecha: boolean) => {
     const py = escalaVertical(g, y.min, y.max);
     const hueco = g.anchoArea / grupos.length;
@@ -345,7 +358,7 @@ export function BarrasOleadasComparar({ cultivos }: { cultivos: Pick<CultivoComp
     const inicioGrupo = (i: number) => g.x0 + hueco * i + (hueco - ancho * cultivos.length) / 2;
     const lectura: PuntoLectura[] = grupos.map((o, i) => ({
       x: redondear(g.x0 + hueco * i + hueco / 2),
-      titulo: nombreOleada(o),
+      titulo: nombreOleada(o, tanda),
       valores: cultivos.flatMap((c, k) => {
         const ol = oleadaDe(c, o);
         return ol ? [{ texto: `${c.cultivo.nombre}: ${textoOleada(ol)}`, y: redondear(py(ol.gramos)), clase: `linea-${k}` }] : [];
@@ -371,7 +384,7 @@ export function BarrasOleadasComparar({ cultivos }: { cultivos: Pick<CultivoComp
                       ancho,
                       alto: Math.max(0, g.y1 - yb),
                       className: `barra-comparar linea-${k}`,
-                      titulo: `${nombreOleada(o)}, ${c.cultivo.nombre}: ${textoOleada(ol)}`,
+                      titulo: `${nombreOleada(o, tanda)}, ${c.cultivo.nombre}: ${textoOleada(ol)}`,
                       datos: { "data-cultivo": c.cultivo.nombre, "data-trazo": k },
                     },
                   ];
@@ -392,12 +405,12 @@ export function BarrasOleadasComparar({ cultivos }: { cultivos: Pick<CultivoComp
   const resumen = cultivos.map((c, i) => {
     const nombre = `«${c.cultivo.nombre}» (barra de borde ${TRAZOS[i]})`;
     if (c.oleadas.length === 0) return `${nombre}: sin cosechas.`;
-    return `${nombre}: ${c.oleadas.map((o) => `${nombreOleada(o.oleada).toLowerCase()}, ${textoOleada(o)}`).join("; ")}.`;
+    return `${nombre}: ${c.oleadas.map((o) => `${nombreOleada(o.oleada, tanda).toLowerCase()}, ${textoOleada(o)}`).join("; ")}.`;
   });
   return (
     <MarcoGrafica
       data-barras-oleadas-comparar
-      titulo="Cosechado por oleada"
+      titulo={`Cosechado por ${tanda.singular}`}
       meta="en gramos"
       antes={
         <Leyenda
@@ -411,9 +424,9 @@ export function BarrasOleadasComparar({ cultivos }: { cultivos: Pick<CultivoComp
       geo={geo}
       svg={{
         "aria-describedby": "resumen-comparar-oleadas",
-        "aria-label": "Gramos cosechados en cada oleada, una barra por cultivo",
+        "aria-label": `Gramos cosechados en cada ${tanda.singular}, una barra por cultivo`,
       }}
-      lectura={{ ...ancha.lectura, nombre: "Leer los gramos de cada oleada" }}
+      lectura={{ ...ancha.lectura, nombre: `Leer los gramos de cada ${tanda.singular}` }}
       estrecha={{ geo: geoEstrecha, lectura: estrecha.lectura, children: estrecha.nodo }}
       despues={
         <ul className="resumen-actividad" id="resumen-comparar-oleadas">
@@ -424,13 +437,13 @@ export function BarrasOleadasComparar({ cultivos }: { cultivos: Pick<CultivoComp
       }
       tabla={
         <TablaGrafica
-          resumen="Ver los datos en una tabla (gramos de cada oleada)"
-          etiqueta="Tabla de lo cosechado por oleada"
-          caption={<>Gramos cosechados en cada oleada y día de cultivo de su primera cosecha (el día 0 es el del inicio).</>}
-          columnas={["Oleada", ...cultivos.map((c) => c.cultivo.nombre)]}
+          resumen={`Ver los datos en una tabla (gramos de cada ${tanda.singular})`}
+          etiqueta={`Tabla de lo cosechado por ${tanda.singular}`}
+          caption={<>Gramos cosechados en cada {tanda.singular} y día de cultivo de su primera cosecha (el día 0 es el del inicio).</>}
+          columnas={[mayuscula(tanda.singular), ...cultivos.map((c) => c.cultivo.nombre)]}
           filas={grupos.map((o) => ({
             clave: o ?? "sin",
-            cabecera: nombreOleada(o),
+            cabecera: nombreOleada(o, tanda),
             celdas: cultivos.map((c) => textoOleada(oleadaDe(c, o))),
           }))}
         />

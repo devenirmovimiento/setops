@@ -1,5 +1,5 @@
-// «Rendimiento y clima» de un cultivo: su línea de vida, la actividad del micelio, lo
-// cosechado por oleada y el clima por fases. Cada una se calcula solo si se pinta.
+// «Rendimiento y clima» de un cultivo: su línea de vida, la actividad del micelio (solo en
+// setas), lo cosechado por oleada (o por corte: src/lib/tipo-cultivo.ts) y el clima por fases. Cada una se calcula solo si se pinta.
 
 import Link from "@/app/componentes/enlace";
 import { AyudaTermino } from "@/app/componentes/ayuda-termino";
@@ -9,6 +9,7 @@ import { enlaceAGraficas } from "@/lib/explorador";
 import { marcasExplorador } from "@/lib/explorador-datos";
 import { lineaDeVida } from "@/lib/linea-de-vida";
 import { micelioDeCultivo } from "@/lib/micelio-datos";
+import { laTanda, ultimaTanda, vocabulario } from "@/lib/tipo-cultivo";
 import { TablaClima } from "../../../componentes/clima-cultivo";
 import { Ayuda, Seccion } from "../../../componentes/compartidos";
 import { LineaDeVidaCultivo } from "../../../componentes/linea-de-vida";
@@ -74,6 +75,8 @@ export function SeccionMicelioCultivo({ ctx }: { ctx: ContextoCultivo }) {
 
 export function SeccionRendimiento({ ctx }: { ctx: ContextoCultivo }) {
   const { cultivo, cosecha, profundo, vista, fecha } = ctx;
+  const voc = vocabulario(cultivo.tipo);
+  const { tanda } = voc;
   const ultima = cosecha.oleadas.find((o) => o.oleada !== null && o.oleada === cosecha.ultima_oleada) ?? null;
   return (
     <Seccion
@@ -83,9 +86,8 @@ export function SeccionRendimiento({ ctx }: { ctx: ContextoCultivo }) {
       ayuda={
         profundo ? (
           <Ayuda larga vista={vista}>
-            Una oleada es una tanda de setas: tras cosecharla, el sustrato descansa y vuelve a fructificar. Los días
-            son de calendario. Las cosechas apuntadas antes de que hubiera oleadas salen como «sin oleada» y no
-            cuentan para los días entre oleadas.
+            {voc.explicacionTanda} Los días son de calendario. Las cosechas apuntadas antes de que hubiera{" "}
+            {tanda.plural} salen como «sin {tanda.singular}» y no cuentan para los días entre {tanda.plural}.
           </Ayuda>
         ) : null
       }
@@ -96,18 +98,18 @@ export function SeccionRendimiento({ ctx }: { ctx: ContextoCultivo }) {
         {ultima ? (
           <>
             {" "}
-            · última oleada: <strong>la {ultima.oleada}</strong>, {gramos(ultima.gramos)} en {ultima.cosechas}{" "}
+            · {ultimaTanda(tanda)}: <strong>{laTanda(tanda, ultima.oleada!)}</strong>, {gramos(ultima.gramos)} en {ultima.cosechas}{" "}
             {ultima.cosechas === 1 ? "cosecha" : "cosechas"}
           </>
         ) : (
-          " · sin oleada apuntada"
+          ` · sin ${tanda.singular} ${tanda.femenino ? "apuntada" : "apuntado"}`
         )}
         .
       </p>
       {profundo ? (
         <>
           <TablaRendimiento rendimiento={cosecha} nombre={cultivo.nombre} fecha={fecha} />
-          <BarrasOleadas oleadas={cosecha.oleadas} id={`barras-oleadas-${cultivo.id}`} />
+          <BarrasOleadas oleadas={cosecha.oleadas} id={`barras-oleadas-${cultivo.id}`} tipo={cultivo.tipo} />
         </>
       ) : null}
       {/* Con el clima pintado debajo, el enlace a las gráficas va allí. */}

@@ -16,6 +16,8 @@ import {
 } from "@/lib/secciones-cultivo";
 import { FormularioAnotacion } from "../../componentes/formularios-cultivo";
 import { InsigniaCultivo } from "../../componentes/lista-cultivos";
+import { ChipTipo, seEnsenaElTipo } from "../../componentes/chip-tipo";
+import { aplicaModulo } from "@/lib/tipo-cultivo";
 import { CabeceraSeccion } from "../../componentes/cabecera-seccion";
 import { cargarVista } from "@/lib/vista-activa";
 import { seccionOculta } from "@/lib/vistas-estado";
@@ -79,6 +81,8 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
     programadas: enCurso || programaciones.length > 0,
     cerrar: enCurso,
     rendimiento: cosecha.cosechas > 0,
+    // La actividad del micelio solo existe en los cultivos de setas (src/lib/tipo-cultivo.ts).
+    micelio: aplicaModulo(cultivo.tipo, "micelio"),
     traslado: enCurso,
   };
   // Solo las secciones de esta subpágina; las pestañas, con todas.
@@ -100,7 +104,17 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
         data-cultivo={cultivo.nombre}
         data-pagina={pagina}
         titulo={cultivo.nombre}
-        junto={<InsigniaCultivo enCurso={enCurso} />}
+        junto={
+          <>
+            <InsigniaCultivo enCurso={enCurso} />
+            {seEnsenaElTipo() ? (
+              <>
+                {" "}
+                <ChipTipo tipo={cultivo.tipo} />
+              </>
+            ) : null}
+          </>
+        }
         acciones={
           <span className="botones-panel" data-botones-panel>
             <EnlacePanel ruta={ruta} parametros={parametros} panel="anotar" variante="primario">
@@ -168,6 +182,7 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
           <FormularioAnotacion
             cultivoId={cultivo.id}
             ultimaOleada={cosecha.ultima_oleada}
+            tipoCultivo={cultivo.tipo}
             tipoInicial={anotarPedido === "cosecha" ? "cosecha" : "nota"}
             etiquetasUsadas={usadas}
           />

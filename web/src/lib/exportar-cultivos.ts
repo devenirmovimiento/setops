@@ -1,5 +1,6 @@
 // Exportación de los cultivos y de su diario a CSV, en dos archivos aparte de las
-// lecturas: `cultivos.csv` (un cultivo por línea, con lo cosechado y la eficiencia) y
+// lecturas: `cultivos.csv` (un cultivo por línea, con lo cosechado y la eficiencia, vacía en los
+// que no son de setas, y su `tipo` en la última columna: src/lib/tipo-cultivo.ts) y
 // y, al final, su coste: insumos, energía estimada, total, si está incompleto y por kilo, con la
 // misma cuenta que el resumen del cultivo (src/lib/coste-cultivo.ts)) y
 // `anotaciones.csv` (una anotación del diario por línea, con el `cultivo_id` que la une
@@ -35,6 +36,8 @@ export const CABECERA_CULTIVOS_CSV = [
   "coste_total",
   "coste_incompleto",
   "coste_por_kg",
+  // Al final, como el coste: quien lee las columnas por posición no se descoloca.
+  "tipo",
 ].join(",");
 
 export const CABECERA_ANOTACIONES_CSV = [
@@ -67,6 +70,7 @@ export const CABECERA_RENDIMIENTO_CSV = [
   "incidencias",
   "coste_insumos_por_kg",
   "cierre_motivo",
+  "tipo",
 ].join(",");
 
 export type ArchivoCultivos = "cultivos" | "anotaciones";
@@ -107,6 +111,7 @@ export function csvCultivos(
       coste.total,
       coste.incompleto ? 1 : 0,
       coste.por_kg,
+      c.tipo,
     ]);
   });
   return [CABECERA_CULTIVOS_CSV, ...lineas].join("\n") + "\n";
@@ -169,6 +174,7 @@ export function csvRendimiento(fichas: readonly FichaRendimiento[], zona: string
       f.incidencias,
       f.coste.por_kg,
       f.cultivo.cierre_motivo,
+      f.cultivo.tipo,
     ]),
   );
   return [CABECERA_RENDIMIENTO_CSV, ...lineas].join("\n") + "\n";

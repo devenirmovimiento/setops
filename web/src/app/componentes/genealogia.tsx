@@ -6,6 +6,7 @@ import Link from "./enlace";
 import { textoLote, type Ascendencia, type AvisoHermanos, type Hermano, type NodoDescendencia, type NodoLinaje } from "@/lib/genealogia";
 import { BotonRevisarHermanos } from "./formularios-etiquetas";
 import { Aviso } from "./aviso";
+import { TIPO_POR_DEFECTO, vocabulario, type TipoCultivo } from "@/lib/tipo-cultivo";
 
 function Enlace({ n, fecha }: { n: NodoLinaje; fecha: Intl.DateTimeFormat }) {
   return (
@@ -21,8 +22,9 @@ function Enlace({ n, fecha }: { n: NodoLinaje; fecha: Intl.DateTimeFormat }) {
 }
 
 /** «Inoculado:», «División:» o «Del lote:» delante de un cultivo del árbol. */
-function Prefijo({ relacion, delLote = false }: { relacion: NodoLinaje["relacion"]; delLote?: boolean }) {
-  const texto = relacion === "division" ? "División" : relacion === "inoculo" ? "Inoculado" : delLote ? "Del lote" : null;
+function Prefijo({ relacion, tipo, delLote = false }: { relacion: NodoLinaje["relacion"]; tipo?: TipoCultivo; delLote?: boolean }) {
+  // Con las palabras del tipo del cultivo que procede del otro (src/lib/tipo-cultivo.ts).
+  const texto = relacion ? vocabulario(tipo ?? TIPO_POR_DEFECTO).relacionesCortas[relacion] : delLote ? "Del lote" : null;
   return texto ? <span className="relacion-linaje">{texto}: </span> : null;
 }
 
@@ -31,7 +33,7 @@ function Rama({ nodos, fecha }: { nodos: readonly NodoDescendencia[]; fecha: Int
     <ul className="lista-limpia">
       {nodos.map((n) => (
         <li key={n.id} data-descendiente={n.id}>
-          <Prefijo relacion={n.relacion} />
+          <Prefijo relacion={n.relacion} tipo={n.tipo} />
           <Enlace n={n} fecha={fecha} />
           {n.hijos.length > 0 ? <Rama nodos={n.hijos} fecha={fecha} /> : null}
         </li>
@@ -52,7 +54,7 @@ export function ArbolGenealogia({
   hermanos,
   fecha,
 }: {
-  cultivo: { id: number; nombre: string; relacion: NodoLinaje["relacion"] };
+  cultivo: { id: number; nombre: string; relacion: NodoLinaje["relacion"]; tipo?: TipoCultivo };
   ascendencia: Ascendencia;
   descendencia: readonly NodoDescendencia[];
   hermanos: readonly Hermano[];
@@ -78,12 +80,12 @@ export function ArbolGenealogia({
         ) : null}
         {arriba.map((n, i) => (
           <li key={n.id} data-antepasado={n.id}>
-            <Prefijo relacion={n.relacion} delLote={i === 0 && lote !== null} />
+            <Prefijo relacion={n.relacion} tipo={n.tipo} delLote={i === 0 && lote !== null} />
             <Enlace n={n} fecha={fecha} />
           </li>
         ))}
         <li className="este-cultivo" aria-current="true">
-          {arriba.length > 0 || lote ? <Prefijo relacion={cultivo.relacion} delLote={arriba.length === 0} /> : null}
+          {arriba.length > 0 || lote ? <Prefijo relacion={cultivo.relacion} tipo={cultivo.tipo} delLote={arriba.length === 0} /> : null}
           <strong>{cultivo.nombre}</strong> <span className="meta">(este)</span>
           {descendencia.length > 0 ? <Rama nodos={descendencia} fecha={fecha} /> : null}
         </li>
