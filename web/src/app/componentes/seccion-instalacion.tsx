@@ -74,6 +74,9 @@ export function SeccionInstalacion({
           ajustes={ajustes}
           sensorConfigurable={conCalibracion}
           {...(conComposicion && composicion ? { ventilador: composicion.salidas.ventilador } : {})}
+          {...(conComposicion && tieneCapacidad(estacion, CAPACIDADES.piezas_ausentes)
+            ? { calentadorEnComposicion: rutaPagina(estacion.id, "composicion") }
+            : {})}
           {...(autoajuste ? { autoajuste } : {})}
           {...(sustrato ? { sustrato } : {})}
         />

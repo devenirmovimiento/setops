@@ -41,6 +41,10 @@ import {
   MAX_PWM,
   pinesLibres,
   PINES_SOLO_ENTRADA,
+  aparcarAusentes,
+  fijaAusente,
+  llevaScd40,
+  validarModelo,
   type ModeloComposicion,
   type SalidaModelo,
 } from "../src/lib/api-estacion/composicion";
@@ -134,6 +138,7 @@ import {
   type NvsPlaca,
   type Servicio,
   type SensorId,
+  type DetalleError,
 } from "../src/lib/api-estacion/tipos";
 import { DEPOSITO_ESCENARIO_ML, aplicarEscenario, type NombreEscenario } from "./escenarios";
 import {
@@ -307,6 +312,29 @@ export interface OpcionesSimulador {
    * `--sin-rafagas-caja`). No vale con `sinCorreccionSustrato`, `sinRafagas` ni los anteriores.
    */
   conRafagasCaja?: boolean;
+  /**
+   * Imita un firmware anterior al 0.31.0: sin la capacidad `piezas_ausentes`. Los atomizadores,
+   * el ventilador y el SCD40 existen siempre: `PUT /api/composicion` responde `422` a
+   * `instalada` en las cuatro de siempre y a `sensores.scd40`, `GET /api/composicion` no trae
+   * `sensores.scd40`, `/api/estado` no trae `sensores.scd40.instalado`, un calentador sin
+   * instalar sigue reservando su pin y la lista `ausentes` de una composición guardada se
+   * ignora. También lo hacen `sinCambiarClave` y los anteriores.
+   */
+  sinPiezasAusentes?: boolean;
+  /**
+   * La caja no lleva los dos atomizadores de siempre (`salidas.atomizador_a` y `atomizador_b`
+   * con `instalada: false`), como si estuviera guardado en la composición: solo sin nada válido
+   * en `archivoComposicion`, y no con `sinPiezasAusentes`. Sin ningún atomizador (tampoco
+   * añadido) no hay ráfagas ni autoajuste.
+   */
+  sinAtomizadores?: boolean;
+  /** Igual, sin el ventilador de siempre: no enciende nunca y la renovación queda para los añadidos. */
+  sinVentilador?: boolean;
+  /**
+   * Igual, sin el sensor de CO₂ (`sensores.scd40.instalado: false`): sin fallo `scd40`, sin
+   * lazo de CO₂ (la renovación periódica sigue) y con `409 no_instalado` en la calibración.
+   */
+  sinScd40?: boolean;
   /**
    * Imita un firmware anterior al 0.30.0: sin la capacidad `cambiar_clave` ni `PUT /api/clave`.
    * También lo hace `conRafagasCaja: false` (un firmware anterior al 0.29.0) y los anteriores.
@@ -687,6 +715,12 @@ export class EstacionSimulada {
    * contraseña de sus opciones.
    */
   readonly conCambiarClave: boolean;
+  /**
+   * Piezas que la caja no lleva (capacidad `piezas_ausentes`, firmware 0.31.0; opción
+   * `sinPiezasAusentes`): las cuatro salidas de siempre y el SCD40 se pueden declarar sin
+   * instalar en `PUT /api/composicion`. Lo que falta es lo de `modeloEnPines` (lo del arranque).
+   */
+  readonly conPiezasAusentes: boolean;
   /** Para los tests: la «NVS» no deja guardar el cambio de contraseña. */
   falloAlGuardarClave = false;
   /** Intentos fallidos seguidos de `PUT /api/clave` y desde cuándo (uptime_s) está frenada. */
@@ -932,6 +966,8 @@ export class EstacionSimulada {
       this.conCorreccionSustrato && this.conRafagas && (opciones.conRafagasCaja ?? true);
     // Y `PUT /api/clave`, después de la ráfaga de la caja.
     this.conCambiarClave = this.conRafagasCaja && !(opciones.sinCambiarClave ?? false);
+    // Y las piezas que la caja no lleva, después de `PUT /api/clave`.
+    this.conPiezasAusentes = this.conCambiarClave && !(opciones.sinPiezasAusentes ?? false);
     if (this.conRafagasCaja && this.funciones.ciclo) {
       this.funciones.ciclo.noche = sinRafagas(this.funciones.ciclo.noche);
     }
@@ -987,14 +1023,14 @@ export class EstacionSimulada {
     // Y, como el firmware 0.21.0, la composición: después de los ajustes, que la migración
     // necesita la polaridad y la potencia del ventilador.
     if (this.conComposicion) {
-      this.modelo = this.leerComposicionGuardada(opciones.conmutadores, opciones.salidasExtra);
-      this.modeloEnPines = structuredClone(this.modelo);
+      this.modelo = this.leerComposicionGuardada(opciones.conmutadores, opciones.salidasExtra, opciones);
+      this.modeloEnPines = this.conPiezasAusentes ? this.modeloGuardado() : structuredClone(this.modelo);
     }
     this.actuadores = {
-      atomizador_a: actuador(),
-      atomizador_b: actuador(),
-      ventilador: actuador(),
-      calentador: actuador(this.ajustes.calentador_instalado),
+      atomizador_a: actuador(this.fijaInstalada("atomizador_a")),
+      atomizador_b: actuador(this.fijaInstalada("atomizador_b")),
+      ventilador: actuador(this.fijaInstalada("ventilador")),
+      calentador: actuador(this.fijaInstalada("calentador")),
     };
     this.crearExtras();
     for (const s of opciones.fallos ?? []) this.fallos.set(s, 0);
@@ -1081,14 +1117,31 @@ export class EstacionSimulada {
   private leerComposicionGuardada(
     declarados?: Partial<Record<IdActuador, Conmutador>>,
     extras?: OpcionesSimulador["salidasExtra"],
+    ausentes: Pick<OpcionesSimulador, "sinAtomizadores" | "sinVentilador" | "sinScd40"> = {},
   ): ModeloComposicion {
     const archivo = this.archivoComposicion;
     const activas = this.ajustes.salidas_activas_bajo ?? [];
+    // Con `piezas_ausentes`, el modelo sabe que una fija sin instalar deja libre su pin, y si
+    // hay calentador lo dicen los ajustes.
+    const conAusentes = (m: ModeloComposicion): ModeloComposicion => {
+      if (!this.conPiezasAusentes) return m;
+      m.piezasAusentes = true;
+      m.scd40Instalado ??= true;
+      m.salidas[IDS_ACTUADOR.indexOf("calentador")].instalada = this.ajustes.calentador_instalado;
+      return m;
+    };
     if (archivo && existsSync(archivo)) {
       try {
         const crudo: unknown = JSON.parse(readFileSync(archivo, "utf8"));
         // La primera versión con composición solo entiende los conmutadores.
-        const leida = this.conSalidasExtra ? leerModeloGuardado(crudo, activas, this.funcionesSoportadas()) : null;
+        const leida = this.conSalidasExtra
+          ? leerModeloGuardado(
+              crudo,
+              activas,
+              this.funcionesSoportadas(),
+              this.conPiezasAusentes ? { calentadorInstalado: this.ajustes.calentador_instalado } : undefined,
+            )
+          : null;
         if (leida) return leida;
         const conmutadores = leerComposicionGuardada(crudo);
         if (conmutadores && !this.conSalidasExtra) return modeloDeFabrica(conmutadores, activas);
@@ -1100,7 +1153,7 @@ export class EstacionSimulada {
       // cuenta en `fallos` hasta que un PUT la arregle.
       if (this.conSalidasExtra) {
         this.composicionInvalida = true;
-        return modeloDeFabrica(composicionDeArranque(activas, this.ajustes.ventilador_potencia_pct), activas);
+        return conAusentes(modeloDeFabrica(composicionDeArranque(activas, this.ajustes.ventilador_potencia_pct), activas));
       }
     }
     const conmutadores = declarados
@@ -1111,6 +1164,16 @@ export class EstacionSimulada {
       for (const e of extras ?? []) {
         modelo.salidas.push({ conmutador: "sin_declarar", activoBajo: false, pinPulso: null, instalada: true, ...e });
       }
+    }
+    if (this.conPiezasAusentes) {
+      conAusentes(modelo);
+      for (const s of modelo.salidas.slice(0, IDS_ACTUADOR.length)) {
+        if (ausentes.sinAtomizadores && (s.id === "atomizador_a" || s.id === "atomizador_b")) s.instalada = false;
+        if (ausentes.sinVentilador && s.id === "ventilador") s.instalada = false;
+      }
+      if (ausentes.sinScd40) modelo.scd40Instalado = false;
+      // Como al aceptar un `PUT`: si una añadida usa el pin de una que no está, el guardado se aparta.
+      aparcarAusentes(modelo);
     }
     if (archivo) guardarJson(archivo, this.conSalidasExtra ? modeloParaGuardar(modelo) : composicionParaGuardar(conmutadores));
     return modelo;
@@ -1135,6 +1198,21 @@ export class EstacionSimulada {
   rearmarBomba() {
     this.bomba.rearmar();
     return this.bomba.json(this.uptime_s, this.funciones.rellenado.pausa_s);
+  }
+
+  /**
+   * Si la caja lleva una de las cuatro salidas de siempre. Con `piezas_ausentes`, lo que diga
+   * la composición del arranque (`modeloEnPines`); el calentador, además, el ajuste
+   * `calentador_instalado`, que lo puede quitar en marcha. Sin ella, todas menos el calentador.
+   */
+  private fijaInstalada(id: IdActuador): boolean {
+    const enPines = !this.conPiezasAusentes || (this.modeloEnPines.salidas.find((s) => s.id === id)?.instalada ?? true);
+    return enPines && (id !== "calentador" || this.ajustes.calentador_instalado);
+  }
+
+  /** La caja lleva el SCD40 (sin `piezas_ausentes`, siempre): lo de la composición del arranque. */
+  get conScd40(): boolean {
+    return llevaScd40(this.modeloEnPines);
   }
 
   /** Los actuadores de las salidas añadidas que usan los pines, en su orden. */
@@ -1185,21 +1263,49 @@ export class EstacionSimulada {
       if (this.ventiladorRegulable()) canales.set("ventilador", 0);
       return canales;
     }
-    for (const s of this.modeloEnPines.salidas) {
+    for (const [i, s] of this.modeloEnPines.salidas.entries()) {
       if (canales.size >= MAX_PWM) break;
+      // Una de siempre que la caja no lleva no gasta canal.
+      if (fijaAusente(this.modeloEnPines, i)) continue;
       if (salidaConPwm({ ...s, activoBajo: this.activoBajoDe(s.id) })) canales.set(s.id, canales.size);
     }
     return canales;
   }
 
-  /** La composición guardada con la polaridad de las cuatro de siempre de los ajustes. */
+  /**
+   * La composición guardada con la polaridad de las cuatro de siempre de los ajustes y, con
+   * `piezas_ausentes`, con el calentador como diga `calentador_instalado` (su única fuente,
+   * como `composicion_vigente` en api.cpp).
+   */
   modeloGuardado(): ModeloComposicion {
     const activas = this.ajustes.salidas_activas_bajo ?? [];
     const m = structuredClone(this.modelo);
     for (const s of m.salidas) {
       if ((IDS_ACTUADOR as readonly string[]).includes(s.id)) s.activoBajo = activas.includes(s.id as IdActuador);
+      if (this.conPiezasAusentes && s.id === "calentador") s.instalada = this.ajustes.calentador_instalado;
     }
     return m;
+  }
+
+  /**
+   * `null` si el calentador se puede volver a instalar con `calentador_instalado: true`; si su
+   * pin lo usa ya otra cosa (quedó libre al quitarlo), el detalle del `422`, como api.cpp.
+   */
+  choqueAlInstalarCalentador(): DetalleError | null {
+    if (!this.conPiezasAusentes || this.ajustes.calentador_instalado) return null;
+    const m = this.modeloGuardado();
+    const calentador = m.salidas[IDS_ACTUADOR.indexOf("calentador")];
+    calentador.instalada = true;
+    if (validarModelo(m, this.funcionesSoportadas()).length === 0) return null;
+    return {
+      campo: "calentador_instalado",
+      motivo: `el GPIO ${calentador.pin} del calentador ya lo usa otra cosa: instálalo con otro pin en /api/composicion (salidas.calentador)`,
+    };
+  }
+
+  /** `true` si el pin del calentador se configuró al arrancar: si no, instalarlo pide reiniciar. */
+  calentadorConfigurado(): boolean {
+    return !this.conPiezasAusentes || (this.modeloEnPines.salidas[IDS_ACTUADOR.indexOf("calentador")]?.instalada ?? true);
   }
 
   /** Lo guardado en el archivo, o `fabrica` si no hay nada válido. */
@@ -1341,10 +1447,11 @@ export class EstacionSimulada {
       this.rafagaCaja = anteriores.rafaga;
       throw e;
     }
+    // Un calentador que no estaba al arrancar no tiene el pin configurado: sigue sin instalar
+    // hasta el reinicio (lo pide quien llama, como `guardar_ajustes` en main.cpp).
     const calentador = this.actuadores.calentador;
-    if (calentador.instalado !== ajustes.calentador_instalado) {
-      Object.assign(calentador, actuador(ajustes.calentador_instalado));
-    }
+    const lleva = ajustes.calentador_instalado && this.calentadorConfigurado();
+    if (calentador.instalado !== lleva) Object.assign(calentador, actuador(lleva));
   }
 
   /** `true` si el SCD40 lleva `SCD40_ESTABLE_TRAS_S` midiendo sin fallos: se puede recalibrar. */
@@ -1558,6 +1665,7 @@ export class EstacionSimulada {
         ...(this.conCiclo ? [CAPACIDADES.ciclo] : []),
         ...(this.conCorreccionSustrato ? [CAPACIDADES.correccion_sustrato] : []),
         ...(this.conCambiarClave ? [CAPACIDADES.cambiar_clave] : []),
+        ...(this.conPiezasAusentes ? [CAPACIDADES.piezas_ausentes] : []),
       ],
       ...(this.conOta
         ? { ota: { habilitado: this.claveOta !== null, particion: this.particion, confirmado: !this.otaAPrueba } }
@@ -1598,6 +1706,8 @@ export class EstacionSimulada {
   reiniciarPorPolaridad(): void {
     this.activoBajo = Object.fromEntries((this.ajustes.salidas_activas_bajo ?? []).map((id) => [id, true]));
     this.modeloEnPines = this.modeloGuardado();
+    // Lo que la caja lleva de las cuatro de siempre también es lo del arranque.
+    for (const id of IDS_ACTUADOR) this.actuadores[id].instalado = this.fijaInstalada(id);
     this.crearExtras();
     this.reiniciar("reinicio_pedido");
   }
@@ -1746,6 +1856,8 @@ export class EstacionSimulada {
   }
 
   sensorOk(s: SensorId): boolean {
+    // Sin SCD40 declarado no se le habla: nunca hay lectura suya (ni fallo, en `estado()`).
+    if (s === "scd40" && !this.conScd40) return false;
     if (s === "scd40" && this.scd40SinLectura) return false;
     return !this.fallos.has(s) && this.uptime_s - this.ultimaLectura[s] <= 30;
   }
@@ -1811,9 +1923,20 @@ export class EstacionSimulada {
 
   /** `PUT /api/composicion` completo (capacidad `salidas_extra`), ya validado y autorizado. */
   aplicarModelo(modelo: ModeloComposicion): void {
+    // Si hay calentador se guarda en los ajustes (los obedece también un firmware anterior).
+    // Como api.cpp: quitarlo va antes que la composición y ponerlo, después; si algo falla a
+    // medias queda sin instalar, nunca instalado con un pin que ya es de otra salida.
+    const calentador = this.conPiezasAusentes
+      ? (modelo.salidas.find((s) => s.id === "calentador")?.instalada ?? true)
+      : this.ajustes.calentador_instalado;
+    const guardarCalentador = () => {
+      if (calentador !== this.ajustes.calentador_instalado) this.aplicarAjustes({ ...this.ajustes, calentador_instalado: calentador });
+    };
+    if (!calentador) guardarCalentador();
     if (this.archivoComposicion) guardarJson(this.archivoComposicion, modeloParaGuardar(modelo));
     this.modelo = structuredClone(modelo);
     this.composicionInvalida = false;
+    if (calentador) guardarCalentador();
     const activasBajo = modelo.salidas
       .filter((s) => (IDS_ACTUADOR as readonly string[]).includes(s.id) && s.activoBajo)
       .map((s) => s.id as IdActuador);
@@ -1899,21 +2022,27 @@ export class EstacionSimulada {
         completo: this.falloBus === null,
         direcciones: this.falloBus
           ? []
-          : (["sht45", "scd40"] as const).filter((s) => !this.fallos.has(s)).map((s) => DIRECCION_I2C[s]),
+          : (["sht45", "scd40"] as const)
+              .filter((s) => !this.fallos.has(s) && (s !== "scd40" || this.conScd40))
+              .map((s) => DIRECCION_I2C[s]),
       };
     }
     const escaneo = this.escaneoI2c;
     const sensorI2c = (s: SensorId, cifras: number, desde: number): SensorPlaca => {
+      // Una caja declarada sin SCD40 es, en el simulador, una caja que no lo tiene: no contesta
+      // en el bus, no tiene serie y no acumula fallos.
+      const instalado = s !== "scd40" || this.conScd40;
       const contesta = escaneo.direcciones.includes(DIRECCION_I2C[s]) || this.sensorOk(s);
+      const fallos = instalado ? this.fallosDe(s) : 0;
       return {
-        instalado: true,
+        instalado,
         detectado: contesta ? true : escaneo.completo ? false : null,
         conexion: CONEXIONES_SENSOR.i2c,
         direccion: DIRECCION_I2C[s],
         // Como el firmware: la serie se olvida cuando el sensor deja de contestar.
-        serie: this.fallos.has(s) ? null : this.serie("", cifras, desde),
-        fallos: this.fallosDe(s),
-        ...porTipo(this.fallosDe(s)),
+        serie: this.fallos.has(s) || !instalado ? null : this.serie("", cifras, desde),
+        fallos,
+        ...porTipo(fallos),
       };
     };
     // El simulador solo sabe dejar de contestar: todos sus fallos son `sin_respuesta`.
@@ -2005,7 +2134,10 @@ export class EstacionSimulada {
       pines_reservados: [
         ...structuredClone(PINES_RESERVADOS),
         // Como el firmware: el contacto del botón de los atomizadores que lo llevan.
-        ...enPines.salidas.filter((s) => s.pinPulso !== null).map((s) => ({ pin: s.pinPulso!, uso: `boton_${s.id}` })),
+        // No el de una de siempre que la caja no lleva: su pin y su pulso están libres.
+        ...enPines.salidas
+          .filter((s, i) => s.pinPulso !== null && !fijaAusente(enPines, i))
+          .map((s) => ({ pin: s.pinPulso!, uso: `boton_${s.id}` })),
       ].sort((a, b) => a.pin - b.pin),
       ...(this.conSalidasExtra
         ? { pines: { libres_salida: pinesLibres(enPines), solo_entrada: [...PINES_SOLO_ENTRADA] } }
@@ -2367,6 +2499,12 @@ export class EstacionSimulada {
     if ((cambio.calentador ?? this.manual.calentador) === "encendido" && !this.ajustes.calentador_instalado) {
       return { ok: false, codigo: "no_instalado", mensaje: "Esta caja no lleva calentador; no se ha cambiado nada" };
     }
+    // Y, con `piezas_ausentes`, cualquiera de las otras tres que la caja no lleve.
+    for (const id of IDS_ACTUADOR) {
+      if (id !== "calentador" && (cambio[id] ?? this.manual[id]) === "encendido" && !this.actuadores[id].instalado) {
+        return { ok: false, codigo: "no_instalado", mensaje: "Esta caja no lleva esa salida; no se ha cambiado nada" };
+      }
+    }
     for (const id of IDS_ACTUADOR) {
       const modo = cambio[id];
       if (modo === undefined) continue;
@@ -2600,7 +2738,12 @@ export class EstacionSimulada {
     const rafaga_s = this.conRafagasCaja ? this.rafagaCaja.atomizadores_rafaga_s : (c.humedad.rafaga_s ?? 0);
     const reposoPedido_s = this.conRafagasCaja ? this.rafagaCaja.atomizadores_reposo_s : (c.humedad.reposo_s ?? 0);
     const reposo_s = Math.min(autoajuste && reposoPedido_s <= 0 ? REPOSO_AUTO_S : reposoPedido_s, c.tiempos_maximos.pausa_s - 1);
-    const conRafagas = sht && reposo_s > 0;
+    // Sin ningún atomizador instalado (ni de siempre ni añadido) no hay nada que nebulice: ni
+    // ráfagas ni autoajuste (`hay_humedad` en control.cpp).
+    const hayHumedad = [atomizador_a, atomizador_b, ...this.extras.filter((e) => e.funcion === "humedad").map((e) => e.a)].some(
+      (a) => a.instalado,
+    );
+    const conRafagas = sht && reposo_s > 0 && hayHumedad;
     // Lo que hicieron los atomizadores desde el ciclo anterior. A mano o en una prueba, la
     // medida no vale. Tampoco con un ventilador de extracción en marcha (la renovación del
     // arranque y las periódicas, el CO₂, a mano o en prueba): seca la caja mientras se mide.
@@ -2692,7 +2835,9 @@ export class EstacionSimulada {
       }
     }
 
-    // CO₂ y renovación. Sin SCD40, solo el ciclo de renovación.
+    // CO₂ y renovación. Sin SCD40 (caído o porque la caja no lo lleva), solo el ciclo de
+    // renovación. El ventilador de siempre que la caja no lleva no enciende (`mandar` no lo
+    // toca) y la renovación y el CO₂ siguen con los de extracción añadidos.
     if (scd) {
       if (this.co2_ppm > c.co2.maximo_ppm) this.ventiladorPorCo2 = true;
       else if (this.co2_ppm < c.co2.maximo_ppm - 100) this.ventiladorPorCo2 = false;
@@ -2768,6 +2913,8 @@ export class EstacionSimulada {
       });
     }
     for (const [sensor, desde_s] of this.fallos) {
+      // Una caja declarada sin SCD40 no lleva su fallo.
+      if (sensor === "scd40" && !this.conScd40) continue;
       fallos.push({
         sensor,
         codigo: "sin_respuesta",
@@ -2836,7 +2983,8 @@ export class EstacionSimulada {
         motivo: a.motivo,
         encendido_s: a.encendido_s,
         bloqueo_restante_s: a.bloqueo_restante_s,
-        ...(this.conPrueba
+        // Con `piezas_ausentes`, una de las cuatro de siempre sin instalar no tiene pin: sin `salida`.
+        ...(this.conPrueba && !(this.conPiezasAusentes && !a.instalado && (IDS_ACTUADOR as readonly string[]).includes(id))
           ? {
               salida: {
                 pin: this.pinDe(id),
@@ -2888,13 +3036,14 @@ export class EstacionSimulada {
             : {}),
         },
         scd40: {
+          ...(this.conPiezasAusentes ? { instalado: this.conScd40 } : {}),
           ok: scd,
           co2_ppm: scd ? co2 : null,
           temperatura_c: scd ? r1(this.temperatura_c + 0.5) : null,
           humedad_pct: scd ? r1(Math.min(this.humedad_pct - 2.5, 90)) : null,
-          edad_s: edad("scd40"),
-          // El simulador aplica los ajustes al momento.
-          configurado: true,
+          edad_s: this.conScd40 ? edad("scd40") : null,
+          // El simulador aplica los ajustes al momento; sin sensor no hay nada que configurar.
+          configurado: this.conScd40,
         },
         ...(this.conDeposito
           ? {
@@ -3426,6 +3575,9 @@ export function manejador(estacion: EstacionSimulada): http.RequestListener {
         if (detalles.length > 0) {
           return error(res, 422, "calibracion_invalida", "La referencia no vale; no se ha calibrado nada", detalles);
         }
+        if (!estacion.conScd40) {
+          return error(res, 409, "no_instalado", "Esta caja no lleva SCD40; no se ha calibrado nada");
+        }
         if (!estacion.scd40Preparado()) {
           return error(
             res,
@@ -3448,6 +3600,7 @@ export function manejador(estacion: EstacionSimulada): http.RequestListener {
           funciones: estacion.funcionesSoportadas(),
           // Como el firmware: una bomba de rellenado nueva exige el flotador.
           depositoSensor: estacion.ajustes.deposito_sensor === true,
+          ausentes: estacion.conPiezasAusentes,
         });
         if (!r.ok) {
           return error(res, 422, "composicion_invalida", "Hay datos de la composición que no valen; no se ha cambiado nada", r.detalles);
@@ -3552,6 +3705,12 @@ export function manejador(estacion: EstacionSimulada): http.RequestListener {
           const detalles = [...(r.ok ? [] : r.detalles), ...(rr.ok ? [] : rr.detalles)];
           return error(res, 422, "ajuste_invalido", "Hay ajustes que no valen; no se ha cambiado nada", detalles);
         }
+        // El pin de un calentador no instalado queda libre y puede haberlo tomado otra salida:
+        // volver a instalarlo con ese pin ocupado mandaría dos cosas por el mismo GPIO.
+        const choque = r.ajustes.calentador_instalado ? estacion.choqueAlInstalarCalentador() : null;
+        if (choque) return error(res, 422, "ajuste_invalido", "Hay ajustes que no valen; no se ha cambiado nada", [choque]);
+        // Un calentador que no estaba al arrancar no tiene el pin configurado: se instala reiniciando.
+        const instalaCalentador = r.ajustes.calentador_instalado && !estacion.calentadorConfigurado();
         // Cambiar la polaridad pide siempre la contraseña de actualización, como el firmware.
         const cambiaPolaridad = !mismasSalidas(
           r.ajustes.salidas_activas_bajo ?? [],
@@ -3585,7 +3744,7 @@ export function manejador(estacion: EstacionSimulada): http.RequestListener {
         }
         enviar(res, 200, estacion.ajustesJson());
         // Y la aplica reiniciándose, como el firmware: los pines no cambian en marcha.
-        if (cambiaPolaridad) estacion.reiniciarPorPolaridad();
+        if (cambiaPolaridad || instalaCalentador) estacion.reiniciarPorPolaridad();
         return;
       }
       const r = combinarYValidar(estacion.consignas, cuerpo);

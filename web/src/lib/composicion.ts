@@ -11,7 +11,7 @@
 // otro firmware).
 
 import type { DatabaseSync } from "node:sqlite";
-import { NOMBRES_CONMUTADOR, type ModeloComposicion } from "./api-estacion/composicion";
+import { NOMBRES_CONMUTADOR, llevaScd40, type ModeloComposicion } from "./api-estacion/composicion";
 import { NOMBRES_FUNCION, nombreSalida, type FuncionConocida } from "./api-estacion/tipos";
 import { piezaCatalogo } from "./componentes/catalogo";
 import { db as dbCompartida } from "./db";
@@ -21,6 +21,8 @@ export const ROLES_PIEZA = ["carga", "conmutador", "sensor"] as const;
 export type RolPieza = (typeof ROLES_PIEZA)[number];
 
 export const ELEMENTO_I2C = "i2c";
+/** El SCD40 en una foto: solo está cuando la caja se ha declarado sin él (`fotoDe`). */
+export const ELEMENTO_SCD40 = "scd40";
 
 /** Lo que la web guarda de una pieza montada. */
 export interface PiezaMontada {
@@ -134,6 +136,9 @@ export function fotoDe(modelo: ModeloComposicion | null, piezas: readonly PiezaM
     foto.deposito = { pin: modelo.deposito };
     foto.sustrato = { pin: modelo.sustrato };
     foto[ELEMENTO_I2C] = { sda: modelo.sda, scl: modelo.scl };
+    // El SCD40 solo sale en la foto cuando la caja se declara sin él: así una estación que
+    // estrena el firmware 0.31.0 con su sensor no apunta un cambio que nadie ha hecho.
+    if (!llevaScd40(modelo)) foto[ELEMENTO_SCD40] = { instalado: false };
   }
   for (const p of piezas) {
     const f = (foto[p.elemento] ??= {});
@@ -224,6 +229,9 @@ function resumenElemento(f: FotoElemento): string {
 /** Lo que cambia de un elemento, en una frase: «Atomizador C: GPIO 13 → 14». */
 export function describirDiferencia(d: Diferencia): string {
   const nombre = nombreElemento(d.elemento);
+  // El SCD40 solo está en la foto mientras falta: aparecer es quitarlo y desaparecer, ponerlo.
+  if (d.elemento === ELEMENTO_SCD40 && d.despues?.instalado === false && !d.antes) return `${nombre}: la caja ya no lo lleva`;
+  if (d.elemento === ELEMENTO_SCD40 && d.antes?.instalado === false && !d.despues) return `${nombre}: la caja vuelve a llevarlo`;
   if (!d.antes && d.despues) return `${nombre}: añadida (${resumenElemento(d.despues)})`;
   if (d.antes && !d.despues) return `${nombre}: quitada`;
   const a = d.antes ?? {};

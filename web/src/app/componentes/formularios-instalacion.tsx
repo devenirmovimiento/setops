@@ -30,6 +30,7 @@ import {
   valoresAjustesDesde,
   type ValoresAjustes,
 } from "@/lib/ajustes-formulario";
+import Link from "./enlace";
 import { MensajeResultado } from "./compartidos";
 import { Boton } from "./boton";
 import { Campo, CampoCasilla } from "./campo";
@@ -100,9 +101,17 @@ export function FormularioAjustes({
   ventilador,
   autoajuste,
   sustrato,
+  calentadorEnComposicion,
 }: {
   estacionId: number;
   ajustes: Ajustes;
+  /**
+   * Con la capacidad `piezas_ausentes`, la ruta de «Placa y composición»: ahí se dice qué lleva
+   * la caja (las cuatro salidas de siempre y el SCD40). La casilla del calentador sigue aquí
+   * (quitarlo no pide contraseña ni reinicia) con el enlace: `calentador_instalado` y
+   * `salidas.calentador.instalada` son el mismo dato en la placa.
+   */
+  calentadorEnComposicion?: string;
   /** El firmware envía altitud y autocalibración al SCD40 (capacidad `calibracion_co2`). */
   sensorConfigurable: boolean;
   /**
@@ -185,6 +194,13 @@ export function FormularioAjustes({
             onChange={(e) => setValores((v) => ({ ...v, calentador_instalado: e.target.checked }))}
           />
         </CampoCasilla>
+        {calentadorEnComposicion ? (
+          <p className="ayuda" data-calentador-en-composicion>
+            Es el mismo dato que «La caja lleva esta salida» del calentador en{" "}
+            <Link href={calentadorEnComposicion}>Placa y composición</Link>, donde se declara también si la caja no lleva
+            atomizadores, ventilador o sensor de CO₂. Volver a ponerlo reinicia la placa.
+          </p>
+        ) : null}
         <div className="campos">
           <Campo
             etiqueta="Altitud"

@@ -476,6 +476,8 @@ export function comprobarEstado(v: unknown): EstadoEstacion {
             : {}),
         },
         scd40: {
+          // Opcional: solo lo mandan los firmwares con la capacidad `piezas_ausentes`.
+          ...("instalado" in scd ? { instalado: booleano(scd, "instalado", "sensores.scd40.") } : {}),
           ok: booleano(scd, "ok", "sensores.scd40."),
           co2_ppm: numeroONulo(scd, "co2_ppm", "sensores.scd40."),
           temperatura_c: numeroONulo(scd, "temperatura_c", "sensores.scd40."),
@@ -958,6 +960,10 @@ export function comprobarComposicion(v: unknown): ComposicionEstacion {
       composicion.sensores = {
         deposito: { pin: pin(objeto(sensores, "deposito", "sensores."), "pin", "sensores.deposito.") },
         sustrato: { pin: pin(objeto(sensores, "sustrato", "sensores."), "pin", "sensores.sustrato.") },
+        // Opcional: solo lo mandan los firmwares con la capacidad `piezas_ausentes`.
+        ...("scd40" in sensores
+          ? { scd40: { instalado: booleano(objeto(sensores, "scd40", "sensores."), "instalado", "sensores.scd40.") } }
+          : {}),
       };
     }
     if ("i2c" in v) {

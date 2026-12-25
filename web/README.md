@@ -4548,6 +4548,11 @@ npm run simulador -- --sin-ciclo           # firmware anterior al 0.27.0: sin el
 npm run simulador -- --sonda-sustrato --sin-correccion-sustrato  # firmware anterior al 0.28.0: sin la corrección de la sonda del sustrato
 npm run simulador -- --sin-rafagas-caja    # firmware anterior al 0.29.0: la ráfaga y el reposo en las consignas (capacidad rafagas), no en los ajustes
 npm run simulador -- --sin-cambiar-clave   # firmware anterior al 0.30.0: sin PUT /api/clave (cambiar o quitar la contraseña de actualización)
+npm run simulador -- --sin-piezas-ausentes # firmware anterior al 0.31.0: los atomizadores, el ventilador y el SCD40 existen siempre
+npm run simulador -- --sin-atomizadores    # la primera caja no lleva los dos atomizadores de siempre: sin niebla, ráfagas ni autoajuste
+npm run simulador -- --sin-ventilador      # la primera caja no lleva el ventilador de siempre: no enciende nunca y su GPIO queda libre
+npm run simulador -- --sin-scd40           # la primera caja no lleva sensor de CO₂: sin fallo scd40 ni lazo de CO₂; la renovación sigue
+npm run simulador -- --sin-calentador --sin-atomizadores --sin-ventilador --sin-scd40  # un propagador: solo mide temperatura y humedad
 npm run simulador -- --salida-extra atomizador_c:humedad:13  # la primera caja arranca con un tercer atomizador en el GPIO 13
 npm run simulador -- --salida-extra luz_1:luz:13 --salida-extra aire:recirculacion:16  # con una luz con horario y un ventilador interior
 npm run simulador -- --sensor-deposito --sin-agua --salida-extra bomba:rellenado:14    # con bomba de rellenado: llena el depósito en unos 10 s
@@ -4577,7 +4582,14 @@ el PWM del ventilador sigue al conmutador. Con las capacidades `composicion_pine
 `salidas_extra` guarda también los pines y las salidas añadidas (formato `v: 2` del firmware), y
 cada salida añadida sigue a las de siempre de su función con sus propias salvaguardas, sale en
 el estado, la ficha, el historial y la prueba de salidas; una composición guardada que no vale
-arranca con la de fábrica y el fallo `composicion`. Con
+arranca con la de fábrica y el fallo `composicion`. Con la capacidad `piezas_ausentes`
+(firmware 0.31.0; sin ella con `--sin-piezas-ausentes`) guarda además lo que la caja no lleva
+(la lista `ausentes`: los atomizadores, el ventilador y `scd40`; el calentador sigue en los
+ajustes) y hace lo que el firmware: lo no instalado va apagado con `no_instalado`, no admite
+prueba ni modo manual (`409`), no da fallo y deja libre su pin; sin ningún atomizador no hay
+ráfagas ni autoajuste; sin SCD40 no hay fallo `scd40` ni lazo de CO₂ y la renovación sigue.
+`--sin-atomizadores`, `--sin-ventilador` y `--sin-scd40` arrancan así la primera caja si no
+tiene otra composición guardada. Con
 `--sin-persistencia` arranca siempre con los de fábrica.
 También atiende `POST /api/calibracion/co2` con las reglas del firmware: responde
 `409 no_preparado` hasta que el SCD40 simulado lleva 3 minutos midiendo sin fallos (el

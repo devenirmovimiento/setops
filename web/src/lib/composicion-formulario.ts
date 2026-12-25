@@ -8,6 +8,7 @@ import {
   combinarModelo,
   esConmutador,
   funcionesDisponibles,
+  llevaScd40,
   modeloDeEstacion,
   NOMBRES_CONMUTADOR,
   pinesLibres,
@@ -200,6 +201,13 @@ export interface ValoresCompletos {
   sda: number;
   scl: number;
   nueva: ValorSalidaNueva;
+  /**
+   * La estación deja declarar piezas que no lleva (capacidad `piezas_ausentes`): cada una de
+   * las cuatro salidas de siempre tiene su casilla «instalada» y el SCD40 la suya (`scd40`).
+   */
+  ausentes: boolean;
+  /** La caja lleva el sensor de CO₂ (SCD40). Sin `ausentes`, siempre `true`. */
+  scd40: boolean;
 }
 
 export const NUEVA_VACIA: ValorSalidaNueva = {
@@ -245,6 +253,8 @@ export function valoresCompletosDesde(c: ComposicionEstacion, piezas: readonly P
     sda: m.sda,
     scl: m.scl,
     nueva: { ...NUEVA_VACIA },
+    ausentes: m.piezasAusentes === true,
+    scd40: llevaScd40(m),
   };
 }
 
@@ -272,7 +282,23 @@ export function modeloDeValores(v: ValoresCompletos): ModeloComposicion {
       instalada: true,
     });
   }
-  return { salidas, deposito: v.deposito, sustrato: v.sustrato, sda: v.sda, scl: v.scl };
+  return {
+    salidas,
+    deposito: v.deposito,
+    sustrato: v.sustrato,
+    sda: v.sda,
+    scl: v.scl,
+    ...(v.ausentes ? { piezasAusentes: true, scd40Instalado: v.scd40 } : {}),
+  };
+}
+
+/**
+ * Una de las cuatro salidas de siempre que la caja no lleva, en una estación que deja
+ * declararlo: no usa su pin y sus campos (qué la conmuta, polaridad, carga, GPIO y pulso) no
+ * se enseñan.
+ */
+export function salidaAusente(v: Pick<ValoresCompletos, "ausentes">, s: Pick<ValorSalidaCompleta, "fija" | "instalada">): boolean {
+  return v.ausentes && s.fija && !s.instalada;
 }
 
 /** Lo que la web guarda de cada salida que queda: su carga y la pieza de su conmutador. */
@@ -286,7 +312,7 @@ export interface PiezaDelFormulario {
 /** Qué partes ofrece el formulario, según las capacidades de la estación. */
 export function alcanceDe(
   capacidades: readonly string[] | null | undefined,
-  c?: Pick<ComposicionEstacion, "funciones"> | null,
+  c?: Pick<ComposicionEstacion, "funciones" | "sensores"> | null,
   depositoSensor?: boolean,
 ): AlcanceComposicion {
   const caps = capacidades ?? [];
@@ -294,6 +320,9 @@ export function alcanceDe(
     pines: caps.includes(CAPACIDADES.composicion_pines),
     extras: caps.includes(CAPACIDADES.salidas_extra),
     funciones: funcionesDisponibles(caps, c),
+    // Lo anuncia la capacidad o la propia composición, que con ella trae `sensores.scd40` (las
+    // capacidades guardadas pueden ser de antes de actualizar el firmware).
+    ...(caps.includes(CAPACIDADES.piezas_ausentes) || c?.sensores?.scd40 !== undefined ? { ausentes: true } : {}),
     // La bomba de rellenado exige el flotador: solo se comprueba si se sabe el ajuste.
     ...(depositoSensor !== undefined ? { depositoSensor } : {}),
   };
@@ -356,6 +385,12 @@ export interface FormularioCompletoLeido {
  * `pin_sustrato`, `pin_sda`, `pin_scl`; y la nueva en `nueva_id`, `nueva_funcion`,
  * `nueva_pin`, `nueva_carga`, `nueva_pieza` y `nueva_conmutador`. `null` si un conmutador no
  * es de los conocidos.
+ *
+ * Una casilla sin marcar no se envía, así que `instalada_<id>` solo se lee si el formulario
+ * dice que la lleva: con `pin_<id>` (las añadidas) o con `hay_instalada_<id>` (las cuatro de
+ * siempre, que al desmarcarse dejan de enseñar su pin). Las de siempre y el SCD40
+ * (`hay_scd40` y `scd40_instalado`), solo si la estación deja declararlos ausentes
+ * (`actual.piezasAusentes`).
  */
 export function leerFormularioCompleto(datos: FormData, actual: ModeloComposicion): FormularioCompletoLeido | null {
   const piezas: PiezaDelFormulario[] = [];
@@ -372,7 +407,11 @@ export function leerFormularioCompleto(datos: FormData, actual: ModeloComposicio
       activoBajo: enviado ? datos.get(`bajo_${s.id}`) !== null : s.activoBajo,
       pin: pinDe(datos, `pin_${s.id}`) ?? s.pin,
       pinPulso: pulso === "" ? null : (pinDe(datos, `pulso_${s.id}`) ?? s.pinPulso),
-      instalada: datos.has(`pin_${s.id}`) && !esIdFijo(s.id) ? datos.get(`instalada_${s.id}`) !== null : s.instalada,
+      instalada: (
+        esIdFijo(s.id) ? actual.piezasAusentes === true && datos.has(`hay_instalada_${s.id}`) : datos.has(`pin_${s.id}`)
+      )
+        ? datos.get(`instalada_${s.id}`) !== null
+        : s.instalada,
     });
     const carga = datos.get(`carga_${s.id}`);
     if (typeof carga === "string") {
@@ -407,6 +446,12 @@ export function leerFormularioCompleto(datos: FormData, actual: ModeloComposicio
       sustrato: pinDe(datos, "pin_sustrato") ?? actual.sustrato,
       sda: pinDe(datos, "pin_sda") ?? actual.sda,
       scl: pinDe(datos, "pin_scl") ?? actual.scl,
+      ...(actual.piezasAusentes
+        ? {
+            piezasAusentes: true,
+            scd40Instalado: datos.has("hay_scd40") ? datos.get("scd40_instalado") !== null : llevaScd40(actual),
+          }
+        : {}),
     },
     piezas,
   };
@@ -416,12 +461,14 @@ export function leerFormularioCompleto(datos: FormData, actual: ModeloComposicio
 export function textoDetalle(d: DetalleError): string {
   const m = /^salidas\.([^.]+)(?:\.(.+))?$/.exec(d.campo);
   if (m) {
-    const campo = m[2] === "pin" ? "GPIO" : m[2] === "pin_pulso" ? "GPIO del pulso" : m[2] === "funcion" ? "función" : m[2];
+    const campo =
+      m[2] === "pin" ? "GPIO" : m[2] === "pin_pulso" ? "GPIO del pulso" : m[2] === "funcion" ? "función" : m[2] === "instalada" ? "instalada" : m[2];
     return `${nombreSalida(m[1])}${campo ? `, ${campo}` : ""}: ${d.motivo}`;
   }
   const nombres: Record<string, string> = {
     "sensores.deposito.pin": "Flotador del depósito",
     "sensores.sustrato.pin": "Sonda del sustrato",
+    "sensores.scd40.instalado": "Sensor de CO₂ (SCD40)",
     "i2c.sda": "SDA del bus I²C",
     "i2c.scl": "SCL del bus I²C",
     salidas: "Salidas",
