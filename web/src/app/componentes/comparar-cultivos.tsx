@@ -146,8 +146,8 @@ export function TablaComparar({ cultivos }: { cultivos: CultivoComparado[] }) {
             {fila("Temperatura en consigna", (c) => (
               <EnConsignaResumen e={c.clima.temperatura} recortado={c.clima.recortado} />
             ))}
-            {fila("CO₂", (c) => <MedidaResumen e={c.clima.co2} decimales={0} unidad="ppm" />)}
-            {fila("CO₂ bajo el máximo", (c) => <EnConsignaResumen e={c.clima.co2} recortado={c.clima.recortado} />)}
+            {co2 ? fila("CO₂", (c) => <MedidaResumen e={c.clima.co2} decimales={0} unidad="ppm" />) : null}
+            {co2 ? fila("CO₂ bajo el máximo", (c) => <EnConsignaResumen e={c.clima.co2} recortado={c.clima.recortado} />) : null}
             {fila("VPD medio", (c) =>
               c.clima.vpd_medio_kPa === null ? SIN_DATO : `${numero(c.clima.vpd_medio_kPa, 2)} kPa`,
             )}

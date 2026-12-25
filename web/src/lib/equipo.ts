@@ -84,7 +84,9 @@ export function montajeDe(estacionId: number, opcionales: Opcionales = {}, db: D
     const pieza = declarada ?? delCatalogo[0];
     if (!pieza) continue;
     let lleva: boolean;
-    if (elemento === "sht45" || elemento === "scd40") lleva = true;
+    if (elemento === "sht45") lleva = true;
+    // El SCD40, salvo que la composición lo declare no instalado.
+    else if (elemento === "scd40") lleva = foto.scd40?.instalado !== false;
     else {
       const sabido = opcionales[elemento];
       if (sabido === true || sabido === false) lleva = sabido;

@@ -173,7 +173,7 @@ export default async function InformeCultivo({ params }: Props) {
               <div className="tabla-desplazable tabla-clima" tabIndex={0} role="region" aria-label={`Clima por fase de ${cultivo.nombre}`}>
                 <table data-tabla-clima-informe>
                   <caption>Media (mínimo–máximo) y porcentaje del tiempo en consigna de cada fase.</caption>
-                  <ColumnasClima vpd={false} />
+                  <ColumnasClima vpd={false} co2={co2} />
                   <thead>
                     <tr>
                       <th scope="col">Fase</th>
@@ -182,8 +182,8 @@ export default async function InformeCultivo({ params }: Props) {
                       <th scope="col">En consigna</th>
                       <th scope="col">Temperatura</th>
                       <th scope="col">En consigna</th>
-                      <th scope="col">CO₂</th>
-                      <th scope="col">Bajo el máximo</th>
+                      {co2 ? <th scope="col">CO₂</th> : null}
+                      {co2 ? <th scope="col">Bajo el máximo</th> : null}
                     </tr>
                   </thead>
                   <tbody>
@@ -207,12 +207,16 @@ export default async function InformeCultivo({ params }: Props) {
                           <td>
                             <EnConsignaResumen e={e.temperatura} recortado={e.recortado} />
                           </td>
-                          <td>
-                            <MedidaResumen e={e.co2} decimales={0} unidad="ppm" />
-                          </td>
-                          <td>
-                            <EnConsignaResumen e={e.co2} recortado={e.recortado} />
-                          </td>
+                          {co2 ? (
+                            <>
+                              <td>
+                                <MedidaResumen e={e.co2} decimales={0} unidad="ppm" />
+                              </td>
+                              <td>
+                                <EnConsignaResumen e={e.co2} recortado={e.recortado} />
+                              </td>
+                            </>
+                          ) : null}
                         </tr>
                       ),
                     )}
@@ -223,7 +227,7 @@ export default async function InformeCultivo({ params }: Props) {
                 <div className="graficas graficas-informe" data-graficas="informe">
                   <GraficaComparar cultivos={comparado} variable="humedad" titulo="Humedad relativa" unidad="%" decimales={1} minimoRango={4} />
                   <GraficaComparar cultivos={comparado} variable="temperatura" titulo="Temperatura" unidad="°C" decimales={1} minimoRango={2} />
-                  <GraficaComparar cultivos={comparado} variable="co2" titulo="CO₂" unidad="ppm" decimales={0} minimoRango={200} />
+                  {co2 ? <GraficaComparar cultivos={comparado} variable="co2" titulo="CO₂" unidad="ppm" decimales={0} minimoRango={200} /> : null}
                 </div>
               ) : null}
             </>

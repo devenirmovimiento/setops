@@ -9,6 +9,7 @@ import { motorAlertas } from "@/lib/alertas";
 import { estadoCopias } from "@/lib/copias-programadas";
 import { db as dbCompartida } from "@/lib/db";
 import { leerAjusteWeb } from "@/lib/informes";
+import { piezasDeEstacion } from "@/lib/piezas-estacion";
 import { rutaPlaca, rutaSeccion } from "@/lib/secciones-estacion";
 import { claveConfigurada } from "@/lib/sesion";
 import { enlaceCon } from "@/lib/vista";
@@ -30,10 +31,12 @@ export interface PasoPrimerUso {
 export interface EstacionPrimerUso {
   id: number;
   nombre: string;
-  /** Ha guardado alguna lectura con humedad y CO₂: sus dos sensores han respondido. */
+  /** Ha guardado alguna lectura con humedad y CO₂ (sin SCD40, con humedad): sus sensores han respondido. */
   sensoresBien: boolean;
-  /** Tiene apuntada alguna calibración del CO₂ (desde la web o en su mantenimiento). */
+  /** Tiene apuntada alguna calibración del CO₂ (desde la web o en su mantenimiento), o no lleva SCD40. */
   calibrada: boolean;
+  /** Declara que no lleva sensor de CO₂ (SCD40): ni se le espera su lectura ni se calibra. */
+  sinCo2?: boolean;
 }
 
 export interface DatosPrimerosPasos {
@@ -65,6 +68,8 @@ export function primerosPasos(d: DatosPrimerosPasos): PasoPrimerUso[] {
   const hayEstaciones = d.estaciones.length > 0;
   const sinSensores = d.estaciones.filter((e) => !e.sensoresBien);
   const sinCalibrar = d.estaciones.filter((e) => !e.calibrada);
+  const algunaSinCo2 = d.estaciones.some((e) => e.sinCo2);
+  const ningunaConCo2 = hayEstaciones && d.estaciones.every((e) => e.sinCo2);
   return [
     {
       id: "estacion",
@@ -83,8 +88,10 @@ export function primerosPasos(d: DatosPrimerosPasos): PasoPrimerUso[] {
       detalle: !hayEstaciones
         ? "Después del alta: en «Placa y composición» de cada estación se ve si responden el de humedad y el de CO₂."
         : sinSensores.length === 0
-          ? "Todas las estaciones han medido humedad y CO₂."
-          : `Todavía sin lecturas de humedad y CO₂: ${nombres(sinSensores)}. Mira su «Placa y composición».`,
+          ? algunaSinCo2
+            ? "Los sensores de todas las estaciones han medido."
+            : "Todas las estaciones han medido humedad y CO₂."
+          : `Todavía sin lecturas de ${sinSensores.every((e) => e.sinCo2) ? "humedad" : "humedad y CO₂"}: ${nombres(sinSensores)}. Mira su «Placa y composición».`,
       hecho: hayEstaciones && sinSensores.length === 0,
       enlace: { href: sinSensores.length > 0 ? rutaPlaca(sinSensores[0].id) : "/estaciones", texto: "Abrir su placa y composición" },
     },
@@ -94,7 +101,11 @@ export function primerosPasos(d: DatosPrimerosPasos): PasoPrimerUso[] {
       detalle: !hayEstaciones
         ? "Después del alta, en la configuración de cada estación."
         : sinCalibrar.length === 0
-          ? "Todas las estaciones tienen una calibración del CO₂ apuntada."
+          ? ningunaConCo2
+            ? "Ninguna estación lleva sensor de CO₂: no hay nada que calibrar."
+            : algunaSinCo2
+              ? "Todas las estaciones con sensor de CO₂ tienen una calibración apuntada."
+              : "Todas las estaciones tienen una calibración del CO₂ apuntada."
           : `Sin calibración del CO₂ apuntada: ${nombres(sinCalibrar)}. Pon antes la altitud de la caja.`,
       hecho: hayEstaciones && sinCalibrar.length === 0,
       enlace: {
@@ -167,18 +178,23 @@ export function datosPrimerosPasos(
   const conLecturas = db.prepare(
     "SELECT 1 FROM lecturas WHERE estacion_id = ? AND humedad_pct IS NOT NULL AND co2_ppm IS NOT NULL LIMIT 1",
   );
+  const conHumedad = db.prepare("SELECT 1 FROM lecturas WHERE estacion_id = ? AND humedad_pct IS NOT NULL LIMIT 1");
   const conCalibracion = db.prepare(
     `SELECT 1 WHERE EXISTS (SELECT 1 FROM mantenimientos WHERE estacion_id = ?1 AND tipo = 'calibracion_co2')
         OR EXISTS (SELECT 1 FROM eventos WHERE estacion_id = ?1 AND tipo = 'calibracion_co2' AND gravedad = 'info')`,
   );
   const cultivos = db.prepare("SELECT COUNT(*) AS n FROM cultivos").get() as { n: number };
   return {
-    estaciones: estaciones.map((e) => ({
-      id: e.id,
-      nombre: e.nombre,
-      sensoresBien: conLecturas.get(e.id) !== undefined,
-      calibrada: conCalibracion.get(e.id) !== undefined,
-    })),
+    estaciones: estaciones.map((e) => {
+      const { co2 } = piezasDeEstacion(e.id, db);
+      return {
+        id: e.id,
+        nombre: e.nombre,
+        sensoresBien: (co2 ? conLecturas : conHumedad).get(e.id) !== undefined,
+        calibrada: !co2 || conCalibracion.get(e.id) !== undefined,
+        ...(co2 ? {} : { sinCo2: true }),
+      };
+    }),
     cultivos: Number(cultivos.n),
     canales: opciones.canales ?? motorAlertas().canales().length,
     copias: estadoCopias(env).configuradas,

@@ -606,7 +606,7 @@ export function BloqueSalidas({
                           opciones={opciones(s.id)!}
                           nombre={s.nombre}
                           {...(enVivo && vivo.estado?.actuadores[s.id]
-                            ? { ahora: `${estadoSalida(vivo.estado.actuadores[s.id])} · ${motivoBreve(s.id, vivo.estado.actuadores[s.id])}` }
+                            ? { ahora: `${estadoSalida(vivo.estado.actuadores[s.id])} · ${motivoBreve(s.id, vivo.estado.actuadores[s.id], contextoDe(vivo.estado, vivo.consignas))}` }
                             : {})}
                         >
                           {s.nombre}

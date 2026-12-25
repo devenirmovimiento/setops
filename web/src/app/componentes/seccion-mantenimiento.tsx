@@ -281,7 +281,8 @@ export function SeccionMantenimiento({
           </Tarjeta>
         ))}
       </ul>
-      <FormularioDeposito estacionId={estacionId} horas={deposito_h} />
+      {/* Sin atomizadores (`estadoMantenimiento` no da su fila), el depósito no pide nada. */}
+      {estado.some((e) => e.tipo === "deposito") ? <FormularioDeposito estacionId={estacionId} horas={deposito_h} /> : null}
     </Seccion>
   );
 }

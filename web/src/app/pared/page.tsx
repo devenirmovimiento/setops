@@ -61,14 +61,14 @@ interface DatosCaja {
 }
 
 /**
- * Las tres medidas en tamaño `enorme` (`Medida`), cada una con su estado frente a la
+ * Las medidas (sin CO₂ si la caja no lleva SCD40) en tamaño `enorme` (`Medida`), cada una con su estado frente a la
  * consigna en palabra y forma y su indicador de franja. Fuera de servicio no se comparan.
  */
 function Medidas({ estado, consignas }: { estado: EstadoEstacion; consignas: Consignas | null }) {
   const fuera = fueraDeServicio(estado);
   return (
     <GrupoMedidas columnas={1} tamano="enorme">
-      {MEDIDAS.map((m) => (
+      {medidasDeLaCaja(MEDIDAS, estado).map((m) => (
         <Medida
           key={m.magnitud}
           magnitud={m.magnitud}

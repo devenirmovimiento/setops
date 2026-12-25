@@ -155,11 +155,14 @@ export function filasSensores(
   return IDS_SENSOR_PLACA.map((id): FilaSensor => {
     const deFicha = ficha?.sensores[id] ?? null;
     const lectura = lecturaDe(id, estado);
-    // Sin ficha: los dos del bus van siempre; los opcionales, lo que diga el estado.
+    // Sin ficha: el SHT45 va siempre y el SCD40, salvo que el estado diga que no; los
+    // opcionales, lo que diga el estado.
     const instalado =
       deFicha?.instalado ??
-      (id === "sht45" || id === "scd40"
+      (id === "sht45"
         ? true
+        : id === "scd40"
+          ? estado?.sensores.scd40.instalado !== false
         : estado === null
           ? null
           : id === "deposito"
@@ -352,7 +355,11 @@ export function conComposicionVista(
   };
   return {
     salidas: filas,
-    sensores: sensores.map((s) => ({ ...s, conexion: s.conexion ?? conexionVista(s.id) })),
+    sensores: sensores.map((s): FilaSensor =>
+      s.id === "scd40" && foto.scd40?.instalado === false
+        ? { ...s, instalado: false, responde: null, estado: { texto: "no instalado", tono: "neutro" } }
+        : { ...s, conexion: s.conexion ?? conexionVista(s.id) },
+    ),
   };
 }
 

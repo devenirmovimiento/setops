@@ -122,7 +122,7 @@ export function SeccionComoVa({ ctx, vivoCaja }: { ctx: ContextoCultivo; vivoCaj
                   [
                     ["Humedad en consigna", ultimoDia.humedad],
                     ["Temperatura en consigna", ultimoDia.temperatura],
-                    ["CO₂ en consigna", ultimoDia.co2],
+                    ...(conCo2(ultimoDia) ? ([["CO₂ en consigna", ultimoDia.co2]] as const) : []),
                   ] as const
                 ).map(([etiqueta, e]) => (
                   <Dato termino={etiqueta} key={etiqueta}>{e.en_consigna_pct === null ? "sin datos" : (porcentaje(e.en_consigna_pct) ?? "sin datos")}</Dato>

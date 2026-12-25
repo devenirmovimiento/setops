@@ -24,6 +24,7 @@ export function SeccionInstalacion({
   composicion,
   autoajuste,
   sustrato,
+  conCo2 = true,
 }: {
   estacion: Pick<Estacion, "id" | "capacidades" | "version_api">;
   /** Lo que devuelve `GET /api/ajustes`, o `null` si no se ha podido leer. */
@@ -38,6 +39,8 @@ export function SeccionInstalacion({
   autoajuste?: EstadoAutoajuste;
   /** `sensores.sustrato` del último estado (con la sonda activada), si viene: lo medido. */
   sustrato?: LecturaSustrato;
+  /** La caja lleva sensor de CO₂ (SCD40): sin él no hay nada que calibrar ni que configurarle. */
+  conCo2?: boolean;
 }) {
   const incompatible = avisoIncompatible(estacion);
   const conAjustes = tieneCapacidad(estacion, CAPACIDADES.ajustes);
@@ -80,7 +83,7 @@ export function SeccionInstalacion({
           {...(autoajuste ? { autoajuste } : {})}
           {...(sustrato ? { sustrato } : {})}
         />
-        {conCalibracion && sensorConfigurado === false ? (
+        {conCo2 && conCalibracion && sensorConfigurado === false ? (
           <p className="ayuda">
             El sensor de CO₂ todavía no ha aplicado la altitud y la autocalibración (tarda unos segundos tras un
             cambio, y no lo hace mientras el sensor falla).
@@ -122,7 +125,14 @@ export function SeccionInstalacion({
   }
 
   let contenidoCalibracion: ReactNode = null;
-  if (!incompatible && estacion.capacidades !== null) {
+  if (!conCo2) {
+    contenidoCalibracion = (
+      <p className="meta" data-sin-scd40>
+        Esta caja no lleva sensor de CO₂ (SCD40): no hay nada que calibrar. Se declara en{" "}
+        <Link href={rutaPagina(estacion.id, "composicion")}>Placa y composición</Link>.
+      </p>
+    );
+  } else if (!incompatible && estacion.capacidades !== null) {
     contenidoCalibracion = conCalibracion ? (
       <FormularioCalibracion estacionId={estacion.id} />
     ) : (

@@ -18,6 +18,7 @@ import { datosDePartida, hayConsumo, lineaSalida, textoAgua, textoCoste, textoEn
 import { actividadEstacion } from "./actividad-datos";
 import { nombreSalida } from "./api-estacion/tipos";
 import { canalesDesdeEntorno, describirErrorCanal, type Canal, type Notificacion } from "./canales-alerta";
+import { conCo2 } from "./co2-historico";
 import { diasTranscurridos, gramos } from "./cultivos";
 import { db as dbCompartida } from "./db";
 import { buscarEstacion, listarEstaciones } from "./estaciones";
@@ -351,7 +352,7 @@ export function textoInforme(informe: InformeEstacion): { titulo: string; mensaj
     lineas.push(`Datos del ${numero(e.cobertura_pct, 0)} % del tiempo.`);
     lineas.push(lineaVariable("Humedad", e.humedad, 1, "%", "en consigna", e.recortado));
     lineas.push(lineaVariable("Temperatura", e.temperatura, 1, "°C", "en consigna", e.recortado));
-    lineas.push(lineaVariable("CO₂", e.co2, 0, "ppm", "bajo el máximo", e.recortado));
+    if (conCo2(e)) lineas.push(lineaVariable("CO₂", e.co2, 0, "ppm", "bajo el máximo", e.recortado));
     const actuadores = salidasConDato(e)
       .filter((id) => e.actuadores[id]?.horas != null)
       .map((id) => `${nombreSalida(id)} ${numero(e.actuadores[id]!.horas!, 1)} h`);

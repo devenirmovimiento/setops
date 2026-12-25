@@ -65,7 +65,10 @@ export async function contextoPanel(estacion: Estacion, pagina: PaginaEstacion, 
     ));
   let salud: SaludPlaca | null = null;
   const saludPlaca = (datos: DatosPlaca) =>
-    (salud ??= saludDeLaPlaca(estacion.id, { sustratoInstalado: datos.sensores.find((x) => x.id === "sustrato")?.instalado ?? null }));
+    (salud ??= saludDeLaPlaca(estacion.id, {
+      sustratoInstalado: datos.sensores.find((x) => x.id === "sustrato")?.instalado ?? null,
+      scd40Instalado: datos.sensores.find((x) => x.id === "scd40")?.instalado ?? null,
+    }));
   let composicionPromesa: Promise<{ piezas: ReturnType<typeof leerPiezas> }> | null = null;
   const composicionLeida = () =>
     (composicionPromesa ??= Promise.all([ajustesDelPanel(estacion, conexion), datosPlaca()]).then(([{ composicion }, datos]) => {

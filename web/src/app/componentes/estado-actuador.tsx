@@ -196,7 +196,7 @@ export function EstadoActuador({
           tieneClave={menu.tieneClave}
           opciones={menu.opciones}
           nombre={nombre}
-          ahora={`${textoEstado(a)} · ${motivoBreve(id, a)}`}
+          ahora={`${textoEstado(a)} · ${motivoBreve(id, a, contexto)}`}
         >
           <span data-nombre-salida>{nombre}</span>
         </MenuSalida>
@@ -208,7 +208,7 @@ export function EstadoActuador({
       <EtiquetaEstado tono={TONO_ESTADO_SALIDA[estado]} forma={FORMA_ESTADO_SALIDA[estado]} className="estado" data-estado-texto>
         {textoEstado(a)}
       </EtiquetaEstado>
-      <Plegable forma="discreto" className="motivo" resumen={motivoBreve(id, a)} abierto={detalleAbierto} data-motivo-breve>
+      <Plegable forma="discreto" className="motivo" resumen={motivoBreve(id, a, contexto)} abierto={detalleAbierto} data-motivo-breve>
         <span className="detalle" data-detalle-salida>
           {frase}
         </span>

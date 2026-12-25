@@ -15,6 +15,7 @@ import { resumenManual, salidasEnManual } from "@/lib/api-estacion/manual";
 import { contextoDe, type ContextoExplicacion, ordenarSalidas, type RafagaNiebla } from "@/lib/explicacion";
 import type { PuntoHistorico } from "@/lib/historico";
 import { tendencia, type EscalaFranja } from "@/lib/medida";
+import { medidasDeLaCaja } from "@/lib/piezas-caja";
 import type { Magnitud } from "@/lib/portada";
 import type { Vista } from "@/lib/vista";
 import { Minigrafica, textoMinigrafica } from "./minigrafica";
@@ -109,7 +110,7 @@ export function AvisoMedidasViejas({ desde, ahora, zona }: { desde: number | nul
 }
 
 /**
- * Las tres medidas principales, cada una una `Medida`. Con `consignas`, su estado frente a
+ * Las tres medidas principales (sin CO₂ si la caja no lleva SCD40), cada una una `Medida`. Con `consignas`, su estado frente a
  * la consigna (en palabra y forma), el indicador de franja y su objetivo; con `historico`
  * (las últimas 24 h de la caché), su minigráfica y su tendencia (frente a media hora antes). Fuera de servicio no se compara con nada:
  * decir «por debajo» de una consigna que nadie persigue confunde.
@@ -130,9 +131,10 @@ export function MedidasPrincipales({
 }) {
   const { control } = estado;
   const fuera = fueraDeServicio(estado);
+  const medidas = medidasDeLaCaja(MEDIDAS, estado);
   return (
-    <GrupoMedidas tamano={tamano} data-medidas>
-      {MEDIDAS.map((m) => (
+    <GrupoMedidas columnas={medidas.length === 2 ? 2 : 3} tamano={tamano} data-medidas>
+      {medidas.map((m) => (
         <Medida
           key={m.magnitud}
           magnitud={m.magnitud}

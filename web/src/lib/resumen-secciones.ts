@@ -11,6 +11,7 @@ import { CAPACIDADES, type Consignas, type EstadoEstacion, type FuncionesEstacio
 import { textoMinuto } from "./api-estacion/funciones";
 import type { Estacion } from "./estaciones";
 import { formatoFecha } from "./fechas";
+import { llevaCo2 } from "./piezas-caja";
 import type { FilaSalida, FilaSensor } from "./placas";
 import type { IdSeccionEstacion } from "./secciones-estacion";
 
@@ -57,9 +58,10 @@ function enumerar(partes: readonly string[], y = "y"): string {
   return `${partes.slice(0, -1).join(", ")} ${y} ${partes[partes.length - 1]}`;
 }
 
-function resumenConsignas({ consignas }: DatosResumen): string {
-  if (!consignas) return "humedad, CO₂, temperatura y tiempos máximos";
-  return `HR ${numero(consignas.humedad.objetivo_pct)} % · CO₂ ${numero(consignas.co2.maximo_ppm)} ppm · ${numero(consignas.temperatura.objetivo_c)} °C`;
+function resumenConsignas({ consignas, estado }: DatosResumen): string {
+  const co2 = llevaCo2(estado);
+  if (!consignas) return `humedad,${co2 ? " CO₂," : ""} temperatura y tiempos máximos`;
+  return `HR ${numero(consignas.humedad.objetivo_pct)} % · ${co2 ? `CO₂ ${numero(consignas.co2.maximo_ppm)} ppm · ` : ""}${numero(consignas.temperatura.objetivo_c)} °C`;
 }
 
 function resumenFunciones({ estacion, funciones }: DatosResumen): string {

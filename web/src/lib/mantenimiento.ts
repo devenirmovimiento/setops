@@ -18,6 +18,10 @@
 // renovación (el de siempre y los añadidos): el aire de todos pasa por el filtro. Una tarea
 // que nunca se ha apuntado cuenta desde el alta de la estación.
 //
+// Lo que la caja declara no llevar (firmware 0.31.0, src/lib/piezas-caja.ts) no pide
+// mantenimiento: sin atomizadores no hay depósito ni discos, sin ventilador no hay filtro y
+// sin SCD40 no hay calibración del CO₂.
+//
 // Al pasar un umbral, el motor de alertas (src/lib/alertas.ts) da una alerta de regla
 // `mantenimiento` con el tipo como clave; «Hecho hoy» la resuelve al momento. El aviso de lo
 // vencido ofrece además «Crear tarea» (una por aviso, `crearTareaDeMantenimiento` en
@@ -27,6 +31,8 @@
 import type { DatabaseSync } from "node:sqlite";
 import { db as dbCompartida } from "./db";
 import { anotarEvento } from "./eventos";
+import type { PiezasCaja } from "./piezas-caja";
+import { piezasDeEstacion } from "./piezas-estacion";
 import { HORA_S, inicioHora, sqlFraccionAnadidas, sqlMinutosAnadidasHora, tieneSalidasAnadidas } from "./historico";
 
 export type TipoMantenimiento = "deposito" | "filtro" | "discos" | "calibracion_co2" | "limpieza";
@@ -276,7 +282,18 @@ export interface OpcionesMantenimiento {
   /** ms Unix. */
   ahora?: number;
   umbrales?: UmbralesMantenimiento;
+  /** Lo que lleva la caja; por defecto, lo que la web sabe de ella (`piezasDeEstacion`). */
+  piezas?: PiezasCaja;
 }
+
+/** La pieza de la que es cada tipo; la limpieza es de cualquier caja. */
+const PIEZA_DE: Record<TipoMantenimiento, keyof PiezasCaja | null> = {
+  deposito: "atomizadores",
+  filtro: "ventilador",
+  discos: "atomizadores",
+  calibracion_co2: "co2",
+  limpieza: null,
+};
 
 function altaDe(estacionId: number, db: DatabaseSync): number | null {
   const f = db.prepare("SELECT creada_en FROM estaciones WHERE id = ?").get(estacionId) as
@@ -302,7 +319,7 @@ function ultimosDe(estacionId: number, db: DatabaseSync): Map<TipoMantenimiento,
 
 /**
  * Estado de cada tipo de mantenimiento de una estación, en el orden de
- * `TIPOS_MANTENIMIENTO`. Vacío si la estación no existe.
+ * `TIPOS_MANTENIMIENTO` y sin los de piezas que la caja no lleva. Vacío si la estación no existe.
  */
 export function estadoMantenimiento(estacionId: number, opciones: OpcionesMantenimiento = {}): EstadoMantenimiento[] {
   const db = opciones.db ?? dbCompartida();
@@ -317,7 +334,13 @@ export function estadoMantenimiento(estacionId: number, opciones: OpcionesManten
     .prepare("SELECT MAX(ts) AS ts FROM eventos WHERE estacion_id = ? AND tipo = 'calibracion_co2' AND gravedad = 'info'")
     .get(estacionId) as { ts: number | null };
 
-  return TIPOS_MANTENIMIENTO.map((def) => {
+  const piezas = opciones.piezas ?? piezasDeEstacion(estacionId, db);
+  const suyos = TIPOS_MANTENIMIENTO.filter(({ tipo }) => {
+    const pieza = PIEZA_DE[tipo];
+    return pieza === null || piezas[pieza];
+  });
+
+  return suyos.map((def) => {
     const m = ultimos.get(def.tipo);
     let ultimo: EstadoMantenimiento["ultimo"] = m ? { fecha: m.fecha, nota: m.nota, origen: "mantenimiento" } : null;
     if (def.tipo === "calibracion_co2" && calibrada.ts !== null && (!ultimo || calibrada.ts > ultimo.fecha)) {
@@ -344,11 +367,12 @@ const global_ = globalThis as unknown as { __setopsCacheMantenimiento?: CacheMan
 /**
  * `estadoMantenimiento` con caché de un minuto por estación, para el panel: sumar las horas
  * desde el último cambio puede recorrer meses de lecturas. Un mantenimiento apuntado, un
- * depósito cambiado o una recalibración la invalidan al momento.
+ * depósito cambiado, una recalibración o un cambio en lo que lleva la caja la invalidan al momento.
  */
 export function estadoMantenimientoEnCache(estacionId: number, opciones: OpcionesMantenimiento = {}): EstadoMantenimiento[] {
   const db = opciones.db ?? dbCompartida();
   const ahora = opciones.ahora ?? Date.now();
+  const piezas = opciones.piezas ?? piezasDeEstacion(estacionId, db);
   const f = db
     .prepare(
       `SELECT (SELECT COALESCE(MAX(id), 0) FROM mantenimientos WHERE estacion_id = ?) AS m,
@@ -356,7 +380,7 @@ export function estadoMantenimientoEnCache(estacionId: number, opciones: Opcione
               (SELECT deposito_horas FROM estaciones WHERE id = ?) AS d`,
     )
     .get(estacionId, estacionId, estacionId) as { m: number; c: number; d: number | null };
-  const clave = `${f.m}|${f.c}|${f.d}|${JSON.stringify(opciones.umbrales ?? null)}`;
+  const clave = `${f.m}|${f.c}|${f.d}|${JSON.stringify(opciones.umbrales ?? null)}|${JSON.stringify(piezas)}`;
   const caches = (global_.__setopsCacheMantenimiento ??= new WeakMap());
   let cache = caches.get(db);
   if (!cache) caches.set(db, (cache = new Map()));
@@ -364,7 +388,7 @@ export function estadoMantenimientoEnCache(estacionId: number, opciones: Opcione
   if (guardado && guardado.clave === clave && ahora >= guardado.en && ahora - guardado.en < CACHE_MANTENIMIENTO_MS) {
     return guardado.estado;
   }
-  const estado = estadoMantenimiento(estacionId, { ...opciones, db, ahora });
+  const estado = estadoMantenimiento(estacionId, { ...opciones, db, ahora, piezas });
   cache.set(estacionId, { en: ahora, clave, estado });
   return estado;
 }

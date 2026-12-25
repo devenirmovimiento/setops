@@ -7,6 +7,7 @@
 // (`resolverExplorador`, src/lib/explorador-datos.ts).
 
 import type { DatabaseSync } from "node:sqlite";
+import { estacionConCo2 } from "./co2-historico";
 import { listarAnotaciones, type Cultivo } from "./cultivos";
 import { db as dbCompartida } from "./db";
 import { fasesCultivo, sqlVpd, tramosCultivo } from "./estadisticas";
@@ -245,6 +246,9 @@ export function cargarPatrones(parametros: Parametros | EstadoExplorador, opcion
   const nombreDe = (id: number) => r.estaciones.find((e) => e.id === id)?.nombre ?? `Estación ${id}`;
   const magnitudes = magnitudesPatron(r.estado.magnitudes);
   const estado = { ...r.estado, magnitudes };
+  // El CO₂ de una caja sin sensor (y sin datos de cuando lo llevara) no tiene vista.
+  const conVista = (magnitud: IdMagnitud, cajas: number[], hayDatos: boolean) =>
+    magnitud !== "co2" || hayDatos || cajas.length === 0 || cajas.some((id) => estacionConCo2(id, false, db));
   const base = { estado, estaciones: r.estaciones, salidas: r.salidas, cultivo, rango: r.rango, visible, hayCajas: r.cajas.length > 0, avisos: r.avisos };
 
   if (estado.tipo === "distribucion") {
@@ -275,7 +279,9 @@ export function cargarPatrones(parametros: Parametros | EstadoExplorador, opcion
       ...base,
       diasOmitidos: 0,
       magnitudes: magnitudes.map((magnitud) => {
-        const leidas = sujetos.map((s) => ({ s, ...muestrasDeTramos(s.tramos, magnitud, db) }));
+        const leidas = sujetos
+          .map((s) => ({ s, ...muestrasDeTramos(s.tramos, magnitud, db) }))
+          .filter((l) => conVista(magnitud, l.s.tramos.map((t) => t.estacion_id), l.muestras.length > 0));
         const cifras = leidas.map((l) => distribucion(l.muestras));
         const minimos = cifras.flatMap((c) => (c.minimo === null ? [] : [c.minimo]));
         const maximos = cifras.flatMap((c) => (c.maximo === null ? [] : [c.maximo]));
@@ -302,19 +308,19 @@ export function cargarPatrones(parametros: Parametros | EstadoExplorador, opcion
           barraMaxima: Math.max(0, ...distribuciones.flatMap((d) => d.barras)),
           distribuciones,
         };
-      }),
+      }).filter((m) => m.magnitud !== "co2" || m.distribuciones.length > 0),
     };
   }
 
   // Mapa de calor: como mucho los últimos `DIAS_MAXIMOS_MAPA` días de lo visible.
   const horas = (c: { id: number; tramos: Ventana[] }): PuntoHistorico[] =>
     c.tramos.flatMap((t) => leerTramo(c.id, t, HORA_S, true, db, zona));
-  const sujetos: { id: string; nombre: string; puntos: PuntoHistorico[] }[] = cultivo
-    ? [{ id: "cultivo", nombre: cultivo.nombre, puntos: r.cajas.flatMap(horas).sort((a, b) => a.t - b.t) }]
-    : r.cajas.map((c) => ({ id: `e${c.id}`, nombre: nombreDe(c.id), puntos: horas(c) }));
+  const sujetos: { id: string; nombre: string; cajas: number[]; puntos: PuntoHistorico[] }[] = cultivo
+    ? [{ id: "cultivo", nombre: cultivo.nombre, cajas: r.cajas.map((c) => c.id), puntos: r.cajas.flatMap(horas).sort((a, b) => a.t - b.t) }]
+    : r.cajas.map((c) => ({ id: `e${c.id}`, nombre: nombreDe(c.id), cajas: [c.id], puntos: horas(c) }));
   let diasOmitidos = 0;
   const porMagnitud = magnitudes.map((magnitud): PatronMagnitud => {
-    const mapas = sujetos.map((s) => ({ id: `${magnitud}-${s.id}`, nombre: s.nombre, mapa: mapaDeCalor(s.puntos, magnitud, visible, zona) }));
+    const mapas = sujetos.filter((s) => conVista(magnitud, s.cajas, s.puntos.some((p) => p.co2_ppm !== null))).map((s) => ({ id: `${magnitud}-${s.id}`, nombre: s.nombre, mapa: mapaDeCalor(s.puntos, magnitud, visible, zona) }));
     diasOmitidos = Math.max(diasOmitidos, ...mapas.map((m) => m.mapa.diasOmitidos));
     const valores = mapas.flatMap((m) => m.mapa.filas.flatMap((f) => f.celdas.flatMap((c) => (c.v === null ? [] : [c.v]))));
     return {
@@ -325,7 +331,7 @@ export function cargarPatrones(parametros: Parametros | EstadoExplorador, opcion
       barraMaxima: 0,
       distribuciones: [],
     };
-  });
+  }).filter((m) => m.magnitud !== "co2" || m.mapas.length > 0);
   if (diasOmitidos > 0) {
     r.avisos.push(
       `El mapa de calor lleva como mucho ${DIAS_MAXIMOS_MAPA} días: se enseñan los últimos del periodo. Para ver los anteriores, elige un rango entre dos fechas.`,

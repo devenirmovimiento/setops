@@ -7,11 +7,12 @@
 //
 // Solo para el servidor: mira el estado en memoria del recolector (src/lib/piezas-estacion.ts).
 
+import type { DatabaseSync } from "node:sqlite";
 import { piezasDeEstacion } from "./piezas-estacion";
 
 /** ¿Se enseña el CO₂ de la estación en un periodo? `hayDatos`: si el periodo tiene algún dato de CO₂. */
-export function estacionConCo2(estacionId: number, hayDatos: boolean): boolean {
-  return hayDatos || piezasDeEstacion(estacionId).co2;
+export function estacionConCo2(estacionId: number, hayDatos: boolean, db?: DatabaseSync): boolean {
+  return hayDatos || piezasDeEstacion(estacionId, db).co2;
 }
 
 /** Lo mínimo de unas `EstadisticasIntervalo` que mira `conCo2`. */
