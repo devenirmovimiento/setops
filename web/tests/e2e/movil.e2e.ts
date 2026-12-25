@@ -474,7 +474,7 @@ describe("comparar cajas en Estaciones", () => {
   it.skipIf(!navegador)("con pocas cajas, cada una sale una vez: debajo de sus tarjetas, sus franjas en una fila y las gráficas, sin desbordar", { timeout: 120_000 }, async () => {
     const p = await contexto.newPage();
     try {
-      await p.goto(`${e.url}/estaciones`, { waitUntil: "load" });
+      await p.goto(`${e.url}/estaciones?ver=tarjetas`, { waitUntil: "load" });
       await p.waitForLoadState("networkidle").catch(() => {});
       // Ni una columna por caja: sus medidas y salidas ya están en su tarjeta, encima.
       expect(await p.locator("#comparar [data-caja-comparada]").count()).toBe(0);

@@ -5,7 +5,7 @@ import { alertasPendientes } from "@/lib/alertas";
 import { fueraDeServicio } from "@/lib/api-estacion/tipos";
 import { listarEstaciones } from "@/lib/estaciones";
 import { cultivosEnCurso } from "@/lib/cultivos";
-import { historicoEnCache } from "@/lib/historico";
+import { historicoEnCache, ultimaLecturaGuardada } from "@/lib/historico";
 import { resumenPortada } from "@/lib/portada";
 import { recolector } from "@/lib/recolector";
 import { zonaHoraria } from "@/lib/zona-horaria";
@@ -18,7 +18,17 @@ import { ComparacionCajas } from "@/app/componentes/comparar-cajas";
 import { ANCLA_COMPARAR_CAJAS, MAXIMO_CAJAS, PARAMETRO_CAJAS, elegirCajas } from "@/lib/comparar-cajas";
 import { cargarVista } from "@/lib/vista-activa";
 import { SelectorZona } from "@/app/componentes/selector-zona";
-import { filtrarPorZona, hrefConZona, leerFiltroZona, listarZonas, opcionesZona, PARAMETRO_ZONA, valorFiltroZona } from "@/lib/zonas";
+import { filtrarPorZona, leerFiltroZona, listarZonas, opcionesZona, PARAMETRO_ZONA, valorFiltroZona } from "@/lib/zonas";
+import { cookies } from "next/headers";
+import { cajaQueToca, estadoGeneral } from "@/lib/estado-general";
+import { DURACION_DENSIDAD_S, estadoResumen } from "@/lib/inicio";
+import { COOKIE_FORMA, PARAMETRO_FORMA, leerForma } from "@/lib/lista-estaciones";
+import { colaQueToca } from "@/lib/que-toca";
+import { clavesTabla } from "@/lib/tabla";
+import { enlaceCon } from "@/lib/vista";
+import { RecordarDensidad } from "@/app/componentes/recordar-densidad";
+import { SelectorSegmentado } from "@/app/componentes/selector-segmentado";
+import { TablaEstaciones, type FilaEstacion } from "@/app/componentes/tabla-estaciones";
 
 // Lee la base de datos y el estado de las estaciones en cada visita: nada se genera al
 // compilar. El estado viene del recolector (src/lib/recolector.ts), no de las estaciones.
@@ -31,7 +41,7 @@ function horaDeLosDatos(lecturas: { ahora: number }[]): number {
 
 export const metadata: Metadata = { title: "Estaciones" };
 
-/** Todas las estaciones, una tarjeta por cada una: cómo está ahora cada caja. */
+/** Todas las estaciones, en tarjetas o en tabla (src/lib/lista-estaciones.ts): cómo está ahora cada caja. */
 export default async function Estaciones({
   searchParams,
 }: {
@@ -46,14 +56,17 @@ export default async function Estaciones({
   const zonas = listarZonas();
   const filtro = leerFiltroZona(parametros[PARAMETRO_ZONA], zonas);
   const estaciones = filtrarPorZona(todas, filtro);
+  const { forma, elegida } = leerForma(parametros[PARAMETRO_FORMA], (await cookies()).get(COOKIE_FORMA)?.value, todas.length);
+  const enTabla = forma === "tabla";
   const r = recolector();
   const lecturas = await Promise.all(
     estaciones.map(async (estacion) => {
       const instantanea = await r.instantanea(estacion);
       // Las 24 h salen de la caché del histórico (se recalculan como mucho una vez por
-      // minuto, no en cada refresco de 5 s) y solo si hay algo que dibujar junto.
+      // minuto, no en cada refresco de 5 s) y solo si hay algo que dibujar junto: la tabla no
+      // lleva minigráficas.
       const historico =
-        instantanea.conexion === "conectada" && instantanea.vivo.estado ? historicoEnCache(estacion.id, "24h") : null;
+        !enTabla && instantanea.conexion === "conectada" && instantanea.vivo.estado ? historicoEnCache(estacion.id, "24h") : null;
       // Primero el que manda en la caja; los demás la comparten.
       const [cultivo = null, ...otrosCultivos] = cultivosEnCurso(estacion.id);
       return { estacion, ...instantanea, historico, cultivo, otrosCultivos };
@@ -70,7 +83,8 @@ export default async function Estaciones({
     parametros[PARAMETRO_CAJAS],
     lecturas.map((l) => l.estacion.id),
   );
-  const cajas = eleccion.ids.flatMap((id) => {
+  // En tabla se elige con sus casillas: la comparación sale cuando se pide, sin las suyas.
+  const cajas = (enTabla && parametros[PARAMETRO_CAJAS] === undefined ? [] : eleccion.ids).flatMap((id) => {
     const l = lecturas.find((x) => x.estacion.id === id);
     // La última hora sale de la misma caché de 24 h (como «Ahora» de la estación).
     return l ? [{ estacion: l.estacion, conexion: l.conexion, vivo: l.vivo, historico: historicoEnCache(id, "24h", hasta_s, zona) }] : [];
@@ -83,7 +97,7 @@ export default async function Estaciones({
         titulo="Comparar cajas"
         ayuda={
           <Ayuda>
-            {pocas ? "Con" : "Lado a lado y con"} las mismas escalas: una misma cifra cae en el mismo sitio de la franja
+            {pocas && !enTabla ? "Con" : "Lado a lado y con"} las mismas escalas: una misma cifra cae en el mismo sitio de la franja
             en todas. Debajo, la última hora de cada magnitud, una línea por caja.
           </Ayuda>
         }
@@ -95,15 +109,58 @@ export default async function Estaciones({
           filtroZona={valorFiltroZona(filtro)}
           hasta_s={hasta_s}
           zona={zona}
-          columnas={!pocas}
+          columnas={enTabla || !pocas}
+          elegir={!enTabla}
         />
       </Seccion>
     ) : null;
   // Las alertas del resumen, las de las cajas que se ven.
   const alertasVistas = filtro.tipo === "todas" ? alertas : alertas.filter((a) => estaciones.some((e) => e.id === a.estacion_id));
-  // El selector conserva las cajas elegidas para comparar solo si siguen a la vista: al cambiar
-  // de zona se vuelve a las primeras de esa zona.
-  const selector = <SelectorZona ruta={hrefConZona("/estaciones", null)} opciones={opcionesZona(todas, zonas)} filtro={filtro} />;
+  // El selector conserva cómo está la tabla (menos la página), pero no las cajas elegidas para
+  // comparar: al cambiar de zona se vuelve a las primeras de esa zona.
+  const sinElegir = { ...parametros, [PARAMETRO_CAJAS]: undefined, [clavesTabla().pagina]: undefined };
+  const selector = <SelectorZona ruta={enlaceCon("/estaciones", sinElegir)} opciones={opcionesZona(todas, zonas)} filtro={filtro} />;
+  // A las tarjetas solo les sirve la zona: lo de la tabla no se arrastra a su dirección.
+  const conmutador =
+    todas.length > 1 ? (
+      <SelectorSegmentado
+        etiqueta="Cómo se ven las estaciones"
+        actual={forma}
+        desplazar={false}
+        data-conmutador-forma={forma}
+        opciones={(["tarjetas", "tabla"] as const).map((f) => ({
+          id: f,
+          texto: f === "tarjetas" ? "Tarjetas" : "Tabla",
+          href: enlaceCon("/estaciones", { [PARAMETRO_ZONA]: valorFiltroZona(filtro), [PARAMETRO_FORMA]: f }),
+        }))}
+      />
+    ) : null;
+  const fila = (l: (typeof lecturas)[number]): FilaEstacion => {
+    const suyas = alertas.filter((a) => a.estacion_id === l.estacion.id);
+    const { id, nombre } = l.estacion;
+    const estado = l.vivo.estado;
+    // El mismo estado general que en la tarjeta y en el inicio (src/lib/estado-general.ts).
+    const cola = colaQueToca({ cajas: [cajaQueToca({ id, nombre, conexion: l.conexion, estado, alertas: suyas, avisos: l.avisos })], tareas: [], inicioHoy_s: 0 });
+    const general = estadoGeneral({ id, conexion: l.conexion, estado, cola });
+    const suZona = zonas.findIndex((z) => z.id === l.estacion.zona_id);
+    const cultivos = l.cultivo ? [l.cultivo, ...l.otrosCultivos] : [];
+    return {
+      id,
+      nombre,
+      zona: zonas[suZona]?.nombre ?? null,
+      ordenZona: suZona < 0 ? null : suZona,
+      conexion: l.conexion,
+      general,
+      resumen: estadoResumen(general, l.conexion),
+      estado,
+      consignas: l.vivo.consignas,
+      cultivos: cultivos.map((c) => ({ id: c.id, nombre: c.nombre, fase: null, dia: null })),
+      alertas: suyas.length,
+      firmware: l.estacion.version_firmware,
+      // Sin respuesta desde que arrancó la web, la última que quedó guardada.
+      ultimaLectura: l.vivo.ultimaRespuesta !== null ? Math.floor(l.vivo.ultimaRespuesta / 1000) : ultimaLecturaGuardada(id),
+    };
+  };
   const resumen = resumenPortada({
     estaciones: lecturas.length,
     conectadas: lecturas.filter((l) => l.conexion === "conectada").length,
@@ -114,13 +171,27 @@ export default async function Estaciones({
 
   return (
     <>
-      <CabeceraSeccion titulo="Estaciones" junto={<AutoRefresco segundos={5} datos={datos} zona={zona} />} />
+      <CabeceraSeccion
+        titulo="Estaciones"
+        junto={<AutoRefresco segundos={5} datos={datos} zona={zona} />}
+        acciones={
+          todas.length > 0 ? (
+            <BotonEnlace href="/sistema#estaciones" variante="secundario" data-anadir-estacion>
+              Añadir una estación
+            </BotonEnlace>
+          ) : null
+        }
+      />
       <Seccion id="estaciones" titulo="Las estaciones" tituloSoloLector>
+        {elegida ? <RecordarDensidad densidad={forma} cookie={COOKIE_FORMA} duracion_s={DURACION_DENSIDAD_S} /> : null}
         {selector}
         {lecturas.length > 0 ? (
-          <p className="resumen-portada" data-resumen>
-            {resumen}
-          </p>
+          <div className="barra-estaciones">
+            <p className="resumen-portada" data-resumen>
+              {resumen}
+            </p>
+            {conmutador}
+          </div>
         ) : null}
         {lecturas.length === 0 && todas.length > 0 ? (
           <EstadoVacio data-sin-cajas-en-zona accion={<BotonEnlace href="/estaciones">Ver todas las cajas</BotonEnlace>}>
@@ -141,6 +212,17 @@ export default async function Estaciones({
             IP o su nombre <code>setops-&lt;nombre&gt;.local</code>. Luego, las altas, las alertas y la copia de seguridad
             están en <Link href="/sistema">Sistema</Link>.
           </EstadoVacio>
+        ) : enTabla ? (
+          <TablaEstaciones
+            filas={lecturas.map(fila)}
+            todas={todas.map((e) => e.id)}
+            elegidas={eleccion.porDefecto ? [] : eleccion.ids}
+            conZonas={zonas.length > 0}
+            ruta="/estaciones"
+            parametros={parametros}
+            ahora_s={hasta_s}
+            zonaHoraria={zona}
+          />
         ) : (
           <ul className="lista-limpia rejilla rejilla-ancha rejilla-cajas" data-rejilla-cajas>
             {lecturas.map((l) => (

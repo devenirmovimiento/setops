@@ -52,9 +52,11 @@ describe.skipIf(!navegador)("el diario por páginas", () => {
     expect(await pintadas(p)).toEqual(recientes.slice(0, 50));
     await p.getByRole("link", { name: "Ver anteriores" }).click();
     await p.waitForURL(/antes=/);
+    const primera = new URL(p.url()).searchParams.get("antes");
     expect(await pintadas(p)).toEqual(recientes.slice(50, 100));
     await p.getByRole("link", { name: "Ver anteriores" }).click();
-    await p.waitForURL((u) => u.searchParams.get("antes") !== null && !(u.search.includes(String(recientes[50]))));
+    // El cursor entero, no un trozo: el id de una anotación puede salir dentro de la marca de tiempo.
+    await p.waitForURL((u) => ![null, primera].includes(u.searchParams.get("antes")));
     expect(await pintadas(p)).toEqual(recientes.slice(100));
     expect(await p.getByRole("link", { name: "Ver anteriores" }).count()).toBe(0);
     await p.getByRole("link", { name: "← Lo más reciente" }).click();

@@ -1,0 +1,141 @@
+/* 4. Componentes · La tabla de «Estaciones» (`TablaEstaciones`, tabla-estaciones.tsx) y la
+   selección de cajas (`CasillaCaja` y `BarraSeleccion`, seleccion-cajas.tsx). La fila y su ficha
+   del móvil son las de `CajasCompactas` (cajas-compactas.css); aquí, sus columnas de más. */
+
+/* Encima de la lista: el resumen y el conmutador de tarjetas o tabla. */
+.barra-estaciones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 var(--espacio-5);
+}
+
+/* Con todas sus columnas no baja de aquí: si no cabe, se desplaza dentro de su caja. */
+.tabla-estaciones table {
+  min-width: 71rem;
+}
+
+.tabla-estaciones thead th[data-columna="elegir"] {
+  width: 3.75rem;
+}
+
+.tabla-estaciones thead th[data-columna="estado"] {
+  width: 8.5rem;
+}
+
+.tabla-estaciones thead th[data-columna="caja"] {
+  width: 7.25rem;
+}
+
+.tabla-estaciones thead th[data-columna="zona"] {
+  width: 7.5rem;
+}
+
+.tabla-estaciones thead th:is([data-columna="humedad"], [data-columna="co2"]) {
+  width: 5.5rem;
+}
+
+.tabla-estaciones thead th[data-columna="temperatura"] {
+  width: 6.25rem;
+}
+
+.tabla-estaciones thead th[data-columna="alertas"] {
+  width: 5rem;
+}
+
+.tabla-estaciones thead th[data-columna="firmware"] {
+  width: 6rem;
+}
+
+.tabla-estaciones thead th[data-columna="lectura"] {
+  width: 6rem;
+}
+
+/* Lo que en la tabla dice el título de su columna: solo en la ficha. */
+.rotulo-ficha {
+  display: none;
+}
+
+.casilla-caja {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2rem;
+  min-height: 2rem;
+  cursor: pointer;
+}
+
+/* Lo que se hace con las cajas elegidas. Con alguna, se queda pegada al borde de abajo: lleva
+   también `.barra-aplicar` con `data-pendiente` (barra-aplicar.css). */
+.barra-seleccion {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espacio-3) var(--espacio-5);
+  margin-top: var(--espacio-4);
+}
+
+.barra-seleccion-cuenta {
+  margin: 0;
+}
+
+@media (width <= 40rem), (pointer: coarse) {
+  .casilla-caja {
+    min-width: var(--toque-min);
+    min-height: var(--toque-min);
+  }
+}
+
+/* En un hueco estrecho, la ficha: casilla, nombre y estado; las tres medidas; los cultivos; y en
+   una línea la zona, las alertas, el firmware y la última lectura. Seis columnas para que quepan
+   los tercios y las mitades. */
+@container contenido (width <= 40rem) {
+  .tabla-estaciones table {
+    min-width: 0;
+  }
+
+  .rotulo-ficha {
+    display: inline;
+  }
+
+  .tabla-estaciones tbody tr {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: var(--espacio-1) var(--espacio-3);
+  }
+
+  .tabla-estaciones tbody th {
+    grid-column: 2 / span 3;
+  }
+
+  .tabla-estaciones tbody td:has(> [data-celda-caja="elegir"]) {
+    order: 0;
+    grid-column: 1;
+  }
+
+  .tabla-estaciones tbody td:has(> [data-celda-caja="estado"]) {
+    grid-column: 5 / span 2;
+  }
+
+  .tabla-estaciones tbody td:has(> :is([data-celda-caja="humedad"], [data-celda-caja="co2"], [data-celda-caja="temperatura"])) {
+    grid-column: span 2;
+  }
+
+  .tabla-estaciones tbody td:has(> :is([data-celda-caja="cuenta-alertas"], [data-celda-caja="firmware"], [data-celda-caja="lectura"])) {
+    order: 6;
+    grid-column: span 2;
+  }
+
+  /* Sin alertas no hay nada que decir: su hueco se queda, para que lo demás no baile. */
+  .tabla-estaciones tbody [data-alertas-caja="0"] {
+    visibility: hidden;
+  }
+}
+
+/* En papel no se elige nada. */
+@media print {
+  .casilla-caja {
+    display: none;
+  }
+}
