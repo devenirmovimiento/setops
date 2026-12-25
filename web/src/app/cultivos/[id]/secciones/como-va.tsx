@@ -12,6 +12,7 @@ import { buscarEstacion } from "@/lib/estaciones";
 import { estadisticasCultivo } from "@/lib/estadisticas";
 import { historicoEnCache } from "@/lib/historico";
 import { resumenMicelio } from "@/lib/micelio-datos";
+import { aplicaModulo, vocabulario } from "@/lib/tipo-cultivo";
 import { progresoFase } from "@/lib/panel-cultivos";
 import { recolector } from "@/lib/recolector";
 import { rutaInformeCultivo, rutaPaginaCultivo } from "@/lib/secciones-cultivo";
@@ -37,7 +38,9 @@ export function SeccionComoVa({ ctx, vivoCaja }: { ctx: ContextoCultivo; vivoCaj
   const ultimoDia = enCurso ? estadisticasCultivo(cultivo, Math.max(cultivo.inicio, ahora_s - 86_400), ahora_s) : null;
   const progreso = linea?.actual ? progresoFase(linea.actual.dia, linea.actual.de) : null;
   // La tendencia del micelio de su caja en los últimos días.
-  const tendenciaMicelio = caja ? resumenMicelio(cultivo.estacion_id, ahora_s, zona, cultivo.inicio) : null;
+  // Solo en setas: a los demás tipos ese módulo no les aplica y no se enseña.
+  const tendenciaMicelio =
+    caja && aplicaModulo(cultivo.tipo, "micelio") ? resumenMicelio(cultivo.estacion_id, ahora_s, zona, cultivo.inicio) : null;
   return (
     <Seccion
       id="estado"
@@ -58,7 +61,7 @@ export function SeccionComoVa({ ctx, vivoCaja }: { ctx: ContextoCultivo; vivoCaj
     >
       {!enCurso ? (
         <p className="meta">
-          Cultivo cerrado. Su clima por fases y lo cosechado por oleada están en{" "}
+          Cultivo cerrado. Su clima por fases y lo cosechado por {vocabulario(cultivo.tipo).tanda.singular} están en{" "}
           <Link href={rutaPaginaCultivo(cultivo.id, "rendimiento")}>Rendimiento y clima</Link>{" "}
           y, todo junto, en su <Link href={rutaInformeCultivo(cultivo.id)}>informe de cierre</Link>.
         </p>

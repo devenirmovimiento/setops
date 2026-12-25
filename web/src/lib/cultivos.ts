@@ -20,8 +20,9 @@ import { avisarCambio, avisarCultivo } from "./en-vivo-servidor";
 import { EtiquetaInvalida, leerEtiquetas } from "./diario-filtro";
 import { instanteLocal, partesLocales, zonaHoraria } from "./zona-horaria";
 import { esMotivoCierre, type DatosCierre, type MotivoCierre } from "./cierre-cultivo";
+import { TIPO_POR_DEFECTO, aplicaModulo, esTipoCultivo, type TipoCultivo } from "./tipo-cultivo";
 
-export { MOTIVOS_CIERRE, MOTIVOS_CIERRE_CORTOS, esMotivoCierre, type DatosCierre, type MotivoCierre } from "./cierre-cultivo";
+export { MOTIVOS_CIERRE_CORTOS, esMotivoCierre, type DatosCierre, type MotivoCierre } from "./cierre-cultivo";
 
 export type TipoAnotacion = "nota" | "fase" | "cosecha" | "incidencia";
 
@@ -40,6 +41,8 @@ export interface Cultivo {
   id: number;
   estacion_id: number;
   nombre: string;
+  /** Qué clase de cultivo es (src/lib/tipo-cultivo.ts): decide su vocabulario y sus módulos. */
+  tipo: TipoCultivo;
   especie: string;
   sustrato: string;
   /** Peso del sustrato en gramos, o `null` si no se anotó. */
@@ -138,6 +141,8 @@ export interface Anotacion {
 
 export interface DatosCultivo {
   nombre: string;
+  /** Sin él (`undefined`), el alta lo crea como seta y la edición no lo toca. */
+  tipo?: TipoCultivo;
   especie?: string;
   sustrato?: string;
   sustrato_g?: number | null;
@@ -207,8 +212,10 @@ function instante(v: number, etiqueta: string): number {
 function validarCultivo(d: DatosCultivo) {
   const nombre = limpio(d.nombre, "nombre", "El nombre");
   if (!nombre) throw new CultivoInvalido("Pon un nombre al cultivo.");
+  if (d.tipo !== undefined && !esTipoCultivo(d.tipo)) throw new CultivoInvalido("Ese tipo de cultivo no existe.");
   return {
     nombre,
+    tipo: d.tipo,
     especie: limpio(d.especie, "especie", "La especie"),
     sustrato: limpio(d.sustrato, "sustrato", "El sustrato"),
     sustrato_g: peso(d.sustrato_g, "El peso del sustrato"),
@@ -401,13 +408,14 @@ export function crearCultivo(estacionId: number, datos: DatosCultivo, db: Databa
     comprobarOrigen(null, o, db);
     const r = db
       .prepare(
-        `INSERT INTO cultivos (estacion_id, nombre, especie, sustrato, sustrato_g, inicio, notas,
+        `INSERT INTO cultivos (estacion_id, nombre, tipo, especie, sustrato, sustrato_g, inicio, notas,
                                origen_cultivo_id, origen_relacion, lote_proveedor, lote_referencia, lote_fecha)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         estacionId,
         d.nombre,
+        d.tipo ?? TIPO_POR_DEFECTO,
         d.especie,
         d.sustrato,
         d.sustrato_g,
@@ -448,6 +456,8 @@ export function editarCultivo(id: number, datos: DatosCultivo, db: DatabaseSync 
     db.prepare(
       `UPDATE cultivos SET nombre = ?, especie = ?, sustrato = ?, sustrato_g = ?, inicio = ?, notas = ? WHERE id = ?`,
     ).run(d.nombre, d.especie, d.sustrato, d.sustrato_g, d.inicio, d.notas, id);
+    // El tipo se corrige desde la ficha; lo apuntado (cosechas, fases) no cambia con él.
+    if (d.tipo !== undefined) db.prepare("UPDATE cultivos SET tipo = ? WHERE id = ?").run(d.tipo, id);
     if (d.origen !== undefined) {
       const o = d.origen;
       db.prepare(
@@ -701,7 +711,12 @@ const SELECT_CON_TOTALES = `
     FROM cultivos c JOIN estaciones e ON e.id = c.estacion_id`;
 
 function conEficiencia(f: Omit<CultivoConTotales, "eficiencia_pct">): CultivoConTotales {
-  return { ...f, cosechas: Number(f.cosechas), eficiencia_pct: eficiencia(f.cosechado_g, f.sustrato_g) };
+  return { ...f, cosechas: Number(f.cosechas), eficiencia_pct: eficienciaDe(f.tipo, f.cosechado_g, f.sustrato_g) };
+}
+
+/** La eficiencia biológica de un cultivo, o `null` si a su tipo no le aplica (no es de setas) o no tiene peso de sustrato. */
+export function eficienciaDe(tipo: TipoCultivo, cosechado_g: number, sustrato_g: number | null): number | null {
+  return aplicaModulo(tipo, "eficiencia") ? eficiencia(cosechado_g, sustrato_g) : null;
 }
 
 /** Eficiencia biológica en %: gramos cosechados por cada 100 g de sustrato. `null` sin peso de sustrato. */
@@ -737,6 +752,14 @@ export function cultivosEnCursoBarra(db: DatabaseSync = dbCompartida()): { id: n
   return db
     .prepare("SELECT id, nombre, especie FROM cultivos WHERE fin IS NULL ORDER BY inicio DESC, id DESC")
     .all() as unknown as { id: number; nombre: string; especie: string }[];
+}
+
+/**
+ * Si hay algún cultivo que no sea de setas (en curso o cerrado). Mientras no lo haya, la web
+ * no enseña el tipo junto a cada cultivo: con solo setas se ve como siempre.
+ */
+export function hayVariosTipos(db: DatabaseSync = dbCompartida()): boolean {
+  return db.prepare("SELECT 1 FROM cultivos WHERE tipo <> ? LIMIT 1").get(TIPO_POR_DEFECTO) !== undefined;
 }
 
 /** Cultivos en curso de una estación, con sus totales: primero el que manda y luego por antigüedad. */
@@ -934,6 +957,8 @@ export interface OleadaRendimiento {
 }
 
 export interface Rendimiento {
+  /** El tipo del cultivo: con él se nombra cada tanda («oleada», «corte») y se sabe si lleva eficiencia. */
+  tipo: TipoCultivo;
   /** Por número de oleada; las cosechas «sin oleada», si las hay, al final. */
   oleadas: OleadaRendimiento[];
   cosechas: number;
@@ -1001,7 +1026,7 @@ export function rendimiento(
   let anterior: OleadaRendimiento | null = null;
   for (const o of oleadas) {
     o.gramos = Math.round(o.gramos * 10) / 10;
-    o.eficiencia_pct = eficiencia(o.gramos, cultivo.sustrato_g);
+    o.eficiencia_pct = eficienciaDe(cultivo.tipo, o.gramos, cultivo.sustrato_g);
     if (o.oleada === null) continue;
     if (anterior) {
       o.dias_desde_anterior = diasTranscurridos(anterior.primera, o.primera, zona);
@@ -1015,10 +1040,11 @@ export function rendimiento(
   const dias_cultivo = Math.max(1, diasTranscurridos(cultivo.inicio, cultivo.fin ?? ahora_s, zona));
   const numeradas = oleadas.filter((o) => o.oleada !== null);
   return {
+    tipo: cultivo.tipo,
     oleadas,
     cosechas: cosechas.length,
     total_g,
-    eficiencia_pct: eficiencia(total_g, cultivo.sustrato_g),
+    eficiencia_pct: eficienciaDe(cultivo.tipo, total_g, cultivo.sustrato_g),
     ultima_oleada: numeradas.length ? numeradas[numeradas.length - 1].oleada : null,
     primera_cosecha: primera,
     dias_hasta_primera: primera === null ? null : diasTranscurridos(cultivo.inicio, primera, zona),

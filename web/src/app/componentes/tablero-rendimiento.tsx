@@ -33,6 +33,7 @@ import {
 import { TRAZOS } from "./comparar-cultivos";
 import { MarcoGrafica } from "./marco-grafica";
 import { Barras, EjeX, EjeY, Leyenda, MuestraColor, MuestraTrazo, SinDatos, TablaGrafica } from "./primitivas-grafica";
+import { aplicaModuloAAlguno, mayuscula, vocabularioComun, type TipoCultivo, type Vocabulario } from "@/lib/tipo-cultivo";
 
 /** «12,5 %», «3,2 oleadas»… con un decimal como mucho. */
 export function decimal(v: number): string {
@@ -97,7 +98,38 @@ export const METRICAS_GRUPO = [
   },
 ] as const;
 
-export type MetricaGrupo = (typeof METRICAS_GRUPO)[number];
+/** Una cifra de grupo: una de `METRICAS_GRUPO`, quizá con el título de otro tipo de cultivo. */
+export interface MetricaGrupo {
+  id: (typeof METRICAS_GRUPO)[number]["id"];
+  titulo: string;
+  detalle: string;
+  valor: (g: GrupoRendimiento) => Media;
+  formato: (v: number) => string;
+}
+
+/** Las palabras y los módulos con los que se pinta el tablero, según los tipos de sus cultivos. */
+export interface LexicoTablero {
+  voc: Vocabulario;
+  /** Si alguno de sus cultivos lleva eficiencia biológica (los de setas). */
+  conEficiencia: boolean;
+}
+
+/** El léxico de un conjunto de cultivos (src/lib/tipo-cultivo.ts). Sin cultivos, el de setas. */
+export function lexicoTablero(tipos: readonly TipoCultivo[]): LexicoTablero {
+  return { voc: vocabularioComun(tipos), conEficiencia: tipos.length === 0 || aplicaModuloAAlguno(tipos, "eficiencia") };
+}
+
+/**
+ * Las cifras de grupo que aplican a esos cultivos, con el nombre de su tanda: sin setas no hay
+ * eficiencia, y «Gramos por oleada» es «Gramos por corte» en plantas.
+ */
+export function metricasGrupo({ voc, conEficiencia }: LexicoTablero): MetricaGrupo[] {
+  return METRICAS_GRUPO.filter((m) => m.id !== "eficiencia" || conEficiencia).map((m) => ({
+    ...m,
+    titulo:
+      m.id === "gramos_por_oleada" ? `Gramos por ${voc.tanda.singular}` : m.id === "oleadas" ? mayuscula(voc.tanda.plural) : m.titulo,
+  }));
+}
 
 /** Barras por grupo: ancho fijo, una fila por grupo, con el nombre a la izquierda y la cifra al final. */
 const ANCHO_BARRAS = 340;

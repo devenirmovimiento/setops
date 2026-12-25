@@ -6,7 +6,7 @@ import { abrirBaseDeDatos } from "@/lib/db";
 import { consumosDeRecetas, crearInsumo, guardarConsumoDeReceta } from "@/lib/inventario";
 import { guardarPerfil } from "@/lib/perfiles";
 import { respondeCon401 } from "@/lib/sesion";
-import { RecetaInvalida, buscarReceta, guardarReceta, listarRecetasPropias, type DatosReceta } from "@/lib/recetas";
+import { RecetaInvalida, buscarReceta, duplicarReceta, guardarReceta, idPropio, listarRecetasPropias, type DatosReceta } from "@/lib/recetas";
 import {
   FORMATO_ARCHIVO_RECETA,
   TAMANO_MAXIMO_ARCHIVO_RECETA,
@@ -79,6 +79,8 @@ describe("exportar", () => {
     const a = recetaDeOrigen();
     expect(a.formato).toBe(FORMATO_ARCHIVO_RECETA);
     expect(a.version).toBe(VERSION_ARCHIVO_RECETA);
+    expect(a.version).toBe(2);
+    expect(a.tipo).toBe("seta");
     expect(a.nombre).toBe("Ostra en bloque");
     expect(a.especie).toBeNull();
     expect(a.fases[1]).toMatchObject({ nombre: "Fructificación", perfil_nombre: "Fructi fresca", dias: null });
@@ -188,6 +190,44 @@ describe("importar", () => {
   });
 });
 
+describe("el tipo de cultivo en el archivo (versión 2)", () => {
+  const base = () => ({
+    formato: FORMATO_ARCHIVO_RECETA,
+    nombre: "Albahaca en coco",
+    fases: [{ nombre: "Germinación", perfil: "predefinido:incubacion", dias: null }],
+  });
+
+  it("una receta de plantas se exporta con su tipo y vuelve con él", () => {
+    const propia = guardarReceta({ ...base(), tipo: "planta" }, null, origen);
+    expect(propia.tipo).toBe("planta");
+    const archivo = archivoDeReceta(propia, origen);
+    expect(archivo).toMatchObject({ version: 2, tipo: "planta" });
+    const { receta } = importarReceta(JSON.stringify(archivo), destino);
+    expect(receta.tipo).toBe("planta");
+    expect(buscarReceta(receta.id, destino)!.tipo).toBe("planta");
+  });
+
+  it("un archivo de la versión 1, de antes de que hubiera tipos, se sigue leyendo y entra como seta", () => {
+    const { receta } = importarReceta(JSON.stringify({ ...base(), version: 1 }), destino);
+    expect(receta.tipo).toBe("seta");
+    // En la 1 ese campo no existía: lo que traiga no se lee.
+    const otra = importarReceta(JSON.stringify({ ...base(), nombre: "Otra", version: 1, tipo: "planta" }), destino);
+    expect(otra.receta.tipo).toBe("seta");
+  });
+
+  it("en la versión 2 sin tipo (escrito a mano) es de setas", () => {
+    expect(importarReceta(JSON.stringify({ ...base(), version: 2 }), destino).receta.tipo).toBe("seta");
+  });
+
+  it("duplicar una receta conserva su tipo, y editarla sin decirlo también", () => {
+    const propia = guardarReceta({ ...base(), tipo: "brotes" }, null, origen);
+    expect(duplicarReceta(propia.id, origen).tipo).toBe("brotes");
+    const editada = guardarReceta({ ...base(), nombre: "Renombrada" }, idPropio(propia.id), origen);
+    expect(editada.tipo).toBe("brotes");
+    expect(() => guardarReceta({ ...base(), nombre: "Mala", tipo: "liquen" as never }, null, origen)).toThrow(/tipo de cultivo/);
+  });
+});
+
 describe("importar un archivo que no vale: error claro y nada guardado", () => {
   const valido = () => archivoDeReceta(buscarReceta("predefinida:girgola", origen)!, origen);
   const casos: [string, () => string, RegExp][] = [
@@ -195,7 +235,8 @@ describe("importar un archivo que no vale: error claro y nada guardado", () => {
     ["vacío", () => "", /no es un JSON válido/],
     ["otro JSON", () => JSON.stringify({ hola: 1 }), /no es una receta de SetOps/],
     ["una lista", () => "[]", /no es una receta de SetOps/],
-    ["de otra versión", () => JSON.stringify({ ...valido(), version: 2 }), /otra versión del formato \(2\).*solo lee la 1/],
+    ["de otra versión", () => JSON.stringify({ ...valido(), version: 3 }), /otra versión del formato \(3\).*solo lee hasta la 2/],
+    ["con un tipo que no existe", () => JSON.stringify({ ...valido(), tipo: "liquen" }), /«tipo» de la receta tiene que ser uno de: seta, planta, brotes, propagacion/],
     ["sin versión", () => JSON.stringify({ ...valido(), version: undefined }), /otra versión del formato \(sin versión\)/],
     ["demasiado grande", () => JSON.stringify({ ...valido(), relleno: "x".repeat(TAMANO_MAXIMO_ARCHIVO_RECETA) }), /demasiado grande/],
     ["con un tipo cambiado", () => JSON.stringify({ ...valido(), nombre: 7 }), /«nombre» de la receta tiene que ser un texto/],

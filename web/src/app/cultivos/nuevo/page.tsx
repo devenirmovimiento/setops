@@ -48,6 +48,8 @@ import { Aviso } from "@/app/componentes/aviso";
 import { formatoFecha } from "@/lib/fechas";
 import { conRutaBase } from "@/lib/ruta-base";
 import { Dato, ListaDatos } from "@/app/componentes/lista-datos";
+import { NOMBRES_TIPO, TIPOS_CULTIVO, TIPO_POR_DEFECTO, mayuscula, vocabulario } from "@/lib/tipo-cultivo";
+import { seEnsenaElTipo } from "../../componentes/chip-tipo";
 
 export const dynamic = "force-dynamic";
 
@@ -164,10 +166,49 @@ function PasoQue({ estado }: { estado: EstadoAsistente }) {
   const propuesta = nombrePropuesto(estado.especie, listarCultivos().map((c) => c.nombre));
   // La especie elegida, si es del catálogo; si no, lo escrito va en «Otra».
   const delCatalogo = buscarEspecie(estado.especie);
+  // El catálogo de especies es de setas (src/lib/especies.ts): con otro tipo, la especie se escribe.
+  const deSetas = estado.tipo === "seta";
   return (
     <fieldset className="paso-asistente">
       <legend>Qué vas a cultivar</legend>
-      <fieldset className="especies-asistente">
+      {/* Lo primero: del tipo dependen el vocabulario y lo que se enseña del cultivo (src/lib/tipo-cultivo.ts). */}
+      <fieldset data-tipos-asistente data-tipo-elegido={estado.tipo}>
+        <legend>Tipo de cultivo</legend>
+        <ul className="opciones-asistente">
+          {TIPOS_CULTIVO.map((t) => (
+            <li key={t}>
+              <label className="opcion-asistente" data-tipo-opcion={t}>
+                <input type="radio" name="tipo" value={t} defaultChecked={estado.tipo === t} />
+                <span>
+                  <strong>{NOMBRES_TIPO[t].nombre}</strong>
+                  <span className="meta"> {NOMBRES_TIPO[t].descripcion}</span>
+                </span>
+              </label>
+            </li>
+          ))}
+        </ul>
+        <p>
+          <Boton type="submit" name="paso" value="que" variante="secundario" tamano="pequeno" formNoValidate data-aplicar-tipo>
+            Cambiar el tipo
+          </Boton>{" "}
+          <span className="meta">El catálogo de especies de debajo es de setas: con otro tipo, la especie se escribe.</span>
+        </p>
+      </fieldset>
+      {!deSetas ? (
+        <div className="campos">
+          <Campo etiqueta="Especie" ayuda="Texto libre.">
+            <input
+              id="especie-asistente"
+              name="especie"
+              defaultValue={estado.especie}
+              maxLength={80}
+              autoComplete="off"
+              placeholder={vocabulario(estado.tipo).ejemplos.especie}
+            />
+          </Campo>
+        </div>
+      ) : null}
+      <fieldset className="especies-asistente" hidden={!deSetas} disabled={!deSetas}>
         <legend>Especie</legend>
         <p className="meta">
           Una del <Link href="/recetas">catálogo</Link> propone su receta en el paso siguiente. Se puede escribir
@@ -375,6 +416,7 @@ function PasoConQue({
 }) {
   const receta = estado.receta ? buscarReceta(estado.receta) : null;
   const o = estado.origen;
+  const voc = vocabulario(estado.tipo);
   return (
     <fieldset className="paso-asistente">
       <legend>Con qué</legend>
@@ -389,6 +431,7 @@ function PasoConQue({
             consumoReceta={receta ? consumosDeRecetas()[receta.id] : undefined}
             escritos={estado.gastos ? Object.fromEntries(gastosEscritos(estado).map((g) => [g.insumo_id, g.cantidad])) : null}
             receta={receta?.nombre ?? null}
+            tipo={estado.tipo}
           />
         </div>
         <fieldset className="origen-asistente" data-origen={o.tipo || "sin"}>
@@ -416,9 +459,9 @@ function PasoConQue({
           <div className="campos origen-de-cultivo">
             <Campo etiqueta="Cómo">
               <select id="origen-relacion-asistente" name="origen_relacion" defaultValue={o.relacion}>
-                {Object.entries(RELACIONES_ORIGEN).map(([v, t]) => (
+                {Object.keys(RELACIONES_ORIGEN).map((v) => (
                   <option key={v} value={v}>
-                    {t}
+                    {voc.relaciones[v as keyof typeof RELACIONES_ORIGEN]}
                   </option>
                 ))}
               </select>
@@ -439,7 +482,7 @@ function PasoConQue({
               <input id="lote-proveedor-asistente" name="lote_proveedor" defaultValue={o.proveedor} maxLength={80} placeholder="Micelios del Norte" autoComplete="off" />
             </Campo>
             <Campo etiqueta="Referencia">
-              <input id="lote-referencia-asistente" name="lote_referencia" defaultValue={o.referencia} maxLength={80} placeholder="Grano PO-2211, cepa HK35" autoComplete="off" />
+              <input id="lote-referencia-asistente" name="lote_referencia" defaultValue={o.referencia} maxLength={80} placeholder={voc.ejemplos.lote} autoComplete="off" />
             </Campo>
             <Campo etiqueta="Fecha del lote">
               <input id="lote-fecha-asistente" name="lote_fecha" type="date" defaultValue={o.fecha} />
@@ -491,9 +534,10 @@ function Resumen({
   const dia = (t: number) => fecha.format(new Date(t * 1000));
   const peso = leerGramos(estado.sustrato_g);
   const gastos = gastosEscritos(estado);
+  const voc = vocabulario(estado.tipo);
   const origen =
     estado.origen.tipo === "cultivo"
-      ? `${RELACIONES_ORIGEN[estado.origen.relacion]} «${origenes.find((x) => x.id === estado.origen.cultivo)?.nombre ?? "?"}»`
+      ? `${voc.relaciones[estado.origen.relacion]} «${origenes.find((x) => x.id === estado.origen.cultivo)?.nombre ?? "?"}»`
       : estado.origen.tipo === "lote"
         ? `Lote ${[estado.origen.proveedor, estado.origen.referencia].filter(Boolean).join(", ")}${estado.origen.fecha ? ` (${estado.origen.fecha})` : ""}`
         : "sin indicar";
@@ -504,12 +548,15 @@ function Resumen({
         <Dato termino="Cultivo" data-resumen="nombre">
           «{estado.nombre}»{estado.especie ? ` · ${estado.especie}` : ""}
         </Dato>
+        {estado.tipo !== TIPO_POR_DEFECTO || seEnsenaElTipo() ? (
+          <Dato termino="Tipo" data-resumen="tipo">{NOMBRES_TIPO[estado.tipo].nombre}</Dato>
+        ) : null}
         <Dato termino="Inicio">{dia(inicio)}</Dato>
         <Dato termino="Receta" data-resumen="receta">{receta ? `«${receta.nombre}»` : "sin receta"}</Dato>
         <Dato termino="Caja" data-resumen="caja">
           {caja.nombre}, plaza {caja.ocupadas + 1} de {caja.plazas}
         </Dato>
-        <Dato termino="Sustrato">
+        <Dato termino={mayuscula(voc.sustrato.singular)}>
           {estado.sustrato || "sin indicar"}
           {peso !== null && !Number.isNaN(peso) ? ` (${gramos(peso)})` : ""}
         </Dato>

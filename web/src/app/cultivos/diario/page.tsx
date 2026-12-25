@@ -12,6 +12,7 @@ import { Ayuda, Seccion, EstadoVacio } from "../../componentes/compartidos";
 import { EtiquetasAnotacion, FiltroDiarioFormulario } from "../../componentes/filtro-diario";
 import { CabeceraSeccion } from "../../componentes/cabecera-seccion";
 import { nombreOleada } from "../../componentes/rendimiento-cultivo";
+import { vocabulario } from "@/lib/tipo-cultivo";
 import { cargarVista } from "@/lib/vista-activa";
 import { formatoFecha } from "@/lib/fechas";
 import { InsigniaAnotacion } from "@/app/componentes/filtro-diario";
@@ -114,7 +115,7 @@ export default async function DiarioDeTodos({
                     </Link>
                     <span className="meta"> · día {diasTranscurridos(a.cultivo_inicio, a.ts, zona)}</span>
                     {" · "}
-                    {a.tipo === "cosecha" ? `${nombreOleada(a.oleada)}${a.peso_g !== null || a.texto ? " · " : ""}` : null}
+                    {a.tipo === "cosecha" ? `${nombreOleada(a.oleada, vocabulario(a.cultivo_tipo).tanda)}${a.peso_g !== null || a.texto ? " · " : ""}` : null}
                     {a.peso_g !== null ? <strong>{gramos(a.peso_g)}</strong> : null}
                     {a.peso_g !== null && a.texto ? " · " : null}
                     {a.texto}

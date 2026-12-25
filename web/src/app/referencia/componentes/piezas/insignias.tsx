@@ -5,6 +5,8 @@ import { InsigniaManual } from "@/app/componentes/insignia-manual";
 import { MANUAL_DE_ARRANQUE } from "@/lib/api-estacion/manual";
 import { Ejemplo, Pieza } from "../pieza";
 import { Chip } from "@/app/componentes/chip";
+import { ChipTipo } from "@/app/componentes/chip-tipo";
+import { TIPOS_CULTIVO } from "@/lib/tipo-cultivo";
 import { EtiquetaEstado, PuntoEstado } from "@/app/componentes/etiqueta-estado";
 
 export function CatalogoInsignias() {
@@ -16,7 +18,8 @@ export function CatalogoInsignias() {
           <code>Chip</code> (<code>chip.tsx</code>): un estado en una píldora, siempre con texto además del color,
           con el mismo vocabulario de tonos que <code>Aviso</code>. Las de un estado concreto la envuelven: <code>EstadoConexion</code> (<code>avisos.tsx</code>),{" "}
           <code>InsigniaCultivo</code> (<code>lista-cultivos.tsx</code>), <code>InsigniaFueraDeServicio</code> (
-          <code>seccion-servicio.tsx</code>) e <code>InsigniaManual</code> (<code>insignia-manual.tsx</code>).
+          <code>seccion-servicio.tsx</code>), <code>InsigniaManual</code> (<code>insignia-manual.tsx</code>) y{" "}
+          <code>ChipTipo</code> (<code>chip-tipo.tsx</code>).
         </>
       }
     >
@@ -76,6 +79,23 @@ export function CatalogoInsignias() {
             <InsigniaCultivo enCurso />
             <InsigniaCultivo enCurso={false} />
           </div>
+        </Ejemplo>
+        <Ejemplo
+          nombre={
+            <>
+              <code>ChipTipo</code> (<code>chip-tipo.tsx</code>)
+            </>
+          }
+        >
+          <div className="fila" data-ejemplo-chip-tipo>
+            {TIPOS_CULTIVO.map((t) => (
+              <ChipTipo key={t} tipo={t} siempre />
+            ))}
+          </div>
+          <p className="meta">
+            El tipo de un cultivo junto a su nombre (<code>src/lib/tipo-cultivo.ts</code>). Mientras todos los cultivos
+            son de setas no se pinta; aquí va con <code>siempre</code>.
+          </p>
         </Ejemplo>
         <Ejemplo nombre={<code>InsigniaFueraDeServicio</code>}>
           <div className="fila">

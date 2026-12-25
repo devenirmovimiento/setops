@@ -207,13 +207,13 @@ export interface DatosEtiqueta {
 
 /** «Inoculado con «Gírgola madre»», «Lote: Micelios del Norte, ref. PO-1 (3 nov 2026)», o `null`. */
 export function textoOrigen(
-  c: Pick<Cultivo, "origen_relacion" | "origen_cultivo_id">,
+  c: Pick<Cultivo, "origen_relacion" | "origen_cultivo_id"> & Partial<Pick<Cultivo, "tipo">>,
   ascendencia: Ascendencia | null,
   fecha: Intl.DateTimeFormat,
 ): string | null {
   const padre = ascendencia?.antepasados[0];
   if (c.origen_cultivo_id !== null && padre) {
-    const relacion = textoRelacion(c.origen_relacion);
+    const relacion = textoRelacion(c.origen_relacion, c.tipo);
     return `${relacion.charAt(0).toLocaleUpperCase("es")}${relacion.slice(1)} «${padre.nombre}»`;
   }
   const lote = ascendencia?.lote;

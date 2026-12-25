@@ -32,6 +32,7 @@ import { linajes, type Linaje } from "./genealogia";
 import { costesDeCultivos } from "./inventario";
 import { normalizar, type ParametrosPagina } from "./tabla";
 import { instanteLocal, partesLocales } from "./zona-horaria";
+import type { TipoCultivo } from "./tipo-cultivo";
 
 /** Por debajo de estos cultivos en la muestra, un grupo no da media. */
 export const MINIMO_GRUPO = 3;
@@ -669,6 +670,8 @@ export interface EstimacionOleada {
   id: number;
   nombre: string;
   especie: string;
+  /** Tipo del cultivo: con él se nombra la tanda que se espera («oleada», «corte»). */
+  tipo: TipoCultivo;
   /** La última oleada numerada y el día de su primera cosecha. */
   ultima_oleada: number;
   ultima_desde_s: number;
@@ -748,6 +751,7 @@ export function proximasOleadas(
         id: f.cultivo.id,
         nombre: f.cultivo.nombre,
         especie: f.cultivo.especie,
+        tipo: f.cultivo.tipo,
         ultima_oleada: ultima.oleada as number,
         ultima_desde_s: ultima.primera,
         dias_desde_ultima,

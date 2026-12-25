@@ -1296,6 +1296,18 @@ export const MIGRACIONES: Migracion[] = [
       CREATE INDEX estaciones_zona ON estaciones (zona_id) WHERE zona_id IS NOT NULL;
     `,
   },
+  {
+    id: 52,
+    nombre: "tipo de cultivo",
+    sql: `
+      -- Tipo de cultivo (src/lib/tipo-cultivo.ts): 'seta', 'planta', 'brotes' (microgreens y
+      -- germinados) o 'propagacion' (esquejes y plantel). Decide el vocabulario y qué módulos
+      -- de la web aplican. Todo lo que ya había es 'seta'. Los valores los valida el código
+      -- (\`esTipoCultivo\`), no un CHECK: añadir un tipo no debe obligar a rehacer la tabla.
+      ALTER TABLE cultivos ADD COLUMN tipo TEXT NOT NULL DEFAULT 'seta';
+      ALTER TABLE recetas ADD COLUMN tipo TEXT NOT NULL DEFAULT 'seta';
+    `,
+  },
 ];
 
 /**

@@ -93,6 +93,8 @@ import { medidasMiniatura, urlFoto } from "@/lib/fotos-formato";
 import { formatoFecha } from "@/lib/fechas";
 import { haceCuanto } from "@/lib/alertas";
 import { conRutaBase } from "@/lib/ruta-base";
+import { nombreTanda, vocabulario, type TipoCultivo } from "@/lib/tipo-cultivo";
+import { ChipTipo } from "./componentes/chip-tipo";
 
 /** La hora (ms) de los datos que se ven: la de la instantánea más reciente del recolector. */
 function horaDeLosDatos(lecturas: { ahora: number }[]): number {
@@ -279,26 +281,28 @@ function CuentaDepositoCaja({ cuenta, estacionId }: { cuenta: CuentaDeposito; es
 }
 
 /** La cuenta atrás de la próxima oleada de un cultivo, o por qué no la hay. */
-function CuentaOleadaCultivo({ cuenta, cultivoId }: { cuenta: CuentaOleada; cultivoId: number }) {
+function CuentaOleadaCultivo({ cuenta, cultivoId, tipo }: { cuenta: CuentaOleada; cultivoId: number; tipo: TipoCultivo }) {
   const href = `/cultivos/${cultivoId}/rendimiento`;
+  // «Oleada» en setas, «corte» en plantas y brotes (src/lib/tipo-cultivo.ts).
+  const { tanda } = vocabulario(tipo);
   return (
     <p className="tesela-cuenta meta" data-cuenta-oleada={cuenta.tipo}>
       {cuenta.tipo === "estimacion" ? (
         <>
-          <span className="tesela-cuenta-nombre">Oleada {cuenta.siguiente}</span>{" "}
-          <Link href={href} title={`Estimada con ${cuenta.intervalos} intervalos entre oleadas`}>
+          <span className="tesela-cuenta-nombre">{nombreTanda(tanda, cuenta.siguiente)}</span>{" "}
+          <Link href={href} title={`${tanda.femenino ? "Estimada" : "Estimado"} con ${cuenta.intervalos} intervalos entre ${tanda.plural}`}>
             <strong>{textoCuentaOleada(cuenta)}</strong>
           </Link>
         </>
       ) : (
         <>
-          <span className="tesela-cuenta-nombre">{cuenta.tipo === "sin-cosechas" ? "Próxima oleada" : `Oleada ${cuenta.siguiente}`}</span>{" "}
+          <span className="tesela-cuenta-nombre">{cuenta.tipo === "sin-cosechas" ? `${tanda.femenino ? "Próxima" : "Próximo"} ${tanda.singular}` : nombreTanda(tanda, cuenta.siguiente)}</span>{" "}
           <span data-sin-estimacion>
             {cuenta.tipo === "sin-cosechas" ? (
               "sin estimación hasta la primera cosecha"
             ) : (
               <>
-                sin estimación: <Link href={href}>pocos datos</Link> ({cuenta.intervalos === 1 ? "solo un intervalo" : "ningún intervalo"} entre oleadas)
+                sin estimación: <Link href={href}>pocos datos</Link> ({cuenta.intervalos === 1 ? "solo un intervalo" : "ningún intervalo"} entre {tanda.plural})
               </>
             )}
           </span>
@@ -348,6 +352,7 @@ function CultivoEnTesela({
     >
       <p className="cultivo-en-marcha-nombre">
         <Link href={`/cultivos/${cultivo.id}`}>{cultivo.nombre}</Link>
+        <ChipTipo tipo={cultivo.tipo} />
         {conManda && cultivo.manda === 1 ? (
           <span>
             <Chip tono="exito" data-manda>
@@ -370,7 +375,7 @@ function CultivoEnTesela({
         {` · día ${diasTranscurridos(cultivo.inicio, ahora_s, zona)} del cultivo`}
       </p>
       {avance !== null ? <progress max={100} value={avance} aria-label={`Avance de la fase de ${cultivo.nombre}: ${avance} %`} /> : null}
-      {cuenta ? <CuentaOleadaCultivo cuenta={cuenta} cultivoId={cultivo.id} /> : null}
+      {cuenta ? <CuentaOleadaCultivo cuenta={cuenta} cultivoId={cultivo.id} tipo={cultivo.tipo} /> : null}
       <div className="cultivo-en-marcha-acciones fila meta">
         {/* La anotación mínima (foto, peso y una línea) en un modal, sin pasar por el panel derecho. */}
         <AnotarUnToque cultivo={{ id: cultivo.id, nombre: cultivo.nombre }} />

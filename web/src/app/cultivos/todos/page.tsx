@@ -21,6 +21,7 @@ import { BarrasOleadasComparar, GraficaComparar, TablaComparar } from "../../com
 import { FORMULARIO_COMPARAR, ListaCultivos } from "../../componentes/lista-cultivos";
 import { cargarVista } from "@/lib/vista-activa";
 import { conRutaBase } from "@/lib/ruta-base";
+import { vocabularioComun } from "@/lib/tipo-cultivo";
 
 export const dynamic = "force-dynamic";
 
@@ -169,7 +170,7 @@ function Comparacion({
 }) {
   return (
     <Seccion id={ANCLA_COMPARACION} titulo="Comparar" ayuda={<p className="ayuda-seccion" data-ayuda-seccion>
-        De dos a cuatro cultivos lado a lado: lo cosechado en cada oleada, lo que costaron (también por kilo), cuánto
+        De dos a cuatro cultivos lado a lado: lo cosechado en cada {comparados ? vocabularioComun(comparados.map((c) => c.cultivo.tipo)).tanda.singular : "oleada"}, lo que costaron (también por kilo), cuánto
         duraron y el clima que tuvieron. Las gráficas ponen a
         todos en el mismo punto de partida: el eje horizontal son los días desde el inicio de cada cultivo.
       </p>}>

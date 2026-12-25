@@ -439,6 +439,7 @@ describe("cultivos, alertas y resumen", () => {
     expect(cuerpo.cultivos[0]).toEqual({
       id: ostra.id,
       nombre: "Ostra gris",
+      tipo: "seta",
       especie: "Pleurotus ostreatus",
       receta: null,
       inicio: new Date(AHORA - 3 * 86_400_000).toISOString(),

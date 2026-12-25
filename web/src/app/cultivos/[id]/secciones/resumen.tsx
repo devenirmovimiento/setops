@@ -15,6 +15,7 @@ import { costeDeCultivo, textoCantidad, textoCoste as textoCosteInsumos } from "
 import { enlaceNuevoCultivo, rutaInformeCultivo, rutaPaginaCultivo } from "@/lib/secciones-cultivo";
 import { faseDelCultivo } from "@/lib/recetas";
 import { tareasPendientes } from "@/lib/tareas";
+import { aplicaModulo } from "@/lib/tipo-cultivo";
 import { Seccion } from "../../../componentes/compartidos";
 import { ArbolGenealogia, AvisoContaminacionHermanos } from "../../../componentes/genealogia";
 import { dias, porcentaje } from "../../../componentes/lista-cultivos";
@@ -154,16 +155,18 @@ export function SeccionResumen({ ctx }: { ctx: ContextoCultivo }) {
         <Dato termino="Cosechado">
           {gramos(cultivo.cosechado_g)} en {cultivo.cosechas} {cultivo.cosechas === 1 ? "cosecha" : "cosechas"}
         </Dato>
-        <Dato
-          termino={
-            <>
-              Eficiencia biológica
-              <AyudaTermino clave="eficiencia-biologica" />
-            </>
-          }
-        >
-          {eficiencia ?? "sin peso del sustrato"}
-        </Dato>
+        {aplicaModulo(cultivo.tipo, "eficiencia") ? (
+          <Dato
+            termino={
+              <>
+                Eficiencia biológica
+                <AyudaTermino clave="eficiencia-biologica" />
+              </>
+            }
+          >
+            {eficiencia ?? "sin peso del sustrato"}
+          </Dato>
+        ) : null}
       </ListaDatos>
     </Seccion>
   );
@@ -288,7 +291,12 @@ export function SeccionFicha({ ctx }: { ctx: ContextoCultivo }) {
         <div id="linaje" className="bloque-ficha-cultivo pila hueco-3" data-linaje>
           <h3>Origen y linaje</h3>
           <ArbolGenealogia
-            cultivo={{ id: cultivo.id, nombre: cultivo.nombre, relacion: cultivo.origen_cultivo_id === null ? null : cultivo.origen_relacion }}
+            cultivo={{
+              id: cultivo.id,
+              nombre: cultivo.nombre,
+              relacion: cultivo.origen_cultivo_id === null ? null : cultivo.origen_relacion,
+              tipo: cultivo.tipo,
+            }}
             ascendencia={linaje.asc}
             descendencia={linaje.desc}
             hermanos={linaje.hermanos}

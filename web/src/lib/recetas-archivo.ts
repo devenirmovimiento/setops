@@ -1,6 +1,6 @@
 // Una receta como archivo JSON, para sacarla de una instalación y traerla a otra.
 //
-// Exportar (`archivoDeReceta`): lo mismo que `DatosReceta` (nombre, descripción, fases con sus
+// Exportar (`archivoDeReceta`): lo mismo que `DatosReceta` (nombre, descripción, tipo, fases con sus
 // tareas y transiciones), más la especie a título informativo, el nombre de cada perfil y el
 // consumo habitual de insumos por nombre y unidad, no por id (los ids no valen en otra base).
 // Lo descarga `GET /recetas/<id>/receta.json` (src/app/recetas/[id]/receta.json/route.ts).
@@ -25,6 +25,7 @@ import { especieDeReceta } from "./especies";
 import { guardarConsumoDeReceta } from "./inventario";
 import { LONGITUD_INSUMO } from "./inventario-formato";
 import { listarPerfiles, listarPerfilesPropios } from "./perfiles";
+import { TIPOS_CULTIVO, TIPO_POR_DEFECTO, esTipoCultivo, type TipoCultivo } from "./tipo-cultivo";
 import {
   MAXIMO_FASES,
   MAXIMO_SALIDAS,
@@ -53,8 +54,14 @@ export class FaltaPerfilDeReceta extends RecetaInvalida {
 
 /** Marca del formato, para no confundirlo con otro JSON. */
 export const FORMATO_ARCHIVO_RECETA = "setops-receta";
-/** Versión del formato. Un archivo de otra versión no se importa. */
-export const VERSION_ARCHIVO_RECETA = 1;
+/**
+ * Versión del formato con la que se exporta. La 2 añade `tipo` (src/lib/tipo-cultivo.ts); la 1,
+ * de antes de que hubiera tipos, se sigue leyendo y entra como receta de setas. Un archivo de
+ * otra versión no se importa.
+ */
+export const VERSION_ARCHIVO_RECETA = 2;
+/** Versiones del formato que esta web sabe leer. */
+export const VERSIONES_LEIDAS_RECETA: readonly number[] = [1, 2];
 /** Tamaño máximo del archivo: una receta con todo lleno no llega a 20 KB. */
 export const TAMANO_MAXIMO_ARCHIVO_RECETA = 64 * 1024;
 /** Insumos de consumo habitual que se leen de un archivo, como mucho. */
@@ -82,6 +89,8 @@ export interface ArchivoReceta {
   version: typeof VERSION_ARCHIVO_RECETA;
   nombre: string;
   descripcion: string;
+  /** Tipo de cultivo de la receta (desde la versión 2; un archivo de la 1 es de setas). */
+  tipo: TipoCultivo;
   /** Especie del catálogo de la receta, o `null`. Informativa: al importar sale de los perfiles. */
   especie: string | null;
   fases: FaseArchivo[];
@@ -109,6 +118,7 @@ export function archivoDeReceta(receta: Receta, db: DatabaseSync = dbCompartida(
     version: VERSION_ARCHIVO_RECETA,
     nombre: receta.nombre,
     descripcion: receta.descripcion,
+    tipo: receta.tipo,
     especie: especieDeReceta(receta)?.nombre ?? null,
     fases: receta.fases.map((f) => ({
       nombre: f.nombre,
@@ -226,10 +236,20 @@ export function leerArchivoReceta(texto: string, db: DatabaseSync = dbCompartida
   if (!esObjeto(crudo) || crudo.formato !== FORMATO_ARCHIVO_RECETA) {
     throw new RecetaInvalida("El archivo no es una receta de SetOps: usa el que da «Descargar» en Recetas.");
   }
-  if (crudo.version !== VERSION_ARCHIVO_RECETA) {
+  if (typeof crudo.version !== "number" || !VERSIONES_LEIDAS_RECETA.includes(crudo.version)) {
     throw new RecetaInvalida(
-      `El archivo es de otra versión del formato (${typeof crudo.version === "number" ? crudo.version : "sin versión"}) y esta web solo lee la ${VERSION_ARCHIVO_RECETA}: actualiza la web o descárgala de nuevo.`,
+      `El archivo es de otra versión del formato (${typeof crudo.version === "number" ? crudo.version : "sin versión"}) y esta web solo lee hasta la ${VERSION_ARCHIVO_RECETA}: actualiza la web o descárgala de nuevo.`,
     );
+  }
+  // La versión 1 no decía el tipo: todo lo de entonces eran setas, y lo que traiga en ese campo
+  // no se lee. Desde la 2 lo lleva; si falta (un archivo escrito a mano), también es de setas,
+  // pero si viene tiene que ser uno de los que hay.
+  let tipo: TipoCultivo = TIPO_POR_DEFECTO;
+  if (crudo.version >= 2 && crudo.tipo !== undefined && crudo.tipo !== null) {
+    if (!esTipoCultivo(crudo.tipo)) {
+      throw new RecetaInvalida(`En el archivo, «tipo» de la receta tiene que ser uno de: ${TIPOS_CULTIVO.join(", ")}.`);
+    }
+    tipo = crudo.tipo;
   }
 
   const predefinidos = new Set(listarPerfiles(db).filter((p) => !p.propio).map((p) => p.id));
@@ -305,6 +325,7 @@ export function leerArchivoReceta(texto: string, db: DatabaseSync = dbCompartida
     datos: {
       nombre: textoOpcional(crudo, "nombre", "la receta") ?? "",
       descripcion: textoOpcional(crudo, "descripcion", "la receta") ?? "",
+      tipo,
       fases,
       // Sin la lista en el archivo, la receta es lineal, como en el formulario.
       transiciones: crudo.transiciones === undefined || crudo.transiciones === null ? undefined : transiciones,

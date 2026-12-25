@@ -15,13 +15,13 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import {
-  RELACIONES_ORIGEN,
   buscarCultivo,
   type Cultivo,
   type RelacionOrigen,
 } from "./cultivos";
 import { db as dbCompartida } from "./db";
 import { crearTarea, inicioDelDia } from "./tareas";
+import { TIPO_POR_DEFECTO, vocabulario, type TipoCultivo } from "./tipo-cultivo";
 
 /** Lo que se enseña de cada cultivo en el árbol. */
 export interface NodoLinaje {
@@ -33,6 +33,8 @@ export interface NodoLinaje {
   estacion_nombre: string;
   /** Cómo viene de su padre en el árbol; `null` si no viene de un cultivo. */
   relacion: RelacionOrigen | null;
+  /** Su tipo de cultivo: con él se dice esa relación («Inoculado», «De semilla», «Esqueje»). */
+  tipo?: TipoCultivo;
 }
 
 export interface NodoDescendencia extends NodoLinaje {
@@ -72,6 +74,7 @@ function nodo(c: FilaCultivo): NodoLinaje {
     fin: c.fin === null ? null : Number(c.fin),
     estacion_nombre: c.estacion_nombre,
     relacion: c.origen_cultivo_id === null ? null : c.origen_relacion,
+    tipo: c.tipo,
   };
 }
 
@@ -92,9 +95,12 @@ export function textoLote(l: Pick<LoteExterno, "proveedor" | "referencia">): str
   return [l.proveedor, l.referencia ? `ref. ${l.referencia}` : ""].filter(Boolean).join(", ");
 }
 
-/** «Inoculado con» / «División de», en minúscula para ir dentro de una frase. */
-export function textoRelacion(r: RelacionOrigen | null): string {
-  return r ? RELACIONES_ORIGEN[r].toLocaleLowerCase("es") : "viene de";
+/**
+ * «Inoculado con» / «División de», en minúscula para ir dentro de una frase; con el tipo del
+ * cultivo que procede del otro, sus palabras («semilla de», «esqueje de»: src/lib/tipo-cultivo.ts).
+ */
+export function textoRelacion(r: RelacionOrigen | null, tipo: TipoCultivo = TIPO_POR_DEFECTO): string {
+  return r ? vocabulario(tipo).relaciones[r].toLocaleLowerCase("es") : "viene de";
 }
 
 /** La cadena de un cultivo hacia arriba, sin él: del padre al primero. */

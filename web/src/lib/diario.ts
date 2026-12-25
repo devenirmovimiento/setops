@@ -22,6 +22,7 @@ import type { FiltroDiario } from "./diario-filtro";
 import { FASE_INICIAL, fasesCultivo, tramosCultivo } from "./estadisticas";
 import type { Foto } from "./fotos";
 import { inicioHora } from "./historico";
+import type { TipoCultivo } from "./tipo-cultivo";
 
 /** Cuántas anotaciones devuelve como mucho una búsqueda. */
 export const LIMITE_BUSQUEDA = 200;
@@ -81,6 +82,8 @@ export interface AnotacionBuscada extends AnotacionConEtiquetas {
   cultivo_nombre: string;
   /** Inicio del cultivo (segundos Unix), para el día de cultivo. */
   cultivo_inicio: number;
+  /** Tipo del cultivo (src/lib/tipo-cultivo.ts): con él se nombra la tanda de cada cosecha. */
+  cultivo_tipo: TipoCultivo;
   fotos: Foto[];
 }
 
@@ -154,13 +157,14 @@ export function buscarAnotaciones(
   const cursor = antes ? detrasDelCursor(antes) : null;
   const filas = db
     .prepare(
-      `SELECT a.*, c.nombre AS cultivo_nombre, c.inicio AS cultivo_inicio
+      `SELECT a.*, c.nombre AS cultivo_nombre, c.inicio AS cultivo_inicio, c.tipo AS cultivo_tipo
          FROM anotaciones a JOIN cultivos c ON c.id = a.cultivo_id
         WHERE ${donde}${cursor ? ` AND ${cursor.sql}` : ""} ORDER BY a.ts DESC, a.id DESC LIMIT ?`,
     )
     .all(...valores, ...(cursor?.valores ?? []), Math.max(1, Math.floor(limite))) as unknown as (Anotacion & {
     cultivo_nombre: string;
     cultivo_inicio: number;
+    cultivo_tipo: TipoCultivo;
   })[];
   const ids = filas.map((f) => f.id);
   const etiquetas = etiquetasDe(ids, db);

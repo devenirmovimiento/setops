@@ -2206,7 +2206,8 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   línea, del que empezó antes al último: `cultivo_id`, `estacion`, `nombre`, `especie`,
   `sustrato`, `sustrato_g`, `receta`, `inicio`, `fin` (vacío si sigue en curso), `notas`,
   `cosechas` (cuántas anotaciones de cosecha), `cosechado_g`, `eficiencia_pct` (vacía
-  sin peso de sustrato) y, al final, su coste: `coste_insumos`, `coste_energia` (la
+  sin peso de sustrato y en lo que no es una seta), su coste y, en la última columna, `tipo`
+  (`seta`, `planta`, `brotes` o `propagacion`; ver «Tipo de cultivo»). El coste: `coste_insumos`, `coste_energia` (la
   estimada, solo con el precio del kWh puesto), `coste_total`, `coste_incompleto` (1 si
   algún gasto no tenía precio) y `coste_por_kg` (vacío sin coste o sin cosechas pesadas),
   con la misma cuenta que el resumen del cultivo (`src/lib/coste-cultivo.ts`). `GET /cultivos/anotaciones.csv` da el diario, cultivo a cultivo
@@ -2222,8 +2223,8 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   `caja` (en la que estaba en su primera cosecha), `estado` (`en_curso` o `cerrado`),
   `inicio`, `fin`, `sustrato_g`, `cosechado_g`, `eficiencia_pct`, `oleadas`,
   `gramos_por_oleada`, `dias_hasta_primera_cosecha`, `dias_entre_oleadas`, `incidencias`,
-  `coste_insumos_por_kg` (solo insumos, como en el tablero) y `cierre_motivo` (`terminado`,
-  `agotado`, `contaminado`, `otro` o vacío).
+  `coste_insumos_por_kg` (solo insumos, como en el tablero), `cierre_motivo` (`terminado`,
+  `agotado`, `contaminado`, `otro` o vacío) y `tipo` (el tipo de cultivo).
 - **Exportar el inventario a CSV** (al pie de `/inventario`, `src/lib/exportar-inventario.ts`),
   con el mismo formato. `GET /inventario/insumos.csv`: `insumo_id`, `nombre`, `categoria`,
   `unidad`, `existencias`, `minimo`, `precio`, `notas` y `retirado` (0 o 1).
@@ -3066,6 +3067,25 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   estación (nombre, especie, sustrato y su peso, inicio, cierre y notas) con un
   **diario** de notas, cambios de fase, cosechas (con su peso) e incidencias, en las
   tablas `cultivos` y `anotaciones` (`src/lib/cultivos.ts`).
+  **Tipo de cultivo** (`src/lib/tipo-cultivo.ts`, migración 52): cada cultivo y cada receta es
+  `seta`, `planta`, `brotes` (brotes y microverdes) o `propagacion` (esquejes y plantel);
+  todo lo anterior a la migración queda como `seta`. Ese módulo es el único sitio que dice
+  cómo se llama cada tipo (`NOMBRES_TIPO`), qué **vocabulario** lleva (`VOCABULARIO`: una seta
+  da «oleadas» sobre un «sustrato» con su «inóculo»; una planta y unos brotes, «cortes» sobre
+  un «medio de cultivo» desde «semilla»; la propagación, «tandas» desde una «planta madre») y
+  qué **módulos** le aplican (`MODULOS_TIPO`, `aplicaModulo`): la actividad del micelio y la
+  eficiencia biológica son solo de las setas. Las pantallas no escriben esas palabras a mano:
+  se las piden al módulo (la página del cultivo y su resumen, el rendimiento, la comparación,
+  el inicio, el tablero de rendimiento, el informe, el resumen de la mañana, el glosario y las
+  ayudas), y lo que no aplica a un tipo no se pinta: ni la tarjeta, ni la columna, ni un «sin
+  datos». Donde se mezclan tipos (una tabla con setas y plantas) vale `vocabularioComun`, y
+  la columna de eficiencia sale solo si alguno de los cultivos la tiene. El tipo se elige al
+  empezar el cultivo, antes de la especie (asistente `/cultivos/nuevo` y formulario corto), y
+  se corrige en «Ajustes» de su ficha; va como chip junto al nombre en listas y tarjetas
+  (`ChipTipo`, `src/app/componentes/chip-tipo.tsx`), pero **solo cuando hay algún cultivo que
+  no es una seta** (`hayVariosTipos`): con solo setas la web se ve igual que antes de que
+  hubiera tipos. La columna no lleva `CHECK`: el valor se valida en el código
+  (`leerTipoCultivo`), y uno desconocido se lee como `seta`.
   **Varios cultivos por caja.** Una estación admite varios cultivos en curso a la vez (dos
   bloques de micelio en la misma caja, p. ej.), hasta sus **plazas**: 2 al darla de alta,
   de 1 a 8, y se cambian en su «Configuración» («Plazas», `estaciones.plazas`). Como
@@ -3449,7 +3469,9 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   predefinida o propia, es `GET /recetas/<id>/receta.json` con el id con guion
   (`/recetas/propia-3/receta.json`, `/recetas/predefinida-girgola/receta.json`), con sesión como
   los CSV y como adjunto `setops-receta-<nombre>.json`. Lleva `formato: "setops-receta"`,
-  `version: 1`, nombre, descripción, `especie` (informativa: al importar sale de los perfiles),
+  `version: 2`, nombre, descripción, `tipo` (el tipo de cultivo; la versión 1 no lo llevaba y
+  se sigue leyendo, como `seta`; una versión 2 sin `tipo` también es `seta`, y un tipo que no
+  existe es un error), `especie` (informativa: al importar sale de los perfiles),
   las fases con sus tareas, su perfil y el nombre de este (`perfil_nombre`), las transiciones y el
   consumo habitual de insumos por nombre y unidad (`insumos`), no por id. «Importar una receta»
   (panel derecho, `?panel=importar-receta`; acción `importar`, con sesión y rechazada en la demo)
@@ -5039,6 +5061,7 @@ vuelve a crear; las demás estaciones no se tocan. Mejor usarla con una base apa
 | `src/lib/perfiles-archivo.ts`, `src/app/perfiles/perfiles.json/`, `src/app/perfiles/importar-perfiles.tsx` | Exportar los perfiles propios como paquete JSON e importarlo (validado, con vista previa y todo o nada) |
 | `src/lib/ciclo.ts`, `src/app/componentes/ciclo-dia-noche.tsx` | Ciclo día y noche de consignas: tramo en vigor, revisión del planificador y el bloque del panel |
 | `src/lib/especies.ts`, `src/app/recetas/ficha-especie.tsx`, `src/app/especies/` | Catálogo de especies (perfiles, receta de partida, días y notas de cada una), a qué especie va cada receta, la ficha que se pinta en «Especies y recetas» y la redirección de `/especies` |
+| `src/lib/tipo-cultivo.ts`, `src/app/componentes/chip-tipo.tsx` | Tipo de cultivo (seta, planta, brotes, propagación): sus nombres, el vocabulario de cada uno y los módulos que le aplican, y el chip que lo enseña junto al nombre |
 | `src/lib/cultivos.ts` | Cultivos (lotes), su diario, totales de cosecha, rendimiento por oleada, orden de los cerrados y marcas de las gráficas |
 | `src/lib/estadisticas.ts` | Estadísticas del clima de un intervalo y de las fases de un cultivo (tiempo en consigna, medias, horas de actuador) |
 | `src/lib/programaciones.ts` | Cambios de fase programados y el planificador que los aplica |

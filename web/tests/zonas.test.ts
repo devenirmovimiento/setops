@@ -99,7 +99,13 @@ describe("la migración 51", () => {
       MIGRACIONES.filter((m) => m.id <= 50),
     );
     db.prepare("INSERT INTO estaciones (mac, nombre, direccion, origen) VALUES ('AA:BB:CC:DD:EE:01', 'caja1', 'x', 'manual')").run();
-    expect(aplicarMigraciones(db)).toEqual([51]);
+    // Solo hasta la 51: las que vengan detrás no son de este test.
+    expect(
+      aplicarMigraciones(
+        db,
+        MIGRACIONES.filter((m) => m.id <= 51),
+      ),
+    ).toEqual([51]);
     expect(MIGRACIONES.find((m) => m.id === 51)!.nombre).toBe("zonas de las estaciones");
     expect(db.prepare("SELECT nombre, zona_id FROM estaciones").all()).toEqual([{ nombre: "caja1", zona_id: null }]);
     expect(zonas.listarZonas(db)).toEqual([]);

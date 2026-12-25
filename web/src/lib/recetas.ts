@@ -38,6 +38,7 @@ import { listarProgramaciones, programar, type Programacion } from "./programaci
 import { crearTareasDeFase } from "./tareas-receta";
 import { LONGITUD_TAREA, TIPOS_TAREA, esTipoTarea, type TipoTarea } from "./tareas-formato";
 import { instanteLocal, partesLocales } from "./zona-horaria";
+import { TIPO_POR_DEFECTO, esTipoCultivo, leerTipoCultivo, type TipoCultivo } from "./tipo-cultivo";
 import {
   HORA_CAMBIO_DE_FASE,
   cadenaPorDias,
@@ -123,6 +124,8 @@ export interface Receta {
   nombre: string;
   descripcion: string;
   propia: boolean;
+  /** Para qué clase de cultivo es (src/lib/tipo-cultivo.ts). Las predefinidas son de setas. */
+  tipo: TipoCultivo;
   fases: FaseReceta[];
   /** Salidas de cada fase, por orden de prioridad dentro de cada una. */
   transiciones: TransicionReceta[];
@@ -143,8 +146,8 @@ export const VUELTAS = { min: 1, max: 20 } as const;
 export const LONGITUD_TRANSICION = { marca: 40, nombre: 40 } as const;
 
 /** Una receta predefinida lineal, con sus transiciones calculadas. */
-function lineal(r: Omit<Receta, "transiciones">): Receta {
-  return { ...r, transiciones: transicionesLineales(r.fases) };
+function lineal(r: Omit<Receta, "transiciones" | "tipo">): Receta {
+  return { ...r, tipo: TIPO_POR_DEFECTO, transiciones: transicionesLineales(r.fases) };
 }
 
 
@@ -273,6 +276,7 @@ export const RECETAS_PREDEFINIDAS: Receta[] = [
     descripcion:
       "Pleurotus en bloque: tras cada cosecha, una semana de reposo y otra oleada, hasta tres. Se puede terminar antes a mano.",
     propia: false,
+    tipo: TIPO_POR_DEFECTO,
     fases: [
       { nombre: "Incubación", perfil: "predefinido:incubacion", dias: 14, tareas: REVISAR_CONTAMINACION },
       { nombre: "Fructificación", perfil: "predefinido:girgola", dias: null, tareas: FRUCTIFICACION_BOLSA },
@@ -310,6 +314,8 @@ export class RecetaInvalida extends Error {
 export interface DatosReceta {
   nombre: string;
   descripcion?: string;
+  /** Sin él, una receta nueva es de setas y una que se edita conserva el suyo. */
+  tipo?: TipoCultivo;
   fases: { nombre: string; perfil: string; dias: number | null; tareas?: PlantillaTarea[] }[];
   /** Sin ellas, la receta es una lista: cada fase pasa por días a la siguiente. */
   transiciones?: TransicionReceta[];
@@ -323,12 +329,16 @@ const unaLinea = (v: string | undefined) => (v ?? "").trim().replace(/\s+/g, " "
  * (`validarTransiciones`). Sin transiciones es una lista y solo la última fase puede ir sin
  * duración. Lanza `RecetaInvalida` con un mensaje para la persona.
  */
-export function validarReceta(datos: DatosReceta, db: DatabaseSync = dbCompartida()): Required<DatosReceta> {
+export function validarReceta(
+  datos: DatosReceta,
+  db: DatabaseSync = dbCompartida(),
+): Required<Omit<DatosReceta, "tipo">> & Pick<DatosReceta, "tipo"> {
   const nombre = unaLinea(datos.nombre);
   if (!nombre) throw new RecetaInvalida("Pon un nombre a la receta.");
   if (nombre.length > LONGITUD_MAXIMA_RECETA.nombre) {
     throw new RecetaInvalida(`El nombre de la receta no puede pasar de ${LONGITUD_MAXIMA_RECETA.nombre} caracteres.`);
   }
+  if (datos.tipo !== undefined && !esTipoCultivo(datos.tipo)) throw new RecetaInvalida("Ese tipo de cultivo no existe.");
   const descripcion = unaLinea(datos.descripcion);
   if (descripcion.length > LONGITUD_MAXIMA_RECETA.descripcion) {
     throw new RecetaInvalida(`La descripción no puede pasar de ${LONGITUD_MAXIMA_RECETA.descripcion} caracteres.`);
@@ -366,7 +376,7 @@ export function validarReceta(datos: DatosReceta, db: DatabaseSync = dbCompartid
     return { nombre: nombreFase, perfil: f.perfil, dias: f.dias, tareas: validarPlantillas(f.tareas, f.dias, n, nombreFase) };
   });
   const transiciones = conRamas ? validarTransiciones(datos.transiciones!, fases) : transicionesLineales(fases);
-  return { nombre, descripcion, fases, transiciones };
+  return { nombre, descripcion, tipo: datos.tipo, fases, transiciones };
 }
 
 /**
@@ -489,6 +499,7 @@ interface FilaReceta {
   id: number;
   nombre: string;
   descripcion: string;
+  tipo: string;
 }
 
 function deFila(f: FilaReceta, db: DatabaseSync): Receta {
@@ -526,6 +537,7 @@ function deFila(f: FilaReceta, db: DatabaseSync): Receta {
     nombre: f.nombre,
     descripcion: f.descripcion,
     propia: true,
+    tipo: leerTipoCultivo(f.tipo),
     transiciones,
     fases: fases.map((x) => ({
       nombre: x.nombre,
@@ -539,7 +551,7 @@ function deFila(f: FilaReceta, db: DatabaseSync): Receta {
 }
 
 export function listarRecetasPropias(db: DatabaseSync = dbCompartida()): Receta[] {
-  const filas = db.prepare("SELECT id, nombre, descripcion FROM recetas ORDER BY nombre COLLATE NOCASE, id").all();
+  const filas = db.prepare("SELECT id, nombre, descripcion, tipo FROM recetas ORDER BY nombre COLLATE NOCASE, id").all();
   return (filas as unknown as FilaReceta[]).map((f) => deFila(f, db));
 }
 
@@ -583,12 +595,15 @@ export function guardarReceta(datos: DatosReceta, id: number | null = null, db: 
   try {
     let recetaId = id;
     if (recetaId === null) {
-      const alta = db.prepare("INSERT INTO recetas (nombre, descripcion) VALUES (?, ?)").run(r.nombre, r.descripcion);
+      const alta = db
+        .prepare("INSERT INTO recetas (nombre, descripcion, tipo) VALUES (?, ?, ?)")
+        .run(r.nombre, r.descripcion, r.tipo ?? TIPO_POR_DEFECTO);
       recetaId = Number(alta.lastInsertRowid);
     } else {
       db.prepare(
         "UPDATE recetas SET nombre = ?, descripcion = ?, actualizada_en = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?",
       ).run(r.nombre, r.descripcion, recetaId);
+      if (r.tipo !== undefined) db.prepare("UPDATE recetas SET tipo = ? WHERE id = ?").run(r.tipo, recetaId);
       db.prepare("DELETE FROM receta_fases WHERE receta_id = ?").run(recetaId);
       db.prepare("DELETE FROM receta_tareas WHERE receta_id = ?").run(recetaId);
       db.prepare("DELETE FROM receta_transiciones WHERE receta_id = ?").run(recetaId);
@@ -656,6 +671,7 @@ export function duplicarReceta(id: string, db: DatabaseSync = dbCompartida()): R
     {
       nombre,
       descripcion: origen.descripcion.slice(0, LONGITUD_MAXIMA_RECETA.descripcion),
+      tipo: origen.tipo,
       fases: origen.fases.map((f) => ({ ...f, tareas: f.tareas ?? [] })),
       transiciones: esLineal(origen) ? undefined : origen.transiciones,
     },

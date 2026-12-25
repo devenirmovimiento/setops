@@ -155,7 +155,7 @@ export default async function Rapido({ searchParams }: { searchParams: Promise<R
           </p>
           <AnotarRapido
             accion={accion.id as "anotar" | "foto" | "cosecha"}
-            cultivo={{ id: c.id, nombre: c.nombre }}
+            cultivo={{ id: c.id, nombre: c.nombre, tipo: c.tipo }}
             ultimaOleada={accion.id === "cosecha" ? ultimaOleada(c.id) : null}
           />
         </>

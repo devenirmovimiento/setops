@@ -34,6 +34,7 @@ import { etiquetaFase, lineaDeTiempo } from "./recetas";
 import { enlaceAnotacion, rutaPaginaCultivo } from "./secciones-cultivo";
 import { inicioDelDia, sumarDias, tareasHechas, tareasPendientes, type Tarea } from "./tareas";
 import { enlaceCon } from "./vista";
+import { TIPO_POR_DEFECTO, nombreTanda, vocabulario, type Termino, type TipoCultivo } from "./tipo-cultivo";
 
 export { PASOS_EJE, nivelesZoom, pasoEje } from "./linea-de-vida-eje";
 
@@ -196,7 +197,7 @@ export interface LineaDeVida {
 }
 
 export interface EntradaLineaDeVida {
-  cultivo: Pick<Cultivo, "id" | "nombre" | "inicio" | "fin" | "manda" | "estacion_id"> & { estacion_nombre?: string };
+  cultivo: Pick<Cultivo, "id" | "nombre" | "inicio" | "fin" | "manda" | "estacion_id"> & { estacion_nombre?: string; tipo?: TipoCultivo };
   programaciones: Programacion[];
   /** Del diario, en cualquier orden y sin las de la papelera. */
   anotaciones: Pick<Anotacion, "id" | "ts" | "tipo" | "texto" | "peso_g" | "oleada">[];
@@ -405,11 +406,11 @@ export function cajasDeVida(
   });
 }
 
-function etiquetaHito(a: Pick<Anotacion, "tipo" | "texto" | "peso_g" | "oleada">, fotos: number): string {
+function etiquetaHito(a: Pick<Anotacion, "tipo" | "texto" | "peso_g" | "oleada">, fotos: number, tanda: Termino): string {
   const conFotos = fotos > 0 ? ` con ${plural(fotos, "foto", "fotos")}` : "";
   const texto = corto(a.texto);
   if (a.tipo === "cosecha") {
-    const oleada = a.oleada === null ? "sin oleada" : `oleada ${a.oleada}`;
+    const oleada = nombreTanda(tanda, a.oleada).toLowerCase();
     return `Cosecha, ${oleada}${a.peso_g !== null ? `: ${gramos(a.peso_g)}` : ", sin pesar"}${conFotos}${texto ? ` (${texto})` : ""}`;
   }
   return `${a.tipo === "incidencia" ? "Incidencia" : "Nota"}${conFotos}${texto ? `: ${texto}` : ""}`;
@@ -506,7 +507,7 @@ export function construirLineaDeVida(entrada: EntradaLineaDeVida, ahora_s: numbe
         oleada: a.oleada,
         fotos,
         foto: primera ? { id: primera.id, mini: primera.mini ?? `/cultivos/fotos/${primera.id}?miniatura=1` } : null,
-        etiqueta: etiquetaHito(a, fotos),
+        etiqueta: etiquetaHito(a, fotos, vocabulario(entrada.cultivo.tipo ?? TIPO_POR_DEFECTO).tanda),
         href: hrefDiario(a.id),
       };
     });
