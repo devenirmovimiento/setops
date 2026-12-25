@@ -58,23 +58,87 @@
   }
 }
 
-/* Lo que pide atención, encima de las teselas (`AtencionInicio`): solo en el móvil, donde el
-   resumen del día no se pinta y «Qué toca ahora» queda debajo de todas las cajas. */
-@media (width > 40rem) {
-  .atencion-inicio {
+/* La franja de resumen (`ResumenEstados`): cuántas cajas hay en cada estado, cada cifra un
+   enlace que filtra la lista. Sale con más de cuatro cajas, entre la cabecera y «Qué toca ahora». */
+.resumen-estados {
+  min-width: 0;
+}
+
+.resumen-estados-cifra {
+  font-variant-numeric: tabular-nums;
+}
+
+/* En el móvil, sin la preposición («5 incidencia», «2 pausa»): las cinco cifras caben en dos filas. */
+@media (width <= 40rem) {
+  .resumen-estados-antes {
     display: none;
   }
 }
 
-/* Compacto: la frase parte en líneas sin recortar nada, y «Ver qué toca» va al final de la
-   última, entero. */
-.atencion-inicio {
-  padding-block: 0;
+/* Lo que no cabe en «Qué toca ahora» (el inicio enseña lo más urgente): cuánto queda y dónde verlo. */
+.que-toca-resto {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espacio-1) var(--espacio-4);
+  margin: 0;
+  padding-top: var(--espacio-3);
+  border-top: var(--grosor-fino) solid var(--borde-sutil);
 }
 
-.atencion-inicio-fila > a {
-  margin-left: var(--espacio-2);
-  white-space: nowrap;
+.que-toca-resto-enlaces {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--espacio-1) var(--espacio-4);
+}
+
+/* Encima de las cajas, con muchas: qué se está viendo (todas o las de un estado) y el
+   conmutador de densidad («Tarjetas» o «Compacta»). */
+.cajas-barra {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espacio-2) var(--espacio-5);
+}
+
+.cajas-barra-cuenta {
+  margin: 0;
+}
+
+/* Un grupo de cajas (una zona): su cabecera, con el nombre, cuántas son y su resumen de
+   estados, y debajo sus teselas, sus filas o las dos cosas. */
+.grupo-zona {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--espacio-3);
+}
+
+.grupo-zona + .grupo-zona {
+  margin-top: var(--espacio-4);
+}
+
+.grupo-zona-cabecera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--espacio-1) var(--espacio-4);
+  padding-bottom: var(--espacio-2);
+  border-bottom: var(--grosor-fino) solid var(--borde-sutil);
+}
+
+.grupo-zona-titulo {
+  margin: 0;
+  font-size: var(--letra-base);
+}
+
+.grupo-zona-cuenta {
+  font-weight: var(--peso-normal);
+  color: var(--texto-secundario);
+}
+
+.grupo-zona-resumen {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
 }
 
 /* Las teselas: una por caja, tantas por fila como quepan (dos en un portátil, una en el

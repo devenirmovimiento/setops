@@ -108,8 +108,6 @@ async function pintar(): Promise<string> {
   return renderToStaticMarkup(await Panel({ searchParams: Promise.resolve({}) }));
 }
 
-/** El HTML sin el aviso de atención del móvil (`AtencionInicio`), que repite a propósito lo primero de la cola. */
-const sinAtencion = (html: string) => html.replace(/<div[^>]*atencion-inicio[\s\S]*?<\/div><\/div>/, "");
 const seccion = (html: string, id: string) => new RegExp(`<section id="${id}"[\\s\\S]*?</section>`).exec(html)?.[0] ?? "";
 
 beforeEach(() => {
@@ -132,8 +130,8 @@ describe("panel de inicio como cuadro de mandos", () => {
     // Algo importante que no es una alerta sigue en «Lo último».
     db.prepare("INSERT INTO anotaciones (cultivo_id, ts, tipo, texto) VALUES (?, ?, 'incidencia', 'moho en un bloque')").run(lote, ahora() - 60);
     const html = await pintar();
-    expect(sinAtencion(html).match(/Humedad baja en la caja/g)).toHaveLength(1);
-    expect(sinAtencion(html).match(/Atomizador al máximo una y otra vez/g)).toHaveLength(1);
+    expect(html.match(/Humedad baja en la caja/g)).toHaveLength(1);
+    expect(html.match(/Atomizador al máximo una y otra vez/g)).toHaveLength(1);
     const cola = seccion(html, "que-toca");
     expect(cola).toContain("Humedad baja en la caja");
     // Lo grave, primero.
@@ -220,7 +218,7 @@ describe("panel de inicio como cuadro de mandos", () => {
     expect(resumen).toContain(">1 tarea</a>");
     expect(resumen).toContain('<a href="#que-toca">1 alerta activa</a>');
     // La alerta, por su título, sigue saliendo una sola vez (en la cola).
-    expect(sinAtencion(html).match(/Humedad baja en caja2/g)).toHaveLength(1);
+    expect(html.match(/Humedad baja en caja2/g)).toHaveLength(1);
   });
 
   it("cuentas atrás en la tesela: el depósito sin relleno apuntado y la oleada sin cosechas dicen que no hay estimación", async () => {
@@ -271,40 +269,91 @@ describe("panel de inicio como cuadro de mandos", () => {
     expect(html).toMatch(new RegExp(`data-tesela="${caja1}"[\\s\\S]*?✕[\\s\\S]*?1 grave`));
   });
 
-  it("en el móvil, un aviso encima de las teselas dice lo que pide atención y lleva a la cola", async () => {
-    // Sin nada grave ni avisos (una tarea de hoy no cuenta), no sale.
-    tarea("Girar los bloques", inicioDelDia(ahora(), zonaHoraria()), { cultivo: lote });
-    expect(await pintar()).not.toContain("atencion-inicio");
-
+  it("lo urgente va arriba: «Qué toca ahora» antes que las cajas, con seis cosas como mucho y el resto tras «ver todo»", async () => {
     alerta(caja1, "humedad", "Humedad baja en la caja");
     let html = await pintar();
-    let aviso = /<div[^>]*atencion-inicio[\s\S]*?<\/div><\/div>/.exec(html)?.[0] ?? "";
-    expect(aviso).toContain("aviso-aviso");
-    expect(aviso).toContain("1 cosa pide atención");
-    // Primero lo que pasa, entero, y después la caja.
-    expect(aviso).toContain("<strong>Humedad baja en la caja en caja1</strong>");
+    expect(html.indexOf('id="que-toca"')).toBeGreaterThan(0);
+    expect(html.indexOf('id="que-toca"')).toBeLessThan(html.indexOf('id="cajas"'));
+    expect(html).toContain('data-que-toca-total="1"');
+    expect(html).not.toContain("data-que-toca-resto");
 
-    compartida.desconectadas.set(caja2, ESTADO);
+    // Con nueve cosas, las seis más urgentes; las otras tres se cuentan y se enlazan.
+    const hoy = inicioDelDia(ahora(), zonaHoraria());
+    for (let i = 0; i < 7; i++) tarea(`Tarea ${i}`, hoy, { cultivo: lote });
+    alerta(caja2, "tiempo_maximo", "Atomizador al máximo", "grave");
     html = await pintar();
-    aviso = /<div[^>]*atencion-inicio[\s\S]*?<\/div><\/div>/.exec(html)?.[0] ?? "";
-    // El tono del más grave, y lo grave primero.
-    expect(aviso).toContain("aviso-peligro");
-    expect(aviso).toContain("2 cosas piden atención");
-    expect(aviso.indexOf("No responde en caja2")).toBeLessThan(aviso.indexOf("Humedad baja en la caja en caja1"));
-    expect(aviso).not.toContain("más");
+    const cola = seccion(html, "que-toca");
+    expect(cola).toContain('data-que-toca-total="9"');
+    expect(cola).toContain('data-que-toca-visibles="6"');
+    expect(cola.match(/data-que-toca="/g)).toHaveLength(6);
+    // Lo grave y los avisos entran; lo que se queda fuera son tareas de hoy.
+    expect(cola).toContain("Atomizador al máximo");
+    expect(cola).toContain("Humedad baja en la caja");
+    expect(cola).toContain('data-que-toca-resto="3"');
+    expect(cola).toContain("Y 3 más: 3 tareas.");
+    expect(cola).toMatch(/href="\/tareas"[^>]*>Ver todas las tareas/);
+    expect(cola).not.toContain("Ver todas las alertas");
+  });
 
-    // Con más de dos, las dos más graves y «y N más».
-    alerta(caja1, "co2", "CO₂ alto", "grave");
-    alerta(caja2, "temperatura", "Temperatura baja");
-    html = await pintar();
-    aviso = /<div[^>]*atencion-inicio[\s\S]*?<\/div><\/div>/.exec(html)?.[0] ?? "";
-    expect(aviso).toContain("4 cosas piden atención");
-    expect(aviso.match(/data-atencion-dicha/g)).toHaveLength(2);
-    expect(aviso).not.toContain("Humedad baja");
-    expect(aviso).toContain(" y 2 más.");
-    expect(aviso).toContain('href="#que-toca"');
-    // Antes de la primera tesela.
-    expect(html.indexOf("atencion-inicio")).toBeLessThan(html.indexOf("data-tesela="));
+  it("con pocas cajas, las tarjetas de siempre: sin franja de resumen ni conmutador, y la que pide atención primero", async () => {
+    alerta(caja2, "tiempo_maximo", "Atomizador al máximo", "grave");
+    const html = await pintar();
+    expect(html).not.toContain("data-resumen-estados");
+    expect(html).not.toContain("data-conmutador-densidad");
+    expect(html).not.toContain("data-cajas-compactas");
+    expect(html).toContain('data-densidad="tarjetas"');
+    expect(html.match(/data-tesela="/g)).toHaveLength(2);
+    // Por gravedad: caja2 (grave) antes que caja1.
+    expect(html.indexOf(`data-tesela="${caja2}"`)).toBeLessThan(html.indexOf(`data-tesela="${caja1}"`));
+  });
+
+  it("con muchas cajas: la franja de estados, la vista compacta de partida, por zona y por gravedad", async () => {
+    const zona = (nombre: string, orden: number) => Number(db.prepare("INSERT INTO zonas (nombre, orden) VALUES (?, ?)").run(nombre, orden).lastInsertRowid);
+    const sala = zona("Sala", 1);
+    const lab = zona("Laboratorio", 2);
+    const ids = [caja1, caja2];
+    for (let i = 3; i <= 10; i++) ids.push(estacion(`caja${String(i).padStart(2, "0")}`, `aa:aa:aa:aa:aa:${String(i).padStart(2, "0")}`));
+    ids.forEach((id, i) => db.prepare("UPDATE estaciones SET zona_id = ? WHERE id = ?").run(i < 6 ? sala : i < 9 ? lab : null, id));
+    // Todas responden con su estado, menos una caída; una con algo grave y otra con un aviso.
+    compartida.desconectadas.set(ids[1], ESTADO);
+    alerta(ids[4], "tiempo_maximo", "Atomizador al máximo", "grave");
+    alerta(ids[7], "humedad", "Humedad baja en la caja");
+
+    let html = await pintar();
+    // La franja, antes de la cola, con una cifra por estado que tenga cajas.
+    expect(html).toContain('data-resumen-estados="10"');
+    expect(html.indexOf("data-resumen-estados")).toBeLessThan(html.indexOf('id="que-toca"'));
+    expect(html).toMatch(/data-opcion="incidencia"[^>]*data-cuenta-estado="1"/);
+    expect(html).toMatch(/data-opcion="aviso"[^>]*data-cuenta-estado="1"/);
+    // Las demás aún no han dado su primer estado (aquí el recolector no sondea) o no responden.
+    expect(html).toMatch(/data-opcion="sin-conexion"[^>]*data-cuenta-estado="8"/);
+    expect(html).toMatch(/href="\/\?estado=aviso#cajas"/);
+    // Más de ocho cajas y nadie ha elegido: compacta, una fila por caja y ninguna tesela.
+    expect(html).toContain('data-densidad="compacta"');
+    expect(html.match(/data-fila-caja="/g)).toHaveLength(10);
+    expect(html).not.toContain("data-tesela=");
+    // Por zona, en su orden, con las sin zona al final; cada grupo con su cuenta.
+    const grupos = [...html.matchAll(/data-grupo-zona="(\d+)"/g)].map((m) => Number(m[1]));
+    expect(grupos).toEqual([sala, lab, 0]);
+    expect(html).toMatch(/Sala <span[^>]*>\(6\)<\/span>/);
+    expect(html).toContain("Sin zona");
+    // Dentro de la sala, la del problema grave primero.
+    const filas = [...html.matchAll(/data-fila-caja="(\d+)"/g)].map((m) => Number(m[1]));
+    expect(filas[0]).toBe(ids[4]);
+
+    // Filtrada por un estado: solo sus cajas, y cómo quitar el filtro.
+    compartida.url = "/?estado=aviso";
+    const { default: Panel } = await import("@/app/page");
+    html = renderToStaticMarkup(await Panel({ searchParams: Promise.resolve({ estado: "aviso" }) }));
+    expect(html.match(/data-fila-caja="/g)).toHaveLength(1);
+    expect(html).toContain(`data-fila-caja="${ids[7]}"`);
+    expect(html).toContain("data-quitar-filtro-estado");
+    expect(html).toMatch(/data-opcion="aviso"[^>]*aria-current="page"|aria-current="page"[^>]*data-opcion="aviso"/);
+
+    // Elegidas las tarjetas: lo que no va bien, en tarjeta (aquí ninguna va «bien»: ninguna ha dado su estado).
+    html = renderToStaticMarkup(await Panel({ searchParams: Promise.resolve({ densidad: "tarjetas" }) }));
+    expect(html).toContain('data-densidad="tarjetas"');
+    expect(html.match(/data-tesela="/g)).toHaveLength(10);
   });
 
   it("las salidas de la tesela: en estrecho, una línea con lo encendido por su nombre y lo demás contado", async () => {

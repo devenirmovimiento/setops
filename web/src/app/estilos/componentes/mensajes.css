@@ -395,6 +395,22 @@
   margin-left: var(--espacio-2);
 }
 
+/* El chip de un cultivo en la fila compacta de una caja (`CajasCompactas`): en una línea; lo
+   que no quepa del nombre o de la fase se recorta con puntos (el enlace lleva el texto entero
+   en su `title`). */
+.chip-cultivo .chip {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: var(--peso-normal);
+}
+
+.chip-cultivo:hover .chip {
+  outline: var(--grosor-fino) solid currentColor;
+}
+
 /* La gravedad de un evento, el estado de una programación y el tipo de una anotación: un Chip. */
 .evento .chip {
   justify-self: start;

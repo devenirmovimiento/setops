@@ -979,6 +979,7 @@ sus clases en las hojas de `src/app/estilos/componentes/`. No se vuelve a escrib
 | `ListaDatos`, `Dato` (`lista-datos.tsx`) | `.lista-datos`, `.lista-datos-columnas` | Toda lista de datos (término y valor: los datos de un cultivo, una regla, un insumo, una placa), sobre el `DescriptionList` de Bardioc. `forma="fila"` (los datos seguidos, en varias líneas si no caben) o `"columnas"` (término a la izquierda, valor a la derecha); un `Dato` sin valor dice «—». No se escribe un `<dl>` a mano (`tests/a-mano.test.ts`). |
 | `EstadoGeneral` (`estado-general.tsx`) | `.estado-general`, `.estado-general-boton`, `.estado-general-lista`, `.estado-general-largo`, `.estado-general-corto` | El estado de una caja en una `EtiquetaEstado` (el `StatusLabel` de Bardioc) con forma, de un vistazo: ✓ en orden, ▲ avisos, ✕ grave, ‖ parada (fuera de servicio o en pausa), ○ sin datos. Lo calcula `estadoGeneral` (`src/lib/estado-general.ts`) sobre lo mismo que «Qué toca» (`colaQueToca`): alertas sin posponer, avisos y salidas paradas por una salvaguarda; una medida fuera de consigna no cuenta (ya se ve en su tesela). Un mantenimiento vencido (sin posponer) no cambia el nivel, pero con nada más pendiente el chip dice «En orden · 1 mantenimiento» (`data-mantenimientos`) y se abre con él y su «Apuntarlo»; con avisos o graves no se cuenta. En la cabecera de la estación (todas sus subsecciones), la tesela del inicio y la portada; en el móvil, «en orden» a secas no se pinta, y con mantenimiento pendiente va en corto («✓ 1 mant.», `.estado-general-corto`; el lector sigue leyendo el largo, `.estado-general-largo`). Con algo que mirar (y `conMotivos`), el chip es un botón que abre en un `popover` la lista `detalles`: cada motivo con su frase y su enlace («Ir a la caja», «Ver su placa», «Apuntarlo»); se abre sin JavaScript y con el teclado, y en el móvil se toca en 44 px. En la tesela del inicio (`conMotivos={false}`) sigue siendo un chip. |
 | `Tarjeta`, `CabeceraTarjeta` (`tarjeta.tsx`) | `.tarjeta`, `.tarjeta-cabecera`, `.tarjeta-acciones`, `.tarjeta-pie`; `.tarjeta-enlace`, `-caducada`, `-destacada`, `-aviso`, `-peligro` | La única caja de papel: cabecera opcional (`titulo` con su `nivel`, lo que va `junto` y sus `acciones`), contenido y `pie`. Con `href`, la tarjeta entera lleva al enlace del título (lo demás que se pulsa queda por encima). `variante`: `caducada` (último estado conocido de algo que no responde), `destacada` (lo que está en curso), `aviso` (lo que pide atención: borde completo del tono, no lateral) y `peligro` (lo grave: borde del peligro). La tesela de una caja en el inicio la elige por su estado general: `peligro` con algo grave, `aviso` con avisos, `caducada` sin conexión; el color nunca va solo, la forma y el texto del estado lo dicen también. `CabeceraTarjeta` es la cabecera sola. Los marcos que no son tarjeta (gráfica, tabla, foto, nodo del flujo) comparten la caja de papel en `tarjetas.css`. |
+| `CajasCompactas` (`cajas-compactas.tsx`), `MedidaFila` (`medida.tsx`) | `.cajas-compactas`, `.celda-caja`, `.chips-cultivos`, `.chip-cultivo`, `.alertas-caja`; `.medida-fila`, `.medida-fila-valor` | La vista compacta de las cajas del inicio: una `Tabla` quieta con una fila por caja (estado general, que abre sus motivos; nombre; zona con `conZona`; las tres medidas en `MedidaFila`, la cifra con la flecha de su tendencia y el indicador de franja fino debajo; los cultivos como chips con su fase y su día; y lo que le pasa). Columnas de ancho fijo, para que las tablas de dos zonas queden alineadas. En un hueco estrecho, cada caja es una ficha de tres líneas y cabe a 390 px. Lo grave lleva el fondo tenue del peligro, además de la forma y la palabra de su chip. En el catálogo, con las tarjetas. |
 | `Plegable` (`plegable.tsx`) | `.plegable`, `.plegable-titulo`, `.plegable-discreto` | Lo único que pinta un `<details>`: `resumen` es el `<summary>` y lo demás, el contenido. `forma`: `enlace` (la de siempre), `titulo` (un bloque de formulario que casi no se toca) o `discreto` (lo que casi nadie necesita); `abierto`, `propsResumen` (un `aria-label`, un `onClick`) y `onToggle`. `SeccionPlegable` y `BotonConfirmar` lo usan por dentro. |
 | `ConIndice` (`indice-lateral.tsx`) | `.con-indice`, `.indice-lateral`, `.plegable-estrecho` | Una página de ajustes larga con su índice: fijo a la izquierda en escritorio, con un enlace al ancla de cada grupo (`entradas`) y el que se ve marcado con `aria-current` (`MarcarIndice`, con JavaScript); en el móvil no se pinta y cada grupo es una `SeccionPlegable` con `soloEstrecho`, que hace de acordeón. Sistema › Ajustes y la Configuración de una estación. |
 | `SelectorSegmentado` (`selector-segmentado.tsx`) | `.selector-segmentado` | La única forma de elegir una opción que cambia lo que se ve: el periodo del histórico, el tipo de tarea, Mes/Semana/Agenda, cómo agrupar el rendimiento, el color de un mapa de calor, el preajuste del cableado o el paso del zoom de las gráficas. Cada opción es un enlace (sin JavaScript también) y la elegida lleva `aria-current`; una opción con `href: null` sale inactiva. `desplazar={false}` cuando está a media página. Las pestañas de la cabecera son otra cosa: cambian de subsección. |
@@ -1309,13 +1310,19 @@ del día** (`src/lib/resumen-dia.ts`): una frase con un enlace por cosa, hecha c
 hoy y las vencidas, los cambios de fase de los próximos siete días, lo que cada caja estuvo
 fuera de consigna una hora o más en las últimas 24 h («caja2 estuvo fría 3 h esta noche»: de
 noche si dos tercios o más cayeron entre las 22:00 y las 8:00) y las alertas activas, solo
-contadas. Debajo, una línea de recuentos («2 cultivos en marcha en 2 cajas · sin alertas
-activas · 2 plazas libres»). En el móvil no sale ninguna de las dos, para que quepan las cajas;
-en su lugar, si algo grave o un aviso pide atención, un aviso encima de las teselas
-(`AtencionInicio`) dice las dos cosas más graves, primero lo que pasa y después la caja
-(«Depósito sin agua en caja4; …»), «y N más» si hay más, y «Ver qué toca» al final: parte en
-líneas, sin recortar nada con «…».
-Después, **una tesela por caja** (también las vacías): su
+contadas. Con muchas cajas la frase no crece con ellas: nombra los dos primeros cambios de fase
+y las dos cajas que más tiempo estuvieron fuera, y cuenta el resto («otros 2 cambios de fase
+esta semana», «otras 28 cajas estuvieron fuera de consigna»; `MAXIMO_FASES` y
+`MAXIMO_CAJAS_FUERA`). Debajo, una línea de recuentos («2 cultivos en marcha en 2 cajas · sin
+alertas activas · 2 plazas libres»). En el móvil no sale ninguna de las dos.
+
+**Lo urgente va arriba**: lo primero del panel es «Qué toca ahora» (abajo), con seis cosas como
+mucho, y debajo las cajas. Con más de cuatro cajas, entre la cabecera y la cola va además la
+franja de estados («Con muchas cajas», abajo).
+
+Las cajas se pintan **por gravedad** (con incidencia, con aviso, sin conexión, en pausa y las
+que van bien; dentro, por nombre) y, si hay zonas, agrupadas por zona. En «tarjetas», **una
+tesela por caja** (también las vacías): su
 conexión, sus tres medidas con su indicador de franja (`Medida` compacta), los puntos de sus
 salidas (`EstadoActuador` en punto; en un hueco estrecho, en su lugar una línea que se lee
 sin `title`, que en una pantalla táctil no existe: primero lo parado por una salvaguarda, a mano
@@ -1339,14 +1346,14 @@ una fase de fructificación: en cuántos días, del intervalo más corto al más
 oleadas (los de `/rendimiento`). Sin datos suficientes no hay número, se dice: sin capacidad
 o sin relleno apuntado, el depósito lo indica y lleva a Mantenimiento; con menos de dos días
 con dato no da días; una oleada con menos de dos intervalos reales en que basarse dice «pocos
-datos». En un hueco estrecho, el depósito va sin su margen ni esos avisos. A 1440 y a 390 px las medidas y las salidas de las dos cajas de
-la demo caben en la primera pantalla (`tests/e2e/demo.e2e.ts`). Un cultivo se **traslada
+datos». En un hueco estrecho, el depósito va sin su margen ni esos avisos. A 1440 y a 390 px, con las dos cajas de
+la demo, lo primero de la cola se ve entero en la primera pantalla y las dos teselas van debajo (`tests/e2e/demo.e2e.ts`). Un cultivo se **traslada
 arrastrándolo** a otra caja con plazas libres: pide confirmación y hace lo mismo que el
 formulario de traslado de su página, llevándose las consignas si va a mandar allí
 (`arrastrar-cultivos.tsx`). El arrastre necesita ratón y JavaScript; con el teclado o en una
 pantalla táctil se usa «Trasladar».
 
-Debajo, **«Qué toca ahora»**: una sola cola con las tareas vencidas y las de hoy y lo que pasa
+**«Qué toca ahora»**, arriba del todo: una sola cola con las tareas vencidas y las de hoy y lo que pasa
 ahora en las cajas (alertas activas sin posponer, caja que no responde, depósito sin agua, avisos del
 recolector, pausa y fuera de servicio), priorizada: lo grave, las tareas vencidas, los avisos y
 mantenimientos, las tareas de hoy y lo que solo informa. Se pinta en grupos, cada uno con su
@@ -1359,7 +1366,11 @@ caída es un solo elemento aunque estén su alerta y su aviso de desconexión, e
 tapa el fallo de su sensor y un mantenimiento vencido con su tarea pendiente sale como la tarea.
 Cada elemento lleva su acción, con formularios y enlaces (sin JavaScript): la casilla para
 hacer la tarea (o «Hecha y apuntar» si sale de un mantenimiento), «Mañana» para pasarla un día,
-«Apuntarlo» para un mantenimiento y «Ir» a la caja, al cultivo o al inventario. Después,
+«Apuntarlo» para un mantenimiento y «Ir» a la caja, al cultivo o al inventario. El inicio enseña
+las `MAXIMO_QUE_TOCA` (6) primeras de la cola, que ya viene por urgencia; lo demás se cuenta
+debajo («Y 54 más: 46 tareas y 8 de las cajas.») con «Ver todas las tareas» (`/tareas`) y «Ver
+todas las alertas» (`/actividad/alertas`): `recortarQueToca`, `src/lib/inicio.ts`. Después de
+las cajas,
 **«Lo próximo»** (los cambios de fase programados, que dicen si solo se anotarán porque en la
 caja manda otro; las cosechas esperadas, con la fecha aproximada del fin de la fase si tiene
 duración, y las tareas de los próximos tres días) y **«Lo último»** (ver «Actividad»), sin las
@@ -1369,6 +1380,36 @@ en el tono del texto secundario, para no competir con la cola. Desde unos 1600 p
 contenido), lo próximo y lo último van en un lateral. Las cuatro partes son secciones que se
 ocultan con las vistas (`seccion:inicio/cajas`, `…/que-toca`, `…/proximos` y `…/lo-ultimo`).
 La lista de estaciones con su alta está en `/estaciones`.
+
+**Con muchas cajas** (`src/lib/inicio.ts`, `tests/inicio.test.ts`). Con cuatro cajas o menos
+el inicio es el de arriba, sin nada más. Con más de cuatro (`UMBRAL_RESUMEN`):
+
+- **Franja de estados** (`ResumenEstados`, un `SelectorSegmentado`), entre la cabecera y la
+  cola: «Todas 30 · ✕ 5 con incidencia · ▲ 3 con aviso · ○ 1 sin conexión · ‖ 2 en pausa · ✓ 19
+  bien», con las formas de `estado-general.ts`; los estados sin cajas no salen. Cada cifra es un
+  enlace (`?estado=incidencia#cajas`) que deja en la lista solo esas cajas; «Ver todas» lo quita.
+  El estado sale del estado general y de la conexión (`estadoResumen`): una caja que no responde
+  es «grave» en su chip («No responde») y aquí cuenta como «sin conexión»; «en pausa» incluye
+  las fuera de servicio.
+- **Grupos por zona**: cada zona con su cabecera (nombre, cuántas cajas y su resumen, «✕ 1 · ‖ 1
+  · ✓ 6») y sus cajas por gravedad; las sin zona, al final. Sin zonas, un solo grupo sin
+  cabecera (`gruposInicio`).
+- **Dos densidades**, con un conmutador encima de las cajas: **«Tarjetas»** (las teselas) y
+  **«Compacta»** (`CajasCompactas`, `cajas-compactas.tsx`: una fila por caja con su estado, que
+  abre sus motivos, su nombre, sus tres medidas con el indicador de franja y la flecha de su
+  tendencia —`MedidaFila`—, sus cultivos como chips con su fase y su día, y lo que le pasa en
+  palabras). Es una `Tabla`; en el móvil cada caja es una ficha de tres líneas (nombre y estado,
+  las tres medidas, cultivos y alertas) y cabe a 390 px. Con más de ocho cajas
+  (`UMBRAL_COMPACTA`) la compacta es la de partida. La elección va en la dirección
+  (`?densidad=tarjetas`, sin JavaScript) y se recuerda en cada dispositivo en la cookie
+  `setops_inicio_densidad` (`RecordarDensidad`; no es un POST, también vale en la demo).
+- **En «Tarjetas» con más de ocho cajas, las que van bien siguen en fila**, debajo de las
+  tarjetas de su zona: una caja que no pide nada no ocupa media pantalla, y las que sí piden algo
+  se ven enteras. Filtrando por «bien» salen todas en tarjeta (`enTarjeta`).
+
+Con las 30 cajas del escenario, a 1440 × 900 y a 390 × 844 la franja y lo primero de la cola se
+ven sin desplazarse (`tests/e2e/muchas-cajas.e2e.ts`); medidas y capturas en
+[`docs/interfaz/muchas-cajas.md`](../docs/interfaz/muchas-cajas.md).
 
 **Primeros pasos** (`src/lib/primeros-pasos.ts`, `componentes/primeros-pasos.tsx`): con la web
 recién instalada, arriba del panel sale una lista de siete pasos, cada uno «Hecho» o
@@ -1851,7 +1892,7 @@ selector ni cabeceras de grupo, y `?zona=` se ignora).
   demás selectores): «Todas», cada zona con cuántas cajas tiene y «Sin zona» si hay alguna; sin
   zonas no pinta nada. Hoy lo usa **`/estaciones`** (`/estaciones?zona=3`): filtra las tarjetas,
   el resumen y las cajas que se pueden comparar, y una zona sin cajas lo dice y ofrece verlas
-  todas. La barra, el inicio y las demás listas lo irán usando.
+  todas. La barra y el inicio agrupan por zona; las demás listas lo irán usando.
 - **Fuera de la web**: `zona` (`id`, `nombre`, `orden`, o `null`) en `GET /api/v1/estaciones` y
   en `GET /api/v1/estaciones/<id>`, y con MQTT es el área sugerida del dispositivo en Home
   Assistant (`docs/api-web.md`). La copia de seguridad es la base entera: las lleva.

@@ -48,7 +48,14 @@ export interface DatosPrimerosPasos {
   clave: boolean;
 }
 
+/** Cuántas cajas se nombran en un paso; con más, las primeras y «N más» (30 nombres no se leen). */
+export const MAXIMO_NOMBRES = 4;
+
 function nombres(estaciones: readonly EstacionPrimerUso[]): string {
+  if (estaciones.length > MAXIMO_NOMBRES) {
+    const primeras = estaciones.slice(0, MAXIMO_NOMBRES - 1).map((e) => `«${e.nombre}»`);
+    return `${primeras.join(", ")} y ${estaciones.length - primeras.length} más`;
+  }
   const n = estaciones.map((e) => `«${e.nombre}»`);
   return n.length <= 1 ? (n[0] ?? "") : `${n.slice(0, -1).join(", ")} y ${n[n.length - 1]}`;
 }
