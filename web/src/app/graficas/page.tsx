@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { redirect } from "next/navigation";
+import { estacionConCo2 } from "@/lib/co2-historico";
 import { listarCultivos } from "@/lib/cultivos";
 import {
   ESTILOS_SERIE,
@@ -40,7 +41,7 @@ import { EnlacePanel, PanelDerecho, panelPedido } from "../componentes/panel-der
 import { GraficaExplorador } from "../componentes/grafica-explorador";
 import { ExplicacionMicelio } from "../componentes/micelio";
 import { SeccionActividad } from "./actividad";
-import { SeccionPatrones } from "./patrones";
+import { SeccionPatrones, SinSensorCo2 } from "./patrones";
 import { cargarVista } from "@/lib/vista-activa";
 import { Boton, BotonEnlace } from "@/app/componentes/boton";
 import { SelectorSegmentado } from "@/app/componentes/selector-segmentado";

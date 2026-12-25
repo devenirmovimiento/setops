@@ -17,6 +17,7 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 // La portada no sondea nada en los tests: toda estación sale «comprobando», sin datos.
 vi.mock("@/lib/recolector", () => ({
   recolector: () => ({
+    vivo: () => undefined,
     instantanea: async (estacion: { id: number }) => ({
       vivo: {
         estacionId: estacion.id,

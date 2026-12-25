@@ -34,6 +34,7 @@ vi.mock("@/lib/recolector", async (original) => {
   return {
     ...(await original<typeof import("@/lib/recolector")>()),
     recolector: () => ({
+      vivo: () => undefined,
       instantanea: async (estacion: { id: number; nombre: string }) => {
         const sim = new EstacionSimulada({ nombre: estacion.nombre, aleatorio: () => 0.5 });
         sim.paso(10);

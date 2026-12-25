@@ -25,6 +25,7 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 // El panel no sondea nada en los tests.
 vi.mock("@/lib/recolector", () => ({
   recolector: () => ({
+    vivo: () => undefined,
     instantanea: async (estacion: { id: number }) => ({
       vivo: { estacionId: estacion.id, estado: null, consignas: null, ultimaRespuesta: null, consignasLeidas: null, ultimoIntento: null, error: null },
       conexion: "comprobando",

@@ -48,6 +48,7 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 // da por desconectadas (con su último estado).
 vi.mock("@/lib/recolector", () => ({
   recolector: () => ({
+    vivo: () => undefined,
     instantanea: async (estacion: { id: number }) => ({
       vivo: {
         estacionId: estacion.id,

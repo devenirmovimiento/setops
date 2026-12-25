@@ -12,6 +12,7 @@ import { IDS_ACTUADOR, NOMBRES_ACTUADOR } from "@/lib/api-estacion/tipos";
 import { marcasDias, oleadasComunes, type CultivoComparado, type MediaDiaria, type OleadaComparada } from "@/lib/comparar";
 import { textoCostePorKilo, textoCosteTotal } from "@/lib/coste-cultivo";
 import { textoCoste } from "@/lib/inventario-formato";
+import { conCo2 } from "@/lib/co2-historico";
 import { gramos } from "@/lib/cultivos";
 import { rutaInformeCultivo } from "@/lib/secciones-cultivo";
 import type { VariableClima } from "@/lib/estadisticas";
@@ -66,6 +67,8 @@ export function TablaComparar({ cultivos }: { cultivos: CultivoComparado[] }) {
     </tr>
   );
   const recortado = cultivos.some((c) => c.clima.recortado);
+  // Sin sus dos filas si ninguna de las cajas lleva sensor de CO₂ (ni tiene datos suyos).
+  const co2 = conCo2(...cultivos.map((c) => c.clima));
   // Las palabras de su tipo si todos son del mismo; mezclados, las comunes (src/lib/tipo-cultivo.ts).
   const tipos = cultivos.map((c) => c.cultivo.tipo ?? TIPO_POR_DEFECTO);
   const voc = vocabularioComun(tipos);

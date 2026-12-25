@@ -7,6 +7,7 @@ import { AyudaTermino } from "@/app/componentes/ayuda-termino";
 import { CicloDiaNoche } from "@/app/componentes/ciclo-dia-noche";
 import { CabeceraTarjeta, Tarjeta } from "@/app/componentes/tarjeta";
 import { alertasPendientes } from "@/lib/alertas";
+import { conCo2 } from "@/lib/co2-historico";
 import { TIPOS_ANOTACION, gramos, paginaAnotaciones } from "@/lib/cultivos";
 import { buscarEstacion } from "@/lib/estaciones";
 import { estadisticasCultivo } from "@/lib/estadisticas";

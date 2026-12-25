@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "@/app/componentes/enlace";
 import { Boton, BotonEnlace } from "@/app/componentes/boton";
+import { conCo2 } from "@/lib/co2-historico";
 import {
   ANCLA_COMPARACION,
   MAXIMO_COMPARAR,

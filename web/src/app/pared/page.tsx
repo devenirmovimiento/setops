@@ -4,6 +4,7 @@ import { depositoSinAgua, fueraDeServicio, type Consignas, type EstadoEstacion }
 import { cultivosEnCurso, diasTranscurridos, type CultivoConTotales } from "@/lib/cultivos";
 import { listarEstaciones, type Estacion } from "@/lib/estaciones";
 import { progresoFase, proximosPasos } from "@/lib/panel-cultivos";
+import { medidasDeLaCaja } from "@/lib/piezas-caja";
 import {
   elegirCajas,
   leerParametrosPared,

@@ -10,6 +10,7 @@ import { nombreReglaCallada } from "@/lib/alertas-calladas";
 import { estadoClaveDelPanel } from "@/lib/clave-caja";
 import { PLAZAS } from "@/lib/cultivos";
 import { listarEstaciones } from "@/lib/estaciones";
+import { llevaCo2 } from "@/lib/piezas-caja";
 import { listarZonas } from "@/lib/zonas";
 import { Ayuda, EstadoVacio, Seccion } from "../../../componentes/compartidos";
 import { FormularioPlazas } from "../../../componentes/formularios-cultivo";

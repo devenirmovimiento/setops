@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { motorAlertas } from "@/lib/alertas";
 import { salidasConDato } from "@/lib/api-estacion/salidas";
 import { nombreSalida } from "@/lib/api-estacion/tipos";
+import { conCo2 } from "@/lib/co2-historico";
 import { ahoraSegundos, gramos } from "@/lib/cultivos";
 import {
   HORA_ENVIO,

@@ -5,6 +5,7 @@ import { nombreSalida } from "@/lib/api-estacion/tipos";
 import { textoAgua, textoEnergia } from "@/lib/actividad";
 import { ahoraSegundos, cultivoConTotales, gramos } from "@/lib/cultivos";
 import { motivosCierre } from "@/lib/cierre-cultivo";
+import { conCo2 } from "@/lib/co2-historico";
 import { TAMANOS_FOTO, medidasMiniatura, urlFoto } from "@/lib/fotos-formato";
 import { informeCultivo, type EntradaCronologia } from "@/lib/informe-cultivo";
 import { hayCoste, textoCostePorKilo, textoCosteTotal } from "@/lib/coste-cultivo";
@@ -77,6 +78,8 @@ export default async function InformeCultivo({ params }: Props) {
   const vida = lineaDeVida(cultivo, ahora_s, zona);
   const comparado = [{ cultivo, duracion_dias: informe.duracion_dias, medias: informe.medias }];
   const conClima = clima.total !== null && clima.total.minutos_con_dato > 0;
+  // Una caja sin sensor de CO₂ (y sin datos suyos en el cultivo) no lleva sus columnas ni su gráfica.
+  const co2 = conCo2(clima.total);
 
   return (
     <>
