@@ -194,7 +194,7 @@ export function salidasEnManual(estado: Pick<EstadoEstacion, "manual"> | null): 
 /** Qué sensores mira la comprobación: SHT45 siempre; SCD40 si la caja lo lleva; flotador y sonda si la placa los tiene activados. */
 export function sensoresVigilados(estado: Pick<EstadoEstacion, "sensores"> | null): string[] {
   const lista = ["SHT45"];
-  if (estado?.sensores.scd40.instalado !== false) lista.push("SCD40");
+  if (estado?.sensores.scd40?.instalado !== false) lista.push("SCD40");
   if (estado?.sensores.deposito?.instalado) lista.push("flotador del depósito");
   if (estado?.sensores.sustrato) lista.push("sonda del sustrato");
   return lista;

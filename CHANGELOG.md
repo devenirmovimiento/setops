@@ -9,6 +9,20 @@ publica: [docs/publicar.md](docs/publicar.md).
 
 ## Sin publicar
 
+- (firmware y web) **Declarar lo que la caja no lleva: atomizadores, ventilador, calentador o
+  sensor de CO₂ (firmware 0.31.0).** Un propagador de esquejes o una bandeja de brotes puede no
+  tener niebla ni SCD40, y hasta ahora esa caja vivía con un fallo permanente y, de fábrica,
+  intentaba nebulizar hacia el 90 %. En «Placa y composición» cada salida de siempre y el SCD40
+  tienen su casilla «La caja lleva…» (`PUT /api/composicion`, capacidad `piezas_ausentes`; pide
+  la contraseña y reinicia). Una salida no instalada no se conmuta nunca, tampoco a mano ni en
+  una prueba, no da fallo y deja libre su GPIO. Sin SCD40 no hay fallo ni control de CO₂, y la
+  renovación periódica sigue si hay ventilador. El SHT45 sigue siendo obligatorio y las
+  salvaguardas de lo que sí está instalado no cambian. Una composición guardada por un firmware
+  anterior se lee igual, con todo instalado; qué pasa al volver a uno anterior está en
+  [docs/api.md](docs/api.md), «Piezas que la caja no lleva». La web deja de enseñar y de reclamar
+  lo que la caja no tiene: medidas, dibujo, alertas, mantenimiento, gráficas, informes y
+  entidades de Home Assistant (el CO₂ de cuando lo llevaba se sigue viendo en el histórico). El
+  configurador de cableado y las instrucciones de armado también lo tienen en cuenta.
 - (web) **Tipo de cultivo: seta, planta, brotes o propagación.** Cada cultivo y cada receta
   dice qué es, y la web habla según eso: una planta da «cortes» sobre un «medio de cultivo»
   desde «semilla», no «oleadas» sobre un «sustrato» con «inóculo», y lo que es solo de las setas

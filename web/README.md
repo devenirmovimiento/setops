@@ -4301,6 +4301,13 @@ abre su panel y lo que lo envuelva (`AbrirPlegada`). En escritorio se ve como si
   PWM) y se manda solo lo que cambia. Lo que cambia en la placa pide la casilla de
   confirmación y la contraseña de actualización y reinicia la estación; cambiar solo las
   piezas no.
+  Con la capacidad `piezas_ausentes` (firmware 0.31.0), cada salida de siempre lleva la casilla
+  «La caja lleva esta salida» y los sensores, «La caja lleva sensor de CO₂ (SCD40)». Lo que la
+  caja declara no llevar no se enseña ni se reclama en el resto de la web: la regla está en
+  `src/lib/piezas-caja.ts` (por su último estado) y `src/lib/piezas-estacion.ts` (sin él, por
+  la última composición vista), y la del CO₂ de un periodo pasado en `src/lib/co2-historico.ts`
+  (se calla solo si no hay datos de cuando lo llevaba). Una vista nueva que enseñe CO₂ o pida
+  algo de una salida pasa por ahí (`tests/vistas-piezas-ausentes.test.ts`).
 - **Cambios** (`#cambios`): cada
   elemento cambiado queda en `composicion_cambios` con lo de antes y lo de después, el origen
   (`web`, o `estacion` si la placa dice otra cosa que lo último visto, `composicion_vista`) y

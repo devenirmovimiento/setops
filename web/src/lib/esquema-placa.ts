@@ -118,8 +118,10 @@ export function configuracionDePlaca(datos: Pick<DatosPlaca, "placa" | "vivo" | 
     );
   }
   const instalado = (id: FilaSensor["id"]) => datos.sensores.find((s) => s.id === id)?.instalado === true;
+  // El SCD40 se dibuja salvo que la caja declare que no lo lleva (firmware 0.31.0).
+  const sinScd40 = datos.sensores.find((s) => s.id === "scd40")?.instalado === false;
   return {
-    configuracion: { salidas, porPulso, flotador: instalado("deposito"), sonda: instalado("sustrato"), pines },
+    configuracion: { salidas, porPulso, flotador: instalado("deposito"), sonda: instalado("sustrato"), ...(sinScd40 ? { scd40: false } : {}), pines },
     supuestos,
   };
 }

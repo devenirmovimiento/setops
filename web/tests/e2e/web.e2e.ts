@@ -812,7 +812,10 @@ describe("web contra el simulador", () => {
       const form = /<form[^>]*data-configurador[^>]*>([\s\S]*?)<\/form>/.exec(pagina)![1];
       const q = new URLSearchParams();
       for (const m of form.matchAll(/<input type="hidden" name="([^"]+)" value="([^"]*)"/g)) q.set(m[1], m[2]);
-      for (const m of form.matchAll(/<input[^>]*type="checkbox"[^>]*name="([^"]+)" value="([^"]+)"[^>]*checked=""/g)) q.set(m[1], m[2]);
+      // Los atributos, en cualquier orden: React pone `checked` entre `name` y `value`.
+      for (const [casilla] of form.matchAll(/<input[^>]*type="checkbox"[^>]*>/g)) {
+        if (casilla.includes('checked=""')) q.set(/ name="([^"]+)"/.exec(casilla)![1], / value="([^"]*)"/.exec(casilla)![1]);
+      }
       for (const m of form.matchAll(/<select[^>]*name="([^"]+)"[^>]*>([\s\S]*?)<\/select>/g)) {
         const elegida = /<option value="([^"]*)" selected=""/.exec(m[2]);
         if (elegida) q.set(m[1], elegida[1]);

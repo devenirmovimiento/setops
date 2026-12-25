@@ -129,7 +129,7 @@ function escalasComunes(cajas: readonly CajaComparada[]): EscalasComunes {
 export function FranjasCajas({ cajas, escalas = escalasComunes(cajas) }: { cajas: readonly CajaComparada[]; escalas?: EscalasComunes }) {
   const medidas = medidasComunes(cajas);
   return (
-    <ul className="lista-limpia franjas-cajas" data-franjas-cajas={cajas.length} data-medidas={medidas.length}>
+    <ul className="lista-limpia franjas-cajas" data-franjas-cajas={cajas.length} data-n-medidas={medidas.length}>
       <li className="franjas-caja franjas-cajas-cabecera" aria-hidden="true">
         <span />
         {medidas.map((m) => (

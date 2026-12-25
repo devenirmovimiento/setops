@@ -118,7 +118,7 @@
 }
 
 /* Ninguna de las cajas lleva sensor de CO₂: dos medidas. */
-.franjas-cajas[data-medidas="2"] .franjas-caja {
+.franjas-cajas[data-n-medidas="2"] .franjas-caja {
   grid-template-columns: minmax(8rem, 1fr) repeat(2, minmax(0, 2fr));
 }
 
@@ -166,7 +166,7 @@
     column-gap: var(--espacio-3);
   }
 
-  .franjas-cajas[data-medidas="2"] .franjas-caja {
+  .franjas-cajas[data-n-medidas="2"] .franjas-caja {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 

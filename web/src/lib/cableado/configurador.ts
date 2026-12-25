@@ -134,7 +134,7 @@ export const CAMPO_SCD40 = "co";
  */
 export function pideAusentes(c: Configuracion): string[] {
   const pide: string[] = [];
-  const faltan = c.salidas.filter((s) => esIdFijo(s.id) && s.id !== "calentador" && !s.instalada).map((s) => nombreSalida(s.id).toLowerCase());
+  const faltan = c.salidas.filter((s) => esIdFijo(s.id) && s.id !== "calentador" && !s.instalada).map((s) => nombreSalida(s.id)).map((n) => n.charAt(0).toLowerCase() + n.slice(1));
   if (faltan.length > 0) pide.push(`una caja sin ${faltan.length > 1 ? `${faltan.slice(0, -1).join(", ")} ni ${faltan.at(-1)}` : faltan[0]}`);
   if (!conScd40(c)) pide.push("una caja sin sensor de CO₂ (SCD40)");
   const calentador = c.salidas.find((s) => s.id === "calentador");

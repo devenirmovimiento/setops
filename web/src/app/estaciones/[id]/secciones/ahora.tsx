@@ -140,7 +140,8 @@ export function AccionesCaja({ ctx, esquema }: { ctx: ContextoPanel; esquema: Da
     });
   }
   // Lo que está a mano no vuelve solo a automático: que se vea junto al dibujo de la caja.
-  if (tieneCapacidad(estacion, CAPACIDADES.manual)) {
+  // Sin ninguna salida montada no hay nada que poner a mano.
+  if (tieneCapacidad(estacion, CAPACIDADES.manual) && Object.values(estado?.actuadores ?? {}).some((a) => a.instalado)) {
     const aMano = salidasEnManual(estado);
     filas.push({
       clave: "manual",
@@ -249,7 +250,7 @@ export function SeccionAhora({ ctx, rafagaCaja = null }: { ctx: ContextoPanel; r
         </Tarjeta>
       ) : null}
 
-      {ciclo ? <CicloDiaNoche ciclo={ciclo} zona={zona} /> : null}
+      {ciclo ? <CicloDiaNoche ciclo={ciclo} zona={zona} piezas={piezas} /> : null}
 
       {/* Cada medida ya lleva su objetivo y la frase del ventilador dice cada cuánto renueva
           el aire; aquí solo queda lo que no diga ninguna de las dos. */}
