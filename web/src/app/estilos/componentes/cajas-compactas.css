@@ -1,0 +1,135 @@
+/* 4. Componentes · Cajas en compacto (`CajasCompactas`, cajas-compactas.tsx): una fila por caja
+   sobre la `Tabla` de datos (tablas.css). Aquí, lo que le cambia: las columnas con su ancho fijo
+   (las tablas de dos zonas quedan alineadas), la marca lateral de lo grave y de los avisos, los
+   chips de los cultivos y, en un hueco estrecho, la ficha de tres líneas. */
+
+/* A todo el ancho de su hueco, también en un monitor ancho (la `Tabla` se encoge allí a lo que
+   piden sus datos, y cada zona mediría distinto). */
+.cajas-compactas,
+.cajas-compactas > [role="region"] {
+  width: 100%;
+  max-width: none;
+}
+
+.cajas-compactas table {
+  table-layout: fixed;
+}
+
+.cajas-compactas :is(tbody th, td) {
+  vertical-align: middle;
+}
+
+.cajas-compactas thead th[data-columna="estado"] {
+  width: 9.5rem;
+}
+
+.cajas-compactas thead th[data-columna="caja"] {
+  width: 10.5rem;
+}
+
+.cajas-compactas thead th[data-columna="zona"] {
+  width: 12%;
+}
+
+.cajas-compactas thead th:is([data-columna="humedad"], [data-columna="co2"], [data-columna="temperatura"]) {
+  width: 6.75rem;
+}
+
+.cajas-compactas thead th[data-columna="alertas"] {
+  width: 19%;
+}
+
+/* Lo grave, con el fondo tenue del peligro en toda la fila (el chip del estado lo dice con su
+   forma y su palabra). */
+.cajas-compactas tbody tr[data-nivel="grave"] {
+  background: var(--peligro-fondo);
+}
+
+.celda-caja {
+  display: block;
+  min-width: 0;
+}
+
+/* Los cultivos de la caja: un chip por cultivo, con su nombre y su fase, que lleva a él. */
+.chips-cultivos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--espacio-1) var(--espacio-2);
+  min-width: 0;
+}
+
+.chip-cultivo {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+  text-decoration: none;
+}
+
+
+.alertas-caja {
+  color: var(--texto-secundario);
+}
+
+.cajas-compactas tr:is([data-nivel="grave"], [data-nivel="aviso"]) .alertas-caja {
+  color: var(--texto);
+}
+
+/* En un hueco estrecho (el móvil), la ficha de cada caja en tres líneas en vez de una por
+   columna: nombre y estado; las tres medidas, un tercio cada una (la unidad dice cuál es); los
+   cultivos y, debajo, lo que le pasa. Sin la cabecera de columnas, que la `Tabla` ya esconde. */
+@container contenido (width <= 40rem) {
+  .cajas-compactas tbody tr {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: center;
+    gap: var(--espacio-2) var(--espacio-3);
+    padding: var(--espacio-3) var(--espacio-4);
+    margin-bottom: var(--espacio-2);
+  }
+
+  .cajas-compactas tbody th {
+    order: 1;
+    grid-column: 1 / span 2;
+    min-width: 0;
+    padding: 0;
+  }
+
+  .cajas-compactas tbody td {
+    order: 5;
+    grid-column: 1 / -1;
+    min-width: 0;
+    padding: 0;
+  }
+
+  .cajas-compactas tbody td:has(> [data-celda-caja="estado"]) {
+    order: 2;
+    grid-column: 3;
+    justify-content: flex-end;
+  }
+
+  .cajas-compactas tbody td:has(> [data-celda-caja="zona"]) {
+    order: 3;
+  }
+
+  .cajas-compactas tbody td:has(> :is([data-celda-caja="humedad"], [data-celda-caja="co2"], [data-celda-caja="temperatura"])) {
+    order: 4;
+    grid-column: auto;
+  }
+
+  .cajas-compactas tbody td:has(> [data-celda-caja="alertas"]) {
+    order: 6;
+  }
+
+  .cajas-compactas tbody td > .celda-caja {
+    flex: 1;
+  }
+
+  .cajas-compactas tbody td > [data-celda-caja="estado"] {
+    flex: none;
+  }
+
+  .cajas-compactas tbody tr[data-nivel="grave"] {
+    border-color: var(--peligro-borde);
+  }
+}

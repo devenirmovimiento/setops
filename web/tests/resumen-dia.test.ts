@@ -62,6 +62,27 @@ describe("resumen del día", () => {
     ]);
   });
 
+  it("con muchas cajas y muchos cultivos, nombra lo primero y cuenta lo demás", () => {
+    const fuera = Array.from({ length: 6 }, (_, i) => ({
+      estacion_id: i + 1,
+      nombre: `caja${i + 1}`,
+      variable: "temperatura" as const,
+      sentido: "bajo" as const,
+      // La que más tiempo estuvo fuera es la última.
+      minutos: 60 + i * 60,
+      minutos_noche: 0,
+    }));
+    const fases = Array.from({ length: 5 }, (_, i) => ({ cultivo_id: i + 1, cultivo: `Lote ${i + 1}`, fase: "Fructificación", cuando: AHORA + (i + 1) * 2 * H }));
+    const partes = componerResumenDia({ ...VACIO, fases, fuera }, AHORA, ZONA);
+    expect(partes.map((p) => p.clave)).toEqual(["fase-1-" + fases[0].cuando, "fase-2-" + fases[1].cuando, "fases-mas", "fuera-6", "fuera-5", "fuera-mas"]);
+    expect(partes[2]).toMatchObject({ texto: "otros 3 cambios de fase esta semana", href: "/calendario" });
+    expect(partes[5]).toMatchObject({ texto: "otras 4 cajas estuvieron fuera de consigna", href: "/estaciones" });
+    // Hasta tres de cada, una a una, como siempre.
+    const pocas = componerResumenDia({ ...VACIO, fases: fases.slice(0, 3), fuera: fuera.slice(0, 3) }, AHORA, ZONA);
+    expect(pocas.map((p) => p.clave)).not.toContain("fases-mas");
+    expect(pocas.filter((p) => p.clave.startsWith("fuera-"))).toHaveLength(3);
+  });
+
   it("solo vencidas, en plural", () => {
     expect(componerResumenDia({ ...VACIO, tareas: { hoy: 0, vencidas: 3 } }, AHORA, ZONA)[0].texto).toBe("3 tareas vencidas");
   });

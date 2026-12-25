@@ -110,6 +110,7 @@
 @import "./estilos/componentes/como-empezar.css" layer(componentes);
 @import "./estilos/componentes/conmutador-tema.css" layer(componentes);
 @import "./estilos/componentes/barra-aplicar.css" layer(componentes);
+@import "./estilos/componentes/cajas-compactas.css" layer(componentes);
 
 /* ==========================================================================
    5. Páginas. Lo que solo usa una página: portada, entrar, cableado, informes, comparar,

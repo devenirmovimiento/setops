@@ -196,6 +196,56 @@
   margin-top: var(--espacio-2);
 }
 
+/* En una fila (`MedidaFila`, la vista compacta de las cajas): la cifra del color de su magnitud
+   con su unidad y la flecha de su tendencia, y debajo el indicador de franja, más fino que el
+   de la tesela. Fuera de consigna, la forma (▼ ▲) delante y el color del aviso. */
+.medida-fila {
+  --magnitud: var(--texto);
+  display: grid;
+  gap: var(--espacio-1);
+  min-width: 0;
+}
+
+.medida-fila[data-medida-fila="humedad"] {
+  --magnitud: var(--serie-hr);
+}
+
+.medida-fila[data-medida-fila="co2"] {
+  --magnitud: var(--serie-co2);
+}
+
+.medida-fila[data-medida-fila="temperatura"] {
+  --magnitud: var(--serie-temp);
+}
+
+.medida-fila-valor {
+  font-family: var(--fuente-datos);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--peso-medio);
+  white-space: nowrap;
+  color: var(--magnitud);
+}
+
+.medida-fila-valor small {
+  font-weight: var(--peso-normal);
+  color: var(--texto-secundario);
+}
+
+.medida-fila:is([data-frente="por debajo"], [data-frente="por encima"]) .medida-fila-valor {
+  color: var(--aviso);
+}
+
+.medida-fila[data-frente="sin datos"] .medida-fila-valor {
+  color: var(--texto-secundario);
+}
+
+.medida-fila .franja {
+  --alto-pista: 0.3125rem;
+  --ancho-marca: 0.5rem;
+  margin-top: 0;
+  padding-top: var(--espacio-2);
+}
+
 /* Compacta (la tarjeta de una caja): la cifra un punto más pequeña. */
 .medida[data-tamano="compacta"] > dt + dd {
   font-size: var(--letra-titulo);

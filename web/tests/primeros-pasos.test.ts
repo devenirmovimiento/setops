@@ -77,6 +77,13 @@ afterEach(() => {
 });
 
 describe("primerosPasos", () => {
+  it("con muchas cajas sin calibrar, nombra las primeras y cuenta las demás", () => {
+    const estaciones = Array.from({ length: 30 }, (_, n) => ({ id: n + 1, nombre: `caja${n + 1}`, sensoresBien: true, calibrada: false }));
+    const paso = primerosPasos({ estaciones, cultivos: 0, canales: 0, copias: false, clave: false }).find((p) => p.id === "calibracion")!;
+    expect(paso.detalle).toContain("«caja1», «caja2», «caja3» y 27 más");
+    expect(paso.detalle).not.toContain("caja30");
+  });
+
   it("con la web recién instalada, los siete pendientes y en su orden; cada uno enlaza a donde se hace", () => {
     const pasos = primerosPasos(NADA);
     expect(pasos.map((p) => p.id)).toEqual(["estacion", "sensores", "calibracion", "cultivo", "alertas", "copias", "clave"]);

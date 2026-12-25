@@ -21,7 +21,7 @@ const navegador: Browser | null = await abrirNavegador(import.meta.url);
 
 // Con las zonas del escenario (la primera, la sala de incubación, es la 1): el filtro de
 // /estaciones y su gestión en Sistema, que con 30 cajas es una lista larga.
-const PAGINAS = ["/", "/estaciones", "/estaciones?zona=1", "/cultivos", "/tareas", "/graficas", "/pared", "/sistema"] as const;
+const PAGINAS = ["/", "/?densidad=tarjetas", "/?estado=incidencia", "/estaciones", "/estaciones?zona=1", "/cultivos", "/tareas", "/graficas", "/pared", "/sistema"] as const;
 const VENTANAS = [
   { ancho: 390, alto: 844, movil: true },
   { ancho: 1440, alto: 900, movil: false },
@@ -327,6 +327,108 @@ describe("la web con 30 cajas", () => {
     }
     expect(errores, "errores de JavaScript").toEqual([]);
   });
+
+  // El inicio con muchas cajas («Escala 4»): lo urgente y el resumen de estados arriba, las cajas
+  // por zona y por gravedad, y la vista compacta de partida, que se puede cambiar y se recuerda.
+  for (const v of VENTANAS) {
+    it.skipIf(!navegador)(`a ${v.ancho} px el inicio enseña sin desplazarse el resumen de estados y lo urgente, y las 30 cajas en compacto, por zona y por gravedad`, { timeout: 180_000 }, async () => {
+      const contexto = await navegador!.newContext({
+        viewport: { width: v.ancho, height: v.alto },
+        locale: "es-ES",
+        ...(v.movil ? { isMobile: true, hasTouch: true } : {}),
+      });
+      const p = await contexto.newPage();
+      const errores: string[] = [];
+      p.on("pageerror", (error) => errores.push(error.message));
+      try {
+        await p.goto(`${e.url}/`, { waitUntil: "load" });
+        // Lo que tapa la navegación fija de abajo del móvil no se ve.
+        const alto = await p.evaluate(() => {
+          const r = document.querySelector(`nav[aria-label="Principal"]`)?.getBoundingClientRect();
+          return r && r.height > 0 && r.top > window.innerHeight / 2 ? r.top : window.innerHeight;
+        });
+        const franja = (await p.locator("[data-resumen-estados]").boundingBox())!;
+        expect(franja.y + franja.height, "la franja de estados, entera").toBeLessThanOrEqual(alto);
+        const cola = (await p.locator("#que-toca").boundingBox())!;
+        expect(cola.y, "«Qué toca ahora»").toBeGreaterThanOrEqual(franja.y + franja.height);
+        const primera = (await p.locator("#que-toca [data-que-toca]").first().boundingBox())!;
+        expect(primera.y + primera.height, "lo primero de la cola, entero").toBeLessThanOrEqual(alto);
+        expect(await p.locator("#que-toca [data-que-toca]").first().getAttribute("data-gravedad")).toBe("grave");
+        // Seis como mucho; el resto, contado y con sus enlaces.
+        expect(await p.locator("#que-toca [data-que-toca]").count()).toBe(6);
+        expect(Number(await p.locator("[data-que-toca-resto]").getAttribute("data-que-toca-resto"))).toBeGreaterThan(20);
+        expect(await p.locator("[data-que-toca-resto] a").evaluateAll((as) => as.map((a) => a.getAttribute("href")))).toEqual(["/tareas", "/actividad/alertas"]);
+        if (!v.movil) {
+          // En el escritorio, la cola entera cabe en la primera pantalla.
+          expect(cola.y + cola.height, "la cola, entera").toBeLessThanOrEqual(alto);
+        }
+
+        // La franja cuenta las 30 y dice la caída y las paradas.
+        const cuentas: Record<string, number> = await p.locator("[data-resumen-estados] [data-cuenta-estado]").evaluateAll((os) =>
+          Object.fromEntries(os.map((o) => [o.getAttribute("data-opcion") ?? "", Number(o.getAttribute("data-cuenta-estado"))])),
+        );
+        expect(Object.values(cuentas).reduce((a, b) => a + b, 0)).toBe(CAJAS_MUCHAS_CAJAS.length);
+        expect(cuentas["sin-conexion"]).toBe(1);
+        expect(cuentas.parada).toBe(2);
+        expect(cuentas.incidencia).toBeGreaterThanOrEqual(3);
+
+        // Más de ocho cajas y nadie ha elegido: compacta, una fila por caja.
+        expect(await p.locator("#cajas").getAttribute("data-densidad")).toBe("compacta");
+        expect(await p.locator("[data-fila-caja]").count()).toBe(CAJAS_MUCHAS_CAJAS.length);
+        expect(await p.locator("[data-tesela]").count()).toBe(0);
+        // Por zona, en su orden, con la que no tiene zona al final; dentro, por gravedad.
+        const grupos = await p.locator("[data-grupo-zona]").evaluateAll((gs) =>
+          gs.map((g) => ({
+            zona: g.querySelector("h3")?.childNodes[0]?.textContent?.trim() ?? "",
+            estados: [...g.querySelectorAll("[data-fila-caja]")].map((f) => f.getAttribute("data-estado-resumen")!),
+            resumen: g.querySelector("[data-resumen-grupo]")?.textContent ?? "",
+          })),
+        );
+        expect(grupos.map((g) => g.zona)).toEqual([...ZONAS_MUCHAS_CAJAS, "Sin zona"]);
+        const peso = ["incidencia", "aviso", "sin-conexion", "parada", "bien"];
+        for (const g of grupos) {
+          const pesos = g.estados.map((x) => peso.indexOf(x));
+          expect(pesos, `orden de ${g.zona}`).toEqual([...pesos].sort((a, b) => a - b));
+          expect(g.resumen, `resumen de ${g.zona}`).not.toBe("");
+        }
+        // Ninguna fila se sale de la ventana, y la página no desborda.
+        const anchoVentana = await p.evaluate(() => document.documentElement.clientWidth);
+        const salidas = await p.locator("[data-fila-caja]").evaluateAll(
+          (fs, ancho) => fs.filter((f) => f.getBoundingClientRect().right > ancho + 0.5 || [...f.querySelectorAll("*")].some((x) => x.getBoundingClientRect().right > ancho + 0.5)).map((f) => f.getAttribute("data-caja")),
+          anchoVentana,
+        );
+        expect(salidas, "filas que se salen de la ventana").toEqual([]);
+        expect((await desborde(p)).ancho).toBeLessThanOrEqual(anchoVentana);
+
+        // Una cifra de la franja filtra la lista; «Ver todas» lo quita.
+        await p.locator('[data-resumen-estados] [data-opcion="incidencia"]').click();
+        await p.waitForURL(/estado=incidencia/);
+        await expect.poll(() => p.locator("[data-fila-caja]").count()).toBe(cuentas.incidencia);
+        expect(await p.locator("[data-fila-caja]").evaluateAll((fs) => fs.every((f) => f.getAttribute("data-estado-resumen") === "incidencia"))).toBe(true);
+        await p.locator("[data-quitar-filtro-estado]").click();
+        await expect.poll(() => p.locator("[data-fila-caja]").count()).toBe(CAJAS_MUCHAS_CAJAS.length);
+
+        // «Tarjetas»: lo que pide atención, en tarjeta; lo que va bien sigue en fila. Y se recuerda.
+        await p.locator('[data-conmutador-densidad] [data-opcion="tarjetas"]').click();
+        await p.waitForURL(/densidad=tarjetas/);
+        await expect.poll(() => p.locator("#cajas").getAttribute("data-densidad")).toBe("tarjetas");
+        expect(await p.locator("[data-tesela]").count()).toBe(CAJAS_MUCHAS_CAJAS.length - cuentas.bien);
+        expect(await p.locator("[data-fila-caja]").count()).toBe(cuentas.bien);
+        await expect.poll(async () => (await contexto.cookies()).find((c) => c.name === "setops_inicio_densidad")?.value).toBe("tarjetas");
+        await p.goto(`${e.url}/`, { waitUntil: "load" });
+        expect(await p.locator("#cajas").getAttribute("data-densidad")).toBe("tarjetas");
+        // Filtrando por las que van bien, se ven enteras.
+        await p.goto(`${e.url}/?estado=bien`, { waitUntil: "load" });
+        expect(await p.locator("[data-tesela]").count()).toBe(cuentas.bien);
+        // Y de vuelta a la compacta.
+        await p.locator('[data-conmutador-densidad] [data-opcion="compacta"]').click();
+        await expect.poll(() => p.locator("#cajas").getAttribute("data-densidad")).toBe("compacta");
+      } finally {
+        await contexto.close();
+      }
+      expect(errores, "errores de JavaScript").toEqual([]);
+    });
+  }
 
   for (const v of VENTANAS) {
     it.skipIf(!navegador)(`a ${v.ancho} px cargan sin errores ni desborde horizontal`, { timeout: 300_000 }, async () => {
