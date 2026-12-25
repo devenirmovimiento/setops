@@ -2759,6 +2759,94 @@ void test_ciclo_el_tiempo_maximo_de_noche_es_el_de_las_de_noche() {
   espera(ciclo(40).atomizador_a, false, motivo::TIEMPO_MAXIMO);
 }
 
+// --- Lazos apagados en las consignas (`regular: false`) ---
+
+void test_sin_regular_la_humedad_los_atomizadores_no_encienden_y_lo_demas_sigue() {
+  consignas.regula_humedad = false;
+  entradas.humedad_pct = 40;
+  entradas.temperatura_c = 15;
+  const SalidasControl& s = ciclo(0);
+  espera(s.atomizador_a, false, motivo::SIN_REGULAR);
+  espera(s.atomizador_b, false, motivo::SIN_REGULAR);
+  espera(s.calentador, true, motivo::BAJO_CONSIGNA);
+  espera(s.ventilador, true, motivo::RENOVACION);
+}
+
+void test_apagar_el_lazo_de_la_humedad_a_mitad_de_niebla_la_corta() {
+  entradas.humedad_pct = 40;
+  TEST_ASSERT_TRUE(ciclo(0).atomizador_a.encendido);
+  consignas.regula_humedad = false;
+  espera(ciclo(1).atomizador_a, false, motivo::SIN_REGULAR);
+  consignas.regula_humedad = true;
+  espera(ciclo(2).atomizador_a, true, motivo::BAJO_CONSIGNA);
+}
+
+void test_sin_regular_la_temperatura_el_calentador_no_enciende() {
+  consignas.regula_temperatura = false;
+  entradas.temperatura_c = 8;
+  entradas.humedad_pct = 40;
+  const SalidasControl& s = ciclo(0);
+  espera(s.calentador, false, motivo::SIN_REGULAR);
+  espera(s.atomizador_a, true, motivo::BAJO_CONSIGNA);
+}
+
+void test_sin_limite_de_co2_solo_queda_la_renovacion() {
+  consignas.regula_co2 = false;
+  entradas.co2_ppm = 4000;
+  espera(ciclo(0).ventilador, true, motivo::RENOVACION);
+  espera(avanzar(1, 60).ventilador, false, motivo::EN_CONSIGNA);
+  // El SCD40 caído no afecta a un ventilador que no lo mira.
+  entradas.scd40_ok = false;
+  espera(ciclo(61).ventilador, false, motivo::EN_CONSIGNA);
+  espera(avanzar(62, 900).ventilador, true, motivo::RENOVACION);
+}
+
+void test_sin_renovacion_solo_queda_el_co2_y_al_volver_se_hace() {
+  consignas.regula_renovacion = false;
+  espera(ciclo(0).ventilador, false, motivo::EN_CONSIGNA);
+  espera(avanzar(1, 2000).ventilador, false, motivo::EN_CONSIGNA);
+  entradas.co2_ppm = 900;
+  espera(ciclo(2001).ventilador, true, motivo::CO2_ALTO);
+  entradas.co2_ppm = 600;
+  espera(ciclo(2002).ventilador, false, motivo::EN_CONSIGNA);
+  consignas.regula_renovacion = true;
+  espera(ciclo(2003).ventilador, true, motivo::RENOVACION);
+}
+
+void test_sin_co2_ni_renovacion_el_ventilador_queda_sin_regular() {
+  consignas.regula_co2 = false;
+  consignas.regula_renovacion = false;
+  entradas.co2_ppm = 5000;
+  entradas.scd40_ok = false;
+  espera(avanzar(0, 1000).ventilador, false, motivo::SIN_REGULAR);
+}
+
+void test_con_los_lazos_apagados_las_salvaguardas_siguen() {
+  consignas.regula_humedad = false;
+  consignas.regula_temperatura = false;
+  // A mano el calentador sigue teniendo su techo de 35 °C y los atomizadores, el agua.
+  entradas.manual.modo[indice_de(Actuador::Calentador)] = ModoManual::Encendido;
+  entradas.manual.modo[indice_de(Actuador::AtomizadorA)] = ModoManual::Encendido;
+  espera(ciclo(0).calentador, true, motivo::MANUAL);
+  entradas.temperatura_c = 35.5;
+  entradas.sin_agua = true;
+  espera(ciclo(1).calentador, false, motivo::SOBRETEMPERATURA);
+  espera(ciclo(2).atomizador_a, false, motivo::SIN_AGUA);
+  entradas.sht45_ok = false;
+  espera(ciclo(3).calentador, false, motivo::FALLO_SENSOR);
+}
+
+void test_ciclo_un_lazo_apagado_solo_de_noche() {
+  entradas.funciones.ciclo.activo = true;
+  entradas.funciones.ciclo.noche.regula_humedad = false;
+  entradas.humedad_pct = 40;
+  entradas.hora_valida = true;
+  entradas.minuto_del_dia = 12 * 60;
+  espera(ciclo(0).atomizador_a, true, motivo::BAJO_CONSIGNA);
+  entradas.minuto_del_dia = 23 * 60;
+  espera(ciclo(1).atomizador_a, false, motivo::SIN_REGULAR);
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_recien_creado_esta_todo_apagado);
@@ -2907,5 +2995,13 @@ int main(int, char**) {
   RUN_TEST(test_ciclo_apagado_el_lazo_no_mira_las_de_noche);
   RUN_TEST(test_ciclo_las_salvaguardas_no_cambian_de_noche);
   RUN_TEST(test_ciclo_el_tiempo_maximo_de_noche_es_el_de_las_de_noche);
+  RUN_TEST(test_sin_regular_la_humedad_los_atomizadores_no_encienden_y_lo_demas_sigue);
+  RUN_TEST(test_apagar_el_lazo_de_la_humedad_a_mitad_de_niebla_la_corta);
+  RUN_TEST(test_sin_regular_la_temperatura_el_calentador_no_enciende);
+  RUN_TEST(test_sin_limite_de_co2_solo_queda_la_renovacion);
+  RUN_TEST(test_sin_renovacion_solo_queda_el_co2_y_al_volver_se_hace);
+  RUN_TEST(test_sin_co2_ni_renovacion_el_ventilador_queda_sin_regular);
+  RUN_TEST(test_con_los_lazos_apagados_las_salvaguardas_siguen);
+  RUN_TEST(test_ciclo_un_lazo_apagado_solo_de_noche);
   return UNITY_END();
 }

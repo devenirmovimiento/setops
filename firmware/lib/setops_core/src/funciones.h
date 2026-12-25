@@ -108,6 +108,11 @@ bool combinar_funciones(const Funciones& actuales, JsonObjectConst cambios,
 void funciones_a_json(const Funciones& funciones, JsonObject destino);
 std::string serializar_funciones(const Funciones& funciones);
 
+// Lo que se guarda en la NVS: como serializar_funciones(), pero con las consignas de noche que
+// entiende un firmware anterior al 0.32.0 (consignas.h, consignas_para_anterior()); las exactas
+// van en su propia clave. Sin esto, ese firmware apagaría el ciclo día y noche.
+std::string serializar_funciones_para_anterior(const Funciones& funciones);
+
 // Lee las guardadas en la NVS. Tolerante con grupos y campos que no conoce (de un firmware
 // posterior); false, sin tocar `resultado`, si no es un objeto o algo conocido no vale. Unas
 // consignas de noche que no se entienden no tiran lo demás: el ciclo queda como de fábrica

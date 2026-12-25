@@ -236,9 +236,9 @@ void test_get_y_put_de_funciones() {
       "\"recirculacion\":{\"periodo_s\":1800,\"duracion_s\":120,\"con_niebla\":true},"
       "\"rellenado\":{\"max_s\":30,\"pausa_s\":1800,\"rellenados_dia_max\":4},"
       "\"ciclo\":{\"activo\":false,\"dia_desde_min\":480,\"noche_desde_min\":1200,\"noche\":"
-      "{\"humedad\":{\"objetivo_pct\":90,\"banda_pct\":5},"
-      "\"co2\":{\"maximo_ppm\":800},\"temperatura\":{\"objetivo_c\":21,\"banda_c\":1.5},"
-      "\"renovacion\":{\"periodo_s\":900,\"duracion_s\":60},"
+      "{\"humedad\":{\"objetivo_pct\":90,\"banda_pct\":5,\"regular\":true},"
+      "\"co2\":{\"maximo_ppm\":800,\"regular\":true},\"temperatura\":{\"objetivo_c\":21,\"banda_c\":1.5,\"regular\":true},"
+      "\"renovacion\":{\"periodo_s\":900,\"duracion_s\":60,\"regular\":true},"
       "\"tiempos_maximos\":{\"atomizadores_s\":120,\"ventilador_s\":900,\"calentador_s\":600,"
       "\"pausa_s\":300}}}}",
       r.cuerpo.c_str());
@@ -537,7 +537,7 @@ void test_ciclo_put_parcial_y_las_de_noche_se_validan_enteras() {
   const Funciones antes = r;
   // Rangos de las consignas, con el campo detrás de `ciclo.noche.`.
   errores.clear();
-  TEST_ASSERT_FALSE(combinar("{\"ciclo\":{\"noche\":{\"humedad\":{\"objetivo_pct\":40}}}}", r, r, errores));
+  TEST_ASSERT_FALSE(combinar("{\"ciclo\":{\"noche\":{\"humedad\":{\"objetivo_pct\":25}}}}", r, r, errores));
   TEST_ASSERT_TRUE(hay_error(errores, "ciclo.noche.humedad.objetivo_pct"));
   errores.clear();
   TEST_ASSERT_FALSE(combinar("{\"ciclo\":{\"noche\":{\"temperatura\":{\"objetivo_c\":31}}}}", r, r, errores));
@@ -777,6 +777,27 @@ void test_ciclo_el_reposo_no_pasa_de_la_pausa_de_las_consignas_en_vigor() {
   espera(ciclo(39).atomizador_a, true, motivo::BAJO_CONSIGNA);
 }
 
+void test_ciclo_las_de_noche_se_guardan_para_un_firmware_anterior() {
+  Funciones f = funciones_de_fabrica();
+  std::vector<DetalleError> errores;
+  TEST_ASSERT_TRUE(combinar("{\"ciclo\":{\"activo\":true,\"noche\":{\"humedad\":{\"objetivo_pct\":50},"
+                            "\"renovacion\":{\"regular\":false}}}}",
+                            f, f, errores));
+  // En la clave de siempre, sin campos nuevos ni valores que ese firmware rechace: si no,
+  // apagaría el ciclo.
+  std::string texto = serializar_funciones_para_anterior(f);
+  TEST_ASSERT_NULL(strstr(texto.c_str(), "regular"));
+  Funciones leidas;
+  TEST_ASSERT_TRUE(leer_texto(texto.c_str(), leidas));
+  TEST_ASSERT_TRUE(leidas.ciclo.activo);
+  TEST_ASSERT_EQUAL_DOUBLE(60, leidas.ciclo.noche.humedad_objetivo_pct);
+  TEST_ASSERT_EQUAL(7200, leidas.ciclo.noche.renovacion_periodo_s);
+  // Y con la clave propia se vuelve a lo guardado, aunque el anterior cambiara la luz.
+  leidas.luz.encender_min = 60;
+  TEST_ASSERT_TRUE(aplicar_exactas(serializar_exactas(f.ciclo.noche), leidas.ciclo.noche));
+  TEST_ASSERT_TRUE(mismas_consignas(f.ciclo.noche, leidas.ciclo.noche));
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_de_fabrica_valen_y_la_luz_va_de_8_a_20);
@@ -810,5 +831,6 @@ int main(int, char**) {
   RUN_TEST(test_ciclo_la_pausa_de_noche_no_baja_hasta_el_reposo_de_la_caja);
   RUN_TEST(test_ciclo_la_rafaga_y_el_reposo_de_la_caja_valen_de_dia_y_de_noche);
   RUN_TEST(test_ciclo_el_reposo_no_pasa_de_la_pausa_de_las_consignas_en_vigor);
+  RUN_TEST(test_ciclo_las_de_noche_se_guardan_para_un_firmware_anterior);
   return UNITY_END();
 }

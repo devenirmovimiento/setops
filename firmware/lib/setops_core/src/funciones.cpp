@@ -52,17 +52,6 @@ void errores_de_noche(const std::vector<DetalleError>& de_noche,
   }
 }
 
-bool mismas_consignas(const Consignas& a, const Consignas& b) {
-  return a.humedad_objetivo_pct == b.humedad_objetivo_pct &&
-         a.humedad_banda_pct == b.humedad_banda_pct && a.co2_maximo_ppm == b.co2_maximo_ppm &&
-         a.temperatura_objetivo_c == b.temperatura_objetivo_c &&
-         a.temperatura_banda_c == b.temperatura_banda_c &&
-         a.renovacion_periodo_s == b.renovacion_periodo_s &&
-         a.renovacion_duracion_s == b.renovacion_duracion_s &&
-         a.max_atomizadores_s == b.max_atomizadores_s && a.max_ventilador_s == b.max_ventilador_s &&
-         a.max_calentador_s == b.max_calentador_s && a.max_pausa_s == b.max_pausa_s;
-}
-
 bool es_grupo(const char* grupo) {
   for (const char* g : GRUPOS) {
     if (std::strcmp(g, grupo) == 0) return true;
@@ -274,6 +263,17 @@ void funciones_a_json(const Funciones& funciones, JsonObject destino) {
 std::string serializar_funciones(const Funciones& funciones) {
   JsonDocument documento;
   funciones_a_json(funciones, documento.to<JsonObject>());
+  std::string texto;
+  serializeJson(documento, texto);
+  return texto;
+}
+
+std::string serializar_funciones_para_anterior(const Funciones& funciones) {
+  Funciones copia = funciones;
+  copia.ciclo.noche = consignas_para_anterior(funciones.ciclo.noche);
+  JsonDocument documento;
+  funciones_a_json(copia, documento.to<JsonObject>());
+  quitar_regular(documento["ciclo"]["noche"]);
   std::string texto;
   serializeJson(documento, texto);
   return texto;

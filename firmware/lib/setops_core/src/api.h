@@ -121,6 +121,10 @@ constexpr const char* CAMBIAR_CLAVE = "cambiar_clave";
 // `sensores.scd40.instalado`: lo no instalado no se conmuta, no da fallo y deja libre su pin;
 // `sensores.scd40.instalado` en GET /api/estado
 constexpr const char* PIEZAS_AUSENTES = "piezas_ausentes";
+// `regular` (true o false) en `humedad`, `co2`, `temperatura` y `renovacion` de /api/consignas y
+// de `ciclo.noche`, el motivo `sin_regular` y los rangos para plantas (humedad desde el 30 %,
+// temperatura desde 5 °C y renovación hasta cada 24 h)
+constexpr const char* LAZOS_APAGABLES = "lazos_apagables";
 }  // namespace capacidad
 
 constexpr const char* const CAPACIDADES[] = {capacidad::CONSIGNAS, capacidad::OTA,
@@ -153,7 +157,8 @@ constexpr const char* const CAPACIDADES[] = {capacidad::CONSIGNAS, capacidad::OT
                                              capacidad::CICLO,
                                              capacidad::CORRECCION_SUSTRATO,
                                              capacidad::CAMBIAR_CLAVE,
-                                             capacidad::PIEZAS_AUSENTES};
+                                             capacidad::PIEZAS_AUSENTES,
+                                             capacidad::LAZOS_APAGABLES};
 
 // Rango de `referencia_ppm` en POST /api/calibracion/co2. Por debajo de 400 ppm no hay
 // aire real; por encima de 2000 ppm ya no es una referencia fiable para calibrar.

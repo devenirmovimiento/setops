@@ -41,6 +41,11 @@ const char* const CLAVE_POLARIDAD = "sal_bajo";
 const char* const CLAVE_COMPOSICION = "compos";
 // Parámetros de las funciones sin consigna (luz, recirculación, rellenado). Clave propia.
 const char* const CLAVE_FUNCIONES = "funciones";
+// Las consignas exactas, de día y de noche, cuando las de siempre no las pueden decir sin que un
+// firmware anterior al 0.32.0 las rechace enteras (consignas.h, consignas_para_anterior()).
+// Claves propias: un firmware anterior no las lee.
+const char* const CLAVE_CONSIGNAS_EXACTAS = "consig_exac";
+const char* const CLAVE_NOCHE_EXACTAS = "noche_exac";
 // La bomba de rellenado bloqueada (o a medio llenado): un reinicio no la vuelve a intentar.
 const char* const CLAVE_RELLENADO = "rell_bloq";
 
@@ -107,6 +112,31 @@ bool borrar_clave(const char* clave) {
 bool igual_guardado(const char* clave, const std::string& texto) {
   bool hay = preferencias.isKey(clave);
   return setops::texto_ya_guardado(hay, hay ? preferencias.getString(clave, "").c_str() : "", texto);
+}
+
+std::string leer_texto(const char* clave) {
+  return preferencias.isKey(clave) ? preferencias.getString(clave, "").c_str() : "";
+}
+
+// Deja la clave con ese texto, o sin nada si va vacío. true si quedó así.
+bool poner_texto(const char* clave, const std::string& texto) {
+  if (texto.empty()) {
+    if (!preferencias.isKey(clave)) return true;
+    return borrar_clave(clave) && !preferencias.isKey(clave);
+  }
+  if (igual_guardado(clave, texto)) return true;
+  return escribir_str(clave, texto.c_str()) && leer_texto(clave) == texto;
+}
+
+// Guarda las exactas y las que entiende un firmware anterior. Las exactas van primero: si se va
+// la luz entre las dos, su huella no cuadra con las otras y mandan las de siempre, que valen.
+// Todo o nada: si las de siempre no quedan escritas, vuelven las exactas de antes.
+bool guardar_con_exactas(const char* clave_exactas, const std::string& exactas, const char* clave,
+                         const std::string& texto) {
+  std::string antes = leer_texto(clave_exactas);
+  if (poner_texto(clave_exactas, exactas) && poner_texto(clave, texto)) return true;
+  poner_texto(clave_exactas, antes);
+  return false;
 }
 
 }  // namespace
@@ -199,15 +229,16 @@ setops::Funciones leer_funciones() {
   String texto = preferencias.getString(CLAVE_FUNCIONES, "");
   if (!setops::funciones_desde_texto(texto.c_str(), funciones)) {
     Serial.println("[nvs] Los parámetros de las funciones guardados no valen; se usan los de fábrica");
+    return funciones;
   }
+  setops::aplicar_exactas(leer_texto(CLAVE_NOCHE_EXACTAS), funciones.ciclo.noche);
   return funciones;
 }
 
 bool guardar_funciones(const setops::Funciones& funciones) {
-  std::string texto = setops::serializar_funciones(funciones);
-  if (igual_guardado(CLAVE_FUNCIONES, texto)) return true;
-  if (!escribir_str(CLAVE_FUNCIONES, texto.c_str())) return false;
-  return preferencias.getString(CLAVE_FUNCIONES, "") == texto.c_str();
+  return guardar_con_exactas(CLAVE_NOCHE_EXACTAS, setops::serializar_exactas(funciones.ciclo.noche),
+                             CLAVE_FUNCIONES,
+                             setops::serializar_funciones_para_anterior(funciones));
 }
 
 uint8_t leer_rellenado() {
@@ -231,15 +262,15 @@ setops::Consignas leer_consignas(setops::RafagaAntigua* antigua) {
   String texto = preferencias.getString(CLAVE_CONSIGNAS, "");
   if (!setops::consignas_desde_texto(texto.c_str(), consignas, antigua)) {
     Serial.println("[nvs] Las consignas guardadas no valen; se usan las de fábrica");
+    return consignas;
   }
+  setops::aplicar_exactas(leer_texto(CLAVE_CONSIGNAS_EXACTAS), consignas);
   return consignas;
 }
 
 bool guardar_consignas(const setops::Consignas& consignas) {
-  std::string texto = setops::serializar_consignas(consignas);
-  if (igual_guardado(CLAVE_CONSIGNAS, texto)) return true;
-  if (!escribir_str(CLAVE_CONSIGNAS, texto.c_str())) return false;
-  return preferencias.getString(CLAVE_CONSIGNAS, "") == texto.c_str();
+  return guardar_con_exactas(CLAVE_CONSIGNAS_EXACTAS, setops::serializar_exactas(consignas),
+                             CLAVE_CONSIGNAS, setops::serializar_para_anterior(consignas));
 }
 
 std::string leer_nombre(const std::string& por_defecto) {
