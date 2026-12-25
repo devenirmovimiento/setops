@@ -13,10 +13,14 @@
 //   f<k>  función de la salida añadida k
 //   c<k>  carga (pieza del catálogo)          m<k>  conmutador (pieza del catálogo)
 //   p<k>  GPIO                                u<k>  GPIO del pulso (atomizador por pulso)
-//   x3=1  el calentador está montado (con e=1, si falta, no lo está)
+//   x3=1  el calentador está montado (con e=1 o e=2, si falta, no lo está)
+//   x0, x1, x2=0                la caja no lleva el atomizador A, el B o el ventilador
+//   co=0                        la caja no lleva el sensor de CO₂ (SCD40); el SHT45 va siempre
 //   fl=1, so=1                  flotador del depósito y sonda del sustrato
 //   pd, ps, sda, scl            sus GPIO y los del bus I²C
-//   e=1                         lo manda el formulario: una casilla que falta es «no»
+//   e=2                         lo manda el formulario: una casilla que falta es «no». Con e=1
+//                               (el formulario de antes del firmware 0.31.0, que solo tenía la
+//                               casilla del calentador) lo demás que falta se da por montado
 //   accion=anadir&nueva=<funcion>, accion=quitar-<k>   añadir o quitar una salida añadida
 
 import {
@@ -46,6 +50,7 @@ import type { PiezaMontada } from "@/lib/composicion";
 import {
   CARGA_POR_DEFECTO,
   VARIANTES,
+  conScd40,
   configuracionDe,
   esVariante,
   pinSensor,
@@ -92,9 +97,15 @@ export function idNuevo(funcion: FuncionConocida, usados: readonly string[]): st
   return bases[funcion].find((id) => !usados.includes(id))!;
 }
 
-/** El modelo de composición de la placa que corresponde a una configuración (para validar sus pines). */
+/**
+ * El modelo de composición de la placa que corresponde a una configuración (para validar sus
+ * pines). Con las reglas del firmware 0.31.0 (`piezas_ausentes`): una de las cuatro de siempre
+ * que la caja no lleva deja libre su pin. `pideAusentes` dice si la caja depende de eso.
+ */
 export function modeloDeConfiguracion(c: Configuracion): ModeloComposicion {
   return {
+    piezasAusentes: true,
+    scd40Instalado: conScd40(c),
     salidas: c.salidas.map((s) => ({
       id: s.id,
       funcion: s.funcion,
@@ -109,6 +120,29 @@ export function modeloDeConfiguracion(c: Configuracion): ModeloComposicion {
     sda: pinSensor(c, "PIN_I2C_SDA"),
     scl: pinSensor(c, "PIN_I2C_SCL"),
   };
+}
+
+/** El `name` de la casilla «La caja lleva…» de la salida de siempre número `k` (`x0` a `x3`). */
+export const campoInstalada = (k: number) => `x${k}`;
+/** El `name` de la casilla del SCD40. */
+export const CAMPO_SCD40 = "co";
+
+/**
+ * Lo que esta caja pide del firmware 0.31.0 (capacidad `piezas_ausentes`), en frases: estar
+ * sin un atomizador, sin el ventilador o sin el SCD40, y reutilizar el pin del calentador que
+ * no lleva (estar sin calentador, sin más, lo admiten todos los firmwares).
+ */
+export function pideAusentes(c: Configuracion): string[] {
+  const pide: string[] = [];
+  const faltan = c.salidas.filter((s) => esIdFijo(s.id) && s.id !== "calentador" && !s.instalada).map((s) => nombreSalida(s.id).toLowerCase());
+  if (faltan.length > 0) pide.push(`una caja sin ${faltan.length > 1 ? `${faltan.slice(0, -1).join(", ")} ni ${faltan.at(-1)}` : faltan[0]}`);
+  if (!conScd40(c)) pide.push("una caja sin sensor de CO₂ (SCD40)");
+  const calentador = c.salidas.find((s) => s.id === "calentador");
+  if (calentador && !calentador.instalada) {
+    const m = modeloDeConfiguracion(c);
+    if (usosPin(m).some((u) => u.pin === calentador.pin)) pide.push(`usar para otra cosa el GPIO ${calentador.pin} del calentador que la caja no lleva`);
+  }
+  return pide;
 }
 
 /** El `name` del control del formulario para un campo de la API (`salidas.<id>.pin` → `p4`). */
@@ -145,7 +179,7 @@ export function validarConfiguracion(c: Configuracion): ErrorCampo[] {
   if (pwm > MAX_PWM) errores.push({ campo: "n", mensaje: `Como mucho ${MAX_PWM} salidas regulables por PWM.` });
   c.salidas.forEach((s, k) => {
     const carga = piezaCarga(s.carga);
-    if (carga?.pines === "salida_y_pulso" && s.pinPulso === null) {
+    if (s.instalada && carga?.pines === "salida_y_pulso" && s.pinPulso === null) {
       errores.push({ campo: `u${k}`, mensaje: "Un atomizador por pulso necesita el GPIO del contacto de su botón." });
     }
     if (s.funcion === "rellenado" && s.instalada && !c.flotador) {
@@ -164,7 +198,21 @@ export function avisosDe(c: Configuracion): string[] {
   } else if (nuevas.length > 0) {
     avisos.push("Las salidas añadidas piden el firmware 0.21.0 o posterior (capacidad «salidas_extra»).");
   }
-  if (c.salidas.some((s) => s.pin === 14)) {
+  const ausentes = pideAusentes(c);
+  if (ausentes.length > 0) {
+    const frase = ausentes.length > 1 ? `${ausentes.slice(0, -1).join(", ")} y ${ausentes.at(-1)}` : ausentes[0];
+    avisos.push(
+      `${frase.charAt(0).toUpperCase()}${frase.slice(1)} ${ausentes.length > 1 ? "piden" : "pide"} el firmware 0.31.0 o posterior (capacidad «piezas_ausentes»): con uno anterior la placa da esas piezas por montadas.`,
+    );
+  }
+  if (!conScd40(c)) {
+    avisos.push(
+      c.salidas.some((s) => s.funcion === "extraccion" && s.instalada)
+        ? "Sin SCD40 no hay control por CO₂: el ventilador solo hace la renovación periódica."
+        : "Sin SCD40 no hay medida ni control de CO₂.",
+    );
+  }
+  if (c.salidas.some((s) => s.instalada && s.pin === 14)) {
     avisos.push("El GPIO 14 emite una señal al arrancar según la bibliografía: un relé en él puede hacer clic en cada arranque (sin confirmar en la placa).");
   }
   if (c.salidas.some((s) => s.conmutador === "sin_declarar" && s.instalada)) {
@@ -193,7 +241,10 @@ export function leerConfigurador(parametros: Parametros): EstadoConfigurador {
     const configuracion = configuracionDe(preajuste);
     return { configuracion, preajuste, errores: [], avisos: avisosDe(configuracion) };
   }
-  const enviado = p("e") === "1";
+  // e=2: el formulario de ahora, con una casilla por pieza. e=1: el de antes, solo con la del calentador.
+  const enviado = p("e") === "1" || p("e") === "2";
+  const todasLasCasillas = p("e") === "2";
+  const lleva = (nombre: string, conCasilla: boolean) => (conCasilla ? p(nombre) === "1" : p(nombre) !== "0");
   const total = Math.min(Math.max(n, IDS_ACTUADOR.length), MAX_SALIDAS);
   const salidas: SalidaDeCaja[] = [];
   const usados: string[] = [...IDS_ACTUADOR];
@@ -224,7 +275,7 @@ export function leerConfigurador(parametros: Parametros): EstadoConfigurador {
       activoBajo: false,
       pin,
       pinPulso: funcion === "humedad" && piezaCarga(carga)?.pines === "salida_y_pulso" ? pulso : null,
-      instalada: id === "calentador" ? (enviado ? p("x3") === "1" : p("x3") !== "0") : true,
+      instalada: !fija ? true : lleva(campoInstalada(k), id === "calentador" ? enviado : todasLasCasillas),
       pwm: false,
     };
     salidas.push(conConmutador(base, p(`m${k}`) ?? "mosfet-modulo"));
@@ -242,6 +293,7 @@ export function leerConfigurador(parametros: Parametros): EstadoConfigurador {
     salidas,
     flotador: p("fl") === "1",
     sonda: p("so") === "1",
+    ...(lleva(CAMPO_SCD40, todasLasCasillas) ? {} : { scd40: false }),
     ...(Object.keys(pines).length > 0 ? { pines } : {}),
   };
   const errores = validarConfiguracion(configuracion);
@@ -268,7 +320,9 @@ export function parametrosDe(c: Configuracion): URLSearchParams {
     if (s.pin >= 0) q.set(`p${k}`, String(s.pin));
     if (s.pinPulso !== null) q.set(`u${k}`, String(s.pinPulso));
     if (s.id === "calentador") q.set("x3", s.instalada ? "1" : "0");
+    else if (esIdFijo(s.id) && !s.instalada) q.set(campoInstalada(k), "0");
   });
+  if (!conScd40(c)) q.set(CAMPO_SCD40, "0");
   if (c.flotador) q.set("fl", "1");
   if (c.sonda) q.set("so", "1");
   const pin = (nombre: string, p: PinSensor) => {
@@ -390,6 +444,7 @@ export function configuracionDeEstacion(d: DatosEstacion): ConfiguracionDeEstaci
       salidas,
       flotador: d.ajustes?.deposito_sensor ?? false,
       sonda: d.ajustes?.sonda_sustrato ?? false,
+      ...(d.composicion?.sensores?.scd40?.instalado === false ? { scd40: false } : {}),
       ...(Object.keys(pines).length > 0 ? { pines } : {}),
     },
     supuestos,

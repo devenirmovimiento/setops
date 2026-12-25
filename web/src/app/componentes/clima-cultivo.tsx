@@ -1,6 +1,7 @@
 import { duracion } from "@/lib/duracion";
 import { nombreSalida } from "@/lib/api-estacion/tipos";
 import { salidasConDato } from "@/lib/api-estacion/salidas";
+import { conCo2 } from "@/lib/co2-historico";
 import type { ClimaCultivo, EstadisticaActuador, EstadisticaVariable, EstadisticasIntervalo } from "@/lib/estadisticas";
 import { EstadoVacio } from "./compartidos";
 
@@ -42,14 +43,15 @@ export function ActuadorResumen({ a }: { a: EstadisticaActuador }) {
  * Las columnas de una tabla del clima agrupadas por magnitud, con su color (el de su serie en
  * las gráficas): fase y duración; humedad, temperatura y CO₂, cada una con su media y su
  * tiempo en consigna, y el VPD si la tabla lo lleva. Las columnas de después no se declaran.
+ * `co2` a `false` en la tabla de una caja sin sensor de CO₂ (`conCo2`, src/lib/co2-historico.ts).
  */
-export function ColumnasClima({ vpd = true }: { vpd?: boolean }) {
+export function ColumnasClima({ vpd = true, co2 = true }: { vpd?: boolean; co2?: boolean }) {
   return (
     <colgroup>
       <col span={2} />
       <col span={2} className="col-magnitud" data-magnitud="hr" />
       <col span={2} className="col-magnitud" data-magnitud="temp" />
-      <col span={2} className="col-magnitud" data-magnitud="co2" />
+      {co2 ? <col span={2} className="col-magnitud" data-magnitud="co2" /> : null}
       {vpd ? <col className="col-magnitud" data-magnitud="vpd" /> : null}
     </colgroup>
   );
@@ -81,6 +83,8 @@ export function TablaClima({
   }
   const actuadores = salidasConDato(total);
   const recortado = total.recortado;
+  // Una caja sin sensor de CO₂ (y sin datos suyos en el cultivo) no lleva sus dos columnas.
+  const co2 = conCo2(total);
   const celdas = (e: EstadisticasIntervalo) => (
     <>
       <td>{duracion(e.hasta_s - e.desde_s)}</td>
@@ -96,12 +100,16 @@ export function TablaClima({
       <td>
         <EnConsignaResumen e={e.temperatura} recortado={e.recortado} />
       </td>
-      <td>
-        <MedidaResumen e={e.co2} decimales={0} unidad="ppm" />
-      </td>
-      <td>
-        <EnConsignaResumen e={e.co2} recortado={e.recortado} />
-      </td>
+      {co2 ? (
+        <>
+          <td>
+            <MedidaResumen e={e.co2} decimales={0} unidad="ppm" />
+          </td>
+          <td>
+            <EnConsignaResumen e={e.co2} recortado={e.recortado} />
+          </td>
+        </>
+      ) : null}
       <td>{e.vpd_medio_kPa === null ? SIN_DATO : `${numero(e.vpd_medio_kPa, 2)} kPa`}</td>
       <td>{e.cobertura_pct === null ? SIN_DATO : `${numero(e.cobertura_pct, 0)} %`}</td>
       {actuadores.map((id) => (
@@ -122,7 +130,7 @@ export function TablaClima({
             Clima de «{nombre}» por fase: media (mínimo–máximo), tiempo en consigna, horas de cada actuador e
             incidencias.
           </caption>
-          <ColumnasClima />
+          <ColumnasClima co2={co2} />
           <thead>
             <tr>
               <th scope="col">Fase</th>
@@ -131,8 +139,12 @@ export function TablaClima({
               <th scope="col">Humedad en consigna</th>
               <th scope="col">Temperatura</th>
               <th scope="col">Temperatura en consigna</th>
-              <th scope="col">CO₂</th>
-              <th scope="col">CO₂ bajo el máximo</th>
+              {co2 ? (
+                <>
+                  <th scope="col">CO₂</th>
+                  <th scope="col">CO₂ bajo el máximo</th>
+                </>
+              ) : null}
               <th scope="col">VPD medio</th>
               <th scope="col">Cobertura</th>
               {actuadores.map((id) => (

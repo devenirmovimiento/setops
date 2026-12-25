@@ -9,7 +9,7 @@
 import { PIEZAS_CARGA, PIEZAS_SENSOR, piezaConmutador } from "@/lib/componentes/catalogo";
 import { NOMBRES_CONMUTADOR } from "@/lib/api-estacion/composicion";
 import { nombreSalida } from "@/lib/api-estacion/tipos";
-import { CABLES, cargaDe, conPulso, esquemaDe, montajeDe, salidasInstaladas, type ColorCable, type Configuracion, type Esquema, type SalidaDeCaja } from "./datos";
+import { CABLES, cargaDe, conPulso, conScd40, esquemaDe, montajeDe, salidasInstaladas, type ColorCable, type Configuracion, type Esquema, type SalidaDeCaja } from "./datos";
 import { amperios, presupuestoDe, textoFuente, unidadesDeCarga, type Presupuesto } from "./corriente";
 
 export type GrupoMaterial = "control" | "sensores" | "cargas" | "conmutacion" | "protecciones" | "alimentacion" | "conexion";
@@ -94,9 +94,9 @@ export function materialesDe(c: Configuracion, esquema: Esquema = esquemaDe(c)):
     uso: "Alimenta el ESP32, los sensores y las bobinas de los relés, aparte de las cargas",
   });
 
-  // Sensores: los dos del bus siempre; el flotador y la sonda si los lleva.
+  // Sensores: el SHT45 siempre; el SCD40, salvo en una caja declarada sin él; el flotador y la sonda si los lleva.
   for (const p of PIEZAS_SENSOR) {
-    const lleva = p.elemento === "sht45" || p.elemento === "scd40" || (p.elemento === "deposito" && c.flotador) || (p.elemento === "sustrato" && c.sonda);
+    const lleva = p.elemento === "sht45" || (p.elemento === "scd40" && conScd40(c)) || (p.elemento === "deposito" && c.flotador) || (p.elemento === "sustrato" && c.sonda);
     if (!lleva) continue;
     anadir({
       clave: p.id,

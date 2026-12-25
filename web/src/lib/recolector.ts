@@ -209,6 +209,9 @@ export function avisosDe(
     for (const [id, s] of Object.entries(estado.sensores)) {
       // El sensor de nivel del depósito no da lecturas (y sin flotador su `ok` es null).
       if (id === ORIGEN_DEPOSITO) continue;
+      // Un SCD40 que la caja no lleva (`instalado: false`, firmware 0.31.0) va con `ok: false` a
+      // propósito: no es un sensor sin lectura.
+      if ((s as { instalado?: boolean }).instalado === false) continue;
       if (!s.ok && !conFallo.has(id)) {
         avisos.push({ tipo: "sin_lectura", mensaje: `${id.toUpperCase()}: sin lectura válida` });
       }

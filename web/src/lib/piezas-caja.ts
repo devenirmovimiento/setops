@@ -53,3 +53,35 @@ export function piezasDeLaCaja(estado: EstadoConPiezas | null | undefined): Piez
     co2: estado.sensores?.scd40?.instalado !== false,
   };
 }
+
+/** Lo mínimo de una foto de composición (`Foto`, src/lib/composicion.ts) que mira `piezasDeFoto`. */
+export type FotoConPiezas = Record<string, Record<string, string | number | boolean | null> | undefined>;
+
+/**
+ * Qué lleva la caja según la última composición que la web le vio (`fotoVista`,
+ * src/lib/composicion.ts): lo que se usa cuando no hay estado en memoria (la web acaba de
+ * arrancar y la caja no responde). Mismas reglas que `piezasDeLaCaja`: cuentan las salidas
+ * añadidas de la misma función, y sin foto (o con una que no dice nada de una pieza), `true`.
+ */
+export function piezasDeFoto(foto: FotoConPiezas | null | undefined): PiezasCaja {
+  if (!foto) return { ...PIEZAS_COMPLETAS };
+  const actuadores: NonNullable<EstadoConPiezas["actuadores"]> = {};
+  for (const [id, f] of Object.entries(foto)) {
+    if (!f || typeof f.instalada !== "boolean") continue;
+    actuadores[id] = { instalado: f.instalada, ...(typeof f.funcion === "string" ? { funcion: f.funcion as FuncionSalida } : {}) };
+  }
+  return piezasDeLaCaja({ actuadores, sensores: { scd40: { instalado: foto.scd40?.instalado !== false } } });
+}
+
+/** Si la caja lleva sensor de CO₂ según su estado: el atajo de `piezasDeLaCaja(estado).co2`. */
+export function llevaCo2(estado: EstadoConPiezas | null | undefined): boolean {
+  return estado?.sensores?.scd40?.instalado !== false;
+}
+
+/**
+ * Las medidas con consigna que tienen sentido en una caja: todas, menos el CO₂ si no lleva
+ * SCD40. Para las listas `MEDIDAS` de las tarjetas, el inicio, la pared y la vista compacta.
+ */
+export function medidasDeLaCaja<M extends { magnitud: string }>(medidas: readonly M[], estado: EstadoConPiezas | null | undefined): M[] {
+  return llevaCo2(estado) ? [...medidas] : medidas.filter((m) => m.magnitud !== "co2");
+}
