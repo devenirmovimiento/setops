@@ -394,7 +394,16 @@ const SalidasControl& LazoControl::actualizar(const EntradasControl& entradas,
                              ? REPOSO_AUTO_S
                              : segundos(entradas.atomizadores_reposo_s),
                          reposo_maximo);
-  const bool con_ajuste = autoajuste && entradas.sht45_ok && !en_pausa && reposo > 0;
+  // Sin ningún atomizador instalado no hay nada que nebulice: ni ráfagas ni autoajuste.
+  bool hay_humedad = entradas.atomizador_a_instalado || entradas.atomizador_b_instalado;
+  for (int i = 0; i < cuantas_extras_; i++) {
+    if (config_extras_[i].funcion == Funcion::Humedad && config_extras_[i].instalada) {
+      hay_humedad = true;
+    }
+  }
+  const bool scd40_ok = entradas.scd40_instalado && entradas.scd40_ok;
+  const bool con_ajuste =
+      autoajuste && entradas.sht45_ok && !en_pausa && reposo > 0 && hay_humedad;
   if (con_ajuste) {
     // Lo que hicieron los atomizadores desde el ciclo anterior. Encendidos a mano o por una
     // prueba, la medida no vale.
@@ -423,9 +432,11 @@ const SalidasControl& LazoControl::actualizar(const EntradasControl& entradas,
   } else {
     autoajuste_.cancelar();
   }
-  rafagas_.preparar(entradas.sht45_ok && !en_pausa && reposo > 0, ahora, reposo);
+  rafagas_.preparar(entradas.sht45_ok && !en_pausa && reposo > 0 && hay_humedad, ahora, reposo);
   if (entradas.sht45_ok && !en_pausa) {
-    if (!rafagas_.en_reposo()) {
+    if (!hay_humedad) {
+      pide_humedad_ = false;
+    } else if (!rafagas_.en_reposo()) {
       if (autoajuste) {
         histeresis_hasta_objetivo(pide_humedad_, entradas.humedad_pct,
                                   consignas.humedad_objetivo_pct, consignas.humedad_banda_pct);
@@ -455,16 +466,31 @@ const SalidasControl& LazoControl::actualizar(const EntradasControl& entradas,
   const bool en_reposo = rafagas_.en_reposo();
 
   const uint32_t max_atomizadores = segundos(consignas.max_atomizadores_s);
-  salidas_.atomizador_a = decidir_por_sensor(
-      guarda_atomizador_a_, efecto_atomizador_a_, entradas.sht45_ok, pide_humedad_, motivo_parada,
-      en_reposo, entradas.sin_agua, false, mando_de(entradas, Actuador::AtomizadorA),
-      entradas.humedad_pct,
-      SUBIDA_MINIMA_HUMEDAD_PCT, ahora, max_atomizadores, pausa);
-  salidas_.atomizador_b = decidir_por_sensor(
-      guarda_atomizador_b_, efecto_atomizador_b_, entradas.sht45_ok, pide_humedad_, motivo_parada,
-      en_reposo, entradas.sin_agua, false, mando_de(entradas, Actuador::AtomizadorB),
-      entradas.humedad_pct,
-      SUBIDA_MINIMA_HUMEDAD_PCT, ahora, max_atomizadores, pausa);
+  // Una de las de siempre que la caja no lleva: apagada, sin vigilante, y su guarda cuenta el
+  // tiempo apagado como cualquier otra.
+  auto ausente = [&](GuardaTiempo& guarda, VigilanteEfecto* efecto, uint32_t maximo) {
+    if (efecto != nullptr) efecto->reiniciar();
+    guarda.actualizar(false, ahora, maximo, pausa);
+    return apagado(false, motivo::NO_INSTALADO);
+  };
+  if (entradas.atomizador_a_instalado) {
+    salidas_.atomizador_a = decidir_por_sensor(
+        guarda_atomizador_a_, efecto_atomizador_a_, entradas.sht45_ok, pide_humedad_,
+        motivo_parada, en_reposo, entradas.sin_agua, false,
+        mando_de(entradas, Actuador::AtomizadorA), entradas.humedad_pct,
+        SUBIDA_MINIMA_HUMEDAD_PCT, ahora, max_atomizadores, pausa);
+  } else {
+    salidas_.atomizador_a = ausente(guarda_atomizador_a_, &efecto_atomizador_a_, max_atomizadores);
+  }
+  if (entradas.atomizador_b_instalado) {
+    salidas_.atomizador_b = decidir_por_sensor(
+        guarda_atomizador_b_, efecto_atomizador_b_, entradas.sht45_ok, pide_humedad_,
+        motivo_parada, en_reposo, entradas.sin_agua, false,
+        mando_de(entradas, Actuador::AtomizadorB), entradas.humedad_pct,
+        SUBIDA_MINIMA_HUMEDAD_PCT, ahora, max_atomizadores, pausa);
+  } else {
+    salidas_.atomizador_b = ausente(guarda_atomizador_b_, &efecto_atomizador_b_, max_atomizadores);
+  }
   bool atomizando = salidas_.atomizador_a.encendido || salidas_.atomizador_b.encendido;
   // Los atomizadores añadidos: la misma decisión (histéresis, ráfagas, agua), cada uno con su
   // tiempo máximo y su vigilante.
@@ -520,7 +546,7 @@ const SalidasControl& LazoControl::actualizar(const EntradasControl& entradas,
 
   // Ventilador: extra por CO2 (solo con el SCD40 bien) más la renovación periódica,
   // que no depende de ningún sensor.
-  if (!entradas.scd40_ok || en_pausa) {
+  if (!scd40_ok || en_pausa) {
     co2_alto_ = false;
   } else if (entradas.co2_ppm > consignas.co2_maximo_ppm) {
     co2_alto_ = true;
@@ -561,11 +587,14 @@ const SalidasControl& LazoControl::actualizar(const EntradasControl& entradas,
         : en_pausa           ? motivo_parada
         : guarda.bloqueado() ? motivo::TIEMPO_MAXIMO
         : en_prueba          ? motivo::PRUEBA
-        : !entradas.scd40_ok ? motivo::FALLO_SENSOR
-                             : motivo::EN_CONSIGNA;
+        // Sin SCD40 declarado no falla ningún sensor: solo hay renovación.
+        : entradas.scd40_instalado && !scd40_ok ? motivo::FALLO_SENSOR
+                                                : motivo::EN_CONSIGNA;
     return foto(guarda, ahora, motivo_ventilador);
   };
-  salidas_.ventilador = ventilar(guarda_ventilador_, Actuador::Ventilador);
+  salidas_.ventilador = entradas.ventilador_instalado
+                            ? ventilar(guarda_ventilador_, Actuador::Ventilador)
+                            : ausente(guarda_ventilador_, nullptr, max_ventilador);
   salidas_.ventilador_potencia_pct = salidas_.ventilador.encendido
                                          ? potencia_ventilador_valida(entradas.ventilador_potencia_pct)
                                          : 0;

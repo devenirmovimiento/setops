@@ -1,6 +1,6 @@
 {
   "name": "setops_core",
-  "version": "0.30.1",
+  "version": "0.31.0",
   "license": "MIT",
   "description": "Lógica pura de la estación setops: consignas, tramas de sensores, lazo de control, estado, API y actualización por WiFi",
   "dependencies": {

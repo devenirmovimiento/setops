@@ -72,13 +72,17 @@ void iniciar(uint8_t polaridad_guardada, const setops::Composicion& composicion)
   for (int i = 0; i < cuantas; i++) {
     EstadoSalida& estado = estados[i];
     estado.bajo = setops::salida_activa_bajo(composicion, activas_bajo, i);
+    // Una de las cuatro de siempre que la caja no lleva no toca su pin: se queda como lo deja
+    // el reset (alta impedancia) y libre para otra cosa. Nunca se escribe en él.
+    if (i < setops::SALIDAS_FIJAS && !composicion.salidas[i].instalada) continue;
     salida_apagada(composicion.salidas[i].pin, estado.bajo);
     estado.configurada = true;
   }
   // Los pulsos de los atomizadores que lo llevan (activos a nivel alto).
   for (int i = 0; i < cuantas; i++) {
     const setops::SalidaConfigurada& salida = composicion.salidas[i];
-    bool por_pulso = salida.funcion == setops::Funcion::Humedad && salida.pin_pulso >= 0;
+    bool por_pulso = estados[i].configurada && salida.funcion == setops::Funcion::Humedad &&
+                     salida.pin_pulso >= 0;
     estados[i].secuencia =
         setops::SecuenciaAtomizador(por_pulso, ATOMIZADOR_ESPERA_MS, ATOMIZADOR_PULSO_MS);
     if (por_pulso) salida_apagada(salida.pin_pulso, false);
@@ -121,12 +125,19 @@ bool regulable(int i, int* canal) {
 
 bool ventilador_regulable() { return regulable(setops::INDICE_VENTILADOR); }
 
+bool configurada(int i) {
+  return i >= 0 && i < composicion_arranque.cuantas && estados[i].configurada;
+}
+
 void apagar_todo() { aplicar(setops::SalidasControl(), 0); }
 
 void aplicar(const setops::SalidasControl& decision, uint32_t ahora_ms) {
-  escribir_salida(0, decision.atomizador_a.encendido, 0, ahora_ms);
-  escribir_salida(1, decision.atomizador_b.encendido, 0, ahora_ms);
-  escribir_salida(setops::INDICE_VENTILADOR, decision.ventilador.encendido,
+  escribir_salida(0, decision.atomizador_a.instalado && decision.atomizador_a.encendido, 0,
+                  ahora_ms);
+  escribir_salida(1, decision.atomizador_b.instalado && decision.atomizador_b.encendido, 0,
+                  ahora_ms);
+  escribir_salida(setops::INDICE_VENTILADOR,
+                  decision.ventilador.instalado && decision.ventilador.encendido,
                   decision.ventilador_potencia_pct, ahora_ms);
   escribir_salida(setops::INDICE_CALENTADOR,
                   decision.calentador.instalado && decision.calentador.encendido, 0, ahora_ms);

@@ -107,6 +107,9 @@ struct Instantanea {
   LecturaScd40 lectura_scd40;
   // El SCD40 aceptó la altitud y la autocalibración de los ajustes en uso.
   bool scd40_configurado = false;
+  // La caja lleva SCD40 (composicion.h). Sin él, `sensores.scd40` sale con `instalado: false`
+  // y todo a null, y no hay fallo `scd40`.
+  bool scd40_instalado = true;
   // Último diagnóstico de las líneas del bus I2C (bus.h) y los GPIO de cada una, para el
   // mensaje. Los pone quien conoce los pines (src/main.cpp).
   DiagnosticoBus bus;

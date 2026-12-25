@@ -117,6 +117,10 @@ constexpr const char* CICLO = "ciclo";
 constexpr const char* CORRECCION_SUSTRATO = "correccion_sustrato";
 // PUT /api/clave: cambiar o quitar la contraseña de actualización sin pasar por el portal
 constexpr const char* CAMBIAR_CLAVE = "cambiar_clave";
+// `PUT /api/composicion` admite `instalada` en las cuatro salidas de siempre y
+// `sensores.scd40.instalado`: lo no instalado no se conmuta, no da fallo y deja libre su pin;
+// `sensores.scd40.instalado` en GET /api/estado
+constexpr const char* PIEZAS_AUSENTES = "piezas_ausentes";
 }  // namespace capacidad
 
 constexpr const char* const CAPACIDADES[] = {capacidad::CONSIGNAS, capacidad::OTA,
@@ -148,7 +152,8 @@ constexpr const char* const CAPACIDADES[] = {capacidad::CONSIGNAS, capacidad::OT
                                              capacidad::DIAGNOSTICO_RED,
                                              capacidad::CICLO,
                                              capacidad::CORRECCION_SUSTRATO,
-                                             capacidad::CAMBIAR_CLAVE};
+                                             capacidad::CAMBIAR_CLAVE,
+                                             capacidad::PIEZAS_AUSENTES};
 
 // Rango de `referencia_ppm` en POST /api/calibracion/co2. Por debajo de 400 ppm no hay
 // aire real; por encima de 2000 ppm ya no es una referencia fiable para calibrar.

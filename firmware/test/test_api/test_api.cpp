@@ -233,7 +233,7 @@ void setUp() {
     return composicion_guardada_ok;
   };
   entorno.salidas_composicion = [](const Composicion& c, SalidaComposicion* lista) {
-    for (int i = 0; i < c.cuantas; i++) lista[i] = {true, false};
+    for (int i = 0; i < c.cuantas; i++) lista[i] = {false};
   };
   entorno.columnas_extra.clear();
   entorno.composicion_invalida = false;
@@ -279,7 +279,7 @@ void test_info() {
   TEST_ASSERT_EQUAL(200, r.codigo);
   TEST_ASSERT_EQUAL_STRING(
       "{\"nombre\":\"caja1\",\"mac\":\"24:6F:28:A1:B2:C3\",\"version\":\"0.1.0\",\"api\":1,"
-      "\"hardware\":\"esp32-devkit-38\",\"auth\":\"ninguna\",\"capacidades\":[\"consignas\",\"ota\",\"diagnostico\",\"ajustes\",\"calibracion_co2\",\"pausa\",\"prueba\",\"fuera_de_servicio\",\"rafagas_caja\",\"historial\",\"nombre\",\"registro\",\"deposito\",\"sustrato\",\"ventilador_pwm\",\"polaridad\",\"prueba_fuera_de_servicio\",\"placa\",\"correccion_sht45\",\"composicion\",\"composicion_pines\",\"salidas_extra\",\"hora\",\"luz\",\"recirculacion\",\"rellenado\",\"manual\",\"nvs\",\"autoajuste_rafaga\",\"diagnostico_red\",\"ciclo\",\"correccion_sustrato\",\"cambiar_clave\"],"
+      "\"hardware\":\"esp32-devkit-38\",\"auth\":\"ninguna\",\"capacidades\":[\"consignas\",\"ota\",\"diagnostico\",\"ajustes\",\"calibracion_co2\",\"pausa\",\"prueba\",\"fuera_de_servicio\",\"rafagas_caja\",\"historial\",\"nombre\",\"registro\",\"deposito\",\"sustrato\",\"ventilador_pwm\",\"polaridad\",\"prueba_fuera_de_servicio\",\"placa\",\"correccion_sht45\",\"composicion\",\"composicion_pines\",\"salidas_extra\",\"hora\",\"luz\",\"recirculacion\",\"rellenado\",\"manual\",\"nvs\",\"autoajuste_rafaga\",\"diagnostico_red\",\"ciclo\",\"correccion_sustrato\",\"cambiar_clave\",\"piezas_ausentes\"],"
       "\"ota\":{\"habilitado\":true,"
       "\"particion\":\"app1\",\"confirmado\":false}}",
       r.cuerpo.c_str());
@@ -289,7 +289,8 @@ void test_capacidades_en_info_y_en_el_txt_de_mdns() {
   JsonDocument d;
   TEST_ASSERT_TRUE(deserializeJson(d, pedir("GET", "/api/info").cuerpo) == DeserializationError::Ok);
   JsonArrayConst lista = d["capacidades"].as<JsonArrayConst>();
-  TEST_ASSERT_EQUAL(33, lista.size());
+  TEST_ASSERT_EQUAL(34, lista.size());
+  TEST_ASSERT_EQUAL_STRING(capacidad::PIEZAS_AUSENTES, lista[33].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::CONSIGNAS, lista[0].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::OTA, lista[1].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::DIAGNOSTICO, lista[2].as<const char*>());
@@ -351,7 +352,7 @@ void test_estado_con_todo_en_orden() {
                   "\"sensores\":{"
                   "\"sht45\":{\"ok\":true,\"temperatura_c\":21.4,\"humedad_pct\":91.2,"
                   "\"edad_s\":2,\"medido\":{\"temperatura_c\":21.4,\"humedad_pct\":91.2}},"
-                  "\"scd40\":{\"ok\":true,\"co2_ppm\":734,\"temperatura_c\":21.9,"
+                  "\"scd40\":{\"instalado\":true,\"ok\":true,\"co2_ppm\":734,\"temperatura_c\":21.9,"
                   "\"humedad_pct\":88.5,\"edad_s\":3,\"configurado\":true},"
                   "\"deposito\":{\"instalado\":false,\"ok\":null}},"
                   "\"control\":{\"temperatura_c\":21.4,\"humedad_pct\":91.2,\"co2_ppm\":734},") +
@@ -396,7 +397,7 @@ void test_estado_con_el_sht45_caido_da_null_y_no_ceros() {
                   "\"sensores\":{"
                   "\"sht45\":{\"ok\":false,\"temperatura_c\":null,\"humedad_pct\":null,"
                   "\"edad_s\":74,\"medido\":{\"temperatura_c\":null,\"humedad_pct\":null}},"
-                  "\"scd40\":{\"ok\":true,\"co2_ppm\":812,\"temperatura_c\":19.8,"
+                  "\"scd40\":{\"instalado\":true,\"ok\":true,\"co2_ppm\":812,\"temperatura_c\":19.8,"
                   "\"humedad_pct\":86.1,\"edad_s\":4,\"configurado\":true},"
                   "\"deposito\":{\"instalado\":false,\"ok\":null}},"
                   "\"control\":{\"temperatura_c\":null,\"humedad_pct\":null,\"co2_ppm\":812},") +
@@ -2469,6 +2470,83 @@ void test_composicion_que_no_vale_da_422_y_no_toca_nada() {
   TEST_ASSERT_TRUE(composicion.salidas[INDICE_VENTILADOR].conmutador == Conmutador::SinDeclarar);
 }
 
+// --- Piezas que la caja no lleva ---
+
+void test_composicion_declara_no_instaladas_las_de_siempre_y_el_scd40() {
+  const char* sin_niebla =
+      "{\"salidas\":{\"atomizador_a\":{\"instalada\":false},\"atomizador_b\":{\"instalada\":false}},"
+      "\"sensores\":{\"scd40\":{\"instalado\":false}}}";
+  espera_error(put_composicion(sin_niebla, nullptr), 401, "no_autorizado");
+  Respuesta r = put_composicion(sin_niebla, "Bearer clave-de-la-caja");
+  TEST_ASSERT_EQUAL(200, r.codigo);
+  JsonDocument d;
+  TEST_ASSERT_TRUE(deserializeJson(d, r.cuerpo) == DeserializationError::Ok);
+  TEST_ASSERT_TRUE(d["reinicio"].as<bool>());
+  TEST_ASSERT_FALSE(d["salidas"]["atomizador_a"]["instalada"].as<bool>());
+  TEST_ASSERT_TRUE(d["salidas"]["ventilador"]["instalada"].as<bool>());
+  TEST_ASSERT_FALSE(d["sensores"]["scd40"]["instalado"].as<bool>());
+  TEST_ASSERT_FALSE(composicion.salidas[0].instalada);
+  TEST_ASSERT_FALSE(composicion.scd40_instalado);
+  // Los ajustes no se tocan: el calentador sigue igual.
+  TEST_ASSERT_EQUAL(0, ajustes_guardados);
+  // Su pin queda libre para otra salida.
+  TEST_ASSERT_EQUAL(200, put_composicion("{\"salidas\":{\"luz\":{\"funcion\":\"luz\",\"pin\":25}}}",
+                                         "Bearer clave-de-la-caja")
+                             .codigo);
+}
+
+void test_composicion_y_ajustes_dicen_lo_mismo_del_calentador() {
+  // Quitarlo desde la composición lo guarda en los ajustes, que es donde vive.
+  Respuesta r = put_composicion("{\"salidas\":{\"calentador\":{\"instalada\":false}}}",
+                                "Bearer clave-de-la-caja");
+  TEST_ASSERT_EQUAL(200, r.codigo);
+  TEST_ASSERT_FALSE(ajustes.calentador_instalado);
+  TEST_ASSERT_FALSE(ultimos_ajustes_guardados.calentador_instalado);
+  JsonDocument d;
+  deserializeJson(d, pedir("GET", "/api/composicion").cuerpo);
+  TEST_ASSERT_FALSE(d["salidas"]["calentador"]["instalada"].as<bool>());
+  // Y desde los ajustes se ve en la composición.
+  TEST_ASSERT_EQUAL(200, put_ajustes("{\"calentador_instalado\":true}").codigo);
+  deserializeJson(d, pedir("GET", "/api/composicion").cuerpo);
+  TEST_ASSERT_TRUE(d["salidas"]["calentador"]["instalada"].as<bool>());
+  // Con su pin dado a otra salida y sin sitio donde apartarlo, los ajustes no lo reinstalan.
+  ajustes.calentador_instalado = false;
+  composicion.cuantas = 5;
+  composicion.salidas[4].id = "luz";
+  composicion.salidas[4].funcion = Funcion::Luz;
+  composicion.salidas[4].pin = 33;
+  Respuesta choque = put_ajustes("{\"calentador_instalado\":true}");
+  espera_error(choque, 422, "ajuste_invalido");
+  TEST_ASSERT_NOT_NULL(strstr(choque.cuerpo.c_str(), "calentador_instalado"));
+  TEST_ASSERT_FALSE(ajustes.calentador_instalado);
+  // Con otro pin, desde la composición, sí.
+  TEST_ASSERT_EQUAL(200, put_composicion("{\"salidas\":{\"calentador\":{\"instalada\":true,\"pin\":13}}}",
+                                         "Bearer clave-de-la-caja")
+                             .codigo);
+  TEST_ASSERT_TRUE(ajustes.calentador_instalado);
+  TEST_ASSERT_EQUAL(13, composicion.salidas[INDICE_CALENTADOR].pin);
+}
+
+void test_estado_sin_scd40_no_da_fallo_ni_lecturas() {
+  foto.scd40_instalado = false;
+  // Aunque el seguimiento lleve tiempo sin lecturas (nadie le habla).
+  foto.uptime_s += 600;
+  foto.sht45.lectura_valida(foto.uptime_s);
+  JsonDocument d;
+  TEST_ASSERT_TRUE(deserializeJson(d, pedir("GET", "/api/estado").cuerpo) == DeserializationError::Ok);
+  TEST_ASSERT_FALSE(d["sensores"]["scd40"]["instalado"].as<bool>());
+  TEST_ASSERT_FALSE(d["sensores"]["scd40"]["ok"].as<bool>());
+  TEST_ASSERT_TRUE(d["sensores"]["scd40"]["co2_ppm"].isNull());
+  TEST_ASSERT_TRUE(d["sensores"]["scd40"]["edad_s"].isNull());
+  TEST_ASSERT_FALSE(d["sensores"]["scd40"]["configurado"].as<bool>());
+  TEST_ASSERT_TRUE(d["control"]["co2_ppm"].isNull());
+  for (JsonObjectConst fallo : d["fallos"].as<JsonArrayConst>()) {
+    TEST_ASSERT_NOT_EQUAL(0, strcmp("scd40", fallo["sensor"].as<const char*>()));
+  }
+  // Y no se calibra lo que no hay.
+  espera_error(post_calibracion("{\"referencia_ppm\":480}"), 409, "no_instalado");
+}
+
 void test_composicion_solo_get_y_put() {
   espera_error(pedir("POST", "/api/composicion"), 405, "metodo_no_permitido");
 }
@@ -2760,6 +2838,17 @@ void test_manual_no_enciende_un_calentador_que_no_hay() {
   TEST_ASSERT_FALSE(manual_api.alguna());
   // Apagarlo o dejarlo en auto sí vale.
   TEST_ASSERT_EQUAL(200, put_manual("{\"calentador\":\"apagado\"}").codigo);
+}
+
+void test_manual_y_prueba_no_encienden_una_de_siempre_que_no_hay() {
+  foto.ventilador.instalado = false;
+  foto.atomizador_a.instalado = false;
+  espera_error(put_manual("{\"ventilador\":\"encendido\"}"), 409, "no_instalado");
+  espera_error(put_manual("{\"atomizador_a\":\"encendido\"}"), 409, "no_instalado");
+  TEST_ASSERT_FALSE(manual_api.alguna());
+  espera_error(post_prueba("{\"actuador\":\"ventilador\",\"duracion_s\":5}"), 409, "no_instalado");
+  espera_error(post_prueba("{\"actuador\":\"atomizador_a\",\"duracion_s\":2}"), 409,
+               "no_instalado");
 }
 
 void test_manual_otros_metodos_405_y_sin_entorno_503() {
@@ -3091,6 +3180,10 @@ int main(int, char**) {
   RUN_TEST(test_composicion_sin_contrasena_de_actualizacion);
   RUN_TEST(test_composicion_que_no_vale_da_422_y_no_toca_nada);
   RUN_TEST(test_composicion_solo_get_y_put);
+  RUN_TEST(test_composicion_declara_no_instaladas_las_de_siempre_y_el_scd40);
+  RUN_TEST(test_composicion_y_ajustes_dicen_lo_mismo_del_calentador);
+  RUN_TEST(test_estado_sin_scd40_no_da_fallo_ni_lecturas);
+  RUN_TEST(test_manual_y_prueba_no_encienden_una_de_siempre_que_no_hay);
   RUN_TEST(test_anadir_una_salida_pide_la_contrasena_y_reinicia);
   RUN_TEST(test_mover_un_pin_pide_la_contrasena);
   RUN_TEST(test_composicion_con_pines_que_no_valen_o_funciones_futuras_da_422);

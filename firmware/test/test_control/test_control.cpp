@@ -257,6 +257,93 @@ void test_quitar_el_calentador_encendido_lo_apaga_en_el_siguiente_ciclo() {
   TEST_ASSERT_EQUAL(0, repuesto.calentador.encendido_s);
 }
 
+// --- Piezas que la caja no lleva (composición) ---
+
+void test_atomizadores_no_instalados_nunca_encienden_ni_por_prueba_ni_a_mano() {
+  entradas.atomizador_a_instalado = false;
+  entradas.atomizador_b_instalado = false;
+  entradas.humedad_pct = 40.0;
+  const SalidasControl& s = avanzar(0, 400);
+  TEST_ASSERT_FALSE(s.atomizador_a.instalado);
+  espera(s.atomizador_a, false, motivo::NO_INSTALADO);
+  espera(s.atomizador_b, false, motivo::NO_INSTALADO);
+  TEST_ASSERT_EQUAL(0, s.atomizador_a.bloqueo_restante_s);
+  TEST_ASSERT_FALSE(s.atomizador_a.sin_efecto);
+  // Sin nada que nebulice no hay ráfagas que calcular.
+  TEST_ASSERT_EQUAL(0, lazo->autoajuste().rafaga_s());
+  entradas.prueba = Actuador::AtomizadorA;
+  entradas.prueba_encendida = true;
+  espera(ciclo(401).atomizador_a, false, motivo::NO_INSTALADO);
+  entradas.prueba = Actuador::Ninguno;
+  entradas.manual.modo[indice_de(Actuador::AtomizadorB)] = ModoManual::Encendido;
+  espera(ciclo(402).atomizador_b, false, motivo::NO_INSTALADO);
+  // El calentador y el ventilador, que sí están, siguen con el lazo.
+  entradas.temperatura_c = 10.0;
+  espera(ciclo(403).calentador, true, motivo::BAJO_CONSIGNA);
+}
+
+void test_solo_un_atomizador_instalado_sigue_con_sus_salvaguardas() {
+  entradas.atomizador_a_instalado = false;
+  entradas.humedad_pct = 40.0;
+  const SalidasControl& s = ciclo(0);
+  espera(s.atomizador_a, false, motivo::NO_INSTALADO);
+  espera(s.atomizador_b, true, motivo::BAJO_CONSIGNA);
+  // Tiempo máximo (120 s) y pausa, como siempre.
+  const SalidasControl& agotado = avanzar(1, 121);
+  espera(agotado.atomizador_b, false, motivo::TIEMPO_MAXIMO);
+  espera(agotado.atomizador_a, false, motivo::NO_INSTALADO);
+  // Sin SHT45 no enciende.
+  entradas.sht45_ok = false;
+  espera(avanzar(122, 500).atomizador_b, false, motivo::FALLO_SENSOR);
+}
+
+void test_ventilador_no_instalado_nunca_enciende() {
+  entradas.ventilador_instalado = false;
+  entradas.co2_ppm = 2000;
+  const SalidasControl& s = avanzar(0, 30);
+  TEST_ASSERT_FALSE(s.ventilador.instalado);
+  espera(s.ventilador, false, motivo::NO_INSTALADO);
+  TEST_ASSERT_EQUAL(0, s.ventilador_potencia_pct);
+  entradas.prueba = Actuador::Ventilador;
+  entradas.prueba_encendida = true;
+  espera(ciclo(31).ventilador, false, motivo::NO_INSTALADO);
+  entradas.prueba = Actuador::Ninguno;
+  entradas.manual.modo[indice_de(Actuador::Ventilador)] = ModoManual::Encendido;
+  espera(ciclo(32).ventilador, false, motivo::NO_INSTALADO);
+}
+
+void test_sin_scd40_declarado_no_hay_lazo_de_co2_ni_fallo_y_la_renovacion_sigue() {
+  entradas.scd40_instalado = false;
+  // Lo que quede en la lectura no se mira, ni aunque alguien lo dé por bueno.
+  entradas.scd40_ok = true;
+  entradas.co2_ppm = 5000;
+  // La renovación del arranque (60 s) y nada más.
+  espera(ciclo(0).ventilador, true, motivo::RENOVACION);
+  espera(avanzar(1, 59).ventilador, true, motivo::RENOVACION);
+  // En reposo no dice `fallo_sensor`: a la caja no le falta ningún sensor.
+  espera(ciclo(60).ventilador, false, motivo::EN_CONSIGNA);
+  entradas.scd40_ok = false;
+  espera(avanzar(61, 899).ventilador, false, motivo::EN_CONSIGNA);
+  // Y la periódica vuelve a su hora.
+  espera(ciclo(900).ventilador, true, motivo::RENOVACION);
+  espera(ciclo(960).ventilador, false, motivo::EN_CONSIGNA);
+}
+
+void test_caja_solo_con_sensor_no_enciende_nada() {
+  entradas.atomizador_a_instalado = false;
+  entradas.atomizador_b_instalado = false;
+  entradas.ventilador_instalado = false;
+  entradas.calentador_instalado = false;
+  entradas.scd40_instalado = false;
+  entradas.humedad_pct = 30.0;
+  entradas.temperatura_c = 5.0;
+  for (uint32_t t = 0; t < 2000; t++) {
+    const SalidasControl& s = ciclo(t);
+    TEST_ASSERT_FALSE(s.atomizador_a.encendido || s.atomizador_b.encendido ||
+                      s.ventilador.encendido || s.calentador.encendido);
+  }
+}
+
 // --- CO2 y renovación ---
 
 void test_co2_alto_enciende_el_ventilador_con_histeresis() {
@@ -2682,6 +2769,11 @@ int main(int, char**) {
   RUN_TEST(test_temperatura_histeresis);
   RUN_TEST(test_calentador_no_instalado_nunca_enciende);
   RUN_TEST(test_quitar_el_calentador_encendido_lo_apaga_en_el_siguiente_ciclo);
+  RUN_TEST(test_atomizadores_no_instalados_nunca_encienden_ni_por_prueba_ni_a_mano);
+  RUN_TEST(test_solo_un_atomizador_instalado_sigue_con_sus_salvaguardas);
+  RUN_TEST(test_ventilador_no_instalado_nunca_enciende);
+  RUN_TEST(test_sin_scd40_declarado_no_hay_lazo_de_co2_ni_fallo_y_la_renovacion_sigue);
+  RUN_TEST(test_caja_solo_con_sensor_no_enciende_nada);
   RUN_TEST(test_co2_alto_enciende_el_ventilador_con_histeresis);
   RUN_TEST(test_renovacion_periodica_aunque_el_co2_este_bien);
   RUN_TEST(test_renovacion_sigue_el_periodo_nuevo_sin_esperar_al_viejo);

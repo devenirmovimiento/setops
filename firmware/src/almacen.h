@@ -46,7 +46,8 @@ bool guardar_polaridad(uint8_t activas_bajo);
 // guardado. Si lo guardado no se entiende, la misma deducción sin salidas añadidas y
 // `invalida` (no se sobrescribe). Se lee en setup() antes de configurar los pines, con la
 // polaridad ya leída.
-setops::ComposicionArranque leer_composicion(uint8_t activas_bajo, int ventilador_potencia_pct);
+setops::ComposicionArranque leer_composicion(uint8_t activas_bajo, int ventilador_potencia_pct,
+                                             bool calentador_instalado);
 // Los pines de fábrica de config.h.
 setops::PinesFabrica pines_de_fabrica();
 // Guarda y relee para comprobar. No escribe si ya es la guardada.
