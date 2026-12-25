@@ -36,7 +36,7 @@ function igualesGrupo<G extends GrupoFuncion>(a: ValoresFunciones[G], b: Valores
 
 /** Lo común de los tres formularios: base editable, validación espejo, envío y mensajes. */
 function useFormularioGrupo<G extends GrupoFuncion>(grupo: G, funciones: FuncionesEstacion, maxVentilador_s?: number | null) {
-  const [resultado, accion, enviando] = useAccionFormulario<EstadoAccionFunciones>(cambiarFunciones);
+  const [resultado, accion, enviando] = useAccionFormulario<EstadoAccionFunciones>(cambiarFunciones, { casillasControladas: true });
   const editable = useBaseEditable<FuncionesEstacion, ValoresFunciones[G]>(
     funciones,
     resultado ? { marca: resultado.marca, ok: resultado.ok, valor: resultado.funciones ?? null } : null,

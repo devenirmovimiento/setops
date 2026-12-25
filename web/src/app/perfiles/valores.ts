@@ -2,8 +2,8 @@
 // un perfil que se edita o se duplica, o los de fábrica para uno nuevo. Son los textos de cada
 // campo, con coma decimal, como los escribiría la persona.
 
-import { CONSIGNAS_DE_FABRICA } from "@/lib/api-estacion/consignas";
-import { CAMPOS, esDePerfil, valoresDesde, type ConsignasPerfil } from "@/lib/consignas-formulario";
+import { CONSIGNAS_DE_FABRICA, LAZOS } from "@/lib/api-estacion/consignas";
+import { CAMPOS, esDePerfil, rutaNoRegular, valoresConLazos, type ConsignasPerfil } from "@/lib/consignas-formulario";
 import { DIA_DESDE_POR_DEFECTO_MIN, NOCHE_DESDE_POR_DEFECTO_MIN, type Perfil } from "@/lib/perfiles";
 import type { ValoresPerfil } from "./acciones";
 
@@ -12,10 +12,11 @@ function hora(min: number): string {
   return `${String(Math.floor(min / 60)).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
 }
 
-/** Los campos de un perfil de esas consignas, por su ruta y con `prefijo` delante. */
+/** Los campos de un perfil de esas consignas y sus casillas «no regular», por su ruta y con `prefijo` delante. */
 function campos(consignas: ConsignasPerfil, prefijo = ""): ValoresPerfil {
-  const valores = valoresDesde(consignas);
-  return Object.fromEntries(CAMPOS.filter(esDePerfil).map((c) => [`${prefijo}${c.ruta}`, valores[c.ruta] ?? ""]));
+  const valores = valoresConLazos(consignas);
+  const rutas = [...LAZOS.map(rutaNoRegular), ...CAMPOS.filter(esDePerfil).map((c) => c.ruta)];
+  return Object.fromEntries(rutas.map((ruta) => [`${prefijo}${ruta}`, valores[ruta] ?? ""]));
 }
 
 /**

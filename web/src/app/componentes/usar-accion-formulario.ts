@@ -48,8 +48,16 @@ export interface PropsBotonAccion {
  * `useActionState` para un formulario: lo escrito se queda si la acción responde con
  * `ok: false` (o falla) y el formulario se vacía, como siempre, cuando responde con `ok`.
  * Devuelve el estado, las propiedades del `<form>` y si se está enviando.
+ *
+ * `casillasControladas`, en los formularios cuyas casillas llevan `checked` y `onChange`: al
+ * vaciarse, el navegador las devuelve a como se cargó la página y React no lo corrige, así que se
+ * verían sin el cambio recién aplicado y el siguiente envío lo desharía. Con ella se quedan como
+ * dice su estado.
  */
-export function useAccionFormulario<E extends Respuesta>(accion: Accion<E>): [E | null, PropsFormulario, boolean] {
+export function useAccionFormulario<E extends Respuesta>(
+  accion: Accion<E>,
+  { casillasControladas = false }: { casillasControladas?: boolean } = {},
+): [E | null, PropsFormulario, boolean] {
   const [estado, despachar, enviando] = useActionState<E | null, FormData>(accion, null);
   // El formulario del último envío hecho desde aquí, hasta que llega su respuesta.
   const enviado = useRef<HTMLFormElement | null>(null);
@@ -60,8 +68,13 @@ export function useAccionFormulario<E extends Respuesta>(accion: Accion<E>): [E 
     const formulario = enviado.current;
     if (!formulario || !estado) return;
     enviado.current = null;
-    if (estado.ok && formulario.isConnected) formulario.reset();
-  }, [estado]);
+    if (!estado.ok || !formulario.isConnected) return;
+    const casillas = casillasControladas
+      ? [...formulario.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')].map((c) => [c, c.checked] as const)
+      : [];
+    formulario.reset();
+    for (const [casilla, marcada] of casillas) casilla.checked = marcada;
+  }, [estado, casillasControladas]);
 
   const onSubmit = (evento: FormEvent<HTMLFormElement>) => {
     // Otro manejador ya lo paró, o lo envía un botón con su propia acción (`formAction`).

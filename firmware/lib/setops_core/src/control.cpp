@@ -85,10 +85,12 @@ EstadoActuador decidir_manual(GuardaTiempo& guarda, const VigilanteEfecto& efect
 // `sin_agua` (solo los atomizadores, con el sensor de nivel del depósito) es otro apagado
 // más, también para la prueba de salidas: no se pide nada y el vigilante se queda como
 // estaba, porque un depósito vacío no dice nada del efecto del atomizador.
+// `regula` es false con el lazo apagado en las consignas: quien llama ya no pide nada y aquí
+// solo cambia el motivo del reposo (`sin_regular`, también si el sensor falla).
 // `sobre_techo` (solo las salidas de calor) es el techo de temperatura del manual y de la
 // prueba (TEMPERATURA_TECHO_MANUAL_C): apaga lo que pide la persona, nunca lo del lazo.
 EstadoActuador decidir_por_sensor(GuardaTiempo& guarda, VigilanteEfecto& efecto, bool sensor_ok,
-                                  bool pide, const char* motivo_parada, bool en_reposo,
+                                  bool regula, bool pide, const char* motivo_parada, bool en_reposo,
                                   bool sin_agua, bool sobre_techo, Mando mando, double valor,
                                   double subida_minima, uint32_t ahora_s, uint32_t maximo_s,
                                   uint32_t pausa_s) {
@@ -120,6 +122,7 @@ EstadoActuador decidir_por_sensor(GuardaTiempo& guarda, VigilanteEfecto& efecto,
                        : efecto.bloqueado() ? motivo::SIN_EFECTO
                        : guarda.bloqueado() ? motivo::TIEMPO_MAXIMO
                        : en_prueba          ? motivo::PRUEBA
+                       : !regula            ? motivo::SIN_REGULAR
                        : !sensor_ok         ? motivo::FALLO_SENSOR
                        : pide && en_reposo  ? motivo::REPOSO
                                             : motivo::EN_CONSIGNA;
@@ -401,6 +404,8 @@ const SalidasControl& LazoControl::actualizar(const EntradasControl& entradas,
       hay_humedad = true;
     }
   }
+  // Con el lazo de la humedad apagado, tampoco: nada nebuliza por él.
+  hay_humedad = hay_humedad && consignas.regula_humedad;
   const bool scd40_ok = entradas.scd40_instalado && entradas.scd40_ok;
   const bool con_ajuste =
       autoajuste && entradas.sht45_ok && !en_pausa && reposo > 0 && hay_humedad;
@@ -445,8 +450,12 @@ const SalidasControl& LazoControl::actualizar(const EntradasControl& entradas,
                    consignas.humedad_banda_pct);
       }
     }
-    histeresis(pide_calor_, entradas.temperatura_c, consignas.temperatura_objetivo_c,
-               consignas.temperatura_banda_c);
+    if (consignas.regula_temperatura) {
+      histeresis(pide_calor_, entradas.temperatura_c, consignas.temperatura_objetivo_c,
+                 consignas.temperatura_banda_c);
+    } else {
+      pide_calor_ = false;
+    }
   } else {
     pide_humedad_ = false;
     pide_calor_ = false;
@@ -475,7 +484,8 @@ const SalidasControl& LazoControl::actualizar(const EntradasControl& entradas,
   };
   if (entradas.atomizador_a_instalado) {
     salidas_.atomizador_a = decidir_por_sensor(
-        guarda_atomizador_a_, efecto_atomizador_a_, entradas.sht45_ok, pide_humedad_,
+        guarda_atomizador_a_, efecto_atomizador_a_, entradas.sht45_ok,
+        consignas.regula_humedad, pide_humedad_,
         motivo_parada, en_reposo, entradas.sin_agua, false,
         mando_de(entradas, Actuador::AtomizadorA), entradas.humedad_pct,
         SUBIDA_MINIMA_HUMEDAD_PCT, ahora, max_atomizadores, pausa);
@@ -484,7 +494,8 @@ const SalidasControl& LazoControl::actualizar(const EntradasControl& entradas,
   }
   if (entradas.atomizador_b_instalado) {
     salidas_.atomizador_b = decidir_por_sensor(
-        guarda_atomizador_b_, efecto_atomizador_b_, entradas.sht45_ok, pide_humedad_,
+        guarda_atomizador_b_, efecto_atomizador_b_, entradas.sht45_ok,
+        consignas.regula_humedad, pide_humedad_,
         motivo_parada, en_reposo, entradas.sin_agua, false,
         mando_de(entradas, Actuador::AtomizadorB), entradas.humedad_pct,
         SUBIDA_MINIMA_HUMEDAD_PCT, ahora, max_atomizadores, pausa);
@@ -502,7 +513,8 @@ const SalidasControl& LazoControl::actualizar(const EntradasControl& entradas,
     }
     ActuadorExtra& extra = salidas_.extras[i];
     extra.estado = decidir_por_sensor(
-        guarda_extras_[i], efecto_extras_[i], entradas.sht45_ok, pide_humedad_, motivo_parada,
+        guarda_extras_[i], efecto_extras_[i], entradas.sht45_ok,
+        consignas.regula_humedad, pide_humedad_, motivo_parada,
         en_reposo, entradas.sin_agua, false, mando_de(entradas, actuador_de_indice(SALIDAS_FIJAS + i)),
         entradas.humedad_pct, SUBIDA_MINIMA_HUMEDAD_PCT, ahora, max_atomizadores, pausa);
     atomizando = atomizando || extra.estado.encendido;
@@ -521,7 +533,8 @@ const SalidasControl& LazoControl::actualizar(const EntradasControl& entradas,
   const bool sobre_techo = entradas.sht45_ok && sobre_techo_;
   if (entradas.calentador_instalado) {
     salidas_.calentador = decidir_por_sensor(
-        guarda_calentador_, efecto_calentador_, entradas.sht45_ok, pide_calor_, motivo_parada,
+        guarda_calentador_, efecto_calentador_, entradas.sht45_ok,
+        consignas.regula_temperatura, pide_calor_, motivo_parada,
         false, false, sobre_techo, mando_de(entradas, Actuador::Calentador),
         entradas.temperatura_c, SUBIDA_MINIMA_TEMPERATURA_C, ahora,
         segundos(consignas.max_calentador_s), pausa);
@@ -538,7 +551,8 @@ const SalidasControl& LazoControl::actualizar(const EntradasControl& entradas,
       continue;
     }
     salidas_.extras[i].estado = decidir_por_sensor(
-        guarda_extras_[i], efecto_extras_[i], entradas.sht45_ok, pide_calor_, motivo_parada,
+        guarda_extras_[i], efecto_extras_[i], entradas.sht45_ok,
+        consignas.regula_temperatura, pide_calor_, motivo_parada,
         false, false, sobre_techo, mando_de(entradas, actuador_de_indice(SALIDAS_FIJAS + i)),
         entradas.temperatura_c, SUBIDA_MINIMA_TEMPERATURA_C, ahora,
         segundos(consignas.max_calentador_s), pausa);
@@ -546,7 +560,7 @@ const SalidasControl& LazoControl::actualizar(const EntradasControl& entradas,
 
   // Ventilador: extra por CO2 (solo con el SCD40 bien) más la renovación periódica,
   // que no depende de ningún sensor.
-  if (!scd40_ok || en_pausa) {
+  if (!scd40_ok || en_pausa || !consignas.regula_co2) {
     co2_alto_ = false;
   } else if (entradas.co2_ppm > consignas.co2_maximo_ppm) {
     co2_alto_ = true;
@@ -554,12 +568,14 @@ const SalidasControl& LazoControl::actualizar(const EntradasControl& entradas,
     co2_alto_ = false;
   }
 
-  bool en_renovacion = hubo_renovacion_ &&
+  bool en_renovacion = consignas.regula_renovacion && hubo_renovacion_ &&
                        ahora - renovacion_desde_s_ < segundos(consignas.renovacion_duracion_s);
   // Toca empezar otra: la primera nada más arrancar y luego una por periodo. Si el
   // ventilador está bloqueado, se queda pendiente hasta que pueda encenderse.
-  bool toca_renovar = !hubo_renovacion_ ||
-                      ahora - renovacion_desde_s_ >= segundos(consignas.renovacion_periodo_s);
+  // Sin renovación periódica no toca nunca; al volver a encenderla se hace si ya pasó el periodo.
+  bool toca_renovar = consignas.regula_renovacion &&
+                      (!hubo_renovacion_ ||
+                       ahora - renovacion_desde_s_ >= segundos(consignas.renovacion_periodo_s));
   // La pausa de mantenimiento corta también la renovación. La que estaba a medias se
   // da por no hecha, y la que tocaba sigue pendiente: al terminar se hace entera.
   if (en_pausa && en_renovacion) hubo_renovacion_ = false;
@@ -587,8 +603,9 @@ const SalidasControl& LazoControl::actualizar(const EntradasControl& entradas,
         : en_pausa           ? motivo_parada
         : guarda.bloqueado() ? motivo::TIEMPO_MAXIMO
         : en_prueba          ? motivo::PRUEBA
-        // Sin SCD40 declarado no falla ningún sensor: solo hay renovación.
-        : entradas.scd40_instalado && !scd40_ok ? motivo::FALLO_SENSOR
+        : !consignas.regula_co2 && !consignas.regula_renovacion ? motivo::SIN_REGULAR
+        // Sin SCD40 declarado, o sin límite de CO2, no falla ningún sensor: solo hay renovación.
+        : consignas.regula_co2 && entradas.scd40_instalado && !scd40_ok ? motivo::FALLO_SENSOR
                                                 : motivo::EN_CONSIGNA;
     return foto(guarda, ahora, motivo_ventilador);
   };

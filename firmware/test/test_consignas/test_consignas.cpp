@@ -44,10 +44,10 @@ void espera_error(const char* json, const char* campo, const char* motivo) {
 
 void test_fabrica_serializa_como_el_contrato() {
   TEST_ASSERT_EQUAL_STRING(
-      "{\"humedad\":{\"objetivo_pct\":90,\"banda_pct\":5},"
-      "\"co2\":{\"maximo_ppm\":800},"
-      "\"temperatura\":{\"objetivo_c\":21,\"banda_c\":1.5},"
-      "\"renovacion\":{\"periodo_s\":900,\"duracion_s\":60},"
+      "{\"humedad\":{\"objetivo_pct\":90,\"banda_pct\":5,\"regular\":true},"
+      "\"co2\":{\"maximo_ppm\":800,\"regular\":true},"
+      "\"temperatura\":{\"objetivo_c\":21,\"banda_c\":1.5,\"regular\":true},"
+      "\"renovacion\":{\"periodo_s\":900,\"duracion_s\":60,\"regular\":true},"
       "\"tiempos_maximos\":{\"atomizadores_s\":120,\"ventilador_s\":900,"
       "\"calentador_s\":600,\"pausa_s\":300}}",
       serializar_consignas(consignas_de_fabrica()).c_str());
@@ -96,10 +96,10 @@ void test_ejemplo_de_rechazo_del_contrato() {
 }
 
 void test_rangos_de_cada_campo() {
-  espera_error("{\"humedad\":{\"objetivo_pct\":59.5}}", "humedad.objetivo_pct",
-               "debe estar entre 60 y 98");
+  espera_error("{\"humedad\":{\"objetivo_pct\":29.5}}", "humedad.objetivo_pct",
+               "debe estar entre 30 y 98");
   espera_error("{\"humedad\":{\"objetivo_pct\":98.5}}", "humedad.objetivo_pct",
-               "debe estar entre 60 y 98");
+               "debe estar entre 30 y 98");
   espera_error("{\"humedad\":{\"banda_pct\":0.5}}", "humedad.banda_pct",
                "debe estar entre 1 y 10");
   espera_error("{\"humedad\":{\"banda_pct\":10.5}}", "humedad.banda_pct",
@@ -107,18 +107,18 @@ void test_rangos_de_cada_campo() {
   espera_error("{\"co2\":{\"maximo_ppm\":399}}", "co2.maximo_ppm", "debe estar entre 400 y 5000");
   espera_error("{\"co2\":{\"maximo_ppm\":5001}}", "co2.maximo_ppm",
                "debe estar entre 400 y 5000");
-  espera_error("{\"temperatura\":{\"objetivo_c\":9.9}}", "temperatura.objetivo_c",
-               "debe estar entre 10 y 30");
+  espera_error("{\"temperatura\":{\"objetivo_c\":4.9}}", "temperatura.objetivo_c",
+               "debe estar entre 5 y 30");
   espera_error("{\"temperatura\":{\"objetivo_c\":30.1}}", "temperatura.objetivo_c",
-               "debe estar entre 10 y 30");
+               "debe estar entre 5 y 30");
   espera_error("{\"temperatura\":{\"banda_c\":0.4}}", "temperatura.banda_c",
                "debe estar entre 0.5 y 5");
   espera_error("{\"temperatura\":{\"banda_c\":5.1}}", "temperatura.banda_c",
                "debe estar entre 0.5 y 5");
   espera_error("{\"renovacion\":{\"periodo_s\":59}}", "renovacion.periodo_s",
-               "debe estar entre 60 y 7200");
-  espera_error("{\"renovacion\":{\"periodo_s\":7201}}", "renovacion.periodo_s",
-               "debe estar entre 60 y 7200");
+               "debe estar entre 60 y 86400");
+  espera_error("{\"renovacion\":{\"periodo_s\":86401}}", "renovacion.periodo_s",
+               "debe estar entre 60 y 86400");
   espera_error("{\"renovacion\":{\"duracion_s\":9}}", "renovacion.duracion_s",
                "debe estar entre 10 y 600");
   espera_error("{\"renovacion\":{\"duracion_s\":601}}", "renovacion.duracion_s",
@@ -144,10 +144,10 @@ void test_rangos_de_cada_campo() {
 void test_limites_incluidos() {
   Consignas c;
   std::vector<DetalleError> errores;
-  TEST_ASSERT_TRUE(aplicar("{\"humedad\":{\"objetivo_pct\":60,\"banda_pct\":10},"
+  TEST_ASSERT_TRUE(aplicar("{\"humedad\":{\"objetivo_pct\":30,\"banda_pct\":10},"
                            "\"co2\":{\"maximo_ppm\":5000},"
                            "\"temperatura\":{\"objetivo_c\":30,\"banda_c\":2},"
-                           "\"renovacion\":{\"periodo_s\":7200,\"duracion_s\":600},"
+                           "\"renovacion\":{\"periodo_s\":86400,\"duracion_s\":600},"
                            "\"tiempos_maximos\":{\"atomizadores_s\":600,\"ventilador_s\":3600,"
                            "\"calentador_s\":1800,\"pausa_s\":1800}}",
                            c, errores));
@@ -211,10 +211,10 @@ void test_redondeo_al_paso() {
   TEST_ASSERT_EQUAL_DOUBLE(21.4, c.temperatura_objetivo_c);
   TEST_ASSERT_EQUAL_DOUBLE(1.3, c.temperatura_banda_c);
   TEST_ASSERT_EQUAL_STRING(
-      "{\"humedad\":{\"objetivo_pct\":91.5,\"banda_pct\":2.5},"
-      "\"co2\":{\"maximo_ppm\":800},"
-      "\"temperatura\":{\"objetivo_c\":21.4,\"banda_c\":1.3},"
-      "\"renovacion\":{\"periodo_s\":900,\"duracion_s\":60},"
+      "{\"humedad\":{\"objetivo_pct\":91.5,\"banda_pct\":2.5,\"regular\":true},"
+      "\"co2\":{\"maximo_ppm\":800,\"regular\":true},"
+      "\"temperatura\":{\"objetivo_c\":21.4,\"banda_c\":1.3,\"regular\":true},"
+      "\"renovacion\":{\"periodo_s\":900,\"duracion_s\":60,\"regular\":true},"
       "\"tiempos_maximos\":{\"atomizadores_s\":120,\"ventilador_s\":900,"
       "\"calentador_s\":600,\"pausa_s\":300}}",
       serializar_consignas(c).c_str());
@@ -336,6 +336,162 @@ void test_validar_detecta_valores_imposibles() {
       tiene_error(errores, "tiempos_maximos.calentador_s", "debe estar entre 60 y 1800"));
 }
 
+// --- Lazos que se pueden apagar y rangos para plantas (0.32.0) ---
+
+namespace {
+
+Consignas con(const char* json) {
+  Consignas c = consignas_de_fabrica();
+  std::vector<DetalleError> errores;
+  TEST_ASSERT_TRUE_MESSAGE(aplicar(json, c, errores), json);
+  return c;
+}
+
+// Las reglas con las que el firmware 0.31.0 leía las consignas de la NVS, copiadas aquí a
+// propósito: un campo desconocido o un valor fuera de estos rangos tiraba todas a las de fábrica.
+bool las_entiende_el_0_31_0(const std::string& texto) {
+  struct Rango { const char* grupo; const char* campo; double minimo; double maximo; };
+  const Rango rangos[] = {
+      {"humedad", "objetivo_pct", 60, 98},          {"humedad", "banda_pct", 1, 10},
+      {"co2", "maximo_ppm", 400, 5000},             {"temperatura", "objetivo_c", 10, 30},
+      {"temperatura", "banda_c", 0.5, 5},           {"renovacion", "periodo_s", 60, 7200},
+      {"renovacion", "duracion_s", 10, 600},        {"tiempos_maximos", "atomizadores_s", 10, 600},
+      {"tiempos_maximos", "ventilador_s", 30, 3600}, {"tiempos_maximos", "calentador_s", 60, 1800},
+      {"tiempos_maximos", "pausa_s", 30, 1800}};
+  JsonDocument d;
+  if (deserializeJson(d, texto) != DeserializationError::Ok) return false;
+  for (JsonPairConst grupo : d.as<JsonObjectConst>()) {
+    for (JsonPairConst campo : grupo.value().as<JsonObjectConst>()) {
+      bool vale = false;
+      for (const Rango& r : rangos) {
+        if (grupo.key() != r.grupo || campo.key() != r.campo) continue;
+        double v = campo.value().as<double>();
+        vale = campo.value().is<double>() && v >= r.minimo && v <= r.maximo;
+      }
+      if (!vale) return false;
+    }
+  }
+  double h = d["humedad"]["objetivo_pct"], hb = d["humedad"]["banda_pct"];
+  double t = d["temperatura"]["objetivo_c"], tb = d["temperatura"]["banda_c"];
+  int periodo = d["renovacion"]["periodo_s"], duracion = d["renovacion"]["duracion_s"];
+  int ventilador = d["tiempos_maximos"]["ventilador_s"];
+  return h + hb <= 99 && h - hb >= 50 && t + tb <= 32 && duracion < periodo &&
+         duracion <= ventilador;
+}
+
+// Lo que deja en la NVS guardar unas consignas y lo que lee después este firmware.
+Consignas guardar_y_leer(const Consignas& c) {
+  Consignas leidas = consignas_de_fabrica();
+  TEST_ASSERT_TRUE(consignas_desde_texto(serializar_para_anterior(c), leidas));
+  aplicar_exactas(serializar_exactas(c), leidas);
+  return leidas;
+}
+
+const char* const LECHUGA =
+    "{\"humedad\":{\"objetivo_pct\":50},\"temperatura\":{\"objetivo_c\":18.3},"
+    "\"co2\":{\"maximo_ppm\":1200}}";
+const char* const TODO_APAGADO =
+    "{\"humedad\":{\"regular\":false},\"co2\":{\"regular\":false},"
+    "\"temperatura\":{\"regular\":false},\"renovacion\":{\"regular\":false}}";
+
+}  // namespace
+
+void test_se_puede_fijar_una_humedad_del_50_por_ciento() {
+  Consignas c = con(LECHUGA);
+  TEST_ASSERT_EQUAL_DOUBLE(50, c.humedad_objetivo_pct);
+  espera_error("{\"humedad\":{\"objetivo_pct\":30,\"banda_pct\":10.5}}", "humedad.banda_pct",
+               "debe estar entre 1 y 10");
+  TEST_ASSERT_EQUAL_DOUBLE(5, con("{\"temperatura\":{\"objetivo_c\":5,\"banda_c\":5}}")
+                                  .temperatura_objetivo_c);
+}
+
+void test_los_techos_de_temperatura_no_han_subido() {
+  espera_error("{\"temperatura\":{\"objetivo_c\":30.1}}", "temperatura.objetivo_c",
+               "debe estar entre 5 y 30");
+  espera_error("{\"temperatura\":{\"objetivo_c\":30,\"banda_c\":2.1}}", "temperatura",
+               "objetivo_c + banda_c debe ser como mucho 32 (es 32.1)");
+  // Con el lazo apagado los valores se validan igual: volver a encenderlo no los descubre.
+  espera_error("{\"temperatura\":{\"regular\":false,\"objetivo_c\":31}}",
+               "temperatura.objetivo_c", "debe estar entre 5 y 30");
+}
+
+void test_cada_lazo_se_apaga_por_separado_y_conserva_sus_valores() {
+  Consignas c = con("{\"humedad\":{\"regular\":false}}");
+  TEST_ASSERT_FALSE(c.regula_humedad);
+  TEST_ASSERT_TRUE(c.regula_co2 && c.regula_temperatura && c.regula_renovacion);
+  TEST_ASSERT_EQUAL_DOUBLE(90, c.humedad_objetivo_pct);
+  TEST_ASSERT_FALSE(con("{\"co2\":{\"regular\":false}}").regula_co2);
+  TEST_ASSERT_FALSE(con("{\"temperatura\":{\"regular\":false}}").regula_temperatura);
+  c = con("{\"renovacion\":{\"regular\":false}}");
+  TEST_ASSERT_FALSE(c.regula_renovacion);
+  TEST_ASSERT_TRUE(c.regula_humedad && c.regula_co2 && c.regula_temperatura);
+}
+
+void test_regular_solo_admite_un_booleano_y_en_los_cuatro_lazos() {
+  espera_error("{\"humedad\":{\"regular\":0}}", "humedad.regular", "debe ser true o false");
+  espera_error("{\"co2\":{\"regular\":\"no\"}}", "co2.regular", "debe ser true o false");
+  espera_error("{\"renovacion\":{\"regular\":null}}", "renovacion.regular",
+               "debe ser true o false");
+  espera_error("{\"tiempos_maximos\":{\"regular\":false}}", "tiempos_maximos.regular",
+               "campo desconocido");
+}
+
+void test_volver_a_un_firmware_anterior_no_pierde_las_consignas() {
+  const char* const casos[] = {
+      "{}", LECHUGA, TODO_APAGADO,
+      "{\"humedad\":{\"objetivo_pct\":30,\"banda_pct\":10},"
+      "\"temperatura\":{\"objetivo_c\":5,\"banda_c\":5},"
+      "\"renovacion\":{\"periodo_s\":86400,\"duracion_s\":600}}"};
+  for (const char* json : casos) {
+    Consignas c = con(json);
+    TEST_ASSERT_TRUE_MESSAGE(las_entiende_el_0_31_0(serializar_para_anterior(c)), json);
+    // Y este firmware vuelve a leer exactamente lo que se guardó.
+    TEST_ASSERT_TRUE_MESSAGE(mismas_consignas(c, guardar_y_leer(c)), json);
+  }
+  // El texto de la API, en la clave de siempre, sí lo habría perdido todo.
+  TEST_ASSERT_FALSE(las_entiende_el_0_31_0(serializar_consignas(con(LECHUGA))));
+}
+
+void test_el_firmware_anterior_se_queda_con_lo_mas_parecido() {
+  Consignas c = consignas_para_anterior(con(LECHUGA));
+  TEST_ASSERT_EQUAL_DOUBLE(60, c.humedad_objetivo_pct);
+  TEST_ASSERT_EQUAL_DOUBLE(5, c.humedad_banda_pct);
+  // Lo que ya entendía no cambia.
+  TEST_ASSERT_EQUAL_DOUBLE(18.3, c.temperatura_objetivo_c);
+  TEST_ASSERT_EQUAL(1200, c.co2_maximo_ppm);
+  // Un lazo apagado, a lo que menos hace actuar a su salida.
+  c = consignas_para_anterior(con(TODO_APAGADO));
+  TEST_ASSERT_EQUAL_DOUBLE(60, c.humedad_objetivo_pct);
+  TEST_ASSERT_EQUAL_DOUBLE(10, c.humedad_banda_pct);
+  TEST_ASSERT_EQUAL_DOUBLE(10, c.temperatura_objetivo_c);
+  TEST_ASSERT_EQUAL_DOUBLE(5, c.temperatura_banda_c);
+  TEST_ASSERT_EQUAL(5000, c.co2_maximo_ppm);
+  TEST_ASSERT_EQUAL(7200, c.renovacion_periodo_s);
+  TEST_ASSERT_EQUAL(10, c.renovacion_duracion_s);
+}
+
+void test_unas_consignas_de_antes_se_guardan_como_antes() {
+  Consignas c = consignas_de_fabrica();
+  TEST_ASSERT_EQUAL_STRING("", serializar_exactas(c).c_str());
+  TEST_ASSERT_EQUAL(std::string::npos, serializar_para_anterior(c).find("regular"));
+}
+
+void test_si_un_firmware_anterior_cambio_las_consignas_mandan_las_suyas() {
+  Consignas c = con(LECHUGA);
+  std::string exactas = serializar_exactas(c);
+  Consignas suyas = consignas_para_anterior(c);
+  suyas.humedad_objetivo_pct = 85;
+  Consignas leidas = suyas;
+  TEST_ASSERT_FALSE(aplicar_exactas(exactas, leidas));
+  TEST_ASSERT_TRUE(mismas_consignas(suyas, leidas));
+  // Unas exactas corruptas o que no valen tampoco tocan nada.
+  leidas = consignas_para_anterior(c);
+  TEST_ASSERT_FALSE(aplicar_exactas("", leidas));
+  TEST_ASSERT_FALSE(aplicar_exactas("{\"huella\":", leidas));
+  TEST_ASSERT_FALSE(aplicar_exactas("{\"huella\":1,\"consignas\":{}}", leidas));
+  TEST_ASSERT_EQUAL_DOUBLE(60, leidas.humedad_objetivo_pct);
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_fabrica_serializa_como_el_contrato);
@@ -358,5 +514,13 @@ int main(int, char**) {
   RUN_TEST(test_consignas_guardadas_por_un_firmware_anterior_apartan_la_rafaga);
   RUN_TEST(test_consignas_guardadas_sin_rafaga_no_traen_antigua);
   RUN_TEST(test_validar_detecta_valores_imposibles);
+  RUN_TEST(test_se_puede_fijar_una_humedad_del_50_por_ciento);
+  RUN_TEST(test_los_techos_de_temperatura_no_han_subido);
+  RUN_TEST(test_cada_lazo_se_apaga_por_separado_y_conserva_sus_valores);
+  RUN_TEST(test_regular_solo_admite_un_booleano_y_en_los_cuatro_lazos);
+  RUN_TEST(test_volver_a_un_firmware_anterior_no_pierde_las_consignas);
+  RUN_TEST(test_el_firmware_anterior_se_queda_con_lo_mas_parecido);
+  RUN_TEST(test_unas_consignas_de_antes_se_guardan_como_antes);
+  RUN_TEST(test_si_un_firmware_anterior_cambio_las_consignas_mandan_las_suyas);
   return UNITY_END();
 }

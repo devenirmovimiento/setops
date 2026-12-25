@@ -75,6 +75,7 @@ import {
   temperaturaSustrato,
   type FuncionSalida,
 } from "./api-estacion/tipos";
+import { regula } from "./api-estacion/consignas";
 import { funcionDe } from "./api-estacion/composicion";
 import { reglasCalladas } from "./alertas-calladas";
 import { sqlFraccionAnadidas, tieneSalidasAnadidas } from "./historico";
@@ -963,21 +964,22 @@ export class MotorAlertas {
       // Sin lectura (sensor caído) no hay veredicto: una alerta activa no se da por resuelta.
       if (humedad_pct !== null) {
         evaluadas.add("humedad");
-        const fuera = fueraDeBanda(humedad_pct, consignas.humedad.objetivo_pct, consignas.humedad.banda_pct, "%");
+        // Con su lazo apagado la medida es informativa: veredicto sin condición.
+        const fuera = regula(consignas, "humedad") && fueraDeBanda(humedad_pct, consignas.humedad.objetivo_pct, consignas.humedad.banda_pct, "%");
         if (fuera) {
           condiciones.push({ regla: "humedad", clave: "", gravedad: "aviso", titulo: "humedad fuera de consigna", mensaje: `Humedad ${fuera}` });
         }
       }
       if (temperatura_c !== null) {
         evaluadas.add("temperatura");
-        const fuera = fueraDeBanda(temperatura_c, consignas.temperatura.objetivo_c, consignas.temperatura.banda_c, "°C");
+        const fuera = regula(consignas, "temperatura") && fueraDeBanda(temperatura_c, consignas.temperatura.objetivo_c, consignas.temperatura.banda_c, "°C");
         if (fuera) {
           condiciones.push({ regla: "temperatura", clave: "", gravedad: "aviso", titulo: "temperatura fuera de consigna", mensaje: `Temperatura ${fuera}` });
         }
       }
       if (co2_ppm !== null) {
         evaluadas.add("co2");
-        if (co2_ppm > consignas.co2.maximo_ppm) {
+        if (regula(consignas, "co2") && co2_ppm > consignas.co2.maximo_ppm) {
           condiciones.push({
             regla: "co2",
             clave: "",

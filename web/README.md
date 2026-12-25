@@ -2606,7 +2606,7 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
 
   Sin ids de la base. `noche` es `null` si el perfil no tiene variante; sus horas van en minutos
   desde la medianoche y sus `consignas` tienen los mismos campos que las de día (en el ejemplo,
-  abreviadas). `exportado_en` es informativa. «Importar» (`?panel=importar-perfiles`, acción
+  abreviadas). Un grupo que el perfil no regula lleva además `"regular": false`. `exportado_en` es informativa. «Importar» (`?panel=importar-perfiles`, acción
   `importarPaquete`, con sesión y rechazada en la demo, donde el panel lo avisa) va en dos pasos
   con la misma acción, así que funciona sin JavaScript: primero sube el archivo y no guarda
   nada; más de 256 KB, un JSON roto, otro formato, otra versión, más de 200 perfiles, dos con el
@@ -4556,6 +4556,7 @@ npm run simulador -- --sonda-sustrato --sin-correccion-sustrato  # firmware ante
 npm run simulador -- --sin-rafagas-caja    # firmware anterior al 0.29.0: la ráfaga y el reposo en las consignas (capacidad rafagas), no en los ajustes
 npm run simulador -- --sin-cambiar-clave   # firmware anterior al 0.30.0: sin PUT /api/clave (cambiar o quitar la contraseña de actualización)
 npm run simulador -- --sin-piezas-ausentes # firmware anterior al 0.31.0: los atomizadores, el ventilador y el SCD40 existen siempre
+npm run simulador -- --sin-lazos-apagables # firmware anterior al 0.32.0: consignas sin «regular» y con los rangos de antes
 npm run simulador -- --sin-atomizadores    # la primera caja no lleva los dos atomizadores de siempre: sin niebla, ráfagas ni autoajuste
 npm run simulador -- --sin-ventilador      # la primera caja no lleva el ventilador de siempre: no enciende nunca y su GPIO queda libre
 npm run simulador -- --sin-scd40           # la primera caja no lleva sensor de CO₂: sin fallo scd40 ni lazo de CO₂; la renovación sigue
@@ -4595,6 +4596,10 @@ arranca con la de fábrica y el fallo `composicion`. Con la capacidad `piezas_au
 ajustes) y hace lo que el firmware: lo no instalado va apagado con `no_instalado`, no admite
 prueba ni modo manual (`409`), no da fallo y deja libre su pin; sin ningún atomizador no hay
 ráfagas ni autoajuste; sin SCD40 no hay fallo `scd40` ni lazo de CO₂ y la renovación sigue.
+Con la capacidad `lazos_apagables` (firmware 0.32.0; sin ella con `--sin-lazos-apagables`) no
+enciende las salidas de un lazo con `regular: false` (`sin_regular`), y unas consignas guardadas
+que un firmware anterior no entendería las lee como las dejó el 0.32.0 para él
+(`simulador/lazos-apagables.ts`).
 `--sin-atomizadores`, `--sin-ventilador` y `--sin-scd40` arrancan así la primera caja si no
 tiene otra composición guardada. Con
 `--sin-persistencia` arranca siempre con los de fábrica.

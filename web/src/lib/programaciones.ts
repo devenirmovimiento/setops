@@ -30,7 +30,7 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import { ErrorEstacion } from "./api-estacion/cliente";
-import { combinarYValidar } from "./api-estacion/consignas";
+import { cambioParaCaja, combinarYValidar } from "./api-estacion/consignas";
 import type { Consignas, ConsignasParciales } from "./api-estacion/tipos";
 import { mensajeDeDetalle } from "./consignas-formulario";
 import {
@@ -386,7 +386,7 @@ export class Planificador {
     // Solo los grupos del perfil: nunca tiempos_maximos. Con ciclo día y noche, los del
     // tramo en que cae el cambio.
     const tramo = tramoDelPerfil(perfil, ahora, this.opciones.zona ?? zonaHoraria());
-    const cambio: ConsignasParciales = structuredClone(consignasDelTramo(perfil, tramo?.tramo ?? "dia"));
+    const delPerfil: ConsignasParciales = consignasDelTramo(perfil, tramo?.tramo ?? "dia");
     try {
       // Con la misma base que el resto de la vuelta (el token de la estación está en ella).
       const cliente = clienteDe(
@@ -406,6 +406,7 @@ export class Planificador {
         await plan.aplicar();
         nuevas = tramo?.tramo === "noche" && plan.noche ? plan.noche : plan.dia;
       } else {
+        const cambio = cambioParaCaja(actuales, delPerfil);
         const previa = combinarYValidar(actuales, cambio);
         if (!previa.ok) throw new FalloDefinitivo(`la estación no admite el perfil (${previa.detalles.map(mensajeDeDetalle).join("; ")})`);
         // Se ha podido cancelar mientras se esperaba a la estación.

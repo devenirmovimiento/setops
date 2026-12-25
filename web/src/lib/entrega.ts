@@ -31,7 +31,8 @@ import {
   type IdActuador,
   type InfoEstacion,
 } from "./api-estacion/tipos";
-import { camposDe, formatearValor } from "./consignas-formulario";
+import { esLazo, regula } from "./api-estacion/consignas";
+import { CAMPOS, CONMUTADORES, camposDe, etiquetaDe, formatearValor } from "./consignas-formulario";
 import { db as dbCompartida } from "./db";
 import { anotarEvento } from "./eventos";
 import { compararVersiones } from "./firmware-disponible";
@@ -307,6 +308,11 @@ export function lineasAjustes(a: Ajustes): LineaFicha[] {
 /** Las consignas para la ficha, con su unidad. */
 export function lineasConsignas(c: Partial<Consignas>): LineaFicha[] {
   return camposDe(c).flatMap((campo) => {
+    // Un lazo apagado: una línea que lo dice, en lugar de unos valores que no actúan.
+    if (esLazo(campo.grupo) && !regula(c, campo.grupo)) {
+      const primero = CAMPOS.find((x) => x.grupo === campo.grupo) === campo;
+      return primero ? [{ termino: etiquetaDe(campo.grupo), valor: CONMUTADORES[campo.grupo].apagado }] : [];
+    }
     const v = (c[campo.grupo] as Record<string, unknown> | undefined)?.[campo.campo];
     return typeof v === "number" ? [{ termino: campo.etiqueta, valor: `${formatearValor(v)} ${campo.unidad}`.trim() }] : [];
   });

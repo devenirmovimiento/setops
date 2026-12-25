@@ -31,7 +31,7 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import type { ClienteEstacion } from "./api-estacion/cliente";
-import { combinarYValidar, mismasConsignas } from "./api-estacion/consignas";
+import { LAZOS, cambioParaCaja, combinarYValidar, mismasConsignas, regula } from "./api-estacion/consignas";
 import { CAPACIDADES, fueraDeServicio, type CicloPlaca, type Consignas, type DetalleError, type FuncionesParciales } from "./api-estacion/tipos";
 import { mensajeDeDetalle, type ConsignasPerfil } from "./consignas-formulario";
 import { buscarCultivo } from "./cultivos";
@@ -115,7 +115,7 @@ export function coinciden(actuales: Consignas, deseadas: ConsignasPerfil): boole
     [actuales.renovacion.duracion_s, deseadas.renovacion.duracion_s],
   ];
   // El paso más fino de la API es 0,1: lo que difiere menos es redondeo.
-  return pares.every(([a, b]) => Math.abs(a - b) < 0.01);
+  return pares.every(([a, b]) => Math.abs(a - b) < 0.01) && LAZOS.every((l) => regula(actuales, l) === regula(deseadas, l));
 }
 
 /** Fila de la tabla `ciclos`: el perfil en vigor en una caja y por dónde va su ciclo. */
@@ -265,12 +265,12 @@ export async function prepararPerfilEnPlaca(
   const dia = leido?.dia ?? (await cliente.consignasDeDia());
   const enPlaca = leido?.ciclo ?? (await cliente.funciones()).ciclo;
   if (!enPlaca) throw new Error("la estación anuncia el ciclo día y noche pero /api/funciones no trae el grupo ciclo");
-  const deDia = combinarYValidar(dia, perfil.consignas);
+  const deDia = combinarYValidar(dia, cambioParaCaja(dia, perfil.consignas));
   if (!deDia.ok) return { ok: false, tramo: "dia", detalles: deDia.detalles };
   let noche: Consignas | null = null;
   let cambioCiclo: NonNullable<FuncionesParciales["ciclo"]> | null = null;
   if (conCiclo(perfil)) {
-    const deNoche = combinarYValidar(deDia.consignas, perfil.noche.consignas);
+    const deNoche = combinarYValidar(deDia.consignas, cambioParaCaja(dia, perfil.noche.consignas));
     if (!deNoche.ok) return { ok: false, tramo: "noche", detalles: deNoche.detalles };
     noche = deNoche.consignas;
     const igual =
@@ -289,7 +289,7 @@ export async function prepararPerfilEnPlaca(
   } else if (enPlaca.activo) {
     cambioCiclo = { activo: false };
   }
-  const cambioDia = coinciden(dia, perfil.consignas) ? null : structuredClone(perfil.consignas);
+  const cambioDia = coinciden(dia, perfil.consignas) ? null : cambioParaCaja(dia, perfil.consignas);
   return {
     ok: true,
     dia: deDia.consignas,
@@ -457,7 +457,8 @@ export async function revisarCiclos(opciones: OpcionesCiclos): Promise<Resultado
       }
       let nuevas = actuales;
       if (!ok) {
-        const previa = combinarYValidar(actuales, deseadas);
+        const cambio = cambioParaCaja(actuales, deseadas);
+        const previa = combinarYValidar(actuales, cambio);
         if (!previa.ok) {
           const motivo = `la estación no admite las consignas de ${tramo.tramo === "dia" ? "día" : "noche"} (${previa.detalles.map(mensajeDeDetalle).join("; ")})`;
           db.prepare("UPDATE ciclos SET fallo = ?, fallo_inicio = ?, actualizado_en = ? WHERE estacion_id = ?").run(
@@ -479,7 +480,7 @@ export async function revisarCiclos(opciones: OpcionesCiclos): Promise<Resultado
           );
           continue;
         }
-        nuevas = await cliente.cambiarConsignas(structuredClone(deseadas));
+        nuevas = await cliente.cambiarConsignas(cambio);
         opciones.alAplicar?.(estacion.id, nuevas);
         resultado.aplicados.push(estacion.id);
       } else {

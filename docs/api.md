@@ -189,6 +189,7 @@ para que la web no tenga que deducirlo de `version`:
 | `nvs` | El grupo `nvs` de `GET /api/placa` (entradas usadas y libres de la NVS y el último error al escribir en ella) y, en los `500 error_interno` por no poder guardar, el código del ESP-IDF en `detalles` como `{"campo": "nvs", "motivo": "ESP_ERR_…"}` (desde el 0.22.0) |
 | `cambiar_clave` | `PUT /api/clave` (desde el 0.30.0): cambiar o quitar la contraseña de actualización con la actual, sin pasar por el portal. Sin ella la ruta responde `404` y la contraseña solo se cambia o se quita en el portal de configuración (botón BOOT 3 s) |
 | `piezas_ausentes` | Piezas que la caja no lleva (desde el 0.31.0): `PUT /api/composicion` admite `instalada` también en las cuatro salidas de siempre y `sensores.scd40.instalado`, y `GET /api/estado` trae `sensores.scd40.instalado`. Lo no instalado no se conmuta nunca, no da fallo y deja libre su pin (ver «Piezas que la caja no lleva»). Sin ella los atomizadores, el ventilador y el SCD40 existen siempre: `PUT /api/composicion` responde `422` a esos campos y una caja sin SCD40 lleva siempre el fallo `scd40` |
+| `lazos_apagables` | Lazos que se apagan desde las consignas (desde el 0.32.0): `regular` en `humedad`, `co2`, `temperatura` y `renovacion` de `/api/consignas` y de `ciclo.noche`, el motivo `sin_regular` y los rangos para plantas (ver «Lazos que se pueden apagar»). Sin ella `regular` es un campo desconocido (`422`) y los rangos son los de antes («Rangos válidos») |
 
 Reglas:
 
@@ -466,6 +467,7 @@ la bomba de rellenado tienen además los suyos (abajo).
 | `manual` | encendido o apagado | La salida está en modo manual (`PUT /api/manual`): encendida o apagada porque lo ha pedido una persona, no el lazo. `no_instalado` y `pausa` mandan sobre él en los dos modos; `sin_agua` (atomizadores), `fallo_sensor` (atomizadores y calentador, sin el SHT45) y `sobretemperatura` (calentador), cuando la salida está en `encendido`; él manda sobre `fuera_de_servicio`, `tiempo_maximo`, `sin_efecto` y `prueba`. Solo con la capacidad `manual` |
 | `sobretemperatura` | apagado | Calentador (o un calentador añadido) encendido a mano (`PUT /api/manual`) o por una prueba de salida, apagado porque el SHT45 marca más del techo de 35 °C; vuelve a encender lo pedido por debajo de 34 °C (ver «Techo de temperatura» en las salvaguardas). Manda sobre `manual` y `prueba` con la salida pedida encendida y sobre los bloqueos; `pausa`, `fallo_sensor` y, en una prueba, `fuera_de_servicio` mandan sobre él. Nunca con el lazo en automático. Desde el 0.24.0 |
 | `fallo_sensor` | apagado | Falta el sensor del que depende. En el ventilador, apagado entre renovaciones con el SCD40 caído (con el SCD40 declarado sin instalar, `en_consigna`). En la bomba de rellenado, la caja no tiene el flotador activado (`deposito_sensor`) |
+| `sin_regular` | apagado | Las consignas apagan su lazo (`regular: false`): atomizadores con `humedad`, calentador con `temperatura` y ventilador con `co2` y `renovacion` apagados a la vez (con uno de los dos encendido, `en_consigna`). Manda sobre `fallo_sensor`, `reposo` y `en_consigna`; los demás motivos de apagado mandan sobre él. No es un fallo. Solo con la capacidad `lazos_apagables` |
 | `horario` | encendido | Luz dentro de su horario (`luz` de `/api/funciones`). Solo con la capacidad `luz` |
 | `fuera_de_horario` | apagado | Luz fuera de su horario. Solo con la capacidad `luz` |
 | `sin_hora` | apagado | Luz sin hora de pared en la placa (`PUT /api/hora`): queda apagada hasta que la web se la ponga. Solo con la capacidad `luz` |
@@ -1043,18 +1045,22 @@ Host: setops-caja1.local
 {
   "humedad": {
     "objetivo_pct": 90,
-    "banda_pct": 5
+    "banda_pct": 5,
+    "regular": true
   },
   "co2": {
-    "maximo_ppm": 800
+    "maximo_ppm": 800,
+    "regular": true
   },
   "temperatura": {
     "objetivo_c": 21,
-    "banda_c": 1.5
+    "banda_c": 1.5,
+    "regular": true
   },
   "renovacion": {
     "periodo_s": 900,
-    "duracion_s": 60
+    "duracion_s": 60,
+    "regular": true
   },
   "tiempos_maximos": {
     "atomizadores_s": 120,
@@ -1120,26 +1126,82 @@ Host: setops-caja1.local
 Valores de fábrica: los del ejemplo, pensados para fructificación de gírgola
 (*Pleurotus*).
 
+#### Lazos que se pueden apagar
+
+Con la capacidad `lazos_apagables` (desde el 0.32.0) cada grupo lleva `regular`, de fábrica
+`true`. Con `false` la caja **no regula** esa variable: la mide y la da en `/api/estado`, pero
+ninguna salida enciende por ella.
+
+| Grupo | Con `regular: false` |
+|---|---|
+| `humedad` | Los atomizadores no nebulizan (motivo `sin_regular`); no hay ráfagas ni autoajuste |
+| `co2` | Sin límite de CO₂: el ventilador solo hace la renovación periódica |
+| `temperatura` | El calentador no enciende (motivo `sin_regular`) |
+| `renovacion` | Sin renovación periódica, tampoco la del arranque: el ventilador solo enciende por el CO₂ |
+
+- Vale igual para las salidas añadidas de esa función, y por separado de día y de noche:
+  `ciclo.noche` lleva los suyos.
+- Los demás campos del grupo se conservan y se validan igual, para cuando se vuelva a encender.
+  Al volver a `true` se decide de nuevo desde apagado; la renovación, si ya pasó su periodo,
+  empieza en el momento.
+- **Solo quita encendidos.** Los tiempos máximos, las pausas de seguridad y los bloqueos en curso
+  siguen contando, y los sensores se siguen vigilando (un SHT45 caído sigue siendo un fallo). La
+  prueba de salidas y el modo manual funcionan como siempre, con sus mismos límites.
+- No es lo mismo que no llevar la pieza («Piezas que la caja no lleva»): aquí la salida sigue
+  instalada y su pin, ocupado.
+
+La web trata la medida de un lazo apagado como **solo informativa**: sin franja ni estado frente
+a la consigna, sin alerta por estar fuera de ella y sin contar en el «tiempo en consigna».
+
+#### Volver a un firmware anterior al 0.32.0
+
+Un firmware anterior no entiende `regular` ni los rangos nuevos, y unas consignas guardadas que
+no valen las cambia por las de fábrica (90 % de humedad: la caja nebulizaría). Para que no pase,
+el 0.32.0 guarda en la clave `consignas` de la NVS, y en `ciclo.noche` de `funciones`, unas que
+**cualquier firmware anterior admite**, y las exactas aparte (claves `consig_exac` y `noche_exac`,
+solo si difieren). Al volver al 0.31.0 la caja sigue con las suyas, salvo lo que ese firmware no
+sabe hacer:
+
+| Consigna en el 0.32.0 | Con la que regula el firmware anterior |
+|---|---|
+| Humedad objetivo por debajo del 60 % | 60 %, con la misma banda |
+| Temperatura objetivo por debajo de 10 °C | 10 °C, con la misma banda |
+| Renovación cada más de 7200 s | Cada 7200 s |
+| `humedad.regular: false` | 60 ± 10 %: solo nebuliza por debajo del 50 % |
+| `co2.regular: false` | Máximo de 5000 ppm |
+| `temperatura.regular: false` | 10 ± 5 °C: solo calienta por debajo de 5 °C |
+| `renovacion.regular: false` | 10 s cada 7200 s |
+
+Es decir: **un lazo apagado se vuelve a encender**, con los valores que menos lo mueven. Si en
+esa caja no puede encender ni así, declárala sin la pieza antes de volver, o desconéctala. Al
+actualizar otra vez al 0.32.0 se recuperan las exactas, salvo que mientras tanto alguien cambiara
+las consignas con el firmware anterior: entonces mandan esas.
+
 #### Rangos válidos
 
 | Campo | Tipo | Mín. | Máx. | Paso |
 |---|---|---|---|---|
-| `humedad.objetivo_pct` | número | 60 | 98 | 0,5 |
+| `humedad.objetivo_pct` | número | 30 | 98 | 0,5 |
 | `humedad.banda_pct` | número | 1 | 10 | 0,5 |
 | `co2.maximo_ppm` | entero | 400 | 5000 | 1 |
-| `temperatura.objetivo_c` | número | 10 | 30 | 0,1 |
+| `temperatura.objetivo_c` | número | 5 | 30 | 0,1 |
 | `temperatura.banda_c` | número | 0,5 | 5 | 0,1 |
-| `renovacion.periodo_s` | entero | 60 | 7200 | 1 |
+| `renovacion.periodo_s` | entero | 60 | 86400 | 1 |
 | `renovacion.duracion_s` | entero | 10 | 600 | 1 |
 | `tiempos_maximos.atomizadores_s` | entero | 10 | 600 | 1 |
 | `tiempos_maximos.ventilador_s` | entero | 30 | 3600 | 1 |
 | `tiempos_maximos.calentador_s` | entero | 60 | 1800 | 1 |
 | `tiempos_maximos.pausa_s` | entero | 30 | 1800 | 1 |
+| `humedad`, `co2`, `temperatura` y `renovacion`: `regular` | booleano | | | |
+
+Sin la capacidad `lazos_apagables` (antes del 0.32.0) la humedad objetivo empieza en 60, la
+temperatura objetivo en 10, el periodo de la renovación acaba en 7200, `objetivo_pct − banda_pct`
+tiene que ser como mínimo 50 y no existe `regular`.
 
 Reglas entre campos:
 
 - `humedad.objetivo_pct + humedad.banda_pct ≤ 99` y
-  `humedad.objetivo_pct − humedad.banda_pct ≥ 50`.
+  `humedad.objetivo_pct − humedad.banda_pct ≥ 20`.
 - `tiempos_maximos.pausa_s` mayor que el reposo de la caja (`atomizadores_reposo_s` de
   `/api/ajustes`; si no, cada reposo pondría a cero la cuenta del tiempo máximo y las ráfagas
   nunca lo agotarían). El error va en `tiempos_maximos.pausa_s`: «debe ser mayor que el reposo
@@ -1180,18 +1242,22 @@ Respuesta `200`: las consignas completas que quedan en uso.
 {
   "humedad": {
     "objetivo_pct": 92,
-    "banda_pct": 5
+    "banda_pct": 5,
+    "regular": true
   },
   "co2": {
-    "maximo_ppm": 800
+    "maximo_ppm": 800,
+    "regular": true
   },
   "temperatura": {
     "objetivo_c": 21,
-    "banda_c": 1.5
+    "banda_c": 1.5,
+    "regular": true
   },
   "renovacion": {
     "periodo_s": 600,
-    "duracion_s": 60
+    "duracion_s": 60,
+    "regular": true
   },
   "tiempos_maximos": {
     "atomizadores_s": 120,
@@ -1786,7 +1852,8 @@ y cambiar sola de uno a otro, sin que nadie le escriba nada a la hora del cambio
   Los tiempos máximos de noche no pueden pasar de los rangos de siempre.
   `recirculacion.duracion_s` se sigue comparando con `tiempos_maximos.ventilador_s` de
   `/api/consignas`.
-- Un firmware anterior que vuelva tras una reversión ignora el grupo guardado. Unas
+- Un firmware anterior al 0.27.0 que vuelva tras una reversión ignora el grupo guardado; uno
+  anterior al 0.32.0 lee unas de noche que admite («Volver a un firmware anterior al 0.32.0»). Unas
   consignas de noche guardadas que este firmware no entienda dejan el ciclo como de fábrica,
   apagado, sin tocar los demás grupos.
 

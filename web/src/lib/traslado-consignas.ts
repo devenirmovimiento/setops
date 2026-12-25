@@ -10,7 +10,7 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import type { OpcionesCliente } from "./api-estacion/cliente";
-import { combinarYValidar } from "./api-estacion/consignas";
+import { combinarYValidar, regula, tieneLazos } from "./api-estacion/consignas";
 import type { Consignas, ConsignasParciales } from "./api-estacion/tipos";
 import { mensajeDeDetalle } from "./consignas-formulario";
 import { clienteDe, type Estacion } from "./estaciones";
@@ -37,13 +37,16 @@ export type ConsignasLlevadas =
  * y sin la ráfaga y el reposo de la niebla, que se quedan los de la caja de destino.
  */
 export function consignasQueViajan(origen: Consignas, destino: Consignas): ConsignasParciales {
-  const cambio: Record<string, Record<string, number>> = {};
+  const cambio: Record<string, Record<string, number | boolean>> = {};
+  const lazos = tieneLazos(destino);
   for (const grupo of GRUPOS) {
     const de = origen[grupo] as unknown as Record<string, number> | undefined;
     const a = destino[grupo] as unknown as Record<string, number> | undefined;
     if (!de || !a) continue;
+    // Un lazo apagado va aunque el destino no los apague: que se rechace, no que lo regule.
+    if (lazos || !regula(origen, grupo)) (cambio[grupo] ??= {}).regular = regula(origen, grupo);
     for (const [campo, valor] of Object.entries(de)) {
-      if (campo in a && !DE_LA_CAJA[grupo]?.includes(campo)) (cambio[grupo] ??= {})[campo] = valor;
+      if (campo !== "regular" && campo in a && !DE_LA_CAJA[grupo]?.includes(campo)) (cambio[grupo] ??= {})[campo] = valor;
     }
   }
   return cambio as ConsignasParciales;

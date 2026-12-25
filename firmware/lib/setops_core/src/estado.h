@@ -19,6 +19,8 @@ namespace setops {
 // Motivos de `actuadores.<id>.motivo`.
 namespace motivo {
 constexpr const char* EN_CONSIGNA = "en_consigna";
+// Su lazo está apagado en las consignas (`regular: false`): no enciende por él.
+constexpr const char* SIN_REGULAR = "sin_regular";
 constexpr const char* BAJO_CONSIGNA = "bajo_consigna";
 constexpr const char* REPOSO = "reposo";  // atomizador esperando entre dos ráfagas
 constexpr const char* RENOVACION = "renovacion";

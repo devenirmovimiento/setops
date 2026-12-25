@@ -168,6 +168,12 @@ export const CAPACIDADES = {
    * Qué lleva una caja, para la web: `piezasDeLaCaja` (`src/lib/piezas-caja.ts`).
    */
   piezas_ausentes: "piezas_ausentes",
+  /**
+   * Lazos que se pueden apagar (firmware 0.32.0): `regular` en `humedad`, `co2`, `temperatura` y
+   * `renovacion` de `/api/consignas` y de `ciclo.noche`, el motivo `sin_regular` y los rangos
+   * para plantas. La web lo sabe por las propias consignas (`tieneLazos`, consignas.ts).
+   */
+  lazos_apagables: "lazos_apagables",
 } as const;
 
 /** Rango de `referencia_ppm` en `POST /api/calibracion/co2`. */
@@ -228,6 +234,7 @@ export type MotivoActuador =
   | "niebla"
   | "rellenando"
   | "manual"
+  | "sin_regular"
   | (string & {});
 
 /** Motivos de la luz (capacidad `luz`): dentro y fuera de su horario, y sin hora de pared. */
@@ -1084,8 +1091,17 @@ export interface ErrorNvs {
 /** GPIO más alto del ESP32: un pin de `GET /api/placa` va de 0 a este. */
 export const PIN_MAXIMO = 39;
 
+/**
+ * `regular: false` apaga el lazo de ese grupo: su salida no enciende por él y su medida es solo
+ * informativa. Falta en los firmwares sin la capacidad `lazos_apagables`, que lo regulan todo,
+ * y en los perfiles (`ConsignasPerfil`), donde solo se guarda el `false`.
+ */
+export interface LazoConsignas {
+  regular?: boolean;
+}
+
 export interface Consignas {
-  humedad: {
+  humedad: LazoConsignas & {
     objetivo_pct: number;
     banda_pct: number;
     /**
@@ -1098,9 +1114,9 @@ export interface Consignas {
     rafaga_s?: number;
     reposo_s?: number;
   };
-  co2: { maximo_ppm: number };
-  temperatura: { objetivo_c: number; banda_c: number };
-  renovacion: { periodo_s: number; duracion_s: number };
+  co2: LazoConsignas & { maximo_ppm: number };
+  temperatura: LazoConsignas & { objetivo_c: number; banda_c: number };
+  renovacion: LazoConsignas & { periodo_s: number; duracion_s: number };
   tiempos_maximos: {
     atomizadores_s: number;
     ventilador_s: number;

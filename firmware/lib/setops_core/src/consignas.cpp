@@ -20,18 +20,39 @@ struct Campo {
 };
 
 const Campo CAMPOS[] = {
-    {"humedad", "objetivo_pct", &Consignas::humedad_objetivo_pct, nullptr, 60, 98, 0.5},
+    {"humedad", "objetivo_pct", &Consignas::humedad_objetivo_pct, nullptr, 30, 98, 0.5},
     {"humedad", "banda_pct", &Consignas::humedad_banda_pct, nullptr, 1, 10, 0.5},
     {"co2", "maximo_ppm", nullptr, &Consignas::co2_maximo_ppm, 400, 5000, 1},
-    {"temperatura", "objetivo_c", &Consignas::temperatura_objetivo_c, nullptr, 10, 30, 0.1},
+    {"temperatura", "objetivo_c", &Consignas::temperatura_objetivo_c, nullptr, 5, 30, 0.1},
     {"temperatura", "banda_c", &Consignas::temperatura_banda_c, nullptr, 0.5, 5, 0.1},
-    {"renovacion", "periodo_s", nullptr, &Consignas::renovacion_periodo_s, 60, 7200, 1},
+    {"renovacion", "periodo_s", nullptr, &Consignas::renovacion_periodo_s, 60, 86400, 1},
     {"renovacion", "duracion_s", nullptr, &Consignas::renovacion_duracion_s, 10, 600, 1},
     {"tiempos_maximos", "atomizadores_s", nullptr, &Consignas::max_atomizadores_s, 10, 600, 1},
     {"tiempos_maximos", "ventilador_s", nullptr, &Consignas::max_ventilador_s, 30, 3600, 1},
     {"tiempos_maximos", "calentador_s", nullptr, &Consignas::max_calentador_s, 60, 1800, 1},
     {"tiempos_maximos", "pausa_s", nullptr, &Consignas::max_pausa_s, 30, 1800, 1},
 };
+
+// `regular` de cada lazo: el grupo que se puede apagar.
+struct Lazo {
+  const char* grupo;
+  bool Consignas::* regula;
+};
+
+const Lazo LAZOS[] = {
+    {"humedad", &Consignas::regula_humedad},
+    {"co2", &Consignas::regula_co2},
+    {"temperatura", &Consignas::regula_temperatura},
+    {"renovacion", &Consignas::regula_renovacion},
+};
+const char* const REGULAR = "regular";
+
+const Lazo* buscar_lazo(const char* grupo) {
+  for (const Lazo& lazo : LAZOS) {
+    if (std::strcmp(lazo.grupo, grupo) == 0) return &lazo;
+  }
+  return nullptr;
+}
 
 // Orden de los grupos en el JSON de salida.
 const char* const GRUPOS[] = {"humedad", "co2", "temperatura", "renovacion",
@@ -133,8 +154,8 @@ void validar_reglas(const Consignas& c, std::vector<DetalleError>& errores, int 
       errores.push_back({"humedad", "objetivo_pct + banda_pct debe ser como mucho 99 (es " +
                                         formatear_numero(alto) + ")"});
     }
-    if (bajo < 50 - EPSILON) {
-      errores.push_back({"humedad", "objetivo_pct − banda_pct debe ser como mínimo 50 (es " +
+    if (bajo < 20 - EPSILON) {
+      errores.push_back({"humedad", "objetivo_pct − banda_pct debe ser como mínimo 20 (es " +
                                         formatear_numero(bajo) + ")"});
     }
   }
@@ -225,7 +246,16 @@ bool combinar_consignas(const Consignas& actuales, JsonObjectConst cambios,
       errores.push_back({grupo, "debe ser un objeto"});
       continue;
     }
+    const Lazo* lazo = buscar_lazo(grupo);
     for (JsonPairConst par_campo : par_grupo.value().as<JsonObjectConst>()) {
+      if (lazo != nullptr && std::strcmp(par_campo.key().c_str(), REGULAR) == 0) {
+        if (par_campo.value().is<bool>()) {
+          candidatas.*(lazo->regula) = par_campo.value().as<bool>();
+        } else {
+          errores.push_back({std::string(grupo) + "." + REGULAR, "debe ser true o false"});
+        }
+        continue;
+      }
       const Campo* campo = buscar_campo(grupo, par_campo.key().c_str());
       if (campo == nullptr) {
         errores.push_back({std::string(grupo) + "." + par_campo.key().c_str(),
@@ -253,6 +283,8 @@ void consignas_a_json(const Consignas& consignas, JsonObject destino) {
         objeto[campo.nombre] = consignas.*(campo.entero);
       }
     }
+    const Lazo* lazo = buscar_lazo(grupo);
+    if (lazo != nullptr) objeto[REGULAR] = consignas.*(lazo->regula);
   }
 }
 
@@ -262,6 +294,100 @@ std::string serializar_consignas(const Consignas& consignas) {
   std::string texto;
   serializeJson(documento, texto);
   return texto;
+}
+
+bool mismas_consignas(const Consignas& a, const Consignas& b) {
+  for (const Campo& campo : CAMPOS) {
+    if (std::fabs(valor_de(a, campo) - valor_de(b, campo)) > EPSILON) return false;
+  }
+  for (const Lazo& lazo : LAZOS) {
+    if (a.*(lazo.regula) != b.*(lazo.regula)) return false;
+  }
+  return true;
+}
+
+Consignas consignas_para_anterior(const Consignas& consignas) {
+  // Los rangos del 0.31.0, que ya no cambian: son los del firmware al que se vuelve.
+  Consignas c = consignas;
+  if (!c.regula_humedad) {
+    c.humedad_objetivo_pct = 60;
+    c.humedad_banda_pct = 10;
+  } else {
+    if (c.humedad_objetivo_pct < 60) c.humedad_objetivo_pct = 60;
+    // Con objetivo >= 60 y banda <= 10, objetivo - banda >= 50 se cumple siempre.
+  }
+  if (!c.regula_temperatura) {
+    c.temperatura_objetivo_c = 10;
+    c.temperatura_banda_c = 5;
+  } else if (c.temperatura_objetivo_c < 10) {
+    c.temperatura_objetivo_c = 10;
+  }
+  if (!c.regula_co2) c.co2_maximo_ppm = 5000;
+  if (!c.regula_renovacion) {
+    c.renovacion_periodo_s = 7200;
+    c.renovacion_duracion_s = 10;
+  } else if (c.renovacion_periodo_s > 7200) {
+    c.renovacion_periodo_s = 7200;
+  }
+  c.regula_humedad = c.regula_co2 = c.regula_temperatura = c.regula_renovacion = true;
+  return c;
+}
+
+std::string serializar_para_anterior(const Consignas& consignas) {
+  JsonDocument documento;
+  JsonObject raiz = documento.to<JsonObject>();
+  consignas_a_json(consignas_para_anterior(consignas), raiz);
+  quitar_regular(raiz);
+  std::string texto;
+  serializeJson(documento, texto);
+  return texto;
+}
+
+void quitar_regular(JsonObject consignas) {
+  for (const Lazo& lazo : LAZOS) {
+    JsonObject grupo = consignas[lazo.grupo];
+    if (!grupo.isNull()) grupo.remove(REGULAR);
+  }
+}
+
+namespace {
+
+// FNV-1a de 32 bits de las consignas tal como las guarda la clave de siempre.
+uint32_t huella(const Consignas& consignas) {
+  uint32_t h = 2166136261u;
+  for (char letra : serializar_para_anterior(consignas)) {
+    h ^= static_cast<uint8_t>(letra);
+    h *= 16777619u;
+  }
+  return h;
+}
+
+}  // namespace
+
+std::string serializar_exactas(const Consignas& consignas) {
+  if (mismas_consignas(consignas, consignas_para_anterior(consignas))) return "";
+  JsonDocument documento;
+  documento["huella"] = huella(consignas);
+  consignas_a_json(consignas, documento["consignas"].to<JsonObject>());
+  std::string texto;
+  serializeJson(documento, texto);
+  return texto;
+}
+
+bool aplicar_exactas(const std::string& texto, Consignas& leidas) {
+  JsonDocument documento;
+  if (texto.empty() || deserializeJson(documento, texto) != DeserializationError::Ok) return false;
+  if (!documento["huella"].is<uint32_t>() || !documento["consignas"].is<JsonObjectConst>()) {
+    return false;
+  }
+  if (documento["huella"].as<uint32_t>() != huella(leidas)) return false;
+  std::vector<DetalleError> errores;
+  Consignas exactas;
+  if (!combinar_consignas(leidas, documento["consignas"].as<JsonObjectConst>(), exactas, errores)) {
+    return false;
+  }
+  leidas = exactas;
+  return true;
 }
 
 void apartar_rafaga_antigua(JsonObject consignas, RafagaAntigua& antigua) {

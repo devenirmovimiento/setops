@@ -1308,6 +1308,22 @@ export const MIGRACIONES: Migracion[] = [
       ALTER TABLE recetas ADD COLUMN tipo TEXT NOT NULL DEFAULT 'seta';
     `,
   },
+  {
+    id: 53,
+    nombre: "perfiles con lazos sin regular",
+    sql: `
+      -- Qué lazos regula un perfil, de día y de noche («regular» de las consignas, capacidad
+      -- lazos_apagables del firmware 0.32.0): 1 lo regula, 0 no. Los que ya había, todos.
+      ALTER TABLE perfiles ADD COLUMN regula_hr INTEGER NOT NULL DEFAULT 1;
+      ALTER TABLE perfiles ADD COLUMN regula_co2 INTEGER NOT NULL DEFAULT 1;
+      ALTER TABLE perfiles ADD COLUMN regula_t INTEGER NOT NULL DEFAULT 1;
+      ALTER TABLE perfiles ADD COLUMN regula_renovacion INTEGER NOT NULL DEFAULT 1;
+      ALTER TABLE perfiles ADD COLUMN noche_regula_hr INTEGER NOT NULL DEFAULT 1;
+      ALTER TABLE perfiles ADD COLUMN noche_regula_co2 INTEGER NOT NULL DEFAULT 1;
+      ALTER TABLE perfiles ADD COLUMN noche_regula_t INTEGER NOT NULL DEFAULT 1;
+      ALTER TABLE perfiles ADD COLUMN noche_regula_renovacion INTEGER NOT NULL DEFAULT 1;
+    `,
+  },
 ];
 
 /**

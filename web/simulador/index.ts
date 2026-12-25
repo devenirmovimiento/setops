@@ -1,6 +1,6 @@
 // npm run simulador -- [--estaciones 2] [--nombre caja1] [--puerto 8081]
 //                      [--sin-calentador] [--fallo sht45|scd40] [--bus CODIGO] [--sin-agua] [--sin-rafagas] [--sin-nombre] [--sin-placa] [--sin-correccion]
-//                      [--sin-composicion] [--sin-salidas-extra] [--sin-hora] [--sin-manual] [--sin-autoajuste] [--sin-diagnostico-red] [--sin-ciclo] [--sin-correccion-sustrato] [--sin-rafagas-caja] [--sin-cambiar-clave] [--sin-piezas-ausentes] [--sin-atomizadores] [--sin-ventilador] [--sin-scd40] [--salida-extra ID:FUNCION:PIN]
+//                      [--sin-composicion] [--sin-salidas-extra] [--sin-hora] [--sin-manual] [--sin-autoajuste] [--sin-diagnostico-red] [--sin-ciclo] [--sin-correccion-sustrato] [--sin-rafagas-caja] [--sin-cambiar-clave] [--sin-piezas-ausentes] [--sin-lazos-apagables] [--sin-atomizadores] [--sin-ventilador] [--sin-scd40] [--salida-extra ID:FUNCION:PIN]
 //                      [--flotador-roto]
 //                      [--sensor-deposito] [--sin-deposito] [--sonda-sustrato] [--sin-ventilador-pwm]
 //                      [--reles] [--sin-polaridad]
@@ -128,6 +128,11 @@ Uso: npm run simulador -- [opciones]
                       /api/composicion responde 422 a «instalada» en las cuatro salidas de
                       siempre y a «sensores.scd40», y el estado no trae
                       «sensores.scd40.instalado». También lo hace --sin-cambiar-clave.
+  --sin-lazos-apagables
+                      Imita un firmware anterior al 0.32.0: sin la capacidad «lazos_apagables».
+                      Las consignas no traen «regular» (con él, 422) y sus rangos son los de
+                      antes: humedad desde el 60 %, temperatura desde 10 °C y renovación cada
+                      dos horas como mucho. También lo hace --sin-piezas-ausentes.
   --sin-atomizadores  La primera estación arranca sin los dos atomizadores de siempre (si no
                       tiene otra composición guardada): «instalada: false», motivo
                       «no_instalado», sus GPIO 25 y 26 libres, y sin ráfagas ni autoajuste
@@ -240,6 +245,7 @@ const { values } = parseArgs({
     "sin-rafagas-caja": { type: "boolean", default: false },
     "sin-cambiar-clave": { type: "boolean", default: false },
     "sin-piezas-ausentes": { type: "boolean", default: false },
+    "sin-lazos-apagables": { type: "boolean", default: false },
     "sin-atomizadores": { type: "boolean", default: false },
     "sin-ventilador": { type: "boolean", default: false },
     "sin-scd40": { type: "boolean", default: false },
@@ -422,6 +428,7 @@ for (const [i, nombre] of conjunto ? [] : nombres.entries()) {
     conRafagasCaja: !values["sin-rafagas-caja"],
     sinCambiarClave: values["sin-cambiar-clave"],
     sinPiezasAusentes: values["sin-piezas-ausentes"],
+    sinLazosApagables: values["sin-lazos-apagables"],
     // Lo que no lleva la primera caja, como --sin-calentador y --salida-extra.
     ...(i === 0
       ? { sinAtomizadores: values["sin-atomizadores"], sinVentilador: values["sin-ventilador"], sinScd40: values["sin-scd40"] }

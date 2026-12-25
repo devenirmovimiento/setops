@@ -458,6 +458,9 @@ pines del bus I²C se reservan siempre, porque el SHT45 es obligatorio. Desconec
 declares ausente antes de dar su pin a otra cosa: lo que siga cableado ahí se movería con la
 salida nueva. Antes de volver a un firmware anterior al 0.31.0 lee «Piezas que la caja no
 lleva» en [api.md](api.md): ese firmware las da por montadas y vuelve a mover sus pines.
+De fábrica la consigna de humedad es del 90 % (para setas): con los atomizadores declarados
+ausentes la caja no nebuliza nunca, y con ellos montados se puede bajar hasta el 30 % o apagar
+ese lazo desde las consignas ([api.md](api.md), «Lazos que se pueden apagar»; firmware 0.32.0).
 
 | Señal | GPIO |
 |---|---|

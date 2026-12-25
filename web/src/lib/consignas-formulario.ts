@@ -2,7 +2,7 @@
 // componente del navegador (para avisar mientras se escribe) y las acciones del
 // servidor (que vuelven a validar antes de mandar nada a la estación).
 
-import { RANGOS, combinarYValidar } from "./api-estacion/consignas";
+import { LAZOS, cambioParaCaja, combinarYValidar, esLazo, rangoEn, regula, type Lazo, type Rango } from "./api-estacion/consignas";
 import type { Consignas, ConsignasParciales, DetalleError } from "./api-estacion/tipos";
 
 export type GrupoConsignas = keyof Consignas;
@@ -56,6 +56,42 @@ export const CAMPOS: CampoConsigna[] = [
   campo("tiempos_maximos", "calentador_s", "Máximo del calentador", "s"),
   campo("tiempos_maximos", "pausa_s", "Pausa de seguridad", "s"),
 ];
+
+/**
+ * El conmutador de cada lazo que se puede apagar (`regular` de las consignas). En los
+ * formularios va al revés, como casilla «no regular»: lo normal es dejarla sin marcar.
+ */
+export const CONMUTADORES: Record<Lazo, { etiqueta: string; ayuda: string; apagado: string; encendido: string }> = {
+  humedad: {
+    etiqueta: "No regular la humedad",
+    ayuda: "Los atomizadores no nebulizan; la humedad se mide, pero no avisa.",
+    apagado: "sin regular",
+    encendido: "regulada",
+  },
+  co2: {
+    etiqueta: "Sin límite de CO₂",
+    ayuda: "El ventilador no enciende por el CO₂, que se mide pero no avisa.",
+    apagado: "sin límite",
+    encendido: "con límite",
+  },
+  temperatura: {
+    etiqueta: "No regular la temperatura",
+    ayuda: "El calentador no enciende; la temperatura se mide, pero no avisa.",
+    apagado: "sin regular",
+    encendido: "regulada",
+  },
+  renovacion: {
+    etiqueta: "Sin renovación periódica",
+    ayuda: "El ventilador ya no enciende cada cierto tiempo, solo por el CO₂.",
+    apagado: "sin renovación periódica",
+    encendido: "periódica",
+  },
+};
+
+/** El `name` de la casilla de un lazo: marcada (`si`), no se regula. */
+export function rutaNoRegular(lazo: Lazo): string {
+  return `${lazo}.no_regular`;
+}
 
 export const GRUPOS: {
   grupo: GrupoConsignas;
@@ -145,18 +181,34 @@ export function valoresDesde(consignas: Partial<Consignas>): ValoresFormulario {
     const grupo = consignas[c.grupo] as Record<string, number> | undefined;
     if (grupo && typeof grupo[c.campo] === "number") valores[c.ruta] = formatearValor(grupo[c.campo]);
   }
+  // Las casillas «no regular», solo si la caja las tiene (o si el perfil apaga ese lazo).
+  for (const lazo of LAZOS) {
+    const regular = consignas[lazo]?.regular;
+    if (typeof regular === "boolean") valores[rutaNoRegular(lazo)] = regular ? "" : "si";
+  }
   return valores;
 }
 
-export function rangoDe(ruta: string): { min: number; max: number; paso: number; entero: boolean } | null {
-  const c = POR_RUTA.get(ruta);
-  if (!c) return null;
-  return (RANGOS[c.grupo] as Record<string, { min: number; max: number; paso: number; entero: boolean }>)[c.campo];
+/** Los valores de un perfil, con sus cuatro casillas «no regular» dichas aunque regule. */
+export function valoresConLazos(consignas: ConsignasPerfil): ValoresFormulario {
+  return {
+    ...valoresDesde(consignas),
+    ...Object.fromEntries(LAZOS.map((lazo) => [rutaNoRegular(lazo), regula(consignas, lazo) ? "" : "si"])),
+  };
 }
 
-/** Texto del rango para mostrar junto al campo, p. ej. «60–98 %, de 0,5 en 0,5». */
-export function textoRango(ruta: string): string {
-  const r = rangoDe(ruta);
+/**
+ * El rango de un campo. `lazos` a `false`: el de una caja con un firmware sin la capacidad
+ * `lazos_apagables` (`tieneLazos` de sus consignas).
+ */
+export function rangoDe(ruta: string, lazos = true): Rango | null {
+  const c = POR_RUTA.get(ruta);
+  return (c && rangoEn(c.grupo, c.campo, lazos)) ?? null;
+}
+
+/** Texto del rango para mostrar junto al campo, p. ej. «30–98 %, de 0,5 en 0,5». */
+export function textoRango(ruta: string, lazos = true): string {
+  const r = rangoDe(ruta, lazos);
   const c = POR_RUTA.get(ruta);
   if (!r || !c) return "";
   const base = `${formatearValor(r.min)}–${formatearValor(r.max)} ${c.unidad}`;
@@ -175,8 +227,13 @@ export function leerValores(
   grupos: readonly GrupoConsignas[] = GRUPOS.map((g) => g.grupo),
   { soloPerfil = false }: { soloPerfil?: boolean } = {},
 ): { cambio: ConsignasParciales; errores: DetalleError[] } {
-  const cambio: Record<string, Record<string, number>> = {};
+  const cambio: Record<string, Record<string, number | boolean>> = {};
   const errores: DetalleError[] = [];
+  for (const lazo of LAZOS) {
+    // Sin la casilla en `valores` (la caja no la tiene, o un perfil que regula), no se dice nada.
+    const casilla = valores[rutaNoRegular(lazo)];
+    if (grupos.includes(lazo) && casilla !== undefined) (cambio[lazo] ??= {}).regular = casilla !== "si";
+  }
   for (const c of CAMPOS) {
     if (!grupos.includes(c.grupo)) continue;
     if (soloPerfil && !esDePerfil(c)) continue;
@@ -226,6 +283,11 @@ export function leerPerfilDeFormulario(datos: FormData): PerfilDelFormulario {
     dia[c.ruta] = texto(c.ruta);
     if (datos.has(`noche.${c.ruta}`)) deNoche[c.ruta] = texto(`noche.${c.ruta}`);
   }
+  for (const lazo of LAZOS) {
+    const casilla = rutaNoRegular(lazo);
+    if (texto(casilla) === "si") dia[casilla] = "si";
+    if (texto(`noche.${casilla}`) === "si") deNoche[casilla] = "si";
+  }
   const leido = leerValores(dia, GRUPOS_PERFIL, { soloPerfil: true });
   const activa = texto("noche_activa") === "si";
   const leidoNoche = leerValores(deNoche, GRUPOS_PERFIL, { soloPerfil: true });
@@ -264,7 +326,13 @@ export function cambiosPendientes(
   valores: ValoresFormulario,
   campos: readonly CampoConsigna[] = CAMPOS,
 ): CambioPendiente[] {
-  return campos
+  const deLazos = LAZOS.flatMap((lazo): CambioPendiente[] => {
+    const ruta = rutaNoRegular(lazo);
+    const apagado = valores[ruta] === "si";
+    if (apagado === (valoresBase[ruta] === "si") || !campos.some((c) => c.grupo === lazo)) return [];
+    return [{ ruta, grupo: lazo, texto: `${etiquetaDe(lazo)}: ${CONMUTADORES[lazo][apagado ? "apagado" : "encendido"]}` }];
+  });
+  const deCampos = campos
     .filter((c) => (valores[c.ruta] ?? "").trim() !== (valoresBase[c.ruta] ?? "").trim())
     .map((c) => {
       const despues = textoDeValor(valores[c.ruta]);
@@ -272,15 +340,16 @@ export function cambiosPendientes(
       const unidad = despues === "vacío" ? "" : ` ${c.unidad}`;
       return { ruta: c.ruta, grupo: c.grupo, texto: `${c.etiqueta}: ${textoDeValor(valoresBase[c.ruta])} → ${despues}${unidad}` };
     });
+  return [...deLazos, ...deCampos];
 }
 
 /** Solo lo que cambia respecto a `base`, para que el PUT toque lo mínimo. */
 export function diferencias(base: Consignas, cambio: ConsignasParciales): ConsignasParciales {
-  const resultado: Record<string, Record<string, number>> = {};
+  const resultado: Record<string, Record<string, number | boolean>> = {};
   for (const [grupo, campos] of Object.entries(cambio)) {
     for (const [nombre, valor] of Object.entries(campos ?? {})) {
-      const anterior = (base as unknown as Record<string, Record<string, number>>)[grupo]?.[nombre];
-      if (anterior !== valor) (resultado[grupo] ??= {})[nombre] = valor as number;
+      const anterior = (base as unknown as Record<string, Record<string, number | boolean>>)[grupo]?.[nombre];
+      if (anterior !== valor) (resultado[grupo] ??= {})[nombre] = valor as number | boolean;
     }
   }
   return resultado as ConsignasParciales;
@@ -295,7 +364,9 @@ export type ResultadoFormulario =
  * `cambio` lleva solo los campos que difieren de `base`.
  */
 export function validarFormulario(base: Consignas, valores: ValoresFormulario): ResultadoFormulario {
-  const { cambio, errores } = leerValores(valores);
+  const leido = leerValores(valores);
+  const { errores } = leido;
+  const cambio = cambioParaCaja(base, leido.cambio);
   const r = combinarYValidar(base, cambio);
   // Los campos que no se pudieron leer ya tienen su error; no se repiten los de rango.
   const detalles = [...errores, ...(r.ok ? [] : r.detalles)];
@@ -308,6 +379,8 @@ export function validarFormulario(base: Consignas, valores: ValoresFormulario): 
 export function etiquetaDe(ruta: string): string {
   const c = POR_RUTA.get(ruta);
   if (c) return c.etiqueta;
+  const [lazo, resto] = ruta.split(".");
+  if (esLazo(lazo) && (resto === "regular" || resto === "no_regular")) return CONMUTADORES[lazo].etiqueta;
   const g = GRUPOS.find((x) => x.grupo === ruta);
   if (g) return g.titulo;
   return ruta || "Consignas";
@@ -333,13 +406,17 @@ const MOTIVO_PAUSA_REPOSO = /^debe ser mayor que el reposo de la niebla de la ca
 
 /**
  * Mensaje claro para un detalle de error, venga de la estación o de la web:
- * «HR objetivo: debe estar entre 60 y 98 %».
+ * «HR objetivo: debe estar entre 30 y 98 %».
  */
 export function mensajeDeDetalle(d: DetalleError): string {
   // Variante de noche de un perfil (src/lib/perfiles.ts): sus horas y sus consignas.
   if (d.campo === "noche.dia_desde") return `Empieza el día: ${d.motivo}`;
   if (d.campo === "noche.noche_desde") return `Empieza la noche: ${d.motivo}`;
   if (d.campo.startsWith("noche.")) return `De noche, ${mensajeDeDetalle({ ...d, campo: d.campo.slice("noche.".length) })}`;
+  // Un lazo apagado (el de un perfil) en una caja cuyo firmware lo regula siempre.
+  if (d.motivo === "campo desconocido" && d.campo.endsWith(".regular")) {
+    return `${etiquetaDe(d.campo)}: el firmware de esta caja no lo permite; hace falta el 0.32.0 o posterior`;
+  }
   // La pausa frente al reposo de la niebla de la caja (capacidad `rafagas_caja`): el reposo no
   // está en este formulario, así que se dice dónde se cambia.
   const reposo = MOTIVO_PAUSA_REPOSO.exec(d.motivo);

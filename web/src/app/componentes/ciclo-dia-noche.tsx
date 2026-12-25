@@ -4,6 +4,7 @@
 // con su límite. Lo usan el panel de la estación y «Cómo va»
 // de un cultivo.
 
+import { regula } from "@/lib/api-estacion/consignas";
 import { AVISO_CICLO_EN_PLACA, AVISO_LIMITE_CICLO, horaDe, textoTramo, type EstadoCiclo } from "@/lib/ciclo";
 import type { ConsignasPerfil } from "@/lib/consignas-formulario";
 import { duracion } from "@/lib/duracion";
@@ -36,10 +37,18 @@ function Juego({ titulo, desde, consignas, vigente, piezas }: { titulo: string; 
  */
 export function textoConsignas(consignas: ConsignasPerfil, piezas: PiezasCaja = PIEZAS_COMPLETAS): string {
   return [
-    `HR ${n(consignas.humedad.objetivo_pct)} ± ${n(consignas.humedad.banda_pct)} %`,
-    ...(piezas.co2 ? [`CO₂ máx. ${n(consignas.co2.maximo_ppm)} ppm`] : []),
-    `${n(consignas.temperatura.objetivo_c)} ± ${n(consignas.temperatura.banda_c)} °C`,
-    ...(piezas.ventilador ? [`renovación ${duracion(consignas.renovacion.duracion_s)} cada ${duracion(consignas.renovacion.periodo_s)}`] : []),
+    regula(consignas, "humedad") ? `HR ${n(consignas.humedad.objetivo_pct)} ± ${n(consignas.humedad.banda_pct)} %` : "HR sin regular",
+    ...(piezas.co2 ? [regula(consignas, "co2") ? `CO₂ máx. ${n(consignas.co2.maximo_ppm)} ppm` : "CO₂ sin límite"] : []),
+    regula(consignas, "temperatura")
+      ? `${n(consignas.temperatura.objetivo_c)} ± ${n(consignas.temperatura.banda_c)} °C`
+      : "temperatura sin regular",
+    ...(piezas.ventilador
+      ? [
+          regula(consignas, "renovacion")
+            ? `renovación ${duracion(consignas.renovacion.duracion_s)} cada ${duracion(consignas.renovacion.periodo_s)}`
+            : "sin renovación periódica",
+        ]
+      : []),
   ].join(" · ");
 }
 

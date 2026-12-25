@@ -576,6 +576,9 @@ function leerConsignas(v: Record<string, unknown>, ruta = ""): Consignas {
   const t = objeto(v, "temperatura", ruta);
   const r = objeto(v, "renovacion", ruta);
   const m = objeto(v, "tiempos_maximos", ruta);
+  // Opcional: solo lo mandan los firmwares con la capacidad `lazos_apagables`.
+  const regular = (g: Record<string, unknown>, grupo: string) =>
+    "regular" in g ? { regular: booleano(g, "regular", `${ruta}${grupo}.`) } : {};
   return {
     humedad: {
       objetivo_pct: numero(h, "objetivo_pct", `${ruta}humedad.`),
@@ -583,15 +586,18 @@ function leerConsignas(v: Record<string, unknown>, ruta = ""): Consignas {
       // Opcionales: solo los mandan los firmwares con la capacidad `rafagas`.
       ...("rafaga_s" in h ? { rafaga_s: numero(h, "rafaga_s", `${ruta}humedad.`) } : {}),
       ...("reposo_s" in h ? { reposo_s: numero(h, "reposo_s", `${ruta}humedad.`) } : {}),
+      ...regular(h, "humedad"),
     },
-    co2: { maximo_ppm: numero(c, "maximo_ppm", `${ruta}co2.`) },
+    co2: { maximo_ppm: numero(c, "maximo_ppm", `${ruta}co2.`), ...regular(c, "co2") },
     temperatura: {
       objetivo_c: numero(t, "objetivo_c", `${ruta}temperatura.`),
       banda_c: numero(t, "banda_c", `${ruta}temperatura.`),
+      ...regular(t, "temperatura"),
     },
     renovacion: {
       periodo_s: numero(r, "periodo_s", `${ruta}renovacion.`),
       duracion_s: numero(r, "duracion_s", `${ruta}renovacion.`),
+      ...regular(r, "renovacion"),
     },
     tiempos_maximos: {
       atomizadores_s: numero(m, "atomizadores_s", `${ruta}tiempos_maximos.`),

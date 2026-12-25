@@ -57,7 +57,9 @@ bool guardar_composicion(const setops::Composicion& composicion);
 // firmware anterior al 0.29.0 y traen `humedad.rafaga_s` y `humedad.reposo_s`, se devuelven en
 // `antigua` (si no es nullptr) para migrarlas a los ajustes.
 setops::Consignas leer_consignas(setops::RafagaAntigua* antigua = nullptr);
-// Guarda y relee para comprobar. false si no quedaron escritas.
+// Guarda y relee para comprobar. false si no quedaron escritas. Van en dos claves: la de siempre
+// (`consignas`), con unas que entiende un firmware anterior al 0.32.0, y las exactas en
+// `consig_exac` solo si hacen falta; las de noche, igual (`funciones` y `noche_exac`).
 bool guardar_consignas(const setops::Consignas& consignas);
 
 // Parámetros de la luz, la recirculación y la bomba de rellenado (GET y PUT /api/funciones),

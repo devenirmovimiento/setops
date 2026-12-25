@@ -4,16 +4,16 @@
 
 import type { Consignas, ConsignasParciales, DetalleError } from "./tipos";
 
-interface Rango {
+export interface Rango {
   min: number;
   max: number;
   paso: number;
   entero: boolean;
 }
 
-export const RANGOS: { [G in keyof Consignas]: { [C in keyof Consignas[G]]-?: Rango } } = {
+export const RANGOS: { [G in keyof Consignas]: { [C in Exclude<keyof Consignas[G], "regular">]-?: Rango } } = {
   humedad: {
-    objetivo_pct: { min: 60, max: 98, paso: 0.5, entero: false },
+    objetivo_pct: { min: 30, max: 98, paso: 0.5, entero: false },
     banda_pct: { min: 1, max: 10, paso: 0.5, entero: false },
     rafaga_s: { min: 5, max: 600, paso: 1, entero: true },
     reposo_s: { min: 0, max: 600, paso: 1, entero: true },
@@ -22,11 +22,11 @@ export const RANGOS: { [G in keyof Consignas]: { [C in keyof Consignas[G]]-?: Ra
     maximo_ppm: { min: 400, max: 5000, paso: 1, entero: true },
   },
   temperatura: {
-    objetivo_c: { min: 10, max: 30, paso: 0.1, entero: false },
+    objetivo_c: { min: 5, max: 30, paso: 0.1, entero: false },
     banda_c: { min: 0.5, max: 5, paso: 0.1, entero: false },
   },
   renovacion: {
-    periodo_s: { min: 60, max: 7200, paso: 1, entero: true },
+    periodo_s: { min: 60, max: 86_400, paso: 1, entero: true },
     duracion_s: { min: 10, max: 600, paso: 1, entero: true },
   },
   tiempos_maximos: {
@@ -37,15 +37,79 @@ export const RANGOS: { [G in keyof Consignas]: { [C in keyof Consignas[G]]-?: Ra
   },
 };
 
+/** Los rangos distintos de un firmware sin la capacidad `lazos_apagables` (anterior al 0.32.0). */
+const RANGOS_ANTERIORES: Record<string, Partial<Rango>> = {
+  "humedad.objetivo_pct": { min: 60 },
+  "temperatura.objetivo_c": { min: 10 },
+  "renovacion.periodo_s": { max: 7200 },
+};
+
+/** Lo mínimo que puede dar `objetivo_pct − banda_pct`. */
+const MINIMO_HR_BAJA = 20;
+const MINIMO_HR_BAJA_ANTERIOR = 50;
+
+/** Los grupos con un lazo que se puede apagar (`regular`). */
+export const LAZOS = ["humedad", "co2", "temperatura", "renovacion"] as const;
+export type Lazo = (typeof LAZOS)[number];
+
+export function esLazo(grupo: string): grupo is Lazo {
+  return (LAZOS as readonly string[]).includes(grupo);
+}
+
+/**
+ * `true` si esas consignas son de un firmware con la capacidad `lazos_apagables`: traen
+ * `regular`. De ello dependen también los rangos.
+ */
+export function tieneLazos(consignas: unknown): boolean {
+  return esObjeto(consignas) && LAZOS.every((g) => esObjeto(consignas[g]) && typeof consignas[g].regular === "boolean");
+}
+
+/** Si la caja regula ese lazo. Sin consignas o sin `regular` (firmware anterior), sí. */
+export function regula(consignas: { [G in Lazo]?: { regular?: boolean } } | null | undefined, lazo: Lazo): boolean {
+  return consignas?.[lazo]?.regular !== false;
+}
+
+/** El rango de un campo según el firmware: con `lazos` a `false`, el de antes del 0.32.0. */
+export function rangoEn(grupo: string, campo: string, lazos = true): Rango | undefined {
+  const rangosGrupo = (RANGOS as unknown as Record<string, Record<string, Rango>>)[grupo];
+  const rango = rangosGrupo && Object.hasOwn(rangosGrupo, campo) ? rangosGrupo[campo] : undefined;
+  return rango && !lazos ? { ...rango, ...RANGOS_ANTERIORES[`${grupo}.${campo}`] } : rango;
+}
+
+/** Copia de `consignas` sin `regular`, como las da un firmware anterior al 0.32.0. */
+export function sinLazos<C extends { [G in Lazo]: { regular?: boolean } }>(consignas: C): C {
+  const copia = structuredClone(consignas);
+  for (const lazo of LAZOS) delete copia[lazo].regular;
+  return copia;
+}
+
+/**
+ * Un cambio con los grupos de un perfil o del formulario, dicho como lo entiende la caja de
+ * `actuales`. Con lazos que se apagan, cada grupo lleva su `regular` (`true` si no lo dice: un
+ * perfil que regula vuelve a encender lo que otro apagó). Sin ellos, el `true` sobra y se quita;
+ * el `false` se deja, para que `combinarYValidar` lo rechace: esa caja regularía ese lazo.
+ */
+export function cambioParaCaja(actuales: unknown, cambio: ConsignasParciales): ConsignasParciales {
+  const copia = structuredClone(cambio);
+  const lazos = tieneLazos(actuales);
+  for (const lazo of LAZOS) {
+    const grupo = copia[lazo];
+    if (!grupo) continue;
+    if (lazos) grupo.regular = grupo.regular !== false;
+    else if (grupo.regular !== false) delete grupo.regular;
+  }
+  return copia;
+}
+
 /**
  * Valores de fábrica (gírgola, *Pleurotus*) de un firmware con la capacidad `rafagas`.
  * Ráfaga igual al tiempo máximo y reposo 0: niebla seguida, como antes de las ráfagas.
  */
 export const CONSIGNAS_DE_FABRICA: Consignas = {
-  humedad: { objetivo_pct: 90, banda_pct: 5, rafaga_s: 120, reposo_s: 0 },
-  co2: { maximo_ppm: 800 },
-  temperatura: { objetivo_c: 21, banda_c: 1.5 },
-  renovacion: { periodo_s: 900, duracion_s: 60 },
+  humedad: { objetivo_pct: 90, banda_pct: 5, rafaga_s: 120, reposo_s: 0, regular: true },
+  co2: { maximo_ppm: 800, regular: true },
+  temperatura: { objetivo_c: 21, banda_c: 1.5, regular: true },
+  renovacion: { periodo_s: 900, duracion_s: 60, regular: true },
   tiempos_maximos: { atomizadores_s: 120, ventilador_s: 900, calentador_s: 600, pausa_s: 300 },
 };
 
@@ -81,7 +145,8 @@ function esObjeto(v: unknown): v is Record<string, unknown> {
  * completo. Todo o nada: si hay algún error no devuelve consignas.
  *
  * Los campos opcionales (`humedad.rafaga_s` y `humedad.reposo_s`) solo se admiten si
- * `actuales` los trae: para un firmware que no los tiene son campos desconocidos.
+ * `actuales` los trae: para un firmware que no los tiene son campos desconocidos. Lo mismo
+ * `regular` y los rangos para plantas (`tieneLazos`).
  */
 export function combinarYValidar(actuales: Consignas, cambio: unknown): ResultadoValidacion {
   const detalles: DetalleError[] = [];
@@ -89,7 +154,8 @@ export function combinarYValidar(actuales: Consignas, cambio: unknown): Resultad
     return { ok: false, detalles: [{ campo: "", motivo: "el cuerpo debe ser un objeto" }] };
   }
 
-  const resultado = structuredClone(actuales) as unknown as Record<string, Record<string, number>>;
+  const resultado = structuredClone(actuales) as unknown as Record<string, Record<string, number | boolean>>;
+  const lazos = tieneLazos(actuales);
 
   for (const [grupo, valorGrupo] of Object.entries(cambio)) {
     const rangosGrupo = (RANGOS as unknown as Record<string, Record<string, Rango>>)[grupo];
@@ -103,7 +169,12 @@ export function combinarYValidar(actuales: Consignas, cambio: unknown): Resultad
     }
     for (const [campo, valor] of Object.entries(valorGrupo)) {
       const ruta = `${grupo}.${campo}`;
-      const rango = rangosGrupo[campo];
+      if (campo === "regular" && lazos && esLazo(grupo)) {
+        if (typeof valor === "boolean") resultado[grupo].regular = valor;
+        else detalles.push({ campo: ruta, motivo: "debe ser true o false" });
+        continue;
+      }
+      const rango = rangoEn(grupo, campo, lazos);
       if (!rango || resultado[grupo][campo] === undefined) {
         detalles.push({ campo: ruta, motivo: "campo desconocido" });
         continue;
@@ -132,8 +203,9 @@ export function combinarYValidar(actuales: Consignas, cambio: unknown): Resultad
     detalles.push({ campo: "humedad", motivo: `objetivo_pct + banda_pct debe ser como mucho 99 (es ${sumaHr})` });
   }
   const restaHr = fmt(c.humedad.objetivo_pct - c.humedad.banda_pct);
-  if (restaHr < 50) {
-    detalles.push({ campo: "humedad", motivo: `objetivo_pct - banda_pct debe ser como mínimo 50 (es ${restaHr})` });
+  const minimoHr = lazos ? MINIMO_HR_BAJA : MINIMO_HR_BAJA_ANTERIOR;
+  if (restaHr < minimoHr) {
+    detalles.push({ campo: "humedad", motivo: `objetivo_pct - banda_pct debe ser como mínimo ${minimoHr} (es ${restaHr})` });
   }
   const reposo = c.humedad.reposo_s;
   if (reposo !== undefined && reposo >= c.tiempos_maximos.pausa_s) {
@@ -192,7 +264,7 @@ export function mismasConsignas(a: Consignas, b: Consignas): boolean {
       }
     }
   }
-  return true;
+  return LAZOS.every((lazo) => regula(a, lazo) === regula(b, lazo));
 }
 
 export type { ConsignasParciales };

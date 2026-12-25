@@ -124,7 +124,7 @@ export function FormularioAjustes({
   /** El grupo `sensores.sustrato` del último estado, si la estación está dando datos: lo medido. */
   sustrato?: LecturaSustrato;
 }) {
-  const [resultado, accion, enviando] = useAccionFormulario<EstadoAccionAjustes>(cambiarAjustes);
+  const [resultado, accion, enviando] = useAccionFormulario<EstadoAccionAjustes>(cambiarAjustes, { casillasControladas: true });
   // Igual que el formulario de consignas: lo confirmado por la estación pasa a ser la
   // base, y si los ajustes cambian por otro lado sin nada a medio editar, se pone al día.
   const { base, valores, setValores, valoresBase, modificado } = useBaseEditable(
@@ -451,7 +451,7 @@ const PINES_SALIDA: Record<IdActuador, number> = { atomizador_a: 25, atomizador_
  * actualización, que se escribe en cada envío (la web no la guarda), y reinicia la estación.
  */
 export function FormularioPolaridad({ estacionId, salidas }: { estacionId: number; salidas: IdActuador[] }) {
-  const [resultado, accion, enviando] = useAccionFormulario<EstadoAccionPolaridad>(cambiarPolaridad);
+  const [resultado, accion, enviando] = useAccionFormulario<EstadoAccionPolaridad>(cambiarPolaridad, { casillasControladas: true });
   const [confirmado, setConfirmado] = useState(false);
   const { valores, setValores, valoresBase, modificado } = useBaseEditable<IdActuador[], IdActuador[]>(
     salidas,
@@ -561,7 +561,7 @@ export function FormularioPolaridad({ estacionId, salidas }: { estacionId: numbe
 export function FormularioCalibracion({ estacionId }: { estacionId: number }) {
   const [referencia, setReferencia] = useState(String(REFERENCIA_CO2_POR_DEFECTO_PPM));
   const [confirmado, setConfirmado] = useState(false);
-  const [resultado, accion, enviando] = useAccionFormulario<EstadoAccionCalibracion>(calibrarCo2);
+  const [resultado, accion, enviando] = useAccionFormulario<EstadoAccionCalibracion>(calibrarCo2, { casillasControladas: true });
 
   // Tras una calibración hecha se desmarca la casilla: otra calibración pide confirmar otra vez.
   const [marcaVista, setMarcaVista] = useState<number | null>(null);

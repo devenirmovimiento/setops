@@ -74,12 +74,17 @@ export interface ArchivoPerfiles {
   perfiles: PerfilArchivo[];
 }
 
+/** `regular` solo sale en el archivo si el lazo está apagado. */
+function lazo(g: { regular?: boolean }): { regular?: false } {
+  return g.regular === false ? { regular: false } : {};
+}
+
 function copiaConsignas(c: ConsignasPerfil): ConsignasPerfil {
   return {
-    humedad: { objetivo_pct: c.humedad.objetivo_pct, banda_pct: c.humedad.banda_pct },
-    co2: { maximo_ppm: c.co2.maximo_ppm },
-    temperatura: { objetivo_c: c.temperatura.objetivo_c, banda_c: c.temperatura.banda_c },
-    renovacion: { periodo_s: c.renovacion.periodo_s, duracion_s: c.renovacion.duracion_s },
+    humedad: { objetivo_pct: c.humedad.objetivo_pct, banda_pct: c.humedad.banda_pct, ...lazo(c.humedad) },
+    co2: { maximo_ppm: c.co2.maximo_ppm, ...lazo(c.co2) },
+    temperatura: { objetivo_c: c.temperatura.objetivo_c, banda_c: c.temperatura.banda_c, ...lazo(c.temperatura) },
+    renovacion: { periodo_s: c.renovacion.periodo_s, duracion_s: c.renovacion.duracion_s, ...lazo(c.renovacion) },
   };
 }
 
@@ -172,6 +177,10 @@ function consignasCrudas(v: unknown, donde: string): unknown {
   for (const grupo of GRUPOS_PERFIL) {
     if (!esObjeto(v[grupo])) throw new PerfilInvalido(`En el archivo, a ${donde} le falta el grupo «${grupo}» de las consignas.`);
     for (const [campo, valor] of Object.entries(v[grupo])) {
+      if (campo === "regular") {
+        if (typeof valor === "boolean") continue;
+        throw new PerfilInvalido(`En el archivo, «${grupo}.regular» de ${donde} tiene que ser verdadero o falso.`);
+      }
       if (typeof valor !== "number" || !Number.isFinite(valor)) {
         throw new PerfilInvalido(`En el archivo, «${grupo}.${campo}» de ${donde} tiene que ser un número.`);
       }

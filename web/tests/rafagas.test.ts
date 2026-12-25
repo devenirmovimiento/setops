@@ -9,7 +9,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { FormularioConsignas } from "@/app/componentes/formulario-consignas";
 import { ClienteEstacion, ErrorEstacion } from "@/lib/api-estacion/cliente";
-import { CONSIGNAS_DE_FABRICA, combinarYValidar, sinRafagas, tieneRafagas } from "@/lib/api-estacion/consignas";
+import { CONSIGNAS_DE_FABRICA, combinarYValidar, sinLazos, sinRafagas, tieneRafagas } from "@/lib/api-estacion/consignas";
 import { CAPACIDADES, MOTIVO_REPOSO, type Consignas } from "@/lib/api-estacion/tipos";
 import {
   camposDe,
@@ -102,7 +102,7 @@ describe("rangos y reglas de las ráfagas", () => {
     expect(CONSIGNAS_DE_FABRICA.humedad.reposo_s).toBe(0);
     expect(tieneRafagas(CONSIGNAS_DE_FABRICA)).toBe(true);
     expect(tieneRafagas(SIN_RAFAGAS)).toBe(false);
-    expect(SIN_RAFAGAS.humedad).toEqual({ objetivo_pct: 90, banda_pct: 5 });
+    expect(SIN_RAFAGAS.humedad).toEqual({ objetivo_pct: 90, banda_pct: 5, regular: true });
   });
 
   it("valida los rangos de la tabla de docs/api.md", () => {
@@ -150,7 +150,7 @@ describe("rangos y reglas de las ráfagas", () => {
       ],
     });
     const r = combinarYValidar(SIN_RAFAGAS, { tiempos_maximos: { pausa_s: 30 }, humedad: { objetivo_pct: 88 } });
-    expect(r.ok && r.consignas.humedad).toEqual({ objetivo_pct: 88, banda_pct: 5 });
+    expect(r.ok && r.consignas.humedad).toEqual({ objetivo_pct: 88, banda_pct: 5, regular: true });
   });
 
   it("el formulario dice el rango de cada campo", () => {
@@ -166,7 +166,7 @@ describe("la web con un firmware sin los campos nuevos", () => {
     expect((await cliente.info()).capacidades).not.toContain(CAPACIDADES.rafagas);
     const consignas = await cliente.consignas();
     expect(consignas.humedad).toEqual({ objetivo_pct: 90, banda_pct: 5 });
-    expect(consignas).toEqual(SIN_RAFAGAS);
+    expect(consignas).toEqual(sinLazos(SIN_RAFAGAS));
     const error = await cliente.cambiarConsignas({ humedad: { reposo_s: 30 } }).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(ErrorEstacion);
     expect((error as ErrorEstacion).detalles).toEqual([{ campo: "humedad.reposo_s", motivo: "campo desconocido" }]);
@@ -310,7 +310,7 @@ describe("la web con un firmware con ráfagas", () => {
     // Guardar como perfil el formulario de una estación con ráfagas: se quedan fuera.
     const valores = { ...valoresDesde(CONSIGNAS_DE_FABRICA), "humedad.rafaga_s": "15", "humedad.reposo_s": "45" };
     const leido = leerValores(valores, ["humedad", "co2", "temperatura", "renovacion"], { soloPerfil: true });
-    expect(leido.cambio.humedad).toEqual({ objetivo_pct: 90, banda_pct: 5 });
+    expect(leido.cambio.humedad).toEqual({ objetivo_pct: 90, banda_pct: 5, regular: true });
     const { perfil } = guardarPerfil("Con niebla", leido.cambio, db);
     expect(perfil.consignas.humedad).toEqual({ objetivo_pct: 90, banda_pct: 5 });
     const tolerante = validarPerfil({ ...perfil.consignas, humedad: { objetivo_pct: 88, banda_pct: 4, rafaga_s: 15, reposo_s: 45 } });

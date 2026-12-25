@@ -24,7 +24,16 @@ struct Consignas {
   int max_ventilador_s;
   int max_calentador_s;
   int max_pausa_s;
+  // Cada lazo se puede apagar («no regular»): su salida no enciende por él (motivo
+  // `sin_regular`), aunque sus valores se guardan y se validan igual para cuando se vuelva a
+  // encender. Solo añade apagado: las salvaguardas, la prueba y el modo manual no cambian.
+  bool regula_humedad = true;
+  bool regula_co2 = true;
+  bool regula_temperatura = true;
+  bool regula_renovacion = true;
 };
+
+bool mismas_consignas(const Consignas& a, const Consignas& b);
 
 // Un error de validación, tal como va en `error.detalles` de la API.
 struct DetalleError {
@@ -70,6 +79,33 @@ std::string serializar_consignas(const Consignas& consignas);
 // `antigua` no es nullptr, se devuelven ahí para migrarlas a los ajustes.
 bool consignas_desde_texto(const std::string& texto, Consignas& resultado,
                            RafagaAntigua* antigua = nullptr);
+
+// --- Lo que un firmware anterior al 0.32.0 no entiende ---
+//
+// Un firmware anterior rechaza enteras unas consignas guardadas con un campo que no conoce
+// (`regular`) o fuera de sus rangos (humedad del 50 %), y volvería a las de fábrica (90 % de
+// humedad). Por eso se guardan dos veces: en la clave de siempre, unas que ese firmware
+// entiende (consignas_para_anterior()), y las exactas en una clave propia que él no lee
+// (serializar_exactas()), atadas a las primeras con su huella. Si al leer la huella no
+// cuadra es que un firmware anterior cambió las consignas después: mandan las suyas.
+
+// Las consignas más parecidas que entiende un firmware anterior: lo que se sale de sus rangos
+// se lleva al más cercano, y un lazo apagado, a lo que menos hace actuar a su salida (humedad
+// 60 ± 10 %, temperatura 10 ± 5 °C, CO2 5000 ppm, renovación de 10 s cada 7200 s). Unas que
+// ya entendía salen iguales.
+Consignas consignas_para_anterior(const Consignas& consignas);
+
+// El texto de la clave de siempre: consignas_para_anterior() sin los campos `regular`.
+std::string serializar_para_anterior(const Consignas& consignas);
+// Quita los campos `regular` de unas consignas en JSON.
+void quitar_regular(JsonObject consignas);
+
+// El texto de la clave propia, o vacío si no hace falta (las de siempre ya lo dicen todo).
+std::string serializar_exactas(const Consignas& consignas);
+
+// `leidas` son las de la clave de siempre y `texto` el de la clave propia. Si se escribieron
+// juntas, pone en `leidas` las exactas y devuelve true; si no, no toca nada.
+bool aplicar_exactas(const std::string& texto, Consignas& leidas);
 
 // Lo mismo sobre un objeto JSON ya leído (las consignas de noche de /api/funciones en la NVS):
 // quita de `consignas` `humedad.rafaga_s` y `humedad.reposo_s` y los devuelve en `antigua`.
