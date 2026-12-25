@@ -82,6 +82,21 @@
   display: none;
 }
 
+/* En la fila compacta de una caja (`CajasCompactas`) la columna del estado es estrecha: siempre
+   el corto, como en el móvil. */
+.cajas-compactas .estado-general-largo {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.cajas-compactas .estado-general-corto {
+  display: inline;
+}
+
 /* En estrecho la fila del título no puede partirse (tests/e2e/movil.e2e.ts): «En orden» a secas
    no se pinta (lo dice que no haya nada); con un mantenimiento pendiente, sí, en corto. */
 @media (width <= 40rem) {

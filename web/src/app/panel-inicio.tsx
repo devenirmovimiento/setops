@@ -12,6 +12,31 @@ import { modoDemo, rutaInicio } from "@/lib/demo";
 import { ahoraSegundos, cultivosEnCurso, diasTranscurridos, type CultivoConTotales } from "@/lib/cultivos";
 import { contextoDe, explicarActuador, motivoBreve, ordenarSalidas } from "@/lib/explicacion";
 import { listarEstaciones } from "@/lib/estaciones";
+import { leerHistoricoEntre } from "@/lib/historico";
+import {
+  COOKIE_DENSIDAD,
+  DURACION_DENSIDAD_S,
+  ESTADOS_RESUMEN,
+  PARAMETRO_DENSIDAD,
+  PARAMETRO_ESTADO,
+  UMBRAL_RESUMEN,
+  contarEstados,
+  enTarjeta,
+  estadoResumen,
+  gruposInicio,
+  hrefInicio,
+  leerDensidad,
+  leerFiltroEstado,
+  recortarQueToca,
+  textoCuenta,
+  textoResto,
+  type CuentaEstados,
+  type Densidad,
+  type EstadoResumen,
+} from "@/lib/inicio";
+import { tendencia } from "@/lib/medida";
+import { NOMBRE_SIN_ZONA, listarZonas } from "@/lib/zonas";
+import { cookies } from "next/headers";
 import type { Magnitud } from "@/lib/portada";
 import { progresoFase, proximosPasos, resumenPanel } from "@/lib/panel-cultivos";
 import { datosPrimerosPasos, mostrarPrimerosPasos, primerosPasos, primerosPasosDescartados } from "@/lib/primeros-pasos";
@@ -60,7 +85,9 @@ import { inicioDelDia, resumenTareas, sumarDias, tareasPendientes, tareasQueToca
 import { Boton, BotonEnlace } from "@/app/componentes/boton";
 import { Chip } from "@/app/componentes/chip";
 import { Tarjeta, type VarianteTarjeta } from "./componentes/tarjeta";
-import { Aviso } from "./componentes/aviso";
+import { CajasCompactas, type FilaCaja } from "./componentes/cajas-compactas";
+import { RecordarDensidad } from "./componentes/recordar-densidad";
+import { SelectorSegmentado } from "./componentes/selector-segmentado";
 import { portadaDeCultivo } from "@/lib/fotos";
 import { medidasMiniatura, urlFoto } from "@/lib/fotos-formato";
 import { formatoFecha } from "@/lib/fechas";
@@ -524,45 +551,83 @@ function ResumenDia({ partes }: { partes: ParteResumen[] }) {
   );
 }
 
-/** El orden de lo que pide atención en el aviso del móvil: lo grave, antes. */
-const PESO_ATENCION = { grave: 0, aviso: 1, info: 2 } as const;
-
 /**
- * En el móvil, encima de las teselas: las dos cosas más graves de la cola (sin las tareas), cada
- * una por lo que pasa y después su caja («Depósito sin agua en caja1»), «y N más» si hay más, y
- * un enlace a «Qué toca ahora». La frase parte en líneas, sin recortar nada. Ahí el resumen del
- * día de arriba no se pinta (cabecera-seccion.css), y la cola queda debajo de todas las cajas; en
- * escritorio, tampoco se pinta este (paginas/inicio.css). Sin nada grave ni avisos, nada.
+ * La franja de resumen: cuántas cajas hay en cada estado (✕ con incidencia, ▲ con aviso, ○ sin
+ * conexión, ‖ en pausa, ✓ bien), cada cifra un enlace que filtra la lista de abajo y baja hasta
+ * ella. Los estados sin ninguna caja no salen. Es un `SelectorSegmentado`: funciona sin
+ * JavaScript y el elegido lleva `aria-current`.
  */
-function AtencionInicio({ cola }: { cola: ElementoQueToca[] }) {
-  const piden = cola
-    .filter((e) => e.tipo !== "tarea" && (e.gravedad === "grave" || e.gravedad === "aviso"))
-    .map((e, i) => ({ e, i }))
-    .sort((a, b) => PESO_ATENCION[a.e.gravedad] - PESO_ATENCION[b.e.gravedad] || a.i - b.i)
-    .map(({ e }) => e);
-  if (piden.length === 0) return null;
-  const grave = piden[0].gravedad === "grave";
-  const dichas = piden.slice(0, 2).map((e) => {
-    const titulo = `${e.titulo.charAt(0).toUpperCase()}${e.titulo.slice(1)}`;
-    return e.caja ? `${titulo} en ${e.caja.nombre}` : titulo;
-  });
-  const resto = piden.length - dichas.length;
+function ResumenEstados({
+  cuenta,
+  total,
+  filtro,
+  parametros,
+}: {
+  cuenta: CuentaEstados;
+  total: number;
+  filtro: EstadoResumen | null;
+  parametros: Record<string, string | string[] | undefined>;
+}) {
+  const href = (estado: EstadoResumen | null) => hrefInicio(rutaInicio(), parametros, { [PARAMETRO_ESTADO]: estado }, "cajas");
   return (
-    <Aviso tono={grave ? "peligro" : "aviso"} enLinea className="atencion-inicio" data-atencion-inicio={piden.length}>
-      <p className="atencion-inicio-fila">
-        <span>
-          <span className="solo-lector">{piden.length === 1 ? "1 cosa pide atención: " : `${piden.length} cosas piden atención: `}</span>
-          {dichas.map((d, i) => (
-            <span key={i} data-atencion-dicha>
-              {i > 0 ? "; " : null}
-              {i === 0 ? <strong>{d}</strong> : d}
-            </span>
-          ))}
-          {resto > 0 ? ` y ${resto} más` : ""}.
-        </span>{" "}
-        <a href="#que-toca">Ver qué toca</a>
-      </p>
-    </Aviso>
+    <SelectorSegmentado
+      className="resumen-estados"
+      etiqueta="Cajas por estado"
+      actual={filtro ?? "todas"}
+      desplazar={false}
+      data-resumen-estados={total}
+      opciones={[
+        {
+          id: "todas",
+          href: href(null),
+          texto: (
+            <>
+              Todas <strong className="resumen-estados-cifra">{total}</strong>
+            </>
+          ),
+        },
+        ...ESTADOS_RESUMEN.filter((e) => cuenta[e.id] > 0 || e.id === filtro).map((e) => ({
+          id: e.id,
+          href: href(e.id),
+          datos: { "data-cuenta-estado": cuenta[e.id] },
+          texto: (
+            <>
+              <span className="forma-estado" data-forma aria-hidden="true">
+                {e.forma}
+              </span>{" "}
+              <strong className="resumen-estados-cifra">{cuenta[e.id]}</strong>{" "}
+              <span>
+                {e.antes ? <span className="resumen-estados-antes">{e.antes}</span> : null}
+                {e.corto}
+              </span>
+            </>
+          ),
+        })),
+      ]}
+    />
+  );
+}
+
+/** El resumen de un grupo (una zona), en línea: «✕ 1 · ▲ 2 · ✓ 5», con las palabras para el lector. */
+function ResumenGrupo({ cuenta }: { cuenta: CuentaEstados }) {
+  const con = ESTADOS_RESUMEN.filter((e) => cuenta[e.id] > 0);
+  return (
+    <p className="grupo-zona-resumen meta" data-resumen-grupo>
+      {con.map((e, i) => (
+        <span key={e.id} data-estado-grupo={e.id} title={textoCuenta(e.id, cuenta[e.id])}>
+          {i > 0 ? " · " : null}
+          <span className="forma-estado" data-forma aria-hidden="true">
+            {e.forma}
+          </span>{" "}
+          {cuenta[e.id]}
+          <span className="solo-lector">
+            {" "}
+            {e.antes}
+            {e.corto}
+          </span>
+        </span>
+      ))}
+    </p>
   );
 }
 
@@ -683,11 +748,24 @@ function ElementoCola({ e, ahora_s, zona }: { e: ElementoQueToca; ahora_s: numbe
   );
 }
 
+/** Minutos de lecturas que hacen falta para la tendencia de una medida (src/lib/medida.ts): dos ventanas de 10 separadas media hora. */
+const MINUTOS_TENDENCIA = 45;
+
+/** La tendencia de las tres medidas de una caja, con sus lecturas por minuto de los últimos tres cuartos de hora. */
+function tendenciasDe(estacionId: number, ahora_s: number): FilaCaja["tendencias"] {
+  const puntos = leerHistoricoEntre(estacionId, ahora_s - MINUTOS_TENDENCIA * 60, ahora_s, 60, false);
+  return Object.fromEntries(MEDIDAS.map((m) => [m.magnitud, tendencia(puntos.map((p) => ({ t: p.t, v: p[m.campo] })), ahora_s, m.magnitud)]));
+}
+
 /**
- * Panel de inicio, como cuadro de mandos: arriba una tesela por caja con su estado en vivo
- * (medidas con su franja, salidas, cultivos y plazas libres); luego una sola cola, «Qué toca
- * ahora», con las tareas que tocan y lo que pasa en las cajas, cada cosa una vez; después lo
- * próximo y «Lo último». Desde unos 1600 px, lo próximo y lo último van en un lateral.
+ * Panel de inicio, como cuadro de mandos. Arriba lo urgente: con más de `UMBRAL_RESUMEN` cajas,
+ * la franja con cuántas hay en cada estado (cada cifra filtra la lista), y «Qué toca ahora», una
+ * sola cola con las tareas que tocan y lo que pasa en las cajas, cada cosa una vez y como mucho
+ * `MAXIMO_QUE_TOCA` (el resto, tras «ver todo»). Debajo, las cajas con su estado en vivo, por
+ * gravedad y agrupadas por zona, en dos densidades (src/lib/inicio.ts): «tarjetas» (una tesela
+ * por caja: medidas con su franja, salidas, cultivos y plazas libres) o «compacta» (una fila por
+ * caja, `CajasCompactas`). Después lo próximo y «Lo último», que desde unos 1600 px van en un
+ * lateral.
  */
 export async function PanelInicio({
   searchParams,
@@ -733,6 +811,28 @@ export async function PanelInicio({
   const tareas = resumenTareas(ahora_s, zona);
   // Cuántas cosas de cada caja hay en la cola (sin tareas): la tesela solo dice cuántas.
   const enCola = (id: number) => cola.filter((e) => e.tipo !== "tarea" && e.caja?.id === id);
+  // En el inicio, lo más urgente de la cola; el resto está en /tareas y en el centro de alertas.
+  const recortada = recortarQueToca(cola);
+  const resto = textoResto(recortada.resto);
+
+  // Las cajas con su estado general y su estado del resumen: por él se cuentan, se filtran y se ordenan.
+  const conEstado = cajas.map((c) => {
+    const suyas = enCola(c.estacion.id);
+    const general = estadoGeneral({ id: c.estacion.id, conexion: c.conexion, estado: c.vivo.estado, cola: suyas });
+    return { ...c, suyas, general, resumen: estadoResumen(general, c.conexion) };
+  });
+  const cuenta = contarEstados(conEstado);
+  const zonas = listarZonas();
+  const filtro = leerFiltroEstado(parametros[PARAMETRO_ESTADO]);
+  const grupos = gruposInicio(conEstado, zonas, filtro);
+  const hayZonas = zonas.length > 0 && conEstado.some((c) => c.estacion.zona_id !== null);
+  // Con pocas cajas el inicio es el de siempre: sin franja ni conmutador, y en tarjetas.
+  const muchas = cajas.length > UMBRAL_RESUMEN;
+  const { densidad, elegida } = muchas
+    ? leerDensidad(parametros[PARAMETRO_DENSIDAD], (await cookies()).get(COOKIE_DENSIDAD)?.value, cajas.length)
+    : { densidad: "tarjetas" as Densidad, elegida: false };
+  const pintaTarjeta = (resumen: EstadoResumen) => enTarjeta(densidad, resumen, cajas.length, filtro);
+  const hayTarjetas = conEstado.some((c) => pintaTarjeta(c.resumen));
 
   // Las cuentas atrás de las teselas: la próxima oleada de cada cultivo en curso con oleadas.
   const oleadas = new Map(
@@ -744,9 +844,15 @@ export async function PanelInicio({
   const manana = sumarDias(ahora_s, 1, zona);
   const hasta = sumarDias(ahora_s, DIAS_PROXIMOS + 1, zona);
   const cosechas: Extract<ElementoProximo, { tipo: "cosecha" }>[] = [];
+  // La línea de tiempo de cada cultivo, una vez: la usan las cosechas de «Lo próximo» y los chips de la fila compacta.
+  const lineas = new Map<number, ReturnType<typeof lineaDeTiempo>>();
+  const lineaDe = (cultivo: CultivoConTotales) => {
+    if (!lineas.has(cultivo.id)) lineas.set(cultivo.id, lineaDeTiempo(listarProgramaciones(cultivo.id), ahora_s, zona, recetaPorNombre(cultivo.receta)));
+    return lineas.get(cultivo.id) ?? null;
+  };
   for (const c of conCultivo) {
     for (const cultivo of c.cultivos) {
-      const linea = lineaDeTiempo(listarProgramaciones(cultivo.id), ahora_s, zona, recetaPorNombre(cultivo.receta));
+      const linea = lineaDe(cultivo);
       const actual = linea?.actual;
       if (!actual || !linea.enEspera.some((s) => s.condicion === "hito" && /cosecha/i.test(s.texto))) continue;
       cosechas.push({
@@ -802,6 +908,43 @@ export async function PanelInicio({
     zona,
   );
   const arrastrable = cajas.length > 1;
+  const nombreZona = new Map(zonas.map((z) => [z.id, z.nombre]));
+  const tesela = (c: (typeof conEstado)[number]) => (
+    <TeselaCaja
+      key={c.estacion.id}
+      caja={{
+        estacion: c.estacion,
+        cultivos: c.cultivos,
+        conexion: c.conexion,
+        estado: c.vivo.estado,
+        consignas: c.vivo.consignas,
+        alertas: c.suyas.filter((e) => e.gravedad !== "info").length,
+        alertaGrave: c.suyas.some((e) => e.gravedad === "grave"),
+        general: c.general,
+        deposito: datosDeposito(c.estacion.id, ahora_s),
+      }}
+      ahora_s={ahora_s}
+      zona={zona}
+      parametros={parametros}
+      arrastrable={arrastrable}
+      oleadas={oleadas}
+    />
+  );
+  const fila = (c: (typeof conEstado)[number]): FilaCaja => ({
+    id: c.estacion.id,
+    nombre: c.estacion.nombre,
+    zona: c.estacion.zona_id !== null ? (nombreZona.get(c.estacion.zona_id) ?? null) : null,
+    conexion: c.conexion,
+    general: c.general,
+    resumen: c.resumen,
+    estado: c.vivo.estado,
+    consignas: c.vivo.consignas,
+    tendencias: c.conexion === "conectada" && c.vivo.estado ? tendenciasDe(c.estacion.id, ahora_s) : {},
+    cultivos: c.cultivos.map((cultivo) => {
+      const actual = lineaDe(cultivo)?.actual ?? null;
+      return { id: cultivo.id, nombre: cultivo.nombre, fase: actual?.nombre ?? null, dia: actual?.dia ?? null };
+    }),
+  });
   const haySecundario = conCultivo.length > 0 || proximo.length > 0 || ultimo.length > 0;
 
   const secundario = (
@@ -936,7 +1079,10 @@ export async function PanelInicio({
         }
       />
 
-      {conPrimerosPasos ? <PrimerosPasos pasos={pasosPrimerUso} /> : null}
+      {muchas ? <ResumenEstados cuenta={cuenta} total={cajas.length} filtro={filtro} parametros={parametros} /> : null}
+
+      {/* Sin cajas, los primeros pasos son lo primero; con ellas, van debajo de «Qué toca ahora». */}
+      {conPrimerosPasos && cajas.length === 0 ? <PrimerosPasos pasos={pasosPrimerUso} /> : null}
 
       {cajas.length === 0 ? (
         <EstadoVacio
@@ -956,56 +1102,10 @@ export async function PanelInicio({
         <div className="panel-inicio">
           <div className="panel-principal">
             <Seccion
-              id="cajas"
-              className="cajas-ahora"
-              data-cajas={cajas.length}
-              titulo="Las cajas, ahora"
-              tituloSoloLector
-            >
-              <AtencionInicio cola={cola} />
-              {arrastrable && conCultivo.length > 0 ? <ArrastrarCultivos /> : null}
-              {conCultivo.length === 0 ? (
-                <EstadoVacio
-                  data-sin-cultivos
-                  dibujo="sin-cultivos"
-                  accion={<BotonEnlace href={enlaceNuevoCultivo()}>Empezar un cultivo</BotonEnlace>}
-                >
-                  {cajas.length === 1 ? "La estación está dada de alta" : `Las ${cajas.length} estaciones están dadas de alta`}, pero
-                  no hay ningún cultivo en marcha.
-                </EstadoVacio>
-              ) : null}
-              <div className="teselas-cajas">
-                {cajas.map((c) => {
-                  const suyas = enCola(c.estacion.id);
-                  return (
-                    <TeselaCaja
-                      key={c.estacion.id}
-                      caja={{
-                        estacion: c.estacion,
-                        cultivos: c.cultivos,
-                        conexion: c.conexion,
-                        estado: c.vivo.estado,
-                        consignas: c.vivo.consignas,
-                        alertas: suyas.filter((e) => e.gravedad !== "info").length,
-                        alertaGrave: suyas.some((e) => e.gravedad === "grave"),
-                        general: estadoGeneral({ id: c.estacion.id, conexion: c.conexion, estado: c.vivo.estado, cola: suyas }),
-                        deposito: datosDeposito(c.estacion.id, ahora_s),
-                      }}
-                      ahora_s={ahora_s}
-                      zona={zona}
-                      parametros={parametros}
-                      arrastrable={arrastrable}
-                      oleadas={oleadas}
-                    />
-                  );
-                })}
-              </div>
-            </Seccion>
-
-            <Seccion
               id="que-toca"
               className="que-toca-ahora"
               data-que-toca-total={cola.length}
+              data-que-toca-visibles={recortada.visibles.length}
               titulo="Qué toca ahora"
               cabeza="tarjeta"
               enTarjeta
@@ -1020,8 +1120,109 @@ export async function PanelInicio({
               {cola.length === 0 ? (
                 <EstadoVacio data-nada-que-toca>Nada que hacer ahora: ni tareas para hoy ni alertas activas.</EstadoVacio>
               ) : (
-                <ColaQueToca cola={cola} ahora_s={ahora_s} zona={zona} />
+                <ColaQueToca cola={recortada.visibles} ahora_s={ahora_s} zona={zona} />
               )}
+              {resto ? (
+                // Lo que no cabe en el inicio: las tareas siguen en su página y lo de las cajas, en el centro de alertas.
+                <p className="que-toca-resto meta" data-que-toca-resto={cola.length - recortada.visibles.length}>
+                  {resto}{" "}
+                  <span className="que-toca-resto-enlaces">
+                    {recortada.resto.tareas > 0 ? <Link href="/tareas">Ver todas las tareas</Link> : null}
+                    {recortada.resto.alertas > 0 ? <Link href="/actividad/alertas">Ver todas las alertas</Link> : null}
+                  </span>
+                </p>
+              ) : null}
+            </Seccion>
+
+            {conPrimerosPasos ? <PrimerosPasos pasos={pasosPrimerUso} /> : null}
+
+            <Seccion
+              id="cajas"
+              className="cajas-ahora"
+              data-cajas={cajas.length}
+              data-densidad={densidad}
+              titulo="Las cajas, ahora"
+              tituloSoloLector
+            >
+              {elegida ? <RecordarDensidad densidad={densidad} cookie={COOKIE_DENSIDAD} duracion_s={DURACION_DENSIDAD_S} /> : null}
+              {muchas ? (
+                <div className="cajas-barra" data-cajas-barra>
+                  <p className="cajas-barra-cuenta" data-cajas-filtradas={filtro ?? undefined}>
+                    {filtro ? (
+                      <>
+                        <strong>{textoCuenta(filtro, cuenta[filtro])}</strong> de {cajas.length}.{" "}
+                        <Link href={hrefInicio(rutaInicio(), parametros, { [PARAMETRO_ESTADO]: null }, "cajas")} scroll={false} data-quitar-filtro-estado>
+                          Ver todas
+                        </Link>
+                      </>
+                    ) : (
+                      <strong>
+                        {cajas.length} cajas{hayZonas ? `, por zona y por gravedad` : ", por gravedad"}
+                      </strong>
+                    )}
+                  </p>
+                  <SelectorSegmentado
+                    etiqueta="Cómo se ven las cajas"
+                    actual={densidad}
+                    desplazar={false}
+                    data-conmutador-densidad={densidad}
+                    opciones={(["tarjetas", "compacta"] as const).map((d) => ({
+                      id: d,
+                      texto: d === "tarjetas" ? "Tarjetas" : "Compacta",
+                      href: hrefInicio(rutaInicio(), parametros, { [PARAMETRO_DENSIDAD]: d }, "cajas"),
+                    }))}
+                  />
+                </div>
+              ) : null}
+              {arrastrable && conCultivo.length > 0 && hayTarjetas ? <ArrastrarCultivos /> : null}
+              {conCultivo.length === 0 ? (
+                <EstadoVacio
+                  data-sin-cultivos
+                  dibujo="sin-cultivos"
+                  accion={<BotonEnlace href={enlaceNuevoCultivo()}>Empezar un cultivo</BotonEnlace>}
+                >
+                  {cajas.length === 1 ? "La estación está dada de alta" : `Las ${cajas.length} estaciones están dadas de alta`}, pero
+                  no hay ningún cultivo en marcha.
+                </EstadoVacio>
+              ) : null}
+              {filtro && grupos.length === 0 ? (
+                <EstadoVacio motivo="filtro" data-sin-cajas-en-estado>
+                  Ahora mismo no hay ninguna caja en ese estado.
+                </EstadoVacio>
+              ) : null}
+              {grupos.map((g) => {
+                const enTarjetas = g.cajas.filter((c) => pintaTarjeta(c.resumen));
+                const enFilas = g.cajas.filter((c) => !pintaTarjeta(c.resumen));
+                const nombre = g.zona?.nombre ?? NOMBRE_SIN_ZONA;
+                const idTitulo = `zona-inicio-${g.zona?.id ?? 0}`;
+                return (
+                  <div key={g.zona?.id ?? 0} className="grupo-zona" data-grupo-zona={g.zona?.id ?? 0} role={hayZonas ? "group" : undefined} aria-labelledby={hayZonas ? idTitulo : undefined}>
+                    {hayZonas ? (
+                      <div className="grupo-zona-cabecera">
+                        <h3 id={idTitulo} className="grupo-zona-titulo">
+                          {nombre} <span className="grupo-zona-cuenta">({g.total})</span>
+                        </h3>
+                        <ResumenGrupo cuenta={g.cuenta} />
+                      </div>
+                    ) : null}
+                    {enTarjetas.length > 0 ? <div className="teselas-cajas">{enTarjetas.map(tesela)}</div> : null}
+                    {enFilas.length > 0 ? (
+                      <CajasCompactas
+                        titulo={
+                          densidad === "compacta"
+                            ? hayZonas
+                              ? `Cajas de ${nombre}`
+                              : "Cajas"
+                            : hayZonas
+                              ? `Cajas de ${nombre} que van bien`
+                              : "Cajas que van bien"
+                        }
+                        cajas={enFilas.map(fila)}
+                      />
+                    ) : null}
+                  </div>
+                );
+              })}
             </Seccion>
           </div>
           {haySecundario ? <div className="panel-lateral">{secundario}</div> : null}

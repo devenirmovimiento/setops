@@ -19,6 +19,17 @@ publica: [docs/publicar.md](docs/publicar.md).
   `GET /api/v1/cultivos` y la exportación a CSV (`cultivos.csv`, `rendimiento.csv`, columna
   `tipo` al final) llevan el tipo, y el archivo de una receta pasa a la versión 2 (la 1 se sigue
   importando, como seta).
+- (web) **El inicio aguanta 30 cajas.** «Qué toca ahora» pasa arriba del todo y enseña lo más
+  urgente (seis cosas como mucho; el resto, contado, con enlaces a Tareas y a las alertas). Las
+  cajas van por gravedad —con incidencia, con aviso, sin conexión, en pausa y las que van bien— y
+  agrupadas por zona, cada zona con su resumen. Con más de cuatro cajas, una franja arriba dice
+  cuántas hay en cada estado y cada cifra filtra la lista, y un conmutador elige entre «Tarjetas»
+  (las de siempre) y «Compacta», una fila por caja con su estado, sus tres medidas con franja y
+  tendencia, sus cultivos con su fase y lo que le pasa; con más de ocho cajas la compacta es la
+  de partida, y la elección se recuerda en cada dispositivo. En «Tarjetas» con muchas cajas, las
+  que van bien quedan en fila. El resumen «Hoy» y «Primeros pasos» ya no nombran las 30 cajas una
+  a una. Con cuatro cajas o menos solo cambia el orden: lo urgente va antes que las cajas (el
+  aviso «N cosas piden atención» del móvil sobra y se quita).
 - (web) **La barra lateral aguanta 30 cajas.** Con zonas, las cajas van agrupadas por zona y
   cada grupo se pliega (plegado dice cuántas alertas tiene dentro). Con más de ocho cajas la barra
   enseña solo las que tienen alertas, las que fijes con su chincheta y la que tienes abierta; las

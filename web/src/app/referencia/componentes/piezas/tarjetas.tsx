@@ -8,6 +8,8 @@ import { contextoDe } from "@/lib/explicacion";
 import type { EstadoGeneralCaja } from "@/lib/estado-general";
 import type { Estacion } from "@/lib/estaciones";
 import { TeselaCaja, type DatosCaja } from "@/app/panel-inicio";
+import { CajasCompactas, type FilaCaja } from "@/app/componentes/cajas-compactas";
+import { estadoResumen } from "@/lib/inicio";
 import { AHORA_S, ZONA } from "../datos";
 import { CONSIGNAS, ESTADO } from "./estado-estacion";
 
@@ -68,6 +70,29 @@ function tesela(id: number, nombre: string, conexion: DatosCaja["conexion"], g: 
     deposito: { tipo: "sin-capacidad" },
   };
 }
+
+/** Las mismas cajas en la vista compacta, con zona, tendencias y cultivos. */
+const FILAS: FilaCaja[] = TESELAS.map((t, i) => ({
+  id: t.estacion.id,
+  nombre: t.estacion.nombre,
+  zona: i < 3 ? "Sala de incubación" : "Fructificación",
+  conexion: t.conexion,
+  general: {
+    ...t.general,
+    detalles: t.general.nivel === "bien" ? [] : t.general.motivos.map((m, n) => ({ clave: `m${n}`, gravedad: t.general.nivel === "grave" ? "grave" : "aviso", titulo: m, detalle: null, ir: null })),
+  },
+  resumen: estadoResumen(t.general, t.conexion),
+  estado: t.estado,
+  consignas: t.consignas,
+  tendencias: { humedad: { sentido: "sube", porHora: 1.2 }, co2: { sentido: "baja", porHora: -40 }, temperatura: { sentido: "estable", porHora: 0 } },
+  cultivos:
+    i === 3
+      ? []
+      : [
+          { id: 100 + i, nombre: "Shiitake · lote 02A", fase: "Incubación", dia: 13 },
+          ...(i === 0 ? [{ id: 200, nombre: "Gírgola · lote 05B", fase: "Fructificación", dia: 4 }] : []),
+        ],
+}));
 
 export function CatalogoTarjetas() {
   return (
@@ -147,6 +172,20 @@ export function CatalogoTarjetas() {
               <TeselaCaja key={caja.estacion.id} caja={caja} ahora_s={AHORA_S} zona={ZONA} parametros={{}} arrastrable={false} oleadas={new Map()} />
             ))}
           </div>
+        </Ejemplo>
+        <Ejemplo
+          nombre={
+            <>
+              <code>CajasCompactas</code> (inicio con muchas cajas), una fila por caja
+            </>
+          }
+        >
+          <p className="meta">
+            La vista compacta: el estado general (abre sus motivos), el nombre, la zona (<code>conZona</code>, si la lista no va
+            agrupada), las tres medidas con su franja y su tendencia (<code>MedidaFila</code>), los cultivos como chips con su fase
+            y lo que le pasa. Es una <code>Tabla</code>; en un hueco estrecho, cada caja es una ficha de tres líneas.
+          </p>
+          <CajasCompactas titulo="Cajas de ejemplo" conZona cajas={FILAS} />
         </Ejemplo>
         <Ejemplo nombre={<code>CabeceraTarjeta</code>}>
           <CabeceraTarjeta nivel={3} titulo="Mantenimiento" junto={<Chip tono="aviso">1 pendiente</Chip>} />

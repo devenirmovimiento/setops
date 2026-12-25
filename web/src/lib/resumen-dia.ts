@@ -41,6 +41,11 @@ const MINIMO_HORAS_DIA = 12;
 /** Por debajo de estos intervalos entre oleadas reales, la estimación no tiene margen. */
 export const MINIMO_INTERVALOS_OLEADA = 2;
 
+/** Cajas fuera de consigna que el resumen nombra una a una; con más, las que más tiempo y el resto contadas. */
+export const MAXIMO_CAJAS_FUERA = 3;
+/** Cambios de fase que el resumen nombra uno a uno; con más, los primeros y el resto contados. */
+export const MAXIMO_FASES = 3;
+
 const DIA_S = 86_400;
 
 // ------------------------------------------------------------ resumen del día
@@ -130,14 +135,26 @@ export function componerResumenDia(d: DatosResumenDia, ahora_s: number, zona: st
       href: "/tareas",
     });
   }
-  for (const f of d.fases) {
+  // Con muchos cultivos, los primeros cambios de fase (vienen por fecha) y los demás contados.
+  const fases = d.fases.length > MAXIMO_FASES ? d.fases.slice(0, MAXIMO_FASES - 1) : d.fases;
+  for (const f of fases) {
     partes.push({
       clave: `fase-${f.cultivo_id}-${f.cuando}`,
       texto: `${f.cultivo} pasa a ${f.fase} ${diaRelativo(f.cuando, ahora_s, zona)}`,
       href: `/cultivos/${f.cultivo_id}`,
     });
   }
-  for (const [id, lista] of fueraPorCaja(d.fuera)) {
+  if (fases.length < d.fases.length) {
+    partes.push({ clave: "fases-mas", texto: `otros ${d.fases.length - fases.length} cambios de fase esta semana`, href: "/calendario" });
+  }
+  // Con muchas cajas, una frase por caja es un párrafo de 40 líneas: se nombran las que más
+  // tiempo estuvieron fuera y las demás se cuentan, con un enlace a «Estaciones».
+  const fuera = [...fueraPorCaja(d.fuera)];
+  const nombradas =
+    fuera.length > MAXIMO_CAJAS_FUERA
+      ? [...fuera].sort((a, b) => b[1][0].minutos - a[1][0].minutos).slice(0, MAXIMO_CAJAS_FUERA - 1)
+      : fuera;
+  for (const [id, lista] of nombradas) {
     const trozos = lista
       .slice(0, 2)
       .map((f) => {
@@ -146,6 +163,10 @@ export function componerResumenDia(d: DatosResumenDia, ahora_s: number, zona: st
         return `${ADJETIVO_FUERA[`${f.variable}-${f.sentido}`]} ${textoHoras(f.minutos)} ${cuando}`;
       });
     partes.push({ clave: `fuera-${id}`, texto: `${lista[0].nombre} estuvo ${trozos.join(" y ")}`, href: `/estaciones/${id}/historico` });
+  }
+  if (nombradas.length < fuera.length) {
+    const mas = fuera.length - nombradas.length;
+    partes.push({ clave: "fuera-mas", texto: `otras ${mas} cajas estuvieron fuera de consigna`, href: "/estaciones" });
   }
   if (d.alertas > 0) {
     partes.push({ clave: "alertas", texto: cuenta(d.alertas, "alerta activa", "alertas activas"), href: "#que-toca" });

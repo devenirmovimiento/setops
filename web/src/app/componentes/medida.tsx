@@ -233,6 +233,54 @@ export function Medida({
 }
 
 /**
+ * Una medida en una fila (la vista compacta de las cajas, `cajas-compactas.tsx`): la cifra con
+ * su unidad, hacia dónde va (solo la flecha; la palabra, para lectores) y debajo el mismo
+ * indicador de franja que la tesela. Fuera de consigna, la forma (▼ ▲) delante de la cifra y
+ * su color de aviso; el texto entero («Humedad: 85,4 %, por debajo…») lo lleva el indicador.
+ * Sin tesela, sin rótulo (lo pone la columna) y sin objetivo: una línea y media por caja.
+ */
+export function MedidaFila({
+  magnitud,
+  titulo,
+  valor,
+  unidad,
+  decimales,
+  consignas,
+  tendencia,
+  vivo = false,
+}: {
+  magnitud: Magnitud;
+  /** El nombre de la magnitud, para el texto del indicador. */
+  titulo: string;
+  valor: number | null;
+  unidad: string;
+  decimales: number;
+  consignas?: Consignas | null;
+  tendencia?: Tendencia | null;
+  vivo?: boolean;
+}) {
+  const leido = valor !== null && Number.isFinite(valor) ? valor : null;
+  const estado = estadoMedida(magnitud, leido, consignas);
+  const indicador = indicadorFranja(magnitud, titulo, leido, unidad, decimales, consignas);
+  const fuera = estado === "por debajo" || estado === "por encima";
+  return (
+    <div className="medida-fila" data-medida-fila={magnitud} data-frente={estado ?? undefined}>
+      <span className="medida-fila-valor">
+        {fuera ? (
+          <span className="forma-estado" data-forma aria-hidden="true">
+            {FORMA_ESTADO_MEDIDA[estado]}
+          </span>
+        ) : null}
+        {vivo ? <ValorVivo valor={cifra(leido, decimales)} /> : cifra(leido, decimales)}
+        <small> {unidad}</small>
+        {tendencia && leido !== null ? <TendenciaMedida tendencia={tendencia} unidad={unidad} decimales={decimales} soloFlecha /> : null}
+      </span>
+      {indicador ? <IndicadorFranja indicador={indicador} estado={estado} tamano="compacta" /> : leido === null ? <span className="solo-lector">sin datos</span> : null}
+    </div>
+  );
+}
+
+/**
  * El tiempo en consigna de una magnitud en un periodo («Histórico»): el porcentaje como cifra,
  * una barra que lo dibuja y, debajo, la media y los extremos. Misma tesela y color de magnitud
  * que `Medida`. Con `recortado` (la retención ya borró parte del periodo), «no disponible».

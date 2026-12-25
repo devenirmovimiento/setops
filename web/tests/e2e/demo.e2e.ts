@@ -359,7 +359,7 @@ describe("modo demo", () => {
     }
   });
 
-  it.skipIf(!navegador)("a 1440 y a 390 px, las medidas en vivo de todas las cajas se ven en la primera pantalla de /inicio", { timeout: 60_000 }, async () => {
+  it.skipIf(!navegador)("a 1440 y a 390 px, /inicio empieza por lo urgente: «Qué toca ahora» en la primera pantalla y, debajo, las dos cajas en tarjetas", { timeout: 60_000 }, async () => {
     for (const viewport of [
       { width: 1440, height: 900 },
       { width: 390, height: 844 },
@@ -373,19 +373,26 @@ describe("modo demo", () => {
         const r = nav?.getBoundingClientRect();
         return r && r.height > 0 ? r.top : window.innerHeight;
       });
+      const cola = await p.locator("#que-toca").boundingBox();
+      const primera = await p.locator("#que-toca [data-que-toca]").first().boundingBox();
+      expect(cola!.y, `${viewport.width} px: «Qué toca ahora»`).toBeLessThan(alto / 2);
+      // Lo primero de la cola, entero, sin desplazarse; y no más de seis cosas.
+      expect(primera!.y + primera!.height, `${viewport.width} px: lo primero de la cola`).toBeLessThanOrEqual(alto);
+      expect(await p.locator("#que-toca [data-que-toca]").count()).toBeLessThanOrEqual(6);
       const cajas = await p.evaluate(() =>
         [...document.querySelectorAll<HTMLElement>("[data-tesela]")].map((t) => ({
           caja: t.dataset.caja,
-          medidas: t.querySelector("[data-medidas]")?.getBoundingClientRect().bottom ?? null,
-          salidas: t.querySelector("[data-salidas]")?.getBoundingClientRect().bottom ?? null,
+          arriba: t.getBoundingClientRect().top,
+          medidas: t.querySelector("[data-medidas]") !== null,
         })),
       );
+      // Con dos cajas, las tarjetas de siempre (ni franja de resumen ni vista compacta), debajo de la cola.
       expect(cajas.length, `${viewport.width} px`).toBe(2);
       for (const c of cajas) {
-        expect(c.medidas, `${viewport.width} px, ${c.caja}: sus medidas`).not.toBeNull();
-        expect(c.medidas!, `${viewport.width} px, ${c.caja}: sus medidas`).toBeLessThanOrEqual(alto);
-        expect(c.salidas!, `${viewport.width} px, ${c.caja}: sus salidas`).toBeLessThanOrEqual(alto);
+        expect(c.medidas, `${viewport.width} px, ${c.caja}: sus medidas`).toBe(true);
+        expect(c.arriba, `${viewport.width} px, ${c.caja}`).toBeGreaterThanOrEqual(cola!.y + cola!.height);
       }
+      expect(await p.locator("[data-resumen-estados], [data-conmutador-densidad], [data-fila-caja]").count()).toBe(0);
       await contexto.close();
     }
   });

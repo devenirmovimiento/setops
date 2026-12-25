@@ -120,13 +120,14 @@ Ninguna desborda en horizontal, ni a 390 ni a 1440 px.
 
 ## Capturas de partida
 
-Las tres primeras pantallas de cada página (el alto entero está en la tabla de arriba). En las
+Las tres primeras pantallas de cada página (el alto entero está en la tabla de arriba). Las del
+inicio y las de la barra son las de antes de «Escala 3» y «Escala 4» (el después, más abajo). En las
 del móvil, la navegación de abajo y el botón «+» salen a media imagen: van fijos a la ventana y la
 captura junta tres pantallas.
 
 | | 390 px | 1440 px |
 |---|---|---|
-| Inicio | ![Inicio a 390 px](capturas/muchas-cajas-inicio-390.jpg) | ![Inicio a 1440 px](capturas/muchas-cajas-inicio-1440.jpg) |
+| Inicio | ![Inicio a 390 px](capturas/muchas-cajas-inicio-antes-390.jpg) | ![Inicio a 1440 px](capturas/muchas-cajas-inicio-antes-1440.jpg) |
 | Barra lateral | ![Barra a 390 px, tras «Más»](capturas/muchas-cajas-barra-antes-390.jpg) | ![Barra a 1440 px](capturas/muchas-cajas-barra-antes-1440.jpg) |
 | `/estaciones` | ![Estaciones a 390 px](capturas/muchas-cajas-estaciones-390.jpg) | ![Estaciones a 1440 px](capturas/muchas-cajas-estaciones-1440.jpg) |
 
@@ -146,6 +147,8 @@ Arreglados en «Escala 3»: ver [«La barra lateral, antes y después»](#la-bar
    forma de agrupar por sala (Escala 2 y 3).
 
 ### Inicio
+
+Del 3 al 6, arreglados en «Escala 4»: ver [«El inicio, antes y después»](#el-inicio-antes-y-después).
 
 3. **16 pantallas a 1440 px y 35 en el móvil.** Una tarjeta completa por caja (medidas, salidas,
    depósito y cada cultivo con sus acciones), a dos columnas en 1440 px. Para ver la caja caída
@@ -226,6 +229,53 @@ de la caja) agrupa por zona, pone primero las que tienen alertas y busca por nom
 `npm run medir:muchas-cajas` vuelve a hacer `muchas-cajas-barra-390.jpg` y `-1440.jpg` con la
 barra de ahora; las de partida se guardan aparte, en `muchas-cajas-barra-antes-*.jpg`, que ya no
 se regeneran.
+
+## El inicio, antes y después
+
+«Escala 4» (2026-12-25), con el mismo escenario y la web compilada. «Qué toca ahora» va arriba
+del todo con seis cosas como mucho; encima, una franja dice cuántas cajas hay en cada estado y
+cada cifra filtra la lista; las cajas van agrupadas por zona y, dentro, por gravedad, y con más
+de ocho se pintan en la vista compacta (una fila por caja), que se puede cambiar por las
+tarjetas y se recuerda en cada dispositivo. Detalle en [`web/README.md`](../../web/README.md),
+«Panel de inicio» («Con muchas cajas»).
+
+| `/` | Antes | Después (compacta) |
+|---|---:|---:|
+| Alto a 1440 px | 14.650 px (16,3 pantallas) | 4254 px (4,7) |
+| Alto a 390 px | 29.934 px (35,5 pantallas) | 10.173 px (12,1) |
+| Elementos | 5509 | 2849 |
+| HTML | 1148 kB | 578 kB |
+| Mediana de respuesta | 145 ms | 105 ms |
+| Consultas SQL por carga | 529 | 323 |
+| Resumen de estados | no había | a 250 px del borde (1440) y a 163 px (390): se ve sin desplazarse |
+| Principio de «Qué toca ahora» | debajo de las 30 tarjetas | a 310 px (1440) y a 284 px (390) |
+| Final de «Qué toca ahora» a 1440 px | sin tope: unas 60 filas | a 848 px: entera en la primera pantalla |
+| La caja caída (`fruct-a-06`) | la sexta tarjeta, tres pantallas más abajo | la tercera fila de la cola, y «○ 1 sin conexión» en la franja |
+| Resumen «Hoy» a 1440 px | unas 40 líneas, una frase por caja | 4 líneas: dos cajas nombradas y «otras 28 cajas estuvieron fuera de consigna» |
+
+Las consultas bajan porque la fila compacta no pinta lo que la tarjeta (el depósito, la foto de
+portada, las oleadas) y la línea de tiempo de cada cultivo se calcula una vez; a cambio, cada
+fila lee tres cuartos de hora de lecturas para la flecha de su tendencia (29 consultas). El resto
+del N+1 sigue siendo de «Escala 9». «Primeros pasos», mientras salga (una instalación nueva), va
+entre la cola y las cajas y nombra tres cajas y «27 más» en vez de las 30. En el móvil la cola
+entera no cabe en una pantalla (cada cosa grave ocupa unas cinco líneas): se ven la franja y las
+dos primeras, y cada caja en compacto mide unos 200 px porque cada chip de cultivo es una zona
+táctil de 44 px.
+
+En «Tarjetas», con más de ocho cajas, las que van bien siguen en fila debajo de las tarjetas de
+su zona (8 tarjetas y 22 filas en el escenario: 5909 px a 1440, frente a los 14.650 de antes);
+filtrando por «bien» salen todas en tarjeta.
+
+| | Antes | Después |
+|---|---|---|
+| 1440 px, claro | ![Antes](capturas/muchas-cajas-inicio-antes-1440.jpg) | ![Después](capturas/muchas-cajas-inicio-1440.jpg) |
+| 1440 px, oscuro | | ![Después, en oscuro](capturas/muchas-cajas-inicio-oscuro-1440.jpg) |
+| 1440 px, «Tarjetas» | | ![Tarjetas, con las que van bien en fila](capturas/muchas-cajas-inicio-tarjetas-1440.jpg) |
+| 2560 px | | ![Después, a 2560 px](capturas/muchas-cajas-inicio-2560.jpg) |
+| 390 px | ![Antes](capturas/muchas-cajas-inicio-antes-390.jpg) | ![Después](capturas/muchas-cajas-inicio-390.jpg) ![Después, en oscuro](capturas/muchas-cajas-inicio-oscuro-390.jpg) |
+
+`npm run medir:muchas-cajas` vuelve a hacer `muchas-cajas-inicio-390.jpg` y `-1440.jpg` con el
+inicio de ahora; las de partida se guardan aparte, en `muchas-cajas-inicio-antes-*.jpg`.
 
 ## Cómo repetirla
 
