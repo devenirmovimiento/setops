@@ -9,6 +9,12 @@ publica: [docs/publicar.md](docs/publicar.md).
 
 ## Sin publicar
 
+- (web) **«Estaciones» en tabla: ordenar, buscar, filtrar y elegir qué comparar.** Un conmutador
+  cambia entre tarjetas y tabla y se recuerda en cada dispositivo; con más de ocho cajas la tabla
+  es la de partida. Se ordena por cualquier columna (estado, zona, medidas, cultivos, alertas,
+  firmware, última lectura), se busca por nombre y se filtra por estado y por zona. Marcando filas,
+  una barra lleva a comparar de dos a cuatro cajas o a ver hasta seis en las gráficas. En el móvil
+  cada caja es una ficha compacta. Y «Añadir una estación» está siempre en la cabecera.
 - (firmware y web) **Consignas para plantas y lazos que se pueden apagar (firmware 0.32.0).** La
   humedad objetivo baja hasta el 30 % (antes, 60 %), la temperatura objetivo hasta 5 °C y la
   renovación puede ser de hasta una vez al día; los techos de temperatura no suben. Y cada lazo se

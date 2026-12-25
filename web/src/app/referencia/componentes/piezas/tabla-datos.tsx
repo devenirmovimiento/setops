@@ -1,3 +1,6 @@
+import { TablaEstaciones, type FilaEstacion } from "@/app/componentes/tabla-estaciones";
+import { AHORA_S, ZONA } from "../datos";
+import { CONSIGNAS, ESTADO } from "./estado-estacion";
 import { TablaDatos, type ColumnaTabla } from "@/app/componentes/tabla";
 import { Ejemplo, Pieza, type PropsPieza } from "../pieza";
 import { Boton } from "@/app/componentes/boton";
@@ -61,6 +64,37 @@ export const COLUMNAS_LOTES: ColumnaTabla<Lote>[] = [
   },
 ];
 
+/** Tres cajas de ejemplo para la tabla de «Estaciones»: una grave, una sin conexión y una en orden. */
+const CAJAS: FilaEstacion[] = [
+  caja(1, "caja1", "bien", { cultivos: [{ id: 100, nombre: "Shiitake · lote 02A", fase: null, dia: null }] }),
+  caja(2, "caja2", "incidencia", { general: { nivel: "grave", texto: "1 grave", motivos: ["Depósito sin agua"], detalles: [] }, alertas: 1 }),
+  caja(3, "caja3", "sin-conexion", {
+    general: { nivel: "grave", texto: "No responde", motivos: ["No responde"], detalles: [] },
+    conexion: "desconectada",
+    alertas: 1,
+    ultimaLectura: AHORA_S - 6 * 3600,
+  }),
+];
+
+function caja(id: number, nombre: string, resumen: FilaEstacion["resumen"], mas: Partial<FilaEstacion>): FilaEstacion {
+  return {
+    id,
+    nombre,
+    zona: "Sala de incubación",
+    ordenZona: 0,
+    conexion: "conectada",
+    general: { nivel: "bien", texto: "En orden", motivos: [], detalles: [] },
+    resumen,
+    estado: ESTADO,
+    consignas: CONSIGNAS,
+    cultivos: [],
+    alertas: 0,
+    firmware: "0.32.0",
+    ultimaLectura: AHORA_S,
+    ...mas,
+  };
+}
+
 export function CatalogoTablaDatos({ ruta, parametros }: PropsPieza) {
   return (
     <Pieza
@@ -104,6 +138,20 @@ export function CatalogoTablaDatos({ ruta, parametros }: PropsPieza) {
             clave={(l) => l.id}
             estrecho="desplaza"
           />
+        </Ejemplo>
+        <Ejemplo
+          nombre={
+            <>
+              <code>TablaEstaciones</code> y <code>BarraSeleccion</code> (la tabla de «Estaciones»)
+            </>
+          }
+        >
+          <p className="meta">
+            Una fila por caja, con las celdas de <code>CajasCompactas</code>. La casilla elige cajas y la barra de debajo dice
+            cuántas hay y qué se puede hacer con ellas; con alguna elegida se queda pegada abajo. En un hueco estrecho, cada caja
+            es una ficha.
+          </p>
+          <TablaEstaciones filas={CAJAS} todas={[1, 2, 3]} conZonas ruta={ruta} parametros={parametros} ahora_s={AHORA_S} zonaHoraria={ZONA} />
         </Ejemplo>
         <Ejemplo nombre="Sin filas">
           <TablaDatos

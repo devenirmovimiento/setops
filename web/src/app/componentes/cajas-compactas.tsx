@@ -8,7 +8,8 @@
 // En un hueco estrecho la `Tabla` pinta cada fila como una ficha; aquí la ficha es de tres
 // líneas (nombre y estado; las tres medidas; cultivos y alertas) en vez de una línea por
 // columna: 30 cajas siguen siendo pocas pantallas a 390 px. Estilos en
-// estilos/componentes/cajas-compactas.css; se enseña en /referencia/componentes/tarjetas.
+// estilos/componentes/cajas-compactas.css; se enseña en /referencia/componentes/tarjetas. Sus
+// celdas las usa también la tabla de «Estaciones» (tabla-estaciones.tsx).
 
 import type { ReactNode } from "react";
 import { fueraDeServicio, type Consignas, type EstadoEstacion } from "@/lib/api-estacion/tipos";
@@ -47,7 +48,7 @@ export interface FilaCaja {
   cultivos: CultivoFila[];
 }
 
-const MEDIDAS: { magnitud: Magnitud; titulo: string; campo: "humedad_pct" | "co2_ppm" | "temperatura_c"; unidad: string; decimales: number }[] = [
+export const MEDIDAS: { magnitud: Magnitud; titulo: string; campo: "humedad_pct" | "co2_ppm" | "temperatura_c"; unidad: string; decimales: number }[] = [
   { magnitud: "humedad", titulo: "Humedad", campo: "humedad_pct", unidad: "%", decimales: 1 },
   { magnitud: "co2", titulo: "CO₂", campo: "co2_ppm", unidad: "ppm", decimales: 0 },
   { magnitud: "temperatura", titulo: "Temperatura", campo: "temperatura_c", unidad: "°C", decimales: 1 },
@@ -56,7 +57,7 @@ const MEDIDAS: { magnitud: Magnitud; titulo: string; campo: "humedad_pct" | "co2
 /** Cuántos motivos se dicen en la fila; los demás, contados (están todos en el chip del estado). */
 const MOTIVOS_EN_FILA = 2;
 
-function Celda({ que, children }: { que: string; children: ReactNode }) {
+export function Celda({ que, children }: { que: string; children: ReactNode }) {
   return (
     <span className="celda-caja" data-celda-caja={que}>
       {children}
@@ -64,7 +65,15 @@ function Celda({ que, children }: { que: string; children: ReactNode }) {
   );
 }
 
-function celdaMedida(f: FilaCaja, m: (typeof MEDIDAS)[number]) {
+export function celdaEstado(f: FilaCaja) {
+  return (
+    <Celda que="estado">
+      <EstadoGeneral general={f.general} />
+    </Celda>
+  );
+}
+
+export function celdaMedida(f: FilaCaja, m: (typeof MEDIDAS)[number]) {
   // Una caja sin sensor de CO₂ deja esa celda vacía: ni cifra ni «sin dato».
   if (m.magnitud === "co2" && !llevaCo2(f.estado)) return null;
   // Una caja que no responde enseña una raya, no su última cifra como si fuera de ahora.
@@ -85,7 +94,7 @@ function celdaMedida(f: FilaCaja, m: (typeof MEDIDAS)[number]) {
   );
 }
 
-function celdaCultivos(f: FilaCaja) {
+export function celdaCultivos(f: FilaCaja) {
   if (f.cultivos.length === 0) {
     return (
       <Celda que="cultivos">
@@ -152,11 +161,7 @@ export function CajasCompactas({ titulo, cajas, conZona = false }: { titulo: str
       id: "estado",
       titulo: "Estado",
       sinEtiqueta: true,
-      celda: (f) => (
-        <Celda que="estado">
-          <EstadoGeneral general={f.general} />
-        </Celda>
-      ),
+      celda: celdaEstado,
     },
     {
       id: "caja",

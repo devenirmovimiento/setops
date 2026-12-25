@@ -384,6 +384,7 @@ export function ComparacionCajas({
   zona,
   columnas = true,
   filtroZona = null,
+  elegir = true,
 }: {
   /** Las elegidas, en orden. */
   cajas: readonly CajaComparada[];
@@ -398,6 +399,8 @@ export function ComparacionCajas({
   columnas?: boolean;
   /** El `?zona=` con el que está filtrada la página, que las casillas conservan. */
   filtroZona?: string | null;
+  /** `false` cuando se eligen en otro sitio de la página (la tabla de Estaciones): sin casillas aquí. */
+  elegir?: boolean;
 }) {
   const escalas = escalasComunes(cajas);
   const desde_s = hasta_s - PERIODO_COMPARAR_S;
@@ -408,7 +411,7 @@ export function ComparacionCajas({
           {eleccion.aviso}
         </Aviso>
       ) : null}
-      {todas.length > MINIMO_CAJAS ? <ElegirCajas todas={todas} elegidas={eleccion.ids} filtroZona={filtroZona} /> : null}
+      {elegir && todas.length > MINIMO_CAJAS ? <ElegirCajas todas={todas} elegidas={eleccion.ids} filtroZona={filtroZona} /> : null}
       {columnas ? (
         <ul className="lista-limpia comparar-cajas" data-cajas={cajas.length}>
           {cajas.map((c, i) => (

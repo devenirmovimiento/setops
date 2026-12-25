@@ -121,7 +121,8 @@ Ninguna desborda en horizontal, ni a 390 ni a 1440 px.
 ## Capturas de partida
 
 Las tres primeras pantallas de cada página (el alto entero está en la tabla de arriba). Las del
-inicio y las de la barra son las de antes de «Escala 3» y «Escala 4» (el después, más abajo). En las
+inicio, las de la barra y las de `/estaciones` son las de antes de «Escala 3», «Escala 4» y
+«Escala 5» (el después, más abajo). En las
 del móvil, la navegación de abajo y el botón «+» salen a media imagen: van fijos a la ventana y la
 captura junta tres pantallas.
 
@@ -129,7 +130,7 @@ captura junta tres pantallas.
 |---|---|---|
 | Inicio | ![Inicio a 390 px](capturas/muchas-cajas-inicio-antes-390.jpg) | ![Inicio a 1440 px](capturas/muchas-cajas-inicio-antes-1440.jpg) |
 | Barra lateral | ![Barra a 390 px, tras «Más»](capturas/muchas-cajas-barra-antes-390.jpg) | ![Barra a 1440 px](capturas/muchas-cajas-barra-antes-1440.jpg) |
-| `/estaciones` | ![Estaciones a 390 px](capturas/muchas-cajas-estaciones-390.jpg) | ![Estaciones a 1440 px](capturas/muchas-cajas-estaciones-1440.jpg) |
+| `/estaciones` | ![Estaciones a 390 px](capturas/muchas-cajas-estaciones-antes-390.jpg) | ![Estaciones a 1440 px](capturas/muchas-cajas-estaciones-antes-1440.jpg) |
 
 ## Problemas que se ven
 
@@ -166,6 +167,8 @@ Del 3 al 6, arreglados en «Escala 4»: ver [«El inicio, antes y después»](#e
    que se vuelve a pedir con cada refresco en vivo (Escala 9).
 
 ### `/estaciones`
+
+Arreglados en «Escala 5»: ver [«Estaciones, antes y después»](#estaciones-antes-y-después).
 
 8. **11 pantallas a 1440 px y 30 en el móvil**, con la misma tarjeta grande por caja: no se puede
    ordenar, filtrar por estado ni elegir cuáles comparar (Escala 5).
@@ -276,6 +279,33 @@ filtrando por «bien» salen todas en tarjeta.
 
 `npm run medir:muchas-cajas` vuelve a hacer `muchas-cajas-inicio-390.jpg` y `-1440.jpg` con el
 inicio de ahora; las de partida se guardan aparte, en `muchas-cajas-inicio-antes-*.jpg`.
+
+## Estaciones, antes y después
+
+«Escala 5» (2026-12-25), con el mismo escenario y la web compilada. Con más de ocho cajas,
+`/estaciones` parte en tabla: una fila por caja, por gravedad, que se ordena por cualquier columna,
+se busca por nombre, se filtra por estado y por zona y se pagina. Marcando filas se comparan hasta
+cuatro cajas o se ven hasta seis en las gráficas. Las tarjetas siguen a un clic, y la elección se
+recuerda. Detalle en [`web/README.md`](../../web/README.md),
+«Secciones y subsecciones».
+
+| `/estaciones` | Antes | Después (tabla) |
+|---|---:|---:|
+| Alto a 1440 px | 9845 px (10,9 pantallas) | 2388 px (2,7) |
+| Alto a 390 px | 25.516 px (30,2 pantallas) | 6978 px (8,3) |
+| Elementos | 6335 | 2641 |
+| HTML | 2119 kB | 525 kB |
+| Mediana de respuesta | 466 ms | 78 ms |
+| Consultas SQL por carga | 45 | 48 |
+
+Baja sobre todo porque la tabla no lee ni dibuja las 24 h de cada caja, y la comparación solo sale
+cuando se pide. A 1440 px caben todas las columnas; en un hueco menor, la tabla se desplaza dentro
+de su caja, y hasta 40rem cada caja es una ficha.
+
+| | Antes | Después |
+|---|---|---|
+| 1440 px | ![Antes](capturas/muchas-cajas-estaciones-antes-1440.jpg) | ![Después](capturas/muchas-cajas-estaciones-1440.jpg) |
+| 390 px | ![Antes](capturas/muchas-cajas-estaciones-antes-390.jpg) | ![Después](capturas/muchas-cajas-estaciones-390.jpg) |
 
 ## Cómo repetirla
 

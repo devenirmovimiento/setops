@@ -523,11 +523,12 @@ describe("estaciones, panel de cultivos y Sistema", () => {
     expect(html).toContain("Buscar en la red");
   });
 
-  it("con estaciones, su página no lleva alta, copia de seguridad ni variables de entorno", async () => {
+  it("con estaciones, su página enlaza al alta de Sistema y no lleva el formulario, copia de seguridad ni variables de entorno", async () => {
     guardarEstacion(new EstacionSimulada({ nombre: "caja1" }).info(), "10.0.0.9", "manual");
     const html = pintar(await Inicio({ searchParams: Promise.resolve({}) }));
     expect(html).toContain('data-estacion="caja1"');
-    expect(html).not.toContain("Añadir una estación");
+    expect(html).toMatch(/<a[^>]*href="\/sistema#estaciones"[^>]*data-anadir-estacion|<a[^>]*data-anadir-estacion[^>]*href="\/sistema#estaciones"/);
+    expect(html).not.toContain('id="direccion"');
     expect(html).not.toContain('id="direccion"');
     expect(html).not.toContain("Copia de seguridad");
     expect(html).not.toContain("/api/copia");

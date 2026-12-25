@@ -21,7 +21,7 @@ const navegador: Browser | null = await abrirNavegador(import.meta.url);
 
 // Con las zonas del escenario (la primera, la sala de incubación, es la 1): el filtro de
 // /estaciones y su gestión en Sistema, que con 30 cajas es una lista larga.
-const PAGINAS = ["/", "/?densidad=tarjetas", "/?estado=incidencia", "/estaciones", "/estaciones?zona=1", "/cultivos", "/tareas", "/graficas", "/pared", "/sistema"] as const;
+const PAGINAS = ["/", "/?densidad=tarjetas", "/?estado=incidencia", "/estaciones", "/estaciones?ver=tarjetas", "/estaciones?zona=1", "/estaciones?cajas=1,2,3,4", "/cultivos", "/tareas", "/graficas", "/pared", "/sistema"] as const;
 const VENTANAS = [
   { ancho: 390, alto: 844, movil: true },
   { ancho: 1440, alto: 900, movil: false },
@@ -127,7 +127,7 @@ describe("la web con 30 cajas", () => {
       db.close();
     }
     expect(zonas.map((z) => z.nombre)).toEqual(ZONAS_MUCHAS_CAJAS);
-    const cajasDe = (html: string) => CAJAS_MUCHAS_CAJAS.filter((c) => new RegExp(`<h[23][^>]*>(<a[^>]*>)?${c.nombre}<`).test(html)).map((c) => c.nombre);
+    const cajasDe = (html: string) => CAJAS_MUCHAS_CAJAS.filter((c) => new RegExp(`<tr[^>]*data-caja="${c.nombre}"`).test(html)).map((c) => c.nombre);
     for (const z of zonas) {
       const html = await (await e.pedir(`/estaciones?zona=${z.id}`)).text();
       const suyas = CAJAS_MUCHAS_CAJAS.filter((c) => c.zona === z.nombre).map((c) => c.nombre);
@@ -140,6 +140,87 @@ describe("la web con 30 cajas", () => {
     const todas = await (await e.pedir("/estaciones")).text();
     expect(cajasDe(todas)).toHaveLength(30);
     expect([...todas.matchAll(/data-zona="(\w+)"/g)].map((m) => m[1])).toEqual(["todas", ...zonas.map((z) => String(z.id)), "0"]);
+  });
+
+  it.skipIf(!navegador)("/estaciones en tabla: se ordena, se busca, se filtra, se pagina, se eligen cajas y se recuerda la forma", { timeout: 180_000 }, async () => {
+    const contexto = await navegador!.newContext({ viewport: { width: 1440, height: 900 }, locale: "es-ES" });
+    const p = await contexto.newPage();
+    const errores: string[] = [];
+    p.on("pageerror", (error) => errores.push(error.message));
+    const nombres = () => p.locator("[data-tabla-estaciones] tbody tr").evaluateAll((trs) => trs.map((tr) => tr.getAttribute("data-caja")!));
+    const barra = p.locator("[data-barra-seleccion]");
+    const accion = (id: string) => p.locator(`[data-accion-seleccion="${id}"]`);
+    const id = (nombre: string) => sembrado.estaciones.find((x) => x.nombre === nombre)!.id;
+    const marcar = (nombre: string) => p.locator(`[data-elegir-caja="${id(nombre)}"]`).click();
+    try {
+      // Con más de ocho cajas la tabla es la de partida, con lo grave arriba.
+      await p.goto(`${e.url}/estaciones`, { waitUntil: "load" });
+      expect(await nombres()).toHaveLength(30);
+      expect(await p.locator("[data-tabla-estaciones] tbody tr").first().getAttribute("data-estado-resumen")).toBe("incidencia");
+      expect(await p.locator("#comparar").count()).toBe(0);
+      expect(await p.locator("[data-anadir-estacion]").isVisible()).toBe(true);
+
+      // Ordenar: todas las columnas de datos se pueden pulsar.
+      expect(await p.locator("[data-tabla-estaciones] thead th[data-columna] a").count()).toBe(10);
+      await p.locator("th[data-columna='caja'] a").click();
+      await expect.poll(nombres).toEqual(CAJAS_MUCHAS_CAJAS.map((c) => c.nombre).sort());
+      await p.locator("th[data-columna='caja'] a").click();
+      await expect.poll(nombres).toEqual(CAJAS_MUCHAS_CAJAS.map((c) => c.nombre).sort().reverse());
+
+      // Buscar, filtrar por estado y paginar, conservando lo elegido.
+      await marcar("lab-01");
+      await expect.poll(() => barra.getAttribute("data-barra-seleccion")).toBe("1");
+      expect(await accion("comparar").getAttribute("aria-disabled")).toBe("true");
+      expect(await accion("graficas").getAttribute("href")).toBe(`/graficas?e=${id("lab-01")}`);
+      await p.fill("#tabla-buscar", "fruct-a");
+      await p.locator("[data-tabla-estaciones] form button[type=submit]").click();
+      await expect.poll(nombres).toHaveLength(10);
+      expect(await barra.textContent()).toContain("1 caja elegida (1 fuera de esta página)");
+      await p.goto(`${e.url}/estaciones?filtro-estado=sin-conexion`, { waitUntil: "load" });
+      expect(await nombres()).toEqual(["fruct-a-06"]);
+      await p.goto(`${e.url}/estaciones?orden=caja&por=10&pagina=3`, { waitUntil: "load" });
+      expect(await nombres()).toHaveLength(10);
+      expect(await p.locator("[data-tabla-cuenta]").textContent()).toBe("Del 21 al 30 de 30");
+
+      // Elegir y comparar: como mucho cuatro; en las gráficas, seis.
+      await p.goto(`${e.url}/estaciones?orden=caja`, { waitUntil: "load" });
+      const seis = ["fruct-a-01", "fruct-a-02", "fruct-b-01", "incubacion-01", "lab-01", "lab-03"];
+      for (const n of seis.slice(0, 4)) await marcar(n);
+      await expect.poll(() => accion("comparar").getAttribute("href")).toContain("cajas=");
+      await marcar(seis[4]);
+      await marcar(seis[5]);
+      await expect.poll(() => barra.getAttribute("data-barra-seleccion")).toBe("6");
+      expect(await accion("comparar").getAttribute("href")).toBeNull();
+      expect(await barra.textContent()).toContain("Para comparar, como mucho 4.");
+      expect(await accion("graficas").getAttribute("href")).toBe(`/graficas?e=${encodeURIComponent(seis.map(id).join(","))}`);
+      await marcar(seis[4]);
+      await marcar(seis[5]);
+      await accion("comparar").click();
+      await expect.poll(() => p.locator("#comparar [data-caja-comparada]").evaluateAll((ls) => ls.map((l) => l.getAttribute("data-caja-comparada")).sort())).toEqual(seis.slice(0, 4));
+      // La tabla sigue como estaba, con sus casillas marcadas y sin las de la comparación.
+      expect(p.url()).toContain("orden=caja");
+      expect(await barra.getAttribute("data-barra-seleccion")).toBe("4");
+      expect(await p.locator("[data-elegir-cajas]").count()).toBe(0);
+      await accion("graficas").click();
+      await p.waitForURL(/\/graficas\?e=/);
+
+      // Elegir tarjetas se recuerda sin el parámetro.
+      await p.goto(`${e.url}/estaciones?ver=tarjetas`, { waitUntil: "load" });
+      await expect.poll(async () => (await contexto.cookies()).find((c) => c.name === "setops_estaciones_forma")?.value).toBe("tarjetas");
+      await p.goto(`${e.url}/estaciones`, { waitUntil: "load" });
+      expect(await p.locator("[data-rejilla-cajas] > li").count()).toBe(30);
+      expect(await p.locator("[data-tabla-estaciones]").count()).toBe(0);
+      expect(errores).toEqual([]);
+    } finally {
+      await contexto.close();
+    }
+  });
+
+  it("sin JavaScript las casillas son de un formulario que lleva a la comparación", async () => {
+    const html = await (await e.pedir("/estaciones")).text();
+    expect(html).toMatch(/<form(?=[^>]*id="seleccion-cajas")(?=[^>]*method="get")[^>]*action="\/estaciones#comparar"/);
+    expect(html.match(/<input(?=[^>]*type="checkbox")(?=[^>]*name="cajas")(?=[^>]*form="seleccion-cajas")[^>]*>/g)).toHaveLength(30);
+    expect(html).toContain("Comparar las marcadas");
   });
 
   it.skipIf(!navegador)("en Sistema se crea una zona, se le pone una caja, se sube y se borra con su confirmación", { timeout: 180_000 }, async () => {

@@ -980,6 +980,7 @@ sus clases en las hojas de `src/app/estilos/componentes/`. No se vuelve a escrib
 | `EstadoGeneral` (`estado-general.tsx`) | `.estado-general`, `.estado-general-boton`, `.estado-general-lista`, `.estado-general-largo`, `.estado-general-corto` | El estado de una caja en una `EtiquetaEstado` (el `StatusLabel` de Bardioc) con forma, de un vistazo: ✓ en orden, ▲ avisos, ✕ grave, ‖ parada (fuera de servicio o en pausa), ○ sin datos. Lo calcula `estadoGeneral` (`src/lib/estado-general.ts`) sobre lo mismo que «Qué toca» (`colaQueToca`): alertas sin posponer, avisos y salidas paradas por una salvaguarda; una medida fuera de consigna no cuenta (ya se ve en su tesela). Un mantenimiento vencido (sin posponer) no cambia el nivel, pero con nada más pendiente el chip dice «En orden · 1 mantenimiento» (`data-mantenimientos`) y se abre con él y su «Apuntarlo»; con avisos o graves no se cuenta. En la cabecera de la estación (todas sus subsecciones), la tesela del inicio y la portada; en el móvil, «en orden» a secas no se pinta, y con mantenimiento pendiente va en corto («✓ 1 mant.», `.estado-general-corto`; el lector sigue leyendo el largo, `.estado-general-largo`). Con algo que mirar (y `conMotivos`), el chip es un botón que abre en un `popover` la lista `detalles`: cada motivo con su frase y su enlace («Ir a la caja», «Ver su placa», «Apuntarlo»); se abre sin JavaScript y con el teclado, y en el móvil se toca en 44 px. En la tesela del inicio (`conMotivos={false}`) sigue siendo un chip. |
 | `Tarjeta`, `CabeceraTarjeta` (`tarjeta.tsx`) | `.tarjeta`, `.tarjeta-cabecera`, `.tarjeta-acciones`, `.tarjeta-pie`; `.tarjeta-enlace`, `-caducada`, `-destacada`, `-aviso`, `-peligro` | La única caja de papel: cabecera opcional (`titulo` con su `nivel`, lo que va `junto` y sus `acciones`), contenido y `pie`. Con `href`, la tarjeta entera lleva al enlace del título (lo demás que se pulsa queda por encima). `variante`: `caducada` (último estado conocido de algo que no responde), `destacada` (lo que está en curso), `aviso` (lo que pide atención: borde completo del tono, no lateral) y `peligro` (lo grave: borde del peligro). La tesela de una caja en el inicio la elige por su estado general: `peligro` con algo grave, `aviso` con avisos, `caducada` sin conexión; el color nunca va solo, la forma y el texto del estado lo dicen también. `CabeceraTarjeta` es la cabecera sola. Los marcos que no son tarjeta (gráfica, tabla, foto, nodo del flujo) comparten la caja de papel en `tarjetas.css`. |
 | `CajasCompactas` (`cajas-compactas.tsx`), `MedidaFila` (`medida.tsx`) | `.cajas-compactas`, `.celda-caja`, `.chips-cultivos`, `.chip-cultivo`, `.alertas-caja`; `.medida-fila`, `.medida-fila-valor` | La vista compacta de las cajas del inicio: una `Tabla` quieta con una fila por caja (estado general, que abre sus motivos; nombre; zona con `conZona`; las tres medidas en `MedidaFila`, la cifra con la flecha de su tendencia y el indicador de franja fino debajo; los cultivos como chips con su fase y su día; y lo que le pasa). Columnas de ancho fijo, para que las tablas de dos zonas queden alineadas. En un hueco estrecho, cada caja es una ficha de tres líneas y cabe a 390 px. Lo grave lleva el fondo tenue del peligro, además de la forma y la palabra de su chip. En el catálogo, con las tarjetas. |
+| `TablaEstaciones` (`tabla-estaciones.tsx`), `SeleccionCajas`, `CasillaCaja`, `BarraSeleccion` (`seleccion-cajas.tsx`) | `.tabla-estaciones`, `.rotulo-ficha`, `.barra-estaciones`; `.casilla-caja`, `.barra-seleccion` | La tabla de «Estaciones»: las celdas de `CajasCompactas` más la casilla, las alertas, el firmware y la última lectura, con orden, búsqueda, filtro por estado y páginas. `SeleccionCajas` guarda las cajas elegidas y la barra, que con alguna se queda pegada abajo como `BarraAplicar`, lleva sus acciones (`ACCIONES_SELECCION` en `src/lib/lista-estaciones.ts`). En el catálogo, con la tabla de datos. |
 | `Plegable` (`plegable.tsx`) | `.plegable`, `.plegable-titulo`, `.plegable-discreto` | Lo único que pinta un `<details>`: `resumen` es el `<summary>` y lo demás, el contenido. `forma`: `enlace` (la de siempre), `titulo` (un bloque de formulario que casi no se toca) o `discreto` (lo que casi nadie necesita); `abierto`, `propsResumen` (un `aria-label`, un `onClick`) y `onToggle`. `SeccionPlegable` y `BotonConfirmar` lo usan por dentro. |
 | `ConIndice` (`indice-lateral.tsx`) | `.con-indice`, `.indice-lateral`, `.plegable-estrecho` | Una página de ajustes larga con su índice: fijo a la izquierda en escritorio, con un enlace al ancla de cada grupo (`entradas`) y el que se ve marcado con `aria-current` (`MarcarIndice`, con JavaScript); en el móvil no se pinta y cada grupo es una `SeccionPlegable` con `soloEstrecho`, que hace de acordeón. Sistema › Ajustes y la Configuración de una estación. |
 | `SelectorSegmentado` (`selector-segmentado.tsx`) | `.selector-segmentado` | La única forma de elegir una opción que cambia lo que se ve: el periodo del histórico, el tipo de tarea, Mes/Semana/Agenda, cómo agrupar el rendimiento, el color de un mapa de calor, el preajuste del cableado o el paso del zoom de las gráficas. Cada opción es un enlace (sin JavaScript también) y la elegida lleva `aria-current`; una opción con `href: null` sale inactiva. `desplazar={false}` cuando está a media página. Las pestañas de la cabecera son otra cosa: cambian de subsección. |
@@ -1648,7 +1649,28 @@ su ruta es una carpeta con un `page.tsx` de tres líneas que llama a `PanelEstac
 En **Estaciones** (`/estaciones`) sale de cada estación el nombre, la conexión, alertas y
 avisos, las tres medidas frente a su consigna con la minigráfica de 24 h, cada salida con
 su frase, el cultivo en curso y el enlace a su página. Lo demás está en sus subsecciones;
-quitarla, en su «Configuración».
+quitarla, en su «Configuración». «Añadir una estación», en la cabecera, lleva al alta de
+**Sistema**.
+
+La lista se ve en **tarjetas** o en **tabla** (`src/lib/lista-estaciones.ts`,
+`tests/lista-estaciones.test.ts`), con un conmutador que sale con dos cajas o más. Con más de ocho
+(`UMBRAL_TABLA`) la tabla es la de partida; la elección va en la dirección (`?ver=tabla`) y se
+recuerda en cada dispositivo en la cookie `setops_estaciones_forma`. La tabla
+(`TablaEstaciones`, `tabla-estaciones.tsx`) lleva una fila por caja: estado general, nombre, zona
+(si hay zonas), las tres medidas con su franja, cultivos en curso, alertas activas, firmware y
+última lectura (la del recolector o, si la caja no ha contestado desde que arrancó la web, la
+última guardada). Es una `Tabla`: se ordena por cualquiera de esas columnas (de partida, por
+gravedad), se busca por nombre (`?buscar=`), se filtra por estado
+(`?filtro-estado=sin-conexion`, los estados del inicio) y va de 50 en 50 filas; la zona se filtra
+con el selector de siempre (`?zona=`). No lee el histórico de 24 h de cada caja, que solo pintan
+las tarjetas. En el móvil cada caja es una ficha compacta.
+
+Cada fila tiene su **casilla**, y la barra de debajo (`BarraSeleccion`, `seleccion-cajas.tsx`;
+pegada al borde de abajo con alguna elegida) dice cuántas hay y ofrece «Comparar» (de dos a
+cuatro, en la misma página) y «Ver en gráficas» (hasta seis, `/graficas?e=1,3`); si no se puede,
+dice por qué. Lo elegido se conserva al ordenar, filtrar o pasar de página. Una acción más que
+solo lleve a una página se añade a `ACCIONES_SELECCION`; una que haga algo, como `children` de la
+barra. Sin JavaScript las casillas son de un formulario que lleva a la comparación.
 
 Con dos o más estaciones, **Comparar cajas** (`#comparar`, clave de vista
 `seccion:estaciones/comparar`; `src/lib/comparar-cajas.ts` y `componentes/comparar-cajas.tsx`)
@@ -1660,7 +1682,8 @@ comparar cultivos). En el móvil las columnas se apilan. Va siempre detrás de l
 cuatro cajas van todas y, como cada una ya tiene su tarjeta encima, sin la columna
 (`columnas={false}`): solo una fila compacta por caja con sus tres franjas en la escala común
 (`FranjasCajas`, sin cifras; cada franja dice su valor en su texto alternativo) y las gráficas.
-Con más, cada una lleva su columna y se eligen con casillas (`?cajas=1,3`).
+Con más, cada una lleva su columna y se eligen con casillas (`?cajas=1,3`). Con la lista en
+tabla se eligen en ella: la comparación sale solo cuando se pide, sin casillas propias.
 
 En **Cultivos** (`/cultivos`) salen los cultivos en curso, cada uno con su fase y su día
 (`faseDelCultivo` en `src/lib/recetas.ts`: la fase de su receta; sin ella, el último cambio
@@ -1890,7 +1913,7 @@ selector ni cabeceras de grupo, y `?zona=` se ignora).
   `filtrarPorZona` lo aplica y `hrefConZona(ruta, valor)` hace el enlace conservando lo demás de
   la dirección. El selector es `SelectorZona` (`selector-zona.tsx`, en el catálogo, con los
   demás selectores): «Todas», cada zona con cuántas cajas tiene y «Sin zona» si hay alguna; sin
-  zonas no pinta nada. Hoy lo usa **`/estaciones`** (`/estaciones?zona=3`): filtra las tarjetas,
+  zonas no pinta nada. Hoy lo usa **`/estaciones`** (`/estaciones?zona=3`): filtra las tarjetas o la tabla,
   el resumen y las cajas que se pueden comparar, y una zona sin cajas lo dice y ofrece verlas
   todas. La barra y el inicio agrupan por zona; las demás listas lo irán usando.
 - **Fuera de la web**: `zona` (`id`, `nombre`, `orden`, o `null`) en `GET /api/v1/estaciones` y
@@ -4855,10 +4878,10 @@ lleva a ella. Si el título cortado con «…» se lee bien no lo mide: es de mi
 
 `npm run test:visual` (configuración en `vitest.visual.config.ts`, todo en `tests/visual/`)
 captura la web con Chromium de `playwright-core` y compara cada captura con su referencia,
-guardada en el repositorio en `tests/visual/referencias/<plataforma>/`. Son 292: cada sección
+guardada en el repositorio en `tests/visual/referencias/<plataforma>/`. Son 296: cada sección
 del catálogo (`/referencia/componentes/<id>`, solo el contenido, sin la barra) en claro y en
-oscuro a 1440 y a 390 px, y veintiuna pantallas en claro a 390, 1440, 1920 y 2560 px (la portada
-de promoción, Cómo empezar, inicio, Estaciones, una estación en Ahora, Histórico, Diagnóstico,
+oscuro a 1440 y a 390 px, y veintidós pantallas en claro a 390, 1440, 1920 y 2560 px (la portada
+de promoción, Cómo empezar, inicio, Estaciones en tarjetas y en tabla, una estación en Ahora, Histórico, Diagnóstico,
 Mantenimiento, Configuración, Placa y composición y Registro, un cultivo en Resumen y en Fotos,
 Cultivos, Gráficas, Tareas, el Calendario en mes y en agenda, Actividad, el centro de alertas y
 Sistema): las dos anchas son las de los anchos de página, el lateral del panel y los
@@ -5047,6 +5070,7 @@ vuelve a crear; las demás estaciones no se tocan. Mejor usarla con una base apa
 | `src/lib/copia.ts`, `src/app/api/copia/` | `GET /api/copia`: copia de seguridad de la base de datos; `GET /api/copia/<nombre>`: descarga de una copia automática |
 | `src/lib/copias-programadas.ts` | Copias automáticas diarias con rotación (`SETOPS_COPIAS_DIR`), el último intento en `ajustes_web`, sus avisos por los canales y la descarga de cada una |
 | `src/lib/eventos.ts` | Registro de eventos de cada estación: anotarlos y listarlos por páginas, con orden y filtro |
+| `src/lib/lista-estaciones.ts` | «Estaciones» en tarjetas o en tabla (la forma de partida y la recordada) y las acciones de las cajas elegidas, con sus límites y sus enlaces |
 | `src/lib/tabla.ts` | Estado de una tabla de datos en la URL: orden, filtro y página, y aplicarlos en memoria |
 | `src/lib/busqueda.ts`, `src/lib/busqueda-formato.ts`, `src/app/buscar/`, `src/app/api/buscar/` | Búsqueda global (la paleta de Ctrl+K y `/buscar`): qué se busca y cómo, sin acentos ni mayúsculas; el resaltado y los extractos |
 | `src/lib/ota.ts` | Actualizar el firmware desde el panel: comprobaciones, envío, espera a que vuelva y evento |

@@ -702,7 +702,8 @@ describe("web contra el simulador", () => {
     expect(portada).not.toContain('data-entrada="todas"');
     expect(actual(await html("/"))).toBe("Panel");
     expect(portada).not.toContain("Copia de seguridad");
-    expect(portada).not.toContain("Añadir una estación");
+    expect(portada).toContain("data-anadir-estacion");
+    expect(portada).not.toContain('id="direccion"');
     expect(portada).not.toMatch(/SETOPS_[A-Z_]+/);
     // Lema y conmutador de tema, al pie de la barra lateral.
     expect(/<header[^>]*data-barra-lateral[^>]*>([\s\S]*?)<\/header>/.exec(portada)?.[1]).toMatch(/aria-label="Secciones"[\s\S]*aria-label="Tema"[\s\S]*>estaciones de fructificación</);
