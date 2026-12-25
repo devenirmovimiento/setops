@@ -20,6 +20,7 @@ import { listarEstaciones } from "@/lib/estaciones";
 import { COOKIE_ACTIVIDAD } from "@/lib/navegacion";
 import { SUBSECCIONES_ACTIVIDAD } from "@/lib/secciones-web";
 import { zonaHoraria } from "@/lib/zona-horaria";
+import { leerFiltroZona, listarZonas } from "@/lib/zonas";
 import { AutoRefresco } from "../componentes/auto-refresco";
 import { CabeceraSeccion } from "../componentes/cabecera-seccion";
 import { Seccion, EstadoVacio } from "../componentes/compartidos";
@@ -30,6 +31,7 @@ import { cargarVista } from "@/lib/vista-activa";
 import { BotonEnlace } from "@/app/componentes/boton";
 import { Campo, CampoCasilla } from "@/app/componentes/campo";
 import { BarraFiltros } from "@/app/componentes/barra-filtros";
+import { CampoZona } from "@/app/componentes/filtro-cajas";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Actividad" };
@@ -71,7 +73,8 @@ export default async function Actividad({ searchParams }: { searchParams: Promis
   const p = await searchParams;
   const zona = zonaHoraria();
   const ahora_s = ahoraSegundos();
-  const filtro = leerFiltroActividad(p, zona);
+  const zonas = listarZonas();
+  const filtro = leerFiltroActividad(p, zona, zonas);
   const cursor = leerCursor(uno(p, "antes"));
   const pagina = listarActividad(filtro, { cursor });
   // Lo nuevo se separa desde la última visita (o, la primera vez, las últimas 24 h), y con el
@@ -151,6 +154,7 @@ export default async function Actividad({ searchParams }: { searchParams: Promis
                 ))}
               </select>
             </Campo>
+            <CampoZona id="actividad-zona" estaciones={estaciones} zonas={zonas} filtro={leerFiltroZona(p.zona, zonas)} />
             <Campo etiqueta="Cultivo">
               <select id="actividad-cultivo" name="cultivo" defaultValue={filtro.cultivo !== undefined ? String(filtro.cultivo) : ""}>
                 <option value="">Todos</option>

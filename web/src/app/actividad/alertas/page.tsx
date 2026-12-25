@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
 import Link from "@/app/componentes/enlace";
 import { AutoRefresco } from "@/app/componentes/auto-refresco";
-import { Boton } from "@/app/componentes/boton";
+import { Boton, BotonEnlace } from "@/app/componentes/boton";
 import { BotonConfirmar } from "@/app/componentes/boton-confirmar";
 import { CabeceraSeccion } from "@/app/componentes/cabecera-seccion";
 import { CampoCasilla } from "@/app/componentes/campo";
 import { Chip } from "@/app/componentes/chip";
 import { Ayuda, EstadoVacio, Seccion } from "@/app/componentes/compartidos";
 import { Fecha } from "@/app/componentes/fecha";
+import { BarraFiltroCajas } from "@/app/componentes/filtro-cajas";
 import { Plegable } from "@/app/componentes/plegable";
 import { TablaDatos, type ColumnaTabla } from "@/app/componentes/tabla";
 import { Tarjeta } from "@/app/componentes/tarjeta";
@@ -19,27 +20,37 @@ import {
   HORA_VUELTA,
   NOMBRE_ESTADO_ALERTA,
   POSPONER_MAXIMO_DIAS,
+  alertasPorCaja,
   centroAlertas,
   duracionAlerta,
   estadoAlerta,
   varianteTarjetaAlerta,
   historialAlertas,
   mantenimientoDeAlerta,
+  textoGrupoAlertas,
   textoResumenCentro,
   type AlertaDelCentro,
+  type GrupoAlertas,
 } from "@/lib/centro-alertas";
 import { ahoraSegundos } from "@/lib/cultivos";
 import { duracion } from "@/lib/duracion";
+import { listarEstaciones } from "@/lib/estaciones";
+import { PARAMETROS_FILTRO_CAJAS, hayFiltroCajas, leerFiltroCajas, pasaFiltroCajas, sinParametros } from "@/lib/filtro-cajas";
 import { SUBSECCIONES_ACTIVIDAD, tituloSubseccion } from "@/lib/secciones-web";
 import type { OpcionesTabla } from "@/lib/tabla";
 import { tareaDeMantenimiento } from "@/lib/tareas";
 import { cargarVista } from "@/lib/vista-activa";
+import { enlaceCon } from "@/lib/vista";
 import { partesLocales, zonaHoraria } from "@/lib/zona-horaria";
-import { apuntarMantenimiento, marcarVista, marcarVistas, noAvisarMas, posponer, reanudar } from "./acciones";
+import { listarZonas } from "@/lib/zonas";
+import { apuntarMantenimiento, marcarVista, marcarVistas, marcarVistasCaja, noAvisarMas, posponer, reanudar } from "./acciones";
 
 // Las alertas cambian con cada vuelta del recolector y con la hora (una pospuesta vuelve sola).
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: tituloSubseccion("Actividad", SUBSECCIONES_ACTIVIDAD, "alertas") };
+
+/** Con más cajas con alertas que estas, solo salen abiertos los grupos con algo grave. */
+const GRUPOS_ABIERTOS = 3;
 
 /** Cuántas resueltas lee el historial, de la última hacia atrás. */
 const HISTORIAL = 200;
@@ -162,7 +173,53 @@ function NoAvisarMas({ alerta }: { alerta: AlertaDelCentro }) {
   );
 }
 
-function TarjetaAlerta({ alerta, ahora_s, zona, hayCanales }: { alerta: AlertaDelCentro; ahora_s: number; zona: string; hayCanales: boolean }) {
+interface DatosTarjetas {
+  ahora_s: number;
+  zona: string;
+  hayCanales: boolean;
+}
+
+/** Las alertas activas de una caja: un plegable con cuántas son, y dentro sus tarjetas. */
+function GrupoDeCaja({ grupo, nombreZona, abierto, ...datos }: { grupo: GrupoAlertas; nombreZona: string | null; abierto: boolean } & DatosTarjetas) {
+  return (
+    <Plegable
+      className="grupo-alertas"
+      abierto={abierto}
+      data-grupo-alertas={grupo.estacion_id}
+      resumen={
+        <>
+          <h3>{grupo.estacion_nombre}</h3>{" "}
+          <span className="meta" data-resumen-grupo>
+            {nombreZona ? `${nombreZona} · ` : ""}
+            {textoGrupoAlertas(grupo)}
+          </span>
+        </>
+      }
+    >
+      <div className="pila hueco-4">
+        {/* Con una sola sin ver, basta el «Marcar vista» de su tarjeta. */}
+        {grupo.nuevas.length > 1 ? (
+          <form action={marcarVistasCaja}>
+            <input type="hidden" name="estacion_id" value={grupo.estacion_id} />
+            {grupo.nuevas.map((a) => (
+              <input key={a.id} type="hidden" name="ids" value={a.id} />
+            ))}
+            <Boton variante="secundario" tamano="pequeno" data-marcar-vistas-caja={grupo.estacion_id}>
+              Marcar vistas las de esta caja<span className="solo-lector"> ({grupo.estacion_nombre})</span>
+            </Boton>
+          </form>
+        ) : null}
+        <ul className="lista-limpia lista-alertas-centro">
+          {grupo.alertas.map((a) => (
+            <TarjetaAlerta key={a.id} alerta={a} nivel={4} {...datos} />
+          ))}
+        </ul>
+      </div>
+    </Plegable>
+  );
+}
+
+function TarjetaAlerta({ alerta, ahora_s, zona, hayCanales, nivel = 3 }: { alerta: AlertaDelCentro; nivel?: 3 | 4 } & DatosTarjetas) {
   const estado = estadoAlerta(alerta, ahora_s);
   const pospuesta = estado === "pospuesta";
   const de = `la alerta «${tituloAlerta(alerta.titulo)}» de ${alerta.estacion_nombre}`;
@@ -171,7 +228,7 @@ function TarjetaAlerta({ alerta, ahora_s, zona, hayCanales }: { alerta: AlertaDe
   return (
     <Tarjeta
       como="li"
-      nivel={3}
+      nivel={nivel}
       className="alerta-centro"
       variante={variante}
       titulo={tituloAlerta(alerta.titulo)}
@@ -285,7 +342,8 @@ type Parametros = Record<string, string | string[] | undefined>;
 /**
  * Centro de alertas: todas las alertas de todas las cajas en un sitio, con su estado (nueva,
  * vista, pospuesta, resuelta) y lo que se puede hacer con cada una (src/lib/centro-alertas.ts).
- * Arriba las que cuentan, después las pospuestas y al final el historial de las resueltas con
+ * Arriba las que cuentan, en un grupo plegable por caja y con filtro por caja, zona y texto
+ * (src/lib/filtro-cajas.ts; alcanza también a las pospuestas), después las pospuestas y al final el historial de las resueltas con
  * lo que duró cada una. La insignia de la barra lleva aquí.
  */
 export default async function Alertas({ searchParams }: { searchParams: Promise<Parametros> }) {
@@ -294,6 +352,16 @@ export default async function Alertas({ searchParams }: { searchParams: Promise<
   const zona = zonaHoraria();
   const ahora_s = ahoraSegundos();
   const centro = centroAlertas(ahora_s);
+  const estaciones = listarEstaciones();
+  const zonas = listarZonas();
+  const filtro = leerFiltroCajas(parametros, estaciones, zonas);
+  const filtrado = hayFiltroCajas(filtro);
+  const pasa = (a: AlertaDelCentro) => pasaFiltroCajas(filtro, a.estacion_id, [tituloAlerta(a.titulo), a.mensaje, a.estacion_nombre]);
+  const pendientes = centro.pendientes.filter(pasa);
+  const pospuestas = centro.pospuestas.filter(pasa);
+  const cuantas = (vistas: readonly unknown[], todas: readonly unknown[]) => (filtrado ? `${vistas.length} de ${todas.length}` : todas.length);
+  const grupos = alertasPorCaja(pendientes);
+  const zonaDe = new Map(estaciones.map((e) => [e.id, zonas.find((z) => z.id === e.zona_id)?.nombre ?? null]));
   const resueltas = historialAlertas(HISTORIAL);
   const hayCanales = motorAlertas().canales().length > 0;
 
@@ -315,10 +383,11 @@ export default async function Alertas({ searchParams }: { searchParams: Promise<
       <Seccion
         id="activas"
         className="centro-alertas"
-        titulo={<>Activas ({centro.pendientes.length})</>}
-        data-alertas-pendientes={centro.pendientes.length}
+        titulo={<>Activas ({cuantas(pendientes, centro.pendientes)})</>}
+        data-alertas-pendientes={pendientes.length}
         acciones={
-          centro.nuevas > 0 ? (
+          // Marca todas las de la web: con un filtro puesto alcanzaría a las que no se ven.
+          centro.nuevas > 0 && !filtrado ? (
             <form action={marcarVistas}>
               <Boton variante="secundario" tamano="pequeno" data-marcar-vistas>
                 Marcar todas vistas
@@ -328,7 +397,7 @@ export default async function Alertas({ searchParams }: { searchParams: Promise<
         }
         ayuda={
           <Ayuda>
-            Lo que lleva mal más que su espera en alguna caja, lo grave primero. «Marcar vista» solo dice que ya lo sabes:
+            Lo que lleva mal más que su espera, por cajas y lo grave primero. «Marcar vista» solo dice que ya lo sabes:
             la alerta sigue contando. «Posponer» la saca de la insignia de la barra y de «Qué toca ahora» hasta la hora
             que elijas; al llegar vuelve sola, y si lo que la causaba desaparece antes, pasa a resuelta. Posponer aquí
             calla los recordatorios por el canal de aviso de las alertas de gravedad «aviso»; una grave se sigue
@@ -337,28 +406,59 @@ export default async function Alertas({ searchParams }: { searchParams: Promise<
           </Ayuda>
         }
       >
-        {centro.pendientes.length === 0 ? (
+        {centro.pendientes.length > 0 || centro.pospuestas.length > 0 ? (
+          <BarraFiltroCajas
+            ruta="/actividad/alertas"
+            parametros={parametros}
+            etiqueta="Filtrar las alertas activas"
+            idBase="alertas"
+            estaciones={estaciones}
+            zonas={zonas}
+            filtro={filtro}
+            ejemplo="humedad, caja 1…"
+          />
+        ) : null}
+        {pendientes.length === 0 && centro.pendientes.length > 0 ? (
+          <EstadoVacio
+            motivo="filtro"
+            accion={
+              <BotonEnlace href={enlaceCon("/actividad/alertas", sinParametros(parametros, PARAMETROS_FILTRO_CAJAS))} variante="secundario">
+                Quitar los filtros
+              </BotonEnlace>
+            }
+          >
+            Ninguna alerta activa pasa el filtro.
+          </EstadoVacio>
+        ) : centro.pendientes.length === 0 ? (
           <EstadoVacio data-sin-alertas>
             Ninguna alerta activa{centro.pospuestas.length > 0 ? " sin posponer" : ""}: las cajas van bien.
           </EstadoVacio>
         ) : (
-          <ul className="lista-limpia lista-alertas-centro">
-            {centro.pendientes.map((a) => (
-              <TarjetaAlerta key={a.id} alerta={a} ahora_s={ahora_s} zona={zona} hayCanales={hayCanales} />
+          <div className="pila hueco-4">
+            {grupos.map((g) => (
+              <GrupoDeCaja
+                key={g.estacion_id}
+                grupo={g}
+                nombreZona={zonaDe.get(g.estacion_id) ?? null}
+                abierto={g.graves > 0 || grupos.length <= GRUPOS_ABIERTOS}
+                ahora_s={ahora_s}
+                zona={zona}
+                hayCanales={hayCanales}
+              />
             ))}
-          </ul>
+          </div>
         )}
       </Seccion>
 
-      {centro.pospuestas.length > 0 ? (
+      {pospuestas.length > 0 ? (
         <Seccion
           id="pospuestas"
           className="centro-alertas"
-          titulo={<>Pospuestas ({centro.pospuestas.length})</>}
-          data-alertas-pospuestas={centro.pospuestas.length}
+          titulo={<>Pospuestas ({cuantas(pospuestas, centro.pospuestas)})</>}
+          data-alertas-pospuestas={pospuestas.length}
         >
           <ul className="lista-limpia lista-alertas-centro">
-            {centro.pospuestas.map((a) => (
+            {pospuestas.map((a) => (
               <TarjetaAlerta key={a.id} alerta={a} ahora_s={ahora_s} zona={zona} hayCanales={hayCanales} />
             ))}
           </ul>

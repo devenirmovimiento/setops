@@ -307,6 +307,22 @@ de su caja, y hasta 40rem cada caja es una ficha.
 | 1440 px | ![Antes](capturas/muchas-cajas-estaciones-antes-1440.jpg) | ![Después](capturas/muchas-cajas-estaciones-1440.jpg) |
 | 390 px | ![Antes](capturas/muchas-cajas-estaciones-antes-390.jpg) | ![Después](capturas/muchas-cajas-estaciones-390.jpg) |
 
+## Filtrar por caja y zona
+
+«Escala 6» (2026-12-26). `/cultivos`, el tablero por fase (`/flujo`), `/tareas` y las alertas activas
+llevan la misma barra (texto, caja y zona) con lo elegido en la dirección; `/actividad` y
+`/calendario` ganan la zona. Sin zonas creadas, ese campo no sale. Además, para que las listas no
+crezcan con las cajas:
+
+| Página | Qué se acorta |
+|---|---|
+| `/cultivos` | 25 cultivos en curso por página |
+| `/flujo` | 8 tarjetas por columna, con «ver N más» y el total en la cabecera |
+| `/tareas` | las próximas y sin fecha, de 20 en 20; las vencidas y las de hoy salen siempre |
+| `/actividad/alertas` | un grupo plegable por caja; con más de tres cajas solo parten abiertos los que tienen algo grave |
+
+Detalle en [`web/README.md`](../../web/README.md).
+
 ## Cómo repetirla
 
 `npm run medir:muchas-cajas` (en `web/`) siembra el escenario en una base temporal, levanta

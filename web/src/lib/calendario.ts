@@ -24,8 +24,9 @@ import { etiquetaFase } from "./recetas";
 import { enlaceAnotacion } from "./secciones-cultivo";
 import { fichasRendimiento, proximasOleadas } from "./tablero-rendimiento";
 import { fechaParaCampo, inicioDelDia, sumarDias, tareasDeMantenimiento, type TareaConNombres } from "./tareas";
-import { TIPOS_TAREA } from "./tareas-formato";
+import { TIPOS_TAREA, enlaceTarea } from "./tareas-formato";
 import { instanteLocal, partesLocales } from "./zona-horaria";
+import { leerFiltroZona, valorFiltroZona, type Zona } from "./zonas";
 import { formatoFecha } from "./fechas";
 import { deTermino, nombreTanda, vocabulario, type TipoCultivo } from "./tipo-cultivo";
 
@@ -90,6 +91,8 @@ export interface FiltroCalendario {
   /** Tipos que salen; vacío o sin él, todos. */
   tipos?: readonly TipoCalendario[];
   estacionId?: number;
+  /** Solo lo de las cajas de esta zona; `0`, lo de las que no tienen zona (`?zona=`, src/lib/zonas.ts). */
+  zonaId?: number;
   cultivoId?: number;
 }
 
@@ -319,7 +322,7 @@ function eventoTarea(t: TareaConNombres, hoy: number): EventoCalendario {
     dia_s: vence,
     hasta_dia_s: vence,
     hora_s: null,
-    href: hecha ? "/tareas#hechas" : `/tareas#tarea-${t.id}`,
+    href: hecha ? "/tareas#hechas" : enlaceTarea(t.id),
     cultivo_id: t.cultivo_id,
     estacion_id: t.estacion_id,
     estado: hecha ? "hecha" : vence < hoy ? "vencida" : "normal",
@@ -578,9 +581,18 @@ export function eventosCalendario(desde_s: number, hasta_s: number, opciones: Op
     eventos.push(...mantenimientos(estados, zona, ahora_s, db));
   }
   if (tipos.has("cultivo")) eventos.push(...iniciosYCierres(cultivos, zona));
+  const deLaZona =
+    filtro.zonaId === undefined
+      ? null
+      : new Set(
+          (db.prepare("SELECT id FROM estaciones WHERE zona_id IS ?").all(filtro.zonaId === 0 ? null : filtro.zonaId) as { id: number }[]).map((e) =>
+            Number(e.id),
+          ),
+        );
   return eventos
     .filter((e) => caeEn(e, desde_s, hasta_s))
     .filter((e) => filtro.estacionId === undefined || e.estacion_id === filtro.estacionId)
+    .filter((e) => deLaZona === null || (e.estacion_id !== null && deLaZona.has(e.estacion_id)))
     .filter((e) => filtro.cultivoId === undefined || e.cultivo_id === filtro.cultivoId)
     .sort(
       (a, b) =>
@@ -612,25 +624,26 @@ export interface PeticionCalendario {
   fecha_s: number;
   /** Si la fecha vino en la URL. */
   fechaPedida: boolean;
-  filtro: Required<Pick<FiltroCalendario, "tipos">> & Pick<FiltroCalendario, "estacionId" | "cultivoId">;
+  filtro: Required<Pick<FiltroCalendario, "tipos">> & Pick<FiltroCalendario, "estacionId" | "zonaId" | "cultivoId">;
 }
 
 /**
  * Lee la URL de `/calendario` (y del iCal): `ver` (mes, semana o agenda), `fecha`
- * (`AAAA-MM-DD`), `tipo` (repetible, o separado por comas), `caja` y `cultivo`. Lo que no
+ * (`AAAA-MM-DD`), `tipo` (repetible, o separado por comas), `caja`, `zona` y `cultivo`. Lo que no
  * vale se ignora.
  */
-export function leerPeticionCalendario(parametros: Parametros, zona: string, ahora_s: number): PeticionCalendario {
+export function leerPeticionCalendario(parametros: Parametros, zona: string, ahora_s: number, zonas: readonly Zona[] = []): PeticionCalendario {
   const ver = uno(parametros.ver);
   const modo: ModoCalendario = ver === "semana" || ver === "agenda" ? ver : "mes";
   const pedida = leerDia(uno(parametros.fecha), zona);
+  const deZona = valorFiltroZona(leerFiltroZona(parametros.zona, zonas));
   const tiposCrudos = [parametros.tipo].flat().filter((v): v is string => typeof v === "string").flatMap((v) => v.split(","));
   const tipos = (Object.keys(TIPOS_CALENDARIO) as TipoCalendario[]).filter((t) => tiposCrudos.includes(t));
   return {
     modo,
     fecha_s: pedida ?? inicioDelDia(ahora_s, zona),
     fechaPedida: pedida !== null,
-    filtro: { tipos, estacionId: entero(parametros.caja), cultivoId: entero(parametros.cultivo) },
+    filtro: { tipos, estacionId: entero(parametros.caja), zonaId: deZona === null ? undefined : Number(deZona), cultivoId: entero(parametros.cultivo) },
   };
 }
 
@@ -644,6 +657,7 @@ export function parametrosCalendario(
     fecha: p.fecha_s === null ? undefined : fechaParaCampo(p.fecha_s, zona),
     tipo: p.filtro.tipos.length > 0 ? [...p.filtro.tipos] : undefined,
     caja: p.filtro.estacionId === undefined ? undefined : String(p.filtro.estacionId),
+    zona: p.filtro.zonaId === undefined ? undefined : String(p.filtro.zonaId),
     cultivo: p.filtro.cultivoId === undefined ? undefined : String(p.filtro.cultivoId),
   };
 }

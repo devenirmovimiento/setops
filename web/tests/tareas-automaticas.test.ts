@@ -386,7 +386,7 @@ describe("del mantenimiento a las tareas", () => {
     expect(aviso()).toContain('data-crear-tarea="limpieza"');
     expect(aviso()).toContain("Crear tarea");
     const { tarea } = crearTareaDeMantenimiento(estacion.id, "limpieza", "Limpiar la caja", "", ZONA, INICIO, db)!;
-    expect(aviso()).toContain(`href="/tareas#tarea-${tarea.id}"`);
+    expect(aviso()).toContain(`href="/tareas?tarea=${tarea.id}#tarea-${tarea.id}"`);
     expect(aviso()).not.toContain('data-crear-tarea="limpieza"');
     // Sin estación (como antes), solo el enlace para apuntarlo.
     expect(renderToStaticMarkup(createElement(AvisosMantenimiento, { estado, enlace: "/x" }))).not.toContain("Crear tarea");
@@ -394,7 +394,7 @@ describe("del mantenimiento a las tareas", () => {
     const seccion = renderToStaticMarkup(
       createElement(SeccionMantenimiento, { estacionId: estacion.id, estado, deposito_h: null, zona: ZONA }),
     );
-    expect(seccion).toContain(`href="/tareas#tarea-${tarea.id}"`);
+    expect(seccion).toContain(`href="/tareas?tarea=${tarea.id}#tarea-${tarea.id}"`);
     // Lo que no ha vencido no lo ofrece.
     expect(seccion).not.toContain("data-crear-tarea");
     db.prepare("UPDATE tareas SET borrada_en = 1 WHERE id = ?").run(tarea.id);

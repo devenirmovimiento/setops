@@ -87,6 +87,15 @@
   color: var(--acento);
 }
 
+/* «Ver N más» de una columna con más tarjetas que su tope: con la zona táctil entera. */
+.columna-tablero-mas {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  min-height: var(--toque-min);
+  font-size: var(--letra-pequena);
+}
+
 .columna-tablero-vacia {
   font-style: italic;
 }

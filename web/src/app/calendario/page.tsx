@@ -25,9 +25,10 @@ import {
 } from "@/lib/calendario";
 import { ahoraSegundos, listarCultivos } from "@/lib/cultivos";
 import { listarEstaciones } from "@/lib/estaciones";
-import { TIPOS_TAREA, buscarTarea, fechaParaCampo, inicioDelDia, resumenTareas, textoVence } from "@/lib/tareas";
+import { TIPOS_TAREA, buscarTarea, enlaceTarea as enlaceEnTareas, fechaParaCampo, inicioDelDia, resumenTareas, textoVence } from "@/lib/tareas";
 import { enlaceCon } from "@/lib/vista";
 import { zonaHoraria } from "@/lib/zona-horaria";
+import { leerFiltroZona, listarZonas } from "@/lib/zonas";
 import { CabeceraSeccion } from "../componentes/cabecera-seccion";
 import { EstadoVacio } from "../componentes/compartidos";
 import { FormularioTarea } from "../componentes/formulario-tarea";
@@ -41,6 +42,7 @@ import { Boton, BotonEnlace } from "@/app/componentes/boton";
 import { Campo, CampoCasilla } from "@/app/componentes/campo";
 import { SelectorSegmentado } from "@/app/componentes/selector-segmentado";
 import { BarraFiltros } from "@/app/componentes/barra-filtros";
+import { CampoZona } from "@/app/componentes/filtro-cajas";
 import { IlustracionEspecie } from "@/app/componentes/ilustracion";
 import { formatoFecha } from "@/lib/fechas";
 
@@ -137,7 +139,8 @@ export default async function Calendario({ searchParams }: { searchParams: Promi
   const zona = zonaHoraria();
   const ahora_s = ahoraSegundos();
   const hoy = inicioDelDia(ahora_s, zona);
-  const peticion = leerPeticionCalendario(parametros, zona, ahora_s);
+  const zonas = listarZonas();
+  const peticion = leerPeticionCalendario(parametros, zona, ahora_s, zonas);
   const { modo, fecha_s, filtro } = peticion;
   const { desde_s, hasta_s } = periodoCalendario(modo, fecha_s, zona);
   const eventos = eventosCalendario(desde_s, hasta_s, { zona, ahora_s, filtro });
@@ -171,7 +174,7 @@ export default async function Calendario({ searchParams }: { searchParams: Promi
   const enlaceTarea = (id: number) => enlacePanel("/calendario", parametros, `tarea-${id}`);
   const enlaceNueva = (dia: number) =>
     enlaceCon("/calendario", { ...parametros, panel: "nueva-tarea", dia: fechaParaCampo(dia, zona) });
-  const hayFiltros = filtro.tipos.length > 0 || filtro.estacionId !== undefined || filtro.cultivoId !== undefined;
+  const hayFiltros = filtro.tipos.length > 0 || filtro.estacionId !== undefined || filtro.zonaId !== undefined || filtro.cultivoId !== undefined;
   const mesDeLaFecha = fechaParaCampo(fecha_s, zona).slice(0, 7);
   const titulo = tituloPeriodo(modo, fecha_s, zona);
 
@@ -239,7 +242,7 @@ export default async function Calendario({ searchParams }: { searchParams: Promi
               </p>
             ) : null}
             <p className="meta">
-              <Link href={pendiente ? `/tareas#tarea-${tarea.id}` : "/tareas#hechas"}>Verla en Tareas</Link>, donde se marca
+              <Link href={pendiente ? enlaceEnTareas(tarea.id) : "/tareas#hechas"}>Verla en Tareas</Link>, donde se marca
               hecha, se pospone o se borra.
             </p>
           </div>
@@ -400,6 +403,7 @@ export default async function Calendario({ searchParams }: { searchParams: Promi
             ))}
           </select>
         </Campo>
+        <CampoZona id="cal-zona" estaciones={estaciones} zonas={zonas} filtro={leerFiltroZona(parametros.zona, zonas)} />
         <Campo etiqueta="Cultivo">
           <select id="cal-cultivo" name="cultivo" defaultValue={filtro.cultivoId ?? ""}>
             <option value="">Todos</option>

@@ -480,7 +480,8 @@ GET /api/v1/calendario.ics?token=<token>&tipo=tarea&tipo=mantenimiento&caja=1
 ```
 
 Admite los filtros de la página: `tipo` (repetible o separado por comas: `fase`, `tarea`,
-`cosecha`, `mantenimiento`, `cultivo`), `caja` (id de estación) y `cultivo` (id).
+`cosecha`, `mantenimiento`, `cultivo`), `caja` (id de estación), `zona` (id
+de zona; `0`, las cajas sin zona) y `cultivo` (id).
 
 ```text
 BEGIN:VCALENDAR
@@ -498,7 +499,7 @@ DTEND;VALUE=DATE:20261204
 SUMMARY:Tarea: Revisar si hay contaminación
 DESCRIPTION:Cultivo · Gírgola 1
 CATEGORIES:Tarea
-URL:http://setops.local:3000/tareas#tarea-12
+URL:http://setops.local:3000/tareas?tarea=12#tarea-12
 TRANSP:TRANSPARENT
 END:VEVENT
 BEGIN:VEVENT
