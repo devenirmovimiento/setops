@@ -10,7 +10,7 @@ Si algo no funciona, o para el mantenimiento periódico de la caja:
 | Caja de almacenaje 25,5 × 41,5 × 35 cm, 25 L | 2 | Cámara de fructificación | 1 |
 | ESP32 DevKit de 38 pines (CP2102) + placa de expansión | 2 | Controlador | 1 |
 | SHT45 (temperatura y humedad, I²C 0x44) | 2 | Humedad de referencia | 1 |
-| SCD40 (CO₂ + T/HR, I²C 0x62) | 2 | CO₂ | 1 |
+| SCD40 (CO₂ + T/HR, I²C 0x62) | 2 | CO₂ (una caja puede no llevarlo: «Asignación de pines») | 1 |
 | Atomizador ultrasónico de 20 mm | 4 | Humidificación | 2 |
 | Ventilador USB sin escobillas de 50 mm, 5 V | 2 | Meter aire por el HEPA / renovación | 1 |
 | Calentador de tela USB de 5 V, de 5 almohadillas | 1 | Calefacción | 2 almohadillas (la quinta, de repuesto) |
@@ -447,6 +447,17 @@ flotador, de la sonda y del bus I²C se cambia en la subsección «Composición�
 señal al arrancar: mejor no poner en él algo que caliente o moje. Cambiar un pin reinicia
 la placa; volver después a un firmware anterior al 0.21.0 devuelve los pines de fábrica, y
 lo conectado en otros quedaría sin control.
+
+**Piezas que la caja no lleva.** Desde el firmware 0.31.0 (capacidad `piezas_ausentes`) cada
+atomizador, el ventilador, el calentador y el SCD40 se pueden declarar no instalados en
+«Placa y composición» (o con `PUT /api/composicion`): un propagador de esquejes o una bandeja
+de brotes puede no tener niebla ni sensor de CO₂. Una salida no instalada no se conmuta nunca,
+no da fallo y **su GPIO queda libre** para otra; el pin ni siquiera se configura al arrancar.
+Sin SCD40 no hay control por CO₂ y la renovación periódica sigue si hay ventilador; los dos
+pines del bus I²C se reservan siempre, porque el SHT45 es obligatorio. Desconecta lo que
+declares ausente antes de dar su pin a otra cosa: lo que siga cableado ahí se movería con la
+salida nueva. Antes de volver a un firmware anterior al 0.31.0 lee «Piezas que la caja no
+lleva» en [api.md](api.md): ese firmware las da por montadas y vuelve a mover sus pines.
 
 | Señal | GPIO |
 |---|---|

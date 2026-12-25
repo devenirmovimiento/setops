@@ -5,9 +5,12 @@
 import { CAPACIDADES, type Consignas } from "@/lib/api-estacion/tipos";
 import { avisoIncompatible, tieneCapacidad, type Estacion } from "@/lib/estaciones";
 import { listarPerfiles, type Perfil } from "@/lib/perfiles";
+import { piezasDeEstacion } from "@/lib/piezas-estacion";
 import { NoDisponible, Seccion } from "./compartidos";
 import { FormularioConsignas } from "./formulario-consignas";
 import { AyudaTermino } from "./ayuda-termino";
+import Link from "./enlace";
+import { rutaPlaca } from "@/lib/secciones-estacion";
 
 export function SeccionConsignas({
   estacion,
@@ -24,6 +27,14 @@ export function SeccionConsignas({
 }) {
   const incompatible = avisoIncompatible(estacion);
   const sinConsignas = estacion.capacidades !== null && !tieneCapacidad(estacion, CAPACIDADES.consignas);
+  const piezas = piezasDeEstacion(estacion.id);
+  // Se siguen pudiendo cambiar (van en los perfiles y valen al montar la pieza), pero se dice.
+  const sinEfecto = [
+    ...(piezas.atomizadores ? [] : ["la de humedad (no lleva atomizadores)"]),
+    ...(piezas.co2 ? [] : ["la de CO₂ (no lleva su sensor)"]),
+    ...(piezas.ventilador ? [] : ["la renovación del aire (no lleva ventilador)"]),
+    ...(piezas.calentador ? [] : ["la de temperatura (no lleva calentador)"]),
+  ];
   return (
     <Seccion
       id="consignas"
@@ -47,7 +58,15 @@ export function SeccionConsignas({
           <code>consignas</code>). Actualiza su firmware para cambiarlas desde aquí.
         </NoDisponible>
       ) : consignas ? (
-        <FormularioConsignas estacionId={estacion.id} consignas={consignas} perfiles={perfiles ?? listarPerfiles()} />
+        <>
+          {sinEfecto.length > 0 ? (
+            <p className="meta" data-consignas-sin-efecto>
+              En esta caja no {sinEfecto.length > 1 ? "actúan" : "actúa"}: {sinEfecto.join("; ")}. Lo que lleva la caja se declara en{" "}
+              <Link href={rutaPlaca(estacion.id)}>Placa y composición</Link>.
+            </p>
+          ) : null}
+          <FormularioConsignas estacionId={estacion.id} consignas={consignas} perfiles={perfiles ?? listarPerfiles()} />
+        </>
       ) : (
         <NoDisponible>
           Todavía no se han podido leer las consignas de esta estación. Cuando responda podrás cambiarlas aquí;

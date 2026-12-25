@@ -40,6 +40,10 @@ bool regulable(int i, int* canal = nullptr);
 // regulable() del ventilador de siempre.
 bool ventilador_regulable();
 
+// Si el pin de la salida en la posición `i` se configuró al arrancar. Una de las cuatro de
+// siempre que no estaba instalada, no: instalarla pide reiniciar.
+bool configurada(int i);
+
 // Todo apagado ya, sin esperar al lazo (antes de reiniciar, por ejemplo).
 void apagar_todo();
 

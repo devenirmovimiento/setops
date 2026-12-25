@@ -60,6 +60,11 @@ export interface ContextoExplicacion {
   /** El autoajuste de la ráfaga (grupo `autoajuste`), si viene. */
   autoajuste?: EstadoAutoajuste;
   /**
+   * La caja se declaró sin sensor de CO₂ (`sensores.scd40.instalado: false`, firmware 0.31.0):
+   * el ventilador solo hace la renovación periódica y sus frases no hablan del CO₂.
+   */
+  sinCo2?: boolean;
+  /**
    * La ráfaga y el reposo de la niebla de los ajustes de la caja (capacidad `rafagas_caja`), si se
    * han leído. En un firmware anterior van en las consignas (`humedad.rafaga_s` y `reposo_s`).
    */
@@ -104,6 +109,7 @@ export function contextoDe(
     ...(estado.hora ? { hora: estado.hora } : {}),
     ...(estado.sensores.deposito ? { deposito: estado.sensores.deposito } : {}),
     ...(estado.autoajuste ? { autoajuste: estado.autoajuste } : {}),
+    ...(estado.sensores.scd40?.instalado === false ? { sinCo2: true } : {}),
   };
 }
 
@@ -358,14 +364,19 @@ export const FORMA_ESTADO_SALIDA: Record<EstadoSalida, string> = {
  * El motivo en dos o tres palabras, junto al estado: «humedad baja», «tiempo máximo», «sin
  * agua». La frase entera (`explicarActuador`) va en el detalle que se despliega.
  */
-export function motivoBreve(id: string, a: Pick<EstadoActuador, "motivo" | "funcion" | "instalado">): string {
+export function motivoBreve(
+  id: string,
+  a: Pick<EstadoActuador, "motivo" | "funcion" | "instalado">,
+  /** El contexto de la caja, si se tiene: sin sensor de CO₂ (`sinCo2`), el ventilador parado no dice «CO₂ en consigna». */
+  ctx?: Pick<ContextoExplicacion, "sinCo2">,
+): string {
   const c = clase(id, a.funcion);
   if (!a.instalado) return "no instalada";
   switch (a.motivo) {
     case "en_consigna":
       if (c === "recirculacion") return "entre ciclos";
       if (c === "bomba") return "hay agua";
-      if (c === "ventilador") return "CO₂ en consigna";
+      if (c === "ventilador") return ctx?.sinCo2 ? "entre renovaciones" : "CO₂ en consigna";
       return "en consigna";
     case "bajo_consigna":
       return c === "calentador" ? "temperatura baja" : c === "atomizador" ? "humedad baja" : "bajo consigna";
@@ -426,6 +437,12 @@ export function explicarActuador(id: string, a: EstadoActuador, ctx: ContextoExp
 
     case "en_consigna":
       if (c === "atomizador" || c === "calentador") return { frase: enFranja(c, ctx), tono: "normal" };
+      if (c === "ventilador" && ctx.sinCo2) {
+        // Sin SCD40 no hay lazo de CO₂ (docs/api.md, «Piezas que la caja no lleva»): solo renueva por tiempo.
+        const r = ctx.consignas?.renovacion;
+        const ciclo = r ? `renueva el aire ${duracion(r.duracion_s)} cada ${duracion(r.periodo_s)}` : "solo hace la renovación periódica";
+        return { frase: `Parado entre renovaciones: la caja no lleva sensor de CO₂ y ${ciclo}`, tono: "normal" };
+      }
       if (c === "ventilador") {
         const maximo = ctx.consignas?.co2.maximo_ppm;
         const frase = maximo

@@ -77,6 +77,8 @@ setops::EstabilidadScd40 scd40_estable;
 
 // Fallos de bus (sin respuesta o CRC) seguidos de cada sensor, para recuperar el bus.
 uint8_t sht45_fallos_de_bus = 0;
+// La caja lleva SCD40 (composición del arranque). Sin él no se le habla.
+bool hay_scd40 = true;
 uint8_t scd40_fallos_de_bus = 0;
 // Cómo estaban SDA y SCL la última vez que no contestó ninguno (bus.h).
 setops::DiagnosticoBus bus;
@@ -146,7 +148,8 @@ void diagnosticar_bus(uint32_t ahora_s) {
 // al principio se mide cómo han quedado las líneas: si el esclavo soltó SDA, están bien
 // y no hay nada que contar; si no, el diagnóstico dice cuál falla y cómo.
 void recuperar_bus(uint32_t ahora_s) {
-  Serial.println("[sensores] los dos sensores fallan en el bus: se libera el I2C");
+  Serial.println(hay_scd40 ? "[sensores] los dos sensores fallan en el bus: se libera el I2C"
+                           : "[sensores] el SHT45 falla en el bus: se libera el I2C");
   bus.recuperado();
   Wire.end();
   pinMode(pin_sda, INPUT_PULLUP);
@@ -177,7 +180,7 @@ void recuperar_bus(uint32_t ahora_s) {
 void fallo_de_bus(uint8_t& contador, uint32_t ahora_s) {
   if (contador < 255) contador++;
   if (sht45_fallos_de_bus >= FALLOS_DE_BUS_PARA_RECUPERAR &&
-      scd40_fallos_de_bus >= FALLOS_DE_BUS_PARA_RECUPERAR) {
+      (!hay_scd40 || scd40_fallos_de_bus >= FALLOS_DE_BUS_PARA_RECUPERAR)) {
     recuperar_bus(ahora_s);
   }
 }
@@ -439,7 +442,8 @@ void atender_scd40(uint32_t ahora_ms, uint32_t ahora_s) {
 
 }  // namespace
 
-void iniciar(uint32_t ahora_s, int sda, int scl) {
+void iniciar(uint32_t ahora_s, int sda, int scl, bool con_scd40) {
+  hay_scd40 = con_scd40;
   pin_sda = sda;
   pin_scl = scl;
   arrancar_wire();
@@ -452,7 +456,7 @@ void iniciar(uint32_t ahora_s, int sda, int scl) {
 
 void atender(uint32_t ahora_ms, uint32_t ahora_s) {
   atender_sht45(ahora_ms, ahora_s);
-  atender_scd40(ahora_ms, ahora_s);
+  if (hay_scd40) atender_scd40(ahora_ms, ahora_s);
 }
 
 void configurar_scd40(const setops::ConfigScd40& config) { scd40_config.desear(config); }
@@ -464,7 +468,7 @@ bool scd40_configurado() { return scd40_config.aplicada(); }
 // segundo; el perro guardián da 30.
 setops::ResultadoCalibracionCo2 recalibrar_co2(int referencia_ppm, uint32_t ahora_s) {
   setops::ResultadoCalibracionCo2 resultado;
-  if (scd40_estado != EstadoScd40::Midiendo || scd40_config.pendiente() ||
+  if (!hay_scd40 || scd40_estado != EstadoScd40::Midiendo || scd40_config.pendiente() ||
       !scd40_estable.preparado(ahora_s) || !scd40.ok(ahora_s)) {
     return resultado;  // NoPreparado: no se ha tocado el sensor
   }

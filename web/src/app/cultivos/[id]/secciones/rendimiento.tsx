@@ -8,6 +8,7 @@ import { climaCultivoEnCache } from "@/lib/estadisticas";
 import { enlaceAGraficas } from "@/lib/explorador";
 import { marcasExplorador } from "@/lib/explorador-datos";
 import { lineaDeVida } from "@/lib/linea-de-vida";
+import { estacionConCo2 } from "@/lib/co2-historico";
 import { micelioDeCultivo } from "@/lib/micelio-datos";
 import { laTanda, ultimaTanda, vocabulario } from "@/lib/tipo-cultivo";
 import { TablaClima } from "../../../componentes/clima-cultivo";
@@ -42,6 +43,8 @@ export function SeccionVida({ ctx }: { ctx: ContextoCultivo }) {
 export function SeccionMicelioCultivo({ ctx }: { ctx: ContextoCultivo }) {
   const { cultivo, ahora_s, zona } = ctx;
   const micelio = micelioDeCultivo(cultivo, ahora_s, zona);
+  // Sale del CO₂: sin su sensor en ninguna de sus cajas (ni datos de cuando lo llevaran), no hay serie.
+  const conSensor = micelio.cajas.length === 0 || micelio.cajas.some((c) => estacionConCo2(c.estacion_id, c.puntos.some((p) => p.v !== null)));
   const marcasMicelio = marcasExplorador(
     micelio.cajas.map((c) => ({
       estacion: { id: c.estacion_id, nombre: c.nombre },
@@ -60,15 +63,21 @@ export function SeccionMicelioCultivo({ ctx }: { ctx: ContextoCultivo }) {
         </>
       }
     >
-      <SeccionMicelio
-        cultivoId={cultivo.id}
-        datos={micelio}
-        visible={{ desde_s: cultivo.inicio, hasta_s: Math.max(cultivo.fin ?? ahora_s, cultivo.inicio + 3_600) }}
-        marcas={marcasMicelio}
-        zona={zona}
-        vista={ctx.vista}
-        conExplicacion={false}
-      />
+      {conSensor ? (
+        <SeccionMicelio
+          cultivoId={cultivo.id}
+          datos={micelio}
+          visible={{ desde_s: cultivo.inicio, hasta_s: Math.max(cultivo.fin ?? ahora_s, cultivo.inicio + 3_600) }}
+          marcas={marcasMicelio}
+          zona={zona}
+          vista={ctx.vista}
+          conExplicacion={false}
+        />
+      ) : (
+        <p className="meta" data-sin-sensor-co2>
+          La caja no lleva sensor de CO₂, y esta actividad se calcula con él.
+        </p>
+      )}
     </Seccion>
   );
 }

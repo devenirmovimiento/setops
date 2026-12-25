@@ -32,6 +32,7 @@ vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 vi.mock("@/lib/recolector", async (original) => ({
   ...(await original<typeof import("@/lib/recolector")>()),
   recolector: () => ({
+    vivo: () => undefined,
     instantanea: async (estacion: { id: number }) => {
       const v = compartida.vivos.get(estacion.id);
       const conexion = v?.conexion ?? "comprobando";

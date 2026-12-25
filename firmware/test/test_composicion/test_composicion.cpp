@@ -199,7 +199,8 @@ void test_combinar_todo_o_nada() {
 void test_json_de_la_api() {
   Composicion c;
   c.salidas[INDICE_VENTILADOR].conmutador = Conmutador::Rele;
-  SalidaComposicion salidas[MAX_SALIDAS] = {{true, false}, {true, false}, {true, false}, {false, false}};
+  c.salidas[INDICE_CALENTADOR].instalada = false;
+  SalidaComposicion salidas[MAX_SALIDAS] = {{false}, {false}, {false}, {false}};
   JsonDocument documento;
   composicion_a_json(c, SALIDA_CALENTADOR, salidas, documento.to<JsonObject>());
   std::string texto;
@@ -210,7 +211,7 @@ void test_json_de_la_api() {
       "\"atomizador_b\":{\"conmutador\":\"sin_declarar\",\"activo_bajo\":false,\"admite_pwm\":false,\"pwm\":false,\"pin\":26,\"instalada\":true,\"funcion\":\"humedad\",\"fija\":true,\"pin_pulso\":null},"
       "\"ventilador\":{\"conmutador\":\"rele\",\"activo_bajo\":false,\"admite_pwm\":false,\"pwm\":false,\"pin\":27,\"instalada\":true,\"funcion\":\"extraccion\",\"fija\":true},"
       "\"calentador\":{\"conmutador\":\"sin_declarar\",\"activo_bajo\":true,\"admite_pwm\":false,\"pwm\":false,\"pin\":33,\"instalada\":false,\"funcion\":\"calor\",\"fija\":true}},"
-      "\"sensores\":{\"deposito\":{\"pin\":32},\"sustrato\":{\"pin\":4}},"
+      "\"sensores\":{\"deposito\":{\"pin\":32},\"sustrato\":{\"pin\":4},\"scd40\":{\"instalado\":true}},"
       "\"i2c\":{\"sda\":21,\"scl\":22},"
       "\"limites\":{\"salidas\":10,\"pwm\":4},"
       "\"funciones\":[\"humedad\",\"extraccion\",\"calor\",\"luz\",\"recirculacion\",\"rellenado\"]}",
@@ -379,8 +380,10 @@ void test_combinar_rechaza_pines_ids_funciones_y_limites() {
        "salidas.atomizador_c.color"},
       // Lo que no se cambia en las de siempre.
       {"{\"salidas\":{\"ventilador\":{\"funcion\":\"calor\"}}}", "salidas.ventilador.funcion"},
-      {"{\"salidas\":{\"calentador\":{\"instalada\":false}}}", "salidas.calentador.instalada"},
-      {"{\"salidas\":{\"atomizador_a\":{\"instalada\":false}}}", "salidas.atomizador_a.instalada"},
+      {"{\"salidas\":{\"atomizador_a\":{\"instalada\":1}}}", "salidas.atomizador_a.instalada"},
+      {"{\"sensores\":{\"scd40\":{\"instalado\":\"no\"}}}", "sensores.scd40.instalado"},
+      {"{\"sensores\":{\"scd40\":{\"pin\":13}}}", "sensores.scd40.pin"},
+      {"{\"sensores\":{\"sht45\":{\"instalado\":false}}}", "sensores.sht45"},
       {"{\"sensores\":[]}", "sensores"},
   };
   for (const Caso& caso : casos) {
@@ -466,6 +469,135 @@ void test_ids_validos_de_salida() {
   TEST_ASSERT_FALSE(id_salida_valido("uptime_s"));
 }
 
+// --- Piezas que la caja no lleva (0.31.0) ---
+
+void test_una_de_siempre_no_instalada_deja_libre_su_pin() {
+  Composicion nueva;
+  uint8_t bajo = 0;
+  std::vector<DetalleError> errores;
+  TEST_ASSERT_TRUE(combinar(
+      "{\"salidas\":{\"atomizador_a\":{\"instalada\":false},\"atomizador_b\":{\"instalada\":false},"
+      "\"ventilador\":{\"instalada\":false},\"calentador\":{\"instalada\":false}},"
+      "\"sensores\":{\"scd40\":{\"instalado\":false}}}",
+      Composicion(), 0, nueva, bajo, errores));
+  for (int i = 0; i < SALIDAS_FIJAS; i++) TEST_ASSERT_FALSE(nueva.salidas[i].instalada);
+  TEST_ASSERT_FALSE(nueva.scd40_instalado);
+  // Solo quedan el flotador, la sonda y el bus I2C: el SHT45 es obligatorio.
+  std::vector<UsoPin> usos = usos_pin(nueva);
+  TEST_ASSERT_EQUAL(4, usos.size());
+  std::vector<int> libres = pines_libres(usos);
+  TEST_ASSERT_EQUAL(11, libres.size());
+  for (int pin : {25, 26, 27, 33}) {
+    bool libre = false;
+    for (int l : libres) libre = libre || l == pin;
+    TEST_ASSERT_TRUE(libre);
+  }
+  // Nadie ha tomado sus pines: se quedan guardados para volver a instalarlas.
+  TEST_ASSERT_EQUAL(25, nueva.salidas[0].pin);
+  TEST_ASSERT_EQUAL(33, nueva.salidas[INDICE_CALENTADOR].pin);
+  // Y ninguna se regula, aunque su conmutador lo admita.
+  nueva.salidas[INDICE_VENTILADOR].conmutador = Conmutador::Mosfet;
+  TEST_ASSERT_FALSE(salida_con_pwm(nueva, 0, INDICE_VENTILADOR));
+}
+
+void test_otra_salida_toma_el_pin_y_el_guardado_se_aparta() {
+  Composicion sin_niebla;
+  uint8_t bajo = 0;
+  std::vector<DetalleError> errores;
+  TEST_ASSERT_TRUE(combinar(
+      "{\"salidas\":{\"atomizador_a\":{\"instalada\":false,\"pin_pulso\":13},"
+      "\"luz\":{\"funcion\":\"luz\",\"pin\":25}}}",
+      Composicion(), 0, sin_niebla, bajo, errores));
+  TEST_ASSERT_EQUAL(25, sin_niebla.salidas[4].pin);
+  // El guardado del atomizador pasa al primer GPIO libre y pierde el pulso: un firmware
+  // anterior, que lo da por instalado, leería una composición válida y movería un pin sin
+  // nada conectado.
+  TEST_ASSERT_EQUAL(13, sin_niebla.salidas[0].pin);
+  TEST_ASSERT_EQUAL(-1, sin_niebla.salidas[0].pin_pulso);
+  Composicion como_antes = sin_niebla;
+  como_antes.salidas[0].instalada = true;
+  errores.clear();
+  TEST_ASSERT_TRUE(validar_composicion(como_antes, errores));
+  // Volver a instalarlo lo deja en ese pin.
+  Composicion otra_vez;
+  TEST_ASSERT_TRUE(combinar("{\"salidas\":{\"atomizador_a\":{\"instalada\":true}}}", sin_niebla,
+                            0, otra_vez, bajo, errores));
+  TEST_ASSERT_TRUE(otra_vez.salidas[0].instalada);
+  TEST_ASSERT_EQUAL(13, otra_vez.salidas[0].pin);
+  // O en el que se pida, si está libre; el de la luz, no.
+  TEST_ASSERT_TRUE(combinar("{\"salidas\":{\"atomizador_a\":{\"instalada\":true,\"pin\":14}}}",
+                            sin_niebla, 0, otra_vez, bajo, errores));
+  TEST_ASSERT_EQUAL(14, otra_vez.salidas[0].pin);
+  TEST_ASSERT_FALSE(combinar("{\"salidas\":{\"atomizador_a\":{\"instalada\":true,\"pin\":25}}}",
+                             sin_niebla, 0, otra_vez, bajo, errores));
+  TEST_ASSERT_EQUAL_STRING("salidas.luz.pin", errores.back().campo.c_str());
+}
+
+void test_dos_ausentes_no_comparten_el_pin_guardado() {
+  Composicion nueva;
+  uint8_t bajo = 0;
+  std::vector<DetalleError> errores;
+  TEST_ASSERT_TRUE(combinar(
+      "{\"salidas\":{\"atomizador_a\":{\"instalada\":false},\"atomizador_b\":{\"instalada\":false},"
+      "\"l1\":{\"funcion\":\"luz\",\"pin\":25},\"l2\":{\"funcion\":\"luz\",\"pin\":26}}}",
+      Composicion(), 0, nueva, bajo, errores));
+  TEST_ASSERT_EQUAL(13, nueva.salidas[0].pin);
+  TEST_ASSERT_EQUAL(14, nueva.salidas[1].pin);
+}
+
+void test_nvs_de_lo_ausente_ida_y_vuelta_y_hacia_atras() {
+  // Con todo instalado se escribe como antes del 0.31.0: sin `ausentes`.
+  TEST_ASSERT_TRUE(serializar_composicion(Composicion()).find("ausentes") == std::string::npos);
+  Composicion c;
+  c.salidas[0].instalada = false;
+  c.salidas[INDICE_VENTILADOR].instalada = false;
+  c.scd40_instalado = false;
+  std::string texto = serializar_composicion(c);
+  TEST_ASSERT_TRUE(texto.find("\"ausentes\":[\"atomizador_a\",\"ventilador\",\"scd40\"]") !=
+                   std::string::npos);
+  Composicion leida;
+  TEST_ASSERT_TRUE(composicion_desde_texto(texto, leida));
+  TEST_ASSERT_TRUE(leida == c);
+  // El calentador no va en la composición: lo dicen los ajustes.
+  c.salidas[INDICE_CALENTADOR].instalada = false;
+  TEST_ASSERT_TRUE(serializar_composicion(c) == texto);
+  TEST_ASSERT_TRUE(composicion_desde_texto(texto, leida, PinesFabrica(), false));
+  TEST_ASSERT_TRUE(leida == c);
+  ComposicionArranque arranque = composicion_de_arranque(true, texto, 0, 100, PinesFabrica(), false);
+  TEST_ASSERT_FALSE(arranque.invalida);
+  TEST_ASSERT_TRUE(arranque.composicion == c);
+  // Una guardada por un firmware anterior: todo instalado.
+  TEST_ASSERT_TRUE(composicion_desde_texto(
+      "{\"v\":2,\"conmutadores\":{\"ventilador\":\"rele\"}}", leida));
+  for (int i = 0; i < SALIDAS_FIJAS; i++) TEST_ASSERT_TRUE(leida.salidas[i].instalada);
+  TEST_ASSERT_TRUE(leida.scd40_instalado);
+  // Algo ausente que este firmware no conoce (uno posterior) se ignora; lo mal formado, no.
+  TEST_ASSERT_TRUE(composicion_desde_texto(
+      "{\"conmutadores\":{},\"ausentes\":[\"bh1750\",\"scd40\"]}", leida));
+  TEST_ASSERT_FALSE(leida.scd40_instalado);
+  TEST_ASSERT_FALSE(composicion_desde_texto("{\"conmutadores\":{},\"ausentes\":\"scd40\"}", leida));
+  TEST_ASSERT_FALSE(composicion_desde_texto("{\"conmutadores\":{},\"ausentes\":[1]}", leida));
+}
+
+void test_el_calentador_que_vuelve_con_su_pin_ocupado_invalida_la_composicion() {
+  // Sin calentador y con su pin dado a una luz (como quedaría sin ningún GPIO libre donde
+  // apartar el guardado).
+  Composicion c;
+  c.salidas[INDICE_CALENTADOR].instalada = false;
+  c.cuantas = 5;
+  c.salidas[4].id = "luz";
+  c.salidas[4].funcion = Funcion::Luz;
+  c.salidas[4].pin = 33;
+  std::vector<DetalleError> errores;
+  TEST_ASSERT_TRUE(validar_composicion(c, errores));
+  std::string texto = serializar_composicion(c);
+  TEST_ASSERT_FALSE(composicion_de_arranque(true, texto, 0, 100, PinesFabrica(), false).invalida);
+  // Un firmware anterior activó `calentador_instalado`: dos salidas en el GPIO 33 no arrancan.
+  ComposicionArranque arranque = composicion_de_arranque(true, texto, 0, 100, PinesFabrica(), true);
+  TEST_ASSERT_TRUE(arranque.invalida);
+  TEST_ASSERT_EQUAL(SALIDAS_FIJAS, arranque.composicion.cuantas);
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_solo_un_mosfet_activo_a_nivel_alto_admite_pwm);
@@ -487,5 +619,10 @@ int main(int, char**) {
   RUN_TEST(test_la_funcion_de_una_anadida_no_cambia);
   RUN_TEST(test_como_mucho_diez_salidas_y_cuatro_con_pwm);
   RUN_TEST(test_ids_validos_de_salida);
+  RUN_TEST(test_una_de_siempre_no_instalada_deja_libre_su_pin);
+  RUN_TEST(test_otra_salida_toma_el_pin_y_el_guardado_se_aparta);
+  RUN_TEST(test_dos_ausentes_no_comparten_el_pin_guardado);
+  RUN_TEST(test_nvs_de_lo_ausente_ida_y_vuelta_y_hacia_atras);
+  RUN_TEST(test_el_calentador_que_vuelve_con_su_pin_ocupado_invalida_la_composicion);
   return UNITY_END();
 }

@@ -1,6 +1,6 @@
 // npm run simulador -- [--estaciones 2] [--nombre caja1] [--puerto 8081]
 //                      [--sin-calentador] [--fallo sht45|scd40] [--bus CODIGO] [--sin-agua] [--sin-rafagas] [--sin-nombre] [--sin-placa] [--sin-correccion]
-//                      [--sin-composicion] [--sin-salidas-extra] [--sin-hora] [--sin-manual] [--sin-autoajuste] [--sin-diagnostico-red] [--sin-ciclo] [--sin-correccion-sustrato] [--sin-rafagas-caja] [--sin-cambiar-clave] [--salida-extra ID:FUNCION:PIN]
+//                      [--sin-composicion] [--sin-salidas-extra] [--sin-hora] [--sin-manual] [--sin-autoajuste] [--sin-diagnostico-red] [--sin-ciclo] [--sin-correccion-sustrato] [--sin-rafagas-caja] [--sin-cambiar-clave] [--sin-piezas-ausentes] [--sin-atomizadores] [--sin-ventilador] [--sin-scd40] [--salida-extra ID:FUNCION:PIN]
 //                      [--flotador-roto]
 //                      [--sensor-deposito] [--sin-deposito] [--sonda-sustrato] [--sin-ventilador-pwm]
 //                      [--reles] [--sin-polaridad]
@@ -122,6 +122,22 @@ Uso: npm run simulador -- [opciones]
                       PUT /api/clave. Sin esta opción, la contraseña de --clave-ota se cambia
                       o se quita con esa ruta (en memoria: al volver a arrancar el simulador
                       vale otra vez la de --clave-ota). También lo hace --sin-rafagas-caja.
+  --sin-piezas-ausentes
+                      Imita un firmware anterior al 0.31.0: sin la capacidad «piezas_ausentes».
+                      Los atomizadores, el ventilador y el SCD40 existen siempre: PUT
+                      /api/composicion responde 422 a «instalada» en las cuatro salidas de
+                      siempre y a «sensores.scd40», y el estado no trae
+                      «sensores.scd40.instalado». También lo hace --sin-cambiar-clave.
+  --sin-atomizadores  La primera estación arranca sin los dos atomizadores de siempre (si no
+                      tiene otra composición guardada): «instalada: false», motivo
+                      «no_instalado», sus GPIO 25 y 26 libres, y sin ráfagas ni autoajuste
+                      mientras no se le añada otro atomizador. No con --sin-piezas-ausentes.
+  --sin-ventilador    Igual, sin el ventilador de siempre: no enciende nunca y su GPIO 27 queda
+                      libre. La renovación y el CO₂ siguen con los de extracción añadidos.
+  --sin-scd40         Igual, sin sensor de CO₂ («sensores.scd40.instalado: false»): sin fallo
+                      «scd40», sin lazo de CO₂ (la renovación periódica sigue) y con 409
+                      «no_instalado» al calibrar. Las tres se pueden combinar, y con
+                      --sin-calentador: un propagador que solo mide temperatura y humedad.
   --salida-extra ID:FUNCION:PIN
                       La primera estación arranca con esa salida añadida (si no tiene otra
                       composición guardada), p. ej. «atomizador_c:humedad:13», «luz_1:luz:13»
@@ -223,6 +239,10 @@ const { values } = parseArgs({
     "sin-correccion-sustrato": { type: "boolean", default: false },
     "sin-rafagas-caja": { type: "boolean", default: false },
     "sin-cambiar-clave": { type: "boolean", default: false },
+    "sin-piezas-ausentes": { type: "boolean", default: false },
+    "sin-atomizadores": { type: "boolean", default: false },
+    "sin-ventilador": { type: "boolean", default: false },
+    "sin-scd40": { type: "boolean", default: false },
     "sesgo-sustrato": { type: "string" },
     "flotador-roto": { type: "boolean", default: false },
     "salida-extra": { type: "string", multiple: true, default: [] },
@@ -401,6 +421,11 @@ for (const [i, nombre] of conjunto ? [] : nombres.entries()) {
     sinCorreccionSustrato: values["sin-correccion-sustrato"],
     conRafagasCaja: !values["sin-rafagas-caja"],
     sinCambiarClave: values["sin-cambiar-clave"],
+    sinPiezasAusentes: values["sin-piezas-ausentes"],
+    // Lo que no lleva la primera caja, como --sin-calentador y --salida-extra.
+    ...(i === 0
+      ? { sinAtomizadores: values["sin-atomizadores"], sinVentilador: values["sin-ventilador"], sinScd40: values["sin-scd40"] }
+      : {}),
     flotadorRoto: values["flotador-roto"],
     ...(i === 0 ? { salidasExtra } : {}),
     ...(i === 0 && sesgoSht45 ? { sesgoSht45 } : {}),

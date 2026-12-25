@@ -12,6 +12,12 @@
 // y caería a los de fábrica. La polaridad de las cuatro salidas de siempre sigue en su clave
 // (`sal_bajo`, polaridad.h) y si hay calentador, en los ajustes (`calentador_instalado`): una
 // sola fuente por dato. La de las salidas añadidas va aquí.
+//
+// Desde el 0.31.0 las cuatro de siempre y el SCD40 se pueden declarar no instalados: una
+// salida no instalada no se configura ni se conmuta nunca, no cuenta como fallo y deja libre
+// su pin; sin SCD40 no hay fallo de CO2 ni lazo de CO2. El SHT45 es obligatorio. Lo que falta
+// se guarda en `ausentes` (los atomizadores, el ventilador y `scd40`); el calentador sigue en
+// los ajustes, que un firmware anterior también obedece, y `salidas[3].instalada` es su copia.
 #pragma once
 
 #include <ArduinoJson.h>
@@ -84,8 +90,10 @@ struct SalidaConfigurada {
   // Solo las de humedad: contacto en paralelo con el botón de una placa de atomizador que
   // pide pulsarlo tras recibir alimentación (atomizador.h). -1 = sin pulso.
   int pin_pulso = -1;
-  // Solo las añadidas: si está montada. La de las cuatro de siempre: los atomizadores y el
-  // ventilador están siempre; el calentador, según `calentador_instalado` de los ajustes.
+  // Si está montada. Una de las cuatro de siempre que no lo está no usa su pin (usos_pin() no
+  // lo cuenta y src/salidas.cpp no lo configura): `pin` es solo el que tomaría al volver a
+  // instalarla. El del calentador es copia del ajuste `calentador_instalado`. Una añadida no
+  // instalada sigue reservando su pin (para liberarlo, se quita).
   bool instalada = true;
 };
 
@@ -122,6 +130,8 @@ struct Composicion {
   int pin_sustrato = 4;   // sonda DS18B20 (ajuste `sonda_sustrato`)
   int pin_sda = 21;
   int pin_scl = 22;
+  // Si la caja lleva el SCD40. Sin él no se le habla, no da fallo y el lazo no mira el CO2.
+  bool scd40_instalado = true;
 };
 
 bool operator==(const Composicion& a, const Composicion& b);
@@ -138,7 +148,8 @@ bool salida_activa_bajo(const Composicion& composicion, uint8_t activas_bajo, in
 // mucho MAX_PWM (validar_composicion); si con la polaridad hubiera más, las de detrás van
 // todo o nada (src/salidas.cpp).
 bool salida_con_pwm(const Composicion& composicion, uint8_t activas_bajo, int i);
-// Los pines que usa la composición, con su campo de la API.
+// Los pines que usa la composición, con su campo de la API. Los de una de las cuatro de
+// siempre que no está instalada no cuentan.
 std::vector<UsoPin> usos_pin(const Composicion& composicion);
 
 // Comprueba lo que no puede pasar nunca: las cuatro de siempre en su sitio, ids válidos y sin
@@ -166,24 +177,30 @@ struct ComposicionArranque {
 };
 ComposicionArranque composicion_de_arranque(bool hay_guardada, const std::string& guardada,
                                             uint8_t activas_bajo, int ventilador_potencia_pct,
-                                            const PinesFabrica& fabrica = PinesFabrica());
+                                            const PinesFabrica& fabrica = PinesFabrica(),
+                                            bool calentador_instalado = true);
 
 // Para la NVS: {"v":2,"conmutadores":{"atomizador_a":"rele",...},"fijas":{"atomizador_a":
 // {"pin":25,"pulso":-1},...},"extras":[{"id":...,"funcion":...,"conmutador":...,
 // "activo_bajo":...,"pin":...,"pulso":...,"instalada":...}],"sensores":{"deposito":32,
-// "sustrato":4,"sda":21,"scl":22}}. `conmutadores` es la forma del 0.21.0 sin pines.
+// "sustrato":4,"sda":21,"scl":22},"ausentes":["atomizador_a","scd40"]}. `conmutadores` es la
+// forma del 0.21.0 sin pines; `ausentes` (0.31.0) solo va si falta algo, y un firmware
+// anterior no lo lee: da todo por instalado.
 std::string serializar_composicion(const Composicion& composicion);
 // Lee la de la NVS. Tolerante con lo que no conoce de nivel superior (claves de un firmware
 // posterior se ignoran) y con lo que falta (los pines que no estén, los de `fabrica`); false,
 // sin tocar `resultado`, si no es un objeto, un dato conocido trae un valor que no vale o el
 // resultado no pasa validar_composicion() (una salida añadida de una función que este firmware
 // no controla, por ejemplo).
+// `calentador_instalado` es el ajuste: la composición guardada no lo dice.
 bool composicion_desde_texto(const std::string& texto, Composicion& resultado,
-                             const PinesFabrica& fabrica = PinesFabrica());
+                             const PinesFabrica& fabrica = PinesFabrica(),
+                             bool calentador_instalado = true);
 
 // Combina un PUT /api/composicion con lo actual (docs/api.md): parcial por id de salida; una
 // salida con un id nuevo se crea (con `funcion` y `pin`), una añadida con `null` se quita; y
-// `sensores` e `i2c` cambian sus pines. Todo o nada: true y rellena `composicion` y
+// `sensores` e `i2c` cambian sus pines; `instalada` vale para cualquier salida y
+// `sensores.scd40.instalado` para el SCD40. Todo o nada: true y rellena `composicion` y
 // `activas_bajo` solo si no hay ningún error. Rechaza campos desconocidos, funciones que este
 // firmware aún no controla, más de MAX_SALIDAS salidas o de MAX_PWM con PWM, y lo que no pase
 // validar_composicion().
@@ -193,7 +210,6 @@ bool combinar_composicion(const Composicion& actual, uint8_t activas_bajo_actual
 
 // Lo que GET /api/composicion cuenta de cada salida además de lo guardado.
 struct SalidaComposicion {
-  bool instalada = true;
   // Se regula por PWM ahora mismo (lo que se configuró al arrancar).
   bool pwm = false;
 };

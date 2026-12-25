@@ -181,6 +181,16 @@ struct EntradasControl {
   bool scd40_ok = false;
   int co2_ppm = 0;
   bool calentador_instalado = true;
+  // Los atomizadores y el ventilador de siempre, y el SCD40, que la caja puede no llevar
+  // (composicion.h). Una salida no instalada no enciende nunca, ni por una prueba ni a mano
+  // (motivo `no_instalado`), y no apunta nada en su vigilante. Sin SCD40 no hay lazo de CO2
+  // (`scd40_ok` no se mira) y el ventilador en reposo dice `en_consigna`, no `fallo_sensor`;
+  // la renovación periódica sigue. Sin ninguna salida de humedad instalada no hay ráfagas ni
+  // autoajuste.
+  bool atomizador_a_instalado = true;
+  bool atomizador_b_instalado = true;
+  bool ventilador_instalado = true;
+  bool scd40_instalado = true;
   // Pausa de mantenimiento en curso: todo apagado con el motivo `pausa`. Solo añade
   // apagado: los tiempos máximos, sus pausas de seguridad y `sin_efecto` siguen contando
   // como si el control no pidiera nada.

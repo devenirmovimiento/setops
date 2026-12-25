@@ -5,13 +5,14 @@
 // desconectado al principio). Cada paso dice qué cables del esquema se ponen en él, por su
 // código. Sin React: lo pintan /referencia/cableado y el «Armado» de cada estación.
 
-import { NOMBRES_FUNCION } from "@/lib/api-estacion/tipos";
+import { NOMBRES_FUNCION, esIdFijo } from "@/lib/api-estacion/tipos";
 import { PINES_FABRICA, pruebaMaximaFuncion_s } from "@/lib/api-estacion/composicion";
 import { PIEZAS_SENSOR, piezaConmutador } from "@/lib/componentes/catalogo";
 import {
   cargaDe,
   componentesDeSalida,
   conPulso,
+  conScd40,
   esquemaDe,
   montajeDe,
   pinSensor,
@@ -49,6 +50,16 @@ function cablesDe(e: Esquema, componentes: readonly string[], filtro: (de: strin
   return e.conexiones
     .filter((c) => (set.has(c.de.split(".")[0]) || set.has(c.a.split(".")[0])) && filtro(c.de, c.a))
     .map((c) => c.etiqueta);
+}
+
+/** «a», «a y b», «a, b y c». */
+function listaY(partes: string[]): string {
+  return partes.length <= 1 ? (partes[0] ?? "") : `${partes.slice(0, -1).join(", ")} y ${partes.at(-1)}`;
+}
+
+/** «a», «a ni b», «a, b ni c»: para «no lleva…». */
+function listaNi(partes: string[]): string {
+  return partes.length <= 1 ? (partes[0] ?? "") : `${partes.slice(0, -1).join(", ")} ni ${partes.at(-1)}`;
 }
 
 /** Cómo se cablea lo que conmuta la salida, según su tipo. */
@@ -99,6 +110,11 @@ export function pasosDe(c: Configuracion, esquema: Esquema = esquemaDe(c)): Paso
   const doce = salidas.some((s) => cargaDe(s).tension_v === 12);
   const hay = (id: string) => esquema.componentes.some((k) => k.id === id);
   const presupuesto = presupuestoDe(c);
+  const scd40 = conScd40(c);
+  // Las de siempre que la caja no lleva (el calentador aparte: tiene además su casilla en «Instalación»).
+  const ausentes = c.salidas.filter((s) => esIdFijo(s.id) && !s.instalada);
+  const sinCalentador = ausentes.some((s) => s.id === "calentador") || !c.salidas.some((s) => s.id === "calentador");
+  const otrasAusentes = ausentes.filter((s) => s.id !== "calentador");
 
   pasos.push({
     id: "preparar",
@@ -144,15 +160,23 @@ export function pasosDe(c: Configuracion, esquema: Esquema = esquemaDe(c)): Paso
   pasos.push({
     id: "sensores",
     grupo: "sensores",
-    titulo: "Sensores SHT45 y SCD40 (bus I²C)",
-    texto: [
-      `Los dos a 3,3 V (pin 3V3), nunca a 5 V; GND a un GND del ESP32; SDA al GPIO ${pinSensor(c, "PIN_I2C_SDA")} y SCL al GPIO ${pinSensor(c, "PIN_I2C_SCL")}, compartidos.`,
-      sht.notas[0],
-      sht.notas[1],
-      scd.notas[0],
-      "El bus necesita resistencias a 3,3 V en SDA y SCL; las placas de sensor suelen traerlas. Si ninguna las trae, 4,7 kΩ de cada línea a 3,3 V.",
-    ],
-    cables: cablesDe(esquema, ["sht45", "scd40"]),
+    titulo: scd40 ? "Sensores SHT45 y SCD40 (bus I²C)" : "Sensor SHT45 (bus I²C)",
+    texto: scd40
+      ? [
+          `Los dos a 3,3 V (pin 3V3), nunca a 5 V; GND a un GND del ESP32; SDA al GPIO ${pinSensor(c, "PIN_I2C_SDA")} y SCL al GPIO ${pinSensor(c, "PIN_I2C_SCL")}, compartidos.`,
+          sht.notas[0],
+          sht.notas[1],
+          scd.notas[0],
+          "El bus necesita resistencias a 3,3 V en SDA y SCL; las placas de sensor suelen traerlas. Si ninguna las trae, 4,7 kΩ de cada línea a 3,3 V.",
+        ]
+      : [
+          `A 3,3 V (pin 3V3), nunca a 5 V; GND a un GND del ESP32; SDA al GPIO ${pinSensor(c, "PIN_I2C_SDA")} y SCL al GPIO ${pinSensor(c, "PIN_I2C_SCL")}.`,
+          sht.notas[0],
+          sht.notas[1],
+          "El bus necesita resistencias a 3,3 V en SDA y SCL; la placa del sensor suele traerlas. Si no las trae, 4,7 kΩ de cada línea a 3,3 V.",
+          "Esta caja no lleva sensor de CO₂ (SCD40): no se cablea. Los GPIO del bus siguen reservados para el SHT45.",
+        ],
+    cables: cablesDe(esquema, scd40 ? ["sht45", "scd40"] : ["sht45"]),
   });
   if (c.flotador) {
     const p = PIEZAS_SENSOR.find((x) => x.id === "flotador")!;
@@ -258,7 +282,27 @@ export function pasosDe(c: Configuracion, esquema: Esquema = esquemaDe(c)): Paso
       ...(noFabrica ? ["Las salidas añadidas y los pines que no son de fábrica piden el firmware 0.21.0 o posterior (capacidades «composicion_pines» y «salidas_extra»)."] : []),
       ...(c.flotador ? ["En «Configuración» → «Instalación», marca «El depósito lleva sensor de nivel»: de fábrica va apagado."] : []),
       ...(c.sonda ? ["En «Configuración» → «Instalación», marca la sonda de temperatura del sustrato."] : []),
-      ...(salidas.some((s) => s.id === "calentador") ? [] : ["Sin calentador: quita «La caja lleva calentador» en «Instalación»."]),
+      ...(otrasAusentes.length > 0
+        ? [
+            `Esta caja no lleva ${listaNi(otrasAusentes.map((s) => nombreDeSalida(s)))}: en «Placa y composición», desmarca «La caja lleva esta salida» en ${otrasAusentes.length > 1 ? "cada una" : "ella"}. La placa no ${otrasAusentes.length > 1 ? "las" : "la"} conmuta nunca ni da fallo por ${otrasAusentes.length > 1 ? "ellas" : "ella"}, y ${otrasAusentes.length > 1 ? `sus pines (GPIO ${listaY(otrasAusentes.map((s) => String(s.pin)))}) quedan libres` : `su pin (GPIO ${otrasAusentes[0].pin}) queda libre`} para otra salida.`,
+          ]
+        : []),
+      ...(sinCalentador
+        ? [
+            `Sin calentador: desmarca «La caja lleva calentador» en «Placa y composición» o en «Configuración» → «Instalación» (es el mismo dato).${ausentes.some((s) => s.id === "calentador") ? ` Con el firmware 0.31.0 o posterior su pin (GPIO ${ausentes.find((s) => s.id === "calentador")!.pin}) queda libre para otra salida.` : ""}`,
+          ]
+        : []),
+      ...(scd40
+        ? []
+        : [
+            "Esta caja no lleva sensor de CO₂: en «Placa y composición», desmarca «La caja lleva sensor de CO₂ (SCD40)». Sin declararlo, la caja viviría con el fallo del SCD40. Sin él no hay control por CO₂; la renovación periódica sigue si hay ventilador.",
+          ]),
+      ...(otrasAusentes.length > 0 || !scd40
+        ? ["Declarar una caja sin atomizadores, sin ventilador o sin SCD40 pide el firmware 0.31.0 o posterior (capacidad «piezas_ausentes»)."]
+        : []),
+      ...(otrasAusentes.some((s) => s.funcion === "humedad") && !salidas.some((s) => s.funcion === "humedad")
+        ? ["Sin declararlo, una caja sin atomizadores intentaría nebulizar, de fábrica, hacia el 90 % de humedad, y acabaría avisando de que no lo consigue."]
+        : []),
     ],
     cables: [],
   });

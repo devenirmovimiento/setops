@@ -116,6 +116,22 @@ Respuesta cambiar_ajustes(const Peticion& peticion, Entorno& entorno) {
     return respuesta_error(422, "ajuste_invalido",
                            "Hay ajustes que no valen; no se ha cambiado nada", errores);
   }
+  // El pin de un calentador no instalado queda libre y puede haberlo tomado otra salida:
+  // volver a instalarlo con ese pin ocupado mandaría dos cosas por el mismo GPIO.
+  if (nuevos.calentador_instalado && !entorno.ajustes->calentador_instalado &&
+      entorno.composicion != nullptr) {
+    Composicion con_calentador = *entorno.composicion;
+    con_calentador.salidas[INDICE_CALENTADOR].instalada = true;
+    std::vector<DetalleError> choques;
+    if (!validar_composicion(con_calentador, choques)) {
+      errores.push_back({"calentador_instalado",
+                         "el GPIO " + std::to_string(con_calentador.salidas[INDICE_CALENTADOR].pin) +
+                             " del calentador ya lo usa otra cosa: instálalo con otro pin en "
+                             "/api/composicion (salidas.calentador)"});
+      return respuesta_error(422, "ajuste_invalido",
+                             "Hay ajustes que no valen; no se ha cambiado nada", errores);
+    }
+  }
   // Cambiar la polaridad de una salida la deja encendida cuando el lazo la quiere apagada
   // si no coincide con lo que hay montado, y ahí no llega ningún tiempo máximo: pide
   // siempre la contraseña de actualización, como la prueba de salidas y la actualización
@@ -148,12 +164,20 @@ Respuesta cambiar_ajustes(const Peticion& peticion, Entorno& entorno) {
   return {200, serializar_ajustes(nuevos), ""};
 }
 
+// La composición guardada, con el calentador como digan los ajustes (su única fuente).
+Composicion composicion_vigente(const Entorno& entorno) {
+  Composicion vigente = *entorno.composicion;
+  vigente.salidas[INDICE_CALENTADOR].instalada = entorno.ajustes->calentador_instalado;
+  return vigente;
+}
+
 Respuesta respuesta_composicion(const Entorno& entorno, bool reinicio) {
+  const Composicion vigente = composicion_vigente(entorno);
   SalidaComposicion salidas[MAX_SALIDAS];
-  if (entorno.salidas_composicion) entorno.salidas_composicion(*entorno.composicion, salidas);
+  if (entorno.salidas_composicion) entorno.salidas_composicion(vigente, salidas);
   JsonDocument documento;
   JsonObject raiz = documento.to<JsonObject>();
-  composicion_a_json(*entorno.composicion, entorno.ajustes->salidas_activas_bajo, salidas, raiz);
+  composicion_a_json(vigente, entorno.ajustes->salidas_activas_bajo, salidas, raiz);
   if (reinicio) raiz["reinicio"] = true;
   std::string texto;
   serializeJson(documento, texto);
@@ -168,10 +192,11 @@ Respuesta cambiar_composicion(const Peticion& peticion, Entorno& entorno) {
   JsonDocument documento;
   Respuesta error;
   if (!leer_objeto_json(peticion, documento, error)) return error;
+  const Composicion actual = composicion_vigente(entorno);
   Composicion nueva;
   uint8_t activas_bajo = 0;
   std::vector<DetalleError> errores;
-  if (!combinar_composicion(*entorno.composicion, entorno.ajustes->salidas_activas_bajo,
+  if (!combinar_composicion(actual, entorno.ajustes->salidas_activas_bajo,
                             documento.as<JsonObjectConst>(), nueva, activas_bajo, errores)) {
     return respuesta_error(422, "composicion_invalida",
                            "Hay datos de la composición que no valen; no se ha cambiado nada",
@@ -199,7 +224,7 @@ Respuesta cambiar_composicion(const Peticion& peticion, Entorno& entorno) {
                              errores);
     }
   }
-  if (nueva == *entorno.composicion && activas_bajo == entorno.ajustes->salidas_activas_bajo &&
+  if (nueva == actual && activas_bajo == entorno.ajustes->salidas_activas_bajo &&
       !entorno.composicion_invalida) {
     return respuesta_composicion(entorno, false);
   }
@@ -220,6 +245,21 @@ Respuesta cambiar_composicion(const Peticion& peticion, Entorno& entorno) {
     respuesta.autenticar = "Bearer";
     return respuesta;
   }
+  // Si hay calentador se guarda en los ajustes (los obedece también un firmware anterior).
+  // Quitarlo va antes que la composición y ponerlo, después: si algo falla a medias, el
+  // calentador queda sin instalar, nunca instalado con un pin que ya es de otra salida.
+  const bool calentador = nueva.salidas[INDICE_CALENTADOR].instalada;
+  auto guardar_calentador = [&]() {
+    if (calentador == entorno.ajustes->calentador_instalado) return true;
+    Ajustes con_calentador = *entorno.ajustes;
+    con_calentador.calentador_instalado = calentador;
+    if (!entorno.guardar_ajustes || !entorno.guardar_ajustes(con_calentador)) return false;
+    entorno.ajustes->calentador_instalado = calentador;
+    return true;
+  };
+  if (!calentador && !guardar_calentador()) {
+    return error_al_guardar(entorno, "No se pudo guardar la composición; sigue la anterior");
+  }
   if (!entorno.guardar_composicion || !entorno.guardar_composicion(nueva, activas_bajo)) {
     return error_al_guardar(entorno,
                            "No se pudo guardar la composición; sigue la anterior");
@@ -227,6 +267,11 @@ Respuesta cambiar_composicion(const Peticion& peticion, Entorno& entorno) {
   *entorno.composicion = nueva;
   entorno.ajustes->salidas_activas_bajo = activas_bajo;
   entorno.composicion_invalida = false;
+  if (calentador && !guardar_calentador()) {
+    return error_al_guardar(entorno,
+                           "La composición se ha guardado, pero no que la caja lleva calentador: "
+                           "sigue sin instalar");
+  }
   return respuesta_composicion(entorno, true);
 }
 
@@ -357,6 +402,10 @@ Respuesta calibrar_co2(const Peticion& peticion, Entorno& entorno) {
   }
   if (!entorno.calibrar_co2) {
     return respuesta_error(503, "ocupado", "La estación está arrancando; reintenta en unos segundos");
+  }
+  if (entorno.instantanea && !entorno.instantanea().scd40_instalado) {
+    return respuesta_error(409, "no_instalado",
+                           "Esta caja no lleva SCD40; no se ha calibrado nada");
   }
 
   ResultadoCalibracionCo2 resultado = entorno.calibrar_co2(referencia_ppm);
@@ -912,6 +961,15 @@ Respuesta cambiar_manual(const Peticion& peticion, Entorno& entorno) {
       !foto.calentador.instalado) {
     return respuesta_error(409, "no_instalado",
                            "Esta caja no lleva calentador; no se ha cambiado nada");
+  }
+  const EstadoActuador* otras[] = {&foto.atomizador_a, &foto.atomizador_b, &foto.ventilador};
+  const Actuador actuadores[] = {Actuador::AtomizadorA, Actuador::AtomizadorB,
+                                 Actuador::Ventilador};
+  for (int i = 0; i < 3; i++) {
+    if (nuevos.de(indice_de(actuadores[i])) == ModoManual::Encendido && !otras[i]->instalado) {
+      return respuesta_error(409, "no_instalado",
+                             "Esta caja no lleva esa salida; no se ha cambiado nada");
+    }
   }
   *entorno.manual = nuevos;
   return respuesta_manual(nuevos);

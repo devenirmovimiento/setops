@@ -174,6 +174,11 @@ export interface Configuracion {
   flotador: boolean;
   /** Sonda de temperatura del sustrato (DS18B20). */
   sonda: boolean;
+  /**
+   * Sensor de CO₂ (SCD40). Solo se pone a `false` en una caja declarada sin él (capacidad
+   * `piezas_ausentes`, firmware 0.31.0); si falta, la caja lo lleva. El SHT45 va siempre.
+   */
+  scd40?: boolean;
   /** GPIO del bus y de los sensores opcionales cuando no son los de fábrica (`GPIO`). */
   pines?: Partial<Record<PinSensor, number>>;
 }
@@ -198,6 +203,8 @@ export interface ConfiguracionFija {
   porPulso: boolean;
   flotador: boolean;
   sonda: boolean;
+  /** `false` en una caja declarada sin SCD40; si falta, lo lleva. */
+  scd40?: boolean;
   /** GPIO de cada pin cuando no es el de fábrica (`GPIO`). */
   pines?: Partial<Record<NombrePin, number>>;
 }
@@ -311,8 +318,14 @@ export function configuracionDeFija(c: ConfiguracionFija): Configuracion {
     }),
     flotador: c.flotador,
     sonda: c.sonda,
+    ...(c.scd40 === false ? { scd40: false } : {}),
     ...(Object.keys(pines).length > 0 ? { pines } : {}),
   };
+}
+
+/** La caja lleva el sensor de CO₂ (SCD40): siempre, salvo que se declare sin él. */
+export function conScd40(c: Pick<Configuracion, "scd40">): boolean {
+  return c.scd40 !== false;
 }
 
 function esFija(c: Configuracion | ConfiguracionFija): c is ConfiguracionFija {
@@ -703,12 +716,14 @@ export function esquemaDe(entrada: Configuracion | ConfiguracionFija): Esquema {
     borneSensor("scl", "PIN_I2C_SCL", " · SCL"),
   ];
 
-  // Sensores: los dos en el mismo bus, a 3,3 V.
-  componentes.push(sensor("sht45", "SHT45"), sensor("scd40", "SCD40"));
-  for (const [n, id] of [
-    [1, "sht45"],
-    [2, "scd40"],
-  ] as const) {
+  // Sensores: los dos en el mismo bus, a 3,3 V. El SCD40, solo si la caja lo lleva.
+  const sensoresBus: (readonly [number, keyof typeof I2C])[] = [[1, "sht45"]];
+  componentes.push(sensor("sht45", "SHT45"));
+  if (conScd40(configuracion)) {
+    componentes.push(sensor("scd40", "SCD40"));
+    sensoresBus.push([2, "scd40"]);
+  }
+  for (const [n, id] of sensoresBus) {
     conexiones.push(
       { de: "esp32.v3", a: `${id}.vin`, red: "3v3", cable: "naranja", etiqueta: `3V3-${n}`, nota: "A 3,3 V, nunca a 5 V." },
       { de: "esp32.gnd_sensores", a: `${id}.gnd`, red: "gnd", cable: "negro", etiqueta: `GND-${n}` },

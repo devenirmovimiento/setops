@@ -477,6 +477,11 @@ export function mensajeErrorCalibracion(codigo: string, mensajeEstacion: string)
         "midiendo sin fallos y con la altitud y la autocalibración ya aplicadas. No se ha calibrado nada. " +
         "Deja la caja abierta al aire exterior unos minutos más y vuelve a intentarlo."
       );
+    case "no_instalado":
+      return (
+        "Esta caja está declarada sin sensor de CO₂ (SCD40), así que no hay nada que calibrar. Si lo lleva, " +
+        "márcalo en la subsección «Placa y composición» de la estación."
+      );
     case "calibracion_rechazada":
       return "El sensor de CO₂ ha rechazado la calibración y sigue con la que tenía. Repite dentro de unos minutos.";
     case "calibracion_invalida":

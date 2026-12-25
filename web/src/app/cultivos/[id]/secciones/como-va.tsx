@@ -7,6 +7,7 @@ import { AyudaTermino } from "@/app/componentes/ayuda-termino";
 import { CicloDiaNoche } from "@/app/componentes/ciclo-dia-noche";
 import { CabeceraTarjeta, Tarjeta } from "@/app/componentes/tarjeta";
 import { alertasPendientes } from "@/lib/alertas";
+import { conCo2, estacionConCo2 } from "@/lib/co2-historico";
 import { TIPOS_ANOTACION, gramos, paginaAnotaciones } from "@/lib/cultivos";
 import { buscarEstacion } from "@/lib/estaciones";
 import { estadisticasCultivo } from "@/lib/estadisticas";
@@ -14,6 +15,7 @@ import { historicoEnCache } from "@/lib/historico";
 import { resumenMicelio } from "@/lib/micelio-datos";
 import { aplicaModulo, vocabulario } from "@/lib/tipo-cultivo";
 import { progresoFase } from "@/lib/panel-cultivos";
+import { piezasDeEstacion } from "@/lib/piezas-estacion";
 import { recolector } from "@/lib/recolector";
 import { rutaInformeCultivo, rutaPaginaCultivo } from "@/lib/secciones-cultivo";
 import { AlertasActivas } from "../../../componentes/alertas";
@@ -39,8 +41,10 @@ export function SeccionComoVa({ ctx, vivoCaja }: { ctx: ContextoCultivo; vivoCaj
   const progreso = linea?.actual ? progresoFase(linea.actual.dia, linea.actual.de) : null;
   // La tendencia del micelio de su caja en los últimos días.
   // Solo en setas: a los demás tipos ese módulo no les aplica y no se enseña.
-  const tendenciaMicelio =
+  const micelioCaja =
     caja && aplicaModulo(cultivo.tipo, "micelio") ? resumenMicelio(cultivo.estacion_id, ahora_s, zona, cultivo.inicio) : null;
+  // Sale del CO₂: en una caja sin ese sensor (ni datos de cuando lo llevara) no se enseña.
+  const tendenciaMicelio = micelioCaja && estacionConCo2(cultivo.estacion_id, micelioCaja.dias.some((d) => d.v !== null)) ? micelioCaja : null;
   return (
     <Seccion
       id="estado"
@@ -89,7 +93,7 @@ export function SeccionComoVa({ ctx, vivoCaja }: { ctx: ContextoCultivo; vivoCaj
             ) : (
               <NoDisponible>La estación no responde: no hay datos de ahora.</NoDisponible>
             )}
-            {cicloCaja ? <CicloDiaNoche ciclo={cicloCaja} zona={zona} conPerfil={cicloCaja.cultivo_id !== cultivo.id} /> : null}
+            {cicloCaja ? <CicloDiaNoche ciclo={cicloCaja} zona={zona} conPerfil={cicloCaja.cultivo_id !== cultivo.id} piezas={piezasDeEstacion(cultivo.estacion_id)} /> : null}
           </Tarjeta>
           <Tarjeta className="como-va-bloque" data-bloque="evaluacion">
             <h3>Fase</h3>
@@ -122,7 +126,7 @@ export function SeccionComoVa({ ctx, vivoCaja }: { ctx: ContextoCultivo; vivoCaj
                   [
                     ["Humedad en consigna", ultimoDia.humedad],
                     ["Temperatura en consigna", ultimoDia.temperatura],
-                    ["CO₂ en consigna", ultimoDia.co2],
+                    ...(conCo2(ultimoDia) ? ([["CO₂ en consigna", ultimoDia.co2]] as const) : []),
                   ] as const
                 ).map(([etiqueta, e]) => (
                   <Dato termino={etiqueta} key={etiqueta}>{e.en_consigna_pct === null ? "sin datos" : (porcentaje(e.en_consigna_pct) ?? "sin datos")}</Dato>

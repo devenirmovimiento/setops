@@ -188,6 +188,7 @@ para que la web no tenga que deducirlo de `version`:
 | `autoajuste_rafaga` | El ajuste `atomizadores_autoajuste` de `/api/ajustes` (de fábrica `true`) y el grupo `autoajuste` de `GET /api/estado`: la caja calcula cada ráfaga de niebla para llegar al objetivo de humedad sin pasarse y aprende cuánto sube (ver «Autoajuste de la ráfaga» en `GET /api/consignas`). Sin ella `GET /api/ajustes` no trae ese campo, `PUT` lo rechaza como desconocido y las ráfagas son siempre de `rafaga_s` (desde el 0.23.0) |
 | `nvs` | El grupo `nvs` de `GET /api/placa` (entradas usadas y libres de la NVS y el último error al escribir en ella) y, en los `500 error_interno` por no poder guardar, el código del ESP-IDF en `detalles` como `{"campo": "nvs", "motivo": "ESP_ERR_…"}` (desde el 0.22.0) |
 | `cambiar_clave` | `PUT /api/clave` (desde el 0.30.0): cambiar o quitar la contraseña de actualización con la actual, sin pasar por el portal. Sin ella la ruta responde `404` y la contraseña solo se cambia o se quita en el portal de configuración (botón BOOT 3 s) |
+| `piezas_ausentes` | Piezas que la caja no lleva (desde el 0.31.0): `PUT /api/composicion` admite `instalada` también en las cuatro salidas de siempre y `sensores.scd40.instalado`, y `GET /api/estado` trae `sensores.scd40.instalado`. Lo no instalado no se conmuta nunca, no da fallo y deja libre su pin (ver «Piezas que la caja no lleva»). Sin ella los atomizadores, el ventilador y el SCD40 existen siempre: `PUT /api/composicion` responde `422` a esos campos y una caja sin SCD40 lleva siempre el fallo `scd40` |
 
 Reglas:
 
@@ -374,6 +375,7 @@ fallo:
 | `sensores.<sensor>.edad_s` | entero \| null | Segundos desde la última lectura válida; `null` si nunca la hubo |
 | `sensores.sht45.temperatura_c`, `humedad_pct` | número \| null | `null` si `ok` es `false`. Con la capacidad `correccion_sht45` llevan ya sumada la corrección de calibración de `/api/ajustes` (`correccion_temperatura_c` y `correccion_humedad_pct`), con un decimal y la humedad recortada a 0–100: es el valor que se publica, el que usa el lazo (`control.*`) y el que guarda `GET /api/historial` |
 | `sensores.sht45.medido` | objeto | Lo que mide el sensor **sin corregir**: `{"temperatura_c": 21.4, "humedad_pct": 91.2}`, detrás de `edad_s` (los ejemplos de arriba no lo muestran). Con la corrección a 0 coincide con lo publicado. Los dos valen `null` si `ok` es `false`: una corrección no convierte una lectura inválida en válida, y ni el fallo del sensor ni su saturación (que se decide con lo medido) dependen de ella. Solo con la capacidad `correccion_sht45` |
+| `sensores.scd40.instalado` | booleano | Con `piezas_ausentes`: `false` si la caja se declaró sin SCD40 (`sensores.scd40.instalado` de `/api/composicion`). Entonces `ok` es `false`, las lecturas, `edad_s` y `control.co2_ppm` son `null`, `configurado` es `false` y **no hay fallo `scd40`**. Si falta el campo (firmware anterior), la caja lo lleva |
 | `sensores.scd40.co2_ppm` | entero \| null | `null` si `ok` es `false` |
 | `sensores.scd40.temperatura_c`, `humedad_pct` | número \| null | Solo de contraste: el SCD40 mide mal la HR por encima del ~90 % |
 | `sensores.deposito` | objeto | Sensor opcional de nivel del depósito (interruptor de flotador), detrás de `scd40` (los ejemplos de arriba no lo muestran). Solo con la capacidad `deposito`. `instalado` es el ajuste `deposito_sensor`; `ok` es «hay agua», ya filtrado (ver «Depósito sin agua» en las salvaguardas), y `null` si la caja no lo lleva. No tiene `edad_s` ni medidas. Ejemplos: `{"instalado": true, "ok": false}`, `{"instalado": false, "ok": null}` |
@@ -383,7 +385,7 @@ fallo:
 | `control.*` | número \| null | Los valores que usa el lazo de control. HR y temperatura salen del SHT45 (ya corregidas, con la capacidad `correccion_sht45`), CO₂ del SCD40. `null` = esa variable no se controla ahora |
 | `actuadores` | objeto | Un actuador por salida, por su id: **las cuatro de siempre siempre y primero** (`atomizador_a`, `atomizador_b`, `ventilador`, `calentador`, con `instalado: false` si la caja no lo lleva) y, con la capacidad `salidas_extra`, detrás las añadidas en `PUT /api/composicion`, en su orden y con la misma forma. Quien lea el estado ha de aceptar ids que no conoce |
 | `actuadores.<id>.funcion` | string | Qué hace: `humedad`, `extraccion`, `calor`, `luz`, `recirculacion` o `rellenado` (`/api/composicion`). Va detrás de `encendido` (o de `potencia_pct`). Solo con la capacidad `salidas_extra` |
-| `actuadores.<id>.instalado` | booleano | `false` si la caja no tiene esa pieza (p. ej. el calentador, que solo lleva una caja: `calentador_instalado` de `/api/ajustes`). Un actuador no instalado va siempre apagado con `motivo: "no_instalado"` |
+| `actuadores.<id>.instalado` | booleano | `false` si la caja no tiene esa pieza (el calentador: `calentador_instalado` de `/api/ajustes`; con `piezas_ausentes`, cualquiera de las cuatro de siempre: `instalada` en `/api/composicion`). Sin instalar no lleva el grupo `salida`. Un actuador no instalado va siempre apagado con `motivo: "no_instalado"` |
 | `actuadores.<id>.encendido` | booleano | Estado real de la salida |
 | `actuadores.ventilador.potencia_pct` | entero 0–100 | `0` si está apagado. Solo lo tienen el ventilador y las salidas de extracción añadidas (una añadida que se regula gira también a `ventilador_potencia_pct`; si no, `100`). Con la capacidad `ventilador_pwm`, encendido vale la potencia a la que gira: el ajuste `ventilador_potencia_pct` de `/api/ajustes` (de 30 a 100), sea cual sea el motivo (también en la prueba de salidas), o `100` si la salida no se puede regular (su conmutador no es un MOSFET activo a nivel alto, ver `/api/composicion`). No cuenta el medio segundo al 100 % con el que arranca el motor en cada encendido. Sin esa capacidad es todo o nada: `0` o `100` |
 | `actuadores.<id>.motivo` | string | Por qué está como está (tabla de abajo) |
@@ -463,7 +465,7 @@ la bomba de rellenado tienen además los suyos (abajo).
 | `prueba` | encendido o apagado | Prueba de salida en curso (`POST /api/prueba`): solo el actuador de `prueba.actuador`. Encendido en los tramos de la prueba y apagado entre repeticiones. `tiempo_maximo`, `sin_efecto`, `sin_agua`, `sobretemperatura` y `pausa` mandan sobre él; con la caja fuera de servicio, entre repeticiones el motivo es `fuera_de_servicio` |
 | `manual` | encendido o apagado | La salida está en modo manual (`PUT /api/manual`): encendida o apagada porque lo ha pedido una persona, no el lazo. `no_instalado` y `pausa` mandan sobre él en los dos modos; `sin_agua` (atomizadores), `fallo_sensor` (atomizadores y calentador, sin el SHT45) y `sobretemperatura` (calentador), cuando la salida está en `encendido`; él manda sobre `fuera_de_servicio`, `tiempo_maximo`, `sin_efecto` y `prueba`. Solo con la capacidad `manual` |
 | `sobretemperatura` | apagado | Calentador (o un calentador añadido) encendido a mano (`PUT /api/manual`) o por una prueba de salida, apagado porque el SHT45 marca más del techo de 35 °C; vuelve a encender lo pedido por debajo de 34 °C (ver «Techo de temperatura» en las salvaguardas). Manda sobre `manual` y `prueba` con la salida pedida encendida y sobre los bloqueos; `pausa`, `fallo_sensor` y, en una prueba, `fuera_de_servicio` mandan sobre él. Nunca con el lazo en automático. Desde el 0.24.0 |
-| `fallo_sensor` | apagado | Falta el sensor del que depende. En el ventilador, apagado entre renovaciones con el SCD40 caído. En la bomba de rellenado, la caja no tiene el flotador activado (`deposito_sensor`) |
+| `fallo_sensor` | apagado | Falta el sensor del que depende. En el ventilador, apagado entre renovaciones con el SCD40 caído (con el SCD40 declarado sin instalar, `en_consigna`). En la bomba de rellenado, la caja no tiene el flotador activado (`deposito_sensor`) |
 | `horario` | encendido | Luz dentro de su horario (`luz` de `/api/funciones`). Solo con la capacidad `luz` |
 | `fuera_de_horario` | apagado | Luz fuera de su horario. Solo con la capacidad `luz` |
 | `sin_hora` | apagado | Luz sin hora de pared en la placa (`PUT /api/hora`): queda apagada hasta que la web se la ponga. Solo con la capacidad `luz` |
@@ -953,7 +955,7 @@ pines son números de GPIO (de 0 a 39).
 | `i2c.escaneo.completo` | booleano | `true` si el escaneo recorrió todas las direcciones. Con `false`, que una dirección no esté en la lista no quiere decir que no haya nadie |
 | `i2c.escaneo.direcciones` | array de string | Direcciones de 7 bits que contestaron, como `0x44` (dos cifras hexadecimales en mayúsculas), de menor a mayor. Puede traer otras que no son de los sensores de la estación |
 | `sensores.<id>` | objeto | Uno por sensor, siempre los cuatro: `sht45`, `scd40`, `deposito` (flotador de nivel) y `sustrato` (sonda DS18B20) |
-| `sensores.<id>.instalado` | booleano | La caja lleva ese sensor. `sht45` y `scd40`, siempre `true`; `deposito` y `sustrato`, lo que digan sus ajustes (`deposito_sensor` y `sonda_sustrato`) |
+| `sensores.<id>.instalado` | booleano | La caja lleva ese sensor. `sht45`, siempre `true`; `scd40`, `true` salvo que se declare sin él en `/api/composicion` (`piezas_ausentes`; `detectado` sigue diciendo si contesta en el bus); `deposito` y `sustrato`, lo que digan sus ajustes (`deposito_sensor` y `sonda_sustrato`) |
 | `sensores.<id>.detectado` | booleano \| null | La placa lo ve conectado. `null` si no se puede saber (ver más abajo) |
 | `sensores.<id>.conexion` | string | `i2c`, `digital` (un contacto en un GPIO) o `un_hilo` (bus de un hilo, 1-Wire). Quien lo lea ha de aceptar cadenas nuevas |
 | `sensores.<id>.direccion` | string | Solo con `conexion: "i2c"`: su dirección en el bus |
@@ -1355,7 +1357,10 @@ Respuesta `200`: los ajustes completos que quedan en uso.
 **Salvaguarda**: quitar el calentador (`calentador_instalado: false`) mientras está
 encendido lo apaga en el siguiente ciclo del lazo (250 ms), con
 `motivo: "no_instalado"`. Al volver a ponerlo, el lazo decide desde apagado y su tiempo
-máximo cuenta desde cero.
+máximo cuenta desde cero. Desde el 0.31.0 un calentador no instalado al arrancar no tiene su
+pin configurado (queda libre para otra salida): ponerlo reinicia la placa, y si su pin ya lo
+usa otra cosa responde `422` en `calentador_instalado` (se instala entonces con otro pin en
+`/api/composicion`).
 
 **Corrección del SHT45 y salvaguardas**: `correccion_humedad_pct` y
 `correccion_temperatura_c` solo desplazan una lectura que el sensor ya dio por buena.
@@ -1474,7 +1479,7 @@ GET /api/composicion HTTP/1.1
     "calentador": { "conmutador": "rele", "activo_bajo": false, "admite_pwm": false, "pwm": false, "pin": 33, "instalada": true, "funcion": "calor", "fija": true },
     "atomizador_c": { "conmutador": "rele", "activo_bajo": false, "admite_pwm": false, "pwm": false, "pin": 13, "instalada": true, "funcion": "humedad", "fija": false, "pin_pulso": null }
   },
-  "sensores": { "deposito": { "pin": 32 }, "sustrato": { "pin": 4 } },
+  "sensores": { "deposito": { "pin": 32 }, "sustrato": { "pin": 4 }, "scd40": { "instalado": true } },
   "i2c": { "sda": 21, "scl": 22 },
   "limites": { "salidas": 10, "pwm": 4 },
   "funciones": ["humedad", "extraccion", "calor", "luz", "recirculacion", "rellenado"]
@@ -1490,12 +1495,13 @@ GET /api/composicion HTTP/1.1
 | `salidas.<id>.activo_bajo` | booleano | La polaridad guardada. La de las cuatro de siempre es la de `salidas_activas_bajo` en `/api/ajustes`; la de una añadida solo está aquí |
 | `salidas.<id>.admite_pwm` | booleano | Con lo guardado, el conmutador admite PWM: solo `mosfet` y activa a nivel alto. Solo se usa en las de extracción |
 | `salidas.<id>.pwm` | booleano | Se regula por PWM ahora mismo (lo configurado al arrancar): de extracción, con un conmutador que lo admite, y con un canal libre (como mucho 4). Una salida recién creada, pendiente del reinicio, `false` |
-| `salidas.<id>.pin` | entero | GPIO de la salida (lo guardado) |
+| `salidas.<id>.pin` | entero | GPIO de la salida (lo guardado). El de una de las cuatro de siempre con `instalada: false` no lo usa nadie: es el que tomaría al volver a instalarla |
 | `salidas.<id>.pin_pulso` | entero o `null` | Solo las de `humedad`: el GPIO del contacto en paralelo con el botón de una placa de atomizador que pide pulsarlo tras recibir alimentación (nivel alto = pulsado); `null` sin pulso (lo de fábrica). Sustituye a la constante `ATOMIZADOR_POR_PULSO` de compilación |
-| `salidas.<id>.instalada` | booleano | La caja la lleva. El calentador de siempre, según `calentador_instalado` de `/api/ajustes`; los atomizadores y el ventilador de siempre, `true`; una añadida, lo que diga su `instalada` (sin montar no se enciende nunca, ni en una prueba, y su motivo es `no_instalado`) |
+| `salidas.<id>.instalada` | booleano | La caja la lleva. Sin montar no se enciende nunca, ni en una prueba ni a mano, y su motivo es `no_instalado`. El calentador de siempre, según `calentador_instalado` de `/api/ajustes` (es el mismo dato); los atomizadores y el ventilador de siempre, `true` salvo con `piezas_ausentes`, que deja declararlos sin instalar; una añadida, lo que diga su `instalada` |
+| `sensores.scd40.instalado` | booleano | Con `piezas_ausentes`: la caja lleva el SCD40. No tiene pin propio (va en el bus I²C) |
 | `sensores.deposito.pin` | entero | GPIO del flotador del depósito (ajuste `deposito_sensor`) |
 | `sensores.sustrato.pin` | entero | GPIO de la sonda del sustrato (ajuste `sonda_sustrato`) |
-| `i2c.sda`, `i2c.scl` | entero | GPIO del bus I²C del SHT45 y el SCD40 |
+| `i2c.sda`, `i2c.scl` | entero | GPIO del bus I²C del SHT45 y el SCD40. Se reservan siempre: el SHT45 es obligatorio |
 | `limites.salidas` | entero | Salidas como mucho, contando las cuatro de siempre: `10` |
 | `limites.pwm` | entero | Salidas regulables por PWM como mucho (canales LEDC 0 a 3, todos a 25 kHz y 10 bits): `4` |
 | `funciones` | lista | Las funciones con las que este firmware deja crear salidas |
@@ -1513,7 +1519,8 @@ GET /api/composicion HTTP/1.1
 
 Ningún GPIO puede usarse dos veces: ni entre salidas, ni entre una salida y su pulso, el
 flotador, la sonda o el bus I²C. Con la composición de fábrica quedan libres 13, 14, 16, 17,
-18, 19 y 23. El GPIO 14 emite una señal al arrancar según la bibliografía: un relé en él
+18, 19 y 23, y además el de cada una de las cuatro de siempre que se declare sin instalar
+(25, 26, 27 y 33 de fábrica). El GPIO 14 emite una señal al arrancar según la bibliografía: un relé en él
 puede hacer clic al encender la placa (sin confirmar en las cajas).
 
 #### `PUT /api/composicion`
@@ -1529,14 +1536,17 @@ opcionales, pero tiene que venir al menos una de `salidas`, `sensores` o `i2c`:
     "atomizador_c": { "funcion": "humedad", "pin": 13, "conmutador": "rele", "pin_pulso": null },
     "ventilador_2": null
   },
-  "sensores": { "deposito": { "pin": 32 } },
+  "sensores": { "deposito": { "pin": 32 }, "scd40": { "instalado": false } },
   "i2c": { "sda": 21, "scl": 22 }
 }
 ```
 
 - **Cambiar una salida**: su id con `conmutador`, `activo_bajo`, `pin`, `pin_pulso` (solo
-  `humedad`; `null` lo quita) e `instalada` (solo las añadidas; la del calentador de siempre
-  es `calentador_instalado` de `/api/ajustes`). `activo_bajo` de una de las cuatro de siempre
+  `humedad`; `null` lo quita) e `instalada` (las añadidas y, con `piezas_ausentes`, también las
+  cuatro de siempre; la del calentador de siempre se guarda en `calentador_instalado` de
+  `/api/ajustes`, y cambiarla aquí o allí es lo mismo).
+- **Sensores**: `sensores.deposito.pin`, `sensores.sustrato.pin` y, con `piezas_ausentes`,
+  `sensores.scd40.instalado`. Otro sensor u otro campo, `422`. `activo_bajo` de una de las cuatro de siempre
   cambia `salidas_activas_bajo`. `funcion` se puede repetir pero no cambiar.
 - **Añadir una salida**: un id que no existe, con `funcion` (`humedad`, `extraccion`,
   `calor`, `luz`, `recirculacion` o `rellenado`) y `pin` obligatorios; lo demás, de fábrica (`sin_declarar`, activa a nivel alto,
@@ -1590,8 +1600,59 @@ la ignora y sigue como antes, **con los pines de fábrica**: lo que se haya movi
 pines o añadido queda sin control. Antes de volver a un firmware anterior, deja la
 composición como la de fábrica.
 
+**Piezas que la caja no lleva** (capacidad `piezas_ausentes`, desde el 0.31.0). Un propagador
+de esquejes o una bandeja de brotes puede no tener niebla, ventilador ni sensor de CO₂.
+Cualquiera de las cuatro salidas de siempre se declara sin instalar con `instalada: false`, y
+el SCD40 con `sensores.scd40.instalado: false`. El SHT45 es obligatorio: no se puede declarar
+ausente.
+
+- **Una salida no instalada** no se conmuta nunca: su pin no se configura al arrancar (se queda
+  como lo deja el reset, en alta impedancia) y nada escribe en él. Su estado es apagado con el
+  motivo `no_instalado`; no admite prueba ni modo manual (`409 no_instalado`), no cuenta
+  `sin_efecto` y no sale en `fallos`. Pierde su `pin_pulso`.
+- **Su pin queda libre**: sale en `pines.libres_salida` de `GET /api/placa` y otra salida puede
+  tomarlo. `salidas.<id>.pin` sigue diciendo el guardado, el que tomará al volver a instalarla;
+  si otra cosa lo toma, el guardado pasa solo al primer GPIO libre (abajo se explica por qué).
+  Para volver a instalarla basta `instalada: true`, con `pin` si se quiere otro; si el suyo
+  está ocupado, `422` en el campo que repite.
+- **Sin ningún atomizador instalado** (ni de siempre ni añadido) no hay ráfagas ni autoajuste.
+  **Sin ventilador de siempre**, la renovación periódica y el CO₂ siguen con los de
+  `extraccion` añadidos, si los hay.
+- **Sin SCD40** no se le habla por el bus, no hay fallo `scd40`, `sensores.scd40` y
+  `control.co2_ppm` van a `null`, el lazo de CO₂ no actúa y el ventilador en reposo dice
+  `en_consigna` (no `fallo_sensor`). La **renovación periódica sigue** igual. `POST
+  /api/calibracion/co2` responde `409 no_instalado`. El bus I²C se libera cuando falla el SHT45
+  solo (con SCD40, cuando fallan los dos).
+- **Las salvaguardas de lo que sí está instalado no cambian**: tiempos máximos, pausas,
+  `sin_efecto`, `sin_agua`, apagado sin SHT45 y techo de 35 °C.
+- Se aplica **reiniciando**, como todo `PUT /api/composicion`, y pide la contraseña de
+  actualización. Poner el calentador con `calentador_instalado: true` en `/api/ajustes` cuando
+  no estaba al arrancar también reinicia la placa (su pin no estaba configurado), y responde
+  `422` en `calentador_instalado` si su pin lo usa ya otra cosa; quitarlo sigue aplicándose en
+  el ciclo siguiente, sin reiniciar.
+
+**Volver a un firmware anterior al 0.31.0 con piezas declaradas ausentes.** Lo que falta se
+guarda en la clave `compos` de la NVS como una lista aparte (`ausentes`), que un firmware
+anterior no lee: **da los atomizadores, el ventilador y el SCD40 por instalados** y vuelve a
+conmutar el pin guardado de cada uno. El calentador no: sigue en `calentador_instalado` de los
+ajustes, que todos los firmwares obedecen. Qué pasa entonces:
+
+- Si nadie tomó esos pines, el firmware anterior los mueve con sus salvaguardas de siempre y en
+  ellos no hay nada conectado (o está lo que había, que se regula como antes de declararlo
+  ausente). Es seguro. La caja vuelve a llevar el fallo `scd40` si no tiene el sensor.
+- Si otra salida tomó uno de esos pines, el 0.31.0 ya apartó el guardado a un GPIO libre al
+  aceptar el cambio: el firmware anterior lee una composición válida, mueve ese GPIO sin nada
+  conectado y las salidas añadidas siguen funcionando en sus pines con su función.
+- Solo si no quedaba ningún GPIO libre donde apartarlo, el firmware anterior ve dos salidas en
+  el mismo pin y da la composición por inválida (abajo): las cuatro de siempre en sus **pines
+  de fábrica** y las añadidas en alta impedancia, con el fallo `composicion`. Es el mismo caso
+  de siempre al mover pines: lo que esté cableado en 25, 26, 27 o 33 lo conmutaría la salida
+  de siempre de ese pin. Antes de volver a un firmware anterior con los quince GPIO ocupados,
+  deja la composición como la de fábrica.
+
 **Composición guardada que no vale.** Si al arrancar la de la NVS no se entiende (corrupta,
-con un pin que no vale o con una salida de una función que este firmware no controla), la
+con un pin que no vale, con una salida de una función que este firmware no controla o con el
+calentador activado en los ajustes y su pin dado ya a otra salida), la
 placa arranca con las cuatro de siempre en sus pines de fábrica y el conmutador deducido como
 en el primer arranque, deja las añadidas sin configurar (sus pines en alta impedancia) y
 `GET /api/estado` lleva en `fallos` `{"sensor": "composicion", "codigo": "invalida",
@@ -1807,6 +1868,7 @@ Errores propios (los de forma, `400`, `413`, `415` y `503`, son los de
 | HTTP | `codigo` | Cuándo |
 |---|---|---|
 | 409 | `no_preparado` | El SCD40 no lleva 3 minutos midiendo sin fallos, está caído o aún no tiene aplicada la configuración. No se ha calibrado nada: reintentar más tarde |
+| 409 | `no_instalado` | La caja se declaró sin SCD40 (`sensores.scd40.instalado: false` en `/api/composicion`). No se ha calibrado nada |
 | 422 | `calibracion_invalida` | Falta `referencia_ppm`, no es un entero, está fuera de 400–2000 o hay un campo desconocido. `detalles` dice cuál |
 | 500 | `calibracion_rechazada` | El sensor contestó que no la acepta. Sigue con la calibración que tenía |
 | 500 | `error_interno` | El sensor no contestó o su respuesta llegó corrupta: no se sabe si se aplicó. Mirar `fallos` en `/api/estado` y repetir |
@@ -2099,7 +2161,7 @@ petición vale pero ahora no se puede:
 |---|---|
 | `prueba_en_curso` | Ya hay una prueba en marcha, de ese actuador o de otro |
 | `espera` | Hace menos de 60 s que terminó la última prueba de ese actuador. El mensaje dice cuánto falta |
-| `no_instalado` | La caja no lleva ese actuador (`calentador_instalado: false`, o una añadida con `instalada: false`) |
+| `no_instalado` | La caja no lleva ese actuador (`calentador_instalado: false`, o `instalada: false` en `/api/composicion`) |
 | `bloqueado` | El actuador está en pausa de seguridad por `tiempo_maximo` o `sin_efecto` (`bloqueo_restante_s` mayor que 0) |
 | `en_pausa` | La caja está en pausa de mantenimiento: hay alguien con ella abierta |
 | `fuera_de_servicio` | Solo en firmwares anteriores al 0.17.0 (sin la capacidad `prueba_fuera_de_servicio`): la caja está fuera de servicio (`PUT /api/servicio`) y hay que ponerla en servicio antes |

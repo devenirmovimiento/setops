@@ -15,6 +15,7 @@ import { fueraDeServicio, type Consignas, type EstadoEstacion } from "@/lib/api-
 import type { EstadoGeneralCaja } from "@/lib/estado-general";
 import type { EstadoResumen } from "@/lib/inicio";
 import type { Tendencia } from "@/lib/medida";
+import { llevaCo2 } from "@/lib/piezas-caja";
 import type { Magnitud } from "@/lib/portada";
 import { Chip } from "./chip";
 import Link from "./enlace";
@@ -64,6 +65,8 @@ function Celda({ que, children }: { que: string; children: ReactNode }) {
 }
 
 function celdaMedida(f: FilaCaja, m: (typeof MEDIDAS)[number]) {
+  // Una caja sin sensor de CO₂ deja esa celda vacía: ni cifra ni «sin dato».
+  if (m.magnitud === "co2" && !llevaCo2(f.estado)) return null;
   // Una caja que no responde enseña una raya, no su última cifra como si fuera de ahora.
   const viva = f.conexion === "conectada" && f.estado !== null;
   return (
@@ -142,6 +145,8 @@ function celdaAlertas(f: FilaCaja) {
  * `conZona`, una columna con la zona de cada una (cuando la lista no va agrupada por zona).
  */
 export function CajasCompactas({ titulo, cajas, conZona = false }: { titulo: string; cajas: readonly FilaCaja[]; conZona?: boolean }) {
+  // La columna del CO₂ es de todas: sale si alguna caja lleva el sensor.
+  const medidas = cajas.length === 0 || cajas.some((f) => llevaCo2(f.estado)) ? MEDIDAS : MEDIDAS.filter((m) => m.magnitud !== "co2");
   const columnas: ColumnaTabla<FilaCaja>[] = [
     {
       id: "estado",
@@ -174,7 +179,7 @@ export function CajasCompactas({ titulo, cajas, conZona = false }: { titulo: str
           },
         ]
       : []),
-    ...MEDIDAS.map((m) => ({ id: m.magnitud, titulo: m.titulo, sinEtiqueta: true, celda: (f: FilaCaja) => celdaMedida(f, m) })),
+    ...medidas.map((m) => ({ id: m.magnitud, titulo: m.titulo, sinEtiqueta: true, celda: (f: FilaCaja) => celdaMedida(f, m) })),
     { id: "cultivos", titulo: "Cultivos", sinEtiqueta: true, celda: celdaCultivos },
     { id: "alertas", titulo: "Qué le pasa", sinEtiqueta: true, celda: celdaAlertas },
   ];

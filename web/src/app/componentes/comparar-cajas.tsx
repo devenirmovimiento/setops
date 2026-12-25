@@ -39,6 +39,7 @@ import {
 } from "@/lib/grafica";
 import type { PuntoHistorico } from "@/lib/historico";
 import { escalaFranjaComun, estadoMedida, indicadorFranja, type EscalaFranja } from "@/lib/medida";
+import { llevaCo2 } from "@/lib/piezas-caja";
 import type { Magnitud } from "@/lib/portada";
 import type { Conexion, EstadoVivo } from "@/lib/recolector";
 import { rutaSeccion } from "@/lib/secciones-estacion";
@@ -67,6 +68,16 @@ export interface CajaComparada {
 /** Las consignas que valen para comparar: ninguna si la caja está fuera de servicio (no persigue nada). */
 function consignasDe(c: CajaComparada): Consignas | null {
   return c.vivo.estado && !fueraDeServicio(c.vivo.estado) ? (c.vivo.consignas ?? null) : null;
+}
+
+/** Si la caja mide eso: todo, menos el CO₂ de una que no lleva SCD40. */
+function mide(c: CajaComparada, magnitud: Magnitud): boolean {
+  return magnitud !== "co2" || llevaCo2(c.vivo.estado);
+}
+
+/** Las medidas que tiene alguna de las cajas comparadas. */
+function medidasComunes(cajas: readonly CajaComparada[]) {
+  return MEDIDAS.filter((m) => cajas.length === 0 || cajas.some((c) => mide(c, m.magnitud)));
 }
 
 /** Las casillas para elegir qué cajas se comparan: solo si hay más de las que caben de una vez o de dos. */
@@ -116,11 +127,12 @@ function escalasComunes(cajas: readonly CajaComparada[]): EscalasComunes {
  * alternativo. Encima, una vez, el nombre de cada medida.
  */
 export function FranjasCajas({ cajas, escalas = escalasComunes(cajas) }: { cajas: readonly CajaComparada[]; escalas?: EscalasComunes }) {
+  const medidas = medidasComunes(cajas);
   return (
-    <ul className="lista-limpia franjas-cajas" data-franjas-cajas={cajas.length}>
+    <ul className="lista-limpia franjas-cajas" data-franjas-cajas={cajas.length} data-n-medidas={medidas.length}>
       <li className="franjas-caja franjas-cajas-cabecera" aria-hidden="true">
         <span />
-        {MEDIDAS.map((m) => (
+        {medidas.map((m) => (
           <span key={m.magnitud} className="meta">
             {m.titulo}
           </span>
@@ -142,7 +154,16 @@ export function FranjasCajas({ cajas, escalas = escalasComunes(cajas) }: { cajas
                 Fuera de servicio: no persigue ninguna consigna.
               </span>
             ) : estado ? (
-              MEDIDAS.map((m) => {
+              medidas.map((m) => {
+                if (!mide(c, m.magnitud)) {
+                  return (
+                    <span key={m.magnitud} data-franja-magnitud={m.magnitud} data-sin-sensor>
+                      <span className="meta">
+                        <span className="solo-lector">{m.titulo}: </span>sin sensor
+                      </span>
+                    </span>
+                  );
+                }
                 const valor = estado.control[m.campo];
                 const indicador = indicadorFranja(m.magnitud, m.titulo, valor, m.unidad, m.decimales, consignas, escalas[m.magnitud]);
                 return (
@@ -240,7 +261,10 @@ export function GraficaUltimaHoraCajas({
   hasta_s: number;
   zona: string;
 }) {
-  const series = cajas.map((c) => ({ c, puntos: serieUltimaHora(c.historico ?? [], medida.magnitud, desde_s, hasta_s) }));
+  // Una caja que no mide esto no tiene línea; las demás conservan su trazo (`i`).
+  const series = cajas
+    .map((c, i) => ({ c, i, puntos: serieUltimaHora(c.historico ?? [], medida.magnitud, desde_s, hasta_s) }))
+    .filter((s) => mide(s.c, medida.magnitud));
   const valores = series.flatMap((s) => s.puntos.flatMap((p) => (p.v === null ? [] : [p.v])));
   const conDatos = valores.length > 0;
   const y = escalaY(valores, medida.minimoRango);
@@ -251,8 +275,8 @@ export function GraficaUltimaHoraCajas({
   const minutos = minutosConDato(series.map((s) => s.puntos));
   const valorEn = (s: (typeof series)[number], t: number) => s.puntos.find((p) => p.t === t)?.v ?? null;
   const id = `comparar-cajas-${medida.magnitud}`;
-  const resumen = series.map((s, i) => {
-    const nombre = `${s.c.estacion.nombre} (línea ${TRAZOS[i]})`;
+  const resumen = series.map((s) => {
+    const nombre = `${s.c.estacion.nombre} (línea ${TRAZOS[s.i]})`;
     const con = s.puntos.flatMap((p) => (p.v === null ? [] : [p.v]));
     if (con.length === 0) return `${nombre}: sin datos en la última hora.`;
     const ultimo = con[con.length - 1];
@@ -266,9 +290,9 @@ export function GraficaUltimaHoraCajas({
     const lectura: PuntoLectura[] = minutos.map((t) => ({
       x: redondear(px(t)),
       titulo: formatearFecha(t, "hora", zona),
-      valores: series.flatMap((s, i) => {
+      valores: series.flatMap((s) => {
         const v = valorEn(s, t);
-        return v === null ? [] : [{ texto: `${s.c.estacion.nombre}: ${fmt(v)} ${medida.unidad}`, y: redondear(py(v)), clase: `linea-${i}` }];
+        return v === null ? [] : [{ texto: `${s.c.estacion.nombre}: ${fmt(v)} ${medida.unidad}`, y: redondear(py(v)), clase: `linea-${s.i}` }];
       }),
     }));
     return {
@@ -277,17 +301,17 @@ export function GraficaUltimaHoraCajas({
         <>
           <EjeY geo={g} marcas={y.marcas} y={py} />
           <EjeX geo={g} marcas={(estrecha ? aclararMarcas(ticks, 4) : ticks).map((t) => ({ v: t, texto: etiquetaX(t, true, zona) }))} x={px} />
-          {series.map((s, i) => (
+          {series.map((s) => (
             <g key={s.c.estacion.id} data-serie={s.c.estacion.nombre}>
               {/* Un minuto sin dato (más de dos seguidos) corta la línea. */}
               <SerieLinea
                 tramos={tramos(s.puntos, CUBO_COMPARAR_S * 2)}
                 x={px}
                 y={py}
-                className={`linea-comparar linea-${i}`}
-                claseSuelto={`punto-comparar linea-${i}`}
+                className={`linea-comparar linea-${s.i}`}
+                claseSuelto={`punto-comparar linea-${s.i}`}
                 radio={2.5}
-                datos={{ "data-trazo": i }}
+                datos={{ "data-trazo": s.i }}
               />
             </g>
           ))}
@@ -305,10 +329,10 @@ export function GraficaUltimaHoraCajas({
       meta={`última hora, en ${medida.unidad}`}
       antes={
         <Leyenda
-          entradas={series.map((s, i) => ({
+          entradas={series.map((s) => ({
             clave: s.c.estacion.id,
-            muestra: <MuestraTrazo className={`linea-comparar linea-${i}`} />,
-            texto: `Línea ${TRAZOS[i]}: ${s.c.estacion.nombre}`,
+            muestra: <MuestraTrazo className={`linea-comparar linea-${s.i}`} />,
+            texto: `Línea ${TRAZOS[s.i]}: ${s.c.estacion.nombre}`,
           }))}
         />
       }
@@ -395,7 +419,7 @@ export function ComparacionCajas({
         <FranjasCajas cajas={cajas} escalas={escalas} />
       )}
       <div className="graficas graficas-cajas" data-graficas-cajas>
-        {MEDIDAS.map((m) => (
+        {medidasComunes(cajas).map((m) => (
           <GraficaUltimaHoraCajas key={m.magnitud} cajas={cajas} medida={m} desde_s={desde_s} hasta_s={hasta_s} zona={zona} />
         ))}
       </div>

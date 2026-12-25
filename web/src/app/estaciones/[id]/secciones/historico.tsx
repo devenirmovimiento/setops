@@ -6,6 +6,7 @@ import { actividadEnCache } from "@/lib/actividad-datos";
 import { esIdFijo, nombreSalida, type FuncionSalida, type IdActuador } from "@/lib/api-estacion/tipos";
 import { funcionDe } from "@/lib/api-estacion/composicion";
 import { MARCAS_MAXIMAS, enlaceAGraficas } from "@/lib/explorador";
+import { estacionConCo2 } from "@/lib/co2-historico";
 import { consignaAnteriorEnCache, NOMBRE_PERIODO_ANTERIOR } from "@/lib/consigna-anterior";
 import { GrupoMedidas, MedidaPeriodo } from "../../../componentes/medida";
 import { RANGOS_HISTORICO, historicoEnCache, type RangoHistorico } from "@/lib/historico";
@@ -66,6 +67,8 @@ export function SeccionHistorico({ ctx }: { ctx: ContextoPanel }) {
   // ahora ya lo recorta la retención, el anterior también: ni se mira.
   const anterior = periodo && !periodo.recortado ? consignaAnteriorEnCache(estacion.id, rango, desde_s) : null;
   const comparar = { periodoAnterior: NOMBRE_PERIODO_ANTERIOR[rango] };
+  // Una caja sin sensor de CO₂ no enseña el suyo, salvo que lo llevara en el periodo.
+  const conCo2 = estacionConCo2(estacion.id, puntos.some((p) => p.co2_ppm !== null) || (periodo?.co2.minutos ?? 0) > 0);
   // Las gráficas apiladas comparten cursor: leer una marca el mismo instante en las demás.
   const comun = {
     puntos,
@@ -134,7 +137,7 @@ export function SeccionHistorico({ ctx }: { ctx: ContextoPanel }) {
         profundo ? (
           <p className="meta" data-leyenda-historico>
             Línea: valor medido{rango === "24h" ? " (una lectura por minuto)" : ", promediado"}. Franja: objetivo ±
-            banda de la consigna en cada momento; en CO₂, línea discontinua del máximo. Los huecos son ratos en que
+            banda de la consigna en cada momento{conCo2 ? "; en CO₂, línea discontinua del máximo" : ""}. Los huecos son ratos en que
             la estación estaba apagada, o la web sin que la estación guardara esas lecturas. Barras bajo cada
             gráfica: parte del tiempo en que estuvo encendido cada actuador{rango === "24h" ? "; los ciclos se cuentan por minuto" : ""}. Líneas verticales: cambios
             de fase (▼), cosechas (●) e incidencias (✕) del diario de cultivo, y alertas que saltaron (▲); como mucho
@@ -156,9 +159,9 @@ export function SeccionHistorico({ ctx }: { ctx: ContextoPanel }) {
         </EstadoVacio>
       ) : null}
       {periodo && puntos.length > 0 ? (
-        <GrupoMedidas data-en-consigna-periodo>
+        <GrupoMedidas columnas={conCo2 ? 3 : 2} data-en-consigna-periodo>
           <MedidaPeriodo magnitud="humedad" titulo="Humedad" unidad="%" decimales={1} recortado={periodo.recortado} enConsignaPct={periodo.humedad.en_consigna_pct} anteriorPct={anterior?.humedad} {...comparar} media={periodo.humedad.media} minimo={periodo.humedad.minimo} maximo={periodo.humedad.maximo} />
-          <MedidaPeriodo magnitud="co2" titulo="CO₂" unidad="ppm" decimales={0} recortado={periodo.recortado} enConsignaPct={periodo.co2.en_consigna_pct} anteriorPct={anterior?.co2} {...comparar} media={periodo.co2.media} minimo={periodo.co2.minimo} maximo={periodo.co2.maximo} />
+          {conCo2 ? <MedidaPeriodo magnitud="co2" titulo="CO₂" unidad="ppm" decimales={0} recortado={periodo.recortado} enConsignaPct={periodo.co2.en_consigna_pct} anteriorPct={anterior?.co2} {...comparar} media={periodo.co2.media} minimo={periodo.co2.minimo} maximo={periodo.co2.maximo} /> : null}
           <MedidaPeriodo magnitud="temperatura" titulo="Temperatura" unidad="°C" decimales={1} recortado={periodo.recortado} enConsignaPct={periodo.temperatura.en_consigna_pct} anteriorPct={anterior?.temperatura} {...comparar} media={periodo.temperatura.media} minimo={periodo.temperatura.minimo} maximo={periodo.temperatura.maximo} />
         </GrupoMedidas>
       ) : null}
@@ -171,10 +174,11 @@ export function SeccionHistorico({ ctx }: { ctx: ContextoPanel }) {
           campo="humedad_pct"
           consigna={{ tipo: "banda", objetivo: "hr_objetivo_pct", banda: "hr_banda_pct" }}
           tono="hr"
-          actuadores={franjas("atomizador_a", "atomizador_b")}
+          // Sin gráfica de CO₂, la franja del ventilador va aquí: renovar el aire baja la humedad.
+          actuadores={conCo2 ? franjas("atomizador_a", "atomizador_b") : franjas("atomizador_a", "atomizador_b", "ventilador")}
           {...comun}
         />
-        <Grafica
+        {conCo2 ? <Grafica
           titulo="CO₂"
           unidad="ppm"
           decimales={0}
@@ -184,7 +188,7 @@ export function SeccionHistorico({ ctx }: { ctx: ContextoPanel }) {
           tono="co2"
           actuadores={franjas("ventilador")}
           {...comun}
-        />
+        /> : null}
         <Grafica
           titulo="Temperatura"
           unidad="°C"

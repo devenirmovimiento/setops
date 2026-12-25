@@ -191,9 +191,10 @@ export function salidasEnManual(estado: Pick<EstadoEstacion, "manual"> | null): 
   return IDS_ACTUADOR.filter((id) => manual[id] !== undefined && manual[id] !== "auto");
 }
 
-/** Qué sensores mira la comprobación: SHT45 y SCD40 siempre; flotador y sonda si la placa los tiene activados. */
+/** Qué sensores mira la comprobación: SHT45 siempre; SCD40 si la caja lo lleva; flotador y sonda si la placa los tiene activados. */
 export function sensoresVigilados(estado: Pick<EstadoEstacion, "sensores"> | null): string[] {
-  const lista = ["SHT45", "SCD40"];
+  const lista = ["SHT45"];
+  if (estado?.sensores.scd40?.instalado !== false) lista.push("SCD40");
   if (estado?.sensores.deposito?.instalado) lista.push("flotador del depósito");
   if (estado?.sensores.sustrato) lista.push("sonda del sustrato");
   return lista;

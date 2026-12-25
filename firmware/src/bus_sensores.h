@@ -11,8 +11,10 @@
 
 namespace bus_sensores {
 
-// `sda` y `scl`: los pines del bus de la composición del arranque.
-void iniciar(uint32_t ahora_s, int sda, int scl);
+// `sda` y `scl`: los pines del bus de la composición del arranque. Con `con_scd40` a false (la
+// caja no lo lleva) no se le habla nunca: no cuenta fallos, y el bus se libera cuando falla el
+// SHT45 solo.
+void iniciar(uint32_t ahora_s, int sda, int scl, bool con_scd40 = true);
 
 // Se llama en cada vuelta de loop(); lee cuando toca, sin bloquear más de ~10 ms.
 void atender(uint32_t ahora_ms, uint32_t ahora_s);

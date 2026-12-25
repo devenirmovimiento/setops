@@ -230,7 +230,8 @@ function disponer(e: Esquema): { cajas: Caja[]; cables: Cable[]; alto: number; y
     scl: ["izq", Y_BORNE + 3 * PASO_BORNE],
   };
   caja("sht45", X_SENSOR_1, Y_SENSORES, W_SENSOR, H_SENSOR, bornesSensor);
-  caja("scd40", X_SENSOR_2, Y_SENSORES, W_SENSOR, H_SENSOR, bornesSensor);
+  const hayScd40 = e.componentes.some((c) => c.id === "scd40");
+  if (hayScd40) caja("scd40", X_SENSOR_2, Y_SENSORES, W_SENSOR, H_SENSOR, bornesSensor);
   const bornesEsp: Record<string, DondeBorne> = {};
   const hilosSensor = [
     ["v3", "vin"],
@@ -245,6 +246,7 @@ function disponer(e: Esquema): { cajas: Caja[]; cables: Cable[]; alto: number; y
       [X_SALIDA_ESP, y],
       [X_SENSOR_1, y],
     ]);
+    if (!hayScd40) return;
     const exterior = k === 0 || k === 3;
     const xNudo = exterior ? 290 : 308;
     const xBajada = exterior ? 500 : 482;

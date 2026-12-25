@@ -543,7 +543,8 @@ export interface EstadoAccionComposicion {
 /**
  * Cambia la composición de la estación (`PUT /api/composicion`) y lo que la web sabe de sus
  * piezas: qué conmuta cada salida y su polaridad y, con las capacidades `composicion_pines` y
- * `salidas_extra`, sus pines, las salidas añadidas y los pines de los sensores; y la pieza del
+ * `salidas_extra`, sus pines, las salidas añadidas y los pines de los sensores; con
+ * `piezas_ausentes`, si la caja lleva cada salida de siempre y el SCD40; y la pieza del
  * catálogo y el modelo de cada carga. Lo de la placa se comprueba antes con la validación
  * espejo y, como la polaridad, lo mal declarado deja una carga encendida cuando el control la
  * quiere apagada o manda el PWM a un relé: pide la casilla de confirmación y la contraseña de
@@ -650,7 +651,9 @@ export async function cambiarComposicion(
     }
     revalidarPaneles();
     const frases = difs.map(describirDiferencia);
-    const cambiadas = difs.filter((d) => d.despues !== null && quedan.has(d.elemento)).map((d) => d.elemento);
+    // Solo se ofrece probar lo que la caja lleva: una salida sin instalar responde `no_instalado`.
+    const montadas = new Set(modeloNuevo.salidas.filter((s) => s.instalada).map((s) => s.id));
+    const cambiadas = difs.filter((d) => d.despues !== null && montadas.has(d.elemento)).map((d) => d.elemento);
     return respuesta(
       true,
       `Guardado en «${estacion.nombre}»${frases.length ? `: ${frases.join("; ")}` : ""}.` +

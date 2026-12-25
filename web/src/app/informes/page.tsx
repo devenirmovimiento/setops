@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { motorAlertas } from "@/lib/alertas";
 import { salidasConDato } from "@/lib/api-estacion/salidas";
 import { nombreSalida } from "@/lib/api-estacion/tipos";
+import { conCo2 } from "@/lib/co2-historico";
 import { ahoraSegundos, gramos } from "@/lib/cultivos";
 import {
   HORA_ENVIO,
@@ -75,7 +76,7 @@ function Informe({ informe, fechaHora }: { informe: InformeEstacion; fechaHora: 
             </>
           ),
         },
-        {
+        ...(conCo2(e) ? [{
           id: "co2",
           titulo: "CO₂",
           valor: (
@@ -84,7 +85,7 @@ function Informe({ informe, fechaHora }: { informe: InformeEstacion; fechaHora: 
               <EnConsignaResumen e={e.co2} recortado={e.recortado} />
             </>
           ),
-        },
+        }] : []),
         { id: "vpd", titulo: "VPD medio", valor: e.vpd_medio_kPa === null ? SIN_DATO : `${numero(e.vpd_medio_kPa, 2)} kPa` },
         ...actuadores.map((id) => ({
           id: `salida-${id}`,

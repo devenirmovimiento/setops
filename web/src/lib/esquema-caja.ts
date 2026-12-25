@@ -185,7 +185,7 @@ export function esquemaCaja(salidas: readonly SalidaEsquema[], sensores: Sensore
       const a = enVivo ? s.actuador : undefined;
       if (a && contexto) {
         const { tono } = explicarActuador(s.id, a, contexto);
-        const motivo = motivoBreve(s.id, a);
+        const motivo = motivoBreve(s.id, a, contexto);
         piezas.push({
           id: s.id,
           nombre,
@@ -252,7 +252,7 @@ export function esquemaDeEstado(estado: EstadoEstacion, contexto: ContextoExplic
     Object.entries(estado.actuadores).map(([id, a]) => ({ id, funcion: a.funcion, instalada: a.instalado, actuador: a })),
     {
       sht45: s.sht45.ok,
-      scd40: s.scd40.ok,
+      ...(s.scd40.instalado === false ? {} : { scd40: s.scd40.ok }),
       ...(s.sustrato ? { sustrato: s.sustrato.ok } : {}),
       ...(s.deposito?.instalado ? { deposito: { agua: s.deposito.ok } } : {}),
     },

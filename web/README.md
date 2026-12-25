@@ -4301,6 +4301,13 @@ abre su panel y lo que lo envuelva (`AbrirPlegada`). En escritorio se ve como si
   PWM) y se manda solo lo que cambia. Lo que cambia en la placa pide la casilla de
   confirmación y la contraseña de actualización y reinicia la estación; cambiar solo las
   piezas no.
+  Con la capacidad `piezas_ausentes` (firmware 0.31.0), cada salida de siempre lleva la casilla
+  «La caja lleva esta salida» y los sensores, «La caja lleva sensor de CO₂ (SCD40)». Lo que la
+  caja declara no llevar no se enseña ni se reclama en el resto de la web: la regla está en
+  `src/lib/piezas-caja.ts` (por su último estado) y `src/lib/piezas-estacion.ts` (sin él, por
+  la última composición vista), y la del CO₂ de un periodo pasado en `src/lib/co2-historico.ts`
+  (se calla solo si no hay datos de cuando lo llevaba). Una vista nueva que enseñe CO₂ o pida
+  algo de una salida pasa por ahí (`tests/vistas-piezas-ausentes.test.ts`).
 - **Cambios** (`#cambios`): cada
   elemento cambiado queda en `composicion_cambios` con lo de antes y lo de después, el origen
   (`web`, o `estacion` si la placa dice otra cosa que lo último visto, `composicion_vista`) y
@@ -4548,6 +4555,11 @@ npm run simulador -- --sin-ciclo           # firmware anterior al 0.27.0: sin el
 npm run simulador -- --sonda-sustrato --sin-correccion-sustrato  # firmware anterior al 0.28.0: sin la corrección de la sonda del sustrato
 npm run simulador -- --sin-rafagas-caja    # firmware anterior al 0.29.0: la ráfaga y el reposo en las consignas (capacidad rafagas), no en los ajustes
 npm run simulador -- --sin-cambiar-clave   # firmware anterior al 0.30.0: sin PUT /api/clave (cambiar o quitar la contraseña de actualización)
+npm run simulador -- --sin-piezas-ausentes # firmware anterior al 0.31.0: los atomizadores, el ventilador y el SCD40 existen siempre
+npm run simulador -- --sin-atomizadores    # la primera caja no lleva los dos atomizadores de siempre: sin niebla, ráfagas ni autoajuste
+npm run simulador -- --sin-ventilador      # la primera caja no lleva el ventilador de siempre: no enciende nunca y su GPIO queda libre
+npm run simulador -- --sin-scd40           # la primera caja no lleva sensor de CO₂: sin fallo scd40 ni lazo de CO₂; la renovación sigue
+npm run simulador -- --sin-calentador --sin-atomizadores --sin-ventilador --sin-scd40  # un propagador: solo mide temperatura y humedad
 npm run simulador -- --salida-extra atomizador_c:humedad:13  # la primera caja arranca con un tercer atomizador en el GPIO 13
 npm run simulador -- --salida-extra luz_1:luz:13 --salida-extra aire:recirculacion:16  # con una luz con horario y un ventilador interior
 npm run simulador -- --sensor-deposito --sin-agua --salida-extra bomba:rellenado:14    # con bomba de rellenado: llena el depósito en unos 10 s
@@ -4577,7 +4589,14 @@ el PWM del ventilador sigue al conmutador. Con las capacidades `composicion_pine
 `salidas_extra` guarda también los pines y las salidas añadidas (formato `v: 2` del firmware), y
 cada salida añadida sigue a las de siempre de su función con sus propias salvaguardas, sale en
 el estado, la ficha, el historial y la prueba de salidas; una composición guardada que no vale
-arranca con la de fábrica y el fallo `composicion`. Con
+arranca con la de fábrica y el fallo `composicion`. Con la capacidad `piezas_ausentes`
+(firmware 0.31.0; sin ella con `--sin-piezas-ausentes`) guarda además lo que la caja no lleva
+(la lista `ausentes`: los atomizadores, el ventilador y `scd40`; el calentador sigue en los
+ajustes) y hace lo que el firmware: lo no instalado va apagado con `no_instalado`, no admite
+prueba ni modo manual (`409`), no da fallo y deja libre su pin; sin ningún atomizador no hay
+ráfagas ni autoajuste; sin SCD40 no hay fallo `scd40` ni lazo de CO₂ y la renovación sigue.
+`--sin-atomizadores`, `--sin-ventilador` y `--sin-scd40` arrancan así la primera caja si no
+tiene otra composición guardada. Con
 `--sin-persistencia` arranca siempre con los de fábrica.
 También atiende `POST /api/calibracion/co2` con las reglas del firmware: responde
 `409 no_preparado` hasta que el SCD40 simulado lleva 3 minutos midiendo sin fallos (el

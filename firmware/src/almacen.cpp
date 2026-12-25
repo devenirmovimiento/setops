@@ -171,11 +171,13 @@ setops::PinesFabrica pines_de_fabrica() {
   return pines;
 }
 
-setops::ComposicionArranque leer_composicion(uint8_t activas_bajo, int ventilador_potencia_pct) {
+setops::ComposicionArranque leer_composicion(uint8_t activas_bajo, int ventilador_potencia_pct,
+                                             bool calentador_instalado) {
   bool hay = preferencias.isKey(CLAVE_COMPOSICION);
   std::string guardada = hay ? preferencias.getString(CLAVE_COMPOSICION, "").c_str() : "";
   setops::ComposicionArranque arranque = setops::composicion_de_arranque(
-      hay, guardada, activas_bajo, ventilador_potencia_pct, pines_de_fabrica());
+      hay, guardada, activas_bajo, ventilador_potencia_pct, pines_de_fabrica(),
+      calentador_instalado);
   // Si no queda escrita se deduce otra vez, igual, en el siguiente arranque.
   if (arranque.guardar) guardar_composicion(arranque.composicion);
   return arranque;

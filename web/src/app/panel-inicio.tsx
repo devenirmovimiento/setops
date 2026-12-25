@@ -58,6 +58,7 @@ import {
 } from "@/lib/resumen-dia";
 import { normalizar } from "@/lib/tabla";
 import { enlaceNuevoCultivo } from "@/lib/secciones-cultivo";
+import { medidasDeLaCaja, piezasDeLaCaja } from "@/lib/piezas-caja";
 import { rutaPlaca, rutaSeccion } from "@/lib/secciones-estacion";
 import { cajaQueToca, estadoGeneral, type EstadoGeneralCaja, type NivelEstado } from "@/lib/estado-general";
 import { EstadoGeneral } from "./componentes/estado-general";
@@ -111,12 +112,13 @@ const MEDIDAS: { magnitud: Magnitud; titulo: string; campo: "humedad_pct" | "co2
 /** Cuántas tareas de los próximos días salen en «Lo próximo» (las de hoy y las vencidas están en la cola). */
 const DIAS_PROXIMOS = 3;
 
-/** Las tres medidas en su tamaño compacto, con el indicador de franja. Fuera de servicio no se comparan. */
+/** Las medidas (sin CO₂ si la caja no lleva SCD40) en su tamaño compacto, con el indicador de franja. Fuera de servicio no se comparan. */
 function MedidasCaja({ estado, consignas }: { estado: EstadoEstacion; consignas: Consignas | null }) {
   const fuera = fueraDeServicio(estado);
+  const medidas = medidasDeLaCaja(MEDIDAS, estado);
   return (
-    <GrupoMedidas columnas={3} tamano="compacta" data-medidas data-medidas-tesela>
-      {MEDIDAS.map((m) => (
+    <GrupoMedidas columnas={medidas.length === 2 ? 2 : 3} tamano="compacta" data-medidas data-medidas-tesela>
+      {medidas.map((m) => (
         <Medida
           key={m.magnitud}
           magnitud={m.magnitud}
@@ -162,7 +164,7 @@ function SalidasCaja({ estado, consignas }: { estado: EstadoEstacion; consignas:
       <span key={s[0]}>
         {i > 0 ? ", " : null}
         {punto(s)}
-        {conMotivo ? ` (${motivoBreve(s[0], s[1])})` : null}
+        {conMotivo ? ` (${motivoBreve(s[0], s[1], contexto)})` : null}
       </span>
     ));
   return (
@@ -445,8 +447,9 @@ export function TeselaCaja({
   const fuera = estado ? fueraDeServicio(estado) : false;
   const conDatos = conexion === "conectada" && estado !== null;
   // El depósito, si se sabe cuánto aguanta o si la caja tiene atomizador (para decir qué falta).
-  const conAtomizador = estado !== null && Object.entries(estado.actuadores).some(([id, a]) => a.instalado && id.startsWith("atomizador"));
-  const conDeposito = caja.deposito.tipo !== "sin-capacidad" || conAtomizador;
+  // Sin nada que nebulice no hay cuenta del depósito, aunque la caja tenga puesta su capacidad.
+  const conAtomizador = piezasDeLaCaja(estado).atomizadores;
+  const conDeposito = conAtomizador && (caja.deposito.tipo !== "sin-capacidad" || estado !== null);
   return (
     <Tarjeta
       como="section"

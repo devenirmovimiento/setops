@@ -30,6 +30,8 @@ export interface EquipoEstacion {
   sustrato: boolean;
   /** Lleva sensor de nivel del depósito. */
   deposito: boolean;
+  /** `false` si la caja declara que no lleva sensor de CO₂ (SCD40): sin su entidad. */
+  co2?: boolean;
   /**
    * Se ha leído su estado desde que arrancó la web. Si no, `actuadores` son los cuatro de
    * siempre y no se sabe de los sensores opcionales.
@@ -184,7 +186,7 @@ export function entidadesDeEstacion(e: EquipoEstacion): DefinicionEntidad[] {
   const entradas: Entrada[] = [
     medida("temperatura", "temperatura", "control.temperatura_c", "°C", "temperature"),
     medida("humedad", "humedad", "control.humedad_pct", "%", "humidity"),
-    medida("co2", "CO2", "control.co2_ppm", "ppm", "carbon_dioxide"),
+    ...(e.co2 === false ? [] : [medida("co2", "CO2", "control.co2_ppm", "ppm", "carbon_dioxide")]),
     medida("vpd", "VPD", "control.vpd_kpa", "kPa", "pressure"),
     medida("punto_rocio", "punto de rocío", "control.punto_rocio_c", "°C", "temperature"),
   ];
@@ -366,7 +368,7 @@ export function tarjetaLovelace(e: EquipoEstacion): string {
   const entidad = entityIdDe;
   const sensores = entidadesDeEstacion(e);
   const de = (clave: string) => sensores.find((s) => s.unique_id === `${idEstable(e)}_${clave}`)!;
-  const medidas = ["temperatura", "humedad", "co2", "vpd", ...(e.sustrato ? ["sustrato"] : [])].map(de);
+  const medidas = ["temperatura", "humedad", ...(e.co2 === false ? [] : ["co2"]), "vpd", ...(e.sustrato ? ["sustrato"] : [])].map(de);
   const estado = [
     "conectada",
     "cultivo",

@@ -15,6 +15,8 @@ import { contextoDe, rafagaDeAjustes, ventiladorCitaRenovacion, type RafagaNiebl
 import { ajustesDelPanel } from "@/lib/ajustes-en-cache";
 import { historicoEnCache } from "@/lib/historico";
 import { enlaceNuevoCultivo } from "@/lib/secciones-cultivo";
+import { piezasDeLaCaja } from "@/lib/piezas-caja";
+import { piezasDeEstacion } from "@/lib/piezas-estacion";
 import { rutaPlaca, rutaSeccion } from "@/lib/secciones-estacion";
 import { enlaceCon } from "@/lib/vista";
 import { AlertasActivas } from "../../../componentes/alertas";
@@ -102,7 +104,8 @@ export function AccionesCaja({ ctx, esquema }: { ctx: ContextoPanel; esquema: Da
         : { href: "#pausa", texto: pausa?.activa ? "Reanudar o alargar la pausa" : "Pausar para abrir la caja" },
     });
   }
-  if (esquema.deposito) {
+  // El depósito es de los atomizadores: sin ninguno, solo pide algo si su bomba se bloquea.
+  if (esquema.deposito && (piezasDeLaCaja(estado).atomizadores || bombaBloqueada(estado))) {
     const bloqueada = bombaBloqueada(estado);
     // Con su alerta pospuesta, el vencido no pide atención hasta que vuelva: lo dice sin icono.
     const pospuesto = ctx.mantenimientoPospuesto.deposito;
@@ -137,7 +140,8 @@ export function AccionesCaja({ ctx, esquema }: { ctx: ContextoPanel; esquema: Da
     });
   }
   // Lo que está a mano no vuelve solo a automático: que se vea junto al dibujo de la caja.
-  if (tieneCapacidad(estacion, CAPACIDADES.manual)) {
+  // Sin ninguna salida montada no hay nada que poner a mano.
+  if (tieneCapacidad(estacion, CAPACIDADES.manual) && Object.values(estado?.actuadores ?? {}).some((a) => a.instalado)) {
     const aMano = salidasEnManual(estado);
     filas.push({
       clave: "manual",
@@ -202,6 +206,7 @@ async function rafagaDeLaCaja(ctx: ContextoPanel): Promise<RafagaNiebla | null> 
 export function SeccionAhora({ ctx, rafagaCaja = null }: { ctx: ContextoPanel; rafagaCaja?: RafagaNiebla | null }) {
   const { estacion, vivo, conexion, consignas: c, ciclo, zona, fuera, hasta_s } = ctx;
   const estado = vivo.estado;
+  const piezas = estado ? piezasDeLaCaja(estado) : piezasDeEstacion(estacion.id);
   const contexto = estado ? { ...contextoDe(estado, c, vivo.funciones), rafagaCaja } : null;
   const esquema = estado && contexto ? esquemaDeEstado(estado, contexto) : null;
   const ultimaHora = estado
@@ -245,17 +250,17 @@ export function SeccionAhora({ ctx, rafagaCaja = null }: { ctx: ContextoPanel; r
         </Tarjeta>
       ) : null}
 
-      {ciclo ? <CicloDiaNoche ciclo={ciclo} zona={zona} /> : null}
+      {ciclo ? <CicloDiaNoche ciclo={ciclo} zona={zona} piezas={piezas} /> : null}
 
       {/* Cada medida ya lleva su objetivo y la frase del ventilador dice cada cuánto renueva
           el aire; aquí solo queda lo que no diga ninguna de las dos. */}
       {c && !vivo.estado ? (
         <p className="meta">
-          Consignas: HR {n(c.humedad.objetivo_pct)} ± {n(c.humedad.banda_pct)} % · CO₂ máx.{" "}
-          {n(c.co2.maximo_ppm)} ppm · {n(c.temperatura.objetivo_c)} ± {n(c.temperatura.banda_c)} °C · renovación{" "}
-          {duracion(c.renovacion.duracion_s)} cada {duracion(c.renovacion.periodo_s)}
+          Consignas: HR {n(c.humedad.objetivo_pct)} ± {n(c.humedad.banda_pct)} % · {piezas.co2 ? <>CO₂ máx. {n(c.co2.maximo_ppm)} ppm · </> : null}
+          {n(c.temperatura.objetivo_c)} ± {n(c.temperatura.banda_c)} °C
+          {piezas.ventilador ? ` · renovación ${duracion(c.renovacion.duracion_s)} cada ${duracion(c.renovacion.periodo_s)}` : null}
         </p>
-      ) : c && !fuera && !ventiladorCitaRenovacion(vivo.estado?.actuadores.ventilador, c) ? (
+      ) : c && !fuera && piezas.ventilador && !ventiladorCitaRenovacion(vivo.estado?.actuadores.ventilador, c) ? (
         <p className="meta">
           Renovación del aire: {duracion(c.renovacion.duracion_s)} cada {duracion(c.renovacion.periodo_s)}
         </p>

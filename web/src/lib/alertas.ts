@@ -97,6 +97,8 @@ import {
   type TipoMantenimiento,
   type UmbralesMantenimiento,
 } from "./mantenimiento";
+import { piezasDeLaCaja, type PiezasCaja } from "./piezas-caja";
+import { piezasDeEstacion } from "./piezas-estacion";
 import type { Conexion, EstadoVivo } from "./recolector";
 import { anotarSucesoWeb } from "./sucesos-web";
 import { revisarAntesDeRearmar, textoCausaBloqueo } from "./api-estacion/rellenado";
@@ -428,6 +430,8 @@ interface VeredictoMantenimiento {
   en: number;
   /** Último mantenimiento apuntado cuando se calculó: uno nuevo lo invalida. */
   ultimoId: number;
+  /** Las piezas de la caja cuando se calculó (JSON): si cambian, también se recalcula. */
+  lleva: string;
   condiciones: Condicion[];
 }
 
@@ -779,18 +783,20 @@ export class MotorAlertas {
 
   /**
    * Mantenimientos vencidos, como mucho una vez cada `PERIODO_ANOMALIAS_MS` por estación:
-   * entre medias vale el último veredicto, salvo que se haya apuntado uno nuevo.
+   * entre medias vale el último veredicto, salvo que se haya apuntado uno nuevo o haya
+   * cambiado lo que lleva la caja (`piezas`: lo que no lleva no pide mantenimiento).
    */
-  private mantenimientoVencido(db: DatabaseSync, estacionId: number, ahora: number): Condicion[] {
+  private mantenimientoVencido(db: DatabaseSync, estacionId: number, piezas: PiezasCaja, ahora: number): Condicion[] {
     const ultimoId = ultimoIdMantenimiento(estacionId, db);
+    const lleva = JSON.stringify(piezas);
     const guardado = this.deMantenimiento.get(estacionId);
-    if (guardado && guardado.ultimoId === ultimoId && ahora >= guardado.en && ahora - guardado.en < PERIODO_ANOMALIAS_MS) {
+    if (guardado && guardado.ultimoId === ultimoId && guardado.lleva === lleva && ahora >= guardado.en && ahora - guardado.en < PERIODO_ANOMALIAS_MS) {
       return guardado.condiciones;
     }
-    const condiciones: Condicion[] = estadoMantenimiento(estacionId, { db, ahora, umbrales: this.umbralesMantenimiento })
+    const condiciones: Condicion[] = estadoMantenimiento(estacionId, { db, ahora, umbrales: this.umbralesMantenimiento, piezas })
       .filter((e) => e.vencido)
       .map((e) => ({ regla: "mantenimiento", clave: e.tipo, gravedad: "aviso", ...textosVencido(e) }));
-    this.deMantenimiento.set(estacionId, { en: ahora, ultimoId, condiciones });
+    this.deMantenimiento.set(estacionId, { en: ahora, ultimoId, lleva, condiciones });
     return condiciones;
   }
 
@@ -824,6 +830,16 @@ export class MotorAlertas {
     const hayDatos = conexion === "conectada" && !!estado && vivo?.avisoGrave?.tipo !== "otra_estacion";
     // Fuera de servicio no regula a propósito: ni clima ni actuadores (cabecera del archivo).
     const fuera = hayDatos && fueraDeServicio(estado);
+    // Lo que depende de una pieza que la caja declara no llevar no avisa, y lo que hubiera
+    // activo de cuando la llevaba se resuelve.
+    const sinPieza = new Set<ReglaAlerta>();
+    if (hayDatos) {
+      const piezas = piezasDeLaCaja(estado);
+      if (!piezas.co2) for (const regla of ["co2", "co2_no_baja", "sensores_discrepan"] as const) sinPieza.add(regla);
+      if (!piezas.ventilador) sinPieza.add("co2_no_baja");
+      if (!piezas.atomizadores) sinPieza.add("atomizadores_forzados");
+      for (const regla of sinPieza) evaluadas.add(regla);
+    }
 
     if (!apagada("tiempo_maximo") && fuera) {
       // Sin condiciones: lo que hubiera activo se resuelve.
@@ -846,6 +862,8 @@ export class MotorAlertas {
       }
       for (const [actuador, cuantas] of veces) {
         if (cuantas < this.config.tiempoMaximoVeces!) continue;
+        // Sus eventos son de cuando la caja lo llevaba.
+        if (estado?.actuadores[actuador]?.instalado === false) continue;
         const nombre = nombreSalida(actuador);
         // Lo que dice depende de lo que hace la salida (las añadidas, con su función del estado).
         const funcion = funcionDe(actuador, estado?.actuadores[actuador]?.funcion);
@@ -1071,7 +1089,7 @@ export class MotorAlertas {
     if (hayDatos) {
       const veredicto = this.anomaliasDeLecturas(db, estacion.id, fuera, ahora);
       for (const regla of veredicto.evaluadas) evaluadas.add(regla);
-      condiciones.push(...veredicto.condiciones);
+      condiciones.push(...veredicto.condiciones.filter((c) => !sinPieza.has(c.regla)));
     } else {
       // Desconectada: ni se evalúan ni se resuelven, y al volver se miran de nuevo.
       this.deLecturas.delete(estacion.id);
@@ -1079,7 +1097,7 @@ export class MotorAlertas {
 
     // Mantenimiento: del uso guardado y de la fecha, con o sin conexión.
     evaluadas.add("mantenimiento");
-    condiciones.push(...this.mantenimientoVencido(db, estacion.id, ahora));
+    condiciones.push(...this.mantenimientoVencido(db, estacion.id, estado ? piezasDeLaCaja(estado) : piezasDeEstacion(estacion.id, db), ahora));
 
     const activas = db
       .prepare("SELECT * FROM alertas WHERE estacion_id = ? AND estado = 'activa'")

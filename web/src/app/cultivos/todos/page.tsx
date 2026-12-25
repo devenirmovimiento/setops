@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "@/app/componentes/enlace";
 import { Boton, BotonEnlace } from "@/app/componentes/boton";
+import { conCo2 } from "@/lib/co2-historico";
 import {
   ANCLA_COMPARACION,
   MAXIMO_COMPARAR,
@@ -198,7 +199,9 @@ function Comparacion({
           <div className="graficas">
             <GraficaComparar cultivos={comparados} variable="humedad" titulo="Humedad relativa" unidad="%" decimales={1} minimoRango={4} />
             <GraficaComparar cultivos={comparados} variable="temperatura" titulo="Temperatura" unidad="°C" decimales={1} minimoRango={2} />
-            <GraficaComparar cultivos={comparados} variable="co2" titulo="CO₂" unidad="ppm" decimales={0} minimoRango={200} />
+            {conCo2(...comparados.map((c) => c.clima)) ? (
+              <GraficaComparar cultivos={comparados} variable="co2" titulo="CO₂" unidad="ppm" decimales={0} minimoRango={200} />
+            ) : null}
           </div>
           <p>
             <Link href={RUTA_COMPARAR}>Dejar de comparar</Link>

@@ -8,6 +8,7 @@ import { AVISO_CICLO_EN_PLACA, AVISO_LIMITE_CICLO, horaDe, textoTramo, type Esta
 import type { ConsignasPerfil } from "@/lib/consignas-formulario";
 import { duracion } from "@/lib/duracion";
 import { textoHora } from "@/lib/perfiles";
+import { PIEZAS_COMPLETAS, type PiezasCaja } from "@/lib/piezas-caja";
 import { volverAlCicloAhora } from "../estaciones/[id]/acciones";
 import { Boton } from "@/app/componentes/boton";
 import { Chip } from "@/app/componentes/chip";
@@ -16,39 +17,44 @@ import { Aviso } from "./aviso";
 
 const n = (v: number) => String(v).replace(".", ",");
 
-function Juego({ titulo, desde, consignas, vigente }: { titulo: string; desde: number; consignas: ConsignasPerfil; vigente: boolean }) {
+function Juego({ titulo, desde, consignas, vigente, piezas }: { titulo: string; desde: number; consignas: ConsignasPerfil; vigente: boolean; piezas: PiezasCaja }) {
   return (
     <div className={vigente ? "juego-ciclo vigente" : "juego-ciclo"} data-juego={titulo.toLowerCase()}>
       <h3>
         {titulo} <span className="meta">desde las {textoHora(desde)}</span>
         {vigente ? <span className="solo-lector"> (en vigor)</span> : null}
       </h3>
-      <p className="meta">{textoConsignas(consignas)}</p>
+      <p className="meta">{textoConsignas(consignas, piezas)}</p>
     </div>
   );
 }
 
 /**
  * Los valores de un juego de consignas en una línea: «HR 90 ± 4 % · CO₂ máx. 900 ppm · 22 ± 1,5 °C
- * · renovación 1 min cada 15 min». Lo usan los dos juegos del ciclo y la página «Perfiles».
+ * · renovación 1 min cada 15 min». Lo usan los dos juegos del ciclo y la página «Perfiles». Con
+ * `piezas`, sin lo que esa caja no lleva: el CO₂ sin su sensor y la renovación sin ventilador.
  */
-export function textoConsignas(consignas: ConsignasPerfil): string {
-  return (
-    `HR ${n(consignas.humedad.objetivo_pct)} ± ${n(consignas.humedad.banda_pct)} % · CO₂ máx. ${n(consignas.co2.maximo_ppm)} ppm · ` +
-    `${n(consignas.temperatura.objetivo_c)} ± ${n(consignas.temperatura.banda_c)} °C · renovación ` +
-    `${duracion(consignas.renovacion.duracion_s)} cada ${duracion(consignas.renovacion.periodo_s)}`
-  );
+export function textoConsignas(consignas: ConsignasPerfil, piezas: PiezasCaja = PIEZAS_COMPLETAS): string {
+  return [
+    `HR ${n(consignas.humedad.objetivo_pct)} ± ${n(consignas.humedad.banda_pct)} %`,
+    ...(piezas.co2 ? [`CO₂ máx. ${n(consignas.co2.maximo_ppm)} ppm`] : []),
+    `${n(consignas.temperatura.objetivo_c)} ± ${n(consignas.temperatura.banda_c)} °C`,
+    ...(piezas.ventilador ? [`renovación ${duracion(consignas.renovacion.duracion_s)} cada ${duracion(consignas.renovacion.periodo_s)}`] : []),
+  ].join(" · ");
 }
 
 export function CicloDiaNoche({
   ciclo,
   zona,
   conPerfil = true,
+  piezas = PIEZAS_COMPLETAS,
 }: {
   ciclo: EstadoCiclo;
   zona: string;
   /** Decir de qué perfil y cultivo es (en la página del propio cultivo sobra el cultivo). */
   conPerfil?: boolean;
+  /** Qué lleva la caja: las consignas de lo que no lleva no salen. */
+  piezas?: PiezasCaja;
 }) {
   const { perfil, tramo } = ciclo;
   const siguiente = tramo.tramo === "dia" ? "empieza la noche" : "empieza el día";
@@ -95,8 +101,8 @@ export function CicloDiaNoche({
         </p>
       ) : null}
       <div className="juegos-ciclo">
-        <Juego titulo="Día" desde={perfil.noche.dia_desde_min} consignas={perfil.consignas} vigente={tramo.tramo === "dia"} />
-        <Juego titulo="Noche" desde={perfil.noche.noche_desde_min} consignas={perfil.noche.consignas} vigente={tramo.tramo === "noche"} />
+        <Juego titulo="Día" desde={perfil.noche.dia_desde_min} consignas={perfil.consignas} vigente={tramo.tramo === "dia"} piezas={piezas} />
+        <Juego titulo="Noche" desde={perfil.noche.noche_desde_min} consignas={perfil.noche.consignas} vigente={tramo.tramo === "noche"} piezas={piezas} />
       </div>
       <p className="meta" data-aviso-ciclo>
         {ciclo.en_placa ? AVISO_CICLO_EN_PLACA : AVISO_LIMITE_CICLO}

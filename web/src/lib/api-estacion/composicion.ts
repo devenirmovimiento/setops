@@ -300,6 +300,28 @@ export interface ModeloComposicion {
   sustrato: number;
   sda: number;
   scl: number;
+  /**
+   * La estación deja declarar piezas que no lleva (capacidad `piezas_ausentes`, firmware
+   * 0.31.0): una de las cuatro de siempre con `instalada: false` no usa su pin (`usosPin` no lo
+   * cuenta) y `pin` es solo el que tomaría al volver a instalarla. Sin ella (`undefined` o
+   * `false`), como antes: un calentador sin instalar sigue reservando su pin.
+   */
+  piezasAusentes?: boolean;
+  /** La caja lleva el SCD40. Solo cuenta con `piezasAusentes`; si falta, lo lleva. */
+  scd40Instalado?: boolean;
+}
+
+/** Si el modelo dice que la caja lleva el SCD40 (sin `piezasAusentes`, siempre). */
+export function llevaScd40(m: Pick<ModeloComposicion, "piezasAusentes" | "scd40Instalado">): boolean {
+  return !m.piezasAusentes || m.scd40Instalado !== false;
+}
+
+/**
+ * Una de las cuatro de siempre declarada no instalada (`fija_ausente` del firmware): ni se
+ * configura ni reserva su pin. Solo con `piezasAusentes`.
+ */
+export function fijaAusente(m: ModeloComposicion, i: number): boolean {
+  return m.piezasAusentes === true && i >= 0 && i < IDS_ACTUADOR.length && i < m.salidas.length && !m.salidas[i].instalada;
 }
 
 /** Pines de fábrica (`firmware/include/config.h`, `PinesFabrica`). */
@@ -333,9 +355,14 @@ export function modeloDeFabrica(conmutadores?: Partial<Record<IdActuador, Conmut
   };
 }
 
-/** El modelo de lo que dice `GET /api/composicion`; lo que no trae (firmware de la fase 1), de fábrica. */
+/**
+ * El modelo de lo que dice `GET /api/composicion`; lo que no trae (firmware de la fase 1), de
+ * fábrica. Que la estación tiene `piezas_ausentes` se sabe porque manda `sensores.scd40`.
+ */
 export function modeloDeEstacion(c: ComposicionEstacion): ModeloComposicion {
+  const scd40 = c.sensores?.scd40;
   return {
+    ...(scd40 ? { piezasAusentes: true, scd40Instalado: scd40.instalado } : {}),
     salidas: Object.entries(c.salidas).map(([id, s]) => ({
       id,
       funcion: funcionDe(id, s.funcion) ?? "humedad",
@@ -358,10 +385,14 @@ export interface UsoPin {
   pin: number;
 }
 
-/** Los pines que usa la composición, en el orden del firmware (`usos_pin`). */
+/**
+ * Los pines que usa la composición, en el orden del firmware (`usos_pin`). Los de una de las
+ * cuatro de siempre que no está instalada no cuentan (con `piezasAusentes`).
+ */
 export function usosPin(m: ModeloComposicion): UsoPin[] {
   const usos: UsoPin[] = [];
-  for (const s of m.salidas) {
+  for (const [i, s] of m.salidas.entries()) {
+    if (fijaAusente(m, i)) continue;
     usos.push({ campo: `salidas.${s.id}.pin`, pin: s.pin });
     if (s.pinPulso !== null) usos.push({ campo: `salidas.${s.id}.pin_pulso`, pin: s.pinPulso });
   }
@@ -394,13 +425,33 @@ export function pinesLibres(m: ModeloComposicion, salvo?: readonly number[]): nu
   return PINES_LIBRES.filter((p) => !usados.has(p));
 }
 
+/**
+ * Como `aparcar_ausentes` del firmware, sobre el propio modelo: el pin guardado de una de las
+ * cuatro de siempre que no está instalada no lo usa nadie, pero sigue escrito en la NVS y un
+ * firmware anterior (que las da todas por instaladas) lo conmutaría. Si otra cosa ha tomado ese
+ * GPIO, el guardado pasa al primero libre; sin ninguno libre se queda como está. Pierde también
+ * su `pinPulso`. Dos ausentes tampoco comparten el guardado.
+ */
+export function aparcarAusentes(m: ModeloComposicion): void {
+  const usados = usosPin(m).map((u) => u.pin);
+  m.salidas.forEach((s, i) => {
+    if (!fijaAusente(m, i)) return;
+    s.pinPulso = null;
+    if (tipoPin(s.pin) !== "libre" || usados.includes(s.pin)) {
+      const libre = PINES_LIBRES.find((p) => !usados.includes(p));
+      if (libre !== undefined) s.pin = libre;
+    }
+    usados.push(s.pin);
+  });
+}
+
 /** Si la salida se regularía por PWM: de renovación y con un conmutador que lo admite. */
 export function salidaConPwm(s: Pick<SalidaModelo, "funcion" | "conmutador" | "activoBajo">): boolean {
   return s.funcion === "extraccion" && admitePwm(s.conmutador, s.activoBajo);
 }
 
 export function contarPwm(m: ModeloComposicion): number {
-  return m.salidas.filter(salidaConPwm).length;
+  return m.salidas.filter((s, i) => !fijaAusente(m, i) && salidaConPwm(s)).length;
 }
 
 function motivoFuncionPosterior(funcion: string): string {
@@ -454,6 +505,11 @@ export interface AlcanceComposicion {
    * bomba se para con el flotador. La que ya estaba montada no.
    */
   depositoSensor?: boolean;
+  /**
+   * Capacidad `piezas_ausentes`: `instalada` vale también para las cuatro de siempre,
+   * `sensores.scd40.instalado` existe y una fija sin instalar deja libre su pin.
+   */
+  ausentes?: boolean;
 }
 
 /** Motivo del firmware para una bomba de rellenado sin el flotador del depósito. */
@@ -491,13 +547,16 @@ function leerPinApi(v: unknown, ruta: string, admiteNull: boolean, errores: Deta
 /**
  * Combina un `PUT /api/composicion` con lo actual, como `combinar_composicion` del firmware.
  * Todo o nada, con los mismos motivos. Con `alcance` se imita un firmware sin
- * `composicion_pines` (rechaza `pin`, `pin_pulso`, `sensores` e `i2c` como desconocidos) o sin
- * `salidas_extra` (rechaza ids nuevos, `null`, `funcion` e `instalada`).
+ * `composicion_pines` (rechaza `pin`, `pin_pulso`, `sensores` e `i2c` como desconocidos), sin
+ * `salidas_extra` (rechaza ids nuevos, `null`, `funcion` e `instalada`) o sin `piezas_ausentes`
+ * (rechaza `instalada` en las cuatro de siempre y `sensores.scd40`).
  */
 export function combinarModelo(actual: ModeloComposicion, cuerpo: unknown, alcance: AlcanceComposicion = ALCANCE_COMPLETO): ResultadoModelo {
   if (!esObjetoPlano(cuerpo)) return { ok: false, detalles: [{ campo: "", motivo: "el cuerpo debe ser un objeto" }] };
   const errores: DetalleError[] = [];
   const nueva: ModeloComposicion = { ...actual, salidas: actual.salidas.map((s) => ({ ...s })) };
+  const ausentes = alcance.ausentes === true;
+  if (ausentes) nueva.piezasAusentes = true;
   const grupos = alcance.pines ? ["salidas", "sensores", "i2c"] : ["salidas"];
   let hayAlgo = false;
   for (const clave of Object.keys(cuerpo)) {
@@ -567,7 +626,7 @@ export function combinarModelo(actual: ModeloComposicion, cuerpo: unknown, alcan
           } else if (!alcance.funciones.includes(valor)) errores.push({ campo: ruta, motivo: motivoFuncionPosterior(valor) });
           else s.funcion = valor;
         } else if (nombre === "instalada" && alcance.extras) {
-          if (fija) {
+          if (fija && !ausentes) {
             errores.push({
               campo: ruta,
               motivo: id === "calentador" ? "se cambia con calentador_instalado en /api/ajustes" : "las cuatro salidas de siempre están siempre instaladas",
@@ -588,8 +647,22 @@ export function combinarModelo(actual: ModeloComposicion, cuerpo: unknown, alcan
     else {
       for (const [nombre, datos] of Object.entries(cuerpo.sensores)) {
         const campo = `sensores.${nombre}`;
+        if (nombre === "scd40" && ausentes) {
+          // El SCD40 no tiene pin propio (va en el bus I²C): solo si la caja lo lleva.
+          if (!esObjetoPlano(datos)) {
+            errores.push({ campo, motivo: "debe ser un objeto" });
+            continue;
+          }
+          for (const [dato, valor] of Object.entries(datos)) {
+            const ruta = `${campo}.${dato}`;
+            if (dato !== "instalado") errores.push({ campo: ruta, motivo: "campo desconocido" });
+            else if (typeof valor !== "boolean") errores.push({ campo: ruta, motivo: "debe ser true o false" });
+            else nueva.scd40Instalado = valor;
+          }
+          continue;
+        }
         if (nombre !== "deposito" && nombre !== "sustrato") {
-          errores.push({ campo, motivo: "sensor desconocido: deposito o sustrato" });
+          errores.push({ campo, motivo: ausentes ? "sensor desconocido: deposito, sustrato o scd40" : "sensor desconocido: deposito o sustrato" });
           continue;
         }
         if (!esObjetoPlano(datos)) {
@@ -625,6 +698,7 @@ export function combinarModelo(actual: ModeloComposicion, cuerpo: unknown, alcan
 
   // Lo de conjunto solo si cada dato vale: si no, saldrían errores repetidos o engañosos.
   if (errores.length === 0) {
+    if (ausentes) aparcarAusentes(nueva);
     errores.push(...validarModelo(nueva, alcance.funciones));
     if (alcance.depositoSensor === false) errores.push(...erroresRellenadoSinFlotador(actual, nueva));
     if (contarPwm(nueva) > MAX_PWM) {
@@ -656,7 +730,8 @@ export function mismoModelo(a: ModeloComposicion, b: ModeloComposicion): boolean
     a.deposito === b.deposito &&
     a.sustrato === b.sustrato &&
     a.sda === b.sda &&
-    a.scl === b.scl
+    a.scl === b.scl &&
+    llevaScd40(a) === llevaScd40(b)
   );
 }
 
@@ -664,7 +739,8 @@ export function mismoModelo(a: ModeloComposicion, b: ModeloComposicion): boolean
  * El cuerpo mínimo de `PUT /api/composicion` para pasar de `actual` a `deseado`: las salidas
  * que cambian con sus campos que cambian, las nuevas con todo lo que no es de fábrica (y su
  * `funcion` y `pin`), las que desaparecen a `null`, y los pines de los sensores que cambian.
- * `null` si no cambia nada. El orden de las añadidas no se puede cambiar: una nueva va detrás.
+ * Con `piezasAusentes` en `deseado`, también `instalada` de las cuatro de siempre y
+ * `sensores.scd40.instalado`. `null` si no cambia nada. El orden de las añadidas no se puede cambiar: una nueva va detrás.
  */
 export function cambioDeModelo(actual: ModeloComposicion, deseado: ModeloComposicion): CambioComposicion | null {
   const salidas: Record<string, CambioSalidaComposicion | null> = {};
@@ -687,7 +763,7 @@ export function cambioDeModelo(actual: ModeloComposicion, deseado: ModeloComposi
       if (a.activoBajo !== d.activoBajo) cambio.activo_bajo = d.activoBajo;
       if (a.pin !== d.pin) cambio.pin = d.pin;
       if (a.pinPulso !== d.pinPulso) cambio.pin_pulso = d.pinPulso;
-      if (!fija && a.instalada !== d.instalada) cambio.instalada = d.instalada;
+      if ((!fija || deseado.piezasAusentes) && a.instalada !== d.instalada) cambio.instalada = d.instalada;
     }
     if (Object.keys(cambio).length > 0) salidas[d.id] = cambio;
   }
@@ -696,6 +772,7 @@ export function cambioDeModelo(actual: ModeloComposicion, deseado: ModeloComposi
   const sensores: NonNullable<CambioComposicion["sensores"]> = {};
   if (actual.deposito !== deseado.deposito) sensores.deposito = { pin: deseado.deposito };
   if (actual.sustrato !== deseado.sustrato) sensores.sustrato = { pin: deseado.sustrato };
+  if (deseado.piezasAusentes && llevaScd40(actual) !== llevaScd40(deseado)) sensores.scd40 = { instalado: llevaScd40(deseado) };
   if (Object.keys(sensores).length > 0) cuerpo.sensores = sensores;
   const i2c: NonNullable<CambioComposicion["i2c"]> = {};
   if (actual.sda !== deseado.sda) i2c.sda = deseado.sda;
@@ -706,7 +783,9 @@ export function cambioDeModelo(actual: ModeloComposicion, deseado: ModeloComposi
 
 /**
  * `GET /api/composicion` de un modelo (lo usa el simulador). `pwmEnPines` dice qué salidas se
- * regulan ahora mismo (lo configurado al arrancar); `instaladaFija` la del calentador.
+ * regulan ahora mismo (lo configurado al arrancar); `calentadorInstalado`, el ajuste. Sin
+ * `piezasAusentes` en el modelo, los atomizadores y el ventilador de siempre salen siempre
+ * instalados y no hay `sensores.scd40`, como en un firmware anterior al 0.31.0.
  */
 export function modeloAJson(
   m: ModeloComposicion,
@@ -723,7 +802,7 @@ export function modeloAJson(
       admite_pwm: admitePwm(s.conmutador, s.activoBajo),
       pwm: pwmEnPines(s.id),
       pin: s.pin,
-      instalada: s.id === "calentador" ? calentadorInstalado : fija ? true : s.instalada,
+      instalada: s.id === "calentador" ? calentadorInstalado : fija && !m.piezasAusentes ? true : s.instalada,
       funcion: s.funcion,
       fija,
       ...(s.funcion === "humedad" ? { pin_pulso: s.pinPulso } : {}),
@@ -731,16 +810,28 @@ export function modeloAJson(
   });
   return {
     salidas,
-    sensores: { deposito: { pin: m.deposito }, sustrato: { pin: m.sustrato } },
+    sensores: {
+      deposito: { pin: m.deposito },
+      sustrato: { pin: m.sustrato },
+      ...(m.piezasAusentes ? { scd40: { instalado: llevaScd40(m) } } : {}),
+    },
     i2c: { sda: m.sda, scl: m.scl },
     limites: { salidas: MAX_SALIDAS, pwm: MAX_PWM },
     funciones: [...funciones],
   };
 }
 
-/** Lo que se guarda en la NVS (`{"v":2,…}`, `serializar_composicion`) y en el archivo del simulador. */
+/**
+ * Lo que se guarda en la NVS (`{"v":2,…}`, `serializar_composicion`) y en el archivo del
+ * simulador. Con `piezasAusentes`, lo que la caja no lleva va en `ausentes` (los atomizadores,
+ * el ventilador y `scd40`; el calentador no: lo dicen los ajustes) y solo si falta algo: una
+ * composición con todo instalado se escribe igual que antes del 0.31.0.
+ */
 export function modeloParaGuardar(m: ModeloComposicion) {
   const fijas = m.salidas.slice(0, IDS_ACTUADOR.length);
+  const ausentes = m.piezasAusentes
+    ? [...fijas.filter((s) => s.id !== "calentador" && !s.instalada).map((s) => s.id), ...(llevaScd40(m) ? [] : ["scd40"])]
+    : [];
   return {
     v: 2 as const,
     conmutadores: Object.fromEntries(fijas.map((s) => [s.id, s.conmutador])),
@@ -755,6 +846,7 @@ export function modeloParaGuardar(m: ModeloComposicion) {
       instalada: s.instalada,
     })),
     sensores: { deposito: m.deposito, sustrato: m.sustrato, sda: m.sda, scl: m.scl },
+    ...(ausentes.length > 0 ? { ausentes } : {}),
   };
 }
 
@@ -762,15 +854,26 @@ export function modeloParaGuardar(m: ModeloComposicion) {
  * Lee la composición guardada: la `v:1` (solo conmutadores, pines de fábrica) o la `v:2`.
  * `null` si no se entiende o no pasa `validarModelo` (como `composicion_desde_texto`). La
  * polaridad de las cuatro de siempre no está aquí: es `activasBajo`.
+ *
+ * Con `piezasAusentes` (un firmware con esa capacidad) lee además la lista `ausentes` y toma
+ * del ajuste `calentador_instalado` si hay calentador, que la composición guardada no dice: si
+ * con él instalado su pin choca con otro (lo activó un firmware anterior), no vale. Sin ese
+ * argumento `ausentes` se ignora, como hace un firmware anterior: todo instalado.
  */
 export function leerModeloGuardado(
   v: unknown,
   activasBajo: readonly IdActuador[] = [],
   funciones: readonly string[] = FUNCIONES_BASICAS,
+  piezasAusentes?: { calentadorInstalado: boolean },
 ): ModeloComposicion | null {
   const conmutadores = leerComposicionGuardada(v);
   if (!conmutadores) return null;
   const m = modeloDeFabrica(conmutadores, activasBajo);
+  if (piezasAusentes) {
+    m.piezasAusentes = true;
+    m.scd40Instalado = true;
+    m.salidas[IDS_ACTUADOR.indexOf("calentador")].instalada = piezasAusentes.calentadorInstalado;
+  }
   const o = v as Record<string, unknown>;
   const entero = (x: unknown): x is number => typeof x === "number" && Number.isInteger(x);
   if (esObjetoPlano(o.fijas)) {
@@ -810,6 +913,18 @@ export function leerModeloGuardado(
       if (p === undefined) continue;
       if (!entero(p)) return null;
       m[k] = p;
+    }
+  }
+  if (piezasAusentes && o.ausentes !== undefined && o.ausentes !== null) {
+    if (!Array.isArray(o.ausentes)) return null;
+    for (const id of o.ausentes) {
+      if (typeof id !== "string") return null;
+      if (id === "scd40") m.scd40Instalado = false;
+      else if (id !== "calentador") {
+        const s = m.salidas.slice(0, IDS_ACTUADOR.length).find((x) => x.id === id);
+        if (s) s.instalada = false;
+      }
+      // Lo demás es de un firmware posterior: no es de lo que este conoce.
     }
   }
   return validarModelo(m, funciones).length === 0 ? m : null;

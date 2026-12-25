@@ -264,7 +264,7 @@ void diagnostico_a_json(const Diagnostico& diagnostico, JsonObject destino) {
 void estado_a_json(const Instantanea& estado, JsonObject destino) {
   uint32_t ahora = estado.uptime_s;
   bool sht45_ok = estado.sht45.ok(ahora);
-  bool scd40_ok = estado.scd40.ok(ahora);
+  bool scd40_ok = estado.scd40_instalado && estado.scd40.ok(ahora);
 
   destino["nombre"] = estado.nombre;
   destino["mac"] = estado.mac;
@@ -301,6 +301,7 @@ void estado_a_json(const Instantanea& estado, JsonObject destino) {
   }
 
   JsonObject scd40 = sensores["scd40"].to<JsonObject>();
+  scd40["instalado"] = estado.scd40_instalado;
   scd40["ok"] = scd40_ok;
   if (scd40_ok) {
     scd40["co2_ppm"] = estado.lectura_scd40.co2_ppm;
@@ -311,8 +312,12 @@ void estado_a_json(const Instantanea& estado, JsonObject destino) {
     scd40["temperatura_c"] = nullptr;
     scd40["humedad_pct"] = nullptr;
   }
-  edad_a_json(estado.scd40, ahora, scd40);
-  scd40["configurado"] = estado.scd40_configurado;
+  if (estado.scd40_instalado) {
+    edad_a_json(estado.scd40, ahora, scd40);
+  } else {
+    scd40["edad_s"] = nullptr;
+  }
+  scd40["configurado"] = estado.scd40_instalado && estado.scd40_configurado;
 
   // Sensor de nivel del depósito: `ok` es «hay agua»; sin sensor no se sabe y va null.
   JsonObject deposito = sensores["deposito"].to<JsonObject>();
@@ -380,7 +385,7 @@ void estado_a_json(const Instantanea& estado, JsonObject destino) {
   JsonArray fallos = destino["fallos"].to<JsonArray>();
   bus_a_json(estado, fallos);
   fallo_a_json(SHT45, estado.sht45, ahora, fallos);
-  fallo_a_json(SCD40, estado.scd40, ahora, fallos);
+  if (estado.scd40_instalado) fallo_a_json(SCD40, estado.scd40, ahora, fallos);
   deposito_a_json(estado, fallos);
   sustrato_a_json(estado, ahora, fallos);
   sin_efecto_a_json("atomizador_a", "El atomizador A no sube la humedad: revisa el agua del depósito",

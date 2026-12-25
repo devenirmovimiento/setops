@@ -6,8 +6,8 @@
 import { MAX_SALIDAS, PINES_LIBRES } from "@/lib/api-estacion/composicion";
 import { FUNCIONES_SALIDA, NOMBRES_FUNCION, esIdFijo, nombreSalida } from "@/lib/api-estacion/tipos";
 import { PIEZAS_CONMUTADOR, cargasDeFuncion, piezaDe, textoConsumo } from "@/lib/componentes/catalogo";
-import type { ErrorCampo } from "@/lib/cableado/configurador";
-import { pinSensor, type Configuracion, type PinSensor } from "@/lib/cableado/datos";
+import { CAMPO_SCD40, campoInstalada, type ErrorCampo } from "@/lib/cableado/configurador";
+import { conScd40, pinSensor, type Configuracion, type PinSensor } from "@/lib/cableado/datos";
 import { Boton } from "@/app/componentes/boton";
 import { Campo, CampoCasilla } from "@/app/componentes/campo";
 import { conRutaBase } from "@/lib/ruta-base";
@@ -61,7 +61,7 @@ export function FormularioConfigurador({
   const errorDe = (campo: string) => errores.filter((e) => e.campo === campo);
   return (
     <form method="get" action={conRutaBase("/referencia/cableado")} className="configurador" data-configurador>
-      <input type="hidden" name="e" value="1" />
+      <input type="hidden" name="e" value="2" />
       <input type="hidden" name="n" value={c.salidas.length} />
 
       {c.salidas.map((s, k) => {
@@ -104,9 +104,16 @@ export function FormularioConfigurador({
                 <Pin nombre={`u${k}`} etiqueta="GPIO del pulso (solo con el atomizador por pulso)" valor={s.pinPulso} errores={errores} vacio="Sin pulso" />
               ) : null}
             </div>
-            {s.id === "calentador" ? (
-              <CampoCasilla etiqueta="La caja lleva calentador">
-                <input id="cfg-x3" type="checkbox" name="x3" value="1" defaultChecked={s.instalada} />
+            {fija ? (
+              <CampoCasilla
+                etiqueta={s.id === "calentador" ? "La caja lleva calentador" : "La caja lleva esta salida"}
+                ayuda={
+                  s.instalada
+                    ? undefined
+                    : "No se compra, no se cablea y no se prueba, y su GPIO queda libre para otra salida."
+                }
+              >
+                <input id={`cfg-${campoInstalada(k)}`} type="checkbox" name={campoInstalada(k)} value="1" defaultChecked={s.instalada} />
               </CampoCasilla>
             ) : null}
             {!fija ? (
@@ -153,7 +160,14 @@ export function FormularioConfigurador({
         <CampoCasilla etiqueta="Sonda DS18B20 en el sustrato">
           <input id="cfg-so" type="checkbox" name="so" value="1" defaultChecked={c.sonda} />
         </CampoCasilla>
-        <p className="ayuda">El SHT45 y el SCD40 van siempre, en el bus I²C.</p>
+        <CampoCasilla etiqueta="La caja lleva sensor de CO₂ (SCD40)">
+          <input id={`cfg-${CAMPO_SCD40}`} type="checkbox" name={CAMPO_SCD40} value="1" defaultChecked={conScd40(c)} />
+        </CampoCasilla>
+        <p className="ayuda">
+          El SHT45 va siempre, en el bus I²C; el SCD40, salvo en una caja que no regula el CO₂ (un propagador de
+          esquejes, una bandeja de brotes). Una caja sin atomizadores, sin ventilador o sin SCD40 pide el firmware
+          0.31.0 o posterior.
+        </p>
         <div className="campos">
           {pinesSensor.map(([nombre, pin, etiqueta]) => (
             <Pin key={nombre} nombre={nombre} etiqueta={etiqueta} valor={pinSensor(c, pin)} errores={errores} />

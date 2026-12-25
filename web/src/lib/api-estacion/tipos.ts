@@ -161,6 +161,13 @@ export const CAPACIDADES = {
    * el portal, con la actual (firmware 0.30.0).
    */
   cambiar_clave: "cambiar_clave",
+  /**
+   * Piezas que la caja no lleva (firmware 0.31.0): `PUT /api/composicion` admite `instalada`
+   * también en las cuatro salidas de siempre y `sensores.scd40.instalado`, y `/api/estado` trae
+   * `sensores.scd40.instalado`. Lo no instalado no se conmuta, no da fallo y deja libre su pin.
+   * Qué lleva una caja, para la web: `piezasDeLaCaja` (`src/lib/piezas-caja.ts`).
+   */
+  piezas_ausentes: "piezas_ausentes",
 } as const;
 
 /** Rango de `referencia_ppm` en `POST /api/calibracion/co2`. */
@@ -181,6 +188,12 @@ export interface LecturaSht45 {
 }
 
 export interface LecturaScd40 {
+  /**
+   * `false` si la caja se declaró sin SCD40 (capacidad `piezas_ausentes`): entonces `ok` es
+   * `false`, las lecturas van a `null` y no hay fallo `scd40`. Falta en los firmwares
+   * anteriores, donde la caja lo lleva siempre.
+   */
+  instalado?: boolean;
   ok: boolean;
   co2_ppm: number | null;
   temperatura_c: number | null;
@@ -879,7 +892,10 @@ export const CONEXIONES_SENSOR = { i2c: "i2c", digital: "digital", un_hilo: "un_
 
 /** Un sensor en `GET /api/placa`. */
 export interface SensorPlaca {
-  /** La caja lo lleva: siempre el SHT45 y el SCD40; los opcionales, según su ajuste. */
+  /**
+   * La caja lo lleva: siempre el SHT45; el SCD40, salvo que se declare sin él (capacidad
+   * `piezas_ausentes`); los opcionales, según su ajuste.
+   */
   instalado: boolean;
   /**
    * La placa lo ve conectado. `null` si no se puede saber: un flotador (es un contacto),
@@ -928,7 +944,11 @@ export interface SalidaComposicion {
   /** Se regula por PWM ahora mismo (lo configurado al arrancar). */
   pwm: boolean;
   pin: number;
-  /** La caja la lleva (el calentador, según `calentador_instalado`). */
+  /**
+   * La caja la lleva. El calentador, según `calentador_instalado` (es el mismo dato); con la
+   * capacidad `piezas_ausentes`, cualquiera de las cuatro de siempre puede no estar, y entonces
+   * su `pin` es solo el que tomaría al volver a instalarla: no lo usa nadie y está libre.
+   */
   instalada: boolean;
   /**
    * Qué hace. Los firmwares de la fase 1 del 0.21.0 no lo mandan: la web la deduce del id de
@@ -945,6 +965,8 @@ export interface SalidaComposicion {
 export interface SensoresComposicion {
   deposito: { pin: number };
   sustrato: { pin: number };
+  /** Si la caja lleva el SCD40. Solo con la capacidad `piezas_ausentes`. */
+  scd40?: { instalado: boolean };
 }
 
 /**
@@ -972,7 +994,7 @@ export interface CambioSalidaComposicion {
   pin?: number;
   /** Capacidad `composicion_pines`; solo las de `humedad`. `null` lo quita. */
   pin_pulso?: number | null;
-  /** Capacidad `salidas_extra`; solo las añadidas. */
+  /** Capacidad `salidas_extra`, las añadidas; con `piezas_ausentes`, también las cuatro de siempre. */
   instalada?: boolean;
   /** Obligatoria al crear una salida (capacidad `salidas_extra`); no cambia nunca. */
   funcion?: FuncionSalida;
@@ -984,7 +1006,8 @@ export interface CambioSalidaComposicion {
  */
 export type CambioComposicion = {
   salidas?: Record<string, CambioSalidaComposicion | null>;
-  sensores?: { deposito?: { pin: number }; sustrato?: { pin: number } };
+  /** `scd40.instalado`, solo con la capacidad `piezas_ausentes`. */
+  sensores?: { deposito?: { pin: number }; sustrato?: { pin: number }; scd40?: { instalado: boolean } };
   i2c?: { sda?: number; scl?: number };
 };
 

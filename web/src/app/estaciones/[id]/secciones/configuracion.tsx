@@ -10,6 +10,7 @@ import { nombreReglaCallada } from "@/lib/alertas-calladas";
 import { estadoClaveDelPanel } from "@/lib/clave-caja";
 import { PLAZAS } from "@/lib/cultivos";
 import { listarEstaciones } from "@/lib/estaciones";
+import { llevaCo2 } from "@/lib/piezas-caja";
 import { listarZonas } from "@/lib/zonas";
 import { Ayuda, EstadoVacio, Seccion } from "../../../componentes/compartidos";
 import { FormularioPlazas } from "../../../componentes/formularios-cultivo";
@@ -114,6 +115,7 @@ export const PINTORES_CONFIGURACION: Pintores<"consignas" | "funciones" | "plaza
         {...(composicion ? { composicion } : {})}
         {...(ctx.vivo.estado?.autoajuste ? { autoajuste: ctx.vivo.estado.autoajuste } : {})}
         {...(ctx.vivo.estado?.sensores.sustrato ? { sustrato: ctx.vivo.estado.sensores.sustrato } : {})}
+        conCo2={llevaCo2(ctx.vivo.estado)}
         sensorConfigurado={ctx.vivo.estado?.sensores.scd40.configurado}
       />
     );

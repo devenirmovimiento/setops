@@ -170,9 +170,19 @@ void controlar(uint32_t ahora_ms) {
                                                       setops::correccion_sht45(ajustes));
   entradas.temperatura_c = sht45.temperatura_c;
   entradas.humedad_pct = sht45.humedad_pct;
-  entradas.scd40_ok = bus_sensores::seguimiento_scd40().ok(entradas.ahora_s);
+  // Lo que la caja no lleva (composición del arranque): ni se conmuta ni se espera.
+  const setops::Composicion& montada_lazo = salidas::composicion();
+  entradas.scd40_instalado = montada_lazo.scd40_instalado;
+  entradas.scd40_ok = entradas.scd40_instalado &&
+                      bus_sensores::seguimiento_scd40().ok(entradas.ahora_s);
   entradas.co2_ppm = bus_sensores::lectura_scd40().co2_ppm;
-  entradas.calentador_instalado = ajustes.calentador_instalado;
+  entradas.atomizador_a_instalado = montada_lazo.salidas[0].instalada;
+  entradas.atomizador_b_instalado = montada_lazo.salidas[1].instalada;
+  entradas.ventilador_instalado = montada_lazo.salidas[setops::INDICE_VENTILADOR].instalada;
+  // El calentador se puede quitar en marcha (PUT /api/ajustes); ponerlo, solo si su pin se
+  // configuró al arrancar (si no, la placa se reinicia: guardar_ajustes).
+  entradas.calentador_instalado = ajustes.calentador_instalado &&
+                                  salidas::configurada(setops::INDICE_CALENTADOR);
   // Con la salida en relé no hay PWM: el estado dice el 100 % que gira de verdad.
   entradas.ventilador_potencia_pct =
       salidas::ventilador_regulable() ? ajustes.ventilador_potencia_pct : 100;
@@ -260,6 +270,7 @@ setops::Instantanea instantanea() {
   foto.scd40_configurado = bus_sensores::scd40_configurado();
   foto.bus = bus_sensores::diagnostico_bus();
   const setops::Composicion& montada = salidas::composicion();
+  foto.scd40_instalado = montada.scd40_instalado;
   foto.bus_pin_sda = montada.pin_sda;
   foto.bus_pin_scl = montada.pin_scl;
   foto.deposito_instalado = deposito.instalado();
@@ -275,7 +286,8 @@ setops::Instantanea instantanea() {
   setops::EstadoActuador* fijas[setops::SALIDAS_FIJAS] = {&foto.atomizador_a, &foto.atomizador_b,
                                                           &foto.ventilador, &foto.calentador};
   for (int i = 0; i < setops::SALIDAS_FIJAS; i++) {
-    fijas[i]->pin = montada.salidas[i].pin;
+    // Lo no instalado no tiene pin: el grupo `salida` no sale.
+    fijas[i]->pin = fijas[i]->instalado ? montada.salidas[i].pin : -1;
     fijas[i]->activo_bajo = salidas::activa_bajo(i);
     fijas[i]->funcion = setops::id_funcion(setops::FUNCIONES_FIJAS[i]);
   }
@@ -350,7 +362,9 @@ setops::FichaPlaca ficha_placa() {
   ficha.sht45.responde = bus_sensores::seguimiento_sht45().ok(ficha.ahora_s);
   ficha.sht45.serie = bus_sensores::serie_sht45();
   setops::rellenar_fallos(bus_sensores::seguimiento_sht45(), ficha.sht45);
-  ficha.scd40.responde = bus_sensores::seguimiento_scd40().ok(ficha.ahora_s);
+  ficha.scd40.instalado = montada.scd40_instalado;
+  ficha.scd40.responde =
+      ficha.scd40.instalado && bus_sensores::seguimiento_scd40().ok(ficha.ahora_s);
   ficha.scd40.serie = bus_sensores::serie_scd40();
   setops::rellenar_fallos(bus_sensores::seguimiento_scd40(), ficha.scd40);
   ficha.deposito.instalado = deposito.instalado();
@@ -372,9 +386,9 @@ setops::FichaPlaca ficha_placa() {
     salida.pwm = salidas::regulable(i, &salida.canal);
     salida.conmutador = setops::id_conmutador(configurada.conmutador);
     salida.funcion = setops::id_funcion(configurada.funcion);
-    salida.instalado = i == setops::INDICE_CALENTADOR ? ajustes.calentador_instalado
-                       : i < setops::SALIDAS_FIJAS    ? true
-                                                      : configurada.instalada;
+    salida.instalado = i == setops::INDICE_CALENTADOR
+                           ? ajustes.calentador_instalado && salidas::configurada(i)
+                           : configurada.instalada;
   };
   rellenar(0, ficha.atomizador_a);
   rellenar(1, ficha.atomizador_b);
@@ -398,6 +412,7 @@ setops::FichaPlaca ficha_placa() {
   for (int i = 0; i < montada.cuantas; i++) {
     const setops::SalidaConfigurada& salida = montada.salidas[i];
     if (salida.funcion != setops::Funcion::Humedad || salida.pin_pulso < 0) continue;
+    if (i < setops::SALIDAS_FIJAS && !salida.instalada) continue;
     ficha.reservados.push_back(
         {salida.pin_pulso, i == 0   ? std::string(setops::uso_pin::BOTON_ATOMIZADOR_A)
                            : i == 1 ? std::string(setops::uso_pin::BOTON_ATOMIZADOR_B)
@@ -476,7 +491,8 @@ void setup() {
   uint8_t polaridad_arranque = almacen::leer_polaridad();
   setops::Ajustes ajustes_arranque = almacen::leer_ajustes();
   setops::ComposicionArranque composicion_arranque =
-      almacen::leer_composicion(polaridad_arranque, ajustes_arranque.ventilador_potencia_pct);
+      almacen::leer_composicion(polaridad_arranque, ajustes_arranque.ventilador_potencia_pct,
+                                ajustes_arranque.calentador_instalado);
   salidas::iniciar(polaridad_arranque, composicion_arranque.composicion);
   composicion_invalida = composicion_arranque.invalida;
   pinMode(PIN_BOTON_PORTAL, INPUT_PULLUP);
@@ -583,6 +599,11 @@ void setup() {
   entorno.guardar_ajustes = [](const setops::Ajustes& nuevos) {
     if (!almacen::guardar_ajustes(nuevos)) return false;
     if (nuevos.salidas_activas_bajo != salidas::polaridad()) servidor::programar_reinicio();
+    // Un calentador que no estaba al arrancar no tiene el pin configurado: se instala
+    // reiniciando, como una salida añadida.
+    if (nuevos.calentador_instalado && !salidas::configurada(setops::INDICE_CALENTADOR)) {
+      servidor::programar_reinicio();
+    }
     return true;
   };
   entorno.composicion = &composicion;
@@ -607,9 +628,6 @@ void setup() {
   entorno.salidas_composicion = [](const setops::Composicion& guardada,
                                    setops::SalidaComposicion* lista) {
     for (int i = 0; i < guardada.cuantas && i < setops::MAX_SALIDAS; i++) {
-      lista[i].instalada = i == setops::INDICE_CALENTADOR ? ajustes.calentador_instalado
-                           : i < setops::SALIDAS_FIJAS    ? true
-                                                          : guardada.salidas[i].instalada;
       int montada = setops::indice_salida(salidas::composicion(), guardada.salidas[i].id);
       lista[i].pwm = salidas::regulable(montada);
     }
@@ -676,7 +694,8 @@ void setup() {
   entorno.ota = actualizador::info();
 
   bus_sensores::iniciar(uptime_s(), salidas::composicion().pin_sda,
-                        salidas::composicion().pin_scl);
+                        salidas::composicion().pin_scl, salidas::composicion().scd40_instalado);
+  if (!salidas::composicion().scd40_instalado) Serial.println("[sensores] Caja sin SCD40");
   bus_sensores::configurar_scd40(config_scd40());
   // Primer ciclo, todavía sin lecturas: empieza la renovación de aire y nada más (fuera
   // de servicio, ni eso).

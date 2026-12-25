@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { redirect } from "next/navigation";
+import { estacionConCo2 } from "@/lib/co2-historico";
 import { listarCultivos } from "@/lib/cultivos";
 import {
   ESTILOS_SERIE,
@@ -40,7 +41,7 @@ import { EnlacePanel, PanelDerecho, panelPedido } from "../componentes/panel-der
 import { GraficaExplorador } from "../componentes/grafica-explorador";
 import { ExplicacionMicelio } from "../componentes/micelio";
 import { SeccionActividad } from "./actividad";
-import { SeccionPatrones } from "./patrones";
+import { SeccionPatrones, SinSensorCo2 } from "./patrones";
 import { cargarVista } from "@/lib/vista-activa";
 import { Boton, BotonEnlace } from "@/app/componentes/boton";
 import { SelectorSegmentado } from "@/app/componentes/selector-segmentado";
@@ -107,6 +108,10 @@ export default async function Graficas({ searchParams }: { searchParams: Promise
   const paso = (a: Ventana | null, activo: boolean) => (a && activo ? enlaceExplorador(estado, { zoom: a }) : null);
   const consulta = consultaExplorador(estado);
   const variasCajas = series.length > 1;
+  // Las cajas sin sensor de CO₂ (y sin datos de cuando lo llevaran) no salen en su gráfica, ni
+  // en la del micelio, que se calcula con él.
+  const seriesDe = (m: IdSerie) => (m === "co2" || m === "micelio" ? series.filter((s) => estacionConCo2(s.estacion.id, s.puntos.some((p) => magnitudDe(m).valor(p) !== null))) : series);
+  const sinSensorCo2 = estado.magnitudes.some((m) => series.length > 0 && seriesDe(m).length === 0);
   // Con una sola gráfica en la página, su dibujo panorámico: en un monitor ancho llena la fila.
   const unaSola = estado.magnitudes.length * (estado.modo === "juntas" ? 1 : series.length) === 1;
   // Con una gráfica por caja, las de una misma magnitud comparten escala: lo que abarcan todas.
@@ -188,15 +193,17 @@ export default async function Graficas({ searchParams }: { searchParams: Promise
             </ExplicacionMicelio>
           ) : null}
 
+          {sinSensorCo2 ? <SinSensorCo2 /> : null}
+
           <div className="graficas series-explorador" data-graficas="series">
             {estado.magnitudes.flatMap((m): ReactNode[] =>
-              estado.modo === "juntas"
+              seriesDe(m).length === 0 ? [] : estado.modo === "juntas"
                 ? [
                     <GraficaExplorador
                       key={m}
                       id={idDeGrafica(m)}
                       magnitud={m}
-                      series={series.map((s) => ({ nombre: s.estacion.nombre, indice: s.indice, puntos: s.puntos }))}
+                      series={seriesDe(m).map((s) => ({ nombre: s.estacion.nombre, indice: s.indice, puntos: s.puntos }))}
                       visible={visible}
                       cubo_s={resolucion.cubo_s}
                       zona={zona}
@@ -207,7 +214,7 @@ export default async function Graficas({ searchParams }: { searchParams: Promise
                       sola={unaSola}
                     />,
                   ]
-                : series.map((s) => (
+                : seriesDe(m).map((s) => (
                     <GraficaExplorador
                       key={`${m}-${s.estacion.id}`}
                       id={`${idDeGrafica(m)}-${s.estacion.id}`}

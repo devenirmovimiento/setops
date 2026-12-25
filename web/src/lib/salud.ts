@@ -360,6 +360,11 @@ export interface OpcionesSalud {
    * es un hueco abierto; sin ella (o sin saberlo), su periodo acaba en su último dato.
    */
   sustratoInstalado?: boolean | null;
+  /**
+   * `false` si la caja declara que no lleva SCD40: si tiene datos de cuando lo llevaba, su
+   * periodo acaba en el último; si no, no sale.
+   */
+  scd40Instalado?: boolean | null;
   /** Las estaciones entre las que comparar; por defecto, todas las dadas de alta. */
   estaciones?: readonly Pick<Estacion, "id" | "nombre">[];
 }
@@ -418,8 +423,13 @@ export function leerSalud(estacionId: number, opciones: OpcionesSalud = {}): Sal
   const filasDe = (campo: "sht45" | "scd40" | "sustrato"): FilaSensor[] => filas.map((f) => ({ ts: f.ts, valida: f[campo] === 1 }));
   const sensores: SaludSensor[] = [
     saludDeSensor("sht45", filasDe("sht45"), hasta, cuentas.get("sht45")),
-    saludDeSensor("scd40", filasDe("scd40"), hasta, cuentas.get("scd40")),
   ];
+  const sinScd40 = opciones.scd40Instalado === false;
+  const ultimaCo2 = sinScd40 ? filas.findLastIndex((f) => f.scd40 === 1) : filas.length - 1;
+  if (!sinScd40) sensores.push(saludDeSensor("scd40", filasDe("scd40"), hasta, cuentas.get("scd40")));
+  else if (ultimaCo2 >= 0) {
+    sensores.push(saludDeSensor("scd40", filasDe("scd40").slice(0, ultimaCo2 + 1), filas[ultimaCo2].ts, cuentas.get("scd40")));
+  }
   // La sonda del sustrato es opcional: solo cuenta desde su primer dato y, si la caja ya
   // no la lleva (o no se sabe), hasta el último. Sin ningún dato en el periodo, no sale.
   const primera = filas.findIndex((f) => f.sustrato === 1);
@@ -445,7 +455,9 @@ export function leerSalud(estacionId: number, opciones: OpcionesSalud = {}): Sal
   const propias = otras.length > 0 ? leerHorasComparables(estacionId, desde, hasta, db) : [];
   const comparaciones = otras.map((otra) => ({
     otra: { id: otra.id, nombre: otra.nombre },
-    variables: compararHoras(propias, leerHorasComparables(otra.id, desde, hasta, db)),
+    variables: compararHoras(propias, leerHorasComparables(otra.id, desde, hasta, db)).filter(
+      (v) => !(sinScd40 && v.variable === "co2" && v.horas === 0),
+    ),
   }));
 
   return {
@@ -473,7 +485,7 @@ export function saludDeLaPlaca(estacionId: number, opciones: Omit<OpcionesSalud,
   const db = opciones.db ?? dbCompartida();
   let porEstacion = cache.get(db);
   if (!porEstacion) cache.set(db, (porEstacion = new Map()));
-  const clave = `${estacionId}:${String(opciones.sustratoInstalado ?? null)}`;
+  const clave = `${estacionId}:${String(opciones.sustratoInstalado ?? null)}:${String(opciones.scd40Instalado ?? null)}`;
   const ahora = Date.now();
   const guardada = porEstacion.get(clave);
   if (guardada && guardada.caduca > ahora) return guardada.salud;
