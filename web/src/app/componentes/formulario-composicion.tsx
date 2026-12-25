@@ -122,7 +122,7 @@ export function FormularioComposicion({
   /** Dónde se activa el flotador del depósito («Instalación»), para la bomba de rellenado. */
   rutaInstalacion?: string;
 }) {
-  const [resultado, accion, enviando] = useAccionFormulario<EstadoAccionComposicion>(cambiarComposicion);
+  const [resultado, accion, enviando] = useAccionFormulario<EstadoAccionComposicion>(cambiarComposicion, { casillasControladas: true });
   const [confirmado, setConfirmado] = useState(false);
   const { base, valores, setValores, valoresBase, modificado } = useBaseEditable<Base, ValoresCompletos>(
     { composicion, piezas },

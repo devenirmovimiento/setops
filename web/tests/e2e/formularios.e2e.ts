@@ -259,6 +259,24 @@ describe.skipIf(!navegador)("los formularios no pierden lo escrito cuando el ser
   });
 });
 
+describe.skipIf(!navegador)("las casillas de los formularios de la caja tras aplicar", () => {
+  it("una casilla marcada sigue marcada y no se deshace al aplicar otra cosa después", { timeout: 60_000 }, async () => {
+    const p = await abrir(`/estaciones/${caja1}/configuracion`);
+    const f = p.locator("form").filter({ has: p.locator("#ajuste-altitud") });
+    const casilla = f.locator('[name="deposito_sensor"]');
+    expect(await casilla.isChecked()).toBe(false);
+    await casilla.check();
+    await f.getByRole("button", { name: "Aplicar a la estación" }).click();
+    await mensaje(f, "bien").waitFor();
+    expect(await casilla.isChecked()).toBe(true);
+    await f.locator("#ajuste-altitud").fill("650");
+    await f.getByRole("button", { name: "Aplicar a la estación" }).click();
+    await expect.poll(() => e.estaciones.caja1.sim.estacion.ajustes.altitud_m, { timeout: 10_000 }).toBe(650);
+    expect(e.estaciones.caja1.sim.estacion.ajustes.deposito_sensor).toBe(true);
+    await p.close();
+  });
+});
+
 describe.skipIf(!navegador)("la barra de «Aplicar a la estación» (barra-aplicar.tsx)", () => {
   it("a 390 px, con un cambio en las consignas queda a la vista sin desplazarse y sin tapar la navegación de abajo; al deshacer, vuelve a su sitio", { timeout: 60_000 }, async () => {
     const movil = await navegador!.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, locale: "es-ES" });
