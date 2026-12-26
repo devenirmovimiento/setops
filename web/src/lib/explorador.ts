@@ -1,12 +1,21 @@
 // Explorador de gráficas (/graficas): la parte que no toca la base de datos. Qué magnitudes
-// hay y cómo sale cada una de un punto del histórico, el estado de la página (que va entero
-// en la dirección, para poder compartirla), la resolución que toca a cada rango, el
-// acercamiento (zoom), las marcas y la tabla alternativa. Sin
-// dependencias de Node ni de React: lo usan el servidor, la capa cliente y los tests. Lo
-// que lee de la base (y el CSV de lo que se ve) está en src/lib/explorador-datos.ts.
+// hay (las del registro, src/lib/magnitudes.ts, y la actividad de las salidas) y cómo sale cada
+// una de un punto del histórico, el estado de la página (que va entero en la dirección, para
+// poder compartirla), la resolución que toca a cada rango, el acercamiento (zoom), las marcas y
+// la tabla alternativa. Sin dependencias de Node ni de React: lo usan el servidor, la capa
+// cliente y los tests. Lo que lee de la base (y el CSV de lo que se ve) está en
+// src/lib/explorador-datos.ts.
 
 import type { PuntoSerie } from "./grafica";
 import type { CampoExtremos, PuntoHistorico, RangoHistorico } from "./historico";
+import {
+  CLAVES_MAGNITUD,
+  CLAVES_REGULADAS,
+  REGISTRO_MAGNITUDES,
+  type ClaveCalculada,
+  type ClaveMagnitud,
+  type ColumnaConsigna,
+} from "./magnitudes";
 import { puntoRocio_c, vpd_kPa } from "./psicrometria";
 import { partesLocales } from "./zona-horaria";
 import { formatoFecha } from "./fechas";
@@ -61,8 +70,8 @@ export interface Magnitud {
   columna: string;
   /** Consigna que se dibuja de fondo, si la magnitud la tiene. */
   consigna:
-    | { tipo: "banda"; objetivo: CampoHistorico; banda: CampoHistorico }
-    | { tipo: "maximo"; maximo: CampoHistorico }
+    | { tipo: "banda"; objetivo: ColumnaConsigna; banda: ColumnaConsigna }
+    | { tipo: "maximo"; maximo: ColumnaConsigna }
     | { tipo: "ninguna" };
   /** De qué sale: de un campo del histórico o de un cálculo con varios. */
   valor: (p: PuntoHistorico) => number | null;
@@ -85,89 +94,36 @@ const actividad = (titulo: string, columna: string, campo: CampoHistorico): Magn
   valor: (p) => (p[campo] === null ? null : (p[campo] as number) * 100),
 });
 
-/** Las magnitudes que se pueden elegir, en el orden en que salen. */
+/** Las que se calculan con varios campos del punto en vez de leer su columna. */
+const CALCULADAS: Record<ClaveCalculada, (p: PuntoHistorico) => number | null> = {
+  vpd: (p) => vpd_kPa(p.temperatura_c, p.humedad_pct),
+  rocio: (p) => puntoRocio_c(p.temperatura_c, p.humedad_pct),
+  // No es una columna del histórico: la añade `cargarExplorador` de `micelio_hora`.
+  micelio: (p) => p.micelio_ppm_min ?? null,
+};
+
+/** Una magnitud del registro (src/lib/magnitudes.ts) como serie del explorador. */
+function deRegistro(clave: ClaveMagnitud): Magnitud {
+  const { titulo, unidad, decimales, minimoRango, csv, consigna, columna } = REGISTRO_MAGNITUDES[clave];
+  const comun = { titulo, unidad, decimales, minimoRango, columna: csv.columna, consigna };
+  return columna === null ? { ...comun, valor: CALCULADAS[clave as ClaveCalculada] } : { ...comun, valor: (p) => p[columna], extremos: columna };
+}
+
+/** Las magnitudes que se pueden elegir, en el orden en que salen: las del registro y la actividad de las salidas. */
 export const MAGNITUDES = {
-  humedad: {
-    titulo: "Humedad relativa",
-    unidad: "%",
-    decimales: 1,
-    minimoRango: 10,
-    columna: "humedad_pct",
-    consigna: { tipo: "banda", objetivo: "hr_objetivo_pct", banda: "hr_banda_pct" },
-    valor: (p) => p.humedad_pct,
-    extremos: "humedad_pct",
-  },
-  temperatura: {
-    titulo: "Temperatura",
-    unidad: "°C",
-    decimales: 1,
-    minimoRango: 4,
-    columna: "temperatura_c",
-    consigna: { tipo: "banda", objetivo: "t_objetivo_c", banda: "t_banda_c" },
-    valor: (p) => p.temperatura_c,
-    extremos: "temperatura_c",
-  },
-  co2: {
-    titulo: "CO₂",
-    unidad: "ppm",
-    decimales: 0,
-    minimoRango: 200,
-    columna: "co2_ppm",
-    consigna: { tipo: "maximo", maximo: "co2_maximo_ppm" },
-    valor: (p) => p.co2_ppm,
-    extremos: "co2_ppm",
-  },
-  vpd: {
-    titulo: "Déficit de presión de vapor",
-    unidad: "kPa",
-    decimales: 2,
-    minimoRango: 0.2,
-    columna: "vpd_kpa",
-    consigna: { tipo: "ninguna" },
-    valor: (p) => vpd_kPa(p.temperatura_c, p.humedad_pct),
-  },
-  rocio: {
-    titulo: "Punto de rocío",
-    unidad: "°C",
-    decimales: 1,
-    minimoRango: 4,
-    columna: "punto_rocio_c",
-    consigna: { tipo: "ninguna" },
-    valor: (p) => puntoRocio_c(p.temperatura_c, p.humedad_pct),
-  },
-  sustrato: {
-    titulo: "Temperatura del sustrato",
-    unidad: "°C",
-    decimales: 1,
-    minimoRango: 4,
-    columna: "sustrato_c",
-    consigna: { tipo: "ninguna" },
-    valor: (p) => p.sustrato_c,
-    extremos: "sustrato_c",
-  },
-  // Velocidad de subida del CO₂ con el ventilador apagado (src/lib/micelio.ts): no es una
-  // columna del histórico, la añade `cargarExplorador` de `micelio_hora`.
-  micelio: {
-    titulo: "Actividad del micelio (subida del CO₂)",
-    unidad: "ppm/min",
-    decimales: 1,
-    minimoRango: 2,
-    columna: "micelio_ppm_min",
-    consigna: { tipo: "ninguna" },
-    valor: (p) => p.micelio_ppm_min ?? null,
-  },
+  ...(Object.fromEntries(CLAVES_MAGNITUD.map((c) => [c, deRegistro(c)])) as Record<ClaveMagnitud, Magnitud>),
   atomizador_a: actividad("Actividad del atomizador A", "atomizador_a_pct", "atomizador_a_on"),
   atomizador_b: actividad("Actividad del atomizador B", "atomizador_b_pct", "atomizador_b_on"),
   ventilador: actividad("Actividad del ventilador", "ventilador_pct", "ventilador_on"),
   calentador: actividad("Actividad del calentador", "calentador_pct", "calentador_on"),
-} as const satisfies Record<string, Magnitud>;
+} satisfies Record<string, Magnitud>;
 
 export type IdMagnitud = keyof typeof MAGNITUDES;
 
 export const IDS_MAGNITUD = Object.keys(MAGNITUDES) as IdMagnitud[];
 
 /** Las que salen si no se elige ninguna. */
-export const MAGNITUDES_POR_DEFECTO: readonly IdMagnitud[] = ["humedad", "temperatura", "co2"];
+export const MAGNITUDES_POR_DEFECTO: readonly IdMagnitud[] = CLAVES_REGULADAS;
 
 /** Las que son la actividad de una salida (se agrupan aparte en el formulario). */
 export const MAGNITUDES_DE_SALIDA: readonly IdMagnitud[] = ["atomizador_a", "atomizador_b", "ventilador", "calentador"];
@@ -273,13 +229,7 @@ export function nombreCortoSerie(serie: IdSerie): string {
 
 /** Cada magnitud en una o dos palabras, para los ajustes rápidos (el título entero va en el panel). */
 const MAGNITUDES_CORTAS: Record<IdMagnitud, string> = {
-  humedad: "Humedad",
-  temperatura: "Temperatura",
-  co2: "CO₂",
-  vpd: "VPD",
-  rocio: "Punto de rocío",
-  sustrato: "Sustrato",
-  micelio: "Micelio",
+  ...(Object.fromEntries(CLAVES_MAGNITUD.map((c) => [c, REGISTRO_MAGNITUDES[c].corto])) as Record<ClaveMagnitud, string>),
   atomizador_a: "Atomizador A",
   atomizador_b: "Atomizador B",
   ventilador: "Ventilador",

@@ -39,7 +39,7 @@ import {
 } from "@/lib/grafica";
 import type { PuntoHistorico } from "@/lib/historico";
 import { escalaFranjaComun, estadoMedida, indicadorFranja, type EscalaFranja } from "@/lib/medida";
-import { llevaCo2 } from "@/lib/piezas-caja";
+import { MEDIDAS_TARJETA, llevaMagnitud, type MedidaTarjeta } from "@/lib/magnitudes";
 import type { Magnitud } from "@/lib/portada";
 import type { Conexion, EstadoVivo } from "@/lib/recolector";
 import { rutaSeccion } from "@/lib/secciones-estacion";
@@ -52,7 +52,7 @@ import { MarcoGrafica } from "./marco-grafica";
 import { IndicadorFranja } from "./medida";
 import { EjeX, EjeY, Leyenda, MuestraTrazo, SerieLinea, SinDatos, TablaGrafica } from "./primitivas-grafica";
 import { InsigniaFueraDeServicio } from "./seccion-servicio";
-import { ListaSalidas, MEDIDAS, MedidasPrincipales } from "./tarjeta-estado";
+import { ListaSalidas, MedidasPrincipales } from "./tarjeta-estado";
 import { Tarjeta } from "./tarjeta";
 import { conRutaBase } from "@/lib/ruta-base";
 import { PARAMETRO_ZONA } from "@/lib/zonas";
@@ -70,14 +70,9 @@ function consignasDe(c: CajaComparada): Consignas | null {
   return c.vivo.estado && !fueraDeServicio(c.vivo.estado) ? (c.vivo.consignas ?? null) : null;
 }
 
-/** Si la caja mide eso: todo, menos el CO₂ de una que no lleva SCD40. */
-function mide(c: CajaComparada, magnitud: Magnitud): boolean {
-  return magnitud !== "co2" || llevaCo2(c.vivo.estado);
-}
-
 /** Las medidas que tiene alguna de las cajas comparadas. */
 function medidasComunes(cajas: readonly CajaComparada[]) {
-  return MEDIDAS.filter((m) => cajas.length === 0 || cajas.some((c) => mide(c, m.magnitud)));
+  return MEDIDAS_TARJETA.filter((m) => cajas.length === 0 || cajas.some((c) => llevaMagnitud(c.vivo.estado, m.magnitud)));
 }
 
 /** Las casillas para elegir qué cajas se comparan: solo si hay más de las que caben de una vez o de dos. */
@@ -117,7 +112,7 @@ type EscalasComunes = Partial<Record<Magnitud, EscalaFranja | null>>;
 /** Las escalas comunes de las tres medidas: las de las consignas de todas las cajas que se comparan. */
 function escalasComunes(cajas: readonly CajaComparada[]): EscalasComunes {
   const consignas = cajas.map(consignasDe);
-  return Object.fromEntries(MEDIDAS.map((m) => [m.magnitud, escalaFranjaComun(m.magnitud, consignas)])) as EscalasComunes;
+  return Object.fromEntries(MEDIDAS_TARJETA.map((m) => [m.magnitud, escalaFranjaComun(m.magnitud, consignas)])) as EscalasComunes;
 }
 
 /**
@@ -155,7 +150,7 @@ export function FranjasCajas({ cajas, escalas = escalasComunes(cajas) }: { cajas
               </span>
             ) : estado ? (
               medidas.map((m) => {
-                if (!mide(c, m.magnitud)) {
+                if (!llevaMagnitud(c.vivo.estado, m.magnitud)) {
                   return (
                     <span key={m.magnitud} data-franja-magnitud={m.magnitud} data-sin-sensor>
                       <span className="meta">
@@ -256,7 +251,7 @@ export function GraficaUltimaHoraCajas({
   zona,
 }: {
   cajas: readonly CajaComparada[];
-  medida: (typeof MEDIDAS)[number];
+  medida: MedidaTarjeta;
   desde_s: number;
   hasta_s: number;
   zona: string;
@@ -264,7 +259,7 @@ export function GraficaUltimaHoraCajas({
   // Una caja que no mide esto no tiene línea; las demás conservan su trazo (`i`).
   const series = cajas
     .map((c, i) => ({ c, i, puntos: serieUltimaHora(c.historico ?? [], medida.magnitud, desde_s, hasta_s) }))
-    .filter((s) => mide(s.c, medida.magnitud));
+    .filter((s) => llevaMagnitud(s.c.vivo.estado, medida.magnitud));
   const valores = series.flatMap((s) => s.puntos.flatMap((p) => (p.v === null ? [] : [p.v])));
   const conDatos = valores.length > 0;
   const y = escalaY(valores, medida.minimoRango);

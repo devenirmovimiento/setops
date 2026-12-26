@@ -41,6 +41,7 @@ vi.mock("@/lib/recolector", async (original) => {
 });
 
 import { PanelEstacion } from "@/app/estaciones/[id]/panel";
+import Graficas from "@/app/graficas/page";
 import Pared from "@/app/pared/page";
 import { MotorAlertas, alertasActivas } from "@/lib/alertas";
 import { CONSIGNAS_DE_FABRICA } from "@/lib/api-estacion/consignas";
@@ -123,6 +124,26 @@ describe("las vistas de una caja sin SCD40, atomizadores ni ventilador", () => {
     expect(conCo2({ estacion_id: estacion.id, co2: { minutos: 0 } })).toBe(false);
     expect(conCo2({ estacion_id: estacion.id, co2: { minutos: 5 } })).toBe(true);
     expect(conCo2()).toBe(true);
+  });
+});
+
+describe("en «Gráficas», una caja sin el sensor de una magnitud no sale en la suya", () => {
+  const graficas = async (m: string) => renderToStaticMarkup(await Graficas({ searchParams: Promise.resolve({ m, modo: "separadas" }) }));
+
+  it("el sustrato: solo la caja con sonda; sin ninguna, lo dice en vez de una gráfica vacía", async () => {
+    const con = caja({ sondaSustrato: true }).estacion;
+    const sim = new EstacionSimulada({ nombre: "caja2" });
+    const sin = guardarEstacion(sim.info(), "10.0.0.10", "manual", db).estacion;
+    compartida.estados.set(sin.id, structuredClone(sim.estado()) as EstadoEstacion);
+    expect(sin.id).not.toBe(con.id);
+    const html = await graficas("sustrato");
+    expect(html).toContain(`id="resumen-sustrato-${con.id}"`);
+    expect(html).not.toContain(`id="resumen-sustrato-${sin.id}"`);
+    expect(html).not.toContain("data-sin-sensor");
+    compartida.estados.set(con.id, structuredClone(sim.estado()) as EstadoEstacion);
+    const vacia = await graficas("sustrato");
+    expect(vacia).toContain("no lleva sonda del sustrato");
+    expect(vacia).not.toContain("resumen-sustrato");
   });
 });
 

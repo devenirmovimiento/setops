@@ -12,7 +12,7 @@ import {
   type UrgenciaPared,
 } from "@/lib/pared";
 import { contextoDe, ordenarSalidas } from "@/lib/explicacion";
-import type { Magnitud } from "@/lib/portada";
+import { MEDIDAS_TARJETA } from "@/lib/magnitudes";
 import { lineasDeTiempo, type LineaDeTiempo } from "@/lib/recetas";
 import { recolector, type Conexion } from "@/lib/recolector";
 import { inicioDelDia, tareasPendientes } from "@/lib/tareas";
@@ -33,13 +33,6 @@ import { conRutaBase } from "@/lib/ruta-base";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = { title: "Vista de pared" };
-
-/** Las tres medidas grandes de cada caja: en la pared, la HR sin decimales. */
-const MEDIDAS: { magnitud: Magnitud; titulo: string; campo: "humedad_pct" | "co2_ppm" | "temperatura_c"; unidad: string; decimales: number }[] = [
-  { magnitud: "humedad", titulo: "Humedad", campo: "humedad_pct", unidad: "%", decimales: 0 },
-  { magnitud: "co2", titulo: "CO₂", campo: "co2_ppm", unidad: "ppm", decimales: 0 },
-  { magnitud: "temperatura", titulo: "Temperatura", campo: "temperatura_c", unidad: "°C", decimales: 1 },
-];
 
 const TEXTO_CONEXION: Record<Conexion, string> = {
   conectada: "conectada",
@@ -70,14 +63,15 @@ function Medidas({ estado, consignas }: { estado: EstadoEstacion; consignas: Con
   const fuera = fueraDeServicio(estado);
   return (
     <GrupoMedidas columnas={1} tamano="enorme">
-      {medidasDeLaCaja(MEDIDAS, estado).map((m) => (
+      {medidasDeLaCaja(MEDIDAS_TARJETA, estado).map((m) => (
         <Medida
           key={m.magnitud}
           magnitud={m.magnitud}
           titulo={m.titulo}
           valor={estado.control[m.campo]}
           unidad={m.unidad}
-          decimales={m.decimales}
+          // En la pared, la humedad sin decimales: los de la minigráfica.
+          decimales={m.decimalesMini}
           consignas={fuera ? null : consignas}
           tamano="enorme"
           vivo

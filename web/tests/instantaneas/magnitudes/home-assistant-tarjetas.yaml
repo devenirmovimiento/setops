@@ -1,0 +1,53 @@
+type: vertical-stack
+cards:
+  - type: glance
+    title: "caja1"
+    entities:
+      - sensor.caja1_temperatura
+      - sensor.caja1_humedad
+      - sensor.caja1_co2
+      - sensor.caja1_vpd
+      - sensor.caja1_temperatura_del_sustrato
+  - type: history-graph
+    hours_to_show: 24
+    entities:
+      - sensor.caja1_temperatura
+      - sensor.caja1_humedad
+      - sensor.caja1_co2
+  - type: entities
+    entities:
+      - binary_sensor.caja1_conectada
+      - sensor.caja1_cultivo
+      - sensor.caja1_fase
+      - sensor.caja1_proximo_cambio_de_fase
+      - binary_sensor.caja1_atomizador_a
+      - binary_sensor.caja1_atomizador_b
+      - binary_sensor.caja1_ventilador
+      - binary_sensor.caja1_calentador
+      - sensor.caja1_alertas_activas
+
+type: vertical-stack
+cards:
+  - type: glance
+    title: "caja2"
+    entities:
+      - sensor.caja2_temperatura
+      - sensor.caja2_humedad
+      - sensor.caja2_vpd
+  - type: history-graph
+    hours_to_show: 24
+    entities:
+      - sensor.caja2_temperatura
+      - sensor.caja2_humedad
+      - sensor.caja2_vpd
+  - type: entities
+    entities:
+      - binary_sensor.caja2_conectada
+      - sensor.caja2_cultivo
+      - sensor.caja2_fase
+      - sensor.caja2_proximo_cambio_de_fase
+      - binary_sensor.caja2_atomizador_a
+      - binary_sensor.caja2_atomizador_b
+      - binary_sensor.caja2_ventilador
+      - binary_sensor.caja2_calentador
+      - sensor.caja2_alertas_activas

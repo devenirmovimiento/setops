@@ -109,6 +109,7 @@ import {
   type TipoMantenimiento,
   type UmbralesMantenimiento,
 } from "./mantenimiento";
+import { CLAVES_REGULADAS, REGISTRO_MAGNITUDES, esClaveRegulada, limitesConsigna, medidasDe, type ClaveRegulada } from "./magnitudes";
 import { piezasDeLaCaja, type PiezasCaja } from "./piezas-caja";
 import { piezasDeEstacion } from "./piezas-estacion";
 import type { Conexion, EstadoVivo } from "./recolector";
@@ -118,9 +119,8 @@ import { revisarAntesDeRearmar, textoCausaBloqueo } from "./api-estacion/rellena
 export type ReglaAlerta =
   | "desconectada"
   | "fallo_sensor"
-  | "humedad"
-  | "temperatura"
-  | "co2"
+  /** Fuera de consigna: una por magnitud que la tiene (src/lib/magnitudes.ts). */
+  | ClaveRegulada
   | "tiempo_maximo"
   | "reinicio"
   | "reinicios_repetidos"
@@ -601,15 +601,12 @@ export class MotorAlertas {
   /** Espera de cada regla en ms; `null` si está apagada. */
   private espera(regla: ReglaAlerta): number | null {
     const c = this.config;
+    if (esClaveRegulada(regla)) return c.consignaMs;
     switch (regla) {
       case "desconectada":
         return c.desconexionMs;
       case "fallo_sensor":
         return c.sensorMs;
-      case "humedad":
-      case "temperatura":
-      case "co2":
-        return c.consignaMs;
       case "tiempo_maximo":
         return c.tiempoMaximoVeces === null ? null : 0;
       case "reinicio":
@@ -965,45 +962,35 @@ export class MotorAlertas {
     }
 
     const consignas = vivo?.consignas;
-    const sinConsigna = apagada("humedad");
-    apagada("temperatura");
-    apagada("co2");
+    // Todas con la misma espera: o se vigilan todas o ninguna.
+    const sinConsigna = CLAVES_REGULADAS.filter(apagada).length > 0;
     // En pausa de mantenimiento la caja está abierta y sin regular a propósito: no hay
     // veredicto. Lo que iba camino de ser alerta empieza de cero al terminar, y una alerta
     // que ya estaba activa ni se resuelve ni se repite por lo que pase en la pausa.
     const enPausa = estado?.pausa?.activa === true;
     if (!sinConsigna && fuera) {
       // Veredicto sin condiciones: nada va camino de ser alerta y lo activo se resuelve.
-      evaluadas.add("humedad");
-      evaluadas.add("temperatura");
-      evaluadas.add("co2");
+      for (const clave of CLAVES_REGULADAS) evaluadas.add(clave);
     } else if (!sinConsigna && hayDatos && consignas && !enPausa) {
-      const { humedad_pct, temperatura_c, co2_ppm } = estado.control;
-      // Sin lectura (sensor caído) no hay veredicto: una alerta activa no se da por resuelta.
-      if (humedad_pct !== null) {
-        evaluadas.add("humedad");
+      const medidas = medidasDe(estado);
+      for (const clave of CLAVES_REGULADAS) {
+        const valor = medidas[clave];
+        // Sin lectura (sensor caído) no hay veredicto: una alerta activa no se da por resuelta.
+        if (valor === null) continue;
+        evaluadas.add(clave);
         // Con su lazo apagado la medida es informativa: veredicto sin condición.
-        const fuera = regula(consignas, "humedad") && fueraDeBanda(humedad_pct, consignas.humedad.objetivo_pct, consignas.humedad.banda_pct, "%");
-        if (fuera) {
-          condiciones.push({ regla: "humedad", clave: "", gravedad: "aviso", titulo: "humedad fuera de consigna", mensaje: `Humedad ${fuera}` });
-        }
-      }
-      if (temperatura_c !== null) {
-        evaluadas.add("temperatura");
-        const fuera = regula(consignas, "temperatura") && fueraDeBanda(temperatura_c, consignas.temperatura.objetivo_c, consignas.temperatura.banda_c, "°C");
-        if (fuera) {
-          condiciones.push({ regla: "temperatura", clave: "", gravedad: "aviso", titulo: "temperatura fuera de consigna", mensaje: `Temperatura ${fuera}` });
-        }
-      }
-      if (co2_ppm !== null) {
-        evaluadas.add("co2");
-        if (regula(consignas, "co2") && co2_ppm > consignas.co2.maximo_ppm) {
+        if (!regula(consignas, clave)) continue;
+        const { corto, unidad } = REGISTRO_MAGNITUDES[clave];
+        const limites = limitesConsigna(clave, consignas);
+        const comun = { regla: clave, clave: "", gravedad: "aviso" } as const;
+        if (limites.tipo === "banda") {
+          const fuera = fueraDeBanda(valor, limites.objetivo, limites.banda, unidad);
+          if (fuera) condiciones.push({ ...comun, titulo: `${corto.toLowerCase()} fuera de consigna`, mensaje: `${corto} ${fuera}` });
+        } else if (valor > limites.maximo) {
           condiciones.push({
-            regla: "co2",
-            clave: "",
-            gravedad: "aviso",
-            titulo: "CO₂ por encima del máximo",
-            mensaje: `CO₂ ${n(co2_ppm, 0)} ppm, por encima del máximo de ${n(consignas.co2.maximo_ppm, 0)} ppm`,
+            ...comun,
+            titulo: `${corto} por encima del máximo`,
+            mensaje: `${corto} ${n(valor, 0)} ${unidad}, por encima del máximo de ${n(limites.maximo, 0)} ${unidad}`,
           });
         }
       }
