@@ -76,7 +76,7 @@ export interface Cultivo {
    * `portadaDeCultivo` (src/lib/fotos.ts), que no cuenta la que está en la papelera.
    */
   foto_portada: number | null;
-  /** Cuántas plantas o bandejas son (migración 56), o `null` si no se anotó. */
+  /** Cuántas plantas o bandejas son (migración 57), o `null` si no se anotó. */
   ejemplares: number | null;
 }
 

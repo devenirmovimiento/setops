@@ -27,6 +27,8 @@ import {
 } from "@/lib/editor-receta";
 import { aristasDeReceta, colocarGrafo, condicionPorDefectoTexto, previsualizar, problemasReceta, type Problema } from "@/lib/grafo-receta";
 import type { CondicionTransicion, TipoHito } from "@/lib/recetas";
+import { CLASES_FASE, OPCIONES_CLASE, type ClaseFase } from "@/lib/clase-fase";
+import { TIPO_POR_DEFECTO, type TipoCultivo } from "@/lib/tipo-cultivo";
 import { instanteLocal } from "@/lib/zona-horaria";
 import { guardarDesdeEditor, type EstadoReceta } from "../recetas/acciones";
 import { MensajeResultado } from "./compartidos";
@@ -57,6 +59,7 @@ const HISTORIAL = 50;
 export function EditorReceta({
   id,
   inicial,
+  tipo = TIPO_POR_DEFECTO,
   perfiles,
   especies,
   maximoFases,
@@ -69,6 +72,8 @@ export function EditorReceta({
   /** Número de la receta propia que se edita; sin él, es un alta. */
   id?: number;
   inicial: Borrador;
+  /** Tipo de cultivo de la receta: con él se propone la clase de una fase nueva. */
+  tipo?: TipoCultivo;
   perfiles: { id: string; nombre: string }[];
   especies: EspecieElegible[];
   maximoFases: number;
@@ -195,7 +200,7 @@ export function EditorReceta({
           variante="secundario"
           disabled={fases.length >= maximoFases}
           onClick={() => {
-            const nuevo = anadirFase(borrador, sel !== null ? fases[sel].perfil : (perfiles[0]?.id ?? ""), sel, maximoFases);
+            const nuevo = anadirFase(borrador, sel !== null ? fases[sel].perfil : (perfiles[0]?.id ?? ""), sel, maximoFases, especies.find((e) => e.clave === borrador.especie)?.tipo ?? tipo);
             cambiar(nuevo);
             setSeleccion(nuevo.fases.length - 1);
           }}
@@ -299,6 +304,20 @@ export function EditorReceta({
                 onChange={(e) => cambiar(cambiarFaseBorrador(borrador, sel, { nombre: e.target.value }), `nombre-${sel}`)}
               />
             </Campo>
+            <Campo etiqueta="Clase">
+              <select
+                id={campo(`fase-${sel}-clase`)}
+                value={fases[sel].clase}
+                aria-describedby={campo("ayuda-clase")}
+                onChange={(e) => cambiar(cambiarFaseBorrador(borrador, sel, { clase: e.target.value as ClaseFase }))}
+              >
+                {CLASES_FASE.map((c) => (
+                  <option key={c} value={c}>
+                    {OPCIONES_CLASE[c]}
+                  </option>
+                ))}
+              </select>
+            </Campo>
             <Campo etiqueta="Perfil">
               <select
                 id={campo(`fase-${sel}-perfil`)}
@@ -332,6 +351,10 @@ export function EditorReceta({
               />
             </Campo>
           </div>
+          <p className="ayuda" id={campo("ayuda-clase")}>
+            La clase dice qué papel tiene la fase, se llame como se llame: de ella salen su columna en el tablero y la
+            cuenta de la próxima cosecha.
+          </p>
           <p className="ayuda" id={campo("ayuda-dias")}>
             De {diasMin} a {diasMax} días. En blanco, sin duración: dura hasta que salga por un hito, a mano o hasta el
             cierre.

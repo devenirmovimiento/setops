@@ -4,6 +4,7 @@ import Link from "@/app/componentes/enlace";
 import { TEMPERATURA_HABITACION_FRESCA_C, recetasPorEspecie, textoUltimaFase, type Especie } from "@/lib/especies";
 import { NOMBRE_ARCHIVO_ESPECIES, TAMANO_MAXIMO_ARCHIVO_ESPECIES, rutaDescargaEspecies } from "@/lib/especies-archivo";
 import { catalogoEspecies, idDeEspecie } from "@/lib/especies-propias";
+import { proponerClase } from "@/lib/clase-fase";
 import { ahoraSegundos, fechaFormulario } from "@/lib/cultivos";
 import { DIAS_FASE_NUEVA, type Borrador } from "@/lib/editor-receta";
 import { nodosDeReceta } from "@/lib/flujo";
@@ -56,7 +57,7 @@ import { Aviso } from "@/app/componentes/aviso";
 import { Tarjeta } from "@/app/componentes/tarjeta";
 import { IlustracionEspecie } from "../componentes/ilustracion";
 import { conRutaBase } from "@/lib/ruta-base";
-import { TIPO_POR_DEFECTO, nombreTipo } from "@/lib/tipo-cultivo";
+import { TIPO_POR_DEFECTO, nombreClase, nombreTipo } from "@/lib/tipo-cultivo";
 import { seEnsenaElTipo } from "../componentes/chip-tipo";
 
 export const dynamic = "force-dynamic";
@@ -80,6 +81,10 @@ function Fases({ receta, perfiles }: { receta: Receta; perfiles: Map<string, str
           <strong>{f.nombre}</strong>
           {f.dias === null ? `, ${hastaCuando(receta, i)}` : `, ${f.dias} ${f.dias === 1 ? "día" : "días"}`} ·{" "}
           {perfiles.get(f.perfil) ?? <span className="error">perfil borrado: corrige la fase</span>}
+          <span className="meta" data-clase={f.clase}>
+            {" "}
+            · clase «{nombreClase(receta.tipo, f.clase)}»
+          </span>
           {!lineal && salidasDe(receta, i).length > 0 ? (
             <ul className="salidas-receta" aria-label={`Salidas de «${f.nombre}»`}>
               {salidasDe(receta, i).map((t, j) => (
@@ -123,6 +128,7 @@ function valoresDe(r: Receta): ValoresReceta {
     especie: r.especie ?? "",
     fases: r.fases.map((f) => ({
       nombre: f.nombre,
+      clase: f.clase,
       perfil: f.perfil,
       dias: f.dias === null ? "" : String(f.dias),
       tareas: (f.tareas ?? []).map((t) => ({
@@ -214,7 +220,7 @@ function borradorDeEspecie(e: Especie, perfilInicial: string): Borrador {
   const fases = e.fases.slice(0, MAXIMO_FASES).map((f, i, todas) => {
     const centro = f.dias && i < todas.length - 1 ? Math.round((f.dias.min + f.dias.max) / 2) : null;
     const dias = i === todas.length - 1 ? null : Math.min(DIAS_FASE.max, Math.max(DIAS_FASE.min, centro ?? DIAS_FASE_NUEVA));
-    return { nombre: f.nombre, perfil: f.perfil ?? perfilInicial, dias, tareas: [] };
+    return { nombre: f.nombre, clase: proponerClase(e.tipo, i, todas.length), perfil: f.perfil ?? perfilInicial, dias, tareas: [] };
   });
   return { nombre: "", descripcion: "", especie: e.clave, fases, transiciones: transicionesLineales(fases) };
 }
@@ -274,7 +280,7 @@ export default async function Recetas({ searchParams }: { searchParams?: Promise
         nombre: "",
         descripcion: "",
         especie: especieNueva?.clave ?? null,
-        fases: [{ nombre: "Incubación", perfil: perfilInicial, dias: 14, tareas: [] }],
+        fases: [{ nombre: "Incubación", clase: "arranque", perfil: perfilInicial, dias: 14, tareas: [] }],
         transiciones: [],
       };
   const ruta = "/recetas";
@@ -313,6 +319,7 @@ export default async function Recetas({ searchParams }: { searchParams?: Promise
           <Plegable className="editar-receta" abierto={editar === String(id)} data-editar-receta={id} resumen="Editar">
             <EditorReceta
               id={id}
+              tipo={r.tipo}
               inicial={{ nombre: r.nombre, descripcion: r.descripcion, especie: r.especie, fases: r.fases, transiciones: r.transiciones }}
               {...delEditor}
             />

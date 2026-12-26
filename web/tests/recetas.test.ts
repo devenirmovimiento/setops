@@ -23,6 +23,7 @@ import {
   listarRecetasPropias,
   resumenReceta,
   validarReceta,
+  type FaseReceta,
 } from "@/lib/recetas";
 
 // Para la acción «Duplicar» (src/app/recetas/acciones.ts): la base compartida es la de la
@@ -216,10 +217,10 @@ describe("la acción «Duplicar» (src/app/recetas/acciones.ts)", () => {
 
 describe("calendarioDeReceta", () => {
   it("la primera fase empieza con el cultivo y las demás a las 09:00 de su día en la zona", () => {
-    const fases = [
-      { nombre: "A", perfil: INCUBACION, dias: 14 },
-      { nombre: "B", perfil: GIRGOLA, dias: 7 },
-      { nombre: "C", perfil: GIRGOLA, dias: null },
+    const fases: FaseReceta[] = [
+      { nombre: "A", clase: "arranque", perfil: INCUBACION, dias: 14 },
+      { nombre: "B", clase: "produccion", perfil: GIRGOLA, dias: 7 },
+      { nombre: "C", clase: "produccion", perfil: GIRGOLA, dias: null },
     ];
     expect(calendarioDeReceta(fases, INICIO, ZONA).map((f) => f.empieza)).toEqual([
       INICIO,
@@ -231,7 +232,7 @@ describe("calendarioDeReceta", () => {
   it("cuenta días de calendario: el cambio de hora no mueve las 09:00", () => {
     // 20 de marzo de 2027 (UTC+1) + 14 días = 3 de abril (UTC+2): 09:00 en Madrid = 07:00 UTC.
     const inicio = utc(2027, 3, 19, 23);
-    expect(calendarioDeReceta(dosFases().fases, inicio, ZONA)[1].empieza).toBe(utc(2027, 4, 3, 7));
+    expect(calendarioDeReceta(guardarReceta(dosFases(), null, db).fases, inicio, ZONA)[1].empieza).toBe(utc(2027, 4, 3, 7));
   });
 });
 
@@ -329,7 +330,7 @@ describe("lineaDeTiempo", () => {
     const cambio = utc(2026, 12, 15, 8);
 
     expect(lineaDeTiempo(progs(), AHORA, ZONA)).toEqual({
-      actual: { nombre: "Incubación", fase: "Incubación", nodo: null, vuelta: 1, dia: 1, de: 14, estado: "pendiente", hasta: null },
+      actual: { nombre: "Incubación", fase: "Incubación", nodo: null, clase: null, vuelta: 1, dia: 1, de: 14, estado: "pendiente", hasta: null },
       siguiente: { nombre: "Fructificación", cuando: cambio },
       enEspera: [],
     });
@@ -339,7 +340,7 @@ describe("lineaDeTiempo", () => {
     expect(lineaDeTiempo(progs(), cambio - 3600, ZONA)!.actual).toMatchObject({ nombre: "Incubación", dia: 14, de: 14 });
     // Después del cambio: fructificación, sin duración ni siguiente.
     expect(lineaDeTiempo(progs(), cambio + 2 * 86_400, ZONA)).toEqual({
-      actual: { nombre: "Fructificación", fase: "Fructificación", nodo: null, vuelta: 1, dia: 3, de: null, estado: "pendiente", hasta: null },
+      actual: { nombre: "Fructificación", fase: "Fructificación", nodo: null, clase: null, vuelta: 1, dia: 3, de: null, estado: "pendiente", hasta: null },
       siguiente: null,
       enEspera: [],
     });
@@ -363,7 +364,7 @@ describe("lineaDeTiempo", () => {
     programar(cultivo.id, { perfil: GIRGOLA, cuando: AHORA + 3600 }, AHORA, db);
     cancelarProgramacion(programaciones[1].id, AHORA, db);
     expect(lineaDeTiempo(listarProgramaciones(cultivo.id, db), AHORA + 7200, ZONA)).toEqual({
-      actual: { nombre: "Incubación", fase: "Incubación", nodo: null, vuelta: 1, dia: 1, de: 14, estado: "pendiente", hasta: null },
+      actual: { nombre: "Incubación", fase: "Incubación", nodo: null, clase: null, vuelta: 1, dia: 1, de: 14, estado: "pendiente", hasta: null },
       siguiente: null,
       enEspera: [],
     });

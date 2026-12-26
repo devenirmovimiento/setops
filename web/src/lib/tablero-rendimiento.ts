@@ -35,6 +35,9 @@ import { linajes, type Linaje } from "./genealogia";
 import { costesDeCultivos } from "./inventario";
 import { normalizar, type ParametrosPagina } from "./tabla";
 import { instanteLocal, partesLocales } from "./zona-horaria";
+import type { ClaseFase } from "./clase-fase";
+import { programacionesDeCultivos } from "./programaciones";
+import { clasesPorNombre, listarRecetas } from "./recetas";
 import type { TipoCultivo } from "./tipo-cultivo";
 
 /** Por debajo de estos cultivos en la muestra, un grupo no da media. */
@@ -593,7 +596,7 @@ export function cosechasEnElTiempo(
 
 /** De dónde sale el tramo de fructificación de un cultivo. */
 export type OrigenFructificacion =
-  /** Las fases cuyo nombre dice «fructificación». */
+  /** Las fases de clase «producción» de su receta. */
   | { tipo: "fase"; fase: string }
   /** Sin esa fase: la fase en la que llegó la primera cosecha, hasta el cierre. */
   | { tipo: "primera-cosecha"; fase: string }
@@ -615,8 +618,8 @@ export interface PuntoClima {
 }
 
 /**
- * El tramo de fructificación de un cultivo cerrado: las fases que se llaman algo con
- * «fructific» (de la primera a la última); si no hay, la fase en la que llegó su primera
+ * El tramo de fructificación de un cultivo cerrado: las fases de clase «producción» de su
+ * receta (`claseDe`, por el nombre con que quedaron en el diario; de la primera a la última); si no hay, la fase en la que llegó su primera
  * cosecha hasta el cierre; sin cambios de fase, todo el cultivo. `null` si no hay ni esa
  * fase ni cosechas.
  */
@@ -625,11 +628,11 @@ export function tramoFructificacion(
   anotaciones: { id: number; ts: number; tipo: "fase"; texto: string }[],
   primeraCosecha: number | null,
   ahora_s: number,
+  claseDe: (nombre: string) => ClaseFase | null = () => null,
 ): { desde_s: number; hasta_s: number; origen: OrigenFructificacion } | null {
   const fases = fasesCultivo(cultivo, anotaciones, ahora_s);
   if (fases.length === 0) return null;
-  // Por el nombre o por su nota (el perfil que se aplicó), como cuando el nombre era el texto entero.
-  const fructificacion = fases.filter((f) => normalizar(`${f.nombre} ${f.nota ?? ""}`).includes("fructific"));
+  const fructificacion = fases.filter((f) => claseDe(f.nombre) === "produccion");
   if (fructificacion.length > 0) {
     return {
       desde_s: fructificacion[0].desde_s,
@@ -662,9 +665,15 @@ export function climaYRendimiento(
   const fasesDe = db.prepare(
     "SELECT id, ts, tipo, texto FROM anotaciones WHERE cultivo_id = ? AND tipo = 'fase' AND borrada_en IS NULL ORDER BY ts, id",
   );
+  const recetas = listarRecetas(db);
+  const programaciones = programacionesDeCultivos(
+    cerrados.map((f) => f.cultivo.id),
+    db,
+  );
   return cerrados.flatMap((f): PuntoClima[] => {
     const anotaciones = fasesDe.all(f.cultivo.id) as unknown as { id: number; ts: number; tipo: "fase"; texto: string }[];
-    const tramo = tramoFructificacion(f.cultivo, anotaciones, f.cosechas[0]?.ts ?? null, ahora_s);
+    const claseDe = clasesPorNombre(f.cultivo, programaciones.get(f.cultivo.id) ?? [], recetas);
+    const tramo = tramoFructificacion(f.cultivo, anotaciones, f.cosechas[0]?.ts ?? null, ahora_s, claseDe);
     if (!tramo) return [];
     const e = estadisticasCultivo(f.cultivo, tramo.desde_s, tramo.hasta_s, db);
     return [

@@ -189,7 +189,7 @@ export const TERMINOS = [
     termino: "Fase",
     breve: "Cada etapa de un cultivo (incubación, inducción, fructificación…), con sus propias consignas y su duración.",
     explicacion:
-      "Las fases salen de la receta del cultivo. Un cambio de fase se programa para una fecha o espera una condición; al aplicarse, cambia las consignas de la caja si el cultivo manda en ella. Sin receta, las fases se anotan a mano.",
+      "Las fases salen de la receta del cultivo. Cada una tiene además una clase (arranque, crecimiento, producción, reposo o final), que decide su columna en el tablero. Un cambio de fase se programa para una fecha o espera una condición; al aplicarse, cambia las consignas de la caja si el cultivo manda en ella. Sin receta, las fases se anotan a mano.",
     usos: [
       { texto: "Flujo de fases", href: "/flujo" },
       { texto: "Página de cada cultivo, «Cambios de fase»", href: "/cultivos" },

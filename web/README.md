@@ -127,13 +127,17 @@ La 51 crea las **zonas** (`src/lib/zonas.ts`, ver «Zonas»): la tabla `zonas` (
 sin mirar mayúsculas, y `orden`) y la columna `estaciones.zona_id`, opcional, con `ON DELETE SET
 NULL`: borrar una zona deja sus cajas sin zona.
 
-La 54 crea las **especies propias** (`src/lib/especies-propias.ts`, ver «Catálogo de especies»):
+La 55 crea las **especies propias** (`src/lib/especies-propias.ts`, ver «Catálogo de especies»):
 `especies` (con `borrada_en`) y `especie_fases`, y añade `recetas.especie`, la clave de la especie
 de cada receta. A las recetas de setas que ya había les pone la que hasta entonces se deducía de su
 perfil de fructificación (si usaban los de dos especies, la primera del catálogo, como antes); las
 de perfiles propios se quedan sin ella. No es una clave foránea, porque las especies de serie
 están en código: dos disparadores la dejan a `NULL` al borrar del todo una especie propia y
 quitan de las fases el perfil propio que se borra.
+
+La 56 añade `receta_fases.clase` (`src/lib/clase-fase.ts`, ver «Clase de cada fase» en
+«Recetas») y la rellena una sola vez en las recetas propias que ya había, con lo que la web
+deducía del nombre de la fase, de su perfil y de su sitio.
 
 **Papelera** (`src/lib/papelera.ts`, `/sistema/papelera`, una pestaña de «Sistema»). Lo que
 se puede recuperar no se borra al momento ni pregunta antes: las **tareas**, las
@@ -1354,7 +1358,7 @@ campos» y, sin JavaScript, el propio enlace llevan al formulario entero
 de atomizador que le quedan (lo que aguanta, de Mantenimiento, menos lo gastado desde el último
 relleno apuntado) y cuántos días son al ritmo de los últimos siete, con su margen del día que
 más gastó al que menos. La de la próxima oleada de cada cultivo que ya ha cosechado o está en
-una fase de fructificación: en cuántos días, del intervalo más corto al más largo entre
+una fase de clase «producción» de su receta: en cuántos días, del intervalo más corto al más largo entre
 oleadas (los de `/rendimiento`). Sin datos suficientes no hay número, se dice: sin capacidad
 o sin relleno apuntado, el depósito lo indica y lleva a Mantenimiento; con menos de dos días
 con dato no da días; una oleada con menos de dos intervalos reales en que basarse dice «pocos
@@ -2932,7 +2936,7 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
 - **Inventario de insumos** (`src/lib/inventario.ts`, tablas `insumos`,
   `movimientos_insumo` y `receta_insumos`, migración 30; `/inventario`, en «Mantenimiento
   y configuración»). Lo que se gasta y se compra: sustrato, grano, semillas, nutrientes, macetas y
-  bandejas (estas tres categorías, desde la migración 56), bolsas, filtros, discos
+  bandejas (estas tres categorías, desde la migración 57), bolsas, filtros, discos
   de los atomizadores, alcohol, agua destilada… Cada insumo tiene nombre, categoría, unidad
   (g, kg, ml, l o unidades), **mínimo**, un precio orientativo por unidad (opcional) y notas
   (dónde se compra). Se puede empezar con la **lista sugerida**, marcando lo que se usa con
@@ -3068,12 +3072,14 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   fase de otra receta: entonces el cultivo pasa a seguir esa receta.
 - **Tablero de cultivos por fase** (`src/lib/tablero-fases.ts`, `tablero-fases.tsx`,
   `pasar-a-fase.tsx`): la vista por defecto de `/flujo`. Una columna por clase de fase
-  (incubación, fructificación, reposo y cosechado) con una tarjeta por cultivo en curso: el
-  dibujo de su especie, su caja, su día, su fase con su avance y su receta. Como las fases de una
-  receta se llaman como quiera quien la escribe, `columnaDeFase` deduce la columna por el nombre
-  («Reposo», «Bloque agotado», «Colonización», «Inducción»…) y, si no dice nada, por el perfil
-  (el de incubación fuera de la primera fase es un reposo) y el sitio (la primera fase es
-  incubación; las demás, fructificación). Los que no están en ninguna fase de receta (sin
+  (`receta_fases.clase`, nunca por el nombre) con una tarjeta por cultivo en curso: el dibujo de
+  su especie, su caja, su día, su fase con su avance y su receta. Los **títulos** salen del
+  vocabulario de los cultivos que hay (`vocabularioComun(…).fases`): con solo setas, «Incubación»,
+  «Fructificación», «Reposo» y «Cosechado»; con solo plantas, «Germinación», «Vegetativo»,
+  «Producción» y «Terminado»; con tipos mezclados, un solo juego de columnas con los nombres
+  genéricos («Arranque», «Crecimiento», «Producción»…) y su explicación debajo, en vez de unas
+  columnas por tipo, que serían hasta veinte. Salen las habituales de esos tipos
+  (`CLASES_HABITUALES`) y las que use la receta de algún cultivo. Los que no están en ninguna fase de receta (sin
   receta, o aún sin empezar la suya) van aparte, en «Sin fase». **Cambiar de columna es
   `cambiarFase`**, lo mismo que arrastrar en el flujo: cada tarjeta trae en
   `data-destinos-columna` a qué fase de su receta va en cada columna (`elegirDestino`: la que
@@ -3176,7 +3182,8 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   cómo se llama cada tipo (`NOMBRES_TIPO`), qué **vocabulario** lleva (`VOCABULARIO`: una seta
   da «oleadas» sobre un «sustrato» con su «inóculo»; una planta y unos brotes, «cortes» sobre
   un «medio de cultivo» desde «semilla»; la propagación, «tandas» desde una «planta madre»; y también
-  qué orígenes ofrece, qué se cuenta de él y en qué unidad se propone contar la cosecha) y
+  cómo se llama en cada uno cada clase de fase, `fases`, qué orígenes ofrece, qué se cuenta de él y
+  en qué unidad se propone contar la cosecha) y
   qué **módulos** le aplican (`MODULOS_TIPO`, `aplicaModulo`): la actividad del micelio y la
   eficiencia biológica son solo de las setas. Las pantallas no escriben esas palabras a mano:
   se las piden al módulo (la página del cultivo y su resumen, el rendimiento, la comparación,
@@ -3223,7 +3230,7 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   setas. En los demás tipos da lo cosechado por día y, si se anotó el **número de plantas o de
   bandejas** (`cultivos.ejemplares`, opcional; no se pregunta en setas), por planta o bandeja.
   Una cosecha lleva su **peso**, una **cantidad** con su unidad (`unidades`, `manojos` o
-  `bandejas`) o las dos cosas, y al menos una (`src/lib/cosecha.ts`, migración 56). Los gramos
+  `bandejas`) o las dos cosas, y al menos una (`src/lib/cosecha.ts`, migración 57). Los gramos
   van siempre en `anotaciones.peso_g`; lo contado, en `cantidad` y `unidad`. Al sumar no se
   mezclan: «1,2 kg y 12 unidades». Las cosechas de antes sin peso se conservan como estaban.
   Cada cosecha lleva su número: su **oleada** en setas, su corte o su tanda en lo demás (`anotaciones.oleada`, migración 19; nula en las demás
@@ -3443,7 +3450,8 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
     o cuatro que más han dado con su color y las demás juntas.
   - **Clima y rendimiento**: para los cerrados con peso de sustrato, la eficiencia frente al
     porcentaje del tiempo en consigna de humedad, temperatura y CO₂ durante la
-    **fructificación** (las fases cuyo nombre lleva «fructific»; si no hay, desde la fase de
+    **fructificación** (las fases de clase «producción» de su receta, `clasesPorNombre`; si no
+    hay, o el cultivo no tiene receta o se borró, desde la fase de
     la primera cosecha hasta el cierre; sin cambios de fase, todo el cultivo). Es una nube
     de puntos descriptiva: no se ajusta ninguna recta ni se calcula significación, y la
     página lo dice.
@@ -3579,13 +3587,24 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   nombre de la receta y una línea de tiempo en texto («Incubación, día 6 de 14.
   Siguiente: Fructificación, el…»), y propone la fecha de la siguiente fase en el
   formulario de programar.
+  **Clase de cada fase** (`src/lib/clase-fase.ts`, `receta_fases.clase`, migración 56): qué papel
+  tiene la fase, se llame como se llame: `arranque` (incubación, germinación, enraizado),
+  `crecimiento` (vegetativo), `produccion` (fructificación, floración, cosecha), `reposo` o
+  `final`. Se elige en el editor visual y en el formulario; sin elegirla, `proponerClase` la pone
+  por el sitio y el tipo de la receta: la primera, arranque; las demás, producción en setas,
+  crecimiento en propagación y, en plantas y brotes, crecimiento salvo la última. De ella salen la
+  columna del tablero, la cuenta de la próxima cosecha en el inicio y el tramo de fructificación
+  de `/rendimiento`. **El nombre de una fase no decide nada**: solo se interpretó en la migración y
+  se interpreta al importar un archivo antiguo (`deducirClaseAntigua`; `tests/clase-fase.test.ts`
+  comprueba que las dos reglas coinciden). Un cultivo sin receta no tiene clase de fase.
   **Exportar e importar** (`src/lib/recetas-archivo.ts`): «Descargar» de cada receta,
   predefinida o propia, es `GET /recetas/<id>/receta.json` con el id con guion
   (`/recetas/propia-3/receta.json`, `/recetas/predefinida-girgola/receta.json`), con sesión como
   los CSV y como adjunto `setops-receta-<nombre>.json`. Lleva `formato: "setops-receta"`,
-  `version: 2`, nombre, descripción, `tipo` (el tipo de cultivo; la versión 1 no lo llevaba y
-  se sigue leyendo, como `seta`; una versión 2 sin `tipo` también es `seta`, y un tipo que no
-  existe es un error), `especie` (por nombre; al importar se busca aquí
+  `version: 3`, nombre, descripción, `tipo` (el tipo de cultivo; la versión 1 no lo llevaba y
+  se sigue leyendo, como `seta`; desde la 2, sin `tipo` también es `seta`, y un tipo que no
+  existe es un error), la `clase` de cada fase (desde la 3; en las versiones 1 y 2, o si falta, se
+  deduce por el nombre, y una que no existe es un error), `especie` (por nombre; al importar se busca aquí
   una de ese nombre y tipo, de serie o propia, y si no está la receta entra sin especie y el
   mensaje lo dice),
   las fases con sus tareas, su perfil y el nombre de este (`perfil_nombre`), las transiciones y el
@@ -3625,7 +3644,7 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   fructificación → cosecha → una semana de reposo → otra fructificación, hasta tres, y
   la tercera cosecha (o «Terminar ya», a mano) lleva a «Bloque agotado». **Editor visual** (`editor-receta.tsx`, operaciones en
   `src/lib/editor-receta.ts`): en cada receta propia, «Editar» abre la receta dibujada como
-  en `/flujo`; al pulsar una fase se cambian su nombre, su perfil y su duración, se mueve,
+  en `/flujo`; al pulsar una fase se cambian su nombre, su clase, su perfil y su duración, se mueve,
   se quita o se le añade otra detrás, y se eligen sus salidas (a qué fase, cuándo: al cumplir
   sus días, a mano o al anotar algo; límite de vueltas, nombre de la rama y prioridad). Dos
   fases se unen arrastrando una sobre otra, con «Unir con otra fase» y pulsando la de destino,
@@ -5266,6 +5285,7 @@ vuelve a crear; las demás estaciones no se tocan. Mejor usarla con una base apa
 | `src/lib/ciclo.ts`, `src/app/componentes/ciclo-dia-noche.tsx` | Ciclo día y noche de consignas: tramo en vigor, revisión del planificador y el bloque del panel |
 | `src/lib/especies.ts`, `src/app/recetas/ficha-especie.tsx`, `src/app/especies/` | Catálogo de especies de serie (fases con su perfil y sus días, receta de partida y notas de cada una), a qué especie va cada receta, la ficha que se pinta en «Especies y recetas» y la redirección de `/especies` |
 | `src/lib/especies-propias.ts`, `src/lib/especies-archivo.ts`, `src/app/especies/especies.json/`, `src/app/recetas/formulario-especie.tsx` | Especies propias: crearlas, editarlas, duplicarlas y borrarlas, y exportarlas e importarlas como archivo JSON |
+| `src/lib/clase-fase.ts` | Clase de cada fase de receta (arranque, crecimiento, producción, reposo, final): la propuesta por sitio y tipo, y la deducción para archivos antiguos |
 | `src/lib/tipo-cultivo.ts`, `src/app/componentes/chip-tipo.tsx` | Tipo de cultivo (seta, planta, brotes, propagación): sus nombres, el vocabulario de cada uno y los módulos que le aplican, y el chip que lo enseña junto al nombre |
 | `src/lib/cosecha.ts` | Cuánto fue una cosecha: gramos y lo contado (unidades, manojos o bandejas), sus sumas por unidad y sus textos |
 | `src/lib/cultivos.ts` | Cultivos (lotes), su diario, totales de cosecha, rendimiento por oleada, orden de los cerrados y marcas de las gráficas |

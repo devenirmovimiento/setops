@@ -10,15 +10,13 @@
 import { useRouter } from "next/navigation";
 import { useActionState, useState } from "react";
 import { cambiarDeFase, type EstadoCultivo } from "../cultivos/acciones";
-import { COLUMNAS_TABLERO, valorDestino, type DestinoTablero } from "@/lib/tablero-fases";
+import { valorDestino, type DestinoTablero } from "@/lib/tablero-fases";
 import { confirmacionCambioFase, EVENTO_RESULTADO_FASE } from "./arrastrar-fases";
 import { useConfirmacion } from "./dialogo-confirmar";
 import { avisarSiDemo } from "./guarda-demo";
 import { Plegable } from "./plegable";
 import { Boton } from "./boton";
 import { MensajeResultado } from "./compartidos";
-
-const TITULO_COLUMNA = new Map(COLUMNAS_TABLERO.map((c) => [c.id, c.titulo]));
 
 function avisar(ok: boolean, texto: string) {
   window.dispatchEvent(new CustomEvent(EVENTO_RESULTADO_FASE, { detail: { ok, texto } }));
@@ -52,7 +50,7 @@ export function PasarAFase({
   const recetas = [...new Set(opciones.map((o) => o.recetaId))];
   const opcion = (o: DestinoTablero) => (
     <option key={valorDestino(o)} value={valorDestino(o)}>
-      {o.fase} ({TITULO_COLUMNA.get(o.columna)}){o.sigue ? ", sigue la receta" : ""}
+      {o.fase} ({o.titulo}){o.sigue ? ", sigue la receta" : ""}
     </option>
   );
   const id = `pasar-a-${cultivoId}`;

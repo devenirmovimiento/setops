@@ -1,5 +1,5 @@
 // Cosechas por unidades y lo que «Vegetal 4» abre a las plantas: orígenes, cierres, categorías de
-// insumos y rendimiento por planta o bandeja. Y la migración 56, sobre una base sembrada.
+// insumos y rendimiento por planta o bandeja. Y la migración 57, sobre una base sembrada.
 
 import { DatabaseSync } from "node:sqlite";
 import { createElement } from "react";
@@ -207,7 +207,7 @@ describe("origen, cierre e insumos de plantas", () => {
   });
 });
 
-describe("migración 56 sobre una base sembrada", () => {
+describe("migración 57 sobre una base sembrada", () => {
   type Fila = Record<string, unknown>;
   const tablas = (b: DatabaseSync) =>
     (b.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name <> 'migraciones' ORDER BY name").all() as { name: string }[]).map(
@@ -220,11 +220,11 @@ describe("migración 56 sobre una base sembrada", () => {
   const secuencia = (b: DatabaseSync) => b.prepare("SELECT name, seq FROM sqlite_sequence ORDER BY name").all();
 
   it("no pierde ninguna fila, id, índice, disparador ni contador", () => {
-    // La siembra habla el esquema de hoy: se siembra en él y se pasan sus filas a una base de la 55.
+    // La siembra habla el esquema de hoy: se siembra en él y se pasan sus filas a una base de la 56.
     db.exec("DELETE FROM estaciones");
     sembrar(db, { dias: 3, zona: "Europe/Madrid", ahora_s: Date.UTC(2026, 11, 1, 12) / 1000 });
     const vieja = new DatabaseSync(":memory:");
-    aplicarMigraciones(vieja, MIGRACIONES.filter((m) => m.id < 56));
+    aplicarMigraciones(vieja, MIGRACIONES.filter((m) => m.id < 57));
     vieja.exec("PRAGMA foreign_keys = OFF");
     for (const t of tablas(vieja)) {
       const cols = columnas(vieja, t);
@@ -247,7 +247,7 @@ describe("migración 56 sobre una base sembrada", () => {
       expect(antes.get(t)?.length, t).toBeGreaterThan(0);
     }
 
-    expect(aplicarMigraciones(vieja, MIGRACIONES.filter((m) => m.id <= 56))).toEqual([56]);
+    expect(aplicarMigraciones(vieja, MIGRACIONES.filter((m) => m.id <= 57))).toEqual([57]);
 
     const nuevas: Record<string, Fila> = { anotaciones: { cantidad: null, unidad: null }, cultivos: { ejemplares: null } };
     const despues = foto();

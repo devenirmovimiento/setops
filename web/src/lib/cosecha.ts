@@ -1,6 +1,6 @@
 // Cuánto se ha cosechado: el peso, una cantidad con su unidad o las dos cosas. Los gramos van
 // siempre en `anotaciones.peso_g`; lo que se cuenta («12 unidades», «3 manojos», «2 bandejas»),
-// en `cantidad` y `unidad` (migración 56). Al sumar no se mezclan: los gramos por su lado y cada
+// en `cantidad` y `unidad` (migración 57). Al sumar no se mezclan: los gramos por su lado y cada
 // unidad por el suyo.
 //
 // Sin dependencias de la base ni de React: lo usan el servidor, los formularios y los tests.
