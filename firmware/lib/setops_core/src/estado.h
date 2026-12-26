@@ -151,6 +151,13 @@ struct Instantanea {
   double sustrato_c = 0;
   double correccion_sustrato_c = 0;
 
+  // Sensor de luz (bh1750.h): si ha contestado desde el arranque, su dirección, su seguimiento
+  // y su última lectura válida. Solo informa.
+  bool bh1750_instalado = false;
+  uint8_t bh1750_direccion = 0;
+  SeguimientoSensor bh1750;
+  double luz_lux = 0;
+
   EstadoActuador atomizador_a;
   EstadoActuador atomizador_b;
   EstadoActuador ventilador;

@@ -116,6 +116,7 @@ import {
   type FuncionesEstacion,
   ORIGEN_DEPOSITO,
   ORIGEN_SUSTRATO,
+  ORIGEN_BH1750,
   REFERENCIA_CO2_MAXIMA_PPM,
   REFERENCIA_CO2_MINIMA_PPM,
   type Ajustes,
@@ -347,6 +348,16 @@ export interface OpcionesSimulador {
    * los campos nuevos (un `PUT` con ellos responde `422`). También lo hacen `sinMaximosClima` y los anteriores.
    */
   sinLuzRegulable?: boolean;
+  /**
+   * Imita un firmware anterior al 0.35.0: sin la capacidad `bh1750`, y aunque el sensor de luz
+   * esté conectado no sale en ningún sitio. También lo hacen `sinLuzRegulable` y los anteriores.
+   */
+  sinBh1750?: boolean;
+  /**
+   * Hay un sensor de luz BH1750 en el bus (capacidad `bh1750`): la placa lo encuentra al arrancar
+   * y mide lo que dan las luces encendidas, cada una según su brillo. Sin él, nada en el estado.
+   */
+  sensorLuz?: boolean;
   /**
    * La caja no lleva los dos atomizadores de siempre (`salidas.atomizador_a` y `atomizador_b`
    * con `instalada: false`), como si estuviera guardado en la composición: solo sin nada válido
@@ -639,10 +650,17 @@ const I2C_FRECUENCIA_HZ = 100_000;
 const PIN_NIVEL_DEPOSITO = 32;
 const PIN_SONDA_SUSTRATO = 4;
 const DIRECCION_I2C: Record<SensorId, string> = { sht45: "0x44", scd40: "0x62" };
+/** El BH1750 con ADDR al aire, como se cablea en docs/hardware.md. */
+const DIRECCION_BH1750 = "0x23";
+/** Lo que mide el BH1750 con una luz al 100 %, en lux, y su tope. */
+const LUX_POR_LUZ = 12_000;
+const LUX_MAXIMOS = 54_612.5;
+/** Lo que se cuela en la caja con todo apagado. */
+const LUX_DE_FONDO = 2.5;
 /** Como el firmware: el bus se escanea como mucho una vez por minuto. */
 const PERIODO_ESCANEO_I2C_S = 60;
 /** Cada cuánto lee el firmware cada sensor: un sensor caído suma un fallo por lectura. */
-const PERIODO_LECTURA_S: Record<SensorId | "sustrato", number> = { sht45: 2, scd40: 1, sustrato: 5 };
+const PERIODO_LECTURA_S: Record<SensorId | "sustrato" | "bh1750", number> = { sht45: 2, scd40: 1, sustrato: 5, bh1750: 5 };
 const PINES_RESERVADOS: PinReservado[] = [
   { pin: 0, uso: "boton_boot" },
   { pin: 1, uso: "serie_tx" },
@@ -691,7 +709,7 @@ export class EstacionSimulada {
   /** El último escaneo del bus I²C (`GET /api/placa`); un reinicio lo olvida. */
   private escaneoI2c: { hecho_s: number; completo: boolean; direcciones: string[] } | null = null;
   /** Lecturas fallidas de cada sensor en rachas ya terminadas; las de la racha en curso se suman al contarlas. */
-  private fallosAcumulados: Record<SensorId | "sustrato", number> = { sht45: 0, scd40: 0, sustrato: 0 };
+  private fallosAcumulados: Record<SensorId | "sustrato" | "bh1750", number> = { sht45: 0, scd40: 0, sustrato: 0, bh1750: 0 };
   /** Veces que el flotador ha dado el depósito por vacío desde el arranque. */
   private vecesSinAgua = 0;
   /** Para los tests: la «NVS» no deja guardar el nombre. */
@@ -870,6 +888,16 @@ export class EstacionSimulada {
   sustratoExceso_c = 2.5;
   /** Desde cuándo (uptime_s) no contesta la sonda del sustrato, o `null` si va bien. */
   private sustratoCaidoDesde_s: number | null = null;
+  /** Conoce el sensor de luz (capacidad `bh1750`, firmware 0.35.0; opción `sinBh1750`). */
+  readonly conBh1750: boolean;
+  /** Hay un BH1750 conectado y la placa lo conoce (opción `sensorLuz`). */
+  private readonly conSensorLuz: boolean;
+  /** Desde cuándo (uptime_s) no contesta el sensor de luz, o `null` si va bien. */
+  private luzCaidaDesde_s: number | null = null;
+  /** Los focos no dan luz aunque su salida esté encendida. Se cambia en los tests y con «f foco». */
+  focoFundido = false;
+  /** Luz que entra de fuera, en lux. Se cambia en los tests y con «f claridad». */
+  luzDeFuera_lux = 0;
   /** `false` imita un firmware anterior a las ráfagas (opción `sinRafagas`): sus consignas no las traen. */
   readonly conRafagas: boolean;
   /** Si es `false` imita un firmware sin el historial de lecturas: ni la capacidad ni la ruta. */
@@ -1031,6 +1059,9 @@ export class EstacionSimulada {
     this.conMaximosClima = this.conLazosApagables && !(opciones.sinMaximosClima ?? false);
     // Y la luz regulable y la potencia de cada ventilador, después de los máximos.
     this.conLuzRegulable = this.conMaximosClima && !(opciones.sinLuzRegulable ?? false);
+    // Y el sensor de luz, después de la luz regulable.
+    this.conBh1750 = this.conLuzRegulable && !(opciones.sinBh1750 ?? false);
+    this.conSensorLuz = this.conBh1750 && (opciones.sensorLuz ?? false);
     if (this.conLuzRegulable) this.funciones = conLuzRegulable(this.funciones);
     if (!this.conLazosApagables && this.funciones.ciclo) {
       this.funciones.ciclo.noche = sinLazos(this.funciones.ciclo.noche);
@@ -1777,6 +1808,7 @@ export class EstacionSimulada {
         ...(this.conLazosApagables ? [CAPACIDADES.lazos_apagables] : []),
         ...(this.conMaximosClima ? [CAPACIDADES.maximos_clima] : []),
         ...(this.conLuzRegulable ? [CAPACIDADES.luz_regulable, CAPACIDADES.potencia_propia] : []),
+        ...(this.conBh1750 ? [CAPACIDADES.bh1750] : []),
       ],
       ...(this.conOta
         ? { ota: { habilitado: this.claveOta !== null, particion: this.particion, confirmado: !this.otaAPrueba } }
@@ -1850,7 +1882,7 @@ export class EstacionSimulada {
     this.nivel = null;
     // Lo que cuenta la ficha de la placa también empieza de cero.
     this.escaneoI2c = null;
-    this.fallosAcumulados = { sht45: 0, scd40: 0, sustrato: 0 };
+    this.fallosAcumulados = { sht45: 0, scd40: 0, sustrato: 0, bh1750: 0 };
     this.vecesSinAgua = 0;
     this.red = { conectada: false, caidas: 0, enCaida: false, ultimaCaida_s: null, sinRed_s: 0, seguidos_s: 0, portales: 0 };
     this.recuperacionesBus = 0;
@@ -2079,6 +2111,24 @@ export class EstacionSimulada {
     }
   }
 
+  /** Suelta (o vuelve a conectar) el sensor de luz: solo sale en `fallos` y en `sensores.bh1750`. */
+  fallarLuz(falla: boolean): void {
+    if (falla && this.conSensorLuz && this.luzCaidaDesde_s === null) this.luzCaidaDesde_s = this.uptime_s;
+    if (!falla && this.luzCaidaDesde_s !== null) {
+      this.fallosAcumulados.bh1750 += this.fallosDeLaRacha("bh1750", this.luzCaidaDesde_s);
+      this.luzCaidaDesde_s = null;
+    }
+  }
+
+  /** Lo que llega al sensor de luz, en lux: cada luz encendida según su brillo y lo que entra de fuera. */
+  private luz_lux(): number {
+    const pct = this.focoFundido
+      ? 0
+      : this.extras.filter((e) => e.funcion === "luz" && e.a.encendido).reduce((suma, e) => suma + this.potenciaDe(e.id), 0);
+    // Con un decimal, como el firmware, y sin tirar de this.aleatorio.
+    return Math.round(Math.min(LUX_MAXIMOS, LUX_DE_FONDO + this.luzDeFuera_lux + (LUX_POR_LUZ * pct) / 100) * 10) / 10;
+  }
+
   /**
    * Cuenta las caídas de la WiFi como el firmware (`SeguimientoRed`): el tramo que acaba
    * ahora se pasó como estaba la red al empezarlo, y el portal se abre solo al minuto sin red.
@@ -2113,14 +2163,15 @@ export class EstacionSimulada {
   }
 
   /** Lecturas fallidas de una racha que empezó en `desde_s`: una por cada lectura que tocaba. */
-  private fallosDeLaRacha(s: SensorId | "sustrato", desde_s: number): number {
+  private fallosDeLaRacha(s: SensorId | "sustrato" | "bh1750", desde_s: number): number {
     // Tras un reinicio el reloj vuelve a 0 y un sensor que ya fallaba conserva su `desde_s`.
     return Math.floor(Math.max(0, this.uptime_s - desde_s) / PERIODO_LECTURA_S[s]) + 1;
   }
 
   /** Lecturas fallidas de un sensor desde el arranque, como `fallos` de `GET /api/placa`. */
-  private fallosDe(s: SensorId | "sustrato"): number {
-    const desde_s = s === "sustrato" ? this.sustratoCaidoDesde_s : (this.fallos.get(s) ?? null);
+  private fallosDe(s: SensorId | "sustrato" | "bh1750"): number {
+    const desde_s =
+      s === "sustrato" ? this.sustratoCaidoDesde_s : s === "bh1750" ? this.luzCaidaDesde_s : (this.fallos.get(s) ?? null);
     return this.fallosAcumulados[s] + (desde_s === null ? 0 : this.fallosDeLaRacha(s, desde_s));
   }
 
@@ -2144,9 +2195,13 @@ export class EstacionSimulada {
         completo: this.falloBus === null,
         direcciones: this.falloBus
           ? []
-          : (["sht45", "scd40"] as const)
-              .filter((s) => !this.fallos.has(s) && (s !== "scd40" || this.conScd40))
-              .map((s) => DIRECCION_I2C[s]),
+          : [
+              // Por orden de dirección, como los recorre el firmware.
+              ...(this.conSensorLuz && this.luzCaidaDesde_s === null ? [DIRECCION_BH1750] : []),
+              ...(["sht45", "scd40"] as const)
+                .filter((s) => !this.fallos.has(s) && (s !== "scd40" || this.conScd40))
+                .map((s) => DIRECCION_I2C[s]),
+            ],
       };
     }
     const escaneo = this.escaneoI2c;
@@ -2251,6 +2306,21 @@ export class EstacionSimulada {
           fallos: conSonda ? this.fallosDe("sustrato") : 0,
           ...porTipo(conSonda ? this.fallosDe("sustrato") : 0),
         },
+        // Como el firmware: solo si lo ha encontrado. No tiene número de serie.
+        ...(this.conSensorLuz
+          ? {
+              bh1750: {
+                instalado: true,
+                detectado:
+                  this.luzCaidaDesde_s === null || escaneo.direcciones.includes(DIRECCION_BH1750) ? true : escaneo.completo ? false : null,
+                conexion: CONEXIONES_SENSOR.i2c,
+                direccion: DIRECCION_BH1750,
+                serie: null,
+                fallos: this.fallosDe("bh1750"),
+                ...porTipo(this.fallosDe("bh1750")),
+              },
+            }
+          : {}),
       },
       salidas,
       pines_reservados: [
@@ -2291,11 +2361,13 @@ export class EstacionSimulada {
       this.falloBus = null;
       this.fallar("sht45", false);
       this.fallar("scd40", false);
+      this.fallarLuz(false);
       return;
     }
     this.falloBus = { codigo, desde_s: this.falloBus?.desde_s ?? this.uptime_s };
     this.fallar("sht45", true);
     this.fallar("scd40", true);
+    this.fallarLuz(true);
   }
 
   /** Código del diagnóstico del bus en curso, o `null` si el bus va bien. */
@@ -3127,6 +3199,17 @@ export class EstacionSimulada {
       });
     }
 
+    // Sensor de luz: como en el firmware, detrás de la sonda del sustrato.
+    const luzOk = this.conSensorLuz && this.luzCaidaDesde_s === null;
+    if (this.luzCaidaDesde_s !== null) {
+      fallos.push({
+        sensor: ORIGEN_BH1750,
+        codigo: "sin_respuesta",
+        mensaje: `El BH1750 no responde en ${DIRECCION_BH1750}`,
+        desde_s: this.luzCaidaDesde_s,
+      });
+    }
+
     if (this.composicionInvalida) {
       fallos.push({
         sensor: ORIGEN_COMPOSICION,
@@ -3268,6 +3351,17 @@ export class EstacionSimulada {
                 // La sonda se lee cada 5 s; caída, lo que lleva sin contestar.
                 edad_s: sustratoOk ? this.uptime_s % 5 : this.uptime_s - this.sustratoCaidoDesde_s!,
                 ...(this.conCorreccionSustrato ? { medido: { temperatura_c: sustratoMedido } } : {}),
+              },
+            }
+          : {}),
+        // Como el firmware: el grupo solo sale si ha encontrado el sensor.
+        ...(this.conSensorLuz
+          ? {
+              bh1750: {
+                ok: luzOk,
+                luz_lux: luzOk ? this.luz_lux() : null,
+                // Se lee cada 5 s; caído, lo que lleva sin contestar.
+                edad_s: luzOk ? this.uptime_s % 5 : this.uptime_s - this.luzCaidaDesde_s!,
               },
             }
           : {}),

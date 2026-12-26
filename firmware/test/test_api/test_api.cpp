@@ -279,7 +279,7 @@ void test_info() {
   TEST_ASSERT_EQUAL(200, r.codigo);
   TEST_ASSERT_EQUAL_STRING(
       "{\"nombre\":\"caja1\",\"mac\":\"24:6F:28:A1:B2:C3\",\"version\":\"0.1.0\",\"api\":1,"
-      "\"hardware\":\"esp32-devkit-38\",\"auth\":\"ninguna\",\"capacidades\":[\"consignas\",\"ota\",\"diagnostico\",\"ajustes\",\"calibracion_co2\",\"pausa\",\"prueba\",\"fuera_de_servicio\",\"rafagas_caja\",\"historial\",\"nombre\",\"registro\",\"deposito\",\"sustrato\",\"ventilador_pwm\",\"polaridad\",\"prueba_fuera_de_servicio\",\"placa\",\"correccion_sht45\",\"composicion\",\"composicion_pines\",\"salidas_extra\",\"hora\",\"luz\",\"recirculacion\",\"rellenado\",\"manual\",\"nvs\",\"autoajuste_rafaga\",\"diagnostico_red\",\"ciclo\",\"correccion_sustrato\",\"cambiar_clave\",\"piezas_ausentes\",\"lazos_apagables\",\"maximos_clima\",\"luz_regulable\",\"potencia_propia\"],"
+      "\"hardware\":\"esp32-devkit-38\",\"auth\":\"ninguna\",\"capacidades\":[\"consignas\",\"ota\",\"diagnostico\",\"ajustes\",\"calibracion_co2\",\"pausa\",\"prueba\",\"fuera_de_servicio\",\"rafagas_caja\",\"historial\",\"nombre\",\"registro\",\"deposito\",\"sustrato\",\"ventilador_pwm\",\"polaridad\",\"prueba_fuera_de_servicio\",\"placa\",\"correccion_sht45\",\"composicion\",\"composicion_pines\",\"salidas_extra\",\"hora\",\"luz\",\"recirculacion\",\"rellenado\",\"manual\",\"nvs\",\"autoajuste_rafaga\",\"diagnostico_red\",\"ciclo\",\"correccion_sustrato\",\"cambiar_clave\",\"piezas_ausentes\",\"lazos_apagables\",\"maximos_clima\",\"luz_regulable\",\"potencia_propia\",\"bh1750\"],"
       "\"ota\":{\"habilitado\":true,"
       "\"particion\":\"app1\",\"confirmado\":false}}",
       r.cuerpo.c_str());
@@ -289,7 +289,8 @@ void test_capacidades_en_info_y_en_el_txt_de_mdns() {
   JsonDocument d;
   TEST_ASSERT_TRUE(deserializeJson(d, pedir("GET", "/api/info").cuerpo) == DeserializationError::Ok);
   JsonArrayConst lista = d["capacidades"].as<JsonArrayConst>();
-  TEST_ASSERT_EQUAL(38, lista.size());
+  TEST_ASSERT_EQUAL(39, lista.size());
+  TEST_ASSERT_EQUAL_STRING(capacidad::BH1750, lista[38].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::POTENCIA_PROPIA, lista[37].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::LUZ_REGULABLE, lista[36].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::MAXIMOS_CLIMA, lista[35].as<const char*>());
@@ -1760,6 +1761,46 @@ void test_estado_con_la_sonda_del_sustrato_leyendo() {
   JsonDocument d;
   deserializeJson(d, r.cuerpo);
   TEST_ASSERT_EQUAL(0, d["fallos"].size());
+}
+
+void test_estado_sin_sensor_de_luz_es_el_de_antes() {
+  // Un seguimiento que «falla» sin haberse encontrado el sensor no cuenta.
+  foto.bh1750_instalado = false;
+  foto.bh1750 = SeguimientoSensor(0);
+  JsonDocument d;
+  deserializeJson(d, pedir("GET", "/api/estado").cuerpo);
+  TEST_ASSERT_TRUE(d["sensores"]["bh1750"].isUnbound());
+  TEST_ASSERT_EQUAL(0, d["fallos"].size());
+}
+
+void test_estado_con_el_sensor_de_luz() {
+  foto.bh1750_instalado = true;
+  foto.bh1750_direccion = 0x5C;
+  foto.bh1750 = SeguimientoSensor(0);
+  foto.bh1750.lectura_valida(86409);
+  foto.luz_lux = 1234.2;
+  Respuesta r = pedir("GET", "/api/estado");
+  TEST_ASSERT_NOT_NULL(std::strstr(
+      r.cuerpo.c_str(), "\"bh1750\":{\"ok\":true,\"luz_lux\":1234.2,\"edad_s\":3}},\"control\":{"));
+  JsonDocument d;
+  deserializeJson(d, r.cuerpo);
+  TEST_ASSERT_EQUAL(0, d["fallos"].size());
+  // Solo informa: no entra en lo que usa el lazo.
+  TEST_ASSERT_TRUE(d["control"]["luz_lux"].isUnbound());
+
+  // Caído: null, nunca el último valor, y un aviso que no cambia los actuadores.
+  const std::string antes = d["actuadores"].as<std::string>();
+  for (int i = 0; i < FALLOS_SEGUIDOS_PARA_CAIDO; i++) {
+    foto.bh1750.fallo(86410, CodigoFallo::SinRespuesta);
+  }
+  deserializeJson(d, pedir("GET", "/api/estado").cuerpo);
+  TEST_ASSERT_FALSE(d["sensores"]["bh1750"]["ok"].as<bool>());
+  TEST_ASSERT_TRUE(d["sensores"]["bh1750"]["luz_lux"].isNull());
+  TEST_ASSERT_EQUAL(1, d["fallos"].size());
+  TEST_ASSERT_EQUAL_STRING("bh1750", d["fallos"][0]["sensor"].as<const char*>());
+  TEST_ASSERT_EQUAL_STRING("sin_respuesta", d["fallos"][0]["codigo"].as<const char*>());
+  TEST_ASSERT_EQUAL_STRING("El BH1750 no responde en 0x5C", d["fallos"][0]["mensaje"].as<const char*>());
+  TEST_ASSERT_EQUAL_STRING(antes.c_str(), d["actuadores"].as<std::string>().c_str());
 }
 
 void test_put_ajustes_pone_la_correccion_de_la_sonda_del_sustrato() {
@@ -3245,6 +3286,8 @@ int main(int, char**) {
   RUN_TEST(test_put_ajustes_activa_la_sonda_del_sustrato);
   RUN_TEST(test_estado_sin_sonda_del_sustrato_no_trae_el_grupo);
   RUN_TEST(test_estado_con_la_sonda_del_sustrato_leyendo);
+  RUN_TEST(test_estado_sin_sensor_de_luz_es_el_de_antes);
+  RUN_TEST(test_estado_con_el_sensor_de_luz);
   RUN_TEST(test_put_ajustes_pone_la_correccion_de_la_sonda_del_sustrato);
   RUN_TEST(test_estado_publica_la_sonda_del_sustrato_corregida_y_aparte_lo_medido);
   RUN_TEST(test_estado_con_la_sonda_del_sustrato_caida_avisa_y_no_toca_los_actuadores);

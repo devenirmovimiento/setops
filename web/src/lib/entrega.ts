@@ -198,6 +198,7 @@ export function sensoresVigilados(estado: Pick<EstadoEstacion, "sensores"> | nul
   if (estado?.sensores.scd40?.instalado !== false) lista.push("SCD40");
   if (estado?.sensores.deposito?.instalado) lista.push("flotador del depósito");
   if (estado?.sensores.sustrato) lista.push("sonda del sustrato");
+  if (estado?.sensores.bh1750) lista.push("sensor de luz");
   return lista;
 }
 

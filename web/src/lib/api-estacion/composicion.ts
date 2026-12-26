@@ -230,6 +230,7 @@ export const IDS_PROHIBIDOS = [
   "bus",
   "deposito",
   "sustrato",
+  "bh1750",
   "composicion",
   "hora",
   "rellenado",
@@ -241,7 +242,7 @@ export const IDS_PROHIBIDOS = [
 
 export const MOTIVO_ID =
   "debe empezar por una letra minúscula y seguir con 1 a 15 minúsculas, cifras o _, sin repetir el de otra " +
-  "salida ni usar un nombre de la API (sht45, scd40, bus, deposito, sustrato, composicion, hora, rellenado ni " +
+  "salida ni usar un nombre de la API (sht45, scd40, bus, deposito, sustrato, bh1750, composicion, hora, rellenado ni " +
   "las columnas del historial)";
 
 const FORMA_ID = /^[a-z][a-z0-9_]{1,15}$/;

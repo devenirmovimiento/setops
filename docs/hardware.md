@@ -17,6 +17,7 @@ Si algo no funciona, o para el mantenimiento periódico de la caja:
 | Filtro HEPA | 3 | En la entrada: filtrar el aire que mete el ventilador | 1 (+1 repuesto) |
 | Interruptor de flotador (opcional; contacto libre de tensión, cuerpo de plástico) | 2 | Sensor de nivel del depósito: apaga los atomizadores sin agua | 1 |
 | Sonda DS18B20 sumergible con cable (opcional) + resistencia de 4,7 kΩ | 2 | Temperatura del sustrato: solo informa | 1 |
+| BH1750 (opcional; luz, I²C 0x23) | — | Luz que llega al cultivo: solo informa | 1 |
 | Tubo de PVC de 10/13 mm, 5 m | 1 | Salida pasiva de aire | — |
 
 El ventilador **mete** aire en la caja a través del filtro HEPA (sobrepresión: el aire sin
@@ -396,6 +397,35 @@ con la temperatura del aire, y si la sonda falla no se apaga ni se bloquea nada.
 - **La alerta**: la web avisa («sustrato demasiado caliente») si pasa de 30 °C durante
   30 min (`SETOPS_ALERTA_SUSTRATO_C` y `SETOPS_ALERTA_SUSTRATO_MIN`, en `web/README.md`).
 
+### Sensor de luz BH1750 (opcional)
+
+Para plantas, brotes y esquejes: dice si el foco da luz de verdad (no solo si su relé está
+encendido) y cuánta llega. Se enseña en el panel con las horas de luz reales del día, se guarda
+en el histórico y avisa si no cuadra con el horario. **Solo informa**: ninguna salida lo mira, y
+si falla no se apaga ni se bloquea nada. Con el firmware 0.35.0 o posterior.
+
+- **Cableado**: va en el mismo bus I²C que el SHT45 y el SCD40, en paralelo con ellos: VCC a
+  **3V3**, GND a **GND**, SDA al **GPIO 21** y SCL al **GPIO 22** (o los del bus de esa caja, si
+  los has cambiado). El pin **ADDR**, al aire o a GND: dirección **0x23**. Con ADDR a 3V3 es
+  0x5C, que también vale. Ninguna choca con las de los otros dos. Uno por caja.
+- **No hay que activarlo**: la placa lo busca al arrancar y cada minuto. Si lo quitas para
+  siempre, reinicia la placa; hasta entonces lo da por caído y avisa.
+- **Dónde ponerlo**: a la altura de las hojas, con el sensor mirando hacia el foco y donde nada le
+  haga sombra. No pegado al foco: mide hasta 54 612 lx y ahí se queda. Lejos del chorro de los
+  atomizadores: el módulo no es estanco y las gotas sobre el sensor tapan la luz. Si hay niebla,
+  ponlo tras una ventana transparente (una bolsita o una tapa de plástico fino, con los cables
+  hacia abajo) y ten en cuenta que marcará algo menos.
+- **El cable alarga el bus**: vale lo mismo que para los otros sensores, corto y separado del de
+  las cargas. Un sensor de luz suelto no hace nada a los demás, pero si pone en corto SDA o SCL
+  se quedan sin contestar los tres («Los sensores no aparecen»).
+- **Los lux no son PAR**: miden la luz como la ve el ojo, no la que aprovecha la planta. Sirven
+  para comparar la misma lámpara de un día a otro o de un sitio a otro de la caja, no lámparas de
+  distinto color.
+- **Las alertas**: la web avisa si una luz lleva 15 min encendida y no se mide luz (foco fundido,
+  cable, relé) y si se mide con todas apagadas (relé pegado, luz de fuera). «Hay luz» es a partir
+  de 100 lx: si en tu caja entra más con todo apagado, sube `SETOPS_ALERTA_LUZ_LUX`
+  (`web/README.md`).
+
 ### Los sensores no aparecen
 
 Si en el panel salen los dos sensores como «no responde» (`sin_respuesta` en 0x44 y en
@@ -485,6 +515,7 @@ Lo que añade esta sección, además de las piezas de la lista de materiales:
 | Interruptor de flotador con dos cables (opcional, sensor de nivel del depósito) | 1 |
 | Sonda DS18B20 sumergible con cable (opcional, temperatura del sustrato) | 1 |
 | Resistencia de 4,7 kΩ (con la sonda DS18B20, si su módulo no la trae) | 1 |
+| Módulo BH1750 (opcional, sensor de luz) | 1 |
 
 ## Asignación de pines (la de fábrica; se cambia en la placa sin recompilar)
 

@@ -77,6 +77,17 @@
       },
       {
         "dominio": "sensor",
+        "nombre": "luz medida",
+        "valor": "value_json.luz.luz_lux",
+        "disponible": "value_json.conexion == 'conectada' and value_json.luz is not none and value_json.luz.luz_lux is not none",
+        "unidad": "lx",
+        "clase": "illuminance",
+        "estado": "measurement",
+        "nombreCompleto": "caja1 luz medida",
+        "unique_id": "setops_021fec00a8ff_iluminancia"
+      },
+      {
+        "dominio": "sensor",
         "nombre": "alertas activas",
         "valor": "value_json.alertas_activas | count",
         "estado": "measurement",

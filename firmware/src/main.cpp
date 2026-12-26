@@ -280,6 +280,10 @@ setops::Instantanea instantanea() {
   foto.sustrato = sonda_sustrato::sonda().seguimiento();
   foto.sustrato_c = sonda_sustrato::sonda().temperatura_c();
   foto.correccion_sustrato_c = ajustes.correccion_sustrato_c;
+  foto.bh1750_instalado = bus_sensores::sensor_bh1750().instalado();
+  foto.bh1750_direccion = bus_sensores::sensor_bh1750().direccion();
+  foto.bh1750 = bus_sensores::sensor_bh1750().seguimiento();
+  foto.luz_lux = bus_sensores::sensor_bh1750().lux();
   setops::volcar_actuadores(lazo.salidas(), foto);
   // Los pines y la polaridad que usan las salidas (los del arranque), no los que haya
   // pendientes de reinicio.
@@ -376,6 +380,11 @@ setops::FichaPlaca ficha_placa() {
   ficha.sustrato.serie = sonda_sustrato::serie();
   setops::rellenar_fallos(sonda_sustrato::sonda().seguimiento(), ficha.sustrato);
   ficha.sustrato_pin = montada.pin_sustrato;
+  const setops::SensorBh1750& luz = bus_sensores::sensor_bh1750();
+  ficha.bh1750.instalado = luz.instalado();
+  ficha.bh1750.responde = luz.seguimiento().ok(ficha.ahora_s);
+  ficha.bh1750_direccion = luz.direccion();
+  setops::rellenar_fallos(luz.seguimiento(), ficha.bh1750);
 
   // Los pines, la polaridad y el conmutador que usan las salidas (los del arranque), como en
   // /api/estado.

@@ -136,6 +136,9 @@ constexpr const char* LUZ_REGULABLE = "luz_regulable";
 // Una potencia por ventilador: `potencias` en /api/funciones (los añadidos, también los de
 // recirculación); `ventilador_potencia_pct` es solo la del de siempre
 constexpr const char* POTENCIA_PROPIA = "potencia_propia";
+// Sensor de luz BH1750, opcional y detectado solo: `sensores.bh1750` en GET /api/estado y en
+// GET /api/placa (solo si ha contestado desde el arranque) y el fallo `bh1750`
+constexpr const char* BH1750 = "bh1750";
 }  // namespace capacidad
 
 constexpr const char* const CAPACIDADES[] = {capacidad::CONSIGNAS, capacidad::OTA,
@@ -172,7 +175,8 @@ constexpr const char* const CAPACIDADES[] = {capacidad::CONSIGNAS, capacidad::OT
                                              capacidad::LAZOS_APAGABLES,
                                              capacidad::MAXIMOS_CLIMA,
                                              capacidad::LUZ_REGULABLE,
-                                             capacidad::POTENCIA_PROPIA};
+                                             capacidad::POTENCIA_PROPIA,
+                                             capacidad::BH1750};
 
 // Rango de `referencia_ppm` en POST /api/calibracion/co2. Por debajo de 400 ppm no hay
 // aire real; por encima de 2000 ppm ya no es una referencia fiable para calibrar.

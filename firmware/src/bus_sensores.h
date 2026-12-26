@@ -1,4 +1,4 @@
-// Lectura del SHT45 y del SCD40 por I2C. La interpretación de las tramas y el
+// Lectura del SHT45, del SCD40 y del sensor de luz (BH1750) por I2C. La interpretación de las tramas y el
 // seguimiento de fallos están en lib/setops_core (sensores.h), con tests nativos.
 #pragma once
 
@@ -6,6 +6,7 @@
 
 #include <string>
 
+#include "bh1750.h"
 #include "bus.h"
 #include "sensores.h"
 
@@ -40,6 +41,10 @@ const setops::EscaneoI2c& escanear(uint32_t ahora_s);
 // Números de serie que dan los sensores; vacíos si aún no se han podido leer.
 const std::string& serie_sht45();
 const std::string& serie_scd40();
+
+// El sensor de luz opcional: se busca solo. Sus fallos no cuentan para liberar el bus ni
+// para el diagnóstico de las líneas, que son cosa de los sensores del lazo.
+const setops::SensorBh1750& sensor_bh1750();
 
 const setops::SeguimientoSensor& seguimiento_sht45();
 const setops::LecturaSht45& lectura_sht45();

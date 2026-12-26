@@ -54,6 +54,13 @@ rest:
         unit_of_measurement: "°C"
         device_class: temperature
         state_class: measurement
+      - name: "caja1 luz medida"
+        unique_id: setops_021fec00a8ff_iluminancia
+        value_template: "{{ value_json.luz.luz_lux }}"
+        availability: "{{ value_json.conexion == 'conectada' and value_json.luz is not none and value_json.luz.luz_lux is not none }}"
+        unit_of_measurement: "lx"
+        device_class: illuminance
+        state_class: measurement
       - name: "caja1 alertas activas"
         unique_id: setops_021fec00a8ff_alertas
         value_template: "{{ value_json.alertas_activas | count }}"

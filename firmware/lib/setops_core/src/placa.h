@@ -120,6 +120,13 @@ struct SensorPlaca {
   uint32_t fallos_saturado = 0;
 };
 
+// Un sensor que la caja no lleva.
+inline SensorPlaca sensor_ausente() {
+  SensorPlaca sensor;
+  sensor.instalado = false;
+  return sensor;
+}
+
 class SeguimientoSensor;
 // Copia a la ficha los fallos del seguimiento, el total y el desglose.
 void rellenar_fallos(const SeguimientoSensor& seguimiento, SensorPlaca& sensor);
@@ -195,6 +202,9 @@ struct FichaPlaca {
   int deposito_pin = -1;
   SensorPlaca sustrato;
   int sustrato_pin = -1;
+  // El sensor de luz (bh1750.h). Sin `bh1750.instalado` no sale: se detecta solo.
+  SensorPlaca bh1750 = sensor_ausente();
+  uint8_t bh1750_direccion = 0;
 
   SalidaPlaca atomizador_a;
   SalidaPlaca atomizador_b;

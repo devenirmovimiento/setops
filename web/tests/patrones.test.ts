@@ -57,6 +57,7 @@ const punto = (t: number, extra: Partial<PuntoHistorico> = {}): PuntoHistorico =
   humedad_pct: 90,
   co2_ppm: 700,
   sustrato_c: null,
+  luz_lux: null,
   hr_objetivo_pct: 90,
   hr_banda_pct: 3,
   co2_maximo_ppm: 800,

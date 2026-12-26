@@ -43,7 +43,11 @@
         "ok": true,
         "temperatura_c": 23.4
       },
-      "deposito": null
+      "deposito": null,
+      "luz": {
+        "ok": true,
+        "luz_lux": 8200
+      }
     },
     {
       "id": 2,
@@ -55,7 +59,8 @@
         "punto_rocio_c": 12.69
       },
       "sustrato": null,
-      "deposito": null
+      "deposito": null,
+      "luz": null
     }
   ],
   "historico": [
@@ -73,6 +78,7 @@
           "humedad_pct": 85,
           "co2_ppm": 650,
           "sustrato_c": 23.4,
+          "luz_lux": 8200,
           "hr_objetivo_pct": 90,
           "hr_banda_pct": 5,
           "co2_maximo_ppm": 800,
@@ -91,6 +97,7 @@
           "humedad_pct": 85.2,
           "co2_ppm": 651,
           "sustrato_c": 23.65,
+          "luz_lux": 8300,
           "hr_objetivo_pct": 90,
           "hr_banda_pct": 5,
           "co2_maximo_ppm": 800,
@@ -109,6 +116,7 @@
           "humedad_pct": 85.4,
           "co2_ppm": 652,
           "sustrato_c": 23.9,
+          "luz_lux": 8400,
           "hr_objetivo_pct": 90,
           "hr_banda_pct": 5,
           "co2_maximo_ppm": 800,
@@ -127,6 +135,7 @@
           "humedad_pct": 85.6,
           "co2_ppm": 653,
           "sustrato_c": 24.15,
+          "luz_lux": 8500,
           "hr_objetivo_pct": 90,
           "hr_banda_pct": 5,
           "co2_maximo_ppm": 800,
@@ -145,6 +154,7 @@
           "humedad_pct": 85.8,
           "co2_ppm": 654,
           "sustrato_c": 24.4,
+          "luz_lux": 8600,
           "hr_objetivo_pct": 90,
           "hr_banda_pct": 5,
           "co2_maximo_ppm": 800,
@@ -163,6 +173,7 @@
           "humedad_pct": 86,
           "co2_ppm": 660,
           "sustrato_c": 23.4,
+          "luz_lux": 8200,
           "hr_objetivo_pct": 90,
           "hr_banda_pct": 5,
           "co2_maximo_ppm": 800,
@@ -181,6 +192,7 @@
           "humedad_pct": 86.2,
           "co2_ppm": 661,
           "sustrato_c": 23.65,
+          "luz_lux": 8300,
           "hr_objetivo_pct": 90,
           "hr_banda_pct": 5,
           "co2_maximo_ppm": 800,
@@ -199,6 +211,7 @@
           "humedad_pct": 86.4,
           "co2_ppm": 662,
           "sustrato_c": 23.9,
+          "luz_lux": 8400,
           "hr_objetivo_pct": 90,
           "hr_banda_pct": 5,
           "co2_maximo_ppm": 800,
@@ -217,6 +230,7 @@
           "humedad_pct": 86.6,
           "co2_ppm": 663,
           "sustrato_c": 24.15,
+          "luz_lux": 8500,
           "hr_objetivo_pct": 90,
           "hr_banda_pct": 5,
           "co2_maximo_ppm": 800,
@@ -235,6 +249,7 @@
           "humedad_pct": 86.8,
           "co2_ppm": 664,
           "sustrato_c": 24.4,
+          "luz_lux": 8600,
           "hr_objetivo_pct": 90,
           "hr_banda_pct": 5,
           "co2_maximo_ppm": 800,
@@ -263,6 +278,7 @@
           "humedad_pct": 70,
           "co2_ppm": null,
           "sustrato_c": null,
+          "luz_lux": null,
           "hr_objetivo_pct": 90,
           "hr_banda_pct": 5,
           "co2_maximo_ppm": 800,
@@ -281,6 +297,7 @@
           "humedad_pct": 70.2,
           "co2_ppm": null,
           "sustrato_c": null,
+          "luz_lux": null,
           "hr_objetivo_pct": 90,
           "hr_banda_pct": 5,
           "co2_maximo_ppm": 800,
@@ -299,6 +316,7 @@
           "humedad_pct": 70.4,
           "co2_ppm": null,
           "sustrato_c": null,
+          "luz_lux": null,
           "hr_objetivo_pct": 90,
           "hr_banda_pct": 5,
           "co2_maximo_ppm": 800,
@@ -317,6 +335,7 @@
           "humedad_pct": 70.6,
           "co2_ppm": null,
           "sustrato_c": null,
+          "luz_lux": null,
           "hr_objetivo_pct": 90,
           "hr_banda_pct": 5,
           "co2_maximo_ppm": 800,
@@ -335,6 +354,7 @@
           "humedad_pct": 70.8,
           "co2_ppm": null,
           "sustrato_c": null,
+          "luz_lux": null,
           "hr_objetivo_pct": 90,
           "hr_banda_pct": 5,
           "co2_maximo_ppm": 800,
@@ -353,6 +373,7 @@
           "humedad_pct": 71,
           "co2_ppm": null,
           "sustrato_c": null,
+          "luz_lux": null,
           "hr_objetivo_pct": 90,
           "hr_banda_pct": 5,
           "co2_maximo_ppm": 800,
@@ -371,6 +392,7 @@
           "humedad_pct": 71.2,
           "co2_ppm": null,
           "sustrato_c": null,
+          "luz_lux": null,
           "hr_objetivo_pct": 90,
           "hr_banda_pct": 5,
           "co2_maximo_ppm": 800,
@@ -389,6 +411,7 @@
           "humedad_pct": 71.4,
           "co2_ppm": null,
           "sustrato_c": null,
+          "luz_lux": null,
           "hr_objetivo_pct": 90,
           "hr_banda_pct": 5,
           "co2_maximo_ppm": 800,
@@ -407,6 +430,7 @@
           "humedad_pct": 71.6,
           "co2_ppm": null,
           "sustrato_c": null,
+          "luz_lux": null,
           "hr_objetivo_pct": 90,
           "hr_banda_pct": 5,
           "co2_maximo_ppm": 800,
@@ -425,6 +449,7 @@
           "humedad_pct": 71.8,
           "co2_ppm": null,
           "sustrato_c": null,
+          "luz_lux": null,
           "hr_objetivo_pct": 90,
           "hr_banda_pct": 5,
           "co2_maximo_ppm": 800,
@@ -448,6 +473,7 @@
         "humedad_pct": 85.4,
         "co2_ppm": 652,
         "sustrato_c": 23.9,
+        "luz_lux": 8400,
         "hr_objetivo_pct": 90,
         "hr_banda_pct": 5,
         "co2_maximo_ppm": 800,
@@ -466,7 +492,9 @@
         "co2_ppm_min": 650,
         "co2_ppm_max": 654,
         "sustrato_c_min": 23.4,
-        "sustrato_c_max": 24.4
+        "sustrato_c_max": 24.4,
+        "luz_lux_min": 8200,
+        "luz_lux_max": 8600
       },
       {
         "t": 1796382000,
@@ -474,6 +502,7 @@
         "humedad_pct": 86.4,
         "co2_ppm": 662,
         "sustrato_c": 23.9,
+        "luz_lux": 8400,
         "hr_objetivo_pct": 90,
         "hr_banda_pct": 5,
         "co2_maximo_ppm": 800,
@@ -492,7 +521,9 @@
         "co2_ppm_min": 660,
         "co2_ppm_max": 664,
         "sustrato_c_min": 23.4,
-        "sustrato_c_max": 24.4
+        "sustrato_c_max": 24.4,
+        "luz_lux_min": 8200,
+        "luz_lux_max": 8600
       }
     ],
     [
@@ -502,6 +533,7 @@
         "humedad_pct": 70.4,
         "co2_ppm": null,
         "sustrato_c": null,
+        "luz_lux": null,
         "hr_objetivo_pct": 90,
         "hr_banda_pct": 5,
         "co2_maximo_ppm": 800,
@@ -520,7 +552,9 @@
         "co2_ppm_min": null,
         "co2_ppm_max": null,
         "sustrato_c_min": null,
-        "sustrato_c_max": null
+        "sustrato_c_max": null,
+        "luz_lux_min": null,
+        "luz_lux_max": null
       },
       {
         "t": 1796382000,
@@ -528,6 +562,7 @@
         "humedad_pct": 71.4,
         "co2_ppm": null,
         "sustrato_c": null,
+        "luz_lux": null,
         "hr_objetivo_pct": 90,
         "hr_banda_pct": 5,
         "co2_maximo_ppm": 800,
@@ -546,7 +581,9 @@
         "co2_ppm_min": null,
         "co2_ppm_max": null,
         "sustrato_c_min": null,
-        "sustrato_c_max": null
+        "sustrato_c_max": null,
+        "luz_lux_min": null,
+        "luz_lux_max": null
       }
     ]
   ]

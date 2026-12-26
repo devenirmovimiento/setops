@@ -43,6 +43,7 @@ Para **una caja**. La lista para dos y lo que falta por comprar o medir, en «Li
 | Caja de plástico para la electrónica, fuera de la cámara | 1 | El ESP32, los relés y las bornas, lejos de la humedad |
 | Interruptor de flotador (opcional) | 1 | Apagar los atomizadores sin agua |
 | Sonda DS18B20 sumergible (opcional) + resistencia de 4,7 kΩ | 1 | Temperatura del sustrato: solo informa |
+| Módulo BH1750 (opcional; para cajas con luz) | 1 | Luz que llega al cultivo: solo informa |
 
 La electrónica, sacada de los mismos datos que el esquema del paso 7:
 
@@ -100,6 +101,7 @@ Si añades una **luz**, pon su fuente y su driver fuera de la caja. Con un relé
 - El cable de los sensores, **corto** (menos de 50 cm) y separado de los de las cargas. Ponlos en una pared o en un soporte por el que no corra el agua.
 - **Calentador**: dos almohadillas del calentador de tela USB, sacadas del mismo cable (si trae mando de niveles, se quita). Pegadas a una pared, por encima del nivel del agua, sin nada encima y sin tocar el sustrato. Mide con el polímetro la resistencia de cada una: la corriente es 5 V entre esa resistencia (5 Ω son 1 A), y las dos en paralelo se suman.
 - **Sonda del sustrato (opcional)**: la DS18B20 se clava en el centro del bloque al empezar un cultivo; por ahora basta con que su cable llegue hasta allí.
+- **Sensor de luz (opcional, para cajas con luz)**: el BH1750 va a la altura de las hojas, mirando al foco y lejos de la niebla. Se conecta en paralelo con el SHT45, a los mismos cuatro cables (3V3, GND, SDA y SCL), con ADDR al aire. No sale en el esquema del paso 7 ni hay que activarlo: la placa lo encuentra sola (firmware 0.35.0 o posterior) y lo enseña en «Ahora» como «Luz medida».
 
 **Si la tuya no lleva todo.** Un propagador de esquejes o una bandeja de brotes puede no tener atomizadores, ventilador, calentador o sensor de CO₂: sáltate lo que no montes. El SHT45 es obligatorio. En el [configurador](/referencia/cableado) desmarca «La caja lleva…» de cada pieza y el esquema, la lista y los pasos salen sin ella; al ponerla en marcha se declara también en la placa (paso 9). Con los atomizadores declarados «no instalados» la caja no nebuliza nunca, aunque la consigna de humedad de fábrica sea del 90 %: esa consigna es para setas. Para plantas con niebla, baja la humedad objetivo (desde el 30 %) o marca «No regular la humedad» en «Cambiar consignas» **antes** de enchufar los atomizadores (firmware 0.32.0 o posterior).
 

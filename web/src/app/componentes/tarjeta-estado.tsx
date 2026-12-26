@@ -1,6 +1,7 @@
 import { puntoRocio_c, vpd_kPa } from "@/lib/psicrometria";
 import {
   fueraDeServicio,
+  luzMedida,
   temperaturaSustrato,
   type Consignas,
   type Diagnostico,
@@ -15,7 +16,8 @@ import { resumenManual, salidasEnManual } from "@/lib/api-estacion/manual";
 import { contextoDe, type ContextoExplicacion, ordenarSalidas, type RafagaNiebla } from "@/lib/explicacion";
 import type { PuntoHistorico } from "@/lib/historico";
 import { tendencia, type EscalaFranja } from "@/lib/medida";
-import { MEDIDAS_TARJETA, type MedidaTarjeta } from "@/lib/magnitudes";
+import type { LuzDelDia, LuzMedidaDias } from "@/lib/luz-medida";
+import { MEDIDAS_TARJETA, REGISTRO_MAGNITUDES, type MedidaTarjeta } from "@/lib/magnitudes";
 import { medidasDeLaCaja } from "@/lib/piezas-caja";
 import type { Magnitud } from "@/lib/portada";
 import type { Vista } from "@/lib/vista";
@@ -209,6 +211,34 @@ export function MedidaSustrato({ estado }: { estado: EstadoEstacion }) {
 }
 
 /**
+ * La luz que se mide y, con `dias`, las horas de luz reales de hoy (y las de ayer), si la caja
+ * lleva sensor de luz (`sensores.bh1750`). Solo informa. Con el sensor caído, la raya de «sin
+ * dato»; sin sensor, nada.
+ */
+export function MedidaLuz({ estado, dias }: { estado: EstadoEstacion; dias?: LuzMedidaDias | null }) {
+  if (!estado.sensores.bh1750) return null;
+  const { titulo, unidad, decimales } = REGISTRO_MAGNITUDES.luz;
+  const horas = (d: LuzDelDia | null | undefined) => (d ? d.con_luz_s / 3600 : null);
+  const ayer = horas(dias?.ayer);
+  return (
+    <GrupoMedidas columnas={dias ? 2 : 1} tamano="compacta" className="secundarias" data-medida-luz>
+      <Medida magnitud="luz" titulo={titulo} valor={luzMedida(estado)} unidad={unidad} decimales={decimales} tamano="compacta" textoSinDatos="sensor sin lectura" />
+      {dias ? (
+        <Medida
+          magnitud="horas-luz"
+          titulo="Horas de luz hoy"
+          valor={horas(dias.hoy)}
+          unidad="h"
+          decimales={1}
+          tamano="compacta"
+          nota={ayer === null ? undefined : `ayer, ${ayer.toLocaleString("es-ES", { maximumFractionDigits: 1 })} h`}
+        />
+      ) : null}
+    </GrupoMedidas>
+  );
+}
+
+/**
  * Las salidas instaladas, cada una con la frase de qué hace y por qué
  * (`explicarActuador`), y delante el aviso de fuera de servicio o de pausa si lo hay.
  * Sin `consignas`, las frases no citan umbrales.
@@ -311,6 +341,7 @@ export function TarjetaEstado({
       <MedidasCaja>
         <MedidasPrincipales estado={estado} consignas={consignas} historico={historico} tamano={tamano} />
         <MedidaSustrato estado={estado} />
+        <MedidaLuz estado={estado} />
         {profundo ? <MedidasDerivadas control={estado.control} /> : null}
       </MedidasCaja>
       <ListaSalidas estado={estado} consignas={consignas} funciones={funciones} rafagaCaja={rafagaCaja} detalleAbierto={profundo} />

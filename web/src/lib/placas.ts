@@ -12,12 +12,14 @@ import { salidasDe } from "@/lib/api-estacion/salidas";
 import {
   CONEXIONES_SENSOR,
   IDS_SENSOR_PLACA,
+  ORIGEN_BH1750,
   esFalloDeBus,
   nombreSalida,
   type Conmutador,
   type EstadoEstacion,
   type FichaPlaca,
   type IdSensorPlaca,
+  type SensorPlaca,
 } from "@/lib/api-estacion/tipos";
 import type { TonoChip } from "@/app/componentes/tono";
 import { composicionVista, ELEMENTO_I2C, type ComposicionVista } from "@/lib/composicion";
@@ -73,6 +75,7 @@ const SENSORES: Record<IdSensorPlaca, { nombre: string; mide: string }> = {
   scd40: { nombre: "SCD40", mide: "CO₂" },
   deposito: { nombre: "Nivel del depósito", mide: "flotador: hay agua o no" },
   sustrato: { nombre: "Sonda del sustrato", mide: "DS18B20: temperatura del sustrato" },
+  bh1750: { nombre: "BH1750", mide: "luz" },
 };
 
 export interface FilaSensor {
@@ -102,7 +105,7 @@ export interface FilaSensor {
   estado: { texto: string; tono: Tono };
 }
 
-function textoConexion(s: FichaPlaca["sensores"][IdSensorPlaca]): string {
+function textoConexion(s: SensorPlaca): string {
   if (s.conexion === CONEXIONES_SENSOR.i2c) return `I²C ${s.direccion ?? "?"}`;
   const pin = s.pin === undefined ? "GPIO ?" : `GPIO ${s.pin}`;
   if (s.conexion === CONEXIONES_SENSOR.digital) return `${pin} (contacto)`;
@@ -136,14 +139,20 @@ function lecturaDe(
     // El flotador no tiene edad: su estado es el del momento de la respuesta.
     return { texto: d.ok ? "hay agua" : "sin agua", edad_s: 0, ok: d.ok };
   }
+  if (id === "bh1750") {
+    const l = estado.sensores.bh1750;
+    if (!l) return { texto: null, edad_s: null, ok: null };
+    return { texto: l.luz_lux === null ? null : `${numero(l.luz_lux, 0)} lx`, edad_s: l.edad_s, ok: l.ok };
+  }
   const s = estado.sensores.sustrato;
   if (!s) return { texto: null, edad_s: null, ok: null };
   return { texto: s.temperatura_c === null ? null : `${numero(s.temperatura_c, 1)} °C`, edad_s: s.edad_s, ok: s.ok };
 }
 
 /**
- * Una fila por sensor, siempre los cuatro. `enVivo` dice si `estado` es de ahora (estación
- * conectada): si no lo es, la lectura se enseña como la última conocida y no se dice si el
+ * Una fila por sensor: siempre los cuatro de `IDS_SENSOR_PLACA` y, solo si la placa lo ha
+ * encontrado, el de luz (no hay ajuste que lo active). `enVivo` dice si `estado` es de ahora
+ * (estación conectada): si no lo es, la lectura se enseña como la última conocida y no se dice si el
  * sensor responde. `fichaActual`, si la ficha es de ahora y vale lo que dice de `detectado`.
  */
 export function filasSensores(
@@ -153,7 +162,9 @@ export function filasSensores(
   fichaActual = ficha !== null,
 ): FilaSensor[] {
   const estado = vivo.estado;
-  return IDS_SENSOR_PLACA.map((id): FilaSensor => {
+  const conLuz = ficha?.sensores.bh1750 !== undefined || estado?.sensores.bh1750 !== undefined;
+  const ids: IdSensorPlaca[] = conLuz ? [...IDS_SENSOR_PLACA, ORIGEN_BH1750] : [...IDS_SENSOR_PLACA];
+  return ids.map((id): FilaSensor => {
     const deFicha = ficha?.sensores[id] ?? null;
     const lectura = lecturaDe(id, estado);
     // Sin ficha: el SHT45 va siempre y el SCD40, salvo que el estado diga que no; los
@@ -168,7 +179,7 @@ export function filasSensores(
           ? null
           : id === "deposito"
             ? (estado.sensores.deposito?.instalado ?? false)
-            : estado.sensores.sustrato !== undefined);
+            : estado.sensores[id] !== undefined);
     const detectado = deFicha?.detectado ?? null;
     const lecturaMs =
       lectura.texto !== null && lectura.edad_s !== null && vivo.ultimaRespuesta !== null
@@ -349,7 +360,7 @@ export function conComposicionVista(
   const pinBus =
     bus && typeof bus.sda === "number" && typeof bus.scl === "number" ? `I²C (GPIO ${bus.sda} y ${bus.scl})` : null;
   const conexionVista = (id: IdSensorPlaca): string | null => {
-    if (id === "sht45" || id === "scd40") return pinBus;
+    if (id === "sht45" || id === "scd40" || id === "bh1750") return pinBus;
     const pin = numero(foto[id]?.pin);
     if (pin === null) return null;
     return id === "deposito" ? `GPIO ${pin} (contacto)` : `GPIO ${pin} (un hilo)`;
