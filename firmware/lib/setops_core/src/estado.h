@@ -91,7 +91,13 @@ struct ActuadorExtra {
   const char* id = nullptr;
   Funcion funcion = Funcion::Humedad;
   EstadoActuador estado;
+  // Los ventiladores y la luz: a qué potencia (o brillo) va; 0 apagada.
   int potencia_pct = 0;
+  // Solo la luz: si está declarada como que calienta (composicion.h) y si está apagada por
+  // temperatura alta cuando le tocaba estar encendida, y desde cuándo. Sale en `fallos`.
+  bool calienta = false;
+  bool corte = false;
+  uint32_t corte_desde_s = 0;
 };
 
 // Lo que /api/info y /api/estado cuentan de la actualización por WiFi (`POST /api/ota`).

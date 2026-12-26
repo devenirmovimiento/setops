@@ -55,15 +55,25 @@ constexpr bool funcion_soportada(Funcion funcion) {
 }
 
 // Segundos encendido que admite una prueba de salida (POST /api/prueba), sumando sus
-// repeticiones: lo que calienta o moja, 5; lo demás, 10.
+// repeticiones: lo que calienta o moja, 5; lo demás, 10. Una luz declarada como que calienta
+// (`calienta` en la composición) también 5.
 constexpr uint32_t PRUEBA_MAXIMA_VENTILADOR_S = 10;
 constexpr uint32_t PRUEBA_MAXIMA_OTROS_S = 5;
-constexpr uint32_t prueba_maxima_funcion_s(Funcion funcion) {
+constexpr uint32_t prueba_maxima_funcion_s(Funcion funcion, bool calienta = false) {
   return funcion == Funcion::Extraccion || funcion == Funcion::Recirculacion ||
-                 funcion == Funcion::Luz
+                 (funcion == Funcion::Luz && !calienta)
              ? PRUEBA_MAXIMA_VENTILADOR_S
              : PRUEBA_MAXIMA_OTROS_S;
 }
+
+// Si una salida de esa función se puede regular por PWM (con un MOSFET activo a nivel alto): los
+// ventiladores y la luz. Lo que moja o calienta va siempre todo o nada.
+constexpr bool funcion_regulable(Funcion funcion) {
+  return funcion == Funcion::Extraccion || funcion == Funcion::Recirculacion ||
+         funcion == Funcion::Luz;
+}
+// Si pide un canal PWM sin decir nada: la extracción, como siempre; las demás hay que pedirlo.
+constexpr bool pide_pwm_de_fabrica(Funcion funcion) { return funcion == Funcion::Extraccion; }
 
 // La función de cada una de las cuatro de siempre, en su orden.
 constexpr Funcion FUNCIONES_FIJAS[SALIDAS_FIJAS] = {Funcion::Humedad, Funcion::Humedad,

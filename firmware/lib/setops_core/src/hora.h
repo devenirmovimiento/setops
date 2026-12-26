@@ -66,6 +66,8 @@ class RelojPared {
   bool cambio_pendiente(uint32_t ahora_s, CambioHora& cambio) const;
   // Minuto de la hora local (0 a 1439); -1 sin hora.
   int minuto_del_dia(uint32_t ahora_s) const;
+  // Segundo dentro de ese minuto (0 a 59); 0 sin hora. Para la rampa de la luz.
+  int segundo_del_minuto(uint32_t ahora_s) const;
 
  private:
   bool hay_ = false;

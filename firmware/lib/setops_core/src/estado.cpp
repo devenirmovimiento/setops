@@ -147,6 +147,18 @@ void hora_a_fallos(const Instantanea& estado, JsonArray fallos) {
   fallo["desde_s"] = 0;
 }
 
+// La luz apagada por temperatura alta dentro de su horario va en `fallos` con su id.
+void corte_a_fallos(const ActuadorExtra& extra, JsonArray fallos) {
+  if (!extra.corte || !extra.estado.instalado) return;
+  JsonObject fallo = fallos.add<JsonObject>();
+  fallo["sensor"] = extra.id;
+  fallo["codigo"] = motivo::SOBRETEMPERATURA;
+  fallo["mensaje"] = std::string("La luz ") + extra.id +
+                     " está apagada por temperatura alta y vuelve sola al enfriarse la caja: "
+                     "revisa la ventilación, el brillo y dónde va el foco";
+  fallo["desde_s"] = extra.corte_desde_s;
+}
+
 // La bomba de rellenado sin flotador o bloqueada va en `fallos` con `sensor: "rellenado"`.
 void rellenado_a_fallos(const Instantanea& estado, JsonArray fallos) {
   bool montada = false;
@@ -382,14 +394,15 @@ void estado_a_json(const Instantanea& estado, JsonObject destino) {
   actuador_a_json(estado.ventilador, &estado.ventilador_potencia_pct,
                   actuadores["ventilador"].to<JsonObject>());
   actuador_a_json(estado.calentador, nullptr, actuadores["calentador"].to<JsonObject>());
-  // Las añadidas, detrás y con su id. Las de extracción llevan su potencia, como el ventilador.
+  // Las añadidas, detrás y con su id. Los ventiladores y la luz llevan su potencia, como el
+  // ventilador.
   for (int i = 0; i < estado.cuantas_extras && i < MAX_EXTRAS; i++) {
     const ActuadorExtra& extra = estado.extras[i];
     if (extra.id == nullptr) continue;
     EstadoActuador con_funcion = extra.estado;
     con_funcion.funcion = id_funcion(extra.funcion);
     actuador_a_json(con_funcion,
-                    extra.funcion == Funcion::Extraccion ? &extra.potencia_pct : nullptr,
+                    funcion_regulable(extra.funcion) ? &extra.potencia_pct : nullptr,
                     actuadores[extra.id].to<JsonObject>());
   }
 
@@ -428,6 +441,9 @@ void estado_a_json(const Instantanea& estado, JsonObject destino) {
                   "Ventilar no baja la temperatura del máximo: puede que el aire de fuera no sea "
                   "más fresco. Se vuelve a intentar cada 30 min",
                   estado.temperatura_maxima, fallos);
+  for (int i = 0; i < estado.cuantas_extras && i < MAX_EXTRAS; i++) {
+    if (estado.extras[i].id != nullptr) corte_a_fallos(estado.extras[i], fallos);
+  }
   hora_a_fallos(estado, fallos);
   rellenado_a_fallos(estado, fallos);
   composicion_a_fallos(estado, fallos);

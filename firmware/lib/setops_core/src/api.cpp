@@ -726,6 +726,7 @@ struct SalidaProbada {
   Funcion funcion = Funcion::Humedad;
   const char* id = nullptr;
   const EstadoActuador* estado = nullptr;
+  bool calienta = false;  // una luz declarada como que calienta
 };
 
 bool buscar_salida(const Instantanea& foto, const char* id, SalidaProbada& salida) {
@@ -747,6 +748,7 @@ bool buscar_salida(const Instantanea& foto, const char* id, SalidaProbada& salid
     salida.funcion = extra.funcion;
     salida.id = extra.id;
     salida.estado = &extra.estado;
+    salida.calienta = extra.calienta;
     return true;
   }
   return false;
@@ -793,14 +795,15 @@ bool leer_prueba(JsonObjectConst cuerpo, const Instantanea& foto, SalidaProbada&
     errores.push_back({"duracion_s", "falta"});
   } else {
     // Sin saber el actuador, el rango más ancho: el entero se comprueba igual.
-    uint32_t maximo_s =
-        hay_salida ? prueba_maxima_funcion_s(salida.funcion) : PRUEBA_MAXIMA_VENTILADOR_S;
+    uint32_t maximo_s = hay_salida ? prueba_maxima_funcion_s(salida.funcion, salida.calienta)
+                                   : PRUEBA_MAXIMA_VENTILADOR_S;
     duracion_leida = leer_entero(valor_duracion, "duracion_s", 1, maximo_s, duracion_s, errores);
   }
   if (hay_salida && duracion_leida && repeticiones_leidas &&
-      !prueba_valida(salida.funcion, duracion_s, repeticiones)) {
-    errores.push_back({"repeticiones", "duracion_s por repeticiones no puede pasar de " +
-                                           std::to_string(prueba_maxima_funcion_s(salida.funcion))});
+      !prueba_valida(salida.funcion, duracion_s, repeticiones, salida.calienta)) {
+    errores.push_back(
+        {"repeticiones", "duracion_s por repeticiones no puede pasar de " +
+                             std::to_string(prueba_maxima_funcion_s(salida.funcion, salida.calienta))});
   }
   return errores.empty();
 }
@@ -864,7 +867,7 @@ Respuesta probar_salida(const Peticion& peticion, Entorno& entorno) {
   }
   uint64_t ahora_ms = entorno.reloj_ms();
   switch (entorno.prueba->pedir(salida.actuador, salida.funcion, duracion_s, repeticiones,
-                                ahora_ms, *salida.estado, foto.pausa_activa)) {
+                                ahora_ms, *salida.estado, foto.pausa_activa, salida.calienta)) {
     case ResultadoPrueba::Aceptada: break;
     case ResultadoPrueba::Invalida:
       return respuesta_error(422, "prueba_invalida", "La prueba no vale; no se ha encendido nada");

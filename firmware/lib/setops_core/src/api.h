@@ -129,6 +129,13 @@ constexpr const char* LAZOS_APAGABLES = "lazos_apagables";
 // `ciclo.noche`, los motivos `humedad_alta` y `temperatura_alta` y los fallos `humedad_maxima` y
 // `temperatura_maxima` de /api/estado
 constexpr const char* MAXIMOS_CLIMA = "maximos_clima";
+// Brillo, rampa y corte por temperatura de la luz (`luz.brillo_pct`, `luz.rampa_min` y
+// `luz.corte_c` en /api/funciones), `pide_pwm` y `calienta` en /api/composicion, su
+// `potencia_pct` y el motivo y el fallo `sobretemperatura` en /api/estado
+constexpr const char* LUZ_REGULABLE = "luz_regulable";
+// Una potencia por ventilador: `potencias` en /api/funciones (los añadidos, también los de
+// recirculación); `ventilador_potencia_pct` es solo la del de siempre
+constexpr const char* POTENCIA_PROPIA = "potencia_propia";
 }  // namespace capacidad
 
 constexpr const char* const CAPACIDADES[] = {capacidad::CONSIGNAS, capacidad::OTA,
@@ -163,7 +170,9 @@ constexpr const char* const CAPACIDADES[] = {capacidad::CONSIGNAS, capacidad::OT
                                              capacidad::CAMBIAR_CLAVE,
                                              capacidad::PIEZAS_AUSENTES,
                                              capacidad::LAZOS_APAGABLES,
-                                             capacidad::MAXIMOS_CLIMA};
+                                             capacidad::MAXIMOS_CLIMA,
+                                             capacidad::LUZ_REGULABLE,
+                                             capacidad::POTENCIA_PROPIA};
 
 // Rango de `referencia_ppm` en POST /api/calibracion/co2. Por debajo de 400 ppm no hay
 // aire real; por encima de 2000 ppm ya no es una referencia fiable para calibrar.

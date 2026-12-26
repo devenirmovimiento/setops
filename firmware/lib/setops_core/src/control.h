@@ -30,6 +30,15 @@ constexpr int HISTERESIS_CO2_PPM = 100;
 constexpr double TEMPERATURA_TECHO_MANUAL_C = 35.0;
 constexpr double HISTERESIS_TECHO_MANUAL_C = 1.0;
 
+// Corte de la luz por temperatura alta: por encima de `luz.corte_c` (`/api/funciones`) se apaga
+// con el motivo `sobretemperatura`, y vuelve al bajar HISTERESIS_CORTE_LUZ_C. Vale para todas las
+// luces, reguladas o no, y también en una prueba. El ajuste no pasa nunca del techo del
+// calentador. Solo apaga.
+constexpr double TEMPERATURA_TECHO_LUZ_C = TEMPERATURA_TECHO_MANUAL_C;
+static_assert(LUZ_CORTE_MAXIMO_C == 35 && TEMPERATURA_TECHO_LUZ_C == 35.0,
+              "el tope del corte de la luz es el techo del calentador");
+constexpr double HISTERESIS_CORTE_LUZ_C = 2.0;
+
 // Tope de la luz: 20 h seguidas encendida (el horario no puede pedir más, pero un cambio de hora
 // o un horario nuevo a medio tramo sí podrían alargarlo). Al agotarlo descansa LUZ_PAUSA_S.
 constexpr uint32_t LUZ_MAXIMA_S = 20 * 3600;
@@ -266,15 +275,15 @@ struct EntradasControl {
   // `SalidasControl::ventilador_potencia_pct`. Un valor de fuera del rango se lleva al
   // extremo. 100 si la salida no se puede regular (relé).
   int ventilador_potencia_pct = 100;
-  // El ajuste `ventilador_potencia_pct` tal cual: la potencia de las salidas de extracción
-  // añadidas que se regulan por PWM (ConfigExtraLazo::regulable). Las demás, al 100 %.
-  int extraccion_potencia_pct = 100;
   // Hora de pared (hora.h): si la hay y el minuto del día de la hora local. La miran la luz
   // (sin hora, apagada con el motivo `sin_hora`) y el ciclo día y noche de las consignas
   // (`funciones.ciclo`: sin hora, las de día).
   bool hora_valida = false;
   int minuto_del_dia = -1;
-  // Parámetros de la luz, la recirculación y la bomba de rellenado (`/api/funciones`).
+  // Segundo dentro de ese minuto, para que la rampa de la luz no vaya a saltos.
+  int segundo_del_minuto = 0;
+  // Parámetros de la luz, la recirculación, la bomba de rellenado y la potencia de cada
+  // ventilador añadido (`/api/funciones`).
   Funciones funciones;
   // Si la caja tiene flotador (ajuste `deposito_sensor`) y si lleva 2 s seguidos con agua
   // (NivelDeposito::agua_confirmada()): lo que necesita la bomba de rellenado, que arranca con
@@ -318,9 +327,11 @@ struct ConfigExtraLazo {
   Funcion funcion = Funcion::Humedad;
   // Si está montada. Sin montar no se enciende nunca (motivo `no_instalado`).
   bool instalada = true;
-  // Solo las de extracción: se regula por PWM (composicion.h, salida_con_pwm()) y gira a
-  // `EntradasControl::extraccion_potencia_pct`; si no, al 100 %.
+  // Se regula por PWM (composicion.h, salida_con_pwm()): un ventilador gira a su potencia de
+  // `funciones.potencias` y una luz va a su brillo, con su rampa. Si no, al 100 %.
   bool regulable = false;
+  // Solo las de luz: un foco que calienta. Sin lecturas del SHT45 se apaga.
+  bool calienta = false;
 };
 
 // Copia la decisión del lazo a la fotografía que sirve /api/estado.
@@ -368,7 +379,9 @@ class LazoControl {
   // Una salida añadida que no está montada: apagada, sin vigilante, y su guarda cuenta el
   // tiempo apagado como cualquier otra.
   void sin_instalar(int i, uint32_t ahora_s, uint32_t maximo_s, uint32_t pausa_s);
-  // Las funciones sin sensor de clima: luz, recirculación y bomba de rellenado. Van después de
+  // La potencia de un ventilador añadido: 0 apagado, la suya si se regula, 100 si no.
+  int potencia_extra(int i, const EntradasControl& entradas) const;
+  // Las funciones que no regulan el clima: luz, recirculación y bomba de rellenado. Van después de
   // las demás porque la recirculación mira si algún atomizador nebuliza.
   void decidir_luces(const EntradasControl& entradas, const char* motivo_parada);
   void decidir_recirculacion(const EntradasControl& entradas, const Consignas& consignas,
@@ -393,6 +406,8 @@ class LazoControl {
   bool pide_calor_ = false;
   // Por encima del techo de las salidas de calor a mano o en prueba (con su histéresis).
   bool sobre_techo_ = false;
+  // Por encima del corte de la luz (con su histéresis).
+  bool sobre_corte_luz_ = false;
   bool co2_alto_ = false;
   VigilanteMaximo maximo_humedad_;
   VigilanteMaximo maximo_temperatura_;

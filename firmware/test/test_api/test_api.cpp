@@ -279,7 +279,7 @@ void test_info() {
   TEST_ASSERT_EQUAL(200, r.codigo);
   TEST_ASSERT_EQUAL_STRING(
       "{\"nombre\":\"caja1\",\"mac\":\"24:6F:28:A1:B2:C3\",\"version\":\"0.1.0\",\"api\":1,"
-      "\"hardware\":\"esp32-devkit-38\",\"auth\":\"ninguna\",\"capacidades\":[\"consignas\",\"ota\",\"diagnostico\",\"ajustes\",\"calibracion_co2\",\"pausa\",\"prueba\",\"fuera_de_servicio\",\"rafagas_caja\",\"historial\",\"nombre\",\"registro\",\"deposito\",\"sustrato\",\"ventilador_pwm\",\"polaridad\",\"prueba_fuera_de_servicio\",\"placa\",\"correccion_sht45\",\"composicion\",\"composicion_pines\",\"salidas_extra\",\"hora\",\"luz\",\"recirculacion\",\"rellenado\",\"manual\",\"nvs\",\"autoajuste_rafaga\",\"diagnostico_red\",\"ciclo\",\"correccion_sustrato\",\"cambiar_clave\",\"piezas_ausentes\",\"lazos_apagables\",\"maximos_clima\"],"
+      "\"hardware\":\"esp32-devkit-38\",\"auth\":\"ninguna\",\"capacidades\":[\"consignas\",\"ota\",\"diagnostico\",\"ajustes\",\"calibracion_co2\",\"pausa\",\"prueba\",\"fuera_de_servicio\",\"rafagas_caja\",\"historial\",\"nombre\",\"registro\",\"deposito\",\"sustrato\",\"ventilador_pwm\",\"polaridad\",\"prueba_fuera_de_servicio\",\"placa\",\"correccion_sht45\",\"composicion\",\"composicion_pines\",\"salidas_extra\",\"hora\",\"luz\",\"recirculacion\",\"rellenado\",\"manual\",\"nvs\",\"autoajuste_rafaga\",\"diagnostico_red\",\"ciclo\",\"correccion_sustrato\",\"cambiar_clave\",\"piezas_ausentes\",\"lazos_apagables\",\"maximos_clima\",\"luz_regulable\",\"potencia_propia\"],"
       "\"ota\":{\"habilitado\":true,"
       "\"particion\":\"app1\",\"confirmado\":false}}",
       r.cuerpo.c_str());
@@ -289,7 +289,9 @@ void test_capacidades_en_info_y_en_el_txt_de_mdns() {
   JsonDocument d;
   TEST_ASSERT_TRUE(deserializeJson(d, pedir("GET", "/api/info").cuerpo) == DeserializationError::Ok);
   JsonArrayConst lista = d["capacidades"].as<JsonArrayConst>();
-  TEST_ASSERT_EQUAL(36, lista.size());
+  TEST_ASSERT_EQUAL(38, lista.size());
+  TEST_ASSERT_EQUAL_STRING(capacidad::POTENCIA_PROPIA, lista[37].as<const char*>());
+  TEST_ASSERT_EQUAL_STRING(capacidad::LUZ_REGULABLE, lista[36].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::MAXIMOS_CLIMA, lista[35].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::LAZOS_APAGABLES, lista[34].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::PIEZAS_AUSENTES, lista[33].as<const char*>());
@@ -2419,7 +2421,7 @@ void test_get_composicion() {
   TEST_ASSERT_NOT_NULL(strstr(r.cuerpo.c_str(),
                               "\"ventilador\":{\"conmutador\":\"sin_declarar\",\"activo_bajo\":false,"
                               "\"admite_pwm\":false,\"pwm\":false,\"pin\":27,\"instalada\":true,"
-                              "\"funcion\":\"extraccion\",\"fija\":true}"));
+                              "\"funcion\":\"extraccion\",\"fija\":true,\"pide_pwm\":true}"));
   TEST_ASSERT_NULL(strstr(r.cuerpo.c_str(), "reinicio"));
   TEST_ASSERT_NOT_NULL(strstr(pedir("GET", "/api/info").cuerpo.c_str(), "\"composicion\""));
 }

@@ -56,8 +56,9 @@ constexpr uint32_t PRUEBA_ESPERA_S = 60;
 // true si esa duración y esas repeticiones valen para ese actuador: de 1 s en adelante,
 // de 1 a PRUEBA_REPETICIONES_MAXIMAS veces y sin pasar en total de prueba_maxima_s().
 bool prueba_valida(Actuador actuador, uint32_t duracion_s, uint32_t repeticiones);
-// Lo mismo para una salida de esa función.
-bool prueba_valida(Funcion funcion, uint32_t duracion_s, uint32_t repeticiones);
+// Lo mismo para una salida de esa función (`calienta`: una luz declarada así).
+bool prueba_valida(Funcion funcion, uint32_t duracion_s, uint32_t repeticiones,
+                   bool calienta = false);
 
 enum class ResultadoPrueba {
   Aceptada,
@@ -79,7 +80,7 @@ class PruebaSalidas {
   // Lo mismo para cualquier salida, también una añadida, con su función (que da el máximo).
   ResultadoPrueba pedir(Actuador actuador, Funcion funcion, uint32_t duracion_s,
                         uint32_t repeticiones, uint64_t ahora_ms, const EstadoActuador& estado,
-                        bool en_pausa);
+                        bool en_pausa, bool calienta = false);
   // La corta ya (empieza una pausa de mantenimiento). La espera cuenta desde aquí.
   void cortar(uint64_t ahora_ms);
 

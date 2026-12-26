@@ -6,7 +6,7 @@
 
 #include <stdint.h>
 
-#define SETOPS_VERSION "0.33.0"
+#define SETOPS_VERSION "0.34.0"
 #define SETOPS_HARDWARE "esp32-devkit-38"
 
 // Bus I2C compartido por el SHT45 (0x44) y el SCD40 (0x62).
@@ -21,14 +21,15 @@ constexpr uint8_t PIN_ATOMIZADOR_B = 26;
 constexpr uint8_t PIN_VENTILADOR = 27;
 constexpr uint8_t PIN_CALENTADOR = 33;
 
-// PWM del ventilador (periférico LEDC): 25 kHz, por encima de lo que se oye, y 10 bits
-// (a 25 kHz el reloj de 80 MHz da para 11 como mucho). La potencia es el ajuste
-// `ventilador_potencia_pct`. Con la salida activa a nivel bajo (un relé) no hay
+// PWM de los ventiladores y las luces (periférico LEDC): 25 kHz, por encima de lo que se oye y sin
+// parpadeo, y 10 bits (a 25 kHz el reloj de 80 MHz da para 11 como mucho). La potencia del
+// ventilador de siempre es el ajuste `ventilador_potencia_pct`; la de los añadidos y el brillo de
+// la luz van en `/api/funciones`. Con la salida activa a nivel bajo (un relé) no hay
 // PWM: un relé no conmuta a esa frecuencia y el ventilador va siempre al 100 %.
 constexpr uint32_t VENTILADOR_PWM_HZ = 25000;
 constexpr uint8_t VENTILADOR_PWM_BITS = 10;
-// Canal del periférico LEDC del ventilador de siempre. Las salidas de extracción añadidas
-// que se regulan toman los siguientes, hasta MAX_PWM (lib/setops_core/src/funcion.h);
+// Canal del periférico LEDC del ventilador de siempre. Los ventiladores añadidos y las luces que
+// se regulan toman los siguientes, hasta MAX_PWM (lib/setops_core/src/funcion.h);
 // `GET /api/placa` los cuenta.
 constexpr uint8_t VENTILADOR_PWM_CANAL = 0;
 

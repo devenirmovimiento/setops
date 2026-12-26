@@ -54,7 +54,10 @@ void escribir_salida(int i, bool encendido, int potencia_pct, uint32_t ahora_ms)
     escribir(salida.pin, encendido, estado.bajo);
     return;
   }
-  int ciclo = estado.arranque.actualizar(encendido, ahora_ms, potencia_pct);
+  // El golpe de arranque a plena tensión es para los motores: una luz va directa a su brillo.
+  int ciclo = salida.funcion == setops::Funcion::Luz
+                  ? (encendido ? potencia_pct : 0)
+                  : estado.arranque.actualizar(encendido, ahora_ms, potencia_pct);
   // Con 0 y con 100 % no hay pulsos: la salida queda fija, como una digital.
   uint32_t cuentas = setops::cuentas_pwm(ciclo, VENTILADOR_PWM_BITS);
   // Solo se toca el periférico cuando cambia: esto corre en cada vuelta de loop().
@@ -87,8 +90,8 @@ void iniciar(uint8_t polaridad_guardada, const setops::Composicion& composicion)
         setops::SecuenciaAtomizador(por_pulso, ATOMIZADOR_ESPERA_MS, ATOMIZADOR_PULSO_MS);
     if (por_pulso) salida_apagada(salida.pin_pulso, false);
   }
-  // El pin ya está apagado; el PWM lo toma con el ciclo de trabajo a 0. Solo las de
-  // extracción con un MOSFET activo a nivel alto: un relé (activo a nivel alto o bajo), un SSR
+  // El pin ya está apagado; el PWM lo toma con el ciclo de trabajo a 0. Solo los ventiladores y
+  // las luces que lo piden y con un MOSFET activo a nivel alto: un relé (activo a nivel alto o bajo), un SSR
   // o una salida sin declarar se quedan en digital, todo o nada. Los canales, en orden desde
   // el del ventilador de siempre; si no quedan, digital.
   int canal = VENTILADOR_PWM_CANAL;
