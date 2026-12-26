@@ -59,9 +59,9 @@ const fase = (nombre: string, mas: Partial<(typeof ESPECIES)[number]["fases"][nu
   perfil: null,
   ...mas,
 });
-const ALBAHACA = {
-  nombre: "Albahaca",
-  cientifico: "Ocimum basilicum",
+const HIERBABUENA = {
+  nombre: "Hierbabuena",
+  cientifico: "Mentha spicata",
   tipo: "planta" as const,
   notas: { dificultad: "fácil" as const, luz: "14-16 h al día." },
   fases: [
@@ -84,12 +84,12 @@ const formulario = (campos: Record<string, string>) => {
 
 describe("alta, edición y copia", () => {
   it("guarda todo, con fases libres, y la lee igual", () => {
-    const e = guardarEspecie(ALBAHACA, null, db);
-    expect(e).toEqual({ ...ALBAHACA, clave: "propia-1", propia: true, receta: null });
+    const e = guardarEspecie(HIERBABUENA, null, db);
+    expect(e).toEqual({ ...HIERBABUENA, clave: "propia-1", propia: true, receta: null });
     expect(catalogoEspecies(db).map((x) => x.clave)).toEqual([...ESPECIES.map((x) => x.clave), "propia-1"]);
     expect(textoUltimaFase(e)).toBe("cosecha a 18-24 °C");
-    const editada = guardarEspecie({ ...ALBAHACA, nombre: "Albahaca genovesa", fases: ALBAHACA.fases.slice(1) }, 1, db);
-    expect([editada.clave, editada.nombre, editada.fases.length]).toEqual(["propia-1", "Albahaca genovesa", 3]);
+    const editada = guardarEspecie({ ...HIERBABUENA, nombre: "Hierbabuena genovesa", fases: HIERBABUENA.fases.slice(1) }, 1, db);
+    expect([editada.clave, editada.nombre, editada.fases.length]).toEqual(["propia-1", "Hierbabuena genovesa", 3]);
   });
 
   it("solo el nombre y el tipo hacen falta", () => {
@@ -97,7 +97,7 @@ describe("alta, edición y copia", () => {
   });
 
   it("rechaza lo que no vale, y no guarda nada", () => {
-    const mal = (cambios: object, texto: RegExp) => expect(() => guardarEspecie({ ...ALBAHACA, ...cambios }, null, db)).toThrow(texto);
+    const mal = (cambios: object, texto: RegExp) => expect(() => guardarEspecie({ ...HIERBABUENA, ...cambios }, null, db)).toThrow(texto);
     mal({ nombre: " " }, /Pon un nombre/);
     mal({ nombre: "x".repeat(81) }, /80 caracteres/);
     mal({ nombre: "girgola" }, /especie de serie/);
@@ -110,9 +110,9 @@ describe("alta, edición y copia", () => {
     mal({ fases: [fase("A", { perfil: "propio:9" })] }, /perfil de la fase 1/);
     mal({ fases: Array.from({ length: 21 }, () => fase("A")) }, /20 fases/);
     expect(listarEspeciesPropias(db)).toEqual([]);
-    guardarEspecie(ALBAHACA, null, db);
-    mal({ nombre: "ALBAHACA" }, /Ya hay una especie/);
-    expect(() => guardarEspecie(ALBAHACA, 9, db)).toThrow(EspecieInvalida);
+    guardarEspecie(HIERBABUENA, null, db);
+    mal({ nombre: "HIERBABUENA" }, /Ya hay una especie/);
+    expect(() => guardarEspecie(HIERBABUENA, 9, db)).toThrow(EspecieInvalida);
   });
 
   it("duplicar una de serie la copia entera como propia, y otra vez con otro nombre", () => {
@@ -126,9 +126,18 @@ describe("alta, edición y copia", () => {
     expect(buscarEspecie("shiitake (COPIA)", catalogoEspecies(db))?.clave).toBe("propia-1");
   });
 
+  it("una propia de antes con el nombre de una de serie manda sobre ella, y se sigue pudiendo editar", () => {
+    db.exec("INSERT INTO especies (nombre, cientifico, tipo, notas) VALUES ('Albahaca', 'Ocimum basilicum', 'planta', '{}')");
+    expect(buscarEspecie("albahaca", catalogoEspecies(db))?.clave).toBe("propia-1");
+    expect(guardarEspecie({ nombre: "Albahaca", tipo: "planta", cientifico: "Ocimum" }, 1, db)).toMatchObject({ clave: "propia-1", cientifico: "Ocimum" });
+    // Otra nueva con ese nombre, o cambiarla al de otra de serie, no.
+    expect(() => guardarEspecie({ nombre: "Albahaca", tipo: "planta" }, null, db)).toThrow(EspecieInvalida);
+    expect(() => guardarEspecie({ nombre: "Lechuga", tipo: "planta" }, 1, db)).toThrow(/especie de serie/);
+  });
+
   it("borrar del todo un perfil propio lo quita de las especies que lo sugerían", () => {
     const p = crearPerfil({ nombre: "Mío", descripcion: "", consignas: PERFILES_PREDEFINIDOS[0].consignas, noche: null }, db);
-    guardarEspecie({ ...ALBAHACA, fases: [fase("A", { perfil: p.id })] }, null, db);
+    guardarEspecie({ ...HIERBABUENA, fases: [fase("A", { perfil: p.id })] }, null, db);
     eliminarPerfil(Number(p.id.split(":")[1]), db);
     expect(listarEspeciesPropias(db)[0].fases[0].perfil).toBeNull();
   });
@@ -136,29 +145,29 @@ describe("alta, edición y copia", () => {
 
 describe("la especie de cada receta", () => {
   it("es explícita: no sale del perfil, se conserva al editar y al duplicar, y se puede quitar", () => {
-    const e = guardarEspecie(ALBAHACA, null, db);
-    const r = guardarReceta(receta("De albahaca", { especie: e.clave }), null, db);
+    const e = guardarEspecie(HIERBABUENA, null, db);
+    const r = guardarReceta(receta("De hierbabuena", { especie: e.clave }), null, db);
     // Sin tipo, el de su especie.
     expect([r.especie, r.tipo]).toEqual(["propia-1", "planta"]);
     const id = idPropio(r.id)!;
-    expect(guardarReceta(receta("De albahaca 2"), id, db).especie).toBe("propia-1");
+    expect(guardarReceta(receta("De hierbabuena 2"), id, db).especie).toBe("propia-1");
     expect(duplicarReceta(r.id, db)).toMatchObject({ especie: "propia-1", tipo: "planta" });
-    expect(guardarReceta(receta("De albahaca", { especie: null }), id, db).especie).toBeNull();
+    expect(guardarReceta(receta("De hierbabuena", { especie: null }), id, db).especie).toBeNull();
     expect(guardarReceta({ nombre: "X", fases: [{ nombre: "F", perfil: "predefinido:girgola", dias: null }] }, null, db).especie).toBeNull();
     expect(duplicarReceta("predefinida:girgola", db).especie).toBe("girgola");
   });
 
   it("tiene que existir y ser del mismo tipo", () => {
-    guardarEspecie(ALBAHACA, null, db);
+    guardarEspecie(HIERBABUENA, null, db);
     expect(() => guardarReceta(receta("A", { especie: "propia-9" }), null, db)).toThrow(/no existe/);
     expect(() => guardarReceta(receta("A", { especie: "propia-1", tipo: "seta" }), null, db)).toThrow(/de tipo planta/);
     const r = guardarReceta(receta("A", { especie: "propia-1" }), null, db);
-    expect(() => guardarEspecie({ ...ALBAHACA, tipo: "brotes" }, 1, db)).toThrow(/tiene una receta/);
+    expect(() => guardarEspecie({ ...HIERBABUENA, tipo: "brotes" }, 1, db)).toThrow(/tiene una receta/);
     expect(() => guardarReceta(receta("A", { tipo: "seta" }), idPropio(r.id), db)).toThrow(/de tipo planta/);
   });
 
   it("de partida, la de serie o la primera que la lleva", () => {
-    const e = guardarEspecie(ALBAHACA, null, db);
+    const e = guardarEspecie(HIERBABUENA, null, db);
     expect(recetaDePartida(e, listarRecetas(db))).toBeNull();
     guardarReceta(receta("Zeta", { especie: e.clave }), null, db);
     guardarReceta(receta("Alfa", { especie: e.clave }), null, db);
@@ -174,7 +183,8 @@ describe("la especie de cada receta", () => {
       const id = vieja.prepare("INSERT INTO recetas (nombre, descripcion, tipo) VALUES (?, '', ?)").run(nombre, tipo).lastInsertRowid;
       perfiles.forEach((p, i) => vieja.prepare("INSERT INTO receta_fases (receta_id, orden, nombre, perfil, dias) VALUES (?, ?, 'F', ?, NULL)").run(id, i, p));
     };
-    for (const e of ESPECIES) poner(`De ${e.clave}`, "seta", "predefinido:incubacion", e.fases.at(-1)!.perfil!);
+    const setas = ESPECIES.filter((e) => e.tipo === "seta");
+    for (const e of setas) poner(`De ${e.clave}`, "seta", "predefinido:incubacion", e.fases.at(-1)!.perfil!);
     // Con dos, la primera del catálogo, aunque vaya después en la receta.
     poner("Mezcla", "seta", "predefinido:shiitake", "predefinido:cardo");
     poner("Solo incubación", "seta", "predefinido:incubacion");
@@ -183,7 +193,7 @@ describe("la especie de cada receta", () => {
     expect(aplicarMigraciones(vieja)).toContain(55);
     const filas = vieja.prepare("SELECT nombre, especie FROM recetas").all() as { nombre: string; especie: string | null }[];
     expect(Object.fromEntries(filas.map((f) => [f.nombre, f.especie]))).toEqual({
-      ...Object.fromEntries(ESPECIES.map((e) => [`De ${e.clave}`, e.clave])),
+      ...Object.fromEntries(setas.map((e) => [`De ${e.clave}`, e.clave])),
       Mezcla: "cardo",
       "Solo incubación": null,
       "Perfil propio": null,
@@ -198,31 +208,31 @@ describe("papelera", () => {
   const DIA = 86_400;
 
   it("borrada no sale en ningún sitio, sus recetas quedan sin especie a la vista y vuelven con ella", () => {
-    const e = guardarEspecie(ALBAHACA, null, db);
-    const r = guardarReceta(receta("De albahaca", { especie: e.clave }), null, db);
-    expect(buscar("albahaca", {}, db).grupos.find((g) => g.tipo === "especie")?.total).toBe(1);
+    const e = guardarEspecie(HIERBABUENA, null, db);
+    const r = guardarReceta(receta("De hierbabuena", { especie: e.clave }), null, db);
+    expect(buscar("hierbabuena", {}, db).grupos.find((g) => g.tipo === "especie")?.total).toBe(1);
     expect(eliminarEspecie(1, db, AHORA)).toBe(true);
     expect(eliminarEspecie(1, db, AHORA)).toBe(false);
     expect(listarEspeciesPropias(db)).toEqual([]);
-    expect(buscar("albahaca", {}, db).grupos.find((g) => g.tipo === "especie")).toBeUndefined();
+    expect(buscar("hierbabuena", {}, db).grupos.find((g) => g.tipo === "especie")).toBeUndefined();
     expect(recetasPorEspecie([buscarReceta(r.id, db)!], catalogoEspecies(db)).sinEspecie).toHaveLength(1);
     // Editar la receta mientras tanto no se la quita.
-    expect(guardarReceta(receta("De albahaca", { especie: e.clave }), idPropio(r.id), db).especie).toBe(e.clave);
-    expect(listarPapelera(AHORA, db)).toMatchObject({ total: 1, especies: [{ id: 1, nombre: "Albahaca", tipo: "planta", recetas: 1 }] });
+    expect(guardarReceta(receta("De hierbabuena", { especie: e.clave }), idPropio(r.id), db).especie).toBe(e.clave);
+    expect(listarPapelera(AHORA, db)).toMatchObject({ total: 1, especies: [{ id: 1, nombre: "Hierbabuena", tipo: "planta", recetas: 1 }] });
     expect(recuperar("especie", 1, AHORA, db)).toMatchObject({ tipo: "especie", id: 1 });
     expect(recetasPorEspecie([buscarReceta(r.id, db)!], catalogoEspecies(db)).sinEspecie).toHaveLength(0);
   });
 
   it("no se recupera si otra ha cogido el nombre", () => {
-    guardarEspecie(ALBAHACA, null, db);
+    guardarEspecie(HIERBABUENA, null, db);
     eliminarEspecie(1, db, AHORA);
-    guardarEspecie(ALBAHACA, null, db);
+    guardarEspecie(HIERBABUENA, null, db);
     expect(() => recuperar("especie", 1, AHORA, db)).toThrow(PapeleraInvalida);
   });
 
   it("al borrarla del todo, o al purgarla, sus recetas se quedan sin especie", () => {
     const suya = (n: number) => {
-      const e = guardarEspecie({ ...ALBAHACA, nombre: `Albahaca ${n}` }, null, db);
+      const e = guardarEspecie({ ...HIERBABUENA, nombre: `Hierbabuena ${n}` }, null, db);
       const r = guardarReceta(receta(`Receta ${n}`, { especie: e.clave }), null, db);
       eliminarEspecie(idDeEspecie(e.clave)!, db, AHORA);
       return r.id;
@@ -240,7 +250,7 @@ describe("archivo JSON y copia de seguridad", () => {
   it("exportar e importar en otra base deja la misma especie; repetirlo no la duplica", async () => {
     const perfil = (b: DatabaseSync) => crearPerfil({ nombre: "Mío", descripcion: "", consignas: PERFILES_PREDEFINIDOS[0].consignas, noche: null }, b);
     crearPerfil({ nombre: "Otro", descripcion: "", consignas: PERFILES_PREDEFINIDOS[0].consignas, noche: null }, db);
-    const datos = { ...ALBAHACA, fases: [...ALBAHACA.fases, fase("Final", { perfil: perfil(db).id })] };
+    const datos = { ...HIERBABUENA, fases: [...HIERBABUENA.fases, fase("Final", { perfil: perfil(db).id })] };
     guardarEspecie(datos, null, db);
     const respuesta = respuestaArchivoEspecies([], db);
     expect(respuesta.headers.get("content-disposition")).toBe('attachment; filename="especies.json"');
@@ -256,11 +266,11 @@ describe("archivo JSON y copia de seguridad", () => {
       expect({ ...llegada, clave: "" }).toEqual({
         ...listarEspeciesPropias(db)[0],
         clave: "",
-        fases: [...ALBAHACA.fases, fase("Final", { perfil: suyo.id })],
+        fases: [...HIERBABUENA.fases, fase("Final", { perfil: suyo.id })],
       });
-      expect(importarEspecies(texto, otra)).toMatchObject({ creadas: [], omitidas: ["Albahaca"] });
+      expect(importarEspecies(texto, otra)).toMatchObject({ creadas: [], omitidas: ["Hierbabuena"] });
       guardarEspecie({ ...datos, cientifico: "Otra", fases: [] }, idDeEspecie(llegada.clave), otra);
-      expect(importarEspecies(texto, otra).creadas).toMatchObject([{ de: "Albahaca", especie: { nombre: "Albahaca (copia)" } }]);
+      expect(importarEspecies(texto, otra).creadas).toMatchObject([{ de: "Hierbabuena", especie: { nombre: "Hierbabuena (copia)" } }]);
     } finally {
       otra.close();
     }
@@ -268,7 +278,7 @@ describe("archivo JSON y copia de seguridad", () => {
 
   it("solo las pedidas, y 404 si alguna no existe o no hay", () => {
     expect(respuestaArchivoEspecies([], db).status).toBe(404);
-    guardarEspecie(ALBAHACA, null, db);
+    guardarEspecie(HIERBABUENA, null, db);
     expect(respuestaArchivoEspecies(["1"], db).status).toBe(200);
     expect(respuestaArchivoEspecies(["1", "2"], db).status).toBe(404);
   });
@@ -290,17 +300,17 @@ describe("archivo JSON y copia de seguridad", () => {
   });
 
   it("una receta exportada lleva su especie por el nombre; si aquí no está, entra sin ella y se dice", () => {
-    const e = guardarEspecie(ALBAHACA, null, db);
-    const r = guardarReceta(receta("De albahaca", { especie: e.clave }), null, db);
+    const e = guardarEspecie(HIERBABUENA, null, db);
+    const r = guardarReceta(receta("De hierbabuena", { especie: e.clave }), null, db);
     const texto = JSON.stringify(archivoDeReceta(r, db));
     expect(importarReceta(texto, db)).toMatchObject({ sinEspecie: null, receta: { especie: e.clave } });
     eliminarEspecie(1, db);
-    expect(importarReceta(texto, db)).toMatchObject({ sinEspecie: "Albahaca", receta: { especie: null, tipo: "planta" } });
+    expect(importarReceta(texto, db)).toMatchObject({ sinEspecie: "Hierbabuena", receta: { especie: null, tipo: "planta" } });
     expect(importarReceta(JSON.stringify(archivoDeReceta(buscarReceta("predefinida:melena", db)!, db)), db).receta.especie).toBe("melena");
   });
 
   it("la copia de seguridad las lleva", () => {
-    guardarEspecie(ALBAHACA, null, db);
+    guardarEspecie(HIERBABUENA, null, db);
     const carpeta = mkdtempSync(path.join(tmpdir(), "setops-especies-"));
     try {
       const ruta = path.join(carpeta, "copia.db");
@@ -340,7 +350,7 @@ describe("acciones y página", () => {
   });
 
   it("solo las propias se editan, se descargan y se borran; todas se duplican", async () => {
-    guardarEspecie(ALBAHACA, null, db);
+    guardarEspecie(HIERBABUENA, null, db);
     const html = await pintar();
     expect(html.match(/data-duplicar-especie=/g)).toHaveLength(ESPECIES.length + 1);
     expect(html.match(/data-editar-especie=/g)).toHaveLength(1);
@@ -348,7 +358,7 @@ describe("acciones y página", () => {
     expect(html).toContain("Crear una receta para esta especie");
     // El alta de receta para ella trae su especie elegida.
     const alta = await pintar({ panel: "nueva-receta", especie: "propia-1" });
-    expect(alta).toMatch(/<option value="propia-1" selected="">Albahaca<\/option>/);
+    expect(alta).toMatch(/<option value="propia-1" selected="">Hierbabuena<\/option>/);
   });
 
   it("los paneles de alta y de importación se abren por la URL", async () => {
@@ -366,18 +376,19 @@ describe("empezar un cultivo", () => {
     );
 
   it("enseña las especies del tipo elegido, y «Otra»", async () => {
-    guardarEspecie(ALBAHACA, null, db);
-    expect(opciones(await paso({ paso: "que" }))).toEqual([...ESPECIES.map((e) => e.clave), "otra"]);
-    expect(opciones(await paso({ tipo: "planta" }))).toEqual(["propia-1", "otra"]);
-    expect(opciones(await paso({ tipo: "brotes" }))).toEqual(["otra"]);
+    guardarEspecie(HIERBABUENA, null, db);
+    const deSerie = (tipo: string) => ESPECIES.filter((e) => e.tipo === tipo).map((e) => e.clave);
+    expect(opciones(await paso({ paso: "que" }))).toEqual([...deSerie("seta"), "otra"]);
+    expect(opciones(await paso({ tipo: "planta" }))).toEqual([...deSerie("planta"), "propia-1", "otra"]);
+    expect(opciones(await paso({ tipo: "brotes" }))).toEqual([...deSerie("brotes"), "otra"]);
     // Al cambiar de tipo, la que estaba elegida del otro no se queda escrita en «Otra».
     expect(await paso({ tipo: "planta", especie: "Pleurotus ostreatus" })).not.toContain("Pleurotus ostreatus");
   });
 
   it("propone la receta de una especie propia", async () => {
-    const e = guardarEspecie(ALBAHACA, null, db);
-    const r = guardarReceta(receta("De albahaca", { especie: e.clave }), null, db);
-    const html = await paso({ tipo: "planta", especie: "Albahaca", inicio: "2026-12-01", paso: "como" });
+    const e = guardarEspecie(HIERBABUENA, null, db);
+    const r = guardarReceta(receta("De hierbabuena", { especie: e.clave }), null, db);
+    const html = await paso({ tipo: "planta", especie: "Hierbabuena", inicio: "2026-12-01", paso: "como" });
     expect(html).toMatch(new RegExp(`name="receta" checked="" value="${r.id}"|name="receta" value="${r.id}" checked=""`));
     expect(html).toContain("la de esta especie");
   });

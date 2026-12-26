@@ -6,6 +6,7 @@
 import { DatabaseSync } from "node:sqlite";
 import { type Browser, type Page } from "playwright-core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { ESPECIES } from "../../src/lib/especies";
 import { abrirNavegador } from "./navegador";
 import { arrancarEntorno, type EntornoE2E } from "./entorno";
 
@@ -67,9 +68,9 @@ describe.skipIf(!navegador)("especies propias", () => {
     await alta().locator('[data-resultado="mal"]').waitFor({ timeout: 15_000 });
     expect(await alta().locator('input[name="fase_3_nombre"]').inputValue()).toBe("Cosecha");
     expect(await alta().locator('select[name="tipo"]').inputValue()).toBe("planta");
-    await alta().locator('input[name="nombre"]').fill("Albahaca");
+    await alta().locator('input[name="nombre"]').fill("Hierbabuena");
     await alta().locator('button[type="submit"]').click();
-    await expect.poll(vivas, { timeout: 15_000 }).toContainEqual({ nombre: "Albahaca", tipo: "planta", fases: "Germinación, Plantón, Crecimiento, Cosecha" });
+    await expect.poll(vivas, { timeout: 15_000 }).toContainEqual({ nombre: "Hierbabuena", tipo: "planta", fases: "Germinación, Plantón, Crecimiento, Cosecha" });
   });
 
   it("importar lo descargado no duplica nada; con otros datos entra como copia", { timeout: 60_000 }, async () => {
@@ -81,15 +82,15 @@ describe.skipIf(!navegador)("especies propias", () => {
       await p.locator("form[data-importar-especies] [data-resultado]").waitFor({ timeout: 15_000 });
     };
     await importar(archivo);
-    expect(nombres()).toEqual(["Shiitake de roble", "Albahaca"]);
-    await importar({ ...archivo, especies: [{ ...archivo.especies[0], cientifico: "Ocimum basilicum" }] });
-    expect(nombres()).toEqual(["Shiitake de roble", "Albahaca", "Albahaca (copia)"]);
+    expect(nombres()).toEqual(["Shiitake de roble", "Hierbabuena"]);
+    await importar({ ...archivo, especies: [{ ...archivo.especies[0], cientifico: "Mentha spicata" }] });
+    expect(nombres()).toEqual(["Shiitake de roble", "Hierbabuena", "Hierbabuena (copia)"]);
   });
 
   it("borrar no pregunta y se deshace", { timeout: 60_000 }, async () => {
     await p.goto(`${e.url}/recetas#propia-3`);
     await p.locator("#propia-3").getByRole("button", { name: /Borrar/ }).click();
-    await expect.poll(nombres, { timeout: 15_000 }).toEqual(["Shiitake de roble", "Albahaca"]);
+    await expect.poll(nombres, { timeout: 15_000 }).toEqual(["Shiitake de roble", "Hierbabuena"]);
     await p.locator("[data-aviso-temporal]").getByRole("button", { name: "Deshacer" }).click();
     await expect.poll(nombres, { timeout: 15_000 }).toHaveLength(3);
   });
@@ -97,7 +98,7 @@ describe.skipIf(!navegador)("especies propias", () => {
   it("empezar un cultivo: las especies son las del tipo, y «Otra» se crea al empezar", { timeout: 60_000 }, async () => {
     await p.goto(`${e.url}/cultivos/nuevo?tipo=planta`);
     const opciones = await p.locator("[data-especie-opcion]").evaluateAll((l) => l.map((o) => o.getAttribute("data-especie-opcion")));
-    expect(opciones.sort()).toEqual(["otra", "propia-2", "propia-3"]);
+    expect(opciones).toEqual([...ESPECIES.filter((x) => x.tipo === "planta").map((x) => x.clave), "propia-2", "propia-3", "otra"]);
     await p.locator('[data-especie-opcion="otra"]').click();
     await p.locator("#especie-otra-asistente").fill("Menta");
     for (let i = 0; i < 4; i++) {

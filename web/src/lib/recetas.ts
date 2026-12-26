@@ -38,7 +38,7 @@ import { partirTextoFase } from "./nombre-fase";
 import { listarPerfiles } from "./perfiles";
 import { listarProgramaciones, programacionesDeCultivos, programar, type Programacion } from "./programaciones";
 import { crearTareasDeFase } from "./tareas-receta";
-import { FRUCTIFICACION_BOLSA, REVISAR_CONTAMINACION } from "./tareas-sugeridas";
+import { FRUCTIFICACION_BOLSA, REVISAR_CONTAMINACION, tareasSugeridas } from "./tareas-sugeridas";
 import { LONGITUD_TAREA, TIPOS_TAREA, esTipoTarea, type TipoTarea } from "./tareas-formato";
 import { instanteLocal, partesLocales } from "./zona-horaria";
 import { esClaseFase, proponerClase, type ClaseFase } from "./clase-fase";
@@ -130,7 +130,7 @@ export interface Receta {
   nombre: string;
   descripcion: string;
   propia: boolean;
-  /** Para qué clase de cultivo es (src/lib/tipo-cultivo.ts). Las predefinidas son de setas. */
+  /** Para qué clase de cultivo es (src/lib/tipo-cultivo.ts). */
   tipo: TipoCultivo;
   /** Clave de su especie (src/lib/especies.ts), de serie o propia; `null`, ninguna. */
   especie: string | null;
@@ -153,9 +153,9 @@ export const VUELTAS = { min: 1, max: 20 } as const;
 /** Largo máximo de la marca de un hito y del nombre de una rama. */
 export const LONGITUD_TRANSICION = { marca: 40, nombre: 40 } as const;
 
-/** Una receta predefinida lineal, con sus transiciones calculadas. */
-function lineal(r: Omit<Receta, "transiciones" | "tipo">): Receta {
-  return { ...r, tipo: TIPO_POR_DEFECTO, transiciones: transicionesLineales(r.fases) };
+/** Una receta predefinida lineal, con sus transiciones calculadas; sin tipo, de setas. */
+function lineal(r: Omit<Receta, "transiciones" | "tipo"> & { tipo?: TipoCultivo }): Receta {
+  return { ...r, tipo: r.tipo ?? TIPO_POR_DEFECTO, transiciones: transicionesLineales(r.fases) };
 }
 
 
@@ -170,11 +170,47 @@ const FRUCTIFICACION_BLOQUE: PlantillaTarea[] = [
   { titulo: "Revisar si salen primordios", tipo: "cultivo", dia: 5, repetir_dias: null },
 ];
 
+const una = (titulo: string, dia = 0, repetir_dias: number | null = null): PlantillaTarea => ({ titulo, tipo: "cultivo", dia, repetir_dias });
+
+/**
+ * Una receta de microgreens: a oscuras con peso, luz y corte. El peso se quita a mitad del tiempo
+ * tapado y la bandeja sigue a oscuras hasta el final (USU-M, ver «Fuentes de los valores de
+ * plantas» en web/README.md).
+ */
+function deBrotes(r: { clave: string; nombre: string; descripcion: string; siembra: string; tapado: number; luz: number }): Receta {
+  return lineal({
+    id: `predefinida:${r.clave}`,
+    especie: r.clave,
+    tipo: "brotes",
+    nombre: r.nombre,
+    descripcion: r.descripcion,
+    propia: false,
+    fases: [
+      {
+        nombre: "A oscuras, con peso",
+        clase: "arranque",
+        perfil: "predefinido:brotes-oscuridad",
+        dias: r.tapado,
+        tareas: [una(r.siembra), una("Quitar el peso y dejar la bandeja tapada, sin luz", Math.floor(r.tapado / 2))],
+      },
+      {
+        nombre: "Luz",
+        clase: "crecimiento",
+        perfil: "predefinido:brotes-luz",
+        dias: r.luz,
+        tareas: [una("Destapar las bandejas"), ...tareasSugeridas("brotes", "crecimiento", r.luz)],
+      },
+      { nombre: "Corte", clase: "produccion", perfil: "predefinido:brotes-luz", dias: null, tareas: tareasSugeridas("brotes", "produccion") },
+    ],
+  });
+}
+
 /**
  * Duraciones de partida de la bibliografía de cultivo (Stamets, *Growing Gourmet and
  * Medicinal Mushrooms*): lo que tarda el micelio en colonizar depende de la cepa, del
  * sustrato y de la temperatura, así que son un punto de partida. Para otros tiempos,
- * una receta propia.
+ * una receta propia. Las de brotes, plantas y propagación, dentro de los días de su ficha
+ * (src/lib/especies.ts), que dice de dónde salen.
  */
 export const RECETAS_PREDEFINIDAS: Receta[] = [
   lineal({
@@ -314,6 +350,219 @@ export const RECETAS_PREDEFINIDAS: Receta[] = [
       { desde: 2, a: 1, condicion: "dias", hito: null, max_vueltas: null, nombre: "Otra oleada" },
     ],
   },
+  deBrotes({
+    clave: "microgreens",
+    nombre: "Microgreens en bandeja",
+    descripcion: "Para casi cualquier semilla de hoja: tres días a oscuras con peso, una semana de luz y a segar.",
+    siembra: "Sembrar tupido, humedecer, tapar y poner peso encima",
+    tapado: 3,
+    luz: 7,
+  }),
+  deBrotes({
+    clave: "rabano",
+    nombre: "Microgreens de rábano",
+    descripcion: "El más rápido: dos días a oscuras con peso, una semana de luz y a segar.",
+    siembra: "Sembrar tupido, humedecer, tapar y poner peso encima",
+    tapado: 2,
+    luz: 7,
+  }),
+  deBrotes({
+    clave: "guisante",
+    nombre: "Brotes de guisante",
+    descripcion: "Semilla remojada de 6 a 12 h, tres días a oscuras con peso, seis de luz y a segar.",
+    siembra: "Escurrir la semilla remojada, sembrar, tapar y poner peso encima",
+    tapado: 3,
+    luz: 6,
+  }),
+  deBrotes({
+    clave: "girasol",
+    nombre: "Microgreens de girasol",
+    descripcion: "Semilla remojada de 6 a 12 h, tres días a oscuras con peso, una semana de luz y a segar.",
+    siembra: "Escurrir la semilla remojada, sembrar, tapar y poner peso encima",
+    tapado: 3,
+    luz: 7,
+  }),
+  lineal({
+    id: "predefinida:lechuga",
+    especie: "lechuga",
+    tipo: "planta",
+    nombre: "Lechuga de siembra a cosecha",
+    descripcion: "Germina en tres días bajo una cúpula, se trasplanta a las dos semanas y se corta a las seis.",
+    propia: false,
+    fases: [
+      {
+        nombre: "Germinación",
+        clase: "arranque",
+        perfil: "predefinido:germinacion-templada",
+        dias: 3,
+        tareas: [una("Quitar la cúpula en cuanto asomen", 2)],
+      },
+      { nombre: "Plántula", clase: "crecimiento", perfil: "predefinido:lechuga", dias: 11, tareas: [una("Revisar el riego", 1, 2)] },
+      {
+        nombre: "Hoja",
+        clase: "crecimiento",
+        perfil: "predefinido:lechuga",
+        dias: 28,
+        tareas: [una("Trasplantar cuando tengan 3 o 4 hojas"), ...tareasSugeridas("planta", "crecimiento", 28)],
+      },
+      { nombre: "Cosecha", clase: "produccion", perfil: "predefinido:lechuga", dias: null, tareas: [una("Cortar las que estén hechas", 0, 3)] },
+    ],
+  }),
+  lineal({
+    id: "predefinida:albahaca",
+    especie: "albahaca",
+    tipo: "planta",
+    nombre: "Albahaca por cortes",
+    descripcion: "Una semana de germinación con calor, unas seis de crecimiento y cortes seguidos mientras no florezca.",
+    propia: false,
+    fases: [
+      {
+        nombre: "Germinación",
+        clase: "arranque",
+        perfil: "predefinido:germinacion-calida",
+        dias: 7,
+        tareas: [una("Revisar si ha germinado y quitar la cúpula", 5)],
+      },
+      { nombre: "Vegetativo", clase: "crecimiento", perfil: "predefinido:albahaca", dias: 42, tareas: tareasSugeridas("planta", "crecimiento", 42) },
+      {
+        nombre: "Cortes",
+        clase: "produccion",
+        perfil: "predefinido:albahaca",
+        dias: null,
+        tareas: [...tareasSugeridas("planta", "produccion"), una("Quitar los botones florales", 7, 7)],
+      },
+    ],
+  }),
+  lineal({
+    id: "predefinida:cilantro",
+    especie: "cilantro",
+    tipo: "planta",
+    nombre: "Cilantro por cortes",
+    descripcion: "Diez días de germinación, unas seis semanas en fresco y un corte cada par de semanas hasta que se espigue.",
+    propia: false,
+    fases: [
+      {
+        nombre: "Germinación",
+        clase: "arranque",
+        perfil: "predefinido:germinacion-templada",
+        dias: 10,
+        tareas: [una("Revisar si ha germinado y quitar la cúpula", 7)],
+      },
+      { nombre: "Vegetativo", clase: "crecimiento", perfil: "predefinido:cilantro", dias: 42, tareas: tareasSugeridas("planta", "crecimiento", 42) },
+      {
+        nombre: "Cortes",
+        clase: "produccion",
+        perfil: "predefinido:cilantro",
+        dias: null,
+        tareas: [una("Cortar las hojas de fuera", 0, 12), una("Revisar si se espiga", 7, 7)],
+      },
+    ],
+  }),
+  lineal({
+    id: "predefinida:guindilla",
+    especie: "guindilla",
+    tipo: "planta",
+    nombre: "Guindilla de siembra a fruto",
+    descripcion: "Dos semanas de germinación con calor, siete de vegetativo con 16 h de luz y floración con 14 h.",
+    propia: false,
+    fases: [
+      {
+        nombre: "Germinación",
+        clase: "arranque",
+        perfil: "predefinido:germinacion-calida",
+        dias: 14,
+        tareas: [una("Revisar si ha germinado y quitar la cúpula", 8)],
+      },
+      { nombre: "Vegetativo", clase: "crecimiento", perfil: "predefinido:guindilla-vegetativo", dias: 49, tareas: tareasSugeridas("planta", "crecimiento", 49) },
+      {
+        nombre: "Floración y fruto",
+        clase: "produccion",
+        perfil: "predefinido:guindilla-floracion",
+        dias: null,
+        tareas: [
+          una("Mover las flores para que cuajen", 3, 3),
+          una("Revisar si hay plagas", 7, 7),
+          una("Revisar si hay fruto para coger", 45, 7),
+        ],
+      },
+    ],
+  }),
+  lineal({
+    id: "predefinida:esquejes",
+    especie: "esquejes",
+    tipo: "propagacion",
+    nombre: "Esquejes con cúpula",
+    descripcion: "Dos semanas de enraizado con la humedad muy alta y diez días bajándola por etapas. Si aún no hay raíz, retrasa el cambio.",
+    propia: false,
+    fases: [
+      {
+        nombre: "Enraizado con cúpula",
+        clase: "arranque",
+        perfil: "predefinido:esquejes-enraizado",
+        dias: 14,
+        tareas: tareasSugeridas("propagacion", "arranque", 14),
+      },
+      {
+        nombre: "Cúpula entreabierta",
+        clase: "crecimiento",
+        perfil: "predefinido:esquejes-endurecer",
+        dias: 5,
+        tareas: [una("Abrir la cúpula, un poco más cada día", 0, 1), una("Revisar el riego", 1, 2)],
+      },
+      {
+        nombre: "Sin cúpula",
+        clase: "crecimiento",
+        perfil: "predefinido:esquejes-sin-cupula",
+        dias: 5,
+        tareas: [una("Quitar la cúpula y mirar si se mustian"), una("Revisar el riego", 1, 1)],
+      },
+      {
+        nombre: "Listos para sacar",
+        clase: "produccion",
+        perfil: "predefinido:esquejes-sin-cupula",
+        dias: null,
+        tareas: tareasSugeridas("propagacion", "produccion"),
+      },
+    ],
+  }),
+  lineal({
+    id: "predefinida:semillero",
+    especie: "semillero",
+    tipo: "propagacion",
+    nombre: "Plantel de semillero",
+    descripcion: "Una semana de germinación, cuatro de plantón y diez días de endurecimiento, más fresco y con más aire.",
+    propia: false,
+    fases: [
+      {
+        nombre: "Germinación",
+        clase: "arranque",
+        perfil: "predefinido:germinacion-templada",
+        dias: 7,
+        tareas: [una("Quitar la tapa si ha nacido la mitad", 3, 2)],
+      },
+      {
+        nombre: "Plantón",
+        clase: "crecimiento",
+        perfil: "predefinido:plantel",
+        dias: 28,
+        tareas: [una("Revisar el riego", 1, 2), una("Aclarar a un plantón por alvéolo", 7), una("Revisar si hay plagas", 7, 7)],
+      },
+      {
+        nombre: "Endurecimiento",
+        clase: "crecimiento",
+        perfil: "predefinido:plantel-endurecer",
+        dias: 10,
+        tareas: [una("Sacarlos fuera, a la sombra, más rato cada día", 0, 1)],
+      },
+      {
+        nombre: "Listos para trasplantar",
+        clase: "produccion",
+        perfil: "predefinido:plantel-endurecer",
+        dias: null,
+        tareas: [una("Trasplantar los plantones")],
+      },
+    ],
+  }),
 ];
 
 export class RecetaInvalida extends Error {

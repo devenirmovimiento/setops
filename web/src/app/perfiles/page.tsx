@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { AbrirPlegada } from "@/app/componentes/abrir-plegada";
 import { Aviso } from "@/app/componentes/aviso";
 import { Boton, BotonEnlace } from "@/app/componentes/boton";
 import { BotonConfirmar } from "@/app/componentes/boton-confirmar";
@@ -10,10 +11,11 @@ import { EstadoVacio, Seccion } from "@/app/componentes/compartidos";
 import Link from "@/app/componentes/enlace";
 import { EnlacePanel, PanelDerecho, panelPedido } from "@/app/componentes/panel-derecho";
 import { Plegable } from "@/app/componentes/plegable";
+import { SeccionPlegable } from "@/app/componentes/seccion-plegable";
 import { Tarjeta } from "@/app/componentes/tarjeta";
 import { modoDemo } from "@/lib/demo";
 import { NOTA_LUZ_APAGADA, textoHorarioLuz } from "@/lib/horario-luz";
-import { buscarPerfil, idPropioDe, listarPerfiles, nombreDeCopiaPerfil, textoHora, type Perfil } from "@/lib/perfiles";
+import { PERFILES_VEGETALES, buscarPerfil, idPropioDe, listarPerfiles, nombreDeCopiaPerfil, textoHora, type Perfil } from "@/lib/perfiles";
 import {
   NOMBRE_ARCHIVO_PERFILES,
   RUTA_ARCHIVO_PERFILES,
@@ -43,6 +45,7 @@ const PANEL_NUEVO = "nuevo-perfil";
 /** El panel derecho con la edición de un propio (`?panel=editar-perfil&perfil=<número>`). */
 const PANEL_EDITAR = "editar-perfil";
 const RUTA = "/perfiles";
+const TITULO_DE_PLANTAS = "Predefinidos de plantas";
 
 const SIN_USOS: UsosPerfil = { recetas: [], cultivos: [] };
 
@@ -227,6 +230,7 @@ export default async function Perfiles({ searchParams }: { searchParams?: Promis
   const usosDe = (p: Perfil) => usos.get(p.id) ?? SIN_USOS;
   const propios = perfiles.filter((p) => p.propio);
   const predefinidos = perfiles.filter((p) => !p.propio);
+  const dePlantas = new Set(PERFILES_VEGETALES.map((p) => p.id));
   const panel = panelPedido(parametros);
 
   // El panel pedido: alta (en blanco o copia de otro) o edición de un propio.
@@ -299,7 +303,7 @@ export default async function Perfiles({ searchParams }: { searchParams?: Promis
 
         <Seccion
           id="predefinidos"
-          titulo="Predefinidos"
+          titulo="Predefinidos de setas"
           ayuda={
             <p className="ayuda-seccion" data-ayuda-seccion>
               Valores de partida de la bibliografía de cultivo: no se cambian. Para ajustar uno, «Duplicar» y edita la copia. Los de
@@ -307,13 +311,38 @@ export default async function Perfiles({ searchParams }: { searchParams?: Promis
             </p>
           }
         >
-          <ul className="lista-limpia rejilla rejilla-ancha" aria-label="Perfiles predefinidos">
-            {predefinidos.map((p) => (
-              <FichaPerfil key={p.id} perfil={p} usos={usosDe(p)} />
-            ))}
+          <ul className="lista-limpia rejilla rejilla-ancha" aria-label="Perfiles predefinidos de setas">
+            {predefinidos
+              .filter((p) => !dePlantas.has(p.id))
+              .map((p) => (
+                <FichaPerfil key={p.id} perfil={p} usos={usosDe(p)} />
+              ))}
           </ul>
         </Seccion>
       </div>
+
+      {/* En el móvil, plegados: con los de setas, la página se haría interminable. */}
+      <AbrirPlegada />
+      <SeccionPlegable id="predefinidos-plantas" titulo={TITULO_DE_PLANTAS} resumen={`${dePlantas.size} perfiles`} soloEstrecho>
+        <Seccion
+          id="predefinidos-plantas"
+          titulo={TITULO_DE_PLANTAS}
+          ayuda={
+            <p className="ayuda-seccion" data-ayuda-seccion>
+              De brotes, plantas y propagación: también valores de partida que no se cambian, con su horario de luz. Los de crecimiento traen una noche prudente
+              desactivada.
+            </p>
+          }
+        >
+          <ul className="lista-limpia rejilla rejilla-ancha" aria-label={TITULO_DE_PLANTAS}>
+            {predefinidos
+              .filter((p) => dePlantas.has(p.id))
+              .map((p) => (
+                <FichaPerfil key={p.id} perfil={p} usos={usosDe(p)} />
+              ))}
+          </ul>
+        </Seccion>
+      </SeccionPlegable>
 
       {panel === PANEL_NUEVO ? (
         <PanelDerecho

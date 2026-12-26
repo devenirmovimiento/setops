@@ -149,10 +149,12 @@ describe("variante de noche del perfil", () => {
     db.close();
   });
 
-  it("los predefinidos de fructificación traen una noche prudente desactivada; la incubación, ninguna", () => {
+  it("los predefinidos traen una noche prudente desactivada, salvo los que no la quieren", () => {
+    // A oscuras, germinando, enraizando o endureciendo, el mismo clima todo el día.
+    const sinNoche = ["incubacion", "brotes-oscuridad", "germinacion-templada", "germinacion-calida", "esquejes-enraizado", "esquejes-endurecer", "esquejes-sin-cupula", "plantel-endurecer"];
     for (const p of PERFILES_PREDEFINIDOS) {
-      if (p.id === "predefinido:incubacion") {
-        expect(p.noche).toBeNull();
+      if (sinNoche.includes(p.id.replace("predefinido:", ""))) {
+        expect(p.noche, p.id).toBeNull();
         continue;
       }
       expect(p.noche).not.toBeNull();

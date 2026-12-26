@@ -127,8 +127,10 @@ describe("la migración de la clase", () => {
     expect(["Germinación", "Vegetativo", "Cosecha"].map((n, i) => de(n, i, "propio:1", "planta"))).toEqual(["arranque", "crecimiento", "produccion"]);
   });
 
-  it("las predefinidas llevan la clase que se les deducía", () => {
-    for (const r of RECETAS_PREDEFINIDAS) expect(clases(r), r.nombre).toEqual(r.fases.map((f, i) => deducirClaseAntigua(f, i, r.tipo)));
+  it("las predefinidas de setas llevan la clase que se les deducía", () => {
+    for (const r of RECETAS_PREDEFINIDAS.filter((x) => x.tipo === "seta")) {
+      expect(clases(r), r.nombre).toEqual(r.fases.map((f, i) => deducirClaseAntigua(f, i, r.tipo)));
+    }
   });
 });
 

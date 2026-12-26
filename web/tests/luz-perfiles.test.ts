@@ -16,7 +16,7 @@ import { nodosDeReceta } from "@/lib/flujo";
 import { TRAMO_LUZ_APAGADA, camposDeLuz, leerCamposLuz, textoHorarioLuz, validarHorarioLuz, type HorarioLuz } from "@/lib/horario-luz";
 import { preverLote } from "@/lib/lotes";
 import { textoLuzDeCaja } from "@/lib/luz-caja";
-import { PERFILES_PREDEFINIDOS, buscarPerfil, guardarPerfil, listarPerfiles, type Perfil } from "@/lib/perfiles";
+import { PERFILES_PREDEFINIDOS, PERFILES_SETAS, buscarPerfil, guardarPerfil, listarPerfiles, type Perfil } from "@/lib/perfiles";
 import { archivoDePerfiles, importarPerfiles } from "@/lib/perfiles-archivo";
 import { Planificador, buscarProgramacion, programar } from "@/lib/programaciones";
 import { guardarReceta } from "@/lib/recetas";
@@ -105,8 +105,8 @@ describe("el horario", () => {
     expect(guardarPerfil("Vegetativo", CONSIGNAS, db, null, null).perfil.luz).toBeNull();
   });
 
-  it("los perfiles de serie no llevan horario, y la migración 60 no se lo pone a los que ya había", () => {
-    expect(PERFILES_PREDEFINIDOS.every((p) => p.luz === null)).toBe(true);
+  it("los perfiles de setas de serie no llevan horario, y la migración 60 no se lo pone a los que ya había", () => {
+    expect(PERFILES_SETAS.every((p) => p.luz === null)).toBe(true);
     const vieja = new DatabaseSync(":memory:");
     aplicarMigraciones(vieja, MIGRACIONES.filter((m) => m.id < 60));
     vieja
