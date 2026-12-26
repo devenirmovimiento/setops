@@ -352,6 +352,51 @@ describe("la web con un firmware con ráfagas", () => {
   });
 });
 
+describe("simulador: el tiempo máximo suma los tramos encendidos, como GuardaTiempo en el firmware", () => {
+  type Salida = ["atomizador_a" | "calentador", "atomizadores_s" | "calentador_s", (e: EstacionSimulada, pide: boolean) => void];
+  const SALIDAS: Salida[] = [
+    ["atomizador_a", "atomizadores_s", (e, pide) => void (e.humedad_pct = pide ? 60 : 99)],
+    ["calentador", "calentador_s", (e, pide) => void (e.temperatura_c = pide ? 15 : 28)],
+  ];
+
+  /** Segundos encendida tras un primer tramo de medio máximo y `apagada_s` en consigna, hasta que se corta. */
+  function segundoTramo([id, clave, poner]: Salida, apagada_s: number) {
+    const e = new EstacionSimulada({ nombre: "x", aleatorio: () => 0.5, conRafagasCaja: false });
+    e.ajustes.atomizadores_autoajuste = false;
+    const a = e.actuadores[id];
+    const paso = (pide: boolean) => {
+      poner(e, pide);
+      e.paso(1);
+    };
+    const maximo = e.consignas.tiempos_maximos[clave];
+    paso(false);
+    // Pasada una pausa entera apagada, la cuenta parte de cero.
+    for (let s = 0; s < e.consignas.tiempos_maximos.pausa_s; s++) paso(false);
+    for (let s = 0; s < maximo / 2; s++) paso(true);
+    expect(a).toMatchObject({ encendido: true, motivo: "bajo_consigna" });
+    for (let s = 0; s < apagada_s; s++) paso(false);
+    expect(a).toMatchObject({ encendido: false, motivo: "en_consigna" });
+    let encendida_s = 0;
+    for (paso(true); a.encendido; paso(true)) encendida_s++;
+    expect(a.motivo).toBe("tiempo_maximo");
+    return { encendida_s, maximo };
+  }
+
+  it.each(SALIDAS)("%s: un apagado más corto que pausa_s conserva lo acumulado", (...salida) => {
+    for (const apagada_s of [1, 299]) {
+      const { encendida_s, maximo } = segundoTramo(salida, apagada_s);
+      expect(encendida_s, `${apagada_s} s`).toBe(maximo / 2);
+    }
+  });
+
+  it.each(SALIDAS)("%s: uno de pausa_s o más lo borra", (...salida) => {
+    for (const apagada_s of [300, 400]) {
+      const { encendida_s, maximo } = segundoTramo(salida, apagada_s);
+      expect(encendida_s, `${apagada_s} s`).toBe(maximo);
+    }
+  });
+});
+
 describe("simulador: nebulización por ráfagas", () => {
   /** Estación seca, sin agua y con ráfagas fijas (sin autoajuste): pide niebla todo el rato y la humedad no sube. */
   function seca(rafaga_s: number, reposo_s: number): EstacionSimulada {

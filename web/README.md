@@ -4975,7 +4975,9 @@ fijo (17 °C, 55 %, 450 ppm), la de una caja bien cerrada que llega a su consign
 de fábrica. En las dos físicas la niebla tarda unos segundos en llegar al sensor (al apagar los
 atomizadores la humedad aún sube entre 3 y 7 puntos) y el lazo aplica el autoajuste de la ráfaga como
 el firmware (`simulador/autoajuste.ts`): lo aprendido sale en el grupo `autoajuste` y se olvida al
-reiniciar. Con la realista, que cambia casi todo el aire en cada renovación, la humedad pasa más
+reiniciar. Los tiempos máximos también cuentan como en el firmware: los tramos encendidos suman y
+solo una pausa de seguridad completa apagado pone la cuenta a cero. Con la realista, que cambia casi
+todo el aire en cada renovación, la niebla llega a menudo a su tiempo máximo y la humedad pasa más
 rato por debajo de la banda. En las dos físicas el aire que mueve el ventilador escala con
 el ajuste `ventilador_potencia_pct` (al 50 % renueva la mitad de deprisa), y
 `potencia_pct` del estado dice esa potencia. Estas opciones la cambian; la API que sirve

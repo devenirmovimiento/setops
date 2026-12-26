@@ -536,8 +536,10 @@ interface Actuador {
   encendido: boolean;
   motivo: string;
   encendido_s: number;
-  /** Segundos de niebla de las ráfagas anteriores que cuentan para el tiempo máximo. */
+  /** Segundos de los tramos anteriores sin una pausa de seguridad completa entre medias: cuentan para el tiempo máximo. */
   acumulado_s: number;
+  /** `uptime_s` del último apagado. */
+  apagadoDesde_s: number;
   bloqueo_restante_s: number;
   /** Ciclos seguidos al máximo sin que su variable suba lo mínimo. */
   ciclosSinEfecto: number;
@@ -562,6 +564,7 @@ function actuador(instalado = true): Actuador {
     motivo: instalado ? "en_consigna" : "no_instalado",
     encendido_s: 0,
     acumulado_s: 0,
+    apagadoDesde_s: 0,
     bloqueo_restante_s: 0,
     ciclosSinEfecto: 0,
     referencia: null,
@@ -2309,9 +2312,9 @@ export class EstacionSimulada {
    * (atomizadores y calentador con el sensor bien) vigila además que el actuador sirva
    * de algo: tras `CICLOS_SIN_EFECTO` ciclos al máximo sin la subida mínima, bloqueo
    * largo con motivo `sin_efecto` y luego un ciclo de reintento.
-   * Con `enReposo` (un atomizador entre dos ráfagas) el apagado no pone a cero el tiempo
-   * encendido: las ráfagas suman para el tiempo máximo, como en el firmware, donde el
-   * reposo es siempre más corto que la pausa de seguridad.
+   * Como `GuardaTiempo` en control.cpp, los tramos encendidos suman para el tiempo máximo y
+   * solo una pausa de seguridad completa apagado pone la cuenta a cero: ni el reposo entre
+   * ráfagas ni llegar un momento a consigna la borran.
    */
   private mandar(
     a: Actuador,
@@ -2321,7 +2324,6 @@ export class EstacionSimulada {
     maximo_s: number,
     dt: number,
     efecto?: Efecto,
-    enReposo = false,
     pausaSeguridad_s = this.consignasEnVigor().tiempos_maximos.pausa_s,
   ) {
     if (!a.instalado) return;
@@ -2338,6 +2340,7 @@ export class EstacionSimulada {
       }
     }
     if (quiere) {
+      if (!a.encendido && this.uptime_s - a.apagadoDesde_s >= pausaSeguridad_s) a.acumulado_s = 0;
       a.encendido_s = a.encendido ? a.encendido_s + dt : 0;
       a.encendido = true;
       a.motivo = motivoOn;
@@ -2359,9 +2362,10 @@ export class EstacionSimulada {
         }
       }
     } else {
-      // Entre ráfagas se guarda lo nebulizado; cualquier otro apagado empieza de cero.
-      if (!enReposo) a.acumulado_s = 0;
-      else if (a.encendido) a.acumulado_s += a.encendido_s + dt;
+      if (a.encendido) {
+        a.acumulado_s += a.encendido_s + dt;
+        a.apagadoDesde_s = this.uptime_s;
+      }
       a.encendido = false;
       a.encendido_s = 0;
       a.motivo = motivoOff;
@@ -2688,7 +2692,7 @@ export class EstacionSimulada {
         this.brilloLuces[e.id] = this.funciones.luz.brillo_pct ?? 100;
         delete this.luzCortadaDesde_s[e.id];
         const apagada = fuera ? parada! : p ? MOTIVO_SOBRETEMPERATURA : MOTIVO_PRUEBA;
-        this.mandar(e.a, p && !cortada, MOTIVO_PRUEBA, apagada, LUZ_MAXIMA_S, dt, undefined, false, LUZ_PAUSA_S);
+        this.mandar(e.a, p && !cortada, MOTIVO_PRUEBA, apagada, LUZ_MAXIMA_S, dt, undefined, LUZ_PAUSA_S);
         continue;
       }
       // Un foco que calienta no se deja encendido sin medir la temperatura.
@@ -2703,7 +2707,7 @@ export class EstacionSimulada {
               ? "fallo_sensor"
               : MOTIVO_SOBRETEMPERATURA;
       this.brilloLuces[e.id] = brilloLuzPct(this.funciones.luz, segundo);
-      this.mandar(e.a, !fuera && dentro && !aCiegas && !cortada, MOTIVO_HORARIO, apagada, LUZ_MAXIMA_S, dt, undefined, false, LUZ_PAUSA_S);
+      this.mandar(e.a, !fuera && dentro && !aCiegas && !cortada, MOTIVO_HORARIO, apagada, LUZ_MAXIMA_S, dt, undefined, LUZ_PAUSA_S);
       if (fuera && e.a.instalado) e.a.motivo = parada!;
       if (e.a.instalado && e.a.motivo === MOTIVO_SOBRETEMPERATURA) this.luzCortadaDesde_s[e.id] ??= this.uptime_s;
       else delete this.luzCortadaDesde_s[e.id];
@@ -2750,7 +2754,7 @@ export class EstacionSimulada {
     let atendida = false;
     for (const e of this.extras.filter((x) => x.funcion === "rellenado")) {
       if (!e.a.instalado || atendida) {
-        this.mandar(e.a, false, "", "no_instalado", b.max_s, dt, undefined, false, b.pausa_s);
+        this.mandar(e.a, false, "", "no_instalado", b.max_s, dt, undefined, b.pausa_s);
         continue;
       }
       atendida = true;
@@ -2769,7 +2773,7 @@ export class EstacionSimulada {
         diaMax: b.rellenados_dia_max,
       });
       const estabaBloqueada = e.a.bloqueo_restante_s > 0;
-      this.mandar(e.a, enPrueba ? p : pide, enPrueba ? MOTIVO_PRUEBA : MOTIVO_RELLENANDO, "en_consigna", b.max_s, dt, undefined, false, b.pausa_s);
+      this.mandar(e.a, enPrueba ? p : pide, enPrueba ? MOTIVO_PRUEBA : MOTIVO_RELLENANDO, "en_consigna", b.max_s, dt, undefined, b.pausa_s);
       // La guarda la cortó llenando (una prueba se comió parte del máximo): como agotar el tiempo.
       if (pide && !e.a.encendido && !estabaBloqueada && e.a.bloqueo_restante_s > 0) this.bomba.cortadaPorTiempo(this.uptime_s);
       if (!e.a.encendido) {
@@ -2957,7 +2961,7 @@ export class EstacionSimulada {
         const efecto = { valor: lectura.humedad_pct, subidaMinima: SUBIDA_MINIMA_HUMEDAD_PCT };
         if (this.enReposo) {
           // Sigue faltando humedad: ni es «en consigna» ni dice nada del efecto.
-          this.mandar(a, false, "", MOTIVO_REPOSO, c.tiempos_maximos.atomizadores_s, dt, undefined, true);
+          this.mandar(a, false, "", MOTIVO_REPOSO, c.tiempos_maximos.atomizadores_s, dt);
         } else {
           this.mandar(a, this.pideNiebla, "bajo_consigna", "en_consigna", c.tiempos_maximos.atomizadores_s, dt, efecto);
         }

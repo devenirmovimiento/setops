@@ -100,7 +100,7 @@ export async function prepararDemo(
       // Con un rato andado: el autoajuste de la ráfaga ya ha aprendido y la caja está nebulizando
       // dentro de la banda, con varias salidas encendidas que enseñar y sin aviso de condensación
       // (sale un par de minutos al pasar la ráfaga, como en una caja de verdad).
-      calentamiento_s: 2_828,
+      calentamiento_s: 3_763,
       // Congelada (las capturas de `npm run test:visual`): sin el tic de cada segundo y sin
       // ruido en las medidas, que con semilla cambiaría según cuántas veces se le pregunte.
       reloj: !congelada,
