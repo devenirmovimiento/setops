@@ -1727,7 +1727,8 @@ propone—, con la vista previa y el calendario de la elegida), **Dónde** (caja
 con las de la receta, con la tolerancia de `TOLERANCIA_CONSIGNAS`; si la caja no la va a
 mandar, avisa de que su fase solo se anota; las llenas no se pueden elegir; y si la receta pide algo que
 la caja no lleva —calor sin calentador, luz sin salida de luz—, lo explica sin impedir elegirla,
-aquí y en el resumen: `faltasDeCaja`, `src/lib/necesidades-receta.ts`), **Con qué** (en setas,
+aquí y en el resumen: `faltasDeCaja`, `src/lib/necesidades-receta.ts`; si una fase necesita luz lo
+dice el horario de su perfil y, si no lleva, su clase, `clasesConLuz`), **Con qué** (en setas,
 sustrato, peso y el inóculo o su lote; en plantas, medio, número de plantas y si salen de semilla,
 esqueje o trasplante; en brotes, gramos de semilla por bandeja y bandejas; en propagación, planta
 madre y esquejes o alvéolos; y el gasto de insumos propuesto) y **Resumen** (lo que se va
