@@ -10,9 +10,9 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
 
 ## Sin publicar
 
-- (firmware 0.32.0) **La compilación vigila que el firmware quepa.** `pio run` dice siempre cuánto
+- (firmware 0.33.0) **La compilación vigila que el firmware quepa.** `pio run` dice siempre cuánto
   ocupa el binario en su partición de aplicación, avisa pasado el 80 % y falla pasado el 90 %. No
-  cambia nada en la placa. Tamaño: 1 315 040 bytes de 1 966 080 (66,9 %).
+  cambia nada en la placa. Tamaño: 1 318 512 bytes de 1 966 080 (67,1 %).
 - (web) **El fotoperiodo cambia con la fase del cultivo.** Un perfil propio puede llevar un horario
   de luz (encender y apagar, de 1 min a 20 h, o «siempre apagada») que se pone en la caja con sus
   consignas: a mano, por lotes o en un cambio de fase, también los de una receta. Las recetas dicen

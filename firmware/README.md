@@ -78,7 +78,7 @@ Toda compilación para la placa termina diciendo cuánto ocupa el binario y de c
 partición de aplicación (`tools/tamano_firmware.py`):
 
 ```
-firmware: 1315040 bytes de 1966080 (66,9 %)
+firmware: 1318512 bytes de 1966080 (67,1 %)
 ```
 
 La partición se lee de la tabla en uso (`board_build.partitions`); con OTA hay dos y cuenta
@@ -86,7 +86,7 @@ la menor. Pasado el **80 %** la compilación avisa; pasado el **90 %** falla, ta
 y antes de `-t upload`. El 10 % que queda es el margen para arreglar y actualizar por WiFi
 una caja ya instalada sin descubrir ese día que el firmware no cabe.
 
-El 0.32.0 ocupa **1 315 040 bytes (66,9 %)**: quedan 257 824 hasta el aviso y 454 432 hasta
+El 0.33.0 ocupa **1 318 512 bytes (67,1 %)**: quedan 254 352 hasta el aviso y 450 960 hasta
 el fallo. El tamaño de cada versión se anota en [CHANGELOG.md](../CHANGELOG.md).
 
 Al acercarse al límite:
