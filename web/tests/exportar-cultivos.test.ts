@@ -70,15 +70,15 @@ describe("exportar los cultivos a CSV", () => {
     const csv = csvCultivos(ZONA, undefined, db);
     expect(csv.split("\n")[0]).toBe(
       "cultivo_id,estacion,nombre,especie,sustrato,sustrato_g,receta,inicio,fin,notas,cosechas,cosechado_g,eficiencia_pct," +
-        "coste_insumos,coste_energia,coste_total,coste_incompleto,coste_por_kg,tipo,ejemplares,cosechado_unidades,cosechado_manojos,cosechado_bandejas",
+        "coste_insumos,coste_energia,coste_total,coste_incompleto,coste_por_kg,tipo,ejemplares,cosechado_unidades,cosechado_manojos,cosechado_bandejas,semilla_g",
     );
     expect(csv.startsWith(CABECERA_CULTIVOS_CSV + "\n")).toBe(true);
     expect(csv).toBe(
       CABECERA_CULTIVOS_CSV +
         "\n" +
         `${girgola},Caja Gírgola,"Gírgola, lote 1",Pleurotus ostreatus,Paja,2000,,` +
-        `2026-12-01T00:00:00+01:00,2026-12-21T00:00:00+01:00,"línea 1\nlínea ""2""",2,450,22.5,,,,0,,seta,,0,0,0\n` +
-        `${melena},caja2,Melena,Hericium erinaceus,,,,2026-12-02T00:00:00+01:00,,,0,0,,,,,0,,seta,,0,0,0\n`,
+        `2026-12-01T00:00:00+01:00,2026-12-21T00:00:00+01:00,"línea 1\nlínea ""2""",2,450,22.5,,,,0,,seta,,0,0,0,\n` +
+        `${melena},caja2,Melena,Hericium erinaceus,,,,2026-12-02T00:00:00+01:00,,,0,0,,,,,0,,seta,,0,0,0,\n`,
     );
   });
 
@@ -90,8 +90,8 @@ describe("exportar los cultivos a CSV", () => {
     registrarMovimiento(bolsas.id, { tipo: "salida", cantidad: 2, cultivo_id: melena }, ZONA, DIA1 + DIA, db);
     const csv = csvCultivos(ZONA, undefined, db);
     // 1,50 de paja entre 0,45 kg cosechados.
-    expect(csv).toContain(`,2,450,22.5,1.5,,1.5,0,3.33,seta,,0,0,0\n${melena},`);
-    expect(csv.endsWith(",0,0,,,,,1,,seta,,0,0,0\n")).toBe(true);
+    expect(csv).toContain(`,2,450,22.5,1.5,,1.5,0,3.33,seta,,0,0,0,\n${melena},`);
+    expect(csv.endsWith(",0,0,,,,,1,,seta,,0,0,0,\n")).toBe(true);
   });
 
   it("el diario de cada cultivo por fecha, con el id que lo une a cultivos.csv", () => {

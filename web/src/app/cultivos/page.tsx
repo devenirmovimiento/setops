@@ -185,7 +185,7 @@ export default async function Cultivos({
               </p>
               <FormularioCultivo
                 estaciones={estaciones}
-                recetas={listarRecetas().map((r) => ({ id: r.id, nombre: r.nombre, resumen: resumenReceta(r), especie: r.especie }))}
+                recetas={listarRecetas().map((r) => ({ id: r.id, nombre: r.nombre, resumen: resumenReceta(r), especie: r.especie, tipo: r.tipo }))}
                 especies={catalogoEspecies()}
                 insumos={listarInsumos()
                   .filter((i) => CATEGORIAS_DEL_CULTIVO.includes(i.categoria))

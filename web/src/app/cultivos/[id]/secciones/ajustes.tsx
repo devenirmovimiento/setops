@@ -83,6 +83,7 @@ export function SeccionEditar({ ctx }: { ctx: ContextoCultivo }) {
             sustrato: cultivo.sustrato,
             sustrato_g: cultivo.sustrato_g,
             ejemplares: cultivo.ejemplares,
+            semilla_g: cultivo.semilla_g,
             inicio: fechaFormulario(cultivo.inicio, zona),
             notas: cultivo.notas,
             origen: valoresOrigen(cultivo, (t) => fechaFormulario(t, zona)),

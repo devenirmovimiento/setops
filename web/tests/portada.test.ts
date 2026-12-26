@@ -247,6 +247,7 @@ describe("tarjeta de la portada", () => {
       sustrato: "paja",
       sustrato_g: 5000,
       ejemplares: null,
+      semilla_g: null,
       inicio: AHORA_S - 4 * 86_400,
       fin: null,
       notas: "",

@@ -28,7 +28,7 @@ import {
 import { aristasDeReceta, colocarGrafo, condicionPorDefectoTexto, previsualizar, problemasReceta, type Problema } from "@/lib/grafo-receta";
 import type { CondicionTransicion, TipoHito } from "@/lib/recetas";
 import { CLASES_FASE, OPCIONES_CLASE, type ClaseFase } from "@/lib/clase-fase";
-import { TIPO_POR_DEFECTO, type TipoCultivo } from "@/lib/tipo-cultivo";
+import { TIPO_POR_DEFECTO, otraTanda, vocabulario, type TipoCultivo } from "@/lib/tipo-cultivo";
 import { instanteLocal } from "@/lib/zona-horaria";
 import { guardarDesdeEditor, type EstadoReceta } from "../recetas/acciones";
 import { MensajeResultado } from "./compartidos";
@@ -489,7 +489,7 @@ export function EditorReceta({
                           id={campo(`t-${k}-nombre`)}
                           value={t.nombre}
                           maxLength={40}
-                          placeholder="Otra oleada"
+                          placeholder={otraTanda(vocabulario(especies.find((e) => e.clave === borrador.especie)?.tipo ?? tipo).tanda)}
                           autoComplete="off"
                           onChange={(e) => cambiar(cambiarTransicion(borrador, k, { nombre: e.target.value }), `rama-${k}`)}
                         />

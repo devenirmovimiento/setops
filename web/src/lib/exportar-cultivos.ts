@@ -2,7 +2,7 @@
 // lecturas: `cultivos.csv` (un cultivo por línea, con lo cosechado y la eficiencia, vacía en los
 // que no son de setas), su coste: insumos, energía estimada, total, si está incompleto y por kilo, con la
 // misma cuenta que el resumen del cultivo (src/lib/coste-cultivo.ts), y al final su `tipo`
-// (src/lib/tipo-cultivo.ts), sus `ejemplares` y lo cosechado contado, una columna por unidad) y
+// (src/lib/tipo-cultivo.ts), sus `ejemplares` y lo cosechado contado, una columna por unidad, y los gramos de semilla por bandeja) y
 // `anotaciones.csv` (una anotación del diario por línea, con el `cultivo_id` que la une
 // a la otra tabla y la oleada de cada cosecha). Y `rendimiento.csv`, la tabla de cultivos del
 // tablero de rendimiento (/rendimiento) con sus mismos filtros. Mismo formato que el CSV del histórico (src/lib/exportar.ts): coma,
@@ -43,6 +43,7 @@ export const CABECERA_CULTIVOS_CSV = [
   "cosechado_unidades",
   "cosechado_manojos",
   "cosechado_bandejas",
+  "semilla_g",
 ].join(",");
 
 export const CABECERA_ANOTACIONES_CSV = [
@@ -125,6 +126,7 @@ export function csvCultivos(
       c.tipo,
       c.ejemplares,
       ...LISTA_UNIDADES_COSECHA.map((u) => totalDe(c.cosechado_por_unidad, u)),
+      c.semilla_g,
     ]);
   });
   return [CABECERA_CULTIVOS_CSV, ...lineas].join("\n") + "\n";
