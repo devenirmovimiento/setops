@@ -66,7 +66,9 @@ export async function register() {
     // Actualización automática del firmware de las estaciones que lo tienen pedido, solo
     // con SETOPS_FIRMWARE_DIR (sin ella, ni temporizador). Se apaga con SETOPS_OTA_AUTO=no.
     const { iniciarActualizador } = await import("./lib/firmware-disponible");
-    if (!demo) iniciarActualizador({ recolector });
+    // Con un despliegue por lotes en marcha (src/lib/lotes.ts) espera: primero, la primera caja.
+    const { despliegueEnMarcha } = await import("./lib/lotes");
+    if (!demo) iniciarActualizador({ recolector, retenido: () => despliegueEnMarcha() !== null });
 
     // Comprobación diaria de versiones nuevas en GitHub (src/lib/version-disponible.ts): la
     // primera a los 5 min. No arranca con SETOPS_BUSCAR_VERSIONES=no ni en modo demo.

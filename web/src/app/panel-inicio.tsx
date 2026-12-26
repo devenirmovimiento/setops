@@ -36,6 +36,7 @@ import {
 } from "@/lib/inicio";
 import { tendencia } from "@/lib/medida";
 import { NOMBRE_SIN_ZONA, listarZonas } from "@/lib/zonas";
+import { MenuLote } from "@/app/componentes/menu-lote";
 import { cookies } from "next/headers";
 import type { Magnitud } from "@/lib/portada";
 import { progresoFase, proximosPasos, resumenPanel } from "@/lib/panel-cultivos";
@@ -1206,6 +1207,8 @@ export async function PanelInicio({
                           {nombre} <span className="grupo-zona-cuenta">({g.total})</span>
                         </h3>
                         <ResumenGrupo cuenta={g.cuenta} />
+                        {/* Todas las de la zona, también las que el filtro por estado no enseña. */}
+                        <MenuLote nombre={nombre} ids={conEstado.filter((c) => c.estacion.zona_id === (g.zona?.id ?? null)).map((c) => c.estacion.id)} />
                       </div>
                     ) : null}
                     {enTarjetas.length > 0 ? <div className="teselas-cajas">{enTarjetas.map(tesela)}</div> : null}

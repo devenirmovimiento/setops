@@ -1,0 +1,18 @@
+/* 4. Componentes · Las acciones sobre varias cajas (src/lib/lotes.ts): la confirmación
+   (`/estaciones/lote`), el resultado (`ResultadoLote`, resultado-lote.tsx) y el menú de la
+   cabecera de una zona (`MenuLote`, menu-lote.tsx). */
+
+.resultado-lote > p,
+.confirmar-lote > p {
+  margin: 0;
+}
+
+/* El botón, a la altura del selector y no de su etiqueta. */
+.fila.elegir-perfil-lote {
+  align-items: end;
+}
+
+/* En la cabecera de la zona, al final de su fila. */
+.menu-lote {
+  margin-left: auto;
+}

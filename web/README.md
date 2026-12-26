@@ -981,6 +981,7 @@ sus clases en las hojas de `src/app/estilos/componentes/`. No se vuelve a escrib
 | `Tarjeta`, `CabeceraTarjeta` (`tarjeta.tsx`) | `.tarjeta`, `.tarjeta-cabecera`, `.tarjeta-acciones`, `.tarjeta-pie`; `.tarjeta-enlace`, `-caducada`, `-destacada`, `-aviso`, `-peligro` | La única caja de papel: cabecera opcional (`titulo` con su `nivel`, lo que va `junto` y sus `acciones`), contenido y `pie`. Con `href`, la tarjeta entera lleva al enlace del título (lo demás que se pulsa queda por encima). `variante`: `caducada` (último estado conocido de algo que no responde), `destacada` (lo que está en curso), `aviso` (lo que pide atención: borde completo del tono, no lateral) y `peligro` (lo grave: borde del peligro). La tesela de una caja en el inicio la elige por su estado general: `peligro` con algo grave, `aviso` con avisos, `caducada` sin conexión; el color nunca va solo, la forma y el texto del estado lo dicen también. `CabeceraTarjeta` es la cabecera sola. Los marcos que no son tarjeta (gráfica, tabla, foto, nodo del flujo) comparten la caja de papel en `tarjetas.css`. |
 | `CajasCompactas` (`cajas-compactas.tsx`), `MedidaFila` (`medida.tsx`) | `.cajas-compactas`, `.celda-caja`, `.chips-cultivos`, `.chip-cultivo`, `.alertas-caja`; `.medida-fila`, `.medida-fila-valor` | La vista compacta de las cajas del inicio: una `Tabla` quieta con una fila por caja (estado general, que abre sus motivos; nombre; zona con `conZona`; las tres medidas en `MedidaFila`, la cifra con la flecha de su tendencia y el indicador de franja fino debajo; los cultivos como chips con su fase y su día; y lo que le pasa). Columnas de ancho fijo, para que las tablas de dos zonas queden alineadas. En un hueco estrecho, cada caja es una ficha de tres líneas y cabe a 390 px. Lo grave lleva el fondo tenue del peligro, además de la forma y la palabra de su chip. En el catálogo, con las tarjetas. |
 | `TablaEstaciones` (`tabla-estaciones.tsx`), `SeleccionCajas`, `CasillaCaja`, `BarraSeleccion` (`seleccion-cajas.tsx`) | `.tabla-estaciones`, `.rotulo-ficha`, `.barra-estaciones`; `.casilla-caja`, `.barra-seleccion` | La tabla de «Estaciones»: las celdas de `CajasCompactas` más la casilla, las alertas, el firmware y la última lectura, con orden, búsqueda, filtro por estado y páginas. `SeleccionCajas` guarda las cajas elegidas y la barra, que con alguna se queda pegada abajo como `BarraAplicar`, lleva sus acciones (`ACCIONES_SELECCION` en `src/lib/lista-estaciones.ts`). En el catálogo, con la tabla de datos. |
+| `MenuLote` (`menu-lote.tsx`), `ResultadoLote` (`resultado-lote.tsx`) | `.menu-lote`, `.resultado-lote` | Las acciones sobre varias cajas («Acciones sobre varias cajas»): el «⋯» de la cabecera de una zona, con los enlaces a la confirmación, y el resultado caja a caja con su progreso, «Reintentar las que fallaron» y, con el firmware en marcha, «No seguir con las que faltan». |
 | `Plegable` (`plegable.tsx`) | `.plegable`, `.plegable-titulo`, `.plegable-discreto` | Lo único que pinta un `<details>`: `resumen` es el `<summary>` y lo demás, el contenido. `forma`: `enlace` (la de siempre), `titulo` (un bloque de formulario que casi no se toca) o `discreto` (lo que casi nadie necesita); `abierto`, `propsResumen` (un `aria-label`, un `onClick`) y `onToggle`. `SeccionPlegable` y `BotonConfirmar` lo usan por dentro. |
 | `ConIndice` (`indice-lateral.tsx`) | `.con-indice`, `.indice-lateral`, `.plegable-estrecho` | Una página de ajustes larga con su índice: fijo a la izquierda en escritorio, con un enlace al ancla de cada grupo (`entradas`) y el que se ve marcado con `aria-current` (`MarcarIndice`, con JavaScript); en el móvil no se pinta y cada grupo es una `SeccionPlegable` con `soloEstrecho`, que hace de acordeón. Sistema › Ajustes y la Configuración de una estación. |
 | `SelectorSegmentado` (`selector-segmentado.tsx`) | `.selector-segmentado` | La única forma de elegir una opción que cambia lo que se ve: el periodo del histórico, el tipo de tarea, Mes/Semana/Agenda, cómo agrupar el rendimiento, el color de un mapa de calor, el preajuste del cableado o el paso del zoom de las gráficas. Cada opción es un enlace (sin JavaScript también) y la elegida lleva `aria-current`; una opción con `href: null` sale inactiva. `desplazar={false}` cuando está a media página. Las pestañas de la cabecera son otra cosa: cambian de subsección. |
@@ -1175,7 +1176,7 @@ su estación. Después, Recetas y Especies se juntaron en una sola pestaña, «E
 (`/recetas`; `/especies` redirige a ella con su ancla). «Todas» (`/estaciones`) solo sale en la barra sin ninguna estación (para dar
 de alta la primera) o con `ESTACIONES_SIN_TODAS` (5) o más; con menos, cada caja ya tiene
 su entrada y la página sigue existiendo (la enlazan las migas y otras páginas).
-| **Gestión** | Inventario (`/inventario` y `/inventario/<id>`), Informes (`/informes`), Sistema (`/sistema`, `/sistema/vistas`, `/sistema/integraciones`, `/sistema/version`, `/sistema/papelera`) y Referencia (`/referencia/ayuda`, `/referencia/novedades`, `/referencia/construir`, `/referencia/cableado`, `/referencia/componentes`) | Los insumos y la lista de la compra, los informes semanales, los ajustes de la web (altas, canales de alerta, copias, versión) y lo que se consulta (ayuda, novedades, montaje y el catálogo) |
+| **Gestión** | Inventario (`/inventario` y `/inventario/<id>`), Informes (`/informes`), Sistema (`/sistema`, `/sistema/vistas`, `/sistema/integraciones`, `/sistema/firmware`, `/sistema/version`, `/sistema/papelera`) y Referencia (`/referencia/ayuda`, `/referencia/novedades`, `/referencia/construir`, `/referencia/cableado`, `/referencia/componentes`) | Los insumos y la lista de la compra, los informes semanales, los ajustes de la web (altas, canales de alerta, copias, versión) y lo que se consulta (ayuda, novedades, montaje y el catálogo) |
 
 **Orden propio.** Cada dispositivo puede reordenar la barra **arrastrando** las entradas
 (dentro de su grupo o a otro) y los títulos de los grupos; con el teclado, Alt+Mayús+↑/↓ con
@@ -1596,7 +1597,7 @@ a día, y lleva lo demás —más complejidad o más profundidad— a sus subsec
 | Una estación (`/estaciones/<id>`) | **Ahora**: `#ahora` (medidas frente a su consigna con la minigráfica de la última hora, la caja dibujada con, a su lado, pausa, depósito, luz y cultivo en curso, y los actuadores; en un monitor ancho, dibujo, estado y salidas en fila, y las acciones y el cultivo en un lateral: `tests/e2e/ahora-ancho.e2e.ts`), `#pausa`, `#servicio`, `#anotar` (con cultivo en curso) y `#cultivo` | **Histórico** (`/historico`: periodo de 24 h a 1 año, VPD, actividad de las salidas, CSV), **Diagnóstico** (`/diagnostico`: dirección · MAC · firmware · origen, punto de rocío, VPD, tiempo en marcha, WiFi y último reinicio; y `#placa` —chip, red, diagnóstico y pines—), **Mantenimiento** (`#mantenimiento`, `#tareas`, `#firmware`), **Configuración** (`#consignas`, `#funciones` —luz, recirculación y bomba, con sus capacidades—, `#plazas`, `#instalacion`, `#alertas-caja` —las reglas de alerta calladas en esta caja—, `#nombre`, `#token`, `#quitar`), **Placa y composición** (`/composicion`, todo desplegado: `#salidas` y `#sensores`, cada una con su pieza, su pin, su conmutador y su estado; `#piezas` —el formulario para cambiar la composición— con `#esquema` justo debajo, `#cambios`, `#correccion` y `#consumo`) y **Registro** (`#eventos` —los 20 últimos—, `#arranques`, `#alertas`, `#informe` y `#salud`). Cada salida, en el dibujo y la lista de «Ahora» y en la tabla `#salidas`, despliega al tocarla su menú: modo manual y prueba («Menú de cada salida», abajo) |
 | Un cultivo (`/cultivos/<id>`) | **Resumen**: `#resumen`, `#estado` («Cómo va»), `#tareas`, `#ficha` (con `#coste` y `#linaje`) y `#caja` | **Diario** (`#galeria` y todas las anotaciones en `#diario`), **Fases** (`#programadas`: todos los cambios y el formulario para programar otro), **Rendimiento y clima** (`#vida`, `#micelio`, `#rendimiento` con su tabla y sus barras, `#clima`) y **Ajustes** (`#traslado`, `#cerrar`, `#editar`, `#borrar`) |
 | Cultivos (`/cultivos`) | **En curso**: los cultivos en curso con su fase y su día, en una tabla que se filtra por caja, zona y texto y va de 25 en 25 | **Todos** (`/cultivos/todos`: en curso y cerrados, tablas que se ordenan, filtran y paginan, casillas para comparar —con 2 a 4 marcados la comparación sale arriba, en `#comparacion`— y el CSV), **Diario**, **Flujo de fases** (`/flujo`: el tablero por fase y, en «Por receta», el flujo de cada receta), **Especies y recetas** (`/recetas`, cada especie plegada con su ficha y sus recetas, y el alta de una receta en el panel derecho; `/especies` redirige aquí) y **Etiquetas** |
-| Sistema (`/sistema`) | **Ajustes**: cada grupo con su estado y sus controles, que se guarda por separado, con índice lateral en escritorio y acordeón en el móvil (`ConIndice`); lo que solo se cambia al desplegar, en la tabla plegada «Solo desde el despliegue» (`src/lib/variables-despliegue.ts`) | Vistas, Integraciones, **Versión** (`/sistema/version`; antes, `/sistema#version`) y Papelera |
+| Sistema (`/sistema`) | **Ajustes**: cada grupo con su estado y sus controles, que se guarda por separado, con índice lateral en escritorio y acordeón en el móvil (`ConIndice`); lo que solo se cambia al desplegar, en la tabla plegada «Solo desde el despliegue» (`src/lib/variables-despliegue.ts`) | Vistas, Integraciones, **Firmware de las cajas** (`/sistema/firmware`: la versión de cada una, cuáles tienen una nueva y la actualización escalonada, «Acciones sobre varias cajas»), **Versión** (`/sistema/version`; antes, `/sistema#version`) y Papelera |
 | Referencia (`/referencia/ayuda`; `/referencia` lleva aquí) | **Ayuda** | Novedades, Cómo empezar, Construir, Cableado y Componentes. `/empezar` lleva a Cómo empezar y `/construir` a Construir. Fueron pestañas de Sistema: `/sistema/ayuda`, `/sistema/novedades`, `/cableado` y `/sistema/componentes/…` redirigen (308, con la consulta) a su sitio (`REDIRECCIONES_REFERENCIA`, next.config.ts), y en las vistas conservan su clave de entonces (`seccion:sistema/cableado/…`) |
 | Estaciones (`/estaciones`) | Comparar cajas (`#comparar`, con dos o más) y, por caja, lo del día a día (lo demás, en las subsecciones de cada estación, también su placa) | — |
 
@@ -1669,7 +1670,8 @@ las tarjetas. En el móvil cada caja es una ficha compacta.
 Cada fila tiene su **casilla**, y la barra de debajo (`BarraSeleccion`, `seleccion-cajas.tsx`;
 pegada al borde de abajo con alguna elegida) dice cuántas hay y ofrece «Comparar» (de dos a
 cuatro, en la misma página) y «Ver en gráficas» (hasta seis, `/graficas?e=1,3`); si no se puede,
-dice por qué. Lo elegido se conserva al ordenar, filtrar o pasar de página. Una acción más que
+dice por qué. Con cualquier número de cajas ofrece además las acciones de «Acciones sobre varias
+cajas» (abajo). Lo elegido se conserva al ordenar, filtrar o pasar de página. Una acción más que
 solo lleve a una página se añade a `ACCIONES_SELECCION`; una que haga algo, como `children` de la
 barra. Sin JavaScript las casillas son de un formulario que lleva a la comparación.
 
@@ -1927,6 +1929,36 @@ selector ni cabeceras de grupo, y `?zona=` se ignora).
 - **Fuera de la web**: `zona` (`id`, `nombre`, `orden`, o `null`) en `GET /api/v1/estaciones` y
   en `GET /api/v1/estaciones/<id>`, y con MQTT es el área sugerida del dispositivo en Home
   Assistant (`docs/api-web.md`). La copia de seguridad es la base entera: las lleva.
+
+### Acciones sobre varias cajas
+
+Aplicar un perfil, poner o quitar la pausa de mantenimiento y actualizar el firmware se pueden
+hacer sobre varias cajas a la vez: desde la barra de selección de la tabla de «Estaciones» y desde
+el «⋯» de la cabecera de una zona (`MenuLote`, en el inicio y en `/estaciones?zona=`). **El modo
+manual y la prueba de salidas no están, a propósito**: encender algo a mano es de una caja y de
+quien la tiene delante. No se añaden a `ACCIONES_LOTE` (`src/lib/acciones-lote.ts`).
+
+1. **Confirmación** (`/estaciones/lote?accion=…&cajas=1,2`): qué cambiará en cada caja (las
+   consignas de ahora frente a las del perfil, la versión de firmware) y cuáles no se tocan y por
+   qué. No escribe nada, y funciona sin JavaScript.
+2. **Ejecución** (`src/lib/lotes.ts`), en el servidor: cuatro cajas a la vez como mucho (tres con
+   el firmware). Cada caja pasa por lo mismo que a mano (`src/lib/acciones-caja.ts`,
+   `actualizarFirmware`): su token, sus rangos, sus capacidades, y el cambio queda en su registro.
+   Una que falla o no responde no detiene a las demás.
+3. **Resultado** (`/estaciones/lote/<id>`), que se refresca solo: hecho, falló (y por qué) u
+   omitida, y «Reintentar las que fallaron», que vuelve a la confirmación solo con ellas.
+
+El **firmware** pide la contraseña de actualización de cada caja que no la tenga guardada; no hay
+una común, y la caja que se quede sin ella no se actualiza. Va **escalonado**: primero una caja y,
+solo cuando ha arrancado con la versión nueva y ha pasado su minuto de prueba, las demás. Si la
+primera recibe el firmware y no queda bien, las demás no se tocan; si ni llega a recibirlo
+(apagada, contraseña mala), la primera pasa a ser la siguiente. Solo hay un despliegue a la vez,
+«No seguir con las que faltan» deja sin empezar las que esperan, y mientras dura el actualizador
+automático no actualiza ninguna. Se ve también en **Sistema › Firmware de las cajas**.
+
+Los lotes viven en memoria (los 20 últimos terminados): si la web se reinicia a mitad, las cajas
+que faltaban se quedan como estaban y su página ya no existe; lo hecho sigue en el registro de
+cada caja.
 
 ## Panel e histórico
 
@@ -2760,7 +2792,8 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   pendiente y actualiza, de una en una, las que están conectadas y no están en pausa de
   mantenimiento ni con una prueba de salida en marcha. Si un intento falla, deja un evento
   de aviso (`firmware_auto_fallido`) y no lo repite con esa versión hasta pasadas 6 h.
-  `SETOPS_OTA_AUTO=no` apaga el actualizador (el clic sigue). «Sistema» dice qué firmware
+  `SETOPS_OTA_AUTO=no` apaga el actualizador (el clic sigue). Para actualizar varias a la vez,
+  «Acciones sobre varias cajas». «Sistema» dice qué firmware
   hay disponible. La placa necesita tener una contraseña de actualización: en su portal, o
   con `OTA_CLAVE` en `secrets.h` al flashearla por USB (desde el firmware 0.18.0 se guarda
   en la placa en el primer arranque).
@@ -5096,6 +5129,7 @@ vuelve a crear; las demás estaciones no se tocan. Mejor usarla con una base apa
 | `src/lib/copias-programadas.ts` | Copias automáticas diarias con rotación (`SETOPS_COPIAS_DIR`), el último intento en `ajustes_web`, sus avisos por los canales y la descarga de cada una |
 | `src/lib/eventos.ts` | Registro de eventos de cada estación: anotarlos y listarlos por páginas, con orden y filtro |
 | `src/lib/lista-estaciones.ts` | «Estaciones» en tarjetas o en tabla (la forma de partida y la recordada) y las acciones de las cajas elegidas, con sus límites y sus enlaces |
+| `src/lib/lotes.ts`, `src/lib/acciones-lote.ts`, `src/lib/acciones-caja.ts`, `src/app/estaciones/lote/`, `src/app/sistema/firmware/` | Acciones sobre varias cajas: la previsión, la ejecución y el despliegue escalonado; los nombres y enlaces de las acciones; aplicar consignas y pausar una caja (lo usan también sus páginas); la confirmación, el resultado y «Firmware de las cajas» |
 | `src/lib/tabla.ts` | Estado de una tabla de datos en la URL: orden, filtro y página, y aplicarlos en memoria |
 | `src/lib/busqueda.ts`, `src/lib/busqueda-formato.ts`, `src/app/buscar/`, `src/app/api/buscar/` | Búsqueda global (la paleta de Ctrl+K y `/buscar`): qué se busca y cómo, sin acentos ni mayúsculas; el resaltado y los extractos |
 | `src/lib/ota.ts` | Actualizar el firmware desde el panel: comprobaciones, envío, espera a que vuelva y evento |
