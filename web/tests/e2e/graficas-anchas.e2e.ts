@@ -28,8 +28,9 @@ beforeAll(async () => {
     SETOPS_DEMO: "si",
     SETOPS_DEMO_DB: path.join(carpeta, "demo.db"),
     SETOPS_DEMO_PUERTO: "0",
-    // Con los 60 días de fábrica: los cultivos cerrados de la demo tienen clima que comparar en su informe.
-    SETOPS_DEMO_DIAS: "60",
+    // Una semana basta: los cultivos cerrados de la demo ya tienen clima que comparar en su informe y
+    // actividad del micelio. Con los 60 de fábrica la siembra agotaba el plazo de arranque de la web.
+    SETOPS_DEMO_DIAS: "7",
     SETOPS_DEMO_REINICIO: "no",
   });
 });
