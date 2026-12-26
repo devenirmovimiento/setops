@@ -13,6 +13,17 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
 - (firmware 0.32.0) **La compilación vigila que el firmware quepa.** `pio run` dice siempre cuánto
   ocupa el binario en su partición de aplicación, avisa pasado el 80 % y falla pasado el 90 %. No
   cambia nada en la placa. Tamaño: 1 315 040 bytes de 1 966 080 (66,9 %).
+- (firmware 0.33.0 y web) **Máximos de humedad y de temperatura que ventilan.** Dos consignas
+  nuevas y opcionales, también de noche y en los perfiles: por encima del máximo la extracción (y
+  la recirculación, si la hay) enciende hasta bajar una banda, con su tiempo máximo y su pausa de
+  siempre. Mientras ventila por humedad no nebuliza y mientras ventila por calor no calienta; el
+  máximo va siempre un poco por encima de objetivo + banda. Si tras tres ciclos la medida no baja
+  (el aire de fuera no es más seco o más fresco), deja de insistir media hora y lo avisa. La web
+  dice en «Ahora» por qué ventila, dibuja el máximo en la franja y en las gráficas, lo admite en
+  las reglas («por encima de su máximo») y lo añade al CSV en dos columnas al final. De fábrica no
+  hay máximos: nada cambia hasta que se ponen. Al volver al 0.32.0 se conservan las demás
+  consignas. La migración 59 se aplica sola. El simulador lo imita, con el aire de fuera a elegir
+  (`--exterior 98,30`).
 - (web) **El asistente para empezar un cultivo se adapta a lo que cultivas.** Empieza por el tipo
   (setas, plantas, brotes o propagación) y de él salen las especies, las recetas y lo que pregunta
   «Con qué»: sustrato, peso e inóculo; medio, número de plantas y si son de semilla, esqueje o

@@ -6,7 +6,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { nombreSalida, type Ajustes, type CalibracionCo2, type Consignas, type IdActuador, type ModoManual } from "./api-estacion/tipos";
 import { cambiosDeAjustes, describirCambiosAjustes } from "./ajustes-formulario";
 import { LAZOS, regula } from "./api-estacion/consignas";
-import { CAMPOS, CONMUTADORES, etiquetaDe, formatearValor } from "./consignas-formulario";
+import { CAMPOS, CONMUTADORES, SIN_MAXIMO, etiquetaDe, formatearValor, valorConUnidad } from "./consignas-formulario";
 import { db as dbCompartida } from "./db";
 import { avisarCambio } from "./en-vivo-servidor";
 
@@ -175,9 +175,9 @@ export function listarEventos(
 export function cambiosDeConsignas(
   anteriores: Consignas,
   nuevas: Consignas,
-): { anterior: Record<string, number | boolean>; nuevo: Record<string, number | boolean> } {
-  const anterior: Record<string, number | boolean> = {};
-  const nuevo: Record<string, number | boolean> = {};
+): { anterior: Record<string, number | boolean | null>; nuevo: Record<string, number | boolean | null> } {
+  const anterior: Record<string, number | boolean | null> = {};
+  const nuevo: Record<string, number | boolean | null> = {};
   // Un lazo que se apaga o se vuelve a regular (firmware con la capacidad `lazos_apagables`).
   for (const lazo of LAZOS) {
     if (regula(anteriores, lazo) === regula(nuevas, lazo)) continue;
@@ -185,8 +185,9 @@ export function cambiosDeConsignas(
     nuevo[`${lazo}.regular`] = regula(nuevas, lazo);
   }
   for (const c of CAMPOS) {
-    const a = (anteriores[c.grupo] as unknown as Record<string, number>)[c.campo];
-    const b = (nuevas[c.grupo] as unknown as Record<string, number>)[c.campo];
+    // Un máximo que no hay es `null`, o falta en un firmware que no los conoce.
+    const a = (anteriores[c.grupo] as unknown as Record<string, number | null>)[c.campo] ?? null;
+    const b = (nuevas[c.grupo] as unknown as Record<string, number | null>)[c.campo] ?? null;
     if (a !== b) {
       anterior[c.ruta] = a;
       nuevo[c.ruta] = b;
@@ -213,7 +214,8 @@ export function anotarCambioConsignas(
     const lazo = LAZOS.find((l) => ruta === `${l}.regular`);
     if (lazo) return `${etiquetaDe(lazo)}: ${CONMUTADORES[lazo][nuevo[ruta] ? "encendido" : "apagado"]}`;
     const c = CAMPOS.find((x) => x.ruta === ruta)!;
-    return `${c.etiqueta} ${formatearValor(anterior[ruta] as number)} → ${formatearValor(nuevo[ruta] as number)} ${c.unidad}`;
+    const antes = anterior[ruta] === null ? SIN_MAXIMO : formatearValor(anterior[ruta] as number);
+    return `${c.etiqueta} ${antes} → ${valorConUnidad(nuevo[ruta] as number | null, c.unidad)}`;
   });
   return anotarEvento(
     estacionId,

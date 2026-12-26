@@ -11,7 +11,8 @@
       "consigna": {
         "tipo": "banda",
         "objetivo": "hr_objetivo_pct",
-        "banda": "hr_banda_pct"
+        "banda": "hr_banda_pct",
+        "maximo": "hr_maxima_pct"
       },
       "extremos": "humedad_pct"
     },
@@ -26,7 +27,8 @@
       "consigna": {
         "tipo": "banda",
         "objetivo": "t_objetivo_c",
-        "banda": "t_banda_c"
+        "banda": "t_banda_c",
+        "maximo": "t_maxima_c"
       },
       "extremos": "temperatura_c"
     },

@@ -273,7 +273,7 @@ std::string serializar_funciones_para_anterior(const Funciones& funciones) {
   copia.ciclo.noche = consignas_para_anterior(funciones.ciclo.noche);
   JsonDocument documento;
   funciones_a_json(copia, documento.to<JsonObject>());
-  quitar_regular(documento["ciclo"]["noche"]);
+  quitar_nuevos(documento["ciclo"]["noche"]);
   std::string texto;
   serializeJson(documento, texto);
   return texto;

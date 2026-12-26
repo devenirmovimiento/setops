@@ -224,6 +224,14 @@ atomizadores es el **depósito vacío**, con los discos trabajando en seco, que 
   No se puede probar una salida mientras está bloqueada, y los atomizadores se prueban
   siempre con agua.
 
+**Si dice «Ventilar no baja la humedad» o «la temperatura».** No es una avería: la medida pasa del
+máximo de las consignas y tres ciclos de ventilador no la han bajado 2 puntos o 0,5 °C. Lo normal es
+que el aire de la habitación esté igual de húmedo o de caliente que ese máximo. La caja lo vuelve
+a intentar cada 30 minutos y sigue renovando el aire y vigilando el CO₂. Compara con la
+habitación: si está mejor que la caja, falta caudal (filtro sucio, salida estrecha:
+[hardware.md](hardware.md), «Ventilar por humedad o por calor»); si no, sube el máximo o mejora
+el aire de la habitación.
+
 Origen: [api.md](api.md) («Comportamiento ante fallos»), [hardware.md](hardware.md) y
 [firmware/README.md](../firmware/README.md) («Qué hace con los actuadores»).
 

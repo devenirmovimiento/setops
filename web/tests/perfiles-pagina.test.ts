@@ -143,7 +143,7 @@ describe("el formulario de un perfil", () => {
   it("lee el día con coma decimal y la noche activada", () => {
     const r = leerPerfilDeFormulario(formulario({ ...DIA, ...NOCHE, noche_activa: "si", "noche.dia_desde": "08:00", "noche.noche_desde": "20:00" }));
     expect(r.errores).toEqual([]);
-    expect(r.consignas.humedad).toEqual({ objetivo_pct: 90, banda_pct: 4.5 });
+    expect(r.consignas.humedad).toEqual({ objetivo_pct: 90, banda_pct: 4.5, maxima_pct: null });
     expect(r.noche).toMatchObject({ activa: true, dia_desde: "08:00", noche_desde: "20:00" });
   });
 

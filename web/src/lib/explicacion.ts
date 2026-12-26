@@ -4,12 +4,14 @@
 // Función pura: no lee nada ni pide nada a la placa. Sin consignas leídas no cita umbrales.
 
 import { duracion } from "./duracion";
-import { regula } from "./api-estacion/consignas";
+import { maximoDe as maximoQueVentila, regula, type MagnitudConMaximo } from "./api-estacion/consignas";
 import { textoMinuto } from "./api-estacion/funciones";
 import { textoCausaBloqueo } from "./api-estacion/rellenado";
 import {
   esFalloDeBus,
   HISTERESIS_TECHO_MANUAL_C,
+  ORIGEN_HUMEDAD_MAXIMA,
+  ORIGEN_TEMPERATURA_MAXIMA,
   TEMPERATURA_TECHO_MANUAL_C,
   type Consignas,
   type EstadoActuador,
@@ -193,6 +195,37 @@ function renovacion(ctx: ContextoExplicacion): string {
   return r ? `; renueva el aire ${duracion(r.duracion_s)} cada ${duracion(r.periodo_s)}` : "";
 }
 
+/** Una magnitud con máximo: cómo se nombra, su lectura, su máximo y dónde para de ventilar. */
+function conMaximo(m: MagnitudConMaximo, ctx: ContextoExplicacion) {
+  const unidad = m === "humedad" ? "%" : "°C";
+  const valor = m === "humedad" ? ctx.control.humedad_pct : ctx.control.temperatura_c;
+  const maximo = maximoQueVentila(ctx.consignas, m);
+  const c = ctx.consignas;
+  let para: number | null = null;
+  if (c && maximo !== null) {
+    // Una banda por debajo del máximo, sin bajar del objetivo si lo regula (docs/api.md).
+    const [objetivo, banda] = m === "humedad" ? [c.humedad.objetivo_pct, c.humedad.banda_pct] : [c.temperatura.objetivo_c, c.temperatura.banda_c];
+    para = regula(c, m) ? Math.max(maximo - banda, objetivo) : maximo - banda;
+  }
+  return { nombre: conValor(`la ${m}`, valor, unidad), valor, unidad, maximo, para };
+}
+
+/** Ventilando porque la medida pasa de su máximo (`humedad_alta`, `temperatura_alta`). */
+function ventilandoPorMaximo(m: MagnitudConMaximo, a: EstadoActuador, ctx: ContextoExplicacion): string {
+  const v = conMaximo(m, ctx);
+  if (v.maximo === null || v.para === null) return `Ventilando${desde(a)}: ${v.nombre} pasa del máximo`;
+  if (v.valor !== null && v.valor <= v.maximo) return `Ventilando${desde(a)} hasta que ${v.nombre} baje a ${n(v.para)} ${v.unidad}`;
+  return `Ventilando${desde(a)}: ${v.nombre} pasa del máximo de ${n(v.maximo)} ${v.unidad}; para al bajar a ${n(v.para)} ${v.unidad}`;
+}
+
+/** «; también ventila si pasa del 97 % o de 26 °C», o nada sin máximos. */
+function tambienPorMaximos(ctx: Pick<ContextoExplicacion, "consignas">): string {
+  const h = maximoQueVentila(ctx.consignas, "humedad");
+  const t = maximoQueVentila(ctx.consignas, "temperatura");
+  const partes = [...(h === null ? [] : [`del ${n(h)} % de humedad`]), ...(t === null ? [] : [`de ${n(t)} °C`])];
+  return partes.length === 0 ? "" : `; ventila si pasa ${partes.join(" o ")}`;
+}
+
 /** «desde hace 40 s» si lleva algo encendida; nada al primer segundo. */
 function desde(a: EstadoActuador): string {
   return a.encendido_s > 0 ? ` desde hace ${duracion(a.encendido_s)}` : "";
@@ -243,6 +276,13 @@ function explicarFuncion(c: "luz" | "recirculacion" | "bomba", a: EstadoActuador
       };
     case "recirculacion":
       return { frase: `Recirculando el aire${desde(a)}: es su ciclo${cicloRecirculacion(ctx)}`, tono: "activo" };
+    case "humedad_alta":
+    case "temperatura_alta":
+      if (c !== "recirculacion") return null;
+      return {
+        frase: `Recirculando el aire${desde(a)} mientras se ventila porque la ${a.motivo === "humedad_alta" ? "humedad" : "temperatura"} pasa del máximo`,
+        tono: "activo",
+      };
     case "niebla":
       return { frase: `Recirculando el aire${desde(a)} mientras nebulizan los atomizadores`, tono: "activo" };
     case "rellenando": {
@@ -326,10 +366,13 @@ function co2(ctx: ContextoExplicacion): string {
 function falloSensor(c: Clase, ctx: ContextoExplicacion): string {
   // Diagnóstico del bus I²C: no contesta ningún sensor y la causa es el cableado.
   const bus = ctx.fallos?.find(esFalloDeBus);
+  // El ventilador depende del SCD40 (CO₂) y, con algún máximo, del SHT45: se dice el que falla.
+  const porSht45 = c === "ventilador" && tambienPorMaximos(ctx) !== "" && ctx.fallos?.some((f) => f.sensor === "sht45") === true;
+  const porScd40 = !porSht45 || ctx.fallos?.some((f) => f.sensor === "scd40") === true;
   const causa = bus
     ? "no contesta ningún sensor y falla el bus I²C (mira su aviso)"
     : c === "ventilador"
-      ? "no hay lectura de CO₂ del SCD40"
+      ? [...(porScd40 ? ["no hay lectura de CO₂ del SCD40"] : []), ...(porSht45 ? ["no hay lectura del SHT45 para sus máximos"] : [])].join(" y ")
       : c === "atomizador" || c === "calentador"
         ? `falla ${variable(c, ctx).sensor}`
         : "falla el sensor del que depende";
@@ -383,7 +426,10 @@ export function motivoBreve(
     case "en_consigna":
       if (c === "recirculacion") return "entre ciclos";
       if (c === "bomba") return "hay agua";
-      if (c === "ventilador") return ctx && sinLazoCo2(ctx) ? "entre renovaciones" : "CO₂ en consigna";
+      if (c === "ventilador") {
+        if (!ctx || !sinLazoCo2(ctx)) return "CO₂ en consigna";
+        return !regula(ctx.consignas, "renovacion") && tambienPorMaximos(ctx) ? "por debajo del máximo" : "entre renovaciones";
+      }
       return "en consigna";
     case "bajo_consigna":
       return c === "calentador" ? "temperatura baja" : c === "atomizador" ? "humedad baja" : "bajo consigna";
@@ -393,6 +439,10 @@ export function motivoBreve(
       return "renovación del aire";
     case "co2_alto":
       return "CO₂ alto";
+    case "humedad_alta":
+      return "humedad alta";
+    case "temperatura_alta":
+      return "temperatura alta";
     case "tiempo_maximo":
       return "tiempo máximo";
     case "sin_efecto":
@@ -449,15 +499,16 @@ export function explicarActuador(id: string, a: EstadoActuador, ctx: ContextoExp
       if (c === "ventilador" && sinLazoCo2(ctx)) {
         // Sin SCD40 (docs/api.md, «Piezas que la caja no lleva») o sin límite, no hay lazo de CO₂: solo renueva por tiempo.
         const porque = ctx.sinCo2 ? "la caja no lleva sensor de CO₂" : "el CO₂ no tiene límite";
-        if (!regula(ctx.consignas, "renovacion")) return { frase: `Parado: ${porque} ni hay renovación periódica`, tono: "normal" };
+        const maximos = tambienPorMaximos(ctx);
+        if (!regula(ctx.consignas, "renovacion")) return { frase: `Parado: ${porque} ni hay renovación periódica${maximos}`, tono: "normal" };
         const r = ctx.consignas?.renovacion;
         const ciclo = r ? `renueva el aire ${duracion(r.duracion_s)} cada ${duracion(r.periodo_s)}` : "solo hace la renovación periódica";
-        return { frase: `Parado entre renovaciones: ${porque} y ${ciclo}`, tono: "normal" };
+        return { frase: `Parado entre renovaciones: ${porque} y ${ciclo}${maximos}`, tono: "normal" };
       }
       if (c === "ventilador") {
         const maximo = ctx.consignas?.co2.maximo_ppm;
         const frase = maximo
-          ? `Parado: el CO₂ está por debajo de su máximo (${n(maximo)} ppm)${renovacion(ctx)}`
+          ? `Parado: el CO₂ está por debajo de su máximo (${n(maximo)} ppm)${renovacion(ctx)}${tambienPorMaximos(ctx)}`
           : "Parado: el CO₂ está en consigna";
         return { frase, tono: "normal" };
       }
@@ -497,6 +548,11 @@ export function explicarActuador(id: string, a: EstadoActuador, ctx: ContextoExp
       };
     }
 
+    case "humedad_alta":
+      return { frase: ventilandoPorMaximo("humedad", a, ctx), tono: "activo" };
+    case "temperatura_alta":
+      return { frase: ventilandoPorMaximo("temperatura", a, ctx), tono: "activo" };
+
     case "tiempo_maximo": {
       const maximo = maximoDe(c, ctx.consignas);
       const cuanto = maximo !== null ? ` (${duracion(maximo)})` : "";
@@ -508,6 +564,14 @@ export function explicarActuador(id: string, a: EstadoActuador, ctx: ContextoExp
     }
 
     case "sin_efecto": {
+      if (c === "ventilador") {
+        // Lo que no baja ventilando sale de `fallos` (docs/api.md, «Máximos que ventilan»).
+        const [h, t] = [ORIGEN_HUMEDAD_MAXIMA, ORIGEN_TEMPERATURA_MAXIMA].map((id) => ctx.fallos?.some((f) => f.sensor === id) === true);
+        const que = h && t ? "la humedad ni la temperatura" : t ? "la temperatura" : h ? "la humedad" : "la medida";
+        const fuera = h && t ? "más seco ni más fresco" : t ? "más fresco" : h ? "más seco" : "mejor";
+        const vuelve = a.bloqueo_restante_s > 0 ? `; lo vuelve a intentar en ${duracion(a.bloqueo_restante_s)}` : "";
+        return { frase: `Parado: ventilar no baja ${que} (¿el aire de fuera no es ${fuera}?)${vuelve}`, tono: "alerta" };
+      }
       const v = c === "atomizador" || c === "calentador" ? variable(c, ctx) : null;
       const que = v ? `sin subir ${v.nombre} (${v.pista})` : "sin efecto";
       const frase =

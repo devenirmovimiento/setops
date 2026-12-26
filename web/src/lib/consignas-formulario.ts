@@ -2,7 +2,19 @@
 // componente del navegador (para avisar mientras se escribe) y las acciones del
 // servidor (que vuelven a validar antes de mandar nada a la estación).
 
-import { LAZOS, cambioParaCaja, combinarYValidar, esLazo, rangoEn, regula, type Lazo, type Rango } from "./api-estacion/consignas";
+import {
+  LAZOS,
+  cambioParaCaja,
+  combinarYValidar,
+  esLazo,
+  maximoDe,
+  rangoEn,
+  regula,
+  tieneMaximos,
+  type Lazo,
+  type MagnitudConMaximo,
+  type Rango,
+} from "./api-estacion/consignas";
 import type { Consignas, ConsignasParciales, DetalleError } from "./api-estacion/tipos";
 
 export type GrupoConsignas = keyof Consignas;
@@ -20,6 +32,11 @@ export interface CampoConsigna {
    * trae, el formulario no lo muestra y no se envía.
    */
   deLaCaja?: boolean;
+  /**
+   * Un máximo que se puede dejar vacío (sin máximo). Es del cultivo, y va en los perfiles; en una
+   * caja cuyo firmware no lo trae, el formulario no lo muestra.
+   */
+  opcional?: boolean;
   /** Explicación que acompaña al rango, debajo del campo. */
   ayuda?: string;
 }
@@ -29,7 +46,7 @@ function campo(
   nombre: string,
   etiqueta: string,
   unidad: string,
-  extra: Pick<CampoConsigna, "deLaCaja" | "ayuda"> = {},
+  extra: Pick<CampoConsigna, "deLaCaja" | "opcional" | "ayuda"> = {},
 ): CampoConsigna {
   return { ruta: `${grupo}.${nombre}`, grupo, campo: nombre, etiqueta, unidad, ...extra };
 }
@@ -38,6 +55,10 @@ function campo(
 export const CAMPOS: CampoConsigna[] = [
   campo("humedad", "objetivo_pct", "HR objetivo", "%"),
   campo("humedad", "banda_pct", "Banda de HR", "%"),
+  campo("humedad", "maxima_pct", "HR máxima", "%", {
+    opcional: true,
+    ayuda: "Por encima, ventila. Vacío: sin máximo.",
+  }),
   campo("humedad", "rafaga_s", "Ráfaga de niebla", "s", {
     deLaCaja: true,
     ayuda: "Lo que nebuliza cada vez; solo cuenta con reposo. Con el autoajuste de la ráfaga, es el máximo de cada una.",
@@ -49,6 +70,10 @@ export const CAMPOS: CampoConsigna[] = [
   campo("co2", "maximo_ppm", "CO₂ máximo", "ppm"),
   campo("temperatura", "objetivo_c", "Temperatura objetivo", "°C"),
   campo("temperatura", "banda_c", "Banda de temperatura", "°C"),
+  campo("temperatura", "maxima_c", "Temperatura máxima", "°C", {
+    opcional: true,
+    ayuda: "Por encima, ventila. Vacío: sin máximo.",
+  }),
   campo("renovacion", "periodo_s", "Renovación cada", "s"),
   campo("renovacion", "duracion_s", "Duración de la renovación", "s"),
   campo("tiempos_maximos", "atomizadores_s", "Máximo de cada atomizador", "s"),
@@ -82,7 +107,7 @@ export const CONMUTADORES: Record<Lazo, { etiqueta: string; ayuda: string; apaga
   },
   renovacion: {
     etiqueta: "Sin renovación periódica",
-    ayuda: "El ventilador ya no enciende cada cierto tiempo, solo por el CO₂.",
+    ayuda: "El ventilador ya no enciende cada cierto tiempo, solo por el CO₂ o al pasar de un máximo.",
     apagado: "sin renovación periódica",
     encendido: "periódica",
   },
@@ -103,7 +128,7 @@ export const GRUPOS: {
   {
     grupo: "humedad",
     titulo: "Humedad relativa",
-    ayuda: "Los atomizadores encienden por debajo de objetivo − banda y apagan al llegar a objetivo + banda.",
+    ayuda: "Los atomizadores encienden por debajo de objetivo − banda y apagan al llegar a objetivo + banda. Con una HR máxima, el ventilador saca aire al pasarla y para una banda por debajo; mientras tanto no se nebuliza. Tiene que quedar al menos 2 puntos por encima de objetivo + banda. Solo seca si el aire de fuera es más seco.",
     ayudaRafagas:
       "Con reposo, nebulizan por ráfagas: una ráfaga, el reposo sin mirar la humedad (para que la niebla se reparta antes de volver a medir) y vuelta a decidir. Sirve si la niebla seguida satura el sensor o se pasa del objetivo. Si el reposo es largo para lo que nebuliza la ráfaga, la humedad no llegará al objetivo. La ráfaga y el reposo no los cambian los perfiles. Con el autoajuste de la ráfaga (en «Ajustes de la instalación»), la caja calcula cada ráfaga para llegar al objetivo sin pasarse: la ráfaga es el máximo, siempre reposa después (60 s si el reposo es 0) y los atomizadores paran al llegar al objetivo.",
   },
@@ -115,7 +140,7 @@ export const GRUPOS: {
   {
     grupo: "temperatura",
     titulo: "Temperatura",
-    ayuda: "El calentador (solo en las cajas que lo llevan) enciende por debajo de objetivo − banda. No hay frío.",
+    ayuda: "El calentador (solo en las cajas que lo llevan) enciende por debajo de objetivo − banda. Con una temperatura máxima, el ventilador saca aire al pasarla y para una banda por debajo; mientras tanto no se calienta. Tiene que quedar al menos 1 °C por encima de objetivo + banda. Es ventilación, no frío: solo baja si fuera hace menos calor.",
   },
   {
     grupo: "renovacion",
@@ -157,10 +182,12 @@ export function esDePerfil(c: CampoConsigna): boolean {
 
 /**
  * Campos que tiene el formulario de una estación con esas consignas: todos menos los
- * `deLaCaja` que su firmware no trae.
+ * `deLaCaja` y los `opcional` que su firmware no trae. Con `valores`, también el opcional que un
+ * perfil cargado ha rellenado: con su error a la vista, para poder quitarlo.
  */
-export function camposDe(consignas: Partial<Consignas>): CampoConsigna[] {
+export function camposDe(consignas: Partial<Consignas>, valores?: ValoresFormulario): CampoConsigna[] {
   return CAMPOS.filter((c) => {
+    if (c.opcional) return tieneMaximos(consignas) || (valores?.[c.ruta] ?? "").trim() !== "";
     if (!c.deLaCaja) return true;
     const grupo = consignas[c.grupo] as Record<string, unknown> | undefined;
     return typeof grupo?.[c.campo] === "number";
@@ -178,8 +205,9 @@ export function formatearValor(n: number): string {
 export function valoresDesde(consignas: Partial<Consignas>): ValoresFormulario {
   const valores: ValoresFormulario = {};
   for (const c of CAMPOS) {
-    const grupo = consignas[c.grupo] as Record<string, number> | undefined;
-    if (grupo && typeof grupo[c.campo] === "number") valores[c.ruta] = formatearValor(grupo[c.campo]);
+    const valor = (consignas[c.grupo] as Record<string, number | null> | undefined)?.[c.campo];
+    if (typeof valor === "number") valores[c.ruta] = formatearValor(valor);
+    else if (valor === null) valores[c.ruta] = "";
   }
   // Las casillas «no regular», solo si la caja las tiene (o si el perfil apaga ese lazo).
   for (const lazo of LAZOS) {
@@ -189,9 +217,10 @@ export function valoresDesde(consignas: Partial<Consignas>): ValoresFormulario {
   return valores;
 }
 
-/** Los valores de un perfil, con sus cuatro casillas «no regular» dichas aunque regule. */
+/** Los valores de un perfil, con sus cuatro casillas «no regular» y sus máximos dichos aunque regule o no los tenga. */
 export function valoresConLazos(consignas: ConsignasPerfil): ValoresFormulario {
   return {
+    ...Object.fromEntries(CAMPOS.filter((c) => c.opcional).map((c) => [c.ruta, ""])),
     ...valoresDesde(consignas),
     ...Object.fromEntries(LAZOS.map((lazo) => [rutaNoRegular(lazo), regula(consignas, lazo) ? "" : "si"])),
   };
@@ -219,7 +248,8 @@ export function textoRango(ruta: string, lazos = true): string {
  * Lee del formulario los campos de `grupos`. Acepta coma o punto decimal. Lo que no es
  * un número va a `errores` con la ruta del campo, igual que un detalle de la API.
  * Un campo `deLaCaja` que no está en `valores` (el formulario no lo mostraba porque la
- * estación no lo tiene) se salta: no es un error y no se envía. Con `soloPerfil` se leen
+ * estación no lo tiene) se salta: no es un error y no se envía. Un `opcional` vacío es `null`
+ * (sin máximo); si no está en `valores`, tampoco se dice nada. Con `soloPerfil` se leen
  * solo los campos que guarda un perfil.
  */
 export function leerValores(
@@ -227,7 +257,7 @@ export function leerValores(
   grupos: readonly GrupoConsignas[] = GRUPOS.map((g) => g.grupo),
   { soloPerfil = false }: { soloPerfil?: boolean } = {},
 ): { cambio: ConsignasParciales; errores: DetalleError[] } {
-  const cambio: Record<string, Record<string, number | boolean>> = {};
+  const cambio: Record<string, Record<string, number | boolean | null>> = {};
   const errores: DetalleError[] = [];
   for (const lazo of LAZOS) {
     // Sin la casilla en `valores` (la caja no la tiene, o un perfil que regula), no se dice nada.
@@ -237,8 +267,12 @@ export function leerValores(
   for (const c of CAMPOS) {
     if (!grupos.includes(c.grupo)) continue;
     if (soloPerfil && !esDePerfil(c)) continue;
-    if (c.deLaCaja && valores[c.ruta] === undefined) continue;
+    if ((c.deLaCaja || c.opcional) && valores[c.ruta] === undefined) continue;
     const texto = (valores[c.ruta] ?? "").trim().replace(",", ".");
+    if (texto === "" && c.opcional) {
+      (cambio[c.grupo] ??= {})[c.campo] = null;
+      continue;
+    }
     if (texto === "") {
       errores.push({ campo: c.ruta, motivo: "falta el valor" });
       continue;
@@ -308,10 +342,25 @@ export interface CambioPendiente {
   texto: string;
 }
 
+/** Cómo se dice un máximo opcional sin poner. */
+export const SIN_MAXIMO = "sin máximo";
+
+/** Un valor con su unidad, o «sin máximo». */
+export function valorConUnidad(valor: number | null, unidad: string): string {
+  return valor === null ? SIN_MAXIMO : `${formatearValor(valor)} ${unidad}`;
+}
+
+/** El máximo de una magnitud para un resumen («HR máx. 97 %»), o nada si no lo tiene. */
+export function textosMaximo(consignas: Partial<Pick<Consignas, "humedad" | "temperatura">>, magnitud: MagnitudConMaximo): string[] {
+  const maximo = maximoDe(consignas, magnitud);
+  if (maximo === null) return [];
+  return [magnitud === "humedad" ? `HR máx. ${formatearValor(maximo)} %` : `máx. ${formatearValor(maximo)} °C`];
+}
+
 /** Valor tal como se enseña en el resumen: número con coma, o el texto escrito si no lo es. */
-function textoDeValor(texto: string | undefined): string {
+function textoDeValor(texto: string | undefined, opcional = false): string {
   const limpio = (texto ?? "").trim();
-  if (limpio === "") return "vacío";
+  if (limpio === "") return opcional ? SIN_MAXIMO : "vacío";
   const normal = limpio.replace(",", ".");
   return /^-?\d+(\.\d+)?$/.test(normal) ? formatearValor(Number(normal)) : limpio;
 }
@@ -335,21 +384,21 @@ export function cambiosPendientes(
   const deCampos = campos
     .filter((c) => (valores[c.ruta] ?? "").trim() !== (valoresBase[c.ruta] ?? "").trim())
     .map((c) => {
-      const despues = textoDeValor(valores[c.ruta]);
-      // La unidad va con el valor nuevo; si se ha borrado, «→ vacío» sin unidad.
-      const unidad = despues === "vacío" ? "" : ` ${c.unidad}`;
-      return { ruta: c.ruta, grupo: c.grupo, texto: `${c.etiqueta}: ${textoDeValor(valoresBase[c.ruta])} → ${despues}${unidad}` };
+      const despues = textoDeValor(valores[c.ruta], c.opcional);
+      // La unidad va con el valor nuevo; si se ha borrado, «→ vacío» (o «→ sin máximo») sin unidad.
+      const unidad = (valores[c.ruta] ?? "").trim() === "" ? "" : ` ${c.unidad}`;
+      return { ruta: c.ruta, grupo: c.grupo, texto: `${c.etiqueta}: ${textoDeValor(valoresBase[c.ruta], c.opcional)} → ${despues}${unidad}` };
     });
   return [...deLazos, ...deCampos];
 }
 
 /** Solo lo que cambia respecto a `base`, para que el PUT toque lo mínimo. */
 export function diferencias(base: Consignas, cambio: ConsignasParciales): ConsignasParciales {
-  const resultado: Record<string, Record<string, number | boolean>> = {};
+  const resultado: Record<string, Record<string, number | boolean | null>> = {};
   for (const [grupo, campos] of Object.entries(cambio)) {
     for (const [nombre, valor] of Object.entries(campos ?? {})) {
-      const anterior = (base as unknown as Record<string, Record<string, number | boolean>>)[grupo]?.[nombre];
-      if (anterior !== valor) (resultado[grupo] ??= {})[nombre] = valor as number | boolean;
+      const anterior = (base as unknown as Record<string, Record<string, number | boolean | null>>)[grupo]?.[nombre];
+      if (anterior !== valor) (resultado[grupo] ??= {})[nombre] = valor as number | boolean | null;
     }
   }
   return resultado as ConsignasParciales;
@@ -417,6 +466,10 @@ export function mensajeDeDetalle(d: DetalleError): string {
   if (d.motivo === "campo desconocido" && d.campo.endsWith(".regular")) {
     return `${etiquetaDe(d.campo)}: el firmware de esta caja no lo permite; hace falta el 0.32.0 o posterior`;
   }
+  // Un máximo (el de un perfil) en una caja cuyo firmware no ventila por él.
+  if (d.motivo === "campo desconocido" && POR_RUTA.get(d.campo)?.opcional) {
+    return `${etiquetaDe(d.campo)}: el firmware de esta caja no lo admite; hace falta el 0.33.0 o posterior`;
+  }
   // La pausa frente al reposo de la niebla de la caja (capacidad `rafagas_caja`): el reposo no
   // está en este formulario, así que se dice dónde se cambia.
   const reposo = MOTIVO_PAUSA_REPOSO.exec(d.motivo);
@@ -431,5 +484,7 @@ export function mensajeDeDetalle(d: DetalleError): string {
   const c = POR_RUTA.get(d.campo);
   if (c && /^debe estar entre [\d.]+ y [\d.]+$/.test(motivo)) motivo = `${motivo} ${c.unidad}`;
   motivo = motivo.replace(/(\d)\.(\d)/g, "$1,$2");
+  // «debe ser como mínimo la HR objetivo + la banda + 2 (97)» → «… (97 %)».
+  if (c?.opcional) motivo = motivo.replace(/\(([\d,]+)\)$/, `($1 ${c.unidad})`);
   return `${etiquetaDe(d.campo)}: ${motivo}`;
 }

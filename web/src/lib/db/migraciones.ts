@@ -1511,6 +1511,25 @@ export const MIGRACIONES: Migracion[] = [
       ALTER TABLE cultivos ADD COLUMN semilla_g REAL CHECK (semilla_g IS NULL OR semilla_g > 0);
     `,
   },
+  {
+    id: 59,
+    nombre: "máximos de humedad y temperatura",
+    sql: `
+      -- Los máximos que ventilan (humedad.maxima_pct y temperatura.maxima_c, capacidad
+      -- maximos_clima del firmware 0.33.0). NULL: sin máximo, como todo lo que ya había.
+      ALTER TABLE perfiles ADD COLUMN hr_maxima_pct REAL;
+      ALTER TABLE perfiles ADD COLUMN t_maxima_c REAL;
+      ALTER TABLE perfiles ADD COLUMN noche_hr_maxima_pct REAL;
+      ALTER TABLE perfiles ADD COLUMN noche_t_maxima_c REAL;
+      -- El máximo en uso en cada lectura, y su media por hora, como las demás consignas.
+      ALTER TABLE lecturas ADD COLUMN hr_maxima_pct REAL;
+      ALTER TABLE lecturas ADD COLUMN t_maxima_c REAL;
+      ALTER TABLE lecturas_hora ADD COLUMN hr_maxima_pct_media REAL;
+      ALTER TABLE lecturas_hora ADD COLUMN hr_maxima_pct_n INTEGER NOT NULL DEFAULT 0;
+      ALTER TABLE lecturas_hora ADD COLUMN t_maxima_c_media REAL;
+      ALTER TABLE lecturas_hora ADD COLUMN t_maxima_c_n INTEGER NOT NULL DEFAULT 0;
+    `,
+  },
 ];
 
 /**

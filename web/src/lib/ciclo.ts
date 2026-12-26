@@ -31,7 +31,7 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import type { ClienteEstacion } from "./api-estacion/cliente";
-import { LAZOS, cambioParaCaja, combinarYValidar, mismasConsignas, regula } from "./api-estacion/consignas";
+import { LAZOS, cambioParaCaja, combinarYValidar, maximoDe, mismasConsignas, regula } from "./api-estacion/consignas";
 import { CAPACIDADES, fueraDeServicio, type CicloPlaca, type Consignas, type DetalleError, type FuncionesParciales } from "./api-estacion/tipos";
 import { mensajeDeDetalle, type ConsignasPerfil } from "./consignas-formulario";
 import { buscarCultivo } from "./cultivos";
@@ -114,6 +114,11 @@ export function coinciden(actuales: Consignas, deseadas: ConsignasPerfil): boole
     [actuales.renovacion.periodo_s, deseadas.renovacion.periodo_s],
     [actuales.renovacion.duracion_s, deseadas.renovacion.duracion_s],
   ];
+  // Sin máximo es `null` en la caja, y nada en un perfil o en un firmware que no los conoce.
+  for (const m of ["humedad", "temperatura"] as const) {
+    const [a, b] = [maximoDe(actuales, m), maximoDe(deseadas, m)];
+    if (a === null || b === null ? a !== b : Math.abs(a - b) >= 0.01) return false;
+  }
   // El paso más fino de la API es 0,1: lo que difiere menos es redondeo.
   return pares.every(([a, b]) => Math.abs(a - b) < 0.01) && LAZOS.every((l) => regula(actuales, l) === regula(deseadas, l));
 }

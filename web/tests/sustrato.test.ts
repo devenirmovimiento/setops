@@ -353,7 +353,7 @@ describe("histórico", () => {
     const cabecera = lineas[0].split(",");
     expect(lineas[0]).toBe(CABECERA_CSV);
     const i = cabecera.indexOf("sustrato_c");
-    expect(i).toBe(cabecera.length - 1);
+    expect(i).toBeGreaterThan(0);
     expect(lineas.slice(1).map((l) => l.split(",")[i])).toEqual(["24.5625", ""]);
   });
 });

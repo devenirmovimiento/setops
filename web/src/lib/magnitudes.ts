@@ -12,6 +12,7 @@
 // Sin React, sin Node y sin base de datos: vale en el servidor y en el navegador.
 
 import { temperaturaSustrato, type CAPACIDADES, type Consignas, type EstadoEstacion } from "./api-estacion/tipos";
+import { maximoDe } from "./api-estacion/consignas";
 import type { NombreColor } from "./paleta";
 
 /** La pieza que mide una magnitud y que una caja puede no llevar. */
@@ -32,7 +33,8 @@ const SONDA_SUSTRATO: SensorMagnitud = { id: "sustrato", nombre: "sonda del sust
 
 /** La consigna de una magnitud, por sus columnas de `lecturas`. */
 export type ConsignaMagnitud =
-  | { readonly tipo: "banda"; readonly objetivo: string; readonly banda: string }
+  /** `maximo`: el que ventila, aparte de la banda, si lo admite. */
+  | { readonly tipo: "banda"; readonly objetivo: string; readonly banda: string; readonly maximo?: string }
   | { readonly tipo: "maximo"; readonly maximo: string }
   /** Solo informativa. */
   | { readonly tipo: "ninguna" };
@@ -84,7 +86,7 @@ export const REGISTRO_MAGNITUDES = {
     minimoRango: 10,
     color: "serie-hr",
     columna: "humedad_pct",
-    consigna: { tipo: "banda", objetivo: "hr_objetivo_pct", banda: "hr_banda_pct" },
+    consigna: { tipo: "banda", objetivo: "hr_objetivo_pct", banda: "hr_banda_pct", maximo: "hr_maxima_pct" },
     plausible: { minimo: 0, maximo: 100 },
     sensor: null,
     csv: { columna: "humedad_pct", alFinal: false },
@@ -102,7 +104,7 @@ export const REGISTRO_MAGNITUDES = {
     minimoRango: 4,
     color: "serie-temp",
     columna: "temperatura_c",
-    consigna: { tipo: "banda", objetivo: "t_objetivo_c", banda: "t_banda_c" },
+    consigna: { tipo: "banda", objetivo: "t_objetivo_c", banda: "t_banda_c", maximo: "t_maxima_c" },
     plausible: { minimo: -20, maximo: 60 },
     sensor: null,
     csv: { columna: "temperatura_c", alFinal: false },
@@ -227,6 +229,8 @@ export type ColumnaMedida = Registro[ClaveMedida]["columna"];
 export type ColumnaRegulada = Registro[ClaveRegulada]["columna"];
 type ColumnasDe<C> = C extends { objetivo: infer O extends string; banda: infer B extends string } ? O | B : C extends { maximo: infer M extends string } ? M : never;
 export type ColumnaConsigna = ColumnasDe<Registro[ClaveRegulada]["consigna"]>;
+/** Las del máximo que ventila de las que van por banda (humedad y temperatura). */
+export type ColumnaMaximo = Extract<Registro[ClaveRegulada]["consigna"], { tipo: "banda"; maximo: string }>["maximo"];
 
 /** Las métricas de Prometheus que son una magnitud. */
 export type MetricaMagnitud = Extract<Registro[ClaveMagnitud]["prometheus"], object>["nombre"];
@@ -267,16 +271,30 @@ const CLAVES_TARJETA: readonly ClaveRegulada[] = [...CLAVES_REGULADAS].sort(
   (a, b) => REGISTRO_MAGNITUDES[a].tarjeta.orden - REGISTRO_MAGNITUDES[b].tarjeta.orden,
 );
 
-/** Las columnas de la consigna de una magnitud: ninguna, el máximo o el objetivo y la banda. */
+/**
+ * Las columnas de la consigna de una magnitud: ninguna, el máximo o el objetivo y la banda. El
+ * máximo que ventila va aparte (`columnaMaximo`): se guarda también con el lazo apagado.
+ */
 export function columnasConsigna(clave: ClaveMagnitud): ColumnaConsigna[] {
   const c = definicion(clave).consigna;
   return (c.tipo === "banda" ? [c.objetivo, c.banda] : c.tipo === "maximo" ? [c.maximo] : []) as ColumnaConsigna[];
 }
 
-/** Las columnas de `lecturas` con lo medido y con la consigna que había. */
+/** La columna del máximo que ventila de una magnitud que va por banda, o `null` si no lo admite. */
+export function columnaMaximo(clave: ClaveMagnitud): ColumnaMaximo | null {
+  const c = definicion(clave).consigna;
+  return c.tipo === "banda" ? ((c.maximo ?? null) as ColumnaMaximo | null) : null;
+}
+
+const COLUMNAS_MAXIMO: readonly ColumnaMaximo[] = CLAVES_TARJETA.flatMap((c) => columnaMaximo(c) ?? []);
+
+/** Las columnas de `lecturas` con lo medido y con la consigna que había (los máximos que ventilan, detrás). */
 export const COLUMNAS_MEDIDAS: readonly ColumnaMedida[] = CLAVES_MEDIDAS.map((c) => REGISTRO_MAGNITUDES[c].columna);
 export const COLUMNAS_REGULADAS: readonly ColumnaRegulada[] = CLAVES_REGULADAS.map((c) => REGISTRO_MAGNITUDES[c].columna);
-export const COLUMNAS_CONSIGNA: readonly ColumnaConsigna[] = CLAVES_TARJETA.flatMap(columnasConsigna);
+export const COLUMNAS_CONSIGNA: readonly (ColumnaConsigna | ColumnaMaximo)[] = [...CLAVES_TARJETA.flatMap(columnasConsigna), ...COLUMNAS_MAXIMO];
+
+/** Las medidas que van al final del CSV, con su consigna. El sustrato, la primera, es anterior a los máximos. */
+const [CSV_SUSTRATO, ...CSV_POSTERIORES] = CLAVES_MEDIDAS.filter((c) => REGISTRO_MAGNITUDES[c].csv.alFinal).map((c) => [REGISTRO_MAGNITUDES[c].columna, ...columnasConsigna(c)]);
 
 /**
  * Las columnas de magnitudes del CSV del histórico: `primeras`, las que tuvo desde el principio
@@ -287,7 +305,7 @@ export const COLUMNAS_CSV_MAGNITUDES: { primeras: readonly string[]; ultimas: re
     ...CLAVES_MEDIDAS.filter((c) => !REGISTRO_MAGNITUDES[c].csv.alFinal).map((c) => REGISTRO_MAGNITUDES[c].columna),
     ...CLAVES_TARJETA.filter((c) => !REGISTRO_MAGNITUDES[c].csv.alFinal).flatMap(columnasConsigna),
   ],
-  ultimas: CLAVES_MEDIDAS.filter((c) => REGISTRO_MAGNITUDES[c].csv.alFinal).flatMap((c) => [REGISTRO_MAGNITUDES[c].columna, ...columnasConsigna(c)]),
+  ultimas: [...CSV_SUSTRATO, ...COLUMNAS_MAXIMO, ...CSV_POSTERIORES.flat()],
 };
 
 // ------------------------------------------------------------ dibujo
@@ -334,12 +352,12 @@ export function medidasDe(estado: Pick<EstadoEstacion, "control" | "sensores">):
   };
 }
 
-/** La consigna de una magnitud con sus números. */
-export type LimitesConsigna = { tipo: "banda"; objetivo: number; banda: number } | { tipo: "maximo"; maximo: number };
+/** La consigna de una magnitud con sus números; en la banda, `maximo` es el que ventila (`null` si no hay). */
+export type LimitesConsigna = { tipo: "banda"; objetivo: number; banda: number; maximo: number | null } | { tipo: "maximo"; maximo: number };
 
 const LIMITES: Record<ClaveRegulada, (c: Consignas) => LimitesConsigna> = {
-  humedad: (c) => ({ tipo: "banda", objetivo: c.humedad.objetivo_pct, banda: c.humedad.banda_pct }),
-  temperatura: (c) => ({ tipo: "banda", objetivo: c.temperatura.objetivo_c, banda: c.temperatura.banda_c }),
+  humedad: (c) => ({ tipo: "banda", objetivo: c.humedad.objetivo_pct, banda: c.humedad.banda_pct, maximo: maximoDe(c, "humedad") }),
+  temperatura: (c) => ({ tipo: "banda", objetivo: c.temperatura.objetivo_c, banda: c.temperatura.banda_c, maximo: maximoDe(c, "temperatura") }),
   co2: (c) => ({ tipo: "maximo", maximo: c.co2.maximo_ppm }),
 };
 
