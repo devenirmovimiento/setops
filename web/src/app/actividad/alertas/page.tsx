@@ -44,13 +44,11 @@ import { enlaceCon } from "@/lib/vista";
 import { partesLocales, zonaHoraria } from "@/lib/zona-horaria";
 import { listarZonas } from "@/lib/zonas";
 import { apuntarMantenimiento, marcarVista, marcarVistas, marcarVistasCaja, noAvisarMas, posponer, reanudar } from "./acciones";
+import { GRUPOS_ALERTAS_ABIERTOS } from "@/lib/umbrales-cajas";
 
 // Las alertas cambian con cada vuelta del recolector y con la hora (una pospuesta vuelve sola).
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: tituloSubseccion("Actividad", SUBSECCIONES_ACTIVIDAD, "alertas") };
-
-/** Con más cajas con alertas que estas, solo salen abiertos los grupos con algo grave. */
-const GRUPOS_ABIERTOS = 3;
 
 /** Cuántas resueltas lee el historial, de la última hacia atrás. */
 const HISTORIAL = 200;
@@ -440,7 +438,7 @@ export default async function Alertas({ searchParams }: { searchParams: Promise<
                 key={g.estacion_id}
                 grupo={g}
                 nombreZona={zonaDe.get(g.estacion_id) ?? null}
-                abierto={g.graves > 0 || grupos.length <= GRUPOS_ABIERTOS}
+                abierto={g.graves > 0 || grupos.length <= GRUPOS_ALERTAS_ABIERTOS}
                 ahora_s={ahora_s}
                 zona={zona}
                 hayCanales={hayCanales}

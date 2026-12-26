@@ -5,6 +5,7 @@
 import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ESTACIONES_SIN_TODAS } from "@/lib/umbrales-cajas";
 
 const navegacion = vi.hoisted(() => ({ ruta: "/" }));
 vi.mock("next/navigation", async (original) => ({
@@ -36,7 +37,6 @@ vi.mock("@/lib/recolector", () => ({
 }));
 
 const {
-  ESTACIONES_SIN_TODAS,
   GRUPOS_NAV,
   desplazarEnNav,
   desplazarGrupoEnNav,

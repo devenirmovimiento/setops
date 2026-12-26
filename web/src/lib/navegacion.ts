@@ -26,6 +26,7 @@
 
 import { RUTA_PANEL_DEMO, rutaInicio } from "./demo";
 import { PAGINAS_ESTACION } from "./secciones-estacion";
+import { ESTACIONES_SIN_TODAS, UMBRAL_CAJAS_BARRA } from "./umbrales-cajas";
 
 export type GrupoNav = "dia" | "cultivo" | "estaciones" | "gestion";
 
@@ -60,20 +61,6 @@ export interface EntradaNav {
 
 /** Con menos cultivos en curso que estos, cada uno tiene su entrada en la barra. */
 export const CULTIVOS_EN_LA_BARRA = 5;
-
-/**
- * Con al menos una estación y menos que estas, cada una tiene su entrada y la lista de todas
- * (`/estaciones`) sobra en la barra: «Todas» solo sale sin ninguna (para darla de alta) o con
- * estas o más. La página sigue existiendo (la enlazan las migas y otras páginas).
- */
-export const ESTACIONES_SIN_TODAS = 5;
-
-/**
- * Con más cajas que estas, la barra no las enseña todas: solo las que tienen alertas, las
- * fijadas y la abierta (`cajasDeLaBarra`); las demás, tras «Todas las cajas (N)» y el filtro.
- * El selector de caja del móvil saca su buscador con el mismo número.
- */
-export const UMBRAL_CAJAS_BARRA = 8;
 
 /** Lo que la barra necesita de una zona: su id y su nombre, ya en su orden. */
 export interface ZonaNav {

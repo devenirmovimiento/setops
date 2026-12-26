@@ -15,9 +15,10 @@
 // la vista no hace falta (y no estorba en la fila del título). Estilos en
 // estilos/componentes/selector-caja.css.
 
-import { UMBRAL_CAJAS_BARRA, type EntradaNav, type ZonaNav } from "@/lib/navegacion";
+import { type EntradaNav, type ZonaNav } from "@/lib/navegacion";
 import { Boton } from "./boton";
 import { ListaSelectorCaja } from "./selector-caja-lista";
+import { UMBRAL_CAJAS_BARRA } from "@/lib/umbrales-cajas";
 
 /** El id del `popover` (solo hay una cabecera de estación por página). */
 const ID_SELECTOR = "selector-caja";

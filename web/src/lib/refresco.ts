@@ -2,6 +2,7 @@
 // aparte para poder probarla sin navegador.
 
 import { formatearMs } from "./fechas";
+import { CAJAS_LECTURAS_AGRUPADAS } from "./umbrales-cajas";
 
 /** Intervalos seguidos sin datos nuevos a partir de los cuales se avisa. */
 export const INTERVALOS_SIN_RESPUESTA = 3;
@@ -49,8 +50,6 @@ export interface EntradaRefresco {
   segundosLecturas?: number;
 }
 
-/** Con más cajas que estas a la vista, las lecturas nuevas se agrupan. */
-export const CAJAS_LECTURAS_AGRUPADAS = 8;
 /** Cada cuántos segundos entran entonces. */
 export const SEGUNDOS_LECTURAS_AGRUPADAS = 30;
 

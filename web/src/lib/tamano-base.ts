@@ -4,13 +4,12 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import { db as dbCompartida } from "./db";
+import { CAJAS_SIN_RETENCION } from "./umbrales-cajas";
 
 /** Lo que ocupa una lectura por minuto con su índice; medido (tests/tamano-base.test.ts lo vigila). */
 export const BYTES_POR_LECTURA = 175;
 /** Lo que ocupa una hora resumida en `lecturas_hora`. */
 export const BYTES_POR_HORA = 230;
-/** Con más cajas que estas y sin retención, «Sistema» la recomienda. */
-export const CAJAS_SIN_RETENCION = 8;
 /** Lo que puede ocupar el histórico por minuto sin que estorbe al hacer y guardar copias. */
 export const TAMANO_COMODO = 1024 ** 3;
 /** Las retenciones que se recomiendan, de más a menos. La menor deja enteras las gráficas de 30 días y un cultivo largo. */
