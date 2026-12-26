@@ -205,3 +205,134 @@ html[data-demo] .pared {
   grid-column: 1 / -1;
   color: var(--texto-secundario);
 }
+
+/* Mosaico (?densidad=mosaico): una tesela pequeña por caja, para ver muchas a la vez. La vista
+   mide justo la ventana y las teselas se reparten lo que queda; cuántas caben lo mide
+   `Mosaico` (pared-cliente.tsx) con la letra de aquí. */
+.pared[data-vista-pared="mosaico"],
+.pared[data-vista-pared="mosaico"] h2,
+.pared[data-vista-pared="mosaico"] .pared-boton {
+  font-size: var(--letra-pared-mosaico);
+}
+
+.pared[data-vista-pared="mosaico"] .pared-contenido {
+  height: 100%;
+  gap: var(--espacio-3);
+  padding-block: var(--espacio-3);
+}
+
+.pared[data-vista-pared="mosaico"] .pared-boton {
+  padding-block: var(--espacio-1);
+}
+
+.pared[data-vista-pared="mosaico"] .pared-pie {
+  gap: var(--espacio-2) var(--espacio-6);
+}
+
+.pared[data-vista-pared="mosaico"] .pared-pie > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--espacio-4);
+}
+
+.pared-mosaico {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: repeat(var(--pared-columnas, auto-fill), minmax(min(100%, 11.5em), 1fr));
+  grid-auto-rows: minmax(0, 1fr);
+  gap: var(--espacio-3);
+}
+
+/* En un móvil no se recorta a la ventana: van todas y la vista se desplaza. */
+@media (width <= 40rem) {
+  .pared[data-vista-pared="mosaico"] .pared-contenido {
+    height: auto;
+  }
+
+  .pared-mosaico {
+    overflow: visible;
+    grid-auto-rows: auto;
+  }
+}
+
+.pared-tesela {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  padding: var(--espacio-2) var(--espacio-4);
+  border: var(--grosor-medio) solid var(--borde-sutil);
+  border-radius: var(--radio);
+  background: var(--superficie-elevada);
+}
+
+/* La que pide algo, con su fondo y su borde de aviso además de la forma y la frase. */
+.pared-tesela[data-nivel="grave"] {
+  border-color: var(--peligro);
+  border-width: var(--grosor-grueso);
+  background: var(--peligro-fondo);
+}
+
+.pared-tesela[data-nivel="aviso"],
+.pared-tesela[data-nivel="parada"] {
+  border-color: var(--aviso-borde);
+  background: var(--aviso-fondo);
+}
+
+.pared-tesela h2,
+.pared-tesela-estado {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.pared-tesela dl {
+  flex: 1;
+  display: grid;
+  align-content: space-evenly;
+}
+
+.pared-tesela-medida {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--espacio-3);
+}
+
+.pared-tesela-medida dt {
+  color: var(--texto-secundario);
+}
+
+.pared-tesela-medida dd {
+  font-weight: var(--peso-fuerte);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.pared-tesela-estado {
+  color: var(--texto-secundario);
+}
+
+.pared-tesela[data-nivel="grave"] .pared-tesela-estado,
+.pared-tesela[data-nivel="aviso"] .pared-tesela-estado {
+  color: var(--texto);
+  font-weight: var(--peso-medio);
+}
+
+/* Cuántas cajas piden algo, en una línea. */
+.pared-resumen {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--espacio-6);
+}
+
+.pared-resumen [data-gravedad="grave"] {
+  color: var(--peligro);
+}
+
+.pared-resumen [data-gravedad="aviso"] {
+  color: var(--aviso);
+}

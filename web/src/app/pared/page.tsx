@@ -8,6 +8,7 @@ import { medidasDeLaCaja } from "@/lib/piezas-caja";
 import {
   elegirCajas,
   leerParametrosPared,
+  enlacePared,
   urgenciasPared,
   type UrgenciaPared,
 } from "@/lib/pared";
@@ -16,6 +17,10 @@ import { MEDIDAS_TARJETA } from "@/lib/magnitudes";
 import { lineasDeTiempo, type LineaDeTiempo } from "@/lib/recetas";
 import { recolector, type Conexion } from "@/lib/recolector";
 import { inicioDelDia, tareasPendientes } from "@/lib/tareas";
+import { FORMA_NIVEL, type NivelEstado } from "@/lib/estado-general";
+import { FORMA_ESTADO_MEDIDA, estadoMedida } from "@/lib/medida";
+import { cifra } from "@/lib/grafica";
+import { NOMBRE_SIN_ZONA, filtrarPorZona, leerFiltroZona, listarZonas } from "@/lib/zonas";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { AutoRefresco } from "../componentes/auto-refresco";
 import { EstadoActuador } from "../componentes/estado-actuador";
@@ -173,6 +178,86 @@ function ColumnaCaja({ caja, ahora_s, zona }: { caja: DatosCaja; ahora_s: number
   );
 }
 
+/** Lo que resume una tesela del mosaico: lo peor que le pasa a la caja, en forma y en una frase. */
+function estadoTesela(caja: DatosCaja, urgencias: readonly UrgenciaPared[]): { nivel: NivelEstado; texto: string } {
+  // Lo grave va primero en `urgenciasPared`: la primera de la caja es la peor.
+  const [peor, ...otras] = urgencias;
+  if (peor) {
+    const parada = peor.tipo === "pausa" || peor.tipo === "fuera_de_servicio";
+    return {
+      nivel: peor.grave ? "grave" : parada ? "parada" : "aviso",
+      texto: `${peor.texto.replace(/^Alerta: /, "")}${otras.length > 0 ? ` y ${otras.length} más` : ""}`,
+    };
+  }
+  if (caja.conexion !== "conectada" || caja.estado === null) return { nivel: "sin-datos", texto: "Esperando datos…" };
+  return { nivel: "bien", texto: "En orden" };
+}
+
+/** La tesela de una caja en el mosaico: estado, nombre, las tres medidas y qué le pasa. */
+function TeselaCaja({ caja, urgencias }: { caja: DatosCaja; urgencias: readonly UrgenciaPared[] }) {
+  const { estacion, conexion, estado } = caja;
+  const { nivel, texto } = estadoTesela(caja, urgencias);
+  // Una caja que no responde enseña rayas, no sus últimas cifras como si fueran de ahora.
+  const viva = conexion === "conectada" && estado !== null;
+  return (
+    <section className="pared-tesela" data-caja={estacion.nombre} data-conexion={conexion} data-nivel={nivel} aria-labelledby={`pared-caja-${estacion.id}`}>
+      <h2 id={`pared-caja-${estacion.id}`}>
+        <span aria-hidden="true">
+          {FORMA_NIVEL[nivel]}
+        </span>{" "}
+        {estacion.nombre}
+      </h2>
+      <dl>
+        {(estado ? medidasDeLaCaja(MEDIDAS_TARJETA, estado) : MEDIDAS_TARJETA).map((m) => {
+          const valor = viva ? estado.control[m.campo] : null;
+          const frente = viva && !fueraDeServicio(estado) ? estadoMedida(m.magnitud, valor, caja.consignas) : null;
+          const fuera = frente === "por debajo" || frente === "por encima" ? frente : null;
+          return (
+            <div key={m.magnitud} className="pared-tesela-medida" data-medida-tesela={m.magnitud} data-frente={frente ?? undefined}>
+              <dt>{m.titulo}</dt>
+              <dd>
+                {fuera ? (
+                  <>
+                    <span aria-hidden="true">{FORMA_ESTADO_MEDIDA[fuera]} </span>
+                    <span className="solo-lector">{fuera}: </span>
+                  </>
+                ) : null}
+                {valor === null || !Number.isFinite(valor) ? "—" : cifra(valor, m.decimalesMini)} <small>{m.unidad}</small>
+              </dd>
+            </div>
+          );
+        })}
+      </dl>
+      <p className="pared-tesela-estado" title={texto}>
+        {texto}
+      </p>
+    </section>
+  );
+}
+
+/** En mosaico, lo urgente va en cada tesela: arriba, una línea con cuántas cajas piden algo. */
+function ResumenMosaico({ graves, avisos, total, ultimoDato, zona }: { graves: number; avisos: number; total: number; ultimoDato: number | null; zona: string }) {
+  if (graves + avisos === 0) return <Urgente urgencias={[]} ultimoDato={ultimoDato} zona={zona} />;
+  const cajas = (n: number) => `${n} ${n === 1 ? "caja" : "cajas"}`;
+  return (
+    <p className="pared-resumen" data-resumen-mosaico data-graves={graves} data-avisos={avisos}>
+      {graves > 0 ? (
+        <strong data-gravedad="grave">
+          {FORMA_NIVEL.grave} {cajas(graves)} con algo grave
+        </strong>
+      ) : null}
+      {avisos > 0 ? (
+        <strong data-gravedad="aviso">
+          {FORMA_NIVEL.aviso} {cajas(avisos)} con avisos o en pausa
+        </strong>
+      ) : null}
+      <span>
+        {cajas(total - graves - avisos)} sin nada pendiente
+      </span>
+    </p>
+  );
+}
+
 /** Lo urgente arriba y grande; sin nada, la franja discreta de «todo en orden». */
 function Urgente({ urgencias, ultimoDato, zona }: { urgencias: UrgenciaPared[]; ultimoDato: number | null; zona: string }) {
   if (urgencias.length === 0) {
@@ -205,19 +290,24 @@ function Urgente({ urgencias, ultimoDato, zona }: { urgencias: UrgenciaPared[]; 
  * Vista de pared: para dejarla abierta en una tablet o un monitor junto a las cajas y leerla
  * de lejos sin tocar nada. Sin barra lateral (el layout la omite en esta ruta), una columna
  * por caja con lo urgente arriba y las tareas del día y el próximo cambio de fase abajo.
- * `?tema=claro|oscuro|auto` fija el tema (por defecto, oscuro) y `?cajas=1,2` elige qué
- * cajas salen, para guardar el enlace en el dispositivo. Lógica en src/lib/pared.ts.
+ * `?tema=claro|oscuro|auto` fija el tema (por defecto, oscuro); `?cajas=1,2` y `?zona=3` eligen
+ * qué cajas salen, y `?densidad=mosaico` las pone en teselas pequeñas, para verlas todas a la vez
+ * cuando son muchas. Se guarda el enlace en el dispositivo (lo arma el panel «Enlace para una
+ * pantalla» del inicio, componentes/generador-pared.tsx). Lógica en src/lib/pared.ts.
  */
 export default async function Pared({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { tema, cajas: pedidas } = leerParametrosPared(await searchParams);
+  const parametros = await searchParams;
+  const { tema, densidad, cajas: pedidas } = leerParametrosPared(parametros);
+  const filtro = leerFiltroZona(parametros.zona, listarZonas());
   const zona = zonaHoraria();
   const r = recolector();
   const alertas = alertasPendientes();
-  const estaciones = elegirCajas(listarEstaciones(), pedidas);
+  const estaciones = filtrarPorZona(elegirCajas(listarEstaciones(), pedidas), filtro);
+  const filtrada = pedidas !== null || filtro.tipo !== "todas";
   const instantaneas = await Promise.all(estaciones.map(async (estacion) => ({ estacion, ...(await r.instantanea(estacion)) })));
   const ahora = horaDeLosDatos(instantaneas);
   const ahora_s = Math.floor(ahora / 1000);
@@ -264,17 +354,35 @@ export default async function Pared({
   const proximo = proximosPasos(50).find((p) => ids.has(p.estacion_id)) ?? null;
   const fechaHora = formatoFecha("diaSemanaHora", zona);
 
+  // En mosaico, las que piden algo van primero (lo grave antes) y no rotan nunca.
+  const enMosaico = densidad === "mosaico" && cajas.length > 0;
+  const porCajaUrgencias = new Map<number, UrgenciaPared[]>();
+  for (const u of urgencias) porCajaUrgencias.set(u.cajaId, [...(porCajaUrgencias.get(u.cajaId) ?? []), u]);
+  const suyas = (c: DatosCaja) => porCajaUrgencias.get(c.estacion.id) ?? [];
+  const graves = cajas.filter((c) => suyas(c)[0]?.grave);
+  const conAviso = cajas.filter((c) => suyas(c).length > 0 && !suyas(c)[0].grave);
+  const tranquilas = cajas.filter((c) => suyas(c).length === 0);
+  const vencidas = tareas.filter((t) => t.vence! < hoy).length;
+
   return (
-    <div className="pared" data-tema-pared={tema}>
+    <div className="pared" data-tema-pared={tema} data-vista-pared={enMosaico ? "mosaico" : "columnas"}>
       <h1 className="solo-lector">Vista de pared</h1>
       <ParedCliente
         barra={
           <>
             <span className="pared-marca">setops</span>
+            {filtro.tipo !== "todas" ? <span data-zona-pared>{filtro.tipo === "zona" ? filtro.zona.nombre : NOMBRE_SIN_ZONA}</span> : null}
             <AutoRefresco segundos={5} datos={ahora} zona={zona} pared />
           </>
         }
-        urgente={<Urgente urgencias={urgencias} ultimoDato={ultimoDato} zona={zona} />}
+        mosaico={enMosaico ? { fijas: graves.length + conAviso.length } : null}
+        urgente={
+          enMosaico ? (
+            <ResumenMosaico graves={graves.length} avisos={conAviso.length} total={cajas.length} ultimoDato={ultimoDato} zona={zona} />
+          ) : (
+            <Urgente urgencias={urgencias} ultimoDato={ultimoDato} zona={zona} />
+          )
+        }
         cajas={
           cajas.length === 0
             ? [
@@ -282,24 +390,29 @@ export default async function Pared({
                   <EstadoVacio
                     data-sin-estaciones
                     dibujo="caja"
-                    motivo={pedidas ? "filtro" : "todavia"}
+                    motivo={filtrada ? "filtro" : "todavia"}
                     accion={
-                      <a href={conRutaBase(pedidas ? "/pared" : "/estaciones")} className={clasesBoton({ variante: "secundario" })}>
-                        {pedidas ? "Ver todas las cajas" : "Dar de alta una estación"}
+                      <a href={conRutaBase(filtrada ? enlacePared({ densidad, tema }) : "/estaciones")} className={clasesBoton({ variante: "secundario" })}>
+                        {filtrada ? "Ver todas las cajas" : "Dar de alta una estación"}
                       </a>
                     }
                   >
-                    {pedidas ? "Ninguna de las cajas de la dirección existe." : "Todavía no hay ninguna caja dada de alta."}
+                    {filtro.tipo !== "todas" ? "No hay ninguna caja en esa zona." : pedidas ? "Ninguna de las cajas de la dirección existe." : "Todavía no hay ninguna caja dada de alta."}
                   </EstadoVacio>
                 </div>,
               ]
-            : cajas.map((c) => <ColumnaCaja key={c.estacion.id} caja={c} ahora_s={ahora_s} zona={zona} />)
+            : enMosaico
+              ? [...graves, ...conAviso, ...tranquilas].map((c) => <TeselaCaja key={c.estacion.id} caja={c} urgencias={suyas(c)} />)
+              : cajas.map((c) => <ColumnaCaja key={c.estacion.id} caja={c} ahora_s={ahora_s} zona={zona} />)
         }
         pie={
           <>
             <div data-tareas={tareas.length}>
               <h2>Tareas de hoy</h2>
-              {tareas.length === 0 ? (
+              {enMosaico && tareas.length > 0 ? (
+                // El sitio es para las cajas: solo cuántas.
+                <p>{[vencidas > 0 ? `▲ ${vencidas} ${vencidas === 1 ? "vencida" : "vencidas"}` : null, tareas.length > vencidas ? `${tareas.length - vencidas} para hoy` : null].filter(Boolean).join(" · ")}</p>
+              ) : tareas.length === 0 ? (
                 <p>Nada pendiente para hoy.</p>
               ) : (
                 <ul>

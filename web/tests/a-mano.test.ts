@@ -66,6 +66,7 @@ const LISTA_BLANCA: Record<Pieza, Record<string, string>> = {
   kbd: {},
   dl: {
     "app/componentes/medida.tsx": "`GrupoMedidas`: las teselas de medida, una rejilla con su propio dibujo",
+    "app/pared/page.tsx": "las tres medidas de una tesela del mosaico de la pared, con la letra de la pared",
     "app/recetas/ficha-especie.tsx": "la ficha de una especie, con términos largos que llevan su ayuda",
     "app/referencia/ayuda/page.tsx": "el glosario: términos con párrafos de definición, no datos",
     "app/referencia/componentes/piezas/fundamentos.tsx": "el catálogo de los fundamentos (muestras de color y letra)",

@@ -113,6 +113,8 @@
 @import "./estilos/componentes/cajas-compactas.css" layer(componentes);
 @import "./estilos/componentes/tabla-estaciones.css" layer(componentes);
 @import "./estilos/componentes/lotes.css" layer(componentes);
+@import "./estilos/componentes/elegir-cajas.css" layer(componentes);
+@import "./estilos/componentes/rejilla-cajas.css" layer(componentes);
 
 /* ==========================================================================
    5. Páginas. Lo que solo usa una página: portada, entrar, cableado, informes, comparar,

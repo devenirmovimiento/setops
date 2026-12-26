@@ -1,0 +1,49 @@
+/* 4. Componentes · Elegir cajas (`DesplegableCajas`, `ListaCajasElegibles`): el botón «6 de 30
+   cajas ▾» de /graficas y sus casillas por zona, también en el panel «Configurar». El panel
+   flotante es el de la ayuda de un término (`.ayuda-desplegada`, ayuda.css). */
+
+.desplegable-cajas-panel {
+  width: min(28rem, 92vw);
+}
+
+.desplegable-cajas-panel form,
+.cajas-elegibles {
+  display: grid;
+  gap: var(--espacio-3);
+}
+
+.cajas-elegibles-buscador {
+  width: 100%;
+}
+
+.cajas-elegibles-grupos {
+  display: grid;
+  gap: var(--espacio-4);
+}
+
+/* Con muchas, la lista tiene su propio desplazamiento: «Ver» queda siempre a mano. */
+.cajas-elegibles-grupos[data-muchas] {
+  max-height: 45vh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* El nombre de la zona, sobre sus cajas, y su «Elegir toda la zona». */
+.cajas-elegibles-zona {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--espacio-2);
+  font-weight: var(--peso-medio);
+}
+
+/* Con el dedo, cada caja es una zona táctil entera (sin deshacer el `hidden` de lo filtrado). */
+@media (width <= 40rem), (pointer: coarse) {
+  .cajas-elegibles-grupos label:not([hidden]) {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--espacio-1);
+    min-height: var(--toque-min);
+  }
+}

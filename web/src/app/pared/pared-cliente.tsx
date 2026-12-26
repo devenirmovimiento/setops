@@ -5,8 +5,11 @@ import {
   ANCHO_MINIMO_CAJA_REM,
   DESPLAZAMIENTO_MS,
   ROTACION_MS,
+  TESELA_MOSAICO_EM,
   cajasPorPagina,
+  columnasMosaico,
   desplazamiento,
+  grupoConFijas,
   grupoDePagina,
   numeroPaginas,
   siguientePagina,
@@ -114,6 +117,17 @@ function AvisoPantalla({ estado }: { estado: EstadoBloqueo }) {
 
 // ------------------------------------------------------------------ rotación
 
+/** La página que toca de `paginas`: pasa a la siguiente cada `ROTACION_MS` si hay más de una. */
+function usePagina(paginas: number): number {
+  const [pagina, setPagina] = useState(0);
+  useEffect(() => {
+    if (paginas <= 1) return;
+    const t = setInterval(() => setPagina((p) => siguientePagina(p, paginas)), ROTACION_MS);
+    return () => clearInterval(t);
+  }, [paginas]);
+  return pagina;
+}
+
 /**
  * Las columnas de las cajas. Mide cuántas caben a lo ancho (columnas de al menos
  * `ANCHO_MINIMO_CAJA_REM`) y, si no caben todas, enseña un grupo cada vez y pasa al
@@ -124,7 +138,6 @@ function AvisoPantalla({ estado }: { estado: EstadoBloqueo }) {
 function Rotacion({ cajas }: { cajas: ReactNode[] }) {
   const contenedor = useRef<HTMLDivElement>(null);
   const [porPagina, setPorPagina] = useState<number | null>(null);
-  const [pagina, setPagina] = useState(0);
   const total = cajas.length;
 
   useEffect(() => {
@@ -142,12 +155,7 @@ function Rotacion({ cajas }: { cajas: ReactNode[] }) {
 
   const n = porPagina ?? total;
   const paginas = numeroPaginas(total, n);
-
-  useEffect(() => {
-    if (paginas <= 1) return;
-    const t = setInterval(() => setPagina((p) => siguientePagina(p, paginas)), ROTACION_MS);
-    return () => clearInterval(t);
-  }, [paginas]);
+  const pagina = usePagina(paginas);
 
   const [desde, hasta] = grupoDePagina(total, n, pagina);
   const actual = desde / Math.max(1, n);
@@ -180,6 +188,61 @@ function Rotacion({ cajas }: { cajas: ReactNode[] }) {
   );
 }
 
+/**
+ * Las cajas en mosaico: mide cuántas teselas caben a lo ancho y a lo alto (`TESELA_MOSAICO_EM`,
+ * en la letra del mosaico, que crece con la ventana) y las pone todas. Solo si no caben rota,
+ * con las `fijas` primeras (las que piden algo) siempre a la vista. En una ventana estrecha (un
+ * móvil), sin JavaScript o antes de medir van todas y la vista se desplaza.
+ */
+function Mosaico({ cajas, fijas }: { cajas: ReactNode[]; fijas: number }) {
+  const contenedor = useRef<HTMLDivElement>(null);
+  const [hueco, setHueco] = useState<{ columnas: number; filas: number } | null>(null);
+  const total = cajas.length;
+
+  useEffect(() => {
+    const el = contenedor.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const medir = () => {
+      const letra = parseFloat(getComputedStyle(el).fontSize) || 16;
+      const separacion = parseFloat(getComputedStyle(el).getPropertyValue("column-gap")) || 0;
+      // Con n huecos hay n − 1 separaciones: se cuenta una de más en lo que se reparte.
+      const caben = (px: number, em: number) => cajasPorPagina(px + separacion, em * letra + separacion);
+      // En estrecho el mosaico no se recorta al alto de la ventana (pared.css): se desplaza.
+      const conAlto = getComputedStyle(el).overflowY === "hidden";
+      setHueco({ columnas: caben(el.clientWidth, TESELA_MOSAICO_EM.ancho), filas: conAlto ? caben(el.clientHeight, TESELA_MOSAICO_EM.alto) : Infinity });
+    };
+    const observador = new ResizeObserver(medir);
+    observador.observe(el);
+    medir();
+    return () => observador.disconnect();
+  }, []);
+
+  const capacidad = hueco && Number.isFinite(hueco.filas) ? hueco.columnas * hueco.filas : total;
+  const pagina = usePagina(grupoConFijas(total, fijas, capacidad, 0).paginas);
+  const grupo = grupoConFijas(total, fijas, capacidad, pagina);
+  // Pocas cajas: menos columnas, para que las teselas llenen la pantalla en vez de una sola fila.
+  const columnas = hueco ? columnasMosaico(grupo.indices.length, hueco.columnas, hueco.filas) : undefined;
+
+  return (
+    <>
+      <div
+        ref={contenedor}
+        className="pared-mosaico"
+        data-mosaico={total}
+        data-columnas={columnas}
+        style={columnas ? ({ "--pared-columnas": columnas } as React.CSSProperties) : undefined}
+      >
+        {hueco === null ? cajas : grupo.indices.map((i) => cajas[i])}
+      </div>
+      {grupo.paginas > 1 ? (
+        <p className="pared-paginas" data-paginas={grupo.paginas}>
+          {grupo.indices.length} de {total} cajas · página {grupo.pagina + 1} de {grupo.paginas}
+        </p>
+      ) : null}
+    </>
+  );
+}
+
 // ------------------------------------------------------------------ todo junto
 
 /**
@@ -193,11 +256,14 @@ export function ParedCliente({
   urgente,
   cajas,
   pie,
+  mosaico = null,
 }: {
   barra: ReactNode;
   urgente: ReactNode;
   cajas: ReactNode[];
   pie: ReactNode;
+  /** En mosaico, cuántas de las primeras cajas no rotan nunca; `null`, en columnas. */
+  mosaico?: { fijas: number } | null;
 }) {
   const bloqueo = useBloqueoPantalla();
   const [paso, setPaso] = useState(0);
@@ -214,7 +280,7 @@ export function ParedCliente({
         <BotonPantallaCompleta />
       </div>
       {urgente}
-      <Rotacion cajas={cajas} />
+      {mosaico ? <Mosaico cajas={cajas} fijas={mosaico.fijas} /> : <Rotacion cajas={cajas} />}
       <footer className="pared-pie">
         {pie}
         <AvisoPantalla estado={bloqueo} />

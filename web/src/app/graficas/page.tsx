@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { estacionConMagnitud } from "@/lib/co2-historico";
 import { esClaveMagnitud } from "@/lib/magnitudes";
 import { listarCultivos } from "@/lib/cultivos";
 import {
+  COOKIE_CAJAS_GRAFICAS,
   ESTILOS_SERIE,
   IDS_MAGNITUD,
   MAGNITUDES_DE_SALIDA,
@@ -13,18 +15,22 @@ import {
   TIPOS_GRAFICA,
   acercar,
   alejar,
+  cajasParaCookie,
   consultaExplorador,
   desplazar,
   enlaceExplorador,
+  leerCajasDeCookie,
   leerEstado,
   magnitudDe,
   marcasSinRepetir,
+  maximoCajas,
   nombreCortoSerie,
   ordenarSeries,
   serieDeSalida,
   valoresEje,
   type EstadoExplorador,
   type IdSerie,
+  type OrigenCajas,
   type Parametros,
   type Ventana,
 } from "@/lib/explorador";
@@ -44,6 +50,12 @@ import { ExplicacionMicelio } from "../componentes/micelio";
 import { SeccionActividad } from "./actividad";
 import { SeccionPatrones, SinSensor } from "./patrones";
 import { cargarVista } from "@/lib/vista-activa";
+import { DURACION_DENSIDAD_S } from "@/lib/inicio";
+import { listarZonas, type Zona } from "@/lib/zonas";
+import { DesplegableCajas } from "@/app/componentes/desplegable-cajas";
+import { ListaCajasElegibles } from "@/app/componentes/lista-cajas-elegibles";
+import { RecordarDensidad } from "@/app/componentes/recordar-densidad";
+import { RejillaCajas } from "@/app/componentes/rejilla-cajas";
 import { Boton, BotonEnlace } from "@/app/componentes/boton";
 import { SelectorSegmentado } from "@/app/componentes/selector-segmentado";
 import Link from "@/app/componentes/enlace";
@@ -83,8 +95,11 @@ export default async function Graficas({ searchParams }: { searchParams: Promise
   }
   const cultivos = listarCultivos();
   const guardadas = listarGraficasGuardadas();
-  if (leerEstado(parametros).tipo === "actividad") {
-    const actividad = cargarActividadExplorador(parametros, { zona });
+  const { tipo } = leerEstado(parametros);
+  // Sin cajas en la dirección y con muchas, se parte de las que tienen alertas o de las últimas elegidas.
+  const ultimas = leerCajasDeCookie((await cookies()).get(COOKIE_CAJAS_GRAFICAS)?.value);
+  if (tipo === "actividad") {
+    const actividad = cargarActividadExplorador(parametros, { zona, ultimas });
     return (
       <>
         <Cabecera datos={actividad} cultivos={cultivos} parametros={parametros} guardadas={guardadas} />
@@ -92,8 +107,8 @@ export default async function Graficas({ searchParams }: { searchParams: Promise
       </>
     );
   }
-  if (leerEstado(parametros).tipo !== "lineas") {
-    const patrones = cargarPatrones(parametros, { zona });
+  if (tipo !== "lineas" && tipo !== "cajas") {
+    const patrones = cargarPatrones(parametros, { zona, ultimas });
     return (
       <>
         <Cabecera datos={patrones} cultivos={cultivos} parametros={parametros} guardadas={guardadas} />
@@ -101,13 +116,14 @@ export default async function Graficas({ searchParams }: { searchParams: Promise
       </>
     );
   }
-  const datos = cargarExplorador(parametros, { zona });
+  const datos = cargarExplorador(parametros, { zona, ultimas });
   const { estado, rango, visible, resolucion, series } = datos;
   const acercado = estado.zoom !== null;
   const hrefSinZoom = enlaceExplorador(estado, { zoom: null });
   // El enlace de un paso del zoom, o ninguno (inactivo) si ese paso no se puede dar.
   const paso = (a: Ventana | null, activo: boolean) => (a && activo ? enlaceExplorador(estado, { zoom: a }) : null);
   const consulta = consultaExplorador(estado);
+  const enRejilla = estado.tipo === "cajas";
   const variasCajas = series.length > 1;
   // Las cajas que no llevan el sensor de una magnitud (y sin datos de cuando lo llevaran) no salen
   // en su gráfica: ni la de CO₂ ni la del micelio sin SCD40, ni la del sustrato sin sonda.
@@ -130,7 +146,9 @@ export default async function Graficas({ searchParams }: { searchParams: Promise
     return min <= max ? [min, max] : undefined;
   };
   // Cómo se dibuja: la media con su banda (por defecto) o el detalle, solo con líneas.
-  const queCadaPunto = datos.extremos
+  const queCadaPunto = enRejilla
+    ? `la media de ${resolucion.tramo}`
+    : datos.extremos
     ? `la media de ${resolucion.tramo}, con una banda del mínimo al máximo de sus lecturas`
     : resolucion.nombre;
 
@@ -166,7 +184,7 @@ export default async function Graficas({ searchParams }: { searchParams: Promise
                 { id: "todo", texto: "Ver todo el periodo", href: acercado ? hrefSinZoom : null, datos: { "data-volver": "" } },
               ]}
             />}>
-          <SelectorSegmentado
+          {enRejilla ? null : <SelectorSegmentado
             etiqueta="Cómo se dibuja"
             desplazar={false}
             actual={estado.detalle ? "detalle" : "banda"}
@@ -175,7 +193,7 @@ export default async function Graficas({ searchParams }: { searchParams: Promise
               { id: "banda", texto: "Media y banda", href: enlaceExplorador(estado, { detalle: false }) },
               { id: "detalle", texto: "Minuto a minuto", href: enlaceExplorador(estado, { detalle: true }) },
             ]}
-          />
+          />}
           <p className="meta">
             {acercado
               ? `Tramo acercado dentro del periodo elegido (del ${fechaHora(rango.desde_s, zona)} al ${fechaHora(rango.hasta_s, zona)}). `
@@ -184,9 +202,16 @@ export default async function Graficas({ searchParams }: { searchParams: Promise
             {datos.recortado
               ? "Las lecturas por minuto de parte de este tramo ya se han borrado (retención del histórico): se usan los resúmenes por hora. "
               : ""}
-            Para acercar, arrastra sobre una gráfica el tramo que quieras ver, o usa los botones
-            {datos.extremos ? "; de unas 5 horas para abajo se ve minuto a minuto" : ""}. Al leer una gráfica, las demás marcan el
-            mismo instante. Horas en la zona {zona}.
+            {enRejilla ? (
+              "Una minigráfica por caja, con la consigna de fondo si la hay; pulsa el nombre de una para verla sola y en grande. Para acercar, usa los botones."
+            ) : (
+              <>
+                Para acercar, arrastra sobre una gráfica el tramo que quieras ver, o usa los botones
+                {datos.extremos ? "; de unas 5 horas para abajo se ve minuto a minuto" : ""}. Al leer una gráfica, las demás marcan el
+                mismo instante.
+              </>
+            )}{" "}
+            Horas en la zona {zona}.
           </p>
           {estado.magnitudes.includes("micelio") ? (
             <ExplicacionMicelio>
@@ -197,7 +222,26 @@ export default async function Graficas({ searchParams }: { searchParams: Promise
 
           <SinSensor magnitudes={sinSensor} />
 
-          <div className="graficas series-explorador" data-graficas="series">
+          {enRejilla
+            ? estado.magnitudes.map((m) =>
+                seriesDe(m).length === 0 ? null : (
+                  <RejillaCajas
+                    key={m}
+                    magnitud={m}
+                    visible={visible}
+                    cubo_s={resolucion.cubo_s}
+                    consigna={estado.consigna}
+                    cajas={seriesDe(m).map((s) => ({
+                      ...s.estacion,
+                      puntos: s.puntos,
+                      href: enlaceExplorador(estado, { tipo: "lineas", cultivo: null, estaciones: [s.estacion.id], rango: estado.rango === "cultivo" ? null : estado.rango }),
+                    }))}
+                  />
+                ),
+              )
+            : null}
+
+          {enRejilla ? null : <div className="graficas series-explorador" data-graficas="series">
             {estado.magnitudes.flatMap((m): ReactNode[] =>
               seriesDe(m).length === 0 ? [] : estado.modo === "juntas"
                 ? [
@@ -235,9 +279,9 @@ export default async function Graficas({ searchParams }: { searchParams: Promise
                     />
                   )),
             )}
-          </div>
+          </div>}
 
-          {estado.marcas ? (
+          {estado.marcas && !enRejilla ? (
             <div className="marcas-explorador" id="marcas">
               <h3>Marcas del periodo</h3>
               {marcasJuntas.length === 0 ? (
@@ -269,9 +313,11 @@ export default async function Graficas({ searchParams }: { searchParams: Promise
               <a href={conRutaBase(`/graficas/exportar.csv?${consulta}`)} download>
                 Descargar lo que se ve en CSV
               </a>{" "}
-              (una fila por estación e instante, con {resolucion.nombre}; con «Minuto a minuto», lo más fino que cabe). Cada gráfica se descarga además como imagen
-              (PNG o SVG) con «Descargar la imagen», debajo de cada una.{" "}
-              {variasCajas ? (
+              (una fila por estación e instante, con {resolucion.nombre}{enRejilla ? "" : "; con «Minuto a minuto», lo más fino que cabe"}).{" "}
+              {enRejilla
+                ? null
+                : "Cada gráfica se descarga además como imagen (PNG o SVG) con «Descargar la imagen», debajo de cada una. "}
+              {variasCajas && !enRejilla ? (
                 <>
                   Las cajas se distinguen por el trazo y el marcador de su línea, no solo por el color:{" "}
                   {series
@@ -314,10 +360,12 @@ function resumenDeLoQueSeVe(
   const quien =
     estado.cultivo !== null
       ? `el cultivo «${cultivos.find((c) => c.id === estado.cultivo)?.nombre ?? estado.cultivo}»`
-      : datos.estaciones
-          .filter((e) => estado.estaciones.includes(e.id))
-          .map((e) => e.nombre)
-          .join(", ") || "ninguna estación";
+      : estado.estaciones.length > MAX_ESTACIONES
+        ? `${estado.estaciones.length} de ${datos.estaciones.length} cajas`
+        : datos.estaciones
+            .filter((e) => estado.estaciones.includes(e.id))
+            .map((e) => e.nombre)
+            .join(", ") || "ninguna estación";
   const periodo =
     estado.rango === "cultivo"
       ? "todo el cultivo"
@@ -330,7 +378,25 @@ function resumenDeLoQueSeVe(
 }
 
 /**
- * Lo de arriba de la página, igual para los tres tipos de gráfica: la cabecera con lo
+ * Por qué se ven esas cajas si no se ha pedido ninguna y no caben todas: hay que decirlo, o
+ * parecería que son las únicas.
+ */
+const TEXTO_ORIGEN: Partial<Record<OrigenCajas, string>> = {
+  alertas: "Sin elegir cajas, se ven las que tienen alertas.",
+  ultimas: "Sin elegir cajas ni alertas activas, se ven las últimas que elegiste en este navegador.",
+  primeras: "Sin elegir cajas ni alertas activas, se ven las primeras de la lista.",
+};
+
+/** Lo que piden las casillas de cajas: cada una con su zona. */
+function cajasElegibles(estaciones: DatosExplorador["estaciones"]) {
+  return estaciones.map((e) => ({ id: e.id, nombre: e.nombre, zona: e.zona_id }));
+}
+
+/** El tipo admite más cajas que las superpuestas: las líneas pasan solas a «Comparar cajas». */
+const llegaARejilla = (tipo: EstadoExplorador["tipo"]) => tipo === "lineas" || tipo === "cajas";
+
+/**
+ * Lo de arriba de la página, igual para todos los tipos de gráfica: la cabecera con lo
  * que se ve y el botón «Configurar», los avisos y, si está abierto, el panel con el formulario.
  */
 function Cabecera({
@@ -339,21 +405,34 @@ function Cabecera({
   parametros,
   guardadas,
 }: {
-  datos: Pick<DatosExplorador, "estado" | "estaciones" | "salidas" | "avisos">;
+  datos: Pick<DatosExplorador, "estado" | "estaciones" | "origen" | "salidas" | "avisos">;
   cultivos: ReturnType<typeof listarCultivos>;
   parametros: Parametros;
   guardadas: GraficaGuardada[];
 }) {
   const { estado } = datos;
   const configurar = panelPedido(parametros) === "configurar" && datos.estaciones.length > 0;
-  // Lo que se guardaría ahora: lo pedido en la dirección (sin cajas marcadas siguen siendo «todas»,
-  // no las que tocaron hoy), sin el acercamiento.
+  const zonas = listarZonas();
+  const pedidas = leerEstado(parametros);
+  // Lo que se guardaría ahora: lo pedido en la dirección (sin cajas marcadas siguen siendo las de
+  // partida, no las que tocaron hoy), sin el acercamiento.
   const consultaGuardable = consultaExplorador(estadoParaGuardar(leerEstado(parametros)));
   return (
     <>
       <CabeceraSeccion
         titulo="Gráficas"
-        debajo={datos.estaciones.length > 0 ? <p data-lo-que-se-ve>{resumenDeLoQueSeVe(datos, cultivos)}</p> : null}
+        debajo={
+          datos.estaciones.length > 0 ? (
+            <>
+              <p data-lo-que-se-ve>{resumenDeLoQueSeVe(datos, cultivos)}</p>
+              {TEXTO_ORIGEN[datos.origen] ? (
+                <p className="meta" data-origen-cajas={datos.origen}>
+                  {TEXTO_ORIGEN[datos.origen]}
+                </p>
+              ) : null}
+            </>
+          ) : null
+        }
         acciones={
           datos.estaciones.length > 0 ? (
             <EnlacePanel ruta="/graficas" parametros={parametros} panel="configurar" variante="primario">
@@ -367,7 +446,12 @@ function Cabecera({
         <FilaGuardadas guardadas={guardadas} actual={consultaGuardable} />
       ) : null}
 
-      {datos.estaciones.length > 0 ? <AjustesRapidos datos={datos} cultivos={cultivos} /> : null}
+      {/* Las cajas pedidas en la dirección, para partir de ellas la próxima vez. */}
+      {pedidas.estaciones.length > 0 && pedidas.cultivo === null ? (
+        <RecordarDensidad densidad={cajasParaCookie(estado.estaciones)} cookie={COOKIE_CAJAS_GRAFICAS} duracion_s={DURACION_DENSIDAD_S} />
+      ) : null}
+
+      {datos.estaciones.length > 0 ? <AjustesRapidos datos={datos} cultivos={cultivos} zonas={zonas} /> : null}
 
       <Seccion id="intro" titulo="Sobre el explorador" tituloSoloLector ayuda={<p className="ayuda-seccion" data-ayuda-seccion>
           Explora el histórico: varias estaciones a la vez o un cultivo entero, las magnitudes y el periodo que elijas
@@ -417,21 +501,21 @@ function Cabecera({
 
             <fieldset>
               <legend>Qué se ve</legend>
-              <div className="opciones-explorador" role="group" aria-label="Estaciones">
-                {datos.estaciones.map((e) => (
-                  <label key={e.id}>
-                    <input
-                      type="checkbox"
-                      name="e"
-                      value={e.id}
-                      defaultChecked={estado.cultivo === null && estado.estaciones.includes(e.id)}
-                    />{" "}
-                    {e.nombre}
-                  </label>
-                ))}
+              <div role="group" aria-label="Estaciones">
+                <ListaCajasElegibles
+                  key={estado.estaciones.join(",")}
+                  id="configurar-cajas"
+                  cajas={cajasElegibles(datos.estaciones)}
+                  zonas={zonas}
+                  elegidas={estado.cultivo === null ? estado.estaciones : []}
+                  maximo={maximoCajas("cajas")}
+                  juntas={MAX_ESTACIONES}
+                />
               </div>
               {datos.estaciones.length > MAX_ESTACIONES ? (
-                <p className="meta">Como mucho {MAX_ESTACIONES} estaciones a la vez.</p>
+                <p className="meta">
+                  En el mapa de calor, la distribución y la actividad, las {MAX_ESTACIONES} primeras de las marcadas.
+                </p>
               ) : null}
               {cultivos.length > 0 ? (
                 <label className="campo-cultivo">
@@ -464,7 +548,7 @@ function Cabecera({
               <p className="meta" data-solo-patrones>
                 En el mapa de calor y la distribución, solo humedad, temperatura, CO₂ y déficit de presión de vapor.
               </p>
-              <div className="opciones-explorador" role="group" aria-label="Actividad de las salidas" data-solo-lineas>
+              <div className="opciones-explorador" role="group" aria-label="Actividad de las salidas" data-lineas-y-cajas>
                 <span className="meta">Actividad de cada salida (parte del tiempo encendida):</span>
                 {/* Las cuatro de siempre y, detrás, las añadidas con dato de las cajas que se ven. */}
                 {[...MAGNITUDES_DE_SALIDA, ...datos.salidas.map(serieDeSalida)].map((m) => (
@@ -472,7 +556,7 @@ function Cabecera({
                 ))}
               </div>
               {datos.salidas.length > 0 ? (
-                <p className="meta" data-solo-lineas>
+                <p className="meta" data-lineas-y-cajas>
                   Las salidas añadidas son las de las cajas que se ven ahora; una caja que no tiene esa salida deja su
                   línea vacía.
                 </p>
@@ -520,15 +604,15 @@ function Cabecera({
                   gráfica por caja, con el mismo eje de tiempo
                 </label>
               </div>
-              <div className="opciones-explorador" data-solo-lineas>
-                <label>
+              <div className="opciones-explorador" data-lineas-y-cajas>
+                <label data-solo-lineas>
                   <input type="checkbox" name="marcas" value="no" defaultChecked={!estado.marcas} /> Ocultar las marcas
                   (diario, fases, traslados y alertas)
                 </label>
                 <label>
                   <input type="checkbox" name="consigna" value="no" defaultChecked={!estado.consigna} /> Ocultar la consigna
                 </label>
-                <label>
+                <label data-solo-lineas>
                   <input type="checkbox" name="detalle" value="si" defaultChecked={estado.detalle} /> Minuto a minuto: todas
                   las lecturas que caben, solo con líneas (sin la banda del mínimo al máximo)
                 </label>
@@ -642,14 +726,25 @@ function GestionGuardadas({ guardadas, consulta }: { guardadas: GraficaGuardada[
 function AjustesRapidos({
   datos,
   cultivos,
+  zonas,
 }: {
-  datos: Pick<DatosExplorador, "estado" | "estaciones" | "salidas">;
+  datos: Pick<DatosExplorador, "estado" | "estaciones" | "origen" | "salidas">;
   cultivos: ReturnType<typeof listarCultivos>;
+  zonas: readonly Zona[];
 }) {
   const { estado } = datos;
   const ir = (cambios: Partial<EstadoExplorador>) => enlaceExplorador(estado, { zoom: null, ...cambios });
-  // Las cajas que se ven: las pedidas o, sin ninguna, todas (como hace el explorador).
-  const vistas = estado.estaciones.length > 0 ? estado.estaciones : datos.estaciones.slice(0, MAX_ESTACIONES).map((e) => e.id);
+  // Las cajas que se ven, ya resueltas.
+  const vistas = estado.estaciones;
+  /**
+   * Las cajas al cambiar de tipo: las mismas si las ha elegido alguien y caben. Si no, ninguna, y
+   * el tipo nuevo parte de las suyas (todas en «Comparar cajas»; al volver a líneas, las que
+   * tienen alertas, no las seis primeras de treinta).
+   */
+  const cajasEnTipo = (t: EstadoExplorador["tipo"]) => {
+    const deRejilla = t === "cajas" || estado.tipo === "cajas";
+    return vistas.length > maximoCajas(t) || (deRejilla && t !== estado.tipo && datos.origen !== "elegidas") ? [] : vistas;
+  };
   // Una caja o magnitud que no se puede quitar (la última) o poner (pasado el máximo) sale inactiva.
   const cambiarCaja = (id: number): string | null => {
     if (vistas.includes(id)) return vistas.length > 1 ? ir({ estaciones: vistas.filter((v) => v !== id) }) : null;
@@ -658,7 +753,7 @@ function AjustesRapidos({
   // En el mapa de calor y la distribución solo hay cuatro; la actividad no tiene magnitudes.
   // En líneas, además, la actividad de las salidas añadidas de las cajas que se ven.
   const posibles: readonly IdSerie[] =
-    estado.tipo === "lineas"
+    llegaARejilla(estado.tipo)
       ? [...IDS_MAGNITUD, ...datos.salidas.map(serieDeSalida)]
       : estado.tipo === "actividad"
         ? []
@@ -689,7 +784,7 @@ function AjustesRapidos({
             opciones={(Object.keys(TIPOS_GRAFICA) as (keyof typeof TIPOS_GRAFICA)[]).map((t) => ({
               id: t,
               texto: TIPOS_GRAFICA_CORTOS[t],
-              href: ir({ tipo: t }),
+              href: ir({ tipo: t, estaciones: cajasEnTipo(t) }),
             }))}
           />,
         )}
@@ -711,12 +806,25 @@ function AjustesRapidos({
         {estado.cultivo === null && datos.estaciones.length > 1 ? (
           fila(
             "Cajas",
-            <SelectorSegmentado
-              etiqueta="Cajas que se ven"
-              desplazar={false}
-              elegidas={vistas.map(String)}
-              opciones={datos.estaciones.map((e) => ({ id: String(e.id), texto: e.nombre, href: cambiarCaja(e.id) }))}
-            />,
+            // Con las que caben a la vez, un botón por caja; con más, el desplegable por zonas.
+            datos.estaciones.length <= MAX_ESTACIONES ? (
+              <SelectorSegmentado
+                etiqueta="Cajas que se ven"
+                desplazar={false}
+                elegidas={vistas.map(String)}
+                opciones={datos.estaciones.map((e) => ({ id: String(e.id), texto: e.nombre, href: cambiarCaja(e.id) }))}
+              />
+            ) : (
+              <DesplegableCajas
+                ruta="/graficas"
+                ocultos={ocultosSinCajas(estado)}
+                cajas={cajasElegibles(datos.estaciones)}
+                zonas={zonas}
+                elegidas={vistas}
+                maximo={maximoCajas(llegaARejilla(estado.tipo) ? "cajas" : estado.tipo)}
+                juntas={estado.tipo === "lineas" ? MAX_ESTACIONES : null}
+              />
+            ),
           )
         ) : estado.cultivo !== null ? (
           <p className="meta ajuste-cultivo">
@@ -743,9 +851,23 @@ function AjustesRapidos({
   );
 }
 
+/**
+ * Todo lo de la dirección menos las cajas y el acercamiento, como campos ocultos del desplegable.
+ * Con `r0`, la página limpia la dirección al recibirlo (`e=1,2` en vez de `e=1&e=2`).
+ */
+function ocultosSinCajas(estado: EstadoExplorador): [string, string][] {
+  return [
+    ...new URLSearchParams(consultaExplorador(estado, { estaciones: [], zoom: null })),
+    ["r0", estado.rango ?? ""],
+    ["desde0", estado.desde ?? ""],
+    ["hasta0", estado.hasta ?? ""],
+  ];
+}
+
 /** El tipo de gráfica en una o dos palabras, para los ajustes rápidos. */
 const TIPOS_GRAFICA_CORTOS: Record<keyof typeof TIPOS_GRAFICA, string> = {
   lineas: "Líneas",
+  cajas: "Comparar cajas",
   calor: "Mapa de calor",
   distribucion: "Distribución",
   actividad: "Actividad",
@@ -760,12 +882,12 @@ function CasillaMagnitud({
   id: IdSerie;
   marcada: boolean;
   corto?: boolean;
-  /** Solo se dibuja en líneas: el panel la esconde con otro tipo marcado (paginas/graficas.css). */
+  /** Solo se dibuja en líneas y en «Comparar cajas»: el panel la esconde con otro tipo marcado (paginas/graficas.css). */
   soloLineas?: boolean;
 }) {
   const { titulo, unidad } = magnitudDe(id);
   return (
-    <label data-solo-lineas={soloLineas ? "" : undefined}>
+    <label data-lineas-y-cajas={soloLineas ? "" : undefined}>
       <input type="checkbox" name="m" value={id} defaultChecked={marcada} />{" "}
       {corto ? nombreCortoSerie(id) : `${titulo} (${unidad})`}
     </label>

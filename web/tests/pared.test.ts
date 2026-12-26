@@ -61,8 +61,11 @@ import { abrirBaseDeDatos } from "@/lib/db";
 import {
   CABECERA_RUTA,
   cajasPorPagina,
+  columnasMosaico,
   desplazamiento,
   elegirCajas,
+  enlacePared,
+  grupoConFijas,
   grupoDePagina,
   leerParametrosPared,
   numeroPaginas,
@@ -251,6 +254,27 @@ describe("rotación entre grupos de cajas", () => {
     expect(p).toBe(0);
   });
 
+  it("en mosaico no rota si caben; si no, las que piden algo salen en todas las páginas", () => {
+    expect(grupoConFijas(40, 5, 40, 0)).toEqual({ indices: Array.from({ length: 40 }, (_, i) => i), paginas: 1, pagina: 0 });
+    const paginas = [0, 1, 2].map((p) => grupoConFijas(9, 2, 5, p));
+    expect(paginas.map((p) => p.indices)).toEqual([[0, 1, 2, 3, 4], [0, 1, 5, 6, 7], [0, 1, 8]]);
+    expect(paginas.map((p) => [p.pagina, p.paginas])).toEqual([[0, 3], [1, 3], [2, 3]]);
+    // Más con incidencia que sitio: entre todas las páginas salen todas.
+    const vistas = new Set(Array.from({ length: grupoConFijas(12, 10, 4, 0).paginas }, (_, p) => grupoConFijas(12, 10, 4, p).indices).flat());
+    expect(vistas.size).toBe(12);
+    // Una página que ya no existe es la primera.
+    expect(grupoConFijas(9, 2, 5, 7).pagina).toBe(0);
+  });
+
+  it("el mosaico reparte las teselas en columnas con las que caben todas", () => {
+    for (const n of [1, 3, 8, 17, 30, 40]) {
+      const c = columnasMosaico(n, 8, 5);
+      expect(c).toBeLessThanOrEqual(8);
+      expect(Math.ceil(n / c), `${n} cajas`).toBeLessThanOrEqual(5);
+    }
+    expect(columnasMosaico(1, 8, 5)).toBeLessThan(4);
+  });
+
   it("el desplazamiento contra las marcas es pequeño y recorre posiciones distintas", () => {
     const pasos = Array.from({ length: 16 }, (_, i) => desplazamiento(i));
     for (const d of pasos) {
@@ -413,6 +437,57 @@ describe("la página", () => {
     expect(html.indexOf('data-caja="Caja 3"')).toBeLessThan(html.indexOf('data-caja="Caja 1"'));
     const ninguna = await pintar({ cajas: "99" });
     expect(ninguna).toContain("Ninguna de las cajas de la dirección existe.");
+  });
+
+  it("?zona= deja las cajas de esa zona y lo dice; una zona que ya no existe son todas", async () => {
+    const zona = Number(db.prepare("INSERT INTO zonas (nombre, orden) VALUES ('Sala A', 1)").run().lastInsertRowid);
+    const vacia = Number(db.prepare("INSERT INTO zonas (nombre, orden) VALUES ('Sala B', 2)").run().lastInsertRowid);
+    for (const n of [1, 2, 3]) conectada(estacion(`Caja ${n}`));
+    db.prepare("UPDATE estaciones SET zona_id = ? WHERE nombre <> 'Caja 3'").run(zona);
+    const cajas = (html: string) => [...html.matchAll(/<section [^>]*data-caja="([^"]+)"/g)].map((m) => m[1]);
+    const suya = await pintar({ zona: String(zona) });
+    expect(cajas(suya)).toEqual(["Caja 1", "Caja 2"]);
+    expect(suya).toMatch(/data-zona-pared[^>]*>Sala A</);
+    expect(cajas(await pintar({ zona: "0" }))).toEqual(["Caja 3"]);
+    expect(cajas(await pintar({ zona: "99" }))).toHaveLength(3);
+    expect(await pintar({ zona: String(vacia) })).toContain("No hay ninguna caja en esa zona.");
+  });
+
+  it("?densidad=mosaico: una tesela por caja con su estado y sus tres medidas, y las que piden algo, primero y destacadas", async () => {
+    const [bien, aviso, grave] = [1, 2, 3].map((n) => estacion(`Caja ${n}`));
+    conectada(bien);
+    conectada(aviso, (e) => {
+      e.control.humedad_pct = 70;
+    });
+    alerta(aviso, "humedad fuera de consigna");
+    compartida.vivos.set(grave, { estado: estadoSimulado(), consignas: CONSIGNAS_DE_FABRICA, conexion: "desconectada", ultima: AHORA * 1000 - 180_000 });
+    const html = await pintar({ densidad: "mosaico" });
+    expect(html).toContain('data-vista-pared="mosaico"');
+    const teselas = html.split("<section ").filter((t) => t.includes("data-nivel="));
+    expect(teselas.map((t) => [/data-caja="([^"]+)"/.exec(t)![1], /data-nivel="([^"]+)"/.exec(t)![1]])).toEqual([
+      ["Caja 3", "grave"],
+      ["Caja 2", "aviso"],
+      ["Caja 1", "bien"],
+    ]);
+    for (const t of teselas) expect(t.match(/data-medida-tesela=/g)).toHaveLength(3);
+    // La que no responde, con rayas y no con cifras viejas.
+    expect(teselas[0].match(/—/g)).toHaveLength(3);
+    expect(teselas[0]).toContain("No responde desde hace 3 min");
+    expect(teselas[1]).toContain("Humedad fuera de consigna");
+    expect(teselas[1]).toMatch(/data-medida-tesela="humedad" data-frente="por debajo"/);
+    expect(teselas[2]).toContain("En orden");
+    // Lo urgente no se repite arriba: solo cuántas cajas.
+    expect(html).not.toContain("data-urgencias");
+    expect(html).toMatch(/data-graves="1" data-avisos="1"/);
+    // Sin el parámetro, las columnas de siempre.
+    expect(await pintar()).not.toContain("data-medida-tesela");
+  });
+
+  it("el generador de enlaces escribe solo lo que no es de partida", () => {
+    expect(enlacePared({})).toBe("/pared");
+    expect(enlacePared({ zona: "3", densidad: "mosaico", tema: "claro" })).toBe("/pared?zona=3&densidad=mosaico&tema=claro");
+    expect(leerParametrosPared({ densidad: "mosaico" }).densidad).toBe("mosaico");
+    expect(leerParametrosPared({ densidad: "enana" }).densidad).toBe("columnas");
   });
 
   it("el pie lleva las tareas vencidas y las de hoy, no las de otros días", async () => {

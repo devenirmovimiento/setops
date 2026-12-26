@@ -35,7 +35,8 @@ import {
   type EstadoResumen,
 } from "@/lib/inicio";
 import { tendencia } from "@/lib/medida";
-import { NOMBRE_SIN_ZONA, listarZonas } from "@/lib/zonas";
+import { UMBRAL_MOSAICO } from "@/lib/pared";
+import { NOMBRE_SIN_ZONA, listarZonas, opcionesZona } from "@/lib/zonas";
 import { MenuLote } from "@/app/componentes/menu-lote";
 import { cookies } from "next/headers";
 import { MEDIDAS_TARJETA } from "@/lib/magnitudes";
@@ -68,6 +69,7 @@ import { AutoRefresco } from "./componentes/auto-refresco";
 import { AyudaTermino } from "./componentes/ayuda-termino";
 import { EstadoConexion } from "./componentes/avisos";
 import { Ayuda, NoDisponible, Seccion, EstadoVacio } from "./componentes/compartidos";
+import { GeneradorPared } from "./componentes/generador-pared";
 import { EnlacePanel, PanelDerecho, panelPedido } from "./componentes/panel-derecho";
 import { SeccionConsignas } from "./componentes/seccion-consignas";
 import { InsigniaFueraDeServicio } from "./componentes/seccion-servicio";
@@ -1097,6 +1099,11 @@ export async function PanelInicio({
             <a href={conRutaBase("/pared")} className="enlace-panel enlace-pared" data-enlace-pared>
               Vista de pared
             </a>
+            {cajas.length > 0 ? (
+              <EnlacePanel ruta={rutaInicio()} parametros={parametros} panel="pared" comoEnlace className="enlace-panel enlace-pared">
+                Enlace para una pantalla
+              </EnlacePanel>
+            ) : null}
           </span>
         }
       />
@@ -1262,6 +1269,21 @@ export async function PanelInicio({
           parametros={parametros}
         >
           <SeccionConsignas estacion={enPanel.estacion} consignas={enPanel.vivo.consignas} />
+        </PanelDerecho>
+      ) : null}
+
+      {panelPedido(parametros) === "pared" && cajas.length > 0 ? (
+        <PanelDerecho
+          id="pared"
+          titulo="Enlace para una pantalla"
+          subtitulo="La vista de pared para una tablet o un monitor: ábrela ahí y guarda la dirección"
+          ruta={rutaInicio()}
+          parametros={parametros}
+        >
+          <GeneradorPared
+            zonas={opcionesZona(cajas.map((c) => c.estacion), zonas)}
+            densidadInicial={cajas.length > UMBRAL_MOSAICO ? "mosaico" : "columnas"}
+          />
         </PanelDerecho>
       ) : null}
     </>
