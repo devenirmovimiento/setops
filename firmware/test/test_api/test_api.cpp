@@ -49,6 +49,9 @@ int composiciones_guardadas;
 uint8_t ultima_polaridad_guardada;
 bool clave_guardada_ok;
 int claves_guardadas;
+CalibracionesSuelo calibraciones_suelo;
+bool suelo_guardado_ok;
+int suelos_guardados;
 std::string ultima_clave_guardada;
 
 Instantanea foto_base() {
@@ -222,6 +225,14 @@ void setUp() {
     if (clave_guardada_ok) ultima_clave_guardada = nueva;
     return clave_guardada_ok;
   };
+  calibraciones_suelo = CalibracionesSuelo();
+  suelo_guardado_ok = true;
+  suelos_guardados = 0;
+  entorno.calibraciones_suelo = &calibraciones_suelo;
+  entorno.guardar_calibraciones_suelo = [](const CalibracionesSuelo&) {
+    suelos_guardados++;
+    return suelo_guardado_ok;
+  };
   composicion = Composicion();
   composicion_guardada_ok = true;
   composiciones_guardadas = 0;
@@ -279,7 +290,7 @@ void test_info() {
   TEST_ASSERT_EQUAL(200, r.codigo);
   TEST_ASSERT_EQUAL_STRING(
       "{\"nombre\":\"caja1\",\"mac\":\"24:6F:28:A1:B2:C3\",\"version\":\"0.1.0\",\"api\":1,"
-      "\"hardware\":\"esp32-devkit-38\",\"auth\":\"ninguna\",\"capacidades\":[\"consignas\",\"ota\",\"diagnostico\",\"ajustes\",\"calibracion_co2\",\"pausa\",\"prueba\",\"fuera_de_servicio\",\"rafagas_caja\",\"historial\",\"nombre\",\"registro\",\"deposito\",\"sustrato\",\"ventilador_pwm\",\"polaridad\",\"prueba_fuera_de_servicio\",\"placa\",\"correccion_sht45\",\"composicion\",\"composicion_pines\",\"salidas_extra\",\"hora\",\"luz\",\"recirculacion\",\"rellenado\",\"manual\",\"nvs\",\"autoajuste_rafaga\",\"diagnostico_red\",\"ciclo\",\"correccion_sustrato\",\"cambiar_clave\",\"piezas_ausentes\",\"lazos_apagables\",\"maximos_clima\",\"luz_regulable\",\"potencia_propia\",\"bh1750\"],"
+      "\"hardware\":\"esp32-devkit-38\",\"auth\":\"ninguna\",\"capacidades\":[\"consignas\",\"ota\",\"diagnostico\",\"ajustes\",\"calibracion_co2\",\"pausa\",\"prueba\",\"fuera_de_servicio\",\"rafagas_caja\",\"historial\",\"nombre\",\"registro\",\"deposito\",\"sustrato\",\"ventilador_pwm\",\"polaridad\",\"prueba_fuera_de_servicio\",\"placa\",\"correccion_sht45\",\"composicion\",\"composicion_pines\",\"salidas_extra\",\"hora\",\"luz\",\"recirculacion\",\"rellenado\",\"manual\",\"nvs\",\"autoajuste_rafaga\",\"diagnostico_red\",\"ciclo\",\"correccion_sustrato\",\"cambiar_clave\",\"piezas_ausentes\",\"lazos_apagables\",\"maximos_clima\",\"luz_regulable\",\"potencia_propia\",\"bh1750\",\"suelo\"],"
       "\"ota\":{\"habilitado\":true,"
       "\"particion\":\"app1\",\"confirmado\":false}}",
       r.cuerpo.c_str());
@@ -289,7 +300,8 @@ void test_capacidades_en_info_y_en_el_txt_de_mdns() {
   JsonDocument d;
   TEST_ASSERT_TRUE(deserializeJson(d, pedir("GET", "/api/info").cuerpo) == DeserializationError::Ok);
   JsonArrayConst lista = d["capacidades"].as<JsonArrayConst>();
-  TEST_ASSERT_EQUAL(39, lista.size());
+  TEST_ASSERT_EQUAL(40, lista.size());
+  TEST_ASSERT_EQUAL_STRING(capacidad::SUELO, lista[39].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::BH1750, lista[38].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::POTENCIA_PROPIA, lista[37].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::LUZ_REGULABLE, lista[36].as<const char*>());
@@ -1803,6 +1815,105 @@ void test_estado_con_el_sensor_de_luz() {
   TEST_ASSERT_EQUAL_STRING(antes.c_str(), d["actuadores"].as<std::string>().c_str());
 }
 
+// Una sonda de suelo que lleva `medidas` ráfagas a esa tensión, la última en ese segundo.
+SondaSuelo sonda_suelo(int mv, uint32_t ultima_s, const CalibracionSuelo& cal, int medidas = 1) {
+  SondaSuelo s;
+  s.calibrar(cal, 0);
+  for (int m = medidas - 1; m >= 0; m--) {
+    const uint32_t seg = ultima_s - 5 * m;
+    for (int i = 0; i < suelo::MUESTRAS; i++) {
+      if (s.atender(true, seg * 1000 + i * suelo::MUESTRA_MS, seg)) s.muestra(mv, seg);
+    }
+  }
+  return s;
+}
+
+void test_estado_con_las_sondas_de_suelo() {
+  JsonDocument d;
+  deserializeJson(d, pedir("GET", "/api/estado").cuerpo);
+  TEST_ASSERT_TRUE(d["sensores"]["suelo_1"].isUnbound());
+  const std::string antes = d["actuadores"].as<std::string>();
+
+  foto.suelo[0] = sonda_suelo(2000, 86409, {2700, 1300});
+  foto.suelo[1] = sonda_suelo(1900, 86409, CalibracionSuelo());
+  Respuesta r = pedir("GET", "/api/estado");
+  TEST_ASSERT_NOT_NULL(std::strstr(
+      r.cuerpo.c_str(),
+      "\"suelo_1\":{\"ok\":true,\"humedad_pct\":50,\"edad_s\":3,\"calibrada\":true,\"lectura_mv\":2000},"
+      "\"suelo_2\":{\"ok\":true,\"humedad_pct\":null,\"edad_s\":3,\"calibrada\":false,\"lectura_mv\":1900}},"
+      "\"control\":{"));
+  deserializeJson(d, r.cuerpo);
+  TEST_ASSERT_EQUAL(0, d["fallos"].size());
+
+  // Suelta y con una lectura imposible: sin porcentaje, con su fallo y sin tocar los actuadores.
+  foto.suelo[0] = sonda_suelo(142, 86410, {2700, 1300}, 3);
+  foto.suelo[1] = sonda_suelo(700, 86410, {2700, 1300}, 3);
+  deserializeJson(d, pedir("GET", "/api/estado").cuerpo);
+  TEST_ASSERT_FALSE(d["sensores"]["suelo_1"]["ok"].as<bool>());
+  TEST_ASSERT_TRUE(d["sensores"]["suelo_1"]["humedad_pct"].isNull());
+  TEST_ASSERT_EQUAL(142, d["sensores"]["suelo_1"]["lectura_mv"].as<int>());
+  TEST_ASSERT_TRUE(d["sensores"]["suelo_2"]["humedad_pct"].isNull());
+  TEST_ASSERT_EQUAL(2, d["fallos"].size());
+  TEST_ASSERT_EQUAL_STRING("suelo_1", d["fallos"][0]["sensor"].as<const char*>());
+  TEST_ASSERT_EQUAL_STRING("sin_respuesta", d["fallos"][0]["codigo"].as<const char*>());
+  TEST_ASSERT_EQUAL_STRING(
+      "La sonda de humedad del suelo 1 no responde: revisa el cable y la alimentación",
+      d["fallos"][0]["mensaje"].as<const char*>());
+  TEST_ASSERT_EQUAL_STRING("suelo_2", d["fallos"][1]["sensor"].as<const char*>());
+  TEST_ASSERT_EQUAL_STRING("fuera_de_rango", d["fallos"][1]["codigo"].as<const char*>());
+  TEST_ASSERT_EQUAL_STRING(antes.c_str(), d["actuadores"].as<std::string>().c_str());
+}
+
+Respuesta put_suelo(const char* cuerpo, const char* autorizacion = "Bearer clave-de-la-caja") {
+  Peticion p;
+  p.metodo = "PUT";
+  p.ruta = "/api/calibracion/suelo";
+  p.tiene_tipo_contenido = true;
+  p.tipo_contenido = "application/json";
+  p.cuerpo = cuerpo;
+  p.longitud_cuerpo = p.cuerpo.size();
+  if (autorizacion != nullptr) {
+    p.tiene_autorizacion = true;
+    p.autorizacion = autorizacion;
+  }
+  return atender(p, entorno);
+}
+
+void test_calibrar_las_sondas_de_suelo() {
+  const char* BUENA = "{\"suelo_1\":{\"seco_mv\":2700,\"mojado_mv\":1300}}";
+  foto.suelo[0] = sonda_suelo(2700, 86409, CalibracionSuelo());
+  TEST_ASSERT_EQUAL_STRING("{\"suelo_1\":null,\"suelo_2\":null}",
+                           pedir("GET", "/api/calibracion/suelo").cuerpo.c_str());
+  // Siempre con la contraseña, esté o no protegida la API, y antes de mirar el cuerpo.
+  espera_error(put_suelo("nada", nullptr), 401, "no_autorizado");
+  espera_error(put_suelo(BUENA, "Bearer otra"), 401, "no_autorizado");
+  espera_error(put_suelo("{\"suelo_1\":{\"seco_mv\":2700}}"), 422, "calibracion_invalida");
+  espera_error(put_suelo("{\"suelo_2\":{\"seco_mv\":2700,\"mojado_mv\":1300}}"), 409, "no_instalado");
+  TEST_ASSERT_EQUAL(0, suelos_guardados);
+  suelo_guardado_ok = false;
+  espera_error(put_suelo(BUENA), 500, "error_interno");
+  TEST_ASSERT_FALSE(calibraciones_suelo.sondas[0].hecha());
+  suelo_guardado_ok = true;
+
+  Respuesta r = put_suelo(BUENA);
+  TEST_ASSERT_EQUAL(200, r.codigo);
+  TEST_ASSERT_EQUAL_STRING("{\"suelo_1\":{\"seco_mv\":2700,\"mojado_mv\":1300},\"suelo_2\":null}",
+                           r.cuerpo.c_str());
+  TEST_ASSERT_EQUAL(1300, calibraciones_suelo.sondas[0].mojado_mv);
+  // Repetirla no escribe en la NVS.
+  const int guardados_antes = suelos_guardados;
+  TEST_ASSERT_EQUAL(200, put_suelo(BUENA).codigo);
+  TEST_ASSERT_EQUAL(guardados_antes, suelos_guardados);
+  // Borrarla vale aunque la sonda ya no esté.
+  foto.suelo[0] = SondaSuelo();
+  TEST_ASSERT_EQUAL(200, put_suelo("{\"suelo_1\":null}").codigo);
+  TEST_ASSERT_FALSE(calibraciones_suelo.sondas[0].hecha());
+
+  entorno.clave_actualizacion.clear();
+  espera_error(put_suelo(BUENA), 403, "calibracion_protegida");
+  espera_error(pedir("POST", "/api/calibracion/suelo"), 405, "metodo_no_permitido");
+}
+
 void test_put_ajustes_pone_la_correccion_de_la_sonda_del_sustrato() {
   Respuesta r = put_ajustes("{\"correccion_sustrato_c\": 4.3}");
   TEST_ASSERT_EQUAL(200, r.codigo);
@@ -2709,7 +2820,8 @@ void test_una_composicion_completa_cabe_en_el_cuerpo() {
               ",\"instalada\":true}";
     cuerpo += i + 1 < MAX_EXTRAS ? "," : "";
   }
-  cuerpo += "},\"sensores\":{\"deposito\":{\"pin\":32},\"sustrato\":{\"pin\":4}},"
+  cuerpo += "},\"sensores\":{\"deposito\":{\"pin\":32},\"sustrato\":{\"pin\":4},"
+            "\"suelo_1\":{\"pin\":34},\"suelo_2\":{\"pin\":35}},"
             "\"i2c\":{\"sda\":21,\"scl\":22}}";
   TEST_ASSERT_TRUE(cuerpo.size() <= CUERPO_MAXIMO * 3 / 4);
   Respuesta r = put_composicion(cuerpo, "Bearer clave-de-la-caja");
@@ -3288,6 +3400,8 @@ int main(int, char**) {
   RUN_TEST(test_estado_con_la_sonda_del_sustrato_leyendo);
   RUN_TEST(test_estado_sin_sensor_de_luz_es_el_de_antes);
   RUN_TEST(test_estado_con_el_sensor_de_luz);
+  RUN_TEST(test_estado_con_las_sondas_de_suelo);
+  RUN_TEST(test_calibrar_las_sondas_de_suelo);
   RUN_TEST(test_put_ajustes_pone_la_correccion_de_la_sonda_del_sustrato);
   RUN_TEST(test_estado_publica_la_sonda_del_sustrato_corregida_y_aparte_lo_medido);
   RUN_TEST(test_estado_con_la_sonda_del_sustrato_caida_avisa_y_no_toca_los_actuadores);

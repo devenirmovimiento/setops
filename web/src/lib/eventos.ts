@@ -3,7 +3,8 @@
 // web anotan lo que hace la persona (cambio de consignas, alta). Se borran con la estación.
 
 import type { DatabaseSync } from "node:sqlite";
-import { nombreSalida, type Ajustes, type CalibracionCo2, type Consignas, type IdActuador, type ModoManual } from "./api-estacion/tipos";
+import type { CalibracionSuelo, IdSondaSuelo } from "./api-estacion/suelo";
+import { nombreSalida, nombreSondaSuelo, type Ajustes, type CalibracionCo2, type Consignas, type IdActuador, type ModoManual } from "./api-estacion/tipos";
 import { cambiosDeAjustes, describirCambiosAjustes } from "./ajustes-formulario";
 import { LAZOS, regula } from "./api-estacion/consignas";
 import { CAMPOS, CONMUTADORES, SIN_MAXIMO, etiquetaDe, formatearValor, valorConUnidad } from "./consignas-formulario";
@@ -27,6 +28,7 @@ export type TipoEvento =
   | "consignas"
   | "ajustes"
   | "calibracion_co2"
+  | "calibracion_suelo"
   | "pausa"
   | "pausa_fin"
   | "prueba_salida"
@@ -286,6 +288,21 @@ export function anotarCalibracionCo2(
           datos: { referencia_ppm: resultado.referencia_ppm, codigo: resultado.incierta },
         };
   return anotarEvento(estacionId, evento, ts_s, db);
+}
+
+/** Apunta la calibración de una sonda de humedad del suelo hecha desde la web, con sus dos puntos. */
+export function anotarCalibracionSuelo(estacionId: number, sonda: IdSondaSuelo, puntos: CalibracionSuelo, ts_s?: number, db?: DatabaseSync): number | null {
+  return anotarEvento(
+    estacionId,
+    {
+      tipo: "calibracion_suelo",
+      gravedad: "info",
+      mensaje: `${nombreSondaSuelo(sonda)} calibrada desde la web: ${puntos.seco_mv} mV al aire y ${puntos.mojado_mv} mV en agua`,
+      datos: { sonda, ...puntos },
+    },
+    ts_s,
+    db,
+  );
 }
 
 /** «10 min», «1 min 30 s» o «45 s», para los eventos de la pausa. */

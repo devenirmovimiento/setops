@@ -1,6 +1,6 @@
 // Composición de la estación: qué salidas tiene, qué hace cada una (su función), qué la
 // conmuta (un MOSFET, un relé, un relé de estado sólido…), en qué pin va, y en qué pines van
-// el flotador, la sonda del sustrato y el bus I2C. Hasta el 0.20.0 todo eso era fijo y la
+// el flotador, la sonda del sustrato, las de humedad del suelo y el bus I2C. Hasta el 0.20.0 todo eso era fijo y la
 // placa solo sabía la polaridad, dando por hecho que «activa a nivel bajo» era un relé y lo
 // demás un MOSFET; un relé activo a nivel alto (el KY-019) quedaba como MOSFET y podía recibir
 // el PWM del ventilador. El tipo de conmutador decide si una salida se puede regular por PWM:
@@ -31,6 +31,7 @@
 #include "funcion.h"
 #include "pines.h"
 #include "prueba.h"  // Actuador
+#include "suelo.h"   // MAX_SONDAS_SUELO
 
 namespace setops {
 
@@ -137,6 +138,8 @@ struct Composicion {
   SalidaConfigurada salidas[MAX_SALIDAS];
   int pin_deposito = 32;  // flotador del depósito (ajuste `deposito_sensor`)
   int pin_sustrato = 4;   // sonda DS18B20 (ajuste `sonda_sustrato`)
+  // Sondas de humedad del suelo (suelo.h), en un pin del ADC1. -1 = la caja no la lleva.
+  int pin_suelo[MAX_SONDAS_SUELO] = {-1, -1};
   int pin_sda = 21;
   int pin_scl = 22;
   // Si la caja lleva el SCD40. Sin él no se le habla, no da fallo y el lazo no mira el CO2.
@@ -192,11 +195,12 @@ ComposicionArranque composicion_de_arranque(bool hay_guardada, const std::string
 // Para la NVS: {"v":2,"conmutadores":{"atomizador_a":"rele",...},"fijas":{"atomizador_a":
 // {"pin":25,"pulso":-1},...},"extras":[{"id":...,"funcion":...,"conmutador":...,
 // "activo_bajo":...,"pin":...,"pulso":...,"instalada":...}],"sensores":{"deposito":32,
-// "sustrato":4,"sda":21,"scl":22},"ausentes":["atomizador_a","scd40"]}. `conmutadores` es la
+// "sustrato":4,"sda":21,"scl":22,"suelo_1":34},"ausentes":["atomizador_a","scd40"]}. `conmutadores` es la
 // forma del 0.21.0 sin pines; `ausentes` (0.31.0) solo va si falta algo, y un firmware
 // anterior no lo lee: da todo por instalado. `pide_pwm` (en `fijas.ventilador` y en `extras`) y
 // `calienta` (en `extras`), del 0.34.0, solo van si no son lo de fábrica; un firmware anterior
 // tampoco los lee: regula la extracción y la luz va todo o nada, solo por su horario.
+// `sensores.suelo_1` y `suelo_2` (0.36.0) solo van si la caja lleva esa sonda.
 std::string serializar_composicion(const Composicion& composicion);
 // Lee la de la NVS. Tolerante con lo que no conoce de nivel superior (claves de un firmware
 // posterior se ignoran) y con lo que falta (los pines que no estén, los de `fabrica`); false,

@@ -103,7 +103,7 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
 
   // Las secciones que esta estación no tiene (src/lib/secciones-presentes.ts; el buscador usa
   // las mismas).
-  const presentes = seccionesPresentes(estacion, cultivo !== null);
+  const presentes = seccionesPresentes(estacion, cultivo !== null, ctx.vivo.estado);
   // Lo que oculta la vista no se calcula: sale de los grupos (y un grupo vacío, con él).
   const grupos = gruposDe(presentes, pagina)
     .map((g) => ({ ...g, secciones: g.secciones.filter((x) => !seccionOculta(x.id)) }))

@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "bus.h"
+#include "suelo.h"
 
 namespace setops {
 
@@ -95,6 +96,7 @@ namespace conexion_sensor {
 constexpr const char* I2C = "i2c";          // lleva `direccion`
 constexpr const char* DIGITAL = "digital";  // un contacto en un GPIO; lleva `pin`
 constexpr const char* UN_HILO = "un_hilo";  // bus de un hilo (1-Wire); lleva `pin`
+constexpr const char* ANALOGICA = "analogica";  // una tensión en un pin del ADC1; lleva `pin`
 }  // namespace conexion_sensor
 
 enum class Deteccion { NoSeSabe, No, Si };
@@ -205,6 +207,9 @@ struct FichaPlaca {
   // El sensor de luz (bh1750.h). Sin `bh1750.instalado` no sale: se detecta solo.
   SensorPlaca bh1750 = sensor_ausente();
   uint8_t bh1750_direccion = 0;
+  // Las sondas de humedad del suelo (suelo.h). Sin `instalado` no salen.
+  SensorPlaca suelo[MAX_SONDAS_SUELO] = {sensor_ausente(), sensor_ausente()};
+  int suelo_pin[MAX_SONDAS_SUELO] = {-1, -1};
 
   SalidaPlaca atomizador_a;
   SalidaPlaca atomizador_b;

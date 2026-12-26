@@ -1,8 +1,8 @@
 // npm run simulador -- [--estaciones 2] [--nombre caja1] [--puerto 8081]
 //                      [--sin-calentador] [--fallo sht45|scd40] [--bus CODIGO] [--sin-agua] [--sin-rafagas] [--sin-nombre] [--sin-placa] [--sin-correccion]
-//                      [--sin-composicion] [--sin-salidas-extra] [--sin-hora] [--sin-manual] [--sin-autoajuste] [--sin-diagnostico-red] [--sin-ciclo] [--sin-correccion-sustrato] [--sin-rafagas-caja] [--sin-cambiar-clave] [--sin-piezas-ausentes] [--sin-lazos-apagables] [--sin-maximos-clima] [--sin-luz-regulable] [--sin-bh1750] [--sin-atomizadores] [--sin-ventilador] [--sin-scd40] [--salida-extra ID:FUNCION:PIN]
+//                      [--sin-composicion] [--sin-salidas-extra] [--sin-hora] [--sin-manual] [--sin-autoajuste] [--sin-diagnostico-red] [--sin-ciclo] [--sin-correccion-sustrato] [--sin-rafagas-caja] [--sin-cambiar-clave] [--sin-piezas-ausentes] [--sin-lazos-apagables] [--sin-maximos-clima] [--sin-luz-regulable] [--sin-bh1750] [--sin-suelo] [--sin-atomizadores] [--sin-ventilador] [--sin-scd40] [--salida-extra ID:FUNCION:PIN]
 //                      [--flotador-roto]
-//                      [--sensor-deposito] [--sin-deposito] [--sonda-sustrato] [--sensor-luz] [--sin-ventilador-pwm]
+//                      [--sensor-deposito] [--sin-deposito] [--sonda-sustrato] [--sensor-luz] [--sonda-suelo PIN] [--suelo-sin-calibrar] [--sin-ventilador-pwm]
 //                      [--reles] [--sin-polaridad]
 //                      [--sin-mdns]
 //                      [--datos DIR] [--fabrica] [--sin-persistencia] [--clave-ota CLAVE]
@@ -13,6 +13,8 @@
 // Levanta una o varias estaciones simuladas con la API de docs/api.md y las anuncia
 // por mDNS (`_setops._tcp`) para que la web las descubra sola.
 
+import { IDS_SONDAS_SUELO, PINES_ADC1 } from "../src/lib/api-estacion/suelo";
+import type { DondeSonda } from "./suelo";
 import { rmSync } from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
@@ -153,6 +155,14 @@ Uso: npm run simulador -- [opciones]
                       También lo hace --sin-maximos-clima.
   --sin-bh1750        Imita un firmware anterior al 0.35.0: sin la capacidad «bh1750» (el sensor
                       de luz no sale aunque esté conectado). También lo hace --sin-luz-regulable.
+  --sonda-suelo PIN   La primera estación lleva una sonda de humedad del suelo en ese GPIO del
+                      ADC1 (32, 33, 34, 35, 36 o 39), si no tiene otra composición guardada. Dos
+                      veces, dos sondas. La tierra se seca unos 10 puntos al día, más deprisa con
+                      luz y con calor («regar» la moja).
+  --suelo-sin-calibrar
+                      Las sondas de suelo arrancan sin calibrar, como en una placa nueva.
+  --sin-suelo         Imita un firmware anterior al 0.36.0: sin la capacidad «suelo» ni
+                      /api/calibracion/suelo. También lo hace --sin-bh1750.
   --sin-atomizadores  La primera estación arranca sin los dos atomizadores de siempre (si no
                       tiene otra composición guardada): «instalada: false», motivo
                       «no_instalado», sus GPIO 25 y 26 libres, y sin ráfagas ni autoajuste
@@ -245,6 +255,9 @@ Mientras corre, escribe en la terminal:
   f calor / r calor   el sustrato se calienta 12 °C por encima del aire, o vuelve a 2,5 °C
   f luz / r luz       suelta o conecta el sensor de luz (con --sensor-luz)
   f foco / r foco     funde los focos (su salida sigue encendida) o los cambia
+  f suelo / r suelo   suelta o conecta las sondas de humedad del suelo (con --sonda-suelo)
+  regar               moja la tierra (90 %)
+  suelo aire / suelo agua / suelo tierra  dónde están las sondas, para calibrarlas
   f claridad / r claridad  entra luz de fuera en la caja (400 lx) o deja de entrar
 `;
 
@@ -287,6 +300,9 @@ const { values } = parseArgs({
     "sin-maximos-clima": { type: "boolean", default: false },
     "sin-luz-regulable": { type: "boolean", default: false },
     "sin-bh1750": { type: "boolean", default: false },
+    "sonda-suelo": { type: "string", multiple: true, default: [] },
+    "suelo-sin-calibrar": { type: "boolean", default: false },
+    "sin-suelo": { type: "boolean", default: false },
     "sin-atomizadores": { type: "boolean", default: false },
     "sin-ventilador": { type: "boolean", default: false },
     "sin-scd40": { type: "boolean", default: false },
@@ -400,6 +416,16 @@ if (values["sesgo-sustrato"] !== undefined) {
   }
 }
 
+const pinesSuelo = (values["sonda-suelo"] as string[]).map(Number);
+if (
+  pinesSuelo.length > IDS_SONDAS_SUELO.length ||
+  new Set(pinesSuelo).size !== pinesSuelo.length ||
+  pinesSuelo.some((p) => !(PINES_ADC1 as readonly number[]).includes(p))
+) {
+  throw new Error(`--sonda-suelo: hasta dos, cada una en un GPIO distinto de ${PINES_ADC1.join(", ")}`);
+}
+const sondasSuelo = Object.fromEntries(pinesSuelo.map((pin, i) => [IDS_SONDAS_SUELO[i], pin]));
+
 /** `1d 02:03:04` del reloj de la simulación. */
 function horaSimulada(reloj_s: number): string {
   const dos = (n: number) => String(Math.floor(n)).padStart(2, "0");
@@ -451,6 +477,8 @@ for (const [i, nombre] of conjunto ? [] : nombres.entries()) {
     ? undefined
     : path.resolve(values.datos, `${nombre}.composicion.json`);
   if (archivoComposicion && values.fabrica) rmSync(archivoComposicion, { force: true });
+  const archivoSuelo = values["sin-persistencia"] ? undefined : path.resolve(values.datos, `${nombre}.suelo.json`);
+  if (archivoSuelo && values.fabrica) rmSync(archivoSuelo, { force: true });
   const salidasExtra = (values["salida-extra"] as string[]).map((texto) => {
     const [id, funcion, pin] = texto.split(":");
     if (!id || !funcion || !/^\d+$/.test(pin ?? "")) {
@@ -470,6 +498,7 @@ for (const [i, nombre] of conjunto ? [] : nombres.entries()) {
     archivoAjustes,
     archivoServicio,
     archivoComposicion,
+    archivoSuelo,
     fueraDeServicio: values["fuera-de-servicio"] && i === nombres.length - 1,
     nombre,
     puerto: puertoBase + i,
@@ -504,6 +533,8 @@ for (const [i, nombre] of conjunto ? [] : nombres.entries()) {
     sinMaximosClima: values["sin-maximos-clima"],
     sinLuzRegulable: values["sin-luz-regulable"],
     sinBh1750: values["sin-bh1750"],
+    sinSuelo: values["sin-suelo"],
+    sueloSinCalibrar: values["suelo-sin-calibrar"],
     // Lo que no lleva la primera caja, como --sin-calentador y --salida-extra.
     ...(i === 0
       ? {
@@ -513,7 +544,7 @@ for (const [i, nombre] of conjunto ? [] : nombres.entries()) {
         }
       : {}),
     flotadorRoto: values["flotador-roto"],
-    ...(i === 0 ? { salidasExtra: [...(montada?.salidasExtra ?? []), ...salidasExtra] } : {}),
+    ...(i === 0 ? { salidasExtra: [...(montada?.salidasExtra ?? []), ...salidasExtra], sondasSuelo } : {}),
     ...(i === 0 && sesgoSht45 ? { sesgoSht45 } : {}),
     ...(i === 0 && sesgoSustrato_c !== undefined ? { sesgoSustrato_c } : {}),
     claveOta,
@@ -604,10 +635,19 @@ process.stdin.on("data", (linea: string) => {
     for (const sim of enMarcha) sim.estacion.reiniciar(motivo);
     return console.log(`reiniciadas por ${motivo}`);
   }
-  const m = /^\s*([fr])\s+(sht45|scd40|agua|puerta|bus|sustrato|calor|luz|foco|claridad)\s*$/.exec(linea);
+  if (/^\s*regar\s*$/.test(linea)) {
+    for (const sim of enMarcha) sim.estacion.suelo.regar();
+    return console.log("tierra regada");
+  }
+  const donde = /^\s*suelo\s+(aire|agua|tierra)\s*$/.exec(linea);
+  if (donde) {
+    for (const sim of enMarcha) sim.estacion.suelo.poner(donde[1] as DondeSonda);
+    return console.log(`sondas de suelo: ${donde[1]}`);
+  }
+  const m = /^\s*([fr])\s+(sht45|scd40|agua|puerta|bus|sustrato|calor|luz|foco|claridad|suelo)\s*$/.exec(linea);
   if (!m) {
     return console.log(
-      "Órdenes: f sht45 | f scd40 | f agua | f puerta | f bus | f sustrato | f calor | f luz | f foco | f claridad | r sht45 | r scd40 | r agua | r puerta | r bus | r sustrato | r calor | r luz | r foco | r claridad | reinicio [motivo]",
+      "Órdenes: f sht45 | f scd40 | f agua | f puerta | f bus | f sustrato | f calor | f luz | f foco | f claridad | r sht45 | r scd40 | r agua | r puerta | r bus | r sustrato | r calor | r luz | r foco | r claridad | f suelo | r suelo | regar | suelo aire|agua|tierra | reinicio [motivo]",
     );
   }
   if (m[2] === "agua") {
@@ -628,6 +668,10 @@ process.stdin.on("data", (linea: string) => {
   if (m[2] === "luz") {
     for (const sim of enMarcha) sim.estacion.fallarLuz(m[1] === "f");
     return console.log(m[1] === "f" ? "sensor de luz suelto" : "sensor de luz conectado");
+  }
+  if (m[2] === "suelo") {
+    for (const sim of enMarcha) for (const id of IDS_SONDAS_SUELO) sim.estacion.suelo.averiar(id, m[1] === "f" ? "sin_respuesta" : null);
+    return console.log(m[1] === "f" ? "sondas de suelo sueltas" : "sondas de suelo conectadas");
   }
   if (m[2] === "foco") {
     for (const sim of enMarcha) sim.estacion.focoFundido = m[1] === "f";

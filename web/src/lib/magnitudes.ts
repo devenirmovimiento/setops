@@ -1,5 +1,5 @@
 // El registro de magnitudes: todo lo que la web mide o calcula de una caja (humedad,
-// temperatura, CO₂, VPD, punto de rocío, sustrato, micelio, luz), una entrada cada una. De aquí
+// temperatura, CO₂, VPD, punto de rocío, sustrato, micelio, luz, suelo), una entrada cada una. De aquí
 // salen las listas del histórico, las gráficas, las tarjetas, las reglas, las alertas de
 // consigna, los CSV, las métricas de Prometheus, /api/v1 y las entidades de Home Assistant: no
 // se vuelven a escribir a mano en esos módulos (tests/magnitudes.test.ts). Cómo se añade una:
@@ -11,14 +11,14 @@
 //
 // Sin React, sin Node y sin base de datos: vale en el servidor y en el navegador.
 
-import { luzMedida, temperaturaSustrato, type CAPACIDADES, type Consignas, type EstadoEstacion } from "./api-estacion/tipos";
+import { humedadSueloMedida, luzMedida, temperaturaSustrato, type CAPACIDADES, type Consignas, type EstadoEstacion } from "./api-estacion/tipos";
 import { maximoDe } from "./api-estacion/consignas";
 import type { NombreColor } from "./paleta";
 
 /** La pieza que mide una magnitud y que una caja puede no llevar. */
 export interface SensorMagnitud {
   /** Su grupo en `sensores` de `GET /api/estado`. */
-  id: "scd40" | "sustrato" | "bh1750";
+  id: "scd40" | "sustrato" | "bh1750" | "suelo_1" | "suelo_2";
   /** Cómo se dice que falta: «no lleva sensor de CO₂». */
   nombre: string;
   /**
@@ -31,6 +31,8 @@ export interface SensorMagnitud {
 const SCD40: SensorMagnitud = { id: "scd40", nombre: "sensor de CO₂", capacidad: null };
 const SONDA_SUSTRATO: SensorMagnitud = { id: "sustrato", nombre: "sonda del sustrato", capacidad: "sustrato" };
 const SENSOR_LUZ: SensorMagnitud = { id: "bh1750", nombre: "sensor de luz", capacidad: "bh1750" };
+const SONDA_SUELO_1: SensorMagnitud = { id: "suelo_1", nombre: "sonda de humedad del suelo", capacidad: "suelo" };
+const SONDA_SUELO_2: SensorMagnitud = { id: "suelo_2", nombre: "segunda sonda de humedad del suelo", capacidad: "suelo" };
 
 /** La consigna de una magnitud, por sus columnas de `lecturas`. */
 export type ConsignaMagnitud =
@@ -67,7 +69,7 @@ export interface DefinicionMagnitud {
    */
   csv: { columna: string; alFinal: boolean };
   /** Su sitio en /api/v1 (`<grupo>.<campo>` del detalle), con los decimales a que se redondea y si va en el resumen de la lista. */
-  api: { grupo: "control" | "sustrato" | "luz"; campo: string; decimales?: number; enResumen: boolean } | null;
+  api: { grupo: "control" | "sustrato" | "luz" | "suelo_1" | "suelo_2"; campo: string; decimales?: number; enResumen: boolean } | null;
   prometheus: { nombre: `setops_${string}`; ayuda: string } | null;
   /** Su entidad de Home Assistant (paquete REST y MQTT); su valor sale de `api`. `enTarjeta`: va en la tarjeta de ejemplo. */
   homeAssistant: { clave: string; nombre: string; clase: string; enTarjeta: boolean } | null;
@@ -227,6 +229,43 @@ export const REGISTRO_MAGNITUDES = {
     regla: { nombre: "Luz medida", decimales: 0, margen: 50 },
     tarjeta: null,
   },
+  // Las dos sondas capacitivas, en % de su calibración (0, al aire; 100, en agua). Solo informan.
+  suelo_1: {
+    titulo: "Humedad del suelo",
+    corto: "Suelo",
+    unidad: "%",
+    decimales: 1,
+    minimoRango: 10,
+    color: null,
+    columna: "suelo_1_pct",
+    consigna: { tipo: "ninguna" },
+    plausible: { minimo: 0, maximo: 100 },
+    sensor: SONDA_SUELO_1,
+    csv: { columna: "suelo_1_pct", alFinal: true },
+    api: { grupo: "suelo_1", campo: "humedad_pct", enResumen: false },
+    prometheus: { nombre: "setops_suelo_1_humedad_pct", ayuda: "Humedad del suelo de la sonda 1, en % de su calibración." },
+    homeAssistant: { clave: "humedad_suelo", nombre: "humedad del suelo", clase: "moisture", enTarjeta: true },
+    regla: { nombre: "Humedad del suelo", decimales: 0, margen: 2 },
+    tarjeta: null,
+  },
+  suelo_2: {
+    titulo: "Humedad del suelo 2",
+    corto: "Suelo 2",
+    unidad: "%",
+    decimales: 1,
+    minimoRango: 10,
+    color: null,
+    columna: "suelo_2_pct",
+    consigna: { tipo: "ninguna" },
+    plausible: { minimo: 0, maximo: 100 },
+    sensor: SONDA_SUELO_2,
+    csv: { columna: "suelo_2_pct", alFinal: true },
+    api: { grupo: "suelo_2", campo: "humedad_pct", enResumen: false },
+    prometheus: { nombre: "setops_suelo_2_humedad_pct", ayuda: "Humedad del suelo de la sonda 2, en % de su calibración." },
+    homeAssistant: { clave: "humedad_suelo_2", nombre: "humedad del suelo 2", clase: "moisture", enTarjeta: true },
+    regla: { nombre: "Humedad del suelo 2", decimales: 0, margen: 2 },
+    tarjeta: null,
+  },
 } as const satisfies Record<string, DefinicionMagnitud>;
 
 // ------------------------------------------------------------ claves y columnas
@@ -371,6 +410,8 @@ export function medidasDe(estado: Pick<EstadoEstacion, "control" | "sensores">):
     // Solo si la sonda está bien: nunca su último valor.
     sustrato: temperaturaSustrato(estado),
     luz: luzMedida(estado),
+    suelo_1: humedadSueloMedida(estado, "suelo_1"),
+    suelo_2: humedadSueloMedida(estado, "suelo_2"),
   };
 }
 

@@ -428,6 +428,59 @@ Respuesta calibrar_co2(const Peticion& peticion, Entorno& entorno) {
   return {200, serializar(respuesta), ""};
 }
 
+Respuesta respuesta_calibracion_suelo(const CalibracionesSuelo& calibraciones) {
+  return {200, serializar_calibraciones(calibraciones), ""};
+}
+
+// PUT /api/calibracion/suelo. Pide siempre la contraseña de actualización, antes de mirar el
+// cuerpo: una calibración falsa da por mojada una tierra seca, y al revés.
+Respuesta calibrar_suelo(const Peticion& peticion, Entorno& entorno) {
+  if (entorno.clave_actualizacion.empty()) {
+    return respuesta_error(403, "calibracion_protegida",
+                           "Esta estación no tiene contraseña de actualización: ponle una en el "
+                           "portal para poder calibrar sus sondas de humedad del suelo");
+  }
+  std::string clave;
+  bool hay_clave = peticion.tiene_autorizacion && token_bearer(peticion.autorizacion, clave);
+  // Se compara aunque no haya clave, para que los dos rechazos tarden lo mismo.
+  bool coincide = iguales_tiempo_constante(entorno.clave_actualizacion, clave);
+  if (!hay_clave || !coincide) {
+    Respuesta respuesta = respuesta_error(
+        401, "no_autorizado",
+        "Falta la contraseña de actualización o no es correcta; no se ha calibrado nada");
+    respuesta.autenticar = "Bearer";
+    return respuesta;
+  }
+  JsonDocument documento;
+  Respuesta error;
+  if (!leer_objeto_json(peticion, documento, error)) return error;
+
+  CalibracionesSuelo nuevas;
+  std::vector<DetalleError> errores;
+  if (!combinar_calibraciones(*entorno.calibraciones_suelo, documento.as<JsonObjectConst>(), nuevas,
+                              errores)) {
+    return respuesta_error(422, "calibracion_invalida",
+                           "La calibración no vale; no se ha cambiado nada", errores);
+  }
+  const Instantanea foto = entorno.instantanea();
+  for (int i = 0; i < MAX_SONDAS_SUELO; i++) {
+    // Borrar la de una sonda que ya no está sí se puede.
+    if (nuevas.sondas[i].hecha() && nuevas.sondas[i] != entorno.calibraciones_suelo->sondas[i] &&
+        !foto.suelo[i].instalada()) {
+      return respuesta_error(409, "no_instalado",
+                             std::string("Esta caja no lleva la sonda ") + IDS_SONDAS_SUELO[i] +
+                                 "; no se ha calibrado nada");
+    }
+  }
+  if (nuevas != *entorno.calibraciones_suelo) {
+    if (!entorno.guardar_calibraciones_suelo || !entorno.guardar_calibraciones_suelo(nuevas)) {
+      return error_al_guardar(entorno, "No se pudo guardar la calibración; sigue la anterior");
+    }
+    *entorno.calibraciones_suelo = nuevas;
+  }
+  return respuesta_calibracion_suelo(nuevas);
+}
+
 // Lee `duracion_s` del cuerpo: obligatorio, entero y dentro de rango. Cualquier otro campo
 // es un error.
 bool leer_duracion_pausa(JsonObjectConst cuerpo, uint32_t& duracion_s,
@@ -1160,6 +1213,16 @@ Respuesta atender(const Peticion& peticion, Entorno& entorno) {
   if (ruta == "/api/calibracion/co2") {
     if (metodo != "POST") return metodo_no_permitido("POST", "Esta ruta solo admite POST");
     return calibrar_co2(peticion, entorno);
+  }
+  if (ruta == "/api/calibracion/suelo") {
+    if (metodo != "GET" && metodo != "PUT") {
+      return metodo_no_permitido("GET, PUT", "Esta ruta solo admite GET y PUT");
+    }
+    if (entorno.calibraciones_suelo == nullptr || !entorno.instantanea) {
+      return respuesta_error(503, "ocupado", "La estación está arrancando; reintenta en unos segundos");
+    }
+    if (metodo == "GET") return respuesta_calibracion_suelo(*entorno.calibraciones_suelo);
+    return calibrar_suelo(peticion, entorno);
   }
   if (ruta == "/api/pausa") {
     if (metodo != "POST" && metodo != "DELETE") {

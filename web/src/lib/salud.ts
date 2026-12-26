@@ -14,6 +14,7 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import { ORIGEN_BH1750, ORIGEN_BUS, ORIGEN_SUSTRATO } from "./api-estacion/tipos";
+import type { IdSondaSuelo } from "./api-estacion/suelo";
 import { textoMotivo } from "./arranques";
 import { db as dbCompartida } from "./db";
 import { listarEstaciones, type Estacion } from "./estaciones";
@@ -76,14 +77,16 @@ export function huecosDe(filas: readonly FilaSensor[], hasta_s: number, minimo_s
   return huecos.sort((a, b) => b.duracion_s - a.duracion_s || a.desde - b.desde);
 }
 
-/** Sensores cuya salud se sigue: los dos que regulan y los opcionales, la sonda del sustrato y el de luz. */
-export type IdSensorSalud = "sht45" | "scd40" | typeof ORIGEN_SUSTRATO | typeof ORIGEN_BH1750;
+/** Sensores cuya salud se sigue: los dos que regulan y los opcionales: la sonda del sustrato, el de luz y las de suelo. */
+export type IdSensorSalud = "sht45" | "scd40" | typeof ORIGEN_SUSTRATO | typeof ORIGEN_BH1750 | IdSondaSuelo;
 
 export const NOMBRES_SENSOR_SALUD: Record<IdSensorSalud, string> = {
   sht45: "SHT45",
   scd40: "SCD40",
   sustrato: "Sonda del sustrato",
   bh1750: "Sensor de luz",
+  suelo_1: "Humedad del suelo 1",
+  suelo_2: "Humedad del suelo 2",
 };
 
 export interface SaludSensor {
@@ -363,6 +366,8 @@ export interface OpcionesSalud {
   sustratoInstalado?: boolean | null;
   /** Lo mismo del sensor de luz. */
   luzInstalado?: boolean | null;
+  /** Y de las sondas de humedad del suelo: las que lleva la caja. */
+  sueloInstaladas?: readonly IdSondaSuelo[];
   /**
    * `false` si la caja declara que no lleva SCD40: si tiene datos de cuando lo llevaba, su
    * periodo acaba en el último; si no, no sale.
@@ -419,10 +424,11 @@ export function leerSalud(estacionId: number, opciones: OpcionesSalud = {}): Sal
   const filas = db
     .prepare(
       `SELECT ts, humedad_pct IS NOT NULL OR temperatura_c IS NOT NULL AS sht45, co2_ppm IS NOT NULL AS scd40,
-              sustrato_c IS NOT NULL AS sustrato, luz_lux IS NOT NULL AS bh1750
+              sustrato_c IS NOT NULL AS sustrato, luz_lux IS NOT NULL AS bh1750,
+              suelo_1_pct IS NOT NULL AS suelo_1, suelo_2_pct IS NOT NULL AS suelo_2
          FROM lecturas WHERE estacion_id = ? AND ts > ? AND ts <= ? ORDER BY ts`,
     )
-    .all(estacionId, desde, hasta) as unknown as { ts: number; sht45: number; scd40: number; sustrato: number; bh1750: number }[];
+    .all(estacionId, desde, hasta) as unknown as { ts: number; sht45: number; scd40: number; sustrato: number; bh1750: number; suelo_1: number; suelo_2: number }[];
   const filasDe = (campo: "sht45" | "scd40" | "sustrato"): FilaSensor[] => filas.map((f) => ({ ts: f.ts, valida: f[campo] === 1 }));
   const sensores: SaludSensor[] = [
     saludDeSensor("sht45", filasDe("sht45"), hasta, cuentas.get("sht45")),
@@ -433,12 +439,14 @@ export function leerSalud(estacionId: number, opciones: OpcionesSalud = {}): Sal
   else if (ultimaCo2 >= 0) {
     sensores.push(saludDeSensor("scd40", filasDe("scd40").slice(0, ultimaCo2 + 1), filas[ultimaCo2].ts, cuentas.get("scd40")));
   }
-  // La sonda del sustrato y el sensor de luz son opcionales: solo cuentan desde su primer dato
+  // La sonda del sustrato, el sensor de luz y las de suelo son opcionales: solo cuentan desde su primer dato
   // y, si la caja ya no los lleva (o no se sabe), hasta el último. Sin ningún dato en el
   // periodo, no salen.
   for (const [id, instalado] of [
     [ORIGEN_SUSTRATO, opciones.sustratoInstalado],
     [ORIGEN_BH1750, opciones.luzInstalado],
+    ["suelo_1", opciones.sueloInstaladas?.includes("suelo_1")],
+    ["suelo_2", opciones.sueloInstaladas?.includes("suelo_2")],
   ] as const) {
     const primera = filas.findIndex((f) => f[id] === 1);
     if (primera < 0) continue;
@@ -493,7 +501,7 @@ export function saludDeLaPlaca(estacionId: number, opciones: Omit<OpcionesSalud,
   const db = opciones.db ?? dbCompartida();
   let porEstacion = cache.get(db);
   if (!porEstacion) cache.set(db, (porEstacion = new Map()));
-  const clave = `${estacionId}:${String(opciones.sustratoInstalado ?? null)}:${String(opciones.luzInstalado ?? null)}:${String(opciones.scd40Instalado ?? null)}`;
+  const clave = `${estacionId}:${String(opciones.sustratoInstalado ?? null)}:${String(opciones.luzInstalado ?? null)}:${(opciones.sueloInstaladas ?? []).join("+")}:${String(opciones.scd40Instalado ?? null)}`;
   const ahora = Date.now();
   const guardada = porEstacion.get(clave);
   if (guardada && guardada.caduca > ahora) return guardada.salud;

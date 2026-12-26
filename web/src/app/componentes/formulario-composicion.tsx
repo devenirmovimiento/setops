@@ -32,7 +32,8 @@ import {
   salidasConPwm,
   type AlcanceComposicion,
 } from "@/lib/api-estacion/composicion";
-import { NOMBRES_FUNCION, nombreSalida, type ComposicionEstacion, type DetalleError, type FuncionConocida } from "@/lib/api-estacion/tipos";
+import { IDS_SONDAS_SUELO } from "@/lib/api-estacion/suelo";
+import { NOMBRES_FUNCION, nombreSalida, nombreSondaSuelo, type ComposicionEstacion, type DetalleError, type FuncionConocida } from "@/lib/api-estacion/tipos";
 import { cargasDeFuncion, piezaCarga, piezaConmutador, textoConsumo, TEXTO_PINES } from "@/lib/componentes/catalogo";
 import type { PiezaMontada } from "@/lib/composicion";
 import {
@@ -42,6 +43,7 @@ import {
   modeloDeValores,
   opcionesDe,
   pinesElegibles,
+  pinesElegiblesSuelo,
   salidaAusente,
   salidasSinDeclarar,
   regulacionDe,
@@ -606,7 +608,35 @@ export function FormularioComposicion({
                 </select>
               </Campo>
             ))}
+            {valores.suelo
+              ? IDS_SONDAS_SUELO.map((id) => {
+                  const campo = `sensores.${id}.pin`;
+                  const pin = valores.suelo![id];
+                  return (
+                    <Campo key={id} etiqueta={nombreSondaSuelo(id)} className={errorDe(campo).length ? "invalido" : undefined}>
+                      <select
+                        id={`composicion-pin-${id}`}
+                        name={`pin_${id}`}
+                        value={pin === null ? "" : String(pin)}
+                        onChange={(e) =>
+                          setValores((v) => ({ ...v, suelo: { ...v.suelo!, [id]: e.target.value === "" ? null : Number(e.target.value) } }))
+                        }
+                        aria-invalid={errorDe(campo).length > 0 || undefined}
+                        aria-describedby={errorDe(campo).length ? "composicion-errores" : undefined}
+                      >
+                        <OpcionesPin pines={pinesElegiblesSuelo(pin, valores)} vacia="No la lleva" />
+                      </select>
+                    </Campo>
+                  );
+                })
+              : null}
           </div>
+          {valores.suelo ? (
+            <p className="ayuda" data-ayuda-suelo>
+              Las sondas de humedad del suelo son analógicas: solo valen los GPIO 32 a 36 y el 39. Al poner una, calíbrala en
+              «Mantenimiento».
+            </p>
+          ) : null}
           {valores.ausentes ? (
             <CampoCasilla
               etiqueta="La caja lleva sensor de CO₂ (SCD40)"

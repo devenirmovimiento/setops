@@ -2006,7 +2006,9 @@ está instalado), y los datos secundarios del momento: temperatura y HR del SCD4
 estaba bien), `wifi_rssi_dbm`, `uptime_s` y, si la caja lleva sonda en el sustrato
 (`sensores.sustrato`, capacidad `sustrato`), su temperatura en `sustrato_c` (vacía sin
 sonda o con la sonda caída: nunca su último valor); con sensor de luz (`sensores.bh1750`,
-capacidad `bh1750`), igual en `luz_lux` (migración 61). Las lecturas anteriores a estas columnas
+capacidad `bh1750`), igual en `luz_lux` (migración 61), y con sondas de humedad del suelo
+(`sensores.suelo_1` y `suelo_2`, capacidad `suelo`), en `suelo_1_pct` y `suelo_2_pct` (migración
+62; vacías también sin calibrar). Las lecturas anteriores a estas columnas
 las tienen vacías. Las salidas añadidas (capacidad `salidas_extra`) guardan la suya aparte,
 en `actividad_salidas` (migración 39). El histórico promedia la actividad en los mismos cubos que las
 lecturas y la dibuja en franjas bajo cada gráfica: las añadidas, bajo la de lo que mueven
@@ -2291,8 +2293,8 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   `origen` va vacía en las lecturas normales y dice `placa` en las recuperadas
   del historial de la estación (arriba). Las últimas son `sustrato_c`, la temperatura de la
   sonda del sustrato (vacía si la caja no la lleva), y `hr_maxima_pct` y `t_maxima_c`, los
-  máximos que ventilan de ese minuto (vacías sin máximo), y `luz_lux`, la luz medida (vacía en
-  las cajas sin sensor de luz); van al final para no mover las
+  máximos que ventilan de ese minuto (vacías sin máximo), `luz_lux`, la luz medida (vacía en
+  las cajas sin sensor de luz), y `suelo_1_pct` y `suelo_2_pct`, la humedad del suelo de cada sonda; van al final para no mover las
   columnas de quien ya lee el CSV por posición. Detrás, si la caja tiene salidas añadidas con
   actividad en esos días, una columna `<id>_on` por cada una (`atomizador_c_on`, `luz_on`…, de
   `actividad_salidas`); sin ellas, la cabecera es la de siempre.
@@ -2340,7 +2342,8 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   `estacion` y `coste` (el de las salidas con precio).
 - **Resúmenes por hora** (tabla `lecturas_hora`): al cerrar cada hora, el recolector la
   resume por estación con la media, el mínimo y el máximo de HR, CO₂, temperatura y
-  temperatura del sustrato (columnas `sustrato_c_*`, migración 18) y luz (`luz_lux_*`), la
+  temperatura del sustrato (columnas `sustrato_c_*`, migración 18), luz (`luz_lux_*`) y humedad del suelo (`suelo_1_pct_*` y
+  `suelo_2_pct_*`), la
   media de las consignas y de las fracciones de actividad, y cuántas lecturas con dato
   entraron en cada media (para combinar horas sin sesgo). Las salidas añadidas se resumen a la
   vez en `actividad_salidas_hora`, y la retención borra sus minutos igual (solo de horas ya
@@ -2528,7 +2531,10 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   (caja abierta y ventilada al aire exterior varios minutos; los pasos, plegados en
   «Cómo calibrar, paso a paso» hasta que se va a calibrar; detalle en
   `docs/hardware.md`, «Altitud y calibración del CO₂»), pide la referencia en ppm (420
-  por defecto, de 400 a 2000) y no envía nada sin marcar la casilla de confirmación. Los
+  por defecto, de 400 a 2000) y no envía nada sin marcar la casilla de confirmación. Las sondas
+  de humedad del suelo se calibran en «Mantenimiento», «Humedad del suelo» (solo sale si la caja
+  lleva alguna): el asistente mide al aire, mide en agua y guarda los dos puntos con la contraseña
+  de actualización; hasta ese último paso no cambia nada en la placa. Los
   Con la capacidad `composicion` (firmware 0.21.0) lo que conmuta cada salida, su polaridad y
   sus pines no están aquí: «Instalación» enlaza a la subsección **«Placa y composición»** (abajo).
   «Potencia del ventilador» se desactiva, con la explicación, si su conmutador no admite PWM
@@ -3940,7 +3946,7 @@ periodo en el explorador de gráficas», con su caja y su rango puestos) y desde
   en vez de dar error. `GET /graficas/exportar.csv` con los mismos parámetros descarga lo
   que se ve: una fila por caja e instante, con `fecha_hora` (ISO 8601 con el desfase de la
   zona), `estacion` y una columna por magnitud (`humedad_pct`, `temperatura_c`, `co2_ppm`,
-  `vpd_kpa`, `punto_rocio_c`, `sustrato_c`, `luz_lux`, `atomizador_a_pct`…, y `salida_<id>_pct` por cada
+  `vpd_kpa`, `punto_rocio_c`, `sustrato_c`, `luz_lux`, `suelo_1_pct`, `suelo_2_pct`, `atomizador_a_pct`…, y `salida_<id>_pct` por cada
   salida añadida elegida, vacía en la caja que no la tiene), a la resolución de la
   página (la cabecera `X-Setops-Resolucion` la dice). Cada gráfica se descarga además como
   **PNG o SVG** con «Descargar la imagen: PNG · SVG» debajo: la imagen lleva su título, su leyenda y
@@ -4057,7 +4063,7 @@ cada mes, según lo largo del tramo.
 ### Cómo añadir una magnitud
 
 Todo lo que la web mide o calcula de una caja (humedad, temperatura, CO₂, VPD, punto de rocío,
-sustrato, micelio, luz) tiene una entrada en `REGISTRO_MAGNITUDES` (`src/lib/magnitudes.ts`): nombre,
+sustrato, micelio, luz, humedad del suelo) tiene una entrada en `REGISTRO_MAGNITUDES` (`src/lib/magnitudes.ts`): nombre,
 unidad, decimales, color, columna de la base, consigna, rango plausible, sensor del que depende y
 cómo se llama en los CSV, en Prometheus, en `/api/v1` y en Home Assistant. De ahí salen el
 histórico y sus resúmenes por hora, el explorador, las tarjetas, las condiciones de las reglas,
@@ -4378,9 +4384,9 @@ dice lo mismo con palabras. Cada alerta tiene uno de cuatro estados:
   Solo se callan las reglas que **nunca son graves**: `humedad`, `temperatura`, `co2`,
   `tiempo_maximo`, `reinicios_repetidos`, `sensor_congelado`, `sensores_discrepan`,
   `co2_no_baja`, `wifi_debil`, `sustrato_caliente`, `atomizadores_forzados`, `sin_hora`,
-  `luz_cortada`, `luz_no_medida` y `luz_inesperada`.
+  `luz_cortada`, `luz_no_medida`, `luz_inesperada` y `suelo_seco`.
   **No se pueden callar** `desconectada`, `bomba_bloqueada` ni `reinicio` (graves),
-  `fallo_sensor` (grave salvo en la sonda del sustrato y el sensor de luz, y se calla la regla entera) ni
+  `fallo_sensor` (grave salvo en la sonda del sustrato, el sensor de luz y las sondas de humedad del suelo, y se calla la regla entera) ni
   `mantenimiento` (se quita apuntándolo o con su recordatorio); el botón no sale en ellas y
   `callarRegla` las rechaza aunque el formulario venga manipulado. Y aunque alguien escriba
   la fila a mano en la base, el motor no la tiene en cuenta. Callar no resuelve la alerta a
@@ -4418,6 +4424,7 @@ dice lo mismo con palabras. Cada alerta tiene uno de cuatro estados:
 | Sustrato caliente (`sustrato_caliente`) | la sonda del sustrato (`sensores.sustrato`, solo en las cajas que la llevan) pasa de 30 °C durante 30 min seguidos: el micelio se calienta al colonizar aunque el aire esté en consigna. Gravedad «aviso». Sin sonda o con la sonda caída no hay veredicto (ni salta ni se resuelve); con la caja fuera de servicio no salta y se resuelve lo activo | baja a 30 °C o menos | `SETOPS_ALERTA_SUSTRATO_C` (30) y `SETOPS_ALERTA_SUSTRATO_MIN` (30) |
 | Luz encendida que no se mide (`luz_no_medida`) | en una caja con sensor de luz (`sensores.bh1750`), alguna luz lleva 15 min seguidos encendida y se miden menos de 100 lx: foco fundido, cable, relé o el sensor tapado. Gravedad «aviso». Con todas las encendidas por debajo del 20 % de brillo (amanece o atardece), con el sensor caído o en pausa no hay veredicto. De noche tampoco: sigue activa hasta que se vuelva a medir luz, en vez de saltar otra vez cada día. Si la luz está apagada por falta de hora o por temperatura, avisan `sin_hora` y `luz_cortada` | se mide luz con ella encendida; también si la caja deja de llevar el sensor o la luz, o queda fuera de servicio | `SETOPS_ALERTA_LUZ_MEDIDA_MIN` (15; `no` apaga esta y la siguiente) y `SETOPS_ALERTA_LUZ_LUX` (100; también es el umbral de las horas de luz del día) |
 | Luz medida con la luz apagada (`luz_inesperada`) | la contraria: todas las luces de la caja llevan 15 min apagadas y se miden 100 lx o más: relé pegado o luz de fuera. Gravedad «aviso». En pausa de mantenimiento no cuenta (la caja está abierta). Si en la tuya entra luz de la habitación, sube el umbral o cállala en esa caja | se deja de medir luz con ellas apagadas, o por lo mismo que la anterior | las mismas |
+| Suelo seco (`suelo_seco`, clave la sonda) | la humedad del suelo de una sonda calibrada (`sensores.suelo_1` o `suelo_2`) lleva 30 min por debajo del 30 %: toca regar a mano. Gravedad «aviso». Con la sonda en fallo no hay veredicto (ni salta ni se resuelve): eso es un `fallo_sensor` | sube 3 puntos por encima del umbral; también si la caja deja de llevar la sonda, se borra su calibración o queda fuera de servicio | `SETOPS_ALERTA_SUELO_PCT` (30) y `SETOPS_ALERTA_SUELO_MIN` (30) |
 | WiFi débil (`wifi_debil`) | `wifi_rssi_dbm` lleva 30 min seguidos por debajo de −80 dBm | vuelve a −80 dBm o más | `SETOPS_ALERTA_WIFI_MIN` (30) |
 | Atomizadores forzados (`atomizadores_forzados`) | en las últimas 3 h los atomizadores (todos, también los añadidos: se suman sus minutos) han estado encendidos más del doble que la mediana de esas mismas 3 h en los 7 días anteriores con la misma consigna de humedad (`hr_objetivo_pct`): aviso temprano de depósito bajo o de fuga de humedad. Hacen falta al menos 3 días comparables y 10 min de atomizador en las 3 h | dejan de pasar del doble, o cambia la consigna | `SETOPS_ALERTA_ATOMIZADORES_VECES` (2; es el factor, no minutos, y tiene que ser mayor que 1) |
 | Mantenimiento (`mantenimiento`, clave el tipo: `deposito`, `filtro`, `discos`, `calibracion_co2` o `limpieza`) | el uso desde el último mantenimiento de ese tipo pasa su recordatorio (ver «Mantenimiento» en «Panel e histórico»); gravedad «aviso», sin espera. Sale de lo guardado y de la fecha, no del estado en vivo: se evalúa aunque la estación no responda o esté fuera de servicio, como mucho una vez por minuto y estación | se pulsa «Hecho hoy» en esa tarea (se resuelve al momento), o el recordatorio sube o se quita | `SETOPS_MANTENIMIENTO_FILTRO_H` (500), `SETOPS_MANTENIMIENTO_DISCOS_H` (3000), `SETOPS_MANTENIMIENTO_CALIBRACION_DIAS` (180), `SETOPS_MANTENIMIENTO_LIMPIEZA_DIAS` (30); el depósito, por caja |
@@ -4696,7 +4703,7 @@ estación»); no tiene pestaña ni entrada propia en la barra.
 - Sus bloques (con todo el detalle): **Chip, red y diagnóstico** (`#placa`, en la
   subsección «Diagnóstico»): lo de `GET /api/placa` (chip, red) y el diagnóstico de `/api/estado` (último reinicio, memoria libre y retraso del
   lazo) y los pines ocupados. **Sensores**: una fila por sensor
-  (SHT45, SCD40, nivel del depósito, sonda del sustrato y, si la placa lo ha encontrado, el de luz) con si está configurado, si se ha
+  (SHT45, SCD40, nivel del depósito, sonda del sustrato, si la placa lo ha encontrado, el de luz, y las sondas de humedad del suelo que lleve) con si está configurado, si se ha
   detectado, su dirección I²C o su pin, su última lectura con la hora, su
   número de serie y sus fallos desde el arranque; debajo, las direcciones I²C que contestan
   y no son de ningún sensor, y la **corrección de calibración del SHT45**
@@ -4921,6 +4928,9 @@ npm run simulador -- --sin-lazos-apagables # firmware anterior al 0.32.0: consig
 npm run simulador -- --sin-maximos-clima   # firmware anterior al 0.33.0: consignas sin «maxima_pct» ni «maxima_c»
 npm run simulador -- --sensor-luz --salida-extra luz_1:luz:13  # con sensor de luz BH1750: unos 12.000 lx con la luz al 100 %; «f foco» la funde, «f claridad» mete luz de fuera y «f luz» suelta el sensor
 npm run simulador -- --sin-bh1750          # firmware anterior al 0.35.0: no conoce el sensor de luz
+npm run simulador -- --sonda-suelo 34 --sonda-suelo 35  # con dos sondas de humedad del suelo (GPIO del ADC1); la tierra se seca unos 10 puntos al día, más deprisa con luz y con calor
+npm run simulador -- --sonda-suelo 34 --suelo-sin-calibrar --clave-ota una-clave  # sin calibrar, para probar el asistente
+npm run simulador -- --sin-suelo           # firmware anterior al 0.36.0: no conoce las sondas de humedad del suelo
 npm run simulador -- --sin-luz-regulable   # firmware anterior al 0.34.0: la luz, todo o nada y sin corte por temperatura; una potencia para todos los ventiladores
 npm run simulador -- --exterior 98,30      # aire de fuera al 98 % y 30 °C: ventilar no baja esos máximos («sin efecto»)
 npm run simulador -- --sin-atomizadores    # la primera caja no lleva los dos atomizadores de siempre: sin niebla, ráfagas ni autoajuste
@@ -5081,7 +5091,9 @@ el depósito, `f puerta` / `r puerta` abren y cierran la puerta de la caja, `f b
 sustrato 12 °C por encima del aire (para ver la alerta `sustrato_caliente`) o lo
 devuelven a 2,5 °C. Con `--sensor-luz`, `f luz` / `r luz` sueltan y conectan el sensor de luz,
 `f foco` / `r foco` funden y cambian los focos (alerta `luz_no_medida`) y `f claridad` /
-`r claridad` meten y quitan luz de fuera (de noche, alerta `luz_inesperada`).
+`r claridad` meten y quitan luz de fuera (de noche, alerta `luz_inesperada`). Con
+`--sonda-suelo`, `f suelo` / `r suelo` sueltan y conectan las sondas, `regar` moja la tierra y
+`suelo aire`, `suelo agua` y `suelo tierra` dicen dónde están, para calibrarlas.
 
 ## Comprobaciones
 

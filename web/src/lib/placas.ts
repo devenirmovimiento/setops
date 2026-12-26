@@ -12,7 +12,8 @@ import { salidasDe } from "@/lib/api-estacion/salidas";
 import {
   CONEXIONES_SENSOR,
   IDS_SENSOR_PLACA,
-  ORIGEN_BH1750,
+  IDS_SENSOR_OPCIONAL,
+  nombreSondaSuelo,
   esFalloDeBus,
   nombreSalida,
   type Conmutador,
@@ -76,6 +77,8 @@ const SENSORES: Record<IdSensorPlaca, { nombre: string; mide: string }> = {
   deposito: { nombre: "Nivel del depósito", mide: "flotador: hay agua o no" },
   sustrato: { nombre: "Sonda del sustrato", mide: "DS18B20: temperatura del sustrato" },
   bh1750: { nombre: "BH1750", mide: "luz" },
+  suelo_1: { nombre: nombreSondaSuelo("suelo_1"), mide: "capacitiva: humedad de la tierra" },
+  suelo_2: { nombre: nombreSondaSuelo("suelo_2"), mide: "capacitiva: humedad de la tierra" },
 };
 
 export interface FilaSensor {
@@ -110,6 +113,7 @@ function textoConexion(s: SensorPlaca): string {
   const pin = s.pin === undefined ? "GPIO ?" : `GPIO ${s.pin}`;
   if (s.conexion === CONEXIONES_SENSOR.digital) return `${pin} (contacto)`;
   if (s.conexion === CONEXIONES_SENSOR.un_hilo) return `${pin} (un hilo)`;
+  if (s.conexion === CONEXIONES_SENSOR.analogica) return `${pin} (analógica)`;
   return `${pin} (${s.conexion})`;
 }
 
@@ -144,14 +148,22 @@ function lecturaDe(
     if (!l) return { texto: null, edad_s: null, ok: null };
     return { texto: l.luz_lux === null ? null : `${numero(l.luz_lux, 0)} lx`, edad_s: l.edad_s, ok: l.ok };
   }
+  if (id !== "sustrato") {
+    const h = estado.sensores[id];
+    if (!h) return { texto: null, edad_s: null, ok: null };
+    // Sin calibrar no hay porcentaje: se enseña lo que mide, que es lo que hay que calibrar.
+    const mv = h.lectura_mv === null ? null : `${numero(h.lectura_mv, 0)} mV`;
+    const texto = h.humedad_pct !== null ? `${numero(h.humedad_pct, 1)} %` : h.calibrada || mv === null ? mv : `${mv}, sin calibrar`;
+    return { texto, edad_s: h.edad_s, ok: h.ok };
+  }
   const s = estado.sensores.sustrato;
   if (!s) return { texto: null, edad_s: null, ok: null };
   return { texto: s.temperatura_c === null ? null : `${numero(s.temperatura_c, 1)} °C`, edad_s: s.edad_s, ok: s.ok };
 }
 
 /**
- * Una fila por sensor: siempre los cuatro de `IDS_SENSOR_PLACA` y, solo si la placa lo ha
- * encontrado, el de luz (no hay ajuste que lo active). `enVivo` dice si `estado` es de ahora
+ * Una fila por sensor: siempre los cuatro de `IDS_SENSOR_PLACA` y, solo si están, el de luz (el
+ * que la placa ha encontrado) y las sondas de suelo (las que lleva la composición). `enVivo` dice si `estado` es de ahora
  * (estación conectada): si no lo es, la lectura se enseña como la última conocida y no se dice si el
  * sensor responde. `fichaActual`, si la ficha es de ahora y vale lo que dice de `detectado`.
  */
@@ -162,8 +174,10 @@ export function filasSensores(
   fichaActual = ficha !== null,
 ): FilaSensor[] {
   const estado = vivo.estado;
-  const conLuz = ficha?.sensores.bh1750 !== undefined || estado?.sensores.bh1750 !== undefined;
-  const ids: IdSensorPlaca[] = conLuz ? [...IDS_SENSOR_PLACA, ORIGEN_BH1750] : [...IDS_SENSOR_PLACA];
+  const ids: IdSensorPlaca[] = [
+    ...IDS_SENSOR_PLACA,
+    ...IDS_SENSOR_OPCIONAL.filter((id) => ficha?.sensores[id] !== undefined || estado?.sensores[id] !== undefined),
+  ];
   return ids.map((id): FilaSensor => {
     const deFicha = ficha?.sensores[id] ?? null;
     const lectura = lecturaDe(id, estado);
@@ -363,7 +377,7 @@ export function conComposicionVista(
     if (id === "sht45" || id === "scd40" || id === "bh1750") return pinBus;
     const pin = numero(foto[id]?.pin);
     if (pin === null) return null;
-    return id === "deposito" ? `GPIO ${pin} (contacto)` : `GPIO ${pin} (un hilo)`;
+    return `GPIO ${pin} (${id === "deposito" ? "contacto" : id === "sustrato" ? "un hilo" : "analógica"})`;
   };
   return {
     salidas: filas,

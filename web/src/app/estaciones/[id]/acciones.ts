@@ -2,7 +2,8 @@
 
 // Acciones del panel de una estación: cambiar sus consignas (PUT /api/consignas), sus
 // ajustes de instalación y la polaridad de sus salidas (PUT /api/ajustes), qué conmuta cada salida
-// (PUT /api/composicion), recalibrar el CO₂ (POST /api/calibracion/co2),
+// (PUT /api/composicion), recalibrar el CO₂ (POST /api/calibracion/co2), calibrar las sondas de
+// humedad del suelo (PUT /api/calibracion/suelo),
 // pausarla para abrir la caja y reanudarla (POST y DELETE /api/pausa), ponerla fuera de
 // servicio y reactivarla (PUT /api/servicio), renombrarla (PUT /api/nombre), probar sus salidas
 // al cablear (POST /api/prueba), encender y apagar a mano las cuatro de siempre (PUT /api/manual), gestionar los perfiles de cultivo propios, actualizar su firmware (POST /api/ota) y
@@ -22,6 +23,12 @@ import {
   textoDetalle,
 } from "@/lib/composicion-formulario";
 import { cambioDeModelo, combinarModelo, erroresRellenadoSinFlotador, modeloDeEstacion } from "@/lib/api-estacion/composicion";
+import {
+  SUELO_MAXIMA_MV,
+  SUELO_MINIMA_MV,
+  SUELO_SEPARACION_MINIMA_MV,
+  esSondaSuelo,
+} from "@/lib/api-estacion/suelo";
 import { piezaCatalogo } from "@/lib/componentes/catalogo";
 import { recalcularEquipo } from "@/lib/equipo";
 import { ajustesDeFabricaComo, combinarYValidarAjustes, mismasSalidas } from "@/lib/api-estacion/ajustes";
@@ -57,6 +64,7 @@ import {
   IDS_ACTUADOR,
   esIdFijo,
   nombreSalida,
+  nombreSondaSuelo,
   type Ajustes,
   type ComposicionEstacion,
   type Consignas,
@@ -118,6 +126,7 @@ import {
 } from "@/lib/funciones-formulario";
 import {
   anotarCalibracionCo2,
+  anotarCalibracionSuelo,
   anotarEvento,
   anotarCambioAjustes,
   anotarManual,
@@ -742,6 +751,102 @@ export async function calibrarCo2(
     }
     console.error(e);
     return falloCalibracion("No se ha podido calibrar por un error de la web.");
+  }
+}
+
+export interface EstadoAccionSuelo {
+  ok: boolean;
+  mensaje: string;
+  /** Lo medido hasta ahora: el siguiente paso sale de aquí. */
+  seco_mv: number | null;
+  mojado_mv: number | null;
+  /** Cambia en cada respuesta. */
+  marca: number;
+}
+
+/**
+ * Un paso del asistente de una sonda de humedad del suelo, según el botón (`paso`): `seco` y
+ * `mojado` leen la sonda en ese momento, `guardar` manda los dos puntos a la placa y `empezar`
+ * los olvida. La contraseña de actualización, como en la prueba de salidas: la escrita o la que
+ * la web tiene guardada; nunca se anota.
+ */
+export async function calibrarSondaSuelo(_previo: EstadoAccionSuelo | null, datos: FormData): Promise<EstadoAccionSuelo> {
+  await exigirSesion();
+  const punto = (nombre: string) => {
+    const v = datos.get(nombre);
+    return typeof v === "string" && /^\d{3,4}$/.test(v) ? Number(v) : null;
+  };
+  let seco_mv = punto("seco_mv");
+  let mojado_mv = punto("mojado_mv");
+  const respuesta = (ok: boolean, mensaje: string): EstadoAccionSuelo => ({ ok, mensaje, seco_mv, mojado_mv, marca: Date.now() });
+  const nada = "No se ha calibrado nada";
+  const id = Number(datos.get("estacion_id"));
+  const estacion = Number.isInteger(id) ? buscarEstacion(id) : null;
+  if (!estacion) return respuesta(false, "Esa estación ya no está dada de alta.");
+  const incompatible = avisoIncompatible(estacion);
+  if (incompatible) return respuesta(false, `${nada}: ${incompatible}.`);
+  const sonda = String(datos.get("sonda") ?? "");
+  if (!esSondaSuelo(sonda) || !tieneCapacidad(estacion, CAPACIDADES.suelo)) {
+    return respuesta(false, `${nada}: esta estación no tiene esa sonda de humedad del suelo.`);
+  }
+  const paso = String(datos.get("paso") ?? "");
+  if (paso === "empezar") {
+    seco_mv = mojado_mv = null;
+    return respuesta(true, "");
+  }
+
+  const cliente = clienteDe(estacion, { timeoutMs: TIMEOUT_PETICION_MS });
+  try {
+    if (paso === "seco" || paso === "mojado") {
+      const lectura = (await cliente.estado()).sensores[sonda]?.lectura_mv ?? null;
+      if (lectura === null) return respuesta(false, "La estación aún no ha leído la sonda: espera unos segundos y vuelve a medir.");
+      if (lectura < SUELO_MINIMA_MV || lectura > SUELO_MAXIMA_MV) {
+        return respuesta(false, `La sonda da ${lectura} mV, que no es una lectura posible: revisa su cable y su alimentación a 3,3 V.`);
+      }
+      if (paso === "seco") {
+        seco_mv = lectura;
+        mojado_mv = null;
+        return respuesta(true, `Al aire da ${lectura} mV.`);
+      }
+      if (seco_mv === null) return respuesta(false, `${nada}: mide antes con la sonda al aire.`);
+      if (seco_mv - lectura < SUELO_SEPARACION_MINIMA_MV) {
+        return respuesta(
+          false,
+          `La sonda da ${lectura} mV, casi lo mismo que al aire (${seco_mv} mV): comprueba que está en el agua hasta la línea, espera 10 segundos y vuelve a medir. Si no cambia, empieza de nuevo.`,
+        );
+      }
+      mojado_mv = lectura;
+      return respuesta(true, `En agua da ${lectura} mV.`);
+    }
+
+    if (paso !== "guardar" || seco_mv === null || mojado_mv === null) return respuesta(false, `${nada}: faltan los dos puntos medidos.`);
+    const escrita = String(datos.get("clave") ?? "");
+    const clave = escrita || claveOtaDe(estacion.id);
+    if (!clave) return respuesta(false, `${nada}: escribe la contraseña de actualización de la estación.`);
+    const puntos = { seco_mv, mojado_mv };
+    await cliente.calibrarSuelo({ [sonda]: puntos }, clave);
+    if (escrita && datos.get("recordar") === "si") guardarClaveOta(estacion.id, escrita);
+    try {
+      anotarCalibracionSuelo(estacion.id, sonda, puntos);
+    } catch (e) {
+      console.error(`[setops] No se ha podido anotar la calibración del suelo: ${(e as Error).message}`);
+    }
+    await recolector().sondearDeNuevo(estacion).catch(() => {});
+    revalidarPaneles();
+    seco_mv = mojado_mv = null;
+    return respuesta(
+      true,
+      `${nombreSondaSuelo(sonda)} de «${estacion.nombre}» calibrada: ${puntos.seco_mv} mV al aire y ${puntos.mojado_mv} mV en agua. Ya puedes clavarla en la tierra.`,
+    );
+  } catch (e) {
+    if (e instanceof ErrorEstacion) {
+      // El mensaje viene de la estación o del cliente: nunca lleva la contraseña.
+      const motivos = e.detalles.map((d) => d.motivo).join(", ");
+      return respuesta(false, `${nada}: ${(motivos || e.message).replace(/\.$/, "")}.`);
+    }
+    // Sin el FormData en el registro: lleva la contraseña.
+    console.error(`[setops] Fallo al calibrar el suelo de ${estacion.nombre}: ${(e as Error).message}`);
+    return respuesta(false, `${nada} por un error de la web.`);
   }
 }
 

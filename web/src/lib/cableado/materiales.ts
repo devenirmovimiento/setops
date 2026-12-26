@@ -9,7 +9,7 @@
 import { PIEZAS_CARGA, PIEZAS_SENSOR, piezaConmutador } from "@/lib/componentes/catalogo";
 import { NOMBRES_CONMUTADOR } from "@/lib/api-estacion/composicion";
 import { nombreSalida } from "@/lib/api-estacion/tipos";
-import { CABLES, cargaDe, conPulso, conScd40, esquemaDe, montajeDe, salidasInstaladas, type ColorCable, type Configuracion, type Esquema, type SalidaDeCaja } from "./datos";
+import { CABLES, cargaDe, conPulso, conScd40, esquemaDe, montajeDe, salidasInstaladas, sondasDeSuelo, type ColorCable, type Configuracion, type Esquema, type SalidaDeCaja } from "./datos";
 import { amperios, presupuestoDe, textoFuente, unidadesDeCarga, type Presupuesto } from "./corriente";
 
 export type GrupoMaterial = "control" | "sensores" | "cargas" | "conmutacion" | "protecciones" | "alimentacion" | "conexion";
@@ -94,15 +94,16 @@ export function materialesDe(c: Configuracion, esquema: Esquema = esquemaDe(c)):
     uso: "Alimenta el ESP32, los sensores y las bobinas de los relés, aparte de las cargas",
   });
 
-  // Sensores: el SHT45 siempre; el SCD40, salvo en una caja declarada sin él; el flotador y la sonda si los lleva.
+  // Sensores: el SHT45 siempre; el SCD40, salvo en una caja declarada sin él; el flotador y las sondas que lleve.
+  const suelo = sondasDeSuelo(c).length;
   for (const p of PIEZAS_SENSOR) {
-    const lleva = p.elemento === "sht45" || (p.elemento === "scd40" && conScd40(c)) || (p.elemento === "deposito" && c.flotador) || (p.elemento === "sustrato" && c.sonda);
+    const lleva = p.elemento === "sht45" || (p.elemento === "scd40" && conScd40(c)) || (p.elemento === "deposito" && c.flotador) || (p.elemento === "sustrato" && c.sonda) || (p.elemento === "suelo" && suelo > 0);
     if (!lleva) continue;
     anadir({
       clave: p.id,
       grupo: "sensores",
       nombre: p.direccion ? `${p.nombre} (I²C ${p.direccion})` : p.nombre,
-      cantidad: 1,
+      cantidad: p.elemento === "suelo" ? suelo : 1,
       uso: p.resumen,
       pieza: p.id,
       ...(p.notas[0] ? { nota: p.notas[0] } : {}),
@@ -118,6 +119,14 @@ export function materialesDe(c: Configuracion, esquema: Esquema = esquemaDe(c)):
       siNoLaTrae: true,
     });
   }
+
+  anadir({
+    clave: "resistencia-1m",
+    grupo: "sensores",
+    nombre: "Resistencia de 1 MΩ",
+    cantidad: suelo,
+    uso: "De la señal de cada sonda de humedad del suelo a GND: con el cable suelto se lee 0 V y sale en fallo",
+  });
 
   // Cargas, por pieza del catálogo.
   for (const p of PIEZAS_CARGA) {

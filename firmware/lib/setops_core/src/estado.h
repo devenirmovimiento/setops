@@ -12,6 +12,7 @@
 #include "manual.h"
 #include "rellenado.h"
 #include "sensores.h"
+#include "suelo.h"
 #include "sustrato.h"
 
 namespace setops {
@@ -157,6 +158,9 @@ struct Instantanea {
   uint8_t bh1750_direccion = 0;
   SeguimientoSensor bh1750;
   double luz_lux = 0;
+
+  // Sondas de humedad del suelo (suelo.h), con su calibración. Solo informan.
+  SondaSuelo suelo[MAX_SONDAS_SUELO];
 
   EstadoActuador atomizador_a;
   EstadoActuador atomizador_b;

@@ -18,6 +18,7 @@ Si algo no funciona, o para el mantenimiento periódico de la caja:
 | Interruptor de flotador (opcional; contacto libre de tensión, cuerpo de plástico) | 2 | Sensor de nivel del depósito: apaga los atomizadores sin agua | 1 |
 | Sonda DS18B20 sumergible con cable (opcional) + resistencia de 4,7 kΩ | 2 | Temperatura del sustrato: solo informa | 1 |
 | BH1750 (opcional; luz, I²C 0x23) | — | Luz que llega al cultivo: solo informa | 1 |
+| Sonda capacitiva de humedad del suelo v1.2 o v2.0 (opcional; analógica) + resistencia de 1 MΩ | — | Humedad de la tierra, para regar a mano: solo informa | hasta 2 |
 | Tubo de PVC de 10/13 mm, 5 m | 1 | Salida pasiva de aire | — |
 
 El ventilador **mete** aire en la caja a través del filtro HEPA (sobrepresión: el aire sin
@@ -426,6 +427,48 @@ si falla no se apaga ni se bloquea nada. Con el firmware 0.35.0 o posterior.
   de 100 lx: si en tu caja entra más con todo apagado, sube `SETOPS_ALERTA_LUZ_LUX`
   (`web/README.md`).
 
+### Sondas de humedad del suelo (opcionales)
+
+Para macetas y bandejas con tierra: dicen cuándo toca regar. Hasta **dos por caja**. Se enseñan en
+el panel, se guardan en el histórico y avisan con el suelo seco. **Solo informan**: ninguna salida
+las mira, y si fallan no se apaga ni se bloquea nada. Con el firmware 0.36.0 o posterior. No son la
+sonda del sustrato, que mide temperatura.
+
+- **Qué sonda**: **capacitiva**, de las que se venden como «Capacitive Soil Moisture Sensor» v1.2 o
+  v2.0 (una lengüeta de circuito impreso negra, con tres cables: VCC, GND y AOUT). **Nunca una
+  resistiva** (las de dos púas de metal al aire): pasa corriente por la tierra, el metal se corroe
+  en unas semanas, deja cobre en la maceta y la lectura se va. La capacitiva no tiene metal en
+  contacto con la tierra.
+- **Alimentación a 3V3**, nunca a 5 V: su salida analógica entra directa en el ESP32. Con cualquiera
+  de las dos versiones; si compras otra, comprueba que admite 3,3 V.
+- **Cableado**: VCC a **3V3**, GND a un **GND** del ESP32 y AOUT a un pin del ADC1. Y una
+  **resistencia de 1 MΩ entre la señal y GND**, junto al ESP32. Hace falta: sin ella, con el cable
+  suelto, el pin queda al aire y puede marcar una humedad cualquiera; con ella se lee 0 V y la
+  sonda sale en fallo. Cable corto (menos de un metro) y separado del de las cargas.
+- **Qué pines**: el **GPIO 34** y el **35**, que no sirven para otra cosa. También valen el 36 y el
+  39 (en muchas placas rotulados VP y VN) y, si están libres, el 32 y el 33 (de fábrica, el flotador
+  y el calentador). Los demás no: son del ADC2, que no mide con la WiFi encendida.
+- **Activarlas**: en la estación, «Placa y composición», «Pines de los sensores», elige el GPIO de
+  cada una. La placa se reinicia. «No la lleva» la quita.
+- **Calibrarlas** es obligatorio: cada sonda da su propia tensión y sin calibrar no hay porcentaje.
+  En «Mantenimiento» → «Humedad del suelo», el asistente pide dos medidas: la sonda **al aire**,
+  limpia y seca (0 %), y la sonda **en un vaso de agua hasta la línea marcada** (100 %). Pide la
+  contraseña de actualización. **Al cambiar una sonda por otra, vuelve a calibrar.**
+- **Protege la electrónica**: la parte de arriba, con los componentes y el conector, no es estanca.
+  Déjala fuera de la tierra, y con niebla o riego séllala con barniz de placas, silicona neutra o
+  funda termorretráctil. Los cantos de la lengüeta también absorben agua: una mano de barniz alarga
+  su vida. Calibra después de sellarla.
+- **Dónde clavarla**: hasta la línea, a la altura de las raíces, con la tierra bien pegada a las dos
+  caras y lejos del borde. Un hueco de aire marca más seco de lo que está.
+- **El porcentaje es relativo**: 0 es el aire y 100 el agua, no el agua que hay en la tierra. Una
+  tierra recién regada y escurrida no llega a 100. Mira cuánto marca cuando toca regar y pon ahí la
+  alerta.
+- **Los fallos**: `sin_respuesta` es un cable suelto o sin alimentación; `fuera_de_rango`, la señal
+  en corto con 3V3 o una lectura muy lejos de sus dos puntos (otra sonda sin calibrar, o agua en la
+  electrónica). La sonda se da por caída a los 15 s, deja de dar porcentaje y la web avisa.
+- **La alerta**: la web avisa («suelo seco: toca regar») si baja del 30 % durante 30 min
+  (`SETOPS_ALERTA_SUELO_PCT` y `SETOPS_ALERTA_SUELO_MIN`, en `web/README.md`).
+
 ### Los sensores no aparecen
 
 Si en el panel salen los dos sensores como «no responde» (`sin_respuesta` en 0x44 y en
@@ -516,6 +559,8 @@ Lo que añade esta sección, además de las piezas de la lista de materiales:
 | Sonda DS18B20 sumergible con cable (opcional, temperatura del sustrato) | 1 |
 | Resistencia de 4,7 kΩ (con la sonda DS18B20, si su módulo no la trae) | 1 |
 | Módulo BH1750 (opcional, sensor de luz) | 1 |
+| Sonda capacitiva de humedad del suelo v1.2 o v2.0 (opcional) | hasta 2 |
+| Resistencia de 1 MΩ (una por sonda de humedad del suelo) | hasta 2 |
 
 ## Asignación de pines (la de fábrica; se cambia en la placa sin recompilar)
 
@@ -523,7 +568,7 @@ Desde el firmware 0.21.0 estos son los pines **de fábrica**: el de cada salida,
 flotador, de la sonda y del bus I²C se cambia en la subsección «Composición» de la estación
 (o con `PUT /api/composicion`) y se guarda en la placa. Valen para salida los GPIO 4, 13,
 14, 16, 17, 18, 19, 21, 22, 23, 25, 26, 27, 32 y 33; nunca 0, 1, 2, 3, 5, 6–11, 12 y 15
-(arranque, puerto serie, LED y memoria flash), y 34–39 solo son de entrada. El 14 emite una
+(arranque, puerto serie, LED y memoria flash), y 34–39 solo son de entrada: valen únicamente para las sondas de humedad del suelo. El 14 emite una
 señal al arrancar: mejor no poner en él algo que caliente o moje. Cambiar un pin reinicia
 la placa; volver después a un firmware anterior al 0.21.0 devuelve los pines de fábrica, y
 lo conectado en otros quedaría sin control.
@@ -554,6 +599,7 @@ ese lazo desde las consignas ([api.md](api.md), «Lazos que se pueden apagar»; 
 | Botón del atomizador B (solo con `ATOMIZADOR_POR_PULSO`) | 19 |
 | Sensor de nivel del depósito (opcional, entrada; solo con el ajuste `deposito_sensor`) | 32 |
 | Sonda de temperatura del sustrato (opcional, bus de un hilo con 4,7 kΩ a 3,3 V; solo con el ajuste `sonda_sustrato`) | 4 |
+| Sondas de humedad del suelo (opcionales, entrada analógica; de fábrica, ninguna) | 34 y 35 recomendados; también 36, 39, 32 y 33 |
 | Botón BOOT de la placa (abre el portal de configuración) | 0 |
 | Sin usar, pero no libres: puerto serie del USB (1 y 3), LED de la placa (2) y memoria flash (6 a 11) | 1, 2, 3, 6–11 |
 

@@ -17,6 +17,7 @@
 //   x0, x1, x2=0                la caja no lleva el atomizador A, el B o el ventilador
 //   co=0                        la caja no lleva el sensor de CO₂ (SCD40); el SHT45 va siempre
 //   fl=1, so=1                  flotador del depósito y sonda del sustrato
+//   s1=<GPIO>, s2=<GPIO>        las sondas de humedad del suelo; sin ellos, no las lleva
 //   pd, ps, sda, scl            sus GPIO y los del bus I²C
 //   e=2                         lo manda el formulario: una casilla que falta es «no». Con e=1
 //                               (el formulario de antes del firmware 0.31.0, que solo tenía la
@@ -35,6 +36,7 @@ import {
   idSalidaValido,
   esFuncionConocida,
   type ModeloComposicion,
+  type PinesSuelo,
 } from "@/lib/api-estacion/composicion";
 import {
   FUNCIONES_SALIDA,
@@ -54,6 +56,7 @@ import {
   configuracionDe,
   esVariante,
   pinSensor,
+  sondasDeSuelo,
   type Configuracion,
   type PinSensor,
   type SalidaDeCaja,
@@ -119,6 +122,7 @@ export function modeloDeConfiguracion(c: Configuracion): ModeloComposicion {
     sustrato: pinSensor(c, "PIN_SONDA_SUSTRATO"),
     sda: pinSensor(c, "PIN_I2C_SDA"),
     scl: pinSensor(c, "PIN_I2C_SCL"),
+    ...(c.suelo ? { suelo: c.suelo } : {}),
   };
 }
 
@@ -153,7 +157,7 @@ function campoDeApi(c: Configuracion, campoApi: string): string {
     return `${m[2] === "pin" ? "p" : "u"}${k}`;
   }
   return (
-    { "sensores.deposito.pin": "pd", "sensores.sustrato.pin": "ps", "i2c.sda": "sda", "i2c.scl": "scl" } as Record<string, string>
+    { "sensores.deposito.pin": "pd", "sensores.sustrato.pin": "ps", "i2c.sda": "sda", "i2c.scl": "scl", "sensores.suelo_1.pin": "s1", "sensores.suelo_2.pin": "s2" } as Record<string, string>
   )[campoApi] ?? campoApi;
 }
 
@@ -167,6 +171,8 @@ export function validarConfiguracion(c: Configuracion): ErrorCampo[] {
       .replace(/salidas\.([^.]+)\.pin/g, (_, id: string) => `«${nombreSalida(id)}»`)
       .replace("sensores.deposito.pin", "el flotador (aunque la caja no lo lleve, la placa le guarda su pin)")
       .replace("sensores.sustrato.pin", "la sonda (aunque la caja no la lleve, la placa le guarda su pin)")
+      .replace("sensores.suelo_1.pin", "la sonda de humedad del suelo 1")
+      .replace("sensores.suelo_2.pin", "la sonda de humedad del suelo 2")
       .replace("i2c.sda", "el SDA del bus")
       .replace("i2c.scl", "el SCL del bus");
   for (const e of validarUsosPin(usosPin(modeloDeConfiguracion(c)))) {
@@ -211,6 +217,9 @@ export function avisosDe(c: Configuracion): string[] {
         ? "Sin SCD40 no hay control por CO₂: el ventilador solo hace la renovación periódica."
         : "Sin SCD40 no hay medida ni control de CO₂.",
     );
+  }
+  if (sondasDeSuelo(c).length > 0) {
+    avisos.push("Las sondas de humedad del suelo piden el firmware 0.36.0 o posterior (capacidad «suelo»), y hay que calibrarlas al montarlas.");
   }
   if (c.salidas.some((s) => s.instalada && s.pin === 14)) {
     avisos.push("El GPIO 14 emite una señal al arrancar según la bibliografía: un relé en él puede hacer clic en cada arranque (sin confirmar en la placa).");
@@ -289,11 +298,13 @@ export function leerConfigurador(parametros: Parametros): EstadoConfigurador {
   pinDe("ps", "PIN_SONDA_SUSTRATO", PINES_FABRICA.sustrato);
   pinDe("sda", "PIN_I2C_SDA", PINES_FABRICA.sda);
   pinDe("scl", "PIN_I2C_SCL", PINES_FABRICA.scl);
+  const suelo: PinesSuelo = { suelo_1: entero(p("s1")), suelo_2: entero(p("s2")) };
   const configuracion: Configuracion = {
     salidas,
     flotador: p("fl") === "1",
     sonda: p("so") === "1",
     ...(lleva(CAMPO_SCD40, todasLasCasillas) ? {} : { scd40: false }),
+    ...(suelo.suelo_1 !== null || suelo.suelo_2 !== null ? { suelo } : {}),
     ...(Object.keys(pines).length > 0 ? { pines } : {}),
   };
   const errores = validarConfiguracion(configuracion);
@@ -325,6 +336,7 @@ export function parametrosDe(c: Configuracion): URLSearchParams {
   if (!conScd40(c)) q.set(CAMPO_SCD40, "0");
   if (c.flotador) q.set("fl", "1");
   if (c.sonda) q.set("so", "1");
+  for (const { n, pin } of sondasDeSuelo(c)) q.set(`s${n}`, String(pin));
   const pin = (nombre: string, p: PinSensor) => {
     if (c.pines?.[p] !== undefined) q.set(nombre, String(c.pines[p]));
   };
@@ -445,6 +457,7 @@ export function configuracionDeEstacion(d: DatosEstacion): ConfiguracionDeEstaci
       flotador: d.ajustes?.deposito_sensor ?? false,
       sonda: d.ajustes?.sonda_sustrato ?? false,
       ...(d.composicion?.sensores?.scd40?.instalado === false ? { scd40: false } : {}),
+      ...(sondasDeSuelo(modelo).length > 0 ? { suelo: modelo.suelo } : {}),
       ...(Object.keys(pines).length > 0 ? { pines } : {}),
     },
     supuestos,

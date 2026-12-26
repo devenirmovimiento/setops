@@ -123,6 +123,27 @@ void bh1750_a_fallos(const Instantanea& estado, uint32_t ahora_s, JsonArray fall
   fallo_a_json({"bh1750", "BH1750", direccion.c_str()}, estado.bh1750, ahora_s, fallos);
 }
 
+// Una sonda de humedad del suelo que falla va en `fallos` con su id en `sensor`. Es solo un aviso.
+void suelo_a_fallos(const Instantanea& estado, uint32_t ahora_s, JsonArray fallos) {
+  for (int i = 0; i < MAX_SONDAS_SUELO; i++) {
+    CodigoFallo codigo = CodigoFallo::Ninguno;
+    uint32_t desde = 0;
+    if (!estado.suelo[i].instalada() ||
+        !estado.suelo[i].seguimiento().fallo_activo(ahora_s, codigo, desde)) {
+      continue;
+    }
+    JsonObject fallo = fallos.add<JsonObject>();
+    fallo["sensor"] = IDS_SONDAS_SUELO[i];
+    fallo["codigo"] = texto_codigo(codigo);
+    fallo["mensaje"] =
+        "La sonda de humedad del suelo " + std::to_string(i + 1) +
+        (codigo == CodigoFallo::FueraDeRango
+             ? " da una lectura imposible: revisa el cable o vuelve a calibrarla"
+             : " no responde: revisa el cable y la alimentación");
+    fallo["desde_s"] = desde;
+  }
+}
+
 // Una composición guardada que no se entiende va en `fallos` con `sensor: "composicion"`:
 // la placa funciona con las cuatro salidas de siempre en sus pines de fábrica.
 void composicion_a_fallos(const Instantanea& estado, JsonArray fallos) {
@@ -394,6 +415,29 @@ void estado_a_json(const Instantanea& estado, JsonObject destino) {
     edad_a_json(estado.bh1750, ahora, luz);
   }
 
+  // Sondas de humedad del suelo: cada grupo solo sale si la caja la lleva. Sin calibrar puede
+  // estar `ok` y no tener porcentaje.
+  for (int i = 0; i < MAX_SONDAS_SUELO; i++) {
+    const SondaSuelo& sonda = estado.suelo[i];
+    if (!sonda.instalada()) continue;
+    JsonObject suelo = sensores[IDS_SONDAS_SUELO[i]].to<JsonObject>();
+    suelo["ok"] = sonda.seguimiento().ok(ahora);
+    double humedad = 0;
+    if (sonda.humedad_pct(ahora, humedad)) {
+      suelo["humedad_pct"] = humedad;
+    } else {
+      suelo["humedad_pct"] = nullptr;
+    }
+    edad_a_json(sonda.seguimiento(), ahora, suelo);
+    suelo["calibrada"] = sonda.calibracion().hecha();
+    int mv = 0;
+    if (sonda.lectura_mv(mv)) {
+      suelo["lectura_mv"] = mv;
+    } else {
+      suelo["lectura_mv"] = nullptr;
+    }
+  }
+
   // Lo que usa el lazo: T y HR del SHT45 ya corregidas, CO2 del SCD40. Sin respaldo entre sensores.
   JsonObject control = destino["control"].to<JsonObject>();
   if (sht45_ok) {
@@ -434,6 +478,7 @@ void estado_a_json(const Instantanea& estado, JsonObject destino) {
   deposito_a_json(estado, fallos);
   sustrato_a_json(estado, ahora, fallos);
   bh1750_a_fallos(estado, ahora, fallos);
+  suelo_a_fallos(estado, ahora, fallos);
   sin_efecto_a_json("atomizador_a", "El atomizador A no sube la humedad: revisa el agua del depósito",
                     estado.atomizador_a, fallos);
   sin_efecto_a_json("atomizador_b", "El atomizador B no sube la humedad: revisa el agua del depósito",

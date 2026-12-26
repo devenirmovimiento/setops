@@ -72,6 +72,10 @@ export function SeccionHistorico({ ctx }: { ctx: ContextoPanel }) {
   const conCo2 = estacionConCo2(estacion.id, puntos.some((p) => p.co2_ppm !== null) || (periodo?.co2.minutos ?? 0) > 0);
   // La luz medida, solo en las cajas con sensor de luz (o con datos de cuando lo llevaban).
   const conLuz = estacionConMagnitud(estacion.id, "luz", puntos.some((p) => p.luz_lux !== null));
+  // La humedad del suelo, igual: la segunda sonda va en la misma gráfica.
+  const suelo = (["suelo_1", "suelo_2"] as const)
+    .map((clave) => ({ clave, columna: REGISTRO_MAGNITUDES[clave].columna }))
+    .filter(({ clave, columna }) => estacionConMagnitud(estacion.id, clave, puntos.some((p) => p[columna] !== null)));
   // Las gráficas apiladas comparten cursor: leer una marca el mismo instante en las demás.
   const comun = {
     puntos,
@@ -195,6 +199,16 @@ export function SeccionHistorico({ ctx }: { ctx: ContextoPanel }) {
             id="luz"
             serie={puntos.map((p) => ({ t: p.t, v: p.luz_lux }))}
             actuadores={extrasFranja.filter((e) => e.funcion === "luz").map((e) => franjaExtra(e.id, e.funcion))}
+            {...comun}
+          />
+        ) : null}
+        {suelo.length > 0 ? (
+          <Grafica
+            {...propsGrafica(suelo[0].clave)}
+            titulo={suelo.length > 1 ? REGISTRO_MAGNITUDES.suelo_1.titulo : REGISTRO_MAGNITUDES[suelo[0].clave].titulo}
+            id="suelo"
+            serie={puntos.map((p) => ({ t: p.t, v: p[suelo[0].columna] }))}
+            segunda={suelo.length > 1 ? { campo: "suelo_2_pct", nombre: "Sonda 2", nombrePrincipal: "Sonda 1" } : undefined}
             {...comun}
           />
         ) : null}
