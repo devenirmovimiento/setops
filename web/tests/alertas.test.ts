@@ -94,8 +94,9 @@ function estadoBueno(cambios: Partial<EstadoEstacion["control"]> = {}): EstadoEs
   return e;
 }
 
+/** Sin espera para agrupar: la ventana y el tope tienen sus tests (avisos-agrupados.test.ts). */
 function motorCon(opciones: ConstructorParameters<typeof MotorAlertas>[0] = {}) {
-  return new MotorAlertas({ db, ahora: () => reloj, env: {}, ...opciones });
+  return new MotorAlertas({ db, ahora: () => reloj, env: {}, ...opciones, config: { agruparMs: 0, ...opciones.config } });
 }
 
 /**
@@ -615,6 +616,8 @@ describe("configuración", () => {
       reinicioMs: null,
       reiniciosVeces: 3,
       repetirMs: 12 * HORA,
+      agruparMs: 75_000,
+      topeHora: 20,
       congeladoMs: 45 * MIN,
       discrepanciaMs: 30 * MIN,
       co2NoBajaMs: 30 * MIN,

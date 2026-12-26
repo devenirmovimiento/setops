@@ -54,7 +54,7 @@ function proceso(nombre: string, env: Record<string, string> = {}): Proceso {
   const alertas = new MotorAlertas({
     db,
     ahora: () => reloj,
-    env: { ...TELEGRAM, SETOPS_ALERTA_SENSOR_MIN: "0", ...env },
+    env: { ...TELEGRAM, SETOPS_ALERTA_SENSOR_MIN: "0", SETOPS_ALERTA_AGRUPAR_S: "0", ...env },
     fetch: fetchCanales,
   });
   const recolector = new Recolector({

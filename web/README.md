@@ -4163,13 +4163,14 @@ que conviene saber:
 
 **Notificaciones.** Cada alerta se notifica al activarse y al resolverse y, mientras siga
 activa, se repite como mucho una vez cada 6 h (`SETOPS_ALERTA_REPETIR_H`, en horas; `no`
-para no repetir). Los canales son opcionales y están apagados si falta su variable; **sin
+para no repetir). Las iguales de varias cajas salen juntas (abajo, «Avisos agrupados y tope
+por hora»). Los canales son opcionales y están apagados si falta su variable; **sin
 ninguno la web no hace ninguna petición saliente** y las alertas se siguen viendo en ella:
 
 | Variable | Canal | Qué se envía |
 |---|---|---|
 | `SETOPS_NTFY_URL` | Tema de [ntfy](https://ntfy.sh/), con la dirección completa (`http://ntfy.lan/setops`) | `POST` con el texto en el cuerpo y las cabeceras `Title`, `Priority` (`high` si es grave, `low` en el informe semanal y en el resumen de la mañana) y `Tags` |
-| `SETOPS_WEBHOOK_URL` | Webhook genérico | `POST` con JSON: `origen` (`"setops"`), `tipo` (`activada`, `recordatorio`, `resuelta`, `prueba`, `informe`, `tareas`, `regla` o `copia`), `gravedad` (`aviso` o `grave`), `titulo`, `mensaje`, `ts`, `alerta` (`id`, `regla`, `clave`, `estado`, `desde`, `activada_en`, `resuelta_en`) y `estacion` (`id`, `nombre`, `mac`, `direccion`); las fechas en ISO 8601, `alerta` y `estacion` a `null` en la de prueba y `alerta` a `null` en el informe, que lleva además `informe` (`semana` como `2026-W48`, `desde`, `hasta` y `ruta`, la de su página en la web); el resumen de la mañana (`tipo: "tareas"`) lleva `alerta` y `estacion` a `null`, `tareas` (`dia` como `2026-12-01`, `vencidas`, `hoy` y `ruta`) y, opcional, `resumen` con las cuentas de sus otras secciones (`fases`, cambios de fase próximos; `cajas_fuera`, cajas fuera de consigna; `depositos`, agotados o para dos días o menos; `oleadas`, que pueden llegar o se retrasan; y `alertas`, las activas); el aviso de una regla lleva `alerta` a `null`, `estacion` (la caja, o la del cultivo) y `regla` (`id`, `nombre` y `ruta`); el de las copias de seguridad programadas lleva `alerta` y `estacion` a `null` y `copia` (`estado`: `fallida`, con `gravedad: "grave"` y el motivo en `error`, o `recuperada`, con `gravedad: "aviso"` y el `archivo` de la copia buena; y `ruta`, `/sistema#copia`) |
+| `SETOPS_WEBHOOK_URL` | Webhook genérico | `POST` con JSON: `origen` (`"setops"`), `tipo` (`activada`, `recordatorio`, `resuelta`, `prueba`, `informe`, `tareas`, `regla`, `copia` o `tope`), `gravedad` (`aviso` o `grave`), `titulo`, `mensaje`, `ts`, `alerta` (`id`, `regla`, `clave`, `estado`, `desde`, `activada_en`, `resuelta_en`) y `estacion` (`id`, `nombre`, `mac`, `direccion`); las fechas en ISO 8601. Un aviso de varias cajas lleva `alerta` y `estacion` a `null` y `grupo` (`regla`, `cajas`, `alertas`, cada una con los campos de `alerta` más su `estacion`, y `ruta`, la del centro de alertas); el de `tipo: "tope"`, los dos a `null` y `tope` (`avisos`, `por_hora` y `ruta`). `alerta` y `estacion` van también a `null` en la de prueba y `alerta` a `null` en el informe, que lleva además `informe` (`semana` como `2026-W48`, `desde`, `hasta` y `ruta`, la de su página en la web); el resumen de la mañana (`tipo: "tareas"`) lleva `alerta` y `estacion` a `null`, `tareas` (`dia` como `2026-12-01`, `vencidas`, `hoy` y `ruta`) y, opcional, `resumen` con las cuentas de sus otras secciones (`fases`, cambios de fase próximos; `cajas_fuera`, cajas fuera de consigna; `depositos`, agotados o para dos días o menos; `oleadas`, que pueden llegar o se retrasan; y `alertas`, las activas); el aviso de una regla lleva `alerta` a `null`, `estacion` (la caja, o la del cultivo) y `regla` (`id`, `nombre` y `ruta`); el de las copias de seguridad programadas lleva `alerta` y `estacion` a `null` y `copia` (`estado`: `fallida`, con `gravedad: "grave"` y el motivo en `error`, o `recuperada`, con `gravedad: "aviso"` y el `archivo` de la copia buena; y `ruta`, `/sistema#copia`) |
 | `SETOPS_TELEGRAM_TOKEN` y `SETOPS_TELEGRAM_CHAT` | Bot de Telegram (hacen falta las dos) | `sendMessage` al chat, con título y texto |
 
 La web es local y no necesita ningún servicio en la nube: **ntfy.sh y Telegram son
@@ -4180,6 +4181,31 @@ En ntfy.sh los temas son públicos para quien adivine su nombre: usa uno largo y
 Si el ntfy o el webhook piden usuario y contraseña, ponlos en la dirección
 (`https://usuario:clave@host/tema`; con un token de ntfy, `https://:tk_…@host/tema`): se
 mandan en la cabecera `Authorization`, no en la dirección.
+
+**Avisos agrupados y tope por hora** (`src/lib/avisos-agrupados.ts`). Si cae el WiFi con treinta
+cajas sale **un mensaje por canal**, «30 cajas sin conexión: caja1, caja2, caja3 y 27 más», con
+el detalle de las diez primeras y el enlace al centro de alertas (con la «dirección de los QR»
+de Sistema; sin ella, dice dónde está en la web).
+
+| Variable (por defecto) | Qué hace |
+|---|---|
+| `SETOPS_ALERTA_AGRUPAR_S` (75) | Segundos que espera un aviso a otros iguales de otras cajas: el mismo tipo (se activa, se recuerda, se resuelve) y la misma alerta. Cuenta desde el primero del grupo. `0` junta solo lo que coincide en la misma vuelta (10 s), sin esperar; `no` manda uno por alerta |
+| `SETOPS_ALERTA_TOPE_HORA` (20) | Mensajes de alertas por canal en una hora. `no` lo quita |
+
+- **No esperan**: un fallo grave de sensor o de actuador (también el **depósito sin agua**), la
+  **bomba de rellenado bloqueada** y el **sustrato caliente**. Salen en la vuelta en que se
+  activan, juntas si coinciden varias cajas. «Sin conexión» y los reinicios son graves pero sí
+  esperan: es lo que un corte de red o de luz provoca en todas las cajas a la vez. Los
+  recordatorios y las resoluciones esperan siempre.
+- Una alerta sola sale con el texto de siempre, al acabar la ventana. Si se resuelve antes, sale
+  solo su aviso de resuelta, que dice qué era y cuánto duró.
+- Al alcanzar el **tope** sale un solo «Hay N avisos más» con la lista de lo que tocaba enviar;
+  lo que llegue después queda pendiente y sale, agrupado, cuando vuelve a haber hueco. Lo que no
+  espera a la ventana tampoco espera al tope (pero cuenta en él). El tope es solo de las
+  alertas: ni el informe semanal, ni el resumen de la mañana, ni las reglas ni las copias.
+- La espera y la cuenta de la hora están en la base (`alertas.aviso_desde` y la clave
+  `alertas_envios_hora` de `ajustes_web`): reiniciar la web no las empieza de cero. Posponer,
+  callar una regla en una caja y los reintentos funcionan igual con los grupos.
 
 Un envío que falla (o que no responde en 5 s) se apunta en el registro del servidor, no
 afecta a los demás canales ni al sondeo y se reintenta en la siguiente vuelta; si sigue

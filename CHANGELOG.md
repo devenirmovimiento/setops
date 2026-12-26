@@ -9,6 +9,13 @@ publica: [docs/publicar.md](docs/publicar.md).
 
 ## Sin publicar
 
+- (web) **Avisos agrupados: una caída general es un mensaje, no treinta.** Las alertas iguales de
+  varias cajas se juntan durante 75 s (`SETOPS_ALERTA_AGRUPAR_S`) y salen en un solo mensaje por
+  canal, «12 cajas sin conexión: A, B, C y 9 más», con enlace al centro de alertas; lo mismo al
+  recordarlas y al resolverse. Un fallo grave de sensor o actuador, el depósito sin agua, la bomba
+  bloqueada y el sustrato caliente no esperan. Cada canal manda como mucho 20 mensajes de alertas
+  por hora (`SETOPS_ALERTA_TOPE_HORA`) y, al llegar, uno que dice «Hay N avisos más». El webhook
+  lleva `grupo` en los de varias cajas (con `alerta` y `estacion` a `null`) y el tipo nuevo `tope`.
 - (web) **«Estaciones» en tabla: ordenar, buscar, filtrar y elegir qué comparar.** Un conmutador
   cambia entre tarjetas y tabla y se recuerda en cada dispositivo; con más de ocho cajas la tabla
   es la de partida. Se ordena por cualquier columna (estado, zona, medidas, cultivos, alertas,

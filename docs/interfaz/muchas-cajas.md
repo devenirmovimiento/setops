@@ -192,6 +192,8 @@ Arreglados en «Escala 5»: ver [«Estaciones, antes y después»](#estaciones-a
 
 15. **Una alerta por caja y por salida.** La caja con la puerta abierta da tres (la humedad y un
     «sin efecto» por atomizador), y una caída general del WiFi serían 30 mensajes (Escala 8).
+    Los mensajes, arreglados en «Escala 8»: las alertas iguales salen juntas, una por canal
+    (`web/README.md`, «Avisos agrupados y tope por hora»).
 16. **La misma avería sale dos veces en la tarjeta de la caja**: la alerta («Atomizador a sin
     efecto») y, debajo, el fallo que la causa con casi el mismo texto; en `fruct-a-03` son cuatro
     recuadros antes de las medidas, que en el móvil ocupan media pantalla (Escala 4 y 8).

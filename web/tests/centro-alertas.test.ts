@@ -120,8 +120,9 @@ function estadoBueno(cambios: Partial<EstadoEstacion["control"]> = {}): EstadoEs
   return e;
 }
 
+// Sin espera para agrupar los avisos: eso tiene sus tests (avisos-agrupados.test.ts).
 function motorCon(opciones: ConstructorParameters<typeof MotorAlertas>[0] = {}) {
-  return new MotorAlertas({ db, ahora: () => reloj, env: {}, mantenimiento: { filtro_h: null, discos_h: null, calibracion_dias: null, limpieza_dias: null }, ...opciones });
+  return new MotorAlertas({ db, ahora: () => reloj, env: {}, mantenimiento: { filtro_h: null, discos_h: null, calibracion_dias: null, limpieza_dias: null }, ...opciones, config: { agruparMs: 0, ...opciones.config } });
 }
 
 /** Una vuelta del recolector: pasan `ms`, la estación responde `estado` (o no responde si es `null`). */
