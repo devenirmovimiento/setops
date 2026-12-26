@@ -8,6 +8,7 @@
 
 import { salidasDe } from "./api-estacion/salidas";
 import type { EstadoEstacion, FuncionSalida } from "./api-estacion/tipos";
+import { llevaMagnitud, type ClaveMagnitud } from "./magnitudes";
 
 /** Lo que una caja lleva de cada cosa que regula el clima. */
 export interface PiezasCaja {
@@ -95,9 +96,9 @@ export function llevaCo2(estado: EstadoConPiezas | null | undefined): boolean {
 }
 
 /**
- * Las medidas con consigna que tienen sentido en una caja: todas, menos el CO₂ si no lleva
- * SCD40. Para las listas `MEDIDAS` de las tarjetas, el inicio, la pared y la vista compacta.
+ * Las medidas que tienen sentido en una caja: todas, menos las de un sensor que no lleva (el
+ * CO₂ sin SCD40). Para las tarjetas, el inicio y la pared (`MEDIDAS_TARJETA`).
  */
-export function medidasDeLaCaja<M extends { magnitud: string }>(medidas: readonly M[], estado: EstadoConPiezas | null | undefined): M[] {
-  return llevaCo2(estado) ? [...medidas] : medidas.filter((m) => m.magnitud !== "co2");
+export function medidasDeLaCaja<M extends { magnitud: ClaveMagnitud }>(medidas: readonly M[], estado: EstadoConPiezas | null | undefined): M[] {
+  return medidas.filter((m) => llevaMagnitud(estado, m.magnitud));
 }

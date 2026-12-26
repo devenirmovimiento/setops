@@ -38,7 +38,7 @@ import { tendencia } from "@/lib/medida";
 import { NOMBRE_SIN_ZONA, listarZonas } from "@/lib/zonas";
 import { MenuLote } from "@/app/componentes/menu-lote";
 import { cookies } from "next/headers";
-import type { Magnitud } from "@/lib/portada";
+import { MEDIDAS_TARJETA } from "@/lib/magnitudes";
 import { progresoFase, proximosPasos, resumenPanel } from "@/lib/panel-cultivos";
 import { datosPrimerosPasos, mostrarPrimerosPasos, primerosPasos, primerosPasosDescartados } from "@/lib/primeros-pasos";
 import { colaQueToca, elementosCopias, finDeFase, gruposQueToca, loProximo, sinAlertasActivas, type ElementoProximo, type ElementoQueToca } from "@/lib/que-toca";
@@ -102,20 +102,13 @@ function horaDeLosDatos(lecturas: { ahora: number }[]): number {
   return lecturas.reduce((max, l) => Math.max(max, l.ahora), 0) || Date.now();
 }
 
-/** Las tres medidas de la tesela de una caja: las que tienen consigna. */
-const MEDIDAS: { magnitud: Magnitud; titulo: string; campo: "humedad_pct" | "co2_ppm" | "temperatura_c"; unidad: string; decimales: number }[] = [
-  { magnitud: "humedad", titulo: "Humedad", campo: "humedad_pct", unidad: "%", decimales: 1 },
-  { magnitud: "co2", titulo: "CO₂", campo: "co2_ppm", unidad: "ppm", decimales: 0 },
-  { magnitud: "temperatura", titulo: "Temperatura", campo: "temperatura_c", unidad: "°C", decimales: 1 },
-];
-
 /** Cuántas tareas de los próximos días salen en «Lo próximo» (las de hoy y las vencidas están en la cola). */
 const DIAS_PROXIMOS = 3;
 
 /** Las medidas (sin CO₂ si la caja no lleva SCD40) en su tamaño compacto, con el indicador de franja. Fuera de servicio no se comparan. */
 function MedidasCaja({ estado, consignas }: { estado: EstadoEstacion; consignas: Consignas | null }) {
   const fuera = fueraDeServicio(estado);
-  const medidas = medidasDeLaCaja(MEDIDAS, estado);
+  const medidas = medidasDeLaCaja(MEDIDAS_TARJETA, estado);
   return (
     <GrupoMedidas columnas={medidas.length === 2 ? 2 : 3} tamano="compacta" data-medidas data-medidas-tesela>
       {medidas.map((m) => (
@@ -765,7 +758,7 @@ const MINUTOS_TENDENCIA = 45;
 
 /** La tendencia de las tres medidas de una caja, con sus lecturas por minuto de los últimos tres cuartos de hora. */
 function tendenciasDe(puntos: readonly PuntoReciente[], ahora_s: number): FilaCaja["tendencias"] {
-  return Object.fromEntries(MEDIDAS.map((m) => [m.magnitud, tendencia(puntos.map((p) => ({ t: p.t, v: p[m.campo] })), ahora_s, m.magnitud)]));
+  return Object.fromEntries(MEDIDAS_TARJETA.map((m) => [m.magnitud, tendencia(puntos.map((p) => ({ t: p.t, v: p[m.campo] })), ahora_s, m.magnitud)]));
 }
 
 /**

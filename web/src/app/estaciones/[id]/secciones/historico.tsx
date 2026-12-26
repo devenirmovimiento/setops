@@ -10,6 +10,7 @@ import { estacionConCo2 } from "@/lib/co2-historico";
 import { consignaAnteriorEnCache, NOMBRE_PERIODO_ANTERIOR } from "@/lib/consigna-anterior";
 import { GrupoMedidas, MedidaPeriodo } from "../../../componentes/medida";
 import { RANGOS_HISTORICO, historicoEnCache, type RangoHistorico } from "@/lib/historico";
+import { REGISTRO_MAGNITUDES, propsGrafica } from "@/lib/magnitudes";
 import { leerRetencion } from "@/lib/mantenimiento-historico";
 import { periodoHistoricoEnCache } from "@/lib/periodo-historico";
 import { fechaHora } from "@/lib/grafica";
@@ -167,50 +168,30 @@ export function SeccionHistorico({ ctx }: { ctx: ContextoPanel }) {
       ) : null}
       <div className="graficas" data-graficas="historico">
         <Grafica
-          titulo="Humedad relativa"
-          unidad="%"
-          decimales={1}
-          minimoRango={10}
+          {...propsGrafica("humedad")}
           campo="humedad_pct"
-          consigna={{ tipo: "banda", objetivo: "hr_objetivo_pct", banda: "hr_banda_pct" }}
-          tono="hr"
           // Sin gráfica de CO₂, la franja del ventilador va aquí: renovar el aire baja la humedad.
           actuadores={conCo2 ? franjas("atomizador_a", "atomizador_b") : franjas("atomizador_a", "atomizador_b", "ventilador")}
           {...comun}
         />
         {conCo2 ? <Grafica
-          titulo="CO₂"
-          unidad="ppm"
-          decimales={0}
-          minimoRango={200}
+          {...propsGrafica("co2")}
           campo="co2_ppm"
-          consigna={{ tipo: "maximo", maximo: "co2_maximo_ppm" }}
-          tono="co2"
           actuadores={franjas("ventilador")}
           {...comun}
         /> : null}
         <Grafica
-          titulo="Temperatura"
-          unidad="°C"
-          decimales={1}
-          minimoRango={4}
+          {...propsGrafica("temperatura")}
           campo="temperatura_c"
-          consigna={{ tipo: "banda", objetivo: "t_objetivo_c", banda: "t_banda_c" }}
-          segunda={{ campo: "sustrato_c", nombre: "Sustrato", nombrePrincipal: "Aire" }}
-          tono="temp"
+          segunda={{ campo: "sustrato_c", nombre: REGISTRO_MAGNITUDES.sustrato.corto, nombrePrincipal: "Aire" }}
           actuadores={franjas("calentador")}
           {...comun}
         />
         {profundo ? (
           <Grafica
-            titulo="Déficit de presión de vapor"
-            unidad="kPa"
-            decimales={2}
-            minimoRango={0.2}
+            {...propsGrafica("vpd")}
             id="vpd"
             serie={serieVpd(puntos)}
-            consigna={{ tipo: "ninguna" }}
-            tono="vpd"
             nota={
               "Lo que le falta al aire para saturarse, calculado con la temperatura y la humedad: cuanto más bajo, menos se seca el cultivo." +
               (rango === "24h"

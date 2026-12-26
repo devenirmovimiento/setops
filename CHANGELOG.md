@@ -17,6 +17,11 @@ publica: [docs/publicar.md](docs/publicar.md).
   una planta comprada se guarda si era semilla, esqueje o plantón. Al escribir una receta para una
   especie se proponen las tareas de cada fase con las palabras de su tipo. `cultivos.csv` añade
   `semilla_g` al final. La migración 58 se aplica sola.
+- (web) **Una caja sin sonda del sustrato ya no sale con su línea vacía en «Gráficas».** Como con
+  el CO₂: si la caja no lleva el sensor y no hay datos de cuando lo llevara, no aparece en esa
+  gráfica, y si no lo lleva ninguna, lo dice. Por dentro, todas las magnitudes salen ahora de un
+  registro único (`web/src/lib/magnitudes.ts`), para que añadir un sensor no obligue a tocar veinte
+  archivos; los CSV, las métricas, `/api/v1` y las entidades de Home Assistant son los mismos.
 - (web) **Cosecha, origen, cierre e inventario también para plantas.** Una cosecha se anota en
   gramos, en unidades, manojos o bandejas, o las dos cosas, y el rendimiento suma cada unidad por
   su lado. La eficiencia biológica queda solo en setas; en plantas y brotes sale lo cosechado por día

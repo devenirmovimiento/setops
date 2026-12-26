@@ -15,6 +15,7 @@
 //   la web no crea entidades nuevas en Home Assistant.
 
 import { nombreSalida } from "./api-estacion/tipos";
+import { CLAVES_INTEGRACION, definicion, type ClaveMagnitud, type SensorMagnitud } from "./magnitudes";
 
 /** Lo que el generador necesita saber de una estación. */
 export interface EquipoEstacion {
@@ -37,6 +38,17 @@ export interface EquipoEstacion {
    * siempre y no se sabe de los sensores opcionales.
    */
   conocido: boolean;
+}
+
+/** Si la caja lleva cada sensor que puede faltar (`sensor` del registro de magnitudes). */
+const LLEVA: Record<SensorMagnitud["id"], (e: EquipoEstacion) => boolean> = {
+  scd40: (e) => e.co2 !== false,
+  sustrato: (e) => e.sustrato,
+};
+
+function equipoLleva(e: EquipoEstacion, clave: ClaveMagnitud): boolean {
+  const { sensor } = definicion(clave);
+  return sensor === null || LLEVA[sensor.id](e);
 }
 
 /** Nombre legible de las salidas conocidas; las demás, con su id. */
@@ -173,28 +185,25 @@ export function dispositivoDeEstacion(e: EquipoEstacion): DispositivoHomeAssista
 
 /** Las entidades de una caja, sobre el JSON de `GET /api/v1/estaciones/<id>`. */
 export function entidadesDeEstacion(e: EquipoEstacion): DefinicionEntidad[] {
-  const medida = (clave: string, nombre: string, ruta: string, unidad: string, clase?: string): Entrada => ({
-    dominio: "sensor",
-    clave,
-    nombre,
-    valor: `value_json.${ruta}`,
-    disponible: `${CONECTADA} and value_json.${ruta} is not none`,
-    unidad,
-    clase,
-    estado: "measurement",
+  const entradas = CLAVES_INTEGRACION.flatMap((c): Entrada[] => {
+    const m = definicion(c);
+    if (!m.homeAssistant || !m.api || !equipoLleva(e, c)) return [];
+    const { clave, nombre, clase } = m.homeAssistant;
+    const valor = `value_json.${m.api.grupo}.${m.api.campo}`;
+    return [
+      {
+        dominio: "sensor",
+        clave,
+        nombre,
+        valor,
+        // `control` viene siempre; el grupo de un sensor opcional puede ser `null`.
+        disponible: `${CONECTADA}${m.api.grupo === "control" ? "" : ` and value_json.${m.api.grupo} is not none`} and ${valor} is not none`,
+        unidad: m.unidad,
+        clase,
+        estado: "measurement",
+      },
+    ];
   });
-  const entradas: Entrada[] = [
-    medida("temperatura", "temperatura", "control.temperatura_c", "°C", "temperature"),
-    medida("humedad", "humedad", "control.humedad_pct", "%", "humidity"),
-    ...(e.co2 === false ? [] : [medida("co2", "CO2", "control.co2_ppm", "ppm", "carbon_dioxide")]),
-    medida("vpd", "VPD", "control.vpd_kpa", "kPa", "pressure"),
-    medida("punto_rocio", "punto de rocío", "control.punto_rocio_c", "°C", "temperature"),
-  ];
-  if (e.sustrato) {
-    const s = medida("sustrato", "temperatura del sustrato", "sustrato.temperatura_c", "°C", "temperature");
-    s.disponible = `${CONECTADA} and value_json.sustrato is not none and value_json.sustrato.temperatura_c is not none`;
-    entradas.push(s);
-  }
   entradas.push(
     { dominio: "sensor", clave: "alertas", nombre: "alertas activas", valor: "value_json.alertas_activas | count", estado: "measurement" },
     { dominio: "sensor", clave: "cultivo", nombre: "cultivo", valor: "value_json.cultivo.nombre if value_json.cultivo else 'Sin cultivo'" },
@@ -368,7 +377,10 @@ export function tarjetaLovelace(e: EquipoEstacion): string {
   const entidad = entityIdDe;
   const sensores = entidadesDeEstacion(e);
   const de = (clave: string) => sensores.find((s) => s.unique_id === `${idEstable(e)}_${clave}`)!;
-  const medidas = ["temperatura", "humedad", ...(e.co2 === false ? [] : ["co2"]), "vpd", ...(e.sustrato ? ["sustrato"] : [])].map(de);
+  const medidas = CLAVES_INTEGRACION.flatMap((c) => {
+    const ha = definicion(c).homeAssistant;
+    return ha?.enTarjeta && equipoLleva(e, c) ? [de(ha.clave)] : [];
+  });
   const estado = [
     "conectada",
     "cultivo",

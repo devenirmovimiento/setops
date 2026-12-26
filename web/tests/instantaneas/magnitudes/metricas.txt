@@ -1,0 +1,49 @@
+# HELP setops_humedad_pct Humedad relativa de control, en %.
+# TYPE setops_humedad_pct gauge
+setops_humedad_pct{estacion="caja1"} 85
+setops_humedad_pct{estacion="caja2"} 70
+# HELP setops_temperatura_c Temperatura de control, en grados Celsius.
+# TYPE setops_temperatura_c gauge
+setops_temperatura_c{estacion="caja1"} 20
+setops_temperatura_c{estacion="caja2"} 18.25
+# HELP setops_co2_ppm CO2 de control, en ppm.
+# TYPE setops_co2_ppm gauge
+setops_co2_ppm{estacion="caja1"} 650
+# HELP setops_vpd_kpa Déficit de presión de vapor, en kPa.
+# TYPE setops_vpd_kpa gauge
+setops_vpd_kpa{estacion="caja1"} 0.351
+setops_vpd_kpa{estacion="caja2"} 0.629
+# HELP setops_conectada La estación responde (1) o no (0).
+# TYPE setops_conectada gauge
+setops_conectada{estacion="caja1"} 1
+setops_conectada{estacion="caja2"} 1
+# HELP setops_actuador_encendido El actuador está encendido (1) o apagado (0).
+# TYPE setops_actuador_encendido gauge
+setops_actuador_encendido{estacion="caja1",actuador="atomizador_a"} 0
+setops_actuador_encendido{estacion="caja1",actuador="atomizador_b"} 0
+setops_actuador_encendido{estacion="caja1",actuador="ventilador"} 0
+setops_actuador_encendido{estacion="caja1",actuador="calentador"} 0
+setops_actuador_encendido{estacion="caja2",actuador="atomizador_a"} 0
+setops_actuador_encendido{estacion="caja2",actuador="atomizador_b"} 0
+setops_actuador_encendido{estacion="caja2",actuador="ventilador"} 0
+setops_actuador_encendido{estacion="caja2",actuador="calentador"} 0
+# HELP setops_alertas_activas Alertas activas de la estación.
+# TYPE setops_alertas_activas gauge
+setops_alertas_activas{estacion="caja1"} 0
+setops_alertas_activas{estacion="caja2"} 0
+# HELP setops_alertas_pospuestas Alertas activas de la estación pospuestas en el centro de alertas de la web (también cuentan en setops_alertas_activas).
+# TYPE setops_alertas_pospuestas gauge
+setops_alertas_pospuestas{estacion="caja1"} 0
+setops_alertas_pospuestas{estacion="caja2"} 0
+# HELP setops_wifi_rssi_dbm Señal WiFi de la estación, en dBm.
+# TYPE setops_wifi_rssi_dbm gauge
+setops_wifi_rssi_dbm{estacion="caja1"} -61
+setops_wifi_rssi_dbm{estacion="caja2"} -61
+# HELP setops_uptime_segundos Tiempo en marcha de la placa, en segundos.
+# TYPE setops_uptime_segundos gauge
+setops_uptime_segundos{estacion="caja1"} 7200
+setops_uptime_segundos{estacion="caja2"} 7200
+# HELP setops_edad_dato_segundos Segundos desde la última respuesta de la estación.
+# TYPE setops_edad_dato_segundos gauge
+setops_edad_dato_segundos{estacion="caja1"} 4
+setops_edad_dato_segundos{estacion="caja2"} 4
