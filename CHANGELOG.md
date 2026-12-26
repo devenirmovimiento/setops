@@ -9,6 +9,13 @@ publica: [docs/publicar.md](docs/publicar.md).
 
 ## Sin publicar
 
+- (web) **Acciones sobre varias cajas a la vez: aplicar un perfil, pausar y actualizar el
+  firmware.** Desde las cajas marcadas en la tabla de «Estaciones» o desde el «⋯» de una zona. Antes
+  se ve qué cambiará en cada caja y después cómo ha ido en cada una; si una falla o no responde, las
+  demás siguen y se pueden reintentar solo las que fallaron. El firmware se actualiza primero en una
+  caja y, si arranca bien, en las demás: se ve en «Sistema › Firmware de las cajas», con la versión
+  de todas. Cada caja sigue pidiendo su contraseña de actualización. El modo manual y la prueba de
+  salidas siguen siendo de una en una.
 - (web) **«Estaciones» en tabla: ordenar, buscar, filtrar y elegir qué comparar.** Un conmutador
   cambia entre tarjetas y tabla y se recuerda en cada dispositivo; con más de ocho cajas la tabla
   es la de partida. Se ordena por cualquier columna (estado, zona, medidas, cultivos, alertas,

@@ -18,7 +18,8 @@ import { ComparacionCajas } from "@/app/componentes/comparar-cajas";
 import { ANCLA_COMPARAR_CAJAS, MAXIMO_CAJAS, PARAMETRO_CAJAS, elegirCajas } from "@/lib/comparar-cajas";
 import { cargarVista } from "@/lib/vista-activa";
 import { SelectorZona } from "@/app/componentes/selector-zona";
-import { filtrarPorZona, leerFiltroZona, listarZonas, opcionesZona, PARAMETRO_ZONA, valorFiltroZona } from "@/lib/zonas";
+import { filtrarPorZona, leerFiltroZona, listarZonas, opcionesZona, NOMBRE_SIN_ZONA, PARAMETRO_ZONA, valorFiltroZona } from "@/lib/zonas";
+import { MenuLote } from "@/app/componentes/menu-lote";
 import { cookies } from "next/headers";
 import { cajaQueToca, estadoGeneral } from "@/lib/estado-general";
 import { DURACION_DENSIDAD_S, estadoResumen } from "@/lib/inicio";
@@ -190,6 +191,9 @@ export default async function Estaciones({
             <p className="resumen-portada" data-resumen>
               {resumen}
             </p>
+            {filtro.tipo !== "todas" ? (
+              <MenuLote nombre={filtro.tipo === "zona" ? filtro.zona.nombre : NOMBRE_SIN_ZONA} ids={estaciones.map((e) => e.id)} />
+            ) : null}
             {conmutador}
           </div>
         ) : null}

@@ -65,6 +65,8 @@ export const SUBSECCIONES_SISTEMA = [
   // Las vistas: crear, renombrar, duplicar y borrar (web/README.md, «Vistas»).
   { id: "vistas", titulo: "Vistas", href: "/sistema/vistas" },
   { id: "integraciones", titulo: "Integraciones", href: "/sistema/integraciones" },
+  // La versión del firmware de cada caja y su despliegue escalonado (src/lib/lotes.ts).
+  { id: "firmware", titulo: "Firmware de las cajas", href: "/sistema/firmware" },
   // La versión de la web, las novedades de GitHub y la actualización.
   { id: "version", titulo: "Versión", href: "/sistema/version" },
   { id: "papelera", titulo: "Papelera", href: "/sistema/papelera" },

@@ -569,7 +569,7 @@ export function entradaActiva(ruta: string | null | undefined, entradas: readonl
     return "referencia";
   }
   if (bajo(limpia, "/sistema")) return "sistema";
-  if (limpia === "/estaciones") return "todas";
+  if (limpia === "/estaciones" || bajo(limpia, "/estaciones/lote")) return "todas";
   // Todo lo que cuelga de una estación es de su única entrada.
   const estacion = /^\/estaciones\/(\d+)(?:\/|$)/.exec(limpia);
   if (estacion) return `estacion-${estacion[1]}`;
