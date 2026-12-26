@@ -116,7 +116,7 @@ describe("planificador", () => {
     const consignas = await cliente().consignas();
     expect(consignas.humedad).toMatchObject(SHIITAKE.consignas.humedad);
     expect(consignas.co2).toEqual({ ...SHIITAKE.consignas.co2, regular: true });
-    expect(consignas.temperatura).toEqual({ ...SHIITAKE.consignas.temperatura, regular: true });
+    expect(consignas.temperatura).toEqual({ ...SHIITAKE.consignas.temperatura, regular: true, maxima_c: null });
     expect(consignas.renovacion).toEqual({ ...SHIITAKE.consignas.renovacion, regular: true });
 
     const fases = listarAnotaciones(cultivoId, db).filter((x) => x.tipo === "fase");

@@ -15,6 +15,7 @@ import {
   type ClaveCalculada,
   type ClaveMagnitud,
   type ColumnaConsigna,
+  type ColumnaMaximo,
 } from "./magnitudes";
 import { puntoRocio_c, vpd_kPa } from "./psicrometria";
 import { partesLocales } from "./zona-horaria";
@@ -70,7 +71,8 @@ export interface Magnitud {
   columna: string;
   /** Consigna que se dibuja de fondo, si la magnitud la tiene. */
   consigna:
-    | { tipo: "banda"; objetivo: ColumnaConsigna; banda: ColumnaConsigna }
+    /** `maximo`: el que ventila, aparte de la banda (humedad y temperatura). */
+    | { tipo: "banda"; objetivo: ColumnaConsigna; banda: ColumnaConsigna; maximo?: ColumnaMaximo }
     | { tipo: "maximo"; maximo: ColumnaConsigna }
     | { tipo: "ninguna" };
   /** De qué sale: de un campo del histórico o de un cálculo con varios. */
@@ -91,7 +93,7 @@ const actividad = (titulo: string, columna: string, campo: CampoHistorico): Magn
   columna,
   consigna: { tipo: "ninguna" },
   // Parte del tiempo encendido, en tanto por ciento.
-  valor: (p) => (p[campo] === null ? null : (p[campo] as number) * 100),
+  valor: (p) => (p[campo] == null ? null : (p[campo] as number) * 100),
 });
 
 /** Las que se calculan con varios campos del punto en vez de leer su columna. */
@@ -287,11 +289,28 @@ export function consignaDe(puntos: PuntoHistorico[], magnitud: IdSerie): PuntoCo
     if (consigna.tipo === "banda") {
       const o = p[consigna.objetivo];
       const b = p[consigna.banda];
-      return o === null || b === null ? { t: p.t, v: null, arriba: 0, abajo: 0 } : { t: p.t, v: o, arriba: o + b, abajo: o - b };
+      return o == null || b == null ? { t: p.t, v: null, arriba: 0, abajo: 0 } : { t: p.t, v: o, arriba: o + b, abajo: o - b };
     }
-    const m = p[consigna.maximo];
-    return { t: p.t, v: m, arriba: m ?? 0, abajo: m ?? 0 };
+    return puntoMaximo(p, consigna.maximo);
   });
+}
+
+/** El máximo guardado en un punto, como punto de consigna. */
+export function puntoMaximo(p: PuntoHistorico, campo: CampoHistorico): PuntoConsigna {
+  const m = p[campo] ?? null;
+  return { t: p.t, v: m, arriba: m ?? 0, abajo: m ?? 0 };
+}
+
+/**
+ * El máximo que ventila de una magnitud con banda (humedad y temperatura) en cada punto, o
+ * `null` si no hay ninguno que dibujar.
+ */
+export function maximoQueVentila(puntos: PuntoHistorico[], magnitud: IdSerie): PuntoConsigna[] | null {
+  const { consigna } = magnitudDe(magnitud);
+  if (consigna.tipo !== "banda" || consigna.maximo === undefined) return null;
+  const campo = consigna.maximo;
+  const maximos = puntos.map((p) => puntoMaximo(p, campo));
+  return maximos.some((m) => m.v !== null) ? maximos : null;
 }
 
 /**
@@ -306,6 +325,7 @@ export function valoresEje(puntos: PuntoHistorico[], magnitud: IdSerie, conConsi
     ...serieDe(puntos, magnitud).flatMap((p) => (p.v === null ? [] : [p.v])),
     ...(extremosDe(puntos, magnitud) ?? []).flatMap((p) => (p.v === null ? [] : [p.abajo, p.arriba])),
     ...((conConsigna ? consignaDe(puntos, magnitud) : null) ?? []).flatMap((l) => (l.v === null ? [] : [l.arriba, l.abajo])),
+    ...((conConsigna ? maximoQueVentila(puntos, magnitud) : null) ?? []).flatMap((l) => (l.v === null ? [] : [l.v])),
   ];
 }
 

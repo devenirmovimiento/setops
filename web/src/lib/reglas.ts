@@ -40,7 +40,7 @@ import { anotar, LONGITUD_MAXIMA } from "./cultivos";
 import { db as dbCompartida } from "./db";
 import { avisarCambio } from "./en-vivo-servidor";
 import { sqlFraccionAnadidas } from "./historico";
-import { COLUMNAS_CONSIGNA, COLUMNAS_MEDIDAS, REGISTRO_MAGNITUDES, type ColumnaConsigna, type ColumnaMedida } from "./magnitudes";
+import { COLUMNAS_CONSIGNA, COLUMNAS_MEDIDAS, REGISTRO_MAGNITUDES, type ColumnaConsigna, type ColumnaMaximo, type ColumnaMedida } from "./magnitudes";
 import { vpd_kPa } from "./psicrometria";
 import {
   ACTUADORES_POR_FUNCION,
@@ -373,7 +373,7 @@ const nombreSujeto = (s: Sujeto) => (s.cultivo ? `${s.cultivo}${s.caja ? ` (${s.
 
 // ------------------------------------------------------------ medidas y salidas
 
-type FilaLectura = { ts: number; valor_on: number | null } & Record<ColumnaMedida | ColumnaConsigna, number | null>;
+type FilaLectura = { ts: number; valor_on: number | null } & Record<ColumnaMedida | ColumnaConsigna | ColumnaMaximo, number | null>;
 
 /** Lo que dice una lectura de la condición: si trae dato, si la cumple y si la despeja. */
 interface Clasificada {
@@ -407,6 +407,13 @@ function clasificar(c: Extract<Condicion, { tipo: "medida" | "actuador" }>, f: F
   let texto = `${m.nombre} ${fmt(v, m.decimales)} ${m.unidad}`;
   if (c.comparacion === "mayor") return { ts: f.ts, conValor: true, cumple: v > c.valor!, despeja: v <= c.valor! - c.margen, texto };
   if (c.comparacion === "menor") return { ts: f.ts, conValor: true, cumple: v < c.valor!, despeja: v >= c.valor! + c.margen, texto };
+  // Por encima de su máximo: el que había en ese minuto; sin máximo, nada que decir.
+  if (c.comparacion === "sobre_maximo") {
+    const maximo = consigna.tipo === "ninguna" ? null : f[consigna.maximo];
+    if (maximo === null) return nada;
+    texto += ` (máximo ${fmt(maximo, 1)} ${m.unidad})`;
+    return { ts: f.ts, conValor: true, cumple: v > maximo, despeja: v <= maximo - c.margen, texto };
+  }
   // Fuera de consigna: con la consigna de ese minuto.
   if (consigna.tipo === "ninguna") return nada;
   if (consigna.tipo === "maximo") {

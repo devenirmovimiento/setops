@@ -2847,6 +2847,282 @@ void test_ciclo_un_lazo_apagado_solo_de_noche() {
   espera(ciclo(1).atomizador_a, false, motivo::SIN_REGULAR);
 }
 
+// --- Máximos de humedad y de temperatura (`maxima_pct`, `maxima_c`) ---
+
+namespace {
+
+// Una caja de plantas: 60 ± 5 % con máximo de 75 (vuelve al 70) y 21 ± 1,5 °C con máximo de 26
+// (vuelve a 24,5). Sin renovación periódica, para que el ventilador solo encienda por ellos.
+void con_maximos() {
+  consignas.humedad_objetivo_pct = 60;
+  consignas.humedad_maxima_pct = 75;
+  consignas.temperatura_maxima_c = 26;
+  consignas.regula_renovacion = false;
+  entradas.humedad_pct = 62;
+}
+
+bool ventila_por(const SalidasControl& s, const char* motivo) {
+  return s.ventilador.encendido && es(s.ventilador, motivo);
+}
+
+}  // namespace
+
+void test_la_humedad_por_encima_del_maximo_ventila_hasta_bajar_una_banda() {
+  con_maximos();
+  entradas.humedad_pct = 75;
+  espera(ciclo(0).ventilador, false, motivo::EN_CONSIGNA);
+  entradas.humedad_pct = 75.1;
+  espera(ciclo(1).ventilador, true, motivo::HUMEDAD_ALTA);
+  entradas.humedad_pct = 70.1;
+  espera(ciclo(2).ventilador, true, motivo::HUMEDAD_ALTA);
+  entradas.humedad_pct = 70;
+  espera(ciclo(3).ventilador, false, motivo::EN_CONSIGNA);
+  entradas.humedad_pct = 74;
+  espera(ciclo(4).ventilador, false, motivo::EN_CONSIGNA);
+}
+
+void test_la_temperatura_por_encima_del_maximo_ventila_hasta_bajar_una_banda() {
+  con_maximos();
+  entradas.temperatura_c = 26.1;
+  espera(ciclo(0).ventilador, true, motivo::TEMPERATURA_ALTA);
+  entradas.temperatura_c = 24.6;
+  espera(ciclo(1).ventilador, true, motivo::TEMPERATURA_ALTA);
+  entradas.temperatura_c = 24.5;
+  espera(ciclo(2).ventilador, false, motivo::EN_CONSIGNA);
+}
+
+void test_sin_maximos_la_humedad_y_el_calor_no_ventilan() {
+  consignas.regula_renovacion = false;
+  entradas.humedad_pct = 99;
+  entradas.temperatura_c = 38;
+  espera(ciclo(0).ventilador, false, motivo::EN_CONSIGNA);
+}
+
+void test_ventilar_por_un_maximo_respeta_el_tiempo_maximo_y_la_pausa() {
+  con_maximos();
+  entradas.humedad_pct = 85;
+  espera(avanzar(0, 899).ventilador, true, motivo::HUMEDAD_ALTA);
+  espera(ciclo(900).ventilador, false, motivo::TIEMPO_MAXIMO);
+  TEST_ASSERT_EQUAL(300, lazo->salidas().ventilador.bloqueo_restante_s);
+  espera(avanzar(901, 1199).ventilador, false, motivo::TIEMPO_MAXIMO);
+  espera(ciclo(1200).ventilador, true, motivo::HUMEDAD_ALTA);
+}
+
+void test_el_co2_manda_en_el_motivo_y_los_maximos_sobre_la_renovacion() {
+  con_maximos();
+  consignas.regula_renovacion = true;
+  entradas.humedad_pct = 80;
+  entradas.temperatura_c = 30;
+  espera(ciclo(0).ventilador, true, motivo::HUMEDAD_ALTA);
+  entradas.co2_ppm = 1500;
+  espera(ciclo(1).ventilador, true, motivo::CO2_ALTO);
+}
+
+void test_un_maximo_funciona_con_el_lazo_que_sube_apagado() {
+  con_maximos();
+  consignas.regula_humedad = false;
+  consignas.regula_co2 = false;
+  entradas.humedad_pct = 80;
+  const SalidasControl& s = ciclo(0);
+  espera(s.ventilador, true, motivo::HUMEDAD_ALTA);
+  espera(s.atomizador_a, false, motivo::SIN_REGULAR);
+  // Hay un máximo que vigilar: el ventilador parado no está «sin regular».
+  entradas.humedad_pct = 60;
+  espera(ciclo(1).ventilador, false, motivo::EN_CONSIGNA);
+}
+
+void test_sin_sht45_no_se_ventila_por_un_maximo() {
+  con_maximos();
+  entradas.humedad_pct = 90;
+  TEST_ASSERT_TRUE(ciclo(0).ventilador.encendido);
+  entradas.sht45_ok = false;
+  espera(ciclo(1).ventilador, false, motivo::FALLO_SENSOR);
+}
+
+void test_la_pausa_y_el_fuera_de_servicio_paran_la_ventilacion_por_maximo() {
+  con_maximos();
+  entradas.humedad_pct = 90;
+  TEST_ASSERT_TRUE(ciclo(0).ventilador.encendido);
+  entradas.en_pausa = true;
+  espera(ciclo(1).ventilador, false, motivo::PAUSA);
+  entradas.en_pausa = false;
+  espera(ciclo(2).ventilador, true, motivo::HUMEDAD_ALTA);
+  entradas.fuera_de_servicio = true;
+  espera(ciclo(3).ventilador, false, motivo::FUERA_DE_SERVICIO);
+}
+
+// Un paseo por todo el rango de humedad y temperatura, con ráfagas y con las consignas cambiando
+// de día a noche a mitad: nunca se nebuliza y se ventila por humedad, ni se calienta y se ventila
+// por calor, en el mismo ciclo.
+void test_nunca_se_pelean_los_lazos_que_suben_con_los_que_bajan() {
+  con_maximos();
+  entradas.atomizadores_rafaga_s = 10;
+  entradas.atomizadores_reposo_s = 40;
+  entradas.funciones.ciclo.activo = true;
+  entradas.hora_valida = true;
+  entradas.funciones.ciclo.noche = consignas;
+  entradas.funciones.ciclo.noche.humedad_objetivo_pct = 80;
+  entradas.funciones.ciclo.noche.humedad_maxima_pct = 90;
+  entradas.funciones.ciclo.noche.temperatura_objetivo_c = 27;
+  entradas.funciones.ciclo.noche.temperatura_maxima_c = 29.5;
+  bool nebulizo = false, calento = false, seco = false, enfrio = false;
+  uint32_t azar = 12345;
+  for (uint32_t t = 0; t < 60000; t++) {
+    if (t % 7 == 0) {
+      azar = azar * 1103515245u + 12345u;
+      entradas.humedad_pct = 45 + (azar >> 16) % 51;
+      entradas.temperatura_c = 15 + ((azar >> 8) % 200) / 10.0;
+    }
+    entradas.minuto_del_dia = (t / 500) % 2 == 0 ? 12 * 60 : 23 * 60;
+    const SalidasControl& s = ciclo(t);
+    const bool niebla = s.atomizador_a.encendido || s.atomizador_b.encendido;
+    const bool por_humedad = ventila_por(s, motivo::HUMEDAD_ALTA);
+    const bool por_calor = ventila_por(s, motivo::TEMPERATURA_ALTA);
+    TEST_ASSERT_FALSE(niebla && por_humedad);
+    TEST_ASSERT_FALSE(s.calentador.encendido && por_calor);
+    nebulizo = nebulizo || niebla;
+    calento = calento || s.calentador.encendido;
+    seco = seco || por_humedad;
+    enfrio = enfrio || por_calor;
+  }
+  TEST_ASSERT_TRUE(nebulizo && calento && seco && enfrio);
+}
+
+void test_pasar_del_maximo_en_el_reposo_de_la_niebla_no_vuelve_a_nebulizar() {
+  con_maximos();
+  entradas.atomizadores_rafaga_s = 10;
+  entradas.atomizadores_reposo_s = 40;
+  entradas.humedad_pct = 50;
+  TEST_ASSERT_TRUE(ciclo(0).atomizador_a.encendido);
+  espera(avanzar(1, 10).atomizador_a, false, motivo::REPOSO);
+  entradas.humedad_pct = 80;
+  const SalidasControl& s = ciclo(11);
+  espera(s.ventilador, true, motivo::HUMEDAD_ALTA);
+  espera(s.atomizador_a, false, motivo::EN_CONSIGNA);
+}
+
+void test_no_se_ventila_contra_una_salida_encendida_a_mano() {
+  con_maximos();
+  entradas.humedad_pct = 90;
+  entradas.manual.modo[0] = ModoManual::Encendido;
+  const SalidasControl& s = ciclo(0);
+  espera(s.atomizador_a, true, motivo::MANUAL);
+  espera(s.ventilador, false, motivo::EN_CONSIGNA);
+  entradas.manual.modo[0] = ModoManual::Auto;
+  espera(ciclo(1).ventilador, true, motivo::HUMEDAD_ALTA);
+  entradas.humedad_pct = 62;
+  entradas.temperatura_c = 30;
+  entradas.manual.modo[3] = ModoManual::Encendido;
+  const SalidasControl& calor = ciclo(2);
+  espera(calor.calentador, true, motivo::MANUAL);
+  TEST_ASSERT_FALSE(calor.ventilador.encendido);
+}
+
+void test_si_ventilar_no_baja_la_humedad_deja_de_insistir_y_lo_dice() {
+  con_maximos();
+  entradas.humedad_pct = 85;
+  // Tres ciclos de 900 s con sus pausas de 300 s.
+  avanzar(0, 3299);
+  TEST_ASSERT_FALSE(lazo->salidas().humedad_maxima.sin_efecto);
+  espera(ciclo(3300).ventilador, false, motivo::TIEMPO_MAXIMO);
+  TEST_ASSERT_TRUE(lazo->salidas().humedad_maxima.sin_efecto);
+  TEST_ASSERT_EQUAL(3300, lazo->salidas().humedad_maxima.sin_efecto_desde_s);
+  TEST_ASSERT_FALSE(lazo->salidas().temperatura_maxima.sin_efecto);
+  espera(ciclo(3301).ventilador, false, motivo::SIN_EFECTO);
+  TEST_ASSERT_EQUAL(1799, lazo->salidas().ventilador.bloqueo_restante_s);
+  espera(avanzar(3302, 5099).ventilador, false, motivo::SIN_EFECTO);
+  // Un solo ciclo de reintento y, si tampoco, otro descanso. El aviso no parpadea.
+  espera(ciclo(5100).ventilador, true, motivo::HUMEDAD_ALTA);
+  TEST_ASSERT_TRUE(lazo->salidas().humedad_maxima.sin_efecto);
+  avanzar(5101, 6000);
+  espera(ciclo(6001).ventilador, false, motivo::SIN_EFECTO);
+  TEST_ASSERT_EQUAL(3300, lazo->salidas().humedad_maxima.sin_efecto_desde_s);
+}
+
+void test_el_co2_y_la_renovacion_siguen_mientras_se_desiste() {
+  con_maximos();
+  entradas.humedad_pct = 85;
+  avanzar(0, 3700);
+  espera(lazo->salidas().ventilador, false, motivo::SIN_EFECTO);
+  entradas.co2_ppm = 1500;
+  espera(ciclo(3701).ventilador, true, motivo::CO2_ALTO);
+  entradas.co2_ppm = 600;
+  espera(ciclo(3702).ventilador, false, motivo::SIN_EFECTO);
+  consignas.regula_renovacion = true;
+  espera(ciclo(3703).ventilador, true, motivo::RENOVACION);
+  // Y el otro máximo, con su propia cuenta.
+  consignas.regula_renovacion = false;
+  entradas.temperatura_c = 30;
+  espera(ciclo(3704).ventilador, true, motivo::TEMPERATURA_ALTA);
+}
+
+void test_si_la_medida_baja_no_hay_aviso_y_uno_que_habia_se_quita() {
+  con_maximos();
+  // Baja despacio, pero más de 2 puntos por ciclo: no se desiste.
+  for (uint32_t t = 0; t <= 5000; t++) {
+    entradas.humedad_pct = 90 - t * 0.003;
+    ciclo(t);
+    TEST_ASSERT_FALSE(lazo->salidas().humedad_maxima.sin_efecto);
+  }
+  entradas.humedad_pct = 85;
+  avanzar(5001, 12000);
+  TEST_ASSERT_TRUE(lazo->salidas().humedad_maxima.sin_efecto);
+  entradas.humedad_pct = 65;
+  avanzar(12001, 14000);
+  TEST_ASSERT_FALSE(lazo->salidas().humedad_maxima.sin_efecto);
+}
+
+void test_quitar_el_maximo_quita_el_aviso() {
+  con_maximos();
+  entradas.temperatura_c = 30;
+  avanzar(0, 3301);
+  TEST_ASSERT_TRUE(lazo->salidas().temperatura_maxima.sin_efecto);
+  consignas.temperatura_maxima_c = 0;
+  // La pausa de seguridad del último ciclo sigue contando (hasta los 3600 s).
+  espera(ciclo(3302).ventilador, false, motivo::TIEMPO_MAXIMO);
+  espera(ciclo(3600).ventilador, false, motivo::EN_CONSIGNA);
+  TEST_ASSERT_FALSE(lazo->salidas().temperatura_maxima.sin_efecto);
+}
+
+void test_los_anadidos_ventilan_por_el_maximo_y_la_recirculacion_acompana() {
+  con_maximos();
+  ConfigExtraLazo extras[2];
+  extras[0].id = "extractor_2";
+  extras[0].funcion = Funcion::Extraccion;
+  extras[1].id = "aire";
+  extras[1].funcion = Funcion::Recirculacion;
+  lazo->configurar_extras(extras, 2);
+  avanzar(0, 200);  // el ciclo periódico de la recirculación, 120 s al arrancar
+  espera(lazo->salidas().extras[1].estado, false, motivo::EN_CONSIGNA);
+  entradas.humedad_pct = 80;
+  const SalidasControl& s = ciclo(201);
+  espera(s.ventilador, true, motivo::HUMEDAD_ALTA);
+  espera(s.extras[0].estado, true, motivo::HUMEDAD_ALTA);
+  espera(s.extras[1].estado, true, motivo::HUMEDAD_ALTA);
+  // Dos ventiladores a la vez son un ciclo, no dos: a los dos ciclos aún se insiste.
+  avanzar(202, 2500);
+  TEST_ASSERT_FALSE(lazo->salidas().humedad_maxima.sin_efecto);
+}
+
+void test_el_estado_de_la_api_dice_que_ventilar_no_baja_la_medida() {
+  con_maximos();
+  entradas.humedad_pct = 85;
+  avanzar(0, 3301);
+  Instantanea foto;
+  volcar_actuadores(lazo->salidas(), foto);
+  JsonDocument d;
+  estado_a_json(foto, d.to<JsonObject>());
+  TEST_ASSERT_EQUAL_STRING("sin_efecto", d["actuadores"]["ventilador"]["motivo"].as<const char*>());
+  bool esta = false;
+  for (JsonObjectConst fallo : d["fallos"].as<JsonArrayConst>()) {
+    if (fallo["sensor"] != "humedad_maxima") continue;
+    esta = true;
+    TEST_ASSERT_EQUAL_STRING("sin_efecto", fallo["codigo"].as<const char*>());
+    TEST_ASSERT_EQUAL(3300, fallo["desde_s"].as<uint32_t>());
+  }
+  TEST_ASSERT_TRUE(esta);
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_recien_creado_esta_todo_apagado);
@@ -3003,5 +3279,22 @@ int main(int, char**) {
   RUN_TEST(test_sin_co2_ni_renovacion_el_ventilador_queda_sin_regular);
   RUN_TEST(test_con_los_lazos_apagados_las_salvaguardas_siguen);
   RUN_TEST(test_ciclo_un_lazo_apagado_solo_de_noche);
+  RUN_TEST(test_la_humedad_por_encima_del_maximo_ventila_hasta_bajar_una_banda);
+  RUN_TEST(test_la_temperatura_por_encima_del_maximo_ventila_hasta_bajar_una_banda);
+  RUN_TEST(test_sin_maximos_la_humedad_y_el_calor_no_ventilan);
+  RUN_TEST(test_ventilar_por_un_maximo_respeta_el_tiempo_maximo_y_la_pausa);
+  RUN_TEST(test_el_co2_manda_en_el_motivo_y_los_maximos_sobre_la_renovacion);
+  RUN_TEST(test_un_maximo_funciona_con_el_lazo_que_sube_apagado);
+  RUN_TEST(test_sin_sht45_no_se_ventila_por_un_maximo);
+  RUN_TEST(test_la_pausa_y_el_fuera_de_servicio_paran_la_ventilacion_por_maximo);
+  RUN_TEST(test_nunca_se_pelean_los_lazos_que_suben_con_los_que_bajan);
+  RUN_TEST(test_pasar_del_maximo_en_el_reposo_de_la_niebla_no_vuelve_a_nebulizar);
+  RUN_TEST(test_no_se_ventila_contra_una_salida_encendida_a_mano);
+  RUN_TEST(test_si_ventilar_no_baja_la_humedad_deja_de_insistir_y_lo_dice);
+  RUN_TEST(test_el_co2_y_la_renovacion_siguen_mientras_se_desiste);
+  RUN_TEST(test_si_la_medida_baja_no_hay_aviso_y_uno_que_habia_se_quita);
+  RUN_TEST(test_quitar_el_maximo_quita_el_aviso);
+  RUN_TEST(test_los_anadidos_ventilan_por_el_maximo_y_la_recirculacion_acompana);
+  RUN_TEST(test_el_estado_de_la_api_dice_que_ventilar_no_baja_la_medida);
   return UNITY_END();
 }

@@ -21,6 +21,7 @@ import {
   IDS_ACTUADOR,
   ORIGEN_DEPOSITO,
   ORIGEN_HORA,
+  esFalloDeMaximo,
   ORIGEN_RELLENADO,
   MOTIVO_FUERA_DE_SERVICIO,
   MOTIVO_PAUSA,
@@ -940,7 +941,7 @@ export class Recolector {
       this.anotar(estacionId, {
         tipo: "fallo_sensor_fin",
         gravedad: "info",
-        mensaje: `${nombreOrigenFallo(sensor)}: ${sensor === ORIGEN_RELLENADO && f.codigo === CODIGO_SIN_EFECTO ? "rearmada, vuelve a llenar cuando haga falta" : sensor === ORIGEN_HORA ? "ya tiene hora" : f.codigo === CODIGO_SIN_EFECTO ? "vuelve a tener efecto" : f.codigo === CODIGO_SIN_AGUA ? "vuelve a tener agua" : sensor === ORIGEN_BUS ? "vuelve a funcionar" : "vuelve a leer bien"}${duracion_s === null ? "" : ` tras ${hace(duracion_s * 1000)}`}`,
+        mensaje: `${nombreOrigenFallo(sensor)}: ${sensor === ORIGEN_RELLENADO && f.codigo === CODIGO_SIN_EFECTO ? "rearmada, vuelve a llenar cuando haga falta" : sensor === ORIGEN_HORA ? "ya tiene hora" : esFalloDeMaximo({ sensor }) ? "ya no hace falta ventilar o vuelve a bajarla" : f.codigo === CODIGO_SIN_EFECTO ? "vuelve a tener efecto" : f.codigo === CODIGO_SIN_AGUA ? "vuelve a tener agua" : sensor === ORIGEN_BUS ? "vuelve a funcionar" : "vuelve a leer bien"}${duracion_s === null ? "" : ` tras ${hace(duracion_s * 1000)}`}`,
         datos: { sensor, codigo: f.codigo, duracion_s },
       });
     }

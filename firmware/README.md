@@ -384,6 +384,13 @@ motivos, en [docs/api.md](../docs/api.md)):
 - **Lazos apagados** (`regular: false` en las consignas, capacidad `lazos_apagables`, 0.32.0): su
   salida no enciende por ese lazo (motivo `sin_regular`); guardas, vigilante, prueba y modo manual
   siguen igual. Tests en `test_control` y `test_consignas`.
+- **Máximos que ventilan** (`humedad.maxima_pct` y `temperatura.maxima_c`, capacidad
+  `maximos_clima`, 0.33.0): por encima, la extracción y la recirculación encienden hasta bajar una
+  banda (motivos `humedad_alta` y `temperatura_alta`), con las guardas de siempre. Mientras, ni
+  niebla (humedad) ni calor (temperatura). `VigilanteMaximo` (`control.h`) mira por variable si la
+  medida baja y, si no, deja de insistir 30 min: no sabe quién la baja, así que otra salida que
+  seque o enfríe puede usarlo. Tests en `test_control` (que los lazos no se pelean y el vigilante)
+  y en `test_consignas` (la regla entre campos y la vuelta al 0.32.0).
 - **Atomizadores**: histéresis sobre la HR del SHT45. Los dos a la vez.
 - **Ventilador**: una renovación de aire por periodo (la primera, al arrancar) y extra
   mientras el CO₂ del SCD40 pase del máximo. Cuándo se enciende sigue siendo todo o nada
@@ -695,7 +702,7 @@ libres. Solo informa: nada del lazo de control la mira.
 | `src/sonda_sustrato.*` | Bus de un hilo de la sonda del sustrato (OneWire y DallasTemperature): pide la conversión y la recoge sin bloquear |
 | `src/red.*` | WiFi, mDNS y punto de acceso del portal |
 | `src/servidor.*` | Servidor HTTP: API y páginas del portal |
-| `src/almacen.*` | NVS: consignas (en `consignas`, unas que admite un firmware anterior al 0.32.0; las exactas, si difieren, en `consig_exac` y `noche_exac`), ajustes de la instalación (calentador, altitud, autocalibración del CO₂, sensor de nivel del depósito, sonda del sustrato, potencia del ventilador; migra la clave antigua `calentador`), la polaridad de las salidas en su propia clave, nombre, WiFi, la contraseña de actualización, si protege también las escrituras de la API, el registro de arranques y el último uptime guardado |
+| `src/almacen.*` | NVS: consignas (en `consignas`, unas que admite un firmware anterior al 0.32.0; las exactas, si difieren, en `consig_exac` y `noche_exac`, con los máximos en su propio grupo `maximos` para que el 0.32.0 no pierda las demás), ajustes de la instalación (calentador, altitud, autocalibración del CO₂, sensor de nivel del depósito, sonda del sustrato, potencia del ventilador; migra la clave antigua `calentador`), la polaridad de las salidas en su propia clave, nombre, WiFi, la contraseña de actualización, si protege también las escrituras de la API, el registro de arranques y el último uptime guardado |
 | `src/actualizador.*` | Actualización por WiFi: escritura en la partición libre y confirmación del firmware nuevo |
 | `tools/ota.sh` | Sube un firmware a una estación por WiFi |
 | `tools/imagen-completa.sh` | Genera la imagen completa para flashear desde cero en `0x0` |

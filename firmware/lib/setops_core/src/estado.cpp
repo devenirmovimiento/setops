@@ -75,6 +75,17 @@ void sin_efecto_a_json(const char* id, const char* mensaje, const EstadoActuador
   fallo["desde_s"] = actuador.sin_efecto_desde_s;
 }
 
+// Un máximo que ventilar no consigue cumplir (control.h).
+void maximo_a_fallos(const char* id, const char* mensaje, const EstadoMaximo& maximo,
+                     JsonArray fallos) {
+  if (!maximo.sin_efecto) return;
+  JsonObject fallo = fallos.add<JsonObject>();
+  fallo["sensor"] = id;
+  fallo["codigo"] = motivo::SIN_EFECTO;
+  fallo["mensaje"] = mensaje;
+  fallo["desde_s"] = maximo.sin_efecto_desde_s;
+}
+
 // El depósito sin agua va en `fallos` con `sensor: "deposito"`. Un flotador desconectado
 // se lee igual: por eso el mensaje habla de lo que ve el flotador.
 void deposito_a_json(const Instantanea& estado, JsonArray fallos) {
@@ -409,6 +420,14 @@ void estado_a_json(const Instantanea& estado, JsonObject destino) {
                         extra.estado, fallos);
     }
   }
+  maximo_a_fallos("humedad_maxima",
+                  "Ventilar no baja la humedad del máximo: puede que el aire de fuera no sea más "
+                  "seco. Se vuelve a intentar cada 30 min",
+                  estado.humedad_maxima, fallos);
+  maximo_a_fallos("temperatura_maxima",
+                  "Ventilar no baja la temperatura del máximo: puede que el aire de fuera no sea "
+                  "más fresco. Se vuelve a intentar cada 30 min",
+                  estado.temperatura_maxima, fallos);
   hora_a_fallos(estado, fallos);
   rellenado_a_fallos(estado, fallos);
   composicion_a_fallos(estado, fallos);

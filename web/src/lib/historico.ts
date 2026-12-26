@@ -32,10 +32,12 @@ import {
   COLUMNAS_MEDIDAS,
   COLUMNAS_REGULADAS,
   REGISTRO_MAGNITUDES,
+  columnaMaximo,
   columnasConsigna,
   limitesConsigna,
   medidasDe,
   type ColumnaConsigna,
+  type ColumnaMaximo,
   type ColumnaMedida,
   type ColumnaRegulada,
 } from "./magnitudes";
@@ -77,9 +79,13 @@ type ExtremosPunto = Partial<Record<`${CampoExtremos}_${"min" | "max"}`, number 
 /**
  * Un punto agregado del histórico. `t` en segundos Unix (inicio del cubo). Lleva cada magnitud
  * medida (`null` si la caja no la mide o su sensor no estaba bien) y la consigna que había, con
- * los nombres de columna del registro (src/lib/magnitudes.ts).
+ * los nombres de columna del registro (src/lib/magnitudes.ts). Los máximos que ventilan
+ * (capacidad `maximos_clima`), `null` o sin poner si no hay.
  */
-export interface PuntoHistorico extends Record<ColumnaMedida | ColumnaConsigna, number | null>, ExtremosPunto {
+export interface PuntoHistorico
+  extends Record<ColumnaMedida | ColumnaConsigna, number | null>,
+    Partial<Record<ColumnaMaximo, number | null>>,
+    ExtremosPunto {
   t: number;
   /** Media de la fracción del minuto encendido de cada actuador (0–1), o `null` si no hay datos. */
   atomizador_a_on: number | null;
@@ -250,10 +256,14 @@ export function guardarLectura(
   };
   for (const clave of CLAVES_MEDIDAS) fila[REGISTRO_MAGNITUDES[clave].columna] = medidas[clave];
   for (const clave of CLAVES_REGULADAS) {
+    if (!consignas) continue;
+    const limites = limitesConsigna(clave, consignas);
+    // El máximo que ventila se guarda también con su lazo apagado: sigue actuando.
+    const maximo = columnaMaximo(clave);
+    if (maximo && limites.tipo === "banda") fila[maximo] = limites.maximo;
     // La consigna de un lazo apagado no se guarda: sin ella, las gráficas, el tiempo en consigna,
     // los patrones y las reglas tratan ese minuto como solo informativo.
-    if (!consignas || !regula(consignas, clave)) continue;
-    const limites = limitesConsigna(clave, consignas);
+    if (!regula(consignas, clave)) continue;
     const valores = limites.tipo === "banda" ? [limites.objetivo, limites.banda] : [limites.maximo];
     columnasConsigna(clave).forEach((columna, i) => (fila[columna] = valores[i]));
   }

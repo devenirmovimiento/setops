@@ -36,8 +36,17 @@ export const COMPARACIONES = {
   mayor: "por encima de",
   menor: "por debajo de",
   fuera_consigna: "fuera de consigna",
+  sobre_maximo: "por encima de su máximo",
 } as const;
 export type Comparacion = keyof typeof COMPARACIONES;
+
+/**
+ * Las que no llevan umbral: usan la consigna de cada momento. `sobre_maximo` es el máximo que
+ * ventila (`humedad.maxima_pct`, `temperatura.maxima_c`) o el de CO₂; sin él, no se cumple.
+ */
+export function comparaConConsigna(c: string): boolean {
+  return c === "fuera_consigna" || c === "sobre_maximo";
+}
 
 /**
  * Las salidas de la caja que se pueden vigilar (solo vigilar: ninguna regla las mueve): las
@@ -105,7 +114,7 @@ export type Condicion =
       tipo: "medida";
       medida: Medida;
       comparacion: Comparacion;
-      /** Umbral; `null` con `fuera_consigna`, que usa la consigna de cada momento. */
+      /** Umbral; `null` con `fuera_consigna` y `sobre_maximo`, que usan la consigna de cada momento. */
       valor: number | null;
       /** Durante cuánto, en minutos. */
       minutos: number;
@@ -208,10 +217,11 @@ export function validarCondicion(c: unknown): Condicion {
       if (!esClave(MEDIDAS, o.medida)) throw new ReglaInvalida("Elige qué medida.");
       if (!esClave(COMPARACIONES, o.comparacion)) throw new ReglaInvalida("Elige si es por encima, por debajo o fuera de consigna.");
       const m = MEDIDAS[o.medida];
-      if (o.comparacion === "fuera_consigna" && !m.consigna) {
+      const sinUmbral = comparaConConsigna(o.comparacion);
+      if (sinUmbral && !m.consigna) {
         throw new ReglaInvalida(`${m.nombre} no tiene consigna: elige «por encima de» o «por debajo de».`);
       }
-      const valor = o.comparacion === "fuera_consigna" ? null : numero(o.valor, m.minimo, m.maximo, `El valor de ${m.nombre.toLowerCase()}`);
+      const valor = sinUmbral ? null : numero(o.valor, m.minimo, m.maximo, `El valor de ${m.nombre.toLowerCase()}`);
       const margen =
         o.margen === undefined || o.margen === null || o.margen === "" ? m.margen : numero(o.margen, 0, m.maximo - m.minimo, "El margen");
       return {
@@ -301,7 +311,7 @@ export function describirCondicion(c: Condicion): string {
   switch (c.tipo) {
     case "medida": {
       const m = MEDIDAS[c.medida];
-      const que = c.comparacion === "fuera_consigna" ? "fuera de consigna" : `${COMPARACIONES[c.comparacion]} ${n(c.valor!, m.decimales)} ${m.unidad}`;
+      const que = comparaConConsigna(c.comparacion) ? COMPARACIONES[c.comparacion] : `${COMPARACIONES[c.comparacion]} ${n(c.valor!, m.decimales)} ${m.unidad}`;
       return `${m.nombre} ${que} durante ${textoMinutos(c.minutos)}`;
     }
     case "actuador":

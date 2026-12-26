@@ -149,9 +149,9 @@ Estado en vivo de una estación. `404` (`{"error":"no_encontrada",…}`) si no e
   "pausa": { "activa": false, "restante_s": 0 },
   "fallos": [],
   "consignas": {
-    "humedad": { "objetivo_pct": 90, "banda_pct": 5, "regular": true },
+    "humedad": { "objetivo_pct": 90, "banda_pct": 5, "maxima_pct": null, "regular": true },
     "co2": { "maximo_ppm": 800, "regular": true },
-    "temperatura": { "objetivo_c": 21, "banda_c": 1.5, "regular": true },
+    "temperatura": { "objetivo_c": 21, "banda_c": 1.5, "maxima_c": null, "regular": true },
     "renovacion": { "periodo_s": 900, "duracion_s": 60, "regular": true },
     "tiempos_maximos": { "atomizadores_s": 120, "ventilador_s": 900, "calentador_s": 600, "pausa_s": 300 }
   },
@@ -212,10 +212,10 @@ Estado en vivo de una estación. `404` (`{"error":"no_encontrada",…}`) si no e
 | `version_firmware` | La del último estado; si no hay, la que se guardó al darla de alta. |
 | `uptime_s`, `wifi_rssi_dbm` | Como en `/api/estado` de la estación; `null` sin dato. |
 | `control` | Valores de control, más `vpd_kpa` (tres decimales) y `punto_rocio_c` (dos), calculados por la web. |
-| `actuadores` | Uno por actuador, con su `motivo` (los códigos de [api.md](api.md): `en_consigna`, `bajo_consigna`, `renovacion`, `co2_alto`, `tiempo_maximo`, `sin_efecto`, `pausa`, `prueba`, `fallo_sensor`, `no_instalado`…). `potencia_pct` solo en el ventilador. Vacío si la estación no ha respondido nunca. |
+| `actuadores` | Uno por actuador, con su `motivo` (los códigos de [api.md](api.md): `en_consigna`, `bajo_consigna`, `renovacion`, `co2_alto`, `humedad_alta`, `temperatura_alta`, `tiempo_maximo`, `sin_efecto`, `pausa`, `prueba`, `fallo_sensor`, `no_instalado`…). `potencia_pct` solo en el ventilador. Vacío si la estación no ha respondido nunca. |
 | `pausa` | Pausa de mantenimiento; `null` si el firmware no la tiene o no hay dato. |
-| `fallos` | Sensores que fallan y actuadores sin efecto (`sensor`, `codigo`, `mensaje`). |
-| `consignas` | Las de la estación, con la misma forma que `GET /api/consignas` de [api.md](api.md); se releen cada minuto. `regular`, solo con un firmware 0.32.0 o posterior: `false` si esa variable no se regula. `null` si aún no se han leído. |
+| `fallos` | Sensores que fallan, actuadores sin efecto y máximos que ventilar no baja (`sensor`, `codigo`, `mensaje`). |
+| `consignas` | Las de la estación, con la misma forma que `GET /api/consignas` de [api.md](api.md); se releen cada minuto. `regular`, solo con un firmware 0.32.0 o posterior: `false` si esa variable no se regula. `maxima_pct` y `maxima_c`, solo con un 0.33.0 o posterior: el máximo por encima del que ventila, o `null` si no tiene. `null` si aún no se han leído. |
 | `avisos` | Lo que el panel muestra como aviso (desconexión, sensor sin lectura, riesgo de condensación…): `tipo`, `mensaje` y `grave`. No son alertas: no se notifican. |
 | `sustrato` | Sonda de temperatura del sustrato: `ok` y `temperatura_c` (`null` si la sonda no está bien: nunca su último valor). `null` si la caja no la lleva o el firmware no la conoce. |
 | `deposito` | Sensor de nivel del depósito: `ok` (`null` sin lectura) y `sin_agua` (`true` si el flotador no detecta agua). `null` si la caja no lo lleva instalado. |

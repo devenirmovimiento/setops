@@ -25,7 +25,18 @@ import { cambioDeModelo, combinarModelo, erroresRellenadoSinFlotador, modeloDeEs
 import { piezaCatalogo } from "@/lib/componentes/catalogo";
 import { recalcularEquipo } from "@/lib/equipo";
 import { ajustesDeFabricaComo, combinarYValidarAjustes, mismasSalidas } from "@/lib/api-estacion/ajustes";
-import { CONSIGNAS_DE_FABRICA, LAZOS, cambioParaCaja, combinarYValidar, sinLazos, sinRafagas, tieneLazos, tieneRafagas } from "@/lib/api-estacion/consignas";
+import {
+  CONSIGNAS_DE_FABRICA,
+  LAZOS,
+  cambioParaCaja,
+  combinarYValidar,
+  sinLazos,
+  sinMaximos,
+  sinRafagas,
+  tieneLazos,
+  tieneMaximos,
+  tieneRafagas,
+} from "@/lib/api-estacion/consignas";
 import { avisoNombreRepetido, validarNombre } from "@/lib/api-estacion/nombre";
 import { PRUEBAS_DEL_PANEL, duracionTotal_s, validarPrueba } from "@/lib/api-estacion/prueba";
 import { esModoManual, fraseModo } from "@/lib/api-estacion/manual";
@@ -148,7 +159,7 @@ function valoresDe(datos: FormData, conLazos: boolean): ValoresFormulario {
   const valores: ValoresFormulario = {};
   for (const c of CAMPOS) {
     // Un campo de la caja que el formulario no traía (la estación no lo tiene) no se lee.
-    if (c.deLaCaja && !datos.has(c.ruta)) continue;
+    if ((c.deLaCaja || c.opcional) && !datos.has(c.ruta)) continue;
     valores[c.ruta] = String(datos.get(c.ruta) ?? "");
   }
   // Una casilla «no regular» sin marcar no llega. Si la caja no apaga lazos, solo cuenta la marcada
@@ -184,8 +195,9 @@ export async function cambiarConsignas(
   let original: Consignas;
   try {
     const crudo: unknown = JSON.parse(String(datos.get("original") ?? ""));
-    // Lo que vio la persona, con o sin ráfagas y lazos que se apagan según el firmware de la estación.
-    const deLazos = tieneLazos(crudo) ? CONSIGNAS_DE_FABRICA : sinLazos(CONSIGNAS_DE_FABRICA);
+    // Lo que vio la persona, con o sin ráfagas, lazos que se apagan y máximos según el firmware de la estación.
+    const deMaximos = tieneMaximos(crudo) ? CONSIGNAS_DE_FABRICA : sinMaximos(CONSIGNAS_DE_FABRICA);
+    const deLazos = tieneLazos(crudo) ? deMaximos : sinLazos(CONSIGNAS_DE_FABRICA);
     const fabrica = tieneRafagas(crudo) ? deLazos : sinRafagas(deLazos);
     const r = combinarYValidar(fabrica, crudo);
     if (!r.ok) throw new Error("original no válido");

@@ -139,9 +139,9 @@ void llenar_historial(uint32_t cuantas) {
 }
 
 const char* const FABRICA =
-    "{\"humedad\":{\"objetivo_pct\":90,\"banda_pct\":5,\"regular\":true},"
+    "{\"humedad\":{\"objetivo_pct\":90,\"banda_pct\":5,\"maxima_pct\":null,\"regular\":true},"
     "\"co2\":{\"maximo_ppm\":800,\"regular\":true},"
-    "\"temperatura\":{\"objetivo_c\":21,\"banda_c\":1.5,\"regular\":true},"
+    "\"temperatura\":{\"objetivo_c\":21,\"banda_c\":1.5,\"maxima_c\":null,\"regular\":true},"
     "\"renovacion\":{\"periodo_s\":900,\"duracion_s\":60,\"regular\":true},"
     "\"tiempos_maximos\":{\"atomizadores_s\":120,\"ventilador_s\":900,"
     "\"calentador_s\":600,\"pausa_s\":300}}";
@@ -279,7 +279,7 @@ void test_info() {
   TEST_ASSERT_EQUAL(200, r.codigo);
   TEST_ASSERT_EQUAL_STRING(
       "{\"nombre\":\"caja1\",\"mac\":\"24:6F:28:A1:B2:C3\",\"version\":\"0.1.0\",\"api\":1,"
-      "\"hardware\":\"esp32-devkit-38\",\"auth\":\"ninguna\",\"capacidades\":[\"consignas\",\"ota\",\"diagnostico\",\"ajustes\",\"calibracion_co2\",\"pausa\",\"prueba\",\"fuera_de_servicio\",\"rafagas_caja\",\"historial\",\"nombre\",\"registro\",\"deposito\",\"sustrato\",\"ventilador_pwm\",\"polaridad\",\"prueba_fuera_de_servicio\",\"placa\",\"correccion_sht45\",\"composicion\",\"composicion_pines\",\"salidas_extra\",\"hora\",\"luz\",\"recirculacion\",\"rellenado\",\"manual\",\"nvs\",\"autoajuste_rafaga\",\"diagnostico_red\",\"ciclo\",\"correccion_sustrato\",\"cambiar_clave\",\"piezas_ausentes\",\"lazos_apagables\"],"
+      "\"hardware\":\"esp32-devkit-38\",\"auth\":\"ninguna\",\"capacidades\":[\"consignas\",\"ota\",\"diagnostico\",\"ajustes\",\"calibracion_co2\",\"pausa\",\"prueba\",\"fuera_de_servicio\",\"rafagas_caja\",\"historial\",\"nombre\",\"registro\",\"deposito\",\"sustrato\",\"ventilador_pwm\",\"polaridad\",\"prueba_fuera_de_servicio\",\"placa\",\"correccion_sht45\",\"composicion\",\"composicion_pines\",\"salidas_extra\",\"hora\",\"luz\",\"recirculacion\",\"rellenado\",\"manual\",\"nvs\",\"autoajuste_rafaga\",\"diagnostico_red\",\"ciclo\",\"correccion_sustrato\",\"cambiar_clave\",\"piezas_ausentes\",\"lazos_apagables\",\"maximos_clima\"],"
       "\"ota\":{\"habilitado\":true,"
       "\"particion\":\"app1\",\"confirmado\":false}}",
       r.cuerpo.c_str());
@@ -289,7 +289,8 @@ void test_capacidades_en_info_y_en_el_txt_de_mdns() {
   JsonDocument d;
   TEST_ASSERT_TRUE(deserializeJson(d, pedir("GET", "/api/info").cuerpo) == DeserializationError::Ok);
   JsonArrayConst lista = d["capacidades"].as<JsonArrayConst>();
-  TEST_ASSERT_EQUAL(35, lista.size());
+  TEST_ASSERT_EQUAL(36, lista.size());
+  TEST_ASSERT_EQUAL_STRING(capacidad::MAXIMOS_CLIMA, lista[35].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::LAZOS_APAGABLES, lista[34].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::PIEZAS_AUSENTES, lista[33].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::CONSIGNAS, lista[0].as<const char*>());
@@ -542,9 +543,9 @@ void test_put_parcial_del_contrato() {
   Respuesta r = put("{\"humedad\": { \"objetivo_pct\": 92 },\"renovacion\": { \"periodo_s\": 600 }}");
   TEST_ASSERT_EQUAL(200, r.codigo);
   const char* esperado =
-      "{\"humedad\":{\"objetivo_pct\":92,\"banda_pct\":5,\"regular\":true},"
+      "{\"humedad\":{\"objetivo_pct\":92,\"banda_pct\":5,\"maxima_pct\":null,\"regular\":true},"
       "\"co2\":{\"maximo_ppm\":800,\"regular\":true},"
-      "\"temperatura\":{\"objetivo_c\":21,\"banda_c\":1.5,\"regular\":true},"
+      "\"temperatura\":{\"objetivo_c\":21,\"banda_c\":1.5,\"maxima_c\":null,\"regular\":true},"
       "\"renovacion\":{\"periodo_s\":600,\"duracion_s\":60,\"regular\":true},"
       "\"tiempos_maximos\":{\"atomizadores_s\":120,\"ventilador_s\":900,"
       "\"calentador_s\":600,\"pausa_s\":300}}";

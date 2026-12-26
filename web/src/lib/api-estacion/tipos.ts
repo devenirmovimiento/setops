@@ -174,6 +174,13 @@ export const CAPACIDADES = {
    * para plantas. La web lo sabe por las propias consignas (`tieneLazos`, consignas.ts).
    */
   lazos_apagables: "lazos_apagables",
+  /**
+   * Máximos de humedad y de temperatura que ventilan (firmware 0.33.0): `humedad.maxima_pct` y
+   * `temperatura.maxima_c` en `/api/consignas` y en `ciclo.noche`, los motivos `humedad_alta` y
+   * `temperatura_alta`, y los fallos `humedad_maxima` y `temperatura_maxima` si ventilar no baja
+   * la medida. La web lo sabe por las propias consignas (`tieneMaximos`, consignas.ts).
+   */
+  maximos_clima: "maximos_clima",
 } as const;
 
 /** Rango de `referencia_ppm` en `POST /api/calibracion/co2`. */
@@ -218,6 +225,8 @@ export type MotivoActuador =
   | "reposo"
   | "renovacion"
   | "co2_alto"
+  | "humedad_alta"
+  | "temperatura_alta"
   | "tiempo_maximo"
   | "sin_efecto"
   | "sin_agua"
@@ -246,6 +255,13 @@ export const MOTIVO_RECIRCULACION = "recirculacion";
 export const MOTIVO_NIEBLA = "niebla";
 /** Motivo de la bomba de rellenado llenando el depósito (capacidad `rellenado`). */
 export const MOTIVO_RELLENANDO = "rellenando";
+
+/**
+ * Motivos de un ventilador que saca aire porque la medida pasa de su máximo (capacidad
+ * `maximos_clima`), y de la recirculación que lo acompaña.
+ */
+export const MOTIVO_HUMEDAD_ALTA = "humedad_alta";
+export const MOTIVO_TEMPERATURA_ALTA = "temperatura_alta";
 
 /** Motivo de un atomizador que espera entre dos ráfagas de niebla (capacidad `rafagas_caja` o `rafagas`). */
 export const MOTIVO_REPOSO = "reposo";
@@ -464,6 +480,18 @@ export const CODIGOS_BUS = [
 ] as const;
 export type CodigoBus = (typeof CODIGOS_BUS)[number];
 
+/**
+ * `fallos[].sensor` de un máximo que la ventilación no consigue bajar (capacidad `maximos_clima`,
+ * código `sin_efecto`). Es de la variable y no de una salida: la extracción sigue renovando aire.
+ */
+export const ORIGEN_HUMEDAD_MAXIMA = "humedad_maxima";
+export const ORIGEN_TEMPERATURA_MAXIMA = "temperatura_maxima";
+
+/** `true` si la entrada de `fallos` es de un máximo que no baja ventilando. */
+export function esFalloDeMaximo(fallo: { sensor: string }): boolean {
+  return fallo.sensor === ORIGEN_HUMEDAD_MAXIMA || fallo.sensor === ORIGEN_TEMPERATURA_MAXIMA;
+}
+
 /** `true` si la entrada de `fallos` es del bus I²C y no de un sensor ni de un actuador. */
 export function esFalloDeBus(fallo: { sensor: string }): boolean {
   return fallo.sensor === ORIGEN_BUS;
@@ -477,6 +505,8 @@ export function nombreOrigenFallo(id: string): string {
   if (id === ORIGEN_COMPOSICION) return "Composición";
   if (id === ORIGEN_HORA) return "Hora de la placa";
   if (id === ORIGEN_RELLENADO) return "Bomba de rellenado";
+  if (id === ORIGEN_HUMEDAD_MAXIMA) return "Humedad máxima";
+  if (id === ORIGEN_TEMPERATURA_MAXIMA) return "Temperatura máxima";
   if (NOMBRES_ACTUADOR[id]) return NOMBRES_ACTUADOR[id];
   // Los sensores (sht45, scd40) van en mayúsculas; lo demás es una salida añadida.
   return id === "sht45" || id === "scd40" ? id.toUpperCase() : nombreSalida(id);
@@ -490,7 +520,8 @@ export const CODIGO_SIN_EFECTO = "sin_efecto";
  * consigue nada (p. ej. atomizadores con el depósito vacío); con `sensor: "bus"`, el
  * diagnóstico de las líneas del bus I²C, que acompaña a los `sin_respuesta` de los sensores;
  * con `sensor: "deposito"` y el código `sin_agua`, el flotador que no detecta agua; o, con
- * `sensor: "sustrato"`, la sonda del sustrato, que solo informa.
+ * `sensor: "sustrato"`, la sonda del sustrato, que solo informa. `humedad_maxima` y
+ * `temperatura_maxima`, también con `sin_efecto`, son un máximo que ventilar no baja.
  */
 export interface FalloSensor {
   /** Id del sensor; con `sin_efecto`, id del actuador (`atomizador_a`, `calentador`…); `bus` con los códigos `bus_…`. */
@@ -1105,6 +1136,12 @@ export interface Consignas {
     objetivo_pct: number;
     banda_pct: number;
     /**
+     * Humedad por encima de la cual la caja ventila; `null`, sin máximo. Falta en los firmwares
+     * sin la capacidad `maximos_clima` y en los perfiles sin máximo (`ConsignasPerfil`), donde
+     * solo se guarda el número.
+     */
+    maxima_pct?: number | null;
+    /**
      * Nebulización por ráfagas: segundos de niebla y segundos de reposo antes de volver a
      * medir. Con `reposo_s` a 0 la niebla es seguida. Solo con la capacidad `rafagas`: faltan
      * en los firmwares anteriores a las ráfagas y en los que tienen `rafagas_caja` (0.29.0), que
@@ -1115,7 +1152,12 @@ export interface Consignas {
     reposo_s?: number;
   };
   co2: LazoConsignas & { maximo_ppm: number };
-  temperatura: LazoConsignas & { objetivo_c: number; banda_c: number };
+  temperatura: LazoConsignas & {
+    objetivo_c: number;
+    banda_c: number;
+    /** Temperatura por encima de la cual la caja ventila; como `humedad.maxima_pct`. */
+    maxima_c?: number | null;
+  };
   renovacion: LazoConsignas & { periodo_s: number; duracion_s: number };
   tiempos_maximos: {
     atomizadores_s: number;

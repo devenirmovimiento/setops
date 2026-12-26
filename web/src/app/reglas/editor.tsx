@@ -21,6 +21,7 @@ import {
   TIPOS_CONDICION,
   type Medida,
   type TipoCondicion,
+  comparaConConsigna,
 } from "@/lib/reglas-formato";
 import type { ValoresFormularioRegla } from "@/lib/reglas-formulario";
 import { TIPOS_TAREA } from "@/lib/tareas-formato";
@@ -61,7 +62,7 @@ export function EditorRegla({
   const [conAviso, setConAviso] = useState(inicial.acc_aviso);
   const [conAnotar, setConAnotar] = useState(inicial.acc_anotar);
   const m = MEDIDAS[medida];
-  const fueraConsigna = comparacion === "fuera_consigna" && m.consigna;
+  const sinUmbral = comparaConConsigna(comparacion) && m.consigna;
   const pideFase = (tipo === "suceso" && suceso === "fase") || tipo === "dias_en_fase" || (tipo === "fecha" && desde === "fase");
   const pideDuracion = tipo === "medida" || tipo === "actuador";
   const pideDias = tipo === "dias_en_fase" || tipo === "fecha";
@@ -114,7 +115,7 @@ export function EditorRegla({
                   <select id="regla-medida" name="medida" value={medida} onChange={(e) => {
                       const nueva = e.target.value as Medida;
                       setMedida(nueva);
-                      if (!MEDIDAS[nueva].consigna && comparacion === "fuera_consigna") setComparacion("mayor");
+                      if (!MEDIDAS[nueva].consigna && comparaConConsigna(comparacion)) setComparacion("mayor");
                     }}>
                     {Object.entries(MEDIDAS).map(([k, v]) => (
                       <option key={k} value={k}>
@@ -126,7 +127,7 @@ export function EditorRegla({
                 <Campo etiqueta="Está">
                   <select id="regla-comparacion" name="comparacion" value={comparacion} onChange={(e) => setComparacion(e.target.value)}>
                     {Object.entries(COMPARACIONES)
-                      .filter(([k]) => k !== "fuera_consigna" || m.consigna)
+                      .filter(([k]) => !comparaConConsigna(k) || m.consigna)
                       .map(([k, v]) => (
                         <option key={k} value={k}>
                           {v}
@@ -134,7 +135,7 @@ export function EditorRegla({
                       ))}
                   </select>
                 </Campo>
-                {!fueraConsigna ? (
+                {!sinUmbral ? (
                   <Campo etiqueta="Valor" unidad={m.unidad}>
                     <input id="regla-valor" name="valor" inputMode="decimal" required defaultValue={inicial.valor} autoComplete="off" />
                   </Campo>

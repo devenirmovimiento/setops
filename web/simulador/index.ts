@@ -1,12 +1,12 @@
 // npm run simulador -- [--estaciones 2] [--nombre caja1] [--puerto 8081]
 //                      [--sin-calentador] [--fallo sht45|scd40] [--bus CODIGO] [--sin-agua] [--sin-rafagas] [--sin-nombre] [--sin-placa] [--sin-correccion]
-//                      [--sin-composicion] [--sin-salidas-extra] [--sin-hora] [--sin-manual] [--sin-autoajuste] [--sin-diagnostico-red] [--sin-ciclo] [--sin-correccion-sustrato] [--sin-rafagas-caja] [--sin-cambiar-clave] [--sin-piezas-ausentes] [--sin-lazos-apagables] [--sin-atomizadores] [--sin-ventilador] [--sin-scd40] [--salida-extra ID:FUNCION:PIN]
+//                      [--sin-composicion] [--sin-salidas-extra] [--sin-hora] [--sin-manual] [--sin-autoajuste] [--sin-diagnostico-red] [--sin-ciclo] [--sin-correccion-sustrato] [--sin-rafagas-caja] [--sin-cambiar-clave] [--sin-piezas-ausentes] [--sin-lazos-apagables] [--sin-maximos-clima] [--sin-atomizadores] [--sin-ventilador] [--sin-scd40] [--salida-extra ID:FUNCION:PIN]
 //                      [--flotador-roto]
 //                      [--sensor-deposito] [--sin-deposito] [--sonda-sustrato] [--sin-ventilador-pwm]
 //                      [--reles] [--sin-polaridad]
 //                      [--sin-mdns]
 //                      [--datos DIR] [--fabrica] [--sin-persistencia] [--clave-ota CLAVE]
-//                      [--token] [--ambiente constante|ciclo] [--fisica juguete|realista]
+//                      [--token] [--ambiente constante|ciclo] [--exterior HR,T] [--fisica juguete|realista]
 //                      [--micelio bajo|medio|alto] [--deposito-ml ML] [--escenario NOMBRE]
 //                      [--velocidad N] [--semilla N]
 //
@@ -133,6 +133,10 @@ Uso: npm run simulador -- [opciones]
                       Las consignas no traen «regular» (con él, 422) y sus rangos son los de
                       antes: humedad desde el 60 %, temperatura desde 10 °C y renovación cada
                       dos horas como mucho. También lo hace --sin-piezas-ausentes.
+  --sin-maximos-clima
+                      Imita un firmware anterior al 0.33.0: sin la capacidad «maximos_clima».
+                      Las consignas no traen «humedad.maxima_pct» ni «temperatura.maxima_c»
+                      (con ellos, 422). También lo hace --sin-lazos-apagables.
   --sin-atomizadores  La primera estación arranca sin los dos atomizadores de siempre (si no
                       tiene otra composición guardada): «instalada: false», motivo
                       «no_instalado», sus GPIO 25 y 26 libres, y sin ráfagas ni autoajuste
@@ -177,6 +181,10 @@ Uso: npm run simulador -- [opciones]
   --ambiente TIPO     El aire de fuera: constante (por defecto, 17 °C y 55 %) o ciclo, que
                       va de 15 °C y 65 % a las 3:00 a 22 °C y 45 % a las 15:00 del reloj de
                       la simulación, que empieza a medianoche.
+  --exterior HR,T     Humedad y temperatura del aire de fuera en lugar de las de --ambiente
+                      (p. ej. «98,30»; «98,» o «,30» para cambiar solo una). Con un aire tan
+                      húmedo o cálido como el máximo de las consignas, ventilar no lo baja y a
+                      los tres ciclos la caja deja de insistir 30 min con «sin_efecto».
   --fisica TIPO       juguete (por defecto, la de siempre) o realista: el aire guarda
                       humedad absoluta, así que calentar baja la humedad relativa y ventilar
                       acerca temperatura, humedad y CO₂ a los de fuera; y el depósito se
@@ -246,6 +254,7 @@ const { values } = parseArgs({
     "sin-cambiar-clave": { type: "boolean", default: false },
     "sin-piezas-ausentes": { type: "boolean", default: false },
     "sin-lazos-apagables": { type: "boolean", default: false },
+    "sin-maximos-clima": { type: "boolean", default: false },
     "sin-atomizadores": { type: "boolean", default: false },
     "sin-ventilador": { type: "boolean", default: false },
     "sin-scd40": { type: "boolean", default: false },
@@ -261,6 +270,7 @@ const { values } = parseArgs({
     "clave-ota": { type: "string", default: "simulador" },
     token: { type: "boolean", default: false },
     ambiente: { type: "string", default: "constante" },
+    exterior: { type: "string" },
     fisica: { type: "string", default: "juguete" },
     micelio: { type: "string", default: "medio" },
     "deposito-ml": { type: "string" },
@@ -323,6 +333,15 @@ if (values["sesgo-sht45"] !== undefined) {
     throw new Error("--sesgo-sht45: dos números separados por una coma, humedad y temperatura (p. ej. 2.5,-0.4)");
   }
   sesgoSht45 = { humedad_pct: partes[0], temperatura_c: partes[1] };
+}
+let exterior: { humedad_pct?: number; temperatura_c?: number } | undefined;
+if (values.exterior !== undefined) {
+  const [hr, t, ...sobran] = values.exterior.split(",").map((p) => (p.trim() === "" ? undefined : Number(p)));
+  const mal = (n: number | undefined, min: number, max: number) => n !== undefined && !(n >= min && n <= max);
+  if (sobran.length > 0 || (hr === undefined && t === undefined) || mal(hr, 0, 100) || mal(t, -20, 50)) {
+    throw new Error("--exterior: humedad (0 a 100) y temperatura (-20 a 50) separadas por una coma (p. ej. 98,30 o 98,)");
+  }
+  exterior = { ...(hr === undefined ? {} : { humedad_pct: hr }), ...(t === undefined ? {} : { temperatura_c: t }) };
 }
 let sesgoSustrato_c: number | undefined;
 if (values["sesgo-sustrato"] !== undefined) {
@@ -429,6 +448,7 @@ for (const [i, nombre] of conjunto ? [] : nombres.entries()) {
     sinCambiarClave: values["sin-cambiar-clave"],
     sinPiezasAusentes: values["sin-piezas-ausentes"],
     sinLazosApagables: values["sin-lazos-apagables"],
+    sinMaximosClima: values["sin-maximos-clima"],
     // Lo que no lleva la primera caja, como --sin-calentador y --salida-extra.
     ...(i === 0
       ? { sinAtomizadores: values["sin-atomizadores"], sinVentilador: values["sin-ventilador"], sinScd40: values["sin-scd40"] }
@@ -440,6 +460,7 @@ for (const [i, nombre] of conjunto ? [] : nombres.entries()) {
     claveOta,
     tokenEnEscrituras: values.token,
     ambiente,
+    ...(exterior ? { exterior } : {}),
     fisica,
     micelio,
     depositoMl,

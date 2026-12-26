@@ -25,6 +25,10 @@ constexpr const char* BAJO_CONSIGNA = "bajo_consigna";
 constexpr const char* REPOSO = "reposo";  // atomizador esperando entre dos ráfagas
 constexpr const char* RENOVACION = "renovacion";
 constexpr const char* CO2_ALTO = "co2_alto";
+// Extracción encendida porque la medida pasa de su máximo (`humedad.maxima_pct`,
+// `temperatura.maxima_c`), y la recirculación mientras ventila por eso.
+constexpr const char* HUMEDAD_ALTA = "humedad_alta";
+constexpr const char* TEMPERATURA_ALTA = "temperatura_alta";
 constexpr const char* TIEMPO_MAXIMO = "tiempo_maximo";
 constexpr const char* SIN_EFECTO = "sin_efecto";
 // atomizador con el depósito vacío según el sensor de nivel (deposito.h)
@@ -68,6 +72,14 @@ struct EstadoActuador {
   // Su función (funcion.h, `id_funcion`) para `actuadores.<id>.funcion`. Lo pone quien conoce
   // la composición (src/main.cpp); con nullptr no sale.
   const char* funcion = nullptr;
+};
+
+// Un máximo de las consignas que lo que lo baja (hoy, ventilar) no consigue cumplir: va en
+// `fallos` con `sensor: "humedad_maxima"` o `"temperatura_maxima"`. Es de la variable y no de una
+// salida: lo comparten todos los ventiladores de extracción.
+struct EstadoMaximo {
+  bool sin_efecto = false;
+  uint32_t sin_efecto_desde_s = 0;
 };
 
 // Una salida añadida (`PUT /api/composicion`): su id, su función, su estado y, si es de
@@ -142,6 +154,9 @@ struct Instantanea {
   // SALIDAS_FIJAS + i va en extras[i].
   int cuantas_extras = 0;
   ActuadorExtra extras[MAX_EXTRAS];
+
+  EstadoMaximo humedad_maxima;
+  EstadoMaximo temperatura_maxima;
 
   // La composición guardada en la NVS no se entendía al arrancar: van las cuatro de siempre
   // con los pines de fábrica, ninguna añadida, y `fallos` lo dice (`sensor: "composicion"`).

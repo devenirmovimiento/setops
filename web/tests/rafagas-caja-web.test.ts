@@ -259,7 +259,7 @@ describe("la acción de ajustes contra el simulador", () => {
     expect(sim.estacion.rafagaCaja).toEqual({ atomizadores_rafaga_s: 20, atomizadores_reposo_s: 45 });
     expect(r.ajustes).toMatchObject({ atomizadores_rafaga_s: 20, atomizadores_reposo_s: 45 });
     // Las consignas no se tocan.
-    expect(sim.estacion.consignas.humedad).toEqual({ objetivo_pct: 90, banda_pct: 5, regular: true });
+    expect(sim.estacion.consignas.humedad).toEqual({ objetivo_pct: 90, banda_pct: 5, regular: true, maxima_pct: null });
   });
 
   it("un reposo que no cabe en la pausa sale en su campo y dice dónde se cambia la pausa", async () => {
@@ -412,6 +412,7 @@ describe("lo que no viaja de una caja a otra", () => {
       objetivo_pct: 82,
       banda_pct: 5,
       regular: true,
+      maxima_pct: null,
     });
   });
 
@@ -420,7 +421,7 @@ describe("lo que no viaja de una caja a otra", () => {
     void _;
     const r = validarPerfil({ ...delCultivo, humedad: { ...CONSIGNAS_DE_FABRICA.humedad, reposo_s: 45 } });
     expect(r.ok && r.consignas.humedad).toEqual({ objetivo_pct: 90, banda_pct: 5 });
-    expect(SIN_RAFAGAS.humedad).toEqual({ objetivo_pct: 90, banda_pct: 5, regular: true });
+    expect(SIN_RAFAGAS.humedad).toEqual({ objetivo_pct: 90, banda_pct: 5, regular: true, maxima_pct: null });
   });
 });
 

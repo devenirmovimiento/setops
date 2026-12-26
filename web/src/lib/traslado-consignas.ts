@@ -10,7 +10,7 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import type { OpcionesCliente } from "./api-estacion/cliente";
-import { combinarYValidar, regula, tieneLazos } from "./api-estacion/consignas";
+import { combinarYValidar, maximoDe, regula, tieneLazos, tieneMaximos } from "./api-estacion/consignas";
 import type { Consignas, ConsignasParciales } from "./api-estacion/tipos";
 import { mensajeDeDetalle } from "./consignas-formulario";
 import { clienteDe, type Estacion } from "./estaciones";
@@ -37,7 +37,7 @@ export type ConsignasLlevadas =
  * y sin la ráfaga y el reposo de la niebla, que se quedan los de la caja de destino.
  */
 export function consignasQueViajan(origen: Consignas, destino: Consignas): ConsignasParciales {
-  const cambio: Record<string, Record<string, number | boolean>> = {};
+  const cambio: Record<string, Record<string, number | boolean | null>> = {};
   const lazos = tieneLazos(destino);
   for (const grupo of GRUPOS) {
     const de = origen[grupo] as unknown as Record<string, number> | undefined;
@@ -46,8 +46,15 @@ export function consignasQueViajan(origen: Consignas, destino: Consignas): Consi
     // Un lazo apagado va aunque el destino no los apague: que se rechace, no que lo regule.
     if (lazos || !regula(origen, grupo)) (cambio[grupo] ??= {}).regular = regula(origen, grupo);
     for (const [campo, valor] of Object.entries(de)) {
-      if (campo !== "regular" && campo in a && !DE_LA_CAJA[grupo]?.includes(campo)) (cambio[grupo] ??= {})[campo] = valor;
+      if (campo !== "regular" && !campo.startsWith("maxima_") && campo in a && !DE_LA_CAJA[grupo]?.includes(campo)) (cambio[grupo] ??= {})[campo] = valor;
     }
+  }
+  // Los máximos, también si no los tiene el origen (se quitan) o si el destino no los conoce (se rechaza).
+  if (tieneMaximos(destino) || maximoDe(origen, "humedad") !== null) {
+    (cambio.humedad ??= {}).maxima_pct = maximoDe(origen, "humedad");
+  }
+  if (tieneMaximos(destino) || maximoDe(origen, "temperatura") !== null) {
+    (cambio.temperatura ??= {}).maxima_c = maximoDe(origen, "temperatura");
   }
   return cambio as ConsignasParciales;
 }

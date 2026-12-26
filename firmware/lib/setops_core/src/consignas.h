@@ -31,7 +31,26 @@ struct Consignas {
   bool regula_co2 = true;
   bool regula_temperatura = true;
   bool regula_renovacion = true;
+  // Máximos opcionales (`humedad.maxima_pct` y `temperatura.maxima_c`): 0 es «sin máximo»
+  // (null en el JSON). Por encima la caja baja la medida, hoy solo ventilando (control.h). No
+  // dependen de `regular`, que solo apaga lo que sube la variable: una caja sin niebla puede
+  // tener máximo de humedad.
+  double humedad_maxima_pct = 0;
+  double temperatura_maxima_c = 0;
+
+  bool hay_humedad_maxima() const { return humedad_maxima_pct > 0; }
+  bool hay_temperatura_maxima() const { return temperatura_maxima_c > 0; }
 };
+
+// Banda muerta entre lo más alto a lo que sube el lazo (objetivo + banda) y el máximo: el lazo que
+// sube y el que baja no se pelean. Se exige con el lazo que sube encendido (`regular`).
+constexpr double HOLGURA_MAXIMO_HUMEDAD_PCT = 2.0;
+constexpr double HOLGURA_MAXIMO_TEMPERATURA_C = 1.0;
+
+// Hasta dónde se baja al pasar del máximo: una banda por debajo de él, pero nunca del objetivo si
+// su lazo regula (por debajo de él, el que sube volvería a trabajar).
+double humedad_de_vuelta(const Consignas& consignas);
+double temperatura_de_vuelta(const Consignas& consignas);
 
 bool mismas_consignas(const Consignas& a, const Consignas& b);
 
@@ -97,10 +116,12 @@ Consignas consignas_para_anterior(const Consignas& consignas);
 
 // El texto de la clave de siempre: consignas_para_anterior() sin los campos `regular`.
 std::string serializar_para_anterior(const Consignas& consignas);
-// Quita los campos `regular` de unas consignas en JSON.
-void quitar_regular(JsonObject consignas);
+// Quita de unas consignas en JSON lo que ese firmware no conoce: `regular` y los máximos.
+void quitar_nuevos(JsonObject consignas);
 
-// El texto de la clave propia, o vacío si no hace falta (las de siempre ya lo dicen todo).
+// El texto de la clave propia, o vacío si no hace falta (las de siempre ya lo dicen todo). Los
+// máximos de humedad y temperatura (0.33.0) van aparte, en `maximos`: el 0.32.0 lee `consignas` de
+// esta clave, rechazaría un campo desconocido en ellas y perdería los lazos apagados.
 std::string serializar_exactas(const Consignas& consignas);
 
 // `leidas` son las de la clave de siempre y `texto` el de la clave propia. Si se escribieron
