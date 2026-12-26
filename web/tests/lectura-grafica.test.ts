@@ -235,8 +235,8 @@ describe("lectura de las dos variantes (ancha y del móvil)", () => {
       createElement(BarrasOleadas, {
         id: "o",
         oleadas: [
-          { oleada: 1, cosechas: 2, gramos: 400, eficiencia_pct: null, primera: 0, ultima: DIA, dias_desde_anterior: null },
-          { oleada: 2, cosechas: 1, gramos: 150, eficiencia_pct: null, primera: 9 * DIA, ultima: 9 * DIA, dias_desde_anterior: 9 },
+          { oleada: 1, cosechas: 2, gramos: 400, por_unidad: [], eficiencia_pct: null, primera: 0, ultima: DIA, dias_desde_anterior: null },
+          { oleada: 2, cosechas: 1, gramos: 150, por_unidad: [], eficiencia_pct: null, primera: 9 * DIA, ultima: 9 * DIA, dias_desde_anterior: 9 },
         ],
       }),
     ],

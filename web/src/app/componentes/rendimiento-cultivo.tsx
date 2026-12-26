@@ -4,6 +4,7 @@
 // las mismas cifras. Cómo se llama cada tanda («oleada» en setas, «corte» en plantas) y si
 // hay columna de eficiencia lo dice el tipo del cultivo (src/lib/tipo-cultivo.ts).
 
+import { textoReparto, textoTotales } from "@/lib/cosecha";
 import { gramos, type OleadaRendimiento, type Rendimiento } from "@/lib/cultivos";
 import { ALTO_ESTRECHO, ANCHO_ESTRECHO, escalaVertical, geometria, redondear, type Geometria, type PuntoLectura } from "@/lib/grafica";
 import { dias, porcentaje } from "./lista-cultivos";
@@ -41,7 +42,7 @@ export function resumenOleadas(oleadas: OleadaRendimiento[], tanda: Termino = OL
     oleadas
       .map((o, i) => {
         const nombre = nombreOleada(o.oleada, tanda);
-        return `${i === 0 ? nombre : nombre.toLowerCase()}: ${gramos(o.gramos)}`;
+        return `${i === 0 ? nombre : nombre.toLowerCase()}: ${textoTotales(o.gramos, o.por_unidad)}`;
       })
       .join("; ") + "."
   );
@@ -50,7 +51,10 @@ export function resumenOleadas(oleadas: OleadaRendimiento[], tanda: Termino = OL
 /** Gráfica pequeña, sin eje Y: el peso va escrito sobre cada barra. */
 const GEOMETRIA_OLEADAS = { ancho: 320, alto: 140, margenes: { izq: 0, der: 0, arr: 18, aba: 22 } };
 
-/** Barras de los gramos de cada oleada, con el peso encima y el número debajo. */
+/**
+ * Barras de los gramos de cada oleada, con el peso encima y el número debajo. Si todo se contó y
+ * nada se pesó no hay barras: unidades, manojos y bandejas no comparten eje (están en la tabla).
+ */
 export function BarrasOleadas({
   oleadas,
   id,
@@ -66,6 +70,7 @@ export function BarrasOleadas({
   // La del móvil: más alta, para que las barras no se queden en una tira (MarcoGrafica enseña una u otra).
   const geoEstrecha = geometria({ ...GEOMETRIA_OLEADAS, ancho: ANCHO_ESTRECHO, alto: ALTO_ESTRECHO });
   const maximo = Math.max(...oleadas.map((o) => o.gramos), 0);
+  if (maximo === 0 && oleadas.some((o) => o.por_unidad.length > 0)) return null;
   // El dibujo y su lectura en una geometría: la ancha o la estrecha del móvil. Un rótulo por
   // oleada en las dos: son pocas.
   const dibujar = (g: Geometria) => {
@@ -143,6 +148,10 @@ export function TablaRendimiento({
   const { tanda } = voc;
   // La eficiencia biológica solo existe en setas: en los demás tipos la columna no está.
   const conEficiencia = aplicaModulo(r.tipo, "eficiencia");
+  // Con algo contado, la columna ya no es solo de peso.
+  const contado = r.por_unidad.length > 0;
+  const porDia = textoReparto(r.total_g, r.por_unidad, r.dias_cultivo);
+  const porEjemplar = textoReparto(r.total_g, r.por_unidad, r.ejemplares);
   return (
     <>
       <ListaDatos>
@@ -156,9 +165,17 @@ export function TablaRendimiento({
           {r.dias_entre_oleadas === null ? `hace falta ${segundaTanda(tanda)}` : `${decimal(r.dias_entre_oleadas)} días de media`}
         </Dato>
         <Dato termino="Por día de cultivo">
-          {r.gramos_por_dia === null ? "sin cosechas pesadas" : `${gramos(Math.round(r.gramos_por_dia * 10) / 10)} al día`}{" "}
+          {porDia === null ? "sin cosechas pesadas" : `${porDia} al día`}{" "}
           <span className="meta">({dias(r.dias_cultivo)})</span>
         </Dato>
+        {voc.ejemplar && porEjemplar !== null ? (
+          <Dato termino={`Por ${voc.ejemplar.singular}`} data-por-ejemplar>
+            {porEjemplar}{" "}
+            <span className="meta">
+              ({r.ejemplares} {r.ejemplares === 1 ? voc.ejemplar.singular : voc.ejemplar.plural})
+            </span>
+          </Dato>
+        ) : null}
       </ListaDatos>
       <div className="tabla-desplazable tabla-clima" tabIndex={0} role="region" aria-label={`Rendimiento por ${tanda.singular} de ${nombre}`}>
         <table data-tabla-oleadas>
@@ -166,7 +183,7 @@ export function TablaRendimiento({
             <tr>
               <th scope="col">{mayuscula(tanda.singular)}</th>
               <th scope="col">Cosechas</th>
-              <th scope="col">Peso</th>
+              <th scope="col">{contado ? "Cosechado" : "Peso"}</th>
               {conEficiencia ? <th scope="col">Eficiencia</th> : null}
               <th scope="col">Primera cosecha</th>
               <th scope="col">Desde la anterior</th>
@@ -177,7 +194,7 @@ export function TablaRendimiento({
               <tr key={o.oleada ?? "sin"} data-oleada={o.oleada ?? "sin"}>
                 <th scope="row">{nombreOleada(o.oleada, tanda)}</th>
                 <td>{o.cosechas}</td>
-                <td>{gramos(o.gramos)}</td>
+                <td>{textoTotales(o.gramos, o.por_unidad)}</td>
                 {conEficiencia ? <td>{porcentaje(o.eficiencia_pct) ?? "—"}</td> : null}
                 <td>
                   <time dateTime={new Date(o.primera * 1000).toISOString()}>{fecha.format(new Date(o.primera * 1000))}</time>
@@ -190,7 +207,7 @@ export function TablaRendimiento({
             <tr>
               <th scope="row">Total</th>
               <td>{r.cosechas}</td>
-              <td>{gramos(r.total_g)}</td>
+              <td>{textoTotales(r.total_g, r.por_unidad)}</td>
               {conEficiencia ? <td>{porcentaje(r.eficiencia_pct) ?? `sin peso ${deTermino(voc.sustrato)}`}</td> : null}
               <td />
               <td />

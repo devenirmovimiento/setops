@@ -9,13 +9,15 @@ import { Plegable } from "@/app/componentes/plegable";
 import { costeCultivo, hayCoste, textoCostePorKilo, textoCosteTotal } from "@/lib/coste-cultivo";
 import { costeEnergiaDeCultivo } from "@/lib/coste-cultivo-datos";
 import { enlaceComparar } from "@/lib/comparar";
-import { MOTIVOS_CIERRE_CORTOS, diasTranscurridos, gramos } from "@/lib/cultivos";
+import { motivoCorto } from "@/lib/cierre-cultivo";
+import { textoReparto, textoTotales } from "@/lib/cosecha";
+import { diasTranscurridos, gramos } from "@/lib/cultivos";
 import { ascendencia, avisoHermanos, descendencia, hermanos, resumenLinaje } from "@/lib/genealogia";
 import { costeDeCultivo, textoCantidad, textoCoste as textoCosteInsumos } from "@/lib/inventario";
 import { enlaceNuevoCultivo, rutaInformeCultivo, rutaPaginaCultivo } from "@/lib/secciones-cultivo";
 import { faseDelCultivo } from "@/lib/recetas";
 import { enlaceTarea, tareasPendientes } from "@/lib/tareas";
-import { aplicaModulo } from "@/lib/tipo-cultivo";
+import { aplicaModulo, mayuscula, vocabulario } from "@/lib/tipo-cultivo";
 import { Seccion } from "../../../componentes/compartidos";
 import { ArbolGenealogia, AvisoContaminacionHermanos } from "../../../componentes/genealogia";
 import { dias, porcentaje } from "../../../componentes/lista-cultivos";
@@ -114,6 +116,11 @@ function fotoPortada(ctx: ContextoCultivo): FotoFoco | null {
 export function SeccionResumen({ ctx }: { ctx: ContextoCultivo }) {
   const { cultivo, enCurso, fecha, zona, ahora_s } = ctx;
   const eficiencia = porcentaje(cultivo.eficiencia_pct);
+  // En lo que no son setas, en vez de la eficiencia: lo cosechado por día y por planta o bandeja.
+  const { total_g, por_unidad, dias_cultivo, ejemplares } = ctx.cosecha;
+  const { ejemplar } = vocabulario(cultivo.tipo);
+  const porDia = textoReparto(total_g, por_unidad, dias_cultivo);
+  const porEjemplar = textoReparto(total_g, por_unidad, ejemplares);
   // Si se ha contaminado, los hermanos en curso que conviene revisar (src/lib/genealogia.ts).
   const contaminacion = avisoHermanos(cultivo.id);
   return (
@@ -124,7 +131,7 @@ export function SeccionResumen({ ctx }: { ctx: ContextoCultivo }) {
         <p data-enlace-informe>
           <BotonEnlace href={rutaInformeCultivo(cultivo.id)}>Ver el informe de cierre</BotonEnlace>{" "}
           <span className="meta">
-            {cultivo.cierre_motivo ? `Cerrado: ${MOTIVOS_CIERRE_CORTOS[cultivo.cierre_motivo]}. ` : ""}Ficha, cosechas, clima
+            {cultivo.cierre_motivo ? `Cerrado: ${motivoCorto(cultivo.cierre_motivo, cultivo.tipo)}. ` : ""}Ficha, cosechas, clima
             por fase, fotos y la valoración, en una página para imprimir o guardar como PDF.
           </span>
         </p>
@@ -153,7 +160,7 @@ export function SeccionResumen({ ctx }: { ctx: ContextoCultivo }) {
               )} al ${fecha.format(new Date(cultivo.fin! * 1000))}`}
         </Dato>
         <Dato termino="Cosechado">
-          {gramos(cultivo.cosechado_g)} en {cultivo.cosechas} {cultivo.cosechas === 1 ? "cosecha" : "cosechas"}
+          {textoTotales(cultivo.cosechado_g, cultivo.cosechado_por_unidad)} en {cultivo.cosechas} {cultivo.cosechas === 1 ? "cosecha" : "cosechas"}
         </Dato>
         {aplicaModulo(cultivo.tipo, "eficiencia") ? (
           <Dato
@@ -166,7 +173,17 @@ export function SeccionResumen({ ctx }: { ctx: ContextoCultivo }) {
           >
             {eficiencia ?? "sin peso del sustrato"}
           </Dato>
-        ) : null}
+        ) : (
+          <>
+            {porDia ? <Dato termino="Por día de cultivo">{porDia}</Dato> : null}
+            {ejemplar && cultivo.ejemplares !== null ? (
+              <Dato termino={mayuscula(ejemplar.plural)} data-ejemplares>
+                {cultivo.ejemplares}
+                {porEjemplar ? ` · ${porEjemplar} por ${ejemplar.singular}` : ""}
+              </Dato>
+            ) : null}
+          </>
+        )}
       </ListaDatos>
     </Seccion>
   );

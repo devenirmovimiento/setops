@@ -10,6 +10,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import { consumoDeCultivo, leerPrecioKwh } from "./actividad-datos";
 import { costeCultivo, type CosteCultivo } from "./coste-cultivo";
+import { textoMedida } from "./cosecha";
 import { mediasDiarias, type MediaDiaria } from "./comparar";
 import {
   cultivoConTotales,
@@ -135,10 +136,11 @@ export function informeCultivo(
   for (const a of conEtiquetas) {
     if (a.tipo === "fase") cronologia.push({ ts: a.ts, tipo: "fase", texto: `Pasa a «${partirTextoFase(a.texto, "otra fase").nombre}»` });
     if (a.tipo === "cosecha") {
+      const medida = textoMedida(a, (g) => `${g.toLocaleString("es-ES")} g`);
       cronologia.push({
         ts: a.ts,
         tipo: "cosecha",
-        texto: `Cosecha${a.oleada !== null ? `, ${vocabulario(cultivo.tipo).tanda.singular} ${a.oleada}` : ""}${a.peso_g !== null ? `: ${a.peso_g.toLocaleString("es-ES")} g` : ""}`,
+        texto: `Cosecha${a.oleada !== null ? `, ${vocabulario(cultivo.tipo).tanda.singular} ${a.oleada}` : ""}${medida ? `: ${medida}` : ""}`,
       });
     }
     if (a.tipo === "incidencia") cronologia.push({ ts: a.ts, tipo: "incidencia", texto: a.texto });

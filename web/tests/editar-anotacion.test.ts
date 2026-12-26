@@ -94,10 +94,19 @@ describe("editarAnotacion", () => {
     expect(buscar("primordios")).toBe(0);
   });
 
-  it("sin fecha, la deja como estaba (con sus segundos); sin peso, lo quita; sin oleada, la conserva", () => {
+  it("sin fecha, la deja como estaba (con sus segundos); el peso se cambia por lo contado; sin oleada, la conserva", () => {
     const c = anotar(cultivo, { tipo: "cosecha", peso_g: 100, oleada: 1, ts: DIA1 + DIA + 17 }, db);
     anotar(cultivo, { tipo: "cosecha", peso_g: 50, oleada: 2, ts: DIA1 + 9 * DIA }, db);
-    expect(editarAnotacion(c.id, {}, db)).toMatchObject({ ts: DIA1 + DIA + 17, peso_g: null, oleada: 1, texto: "" });
+    // Sin medida ninguna no: una cosecha lleva peso o cantidad.
+    expect(() => editarAnotacion(c.id, {}, db)).toThrow(/peso|cantidad/);
+    expect(editarAnotacion(c.id, { cantidad: 3, unidad: "manojos" }, db)).toMatchObject({
+      ts: DIA1 + DIA + 17,
+      peso_g: null,
+      cantidad: 3,
+      unidad: "manojos",
+      oleada: 1,
+      texto: "",
+    });
     expect(editarAnotacion(c.id, { peso_g: 120, oleada: 2 }, db)).toMatchObject({ peso_g: 120, oleada: 2 });
     expect(rendimiento(cultivo, ZONA, db)!.oleadas.map((o) => [o.oleada, o.gramos])).toEqual([[2, 170]]);
   });

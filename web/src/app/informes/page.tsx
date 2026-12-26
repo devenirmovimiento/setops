@@ -6,7 +6,8 @@ import { motorAlertas } from "@/lib/alertas";
 import { salidasConDato } from "@/lib/api-estacion/salidas";
 import { nombreSalida } from "@/lib/api-estacion/tipos";
 import { conCo2 } from "@/lib/co2-historico";
-import { ahoraSegundos, gramos } from "@/lib/cultivos";
+import { textoTotales } from "@/lib/cosecha";
+import { ahoraSegundos } from "@/lib/cultivos";
 import {
   HORA_ENVIO,
   informeActivado,
@@ -166,7 +167,9 @@ function Informe({ informe, fechaHora }: { informe: InformeEstacion; fechaHora: 
           {cultivo.cosechas === 0
             ? "sin cosechas esa semana"
             : `${cultivo.cosechas} ${cultivo.cosechas === 1 ? "cosecha" : "cosechas"} esa semana${
-                cultivo.cosechado_g > 0 ? ` (${gramos(cultivo.cosechado_g)})` : ""
+                cultivo.cosechado_g > 0 || cultivo.cosechado_por_unidad.length > 0
+                  ? ` (${textoTotales(cultivo.cosechado_g, cultivo.cosechado_por_unidad)})`
+                  : ""
               }`}
         </>
       ) : (

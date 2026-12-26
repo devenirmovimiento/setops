@@ -122,7 +122,7 @@ describe("selecciones", () => {
 
   it("destaca las notas con etiquetas o fotos; sin ninguna así, las más largas", () => {
     const nota = (id: number, ts: number, texto: string, etiquetas: string[] = []) => ({
-      id, cultivo_id: 1, ts, tipo: "nota" as const, texto, peso_g: null, oleada: null, borrada_en: null, etiquetas,
+      id, cultivo_id: 1, ts, tipo: "nota" as const, texto, peso_g: null, cantidad: null, unidad: null, oleada: null, borrada_en: null, etiquetas,
     });
     const notas = [nota(1, 10, "corta"), nota(2, 20, "una nota bastante más larga"), nota(3, 30, "con etiqueta", ["primordios"]), nota(4, 40, "con foto")];
     expect(notasDestacadas(notas, new Set([4])).map((n) => n.id)).toEqual([3, 4]);

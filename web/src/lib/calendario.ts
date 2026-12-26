@@ -28,6 +28,7 @@ import { TIPOS_TAREA, enlaceTarea } from "./tareas-formato";
 import { instanteLocal, partesLocales } from "./zona-horaria";
 import { leerFiltroZona, valorFiltroZona, type Zona } from "./zonas";
 import { formatoFecha } from "./fechas";
+import { textoMedida, type MedidaCosecha } from "./cosecha";
 import { deTermino, nombreTanda, vocabulario, type TipoCultivo } from "./tipo-cultivo";
 
 export type TipoCalendario = "fase" | "tarea" | "cosecha" | "mantenimiento" | "cultivo";
@@ -395,16 +396,17 @@ function cosechas(
 ): EventoCalendario[] {
   const filas = db
     .prepare(
-      `SELECT id, cultivo_id, ts, peso_g, oleada FROM anotaciones
+      `SELECT id, cultivo_id, ts, peso_g, cantidad, unidad, oleada FROM anotaciones
         WHERE tipo = 'cosecha' AND borrada_en IS NULL AND ts >= ? AND ts < ? ORDER BY ts, id`,
     )
-    .all(desde_s, hasta_s) as { id: number; cultivo_id: number; ts: number; peso_g: number | null; oleada: number | null }[];
+    .all(desde_s, hasta_s) as unknown as (MedidaCosecha & { id: number; cultivo_id: number; ts: number; oleada: number | null })[];
   const eventos: EventoCalendario[] = [];
   for (const f of filas) {
     const c = cultivos.get(Number(f.cultivo_id));
     if (!c) continue;
     const dia = inicioDelDia(Number(f.ts), zona);
-    const cuanto = f.peso_g === null ? "" : `, ${gramosTexto(Number(f.peso_g))}`;
+    const medida = textoMedida(f, gramosTexto);
+    const cuanto = medida ? `, ${medida}` : "";
     eventos.push({
       uid: `cosecha-${f.id}`,
       tipo: "cosecha",

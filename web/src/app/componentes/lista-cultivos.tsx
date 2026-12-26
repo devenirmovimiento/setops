@@ -1,5 +1,6 @@
 import Link from "./enlace";
-import { diasTranscurridos, gramos, type CultivoConTotales } from "@/lib/cultivos";
+import { textoTotales } from "@/lib/cosecha";
+import { diasTranscurridos, type CultivoConTotales } from "@/lib/cultivos";
 import type { FaseCultivo } from "@/lib/recetas";
 import { TablaDatos, type ColumnaTabla, type UrlTabla } from "./tabla";
 import { Chip } from "@/app/componentes/chip";
@@ -31,7 +32,7 @@ export function porcentaje(v: number | null): string | null {
 /** Resumen de la cosecha: «3 cosechas, 1,2 kg · eficiencia 40 %». */
 export function resumenCosecha(c: CultivoConTotales): string {
   if (c.cosechas === 0) return "sin cosechas todavía";
-  const partes = [`${c.cosechas} ${c.cosechas === 1 ? "cosecha" : "cosechas"}, ${gramos(c.cosechado_g)}`];
+  const partes = [`${c.cosechas} ${c.cosechas === 1 ? "cosecha" : "cosechas"}, ${textoTotales(c.cosechado_g, c.cosechado_por_unidad)}`];
   const ef = porcentaje(c.eficiencia_pct);
   if (ef) partes.push(`eficiencia ${ef}`);
   return partes.join(" · ");
@@ -180,7 +181,7 @@ export function ListaCultivos({
       primero: "desc",
       orden: (c) => (c.cosechas === 0 ? null : c.cosechado_g),
       celda: (c) =>
-        c.cosechas === 0 ? "sin cosechas todavía" : `${c.cosechas} ${c.cosechas === 1 ? "cosecha" : "cosechas"}, ${gramos(c.cosechado_g)}`,
+        c.cosechas === 0 ? "sin cosechas todavía" : `${c.cosechas} ${c.cosechas === 1 ? "cosecha" : "cosechas"}, ${textoTotales(c.cosechado_g, c.cosechado_por_unidad)}`,
     },
     // La eficiencia biológica es de setas: sin ninguna en la lista, la columna no está.
     ...(cultivos.length === 0 || aplicaModuloAAlguno(cultivos.map((c) => c.tipo), "eficiencia")

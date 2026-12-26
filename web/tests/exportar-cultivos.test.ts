@@ -70,15 +70,15 @@ describe("exportar los cultivos a CSV", () => {
     const csv = csvCultivos(ZONA, undefined, db);
     expect(csv.split("\n")[0]).toBe(
       "cultivo_id,estacion,nombre,especie,sustrato,sustrato_g,receta,inicio,fin,notas,cosechas,cosechado_g,eficiencia_pct," +
-        "coste_insumos,coste_energia,coste_total,coste_incompleto,coste_por_kg,tipo",
+        "coste_insumos,coste_energia,coste_total,coste_incompleto,coste_por_kg,tipo,ejemplares,cosechado_unidades,cosechado_manojos,cosechado_bandejas",
     );
     expect(csv.startsWith(CABECERA_CULTIVOS_CSV + "\n")).toBe(true);
     expect(csv).toBe(
       CABECERA_CULTIVOS_CSV +
         "\n" +
         `${girgola},Caja Gírgola,"Gírgola, lote 1",Pleurotus ostreatus,Paja,2000,,` +
-        `2026-12-01T00:00:00+01:00,2026-12-21T00:00:00+01:00,"línea 1\nlínea ""2""",2,450,22.5,,,,0,,seta\n` +
-        `${melena},caja2,Melena,Hericium erinaceus,,,,2026-12-02T00:00:00+01:00,,,0,0,,,,,0,,seta\n`,
+        `2026-12-01T00:00:00+01:00,2026-12-21T00:00:00+01:00,"línea 1\nlínea ""2""",2,450,22.5,,,,0,,seta,,0,0,0\n` +
+        `${melena},caja2,Melena,Hericium erinaceus,,,,2026-12-02T00:00:00+01:00,,,0,0,,,,,0,,seta,,0,0,0\n`,
     );
   });
 
@@ -90,19 +90,19 @@ describe("exportar los cultivos a CSV", () => {
     registrarMovimiento(bolsas.id, { tipo: "salida", cantidad: 2, cultivo_id: melena }, ZONA, DIA1 + DIA, db);
     const csv = csvCultivos(ZONA, undefined, db);
     // 1,50 de paja entre 0,45 kg cosechados.
-    expect(csv).toContain(`,2,450,22.5,1.5,,1.5,0,3.33,seta\n${melena},`);
-    expect(csv.endsWith(",0,0,,,,,1,,seta\n")).toBe(true);
+    expect(csv).toContain(`,2,450,22.5,1.5,,1.5,0,3.33,seta,,0,0,0\n${melena},`);
+    expect(csv.endsWith(",0,0,,,,,1,,seta,,0,0,0\n")).toBe(true);
   });
 
   it("el diario de cada cultivo por fecha, con el id que lo une a cultivos.csv", () => {
     expect(lineas(csvAnotaciones(ZONA, undefined, db))).toEqual([
       CABECERA_ANOTACIONES_CSV,
-      `${girgola},"Gírgola, lote 1",Caja Gírgola,2026-12-08T10:00:00+01:00,fase,Fructificación,,`,
-      `${girgola},"Gírgola, lote 1",Caja Gírgola,2026-12-15T09:00:00+01:00,cosecha,,300,1`,
-      `${girgola},"Gírgola, lote 1",Caja Gírgola,2026-12-17T00:00:00+01:00,cosecha,segunda oleada,150,1`,
-      `${melena},Melena,caja2,2026-12-02T01:00:00+01:00,nota,"Primordios, ya",,`,
+      `${girgola},"Gírgola, lote 1",Caja Gírgola,2026-12-08T10:00:00+01:00,fase,Fructificación,,,,`,
+      `${girgola},"Gírgola, lote 1",Caja Gírgola,2026-12-15T09:00:00+01:00,cosecha,,300,1,,`,
+      `${girgola},"Gírgola, lote 1",Caja Gírgola,2026-12-17T00:00:00+01:00,cosecha,segunda oleada,150,1,,`,
+      `${melena},Melena,caja2,2026-12-02T01:00:00+01:00,nota,"Primordios, ya",,,,`,
     ]);
-    expect(CABECERA_ANOTACIONES_CSV).toBe("cultivo_id,cultivo,estacion,fecha_hora,tipo,texto,peso_g,oleada");
+    expect(CABECERA_ANOTACIONES_CSV).toBe("cultivo_id,cultivo,estacion,fecha_hora,tipo,texto,peso_g,oleada,cantidad,unidad");
   });
 
   it("sin cultivos solo va la cabecera", () => {

@@ -40,11 +40,11 @@ export const VIDA = construirLineaDeVida(
       faseDeEjemplo(3, "Descanso", AHORA_S + 4 * DIA_S, 5, "pendiente"),
     ],
     anotaciones: [
-      { id: 1, ts: AHORA_S - 20 * DIA_S, tipo: "nota", texto: "Micelio ya visible", peso_g: null, oleada: null },
-      { id: 2, ts: AHORA_S - 12 * DIA_S, tipo: "incidencia", texto: "Moho verde en una esquina", peso_g: null, oleada: null },
-      { id: 3, ts: AHORA_S - 5 * DIA_S, tipo: "cosecha", texto: "", peso_g: 420, oleada: 1 },
-      { id: 4, ts: AHORA_S - 4 * DIA_S, tipo: "cosecha", texto: "", peso_g: 180, oleada: 1 },
-      { id: 5, ts: AHORA_S - 2 * DIA_S, tipo: "nota", texto: "Segunda tanda de primordios", peso_g: null, oleada: null },
+      { id: 1, ts: AHORA_S - 20 * DIA_S, tipo: "nota", texto: "Micelio ya visible", peso_g: null, cantidad: null, unidad: null, oleada: null },
+      { id: 2, ts: AHORA_S - 12 * DIA_S, tipo: "incidencia", texto: "Moho verde en una esquina", peso_g: null, cantidad: null, unidad: null, oleada: null },
+      { id: 3, ts: AHORA_S - 5 * DIA_S, tipo: "cosecha", texto: "", peso_g: 420, cantidad: null, unidad: null, oleada: 1 },
+      { id: 4, ts: AHORA_S - 4 * DIA_S, tipo: "cosecha", texto: "", peso_g: 180, cantidad: null, unidad: null, oleada: 1 },
+      { id: 5, ts: AHORA_S - 2 * DIA_S, tipo: "nota", texto: "Segunda tanda de primordios", peso_g: null, cantidad: null, unidad: null, oleada: null },
     ],
     estancias: [
       { id: 1, estacion_id: 1, estacion_nombre: "caja1", desde: AHORA_S - 24 * DIA_S, hasta: AHORA_S - 15 * DIA_S },

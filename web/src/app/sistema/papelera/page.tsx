@@ -5,7 +5,8 @@ import { BotonConfirmar } from "@/app/componentes/boton-confirmar";
 import { Seccion, EstadoVacio } from "@/app/componentes/compartidos";
 import { CabeceraSeccion } from "@/app/componentes/cabecera-seccion";
 import { haceCuanto } from "@/lib/alertas";
-import { TIPOS_ANOTACION, ahoraSegundos, gramos } from "@/lib/cultivos";
+import { textoMedida } from "@/lib/cosecha";
+import { TIPOS_ANOTACION, ahoraSegundos } from "@/lib/cultivos";
 import { DIAS_PAPELERA, TITULOS_PAPELERA, diasQueQuedan, listarPapelera, type TipoPapelera } from "@/lib/papelera";
 import { TIPOS_TAREA } from "@/lib/tareas";
 import { SUBSECCIONES_SISTEMA, tituloSubseccion, TITULO_SISTEMA } from "@/lib/secciones-web";
@@ -153,7 +154,7 @@ export default async function PaginaPapelera() {
               key={a.id}
               tipo="anotacion"
               id={a.id}
-              titulo={[a.peso_g !== null ? gramos(a.peso_g) : null, a.texto].filter(Boolean).join(" · ") || TIPOS_ANOTACION[a.tipo]}
+              titulo={[textoMedida(a), a.texto].filter(Boolean).join(" · ") || TIPOS_ANOTACION[a.tipo]}
               detalle={
                 <>
                   {TIPOS_ANOTACION[a.tipo]} del {cuando(a.ts)} · <Link href={`/cultivos/${a.cultivo_id}/diario`}>{a.cultivo_nombre}</Link>

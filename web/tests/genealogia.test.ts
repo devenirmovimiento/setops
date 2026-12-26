@@ -118,7 +118,7 @@ describe("origen de un cultivo", () => {
     const a = crearCultivo(caja1, { nombre: "a", inicio: DIA1 }, db);
     expect(() =>
       crearCultivo(caja1, { nombre: "x", inicio: DIA1, origen: { tipo: "cultivo", cultivo_id: a.id, relacion: "otra" as "inoculo" } }, db),
-    ).toThrow(/inoculó/);
+    ).toThrow(/Di cómo viene de ese cultivo/);
     expect(() => crearCultivo(caja1, { nombre: "x", inicio: DIA1, origen: { tipo: "lote", proveedor: " ", referencia: "", fecha: null } }, db)).toThrow(
       /proveedor o la referencia/,
     );

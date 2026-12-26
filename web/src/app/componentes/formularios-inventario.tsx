@@ -258,6 +258,9 @@ export interface Sugerido {
   indice: number;
 }
 
+/** Los sugeridos de estas categorías salen sin marcar: no hacen falta para cultivar setas. */
+const SOLO_DE_PLANTAS: readonly CategoriaInsumo[] = ["semillas", "nutrientes", "macetas"];
+
 /** La lista sugerida: se marcan los que se usan, con lo que hay de cada uno y su mínimo. */
 export function FormularioSugeridos({ sugeridos }: { sugeridos: Sugerido[] }) {
   const [estado, accion, enviando] = useAccionFormulario<EstadoInventario>(crearSugeridos);
@@ -281,7 +284,7 @@ export function FormularioSugeridos({ sugeridos }: { sugeridos: Sugerido[] }) {
                 <td>
                   {/* La etiqueta es la zona táctil de la casilla (44 px en el móvil). */}
                   <label className="casilla-sugerido">
-                    <input type="checkbox" name={campo} value="1" defaultChecked aria-label={`Usar «${s.nombre}»`} />
+                    <input type="checkbox" name={campo} value="1" defaultChecked={!SOLO_DE_PLANTAS.includes(s.categoria)} aria-label={`Usar «${s.nombre}»`} />
                   </label>
                 </td>
                 <th scope="row">

@@ -3,7 +3,8 @@
 
 import Link from "@/app/componentes/enlace";
 import { AyudaTermino } from "@/app/componentes/ayuda-termino";
-import { gramos, listarAnotaciones } from "@/lib/cultivos";
+import { textoTotales } from "@/lib/cosecha";
+import { listarAnotaciones } from "@/lib/cultivos";
 import { climaCultivoEnCache } from "@/lib/estadisticas";
 import { enlaceAGraficas } from "@/lib/explorador";
 import { marcasExplorador } from "@/lib/explorador-datos";
@@ -102,12 +103,12 @@ export function SeccionRendimiento({ ctx }: { ctx: ContextoCultivo }) {
       }
     >
       <p data-rendimiento-resumen>
-        Cosechado: <strong>{gramos(cosecha.total_g)}</strong> en {cosecha.cosechas}{" "}
+        Cosechado: <strong>{textoTotales(cosecha.total_g, cosecha.por_unidad)}</strong> en {cosecha.cosechas}{" "}
         {cosecha.cosechas === 1 ? "cosecha" : "cosechas"}
         {ultima ? (
           <>
             {" "}
-            · {ultimaTanda(tanda)}: <strong>{laTanda(tanda, ultima.oleada!)}</strong>, {gramos(ultima.gramos)} en {ultima.cosechas}{" "}
+            · {ultimaTanda(tanda)}: <strong>{laTanda(tanda, ultima.oleada!)}</strong>, {textoTotales(ultima.gramos, ultima.por_unidad)} en {ultima.cosechas}{" "}
             {ultima.cosechas === 1 ? "cosecha" : "cosechas"}
           </>
         ) : (

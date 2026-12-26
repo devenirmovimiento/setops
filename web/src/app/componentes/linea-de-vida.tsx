@@ -18,6 +18,7 @@
 
 import type { CSSProperties, ReactNode } from "react";
 import Link from "@/app/componentes/enlace";
+import { sumarUnidades, textoTotales } from "@/lib/cosecha";
 import { VARIABLES_CLIMA, type VariableClima } from "@/lib/estadisticas";
 import {
   NIVELES_CLIMA,
@@ -120,7 +121,8 @@ export function LineaDeVidaCultivo({
 
   const dias = linea.dias.length;
   const hoy = linea.hoy_s === null ? null : <span className="lv-hoy" data-marca-hoy style={sitio(pos(linea.hoy_s))} aria-hidden="true" />;
-  const cosechado = linea.hitos.reduce((s, h) => s + (h.peso_g ?? 0), 0);
+  const total_g = linea.hitos.reduce((s, h) => s + (h.peso_g ?? 0), 0);
+  const contado = sumarUnidades(linea.hitos);
   const cuenta = (tipo: TipoHito) => linea.hitos.filter((h) => h.tipo === tipo).length;
   const ocurridas = linea.fases.filter((f) => f.estado === "pasada" || f.estado === "actual");
   const programadas = linea.fases.filter((f) => f.estado === "programada").length;
@@ -344,7 +346,7 @@ export function LineaDeVidaCultivo({
         {plural(vividos, "día", "días")} · {plural(ocurridas.length, "fase", "fases")}
         {programadas > 0 ? ` y ${plural(programadas, "programada", "programadas")}` : ""} · {plural(new Set(linea.cajas.map((c) => c.estancia)).size, "caja", "cajas")} ·{" "}
         {plural(cuenta("cosecha"), "cosecha", "cosechas")}
-        {cosechado > 0 ? ` (${cosechado >= 1000 ? `${(cosechado / 1000).toLocaleString("es-ES", { maximumFractionDigits: 2 })} kg` : `${cosechado.toLocaleString("es-ES", { maximumFractionDigits: 1 })} g`})` : ""} ·{" "}
+        {total_g > 0 || contado.length > 0 ? ` (${textoTotales(total_g, contado)})` : ""} ·{" "}
         {plural(cuenta("incidencia"), "incidencia", "incidencias")}
       </p>
 

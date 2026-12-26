@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import Link from "@/app/componentes/enlace";
 import { nombreSalida } from "@/lib/api-estacion/tipos";
 import { textoAgua, textoEnergia } from "@/lib/actividad";
+import { textoTotales } from "@/lib/cosecha";
 import { ahoraSegundos, cultivoConTotales, gramos } from "@/lib/cultivos";
 import { motivosCierre } from "@/lib/cierre-cultivo";
 import { conCo2 } from "@/lib/co2-historico";
@@ -139,6 +140,9 @@ export default async function InformeCultivo({ params }: Props) {
               {cultivo.sustrato || "sin indicar"}
               {cultivo.sustrato_g !== null ? ` (${gramos(cultivo.sustrato_g)})` : ""}
             </Dato>
+            {voc.ejemplar && cultivo.ejemplares !== null ? (
+              <Dato termino={mayuscula(voc.ejemplar.plural)} data-informe-ejemplares>{cultivo.ejemplares}</Dato>
+            ) : null}
             <Dato termino="Origen">{informe.origen ?? "sin indicar"}</Dato>
             {informe.cerrado ? (
               <Dato termino="Motivo del cierre" data-informe-motivo={cultivo.cierre_motivo ?? ""}>
@@ -152,7 +156,7 @@ export default async function InformeCultivo({ params }: Props) {
         <Bloque clave="cosechas" titulo="Cosechas" className="bloque-informe" data-informe-bloque="cosechas">
           <ListaDatos className="datos-informe cifras-informe">
             <Dato termino="Cosechado" data-informe-total>
-              {gramos(r.total_g)} en {r.cosechas} {r.cosechas === 1 ? "cosecha" : "cosechas"}
+              {textoTotales(r.total_g, r.por_unidad)} en {r.cosechas} {r.cosechas === 1 ? "cosecha" : "cosechas"}
             </Dato>
             {aplicaModulo(cultivo.tipo, "eficiencia") ? (
               <Dato termino="Eficiencia biológica" data-informe-eficiencia>{porcentaje(r.eficiencia_pct) ?? "sin peso del sustrato"}</Dato>

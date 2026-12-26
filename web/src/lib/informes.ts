@@ -19,7 +19,8 @@ import { actividadEstacion } from "./actividad-datos";
 import { nombreSalida } from "./api-estacion/tipos";
 import { canalesDesdeEntorno, describirErrorCanal, type Canal, type Notificacion } from "./canales-alerta";
 import { conCo2 } from "./co2-historico";
-import { diasTranscurridos, gramos } from "./cultivos";
+import { sumarUnidades, textoTotales, type MedidaCosecha, type TotalUnidad } from "./cosecha";
+import { diasTranscurridos } from "./cultivos";
 import { db as dbCompartida } from "./db";
 import { buscarEstacion, listarEstaciones } from "./estaciones";
 import { apuntarPendientes, leerPendientes, reintentarPendientes, type EnvioSinEntregar } from "./envios-pendientes";
@@ -172,6 +173,8 @@ export interface CultivoSemana {
   cerrado: boolean;
   /** Gramos cosechados en la semana (suma de las cosechas pesadas). */
   cosechado_g: number;
+  /** Lo contado en la semana, por unidad (src/lib/cosecha.ts). */
+  cosechado_por_unidad: TotalUnidad[];
   /** Anotaciones de cosecha de la semana, pesadas o no. */
   cosechas: number;
 }
@@ -247,12 +250,12 @@ export function informeSemanal(estacionId: number, semana: Semana, opciones: Opc
     )
     .get(estacionId, hasta, semana.desde_s, estacionId) as { id: number; nombre: string; inicio: number; fin: number | null } | undefined;
   if (fila) {
-    const cosecha = db
+    const cosechas = db
       .prepare(
-        `SELECT COALESCE(SUM(peso_g), 0) AS g, COUNT(*) AS n FROM anotaciones
+        `SELECT peso_g, cantidad, unidad FROM anotaciones
           WHERE cultivo_id = ? AND tipo = 'cosecha' AND borrada_en IS NULL AND ts >= ? AND ts < ?`,
       )
-      .get(fila.id, semana.desde_s, hasta) as { g: number; n: number };
+      .all(fila.id, semana.desde_s, hasta) as unknown as MedidaCosecha[];
     const cerrado = fila.fin !== null && fila.fin < hasta;
     // Último instante de la semana en que el cultivo seguía: el cierre, ahora o el domingo.
     const final = Math.max(fila.inicio, Math.min(cerrado ? fila.fin! : hasta - 1, hasta - 1));
@@ -261,8 +264,9 @@ export function informeSemanal(estacionId: number, semana: Semana, opciones: Opc
       nombre: fila.nombre,
       dia: diasTranscurridos(fila.inicio, final, zona),
       cerrado,
-      cosechado_g: Number(cosecha.g),
-      cosechas: Number(cosecha.n),
+      cosechado_g: cosechas.reduce((s, c) => s + Number(c.peso_g ?? 0), 0),
+      cosechado_por_unidad: sumarUnidades(cosechas),
+      cosechas: cosechas.length,
     };
   }
 
@@ -377,7 +381,7 @@ export function textoInforme(informe: InformeEstacion): { titulo: string; mensaj
     const cosecha =
       cultivo.cosechas === 0
         ? "sin cosechas esta semana"
-        : `${cuenta(cultivo.cosechas, "cosecha", "cosechas")} esta semana${cultivo.cosechado_g > 0 ? `, ${gramos(cultivo.cosechado_g)}` : ""}`;
+        : `${cuenta(cultivo.cosechas, "cosecha", "cosechas")} esta semana${cultivo.cosechado_g > 0 || cultivo.cosechado_por_unidad.length > 0 ? `, ${textoTotales(cultivo.cosechado_g, cultivo.cosechado_por_unidad)}` : ""}`;
     lineas.push(
       `Cultivo «${cultivo.nombre}»: ${cultivo.cerrado ? `cerrado el día ${cultivo.dia}` : `día ${cultivo.dia}`}, ${cosecha}.`,
     );
