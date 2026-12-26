@@ -9,8 +9,8 @@ Si algo no funciona, o para el mantenimiento periódico de la caja:
 |---|---|---|---|
 | Caja de almacenaje 25,5 × 41,5 × 35 cm, 25 L | 2 | Cámara de fructificación | 1 |
 | ESP32 DevKit de 38 pines (CP2102) + placa de expansión | 2 | Controlador | 1 |
-| SHT45 (temperatura y humedad, I²C 0x44) | 2 | Humedad de referencia | 1 |
-| SCD40 (CO₂ + T/HR, I²C 0x62) | 2 | CO₂ (una caja puede no llevarlo: «Asignación de pines») | 1 |
+| SHT45 (temperatura y humedad, I²C 0x44; también vale un SHT31: «Otros modelos de sensor») | 2 | Humedad de referencia | 1 |
+| SCD40 o SCD41 (CO₂ + T/HR, I²C 0x62) | 2 | CO₂ (una caja puede no llevarlo: «Asignación de pines») | 1 |
 | Atomizador ultrasónico de 20 mm | 4 | Humidificación | 2 |
 | Ventilador USB sin escobillas de 50 mm, 5 V | 2 | Meter aire por el HEPA / renovación | 1 |
 | Calentador de tela USB de 5 V, de 5 almohadillas | 1 | Calefacción | 2 almohadillas (la quinta, de repuesto) |
@@ -40,7 +40,8 @@ la web, sección «Ajustes de la instalación».
 da de menos (del orden de un 1 % menos por cada 100 m). Pon `altitud_m` en
 `PUT /api/ajustes` al instalar la caja y cada vez que cambie de sitio. El firmware se la
 envía al sensor en cada arranque de la medida; `sensores.scd40.configurado` en
-`/api/estado` dice si la aceptó.
+`/api/estado` dice si la aceptó. En una caja con un BME280 («Otros modelos de sensor») la altitud
+solo cuenta hasta su primera medida: después el sensor de CO₂ se corrige con la presión de verdad.
 
 **Autocalibración (`co2_autocalibracion`).** De fábrica el SCD40 trae la autocalibración
 **activa**: da por hecho que al menos una vez por semana respira aire libre de 400 ppm y
@@ -115,6 +116,9 @@ la cámara en marcha ni en una habitación cerrada con gente: le estarías dicie
       dentro de la caja). Opcional: un interruptor de flotador en el GPIO 32 para que los
       atomizadores no trabajen en seco (ver «Sensor de nivel del depósito»). Falta montarlo
       y comprobar en la caja el sentido del contacto y los tiempos.
+- [ ] **Otros modelos de sensor**: probar en una caja un SHT31, un BME280 y un SCD41 («Otros
+      modelos de sensor»): que la ficha de la placa dice el modelo y su dirección, que miden y que
+      al soltar el de temperatura y humedad se apagan la niebla y el calor.
 - [ ] **Condensación**: el SHT45 cerca del 100 % se satura. Colocarlo lejos de la niebla
       y protegido; el firmware puede usar su calentador interno para recuperarlo. Si aun
       así la niebla lo satura, ajustar la nebulización por ráfagas con reposo (los ajustes
@@ -243,6 +247,40 @@ alimenta a la otra y se puede dañar el puerto USB del ordenador.
 - Cable corto, orientativamente menos de 50 cm, y lejos de los cables de las cargas.
 - El SCD40 tiene picos de consumo de hasta unos 175 mA a 3,3 V durante la medida, según
   su hoja de datos: alimenta los sensores desde el pin `3V3`, no desde un GPIO.
+
+#### Otros modelos de sensor
+
+Desde el firmware 0.38.0 (capacidad `modelos_sensor`). Se cablean igual, a los mismos cuatro hilos.
+La corrección de calibración y las salvaguardas son las mismas con todos: sin lecturas del sensor de
+temperatura y humedad no hay niebla ni calor.
+
+| Modelo | En lugar de | Dirección I²C | Para setas | Cómo lo sabe la placa |
+|---|---|---|---|---|
+| SHT45 | — | 0x44 | Sí, el recomendado | De fábrica |
+| SHT31 | SHT45 | 0x44 (0x45 con ADDR a 3V3) | Sí | Se declara |
+| BME280 | SHT45 | 0x76 o 0x77, según SDO | **No** | Se declara |
+| SCD41 | SCD40 | 0x62 | Sí | Lo identifica sola |
+
+- **El de temperatura y humedad se declara** en «Placa y composición», «Modelo de los sensores»
+  (`sensores.sht45.modelo` de `/api/composicion`), y la placa se reinicia. No se adivina porque el
+  SHT31 y el SHT45 usan la misma dirección y sus hojas de datos no dicen qué hacen con las órdenes
+  del otro; además, el primer byte de la orden de medir del SHT31 es, en un SHT45, la de encender su
+  calentador interno. Antes de medir, la placa pide al declarado algo que solo sabe contestar él. Si
+  hay otro montado, sale como `sin_respuesta`, con la niebla y el calor apagados.
+- **SHT31**: cerca del 100 % también se satura. La placa no usa su calentador interno: tarda más que
+  un SHT45 en recuperarse, así que protégelo bien de las gotas.
+- **BME280: no recomendado para setas.** Su hoja de datos da un error de ±3 % de humedad relativa,
+  y solo entre el 20 y el 80 % y sin condensación; una caja de setas trabaja al 85–95 %. Sirve para
+  plantas o para una caja seca. Tampoco lleva CRC en sus lecturas: la placa las lee dos veces y
+  descarta las que no coinciden. El **BMP280**, que se vende casi con el mismo nombre, no mide la
+  humedad: la placa lo rechaza como si no hubiera sensor.
+- **La presión del BME280** corrige el sensor de CO₂ en lugar de la altitud de los ajustes. Pon la
+  altitud igualmente: es la que vale si el BME280 no llega a medir.
+- **SCD41**: se usa como un SCD40, con la misma configuración y calibración, y se declara igual que
+  él («La caja lleva sensor de CO₂»).
+
+Sin probar todavía con sensores de verdad: los tres modelos están comprobados solo con respuestas
+simuladas.
 
 ### Sensor de nivel del depósito (opcional)
 

@@ -211,7 +211,7 @@ void test_json_de_la_api() {
       "\"atomizador_b\":{\"conmutador\":\"sin_declarar\",\"activo_bajo\":false,\"admite_pwm\":false,\"pwm\":false,\"pin\":26,\"instalada\":true,\"funcion\":\"humedad\",\"fija\":true,\"pin_pulso\":null},"
       "\"ventilador\":{\"conmutador\":\"rele\",\"activo_bajo\":false,\"admite_pwm\":false,\"pwm\":false,\"pin\":27,\"instalada\":true,\"funcion\":\"extraccion\",\"fija\":true,\"pide_pwm\":true},"
       "\"calentador\":{\"conmutador\":\"sin_declarar\",\"activo_bajo\":true,\"admite_pwm\":false,\"pwm\":false,\"pin\":33,\"instalada\":false,\"funcion\":\"calor\",\"fija\":true}},"
-      "\"sensores\":{\"deposito\":{\"pin\":32},\"sustrato\":{\"pin\":4},\"scd40\":{\"instalado\":true},"
+      "\"sensores\":{\"deposito\":{\"pin\":32},\"sustrato\":{\"pin\":4},\"sht45\":{\"modelo\":\"sht45\"},\"scd40\":{\"instalado\":true},"
       "\"suelo_1\":{\"pin\":null},\"suelo_2\":{\"pin\":null},\"bandeja\":{\"pin\":null}},"
       "\"i2c\":{\"sda\":21,\"scl\":22},"
       "\"limites\":{\"salidas\":10,\"pwm\":4},"
@@ -439,7 +439,10 @@ void test_combinar_rechaza_pines_ids_funciones_y_limites() {
       {"{\"salidas\":{\"atomizador_a\":{\"instalada\":1}}}", "salidas.atomizador_a.instalada"},
       {"{\"sensores\":{\"scd40\":{\"instalado\":\"no\"}}}", "sensores.scd40.instalado"},
       {"{\"sensores\":{\"scd40\":{\"pin\":13}}}", "sensores.scd40.pin"},
-      {"{\"sensores\":{\"sht45\":{\"instalado\":false}}}", "sensores.sht45"},
+      {"{\"sensores\":{\"sht45\":{\"instalado\":false}}}", "sensores.sht45.instalado"},
+      {"{\"sensores\":{\"sht45\":{\"modelo\":\"dht22\"}}}", "sensores.sht45.modelo"},
+      {"{\"sensores\":{\"sht45\":{\"modelo\":null}}}", "sensores.sht45.modelo"},
+      {"{\"sensores\":{\"sht45\":null}}", "sensores.sht45"},
       {"{\"sensores\":[]}", "sensores"},
   };
   for (const Caso& caso : casos) {
@@ -654,6 +657,31 @@ void test_el_calentador_que_vuelve_con_su_pin_ocupado_invalida_la_composicion() 
   TEST_ASSERT_EQUAL(SALIDAS_FIJAS, arranque.composicion.cuantas);
 }
 
+void test_modelo_del_sensor_de_clima() {
+  const Composicion fabrica;
+  TEST_ASSERT_TRUE(ModeloClima::Sht45 == fabrica.modelo_clima);
+  // Con el de siempre, la NVS se escribe igual que antes.
+  TEST_ASSERT_TRUE(serializar_composicion(fabrica).find("clima") == std::string::npos);
+
+  JsonDocument cambio;
+  deserializeJson(cambio, "{\"sensores\":{\"sht45\":{\"modelo\":\"bme280\"}}}");
+  Composicion nueva;
+  uint8_t bajo = 0;
+  std::vector<DetalleError> errores;
+  TEST_ASSERT_TRUE(
+      combinar_composicion(fabrica, 0, cambio.as<JsonObjectConst>(), nueva, bajo, errores));
+  TEST_ASSERT_TRUE(ModeloClima::Bme280 == nueva.modelo_clima);
+  // Es una composición distinta: guardarla reinicia la placa.
+  TEST_ASSERT_TRUE(nueva != fabrica);
+
+  Composicion leida;
+  TEST_ASSERT_TRUE(composicion_desde_texto(serializar_composicion(nueva), leida));
+  TEST_ASSERT_TRUE(ModeloClima::Bme280 == leida.modelo_clima);
+  // Un modelo que este firmware no conoce no se toma por otro.
+  TEST_ASSERT_FALSE(composicion_desde_texto(
+      "{\"conmutadores\":{},\"sensores\":{\"clima\":\"dht22\"}}", leida));
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_solo_un_mosfet_activo_a_nivel_alto_admite_pwm);
@@ -682,5 +710,6 @@ int main(int, char**) {
   RUN_TEST(test_dos_ausentes_no_comparten_el_pin_guardado);
   RUN_TEST(test_nvs_de_lo_ausente_ida_y_vuelta_y_hacia_atras);
   RUN_TEST(test_el_calentador_que_vuelve_con_su_pin_ocupado_invalida_la_composicion);
+  RUN_TEST(test_modelo_del_sensor_de_clima);
   return UNITY_END();
 }

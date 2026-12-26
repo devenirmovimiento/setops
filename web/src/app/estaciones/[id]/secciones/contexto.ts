@@ -86,7 +86,7 @@ export async function contextoPanel(estacion: Estacion, pagina: PaginaEstacion, 
         const deFicha = datos.placa.ficha?.sensores;
         recalcularEquipo(estacion.id, {
           ...opcionalesDeEstado(datos.enVivo ? vivo.estado : null),
-          ...(deFicha ? { deposito: deFicha.deposito.instalado, sustrato: deFicha.sustrato.instalado } : {}),
+          ...(deFicha ? { deposito: deFicha.deposito.instalado, sustrato: deFicha.sustrato.instalado, modeloCo2: deFicha.scd40.modelo } : {}),
         });
       } catch (e) {
         console.error(`[setops] No se ha podido poner al día el equipo de ${estacion.nombre}: ${(e as Error).message}`);

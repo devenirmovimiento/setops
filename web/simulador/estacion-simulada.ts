@@ -2,6 +2,7 @@
 // de juguete y sirve la API de docs/api.md. Sirve para desarrollar la web sin hardware.
 // No es el firmware: si el comportamiento real cambia, el contrato manda (docs/api.md).
 
+import { DIRECCIONES_CLIMA, MODELO_CLIMA_DE_FABRICA, nombreModelo, type ModeloClima } from "../src/lib/api-estacion/modelos-sensor";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import http from "node:http";
@@ -391,6 +392,16 @@ export interface OpcionesSimulador {
    * `sinSuelo` y los anteriores.
    */
   sinRiego?: boolean;
+  /**
+   * Imita un firmware anterior al 0.38.0: sin la capacidad `modelos_sensor`, la composición sin
+   * `sensores.sht45` y `/api/info` y `/api/placa` sin los modelos. También lo hacen `sinRiego` y
+   * los anteriores.
+   */
+  sinModelosSensor?: boolean;
+  /** El sensor de temperatura y humedad declarado y montado (solo sin nada válido en `archivoComposicion`). */
+  sensorClima?: ModeloClima;
+  /** El sensor de CO₂ que hay montado: la placa lo identifica. De fábrica, un SCD40. */
+  sensorCo2?: "scd40" | "scd41";
   /** El GPIO del flotador de la bandeja (solo sin nada válido en `archivoComposicion`). */
   bandeja?: number;
   /** Las sondas arrancan como una placa nueva, sin calibrar (si no hay nada en `archivoSuelo`). */
@@ -703,7 +714,9 @@ const PIN_I2C_SCL = 22;
 const I2C_FRECUENCIA_HZ = 100_000;
 const PIN_NIVEL_DEPOSITO = 32;
 const PIN_SONDA_SUSTRATO = 4;
-const DIRECCION_I2C: Record<SensorId, string> = { sht45: "0x44", scd40: "0x62" };
+const DIRECCION_SCD4X = "0x62";
+/** Lo que mide el BME280 simulado: la presión a unos 550 m de altitud. */
+const PRESION_HPA = 949.2;
 /** El BH1750 con ADDR al aire, como se cablea en docs/hardware.md. */
 const DIRECCION_BH1750 = "0x23";
 /** Lo que mide el BH1750 con una luz al 100 %, en lux, y su tope. */
@@ -954,6 +967,10 @@ export class EstacionSimulada {
   readonly suelo: SueloSimulado;
   /** Conoce el riego (capacidad `riego`, firmware 0.37.0; opción `sinRiego`). */
   readonly conRiego: boolean;
+  /** Conoce otros modelos de sensor (capacidad `modelos_sensor`, firmware 0.38.0; opción `sinModelosSensor`). */
+  readonly conModelosSensor: boolean;
+  /** El sensor de CO₂ montado. */
+  private readonly modeloCo2: "scd40" | "scd41";
   /** El riego; su bloqueo y lo gastado hoy sobreviven a los reinicios, como en la NVS. */
   readonly riego = new BombaRiego();
   /** La bomba de riego gira sin agua: gasta su dosis y no moja. Se cambia con «f riego». */
@@ -1144,6 +1161,9 @@ export class EstacionSimulada {
     this.conSuelo = this.conBh1750 && !(opciones.sinSuelo ?? false);
     // Y el riego, después de las sondas de suelo.
     this.conRiego = this.conSuelo && !(opciones.sinRiego ?? false);
+    // Y los modelos de sensor, después del riego.
+    this.conModelosSensor = this.conRiego && !(opciones.sinModelosSensor ?? false);
+    this.modeloCo2 = opciones.sensorCo2 ?? "scd40";
     if (this.conRiego) this.funciones.riego = structuredClone(RIEGO_DE_FABRICA);
     if (this.conLuzRegulable) this.funciones = conLuzRegulable(this.funciones);
     if (opciones.luzDeArranque) {
@@ -1333,7 +1353,7 @@ export class EstacionSimulada {
   private leerComposicionGuardada(
     declarados?: Partial<Record<IdActuador, Conmutador>>,
     extras?: OpcionesSimulador["salidasExtra"],
-    ausentes: Pick<OpcionesSimulador, "sinAtomizadores" | "sinVentilador" | "sinScd40" | "sondasSuelo" | "bandeja"> = {},
+    ausentes: Pick<OpcionesSimulador, "sinAtomizadores" | "sinVentilador" | "sinScd40" | "sondasSuelo" | "bandeja" | "sensorClima"> = {},
   ): ModeloComposicion {
     const archivo = this.archivoComposicion;
     const activas = this.ajustes.salidas_activas_bajo ?? [];
@@ -1343,6 +1363,7 @@ export class EstacionSimulada {
       if (!this.conPiezasAusentes) return m;
       if (this.conSuelo) m.suelo ??= { ...SIN_SONDAS_SUELO };
       if (this.conRiego) m.bandeja ??= null;
+      if (this.conModelosSensor) m.modeloClima ??= MODELO_CLIMA_DE_FABRICA;
       m.piezasAusentes = true;
       m.scd40Instalado ??= true;
       m.salidas[IDS_ACTUADOR.indexOf("calentador")].instalada = this.ajustes.calentador_instalado;
@@ -1361,6 +1382,7 @@ export class EstacionSimulada {
               this.conLuzRegulable,
               this.conSuelo,
               this.conRiego,
+              this.conModelosSensor,
             )
           : null;
         if (leida) return leida;
@@ -1395,6 +1417,7 @@ export class EstacionSimulada {
       if (ausentes.sinScd40) modelo.scd40Instalado = false;
       if (modelo.suelo) Object.assign(modelo.suelo, ausentes.sondasSuelo);
       if (this.conRiego) modelo.bandeja = ausentes.bandeja ?? null;
+      if (this.conModelosSensor) modelo.modeloClima = ausentes.sensorClima ?? MODELO_CLIMA_DE_FABRICA;
       // Como al aceptar un `PUT`: si una añadida usa el pin de una que no está, el guardado se aparta.
       aparcarAusentes(modelo);
     }
@@ -1997,11 +2020,30 @@ export class EstacionSimulada {
         ...(this.conBh1750 ? [CAPACIDADES.bh1750] : []),
         ...(this.conSuelo ? [CAPACIDADES.suelo] : []),
         ...(this.conRiego ? [CAPACIDADES.riego] : []),
+        ...(this.conModelosSensor ? [CAPACIDADES.modelos_sensor] : []),
       ],
+      ...(this.conModelosSensor
+        ? { sensores: { sht45: { modelo: this.modeloClima() }, scd40: { modelo: this.co2Identificado() } } }
+        : {}),
       ...(this.conOta
         ? { ota: { habilitado: this.claveOta !== null, particion: this.particion, confirmado: !this.otaAPrueba } }
         : {}),
     };
+  }
+
+  /** El modelo del sensor de temperatura y humedad con el que arrancó. */
+  private modeloClima(): ModeloClima {
+    return this.modeloEnPines.modeloClima ?? MODELO_CLIMA_DE_FABRICA;
+  }
+
+  /** Lo que la placa sabe del sensor de CO₂: su modelo, o `null` si no lo lleva o no contesta. */
+  private co2Identificado(): string | null {
+    return this.conScd40 && !this.fallos.has("scd40") ? this.modeloCo2 : null;
+  }
+
+  /** La dirección I²C en la que está cada sensor del bus. */
+  private direccionI2c(s: SensorId): string {
+    return s === "sht45" ? DIRECCIONES_CLIMA[this.modeloClima()][0] : DIRECCION_SCD4X;
   }
 
   /**
@@ -2409,8 +2451,8 @@ export class EstacionSimulada {
               ...(this.conSensorLuz && this.luzCaidaDesde_s === null ? [DIRECCION_BH1750] : []),
               ...(["sht45", "scd40"] as const)
                 .filter((s) => !this.fallos.has(s) && (s !== "scd40" || this.conScd40))
-                .map((s) => DIRECCION_I2C[s]),
-            ],
+                .map((s) => this.direccionI2c(s)),
+            ].sort(),
       };
     }
     const escaneo = this.escaneoI2c;
@@ -2418,17 +2460,23 @@ export class EstacionSimulada {
       // Una caja declarada sin SCD40 es, en el simulador, una caja que no lo tiene: no contesta
       // en el bus, no tiene serie y no acumula fallos.
       const instalado = s !== "scd40" || this.conScd40;
-      const contesta = escaneo.direcciones.includes(DIRECCION_I2C[s]) || this.sensorOk(s);
+      const contesta = escaneo.direcciones.includes(this.direccionI2c(s)) || this.sensorOk(s);
       const fallos = instalado ? this.fallosDe(s) : 0;
       return {
         instalado,
+        ...(this.conModelosSensor && s === "sht45" ? { modelo: this.modeloClima() } : {}),
         detectado: contesta ? true : escaneo.completo ? false : null,
         conexion: CONEXIONES_SENSOR.i2c,
-        direccion: DIRECCION_I2C[s],
-        // Como el firmware: la serie se olvida cuando el sensor deja de contestar.
-        serie: this.fallos.has(s) || !instalado ? null : this.serie("", cifras, desde),
+        direccion: this.direccionI2c(s),
+        // Como el firmware: la serie se olvida cuando el sensor deja de contestar; el SHT31 y el
+        // BME280 no la dan.
+        serie: this.fallos.has(s) || !instalado || (s === "sht45" && this.modeloClima() !== "sht45") ? null : this.serie("", cifras, desde),
         fallos,
         ...porTipo(fallos),
+        ...(this.conModelosSensor && s === "sht45" && this.modeloClima() === "bme280"
+          ? { presion_hpa: this.sensorOk(s) ? PRESION_HPA : null }
+          : {}),
+        ...(this.conModelosSensor && s === "scd40" ? { modelo: this.co2Identificado() } : {}),
       };
     };
     // El simulador solo sabe dejar de contestar: todos sus fallos son `sin_respuesta`.
@@ -3489,7 +3537,10 @@ export class EstacionSimulada {
       fallos.push({
         sensor,
         codigo: "sin_respuesta",
-        mensaje: sensor === "sht45" ? "El SHT45 no responde en 0x44" : "El SCD40 no responde en 0x62",
+        mensaje:
+          sensor === "sht45"
+            ? `El ${nombreModelo(this.modeloClima(), "sht45")} no responde en ${DIRECCIONES_CLIMA[this.modeloClima()].join(" ni en ")}`
+            : `El ${nombreModelo(this.conModelosSensor ? this.modeloCo2 : null, "scd40")} no responde en ${DIRECCION_SCD4X}`,
         desde_s,
       });
     }
@@ -4333,6 +4384,7 @@ export function manejador(estacion: EstacionSimulada): http.RequestListener {
           regulables: estacion.conLuzRegulable,
           suelo: estacion.conSuelo,
           riego: estacion.conRiego,
+          modelos: estacion.conModelosSensor,
         });
         if (!r.ok) {
           return error(res, 422, "composicion_invalida", "Hay datos de la composición que no valen; no se ha cambiado nada", r.detalles);

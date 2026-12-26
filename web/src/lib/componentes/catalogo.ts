@@ -10,6 +10,7 @@
 // Lo que se dice de cada pieza es lo de los módulos habituales; si el tuyo es distinto
 // (otra polaridad, un puente H/L), manda lo que diga su serigrafía.
 
+import { AVISO_BME280 } from "@/lib/api-estacion/modelos-sensor";
 import { admitePwm } from "@/lib/api-estacion/composicion";
 import type { Conmutador, FuncionConocida } from "@/lib/api-estacion/tipos";
 
@@ -358,6 +359,37 @@ export const PIEZAS_SENSOR: readonly PiezaSensor[] = [
     ],
   },
   {
+    id: "sht31",
+    nombre: "SHT31",
+    resumen: "Temperatura y humedad, en lugar del SHT45: con ellas se regula",
+    elemento: "sht45",
+    tension_v: 3.3,
+    corriente_ma: [0, 2],
+    pines: "i2c",
+    direccion: "0x44",
+    notas: [
+      "A 3,3 V (pin 3V3), nunca a 5 V. Cable corto, menos de 50 cm, y lejos de los de las cargas.",
+      "Lejos de la niebla y protegido: cerca del 100 % se satura y tarda en secarse, porque la placa no usa su calentador interno.",
+      "Misma dirección que el SHT45 (0x45 con ADDR a 3V3): declara el modelo en «Placa y composición».",
+    ],
+  },
+  {
+    id: "bme280",
+    nombre: "BME280",
+    resumen: "Temperatura, humedad y presión, en lugar del SHT45. No recomendado para setas",
+    elemento: "sht45",
+    tension_v: 3.3,
+    corriente_ma: [0, 1],
+    pines: "i2c",
+    direccion: "0x76",
+    notas: [
+      "A 3,3 V (pin 3V3), nunca a 5 V. Cable corto, menos de 50 cm, y lejos de los de las cargas.",
+      AVISO_BME280,
+      "En 0x76 o 0x77 según SDO: declara el modelo en «Placa y composición». Su presión corrige el CO₂ en lugar de la altitud.",
+      "Que sea BME280 y no BMP280: el BMP280 no mide la humedad y la placa no lo acepta.",
+    ],
+  },
+  {
     id: "scd40",
     nombre: "SCD40",
     resumen: "CO₂ (y temperatura y humedad de contraste)",
@@ -369,6 +401,20 @@ export const PIEZAS_SENSOR: readonly PiezaSensor[] = [
     notas: [
       "Picos de hasta unos 175 mA durante la medida: desde el pin 3V3, no desde un GPIO.",
       "Comparte el bus con el SHT45. Pon la altitud y calíbralo al estrenarlo (docs/hardware.md, «Altitud y calibración del CO₂»).",
+    ],
+  },
+  {
+    id: "scd41",
+    nombre: "SCD41",
+    resumen: "CO₂ (y temperatura y humedad de contraste), en lugar del SCD40",
+    elemento: "scd40",
+    tension_v: 3.3,
+    corriente_ma: [15, 175],
+    pines: "i2c",
+    direccion: "0x62",
+    notas: [
+      "Se cablea, se alimenta y se calibra como el SCD40.",
+      "No hay que declararlo: la placa lo identifica sola.",
     ],
   },
   {
@@ -429,6 +475,15 @@ export const PIEZAS_SENSOR: readonly PiezaSensor[] = [
     ],
   },
 ];
+
+/**
+ * La pieza de un hueco del bus según el modelo que hay en él. Sin modelo, o con uno que no está en
+ * el catálogo, la de fábrica (SHT45 o SCD40).
+ */
+export function piezaDelHueco(hueco: "sht45" | "scd40", modelo?: string | null): PiezaSensor {
+  const suyas = PIEZAS_SENSOR.filter((p) => p.elemento === hueco);
+  return suyas.find((p) => p.id === modelo) ?? suyas[0];
+}
 
 /** Cualquier pieza del catálogo. */
 export type PiezaCatalogo =

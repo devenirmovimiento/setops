@@ -5,6 +5,7 @@
 // preguntarle, si una salida admite PWM. Si cambia una regla, cambia en los tres sitios.
 
 import { VENTILADOR_POTENCIA_MAXIMA_PCT } from "./ajustes";
+import { MODELO_CLIMA_DE_FABRICA, MOTIVO_MODELO_CLIMA, esModeloClima, type ModeloClima } from "./modelos-sensor";
 import { IDS_SONDAS_SUELO, PINES_ADC1, esSondaSuelo, type IdSondaSuelo } from "./suelo";
 import {
   CAPACIDADES,
@@ -346,6 +347,11 @@ export interface ModeloComposicion {
   suelo?: PinesSuelo;
   /** El GPIO del flotador de la bandeja (`null`, no lo lleva). Solo con la capacidad `riego`. */
   bandeja?: number | null;
+  /**
+   * El modelo del sensor de temperatura y humedad. Solo con la capacidad `modelos_sensor`; sin
+   * ella falta, y es un SHT45.
+   */
+  modeloClima?: ModeloClima;
 }
 
 /** El pin de cada sonda de humedad del suelo, en el orden de `IDS_SONDAS_SUELO`. */
@@ -406,6 +412,8 @@ export function modeloDeEstacion(c: ComposicionEstacion): ModeloComposicion {
     ...(scd40 ? { piezasAusentes: true, scd40Instalado: scd40.instalado } : {}),
     ...(c.sensores?.suelo_1 ? { suelo: { suelo_1: c.sensores.suelo_1.pin, suelo_2: c.sensores.suelo_2?.pin ?? null } } : {}),
     ...(c.sensores?.bandeja ? { bandeja: c.sensores.bandeja.pin } : {}),
+    // Uno que esta web no conoce (de un firmware posterior) no se toca: como si no viniera.
+    ...(esModeloClima(c.sensores?.sht45?.modelo) ? { modeloClima: c.sensores.sht45.modelo } : {}),
     salidas: Object.entries(c.salidas).map(([id, s]) => ({
       id,
       funcion: funcionDe(id, s.funcion) ?? "humedad",
@@ -589,6 +597,8 @@ export interface AlcanceComposicion {
   suelo?: boolean;
   /** Capacidad `riego`: `sensores.bandeja.pin`. */
   riego?: boolean;
+  /** Capacidad `modelos_sensor`: `sensores.sht45.modelo`. */
+  modelos?: boolean;
 }
 
 /** Motivo del firmware para una bomba de rellenado sin el flotador del depósito. */
@@ -639,6 +649,7 @@ export function combinarModelo(actual: ModeloComposicion, cuerpo: unknown, alcan
   if (ausentes) nueva.piezasAusentes = true;
   if (alcance.suelo) nueva.suelo = { ...(actual.suelo ?? SIN_SONDAS_SUELO) };
   if (alcance.riego) nueva.bandeja = actual.bandeja ?? null;
+  if (alcance.modelos) nueva.modeloClima = actual.modeloClima ?? MODELO_CLIMA_DE_FABRICA;
   const grupos = alcance.pines ? ["salidas", "sensores", "i2c"] : ["salidas"];
   let hayAlgo = false;
   for (const clave of Object.keys(cuerpo)) {
@@ -752,12 +763,28 @@ export function combinarModelo(actual: ModeloComposicion, cuerpo: unknown, alcan
           }
           continue;
         }
+        if (nombre === "sht45" && alcance.modelos) {
+          // El de temperatura y humedad es obligatorio: solo se dice de qué modelo es.
+          if (!esObjetoPlano(datos)) {
+            errores.push({ campo, motivo: "debe ser un objeto" });
+            continue;
+          }
+          for (const [dato, valor] of Object.entries(datos)) {
+            const ruta = `${campo}.${dato}`;
+            if (dato !== "modelo") errores.push({ campo: ruta, motivo: "campo desconocido" });
+            else if (!esModeloClima(valor)) errores.push({ campo: ruta, motivo: MOTIVO_MODELO_CLIMA });
+            else nueva.modeloClima = valor;
+          }
+          continue;
+        }
         const sonda = alcance.suelo && esSondaSuelo(nombre) ? nombre : null;
         const bandeja = nombre === "bandeja" && alcance.riego === true;
         if (nombre !== "deposito" && nombre !== "sustrato" && !sonda && !bandeja) {
           errores.push({
             campo,
-            motivo: alcance.riego
+            motivo: alcance.modelos
+              ? "sensor desconocido: deposito, sustrato, sht45, scd40, bandeja, suelo_1 o suelo_2"
+              : alcance.riego
               ? "sensor desconocido: deposito, sustrato, scd40, bandeja, suelo_1 o suelo_2"
               : alcance.suelo
               ? "sensor desconocido: deposito, sustrato, scd40, suelo_1 o suelo_2"
@@ -843,6 +870,7 @@ export function mismoModelo(a: ModeloComposicion, b: ModeloComposicion): boolean
     a.scl === b.scl &&
     llevaScd40(a) === llevaScd40(b) &&
     (a.bandeja ?? null) === (b.bandeja ?? null) &&
+    (a.modeloClima ?? MODELO_CLIMA_DE_FABRICA) === (b.modeloClima ?? MODELO_CLIMA_DE_FABRICA) &&
     IDS_SONDAS_SUELO.every((id) => (a.suelo?.[id] ?? null) === (b.suelo?.[id] ?? null))
   );
 }
@@ -892,6 +920,9 @@ export function cambioDeModelo(actual: ModeloComposicion, deseado: ModeloComposi
     if (deseado.suelo && (actual.suelo?.[id] ?? null) !== pin) sensores[id] = { pin };
   }
   if (deseado.bandeja !== undefined && (actual.bandeja ?? null) !== deseado.bandeja) sensores.bandeja = { pin: deseado.bandeja };
+  if (deseado.modeloClima && (actual.modeloClima ?? MODELO_CLIMA_DE_FABRICA) !== deseado.modeloClima) {
+    sensores.sht45 = { modelo: deseado.modeloClima };
+  }
   if (Object.keys(sensores).length > 0) cuerpo.sensores = sensores;
   const i2c: NonNullable<CambioComposicion["i2c"]> = {};
   if (actual.sda !== deseado.sda) i2c.sda = deseado.sda;
@@ -936,6 +967,7 @@ export function modeloAJson(
     sensores: {
       deposito: { pin: m.deposito },
       sustrato: { pin: m.sustrato },
+      ...(m.modeloClima ? { sht45: { modelo: m.modeloClima } } : {}),
       ...(m.piezasAusentes ? { scd40: { instalado: llevaScd40(m) } } : {}),
       ...(m.suelo ? { suelo_1: { pin: m.suelo.suelo_1 }, suelo_2: { pin: m.suelo.suelo_2 } } : {}),
       ...(m.bandeja !== undefined ? { bandeja: { pin: m.bandeja } } : {}),
@@ -981,6 +1013,8 @@ export function modeloParaGuardar(m: ModeloComposicion) {
       scl: m.scl,
       ...Object.fromEntries(IDS_SONDAS_SUELO.flatMap((id) => (typeof m.suelo?.[id] === "number" ? [[id, m.suelo[id]]] : []))),
       ...(typeof m.bandeja === "number" ? { bandeja: m.bandeja } : {}),
+      // Solo si no es el de fábrica: así una caja con SHT45 se guarda igual que antes.
+      ...(m.modeloClima && m.modeloClima !== MODELO_CLIMA_DE_FABRICA ? { clima: m.modeloClima } : {}),
     },
     ...(ausentes.length > 0 ? { ausentes } : {}),
   };
@@ -996,7 +1030,8 @@ export function modeloParaGuardar(m: ModeloComposicion) {
  * con él instalado su pin choca con otro (lo activó un firmware anterior), no vale. Sin ese
  * argumento `ausentes` se ignora, como hace un firmware anterior: todo instalado. Lo mismo con
  * `regulables` a `false` y `pide_pwm` y `calienta`. Con `conSuelo`, los pines de las sondas de suelo, y
- * con `conBandeja`, el del flotador de la bandeja.
+ * con `conBandeja`, el del flotador de la bandeja; con `conModelos`, el modelo del sensor de
+ * temperatura y humedad (`sensores.clima`).
  */
 export function leerModeloGuardado(
   v: unknown,
@@ -1006,6 +1041,7 @@ export function leerModeloGuardado(
   regulables = true,
   conSuelo = false,
   conBandeja = false,
+  conModelos = false,
 ): ModeloComposicion | null {
   const conmutadores = leerComposicionGuardada(v);
   if (!conmutadores) return null;
@@ -1085,6 +1121,14 @@ export function leerModeloGuardado(
     if (p !== undefined && p !== null) {
       if (!entero(p)) return null;
       m.bandeja = p;
+    }
+  }
+  if (conModelos) {
+    m.modeloClima = MODELO_CLIMA_DE_FABRICA;
+    const clima = esObjetoPlano(o.sensores) ? o.sensores.clima : null;
+    if (clima !== undefined && clima !== null) {
+      if (!esModeloClima(clima)) return null;
+      m.modeloClima = clima;
     }
   }
   if (piezasAusentes && o.ausentes !== undefined && o.ausentes !== null) {

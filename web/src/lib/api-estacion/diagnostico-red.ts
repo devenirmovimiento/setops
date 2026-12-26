@@ -132,7 +132,7 @@ export const PISTAS_FALLO: Record<TipoFalloSensor, string> = {
   sin_respuesta: "«Sin respuesta» suele ser un cable suelto o un sensor al que no le llega la alimentación.",
   crc: "«CRC» es que la lectura llegó dañada: ruido eléctrico o un cable demasiado largo.",
   fuera_de_rango: "«Fuera de rango» es una lectura imposible: si se repite, el sensor está dañado.",
-  saturado: "«Saturación» es el SHT45 mojado por condensación: la placa lo seca sola con su calentador interno.",
+  saturado: "«Saturación» es el sensor de temperatura y humedad mojado por condensación: al SHT45 lo seca la placa con su calentador interno; un SHT31 o un BME280 se secan solos.",
 };
 
 /** Las pistas de los tipos de fallo que algún sensor ha tenido, en el orden de `TIPOS_FALLO_SENSOR`. */

@@ -78,6 +78,8 @@ export interface SensoresEsquema {
   scd40?: boolean | null;
   /** La sonda del sustrato. */
   sustrato?: boolean | null;
+  /** El modelo de los dos del aire, si se sabe («SHT31», «SCD41»). */
+  nombres?: { sht45?: string; scd40?: string };
   /** El flotador del depósito: `agua` `true` con agua, `false` sin, `null` sin lectura. */
   deposito?: { agua: boolean | null };
 }
@@ -211,7 +213,8 @@ export function esquemaCaja(salidas: readonly SalidaEsquema[], sensores: Sensore
     const responde = sensores[d.id];
     if (responde === undefined) return [];
     const como = !enVivo ? null : responde === true ? "responde" : responde === false ? "no responde" : "sin lectura";
-    return [{ ...d, responde, texto: `${d.nombre} (${d.mide})${como ? `: ${como}` : ""}` }];
+    const nombre = (d.id === "sustrato" ? undefined : sensores.nombres?.[d.id]) ?? d.nombre;
+    return [{ ...d, nombre, responde, texto: `${nombre} (${d.mide})${como ? `: ${como}` : ""}` }];
   });
 
   const conFlotador = sensores.deposito !== undefined;
@@ -249,11 +252,12 @@ export function esquemaCaja(salidas: readonly SalidaEsquema[], sensores: Sensore
 }
 
 /** El esquema en vivo de «Ahora», del estado de la estación: sus salidas son su composición. */
-export function esquemaDeEstado(estado: EstadoEstacion, contexto: ContextoExplicacion): EsquemaCaja {
+export function esquemaDeEstado(estado: EstadoEstacion, contexto: ContextoExplicacion, nombres?: SensoresEsquema["nombres"]): EsquemaCaja {
   const s = estado.sensores;
   return esquemaCaja(
     Object.entries(estado.actuadores).map(([id, a]) => ({ id, funcion: a.funcion, instalada: a.instalado, actuador: a })),
     {
+      ...(nombres ? { nombres } : {}),
       sht45: s.sht45.ok,
       ...(s.scd40.instalado === false ? {} : { scd40: s.scd40.ok }),
       ...(s.sustrato ? { sustrato: s.sustrato.ok } : {}),
@@ -269,12 +273,14 @@ export function esquemaDeEstado(estado: EstadoEstacion, contexto: ContextoExplic
  */
 export function esquemaDePlaca(datos: {
   salidas: readonly { id: string; funcion: string | null; instalada: boolean | null }[];
-  sensores: readonly { id: string; instalado: boolean | null; responde: boolean | null }[];
+  sensores: readonly { id: string; nombre?: string; instalado: boolean | null; responde: boolean | null }[];
 }): EsquemaCaja {
   const instalado = (id: string) => datos.sensores.find((x) => x.id === id)?.instalado;
   const sensores: SensoresEsquema = {};
   // Los dos del aire van siempre salvo que la ficha diga que no; la sonda y el flotador son
   // opcionales: solo si se sabe que están.
+  const nombre = (id: string) => datos.sensores.find((x) => x.id === id)?.nombre;
+  sensores.nombres = { sht45: nombre("sht45"), scd40: nombre("scd40") };
   if (instalado("sht45") !== false) sensores.sht45 = null;
   if (instalado("scd40") !== false) sensores.scd40 = null;
   if (instalado("sustrato") === true) sensores.sustrato = null;

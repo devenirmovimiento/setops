@@ -12,6 +12,7 @@ import { CAPACIDADES, ORIGEN_BANDEJA, ORIGEN_DEPOSITO, ORIGEN_RELLENADO, ORIGEN_
 import { diasTranscurridos } from "@/lib/cultivos";
 import { duracion } from "@/lib/duracion";
 import { formatearFecha } from "@/lib/fechas";
+import { nombresSensoresDelBus } from "@/lib/equipo";
 import { esquemaDeEstado, type EsquemaCaja as DatosEsquemaCaja } from "@/lib/esquema-caja";
 import { tieneCapacidad } from "@/lib/estaciones";
 import { contextoDe, rafagaDeAjustes, ventiladorCitaRenovacion, type RafagaNiebla } from "@/lib/explicacion";
@@ -234,7 +235,7 @@ export function SeccionAhora({ ctx, rafagaCaja = null }: { ctx: ContextoPanel; r
   const estado = vivo.estado;
   const piezas = estado ? piezasDeLaCaja(estado) : piezasDeEstacion(estacion.id);
   const contexto = estado ? { ...contextoDe(estado, c, vivo.funciones), rafagaCaja } : null;
-  const esquema = estado && contexto ? esquemaDeEstado(estado, contexto) : null;
+  const esquema = estado && contexto ? esquemaDeEstado(estado, contexto, nombresSensoresDelBus(estacion.id)) : null;
   // Las horas de luz reales, solo en las cajas que la miden.
   const luz = estado?.sensores.bh1750 ? luzDeHoyYAyer(estacion.id, hasta_s, zona, configuracionAlertas().config.luzLux) : null;
   const ultimaHora = estado

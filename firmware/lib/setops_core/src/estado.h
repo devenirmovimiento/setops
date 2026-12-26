@@ -6,6 +6,7 @@
 #include <string>
 
 #include "bus.h"
+#include "clima.h"
 #include "diagnostico.h"
 #include "funcion.h"
 #include "hora.h"
@@ -128,9 +129,13 @@ struct Instantanea {
   // Lo que mide el SHT45, sin corregir, y la corrección de calibración de los ajustes en
   // uso. /api/estado publica la lectura corregida (corregir_sht45) y, aparte, la medida.
   LecturaSht45 lectura_sht45;
+  // Qué modelo es (clima.h): solo cambia el texto de sus fallos.
+  ModeloClima modelo_clima = ModeloClima::Sht45;
   CorreccionSht45 correccion_sht45;
   SeguimientoSensor scd40;
   LecturaScd40 lectura_scd40;
+  // Qué SCD4x dice que es; sin saberlo, los textos dicen «SCD40».
+  VarianteScd4x variante_scd4x = VarianteScd4x::Desconocida;
   // El SCD40 aceptó la altitud y la autocalibración de los ajustes en uso.
   bool scd40_configurado = false;
   // La caja lleva SCD40 (composicion.h). Sin él, `sensores.scd40` sale con `instalado: false`

@@ -16,6 +16,8 @@
 //   x3=1  el calentador está montado (con e=1 o e=2, si falta, no lo está)
 //   x0, x1, x2=0                la caja no lleva el atomizador A, el B o el ventilador
 //   co=0                        la caja no lleva el sensor de CO₂ (SCD40); el SHT45 va siempre
+//   mc=sht31, mc=bme280         el modelo del sensor de temperatura y humedad; sin él, SHT45
+//   mo=scd41                    el del sensor de CO₂; sin él, SCD40
 //   fl=1, so=1                  flotador del depósito y sonda del sustrato
 //   s1=<GPIO>, s2=<GPIO>        las sondas de humedad del suelo; sin ellos, no las lleva
 //   ba=<GPIO>                   el flotador de la bandeja del riego; sin él, no lo lleva
@@ -25,6 +27,7 @@
 //                               casilla del calentador) lo demás que falta se da por montado
 //   accion=anadir&nueva=<funcion>, accion=quitar-<k>   añadir o quitar una salida añadida
 
+import { AVISO_BME280, esModeloClima, nombreModelo } from "@/lib/api-estacion/modelos-sensor";
 import {
   MAX_PWM,
   MAX_SALIDAS,
@@ -133,6 +136,11 @@ export function modeloDeConfiguracion(c: Configuracion): ModeloComposicion {
 export const campoInstalada = (k: number) => `x${k}`;
 /** El `name` de la casilla del SCD40. */
 export const CAMPO_SCD40 = "co";
+/** El `name` de los desplegables con el modelo de los dos sensores del bus. */
+export const CAMPO_MODELO_CLIMA = "mc";
+export const CAMPO_MODELO_CO2 = "mo";
+/** Los modelos del sensor de CO₂ que se ofrecen. */
+export const MODELOS_CO2_CONFIGURADOR = ["scd40", "scd41"] as const;
 
 /**
  * Lo que esta caja pide del firmware 0.31.0 (capacidad `piezas_ausentes`), en frases: estar
@@ -225,6 +233,12 @@ export function avisosDe(c: Configuracion): string[] {
   } else if (typeof c.bandeja === "number") {
     avisos.push("El flotador de la bandeja solo sirve con una bomba de riego, y pide el firmware 0.37.0 o posterior.");
   }
+  if (c.modeloClima && c.modeloClima !== "sht45") {
+    avisos.push(
+      `El ${nombreModelo(c.modeloClima, "sht45")} pide el firmware 0.38.0 o posterior (capacidad «modelos_sensor») y hay que declararlo en «Placa y composición»: con uno anterior la placa no lo lee y no enciende la niebla ni el calor.`,
+    );
+  }
+  if (c.modeloClima === "bme280") avisos.push(`BME280. ${AVISO_BME280}`);
   const ausentes = pideAusentes(c);
   if (ausentes.length > 0) {
     const frase = ausentes.length > 1 ? `${ausentes.slice(0, -1).join(", ")} y ${ausentes.at(-1)}` : ausentes[0];
@@ -321,11 +335,15 @@ export function leerConfigurador(parametros: Parametros): EstadoConfigurador {
   pinDe("scl", "PIN_I2C_SCL", PINES_FABRICA.scl);
   const suelo: PinesSuelo = { suelo_1: entero(p("s1")), suelo_2: entero(p("s2")) };
   const bandeja = entero(p("ba"));
+  const clima = p(CAMPO_MODELO_CLIMA);
+  const co2 = p(CAMPO_MODELO_CO2);
   const configuracion: Configuracion = {
     salidas,
     flotador: p("fl") === "1",
     sonda: p("so") === "1",
     ...(lleva(CAMPO_SCD40, todasLasCasillas) ? {} : { scd40: false }),
+    ...(esModeloClima(clima) && clima !== "sht45" ? { modeloClima: clima } : {}),
+    ...(co2 === "scd41" ? { modeloCo2: co2 } : {}),
     ...(suelo.suelo_1 !== null || suelo.suelo_2 !== null ? { suelo } : {}),
     ...(bandeja !== null ? { bandeja } : {}),
     ...(Object.keys(pines).length > 0 ? { pines } : {}),
@@ -357,6 +375,8 @@ export function parametrosDe(c: Configuracion): URLSearchParams {
     else if (esIdFijo(s.id) && !s.instalada) q.set(campoInstalada(k), "0");
   });
   if (!conScd40(c)) q.set(CAMPO_SCD40, "0");
+  if (c.modeloClima && c.modeloClima !== "sht45") q.set(CAMPO_MODELO_CLIMA, c.modeloClima);
+  if (c.modeloCo2 === "scd41") q.set(CAMPO_MODELO_CO2, c.modeloCo2);
   if (c.flotador) q.set("fl", "1");
   if (c.sonda) q.set("so", "1");
   for (const { n, pin } of sondasDeSuelo(c)) q.set(`s${n}`, String(pin));
@@ -412,6 +432,8 @@ export interface DatosEstacion {
   ajustes: Pick<Ajustes, "calentador_instalado" | "deposito_sensor" | "sonda_sustrato" | "salidas_activas_bajo"> | null;
   composicion?: ComposicionEstacion | null;
   piezas?: readonly PiezaMontada[];
+  /** El modelo del sensor de CO₂ que ha identificado la placa (`GET /api/placa`), si se sabe. */
+  modeloCo2?: string | null;
 }
 
 export interface ConfiguracionDeEstacion {
@@ -481,6 +503,8 @@ export function configuracionDeEstacion(d: DatosEstacion): ConfiguracionDeEstaci
       flotador: d.ajustes?.deposito_sensor ?? false,
       sonda: d.ajustes?.sonda_sustrato ?? false,
       ...(d.composicion?.sensores?.scd40?.instalado === false ? { scd40: false } : {}),
+      ...(modelo.modeloClima && modelo.modeloClima !== "sht45" ? { modeloClima: modelo.modeloClima } : {}),
+      ...(d.modeloCo2 && d.modeloCo2 !== "scd40" ? { modeloCo2: d.modeloCo2 } : {}),
       ...(sondasDeSuelo(modelo).length > 0 ? { suelo: modelo.suelo } : {}),
       ...(typeof modelo.bandeja === "number" ? { bandeja: modelo.bandeja } : {}),
       ...(Object.keys(pines).length > 0 ? { pines } : {}),

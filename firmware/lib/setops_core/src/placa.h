@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "bus.h"
+#include "clima.h"
 #include "suelo.h"
 
 namespace setops {
@@ -199,7 +200,13 @@ struct FichaPlaca {
   uint32_t ahora_s = 0;
 
   SensorPlaca sht45;
+  // Su modelo, donde contesta y, si mide presión (el BME280), la última.
+  ModeloClima modelo_clima = ModeloClima::Sht45;
+  uint8_t sht45_direccion = DIRECCION_I2C_SHT45;
+  bool hay_presion = false;
+  double presion_hpa = 0;
   SensorPlaca scd40;
+  VarianteScd4x variante_scd4x = VarianteScd4x::Desconocida;
   SensorPlaca deposito;
   int deposito_pin = -1;
   SensorPlaca sustrato;

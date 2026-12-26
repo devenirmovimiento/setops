@@ -114,8 +114,8 @@ export const AJUSTES_ESTACION: readonly AjusteEstacion[] = [
   },
   {
     seccion: "correccion",
-    detalle: "calibrar la temperatura y la humedad del SHT45",
-    claves: "corregir correccion calibrar calibracion sht45 temperatura humedad desfase referencia",
+    detalle: "calibrar el sensor de temperatura y humedad",
+    claves: "corregir correccion calibrar calibracion sht45 sht31 bme280 temperatura humedad desfase referencia",
     requiere: (e) => tieneCapacidad(e, CAPACIDADES.correccion_sht45),
   },
   {

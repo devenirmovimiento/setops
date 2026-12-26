@@ -43,8 +43,9 @@ void fallos_por_tipo_a_json(const SensorPlaca& sensor, JsonObject destino) {
 }
 
 void sensor_i2c_a_json(const FichaPlaca& ficha, const SensorPlaca& sensor, uint8_t direccion,
-                       JsonObject destino) {
+                       JsonObject destino, const char* modelo = nullptr) {
   destino["instalado"] = sensor.instalado;
+  if (modelo != nullptr) destino["modelo"] = modelo;
   deteccion_a_json(destino, deteccion_i2c(ficha, sensor, direccion));
   destino["conexion"] = conexion_sensor::I2C;
   destino["direccion"] = texto_direccion_i2c(direccion);
@@ -190,8 +191,20 @@ void placa_a_json(const FichaPlaca& ficha, JsonObject destino) {
   }
 
   JsonObject sensores = destino["sensores"].to<JsonObject>();
-  sensor_i2c_a_json(ficha, ficha.sht45, DIRECCION_I2C_SHT45, sensores["sht45"].to<JsonObject>());
-  sensor_i2c_a_json(ficha, ficha.scd40, DIRECCION_I2C_SCD40, sensores["scd40"].to<JsonObject>());
+  JsonObject sht45 = sensores["sht45"].to<JsonObject>();
+  sensor_i2c_a_json(ficha, ficha.sht45, ficha.sht45_direccion, sht45,
+                    id_modelo_clima(ficha.modelo_clima));
+  if (ficha.modelo_clima == ModeloClima::Bme280) {
+    if (ficha.hay_presion) {
+      sht45["presion_hpa"] = ficha.presion_hpa;
+    } else {
+      sht45["presion_hpa"] = nullptr;
+    }
+  }
+  JsonObject scd40 = sensores["scd40"].to<JsonObject>();
+  sensor_i2c_a_json(ficha, ficha.scd40, DIRECCION_I2C_SCD40, scd40);
+  // El modelo del SCD4x lo dice él: null hasta que se ha leído.
+  scd40["modelo"] = id_variante_scd4x(ficha.variante_scd4x);
   // Un flotador es un contacto: no hay forma de saber si está conectado.
   SensorPlaca deposito = ficha.deposito;
   deposito.detectado = Deteccion::NoSeSabe;
