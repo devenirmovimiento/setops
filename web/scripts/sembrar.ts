@@ -66,6 +66,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { deflateSync } from "node:zlib";
+import { NOMBRES_ESCENARIO_PLANTAS, esEscenarioPlantas, opcionesDeCultivo } from "../simulador/escenarios-plantas";
 import { EstacionSimulada, type OpcionesSimulador } from "../simulador/estacion-simulada";
 import { abrirBaseDeDatos, rutaBaseDeDatos } from "../src/lib/db";
 import { anotar, buscarCultivo, cerrarCultivo, crearCultivo, eliminarAnotacion, type NuevaAnotacion } from "../src/lib/cultivos";
@@ -115,11 +116,23 @@ export const DIAS_POR_DEFECTO = 60;
 /** Más de un año no aporta nada a las gráficas y tarda minutos en generarse. */
 export const DIAS_MAXIMOS = 400;
 
+export interface EstacionDemostracion {
+  nombre: string;
+  direccion: string;
+  conCalentador: boolean;
+  semilla: number;
+  /**
+   * Lo que crece en ella, si es de plantas: la clave de su especie y los días que lleva al empezar
+   * el histórico. La caja pasa a ser la de su escenario (simulador/escenarios-plantas.ts).
+   */
+  cultivo?: { especie: string; dias: number };
+}
+
 /** Las dos estaciones de demostración, con la dirección en que las sirve `npm run simulador`. */
 export const ESTACIONES_DEMOSTRACION = [
   { nombre: "caja1", direccion: "127.0.0.1:8081", conCalentador: true, semilla: 1 },
   { nombre: "caja2", direccion: "127.0.0.1:8082", conCalentador: false, semilla: 2 },
-] as const;
+] as const satisfies readonly EstacionDemostracion[];
 
 /**
  * Las salidas añadidas de caja1, la caja ampliada: id, función, GPIO libre de la placa de
@@ -697,8 +710,9 @@ function sembrarComposicion(estacionId: number, sim: EstacionSimulada, inicio: n
  * para las estaciones vivas del modo demo (src/lib/demo-arranque.ts), para que la web las
  * reconozca como las sembradas.
  */
-export function opcionesSimuladorDemostracion(d: (typeof ESTACIONES_DEMOSTRACION)[number]): OpcionesSimulador {
+export function opcionesSimuladorDemostracion(d: EstacionDemostracion): OpcionesSimulador {
   return {
+    ...(d.cultivo ? opcionesDeCultivo(d.cultivo) : {}),
     nombre: d.nombre,
     conCalentador: d.conCalentador,
     semilla: d.semilla,
@@ -1346,7 +1360,7 @@ function sembrarGraficas(db: DatabaseSync, estaciones: ResultadoSembrado["estaci
 }
 
 const AYUDA = `npm run sembrar -- [--dias N] [--forzar]
-npm run sembrar -- --escenario muchas-cajas [--horas N]
+npm run sembrar -- --escenario muchas-cajas|armario-plantas|propagador|microgreens [--horas N]
 
 Llena la base de SETOPS_DB (o web/datos/setops.db) con datos de demostración: dos
 estaciones (caja1, ampliada con un tercer atomizador, un ventilador interior, una tira LED y
@@ -1367,6 +1381,9 @@ algo en la papelera.
              muchas (scripts/sembrar-muchas-cajas.ts), solo en una base vacía. Para verlas
              conectadas: npm run simulador -- --escenario muchas-cajas. Las dos cosas y la web,
              con su propia base: npm run muchas-cajas.
+  --escenario armario-plantas, propagador o microgreens
+             Una sola caja de plantas con su cultivo (scripts/sembrar-plantas.ts), también solo en
+             una base vacía. Para verla conectada: npm run simulador -- --escenario con el mismo nombre.
   --horas N  Con --escenario, horas de histórico de cada caja (por defecto 24).
 `;
 
@@ -1385,14 +1402,22 @@ async function principal(): Promise<number> {
     return 0;
   }
   if (values.escenario !== undefined) {
-    if (values.escenario !== "muchas-cajas") throw new Error(`--escenario: no existe «${values.escenario}». Hay: muchas-cajas`);
-    if (values.dias !== undefined || values.forzar) throw new Error("--escenario muchas-cajas no admite --dias ni --forzar: usa --horas y una base vacía.");
+    const { escenario } = values;
+    if (escenario !== "muchas-cajas" && !esEscenarioPlantas(escenario)) {
+      throw new Error(`--escenario: no existe «${escenario}». Hay: muchas-cajas, ${NOMBRES_ESCENARIO_PLANTAS.join(", ")}`);
+    }
+    if (values.dias !== undefined || values.forzar) throw new Error("--escenario no admite --dias ni --forzar: usa --horas y una base vacía.");
     // Solo como programa: fuera del paquete de la web, que lleva este archivo por el modo demo.
     const m = await import(/* webpackIgnore: true */ /* turbopackIgnore: true */ "./sembrar-muchas-cajas");
-    m.sembrarYContar(rutaBaseDeDatos(), m.leerHoras(values.horas));
+    const horas = m.leerHoras(values.horas);
+    if (escenario === "muchas-cajas") m.sembrarYContar(rutaBaseDeDatos(), horas);
+    else {
+      const plantas = await import(/* webpackIgnore: true */ /* turbopackIgnore: true */ "./sembrar-plantas");
+      plantas.sembrarPlantasYContar(rutaBaseDeDatos(), escenario, horas);
+    }
     return 0;
   }
-  if (values.horas !== undefined) throw new Error("--horas solo vale con --escenario muchas-cajas; la demostración va por --dias.");
+  if (values.horas !== undefined) throw new Error("--horas solo vale con --escenario; la demostración va por --dias.");
   const dias = leerDias(values.dias);
   const ruta = rutaBaseDeDatos();
   const db = abrirBaseDeDatos(ruta);
