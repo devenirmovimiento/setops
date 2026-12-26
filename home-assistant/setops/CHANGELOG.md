@@ -6,6 +6,12 @@ en las secciones «Web». Aquí solo lo propio de la app.
 
 ## Sin publicar
 
+## 0.30.0 — 2026-12-26
+
+- Sin cambios propios de la app: zonas y pantallas para muchas cajas, cultivos de plantas, brotes
+  y propagación, horario de luz por fase y sensor de luz (firmware 0.35.0). Las migraciones de la
+  base se aplican solas al arrancar.
+
 ## 0.29.0 — 2026-12-22
 
 - Sin cambios propios de la app: la web aprovecha el ancho en pantallas grandes, exporta e
