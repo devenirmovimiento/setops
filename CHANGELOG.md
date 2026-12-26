@@ -21,6 +21,9 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
   `SETOPS_ALERTA_SUELO_PCT` y `SETOPS_ALERTA_SUELO_MIN` y se puede callar en una caja. El historial
   de 24 h de la placa no la guarda. Una salida añadida ya no puede llamarse `suelo_1` ni `suelo_2`.
   Tamaño: 1347104 bytes de 1966080 (68,5 %).
+
+## Web 0.30.0 — 2026-12-26
+
 - (firmware 0.35.0 y web) **Sensor de luz BH1750, opcional e informativo.** Se conecta al mismo bus
   I²C que el SHT45 (0x23 o 0x5C) y la placa lo encuentra sola, sin ajustes: `sensores.bh1750.luz_lux`
   en `/api/estado`, su ficha en `/api/placa` y la capacidad `bh1750`. Ninguna salida lo mira; sin él
@@ -70,9 +73,6 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
   en una caja sin salida de luz, una fase cuyo perfil la enciende avisa siempre, y una «siempre
   apagada» ya no avisa. Si el perfil no lleva horario, lo decide como antes el papel de la fase
   según el tipo de cultivo.
-- (firmware 0.33.0) **La compilación vigila que el firmware quepa.** `pio run` dice siempre cuánto
-  ocupa el binario en su partición de aplicación, avisa pasado el 80 % y falla pasado el 90 %. No
-  cambia nada en la placa. Tamaño: 1 318 512 bytes de 1 966 080 (67,1 %).
 - (web) **El fotoperiodo cambia con la fase del cultivo.** Un perfil propio puede llevar un horario
   de luz (encender y apagar, de 1 min a 20 h, o «siempre apagada») que se pone en la caja con sus
   consignas: a mano, por lotes o en un cambio de fase, también los de una receta. Las recetas dicen
@@ -229,13 +229,6 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
 - (web) **El motivo de cada salida se lee entero en una tarjeta estrecha.** En una página ancha con
   la lista de salidas en un hueco de unos 370 px, el motivo se partía palabra a palabra: ahora va
   debajo del nombre. Donde hay sitio sigue en una línea.
-- (firmware 0.30.1) **El autoajuste de la ráfaga no aprende con el ventilador en marcha.** La
-  renovación de aire del arranque coincidía con la primera ráfaga de niebla: el ventilador secaba
-  la caja mientras se medía, la subida salía casi nula y, como la primera medida sustituye a la
-  inicial, la ganancia caía al mínimo y la ráfaga siguiente iba al máximo, con la humedad por
-  encima de la consigna. Ahora un ciclo en el que haya funcionado un ventilador de extracción
-  (renovación, CO₂, a mano o en prueba) no cuenta, como ya pasaba con la pausa o el modo manual.
-  Las salvaguardas no cambian. El simulador de la web hace lo mismo.
 - (web) **La demo imita el firmware 0.30.0.** Las cajas simuladas del modo demo llevan la ráfaga y el
   reposo de la niebla en «Ajustes de la instalación» (30 s cada 90, de fábrica) y no en las consignas,
   y enseñan «Contraseña de la caja». El simulador lo imita ya de fábrica también desde los tests.
@@ -256,11 +249,87 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
   humedad: con las ráfagas de fábrica (30 s cada 90) llega al 90 % sin avisos de tiempo máximo ni
   «sin efecto». La demo, que ahora gasta menos niebla, lleva depósitos más pequeños (4 h y 1 h), y
   el escenario `deposito-que-se-vacia` arranca con 20 ml.
-
 - (web) **La guía de construcción, con los esquemas al lado del texto en pantallas anchas.** El
   plano de la caja, los pines, el esquema de conexión y la tabla de cables van a la derecha del
   paso que los explica; el texto conserva su ancho de lectura. En el portátil, en el móvil y al
   imprimir, la guía queda como estaba.
+
+## Firmware 0.35.0 — 2026-12-26
+
+Incluye las versiones 0.30.1 a 0.34.0, que no se publicaron por separado.
+
+- (firmware 0.35.0 y web) **Sensor de luz BH1750, opcional e informativo.** Se conecta al mismo bus
+  I²C que el SHT45 (0x23 o 0x5C) y la placa lo encuentra sola, sin ajustes: `sensores.bh1750.luz_lux`
+  en `/api/estado`, su ficha en `/api/placa` y la capacidad `bh1750`. Ninguna salida lo mira; sin él
+  no hay fallo, y si se suelta es solo un aviso. En las cajas que lo llevan la web enseña en «Ahora»
+  la luz medida y las horas de luz reales de hoy y de ayer, la dibuja en «Histórico» y en el
+  explorador y la saca en los CSV, `/api/v1`, Prometheus, Home Assistant y las reglas. Dos avisos
+  nuevos, a los 15 min: la luz está encendida y no se mide (`luz_no_medida`) y se mide con todas
+  apagadas (`luz_inesperada`); se ajustan con `SETOPS_ALERTA_LUZ_MEDIDA_MIN` y
+  `SETOPS_ALERTA_LUZ_LUX` (100 lx) y se pueden callar en una caja. El historial de 24 h de la placa no
+  guarda la luz: los minutos con la web parada se quedan sin ella. Una salida añadida ya no puede
+  llamarse `bh1750`. Tamaño: 1326512 bytes de 1966080 (67,5 %).
+- (firmware 0.34.0 y web) **Brillo de la luz con amanecer gradual, corte por temperatura y una
+  potencia por ventilador.** Una luz con MOSFET puede ir a un brillo fijo y encenderse y apagarse
+  poco a poco; con un relé sigue siendo todo o nada, nunca recibe PWM. **Toda luz se apaga si la caja
+  pasa de una temperatura** (35 °C de fábrica y como tope fijo) y vuelve sola 2 °C por debajo; la que
+  se declara «foco que calienta» se apaga también si falla el SHT45. Cada ventilador añadido tiene su
+  potencia, que empieza en la que había para todos, y la recirculación también se puede regular. La
+  placa regula 4 salidas como mucho: en «Placa y composición» se elige cuáles, y si se piden más dice
+  cuáles sobran. La web lo ajusta en «Configuración», dice en «Ahora» el brillo y por qué se ha
+  apagado, avisa si el corte dura (`luz_cortada`, `SETOPS_ALERTA_LUZ_CORTADA_MIN`, 10 min) y enseña el
+  brillo medio por día en la actividad. Con un firmware anterior se conservan la composición y los
+  horarios, pero la luz va al 100 % y ninguna temperatura la apaga. El simulador lo imita
+  (`--sin-luz-regulable` para un firmware anterior) y su luz calienta la caja.
+- (firmware 0.33.0) **La compilación vigila que el firmware quepa.** `pio run` dice siempre cuánto
+  ocupa el binario en su partición de aplicación, avisa pasado el 80 % y falla pasado el 90 %. No
+  cambia nada en la placa. Tamaño: 1 318 512 bytes de 1 966 080 (67,1 %).
+- (firmware 0.33.0 y web) **Máximos de humedad y de temperatura que ventilan.** Dos consignas
+  nuevas y opcionales, también de noche y en los perfiles: por encima del máximo la extracción (y
+  la recirculación, si la hay) enciende hasta bajar una banda, con su tiempo máximo y su pausa de
+  siempre. Mientras ventila por humedad no nebuliza y mientras ventila por calor no calienta; el
+  máximo va siempre un poco por encima de objetivo + banda. Si tras tres ciclos la medida no baja
+  (el aire de fuera no es más seco o más fresco), deja de insistir media hora y lo avisa. La web
+  dice en «Ahora» por qué ventila, dibuja el máximo en la franja y en las gráficas, lo admite en
+  las reglas («por encima de su máximo») y lo añade al CSV en dos columnas al final. De fábrica no
+  hay máximos: nada cambia hasta que se ponen. Al volver al 0.32.0 se conservan las demás
+  consignas. La migración 59 se aplica sola. El simulador lo imita, con el aire de fuera a elegir
+  (`--exterior 98,30`).
+- (firmware y web) **Consignas para plantas y lazos que se pueden apagar (firmware 0.32.0).** La
+  humedad objetivo baja hasta el 30 % (antes, 60 %), la temperatura objetivo hasta 5 °C y la
+  renovación puede ser de hasta una vez al día; los techos de temperatura no suben. Y cada lazo se
+  apaga por separado desde las consignas, de día y de noche: «No regular la humedad», «No regular
+  la temperatura», «Sin límite de CO₂» y «Sin renovación periódica» (`regular`, capacidad
+  `lazos_apagables`). Su salida no enciende por ese lazo (motivo `sin_regular`), y tiempos máximos,
+  pausas y demás salvaguardas siguen igual. La web trata esa medida como informativa: sin franja,
+  sin alerta por fuera de consigna y fuera del «tiempo en consigna». Los perfiles lo guardan
+  (migración 53, se aplica sola) y viaja en su archivo. Con un firmware anterior la web enseña los
+  rangos de antes y no ofrece las casillas. Los valores de fábrica no cambian. Al volver a un
+  firmware anterior la caja no pierde sus consignas, pero **un lazo apagado se vuelve a encender**,
+  con el valor que menos lo mueve: está en [docs/api.md](docs/api.md), «Volver a un firmware
+  anterior al 0.32.0». De paso se arregla que, tras aplicar unos ajustes, sus casillas se vieran
+  como antes del cambio y el siguiente envío lo deshiciera.
+- (firmware y web) **Declarar lo que la caja no lleva: atomizadores, ventilador, calentador o
+  sensor de CO₂ (firmware 0.31.0).** Un propagador de esquejes o una bandeja de brotes puede no
+  tener niebla ni SCD40, y hasta ahora esa caja vivía con un fallo permanente y, de fábrica,
+  intentaba nebulizar hacia el 90 %. En «Placa y composición» cada salida de siempre y el SCD40
+  tienen su casilla «La caja lleva…» (`PUT /api/composicion`, capacidad `piezas_ausentes`; pide
+  la contraseña y reinicia). Una salida no instalada no se conmuta nunca, tampoco a mano ni en
+  una prueba, no da fallo y deja libre su GPIO. Sin SCD40 no hay fallo ni control de CO₂, y la
+  renovación periódica sigue si hay ventilador. El SHT45 sigue siendo obligatorio y las
+  salvaguardas de lo que sí está instalado no cambian. Una composición guardada por un firmware
+  anterior se lee igual, con todo instalado; qué pasa al volver a uno anterior está en
+  [docs/api.md](docs/api.md), «Piezas que la caja no lleva». La web deja de enseñar y de reclamar
+  lo que la caja no tiene: medidas, dibujo, alertas, mantenimiento, gráficas, informes y
+  entidades de Home Assistant (el CO₂ de cuando lo llevaba se sigue viendo en el histórico). El
+  configurador de cableado y las instrucciones de armado también lo tienen en cuenta.
+- (firmware 0.30.1) **El autoajuste de la ráfaga no aprende con el ventilador en marcha.** La
+  renovación de aire del arranque coincidía con la primera ráfaga de niebla: el ventilador secaba
+  la caja mientras se medía, la subida salía casi nula y, como la primera medida sustituye a la
+  inicial, la ganancia caía al mínimo y la ráfaga siguiente iba al máximo, con la humedad por
+  encima de la consigna. Ahora un ciclo en el que haya funcionado un ventilador de extracción
+  (renovación, CO₂, a mano o en prueba) no cuenta, como ya pasaba con la pausa o el modo manual.
+  Las salvaguardas no cambian. El simulador de la web hace lo mismo.
 
 ## Web 0.29.0 — 2026-12-22
 

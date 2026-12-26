@@ -5251,13 +5251,19 @@ de promoción, Cómo empezar, inicio, Estaciones en tarjetas y en tabla, una est
 Mantenimiento, Configuración, Placa y composición y Registro, un cultivo en Resumen y en Fotos,
 Cultivos, Gráficas, Tareas, el Calendario en mes y en agenda, Actividad, el centro de alertas y
 Sistema): las dos anchas son las de los anchos de página, el lateral del panel y los
-formularios en columnas. Tarda unos once minutos, más la compilación si hace falta; no entra en
+formularios en columnas. Aparte,
+`tests/visual/muchas-cajas.visual.ts` captura el escenario de 30 cajas («Probar la web con muchas
+cajas») en claro a 390, 1440 y 2560 px: el inicio compacto y en tarjetas, la barra lateral,
+`/estaciones` en tabla, `/cultivos`, el tablero por fase y la pared en mosaico, 21 más (unos
+tres minutos; solas, `npm run test:visual -- muchas-cajas`). Lo común a las dos baterías está en
+`tests/visual/captura.ts`. La de la demo tarda unos once minutos, más la compilación si hace falta; no entra en
 `npm test` ni en `npm run test:e2e`, y es un paso aparte: no hay CI en el repositorio que lo
 corra, así que se lanza a mano antes y después de tocar estilos o componentes. Sin Chromium
 (`npx playwright install chromium`) se salta.
 
 Para que dos ejecuciones salgan iguales píxel a píxel, la web corre en modo demo con 7 días
-sembrados y:
+sembrados (la de muchas cajas, con su escenario sembrado y sus estaciones también congeladas, y
+espera a que todas estén sondeadas) y:
 
 - **la fecha parada** en el servidor (`tests/visual/reloj-fijo.mjs`, cargado con
   `NODE_OPTIONS=--import`: `Date.now()` y `new Date()` dan siempre el 12 de mayo de 2026 a
@@ -5353,8 +5359,21 @@ horizontal; prueba además el desplegable de cajas y la rejilla de `/graficas`, 
 pared enseña 30 y 40 cajas a la vez a 1920 y 2560 px. `npm run medir:muchas-cajas` mide el tiempo de respuesta del servidor y las consultas
 SQL de cada una (`tests/e2e/contar-sql.mjs`, que solo se carga para esa medición) y saca las
 capturas; el resultado y los problemas que se ven están en
-[`docs/interfaz/muchas-cajas.md`](../docs/interfaz/muchas-cajas.md), la línea base de las mejoras
-para muchas cajas.
+[`docs/interfaz/muchas-cajas.md`](../docs/interfaz/muchas-cajas.md), con la línea base, el estado
+final y lo pendiente.
+
+A partir de cuántas cajas cambia cada pantalla está en `src/lib/umbrales-cajas.ts` (con más de
+ocho: barra recortada, inicio compacto, `/estaciones` en tabla, lecturas en vivo cada 30 s y la
+retención recomendada). Cómo se ve cada una:
+
+| Pantalla | Dónde se cuenta |
+|---|---|
+| Barra lateral y selector del móvil | «Con muchas cajas», en la navegación |
+| Inicio | «Panel de inicio», «Con muchas cajas» |
+| `/estaciones` | «Secciones y subsecciones» |
+| `/cultivos`, `/flujo`, `/tareas` y alertas | «Zonas» y el apartado de cada página |
+| `/graficas` | «Explorador de gráficas», «Elegir entre muchas cajas» |
+| `/pared` | «Vista de pared», «Mosaico, para muchas cajas» |
 
 ### Probar la web con datos de ejemplo
 

@@ -195,6 +195,22 @@ Añadida el 2026-12-11. Cada casilla es una tarea en Incubar (objetivo «Setops�
 - [ ] (Conservar la hora tras un reinicio, el ciclo día y noche en la placa y la composición con la placa
   sin responder están en «Composición de las estaciones» y ya tienen su tarea)
 
+## Muchas cajas
+
+Añadida el 2026-12-26: la web, pensada para 2 a 5 cajas, aguanta 30. Estado, umbrales y lo que
+queda en [interfaz/muchas-cajas.md](interfaz/muchas-cajas.md).
+
+- [x] Escenario de 30 cajas para la siembra, el simulador y las pruebas, con su línea base
+- [x] Zonas para agrupar las cajas por sala o estantería
+- [x] Barra lateral con zonas plegables, fijadas, filtro y tope
+- [x] Inicio con lo urgente arriba, cajas por gravedad y zona, y vista compacta
+- [x] `/estaciones` en tabla, con acciones sobre varias cajas
+- [x] Filtro por caja y zona en Cultivos, el tablero por fase, Tareas y las alertas
+- [x] Avisos agrupados y tope de mensajes por hora
+- [x] Consultas agregadas, sondeo con tope y retención recomendada
+- [x] Gráficas por zona y en rejilla, y vista de pared en mosaico
+- [x] Umbrales en un solo módulo y regresión visual del escenario
+
 ## Secciones y subsecciones
 
 Añadida el 2026-12-07.

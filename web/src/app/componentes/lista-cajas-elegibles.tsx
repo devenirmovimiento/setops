@@ -10,8 +10,9 @@
 // en estilos/componentes/elegir-cajas.css; se enseña en el catálogo (/referencia/componentes/selectores).
 
 import { useState, useSyncExternalStore } from "react";
-import { gruposSelectorCaja, UMBRAL_CAJAS_BARRA, type ZonaNav } from "@/lib/navegacion";
+import { gruposSelectorCaja, type ZonaNav } from "@/lib/navegacion";
 import { Boton } from "./boton";
+import { UMBRAL_CAJAS_BARRA } from "@/lib/umbrales-cajas";
 
 export interface CajaElegible {
   id: number;

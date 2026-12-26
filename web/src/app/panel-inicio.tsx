@@ -19,7 +19,6 @@ import {
   ESTADOS_RESUMEN,
   PARAMETRO_DENSIDAD,
   PARAMETRO_ESTADO,
-  UMBRAL_RESUMEN,
   contarEstados,
   enTarjeta,
   estadoResumen,
@@ -35,7 +34,6 @@ import {
   type EstadoResumen,
 } from "@/lib/inicio";
 import { tendencia } from "@/lib/medida";
-import { UMBRAL_MOSAICO } from "@/lib/pared";
 import { NOMBRE_SIN_ZONA, listarZonas, opcionesZona } from "@/lib/zonas";
 import { MenuLote } from "@/app/componentes/menu-lote";
 import { cookies } from "next/headers";
@@ -98,6 +96,7 @@ import { conRutaBase } from "@/lib/ruta-base";
 import { nombreTanda, vocabulario, type TipoCultivo } from "@/lib/tipo-cultivo";
 import { ChipTipo } from "./componentes/chip-tipo";
 import { segundosDeLecturas } from "@/lib/refresco";
+import { UMBRAL_RESUMEN, UMBRAL_MOSAICO } from "@/lib/umbrales-cajas";
 
 /** La hora (ms) de los datos que se ven: la de la instantánea más reciente del recolector. */
 function horaDeLosDatos(lecturas: { ahora: number }[]): number {

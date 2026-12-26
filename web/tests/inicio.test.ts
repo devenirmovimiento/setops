@@ -5,7 +5,6 @@ import { describe, expect, it } from "vitest";
 import {
   ESTADOS_RESUMEN,
   MAXIMO_QUE_TOCA,
-  UMBRAL_COMPACTA,
   contarEstados,
   enTarjeta,
   estadoResumen,
@@ -20,6 +19,7 @@ import {
   type EstadoResumen,
 } from "@/lib/inicio";
 import { FORMA_NIVEL } from "@/lib/estado-general";
+import { UMBRAL_COMPACTA } from "@/lib/umbrales-cajas";
 import type { ElementoQueToca } from "@/lib/que-toca";
 
 const caja = (nombre: string, resumen: EstadoResumen, zona_id: number | null = null) => ({ nombre, resumen, estacion: { zona_id } });

@@ -6,6 +6,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
+import { ESTACIONES_SIN_TODAS, UMBRAL_CAJAS_BARRA } from "@/lib/umbrales-cajas";
 
 const navegacion = vi.hoisted(() => ({ ruta: "/" }));
 vi.mock("next/navigation", async (original) => ({
@@ -17,8 +18,6 @@ vi.mock("next/navigation", async (original) => ({
 
 const {
   CLAVE_SIN_ZONA,
-  ESTACIONES_SIN_TODAS,
-  UMBRAL_CAJAS_BARRA,
   alternarCajasNav,
   cajasDeLaBarra,
   desplazarEntreHermanos,

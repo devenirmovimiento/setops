@@ -245,7 +245,13 @@ export interface MuchasCajasEnMarcha {
  * el 9, en el que no escucha nadie). Sin persistencia: cada arranque empieza igual.
  */
 export async function arrancarMuchasCajas(
-  opciones: { puertoBase?: number; velocidad?: number; registro?: (caja: string, mensaje: string) => void } = {},
+  opciones: {
+    puertoBase?: number;
+    velocidad?: number;
+    /** Sin el tic de cada segundo ni ruido en las medidas (las capturas de `npm run test:visual`). */
+    congeladas?: boolean;
+    registro?: (caja: string, mensaje: string) => void;
+  } = {},
 ): Promise<MuchasCajasEnMarcha> {
   const puertoBase = opciones.puertoBase ?? PUERTO_BASE_MUCHAS_CAJAS;
   const simuladores: MuchasCajasEnMarcha["simuladores"] = [];
@@ -266,6 +272,7 @@ export async function arrancarMuchasCajas(
         host: "127.0.0.1",
         puerto: puertoBase === 0 ? 0 : puertoBase + i,
         velocidad: opciones.velocidad ?? 1,
+        ...(opciones.congeladas ? { reloj: false, aleatorio: () => 0.5 } : {}),
         // Como las pruebas de extremo a extremo: a los 180 s la caja ya está regulando. La que
         // no tiene agua necesita más: sus atomizadores tardan media hora larga en dar «sin efecto».
         calentamiento_s: caja.estado === "sin-agua" ? CALENTAMIENTO_FALLO_S : 180,

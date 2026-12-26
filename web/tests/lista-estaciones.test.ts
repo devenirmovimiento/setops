@@ -14,7 +14,8 @@ vi.mock("next/navigation", async (original) => ({
 
 import { TablaEstaciones, type FilaEstacion } from "@/app/componentes/tabla-estaciones";
 import { CONSIGNAS, ESTADO } from "@/app/referencia/componentes/piezas/estado-estacion";
-import { ACCIONES_SELECCION, UMBRAL_TABLA, leerForma, motivoAccion, textoSeleccion } from "@/lib/lista-estaciones";
+import { ACCIONES_SELECCION, leerForma, motivoAccion, textoSeleccion } from "@/lib/lista-estaciones";
+import { UMBRAL_TABLA } from "@/lib/umbrales-cajas";
 
 const accion = (id: string) => ACCIONES_SELECCION.find((a) => a.id === id)!;
 
