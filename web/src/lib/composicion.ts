@@ -12,7 +12,8 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import { NOMBRES_CONMUTADOR, llevaScd40, type ModeloComposicion } from "./api-estacion/composicion";
-import { NOMBRES_FUNCION, nombreSalida, type FuncionConocida } from "./api-estacion/tipos";
+import { IDS_SONDAS_SUELO } from "./api-estacion/suelo";
+import { NOMBRES_FUNCION, nombreSalida, nombreSondaSuelo, type FuncionConocida } from "./api-estacion/tipos";
 import { piezaCatalogo } from "./componentes/catalogo";
 import { db as dbCompartida } from "./db";
 import { anotarEvento } from "./eventos";
@@ -138,6 +139,11 @@ export function fotoDe(modelo: ModeloComposicion | null, piezas: readonly PiezaM
     foto[ELEMENTO_I2C] = { sda: modelo.sda, scl: modelo.scl };
     // El SCD40 solo sale en la foto cuando la caja se declara sin él: así una estación que
     // estrena el firmware 0.31.0 con su sensor no apunta un cambio que nadie ha hecho.
+    // Las sondas de humedad del suelo, igual: solo las que lleva.
+    for (const id of IDS_SONDAS_SUELO) {
+      const pin = modelo.suelo?.[id] ?? null;
+      if (pin !== null) foto[id] = { pin };
+    }
     if (!llevaScd40(modelo)) foto[ELEMENTO_SCD40] = { instalado: false };
   }
   for (const p of piezas) {
@@ -180,6 +186,9 @@ export function nombreElemento(elemento: string): string {
       return "Flotador del depósito";
     case "sustrato":
       return "Sonda del sustrato";
+    case "suelo_1":
+    case "suelo_2":
+      return nombreSondaSuelo(elemento);
     case ELEMENTO_I2C:
       return "Bus I²C";
     default:

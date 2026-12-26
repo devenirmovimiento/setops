@@ -33,6 +33,8 @@ import {
   mismaComposicion,
   combinarModelo,
   funcionRegulable,
+  SIN_SONDAS_SUELO,
+  type PinesSuelo,
   leerModeloGuardado,
   modeloAJson,
   modeloDeFabrica,
@@ -53,6 +55,8 @@ import { CONSIGNAS_DE_FABRICA, combinarYValidar, maximoDe, regula, sinLazos, sin
 import { MOTIVO_SIN_REGULAR, consignasParaAnterior } from "./lazos-apagables";
 import { CorteDeLuz, FOCO_C_POR_S, LUZ_C_POR_S, conLuzRegulable, repartirPotencias } from "./luz-regulable";
 import { VigilanteMaximo } from "./maximos-clima";
+import { SONDA_SIMULADA, SueloSimulado } from "./suelo";
+import { IDS_SONDAS_SUELO, combinarCalibraciones, type CalibracionesSuelo } from "../src/lib/api-estacion/suelo";
 import {
   CAPACIDAD_RAFAGAS_CAJA,
   RAFAGA_CAJA_DE_FABRICA,
@@ -359,6 +363,18 @@ export interface OpcionesSimulador {
    */
   sensorLuz?: boolean;
   /**
+   * Imita un firmware anterior al 0.36.0: sin la capacidad `suelo` ni `/api/calibracion/suelo`, y
+   * la composición sin `sensores.suelo_1`. También lo hacen `sinBh1750` y los anteriores.
+   */
+  sinSuelo?: boolean;
+  /**
+   * El GPIO de cada sonda de humedad del suelo (solo sin nada válido en `archivoComposicion`). Sin
+   * ella, la caja no lleva ninguna. Arrancan calibradas, salvo con `sueloSinCalibrar`.
+   */
+  sondasSuelo?: Partial<PinesSuelo>;
+  /** Las sondas arrancan como una placa nueva, sin calibrar (si no hay nada en `archivoSuelo`). */
+  sueloSinCalibrar?: boolean;
+  /**
    * La caja no lleva los dos atomizadores de siempre (`salidas.atomizador_a` y `atomizador_b`
    * con `instalada: false`), como si estuviera guardado en la composición: solo sin nada válido
    * en `archivoComposicion`, y no con `sinPiezasAusentes`. Sin ningún atomizador (tampoco
@@ -442,6 +458,8 @@ export interface OpcionesSimulador {
   archivoServicio?: string;
   /** Igual, para qué conmuta cada salida (`/api/composicion`). */
   archivoComposicion?: string;
+  /** Igual, para la calibración de las sondas de humedad del suelo (`/api/calibracion/suelo`). */
+  archivoSuelo?: string;
   /** Arranca fuera de servicio (si no hay nada guardado en `archivoServicio`). */
   fueraDeServicio?: boolean;
   /**
@@ -894,6 +912,12 @@ export class EstacionSimulada {
   private readonly conSensorLuz: boolean;
   /** Desde cuándo (uptime_s) no contesta el sensor de luz, o `null` si va bien. */
   private luzCaidaDesde_s: number | null = null;
+  /** Conoce las sondas de humedad del suelo (capacidad `suelo`, firmware 0.36.0; opción `sinSuelo`). */
+  readonly conSuelo: boolean;
+  /** Las macetas, sus sondas y su calibración. */
+  readonly suelo: SueloSimulado;
+  /** Para los tests: la «NVS» no deja guardar la calibración del suelo. */
+  falloAlGuardarSuelo = false;
   /** Los focos no dan luz aunque su salida esté encendida. Se cambia en los tests y con «f foco». */
   focoFundido = false;
   /** Luz que entra de fuera, en lux. Se cambia en los tests y con «f claridad». */
@@ -1010,6 +1034,7 @@ export class EstacionSimulada {
   private readonly archivoAjustes: string | null;
   private readonly archivoServicio: string | null;
   private readonly archivoComposicion: string | null;
+  private readonly archivoSuelo: string | null;
 
   constructor(opciones: OpcionesSimulador) {
     this.nombre = opciones.nombre;
@@ -1062,6 +1087,8 @@ export class EstacionSimulada {
     // Y el sensor de luz, después de la luz regulable.
     this.conBh1750 = this.conLuzRegulable && !(opciones.sinBh1750 ?? false);
     this.conSensorLuz = this.conBh1750 && (opciones.sensorLuz ?? false);
+    // Y las sondas de humedad del suelo, después del sensor de luz.
+    this.conSuelo = this.conBh1750 && !(opciones.sinSuelo ?? false);
     if (this.conLuzRegulable) this.funciones = conLuzRegulable(this.funciones);
     if (!this.conLazosApagables && this.funciones.ciclo) {
       this.funciones.ciclo.noche = sinLazos(this.funciones.ciclo.noche);
@@ -1096,6 +1123,8 @@ export class EstacionSimulada {
     this.archivoAjustes = opciones.archivoAjustes ?? null;
     this.archivoServicio = opciones.archivoServicio ?? null;
     this.archivoComposicion = opciones.archivoComposicion ?? null;
+    this.archivoSuelo = opciones.archivoSuelo ?? null;
+    this.suelo = new SueloSimulado(this.leerCalibracionSuelo(opciones.sueloSinCalibrar ?? false));
     this.fueraDeServicio = this.leerServicioGuardado(opciones.fueraDeServicio ?? false);
     this.claveOta = opciones.claveOta ?? null;
     this.tokenEnEscrituras = opciones.tokenEnEscrituras ?? false;
@@ -1127,6 +1156,7 @@ export class EstacionSimulada {
     if (this.conComposicion) {
       this.modelo = this.leerComposicionGuardada(opciones.conmutadores, opciones.salidasExtra, opciones);
       this.modeloEnPines = this.conPiezasAusentes ? this.modeloGuardado() : structuredClone(this.modelo);
+      this.suelo.reiniciar(this.modeloEnPines.suelo ?? SIN_SONDAS_SUELO);
     }
     this.actuadores = {
       atomizador_a: actuador(this.fijaInstalada("atomizador_a")),
@@ -1222,7 +1252,7 @@ export class EstacionSimulada {
   private leerComposicionGuardada(
     declarados?: Partial<Record<IdActuador, Conmutador>>,
     extras?: OpcionesSimulador["salidasExtra"],
-    ausentes: Pick<OpcionesSimulador, "sinAtomizadores" | "sinVentilador" | "sinScd40"> = {},
+    ausentes: Pick<OpcionesSimulador, "sinAtomizadores" | "sinVentilador" | "sinScd40" | "sondasSuelo"> = {},
   ): ModeloComposicion {
     const archivo = this.archivoComposicion;
     const activas = this.ajustes.salidas_activas_bajo ?? [];
@@ -1230,6 +1260,7 @@ export class EstacionSimulada {
     // hay calentador lo dicen los ajustes.
     const conAusentes = (m: ModeloComposicion): ModeloComposicion => {
       if (!this.conPiezasAusentes) return m;
+      if (this.conSuelo) m.suelo ??= { ...SIN_SONDAS_SUELO };
       m.piezasAusentes = true;
       m.scd40Instalado ??= true;
       m.salidas[IDS_ACTUADOR.indexOf("calentador")].instalada = this.ajustes.calentador_instalado;
@@ -1246,6 +1277,7 @@ export class EstacionSimulada {
               this.funcionesSoportadas(),
               this.conPiezasAusentes ? { calentadorInstalado: this.ajustes.calentador_instalado } : undefined,
               this.conLuzRegulable,
+              this.conSuelo,
             )
           : null;
         if (leida) return leida;
@@ -1278,6 +1310,7 @@ export class EstacionSimulada {
         if (ausentes.sinVentilador && s.id === "ventilador") s.instalada = false;
       }
       if (ausentes.sinScd40) modelo.scd40Instalado = false;
+      if (modelo.suelo) Object.assign(modelo.suelo, ausentes.sondasSuelo);
       // Como al aceptar un `PUT`: si una añadida usa el pin de una que no está, el guardado se aparta.
       aparcarAusentes(modelo);
     }
@@ -1613,6 +1646,29 @@ export class EstacionSimulada {
     return { referencia_ppm, correccion_ppm };
   }
 
+  /** La calibración guardada o, sin ella, la de las sondas simuladas (o ninguna, `sinCalibrar`). */
+  private leerCalibracionSuelo(sinCalibrar: boolean): CalibracionesSuelo {
+    const ninguna: CalibracionesSuelo = { suelo_1: null, suelo_2: null };
+    if (this.archivoSuelo && existsSync(this.archivoSuelo)) {
+      try {
+        const r = combinarCalibraciones(ninguna, JSON.parse(readFileSync(this.archivoSuelo, "utf8")));
+        if (r.ok) return r.calibraciones;
+      } catch {
+        // Como el firmware con una clave que no vale: sin calibrar.
+      }
+      return ninguna;
+    }
+    return sinCalibrar ? ninguna : { suelo_1: { ...SONDA_SIMULADA }, suelo_2: { ...SONDA_SIMULADA } };
+  }
+
+  /** `PUT /api/calibracion/suelo` ya validado y autorizado. Lanza si la «NVS» no deja. */
+  calibrarSuelo(calibraciones: CalibracionesSuelo): void {
+    if (this.falloAlGuardarSuelo) throw new Error("la NVS no responde");
+    if (this.archivoSuelo) guardarJson(this.archivoSuelo, calibraciones);
+    this.suelo.calibraciones = calibraciones;
+    this.suelo.revisar(this.uptime_s);
+  }
+
   /** `pausa` de `/api/estado` y respuesta de `POST` y `DELETE /api/pausa`. */
   pausa(): Pausa {
     const restante_s = this.pausaHasta_s === null ? 0 : Math.max(0, this.pausaHasta_s - this.uptime_s);
@@ -1809,6 +1865,7 @@ export class EstacionSimulada {
         ...(this.conMaximosClima ? [CAPACIDADES.maximos_clima] : []),
         ...(this.conLuzRegulable ? [CAPACIDADES.luz_regulable, CAPACIDADES.potencia_propia] : []),
         ...(this.conBh1750 ? [CAPACIDADES.bh1750] : []),
+        ...(this.conSuelo ? [CAPACIDADES.suelo] : []),
       ],
       ...(this.conOta
         ? { ota: { habilitado: this.claveOta !== null, particion: this.particion, confirmado: !this.otaAPrueba } }
@@ -1883,6 +1940,7 @@ export class EstacionSimulada {
     // Lo que cuenta la ficha de la placa también empieza de cero.
     this.escaneoI2c = null;
     this.fallosAcumulados = { sht45: 0, scd40: 0, sustrato: 0, bh1750: 0 };
+    this.suelo.reiniciar(this.conSuelo ? (this.modeloEnPines.suelo ?? SIN_SONDAS_SUELO) : SIN_SONDAS_SUELO);
     this.vecesSinAgua = 0;
     this.red = { conectada: false, caidas: 0, enCaida: false, ultimaCaida_s: null, sinRed_s: 0, seguidos_s: 0, portales: 0 };
     this.recuperacionesBus = 0;
@@ -2120,11 +2178,15 @@ export class EstacionSimulada {
     }
   }
 
+  /** Cuánto alumbran las luces encendidas, sumado su brillo en %. */
+  private luzEncendida_pct(): number {
+    if (this.focoFundido) return 0;
+    return this.extras.filter((e) => e.funcion === "luz" && e.a.encendido).reduce((suma, e) => suma + this.potenciaDe(e.id), 0);
+  }
+
   /** Lo que llega al sensor de luz, en lux: cada luz encendida según su brillo y lo que entra de fuera. */
   private luz_lux(): number {
-    const pct = this.focoFundido
-      ? 0
-      : this.extras.filter((e) => e.funcion === "luz" && e.a.encendido).reduce((suma, e) => suma + this.potenciaDe(e.id), 0);
+    const pct = this.luzEncendida_pct();
     // Con un decimal, como el firmware, y sin tirar de this.aleatorio.
     return Math.round(Math.min(LUX_MAXIMOS, LUX_DE_FONDO + this.luzDeFuera_lux + (LUX_POR_LUZ * pct) / 100) * 10) / 10;
   }
@@ -2321,6 +2383,26 @@ export class EstacionSimulada {
               },
             }
           : {}),
+        // Como el firmware: solo las sondas de suelo que lleva la caja.
+        ...Object.fromEntries(
+          this.suelo.instaladas().map((id) => {
+            const f = this.suelo.fallosDe(id, this.uptime_s);
+            const fallos = f.sin_respuesta + f.fuera_de_rango;
+            return [
+              id,
+              {
+                instalado: true,
+                detectado: this.suelo.sondas[id].fallo === null,
+                conexion: CONEXIONES_SENSOR.analogica,
+                pin: this.suelo.pines[id]!,
+                serie: null,
+                fallos,
+                ...porTipo(fallos),
+                ...(this.conDiagnosticoRed ? { fallos_por_tipo: { crc: 0, saturado: 0, ...f } } : {}),
+              },
+            ];
+          }),
+        ),
       },
       salidas,
       pines_reservados: [
@@ -2506,6 +2588,10 @@ export class EstacionSimulada {
         this.anotar("depósito vacío");
       }
     }
+
+    // La tierra se seca, y sus sondas lo cuentan: nada del lazo las mira.
+    this.suelo.secar(dt, this.temperatura_c, this.luzEncendida_pct());
+    this.suelo.revisar(this.uptime_s);
 
     // La bomba de rellenado llena el depósito: en unos segundos vuelve a haber agua.
     const bomba = this.bombaMontada();
@@ -3210,6 +3296,9 @@ export class EstacionSimulada {
       });
     }
 
+    // Sondas de humedad del suelo: detrás del sensor de luz.
+    fallos.push(...this.suelo.fallos());
+
     if (this.composicionInvalida) {
       fallos.push({
         sensor: ORIGEN_COMPOSICION,
@@ -3365,6 +3454,7 @@ export class EstacionSimulada {
               },
             }
           : {}),
+        ...this.suelo.estado(this.uptime_s),
       },
       control: {
         temperatura_c: sht ? tSht : null,
@@ -3553,6 +3643,7 @@ export function manejador(estacion: EstacionSimulada): http.RequestListener {
       "/api/consignas": ["GET", "PUT"],
       "/api/ajustes": ["GET", "PUT"],
       "/api/calibracion/co2": ["POST"],
+      ...(estacion.conSuelo ? { "/api/calibracion/suelo": ["GET", "PUT"] } : {}),
       ...(estacion.conPausa ? { "/api/pausa": ["POST", "DELETE"] } : {}),
       ...(estacion.conPrueba ? { "/api/prueba": ["POST"] } : {}),
       ...(estacion.conServicio ? { "/api/servicio": ["GET", "PUT"] } : {}),
@@ -3586,6 +3677,7 @@ export function manejador(estacion: EstacionSimulada): http.RequestListener {
       if (ruta === "/api/registro") return enviar(res, 200, estacion.registroArranques());
       if (ruta === "/api/placa") return enviar(res, 200, estacion.placa());
       if (ruta === "/api/composicion") return enviar(res, 200, estacion.composicion());
+      if (ruta === "/api/calibracion/suelo") return enviar(res, 200, estacion.suelo.calibraciones);
       if (ruta === "/api/hora") return enviar(res, 200, estacion.hora());
       if (ruta === "/api/funciones") return enviar(res, 200, estacion.funciones);
       if (ruta === "/api/manual") return enviar(res, 200, estacion.modosManual());
@@ -3638,6 +3730,27 @@ export function manejador(estacion: EstacionSimulada): http.RequestListener {
           401,
           "no_autorizado",
           "Falta la contraseña de actualización o no es correcta; no se ha encendido nada",
+          [],
+          { "WWW-Authenticate": "Bearer" },
+        );
+      }
+    } else if (ruta === "/api/calibracion/suelo") {
+      // Siempre la contraseña de actualización, haya o no token, y antes de mirar el cuerpo.
+      if (estacion.claveOta === null) {
+        return error(
+          res,
+          403,
+          "calibracion_protegida",
+          "Esta estación no tiene contraseña de actualización: ponle una en el portal para poder calibrar sus sondas de humedad del suelo",
+        );
+      }
+      const m = /^Bearer +(\S+) *$/i.exec(req.headers.authorization ?? "");
+      if (!m || !mismaClave(m[1], estacion.claveOta)) {
+        return error(
+          res,
+          401,
+          "no_autorizado",
+          "Falta la contraseña de actualización o no es correcta; no se ha calibrado nada",
           [],
           { "WWW-Authenticate": "Bearer" },
         );
@@ -3861,6 +3974,24 @@ export function manejador(estacion: EstacionSimulada): http.RequestListener {
         }
         return enviar(res, 200, estacion.pausar(r.duracion_s));
       }
+      if (ruta === "/api/calibracion/suelo") {
+        const antes = estacion.suelo.calibraciones;
+        const r = combinarCalibraciones(antes, cuerpo);
+        if (!r.ok) return error(res, 422, "calibracion_invalida", "La calibración no vale; no se ha cambiado nada", r.detalles);
+        // Borrar la de una sonda que ya no está sí se puede.
+        for (const id of IDS_SONDAS_SUELO) {
+          const nueva = r.calibraciones[id];
+          if (nueva && JSON.stringify(nueva) !== JSON.stringify(antes[id]) && estacion.suelo.pines[id] === null) {
+            return error(res, 409, "no_instalado", `Esta caja no lleva la sonda ${id}; no se ha calibrado nada`);
+          }
+        }
+        try {
+          estacion.calibrarSuelo(r.calibraciones);
+        } catch {
+          return error(res, 500, "error_interno", "No se pudo guardar la calibración; sigue la anterior", estacion.falloNvs("suelo_cal"));
+        }
+        return enviar(res, 200, estacion.suelo.calibraciones);
+      }
       if (ruta === "/api/calibracion/co2") {
         const detalles: { campo: string; motivo: string }[] = [];
         const { referencia_ppm, ...resto } = cuerpo as Record<string, unknown>;
@@ -3905,6 +4036,7 @@ export function manejador(estacion: EstacionSimulada): http.RequestListener {
           depositoSensor: estacion.ajustes.deposito_sensor === true,
           ausentes: estacion.conPiezasAusentes,
           regulables: estacion.conLuzRegulable,
+          suelo: estacion.conSuelo,
         });
         if (!r.ok) {
           return error(res, 422, "composicion_invalida", "Hay datos de la composición que no valen; no se ha cambiado nada", r.detalles);

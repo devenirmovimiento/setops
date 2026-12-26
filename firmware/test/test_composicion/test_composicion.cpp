@@ -211,7 +211,8 @@ void test_json_de_la_api() {
       "\"atomizador_b\":{\"conmutador\":\"sin_declarar\",\"activo_bajo\":false,\"admite_pwm\":false,\"pwm\":false,\"pin\":26,\"instalada\":true,\"funcion\":\"humedad\",\"fija\":true,\"pin_pulso\":null},"
       "\"ventilador\":{\"conmutador\":\"rele\",\"activo_bajo\":false,\"admite_pwm\":false,\"pwm\":false,\"pin\":27,\"instalada\":true,\"funcion\":\"extraccion\",\"fija\":true,\"pide_pwm\":true},"
       "\"calentador\":{\"conmutador\":\"sin_declarar\",\"activo_bajo\":true,\"admite_pwm\":false,\"pwm\":false,\"pin\":33,\"instalada\":false,\"funcion\":\"calor\",\"fija\":true}},"
-      "\"sensores\":{\"deposito\":{\"pin\":32},\"sustrato\":{\"pin\":4},\"scd40\":{\"instalado\":true}},"
+      "\"sensores\":{\"deposito\":{\"pin\":32},\"sustrato\":{\"pin\":4},\"scd40\":{\"instalado\":true},"
+      "\"suelo_1\":{\"pin\":null},\"suelo_2\":{\"pin\":null}},"
       "\"i2c\":{\"sda\":21,\"scl\":22},"
       "\"limites\":{\"salidas\":10,\"pwm\":4},"
       "\"funciones\":[\"humedad\",\"extraccion\",\"calor\",\"luz\",\"recirculacion\",\"rellenado\"]}",
@@ -270,6 +271,33 @@ void test_migracion_desde_la_composicion_del_0_21_0() {
   Composicion leida;
   TEST_ASSERT_TRUE(composicion_desde_texto(serializar_composicion(a.composicion), leida));
   TEST_ASSERT_TRUE(leida == a.composicion);
+}
+
+void test_las_sondas_de_humedad_del_suelo() {
+  Composicion actual;
+  // Sin ellas, lo guardado es lo mismo que en un firmware anterior.
+  TEST_ASSERT_TRUE(serializar_composicion(actual).find("suelo") == std::string::npos);
+  Composicion c;
+  uint8_t bajo = 0;
+  std::vector<DetalleError> errores;
+  TEST_ASSERT_TRUE(combinar("{\"sensores\":{\"suelo_1\":{\"pin\":34},\"suelo_2\":{\"pin\":39}}}",
+                            actual, 0, c, bajo, errores));
+  TEST_ASSERT_EQUAL(34, c.pin_suelo[0]);
+  TEST_ASSERT_EQUAL(39, c.pin_suelo[1]);
+  TEST_ASSERT_TRUE(c != actual);
+  Composicion leida;
+  TEST_ASSERT_TRUE(composicion_desde_texto(serializar_composicion(c), leida));
+  TEST_ASSERT_TRUE(leida == c);
+  // Con null se quita, y la otra sigue.
+  TEST_ASSERT_TRUE(combinar("{\"sensores\":{\"suelo_1\":{\"pin\":null}}}", c, 0, leida, bajo, errores));
+  TEST_ASSERT_EQUAL(-1, leida.pin_suelo[0]);
+  TEST_ASSERT_EQUAL(39, leida.pin_suelo[1]);
+  // El 33 vale si el calentador no está: su pin guardado se aparta a otro.
+  TEST_ASSERT_TRUE(combinar("{\"salidas\":{\"calentador\":{\"instalada\":false}},"
+                            "\"sensores\":{\"suelo_1\":{\"pin\":33}}}",
+                            actual, 0, c, bajo, errores));
+  TEST_ASSERT_EQUAL(33, c.pin_suelo[0]);
+  TEST_ASSERT_TRUE(c.salidas[INDICE_CALENTADOR].pin != 33);
 }
 
 void test_nvs_ida_y_vuelta_con_pines_y_anadidas() {
@@ -355,6 +383,13 @@ void test_combinar_rechaza_pines_ids_funciones_y_limites() {
       {"{\"sensores\":{\"sustrato\":{\"pin\":36}}}", "sensores.sustrato.pin"},
       {"{\"sensores\":{\"deposito\":{\"pin\":4}}}", "sensores.sustrato.pin"},
       {"{\"sensores\":{\"flotador\":{\"pin\":13}}}", "sensores.flotador"},
+      // Las sondas de humedad del suelo, solo en el ADC1 y sin compartir pin.
+      {"{\"sensores\":{\"suelo_1\":{\"pin\":13}}}", "sensores.suelo_1.pin"},
+      {"{\"sensores\":{\"suelo_1\":{\"pin\":33}}}", "sensores.suelo_1.pin"},
+      {"{\"sensores\":{\"suelo_1\":{\"pin\":34},\"suelo_2\":{\"pin\":34}}}", "sensores.suelo_2.pin"},
+      {"{\"sensores\":{\"suelo_1\":{\"pin\":34,\"seco_mv\":1}}}", "sensores.suelo_1.seco_mv"},
+      {"{\"sensores\":{\"suelo_3\":{\"pin\":34}}}", "sensores.suelo_3"},
+      {"{\"salidas\":{\"suelo_1\":{\"funcion\":\"luz\",\"pin\":13}}}", "salidas.suelo_1"},
       {"{\"i2c\":{\"sda\":22}}", "i2c.scl"},
       {"{\"i2c\":{\"scl\":2}}", "i2c.scl"},
       {"{\"i2c\":{\"velocidad\":1}}", "i2c.velocidad"},
@@ -613,6 +648,7 @@ int main(int, char**) {
   RUN_TEST(test_json_de_la_api);
   RUN_TEST(test_la_de_fabrica_vale_y_usa_los_pines_de_config_h);
   RUN_TEST(test_migracion_desde_la_composicion_del_0_21_0);
+  RUN_TEST(test_las_sondas_de_humedad_del_suelo);
   RUN_TEST(test_nvs_ida_y_vuelta_con_pines_y_anadidas);
   RUN_TEST(test_quitar_una_anadida_y_las_de_siempre_no_se_quitan);
   RUN_TEST(test_combinar_rechaza_pines_ids_funciones_y_limites);

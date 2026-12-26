@@ -48,6 +48,8 @@ const char* const CLAVE_CONSIGNAS_EXACTAS = "consig_exac";
 const char* const CLAVE_NOCHE_EXACTAS = "noche_exac";
 // La bomba de rellenado bloqueada (o a medio llenado): un reinicio no la vuelve a intentar.
 const char* const CLAVE_RELLENADO = "rell_bloq";
+// Los dos puntos de cada sonda de humedad del suelo. Clave propia: un firmware anterior no la lee.
+const char* const CLAVE_CALIBRACION_SUELO = "suelo_cal";
 
 // La polaridad con la que se compiló este binario (config.h y el entorno
 // esp32dev-reles): solo vale mientras la placa no tenga ninguna guardada.
@@ -239,6 +241,19 @@ bool guardar_funciones(const setops::Funciones& funciones) {
   return guardar_con_exactas(CLAVE_NOCHE_EXACTAS, setops::serializar_exactas(funciones.ciclo.noche),
                              CLAVE_FUNCIONES,
                              setops::serializar_funciones_para_anterior(funciones));
+}
+
+setops::CalibracionesSuelo leer_calibraciones_suelo() {
+  setops::CalibracionesSuelo calibraciones;
+  std::string texto = leer_texto(CLAVE_CALIBRACION_SUELO);
+  if (!texto.empty() && !setops::calibraciones_desde_texto(texto, calibraciones)) {
+    Serial.println("[nvs] La calibración de las sondas del suelo guardada no vale; sin calibrar");
+  }
+  return calibraciones;
+}
+
+bool guardar_calibraciones_suelo(const setops::CalibracionesSuelo& calibraciones) {
+  return poner_texto(CLAVE_CALIBRACION_SUELO, setops::serializar_calibraciones(calibraciones));
 }
 
 uint8_t leer_rellenado() {

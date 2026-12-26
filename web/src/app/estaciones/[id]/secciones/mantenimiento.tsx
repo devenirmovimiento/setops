@@ -14,6 +14,7 @@ import { FormularioActualizar, FormularioPreferenciasOta } from "../../../compon
 import { FormularioFirmware } from "../../../componentes/formulario-firmware";
 import { Plegable } from "../../../componentes/plegable";
 import { SeccionMantenimiento } from "../../../componentes/seccion-mantenimiento";
+import { SeccionSuelo } from "../../../componentes/seccion-suelo";
 import { BloqueTareas } from "../../../componentes/tareas";
 import type { ContextoPanel, Pintores } from "./contexto";
 
@@ -120,7 +121,7 @@ export function SeccionFirmware({ ctx }: { ctx: ContextoPanel }) {
   );
 }
 
-export const PINTORES_MANTENIMIENTO: Pintores<"mantenimiento" | "tareas" | "firmware"> = {
+export const PINTORES_MANTENIMIENTO: Pintores<"mantenimiento" | "tareas" | "suelo" | "firmware"> = {
   mantenimiento: (ctx) => (
     <SeccionMantenimiento
       estacionId={ctx.estacion.id}
@@ -131,5 +132,6 @@ export const PINTORES_MANTENIMIENTO: Pintores<"mantenimiento" | "tareas" | "firm
     />
   ),
   tareas: (ctx) => <SeccionTareas ctx={ctx} />,
+  suelo: (ctx) => <SeccionSuelo estacionId={ctx.estacion.id} estado={ctx.vivo.estado} guardada={ctx.estacion.tiene_clave_ota} />,
   firmware: (ctx) => <SeccionFirmware ctx={ctx} />,
 };

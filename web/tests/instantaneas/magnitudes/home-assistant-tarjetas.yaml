@@ -9,6 +9,8 @@ cards:
       - sensor.caja1_vpd
       - sensor.caja1_temperatura_del_sustrato
       - sensor.caja1_luz_medida
+      - sensor.caja1_humedad_del_suelo
+      - sensor.caja1_humedad_del_suelo_2
   - type: history-graph
     hours_to_show: 24
     entities:

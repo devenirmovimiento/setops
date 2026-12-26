@@ -16,6 +16,12 @@ setops_vpd_kpa{estacion="caja2"} 0.629
 # HELP setops_luz_lux Luz medida por el BH1750, en lux.
 # TYPE setops_luz_lux gauge
 setops_luz_lux{estacion="caja1"} 8200
+# HELP setops_suelo_1_humedad_pct Humedad del suelo de la sonda 1, en % de su calibración.
+# TYPE setops_suelo_1_humedad_pct gauge
+setops_suelo_1_humedad_pct{estacion="caja1"} 43.5
+# HELP setops_suelo_2_humedad_pct Humedad del suelo de la sonda 2, en % de su calibración.
+# TYPE setops_suelo_2_humedad_pct gauge
+setops_suelo_2_humedad_pct{estacion="caja1"} 61
 # HELP setops_conectada La estación responde (1) o no (0).
 # TYPE setops_conectada gauge
 setops_conectada{estacion="caja1"} 1

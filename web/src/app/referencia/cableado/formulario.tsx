@@ -4,7 +4,8 @@
 // URL y funciona sin JavaScript (src/lib/cableado/configurador.ts lo lee y lo valida).
 
 import { MAX_SALIDAS, PINES_LIBRES } from "@/lib/api-estacion/composicion";
-import { FUNCIONES_SALIDA, NOMBRES_FUNCION, esIdFijo, nombreSalida } from "@/lib/api-estacion/tipos";
+import { FUNCIONES_SALIDA, NOMBRES_FUNCION, esIdFijo, nombreSalida, nombreSondaSuelo } from "@/lib/api-estacion/tipos";
+import { IDS_SONDAS_SUELO, PINES_ADC1 } from "@/lib/api-estacion/suelo";
 import { PIEZAS_CONMUTADOR, cargasDeFuncion, piezaDe, textoConsumo } from "@/lib/componentes/catalogo";
 import { CAMPO_SCD40, campoInstalada, type ErrorCampo } from "@/lib/cableado/configurador";
 import { conScd40, pinSensor, type Configuracion, type PinSensor } from "@/lib/cableado/datos";
@@ -18,6 +19,7 @@ function Pin({
   valor,
   errores,
   vacio,
+  pines = PINES_LIBRES,
 }: {
   nombre: string;
   etiqueta: string;
@@ -25,11 +27,13 @@ function Pin({
   errores: ErrorCampo[];
   /** Texto de la opción vacía, si la hay («sin pulso»). */
   vacio?: string;
+  /** Los GPIO que valen; de fábrica, los de cualquier uso. */
+  pines?: readonly number[];
 }) {
   const suyos = errores.filter((e) => e.campo === nombre);
   const id = `cfg-${nombre}`;
   // Un GPIO que no es de la tabla (de una estación) se enseña igual, para que se vea el error.
-  const opciones = valor !== null && valor >= 0 && !(PINES_LIBRES as readonly number[]).includes(valor) ? [valor, ...PINES_LIBRES] : [...PINES_LIBRES];
+  const opciones = valor !== null && valor >= 0 && !pines.includes(valor) ? [valor, ...pines] : [...pines];
   return (
     <Campo etiqueta={etiqueta} error={suyos.length ? suyos.map((e) => e.mensaje).join(" ") : undefined}>
       <select id={id} name={nombre} defaultValue={valor === null || valor < 0 ? "" : String(valor)}>
@@ -172,7 +176,22 @@ export function FormularioConfigurador({
           {pinesSensor.map(([nombre, pin, etiqueta]) => (
             <Pin key={nombre} nombre={nombre} etiqueta={etiqueta} valor={pinSensor(c, pin)} errores={errores} />
           ))}
+          {IDS_SONDAS_SUELO.map((id, i) => (
+            <Pin
+              key={id}
+              nombre={`s${i + 1}`}
+              etiqueta={nombreSondaSuelo(id)}
+              valor={c.suelo?.[id] ?? null}
+              errores={errores}
+              vacio="No la lleva"
+              pines={PINES_ADC1}
+            />
+          ))}
         </div>
+        <p className="ayuda">
+          Las sondas de humedad del suelo son analógicas: solo valen los GPIO 32 a 36 y el 39. El 34 y el 35 no sirven para
+          otra cosa, así que son los primeros que conviene usar.
+        </p>
       </fieldset>
 
       <Boton type="submit">

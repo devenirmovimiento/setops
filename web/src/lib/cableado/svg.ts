@@ -26,7 +26,9 @@ import {
   type Esquema,
   type SalidaDeCaja,
   type Variante,
+  sondasDeSuelo,
 } from "./datos";
+import type { IdSondaSuelo } from "../api-estacion/suelo";
 import { type NombreColor, valorEn } from "../paleta";
 import { AVISO_PROPUESTA } from "./tabla";
 
@@ -172,6 +174,43 @@ const PISTA = 26; // del borde de una fila a su pista de cables
 const H_RELE = Y_BORNE + 2 * PASO_BORNE + 18; // un módulo de relé: IN, VCC y GND a la izquierda
 const X_BUS = 700; // recuadro del bus I²C, a la derecha de los sensores
 
+/** Una sonda de tres hilos con su resistencia: lo que la distingue de otra al dibujarla. */
+interface SondaDibujada {
+  /** Los `id` de sus componentes en el esquema. */
+  id: string;
+  resistencia: string;
+  /** De arriba abajo: el borne del ESP32 y el de la sonda. */
+  hilos: readonly (readonly [borneEsp: string, borneSonda: string])[];
+  /** Entre qué dos hilos va la resistencia. */
+  patas: readonly [number, number];
+  /** A qué altura de cada pata va su código, para que no tape el cable que cruza. */
+  codigos: readonly [number, number];
+}
+
+const SONDA_SUSTRATO: SondaDibujada = {
+  id: "sonda",
+  resistencia: "resistencia",
+  hilos: [
+    ["v3_sustrato", "vdd"],
+    ["sustrato", "dq"],
+    ["gnd_sustrato", "gnd"],
+  ],
+  patas: [0, 1],
+  codigos: [0.31, 0.54],
+};
+
+const sondaDeSuelo = (id: IdSondaSuelo): SondaDibujada => ({
+  id,
+  resistencia: `resistencia_${id}`,
+  hilos: [
+    [`v3_${id}`, "vcc"],
+    [id, "aout"],
+    [`gnd_${id}`, "gnd"],
+  ],
+  patas: [1, 2],
+  codigos: [0.6, 0.7],
+});
+
 function disponer(e: Esquema): { cajas: Caja[]; cables: Cable[]; alto: number; yNotas: number; ancho: number } {
   const cajas: Caja[] = [];
   const cables: Cable[] = [];
@@ -264,10 +303,12 @@ function disponer(e: Esquema): { cajas: Caja[]; cables: Cable[]; alto: number; y
   // Filas de las salidas: GPIO → MOSFET → carga, de izquierda a derecha. El +5 V (o +12 V)
   // de cada carga sube a una pista sobre su fila y va a su tronco; la fuente (S) de cada
   // MOSFET baja a una pista bajo su fila y va al tronco de GND.
-  // La sonda del sustrato va en una fila propia, la última: no lleva MOSFET ni toca los 5 V.
-  type Fila = { tipo: "salida"; salida: SalidaDeCaja } | { tipo: "sonda" };
+  // La sonda del sustrato y las de humedad del suelo van en filas propias, las últimas: no llevan
+  // MOSFET ni tocan los 5 V.
+  type Fila = { tipo: "salida"; salida: SalidaDeCaja } | { tipo: "sonda"; sonda: SondaDibujada };
   const filas: Fila[] = salidas.map((s) => ({ tipo: "salida", salida: s }));
-  if (e.configuracion.sonda) filas.push({ tipo: "sonda" });
+  if (e.configuracion.sonda) filas.push({ tipo: "sonda", sonda: SONDA_SUSTRATO });
+  for (const { id } of sondasDeSuelo(e.configuracion)) filas.push({ tipo: "sonda", sonda: sondaDeSuelo(id) });
   const H_SONDA = Y_BORNE + 2 * PASO_BORNE + 18;
   const Y_SONDA = 64; // la sonda, más abajo que la resistencia: sus cables pasan por debajo de ella
   const Y_MOSFET_PULSO = 102; // con el contacto del botón encima, el MOSFET del atomizador baja
@@ -370,29 +411,26 @@ function disponer(e: Esquema): { cajas: Caja[]; cables: Cable[]; alto: number; y
     }
   };
 
-  /** La sonda del sustrato con su resistencia, en su fila. */
-  const dibujarSonda = (top: number) => {
-    // Tres cables rectos del ESP32 a la sonda; la resistencia, encima, cuelga con un nudo
-    // del de 3,3 V y otro del de datos (este cruza el de 3,3 V sin tocarlo).
+  /** Una sonda con su resistencia, en su fila. */
+  const dibujarSonda = ({ id, resistencia, hilos, patas, codigos }: SondaDibujada, top: number) => {
+    // Tres cables rectos del ESP32 a la sonda; la resistencia, encima, cuelga con un nudo de
+    // cada uno de sus dos cables (y cruza los demás sin tocarlos).
     const yHilo = (k: number) => top + Y_SONDA + Y_BORNE + PASO_BORNE * k;
     const [xR1, xR2] = [X_MOSFET + 50, X_MOSFET + 110];
-    caja("resistencia", X_MOSFET, top, W_CAJA, H_SIMPLE, { r1: ["aba", 50], r2: ["aba", 110, "der"] });
-    caja("sonda", X_CARGA, top + Y_SONDA, W_CAJA, H_SONDA, {
-      vdd: ["izq", Y_BORNE],
-      dq: ["izq", Y_BORNE + PASO_BORNE],
-      gnd: ["izq", Y_BORNE + 2 * PASO_BORNE],
-    });
-    (
-      [
-        ["v3_sustrato", "vdd"],
-        ["sustrato", "dq"],
-        ["gnd_sustrato", "gnd"],
-      ] as const
-    ).forEach(([borneEsp, borneSonda], k) => {
+    caja(resistencia, X_MOSFET, top, W_CAJA, H_SIMPLE, { r1: ["aba", 50], r2: ["aba", 110, "der"] });
+    caja(
+      id,
+      X_CARGA,
+      top + Y_SONDA,
+      W_CAJA,
+      H_SONDA,
+      Object.fromEntries(hilos.map(([, borne], k): [string, DondeBorne] => [borne, ["izq", Y_BORNE + PASO_BORNE * k]])),
+    );
+    hilos.forEach(([borneEsp, borneSonda], k) => {
       bornesEsp[borneEsp] = ["der", yHilo(k) - Y_SENSORES];
       cable(
         `esp32.${borneEsp}`,
-        `sonda.${borneSonda}`,
+        `${id}.${borneSonda}`,
         [
           [X_SALIDA_ESP, yHilo(k)],
           [X_CARGA, yHilo(k)],
@@ -401,22 +439,22 @@ function disponer(e: Esquema): { cajas: Caja[]; cables: Cable[]; alto: number; y
       );
     });
     cable(
-      "esp32.v3_sustrato",
-      "resistencia.r1",
+      `esp32.${hilos[patas[0]][0]}`,
+      `${resistencia}.r1`,
       [
-        [xR1, yHilo(0)],
+        [xR1, yHilo(patas[0])],
         [xR1, top + H_SIMPLE],
       ],
-      [0, 0.31],
+      [0, codigos[0]],
     );
     cable(
-      "esp32.sustrato",
-      "resistencia.r2",
+      `esp32.${hilos[patas[1]][0]}`,
+      `${resistencia}.r2`,
       [
-        [xR2, yHilo(1)],
+        [xR2, yHilo(patas[1])],
         [xR2, top + H_SIMPLE],
       ],
-      [0, 0.54],
+      [0, codigos[1]],
     );
   };
 
@@ -424,7 +462,7 @@ function disponer(e: Esquema): { cajas: Caja[]; cables: Cable[]; alto: number; y
     const top = tops[i];
     const fin = top + altoFila(f);
     if (f.tipo === "sonda") {
-      dibujarSonda(top);
+      dibujarSonda(f.sonda, top);
       return;
     }
     const s = f.salida;

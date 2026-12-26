@@ -50,6 +50,10 @@
 // veredicto en su mitad del horario, así que la de un foco fundido sigue activa por la noche
 // hasta que se vuelva a medir luz, en vez de resolverse y saltar otra vez cada día.
 //
+// Suelo seco (`suelo_seco`, aviso, clave la sonda): la humedad del suelo de una sonda calibrada
+// baja de `sueloPct`; toca regar a mano. Se resuelve al pasarlo en `REARME_SUELO_PCT` puntos. Con
+// la sonda en fallo no hay veredicto: eso es un fallo de sensor, y lo que hubiera activo sigue.
+//
 // Vista y pospuesta (src/lib/centro-alertas.ts): lo que la persona hace con una alerta activa
 // en el centro de alertas. No cambian `estado`, que solo dice si la condición se cumple: una
 // pospuesta cuya condición desaparece se resuelve como cualquier otra, y al vencer el plazo
@@ -70,12 +74,14 @@
 // la placa sigue encendida y midiendo, y un sensor caído o una placa que se reinicia sola
 // conviene saberlo antes de volver a usar la caja.
 
+import { IDS_SONDAS_SUELO, esSondaSuelo } from "./api-estacion/suelo";
 import type { DatabaseSync } from "node:sqlite";
 import {
   CODIGO_SIN_AGUA,
   CODIGO_SIN_EFECTO,
   CODIGO_SIN_FLOTADOR,
   ORIGEN_BH1750,
+  humedadSueloMedida,
   ORIGEN_HORA,
   ORIGEN_HUMEDAD_MAXIMA,
   ORIGEN_RELLENADO,
@@ -148,6 +154,7 @@ export type ReglaAlerta =
   | "luz_cortada"
   | "luz_no_medida"
   | "luz_inesperada"
+  | "suelo_seco"
   | "mantenimiento";
 
 export type GravedadAlerta = "aviso" | "grave";
@@ -225,6 +232,10 @@ export interface ConfiguracionAlertas {
   luzMedidaMs: number | null;
   /** Lux a partir de los que se cuenta que hay luz (también en las horas de luz del día). */
   luzLux: number;
+  /** Espera del suelo seco. `null` = regla apagada. */
+  sueloMs: number | null;
+  /** Humedad del suelo (%) por debajo de la que se avisa de que toca regar. */
+  sueloPct: number;
 }
 
 export const ALERTAS_POR_DEFECTO: ConfiguracionAlertas = {
@@ -254,7 +265,12 @@ export const ALERTAS_POR_DEFECTO: ConfiguracionAlertas = {
   luzCortadaMs: 10 * 60_000,
   luzMedidaMs: 15 * 60_000,
   luzLux: LUX_CON_LUZ,
+  sueloMs: 30 * 60_000,
+  sueloPct: 30,
 };
+
+/** Puntos que tiene que pasar la humedad del suelo de su umbral para dar la alerta por resuelta. */
+const REARME_SUELO_PCT = 3;
 
 /** Ventana de la regla `reinicios_repetidos`. */
 export const VENTANA_REINICIOS_MS = 24 * 3_600_000;
@@ -362,6 +378,8 @@ export function configuracionAlertas(env: Entorno = process.env): { config: Conf
     luzCortadaMs: min("SETOPS_ALERTA_LUZ_CORTADA_MIN", d.luzCortadaMs),
     luzMedidaMs: min("SETOPS_ALERTA_LUZ_MEDIDA_MIN", d.luzMedidaMs),
     luzLux: numeroDe(env, "SETOPS_ALERTA_LUZ_LUX", d.luzLux, avisos, { minimo: 1 })!,
+    sueloMs: min("SETOPS_ALERTA_SUELO_MIN", d.sueloMs),
+    sueloPct: numeroDe(env, "SETOPS_ALERTA_SUELO_PCT", d.sueloPct, avisos, { minimo: 1 })!,
   };
   return { config, avisos };
 }
@@ -664,6 +682,8 @@ export class MotorAlertas {
       case "luz_no_medida":
       case "luz_inesperada":
         return c.luzMedidaMs;
+      case "suelo_seco":
+        return c.sueloMs;
       // Sin espera: el umbral ya es de horas o días. Cada tipo sin umbral no da condición.
       case "mantenimiento":
         return 0;
@@ -855,6 +875,8 @@ export class MotorAlertas {
     const condiciones: Condicion[] = [];
     /** Reglas de las que hay veredicto en esta vuelta; las demás se quedan como estén. */
     const evaluadas = new Set<string>();
+    /** `regla|clave` de lo que no se puede decir nada aunque haya veredicto del resto de su regla. */
+    const sinVeredicto = new Set<string>();
     const apagada = (regla: ReglaAlerta) => {
       if (this.espera(regla) !== null) return false;
       evaluadas.add(regla); // Una regla apagada resuelve lo que hubiera activo de ella.
@@ -935,20 +957,23 @@ export class MotorAlertas {
         // Un actuador «sin efecto» no es un sensor caído: fuera de servicio no avisa. Tampoco
         // el depósito sin agua de una caja que no se está usando, ni la bomba sin flotador.
         if (fuera && (f.codigo === CODIGO_SIN_EFECTO || f.codigo === CODIGO_SIN_AGUA || f.codigo === CODIGO_SIN_FLOTADOR)) continue;
-        // La sonda del sustrato y el sensor de luz solo informan: que fallen no deja la caja sin
+        // La sonda del sustrato, el sensor de luz y las sondas de suelo solo informan: que fallen no deja la caja sin
         // control. Un máximo que no baja ventilando tampoco es una avería: es que el aire de fuera no ayuda.
         const deSustrato = f.sensor === ORIGEN_SUSTRATO;
         const deLuz = f.sensor === ORIGEN_BH1750;
+        const deSuelo = esSondaSuelo(f.sensor);
         const deMaximo = esFalloDeMaximo(f);
         condiciones.push({
           regla: "fallo_sensor",
           clave: f.sensor,
-          gravedad: deSustrato || deLuz || deMaximo ? "aviso" : "grave",
+          gravedad: deSustrato || deLuz || deSuelo || deMaximo ? "aviso" : "grave",
           titulo:
             deSustrato
               ? "fallo de la sonda del sustrato"
               : deLuz
               ? "fallo del sensor de luz"
+              : deSuelo
+              ? `fallo de la ${nombreOrigenFallo(f.sensor).toLowerCase()}`
               : deMaximo
               ? `ventilar no baja la ${f.sensor === ORIGEN_HUMEDAD_MAXIMA ? "humedad" : "temperatura"}`
               : f.codigo === CODIGO_SIN_EFECTO
@@ -1181,6 +1206,28 @@ export class MotorAlertas {
       }
     }
 
+    // Toca regar a mano. Fuera de servicio, o sin sonda (o sin calibrar), lo activo se resuelve.
+    if (!apagada("suelo_seco") && hayDatos) {
+      evaluadas.add("suelo_seco");
+      for (const id of fuera ? [] : IDS_SONDAS_SUELO) {
+        const sonda = estado.sensores[id];
+        if (!sonda?.calibrada) continue;
+        const pct = humedadSueloMedida(estado, id);
+        if (pct !== null && pct < this.config.sueloPct) {
+          const cual = estado.sensores.suelo_1 && estado.sensores.suelo_2 ? ` de la sonda ${id === "suelo_1" ? 1 : 2}` : "";
+          condiciones.push({
+            regla: "suelo_seco",
+            clave: id,
+            gravedad: "aviso",
+            titulo: `suelo seco${cual}: toca regar`,
+            mensaje: `La humedad del suelo${cual} es del ${n(pct, 0)} %, por debajo del ${n(this.config.sueloPct, 0)} %: riega a mano`,
+          });
+        } else if (pct === null || pct < this.config.sueloPct + REARME_SUELO_PCT) {
+          sinVeredicto.add(`suelo_seco|${id}`);
+        }
+      }
+    }
+
     for (const regla of REGLAS_DE_LECTURAS) apagada(regla);
     if (hayDatos) {
       const veredicto = this.anomaliasDeLecturas(db, estacion.id, fuera, ahora);
@@ -1241,6 +1288,7 @@ export class MotorAlertas {
 
     for (const a of activas) {
       if (!evaluadas.has(a.regla) || cumplidas.has(`${prefijo}${a.regla}|${a.clave}`)) continue;
+      if (sinVeredicto.has(`${a.regla}|${a.clave}`) && !calladas.has(a.regla)) continue;
       db.prepare(
         `UPDATE alertas SET estado = 'resuelta', resuelta_en = ?, aviso_pendiente = 'resuelta', aviso_desde = ?,
                             canales_hechos = NULL, pospuesta_hasta = NULL, pospuesta_en = NULL, silenciada = 0

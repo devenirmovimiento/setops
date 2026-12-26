@@ -5,6 +5,7 @@
 // preguntarle, si una salida admite PWM. Si cambia una regla, cambia en los tres sitios.
 
 import { VENTILADOR_POTENCIA_MAXIMA_PCT } from "./ajustes";
+import { IDS_SONDAS_SUELO, PINES_ADC1, esSondaSuelo, type IdSondaSuelo } from "./suelo";
 import {
   CAPACIDADES,
   CONMUTADORES,
@@ -219,7 +220,7 @@ export function motivoPin(tipo: Exclude<TipoPin, "libre">): string {
     case "reservado":
       return "es un pin reservado de la placa (arranque, puerto serie o memoria flash): 0, 1, 2, 3, 5, 6 a 11, 12 y 15 no se usan";
     case "solo_entrada":
-      return "los GPIO 34 a 39 son solo de entrada y no tienen resistencias internas: no valen para una salida, el flotador, la sonda ni el bus I2C";
+      return "los GPIO 34 a 39 son solo de entrada y no tienen resistencias internas: no valen para una salida, el flotador, la sonda del sustrato ni el bus I2C (sí para una sonda de humedad del suelo)";
   }
 }
 
@@ -231,6 +232,7 @@ export const IDS_PROHIBIDOS = [
   "deposito",
   "sustrato",
   "bh1750",
+  ...IDS_SONDAS_SUELO,
   "composicion",
   "hora",
   "rellenado",
@@ -242,7 +244,7 @@ export const IDS_PROHIBIDOS = [
 
 export const MOTIVO_ID =
   "debe empezar por una letra minúscula y seguir con 1 a 15 minúsculas, cifras o _, sin repetir el de otra " +
-  "salida ni usar un nombre de la API (sht45, scd40, bus, deposito, sustrato, bh1750, composicion, hora, rellenado ni " +
+  "salida ni usar un nombre de la API (sht45, scd40, bus, deposito, sustrato, bh1750, suelo_1, suelo_2, composicion, hora, rellenado ni " +
   "las columnas del historial)";
 
 const FORMA_ID = /^[a-z][a-z0-9_]{1,15}$/;
@@ -335,7 +337,16 @@ export interface ModeloComposicion {
   piezasAusentes?: boolean;
   /** La caja lleva el SCD40. Solo cuenta con `piezasAusentes`; si falta, lo lleva. */
   scd40Instalado?: boolean;
+  /**
+   * El GPIO de cada sonda de humedad del suelo (`null`, la caja no la lleva). Solo en una
+   * estación con la capacidad `suelo`; sin ella falta.
+   */
+  suelo?: PinesSuelo;
 }
+
+/** El pin de cada sonda de humedad del suelo, en el orden de `IDS_SONDAS_SUELO`. */
+export type PinesSuelo = Record<IdSondaSuelo, number | null>;
+export const SIN_SONDAS_SUELO: PinesSuelo = { suelo_1: null, suelo_2: null };
 
 /** Si el modelo dice que la caja lleva el SCD40 (sin `piezasAusentes`, siempre). */
 export function llevaScd40(m: Pick<ModeloComposicion, "piezasAusentes" | "scd40Instalado">): boolean {
@@ -389,6 +400,7 @@ export function modeloDeEstacion(c: ComposicionEstacion): ModeloComposicion {
   const scd40 = c.sensores?.scd40;
   return {
     ...(scd40 ? { piezasAusentes: true, scd40Instalado: scd40.instalado } : {}),
+    ...(c.sensores?.suelo_1 ? { suelo: { suelo_1: c.sensores.suelo_1.pin, suelo_2: c.sensores.suelo_2?.pin ?? null } } : {}),
     salidas: Object.entries(c.salidas).map(([id, s]) => ({
       id,
       funcion: funcionDe(id, s.funcion) ?? "humedad",
@@ -411,6 +423,8 @@ export function modeloDeEstacion(c: ComposicionEstacion): ModeloComposicion {
 export interface UsoPin {
   campo: string;
   pin: number;
+  /** Entrada analógica (una sonda de humedad del suelo): solo vale un pin del ADC1. */
+  analogico?: boolean;
 }
 
 /**
@@ -428,15 +442,28 @@ export function usosPin(m: ModeloComposicion): UsoPin[] {
   usos.push({ campo: "sensores.sustrato.pin", pin: m.sustrato });
   usos.push({ campo: "i2c.sda", pin: m.sda });
   usos.push({ campo: "i2c.scl", pin: m.scl });
+  for (const id of IDS_SONDAS_SUELO) {
+    const pin = m.suelo?.[id] ?? null;
+    if (pin !== null) usos.push({ campo: `sensores.${id}.pin`, pin, analogico: true });
+  }
   return usos;
 }
 
-/** Todos tienen que ser libres y distintos (`validar_usos_pin`). */
+/** Motivo del firmware para una sonda analógica en un pin que no es del ADC1. */
+export const MOTIVO_ADC1 =
+  "una sonda analógica va en un pin del ADC1: 32, 33, 34, 35, 36 o 39 (los demás no miden con la WiFi encendida)";
+
+/** Todos tienen que valer para su uso y ser distintos (`validar_usos_pin`). */
 export function validarUsosPin(usos: readonly UsoPin[]): DetalleError[] {
   const errores: DetalleError[] = [];
   usos.forEach((uso, i) => {
     const tipo = tipoPin(uso.pin);
-    if (tipo !== "libre") {
+    if (uso.analogico) {
+      if (!(PINES_ADC1 as readonly number[]).includes(uso.pin)) {
+        errores.push({ campo: uso.campo, motivo: MOTIVO_ADC1 });
+        return;
+      }
+    } else if (tipo !== "libre") {
       errores.push({ campo: uso.campo, motivo: motivoPin(tipo) });
       return;
     }
@@ -548,6 +575,8 @@ export interface AlcanceComposicion {
   ausentes?: boolean;
   /** Capacidad `luz_regulable`: `pide_pwm` y `calienta` en las salidas. */
   regulables?: boolean;
+  /** Capacidad `suelo`: `sensores.suelo_1.pin` y `sensores.suelo_2.pin`. */
+  suelo?: boolean;
 }
 
 /** Motivo del firmware para una bomba de rellenado sin el flotador del depósito. */
@@ -596,6 +625,7 @@ export function combinarModelo(actual: ModeloComposicion, cuerpo: unknown, alcan
   const nueva: ModeloComposicion = { ...actual, salidas: actual.salidas.map((s) => ({ ...s })) };
   const ausentes = alcance.ausentes === true;
   if (ausentes) nueva.piezasAusentes = true;
+  if (alcance.suelo) nueva.suelo = { ...(actual.suelo ?? SIN_SONDAS_SUELO) };
   const grupos = alcance.pines ? ["salidas", "sensores", "i2c"] : ["salidas"];
   let hayAlgo = false;
   for (const clave of Object.keys(cuerpo)) {
@@ -709,8 +739,16 @@ export function combinarModelo(actual: ModeloComposicion, cuerpo: unknown, alcan
           }
           continue;
         }
-        if (nombre !== "deposito" && nombre !== "sustrato") {
-          errores.push({ campo, motivo: ausentes ? "sensor desconocido: deposito, sustrato o scd40" : "sensor desconocido: deposito o sustrato" });
+        const sonda = alcance.suelo && esSondaSuelo(nombre) ? nombre : null;
+        if (nombre !== "deposito" && nombre !== "sustrato" && !sonda) {
+          errores.push({
+            campo,
+            motivo: alcance.suelo
+              ? "sensor desconocido: deposito, sustrato, scd40, suelo_1 o suelo_2"
+              : ausentes
+                ? "sensor desconocido: deposito, sustrato o scd40"
+                : "sensor desconocido: deposito o sustrato",
+          });
           continue;
         }
         if (!esObjetoPlano(datos)) {
@@ -723,8 +761,10 @@ export function combinarModelo(actual: ModeloComposicion, cuerpo: unknown, alcan
             errores.push({ campo: ruta, motivo: "campo desconocido" });
             continue;
           }
-          const p = leerPinApi(valor, ruta, false, errores);
-          if (typeof p === "number") nueva[nombre] = p;
+          const p = leerPinApi(valor, ruta, sonda !== null, errores);
+          if (p === undefined) continue;
+          if (sonda) nueva.suelo![sonda] = p;
+          else if (p !== null) nueva[nombre as "deposito" | "sustrato"] = p;
         }
       }
     }
@@ -784,7 +824,8 @@ export function mismoModelo(a: ModeloComposicion, b: ModeloComposicion): boolean
     a.sustrato === b.sustrato &&
     a.sda === b.sda &&
     a.scl === b.scl &&
-    llevaScd40(a) === llevaScd40(b)
+    llevaScd40(a) === llevaScd40(b) &&
+    IDS_SONDAS_SUELO.every((id) => (a.suelo?.[id] ?? null) === (b.suelo?.[id] ?? null))
   );
 }
 
@@ -828,6 +869,10 @@ export function cambioDeModelo(actual: ModeloComposicion, deseado: ModeloComposi
   if (actual.deposito !== deseado.deposito) sensores.deposito = { pin: deseado.deposito };
   if (actual.sustrato !== deseado.sustrato) sensores.sustrato = { pin: deseado.sustrato };
   if (deseado.piezasAusentes && llevaScd40(actual) !== llevaScd40(deseado)) sensores.scd40 = { instalado: llevaScd40(deseado) };
+  for (const id of IDS_SONDAS_SUELO) {
+    const pin = deseado.suelo?.[id] ?? null;
+    if (deseado.suelo && (actual.suelo?.[id] ?? null) !== pin) sensores[id] = { pin };
+  }
   if (Object.keys(sensores).length > 0) cuerpo.sensores = sensores;
   const i2c: NonNullable<CambioComposicion["i2c"]> = {};
   if (actual.sda !== deseado.sda) i2c.sda = deseado.sda;
@@ -873,6 +918,7 @@ export function modeloAJson(
       deposito: { pin: m.deposito },
       sustrato: { pin: m.sustrato },
       ...(m.piezasAusentes ? { scd40: { instalado: llevaScd40(m) } } : {}),
+      ...(m.suelo ? { suelo_1: { pin: m.suelo.suelo_1 }, suelo_2: { pin: m.suelo.suelo_2 } } : {}),
     },
     i2c: { sda: m.sda, scl: m.scl },
     limites: { salidas: MAX_SALIDAS, pwm: MAX_PWM },
@@ -908,7 +954,13 @@ export function modeloParaGuardar(m: ModeloComposicion) {
       ...pide(s),
       ...(s.calienta ? { calienta: true } : {}),
     })),
-    sensores: { deposito: m.deposito, sustrato: m.sustrato, sda: m.sda, scl: m.scl },
+    sensores: {
+      deposito: m.deposito,
+      sustrato: m.sustrato,
+      sda: m.sda,
+      scl: m.scl,
+      ...Object.fromEntries(IDS_SONDAS_SUELO.flatMap((id) => (typeof m.suelo?.[id] === "number" ? [[id, m.suelo[id]]] : []))),
+    },
     ...(ausentes.length > 0 ? { ausentes } : {}),
   };
 }
@@ -922,7 +974,7 @@ export function modeloParaGuardar(m: ModeloComposicion) {
  * del ajuste `calentador_instalado` si hay calentador, que la composición guardada no dice: si
  * con él instalado su pin choca con otro (lo activó un firmware anterior), no vale. Sin ese
  * argumento `ausentes` se ignora, como hace un firmware anterior: todo instalado. Lo mismo con
- * `regulables` a `false` y `pide_pwm` y `calienta`.
+ * `regulables` a `false` y `pide_pwm` y `calienta`. Con `conSuelo`, los pines de las sondas de suelo.
  */
 export function leerModeloGuardado(
   v: unknown,
@@ -930,6 +982,7 @@ export function leerModeloGuardado(
   funciones: readonly string[] = FUNCIONES_BASICAS,
   piezasAusentes?: { calentadorInstalado: boolean },
   regulables = true,
+  conSuelo = false,
 ): ModeloComposicion | null {
   const conmutadores = leerComposicionGuardada(v);
   if (!conmutadores) return null;
@@ -992,6 +1045,15 @@ export function leerModeloGuardado(
       if (p === undefined) continue;
       if (!entero(p)) return null;
       m[k] = p;
+    }
+    if (conSuelo) {
+      m.suelo = { ...SIN_SONDAS_SUELO };
+      for (const id of IDS_SONDAS_SUELO) {
+        const p = o.sensores[id];
+        if (p === undefined || p === null) continue;
+        if (!entero(p)) return null;
+        m.suelo[id] = p;
+      }
     }
   }
   if (piezasAusentes && o.ausentes !== undefined && o.ausentes !== null) {

@@ -19,6 +19,7 @@
 // uso.
 
 import type { DatabaseSync } from "node:sqlite";
+import { IDS_SONDAS_SUELO } from "./api-estacion/suelo";
 import type { EstadoEstacion } from "./api-estacion/tipos";
 import { piezaCatalogo, PIEZAS_SENSOR } from "./componentes/catalogo";
 import { fotoVista, leerPiezas } from "./composicion";
@@ -96,6 +97,8 @@ export function montajeDe(estacionId: number, opcionales: Opcionales = {}, db: D
     }
     if (lleva) sumar(claveDePieza(pieza));
   }
+  // Las sondas de humedad del suelo, por su pin en la composición.
+  for (const id of IDS_SONDAS_SUELO) if (typeof foto[id]?.pin === "number") sumar(claveDePieza("sonda-suelo"));
   for (const p of piezas) {
     if (p.rol === "sensor" || p.pieza === null || !piezaCatalogo(p.pieza)) continue;
     if (foto[p.elemento]?.instalada === false) continue;

@@ -34,6 +34,7 @@ import { listarGraficasGuardadas } from "./graficas-guardadas";
 import { RECETAS_PREDEFINIDAS, anclaReceta } from "./recetas";
 import { enlaceAnotacion, enlaceAnotar, enlaceNuevoCultivo } from "./secciones-cultivo";
 import { PAGINAS_ESTACION, SECCIONES_ESTACION, paginaDeSeccion, rutaPagina, rutaSeccion, seccionesDe } from "./secciones-estacion";
+import { recolector } from "./recolector";
 import { seccionesPresentes } from "./secciones-presentes";
 import { GRUPOS_AJUSTES } from "./secciones-web";
 import { TIPOS_TAREA, enlaceTarea, type TipoTarea } from "./tareas-formato";
@@ -237,7 +238,7 @@ export function buscar(consulta: unknown, opciones: OpcionesBusqueda = {}, db: D
   // y sus palabras clave; ningún valor de la estación.
   if (hayConsulta) {
     const tiene = new Map(
-      estaciones.map((e) => [e.id, new Set<string>(seccionesDe(seccionesPresentes(e, false)).map((x) => x.id))] as const),
+      estaciones.map((e) => [e.id, new Set<string>(seccionesDe(seccionesPresentes(e, false, recolector().vivo(e.id)?.estado)).map((x) => x.id))] as const),
     );
     const ajustes: (Omit<ResultadoBusqueda, "tipo"> & { claves: string })[] = [
       ...AJUSTES_ESTACION.flatMap((a) => {

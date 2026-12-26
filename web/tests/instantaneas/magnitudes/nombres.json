@@ -109,6 +109,32 @@
       "extremos": "luz_lux"
     },
     {
+      "id": "suelo_1",
+      "corto": "Suelo",
+      "titulo": "Humedad del suelo",
+      "unidad": "%",
+      "decimales": 1,
+      "minimoRango": 10,
+      "columna": "suelo_1_pct",
+      "consigna": {
+        "tipo": "ninguna"
+      },
+      "extremos": "suelo_1_pct"
+    },
+    {
+      "id": "suelo_2",
+      "corto": "Suelo 2",
+      "titulo": "Humedad del suelo 2",
+      "unidad": "%",
+      "decimales": 1,
+      "minimoRango": 10,
+      "columna": "suelo_2_pct",
+      "consigna": {
+        "tipo": "ninguna"
+      },
+      "extremos": "suelo_2_pct"
+    },
+    {
       "id": "atomizador_a",
       "corto": "Atomizador A",
       "titulo": "Actividad del atomizador A",
@@ -233,6 +259,26 @@
       "consigna": false,
       "minimo": 0,
       "maximo": 54613
+    },
+    {
+      "id": "suelo_1",
+      "nombre": "Humedad del suelo",
+      "unidad": "%",
+      "decimales": 0,
+      "margen": 2,
+      "consigna": false,
+      "minimo": 0,
+      "maximo": 100
+    },
+    {
+      "id": "suelo_2",
+      "nombre": "Humedad del suelo 2",
+      "unidad": "%",
+      "decimales": 0,
+      "margen": 2,
+      "consigna": false,
+      "minimo": 0,
+      "maximo": 100
     }
   ]
 }

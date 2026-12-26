@@ -20,8 +20,10 @@ import {
   type AlcanceComposicion,
   type Composicion,
   type ModeloComposicion,
+  type PinesSuelo,
   type SalidaModelo,
 } from "@/lib/api-estacion/composicion";
+import { PINES_ADC1, type IdSondaSuelo } from "@/lib/api-estacion/suelo";
 import {
   CAPACIDADES,
   IDS_ACTUADOR,
@@ -210,6 +212,8 @@ export interface ValoresCompletos {
   sustrato: number;
   sda: number;
   scl: number;
+  /** El GPIO de cada sonda de humedad del suelo; `null`, no la lleva. Sin la capacidad `suelo`, falta. */
+  suelo?: PinesSuelo;
   nueva: ValorSalidaNueva;
   /**
    * La estación deja declarar piezas que no lleva (capacidad `piezas_ausentes`): cada una de
@@ -271,6 +275,7 @@ export function valoresCompletosDesde(c: ComposicionEstacion, piezas: readonly P
     sustrato: m.sustrato,
     sda: m.sda,
     scl: m.scl,
+    ...(m.suelo ? { suelo: { ...m.suelo } } : {}),
     nueva: { ...NUEVA_VACIA },
     ausentes: m.piezasAusentes === true,
     scd40: llevaScd40(m),
@@ -318,6 +323,7 @@ export function modeloDeValores(v: ValoresCompletos): ModeloComposicion {
     sda: v.sda,
     scl: v.scl,
     ...(v.ausentes ? { piezasAusentes: true, scd40Instalado: v.scd40 } : {}),
+    ...(v.suelo ? { suelo: { ...v.suelo } } : {}),
   };
 }
 
@@ -353,6 +359,8 @@ export function alcanceDe(
     // capacidades guardadas pueden ser de antes de actualizar el firmware).
     ...(caps.includes(CAPACIDADES.piezas_ausentes) || c?.sensores?.scd40 !== undefined ? { ausentes: true } : {}),
     ...(caps.includes(CAPACIDADES.luz_regulable) || c?.salidas?.ventilador?.pide_pwm !== undefined ? { regulables: true } : {}),
+    // Los pines de las sondas de suelo los trae la propia composición, aunque no lleve ninguna.
+    ...(c?.sensores?.suelo_1 !== undefined ? { suelo: true } : {}),
     // La bomba de rellenado exige el flotador: solo se comprueba si se sabe el ajuste.
     ...(depositoSensor !== undefined ? { depositoSensor } : {}),
   };
@@ -395,10 +403,25 @@ export function pinesElegibles(
   return [...candidatos].filter((p) => !usados.has(p) && tipoPin(p) === "libre").sort((a, b) => a - b);
 }
 
+/**
+ * Los GPIO para una sonda de humedad del suelo: los del ADC1 que no usa otra cosa en lo editado.
+ * No salen de `pines.libres_salida` de la placa, que no cuenta los de solo entrada.
+ */
+export function pinesElegiblesSuelo(propio: number | null, v: ValoresCompletos): number[] {
+  const usados = new Set(usosPin(modeloDeValores(v)).map((u) => u.pin));
+  if (propio !== null) usados.delete(propio);
+  return PINES_ADC1.filter((p) => !usados.has(p));
+}
+
 function pinDe(datos: FormData, nombre: string): number | undefined {
   const v = datos.get(nombre);
   if (typeof v !== "string" || !/^\d{1,2}$/.test(v)) return undefined;
   return Number(v);
+}
+
+function sueloDe(datos: FormData, id: IdSondaSuelo, actual: PinesSuelo): number | null {
+  const nombre = `pin_${id}`;
+  return datos.get(nombre) === "" ? null : (pinDe(datos, nombre) ?? actual[id]);
 }
 
 /** Lo enviado en el formulario completo: el modelo pedido y las piezas, sobre lo que hay. */
@@ -412,7 +435,7 @@ export interface FormularioCompletoLeido {
  * lo que no venga se queda como está. Por salida, `conmutador_<id>` y `bajo_<id>` (como el
  * formulario de antes) y, si vienen, `pieza_<id>`, `carga_<id>`, `modelo_<id>`, `pin_<id>`,
  * `pulso_<id>` (vacío = sin pulso), `instalada_<id>` y `quitar_<id>`; `pin_deposito`,
- * `pin_sustrato`, `pin_sda`, `pin_scl`; y la nueva en `nueva_id`, `nueva_funcion`,
+ * `pin_sustrato`, `pin_sda`, `pin_scl`, `pin_suelo_1` y `pin_suelo_2` (vacío = no la lleva); y la nueva en `nueva_id`, `nueva_funcion`,
  * `nueva_pin`, `nueva_carga`, `nueva_pieza` y `nueva_conmutador`. `null` si un conmutador no
  * es de los conocidos. `pide_pwm_<id>` y `calienta_<id>` (y `nueva_pide_pwm` y
  * `nueva_calienta`) se leen solo si viene su `hay_…`.
@@ -487,6 +510,7 @@ export function leerFormularioCompleto(datos: FormData, actual: ModeloComposicio
             scd40Instalado: datos.has("hay_scd40") ? datos.get("scd40_instalado") !== null : llevaScd40(actual),
           }
         : {}),
+      ...(actual.suelo ? { suelo: { suelo_1: sueloDe(datos, "suelo_1", actual.suelo), suelo_2: sueloDe(datos, "suelo_2", actual.suelo) } } : {}),
     },
     piezas,
   };
@@ -509,6 +533,8 @@ export function textoDetalle(d: DetalleError): string {
   const nombres: Record<string, string> = {
     "sensores.deposito.pin": "Flotador del depósito",
     "sensores.sustrato.pin": "Sonda del sustrato",
+    "sensores.suelo_1.pin": "Sonda de humedad del suelo 1",
+    "sensores.suelo_2.pin": "Sonda de humedad del suelo 2",
     "sensores.scd40.instalado": "Sensor de CO₂ (SCD40)",
     "i2c.sda": "SDA del bus I²C",
     "i2c.scl": "SCL del bus I²C",

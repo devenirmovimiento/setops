@@ -122,7 +122,7 @@ const SIN_VALOR_EN_VIVO = ["micelio"];
 describe("todas las del registro salen fuera", () => {
   const db = abrirBaseDeDatos(":memory:");
   const columnasDe = (tabla: string) => (db.prepare(`SELECT name FROM pragma_table_info('${tabla}')`).all() as { name: string }[]).map((c) => c.name);
-  const estado = new EstacionSimulada({ nombre: "caja1", sondaSustrato: true, sensorLuz: true }).estado() as EstadoEstacion;
+  const estado = new EstacionSimulada({ nombre: "caja1", sondaSustrato: true, sensorLuz: true, sondasSuelo: { suelo_1: 34, suelo_2: 35 } }).estado() as EstadoEstacion;
 
   it("en la base: su columna en `lecturas` y su resumen en `lecturas_hora`", () => {
     const minuto = columnasDe("lecturas");
@@ -159,7 +159,7 @@ describe("todas las del registro salen fuera", () => {
     expect(CLAVES_MAGNITUD.filter((c) => definicion(c).api === null)).toEqual(SIN_VALOR_EN_VIVO);
     expect(CLAVES_MAGNITUD.filter((c) => definicion(c).homeAssistant === null)).toEqual(SIN_VALOR_EN_VIVO);
     const valores = valoresEnVivo(estado);
-    const entidades = entidadesDeEstacion({ id: 1, mac: "", nombre: "Caja", actuadores: [], sustrato: true, sensorLuz: true, deposito: false, conocido: true });
+    const entidades = entidadesDeEstacion({ id: 1, mac: "", nombre: "Caja", actuadores: [], sustrato: true, sensorLuz: true, sondasSuelo: ["suelo_1", "suelo_2"], deposito: false, conocido: true });
     for (const c of CLAVES_MAGNITUD.filter((c) => !SIN_VALOR_EN_VIVO.includes(c))) {
       expect(valores[c as ClaveEnVivo], c).toEqual(expect.any(Number));
       const { homeAssistant, unidad } = definicion(c);
@@ -203,6 +203,13 @@ describe("una caja sin el sensor de una magnitud no la enseña", () => {
     expect(llevaMagnitud(estado({ sensorLuz: true }), "luz")).toBe(true);
     expect(llevaMagnitud(estado({}), "luz")).toBe(false);
     expect(llevaMagnitud(estado({ sensorLuz: true, sinBh1750: true }), "luz")).toBe(false);
+  });
+
+  it("cada sonda de humedad del suelo, por separado", () => {
+    const una = estado({ sondasSuelo: { suelo_1: 34 } });
+    expect([llevaMagnitud(una, "suelo_1"), llevaMagnitud(una, "suelo_2")]).toEqual([true, false]);
+    expect(llevaMagnitud(estado({}), "suelo_1")).toBe(false);
+    expect(llevaMagnitud(estado({ sondasSuelo: { suelo_1: 34 }, sinSuelo: true }), "suelo_1")).toBe(false);
   });
 
   it("en un periodo pasado, solo si no hay datos de cuando lo llevaba", () => {

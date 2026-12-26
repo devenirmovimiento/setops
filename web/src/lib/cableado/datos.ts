@@ -14,6 +14,8 @@
 // la tabla de pines de docs/hardware.md. Refleja su sección «Etapa de potencia y
 // alimentación»: si cambia una, cambia la otra.
 
+import type { PinesSuelo } from "@/lib/api-estacion/composicion";
+import { IDS_SONDAS_SUELO, type IdSondaSuelo } from "@/lib/api-estacion/suelo";
 import { IDS_ACTUADOR, nombreSalida, type Conmutador, type FuncionConocida } from "@/lib/api-estacion/tipos";
 import { piezaCarga, type PiezaCarga } from "@/lib/componentes/catalogo";
 import { textoFuente, textoFusible, presupuestoDe } from "./corriente";
@@ -179,6 +181,8 @@ export interface Configuracion {
    * `piezas_ausentes`, firmware 0.31.0); si falta, la caja lo lleva. El SHT45 va siempre.
    */
   scd40?: boolean;
+  /** GPIO de cada sonda de humedad del suelo (`null`, no la lleva). Si falta, ninguna. */
+  suelo?: PinesSuelo;
   /** GPIO del bus y de los sensores opcionales cuando no son los de fábrica (`GPIO`). */
   pines?: Partial<Record<PinSensor, number>>;
 }
@@ -205,6 +209,8 @@ export interface ConfiguracionFija {
   sonda: boolean;
   /** `false` en una caja declarada sin SCD40; si falta, lo lleva. */
   scd40?: boolean;
+  /** GPIO de cada sonda de humedad del suelo; si falta, ninguna. */
+  suelo?: PinesSuelo;
   /** GPIO de cada pin cuando no es el de fábrica (`GPIO`). */
   pines?: Partial<Record<NombrePin, number>>;
 }
@@ -319,6 +325,7 @@ export function configuracionDeFija(c: ConfiguracionFija): Configuracion {
     flotador: c.flotador,
     sonda: c.sonda,
     ...(c.scd40 === false ? { scd40: false } : {}),
+    ...(c.suelo ? { suelo: c.suelo } : {}),
     ...(Object.keys(pines).length > 0 ? { pines } : {}),
   };
 }
@@ -326,6 +333,14 @@ export function configuracionDeFija(c: ConfiguracionFija): Configuracion {
 /** La caja lleva el sensor de CO₂ (SCD40): siempre, salvo que se declare sin él. */
 export function conScd40(c: Pick<Configuracion, "scd40">): boolean {
   return c.scd40 !== false;
+}
+
+/** Las sondas de humedad del suelo que lleva la caja, con su GPIO. */
+export function sondasDeSuelo(c: Pick<Configuracion, "suelo">): { id: IdSondaSuelo; n: number; pin: number }[] {
+  return IDS_SONDAS_SUELO.flatMap((id, i) => {
+    const pin = c.suelo?.[id] ?? null;
+    return pin === null ? [] : [{ id, n: i + 1, pin }];
+  });
 }
 
 function esFija(c: Configuracion | ConfiguracionFija): c is ConfiguracionFija {
@@ -1031,6 +1046,81 @@ export function esquemaDe(entrada: Configuracion | ConfiguracionFija): Esquema {
         cable: "amarillo",
         etiqueta: "R-DQ",
         nota: "La otra pata, al hilo de datos, cerca del ESP32. Algunos módulos con bornera ya la traen: entonces sobra.",
+      },
+    );
+  }
+
+  // Sondas opcionales de humedad del suelo: capacitivas y analógicas, a 3,3 V, cada una con una
+  // resistencia de 1 MΩ de la señal a masa, para que un cable suelto se lea 0 V y salga en fallo.
+  for (const { id, n, pin } of sondasDeSuelo(configuracion)) {
+    bornesEsp.push(
+      { id: `v3_${id}`, rotulo: "3V3" },
+      { id, rotulo: `GPIO ${pin} (ADC1)`, gpio: pin },
+      { id: `gnd_${id}`, rotulo: "GND" },
+    );
+    componentes.push(
+      {
+        id: `resistencia_${id}`,
+        tipo: "resistencia",
+        nombre: "Resistencia",
+        detalle: "1 MΩ, entre señal y GND",
+        bornes: [
+          { id: "r1", rotulo: "1" },
+          { id: "r2", rotulo: "2" },
+        ],
+      },
+      {
+        id,
+        tipo: "sonda",
+        nombre: `Humedad del suelo ${n}`,
+        detalle: "sonda capacitiva v1.2",
+        bornes: [
+          { id: "vcc", rotulo: "VCC (3,3 V)" },
+          { id: "aout", rotulo: "AOUT (señal)" },
+          { id: "gnd", rotulo: "GND" },
+        ],
+      },
+    );
+    conexiones.push(
+      {
+        de: `esp32.v3_${id}`,
+        a: `${id}.vcc`,
+        red: "3v3",
+        cable: "naranja",
+        etiqueta: `3V3-H${n}`,
+        nota: "A 3,3 V, nunca a 5 V: su salida analógica entra directa en el ESP32.",
+      },
+      {
+        de: `esp32.${id}`,
+        a: `${id}.aout`,
+        red: "dato",
+        cable: "amarillo",
+        etiqueta: `AO-${n}`,
+        nota: "Señal analógica: solo vale un pin del ADC1 (32 a 36 y 39). Cable corto, lejos de los de las cargas.",
+      },
+      {
+        de: `esp32.gnd_${id}`,
+        a: `${id}.gnd`,
+        red: "gnd",
+        cable: "negro",
+        etiqueta: `GND-H${n}`,
+        nota: "A un GND del ESP32.",
+      },
+      {
+        de: `esp32.${id}`,
+        a: `resistencia_${id}.r1`,
+        red: "dato",
+        cable: "amarillo",
+        etiqueta: `R-AO${n}`,
+        nota: "Una pata de la resistencia de 1 MΩ a la señal, junto al ESP32. No tiene polaridad.",
+      },
+      {
+        de: `esp32.gnd_${id}`,
+        a: `resistencia_${id}.r2`,
+        red: "gnd",
+        cable: "negro",
+        etiqueta: `R-GH${n}`,
+        nota: "La otra pata, a GND. Sin ella, un cable de señal suelto flota y puede leerse como una humedad cualquiera.",
       },
     );
   }

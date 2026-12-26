@@ -32,7 +32,7 @@ import { SeccionServicio } from "../../../componentes/seccion-servicio";
 import { resumenManual, salidasEnManual } from "@/lib/api-estacion/manual";
 import { Tarjeta } from "../../../componentes/tarjeta";
 import { EsquemaCaja } from "../../../componentes/esquema-caja";
-import { AvisoMedidasViejas, ListaSalidas, MedidaLuz, MedidaSustrato, MedidasCaja, MedidasPrincipales, TarjetaEstado } from "../../../componentes/tarjeta-estado";
+import { AvisoMedidasViejas, ListaSalidas, MedidaLuz, MedidaSuelo, MedidaSustrato, MedidasCaja, MedidasPrincipales, TarjetaEstado } from "../../../componentes/tarjeta-estado";
 import type { ContextoPanel, Pintores } from "./contexto";
 import { BloquePlaca } from "../../../placas/piezas";
 import { textoLuzDeCaja } from "@/lib/luz-caja";
@@ -234,6 +234,7 @@ export function SeccionAhora({ ctx, rafagaCaja = null }: { ctx: ContextoPanel; r
             <MedidasPrincipales estado={estado} consignas={c} historico={ultimaHora} />
             <MedidaSustrato estado={estado} />
             <MedidaLuz estado={estado} dias={luz} />
+            <MedidaSuelo estado={estado} />
           </MedidasCaja>
           {/* La caja dibujada, lo que se puede hacer con ella y sus salidas: en fila cuando
               caben los tres, y si no, las salidas debajo, a lo ancho. Lo que dice el dibujo

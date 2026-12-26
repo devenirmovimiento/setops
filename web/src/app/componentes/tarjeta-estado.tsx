@@ -1,6 +1,7 @@
 import { puntoRocio_c, vpd_kPa } from "@/lib/psicrometria";
 import {
   fueraDeServicio,
+  humedadSueloMedida,
   luzMedida,
   temperaturaSustrato,
   type Consignas,
@@ -12,6 +13,7 @@ import { textoMotivo } from "@/lib/arranques";
 import { duracion } from "@/lib/duracion";
 import { formatearMs } from "@/lib/fechas";
 import type { ReactNode } from "react";
+import { IDS_SONDAS_SUELO } from "@/lib/api-estacion/suelo";
 import { resumenManual, salidasEnManual } from "@/lib/api-estacion/manual";
 import { contextoDe, type ContextoExplicacion, ordenarSalidas, type RafagaNiebla } from "@/lib/explicacion";
 import type { PuntoHistorico } from "@/lib/historico";
@@ -239,6 +241,34 @@ export function MedidaLuz({ estado, dias }: { estado: EstadoEstacion; dias?: Luz
 }
 
 /**
+ * La humedad del suelo de cada sonda que lleva la caja (`sensores.suelo_1` y `suelo_2`). Solo
+ * informa. Con la sonda en fallo o sin calibrar, la raya de «sin dato» y por qué.
+ */
+export function MedidaSuelo({ estado }: { estado: EstadoEstacion }) {
+  const sondas = IDS_SONDAS_SUELO.filter((id) => estado.sensores[id]);
+  if (sondas.length === 0) return null;
+  return (
+    <GrupoMedidas columnas={sondas.length === 1 ? 1 : 2} tamano="compacta" className="secundarias" data-medida-suelo>
+      {sondas.map((id) => {
+        const { titulo, unidad, decimales } = REGISTRO_MAGNITUDES[id];
+        return (
+          <Medida
+            key={id}
+            magnitud={id}
+            titulo={titulo}
+            valor={humedadSueloMedida(estado, id)}
+            unidad={unidad}
+            decimales={decimales}
+            tamano="compacta"
+            textoSinDatos={estado.sensores[id]!.ok ? "sonda sin calibrar" : "sonda sin lectura"}
+          />
+        );
+      })}
+    </GrupoMedidas>
+  );
+}
+
+/**
  * Las salidas instaladas, cada una con la frase de qué hace y por qué
  * (`explicarActuador`), y delante el aviso de fuera de servicio o de pausa si lo hay.
  * Sin `consignas`, las frases no citan umbrales.
@@ -342,6 +372,7 @@ export function TarjetaEstado({
         <MedidasPrincipales estado={estado} consignas={consignas} historico={historico} tamano={tamano} />
         <MedidaSustrato estado={estado} />
         <MedidaLuz estado={estado} />
+        <MedidaSuelo estado={estado} />
         {profundo ? <MedidasDerivadas control={estado.control} /> : null}
       </MedidasCaja>
       <ListaSalidas estado={estado} consignas={consignas} funciones={funciones} rafagaCaja={rafagaCaja} detalleAbierto={profundo} />

@@ -372,6 +372,8 @@ export function puntosParaGrafica(puntos: readonly PuntoMicelio[]): PuntoHistori
     co2_ppm: null,
     sustrato_c: null,
     luz_lux: null,
+    suelo_1_pct: null,
+    suelo_2_pct: null,
     hr_objetivo_pct: null,
     hr_banda_pct: null,
     co2_maximo_ppm: null,

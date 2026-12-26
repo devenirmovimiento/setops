@@ -630,6 +630,8 @@ describe("configuración", () => {
       luzCortadaMs: 10 * MIN,
       luzMedidaMs: 15 * MIN,
       luzLux: 100,
+      sueloMs: 30 * MIN,
+      sueloPct: 30,
     });
     expect(avisos).toHaveLength(1);
     expect(avisos[0]).toMatch(/^SETOPS_ALERTA_CONSIGNA_MIN /);
