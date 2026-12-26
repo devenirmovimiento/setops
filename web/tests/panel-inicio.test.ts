@@ -378,7 +378,7 @@ describe("panel de inicio como cuadro de mandos", () => {
       general: { nivel: "aviso", texto: "1 aviso", motivos: [], detalles: [] },
       deposito: { tipo: "sin-capacidad" },
     };
-    const html = renderToStaticMarkup(createElement(TeselaCaja, { caja, ahora_s: ahora(), zona: "Europe/Madrid", parametros: {}, arrastrable: false, oleadas: new Map() }));
+    const html = renderToStaticMarkup(createElement(TeselaCaja, { caja, ahora_s: ahora(), zona: "Europe/Madrid", parametros: {}, arrastrable: false, oleadas: new Map(), lineas: new Map(), portadas: new Map() }));
     const linea = /<p[^>]*data-resumen-salidas[\s\S]*?<\/p>/.exec(html)?.[0] ?? "";
     // Lo parado por una salvaguarda, primero y con su motivo; después lo encendido, por su
     // nombre en minúscula, y el resto contado.

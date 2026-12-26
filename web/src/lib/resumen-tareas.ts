@@ -6,7 +6,7 @@
 // - Cambios de fase de los próximos días y cajas que han estado fuera de consigna (de noche o
 //   en las últimas 24 h), los mismos trozos que el resumen del día del panel
 //   (`componerResumenDia`, src/lib/resumen-dia.ts).
-// - Depósitos agotados o para dos días o menos (`datosDeposito`, `cuentaDeposito`).
+// - Depósitos agotados o para dos días o menos (`datosDepositos`, `cuentaDeposito`).
 // - Oleadas que ya pueden llegar o se retrasan (`oleadasEnCurso`, `cuentaOleada`).
 // - Las alertas activas solo se cuentan (ya salen por los canales una a una) y por sí solas no
 //   hacen que salga el resumen.
@@ -42,7 +42,7 @@ import {
   ADJETIVO_FUERA,
   componerResumenDia,
   cuentaOleada,
-  datosDeposito,
+  datosDepositos,
   datosResumenDia,
   fueraPorCaja,
   oleadasEnCurso,
@@ -298,12 +298,13 @@ export function datosResumenManana(ahora_ms: number, zona: string, db: DatabaseS
   const alertas = alertasPendientes(undefined, ahora_ms, db).length;
   const pasos = proximosPasos(undefined, db).map((p) => ({ cultivo_id: p.cultivo_id, cultivo: p.cultivo, fase: p.fase, cuando: p.cuando }));
   // Los cambios de fase de los próximos días y lo fuera de consigna, como el panel.
+  const depositos = datosDepositos(estaciones.map((e) => e.id), ahora_s, db);
   const dia = datosResumenDia(estaciones, pasos, alertas, ahora_s, zona, db);
   return {
     tareas: tareasQueTocan(ahora_s, zona, db),
     fases: dia.fases,
     fuera: dia.fuera,
-    depositos: estaciones.map((e) => ({ estacion_id: e.id, nombre: e.nombre, cuenta: datosDeposito(e.id, ahora_s, db) })),
+    depositos: estaciones.map((e) => ({ estacion_id: e.id, nombre: e.nombre, cuenta: depositos.get(e.id)! })),
     oleadas: [...oleadasEnCurso(zona, ahora_s, db).values()].map((e) => ({ cultivo_id: e.id, cultivo: e.nombre, cuenta: cuentaOleada(e), tipo: e.tipo })),
     alertas,
   };

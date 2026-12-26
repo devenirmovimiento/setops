@@ -189,6 +189,20 @@ export function listarProgramaciones(cultivoId: number, db: DatabaseSync = dbCom
     .all(cultivoId) as unknown as Programacion[];
 }
 
+/** `listarProgramaciones` de varios cultivos con una sola consulta: por id, en el mismo orden. Todos están en el mapa. */
+export function programacionesDeCultivos(cultivoIds: readonly number[], db: DatabaseSync = dbCompartida()): Map<number, Programacion[]> {
+  const porCultivo = new Map<number, Programacion[]>(cultivoIds.map((id) => [id, []]));
+  if (cultivoIds.length === 0) return porCultivo;
+  const filas = db
+    .prepare(
+      `SELECT * FROM programaciones WHERE cultivo_id IN (SELECT value FROM json_each(?)) AND borrada_en IS NULL
+        ORDER BY cultivo_id, (estado = 'pendiente') DESC, cuando, id`,
+    )
+    .all(JSON.stringify(cultivoIds)) as unknown as Programacion[];
+  for (const f of filas) porCultivo.get(f.cultivo_id)!.push(f);
+  return porCultivo;
+}
+
 function cambiarEstado(
   id: number,
   estado: EstadoProgramacion,

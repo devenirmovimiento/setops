@@ -7,12 +7,14 @@ import { abrirBaseDeDatos } from "@/lib/db";
 import {
   afecta,
   esperaParaRefrescar,
+  minimoEntreRefrescos,
   esperaReintento,
   FlujoEnVivo,
   leerMensaje,
   REINTENTO_MAXIMO_MS,
   SILENCIO_MAXIMO_MS,
   textoMensaje,
+  TIPOS_CAMBIO,
   type FuenteEventos,
   type MensajeCambio,
   type ModoActualizacion,
@@ -28,7 +30,7 @@ import {
 } from "@/lib/en-vivo-servidor";
 import { guardarEstacion } from "@/lib/estaciones";
 import { Recolector } from "@/lib/recolector";
-import { estadoRefresco } from "@/lib/refresco";
+import { estadoRefresco, segundosDeLecturas } from "@/lib/refresco";
 import { COOKIE_SESION, crearValorSesion } from "@/lib/sesion";
 import { crearTarea, eliminarTarea } from "@/lib/tareas";
 import { crearCultivo, anotar } from "@/lib/cultivos";
@@ -363,5 +365,25 @@ describe("quién avisa", () => {
     recibidos.length = 0;
     anotar(cultivo.id, { tipo: "nota", texto: "Primeros primordios" }, db);
     expect(recibidos).toEqual([{ tipo: "anotacion", estacion: estacion.id, cultivo: cultivo.id }]);
+  });
+});
+
+describe("las lecturas agrupadas con muchas cajas", () => {
+  it("con ocho cajas o menos, como siempre; con más, cada 30 s", () => {
+    expect(segundosDeLecturas(8, 5)).toBe(5);
+    expect(segundosDeLecturas(9, 5)).toBe(30);
+    expect(segundosDeLecturas(30, 60)).toBe(60);
+  });
+
+  it("solo se agrupan las lecturas: lo demás entra al ritmo de la página", () => {
+    expect(minimoEntreRefrescos("lectura", 5, 30)).toBe(30_000);
+    for (const tipo of TIPOS_CAMBIO.filter((t) => t !== "lectura")) expect(minimoEntreRefrescos(tipo, 5, 30), tipo).toBe(5_000);
+    expect(minimoEntreRefrescos("lectura", 5)).toBe(5_000);
+  });
+
+  it("el indicador lo dice", () => {
+    const base = { segundos: 5, segundosLecturas: 30, pausado: false, sinRespuesta: false, datos_ms: Date.UTC(2026, 11, 3, 13, 5, 9), zona: "Europe/Madrid" };
+    expect(estadoRefresco({ ...base, modo: "vivo" }).texto).toBe("En vivo (lecturas cada 30 s) · datos de las 14:05:09");
+    expect(estadoRefresco({ ...base, modo: "periodico" }).texto).toBe("Se actualiza cada 30 s · datos de las 14:05:09");
   });
 });

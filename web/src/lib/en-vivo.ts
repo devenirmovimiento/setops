@@ -8,6 +8,8 @@
 // servidor (qué se manda) y el cliente (qué se hace al recibirlo, la espera creciente al
 // reintentar, el mínimo entre refrescos y la vuelta al refresco periódico).
 
+import { intervaloMs } from "./refresco";
+
 /** Qué ha cambiado. */
 export type TipoCambio =
   /** El recolector tiene una lectura nueva de una estación (cada sondeo bueno). */
@@ -110,6 +112,14 @@ export function esperaReintento(intento: number): number {
  */
 export function esperaParaRefrescar(e: { ultimo_ms: number; ahora_ms: number; minimo_ms: number }): number {
   return Math.max(0, e.ultimo_ms + e.minimo_ms - e.ahora_ms);
+}
+
+/**
+ * El mínimo entre refrescos según qué ha cambiado: las lecturas pueden agruparse más
+ * (`segundosDeLecturas`, src/lib/refresco.ts); todo lo demás va al ritmo de la página.
+ */
+export function minimoEntreRefrescos(tipo: TipoCambio, segundos: number, segundosLecturas = segundos): number {
+  return intervaloMs(tipo === "lectura" ? Math.max(segundos, segundosLecturas) : segundos);
 }
 
 /** En qué modo está la actualización: por avisos del servidor o pidiendo la página cada pocos segundos. */

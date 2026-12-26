@@ -34,7 +34,7 @@ import { crearCultivo, diasTranscurridos, type Cultivo, type DatosCultivo } from
 import { db as dbCompartida } from "./db";
 import { partirTextoFase } from "./nombre-fase";
 import { listarPerfiles } from "./perfiles";
-import { listarProgramaciones, programar, type Programacion } from "./programaciones";
+import { listarProgramaciones, programacionesDeCultivos, programar, type Programacion } from "./programaciones";
 import { crearTareasDeFase } from "./tareas-receta";
 import { LONGITUD_TAREA, TIPOS_TAREA, esTipoTarea, type TipoTarea } from "./tareas-formato";
 import { instanteLocal, partesLocales } from "./zona-horaria";
@@ -951,16 +951,70 @@ export function faseDelCultivo(
 ): FaseCultivo {
   const receta = cultivo.receta ? recetaPorNombre(cultivo.receta, db) : null;
   const actual = lineaDeTiempo(listarProgramaciones(cultivo.id, db), ahora_s, zona, receta)?.actual;
-  if (actual) return { nombre: actual.nombre, dia: actual.dia, de: actual.de, hasta: actual.hasta };
+  if (actual) return faseDeLinea(actual);
   const anotada = db
     .prepare(
       "SELECT ts, texto FROM anotaciones WHERE cultivo_id = ? AND tipo = 'fase' AND borrada_en IS NULL AND ts <= ? ORDER BY ts DESC, id DESC LIMIT 1",
     )
     .get(cultivo.id, ahora_s) as { ts: number; texto: string } | undefined;
-  if (anotada) {
-    // Solo el nombre corto, sin la puntuación final (detrás va «, día N.») ni la nota.
-    const { nombre } = partirTextoFase(anotada.texto);
-    return { nombre, dia: diasTranscurridos(anotada.ts, ahora_s, zona) + 1, de: null };
+  return faseAnotada(anotada, ahora_s, zona);
+}
+
+function faseDeLinea(actual: NonNullable<LineaDeTiempo["actual"]>): FaseCultivo {
+  return { nombre: actual.nombre, dia: actual.dia, de: actual.de, hasta: actual.hasta };
+}
+
+function faseAnotada(anotada: { ts: number; texto: string } | undefined, ahora_s: number, zona: string): FaseCultivo {
+  if (!anotada) return { nombre: "Inicio", dia: null, de: null };
+  // Solo el nombre corto, sin la puntuación final (detrás va «, día N.») ni la nota.
+  const { nombre } = partirTextoFase(anotada.texto);
+  return { nombre, dia: diasTranscurridos(anotada.ts, ahora_s, zona) + 1, de: null };
+}
+
+/**
+ * La línea de tiempo de varios cultivos, por id, leyendo las programaciones y las recetas una
+ * sola vez: las páginas que enseñan todas las cajas no hacen una consulta por cultivo.
+ */
+export function lineasDeTiempo(
+  cultivos: readonly (Pick<Cultivo, "id"> & { receta?: string | null })[],
+  ahora_s: number,
+  zona: string,
+  db: DatabaseSync = dbCompartida(),
+): Map<number, LineaDeTiempo | null> {
+  if (cultivos.length === 0) return new Map();
+  const recetas = new Map<string, Receta>();
+  // La primera de cada nombre, como `recetaPorNombre`.
+  for (const r of listarRecetas(db)) if (!recetas.has(r.nombre)) recetas.set(r.nombre, r);
+  const programaciones = programacionesDeCultivos(cultivos.map((c) => c.id), db);
+  return new Map(
+    cultivos.map((c) => [c.id, lineaDeTiempo(programaciones.get(c.id)!, ahora_s, zona, c.receta ? (recetas.get(c.receta) ?? null) : null)]),
+  );
+}
+
+/** `faseDelCultivo` de varios cultivos, por id, con las mismas consultas sean dos o cien. */
+export function fasesDeCultivos(
+  cultivos: readonly (Pick<Cultivo, "id" | "inicio"> & { receta?: string | null })[],
+  ahora_s: number,
+  zona: string,
+  db: DatabaseSync = dbCompartida(),
+): Map<number, FaseCultivo> {
+  const lineas = lineasDeTiempo(cultivos, ahora_s, zona, db);
+  const sinLinea = cultivos.filter((c) => !lineas.get(c.id)?.actual).map((c) => c.id);
+  const anotadas = new Map<number, { ts: number; texto: string }>();
+  if (sinLinea.length > 0) {
+    const filas = db
+      .prepare(
+        `SELECT cultivo_id, ts, texto FROM anotaciones
+          WHERE cultivo_id IN (SELECT value FROM json_each(?)) AND tipo = 'fase' AND borrada_en IS NULL AND ts <= ? ORDER BY ts, id`,
+      )
+      .all(JSON.stringify(sinLinea), ahora_s) as { cultivo_id: number; ts: number; texto: string }[];
+    // Por orden de fecha: se queda la última.
+    for (const f of filas) anotadas.set(Number(f.cultivo_id), f);
   }
-  return { nombre: "Inicio", dia: null, de: null };
+  return new Map(
+    cultivos.map((c) => {
+      const actual = lineas.get(c.id)?.actual;
+      return [c.id, actual ? faseDeLinea(actual) : faseAnotada(anotadas.get(c.id), ahora_s, zona)];
+    }),
+  );
 }

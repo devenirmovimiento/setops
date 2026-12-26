@@ -9,7 +9,7 @@ import { motorAlertas } from "@/lib/alertas";
 import { estadoCopias } from "@/lib/copias-programadas";
 import { db as dbCompartida } from "@/lib/db";
 import { leerAjusteWeb } from "@/lib/informes";
-import { piezasDeEstacion } from "@/lib/piezas-estacion";
+import { piezasDeEstaciones } from "@/lib/piezas-estacion";
 import { rutaPlaca, rutaSeccion } from "@/lib/secciones-estacion";
 import { claveConfigurada } from "@/lib/sesion";
 import { enlaceCon } from "@/lib/vista";
@@ -175,23 +175,32 @@ export function datosPrimerosPasos(
 ): DatosPrimerosPasos {
   const db = opciones.db ?? dbCompartida();
   const env = opciones.env ?? process.env;
-  const conLecturas = db.prepare(
-    "SELECT 1 FROM lecturas WHERE estacion_id = ? AND humedad_pct IS NOT NULL AND co2_ppm IS NOT NULL LIMIT 1",
-  );
-  const conHumedad = db.prepare("SELECT 1 FROM lecturas WHERE estacion_id = ? AND humedad_pct IS NOT NULL LIMIT 1");
-  const conCalibracion = db.prepare(
-    `SELECT 1 WHERE EXISTS (SELECT 1 FROM mantenimientos WHERE estacion_id = ?1 AND tipo = 'calibracion_co2')
-        OR EXISTS (SELECT 1 FROM eventos WHERE estacion_id = ?1 AND tipo = 'calibracion_co2' AND gravedad = 'info')`,
-  );
+  const piezas = piezasDeEstaciones(estaciones.map((e) => e.id), db);
+  // De todas las cajas de una vez. A la que no lleva SCD40 solo se le busca una lectura con
+  // humedad: nunca tendrá una con CO₂, y buscarla recorrería todo su histórico.
+  const filas = db
+    .prepare(
+      `SELECT value ->> 0 AS id,
+              CASE WHEN value ->> 1
+                THEN EXISTS (SELECT 1 FROM lecturas WHERE estacion_id = value ->> 0 AND humedad_pct IS NOT NULL AND co2_ppm IS NOT NULL)
+                ELSE EXISTS (SELECT 1 FROM lecturas WHERE estacion_id = value ->> 0 AND humedad_pct IS NOT NULL)
+              END AS medida,
+              EXISTS (SELECT 1 FROM mantenimientos WHERE estacion_id = value ->> 0 AND tipo = 'calibracion_co2')
+                OR EXISTS (SELECT 1 FROM eventos WHERE estacion_id = value ->> 0 AND tipo = 'calibracion_co2' AND gravedad = 'info') AS calibrada
+         FROM json_each(?)`,
+    )
+    .all(JSON.stringify(estaciones.map((e) => [e.id, piezas.get(e.id)!.co2 ? 1 : 0]))) as { id: number; medida: number; calibrada: number }[];
+  const deCaja = new Map(filas.map((f) => [Number(f.id), f]));
   const cultivos = db.prepare("SELECT COUNT(*) AS n FROM cultivos").get() as { n: number };
   return {
     estaciones: estaciones.map((e) => {
-      const { co2 } = piezasDeEstacion(e.id, db);
+      const { co2 } = piezas.get(e.id)!;
+      const f = deCaja.get(e.id)!;
       return {
         id: e.id,
         nombre: e.nombre,
-        sensoresBien: (co2 ? conLecturas : conHumedad).get(e.id) !== undefined,
-        calibrada: !co2 || conCalibracion.get(e.id) !== undefined,
+        sensoresBien: Number(f.medida) === 1,
+        calibrada: !co2 || Number(f.calibrada) === 1,
         ...(co2 ? {} : { sinCo2: true }),
       };
     }),

@@ -1324,6 +1324,20 @@ export const MIGRACIONES: Migracion[] = [
       ALTER TABLE perfiles ADD COLUMN noche_regula_renovacion INTEGER NOT NULL DEFAULT 1;
     `,
   },
+  {
+    id: 54,
+    nombre: "índices para el inicio con muchas cajas",
+    sql: `
+      -- Lo que el inicio pregunta de todas las cajas a la vez en cada refresco, comprobado con
+      -- EXPLAIN QUERY PLAN (tests/consultas-inicio.test.ts). Parciales: solo guardan esas filas.
+      -- La última calibración del CO₂ de cada caja, sin recorrer todos sus eventos.
+      CREATE INDEX eventos_calibracion ON eventos (estacion_id, ts) WHERE tipo = 'calibracion_co2';
+      -- Las cosechas de cada cultivo, sin recorrer todo el diario.
+      CREATE INDEX anotaciones_cosecha ON anotaciones (cultivo_id, borrada_en) WHERE tipo = 'cosecha';
+      -- Los cultivos en curso, sin recorrer los cerrados.
+      CREATE INDEX cultivos_abiertos ON cultivos (estacion_id) WHERE fin IS NULL;
+    `,
+  },
 ];
 
 /**

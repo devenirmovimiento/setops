@@ -13,7 +13,7 @@ import {
 } from "@/lib/comparar";
 import { ahoraSegundos, listarCultivos } from "@/lib/cultivos";
 import { gruposDeOrigen } from "@/lib/genealogia";
-import { faseDelCultivo } from "@/lib/recetas";
+import { fasesDeCultivos } from "@/lib/recetas";
 import { SUBSECCIONES_CULTIVOS, tituloSubseccion, TITULO_CULTIVOS } from "@/lib/secciones-web";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { CabeceraSeccion } from "../../componentes/cabecera-seccion";
@@ -55,7 +55,7 @@ export default async function TodosLosCultivos({
   const cultivos = listarCultivos();
   const enCurso = cultivos.filter((c) => c.fin === null);
   const cerrados = cultivos.filter((c) => c.fin !== null);
-  const fases = new Map(enCurso.map((c) => [c.id, faseDelCultivo(c, ahora_s, zona)]));
+  const fases = fasesDeCultivos(enCurso, ahora_s, zona);
   const ruta = "/cultivos/todos";
   // Casillas para comparar: solo si hay al menos dos cultivos.
   const comparar = cultivos.length >= 2;
