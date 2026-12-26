@@ -190,6 +190,7 @@ para que la web no tenga que deducirlo de `version`:
 | `cambiar_clave` | `PUT /api/clave` (desde el 0.30.0): cambiar o quitar la contraseña de actualización con la actual, sin pasar por el portal. Sin ella la ruta responde `404` y la contraseña solo se cambia o se quita en el portal de configuración (botón BOOT 3 s) |
 | `piezas_ausentes` | Piezas que la caja no lleva (desde el 0.31.0): `PUT /api/composicion` admite `instalada` también en las cuatro salidas de siempre y `sensores.scd40.instalado`, y `GET /api/estado` trae `sensores.scd40.instalado`. Lo no instalado no se conmuta nunca, no da fallo y deja libre su pin (ver «Piezas que la caja no lleva»). Sin ella los atomizadores, el ventilador y el SCD40 existen siempre: `PUT /api/composicion` responde `422` a esos campos y una caja sin SCD40 lleva siempre el fallo `scd40` |
 | `lazos_apagables` | Lazos que se apagan desde las consignas (desde el 0.32.0): `regular` en `humedad`, `co2`, `temperatura` y `renovacion` de `/api/consignas` y de `ciclo.noche`, el motivo `sin_regular` y los rangos para plantas (ver «Lazos que se pueden apagar»). Sin ella `regular` es un campo desconocido (`422`) y los rangos son los de antes («Rangos válidos») |
+| `maximos_clima` | Máximos de humedad y de temperatura que ventilan (desde el 0.33.0): `humedad.maxima_pct` y `temperatura.maxima_c` (número o `null`) en `/api/consignas` y en `ciclo.noche`, los motivos `humedad_alta` y `temperatura_alta`, y los fallos `humedad_maxima` y `temperatura_maxima` (ver «Máximos que ventilan»). Sin ella son campos desconocidos (`422`) |
 
 Reglas:
 
@@ -396,8 +397,8 @@ fallo:
 | `actuadores.<id>.salida.pin` | entero | GPIO del ESP32 (en los atomizadores, el de la alimentación de la placa) |
 | `actuadores.<id>.salida.activo_bajo` | booleano | `true` si la salida se activa con el pin a nivel bajo (módulos de relé sin puente H/L). Es la polaridad que usan los pines desde el último arranque: con la capacidad `polaridad`, el ajuste `salidas_activas_bajo` de `/api/ajustes` que había guardado entonces; sin ella, la del binario |
 | `actuadores.<id>.salida.nivel` | string | `alto` o `bajo`: el nivel que el firmware pone ahora en el pin según `encendido` y `activo_bajo`. No es una medida: es lo que hay que leer con un polímetro entre el pin y masa |
-| `fallos` | array | Fallos activos de los sensores: los que ponen `ok` a `false` (3 seguidos, `saturado` o 30 s sin lectura válida). Los sueltos no aparecen. Delante de ellos, si no contesta ninguno y las líneas del bus I²C están mal, el diagnóstico del bus (`sensor: "bus"`, ver «Diagnóstico del bus I²C» más abajo). Detrás, el depósito sin agua (`sensor: "deposito"`, solo con el sensor de nivel) y la sonda del sustrato que falla (`sensor: "sustrato"`, solo con el ajuste `sonda_sustrato`; es un aviso: no apaga ni bloquea nada). Después, los actuadores sin efecto (código `sin_efecto`, ver las salvaguardas), la falta de hora con alguna luz montada (`sensor: "hora"`), la bomba de rellenado sin flotador o bloqueada (`sensor: "rellenado"`) y la composición guardada que no vale. Vacío si todo va bien. En los primeros 30 s tras el arranque un sensor puede ir con `ok: false` y sin fallo: aún no ha dado su primera lectura. Lo mismo el SCD40 justo después de una recalibración (`POST /api/calibracion/co2`) |
-| `fallos[].sensor` | string | `sht45` o `scd40`. Con el código `sin_efecto`, el id del actuador: `atomizador_a`, `atomizador_b`, `calentador` o el de una salida añadida de `humedad` o `calor` (`{"sensor": "atomizador_c", "codigo": "sin_efecto", "mensaje": "El atomizador atomizador_c no sube la humedad: revisa el agua del depósito", …}`). Con la composición guardada que no vale (`/api/composicion`), `composicion` con el código `invalida` y `desde_s: 0`. Con los códigos `bus_…`, `bus`. Con `sin_agua`, `deposito`. Con la sonda del sustrato caída, `sustrato` (códigos `sin_respuesta` o `fuera_de_rango`; p. ej. `{"sensor": "sustrato", "codigo": "sin_respuesta", "mensaje": "La sonda del sustrato no responde: revisa el cable y la resistencia de 4,7 kΩ", "desde_s": 912}`). Sin hora y con una luz montada, `hora` con el código `sin_hora` y `desde_s: 0`. La bomba de rellenado: `rellenado` con `sin_flotador` (montada sin el ajuste `deposito_sensor`; `desde_s: 0`) o con `sin_efecto` (bloqueada; `desde_s` es el momento del bloqueo, `0` si ya venía bloqueada del arranque anterior; el mensaje dice la causa) |
+| `fallos` | array | Fallos activos de los sensores: los que ponen `ok` a `false` (3 seguidos, `saturado` o 30 s sin lectura válida). Los sueltos no aparecen. Delante de ellos, si no contesta ninguno y las líneas del bus I²C están mal, el diagnóstico del bus (`sensor: "bus"`, ver «Diagnóstico del bus I²C» más abajo). Detrás, el depósito sin agua (`sensor: "deposito"`, solo con el sensor de nivel) y la sonda del sustrato que falla (`sensor: "sustrato"`, solo con el ajuste `sonda_sustrato`; es un aviso: no apaga ni bloquea nada). Después, los actuadores sin efecto (código `sin_efecto`, ver las salvaguardas), los máximos que ventilar no baja (`sensor: "humedad_maxima"` o `"temperatura_maxima"`), la falta de hora con alguna luz montada (`sensor: "hora"`), la bomba de rellenado sin flotador o bloqueada (`sensor: "rellenado"`) y la composición guardada que no vale. Vacío si todo va bien. En los primeros 30 s tras el arranque un sensor puede ir con `ok: false` y sin fallo: aún no ha dado su primera lectura. Lo mismo el SCD40 justo después de una recalibración (`POST /api/calibracion/co2`) |
+| `fallos[].sensor` | string | `sht45` o `scd40`. Con el código `sin_efecto`, el id del actuador: `atomizador_a`, `atomizador_b`, `calentador` o el de una salida añadida de `humedad` o `calor` (`{"sensor": "atomizador_c", "codigo": "sin_efecto", "mensaje": "El atomizador atomizador_c no sube la humedad: revisa el agua del depósito", …}`), o `humedad_maxima` y `temperatura_maxima` si lo que no se consigue es bajar la medida de su máximo: es de la variable, no de una salida. Con la composición guardada que no vale (`/api/composicion`), `composicion` con el código `invalida` y `desde_s: 0`. Con los códigos `bus_…`, `bus`. Con `sin_agua`, `deposito`. Con la sonda del sustrato caída, `sustrato` (códigos `sin_respuesta` o `fuera_de_rango`; p. ej. `{"sensor": "sustrato", "codigo": "sin_respuesta", "mensaje": "La sonda del sustrato no responde: revisa el cable y la resistencia de 4,7 kΩ", "desde_s": 912}`). Sin hora y con una luz montada, `hora` con el código `sin_hora` y `desde_s: 0`. La bomba de rellenado: `rellenado` con `sin_flotador` (montada sin el ajuste `deposito_sensor`; `desde_s: 0`) o con `sin_efecto` (bloqueada; `desde_s` es el momento del bloqueo, `0` si ya venía bloqueada del arranque anterior; el mensaje dice la causa) |
 | `fallos[].codigo` | string | `sin_respuesta`, `crc`, `fuera_de_rango`, `saturado` (SHT45 condensado: 60 s seguidos al 100 %, ver `docs/hardware.md`), `sin_efecto` (un actuador que no mueve su variable; p. ej. `{"sensor": "atomizador_a", "codigo": "sin_efecto", "mensaje": "El atomizador A no sube la humedad: revisa el agua del depósito", "desde_s": 5210}`), `sin_agua` (el flotador del depósito no detecta agua: `{"sensor": "deposito", "codigo": "sin_agua", "mensaje": "El flotador no detecta agua; los atomizadores quedan apagados hasta rellenarlo", "desde_s": 7340}`), `sin_hora`, `sin_flotador`, `invalida` o uno de los seis del bus I²C: `bus_sda_bajo`, `bus_scl_bajo`, `bus_bajo`, `bus_sda_sin_subida`, `bus_scl_sin_subida` o `bus_sin_subida` |
 | `fallos[].mensaje` | string | Texto legible, solo para mostrar |
 | `fallos[].desde_s` | entero | `uptime_s` en que empezó el fallo: el primero de la racha de fallos seguidos, o el momento en que la lectura pasó de 30 s si el sensor calló sin fallar. Con `sin_efecto`, el comienzo del primer bloqueo largo. Con los códigos `bus_…`, la primera medida mala de las líneas. Con `sin_agua`, la primera lectura sin agua de la racha (5 s antes de que se apaguen los atomizadores) |
@@ -457,17 +458,19 @@ la bomba de rellenado tienen además los suyos (abajo).
 | `bajo_consigna` | encendido | Atomizadores o calentador actuando por debajo de objetivo − banda |
 | `reposo` | apagado | Atomizadores entre dos ráfagas de niebla (el ajuste `atomizadores_reposo_s` mayor que 0; antes del 0.29.0, la consigna `humedad.reposo_s`): sigue faltando humedad, pero se espera a que la niebla se reparta antes de volver a medir. No es un bloqueo: `bloqueo_restante_s` va a 0. Solo con la capacidad `rafagas_caja` (o `rafagas`). En la bomba de rellenado: el flotador sigue sin agua pero no ha pasado `rellenado.pausa_s` desde el último llenado (lo que falta, en `rellenado.espera_s`) |
 | `renovacion` | encendido | Ventilador en su ciclo mínimo de renovación |
-| `co2_alto` | encendido | Ventilador por CO₂ por encima del máximo. Si coincide con una renovación, el motivo es este |
+| `co2_alto` | encendido | Ventilador por CO₂ por encima del máximo. Si coincide con una renovación o con un máximo, el motivo es este |
+| `humedad_alta` | encendido | Ventilador porque la humedad pasa de `humedad.maxima_pct`, hasta que baje una banda (ver «Máximos que ventilan»). Va detrás de `co2_alto` y por delante de `temperatura_alta` y `renovacion`. También en la recirculación, mientras el ventilador enciende por eso y no le toca otra cosa. Solo con la capacidad `maximos_clima` |
+| `temperatura_alta` | encendido | Lo mismo, por `temperatura.maxima_c` |
 | `tiempo_maximo` | apagado | Agotó su tiempo máximo encendido; sigue bloqueado `bloqueo_restante_s` |
-| `sin_efecto` | apagado | Atomizadores o calentador: agotó su tiempo máximo varias veces seguidas sin mover su variable (p. ej. depósito vacío); bloqueo largo de `bloqueo_restante_s`. Bomba de rellenado: bloqueada hasta que la rearmen (`rellenado.causa`); `bloqueo_restante_s` va a 0 porque no se acaba sola |
+| `sin_efecto` | apagado | Atomizadores o calentador: agotó su tiempo máximo varias veces seguidas sin mover su variable (p. ej. depósito vacío); bloqueo largo de `bloqueo_restante_s`. Bomba de rellenado: bloqueada hasta que la rearmen (`rellenado.causa`); `bloqueo_restante_s` va a 0 porque no se acaba sola. Ventilador (capacidad `maximos_clima`): ventilar no baja la medida de su máximo y se deja de insistir `bloqueo_restante_s`; no es un bloqueo de la salida, que sigue encendiendo por el CO₂ y la renovación |
 | `sin_agua` | apagado | Atomizadores: el sensor de nivel del depósito no detecta agua (ver «Depósito sin agua» en las salvaguardas). Manda sobre `tiempo_maximo`, `sin_efecto`, `prueba`, `fallo_sensor`, `reposo` y `en_consigna`; un bloqueo que hubiera se sigue viendo en `bloqueo_restante_s`. `pausa` y `fuera_de_servicio` mandan sobre él. Solo con la capacidad `deposito` y el ajuste `deposito_sensor` activado |
 | `pausa` | apagado | Pausa de mantenimiento en curso (`POST /api/pausa`): todos los actuadores instalados salvo las luces, mientras `pausa.activa`. Manda sobre los demás motivos de apagado; un bloqueo que hubiera se sigue viendo en `bloqueo_restante_s` |
 | `fuera_de_servicio` | apagado | Caja fuera de servicio (`PUT /api/servicio`): todos los actuadores instalados, mientras `fuera_de_servicio` sea `true`. Manda sobre todos los demás motivos salvo `no_instalado` y los tramos encendidos de una prueba de salida, también sobre `pausa` y `fallo_sensor`; un bloqueo que hubiera se sigue viendo en `bloqueo_restante_s` |
 | `prueba` | encendido o apagado | Prueba de salida en curso (`POST /api/prueba`): solo el actuador de `prueba.actuador`. Encendido en los tramos de la prueba y apagado entre repeticiones. `tiempo_maximo`, `sin_efecto`, `sin_agua`, `sobretemperatura` y `pausa` mandan sobre él; con la caja fuera de servicio, entre repeticiones el motivo es `fuera_de_servicio` |
 | `manual` | encendido o apagado | La salida está en modo manual (`PUT /api/manual`): encendida o apagada porque lo ha pedido una persona, no el lazo. `no_instalado` y `pausa` mandan sobre él en los dos modos; `sin_agua` (atomizadores), `fallo_sensor` (atomizadores y calentador, sin el SHT45) y `sobretemperatura` (calentador), cuando la salida está en `encendido`; él manda sobre `fuera_de_servicio`, `tiempo_maximo`, `sin_efecto` y `prueba`. Solo con la capacidad `manual` |
 | `sobretemperatura` | apagado | Calentador (o un calentador añadido) encendido a mano (`PUT /api/manual`) o por una prueba de salida, apagado porque el SHT45 marca más del techo de 35 °C; vuelve a encender lo pedido por debajo de 34 °C (ver «Techo de temperatura» en las salvaguardas). Manda sobre `manual` y `prueba` con la salida pedida encendida y sobre los bloqueos; `pausa`, `fallo_sensor` y, en una prueba, `fuera_de_servicio` mandan sobre él. Nunca con el lazo en automático. Desde el 0.24.0 |
-| `fallo_sensor` | apagado | Falta el sensor del que depende. En el ventilador, apagado entre renovaciones con el SCD40 caído (con el SCD40 declarado sin instalar, `en_consigna`). En la bomba de rellenado, la caja no tiene el flotador activado (`deposito_sensor`) |
-| `sin_regular` | apagado | Las consignas apagan su lazo (`regular: false`): atomizadores con `humedad`, calentador con `temperatura` y ventilador con `co2` y `renovacion` apagados a la vez (con uno de los dos encendido, `en_consigna`). Manda sobre `fallo_sensor`, `reposo` y `en_consigna`; los demás motivos de apagado mandan sobre él. No es un fallo. Solo con la capacidad `lazos_apagables` |
+| `fallo_sensor` | apagado | Falta el sensor del que depende. En el ventilador, apagado entre renovaciones con el SCD40 caído (con el SCD40 declarado sin instalar, `en_consigna`) o, con algún máximo de humedad o temperatura, con el SHT45 caído. En la bomba de rellenado, la caja no tiene el flotador activado (`deposito_sensor`) |
+| `sin_regular` | apagado | Las consignas apagan su lazo (`regular: false`): atomizadores con `humedad`, calentador con `temperatura` y ventilador con `co2` y `renovacion` apagados a la vez y sin ningún máximo de humedad ni de temperatura (con uno de los dos encendido, `en_consigna`). Manda sobre `fallo_sensor`, `reposo` y `en_consigna`; los demás motivos de apagado mandan sobre él. No es un fallo. Solo con la capacidad `lazos_apagables` |
 | `horario` | encendido | Luz dentro de su horario (`luz` de `/api/funciones`). Solo con la capacidad `luz` |
 | `fuera_de_horario` | apagado | Luz fuera de su horario. Solo con la capacidad `luz` |
 | `sin_hora` | apagado | Luz sin hora de pared en la placa (`PUT /api/hora`): queda apagada hasta que la web se la ponga. Solo con la capacidad `luz` |
@@ -568,6 +571,14 @@ desactivar desde la API:
   umbrales son constantes del firmware (`firmware/lib/setops_core/src/control.h`), no
   consignas, y la cuenta vive en RAM: un reinicio la pone a cero. Los firmwares
   anteriores no lo hacen ni mandan ese motivo.
+- **Máximo que ventilar no baja** (capacidad `maximos_clima`): el mismo vigilante, por variable.
+  Si 3 ciclos de ventilación (cada uno, `tiempos_maximos.ventilador_s` de extracción encendida)
+  no bajan la medida al menos 2 puntos de HR o 0,5 °C, la caja deja de ventilar por ese máximo
+  30 minutos, con `motivo: "sin_efecto"` en el ventilador apagado y
+  `{"sensor": "humedad_maxima", "codigo": "sin_efecto", "mensaje": "Ventilar no baja la humedad
+  del máximo: puede que el aire de fuera no sea más seco. Se vuelve a intentar cada 30 min",
+  "desde_s": 5210}` en `fallos` (o `temperatura_maxima`). Después prueba un solo ciclo. La
+  entrada desaparece cuando un ciclo la baja o cuando la medida vuelve sola.
 - **Depósito sin agua** (solo con la capacidad `deposito` y el ajuste `deposito_sensor`
   activado): un interruptor de flotador entre el GPIO 32 y masa, que cierra cuando hay
   agua (`docs/hardware.md`). Si pasa **5 s seguidos** sin detectarla, los dos
@@ -656,7 +667,8 @@ desactivar desde la API:
   de ningún sensor**: sigue con el SHT45 y el SCD40 caídos. Apagada en pausa de mantenimiento
   y fuera de servicio; el ciclo cortado se hace entero al terminar. Lleva el tiempo máximo y
   la pausa del ventilador (`tiempos_maximos.ventilador_s` y `pausa_s`), aunque el ciclo o la
-  niebla pidan más. Su prueba, 10 s.
+  niebla pidan más. Desde el 0.33.0 también acompaña al ventilador cuando enciende por un máximo
+  de humedad o temperatura. Su prueba, 10 s.
 - **Modo manual** (`PUT /api/manual`, desde el 0.22.0, capacidad `manual`): una persona
   enciende o apaga a mano una de las cuatro salidas de siempre y la salida se queda así
   hasta que la devuelva a `auto`. **Encendida a mano no tiene tiempo máximo**: es una
@@ -1046,6 +1058,7 @@ Host: setops-caja1.local
   "humedad": {
     "objetivo_pct": 90,
     "banda_pct": 5,
+    "maxima_pct": null,
     "regular": true
   },
   "co2": {
@@ -1055,6 +1068,7 @@ Host: setops-caja1.local
   "temperatura": {
     "objetivo_c": 21,
     "banda_c": 1.5,
+    "maxima_c": null,
     "regular": true
   },
   "renovacion": {
@@ -1116,7 +1130,8 @@ Host: setops-caja1.local
 - **CO₂**: el ventilador se enciende si el CO₂ pasa de `maximo_ppm` y apaga cuando baja
   de `maximo_ppm − 100` (histéresis fija del firmware).
 - **Temperatura**: el calentador enciende por debajo de `objetivo_c − banda_c` y apaga
-  al llegar a `objetivo_c + banda_c`. No hay refrigeración.
+  al llegar a `objetivo_c + banda_c`. No hay refrigeración: por arriba solo se puede ventilar
+  (`maxima_c`, abajo).
 - **Renovación**: cada `periodo_s` el ventilador se enciende `duracion_s`, aunque el CO₂
   esté bien. La primera es al arrancar y el periodo se cuenta de inicio a inicio.
 - **Tiempos máximos**: lo más que puede estar encendido cada actuador de forma continua.
@@ -1153,6 +1168,33 @@ ninguna salida enciende por ella.
 La web trata la medida de un lazo apagado como **solo informativa**: sin franja ni estado frente
 a la consigna, sin alerta por estar fuera de ella y sin contar en el «tiempo en consigna».
 
+#### Máximos que ventilan
+
+Con la capacidad `maximos_clima` (desde el 0.33.0), `humedad.maxima_pct` y
+`temperatura.maxima_c` ponen un techo a la medida. De fábrica son `null`: sin máximo, todo como
+antes. Con un número:
+
+- Por **encima** del máximo enciende la extracción (motivo `humedad_alta` o `temperatura_alta`),
+  y la recirculación si la hay, hasta que la medida baja una banda: `máximo − banda`, sin pasar
+  de `objetivo` si ese lazo regula. Con el CO₂ alto manda `co2_alto`.
+- Con el **tiempo máximo y la pausa de siempre** del ventilador: ventilar por un máximo no añade
+  ni un segundo a `tiempos_maximos.ventilador_s`.
+- **Los lazos no se pelean.** El máximo va por encima de `objetivo + banda` (donde para la niebla
+  o el calor) con una banda muerta de 2 puntos de humedad o 1 °C, y mientras la medida no haya
+  vuelto no se nebuliza (humedad) ni se calienta (temperatura). Al revés, no se ventila por
+  humedad con un atomizador encendido a mano o en prueba, ni por calor con el calentador así.
+  La luz no se corta por calor.
+- No dependen de `regular`, que solo apaga lo que **sube** la variable: una caja sin niebla puede
+  tener máximo de humedad. Con el lazo apagado no se exige la banda muerta.
+- **Ventilar solo baja la medida si el aire de fuera es más seco o más fresco**, y la caja no lo
+  mide. Si no la baja, deja de insistir 30 minutos y lo dice en `fallos` («Máximo que ventilar no
+  baja», en las salvaguardas). El CO₂ y la renovación siguen ventilando igual.
+- Necesitan el SHT45: sin lectura no se ventila por un máximo.
+- Van también en `ciclo.noche`, por separado de los de día.
+
+El fallo es de la variable y no del ventilador: otra salida que baje la humedad o la temperatura
+usaría las mismas consignas.
+
 #### Volver a un firmware anterior al 0.32.0
 
 Un firmware anterior no entiende `regular` ni los rangos nuevos, y unas consignas guardadas que
@@ -1177,15 +1219,21 @@ esa caja no puede encender ni así, declárala sin la pieza antes de volver, o d
 actualizar otra vez al 0.32.0 se recuperan las exactas, salvo que mientras tanto alguien cambiara
 las consignas con el firmware anterior: entonces mandan esas.
 
+Los máximos (0.33.0) van en un grupo propio de esas claves aparte: el 0.32.0 no los ve y conserva
+todo lo demás, también los lazos apagados. Con un firmware anterior la caja deja de ventilar por
+ellos y al volver al 0.33.0 se recuperan, con la misma salvedad.
+
 #### Rangos válidos
 
 | Campo | Tipo | Mín. | Máx. | Paso |
 |---|---|---|---|---|
 | `humedad.objetivo_pct` | número | 30 | 98 | 0,5 |
 | `humedad.banda_pct` | número | 1 | 10 | 0,5 |
+| `humedad.maxima_pct` | número o `null` | 35 | 99 | 0,5 |
 | `co2.maximo_ppm` | entero | 400 | 5000 | 1 |
 | `temperatura.objetivo_c` | número | 5 | 30 | 0,1 |
 | `temperatura.banda_c` | número | 0,5 | 5 | 0,1 |
+| `temperatura.maxima_c` | número o `null` | 8 | 40 | 0,1 |
 | `renovacion.periodo_s` | entero | 60 | 86400 | 1 |
 | `renovacion.duracion_s` | entero | 10 | 600 | 1 |
 | `tiempos_maximos.atomizadores_s` | entero | 10 | 600 | 1 |
@@ -1196,12 +1244,17 @@ las consignas con el firmware anterior: entonces mandan esas.
 
 Sin la capacidad `lazos_apagables` (antes del 0.32.0) la humedad objetivo empieza en 60, la
 temperatura objetivo en 10, el periodo de la renovación acaba en 7200, `objetivo_pct − banda_pct`
-tiene que ser como mínimo 50 y no existe `regular`.
+tiene que ser como mínimo 50 y no existe `regular`. Sin `maximos_clima` (antes del 0.33.0) no
+existen `maxima_pct` ni `maxima_c`.
 
 Reglas entre campos:
 
 - `humedad.objetivo_pct + humedad.banda_pct ≤ 99` y
   `humedad.objetivo_pct − humedad.banda_pct ≥ 20`.
+- `humedad.maxima_pct ≥ objetivo_pct + banda_pct + 2` y
+  `temperatura.maxima_c ≥ objetivo_c + banda_c + 1`, solo con ese lazo encendido (`regular`). El
+  error va en el máximo: «debe ser como mínimo objetivo_pct + banda_pct + 2 (97)». Con un
+  objetivo + banda de más de 97 % no cabe un máximo de humedad.
 - `tiempos_maximos.pausa_s` mayor que el reposo de la caja (`atomizadores_reposo_s` de
   `/api/ajustes`; si no, cada reposo pondría a cero la cuenta del tiempo máximo y las ráfagas
   nunca lo agotarían). El error va en `tiempos_maximos.pausa_s`: «debe ser mayor que el reposo
@@ -1243,6 +1296,7 @@ Respuesta `200`: las consignas completas que quedan en uso.
   "humedad": {
     "objetivo_pct": 92,
     "banda_pct": 5,
+    "maxima_pct": null,
     "regular": true
   },
   "co2": {
@@ -1252,6 +1306,7 @@ Respuesta `200`: las consignas completas que quedan en uso.
   "temperatura": {
     "objetivo_c": 21,
     "banda_c": 1.5,
+    "maxima_c": null,
     "regular": true
   },
   "renovacion": {

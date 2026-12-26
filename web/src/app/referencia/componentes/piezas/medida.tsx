@@ -29,6 +29,13 @@ const CAJAS_FRANJAS = [
   cajaFranjas(2, "Shiitake", { ...CONSIGNAS, temperatura: { objetivo_c: 24, banda_c: 1 }, co2: { maximo_ppm: 1200 } }, 23.1, 1050),
 ];
 
+/** Con máximos de humedad y temperatura: por encima, la caja ventila. */
+const CON_MAXIMOS: Consignas = {
+  ...CONSIGNAS,
+  humedad: { ...CONSIGNAS.humedad, maxima_pct: 97 },
+  temperatura: { ...CONSIGNAS.temperatura, maxima_c: 26 },
+};
+
 export function CatalogoMedida() {
   return (
     <Pieza
@@ -54,6 +61,12 @@ export function CatalogoMedida() {
             <Medida magnitud="humedad" titulo="Humedad" valor={85.4} unidad="%" decimales={1} consignas={CONSIGNAS} />
             <Medida magnitud="temperatura" titulo="Temperatura" valor={22.3} unidad="°C" decimales={1} consignas={CONSIGNAS} />
             <Medida magnitud="co2" titulo="CO₂" valor={null} unidad="ppm" decimales={0} consignas={CONSIGNAS} />
+          </GrupoMedidas>
+        </Ejemplo>
+        <Ejemplo nombre="Con un máximo que ventila: su raya, por encima de la banda">
+          <GrupoMedidas columnas={2}>
+            <Medida magnitud="humedad" titulo="Humedad" valor={98} unidad="%" decimales={1} consignas={CON_MAXIMOS} />
+            <Medida magnitud="temperatura" titulo="Temperatura" valor={21.2} unidad="°C" decimales={1} consignas={CON_MAXIMOS} />
           </GrupoMedidas>
         </Ejemplo>
         <Ejemplo

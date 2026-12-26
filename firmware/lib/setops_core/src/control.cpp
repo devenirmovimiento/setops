@@ -320,6 +320,50 @@ uint32_t VigilanteEfecto::bloqueo_restante_s(uint32_t ahora_s) const {
   return pasado < BLOQUEO_SIN_EFECTO_S ? BLOQUEO_SIN_EFECTO_S - pasado : 0;
 }
 
+void VigilanteMaximo::decidir(bool hay, bool mide, double valor, double maximo, double vuelta,
+                              uint32_t ahora_s) {
+  if (!hay) {
+    *this = VigilanteMaximo();
+    return;
+  }
+  efecto_.permite(ahora_s);  // termina el bloqueo que ya haya cumplido
+  if (!mide) {
+    // No demuestra nada: la cuenta sin efecto se queda como estaba.
+    alta_ = false;
+    return;
+  }
+  if (valor > maximo) {
+    alta_ = true;
+  } else if (valor <= vuelta) {
+    alta_ = false;
+  }
+  if (!alta_) {
+    acumulado_s_ = 0;
+    bajando_ = false;
+    efecto_.en_consigna();
+  }
+}
+
+void VigilanteMaximo::anotar(bool bajando, double valor, uint32_t ahora_s, uint32_t ciclo_s,
+                             double bajada_minima) {
+  if (bajando_) acumulado_s_ += ahora_s - tramo_desde_s_;
+  tramo_desde_s_ = ahora_s;
+  bajando_ = bajando && pide();
+  if (bajando_) efecto_.encendido(-valor);
+  if (pide() && acumulado_s_ > 0 && acumulado_s_ >= ciclo_s) {
+    acumulado_s_ = 0;
+    efecto_.agotado(-valor, ahora_s, bajada_minima);
+    if (efecto_.bloqueado()) bajando_ = false;
+  }
+}
+
+EstadoMaximo VigilanteMaximo::estado() const {
+  EstadoMaximo estado;
+  estado.sin_efecto = efecto_.sin_efecto();
+  estado.sin_efecto_desde_s = efecto_.sin_efecto_desde_s();
+  return estado;
+}
+
 void volcar_actuadores(const SalidasControl& salidas, Instantanea& foto) {
   foto.atomizador_a = salidas.atomizador_a;
   foto.atomizador_b = salidas.atomizador_b;
@@ -328,6 +372,8 @@ void volcar_actuadores(const SalidasControl& salidas, Instantanea& foto) {
   foto.calentador = salidas.calentador;
   foto.cuantas_extras = salidas.cuantas_extras;
   for (int i = 0; i < MAX_EXTRAS; i++) foto.extras[i] = salidas.extras[i];
+  foto.humedad_maxima = salidas.humedad_maxima;
+  foto.temperatura_maxima = salidas.temperatura_maxima;
 }
 
 LazoControl::LazoControl() {
@@ -461,6 +507,18 @@ const SalidasControl& LazoControl::actualizar(const EntradasControl& entradas,
     pide_calor_ = false;
   }
 
+  // Máximos de humedad y de temperatura: por encima, la extracción ventila (más abajo). Sin pelea
+  // entre lazos: hasta que la medida vuelve, lo que la sube no pide nada, tampoco a mitad de un
+  // reposo de la niebla (que no la mira) ni si el ciclo día y noche cambia las consignas.
+  const bool mide_clima = entradas.sht45_ok && !en_pausa;
+  maximo_humedad_.decidir(consignas.hay_humedad_maxima(), mide_clima, entradas.humedad_pct,
+                          consignas.humedad_maxima_pct, humedad_de_vuelta(consignas), ahora);
+  maximo_temperatura_.decidir(consignas.hay_temperatura_maxima(), mide_clima,
+                              entradas.temperatura_c, consignas.temperatura_maxima_c,
+                              temperatura_de_vuelta(consignas), ahora);
+  if (maximo_humedad_.alta()) pide_humedad_ = false;
+  if (maximo_temperatura_.alta()) pide_calor_ = false;
+
   // Con el autoajuste, la duración de cada ráfaga se calcula al empezarla.
   uint32_t rafaga_ahora = rafaga;
   if (con_ajuste) {
@@ -543,6 +601,7 @@ const SalidasControl& LazoControl::actualizar(const EntradasControl& entradas,
     guarda_calentador_.actualizar(false, ahora, segundos(consignas.max_calentador_s), pausa);
     salidas_.calentador = apagado(false, motivo::NO_INSTALADO);
   }
+  bool calentando = salidas_.calentador.encendido;
   // Los calentadores añadidos: la misma histéresis, cada uno con su guarda y su vigilante.
   for (int i = 0; i < cuantas_extras_; i++) {
     if (config_extras_[i].funcion != Funcion::Calor) continue;
@@ -556,10 +615,15 @@ const SalidasControl& LazoControl::actualizar(const EntradasControl& entradas,
         false, false, sobre_techo, mando_de(entradas, actuador_de_indice(SALIDAS_FIJAS + i)),
         entradas.temperatura_c, SUBIDA_MINIMA_TEMPERATURA_C, ahora,
         segundos(consignas.max_calentador_s), pausa);
+    calentando = calentando || salidas_.extras[i].estado.encendido;
   }
 
-  // Ventilador: extra por CO2 (solo con el SCD40 bien) más la renovación periódica,
-  // que no depende de ningún sensor.
+  // Ventilador: extra por CO2 (solo con el SCD40 bien) y por los máximos de humedad y temperatura
+  // (con el SHT45 bien), más la renovación periódica, que no depende de ningún sensor. Con un
+  // atomizador o un calentador encendido a mano o en prueba no se ventila contra él.
+  const bool por_humedad = maximo_humedad_.pide() && !atomizando;
+  const bool por_temperatura = maximo_temperatura_.pide() && !calentando;
+  const bool hay_maximo = consignas.hay_humedad_maxima() || consignas.hay_temperatura_maxima();
   if (!scd40_ok || en_pausa || !consignas.regula_co2) {
     co2_alto_ = false;
   } else if (entradas.co2_ppm > consignas.co2_maximo_ppm) {
@@ -584,7 +648,20 @@ const SalidasControl& LazoControl::actualizar(const EntradasControl& entradas,
   // tiempo y pierde como mucho esos segundos. Los ventiladores añadidos comparten la
   // decisión (CO2 y renovación), cada uno con su tiempo máximo y su prueba; la renovación
   // cuenta como hecha si alguno ventila por el lazo.
-  const bool pedido_lazo = !en_pausa && (co2_alto_ || en_renovacion || toca_renovar);
+  const bool pedido_lazo = !en_pausa && (co2_alto_ || por_humedad || por_temperatura ||
+                                         en_renovacion || toca_renovar);
+  // Solo se querría ventilar por un máximo y se ha dejado de insistir: `sin_efecto`, con lo que
+  // falta para el primer reintento.
+  const bool desistido =
+      !pedido_lazo && (maximo_humedad_.desistido() || maximo_temperatura_.desistido());
+  uint32_t resto_desistido = 0;
+  if (desistido) {
+    resto_desistido = BLOQUEO_SIN_EFECTO_S;
+    for (const VigilanteMaximo* maximo : {&maximo_humedad_, &maximo_temperatura_}) {
+      if (!maximo->desistido()) continue;
+      resto_desistido = std::min(resto_desistido, maximo->bloqueo_restante_s(ahora));
+    }
+  }
   const uint32_t max_ventilador = segundos(consignas.max_ventilador_s);
   bool renovando = false;
   auto ventilar = [&](GuardaTiempo& guarda, Actuador actuador) {
@@ -599,15 +676,26 @@ const SalidasControl& LazoControl::actualizar(const EntradasControl& entradas,
     bool ventilando = guarda.actualizar(pedido, ahora, max_ventilador, pausa);
     if (ventilando && !en_prueba) renovando = true;
     const char* motivo_ventilador =
-        ventilando ? (en_prueba ? motivo::PRUEBA : co2_alto_ ? motivo::CO2_ALTO : motivo::RENOVACION)
-        : en_pausa           ? motivo_parada
-        : guarda.bloqueado() ? motivo::TIEMPO_MAXIMO
-        : en_prueba          ? motivo::PRUEBA
-        : !consignas.regula_co2 && !consignas.regula_renovacion ? motivo::SIN_REGULAR
+        ventilando ? (en_prueba         ? motivo::PRUEBA
+                      : co2_alto_       ? motivo::CO2_ALTO
+                      : por_humedad     ? motivo::HUMEDAD_ALTA
+                      : por_temperatura ? motivo::TEMPERATURA_ALTA
+                                        : motivo::RENOVACION)
+        : en_pausa                ? motivo_parada
+        : desistido && !en_prueba ? motivo::SIN_EFECTO
+        : guarda.bloqueado()      ? motivo::TIEMPO_MAXIMO
+        : en_prueba               ? motivo::PRUEBA
+        : !consignas.regula_co2 && !consignas.regula_renovacion && !hay_maximo
+            ? motivo::SIN_REGULAR
         // Sin SCD40 declarado, o sin límite de CO2, no falla ningún sensor: solo hay renovación.
         : consignas.regula_co2 && entradas.scd40_instalado && !scd40_ok ? motivo::FALLO_SENSOR
-                                                : motivo::EN_CONSIGNA;
-    return foto(guarda, ahora, motivo_ventilador);
+        : hay_maximo && !entradas.sht45_ok                              ? motivo::FALLO_SENSOR
+                                                                        : motivo::EN_CONSIGNA;
+    EstadoActuador estado = foto(guarda, ahora, motivo_ventilador);
+    if (desistido && !en_prueba && !ventilando) {
+      estado.bloqueo_restante_s = std::max(estado.bloqueo_restante_s, resto_desistido);
+    }
+    return estado;
   };
   salidas_.ventilador = entradas.ventilador_instalado
                             ? ventilar(guarda_ventilador_, Actuador::Ventilador)
@@ -634,8 +722,22 @@ const SalidasControl& LazoControl::actualizar(const EntradasControl& entradas,
     renovacion_desde_s_ = ahora;
   }
 
+  // Cualquier ventilación del lazo cuenta para el vigilante, también la del CO2 o la renovación:
+  // el aire que entra es el mismo.
+  maximo_humedad_.anotar(renovando && !atomizando, entradas.humedad_pct, ahora, max_ventilador,
+                         BAJADA_MINIMA_HUMEDAD_PCT);
+  maximo_temperatura_.anotar(renovando && !calentando, entradas.temperatura_c, ahora,
+                             max_ventilador, BAJADA_MINIMA_TEMPERATURA_C);
+  salidas_.humedad_maxima = maximo_humedad_.estado();
+  salidas_.temperatura_maxima = maximo_temperatura_.estado();
+
   decidir_luces(entradas, motivo_parada);
-  decidir_recirculacion(entradas, consignas, motivo_parada, atomizando);
+  // Mientras se extrae por un máximo, la recirculación mueve el aire de dentro hacia la salida.
+  decidir_recirculacion(entradas, consignas, motivo_parada, atomizando,
+                        !renovando        ? nullptr
+                        : por_humedad     ? motivo::HUMEDAD_ALTA
+                        : por_temperatura ? motivo::TEMPERATURA_ALTA
+                                          : nullptr);
   decidir_rellenado(entradas, motivo_parada);
   return salidas_;
 }
@@ -673,12 +775,13 @@ void LazoControl::decidir_luces(const EntradasControl& entradas, const char* mot
 }
 
 // Recirculación del aire de dentro: `duracion_s` cada `periodo_s` (la primera nada más arrancar)
-// y, con `con_niebla`, mientras nebuliza algún atomizador. No depende de ningún sensor. Apagada
+// y, con `con_niebla`, mientras nebuliza algún atomizador; también mientras se extrae por un máximo
+// de humedad o temperatura (`motivo_maximo`, o nullptr si no). No depende de ningún sensor. Apagada
 // en pausa y fuera de servicio; el ciclo que quedó a medias se hace entero al terminar, como la
 // renovación. Lleva el tiempo máximo y la pausa del ventilador.
 void LazoControl::decidir_recirculacion(const EntradasControl& entradas,
                                         const Consignas& consignas, const char* motivo_parada,
-                                        bool atomizando) {
+                                        bool atomizando, const char* motivo_maximo) {
   const uint32_t ahora = entradas.ahora_s;
   const bool en_pausa = motivo_parada != nullptr;
   const ParamRecirculacion& param = entradas.funciones.recirculacion;
@@ -694,6 +797,7 @@ void LazoControl::decidir_recirculacion(const EntradasControl& entradas,
   }
   const bool periodica = !en_pausa && (en_ciclo || toca);
   const bool niebla = !en_pausa && param.con_niebla && atomizando;
+  const bool por_maximo = !en_pausa && motivo_maximo != nullptr;
   bool recirculando = false;
   bool hay = false;
   for (int i = 0; i < cuantas_extras_; i++) {
@@ -706,11 +810,14 @@ void LazoControl::decidir_recirculacion(const EntradasControl& entradas,
     GuardaTiempo& guarda = guarda_extras_[i];
     const Mando mando = mando_de(entradas, actuador_de_indice(SALIDAS_FIJAS + i));
     const bool en_prueba = mando != Mando::Lazo;
-    const bool pedido = en_prueba ? mando == Mando::PruebaEncendida : periodica || niebla;
+    const bool pedido = en_prueba ? mando == Mando::PruebaEncendida : periodica || niebla || por_maximo;
     const bool encendida = guarda.actualizar(pedido, ahora, maximo, pausa);
     if (encendida && !en_prueba && periodica) recirculando = true;
     const char* motivo_aire =
-        encendida ? (en_prueba ? motivo::PRUEBA : periodica ? motivo::RECIRCULACION : motivo::NIEBLA)
+        encendida ? (en_prueba   ? motivo::PRUEBA
+                     : periodica ? motivo::RECIRCULACION
+                     : niebla    ? motivo::NIEBLA
+                                 : motivo_maximo)
         : en_pausa           ? motivo_parada
         : guarda.bloqueado() ? motivo::TIEMPO_MAXIMO
         : en_prueba          ? motivo::PRUEBA

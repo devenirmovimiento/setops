@@ -23,8 +23,13 @@ export function frenteConsigna(
   valor: number | null,
   consignas: Consignas | null | undefined,
 ): FrenteConsigna | null {
-  if (valor === null || !consignas || !regula(consignas, magnitud)) return null;
+  if (valor === null || !consignas) return null;
   const limites = limitesConsigna(magnitud, consignas);
+  if (!regula(consignas, magnitud)) {
+    // Con el lazo apagado solo cuenta el máximo que ventila, si lo tiene, como en el CO₂.
+    const maximo = limites.tipo === "banda" ? limites.maximo : null;
+    return maximo === null ? null : valor > maximo ? "por encima" : "en consigna";
+  }
   if (limites.tipo === "maximo") return valor > limites.maximo ? "por encima" : "en consigna";
   const { objetivo, banda } = limites;
   if (valor < objetivo - banda) return "por debajo";
@@ -38,16 +43,18 @@ function num(v: number): string {
 
 /**
  * El objetivo de una medida para ponerlo junto a ella: «objetivo 90 ± 5 %», «máx. 800 ppm»,
- * «objetivo 22 ± 2 °C». `null` si las consignas aún no se han leído.
+ * «objetivo 22 ± 2 °C», y con un máximo que ventila, «objetivo 90 ± 5 % · máx. 97 %». `null` si las consignas aún no se han leído.
  */
 export function objetivoMedida(magnitud: Magnitud, consignas: Consignas | null | undefined): string | null {
   if (!consignas) return null;
   const limites = limitesConsigna(magnitud, consignas);
   const { unidad } = REGISTRO_MAGNITUDES[magnitud];
-  // Con su lazo apagado, la medida es solo informativa.
-  if (!regula(consignas, magnitud)) return limites.tipo === "maximo" ? "sin límite" : "sin regular";
-  if (limites.tipo === "maximo") return `máx. ${num(limites.maximo)} ${unidad}`;
-  return `objetivo ${num(limites.objetivo)} ± ${num(limites.banda)} ${unidad}`;
+  const regulada = regula(consignas, magnitud);
+  if (limites.tipo === "maximo") return regulada ? `máx. ${num(limites.maximo)} ${unidad}` : "sin límite";
+  const textoMaximo = limites.maximo === null ? "" : `máx. ${num(limites.maximo)} ${unidad}`;
+  // Con su lazo apagado y sin máximo, la medida es solo informativa.
+  if (!regulada) return textoMaximo || "sin regular";
+  return `objetivo ${num(limites.objetivo)} ± ${num(limites.banda)} ${unidad}${textoMaximo ? ` · ${textoMaximo}` : ""}`;
 }
 
 function cuenta(n: number, singular: string, plural: string): string {

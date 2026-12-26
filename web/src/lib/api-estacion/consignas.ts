@@ -9,12 +9,15 @@ export interface Rango {
   max: number;
   paso: number;
   entero: boolean;
+  /** Admite `null`: sin ese valor (los máximos de humedad y temperatura). */
+  opcional?: boolean;
 }
 
 export const RANGOS: { [G in keyof Consignas]: { [C in Exclude<keyof Consignas[G], "regular">]-?: Rango } } = {
   humedad: {
     objetivo_pct: { min: 30, max: 98, paso: 0.5, entero: false },
     banda_pct: { min: 1, max: 10, paso: 0.5, entero: false },
+    maxima_pct: { min: 35, max: 99, paso: 0.5, entero: false, opcional: true },
     rafaga_s: { min: 5, max: 600, paso: 1, entero: true },
     reposo_s: { min: 0, max: 600, paso: 1, entero: true },
   },
@@ -24,6 +27,7 @@ export const RANGOS: { [G in keyof Consignas]: { [C in Exclude<keyof Consignas[G
   temperatura: {
     objetivo_c: { min: 5, max: 30, paso: 0.1, entero: false },
     banda_c: { min: 0.5, max: 5, paso: 0.1, entero: false },
+    maxima_c: { min: 8, max: 40, paso: 0.1, entero: false, opcional: true },
   },
   renovacion: {
     periodo_s: { min: 60, max: 86_400, paso: 1, entero: true },
@@ -48,6 +52,13 @@ const RANGOS_ANTERIORES: Record<string, Partial<Rango>> = {
 const MINIMO_HR_BAJA = 20;
 const MINIMO_HR_BAJA_ANTERIOR = 50;
 
+/**
+ * Lo que tiene que haber, como mínimo, entre `objetivo + banda` (donde para la niebla o el
+ * calor) y el máximo que ventila: con menos, un lazo desharía lo que hace el otro.
+ */
+export const HOLGURA_MAXIMO_HUMEDAD_PCT = 2;
+export const HOLGURA_MAXIMO_TEMPERATURA_C = 1;
+
 /** Los grupos con un lazo que se puede apagar (`regular`). */
 export const LAZOS = ["humedad", "co2", "temperatura", "renovacion"] as const;
 export type Lazo = (typeof LAZOS)[number];
@@ -69,6 +80,36 @@ export function regula(consignas: { [G in Lazo]?: { regular?: boolean } } | null
   return consignas?.[lazo]?.regular !== false;
 }
 
+/** `true` si esas consignas son de un firmware con la capacidad `maximos_clima`: traen los máximos, aunque sean `null`. */
+export function tieneMaximos(consignas: unknown): boolean {
+  return (
+    esObjeto(consignas) &&
+    esObjeto(consignas.humedad) &&
+    esObjeto(consignas.temperatura) &&
+    consignas.humedad.maxima_pct !== undefined &&
+    consignas.temperatura.maxima_c !== undefined
+  );
+}
+
+/** Las magnitudes con un máximo que ventila. */
+export type MagnitudConMaximo = "humedad" | "temperatura";
+
+/** El máximo que ventila de una magnitud, o `null` si no tiene (o el firmware no los conoce). */
+export function maximoDe(
+  consignas: { humedad?: { maxima_pct?: number | null }; temperatura?: { maxima_c?: number | null } } | null | undefined,
+  magnitud: MagnitudConMaximo,
+): number | null {
+  return (magnitud === "humedad" ? consignas?.humedad?.maxima_pct : consignas?.temperatura?.maxima_c) ?? null;
+}
+
+/** Copia de `consignas` sin los máximos, como las da un firmware anterior al 0.33.0. */
+export function sinMaximos<C extends Pick<Consignas, "humedad" | "temperatura">>(consignas: C): C {
+  const copia = structuredClone(consignas);
+  delete copia.humedad.maxima_pct;
+  delete copia.temperatura.maxima_c;
+  return copia;
+}
+
 /** El rango de un campo según el firmware: con `lazos` a `false`, el de antes del 0.32.0. */
 export function rangoEn(grupo: string, campo: string, lazos = true): Rango | undefined {
   const rangosGrupo = (RANGOS as unknown as Record<string, Record<string, Rango>>)[grupo];
@@ -76,9 +117,9 @@ export function rangoEn(grupo: string, campo: string, lazos = true): Rango | und
   return rango && !lazos ? { ...rango, ...RANGOS_ANTERIORES[`${grupo}.${campo}`] } : rango;
 }
 
-/** Copia de `consignas` sin `regular`, como las da un firmware anterior al 0.32.0. */
-export function sinLazos<C extends { [G in Lazo]: { regular?: boolean } }>(consignas: C): C {
-  const copia = structuredClone(consignas);
+/** Copia de `consignas` sin `regular` (ni los máximos, que llegaron después), como las da un firmware anterior al 0.32.0. */
+export function sinLazos<C extends Pick<Consignas, Lazo>>(consignas: C): C {
+  const copia = sinMaximos(consignas);
   for (const lazo of LAZOS) delete copia[lazo].regular;
   return copia;
 }
@@ -88,6 +129,9 @@ export function sinLazos<C extends { [G in Lazo]: { regular?: boolean } }>(consi
  * `actuales`. Con lazos que se apagan, cada grupo lleva su `regular` (`true` si no lo dice: un
  * perfil que regula vuelve a encender lo que otro apagó). Sin ellos, el `true` sobra y se quita;
  * el `false` se deja, para que `combinarYValidar` lo rechace: esa caja regularía ese lazo.
+ *
+ * Con los máximos, igual: un grupo que no dice el suyo lo quita (`null`), y a una caja que no
+ * los conoce se le deja solo el número, que rechazará.
  */
 export function cambioParaCaja(actuales: unknown, cambio: ConsignasParciales): ConsignasParciales {
   const copia = structuredClone(cambio);
@@ -98,17 +142,27 @@ export function cambioParaCaja(actuales: unknown, cambio: ConsignasParciales): C
     if (lazos) grupo.regular = grupo.regular !== false;
     else if (grupo.regular !== false) delete grupo.regular;
   }
+  const maximos = tieneMaximos(actuales);
+  if (copia.humedad) {
+    if (maximos) copia.humedad.maxima_pct ??= null;
+    else if (copia.humedad.maxima_pct == null) delete copia.humedad.maxima_pct;
+  }
+  if (copia.temperatura) {
+    if (maximos) copia.temperatura.maxima_c ??= null;
+    else if (copia.temperatura.maxima_c == null) delete copia.temperatura.maxima_c;
+  }
   return copia;
 }
 
 /**
  * Valores de fábrica (gírgola, *Pleurotus*) de un firmware con la capacidad `rafagas`.
- * Ráfaga igual al tiempo máximo y reposo 0: niebla seguida, como antes de las ráfagas.
+ * Ráfaga igual al tiempo máximo y reposo 0: niebla seguida, como antes de las ráfagas. Sin
+ * máximos de humedad ni de temperatura.
  */
 export const CONSIGNAS_DE_FABRICA: Consignas = {
-  humedad: { objetivo_pct: 90, banda_pct: 5, rafaga_s: 120, reposo_s: 0, regular: true },
+  humedad: { objetivo_pct: 90, banda_pct: 5, maxima_pct: null, rafaga_s: 120, reposo_s: 0, regular: true },
   co2: { maximo_ppm: 800, regular: true },
-  temperatura: { objetivo_c: 21, banda_c: 1.5, regular: true },
+  temperatura: { objetivo_c: 21, banda_c: 1.5, maxima_c: null, regular: true },
   renovacion: { periodo_s: 900, duracion_s: 60, regular: true },
   tiempos_maximos: { atomizadores_s: 120, ventilador_s: 900, calentador_s: 600, pausa_s: 300 },
 };
@@ -146,7 +200,8 @@ function esObjeto(v: unknown): v is Record<string, unknown> {
  *
  * Los campos opcionales (`humedad.rafaga_s` y `humedad.reposo_s`) solo se admiten si
  * `actuales` los trae: para un firmware que no los tiene son campos desconocidos. Lo mismo
- * `regular` y los rangos para plantas (`tieneLazos`).
+ * `regular` y los rangos para plantas (`tieneLazos`), y los máximos (`tieneMaximos`), que además
+ * admiten `null`: sin máximo.
  */
 export function combinarYValidar(actuales: Consignas, cambio: unknown): ResultadoValidacion {
   const detalles: DetalleError[] = [];
@@ -154,7 +209,7 @@ export function combinarYValidar(actuales: Consignas, cambio: unknown): Resultad
     return { ok: false, detalles: [{ campo: "", motivo: "el cuerpo debe ser un objeto" }] };
   }
 
-  const resultado = structuredClone(actuales) as unknown as Record<string, Record<string, number | boolean>>;
+  const resultado = structuredClone(actuales) as unknown as Record<string, Record<string, number | boolean | null>>;
   const lazos = tieneLazos(actuales);
 
   for (const [grupo, valorGrupo] of Object.entries(cambio)) {
@@ -179,8 +234,12 @@ export function combinarYValidar(actuales: Consignas, cambio: unknown): Resultad
         detalles.push({ campo: ruta, motivo: "campo desconocido" });
         continue;
       }
+      if (valor === null && rango.opcional) {
+        resultado[grupo][campo] = null;
+        continue;
+      }
       if (typeof valor !== "number" || !Number.isFinite(valor)) {
-        detalles.push({ campo: ruta, motivo: "debe ser un número" });
+        detalles.push({ campo: ruta, motivo: rango.opcional ? "debe ser un número o null" : "debe ser un número" });
         continue;
       }
       if (rango.entero && !Number.isInteger(valor)) {
@@ -207,6 +266,15 @@ export function combinarYValidar(actuales: Consignas, cambio: unknown): Resultad
   if (restaHr < minimoHr) {
     detalles.push({ campo: "humedad", motivo: `objetivo_pct - banda_pct debe ser como mínimo ${minimoHr} (es ${restaHr})` });
   }
+  // Con el lazo apagado no hay niebla ni calor con los que pelearse: el máximo va a su aire.
+  const maximaHr = maximoDe(c, "humedad");
+  const minimaHr = fmt(sumaHr + HOLGURA_MAXIMO_HUMEDAD_PCT);
+  if (maximaHr !== null && regula(c, "humedad") && maximaHr < minimaHr - 1e-9) {
+    detalles.push({
+      campo: "humedad.maxima_pct",
+      motivo: `debe ser como mínimo objetivo_pct + banda_pct + ${HOLGURA_MAXIMO_HUMEDAD_PCT} (${minimaHr})`,
+    });
+  }
   const reposo = c.humedad.reposo_s;
   if (reposo !== undefined && reposo >= c.tiempos_maximos.pausa_s) {
     detalles.push({
@@ -217,6 +285,14 @@ export function combinarYValidar(actuales: Consignas, cambio: unknown): Resultad
   const sumaT = fmt(c.temperatura.objetivo_c + c.temperatura.banda_c);
   if (sumaT > 32) {
     detalles.push({ campo: "temperatura", motivo: `objetivo_c + banda_c debe ser como mucho 32 (es ${sumaT})` });
+  }
+  const maximaT = maximoDe(c, "temperatura");
+  const minimaT = fmt(sumaT + HOLGURA_MAXIMO_TEMPERATURA_C);
+  if (maximaT !== null && regula(c, "temperatura") && maximaT < minimaT - 1e-9) {
+    detalles.push({
+      campo: "temperatura.maxima_c",
+      motivo: `debe ser como mínimo objetivo_c + banda_c + ${HOLGURA_MAXIMO_TEMPERATURA_C} (${minimaT})`,
+    });
   }
   if (c.renovacion.duracion_s >= c.renovacion.periodo_s) {
     detalles.push({ campo: "renovacion", motivo: "duracion_s debe ser menor que periodo_s" });
@@ -251,14 +327,14 @@ export function parteDeLaCaja(cambio: ConsignasParciales): ConsignasParciales {
 
 /** Si dos consignas completas son las mismas (lo que difiere menos de 0,01 es redondeo). */
 export function mismasConsignas(a: Consignas, b: Consignas): boolean {
-  const x = a as unknown as Record<string, Record<string, number | undefined>>;
-  const y = b as unknown as Record<string, Record<string, number | undefined>>;
+  const x = a as unknown as Record<string, Record<string, number | null | undefined>>;
+  const y = b as unknown as Record<string, Record<string, number | null | undefined>>;
   for (const [grupo, campos] of Object.entries(RANGOS)) {
     for (const campo of Object.keys(campos)) {
       const u = x[grupo]?.[campo];
       const v = y[grupo]?.[campo];
-      if (u === undefined || v === undefined) {
-        if (u !== v) return false;
+      if (u == null || v == null) {
+        if ((u ?? null) !== (v ?? null)) return false;
       } else if (Math.abs(u - v) >= 0.01) {
         return false;
       }

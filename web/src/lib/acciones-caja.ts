@@ -8,7 +8,7 @@ import { LAZOS, combinarYValidar } from "./api-estacion/consignas";
 import { ErrorEstacion } from "./api-estacion/cliente";
 import { PAUSA_MAXIMA_S, PAUSA_MINIMA_S, validarPausa } from "./api-estacion/pausa";
 import { CAPACIDADES, type Consignas, type ConsignasParciales, type DetalleError } from "./api-estacion/tipos";
-import { CAMPOS, CONMUTADORES, etiquetaDe, formatearValor } from "./consignas-formulario";
+import { CAMPOS, CONMUTADORES, etiquetaDe, valorConUnidad } from "./consignas-formulario";
 import { avisoIncompatible, clienteDe, tieneCapacidad, type Estacion } from "./estaciones";
 import { anotarCambioConsignas, anotarFinPausa, anotarPausa } from "./eventos";
 import { prepararLuz, type ResultadoLuz } from "./luz-caja";
@@ -29,14 +29,14 @@ function resumenCambio(cambio: ConsignasParciales, nuevas: Consignas): string {
     .flatMap(([grupo, campos]) =>
       Object.keys(campos ?? {}).map((campo) => {
         const ruta = `${grupo}.${campo}`;
-        const valor = (nuevas as unknown as Record<string, Record<string, number | boolean>>)[grupo][campo];
+        const valor = (nuevas as unknown as Record<string, Record<string, number | boolean | null>>)[grupo][campo];
         const unidad = CAMPOS.find((c) => c.ruta === ruta)?.unidad ?? "";
         const lazo = LAZOS.find((l) => ruta === `${l}.regular`);
         const etiqueta = etiquetaDe(lazo ?? ruta);
         // «Banda de HR» → «banda de HR»; «HR objetivo» y «CO₂ máximo» se quedan como están.
         const texto = /^.[a-záéíóúñ]/.test(etiqueta) ? etiqueta[0].toLowerCase() + etiqueta.slice(1) : etiqueta;
         if (lazo) return `${texto}: ${CONMUTADORES[lazo][valor ? "encendido" : "apagado"]}`;
-        return `${texto} ${formatearValor(valor as number)} ${unidad}`;
+        return `${texto} ${valorConUnidad(valor as number | null, unidad)}`;
       }),
     )
     .join(", ");

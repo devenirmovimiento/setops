@@ -55,11 +55,11 @@ export function franjaDe(p: PuntoHistorico, magnitud: IdMagnitud): FranjaConsign
   if (consigna.tipo === "banda") {
     const o = p[consigna.objetivo];
     const b = p[consigna.banda];
-    return o === null || b === null ? null : { tipo: "banda", abajo: o - b, arriba: o + b };
+    return o == null || b == null ? null : { tipo: "banda", abajo: o - b, arriba: o + b };
   }
   if (consigna.tipo === "maximo") {
     const m = p[consigna.maximo];
-    return m === null ? null : { tipo: "maximo", maximo: m };
+    return m == null ? null : { tipo: "maximo", maximo: m };
   }
   return null;
 }

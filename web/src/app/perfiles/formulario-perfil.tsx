@@ -66,7 +66,7 @@ export function FormularioPerfil({
         }
         unidad={c.unidad}
         error={error(`${prefijo}${c.ruta}`)}
-        ayuda={textoRango(c.ruta)}
+        ayuda={c.ayuda ? `${textoRango(c.ruta)}. ${c.ayuda}` : textoRango(c.ruta)}
       >
         <input
           id={`${sufijo}-${prefijo.replace(".", "-")}${c.ruta.replace(".", "-")}`}
@@ -238,7 +238,8 @@ export function FormularioPerfil({
       <p className="ayuda">Los tiempos máximos y la ráfaga y el reposo de la niebla no van en un perfil: son de cada caja.</p>
       <p className="ayuda">
         Dejar algo sin regular, y los valores para plantas (menos del 60 % de humedad o de 10 °C, o renovar cada más de dos horas),
-        necesitan el firmware 0.32.0 o posterior: una caja con uno anterior no admite ese perfil.
+        necesitan el firmware 0.32.0 o posterior: una caja con uno anterior no admite ese perfil. Una HR o una
+        temperatura máxima, el 0.33.0 o posterior.
       </p>
       <MensajeResultado resultado={estado} enviando={enviando} />
       <div className="fila">

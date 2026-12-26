@@ -17,6 +17,7 @@ import {
   mensajeDeDetalle,
   rutaNoRegular,
   textoRango,
+  textosMaximo,
   validarFormulario,
   valoresConLazos,
   valoresDesde,
@@ -86,8 +87,10 @@ function resumenPerfil(c: ConsignasPerfil): string {
   const n = (v: number) => String(v).replace(".", ",");
   return [
     regula(c, "humedad") ? `HR ${n(c.humedad.objetivo_pct)} ± ${n(c.humedad.banda_pct)} %` : "HR sin regular",
+    ...textosMaximo(c, "humedad"),
     regula(c, "co2") ? `CO₂ máx. ${c.co2.maximo_ppm} ppm` : "CO₂ sin límite",
     regula(c, "temperatura") ? `${n(c.temperatura.objetivo_c)} ± ${n(c.temperatura.banda_c)} °C` : "temperatura sin regular",
+    ...textosMaximo(c, "temperatura"),
   ].join(" · ");
 }
 
@@ -132,7 +135,7 @@ export function FormularioConsignas({
   );
   // Los campos de la caja que el firmware de esta estación no trae (ráfaga y reposo en
   // uno anterior) no se muestran, y así tampoco se envían.
-  const campos = camposDe(base);
+  const campos = camposDe(base, valores);
   // Con un firmware que no apaga lazos (capacidad `lazos_apagables`), los rangos de antes y sin
   // casillas «no regular», salvo la de un perfil cargado que apaga uno: con su error, para quitarla.
   const lazos = tieneLazos(base);
@@ -409,7 +412,7 @@ export function FormularioConsignas({
       >
         <form {...accionGuardar} className="guardar-perfil" data-formulario="perfil" noValidate>
           {/* El perfil se guarda con lo que hay ahora en el formulario de arriba, aplicado o no. */}
-          {campos.filter(esDePerfil).map((c) => (
+          {CAMPOS.filter(esDePerfil).map((c) => (
             <input key={c.ruta} type="hidden" name={c.ruta} value={valores[c.ruta] ?? ""} />
           ))}
           {LAZOS.map(rutaNoRegular).map((ruta) => (
@@ -480,7 +483,7 @@ export function FormularioConsignas({
                       </>
                     }
                     unidad={c.unidad}
-                    ayuda={textoRango(c.ruta, lazos)}
+                    ayuda={c.ayuda ? `${textoRango(c.ruta, lazos)}. ${c.ayuda}` : textoRango(c.ruta, lazos)}
                   >
                     <input
                       id={idInput}

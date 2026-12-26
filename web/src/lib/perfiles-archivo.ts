@@ -26,7 +26,7 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import type { DetalleError } from "./api-estacion/tipos";
-import { GRUPOS_PERFIL, mensajeDeDetalle, type ConsignasPerfil } from "./consignas-formulario";
+import { CAMPOS, GRUPOS_PERFIL, mensajeDeDetalle, type ConsignasPerfil } from "./consignas-formulario";
 import { db as dbCompartida } from "./db";
 import { mismoHorario, validarHorarioLuz, type HorarioLuz } from "./horario-luz";
 import {
@@ -39,6 +39,8 @@ import {
   enTransaccion,
   idPropioDe,
   listarPerfilesPropios,
+  maximaHumedad,
+  maximaTemperatura,
   nombreDeCopiaPerfil,
   validarPerfil,
   validarVarianteNoche,
@@ -89,9 +91,14 @@ function lazo(g: { regular?: boolean }): { regular?: false } {
 
 function copiaConsignas(c: ConsignasPerfil): ConsignasPerfil {
   return {
-    humedad: { objetivo_pct: c.humedad.objetivo_pct, banda_pct: c.humedad.banda_pct, ...lazo(c.humedad) },
+    humedad: { objetivo_pct: c.humedad.objetivo_pct, banda_pct: c.humedad.banda_pct, ...maximaHumedad(c.humedad.maxima_pct), ...lazo(c.humedad) },
     co2: { maximo_ppm: c.co2.maximo_ppm, ...lazo(c.co2) },
-    temperatura: { objetivo_c: c.temperatura.objetivo_c, banda_c: c.temperatura.banda_c, ...lazo(c.temperatura) },
+    temperatura: {
+      objetivo_c: c.temperatura.objetivo_c,
+      banda_c: c.temperatura.banda_c,
+      ...maximaTemperatura(c.temperatura.maxima_c),
+      ...lazo(c.temperatura),
+    },
     renovacion: { periodo_s: c.renovacion.periodo_s, duracion_s: c.renovacion.duracion_s, ...lazo(c.renovacion) },
   };
 }
@@ -163,6 +170,9 @@ export function respuestaArchivoPerfiles(pedidos: string[], db: DatabaseSync = d
 
 // ------------------------------------------------------------------ lectura
 
+/** Los campos que un archivo puede traer a `null`: los máximos. */
+const OPCIONALES: ReadonlySet<string> = new Set(CAMPOS.filter((c) => c.opcional).map((c) => c.ruta));
+
 type Objeto = Record<string, unknown>;
 const esObjeto = (v: unknown): v is Objeto => typeof v === "object" && v !== null && !Array.isArray(v);
 const minusculas = (s: string) => s.toLocaleLowerCase("es");
@@ -190,6 +200,8 @@ function consignasCrudas(v: unknown, donde: string): unknown {
         if (typeof valor === "boolean") continue;
         throw new PerfilInvalido(`En el archivo, «${grupo}.regular» de ${donde} tiene que ser verdadero o falso.`);
       }
+      // «Sin máximo» también se puede decir en el archivo.
+      if (valor === null && OPCIONALES.has(`${grupo}.${campo}`)) continue;
       if (typeof valor !== "number" || !Number.isFinite(valor)) {
         throw new PerfilInvalido(`En el archivo, «${grupo}.${campo}» de ${donde} tiene que ser un número.`);
       }

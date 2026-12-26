@@ -65,7 +65,7 @@ describe.skipIf(!navegador)("la ráfaga y el reposo de la caja en la web", () =>
     await f.getByRole("button", { name: "Aplicar a la estación" }).click();
     await expect.poll(() => f.locator('[data-resultado="bien"]').count(), { timeout: 10_000 }).toBe(1);
     expect(e.estaciones.nueva.sim.estacion.rafagaCaja).toEqual({ atomizadores_rafaga_s: 30, atomizadores_reposo_s: 45 });
-    expect(e.estaciones.nueva.sim.estacion.consignas.humedad).toEqual({ objetivo_pct: 90, banda_pct: 5, regular: true });
+    expect(e.estaciones.nueva.sim.estacion.consignas.humedad).toEqual({ objetivo_pct: 90, banda_pct: 5, regular: true, maxima_pct: null });
     await p.close();
   });
 

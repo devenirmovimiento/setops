@@ -78,6 +78,7 @@ export function IndicadorFranja({
     "--desde": indicador.desde,
     "--hasta": indicador.hasta,
     ...(indicador.objetivo !== null ? { "--meta": indicador.objetivo } : {}),
+    ...(indicador.maximo !== null ? { "--tope": indicador.maximo } : {}),
     ...(indicador.valor !== null ? { "--valor": indicador.valor } : {}),
   } as CSSProperties;
   return (
@@ -94,6 +95,7 @@ export function IndicadorFranja({
       <span className="franja-pista" aria-hidden="true">
         <span className="franja-banda" />
         {indicador.objetivo !== null ? <span className="franja-objetivo" /> : null}
+        {indicador.maximo !== null ? <span className="franja-maximo" data-maximo-ventila /> : null}
         {indicador.valor !== null ? <span className="franja-marca" /> : null}
       </span>
       {tamano !== "compacta" ? (

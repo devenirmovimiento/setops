@@ -262,6 +262,9 @@ export function validarPerfil(
   const { humedad, co2, temperatura, renovacion } = r.consignas;
   // Solo se guarda el lazo apagado; sin `regular`, el perfil regula.
   for (const grupo of [humedad, co2, temperatura, renovacion]) if (grupo.regular !== false) delete grupo.regular;
+  // Y solo el máximo que hay; sin él, el perfil no pone ninguno.
+  if (humedad.maxima_pct === null) delete humedad.maxima_pct;
+  if (temperatura.maxima_c === null) delete temperatura.maxima_c;
   return { ok: true, consignas: { humedad, co2, temperatura, renovacion } };
 }
 
@@ -321,9 +324,11 @@ interface FilaPerfil {
   descripcion: string;
   hr_objetivo_pct: number;
   hr_banda_pct: number;
+  hr_maxima_pct: number | null;
   co2_maximo_ppm: number;
   t_objetivo_c: number;
   t_banda_c: number;
+  t_maxima_c: number | null;
   renovacion_periodo_s: number;
   renovacion_duracion_s: number;
   regula_hr: number;
@@ -335,9 +340,11 @@ interface FilaPerfil {
   noche_desde_min: number | null;
   noche_hr_objetivo_pct: number | null;
   noche_hr_banda_pct: number | null;
+  noche_hr_maxima_pct: number | null;
   noche_co2_maximo_ppm: number | null;
   noche_t_objetivo_c: number | null;
   noche_t_banda_c: number | null;
+  noche_t_maxima_c: number | null;
   noche_renovacion_periodo_s: number | null;
   noche_renovacion_duracion_s: number | null;
   noche_regula_hr: number;
@@ -352,6 +359,15 @@ interface FilaPerfil {
 /** `regular: false` si la columna dice que ese lazo no se regula; si no, nada. */
 function lazo(columna: number): { regular?: false } {
   return columna === 0 ? { regular: false } : {};
+}
+
+/** El máximo que ventila, solo si el perfil lo tiene. */
+export function maximaHumedad(maxima: number | null | undefined): { maxima_pct?: number } {
+  return maxima == null ? {} : { maxima_pct: maxima };
+}
+
+export function maximaTemperatura(maxima: number | null | undefined): { maxima_c?: number } {
+  return maxima == null ? {} : { maxima_c: maxima };
 }
 
 function nocheDeFila(f: FilaPerfil): VarianteNoche | null {
@@ -373,9 +389,19 @@ function nocheDeFila(f: FilaPerfil): VarianteNoche | null {
     dia_desde_min: f.noche_dia_desde_min,
     noche_desde_min: f.noche_desde_min,
     consignas: {
-      humedad: { objetivo_pct: f.noche_hr_objetivo_pct, banda_pct: f.noche_hr_banda_pct, ...lazo(f.noche_regula_hr) },
+      humedad: {
+        objetivo_pct: f.noche_hr_objetivo_pct,
+        banda_pct: f.noche_hr_banda_pct,
+        ...maximaHumedad(f.noche_hr_maxima_pct),
+        ...lazo(f.noche_regula_hr),
+      },
       co2: { maximo_ppm: f.noche_co2_maximo_ppm, ...lazo(f.noche_regula_co2) },
-      temperatura: { objetivo_c: f.noche_t_objetivo_c, banda_c: f.noche_t_banda_c, ...lazo(f.noche_regula_t) },
+      temperatura: {
+        objetivo_c: f.noche_t_objetivo_c,
+        banda_c: f.noche_t_banda_c,
+        ...maximaTemperatura(f.noche_t_maxima_c),
+        ...lazo(f.noche_regula_t),
+      },
       renovacion: { periodo_s: f.noche_renovacion_periodo_s, duracion_s: f.noche_renovacion_duracion_s, ...lazo(f.noche_regula_renovacion) },
     },
   };
@@ -394,9 +420,19 @@ function deFila(f: FilaPerfil): Perfil {
     descripcion: f.descripcion ?? "",
     propio: true,
     consignas: {
-      humedad: { objetivo_pct: f.hr_objetivo_pct, banda_pct: f.hr_banda_pct, ...lazo(f.regula_hr) },
+      humedad: {
+        objetivo_pct: f.hr_objetivo_pct,
+        banda_pct: f.hr_banda_pct,
+        ...maximaHumedad(f.hr_maxima_pct),
+        ...lazo(f.regula_hr),
+      },
       co2: { maximo_ppm: f.co2_maximo_ppm, ...lazo(f.regula_co2) },
-      temperatura: { objetivo_c: f.t_objetivo_c, banda_c: f.t_banda_c, ...lazo(f.regula_t) },
+      temperatura: {
+        objetivo_c: f.t_objetivo_c,
+        banda_c: f.t_banda_c,
+        ...maximaTemperatura(f.t_maxima_c),
+        ...lazo(f.regula_t),
+      },
       renovacion: { periodo_s: f.renovacion_periodo_s, duracion_s: f.renovacion_duracion_s, ...lazo(f.regula_renovacion) },
     },
     noche: nocheDeFila(f),
@@ -485,7 +521,7 @@ function consignasValidas(
   return { consignas: r.consignas, noche: rn?.ok ? rn.noche : null, luz: rl.luz };
 }
 
-function valoresDia(c: ConsignasPerfil): number[] {
+function valoresDia(c: ConsignasPerfil): (number | null)[] {
   return [
     c.humedad.objetivo_pct,
     c.humedad.banda_pct,
@@ -494,6 +530,8 @@ function valoresDia(c: ConsignasPerfil): number[] {
     c.temperatura.banda_c,
     c.renovacion.periodo_s,
     c.renovacion.duracion_s,
+    c.humedad.maxima_pct ?? null,
+    c.temperatura.maxima_c ?? null,
   ];
 }
 
@@ -507,6 +545,7 @@ function escribirDia(id: number, nombre: string, c: ConsignasPerfil, db: Databas
     `UPDATE perfiles
         SET nombre = ?, hr_objetivo_pct = ?, hr_banda_pct = ?, co2_maximo_ppm = ?, t_objetivo_c = ?,
             t_banda_c = ?, renovacion_periodo_s = ?, renovacion_duracion_s = ?,
+            hr_maxima_pct = ?, t_maxima_c = ?,
             regula_hr = ?, regula_co2 = ?, regula_t = ?, regula_renovacion = ?,
             actualizado_en = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
       WHERE id = ?`,
@@ -518,9 +557,9 @@ function insertar(nombre: string, c: ConsignasPerfil, db: DatabaseSync): number 
     db
       .prepare(
         `INSERT INTO perfiles (nombre, hr_objetivo_pct, hr_banda_pct, co2_maximo_ppm, t_objetivo_c, t_banda_c,
-                               renovacion_periodo_s, renovacion_duracion_s,
+                               renovacion_periodo_s, renovacion_duracion_s, hr_maxima_pct, t_maxima_c,
                                regula_hr, regula_co2, regula_t, regula_renovacion)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(nombre, ...valoresDia(c), ...valoresLazos(c)).lastInsertRowid,
   );
@@ -532,6 +571,7 @@ function escribirNoche(id: number, v: VarianteNoche | null, db: DatabaseSync): v
         SET noche_activa = ?, noche_dia_desde_min = ?, noche_desde_min = ?, noche_hr_objetivo_pct = ?,
             noche_hr_banda_pct = ?, noche_co2_maximo_ppm = ?, noche_t_objetivo_c = ?, noche_t_banda_c = ?,
             noche_renovacion_periodo_s = ?, noche_renovacion_duracion_s = ?,
+            noche_hr_maxima_pct = ?, noche_t_maxima_c = ?,
             noche_regula_hr = ?, noche_regula_co2 = ?, noche_regula_t = ?, noche_regula_renovacion = ?
       WHERE id = ?`,
   ).run(
@@ -545,6 +585,8 @@ function escribirNoche(id: number, v: VarianteNoche | null, db: DatabaseSync): v
     v?.consignas.temperatura.banda_c ?? null,
     v?.consignas.renovacion.periodo_s ?? null,
     v?.consignas.renovacion.duracion_s ?? null,
+    v?.consignas.humedad.maxima_pct ?? null,
+    v?.consignas.temperatura.maxima_c ?? null,
     ...valoresLazos(v?.consignas),
     id,
   );

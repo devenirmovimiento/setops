@@ -376,6 +376,8 @@ export function puntosParaGrafica(puntos: readonly PuntoMicelio[]): PuntoHistori
     co2_maximo_ppm: null,
     t_objetivo_c: null,
     t_banda_c: null,
+    hr_maxima_pct: null,
+    t_maxima_c: null,
     atomizador_a_on: null,
     atomizador_b_on: null,
     ventilador_on: null,

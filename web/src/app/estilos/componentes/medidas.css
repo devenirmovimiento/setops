@@ -342,7 +342,7 @@
 
 /* Indicador de franja: la pista de la escala, la banda de la consigna, la raya del
    objetivo y la marca del valor (un triángulo que apunta a la pista). Las posiciones llegan
-   en línea, de 0 a 100: --desde, --hasta, --meta y --valor. */
+   en línea, de 0 a 100: --desde, --hasta, --meta, --tope y --valor. */
 .franja {
   --alto-pista: 0.5rem;
   --ancho-marca: 0.75rem;
@@ -384,6 +384,16 @@
   width: var(--grosor-medio);
   transform: translateX(-50%);
   background: var(--consigna);
+}
+
+/* El máximo que ventila: una raya discontinua que sale de la pista por los dos lados, como en
+   las gráficas. */
+.franja-maximo {
+  position: absolute;
+  inset-block: calc(-1.5 * var(--grosor-grueso));
+  left: calc(var(--tope) * 1%);
+  transform: translateX(-50%);
+  border-inline-start: var(--grosor-medio) dashed var(--peligro);
 }
 
 /* La marca: un triángulo de tinta sobre la pista, que no depende del color. */

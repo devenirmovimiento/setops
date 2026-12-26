@@ -15,9 +15,20 @@ publica: [docs/publicar.md](docs/publicar.md).
   las horas de luz de cada fase, y «Ahora» y el resumen del cultivo, «luz 18 h (06:00–00:00)» y
   cuánto falta para el cambio. En una caja sin salida de luz se avisa y se aplica lo demás; un
   perfil sin horario, como todos los de serie, no toca la luz. La placa no admite cero minutos de
-  luz: «siempre apagada» la enciende uno al día, a las 12:00. La migración 59 se aplica sola. El
+  luz: «siempre apagada» la enciende uno al día, a las 12:00. La migración 60 se aplica sola. El
   archivo de perfiles pasa a la versión 2 y el de receta a la 4; los anteriores se siguen
   importando, pero una web anterior no lee los nuevos.
+- (firmware 0.33.0 y web) **Máximos de humedad y de temperatura que ventilan.** Dos consignas
+  nuevas y opcionales, también de noche y en los perfiles: por encima del máximo la extracción (y
+  la recirculación, si la hay) enciende hasta bajar una banda, con su tiempo máximo y su pausa de
+  siempre. Mientras ventila por humedad no nebuliza y mientras ventila por calor no calienta; el
+  máximo va siempre un poco por encima de objetivo + banda. Si tras tres ciclos la medida no baja
+  (el aire de fuera no es más seco o más fresco), deja de insistir media hora y lo avisa. La web
+  dice en «Ahora» por qué ventila, dibuja el máximo en la franja y en las gráficas, lo admite en
+  las reglas («por encima de su máximo») y lo añade al CSV en dos columnas al final. De fábrica no
+  hay máximos: nada cambia hasta que se ponen. Al volver al 0.32.0 se conservan las demás
+  consignas. La migración 59 se aplica sola. El simulador lo imita, con el aire de fuera a elegir
+  (`--exterior 98,30`).
 - (web) **El asistente para empezar un cultivo se adapta a lo que cultivas.** Empieza por el tipo
   (setas, plantas, brotes o propagación) y de él salen las especies, las recetas y lo que pregunta
   «Con qué»: sustrato, peso e inóculo; medio, número de plantas y si son de semilla, esqueje o

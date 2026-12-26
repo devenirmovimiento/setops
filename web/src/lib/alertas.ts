@@ -68,9 +68,11 @@ import {
   CODIGO_SIN_EFECTO,
   CODIGO_SIN_FLOTADOR,
   ORIGEN_HORA,
+  ORIGEN_HUMEDAD_MAXIMA,
   ORIGEN_RELLENADO,
   ORIGEN_SUSTRATO,
   esFalloDeBus,
+  esFalloDeMaximo,
   fueraDeServicio,
   nombreOrigenFallo,
   nombreSalida,
@@ -901,15 +903,19 @@ export class MotorAlertas {
         // Un actuador «sin efecto» no es un sensor caído: fuera de servicio no avisa. Tampoco
         // el depósito sin agua de una caja que no se está usando, ni la bomba sin flotador.
         if (fuera && (f.codigo === CODIGO_SIN_EFECTO || f.codigo === CODIGO_SIN_AGUA || f.codigo === CODIGO_SIN_FLOTADOR)) continue;
-        // La sonda del sustrato solo informa: que falle no deja la caja sin control.
+        // La sonda del sustrato solo informa: que falle no deja la caja sin control. Un máximo que
+        // no baja ventilando tampoco es una avería: es que el aire de fuera no ayuda.
         const deSustrato = f.sensor === ORIGEN_SUSTRATO;
+        const deMaximo = esFalloDeMaximo(f);
         condiciones.push({
           regla: "fallo_sensor",
           clave: f.sensor,
-          gravedad: deSustrato ? "aviso" : "grave",
+          gravedad: deSustrato || deMaximo ? "aviso" : "grave",
           titulo:
             deSustrato
               ? "fallo de la sonda del sustrato"
+              : deMaximo
+              ? `ventilar no baja la ${f.sensor === ORIGEN_HUMEDAD_MAXIMA ? "humedad" : "temperatura"}`
               : f.codigo === CODIGO_SIN_EFECTO
               ? `${nombreOrigenFallo(f.sensor).toLowerCase()} sin efecto`
               : f.codigo === CODIGO_SIN_AGUA
@@ -978,15 +984,23 @@ export class MotorAlertas {
         // Sin lectura (sensor caído) no hay veredicto: una alerta activa no se da por resuelta.
         if (valor === null) continue;
         evaluadas.add(clave);
-        // Con su lazo apagado la medida es informativa: veredicto sin condición.
-        if (!regula(consignas, clave)) continue;
         const { corto, unidad } = REGISTRO_MAGNITUDES[clave];
         const limites = limitesConsigna(clave, consignas);
         const comun = { regla: clave, clave: "", gravedad: "aviso" } as const;
+        // Con su lazo apagado la medida es informativa: veredicto sin condición, salvo su máximo.
+        const regulada = regula(consignas, clave);
         if (limites.tipo === "banda") {
-          const fuera = fueraDeBanda(valor, limites.objetivo, limites.banda, unidad);
-          if (fuera) condiciones.push({ ...comun, titulo: `${corto.toLowerCase()} fuera de consigna`, mensaje: `${corto} ${fuera}` });
-        } else if (valor > limites.maximo) {
+          const fuera = regulada && fueraDeBanda(valor, limites.objetivo, limites.banda, unidad);
+          if (fuera) {
+            condiciones.push({ ...comun, titulo: `${corto.toLowerCase()} fuera de consigna`, mensaje: `${corto} ${fuera}` });
+          } else if (limites.maximo !== null && valor > limites.maximo) {
+            condiciones.push({
+              ...comun,
+              titulo: `${corto.toLowerCase()} por encima del máximo`,
+              mensaje: `${corto} ${n(valor, 1)} ${unidad}, por encima del máximo de ${n(limites.maximo, 1)} ${unidad}`,
+            });
+          }
+        } else if (regulada && valor > limites.maximo) {
           condiciones.push({
             ...comun,
             titulo: `${corto} por encima del máximo`,

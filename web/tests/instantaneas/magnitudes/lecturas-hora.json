@@ -53,7 +53,11 @@
       "pide_co2_min": 0,
       "pide_t_min": 0,
       "atomizador_alguno_min": 2.5,
-      "ventilador_plena_min": 5
+      "ventilador_plena_min": 5,
+      "hr_maxima_pct_media": null,
+      "hr_maxima_pct_n": 0,
+      "t_maxima_c_media": null,
+      "t_maxima_c_n": 0
     },
     {
       "estacion_id": 1,
@@ -108,7 +112,11 @@
       "pide_co2_min": 0,
       "pide_t_min": 0,
       "atomizador_alguno_min": 2.5,
-      "ventilador_plena_min": 5
+      "ventilador_plena_min": 5,
+      "hr_maxima_pct_media": null,
+      "hr_maxima_pct_n": 0,
+      "t_maxima_c_media": null,
+      "t_maxima_c_n": 0
     }
   ],
   [
@@ -165,7 +173,11 @@
       "pide_co2_min": 0,
       "pide_t_min": 5,
       "atomizador_alguno_min": 2.5,
-      "ventilador_plena_min": 5
+      "ventilador_plena_min": 5,
+      "hr_maxima_pct_media": null,
+      "hr_maxima_pct_n": 0,
+      "t_maxima_c_media": null,
+      "t_maxima_c_n": 0
     },
     {
       "estacion_id": 2,
@@ -220,7 +232,11 @@
       "pide_co2_min": 0,
       "pide_t_min": 3,
       "atomizador_alguno_min": 2.5,
-      "ventilador_plena_min": 5
+      "ventilador_plena_min": 5,
+      "hr_maxima_pct_media": null,
+      "hr_maxima_pct_n": 0,
+      "t_maxima_c_media": null,
+      "t_maxima_c_n": 0
     }
   ]
 ]
