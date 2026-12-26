@@ -385,7 +385,7 @@ describe("la papelera", () => {
     eliminarTarea(tReciente.id, db, borrado + DIA);
 
     // A los 29 días y pico no se toca nada.
-    expect(purgarPapelera(borrado + DIAS_PAPELERA * DIA - 1, db)).toEqual({ tareas: 0, anotaciones: 0, fotos: 0, fases: 0 });
+    expect(purgarPapelera(borrado + DIAS_PAPELERA * DIA - 1, db)).toEqual({ tareas: 0, anotaciones: 0, fotos: 0, fases: 0, especies: 0 });
     expect([cuenta("tareas"), cuenta("anotaciones"), cuenta("fotos"), cuenta("programaciones")]).toEqual([3, 3, 6, 2]);
     // Las fotos siguen en la base mientras la anotación está en la papelera.
     expect(recuperar("anotacion", antigua.id, borrado + 29 * DIA, db)).not.toBeNull();
@@ -394,7 +394,7 @@ describe("la papelera", () => {
 
     // A los 30 días justos, sí; y la purga va en la pasada diaria de mantenimiento.
     const r = await mantenerHistorico(null, { db, ahora: () => (borrado + DIAS_PAPELERA * DIA) * 1000, pausa: async () => {} });
-    expect(r.papelera).toEqual({ tareas: 1, anotaciones: 1, fotos: 2, fases: 1 });
+    expect(r.papelera).toEqual({ tareas: 1, anotaciones: 1, fotos: 2, fases: 1, especies: 0 });
     expect(tareasPendientes({}, db).map((t) => t.id)).toEqual([tViva.id]);
     expect(listarAnotaciones(cultivo, db).map((a) => a.id)).toEqual([viva.id]);
     expect(listarProgramaciones(cultivo, db).map((p) => p.id)).toEqual([pViva.id]);
@@ -402,10 +402,10 @@ describe("la papelera", () => {
     expect(db.prepare("SELECT 1 FROM fotos WHERE anotacion_id = ?").get(antigua.id)).toBeUndefined();
     // Lo borrado un día después sigue en la papelera, y se va al día siguiente.
     expect(listarPapelera(borrado + DIAS_PAPELERA * DIA, db).total).toBe(2);
-    expect(purgarPapelera(borrado + (DIAS_PAPELERA + 1) * DIA, db)).toEqual({ tareas: 1, anotaciones: 1, fotos: 2, fases: 0 });
+    expect(purgarPapelera(borrado + (DIAS_PAPELERA + 1) * DIA, db)).toEqual({ tareas: 1, anotaciones: 1, fotos: 2, fases: 0, especies: 0 });
     expect(cuenta("fotos")).toBe(2);
     // Purgar dos veces no hace nada más.
-    expect(purgarPapelera(borrado + (DIAS_PAPELERA + 1) * DIA, db)).toEqual({ tareas: 0, anotaciones: 0, fotos: 0, fases: 0 });
+    expect(purgarPapelera(borrado + (DIAS_PAPELERA + 1) * DIA, db)).toEqual({ tareas: 0, anotaciones: 0, fotos: 0, fases: 0, especies: 0 });
   });
 
   it("borrar el cultivo se lleva también lo suyo de la papelera", () => {

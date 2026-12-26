@@ -127,14 +127,22 @@ La 51 crea las **zonas** (`src/lib/zonas.ts`, ver «Zonas»): la tabla `zonas` (
 sin mirar mayúsculas, y `orden`) y la columna `estaciones.zona_id`, opcional, con `ON DELETE SET
 NULL`: borrar una zona deja sus cajas sin zona.
 
-La 55 añade `receta_fases.clase` (`src/lib/clase-fase.ts`, ver «Clase de cada fase» en
+La 55 crea las **especies propias** (`src/lib/especies-propias.ts`, ver «Catálogo de especies»):
+`especies` (con `borrada_en`) y `especie_fases`, y añade `recetas.especie`, la clave de la especie
+de cada receta. A las recetas de setas que ya había les pone la que hasta entonces se deducía de su
+perfil de fructificación (si usaban los de dos especies, la primera del catálogo, como antes); las
+de perfiles propios se quedan sin ella. No es una clave foránea, porque las especies de serie
+están en código: dos disparadores la dejan a `NULL` al borrar del todo una especie propia y
+quitan de las fases el perfil propio que se borra.
+
+La 56 añade `receta_fases.clase` (`src/lib/clase-fase.ts`, ver «Clase de cada fase» en
 «Recetas») y la rellena una sola vez en las recetas propias que ya había, con lo que la web
 deducía del nombre de la fase, de su perfil y de su sitio.
 
 **Papelera** (`src/lib/papelera.ts`, `/sistema/papelera`, una pestaña de «Sistema»). Lo que
 se puede recuperar no se borra al momento ni pregunta antes: las **tareas**, las
-**anotaciones del diario** (con sus fotos) y los **cambios de fase que se cancelan** desde
-la web se marcan con la columna `borrada_en` (segundos Unix; migración 25) y dejan de
+**anotaciones del diario** (con sus fotos), los **cambios de fase que se cancelan** y las
+**especies propias** desde la web se marcan con la columna `borrada_en` (segundos Unix; migraciones 25 y 55) y dejan de
 contar en todas partes: listas, totales cosechados, rendimiento, marcas de las gráficas,
 fase del cultivo, informe semanal, búsqueda, exportaciones CSV y la API de lectura. Al
 borrar sale abajo un aviso («Tarea borrada. Deshacer») durante 8 segundos (ver «Aviso
@@ -142,7 +150,8 @@ temporal» en «Componentes compartidos»). En la papelera está lo borrado en l
 días (`DIAS_PAPELERA`), por tipo, con **Recuperar** (lo deja como estaba) y **Borrar del
 todo** (con el modal de confirmación). Un cambio de fase recuperado vuelve a quedar
 pendiente, así que solo se recupera si el cultivo sigue en curso y su hora no pasó hace más
-de 24 h (el margen en el que el planificador aún lo aplica). Lo que lleva más de 30 días se
+de 24 h (el margen en el que el planificador aún lo aplica). Una especie borrada conserva sus recetas,
+que mientras tanto se ven sin especie, y no se recupera si otra ha cogido su nombre. Lo que lleva más de 30 días se
 borra solo, en la pasada diaria de mantenimiento del histórico
 (`src/lib/mantenimiento-historico.ts`, también al arrancar; no depende de
 `SETOPS_RETENCION_DIAS`). Las fotos de una anotación van dentro de la base y siguen en ella
@@ -1255,7 +1264,7 @@ en Mac), y con la misma combinación se cierra. Encuentra:
 | Estaciones | Nombre en la web, nombre de la placa, dirección y MAC | `/estaciones/<id>` |
 | Tareas | Pendientes y hechas: título y detalle | `/tareas?tarea=<id>#tarea-<id>` (las hechas, a `/tareas#hechas`) |
 | Recetas | Propias y predefinidas: nombre, descripción y nombre de sus fases | `/recetas#receta-…` |
-| Especies | Nombre común y científico | `/recetas#<clave>` (la especie en «Especies y recetas») |
+| Especies | Nombre común y científico, de serie y propias | `/recetas#<clave>` (la especie en «Especies y recetas») |
 | Diario | El texto de las anotaciones de cualquier cultivo | La anotación en su diario (`…/diario#anotacion-<id>`) |
 
 No distingue mayúsculas ni acentos («girgola» encuentra «Gírgola»), cada palabra de la
@@ -1710,9 +1719,9 @@ botón de comparar (`#comparar`) y el CSV (`#exportar`). Los enlaces al alta des
 páginas se construyen con `enlaceNuevoCultivo` (`src/lib/secciones-cultivo.ts`).
 
 El **asistente** (`/cultivos/nuevo`, `enlaceAsistente`; admite `?estacion=` y `?origen=`)
-da de alta un cultivo en cinco pasos: **Qué** (especie del catálogo, nombre propuesto
-«Especie, lote N» e inicio), **Cómo** (receta, primero las recomendadas para la especie —la
-suya y las que usan su perfil de fructificación—, con la vista previa y el calendario de la
+da de alta un cultivo en cinco pasos: **Qué** (el tipo de cultivo, una especie del catálogo de ese tipo u «Otra»,
+nombre propuesto «Especie, lote N» e inicio), **Cómo** (receta, primero las de la especie —la
+de serie o la primera propia es la que se propone—, con la vista previa y el calendario de la
 elegida), **Dónde** (caja: las plazas libres, los cultivos que ya hay y si sus consignas casan
 con las de la receta, con la tolerancia de `TOLERANCIA_CONSIGNAS`; si la caja no la va a
 mandar, avisa de que su fase solo se anota; las llenas no se pueden elegir), **Con qué**
@@ -1721,7 +1730,9 @@ a crear: el cultivo, los cambios de fase con su fecha, las tareas de la fase en 
 consignas que se aplican). El estado vive en la URL: cada paso es un formulario GET que
 lleva lo anterior en campos ocultos, así que funciona sin JavaScript, «Atrás» no pierde
 nada y un paso al que se llega sin lo anterior completo salta al primero que falta
-(`resolverPaso`). Solo el último envía con POST (`crearConAsistente`), con los mismos
+(`resolverPaso`). «Otra» se guarda además como especie propia del tipo elegido al empezar el
+cultivo, salvo que se desmarque «Guardarla en mis especies» (el resumen lo dice; en el alta
+rápida la casilla está sin marcar). Solo el último envía con POST (`crearConAsistente`), con los mismos
 campos que el alta rápida. La lógica, sin React, en `src/lib/asistente-cultivo.ts`; los
 pasos se pintan con `PasosAsistente` y `BotonesPaso` (`pasos-asistente.tsx`, en el
 catálogo).
@@ -3532,21 +3543,22 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   catálogo de especies y las recetas son una sola página: arriba, un índice de las especies
   con cuántas recetas tiene cada una; después, cada especie en una sección plegada
   (`SeccionPlegable`, id `<clave>`) con su ficha (`recetas/ficha-especie.tsx`) y debajo sus
-  recetas, la predefinida y las propias que usan su perfil de fructificación
-  (`recetasPorEspecie` y `especieDeReceta`, en `src/lib/especies.ts`: el mismo criterio con
-  el que el asistente de alta recomienda recetas). Cada receta lleva «Empezar un cultivo»
+  recetas, las que guardan esa especie (`recetas.especie`; `recetasPorEspecie` y
+  `especieDeReceta`, en `src/lib/especies.ts`: el mismo criterio con el que el asistente de
+  alta recomienda recetas). La especie de una receta se elige en su editor o en su formulario
+  (campo «Especie») y ya no depende de sus perfiles; tiene que ser del mismo tipo de cultivo. Cada receta lleva «Empezar un cultivo»
   (el asistente, `/cultivos/nuevo?especie=…&receta=…`) y «Crear una receta a partir de esta»
   (la duplica como propia) y «Descargar», y la cabecera, «Importar una receta» (más abajo,
   «Exportar e importar»). Se pintan abiertas, por ser lo del día a día, las especies con
   recetas propias y la de la receta que se edita o previsualiza; un enlace a una especie o a
-  una receta de dentro la abre (`AbrirPlegada`). Las propias con perfiles propios van al
+  una receta de dentro la abre (`AbrirPlegada`). Las que no tienen especie van al
   final, en «Recetas sin especie» (`#propias`), y la explicación de cómo funciona una receta
   y el aviso general de valores de partida, plegados al pie. `/especies` redirige (308) a
   `/recetas`, y el navegador conserva el ancla: `/especies#girgola` acaba en la gírgola.
   **Recetas**: una receta es una
   lista ordenada de fases, cada una con un nombre, un perfil y una duración de 1 a 120
   días (la última puede no tenerla: dura hasta el cierre). Hay una predefinida por
-  especie del catálogo (en `src/lib/recetas.ts`) y las propias se crean,
+  especie de serie (en `src/lib/recetas.ts`) y las propias se crean,
   editan y borran en esa página (tablas `recetas` y `receta_fases`, hasta 6 fases); una
   receta con un perfil que no existe o una duración fuera de rango se rechaza con un
   mensaje. Al empezar un cultivo se puede elegir una: el alta deja una programación por
@@ -3559,7 +3571,7 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   nombre de la receta y una línea de tiempo en texto («Incubación, día 6 de 14.
   Siguiente: Fructificación, el…»), y propone la fecha de la siguiente fase en el
   formulario de programar.
-  **Clase de cada fase** (`src/lib/clase-fase.ts`, `receta_fases.clase`, migración 55): qué papel
+  **Clase de cada fase** (`src/lib/clase-fase.ts`, `receta_fases.clase`, migración 56): qué papel
   tiene la fase, se llame como se llame: `arranque` (incubación, germinación, enraizado),
   `crecimiento` (vegetativo), `produccion` (fructificación, floración, cosecha), `reposo` o
   `final`. Se elige en el editor visual y en el formulario; sin elegirla, `proponerClase` la pone
@@ -3576,7 +3588,9 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   `version: 3`, nombre, descripción, `tipo` (el tipo de cultivo; la versión 1 no lo llevaba y
   se sigue leyendo, como `seta`; desde la 2, sin `tipo` también es `seta`, y un tipo que no
   existe es un error), la `clase` de cada fase (desde la 3; en las versiones 1 y 2, o si falta, se
-  deduce por el nombre, y una que no existe es un error), `especie` (informativa: al importar sale de los perfiles),
+  deduce por el nombre, y una que no existe es un error), `especie` (por nombre; al importar se busca aquí
+  una de ese nombre y tipo, de serie o propia, y si no está la receta entra sin especie y el
+  mensaje lo dice),
   las fases con sus tareas, su perfil y el nombre de este (`perfil_nombre`), las transiciones y el
   consumo habitual de insumos por nombre y unidad (`insumos`), no por id. «Importar una receta»
   (panel derecho, `?panel=importar-receta`; acción `importar`, con sesión y rechazada en la demo)
@@ -3642,14 +3656,33 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   nombre científico, sus perfiles de incubación y de fructificación, su receta de
   partida, los días y temperaturas orientativos de incubación, primordios y
   fructificación, y notas (cómo se nota el CO₂ alto, la luz que pide y la dificultad).
-  Los datos están en código, en `src/lib/especies.ts`, sacados de la bibliografía que
+  Los datos de estas nueve están en código, en `src/lib/especies.ts`, sacados de la bibliografía que
   citan los perfiles (Stamets, *Growing Gourmet and Medicinal Mushrooms*): son
   **valores de partida a ajustar**, y cada ficha lo dice. Las cajas calientan pero no
   enfrían, así que una especie que pide menos de 15 °C en alguna fase lleva el aviso
-  «Solo en una habitación fresca». No hay cifras de rendimiento. En el alta de un
-  cultivo, el campo «Especie» sigue siendo texto libre, pero sugiere las del catálogo
-  (`<datalist>`) y, al escribir una (por nombre común o científico, sin importar
+  «Solo en una habitación fresca». No hay cifras de rendimiento. En el alta rápida de un
+  cultivo, el campo «Especie» sigue siendo texto libre, pero sugiere las del catálogo del
+  tipo elegido (`<datalist>`) y, al escribir una (por nombre común o científico, sin importar
   mayúsculas ni tildes), propone su receta, salvo que ya hayas elegido otra a mano.
+  **Especies propias** (`src/lib/especies-propias.ts`, tablas `especies` y `especie_fases`): con
+  la misma forma que las de serie (`Especie`) y juntas en el catálogo (`catalogoEspecies`), de
+  cualquier tipo de cultivo. Llevan nombre (único, también frente a las de serie), nombre
+  científico, tipo, notas y hasta 20 fases con el nombre que se quiera, cada una con sus días,
+  temperatura y humedad orientativos y un perfil sugerido, todo opcional: son datos de
+  consulta, no cambian ninguna caja. Se crean en el panel derecho (`?panel=nueva-especie`), se
+  editan en su ficha (`?editar-especie=<id>`), y «Duplicar como propia» copia cualquiera, también
+  las de serie, que no se editan. Borrar una la manda a la papelera sin preguntar. Su tipo no se
+  cambia mientras tenga recetas. Sin recetas, su ficha ofrece crear una con sus fases ya puestas
+  (`?panel=nueva-receta&especie=<clave>`). Su clave es `propia-<id>`; los cultivos siguen
+  guardando la especie como texto, con su nombre.
+  **Exportar e importar** (`src/lib/especies-archivo.ts`): `GET /especies/especies.json` da las
+  propias, o las de `?especie=<id>` (repetible), con sesión y como adjunto. Lleva
+  `formato: "setops-especies"`, `version: 1` y `especies`, sin ids; los perfiles predefinidos van
+  por id y los propios por nombre. «Importar especies» (`?panel=importar-especies`) admite hasta
+  512 KB y 200 especies y es todo o nada: las que ya están igual se omiten, las que chocan de
+  nombre entran como copia, y un perfil propio que aquí no está deja su fase sin perfil y el
+  mensaje lo nombra. Las copias de seguridad las incluyen, como toda la base. Tests en
+  `tests/especies.test.ts` y `tests/especies-propias.test.ts`.
 - **Avisos**: una estación que no ha respondido en los últimos 25 s aparece como
   **desconectada** (en menos de un minuto tras caerse) con el último error; un sensor con
   fallo (`fallos` de `/api/estado`) o sin lectura válida sale como aviso en la tarjeta y
@@ -5182,7 +5215,7 @@ vuelve a crear; las demás estaciones no se tocan. Mejor usarla con una base apa
 | `src/lib/glosario.ts`, `src/lib/primeros-pasos.ts`, `src/lib/novedades.ts`, `src/app/referencia/ayuda/`, `src/app/referencia/novedades/` | Ayuda: el glosario y «cómo se hace» (una sola fuente para el «?» y `/referencia/ayuda`), los primeros pasos de la portada y las novedades del CHANGELOG con su aviso tras actualizar |
 | `src/lib/version-disponible.ts`, `src/lib/firmware-release.ts`, `src/lib/actualizacion-web.ts`, `src/app/sistema/seccion-version.tsx`, `src/app/sistema/acciones-version.ts`, `src/app/componentes/aviso-version.tsx`, `src/app/componentes/version-web.tsx` | Versiones nuevas: la comprobación diaria en GitHub (`SETOPS_BUSCAR_VERSIONES`), su aviso, la pestaña «Versión» de Sistema (`src/app/sistema/version/`), la descarga verificada del firmware de la release y la petición al actualizador con la copia previa |
 | `../actualizador/`, `../instalacion/`, `../instalar.sh`, `../scripts/actualizar.sh`, `docker/restaurar.sh` | Actualizador (Node sin dependencias + Compose), instalación de referencia, instalador, actualización de un clon con Node, y la restauración de la copia dentro de la imagen (`setops-restaurar`) |
-| `src/lib/papelera.ts`, `src/app/sistema/papelera/` | Papelera: lo borrado que se puede recuperar (tareas, anotaciones y cambios de fase cancelados), recuperarlo, borrarlo del todo y purgarlo a los 30 días |
+| `src/lib/papelera.ts`, `src/app/sistema/papelera/` | Papelera: lo borrado que se puede recuperar (tareas, anotaciones, cambios de fase cancelados y especies propias), recuperarlo, borrarlo del todo y purgarlo a los 30 días |
 | `src/lib/aviso-temporal.ts`, `src/lib/aviso-servidor.ts` | El aviso temporal que deja una acción («Tarea borrada. Deshacer»): su cookie y cómo ponerlo |
 | `src/lib/exportar.ts`, `src/app/estaciones/[id]/exportar.csv/` | Exportación del histórico a CSV |
 | `src/lib/exportar-cultivos.ts`, `src/app/cultivos/cultivos.csv/`, `src/app/cultivos/anotaciones.csv/` | Exportación de los cultivos y su diario a CSV |
@@ -5234,7 +5267,8 @@ vuelve a crear; las demás estaciones no se tocan. Mejor usarla con una base apa
 | `src/lib/perfiles.ts` | Perfiles de cultivo predefinidos y propios, con su variante de noche |
 | `src/lib/perfiles-archivo.ts`, `src/app/perfiles/perfiles.json/`, `src/app/perfiles/importar-perfiles.tsx` | Exportar los perfiles propios como paquete JSON e importarlo (validado, con vista previa y todo o nada) |
 | `src/lib/ciclo.ts`, `src/app/componentes/ciclo-dia-noche.tsx` | Ciclo día y noche de consignas: tramo en vigor, revisión del planificador y el bloque del panel |
-| `src/lib/especies.ts`, `src/app/recetas/ficha-especie.tsx`, `src/app/especies/` | Catálogo de especies (perfiles, receta de partida, días y notas de cada una), a qué especie va cada receta, la ficha que se pinta en «Especies y recetas» y la redirección de `/especies` |
+| `src/lib/especies.ts`, `src/app/recetas/ficha-especie.tsx`, `src/app/especies/` | Catálogo de especies de serie (fases con su perfil y sus días, receta de partida y notas de cada una), a qué especie va cada receta, la ficha que se pinta en «Especies y recetas» y la redirección de `/especies` |
+| `src/lib/especies-propias.ts`, `src/lib/especies-archivo.ts`, `src/app/especies/especies.json/`, `src/app/recetas/formulario-especie.tsx` | Especies propias: crearlas, editarlas, duplicarlas y borrarlas, y exportarlas e importarlas como archivo JSON |
 | `src/lib/clase-fase.ts` | Clase de cada fase de receta (arranque, crecimiento, producción, reposo, final): la propuesta por sitio y tipo, y la deducción para archivos antiguos |
 | `src/lib/tipo-cultivo.ts`, `src/app/componentes/chip-tipo.tsx` | Tipo de cultivo (seta, planta, brotes, propagación): sus nombres, el vocabulario de cada uno y los módulos que le aplican, y el chip que lo enseña junto al nombre |
 | `src/lib/cultivos.ts` | Cultivos (lotes), su diario, totales de cosecha, rendimiento por oleada, orden de los cerrados y marcas de las gráficas |

@@ -114,6 +114,7 @@ const TABLERO = tableroDeFlujo({
         descripcion: "",
         propia: false,
         tipo: "seta",
+        especie: null,
         fases: NODOS_OLEADAS.map((n, i) => ({ nombre: n.nombre, clase: CLASES_OLEADAS[i], perfil: n.perfil, dias: n.dias })),
         transiciones: TRANSICIONES_OLEADAS,
       },

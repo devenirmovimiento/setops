@@ -121,6 +121,8 @@ describe("sin desbordes horizontales a 390 px", () => {
       "/graficas?panel=configurar",
       "/recetas?panel=nueva-receta",
       "/recetas?panel=importar-receta",
+      "/recetas?panel=nueva-especie",
+      "/recetas?panel=importar-especies",
     ];
     const vistas = new Set<string>();
     const informe: string[] = [];

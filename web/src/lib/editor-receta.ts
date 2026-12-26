@@ -11,6 +11,8 @@ import type { CondicionTransicion, DatosReceta, FaseReceta, Hito, TransicionRece
 export interface Borrador {
   nombre: string;
   descripcion: string;
+  /** Clave de su especie (src/lib/especies.ts); `null`, ninguna. Sin ella, no se toca. */
+  especie?: string | null;
   fases: FaseReceta[];
   transiciones: TransicionReceta[];
 }
@@ -144,6 +146,7 @@ const numeroONulo = (v: unknown): number | null => (v === null || v === undefine
 export function datosDeBorrador(valor: unknown): {
   nombre: string;
   descripcion: string;
+  especie?: string | null;
   fases: DatosReceta["fases"];
   transiciones: TransicionReceta[];
 } {
@@ -153,6 +156,7 @@ export function datosDeBorrador(valor: unknown): {
   return {
     nombre: cadena(b.nombre),
     descripcion: cadena(b.descripcion),
+    ...(b.especie === undefined ? {} : { especie: cadena(b.especie) || null }),
     fases: fases.map((f: Record<string, unknown>) => ({
       nombre: cadena(f?.nombre),
       clase: (cadena(f?.clase) || undefined) as ClaseFase | undefined,

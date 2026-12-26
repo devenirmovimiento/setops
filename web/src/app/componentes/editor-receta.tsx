@@ -36,6 +36,7 @@ import { FlechasFlujo } from "./flechas-flujo";
 import { VistaPreviaReceta } from "./vista-previa-receta";
 import { Plegable } from "./plegable";
 import { Aviso } from "./aviso";
+import { OpcionesEspecie, type EspecieElegible } from "./formulario-receta";
 import { useAccionFormulario } from "./usar-accion-formulario";
 
 const sinSuscripcion = () => () => {};
@@ -60,6 +61,7 @@ export function EditorReceta({
   inicial,
   tipo = TIPO_POR_DEFECTO,
   perfiles,
+  especies,
   maximoFases,
   maximoSalidas,
   diasMin,
@@ -73,6 +75,7 @@ export function EditorReceta({
   /** Tipo de cultivo de la receta: con él se propone la clase de una fase nueva. */
   tipo?: TipoCultivo;
   perfiles: { id: string; nombre: string }[];
+  especies: EspecieElegible[];
   maximoFases: number;
   maximoSalidas: number;
   diasMin: number;
@@ -180,6 +183,15 @@ export function EditorReceta({
             autoComplete="off"
           />
         </Campo>
+        <Campo etiqueta="Especie" ayuda="Opcional: la receta toma su tipo y se propone al empezar un cultivo de esa especie.">
+          <select
+            id={campo("especie")}
+            value={borrador.especie ?? ""}
+            onChange={(e) => cambiar({ ...borrador, especie: e.target.value || null })}
+          >
+            <OpcionesEspecie especies={especies} actual={inicial.especie ?? ""} />
+          </select>
+        </Campo>
       </div>
 
       <div className="fila barra-editor">
@@ -188,7 +200,7 @@ export function EditorReceta({
           variante="secundario"
           disabled={fases.length >= maximoFases}
           onClick={() => {
-            const nuevo = anadirFase(borrador, sel !== null ? fases[sel].perfil : (perfiles[0]?.id ?? ""), sel, maximoFases, tipo);
+            const nuevo = anadirFase(borrador, sel !== null ? fases[sel].perfil : (perfiles[0]?.id ?? ""), sel, maximoFases, especies.find((e) => e.clave === borrador.especie)?.tipo ?? tipo);
             cambiar(nuevo);
             setSeleccion(nuevo.fases.length - 1);
           }}

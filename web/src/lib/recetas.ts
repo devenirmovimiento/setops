@@ -32,6 +32,8 @@
 import type { DatabaseSync } from "node:sqlite";
 import { crearCultivo, diasTranscurridos, type Cultivo, type DatosCultivo } from "./cultivos";
 import { db as dbCompartida } from "./db";
+import { especieDeReceta } from "./especies";
+import { catalogoEspecies } from "./especies-propias";
 import { partirTextoFase } from "./nombre-fase";
 import { listarPerfiles } from "./perfiles";
 import { listarProgramaciones, programacionesDeCultivos, programar, type Programacion } from "./programaciones";
@@ -39,7 +41,7 @@ import { crearTareasDeFase } from "./tareas-receta";
 import { LONGITUD_TAREA, TIPOS_TAREA, esTipoTarea, type TipoTarea } from "./tareas-formato";
 import { instanteLocal, partesLocales } from "./zona-horaria";
 import { esClaseFase, proponerClase, type ClaseFase } from "./clase-fase";
-import { TIPO_POR_DEFECTO, esTipoCultivo, leerTipoCultivo, type TipoCultivo } from "./tipo-cultivo";
+import { TIPO_POR_DEFECTO, esTipoCultivo, leerTipoCultivo, nombreTipo, type TipoCultivo } from "./tipo-cultivo";
 import {
   HORA_CAMBIO_DE_FASE,
   cadenaPorDias,
@@ -129,6 +131,8 @@ export interface Receta {
   propia: boolean;
   /** Para qué clase de cultivo es (src/lib/tipo-cultivo.ts). Las predefinidas son de setas. */
   tipo: TipoCultivo;
+  /** Clave de su especie (src/lib/especies.ts), de serie o propia; `null`, ninguna. */
+  especie: string | null;
   fases: FaseReceta[];
   /** Salidas de cada fase, por orden de prioridad dentro de cada una. */
   transiciones: TransicionReceta[];
@@ -182,6 +186,7 @@ const FRUCTIFICACION_BLOQUE: PlantillaTarea[] = [
 export const RECETAS_PREDEFINIDAS: Receta[] = [
   lineal({
     id: "predefinida:girgola",
+    especie: "girgola",
     nombre: "Gírgola",
     descripcion: "Pleurotus en paja o serrín: dos semanas de colonización y a fructificar.",
     propia: false,
@@ -192,6 +197,7 @@ export const RECETAS_PREDEFINIDAS: Receta[] = [
   }),
   lineal({
     id: "predefinida:melena",
+    especie: "melena",
     nombre: "Melena de león",
     descripcion: "Hericium en serrín enriquecido: unas tres semanas de colonización.",
     propia: false,
@@ -202,6 +208,7 @@ export const RECETAS_PREDEFINIDAS: Receta[] = [
   }),
   lineal({
     id: "predefinida:shiitake",
+    especie: "shiitake",
     nombre: "Shiitake",
     descripcion: "Lentinula en bloque de serrín: colonización larga, con el pardeado incluido.",
     propia: false,
@@ -213,6 +220,7 @@ export const RECETAS_PREDEFINIDAS: Receta[] = [
   // Una por cada especie del catálogo (src/lib/especies.ts) que no tenía la suya.
   lineal({
     id: "predefinida:girgola-verano",
+    especie: "girgola-verano",
     nombre: "Gírgola de verano",
     descripcion: "Pleurotus pulmonarius en paja o serrín: coloniza deprisa con calor, unas dos semanas.",
     propia: false,
@@ -223,6 +231,7 @@ export const RECETAS_PREDEFINIDAS: Receta[] = [
   }),
   lineal({
     id: "predefinida:cardo",
+    especie: "cardo",
     nombre: "Seta de cardo",
     descripcion: "Pleurotus eryngii en serrín enriquecido: unas dos semanas y media de colonización.",
     propia: false,
@@ -233,6 +242,7 @@ export const RECETAS_PREDEFINIDAS: Receta[] = [
   }),
   lineal({
     id: "predefinida:girgola-rosa",
+    especie: "girgola-rosa",
     nombre: "Gírgola rosa",
     descripcion: "Pleurotus djamor en paja: colonización rápida con calor, unas dos semanas.",
     propia: false,
@@ -243,6 +253,7 @@ export const RECETAS_PREDEFINIDAS: Receta[] = [
   }),
   lineal({
     id: "predefinida:girgola-amarilla",
+    especie: "girgola-amarilla",
     nombre: "Gírgola amarilla",
     descripcion: "Pleurotus citrinopileatus en paja o serrín: unas dos semanas de colonización.",
     propia: false,
@@ -253,6 +264,7 @@ export const RECETAS_PREDEFINIDAS: Receta[] = [
   }),
   lineal({
     id: "predefinida:reishi",
+    especie: "reishi",
     nombre: "Reishi",
     descripcion: "Ganoderma en serrín enriquecido: unas tres semanas de colonización y una fructificación lenta.",
     propia: false,
@@ -263,6 +275,7 @@ export const RECETAS_PREDEFINIDAS: Receta[] = [
   }),
   lineal({
     id: "predefinida:chopo",
+    especie: "chopo",
     nombre: "Seta de chopo",
     descripcion: "Cyclocybe aegerita en serrín enriquecido: colonización algo lenta, unas cuatro semanas.",
     propia: false,
@@ -275,6 +288,7 @@ export const RECETAS_PREDEFINIDAS: Receta[] = [
   // tercera (o cuando se decida a mano), el bloque se da por agotado.
   {
     id: "predefinida:girgola-oleadas",
+    especie: "girgola",
     nombre: "Gírgola por oleadas",
     descripcion:
       "Pleurotus en bloque: tras cada cosecha, una semana de reposo y otra oleada, hasta tres. Se puede terminar antes a mano.",
@@ -319,8 +333,10 @@ export class RecetaInvalida extends Error {
 export interface DatosReceta {
   nombre: string;
   descripcion?: string;
-  /** Sin él, una receta nueva es de setas y una que se edita conserva el suyo. */
+  /** Sin él, el de su especie; sin ninguna, una receta nueva es de setas y una que se edita conserva el suyo. */
   tipo?: TipoCultivo;
+  /** Clave de la especie; `null`, ninguna. Sin ella, una receta que se edita conserva la suya. */
+  especie?: string | null;
   /** Una fase sin `clase` lleva la que se propone por su sitio y el tipo (`proponerClase`). */
   fases: (Omit<FaseReceta, "clase"> & { clase?: ClaseFase })[];
   /** Sin ellas, la receta es una lista: cada fase pasa por días a la siguiente. */
@@ -334,14 +350,14 @@ const unaLinea = (v: string | undefined) => (v ?? "").trim().replace(/\s+/g, " "
  * que exista y, si la lleva, una duración entera de 1 a 120 días; y sus transiciones
  * (`validarTransiciones`). Sin transiciones es una lista y solo la última fase puede ir sin
  * duración. Una fase sin clase lleva la propuesta para su sitio y el tipo de la receta (o
- * `tipoActual`, el que ya tenía, si no se dice). Lanza `RecetaInvalida` con un mensaje para la
+ * `tipoActual`, el de su especie o el que ya tenía, si no se dice). Lanza `RecetaInvalida` con un mensaje para la
  * persona.
  */
 export function validarReceta(
   datos: DatosReceta,
   db: DatabaseSync = dbCompartida(),
   tipoActual: TipoCultivo = TIPO_POR_DEFECTO,
-): Required<Omit<DatosReceta, "tipo" | "fases">> & Pick<DatosReceta, "tipo"> & { fases: FaseReceta[] } {
+): Required<Omit<DatosReceta, "tipo" | "especie" | "fases">> & Pick<DatosReceta, "tipo" | "especie"> & { fases: FaseReceta[] } {
   const nombre = unaLinea(datos.nombre);
   if (!nombre) throw new RecetaInvalida("Pon un nombre a la receta.");
   if (nombre.length > LONGITUD_MAXIMA_RECETA.nombre) {
@@ -387,7 +403,7 @@ export function validarReceta(
     return { nombre: nombreFase, clase, perfil: f.perfil, dias: f.dias, tareas: validarPlantillas(f.tareas, f.dias, n, nombreFase) };
   });
   const transiciones = conRamas ? validarTransiciones(datos.transiciones!, fases) : transicionesLineales(fases);
-  return { nombre, descripcion, tipo: datos.tipo, fases, transiciones };
+  return { nombre, descripcion, tipo: datos.tipo, especie: datos.especie, fases, transiciones };
 }
 
 /**
@@ -511,6 +527,7 @@ interface FilaReceta {
   nombre: string;
   descripcion: string;
   tipo: string;
+  especie: string | null;
 }
 
 function deFila(f: FilaReceta, db: DatabaseSync): Receta {
@@ -549,6 +566,7 @@ function deFila(f: FilaReceta, db: DatabaseSync): Receta {
     descripcion: f.descripcion,
     propia: true,
     tipo: leerTipoCultivo(f.tipo),
+    especie: f.especie,
     transiciones,
     fases: fases.map((x) => ({
       nombre: x.nombre,
@@ -563,7 +581,7 @@ function deFila(f: FilaReceta, db: DatabaseSync): Receta {
 }
 
 export function listarRecetasPropias(db: DatabaseSync = dbCompartida()): Receta[] {
-  const filas = db.prepare("SELECT id, nombre, descripcion, tipo FROM recetas ORDER BY nombre COLLATE NOCASE, id").all();
+  const filas = db.prepare("SELECT id, nombre, descripcion, tipo, especie FROM recetas ORDER BY nombre COLLATE NOCASE, id").all();
   return (filas as unknown as FilaReceta[]).map((f) => deFila(f, db));
 }
 
@@ -588,20 +606,45 @@ export function idPropio(id: string): number | null {
 }
 
 /**
+ * El tipo y la especie con los que se guarda una receta: los pedidos o, sin ellos, los que
+ * tenía. La especie tiene que existir (salvo la que ya llevaba, que puede estar en la papelera)
+ * y ser del mismo tipo que la receta; sin tipo pedido, la receta toma el de su especie.
+ */
+function tipoYEspecie(
+  pedido: Pick<DatosReceta, "tipo" | "especie">,
+  previa: Pick<FilaReceta, "tipo" | "especie"> | null,
+  db: DatabaseSync,
+): { tipo: TipoCultivo; especie: string | null } {
+  const especie = pedido.especie === undefined ? (previa?.especie ?? null) : pedido.especie;
+  const ficha = especieDeReceta({ especie }, catalogoEspecies(db));
+  if (especie !== null && !ficha && especie !== previa?.especie) {
+    throw new RecetaInvalida("Esa especie no existe: elige una de la lista o ninguna.");
+  }
+  const tipo = pedido.tipo ?? ficha?.tipo ?? leerTipoCultivo(previa?.tipo);
+  if (ficha && ficha.tipo !== tipo) {
+    throw new RecetaInvalida(
+      `La especie «${ficha.nombre}» es de tipo ${nombreTipo(ficha.tipo).toLowerCase()} y la receta, de tipo ${nombreTipo(tipo).toLowerCase()}: cambia una de las dos cosas.`,
+    );
+  }
+  return { tipo, especie };
+}
+
+/**
  * Guarda una receta propia: con `id`, sustituye a esa (nombre, descripción, fases y
  * transiciones); sin él, crea una. Sin transiciones, la receta es una lista. No deja repetir
  * un nombre, tampoco el de una predefinida.
  */
 export function guardarReceta(datos: DatosReceta, id: number | null = null, db: DatabaseSync = dbCompartida()): Receta {
-  const guardada =
-    id === null ? undefined : (db.prepare("SELECT tipo FROM recetas WHERE id = ?").get(id) as { tipo: string } | undefined);
-  const r = validarReceta(datos, db, leerTipoCultivo(guardada?.tipo));
+  const previa =
+    id === null ? null : (db.prepare("SELECT tipo, especie FROM recetas WHERE id = ?").get(id) as Pick<FilaReceta, "tipo" | "especie"> | undefined);
+  // Sin tipo pedido, el de su especie o el que tenía: con él se propone la clase de las fases.
+  const ficha = especieDeReceta({ especie: datos.especie === undefined ? (previa?.especie ?? null) : datos.especie }, catalogoEspecies(db));
+  const r = validarReceta(datos, db, ficha?.tipo ?? leerTipoCultivo(previa?.tipo));
   if (RECETAS_PREDEFINIDAS.some((p) => p.nombre.toLowerCase() === r.nombre.toLowerCase())) {
     throw new RecetaInvalida(`«${r.nombre}» es una receta predefinida; elige otro nombre.`);
   }
-  if (id !== null && !guardada) {
-    throw new RecetaInvalida("Esa receta ya no existe.");
-  }
+  if (previa === undefined) throw new RecetaInvalida("Esa receta ya no existe.");
+  const { tipo, especie } = tipoYEspecie(r, previa, db);
   const otra = db.prepare("SELECT id FROM recetas WHERE nombre = ?").get(r.nombre) as { id: number } | undefined;
   if (otra && otra.id !== id) throw new RecetaInvalida(`Ya hay una receta que se llama «${r.nombre}».`);
 
@@ -610,14 +653,13 @@ export function guardarReceta(datos: DatosReceta, id: number | null = null, db: 
     let recetaId = id;
     if (recetaId === null) {
       const alta = db
-        .prepare("INSERT INTO recetas (nombre, descripcion, tipo) VALUES (?, ?, ?)")
-        .run(r.nombre, r.descripcion, r.tipo ?? TIPO_POR_DEFECTO);
+        .prepare("INSERT INTO recetas (nombre, descripcion, tipo, especie) VALUES (?, ?, ?, ?)")
+        .run(r.nombre, r.descripcion, tipo, especie);
       recetaId = Number(alta.lastInsertRowid);
     } else {
       db.prepare(
-        "UPDATE recetas SET nombre = ?, descripcion = ?, actualizada_en = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?",
-      ).run(r.nombre, r.descripcion, recetaId);
-      if (r.tipo !== undefined) db.prepare("UPDATE recetas SET tipo = ? WHERE id = ?").run(r.tipo, recetaId);
+        "UPDATE recetas SET nombre = ?, descripcion = ?, tipo = ?, especie = ?, actualizada_en = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?",
+      ).run(r.nombre, r.descripcion, tipo, especie, recetaId);
       db.prepare("DELETE FROM receta_fases WHERE receta_id = ?").run(recetaId);
       db.prepare("DELETE FROM receta_tareas WHERE receta_id = ?").run(recetaId);
       db.prepare("DELETE FROM receta_transiciones WHERE receta_id = ?").run(recetaId);
@@ -686,6 +728,8 @@ export function duplicarReceta(id: string, db: DatabaseSync = dbCompartida()): R
       nombre,
       descripcion: origen.descripcion.slice(0, LONGITUD_MAXIMA_RECETA.descripcion),
       tipo: origen.tipo,
+      // Una especie que está en la papelera no pasa a la copia.
+      especie: especieDeReceta(origen, catalogoEspecies(db))?.clave ?? null,
       fases: origen.fases.map((f) => ({ ...f, tareas: f.tareas ?? [] })),
       transiciones: esLineal(origen) ? undefined : origen.transiciones,
     },

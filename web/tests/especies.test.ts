@@ -50,10 +50,17 @@ describe("catálogo de especies", () => {
     for (const e of ESPECIES) expect(e.clave).toMatch(/^[a-z0-9-]+$/);
   });
 
+  it("son setas de serie, con incubación, primordios y fructificación", () => {
+    for (const e of ESPECIES) {
+      expect([e.tipo, e.propia, e.fases.map((f) => f.nombre)], e.clave).toEqual(["seta", false, ["Incubación", "Primordios", "Fructificación"]]);
+      expect(e.fases.map((f) => f.perfil), e.clave).toEqual(["predefinido:incubacion", null, `predefinido:${e.clave}`]);
+    }
+  });
+
   it("todos los perfiles referenciados existen y pasan validarPerfil", () => {
     const perfiles = new Map(PERFILES_PREDEFINIDOS.map((p) => [p.id, p]));
     for (const e of ESPECIES) {
-      for (const id of [e.perfiles.incubacion, e.perfiles.fructificacion]) {
+      for (const id of e.fases.flatMap((f) => f.perfil ?? [])) {
         const p = perfiles.get(id);
         expect(p, `${e.nombre}: ${id}`).toBeDefined();
         expect(validarPerfil(p!.consignas), `${e.nombre}: ${id}`).toEqual({ ok: true, consignas: p!.consignas });
@@ -68,12 +75,12 @@ describe("catálogo de especies", () => {
         const r = RECETAS_PREDEFINIDAS.find((x) => x.id === e.receta);
         expect(r, `${e.nombre}: ${e.receta}`).toBeDefined();
         expect(() => validarReceta(r!, db), e.nombre).not.toThrow();
-        expect(r!.fases[0].perfil).toBe(e.perfiles.incubacion);
-        expect(r!.fases.at(-1)!.perfil).toBe(e.perfiles.fructificacion);
+        expect(r!.fases[0].perfil).toBe(e.fases[0].perfil);
+        expect(r!.fases.at(-1)!.perfil).toBe(e.fases[2].perfil);
         // La incubación de la receta cae dentro de los días orientativos de la ficha.
         const dias = r!.fases[0].dias!;
-        expect(dias, e.nombre).toBeGreaterThanOrEqual(e.dias.incubacion.min);
-        expect(dias, e.nombre).toBeLessThanOrEqual(e.dias.incubacion.max);
+        expect(dias, e.nombre).toBeGreaterThanOrEqual(e.fases[0].dias!.min);
+        expect(dias, e.nombre).toBeLessThanOrEqual(e.fases[0].dias!.max);
       }
       // Y todas las predefinidas, también las que no son de una especie, son válidas.
       for (const r of RECETAS_PREDEFINIDAS) expect(() => validarReceta(r, db), r.nombre).not.toThrow();
@@ -84,17 +91,17 @@ describe("catálogo de especies", () => {
 
   it("rangos coherentes, notas completas y la consigna de fructificación dentro de su rango", () => {
     for (const e of ESPECIES) {
-      for (const fase of ["incubacion", "primordios", "fructificacion"] as const) {
-        expect(e.dias[fase].min, `${e.nombre} ${fase}`).toBeGreaterThan(0);
-        expect(e.dias[fase].min).toBeLessThanOrEqual(e.dias[fase].max);
-        expect(e.temperatura[fase].min).toBeLessThanOrEqual(e.temperatura[fase].max);
+      for (const f of e.fases) {
+        expect(f.dias!.min, `${e.nombre} ${f.nombre}`).toBeGreaterThan(0);
+        expect(f.dias!.min).toBeLessThanOrEqual(f.dias!.max);
+        expect(f.temperatura!.min).toBeLessThanOrEqual(f.temperatura!.max);
       }
-      expect(e.notas.co2Alto.length).toBeGreaterThan(0);
-      expect(e.notas.luz.length).toBeGreaterThan(0);
-      const fructificacion = PERFILES_PREDEFINIDOS.find((p) => p.id === e.perfiles.fructificacion)!;
+      expect(e.notas.co2Alto).toBeTruthy();
+      expect(e.notas.luz).toBeTruthy();
+      const fructificacion = PERFILES_PREDEFINIDOS.find((p) => p.id === e.fases[2].perfil)!;
       const t = fructificacion.consignas.temperatura.objetivo_c;
-      expect(t, e.nombre).toBeGreaterThanOrEqual(e.temperatura.fructificacion.min);
-      expect(t, e.nombre).toBeLessThanOrEqual(e.temperatura.fructificacion.max);
+      expect(t, e.nombre).toBeGreaterThanOrEqual(e.fases[2].temperatura!.min);
+      expect(t, e.nombre).toBeLessThanOrEqual(e.fases[2].temperatura!.max);
     }
   });
 
@@ -128,21 +135,16 @@ describe("catálogo de especies", () => {
 
 describe("recetas de cada especie", () => {
   it("cada predefinida va con su especie; la de oleadas, con la gírgola; y todas las especies tienen la suya", () => {
-    const { porEspecie, sinEspecie } = recetasPorEspecie(RECETAS_PREDEFINIDAS);
+    const { porEspecie, sinEspecie } = recetasPorEspecie(RECETAS_PREDEFINIDAS, ESPECIES);
     expect(sinEspecie).toEqual([]);
     for (const e of ESPECIES) expect(porEspecie.get(e.clave)!.map((r) => r.id)[0], e.clave).toBe(e.receta);
     expect(porEspecie.get("girgola")!.map((r) => r.id)).toEqual(["predefinida:girgola", "predefinida:girgola-oleadas"]);
   });
 
-  it("una propia es de la especie cuyo perfil de fructificación usa; con perfiles propios, de ninguna", () => {
-    const fases = (perfil: string) => [
-      { nombre: "Incubación", perfil: "predefinido:incubacion", dias: 14 },
-      { nombre: "Fructificación", perfil, dias: null },
-    ];
-    expect(especieDeReceta({ id: "propia:1", fases: fases("predefinido:shiitake") })?.clave).toBe("shiitake");
-    expect(especieDeReceta({ id: "propia:2", fases: fases("propio:3") })).toBeNull();
-    // La incubación es común a todas: no basta para ser de una.
-    expect(especieDeReceta({ id: "propia:3", fases: [{ perfil: "predefinido:incubacion" }] })).toBeNull();
+  it("una receta es de la especie que guarda; sin ella, o si ya no está, de ninguna", () => {
+    expect(especieDeReceta({ especie: "shiitake" }, ESPECIES)?.clave).toBe("shiitake");
+    expect(especieDeReceta({ especie: null }, ESPECIES)).toBeNull();
+    expect(especieDeReceta({ especie: "propia-3" }, ESPECIES)).toBeNull();
   });
 });
 
@@ -169,7 +171,7 @@ describe("página «Especies y recetas» (/recetas)", () => {
     expect([...rejilla.matchAll(/<details [^>]*data-plegable="/g)]).toHaveLength(ESPECIES.length);
     for (const e of ESPECIES) {
       const resumen = new RegExp(`data-plegable="${e.clave}"[^>]*><summary>([\\s\\S]*?)</summary>`).exec(html)?.[1].replace(/<[^>]+>|<!-- -->/g, "");
-      expect(resumen, e.clave).toContain(`dificultad ${e.notas.dificultad} · fructifica a ${textoRango(e.temperatura.fructificacion)} °C`);
+      expect(resumen, e.clave).toContain(`dificultad ${e.notas.dificultad} · fructifica a ${textoRango(e.fases[2].temperatura!)} °C`);
     }
     for (const e of ESPECIES) {
       const s = seccion(html, e.clave);
@@ -179,7 +181,7 @@ describe("página «Especies y recetas» (/recetas)", () => {
       expect(s.includes("Solo en una habitación fresca"), e.clave).toBe(necesitaHabitacionFresca(e));
       // La ficha va antes que las recetas, y la receta de partida está entre ellas.
       expect(s.indexOf("data-ficha-especie"), e.clave).toBeLessThan(s.indexOf("data-receta="));
-      expect(s, e.clave).toContain(`id="receta-${e.receta.replace(":", "-")}"`);
+      expect(s, e.clave).toContain(`id="receta-${e.receta!.replace(":", "-")}"`);
       expect(s, e.clave).toContain(">Empezar un cultivo</a>");
       expect(s, e.clave).toContain("Crear una receta a partir de esta");
     }
@@ -196,9 +198,10 @@ describe("página «Especies y recetas» (/recetas)", () => {
     expect(html).toContain('href="#propias"');
   });
 
-  it("las propias van con su especie (que se pinta abierta) o, con perfiles propios, en «Recetas sin especie»", async () => {
+  it("las propias van con su especie (que se pinta abierta) o, sin ella, en «Recetas sin especie»", async () => {
     const shiitake = guardarReceta({
       nombre: "Shiitake corto",
+      especie: "shiitake",
       descripcion: "",
       fases: [
         { nombre: "Incubación", perfil: "predefinido:incubacion", dias: 40 },
@@ -213,7 +216,7 @@ describe("página «Especies y recetas» (/recetas)", () => {
     const sin = seccion(html, "propias");
     expect(sin).toContain("Recetas sin especie");
     expect(sin).not.toContain("data-receta=");
-    expect(sin).toContain("Todas tus recetas usan el perfil de una especie");
+    expect(sin).toContain("Todas tus recetas son de una especie");
   });
 });
 

@@ -85,4 +85,5 @@ export const TEXTOS_AVISO: Record<TipoPapelera, { borrado: string; recuperado: s
   tarea: { borrado: "Tarea borrada.", recuperado: "Tarea recuperada." },
   anotacion: { borrado: "Anotación borrada.", recuperado: "Anotación recuperada." },
   fase: { borrado: "Cambio de fase cancelado.", recuperado: "Cambio de fase recuperado: vuelve a estar pendiente." },
+  especie: { borrado: "Especie borrada.", recuperado: "Especie recuperada, con sus recetas." },
 };

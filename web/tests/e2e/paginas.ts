@@ -76,6 +76,8 @@ export function pantallasAccesibilidad({ estacion, cultivo, insumo, regla }: Ids
     "/recetas",
     "/recetas?panel=nueva-receta",
     "/recetas?panel=importar-receta",
+    "/recetas?panel=nueva-especie",
+    "/recetas?panel=importar-especies",
     "/perfiles",
     "/perfiles?panel=nuevo-perfil",
     "/perfiles?panel=nuevo-perfil&desde=predefinido:girgola",

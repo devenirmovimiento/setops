@@ -16,8 +16,14 @@ publica: [docs/publicar.md](docs/publicar.md).
   adivinaban por el nombre. Una receta «Germinación → Vegetativo → Cosecha» cae ya en sus
   columnas, que se titulan con las palabras del tipo de cultivo (o con unas genéricas si hay
   varios tipos). En «Rendimiento», un cultivo sin receta cuenta desde la fase de su primera
-  cosecha. La migración 55 rellena las recetas que ya había y se aplica sola. El archivo de receta
+  cosecha. La migración 56 rellena las recetas que ya había y se aplica sola. El archivo de receta
   pasa a la versión 3; los anteriores se siguen importando, pero una web anterior no lee los nuevos.
+- (web) **Especies propias, de cualquier tipo de cultivo.** En «Especies y recetas» se crean,
+  editan, duplican (también las de serie) y borran, con las fases que haga falta, sus días,
+  temperatura y humedad orientativos y un perfil sugerido; lo borrado se recupera de la papelera.
+  Se exportan e importan en JSON y van en la copia de seguridad. Cada receta guarda ya su especie
+  en vez de deducirla del perfil: las que había la conservan (migración 55, se aplica sola). Al
+  empezar un cultivo se ven solo las especies del tipo elegido, y «Otra» se guarda como tuya.
 - (web) **Más ligera con muchas cajas.** Con 30, el inicio hace 32 consultas a la base en vez de 324
   y responde en 70 ms en vez de 107; el número ya no crece con las cajas, tampoco en `/estaciones`,
   `/cultivos` y la vista de pared. Se sondean ocho cajas a la vez como mucho, repartidas por el

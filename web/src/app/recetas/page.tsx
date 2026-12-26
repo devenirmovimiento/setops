@@ -1,9 +1,12 @@
 import { Boton, BotonEnlace } from "@/app/componentes/boton";
 import type { Metadata } from "next";
 import Link from "@/app/componentes/enlace";
-import { ESPECIES, TEMPERATURA_HABITACION_FRESCA_C, recetasPorEspecie, textoRango, type Especie } from "@/lib/especies";
+import { TEMPERATURA_HABITACION_FRESCA_C, recetasPorEspecie, textoUltimaFase, type Especie } from "@/lib/especies";
+import { NOMBRE_ARCHIVO_ESPECIES, TAMANO_MAXIMO_ARCHIVO_ESPECIES, rutaDescargaEspecies } from "@/lib/especies-archivo";
+import { catalogoEspecies, idDeEspecie } from "@/lib/especies-propias";
+import { proponerClase } from "@/lib/clase-fase";
 import { ahoraSegundos, fechaFormulario } from "@/lib/cultivos";
-import type { Borrador } from "@/lib/editor-receta";
+import { DIAS_FASE_NUEVA, type Borrador } from "@/lib/editor-receta";
 import { nodosDeReceta } from "@/lib/flujo";
 import { previsualizar } from "@/lib/grafo-receta";
 import { listarPerfiles } from "@/lib/perfiles";
@@ -19,6 +22,7 @@ import {
   idPropio,
   salidasDe,
   textoCondicion,
+  transicionesLineales,
   listarRecetasPropias,
   type PlantillaTarea,
   type Receta,
@@ -37,8 +41,12 @@ import { FormularioReceta } from "../componentes/formulario-receta";
 import { EnlacePanel, PanelDerecho, panelPedido } from "../componentes/panel-derecho";
 import { SeccionPlegable } from "../componentes/seccion-plegable";
 import { VistaPreviaReceta } from "../componentes/vista-previa-receta";
+import { borrar as borrarEspecie, duplicar as duplicarEspecie } from "../especies/acciones";
+import { ESPECIE_VACIA, valoresDeEspecie } from "../especies/valores";
+import { BotonBorrar } from "../componentes/menu-acciones";
 import { borrar, duplicar, type ValoresReceta } from "./acciones";
 import { FichaEspecie } from "./ficha-especie";
+import { FormularioEspecie, ImportarEspecies } from "./formulario-especie";
 import { ImportarReceta } from "./importar-receta";
 import { TAMANO_MAXIMO_ARCHIVO_RECETA, nombreArchivoReceta, rutaDescargaReceta } from "@/lib/recetas-archivo";
 import { AyudaTermino } from "@/app/componentes/ayuda-termino";
@@ -117,6 +125,7 @@ function valoresDe(r: Receta): ValoresReceta {
     nombre: r.nombre,
     descripcion: r.descripcion,
     tipo: r.tipo,
+    especie: r.especie ?? "",
     fases: r.fases.map((f) => ({
       nombre: f.nombre,
       clase: f.clase,
@@ -196,10 +205,24 @@ type Parametros = Record<string, string | string[] | undefined>;
 const PANEL_NUEVA_RECETA = "nueva-receta";
 /** El panel derecho con la importación de una receta desde un archivo (`/recetas?panel=importar-receta`). */
 const PANEL_IMPORTAR = "importar-receta";
+/** Los paneles derechos de las especies propias: el alta y la importación. */
+const PANEL_NUEVA_ESPECIE = "nueva-especie";
+const PANEL_IMPORTAR_ESPECIES = "importar-especies";
 
 /** «Empezar un cultivo» con esta receta: el asistente de alta, con la especie y la receta ya puestas. */
 function enlaceEmpezar(receta: Receta, especie: Especie | null): string {
-  return enlaceCon("/cultivos/nuevo", { especie: especie?.nombre, receta: receta.id });
+  const tipo = receta.tipo === TIPO_POR_DEFECTO ? undefined : receta.tipo;
+  return enlaceCon("/cultivos/nuevo", { tipo, especie: especie?.nombre, receta: receta.id });
+}
+
+/** Una receta nueva para una especie: sus fases con sus perfiles y, de duración, el centro de sus días. */
+function borradorDeEspecie(e: Especie, perfilInicial: string): Borrador {
+  const fases = e.fases.slice(0, MAXIMO_FASES).map((f, i, todas) => {
+    const centro = f.dias && i < todas.length - 1 ? Math.round((f.dias.min + f.dias.max) / 2) : null;
+    const dias = i === todas.length - 1 ? null : Math.min(DIAS_FASE.max, Math.max(DIAS_FASE.min, centro ?? DIAS_FASE_NUEVA));
+    return { nombre: f.nombre, clase: proponerClase(e.tipo, i, todas.length), perfil: f.perfil ?? perfilInicial, dias, tareas: [] };
+  });
+  return { nombre: "", descripcion: "", especie: e.clave, fases, transiciones: transicionesLineales(fases) };
 }
 
 /** «1 receta», «3 recetas, 2 tuyas». */
@@ -212,8 +235,8 @@ function cuentaRecetas(recetas: readonly Receta[]): string {
 /**
  * Especies y recetas, una subsección de Cultivos (conserva la ruta de las recetas, /recetas;
  * /especies lleva aquí, y sus anclas `#<clave>` a la especie). Cada especie del catálogo
- * (src/lib/especies.ts), plegada, con su ficha y debajo sus recetas: la predefinida y las propias
- * que usan su perfil de fructificación (`recetasPorEspecie`). Se pintan abiertas las que tienen
+ * (las de serie, src/lib/especies.ts, y las propias, src/lib/especies-propias.ts), plegada, con su
+ * ficha y debajo sus recetas, las que guardan esa especie (`recetasPorEspecie`). Se pintan abiertas las que tienen
  * recetas propias (lo del día a día) y la que tiene la receta que se está editando o
  * previsualizando. Las propias que no son de ninguna especie van en su bloque, al final. El alta
  * de una receta nueva es el panel derecho (`?panel=nueva-receta`), que abre el botón de la cabecera.
@@ -230,13 +253,17 @@ export default async function Recetas({ searchParams }: { searchParams?: Promise
   const desdePedido = /^\d{4}-\d{2}-\d{2}$/.test(uno("desde") ?? "") ? uno("desde")! : null;
   const desdeDe = (r: Receta) => (previaPedida === r.id && desdePedido ? desdePedido : hoy);
 
-  const perfiles = listarPerfiles().map((p) => ({ id: p.id, nombre: p.nombre }));
+  const perfilesEnteros = listarPerfiles();
+  const perfiles = perfilesEnteros.map((p) => ({ id: p.id, nombre: p.nombre }));
   const nombres = new Map(perfiles.map((p) => [p.id, p.nombre]));
   const propias = listarRecetasPropias();
-  const { porEspecie, sinEspecie } = recetasPorEspecie([...RECETAS_PREDEFINIDAS, ...propias]);
-  const comunes = { perfiles, filas: MAXIMO_FASES, diasMin: DIAS_FASE.min, diasMax: DIAS_FASE.max, filasTareas: MAXIMO_TAREAS_FASE };
+  const catalogo = catalogoEspecies();
+  const especies = catalogo.map((e) => ({ clave: e.clave, nombre: e.nombre, tipo: e.tipo }));
+  const { porEspecie, sinEspecie } = recetasPorEspecie([...RECETAS_PREDEFINIDAS, ...propias], catalogo);
+  const comunes = { perfiles, especies, filas: MAXIMO_FASES, diasMin: DIAS_FASE.min, diasMax: DIAS_FASE.max, filasTareas: MAXIMO_TAREAS_FASE };
   const delEditor = {
     perfiles,
+    especies,
     maximoFases: MAXIMO_FASES,
     maximoSalidas: MAXIMO_SALIDAS,
     diasMin: DIAS_FASE.min,
@@ -245,15 +272,23 @@ export default async function Recetas({ searchParams }: { searchParams?: Promise
     hoy,
   };
   const perfilInicial = perfiles.find((p) => p.id === "predefinido:incubacion")?.id ?? perfiles[0]?.id ?? "";
-  const nueva: Borrador = {
-    nombre: "",
-    descripcion: "",
-    fases: [{ nombre: "Incubación", clase: "arranque", perfil: perfilInicial, dias: 14, tareas: [] }],
-    transiciones: [],
-  };
+  // «Crear una receta para esta especie»: el alta, con sus fases ya puestas.
+  const especieNueva = catalogo.find((e) => e.clave === uno("especie")) ?? null;
+  const nueva: Borrador = especieNueva?.fases.length
+    ? borradorDeEspecie(especieNueva, perfilInicial)
+    : {
+        nombre: "",
+        descripcion: "",
+        especie: especieNueva?.clave ?? null,
+        fases: [{ nombre: "Incubación", clase: "arranque", perfil: perfilInicial, dias: 14, tareas: [] }],
+        transiciones: [],
+      };
   const ruta = "/recetas";
   const conAlta = panelPedido(parametros) === PANEL_NUEVA_RECETA;
   const conImportar = panelPedido(parametros) === PANEL_IMPORTAR;
+  const conAltaEspecie = panelPedido(parametros) === PANEL_NUEVA_ESPECIE;
+  const conImportarEspecies = panelPedido(parametros) === PANEL_IMPORTAR_ESPECIES;
+  const editarEspecie = uno("editar-especie");
   // La receta que se edita o se previsualiza: su especie se pinta abierta.
   const pedida = (r: Receta) => r.id === previaPedida || (editar !== null && r.id === `propia:${editar}`);
 
@@ -285,7 +320,7 @@ export default async function Recetas({ searchParams }: { searchParams?: Promise
             <EditorReceta
               id={id}
               tipo={r.tipo}
-              inicial={{ nombre: r.nombre, descripcion: r.descripcion, fases: r.fases, transiciones: r.transiciones }}
+              inicial={{ nombre: r.nombre, descripcion: r.descripcion, especie: r.especie, fases: r.fases, transiciones: r.transiciones }}
               {...delEditor}
             />
             <Plegable className="formulario-alternativo" forma="titulo" resumen="Editar con el formulario (sin arrastrar)">
@@ -327,6 +362,43 @@ export default async function Recetas({ searchParams }: { searchParams?: Promise
     );
   };
 
+  /** Al pie de la ficha de una especie: duplicarla y, si es propia, editarla, descargarla y borrarla. */
+  const accionesDeEspecie = (e: Especie) => {
+    const id = idDeEspecie(e.clave);
+    return (
+      <>
+        {id !== null ? (
+          <Plegable forma="titulo" abierto={editarEspecie === String(id)} data-editar-especie={id} resumen="Editar la especie">
+            <FormularioEspecie id={id} valores={valoresDeEspecie(e)} perfiles={perfiles} />
+          </Plegable>
+        ) : null}
+        <div className="fila acciones-receta">
+          <form action={duplicarEspecie} data-duplicar-especie={e.clave}>
+            <input type="hidden" name="especie" value={e.clave} />
+            <Boton type="submit" variante="secundario" tamano="pequeno" aria-label={`Duplicar la especie «${e.nombre}» como propia`}>
+              Duplicar como propia
+            </Boton>
+          </form>
+          {id !== null ? (
+            <>
+              <BotonEnlace
+                nativo
+                href={rutaDescargaEspecies(e.clave)}
+                download={NOMBRE_ARCHIVO_ESPECIES}
+                variante="secundario"
+                tamano="pequeno"
+                aria-label={`Descargar la especie «${e.nombre}» como archivo`}
+              >
+                Descargar
+              </BotonEnlace>
+              <BotonBorrar accion={borrarEspecie} campos={{ id }} objeto={`la especie «${e.nombre}»`} />
+            </>
+          ) : null}
+        </div>
+      </>
+    );
+  };
+
   return (
     <>
       <CabeceraSeccion
@@ -349,13 +421,13 @@ export default async function Recetas({ searchParams }: { searchParams?: Promise
       <AbrirPlegada />
 
       <Seccion id="intro" titulo="Especies y recetas" tituloSoloLector ayuda={<p className="ayuda-seccion" data-ayuda-seccion>
-          Cada especie con su ficha y sus recetas: la predefinida, que no se cambia, y las tuyas que usan su perfil de
-          fructificación. Para adaptar una, «Crear una receta a partir de esta» y edita la copia. Las tuyas con perfiles
-          propios van al final, en «Recetas sin especie».
+          Cada especie con su ficha y sus recetas: la predefinida, que no se cambia, y las tuyas, con la especie que les
+          pongas. Para adaptar una receta, «Crear una receta a partir de esta» y edita la copia; para adaptar una especie,
+          «Duplicar como propia». Las recetas que no son de ninguna van al final, en «Recetas sin especie».
         </p>}>
         <nav aria-label="Índice de especies" className="indice-especies">
           <ul>
-            {ESPECIES.map((e) => (
+            {catalogo.map((e) => (
               <li key={e.clave}>
                 <IlustracionEspecie especie={e.nombre} tamano="pequena" /> <a href={`#${e.clave}`}>{e.nombre}</a>{" "}
                 <span className="meta">({cuentaRecetas(porEspecie.get(e.clave)!)})</span>
@@ -366,14 +438,28 @@ export default async function Recetas({ searchParams }: { searchParams?: Promise
             </li>
           </ul>
         </nav>
+        <p className="fila" data-acciones-especies>
+          <EnlacePanel ruta={ruta} parametros={parametros} panel={PANEL_NUEVA_ESPECIE}>
+            Nueva especie
+          </EnlacePanel>
+          <EnlacePanel ruta={ruta} parametros={parametros} panel={PANEL_IMPORTAR_ESPECIES}>
+            Importar especies
+          </EnlacePanel>
+          {catalogo.some((e) => e.propia) ? (
+            <BotonEnlace nativo href={rutaDescargaEspecies()} download={NOMBRE_ARCHIVO_ESPECIES} variante="secundario" tamano="pequeno">
+              Descargar mis especies
+            </BotonEnlace>
+          ) : null}
+        </p>
       </Seccion>
 
       {/* Las especies: con sitio, en rejilla de fichas (el nombre, el científico, sus recetas y
           a qué temperatura fructifica); la que se abre ocupa todo el ancho, con su ficha a un
           lado y sus recetas al otro (estilos/paginas/recetas.css). */}
       <div className="rejilla-especies pila" data-rejilla-especies>
-        {ESPECIES.map((e) => {
+        {catalogo.map((e) => {
           const recetas = porEspecie.get(e.clave)!;
+          const ultima = textoUltimaFase(e);
           return (
             <SeccionPlegable
               key={e.clave}
@@ -382,18 +468,41 @@ export default async function Recetas({ searchParams }: { searchParams?: Promise
               titulo={e.nombre}
               resumen={
                 <>
-                  <i>{e.cientifico}</i> · {cuentaRecetas(recetas)} · dificultad {e.notas.dificultad} · fructifica a{" "}
-                  {textoRango(e.temperatura.fructificacion)} °C
+                  {e.propia ? "Propia · " : null}
+                  {e.tipo !== TIPO_POR_DEFECTO ? `${nombreTipo(e.tipo)} · ` : null}
+                  {e.cientifico ? (
+                    <>
+                      <i>{e.cientifico}</i> ·{" "}
+                    </>
+                  ) : null}
+                  {cuentaRecetas(recetas)}
+                  {e.notas.dificultad ? ` · dificultad ${e.notas.dificultad}` : null}
+                  {ultima ? ` · ${ultima}` : null}
                 </>
               }
-              abierta={recetas.some((r) => r.propia || pedida(r))}
+              abierta={recetas.some((r) => r.propia || pedida(r)) || e.clave === `propia-${editarEspecie}`}
             >
               <Seccion id={e.clave} titulo={e.nombre} data-especie={e.nombre}>
                 <div className="especie-abierta">
-                  <FichaEspecie especie={e} />
-                  <ul className="lista-limpia rejilla rejilla-ancha recetas" aria-label={`Recetas de ${e.nombre}`}>
-                    {recetas.map((r) => tarjeta(r, e))}
-                  </ul>
+                  <FichaEspecie especie={e} perfiles={perfilesEnteros}>
+                    {accionesDeEspecie(e)}
+                  </FichaEspecie>
+                  {recetas.length > 0 ? (
+                    <ul className="lista-limpia rejilla rejilla-ancha recetas" aria-label={`Recetas de ${e.nombre}`}>
+                      {recetas.map((r) => tarjeta(r, e))}
+                    </ul>
+                  ) : (
+                    <EstadoVacio
+                      para="Con una, al empezar un cultivo de esta especie se programan solas sus fases."
+                      accion={
+                        <EnlacePanel ruta={ruta} parametros={{ ...parametros, especie: e.clave }} panel={PANEL_NUEVA_RECETA} tamano="normal">
+                          Crear una receta para esta especie
+                        </EnlacePanel>
+                      }
+                    >
+                      Esta especie no tiene recetas.
+                    </EstadoVacio>
+                  )}
                 </div>
               </Seccion>
             </SeccionPlegable>
@@ -414,7 +523,7 @@ export default async function Recetas({ searchParams }: { searchParams?: Promise
             Todavía no hay ninguna: se crean desde cero o a partir de la de una especie.
           </EstadoVacio>
         ) : sinEspecie.length === 0 ? (
-          <p className="meta">Todas tus recetas usan el perfil de una especie: están con ella, más arriba.</p>
+          <p className="meta">Todas tus recetas son de una especie: están con ella, más arriba.</p>
         ) : (
           <ul className="lista-limpia rejilla rejilla-ancha recetas">{sinEspecie.map((r) => tarjeta(r, null))}</ul>
         )}
@@ -454,10 +563,10 @@ export default async function Recetas({ searchParams }: { searchParams?: Promise
           parametros={parametros}
         >
           <div id="nueva" data-nueva-receta>
-            <EditorReceta inicial={nueva} {...delEditor} />
+            <EditorReceta key={especieNueva?.clave ?? ""} inicial={nueva} {...delEditor} />
             <Plegable className="formulario-alternativo" forma="titulo" resumen="Crearla con el formulario (sin arrastrar)">
               <FormularioReceta
-                valores={{ nombre: "", descripcion: "", fases: [], transiciones: [] }}
+                valores={{ nombre: "", descripcion: "", tipo: especieNueva?.tipo, especie: especieNueva?.clave, fases: [], transiciones: [] }}
                 filasTransiciones={filasTransiciones(0)}
                 {...comunes}
               />
@@ -474,6 +583,28 @@ export default async function Recetas({ searchParams }: { searchParams?: Promise
           parametros={parametros}
         >
           <ImportarReceta maximoBytes={TAMANO_MAXIMO_ARCHIVO_RECETA} />
+        </PanelDerecho>
+      ) : null}
+      {conAltaEspecie ? (
+        <PanelDerecho
+          id={PANEL_NUEVA_ESPECIE}
+          titulo="Nueva especie"
+          subtitulo="Sus fases y sus valores orientativos"
+          ruta={ruta}
+          parametros={parametros}
+        >
+          <FormularioEspecie valores={ESPECIE_VACIA} perfiles={perfiles} />
+        </PanelDerecho>
+      ) : null}
+      {conImportarEspecies ? (
+        <PanelDerecho
+          id={PANEL_IMPORTAR_ESPECIES}
+          titulo="Importar especies"
+          subtitulo="Desde el archivo que da «Descargar»"
+          ruta={ruta}
+          parametros={parametros}
+        >
+          <ImportarEspecies maximoBytes={TAMANO_MAXIMO_ARCHIVO_ESPECIES} />
         </PanelDerecho>
       ) : null}
     </>

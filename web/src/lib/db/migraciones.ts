@@ -1340,6 +1340,62 @@ export const MIGRACIONES: Migracion[] = [
   },
   {
     id: 55,
+    nombre: "especies propias y especie de cada receta",
+    sql: `
+      -- Especies que da de alta la persona (src/lib/especies-propias.ts), con la misma forma que
+      -- las de serie, que siguen en el código (src/lib/especies.ts). Se borran a la papelera
+      -- (\`borrada_en\`, segundos Unix). El nombre no lleva UNIQUE: el de una borrada queda libre,
+      -- y lo comprueba el código. El tipo lo valida \`esTipoCultivo\`, como en cultivos y recetas.
+      CREATE TABLE especies (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        nombre TEXT NOT NULL,
+        cientifico TEXT NOT NULL DEFAULT '',
+        tipo TEXT NOT NULL DEFAULT 'seta',
+        dificultad TEXT,
+        co2_alto TEXT NOT NULL DEFAULT '',
+        luz TEXT NOT NULL DEFAULT '',
+        notas TEXT NOT NULL DEFAULT '',
+        borrada_en INTEGER
+      );
+      -- Sus fases, las que haga falta: días, temperatura (°C) y humedad (%) orientativos, o NULL,
+      -- y el id del perfil sugerido.
+      CREATE TABLE especie_fases (
+        especie_id INTEGER NOT NULL REFERENCES especies(id) ON DELETE CASCADE,
+        orden INTEGER NOT NULL,
+        nombre TEXT NOT NULL,
+        dias_min INTEGER,
+        dias_max INTEGER,
+        t_min REAL,
+        t_max REAL,
+        hr_min REAL,
+        hr_max REAL,
+        perfil TEXT,
+        PRIMARY KEY (especie_id, orden)
+      );
+      -- La especie de cada receta propia, por su clave ('girgola', 'propia-3'); NULL, ninguna.
+      -- Hasta ahora se deducía del perfil de fructificación: lo que había se queda con la que
+      -- salía (la primera del catálogo cuyo perfil usa alguna de sus fases). El catálogo era solo
+      -- de setas: las recetas de otro tipo quedan sin especie.
+      ALTER TABLE recetas ADD COLUMN especie TEXT;
+      WITH catalogo (orden, clave) AS (
+        VALUES (1, 'girgola'), (2, 'girgola-verano'), (3, 'cardo'), (4, 'girgola-rosa'), (5, 'girgola-amarilla'),
+               (6, 'shiitake'), (7, 'melena'), (8, 'reishi'), (9, 'chopo')
+      )
+      UPDATE recetas SET especie = (
+        SELECT c.clave FROM catalogo c JOIN receta_fases f ON f.perfil = 'predefinido:' || c.clave
+         WHERE f.receta_id = recetas.id ORDER BY c.orden LIMIT 1
+      ) WHERE tipo = 'seta';
+      -- Al borrar del todo una especie o un perfil propio, nadie se queda apuntando a él.
+      CREATE TRIGGER especies_fuera_de_recetas AFTER DELETE ON especies BEGIN
+        UPDATE recetas SET especie = NULL WHERE especie = 'propia-' || old.id;
+      END;
+      CREATE TRIGGER perfiles_fuera_de_especies AFTER DELETE ON perfiles BEGIN
+        UPDATE especie_fases SET perfil = NULL WHERE perfil = 'propio:' || old.id;
+      END;
+    `,
+  },
+  {
+    id: 56,
     nombre: "clase de las fases de las recetas",
     sql: `
       -- Clase de cada fase de receta (src/lib/clase-fase.ts): 'arranque', 'crecimiento',

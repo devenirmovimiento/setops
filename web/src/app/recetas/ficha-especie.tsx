@@ -1,21 +1,17 @@
-// La ficha de una especie del catálogo (src/lib/especies.ts) en «Especies y recetas»: su
-// aviso de valores de partida, los días y temperaturas de cada fase, sus perfiles y las notas
+// La ficha de una especie, de serie (src/lib/especies.ts) o propia, en «Especies y recetas»: su
+// aviso de valores de partida, los días y rangos de cada fase, sus perfiles y las notas
 // de cultivo. Sus recetas van debajo, en la misma sección (page.tsx). Antes era la página
 // /especies, que ahora lleva aquí.
 
-import { TEMPERATURA_HABITACION_FRESCA_C, necesitaHabitacionFresca, textoRango, type Especie } from "@/lib/especies";
-import { PERFILES_PREDEFINIDOS, type Perfil } from "@/lib/perfiles";
+import type { ReactNode } from "react";
+import { TEMPERATURA_HABITACION_FRESCA_C, fasesFrescas, textoRango, type Especie, type Rango } from "@/lib/especies";
+import type { Perfil } from "@/lib/perfiles";
 import { Aviso } from "@/app/componentes/aviso";
 import { Tarjeta } from "@/app/componentes/tarjeta";
 import { IlustracionEspecie } from "@/app/componentes/ilustracion";
 import { Plegable } from "@/app/componentes/plegable";
 
-const FASES = [
-  { clave: "incubacion", texto: "Incubación" },
-  { clave: "primordios", texto: "Primordios" },
-  { clave: "fructificacion", texto: "Fructificación" },
-] as const;
-
+const celda = (r: Rango | null) => (r ? textoRango(r) : "—");
 const coma = (n: number) => String(n).replace(".", ",");
 
 /** «HR 90 % ± 4 · CO₂ hasta 900 ppm · 22 °C ± 1,5 · aire 60 s cada 15 min». */
@@ -30,84 +26,108 @@ function resumenConsignas(p: Perfil): string {
   ].join(" · ");
 }
 
-export function FichaEspecie({ especie }: { especie: Especie }) {
-  const perfil = (id: string) => PERFILES_PREDEFINIDOS.find((p) => p.id === id);
-  const frias = FASES.filter((f) => especie.temperatura[f.clave].min < TEMPERATURA_HABITACION_FRESCA_C);
+/** «incubación», «primordios y fructificación», «a, b y c». */
+function listaDeFases(fases: { nombre: string }[]): string {
+  const nombres = fases.map((f) => f.nombre.toLowerCase());
+  return nombres.length <= 1 ? nombres.join("") : `${nombres.slice(0, -1).join(", ")} y ${nombres.at(-1)}`;
+}
+
+export function FichaEspecie({ especie, perfiles, children }: { especie: Especie; perfiles: Perfil[]; children?: ReactNode }) {
+  const { notas } = especie;
+  const frias = fasesFrescas(especie);
+  const conHumedad = especie.fases.some((f) => f.humedad !== null);
+  const conPerfil = especie.fases.filter((f) => f.perfil !== null);
   return (
     <Tarjeta className="ficha-de-especie" data-ficha-especie={especie.clave}>
       <div className="con-ilustracion">
         <IlustracionEspecie especie={especie.nombre} />
         <p className="meta">
-          <i>{especie.cientifico}</i> · dificultad {especie.notas.dificultad}
+          {especie.cientifico ? <i>{especie.cientifico}</i> : "Sin nombre científico"}
+          {notas.dificultad ? <> · dificultad {notas.dificultad}</> : null}
         </p>
       </div>
       <Aviso tono="info" como="p" className="aviso-valores">
         Valores de partida a ajustar: revísalos con tu cepa y tu caja.
       </Aviso>
-      {necesitaHabitacionFresca(especie) ? (
+      {frias.length > 0 ? (
         <Aviso tono="aviso" como="p" className="aviso-valores">
           <strong>Solo en una habitación fresca.</strong> Pide menos de {TEMPERATURA_HABITACION_FRESCA_C} °C en{" "}
-          {frias.map((f) => f.texto.toLowerCase()).join(" y ")}, y la caja calienta pero no enfría.
+          {listaDeFases(frias)}, y la caja calienta pero no enfría.
         </Aviso>
       ) : null}
-      <table className="tabla-especie">
-        <caption>Días y temperaturas orientativos</caption>
-        <thead>
-          <tr>
-            <th scope="col">Fase</th>
-            <th scope="col">Días</th>
-            <th scope="col">°C</th>
-          </tr>
-        </thead>
-        <tbody>
-          {FASES.map((f) => (
-            <tr key={f.clave}>
-              <th scope="row">{f.texto}</th>
-              <td>{textoRango(especie.dias[f.clave])}</td>
-              <td>{textoRango(especie.temperatura[f.clave])}</td>
+      {especie.fases.length > 0 ? (
+        <table className="tabla-especie">
+          <caption>{conHumedad ? "Días, temperaturas y humedad orientativos" : "Días y temperaturas orientativos"}</caption>
+          <thead>
+            <tr>
+              <th scope="col">Fase</th>
+              <th scope="col">Días</th>
+              <th scope="col">°C</th>
+              {conHumedad ? <th scope="col">% HR</th> : null}
             </tr>
-          ))}
-        </tbody>
-      </table>
-      <dl className="ficha-especie pila">
-        {(["incubacion", "fructificacion"] as const).map((fase) => {
-          const p = perfil(especie.perfiles[fase]);
-          return (
-            <div key={fase}>
-              <dt>Perfil de {fase === "incubacion" ? "incubación" : "fructificación"}</dt>
-              <dd>
-                {p ? (
-                  <>
-                    {p.nombre}
-                    <br />
-                    <span className="meta">{resumenConsignas(p)}</span>
-                  </>
-                ) : (
-                  <span className="error">perfil que no existe</span>
-                )}
-              </dd>
-            </div>
-          );
-        })}
-      </dl>
-      <Plegable forma="titulo" resumen="Notas de cultivo: CO₂ alto, luz y más" data-notas-especie={especie.clave}>
+          </thead>
+          <tbody>
+            {especie.fases.map((f, i) => (
+              <tr key={i}>
+                <th scope="row">{f.nombre}</th>
+                <td>{celda(f.dias)}</td>
+                <td>{celda(f.temperatura)}</td>
+                {conHumedad ? <td>{celda(f.humedad)}</td> : null}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : (
+        <p className="meta">Todavía no tiene fases: añádelas en «Editar la especie».</p>
+      )}
+      {conPerfil.length > 0 ? (
         <dl className="ficha-especie pila">
-          <div>
-            <dt>Con CO₂ alto</dt>
-            <dd>{especie.notas.co2Alto}</dd>
-          </div>
-          <div>
-            <dt>Luz</dt>
-            <dd>{especie.notas.luz}</dd>
-          </div>
-          {especie.notas.otras ? (
-            <div>
-              <dt>Además</dt>
-              <dd>{especie.notas.otras}</dd>
-            </div>
-          ) : null}
+          {conPerfil.map((f, i) => {
+            const p = perfiles.find((x) => x.id === f.perfil);
+            return (
+              <div key={i}>
+                <dt>Perfil de {f.nombre.toLowerCase()}</dt>
+                <dd>
+                  {p ? (
+                    <>
+                      {p.nombre}
+                      <br />
+                      <span className="meta">{resumenConsignas(p)}</span>
+                    </>
+                  ) : (
+                    <span className="error">perfil que no existe</span>
+                  )}
+                </dd>
+              </div>
+            );
+          })}
         </dl>
-      </Plegable>
+      ) : null}
+      {notas.co2Alto || notas.luz || notas.otras ? (
+        <Plegable forma="titulo" resumen="Notas de cultivo: CO₂ alto, luz y más" data-notas-especie={especie.clave}>
+          <dl className="ficha-especie pila">
+            {notas.co2Alto ? (
+              <div>
+                <dt>Con CO₂ alto</dt>
+                <dd>{notas.co2Alto}</dd>
+              </div>
+            ) : null}
+            {notas.luz ? (
+              <div>
+                <dt>Luz</dt>
+                <dd>{notas.luz}</dd>
+              </div>
+            ) : null}
+            {notas.otras ? (
+              <div>
+                <dt>Además</dt>
+                <dd>{notas.otras}</dd>
+              </div>
+            ) : null}
+          </dl>
+        </Plegable>
+      ) : null}
+      {children}
     </Tarjeta>
   );
 }

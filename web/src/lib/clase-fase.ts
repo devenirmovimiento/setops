@@ -1,12 +1,12 @@
 // La clase de una fase de receta: qué papel tiene en el cultivo, se llame como se llame.
-// La elige quien escribe la receta (`receta_fases.clase`, migración 55) y es lo que mira todo
+// La elige quien escribe la receta (`receta_fases.clase`, migración 56) y es lo que mira todo
 // lo que antes adivinaba por el nombre: la columna del tablero (src/lib/tablero-fases.ts), la
 // cuenta atrás de la próxima cosecha en el inicio y el tramo de producción de /rendimiento.
 // Cómo se llama cada clase en cada tipo de cultivo («Incubación», «Germinación»…) está en
 // src/lib/tipo-cultivo.ts.
 //
 // El nombre de una fase solo se interpreta para lo que es de antes de que hubiera clases: en
-// la migración 55 (una vez, en SQL) y al importar un archivo de receta antiguo
+// la migración 56 (una vez, en SQL) y al importar un archivo de receta antiguo
 // (`deducirClaseAntigua`, src/lib/recetas-archivo.ts). Sin dependencias de la base ni de React.
 
 import type { TipoCultivo } from "./tipo-cultivo";
@@ -46,7 +46,7 @@ export function proponerClase(tipo: TipoCultivo, indice: number, total?: number)
 
 /**
  * La clase de una fase de un archivo de receta de antes de que las hubiera: por su nombre y, si
- * no dice nada, por su perfil y su sitio. Es la misma regla con la que la migración 55 rellenó
+ * no dice nada, por su perfil y su sitio. Es la misma regla con la que la migración 56 rellenó
  * las recetas guardadas (tests/clase-fase.test.ts comprueba que coinciden). Solo para eso: en
  * una receta de ahora la clase se lee, no se deduce.
  */

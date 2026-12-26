@@ -5,6 +5,9 @@
 // vuelven al formulario; el alta lleva a la página del cultivo nuevo.
 
 import { revalidatePath } from "next/cache";
+import { guardaLaEspecie } from "@/lib/asistente-cultivo";
+import { buscarEspecie } from "@/lib/especies";
+import { catalogoEspecies, guardarEspecie } from "@/lib/especies-propias";
 import { ponerAviso } from "@/lib/aviso-servidor";
 import { TEXTOS_AVISO } from "@/lib/aviso-temporal";
 import { exigirSesion } from "@/lib/sesion-servidor";
@@ -150,9 +153,10 @@ function gastosDelAlta(datos: FormData): Gasto[] {
 /**
  * Da de alta un cultivo con los campos del formulario (el alta rápida o el resumen del
  * asistente, que mandan los mismos): estación, datos, receta, origen e insumos que gasta.
- * Lanza el error de validación si algo no vale; no crea nada a medias.
+ * Lanza el error de validación si algo no vale; no crea nada a medias. Con `conEspecie`, una
+ * especie que no está en el catálogo queda además guardada como propia, con su nombre y su tipo.
  */
-function altaDesdeFormulario(datos: FormData): Cultivo {
+function altaDesdeFormulario(datos: FormData, conEspecie: boolean): Cultivo {
   const estacionId = entero(datos, "estacion");
   if (!Number.isInteger(estacionId)) throw new CultivoInvalido("Elige la estación.");
   // Con receta, el alta deja además una programación por fase; las aplica el planificador.
@@ -177,6 +181,11 @@ function altaDesdeFormulario(datos: FormData): Cultivo {
     });
   }
   if (receta && texto(datos, "recordar_consumo") === "1") guardarConsumoDeReceta(receta, gastos);
+  const especie = cultivo.especie.trim();
+  if (conEspecie && especie && !buscarEspecie(especie, catalogoEspecies())) {
+    guardarEspecie({ nombre: especie, tipo: cultivo.tipo });
+    revalidatePath("/recetas");
+  }
   revalidar(cultivo.id, cultivo.estacion_id);
   return cultivo;
 }
@@ -186,7 +195,7 @@ export async function crear(_previo: EstadoCultivo | null, datos: FormData): Pro
   await exigirSesion();
   let id: number;
   try {
-    id = altaDesdeFormulario(datos).id;
+    id = altaDesdeFormulario(datos, texto(datos, "guardar_especie") === "1").id;
   } catch (e) {
     return error(e, "No se pudo dar de alta el cultivo.");
   }
@@ -202,7 +211,7 @@ export async function crearConAsistente(datos: FormData): Promise<void> {
   await exigirSesion();
   let destino: string;
   try {
-    destino = `/cultivos/${altaDesdeFormulario(datos).id}`;
+    destino = `/cultivos/${altaDesdeFormulario(datos, guardaLaEspecie((c) => texto(datos, c))).id}`;
   } catch (e) {
     const q = new URLSearchParams();
     for (const [clave, valor] of datos.entries()) {

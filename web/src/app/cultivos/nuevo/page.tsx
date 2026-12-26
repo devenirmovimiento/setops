@@ -24,7 +24,8 @@ import {
   type PasoAsistente,
 } from "@/lib/asistente-cultivo";
 import { RELACIONES_ORIGEN, ahoraSegundos, fechaFormulario, gramos, leerFecha, leerGramos, listarCultivos } from "@/lib/cultivos";
-import { ESPECIES, buscarEspecie } from "@/lib/especies";
+import { buscarEspecie, especiesDeTipo, recetaDePartida, textoDeEspecie, type Especie } from "@/lib/especies";
+import { catalogoEspecies } from "@/lib/especies-propias";
 import { opcionesOrigen } from "@/lib/genealogia";
 import { previsualizar } from "@/lib/grafo-receta";
 import { CATEGORIAS_DEL_CULTIVO, consumosDeRecetas, listarInsumos } from "@/lib/inventario";
@@ -78,6 +79,10 @@ export default async function NuevoCultivo({ searchParams }: { searchParams: Pro
     .map((i) => ({ id: i.id, nombre: i.nombre, categoria: i.categoria, unidad: i.unidad, existencias: i.existencias }));
 
   let leido = leerAsistente(p, fechaFormulario(ahora_s, zona));
+  // Las especies del tipo elegido. Al cambiar de tipo, la elegida del catálogo del otro no vale.
+  const catalogo = catalogoEspecies();
+  const especies = especiesDeTipo(leido.tipo, catalogo);
+  if (buscarEspecie(leido.especie, catalogo) && !buscarEspecie(leido.especie, especies)) leido = { ...leido, especie: "" };
   // «Empezar uno que salga de este» (página de un cultivo): el origen ya elegido.
   const origenPedido = typeof p.origen === "string" && /^\d+$/.test(p.origen) ? Number(p.origen) : null;
   if (p.origen_tipo === undefined && origenPedido !== null && origenes.some((o) => o.id === origenPedido)) {
@@ -85,13 +90,13 @@ export default async function NuevoCultivo({ searchParams }: { searchParams: Pro
   }
   const pedido: PasoAsistente = esPasoAsistente(p.paso) ? p.paso : "que";
   // La receta con la que se miran las cajas: la elegida o, si aún no, la propuesta.
-  const idReceta = leido.receta ?? recetaPropuesta(leido.especie, recetas);
+  const idReceta = leido.receta ?? recetaPropuesta(leido.especie, recetas, especies);
   const receta = idReceta ? buscarReceta(idReceta) : null;
   const cajas = cajasAsistente(receta, ahora_s, zona, (id) => recolector().vivo(id)?.consignas ?? null);
   const libres = cajas.filter((c) => c.libre);
   const estado = completarAsistente(leido, pedido, {
-    nombre: nombrePropuesto(leido.especie, listarCultivos().map((c) => c.nombre)),
-    receta: recetaPropuesta(leido.especie, recetas),
+    nombre: nombrePropuesto(leido.especie, listarCultivos().map((c) => c.nombre), especies),
+    receta: recetaPropuesta(leido.especie, recetas, especies),
     cajaUnica: libres.length === 1 ? libres[0].id : null,
   });
   const ctx = { zona, recetas, cajas, origenes: origenes.map((o) => o.id), insumos };
@@ -129,7 +134,7 @@ export default async function NuevoCultivo({ searchParams }: { searchParams: Pro
         ) : null}
 
         {paso === "resumen" ? (
-          <Resumen estado={estado} cajas={cajas} zona={zona} ahora_s={ahora_s} perfiles={perfiles} origenes={origenes} insumos={insumos}>
+          <Resumen estado={estado} especies={especies} cajas={cajas} zona={zona} ahora_s={ahora_s} perfiles={perfiles} origenes={origenes} insumos={insumos}>
             <div className="botones-paso">
               <form action={crearConAsistente} data-formulario="asistente-alta">
                 {ocultos()}
@@ -146,8 +151,8 @@ export default async function NuevoCultivo({ searchParams }: { searchParams: Pro
         ) : (
           <form method="get" action={conRutaBase("/cultivos/nuevo")} className="formulario-cultivo formulario-asistente pila hueco-4" data-formulario={`asistente-${paso}`}>
             {ocultos(paso)}
-            {paso === "que" ? <PasoQue estado={estado} /> : null}
-            {paso === "como" ? <PasoComo estado={estado} zona={zona} /> : null}
+            {paso === "que" ? <PasoQue estado={estado} especies={especies} /> : null}
+            {paso === "como" ? <PasoComo estado={estado} zona={zona} especies={especies} /> : null}
             {paso === "donde" ? <PasoDonde estado={estado} cajas={cajas} /> : null}
             {paso === "con-que" ? <PasoConQue estado={estado} origenes={origenes} insumos={insumos} /> : null}
             <BotonesPaso
@@ -162,12 +167,10 @@ export default async function NuevoCultivo({ searchParams }: { searchParams: Pro
   );
 }
 
-function PasoQue({ estado }: { estado: EstadoAsistente }) {
-  const propuesta = nombrePropuesto(estado.especie, listarCultivos().map((c) => c.nombre));
+function PasoQue({ estado, especies }: { estado: EstadoAsistente; especies: Especie[] }) {
+  const propuesta = nombrePropuesto(estado.especie, listarCultivos().map((c) => c.nombre), especies);
   // La especie elegida, si es del catálogo; si no, lo escrito va en «Otra».
-  const delCatalogo = buscarEspecie(estado.especie);
-  // El catálogo de especies es de setas (src/lib/especies.ts): con otro tipo, la especie se escribe.
-  const deSetas = estado.tipo === "seta";
+  const delCatalogo = buscarEspecie(estado.especie, especies);
   return (
     <fieldset className="paso-asistente">
       <legend>Qué vas a cultivar</legend>
@@ -191,39 +194,36 @@ function PasoQue({ estado }: { estado: EstadoAsistente }) {
           <Boton type="submit" name="paso" value="que" variante="secundario" tamano="pequeno" formNoValidate data-aplicar-tipo>
             Cambiar el tipo
           </Boton>{" "}
-          <span className="meta">El catálogo de especies de debajo es de setas: con otro tipo, la especie se escribe.</span>
+          <span className="meta">Las especies de debajo son las del tipo elegido.</span>
         </p>
       </fieldset>
-      {!deSetas ? (
-        <div className="campos">
-          <Campo etiqueta="Especie" ayuda="Texto libre.">
-            <input
-              id="especie-asistente"
-              name="especie"
-              defaultValue={estado.especie}
-              maxLength={80}
-              autoComplete="off"
-              placeholder={vocabulario(estado.tipo).ejemplos.especie}
-            />
-          </Campo>
-        </div>
-      ) : null}
-      <fieldset className="especies-asistente" hidden={!deSetas} disabled={!deSetas}>
+      <fieldset className="especies-asistente">
         <legend>Especie</legend>
         <p className="meta">
-          Una del <Link href="/recetas">catálogo</Link> propone su receta en el paso siguiente. Se puede escribir
-          cualquier otra.
+          {especies.length > 0 ? (
+            <>
+              Una del <Link href="/recetas">catálogo</Link> propone su receta en el paso siguiente. Se puede escribir
+              cualquier otra.
+            </>
+          ) : (
+            <>
+              En el <Link href="/recetas">catálogo</Link> no hay ninguna de tipo {NOMBRES_TIPO[estado.tipo].nombre.toLowerCase()}{" "}
+              todavía: escribe la tuya.
+            </>
+          )}
         </p>
-        <ul className="opciones-asistente opciones-especie" data-especies={ESPECIES.length}>
-          {ESPECIES.map((e) => (
+        <ul className="opciones-asistente opciones-especie" data-especies={especies.length}>
+          {especies.map((e) => (
             <li key={e.clave}>
               <label className="opcion-asistente opcion-especie" data-especie-opcion={e.clave}>
-                <input type="radio" name="especie" value={e.cientifico} defaultChecked={delCatalogo?.clave === e.clave} />
+                <input type="radio" name="especie" value={textoDeEspecie(e)} defaultChecked={delCatalogo?.clave === e.clave} />
                 <Ilustracion nombre={ilustracionDeEspecie(e.nombre)} />
                 <span>
                   <strong>{e.nombre}</strong>
                   <span className="meta dato-especie">
-                    <i>{e.cientifico}</i> · {e.notas.dificultad}
+                    {e.cientifico ? <i>{e.cientifico}</i> : null}
+                    {e.cientifico && (e.notas.dificultad || e.propia) ? " · " : null}
+                    {[e.notas.dificultad, e.propia ? "propia" : null].filter(Boolean).join(" · ")}
                   </span>
                 </span>
               </label>
@@ -231,7 +231,7 @@ function PasoQue({ estado }: { estado: EstadoAsistente }) {
           ))}
           <li>
             <label className="opcion-asistente opcion-especie" data-especie-opcion="otra">
-              <input type="radio" name="especie" value="" defaultChecked={!delCatalogo && estado.especie !== ""} />
+              <input type="radio" name="especie" value="" defaultChecked={!delCatalogo && (estado.especie !== "" || especies.length === 0)} />
               <Ilustracion nombre="generica" />
               <span>
                 <strong>Otra</strong>
@@ -247,9 +247,13 @@ function PasoQue({ estado }: { estado: EstadoAsistente }) {
             defaultValue={delCatalogo ? "" : estado.especie}
             maxLength={80}
             autoComplete="off"
-            placeholder="Agaricus bisporus"
+            placeholder={estado.tipo === "seta" ? "Agaricus bisporus" : vocabulario(estado.tipo).ejemplos.especie}
           />
         </Campo>
+        <input type="hidden" name="marca_especie" value="1" />
+        <CampoCasilla etiqueta="Guardarla en mis especies" ayuda="Al empezar el cultivo, con su nombre y su tipo; sus fases y su receta se completan después en el catálogo.">
+          <input type="checkbox" name="guardar_especie" value="1" defaultChecked={estado.guardar_especie} />
+        </CampoCasilla>
       </fieldset>
       <div className="campos">
         <Campo etiqueta="Nombre" ayuda={<>Vacío: «{propuesta}» (la especie y su número de lote).</>}>
@@ -270,9 +274,10 @@ function PasoQue({ estado }: { estado: EstadoAsistente }) {
   );
 }
 
-function PasoComo({ estado, zona }: { estado: EstadoAsistente; zona: string }) {
+function PasoComo({ estado, zona, especies }: { estado: EstadoAsistente; zona: string; especies: Especie[] }) {
   const recetas = listarRecetas();
-  const especie = buscarEspecie(estado.especie);
+  const especie = buscarEspecie(estado.especie, especies);
+  const partida = recetaDePartida(especie, recetas);
   const ordenadas = ordenarRecetas(especie, recetas);
   const elegida = estado.receta ? (recetas.find((r) => r.id === estado.receta) ?? null) : null;
   const inicio = leerFecha(estado.inicio, zona);
@@ -292,7 +297,7 @@ function PasoComo({ estado, zona }: { estado: EstadoAsistente; zona: string }) {
                 <strong>{receta.nombre}</strong>{" "}
                 {recomendada ? (
                   <Chip tono="exito" data-recomendada>
-                    {receta.id === especie?.receta ? "la de esta especie" : "encaja con esta especie"}
+                    {receta === partida ? "la de esta especie" : "encaja con esta especie"}
                   </Chip>
                 ) : null}
                 <span className="meta"> {resumenReceta(receta)}</span>
@@ -508,6 +513,7 @@ function PasoConQue({
 
 function Resumen({
   estado,
+  especies,
   cajas,
   zona,
   ahora_s,
@@ -517,6 +523,7 @@ function Resumen({
   children,
 }: {
   estado: EstadoAsistente;
+  especies: Especie[];
   cajas: CajaAsistente[];
   zona: string;
   ahora_s: number;
@@ -550,6 +557,11 @@ function Resumen({
         </Dato>
         {estado.tipo !== TIPO_POR_DEFECTO || seEnsenaElTipo() ? (
           <Dato termino="Tipo" data-resumen="tipo">{NOMBRES_TIPO[estado.tipo].nombre}</Dato>
+        ) : null}
+        {estado.guardar_especie && estado.especie.trim() && !buscarEspecie(estado.especie, especies) ? (
+          <Dato termino="Especie nueva" data-resumen="especie-nueva">
+            «{estado.especie.trim()}» se guarda en tus especies
+          </Dato>
         ) : null}
         <Dato termino="Inicio">{dia(inicio)}</Dato>
         <Dato termino="Receta" data-resumen="receta">{receta ? `«${receta.nombre}»` : "sin receta"}</Dato>

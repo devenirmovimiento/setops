@@ -187,10 +187,10 @@ export function iniciarMantenimientoHistorico(): void {
         if (horas > 0 || borradas > 0) {
           console.log(`[setops] Histórico: ${horas} horas resumidas, ${borradas} lecturas por minuto borradas.`);
         }
-        const purgado = papelera.tareas + papelera.anotaciones + papelera.fases;
+        const purgado = papelera.tareas + papelera.anotaciones + papelera.fases + papelera.especies;
         if (purgado > 0) {
           console.log(
-            `[setops] Papelera: borrado del todo lo de hace más de 30 días (${papelera.tareas} tareas, ${papelera.anotaciones} anotaciones con ${papelera.fotos} fotos y ${papelera.fases} cambios de fase).`,
+            `[setops] Papelera: borrado del todo lo de hace más de 30 días (${papelera.tareas} tareas, ${papelera.anotaciones} anotaciones con ${papelera.fotos} fotos, ${papelera.fases} cambios de fase y ${papelera.especies} especies).`,
           );
         }
       })

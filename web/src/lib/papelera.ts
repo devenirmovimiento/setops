@@ -1,6 +1,6 @@
 // Papelera: lo que se borra y se puede recuperar. Las tareas, las anotaciones del diario
-// (con sus fotos) y los cambios de fase que se cancelan desde la web no se borran al
-// momento: se marcan con `borrada_en` (segundos Unix) y dejan de verse en las listas, los
+// (con sus fotos), los cambios de fase que se cancelan desde la web y las especies propias no se
+// borran al momento: se marcan con `borrada_en` (segundos Unix) y dejan de verse en las listas, los
 // totales, las búsquedas y las exportaciones. Están en `/sistema/papelera` durante
 // `DIAS_PAPELERA` días, de donde se recuperan o se borran del todo; pasado ese plazo los
 // borra el mantenimiento diario (src/lib/mantenimiento-historico.ts).
@@ -15,10 +15,12 @@
 import type { DatabaseSync } from "node:sqlite";
 import type { Anotacion } from "./cultivos";
 import { db as dbCompartida } from "./db";
+import { especieConNombre } from "./especies-propias";
 import { avisarCambio } from "./en-vivo-servidor";
 import { MARGEN_REINTENTO_S, type Programacion } from "./programaciones";
 import type { TipoPapelera } from "./papelera-tipos";
 import type { Tarea } from "./tareas";
+import type { TipoCultivo } from "./tipo-cultivo";
 
 export { TITULOS_PAPELERA, esTipoPapelera, type TipoPapelera } from "./papelera-tipos";
 
@@ -27,10 +29,11 @@ export const DIAS_PAPELERA = 30;
 const DIA_S = 86_400;
 
 /** La tabla de cada tipo. */
-const TABLAS: Record<TipoPapelera, "tareas" | "anotaciones" | "programaciones"> = {
+const TABLAS: Record<TipoPapelera, "tareas" | "anotaciones" | "programaciones" | "especies"> = {
   tarea: "tareas",
   anotacion: "anotaciones",
   fase: "programaciones",
+  especie: "especies",
 };
 
 /** Lo que no se puede recuperar (y por qué), para decírselo a quien lo pide. */
@@ -61,10 +64,21 @@ export interface FaseBorrada extends Programacion {
   cultivo_cerrado: boolean;
 }
 
+export interface EspecieBorrada {
+  id: number;
+  nombre: string;
+  cientifico: string;
+  tipo: TipoCultivo;
+  borrada_en: number;
+  /** Recetas que la llevan: vuelven a verse con ella al recuperarla, o se quedan sin especie al borrarla del todo. */
+  recetas: number;
+}
+
 export interface Papelera {
   tareas: TareaBorrada[];
   anotaciones: AnotacionBorrada[];
   fases: FaseBorrada[];
+  especies: EspecieBorrada[];
   total: number;
 }
 
@@ -106,7 +120,16 @@ export function listarPapelera(ahora_s: number = ahoraReal(), db: DatabaseSync =
       )
       .all(desde) as unknown as (Omit<FaseBorrada, "cultivo_cerrado"> & { cultivo_cerrado: number })[]
   ).map((p) => ({ ...p, cultivo_cerrado: Number(p.cultivo_cerrado) === 1 }));
-  return { tareas, anotaciones, fases, total: tareas.length + anotaciones.length + fases.length };
+  const especies = (
+    db
+      .prepare(
+        `SELECT e.id, e.nombre, e.cientifico, e.tipo, e.borrada_en,
+                (SELECT COUNT(*) FROM recetas r WHERE r.especie = 'propia-' || e.id) AS recetas
+           FROM especies e WHERE e.borrada_en > ? ORDER BY e.borrada_en DESC, e.id DESC`,
+      )
+      .all(desde) as unknown as EspecieBorrada[]
+  ).map((e) => ({ ...e, recetas: Number(e.recetas) }));
+  return { tareas, anotaciones, fases, especies, total: tareas.length + anotaciones.length + fases.length + especies.length };
 }
 
 /** Cuántas cosas hay en la papelera. */
@@ -135,8 +158,8 @@ export interface Recuperado {
 /**
  * Saca algo de la papelera y lo deja como estaba. Un cambio de fase vuelve a quedar
  * pendiente, así que solo se recupera si el cultivo sigue en curso y su hora no pasó hace
- * más de 24 h (el margen en el que el planificador aún lo aplicaría): si no, lanza
- * `PapeleraInvalida`. `null` si no existe o no estaba en la papelera.
+ * más de 24 h (el margen en el que el planificador aún lo aplicaría), y una especie, si
+ * nadie ha cogido su nombre entretanto: si no, lanza `PapeleraInvalida`. `null` si no existe o no estaba en la papelera.
  */
 export function recuperar(
   tipo: TipoPapelera,
@@ -164,6 +187,16 @@ export function recuperar(
     db.prepare("UPDATE anotaciones SET borrada_en = NULL WHERE id = ?").run(id);
     return avisarRecuperado({ tipo, id, cultivo_id: a.cultivo_id, estacion_id: a.estacion_id });
   }
+  if (tipo === "especie") {
+    const e = db.prepare("SELECT nombre FROM especies WHERE id = ? AND borrada_en IS NOT NULL").get(id) as { nombre: string } | undefined;
+    if (!e) return null;
+    if (especieConNombre(e.nombre, db)) {
+      throw new PapeleraInvalida(`Ya hay otra especie que se llama «${e.nombre}»: cámbiale antes el nombre a esa.`);
+    }
+    db.prepare("UPDATE especies SET borrada_en = NULL WHERE id = ?").run(id);
+    // De ningún cultivo ni caja: no hay página en vivo a la que avisar.
+    return { tipo, id, cultivo_id: null, estacion_id: null };
+  }
   const p = db
     .prepare(
       `SELECT p.cultivo_id, p.cuando, c.estacion_id, c.fin FROM programaciones p JOIN cultivos c ON c.id = p.cultivo_id
@@ -184,7 +217,7 @@ export function recuperar(
 }
 
 /** Avisa a las pestañas abiertas (src/lib/en-vivo-servidor.ts) de lo que vuelve de la papelera. */
-function avisarRecuperado(r: Recuperado): Recuperado {
+function avisarRecuperado(r: Recuperado & { tipo: Exclude<TipoPapelera, "especie"> }): Recuperado {
   avisarCambio({
     tipo: r.tipo,
     ...(r.estacion_id != null ? { estacion: r.estacion_id } : {}),
@@ -205,6 +238,7 @@ export interface Purga {
   /** Fotos que se han ido con sus anotaciones. */
   fotos: number;
   fases: number;
+  especies: number;
 }
 
 /**
@@ -227,7 +261,7 @@ export function purgarPapelera(
       ).n,
     );
     const borrar = (tabla: string) => Number(db.prepare(`DELETE FROM ${tabla} WHERE borrada_en <= ?`).run(hasta).changes);
-    const purga = { tareas: borrar("tareas"), anotaciones: borrar("anotaciones"), fotos, fases: borrar("programaciones") };
+    const purga = { tareas: borrar("tareas"), anotaciones: borrar("anotaciones"), fotos, fases: borrar("programaciones"), especies: borrar("especies") };
     db.exec("RELEASE purga_papelera");
     return purga;
   } catch (e) {

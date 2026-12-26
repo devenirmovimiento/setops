@@ -1,7 +1,7 @@
 // Una receta como archivo JSON, para sacarla de una instalación y traerla a otra.
 //
 // Exportar (`archivoDeReceta`): lo mismo que `DatosReceta` (nombre, descripción, tipo, fases con sus
-// tareas y transiciones), más la especie a título informativo, el nombre de cada perfil y el
+// tareas y transiciones), más el nombre de su especie, el nombre de cada perfil y el
 // consumo habitual de insumos por nombre y unidad, no por id (los ids no valen en otra base).
 // Lo descarga `GET /recetas/<id>/receta.json` (src/app/recetas/[id]/receta.json/route.ts).
 //
@@ -17,12 +17,14 @@
 // receta no se importa, se dice cuál falta y se remite a importar antes el paquete de perfiles
 // (src/lib/perfiles-archivo.ts). Los insumos se enlazan por nombre (sin
 // distinguir mayúsculas) y unidad con los del inventario en uso; los que no están quedan sin
-// enlazar y se dice cuáles. La especie no se lee: sale sola de los perfiles.
+// enlazar y se dice cuáles. La especie se enlaza por su nombre con las de serie y las propias
+// de aquí; si no está (o es de otro tipo), la receta entra sin especie y se dice.
 
 import type { DatabaseSync } from "node:sqlite";
 import { db as dbCompartida } from "./db";
 import { CLASES_FASE, deducirClaseAntigua, esClaseFase, type ClaseFase } from "./clase-fase";
-import { especieDeReceta } from "./especies";
+import { LONGITUD_ESPECIE, buscarEspecie, especieDeReceta } from "./especies";
+import { catalogoEspecies } from "./especies-propias";
 import { guardarConsumoDeReceta } from "./inventario";
 import { LONGITUD_INSUMO } from "./inventario-formato";
 import { listarPerfiles, listarPerfilesPropios } from "./perfiles";
@@ -95,7 +97,7 @@ export interface ArchivoReceta {
   descripcion: string;
   /** Tipo de cultivo de la receta (desde la versión 2; un archivo de la 1 es de setas). */
   tipo: TipoCultivo;
-  /** Especie del catálogo de la receta, o `null`. Informativa: al importar sale de los perfiles. */
+  /** Nombre de la especie de la receta, o `null`: con él se busca al importar. */
   especie: string | null;
   fases: FaseArchivo[];
   transiciones: TransicionReceta[];
@@ -123,7 +125,7 @@ export function archivoDeReceta(receta: Receta, db: DatabaseSync = dbCompartida(
     nombre: receta.nombre,
     descripcion: receta.descripcion,
     tipo: receta.tipo,
-    especie: especieDeReceta(receta)?.nombre ?? null,
+    especie: especieDeReceta(receta, catalogoEspecies(db))?.nombre ?? null,
     fases: receta.fases.map((f) => ({
       nombre: f.nombre,
       clase: f.clase,
@@ -219,6 +221,8 @@ function lista(o: Objeto, campo: string, donde: string, maximo: number): unknown
 
 export interface RecetaLeida {
   datos: DatosReceta;
+  /** La especie del archivo, si aquí no hay ninguna que se llame así y sea del mismo tipo. */
+  sinEspecie: string | null;
   insumos: InsumoArchivo[];
 }
 
@@ -335,15 +339,23 @@ export function leerArchivoReceta(texto: string, db: DatabaseSync = dbCompartida
     return { nombre, unidad, cantidad };
   });
 
+  const nombreEspecie = (textoOpcional(crudo, "especie", "la receta") ?? "").trim();
+  const especie = buscarEspecie(
+    nombreEspecie,
+    catalogoEspecies(db).filter((e) => e.tipo === tipo),
+  );
+
   return {
     datos: {
       nombre: textoOpcional(crudo, "nombre", "la receta") ?? "",
       descripcion: textoOpcional(crudo, "descripcion", "la receta") ?? "",
       tipo,
+      especie: especie?.clave ?? null,
       fases,
       // Sin la lista en el archivo, la receta es lineal, como en el formulario.
       transiciones: crudo.transiciones === undefined || crudo.transiciones === null ? undefined : transiciones,
     },
+    sinEspecie: nombreEspecie && !especie ? nombreEspecie.slice(0, LONGITUD_ESPECIE.nombre) : null,
     insumos,
   };
 }
@@ -354,6 +366,8 @@ export interface RecetaImportada {
   renombradaDe: string | null;
   /** Insumos del archivo que no están en el inventario (por nombre y unidad): quedan sin enlazar. */
   sinEnlazar: string[];
+  /** La especie que traía y aquí no está: la receta entra sin especie. */
+  sinEspecie: string | null;
 }
 
 /**
@@ -362,7 +376,7 @@ export interface RecetaImportada {
  * coinciden.
  */
 export function importarReceta(texto: string, db: DatabaseSync = dbCompartida()): RecetaImportada {
-  const { datos, insumos } = leerArchivoReceta(texto, db);
+  const { datos, insumos, sinEspecie } = leerArchivoReceta(texto, db);
   const original = (datos.nombre ?? "").trim().replace(/\s+/g, " ");
   const ocupados = listarRecetas(db).map((r) => r.nombre);
   const cogido = original !== "" && ocupados.some((n) => n.toLowerCase() === original.toLowerCase());
@@ -388,5 +402,5 @@ export function importarReceta(texto: string, db: DatabaseSync = dbCompartida())
       db,
     );
   }
-  return { receta, renombradaDe: cogido ? original : null, sinEnlazar };
+  return { receta, renombradaDe: cogido ? original : null, sinEnlazar, sinEspecie };
 }

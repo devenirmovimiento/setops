@@ -1020,6 +1020,7 @@ export function sembrar(db: DatabaseSync, opciones: OpcionesSembrado = {}): Resu
     const receta = guardarReceta(
       {
         nombre: RECETA_DEMOSTRACION,
+        especie: "girgola",
         descripcion: "Receta de ejemplo de npm run sembrar: tras cada cosecha, cinco días de reposo y otra oleada, hasta tres.",
         fases: [
           {

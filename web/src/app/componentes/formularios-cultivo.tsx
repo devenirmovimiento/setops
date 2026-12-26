@@ -6,7 +6,7 @@
 
 import Link from "./enlace";
 import { useState } from "react";
-import { ESPECIES, buscarEspecie } from "@/lib/especies";
+import { ESPECIES, buscarEspecie, especiesDeTipo, recetaDePartida, textoDeEspecie, type Especie } from "@/lib/especies";
 import {
   anotarEnDiario,
   editarAnotacionDiario,
@@ -68,14 +68,17 @@ export function FormularioCultivo({
   insumos = [],
   consumos = {},
   origenes = [],
+  especies = ESPECIES,
 }: {
   valores: ValoresCultivo;
+  /** El catálogo de especies, con las propias (`catalogoEspecies`); sin él, las de serie. */
+  especies?: readonly Especie[];
   /** Solo en el alta: los insumos en uso, para descontar lo que gasta (src/lib/inventario.ts). */
   insumos?: InsumoDelAlta[];
   /** Solo en el alta: el consumo habitual de cada receta, por su id. */
   consumos?: Record<string, { insumo_id: number; cantidad: number }[]>;
   /** Solo en el alta: recetas con las que se puede empezar (`resumen`: sus fases en una línea). */
-  recetas?: { id: string; nombre: string; resumen: string }[];
+  recetas?: { id: string; nombre: string; resumen: string; especie?: string | null }[];
   /** Solo en el alta: estaciones donde se puede empezar un cultivo. */
   estaciones?: { id: number; nombre: string; ocupada: string | null }[];
   /** Cultivos de los que puede venir (en la edición, sin él ni los que salen de él). */
@@ -96,11 +99,15 @@ export function FormularioCultivo({
   // El tipo decide cómo se llama cada campo y qué ejemplos se proponen (src/lib/tipo-cultivo.ts).
   const [tipo, setTipo] = useState<TipoCultivo>(valores.tipo ?? TIPO_POR_DEFECTO);
   const voc = vocabulario(tipo);
+  const delTipo = especiesDeTipo(tipo, especies);
+  // Lo escrito en «Especie»: si no es del catálogo, se puede guardar como propia al empezar.
+  const [especieEscrita, setEspecieEscrita] = useState(valores.especie);
   const nombreSustrato = mayuscula(voc.sustrato.singular);
   const alCambiarEspecie = (texto: string) => {
+    setEspecieEscrita(texto);
     if (!alta || !recetas) return;
-    const especie = buscarEspecie(texto);
-    const suya = especie ? recetas.find((r) => r.id === especie.receta) : undefined;
+    const especie = buscarEspecie(texto, delTipo);
+    const suya = recetaDePartida(especie, recetas);
     if (!especie || !suya) {
       // Lo propuesto se retira; lo elegido a mano se queda.
       if (!recetaAMano) setReceta("");
@@ -160,7 +167,7 @@ export function FormularioCultivo({
         <Campo
           etiqueta="Especie"
           ayuda={
-            tipo === "seta" ? (
+            delTipo.length > 0 ? (
               <>
                 Texto libre. Las del catálogo tienen <Link href="/recetas">ficha</Link>
                 {alta && recetas ? " y proponen su receta" : ""}.
@@ -170,14 +177,21 @@ export function FormularioCultivo({
             )
           }
           extra={
-            // Sugerencias del catálogo (src/lib/especies.ts), que es de setas; se puede escribir cualquier otra.
-            <datalist id={id("especies")}>
-              {(tipo === "seta" ? ESPECIES : []).map((e) => (
-                <option key={e.clave} value={e.cientifico}>
-                  {e.nombre}
-                </option>
-              ))}
-            </datalist>
+            // Sugerencias del catálogo, las de su tipo; se puede escribir cualquier otra.
+            <>
+              <datalist id={id("especies")}>
+                {delTipo.map((e) => (
+                  <option key={e.clave} value={textoDeEspecie(e)}>
+                    {e.propia ? e.cientifico : e.nombre}
+                  </option>
+                ))}
+              </datalist>
+              {alta && especieEscrita.trim() && !buscarEspecie(especieEscrita, delTipo) ? (
+                <CampoCasilla etiqueta="Guardarla en mis especies">
+                  <input type="checkbox" name="guardar_especie" value="1" />
+                </CampoCasilla>
+              ) : null}
+            </>
           }
         >
           <input
