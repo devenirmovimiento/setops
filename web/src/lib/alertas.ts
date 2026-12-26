@@ -3,7 +3,9 @@
 // reglas se cumplen desde hace más que su espera (para no avisar por un parpadeo), guarda
 // cada alerta en la tabla `alertas` (activa o resuelta) y la notifica por los canales
 // configurados (src/lib/canales-alerta.ts) al activarse, al resolverse y, mientras siga
-// activa, como mucho una vez cada 6 h. Sin canales, las alertas se ven igual en la web.
+// activa, como mucho una vez cada 6 h. Sin canales, las alertas se ven igual en la web. Las
+// iguales de varias cajas salen en un solo mensaje y cada canal tiene un tope por hora
+// (src/lib/avisos-agrupados.ts).
 //
 // Reglas: estación desconectada, fallo de sensor, humedad, temperatura o CO₂ fuera de
 // consigna (el tiempo en pausa de mantenimiento no cuenta), actuador que llega a su
@@ -84,8 +86,17 @@ import {
   describirErrorCanal,
   type Canal,
   type Notificacion,
-  type TipoNotificacion,
 } from "./canales-alerta";
+import {
+  apuntarEnvio,
+  componerGrupo,
+  componerTope,
+  enviosDeLaHora,
+  gruposQueTocan,
+  type FilaPendiente,
+  type GrupoAvisos,
+  type TipoAviso,
+} from "./avisos-agrupados";
 import { db as dbCompartida } from "./db";
 import { avisarCambio } from "./en-vivo-servidor";
 import type { Estacion } from "./estaciones";
@@ -142,7 +153,7 @@ export interface Alerta {
   resuelta_en: number | null;
   /** Segundos Unix del último aviso entregado (o dado por hecho si no hay canales). */
   notificada_en: number | null;
-  aviso_pendiente: Exclude<TipoNotificacion, "prueba" | "informe" | "tareas" | "regla"> | null;
+  aviso_pendiente: "activada" | "recordatorio" | "resuelta" | null;
   aviso_desde: number | null;
   canales_hechos: string | null;
   /** Segundos Unix en que se marcó como vista en el centro de alertas; `null` si no. */
@@ -170,6 +181,10 @@ export interface ConfiguracionAlertas {
   reiniciosVeces: number | null;
   /** Cada cuánto se repite el aviso de una alerta que sigue activa. `null` = no se repite. */
   repetirMs: number | null;
+  /** Cuánto se espera a juntar las alertas iguales de otras cajas. `null` = un mensaje por alerta. */
+  agruparMs: number | null;
+  /** Mensajes de alertas por canal en una hora. `null` = sin tope. */
+  topeHora: number | null;
   /** Ventana en la que humedad o temperatura repiten el mismo valor. `null` = regla apagada. */
   congeladoMs: number | null;
   /** Espera de la discrepancia de temperatura entre el SHT45 y el SCD40. `null` = regla apagada. */
@@ -199,6 +214,9 @@ export const ALERTAS_POR_DEFECTO: ConfiguracionAlertas = {
   reinicioMs: 30 * 60_000,
   reiniciosVeces: 3,
   repetirMs: 6 * 3_600_000,
+  // El sondeo va cada 10 s: en 75 s caben las cajas que caen juntas aunque no se note a la vez.
+  agruparMs: 75_000,
+  topeHora: 20,
   congeladoMs: 45 * 60_000,
   discrepanciaMs: 30 * 60_000,
   co2NoBajaMs: 30 * 60_000,
@@ -293,6 +311,8 @@ export function configuracionAlertas(env: Entorno = process.env): { config: Conf
       numeroDe(env, "SETOPS_ALERTA_REPETIR_H", d.repetirMs! / 3_600_000, avisos, { apagable: true, minimo: 0.1 }),
       3_600_000,
     ),
+    agruparMs: ms(numeroDe(env, "SETOPS_ALERTA_AGRUPAR_S", d.agruparMs! / 1000, avisos, { apagable: true }), 1000),
+    topeHora: numeroDe(env, "SETOPS_ALERTA_TOPE_HORA", d.topeHora!, avisos, { apagable: true, entero: true, minimo: 1 }),
     congeladoMs: ms(
       numeroDe(env, "SETOPS_ALERTA_CONGELADO_MIN", d.congeladoMs! / 60_000, avisos, { apagable: true, minimo: VENTANA_MINIMA_MIN }),
       60_000,
@@ -464,8 +484,6 @@ function mediana(valores: number[]): number {
   const mitad = Math.floor(v.length / 2);
   return v.length % 2 === 1 ? v[mitad] : (v[mitad - 1] + v[mitad]) / 2;
 }
-
-type FilaPendiente = Alerta & { estacion_nombre: string; estacion_mac: string; estacion_direccion: string };
 
 export class MotorAlertas {
   readonly config: ConfiguracionAlertas;
@@ -1171,7 +1189,8 @@ export class MotorAlertas {
   /**
    * Entrega los avisos pendientes (activación, recordatorio, resolución) por cada canal.
    * Un canal que falla no impide los demás; lo suyo se reintenta en la siguiente vuelta
-   * y, si sigue fallando, cada vez más espaciado. No lanza y no se solapa consigo misma.
+   * y, si sigue fallando, cada vez más espaciado. Las alertas iguales de varias cajas esperan
+   * a la ventana y salen juntas. No lanza y no se solapa consigo misma.
    */
   despachar(ahora: number = this.ahora()): Promise<void> {
     this.enCurso ??= this.despacharAhora(ahora)
@@ -1203,6 +1222,12 @@ export class MotorAlertas {
         ).run(ahora_s, this.mensajes.get(id) ?? null, id);
       }
     }
+    // Pospuesta mientras su recordatorio esperaba a salir: se retira, y vuelve al vencer el plazo.
+    db.prepare(
+      `UPDATE alertas SET aviso_pendiente = NULL, aviso_desde = NULL
+        WHERE aviso_pendiente = 'recordatorio' AND canales_hechos IS NULL
+          AND silenciada = 1 AND pospuesta_hasta IS NOT NULL AND pospuesta_hasta > ?`,
+    ).run(ahora_s);
 
     const filas = db
       .prepare(
@@ -1217,7 +1242,7 @@ export class MotorAlertas {
         WHERE id = ? AND aviso_pendiente = ?`,
     );
     const apuntar = db.prepare("UPDATE alertas SET canales_hechos = ? WHERE id = ? AND aviso_pendiente = ?");
-    const saltar = new Set<string>();
+    const pendientes: { fila: FilaPendiente; hechos: Set<string> }[] = [];
 
     for (const fila of filas) {
       const tipo = fila.aviso_pendiente!;
@@ -1247,27 +1272,59 @@ export class MotorAlertas {
         cerrar.run(ahora_s, fila.id, tipo);
         continue;
       }
-      const notificacion = componer(fila, tipo, ahora);
-      // Todos los canales a la vez: uno lento no retrasa a los demás.
-      await Promise.all(
-        this.canales_.map(async (canal) => {
-          if (hechos.has(canal.nombre) || saltar.has(canal.nombre)) return;
-          const reintento = this.reintentos.get(canal.nombre);
-          if (reintento && ahora < reintento.proximo) {
-            saltar.add(canal.nombre);
-            return;
-          }
-          if (await this.enviar(canal, notificacion)) {
-            hechos.add(canal.nombre);
-            // Si mientras tanto la alerta ha cambiado (se ha resuelto), esto no toca su aviso nuevo.
-            apuntar.run(JSON.stringify(this.canales_.map((c) => c.nombre).filter((c) => hechos.has(c))), fila.id, tipo);
-          } else {
-            saltar.add(canal.nombre);
-          }
-        }),
-      );
-      if (this.canales_.every((c) => hechos.has(c.nombre))) cerrar.run(ahora_s, fila.id, tipo);
+      pendientes.push({ fila, hechos });
     }
+
+    // Todos los canales a la vez: uno lento no retrasa a los demás.
+    await Promise.all(
+      this.canales_.map((canal) => {
+        const faltan = pendientes.filter((p) => !p.hechos.has(canal.nombre));
+        const hechosDe = new Map(faltan.map((p) => [p.fila.id, p.hechos]));
+        return this.despacharCanal(canal, faltan.map((p) => p.fila), ahora, (entregadas) => {
+          for (const fila of entregadas) {
+            const hechos = hechosDe.get(fila.id)!.add(canal.nombre);
+            const lista = JSON.stringify(this.canales_.map((c) => c.nombre).filter((c) => hechos.has(c)));
+            // Si mientras tanto la alerta ha cambiado (se ha resuelto), esto no toca su aviso nuevo.
+            apuntar.run(lista, fila.id, fila.aviso_pendiente);
+            if (this.canales_.every((c) => hechos.has(c.nombre))) cerrar.run(ahora_s, fila.id, fila.aviso_pendiente);
+          }
+        });
+      }),
+    );
+  }
+
+  /**
+   * Lo pendiente de un canal, agrupado y hasta su tope por hora. Deja de insistir en esta vuelta
+   * al primer fallo. `entregadas` recibe las alertas de cada mensaje que ha salido.
+   */
+  private async despacharCanal(
+    canal: Canal,
+    filas: FilaPendiente[],
+    ahora: number,
+    entregadas: (filas: FilaPendiente[]) => void,
+  ): Promise<void> {
+    const reintento = this.reintentos.get(canal.nombre);
+    if (reintento && ahora < reintento.proximo) return;
+    const db = this.db();
+    const ahora_s = Math.floor(ahora / 1000);
+    const tope = this.config.topeHora;
+    const sinHueco: GrupoAvisos[] = [];
+
+    for (const grupo of gruposQueTocan(filas, this.config.agruparMs, ahora)) {
+      if (!grupo.urgente && tope !== null && enviosDeLaHora(canal.nombre, ahora_s, db).mensajes.length >= tope) {
+        sinHueco.push(grupo);
+        continue;
+      }
+      if (!(await this.enviar(canal, componerGrupo(grupo, ahora, db, componer)))) return;
+      apuntarEnvio(canal.nombre, "mensaje", ahora_s, db);
+      entregadas(grupo.filas);
+    }
+
+    // Un solo «Hay N avisos más» por hora; lo que llegue después espera a que haya hueco.
+    if (sinHueco.length === 0 || tope === null || enviosDeLaHora(canal.nombre, ahora_s, db).tope_en !== null) return;
+    if (!(await this.enviar(canal, componerTope(sinHueco, tope, ahora, db)))) return;
+    apuntarEnvio(canal.nombre, "tope", ahora_s, db);
+    entregadas(sinHueco.flatMap((g) => g.filas));
   }
 
   /** Envía por un canal. Devuelve si ha ido bien; si no, lo registra y espacia el reintento. */
@@ -1363,7 +1420,7 @@ function leerLista(json: string | null): string[] {
 }
 
 /** Título y texto de un aviso de una alerta. */
-function componer(fila: FilaPendiente, tipo: Exclude<TipoNotificacion, "prueba" | "informe" | "tareas" | "regla">, ahora: number): Notificacion {
+function componer(fila: FilaPendiente, tipo: TipoAviso, ahora: number): Notificacion {
   let titulo = `${fila.estacion_nombre}: ${fila.titulo}`;
   let mensaje = `${fila.mensaje}.`;
   if (tipo === "recordatorio") {

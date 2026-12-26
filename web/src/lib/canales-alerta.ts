@@ -11,7 +11,7 @@
 
 import { modoDemo } from "./demo";
 
-export type TipoNotificacion = "activada" | "recordatorio" | "resuelta" | "prueba" | "informe" | "tareas" | "regla" | "copia";
+export type TipoNotificacion = "activada" | "recordatorio" | "resuelta" | "prueba" | "informe" | "tareas" | "regla" | "copia" | "tope";
 
 export interface Notificacion {
   tipo: TipoNotificacion;
@@ -20,7 +20,7 @@ export interface Notificacion {
   mensaje: string;
   /** Hora del aviso, ISO 8601. */
   ts: string;
-  /** `null` en la notificación de prueba, en el informe semanal, en el resumen de tareas, en las reglas y en las copias. */
+  /** Solo en las de una alerta suelta: `null` en las de varias cajas (`grupo`) y en las que no son de una alerta. */
   alerta: {
     id: number;
     regla: string;
@@ -30,6 +30,18 @@ export interface Notificacion {
     activada_en: string;
     resuelta_en: string | null;
   } | null;
+  /**
+   * Solo cuando el mismo aviso (`activada`, `recordatorio` o `resuelta`) es de varias cajas
+   * (src/lib/avisos-agrupados.ts): cuántas, la alerta de cada una y la ruta del centro de alertas.
+   */
+  grupo?: {
+    regla: string;
+    cajas: number;
+    alertas: (NonNullable<Notificacion["alerta"]> & { estacion: NonNullable<Notificacion["estacion"]> })[];
+    ruta: string;
+  };
+  /** Solo en `tipo: "tope"`: los avisos que cuenta, el tope de mensajes por hora y la ruta del centro de alertas. */
+  tope?: { avisos: number; por_hora: number; ruta: string };
   estacion: { id: number; nombre: string; mac: string; direccion: string } | null;
   /** Solo en `tipo: "informe"`: la semana ISO, sus límites (ISO 8601) y la ruta de su página en la web. */
   informe?: { semana: string; desde: string; hasta: string; ruta: string };
@@ -141,7 +153,7 @@ export function canalNtfy(url: URL): Canal {
   return {
     nombre: "ntfy",
     async enviar(n, contexto) {
-      const alarma = n.tipo === "activada" || n.tipo === "recordatorio" || n.tipo === "copia";
+      const alarma = n.tipo === "activada" || n.tipo === "recordatorio" || n.tipo === "copia" || n.tipo === "tope";
       await publicar(
         direccion,
         {
