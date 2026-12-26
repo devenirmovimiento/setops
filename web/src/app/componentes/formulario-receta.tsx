@@ -9,14 +9,15 @@
 
 import { Boton } from "./boton";
 import { Campo } from "./campo";
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { nombreConLuz, type HorarioLuz } from "@/lib/horario-luz";
 import { CLASES_FASE, OPCIONES_CLASE } from "@/lib/clase-fase";
+import { tareasSugeridas } from "@/lib/tareas-sugeridas";
 import { TIPOS_TAREA } from "@/lib/tareas-formato";
 import { guardar, type EstadoReceta, type TareaEscrita, type TransicionEscrita, type ValoresReceta } from "../recetas/acciones";
 import { MensajeResultado } from "./compartidos";
 import { Plegable } from "./plegable";
-import { NOMBRES_TIPO, TIPOS_CULTIVO, TIPO_POR_DEFECTO, type TipoCultivo } from "@/lib/tipo-cultivo";
+import { NOMBRES_TIPO, TIPOS_CULTIVO, TIPO_POR_DEFECTO, leerTipoCultivo, otraTanda, segundaTanda, vocabulario, type Termino, type TipoCultivo } from "@/lib/tipo-cultivo";
 
 const TAREA_VACIA: TareaEscrita = { titulo: "", tipo: "cultivo", dia: "", repetir: "" };
 const TRANSICION_VACIA: TransicionEscrita = { desde: "", a: "", condicion: "dias", hito_tipo: "", hito_marca: "", vueltas: "", nombre: "" };
@@ -80,10 +81,15 @@ export function FormularioReceta({
   const [estado, accion, enviando] = useActionState<EstadoReceta | null, FormData>(guardar, null);
   // Tras un error se pinta lo escrito; tras un alta correcta, el formulario vuelve vacío.
   const v = estado?.valores ?? valores;
+  // El tipo elegido, para que los ejemplos hablen de lo suyo; tras guardar, vuelve al del formulario.
+  const marca = estado?.marca ?? 0;
+  const [elegido, setElegido] = useState<{ marca: number; tipo: TipoCultivo } | null>(null);
+  const tipo = elegido?.marca === marca ? elegido.tipo : leerTipoCultivo(v.tipo ?? TIPO_POR_DEFECTO);
+  const voc = vocabulario(tipo);
   const sufijo = id === undefined ? "alta" : `edicion-${id}`;
   const campo = (nombre: string) => `${nombre}-receta-${sufijo}`;
   return (
-    <form action={accion} className="formulario-cultivo pila hueco-4" key={estado?.marca ?? 0}>
+    <form action={accion} className="formulario-cultivo pila hueco-4" key={marca}>
       {id === undefined ? null : <input type="hidden" name="id" value={id} />}
       <div className="campos">
         <Campo etiqueta="Nombre">
@@ -107,7 +113,12 @@ export function FormularioReceta({
           />
         </Campo>
         <Campo etiqueta="Tipo de cultivo" ayuda="Para qué clase de cultivo es la receta.">
-          <select id={campo("tipo")} name="tipo" defaultValue={v.tipo ?? TIPO_POR_DEFECTO}>
+          <select
+            id={campo("tipo")}
+            name="tipo"
+            defaultValue={v.tipo ?? TIPO_POR_DEFECTO}
+            onChange={(e) => setElegido({ marca, tipo: leerTipoCultivo(e.target.value) })}
+          >
             {TIPOS_CULTIVO.map((t) => (
               <option key={t} value={t}>
                 {NOMBRES_TIPO[t].nombre}
@@ -144,7 +155,7 @@ export function FormularioReceta({
                   defaultValue={f.nombre}
                   maxLength={40}
                   required={i === 0}
-                  placeholder={i === 0 ? "Incubación" : i === 1 ? "Fructificación" : undefined}
+                  placeholder={i === 0 ? voc.fases.arranque.titulo : i === 1 ? voc.fases[tipo === "seta" ? "produccion" : "crecimiento"].titulo : undefined}
                   autoComplete="off"
                 />
               </Campo>
@@ -195,6 +206,7 @@ export function FormularioReceta({
             </div>
             <TareasDeLaFase
               fase={i}
+              ejemplo={tareasSugeridas(tipo, "arranque")[0]?.titulo}
               tareas={f.tareas ?? []}
               filas={filasTareas}
               campo={campo}
@@ -204,6 +216,7 @@ export function FormularioReceta({
         );
       })}
       <Transiciones
+        tanda={voc.tanda}
         valores={v.transiciones ?? []}
         filas={filasTransiciones}
         fases={Array.from({ length: filas }, (_, i) => v.fases[i]?.nombre.trim() || `Fase ${i + 1}`)}
@@ -225,12 +238,15 @@ export function FormularioReceta({
  */
 function TareasDeLaFase({
   fase,
+  ejemplo,
   tareas,
   filas,
   campo,
   diasMax,
 }: {
   fase: number;
+  /** Una tarea de ejemplo del tipo de cultivo, para el primer campo vacío. */
+  ejemplo?: string;
   tareas: TareaEscrita[];
   filas: number;
   campo: (nombre: string) => string;
@@ -262,7 +278,7 @@ function TareasDeLaFase({
                 name={nombre("titulo")}
                 defaultValue={t.titulo}
                 maxLength={120}
-                placeholder={j === 0 ? "Revisar si hay contaminación" : undefined}
+                placeholder={j === 0 ? ejemplo : undefined}
                 aria-describedby={ayuda}
                 autoComplete="off"
               />
@@ -316,6 +332,7 @@ function TareasDeLaFase({
  * con qué nombre de rama. Dentro de cada fase, el orden de las filas es su prioridad.
  */
 function Transiciones({
+  tanda,
   valores,
   filas,
   fases,
@@ -323,6 +340,8 @@ function Transiciones({
 }: {
   valores: TransicionEscrita[];
   filas: number;
+  /** Cómo se llama cada cosecha en el tipo elegido («oleada», «corte»). */
+  tanda: Termino;
   /** Nombre de cada fila de fase, para los desplegables. */
   fases: string[];
   campo: (nombre: string) => string;
@@ -341,7 +360,7 @@ function Transiciones({
         Para una receta que no es una lista: cada fila une dos fases. «Por días» pasa al acabar la fase de la que sale
         (que necesita duración); «A mano», cuando alguien la pase (un botón en el cultivo); «Al anotar», al anotar en el
         diario algo del tipo elegido o con esa palabra. Una fase puede tener varias salidas: se prueban en el orden de
-        las filas. Para volver a una anterior (otra oleada), pon un límite de vueltas. Deja en blanco las que sobren;
+        las filas. Para volver a una anterior ({segundaTanda(tanda)}), pon un límite de vueltas. Deja en blanco las que sobren;
         si las dejas todas, cada fase pasa a la siguiente por días.
       </p>
       {Array.from({ length: filas }, (_, k) => {
@@ -410,7 +429,7 @@ function Transiciones({
                 name={nombre("nombre")}
                 defaultValue={t.nombre}
                 maxLength={40}
-                placeholder={k === 0 ? "Otra oleada" : undefined}
+                placeholder={k === 0 ? otraTanda(tanda) : undefined}
                 autoComplete="off"
               />
             </Campo>

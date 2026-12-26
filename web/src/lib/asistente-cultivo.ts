@@ -1,5 +1,5 @@
-// Asistente para empezar un cultivo (/cultivos/nuevo): el alta repartida en pasos (qué, cómo,
-// dónde, con qué y resumen). Todo el estado va en la dirección: cada paso es un formulario GET
+// Asistente para empezar un cultivo (/cultivos/nuevo): el alta repartida en pasos (tipo, qué,
+// cómo, dónde, con qué y resumen). Todo el estado va en la dirección: cada paso es un formulario GET
 // que manda lo suyo y, en campos ocultos, lo de los demás pasos, así que se puede ir atrás sin
 // perder nada y funciona sin JavaScript (un paso por envío). El último paso manda los mismos
 // campos que el alta rápida a la acción `crearConAsistente` (src/app/cultivos/acciones.ts).
@@ -19,23 +19,30 @@ import { etiquetaFase, previsualizar, type VistaPrevia } from "./grafo-receta";
 import { leerCantidad, textoCantidad, type UnidadInsumo } from "./inventario-formato";
 import type { ValoresOrigen } from "./origen-formulario";
 import type { HorarioLuz } from "./horario-luz";
+import { faltasDeCaja, type EquipoCaja, type FaltaEnCaja } from "./necesidades-receta";
 import { listarPerfiles, type Perfil } from "./perfiles";
 import { listarProgramaciones } from "./programaciones";
 import { faseDelCultivo, resumenReceta, type PlantillaTarea, type Receta } from "./recetas";
 import { CONMUTADORES, type ConsignasPerfil } from "./consignas-formulario";
 import { sumarDias } from "./tareas";
-import { TIPO_POR_DEFECTO, conArticulo, deTermino, leerTipoCultivo, mayuscula, relacionDeTipo, vocabulario, type TipoCultivo } from "./tipo-cultivo";
+import { TIPO_POR_DEFECTO, aplicaModulo, conArticulo, deTermino, leerTipoCultivo, mayuscula, relacionDeTipo, vocabulario, type TipoCultivo } from "./tipo-cultivo";
 
-export type PasoAsistente = "que" | "como" | "donde" | "con-que" | "resumen";
+export type PasoAsistente = "tipo" | "que" | "como" | "donde" | "con-que" | "resumen";
 
 /** Los pasos, en orden. */
 export const PASOS_ASISTENTE: readonly { id: PasoAsistente; titulo: string; detalle: string }[] = [
+  { id: "tipo", titulo: "Tipo", detalle: "Setas, plantas, brotes…" },
   { id: "que", titulo: "Qué", detalle: "Especie, nombre e inicio" },
   { id: "como", titulo: "Cómo", detalle: "Receta" },
   { id: "donde", titulo: "Dónde", detalle: "Caja y plaza" },
-  { id: "con-que", titulo: "Con qué", detalle: "Sustrato, origen e insumos" },
+  { id: "con-que", titulo: "Con qué", detalle: "En qué crece, origen e insumos" },
   { id: "resumen", titulo: "Resumen", detalle: "Lo que se va a crear" },
 ];
+
+/** El paso con el que se abre la página sin decir cuál: el tipo, o «Qué» si el enlace ya trae el tipo, la especie o la receta. */
+export function pasoInicial(p: Parametros): PasoAsistente {
+  return ["tipo", "especie", "receta"].some((c) => uno(p, c) !== "") ? "que" : "tipo";
+}
 
 export function esPasoAsistente(v: unknown): v is PasoAsistente {
   return typeof v === "string" && PASOS_ASISTENTE.some((p) => p.id === v);
@@ -63,6 +70,8 @@ export interface EstadoAsistente {
   sustrato_g: string;
   /** Cuántas plantas o bandejas son, tal como se escribió (vacío: sin anotar, o un tipo que no las cuenta). */
   ejemplares: string;
+  /** Gramos de semilla por bandeja, tal como se escribió (vacío en los tipos que no la preguntan). */
+  semilla_g: string;
   notas: string;
   origen: ValoresOrigen;
   /** Lo que gasta de cada insumo, por su id, tal como se escribió. `null` si aún no se ha visto el paso. */
@@ -102,6 +111,7 @@ export function leerAsistente(p: Parametros, inicioPorDefecto: string): EstadoAs
   }
   const tipoCultivo = leerTipoCultivo(uno(p, "tipo"));
   const relacion = uno(p, "origen_relacion");
+  const voc = vocabulario(tipoCultivo);
   return {
     tipo: tipoCultivo,
     // En «Qué», las especies del catálogo son opciones (`especie`) y la de «Otra» va vacía:
@@ -113,8 +123,10 @@ export function leerAsistente(p: Parametros, inicioPorDefecto: string): EstadoAs
     receta: p.receta === undefined ? null : uno(p, "receta"),
     estacion: /^\d{1,9}$/.test(estacion) ? Number(estacion) : null,
     sustrato: uno(p, "sustrato"),
-    sustrato_g: uno(p, "sustrato_g"),
-    ejemplares: vocabulario(tipoCultivo).ejemplar ? uno(p, "ejemplares").trim() : "",
+    // El peso solo se pregunta donde sirve para algo: la eficiencia biológica de las setas.
+    sustrato_g: aplicaModulo(tipoCultivo, "eficiencia") ? uno(p, "sustrato_g") : "",
+    ejemplares: voc.ejemplar ? uno(p, "ejemplares").trim() : "",
+    semilla_g: voc.pideSemilla ? uno(p, "semilla_g").trim() : "",
     notas: uno(p, "notas"),
     origen: {
       tipo: tipo === "cultivo" || tipo === "lote" ? tipo : "",
@@ -133,11 +145,12 @@ export function leerAsistente(p: Parametros, inicioPorDefecto: string): EstadoAs
 
 /** Los campos de cada paso: los que su formulario enseña y los demás llevan ocultos. */
 const CAMPOS_PASO: Record<PasoAsistente, (clave: string) => boolean> = {
-  que: (c) => c === "tipo" || c === "especie" || c === "marca_especie" || c === "guardar_especie" || c === "nombre" || c === "inicio",
+  tipo: (c) => c === "tipo",
+  que: (c) => c === "especie" || c === "marca_especie" || c === "guardar_especie" || c === "nombre" || c === "inicio",
   como: (c) => c === "receta",
   donde: (c) => c === "estacion",
   "con-que": (c) =>
-    ["sustrato", "sustrato_g", "ejemplares", "notas", "forzar_gasto", "recordar_consumo", "marca_gastos"].includes(c) ||
+    ["sustrato", "sustrato_g", "ejemplares", "semilla_g", "notas", "forzar_gasto", "recordar_consumo", "marca_gastos"].includes(c) ||
     c.startsWith("origen_") ||
     c.startsWith("lote_") ||
     c.startsWith("gasto-"),
@@ -158,6 +171,7 @@ export function camposAsistente(e: EstadoAsistente, excepto?: PasoAsistente): [s
     ["sustrato", e.sustrato],
     ["sustrato_g", e.sustrato_g],
     ["ejemplares", e.ejemplares],
+    ["semilla_g", e.semilla_g],
     ["notas", e.notas],
     ["origen_tipo", e.origen.tipo],
   ];
@@ -171,6 +185,8 @@ export function camposAsistente(e: EstadoAsistente, excepto?: PasoAsistente): [s
     pares.push(["origen_cultivo", e.origen.cultivo === null ? "" : String(e.origen.cultivo)], ["origen_relacion", e.origen.relacion]);
   } else if (e.origen.tipo === "lote") {
     pares.push(["lote_proveedor", e.origen.proveedor], ["lote_referencia", e.origen.referencia], ["lote_fecha", e.origen.fecha]);
+    // Qué es lo que viene de fuera; en setas no se pregunta.
+    if (e.tipo !== "seta") pares.push(["origen_relacion", e.origen.relacion]);
   }
   if (e.gastos !== null) {
     pares.push(["marca_gastos", "1"]);
@@ -305,6 +321,8 @@ export interface CajaAsistente {
   cultivos: CultivoEnCaja[];
   /** Con la receta elegida (o sin receta). */
   compatibilidad: Compatibilidad;
+  /** Lo que la receta pide y esta caja no puede dar (src/lib/necesidades-receta.ts): se avisa, no se impide. */
+  faltas: FaltaEnCaja[];
 }
 
 /** Consignas de un perfil por su id, o `null` si ya no existe. */
@@ -324,7 +342,8 @@ export function perfilActual(cultivoId: number, ahora_s: number, db: DatabaseSyn
 /**
  * Las cajas para el paso «Dónde»: plazas, qué cultivos tienen y, con la receta elegida, si sus
  * consignas casan con las del que manda. Las consignas del que manda son las del perfil de su
- * fase; si no tiene, las que la web leyó de la caja (`consignasDeCaja`).
+ * fase; si no tiene, las que la web leyó de la caja (`consignasDeCaja`). Con `equipoDeCaja`,
+ * también lo que la receta pide y la caja no lleva.
  */
 export function cajasAsistente(
   receta: Receta | null,
@@ -332,6 +351,7 @@ export function cajasAsistente(
   zona: string,
   consignasDeCaja: (estacionId: number) => ConsignasComparables | null = () => null,
   db: DatabaseSync = dbCompartida(),
+  equipoDeCaja: (estacionId: number) => EquipoCaja | null = () => null,
 ): CajaAsistente[] {
   const perfiles = listarPerfiles(db);
   const primera = receta && receta.fases.length > 0 ? consignasDePerfil(receta.fases[0].perfil, perfiles) : null;
@@ -362,6 +382,7 @@ export function cajasAsistente(
             : { tipo: "distinta", con: lider.nombre, origen, diferencias };
       }
     }
+    const equipo = receta ? equipoDeCaja(e.id) : null;
     return {
       id: e.id,
       nombre: e.nombre,
@@ -370,6 +391,7 @@ export function cajasAsistente(
       libre: enCurso.length < e.plazas,
       cultivos,
       compatibilidad,
+      faltas: receta && equipo ? faltasDeCaja(receta, perfiles, equipo) : [],
     };
   });
 }
@@ -423,15 +445,17 @@ export function erroresPaso(paso: PasoAsistente, e: EstadoAsistente, ctx: Contex
       );
     }
   } else if (paso === "con-que") {
-    const { sustrato } = vocabulario(e.tipo);
+    const { sustrato, ejemplar } = vocabulario(e.tipo);
     if (e.sustrato.trim().length > LONGITUD_MAXIMA.sustrato) {
       errores.push(`${mayuscula(conArticulo(sustrato))} no puede pasar de ${LONGITUD_MAXIMA.sustrato} caracteres.`);
     }
     const g = leerGramos(e.sustrato_g);
     if (Number.isNaN(g) || (g !== null && g <= 0)) errores.push(`El peso ${deTermino(sustrato)} tiene que ser un número de gramos mayor que 0.`);
     if (e.ejemplares && !/^[1-9]\d{0,5}$/.test(e.ejemplares)) {
-      errores.push("El número de plantas o bandejas tiene que ser un número entero desde 1.");
+      errores.push(`El número de ${ejemplar?.plural ?? "plantas"} tiene que ser un número entero desde 1.`);
     }
+    const semilla = leerGramos(e.semilla_g);
+    if (Number.isNaN(semilla) || (semilla !== null && semilla <= 0)) errores.push("La semilla por bandeja tiene que ser un número de gramos mayor que 0.");
     if (e.notas.length > LONGITUD_MAXIMA.notas) errores.push(`Las notas no pueden pasar de ${LONGITUD_MAXIMA.notas} caracteres.`);
     if (e.origen.tipo === "cultivo" && (e.origen.cultivo === null || !ctx.origenes.includes(e.origen.cultivo))) {
       errores.push("Elige el cultivo de origen.");

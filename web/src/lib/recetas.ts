@@ -38,6 +38,7 @@ import { partirTextoFase } from "./nombre-fase";
 import { listarPerfiles } from "./perfiles";
 import { listarProgramaciones, programacionesDeCultivos, programar, type Programacion } from "./programaciones";
 import { crearTareasDeFase } from "./tareas-receta";
+import { FRUCTIFICACION_BOLSA, REVISAR_CONTAMINACION } from "./tareas-sugeridas";
 import { LONGITUD_TAREA, TIPOS_TAREA, esTipoTarea, type TipoTarea } from "./tareas-formato";
 import { instanteLocal, partesLocales } from "./zona-horaria";
 import { esClaseFase, proponerClase, type ClaseFase } from "./clase-fase";
@@ -160,17 +161,9 @@ function lineal(r: Omit<Receta, "transiciones" | "tipo">): Receta {
 
 // Tareas de las recetas predefinidas: lo que suele hacerse en cada fase. Se pueden borrar o
 // posponer en cada cultivo; para otras, una receta propia.
-const REVISAR_CONTAMINACION: PlantillaTarea[] = [
-  { titulo: "Revisar si hay contaminación", tipo: "cultivo", dia: 3, repetir_dias: null },
-  { titulo: "Revisar si hay contaminación", tipo: "cultivo", dia: 7, repetir_dias: null },
-];
 /** En las incubaciones de tres semanas o más, una mirada semanal a cómo va colonizando. */
 const REVISION_LARGA: PlantillaTarea[] = [
   { titulo: "Revisar cómo va la colonización", tipo: "cultivo", dia: 14, repetir_dias: 7 },
-];
-const FRUCTIFICACION_BOLSA: PlantillaTarea[] = [
-  { titulo: "Abrir la bolsa", tipo: "cultivo", dia: 0, repetir_dias: null },
-  { titulo: "Revisar si salen primordios", tipo: "cultivo", dia: 4, repetir_dias: null },
 ];
 const FRUCTIFICACION_BLOQUE: PlantillaTarea[] = [
   { titulo: "Sacar el bloque de la bolsa y darle un remojo", tipo: "cultivo", dia: 0, repetir_dias: null },

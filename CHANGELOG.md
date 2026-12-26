@@ -15,9 +15,17 @@ publica: [docs/publicar.md](docs/publicar.md).
   las horas de luz de cada fase, y «Ahora» y el resumen del cultivo, «luz 18 h (06:00–00:00)» y
   cuánto falta para el cambio. En una caja sin salida de luz se avisa y se aplica lo demás; un
   perfil sin horario, como todos los de serie, no toca la luz. La placa no admite cero minutos de
-  luz: «siempre apagada» la enciende uno al día, a las 12:00. La migración 58 se aplica sola. El
+  luz: «siempre apagada» la enciende uno al día, a las 12:00. La migración 59 se aplica sola. El
   archivo de perfiles pasa a la versión 2 y el de receta a la 4; los anteriores se siguen
   importando, pero una web anterior no lee los nuevos.
+- (web) **El asistente para empezar un cultivo se adapta a lo que cultivas.** Empieza por el tipo
+  (setas, plantas, brotes o propagación) y de él salen las especies, las recetas y lo que pregunta
+  «Con qué»: sustrato, peso e inóculo; medio, número de plantas y si son de semilla, esqueje o
+  trasplante; gramos de semilla por bandeja y bandejas; o planta madre y esquejes. Si la receta pide
+  algo que la caja no lleva (calor sin calentador, luz sin salida de luz), lo dice y deja seguir. De
+  una planta comprada se guarda si era semilla, esqueje o plantón. Al escribir una receta para una
+  especie se proponen las tareas de cada fase con las palabras de su tipo. `cultivos.csv` añade
+  `semilla_g` al final. La migración 58 se aplica sola.
 - (web) **Una caja sin sonda del sustrato ya no sale con su línea vacía en «Gráficas».** Como con
   el CO₂: si la caja no lleva el sensor y no hay datos de cuando lo llevara, no aparece en esa
   gráfica, y si no lo lleva ninguna, lo dice. Por dentro, todas las magnitudes salen ahora de un

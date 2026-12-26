@@ -58,6 +58,7 @@ import { Aviso } from "@/app/componentes/aviso";
 import { Tarjeta } from "@/app/componentes/tarjeta";
 import { IlustracionEspecie } from "../componentes/ilustracion";
 import { conRutaBase } from "@/lib/ruta-base";
+import { tareasSugeridas } from "@/lib/tareas-sugeridas";
 import { TIPO_POR_DEFECTO, nombreClase, nombreTipo } from "@/lib/tipo-cultivo";
 import { seEnsenaElTipo } from "../componentes/chip-tipo";
 
@@ -222,12 +223,13 @@ function enlaceEmpezar(receta: Receta, especie: Especie | null): string {
   return enlaceCon("/cultivos/nuevo", { tipo, especie: especie?.nombre, receta: receta.id });
 }
 
-/** Una receta nueva para una especie: sus fases con sus perfiles y, de duración, el centro de sus días. */
+/** Una receta nueva para una especie: sus fases con sus perfiles, el centro de sus días y las tareas que suelen hacerse en ellas. */
 function borradorDeEspecie(e: Especie, perfilInicial: string): Borrador {
   const fases = e.fases.slice(0, MAXIMO_FASES).map((f, i, todas) => {
     const centro = f.dias && i < todas.length - 1 ? Math.round((f.dias.min + f.dias.max) / 2) : null;
     const dias = i === todas.length - 1 ? null : Math.min(DIAS_FASE.max, Math.max(DIAS_FASE.min, centro ?? DIAS_FASE_NUEVA));
-    return { nombre: f.nombre, clase: proponerClase(e.tipo, i, todas.length), perfil: f.perfil ?? perfilInicial, dias, tareas: [] };
+    const clase = proponerClase(e.tipo, i, todas.length);
+    return { nombre: f.nombre, clase, perfil: f.perfil ?? perfilInicial, dias, tareas: tareasSugeridas(e.tipo, clase, dias) };
   });
   return { nombre: "", descripcion: "", especie: e.clave, fases, transiciones: transicionesLineales(fases) };
 }

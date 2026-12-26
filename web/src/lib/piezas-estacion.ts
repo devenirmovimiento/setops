@@ -7,7 +7,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import { fotoVista, fotosVistas } from "./composicion";
 import { db as dbCompartida } from "./db";
-import { PIEZAS_COMPLETAS, piezasDeFoto, piezasDeLaCaja, type PiezasCaja } from "./piezas-caja";
+import { PIEZAS_COMPLETAS, llevaLuz, piezasDeFoto, piezasDeLaCaja, type PiezasCaja } from "./piezas-caja";
 import { recolector } from "./recolector";
 
 /** Qué lleva la estación: por su estado en memoria y, si no lo hay, por su composición vista. */
@@ -18,6 +18,17 @@ export function piezasDeEstacion(estacionId: number, db: DatabaseSync = dbCompar
     return piezasDeFoto(fotoVista(estacionId, db));
   } catch {
     return { ...PIEZAS_COMPLETAS };
+  }
+}
+
+/** Si la estación lleva salida de luz (`llevaLuz`); `null` si no se sabe. */
+export function luzDeEstacion(estacionId: number, db: DatabaseSync = dbCompartida()): boolean | null {
+  const estado = recolector().vivo(estacionId)?.estado;
+  if (estado) return llevaLuz(estado);
+  try {
+    return llevaLuz(null, fotoVista(estacionId, db));
+  } catch {
+    return null;
   }
 }
 

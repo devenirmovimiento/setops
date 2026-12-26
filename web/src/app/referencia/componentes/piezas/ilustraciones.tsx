@@ -6,6 +6,9 @@ const NOMBRES: Record<string, string> = {
   ...Object.fromEntries(ESPECIES.map((e) => [e.clave, e.nombre])),
   generica: "Genérica (fuera del catálogo)",
   caja: "La caja",
+  "tipo-planta": "Planta (tipo de cultivo)",
+  "tipo-brotes": "Brotes (tipo de cultivo)",
+  "tipo-propagacion": "Propagación (tipo de cultivo)",
   "sin-cultivos": "Sin cultivos",
   "sin-datos": "Sin datos",
   "en-orden": "Todo en orden",
@@ -19,7 +22,7 @@ export function CatalogoIlustraciones() {
       origen={
         <>
           <code>Ilustracion</code> (<code>ilustracion.tsx</code>): dibujos a línea propios, uno por especie del catálogo
-          (<code>src/lib/especies.ts</code>) más uno genérico, el de la caja y tres escenas para los estados vacíos. Con{" "}
+          (<code>src/lib/especies.ts</code>) más uno genérico, uno por tipo de cultivo que no es de setas, el de la caja y tres escenas para los estados vacíos. Con{" "}
           <code>currentColor</code>: toman el color del texto en los dos temas. <code>IlustracionEspecie</code> elige el de
           lo escrito en el campo «especie» de un cultivo. Tres tamaños: <code>pequena</code> (barra lateral y listas, sin los
           trazos de detalle), <code>media</code> (tarjetas) y <code>grande</code> (escenas de <code>EstadoVacio</code>).

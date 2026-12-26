@@ -29,9 +29,16 @@ import { cambiarPlazas, crearCultivo, listarCultivos } from "@/lib/cultivos";
 import { abrirBaseDeDatos } from "@/lib/db";
 import { buscarEspecie } from "@/lib/especies";
 import { crearInsumo, existencias } from "@/lib/inventario";
+import { propuestaDeGasto, semillaTotal } from "@/lib/inventario-formato";
+import { faltasDeCaja } from "@/lib/necesidades-receta";
+import { PIEZAS_COMPLETAS, llevaLuz } from "@/lib/piezas-caja";
+import { guardarFotoVista } from "@/lib/composicion";
+import { tareasSugeridas } from "@/lib/tareas-sugeridas";
+import { TIPOS_CULTIVO } from "@/lib/tipo-cultivo";
+import { CLASES_FASE } from "@/lib/clase-fase";
 import { listarPerfiles } from "@/lib/perfiles";
 import { listarProgramaciones } from "@/lib/programaciones";
-import { buscarReceta, crearCultivoConReceta, listarRecetas } from "@/lib/recetas";
+import { buscarReceta, crearCultivoConReceta, guardarReceta, listarRecetas } from "@/lib/recetas";
 import { tareasPendientes } from "@/lib/tareas";
 import { enlaceAsistente } from "@/lib/secciones-cultivo";
 
@@ -213,7 +220,7 @@ describe("cada paso", () => {
     expect(resolverPaso("que", e, contexto())).toEqual({ paso: "que", errores: [] });
     expect(resolverPaso("como", e, contexto())).toEqual({ paso: "como", errores: [] });
     expect(resolverPaso("resumen", e, contexto()).paso).toBe("como");
-    expect(PASOS_ASISTENTE.map((p) => p.id)).toEqual(["que", "como", "donde", "con-que", "resumen"]);
+    expect(PASOS_ASISTENTE.map((p) => p.id)).toEqual(["tipo", "que", "como", "donde", "con-que", "resumen"]);
   });
 });
 
@@ -297,13 +304,16 @@ describe("páginas y alta", () => {
   const ocultos = (html: string) => Object.fromEntries([...html.matchAll(/<input type="hidden" name="([^"]+)" value="([^"]*)"\/>/g)].map((m) => [m[1], m[2]]));
 
   it("cada paso es un formulario GET a sí mismo, con lo demás oculto y «Siguiente» delante de «Atrás»", async () => {
-    const que = await pagina();
+    const tipo = await pagina();
+    expect(tipo).toContain('data-asistente="tipo"');
+    expect(tipo).not.toContain("data-anterior");
+    const que = await pagina({ paso: "que" });
     expect(que).toContain('data-asistente="que"');
     expect(que).toMatch(/<form [^>]*data-formulario="asistente-que" action="\/cultivos\/nuevo" method="get"/);
     expect(que).toContain('aria-current="step"');
     expect(que).toContain('placeholder="Cultivo, lote 1"');
     expect(que).toContain("data-alta-rapida");
-    expect(que).not.toContain("data-anterior");
+    expect(que).toContain('data-anterior="tipo"');
 
     const datos = { especie: "Pleurotus ostreatus", nombre: "", inicio: "2026-12-01", paso: "como" };
     const como = await pagina(datos);
@@ -401,5 +411,131 @@ describe("páginas y alta", () => {
     expect(url.searchParams.get("error")).toMatch(/plaza/);
     expect([...url.searchParams.keys()].some((k) => k.startsWith("$"))).toBe(false);
     expect(listarCultivos({}, db)).toHaveLength(1);
+  });
+
+  it("empieza por el tipo, salvo que el enlace ya traiga algo; al cambiarlo, lo del otro no se queda", async () => {
+    const tipo = await pagina({ estacion: String(caja1) });
+    expect(tipo).toContain('data-asistente="tipo"');
+    for (const t of TIPOS_CULTIVO) expect(tipo).toContain(`data-tipo-opcion="${t}"`);
+    expect(await pagina({ tipo: "planta" })).toContain('data-asistente="que"');
+    expect(await pagina({ especie: "Gírgola", receta: "predefinida:girgola" })).toContain('data-asistente="que"');
+    const deSeta = { tipo: "planta", especie: "Pleurotus ostreatus", receta: "predefinida:girgola", inicio: "2026-12-01" };
+    const que = await pagina({ ...deSeta, nombre: "Gírgola, lote 1", paso: "que" });
+    expect(que).not.toContain("Gírgola");
+    expect(que).not.toContain("predefinida:girgola");
+    expect(await pagina({ ...deSeta, nombre: "El mío", paso: "que" })).toContain('value="El mío"');
+    // Las recetas, solo las del tipo.
+    const como = await pagina({ ...deSeta, paso: "como" });
+    expect(como).toContain("data-sin-recetas");
+    expect(como).not.toContain('data-receta="predefinida:girgola"');
+  });
+
+  it("«Con qué» pregunta lo de cada tipo", async () => {
+    const campos = async (tipo: string) => {
+      const html = await pagina({ tipo, nombre: "A", receta: "", inicio: "2026-12-01", estacion: String(caja1), paso: "con-que" });
+      expect(html).toContain('data-asistente="con-que"');
+      return {
+        campos: ["sustrato", "sustrato_g", "ejemplares", "semilla_g"].filter((c) => html.includes(`id="${c}-asistente"`)),
+        origen: /<fieldset [^>]*data-origen="[^"]*"[^>]*><legend>([^<]*)/.exec(html)![1],
+      };
+    };
+    expect(await campos("seta")).toEqual({ campos: ["sustrato", "sustrato_g"], origen: "Inóculo" });
+    expect(await campos("planta")).toEqual({ campos: ["sustrato", "ejemplares"], origen: "Semilla, esqueje o trasplante" });
+    expect(await campos("brotes")).toEqual({ campos: ["sustrato", "ejemplares", "semilla_g"], origen: "Semilla" });
+    expect(await campos("propagacion")).toEqual({ campos: ["sustrato", "ejemplares"], origen: "Planta madre" });
+  });
+
+  it("los brotes guardan sus gramos por bandeja, y un esqueje comprado, que es un esqueje", async () => {
+    const { crearConAsistente, editar } = await import("@/app/cultivos/acciones");
+    const alta = async (p: Record<string, string>) => {
+      const e = leerAsistente({ nombre: "A", receta: "", estacion: String(caja1), ...p }, "2026-12-01");
+      expect(leerAsistente(Object.fromEntries(camposAsistente(e)), "2000-01-01")).toEqual(e);
+      const f = new FormData();
+      for (const [c, v] of camposAsistente(e)) f.append(c, v);
+      await expect(crearConAsistente(f)).rejects.toThrow(/redirige a \/cultivos\/\d+$/);
+      return listarCultivos({}, db).reduce((a, b) => (b.id > a.id ? b : a));
+    };
+    const brotes = await alta({ tipo: "brotes", ejemplares: "4", semilla_g: "12,5", sustrato_g: "900" });
+    expect(brotes).toMatchObject({ tipo: "brotes", ejemplares: 4, semilla_g: 12.5, sustrato_g: null });
+    const planta = await alta({ tipo: "planta", semilla_g: "12", origen_tipo: "lote", origen_relacion: "esqueje", lote_proveedor: "Vivero" });
+    expect(planta).toMatchObject({ semilla_g: null, origen_relacion: "esqueje", lote_proveedor: "Vivero" });
+    // Al pasar los brotes a setas, la semilla se va con ellos.
+    const f = new FormData();
+    for (const [c, v] of Object.entries({ id: String(brotes.id), nombre: "A", inicio: "2026-12-01", tipo: "seta" })) f.append(c, v);
+    expect(await editar(null, f)).toMatchObject({ ok: true });
+    expect(listarCultivos({}, db).find((c) => c.id === brotes.id)).toMatchObject({ tipo: "seta", semilla_g: null });
+    expect(erroresPaso("con-que", { ...VACIO, tipo: "brotes", semilla_g: "mucha" }, contexto())[0]).toMatch(/semilla por bandeja/);
+  });
+
+  it("«Dónde» avisa de lo que la caja no lleva y deja elegirla", async () => {
+    const salida = (instalada: boolean, funcion: string) => ({ instalada, funcion });
+    guardarFotoVista(caja1, { atomizador_a: salida(true, "humedad"), calentador: salida(false, "calor"), ventilador: salida(true, "extraccion") }, AHORA, db);
+    const datos = { nombre: "A", inicio: "2026-12-01", receta: "predefinida:girgola", estacion: String(caja1) };
+    const html = await pagina({ ...datos, paso: "donde" });
+    // De caja2 no se sabe nada: no se avisa.
+    expect([...html.matchAll(/data-faltas-caja="([^"]*)"/g)].map((m) => m[1])).toEqual(["calentador"]);
+    const resumen = await pagina({ ...datos, marca_gastos: "1", paso: "resumen" });
+    expect(resumen).toContain('data-asistente="resumen"');
+    expect(resumen).toContain('data-falta="calentador"');
+  });
+});
+
+describe("lo que la receta pide y la caja no lleva", () => {
+  const nada = { atomizadores: false, ventilador: false, calentador: false, co2: false };
+
+  it("mira los lazos de cada fase; la luz, por la clase y el tipo", () => {
+    const perfiles = listarPerfiles(db);
+    const girgola = buscarReceta("predefinida:girgola", db)!;
+    const piezas = (p: Parameters<typeof faltasDeCaja>[2]) => faltasDeCaja(girgola, perfiles, p).map((f) => f.pieza);
+    expect(piezas({ piezas: PIEZAS_COMPLETAS, luz: false })).toEqual([]);
+    expect(piezas({ piezas: nada, luz: false })).toEqual(["atomizadores", "calentador", "ventilador"]);
+    expect(piezas({ piezas: { ...PIEZAS_COMPLETAS, co2: false }, luz: null })).toEqual(["co2"]);
+    const planta = guardarReceta(
+      { nombre: "Lechuga", tipo: "planta", fases: ["Semillero", "Hoja", "Corte"].map((nombre, i) => ({ nombre, perfil: "predefinido:girgola", dias: i < 2 ? 10 : null })) },
+      null,
+      db,
+    );
+    const [luz] = faltasDeCaja(planta, perfiles, { piezas: PIEZAS_COMPLETAS, luz: false });
+    expect(luz).toMatchObject({ pieza: "luz", texto: expect.stringContaining("«Hoja» y «Corte»") });
+    expect(faltasDeCaja(planta, perfiles, { piezas: PIEZAS_COMPLETAS, luz: null })).toEqual([]);
+    // Un perfil que no regula un lazo no lo pide.
+    const sinRegular = perfiles.map((p) => ({
+      ...p,
+      noche: null,
+      consignas: { ...p.consignas, temperatura: { ...p.consignas.temperatura, regular: false }, humedad: { ...p.consignas.humedad, regular: false } },
+    }));
+    expect(faltasDeCaja(girgola, sinRegular, { piezas: nada, luz: null }).map((f) => f.pieza)).toEqual(["ventilador"]);
+  });
+
+  it("la luz solo cuenta si está montada; sin saber nada de la caja, no se sabe", () => {
+    expect(llevaLuz(null)).toBeNull();
+    expect(llevaLuz(null, {})).toBeNull();
+    const calentador = { instalado: true, funcion: "calor" as const };
+    expect(llevaLuz({ actuadores: { calentador } })).toBe(false);
+    expect(llevaLuz({ actuadores: { calentador, s5: { instalado: true, funcion: "luz" } } })).toBe(true);
+    expect(llevaLuz(null, { s5: { instalada: false, funcion: "luz" } })).toBe(false);
+    expect(llevaLuz(null, { s5: { instalada: true, funcion: "luz" } })).toBe(true);
+  });
+});
+
+describe("tareas y gasto de cada tipo", () => {
+  it("hay tareas para cada clase de fase, caben en ella y no hablan de setas donde no toca", () => {
+    for (const t of TIPOS_CULTIVO) {
+      for (const c of CLASES_FASE.filter((x) => !(t === "seta" && x === "crecimiento"))) {
+        expect(tareasSugeridas(t, c).length, `${t}/${c}`).toBeGreaterThan(0);
+        expect(tareasSugeridas(t, c, 3).every((x) => x.dia < 3)).toBe(true);
+        if (t !== "seta") expect(JSON.stringify(tareasSugeridas(t, c))).not.toMatch(/bolsa|bloque|primordio|micelio|oleada/i);
+      }
+    }
+  });
+
+  it("propone gastar la semilla de todas las bandejas", () => {
+    expect(semillaTotal("12,5", "4")).toBe(50);
+    expect(semillaTotal("12,5", "")).toBe(12.5);
+    expect(semillaTotal("x", "4")).toBe(0);
+    const rabanito = { id: 3, nombre: "Rabanito", categoria: "semillas", unidad: "kg" };
+    expect(propuestaDeGasto([rabanito], undefined, "", "", 50)).toEqual({ 3: 0.05 });
+    // Con dos semillas no se adivina cuál.
+    expect(propuestaDeGasto([rabanito, { ...rabanito, id: 4 }], undefined, "", "", 50)).toEqual({});
   });
 });

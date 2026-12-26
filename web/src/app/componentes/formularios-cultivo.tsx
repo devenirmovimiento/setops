@@ -22,6 +22,7 @@ import {
   valorar,
   type EstadoCultivo,
 } from "../cultivos/acciones";
+import { semillaTotal } from "@/lib/inventario-formato";
 import { motivosOfrecidos } from "@/lib/cierre-cultivo";
 import { LISTA_UNIDADES_COSECHA, UNIDADES_COSECHA, type UnidadCosecha } from "@/lib/cosecha";
 import { CampoEtiquetas } from "./campo-etiquetas";
@@ -56,6 +57,8 @@ export interface ValoresCultivo {
   sustrato_g: number | null;
   /** Cuántas plantas o bandejas son; solo se pregunta en los tipos que las cuentan. */
   ejemplares?: number | null;
+  /** Gramos de semilla por bandeja; solo se pregunta en brotes. */
+  semilla_g?: number | null;
   /** `AAAA-MM-DD`. */
   inicio: string;
   notas: string;
@@ -68,7 +71,7 @@ export interface ValoresCultivo {
 export function FormularioCultivo({
   valores,
   estaciones,
-  recetas,
+  recetas: todasLasRecetas,
   insumos = [],
   consumos = {},
   origenes = [],
@@ -82,7 +85,7 @@ export function FormularioCultivo({
   /** Solo en el alta: el consumo habitual de cada receta, por su id. */
   consumos?: Record<string, { insumo_id: number; cantidad: number }[]>;
   /** Solo en el alta: recetas con las que se puede empezar (`resumen`: sus fases en una línea). */
-  recetas?: { id: string; nombre: string; resumen: string; especie?: string | null }[];
+  recetas?: { id: string; nombre: string; resumen: string; especie?: string | null; tipo?: TipoCultivo }[];
   /** Solo en el alta: estaciones donde se puede empezar un cultivo. */
   estaciones?: { id: number; nombre: string; ocupada: string | null }[];
   /** Cultivos de los que puede venir (en la edición, sin él ni los que salen de él). */
@@ -100,10 +103,20 @@ export function FormularioCultivo({
   // Lo que hace falta para proponer el gasto de insumos: el sustrato y su peso.
   const [sustrato, setSustrato] = useState(valores.sustrato);
   const [sustratoG, setSustratoG] = useState(valores.sustrato_g === null ? "" : String(valores.sustrato_g));
+  const [semillaG, setSemillaG] = useState("");
+  const [ejemplares, setEjemplares] = useState("");
   // El tipo decide cómo se llama cada campo y qué ejemplos se proponen (src/lib/tipo-cultivo.ts).
   const [tipo, setTipo] = useState<TipoCultivo>(valores.tipo ?? TIPO_POR_DEFECTO);
   const voc = vocabulario(tipo);
   const delTipo = especiesDeTipo(tipo, especies);
+  // Solo las recetas del tipo elegido, como en el asistente.
+  const recetas = todasLasRecetas?.filter((r) => r.tipo === undefined || r.tipo === tipo);
+  const alCambiarTipo = (nuevo: TipoCultivo) => {
+    setTipo(nuevo);
+    setReceta("");
+    setRecetaAMano(false);
+    setPropuesta(null);
+  };
   // Lo escrito en «Especie»: si no es del catálogo, se puede guardar como propia al empezar.
   const [especieEscrita, setEspecieEscrita] = useState(valores.especie);
   const nombreSustrato = mayuscula(voc.sustrato.singular);
@@ -160,7 +173,7 @@ export function FormularioCultivo({
           trasEtiqueta={<AyudaTermino clave="tipo-cultivo" />}
           ayuda={alta ? NOMBRES_TIPO[tipo].descripcion : `${NOMBRES_TIPO[tipo].descripcion} Cambiarlo no toca lo ya anotado.`}
         >
-          <select id={id("tipo")} name="tipo" value={tipo} onChange={(e) => setTipo(e.target.value as TipoCultivo)}>
+          <select id={id("tipo")} name="tipo" value={tipo} onChange={(e) => alCambiarTipo(e.target.value as TipoCultivo)}>
             {TIPOS_CULTIVO.map((t) => (
               <option key={t} value={t}>
                 {NOMBRES_TIPO[t].nombre}
@@ -220,21 +233,25 @@ export function FormularioCultivo({
             autoComplete="off"
           />
         </Campo>
-        <Campo
-          etiqueta={`Peso del ${voc.sustrato.singular}`}
-          unidad="g"
-          ayuda={aplicaModulo(tipo, "eficiencia") ? "Opcional. En seco, para calcular la eficiencia biológica." : "Opcional. En seco."}
-        >
-          <input
-            id={id("sustrato_g")}
-            name="sustrato_g"
-            defaultValue={valores.sustrato_g ?? ""}
-            onChange={(e) => setSustratoG(e.target.value)}
-            inputMode="decimal"
-            autoComplete="off"
-          />
-        </Campo>
-        {voc.ejemplar ? <CampoEjemplares id={id("ejemplares")} tipo={tipo} valor={valores.ejemplares ?? null} /> : null}
+        {/* En el alta, solo donde sirve (la eficiencia de las setas); al editar, siempre: puede haber uno anotado. */}
+        {!alta || aplicaModulo(tipo, "eficiencia") ? (
+          <Campo
+            etiqueta={`Peso del ${voc.sustrato.singular}`}
+            unidad="g"
+            ayuda={aplicaModulo(tipo, "eficiencia") ? "Opcional. En seco, para calcular la eficiencia biológica." : "Opcional. En seco."}
+          >
+            <input
+              id={id("sustrato_g")}
+              name="sustrato_g"
+              defaultValue={valores.sustrato_g ?? ""}
+              onChange={(e) => setSustratoG(e.target.value)}
+              inputMode="decimal"
+              autoComplete="off"
+            />
+          </Campo>
+        ) : null}
+        <CampoSemilla id={id("semilla_g")} tipo={tipo} valor={valores.semilla_g ?? null} alCambiar={setSemillaG} />
+        <CampoEjemplares id={id("ejemplares")} tipo={tipo} valor={valores.ejemplares ?? null} alCambiar={setEjemplares} />
         <Campo etiqueta="Inicio">
           <input id={id("inicio")} name="inicio" type="date" defaultValue={valores.inicio} required />
         </Campo>
@@ -281,7 +298,7 @@ export function FormularioCultivo({
       {alta ? (
         <CamposGasto
           insumos={insumos}
-          propuesta={propuestaDeGasto(insumos, receta ? consumos[receta] : undefined, sustrato, sustratoG)}
+          propuesta={propuestaDeGasto(insumos, receta ? consumos[receta] : undefined, sustrato, aplicaModulo(tipo, "eficiencia") ? sustratoG : "", voc.pideSemilla ? semillaTotal(semillaG, ejemplares) : 0)}
           receta={recetas?.find((r) => r.id === receta)?.nombre ?? null}
           sufijo={sufijo}
         />
@@ -296,13 +313,39 @@ export function FormularioCultivo({
   );
 }
 
+interface CampoSegunTipo {
+  id: string;
+  tipo: TipoCultivo;
+  valor: number | string | null;
+  alCambiar?: (texto: string) => void;
+}
+
+/** «Semilla por bandeja», en gramos: solo en los tipos que la preguntan (brotes). */
+export function CampoSemilla({ id, tipo, valor, alCambiar }: CampoSegunTipo) {
+  const { pideSemilla, ejemplar } = vocabulario(tipo);
+  if (!pideSemilla || !ejemplar) return null;
+  return (
+    <Campo etiqueta={`Semilla por ${ejemplar.singular}`} unidad="g" ayuda="Opcional. En seco, para repetir la densidad que funcione.">
+      <input id={id} name="semilla_g" defaultValue={valor ?? ""} onChange={(e) => alCambiar?.(e.target.value)} inputMode="decimal" autoComplete="off" />
+    </Campo>
+  );
+}
+
 /** «Número de plantas» o «Número de bandejas»: entre cuántas se reparte el rendimiento. */
-export function CampoEjemplares({ id, tipo, valor }: { id: string; tipo: TipoCultivo; valor: number | string | null }) {
+export function CampoEjemplares({ id, tipo, valor, alCambiar }: CampoSegunTipo) {
   const { ejemplar } = vocabulario(tipo);
   if (!ejemplar) return null;
   return (
     <Campo etiqueta={`Número de ${ejemplar.plural}`} ayuda={`Opcional. Para ver el rendimiento por ${ejemplar.singular}.`}>
-      <input id={id} name="ejemplares" defaultValue={valor ?? ""} inputMode="numeric" pattern="[0-9]*" autoComplete="off" />
+      <input
+        id={id}
+        name="ejemplares"
+        defaultValue={valor ?? ""}
+        onChange={(e) => alCambiar?.(e.target.value)}
+        inputMode="numeric"
+        pattern="[0-9]*"
+        autoComplete="off"
+      />
     </Campo>
   );
 }
@@ -327,15 +370,33 @@ function CamposOrigen({
   const voc = vocabulario(tipoCultivo);
   const [tipo, setTipo] = useState(valores.tipo);
   const id = (campo: string) => `${campo}-${sufijo}`;
+  /** Qué es lo que procede de otro: el desplegable, con las frases que tocan en cada caso. */
+  const relacion = (textos: typeof voc.relaciones) => (
+    <Campo etiqueta="Cómo">
+      {/* key: cada tipo ofrece las suyas; al cambiarlo se elige la equivalente. */}
+      <select
+        key={`${tipoCultivo}-${tipo}`}
+        id={id("origen-relacion")}
+        name="origen_relacion"
+        defaultValue={relacionDeTipo(tipoCultivo, valores.relacion)}
+      >
+        {voc.relacionesOfrecidas.map((r) => (
+          <option key={r} value={r}>
+            {textos[r]}
+          </option>
+        ))}
+      </select>
+    </Campo>
+  );
   return (
     <fieldset data-origen={tipo || "sin"}>
-      <legend>Origen</legend>
+      <legend>{voc.origen.titulo}</legend>
       <div>
         {(
           [
             ["", "Sin indicar"],
-            ["cultivo", "Otro cultivo"],
-            ["lote", "Lote externo"],
+            ["cultivo", voc.origen.cultivo],
+            ["lote", voc.origen.lote],
           ] as const
         ).map(([valor, texto]) => (
           <CampoCasilla key={valor} etiqueta={texto}>
@@ -352,21 +413,7 @@ function CamposOrigen({
       </div>
       {tipo === "cultivo" ? (
         <div className="campos">
-          <Campo etiqueta="Cómo">
-            {/* key: cada tipo ofrece las suyas; al cambiarlo se elige la equivalente. */}
-            <select
-              key={tipoCultivo}
-              id={id("origen-relacion")}
-              name="origen_relacion"
-              defaultValue={relacionDeTipo(tipoCultivo, valores.relacion)}
-            >
-              {voc.relacionesOfrecidas.map((r) => (
-                <option key={r} value={r}>
-                  {voc.relaciones[r]}
-                </option>
-              ))}
-            </select>
-          </Campo>
+          {relacion(voc.relaciones)}
           <Campo etiqueta="Cultivo">
             <select id={id("origen-cultivo")} name="origen_cultivo" defaultValue={valores.cultivo ?? ""} required>
               <option value="" disabled>
@@ -382,13 +429,15 @@ function CamposOrigen({
         </div>
       ) : tipo === "lote" ? (
         <div className="campos">
+          {/* De una planta comprada se dice si es semilla, esqueje o plantón; en setas es inóculo. */}
+          {tipoCultivo === "seta" ? null : relacion(voc.relacionesCortas)}
           <Campo etiqueta="Proveedor">
             <input
               id={id("lote-proveedor")}
               name="lote_proveedor"
               defaultValue={valores.proveedor}
               maxLength={80}
-              placeholder="Micelios del Norte"
+              placeholder={voc.ejemplos.proveedor}
               autoComplete="off"
             />
           </Campo>
@@ -410,9 +459,9 @@ function CamposOrigen({
       ) : null}
       <small className="ayuda" id={id("ayuda-lote")}>
         {tipo === "lote"
-          ? "Al menos el proveedor o la referencia. Los cultivos con el mismo proveedor y referencia son hermanos: si uno se contamina, se avisa de los demás."
+          ? "Al menos el proveedor o la referencia. Los cultivos con el mismo proveedor y referencia son hermanos: si uno se contamina o enferma, se avisa de los demás."
           : tipo === "cultivo"
-            ? "Sirve para ver su linaje y, si uno se contamina, avisar de los que vienen del mismo."
+            ? `Sirve para ver su linaje y, ${voc.origen.aviso}.`
             : "Opcional: de qué cultivo o de qué lote comprado viene, para seguir su linaje."}
       </small>
     </fieldset>
@@ -622,7 +671,7 @@ function CamposCierre({ id, motivo, valoracion, tipo }: { id: string; motivo: st
           defaultValue={valoracion}
           maxLength={2000}
           rows={3}
-          placeholder="Más renovación en la fructificación; el sustrato, algo más húmedo"
+          placeholder={vocabulario(tipo ?? TIPO_POR_DEFECTO).ejemplos.valoracion}
         />
       </Campo>
     </>

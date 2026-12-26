@@ -102,17 +102,17 @@ describe("el horario", () => {
     expect(guardarPerfil("Vegetativo", CONSIGNAS, db, null, null).perfil.luz).toBeNull();
   });
 
-  it("los perfiles de serie no llevan horario, y la migración 58 no se lo pone a los que ya había", () => {
+  it("los perfiles de serie no llevan horario, y la migración 59 no se lo pone a los que ya había", () => {
     expect(PERFILES_PREDEFINIDOS.every((p) => p.luz === null)).toBe(true);
     const vieja = new DatabaseSync(":memory:");
-    aplicarMigraciones(vieja, MIGRACIONES.filter((m) => m.id < 58));
+    aplicarMigraciones(vieja, MIGRACIONES.filter((m) => m.id < 59));
     vieja
       .prepare(
         `INSERT INTO perfiles (nombre, hr_objetivo_pct, hr_banda_pct, co2_maximo_ppm, t_objetivo_c, t_banda_c, renovacion_periodo_s, renovacion_duracion_s)
          VALUES ('Mío', 90, 3, 1000, 18, 1, 1800, 60)`,
       )
       .run();
-    expect(aplicarMigraciones(vieja)[0]).toBe(58);
+    expect(aplicarMigraciones(vieja)[0]).toBe(59);
     expect(listarPerfiles(vieja).find((p) => p.propio)).toMatchObject({ nombre: "Mío", luz: null });
     vieja.close();
   });

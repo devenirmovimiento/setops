@@ -14,6 +14,7 @@ import {
   leerAsistente,
   nombrePropuesto,
   ordenarRecetas,
+  pasoInicial,
   recetaPropuesta,
   resolverPaso,
   resumenAsistente,
@@ -32,7 +33,8 @@ import { CATEGORIAS_DEL_CULTIVO, consumosDeRecetas, listarInsumos } from "@/lib/
 import { textoCantidad } from "@/lib/inventario-formato";
 import { textoHorarioLuz, type HorarioLuz } from "@/lib/horario-luz";
 import { listarPerfiles } from "@/lib/perfiles";
-import { buscarReceta, listarRecetas, resumenReceta } from "@/lib/recetas";
+import { luzDeEstacion, piezasDeEstacion } from "@/lib/piezas-estacion";
+import { buscarReceta, listarRecetas, resumenReceta, type Receta } from "@/lib/recetas";
 import { recolector } from "@/lib/recolector";
 import { enlaceNuevoCultivo } from "@/lib/secciones-cultivo";
 import { zonaHoraria } from "@/lib/zona-horaria";
@@ -45,7 +47,7 @@ import { BotonesPaso, PasosAsistente } from "../../componentes/pasos-asistente";
 import { VistaPreviaReceta } from "../../componentes/vista-previa-receta";
 import { cargarVista } from "@/lib/vista-activa";
 import { Chip } from "@/app/componentes/chip";
-import { Ilustracion, ilustracionDeEspecie } from "@/app/componentes/ilustracion";
+import { Ilustracion, ilustracionDeEspecie, ilustracionDeTipo } from "@/app/componentes/ilustracion";
 import { Aviso } from "@/app/componentes/aviso";
 import { formatoFecha } from "@/lib/fechas";
 import { conRutaBase } from "@/lib/ruta-base";
@@ -60,8 +62,8 @@ export const metadata: Metadata = { title: "Empezar un cultivo · Cultivos" };
 type Busqueda = Record<string, string | string[] | undefined>;
 
 /**
- * Asistente para empezar un cultivo (src/lib/asistente-cultivo.ts): qué, cómo, dónde, con qué
- * y resumen. Cada paso es un formulario GET a esta misma página con lo de los demás pasos en
+ * Asistente para empezar un cultivo (src/lib/asistente-cultivo.ts): tipo, qué, cómo, dónde, con
+ * qué y resumen. Cada paso es un formulario GET a esta misma página con lo de los demás pasos en
  * campos ocultos: «Siguiente» valida el paso y «Atrás» vuelve sin perder nada. El resumen
  * manda todo a la acción de alta. `?estacion=<id>` deja la caja elegida y `?origen=<id>`, el
  * cultivo de origen. El formulario único de siempre sigue en /cultivos («alta rápida»).
@@ -72,7 +74,7 @@ export default async function NuevoCultivo({ searchParams }: { searchParams: Pro
   const p = await searchParams;
   const zona = zonaHoraria();
   const ahora_s = ahoraSegundos();
-  const recetas = listarRecetas();
+  const todas = listarRecetas();
   const perfiles = listarPerfiles();
   const origenes = opcionesOrigen();
   const insumos = listarInsumos()
@@ -83,17 +85,28 @@ export default async function NuevoCultivo({ searchParams }: { searchParams: Pro
   // Las especies del tipo elegido. Al cambiar de tipo, la elegida del catálogo del otro no vale.
   const catalogo = catalogoEspecies();
   const especies = especiesDeTipo(leido.tipo, catalogo);
-  if (buscarEspecie(leido.especie, catalogo) && !buscarEspecie(leido.especie, especies)) leido = { ...leido, especie: "" };
+  if (buscarEspecie(leido.especie, catalogo) && !buscarEspecie(leido.especie, especies)) {
+    // Ni el nombre que se propuso con ella; uno escrito a mano se queda.
+    const base = nombrePropuesto(leido.especie, [], catalogo).replace(/\d+$/, "");
+    const propuesto = leido.nombre.startsWith(base) && /^\d+$/.test(leido.nombre.slice(base.length));
+    leido = { ...leido, especie: "", nombre: propuesto ? "" : leido.nombre };
+  }
+  // Las recetas también son las del tipo: una de setas no le dice nada a una planta.
+  const recetas = todas.filter((r) => r.tipo === leido.tipo);
+  if (todas.some((r) => r.id === leido.receta && r.tipo !== leido.tipo)) leido = { ...leido, receta: null };
   // «Empezar uno que salga de este» (página de un cultivo): el origen ya elegido.
   const origenPedido = typeof p.origen === "string" && /^\d+$/.test(p.origen) ? Number(p.origen) : null;
   if (p.origen_tipo === undefined && origenPedido !== null && origenes.some((o) => o.id === origenPedido)) {
     leido = { ...leido, origen: { ...leido.origen, tipo: "cultivo", cultivo: origenPedido } };
   }
-  const pedido: PasoAsistente = esPasoAsistente(p.paso) ? p.paso : "que";
+  const pedido: PasoAsistente = esPasoAsistente(p.paso) ? p.paso : pasoInicial(p);
   // La receta con la que se miran las cajas: la elegida o, si aún no, la propuesta.
   const idReceta = leido.receta ?? recetaPropuesta(leido.especie, recetas, especies);
   const receta = idReceta ? buscarReceta(idReceta) : null;
-  const cajas = cajasAsistente(receta, ahora_s, zona, (id) => recolector().vivo(id)?.consignas ?? null);
+  const cajas = cajasAsistente(receta, ahora_s, zona, (id) => recolector().vivo(id)?.consignas ?? null, undefined, (id) => ({
+    piezas: piezasDeEstacion(id),
+    luz: luzDeEstacion(id),
+  }));
   const libres = cajas.filter((c) => c.libre);
   const estado = completarAsistente(leido, pedido, {
     nombre: nombrePropuesto(leido.especie, listarCultivos().map((c) => c.nombre), especies),
@@ -152,8 +165,9 @@ export default async function NuevoCultivo({ searchParams }: { searchParams: Pro
         ) : (
           <form method="get" action={conRutaBase("/cultivos/nuevo")} className="formulario-cultivo formulario-asistente pila hueco-4" data-formulario={`asistente-${paso}`}>
             {ocultos(paso)}
+            {paso === "tipo" ? <PasoTipo estado={estado} /> : null}
             {paso === "que" ? <PasoQue estado={estado} especies={especies} /> : null}
-            {paso === "como" ? <PasoComo estado={estado} zona={zona} especies={especies} /> : null}
+            {paso === "como" ? <PasoComo estado={estado} zona={zona} especies={especies} recetas={recetas} /> : null}
             {paso === "donde" ? <PasoDonde estado={estado} cajas={cajas} /> : null}
             {paso === "con-que" ? <PasoConQue estado={estado} origenes={origenes} insumos={insumos} /> : null}
             <BotonesPaso
@@ -168,36 +182,41 @@ export default async function NuevoCultivo({ searchParams }: { searchParams: Pro
   );
 }
 
+/** Lo primero: del tipo dependen las especies, las recetas, el paso «Con qué» y cómo se habla del cultivo. */
+function PasoTipo({ estado }: { estado: EstadoAsistente }) {
+  return (
+    <fieldset className="paso-asistente" data-tipos-asistente data-tipo-elegido={estado.tipo}>
+      <legend>Qué vas a cultivar</legend>
+      <ul className="opciones-asistente">
+        {TIPOS_CULTIVO.map((t) => (
+          <li key={t}>
+            <label className="opcion-asistente opcion-especie" data-tipo-opcion={t}>
+              <input type="radio" name="tipo" value={t} defaultChecked={estado.tipo === t} />
+              <Ilustracion nombre={ilustracionDeTipo(t)} />
+              <span>
+                <strong>{NOMBRES_TIPO[t].plural}</strong>
+                <span className="meta dato-especie">{NOMBRES_TIPO[t].descripcion}</span>
+              </span>
+            </label>
+          </li>
+        ))}
+      </ul>
+    </fieldset>
+  );
+}
+
 function PasoQue({ estado, especies }: { estado: EstadoAsistente; especies: Especie[] }) {
   const propuesta = nombrePropuesto(estado.especie, listarCultivos().map((c) => c.nombre), especies);
   // La especie elegida, si es del catálogo; si no, lo escrito va en «Otra».
   const delCatalogo = buscarEspecie(estado.especie, especies);
+  // Las que no tienen dibujo propio llevan el de su tipo.
+  const dibujo = (nombre: string) => {
+    const suyo = ilustracionDeEspecie(nombre);
+    return suyo === "generica" ? ilustracionDeTipo(estado.tipo) : suyo;
+  };
   return (
     <fieldset className="paso-asistente">
-      <legend>Qué vas a cultivar</legend>
-      {/* Lo primero: del tipo dependen el vocabulario y lo que se enseña del cultivo (src/lib/tipo-cultivo.ts). */}
-      <fieldset data-tipos-asistente data-tipo-elegido={estado.tipo}>
-        <legend>Tipo de cultivo</legend>
-        <ul className="opciones-asistente">
-          {TIPOS_CULTIVO.map((t) => (
-            <li key={t}>
-              <label className="opcion-asistente" data-tipo-opcion={t}>
-                <input type="radio" name="tipo" value={t} defaultChecked={estado.tipo === t} />
-                <span>
-                  <strong>{NOMBRES_TIPO[t].nombre}</strong>
-                  <span className="meta"> {NOMBRES_TIPO[t].descripcion}</span>
-                </span>
-              </label>
-            </li>
-          ))}
-        </ul>
-        <p>
-          <Boton type="submit" name="paso" value="que" variante="secundario" tamano="pequeno" formNoValidate data-aplicar-tipo>
-            Cambiar el tipo
-          </Boton>{" "}
-          <span className="meta">Las especies de debajo son las del tipo elegido.</span>
-        </p>
-      </fieldset>
+      <legend>De qué especie</legend>
       <fieldset className="especies-asistente">
         <legend>Especie</legend>
         <p className="meta">
@@ -218,7 +237,7 @@ function PasoQue({ estado, especies }: { estado: EstadoAsistente; especies: Espe
             <li key={e.clave}>
               <label className="opcion-asistente opcion-especie" data-especie-opcion={e.clave}>
                 <input type="radio" name="especie" value={textoDeEspecie(e)} defaultChecked={delCatalogo?.clave === e.clave} />
-                <Ilustracion nombre={ilustracionDeEspecie(e.nombre)} />
+                <Ilustracion nombre={dibujo(e.nombre)} />
                 <span>
                   <strong>{e.nombre}</strong>
                   <span className="meta dato-especie">
@@ -233,7 +252,7 @@ function PasoQue({ estado, especies }: { estado: EstadoAsistente; especies: Espe
           <li>
             <label className="opcion-asistente opcion-especie" data-especie-opcion="otra">
               <input type="radio" name="especie" value="" defaultChecked={!delCatalogo && (estado.especie !== "" || especies.length === 0)} />
-              <Ilustracion nombre="generica" />
+              <Ilustracion nombre={ilustracionDeTipo(estado.tipo)} />
               <span>
                 <strong>Otra</strong>
                 <span className="meta dato-especie">la que escribas debajo</span>
@@ -275,8 +294,7 @@ function PasoQue({ estado, especies }: { estado: EstadoAsistente; especies: Espe
   );
 }
 
-function PasoComo({ estado, zona, especies }: { estado: EstadoAsistente; zona: string; especies: Especie[] }) {
-  const recetas = listarRecetas();
+function PasoComo({ estado, zona, especies, recetas }: { estado: EstadoAsistente; zona: string; especies: Especie[]; recetas: Receta[] }) {
   const especie = buscarEspecie(estado.especie, especies);
   const partida = recetaDePartida(especie, recetas);
   const ordenadas = ordenarRecetas(especie, recetas);
@@ -316,7 +334,12 @@ function PasoComo({ estado, zona, especies }: { estado: EstadoAsistente; zona: s
           </label>
         </li>
       </ul>
-      {ordenadas.length === 0 ? <EstadoVacio data-sin-recetas>No hay recetas: el cultivo empezará sin receta.</EstadoVacio> : null}
+      {ordenadas.length === 0 ? (
+        <EstadoVacio data-sin-recetas>
+          No hay recetas de tipo {NOMBRES_TIPO[estado.tipo].nombre.toLowerCase()}: el cultivo empezará sin receta. También puedes{" "}
+          <Link href="/recetas?panel=nueva-receta">escribir una</Link> antes.
+        </EstadoVacio>
+      ) : null}
       {elegida && !Number.isNaN(inicio) ? (
         <div className="vista-previa-asistente" data-vista-previa-asistente={elegida.id}>
           <h3>Calendario de «{elegida.nombre}» desde el inicio</h3>
@@ -353,6 +376,28 @@ function TextoCompatibilidad({ c }: { c: Compatibilidad }) {
 
 const TONO_COMPATIBILIDAD = { manda: "exito", compatible: "exito", distinta: "aviso", "sin-datos": "neutro" } as const;
 const TEXTO_COMPATIBILIDAD = { manda: "manda", compatible: "consignas compatibles", distinta: "consignas distintas", "sin-datos": "sin datos" } as const;
+
+/** Lo que la receta pide y la caja no lleva: se explica, no impide elegirla. */
+function FaltasCaja({ faltas }: { faltas: CajaAsistente["faltas"] }) {
+  if (faltas.length === 0) return null;
+  return (
+    <span className="faltas-caja" data-faltas-caja={faltas.map((f) => f.pieza).join(" ")}>
+      {faltas.map((f) => (
+        <span key={f.pieza} data-falta={f.pieza}>
+          <Chip tono="aviso">{TEXTO_FALTA[f.pieza]}</Chip> {f.texto}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+const TEXTO_FALTA: Record<CajaAsistente["faltas"][number]["pieza"], string> = {
+  atomizadores: "sin atomizadores",
+  calentador: "sin calentador",
+  ventilador: "sin ventilador",
+  co2: "sin sensor de CO₂",
+  luz: "sin luz",
+};
 
 function PasoDonde({ estado, cajas }: { estado: EstadoAsistente; cajas: CajaAsistente[] }) {
   if (cajas.length === 0) {
@@ -402,6 +447,7 @@ function PasoDonde({ estado, cajas }: { estado: EstadoAsistente; cajas: CajaAsis
                     <TextoCompatibilidad c={c.compatibilidad} />
                   </span>
                 ) : null}
+                {c.libre ? <FaltasCaja faltas={c.faltas} /> : null}
               </span>
             </label>
           </li>
@@ -434,6 +480,7 @@ function PasoConQue({
             sustrato={estado.sustrato}
             sustratoG={estado.sustrato_g}
             ejemplares={estado.ejemplares}
+            semillaG={estado.semilla_g}
             insumos={insumos}
             consumoReceta={receta ? consumosDeRecetas()[receta.id] : undefined}
             escritos={estado.gastos ? Object.fromEntries(gastosEscritos(estado).map((g) => [g.insumo_id, g.cantidad])) : null}
@@ -442,13 +489,13 @@ function PasoConQue({
           />
         </div>
         <fieldset className="origen-asistente" data-origen={o.tipo || "sin"}>
-          <legend>Origen</legend>
+          <legend>{voc.origen.titulo}</legend>
           <div>
             {(
               [
                 ["", "Sin indicar"],
-                ["cultivo", "Otro cultivo"],
-                ["lote", "Lote externo"],
+                ["cultivo", voc.origen.cultivo],
+                ["lote", voc.origen.lote],
               ] as const
             ).map(([valor, texto]) => (
               <CampoCasilla key={valor} etiqueta={texto}>
@@ -463,16 +510,19 @@ function PasoConQue({
             ))}
           </div>
           {/* Sin JavaScript se ven los dos grupos; con :has(), solo el del tipo marcado. */}
-          <div className="campos origen-de-cultivo">
+          {/* Vale para las dos procedencias, menos en setas: un lote de setas es siempre inóculo. */}
+          <div className="campos origen-relacion" data-solo-cultivo={estado.tipo === "seta" || undefined}>
             <Campo etiqueta="Cómo">
               <select id="origen-relacion-asistente" name="origen_relacion" defaultValue={o.relacion}>
                 {voc.relacionesOfrecidas.map((r) => (
                   <option key={r} value={r}>
-                    {voc.relaciones[r]}
+                    {estado.tipo === "seta" ? voc.relaciones[r] : voc.relacionesCortas[r]}
                   </option>
                 ))}
               </select>
             </Campo>
+          </div>
+          <div className="campos origen-de-cultivo">
             <Campo etiqueta="Cultivo">
               <select id="origen-cultivo-asistente" name="origen_cultivo" defaultValue={o.cultivo ?? ""}>
                 <option value="">Elige uno</option>
@@ -486,7 +536,7 @@ function PasoConQue({
           </div>
           <div className="campos origen-de-lote">
             <Campo etiqueta="Proveedor">
-              <input id="lote-proveedor-asistente" name="lote_proveedor" defaultValue={o.proveedor} maxLength={80} placeholder="Micelios del Norte" autoComplete="off" />
+              <input id="lote-proveedor-asistente" name="lote_proveedor" defaultValue={o.proveedor} maxLength={80} placeholder={voc.ejemplos.proveedor} autoComplete="off" />
             </Campo>
             <Campo etiqueta="Referencia">
               <input id="lote-referencia-asistente" name="lote_referencia" defaultValue={o.referencia} maxLength={80} placeholder={voc.ejemplos.lote} autoComplete="off" />
@@ -496,8 +546,7 @@ function PasoConQue({
             </Campo>
           </div>
           <small className="ayuda">
-            Opcional: de qué cultivo o de qué lote comprado viene, para seguir su linaje y, si uno se contamina, avisar de
-            los que vienen del mismo.
+            Opcional: de qué cultivo o de qué lote comprado viene, para seguir su linaje y, {voc.origen.aviso}.
           </small>
         </fieldset>
       </div>
@@ -548,7 +597,7 @@ function Resumen({
     estado.origen.tipo === "cultivo"
       ? `${voc.relaciones[estado.origen.relacion]} «${origenes.find((x) => x.id === estado.origen.cultivo)?.nombre ?? "?"}»`
       : estado.origen.tipo === "lote"
-        ? `Lote ${[estado.origen.proveedor, estado.origen.referencia].filter(Boolean).join(", ")}${estado.origen.fecha ? ` (${estado.origen.fecha})` : ""}`
+        ? `${estado.tipo === "seta" ? "Lote" : `${voc.relacionesCortas[estado.origen.relacion]}, lote`} ${[estado.origen.proveedor, estado.origen.referencia].filter(Boolean).join(", ")}${estado.origen.fecha ? ` (${estado.origen.fecha})` : ""}`
         : "sin indicar";
   return (
     <div className="resumen-asistente" data-resumen-asistente>
@@ -577,7 +626,8 @@ function Resumen({
         {voc.ejemplar && estado.ejemplares ? (
           <Dato termino={mayuscula(voc.ejemplar.plural)} data-resumen="ejemplares">{estado.ejemplares}</Dato>
         ) : null}
-        <Dato termino="Origen">{origen}</Dato>
+        {estado.semilla_g ? <Dato termino="Semilla por bandeja" data-resumen="semilla">{estado.semilla_g} g</Dato> : null}
+        <Dato termino={voc.origen.titulo} data-resumen="origen">{origen}</Dato>
       </ListaDatos>
       {estado.notas ? <p className="notas-cultivo">{estado.notas}</p> : null}
 
@@ -625,6 +675,7 @@ function Resumen({
       )}
 
       <h3>Consignas de la caja</h3>
+      <FaltasCaja faltas={caja.faltas} />
       {!receta ? (
         <p data-resumen="consignas">No cambian: sin receta, las consignas de «{caja.nombre}» se quedan como están.</p>
       ) : !manda ? (

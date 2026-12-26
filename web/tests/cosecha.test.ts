@@ -153,7 +153,7 @@ describe("cosechas contadas", () => {
     expect(Object.keys(c)).toEqual(
       expect.arrayContaining(["id", "nombre", "tipo", "especie", "receta", "inicio", "dia", "cosechado_g", "manda", "fase", "siguiente_fase", "estacion"]),
     );
-    expect(csvCultivos("UTC", undefined, db).trim()).toMatch(/,planta,6,0,0,2$/);
+    expect(csvCultivos("UTC", undefined, db).trim()).toMatch(/,planta,6,0,0,2,$/);
     expect(csvAnotaciones("UTC", undefined, db).trim()).toMatch(/,cosecha,,50,1,2,bandejas$/);
   });
 });
@@ -260,6 +260,7 @@ describe("migración 57 sobre una base sembrada", () => {
     expect(secuencia(vieja)).toEqual(contadores);
     expect(vieja.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
     expect(vieja.prepare("PRAGMA foreign_keys").get()).toEqual({ foreign_keys: 1 });
+    aplicarMigraciones(vieja);
     // Y las cifras de cada cultivo son las mismas que en la base sembrada.
     for (const { id } of antes.get("cultivos") as { id: number }[]) {
       expect(cultivoConTotales(id, vieja)).toEqual(cultivoConTotales(id, db));

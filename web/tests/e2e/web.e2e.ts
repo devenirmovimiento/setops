@@ -514,7 +514,8 @@ describe("web contra el simulador", () => {
   });
 
   it("el asistente de /cultivos/nuevo va paso a paso con formularios GET, y el informe de un cultivo se abre", async () => {
-    const que = await html("/cultivos/nuevo");
+    expect(await html("/cultivos/nuevo")).toContain('data-asistente="tipo"');
+    const que = await html("/cultivos/nuevo?paso=que");
     expect(que).toContain('data-asistente="que"');
     expect(que).toMatch(/<form [^>]*data-formulario="asistente-que" action="\/cultivos\/nuevo" method="get"/);
     // «Siguiente» desde «Qué» con el nombre vacío: llega a «Cómo» con el nombre propuesto y la receta de la especie.

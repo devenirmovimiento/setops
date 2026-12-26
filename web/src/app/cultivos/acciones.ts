@@ -58,7 +58,7 @@ import { TIMEOUT_PETICION_MS, recolector } from "@/lib/recolector";
 import { llevarConsignas } from "@/lib/traslado-consignas";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { rutaDeVuelta } from "@/lib/vistas-claves";
-import { esTipoCultivo } from "@/lib/tipo-cultivo";
+import { esTipoCultivo, leerTipoCultivo } from "@/lib/tipo-cultivo";
 import { esUnidadCosecha, type MedidaCosecha } from "@/lib/cosecha";
 
 export interface EstadoCultivo {
@@ -92,6 +92,8 @@ function datosCultivo(datos: FormData): DatosCultivo {
   // Las plantas o bandejas: sin el campo no se tocan; vacío, sin anotar.
   const cuantas = texto(datos, "ejemplares").trim();
   if (cuantas && !/^\d+$/.test(cuantas)) throw new CultivoInvalido("El número de plantas o bandejas tiene que ser un número entero desde 1.");
+  const semilla_g = leerGramos(datos.get("semilla_g"));
+  if (Number.isNaN(semilla_g)) throw new CultivoInvalido("La semilla por bandeja tiene que ser un número de gramos.");
   return {
     nombre: texto(datos, "nombre"),
     tipo,
@@ -99,6 +101,7 @@ function datosCultivo(datos: FormData): DatosCultivo {
     sustrato: texto(datos, "sustrato"),
     sustrato_g,
     ejemplares: datos.has("ejemplares") ? (cuantas ? Number(cuantas) : null) : undefined,
+    semilla_g: datos.has("semilla_g") ? semilla_g : undefined,
     inicio: leerFecha(datos.get("inicio"), zonaHoraria()),
     notas: texto(datos, "notas"),
     origen: origenDelFormulario(datos),
@@ -122,7 +125,15 @@ function origenDelFormulario(datos: FormData): OrigenCultivo | null | undefined 
     const fechaTexto = texto(datos, "lote_fecha").trim();
     const fecha = fechaTexto ? leerFecha(fechaTexto, zonaHoraria()) : null;
     if (fecha !== null && Number.isNaN(fecha)) throw new CultivoInvalido("La fecha del lote no es válida.");
-    return { tipo: "lote", proveedor: texto(datos, "lote_proveedor"), referencia: texto(datos, "lote_referencia"), fecha };
+    // Qué es lo que viene de fuera (semilla, esqueje…); en setas no se pregunta: es inóculo.
+    const relacion = texto(datos, "origen_relacion");
+    return {
+      tipo: "lote",
+      proveedor: texto(datos, "lote_proveedor"),
+      referencia: texto(datos, "lote_referencia"),
+      fecha,
+      relacion: leerTipoCultivo(datos.get("tipo")) !== "seta" && esRelacionOrigen(relacion) ? relacion : null,
+    };
   }
   throw new CultivoInvalido("Origen desconocido.");
 }
