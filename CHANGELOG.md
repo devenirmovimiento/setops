@@ -5,10 +5,14 @@ Lo que cambia en cada versión del firmware y de la web, que se versionan por se
 en «Sin publicar»; al publicar, esa parte pasa a una sección `## Firmware X.Y.Z` o
 `## Web X.Y.Z` (en el firmware, cada cambio de código sube además la versión: ver
 [AGENTS.md](AGENTS.md)), que `scripts/publicar.sh` usa como notas de la versión. Cómo se
-publica: [docs/publicar.md](docs/publicar.md).
+publica: [docs/publicar.md](docs/publicar.md). Cada entrada de una versión nueva del firmware
+termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P %)».
 
 ## Sin publicar
 
+- (firmware 0.33.0) **La compilación vigila que el firmware quepa.** `pio run` dice siempre cuánto
+  ocupa el binario en su partición de aplicación, avisa pasado el 80 % y falla pasado el 90 %. No
+  cambia nada en la placa. Tamaño: 1 318 512 bytes de 1 966 080 (67,1 %).
 - (web) **El fotoperiodo cambia con la fase del cultivo.** Un perfil propio puede llevar un horario
   de luz (encender y apagar, de 1 min a 20 h, o «siempre apagada») que se pone en la caja con sus
   consignas: a mano, por lotes o en un cambio de fase, también los de una receta. Las recetas dicen
