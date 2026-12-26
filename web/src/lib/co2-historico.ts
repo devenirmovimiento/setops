@@ -25,7 +25,10 @@ export function estacionConMagnitud(estacionId: number, clave: ClaveMagnitud, ha
   if (hayDatos) return true;
   // El SCD40 se sabe también por la composición guardada, sin estado en memoria.
   if (definicion(clave).sensor?.id === "scd40") return estacionConCo2(estacionId, false, db);
-  return llevaMagnitud(recolector().vivo(estacionId)?.estado, clave);
+  const estado = recolector().vivo(estacionId)?.estado;
+  // Sin haber leído la caja, un sensor opcional (con capacidad propia) no se supone: sería una gráfica vacía.
+  if (!estado && definicion(clave).sensor?.capacidad) return false;
+  return llevaMagnitud(estado, clave);
 }
 
 /** Lo mínimo de unas `EstadisticasIntervalo` que mira `conCo2`. */

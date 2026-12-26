@@ -212,6 +212,11 @@ describe("una caja sin el sensor de una magnitud no la enseña", () => {
     expect(estacionConMagnitud(1, "sustrato", true)).toBe(true);
     expect(estacionConMagnitud(1, "co2", false)).toBe(true);
     expect(estacionConMagnitud(1, "humedad", false)).toBe(true);
+    // Sin haber leído la caja no se supone un sensor opcional.
+    vi.spyOn(recolector, "recolector").mockReturnValue({ vivo: () => undefined } as unknown as ReturnType<typeof recolector.recolector>);
+    expect(estacionConMagnitud(1, "luz", false)).toBe(false);
+    expect(estacionConMagnitud(1, "luz", true)).toBe(true);
+    expect(estacionConMagnitud(1, "humedad", false)).toBe(true);
   });
 
   it("cada sensor que puede faltar tiene nombre para decirlo", () => {
