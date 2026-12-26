@@ -10,6 +10,14 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
 
 ## Sin publicar
 
+- (web) **Brotes, plantas y propagación de serie.** Diez especies nuevas, cada una con su ficha, su
+  dibujo y su receta por fases con horas de luz y tareas: microgreens (en general, de rábano, de
+  guisante y de girasol), lechuga, albahaca, cilantro, guindilla, esquejes con cúpula y plantel de
+  semillero. Los catorce perfiles nuevos llevan horario de luz, no limitan el CO₂ y, salvo los
+  esquejes, no nebulizan, así que valen en una caja sin atomizadores ni sensor de CO₂; piden el
+  firmware 0.33.0 o posterior. Son valores de partida de guías de extensión agraria, citadas en
+  `web/README.md`. La ficha de una especie dice qué lazos no regula cada perfil y sus horas de luz.
+  Si ya tenías una especie propia con uno de esos nombres, manda la tuya.
 - (firmware 0.34.0 y web) **Brillo de la luz con amanecer gradual, corte por temperatura y una
   potencia por ventilador.** Una luz con MOSFET puede ir a un brillo fijo y encenderse y apagarse
   poco a poco; con un relé sigue siendo todo o nada, nunca recibe PWM. **Toda luz se apaga si la caja

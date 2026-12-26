@@ -197,8 +197,8 @@ describe("el tipo en cultivos y recetas", () => {
     expect(rendimiento(seta.id, "UTC", db, 9000)).toMatchObject({ tipo: "seta", eficiencia_pct: 40 });
   });
 
-  it("las recetas predefinidas son de setas y una propia guarda su tipo; empezar con receta respeta el del cultivo", () => {
-    expect(RECETAS_PREDEFINIDAS.every((r) => r.tipo === "seta")).toBe(true);
+  it("hay recetas predefinidas de todos los tipos y una propia guarda el suyo; empezar con receta respeta el del cultivo", () => {
+    expect(new Set(RECETAS_PREDEFINIDAS.map((r) => r.tipo))).toEqual(new Set(tipos.TIPOS_CULTIVO));
     const propia = guardarReceta({ nombre: "Albahaca en coco", tipo: "planta", fases: [{ nombre: "Germinación", perfil: "predefinido:incubacion", dias: null }] }, null, db);
     expect(propia.tipo).toBe("planta");
     expect(db.prepare("SELECT tipo FROM recetas").get()).toEqual({ tipo: "planta" });

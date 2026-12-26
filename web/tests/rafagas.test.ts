@@ -305,7 +305,10 @@ describe("la web con un firmware con ráfagas", () => {
   it("los perfiles no guardan ni cambian la ráfaga y el reposo", async () => {
     const sim = await simulador(false);
     const { db, estacion } = alta(sim);
-    for (const p of PERFILES_PREDEFINIDOS) expect(Object.keys(p.consignas.humedad)).toEqual(["objetivo_pct", "banda_pct"]);
+    for (const p of PERFILES_PREDEFINIDOS) {
+      expect(p.consignas.humedad, p.id).not.toHaveProperty("rafaga_s");
+      expect(p.consignas.humedad, p.id).not.toHaveProperty("reposo_s");
+    }
 
     // Guardar como perfil el formulario de una estación con ráfagas: se quedan fuera.
     const valores = { ...valoresDesde(CONSIGNAS_DE_FABRICA), "humedad.rafaga_s": "15", "humedad.reposo_s": "45" };

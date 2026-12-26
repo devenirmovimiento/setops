@@ -39,14 +39,19 @@
   margin-top: var(--espacio-4);
 }
 
-/* Las especies, una debajo de otra (una `pila`) con el hueco de las secciones de la página. Con sitio
+/* Las especies, una debajo de otra (una `pila`), juntas: son muchas y cada una trae su línea y su
+   aire. Con sitio
    (desde el corte de la barra), una rejilla de fichas: cada especie plegada es una tarjeta con
    su nombre y, debajo, el científico, sus recetas y el dato clave; la que se abre ocupa la
    fila entera, sin caja, como una sección. En orden del documento, sin `dense`: el teclado y
    el lector las recorren como se ven. */
 .rejilla-especies {
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--espacio-7);
+  gap: var(--espacio-2);
+}
+
+.seccion-plegable.especie-plegable {
+  margin-top: 0;
 }
 
 @container contenido (width > 56rem) {
@@ -54,10 +59,6 @@
     grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
     gap: var(--espacio-5);
     align-items: start;
-  }
-
-  .seccion-plegable.especie-plegable {
-    margin-top: 0;
   }
 
   .seccion-plegable.especie-plegable:not([open]) {

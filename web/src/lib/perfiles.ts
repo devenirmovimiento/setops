@@ -49,19 +49,62 @@ export const DIA_DESDE_POR_DEFECTO_MIN = 8 * 60;
 export const NOCHE_DESDE_POR_DEFECTO_MIN = 20 * 60;
 
 /**
- * Noche prudente de un perfil predefinido de fructificación: unos grados menos (sin bajar
+ * Noche prudente de un perfil predefinido: unos grados menos (sin bajar
  * del mínimo de la API) y lo demás igual. Va desactivada: se activa guardando el perfil
  * como propio con la casilla marcada.
  */
-function nochePrudente(consignas: ConsignasPerfil, bajada_c: number): VarianteNoche {
+function nochePrudente(
+  consignas: ConsignasPerfil,
+  bajada_c: number,
+  dia_desde_min = DIA_DESDE_POR_DEFECTO_MIN,
+  noche_desde_min = NOCHE_DESDE_POR_DEFECTO_MIN,
+): VarianteNoche {
   const noche = structuredClone(consignas);
   noche.temperatura.objetivo_c = Math.max(RANGOS.temperatura.objetivo_c.min, consignas.temperatura.objetivo_c - bajada_c);
   return {
     activa: false,
-    dia_desde_min: DIA_DESDE_POR_DEFECTO_MIN,
-    noche_desde_min: NOCHE_DESDE_POR_DEFECTO_MIN,
+    dia_desde_min,
+    noche_desde_min,
     consignas: noche,
   };
+}
+
+const minutos = (hora: number) => (hora % 24) * 60;
+
+/**
+ * Un perfil de plantas, brotes o propagación, con su horario de luz. Solo regulan la humedad los
+ * que la piden alta (los esquejes con cúpula): en los demás no se nebuliza, porque mojar la hoja
+ * trae hongos, y si acaso se ventila al pasar de un máximo. Ninguno limita el CO₂, que las
+ * plantas gastan. Así valen en una caja sin atomizadores ni sensor de CO₂. Los objetivos de los
+ * lazos apagados son orientativos: se ven al encenderlos en una copia.
+ */
+function vegetal(p: {
+  clave: string;
+  nombre: string;
+  descripcion: string;
+  humedad: { objetivo: number; banda?: number; regular?: true; maxima?: number };
+  temperatura: { objetivo: number; maxima: number };
+  renovacion: { cada_min: number; duracion_s: number };
+  /** Horas de encender y apagar, o siempre apagada. */
+  luz: [number, number] | "apagada";
+  /** Grados menos con la luz apagada, en la noche propuesta (desactivada). */
+  bajada_c?: number;
+}): Perfil {
+  const { humedad: h, temperatura: t } = p;
+  const consignas: ConsignasPerfil = {
+    humedad: {
+      objetivo_pct: h.objetivo,
+      banda_pct: h.banda ?? 5,
+      ...(h.maxima === undefined ? {} : { maxima_pct: h.maxima }),
+      ...(h.regular ? {} : { regular: false }),
+    },
+    co2: { maximo_ppm: 1500, regular: false },
+    temperatura: { objetivo_c: t.objetivo, banda_c: 1.5, maxima_c: t.maxima },
+    renovacion: { periodo_s: p.renovacion.cada_min * 60, duracion_s: p.renovacion.duracion_s },
+  };
+  const luz: HorarioLuz = p.luz === "apagada" ? "apagada" : { encender_min: minutos(p.luz[0]), apagar_min: minutos(p.luz[1]) };
+  const noche = p.bajada_c !== undefined && luz !== "apagada" ? nochePrudente(consignas, p.bajada_c, luz.encender_min, luz.apagar_min) : null;
+  return { id: `predefinido:${p.clave}`, nombre: p.nombre, descripcion: p.descripcion, propio: false, consignas, noche, luz };
 }
 
 /** Los de fábrica como los guarda un perfil: sin `regular`, que solo se dice si es `false`. */
@@ -72,7 +115,7 @@ const DE_FABRICA = sinLazos(CONSIGNAS_DE_FABRICA);
  * and Medicinal Mushrooms*, y guías de productores). Son un punto de partida: cada cepa y
  * cada caja piden ajustes, y los propios sirven para guardar esos ajustes.
  */
-const PREDEFINIDOS_SIN_NOCHE: (Omit<Perfil, "noche" | "luz"> & { noche?: null; luz?: HorarioLuz })[] = [
+const SETAS_SIN_NOCHE: (Omit<Perfil, "noche" | "luz"> & { noche?: null })[] = [
   {
     id: "predefinido:incubacion",
     nombre: "Incubación (colonización)",
@@ -218,12 +261,188 @@ const BAJADA_NOCHE_C: Record<string, number> = {
   "predefinido:reishi": 2,
 };
 
-/** Los predefinidos, y los de fructificación con su noche prudente desactivada. */
-export const PERFILES_PREDEFINIDOS: Perfil[] = PREDEFINIDOS_SIN_NOCHE.map((p) => ({
+/** Los de setas, y los de fructificación con su noche prudente desactivada. No tocan la luz. */
+export const PERFILES_SETAS: Perfil[] = SETAS_SIN_NOCHE.map((p) => ({
   ...p,
   noche: p.noche === null ? null : nochePrudente(p.consignas, BAJADA_NOCHE_C[p.id] ?? 3),
-  luz: p.luz ?? null,
+  luz: null,
 }));
+
+/**
+ * Los de brotes, plantas y propagación. Cada comentario dice de dónde sale cada valor, con la
+ * clave de su fuente (la lista, con sus enlaces, en `web/README.md`, «Fuentes de los valores
+ * de plantas»); «sin fuente», que es un criterio nuestro. Las cajas calientan pero no enfrían:
+ * por encima de `maxima_c` solo ventilan.
+ */
+export const PERFILES_VEGETALES: Perfil[] = [
+  // T: 23,3 °C al germinar (USU-M); 21-24 (UMD-M), 18-24 (AB-M). A oscuras y con peso: USU-M.
+  // La humedad la guarda la propia bandeja tapada. Máximo de humedad y aire: sin fuente.
+  vegetal({
+    clave: "brotes-oscuridad",
+    nombre: "Brotes a oscuras (germinación)",
+    descripcion:
+      "La semilla germina tapada y con peso encima, sin luz y con calor suave. No nebuliza: la humedad la guarda la bandeja tapada.",
+    humedad: { objetivo: 70, maxima: 90 },
+    temperatura: { objetivo: 22, maxima: 27 },
+    renovacion: { cada_min: 60, duracion_s: 30 },
+    luz: "apagada",
+  }),
+  // T: 22 °C con luz y 20 sin ella (USU-M); 18-24 (AB-M), 16-21 (VT-M). HR: 40-60 % (AB-M),
+  // 50-70 % (VT-M). Luz: 16 h (UMD-M), 12-18 (AB-M), 18 (USU-M).
+  vegetal({
+    clave: "brotes-luz",
+    nombre: "Brotes con luz",
+    descripcion: "De destaparlos a la siega: 16 h de luz y aire en movimiento. No nebuliza y ventila si pasa del 70 % de humedad, por el moho.",
+    humedad: { objetivo: 55, maxima: 70 },
+    temperatura: { objetivo: 21, maxima: 26 },
+    renovacion: { cada_min: 30, duracion_s: 60 },
+    luz: [6, 22],
+    bajada_c: 2,
+  }),
+  // T: 20 °C la lechuga (UKY-L), 18-21 el cilantro (JS-C). La lechuga pide algo de luz para
+  // germinar y más del 88 % de humedad, bajo una cúpula que se quita al asomar (UKY-L).
+  // Luz: 12-16 h (CU-S), para lo que ya ha nacido.
+  vegetal({
+    clave: "germinacion-templada",
+    nombre: "Germinación templada (lechuga, cilantro, plantel)",
+    descripcion: "Unos 20 °C y luz para lo que va naciendo. No nebuliza: la humedad la guarda una cúpula o un plástico, que se quita al asomar.",
+    humedad: { objetivo: 80 },
+    temperatura: { objetivo: 20, maxima: 25 },
+    renovacion: { cada_min: 60, duracion_s: 30 },
+    luz: [6, 22],
+  }),
+  // T: pimiento 25-26 °C (AB-P) y 21-27 (NMSU-I); la albahaca germina a 21 (SK-A) y crece mejor
+  // con calor (GG-A). HR del pimiento 75-80 % (AB-P), con cúpula. Luz: 12-16 h (CU-S).
+  vegetal({
+    clave: "germinacion-calida",
+    nombre: "Germinación cálida (albahaca, guindilla)",
+    descripcion: "Unos 24 °C y luz para lo que va naciendo. No nebuliza: la humedad la guarda una cúpula o un plástico, que se quita al asomar.",
+    humedad: { objetivo: 75 },
+    temperatura: { objetivo: 24, maxima: 29 },
+    renovacion: { cada_min: 60, duracion_s: 30 },
+    luz: [6, 22],
+  }),
+  // T: como mucho 24 °C de día y 18 de noche; aguanta 15 y 10 (UKY-L); 24 y 19 (RU-L).
+  // HR 50-70 % (UKY-L, CU-L). Luz: 16 h (CU-L).
+  vegetal({
+    clave: "lechuga",
+    nombre: "Lechuga",
+    descripcion: "Fresca y aireada: por encima de 24 °C se espiga y amarga, y con humedad alta se le queman los bordes. 16 h de luz.",
+    humedad: { objetivo: 60, maxima: 70 },
+    temperatura: { objetivo: 20, maxima: 24 },
+    renovacion: { cada_min: 30, duracion_s: 60 },
+    luz: [6, 22],
+    bajada_c: 3,
+  }),
+  // T: crece más cuanto más calor, de 11 a 29 °C, y a 11 se daña (GG-A). HR: el mildiu no
+  // esporula por debajo del 85 % y se ventila desde el 70 (RU-A). Luz: 12-16 h (ISU-H).
+  vegetal({
+    clave: "albahaca",
+    nombre: "Albahaca",
+    descripcion: "Calor y luz: el frío la ennegrece. Ventila si pasa del 75 % de humedad, por el mildiu. 16 h de luz.",
+    humedad: { objetivo: 60, maxima: 75 },
+    temperatura: { objetivo: 24, maxima: 29 },
+    renovacion: { cada_min: 30, duracion_s: 60 },
+    luz: [6, 22],
+    bajada_c: 2,
+  }),
+  // T: aromáticas de interior, 18-21 °C de día y 13-16 de noche (PSU-H); el calor lo espiga
+  // (OSU-C). Luz: 12-16 h (ISU-H, IL-H). HR: sin fuente propia, la de las otras hojas.
+  vegetal({
+    clave: "cilantro",
+    nombre: "Cilantro",
+    descripcion: "Fresco: con calor florece y deja de dar hoja. 14 h de luz.",
+    humedad: { objetivo: 60, maxima: 75 },
+    temperatura: { objetivo: 18, maxima: 23 },
+    renovacion: { cada_min: 30, duracion_s: 60 },
+    luz: [7, 21],
+    bajada_c: 3,
+  }),
+  // T: 24 °C de día y 22 de noche tras nacer (AB-P); 18-29 y 16-21 (NMSU-H). HR: 65-70 % (AB-P).
+  // Luz: 16-18 h el plantón (CL-S), 18 (AB-P).
+  vegetal({
+    clave: "guindilla-vegetativo",
+    nombre: "Guindilla, vegetativo",
+    descripcion: "Hoja y tallo: unos 23 °C y 16 h de luz. Ventila si pasa del 75 % de humedad.",
+    humedad: { objetivo: 65, maxima: 75 },
+    temperatura: { objetivo: 23, maxima: 29 },
+    renovacion: { cada_min: 30, duracion_s: 60 },
+    luz: [6, 22],
+    bajada_c: 2,
+  }),
+  // T: cuaja mejor con 18-29 °C de día y 16-21 de noche; por debajo de 16 o por encima de 32 se
+  // cae la flor (NMSU-H). Luz: al menos 10-12 h (HK-P), 14 al pasar a producción (AB-P): sin
+  // consenso, 14. El máximo de humedad es criterio nuestro.
+  vegetal({
+    clave: "guindilla-floracion",
+    nombre: "Guindilla, floración y fruto",
+    descripcion:
+      "Para que cuaje: unos 22 °C, nunca menos de 16 ni más de 32, y 14 h de luz. Ventila si pasa del 70 % de humedad.",
+    humedad: { objetivo: 60, maxima: 70 },
+    temperatura: { objetivo: 22, maxima: 29 },
+    renovacion: { cada_min: 20, duracion_s: 60 },
+    luz: [6, 20],
+    bajada_c: 3,
+  }),
+  // HR: 90-95 % (MSU-E), 90-100 (PU-E). T del aire 20-23 °C (MSU-E); el sustrato, 22-25.
+  // Luz suave hasta que hay raíz (MSU-E, PU-E); las horas no las dicen: 14 es criterio nuestro.
+  vegetal({
+    clave: "esquejes-enraizado",
+    nombre: "Esquejes, enraizado con cúpula",
+    descripcion: "Sin raíz no reponen el agua que pierden: humedad muy alta, poco aire y luz suave, 14 h. En una caja sin atomizadores la guarda la cúpula.",
+    humedad: { objetivo: 92, banda: 3, regular: true },
+    temperatura: { objetivo: 22, maxima: 27 },
+    renovacion: { cada_min: 60, duracion_s: 30 },
+    luz: [7, 21],
+  }),
+  // Con raíz se baja la humedad poco a poco y se da más aire y más luz (PU-E, MT-E). El 78 % es
+  // un paso intermedio nuestro: las fuentes dicen que se baje, no hasta dónde.
+  vegetal({
+    clave: "esquejes-endurecer",
+    nombre: "Esquejes, cúpula entreabierta",
+    descripcion: "Ya con raíz: la humedad baja a un paso intermedio, con más aire y 16 h de luz.",
+    humedad: { objetivo: 78, regular: true, maxima: 88 },
+    temperatura: { objetivo: 21, maxima: 27 },
+    renovacion: { cada_min: 30, duracion_s: 60 },
+    luz: [6, 22],
+  }),
+  // T: 22-24 °C al endurecer (PU-E), 20-23 de aire (MSU-E). HR: la de la habitación (MT-E).
+  vegetal({
+    clave: "esquejes-sin-cupula",
+    nombre: "Esquejes, sin cúpula",
+    descripcion: "Enraizados y al aire: deja de nebulizar y ventila si pasa del 70 % de humedad. 16 h de luz.",
+    humedad: { objetivo: 60, maxima: 70 },
+    temperatura: { objetivo: 21, maxima: 27 },
+    renovacion: { cada_min: 20, duracion_s: 60 },
+    luz: [6, 22],
+  }),
+  // T: 18-21 °C de día y 13-16 de noche (UMD-S); noche de 16-18 y día unos 5 más (USU-S).
+  // Luz: 12-16 h (CU-S), 14-16 (UMD-S), 16-18 (CL-S). HR: sin fuente, la de las hojas.
+  vegetal({
+    clave: "plantel",
+    nombre: "Plantel, crecimiento",
+    descripcion: "Plantones compactos: fresco y con 16 h de luz cerca. Con calor y poca luz se ahílan.",
+    humedad: { objetivo: 60, maxima: 75 },
+    temperatura: { objetivo: 19, maxima: 25 },
+    renovacion: { cada_min: 30, duracion_s: 60 },
+    luz: [6, 22],
+    bajada_c: 3,
+  }),
+  // Endurecer: más aire y más fresco, sin bajar de 7-10 °C los de clima cálido (USU-S). El
+  // objetivo de 16 °C es prudente y vale para todos; las horas, las de antes.
+  vegetal({
+    clave: "plantel-endurecer",
+    nombre: "Plantel, endurecimiento",
+    descripcion: "Antes de salir fuera: más fresco y con mucho más aire. La caja no enfría: si la habitación está más caliente, sácalos unas horas al día.",
+    humedad: { objetivo: 55, maxima: 70 },
+    temperatura: { objetivo: 16, maxima: 21 },
+    renovacion: { cada_min: 15, duracion_s: 60 },
+    luz: [6, 22],
+  }),
+];
+
+/** Todos los de serie: los de setas primero. */
+export const PERFILES_PREDEFINIDOS: Perfil[] = [...PERFILES_SETAS, ...PERFILES_VEGETALES];
 
 export { LONGITUD_MAXIMA_DESCRIPCION, LONGITUD_MAXIMA_NOMBRE };
 

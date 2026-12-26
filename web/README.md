@@ -2644,9 +2644,10 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   qué no. Pasos al cablear: «Comprobar cada salida recién cableada» en
   [docs/hardware.md](../docs/hardware.md).
 - **Perfiles de cultivo**: el desplegable rellena humedad, CO₂, temperatura y renovación
-  con un perfil (no los aplica hasta pulsar «Aplicar a la estación»). Hay diez
-  predefinidos en `src/lib/perfiles.ts` (incubación, fructificación de gírgola —los
-  valores de fábrica— y uno de fructificación por cada especie del catálogo) y puedes guardar los tuyos con
+  con un perfil (no los aplica hasta pulsar «Aplicar a la estación»). Los
+  predefinidos están en `src/lib/perfiles.ts`: diez de setas (incubación, fructificación de gírgola —los
+  valores de fábrica— y uno de fructificación por cada especie) y catorce de brotes, plantas y
+  propagación (en su propia sección de `/perfiles`, plegada en el móvil; «Fuentes de los valores de plantas», más abajo), y puedes guardar los tuyos con
   «Guardar como perfil propio», un formulario aparte debajo del de aplicar y plegado en
   «Perfiles propios» (se abre solo con el resultado de guardar), con la lista
   de los tuyos (tabla `perfiles` del SQLite; guarda lo que hay en el formulario de arriba,
@@ -2655,13 +2656,13 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   Un perfil propio puede llevar una **variante de noche** (plegada en «Guardar como perfil
   propio»): las mismas magnitudes con otros valores y las horas, en `SETOPS_TZ`, en que
   empiezan el día y la noche. Desactivada, el perfil se comporta como uno sin variante. Los
-  predefinidos de fructificación traen una noche prudente (dos o tres grados menos) desactivada:
+  predefinidos de fructificación y los de crecimiento de plantas traen una noche prudente (dos o tres grados menos) desactivada:
   se activa marcando la casilla y guardando el perfil como propio. Cómo se aplica: «Ciclo día
   y noche de consignas», más abajo.
 - **Horario de luz de un perfil** (`src/lib/horario-luz.ts` y `src/lib/luz-caja.ts`; columnas
-  `luz_*` de `perfiles`, migración 60): un perfil propio puede decir a qué hora enciende y apaga
+  `luz_*` de `perfiles`, migración 60): un perfil puede decir a qué hora enciende y apaga
   la luz, un tramo de 1 min a 20 h (los límites de la placa, que se comprueban al guardarlo y antes
-  de mandarlo), o «siempre apagada». Sin horario, como todos los predefinidos, el perfil **no toca
+  de mandarlo), o «siempre apagada». Sin horario, como todos los predefinidos de setas, el perfil **no toca
   la luz**. Al aplicarlo a mano, por lotes o en un cambio de fase (también los de una receta), la
   web lo manda con `PUT /api/funciones` (grupo `luz`) justo antes que las consignas, solo si la
   placa tiene otro, y queda en los eventos de la caja (`funciones`). Si la caja no responde se
@@ -3703,19 +3704,56 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   dentro de cada fase, y en la ficha, bajo la fase. La receta se copia al cultivo al empezarlo (el nombre en
   `cultivos.receta` y cada fase en su programación): editarla o borrarla después no
   cambia los cultivos en marcha.
-- **Catálogo de especies** (en «Especies y recetas», `/recetas`; antes `/especies`): una ficha por especie —gírgola, gírgola de verano, seta de cardo, gírgola
-  rosa, gírgola amarilla, shiitake, melena de león, reishi y seta de chopo— con su
-  nombre científico, sus perfiles de incubación y de fructificación, su receta de
-  partida, los días y temperaturas orientativos de incubación, primordios y
-  fructificación, y notas (cómo se nota el CO₂ alto, la luz que pide y la dificultad).
-  Los datos de estas nueve están en código, en `src/lib/especies.ts`, sacados de la bibliografía que
-  citan los perfiles (Stamets, *Growing Gourmet and Medicinal Mushrooms*): son
+- **Catálogo de especies** (en «Especies y recetas», `/recetas`; antes `/especies`): una ficha por especie, con su
+  nombre científico, el perfil de cada fase, su receta de partida, los días, temperaturas y
+  humedad orientativos de cada fase, y notas (cómo se nota el CO₂ alto, la luz que pide y la
+  dificultad). De serie hay nueve setas (gírgola, gírgola de verano, seta de cardo, gírgola
+  rosa, gírgola amarilla, shiitake, melena de león, reishi y seta de chopo), cuatro de brotes
+  (microgreens en general, rábano, guisante y girasol), cuatro plantas (lechuga, albahaca,
+  cilantro y guindilla) y dos de propagación (esquejes con cúpula y plantel de semillero).
+  Sus datos están en código, en `src/lib/especies.ts`; los de las setas, sacados de la bibliografía que
+  citan los perfiles (Stamets, *Growing Gourmet and Medicinal Mushrooms*), y los demás, de
+  las guías de «Fuentes de los valores de plantas»: son
   **valores de partida a ajustar**, y cada ficha lo dice. Las cajas calientan pero no
   enfrían, así que una especie que pide menos de 15 °C en alguna fase lleva el aviso
   «Solo en una habitación fresca». No hay cifras de rendimiento. En el alta rápida de un
   cultivo, el campo «Especie» sigue siendo texto libre, pero sugiere las del catálogo del
   tipo elegido (`<datalist>`) y, al escribir una (por nombre común o científico, sin importar
   mayúsculas ni tildes), propone su receta, salvo que ya hayas elegido otra a mano.
+  **Fuentes de los valores de plantas.** Los comentarios de `perfiles.ts` y `especies.ts` dicen
+  con estas siglas de dónde sale cada rango; lo que no precisa ninguna guía va marcado como «criterio
+  nuestro» o «sin fuente». Consultadas en diciembre de 2026; de las marcadas con * solo se leyó
+  el extracto del buscador, no la página entera:
+
+  | Sigla | Fuente |
+  |---|---|
+  | USU-M | Utah State University Extension, [*Grow Your Own Microgreens*](https://extension.usu.edu/yardandgarden/research/grow-your-own-microgreens.pdf): días tapados y de siega de cada semilla, remojo, peso, temperatura y luz |
+  | UMD-M | University of Maryland Extension, [*Growing Microgreens and Baby Greens Indoors*](https://extension.umd.edu/resource/growing-microgreens-and-baby-greens-indoors) |
+  | AB-M | Gobierno de Alberta, [*Commercial Microgreens*](https://www1.agric.gov.ab.ca/$Department/deptdocs.nsf/all/agdex15965) |
+  | VT-M | Virginia Cooperative Extension, [SPES-756](https://www.pubs.ext.vt.edu/content/pubs_ext_vt_edu/en/SPES/spes-756.html) |
+  | PSU-M, PSU-H* | Penn State Extension, [*Growing Microgreens*](https://extension.psu.edu/growing-microgreens) y [*Growing Herbs Indoors*](https://extension.psu.edu/growing-herbs-indoors) |
+  | MSS-M* | Mississippi State University Extension, [P2857](https://extension.msstate.edu/sites/default/files/publications/P2857_WEBrev.pdf) |
+  | UKY-L | University of Kentucky, [*Hydroponic Lettuce Production in Controlled Environments*, CCD-CP-63](https://ccd.uky.edu/sites/default/files/2026-02/ccd-cp-63_hydrolettuce-updated_accessible.pdf) |
+  | CU-L*, RU-L* | Cornell CEA, [*Leafy Greens*](https://cea.cals.cornell.edu/files/2019/06/GPNOctober2016_LeafyGreens.pdf), y Rutgers, [*Environment Control*](https://horteng.envsci.rutgers.edu/fhenv.htm) |
+  | SK-A* | Gobierno de Saskatchewan, [*Basil*](https://saskatchewan.ca/business/agriculture-natural-resources-and-industry/agribusiness-farmers-and-ranchers/crops-and-irrigation/field-crops/specialty-crops/herbs-and-spices/basil) |
+  | GG-A | Greenhouse Grower, [*Managing Air Temperatures for Basil*](https://www.greenhousegrower.com/production/crop-inputs/managing-air-temperatures-for-basil-growth-and-development/) (ensayo de Iowa State) |
+  | RU-A* | Rutgers, [*Controlling Basil Downy Mildew in the Greenhouse*](https://plant-pest-advisory.rutgers.edu/controlling-basil-downy-mildew-in-the-greenhouse/) |
+  | JS-C*, OSU-C | Johnny's Selected Seeds, [*Cilantro: Key Growing Information*](https://www.johnnyseeds.com/growers-library/herbs/cilantro-coriander/cilantro-coriander-key-growing-information.html), y Oregon State University Extension, [*How to grow cilantro*](https://extension.oregonstate.edu/news/how-grow-cilantro-leaves-or-coriander-seeds) |
+  | ISU-H*, IL-H* | Iowa State University Extension, [*Growing Herbs Indoors*](https://yardandgarden.extension.iastate.edu/how-to/growing-herbs-indoors), y University of Illinois Extension, [*Herbs all winter*](https://extension.illinois.edu/blogs/flowers-fruits-and-frass/2021-01-08-herbs-all-winter-grow-them-indoors) |
+  | NMSU-H, NMSU-I | New Mexico State University, [Guide H-240](https://pubs.nmsu.edu/_h/H240/index.html) y [Chile Pepper Institute](https://cpi.nmsu.edu/chile-info/growing-chile-pages/growing-tips.html) |
+  | AB-P*, HK-P* | Gobierno de Alberta, [*Production of Sweet Bell Peppers*](https://www.alberta.ca/production-of-sweet-bell-peppers), y AFCD de Hong Kong, [*Greenhouse News*](https://www.afcd.gov.hk/english/publications/publications_agr/files/greenhouse_news_aug02.pdf) |
+  | OSU-G | Oregon State University Extension, [*Soil Temperature Conditions for Vegetable Seed Germination*](https://extension.oregonstate.edu/catalog/soil-temperature-conditions-vegetable-seed-germination) |
+  | MSU-E* | Michigan State University Extension, [*Managing the Cuttings Environment*](https://www.canr.msu.edu/uploads/resources/pdfs/9_-_managing_the_cuttings_environment.pdf) y [*Improve Rooting*](https://www.canr.msu.edu/uploads/resources/pdfs/improve-rooting.pdf) |
+  | PU-E | Purdue Extension, [HO-235](https://ag.purdue.edu/department/hla/extension/extension-publications-library/ext-pubs/ho-235-w.html) (flor de Pascua: de ahí solo salen las etapas) |
+  | MT-E* | Montana State University Extension, [*Cloning at Home*](https://www.montana.edu/extension/lila_extn/winter2026/cloningathome.html) |
+  | USU-S, CL-S | Utah State University Extension, [*Starting Vegetable Seeds Indoors*](https://extension.usu.edu/yardandgarden/research/starting-vegetable-seeds-indoors-seeding-culture-and-transplanting), y Clemson HGIC, [*Starting Seeds Indoors*](https://hgic.clemson.edu/factsheet/starting-seeds-indoors/) |
+  | CU-S*, UMD-S* | Cornell Cooperative Extension, [*Indoor Vegetable Seed Starting*](https://blogs.cornell.edu/gblblog/files/2022/04/Factsheet-Indoor-Vegetable-Seed-Starting-2-pgs-2.pdf), y University of Maryland Extension, [*Care of Vegetable Seedlings*](https://extension.umd.edu/resource/care-vegetable-seedlings) |
+
+  Estos perfiles no limitan el CO₂ y, salvo los esquejes bajo cúpula, no regulan la humedad: valen
+  en una caja sin atomizadores ni sensor de CO₂. Llevan horario de luz y máximos que ventilan, así
+  que piden un firmware con lazos apagables y máximos (0.33.0 o posterior): uno anterior rechaza
+  sus consignas. Una especie propia que ya se llamaba como una de estas sigue siendo la que se
+  encuentra por ese nombre, y se puede seguir editando.
   **Especies propias** (`src/lib/especies-propias.ts`, tablas `especies` y `especie_fases`): con
   la misma forma que las de serie (`Especie`) y juntas en el catálogo (`catalogoEspecies`), de
   cualquier tipo de cultivo. Llevan nombre (único, también frente a las de serie), nombre

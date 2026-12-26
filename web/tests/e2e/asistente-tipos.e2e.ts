@@ -1,6 +1,7 @@
 // El asistente para empezar un cultivo (/cultivos/nuevo) en un navegador de verdad, a 390 px: un
-// cultivo de cada tipo de principio a fin, con su «Con qué», sin que ningún paso desborde, y el
-// aviso de lo que la receta pide y la caja no lleva. Si no hay Chromium instalado, se salta.
+// cultivo de cada tipo de principio a fin, con su «Con qué», y unos microgreens con su receta de
+// serie, sin que ningún paso desborde, y el aviso de lo que la receta pide y la caja no lleva.
+// Si no hay Chromium instalado, se salta.
 
 import { DatabaseSync } from "node:sqlite";
 import type { Browser, Page } from "playwright-core";
@@ -20,11 +21,11 @@ beforeAll(async () => {
   if (!navegador) return;
   e = await arrancarEntorno([{ nombre: "caja1", conCalentador: false }], (db) => {
     db.exec("UPDATE estaciones SET plazas = 8");
-    const albahaca = guardarEspecie({ nombre: "Albahaca", tipo: "planta" }, null, db);
+    const hierbabuena = guardarEspecie({ nombre: "Hierbabuena", tipo: "planta" }, null, db);
     guardarReceta(
       {
-        nombre: "Albahaca en caja",
-        especie: albahaca.clave,
+        nombre: "Hierbabuena en caja",
+        especie: hierbabuena.clave,
         fases: [
           { nombre: "Germinación", perfil: "predefinido:incubacion", dias: 7 },
           { nombre: "Vegetativo", perfil: "predefinido:girgola", dias: 30 },
@@ -93,7 +94,7 @@ describe.skipIf(!navegador)("un cultivo de cada tipo con el asistente", () => {
   });
 
   it("planta: su receta, y el aviso de que la caja no calienta ni da luz sin impedir elegirla", { timeout: 60_000 }, async () => {
-    await p.goto(`${e.url}/cultivos/nuevo?tipo=planta&especie=Albahaca&nombre=A&paso=donde`);
+    await p.goto(`${e.url}/cultivos/nuevo?tipo=planta&especie=Hierbabuena&nombre=A&paso=donde`);
     // La web tarda un sondeo en saber qué lleva la caja.
     await expect
       .poll(async () => (await p.reload(), p.locator("[data-faltas-caja]").first().getAttribute("data-faltas-caja", { timeout: 1000 }).catch(() => null)), { timeout: 20_000 })
@@ -105,7 +106,7 @@ describe.skipIf(!navegador)("un cultivo de cada tipo con el asistente", () => {
     await p.locator('input[name="origen_tipo"][value="lote"]').check();
     await p.locator("#origen-relacion-asistente").selectOption("esqueje");
     await p.locator("#lote-proveedor-asistente").fill("Vivero del Valle");
-    expect(await empezar()).toMatchObject({ tipo: "planta", receta: "Albahaca en caja", ejemplares: 6, origen_relacion: "esqueje", lote_proveedor: "Vivero del Valle" });
+    expect(await empezar()).toMatchObject({ tipo: "planta", receta: "Hierbabuena en caja", ejemplares: 6, origen_relacion: "esqueje", lote_proveedor: "Vivero del Valle" });
   });
 
   it("brotes: la semilla por bandeja y las bandejas", { timeout: 60_000 }, async () => {
@@ -119,11 +120,32 @@ describe.skipIf(!navegador)("un cultivo de cada tipo con el asistente", () => {
     expect(await p.locator("main").innerText()).not.toMatch(/sustrato|oleada|inóculo|eficiencia/i);
   });
 
+  it("microgreens de serie: con su receta puesta, sus fases y sus tareas", { timeout: 60_000 }, async () => {
+    await p.goto(`${e.url}/cultivos/nuevo`);
+    await p.locator('[data-tipo-opcion="brotes"]').click();
+    await siguiente("que");
+    await p.locator('[data-especie-opcion="microgreens"]').click();
+    await siguiente("como");
+    expect(await p.locator('input[name="receta"]:checked').getAttribute("value")).toBe("predefinida:microgreens");
+    await siguiente("donde");
+    await siguiente("con-que");
+    await p.locator("#semilla_g-asistente").fill("10");
+    const fila = await empezar();
+    expect(fila).toMatchObject({ tipo: "brotes", especie: "Microgreens", receta: "Microgreens en bandeja", semilla_g: 10 });
+    const db = new DatabaseSync(e.base, { readOnly: true });
+    try {
+      const tareas = db.prepare("SELECT titulo FROM tareas WHERE cultivo_id = ? AND borrada_en IS NULL").all(Number(fila.id)).map((t) => t.titulo);
+      expect(tareas).toContain("Sembrar tupido, humedecer, tapar y poner peso encima");
+    } finally {
+      db.close();
+    }
+  });
+
   it("propagación: la planta madre de la web y los esquejes", { timeout: 60_000 }, async () => {
-    await hastaConQue("propagacion", { otra: "Albahaca de esqueje" });
+    await hastaConQue("propagacion", { otra: "Hierbabuena de esqueje" });
     await p.locator("#ejemplares-asistente").fill("24");
     await p.locator('input[name="origen_tipo"][value="cultivo"]').check();
-    const madre = await p.locator("#origen-cultivo-asistente option", { hasText: "Albahaca" }).first().getAttribute("value");
+    const madre = await p.locator("#origen-cultivo-asistente option", { hasText: "Hierbabuena" }).first().getAttribute("value");
     await p.locator("#origen-cultivo-asistente").selectOption(madre!);
     expect(await empezar()).toMatchObject({ tipo: "propagacion", ejemplares: 24, origen_relacion: "esqueje", origen_cultivo_id: Number(madre) });
   });

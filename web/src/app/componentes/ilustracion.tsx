@@ -182,6 +182,143 @@ const DIBUJOS = {
       </>
     ),
   },
+  // Microgreens: una bandeja corrida, muy tupida, vista de frente.
+  microgreens: {
+    lienzo: [48, 48],
+    trazos: (
+      <>
+        <path d="M4 34H44V42H4Z" />
+        <path d="M9 34V23M17 34V18M25 34V22M33 34V17M40 34V23" />
+        <path d="M5 21Q9 19 9 23Q9 19 13 21M13 16Q17 14 17 18Q17 14 21 16M21 20Q25 18 25 22Q25 18 29 20M29 15Q33 13 33 17Q33 13 37 15M36 21Q40 19 40 23Q40 19 44 21" />
+        <path className={D} d="M13 34V27M21 34V26M29 34V26M37 34V27M8 38H40" />
+      </>
+    ),
+  },
+  // Rábano (Raphanus sativus): dos brotes de cotiledones en corazón.
+  rabano: {
+    lienzo: [48, 48],
+    trazos: (
+      <>
+        <path d="M17 43C17 35 16 30 17 24" />
+        <path d="M17 24C10 25 5 21 5 15Q9 12 12 15Q16 17 17 24C18 17 22 14 25 14Q29 15 28 19C27 23 22 25 17 24Z" />
+        <path d="M33 43C33 38 34 35 33 31" />
+        <path d="M33 31C28 32 25 29 25 26Q28 24 30 26Q32 27 33 31C34 27 37 24 40 24Q43 26 41 29C39 31 36 32 33 31Z" />
+        <path className={D} d="M9 17Q14 19 17 24M24 17Q20 19 17 24M37 27L33 31" />
+        {SUELO}
+      </>
+    ),
+  },
+  // Guisante (Pisum sativum): brote con foliolos por pares y zarcillos.
+  guisante: {
+    lienzo: [48, 48],
+    trazos: (
+      <>
+        <path d="M22 43C24 34 21 26 24 14" />
+        <path d="M23 33C16 34 11 31 9 26C16 24 22 27 23 33ZM23 30C29 31 35 28 37 23C30 21 24 24 23 30Z" />
+        <path d="M23 20C18 20 14 17 13 13C19 12 23 15 23 20ZM24 18C29 18 33 15 34 11C28 10 24 13 24 18Z" />
+        <path d="M24 14C24 9 27 5 31 5C35 5 35 9 32 9" />
+        <path className={D} d="M24 14C22 9 19 7 16 7C13 7 14 10 16 10M12 27L22 32M34 24L24 29" />
+        {SUELO}
+      </>
+    ),
+  },
+  // Girasol (Helianthus annuus): brote grueso con dos cotiledones carnosos y la cáscara al lado.
+  girasol: {
+    lienzo: [48, 48],
+    trazos: (
+      <>
+        <path d="M22.5 43V24M25.5 43V24" />
+        <path d="M24 24C15 27 7 22 6 13C15 10 23 15 24 24Z" />
+        <path d="M24 24C33 27 41 22 42 13C33 10 25 15 24 24Z" />
+        <path d="M34 42C32 38 34 34 38 33C41 36 40 41 37 43Z" />
+        <path className={D} d="M10 16L21 22M38 16L27 22M36 41L37.5 35.5" />
+        {SUELO}
+      </>
+    ),
+  },
+  // Lechuga (Lactuca sativa): roseta abierta de hojas rizadas.
+  lechuga: {
+    lienzo: [48, 48],
+    trazos: (
+      <>
+        <path d="M24 42C16 42 12 38 10 34q-4-1-4-5q-3-3 0-6q0-4 4-4q2-4 6-2" />
+        <path d="M24 42C32 42 36 38 38 34q4-1 4-5q3-3 0-6q0-4-4-4q-2-4-6-2" />
+        <path d="M24 42C16 36 13 27 15 19q-1-4 3-5q2-5 6-3q4-2 6 3q4 1 3 5C35 27 32 36 24 42Z" />
+        <path className={D} d="M24 40V18M24 32L18 24M24 32L30 24M12 31L9 25M36 31L39 25" />
+        {SUELO}
+      </>
+    ),
+  },
+  // Albahaca (Ocimum basilicum): mata de hojas anchas y abombadas, por pares.
+  albahaca: {
+    lienzo: [48, 48],
+    trazos: (
+      <>
+        <path d="M24 43V16" />
+        <path d="M24 37C17 40 9 37 7 30C14 26 22 29 24 37ZM24 37C31 40 39 37 41 30C34 26 26 29 24 37Z" />
+        <path d="M24 25C18 28 11 25 10 18C16 15 23 18 24 25ZM24 25C30 28 37 25 38 18C32 15 25 18 24 25Z" />
+        <path d="M24 16C19 13 19 7 24 4C29 7 29 13 24 16Z" />
+        <path className={D} d="M11 31.5Q18 32 23 36M37 31.5Q30 32 25 36M14 20Q19 20.5 23 24M34 20Q29 20.5 25 24M24 7V13" />
+        {SUELO}
+      </>
+    ),
+  },
+  // Cilantro (Coriandrum sativum): tallos finos con hojas en abanico de tres lóbulos.
+  cilantro: {
+    lienzo: [48, 48],
+    trazos: (
+      <>
+        <path d="M24 43V19M24 43C22 35 17 31 12 28M24 43C26 35 31 31 36 28" />
+        <path d="M24 19L17 15Q16 11 20 11Q20 5 24 5Q28 5 28 11Q32 11 31 15Z" />
+        <path d="M12 28L5 26Q3 22 7 21Q7 16 11 17Q15 16 15 21Q18 23 12 28Z" />
+        <path d="M36 28L43 26Q45 22 41 21Q41 16 37 17Q33 16 33 21Q30 23 36 28Z" />
+        <path className={D} d="M24 18V9M24 18L20 14M24 18L28 14M12 27L10 20M36 27L38 20" />
+        {SUELO}
+      </>
+    ),
+  },
+  // Guindilla (Capsicum annuum): una rama con dos frutos colgando y su flor.
+  guindilla: {
+    lienzo: [48, 48],
+    trazos: (
+      <>
+        <path d="M5 9C16 5 30 6 43 11" />
+        <path d="M17 7V13M33 8V15" />
+        <path d="M13 14Q17 11 21 14C22 24 21 34 14 42C14 33 11 24 13 14Z" />
+        <path d="M29 16Q33 13 37 16C38 24 37 31 31 37C31 30 28 23 29 16Z" />
+        <path className={D} d="M17 18C18 25 17 31 16 35M33 20C34 25 33 29 32.5 32M25 6.5L22 2M25 6.5L28 2.5" />
+      </>
+    ),
+  },
+  // Esquejes con cúpula: la bandeja tapada, con dos esquejes dentro y su respiradero.
+  esquejes: {
+    lienzo: [48, 48],
+    trazos: (
+      <>
+        <path d="M6 34V22C6 6 42 6 42 22V34" />
+        <path d="M3 34H45L42 43H6Z" />
+        <path d="M17 34V22M31 34V20" />
+        <path d="M17 26C12 26 10 23 10 20C14 19 17 22 17 26ZM17 22C17 18 20 16 23 16C23 20 21 22 17 22Z" />
+        <path d="M31 26C36 26 38 23 38 20C34 19 31 22 31 26ZM31 20C27 20 26 17 26 14C30 14 31 17 31 20Z" />
+        <path className={D} d="M21 7V10M27 7V10M17 34V39M31 34V39M12 38.5H14M34 38.5H36" />
+      </>
+    ),
+  },
+  // Plantel: una bandeja de alvéolos con un plantón en cada uno.
+  semillero: {
+    lienzo: [48, 48],
+    trazos: (
+      <>
+        <path d="M4 29H44" />
+        <path d="M6 29L8 42H15L17 29M18 29L20 42H28L30 29M31 29L33 42H40L42 29" />
+        <path d="M11.5 29V19M24 29V14M36.5 29V19" />
+        <path d="M11.5 21C7 21 5 18 5 15C9 15 11.5 17 11.5 21ZM11.5 21C11.5 17 14 15 18 15C18 18 16 21 11.5 21Z" />
+        <path d="M24 16C19 16 17 12 17 9C22 9 24 12 24 16ZM24 16C24 12 26 9 31 9C31 12 29 16 24 16Z" />
+        <path d="M36.5 21C32 21 30 18 30 15C34 15 36.5 17 36.5 21ZM36.5 21C36.5 17 39 15 43 15C43 18 41 21 36.5 21Z" />
+        <path className={D} d="M11.5 32V38M24 32V38M36.5 32V38" />
+      </>
+    ),
+  },
   // La caja de fructificación: el frente con su ventana y una seta dentro, el ventilador al
   // lado y las patas.
   caja: {

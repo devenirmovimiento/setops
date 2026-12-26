@@ -191,9 +191,11 @@ export function especieConNombre(nombre: string, db: DatabaseSync = dbCompartida
 export function guardarEspecie(datos: DatosEspecie, id: number | null = null, db: DatabaseSync = dbCompartida()): Especie {
   const e = validarEspecie(datos, db);
   return enTransaccion(db, () => {
-    const previa = id === null ? null : db.prepare("SELECT tipo FROM especies WHERE id = ? AND borrada_en IS NULL").get(id);
+    const previa = id === null ? null : db.prepare("SELECT nombre, tipo FROM especies WHERE id = ? AND borrada_en IS NULL").get(id);
     if (previa === undefined) throw new EspecieInvalida("Esa especie ya no existe.");
-    const otra = especieConNombre(e.nombre, db);
+    // Una propia que ya se llamaba como una de serie que llegó después conserva su nombre.
+    const mismoNombre = previa !== null && normalizarEspecie(String(previa.nombre)) === normalizarEspecie(e.nombre);
+    const otra = mismoNombre ? null : especieConNombre(e.nombre, db);
     if (otra && !otra.propia) throw new EspecieInvalida(`«${e.nombre}» es una especie de serie («${otra.nombre}»); elige otro nombre.`);
     if (otra && (id === null || otra.clave !== claveDeEspecie(id))) {
       throw new EspecieInvalida(`Ya hay una especie que se llama «${otra.nombre}».`);
