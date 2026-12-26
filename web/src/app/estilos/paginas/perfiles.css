@@ -13,7 +13,7 @@
   margin-top: var(--espacio-3);
 }
 
-/* «Tus perfiles» y «Predefinidos», uno debajo de otro con el hueco de las secciones de la
+/* «Tus perfiles» y «Predefinidos de setas», uno debajo de otro con el hueco de las secciones de la
    página. En un monitor ancho y con pocos perfiles propios (o ninguno: `data-pocos-propios`),
    los propios van en una columna a la izquierda, del ancho de una ficha, y los predefinidos a su
    lado: una ficha sola no deja su fila vacía. Con más, cada sección llena su rejilla. Si la

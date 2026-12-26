@@ -7,6 +7,7 @@ import { PAGINAS_CULTIVO, SECCIONES_CULTIVO, rutaPaginaCultivo } from "@/lib/sec
 import { REDIRECCIONES_REFERENCIA, SUBSECCIONES_CULTIVOS, SUBSECCIONES_REFERENCIA, SUBSECCIONES_SISTEMA } from "@/lib/secciones-web";
 import { EVENTOS_EN_PANEL, PAGINAS_ESTACION, rutaPagina } from "@/lib/secciones-estacion";
 import { anotar, crearCultivo } from "../../src/lib/cultivos";
+import { ESPECIES } from "../../src/lib/especies";
 import { PERFILES_PREDEFINIDOS, guardarPerfil } from "../../src/lib/perfiles";
 import { programar } from "../../src/lib/programaciones";
 import { guardarReceta } from "../../src/lib/recetas";
@@ -1034,7 +1035,7 @@ describe("web contra el simulador", () => {
     expect(recetas).toContain('href="/recetas?panel=nueva-receta"');
     expect(await html("/recetas?panel=nueva-receta")).toMatch(/<aside[^>]*data-panel="nueva-receta"/);
     expect(pestana(sistema)).toBe("Ajustes");
-    expect(recetas.match(/data-especie="/g)).toHaveLength(9);
+    expect(recetas.match(/data-especie="/g)).toHaveLength(ESPECIES.length);
     expect(cultivos).toMatch(/<datalist id="[^"]*especies[^"]*">/);
     expect([titulo(cultivos), titulo(recetas), titulo(sistema)]).toEqual([
       "Cultivos · setops",

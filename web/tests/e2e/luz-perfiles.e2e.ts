@@ -7,7 +7,7 @@ import type { Browser, Page } from "playwright-core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { LUZ_REGULABLE_DE_FABRICA } from "@/lib/api-estacion/funciones";
 import { crearCultivo } from "@/lib/cultivos";
-import { PERFILES_PREDEFINIDOS } from "@/lib/perfiles";
+import { PERFILES_SETAS } from "@/lib/perfiles";
 import { arrancarEntorno, type EntornoE2E } from "./entorno";
 import { abrirNavegador } from "./navegador";
 
@@ -72,8 +72,10 @@ describe.skipIf(!navegador)("horario de luz de un perfil", () => {
     await p.locator('input[name="luz.encender_min"]').fill("06:00");
     await p.locator('input[name="luz.apagar_min"]').fill("00:00");
     await guardar.click();
-    await p.locator("[data-con-luz]").waitFor();
-    expect(await p.locator("[data-con-luz]").allInnerTexts()).toEqual(["Con luz 18 h (06:00–00:00)."]);
+    // El suyo: los predefinidos de plantas también dicen su horario.
+    const suHorario = p.locator('[data-perfil="Vegetativo"] [data-con-luz]');
+    await suHorario.waitFor();
+    expect(await suHorario.allInnerTexts()).toEqual(["Con luz 18 h (06:00–00:00)."]);
     await foto(p, "perfiles");
     await p.goto(`${e.url}/recetas?panel=nueva-receta`, { waitUntil: "networkidle" });
     expect(await p.locator("option", { hasText: "Vegetativo · luz 18 h (06:00–00:00)" }).count()).toBeGreaterThan(0);
@@ -93,7 +95,7 @@ describe.skipIf(!navegador)("horario de luz de un perfil", () => {
   });
 
   it("una caja sin luz recibe las consignas y lo avisa", async () => {
-    expect(PERFILES_PREDEFINIDOS.every((p) => p.luz === null)).toBe(true);
+    expect(PERFILES_SETAS.every((p) => p.luz === null)).toBe(true);
     expect(await aplicarEn("sin-luz")).toContain("no tiene salida de luz");
   });
 });

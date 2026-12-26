@@ -5,27 +5,15 @@
 
 import type { ReactNode } from "react";
 import { TEMPERATURA_HABITACION_FRESCA_C, fasesFrescas, textoRango, type Especie, type Rango } from "@/lib/especies";
+import { textoHorarioLuz } from "@/lib/horario-luz";
 import type { Perfil } from "@/lib/perfiles";
+import { textoConsignas } from "@/app/componentes/ciclo-dia-noche";
 import { Aviso } from "@/app/componentes/aviso";
 import { Tarjeta } from "@/app/componentes/tarjeta";
 import { IlustracionEspecie } from "@/app/componentes/ilustracion";
 import { Plegable } from "@/app/componentes/plegable";
 
 const celda = (r: Rango | null) => (r ? textoRango(r) : "—");
-const coma = (n: number) => String(n).replace(".", ",");
-
-/** «HR 90 % ± 4 · CO₂ hasta 900 ppm · 22 °C ± 1,5 · aire 60 s cada 15 min». */
-function resumenConsignas(p: Perfil): string {
-  const c = p.consignas;
-  const cada = c.renovacion.periodo_s % 60 === 0 ? `${c.renovacion.periodo_s / 60} min` : `${c.renovacion.periodo_s} s`;
-  return [
-    `HR ${coma(c.humedad.objetivo_pct)} % ± ${coma(c.humedad.banda_pct)}`,
-    `CO₂ hasta ${c.co2.maximo_ppm} ppm`,
-    `${coma(c.temperatura.objetivo_c)} °C ± ${coma(c.temperatura.banda_c)}`,
-    `aire ${c.renovacion.duracion_s} s cada ${cada}`,
-  ].join(" · ");
-}
-
 /** «incubación», «primordios y fructificación», «a, b y c». */
 function listaDeFases(fases: { nombre: string }[]): string {
   const nombres = fases.map((f) => f.nombre.toLowerCase());
@@ -42,12 +30,12 @@ export function FichaEspecie({ especie, perfiles, children }: { especie: Especie
       <div className="con-ilustracion">
         <IlustracionEspecie especie={especie.nombre} />
         <p className="meta">
-          {especie.cientifico ? <i>{especie.cientifico}</i> : "Sin nombre científico"}
+          {especie.cientifico ? <i>{especie.cientifico}</i> : especie.propia ? "Sin nombre científico" : "Varias especies"}
           {notas.dificultad ? <> · dificultad {notas.dificultad}</> : null}
         </p>
       </div>
       <Aviso tono="info" como="p" className="aviso-valores">
-        Valores de partida a ajustar: revísalos con tu cepa y tu caja.
+        Valores de partida a ajustar: revísalos con tu {especie.tipo === "seta" ? "cepa" : "variedad"} y tu caja.
       </Aviso>
       {frias.length > 0 ? (
         <Aviso tono="aviso" como="p" className="aviso-valores">
@@ -86,13 +74,16 @@ export function FichaEspecie({ especie, perfiles, children }: { especie: Especie
             const p = perfiles.find((x) => x.id === f.perfil);
             return (
               <div key={i}>
-                <dt>Perfil de {f.nombre.toLowerCase()}</dt>
+                <dt>{especie.tipo === "seta" ? `Perfil de ${f.nombre.toLowerCase()}` : `Perfil de «${f.nombre}»`}</dt>
                 <dd>
                   {p ? (
                     <>
                       {p.nombre}
                       <br />
-                      <span className="meta">{resumenConsignas(p)}</span>
+                      <span className="meta">
+                        {textoConsignas(p.consignas)}
+                        {p.luz ? ` · ${textoHorarioLuz(p.luz)}` : ""}
+                      </span>
                     </>
                   ) : (
                     <span className="error">perfil que no existe</span>
@@ -104,7 +95,7 @@ export function FichaEspecie({ especie, perfiles, children }: { especie: Especie
         </dl>
       ) : null}
       {notas.co2Alto || notas.luz || notas.otras ? (
-        <Plegable forma="titulo" resumen="Notas de cultivo: CO₂ alto, luz y más" data-notas-especie={especie.clave}>
+        <Plegable forma="titulo" resumen={notas.co2Alto ? "Notas de cultivo: CO₂ alto, luz y más" : "Notas de cultivo: luz y más"} data-notas-especie={especie.clave}>
           <dl className="ficha-especie pila">
             {notas.co2Alto ? (
               <div>

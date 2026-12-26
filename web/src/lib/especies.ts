@@ -9,7 +9,9 @@
 // Los rangos de temperatura y de días son los de la bibliografía que citan los perfiles
 // (Stamets, *Growing Gourmet and Medicinal Mushrooms*, y guías de productores): son
 // valores de partida a ajustar con cada cepa, sustrato y caja, y la persona que cultiva
-// tiene que revisarlos antes de fiarse de ellos. No hay cifras de rendimiento: sin una
+// tiene que revisarlos antes de fiarse de ellos. Los de brotes, plantas y propagación salen de
+// guías de extensión agraria: las siglas de los comentarios (USU-M, UKY-L…) son las de
+// `web/README.md`, «Fuentes de los valores de plantas». No hay cifras de rendimiento: sin una
 // fuente para cada una, mejor no ponerlas.
 
 import type { TipoCultivo } from "./tipo-cultivo";
@@ -56,7 +58,7 @@ export interface Especie {
   clave: string;
   propia: boolean;
   nombre: string;
-  /** Vacío si no se sabe (solo en las propias). */
+  /** Vacío si no se sabe (en las propias) o si la ficha vale para muchas especies (microgreens, esquejes…). */
   cientifico: string;
   tipo: TipoCultivo;
   /** Id de la receta de partida (`predefinida:<clave>`); las propias no la fijan (ver `recetaDePartida`). */
@@ -249,6 +251,214 @@ export const ESPECIES: Especie[] = [
       otras: "También se la conoce como pioppino o Agrocybe aegerita.",
     },
   },
+  // --- Brotes: días tapados y hasta la siega, USU-M; temperatura, AB-M, UMD-M y USU-M; humedad,
+  // AB-M y VT-M (40-70 %). A oscuras no se da: la guarda la bandeja tapada. ---
+  {
+    // Tapados 1-5 días (USU-M, VT-M) y siega a los 7-21 de sembrar (UMD-M, PSU-M).
+    clave: "microgreens",
+    nombre: "Microgreens",
+    cientifico: "",
+    tipo: "brotes",
+    propia: false,
+    receta: "predefinida:microgreens",
+    fases: [
+      { nombre: "A oscuras, con peso", dias: { min: 1, max: 5 }, temperatura: { min: 18, max: 24 }, humedad: null, perfil: "predefinido:brotes-oscuridad" },
+      { nombre: "Luz", dias: { min: 5, max: 16 }, temperatura: { min: 18, max: 24 }, humedad: { min: 40, max: 70 }, perfil: "predefinido:brotes-luz" },
+      { nombre: "Corte", dias: null, temperatura: { min: 18, max: 24 }, humedad: { min: 40, max: 70 }, perfil: "predefinido:brotes-luz" },
+    ],
+    notas: {
+      luz: "Ninguna hasta que empujan la tapa; después, 12-18 h al día.",
+      dificultad: "fácil",
+      otras:
+        "Vale para casi cualquier semilla de hoja (brócoli, kale, mostaza…): las lentas, como la albahaca o el cilantro, piden más días tapadas y tardan de dos a cuatro semanas. Usa semilla sin tratar, vendida para brotes, y riega por debajo.",
+    },
+  },
+  {
+    // Tapado 1-2 días y siega a los 8-12 (USU-M); 6-10 (VT-M).
+    clave: "rabano",
+    nombre: "Microgreens de rábano",
+    cientifico: "Raphanus sativus",
+    tipo: "brotes",
+    propia: false,
+    receta: "predefinida:rabano",
+    fases: [
+      { nombre: "A oscuras, con peso", dias: { min: 1, max: 2 }, temperatura: { min: 18, max: 24 }, humedad: null, perfil: "predefinido:brotes-oscuridad" },
+      { nombre: "Luz", dias: { min: 5, max: 10 }, temperatura: { min: 18, max: 24 }, humedad: { min: 40, max: 70 }, perfil: "predefinido:brotes-luz" },
+      { nombre: "Corte", dias: null, temperatura: { min: 18, max: 24 }, humedad: { min: 40, max: 70 }, perfil: "predefinido:brotes-luz" },
+    ],
+    notas: {
+      luz: "12-18 h al día desde que se destapa.",
+      dificultad: "fácil",
+      otras: "El más rápido y el mejor para empezar. No hace falta remojar la semilla. La pelusa blanca de las raíces los primeros días no es moho.",
+    },
+  },
+  {
+    // Remojo de 6 h, tapado 3 días y siega a los 8-10 (USU-M); 7-10 (MSS-M).
+    clave: "guisante",
+    nombre: "Brotes de guisante",
+    cientifico: "Pisum sativum",
+    tipo: "brotes",
+    propia: false,
+    receta: "predefinida:guisante",
+    fases: [
+      { nombre: "A oscuras, con peso", dias: { min: 2, max: 4 }, temperatura: { min: 18, max: 24 }, humedad: null, perfil: "predefinido:brotes-oscuridad" },
+      { nombre: "Luz", dias: { min: 4, max: 8 }, temperatura: { min: 18, max: 24 }, humedad: { min: 40, max: 70 }, perfil: "predefinido:brotes-luz" },
+      { nombre: "Corte", dias: null, temperatura: { min: 18, max: 24 }, humedad: { min: 40, max: 70 }, perfil: "predefinido:brotes-luz" },
+    ],
+    notas: {
+      luz: "12-18 h al día desde que se destapa.",
+      dificultad: "fácil",
+      otras: "Remoja la semilla de 6 a 12 h antes de sembrar. Si se deja crecer más, con dos pares de hojas, se corta como brote largo.",
+    },
+  },
+  {
+    // Remojo de 12 h, tapado 3 días y siega a los 9-10 (USU-M); 9-12 (VT-M).
+    clave: "girasol",
+    nombre: "Microgreens de girasol",
+    cientifico: "Helianthus annuus",
+    tipo: "brotes",
+    propia: false,
+    receta: "predefinida:girasol",
+    fases: [
+      { nombre: "A oscuras, con peso", dias: { min: 2, max: 4 }, temperatura: { min: 18, max: 24 }, humedad: null, perfil: "predefinido:brotes-oscuridad" },
+      { nombre: "Luz", dias: { min: 5, max: 9 }, temperatura: { min: 18, max: 24 }, humedad: { min: 40, max: 70 }, perfil: "predefinido:brotes-luz" },
+      { nombre: "Corte", dias: null, temperatura: { min: 18, max: 24 }, humedad: { min: 40, max: 70 }, perfil: "predefinido:brotes-luz" },
+    ],
+    notas: {
+      luz: "12-18 h al día desde que se destapa.",
+      dificultad: "media",
+      otras: "Remoja la semilla con cáscara de 6 a 12 h. El peso ayuda a que suelte la cáscara. Córtalo antes de que salgan las hojas verdaderas.",
+    },
+  },
+  // --- Plantas. La fase sin días dura hasta el cierre. ---
+  {
+    // Germina en 3 días a 20 °C con más del 88 % de humedad, plántula 10 días, trasplante a los
+    // 14-21 y cosecha 21-35 (30-40) después; 15-24 °C y 50-70 % (UKY-L).
+    clave: "lechuga",
+    nombre: "Lechuga",
+    cientifico: "Lactuca sativa",
+    tipo: "planta",
+    propia: false,
+    receta: "predefinida:lechuga",
+    fases: [
+      { nombre: "Germinación", dias: { min: 2, max: 4 }, temperatura: { min: 18, max: 22 }, humedad: { min: 80, max: 95 }, perfil: "predefinido:germinacion-templada" },
+      { nombre: "Plántula", dias: { min: 10, max: 17 }, temperatura: { min: 15, max: 24 }, humedad: { min: 50, max: 70 }, perfil: "predefinido:lechuga" },
+      { nombre: "Hoja", dias: { min: 21, max: 40 }, temperatura: { min: 15, max: 24 }, humedad: { min: 50, max: 70 }, perfil: "predefinido:lechuga" },
+      { nombre: "Cosecha", dias: null, temperatura: { min: 15, max: 24 }, humedad: { min: 50, max: 70 }, perfil: "predefinido:lechuga" },
+    ],
+    notas: {
+      luz: "Unas 16 h al día. La semilla también pide algo de luz: apenas se cubre.",
+      dificultad: "fácil",
+      otras: "Con más de 24 °C se espiga y amarga: la caja no enfría, así que en verano cuesta. Los bordes quemados son falta de aire en movimiento, no de riego.",
+    },
+  },
+  {
+    // Germina en unos 6 días a 21 °C y tarda 6-8 semanas en ser un plantón hecho (SK-A). Crece
+    // más cuanto más calor, hasta 29 °C (GG-A). Humedad: por debajo del 85 %, por el mildiu (RU-A).
+    clave: "albahaca",
+    nombre: "Albahaca",
+    cientifico: "Ocimum basilicum",
+    tipo: "planta",
+    propia: false,
+    receta: "predefinida:albahaca",
+    fases: [
+      { nombre: "Germinación", dias: { min: 5, max: 10 }, temperatura: { min: 21, max: 26 }, humedad: null, perfil: "predefinido:germinacion-calida" },
+      { nombre: "Vegetativo", dias: { min: 35, max: 50 }, temperatura: { min: 20, max: 29 }, humedad: { min: 40, max: 75 }, perfil: "predefinido:albahaca" },
+      { nombre: "Cortes", dias: null, temperatura: { min: 20, max: 29 }, humedad: { min: 40, max: 75 }, perfil: "predefinido:albahaca" },
+    ],
+    notas: {
+      luz: "12-16 h al día.",
+      dificultad: "fácil",
+      otras: "El frío la ennegrece. Corta por encima de un par de hojas y quita los botones florales: así sigue dando hoja. Con la humedad por encima del 85 % le entra mildiu.",
+    },
+  },
+  {
+    // Germina en 7-10 días a 18-21 °C; primer corte a las 6-8 semanas y el segundo 10-14 días
+    // después (JS-C). Temperatura: 13-21 °C (PSU-H); por encima de 24 se espiga.
+    clave: "cilantro",
+    nombre: "Cilantro",
+    cientifico: "Coriandrum sativum",
+    tipo: "planta",
+    propia: false,
+    receta: "predefinida:cilantro",
+    fases: [
+      { nombre: "Germinación", dias: { min: 7, max: 10 }, temperatura: { min: 18, max: 21 }, humedad: null, perfil: "predefinido:germinacion-templada" },
+      { nombre: "Vegetativo", dias: { min: 42, max: 56 }, temperatura: { min: 15, max: 21 }, humedad: { min: 40, max: 75 }, perfil: "predefinido:cilantro" },
+      { nombre: "Cortes", dias: null, temperatura: { min: 15, max: 21 }, humedad: { min: 40, max: 75 }, perfil: "predefinido:cilantro" },
+    ],
+    notas: {
+      luz: "12-16 h al día.",
+      dificultad: "media",
+      otras: "Con calor florece y deja de dar hoja: elige una variedad lenta en espigarse y vuelve a sembrar cada 2-3 semanas. Se siembra donde va a quedarse: lleva mal el trasplante.",
+    },
+  },
+  {
+    // Nace en 8 días a 25 °C y en 12 a 20 (OSU-G); a 21-27 °C nace más semilla (NMSU-I). Trasplante
+    // a las 6-8 semanas (NMSU-H), 8-10 (CL-S). Cuaje entre 16 y 32 °C; el fruto verde, a los
+    // 45-55 días de la polinización (NMSU-H). Humedad: 75-80 % al germinar y 65-70 después (AB-P).
+    clave: "guindilla",
+    nombre: "Guindilla",
+    cientifico: "Capsicum annuum",
+    tipo: "planta",
+    propia: false,
+    receta: "predefinida:guindilla",
+    fases: [
+      { nombre: "Germinación", dias: { min: 8, max: 14 }, temperatura: { min: 21, max: 27 }, humedad: { min: 75, max: 80 }, perfil: "predefinido:germinacion-calida" },
+      { nombre: "Vegetativo", dias: { min: 35, max: 60 }, temperatura: { min: 18, max: 29 }, humedad: { min: 50, max: 75 }, perfil: "predefinido:guindilla-vegetativo" },
+      { nombre: "Floración y fruto", dias: null, temperatura: { min: 18, max: 29 }, humedad: { min: 50, max: 70 }, perfil: "predefinido:guindilla-floracion" },
+    ],
+    notas: {
+      luz: "16-18 h de plantón; en floración no hay acuerdo: al menos 12 h.",
+      dificultad: "difícil",
+      otras:
+        "Elige una variedad enana: tiene que caber bajo la luz. Por debajo de 16 °C o por encima de 32 se le cae la flor. Dentro de casa hay que mover las flores para que cuajen. El fruto verde tarda 45-55 días desde la flor.",
+    },
+  },
+  // --- Propagación ---
+  {
+    // Raíz a los 10-14 días y fuera de la cama a los 21-28 en flor de Pascua (PU-E); de dos a
+    // cuatro semanas según la especie. Endurecer, 7-10 días (MT-E). Humedad 90-95 % (MSU-E).
+    clave: "esquejes",
+    nombre: "Esquejes con cúpula",
+    cientifico: "",
+    tipo: "propagacion",
+    propia: false,
+    receta: "predefinida:esquejes",
+    fases: [
+      { nombre: "Enraizado con cúpula", dias: { min: 10, max: 28 }, temperatura: { min: 20, max: 25 }, humedad: { min: 90, max: 95 }, perfil: "predefinido:esquejes-enraizado" },
+      { nombre: "Cúpula entreabierta", dias: { min: 3, max: 5 }, temperatura: { min: 20, max: 24 }, humedad: { min: 70, max: 85 }, perfil: "predefinido:esquejes-endurecer" },
+      { nombre: "Sin cúpula", dias: { min: 4, max: 5 }, temperatura: { min: 20, max: 24 }, humedad: { min: 50, max: 70 }, perfil: "predefinido:esquejes-sin-cupula" },
+      { nombre: "Listos para sacar", dias: null, temperatura: { min: 20, max: 24 }, humedad: { min: 50, max: 70 }, perfil: "predefinido:esquejes-sin-cupula" },
+    ],
+    notas: {
+      luz: "Suave hasta que hay raíz; después, más cada pocos días.",
+      dificultad: "media",
+      otras:
+        "Para esquejes tiernos de tallo (albahaca, menta, salvia…). Pasa de fase al ver raíz, no por el calendario: las leñosas, como el romero, tardan más. La temperatura es la del aire; el sustrato agradece un par de grados más.",
+    },
+  },
+  {
+    // De la siembra al trasplante, 3-10 semanas según la especie (CL-S). Endurecer, 1-3 semanas
+    // (CU-S, USU-S, CL-S).
+    clave: "semillero",
+    nombre: "Plantel de semillero",
+    cientifico: "",
+    tipo: "propagacion",
+    propia: false,
+    receta: "predefinida:semillero",
+    fases: [
+      { nombre: "Germinación", dias: { min: 3, max: 14 }, temperatura: { min: 18, max: 24 }, humedad: null, perfil: "predefinido:germinacion-templada" },
+      { nombre: "Plantón", dias: { min: 14, max: 56 }, temperatura: { min: 16, max: 21 }, humedad: { min: 40, max: 75 }, perfil: "predefinido:plantel" },
+      { nombre: "Endurecimiento", dias: { min: 7, max: 21 }, temperatura: { min: 15, max: 20 }, humedad: { min: 40, max: 70 }, perfil: "predefinido:plantel-endurecer" },
+      { nombre: "Listos para trasplantar", dias: null, temperatura: { min: 15, max: 20 }, humedad: { min: 40, max: 70 }, perfil: "predefinido:plantel-endurecer" },
+    ],
+    notas: {
+      luz: "12-18 h al día y cerca de las hojas: con poca, los plantones se ahílan.",
+      dificultad: "fácil",
+      otras:
+        "Quita la tapa cuando haya nacido la mitad. De la siembra al trasplante, 3-5 semanas el calabacín, 5-7 la lechuga o la col, 6-8 el tomate y 8-10 el pimiento. Los de clima cálido germinan mejor con el perfil de germinación cálida.",
+    },
+  },
 ];
 
 /** Las fases que piden menos temperatura de la que la caja consigue sola. */
@@ -275,13 +485,15 @@ export function normalizarEspecie(texto: string): string {
  * La especie del catálogo que corresponde a lo escrito en el campo «especie» de un
  * cultivo: por nombre común, como «común (científico)» o por nombre científico, sin
  * distinguir mayúsculas ni tildes. `null` si no es ninguna: el campo es texto libre. El nombre
- * común va primero: una propia puede compartir el científico con una de serie (una copia).
+ * común va primero: una propia puede compartir el científico con una de serie (una copia). Con
+ * el mismo nombre gana la propia: ya estaba cuando llegó la de serie, y sus cultivos la nombran.
  * Sin `catalogo`, solo las de serie; con las propias, `catalogoEspecies` (especies-propias.ts).
  */
 export function buscarEspecie(texto: string | null | undefined, catalogo: readonly Especie[] = ESPECIES): Especie | null {
   const t = normalizarEspecie(texto ?? "");
   if (!t) return null;
   return (
+    catalogo.find((e) => e.propia && normalizarEspecie(e.nombre) === t) ??
     catalogo.find((e) => normalizarEspecie(e.nombre) === t) ??
     catalogo.find((e) => e.cientifico !== "" && normalizarEspecie(`${e.nombre} (${e.cientifico})`) === t) ??
     catalogo.find((e) => e.cientifico !== "" && normalizarEspecie(e.cientifico) === t) ??
@@ -289,9 +501,9 @@ export function buscarEspecie(texto: string | null | undefined, catalogo: readon
   );
 }
 
-/** Lo que se guarda en el campo «especie» de un cultivo al elegirla: las propias, por su nombre, que no se repite. */
+/** Lo que se guarda en el campo «especie» de un cultivo al elegirla: las propias y las que no tienen científico, por su nombre. */
 export function textoDeEspecie(e: Pick<Especie, "propia" | "nombre" | "cientifico">): string {
-  return e.propia ? e.nombre : e.cientifico;
+  return e.propia || !e.cientifico ? e.nombre : e.cientifico;
 }
 
 export function especiesDeTipo(tipo: TipoCultivo, catalogo: readonly Especie[]): Especie[] {

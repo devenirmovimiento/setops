@@ -14,6 +14,7 @@ import {
 import { abrirBaseDeDatos } from "@/lib/db";
 import {
   PERFILES_PREDEFINIDOS,
+  PERFILES_VEGETALES,
   PerfilInvalido,
   eliminarPerfil,
   guardarPerfil,
@@ -107,7 +108,10 @@ describe("perfiles de cultivo", () => {
       "Fructificación de gírgola amarilla (P. citrinopileatus)",
       "Fructificación de reishi (Ganoderma)",
       "Fructificación de seta de chopo (Cyclocybe aegerita)",
+      ...PERFILES_VEGETALES.map((p) => p.nombre),
     ]);
+    expect(new Set(PERFILES_PREDEFINIDOS.map((p) => p.id)).size).toBe(PERFILES_PREDEFINIDOS.length);
+    expect(new Set(PERFILES_PREDEFINIDOS.map((p) => p.nombre)).size).toBe(PERFILES_PREDEFINIDOS.length);
     for (const p of PERFILES_PREDEFINIDOS) {
       expect(validarPerfil(p.consignas)).toEqual({ ok: true, consignas: p.consignas });
       expect(combinarYValidar(CONSIGNAS_DE_FABRICA, p.consignas).ok).toBe(true);
