@@ -16,7 +16,7 @@ import { fueraDeServicio, type Consignas, type EstadoEstacion } from "@/lib/api-
 import type { EstadoGeneralCaja } from "@/lib/estado-general";
 import type { EstadoResumen } from "@/lib/inicio";
 import type { Tendencia } from "@/lib/medida";
-import { llevaCo2 } from "@/lib/piezas-caja";
+import { MEDIDAS_TARJETA, llevaMagnitud, type MedidaTarjeta } from "@/lib/magnitudes";
 import type { Magnitud } from "@/lib/portada";
 import { Chip } from "./chip";
 import Link from "./enlace";
@@ -48,12 +48,6 @@ export interface FilaCaja {
   cultivos: CultivoFila[];
 }
 
-export const MEDIDAS: { magnitud: Magnitud; titulo: string; campo: "humedad_pct" | "co2_ppm" | "temperatura_c"; unidad: string; decimales: number }[] = [
-  { magnitud: "humedad", titulo: "Humedad", campo: "humedad_pct", unidad: "%", decimales: 1 },
-  { magnitud: "co2", titulo: "CO₂", campo: "co2_ppm", unidad: "ppm", decimales: 0 },
-  { magnitud: "temperatura", titulo: "Temperatura", campo: "temperatura_c", unidad: "°C", decimales: 1 },
-];
-
 /** Cuántos motivos se dicen en la fila; los demás, contados (están todos en el chip del estado). */
 const MOTIVOS_EN_FILA = 2;
 
@@ -73,9 +67,9 @@ export function celdaEstado(f: FilaCaja) {
   );
 }
 
-export function celdaMedida(f: FilaCaja, m: (typeof MEDIDAS)[number]) {
+export function celdaMedida(f: FilaCaja, m: MedidaTarjeta) {
   // Una caja sin sensor de CO₂ deja esa celda vacía: ni cifra ni «sin dato».
-  if (m.magnitud === "co2" && !llevaCo2(f.estado)) return null;
+  if (!llevaMagnitud(f.estado, m.magnitud)) return null;
   // Una caja que no responde enseña una raya, no su última cifra como si fuera de ahora.
   const viva = f.conexion === "conectada" && f.estado !== null;
   return (
@@ -154,8 +148,8 @@ function celdaAlertas(f: FilaCaja) {
  * `conZona`, una columna con la zona de cada una (cuando la lista no va agrupada por zona).
  */
 export function CajasCompactas({ titulo, cajas, conZona = false }: { titulo: string; cajas: readonly FilaCaja[]; conZona?: boolean }) {
-  // La columna del CO₂ es de todas: sale si alguna caja lleva el sensor.
-  const medidas = cajas.length === 0 || cajas.some((f) => llevaCo2(f.estado)) ? MEDIDAS : MEDIDAS.filter((m) => m.magnitud !== "co2");
+  // La columna es de todas: sale si alguna caja lleva el sensor (el del CO₂ puede faltar).
+  const medidas = MEDIDAS_TARJETA.filter((m) => cajas.length === 0 || cajas.some((f) => llevaMagnitud(f.estado, m.magnitud)));
   const columnas: ColumnaTabla<FilaCaja>[] = [
     {
       id: "estado",

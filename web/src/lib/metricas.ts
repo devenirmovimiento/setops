@@ -8,18 +8,22 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import { alertasActivas } from "./alertas";
-import { controlDe, frescura, pospuestas, type FuenteVivo } from "./api-v1";
+import { frescura, pospuestas, valoresEnVivo, type FuenteVivo } from "./api-v1";
 import { db as dbCompartida } from "./db";
 import { listarEstaciones } from "./estaciones";
+import { CLAVES_MAGNITUD, REGISTRO_MAGNITUDES, type ClaveEnVivo, type MetricaMagnitud } from "./magnitudes";
 
 export const TIPO_METRICAS = "text/plain; version=0.0.4; charset=utf-8";
 
+/** Las de las magnitudes (src/lib/magnitudes.ts): su métrica, y la clave con la que se lee su valor. */
+const DE_MAGNITUDES = CLAVES_MAGNITUD.flatMap((c) => {
+  const { prometheus, api } = REGISTRO_MAGNITUDES[c];
+  return prometheus && api ? [{ clave: c as ClaveEnVivo, ...prometheus }] : [];
+});
+
 /** Todas son `gauge`. El orden es el de la salida. */
 export const METRICAS = {
-  setops_humedad_pct: "Humedad relativa de control, en %.",
-  setops_temperatura_c: "Temperatura de control, en grados Celsius.",
-  setops_co2_ppm: "CO2 de control, en ppm.",
-  setops_vpd_kpa: "Déficit de presión de vapor, en kPa.",
+  ...(Object.fromEntries(DE_MAGNITUDES.map((m) => [m.nombre, m.ayuda])) as Record<MetricaMagnitud, string>),
   setops_conectada: "La estación responde (1) o no (0).",
   setops_actuador_encendido: "El actuador está encendido (1) o apagado (0).",
   setops_alertas_activas: "Alertas activas de la estación.",
@@ -27,7 +31,7 @@ export const METRICAS = {
   setops_wifi_rssi_dbm: "Señal WiFi de la estación, en dBm.",
   setops_uptime_segundos: "Tiempo en marcha de la placa, en segundos.",
   setops_edad_dato_segundos: "Segundos desde la última respuesta de la estación.",
-} as const;
+};
 
 export type NombreMetrica = keyof typeof METRICAS;
 
@@ -82,11 +86,8 @@ export function muestrasDeEstaciones(
 
     const estado = conexion === "conectada" ? (vivo?.estado ?? null) : null;
     if (!estado) continue;
-    const control = controlDe(estado);
-    anotar("setops_humedad_pct", control.humedad_pct);
-    anotar("setops_temperatura_c", control.temperatura_c);
-    anotar("setops_co2_ppm", control.co2_ppm);
-    anotar("setops_vpd_kpa", control.vpd_kpa);
+    const valores = valoresEnVivo(estado);
+    for (const { clave, nombre } of DE_MAGNITUDES) anotar(nombre, valores[clave]);
     anotar("setops_wifi_rssi_dbm", estado.wifi_rssi_dbm);
     anotar("setops_uptime_segundos", estado.uptime_s);
     for (const [actuador, a] of Object.entries(estado.actuadores)) {

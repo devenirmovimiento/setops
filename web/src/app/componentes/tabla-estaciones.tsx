@@ -8,9 +8,9 @@
 // estilos/componentes/tabla-estaciones.css. Se enseña en /referencia/componentes/tabla-datos.
 
 import { ESTADOS_RESUMEN } from "@/lib/inicio";
-import { llevaCo2 } from "@/lib/piezas-caja";
+import { MEDIDAS_TARJETA, llevaMagnitud, type MedidaTarjeta } from "@/lib/magnitudes";
 import { aplicarTabla, leerEstadoTabla, type OpcionesTabla, type ParametrosPagina } from "@/lib/tabla";
-import { Celda, MEDIDAS, celdaCultivos, celdaEstado, celdaMedida, type FilaCaja } from "./cajas-compactas";
+import { Celda, celdaCultivos, celdaEstado, celdaMedida, type FilaCaja } from "./cajas-compactas";
 import Link from "./enlace";
 import { Fecha } from "./fecha";
 import { BarraSeleccion, CasillaCaja, SeleccionCajas } from "./seleccion-cajas";
@@ -33,8 +33,8 @@ const PESO = new Map(ESTADOS_RESUMEN.map((e, i) => [e.id, i]));
 const enMayuscula = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** La cifra que se ve: la de una caja que contesta y lleva ese sensor. Lo demás va al final al ordenar. */
-function valorMedida(f: FilaEstacion, m: (typeof MEDIDAS)[number]): number | null {
-  if (f.conexion !== "conectada" || !f.estado || (m.magnitud === "co2" && !llevaCo2(f.estado))) return null;
+function valorMedida(f: FilaEstacion, m: MedidaTarjeta): number | null {
+  if (f.conexion !== "conectada" || !f.estado || !llevaMagnitud(f.estado, m.magnitud)) return null;
   return f.estado.control[m.campo];
 }
 
@@ -68,7 +68,7 @@ function columnasDe({ conZonas, ahora_s, zonaHoraria }: { conZonas: boolean; aho
           },
         ]
       : []),
-    ...MEDIDAS.map((m) => ({
+    ...MEDIDAS_TARJETA.map((m) => ({
       id: m.magnitud,
       titulo: m.titulo,
       sinEtiqueta: true,

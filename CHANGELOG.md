@@ -9,6 +9,11 @@ publica: [docs/publicar.md](docs/publicar.md).
 
 ## Sin publicar
 
+- (web) **Una caja sin sonda del sustrato ya no sale con su línea vacía en «Gráficas».** Como con
+  el CO₂: si la caja no lleva el sensor y no hay datos de cuando lo llevara, no aparece en esa
+  gráfica, y si no lo lleva ninguna, lo dice. Por dentro, todas las magnitudes salen ahora de un
+  registro único (`web/src/lib/magnitudes.ts`), para que añadir un sensor no obligue a tocar veinte
+  archivos; los CSV, las métricas, `/api/v1` y las entidades de Home Assistant son los mismos.
 - (web) **Cada fase de una receta dice qué papel tiene, se llame como se llame.** Arranque,
   crecimiento, producción, reposo o final: se elige en el editor de recetas (con una propuesta por
   su sitio y el tipo de cultivo) y de ahí salen la columna del tablero por fase, la cuenta de la

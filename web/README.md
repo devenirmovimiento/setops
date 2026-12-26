@@ -3936,6 +3936,48 @@ puntero, el arrastre y la descarga), y cada una conserva su alternativa accesibl
 resumen en texto por caja y una tabla desplegable con la media de cada hora, cada día o
 cada mes, según lo largo del tramo.
 
+### Cómo añadir una magnitud
+
+Todo lo que la web mide o calcula de una caja (humedad, temperatura, CO₂, VPD, punto de rocío,
+sustrato, micelio) tiene una entrada en `REGISTRO_MAGNITUDES` (`src/lib/magnitudes.ts`): nombre,
+unidad, decimales, color, columna de la base, consigna, rango plausible, sensor del que depende y
+cómo se llama en los CSV, en Prometheus, en `/api/v1` y en Home Assistant. De ahí salen el
+histórico y sus resúmenes por hora, el explorador, las tarjetas, las condiciones de las reglas,
+las alertas de consigna, las exportaciones y las integraciones: no hay que tocar esos módulos, y
+`tests/magnitudes.test.ts` falla si alguno vuelve a llevar su lista escrita a mano. Para añadir una:
+
+1. **Contrato y firmware**: el dato en `GET /api/estado`, con su capacidad si el sensor es
+   opcional, en [`docs/api.md`](../docs/api.md), y sus tipos en `src/lib/api-estacion/tipos.ts`.
+2. **Registro**: la entrada, al final. Con `csv.alFinal: true`: una columna nueva va detrás de las
+   que había, para no mover las de quien lee el CSV por posición. `prometheus`, `api`,
+   `homeAssistant`, `regla` o `tarjeta` a `null` si no sale ahí (sin métrica o sin valor en vivo,
+   se apunta el motivo en `tests/magnitudes.test.ts`). `tarjeta` es solo para las que tienen consigna.
+3. **Migración** (`src/lib/db/migraciones.ts`): la columna en `lecturas` y `<columna>_media`,
+   `_min`, `_max` y `_n` en `lecturas_hora`; con consigna, también las suyas (`_media` y `_n`).
+   Una magnitud calculada no lleva columna (`columna: null`) ni migración.
+4. **Lo que es distinto en cada una**, que TypeScript pide por su clave: cómo se lee del estado
+   (`medidasDe`, en el registro) o cómo se calcula (`CALCULADAS` en `src/lib/explorador.ts` y
+   `valoresEnVivo` en `src/lib/api-v1.ts`; en las reglas, `clasificar` de `src/lib/reglas.ts`) y,
+   con consigna, de qué campos sale (`LIMITES`, en el registro) y sus umbrales de tendencia y de
+   escala (`src/lib/medida.ts`).
+5. **Sensor nuevo**: su `id` en `SensorMagnitud` y si la caja lo lleva, en `LLEVA` de
+   `src/lib/home-assistant.ts` y `equiposDeEstaciones` (`src/lib/integraciones.ts`). Si en
+   `/api/v1` va en un grupo propio (como `sustrato`), el grupo en `sensoresOpcionalesDe`
+   (`src/lib/api-v1.ts`) y en [`docs/api-web.md`](../docs/api-web.md).
+6. **Color**: si lo tiene, `serie-<tono>` en `src/lib/paleta.ts`, `npm run paleta` y su clase de
+   tono en `estilos/componentes/graficas.css`. Sin él (`color: null`), va en tinta.
+7. **Simulador** (`simulador/`): que dé el dato, para la demo y las pruebas.
+8. **Dónde se ve**: el explorador la ofrece sola. Una gráfica propia en «Histórico», el mapa de
+   calor y la distribución (`MAGNITUDES_PATRON` en `src/lib/patrones.ts`) o una alerta que no sea
+   de consigna se añaden a mano.
+9. **Instantáneas**: `npx vitest run magnitudes-salidas -u` y mirar que el diff de
+   `tests/instantaneas/magnitudes/` solo añada (la columna, la métrica, la entidad): lo que ya
+   estaba es un contrato con quien lo lee.
+
+Una magnitud no sale en una caja que no lleva su sensor (`llevaMagnitud`: la caja dice
+`instalado: false`, o el grupo de un sensor opcional no viene en su estado), salvo en un periodo
+con datos de cuando lo llevaba (`estacionConMagnitud`, `src/lib/co2-historico.ts`).
+
 ### Línea de vida de un cultivo
 
 La pestaña «Rendimiento y clima» de un cultivo (`/cultivos/<id>/rendimiento`) empieza por su
@@ -5204,6 +5246,7 @@ vuelve a crear; las demás estaciones no se tocan. Mejor usarla con una base apa
 | `src/lib/recolector.ts` | Sondeo de las estaciones, estado en vivo, desconexión y avisos |
 | `src/lib/turnos-sondeo.ts` | Cuántas estaciones se sondean a la vez y su reparto por el periodo |
 | `src/lib/historico.ts` | Lecturas por minuto y resúmenes por hora: guardarlos y leerlos agregados por rango, y la caché del panel |
+| `src/lib/magnitudes.ts` | Registro único de magnitudes: nombre, unidad, color, columnas, consigna, sensor y nombres en los CSV, Prometheus, `/api/v1` y Home Assistant (ver «Cómo añadir una magnitud») |
 | `src/lib/ajustes-en-cache.ts` | Ajustes de la instalación del panel, guardados un minuto por estación para no pedirlos a la placa en cada refresco |
 | `src/lib/clave-caja.ts`, `src/lib/api-estacion/clave.ts` | La contraseña de la caja: si la tiene (caché de un minuto de su `/api/info`), y cambiarla o quitarla con `PUT /api/clave` poniendo al día lo que la web guarda de ella |
 | `src/lib/refresco.ts` | Qué dice el indicador de refresco: al día (en vivo o cada 5 s), en pausa o sin respuesta, con la hora de los datos |

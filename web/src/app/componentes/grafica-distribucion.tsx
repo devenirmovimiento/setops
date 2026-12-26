@@ -7,6 +7,7 @@
 // con el porcentaje de cada intervalo.
 
 import { MAGNITUDES, type IdMagnitud } from "@/lib/explorador";
+import { esClaveMagnitud, tonoDe } from "@/lib/magnitudes";
 import {
   bordeIntervalo,
   formatoNumero,
@@ -42,9 +43,6 @@ interface Props {
 /** Arriba, sitio para los rótulos de la mediana y los percentiles; abajo, para los valores. */
 const MARGENES_DISTRIBUCION = { arr: 30, aba: 28 };
 
-/** Clase de tono de cada magnitud (las de `.grafica.hr`… en estilos/componentes/graficas.css). */
-const TONO: Partial<Record<IdMagnitud, string>> = { humedad: "hr", temperatura: "temp", co2: "co2", vpd: "vpd" };
-
 /** Techo redondo para el eje de porcentajes. */
 function techo(pct: number): number {
   for (const t of [1, 2, 5, 10, 20, 25, 40, 50, 75, 100]) if (pct <= t) return t;
@@ -54,6 +52,7 @@ function techo(pct: number): number {
 export function GraficaDistribucion(props: Props) {
   const { id, titulo, magnitud, cifras, barras, intervalos, franja } = props;
   const mag = MAGNITUDES[magnitud];
+  const tono = esClaveMagnitud(magnitud) ? tonoDe(magnitud) : undefined;
   const conDatos = cifras.minutos > 0 && intervalos !== null;
   const idResumen = `resumen-${id}`;
   const geo = geometria({ margenes: MARGENES_DISTRIBUCION });
@@ -170,7 +169,7 @@ export function GraficaDistribucion(props: Props) {
 
   return (
     <MarcoGrafica
-      className={["grafica-distribucion", TONO[magnitud]].filter(Boolean).join(" ")}
+      className={["grafica-distribucion", tono].filter(Boolean).join(" ")}
       data-magnitud={magnitud}
       data-grafica={id}
       data-grafica-distribucion

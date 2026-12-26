@@ -1,0 +1,407 @@
+[
+  {
+    "dispositivo": {
+      "id": "setops_021fec00a8ff",
+      "nombre": "caja1",
+      "mac": "02:1F:EC:00:A8:FF",
+      "estacionId": 1
+    },
+    "ruta": "/api/v1/estaciones/1",
+    "intervalo": 30,
+    "entidades": [
+      {
+        "dominio": "sensor",
+        "nombre": "temperatura",
+        "valor": "value_json.control.temperatura_c",
+        "disponible": "value_json.conexion == 'conectada' and value_json.control.temperatura_c is not none",
+        "unidad": "°C",
+        "clase": "temperature",
+        "estado": "measurement",
+        "nombreCompleto": "caja1 temperatura",
+        "unique_id": "setops_021fec00a8ff_temperatura"
+      },
+      {
+        "dominio": "sensor",
+        "nombre": "humedad",
+        "valor": "value_json.control.humedad_pct",
+        "disponible": "value_json.conexion == 'conectada' and value_json.control.humedad_pct is not none",
+        "unidad": "%",
+        "clase": "humidity",
+        "estado": "measurement",
+        "nombreCompleto": "caja1 humedad",
+        "unique_id": "setops_021fec00a8ff_humedad"
+      },
+      {
+        "dominio": "sensor",
+        "nombre": "CO2",
+        "valor": "value_json.control.co2_ppm",
+        "disponible": "value_json.conexion == 'conectada' and value_json.control.co2_ppm is not none",
+        "unidad": "ppm",
+        "clase": "carbon_dioxide",
+        "estado": "measurement",
+        "nombreCompleto": "caja1 CO2",
+        "unique_id": "setops_021fec00a8ff_co2"
+      },
+      {
+        "dominio": "sensor",
+        "nombre": "VPD",
+        "valor": "value_json.control.vpd_kpa",
+        "disponible": "value_json.conexion == 'conectada' and value_json.control.vpd_kpa is not none",
+        "unidad": "kPa",
+        "clase": "pressure",
+        "estado": "measurement",
+        "nombreCompleto": "caja1 VPD",
+        "unique_id": "setops_021fec00a8ff_vpd"
+      },
+      {
+        "dominio": "sensor",
+        "nombre": "punto de rocío",
+        "valor": "value_json.control.punto_rocio_c",
+        "disponible": "value_json.conexion == 'conectada' and value_json.control.punto_rocio_c is not none",
+        "unidad": "°C",
+        "clase": "temperature",
+        "estado": "measurement",
+        "nombreCompleto": "caja1 punto de rocío",
+        "unique_id": "setops_021fec00a8ff_punto_rocio"
+      },
+      {
+        "dominio": "sensor",
+        "nombre": "temperatura del sustrato",
+        "valor": "value_json.sustrato.temperatura_c",
+        "disponible": "value_json.conexion == 'conectada' and value_json.sustrato is not none and value_json.sustrato.temperatura_c is not none",
+        "unidad": "°C",
+        "clase": "temperature",
+        "estado": "measurement",
+        "nombreCompleto": "caja1 temperatura del sustrato",
+        "unique_id": "setops_021fec00a8ff_sustrato"
+      },
+      {
+        "dominio": "sensor",
+        "nombre": "alertas activas",
+        "valor": "value_json.alertas_activas | count",
+        "estado": "measurement",
+        "nombreCompleto": "caja1 alertas activas",
+        "unique_id": "setops_021fec00a8ff_alertas"
+      },
+      {
+        "dominio": "sensor",
+        "nombre": "cultivo",
+        "valor": "value_json.cultivo.nombre if value_json.cultivo else 'Sin cultivo'",
+        "nombreCompleto": "caja1 cultivo",
+        "unique_id": "setops_021fec00a8ff_cultivo"
+      },
+      {
+        "dominio": "sensor",
+        "nombre": "fase",
+        "valor": "value_json.cultivo.fase.nombre if value_json.cultivo else 'Sin cultivo'",
+        "nombreCompleto": "caja1 fase",
+        "unique_id": "setops_021fec00a8ff_fase"
+      },
+      {
+        "dominio": "sensor",
+        "nombre": "día del cultivo",
+        "valor": "value_json.cultivo.dia",
+        "disponible": "value_json.cultivo is not none",
+        "unidad": "d",
+        "clase": "duration",
+        "nombreCompleto": "caja1 día del cultivo",
+        "unique_id": "setops_021fec00a8ff_dia_cultivo"
+      },
+      {
+        "dominio": "sensor",
+        "nombre": "próximo cambio de fase",
+        "valor": "value_json.cultivo.siguiente_fase.cuando",
+        "disponible": "value_json.cultivo is not none and value_json.cultivo.siguiente_fase is not none",
+        "clase": "timestamp",
+        "nombreCompleto": "caja1 próximo cambio de fase",
+        "unique_id": "setops_021fec00a8ff_proximo_cambio_fase"
+      },
+      {
+        "dominio": "binary_sensor",
+        "nombre": "conectada",
+        "valor": "value_json.conexion == 'conectada'",
+        "clase": "connectivity",
+        "nombreCompleto": "caja1 conectada",
+        "unique_id": "setops_021fec00a8ff_conectada"
+      },
+      {
+        "dominio": "binary_sensor",
+        "nombre": "atomizador A",
+        "valor": "value_json.actuadores.atomizador_a.encendido",
+        "disponible": "value_json.conexion == 'conectada' and value_json.actuadores.atomizador_a is defined",
+        "clase": "running",
+        "nombreCompleto": "caja1 atomizador A",
+        "unique_id": "setops_021fec00a8ff_atomizador_a"
+      },
+      {
+        "dominio": "binary_sensor",
+        "nombre": "atomizador B",
+        "valor": "value_json.actuadores.atomizador_b.encendido",
+        "disponible": "value_json.conexion == 'conectada' and value_json.actuadores.atomizador_b is defined",
+        "clase": "running",
+        "nombreCompleto": "caja1 atomizador B",
+        "unique_id": "setops_021fec00a8ff_atomizador_b"
+      },
+      {
+        "dominio": "binary_sensor",
+        "nombre": "ventilador",
+        "valor": "value_json.actuadores.ventilador.encendido",
+        "disponible": "value_json.conexion == 'conectada' and value_json.actuadores.ventilador is defined",
+        "clase": "running",
+        "nombreCompleto": "caja1 ventilador",
+        "unique_id": "setops_021fec00a8ff_ventilador"
+      },
+      {
+        "dominio": "binary_sensor",
+        "nombre": "calentador",
+        "valor": "value_json.actuadores.calentador.encendido",
+        "disponible": "value_json.conexion == 'conectada' and value_json.actuadores.calentador is defined",
+        "clase": "running",
+        "nombreCompleto": "caja1 calentador",
+        "unique_id": "setops_021fec00a8ff_calentador"
+      }
+    ]
+  },
+  {
+    "dispositivo": {
+      "id": "setops_0252061e4ecd",
+      "nombre": "caja2",
+      "mac": "02:52:06:1E:4E:CD",
+      "estacionId": 2
+    },
+    "ruta": "/api/v1/estaciones/2",
+    "intervalo": 30,
+    "entidades": [
+      {
+        "dominio": "sensor",
+        "nombre": "temperatura",
+        "valor": "value_json.control.temperatura_c",
+        "disponible": "value_json.conexion == 'conectada' and value_json.control.temperatura_c is not none",
+        "unidad": "°C",
+        "clase": "temperature",
+        "estado": "measurement",
+        "nombreCompleto": "caja2 temperatura",
+        "unique_id": "setops_0252061e4ecd_temperatura"
+      },
+      {
+        "dominio": "sensor",
+        "nombre": "humedad",
+        "valor": "value_json.control.humedad_pct",
+        "disponible": "value_json.conexion == 'conectada' and value_json.control.humedad_pct is not none",
+        "unidad": "%",
+        "clase": "humidity",
+        "estado": "measurement",
+        "nombreCompleto": "caja2 humedad",
+        "unique_id": "setops_0252061e4ecd_humedad"
+      },
+      {
+        "dominio": "sensor",
+        "nombre": "VPD",
+        "valor": "value_json.control.vpd_kpa",
+        "disponible": "value_json.conexion == 'conectada' and value_json.control.vpd_kpa is not none",
+        "unidad": "kPa",
+        "clase": "pressure",
+        "estado": "measurement",
+        "nombreCompleto": "caja2 VPD",
+        "unique_id": "setops_0252061e4ecd_vpd"
+      },
+      {
+        "dominio": "sensor",
+        "nombre": "punto de rocío",
+        "valor": "value_json.control.punto_rocio_c",
+        "disponible": "value_json.conexion == 'conectada' and value_json.control.punto_rocio_c is not none",
+        "unidad": "°C",
+        "clase": "temperature",
+        "estado": "measurement",
+        "nombreCompleto": "caja2 punto de rocío",
+        "unique_id": "setops_0252061e4ecd_punto_rocio"
+      },
+      {
+        "dominio": "sensor",
+        "nombre": "alertas activas",
+        "valor": "value_json.alertas_activas | count",
+        "estado": "measurement",
+        "nombreCompleto": "caja2 alertas activas",
+        "unique_id": "setops_0252061e4ecd_alertas"
+      },
+      {
+        "dominio": "sensor",
+        "nombre": "cultivo",
+        "valor": "value_json.cultivo.nombre if value_json.cultivo else 'Sin cultivo'",
+        "nombreCompleto": "caja2 cultivo",
+        "unique_id": "setops_0252061e4ecd_cultivo"
+      },
+      {
+        "dominio": "sensor",
+        "nombre": "fase",
+        "valor": "value_json.cultivo.fase.nombre if value_json.cultivo else 'Sin cultivo'",
+        "nombreCompleto": "caja2 fase",
+        "unique_id": "setops_0252061e4ecd_fase"
+      },
+      {
+        "dominio": "sensor",
+        "nombre": "día del cultivo",
+        "valor": "value_json.cultivo.dia",
+        "disponible": "value_json.cultivo is not none",
+        "unidad": "d",
+        "clase": "duration",
+        "nombreCompleto": "caja2 día del cultivo",
+        "unique_id": "setops_0252061e4ecd_dia_cultivo"
+      },
+      {
+        "dominio": "sensor",
+        "nombre": "próximo cambio de fase",
+        "valor": "value_json.cultivo.siguiente_fase.cuando",
+        "disponible": "value_json.cultivo is not none and value_json.cultivo.siguiente_fase is not none",
+        "clase": "timestamp",
+        "nombreCompleto": "caja2 próximo cambio de fase",
+        "unique_id": "setops_0252061e4ecd_proximo_cambio_fase"
+      },
+      {
+        "dominio": "binary_sensor",
+        "nombre": "conectada",
+        "valor": "value_json.conexion == 'conectada'",
+        "clase": "connectivity",
+        "nombreCompleto": "caja2 conectada",
+        "unique_id": "setops_0252061e4ecd_conectada"
+      },
+      {
+        "dominio": "binary_sensor",
+        "nombre": "atomizador A",
+        "valor": "value_json.actuadores.atomizador_a.encendido",
+        "disponible": "value_json.conexion == 'conectada' and value_json.actuadores.atomizador_a is defined",
+        "clase": "running",
+        "nombreCompleto": "caja2 atomizador A",
+        "unique_id": "setops_0252061e4ecd_atomizador_a"
+      },
+      {
+        "dominio": "binary_sensor",
+        "nombre": "atomizador B",
+        "valor": "value_json.actuadores.atomizador_b.encendido",
+        "disponible": "value_json.conexion == 'conectada' and value_json.actuadores.atomizador_b is defined",
+        "clase": "running",
+        "nombreCompleto": "caja2 atomizador B",
+        "unique_id": "setops_0252061e4ecd_atomizador_b"
+      },
+      {
+        "dominio": "binary_sensor",
+        "nombre": "ventilador",
+        "valor": "value_json.actuadores.ventilador.encendido",
+        "disponible": "value_json.conexion == 'conectada' and value_json.actuadores.ventilador is defined",
+        "clase": "running",
+        "nombreCompleto": "caja2 ventilador",
+        "unique_id": "setops_0252061e4ecd_ventilador"
+      },
+      {
+        "dominio": "binary_sensor",
+        "nombre": "calentador",
+        "valor": "value_json.actuadores.calentador.encendido",
+        "disponible": "value_json.conexion == 'conectada' and value_json.actuadores.calentador is defined",
+        "clase": "running",
+        "nombreCompleto": "caja2 calentador",
+        "unique_id": "setops_0252061e4ecd_calentador"
+      }
+    ]
+  },
+  {
+    "dispositivo": {
+      "id": "setops",
+      "nombre": "SetOps"
+    },
+    "ruta": "/api/v1/resumen",
+    "intervalo": 60,
+    "entidades": [
+      {
+        "dominio": "sensor",
+        "nombre": "cajas conectadas",
+        "valor": "value_json.estaciones.conectadas",
+        "estado": "measurement",
+        "nombreCompleto": "SetOps cajas conectadas",
+        "unique_id": "setops_cajas_conectadas"
+      },
+      {
+        "dominio": "sensor",
+        "nombre": "tareas vencidas",
+        "valor": "value_json.tareas.vencidas",
+        "estado": "measurement",
+        "nombreCompleto": "SetOps tareas vencidas",
+        "unique_id": "setops_tareas_vencidas"
+      },
+      {
+        "dominio": "sensor",
+        "nombre": "tareas para hoy",
+        "valor": "value_json.tareas.hoy",
+        "estado": "measurement",
+        "nombreCompleto": "SetOps tareas para hoy",
+        "unique_id": "setops_tareas_hoy"
+      },
+      {
+        "dominio": "sensor",
+        "nombre": "cultivos en curso",
+        "valor": "value_json.cultivos_en_curso",
+        "estado": "measurement",
+        "nombreCompleto": "SetOps cultivos en curso",
+        "unique_id": "setops_cultivos_en_curso"
+      },
+      {
+        "dominio": "sensor",
+        "nombre": "próximo cambio de fase",
+        "valor": "value_json.proximo_cambio_fase.cuando",
+        "disponible": "value_json.proximo_cambio_fase is not none",
+        "clase": "timestamp",
+        "nombreCompleto": "SetOps próximo cambio de fase",
+        "unique_id": "setops_proximo_cambio_fase"
+      }
+    ]
+  },
+  {
+    "dispositivo": {
+      "id": "setops",
+      "nombre": "SetOps"
+    },
+    "ruta": "/api/v1/alertas",
+    "intervalo": 60,
+    "entidades": [
+      {
+        "dominio": "sensor",
+        "nombre": "alertas activas",
+        "valor": "value_json.resumen.activas",
+        "estado": "measurement",
+        "atributos": [
+          "alertas"
+        ],
+        "nombreCompleto": "SetOps alertas activas",
+        "unique_id": "setops_alertas_activas"
+      },
+      {
+        "dominio": "binary_sensor",
+        "nombre": "alerta grave",
+        "valor": "value_json.resumen.graves > 0",
+        "clase": "problem",
+        "nombreCompleto": "SetOps alerta grave",
+        "unique_id": "setops_alerta_grave"
+      }
+    ]
+  },
+  {
+    "dispositivo": {
+      "id": "setops",
+      "nombre": "SetOps"
+    },
+    "ruta": "/api/v1/tareas",
+    "intervalo": 60,
+    "entidades": [
+      {
+        "dominio": "sensor",
+        "nombre": "tareas pendientes",
+        "valor": "value_json.resumen.pendientes",
+        "estado": "measurement",
+        "atributos": [
+          "tareas"
+        ],
+        "nombreCompleto": "SetOps tareas pendientes",
+        "unique_id": "setops_tareas_pendientes"
+      }
+    ]
+  }
+]

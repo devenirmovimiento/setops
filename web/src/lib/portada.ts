@@ -5,10 +5,12 @@
 import { regula } from "./api-estacion/consignas";
 import type { Consignas } from "./api-estacion/tipos";
 import type { PuntoSerie } from "./grafica";
+import { REGISTRO_MAGNITUDES, limitesConsigna, type ClaveRegulada } from "./magnitudes";
 
 export type FrenteConsigna = "en consigna" | "por debajo" | "por encima";
 
-export type Magnitud = "humedad" | "co2" | "temperatura";
+/** Las que tienen consigna (src/lib/magnitudes.ts). */
+export type Magnitud = ClaveRegulada;
 
 /**
  * Dónde está un valor respecto a su consigna: HR y temperatura frente a la franja
@@ -22,11 +24,9 @@ export function frenteConsigna(
   consignas: Consignas | null | undefined,
 ): FrenteConsigna | null {
   if (valor === null || !consignas || !regula(consignas, magnitud)) return null;
-  if (magnitud === "co2") return valor > consignas.co2.maximo_ppm ? "por encima" : "en consigna";
-  const { objetivo, banda } =
-    magnitud === "humedad"
-      ? { objetivo: consignas.humedad.objetivo_pct, banda: consignas.humedad.banda_pct }
-      : { objetivo: consignas.temperatura.objetivo_c, banda: consignas.temperatura.banda_c };
+  const limites = limitesConsigna(magnitud, consignas);
+  if (limites.tipo === "maximo") return valor > limites.maximo ? "por encima" : "en consigna";
+  const { objetivo, banda } = limites;
   if (valor < objetivo - banda) return "por debajo";
   if (valor > objetivo + banda) return "por encima";
   return "en consigna";
@@ -42,11 +42,12 @@ function num(v: number): string {
  */
 export function objetivoMedida(magnitud: Magnitud, consignas: Consignas | null | undefined): string | null {
   if (!consignas) return null;
+  const limites = limitesConsigna(magnitud, consignas);
+  const { unidad } = REGISTRO_MAGNITUDES[magnitud];
   // Con su lazo apagado, la medida es solo informativa.
-  if (!regula(consignas, magnitud)) return magnitud === "co2" ? "sin límite" : "sin regular";
-  if (magnitud === "co2") return `máx. ${num(consignas.co2.maximo_ppm)} ppm`;
-  if (magnitud === "humedad") return `objetivo ${num(consignas.humedad.objetivo_pct)} ± ${num(consignas.humedad.banda_pct)} %`;
-  return `objetivo ${num(consignas.temperatura.objetivo_c)} ± ${num(consignas.temperatura.banda_c)} °C`;
+  if (!regula(consignas, magnitud)) return limites.tipo === "maximo" ? "sin límite" : "sin regular";
+  if (limites.tipo === "maximo") return `máx. ${num(limites.maximo)} ${unidad}`;
+  return `objetivo ${num(limites.objetivo)} ± ${num(limites.banda)} ${unidad}`;
 }
 
 function cuenta(n: number, singular: string, plural: string): string {

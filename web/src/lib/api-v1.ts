@@ -8,12 +8,13 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import { alertasActivas, estaPospuesta, type Alerta } from "./alertas";
-import { temperaturaSustrato, type Consignas, type EstadoActuador, type EstadoEstacion } from "./api-estacion/tipos";
+import { type Consignas, type EstadoActuador, type EstadoEstacion } from "./api-estacion/tipos";
 import { cultivosEnCurso, diasTranscurridos, type CultivoConTotales } from "./cultivos";
 import { db as dbCompartida } from "./db";
 import { buscarEstacion, listarEstaciones, type Estacion } from "./estaciones";
 import { listarZonas, type Zona } from "./zonas";
 import { esRangoHistorico, leerHistorico, RANGOS_HISTORICO, type PuntoHistorico, type RangoHistorico } from "./historico";
+import { CLAVES_INTEGRACION, definicion, medidasDe, type CampoControl, type CampoResumen, type ClaveCalculada, type ClaveEnVivo } from "./magnitudes";
 import { listarProgramaciones } from "./programaciones";
 import { puntoRocio_c, vpd_kPa } from "./psicrometria";
 import { etiquetaFase, faseDelCultivo } from "./recetas";
@@ -52,16 +53,33 @@ export function frescura(vivo: EstadoVivo | undefined, ahora: number) {
   };
 }
 
-export function controlDe(estado: EstadoEstacion | null) {
-  const t = estado?.control.temperatura_c ?? null;
-  const hr = estado?.control.humedad_pct ?? null;
-  return {
-    temperatura_c: t,
-    humedad_pct: hr,
-    co2_ppm: estado?.control.co2_ppm ?? null,
-    vpd_kpa: redondear(vpd_kPa(t, hr), 3),
-    punto_rocio_c: redondear(puntoRocio_c(t, hr), 2),
-  };
+/** El valor de ahora de cada magnitud, con los decimales de la API; `null` si no se sabe. */
+export function valoresEnVivo(estado: EstadoEstacion | null): Record<ClaveEnVivo, number | null> {
+  const medidas = estado ? medidasDe(estado) : null;
+  const t = medidas?.temperatura ?? null;
+  const hr = medidas?.humedad ?? null;
+  const valores: Record<ClaveCalculada & ClaveEnVivo, number | null> = { vpd: vpd_kPa(t, hr), rocio: puntoRocio_c(t, hr) };
+  return Object.fromEntries(
+    CLAVES_INTEGRACION.flatMap((c) => {
+      const { api } = definicion(c);
+      if (!api) return [];
+      const v = { ...medidas, ...valores }[c as ClaveEnVivo] ?? null;
+      return [[c, api.decimales === undefined ? v : redondear(v, api.decimales)]];
+    }),
+  ) as Record<ClaveEnVivo, number | null>;
+}
+
+/** Los campos del grupo `control`; con `soloResumen`, los que van también en la lista de estaciones. */
+function controlDe(estado: EstadoEstacion | null, soloResumen: true): Record<CampoResumen, number | null>;
+function controlDe(estado: EstadoEstacion | null): Record<CampoControl, number | null>;
+function controlDe(estado: EstadoEstacion | null, soloResumen = false): Record<string, number | null> {
+  const valores = valoresEnVivo(estado);
+  return Object.fromEntries(
+    CLAVES_INTEGRACION.flatMap((c) => {
+      const { api } = definicion(c);
+      return api?.grupo === "control" && (api.enResumen || !soloResumen) ? [[api.campo, valores[c as ClaveEnVivo]]] : [];
+    }),
+  );
 }
 
 function actuadorDe(a: EstadoActuador) {
@@ -154,7 +172,7 @@ function sensoresOpcionalesDe(estado: EstadoEstacion | null) {
   const s = estado?.sensores.sustrato;
   const d = estado?.sensores.deposito;
   return {
-    sustrato: s ? { ok: s.ok, temperatura_c: temperaturaSustrato(estado) } : null,
+    sustrato: s ? { ok: s.ok, temperatura_c: valoresEnVivo(estado).sustrato } : null,
     deposito: d && d.instalado ? { ok: d.ok, sin_agua: d.ok === false } : null,
   };
 }
@@ -186,15 +204,11 @@ export function listaEstaciones(
       const estado = vivo?.estado ?? null;
       const cultivos = cultivosDe(e.id, ahora, db, zona);
       const cultivo = cultivoDe(cultivos);
-      const { vpd_kpa, temperatura_c, humedad_pct, co2_ppm } = controlDe(estado);
       return {
         ...identidad(e, zonas),
         ...frescura(vivo, ahora),
         resumen: {
-          temperatura_c,
-          humedad_pct,
-          co2_ppm,
-          vpd_kpa,
+          ...controlDe(estado, true),
           en_pausa: estado?.pausa?.activa ?? false,
           // Las pospuestas siguen contando en `alertas_activas` (el contrato de siempre);
           // `alertas_pospuestas` dice cuántas son, para quien quiera restarlas.

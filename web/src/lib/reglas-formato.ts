@@ -7,18 +7,30 @@
 // actuadores ni cambia consignas: el control vive en la placa y sus salvaguardas no se
 // rodean desde la web (AGENTS.md). No añadas acciones de control aquí.
 
+import { CLAVES_MAGNITUD, definicion, type ClaveConRegla } from "./magnitudes";
 import { TIPOS_TAREA, esTipoTarea, type TipoTarea } from "./tareas-formato";
 
 // ------------------------------------------------------------ condiciones
 
-export const MEDIDAS = {
-  humedad: { nombre: "Humedad", unidad: "%", decimales: 0, margen: 2, consigna: true, minimo: 0, maximo: 100 },
-  temperatura: { nombre: "Temperatura", unidad: "°C", decimales: 1, margen: 0.5, consigna: true, minimo: -20, maximo: 60 },
-  co2: { nombre: "CO₂", unidad: "ppm", decimales: 0, margen: 100, consigna: true, minimo: 0, maximo: 40000 },
-  vpd: { nombre: "VPD", unidad: "kPa", decimales: 2, margen: 0.05, consigna: false, minimo: 0, maximo: 10 },
-  sustrato: { nombre: "Temperatura del sustrato", unidad: "°C", decimales: 1, margen: 0.5, consigna: false, minimo: -20, maximo: 80 },
-} as const;
-export type Medida = keyof typeof MEDIDAS;
+/** Una medida que se puede vigilar: su nombre y sus topes, del registro de magnitudes. */
+export interface DatosMedida {
+  nombre: string;
+  unidad: string;
+  decimales: number;
+  margen: number;
+  /** Tiene consigna: vale «fuera de consigna». */
+  consigna: boolean;
+  minimo: number;
+  maximo: number;
+}
+export type Medida = ClaveConRegla;
+
+export const MEDIDAS = Object.fromEntries(
+  CLAVES_MAGNITUD.flatMap((clave): [string, DatosMedida][] => {
+    const { regla, unidad, consigna, plausible } = definicion(clave);
+    return regla && plausible ? [[clave, { ...regla, unidad, consigna: consigna.tipo !== "ninguna", ...plausible }]] : [];
+  }),
+) as Record<Medida, DatosMedida>;
 
 export const COMPARACIONES = {
   mayor: "por encima de",

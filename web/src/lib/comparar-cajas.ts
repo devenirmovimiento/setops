@@ -4,6 +4,7 @@
 // indicadores de franja están en src/lib/medida.ts (`escalaFranjaComun`).
 
 import type { PuntoHistorico } from "./historico";
+import { REGISTRO_MAGNITUDES } from "./magnitudes";
 import type { Magnitud } from "./portada";
 
 export const MINIMO_CAJAS = 2;
@@ -64,13 +65,6 @@ export function elegirCajas(v: string | string[] | undefined, disponibles: reado
   return { ids: validos, aviso: null, porDefecto: false };
 }
 
-/** El campo del histórico de cada magnitud. */
-export const CAMPO_MAGNITUD = {
-  humedad: "humedad_pct",
-  co2: "co2_ppm",
-  temperatura: "temperatura_c",
-} as const satisfies Record<Magnitud, keyof PuntoHistorico>;
-
 /** Un punto de una caja en la gráfica: el minuto (su inicio, en s) y el valor. */
 export interface PuntoCaja {
   t: number;
@@ -82,10 +76,10 @@ export interface PuntoCaja {
  * `hasta_s`, en orden, con su valor (o `null` si ese minuto no lo midió).
  */
 export function serieUltimaHora(puntos: readonly PuntoHistorico[], magnitud: Magnitud, desde_s: number, hasta_s: number): PuntoCaja[] {
-  const campo = CAMPO_MAGNITUD[magnitud];
+  const campo = REGISTRO_MAGNITUDES[magnitud].columna;
   return puntos
     .filter((p) => p.t >= desde_s && p.t <= hasta_s)
-    .map((p) => ({ t: p.t, v: typeof p[campo] === "number" && Number.isFinite(p[campo]) ? (p[campo] as number) : null }))
+    .map((p) => ({ t: p.t, v: Number.isFinite(p[campo]) ? p[campo] : null }))
     .sort((a, b) => a.t - b.t);
 }
 
