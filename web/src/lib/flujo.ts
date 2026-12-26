@@ -28,6 +28,7 @@ import {
   textoCondicion,
   type Receta,
 } from "./recetas";
+import type { TipoCultivo } from "./tipo-cultivo";
 import { entrarEnNodo, type CambioDeFase } from "./transiciones";
 
 export type { CambioDeFase } from "./transiciones";
@@ -39,6 +40,8 @@ export interface CultivoEnFlujo {
   estacion_nombre: string;
   /** Lo escrito en su campo «especie», para su ilustración (el tablero de `/flujo`). */
   especie?: string;
+  /** Tipo de cultivo: con él se titulan las columnas del tablero. Sin él, seta. */
+  tipo?: TipoCultivo;
   /** Día del cultivo, desde 0. */
   dia: number;
   manda: boolean;
@@ -161,6 +164,7 @@ export function flujoDeCultivos(ahora_s: number, zona: string, db: DatabaseSync 
       estacion_id: c.estacion_id,
       estacion_nombre: c.estacion_nombre,
       especie: c.especie,
+      tipo: c.tipo,
       dia: diasTranscurridos(c.inicio, ahora_s, zona),
       manda: c.manda === 1,
       fase:

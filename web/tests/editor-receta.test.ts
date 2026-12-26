@@ -62,27 +62,42 @@ afterEach(() => {
   compartida.db = null;
 });
 
-const base = (): Borrador => ({ nombre: "Prueba", descripcion: "", fases: [{ nombre: "Incubación", perfil: INCUBACION, dias: 14, tareas: [] }], transiciones: [] });
+const base = (): Borrador => ({ nombre: "Prueba", descripcion: "", fases: [{ nombre: "Incubación", clase: "arranque", perfil: INCUBACION, dias: 14, tareas: [] }], transiciones: [] });
 const oleadas = (): Borrador => ({ nombre: "Mis oleadas", descripcion: "", fases: OLEADAS.fases, transiciones: OLEADAS.transiciones });
 
 describe("operaciones del editor", () => {
   it("añadir una fase después de otra la une por días; si ya sale por días, a mano", () => {
-    const una = anadirFase(base(), INCUBACION, 0, 6);
+    const una = anadirFase(base(), INCUBACION, 0, 6, "seta");
     expect(una.fases.map((f) => [f.nombre, f.dias])).toEqual([
       ["Incubación", 14],
       ["Fase 2", 7],
     ]);
     expect(una.transiciones).toEqual([{ desde: 0, a: 1, condicion: "dias", hito: null, max_vueltas: null, nombre: "" }]);
-    const dos = anadirFase(una, INCUBACION, 0, 6);
+    const dos = anadirFase(una, INCUBACION, 0, 6, "seta");
     expect(dos.fases[2].nombre).toBe("Fase 3");
     expect(dos.transiciones.map((t) => [t.desde, t.a, t.condicion])).toEqual([
       [0, 1, "dias"],
       [0, 2, "manual"],
     ]);
     // Sin fase de partida, suelta; con el máximo, nada.
-    expect(anadirFase(base(), INCUBACION, null, 6).transiciones).toEqual([]);
+    expect(anadirFase(base(), INCUBACION, null, 6, "seta").transiciones).toEqual([]);
     const lleno = base();
-    expect(anadirFase(lleno, INCUBACION, 0, 1)).toBe(lleno);
+    expect(anadirFase(lleno, INCUBACION, 0, 1, "seta")).toBe(lleno);
+  });
+
+  it("una fase nueva propone su clase por su sitio y el tipo, y se puede cambiar", () => {
+    const clases = (tipo: "seta" | "planta" | "propagacion") => {
+      let b = base();
+      for (let i = 0; i < 2; i++) b = anadirFase(b, INCUBACION, i, 6, tipo);
+      return b.fases.map((f) => f.clase);
+    };
+    expect(clases("seta")).toEqual(["arranque", "produccion", "produccion"]);
+    expect(clases("planta")).toEqual(["arranque", "crecimiento", "produccion"]);
+    expect(clases("propagacion")).toEqual(["arranque", "crecimiento", "crecimiento"]);
+    expect(cambiarFaseBorrador(base(), 0, { clase: "reposo" }).fases[0].clase).toBe("reposo");
+    // Lo que manda el editor llega con su clase; sin ella, la pone la validación.
+    expect(datosDeBorrador(cambiarFaseBorrador(base(), 0, { clase: "final" })).fases[0].clase).toBe("final");
+    expect(datosDeBorrador({ fases: [{ nombre: "A" }] }).fases[0].clase).toBeUndefined();
   });
 
   it("quitar una fase se lleva sus transiciones y renumera las demás", () => {
@@ -118,7 +133,7 @@ describe("operaciones del editor", () => {
 
   it("cambiar una transición a hito propone una cosecha; dejar de serlo olvida el hito", () => {
     const b = unirFases(base(), 0, 0);
-    const conDos = anadirFase(b, INCUBACION, 0, 6);
+    const conDos = anadirFase(b, INCUBACION, 0, 6, "seta");
     const hito = cambiarTransicion(conDos, 0, { condicion: "hito" });
     expect(hito.transiciones[0].hito).toEqual({ tipo: "cosecha", marca: null });
     const conMarca = cambiarTransicion(hito, 0, { hito: { marca: "primordios" } });
@@ -161,7 +176,7 @@ describe("guardar desde el editor", () => {
     const [guardada] = listarRecetasPropias(db);
     expect(guardada.transiciones).toEqual(OLEADAS.transiciones);
 
-    const lista = anadirFase(base(), "predefinido:girgola", 0, 6);
+    const lista = anadirFase(base(), "predefinido:girgola", 0, 6, "seta");
     lista.fases[1].dias = null;
     await guardarDesdeEditor(null, formulario({ receta: JSON.stringify({ ...lista, nombre: "Lista" }) }));
     expect(buscarReceta(`propia:2`, db)).toMatchObject({ nombre: "Lista", transiciones: [{ desde: 0, a: 1, condicion: "dias" }] });
@@ -173,7 +188,7 @@ describe("guardar desde el editor", () => {
   });
 
   it("devuelve el error de la validación, y no guarda nada", async () => {
-    const suelta = anadirFase(base(), INCUBACION, null, 6);
+    const suelta = anadirFase(base(), INCUBACION, null, 6, "seta");
     expect(await guardarDesdeEditor(null, formulario({ receta: JSON.stringify(suelta) }))).toMatchObject({
       ok: false,
       mensaje: "No se llega a la fase 2 («Fase 2») desde la primera fase: dale una entrada.",

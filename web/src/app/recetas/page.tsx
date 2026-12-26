@@ -49,7 +49,7 @@ import { Aviso } from "@/app/componentes/aviso";
 import { Tarjeta } from "@/app/componentes/tarjeta";
 import { IlustracionEspecie } from "../componentes/ilustracion";
 import { conRutaBase } from "@/lib/ruta-base";
-import { TIPO_POR_DEFECTO, nombreTipo } from "@/lib/tipo-cultivo";
+import { TIPO_POR_DEFECTO, nombreClase, nombreTipo } from "@/lib/tipo-cultivo";
 import { seEnsenaElTipo } from "../componentes/chip-tipo";
 
 export const dynamic = "force-dynamic";
@@ -73,6 +73,10 @@ function Fases({ receta, perfiles }: { receta: Receta; perfiles: Map<string, str
           <strong>{f.nombre}</strong>
           {f.dias === null ? `, ${hastaCuando(receta, i)}` : `, ${f.dias} ${f.dias === 1 ? "día" : "días"}`} ·{" "}
           {perfiles.get(f.perfil) ?? <span className="error">perfil borrado: corrige la fase</span>}
+          <span className="meta" data-clase={f.clase}>
+            {" "}
+            · clase «{nombreClase(receta.tipo, f.clase)}»
+          </span>
           {!lineal && salidasDe(receta, i).length > 0 ? (
             <ul className="salidas-receta" aria-label={`Salidas de «${f.nombre}»`}>
               {salidasDe(receta, i).map((t, j) => (
@@ -115,6 +119,7 @@ function valoresDe(r: Receta): ValoresReceta {
     tipo: r.tipo,
     fases: r.fases.map((f) => ({
       nombre: f.nombre,
+      clase: f.clase,
       perfil: f.perfil,
       dias: f.dias === null ? "" : String(f.dias),
       tareas: (f.tareas ?? []).map((t) => ({
@@ -243,7 +248,7 @@ export default async function Recetas({ searchParams }: { searchParams?: Promise
   const nueva: Borrador = {
     nombre: "",
     descripcion: "",
-    fases: [{ nombre: "Incubación", perfil: perfilInicial, dias: 14, tareas: [] }],
+    fases: [{ nombre: "Incubación", clase: "arranque", perfil: perfilInicial, dias: 14, tareas: [] }],
     transiciones: [],
   };
   const ruta = "/recetas";
@@ -279,6 +284,7 @@ export default async function Recetas({ searchParams }: { searchParams?: Promise
           <Plegable className="editar-receta" abierto={editar === String(id)} data-editar-receta={id} resumen="Editar">
             <EditorReceta
               id={id}
+              tipo={r.tipo}
               inicial={{ nombre: r.nombre, descripcion: r.descripcion, fases: r.fases, transiciones: r.transiciones }}
               {...delEditor}
             />

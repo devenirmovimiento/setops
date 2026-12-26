@@ -56,7 +56,6 @@ import {
   type CuentaOleada,
   type ParteResumen,
 } from "@/lib/resumen-dia";
-import { normalizar } from "@/lib/tabla";
 import { enlaceNuevoCultivo } from "@/lib/secciones-cultivo";
 import { medidasDeLaCaja, piezasDeLaCaja } from "@/lib/piezas-caja";
 import { rutaPlaca, rutaSeccion } from "@/lib/secciones-estacion";
@@ -344,8 +343,8 @@ function CultivoEnTesela({
 }) {
   const fase = linea?.actual ?? null;
   const avance = fase ? progresoFase(fase.dia, fase.de) : null;
-  // La próxima oleada: si ya ha dado alguna o si está en una fase de fructificación.
-  const cuenta = oleada ?? (fase && normalizar(fase.nombre).includes("fructific") ? cuentaOleada(null) : null);
+  // La próxima oleada: si ya ha dado alguna o si está en una fase de producción de su receta.
+  const cuenta = oleada ?? (fase?.clase === "produccion" ? cuentaOleada(null) : null);
   return (
     <li
       className="cultivo-en-marcha"

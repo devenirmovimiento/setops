@@ -147,10 +147,10 @@ describe("/flujo", () => {
     expect(todos(html, "data-cultivo")).toHaveLength(TOPE_COLUMNA);
     expect(html).toContain(`aria-label="${n} cultivos"`);
     expect(html).toContain("Ver 3 más");
-    expect(html).toContain('href="/flujo?zona=1&amp;completa=incubacion"');
+    expect(html).toContain('href="/flujo?zona=1&amp;completa=arranque"');
     // El cambio de vista conserva el filtro.
     expect(html).toContain('href="/flujo?zona=1&amp;vista=receta"');
-    const entera = await flujo({ zona: "1", completa: "incubacion" });
+    const entera = await flujo({ zona: "1", completa: "arranque" });
     expect(todos(entera, "data-cultivo")).toHaveLength(n);
     expect(entera).toContain("Ver menos");
     expect(todos(await flujo({ caja: "3" }), "data-cultivo")).toEqual(["Suelto"]);

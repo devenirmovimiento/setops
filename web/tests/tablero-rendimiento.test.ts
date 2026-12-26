@@ -11,6 +11,7 @@ import { anotar, cerrarCultivo, crearCultivo, moverCultivo } from "@/lib/cultivo
 import { db } from "@/lib/db";
 import { informeCultivo } from "@/lib/informe-cultivo";
 import { crearInsumo, registrarMovimiento } from "@/lib/inventario";
+import { guardarReceta } from "@/lib/recetas";
 import { csvRendimiento, CABECERA_RENDIMIENTO_CSV, respuestaExportacionRendimiento } from "@/lib/exportar-cultivos";
 import {
   agruparFichas,
@@ -57,6 +58,17 @@ beforeAll(() => {
 
   // A: Gírgola en caja1, con fase de fructificación, dos oleadas (10 días entre ellas) y una incidencia.
   id.A = crearCultivo(caja1, { nombre: "A", especie: "Gírgola", sustrato_g: 1000, inicio: t(0) }).id;
+  guardarReceta(
+    {
+      nombre: "Receta rápida",
+      fases: [
+        { nombre: "Incubación", perfil: "predefinido:incubacion", dias: 14 },
+        { nombre: "Fructificación", perfil: "predefinido:girgola", dias: null },
+      ],
+    },
+    null,
+    d,
+  );
   d.prepare("UPDATE cultivos SET receta = 'Receta rápida' WHERE id = ?").run(id.A);
   anotar(id.A, { tipo: "fase", texto: "Fructificación", ts: t(14) });
   anotar(id.A, { tipo: "cosecha", peso_g: 300, oleada: 1, ts: t(20) });
@@ -358,10 +370,12 @@ describe("clima y rendimiento", () => {
   it("el tramo de fructificación: su fase, la de la primera cosecha o todo el cultivo", () => {
     const cultivo = { inicio: 0, fin: 100 * DIA };
     const fase = (n: number, ts: number, texto: string) => ({ id: n, ts, tipo: "fase" as const, texto });
-    expect(tramoFructificacion(cultivo, [fase(1, 10 * DIA, "Colonización"), fase(2, 30 * DIA, "Fructificacion")], 40 * DIA, 0)).toEqual({
+    const claseDe = (nombre: string) => (nombre === "Oleadas" ? ("produccion" as const) : null);
+    // La fase la da su clase, no su nombre.
+    expect(tramoFructificacion(cultivo, [fase(1, 10 * DIA, "Colonización"), fase(2, 30 * DIA, "Oleadas")], 40 * DIA, 0, claseDe)).toEqual({
       desde_s: 30 * DIA,
       hasta_s: 100 * DIA,
-      origen: { tipo: "fase", fase: "Fructificacion" },
+      origen: { tipo: "fase", fase: "Oleadas" },
     });
     expect(tramoFructificacion(cultivo, [fase(1, 10 * DIA, "Colonización"), fase(2, 30 * DIA, "Inducción")], 40 * DIA, 0)).toEqual({
       desde_s: 30 * DIA,

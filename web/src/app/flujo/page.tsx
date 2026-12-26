@@ -36,7 +36,7 @@ const VISTAS = [
 /**
  * Los cultivos en curso por fase, de dos formas (`?vista=`):
  * - **Tablero** (por defecto, src/lib/tablero-fases.ts): una columna por clase de fase
- *   (incubación, fructificación, reposo, cosechado) con una tarjeta por cultivo. Se cambia de
+ *   (en setas: incubación, fructificación, reposo y cosechado) con una tarjeta por cultivo. Se cambia de
  *   fase llevando la tarjeta a otra columna o con su «Pasar a…».
  * - **Por receta** (`receta`): cada receta dibujada como su grafo de fases (con ramas y
  *   vueltas), con los cultivos en curso colocados en la fase en la que están

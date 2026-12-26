@@ -149,6 +149,7 @@ describe("la migración del tipo de cultivo", () => {
     db.prepare("INSERT INTO cultivos (estacion_id, nombre, inicio) VALUES (?, 'Sin tipo', 2000)").run(caja);
     expect(db.prepare("SELECT tipo FROM cultivos WHERE nombre = 'Sin tipo'").get()).toEqual({ tipo: "seta" });
     expect(buscarCultivo(1, db)!.tipo).toBe("seta");
+    aplicarMigraciones(db);
     expect(listarRecetasPropias(db)[0].tipo).toBe("seta");
     db.close();
   });

@@ -18,7 +18,7 @@ import { RECETAS_PREDEFINIDAS, type FaseReceta, type TransicionReceta } from "@/
 const OLEADAS = RECETAS_PREDEFINIDAS.find((r) => r.id === "predefinida:girgola-oleadas")!;
 const GIRGOLA = RECETAS_PREDEFINIDAS.find((r) => r.id === "predefinida:girgola")!;
 
-const fase = (nombre: string, dias: number | null): FaseReceta => ({ nombre, perfil: "predefinido:incubacion", dias });
+const fase = (nombre: string, dias: number | null): FaseReceta => ({ nombre, clase: "produccion", perfil: "predefinido:incubacion", dias });
 const t = (desde: number, a: number, condicion: TransicionReceta["condicion"] = "dias", extra: Partial<TransicionReceta> = {}): TransicionReceta => ({
   desde,
   a,

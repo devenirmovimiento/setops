@@ -7,6 +7,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { ponerAviso } from "@/lib/aviso-servidor";
+import type { ClaseFase } from "@/lib/clase-fase";
 import { datosDeBorrador } from "@/lib/editor-receta";
 import {
   MAXIMO_FASES,
@@ -38,6 +39,8 @@ export interface TareaEscrita {
 /** Lo que se escribió en una fila de fase del formulario, tal cual. */
 export interface FaseEscrita {
   nombre: string;
+  /** Clase de la fase (src/lib/clase-fase.ts); vacía, la que se propone por su sitio. */
+  clase?: string;
   perfil: string;
   dias: string;
   tareas?: TareaEscrita[];
@@ -98,6 +101,7 @@ function leerValores(datos: FormData): ValoresReceta {
     }
     fases.push({
       nombre: texto(datos, `fase_nombre_${i}`),
+      clase: texto(datos, `fase_clase_${i}`),
       perfil: texto(datos, `fase_perfil_${i}`),
       dias: texto(datos, `fase_dias_${i}`).trim(),
       tareas,
@@ -157,6 +161,8 @@ function aDatos(v: ValoresReceta): DatosReceta {
     .map(({ f }) => f)
     .map((f) => ({
       nombre: f.nombre,
+      // Lo que no sea una clase lo rechaza `validarReceta`.
+      clase: (f.clase || undefined) as ClaseFase | undefined,
       perfil: f.perfil,
       dias: f.dias === "" ? null : entero(f.dias),
       tareas: (f.tareas ?? [])

@@ -1338,6 +1338,31 @@ export const MIGRACIONES: Migracion[] = [
       CREATE INDEX cultivos_abiertos ON cultivos (estacion_id) WHERE fin IS NULL;
     `,
   },
+  {
+    id: 55,
+    nombre: "clase de las fases de las recetas",
+    sql: `
+      -- Clase de cada fase de receta (src/lib/clase-fase.ts): 'arranque', 'crecimiento',
+      -- 'produccion', 'reposo' o 'final'. La elige quien escribe la receta y es lo que mira la
+      -- web; los valores los valida el código (\`esClaseFase\`), no un CHECK, como el tipo.
+      ALTER TABLE receta_fases ADD COLUMN clase TEXT NOT NULL DEFAULT 'produccion';
+      -- Las que ya había se rellenan una sola vez con lo que la web deducía hasta ahora: por su
+      -- nombre y, si no dice nada, por su perfil y su sitio. LIKE no distingue mayúsculas, y
+      -- ninguna de estas raíces lleva tilde. Las palabras de plantas, solo en lo que no es de setas.
+      UPDATE receta_fases SET clase = CASE
+        WHEN nombre LIKE '%reposo%' OR nombre LIKE '%descanso%' OR nombre LIKE '%rehidrat%' OR nombre LIKE '%remojo%' THEN 'reposo'
+        WHEN nombre LIKE '%agotad%' OR nombre LIKE '%cosechad%' OR nombre LIKE '%terminad%' OR nombre LIKE '%acabad%' OR nombre LIKE '%final%' OR nombre LIKE '%retir%' OR nombre LIKE '%cierre%' OR nombre LIKE '%cerrar%' THEN 'final'
+        WHEN nombre LIKE '%incuba%' OR nombre LIKE '%coloniza%' OR nombre LIKE '%inocula%' THEN 'arranque'
+        WHEN nombre LIKE '%fructifica%' OR nombre LIKE '%induc%' OR nombre LIKE '%primordio%' OR nombre LIKE '%oleada%' OR nombre LIKE '%cosecha%' THEN 'produccion'
+        WHEN (SELECT r.tipo FROM recetas r WHERE r.id = receta_id) <> 'seta' AND (nombre LIKE '%germina%' OR nombre LIKE '%enraiza%' OR nombre LIKE '%siembra%') THEN 'arranque'
+        WHEN (SELECT r.tipo FROM recetas r WHERE r.id = receta_id) <> 'seta' AND (nombre LIKE '%vegetativ%' OR nombre LIKE '%crecimiento%') THEN 'crecimiento'
+        WHEN (SELECT r.tipo FROM recetas r WHERE r.id = receta_id) <> 'seta' AND nombre LIKE '%flora%' THEN 'produccion'
+        WHEN orden = 0 THEN 'arranque'
+        WHEN perfil = 'predefinido:incubacion' THEN 'reposo'
+        ELSE 'produccion'
+      END;
+    `,
+  },
 ];
 
 /**

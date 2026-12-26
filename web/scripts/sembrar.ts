@@ -1024,6 +1024,7 @@ export function sembrar(db: DatabaseSync, opciones: OpcionesSembrado = {}): Resu
         fases: [
           {
             nombre: "Incubación",
+            clase: "arranque",
             perfil: "predefinido:incubacion",
             dias: 10,
             tareas: [
@@ -1033,6 +1034,7 @@ export function sembrar(db: DatabaseSync, opciones: OpcionesSembrado = {}): Resu
           },
           {
             nombre: "Fructificación",
+            clase: "produccion",
             perfil: "predefinido:girgola",
             dias: null,
             tareas: [
@@ -1042,12 +1044,14 @@ export function sembrar(db: DatabaseSync, opciones: OpcionesSembrado = {}): Resu
           },
           {
             nombre: "Reposo",
+            clase: "reposo",
             perfil: reposo.id,
             dias: 5,
             tareas: [{ titulo: "Rehidratar el bloque si ha perdido peso", tipo: "cultivo", dia: 0, repetir_dias: null }],
           },
           {
             nombre: "Bloque agotado",
+            clase: "final",
             perfil: "predefinido:incubacion",
             dias: null,
             tareas: [{ titulo: "Retirar el bloque y cerrar el cultivo", tipo: "cultivo", dia: 0, repetir_dias: null }],

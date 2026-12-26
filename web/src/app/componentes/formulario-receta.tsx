@@ -10,6 +10,7 @@
 import { Boton } from "./boton";
 import { Campo } from "./campo";
 import { useActionState } from "react";
+import { CLASES_FASE, OPCIONES_CLASE } from "@/lib/clase-fase";
 import { TIPOS_TAREA } from "@/lib/tareas-formato";
 import { guardar, type EstadoReceta, type TareaEscrita, type TransicionEscrita, type ValoresReceta } from "../recetas/acciones";
 import { MensajeResultado } from "./compartidos";
@@ -86,8 +87,13 @@ export function FormularioReceta({
         fases van en orden, cada una pasa a la siguiente al cumplir sus días y solo la última puede ir sin duración
         (dura hasta que se cierre el cultivo).
       </p>
+      <p className="ayuda" id={campo("ayuda-clase")}>
+        La clase dice qué papel tiene la fase, se llame como se llame: de ella salen su columna en el tablero y la cuenta
+        de la próxima cosecha. Sin elegirla, la primera fase es de arranque y las demás, de producción; en plantas y
+        brotes, las de en medio son de crecimiento, y en propagación, todas menos la primera.
+      </p>
       {Array.from({ length: filas }, (_, i) => {
-        const f = v.fases[i] ?? { nombre: "", perfil: "", dias: "" };
+        const f = v.fases[i] ?? { nombre: "", clase: "", perfil: "", dias: "" };
         return (
           <fieldset key={i}>
             <legend>Fase {i + 1}</legend>
@@ -102,6 +108,21 @@ export function FormularioReceta({
                   placeholder={i === 0 ? "Incubación" : i === 1 ? "Fructificación" : undefined}
                   autoComplete="off"
                 />
+              </Campo>
+              <Campo etiqueta="Clase">
+                <select
+                  id={campo(`fase-clase-${i}`)}
+                  name={`fase_clase_${i}`}
+                  defaultValue={f.clase ?? ""}
+                  aria-describedby={campo("ayuda-clase")}
+                >
+                  <option value="">Según su posición y el tipo</option>
+                  {CLASES_FASE.map((c) => (
+                    <option key={c} value={c}>
+                      {OPCIONES_CLASE[c]}
+                    </option>
+                  ))}
+                </select>
               </Campo>
               <Campo etiqueta="Perfil">
                 <select
