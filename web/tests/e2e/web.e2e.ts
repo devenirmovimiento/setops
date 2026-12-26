@@ -960,10 +960,10 @@ describe("web contra el simulador", () => {
     expect(ordenada).toContain("Del 6 al 6 de 6");
     // Tres gráficas de una serie, la de varias cajas del explorador, la de la actividad del micelio,
     // dos mapas de calor y un histograma; aparte, las barras por día de la actividad (tres
-    // salidas, la energía y el agua).
+    // salidas, la potencia o el brillo medio de la regulada, la energía y el agua).
     expect(pagina.match(/<figure[^>]*data-grafica-lineas=/g)).toHaveLength(3);
     expect(pagina.match(/<figure[^>]*data-grafica-explorador/g)).toHaveLength(2);
-    expect(pagina.match(/<figure[^>]*data-grafica-barras/g)).toHaveLength(5);
+    expect(pagina.match(/<figure[^>]*data-grafica-barras/g)).toHaveLength(6);
     expect(pagina.match(/<figure[^>]*data-mapa-calor/g)).toHaveLength(2);
     expect(pagina.match(/<figure[^>]*data-grafica-distribucion/g)).toHaveLength(1);
     expect(pagina).toMatch(/<details[^>]*data-boton-confirmar/);
