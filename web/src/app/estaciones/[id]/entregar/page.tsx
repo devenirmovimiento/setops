@@ -18,6 +18,7 @@ import {
   type LineaFicha,
   type PasoEntrega,
 } from "@/lib/entrega";
+import { nombresSensoresDelBus } from "@/lib/equipo";
 import { FORMA_NIVEL } from "@/lib/estado-general";
 import { buscarEstacion, clienteDe, type Estacion } from "@/lib/estaciones";
 import { firmwareDisponible } from "@/lib/firmware-disponible";
@@ -204,6 +205,7 @@ export default async function EntregarEstacion({ params }: Parametros) {
   const comprobacion = comprobarEntrega({
     info: placa.info,
     estado: placa.estado,
+    sensoresDelBus: nombresSensoresDelBus(estacion.id),
     publicada,
     enLaWeb: disponible?.version ?? null,
     ultimaPasada: ultimaPasadaFirmware(estacion.id),

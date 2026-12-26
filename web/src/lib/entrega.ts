@@ -95,6 +95,8 @@ export interface DatosEntrega {
   info: InfoEstacion | null;
   /** `/api/estado` de la placa ahora, o `null` si no contesta. */
   estado: EstadoEstacion | null;
+  /** El modelo de los dos sensores del bus, si se sabe (`nombresSensoresDelBus`). */
+  sensoresDelBus?: { sht45: string; scd40: string };
   /** El último firmware publicado que conoce la web (src/lib/entrega.ts, `ultimaPublicada`). */
   publicada: string | null;
   /** La versión del firmware que la web tiene para mandar (`SETOPS_FIRMWARE_DIR`), si tiene. */
@@ -194,10 +196,10 @@ export function salidasEnManual(estado: Pick<EstadoEstacion, "manual"> | null): 
   return IDS_ACTUADOR.filter((id) => manual[id] !== undefined && manual[id] !== "auto");
 }
 
-/** Qué sensores mira la comprobación: SHT45 siempre; SCD40 si la caja lo lleva; flotador y sonda si la placa los tiene activados. */
-export function sensoresVigilados(estado: Pick<EstadoEstacion, "sensores"> | null): string[] {
-  const lista = ["SHT45"];
-  if (estado?.sensores.scd40?.instalado !== false) lista.push("SCD40");
+/** Qué sensores mira la comprobación: el de temperatura y humedad siempre; el de CO₂ si la caja lo lleva; flotador y sonda si la placa los tiene activados. */
+export function sensoresVigilados(estado: Pick<EstadoEstacion, "sensores"> | null, delBus = { sht45: "SHT45", scd40: "SCD40" }): string[] {
+  const lista = [delBus.sht45];
+  if (estado?.sensores.scd40?.instalado !== false) lista.push(delBus.scd40);
   if (estado?.sensores.deposito?.instalado) lista.push("flotador del depósito");
   if (estado?.sensores.sustrato) lista.push("sonda del sustrato");
   if (estado?.sensores.bandeja) lista.push("flotador de la bandeja del riego");
@@ -253,7 +255,7 @@ export function comprobarEntrega(d: DatosEntrega): ComprobacionEntrega {
         ? sinEstado
         : fallos.length > 0
           ? `${enumerar(fallos.map((f) => `${nombreOrigenFallo(f.sensor)}: ${f.mensaje || f.codigo}`))}.`
-          : `${enumerar(sensoresVigilados(estado))}, sin fallos.`,
+          : `${enumerar(sensoresVigilados(estado, d.sensoresDelBus))}, sin fallos.`,
     },
     {
       id: "clave",

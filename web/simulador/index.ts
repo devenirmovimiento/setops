@@ -1,6 +1,6 @@
 // npm run simulador -- [--estaciones 2] [--nombre caja1] [--puerto 8081]
 //                      [--sin-calentador] [--fallo sht45|scd40] [--bus CODIGO] [--sin-agua] [--sin-rafagas] [--sin-nombre] [--sin-placa] [--sin-correccion]
-//                      [--sin-composicion] [--sin-salidas-extra] [--sin-hora] [--sin-manual] [--sin-autoajuste] [--sin-diagnostico-red] [--sin-ciclo] [--sin-correccion-sustrato] [--sin-rafagas-caja] [--sin-cambiar-clave] [--sin-piezas-ausentes] [--sin-lazos-apagables] [--sin-maximos-clima] [--sin-luz-regulable] [--sin-bh1750] [--sin-suelo] [--sin-riego] [--bandeja PIN] [--sin-atomizadores] [--sin-ventilador] [--sin-scd40] [--salida-extra ID:FUNCION:PIN]
+//                      [--sin-composicion] [--sin-salidas-extra] [--sin-hora] [--sin-manual] [--sin-autoajuste] [--sin-diagnostico-red] [--sin-ciclo] [--sin-correccion-sustrato] [--sin-rafagas-caja] [--sin-cambiar-clave] [--sin-piezas-ausentes] [--sin-lazos-apagables] [--sin-maximos-clima] [--sin-luz-regulable] [--sin-bh1750] [--sin-suelo] [--sin-riego] [--sin-modelos-sensor] [--sensor-clima MODELO] [--sensor-co2 MODELO] [--bandeja PIN] [--sin-atomizadores] [--sin-ventilador] [--sin-scd40] [--salida-extra ID:FUNCION:PIN]
 //                      [--flotador-roto]
 //                      [--sensor-deposito] [--sin-deposito] [--sonda-sustrato] [--sensor-luz] [--sonda-suelo PIN] [--suelo-sin-calibrar] [--sin-ventilador-pwm]
 //                      [--reles] [--sin-polaridad]
@@ -13,6 +13,7 @@
 // Levanta una o varias estaciones simuladas con la API de docs/api.md y las anuncia
 // por mDNS (`_setops._tcp`) para que la web las descubra sola.
 
+import { esModeloClima } from "../src/lib/api-estacion/modelos-sensor";
 import { IDS_SONDAS_SUELO, PINES_ADC1 } from "../src/lib/api-estacion/suelo";
 import type { DondeSonda } from "./suelo";
 import { rmSync } from "node:fs";
@@ -161,6 +162,14 @@ Uso: npm run simulador -- [opciones]
   --sin-riego         Imita un firmware anterior al 0.37.0: sin la capacidad «riego» (ni salidas
                       de riego, ni sus ajustes, ni el flotador de la bandeja). También lo hace
                       --sin-suelo.
+  --sin-modelos-sensor
+                      Imita un firmware anterior al 0.38.0: sin la capacidad «modelos_sensor» (el
+                      sensor de temperatura y humedad es un SHT45 y la placa no dice modelos).
+                      También lo hace --sin-riego.
+  --sensor-clima MODELO
+                      El sensor de temperatura y humedad de la primera estación: sht45 (de
+                      fábrica), sht31 o bme280, si no tiene otra composición guardada.
+  --sensor-co2 MODELO El sensor de CO₂ de la primera estación: scd40 (de fábrica) o scd41.
   --bandeja PIN       La primera estación lleva el flotador de la bandeja del riego en ese GPIO
                       libre, si no tiene otra composición guardada. La bomba de riego se añade con
                       --salida-extra bomba_riego:riego:PIN y riega cuando se configura en el panel.
@@ -297,6 +306,9 @@ const { values } = parseArgs({
     "suelo-sin-calibrar": { type: "boolean", default: false },
     "sin-suelo": { type: "boolean", default: false },
     "sin-riego": { type: "boolean", default: false },
+    "sin-modelos-sensor": { type: "boolean", default: false },
+    "sensor-clima": { type: "string" },
+    "sensor-co2": { type: "string" },
     bandeja: { type: "string" },
     "sin-atomizadores": { type: "boolean", default: false },
     "sin-ventilador": { type: "boolean", default: false },
@@ -404,6 +416,16 @@ if (
 }
 const sondasSuelo = Object.fromEntries(pinesSuelo.map((pin, i) => [IDS_SONDAS_SUELO[i], pin]));
 
+const sensorClima = values["sensor-clima"];
+if (sensorClima !== undefined && !esModeloClima(sensorClima)) {
+  console.error("--sensor-clima tiene que ser sht45, sht31 o bme280");
+  process.exit(1);
+}
+const sensorCo2 = values["sensor-co2"];
+if (sensorCo2 !== undefined && sensorCo2 !== "scd40" && sensorCo2 !== "scd41") {
+  console.error("--sensor-co2 tiene que ser scd40 o scd41");
+  process.exit(1);
+}
 const pinBandeja = values.bandeja === undefined ? undefined : Number(values.bandeja);
 if (pinBandeja !== undefined && tipoPin(pinBandeja) !== "libre") {
   throw new Error(`--bandeja: uno de los GPIO libres (${PINES_LIBRES.join(", ")})`);
@@ -515,6 +537,8 @@ for (const [i, nombre] of conjunto ? [] : nombres.entries()) {
     sinBh1750: values["sin-bh1750"],
     sinSuelo: values["sin-suelo"],
     sinRiego: values["sin-riego"],
+    sinModelosSensor: values["sin-modelos-sensor"],
+    ...(i === 0 ? { ...(sensorClima ? { sensorClima } : {}), ...(sensorCo2 ? { sensorCo2 } : {}) } : {}),
     sueloSinCalibrar: values["suelo-sin-calibrar"],
     // Lo que no lleva la primera caja, como --sin-calentador y --salida-extra.
     ...(i === 0

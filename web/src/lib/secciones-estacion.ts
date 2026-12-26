@@ -141,7 +141,7 @@ export const SECCIONES_ESTACION = [
   { id: "piezas", titulo: "Cambiar la composición", grupo: "composicion" },
   { id: "esquema", titulo: "Esquema de conexión", grupo: "composicion" },
   { id: "cambios", titulo: "Cambios", grupo: "composicion" },
-  { id: "correccion", titulo: "Corrección del SHT45", grupo: "composicion" },
+  { id: "correccion", titulo: "Corrección de temperatura y humedad", grupo: "composicion" },
   { id: "consumo", titulo: "Consumo de las salidas", grupo: "composicion" },
   { id: "eventos", titulo: "Eventos", grupo: "registro" },
   { id: "arranques", titulo: "Arranques", grupo: "registro" },

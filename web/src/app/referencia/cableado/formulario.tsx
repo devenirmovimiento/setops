@@ -5,9 +5,10 @@
 
 import { MAX_SALIDAS, PINES_LIBRES } from "@/lib/api-estacion/composicion";
 import { FUNCIONES_SALIDA, NOMBRES_FUNCION, esIdFijo, nombreSalida, nombreSondaSuelo } from "@/lib/api-estacion/tipos";
+import { MODELOS_CLIMA, nombreModelo } from "@/lib/api-estacion/modelos-sensor";
 import { IDS_SONDAS_SUELO, PINES_ADC1 } from "@/lib/api-estacion/suelo";
 import { PIEZAS_CONMUTADOR, cargasDeFuncion, piezaDe, textoConsumo } from "@/lib/componentes/catalogo";
-import { CAMPO_SCD40, campoInstalada, type ErrorCampo } from "@/lib/cableado/configurador";
+import { CAMPO_MODELO_CLIMA, CAMPO_MODELO_CO2, CAMPO_SCD40, MODELOS_CO2_CONFIGURADOR, campoInstalada, type ErrorCampo } from "@/lib/cableado/configurador";
 import { conScd40, pinSensor, type Configuracion, type PinSensor } from "@/lib/cableado/datos";
 import { Boton } from "@/app/componentes/boton";
 import { Campo, CampoCasilla } from "@/app/componentes/campo";
@@ -167,9 +168,30 @@ export function FormularioConfigurador({
         <CampoCasilla etiqueta="La caja lleva sensor de CO₂ (SCD40)">
           <input id={`cfg-${CAMPO_SCD40}`} type="checkbox" name={CAMPO_SCD40} value="1" defaultChecked={conScd40(c)} />
         </CampoCasilla>
+        <div className="campos">
+          <Campo etiqueta="Sensor de temperatura y humedad">
+            <select id={`cfg-${CAMPO_MODELO_CLIMA}`} name={CAMPO_MODELO_CLIMA} defaultValue={c.modeloClima ?? "sht45"}>
+              {MODELOS_CLIMA.map((m) => (
+                <option key={m} value={m}>
+                  {nombreModelo(m, "sht45")}
+                </option>
+              ))}
+            </select>
+          </Campo>
+          <Campo etiqueta="Modelo del sensor de CO₂">
+            <select id={`cfg-${CAMPO_MODELO_CO2}`} name={CAMPO_MODELO_CO2} defaultValue={c.modeloCo2 === "scd41" ? "scd41" : "scd40"}>
+              {MODELOS_CO2_CONFIGURADOR.map((m) => (
+                <option key={m} value={m}>
+                  {nombreModelo(m, "scd40")}
+                </option>
+              ))}
+            </select>
+          </Campo>
+        </div>
         <p className="ayuda">
-          El SHT45 va siempre, en el bus I²C; el SCD40, salvo en una caja que no regula el CO₂ (un propagador de
-          esquejes, una bandeja de brotes). Una caja sin atomizadores, sin ventilador o sin SCD40 pide el firmware
+          El de temperatura y humedad va siempre, en el bus I²C. El SHT45 es el recomendado; el SHT31 y el BME280 piden el
+          firmware 0.38.0 o posterior, y el BME280 no se recomienda para setas. El de CO₂, salvo en una caja que no lo
+          regula (un propagador de esquejes, una bandeja de brotes). Una caja sin atomizadores, sin ventilador o sin SCD40 pide el firmware
           0.31.0 o posterior.
         </p>
         <div className="campos">

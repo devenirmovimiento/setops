@@ -44,6 +44,7 @@ function lectura(valor: number | null | undefined, unidad: string): string {
 export function FormularioCorreccion({
   estacionId,
   nombre,
+  sensor = "SHT45",
   ajustes,
   medido,
   corregido,
@@ -52,6 +53,8 @@ export function FormularioCorreccion({
 }: {
   estacionId: number;
   nombre: string;
+  /** El modelo del sensor de temperatura y humedad («SHT31»). */
+  sensor?: string;
   ajustes: Ajustes;
   medido: ParSht45 | null;
   corregido: ParSht45 | null;
@@ -96,11 +99,11 @@ export function FormularioCorreccion({
       <fieldset>
         <legend>Corrección</legend>
         <p className="ayuda">
-          Lo que se suma a cada lectura del SHT45 de {nombre}. La estación publica el valor corregido y regula con él,
+          Lo que se suma a cada lectura del {sensor} de {nombre}. La estación publica el valor corregido y regula con él,
           y el histórico lo guarda así desde que se aplica. Con 0 se usa lo que mide el sensor. El CO₂ no se corrige
           aquí: se recalibra en «Configuración».
         </p>
-        <div className="tabla-placa" tabIndex={0} role="region" aria-label="Lectura del SHT45, medida y corregida">
+        <div className="tabla-placa" tabIndex={0} role="region" aria-label={`Lectura del ${sensor}, medida y corregida`}>
           <table data-lectura-correccion>
             <caption>
               {medido

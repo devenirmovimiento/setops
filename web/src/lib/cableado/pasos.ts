@@ -7,7 +7,7 @@
 
 import { NOMBRES_FUNCION, esIdFijo } from "@/lib/api-estacion/tipos";
 import { PINES_FABRICA, pruebaMaximaFuncion_s } from "@/lib/api-estacion/composicion";
-import { PIEZAS_SENSOR, piezaConmutador } from "@/lib/componentes/catalogo";
+import { PIEZAS_SENSOR, piezaConmutador, piezaDelHueco } from "@/lib/componentes/catalogo";
 import {
   cargaDe,
   componentesDeSalida,
@@ -112,6 +112,8 @@ export function pasosDe(c: Configuracion, esquema: Esquema = esquemaDe(c)): Paso
   const hay = (id: string) => esquema.componentes.some((k) => k.id === id);
   const presupuesto = presupuestoDe(c);
   const scd40 = conScd40(c);
+  const sht = piezaDelHueco("sht45", c.modeloClima);
+  const scd = piezaDelHueco("scd40", c.modeloCo2);
   // Las de siempre que la caja no lleva (el calentador aparte: tiene además su casilla en «Instalación»).
   const ausentes = c.salidas.filter((s) => esIdFijo(s.id) && !s.instalada);
   const sinCalentador = ausentes.some((s) => s.id === "calentador") || !c.salidas.some((s) => s.id === "calentador");
@@ -156,26 +158,22 @@ export function pasosDe(c: Configuracion, esquema: Esquema = esquemaDe(c)): Paso
   });
 
   // Sensores del bus.
-  const sht = PIEZAS_SENSOR.find((p) => p.id === "sht45")!;
-  const scd = PIEZAS_SENSOR.find((p) => p.id === "scd40")!;
   pasos.push({
     id: "sensores",
     grupo: "sensores",
-    titulo: scd40 ? "Sensores SHT45 y SCD40 (bus I²C)" : "Sensor SHT45 (bus I²C)",
+    titulo: scd40 ? `Sensores ${sht.nombre} y ${scd.nombre} (bus I²C)` : `Sensor ${sht.nombre} (bus I²C)`,
     texto: scd40
       ? [
           `Los dos a 3,3 V (pin 3V3), nunca a 5 V; GND a un GND del ESP32; SDA al GPIO ${pinSensor(c, "PIN_I2C_SDA")} y SCL al GPIO ${pinSensor(c, "PIN_I2C_SCL")}, compartidos.`,
-          sht.notas[0],
-          sht.notas[1],
-          scd.notas[0],
+          ...sht.notas,
+          ...(scd.id === "scd40" ? scd.notas.slice(0, 1) : scd.notas),
           "El bus necesita resistencias a 3,3 V en SDA y SCL; las placas de sensor suelen traerlas. Si ninguna las trae, 4,7 kΩ de cada línea a 3,3 V.",
         ]
       : [
           `A 3,3 V (pin 3V3), nunca a 5 V; GND a un GND del ESP32; SDA al GPIO ${pinSensor(c, "PIN_I2C_SDA")} y SCL al GPIO ${pinSensor(c, "PIN_I2C_SCL")}.`,
-          sht.notas[0],
-          sht.notas[1],
+          ...sht.notas,
           "El bus necesita resistencias a 3,3 V en SDA y SCL; la placa del sensor suele traerlas. Si no las trae, 4,7 kΩ de cada línea a 3,3 V.",
-          "Esta caja no lleva sensor de CO₂ (SCD40): no se cablea. Los GPIO del bus siguen reservados para el SHT45.",
+          `Esta caja no lleva sensor de CO₂ (SCD40): no se cablea. Los GPIO del bus siguen reservados para el ${sht.nombre}.`,
         ],
     cables: cablesDe(esquema, scd40 ? ["sht45", "scd40"] : ["sht45"]),
   });
@@ -337,6 +335,11 @@ export function pasosDe(c: Configuracion, esquema: Esquema = esquemaDe(c)): Paso
         : [
             "Esta caja no lleva sensor de CO₂: en «Placa y composición», desmarca «La caja lleva sensor de CO₂ (SCD40)». Sin declararlo, la caja viviría con el fallo del SCD40. Sin él no hay control por CO₂; la renovación periódica sigue si hay ventilador.",
           ]),
+      ...(sht.id !== "sht45"
+        ? [
+            `En «Placa y composición», pon «Sensor de temperatura y humedad» en ${sht.nombre}. Pide el firmware 0.38.0 o posterior (capacidad «modelos_sensor»): sin declararlo, la placa busca un SHT45, da el sensor por caído y no enciende la niebla ni el calor.`,
+          ]
+        : []),
       ...(otrasAusentes.length > 0 || !scd40
         ? ["Declarar una caja sin atomizadores, sin ventilador o sin SCD40 pide el firmware 0.31.0 o posterior (capacidad «piezas_ausentes»)."]
         : []),
@@ -377,7 +380,7 @@ export function pasosDe(c: Configuracion, esquema: Esquema = esquemaDe(c)): Paso
     grupo: "cierre",
     titulo: "Cerrar la caja",
     texto: [
-      "Recoge los cables con bridas, lejos del bus I²C y de la niebla; el SHT45 protegido de la condensación.",
+      `Recoge los cables con bridas, lejos del bus I²C y de la niebla; el ${sht.nombre} protegido de la condensación.`,
       "Guarda esta hoja impresa junto a la caja: los códigos de los cables son los del esquema.",
       "Mira en «Placas» → la estación que todos los sensores responden y que el esquema de la ficha coincide con lo montado.",
     ],

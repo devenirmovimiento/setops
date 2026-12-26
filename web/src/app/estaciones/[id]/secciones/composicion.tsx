@@ -28,18 +28,21 @@ import type { ContextoPanel, Pintores } from "./contexto";
 export function SeccionCorreccion({
   ctx,
   correccion,
+  sensor = "SHT45",
 }: {
   ctx: ContextoPanel;
   correccion: ReturnType<typeof datosCorreccion>;
+  /** El modelo del sensor de temperatura y humedad de la caja. */
+  sensor?: string;
 }) {
   const { estacion } = ctx;
   return (
     <Seccion
       id="correccion"
-      titulo="Corrección de calibración del SHT45"
+      titulo={`Corrección de calibración del ${sensor}`}
       ayuda={
         <Ayuda larga vista={ctx.vista}>
-          Lo que se suma a la humedad y a la temperatura que mide el SHT45. La estación regula con el valor corregido
+          Lo que se suma a la humedad y a la temperatura que mide el {sensor}. La estación regula con el valor corregido
           y el histórico lo guarda así.
         </Ayuda>
       }
@@ -48,6 +51,7 @@ export function SeccionCorreccion({
         <FormularioCorreccion
           estacionId={estacion.id}
           nombre={estacion.nombre}
+          sensor={sensor}
           ajustes={correccion.ajustes}
           medido={correccion.medido}
           corregido={correccion.corregido}
@@ -140,7 +144,7 @@ export const PINTORES_COMPOSICION: Pintores<
   correccion: async (ctx) => {
     const [datos, leidos] = await Promise.all([ctx.datosPlaca(), ajustesDelPanel(ctx.estacion, ctx.conexion)]);
     const correccion = datosCorreccion(ctx.estacion, datos.enVivo ? datos.vivo.estado : null, leidos, ctx.saludPlaca(datos).comparaciones);
-    return <SeccionCorreccion ctx={ctx} correccion={correccion} />;
+    return <SeccionCorreccion ctx={ctx} correccion={correccion} sensor={datos.sensores.find((x) => x.id === "sht45")?.nombre} />;
   },
 
   consumo: async (ctx) => <SeccionConsumo ctx={ctx} datos={await ctx.datosPlaca()} />,

@@ -4949,6 +4949,9 @@ npm run simulador -- --sonda-suelo 34 --sonda-suelo 35  # con dos sondas de hume
 npm run simulador -- --sonda-suelo 34 --suelo-sin-calibrar --clave-ota una-clave  # sin calibrar, para probar el asistente
 npm run simulador -- --salida-extra bomba_riego:riego:16 --sonda-suelo 34 --bandeja 17 --clave-ota una-clave  # con bomba de riego y flotador de bandeja; se pone en marcha en «Configuración», y regar moja la tierra
 npm run simulador -- --sin-riego           # firmware anterior al 0.37.0: no conoce el riego
+npm run simulador -- --sin-modelos-sensor  # firmware anterior al 0.38.0: no dice el modelo de los sensores
+npm run simulador -- --sensor-clima bme280 # sensor de temperatura y humedad: sht45, sht31 o bme280
+npm run simulador -- --sensor-co2 scd41    # sensor de CO₂: scd40 o scd41
 npm run simulador -- --sin-suelo           # firmware anterior al 0.36.0: no conoce las sondas de humedad del suelo
 npm run simulador -- --sin-luz-regulable   # firmware anterior al 0.34.0: la luz, todo o nada y sin corte por temperatura; una potencia para todos los ventiladores
 npm run simulador -- --exterior 98,30      # aire de fuera al 98 % y 30 °C: ventilar no baja esos máximos («sin efecto»)
