@@ -484,7 +484,7 @@ describe("páginas y alta", () => {
 describe("lo que la receta pide y la caja no lleva", () => {
   const nada = { atomizadores: false, ventilador: false, calentador: false, co2: false };
 
-  it("mira los lazos de cada fase; la luz, por la clase y el tipo", () => {
+  it("mira los lazos de cada fase; la luz, sin horario en el perfil, por la clase y el tipo", () => {
     const perfiles = listarPerfiles(db);
     const girgola = buscarReceta("predefinida:girgola", db)!;
     const piezas = (p: Parameters<typeof faltasDeCaja>[2]) => faltasDeCaja(girgola, perfiles, p).map((f) => f.pieza);
@@ -506,6 +506,26 @@ describe("lo que la receta pide y la caja no lleva", () => {
       consignas: { ...p.consignas, temperatura: { ...p.consignas.temperatura, regular: false }, humedad: { ...p.consignas.humedad, regular: false } },
     }));
     expect(faltasDeCaja(girgola, sinRegular, { piezas: nada, luz: null }).map((f) => f.pieza)).toEqual(["ventilador"]);
+  });
+
+  it("si el perfil de la fase lleva horario de luz, manda el horario y no la clase", () => {
+    const [base] = listarPerfiles(db);
+    const perfiles = [
+      { ...base, id: "propio:1", luz: { encender_min: 6 * 60, apagar_min: 0 } },
+      { ...base, id: "propio:2", luz: "apagada" as const },
+      { ...base, id: "propio:3", luz: null },
+    ];
+    const fases = (clase: "arranque" | "produccion") =>
+      ["Con tramo", "Apagada", "Sin horario"].map((nombre, i) => ({ nombre, clase, perfil: `propio:${i + 1}`, dias: 5, tareas: [] }));
+    const luzDe = (tipo: "seta" | "planta", clase: "arranque" | "produccion", luz: boolean | null = false) =>
+      faltasDeCaja({ tipo, fases: fases(clase) }, perfiles, { piezas: PIEZAS_COMPLETAS, luz }).map((f) => [f.pieza, f.texto.match(/«[^»]*»/g)]);
+    // La clase no pide luz: solo la fase con tramo.
+    expect(luzDe("planta", "arranque")).toEqual([["luz", ["«Con tramo»"]]]);
+    expect(luzDe("seta", "produccion")).toEqual([["luz", ["«Con tramo»"]]]);
+    // La clase la pide: todas menos la «siempre apagada».
+    expect(luzDe("planta", "produccion")).toEqual([["luz", ["«Con tramo»", "«Sin horario»"]]]);
+    expect(luzDe("planta", "produccion", true)).toEqual([]);
+    expect(luzDe("planta", "produccion", null)).toEqual([]);
   });
 
   it("las de plantas de serie valen en una caja sin atomizadores ni CO₂; solo los esquejes piden humedad", () => {

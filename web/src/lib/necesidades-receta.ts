@@ -3,7 +3,8 @@
 // bloquea: hay quien calienta la habitación o pone una lámpara aparte. Se mira cada fase:
 // - el perfil (y su noche, si está activa) dice qué lazos regula: humedad, temperatura, CO₂ y
 //   renovación (src/lib/api-estacion/consignas.ts);
-// - la luz no va todavía en los perfiles ni en las recetas: la pide la clase de la fase según el
+// - la luz la dice el horario del perfil, si lo lleva (src/lib/horario-luz.ts): con un tramo
+//   encendido la pide; «siempre apagada», no. Sin horario, la pide la clase de la fase según el
 //   tipo de cultivo (`clasesConLuz`, src/lib/tipo-cultivo.ts).
 // Qué lleva la caja sale de su estado o de su última composición (src/lib/piezas-estacion.ts);
 // de lo que no se sabe no se avisa. Sin React ni base de datos.
@@ -43,13 +44,15 @@ function nombres(fases: { nombre: string }[]): string {
 /** Lo que le falta a la caja para esa receta, en frases. Vacío: puede con todo (o no se sabe). */
 export function faltasDeCaja(
   receta: Pick<Receta, "tipo" | "fases">,
-  perfiles: readonly Pick<Perfil, "id" | "consignas" | "noche">[],
+  perfiles: readonly Pick<Perfil, "id" | "consignas" | "noche" | "luz">[],
   { piezas, luz }: EquipoCaja,
 ): FaltaEnCaja[] {
+  const { clasesConLuz } = vocabulario(receta.tipo);
   const fases = receta.fases.map((f) => {
     const perfil = perfiles.find((p) => p.id === f.perfil);
     const consignas: ConsignasPerfil[] = perfil ? [perfil.consignas, ...(perfil.noche?.activa ? [perfil.noche.consignas] : [])] : [];
-    return { nombre: f.nombre, clase: f.clase, consignas };
+    const pideLuz = perfil?.luz ? perfil.luz !== "apagada" : clasesConLuz.includes(f.clase);
+    return { nombre: f.nombre, pideLuz, consignas };
   });
   /** Las fases con algún juego de consignas que lo pide, y solo esos juegos. */
   const que = (pide: (c: ConsignasPerfil) => boolean) =>
@@ -85,7 +88,7 @@ export function faltasDeCaja(
       texto: `La receta pone un máximo de CO₂ en ${nombres(co2)} y esta caja no tiene sensor de CO₂: el ventilador no sabrá cuándo se pasa.`,
     });
   }
-  const conLuz = fases.filter((f) => vocabulario(receta.tipo).clasesConLuz.includes(f.clase));
+  const conLuz = fases.filter((f) => f.pideLuz);
   if (luz === false && conLuz.length > 0) {
     faltas.push({
       pieza: "luz",
