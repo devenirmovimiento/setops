@@ -24,7 +24,7 @@
 // cosecha (la que lo hizo fructificar); sin cosechas, aquella en la que está o se cerró.
 
 import type { DatabaseSync } from "node:sqlite";
-import { diasTranscurridos, leerFecha, listarCultivos, rendimiento, type CultivoConTotales, type Rendimiento } from "./cultivos";
+import { diasTranscurridos, leerFecha, listarCultivos, rendimientos, type CultivoConTotales, type Rendimiento } from "./cultivos";
 import { db as dbCompartida } from "./db";
 import { estadisticasCultivo, fasesCultivo, FASE_INICIAL, VARIABLES_CLIMA, type VariableClima } from "./estadisticas";
 import { costeCultivo, type CosteCultivo } from "./coste-cultivo";
@@ -221,8 +221,9 @@ export function fichasRendimiento(
     estancias.set(Number(f.cultivo_id), lista);
   }
 
+  const porCultivo = rendimientos(cultivos, zona, db, ahora_s);
   return cultivos.map((c) => {
-    const r = rendimiento(c.id, zona, db, ahora_s)!;
+    const r = porCultivo.get(c.id)!;
     const propias = cosechas.get(c.id) ?? [];
     const primera = propias[0]?.ts ?? null;
     let caja = { id: c.estacion_id, nombre: c.estacion_nombre };

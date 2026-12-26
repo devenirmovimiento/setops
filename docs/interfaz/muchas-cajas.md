@@ -164,7 +164,8 @@ Del 3 al 6, arreglados en «Escala 4»: ver [«El inicio, antes y después»](#e
 6. **«Primeros pasos» enumera las 30 cajas** en «Poner su altitud y calibrar el CO₂», nombre a
    nombre (Escala 4 y 7: es un trabajo por lotes).
 7. **529 consultas SQL por carga**, casi todas repetidas por cultivo o por caja, y 1,1 MB de HTML
-   que se vuelve a pedir con cada refresco en vivo (Escala 9).
+   que se vuelve a pedir con cada refresco en vivo. Arreglado en «Escala 9»: ver [«El rendimiento,
+   antes y después»](#el-rendimiento-antes-y-después).
 
 ### `/estaciones`
 
@@ -173,14 +174,14 @@ Arreglados en «Escala 5»: ver [«Estaciones, antes y después»](#estaciones-a
 8. **11 pantallas a 1440 px y 30 en el móvil**, con la misma tarjeta grande por caja: no se puede
    ordenar, filtrar por estado ni elegir cuáles comparar (Escala 5).
 9. **La página más lenta y pesada**: unos 450 ms y 2,1 MB de HTML, con tres gráficas pequeñas en
-   línea por caja (Escala 5 y 9).
+   línea por caja (Escala 5; sus consultas, en «Escala 9»).
 10. **El resumen de cabecera no separa lo grave**: «30 estaciones, 29 conectadas, 1 fuera de
     servicio · 12 alertas activas» no dice cuáles; hay que recorrer la página (Escala 5).
 
 ### Cultivos, tareas, gráficas y pared
 
 11. **`/cultivos`: 59 cultivos en una lista de 20 pantallas en el móvil**, sin filtro por caja ni
-    por sala, y 133 consultas por carga (Escala 6 y 9).
+    por sala, y 133 consultas por carga (Escala 6; las consultas, arregladas en «Escala 9»).
 12. **`/tareas`: 12 pantallas a 1440 px y 1,1 MB de HTML** para unas 110 tareas, sin filtro por
     caja (Escala 6).
 13. **`/graficas` tarda entre 420 y 510 ms según la pasada y pesa 1,9 MB** con las 30 cajas elegibles a la vez; no se
@@ -261,7 +262,7 @@ tarjetas y se recuerda en cada dispositivo. Detalle en [`web/README.md`](../../w
 Las consultas bajan porque la fila compacta no pinta lo que la tarjeta (el depósito, la foto de
 portada, las oleadas) y la línea de tiempo de cada cultivo se calcula una vez; a cambio, cada
 fila lee tres cuartos de hora de lecturas para la flecha de su tendencia (29 consultas). El resto
-del N+1 sigue siendo de «Escala 9». «Primeros pasos», mientras salga (una instalación nueva), va
+del N+1 se quitó en «Escala 9». «Primeros pasos», mientras salga (una instalación nueva), va
 entre la cola y las cajas y nombra tres cajas y «27 más» en vez de las 30. En el móvil la cola
 entera no cabe en una pantalla (cada cosa grave ocupa unas cinco líneas): se ven la franja y las
 dos primeras, y cada caja en compacto mide unos 200 px porque cada chip de cultivo es una zona
@@ -308,6 +309,50 @@ de su caja, y hasta 40rem cada caja es una ficha.
 |---|---|---|
 | 1440 px | ![Antes](capturas/muchas-cajas-estaciones-antes-1440.jpg) | ![Después](capturas/muchas-cajas-estaciones-1440.jpg) |
 | 390 px | ![Antes](capturas/muchas-cajas-estaciones-antes-390.jpg) | ![Después](capturas/muchas-cajas-estaciones-390.jpg) |
+
+## El rendimiento, antes y después
+
+«Escala 9» (2026-12-26), con el mismo escenario, la web compilada y la misma máquina (12th Gen
+Intel(R) Core(TM) i9-12900H, 20 hilos, Node v22.23.4). El «antes» se volvió a medir ese día sobre
+`main`, ya con las Escalas 3 a 8 dentro: por eso no coincide con la línea base de arriba.
+
+| Página | Mediana, antes | Mediana, después | Consultas, antes | Consultas, después |
+|---|---:|---:|---:|---:|
+| `/` | 107 ms | 70 ms | 324 | 32 |
+| `/estaciones` | 61 ms | 44 ms | 48 | 18 |
+| `/cultivos` | 38 ms | 22 ms | 136 | 19 |
+| `/tareas` | 65 ms | 51 ms | 20 | 19 |
+| `/pared` | 70 ms | 50 ms | 90 | 7 |
+
+La primera petición del inicio, con las cachés vacías, baja de 338 a 271 ms. El HTML pesa lo mismo
+(609 kB). `/graficas` no se ha tocado en esta tarea y sus dos pasadas no se pueden comparar: en la
+de antes respondió con 736 kB (149 ms) y en la de después con 1853 kB (433 ms), los dos tamaños
+entre los que ya saltaba en la línea base.
+
+**Consultas.** Cada dato se lee para todas las cajas o cultivos a la vez, no uno a uno: el número de
+consultas no depende de cuántos haya. `web/tests/consultas-inicio.test.ts` pinta el inicio (en sus
+dos densidades), `/estaciones` (en sus dos formas), `/pared`, `/cultivos` y el marco de la página con
+30 cajas y con 10, y falla si alguna consulta se repite más con 30. También comprueba con
+`EXPLAIN QUERY PLAN` que el inicio no recorre entera ninguna tabla que crece con el tiempo. La
+migración 54 añade los tres índices que faltaban: calibraciones en `eventos`, cosechas en
+`anotaciones` y cultivos abiertos. Lo que estuvo fuera de consigna en 24 h sigue saliendo de las
+lecturas por minuto, porque hay que contar minutos, pero en una sola consulta y guardado cinco minutos.
+
+**Sondeo.** Como mucho ocho cajas a la vez, repartidas por los seis primeros segundos de cada periodo
+de diez. Las que fallaron en su último sondeo ocupan como mucho cuatro de esos turnos, así que las
+que contestan no esperan a que venzan los 3 s de las caídas (`web/tests/turnos-sondeo.test.ts`, con
+10 y con 30 caídas). Con las 30 caídas a la vez, dar la vuelta a todas lleva unos 23 s, y una que
+vuelve puede tardar eso en notarse.
+
+**Refresco en vivo.** Con más de ocho cajas, el inicio y `/estaciones` juntan las lecturas nuevas y
+se piden por ellas cada 30 s en vez de cada 5: seis veces menos. Una alerta, una caja que se cae, una
+tarea o un cambio de fase siguen entrando a los 5 s como mucho. El indicador lo dice: «En vivo
+(lecturas cada 30 s)». Lo que se vuelve a pedir sigue siendo la página entera.
+
+**Tamaño de la base.** Una lectura por minuto ocupa unos 175 bytes con su índice: unos 90 MB por caja
+y año, 2,6 GB al año con 30. Con más de ocho cajas y sin `SETOPS_RETENCION_DIAS`, «Sistema» dice
+cuánto ocupa, cuánto va a crecer y qué retención poner (con 30, 90 días: 0,6 GB). No borra nada por
+su cuenta.
 
 ## Filtrar por caja y zona
 

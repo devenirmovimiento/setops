@@ -5,7 +5,7 @@
 // el firmware 0.31.0. La regla está en src/lib/piezas-caja.ts.
 
 import type { DatabaseSync } from "node:sqlite";
-import { fotoVista } from "./composicion";
+import { fotoVista, fotosVistas } from "./composicion";
 import { db as dbCompartida } from "./db";
 import { PIEZAS_COMPLETAS, piezasDeFoto, piezasDeLaCaja, type PiezasCaja } from "./piezas-caja";
 import { recolector } from "./recolector";
@@ -19,4 +19,24 @@ export function piezasDeEstacion(estacionId: number, db: DatabaseSync = dbCompar
   } catch {
     return { ...PIEZAS_COMPLETAS };
   }
+}
+
+/** `piezasDeEstacion` de varias estaciones: lee la base una vez, y solo por las que no tienen estado en memoria. */
+export function piezasDeEstaciones(estacionIds: readonly number[], db: DatabaseSync = dbCompartida()): Map<number, PiezasCaja> {
+  const r = recolector();
+  const piezas = new Map<number, PiezasCaja>();
+  const sinEstado: number[] = [];
+  for (const id of estacionIds) {
+    const estado = r.vivo(id)?.estado;
+    if (estado) piezas.set(id, piezasDeLaCaja(estado));
+    else sinEstado.push(id);
+  }
+  let fotos: ReturnType<typeof fotosVistas> = new Map();
+  try {
+    fotos = fotosVistas(sinEstado, db);
+  } catch {
+    // Sin poder leerlas, como si no se hubieran visto: una caja con todo.
+  }
+  for (const id of sinEstado) piezas.set(id, piezasDeFoto(fotos.get(id) ?? null));
+  return piezas;
 }

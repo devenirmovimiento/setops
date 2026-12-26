@@ -10,6 +10,7 @@ import { textoBytes } from "@/lib/placas";
 import { ahoraSegundos, fechaHoraFormulario } from "@/lib/cultivos";
 import { informeActivado } from "@/lib/informes";
 import { leerRetencion } from "@/lib/mantenimiento-historico";
+import { recomendarRetencion, tamanoDeLaBase } from "@/lib/tamano-base";
 import { GRUPOS_AJUSTES, SUBSECCIONES_SISTEMA, tituloSubseccion, TITULO_SISTEMA } from "@/lib/secciones-web";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { listarEstaciones } from "@/lib/estaciones";
@@ -38,6 +39,7 @@ import { ConIndice } from "@/app/componentes/indice-lateral";
 import { SeccionPlegable } from "@/app/componentes/seccion-plegable";
 import { RedirigirAncla } from "@/app/componentes/redirigir-ancla";
 import { AbrirPlegada } from "@/app/componentes/abrir-plegada";
+import { Aviso } from "@/app/componentes/aviso";
 import { Plegable } from "@/app/componentes/plegable";
 import { Tabla } from "@/app/componentes/tabla";
 import { GRUPOS_VARIABLES, VARIABLES_DESPLIEGUE, estadoVariable, type VariableDespliegue } from "@/lib/variables-despliegue";
@@ -121,6 +123,8 @@ export default async function Sistema({
   } catch {
     // Un valor que no vale no borra nada (se avisa en el registro al arrancar).
   }
+
+  const recomendada = recomendarRetencion(estaciones, retencion);
 
   const titulo = (id: (typeof GRUPOS_AJUSTES)[number]["id"]) => GRUPOS_AJUSTES.find((g) => g.id === id)!.titulo;
   // Cada grupo: en el móvil, un acordeón (el primero, abierto); en escritorio, abierto y en el índice.
@@ -364,6 +368,19 @@ export default async function Sistema({
                 : `Las lecturas de cada minuto se guardan ${retencion} ${retencion === 1 ? "día" : "días"}`}
               ; los resúmenes por hora, que usan los rangos de 90 días y 1 año, se guardan siempre.
             </p>
+            {recomendada ? (
+              <Aviso tono="aviso" titulo="La base de datos va a crecer mucho" data-recomendar-retencion={recomendada.dias}>
+                <p>
+                  Ahora ocupa {textoBytes(tamanoDeLaBase())}. Con {estaciones} cajas y sin límite crece unos{" "}
+                  <strong>{textoBytes(recomendada.porAnio)} al año</strong>, y cada copia, lo mismo.
+                </p>
+                <p>
+                  Recomendado: <code>SETOPS_RETENCION_DIAS={recomendada.dias}</code> al desplegar, y las lecturas de cada minuto
+                  se quedan en unos {textoBytes(recomendada.conRetencion)}. Los resúmenes por hora se conservan siempre. Mientras no
+                  la pongas, la web no borra nada.
+                </p>
+              </Aviso>
+            ) : null}
           </Seccion>,
         )}
 

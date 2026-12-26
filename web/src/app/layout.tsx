@@ -24,11 +24,11 @@ import { RegistroServiceWorker } from "./componentes/registro-service-worker";
 import { COOKIE_ATAJOS, atajosActivos } from "@/lib/atajos";
 import { ahoraSegundos, cultivosEnCursoBarra } from "@/lib/cultivos";
 import { listarEstaciones } from "@/lib/estaciones";
-import { duracionDeposito } from "@/lib/mantenimiento";
+import { estacionesConDeposito } from "@/lib/mantenimiento";
 import { leerVisto, novedadesActividad } from "@/lib/centro-actividad";
 import { COOKIE_ACTIVIDAD, COOKIE_BARRA, COOKIE_CAJAS_NAV, COOKIE_ORDEN_NAV, entradasNav, insigniaActividad, insigniaEstacion, insigniaTareas, leerBarra, leerCajasNav, leerOrdenNav, ordenarNav, titulosPestana } from "@/lib/navegacion";
 import { listarZonas } from "@/lib/zonas";
-import { alertasPendientes } from "@/lib/alertas";
+import { alertasPendientes, alertasPorCaja } from "@/lib/alertas";
 import { CABECERA_RUTA, rutaSinBarra } from "@/lib/pared";
 import { modoDemo, rutaInicio } from "@/lib/demo";
 import { resumenTareas } from "@/lib/tareas";
@@ -121,10 +121,11 @@ export default async function Layout({ children }: { children: React.ReactNode }
   // Junto a cada estación, cuántas alertas pendientes tiene: el contador de arriba dice cuántas
   // hay, esto dice de qué caja.
   if (dentro) {
-    const pendientes = alertasPendientes();
-    for (const e of estaciones) {
-      const entrada = entradas.find((x) => x.id === `estacion-${e.id}`);
-      if (entrada) entrada.insignia = insigniaEstacion(pendientes.filter((a) => a.estacion_id === e.id));
+    const porCaja = alertasPorCaja(alertasPendientes());
+    const porId = new Map(entradas.map((e) => [e.id, e]));
+    for (const [id, suyas] of porCaja) {
+      const entrada = porId.get(`estacion-${id}`);
+      if (entrada) entrada.insignia = insigniaEstacion(suyas);
     }
   }
   // Junto a «Actividad», lo importante nuevo desde la última visita (cookie del dispositivo).
@@ -225,7 +226,7 @@ export default async function Layout({ children }: { children: React.ReactNode }
         {/* En el móvil: la navegación de abajo y el botón de las acciones rápidas (movil.css). */}
         {dentro ? (
           <>
-            <BotonAccionRapida hayDeposito={estaciones.some((e) => duracionDeposito(e.id) !== null)} />
+            <BotonAccionRapida hayDeposito={estacionesConDeposito().size > 0} />
             <NavegacionInferior insigniaTareas={insignia} />
           </>
         ) : null}

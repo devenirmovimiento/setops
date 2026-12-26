@@ -36,7 +36,7 @@ import {
 } from "./api-estacion/tipos";
 import { db as dbCompartida } from "./db";
 import { avisarCambio } from "./en-vivo-servidor";
-import { actualizarIdentidad, avisoIncompatible, clienteDe, listarEstaciones, marcarVista, type Estacion } from "./estaciones";
+import { actualizarIdentidad, avisoIncompatible, buscarEstacion, clienteDe, listarEstaciones, marcarVista, type Estacion } from "./estaciones";
 import {
   anotarEvento,
   anotarFinPausa,
@@ -63,6 +63,7 @@ import {
 } from "./historico";
 import { micelioAlCerrarHora } from "./micelio-datos";
 import { opcionalesDeEstado, recalcularEquipo } from "./equipo";
+import { esperasDeReparto, TurnosSondeo } from "./turnos-sondeo";
 
 /** Cada cuánto se pregunta a cada estación por `/api/estado`. */
 export const PERIODO_SONDEO_MS = 10_000;
@@ -86,6 +87,15 @@ export const PERIODO_INFO_MS = 10 * 60_000;
 export const REINTENTO_INFO_MS = 60_000;
 /** Tiempo máximo de cada petición a una estación. */
 export const TIMEOUT_PETICION_MS = 3_000;
+/**
+ * Lo que espera como mucho una página a que se sondee una estación de la que aún no se sabe
+ * nada: algo más que una petición. Pasado esto se pinta con lo que haya («comprobando»).
+ */
+export const ESPERA_PAGINA_MS = TIMEOUT_PETICION_MS + 1_000;
+/** Parte del periodo a lo largo de la que se reparten los sondeos con muchas cajas; el resto queda para acabarlos. */
+export const PARTE_REPARTO = 0.6;
+/** Con el sondeo periódico en marcha, hasta esta edad vale lo que hay en memoria: le tocará su turno. */
+const VALE_EN_MEMORIA_MS = 6 * PERIODO_SONDEO_MS;
 /**
  * Tras un `PUT /api/hora` que falla no se vuelve a intentar hasta pasado esto: un token que
  * no vale o un firmware que la rechaza no deben llevarse una petición en cada sondeo.
@@ -252,6 +262,47 @@ interface Seguimiento {
   manual?: ModosManual | null;
 }
 
+/** Lo que se sabe de una estación a la que aún no se ha preguntado. */
+function vivoVacio(estacionId: number): EstadoVivo {
+  return {
+    estacionId,
+    estado: null,
+    consignas: null,
+    ultimaRespuesta: null,
+    consignasLeidas: null,
+    ultimoIntento: null,
+    error: null,
+    avisoGrave: null,
+  };
+}
+
+/** Espera a `promesa` como mucho `ms`; el temporizador no mantiene vivo el proceso. */
+async function comoMucho(promesa: Promise<unknown>, ms: number): Promise<void> {
+  let t: NodeJS.Timeout | undefined;
+  const limite = new Promise<void>((listo) => {
+    t = setTimeout(listo, ms);
+    t.unref();
+  });
+  try {
+    await Promise.race([promesa, limite]);
+  } finally {
+    clearTimeout(t);
+  }
+}
+
+export interface OpcionesVuelta {
+  /**
+   * Reparte los sondeos a lo largo de este tiempo en vez de pedirlos todos a la vez
+   * (src/lib/turnos-sondeo.ts). Las estaciones de las que aún no se sabe nada no esperan.
+   */
+  reparto_ms?: number;
+  /**
+   * Lo que se espera a los sondeos antes de evaluar las alertas con lo que se sepa: con
+   * muchas cajas caídas, sus esperas no retrasan los avisos de las demás. Sin él, a todos.
+   */
+  limite_ms?: number;
+}
+
 export interface OpcionesRecolector {
   db?: DatabaseSync;
   /** Reloj en ms, para tests. */
@@ -290,6 +341,8 @@ export class Recolector {
   /** Cuándo se pidió `/api/info` por última vez a cada estación y si respondió bien. */
   private readonly infoPedida = new Map<number, { en: number; ok: boolean }>();
   private readonly enCurso = new Map<number, Promise<EstadoVivo>>();
+  /** Cuántas se sondean a la vez, también a demanda. */
+  private readonly turnos = new TurnosSondeo();
   private readonly seguimientos = new Map<number, Seguimiento>();
   /** Estaciones que se están actualizando por OTA: no se les pregunta nada. */
   private readonly enPausa = new Set<number>();
@@ -447,12 +500,15 @@ export class Recolector {
 
   /**
    * El estado en memoria. Si aún no se ha sondeado esa estación (recién dada de alta) o
-   * el sondeo periódico no está en marcha (SETOPS_RECOLECTOR=no), la sondea ya.
+   * el sondeo periódico no está en marcha (SETOPS_RECOLECTOR=no), la sondea ya, y espera a
+   * que acabe `ESPERA_PAGINA_MS` como mucho: la página no se queda en la cola de los turnos.
    */
   async obtener(estacion: Estacion): Promise<EstadoVivo> {
     const vivo = this.vivos.get(estacion.id);
-    if (vivo?.ultimoIntento != null && this.ahora() - vivo.ultimoIntento < 2 * PERIODO_SONDEO_MS) return vivo;
-    return this.sondearEstacion(estacion);
+    const vale_ms = this.temporizador && this.esLider() ? VALE_EN_MEMORIA_MS : 2 * PERIODO_SONDEO_MS;
+    if (vivo?.ultimoIntento != null && this.ahora() - vivo.ultimoIntento < vale_ms) return vivo;
+    await comoMucho(this.sondearEstacion(estacion, true), ESPERA_PAGINA_MS);
+    return this.vivos.get(estacion.id) ?? vivoVacio(estacion.id);
   }
 
   /** Lo que muestran las páginas: estado, conexión y avisos, y la hora (ms) a la que se calculó. */
@@ -481,27 +537,34 @@ export class Recolector {
     return this.enPausa.has(estacionId);
   }
 
-  /** Sondea una estación (sin solapar dos sondeos de la misma) y guarda la lectura si toca. */
-  sondearEstacion(estacion: Estacion): Promise<EstadoVivo> {
-    if (this.enPausa.has(estacion.id)) {
-      return Promise.resolve(
-        this.vivos.get(estacion.id) ?? {
-          estacionId: estacion.id,
-          estado: null,
-          consignas: null,
-          ultimaRespuesta: null,
-          consignasLeidas: null,
-          ultimoIntento: null,
-          error: null,
-          avisoGrave: null,
-        },
-      );
-    }
+  /**
+   * Sondea una estación (sin solapar dos sondeos de la misma) y guarda la lectura si toca.
+   * Espera su turno si ya se están sondeando bastantes (src/lib/turnos-sondeo.ts); con
+   * `delante` (alguien está mirando) pasa la primera.
+   */
+  sondearEstacion(estacion: Estacion, delante = false): Promise<EstadoVivo> {
+    if (this.enPausa.has(estacion.id)) return Promise.resolve(this.vivos.get(estacion.id) ?? vivoVacio(estacion.id));
     const pendiente = this.enCurso.get(estacion.id);
-    if (pendiente) return pendiente;
-    const p = this.sondear(estacion).finally(() => this.enCurso.delete(estacion.id));
+    if (pendiente) {
+      if (delante) this.turnos.adelantar(estacion.id);
+      return pendiente;
+    }
+    const p = this.sondearConTurno(estacion, delante).finally(() => this.enCurso.delete(estacion.id));
     this.enCurso.set(estacion.id, p);
     return p;
+  }
+
+  private async sondearConTurno(estacion: Estacion, delante: boolean): Promise<EstadoVivo> {
+    const lenta = (this.vivos.get(estacion.id)?.error ?? null) !== null;
+    const turno = this.turnos.pedir(estacion.id, { lenta, delante });
+    if (turno) await turno;
+    try {
+      // Mientras esperaba ha podido empezar a recibir un firmware.
+      if (turno && this.enPausa.has(estacion.id)) return this.vivos.get(estacion.id) ?? vivoVacio(estacion.id);
+      return await this.sondear(estacion);
+    } finally {
+      this.turnos.soltar(estacion.id);
+    }
   }
 
   /**
@@ -509,24 +572,15 @@ export class Recolector {
    * recién hecho en la estación (una pausa): el panel enseña ya su efecto.
    */
   async sondearDeNuevo(estacion: Estacion): Promise<EstadoVivo> {
-    await this.enCurso.get(estacion.id)?.catch(() => {});
-    return this.sondearEstacion(estacion);
+    // El que aún espera su turno saldrá después del cambio: basta con adelantarlo.
+    const pendiente = this.enCurso.get(estacion.id);
+    if (pendiente && !this.turnos.adelantar(estacion.id)) await pendiente.catch(() => {});
+    return this.sondearEstacion(estacion, true);
   }
 
   private async sondear(estacion: Estacion): Promise<EstadoVivo> {
     const anterior = this.vivos.get(estacion.id);
-    const vivo: EstadoVivo = anterior
-      ? { ...anterior }
-      : {
-          estacionId: estacion.id,
-          estado: null,
-          consignas: null,
-          ultimaRespuesta: null,
-          consignasLeidas: null,
-          ultimoIntento: null,
-          error: null,
-          avisoGrave: null,
-        };
+    const vivo: EstadoVivo = anterior ? { ...anterior } : vivoVacio(estacion.id);
     const cliente = new ClienteEstacion(estacion.direccion, this.opcionesCliente);
     vivo.ultimoIntento = this.ahora();
 
@@ -1064,7 +1118,7 @@ export class Recolector {
    * Una vuelta: sondea todas las estaciones dadas de alta y evalúa las alertas. Con
    * `liderazgo`, solo si este proceso tiene el cerrojo (o lo toma ahora).
    */
-  async vuelta(): Promise<void> {
+  async vuelta({ reparto_ms = 0, limite_ms }: OpcionesVuelta = {}): Promise<void> {
     if (!this.renovarLiderazgo()) {
       this.avisarVuelta(false);
       return;
@@ -1086,13 +1140,29 @@ export class Recolector {
         this.horaIntentada.delete(id);
       }
     }
-    await Promise.all(estaciones.map((e) => this.sondearEstacion(e)));
+    const esperas = esperasDeReparto(estaciones.length, reparto_ms);
+    const sondeos = Promise.all(
+      estaciones.map((e, i) => (esperas[i] > 0 && this.vivos.has(e.id) ? this.sondearMasTarde(e.id, esperas[i]) : this.sondearEstacion(e))),
+    );
+    if (limite_ms === undefined) await sondeos;
+    else await comoMucho(sondeos, limite_ms);
     this.vigilarAlertas(estaciones);
     // Las reglas leen las lecturas que se acaban de guardar; sus avisos salen sin esperarlos.
     if (this.reglas) {
       void this.reglas.vuelta(this.ahora()).catch((e: unknown) => console.warn(`[setops] Fallo en las reglas: ${(e as Error).message}`));
     }
     this.avisarVuelta(true);
+  }
+
+  /**
+   * El sondeo de una estación a la que le toca más adelante en la vuelta. Se vuelve a leer su
+   * fila: en esos segundos se ha podido dar de baja o cambiar de dirección, o parar el recolector.
+   */
+  private async sondearMasTarde(id: number, espera_ms: number): Promise<void> {
+    await new Promise<void>((listo) => setTimeout(listo, espera_ms).unref());
+    if (!this.temporizador) return;
+    const estacion = buscarEstacion(id, this.db());
+    if (estacion) await this.sondearEstacion(estacion);
   }
 
   /**
@@ -1115,7 +1185,7 @@ export class Recolector {
   iniciar(periodoMs = PERIODO_SONDEO_MS): void {
     if (this.temporizador) return;
     const tic = () =>
-      void this.vuelta().catch((e: unknown) => console.warn(`[setops] Fallo en el recolector: ${(e as Error).message}`));
+      void this.vuelta({ reparto_ms: periodoMs * PARTE_REPARTO, limite_ms: periodoMs }).catch((e: unknown) => console.warn(`[setops] Fallo en el recolector: ${(e as Error).message}`));
     tic();
     this.temporizador = setInterval(tic, periodoMs);
     this.temporizador.unref();

@@ -363,6 +363,15 @@ export function fotoVista(estacionId: number, db: DatabaseSync = dbCompartida())
   return composicionVista(estacionId, db)?.foto ?? null;
 }
 
+/** `fotoVista` de varias estaciones con una sola consulta: por id; la que nunca se ha visto no está en el mapa. */
+export function fotosVistas(estacionIds: readonly number[], db: DatabaseSync = dbCompartida()): Map<number, Foto> {
+  if (estacionIds.length === 0) return new Map();
+  const filas = db
+    .prepare("SELECT estacion_id, foto FROM composicion_vista WHERE estacion_id IN (SELECT value FROM json_each(?))")
+    .all(JSON.stringify(estacionIds)) as { estacion_id: number; foto: string }[];
+  return new Map(filas.map((f) => [Number(f.estacion_id), JSON.parse(f.foto) as Foto]));
+}
+
 export function guardarFotoVista(estacionId: number, foto: Foto, ts_s: number = ahora(), db: DatabaseSync = dbCompartida()): void {
   db.prepare(
     `INSERT INTO composicion_vista (estacion_id, foto, ts) VALUES (?, ?, ?)

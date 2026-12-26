@@ -45,6 +45,23 @@ export interface EntradaRefresco {
    * «periodico» (o sin dar) si se pide cada `segundos`.
    */
   modo?: "vivo" | "periodico";
+  /** Cada cuántos segundos entran las lecturas nuevas, si se agrupan (`segundosDeLecturas`). */
+  segundosLecturas?: number;
+}
+
+/** Con más cajas que estas a la vista, las lecturas nuevas se agrupan. */
+export const CAJAS_LECTURAS_AGRUPADAS = 8;
+/** Cada cuántos segundos entran entonces. */
+export const SEGUNDOS_LECTURAS_AGRUPADAS = 30;
+
+/**
+ * Cada cuántos segundos se vuelve a pedir una página con todas las cajas solo porque hay
+ * lecturas nuevas. Con muchas siempre las hay de alguna, y cada petición regenera la página
+ * entera: se juntan. Lo demás (una alerta, una caja que se cae, una tarea) sigue entrando a
+ * los `segundos` de siempre (src/lib/en-vivo.ts, `minimoEntreRefrescos`).
+ */
+export function segundosDeLecturas(cajas: number, segundos: number): number {
+  return cajas > CAJAS_LECTURAS_AGRUPADAS ? Math.max(segundos, SEGUNDOS_LECTURAS_AGRUPADAS) : segundos;
 }
 
 export interface SalidaRefresco {
@@ -67,6 +84,10 @@ export function estadoRefresco(e: EntradaRefresco): SalidaRefresco {
   const hora = horaDe(e.datos_ms, e.zona);
   if (e.pausado) return { estado: "pausado", texto: `Actualización en pausa · datos de las ${hora}` };
   if (e.sinRespuesta) return { estado: "sin-respuesta", texto: `Sin respuesta de la web desde las ${hora}` };
-  if (e.modo === "vivo") return { estado: "activo", texto: `En vivo · datos de las ${hora}` };
-  return { estado: "activo", texto: `Se actualiza cada ${e.segundos} s · datos de las ${hora}` };
+  const lecturas = e.segundosLecturas ?? e.segundos;
+  if (e.modo === "vivo") {
+    const agrupadas = lecturas > e.segundos ? ` (lecturas cada ${lecturas} s)` : "";
+    return { estado: "activo", texto: `En vivo${agrupadas} · datos de las ${hora}` };
+  }
+  return { estado: "activo", texto: `Se actualiza cada ${lecturas} s · datos de las ${hora}` };
 }

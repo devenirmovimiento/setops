@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import Link from "@/app/componentes/enlace";
 import { BotonEnlace } from "@/app/componentes/boton";
-import { alertasPendientes } from "@/lib/alertas";
+import { alertasPendientes, alertasPorCaja } from "@/lib/alertas";
 import { fueraDeServicio } from "@/lib/api-estacion/tipos";
 import { listarEstaciones } from "@/lib/estaciones";
-import { cultivosEnCurso } from "@/lib/cultivos";
-import { historicoEnCache, ultimaLecturaGuardada } from "@/lib/historico";
+import { cultivosEnCursoPorCaja } from "@/lib/cultivos";
+import { historicoEnCache, historicos24hEnCache, ultimasLecturasGuardadas } from "@/lib/historico";
 import { resumenPortada } from "@/lib/portada";
 import { recolector } from "@/lib/recolector";
 import { zonaHoraria } from "@/lib/zona-horaria";
@@ -30,6 +30,7 @@ import { enlaceCon } from "@/lib/vista";
 import { RecordarDensidad } from "@/app/componentes/recordar-densidad";
 import { SelectorSegmentado } from "@/app/componentes/selector-segmentado";
 import { TablaEstaciones, type FilaEstacion } from "@/app/componentes/tabla-estaciones";
+import { segundosDeLecturas } from "@/lib/refresco";
 
 // Lee la base de datos y el estado de las estaciones en cada visita: nada se genera al
 // compilar. El estado viene del recolector (src/lib/recolector.ts), no de las estaciones.
@@ -60,20 +61,20 @@ export default async function Estaciones({
   const { forma, elegida } = leerForma(parametros[PARAMETRO_FORMA], (await cookies()).get(COOKIE_FORMA)?.value, todas.length);
   const enTabla = forma === "tabla";
   const r = recolector();
-  const lecturas = await Promise.all(
-    estaciones.map(async (estacion) => {
-      const instantanea = await r.instantanea(estacion);
-      // Las 24 h salen de la caché del histórico (se recalculan como mucho una vez por
-      // minuto, no en cada refresco de 5 s) y solo si hay algo que dibujar junto: la tabla no
-      // lleva minigráficas.
-      const historico =
-        !enTabla && instantanea.conexion === "conectada" && instantanea.vivo.estado ? historicoEnCache(estacion.id, "24h") : null;
-      // Primero el que manda en la caja; los demás la comparten.
-      const [cultivo = null, ...otrosCultivos] = cultivosEnCurso(estacion.id);
-      return { estacion, ...instantanea, historico, cultivo, otrosCultivos };
-    }),
+  const enCurso = cultivosEnCursoPorCaja();
+  const instantaneas = await Promise.all(estaciones.map(async (estacion) => ({ estacion, ...(await r.instantanea(estacion)) })));
+  // Las 24 h salen de la caché del histórico (se recalculan como mucho una vez por minuto, no en
+  // cada refresco de 5 s) y solo si hay algo que dibujar junto: la tabla no lleva minigráficas.
+  const historicos = historicos24hEnCache(
+    enTabla ? [] : instantaneas.filter((i) => i.conexion === "conectada" && i.vivo.estado).map((i) => i.estacion.id),
   );
+  const lecturas = instantaneas.map((i) => {
+    // Primero el que manda en la caja; los demás la comparten.
+    const [cultivo = null, ...otrosCultivos] = enCurso.get(i.estacion.id) ?? [];
+    return { ...i, historico: historicos.get(i.estacion.id) ?? null, cultivo, otrosCultivos };
+  });
   const alertas = alertasPendientes();
+  const porCaja = alertasPorCaja(alertas);
   const zona = zonaHoraria();
   const datos = horaDeLosDatos(lecturas);
   const hasta_s = Math.floor(datos / 1000);
@@ -136,8 +137,10 @@ export default async function Estaciones({
         }))}
       />
     ) : null;
+  // De las que no han respondido desde que arrancó la web, la última que quedó guardada.
+  const guardadas = enTabla ? ultimasLecturasGuardadas(lecturas.filter((l) => l.vivo.ultimaRespuesta === null).map((l) => l.estacion.id)) : null;
   const fila = (l: (typeof lecturas)[number]): FilaEstacion => {
-    const suyas = alertas.filter((a) => a.estacion_id === l.estacion.id);
+    const suyas = porCaja.get(l.estacion.id) ?? [];
     const { id, nombre } = l.estacion;
     const estado = l.vivo.estado;
     // El mismo estado general que en la tarjeta y en el inicio (src/lib/estado-general.ts).
@@ -158,8 +161,7 @@ export default async function Estaciones({
       cultivos: cultivos.map((c) => ({ id: c.id, nombre: c.nombre, fase: null, dia: null })),
       alertas: suyas.length,
       firmware: l.estacion.version_firmware,
-      // Sin respuesta desde que arrancó la web, la última que quedó guardada.
-      ultimaLectura: l.vivo.ultimaRespuesta !== null ? Math.floor(l.vivo.ultimaRespuesta / 1000) : ultimaLecturaGuardada(id),
+      ultimaLectura: l.vivo.ultimaRespuesta !== null ? Math.floor(l.vivo.ultimaRespuesta / 1000) : (guardadas?.get(id) ?? null),
     };
   };
   const resumen = resumenPortada({
@@ -174,7 +176,7 @@ export default async function Estaciones({
     <>
       <CabeceraSeccion
         titulo="Estaciones"
-        junto={<AutoRefresco segundos={5} datos={datos} zona={zona} />}
+        junto={<AutoRefresco segundos={5} segundosLecturas={segundosDeLecturas(estaciones.length, 5)} datos={datos} zona={zona} />}
         acciones={
           todas.length > 0 ? (
             <BotonEnlace href="/sistema#estaciones" variante="secundario" data-anadir-estacion>
@@ -236,7 +238,7 @@ export default async function Estaciones({
                 conexion={l.conexion}
                 vivo={l.vivo}
                 avisos={l.avisos}
-                alertas={alertas.filter((a) => a.estacion_id === l.estacion.id)}
+                alertas={porCaja.get(l.estacion.id) ?? []}
                 ahora={l.ahora}
                 historico={l.historico}
                 cultivo={l.cultivo}

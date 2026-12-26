@@ -4,15 +4,15 @@
 
 import type { ReactNode } from "react";
 import Link from "@/app/componentes/enlace";
-import { alertasPendientes } from "@/lib/alertas";
+import { alertasPendientes, alertasPorCaja } from "@/lib/alertas";
 import { estadoCopias } from "@/lib/copias-programadas";
 import { loUltimo, LO_ULTIMO_LIMITE } from "@/lib/lo-ultimo-visto";
 import { fueraDeServicio, nombreSalida, type Consignas, type EstadoEstacion } from "@/lib/api-estacion/tipos";
 import { modoDemo, rutaInicio } from "@/lib/demo";
-import { ahoraSegundos, cultivosEnCurso, diasTranscurridos, type CultivoConTotales } from "@/lib/cultivos";
+import { ahoraSegundos, cultivosEnCursoPorCaja, diasTranscurridos, type CultivoConTotales } from "@/lib/cultivos";
 import { contextoDe, explicarActuador, motivoBreve, ordenarSalidas } from "@/lib/explicacion";
 import { listarEstaciones } from "@/lib/estaciones";
-import { leerHistoricoEntre } from "@/lib/historico";
+import { lecturasRecientes, type PuntoReciente } from "@/lib/historico";
 import {
   COOKIE_DENSIDAD,
   DURACION_DENSIDAD_S,
@@ -41,14 +41,13 @@ import { cookies } from "next/headers";
 import type { Magnitud } from "@/lib/portada";
 import { progresoFase, proximosPasos, resumenPanel } from "@/lib/panel-cultivos";
 import { datosPrimerosPasos, mostrarPrimerosPasos, primerosPasos, primerosPasosDescartados } from "@/lib/primeros-pasos";
-import { listarProgramaciones } from "@/lib/programaciones";
 import { colaQueToca, elementosCopias, finDeFase, gruposQueToca, loProximo, sinAlertasActivas, type ElementoProximo, type ElementoQueToca } from "@/lib/que-toca";
-import { lineaDeTiempo, recetaPorNombre } from "@/lib/recetas";
+import { lineasDeTiempo, type LineaDeTiempo } from "@/lib/recetas";
 import { recolector } from "@/lib/recolector";
 import {
   componerResumenDia,
   cuentaOleada,
-  datosDeposito,
+  datosDepositos,
   datosResumenDia,
   oleadasEnCurso,
   textoCuentaOleada,
@@ -90,13 +89,14 @@ import { Tarjeta, type VarianteTarjeta } from "./componentes/tarjeta";
 import { CajasCompactas, type FilaCaja } from "./componentes/cajas-compactas";
 import { RecordarDensidad } from "./componentes/recordar-densidad";
 import { SelectorSegmentado } from "./componentes/selector-segmentado";
-import { portadaDeCultivo } from "@/lib/fotos";
+import { portadasDeCultivos, type FotoPortada } from "@/lib/fotos";
 import { medidasMiniatura, urlFoto } from "@/lib/fotos-formato";
 import { formatoFecha } from "@/lib/fechas";
 import { haceCuanto } from "@/lib/alertas";
 import { conRutaBase } from "@/lib/ruta-base";
 import { nombreTanda, vocabulario, type TipoCultivo } from "@/lib/tipo-cultivo";
 import { ChipTipo } from "./componentes/chip-tipo";
+import { segundosDeLecturas } from "@/lib/refresco";
 
 /** La hora (ms) de los datos que se ven: la de la instantánea más reciente del recolector. */
 function horaDeLosDatos(lecturas: { ahora: number }[]): number {
@@ -329,6 +329,8 @@ function CultivoEnTesela({
   conManda,
   arrastrable,
   oleada,
+  linea,
+  portada,
 }: {
   cultivo: CultivoConTotales;
   caja: number;
@@ -337,11 +339,11 @@ function CultivoEnTesela({
   conManda: boolean;
   arrastrable: boolean;
   oleada: CuentaOleada | null;
+  linea: LineaDeTiempo | null;
+  portada: FotoPortada | null;
 }) {
-  const linea = lineaDeTiempo(listarProgramaciones(cultivo.id), ahora_s, zona, recetaPorNombre(cultivo.receta));
   const fase = linea?.actual ?? null;
   const avance = fase ? progresoFase(fase.dia, fase.de) : null;
-  const portada = portadaDeCultivo(cultivo.id);
   // La próxima oleada: si ya ha dado alguna o si está en una fase de fructificación.
   const cuenta = oleada ?? (fase && normalizar(fase.nombre).includes("fructific") ? cuentaOleada(null) : null);
   return (
@@ -435,6 +437,8 @@ export function TeselaCaja({
   parametros,
   arrastrable,
   oleadas,
+  lineas,
+  portadas,
 }: {
   caja: DatosCaja;
   ahora_s: number;
@@ -442,6 +446,9 @@ export function TeselaCaja({
   parametros: Record<string, string | string[] | undefined>;
   arrastrable: boolean;
   oleadas: ReadonlyMap<number, CuentaOleada>;
+  /** La línea de tiempo y la foto de portada de los cultivos, por id: leídas de una vez para todas las teselas. */
+  lineas: ReadonlyMap<number, LineaDeTiempo | null>;
+  portadas: ReadonlyMap<number, FotoPortada>;
 }) {
   const { estacion, cultivos, conexion, estado } = caja;
   const libres = Math.max(0, estacion.plazas - cultivos.length);
@@ -509,6 +516,8 @@ export function TeselaCaja({
               conManda={cultivos.length > 1}
               arrastrable={arrastrable}
               oleada={oleadas.get(c.id) ?? null}
+              linea={lineas.get(c.id) ?? null}
+              portada={portadas.get(c.id) ?? null}
             />
           ))}
         </ul>
@@ -756,8 +765,7 @@ function ElementoCola({ e, ahora_s, zona }: { e: ElementoQueToca; ahora_s: numbe
 const MINUTOS_TENDENCIA = 45;
 
 /** La tendencia de las tres medidas de una caja, con sus lecturas por minuto de los últimos tres cuartos de hora. */
-function tendenciasDe(estacionId: number, ahora_s: number): FilaCaja["tendencias"] {
-  const puntos = leerHistoricoEntre(estacionId, ahora_s - MINUTOS_TENDENCIA * 60, ahora_s, 60, false);
+function tendenciasDe(puntos: readonly PuntoReciente[], ahora_s: number): FilaCaja["tendencias"] {
   return Object.fromEntries(MEDIDAS.map((m) => [m.magnitud, tendencia(puntos.map((p) => ({ t: p.t, v: p[m.campo] })), ahora_s, m.magnitud)]));
 }
 
@@ -770,6 +778,9 @@ function tendenciasDe(estacionId: number, ahora_s: number): FilaCaja["tendencias
  * por caja: medidas con su franja, salidas, cultivos y plazas libres) o «compacta» (una fila por
  * caja, `CajasCompactas`). Después lo próximo y «Lo último», que desde unos 1600 px van en un
  * lateral.
+ *
+ * Se repinta cada pocos segundos: lo que lee de la base son consultas de todas las cajas a la
+ * vez, nunca una por caja o por cultivo (tests/consultas-inicio.test.ts lo comprueba).
  */
 export async function PanelInicio({
   searchParams,
@@ -784,20 +795,19 @@ export async function PanelInicio({
   const alertas = alertasPendientes();
   const estaciones = listarEstaciones();
   // Primeros pasos: con la web recién instalada, lo que falta por hacer (src/lib/primeros-pasos.ts).
-  const pasosPrimerUso = primerosPasos(datosPrimerosPasos(estaciones));
-  // En la demo no: sus botones escriben y la demo ya viene con todo hecho.
-  const conPrimerosPasos = !modoDemo() && mostrarPrimerosPasos(pasosPrimerUso, primerosPasosDescartados());
+  // En la demo no: sus botones escriben y la demo ya viene con todo hecho. Descartados, ni se miran.
+  const pasosPrimerUso = modoDemo() || primerosPasosDescartados() ? [] : primerosPasos(datosPrimerosPasos(estaciones));
+  const conPrimerosPasos = mostrarPrimerosPasos(pasosPrimerUso, false);
   const instantaneas = await Promise.all(estaciones.map(async (estacion) => ({ estacion, ...(await r.instantanea(estacion)) })));
   const ahora = horaDeLosDatos(instantaneas);
   const ahora_s = Math.floor(ahora / 1000);
-  const cajas = instantaneas.map((i) => {
-    const deLaCaja = alertas.filter((a) => a.estacion_id === i.estacion.id);
-    return {
-      ...i,
-      cultivos: cultivosEnCurso(i.estacion.id),
-      deLaCaja,
-    };
-  });
+  const enCurso = cultivosEnCursoPorCaja();
+  const porCaja = alertasPorCaja(alertas);
+  const cajas = instantaneas.map((i) => ({
+    ...i,
+    cultivos: enCurso.get(i.estacion.id) ?? [],
+    deLaCaja: porCaja.get(i.estacion.id) ?? [],
+  }));
   const conCultivo = cajas.filter((c) => c.cultivos.length > 0);
   const conSitio = cajas.filter((c) => c.cultivos.length < c.estacion.plazas);
 
@@ -848,15 +858,15 @@ export async function PanelInicio({
   const manana = sumarDias(ahora_s, 1, zona);
   const hasta = sumarDias(ahora_s, DIAS_PROXIMOS + 1, zona);
   const cosechas: Extract<ElementoProximo, { tipo: "cosecha" }>[] = [];
-  // La línea de tiempo de cada cultivo, una vez: la usan las cosechas de «Lo próximo» y los chips de la fila compacta.
-  const lineas = new Map<number, ReturnType<typeof lineaDeTiempo>>();
-  const lineaDe = (cultivo: CultivoConTotales) => {
-    if (!lineas.has(cultivo.id)) lineas.set(cultivo.id, lineaDeTiempo(listarProgramaciones(cultivo.id), ahora_s, zona, recetaPorNombre(cultivo.receta)));
-    return lineas.get(cultivo.id) ?? null;
-  };
+  // La línea de tiempo de cada cultivo: la usan las cosechas de «Lo próximo», las teselas y los chips de la fila compacta.
+  const lineas = lineasDeTiempo(
+    cajas.flatMap((c) => c.cultivos),
+    ahora_s,
+    zona,
+  );
   for (const c of conCultivo) {
     for (const cultivo of c.cultivos) {
-      const linea = lineaDe(cultivo);
+      const linea = lineas.get(cultivo.id);
       const actual = linea?.actual;
       if (!actual || !linea.enEspera.some((s) => s.condicion === "hito" && /cosecha/i.test(s.texto))) continue;
       cosechas.push({
@@ -913,6 +923,20 @@ export async function PanelInicio({
   );
   const arrastrable = cajas.length > 1;
   const nombreZona = new Map(zonas.map((z) => [z.id, z.nombre]));
+  // Lo que solo pintan las teselas (el depósito y las portadas) y lo que solo pintan las filas (la
+  // tendencia), leído de una vez para las cajas que van en cada forma.
+  const pintadas = grupos.flatMap((g) => g.cajas);
+  const enTeselas = pintadas.filter((c) => pintaTarjeta(c.resumen));
+  const depositos = datosDepositos(
+    enTeselas.map((c) => c.estacion.id),
+    ahora_s,
+  );
+  const portadas = portadasDeCultivos(enTeselas.flatMap((c) => c.cultivos.map((cultivo) => cultivo.id)));
+  const recientes = lecturasRecientes(
+    pintadas.filter((c) => !pintaTarjeta(c.resumen) && c.conexion === "conectada" && c.vivo.estado).map((c) => c.estacion.id),
+    ahora_s - MINUTOS_TENDENCIA * 60,
+    ahora_s,
+  );
   const tesela = (c: (typeof conEstado)[number]) => (
     <TeselaCaja
       key={c.estacion.id}
@@ -925,13 +949,15 @@ export async function PanelInicio({
         alertas: c.suyas.filter((e) => e.gravedad !== "info").length,
         alertaGrave: c.suyas.some((e) => e.gravedad === "grave"),
         general: c.general,
-        deposito: datosDeposito(c.estacion.id, ahora_s),
+        deposito: depositos.get(c.estacion.id)!,
       }}
       ahora_s={ahora_s}
       zona={zona}
       parametros={parametros}
       arrastrable={arrastrable}
       oleadas={oleadas}
+      lineas={lineas}
+      portadas={portadas}
     />
   );
   const fila = (c: (typeof conEstado)[number]): FilaCaja => ({
@@ -943,9 +969,9 @@ export async function PanelInicio({
     resumen: c.resumen,
     estado: c.vivo.estado,
     consignas: c.vivo.consignas,
-    tendencias: c.conexion === "conectada" && c.vivo.estado ? tendenciasDe(c.estacion.id, ahora_s) : {},
+    tendencias: recientes.has(c.estacion.id) ? tendenciasDe(recientes.get(c.estacion.id)!, ahora_s) : {},
     cultivos: c.cultivos.map((cultivo) => {
-      const actual = lineaDe(cultivo)?.actual ?? null;
+      const actual = lineas.get(cultivo.id)?.actual ?? null;
       return { id: cultivo.id, nombre: cultivo.nombre, fase: actual?.nombre ?? null, dia: actual?.dia ?? null };
     }),
   });
@@ -1073,7 +1099,7 @@ export async function PanelInicio({
         }
         acciones={
           <span className="acciones-cabecera-panel fila hueco-4">
-            <AutoRefresco segundos={5} datos={ahora} zona={zona} />
+            <AutoRefresco segundos={5} segundosLecturas={segundosDeLecturas(cajas.length, 5)} datos={ahora} zona={zona} />
             {/* Un <a> y no el enlace de la web: la vista de pared se pinta sin la barra, y eso
                 lo decide el layout, que solo se vuelve a pintar con una carga completa. */}
             <a href={conRutaBase("/pared")} className="enlace-panel enlace-pared" data-enlace-pared>

@@ -1497,6 +1497,17 @@ export function alertasPendientes(estacionId?: number, ahora: number = Date.now(
   return alertasActivas(estacionId, db).filter((a) => !estaPospuesta(a, ahora_s));
 }
 
+/** Alertas agrupadas por su caja, en el orden en que venían. Una caja sin ninguna no está en el mapa. */
+export function alertasPorCaja(alertas: readonly Alerta[]): Map<number, Alerta[]> {
+  const porCaja = new Map<number, Alerta[]>();
+  for (const a of alertas) {
+    const lista = porCaja.get(a.estacion_id);
+    if (lista) lista.push(a);
+    else porCaja.set(a.estacion_id, [a]);
+  }
+  return porCaja;
+}
+
 /** Las últimas alertas ya resueltas de una estación, de la más nueva a la más vieja. */
 export function alertasResueltas(estacionId: number, limite = 10, db: DatabaseSync = dbCompartida()): Alerta[] {
   return db

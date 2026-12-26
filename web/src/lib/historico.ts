@@ -289,6 +289,19 @@ export function tieneSalidasAnadidas(estacionId: number, funcion: FuncionAgregab
   );
 }
 
+/** Cuáles de esas estaciones tienen salidas añadidas de esa función (`tieneSalidasAnadidas`), con una sola consulta. */
+export function estacionesConAnadidas(estacionIds: readonly number[], funcion: FuncionAgregable, db: DatabaseSync = dbCompartida()): Set<number> {
+  if (estacionIds.length === 0) return new Set();
+  const filas = db
+    .prepare(
+      `SELECT DISTINCT value AS id FROM json_each(:ids)
+        WHERE EXISTS (SELECT 1 FROM actividad_salidas WHERE estacion_id = value AND funcion = :f)
+           OR EXISTS (SELECT 1 FROM actividad_salidas_hora WHERE estacion_id = value AND funcion = :f)`,
+    )
+    .all({ ids: JSON.stringify(estacionIds), f: funcion }) as { id: number }[];
+  return new Set(filas.map((f) => Number(f.id)));
+}
+
 /**
  * Subconsulta SQL con la fracción del minuto de las salidas añadidas de una función, para una
  * fila de `lecturas` (alias `tabla`): la mayor (`MAX`) o la suma (`SUM`) de las de ese minuto;
@@ -311,6 +324,47 @@ export function ultimaLecturaGuardada(estacionId: number, db: DatabaseSync = dbC
     ts: number | null;
   };
   return fila.ts ?? null;
+}
+
+/** `ultimaLecturaGuardada` de varias estaciones con una sola consulta: por id; sin lecturas, no está en el mapa. */
+export function ultimasLecturasGuardadas(estacionIds: readonly number[], db: DatabaseSync = dbCompartida()): Map<number, number> {
+  if (estacionIds.length === 0) return new Map();
+  // Una subconsulta por caja: cada una salta a su última fila por el índice (estacion_id, ts),
+  // en vez de recorrer todas las suyas como haría un GROUP BY.
+  const filas = db
+    .prepare("SELECT value AS id, (SELECT MAX(ts) FROM lecturas WHERE estacion_id = value) AS ts FROM json_each(?)")
+    .all(JSON.stringify(estacionIds)) as { id: number; ts: number | null }[];
+  return new Map(filas.flatMap((f) => (f.ts === null ? [] : [[Number(f.id), Number(f.ts)] as const])));
+}
+
+/** Un minuto de las tres magnitudes que se regulan (`lecturasRecientes`). */
+export type PuntoReciente = Pick<PuntoHistorico, "t" | "temperatura_c" | "humedad_pct" | "co2_ppm">;
+
+/**
+ * Las lecturas por minuto de varias cajas en `(desde_s, hasta_s]`, por id de caja y por orden de
+ * fecha, con una sola consulta: para la flecha de tendencia de cada una. Todas están en el mapa.
+ */
+export function lecturasRecientes(
+  estacionIds: readonly number[],
+  desde_s: number,
+  hasta_s: number,
+  db: DatabaseSync = dbCompartida(),
+): Map<number, PuntoReciente[]> {
+  const porCaja = new Map<number, PuntoReciente[]>(estacionIds.map((id) => [id, []]));
+  if (estacionIds.length === 0) return porCaja;
+  const filas = db
+    .prepare(
+      `SELECT estacion_id, (ts / 60) * 60 AS t, AVG(temperatura_c) AS temperatura_c, AVG(humedad_pct) AS humedad_pct, AVG(co2_ppm) AS co2_ppm
+         FROM lecturas
+        WHERE estacion_id IN (SELECT value FROM json_each(:ids)) AND ts > :desde AND ts <= :hasta
+        GROUP BY estacion_id, ts / 60
+        ORDER BY estacion_id, t`,
+    )
+    .all({ ids: JSON.stringify(estacionIds), desde: Math.floor(desde_s), hasta: Math.floor(hasta_s) }) as unknown as (PuntoReciente & {
+    estacion_id: number;
+  })[];
+  for (const f of filas) porCaja.get(Number(f.estacion_id))!.push(f);
+  return porCaja;
 }
 
 /** Variables con media, mínimo y máximo en `lecturas_hora`. */
@@ -558,36 +612,51 @@ export function leerHistoricoEntre(
   const desde = Math.floor(desde_s);
   const hasta = Math.floor(hasta_s);
   if (horario) return leerHistoricoHorario(estacionId, desde, hasta, cubo_s, zona, db, extremos);
+  return leerMinutosDe([estacionId], desde, hasta, cubo_s, db, extremos).get(estacionId)!;
+}
+
+/** Las lecturas por minuto de varias estaciones, promediadas por cubos, con una consulta por tabla. Todas están en el mapa. */
+function leerMinutosDe(
+  estacionIds: readonly number[],
+  desde: number,
+  hasta: number,
+  cubo_s: number,
+  db: DatabaseSync,
+  extremos = false,
+): Map<number, PuntoHistorico[]> {
   const columnasExtremos = extremos
     ? VARIABLES_EXTREMOS.map((v) => `,\n              MIN(${v}) AS ${v}_min, MAX(${v}) AS ${v}_max`).join("")
     : "";
-  const puntos = db
+  const ids = JSON.stringify(estacionIds);
+  const filas = db
     .prepare(
-      `SELECT (ts / CAST(:cubo AS INTEGER)) * CAST(:cubo AS INTEGER) AS t,
+      `SELECT estacion_id, (ts / CAST(:cubo AS INTEGER)) * CAST(:cubo AS INTEGER) AS t,
               ${VARIABLES.map((v) => `AVG(${v}) AS ${v}`).join(",\n              ")}${columnasExtremos}
          FROM lecturas
-        WHERE estacion_id = :estacion AND ts > :desde AND ts <= :hasta
-        GROUP BY ts / CAST(:cubo AS INTEGER)
-        ORDER BY t`,
+        WHERE estacion_id IN (SELECT value FROM json_each(:ids)) AND ts > :desde AND ts <= :hasta
+        GROUP BY estacion_id, ts / CAST(:cubo AS INTEGER)
+        ORDER BY estacion_id, t`,
     )
-    .all({ cubo: cubo_s, estacion: estacionId, desde, hasta }) as unknown as PuntoHistorico[];
+    .all({ cubo: cubo_s, ids, desde, hasta }) as unknown as (PuntoHistorico & { estacion_id?: number })[];
+  const porCaja = new Map<number, PuntoHistorico[]>(estacionIds.map((id) => [id, []]));
+  for (const { estacion_id, ...punto } of filas) porCaja.get(Number(estacion_id))!.push(punto);
   // Las salidas añadidas, en los mismos cubos (solo donde hay punto de las lecturas).
   const extras = db
     .prepare(
-      `SELECT (ts / CAST(:cubo AS INTEGER)) * CAST(:cubo AS INTEGER) AS t, salida, AVG(fraccion) AS f
+      `SELECT estacion_id, (ts / CAST(:cubo AS INTEGER)) * CAST(:cubo AS INTEGER) AS t, salida, AVG(fraccion) AS f
          FROM actividad_salidas
-        WHERE estacion_id = :estacion AND ts > :desde AND ts <= :hasta
-        GROUP BY ts / CAST(:cubo AS INTEGER), salida`,
+        WHERE estacion_id IN (SELECT value FROM json_each(:ids)) AND ts > :desde AND ts <= :hasta
+        GROUP BY estacion_id, ts / CAST(:cubo AS INTEGER), salida`,
     )
-    .all({ cubo: cubo_s, estacion: estacionId, desde, hasta }) as { t: number; salida: string; f: number | null }[];
+    .all({ cubo: cubo_s, ids, desde, hasta }) as { estacion_id: number; t: number; salida: string; f: number | null }[];
   if (extras.length > 0) {
-    const porT = new Map(puntos.map((p) => [Number(p.t), p]));
+    const porT = new Map([...porCaja].flatMap(([id, puntos]) => puntos.map((p) => [`${id}:${p.t}`, p] as const)));
     for (const e of extras) {
-      const p = porT.get(Number(e.t));
+      const p = porT.get(`${e.estacion_id}:${e.t}`);
       if (p) (p.salidas ??= {})[e.salida] = e.f;
     }
   }
-  return puntos;
+  return porCaja;
 }
 
 /**
@@ -892,19 +961,47 @@ export class CacheHistorico {
     db?: DatabaseSync,
     zona: string = zonaHoraria(),
   ): PuntoHistorico[] {
-    const { cubo_s, horario } = RANGOS_HISTORICO[rango];
-    const clave = `${estacionId}:${rango}:${zona}`;
-    const cubo = horario ? cuboLocal(ahora_s, cubo_s, zona).inicio : Math.floor(ahora_s / cubo_s);
-    const e = this.entradas.get(clave);
-    if (e && e.cubo === cubo && ahora_s - e.calculado < cubo_s && ahora_s >= e.calculado) return e.puntos;
+    const guardados = this.vigente(estacionId, rango, ahora_s, zona);
+    if (guardados) return guardados;
     const puntos = this.leer(estacionId, rango, ahora_s, db, zona);
-    this.entradas.set(clave, { cubo, calculado: ahora_s, puntos });
+    this.guardar(estacionId, rango, ahora_s, zona, puntos);
+    return puntos;
+  }
+
+  /** Las últimas 24 h de varias estaciones: las que falten o hayan caducado se leen juntas, con una sola consulta. */
+  obtener24h(
+    estacionIds: readonly number[],
+    ahora_s: number = Date.now() / 1000,
+    db: DatabaseSync = dbCompartida(),
+    zona: string = zonaHoraria(),
+  ): Map<number, PuntoHistorico[]> {
+    const faltan = estacionIds.filter((id) => !this.vigente(id, "24h", ahora_s, zona));
+    if (faltan.length > 0) {
+      const { segundos, cubo_s } = RANGOS_HISTORICO["24h"];
+      const hasta = Math.floor(ahora_s);
+      for (const [id, puntos] of leerMinutosDe(faltan, hasta - segundos, hasta, cubo_s, db)) this.guardar(id, "24h", ahora_s, zona, puntos);
+    }
+    return new Map(estacionIds.map((id) => [id, this.vigente(id, "24h", ahora_s, zona)!]));
+  }
+
+  private cubo(rango: RangoHistorico, ahora_s: number, zona: string): number {
+    const { cubo_s, horario } = RANGOS_HISTORICO[rango];
+    return horario ? cuboLocal(ahora_s, cubo_s, zona).inicio : Math.floor(ahora_s / cubo_s);
+  }
+
+  private vigente(estacionId: number, rango: RangoHistorico, ahora_s: number, zona: string): PuntoHistorico[] | null {
+    const e = this.entradas.get(`${estacionId}:${rango}:${zona}`);
+    if (!e || e.cubo !== this.cubo(rango, ahora_s, zona)) return null;
+    return ahora_s - e.calculado < RANGOS_HISTORICO[rango].cubo_s && ahora_s >= e.calculado ? e.puntos : null;
+  }
+
+  private guardar(estacionId: number, rango: RangoHistorico, ahora_s: number, zona: string, puntos: PuntoHistorico[]): void {
+    this.entradas.set(`${estacionId}:${rango}:${zona}`, { cubo: this.cubo(rango, ahora_s, zona), calculado: ahora_s, puntos });
     // Fuera lo caducado, para que no crezca con estaciones que ya no se miran.
     for (const [k, v] of this.entradas) {
       const c = RANGOS_HISTORICO[k.split(":")[1] as RangoHistorico].cubo_s;
       if (ahora_s - v.calculado >= c) this.entradas.delete(k);
     }
-    return puntos;
   }
 
   /** Olvida lo guardado de una estación (o de todas). */
@@ -934,4 +1031,10 @@ export function historicoEnCache(
 ): PuntoHistorico[] {
   global_.__setopsCacheHistorico ??= new CacheHistorico();
   return global_.__setopsCacheHistorico.obtener(estacionId, rango, ahora_s, undefined, zona);
+}
+
+/** Las últimas 24 h de varias estaciones con esa misma caché y, como mucho, una consulta por tabla. */
+export function historicos24hEnCache(estacionIds: readonly number[], ahora_s?: number, zona: string = zonaHoraria()): Map<number, PuntoHistorico[]> {
+  global_.__setopsCacheHistorico ??= new CacheHistorico();
+  return global_.__setopsCacheHistorico.obtener24h(estacionIds, ahora_s, undefined, zona);
 }

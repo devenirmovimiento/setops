@@ -18,7 +18,7 @@ import {
 import { ahoraSegundos, listarCultivos, ultimaOleada } from "@/lib/cultivos";
 import { listarEstaciones, tieneCapacidad } from "@/lib/estaciones";
 import { articuloCompra, listaDeCompra } from "@/lib/inventario";
-import { duracionDeposito } from "@/lib/mantenimiento";
+import { estacionesConDeposito } from "@/lib/mantenimiento";
 import { recolector } from "@/lib/recolector";
 import { tareasQueTocan, textoVence, urgencia } from "@/lib/tareas";
 import { zonaHoraria } from "@/lib/zona-horaria";
@@ -81,7 +81,7 @@ export default async function Rapido({ searchParams }: { searchParams: Promise<R
   const contexto: Contexto = { cultivo: leerId(p.cultivo), estacion: leerId(p.estacion) };
   const ultimos = leerUltimos((await cookies()).get(COOKIE_RAPIDO)?.value);
   const estaciones = listarEstaciones();
-  const conDeposito = new Set(estaciones.filter((e) => duracionDeposito(e.id) !== null).map((e) => e.id));
+  const conDeposito = estacionesConDeposito();
   const disponibles = accionesDisponibles(conDeposito.size > 0);
   const nombreCaja = (id: number) => estaciones.find((e) => e.id === id)?.nombre ?? `caja ${id}`;
   const enCurso = listarCultivos().filter((c) => c.fin === null);

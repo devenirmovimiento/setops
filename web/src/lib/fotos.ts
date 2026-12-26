@@ -290,6 +290,25 @@ export function portadaDeCultivo(cultivoId: number, db: DatabaseSync = dbCompart
   return ultima ? aPortada(ultima, false) : null;
 }
 
+/** `portadaDeCultivo` de varios cultivos con una sola consulta: por id; el que no tiene fotos no está en el mapa. */
+export function portadasDeCultivos(cultivoIds: readonly number[], db: DatabaseSync = dbCompartida()): Map<number, FotoPortada> {
+  if (cultivoIds.length === 0) return new Map();
+  const filas = db
+    .prepare(
+      `SELECT cultivo_id, elegida, id, anotacion_id, ancho, alto, ts, texto FROM (
+         SELECT a.cultivo_id, f.id IS c.foto_portada AS elegida, ${COLUMNAS_PORTADA},
+                ROW_NUMBER() OVER (PARTITION BY a.cultivo_id
+                                   ORDER BY (f.id IS c.foto_portada) DESC, a.ts DESC, a.id DESC, f.id) AS puesto
+           FROM cultivos c
+           JOIN anotaciones a ON a.cultivo_id = c.id AND a.borrada_en IS NULL
+           JOIN fotos f ON f.anotacion_id = a.id
+          WHERE c.id IN (SELECT value FROM json_each(?)))
+        WHERE puesto = 1`,
+    )
+    .all(JSON.stringify(cultivoIds)) as unknown as (FilaPortada & { cultivo_id: number; elegida: number })[];
+  return new Map(filas.map((f) => [Number(f.cultivo_id), aPortada(f, Number(f.elegida) === 1)]));
+}
+
 /**
  * Elige la foto de portada de un cultivo, o la quita con `null` (vuelve a ser la más
  * reciente). La foto tiene que ser de una anotación de ese cultivo que no esté en la papelera.
