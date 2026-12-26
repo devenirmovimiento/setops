@@ -1873,6 +1873,10 @@ tipos o rangos que no valen: `422 funcion_invalida` con `detalles`; `500 error_i
 quedó guardado (siguen los anteriores). Pide el **token de las escrituras**. Repetir lo que hay
 no escribe en la NVS.
 
+La web escribe `luz` desde «Luz, aire y bomba» y al aplicar un perfil que lleve horario de luz,
+también en los cambios de fase. No hay un valor para «siempre apagada»: un perfil así manda el
+tramo mínimo (`720`–`721`).
+
 #### Ciclo día y noche de las consignas (grupo `ciclo`)
 
 Con la capacidad `ciclo` (desde el 0.27.0) la placa puede regular con dos juegos de consignas

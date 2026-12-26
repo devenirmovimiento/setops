@@ -79,7 +79,7 @@ describe("exportar", () => {
     const a = recetaDeOrigen();
     expect(a.formato).toBe(FORMATO_ARCHIVO_RECETA);
     expect(a.version).toBe(VERSION_ARCHIVO_RECETA);
-    expect(a.version).toBe(3);
+    expect(a.version).toBe(4);
     expect(a.tipo).toBe("seta");
     expect(a.nombre).toBe("Ostra en bloque");
     expect(a.especie).toBeNull();
@@ -201,7 +201,7 @@ describe("el tipo de cultivo en el archivo (desde la versión 2)", () => {
     const propia = guardarReceta({ ...base(), tipo: "planta" }, null, origen);
     expect(propia.tipo).toBe("planta");
     const archivo = archivoDeReceta(propia, origen);
-    expect(archivo).toMatchObject({ version: 3, tipo: "planta" });
+    expect(archivo).toMatchObject({ version: 4, tipo: "planta" });
     const { receta } = importarReceta(JSON.stringify(archivo), destino);
     expect(receta.tipo).toBe("planta");
     expect(buscarReceta(receta.id, destino)!.tipo).toBe("planta");
@@ -235,7 +235,7 @@ describe("importar un archivo que no vale: error claro y nada guardado", () => {
     ["vacío", () => "", /no es un JSON válido/],
     ["otro JSON", () => JSON.stringify({ hola: 1 }), /no es una receta de SetOps/],
     ["una lista", () => "[]", /no es una receta de SetOps/],
-    ["de otra versión", () => JSON.stringify({ ...valido(), version: 4 }), /otra versión del formato \(4\).*solo lee hasta la 3/],
+    ["de otra versión", () => JSON.stringify({ ...valido(), version: 5 }), /otra versión del formato \(5\).*solo lee hasta la 4/],
     ["con un tipo que no existe", () => JSON.stringify({ ...valido(), tipo: "liquen" }), /«tipo» de la receta tiene que ser uno de: seta, planta, brotes, propagacion/],
     ["sin versión", () => JSON.stringify({ ...valido(), version: undefined }), /otra versión del formato \(sin versión\)/],
     ["demasiado grande", () => JSON.stringify({ ...valido(), relleno: "x".repeat(TAMANO_MAXIMO_ARCHIVO_RECETA) }), /demasiado grande/],

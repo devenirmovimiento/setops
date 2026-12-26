@@ -15,7 +15,8 @@
 import type { DatabaseSync } from "node:sqlite";
 import { buscarCultivo, diasTranscurridos, listarCultivos, type CultivoConTotales } from "./cultivos";
 import { db as dbCompartida } from "./db";
-import { listarPerfiles } from "./perfiles";
+import type { HorarioLuz } from "./horario-luz";
+import { listarPerfiles, type Perfil } from "./perfiles";
 import { listarProgramaciones, programacionesDeCultivos, type Programacion } from "./programaciones";
 import {
   RecetaInvalida,
@@ -66,6 +67,9 @@ export interface SalidaFlujo {
   max_vueltas: number | null;
 }
 
+/** Lo que el flujo enseña de cada perfil, por su id. */
+export type PerfilesDeFlujo = Map<string, Pick<Perfil, "nombre" | "luz">>;
+
 export interface NodoFlujo {
   /** Posición de la fase en la receta, desde 0. */
   indice: number;
@@ -76,13 +80,15 @@ export interface NodoFlujo {
   hasta: string;
   perfil: string;
   perfil_nombre: string;
+  /** El horario de luz de su perfil, si lleva. */
+  luz?: HorarioLuz | null;
   cultivos: CultivoEnFlujo[];
   /** Sus salidas, solo en una receta con ramas (en una lineal, cada paso va al siguiente). */
   salidas: SalidaFlujo[];
 }
 
 /** Los pasos de una receta, sin cultivos. */
-export function nodosDeReceta(receta: Receta, perfiles: Map<string, string>): NodoFlujo[] {
+export function nodosDeReceta(receta: Receta, perfiles: PerfilesDeFlujo): NodoFlujo[] {
   const lineal = esLineal(receta);
   return receta.fases.map((f, indice) => ({
     indice,
@@ -90,7 +96,8 @@ export function nodosDeReceta(receta: Receta, perfiles: Map<string, string>): No
     dias: f.dias,
     hasta: hastaCuando(receta, indice),
     perfil: f.perfil,
-    perfil_nombre: perfiles.get(f.perfil) ?? "perfil que ya no existe",
+    perfil_nombre: perfiles.get(f.perfil)?.nombre ?? "perfil que ya no existe",
+    luz: perfiles.get(f.perfil)?.luz ?? null,
     cultivos: [],
     salidas: lineal
       ? []
@@ -140,7 +147,7 @@ export function recetaDelCultivo(cultivo: { receta: string | null }, recetas: Re
 /** El tablero: cada cultivo en curso, colocado en la fase de su receta en la que está. */
 export function flujoDeCultivos(ahora_s: number, zona: string, db: DatabaseSync = dbCompartida()): Flujo {
   const recetas = listarRecetas(db);
-  const perfiles = new Map(listarPerfiles(db).map((p) => [p.id, p.nombre]));
+  const perfiles = new Map(listarPerfiles(db).map((p) => [p.id, p]));
   const carriles = new Map<string, CarrilFlujo>(
     recetas.map((receta) => [
       receta.id,
@@ -199,11 +206,11 @@ export function flujoDelCultivo(
   ahora_s: number,
   zona: string,
   db: DatabaseSync = dbCompartida(),
-): { receta: Receta; actual: number | null; vuelta: number | null; perfiles: Map<string, string>; nodos: NodoFlujo[] } | null {
+): { receta: Receta; actual: number | null; vuelta: number | null; perfiles: PerfilesDeFlujo; nodos: NodoFlujo[] } | null {
   const receta = recetaDelCultivo(cultivo, listarRecetas(db));
   if (!receta) return null;
   const linea = lineaDeTiempo(listarProgramaciones(cultivo.id, db), ahora_s, zona, receta);
-  const perfiles = new Map(listarPerfiles(db).map((p) => [p.id, p.nombre]));
+  const perfiles = new Map(listarPerfiles(db).map((p) => [p.id, p]));
   return {
     receta,
     actual: linea?.actual?.nodo ?? null,

@@ -4,6 +4,7 @@
 
 import { CONSIGNAS_DE_FABRICA, LAZOS } from "@/lib/api-estacion/consignas";
 import { CAMPOS, esDePerfil, rutaNoRegular, valoresConLazos, type ConsignasPerfil } from "@/lib/consignas-formulario";
+import { camposDeLuz } from "@/lib/horario-luz";
 import { DIA_DESDE_POR_DEFECTO_MIN, NOCHE_DESDE_POR_DEFECTO_MIN, type Perfil } from "@/lib/perfiles";
 import type { ValoresPerfil } from "./acciones";
 
@@ -24,7 +25,7 @@ function campos(consignas: ConsignasPerfil, prefijo = ""): ValoresPerfil {
  * variante de noche, la de partida: las mismas consignas, de 8:00 a 20:00 y desactivada.
  */
 export function valoresDePerfil(
-  perfil: Pick<Perfil, "consignas" | "noche" | "descripcion">,
+  perfil: Pick<Perfil, "consignas" | "noche" | "luz" | "descripcion">,
   nombre: string,
 ): ValoresPerfil {
   const noche = perfil.noche;
@@ -32,6 +33,7 @@ export function valoresDePerfil(
     nombre,
     descripcion: perfil.descripcion,
     ...campos(perfil.consignas),
+    ...camposDeLuz(perfil.luz),
     noche_activa: noche?.activa ? "si" : "",
     "noche.dia_desde": hora(noche?.dia_desde_min ?? DIA_DESDE_POR_DEFECTO_MIN),
     "noche.noche_desde": hora(noche?.noche_desde_min ?? NOCHE_DESDE_POR_DEFECTO_MIN),
@@ -48,5 +50,5 @@ export function valoresDeFabrica(): ValoresPerfil {
     temperatura,
     renovacion,
   };
-  return valoresDePerfil({ consignas, noche: null, descripcion: "" }, "");
+  return valoresDePerfil({ consignas, noche: null, luz: null, descripcion: "" }, "");
 }

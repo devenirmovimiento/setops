@@ -126,7 +126,7 @@ import {
 } from "@/lib/eventos";
 import { actualizarAlDisponible } from "@/lib/firmware-disponible";
 import { TAMANO_MAXIMO_FIRMWARE, actualizarFirmware, comprobarClaveOta } from "@/lib/ota";
-import { PerfilInvalido, guardarPerfil, textoHora } from "@/lib/perfiles";
+import { PerfilInvalido, buscarPerfil, guardarPerfil, textoHora } from "@/lib/perfiles";
 import { borrarPerfilSinUso } from "@/lib/perfiles-usos";
 import { ponerAviso } from "@/lib/aviso-servidor";
 import { TIMEOUT_PETICION_MS, recolector } from "@/lib/recolector";
@@ -179,7 +179,8 @@ function revalidarPaneles() {
  * Cambia las consignas de una estación. Manda solo los campos que la persona ha tocado
  * respecto a lo que vio al cargar el formulario (`original`), así no pisa un cambio
  * hecho entretanto en otro campo. Valida antes con las reglas de docs/api.md y la
- * estación vuelve a validar: si algo no vale, no cambia nada.
+ * estación vuelve a validar: si algo no vale, no cambia nada. `perfil_luz` es el perfil cargado
+ * en el formulario, si lleva horario de luz: se pone con las consignas.
  */
 export async function cambiarConsignas(
   _previo: EstadoAccionConsignas | null,
@@ -209,11 +210,14 @@ export async function cambiarConsignas(
   const leido = leerValores(valoresDe(datos, tieneLazos(original)));
   if (leido.errores.length > 0) return fallo("Revisa los campos marcados; no se ha cambiado nada.", leido.errores);
   const cambio = diferencias(original, cambioParaCaja(original, leido.cambio));
-  if (Object.keys(cambio).length === 0) {
+  const conLuz = String(datos.get("perfil_luz") ?? "");
+  const perfil = conLuz ? buscarPerfil(conLuz) : null;
+  if (conLuz && !perfil) return fallo("El perfil cargado ya no existe: recarga la página.");
+  if (Object.keys(cambio).length === 0 && !perfil?.luz) {
     return { ok: true, mensaje: "No has cambiado ningún valor.", errores: [], marca: Date.now() };
   }
 
-  const r = await aplicarConsignas(estacion, cambio);
+  const r = await aplicarConsignas(estacion, cambio, perfil);
   if (!r.ok) return fallo(r.mensaje, r.detalles);
   revalidarPaneles();
   return { ok: true, mensaje: r.mensaje, errores: [], consignas: r.consignas, marca: Date.now() };
@@ -230,7 +234,7 @@ export async function guardarPerfilPropio(
   const leido = leerPerfilDeFormulario(datos);
   if (leido.errores.length > 0) return fallo("Revisa los campos marcados; el perfil no se ha guardado.", leido.errores);
   try {
-    const { perfil, nuevo } = guardarPerfil(nombre, leido.consignas, undefined, leido.noche);
+    const { perfil, nuevo } = guardarPerfil(nombre, leido.consignas, undefined, leido.noche, leido.luz);
     revalidarPaneles();
     const conNoche = perfil.noche?.activa
       ? ` Con ciclo día y noche: de día desde las ${textoHora(perfil.noche.dia_desde_min)} y de noche desde las ${textoHora(perfil.noche.noche_desde_min)}.`

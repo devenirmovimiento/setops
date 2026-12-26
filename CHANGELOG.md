@@ -13,6 +13,15 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
 - (firmware 0.32.0) **La compilación vigila que el firmware quepa.** `pio run` dice siempre cuánto
   ocupa el binario en su partición de aplicación, avisa pasado el 80 % y falla pasado el 90 %. No
   cambia nada en la placa. Tamaño: 1 315 040 bytes de 1 966 080 (66,9 %).
+- (web) **El fotoperiodo cambia con la fase del cultivo.** Un perfil propio puede llevar un horario
+  de luz (encender y apagar, de 1 min a 20 h, o «siempre apagada») que se pone en la caja con sus
+  consignas: a mano, por lotes o en un cambio de fase, también los de una receta. Las recetas dicen
+  las horas de luz de cada fase, y «Ahora» y el resumen del cultivo, «luz 18 h (06:00–00:00)» y
+  cuánto falta para el cambio. En una caja sin salida de luz se avisa y se aplica lo demás; un
+  perfil sin horario, como todos los de serie, no toca la luz. La placa no admite cero minutos de
+  luz: «siempre apagada» la enciende uno al día, a las 12:00. La migración 60 se aplica sola. El
+  archivo de perfiles pasa a la versión 2 y el de receta a la 4; los anteriores se siguen
+  importando, pero una web anterior no lee los nuevos.
 - (firmware 0.33.0 y web) **Máximos de humedad y de temperatura que ventilan.** Dos consignas
   nuevas y opcionales, también de noche y en los perfiles: por encima del máximo la extracción (y
   la recirculación, si la hay) enciende hasta bajar una banda, con su tiempo máximo y su pausa de

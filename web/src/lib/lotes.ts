@@ -25,6 +25,8 @@ import { estadoCiclo } from "./ciclo";
 import { cambiosPendientes, camposDe, diferencias, mensajeDeDetalle, valoresDesde } from "./consignas-formulario";
 import { avisoIncompatible, buscarEstacion, clienteDe, guardarClaveOta, tieneCapacidad, type Estacion } from "./estaciones";
 import { actualizacionPara, actualizarAlDisponible, firmwareDisponible, type FirmwareDisponible } from "./firmware-disponible";
+import { horarioDeTramo, mismoHorario, textoHorarioLuz } from "./horario-luz";
+import { tieneLuz } from "./luz-caja";
 import type { OpcionesActualizacion } from "./ota";
 import type { Perfil } from "./perfiles";
 import { TIMEOUT_PETICION_MS, recolector, type EstadoVivo } from "./recolector";
@@ -145,6 +147,15 @@ export async function preverLote(orden: OrdenLote, estaciones: readonly Estacion
       if (orden.accion === "perfil") {
         if (vivo.consignas) cambios.push(...cambiosDePerfil(vivo.consignas, orden.perfil));
         else notas.push("No se conocen sus consignas de ahora.");
+        const { luz } = orden.perfil;
+        if (luz && estado && !tieneLuz(estado)) {
+          notas.push(`No tiene salida de luz: el horario del perfil (${textoHorarioLuz(luz)}) no se aplica.`);
+        } else if (luz && vivo.funciones) {
+          const ahora = horarioDeTramo(vivo.funciones.luz);
+          if (!mismoHorario(ahora, luz)) cambios.push(`Horario de luz: ${textoHorarioLuz(ahora)} → ${textoHorarioLuz(luz)}`);
+        } else if (luz) {
+          notas.push(`Se pone también su horario de luz (${textoHorarioLuz(luz)}), si tiene salida de luz.`);
+        }
         if (estadoCiclo(estacion.id)) {
           notas.push("Tiene un ciclo día y noche en marcha: en el siguiente cambio de tramo volverá a sus consignas.");
         }
@@ -278,7 +289,7 @@ async function hacerPaso(id: number, orden: OrdenLote, disponible: FirmwareDispo
   if (motivo) return { estado: "omitida", mensaje: motivo };
   if (orden.accion === "firmware") return pasoFirmware(estacion, orden, disponible, o);
   if (orden.accion === "perfil") {
-    const r = await aplicarConsignas(estacion, (actuales) => diferencias(actuales, cambioParaCaja(actuales, orden.perfil.consignas)));
+    const r = await aplicarConsignas(estacion, (actuales) => diferencias(actuales, cambioParaCaja(actuales, orden.perfil.consignas)), orden.perfil);
     const detalles = r.detalles.map(mensajeDeDetalle).join("; ");
     return { estado: r.ok ? "hecho" : "fallo", mensaje: detalles ? `${r.mensaje} ${detalles}.` : r.mensaje };
   }

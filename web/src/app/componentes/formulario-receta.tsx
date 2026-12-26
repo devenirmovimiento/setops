@@ -10,6 +10,7 @@
 import { Boton } from "./boton";
 import { Campo } from "./campo";
 import { useActionState, useState } from "react";
+import { nombreConLuz, type HorarioLuz } from "@/lib/horario-luz";
 import { CLASES_FASE, OPCIONES_CLASE } from "@/lib/clase-fase";
 import { tareasSugeridas } from "@/lib/tareas-sugeridas";
 import { TIPOS_TAREA } from "@/lib/tareas-formato";
@@ -66,7 +67,7 @@ export function FormularioReceta({
   /** Número de la receta propia que se edita; sin él, es un alta. */
   id?: number;
   valores: ValoresReceta;
-  perfiles: { id: string; nombre: string }[];
+  perfiles: { id: string; nombre: string; luz?: HorarioLuz | null }[];
   especies: EspecieElegible[];
   /** Filas de fase que se ofrecen. */
   filas: number;
@@ -183,7 +184,7 @@ export function FormularioReceta({
                   <option value="">{i === 0 ? "Elige uno" : "Ninguno"}</option>
                   {perfiles.map((p) => (
                     <option key={p.id} value={p.id}>
-                      {p.nombre}
+                      {nombreConLuz(p)}
                     </option>
                   ))}
                 </select>
