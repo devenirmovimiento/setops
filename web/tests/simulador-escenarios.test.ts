@@ -236,10 +236,11 @@ describe("física realista", () => {
   });
 
   // Cada renovación cambia casi todo el aire: con las ráfagas de fábrica (30/90) tarda más en volver a la banda.
-  // Y del ciclo que pilla una renovación no se aprende: en esta caja, 0,80 y 0,52 del tiempo.
+  // Y del ciclo que pilla una renovación no se aprende. La niebla suma entre renovaciones hasta el
+  // tiempo máximo y descansa la pausa de seguridad, como una caja real: 0,55 y 0,35 del tiempo.
   it.each([
-    ["con la niebla seguida de un firmware anterior", false, 0.75],
-    ["con las ráfagas de fábrica", true, 0.5],
+    ["con la niebla seguida de un firmware anterior", false, 0.5],
+    ["con las ráfagas de fábrica", true, 0.3],
   ] as const)("el lazo de control mantiene la caja en consigna: %s", (_nombre, conRafagasCaja, minimo) => {
     const e = estacion({ fisica: "realista", ambiente: "ciclo", conRafagasCaja });
     avanzar(e, 3600);

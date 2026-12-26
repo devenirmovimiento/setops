@@ -114,6 +114,23 @@
   }
 }
 
+/* A 320 px no caben a la vez «Ventilador interior» y «encendido al 100 %»: si falta sitio, el
+   estado también se parte («encendido / al 100 %») en vez de salirse de la fila. */
+@container contenido (width <= 30rem) {
+  .estado-actuador .estado {
+    min-width: min-content;
+    white-space: normal;
+  }
+
+  /* La palabra, que `EtiquetaEstado` deja siempre en un renglón. */
+  .estado-actuador .estado > :last-child {
+    overflow: visible;
+    white-space: normal;
+    /* Que no quede el «%» solo en el segundo renglón. */
+    text-wrap: balance;
+  }
+}
+
 /* Con sitio, una línea por salida: icono, nombre, motivo y estado (ocho salidas ya no gastan
    media pantalla). El detalle desplegado sigue bajo el motivo. Sitio en la página y en la
    lista: en una tarjeta estrecha de una página ancha, al motivo le quedaban unos 60 px y se
