@@ -32,7 +32,7 @@ import { partirTextoFase } from "./nombre-fase";
 import { listarProgramaciones, type Programacion } from "./programaciones";
 import { etiquetaFase, lineaDeTiempo } from "./recetas";
 import { enlaceAnotacion, rutaPaginaCultivo } from "./secciones-cultivo";
-import { inicioDelDia, sumarDias, tareasHechas, tareasPendientes, type Tarea } from "./tareas";
+import { enlaceTarea, inicioDelDia, sumarDias, tareasHechas, tareasPendientes, type Tarea } from "./tareas";
 import { enlaceCon } from "./vista";
 import { TIPO_POR_DEFECTO, nombreTanda, vocabulario, type Termino, type TipoCultivo } from "./tipo-cultivo";
 
@@ -527,7 +527,7 @@ export function construirLineaDeVida(entrada: EntradaLineaDeVida, ahora_s: numbe
         estado: vencida ? "vencida" : "pendiente",
         ts: t.vence,
         etiqueta: `Tarea ${vencida ? "vencida" : "pendiente"}: ${corto(t.titulo)}`,
-        href: `/tareas#tarea-${t.id}`,
+        href: enlaceTarea(t.id),
       });
     }
   }

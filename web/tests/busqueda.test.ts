@@ -209,7 +209,7 @@ describe("buscar", () => {
     expect(grupo("hepa", "tarea")!.resultados[0]).toMatchObject({
       titulo: "Cambiar el filtro HEPA",
       detalle: "Mantenimiento · pendiente · Caja del sótano",
-      href: "/tareas#tarea-1",
+      href: "/tareas?tarea=1#tarea-1",
     });
     expect(grupo("cajon", "tarea")!.resultados[0].detalle).toContain("El repuesto está en el cajón.");
     expect(grupo("serrin haya", "tarea")!.resultados[0]).toMatchObject({ detalle: "Compra · hecha", href: "/tareas#hechas" });

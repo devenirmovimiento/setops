@@ -7,6 +7,7 @@ import { eventosCalendario, leerPeticionCalendario, type OpcionesCalendario } fr
 import { calendarioIcal } from "./ical";
 import { sumarDias, inicioDelDia } from "./tareas";
 import { zonaHoraria } from "./zona-horaria";
+import { listarZonas } from "./zonas";
 import { RUTA_BASE } from "./ruta-base";
 
 /** Días hacia atrás y hacia delante que lleva el archivo. */
@@ -21,7 +22,7 @@ export function respuestaCalendarioIcal(
   if (acceso !== "token") return respuestaNoAutorizado(MENSAJES_CALENDARIO[acceso]);
   const zona = opciones.zona ?? zonaHoraria();
   const ahora_s = opciones.ahora_s ?? Math.floor(Date.now() / 1000);
-  const p = leerPeticionCalendario(Object.fromEntries([...new Set(url.searchParams.keys())].map((k) => [k, url.searchParams.getAll(k)])), zona, ahora_s);
+  const p = leerPeticionCalendario(Object.fromEntries([...new Set(url.searchParams.keys())].map((k) => [k, url.searchParams.getAll(k)])), zona, ahora_s, listarZonas(opciones.db));
   const hoy = inicioDelDia(ahora_s, zona);
   const eventos = eventosCalendario(sumarDias(hoy, -DIAS_ICAL.antes, zona), sumarDias(hoy, DIAS_ICAL.despues, zona), {
     zona,

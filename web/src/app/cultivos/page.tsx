@@ -3,13 +3,17 @@ import Link from "@/app/componentes/enlace";
 import { BotonEnlace } from "@/app/componentes/boton";
 import { ahoraSegundos, fechaFormulario, listarCultivos } from "@/lib/cultivos";
 import { listarEstaciones } from "@/lib/estaciones";
+import { PARAMETROS_FILTRO_CAJAS, hayFiltroCajas, leerFiltroCajas, pasaFiltroCajas, sinParametros } from "@/lib/filtro-cajas";
 import { CATEGORIAS_DEL_CULTIVO, consumosDeRecetas, listarInsumos } from "@/lib/inventario";
 import { faseDelCultivo, listarRecetas, resumenReceta } from "@/lib/recetas";
 import { enlaceAsistente } from "@/lib/secciones-cultivo";
 import { SUBSECCIONES_CULTIVOS, tituloSubseccion, TITULO_CULTIVOS } from "@/lib/secciones-web";
+import { enlaceCon } from "@/lib/vista";
 import { zonaHoraria } from "@/lib/zona-horaria";
+import { listarZonas } from "@/lib/zonas";
 import { Ayuda, NoDisponible, Seccion, EstadoVacio } from "../componentes/compartidos";
 import { CabeceraSeccion } from "../componentes/cabecera-seccion";
+import { BarraFiltroCajas } from "../componentes/filtro-cajas";
 import { FormularioCultivo } from "../componentes/formularios-cultivo";
 import { ListaCultivos } from "../componentes/lista-cultivos";
 import { EnlacePanel, PanelDerecho, panelPedido } from "../componentes/panel-derecho";
@@ -26,7 +30,8 @@ export const metadata: Metadata = { title: tituloSubseccion(TITULO_CULTIVOS, SUB
  * su fase y su día. Empezar uno es el panel derecho (`?panel=nuevo`; `?estacion=<id>` deja
  * la caja elegida y `?origen=<id>`, el cultivo del que sale): se abre con el botón de la
  * cabecera y solo se ve cuando hace falta. Los cerrados, la comparación y el CSV están en
- * «Todos» (`/cultivos/todos`). La lista es una tabla: sus parámetros llevan el prefijo `curso-`.
+ * «Todos» (`/cultivos/todos`). La lista se filtra por caja, zona y texto (`?caja=`, `?zona=`, `?q=`,
+ * src/lib/filtro-cajas.ts) y es una tabla paginada: sus parámetros llevan el prefijo `curso-`.
  */
 export default async function Cultivos({
   searchParams,
@@ -41,8 +46,12 @@ export default async function Cultivos({
   const ahora_s = ahoraSegundos();
   const cultivos = listarCultivos();
   const enCurso = cultivos.filter((c) => c.fin === null);
-  const fases = new Map(enCurso.map((c) => [c.id, faseDelCultivo(c, ahora_s, zona)]));
-  const estaciones = listarEstaciones().map((e) => ({
+  const cajas = listarEstaciones();
+  const zonas = listarZonas();
+  const filtro = leerFiltroCajas(parametros, cajas, zonas);
+  const visibles = enCurso.filter((c) => pasaFiltroCajas(filtro, c.estacion_id, [c.nombre, c.especie, c.sustrato, c.estacion_nombre]));
+  const fases = new Map(visibles.map((c) => [c.id, faseDelCultivo(c, ahora_s, zona)]));
+  const estaciones = cajas.map((e) => ({
     id: e.id,
     nombre: e.nombre,
     // Sin plazas libres no se puede elegir: dice quién las ocupa.
@@ -103,14 +112,40 @@ export default async function Cultivos({
             Ninguna estación tiene un cultivo en curso.
           </EstadoVacio>
         ) : (
-          <ListaCultivos
-            titulo="Cultivos en curso"
-            cultivos={enCurso}
-            ahora_s={ahora_s}
-            zona={zona}
-            fases={fases}
-            tabla={{ ruta, parametros, prefijo: "curso" }}
-          />
+          <>
+            <BarraFiltroCajas
+              ruta={ruta}
+              parametros={parametros}
+              olvidar={["curso-pagina", "panel", "estacion", "origen"]}
+              etiqueta="Filtrar los cultivos en curso"
+              idBase="cultivos"
+              estaciones={cajas}
+              zonas={zonas}
+              filtro={filtro}
+              ejemplo="gírgola, paja, caja 1…"
+            />
+            {visibles.length === 0 && hayFiltroCajas(filtro) ? (
+              <EstadoVacio
+                motivo="filtro"
+                accion={
+                  <BotonEnlace href={enlaceCon(ruta, sinParametros(parametros, PARAMETROS_FILTRO_CAJAS))} variante="secundario">
+                    Quitar los filtros
+                  </BotonEnlace>
+                }
+              >
+                Ningún cultivo en curso pasa el filtro.
+              </EstadoVacio>
+            ) : (
+              <ListaCultivos
+                titulo="Cultivos en curso"
+                cultivos={visibles}
+                ahora_s={ahora_s}
+                zona={zona}
+                fases={fases}
+                tabla={{ ruta, parametros, prefijo: "curso", paginada: true }}
+              />
+            )}
+          </>
         )}
         {enCurso.length > 0 ? (
           <p className="meta">

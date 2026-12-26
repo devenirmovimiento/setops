@@ -250,7 +250,7 @@ describe("qué sale en cada día", () => {
     const tramo = lista.find((e) => e.uid === `tramo-fase-${fructificacion}`)!;
     expect([fechaParaCampo(tramo.dia_s, ZONA), fechaParaCampo(tramo.hasta_dia_s, ZONA)]).toEqual(["2026-10-19", "2026-10-21"]);
     const v = lista.find((e) => e.uid === `tarea-${vencida.id}`)!;
-    expect(v).toMatchObject({ estado: "vencida", tarea_movible: vencida.id, href: `/tareas#tarea-${vencida.id}`, estacion_id: 1, cultivo_id: cultivo });
+    expect(v).toMatchObject({ estado: "vencida", tarea_movible: vencida.id, href: `/tareas?tarea=${vencida.id}#tarea-${vencida.id}`, estacion_id: 1, cultivo_id: cultivo });
     expect(lista.find((e) => e.uid === `tarea-${hecha.id}`)).toMatchObject({ estado: "hecha", tarea_movible: null });
     expect(lista.find((e) => e.uid === `fase-${perfil}`)).toMatchObject({ estado: "prevision", hora_s: dia("2026-10-23") + 18 * 3600, href: `/cultivos/${cultivo}/fases` });
     expect(lista.find((e) => e.uid === `cosecha-${cosecha.id}`)).toMatchObject({ titulo: "Cosecha de Bloque A, 350 g", href: `/cultivos/${cultivo}/diario?anotacion=${cosecha.id}#anotacion-${cosecha.id}` });
@@ -388,7 +388,7 @@ describe("iCal", () => {
     expect(tarea).toContain("DTSTART;VALUE=DATE:20261025\r\n");
     expect(tarea).toContain("DTEND;VALUE=DATE:20261026\r\n");
     expect(tarea).toContain("SUMMARY:Tarea: Revisar\\; humedad\\, y más\r\n");
-    expect(tarea).toContain(`URL:http://setops.lan:3000/tareas#tarea-${t.id}\r\n`);
+    expect(tarea).toContain(`URL:http://setops.lan:3000/tareas?tarea=${t.id}#tarea-${t.id}\r\n`);
     // 18:00 en Madrid el 23 de octubre (verano, UTC+2) son las 16:00 UTC.
     const fase = bloque(`fase-${p}`);
     expect(fase).toContain("DTSTART:20261023T160000Z\r\n");
@@ -564,7 +564,7 @@ describe("página /calendario", () => {
     expect(panel).toContain('data-formulario="mover-tarea"');
     expect(panel).toMatch(/<input (?=[^>]*id="mover-tarea-\d+")(?=[^>]*name="fecha")(?=[^>]*value="2026-10-22")/);
     expect(panel).toContain(`name="volver" value="/calendario?ver=semana&amp;panel=tarea-${t.id}"`);
-    expect(panel).toContain(`href="/tareas#tarea-${t.id}"`);
+    expect(panel).toContain(`href="/tareas?tarea=${t.id}#tarea-${t.id}"`);
     // Una hecha no se mueve.
     completarTarea(t.id, ZONA, AHORA, db);
     expect(await pagina({ panel: `tarea-${t.id}` })).not.toContain('data-formulario="mover-tarea"');

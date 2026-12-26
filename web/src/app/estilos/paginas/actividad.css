@@ -101,6 +101,12 @@
   gap: var(--espacio-4);
 }
 
+/* Las de una caja, plegables: el nombre de la caja y cuántas son, en la línea que las abre. */
+.grupo-alertas h3 {
+  display: inline;
+  margin: 0;
+}
+
 .alerta-centro p {
   margin: 0;
 }

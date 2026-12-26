@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import Link from "@/app/componentes/enlace";
 import { CATEGORIAS_INSUMO, buscarInsumo, listarMovimientos, textoCantidad, textoCoste } from "@/lib/inventario";
 import { rutaPagina } from "@/lib/secciones-estacion";
+import { enlaceTarea } from "@/lib/tareas-formato";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { CabeceraSeccion } from "../../componentes/cabecera-seccion";
 import { Ayuda, Seccion } from "../../componentes/compartidos";
@@ -89,7 +90,7 @@ export default async function FichaInsumo({ params, searchParams }: Parametros) 
         ) : null}
         {insumo.tarea_id !== null ? (
           <p className="meta">
-            En la lista de la compra: <Link href={`/tareas#tarea-${insumo.tarea_id}`}>su tarea</Link>.
+            En la lista de la compra: <Link href={enlaceTarea(insumo.tarea_id)}>su tarea</Link>.
           </p>
         ) : null}
       </Seccion>

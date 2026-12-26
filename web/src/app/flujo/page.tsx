@@ -1,13 +1,19 @@
 import type { Metadata } from "next";
 import Link from "@/app/componentes/enlace";
 import { ahoraSegundos } from "@/lib/cultivos";
-import { flujoDeCultivos } from "@/lib/flujo";
+import { listarEstaciones } from "@/lib/estaciones";
+import { hayFiltroCajas, leerFiltroCajas, parametrosFiltroCajas, pasaFiltroCajas } from "@/lib/filtro-cajas";
+import { filtrarFlujo, flujoDeCultivos } from "@/lib/flujo";
 import { enlaceNuevoCultivo } from "@/lib/secciones-cultivo";
 import { SUBSECCIONES_CULTIVOS, tituloSubseccion, TITULO_CULTIVOS } from "@/lib/secciones-web";
+import type { ParametrosPagina } from "@/lib/tabla";
+import { enlaceCon } from "@/lib/vista";
 import { zonaHoraria } from "@/lib/zona-horaria";
+import { listarZonas } from "@/lib/zonas";
 import { ArrastrarFases } from "../componentes/arrastrar-fases";
 import { CabeceraSeccion } from "../componentes/cabecera-seccion";
 import { EstadoVacio } from "../componentes/compartidos";
+import { BarraFiltroCajas } from "../componentes/filtro-cajas";
 import { FlujoReceta, TarjetaCultivoFlujo } from "../componentes/flujo-receta";
 import { AyudaTermino } from "@/app/componentes/ayuda-termino";
 import { cargarVista } from "@/lib/vista-activa";
@@ -16,15 +22,15 @@ import { Plegable } from "@/app/componentes/plegable";
 import { Bloque, claveBloque } from "@/app/componentes/bloque";
 import { SelectorSegmentado } from "@/app/componentes/selector-segmentado";
 import { TableroFases } from "@/app/componentes/tablero-fases";
-import { tableroDeFlujo } from "@/lib/tablero-fases";
+import { leerCompletas, tableroDeFlujo } from "@/lib/tablero-fases";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: tituloSubseccion(TITULO_CULTIVOS, SUBSECCIONES_CULTIVOS, "flujo") };
 
 /** Las dos formas de ver los cultivos en curso por fase. */
 const VISTAS = [
-  { id: "tablero", texto: "Tablero", href: "/flujo" },
-  { id: "receta", texto: "Por receta", href: "/flujo?vista=receta" },
+  { id: "tablero", texto: "Tablero", vista: undefined },
+  { id: "receta", texto: "Por receta", vista: "receta" },
 ] as const;
 
 /**
@@ -36,18 +42,56 @@ const VISTAS = [
  *   vueltas), con los cultivos en curso colocados en la fase en la que están
  *   (src/lib/flujo.ts). Un cultivo cambia de fase arrastrándolo a otra, de su receta o de
  *   otra, o con los botones de las salidas a mano de su fase.
- * Las dos llaman a la misma acción (`cambiarDeFase`) con la misma confirmación.
+ * Las dos llaman a la misma acción (`cambiarDeFase`) con la misma confirmación, y se filtran por
+ * caja, zona y texto (src/lib/filtro-cajas.ts). En el tablero, cada columna enseña hasta
+ * `TOPE_COLUMNA` tarjetas; `?completa=<columna>` (repetible) la despliega entera.
  */
-export default async function Flujo({ searchParams }: { searchParams?: Promise<{ vista?: string | string[] }> } = {}) {
+export default async function Flujo({ searchParams }: { searchParams?: Promise<ParametrosPagina> } = {}) {
   // La vista de este navegador (src/lib/vista-activa.ts), para sus secciones y su «Editar vista».
   await cargarVista();
-  const vista = (await searchParams)?.vista === "receta" ? "receta" : "tablero";
-  const flujo = flujoDeCultivos(ahoraSegundos(), zonaHoraria());
+  const parametros = (await searchParams) ?? {};
+  const vista = parametros.vista === "receta" ? "receta" : "tablero";
+  const estaciones = listarEstaciones();
+  const zonas = listarZonas();
+  const filtro = leerFiltroCajas(parametros, estaciones, zonas);
+  const entero = flujoDeCultivos(ahoraSegundos(), zonaHoraria());
+  const hayEnMarcha = entero.sinReceta.length > 0 || entero.carriles.some((c) => c.cultivos > 0);
+  const flujo = hayFiltroCajas(filtro)
+    ? filtrarFlujo(entero, (c) => pasaFiltroCajas(filtro, c.estacion_id, [c.nombre, c.especie, c.estacion_nombre]))
+    : entero;
   const { carriles, sinReceta } = flujo;
   const conCultivos = carriles.filter((c) => c.cultivos > 0);
   const sinCultivos = carriles.filter((c) => c.cultivos === 0);
   const hayCultivos = conCultivos.length > 0 || sinReceta.length > 0;
-  const selector = <SelectorSegmentado etiqueta="Cómo ver las fases" opciones={VISTAS} actual={vista} data-vista-flujo={vista} />;
+  const opciones = VISTAS.map((v) => ({ id: v.id, texto: v.texto, href: enlaceCon("/flujo", { ...parametrosFiltroCajas(filtro), vista: v.vista }) }));
+  const selector = <SelectorSegmentado etiqueta="Cómo ver las fases" opciones={opciones} actual={vista} data-vista-flujo={vista} />;
+  // Con cultivos en marcha, el filtro; si no deja ninguno, se dice y se ofrece quitarlo.
+  const barra = hayEnMarcha ? (
+    <BarraFiltroCajas
+      ruta="/flujo"
+      parametros={parametros}
+      olvidar={["completa"]}
+      etiqueta="Filtrar los cultivos por fase"
+      idBase="flujo"
+      estaciones={estaciones}
+      zonas={zonas}
+      filtro={filtro}
+      ejemplo="gírgola, caja 1…"
+    />
+  ) : null;
+  const nadaConElFiltro = (
+    <EstadoVacio
+      motivo="filtro"
+      accion={
+        <BotonEnlace href={enlaceCon("/flujo", { vista: parametros.vista })} variante="secundario">
+          Quitar los filtros
+        </BotonEnlace>
+      }
+    >
+      Ningún cultivo en marcha pasa el filtro.
+    </EstadoVacio>
+  );
+  const completas = leerCompletas(parametros.completa);
 
   if (vista === "tablero") {
     return (
@@ -67,8 +111,11 @@ export default async function Flujo({ searchParams }: { searchParams?: Promise<{
           }
         />
         {selector}
+        {barra}
         <ArrastrarFases />
-        {!hayCultivos ? (
+        {!hayCultivos && hayEnMarcha ? (
+          nadaConElFiltro
+        ) : !hayCultivos ? (
           <EstadoVacio
             data-sin-cultivos
             para="El tablero enseña en qué fase está cada cultivo en marcha y deja pasarlo a otra."
@@ -77,7 +124,17 @@ export default async function Flujo({ searchParams }: { searchParams?: Promise<{
             No hay ningún cultivo en marcha.
           </EstadoVacio>
         ) : (
-          <TableroFases tablero={tableroDeFlujo(flujo)} />
+          <TableroFases
+            tablero={tableroDeFlujo(flujo)}
+            tope={{
+              completas,
+              enlace: (lista, completa) =>
+                enlaceCon("/flujo", {
+                  ...parametrosFiltroCajas(filtro),
+                  completa: [...[...completas].filter((id) => id !== lista), ...(completa ? [lista] : [])],
+                }),
+            }}
+          />
         )}
       </>
     );
@@ -102,9 +159,12 @@ export default async function Flujo({ searchParams }: { searchParams?: Promise<{
         }
       />
       {selector}
+      {barra}
       <ArrastrarFases />
 
-      {!hayCultivos ? (
+      {!hayCultivos && hayEnMarcha ? (
+        nadaConElFiltro
+      ) : !hayCultivos ? (
         <EstadoVacio
           data-sin-cultivos
           para="El flujo enseña en qué fase de su receta está cada cultivo en marcha y deja pasarlo a la siguiente."

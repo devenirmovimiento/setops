@@ -399,7 +399,7 @@ describe("tareas", () => {
       ["Pesar", "pendiente"],
     ]);
     expect(l.tareas_fuera).toBe(1);
-    expect(l.tareas[1].href).toBe(`/tareas#tarea-${vencida.id}`);
+    expect(l.tareas[1].href).toBe(`/tareas?tarea=${vencida.id}#tarea-${vencida.id}`);
     expect(l.tareas[0].href).toBe("/tareas#hechas");
     // La pendiente alarga el eje tres días más allá de hoy.
     expect(l.dias.at(-1)).toMatchObject({ fecha: "2026-12-06", futuro: true });

@@ -56,6 +56,8 @@ export interface TablaCultivos extends UrlTabla {
   prefijo?: string;
   /** Filtro de texto y por estación, y paginación. Sin ello, solo se ordena. */
   filtros?: boolean;
+  /** Solo paginación (25 por página): los filtros los pone la página, fuera de la tabla. */
+  paginada?: boolean;
 }
 
 /**
@@ -227,7 +229,7 @@ export function ListaCultivos({
       clave={(c) => c.id}
       fila={(c) => ({ className: c.fin === null ? "en-curso" : undefined, "data-cultivo": c.nombre })}
       url={tabla ? { ruta: tabla.ruta, parametros: tabla.parametros, ancla: tabla.ancla } : undefined}
-      opciones={{ prefijo: tabla?.prefijo, porPagina: tabla?.filtros ? 25 : 0 }}
+      opciones={{ prefijo: tabla?.prefijo, porPagina: tabla?.filtros || tabla?.paginada ? 25 : 0 }}
       buscar={tabla?.filtros ? "Buscar un cultivo" : false}
       vacio="No hay cultivos."
     />

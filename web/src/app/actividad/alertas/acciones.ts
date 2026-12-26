@@ -10,7 +10,7 @@ import { revalidatePath } from "next/cache";
 import { motorAlertas, type Alerta } from "@/lib/alertas";
 import { callarRegla, nombreReglaCallada, volverAAvisar } from "@/lib/alertas-calladas";
 import { ponerAviso } from "@/lib/aviso-servidor";
-import { marcarAlertaVista, marcarTodasVistas, plazoPosponer, posponerAlerta, reanudarAlerta } from "@/lib/centro-alertas";
+import { marcarAlertaVista, marcarTodasVistas, marcarVistasDeCaja, plazoPosponer, posponerAlerta, reanudarAlerta } from "@/lib/centro-alertas";
 import { ahoraSegundos } from "@/lib/cultivos";
 import { db } from "@/lib/db";
 import { buscarEstacion } from "@/lib/estaciones";
@@ -37,6 +37,13 @@ export async function marcarVista(datos: FormData): Promise<void> {
 export async function marcarVistas(): Promise<void> {
   await exigirSesion();
   marcarTodasVistas(ahoraSegundos());
+  revalidar();
+}
+
+/** «Marcar vistas las de esta caja»: las que enseña su grupo (`ids`, repetido). */
+export async function marcarVistasCaja(datos: FormData): Promise<void> {
+  await exigirSesion();
+  marcarVistasDeCaja(Number(datos.get("estacion_id")), datos.getAll("ids").map(Number), ahoraSegundos());
   revalidar();
 }
 
