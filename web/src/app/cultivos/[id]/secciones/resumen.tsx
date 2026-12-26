@@ -182,6 +182,7 @@ export function SeccionResumen({ ctx }: { ctx: ContextoCultivo }) {
                 {porEjemplar ? ` · ${porEjemplar} por ${ejemplar.singular}` : ""}
               </Dato>
             ) : null}
+            {cultivo.semilla_g !== null ? <Dato termino="Semilla por bandeja" data-semilla>{gramos(cultivo.semilla_g)}</Dato> : null}
           </>
         )}
       </ListaDatos>

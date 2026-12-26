@@ -1,0 +1,130 @@
+// El asistente para empezar un cultivo (/cultivos/nuevo) en un navegador de verdad, a 390 px: un
+// cultivo de cada tipo de principio a fin, con su «Con qué», sin que ningún paso desborde, y el
+// aviso de lo que la receta pide y la caja no lleva. Si no hay Chromium instalado, se salta.
+
+import { DatabaseSync } from "node:sqlite";
+import type { Browser, Page } from "playwright-core";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { guardarEspecie } from "../../src/lib/especies-propias";
+import { guardarReceta } from "../../src/lib/recetas";
+import type { TipoCultivo } from "../../src/lib/tipo-cultivo";
+import { arrancarEntorno, type EntornoE2E } from "./entorno";
+import { abrirNavegador } from "./navegador";
+
+const navegador: Browser | null = await abrirNavegador(import.meta.url);
+
+let e: EntornoE2E;
+let p: Page;
+
+beforeAll(async () => {
+  if (!navegador) return;
+  e = await arrancarEntorno([{ nombre: "caja1", conCalentador: false }], (db) => {
+    db.exec("UPDATE estaciones SET plazas = 8");
+    const albahaca = guardarEspecie({ nombre: "Albahaca", tipo: "planta" }, null, db);
+    guardarReceta(
+      {
+        nombre: "Albahaca en caja",
+        especie: albahaca.clave,
+        fases: [
+          { nombre: "Germinación", perfil: "predefinido:incubacion", dias: 7 },
+          { nombre: "Vegetativo", perfil: "predefinido:girgola", dias: 30 },
+          { nombre: "Cortes", perfil: "predefinido:girgola", dias: null },
+        ],
+      },
+      null,
+      db,
+    );
+  });
+  p = await (await navegador.newContext({ locale: "es-ES", viewport: { width: 390, height: 844 } })).newPage();
+});
+
+afterAll(async () => {
+  await navegador?.close();
+  await e?.parar();
+});
+
+const paso = () => p.locator("[data-asistente]").getAttribute("data-asistente");
+
+/** Comprueba que el paso cabe a 390 px y pasa al siguiente. */
+async function siguiente(esperado: string): Promise<void> {
+  expect(await p.evaluate(() => document.documentElement.scrollWidth), `ancho del paso «${await paso()}»`).toBeLessThanOrEqual(390);
+  await p.locator("[data-siguiente]").click();
+  await p.locator(`[data-asistente="${esperado}"]`).waitFor({ timeout: 15_000 });
+}
+
+/** Va del tipo a «Con qué» con esa especie, y deja en «Con qué». */
+async function hastaConQue(tipo: TipoCultivo, especie: { clave: string } | { otra: string }): Promise<void> {
+  await p.goto(`${e.url}/cultivos/nuevo`);
+  expect(await paso()).toBe("tipo");
+  await p.locator(`[data-tipo-opcion="${tipo}"]`).click();
+  await siguiente("que");
+  await p.locator(`[data-especie-opcion="${"clave" in especie ? especie.clave : "otra"}"]`).click();
+  if ("otra" in especie) await p.locator("#especie-otra-asistente").fill(especie.otra);
+  await siguiente("como");
+  await siguiente("donde");
+  await siguiente("con-que");
+}
+
+/** Del «Con qué» relleno al cultivo creado: su fila en la base. */
+async function empezar(): Promise<Record<string, unknown>> {
+  await siguiente("resumen");
+  expect(await p.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await p.locator('form[data-formulario="asistente-alta"] button[type="submit"]').click();
+  await p.waitForURL(/\/cultivos\/\d+$/, { timeout: 15_000 });
+  const db = new DatabaseSync(e.base, { readOnly: true });
+  try {
+    return { ...db.prepare("SELECT * FROM cultivos WHERE id = ?").get(Number(p.url().split("/").pop())) } as Record<string, unknown>;
+  } finally {
+    db.close();
+  }
+}
+
+describe.skipIf(!navegador)("un cultivo de cada tipo con el asistente", () => {
+  it("setas: sustrato con su peso y el lote de inóculo; avisa de que no hay calentador", { timeout: 60_000 }, async () => {
+    await hastaConQue("seta", { clave: "girgola" });
+    await p.locator("#sustrato-asistente").fill("Paja");
+    await p.locator("#sustrato_g-asistente").fill("2000");
+    expect(await p.locator("#ejemplares-asistente").count()).toBe(0);
+    await p.locator('input[name="origen_tipo"][value="lote"]').check();
+    // Un lote de setas es siempre inóculo: no se pregunta qué es.
+    expect(await p.locator("#origen-relacion-asistente").isVisible()).toBe(false);
+    await p.locator("#lote-referencia-asistente").fill("PO-2211");
+    expect(await empezar()).toMatchObject({ tipo: "seta", receta: "Gírgola", sustrato_g: 2000, lote_referencia: "PO-2211", origen_relacion: null });
+  });
+
+  it("planta: su receta, y el aviso de que la caja no calienta ni da luz sin impedir elegirla", { timeout: 60_000 }, async () => {
+    await p.goto(`${e.url}/cultivos/nuevo?tipo=planta&especie=Albahaca&nombre=A&paso=donde`);
+    // La web tarda un sondeo en saber qué lleva la caja.
+    await expect
+      .poll(async () => (await p.reload(), p.locator("[data-faltas-caja]").first().getAttribute("data-faltas-caja", { timeout: 1000 }).catch(() => null)), { timeout: 20_000 })
+      .toBe("calentador luz");
+    expect(await p.locator('[data-falta="luz"]').innerText()).toContain("«Vegetativo» y «Cortes»");
+    await hastaConQue("planta", { clave: "propia-1" });
+    expect(await p.locator("#sustrato_g-asistente").count()).toBe(0);
+    await p.locator("#ejemplares-asistente").fill("6");
+    await p.locator('input[name="origen_tipo"][value="lote"]').check();
+    await p.locator("#origen-relacion-asistente").selectOption("esqueje");
+    await p.locator("#lote-proveedor-asistente").fill("Vivero del Valle");
+    expect(await empezar()).toMatchObject({ tipo: "planta", receta: "Albahaca en caja", ejemplares: 6, origen_relacion: "esqueje", lote_proveedor: "Vivero del Valle" });
+  });
+
+  it("brotes: la semilla por bandeja y las bandejas", { timeout: 60_000 }, async () => {
+    await hastaConQue("brotes", { otra: "Rabanito" });
+    await p.locator("#semilla_g-asistente").fill("12,5");
+    await p.locator("#ejemplares-asistente").fill("4");
+    const fila = await empezar();
+    expect(fila).toMatchObject({ tipo: "brotes", especie: "Rabanito", semilla_g: 12.5, ejemplares: 4 });
+    await p.goto(`${e.url}/cultivos/${fila.id}/informe`);
+    expect(await p.locator("[data-informe-semilla]").innerText()).toContain("12,5");
+    expect(await p.locator("main").innerText()).not.toMatch(/sustrato|oleada|inóculo|eficiencia/i);
+  });
+
+  it("propagación: la planta madre de la web y los esquejes", { timeout: 60_000 }, async () => {
+    await hastaConQue("propagacion", { otra: "Albahaca de esqueje" });
+    await p.locator("#ejemplares-asistente").fill("24");
+    await p.locator('input[name="origen_tipo"][value="cultivo"]').check();
+    const madre = await p.locator("#origen-cultivo-asistente option", { hasText: "Albahaca" }).first().getAttribute("value");
+    await p.locator("#origen-cultivo-asistente").selectOption(madre!);
+    expect(await empezar()).toMatchObject({ tipo: "propagacion", ejemplares: 24, origen_relacion: "esqueje", origen_cultivo_id: Number(madre) });
+  });
+});

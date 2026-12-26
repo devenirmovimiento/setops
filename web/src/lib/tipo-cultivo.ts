@@ -77,12 +77,30 @@ export interface Vocabulario {
   ejemplar: Termino | null;
   /** La unidad que se propone al contar una cosecha. */
   unidadCosecha: UnidadCosecha;
+  /** Si se pregunta cuánta semilla lleva cada ejemplar (los gramos por bandeja de unos brotes). */
+  pideSemilla: boolean;
+  /** Cómo se pregunta de dónde sale: el título, las dos procedencias y para qué sirve decirlo. */
+  origen: TextosOrigen;
+  /** Clases de fase en las que hay que darle luz. En setas ninguna: les basta la luz difusa de la habitación. */
+  clasesConLuz: readonly ClaseFase[];
   /** Qué es una tanda, en una frase, para la ayuda del rendimiento. */
   explicacionTanda: string;
   /** Cómo se llama cada clase de fase. */
   fases: Record<ClaseFase, NombreClase>;
   /** Ejemplos para los campos vacíos de los formularios. */
-  ejemplos: { nombre: string; especie: string; sustrato: string; lote: string };
+  ejemplos: { nombre: string; especie: string; sustrato: string; proveedor: string; lote: string; valoracion: string };
+}
+
+/** Los textos del campo «Origen» en un tipo de cultivo. */
+export interface TextosOrigen {
+  /** «Inóculo», «Semilla, esqueje o trasplante», «Planta madre». */
+  titulo: string;
+  /** Viene de otro cultivo de la web. */
+  cultivo: string;
+  /** Viene de fuera, descrito a mano. */
+  lote: string;
+  /** Qué enfermedad o fallo se sigue por el linaje. */
+  aviso: string;
 }
 
 /** Cómo se llama en la interfaz una clase de fase (src/lib/clase-fase.ts) y qué fases son. */
@@ -96,6 +114,7 @@ const SUSTRATO: Termino = { singular: "sustrato", plural: "sustratos", femenino:
 const MEDIO: Termino = { singular: "medio de cultivo", plural: "medios de cultivo", femenino: false };
 const CORTE: Termino = { singular: "corte", plural: "cortes", femenino: false };
 const PLANTA: Termino = { singular: "planta", plural: "plantas", femenino: true };
+const ESQUEJE: Termino = { singular: "esqueje o alvéolo", plural: "esquejes o alvéolos", femenino: false };
 const BANDEJA: Termino = { singular: "bandeja", plural: "bandejas", femenino: true };
 
 /** Las relaciones que se dicen igual en todos los tipos; `inoculo` depende de cada uno. */
@@ -113,6 +132,9 @@ export const VOCABULARIO: Record<TipoCultivo, Vocabulario> = {
     relacionesOfrecidas: ["inoculo", "division"],
     ejemplar: null,
     unidadCosecha: "unidades",
+    pideSemilla: false,
+    origen: { titulo: "Inóculo", cultivo: "Otro cultivo", lote: "Lote externo", aviso: "si uno se contamina, avisar de los que vienen del mismo" },
+    clasesConLuz: [],
     explicacionTanda: "Una oleada es una tanda de setas: tras cosecharla, el sustrato descansa y vuelve a fructificar.",
     fases: {
       arranque: { titulo: "Incubación", explicacion: "El micelio coloniza el sustrato." },
@@ -121,7 +143,7 @@ export const VOCABULARIO: Record<TipoCultivo, Vocabulario> = {
       reposo: { titulo: "Reposo", explicacion: "Entre oleadas: el bloque descansa y se rehidrata." },
       final: { titulo: "Cosechado", explicacion: "Bloque agotado o cosecha terminada, a la espera de cerrar el cultivo." },
     },
-    ejemplos: { nombre: "Gírgola, lote 3", especie: "Pleurotus ostreatus", sustrato: "Paja pasteurizada", lote: "Grano PO-2211, cepa HK35" },
+    ejemplos: { nombre: "Gírgola, lote 3", especie: "Pleurotus ostreatus", sustrato: "Paja pasteurizada", proveedor: "Micelios del Norte", lote: "Grano PO-2211, cepa HK35", valoracion: "Más renovación en la fructificación; el sustrato, algo más húmedo" },
   },
   planta: {
     tanda: CORTE,
@@ -132,6 +154,9 @@ export const VOCABULARIO: Record<TipoCultivo, Vocabulario> = {
     relacionesOfrecidas: ["semilla", "esqueje", "trasplante", "division"],
     ejemplar: PLANTA,
     unidadCosecha: "unidades",
+    pideSemilla: false,
+    origen: { titulo: "Semilla, esqueje o trasplante", cultivo: "Otro cultivo", lote: "Comprado o de fuera", aviso: "si uno enferma, avisar de los que vienen del mismo" },
+    clasesConLuz: ["crecimiento", "produccion"],
     explicacionTanda: "Un corte es una pasada de recolección: tras él, la planta rebrota o sigue madurando fruto.",
     fases: {
       arranque: { titulo: "Germinación", explicacion: "De la siembra a las primeras hojas." },
@@ -140,7 +165,7 @@ export const VOCABULARIO: Record<TipoCultivo, Vocabulario> = {
       reposo: { titulo: "Reposo", explicacion: "Entre cortes: la planta rebrota." },
       final: { titulo: "Terminado", explicacion: "Último corte hecho, a la espera de cerrar el cultivo." },
     },
-    ejemplos: { nombre: "Albahaca, lote 3", especie: "Ocimum basilicum", sustrato: "Fibra de coco y perlita", lote: "Sobre 2026-04, genovesa" },
+    ejemplos: { nombre: "Albahaca, lote 3", especie: "Ocimum basilicum", sustrato: "Fibra de coco y perlita", proveedor: "Semillas del Valle", lote: "Sobre 2026-04, genovesa", valoracion: "Trasplantar antes; más luz en el vegetativo" },
   },
   brotes: {
     tanda: CORTE,
@@ -151,6 +176,9 @@ export const VOCABULARIO: Record<TipoCultivo, Vocabulario> = {
     relacionesOfrecidas: ["semilla", "trasplante", "division"],
     ejemplar: BANDEJA,
     unidadCosecha: "bandejas",
+    pideSemilla: true,
+    origen: { titulo: "Semilla", cultivo: "Otro cultivo", lote: "Lote de semilla", aviso: "si uno enferma, avisar de los que vienen del mismo" },
+    clasesConLuz: ["crecimiento", "produccion"],
     explicacionTanda: "Un corte es cada siega de la bandeja; lo normal en brotes es que haya uno solo.",
     fases: {
       arranque: { titulo: "Germinación", explicacion: "La semilla germina, normalmente a oscuras." },
@@ -159,7 +187,7 @@ export const VOCABULARIO: Record<TipoCultivo, Vocabulario> = {
       reposo: { titulo: "Reposo", explicacion: "Entre cortes: la bandeja rebrota." },
       final: { titulo: "Terminado", explicacion: "Bandeja segada, a la espera de cerrar el cultivo." },
     },
-    ejemplos: { nombre: "Rabanito, bandeja 3", especie: "Raphanus sativus", sustrato: "Manta de cáñamo", lote: "Saco 2026-04, rabanito rosa" },
+    ejemplos: { nombre: "Rabanito, bandeja 3", especie: "Raphanus sativus", sustrato: "Manta de cáñamo", proveedor: "Semillas del Valle", lote: "Saco 2026-04, rabanito rosa", valoracion: "Menos semilla por bandeja; un día más a oscuras" },
   },
   propagacion: {
     tanda: { singular: "tanda", plural: "tandas", femenino: true },
@@ -168,8 +196,11 @@ export const VOCABULARIO: Record<TipoCultivo, Vocabulario> = {
     relaciones: { ...RELACIONES, inoculo: "Esqueje de" },
     relacionesCortas: { ...RELACIONES_CORTAS, inoculo: "Esqueje" },
     relacionesOfrecidas: ["esqueje", "semilla", "trasplante", "division"],
-    ejemplar: PLANTA,
+    ejemplar: ESQUEJE,
     unidadCosecha: "unidades",
+    pideSemilla: false,
+    origen: { titulo: "Planta madre", cultivo: "Un cultivo de la web", lote: "Una planta de fuera", aviso: "si uno enferma, avisar de los que vienen del mismo" },
+    clasesConLuz: ["arranque", "crecimiento", "produccion"],
     explicacionTanda: "Una tanda es cada grupo de esquejes o plantones que se saca ya enraizado.",
     fases: {
       arranque: { titulo: "Enraizado", explicacion: "El esqueje echa raíz o la semilla germina." },
@@ -178,7 +209,7 @@ export const VOCABULARIO: Record<TipoCultivo, Vocabulario> = {
       reposo: { titulo: "Reposo", explicacion: "Entre tandas." },
       final: { titulo: "Terminado", explicacion: "Plantones fuera, a la espera de cerrar el cultivo." },
     },
-    ejemplos: { nombre: "Romero, esquejes 3", especie: "Salvia rosmarinus", sustrato: "Turba y perlita", lote: "Madre del invernadero, bancal 2" },
+    ejemplos: { nombre: "Romero, esquejes 3", especie: "Salvia rosmarinus", sustrato: "Turba y perlita", proveedor: "Vivero del Valle", lote: "Madre del invernadero, bancal 2", valoracion: "Esquejes más cortos; más humedad en el enraizado" },
   },
 };
 
@@ -234,6 +265,9 @@ export function vocabularioComun(tipos: Iterable<TipoCultivo>): Vocabulario {
     relacionesOfrecidas: primero.relacionesOfrecidas,
     ejemplar: distintos.every((t) => VOCABULARIO[t].ejemplar === primero.ejemplar) ? primero.ejemplar : null,
     unidadCosecha: primero.unidadCosecha,
+    pideSemilla: distintos.every((t) => VOCABULARIO[t].pideSemilla),
+    origen: { ...primero.origen, titulo: "Origen" },
+    clasesConLuz: primero.clasesConLuz,
     explicacionTanda: mismaTanda ? primero.explicacionTanda : "Una tanda es cada vez que el mismo cultivo vuelve a dar cosecha.",
     fases: Object.fromEntries(
       CLASES_FASE.map((c) => {
@@ -279,6 +313,11 @@ export function laTanda(t: Termino, numero: number): string {
 /** «una segunda oleada» / «un segundo corte». */
 export function segundaTanda(t: Termino): string {
   return t.femenino ? `una segunda ${t.singular}` : `un segundo ${t.singular}`;
+}
+
+/** «Otra oleada» / «Otro corte»: el nombre de la rama que vuelve a producir. */
+export function otraTanda(t: Termino): string {
+  return `${t.femenino ? "Otra" : "Otro"} ${t.singular}`;
 }
 
 /** «la oleada» / «el corte» / «la semilla». */

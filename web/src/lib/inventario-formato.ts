@@ -104,12 +104,16 @@ export const REPUESTO_DE_MANTENIMIENTO: Partial<Record<string, CategoriaInsumo>>
   discos: "atomizadores",
 };
 
-/** Lo que propone gastar de cada insumo: la receta y, para el sustrato, el peso que se ha escrito. */
+/**
+ * Lo que propone gastar de cada insumo: la receta, para el sustrato el peso que se ha escrito y,
+ * si solo hay un insumo de semillas que se pese, la semilla de todas las bandejas.
+ */
 export function propuestaDeGasto(
   insumos: { id: number; nombre: string; categoria: string; unidad: string }[],
   consumoReceta: { insumo_id: number; cantidad: number }[] | undefined,
   sustrato: string,
   sustratoG: string,
+  semillaTotalG = 0,
 ): Record<number, number> {
   const propuesta: Record<number, number> = {};
   for (const g of consumoReceta ?? []) propuesta[g.insumo_id] = g.cantidad;
@@ -128,5 +132,14 @@ export function propuestaDeGasto(
         : pesables.find((i) => palabras.some((p) => i.nombre.toLocaleLowerCase("es").includes(p)));
     if (suyo) propuesta[suyo.id] = suyo.unidad === "kg" ? gramos / 1000 : gramos;
   }
+  const semillas = insumos.filter((i) => i.categoria === "semillas" && (i.unidad === "g" || i.unidad === "kg"));
+  if (semillaTotalG > 0 && semillas.length === 1) propuesta[semillas[0].id] = semillas[0].unidad === "kg" ? semillaTotalG / 1000 : semillaTotalG;
   return propuesta;
+}
+
+/** Los gramos de semilla de todas las bandejas, con lo escrito en los dos campos (sin número de bandejas, una). 0 si no vale. */
+export function semillaTotal(semillaG: string, bandejas: string): number {
+  const g = leerCantidad(semillaG);
+  const n = /^[1-9]\d*$/.test(bandejas.trim()) ? Number(bandejas) : 1;
+  return g !== null && g > 0 ? Math.round(g * n * 10) / 10 : 0;
 }

@@ -10,6 +10,7 @@
 
 import type { ReactNode } from "react";
 import { buscarEspecie } from "@/lib/especies";
+import type { TipoCultivo } from "@/lib/tipo-cultivo";
 
 /** Un dibujo: su lienzo y sus trazos (los de `detalle` llevan esa clase). */
 interface Dibujo {
@@ -200,6 +201,47 @@ const DIBUJOS = {
       </>
     ),
   },
+  // Tipos de cultivo que no son setas (el de setas es la genérica). Planta: tallo con hojas.
+  "tipo-planta": {
+    lienzo: [48, 48],
+    trazos: (
+      <>
+        <path d="M24 43V13" />
+        <path d="M24 34C14 34 9 28 9 21C18 21 24 26 24 34Z" />
+        <path d="M24 28C34 28 39 22 39 15C30 15 24 20 24 28Z" />
+        <path d="M24 14C19 11 19 6 24 3C29 6 29 11 24 14Z" />
+        <path className={D} d="M13 24.5L22 32M35 18.5L26 26" />
+        {SUELO}
+      </>
+    ),
+  },
+  // Brotes: una bandeja llena de tallos cortos con sus dos hojas.
+  "tipo-brotes": {
+    lienzo: [48, 48],
+    trazos: (
+      <>
+        <path d="M5 33H43L40 43H8Z" />
+        <path d="M13 33V20M24 33V15M35 33V20" />
+        <path d="M13 20C9 20 7 17 7 14C11 14 13 16 13 20C13 16 15 14 19 14C19 17 17 20 13 20Z" />
+        <path d="M24 15C20 15 18 12 18 9C22 9 24 11 24 15C24 11 26 9 30 9C30 12 28 15 24 15Z" />
+        <path d="M35 20C31 20 29 17 29 14C33 14 35 16 35 20C35 16 37 14 41 14C41 17 39 20 35 20Z" />
+        <path className={D} d="M18.5 33V26M29.5 33V26M12 38H36" />
+      </>
+    ),
+  },
+  // Propagación: un esqueje en su taco, echando raíces.
+  "tipo-propagacion": {
+    lienzo: [48, 48],
+    trazos: (
+      <>
+        <path d="M24 32V8" />
+        <path d="M24 20C16 20 12 15 12 9C20 9 24 13 24 20Z" />
+        <path d="M24 16C32 16 36 11 36 5C28 5 24 9 24 16Z" />
+        <path d="M12 25H36L33 44H15Z" />
+        <path className={D} d="M24 32C23 35 20 35 19 39M24 32V41M24 32C25 35 28 35 29 39" />
+      </>
+    ),
+  },
   // Escena: la caja vacía, con la silueta discontinua de la seta que falta.
   "sin-cultivos": {
     lienzo: [96, 64],
@@ -258,7 +300,7 @@ const DIBUJOS = {
 /** Todas las ilustraciones, por su clave. */
 export type ClaveIlustracion = keyof typeof DIBUJOS;
 
-/** Las claves, en su orden: especies (con la genérica), la caja y las escenas. */
+/** Las claves, en su orden: especies (con la genérica), la caja, los tipos de cultivo y las escenas. */
 export const ILUSTRACIONES = Object.keys(DIBUJOS) as ClaveIlustracion[];
 
 /** Las escenas de los estados vacíos. */
@@ -277,6 +319,11 @@ export function esIlustracion(clave: string): clave is ClaveIlustracion {
 export function ilustracionDeEspecie(especie: string | null | undefined): ClaveIlustracion {
   const e = buscarEspecie(especie);
   return e && esIlustracion(e.clave) ? e.clave : "generica";
+}
+
+/** La ilustración de un tipo de cultivo; la de setas es la genérica. */
+export function ilustracionDeTipo(tipo: TipoCultivo): ClaveIlustracion {
+  return tipo === "seta" ? "generica" : `tipo-${tipo}`;
 }
 
 /** Tamaños: `pequena` (1,25 rem, la barra y las listas), `media` (3 rem, tarjetas) y `grande` (escenas). */

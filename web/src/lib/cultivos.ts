@@ -78,6 +78,8 @@ export interface Cultivo {
   foto_portada: number | null;
   /** Cuántas plantas o bandejas son (migración 57), o `null` si no se anotó. */
   ejemplares: number | null;
+  /** Gramos de semilla por bandeja (migración 58), solo en brotes; `null` si no se anotó. */
+  semilla_g: number | null;
 }
 
 /** Cómo procede un cultivo de otro de la web. */
@@ -93,7 +95,8 @@ export function esRelacionOrigen(v: unknown): v is RelacionOrigen {
  */
 export type OrigenCultivo =
   | { tipo: "cultivo"; cultivo_id: number; relacion: RelacionOrigen }
-  | { tipo: "lote"; proveedor: string; referencia: string; fecha: number | null };
+  /** `relacion`: qué era lo comprado (semilla, esqueje, plantón). En setas no se dice: es inóculo. */
+  | { tipo: "lote"; proveedor: string; referencia: string; fecha: number | null; relacion?: RelacionOrigen | null };
 
 /** Tiempo que un cultivo ha pasado en una caja. */
 export interface Estancia {
@@ -153,6 +156,8 @@ export interface DatosCultivo {
   sustrato_g?: number | null;
   /** Cuántas plantas o bandejas son. Sin él (`undefined`), la edición no lo toca; `null` lo quita. */
   ejemplares?: number | null;
+  /** Gramos de semilla por bandeja, solo en brotes. Como `ejemplares`: `undefined` no lo toca. */
+  semilla_g?: number | null;
   /** Segundos Unix. */
   inicio: number;
   notas?: string;
@@ -251,6 +256,12 @@ function validarCultivo(d: DatosCultivo) {
     sustrato_g: peso(d.sustrato_g, "El peso del sustrato"),
     // Las setas no se cuentan por plantas ni bandejas: al pasar a un tipo así, el número se quita.
     ejemplares: d.tipo !== undefined && !VOCABULARIO[d.tipo].ejemplar ? null : validarEjemplares(d.ejemplares),
+    semilla_g:
+      d.tipo !== undefined && !VOCABULARIO[d.tipo].pideSemilla
+        ? null
+        : d.semilla_g === undefined
+          ? undefined
+          : peso(d.semilla_g, "La semilla por bandeja"),
     inicio: instante(d.inicio, "el inicio"),
     notas: limpio(d.notas, "notas", "Las notas"),
     origen: validarOrigen(d.origen),
@@ -288,7 +299,9 @@ function validarOrigen(o: OrigenCultivo | null | undefined): ColumnasOrigen | un
     const referencia = limpio(o.referencia, "referencia", "La referencia");
     if (!proveedor && !referencia) throw new CultivoInvalido("Del lote externo, pon al menos el proveedor o la referencia.");
     const fecha = o.fecha === null ? null : instante(o.fecha, "la fecha del lote");
-    return { ...SIN_ORIGEN, lote_proveedor: proveedor, lote_referencia: referencia, lote_fecha: fecha };
+    const relacion = o.relacion ?? null;
+    if (relacion !== null && !esRelacionOrigen(relacion)) throw new CultivoInvalido("Di qué es lo que viene de fuera: semilla, esqueje, trasplante o división.");
+    return { ...SIN_ORIGEN, origen_relacion: relacion, lote_proveedor: proveedor, lote_referencia: referencia, lote_fecha: fecha };
   }
   throw new CultivoInvalido("Origen desconocido.");
 }
@@ -441,8 +454,8 @@ export function crearCultivo(estacionId: number, datos: DatosCultivo, db: Databa
     const r = db
       .prepare(
         `INSERT INTO cultivos (estacion_id, nombre, tipo, especie, sustrato, sustrato_g, inicio, notas,
-                               origen_cultivo_id, origen_relacion, lote_proveedor, lote_referencia, lote_fecha, ejemplares)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                               origen_cultivo_id, origen_relacion, lote_proveedor, lote_referencia, lote_fecha, ejemplares, semilla_g)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         estacionId,
@@ -459,6 +472,7 @@ export function crearCultivo(estacionId: number, datos: DatosCultivo, db: Databa
         o.lote_referencia,
         o.lote_fecha,
         d.ejemplares ?? null,
+        d.semilla_g ?? null,
       );
     const id = Number(r.lastInsertRowid);
     db.prepare("INSERT INTO estancias (cultivo_id, estacion_id, desde) VALUES (?, ?, ?)").run(id, estacionId, d.inicio);
@@ -492,6 +506,7 @@ export function editarCultivo(id: number, datos: DatosCultivo, db: DatabaseSync 
     // El tipo se corrige desde la ficha; lo apuntado (cosechas, fases) no cambia con él.
     if (d.tipo !== undefined) db.prepare("UPDATE cultivos SET tipo = ? WHERE id = ?").run(d.tipo, id);
     if (d.ejemplares !== undefined) db.prepare("UPDATE cultivos SET ejemplares = ? WHERE id = ?").run(d.ejemplares, id);
+    if (d.semilla_g !== undefined) db.prepare("UPDATE cultivos SET semilla_g = ? WHERE id = ?").run(d.semilla_g, id);
     if (d.origen !== undefined) {
       const o = d.origen;
       db.prepare(

@@ -16,6 +16,7 @@ import { db as dbCompartida } from "./db";
 import { textoLote, textoRelacion, type Ascendencia } from "./genealogia";
 import { formatoFecha } from "@/lib/fechas";
 import { RUTA_BASE } from "./ruta-base";
+import { vocabulario } from "./tipo-cultivo";
 
 export type IdFormatoEtiqueta = "adhesiva-70x37" | "adhesiva-105x57" | "adhesiva-105x74" | "recortable";
 
@@ -218,7 +219,9 @@ export function textoOrigen(
   }
   const lote = ascendencia?.lote;
   if (lote && ascendencia?.antepasados.length === 0) {
-    return `Lote: ${textoLote(lote)}${lote.fecha !== null ? ` (${fecha.format(new Date(lote.fecha * 1000))})` : ""}`;
+    // De una planta se dice también qué era lo comprado: «Esqueje, lote: Vivero del Valle».
+    const que = c.origen_relacion && c.tipo && c.tipo !== "seta" ? `${vocabulario(c.tipo).relacionesCortas[c.origen_relacion]}, lote` : "Lote";
+    return `${que}: ${textoLote(lote)}${lote.fecha !== null ? ` (${fecha.format(new Date(lote.fecha * 1000))})` : ""}`;
   }
   return null;
 }

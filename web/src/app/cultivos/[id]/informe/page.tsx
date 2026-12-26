@@ -143,6 +143,7 @@ export default async function InformeCultivo({ params }: Props) {
             {voc.ejemplar && cultivo.ejemplares !== null ? (
               <Dato termino={mayuscula(voc.ejemplar.plural)} data-informe-ejemplares>{cultivo.ejemplares}</Dato>
             ) : null}
+            {cultivo.semilla_g !== null ? <Dato termino="Semilla por bandeja" data-informe-semilla>{gramos(cultivo.semilla_g)}</Dato> : null}
             <Dato termino="Origen">{informe.origen ?? "sin indicar"}</Dato>
             {informe.cerrado ? (
               <Dato termino="Motivo del cierre" data-informe-motivo={cultivo.cierre_motivo ?? ""}>

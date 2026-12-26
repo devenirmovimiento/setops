@@ -1502,6 +1502,15 @@ export const MIGRACIONES: Migracion[] = [
       ALTER TABLE insumos_nueva RENAME TO insumos;
     `,
   },
+  {
+    id: 58,
+    nombre: "gramos de semilla por bandeja",
+    sql: `
+      -- Cuánta semilla lleva cada bandeja de un cultivo de brotes, en gramos. Las bandejas van
+      -- en ejemplares. Los demás tipos no la llevan, y en lo que ya había no se sabe.
+      ALTER TABLE cultivos ADD COLUMN semilla_g REAL CHECK (semilla_g IS NULL OR semilla_g > 0);
+    `,
+  },
 ];
 
 /**

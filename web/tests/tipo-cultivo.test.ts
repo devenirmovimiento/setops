@@ -239,8 +239,8 @@ describe("el asistente para empezar un cultivo", () => {
     const planta = leerAsistente({ tipo: "planta", especie: "Ocimum basilicum" }, "2026-12-01");
     expect(planta.tipo).toBe("planta");
     expect(camposAsistente(planta)).toContainEqual(["tipo", "planta"]);
-    // El paso «Qué» enseña el tipo: no lo lleva además oculto.
-    expect(camposAsistente(planta, "que").some(([c]) => c === "tipo")).toBe(false);
+    // El paso «Tipo» lo enseña: no lo lleva además oculto.
+    expect(camposAsistente(planta, "tipo").some(([c]) => c === "tipo")).toBe(false);
     expect(rutaAsistente(planta, "como")).toContain("tipo=planta");
     expect(leerAsistente({ tipo: "liquen" }, "2026-12-01").tipo).toBe("seta");
   });
