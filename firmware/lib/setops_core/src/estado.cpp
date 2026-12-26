@@ -14,9 +14,6 @@ struct InfoSensor {
   const char* direccion;
 };
 
-const InfoSensor SHT45 = {"sht45", "SHT45", "0x44"};
-const InfoSensor SCD40 = {"scd40", "SCD40", "0x62"};
-
 std::string mensaje_fallo(const InfoSensor& sensor, CodigoFallo codigo) {
   std::string nombre = std::string("El ") + sensor.nombre;
   switch (codigo) {
@@ -535,8 +532,13 @@ void estado_a_json(const Instantanea& estado, JsonObject destino) {
 
   JsonArray fallos = destino["fallos"].to<JsonArray>();
   bus_a_json(estado, fallos);
-  fallo_a_json(SHT45, estado.sht45, ahora, fallos);
-  if (estado.scd40_instalado) fallo_a_json(SCD40, estado.scd40, ahora, fallos);
+  const std::string direcciones = texto_direcciones_clima(estado.modelo_clima);
+  fallo_a_json({"sht45", nombre_modelo_clima(estado.modelo_clima), direcciones.c_str()},
+               estado.sht45, ahora, fallos);
+  if (estado.scd40_instalado) {
+    fallo_a_json({"scd40", nombre_variante_scd4x(estado.variante_scd4x), "0x62"}, estado.scd40,
+                 ahora, fallos);
+  }
   deposito_a_json(estado, fallos);
   sustrato_a_json(estado, ahora, fallos);
   bh1750_a_fallos(estado, ahora, fallos);

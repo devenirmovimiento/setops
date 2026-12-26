@@ -1,4 +1,4 @@
-// Tramas I2C del SHT45 y del SCD40 y seguimiento del estado de cada sensor.
+// Tramas I2C del SHT45 y del SCD40 (o SCD41) y seguimiento del estado de cada sensor.
 // Lógica pura (sin Arduino): el bus lo maneja src/bus_sensores.cpp.
 #pragma once
 
@@ -9,7 +9,8 @@
 
 namespace setops {
 
-// Direcciones I2C de los dos sensores. Son fijas: ninguno deja cambiarla.
+// Direcciones I2C de los dos sensores. Son fijas: ninguno deja cambiarla. El sensor de
+// temperatura y humedad puede ser de otro modelo, con otras direcciones (clima.h).
 constexpr uint8_t DIRECCION_I2C_SHT45 = 0x44;
 constexpr uint8_t DIRECCION_I2C_SCD40 = 0x62;
 
@@ -73,6 +74,18 @@ bool interpretar_serie_sht45(const uint8_t trama[6], std::string& serie);
 // bytes, tres palabras con su CRC. Lo deja como 12 cifras hexadecimales en mayúsculas.
 bool interpretar_serie_scd40(const uint8_t trama[9], std::string& serie);
 
+// Qué SCD4x es: el SCD41 y el SCD43 comparten dirección, comandos y tramas con el SCD40, así que
+// el mismo código vale para los tres. Solo se enseña (`modelo` en /api/info y /api/placa).
+// Desconocida: aún no se ha leído, no contestó a la pregunta o es otro.
+enum class VarianteScd4x : uint8_t { Desconocida, Scd40, Scd41, Scd43 };
+// "scd40", "scd41", "scd43"; nullptr si es desconocida.
+const char* id_variante_scd4x(VarianteScd4x variante);
+// Para los textos: "SCD41"... La desconocida, "SCD40".
+const char* nombre_variante_scd4x(VarianteScd4x variante);
+// Respuesta de 3 bytes a get_sensor_variant: la variante va en los 4 bits altos. Desconocida si
+// el CRC no cuadra.
+VarianteScd4x interpretar_variante_scd4x(const uint8_t trama[3]);
+
 // --- Configuración y recalibración del SCD40 ---------------------------------------
 //
 // Códigos y tiempos de la hoja de datos del SCD4x de Sensirion (versión 1.7, abril de
@@ -88,6 +101,9 @@ constexpr uint16_t RECALIBRAR = 0x362F;  // 3.8.1 perform_forced_recalibration (
 constexpr uint16_t AUTOCALIBRACION = 0x2416;  // 3.8.2 set_automatic_self_calibration_enabled (1 ms)
 constexpr uint16_t DATO_LISTO = 0xE4B8;  // 3.9.2 get_data_ready_status (1 ms)
 constexpr uint16_t SERIE = 0x3682;       // 3.10.2 get_serial_number (1 ms; solo en reposo)
+// Estos dos, del driver oficial de Sensirion (embedded-i2c-scd4x, scd4x_i2c.h).
+constexpr uint16_t VARIANTE = 0x202F;  // get_sensor_variant (1 ms; solo en reposo)
+constexpr uint16_t PRESION = 0xE000;   // set_ambient_pressure (1 ms; también midiendo), en hPa
 
 // Tiempo de ejecución de cada comando: hasta que pasa, el sensor no atiende otro.
 constexpr uint32_t ESPERA_PARADA_MS = 500;         // 3.6.3
@@ -117,6 +133,26 @@ void trama_altitud_scd40(int altitud_m, uint8_t trama[TRAMA_ESCRITURA_SCD40]);
 void trama_autocalibracion_scd40(bool activa, uint8_t trama[TRAMA_ESCRITURA_SCD40]);
 // perform_forced_recalibration: la concentración real de CO2, en ppm.
 void trama_recalibracion_scd40(int referencia_ppm, uint8_t trama[TRAMA_ESCRITURA_SCD40]);
+
+// set_ambient_pressure: la presión real, en hPa, recortada a 700-1200. Manda sobre la altitud
+// hasta que se vuelva a enviar la altitud o el sensor se reinicie.
+void trama_presion_scd40(double presion_hpa, uint8_t trama[TRAMA_ESCRITURA_SCD40]);
+
+// Cuándo se le dice al SCD4x la presión que mide un BME280 (clima.h): al arrancar la medida y
+// cada vez que cambia CAMBIO_HPA o más. Sin presión se queda con la última o, si se vuelve a
+// arrancar, con la altitud de los ajustes.
+class PresionScd40 {
+ public:
+  static constexpr double CAMBIO_HPA = 1.0;
+  bool pendiente(double presion_hpa) const;
+  void enviada(double presion_hpa);
+  // La medida se vuelve a arrancar: la configuración pone otra vez la altitud.
+  void olvidar() { hay_enviada_ = false; }
+
+ private:
+  bool hay_enviada_ = false;
+  double enviada_hpa_ = 0;
+};
 
 enum class RespuestaRecalibracion { Aceptada, Rechazada, Crc };
 

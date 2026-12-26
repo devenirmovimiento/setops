@@ -290,17 +290,48 @@ void test_info() {
   TEST_ASSERT_EQUAL(200, r.codigo);
   TEST_ASSERT_EQUAL_STRING(
       "{\"nombre\":\"caja1\",\"mac\":\"24:6F:28:A1:B2:C3\",\"version\":\"0.1.0\",\"api\":1,"
-      "\"hardware\":\"esp32-devkit-38\",\"auth\":\"ninguna\",\"capacidades\":[\"consignas\",\"ota\",\"diagnostico\",\"ajustes\",\"calibracion_co2\",\"pausa\",\"prueba\",\"fuera_de_servicio\",\"rafagas_caja\",\"historial\",\"nombre\",\"registro\",\"deposito\",\"sustrato\",\"ventilador_pwm\",\"polaridad\",\"prueba_fuera_de_servicio\",\"placa\",\"correccion_sht45\",\"composicion\",\"composicion_pines\",\"salidas_extra\",\"hora\",\"luz\",\"recirculacion\",\"rellenado\",\"manual\",\"nvs\",\"autoajuste_rafaga\",\"diagnostico_red\",\"ciclo\",\"correccion_sustrato\",\"cambiar_clave\",\"piezas_ausentes\",\"lazos_apagables\",\"maximos_clima\",\"luz_regulable\",\"potencia_propia\",\"bh1750\",\"suelo\",\"riego\"],"
+      "\"hardware\":\"esp32-devkit-38\",\"auth\":\"ninguna\",\"capacidades\":[\"consignas\",\"ota\",\"diagnostico\",\"ajustes\",\"calibracion_co2\",\"pausa\",\"prueba\",\"fuera_de_servicio\",\"rafagas_caja\",\"historial\",\"nombre\",\"registro\",\"deposito\",\"sustrato\",\"ventilador_pwm\",\"polaridad\",\"prueba_fuera_de_servicio\",\"placa\",\"correccion_sht45\",\"composicion\",\"composicion_pines\",\"salidas_extra\",\"hora\",\"luz\",\"recirculacion\",\"rellenado\",\"manual\",\"nvs\",\"autoajuste_rafaga\",\"diagnostico_red\",\"ciclo\",\"correccion_sustrato\",\"cambiar_clave\",\"piezas_ausentes\",\"lazos_apagables\",\"maximos_clima\",\"luz_regulable\",\"potencia_propia\",\"bh1750\",\"suelo\",\"riego\",\"modelos_sensor\"],"
+      "\"sensores\":{\"sht45\":{\"modelo\":\"sht45\"},\"scd40\":{\"modelo\":null}},"
       "\"ota\":{\"habilitado\":true,"
       "\"particion\":\"app1\",\"confirmado\":false}}",
       r.cuerpo.c_str());
+}
+
+void test_info_dice_el_modelo_de_cada_sensor() {
+  foto.modelo_clima = ModeloClima::Bme280;
+  foto.variante_scd4x = VarianteScd4x::Scd41;
+  JsonDocument d;
+  deserializeJson(d, pedir("GET", "/api/info").cuerpo);
+  TEST_ASSERT_EQUAL_STRING("bme280", d["sensores"]["sht45"]["modelo"].as<const char*>());
+  TEST_ASSERT_EQUAL_STRING("scd41", d["sensores"]["scd40"]["modelo"].as<const char*>());
+  foto.scd40_instalado = false;
+  deserializeJson(d, pedir("GET", "/api/info").cuerpo);
+  TEST_ASSERT_TRUE(d["sensores"]["scd40"]["modelo"].isNull());
+}
+
+void test_los_fallos_nombran_el_modelo_montado() {
+  foto.modelo_clima = ModeloClima::Bme280;
+  foto.variante_scd4x = VarianteScd4x::Scd41;
+  for (int i = 0; i < 3; i++) {
+    foto.sht45.fallo(foto.uptime_s, CodigoFallo::SinRespuesta);
+    foto.scd40.fallo(foto.uptime_s, CodigoFallo::SinRespuesta);
+  }
+  JsonDocument d;
+  deserializeJson(d, pedir("GET", "/api/estado").cuerpo);
+  // El id es el de siempre: la web y el historial no cambian con el modelo.
+  TEST_ASSERT_EQUAL_STRING("sht45", d["fallos"][0]["sensor"].as<const char*>());
+  TEST_ASSERT_EQUAL_STRING("El BME280 no responde en 0x76 ni en 0x77",
+                           d["fallos"][0]["mensaje"].as<const char*>());
+  TEST_ASSERT_EQUAL_STRING("El SCD41 no responde en 0x62",
+                           d["fallos"][1]["mensaje"].as<const char*>());
 }
 
 void test_capacidades_en_info_y_en_el_txt_de_mdns() {
   JsonDocument d;
   TEST_ASSERT_TRUE(deserializeJson(d, pedir("GET", "/api/info").cuerpo) == DeserializationError::Ok);
   JsonArrayConst lista = d["capacidades"].as<JsonArrayConst>();
-  TEST_ASSERT_EQUAL(41, lista.size());
+  TEST_ASSERT_EQUAL(42, lista.size());
+  TEST_ASSERT_EQUAL_STRING(capacidad::MODELOS_SENSOR, lista[41].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::RIEGO, lista[40].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::SUELO, lista[39].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::BH1750, lista[38].as<const char*>());
@@ -3406,6 +3437,8 @@ void test_un_fallo_al_guardar_dice_el_codigo_de_la_nvs() {
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_info);
+  RUN_TEST(test_info_dice_el_modelo_de_cada_sensor);
+  RUN_TEST(test_los_fallos_nombran_el_modelo_montado);
   RUN_TEST(test_capacidades_en_info_y_en_el_txt_de_mdns);
   RUN_TEST(test_estado_lleva_la_misma_mac_que_info);
   RUN_TEST(test_estado_con_todo_en_orden);

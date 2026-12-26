@@ -67,6 +67,27 @@ JsonDocument json_de(const FichaPlaca& ficha) {
 
 }  // namespace
 
+void test_modelo_direccion_y_presion_de_un_bme280() {
+  FichaPlaca f = ficha_base();
+  f.modelo_clima = ModeloClima::Bme280;
+  f.sht45_direccion = 0x77;
+  f.sht45.responde = false;
+  f.variante_scd4x = VarianteScd4x::Scd41;
+  JsonDocument d;
+  deserializeJson(d, serializar_placa(f));
+  TEST_ASSERT_EQUAL_STRING("bme280", d["sensores"]["sht45"]["modelo"].as<const char*>());
+  TEST_ASSERT_EQUAL_STRING("0x77", d["sensores"]["sht45"]["direccion"].as<const char*>());
+  // El 0x44 que contesta en el escaneo es otra cosa: no cuenta como el BME280.
+  TEST_ASSERT_FALSE(d["sensores"]["sht45"]["detectado"].as<bool>());
+  TEST_ASSERT_TRUE(d["sensores"]["sht45"]["presion_hpa"].isNull());
+  TEST_ASSERT_FALSE(d["sensores"]["sht45"]["presion_hpa"].isUnbound());
+  TEST_ASSERT_EQUAL_STRING("scd41", d["sensores"]["scd40"]["modelo"].as<const char*>());
+  f.hay_presion = true;
+  f.presion_hpa = 951.3;
+  deserializeJson(d, serializar_placa(f));
+  TEST_ASSERT_DOUBLE_WITHIN(0.001, 951.3, d["sensores"]["sht45"]["presion_hpa"].as<double>());
+}
+
 void test_cuerpo_exacto_de_una_caja_en_orden() {
   TEST_ASSERT_EQUAL_STRING(
       "{\"chip\":{\"modelo\":\"ESP32-D0WD-V3\",\"revision\":301,\"nucleos\":2,"
@@ -76,10 +97,10 @@ void test_cuerpo_exacto_de_una_caja_en_orden() {
       "\"i2c\":{\"sda\":21,\"scl\":22,\"frecuencia_hz\":100000,"
       "\"escaneo\":{\"edad_s\":12,\"completo\":true,\"direcciones\":[\"0x44\",\"0x62\"]}},"
       "\"sensores\":{"
-      "\"sht45\":{\"instalado\":true,\"detectado\":true,\"conexion\":\"i2c\","
+      "\"sht45\":{\"instalado\":true,\"modelo\":\"sht45\",\"detectado\":true,\"conexion\":\"i2c\","
       "\"direccion\":\"0x44\",\"serie\":\"0F3A9C21\",\"fallos\":0},"
       "\"scd40\":{\"instalado\":true,\"detectado\":true,\"conexion\":\"i2c\","
-      "\"direccion\":\"0x62\",\"serie\":\"F896B3A70713\",\"fallos\":3},"
+      "\"direccion\":\"0x62\",\"serie\":\"F896B3A70713\",\"fallos\":3,\"modelo\":null},"
       "\"deposito\":{\"instalado\":false,\"detectado\":null,\"conexion\":\"digital\","
       "\"pin\":32,\"serie\":null,\"fallos\":0},"
       "\"sustrato\":{\"instalado\":false,\"detectado\":null,\"conexion\":\"un_hilo\","
@@ -516,6 +537,7 @@ void test_fallos_por_tipo_y_recuperaciones_del_bus() {
 
 int main() {
   UNITY_BEGIN();
+  RUN_TEST(test_modelo_direccion_y_presion_de_un_bme280);
   RUN_TEST(test_cuerpo_exacto_de_una_caja_en_orden);
   RUN_TEST(test_sin_wifi_la_red_sale_a_null_menos_el_nombre_mdns);
   RUN_TEST(test_sin_escaneo_todavia);

@@ -10,6 +10,16 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
 
 ## Sin publicar
 
+- (firmware 0.38.0 y web) **Sensores de otros modelos: SHT31, BME280 y SCD41.** El de temperatura y
+  humedad puede ser un SHT31 o un BME280 en lugar del SHT45: se declara en «Placa y composición»,
+  «Modelo de los sensores», porque el SHT31 comparte la dirección 0x44 con el SHT45. Sigue siendo
+  obligatorio y con las mismas salvaguardas: si falla, o si el montado no es el declarado, se apagan la
+  niebla y el calor. El SCD41 vale en lugar del SCD40 y la placa lo reconoce sola. La presión del BME280
+  corrige el sensor de CO₂ en lugar de la altitud; el BME280 no se recomienda para setas, porque pierde
+  precisión en humedad alta. `/api/info` y `/api/placa` dicen el modelo (capacidad `modelos_sensor`) y la
+  web lo enseña en la ficha de la placa, el catálogo de piezas y el configurador de cableado. Sin probar
+  aún con sensores reales. Con un firmware anterior, una caja con SHT31 o BME280 se queda sin niebla ni
+  calor (`docs/api.md`). Tamaño: 1377568 bytes de 1966080 (70,1 %).
 - (firmware 0.37.0 y web) **Riego por bomba, por la humedad del suelo o por horario.** Una salida
   nueva de función «Riego», una por caja, que viene apagada. Da una dosis fija al bajar la sonda de su
   umbral o a unas horas (hasta cuatro al día, también sin sonda). Topes fijos en el firmware: 120 s por

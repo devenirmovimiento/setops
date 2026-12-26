@@ -18,9 +18,9 @@ using setops::CodigoFallo;
 const uint8_t DIR_SHT45 = setops::DIRECCION_I2C_SHT45;
 const uint8_t DIR_SCD40 = setops::DIRECCION_I2C_SCD40;
 
-// SHT4x: medida de alta repetibilidad (8,3 ms) y pulso del calentador interno
-// (110 mW durante 1 s) para secar el sensor cuando se condensa.
-const uint8_t SHT45_MEDIR = 0xFD;
+// SHT4x: pulso del calentador interno (110 mW durante 1 s) para secar el sensor cuando se
+// condensa. Solo el SHT45: el del SHT31 es de unos pocos mW y el BME280 no tiene. La medida de
+// cada modelo está en clima.h.
 const uint8_t SHT45_CALENTAR = 0x2F;
 
 // Los comandos del SCD40 y sus tiempos están en sensores.h (setops::scd40), con la
@@ -55,6 +55,9 @@ const uint32_t MEDIO_PULSO_US = 5;
 // interno (unos 45 kΩ) antes de leerla: de sobra para el cable más largo.
 const uint32_t ASIENTO_LINEA_MS = 1;
 
+// El de temperatura y humedad, del modelo que diga la composición. `sht45` en los nombres es el
+// hueco («sht45» en la API), no el modelo.
+setops::LectorClima clima;
 setops::SeguimientoSensor sht45;
 setops::LecturaSht45 ultima_sht45;
 setops::DetectorSaturacion saturacion;
@@ -74,6 +77,9 @@ uint8_t scd40_fallos_seguidos = 0;
 // sin fallos (para recalibrar). La decisión es de setops_core; aquí solo se obedece.
 setops::ConfiguracionScd40 scd40_config;
 setops::EstabilidadScd40 scd40_estable;
+// La presión que mide un BME280 y que ya se le ha dicho al SCD4x.
+setops::PresionScd40 scd40_presion;
+setops::VarianteScd4x scd40_variante = setops::VarianteScd4x::Desconocida;
 
 // Fallos de bus (sin respuesta o CRC) seguidos de cada sensor, para recuperar el bus.
 uint8_t sht45_fallos_de_bus = 0;
@@ -151,8 +157,12 @@ void diagnosticar_bus(uint32_t ahora_s) {
 // al principio se mide cómo han quedado las líneas: si el esclavo soltó SDA, están bien
 // y no hay nada que contar; si no, el diagnóstico dice cuál falla y cómo.
 void recuperar_bus(uint32_t ahora_s) {
-  Serial.println(hay_scd40 ? "[sensores] los dos sensores fallan en el bus: se libera el I2C"
-                           : "[sensores] el SHT45 falla en el bus: se libera el I2C");
+  if (hay_scd40) {
+    Serial.println("[sensores] los dos sensores fallan en el bus: se libera el I2C");
+  } else {
+    Serial.printf("[sensores] el %s falla en el bus: se libera el I2C\n",
+                  setops::nombre_modelo_clima(clima.modelo()));
+  }
   bus.recuperado();
   Wire.end();
   pinMode(pin_sda, INPUT_PULLUP);
@@ -216,6 +226,21 @@ bool leer(uint8_t direccion, uint8_t* destino, uint8_t cuantos) {
   return true;
 }
 
+// El bus de verdad, para el lector del sensor de temperatura y humedad.
+class BusWire : public setops::BusI2c {
+ public:
+  bool escribir(uint8_t direccion, const uint8_t* datos, size_t cuantos) override {
+    return escribir_trama(direccion, datos, cuantos);
+  }
+  bool leer(uint8_t direccion, uint8_t* destino, size_t cuantos) override {
+    return bus_sensores::leer(direccion, destino, static_cast<uint8_t>(cuantos));
+  }
+  void esperar(uint32_t ms) override { delay(ms); }
+};
+BusWire bus_clima;
+
+const char* nombre_clima() { return setops::nombre_modelo_clima(clima.modelo()); }
+
 // Anota el fallo en el seguimiento del sensor. Solo lo escribe por el puerto serie
 // cuando pasa a ser un fallo activo o cambia de código; los sueltos, con su cuenta.
 void anotar_fallo(setops::SeguimientoSensor& sensor, const char* nombre, CodigoFallo codigo,
@@ -245,6 +270,7 @@ void anotar_fallo_de_bus(setops::SeguimientoSensor& sensor, const char* nombre,
 // Pide al SHT45 su número de serie, como mucho INTENTOS_SERIE veces. No es una medida:
 // si falla no cuenta como fallo del sensor ni del bus. Bloquea unos 10 ms, una vez.
 void leer_serie_sht45() {
+  if (clima.modelo() != setops::ModeloClima::Sht45) return;
   if (!sht45_serie.empty() || sht45_intentos_serie >= INTENTOS_SERIE) return;
   sht45_intentos_serie++;
   uint8_t trama[6];
@@ -269,6 +295,28 @@ void leer_serie_scd40() {
   setops::interpretar_serie_scd40(trama, scd40_serie);
 }
 
+// Le pregunta al SCD4x cuál es. Como la serie: solo en reposo, y si no contesta no pasa nada.
+void leer_variante_scd40() {
+  scd40_variante = setops::VarianteScd4x::Desconocida;
+  uint8_t trama[3];
+  if (!escribir_comando(DIR_SCD40, scd4x::VARIANTE)) return;
+  delay(scd4x::ESPERA_AJUSTE_MS + 1);
+  if (!leer(DIR_SCD40, trama, sizeof(trama))) return;
+  scd40_variante = setops::interpretar_variante_scd4x(trama);
+}
+
+// Con un BME280, la presión real en vez de la que sale de la altitud. Si no la acepta se vuelve
+// a intentar con el dato siguiente.
+void compensar_presion_scd40() {
+  double hpa = 0;
+  if (!clima.presion_hpa(hpa) || !scd40_presion.pendiente(hpa)) return;
+  uint8_t trama[setops::TRAMA_ESCRITURA_SCD40];
+  setops::trama_presion_scd40(hpa, trama);
+  if (!escribir_trama(DIR_SCD40, trama, sizeof(trama))) return;
+  delay(scd4x::ESPERA_AJUSTE_MS + 1);
+  scd40_presion.enviada(hpa);
+}
+
 void atender_sht45(uint32_t ahora_ms, uint32_t ahora_s) {
   if (sht45_enfriando) {
     if (ahora_ms - sht45_pulso_ms < ENFRIAMIENTO_MS) return;
@@ -277,29 +325,18 @@ void atender_sht45(uint32_t ahora_ms, uint32_t ahora_s) {
   if (ahora_ms - sht45_ultima_ms < PERIODO_SHT45_MS) return;
   sht45_ultima_ms = ahora_ms;
 
-  uint8_t trama[6];
-  if (!escribir_byte(DIR_SHT45, SHT45_MEDIR)) {
-    olvidar_serie_sht45();
-    anotar_fallo_de_bus(sht45, "SHT45", CodigoFallo::SinRespuesta, ahora_s, sht45_fallos_de_bus);
-    return;
-  }
-  delay(10);
-  if (!leer(DIR_SHT45, trama, sizeof(trama))) {
-    olvidar_serie_sht45();
-    anotar_fallo_de_bus(sht45, "SHT45", CodigoFallo::SinRespuesta, ahora_s, sht45_fallos_de_bus);
-    return;
-  }
   setops::LecturaSht45 lectura;
-  CodigoFallo codigo = setops::interpretar_sht45(trama, lectura);
-  if (codigo == CodigoFallo::Crc) {
-    anotar_fallo_de_bus(sht45, "SHT45", codigo, ahora_s, sht45_fallos_de_bus);
+  const CodigoFallo codigo = clima.medir(bus_clima, lectura);
+  if (codigo == CodigoFallo::SinRespuesta || codigo == CodigoFallo::Crc) {
+    if (codigo == CodigoFallo::SinRespuesta) olvidar_serie_sht45();
+    anotar_fallo_de_bus(sht45, nombre_clima(), codigo, ahora_s, sht45_fallos_de_bus);
     return;
   }
   // Ha contestado con una trama íntegra: el bus funciona.
   sht45_fallos_de_bus = 0;
   bus.responde();
   if (codigo != CodigoFallo::Ninguno) {
-    anotar_fallo(sht45, "SHT45", codigo, ahora_s);
+    anotar_fallo(sht45, nombre_clima(), codigo, ahora_s);
     return;
   }
 
@@ -310,8 +347,10 @@ void atender_sht45(uint32_t ahora_ms, uint32_t ahora_s) {
     return;
   }
 
-  // Lleva un minuto clavado en el 100 %: está mojado y su lectura no vale.
-  anotar_fallo(sht45, "SHT45", CodigoFallo::Saturado, ahora_s);
+  // Lleva un minuto clavado en el 100 %: está mojado y su lectura no vale. Sin calentador interno
+  // solo queda esperar a que se seque: se sigue midiendo, y en cuanto baje vuelve a valer.
+  anotar_fallo(sht45, nombre_clima(), CodigoFallo::Saturado, ahora_s);
+  if (clima.modelo() != setops::ModeloClima::Sht45) return;
   if (!sht45_hubo_pulso || ahora_ms - sht45_pulso_ms >= PAUSA_ENTRE_PULSOS_MS) {
     if (escribir_byte(DIR_SHT45, SHT45_CALENTAR)) {
       sht45_hubo_pulso = true;
@@ -330,6 +369,7 @@ void scd40_reiniciar(uint32_t ahora_ms, uint32_t espera_ms) {
   scd40_config.olvidar();
   scd40_estable.parada();
   scd40_serie.clear();
+  scd40_presion.olvidar();
 }
 
 // Envía al sensor, en reposo, la altitud y la autocalibración que piden los ajustes.
@@ -347,6 +387,7 @@ bool scd40_configurar() {
                 config.altitud_m, config.autocalibracion ? "activa" : "apagada");
   // Ya configurado y todavía en reposo: el único momento en que da su número de serie.
   leer_serie_scd40();
+  leer_variante_scd40();
   return true;
 }
 
@@ -395,6 +436,7 @@ void atender_scd40(uint32_t ahora_ms, uint32_t ahora_s) {
         scd40_reiniciar(ahora_ms, SCD40_REINTENTO_MS);
         return;
       }
+      compensar_presion_scd40();
       scd40_estado = EstadoScd40::Midiendo;
       scd40_estable.arranca(ahora_s);
       scd40_ultimo_dato_ms = ahora_ms;
@@ -441,6 +483,7 @@ void atender_scd40(uint32_t ahora_ms, uint32_t ahora_s) {
   if (codigo != CodigoFallo::Ninguno) return scd40_fallo(codigo, ahora_s);
   ultima_scd40 = lectura;
   scd40.lectura_valida(ahora_s);
+  compensar_presion_scd40();
 }
 
 // Busca el sensor de luz, le pide una medida o la recoge, según toque. Sus fallos van solo a
@@ -479,7 +522,8 @@ void atender_bh1750(uint32_t ahora_ms, uint32_t ahora_s) {
 
 }  // namespace
 
-void iniciar(uint32_t ahora_s, int sda, int scl, bool con_scd40) {
+void iniciar(uint32_t ahora_s, int sda, int scl, bool con_scd40, setops::ModeloClima modelo) {
+  clima = setops::LectorClima(modelo);
   hay_scd40 = con_scd40;
   pin_sda = sda;
   pin_scl = scl;
@@ -582,6 +626,8 @@ const setops::EscaneoI2c& escanear(uint32_t ahora_s) {
 
 const std::string& serie_sht45() { return sht45_serie; }
 const std::string& serie_scd40() { return scd40_serie; }
+setops::VarianteScd4x variante_scd4x() { return scd40_variante; }
+const setops::LectorClima& lector_clima() { return clima; }
 
 const setops::DiagnosticoBus& diagnostico_bus() { return bus; }
 const setops::SensorBh1750& sensor_bh1750() { return bh1750; }
