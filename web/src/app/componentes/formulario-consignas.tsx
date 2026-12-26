@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { LAZOS, regula, tieneLazos, type Lazo } from "@/lib/api-estacion/consignas";
 import type { Consignas } from "@/lib/api-estacion/tipos";
+import { camposDeLuz, textoHorarioLuz, type HorarioLuz } from "@/lib/horario-luz";
 import type { VarianteNoche } from "@/lib/perfiles";
 import {
   AVISO_LIMITE_CICLO,
@@ -50,6 +51,8 @@ export interface PerfilFormulario {
   consignas: ConsignasPerfil;
   /** Variante de noche del perfil; sin ella, como si no tuviera. */
   noche?: VarianteNoche | null;
+  /** Horario de luz del perfil: se pone en la caja al aplicarlo. Sin él, no la toca. */
+  luz?: HorarioLuz | null;
 }
 
 /** Variante de noche tal como está en el formulario del perfil (textos sin validar). */
@@ -107,6 +110,8 @@ export function FormularioConsignas({
   const [perfilElegido, setPerfilElegido] = useState("");
   const [nota, setNota] = useState<string | null>(null);
   const [noche, setNoche] = useState<NocheFormulario>(() => nocheDe(consignas, null));
+  // El perfil cargado, si lleva horario de luz: va con las consignas hasta que se aplica o se deshace.
+  const [perfilLuz, setPerfilLuz] = useState<string | null>(null);
 
   const [cambio, accionCambiar, cambiando] = useAccionFormulario<EstadoAccionConsignas>(cambiarConsignas, { casillasControladas: true });
   const [guardado, accionGuardar, guardando] = useAccionFormulario<EstadoAccionConsignas>(guardarPerfilPropio, { casillasControladas: true });
@@ -116,7 +121,14 @@ export function FormularioConsignas({
   const { base, valores, setValores, valoresBase, modificado } = useBaseEditable(
     consignas,
     cambio ? { marca: cambio.marca, ok: cambio.ok, valor: cambio.consignas } : null,
-    { valoresDe: valoresDesde, iguales, alConfirmar: () => setNota(null) },
+    {
+      valoresDe: valoresDesde,
+      iguales,
+      alConfirmar: () => {
+        setNota(null);
+        setPerfilLuz(null);
+      },
+    },
   );
   // Los campos de la caja que el firmware de esta estación no trae (ráfaga y reposo en
   // uno anterior) no se muestran, y así tampoco se envían.
@@ -174,12 +186,14 @@ export function FormularioConsignas({
     if (!perfil) return;
     setValores((v) => ({ ...v, ...valoresConLazos(perfil.consignas) }));
     setNoche(nocheDe(perfil.consignas, perfil.noche ?? null));
+    setPerfilLuz(perfil.luz ? perfil.id : null);
     setNota(`Perfil «${perfil.nombre}» cargado en el formulario. Revísalo y pulsa «Aplicar a la estación».`);
   }
 
   function deshacer() {
     setValores(valoresBase);
     setPerfilElegido("");
+    setPerfilLuz(null);
     setNota(null);
   }
 
@@ -210,6 +224,8 @@ export function FormularioConsignas({
   const predefinidos = perfiles.filter((p) => !p.propio);
   const propios = perfiles.filter((p) => p.propio);
   const perfilActual = perfiles.find((p) => p.id === perfilElegido);
+  const luzPendiente = perfiles.find((p) => p.id === perfilLuz)?.luz ?? null;
+  const cuantos = pendientes.length + (luzPendiente ? 1 : 0);
 
   function grupo(g: (typeof GRUPOS)[number]) {
     const erroresGrupo = erroresPorCampo.get(g.grupo) ?? [];
@@ -287,6 +303,7 @@ export function FormularioConsignas({
       <form {...accionCambiar} className="formulario-consignas" data-formulario="aplicar" noValidate>
         <input type="hidden" name="estacion_id" value={estacionId} />
         <input type="hidden" name="original" value={JSON.stringify(base)} />
+        {perfilLuz && luzPendiente ? <input type="hidden" name="perfil_luz" value={perfilLuz} /> : null}
 
         <div className="fila">
           <label htmlFor="perfil">Perfil de cultivo</label>
@@ -341,16 +358,17 @@ export function FormularioConsignas({
           {grupo(grupoSalvaguardas)}
         </Plegable>
 
-        <div className="pendientes-consignas" data-pendientes={pendientes.length}>
-          {pendientes.length ? (
+        <div className="pendientes-consignas" data-pendientes={cuantos}>
+          {cuantos ? (
             <>
               <p className="ayuda">
-                {pendientes.length === 1 ? "Un cambio sin aplicar:" : `${pendientes.length} cambios sin aplicar:`}
+                {cuantos === 1 ? "Un cambio sin aplicar:" : `${cuantos} cambios sin aplicar:`}
               </p>
               <ul>
                 {pendientes.map((p) => (
                   <li key={p.ruta}>{p.texto}</li>
                 ))}
+                {luzPendiente ? <li data-luz-pendiente>Horario del perfil: {textoHorarioLuz(luzPendiente)}, si la caja tiene luz</li> : null}
               </ul>
             </>
           ) : (
@@ -361,8 +379,8 @@ export function FormularioConsignas({
         <BarraAplicar
           enviando={cambiando}
           bloqueado={guardando}
-          modificado={modificado}
-          cambios={pendientes.length}
+          modificado={modificado || luzPendiente !== null}
+          cambios={cuantos}
           errores={!validacion.ok}
           deshacer={deshacer}
         />
@@ -397,6 +415,10 @@ export function FormularioConsignas({
           {LAZOS.map(rutaNoRegular).map((ruta) => (
             <input key={ruta} type="hidden" name={ruta} value={valores[ruta] ?? ""} />
           ))}
+          {/* El horario de luz del perfil cargado, si lleva: se guarda con el nuevo. */}
+          {perfilActual?.luz
+            ? Object.entries(camposDeLuz(perfilActual.luz)).map(([campo, valor]) => <input key={campo} type="hidden" name={campo} value={valor} />)
+            : null}
           <Plegable
             className="variante-noche"
             data-variante-noche={noche.activa ? "activa" : "desactivada"}
@@ -519,7 +541,7 @@ export function FormularioConsignas({
           <Explicacion resumen="Qué guarda">
             <p className="ayuda">
               Se queda en la web, no se manda a la estación. Guarda humedad, CO₂, temperatura y renovación tal como
-              están en el formulario de arriba, y la variante de noche si la rellenas; las salvaguardas y la ráfaga y el
+              están en el formulario de arriba, la variante de noche si la rellenas y el horario de luz del perfil cargado, si lleva; las salvaguardas y la ráfaga y el
               reposo de la niebla son de cada caja y no entran.
             </p>
           </Explicacion>
@@ -544,6 +566,7 @@ export function FormularioConsignas({
                         {hora(p.noche.noche_desde_min)} hasta las {hora(p.noche.dia_desde_min)}
                       </span>
                     ) : null}
+                    {p.luz ? ` · ${textoHorarioLuz(p.luz)}` : null}
                   </span>
                   <BotonConfirmar
                     accion={borrarPerfilPropio}

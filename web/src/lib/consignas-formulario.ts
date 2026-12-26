@@ -4,6 +4,7 @@
 
 import { LAZOS, cambioParaCaja, combinarYValidar, esLazo, rangoEn, regula, type Lazo, type Rango } from "./api-estacion/consignas";
 import type { Consignas, ConsignasParciales, DetalleError } from "./api-estacion/tipos";
+import { leerCamposLuz, type HorarioLuz } from "./horario-luz";
 
 export type GrupoConsignas = keyof Consignas;
 
@@ -261,6 +262,8 @@ export interface PerfilDelFormulario {
    * desactivada y a medio rellenar (entonces no se guarda).
    */
   noche: { activa: boolean; dia_desde: string; noche_desde: string; consignas: ConsignasParciales } | null;
+  /** El horario de luz (`null`, no la toca), o `undefined` si el formulario no lo trae. */
+  luz: HorarioLuz | null | undefined;
   /** Lo que no se ha podido leer; los de la noche, con el prefijo `noche.` (solo si está activada). */
   errores: DetalleError[];
 }
@@ -268,7 +271,8 @@ export interface PerfilDelFormulario {
 /**
  * Lee un formulario de perfil: los campos de un perfil por su ruta (`humedad.objetivo_pct`…), la
  * casilla `noche_activa` (valor `si`), las horas `noche.dia_desde` y `noche.noche_desde` y los
- * campos de noche con el prefijo `noche.`. Lo usan «Guardar como perfil propio» de una estación y
+ * campos de noche con el prefijo `noche.`; y el horario de luz, en `luz_modo`, `luz.encender_min` y
+ * `luz.apagar_min` (src/lib/horario-luz.ts). Lo usan «Guardar como perfil propio» de una estación y
  * la página «Perfiles», que tienen los mismos campos.
  */
 export function leerPerfilDeFormulario(datos: FormData): PerfilDelFormulario {
@@ -297,7 +301,13 @@ export function leerPerfilDeFormulario(datos: FormData): PerfilDelFormulario {
     activa || leidoNoche.errores.length === 0
       ? { activa, dia_desde: texto("noche.dia_desde"), noche_desde: texto("noche.noche_desde"), consignas: leidoNoche.cambio }
       : null;
-  return { consignas: leido.cambio, noche, errores: [...leido.errores, ...erroresNoche] };
+  const luz = datos.has("luz_modo") ? leerCamposLuz(texto("luz_modo"), texto("luz.encender_min"), texto("luz.apagar_min")) : null;
+  return {
+    consignas: leido.cambio,
+    noche,
+    luz: luz?.ok ? luz.luz : undefined,
+    errores: [...leido.errores, ...(luz && !luz.ok ? luz.detalles : []), ...erroresNoche],
+  };
 }
 
 /** Un campo del formulario con un valor distinto del que tiene la estación. */
@@ -412,6 +422,9 @@ export function mensajeDeDetalle(d: DetalleError): string {
   // Variante de noche de un perfil (src/lib/perfiles.ts): sus horas y sus consignas.
   if (d.campo === "noche.dia_desde") return `Empieza el día: ${d.motivo}`;
   if (d.campo === "noche.noche_desde") return `Empieza la noche: ${d.motivo}`;
+  // Su horario de luz.
+  if (d.campo === "luz.encender_min") return `Enciende la luz: ${d.motivo}`;
+  if (d.campo === "luz.apagar_min") return `Apaga la luz: ${d.motivo}`;
   if (d.campo.startsWith("noche.")) return `De noche, ${mensajeDeDetalle({ ...d, campo: d.campo.slice("noche.".length) })}`;
   // Un lazo apagado (el de un perfil) en una caja cuyo firmware lo regula siempre.
   if (d.motivo === "campo desconocido" && d.campo.endsWith(".regular")) {

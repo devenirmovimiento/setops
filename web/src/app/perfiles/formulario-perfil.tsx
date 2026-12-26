@@ -18,6 +18,8 @@ import {
   rutaNoRegular,
   textoRango,
 } from "@/lib/consignas-formulario";
+import { AYUDAS_FUNCIONES } from "@/lib/funciones-formulario";
+import { MODOS_LUZ, NOTA_LUZ_APAGADA } from "@/lib/horario-luz";
 import { LONGITUD_MAXIMA_DESCRIPCION, LONGITUD_MAXIMA_NOMBRE } from "@/lib/perfiles-limites";
 import { AyudaTermino } from "../componentes/ayuda-termino";
 import { Aviso } from "../componentes/aviso";
@@ -159,6 +161,30 @@ export function FormularioPerfil({
             ) : null}
           </fieldset>
         ))}
+
+        <fieldset data-grupo="luz">
+          <legend>Luz</legend>
+          <p className="ayuda">
+            Se pone en la caja con las consignas, si tiene salida de luz. «Siempre apagada» no llega a serlo del todo: {NOTA_LUZ_APAGADA}.
+          </p>
+          <div className="campos">
+            <Campo etiqueta="Qué hace con la luz" error={error("luz")}>
+              <select id={`${sufijo}-luz-modo`} name="luz_modo" defaultValue={v.luz_modo ?? ""}>
+                {MODOS_LUZ.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.texto}
+                  </option>
+                ))}
+              </select>
+            </Campo>
+            <Campo etiqueta="Enciende a las" ayuda="Solo cuenta con un horario." error={error("luz.encender_min")}>
+              <input id={`${sufijo}-luz-encender`} name="luz.encender_min" type="time" step={60} defaultValue={v["luz.encender_min"] ?? ""} />
+            </Campo>
+            <Campo etiqueta="Apaga a las" ayuda={AYUDAS_FUNCIONES.luz} error={error("luz.apagar_min")}>
+              <input id={`${sufijo}-luz-apagar`} name="luz.apagar_min" type="time" step={60} defaultValue={v["luz.apagar_min"] ?? ""} />
+            </Campo>
+          </div>
+        </fieldset>
 
         <Plegable
           className="variante-noche"

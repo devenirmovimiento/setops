@@ -2539,6 +2539,8 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   salida montada de ella; si no, una línea que lleva a «Placa y composición» para añadirla. **Luz**:
   enciende y apaga en hh:mm (zona de `SETOPS_TZ`), puede cruzar la medianoche y como mucho
   20 h; dice que sin hora queda apagada y que sigue encendida en la pausa de mantenimiento.
+  Lo pone también un perfil que lleve horario de luz («Horario de luz de un perfil», abajo); lo
+  que se cambie aquí después vale hasta el siguiente.
   **Recirculación**: cada cuántos minutos, cuántos segundos (menos que el periodo y no más que
   el tiempo máximo del ventilador de las consignas) y si también mientras nebuliza. **Bomba de
   rellenado**: tiempo máximo de un llenado, pausa entre llenados y llenados al día, con su
@@ -2645,13 +2647,27 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   predefinidos de fructificación traen una noche prudente (dos o tres grados menos) desactivada:
   se activa marcando la casilla y guardando el perfil como propio. Cómo se aplica: «Ciclo día
   y noche de consignas», más abajo.
+- **Horario de luz de un perfil** (`src/lib/horario-luz.ts` y `src/lib/luz-caja.ts`; columnas
+  `luz_*` de `perfiles`, migración 58): un perfil propio puede decir a qué hora enciende y apaga
+  la luz, un tramo de 1 min a 20 h (los límites de la placa, que se comprueban al guardarlo y antes
+  de mandarlo), o «siempre apagada». Sin horario, como todos los predefinidos, el perfil **no toca
+  la luz**. Al aplicarlo a mano, por lotes o en un cambio de fase (también los de una receta), la
+  web lo manda con `PUT /api/funciones` (grupo `luz`) justo antes que las consignas, solo si la
+  placa tiene otro, y queda en los eventos de la caja (`funciones`). Si la caja no responde se
+  reintenta todo junto. Si no tiene salida de luz, o la placa no admite el horario, recibe las
+  consignas igual y se dice: en el mensaje, o en la programación y su evento. La API no tiene
+  «siempre apagada»: se manda el tramo mínimo, de 12:00 a 12:01, y la interfaz lo dice. Las horas
+  de luz salen en la ficha del perfil, en las fases y el editor de cada receta y al empezar un
+  cultivo; «Ahora» y el resumen del cultivo dicen las que tiene la caja y cuánto falta para el
+  cambio («luz 18 h (06:00–00:00), se apaga en 3 h 20 min»). El ciclo día y noche no la cambia, y
+  trasladar un cultivo de caja tampoco.
 - **Página «Perfiles»** (`/perfiles`, subsección de Cultivos junto a «Especies y recetas»,
   enlazada también desde «Perfiles propios» del formulario de consignas): todos los perfiles,
   los propios primero, cada uno con sus valores, su noche y dónde se usa (las recetas, con sus
   fases, y los cultivos en curso que lo tienen en su fase actual o en un cambio de fase
   programado: `usosDePerfiles`, `src/lib/perfiles-usos.ts`). «Nuevo perfil» abre en el panel
   derecho un formulario con nombre, descripción, los mismos campos y rangos que las consignas
-  de un perfil y la variante de noche, que arranca con los valores de fábrica. Un propio se
+  de un perfil, el horario de luz y la variante de noche, que arranca con los valores de fábrica. Un propio se
   edita por su id (`crearPerfil` y `actualizarPerfil` en `src/lib/perfiles.ts`; el nombre se
   puede cambiar sin crear otro y no puede repetir el de otro propio ni el de un predefinido),
   y «Guardar como perfil propio» de una estación sigue guardando por nombre (`guardarPerfil`).
@@ -2660,8 +2676,8 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   borra, ni aquí ni desde la estación (`borrarPerfilSinUso`): sin él, la receta ya no
   empezaría cultivos y sus cambios de fase fallarían. Guardar un perfil no cambia las cajas al
   momento: la que lo tiene en su fase actual recibe los valores nuevos en su siguiente cambio
-  de fase o de día a noche (el panel de edición lo dice), o antes si se aplica a mano desde sus
-  consignas. La descripción de los propios es la columna `descripcion` (migración 50). Todo va
+  de fase o de día a noche (el panel de edición lo dice; el horario de luz, solo en un cambio de
+  fase), o antes si se aplica a mano desde sus consignas. La descripción de los propios es la columna `descripcion` (migración 50). Todo va
   por la URL (`?panel=nuevo-perfil&desde=<id>`, `?panel=editar-perfil&perfil=<número>`), así
   que funciona sin JavaScript.
   **Exportar e importar un paquete de perfiles** (`src/lib/perfiles-archivo.ts`): para llevar
@@ -2676,7 +2692,7 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   ```json
   {
     "formato": "setops-perfiles",
-    "version": 1,
+    "version": 2,
     "exportado_en": "2026-12-22T10:00:00.000Z",
     "perfiles": [
       {
@@ -2693,7 +2709,8 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
           "dia_desde_min": 480,
           "noche_desde_min": 1230,
           "consignas": { "humedad": {}, "co2": {}, "temperatura": {}, "renovacion": {} }
-        }
+        },
+        "luz": { "encender_min": 480, "apagar_min": 1200 }
       }
     ]
   }
@@ -2701,7 +2718,8 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
 
   Sin ids de la base. `noche` es `null` si el perfil no tiene variante; sus horas van en minutos
   desde la medianoche y sus `consignas` tienen los mismos campos que las de día (en el ejemplo,
-  abreviadas). Un grupo que el perfil no regula lleva además `"regular": false`. `exportado_en` es informativa. «Importar» (`?panel=importar-perfiles`, acción
+  abreviadas). `luz` (desde la versión 2; un archivo de la 1 se sigue leyendo, sin horario) es el
+  tramo en minutos, `"apagada"` o `null` si el perfil no toca la luz. Un grupo que el perfil no regula lleva además `"regular": false`. `exportado_en` es informativa. «Importar» (`?panel=importar-perfiles`, acción
   `importarPaquete`, con sesión y rechazada en la demo, donde el panel lo avisa) va en dos pasos
   con la misma acción, así que funciona sin JavaScript: primero sube el archivo y no guarda
   nada; más de 256 KB, un JSON roto, otro formato, otra versión, más de 200 perfiles, dos con el
@@ -2709,7 +2727,7 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   `validarPerfil` y `validarVarianteNoche`, también con la noche desactivada) dan un error que
   dice qué perfil y por qué. Si vale, se enseña qué pasará con cada uno (`planDeImportacion`):
   **nuevo**; **igual** a uno que ya hay (mismo nombre, sin distinguir mayúsculas, y mismos
-  valores, noche y descripción; o una copia suya de una importación anterior), que se omite;
+  valores, noche, luz y descripción; o una copia suya de una importación anterior), que se omite;
   **mismo nombre con otros valores**, a elegir por perfil entre guardarlo como «… (copia)» (por
   defecto) o sustituir el de aquí, que conserva su id, así que las recetas y los cultivos que lo
   usan pasan a los valores del archivo; y con el **nombre de un predefinido**, siempre como copia.
@@ -3497,7 +3515,7 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   (`src/lib/programaciones.ts`) y los aplica un planificador que arranca con el servidor
   junto al recolector y revisa cada minuto las vencidas: manda el perfil con
   `PUT /api/consignas` (humedad, CO₂, temperatura y renovación; nunca los tiempos
-  máximos), apunta un cambio de fase en el diario y un evento en la estación. Si la
+  máximos), con su horario de luz si lo lleva, apunta un cambio de fase en el diario y un evento en la estación. Si la
   estación no responde, lo reintenta en cada vuelta durante 24 h desde la hora
   programada y después la marca como fallida (con evento). Una programación pendiente
   se puede cancelar (sin preguntar: sale de la lista, va a la papelera y se puede deshacer;
@@ -3601,13 +3619,15 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   predefinida o propia, es `GET /recetas/<id>/receta.json` con el id con guion
   (`/recetas/propia-3/receta.json`, `/recetas/predefinida-girgola/receta.json`), con sesión como
   los CSV y como adjunto `setops-receta-<nombre>.json`. Lleva `formato: "setops-receta"`,
-  `version: 3`, nombre, descripción, `tipo` (el tipo de cultivo; la versión 1 no lo llevaba y
+  `version: 4`, nombre, descripción, `tipo` (el tipo de cultivo; la versión 1 no lo llevaba y
   se sigue leyendo, como `seta`; desde la 2, sin `tipo` también es `seta`, y un tipo que no
   existe es un error), la `clase` de cada fase (desde la 3; en las versiones 1 y 2, o si falta, se
   deduce por el nombre, y una que no existe es un error), `especie` (por nombre; al importar se busca aquí
   una de ese nombre y tipo, de serie o propia, y si no está la receta entra sin especie y el
   mensaje lo dice),
-  las fases con sus tareas, su perfil y el nombre de este (`perfil_nombre`), las transiciones y el
+  las fases con sus tareas, su perfil, el nombre de este (`perfil_nombre`) y su horario de luz
+  (`luz`, desde la 4, como en el paquete de perfiles: al importar no cambia ningún perfil, pero si
+  el de aquí tiene otro horario el mensaje lo dice), las transiciones y el
   consumo habitual de insumos por nombre y unidad (`insumos`), no por id. «Importar una receta»
   (panel derecho, `?panel=importar-receta`; acción `importar`, con sesión y rechazada en la demo)
   sube ese archivo: más de 64 KB, un JSON roto, otro formato u otra versión dan un error y no se
@@ -5323,7 +5343,8 @@ vuelve a crear; las demás estaciones no se tocan. Mejor usarla con una base apa
 | `src/lib/aplicacion.ts`, `src/app/abrir`, `src/app/sw.js`, `src/app/sin-conexion` | La web instalada: qué abre el icono, accesos directos, service worker y página sin conexión |
 | `src/lib/consignas-formulario.ts` | Lectura, validación y mensajes del formulario de consignas |
 | `src/lib/ajustes-formulario.ts` | Lectura, validación y mensajes de los ajustes de la instalación y de la calibración del CO₂ |
-| `src/lib/perfiles.ts` | Perfiles de cultivo predefinidos y propios, con su variante de noche |
+| `src/lib/perfiles.ts` | Perfiles de cultivo predefinidos y propios, con su variante de noche y su horario de luz |
+| `src/lib/horario-luz.ts`, `src/lib/luz-caja.ts` | Horario de luz de un perfil: validación, textos y campos; y ponerlo en la caja y decir cómo la tiene |
 | `src/lib/perfiles-archivo.ts`, `src/app/perfiles/perfiles.json/`, `src/app/perfiles/importar-perfiles.tsx` | Exportar los perfiles propios como paquete JSON e importarlo (validado, con vista previa y todo o nada) |
 | `src/lib/ciclo.ts`, `src/app/componentes/ciclo-dia-noche.tsx` | Ciclo día y noche de consignas: tramo en vigor, revisión del planificador y el bloque del panel |
 | `src/lib/especies.ts`, `src/app/recetas/ficha-especie.tsx`, `src/app/especies/` | Catálogo de especies de serie (fases con su perfil y sus días, receta de partida y notas de cada una), a qué especie va cada receta, la ficha que se pinta en «Especies y recetas» y la redirección de `/especies` |

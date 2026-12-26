@@ -3,7 +3,7 @@
 // que usa un perfil propio (src/lib/recetas-archivo.ts los busca por su nombre).
 //
 // Exportar (`archivoDePerfiles`): `formato`, `version`, la fecha y, por perfil, nombre,
-// descripción, consignas y variante de noche. Sin ids: no valen en otra base. Lo descarga
+// descripción, consignas, variante de noche y horario de luz. Sin ids: no valen en otra base. Lo descarga
 // `GET /perfiles/perfiles.json` (todos los propios, o los de `?perfil=<número>`, que se
 // puede repetir).
 //
@@ -28,6 +28,7 @@ import type { DatabaseSync } from "node:sqlite";
 import type { DetalleError } from "./api-estacion/tipos";
 import { GRUPOS_PERFIL, mensajeDeDetalle, type ConsignasPerfil } from "./consignas-formulario";
 import { db as dbCompartida } from "./db";
+import { mismoHorario, validarHorarioLuz, type HorarioLuz } from "./horario-luz";
 import {
   LONGITUD_MAXIMA_DESCRIPCION,
   LONGITUD_MAXIMA_NOMBRE,
@@ -47,8 +48,13 @@ import {
 
 /** Marca del formato, para no confundirlo con otro JSON (p. ej. el de una receta). */
 export const FORMATO_ARCHIVO_PERFILES = "setops-perfiles";
-/** Versión del formato. Un archivo de otra versión no se importa. */
-export const VERSION_ARCHIVO_PERFILES = 1;
+/**
+ * Versión del formato con la que se exporta. La 2 añadió `luz` (src/lib/horario-luz.ts); la 1 se
+ * sigue leyendo, y sus perfiles entran sin horario de luz. Uno de otra versión no se importa.
+ */
+export const VERSION_ARCHIVO_PERFILES = 2;
+/** Versiones del formato que esta web sabe leer. */
+export const VERSIONES_LEIDAS_PERFILES: readonly number[] = [1, 2];
 /** Perfiles que caben en un paquete. */
 export const MAXIMO_PERFILES_ARCHIVO = 200;
 /** Tamaño máximo del archivo: un perfil con su noche ocupa menos de 1 KB. */
@@ -64,6 +70,8 @@ export interface PerfilArchivo {
   consignas: ConsignasPerfil;
   /** `null`: sin variante de noche. Las horas, en minutos desde la medianoche. */
   noche: VarianteNoche | null;
+  /** `null`: no toca la luz. Si no, `"apagada"` o las horas, en minutos desde la medianoche. */
+  luz: HorarioLuz | null;
 }
 
 export interface ArchivoPerfiles {
@@ -88,7 +96,7 @@ function copiaConsignas(c: ConsignasPerfil): ConsignasPerfil {
   };
 }
 
-function perfilDeArchivo(p: Pick<Perfil, "nombre" | "descripcion" | "consignas" | "noche">): PerfilArchivo {
+function perfilDeArchivo(p: Pick<Perfil, "nombre" | "descripcion" | "consignas" | "noche" | "luz">): PerfilArchivo {
   return {
     nombre: p.nombre,
     descripcion: p.descripcion,
@@ -101,6 +109,7 @@ function perfilDeArchivo(p: Pick<Perfil, "nombre" | "descripcion" | "consignas" 
           consignas: copiaConsignas(p.noche.consignas),
         }
       : null,
+    luz: p.luz,
   };
 }
 
@@ -189,7 +198,7 @@ function consignasCrudas(v: unknown, donde: string): unknown {
   return v;
 }
 
-function leerPerfil(crudo: unknown, i: number): PerfilArchivo {
+function leerPerfil(crudo: unknown, i: number, version: number): PerfilArchivo {
   if (!esObjeto(crudo)) throw new PerfilInvalido(`En el archivo, el perfil ${i + 1} no vale.`);
   if (typeof crudo.nombre !== "string") throw new PerfilInvalido(`En el archivo, el perfil ${i + 1} no tiene nombre.`);
   const nombre = crudo.nombre.trim().replace(/\s+/g, " ");
@@ -229,7 +238,10 @@ function leerPerfil(crudo: unknown, i: number): PerfilArchivo {
     if (!r.ok) throw new PerfilInvalido(`En el archivo, ${donde} tiene valores que no valen: ${motivos(r.detalles)}.`, r.detalles);
     noche = r.noche;
   }
-  return { nombre, descripcion, consignas: dia.consignas, noche };
+  // La versión 1 no tenía luz: lo que traiga en ese campo no se lee.
+  const luz = validarHorarioLuz(version >= 2 ? crudo.luz : null);
+  if (!luz.ok) throw new PerfilInvalido(`En el archivo, ${donde} tiene valores que no valen: ${motivos(luz.detalles)}.`, luz.detalles);
+  return { nombre, descripcion, consignas: dia.consignas, noche, luz: luz.luz };
 }
 
 /**
@@ -254,9 +266,10 @@ export function leerArchivoPerfiles(texto: string): PerfilArchivo[] {
         : "El archivo no es un paquete de perfiles de SetOps: usa el que da «Exportar» en Perfiles.",
     );
   }
-  if (crudo.version !== VERSION_ARCHIVO_PERFILES) {
+  const { version } = crudo;
+  if (typeof version !== "number" || !VERSIONES_LEIDAS_PERFILES.includes(version)) {
     throw new PerfilInvalido(
-      `El archivo es de otra versión del formato (${typeof crudo.version === "number" ? crudo.version : "sin versión"}) y esta web solo lee la ${VERSION_ARCHIVO_PERFILES}: actualiza la web o expórtalo de nuevo.`,
+      `El archivo es de otra versión del formato (${typeof version === "number" ? version : "sin versión"}) y esta web solo lee hasta la ${VERSION_ARCHIVO_PERFILES}: actualiza la web o expórtalo de nuevo.`,
     );
   }
   if (!Array.isArray(crudo.perfiles)) throw new PerfilInvalido("En el archivo, «perfiles» tiene que ser una lista.");
@@ -264,7 +277,7 @@ export function leerArchivoPerfiles(texto: string): PerfilArchivo[] {
   if (crudo.perfiles.length > MAXIMO_PERFILES_ARCHIVO) {
     throw new PerfilInvalido(`El archivo trae demasiados perfiles (como mucho ${MAXIMO_PERFILES_ARCHIVO}).`);
   }
-  const perfiles = crudo.perfiles.map(leerPerfil);
+  const perfiles = crudo.perfiles.map((p, i) => leerPerfil(p, i, version));
   const vistos = new Map<string, number>();
   perfiles.forEach((p, i) => {
     const antes = vistos.get(minusculas(p.nombre));
@@ -295,9 +308,9 @@ function mismasConsignas(a: ConsignasPerfil, b: ConsignasPerfil): boolean {
   return JSON.stringify(copiaConsignas(a)) === JSON.stringify(copiaConsignas(b));
 }
 
-/** ¿Tienen los mismos valores, la misma noche y la misma descripción? El nombre no cuenta. */
-function mismoContenido(a: PerfilArchivo, b: Pick<Perfil, "descripcion" | "consignas" | "noche">): boolean {
-  if (a.descripcion !== b.descripcion.trim() || !mismasConsignas(a.consignas, b.consignas)) return false;
+/** ¿Tienen los mismos valores, la misma noche, la misma luz y la misma descripción? El nombre no cuenta. */
+function mismoContenido(a: PerfilArchivo, b: Pick<Perfil, "descripcion" | "consignas" | "noche" | "luz">): boolean {
+  if (a.descripcion !== b.descripcion.trim() || !mismasConsignas(a.consignas, b.consignas) || !mismoHorario(a.luz, b.luz)) return false;
   if (a.noche === null || b.noche === null) return a.noche === b.noche;
   return (
     a.noche.activa === b.noche.activa &&
@@ -371,12 +384,13 @@ export function importarPerfiles(
   const decision = new Map(Object.entries(decisiones).map(([nombre, d]) => [minusculas(nombre), d]));
   return enTransaccion(db, () =>
     planDeImportacion(leidos, db).map((p, i): PerfilImportado => {
-      const { nombre, descripcion, consignas, noche } = p.perfil;
+      const { nombre, descripcion, consignas, noche, luz } = p.perfil;
       const datos = (conNombre: string) => ({
         nombre: conNombre,
         descripcion,
         consignas,
         noche: noche ? { activa: noche.activa, dia_desde: noche.dia_desde_min, noche_desde: noche.noche_desde_min, consignas: noche.consignas } : null,
+        luz,
       });
       try {
         if (p.situacion === "igual") return { nombre, hecho: "omitido", perfil: p.existente! };

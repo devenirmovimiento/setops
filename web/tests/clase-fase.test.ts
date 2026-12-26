@@ -136,7 +136,7 @@ describe("la clase en el archivo de receta", () => {
   it("va y vuelve con la receta, aunque no sea la que se propondría", () => {
     const rara = guardarReceta({ ...ALBAHACA, fases: ALBAHACA.fases.map((f, i) => ({ ...f, clase: CLASES_FASE[4 - i] })) }, null, db);
     const archivo = archivoDeReceta(rara, db);
-    expect(archivo).toMatchObject({ version: 3, fases: [{ clase: "final" }, { clase: "reposo" }, { clase: "produccion" }] });
+    expect(archivo).toMatchObject({ version: 4, fases: [{ clase: "final" }, { clase: "reposo" }, { clase: "produccion" }] });
     const destino = abrirBaseDeDatos(":memory:");
     expect(clases(importarReceta(JSON.stringify(archivo), destino).receta)).toEqual(["final", "reposo", "produccion"]);
   });

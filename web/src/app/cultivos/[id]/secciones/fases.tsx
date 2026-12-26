@@ -86,8 +86,8 @@ export function SeccionFases({ ctx }: { ctx: ContextoCultivo }) {
         titulo="Cambios de fase programados"
         ayuda={
           <Ayuda larga vista={vista}>
-            A la hora elegida, la web aplica el perfil (humedad, CO₂, temperatura y renovación; nunca los tiempos
-            máximos) a la estación y lo apunta en el diario. Si la estación no responde, lo reintenta cada minuto
+            A la hora elegida, la web aplica el perfil (humedad, CO₂, temperatura, renovación y, si lo lleva, su
+            horario de luz; nunca los tiempos máximos) a la estación y lo apunta en el diario. Si la estación no responde, lo reintenta cada minuto
             durante 24 h. Necesita la web encendida: si está apagada a esa hora, la caja sigue sola con las consignas
             que tenía, y al volver se aplica si no han pasado más de 24 h.
           </Ayuda>
