@@ -42,6 +42,13 @@ void configurar(bool ventilador_regulable = false, bool calentador_instalado = t
   lazo->configurar_extras(extras, 3);
 }
 
+// La potencia propia del segundo ventilador (`potencias` de /api/funciones).
+void poner_potencia(int pct) {
+  entradas.funciones.cuantas_potencias = 1;
+  strcpy(entradas.funciones.potencias[0].id, "ventilador_2");
+  entradas.funciones.potencias[0].pct = pct;
+}
+
 EntradasControl entradas_en_consigna() {
   EntradasControl e;
   e.sht45_ok = true;
@@ -248,7 +255,7 @@ void test_el_segundo_ventilador_comparte_co2_y_renovacion() {
 
 void test_el_segundo_ventilador_regulable_gira_a_la_potencia_del_ajuste() {
   configurar(true);
-  entradas.extraccion_potencia_pct = 52;  // se lleva al paso de 5 %
+  poner_potencia(52);  // se lleva al rango del ajuste
   const SalidasControl& s = ciclo(0);
   TEST_ASSERT_EQUAL(potencia_ventilador_valida(52), s.extras[VENTILADOR_2].potencia_pct);
   // El de siempre va con lo suyo.
@@ -411,7 +418,7 @@ void test_la_prueba_de_una_anadida_respeta_bloqueo_y_pausa() {
 void test_el_estado_lleva_las_anadidas_detras_con_su_funcion() {
   configurar(true);
   entradas.humedad_pct = 60.0;
-  entradas.extraccion_potencia_pct = 60;
+  poner_potencia(60);
   ciclo(0);
   Instantanea foto;
   foto.uptime_s = 0;

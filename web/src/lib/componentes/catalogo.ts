@@ -22,7 +22,7 @@ export interface PiezaConmutador {
   conmutador: Exclude<Conmutador, "sin_declarar">;
   /** Se activa con la entrada a nivel bajo (la polaridad que propone). */
   activoBajo: boolean;
-  /** Se puede regular por PWM (la potencia del ventilador): solo un MOSFET activo a nivel alto. */
+  /** Se puede regular por PWM (la potencia de un ventilador, el brillo de una luz): solo un MOSFET activo a nivel alto. */
   admitePwm: boolean;
   /** Los bornes del lado de la señal, como vienen serigrafiados. */
   bornes: string;
@@ -45,7 +45,7 @@ export const PIEZAS_CONMUTADOR: readonly PiezaConmutador[] = [
     notas: [
       "Corta el lado de masa: el «−» de la carga va al drenador (V− o OUT−), no a GND.",
       "Con 100–220 Ω en serie en la puerta y 10 kΩ de la puerta a masa, si el módulo no las trae.",
-      "Es el único que regula la potencia del ventilador por PWM. Los módulos con optoacoplador (PC817) no siguen los 25 kHz: con ellos deja la potencia al 100 %.",
+      "Es el único que regula por PWM la potencia de un ventilador o el brillo de una luz. Los módulos con optoacoplador (PC817) no siguen los 25 kHz: con ellos déjalo al 100 %.",
     ],
   },
   {
@@ -244,11 +244,12 @@ export const PIEZAS_CARGA: readonly PiezaCarga[] = [
     tension_v: 5,
     corriente_ma: [200, 1000],
     diodo: false,
-    pwm: false,
+    pwm: true,
     pines: "salida",
     notas: [
       "Unos 60 mA por cada 10 cm (tira de 60 LED/m): mide la tuya antes de sumarla al presupuesto de la fuente.",
       "Luz fría (6500 K) para la fructificación; no necesita mucha potencia.",
+      "Con un MOSFET activo a nivel alto se regula su brillo por PWM (firmware 0.34.0); con un relé va siempre al 100 %.",
     ],
   },
   {
@@ -259,9 +260,13 @@ export const PIEZAS_CARGA: readonly PiezaCarga[] = [
     tension_v: 12,
     corriente_ma: [200, 1000],
     diodo: false,
-    pwm: false,
+    pwm: true,
     pines: "salida",
-    notas: ["Necesita una fuente de 12 V con la masa común con el ESP32.", "Corta el lado de masa, como las demás cargas."],
+    notas: [
+      "Necesita una fuente de 12 V con la masa común con el ESP32.",
+      "Corta el lado de masa, como las demás cargas.",
+      "Con un MOSFET activo a nivel alto se regula su brillo por PWM (firmware 0.34.0); con un relé va siempre al 100 %.",
+    ],
   },
   {
     id: "ventilador-interior",
@@ -271,7 +276,7 @@ export const PIEZAS_CARGA: readonly PiezaCarga[] = [
     tension_v: 5,
     corriente_ma: [50, 150],
     diodo: true,
-    pwm: false,
+    pwm: true,
     pines: "salida",
     notas: [
       "Diodo en antiparalelo como el de renovación.",
@@ -418,7 +423,7 @@ export function catalogoCompletoCoherente(): boolean {
   return (
     new Set(ids).size === ids.length &&
     catalogoCoherente() &&
-    PIEZAS_CARGA.every((p) => !p.pwm || p.funcion === "extraccion") &&
+    PIEZAS_CARGA.every((p) => !p.pwm || ["extraccion", "recirculacion", "luz"].includes(p.funcion)) &&
     PIEZAS_CARGA.every((p) => p.pines !== "salida_y_pulso" || p.funcion === "humedad")
   );
 }

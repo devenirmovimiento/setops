@@ -1,5 +1,6 @@
 #include "funciones.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 
@@ -18,6 +19,9 @@ struct CampoEntero {
 
 int* encender(Funciones& f) { return &f.luz.encender_min; }
 int* apagar(Funciones& f) { return &f.luz.apagar_min; }
+int* brillo(Funciones& f) { return &f.luz.brillo_pct; }
+int* rampa(Funciones& f) { return &f.luz.rampa_min; }
+int* corte(Funciones& f) { return &f.luz.corte_c; }
 int* periodo(Funciones& f) { return &f.recirculacion.periodo_s; }
 int* duracion(Funciones& f) { return &f.recirculacion.duracion_s; }
 int* max_rellenado(Funciones& f) { return &f.rellenado.max_s; }
@@ -29,6 +33,9 @@ int* noche_desde(Funciones& f) { return &f.ciclo.noche_desde_min; }
 const CampoEntero CAMPOS[] = {
     {"luz", "encender_min", 0, MINUTOS_DIA - 1, encender},
     {"luz", "apagar_min", 0, MINUTOS_DIA - 1, apagar},
+    {"luz", "brillo_pct", LUZ_BRILLO_MINIMO_PCT, LUZ_BRILLO_MAXIMO_PCT, brillo},
+    {"luz", "rampa_min", 0, LUZ_RAMPA_MAXIMA_MIN, rampa},
+    {"luz", "corte_c", LUZ_CORTE_MINIMO_C, LUZ_CORTE_MAXIMO_C, corte},
     {"recirculacion", "periodo_s", 60, 86400, periodo},
     {"recirculacion", "duracion_s", 5, 3600, duracion},
     {"rellenado", "max_s", 5, 300, max_rellenado},
@@ -39,6 +46,9 @@ const CampoEntero CAMPOS[] = {
 };
 
 const char* const GRUPOS[] = {"luz", "recirculacion", "rellenado", "ciclo"};
+
+// Aparte de los de arriba: sus campos son los ids de los ventiladores añadidos.
+const char* const GRUPO_POTENCIAS = "potencias";
 
 const char* const PREFIJO_NOCHE = "ciclo.noche";
 
@@ -72,6 +82,65 @@ std::string ruta(const char* grupo, const char* nombre) {
   return std::string(grupo) + "." + nombre;
 }
 
+PotenciaSalida* buscar_potencia(Funciones& f, const char* id) {
+  for (int i = 0; i < f.cuantas_potencias && i < MAX_EXTRAS; i++) {
+    if (std::strcmp(f.potencias[i].id, id) == 0) return &f.potencias[i];
+  }
+  return nullptr;
+}
+
+void poner_id(PotenciaSalida& potencia, const char* id) {
+  std::strncpy(potencia.id, id, sizeof(potencia.id) - 1);
+  potencia.id[sizeof(potencia.id) - 1] = '\0';
+}
+
+bool leer_potencia(JsonVariantConst valor, int& pct) {
+  double numero = valor.is<double>() && !valor.is<bool>() ? valor.as<double>() : NAN;
+  if (!std::isfinite(numero) || std::fabs(numero - std::round(numero)) > 1e-6) return false;
+  if (numero < VENTILADOR_POTENCIA_MINIMA_PCT || numero > VENTILADOR_POTENCIA_MAXIMA_PCT) return false;
+  pct = static_cast<int>(std::lround(numero));
+  return pct % VENTILADOR_POTENCIA_PASO_PCT == 0;
+}
+
+// `potencias`: con `estricto` (la API), solo las de los ventiladores que ya tienen la suya
+// (ajustar_potencias() les pone una a todos al arrancar). Al leer la NVS se crean, y una que no
+// se entiende se ignora: vale la de fábrica.
+void aplicar_potencias(Funciones& f, JsonVariantConst grupo, bool estricto,
+                       std::vector<DetalleError>& errores) {
+  if (!grupo.is<JsonObjectConst>()) {
+    if (estricto) errores.push_back({GRUPO_POTENCIAS, "debe ser un objeto"});
+    return;
+  }
+  if (!estricto) f.hay_potencias = true;
+  for (JsonPairConst dato : grupo.as<JsonObjectConst>()) {
+    const char* id = dato.key().c_str();
+    int pct = 0;
+    const bool vale = leer_potencia(dato.value(), pct);
+    PotenciaSalida* potencia = buscar_potencia(f, id);
+    if (!estricto) {
+      if (!vale || !id_salida_valido(id)) continue;
+      if (potencia == nullptr) {
+        if (f.cuantas_potencias >= MAX_EXTRAS) continue;
+        potencia = &f.potencias[f.cuantas_potencias++];
+        poner_id(*potencia, id);
+      }
+      potencia->pct = pct;
+    } else if (potencia == nullptr) {
+      errores.push_back({ruta(GRUPO_POTENCIAS, id),
+                         "no es un ventilador añadido de esta caja (el de siempre va en "
+                         "ventilador_potencia_pct de /api/ajustes)"});
+    } else if (!vale) {
+      errores.push_back({ruta(GRUPO_POTENCIAS, id),
+                         "debe ser un entero entre " +
+                             std::to_string(VENTILADOR_POTENCIA_MINIMA_PCT) + " y " +
+                             std::to_string(VENTILADOR_POTENCIA_MAXIMA_PCT) + ", múltiplo de " +
+                             std::to_string(VENTILADOR_POTENCIA_PASO_PCT)});
+    } else {
+      potencia->pct = pct;
+    }
+  }
+}
+
 // Aplica `cambios` sobre `f`. Con `estricto`, lo desconocido es un error; si no, se ignora.
 void aplicar(Funciones& f, JsonObjectConst cambios, bool estricto,
              std::vector<DetalleError>& errores) {
@@ -80,6 +149,10 @@ void aplicar(Funciones& f, JsonObjectConst cambios, bool estricto,
   bool noche_ilegible = false;
   for (JsonPairConst grupo : cambios) {
     const char* nombre_grupo = grupo.key().c_str();
+    if (std::strcmp(nombre_grupo, GRUPO_POTENCIAS) == 0) {
+      aplicar_potencias(f, grupo.value(), estricto, errores);
+      continue;
+    }
     if (!es_grupo(nombre_grupo)) {
       if (estricto) errores.push_back({nombre_grupo, "grupo desconocido"});
       continue;
@@ -148,7 +221,15 @@ void aplicar(Funciones& f, JsonObjectConst cambios, bool estricto,
 }  // namespace
 
 bool operator==(const Funciones& a, const Funciones& b) {
-  return a.luz.encender_min == b.luz.encender_min && a.luz.apagar_min == b.luz.apagar_min &&
+  if (a.cuantas_potencias != b.cuantas_potencias) return false;
+  for (int i = 0; i < a.cuantas_potencias && i < MAX_EXTRAS; i++) {
+    if (std::strcmp(a.potencias[i].id, b.potencias[i].id) != 0 ||
+        a.potencias[i].pct != b.potencias[i].pct) {
+      return false;
+    }
+  }
+  return a.luz.brillo_pct == b.luz.brillo_pct && a.luz.rampa_min == b.luz.rampa_min &&
+         a.luz.corte_c == b.luz.corte_c && a.luz.encender_min == b.luz.encender_min && a.luz.apagar_min == b.luz.apagar_min &&
          a.recirculacion.periodo_s == b.recirculacion.periodo_s &&
          a.recirculacion.duracion_s == b.recirculacion.duracion_s &&
          a.recirculacion.con_niebla == b.recirculacion.con_niebla &&
@@ -189,6 +270,47 @@ bool luz_dentro(const HorarioLuz& horario, int minuto_del_dia) {
   int desde_encender =
       ((minuto_del_dia - horario.encender_min) % MINUTOS_DIA + MINUTOS_DIA) % MINUTOS_DIA;
   return desde_encender < duracion_luz_min(horario);
+}
+
+int brillo_luz_pct(const HorarioLuz& horario, int segundo_del_dia) {
+  if (segundo_del_dia < 0 || !luz_dentro(horario, segundo_del_dia / 60)) return 0;
+  constexpr int DIA_S = MINUTOS_DIA * 60;
+  const int tramo_s = duracion_luz_min(horario) * 60;
+  const int pasado_s = ((segundo_del_dia - horario.encender_min * 60) % DIA_S + DIA_S) % DIA_S;
+  const int rampa_s = std::min(horario.rampa_min * 60, tramo_s / 2);
+  // Lo que falta para el extremo más cercano del tramo.
+  const int al_borde_s = std::min(pasado_s, tramo_s - pasado_s);
+  if (rampa_s <= 0 || al_borde_s >= rampa_s) return horario.brillo_pct;
+  return std::max(1, (horario.brillo_pct * al_borde_s + rampa_s / 2) / rampa_s);
+}
+
+int potencia_de(const Funciones& funciones, const std::string& id) {
+  for (int i = 0; i < funciones.cuantas_potencias && i < MAX_EXTRAS; i++) {
+    if (id == funciones.potencias[i].id) {
+      return potencia_ventilador_valida(funciones.potencias[i].pct);
+    }
+  }
+  return VENTILADOR_POTENCIA_MAXIMA_PCT;
+}
+
+bool ajustar_potencias(const Composicion& composicion, int heredada_pct, Funciones& funciones) {
+  Funciones nuevas = funciones;
+  nuevas.cuantas_potencias = 0;
+  for (PotenciaSalida& potencia : nuevas.potencias) potencia = PotenciaSalida();
+  for (int i = SALIDAS_FIJAS; i < composicion.cuantas && i < MAX_SALIDAS; i++) {
+    const SalidaConfigurada& s = composicion.salidas[i];
+    if (s.funcion != Funcion::Extraccion && s.funcion != Funcion::Recirculacion) continue;
+    const PotenciaSalida* antes = buscar_potencia(funciones, s.id.c_str());
+    PotenciaSalida& potencia = nuevas.potencias[nuevas.cuantas_potencias++];
+    poner_id(potencia, s.id.c_str());
+    potencia.pct = antes != nullptr          ? antes->pct
+                   : funciones.hay_potencias ? VENTILADOR_POTENCIA_MAXIMA_PCT
+                                             : potencia_ventilador_valida(heredada_pct);
+  }
+  nuevas.hay_potencias = true;
+  if (funciones.hay_potencias && nuevas == funciones) return false;
+  funciones = nuevas;
+  return true;
 }
 
 bool validar_funciones(const Funciones& funciones, const Consignas* consignas,
@@ -245,6 +367,9 @@ void funciones_a_json(const Funciones& funciones, JsonObject destino) {
   JsonObject luz = destino["luz"].to<JsonObject>();
   luz["encender_min"] = funciones.luz.encender_min;
   luz["apagar_min"] = funciones.luz.apagar_min;
+  luz["brillo_pct"] = funciones.luz.brillo_pct;
+  luz["rampa_min"] = funciones.luz.rampa_min;
+  luz["corte_c"] = funciones.luz.corte_c;
   JsonObject recirculacion = destino["recirculacion"].to<JsonObject>();
   recirculacion["periodo_s"] = funciones.recirculacion.periodo_s;
   recirculacion["duracion_s"] = funciones.recirculacion.duracion_s;
@@ -258,6 +383,10 @@ void funciones_a_json(const Funciones& funciones, JsonObject destino) {
   ciclo["dia_desde_min"] = funciones.ciclo.dia_desde_min;
   ciclo["noche_desde_min"] = funciones.ciclo.noche_desde_min;
   consignas_a_json(funciones.ciclo.noche, ciclo["noche"].to<JsonObject>());
+  JsonObject potencias = destino[GRUPO_POTENCIAS].to<JsonObject>();
+  for (int i = 0; i < funciones.cuantas_potencias && i < MAX_EXTRAS; i++) {
+    potencias[funciones.potencias[i].id] = funciones.potencias[i].pct;
+  }
 }
 
 std::string serializar_funciones(const Funciones& funciones) {
@@ -274,6 +403,8 @@ std::string serializar_funciones_para_anterior(const Funciones& funciones) {
   JsonDocument documento;
   funciones_a_json(copia, documento.to<JsonObject>());
   quitar_nuevos(documento["ciclo"]["noche"]);
+  // Sin repartir todavía (ajustar_potencias()): que se note al volver a leerlo.
+  if (!funciones.hay_potencias) documento.remove(GRUPO_POTENCIAS);
   std::string texto;
   serializeJson(documento, texto);
   return texto;

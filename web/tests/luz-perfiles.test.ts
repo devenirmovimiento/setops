@@ -6,6 +6,7 @@ import { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { aplicarConsignas } from "@/lib/acciones-caja";
 import { ClienteEstacion } from "@/lib/api-estacion/cliente";
+import { LUZ_REGULABLE_DE_FABRICA } from "@/lib/api-estacion/funciones";
 import { crearCultivo } from "@/lib/cultivos";
 import { abrirBaseDeDatos } from "@/lib/db";
 import { MIGRACIONES, aplicarMigraciones } from "@/lib/db/migraciones";
@@ -32,6 +33,8 @@ const INICIO = Date.UTC(2026, 11, 1, 9, 0) / 1000;
 const DIA = 86_400;
 const VEGETATIVO: HorarioLuz = { encender_min: 6 * 60, apagar_min: 0 };
 const FLORACION: HorarioLuz = { encender_min: 8 * 60, apagar_min: 20 * 60 };
+/** La luz de la placa con ese horario: el brillo, la rampa y el corte siguen como estaban, los de fábrica. */
+const enLaPlaca = (horario: HorarioLuz) => ({ ...LUZ_REGULABLE_DE_FABRICA, ...(horario as object) });
 // Distintas de las que trae el simulador, para que haya algo que escribir.
 const CONSIGNAS = { ...PERFILES_PREDEFINIDOS[1].consignas, co2: { maximo_ppm: 1111 } };
 
@@ -127,12 +130,12 @@ describe("cambio de fase programado", () => {
 
     ahora = INICIO + DIA + 30;
     expect((await planificador.vuelta()).aplicadas).toEqual([una.id]);
-    expect(sim.estacion.funciones.luz).toEqual(VEGETATIVO);
+    expect(sim.estacion.funciones.luz).toEqual(enLaPlaca(VEGETATIVO));
     expect(await new ClienteEstacion(estacion.direccion, { versionApi: 1 }).consignas()).toMatchObject({ co2: { maximo_ppm: CONSIGNAS.co2.maximo_ppm } });
 
     ahora = INICIO + 30 * DIA + 30;
     expect((await planificador.vuelta()).aplicadas).toEqual([otra.id]);
-    expect(await luzDe(estacion)).toEqual(FLORACION);
+    expect(await luzDe(estacion)).toEqual(enLaPlaca(FLORACION));
     expect(buscarProgramacion(otra.id, db)).toMatchObject({ estado: "aplicada", detalle: "" });
     expect(eventos(estacion, "funciones").map((e) => e.mensaje)).toEqual([
       "Horario de luz del perfil «Floración»: luz 12 h (08:00–20:00) (antes, luz 18 h (06:00–00:00))",
@@ -153,7 +156,7 @@ describe("cambio de fase programado", () => {
     const cultivo = crearCultivo(estacion.id, { nombre: "Albahaca 1", inicio: INICIO }, db).id;
     programar(cultivo, { perfil: receta.fases[0].perfil, cuando: INICIO }, ahora, db);
     await planificador.vuelta();
-    expect(sim.estacion.funciones.luz).toEqual(VEGETATIVO);
+    expect(sim.estacion.funciones.luz).toEqual(enLaPlaca(VEGETATIVO));
   });
 
   it("una caja sin luz no falla: recibe las consignas y se avisa", async () => {
@@ -199,7 +202,7 @@ describe("cambio de fase programado", () => {
     ahora += 60;
     expect((await planificador.vuelta()).aplicadas).toEqual([p.id]);
     // La API no tiene «siempre apagada»: se manda lo mínimo que admite, un minuto al día.
-    expect(vuelta.estacion.funciones.luz).toEqual(TRAMO_LUZ_APAGADA);
+    expect(vuelta.estacion.funciones.luz).toEqual(enLaPlaca(TRAMO_LUZ_APAGADA));
   });
 
   it("con variante de noche, el ciclo que queda en la placa no pisa el horario de luz", async () => {
@@ -226,7 +229,7 @@ describe("cambio de fase programado", () => {
       }) as typeof fetch,
     });
     expect((await medio.vuelta()).reintentos).toEqual([p.id]);
-    expect(sim.estacion.funciones.luz).toEqual(VEGETATIVO);
+    expect(sim.estacion.funciones.luz).toEqual(enLaPlaca(VEGETATIVO));
     cortar = false;
     ahora += 60;
     expect((await medio.vuelta()).aplicadas).toEqual([p.id]);
@@ -240,9 +243,17 @@ describe("a mano y por lotes", () => {
     const perfil = conLuz("Vegetativo", VEGETATIVO);
     const r = await aplicarConsignas(estacion, {}, perfil);
     expect(r).toMatchObject({ ok: true, mensaje: expect.stringContaining("Horario de luz: luz 18 h (06:00–00:00).") });
-    expect(sim.estacion.funciones.luz).toEqual(VEGETATIVO);
+    expect(sim.estacion.funciones.luz).toEqual(enLaPlaca(VEGETATIVO));
     expect((await aplicarConsignas(estacion, {}, perfil)).mensaje).toContain("Ya tenía su horario de luz");
     expect(eventos(estacion, "funciones")).toHaveLength(1);
+  });
+
+  it("no toca el brillo, la rampa ni el corte que tenga puestos la luz", async () => {
+    const { sim, estacion } = await caja(true);
+    const suyos = { brillo_pct: 60, rampa_min: 30, corte_c: 30 };
+    await new ClienteEstacion(estacion.direccion, { versionApi: 1 }).cambiarFunciones({ luz: suyos });
+    expect((await aplicarConsignas(estacion, {}, conLuz("Vegetativo", VEGETATIVO))).ok).toBe(true);
+    expect(sim.estacion.funciones.luz).toEqual({ ...(VEGETATIVO as object), ...suyos });
   });
 
   it("en una caja sin luz cambia las consignas y lo dice", async () => {

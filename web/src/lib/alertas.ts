@@ -39,8 +39,10 @@
 // sin que el flotador dijera agua, pasó de su límite diario o se reinició llenando; no vuelve
 // a llenar hasta que una persona la rearme. Sin hora (`sin_hora`, aviso): la estación lleva un
 // rato sin hora de pared con alguna luz montada, así que la luz está apagada; la web se la pone
-// en cada sondeo, así que si dura es que el `PUT /api/hora` falla. Las dos salen de `fallos` y
-// no se repiten como «fallo de sensor».
+// en cada sondeo, así que si dura es que el `PUT /api/hora` falla. Luz cortada por temperatura
+// (`luz_cortada`, aviso, clave el id de la luz): la caja ha pasado de `luz.corte_c` dentro del
+// horario de la luz. Vuelve sola al enfriarse; el cultivo se queda sin luz mientras. Las tres
+// salen de `fallos` y no se repiten como «fallo de sensor».
 //
 // Vista y pospuesta (src/lib/centro-alertas.ts): lo que la persona hace con una alerta activa
 // en el centro de alertas. No cambian `estado`, que solo dice si la condición se cumple: una
@@ -72,6 +74,7 @@ import {
   ORIGEN_RELLENADO,
   ORIGEN_SUSTRATO,
   esFalloDeBus,
+  esFalloDeCorteDeLuz,
   esFalloDeMaximo,
   fueraDeServicio,
   nombreOrigenFallo,
@@ -134,6 +137,7 @@ export type ReglaAlerta =
   | "atomizadores_forzados"
   | "bomba_bloqueada"
   | "sin_hora"
+  | "luz_cortada"
   | "mantenimiento";
 
 export type GravedadAlerta = "aviso" | "grave";
@@ -205,6 +209,8 @@ export interface ConfiguracionAlertas {
   bombaMs: number | null;
   /** Espera de la estación sin hora con luces montadas. `null` = regla apagada. */
   sinHoraMs: number | null;
+  /** Espera de la luz apagada por temperatura alta. `null` = regla apagada. */
+  luzCortadaMs: number | null;
 }
 
 export const ALERTAS_POR_DEFECTO: ConfiguracionAlertas = {
@@ -230,6 +236,8 @@ export const ALERTAS_POR_DEFECTO: ConfiguracionAlertas = {
   bombaMs: 0,
   // La web pone la hora en el sondeo siguiente al reinicio: si en 15 min no lo ha conseguido, algo falla.
   sinHoraMs: 15 * 60_000,
+  // Un corte corto lo arregla la propia caja al ventilar: se avisa del que dura.
+  luzCortadaMs: 10 * 60_000,
 };
 
 /** Ventana de la regla `reinicios_repetidos`. */
@@ -335,6 +343,7 @@ export function configuracionAlertas(env: Entorno = process.env): { config: Conf
     sustratoC: numeroDe(env, "SETOPS_ALERTA_SUSTRATO_C", d.sustratoC, avisos, { minimo: 1 })!,
     bombaMs: min("SETOPS_ALERTA_BOMBA_MIN", d.bombaMs),
     sinHoraMs: min("SETOPS_ALERTA_SIN_HORA_MIN", d.sinHoraMs),
+    luzCortadaMs: min("SETOPS_ALERTA_LUZ_CORTADA_MIN", d.luzCortadaMs),
   };
   return { config, avisos };
 }
@@ -632,6 +641,8 @@ export class MotorAlertas {
         return c.bombaMs;
       case "sin_hora":
         return c.sinHoraMs;
+      case "luz_cortada":
+        return c.luzCortadaMs;
       // Sin espera: el umbral ya es de horas o días. Cada tipo sin umbral no da condición.
       case "mantenimiento":
         return 0;
@@ -898,8 +909,8 @@ export class MotorAlertas {
     if (!apagada("fallo_sensor") && hayDatos) {
       evaluadas.add("fallo_sensor");
       for (const f of estado.fallos) {
-        // La bomba bloqueada y la falta de hora tienen su propia regla (abajo).
-        if ((f.sensor === ORIGEN_RELLENADO && f.codigo === CODIGO_SIN_EFECTO) || f.sensor === ORIGEN_HORA) continue;
+        // La bomba bloqueada, la falta de hora y la luz cortada tienen su propia regla (abajo).
+        if ((f.sensor === ORIGEN_RELLENADO && f.codigo === CODIGO_SIN_EFECTO) || f.sensor === ORIGEN_HORA || esFalloDeCorteDeLuz(f)) continue;
         // Un actuador «sin efecto» no es un sensor caído: fuera de servicio no avisa. Tampoco
         // el depósito sin agua de una caja que no se está usando, ni la bomba sin flotador.
         if (fuera && (f.codigo === CODIGO_SIN_EFECTO || f.codigo === CODIGO_SIN_AGUA || f.codigo === CODIGO_SIN_FLOTADOR)) continue;
@@ -932,9 +943,10 @@ export class MotorAlertas {
       }
     }
 
-    // La bomba de rellenado bloqueada y la caja sin hora con luces montadas: salen de `fallos`.
+    // La bomba de rellenado bloqueada, la caja sin hora con luces montadas y la luz cortada por
+    // temperatura: salen de `fallos`.
     // Fuera de servicio no avisan (ni bombea ni alumbra) y lo activo se resuelve.
-    for (const regla of ["bomba_bloqueada", "sin_hora"] as const) {
+    for (const regla of ["bomba_bloqueada", "sin_hora", "luz_cortada"] as const) {
       if (apagada(regla) || !hayDatos) continue;
       evaluadas.add(regla);
       if (fuera) continue;
@@ -949,6 +961,20 @@ export class MotorAlertas {
             mensaje:
               `La bomba de rellenado está bloqueada y no volverá a llenar hasta que la rearmes: ${causa ? textoCausaBloqueo(causa) : f.mensaje}. ` +
               revisarAntesDeRearmar(causa),
+            desde: ahora - Math.max(0, estado.uptime_s - f.desde_s) * 1000,
+          });
+        }
+        if (regla === "luz_cortada" && esFalloDeCorteDeLuz(f)) {
+          const corte = vivo?.funciones?.luz.corte_c;
+          const t = estado.control.temperatura_c;
+          condiciones.push({
+            regla,
+            clave: f.sensor,
+            gravedad: "aviso",
+            titulo: `${nombreSalida(f.sensor).toLowerCase()} apagada por temperatura alta`,
+            mensaje:
+              `${nombreSalida(f.sensor)} está apagada dentro de su horario porque la caja ${corte !== undefined ? `ha pasado de ${n(corte, 0)} °C` : "está demasiado caliente"}` +
+              `${t !== null ? ` (ahora ${n(t, 1)} °C)` : ""}. Vuelve sola al enfriarse: revisa la ventilación, el brillo y dónde va el foco`,
             desde: ahora - Math.max(0, estado.uptime_s - f.desde_s) * 1000,
           });
         }

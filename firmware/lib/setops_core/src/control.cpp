@@ -398,6 +398,7 @@ void LazoControl::configurar_extras(const ConfigExtraLazo* extras, int cuantas) 
     if (i >= cuantas) continue;
     extra.id = config_extras_[i].id.c_str();
     extra.funcion = config_extras_[i].funcion;
+    extra.calienta = config_extras_[i].calienta;
     extra.estado = apagado(config_extras_[i].instalada, config_extras_[i].instalada
                                                             ? motivo::FALLO_SENSOR
                                                             : motivo::NO_INSTALADO);
@@ -409,6 +410,12 @@ void LazoControl::sin_instalar(int i, uint32_t ahora_s, uint32_t maximo_s, uint3
   guarda_extras_[i].actualizar(false, ahora_s, maximo_s, pausa_s);
   salidas_.extras[i].estado = apagado(false, motivo::NO_INSTALADO);
   salidas_.extras[i].potencia_pct = 0;
+}
+
+int LazoControl::potencia_extra(int i, const EntradasControl& entradas) const {
+  if (!salidas_.extras[i].estado.encendido) return 0;
+  return config_extras_[i].regulable ? potencia_de(entradas.funciones, config_extras_[i].id)
+                                     : VENTILADOR_POTENCIA_MAXIMA_PCT;
 }
 
 const SalidasControl& LazoControl::actualizar(const EntradasControl& entradas,
@@ -709,13 +716,8 @@ const SalidasControl& LazoControl::actualizar(const EntradasControl& entradas,
       sin_instalar(i, ahora, max_ventilador, pausa);
       continue;
     }
-    ActuadorExtra& extra = salidas_.extras[i];
-    extra.estado = ventilar(guarda_extras_[i], actuador_de_indice(SALIDAS_FIJAS + i));
-    extra.potencia_pct =
-        !extra.estado.encendido ? 0
-        : config_extras_[i].regulable
-            ? potencia_ventilador_valida(entradas.extraccion_potencia_pct)
-            : VENTILADOR_POTENCIA_MAXIMA_PCT;
+    salidas_.extras[i].estado = ventilar(guarda_extras_[i], actuador_de_indice(SALIDAS_FIJAS + i));
+    salidas_.extras[i].potencia_pct = potencia_extra(i, entradas);
   }
   if (renovando && toca_renovar) {
     hubo_renovacion_ = true;
@@ -742,15 +744,27 @@ const SalidasControl& LazoControl::actualizar(const EntradasControl& entradas,
   return salidas_;
 }
 
-// Luz: encendida dentro de su horario si la placa tiene hora. No depende de ningún sensor, y la
-// pausa de mantenimiento no la apaga (quien abre la caja necesita ver; ni calienta ni moja);
-// fuera de servicio sí. Sin hora, apagada (`sin_hora`): es el estado seguro y se arregla en el
+// Luz: encendida dentro de su horario si la placa tiene hora, a su brillo y con su rampa si se
+// regula por PWM. La pausa de mantenimiento no la apaga (quien abre la caja necesita ver); fuera
+// de servicio sí. El SHT45 solo puede apagarla: por encima de `luz.corte_c` (también en una
+// prueba, con histéresis) y, si está declarada como que calienta, sin lecturas. Si el sensor cae
+// con la luz cortada, sigue cortada hasta que vuelva a medir. Sin hora, apagada (`sin_hora`): es el estado seguro y se arregla en el
 // siguiente sondeo de la web. El GuardaTiempo la corta a las LUZ_MAXIMA_S seguidas.
 void LazoControl::decidir_luces(const EntradasControl& entradas, const char* motivo_parada) {
   const uint32_t ahora = entradas.ahora_s;
   const bool fuera = entradas.fuera_de_servicio;
   const bool dentro =
       entradas.hora_valida && luz_dentro(entradas.funciones.luz, entradas.minuto_del_dia);
+  if (entradas.sht45_ok) {
+    const double corte = std::min<double>(entradas.funciones.luz.corte_c, TEMPERATURA_TECHO_LUZ_C);
+    if (entradas.temperatura_c > corte) {
+      sobre_corte_luz_ = true;
+    } else if (entradas.temperatura_c <= corte - HISTERESIS_CORTE_LUZ_C) {
+      sobre_corte_luz_ = false;
+    }
+  }
+  const int brillo = brillo_luz_pct(entradas.funciones.luz,
+                                    entradas.minuto_del_dia * 60 + entradas.segundo_del_minuto);
   for (int i = 0; i < cuantas_extras_; i++) {
     if (config_extras_[i].funcion != Funcion::Luz) continue;
     if (!config_extras_[i].instalada) {
@@ -760,17 +774,31 @@ void LazoControl::decidir_luces(const EntradasControl& entradas, const char* mot
     GuardaTiempo& guarda = guarda_extras_[i];
     const Mando mando = mando_de(entradas, actuador_de_indice(SALIDAS_FIJAS + i));
     const bool en_prueba = mando != Mando::Lazo;
-    const bool pedido = en_prueba ? mando == Mando::PruebaEncendida : !fuera && dentro;
+    // Un foco que calienta no se deja encendido sin medir la temperatura.
+    const bool a_ciegas = config_extras_[i].calienta && !entradas.sht45_ok;
+    const bool pedido = !sobre_corte_luz_ && (en_prueba ? mando == Mando::PruebaEncendida
+                                                        : !fuera && dentro && !a_ciegas);
     const bool encendida = guarda.actualizar(pedido, ahora, LUZ_MAXIMA_S, LUZ_PAUSA_S);
     const char* motivo_luz =
         encendida ? (en_prueba ? motivo::PRUEBA : motivo::HORARIO)
         : fuera   ? motivo_parada
         : guarda.bloqueado()     ? motivo::TIEMPO_MAXIMO
+        : mando == Mando::PruebaEncendida ? motivo::SOBRETEMPERATURA
         : en_prueba              ? motivo::PRUEBA
         : !entradas.hora_valida  ? motivo::SIN_HORA
-                                 : motivo::FUERA_DE_HORARIO;
-    salidas_.extras[i].estado = foto(guarda, ahora, motivo_luz);
-    salidas_.extras[i].potencia_pct = 0;
+        : !dentro                ? motivo::FUERA_DE_HORARIO
+        : a_ciegas               ? motivo::FALLO_SENSOR
+                                 : motivo::SOBRETEMPERATURA;
+    ActuadorExtra& extra = salidas_.extras[i];
+    extra.estado = foto(guarda, ahora, motivo_luz);
+    // En una prueba, el brillo de día: a la hora que sea y sin rampa.
+    extra.potencia_pct = !encendida                     ? 0
+                         : !config_extras_[i].regulable ? LUZ_BRILLO_MAXIMO_PCT
+                         : en_prueba                    ? entradas.funciones.luz.brillo_pct
+                                                        : brillo;
+    const bool corte = !en_prueba && !encendida && motivo_luz == motivo::SOBRETEMPERATURA;
+    if (corte && !extra.corte) extra.corte_desde_s = ahora;
+    extra.corte = corte;
   }
 }
 
@@ -823,7 +851,7 @@ void LazoControl::decidir_recirculacion(const EntradasControl& entradas,
         : en_prueba          ? motivo::PRUEBA
                              : motivo::EN_CONSIGNA;
     salidas_.extras[i].estado = foto(guarda, ahora, motivo_aire);
-    salidas_.extras[i].potencia_pct = 0;
+    salidas_.extras[i].potencia_pct = potencia_extra(i, entradas);
   }
   // El ciclo cuenta como empezado si alguna recirculó por él; si todas están bloqueadas, sigue
   // pendiente hasta que puedan.

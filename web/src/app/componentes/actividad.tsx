@@ -1,7 +1,7 @@
 // Actividad de los actuadores, agua y energía (src/lib/actividad.ts): el bloque «Actividad»
 // del histórico de una estación y del explorador de gráficas. Una tabla con lo que trabajó
 // cada salida en el periodo (tiempo encendida, encendidos, ciclo de trabajo y duración
-// media) y lo que gastó estimado, las señales que destacar, lo que dura el depósito, el
+// media, y la potencia o el brillo medio de las reguladas por PWM) y lo que gastó estimado, las señales que destacar, lo que dura el depósito, el
 // reparto por cultivo y, por día, una gráfica de barras de cada salida (y de la energía y
 // el agua si hay con qué estimarlas), con su tabla. Todo en el servidor, con `MarcoGrafica`
 // como las demás gráficas. Lo estimado lleva siempre su dato de partida a la vista («a 24 W»).
@@ -14,11 +14,13 @@ import {
   datosDePartida,
   esAtomizador,
   hayConsumo,
+  potenciaMedia,
   textoAgua,
   textoCoste,
   textoDia,
   textoEnergia,
   textoTiempo,
+  vaRegulada,
   type CifrasSalida,
   type ResumenActividad,
 } from "@/lib/actividad";
@@ -80,6 +82,7 @@ export function GraficaBarrasDias({
   formato,
   tono,
   nota,
+  suma = true,
 }: {
   id: string;
   titulo: string;
@@ -88,6 +91,8 @@ export function GraficaBarrasDias({
   formato: (v: number) => string;
   tono?: string;
   nota?: ReactNode;
+  /** Los días se suman (horas, energía); `false` en una media, que da su media de los días. */
+  suma?: boolean;
 }) {
   const conDato = barras.filter((b): b is { dia: string; valor: number } => b.valor !== null);
   const yMax = techo(Math.max(0, ...conDato.map((b) => b.valor)));
@@ -169,7 +174,7 @@ export function GraficaBarrasDias({
         <p className="resumen-serie" id={idResumen}>
           {conDato.length === 0
             ? "Sin datos en este periodo."
-            : `${conDato.length} ${conDato.length === 1 ? "día" : "días"} con dato; en total ${formato(total)}${
+            : `${conDato.length} ${conDato.length === 1 ? "día" : "días"} con dato; ${suma ? `en total ${formato(total)}` : `de media ${formato(total / conDato.length)}`}${
                 mayor && mayor.valor > 0 ? `, el que más el ${textoDia(mayor.dia)} (${formato(mayor.valor)})` : ""
               }.`}
           {nota ? <> {nota}</> : null}
@@ -243,6 +248,20 @@ function columnasSalidas(r: ResumenActividad): ColumnaTabla<string>[] {
         return media === null ? "—" : textoTiempo(media);
       },
     },
+    // Solo si alguna fue por debajo del 100 %: el brillo de la luz o la potencia de un ventilador.
+    ...(r.salidas.some((id) => vaRegulada(cifras(id)))
+      ? [
+          {
+            id: "potencia",
+            titulo: "Potencia media",
+            numerica: true,
+            celda: (id: string) => {
+              const media = potenciaMedia(cifras(id));
+              return media === null || !vaRegulada(cifras(id)) ? "—" : porcentaje(media);
+            },
+          },
+        ]
+      : []),
     {
       id: "energia",
       titulo: "Energía (estimada)",
@@ -337,7 +356,8 @@ export function BloqueActividad({
       <Explicacion resumen="Qué es cada columna">
         <p className="meta">
           El ciclo de trabajo es la parte del tiempo con dato en que estuvo encendida; los encendidos se cuentan por
-          minuto.
+          minuto. La potencia media es la de los ventiladores y el brillo de la luz mientras estuvieron encendidos, si se
+          regulan por PWM.
         </p>
       </Explicacion>
 
@@ -438,6 +458,25 @@ export function BloqueActividad({
               })}
             />
           ))}
+          {r.salidas
+            .filter((s) => vaRegulada(total.salidas[s]!))
+            .map((s) => (
+              <GraficaBarrasDias
+                key={`${s}-potencia`}
+                id={`${id}-${s}-potencia`}
+                titulo={`${nombreSalida(s)}: ${funcionDe(s, r.funciones[s]) === "luz" ? "brillo medio" : "potencia media"} por día`}
+                unidad="%"
+                tono={tonoDe(s, r)}
+                formato={(v) => `${numero(v, 0)} %`}
+                suma={false}
+                barras={r.dias.map((d) => {
+                  const c = d.salidas[s];
+                  const media = c ? potenciaMedia(c) : null;
+                  return { dia: d.dia, valor: media === null ? null : media * 100 };
+                })}
+                nota="Mientras estuvo encendida; con la rampa, también su amanecer y su atardecer."
+              />
+            ))}
           {total.energia_kwh !== null ? (
             <GraficaBarrasDias
               id={`${id}-energia`}

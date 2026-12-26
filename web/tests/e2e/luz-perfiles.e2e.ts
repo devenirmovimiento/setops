@@ -5,6 +5,7 @@
 
 import type { Browser, Page } from "playwright-core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { LUZ_REGULABLE_DE_FABRICA } from "@/lib/api-estacion/funciones";
 import { crearCultivo } from "@/lib/cultivos";
 import { PERFILES_PREDEFINIDOS } from "@/lib/perfiles";
 import { arrancarEntorno, type EntornoE2E } from "./entorno";
@@ -82,7 +83,7 @@ describe.skipIf(!navegador)("horario de luz de un perfil", () => {
 
   it("al aplicarlo, la caja con luz recibe el horario, y «Ahora» y el cultivo lo dicen", async () => {
     expect(await aplicarEn("con-luz")).toContain("Horario de luz: luz 18 h (06:00–00:00).");
-    expect(e.estaciones["con-luz"].sim.estacion.funciones.luz).toEqual({ encender_min: 360, apagar_min: 0 });
+    expect(e.estaciones["con-luz"].sim.estacion.funciones.luz).toEqual({ ...LUZ_REGULABLE_DE_FABRICA, encender_min: 360, apagar_min: 0 });
     for (const [ruta, nombre] of [[`/estaciones/${e.estaciones["con-luz"].id}`, "ahora"], [`/cultivos/${cultivo}`, "cultivo"]]) {
       const p = await abrir(ruta, 390);
       expect(await p.locator("main").innerText()).toMatch(/luz 18 h \(06:00–00:00\)/i);

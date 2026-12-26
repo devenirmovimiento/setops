@@ -232,7 +232,7 @@ void test_get_y_put_de_funciones() {
   Respuesta r = atender(p, entorno);
   TEST_ASSERT_EQUAL(200, r.codigo);
   TEST_ASSERT_EQUAL_STRING(
-      "{\"luz\":{\"encender_min\":480,\"apagar_min\":1200},"
+      "{\"luz\":{\"encender_min\":480,\"apagar_min\":1200,\"brillo_pct\":100,\"rampa_min\":0,\"corte_c\":35},"
       "\"recirculacion\":{\"periodo_s\":1800,\"duracion_s\":120,\"con_niebla\":true},"
       "\"rellenado\":{\"max_s\":30,\"pausa_s\":1800,\"rellenados_dia_max\":4},"
       "\"ciclo\":{\"activo\":false,\"dia_desde_min\":480,\"noche_desde_min\":1200,\"noche\":"
@@ -240,7 +240,7 @@ void test_get_y_put_de_funciones() {
       "\"co2\":{\"maximo_ppm\":800,\"regular\":true},\"temperatura\":{\"objetivo_c\":21,\"banda_c\":1.5,\"maxima_c\":null,\"regular\":true},"
       "\"renovacion\":{\"periodo_s\":900,\"duracion_s\":60,\"regular\":true},"
       "\"tiempos_maximos\":{\"atomizadores_s\":120,\"ventilador_s\":900,\"calentador_s\":600,"
-      "\"pausa_s\":300}}}}",
+      "\"pausa_s\":300}}},\"potencias\":{}}",
       r.cuerpo.c_str());
   r = put_funciones("{\"luz\":{\"encender_min\":420}}");
   TEST_ASSERT_EQUAL(200, r.codigo);
@@ -658,6 +658,15 @@ void test_ciclo_el_put_mas_grande_cabe_en_el_cuerpo_y_se_guarda() {
   n.max_calentador_s = 1800;
   n.max_pausa_s = 1800;
   consignas.max_ventilador_s = 3600;
+  // Y seis ventiladores añadidos con el id más largo.
+  f.cuantas_potencias = MAX_EXTRAS;
+  for (int i = 0; i < MAX_EXTRAS; i++) {
+    std::strcpy(f.potencias[i].id, "ventilador_larg0");
+    f.potencias[i].id[15] = static_cast<char>('0' + i);
+    funciones_api.potencias[i] = f.potencias[i];
+    f.potencias[i].pct = 95;
+  }
+  funciones_api.cuantas_potencias = MAX_EXTRAS;
   std::string cuerpo = serializar_funciones(f);
   TEST_ASSERT_TRUE(cuerpo.size() <= CUERPO_MAXIMO / 2);
   Respuesta r = put_funciones(cuerpo);

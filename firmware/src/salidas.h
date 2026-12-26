@@ -17,8 +17,8 @@ namespace salidas {
 // siempre y luego las añadidas), después los de pulso de los atomizadores que lo lleven y al
 // final el PWM de las que se regulan. Hasta entonces los pines están como los deja el reset,
 // en alta impedancia; los que la composición no usa siguen así. Es lo primero que hace setup()
-// tras leerla. Qué conmuta cada salida decide si se regula por PWM: solo las de extracción con
-// un MOSFET activo a nivel alto, como mucho MAX_PWM (canales LEDC 0 a 3, en orden); un relé,
+// tras leerla. Qué conmuta cada salida decide si se regula por PWM: solo las que lo
+// piden (ventiladores y luces) con un MOSFET activo a nivel alto, como mucho MAX_PWM (canales LEDC 0 a 3, en orden); un relé,
 // aunque sea activo a nivel alto (KY-019), nunca.
 void iniciar(uint8_t activas_bajo, const setops::Composicion& composicion);
 

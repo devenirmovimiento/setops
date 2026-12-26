@@ -276,9 +276,27 @@ export function funcionesDisponibles(
   return [...FUNCIONES_BASICAS, ...FUNCIONES_CON_CAPACIDAD.filter((f) => caps.includes(f))];
 }
 
-/** Segundos que admite una prueba de una salida de esa función (`prueba_maxima_funcion_s`). */
-export function pruebaMaximaFuncion_s(funcion: FuncionSalida | null): number {
-  return funcion === "extraccion" || funcion === "recirculacion" || funcion === "luz" ? 10 : 5;
+/**
+ * Segundos que admite una prueba de una salida de esa función (`prueba_maxima_funcion_s`): una
+ * luz declarada como que `calienta`, los de lo que calienta.
+ */
+export function pruebaMaximaFuncion_s(funcion: FuncionSalida | null, calienta = false): number {
+  return funcion === "extraccion" || funcion === "recirculacion" || (funcion === "luz" && !calienta) ? 10 : 5;
+}
+
+/** Si una salida de esa función se puede regular por PWM (`funcion_regulable`). */
+export function funcionRegulable(funcion: string | null): boolean {
+  return funcion === "extraccion" || funcion === "recirculacion" || funcion === "luz";
+}
+
+/** Si pide un canal PWM sin decir nada (`pide_pwm_de_fabrica`): solo la extracción. */
+export function pidePwmDeFabrica(funcion: string | null): boolean {
+  return funcion === "extraccion";
+}
+
+/** Si la salida pide PWM, dicho por la persona o por lo de fábrica de su función (`pide_pwm`). */
+export function pidePwm(s: Pick<SalidaModelo, "funcion" | "pidePwm">): boolean {
+  return funcionRegulable(s.funcion) && (s.pidePwm ?? pidePwmDeFabrica(s.funcion));
 }
 
 /** Una salida del modelo completo. */
@@ -291,6 +309,13 @@ export interface SalidaModelo {
   /** Solo las de humedad; `null` sin pulso. */
   pinPulso: number | null;
   instalada: boolean;
+  /**
+   * Pide un canal PWM; sin decir, lo de fábrica de su función (`pidePwm()` lo resuelve). Solo
+   * se declara en un firmware con la capacidad `luz_regulable`.
+   */
+  pidePwm?: boolean;
+  /** Solo las de luz, con esa capacidad: un foco que calienta la caja. */
+  calienta?: boolean;
 }
 
 /** La composición entera, como la guarda el firmware: las cuatro de siempre primero. */
@@ -371,6 +396,8 @@ export function modeloDeEstacion(c: ComposicionEstacion): ModeloComposicion {
       pin: s.pin,
       pinPulso: s.pin_pulso ?? null,
       instalada: s.instalada,
+      ...(s.pide_pwm !== undefined ? { pidePwm: s.pide_pwm } : {}),
+      ...(s.calienta !== undefined ? { calienta: s.calienta } : {}),
     })),
     deposito: c.sensores?.deposito.pin ?? PINES_FABRICA.deposito,
     sustrato: c.sensores?.sustrato.pin ?? PINES_FABRICA.sustrato,
@@ -445,13 +472,18 @@ export function aparcarAusentes(m: ModeloComposicion): void {
   });
 }
 
-/** Si la salida se regularía por PWM: de renovación y con un conmutador que lo admite. */
-export function salidaConPwm(s: Pick<SalidaModelo, "funcion" | "conmutador" | "activoBajo">): boolean {
-  return s.funcion === "extraccion" && admitePwm(s.conmutador, s.activoBajo);
+/** Si la salida se regularía por PWM: lo pide y tiene un conmutador que lo admite. */
+export function salidaConPwm(s: Pick<SalidaModelo, "funcion" | "conmutador" | "activoBajo" | "pidePwm">): boolean {
+  return pidePwm(s) && admitePwm(s.conmutador, s.activoBajo);
+}
+
+/** Los ids de las salidas que se regularían por PWM, en su orden. */
+export function salidasConPwm(m: ModeloComposicion): string[] {
+  return m.salidas.filter((s, i) => !fijaAusente(m, i) && salidaConPwm(s)).map((s) => s.id);
 }
 
 export function contarPwm(m: ModeloComposicion): number {
-  return m.salidas.filter((s, i) => !fijaAusente(m, i) && salidaConPwm(s)).length;
+  return salidasConPwm(m).length;
 }
 
 function motivoFuncionPosterior(funcion: string): string {
@@ -482,6 +514,9 @@ export function validarModelo(m: ModeloComposicion, funciones: readonly string[]
     if (s.pinPulso !== null && s.funcion !== "humedad") {
       errores.push({ campo: `${campo}.pin_pulso`, motivo: "solo lo llevan las salidas de humedad" });
     }
+    if (s.calienta && s.funcion !== "luz") {
+      errores.push({ campo: `${campo}.calienta`, motivo: "solo lo llevan las salidas de luz" });
+    }
     // Una sola bomba de rellenado: hay un solo flotador y un solo depósito.
     if (i >= IDS_ACTUADOR.length && s.funcion === "rellenado" && m.salidas.slice(IDS_ACTUADOR.length, i).some((o) => o.funcion === "rellenado")) {
       errores.push({ campo: `${campo}.funcion`, motivo: "como mucho una salida de rellenado: hay un solo flotador" });
@@ -510,6 +545,8 @@ export interface AlcanceComposicion {
    * `sensores.scd40.instalado` existe y una fija sin instalar deja libre su pin.
    */
   ausentes?: boolean;
+  /** Capacidad `luz_regulable`: `pide_pwm` y `calienta` en las salidas. */
+  regulables?: boolean;
 }
 
 /** Motivo del firmware para una bomba de rellenado sin el flotador del depósito. */
@@ -548,8 +585,9 @@ function leerPinApi(v: unknown, ruta: string, admiteNull: boolean, errores: Deta
  * Combina un `PUT /api/composicion` con lo actual, como `combinar_composicion` del firmware.
  * Todo o nada, con los mismos motivos. Con `alcance` se imita un firmware sin
  * `composicion_pines` (rechaza `pin`, `pin_pulso`, `sensores` e `i2c` como desconocidos), sin
- * `salidas_extra` (rechaza ids nuevos, `null`, `funcion` e `instalada`) o sin `piezas_ausentes`
- * (rechaza `instalada` en las cuatro de siempre y `sensores.scd40`).
+ * `salidas_extra` (rechaza ids nuevos, `null`, `funcion` e `instalada`), sin `piezas_ausentes`
+ * (rechaza `instalada` en las cuatro de siempre y `sensores.scd40`) o sin `luz_regulable`
+ * (rechaza `pide_pwm` y `calienta`).
  */
 export function combinarModelo(actual: ModeloComposicion, cuerpo: unknown, alcance: AlcanceComposicion = ALCANCE_COMPLETO): ResultadoModelo {
   if (!esObjetoPlano(cuerpo)) return { ok: false, detalles: [{ campo: "", motivo: "el cuerpo debe ser un objeto" }] };
@@ -633,9 +671,18 @@ export function combinarModelo(actual: ModeloComposicion, cuerpo: unknown, alcan
             });
           } else if (typeof valor !== "boolean") errores.push({ campo: ruta, motivo: "debe ser true o false" });
           else s.instalada = valor;
+        } else if (nombre === "pide_pwm" && alcance.regulables) {
+          if (typeof valor !== "boolean") errores.push({ campo: ruta, motivo: "debe ser true o false" });
+          else s.pidePwm = valor;
+        } else if (nombre === "calienta" && alcance.regulables) {
+          if (typeof valor !== "boolean") errores.push({ campo: ruta, motivo: "debe ser true o false" });
+          else s.calienta = valor;
         } else {
           errores.push({ campo: ruta, motivo: "campo desconocido" });
         }
+      }
+      if (s.pidePwm === true && !funcionRegulable(s.funcion)) {
+        errores.push({ campo: `${campo}.pide_pwm`, motivo: "solo se regulan las salidas de extracción, recirculación y luz" });
       }
       if (esNueva && !hayFuncion) errores.push({ campo: `${campo}.funcion`, motivo: "falta" });
       if (esNueva && !hayPin) errores.push({ campo: `${campo}.pin`, motivo: "falta" });
@@ -701,10 +748,13 @@ export function combinarModelo(actual: ModeloComposicion, cuerpo: unknown, alcan
     if (ausentes) aparcarAusentes(nueva);
     errores.push(...validarModelo(nueva, alcance.funciones));
     if (alcance.depositoSensor === false) errores.push(...erroresRellenadoSinFlotador(actual, nueva));
-    if (contarPwm(nueva) > MAX_PWM) {
+    const conPwm = salidasConPwm(nueva);
+    if (conPwm.length > MAX_PWM) {
       errores.push({
         campo: "salidas",
-        motivo: `como mucho ${MAX_PWM} salidas regulables por PWM (ventiladores de renovación con MOSFET activo a nivel alto)`,
+        motivo: alcance.regulables
+          ? `como mucho ${MAX_PWM} salidas reguladas por PWM, y lo piden ${conPwm.length} (${conPwm.join(", ")}): pon pide_pwm a false en las que no haga falta regular`
+          : `como mucho ${MAX_PWM} salidas regulables por PWM (ventiladores de renovación con MOSFET activo a nivel alto)`,
       });
     }
   }
@@ -719,7 +769,9 @@ function mismaSalida(a: SalidaModelo, b: SalidaModelo): boolean {
     a.activoBajo === b.activoBajo &&
     a.pin === b.pin &&
     a.pinPulso === b.pinPulso &&
-    a.instalada === b.instalada
+    a.instalada === b.instalada &&
+    pidePwm(a) === pidePwm(b) &&
+    (a.calienta ?? false) === (b.calienta ?? false)
   );
 }
 
@@ -765,6 +817,8 @@ export function cambioDeModelo(actual: ModeloComposicion, deseado: ModeloComposi
       if (a.pinPulso !== d.pinPulso) cambio.pin_pulso = d.pinPulso;
       if ((!fija || deseado.piezasAusentes) && a.instalada !== d.instalada) cambio.instalada = d.instalada;
     }
+    if (pidePwm(d) !== (a ? pidePwm(a) : pidePwmDeFabrica(d.funcion))) cambio.pide_pwm = pidePwm(d);
+    if ((d.calienta ?? false) !== (a?.calienta ?? false)) cambio.calienta = d.calienta ?? false;
     if (Object.keys(cambio).length > 0) salidas[d.id] = cambio;
   }
   const cuerpo: CambioComposicion = {};
@@ -785,13 +839,15 @@ export function cambioDeModelo(actual: ModeloComposicion, deseado: ModeloComposi
  * `GET /api/composicion` de un modelo (lo usa el simulador). `pwmEnPines` dice qué salidas se
  * regulan ahora mismo (lo configurado al arrancar); `calentadorInstalado`, el ajuste. Sin
  * `piezasAusentes` en el modelo, los atomizadores y el ventilador de siempre salen siempre
- * instalados y no hay `sensores.scd40`, como en un firmware anterior al 0.31.0.
+ * instalados y no hay `sensores.scd40`, como en un firmware anterior al 0.31.0. Con
+ * `regulables` (capacidad `luz_regulable`), `pide_pwm` y `calienta` en las salidas que los llevan.
  */
 export function modeloAJson(
   m: ModeloComposicion,
   pwmEnPines: (id: string) => boolean,
   calentadorInstalado: boolean,
   funciones: readonly string[] = FUNCIONES_BASICAS,
+  regulables = false,
 ): ComposicionEstacion {
   const salidas = {} as ComposicionEstacion["salidas"];
   m.salidas.forEach((s, i) => {
@@ -806,6 +862,8 @@ export function modeloAJson(
       funcion: s.funcion,
       fija,
       ...(s.funcion === "humedad" ? { pin_pulso: s.pinPulso } : {}),
+      ...(regulables && funcionRegulable(s.funcion) ? { pide_pwm: pidePwm(s) } : {}),
+      ...(regulables && s.funcion === "luz" ? { calienta: s.calienta ?? false } : {}),
     };
   });
   return {
@@ -825,17 +883,19 @@ export function modeloAJson(
  * Lo que se guarda en la NVS (`{"v":2,…}`, `serializar_composicion`) y en el archivo del
  * simulador. Con `piezasAusentes`, lo que la caja no lleva va en `ausentes` (los atomizadores,
  * el ventilador y `scd40`; el calentador no: lo dicen los ajustes) y solo si falta algo: una
- * composición con todo instalado se escribe igual que antes del 0.31.0.
+ * composición con todo instalado se escribe igual que antes del 0.31.0. `pide_pwm` y `calienta`
+ * (0.34.0), solo si no son lo de fábrica; un firmware anterior no los lee.
  */
 export function modeloParaGuardar(m: ModeloComposicion) {
   const fijas = m.salidas.slice(0, IDS_ACTUADOR.length);
   const ausentes = m.piezasAusentes
     ? [...fijas.filter((s) => s.id !== "calentador" && !s.instalada).map((s) => s.id), ...(llevaScd40(m) ? [] : ["scd40"])]
     : [];
+  const pide = (s: SalidaModelo) => (pidePwm(s) !== pidePwmDeFabrica(s.funcion) ? { pide_pwm: pidePwm(s) } : {});
   return {
     v: 2 as const,
     conmutadores: Object.fromEntries(fijas.map((s) => [s.id, s.conmutador])),
-    fijas: Object.fromEntries(fijas.map((s) => [s.id, { pin: s.pin, pulso: s.pinPulso ?? -1 }])),
+    fijas: Object.fromEntries(fijas.map((s) => [s.id, { pin: s.pin, pulso: s.pinPulso ?? -1, ...pide(s) }])),
     extras: m.salidas.slice(IDS_ACTUADOR.length).map((s) => ({
       id: s.id,
       funcion: s.funcion,
@@ -844,6 +904,8 @@ export function modeloParaGuardar(m: ModeloComposicion) {
       pin: s.pin,
       pulso: s.pinPulso ?? -1,
       instalada: s.instalada,
+      ...pide(s),
+      ...(s.calienta ? { calienta: true } : {}),
     })),
     sensores: { deposito: m.deposito, sustrato: m.sustrato, sda: m.sda, scl: m.scl },
     ...(ausentes.length > 0 ? { ausentes } : {}),
@@ -858,13 +920,15 @@ export function modeloParaGuardar(m: ModeloComposicion) {
  * Con `piezasAusentes` (un firmware con esa capacidad) lee además la lista `ausentes` y toma
  * del ajuste `calentador_instalado` si hay calentador, que la composición guardada no dice: si
  * con él instalado su pin choca con otro (lo activó un firmware anterior), no vale. Sin ese
- * argumento `ausentes` se ignora, como hace un firmware anterior: todo instalado.
+ * argumento `ausentes` se ignora, como hace un firmware anterior: todo instalado. Lo mismo con
+ * `regulables` a `false` y `pide_pwm` y `calienta`.
  */
 export function leerModeloGuardado(
   v: unknown,
   activasBajo: readonly IdActuador[] = [],
   funciones: readonly string[] = FUNCIONES_BASICAS,
   piezasAusentes?: { calentadorInstalado: boolean },
+  regulables = true,
 ): ModeloComposicion | null {
   const conmutadores = leerComposicionGuardada(v);
   if (!conmutadores) return null;
@@ -888,6 +952,10 @@ export function leerModeloGuardado(
         if (!entero(f.pulso)) return null;
         s.pinPulso = f.pulso < 0 ? null : f.pulso;
       }
+      if (regulables && f.pide_pwm !== undefined && f.pide_pwm !== null) {
+        if (typeof f.pide_pwm !== "boolean") return null;
+        s.pidePwm = f.pide_pwm;
+      }
     }
   }
   if (Array.isArray(o.extras)) {
@@ -896,6 +964,15 @@ export function leerModeloGuardado(
       if (typeof e.activo_bajo !== "boolean" || typeof e.instalada !== "boolean" || !entero(e.pin)) return null;
       const pulso = e.pulso === undefined || e.pulso === null ? -1 : e.pulso;
       if (!entero(pulso)) return null;
+      const propios: Pick<SalidaModelo, "pidePwm" | "calienta"> = {};
+      if (regulables) {
+        for (const [clave, campo] of [["pide_pwm", "pidePwm"], ["calienta", "calienta"]] as const) {
+          const valor = e[clave];
+          if (valor === undefined || valor === null) continue;
+          if (typeof valor !== "boolean") return null;
+          propios[campo] = valor;
+        }
+      }
       m.salidas.push({
         id: e.id,
         funcion: e.funcion,
@@ -904,6 +981,7 @@ export function leerModeloGuardado(
         pin: e.pin,
         pinPulso: pulso < 0 ? null : pulso,
         instalada: e.instalada,
+        ...propios,
       });
     }
   }

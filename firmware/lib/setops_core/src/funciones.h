@@ -1,5 +1,6 @@
 // Parámetros de las funciones que no dependen de las consignas del cultivo: el horario de la
-// luz, la recirculación del aire y la bomba de rellenado del depósito, y el ciclo día y noche
+// luz con su brillo, su rampa y su corte por temperatura, la recirculación del aire, la potencia
+// de cada ventilador añadido y la bomba de rellenado del depósito, y el ciclo día y noche
 // de las consignas (`GET` y `PUT /api/funciones` de docs/api.md). Son ajustes de la caja: se guardan en la placa, en su
 // propia clave de la NVS (`funciones`), nunca dentro de `ajustes` ni `consignas` (un firmware
 // anterior que vuelva tras una reversión leería un campo desconocido y caería a los de
@@ -13,7 +14,9 @@
 #include <string>
 #include <vector>
 
+#include "composicion.h"
 #include "consignas.h"
+#include "ventilador.h"
 
 namespace setops {
 
@@ -22,11 +25,24 @@ constexpr int MINUTOS_DIA = 1440;
 constexpr int LUZ_TRAMO_MINIMO_MIN = 1;
 constexpr int LUZ_TRAMO_MAXIMO_MIN = 20 * 60;
 
+// Brillo de día de una luz regulada por PWM y minutos de amanecer y de atardecer.
+constexpr int LUZ_BRILLO_MINIMO_PCT = 5;
+constexpr int LUZ_BRILLO_MAXIMO_PCT = 100;
+constexpr int LUZ_RAMPA_MAXIMA_MIN = 120;
+// Corte de la luz por temperatura alta (control.h, decidir_luces()). El máximo del ajuste es un
+// tope fijo, el mismo techo del calentador (TEMPERATURA_TECHO_MANUAL_C): no se puede superar.
+constexpr int LUZ_CORTE_MINIMO_C = 20;
+constexpr int LUZ_CORTE_MAXIMO_C = 35;
+
 // Tramo de luz en minutos de la hora local: enciende en `encender_min` y apaga en
-// `apagar_min`. Puede cruzar la medianoche (encender 20:00, apagar 08:00).
+// `apagar_min`. Puede cruzar la medianoche (encender 20:00, apagar 08:00). `brillo_pct` y
+// `rampa_min` solo cuentan en una salida regulada por PWM; `corte_c`, en todas.
 struct HorarioLuz {
   int encender_min = 8 * 60;
   int apagar_min = 20 * 60;
+  int brillo_pct = LUZ_BRILLO_MAXIMO_PCT;
+  int rampa_min = 0;  // dentro del tramo: sube al empezar y baja antes de acabar
+  int corte_c = LUZ_CORTE_MAXIMO_C;
 };
 
 // Recirculación del aire de dentro (ventilador interior): `duracion_s` cada `periodo_s` y, con
@@ -72,11 +88,25 @@ Tramo tramo_en_vigor(const CicloDiaNoche& ciclo, bool hora_valida, int minuto_de
 const Consignas& consignas_en_vigor(const Consignas& dia, const CicloDiaNoche& ciclo,
                                     bool hora_valida, int minuto_del_dia);
 
+// Potencia de un ventilador añadido (de extracción o de recirculación), por su id. La del
+// ventilador de siempre es el ajuste `ventilador_potencia_pct`. Con el id en un array: el lazo
+// recibe una copia de las funciones en cada ciclo y así no toca la memoria dinámica.
+struct PotenciaSalida {
+  char id[17] = "";
+  int pct = VENTILADOR_POTENCIA_MAXIMA_PCT;
+};
+
 struct Funciones {
   HorarioLuz luz;
   ParamRecirculacion recirculacion;
   ParamRellenado rellenado;
   CicloDiaNoche ciclo;
+  // Un elemento por ventilador añadido de la composición del arranque (ajustar_potencias()).
+  int cuantas_potencias = 0;
+  PotenciaSalida potencias[MAX_EXTRAS];
+  // false si lo guardado es de un firmware anterior al 0.34.0, con una sola potencia para todos.
+  // Dice cómo estaba guardado, no qué se pide: no cuenta al comparar.
+  bool hay_potencias = false;
 };
 
 bool operator==(const Funciones& a, const Funciones& b);
@@ -89,6 +119,20 @@ int duracion_luz_min(const HorarioLuz& horario);
 // Si ese minuto del día (0 a 1439) cae dentro del tramo: [encender, apagar).
 bool luz_dentro(const HorarioLuz& horario, int minuto_del_dia);
 
+// Brillo que toca en ese segundo del día (0 a 86399): 0 fuera del tramo; dentro, `brillo_pct`,
+// con la rampa en sus dos extremos (nunca menos del 1 %). Una rampa que no cabe dos veces en el
+// tramo se queda en la mitad de este.
+int brillo_luz_pct(const HorarioLuz& horario, int segundo_del_dia);
+
+// La potencia del ventilador añadido con ese id; 100 si no tiene ninguna puesta.
+int potencia_de(const Funciones& funciones, const std::string& id);
+
+// Al arrancar: deja un elemento por ventilador añadido de `composicion`, en su orden. Los que
+// faltan salen a 100 o, si lo guardado es de un firmware con una sola potencia para todos
+// (`hay_potencias` a false), a `heredada_pct`, que es la que llevaban. Los de salidas que ya no
+// están se olvidan. true si ha cambiado algo (hay que guardarlo).
+bool ajustar_potencias(const Composicion& composicion, int heredada_pct, Funciones& funciones);
+
 // Rangos (tabla de docs/api.md) y reglas entre campos. `consignas` (puede ser nullptr) añade
 // la regla `recirculacion.duracion_s` ≤ `tiempos_maximos.ventilador_s`. Las consignas de noche
 // se validan enteras, con el campo de cada error detrás de `ciclo.noche.`. `reposo_caja_s` (el
@@ -100,7 +144,7 @@ bool validar_funciones(const Funciones& funciones, const Consignas* consignas,
 // Combina un PUT /api/funciones (parcial por grupo y campo) con lo actual y valida el
 // resultado. Todo o nada: rellena `resultado` solo si no hay ningún error. Rechaza grupos y
 // campos desconocidos (también `humedad.rafaga_s` y `humedad.reposo_s` en `ciclo.noche`: son
-// ajustes de la caja).
+// ajustes de la caja), y en `potencias` los ids que no son de un ventilador añadido.
 bool combinar_funciones(const Funciones& actuales, JsonObjectConst cambios,
                         const Consignas& consignas, Funciones& resultado,
                         std::vector<DetalleError>& errores, int reposo_caja_s = -1);

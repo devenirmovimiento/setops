@@ -2546,7 +2546,11 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   enciende y apaga en hh:mm (zona de `SETOPS_TZ`), puede cruzar la medianoche y como mucho
   20 h; dice que sin hora queda apagada y que sigue encendida en la pausa de mantenimiento.
   Lo pone también un perfil que lleve horario de luz («Horario de luz de un perfil», abajo); lo
-  que se cambie aquí después vale hasta el siguiente.
+  que se cambie aquí después vale hasta el siguiente. Con la capacidad `luz_regulable`
+  (firmware 0.34.0), también el brillo, los minutos de amanecer y atardecer y la temperatura que
+  la apaga (35 °C como mucho); si ninguna luz se regula por PWM, lo dice. **Potencia de los
+  ventiladores añadidos** (capacidad `potencia_propia`): una por cada uno de extracción o
+  recirculación; la del de siempre sigue en «Instalación».
   **Recirculación**: cada cuántos minutos, cuántos segundos (menos que el periodo y no más que
   el tiempo máximo del ventilador de las consignas) y si también mientras nebuliza. **Bomba de
   rellenado**: tiempo máximo de un llenado, pausa entre llenados y llenados al día, con su
@@ -3934,7 +3938,7 @@ periodo en el explorador de gráficas», con su caja y su rango puestos) y desde
 
 - **Actividad de las salidas** (`tipo=actividad`; empieza en 30 días). Cuánto trabajó cada
   salida instalada de cada caja en lo visible (también las añadidas, detrás de las de siempre,
-  con su función: agua las de humedad, energía según la potencia del PWM las de renovación de aire): tiempo encendida, número de encendidos, ciclo
+  con su función: agua las de humedad, energía según la potencia del PWM los ventiladores y la luz): tiempo encendida, número de encendidos, ciclo
   de trabajo (la parte del tiempo **con dato** en que estuvo encendida: los huecos no
   cuentan) y duración media de cada encendido, en total y **por día** (de medianoche a
   medianoche en `SETOPS_TZ`) en una gráfica de barras por salida, con su tabla. Con la
@@ -3946,7 +3950,9 @@ periodo en el explorador de gráficas», con su caja y su rango puestos) y desde
   dato o más) y la que **no se encendió en todo el periodo** aunque su variable la pedía al
   menos media hora (humedad por debajo de su banda para los atomizadores, CO₂ por encima del
   máximo para el ventilador, temperatura por debajo de su banda para el calentador). Las
-  cuentas, en `src/lib/actividad.ts` (sin base de datos), y la lectura en
+  salidas que en algún momento fueron por debajo del 100 % llevan además su **potencia media** (el
+  brillo medio de una luz, también por día). Las cuentas, en `src/lib/actividad.ts` (sin base de
+  datos), y la lectura en
   `src/lib/actividad-datos.ts`; el dibujo, en `componentes/actividad.tsx`.
   - **De dónde sale.** El histórico guarda por minuto la parte de los sondeos en que cada
     salida estaba encendida y, desde la migración 27, la **carga del ventilador**
@@ -4329,6 +4335,7 @@ dice lo mismo con palabras. Cada alerta tiene uno de cuatro estados:
 | El CO₂ no baja (`co2_no_baja`) | el ventilador (el más encendido de cada minuto entre el de siempre y los de renovación añadidos) ha estado encendido más del 80 % de los últimos 30 min y el CO₂ no ha bajado 50 ppm entre la primera lectura de ese tiempo y la última (filtro saturado o ventilador parado). Por debajo de 600 ppm no salta: cerca del aire de fuera no puede bajar más | el CO₂ baja 50 ppm o el ventilador descansa | `SETOPS_ALERTA_CO2_NO_BAJA_MIN` (30; mínimo 5) |
 | Bomba de rellenado bloqueada (`bomba_bloqueada`) | el fallo `{"sensor": "rellenado", "codigo": "sin_efecto"}` de `/api/estado`: la bomba agotó su tiempo sin que el flotador dijera agua, pasó de sus llenados al día o se reinició llenando. Gravedad «grave», sin espera; el mensaje dice la causa y qué revisar. No sale además como fallo de sensor. Con la caja fuera de servicio no salta | se rearma (en «Configuración», «Luz, aire y bomba») | `SETOPS_ALERTA_BOMBA_MIN` (0) |
 | Sin hora (`sin_hora`) | el fallo `{"sensor": "hora"}`: la placa lleva sin hora de pared desde que arrancó y tiene alguna luz montada, así que la luz está apagada. La web se la pone tras cada sondeo: si dura, falla el `PUT /api/hora` (token, zona). Gravedad «aviso». Con la caja fuera de servicio no salta | la placa tiene hora | `SETOPS_ALERTA_SIN_HORA_MIN` (15) |
+| Luz apagada por temperatura (`luz_cortada`) | el fallo `{"sensor": "<id de la luz>", "codigo": "sobretemperatura"}`: la caja ha pasado de `luz.corte_c` dentro del horario de la luz y lleva 10 min así. Una por luz, gravedad «aviso»; no sale además como fallo de sensor. Con la caja fuera de servicio no salta | la luz vuelve (2 °C por debajo del corte) o acaba su horario | `SETOPS_ALERTA_LUZ_CORTADA_MIN` (10) |
 | Sustrato caliente (`sustrato_caliente`) | la sonda del sustrato (`sensores.sustrato`, solo en las cajas que la llevan) pasa de 30 °C durante 30 min seguidos: el micelio se calienta al colonizar aunque el aire esté en consigna. Gravedad «aviso». Sin sonda o con la sonda caída no hay veredicto (ni salta ni se resuelve); con la caja fuera de servicio no salta y se resuelve lo activo | baja a 30 °C o menos | `SETOPS_ALERTA_SUSTRATO_C` (30) y `SETOPS_ALERTA_SUSTRATO_MIN` (30) |
 | WiFi débil (`wifi_debil`) | `wifi_rssi_dbm` lleva 30 min seguidos por debajo de −80 dBm | vuelve a −80 dBm o más | `SETOPS_ALERTA_WIFI_MIN` (30) |
 | Atomizadores forzados (`atomizadores_forzados`) | en las últimas 3 h los atomizadores (todos, también los añadidos: se suman sus minutos) han estado encendidos más del doble que la mediana de esas mismas 3 h en los 7 días anteriores con la misma consigna de humedad (`hr_objetivo_pct`): aviso temprano de depósito bajo o de fuga de humedad. Hacen falta al menos 3 días comparables y 10 min de atomizador en las 3 h | dejan de pasar del doble, o cambia la consigna | `SETOPS_ALERTA_ATOMIZADORES_VECES` (2; es el factor, no minutos, y tiene que ser mayor que 1) |
@@ -4570,6 +4577,10 @@ abre su panel y lo que lo envuelva (`AbrirPlegada`). En escritorio se ve como si
   PWM) y se manda solo lo que cambia. Lo que cambia en la placa pide la casilla de
   confirmación y la contraseña de actualización y reinicia la estación; cambiar solo las
   piezas no.
+  Con la capacidad `luz_regulable` (firmware 0.34.0), los ventiladores y las luces con un MOSFET
+  activo a nivel alto llevan la casilla «Regular … por PWM», que cuenta cuántos de los 4 canales se
+  usan (la quinta se rechaza diciendo cuáles lo piden; con un relé no se ofrece), y las luces, «Es
+  un foco que calienta la caja».
   Con la capacidad `piezas_ausentes` (firmware 0.31.0), cada salida de siempre lleva la casilla
   «La caja lleva esta salida» y los sensores, «La caja lleva sensor de CO₂ (SCD40)». Lo que la
   caja declara no llevar no se enseña ni se reclama en el resto de la web: la regla está en
@@ -4827,6 +4838,7 @@ npm run simulador -- --sin-cambiar-clave   # firmware anterior al 0.30.0: sin PU
 npm run simulador -- --sin-piezas-ausentes # firmware anterior al 0.31.0: los atomizadores, el ventilador y el SCD40 existen siempre
 npm run simulador -- --sin-lazos-apagables # firmware anterior al 0.32.0: consignas sin «regular» y con los rangos de antes
 npm run simulador -- --sin-maximos-clima   # firmware anterior al 0.33.0: consignas sin «maxima_pct» ni «maxima_c»
+npm run simulador -- --sin-luz-regulable   # firmware anterior al 0.34.0: la luz, todo o nada y sin corte por temperatura; una potencia para todos los ventiladores
 npm run simulador -- --exterior 98,30      # aire de fuera al 98 % y 30 °C: ventilar no baja esos máximos («sin efecto»)
 npm run simulador -- --sin-atomizadores    # la primera caja no lleva los dos atomizadores de siempre: sin niebla, ráfagas ni autoajuste
 npm run simulador -- --sin-ventilador      # la primera caja no lleva el ventilador de siempre: no enciende nunca y su GPIO queda libre
@@ -4873,7 +4885,10 @@ que un firmware anterior no entendería las lee como las dejó el 0.32.0 para é
 (`simulador/lazos-apagables.ts`). Con `maximos_clima` (firmware 0.33.0; sin ella con
 `--sin-maximos-clima`) ventila por encima de los máximos y deja de insistir si no bajan
 (`simulador/maximos-clima.ts`). El aire de fuera es el de `--ambiente` o el que se diga con
-`--exterior HR,T`. Con la física de juguete ventilar baja la humedad pero no la temperatura: para
+`--exterior HR,T`. Con `luz_regulable` y `potencia_propia` (firmware 0.34.0; sin ellas con
+`--sin-luz-regulable`) la luz va con su brillo y su rampa y se corta por temperatura, cada ventilador
+añadido gira a su potencia (`simulador/luz-regulable.ts`) y la luz encendida calienta la caja según su
+brillo, bastante más si está declarada `calienta`. Con la física de juguete ventilar baja la humedad pero no la temperatura: para
 ver enfriar, `--fisica realista`.
 `--sin-atomizadores`, `--sin-ventilador` y `--sin-scd40` arrancan así la primera caja si no
 tiene otra composición guardada. Con

@@ -22,6 +22,8 @@ constexpr const char* CAMPO_FUNCION = "funcion";
 constexpr const char* CAMPO_PIN = "pin";
 constexpr const char* CAMPO_PIN_PULSO = "pin_pulso";
 constexpr const char* CAMPO_INSTALADA = "instalada";
+constexpr const char* CAMPO_PIDE_PWM = "pide_pwm";
+constexpr const char* CAMPO_CALIENTA = "calienta";
 constexpr const char* CAMPO_INSTALADO = "instalado";
 constexpr const char* CAMPO_AUSENTES = "ausentes";
 constexpr const char* ID_SCD40 = "scd40";
@@ -100,12 +102,30 @@ void aparcar_ausentes(Composicion& c) {
   }
 }
 
-int contar_pwm(const Composicion& c, uint8_t activas_bajo) {
+// Más salidas con PWM que canales: un error que dice cuáles son y cómo se arregla.
+void validar_canales_pwm(const Composicion& c, uint8_t activas_bajo,
+                         std::vector<DetalleError>& errores) {
   int cuantas = 0;
+  std::string ids;
   for (int i = 0; i < c.cuantas; i++) {
-    if (salida_con_pwm(c, activas_bajo, i)) cuantas++;
+    if (!salida_con_pwm(c, activas_bajo, i)) continue;
+    if (cuantas++ > 0) ids += ", ";
+    ids += c.salidas[i].id;
   }
-  return cuantas;
+  if (cuantas <= MAX_PWM) return;
+  errores.push_back({CAMPO_SALIDAS, "como mucho " + std::to_string(MAX_PWM) +
+                                        " salidas reguladas por PWM, y lo piden " +
+                                        std::to_string(cuantas) + " (" + ids +
+                                        "): pon pide_pwm a false en las que no haga falta regular"});
+}
+
+// `pide_pwm` de lo guardado, si está. false si no es un booleano.
+bool leer_pide_pwm(JsonObjectConst datos, SalidaConfigurada& s) {
+  JsonVariantConst valor = datos[CAMPO_PIDE_PWM];
+  if (valor.isNull()) return true;
+  if (!valor.is<bool>()) return false;
+  s.pide_pwm = valor.as<bool>() ? 1 : 0;
+  return true;
 }
 
 }  // namespace
@@ -150,10 +170,15 @@ bool id_salida_valido(const std::string& id) {
   return true;
 }
 
+bool pide_pwm(const SalidaConfigurada& salida) {
+  if (!funcion_regulable(salida.funcion)) return false;
+  return salida.pide_pwm < 0 ? pide_pwm_de_fabrica(salida.funcion) : salida.pide_pwm != 0;
+}
+
 bool operator==(const SalidaConfigurada& a, const SalidaConfigurada& b) {
   return a.id == b.id && a.funcion == b.funcion && a.conmutador == b.conmutador &&
          a.activo_bajo == b.activo_bajo && a.pin == b.pin && a.pin_pulso == b.pin_pulso &&
-         a.instalada == b.instalada;
+         a.instalada == b.instalada && pide_pwm(a) == pide_pwm(b) && a.calienta == b.calienta;
 }
 
 Composicion::Composicion() {
@@ -210,8 +235,7 @@ bool salida_con_pwm(const Composicion& composicion, uint8_t activas_bajo, int i)
   if (i < 0 || i >= composicion.cuantas) return false;
   const SalidaConfigurada& s = composicion.salidas[i];
   if (fija_ausente(composicion, i)) return false;
-  return s.funcion == Funcion::Extraccion &&
-         admite_pwm(s.conmutador, salida_activa_bajo(composicion, activas_bajo, i));
+  return pide_pwm(s) && admite_pwm(s.conmutador, salida_activa_bajo(composicion, activas_bajo, i));
 }
 
 std::vector<UsoPin> usos_pin(const Composicion& composicion) {
@@ -259,6 +283,9 @@ bool validar_composicion(const Composicion& composicion, std::vector<DetalleErro
     if (s.pin_pulso >= 0 && s.funcion != Funcion::Humedad) {
       errores.push_back({campo + "." + CAMPO_PIN_PULSO, "solo lo llevan las salidas de humedad"});
     }
+    if (s.calienta && s.funcion != Funcion::Luz) {
+      errores.push_back({campo + "." + CAMPO_CALIENTA, "solo lo llevan las salidas de luz"});
+    }
     // Una sola bomba de rellenado: hay un solo flotador y un solo depósito.
     if (i >= SALIDAS_FIJAS && s.funcion == Funcion::Rellenado) {
       for (int j = SALIDAS_FIJAS; j < i; j++) {
@@ -305,6 +332,7 @@ std::string serializar_composicion(const Composicion& composicion) {
     JsonObject fija = fijas[IDS_SALIDAS_FIJAS[i]].to<JsonObject>();
     fija["pin"] = s.pin;
     fija["pulso"] = s.pin_pulso;
+    if (pide_pwm(s) != pide_pwm_de_fabrica(s.funcion)) fija[CAMPO_PIDE_PWM] = pide_pwm(s);
   }
   JsonArray extras = documento[CAMPO_EXTRAS].to<JsonArray>();
   for (int i = SALIDAS_FIJAS; i < composicion.cuantas && i < MAX_SALIDAS; i++) {
@@ -317,6 +345,8 @@ std::string serializar_composicion(const Composicion& composicion) {
     extra["pin"] = s.pin;
     extra["pulso"] = s.pin_pulso;
     extra["instalada"] = s.instalada;
+    if (pide_pwm(s) != pide_pwm_de_fabrica(s.funcion)) extra[CAMPO_PIDE_PWM] = pide_pwm(s);
+    if (s.calienta) extra[CAMPO_CALIENTA] = true;
   }
   JsonObject sensores = documento[CAMPO_SENSORES].to<JsonObject>();
   sensores["deposito"] = composicion.pin_deposito;
@@ -374,6 +404,7 @@ bool composicion_desde_texto(const std::string& texto, Composicion& resultado,
         return false;
       }
       if (leida.salidas[i].pin_pulso < 0) leida.salidas[i].pin_pulso = -1;
+      if (!leer_pide_pwm(fija, leida.salidas[i])) return false;
     }
   }
   JsonVariantConst extras = documento[CAMPO_EXTRAS];
@@ -399,6 +430,11 @@ bool composicion_desde_texto(const std::string& texto, Composicion& resultado,
       if (!entero_json(extra["pin"], s.pin)) return false;
       if (!extra["pulso"].isNull() && !entero_json(extra["pulso"], s.pin_pulso)) return false;
       if (s.pin_pulso < 0) s.pin_pulso = -1;
+      if (!leer_pide_pwm(extra, s)) return false;
+      if (!extra[CAMPO_CALIENTA].isNull()) {
+        if (!extra[CAMPO_CALIENTA].is<bool>()) return false;
+        s.calienta = extra[CAMPO_CALIENTA].as<bool>();
+      }
       leida.salidas[leida.cuantas++] = s;
     }
   }
@@ -514,12 +550,23 @@ void combinar_salida(SalidaConfigurada& s, int indice, bool nueva, JsonObjectCon
       }
     } else if (nombre == CAMPO_INSTALADA) {
       leer_bool(valor, ruta, s.instalada, errores);
+    } else if (nombre == CAMPO_PIDE_PWM) {
+      bool pide = false;
+      leer_bool(valor, ruta, pide, errores);
+      s.pide_pwm = pide ? 1 : 0;
+    } else if (nombre == CAMPO_CALIENTA) {
+      leer_bool(valor, ruta, s.calienta, errores);
     } else {
       errores.push_back({ruta, "campo desconocido"});
     }
   }
   if (nueva && !hay_funcion) errores.push_back({campo + "." + CAMPO_FUNCION, "falta"});
   if (nueva && !hay_pin) errores.push_back({campo + "." + CAMPO_PIN, "falta"});
+  // Al final: en una salida nueva, `funcion` puede venir detrás.
+  if (s.pide_pwm == 1 && !funcion_regulable(s.funcion)) {
+    errores.push_back({campo + "." + CAMPO_PIDE_PWM,
+                       "solo se regulan las salidas de extracción, recirculación y luz"});
+  }
 }
 
 void combinar_sensores(Composicion& c, JsonVariantConst sensores, std::vector<DetalleError>& errores) {
@@ -659,11 +706,7 @@ bool combinar_composicion(const Composicion& actual, uint8_t activas_bajo_actual
   if (errores.size() == antes) {
     aparcar_ausentes(nueva);
     validar_composicion(nueva, errores);
-    if (contar_pwm(nueva, mascara) > MAX_PWM) {
-      errores.push_back({CAMPO_SALIDAS, "como mucho " + std::to_string(MAX_PWM) +
-                                            " salidas regulables por PWM (MOSFET de "
-                                            "extracción activos a nivel alto)"});
-    }
+    validar_canales_pwm(nueva, mascara, errores);
   }
   if (errores.size() != antes) return false;
   composicion = nueva;
@@ -693,6 +736,8 @@ void composicion_a_json(const Composicion& composicion, uint8_t activas_bajo,
         salida[CAMPO_PIN_PULSO] = nullptr;
       }
     }
+    if (funcion_regulable(s.funcion)) salida[CAMPO_PIDE_PWM] = pide_pwm(s);
+    if (s.funcion == Funcion::Luz) salida[CAMPO_CALIENTA] = s.calienta;
   }
   JsonObject sensores = destino[CAMPO_SENSORES].to<JsonObject>();
   sensores["deposito"].to<JsonObject>()[CAMPO_PIN] = composicion.pin_deposito;

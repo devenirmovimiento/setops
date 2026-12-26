@@ -1,29 +1,38 @@
 // Los formularios de «Luz, aire y bomba» de la subsección «Configuración» de una estación
-// (`PUT /api/funciones`): el horario de la luz en hh:mm, la recirculación (cada cuántos minutos
-// y cuántos segundos) y la bomba de rellenado (tiempo máximo, pausa en minutos y llenados al
-// día). Lógica pura, sin React: la usan los formularios, la acción de servidor y los tests.
+// (`PUT /api/funciones`): el horario de la luz en hh:mm con su brillo, su rampa y su corte por
+// temperatura, la recirculación (cada cuántos minutos y cuántos segundos), la bomba de rellenado
+// (tiempo máximo, pausa en minutos y llenados al día) y la potencia de cada ventilador añadido. Lógica pura, sin React: la usan los formularios, la acción de servidor y los tests.
 //
 // Solo se manda lo que la persona ha tocado respecto a lo que vio (como las consignas): un
 // valor que no se ha tocado no se reescribe, aunque no se pueda escribir exacto en el
 // formulario (una pausa de 90 s en minutos).
 
+import { VENTILADOR_POTENCIA_MAXIMA_PCT, VENTILADOR_POTENCIA_MINIMA_PCT, VENTILADOR_POTENCIA_PASO_PCT } from "./api-estacion/ajustes";
 import {
+  HISTERESIS_CORTE_LUZ_C,
   LUZ_TRAMO_MAXIMO_MIN,
   RANGOS_FUNCIONES,
+  RANGOS_LUZ_REGULABLE,
   duracionLuzMin,
   leerHoraMinuto,
   textoMinuto,
+  tieneLuzRegulable,
   validarFunciones,
 } from "./api-estacion/funciones";
-import type { DetalleError, FuncionesEstacion, FuncionesParciales, GrupoFunciones } from "./api-estacion/tipos";
+import { nombreSalida, type DetalleError, type FuncionesEstacion, type FuncionesParciales, type GrupoFunciones } from "./api-estacion/tipos";
 import { duracion } from "./duracion";
 
-export type GrupoFuncion = GrupoFunciones;
-export const GRUPOS_FUNCION: readonly GrupoFuncion[] = ["luz", "recirculacion", "rellenado"];
+/** Un formulario por grupo; `potencias`, solo con la capacidad `potencia_propia`. */
+export type GrupoFuncion = GrupoFunciones | "potencias";
+export const GRUPOS_FUNCION: readonly GrupoFuncion[] = ["luz", "recirculacion", "rellenado", "potencias"];
 
 export interface ValoresLuz {
   encender: string;
   apagar: string;
+  /** Los tres siguientes, solo con la capacidad `luz_regulable`. */
+  brillo?: string;
+  rampa?: string;
+  corte?: string;
 }
 export interface ValoresRecirculacion {
   periodo_min: string;
@@ -39,6 +48,8 @@ export interface ValoresFunciones {
   luz: ValoresLuz;
   recirculacion: ValoresRecirculacion;
   rellenado: ValoresRellenado;
+  /** Por el id de cada ventilador añadido. */
+  potencias: Record<string, string>;
 }
 
 function minutos(s: number): string {
@@ -49,7 +60,13 @@ function minutos(s: number): string {
 /** Los valores del formulario de cada grupo, en texto, desde lo que tiene la estación. */
 export function valoresFuncionesDe(f: FuncionesEstacion): ValoresFunciones {
   return {
-    luz: { encender: textoMinuto(f.luz.encender_min), apagar: textoMinuto(f.luz.apagar_min) },
+    luz: {
+      encender: textoMinuto(f.luz.encender_min),
+      apagar: textoMinuto(f.luz.apagar_min),
+      ...(tieneLuzRegulable(f)
+        ? { brillo: String(f.luz.brillo_pct), rampa: String(f.luz.rampa_min), corte: String(f.luz.corte_c) }
+        : {}),
+    },
     recirculacion: {
       periodo_min: minutos(f.recirculacion.periodo_s),
       duracion_s: String(f.recirculacion.duracion_s),
@@ -60,6 +77,7 @@ export function valoresFuncionesDe(f: FuncionesEstacion): ValoresFunciones {
       pausa_min: minutos(f.rellenado.pausa_s),
       dia_max: String(f.rellenado.rellenados_dia_max),
     },
+    potencias: Object.fromEntries(Object.entries(f.potencias ?? {}).map(([id, pct]) => [id, String(pct)])),
   };
 }
 
@@ -67,6 +85,9 @@ export function valoresFuncionesDe(f: FuncionesEstacion): ValoresFunciones {
 export const ETIQUETAS_FUNCIONES: Record<string, string> = {
   "luz.encender_min": "Enciende a las",
   "luz.apagar_min": "Apaga a las",
+  "luz.brillo_pct": "Brillo",
+  "luz.rampa_min": "Amanecer y atardecer",
+  "luz.corte_c": "Se apaga por encima de",
   "recirculacion.periodo_s": "Cada",
   "recirculacion.duracion_s": "Durante",
   "recirculacion.con_niebla": "También mientras nebuliza",
@@ -77,7 +98,8 @@ export const ETIQUETAS_FUNCIONES: Record<string, string> = {
 
 /** El motivo de la estación (o de la validación espejo) dicho para la persona. */
 export function mensajeDeDetalleFunciones(d: DetalleError): string {
-  const etiqueta = ETIQUETAS_FUNCIONES[d.campo];
+  const etiqueta =
+    ETIQUETAS_FUNCIONES[d.campo] ?? (d.campo.startsWith("potencias.") ? nombreSalida(d.campo.slice("potencias.".length)) : undefined);
   let motivo = d.motivo;
   const maxVentilador = /^no puede pasar de tiempos_maximos\.ventilador_s \((\d+)\)$/.exec(motivo);
   if (maxVentilador) {
@@ -135,6 +157,23 @@ export function leerGrupoFunciones(
       if (m === null) errores.push({ campo: `luz.${campo}`, motivo: "escribe una hora como 08:00" });
       else cambio[campo] = m;
     }
+    if (tieneLuzRegulable(vistos)) {
+      for (const [k, campo] of [
+        ["brillo", "brillo_pct"],
+        ["rampa", "rampa_min"],
+        ["corte", "corte_c"],
+      ] as const) {
+        if (typeof v[k] !== "string" || !tocado(k)) continue;
+        const n = entero(v[k], `luz.${campo}`, errores);
+        if (n !== null) cambio[campo] = n;
+      }
+    }
+  } else if (grupo === "potencias") {
+    for (const id of Object.keys(vistos.potencias ?? {})) {
+      if (typeof v[id] !== "string" || !tocado(id)) continue;
+      const n = entero(v[id], `potencias.${id}`, errores);
+      if (n !== null) cambio[id] = n;
+    }
   } else if (grupo === "recirculacion") {
     if (tocado("periodo_min")) {
       const s = entero(String(v.periodo_min), "recirculacion.periodo_s", errores, 60);
@@ -162,10 +201,20 @@ export function leerGrupoFunciones(
   if (errores.length > 0) return { ok: false, detalles: errores };
 
   const funciones: FuncionesEstacion = structuredClone(vistos);
-  Object.assign(funciones[grupo], cambio);
+  if (grupo === "potencias") funciones.potencias = { ...funciones.potencias, ...(cambio as Record<string, number>) };
+  else Object.assign(funciones[grupo], cambio);
   const invalidos = validarFunciones(funciones, maxVentilador_s).filter((d) => d.campo.startsWith(`${grupo}.`));
   if (invalidos.length > 0) return { ok: false, detalles: invalidos };
   return { ok: true, cambio: Object.keys(cambio).length > 0 ? ({ [grupo]: cambio } as FuncionesParciales) : {}, funciones };
+}
+
+/** «al 60 %, con 30 min de amanecer y atardecer»; `null` si la luz va siempre a tope y sin rampa. */
+export function resumenBrillo(luz: FuncionesEstacion["luz"]): string | null {
+  const partes = [
+    ...(luz.brillo_pct !== undefined && luz.brillo_pct < 100 ? [`al ${luz.brillo_pct} %`] : []),
+    ...(luz.rampa_min ? [`con ${duracion(luz.rampa_min * 60)} de amanecer y atardecer`] : []),
+  ];
+  return partes.length > 0 ? partes.join(", ") : null;
 }
 
 /** «de 08:00 a 20:00 (12 h)», con el aviso si el tramo cruza la medianoche. */
@@ -182,5 +231,9 @@ export const AYUDAS_FUNCIONES = {
   duracion: `De ${RANGOS_FUNCIONES.recirculacion.duracion_s[0]} a ${RANGOS_FUNCIONES.recirculacion.duracion_s[1]} s, menos que el periodo y que el máximo del ventilador.`,
   max: `De ${RANGOS_FUNCIONES.rellenado.max_s[0]} a ${RANGOS_FUNCIONES.rellenado.max_s[1]} s.`,
   pausa: `De ${RANGOS_FUNCIONES.rellenado.pausa_s[0] / 60} a ${RANGOS_FUNCIONES.rellenado.pausa_s[1] / 60} min.`,
+  brillo: `De ${RANGOS_LUZ_REGULABLE.brillo_pct[0]} a ${RANGOS_LUZ_REGULABLE.brillo_pct[1]} %. Solo en las luces reguladas por PWM; las demás van a tope.`,
+  rampa: `De 0 (sin rampa) a ${RANGOS_LUZ_REGULABLE.rampa_min[1]} min, dentro del horario: sube al encender y baja antes de apagar.`,
+  corte: `De ${RANGOS_LUZ_REGULABLE.corte_c[0]} a ${RANGOS_LUZ_REGULABLE.corte_c[1]} °C, que es el tope. Vuelve sola ${HISTERESIS_CORTE_LUZ_C} °C por debajo.`,
+  potencia: `De ${VENTILADOR_POTENCIA_MINIMA_PCT} a ${VENTILADOR_POTENCIA_MAXIMA_PCT} %, de ${VENTILADOR_POTENCIA_PASO_PCT} en ${VENTILADOR_POTENCIA_PASO_PCT}.`,
   dia: `De ${RANGOS_FUNCIONES.rellenado.rellenados_dia_max[0]} a ${RANGOS_FUNCIONES.rellenado.rellenados_dia_max[1]}.`,
 } as const;

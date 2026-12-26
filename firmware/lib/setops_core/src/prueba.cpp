@@ -54,8 +54,8 @@ bool prueba_valida(Actuador actuador, uint32_t duracion_s, uint32_t repeticiones
   return prueba_valida_hasta(prueba_maxima_s(actuador), duracion_s, repeticiones);
 }
 
-bool prueba_valida(Funcion funcion, uint32_t duracion_s, uint32_t repeticiones) {
-  return prueba_valida_hasta(prueba_maxima_funcion_s(funcion), duracion_s, repeticiones);
+bool prueba_valida(Funcion funcion, uint32_t duracion_s, uint32_t repeticiones, bool calienta) {
+  return prueba_valida_hasta(prueba_maxima_funcion_s(funcion, calienta), duracion_s, repeticiones);
 }
 
 ResultadoPrueba PruebaSalidas::pedir(Actuador actuador, uint32_t duracion_s,
@@ -69,7 +69,8 @@ ResultadoPrueba PruebaSalidas::pedir(Actuador actuador, uint32_t duracion_s,
 
 ResultadoPrueba PruebaSalidas::pedir(Actuador actuador, Funcion funcion, uint32_t duracion_s,
                                      uint32_t repeticiones, uint64_t ahora_ms,
-                                     const EstadoActuador& estado, bool en_pausa) {
+                                     const EstadoActuador& estado, bool en_pausa,
+                                     bool calienta) {
   if (actuador_de_indice(indice_de(actuador)) == Actuador::Ninguno) {
     return ResultadoPrueba::Invalida;
   }
@@ -77,7 +78,7 @@ ResultadoPrueba PruebaSalidas::pedir(Actuador actuador, Funcion funcion, uint32_
   if (es_fija(actuador) && FUNCIONES_FIJAS[indice_de(actuador)] != funcion) {
     return ResultadoPrueba::Invalida;
   }
-  if (!prueba_valida(funcion, duracion_s, repeticiones)) return ResultadoPrueba::Invalida;
+  if (!prueba_valida(funcion, duracion_s, repeticiones, calienta)) return ResultadoPrueba::Invalida;
   if (activa(ahora_ms)) return ResultadoPrueba::EnCurso;
   if (!estado.instalado) return ResultadoPrueba::NoInstalado;
   if (en_pausa) return ResultadoPrueba::EnPausa;

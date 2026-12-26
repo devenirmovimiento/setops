@@ -79,7 +79,8 @@ setops::LazoControl lazo;
 // queda apagada hasta el siguiente sondeo.
 setops::RelojPared hora;
 uint32_t ultima_copia_hora_ms = 0;
-// Parámetros de la luz, la recirculación y la bomba de rellenado (GET y PUT /api/funciones).
+// Parámetros de la luz, la recirculación, la bomba de rellenado y la potencia de cada ventilador
+// añadido (GET y PUT /api/funciones).
 // Se leen de la NVS en setup(); el lazo los lee en cada ciclo.
 setops::Funciones funciones;
 // Lo último que quedó guardado de la bomba de rellenado (clave `rell_bloq`): cuando el lazo
@@ -186,8 +187,6 @@ void controlar(uint32_t ahora_ms) {
   // Con la salida en relé no hay PWM: el estado dice el 100 % que gira de verdad.
   entradas.ventilador_potencia_pct =
       salidas::ventilador_regulable() ? ajustes.ventilador_potencia_pct : 100;
-  // Las de extracción añadidas que se regulan giran a la misma potencia (control.h).
-  entradas.extraccion_potencia_pct = ajustes.ventilador_potencia_pct;
   entradas.autoajuste_rafaga = ajustes.atomizadores_autoajuste;
   // La ráfaga y el reposo de la niebla son de la caja: los mismos de día y de noche.
   entradas.atomizadores_rafaga_s = ajustes.atomizadores_rafaga_s;
@@ -212,6 +211,7 @@ void controlar(uint32_t ahora_ms) {
   entradas.agua_confirmada = deposito.agua_confirmada();
   entradas.hora_valida = hora.valida();
   entradas.minuto_del_dia = hora.minuto_del_dia(entradas.ahora_s);
+  entradas.segundo_del_minuto = hora.segundo_del_minuto(entradas.ahora_s);
   entradas.funciones = funciones;
   const setops::SalidasControl& salidas_lazo = lazo.actualizar(entradas, consignas);
   // La bomba de rellenado que empieza a llenar o se bloquea lo deja guardado antes de que
@@ -535,6 +535,7 @@ void setup() {
       extras[cuantas].funcion = montada.salidas[i].funcion;
       extras[cuantas].instalada = montada.salidas[i].instalada;
       extras[cuantas].regulable = salidas::regulable(i);
+      extras[cuantas].calienta = montada.salidas[i].calienta;
       if (montada.salidas[i].funcion == setops::Funcion::Rellenado && montada.salidas[i].instalada) {
         hay_rellenado = true;
       }
@@ -558,6 +559,14 @@ void setup() {
   setops::RafagaAntigua rafaga_antigua;
   consignas = almacen::leer_consignas(&rafaga_antigua);
   funciones = almacen::leer_funciones();
+  // Cada ventilador añadido, con su potencia; la primera vez, la única que había para todos. Con
+  // una composición que no se entiende no se toca: faltarían los suyos y se perdería la que tienen.
+  if (!composicion_invalida &&
+      setops::ajustar_potencias(salidas::composicion(), ajustes_arranque.ventilador_potencia_pct,
+                                funciones) &&
+      !almacen::guardar_funciones(funciones)) {
+    Serial.println("[nvs] No se pudo guardar la potencia de cada ventilador");
+  }
   // La bomba de rellenado bloqueada sigue bloqueada, y la que se quedó llenando se bloquea: lo
   // que quede de esto se guarda en el primer ciclo, antes de tocar ningún pin.
   rellenado_guardado = almacen::leer_rellenado();

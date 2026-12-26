@@ -97,6 +97,8 @@ export interface Entradas {
    */
   potenciaVentilador?: number;
   calentador: boolean;
+  /** Lo que calientan las luces encendidas, en °C por segundo (0 si no se dice). */
+  calorLuces_c_s?: number;
   puertaAbierta: boolean;
   produccionCo2_ppm_s: number;
   ambiente: Ambiente;
@@ -168,7 +170,7 @@ export function pasoRealista(aire: Aire, e: Entradas, dt: number): Aire {
   const temperatura =
     aire.temperatura_c +
     (e.ambiente.temperatura_c - aire.temperatura_c) * (1 - Math.exp(-calor * dt)) +
-    (e.calentador ? CALENTADOR_C_POR_S * dt : 0);
+    ((e.calentador ? CALENTADOR_C_POR_S : 0) + (e.calorLuces_c_s ?? 0)) * dt;
 
   const saturacion = saturacion_g_m3(temperatura);
   const humedad = saturacion > 0 ? (100 * Math.max(0, vapor)) / saturacion : 0;

@@ -1,6 +1,6 @@
 // npm run simulador -- [--estaciones 2] [--nombre caja1] [--puerto 8081]
 //                      [--sin-calentador] [--fallo sht45|scd40] [--bus CODIGO] [--sin-agua] [--sin-rafagas] [--sin-nombre] [--sin-placa] [--sin-correccion]
-//                      [--sin-composicion] [--sin-salidas-extra] [--sin-hora] [--sin-manual] [--sin-autoajuste] [--sin-diagnostico-red] [--sin-ciclo] [--sin-correccion-sustrato] [--sin-rafagas-caja] [--sin-cambiar-clave] [--sin-piezas-ausentes] [--sin-lazos-apagables] [--sin-maximos-clima] [--sin-atomizadores] [--sin-ventilador] [--sin-scd40] [--salida-extra ID:FUNCION:PIN]
+//                      [--sin-composicion] [--sin-salidas-extra] [--sin-hora] [--sin-manual] [--sin-autoajuste] [--sin-diagnostico-red] [--sin-ciclo] [--sin-correccion-sustrato] [--sin-rafagas-caja] [--sin-cambiar-clave] [--sin-piezas-ausentes] [--sin-lazos-apagables] [--sin-maximos-clima] [--sin-luz-regulable] [--sin-atomizadores] [--sin-ventilador] [--sin-scd40] [--salida-extra ID:FUNCION:PIN]
 //                      [--flotador-roto]
 //                      [--sensor-deposito] [--sin-deposito] [--sonda-sustrato] [--sin-ventilador-pwm]
 //                      [--reles] [--sin-polaridad]
@@ -137,6 +137,11 @@ Uso: npm run simulador -- [opciones]
                       Imita un firmware anterior al 0.33.0: sin la capacidad «maximos_clima».
                       Las consignas no traen «humedad.maxima_pct» ni «temperatura.maxima_c»
                       (con ellos, 422). También lo hace --sin-lazos-apagables.
+  --sin-luz-regulable
+                      Imita un firmware anterior al 0.34.0: sin las capacidades «luz_regulable»
+                      ni «potencia_propia». La luz va todo o nada, sin brillo, rampa ni corte por
+                      temperatura, y los ventiladores añadidos giran a la potencia del de siempre.
+                      También lo hace --sin-maximos-clima.
   --sin-atomizadores  La primera estación arranca sin los dos atomizadores de siempre (si no
                       tiene otra composición guardada): «instalada: false», motivo
                       «no_instalado», sus GPIO 25 y 26 libres, y sin ráfagas ni autoajuste
@@ -255,6 +260,7 @@ const { values } = parseArgs({
     "sin-piezas-ausentes": { type: "boolean", default: false },
     "sin-lazos-apagables": { type: "boolean", default: false },
     "sin-maximos-clima": { type: "boolean", default: false },
+    "sin-luz-regulable": { type: "boolean", default: false },
     "sin-atomizadores": { type: "boolean", default: false },
     "sin-ventilador": { type: "boolean", default: false },
     "sin-scd40": { type: "boolean", default: false },
@@ -449,6 +455,7 @@ for (const [i, nombre] of conjunto ? [] : nombres.entries()) {
     sinPiezasAusentes: values["sin-piezas-ausentes"],
     sinLazosApagables: values["sin-lazos-apagables"],
     sinMaximosClima: values["sin-maximos-clima"],
+    sinLuzRegulable: values["sin-luz-regulable"],
     // Lo que no lleva la primera caja, como --sin-calentador y --salida-extra.
     ...(i === 0
       ? { sinAtomizadores: values["sin-atomizadores"], sinVentilador: values["sin-ventilador"], sinScd40: values["sin-scd40"] }

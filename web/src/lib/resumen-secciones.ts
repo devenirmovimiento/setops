@@ -77,7 +77,7 @@ function resumenFunciones({ estacion, funciones }: DatosResumen): string {
     return enumerar([luz ? "horario de la luz" : null, aire ? "recirculación" : null, bomba ? "bomba de rellenado" : null].filter((x): x is string => x !== null));
   }
   const partes: string[] = [];
-  if (luz) partes.push(`luz de ${textoMinuto(funciones.luz.encender_min)} a ${textoMinuto(funciones.luz.apagar_min)}`);
+  if (luz) partes.push(`luz de ${textoMinuto(funciones.luz.encender_min)} a ${textoMinuto(funciones.luz.apagar_min)}${funciones.luz.brillo_pct !== undefined && funciones.luz.brillo_pct < 100 ? ` al ${funciones.luz.brillo_pct} %` : ""}`);
   if (aire) partes.push(`aire ${funciones.recirculacion.duracion_s} s cada ${numero(funciones.recirculacion.periodo_s / 60)} min`);
   if (bomba) {
     const n = funciones.rellenado.rellenados_dia_max;

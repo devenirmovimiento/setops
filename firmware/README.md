@@ -439,7 +439,9 @@ motivos, en [docs/api.md](../docs/api.md)):
   renovación no cambian, y `actuadores.ventilador.potencia_pct` de `/api/estado` dice
   la potencia real. Solo hay PWM si el conmutador de la salida es un MOSFET activo a
   nivel alto (composición, más abajo); con un relé, un SSR o sin declarar es una salida
-  digital y gira al 100 %.
+  digital y gira al 100 %. Desde el 0.34.0 ese ajuste es solo el del ventilador de siempre:
+  cada ventilador añadido tiene su potencia en `potencias` de `/api/funciones`
+  (`ajustar_potencias()` les copia la que había en el primer arranque).
 - **Polaridad de las salidas**: qué salidas se activan con el pin a nivel bajo es el
   ajuste `salidas_activas_bajo`, guardado en su propia clave de la NVS (`sal_bajo`).
   `setup()` lo lee antes que nada y configura cada pin ya apagado con su nivel
@@ -613,7 +615,9 @@ qué pin va, y en qué pines van el flotador, la sonda del sustrato y el bus I²
 - **Pines**: `lib/setops_core/src/pines.*` tiene la tabla de la DevKit de 38 pines. Nada
   en los reservados (0, 1, 2, 3, 5, 6–11, 12, 15) ni en los de solo entrada (34–39, sin
   resistencias internas), y ningún pin dos veces. Como mucho cuatro salidas regulables por
-  PWM (`MAX_PWM`, canales LEDC 0 a 3): las de extracción con un MOSFET activo a nivel alto.
+  PWM (`MAX_PWM`, canales LEDC 0 a 3): las de extracción, recirculación o luz que lo piden
+  (`pide_pwm`; de fábrica, solo las de extracción) con un MOSFET activo a nivel alto. Una quinta se
+  rechaza con `422`; un relé nunca recibe PWM.
 - **Lazo**: cada salida añadida comparte la decisión de su función con las de siempre
   (histéresis, ráfagas, CO₂ y renovación; la renovación cuenta si ventila cualquiera) y
   lleva sus propias salvaguardas: su `GuardaTiempo`, su `VigilanteEfecto` (las que mojan o
@@ -632,7 +636,10 @@ qué pin va, y en qué pines van el flotador, la sonda del sustrato y el bus I²
   se cambian sin reiniciar con `GET`/`PUT /api/funciones`. La luz sigue un horario con la
   hora de pared que pone la web (`PUT /api/hora`, `hora.*`; sin NTP, en RAM con una copia
   `RTC_NOINIT_ATTR` que la restaura tras un reinicio por software, un pánico o el perro
-  guardián, `HoraGuardada` en `hora.h`): sin hora, apagada; en pausa de mantenimiento, encendida; como mucho 20 h seguidas. La recirculación
+  guardián, `HoraGuardada` en `hora.h`): sin hora, apagada; en pausa de mantenimiento, encendida; como mucho 20 h seguidas. Con un MOSFET
+  va a `brillo_pct`, con rampa de amanecer y atardecer (`brillo_luz_pct()`), y **toda luz se apaga
+  por encima de `corte_c`** (35 °C de tope fijo) hasta bajar 2 °C; una declarada `calienta`, también
+  con el SHT45 caído (0.34.0). La recirculación
   va por ciclos y con la niebla, sin sensores. La bomba (`rellenado.*`) para con 2 s de agua
   en el flotador (`NivelDeposito::agua_confirmada()`) o al agotar su máximo, y se **bloquea**
   (guardado en la NVS, clave `rell_bloq`) si agota el máximo sin agua, si pasa del límite

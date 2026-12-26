@@ -6,7 +6,7 @@
 //
 // De dónde sale cada cifra:
 // - El histórico guarda, por minuto, la fracción de los sondeos en que cada salida estaba
-//   encendida (`<salida>_on`, 0–1) y, del ventilador, esa fracción por la potencia del PWM
+//   encendida (`<salida>_on`, 0–1) y, de las que dicen su potencia, esa fracción por la del PWM
 //   (`ventilador_carga`). Lo que la retención ya borró queda en las medias de cada hora
 //   (`lecturas_hora`), que dan el tiempo pero no los encendidos.
 // - Los encendidos se cuentan por minuto, como en las franjas de las gráficas
@@ -20,10 +20,10 @@
 //   cada atomizador. Todo es una estimación y se presenta con su dato de partida.
 // - Las salidas añadidas (capacidad `salidas_extra`) cuentan igual, con su id: su actividad
 //   sale de `actividad_salidas` y lo que hacen, de su función (`humedad` lleva agua como los
-//   atomizadores; las de renovación con PWM gastan según su carga, como el ventilador). Las
+//   atomizadores; los ventiladores y la luz con PWM gastan según su carga, como el ventilador). Las
 //   cuatro de siempre están siempre; las añadidas, solo si tienen algún dato.
 
-import { funcionDe } from "./api-estacion/composicion";
+import { funcionDe, funcionRegulable } from "./api-estacion/composicion";
 import { IDS_ACTUADOR, esIdFijo, nombreSalida, type FuncionSalida, type IdActuador } from "./api-estacion/tipos";
 import { duracion } from "./duracion";
 import { instanteLocal, partesLocales } from "./zona-horaria";
@@ -112,7 +112,7 @@ export interface FilaActividad {
   /** Carga media del ventilador (encendido × potencia del PWM, 0–1) y en cuántos minutos se guardó. */
   carga: number | null;
   cargaN: number;
-  /** Lo mismo de las salidas añadidas que dicen su potencia (las de renovación), por id. */
+  /** Lo mismo de las salidas añadidas que dicen su potencia (los ventiladores y, desde el firmware 0.34.0, la luz), por id. */
   cargas?: Record<string, { media: number | null; n: number }>;
   /** La función de cada salida añadida de la fila, por id (`null` si no se sabía). */
   funciones?: Record<string, FuncionSalida | null>;
@@ -161,7 +161,7 @@ export interface CifrasSalida {
   encendidos_parcial: boolean;
   /** Duración media de cada encendido (de las filas por minuto); `null` sin encendidos. */
   media_s: number | null;
-  /** Segundos equivalentes a plena potencia (el ventilador con PWM); igual a `encendido_s` en las demás. */
+  /** Segundos equivalentes a plena potencia (los ventiladores y la luz con PWM); igual a `encendido_s` en las demás. */
   carga_s: number;
   /** Segundos en que su variable la pedía (ver `FilaActividad.pide`). */
   pedido_s: number;
@@ -639,7 +639,22 @@ export function textoTiempo(s: number): string {
 }
 
 /**
- * «a 24 W», «a 24 W a plena potencia» (ventilador y extracción con PWM) o «a 300 ml/h»: el
+ * Potencia media con la salida encendida, 0–1: la de un ventilador o el brillo de una luz
+ * regulados por PWM. `null` si no estuvo encendida; 1 si va todo o nada.
+ */
+export function potenciaMedia(c: Pick<CifrasSalida, "encendido_s" | "carga_s">): number | null {
+  return c.encendido_s > 0 ? Math.min(1, c.carga_s / c.encendido_s) : null;
+}
+
+/** Si en algún momento del periodo fue por debajo del 100 %: entonces se enseña su potencia media. */
+export function vaRegulada(c: Pick<CifrasSalida, "encendido_s" | "carga_s">): boolean {
+  const media = potenciaMedia(c);
+  // Medio punto: el redondeo de las fracciones guardadas no es regular.
+  return media !== null && media < 0.995;
+}
+
+/**
+ * «a 24 W», «a 24 W a plena potencia» (ventiladores y luz con PWM) o «a 300 ml/h»: el
  * dato del que sale una estimación.
  */
 export function datoDePartida(
@@ -650,7 +665,7 @@ export function datoDePartida(
 ): string | null {
   if (que === "energia") {
     if (consumo.potencia_w === null) return null;
-    const pwm = id === "ventilador" || (!esIdFijo(id) && funcion === "extraccion");
+    const pwm = id === "ventilador" || (!esIdFijo(id) && funcionRegulable(funcion ?? null));
     return `a ${numero(consumo.potencia_w, consumo.potencia_w % 1 === 0 ? 0 : 1)} W${pwm ? " a plena potencia, proporcional a la del PWM" : ""}`;
   }
   if (consumo.caudal_ml_h === null || !esAtomizador(id, funcion)) return null;

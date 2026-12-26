@@ -10,6 +10,18 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
 
 ## Sin publicar
 
+- (firmware 0.34.0 y web) **Brillo de la luz con amanecer gradual, corte por temperatura y una
+  potencia por ventilador.** Una luz con MOSFET puede ir a un brillo fijo y encenderse y apagarse
+  poco a poco; con un relé sigue siendo todo o nada, nunca recibe PWM. **Toda luz se apaga si la caja
+  pasa de una temperatura** (35 °C de fábrica y como tope fijo) y vuelve sola 2 °C por debajo; la que
+  se declara «foco que calienta» se apaga también si falla el SHT45. Cada ventilador añadido tiene su
+  potencia, que empieza en la que había para todos, y la recirculación también se puede regular. La
+  placa regula 4 salidas como mucho: en «Placa y composición» se elige cuáles, y si se piden más dice
+  cuáles sobran. La web lo ajusta en «Configuración», dice en «Ahora» el brillo y por qué se ha
+  apagado, avisa si el corte dura (`luz_cortada`, `SETOPS_ALERTA_LUZ_CORTADA_MIN`, 10 min) y enseña el
+  brillo medio por día en la actividad. Con un firmware anterior se conservan la composición y los
+  horarios, pero la luz va al 100 % y ninguna temperatura la apaga. El simulador lo imita
+  (`--sin-luz-regulable` para un firmware anterior) y su luz calienta la caja.
 - (firmware 0.33.0) **La compilación vigila que el firmware quepa.** `pio run` dice siempre cuánto
   ocupa el binario en su partición de aplicación, avisa pasado el 80 % y falla pasado el 90 %. No
   cambia nada en la placa. Tamaño: 1 318 512 bytes de 1 966 080 (67,1 %).

@@ -239,7 +239,7 @@ La caja base más una sonda DS18B20 clavada en el sustrato: datos en el GPIO 4, 
 
 ## Con relés KY-019
 
-La caja con calentador, pero con un módulo de relé KY-019 en cada salida en lugar de un MOSFET, como las cajas del proyecto: S al GPIO (nivel alto = encendido), + al 5V de la placa, − a masa y la carga entre COM y NO. Un relé no se regula por PWM: el ventilador gira siempre al 100 %.
+La caja con calentador, pero con un módulo de relé KY-019 en cada salida en lugar de un MOSFET, como las cajas del proyecto: S al GPIO (nivel alto = encendido), + al 5V de la placa, − a masa y la carga entre COM y NO. Un relé no se regula por PWM: el ventilador y la luz van siempre al 100 %.
 
 ![Esquema de conexión: caja con calentador y relés KY-019 en las cuatro salidas](con-reles-ky019.svg)
 

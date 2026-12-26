@@ -95,7 +95,16 @@ struct SalidaConfigurada {
   // instalarla. El del calentador es copia del ajuste `calentador_instalado`. Una añadida no
   // instalada sigue reservando su pin (para liberarlo, se quita).
   bool instalada = true;
+  // Pide uno de los MAX_PWM canales PWM: 1 sí, 0 no, -1 sin decir (lo de fábrica de su función).
+  // Se lee con pide_pwm(). Solo cuenta en una función regulable (funcion.h) y con un conmutador
+  // que lo admite (admite_pwm()): un relé no recibe PWM nunca, lo pida o no.
+  int8_t pide_pwm = -1;
+  // Solo las de luz: un foco que calienta la caja. Con el SHT45 caído se apaga (control.h).
+  bool calienta = false;
 };
+
+// Si la salida pide PWM, dicho por la persona o por lo de fábrica de su función.
+bool pide_pwm(const SalidaConfigurada& salida);
 
 bool operator==(const SalidaConfigurada& a, const SalidaConfigurada& b);
 inline bool operator!=(const SalidaConfigurada& a, const SalidaConfigurada& b) {
@@ -144,7 +153,7 @@ int indice_salida(const Composicion& composicion, const std::string& id);
 // Si la salida `i` se activa con el pin a nivel bajo: la de las cuatro de siempre según la
 // máscara `sal_bajo`, la añadida según la composición.
 bool salida_activa_bajo(const Composicion& composicion, uint8_t activas_bajo, int i);
-// Si la salida `i` se regula por PWM: de extracción y con un conmutador que lo admite. Como
+// Si la salida `i` se regula por PWM: lo pide y tiene un conmutador que lo admite. Como
 // mucho MAX_PWM (validar_composicion); si con la polaridad hubiera más, las de detrás van
 // todo o nada (src/salidas.cpp).
 bool salida_con_pwm(const Composicion& composicion, uint8_t activas_bajo, int i);
@@ -185,7 +194,9 @@ ComposicionArranque composicion_de_arranque(bool hay_guardada, const std::string
 // "activo_bajo":...,"pin":...,"pulso":...,"instalada":...}],"sensores":{"deposito":32,
 // "sustrato":4,"sda":21,"scl":22},"ausentes":["atomizador_a","scd40"]}. `conmutadores` es la
 // forma del 0.21.0 sin pines; `ausentes` (0.31.0) solo va si falta algo, y un firmware
-// anterior no lo lee: da todo por instalado.
+// anterior no lo lee: da todo por instalado. `pide_pwm` (en `fijas.ventilador` y en `extras`) y
+// `calienta` (en `extras`), del 0.34.0, solo van si no son lo de fábrica; un firmware anterior
+// tampoco los lee: regula la extracción y la luz va todo o nada, solo por su horario.
 std::string serializar_composicion(const Composicion& composicion);
 // Lee la de la NVS. Tolerante con lo que no conoce de nivel superior (claves de un firmware
 // posterior se ignoran) y con lo que falta (los pines que no estén, los de `fabrica`); false,

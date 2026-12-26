@@ -62,6 +62,11 @@ int RelojPared::minuto_del_dia(uint32_t ahora_s) const {
   return static_cast<int>(segundo_del_dia / 60);
 }
 
+int RelojPared::segundo_del_minuto(uint32_t ahora_s) const {
+  // El desfase va en minutos enteros: no cambia el segundo.
+  return hay_ ? static_cast<int>(((epoch_s(ahora_s) % 60) + 60) % 60) : 0;
+}
+
 uint32_t crc32_ieee(const void* datos, size_t longitud) {
   const uint8_t* bytes = static_cast<const uint8_t*>(datos);
   uint32_t crc = 0xFFFFFFFFu;
