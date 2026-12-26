@@ -29,6 +29,7 @@ export function valoresOrigen(
     return {
       ...SIN_ORIGEN_FORMULARIO,
       tipo: "lote",
+      relacion: relacionDeTipo(c.tipo, c.origen_relacion ?? "inoculo"),
       proveedor: c.lote_proveedor,
       referencia: c.lote_referencia,
       fecha: c.lote_fecha === null ? "" : fecha(c.lote_fecha),

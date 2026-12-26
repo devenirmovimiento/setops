@@ -18,8 +18,16 @@ publica: [docs/publicar.md](docs/publicar.md).
   dice en «Ahora» por qué ventila, dibuja el máximo en la franja y en las gráficas, lo admite en
   las reglas («por encima de su máximo») y lo añade al CSV en dos columnas al final. De fábrica no
   hay máximos: nada cambia hasta que se ponen. Al volver al 0.32.0 se conservan las demás
-  consignas. La migración 58 se aplica sola. El simulador lo imita, con el aire de fuera a elegir
+  consignas. La migración 59 se aplica sola. El simulador lo imita, con el aire de fuera a elegir
   (`--exterior 98,30`).
+- (web) **El asistente para empezar un cultivo se adapta a lo que cultivas.** Empieza por el tipo
+  (setas, plantas, brotes o propagación) y de él salen las especies, las recetas y lo que pregunta
+  «Con qué»: sustrato, peso e inóculo; medio, número de plantas y si son de semilla, esqueje o
+  trasplante; gramos de semilla por bandeja y bandejas; o planta madre y esquejes. Si la receta pide
+  algo que la caja no lleva (calor sin calentador, luz sin salida de luz), lo dice y deja seguir. De
+  una planta comprada se guarda si era semilla, esqueje o plantón. Al escribir una receta para una
+  especie se proponen las tareas de cada fase con las palabras de su tipo. `cultivos.csv` añade
+  `semilla_g` al final. La migración 58 se aplica sola.
 - (web) **Una caja sin sonda del sustrato ya no sale con su línea vacía en «Gráficas».** Como con
   el CO₂: si la caja no lleva el sensor y no hay datos de cuando lo llevara, no aparece en esa
   gráfica, y si no lo lleva ninguna, lo dice. Por dentro, todas las magnitudes salen ahora de un

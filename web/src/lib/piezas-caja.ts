@@ -66,12 +66,28 @@ export type FotoConPiezas = Record<string, Record<string, string | number | bool
  */
 export function piezasDeFoto(foto: FotoConPiezas | null | undefined): PiezasCaja {
   if (!foto) return { ...PIEZAS_COMPLETAS };
+  return piezasDeLaCaja({ actuadores: actuadoresDeFoto(foto), sensores: { scd40: { instalado: foto.scd40?.instalado !== false } } });
+}
+
+/** Las salidas de una foto, con la forma en la que las dice el estado. */
+function actuadoresDeFoto(foto: FotoConPiezas): NonNullable<EstadoConPiezas["actuadores"]> {
   const actuadores: NonNullable<EstadoConPiezas["actuadores"]> = {};
   for (const [id, f] of Object.entries(foto)) {
     if (!f || typeof f.instalada !== "boolean") continue;
     actuadores[id] = { instalado: f.instalada, ...(typeof f.funcion === "string" ? { funcion: f.funcion as FuncionSalida } : {}) };
   }
-  return piezasDeLaCaja({ actuadores, sensores: { scd40: { instalado: foto.scd40?.instalado !== false } } });
+  return actuadores;
+}
+
+/**
+ * Si la caja lleva alguna salida de luz montada, por su estado o, sin él, por su última foto.
+ * No está en `PiezasCaja` porque la regla es la contraria: la luz no viene de serie, así que lo
+ * que no se ve no está. `null`: no se sabe nada de la caja.
+ */
+export function llevaLuz(estado: EstadoConPiezas | null | undefined, foto?: FotoConPiezas | null): boolean | null {
+  const actuadores = estado?.actuadores ?? (foto ? actuadoresDeFoto(foto) : null);
+  if (!actuadores || Object.keys(actuadores).length === 0) return null;
+  return salidasDe({ actuadores: actuadores as EstadoEstacion["actuadores"] }).some((s) => s.funcion === "luz" && s.instalada);
 }
 
 /** Si la caja lleva sensor de CO₂ según su estado: el atajo de `piezasDeLaCaja(estado).co2`. */

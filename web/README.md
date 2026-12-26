@@ -979,7 +979,7 @@ sus clases en las hojas de `src/app/estilos/componentes/`. No se vuelve a escrib
 | `Explicacion` | `.explicacion`, `.ayuda-plegable`; el «?», `.plegable-ayuda` | El cómo se lee de un bloque (una leyenda, de dónde sale una cifra, por qué está así una salida), con un `resumen` de dos o tres palabras. Tras su «?» en las vistas que pliegan las explicaciones; abierto, sin «?», en las demás. Lo que dice qué es el bloque va fuera, a la vista, en una frase. |
 | `DetallesTecnicos` | `.detalles-tecnicos` (un `Plegable` discreto) | Variables de entorno, rutas y lo que solo necesita quien instala la web: plegado en cualquier vista, nunca en mitad de una página de ajustes. |
 | `NoDisponible` | `.no-disponible` | Lo que la sección haría y ahora no se puede, con el porqué (firmware sin la capacidad, estación que no responde). |
-| `Ilustracion`, `IlustracionEspecie` | `.ilustracion` | Dibujos a línea propios (`ilustracion.tsx`): uno por especie del catálogo, el genérico, el de la caja y tres escenas de estado vacío, con `currentColor` para los dos temas. Decorativos salvo con `titulo`. Tres tamaños: `pequena` (barra y listas, sin los trazos de detalle), `media` (tarjetas) y `grande` (escenas). Una especie nueva del catálogo necesita su dibujo (`tests/ilustraciones.test.ts`). |
+| `Ilustracion`, `IlustracionEspecie` | `.ilustracion` | Dibujos a línea propios (`ilustracion.tsx`): uno por especie del catálogo, el genérico, el de cada tipo de cultivo que no es de setas (`ilustracionDeTipo`), el de la caja y tres escenas de estado vacío, con `currentColor` para los dos temas. Decorativos salvo con `titulo`. Tres tamaños: `pequena` (barra y listas, sin los trazos de detalle), `media` (tarjetas) y `grande` (escenas). Una especie nueva del catálogo necesita su dibujo (`tests/ilustraciones.test.ts`). |
 | `AyudaTermino` (`ayuda-termino.tsx`) | `.termino-ayuda`, `.boton-ayuda`, `.ayuda-desplegada` | El «?» junto a un término o un control (VPD, banda, «manda en la caja», oleada…): un botón que despliega la definición breve del glosario y «Más en el glosario». Ver «Ayuda, glosario y novedades». |
 | `Seccion` | — | `<section id>` con su título, las acciones a la derecha del título, la ayuda (su **explicación**) debajo y su contenido (sus **datos**). Obedece a la vista de la página («Vistas»): con su `id` (o su `clave`) se puede ocultar entera, o solo sus datos o su explicación, y en «Editar vista» pinta sus casillas. Toda sección con título de la web es una `Seccion`: no se escribe `<section><h2>` a mano. Además: `ayudaAbajo` (la leyenda de unas gráficas, debajo de los datos), `tituloSoloLector` (una introducción o un bloque sin título a la vista: en «Editar vista» el título se ve), `idTitulo`, `cabeza="tarjeta"` (el título en la cabecera de una tarjeta, `CabeceraTarjeta`) y `enTarjeta` (la sección entera es una `Tarjeta`). En el panel de una estación el `id` es el de su entrada en `src/lib/secciones-estacion.ts`; `tests/panel-estacion.test.ts` comprueba que cada `<section id>` o `<Seccion id>` está en esa lista. |
 | `Boton`, `BotonEnlace`, `clasesBoton` (`boton.tsx`) | `.boton` + `primario` / `secundario` / `discreto` / `peligro` / `plano`, y `pequeno` | Todo botón, sobre el `Button` de Bardioc salvo `plano` («Componentes de Bardioc»). `Boton` es un `<button>` (sin `type`, el del HTML: `submit` en un formulario); `BotonEnlace`, un enlace con el mismo aspecto (el `Enlace` de la web, o `nativo` para descargas, CSV, la API o fuera de la web; `deshabilitado` lo deja sin `href`). Con la misma `variante` y `tamano`, un `<button>` y un `<a>` miden lo mismo. `icono` va delante del texto; `ocupado` pone `aria-busy` y lo desactiva. `plano` es para el que pinta su propio componente (la «?» de la ayuda, la casilla de una tarea, un nodo del editor de recetas), que pone su hover. `clasesBoton` es para cuando el elemento lo pinta otro (la etiqueta de un selector de archivos). No se escribe `<button>` ni `className="boton…"` a mano: lo comprueba `tests/primitivas-boton-campo.test.ts`. |
@@ -1719,13 +1719,18 @@ botón de comparar (`#comparar`) y el CSV (`#exportar`). Los enlaces al alta des
 páginas se construyen con `enlaceNuevoCultivo` (`src/lib/secciones-cultivo.ts`).
 
 El **asistente** (`/cultivos/nuevo`, `enlaceAsistente`; admite `?estacion=` y `?origen=`)
-da de alta un cultivo en cinco pasos: **Qué** (el tipo de cultivo, una especie del catálogo de ese tipo u «Otra»,
-nombre propuesto «Especie, lote N» e inicio), **Cómo** (receta, primero las de la especie —la
-de serie o la primera propia es la que se propone—, con la vista previa y el calendario de la
-elegida), **Dónde** (caja: las plazas libres, los cultivos que ya hay y si sus consignas casan
+da de alta un cultivo en seis pasos: **Tipo** (setas, plantas, brotes o propagación, con su
+dibujo; un enlace que ya trae tipo, especie o receta se lo salta), **Qué** (una especie del
+catálogo de ese tipo u «Otra», nombre propuesto «Especie, lote N» e inicio), **Cómo** (receta,
+solo las de ese tipo y primero las de la especie —la de serie o la primera propia es la que se
+propone—, con la vista previa y el calendario de la elegida), **Dónde** (caja: las plazas libres, los cultivos que ya hay y si sus consignas casan
 con las de la receta, con la tolerancia de `TOLERANCIA_CONSIGNAS`; si la caja no la va a
-mandar, avisa de que su fase solo se anota; las llenas no se pueden elegir), **Con qué**
-(sustrato y peso, origen o lote, y el gasto de insumos propuesto) y **Resumen** (lo que se va
+mandar, avisa de que su fase solo se anota; las llenas no se pueden elegir; y si la receta pide algo que
+la caja no lleva —calor sin calentador, luz sin salida de luz—, lo explica sin impedir elegirla,
+aquí y en el resumen: `faltasDeCaja`, `src/lib/necesidades-receta.ts`), **Con qué** (en setas,
+sustrato, peso y el inóculo o su lote; en plantas, medio, número de plantas y si salen de semilla,
+esqueje o trasplante; en brotes, gramos de semilla por bandeja y bandejas; en propagación, planta
+madre y esquejes o alvéolos; y el gasto de insumos propuesto) y **Resumen** (lo que se va
 a crear: el cultivo, los cambios de fase con su fecha, las tareas de la fase en curso y las
 consignas que se aplican). El estado vive en la URL: cada paso es un formulario GET que
 lleva lo anterior en campos ocultos, así que funciona sin JavaScript, «Atrás» no pierde
@@ -2297,8 +2302,8 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   `cosechas` (cuántas anotaciones de cosecha), `cosechado_g`, `eficiencia_pct` (vacía
   sin peso de sustrato y en lo que no es una seta), su coste, `tipo`
   (`seta`, `planta`, `brotes` o `propagacion`; ver «Tipo de cultivo») y, al final, `ejemplares`
-  (plantas o bandejas) y lo cosechado contado, `cosechado_unidades`, `cosechado_manojos` y
-  `cosechado_bandejas`. El coste: `coste_insumos`, `coste_energia` (la
+  (plantas o bandejas), lo cosechado contado, `cosechado_unidades`, `cosechado_manojos` y
+  `cosechado_bandejas`, y `semilla_g` (gramos de semilla por bandeja, solo en brotes). El coste: `coste_insumos`, `coste_energia` (la
   estimada, solo con el precio del kWh puesto), `coste_total`, `coste_incompleto` (1 si
   algún gasto no tenía precio) y `coste_por_kg` (vacío sin coste o sin cosechas pesadas),
   con la misma cuenta que el resumen del cultivo (`src/lib/coste-cultivo.ts`). `GET /cultivos/anotaciones.csv` da el diario, cultivo a cultivo
@@ -3184,8 +3189,9 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   cómo se llama cada tipo (`NOMBRES_TIPO`), qué **vocabulario** lleva (`VOCABULARIO`: una seta
   da «oleadas» sobre un «sustrato» con su «inóculo»; una planta y unos brotes, «cortes» sobre
   un «medio de cultivo» desde «semilla»; la propagación, «tandas» desde una «planta madre»; y también
-  cómo se llama en cada uno cada clase de fase, `fases`, qué orígenes ofrece, qué se cuenta de él y
-  en qué unidad se propone contar la cosecha) y
+  cómo se llama en cada uno cada clase de fase, `fases`, qué orígenes ofrece y con qué textos, qué
+  se cuenta de él, en qué unidad se propone contar la cosecha y en qué clases de fase necesita luz,
+  `clasesConLuz`) y
   qué **módulos** le aplican (`MODULOS_TIPO`, `aplicaModulo`): la actividad del micelio y la
   eficiencia biológica son solo de las setas. Las pantallas no escriben esas palabras a mano:
   se las piden al módulo (la página del cultivo y su resumen, el rendimiento, la comparación,
@@ -3231,6 +3237,9 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   **eficiencia biológica** (gramos cosechados por cada 100 g de sustrato), que solo existe en
   setas. En los demás tipos da lo cosechado por día y, si se anotó el **número de plantas o de
   bandejas** (`cultivos.ejemplares`, opcional; no se pregunta en setas), por planta o bandeja.
+  En brotes se puede anotar además la **semilla por bandeja**, en gramos (`cultivos.semilla_g`,
+  migración 58): sale en la ficha y en el informe, y propone el gasto del insumo de semillas si
+  solo hay uno que se pese.
   Una cosecha lleva su **peso**, una **cantidad** con su unidad (`unidades`, `manojos` o
   `bandejas`) o las dos cosas, y al menos una (`src/lib/cosecha.ts`, migración 57). Los gramos
   van siempre en `anotaciones.peso_g`; lo contado, en `cantidad` y `unidad`. Al sumar no se
@@ -5310,6 +5319,8 @@ vuelve a crear; las demás estaciones no se tocan. Mejor usarla con una base apa
 | `src/lib/acciones-rapidas.ts`, `src/app/rapido/`, `src/app/componentes/acciones-rapidas.tsx`, `boton-accion-rapida.tsx`, `navegacion-inferior.tsx` | Acciones rápidas del móvil: qué acciones hay y sobre qué, el cultivo o la caja que ya viene elegido (página de origen o último usado, cookie `setops_rapido`), la página de cada acción, el botón fijo con su hoja y la navegación de abajo con «Más» |
 | `src/lib/reglas.ts`, `src/lib/reglas-formato.ts`, `src/lib/reglas-formulario.ts`, `src/app/reglas/` | Reglas de la persona: condiciones, ámbito y acciones (tarea, aviso, anotar; ninguna de control), el motor que las evalúa tras el recolector, el registro de disparos y el ensayo contra el histórico (`reglas-formato.ts`, sin base de datos: lo usa también el editor), el formulario y las páginas |
 | `src/lib/tareas-receta.ts` | Tareas de las recetas: las plantillas de una fase se crean al entrar el cultivo en ella (al empezarlo, a mano o por el planificador), sin duplicarse, y las de la fase anterior que aún no tocan van a la papelera |
+| `src/lib/tareas-sugeridas.ts` | Las tareas que suelen hacerse en cada clase de fase, con las palabras de cada tipo de cultivo: las llevan las recetas predefinidas y se proponen al escribir una receta para una especie |
+| `src/lib/necesidades-receta.ts` | Lo que una receta pide y una caja no lleva (atomizadores, calentador, ventilador, sensor de CO₂, luz), en frases, para el asistente |
 | `src/lib/calendario.ts`, `src/lib/ical.ts`, `src/lib/calendario-ics.ts`, `src/app/calendario/`, `src/app/api/v1/calendario.ics/` | Calendario: los eventos con fecha de cada fuente, por día de la zona (`calendario.ts`), la página con sus vistas, sus paneles y el arrastre de tareas, y el iCal con su acceso por token (`ical.ts`, `calendario-ics.ts`) |
 | `src/lib/resumen-tareas.ts` | Resumen de la mañana por los canales de alerta: la hora elegida en `/sistema`, una vez al día y solo si hay algo que contar (tareas, cambios de fase, cajas fuera de consigna, depósitos, oleadas) |
 | `src/lib/informes.ts`, `src/app/informes/` | Informe semanal: semanas ISO en la zona, el informe de cada estación, su texto y el planificador que lo envía los lunes |

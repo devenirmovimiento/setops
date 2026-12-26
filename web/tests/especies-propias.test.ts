@@ -367,7 +367,7 @@ describe("empezar un cultivo", () => {
 
   it("enseña las especies del tipo elegido, y «Otra»", async () => {
     guardarEspecie(ALBAHACA, null, db);
-    expect(opciones(await paso({}))).toEqual([...ESPECIES.map((e) => e.clave), "otra"]);
+    expect(opciones(await paso({ paso: "que" }))).toEqual([...ESPECIES.map((e) => e.clave), "otra"]);
     expect(opciones(await paso({ tipo: "planta" }))).toEqual(["propia-1", "otra"]);
     expect(opciones(await paso({ tipo: "brotes" }))).toEqual(["otra"]);
     // Al cambiar de tipo, la que estaba elegida del otro no se queda escrita en «Otra».

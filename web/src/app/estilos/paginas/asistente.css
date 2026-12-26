@@ -149,6 +149,13 @@
   margin-top: var(--espacio-2);
 }
 
+/* Lo que la receta pide y la caja no lleva: una frase por falta, dentro de su opción o en el resumen. */
+.faltas-caja {
+  display: grid;
+  gap: var(--espacio-2);
+  margin: var(--espacio-3) 0;
+}
+
 .vista-previa-asistente {
   padding: var(--espacio-4);
   border: var(--grosor-fino) dashed var(--borde-control);
@@ -161,9 +168,15 @@
   font-size: var(--letra-base);
 }
 
+.origen-relacion {
+  margin-bottom: var(--espacio-3);
+}
+
 /* El origen: sin JavaScript se ven los dos grupos; con :has(), solo el del tipo marcado. */
 .origen-asistente:has(input[name="origen_tipo"][value="cultivo"]:checked) .origen-de-lote,
 .origen-asistente:has(input[name="origen_tipo"][value="lote"]:checked) .origen-de-cultivo,
+.origen-asistente:has(input[name="origen_tipo"][value="lote"]:checked) .origen-relacion[data-solo-cultivo],
+.origen-asistente:has(input[name="origen_tipo"][value=""]:checked) .origen-relacion,
 .origen-asistente:has(input[name="origen_tipo"][value=""]:checked) .origen-de-lote,
 .origen-asistente:has(input[name="origen_tipo"][value=""]:checked) .origen-de-cultivo {
   display: none;

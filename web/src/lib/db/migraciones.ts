@@ -1504,6 +1504,15 @@ export const MIGRACIONES: Migracion[] = [
   },
   {
     id: 58,
+    nombre: "gramos de semilla por bandeja",
+    sql: `
+      -- Cuánta semilla lleva cada bandeja de un cultivo de brotes, en gramos. Las bandejas van
+      -- en ejemplares. Los demás tipos no la llevan, y en lo que ya había no se sabe.
+      ALTER TABLE cultivos ADD COLUMN semilla_g REAL CHECK (semilla_g IS NULL OR semilla_g > 0);
+    `,
+  },
+  {
+    id: 59,
     nombre: "máximos de humedad y temperatura",
     sql: `
       -- Los máximos que ventilan (humedad.maxima_pct y temperatura.maxima_c, capacidad
