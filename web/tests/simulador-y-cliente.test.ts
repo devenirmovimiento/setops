@@ -43,6 +43,19 @@ describe("cliente contra el simulador", () => {
     expect(info).toMatchObject({ nombre: "caja1", mac: macDeNombre("caja1"), api: 1 });
   });
 
+  it("cierra la conexión tras cada respuesta, como el firmware: tras un reinicio no queda ninguna vieja", async () => {
+    let conexiones = 0;
+    sim.servidor.on("connection", () => conexiones++);
+    await cliente.info();
+    await cliente.cambiarConsignas({ humedad: { objetivo_pct: 92 } });
+    await expect(cliente.cambiarConsignas({ humedad: { objetivo_pct: 500 } })).rejects.toMatchObject({ codigo: "consigna_invalida" });
+    await cliente.estado();
+    expect(conexiones).toBe(4);
+    const respuesta = await fetch(`http://127.0.0.1:${sim.puerto}/api/info`);
+    await respuesta.text();
+    expect(respuesta.headers.get("connection")).toBe("close");
+  });
+
   it("lee qué conmuta cada salida, y la ficha de la placa dice lo mismo que usan los pines", async () => {
     const composicion = await cliente.composicion();
     const ficha = await cliente.placa();
