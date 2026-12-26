@@ -6,6 +6,7 @@ import { leerSalidasActivasBajo } from "./ajustes";
 import { esConmutador, idSalidaValido } from "./composicion";
 import { combinarYValidar, parteDeLaCaja } from "./consignas";
 import { CAMPOS_HISTORIAL } from "./historial";
+import { IDS_SONDAS_SUELO, type CalibracionSuelo, type CalibracionesSuelo, type IdSondaSuelo } from "./suelo";
 import { leerRespuestaClave, type RespuestaClave } from "./clave";
 import { esModoManual } from "./manual";
 import { mensajeConNvs } from "./nvs";
@@ -13,7 +14,7 @@ import {
   CAPACIDAD_REGISTRO,
   IDS_ACTUADOR,
   IDS_SENSOR_PLACA,
-  ORIGEN_BH1750,
+  IDS_SENSOR_OPCIONAL,
   TIPOS_FALLO_SENSOR,
   PIN_MAXIMO,
   apiCompatible,
@@ -46,6 +47,7 @@ import {
   type IdActuador,
   type MuestraHistorial,
   type LecturaBh1750,
+  type LecturaSuelo,
   type LecturaSustrato,
   type CambioManual,
   type EstadoAutoajuste,
@@ -446,6 +448,21 @@ export function comprobarEstado(v: unknown): EstadoEstacion {
       };
     }
 
+    // Opcional: solo vienen las sondas de humedad del suelo que lleve la caja (capacidad `suelo`).
+    const suelo: Partial<Record<IdSondaSuelo, LecturaSuelo>> = {};
+    for (const id of IDS_SONDAS_SUELO) {
+      if (!(id in sensores) || sensores[id] === null) continue;
+      const s = objeto(sensores, id, "sensores.");
+      const ruta = `sensores.${id}.`;
+      suelo[id] = {
+        ok: booleano(s, "ok", ruta),
+        humedad_pct: numeroONulo(s, "humedad_pct", ruta),
+        edad_s: numeroONulo(s, "edad_s", ruta),
+        calibrada: booleano(s, "calibrada", ruta),
+        lectura_mv: numeroONulo(s, "lectura_mv", ruta),
+      };
+    }
+
     // Opcional: solo lo mandan los firmwares con la capacidad `prueba`.
     const prueba = "prueba" in v && v.prueba !== null ? leerPrueba(objeto(v, "prueba"), "prueba.") : undefined;
 
@@ -502,6 +519,7 @@ export function comprobarEstado(v: unknown): EstadoEstacion {
         ...(deposito ? { deposito } : {}),
         ...(sustrato ? { sustrato } : {}),
         ...(bh1750 ? { bh1750 } : {}),
+        ...suelo,
       },
       control: {
         temperatura_c: numeroONulo(control, "temperatura_c", "control."),
@@ -709,6 +727,19 @@ export function comprobarCalibracionCo2(v: unknown): CalibracionCo2 {
       referencia_ppm: numero(v, "referencia_ppm"),
       correccion_ppm: numero(v, "correccion_ppm"),
     };
+  });
+}
+
+/** Valida la respuesta de `GET` y `PUT /api/calibracion/suelo`. */
+export function comprobarCalibracionesSuelo(v: unknown): CalibracionesSuelo {
+  return validar("/api/calibracion/suelo", () => {
+    if (!esObjeto(v)) throw new CampoInvalido("no es un objeto");
+    const leer = (id: IdSondaSuelo) => {
+      if (campo(v, id, "") === null) return null;
+      const c = objeto(v, id);
+      return { seco_mv: numero(c, "seco_mv", `${id}.`), mojado_mv: numero(c, "mojado_mv", `${id}.`) };
+    };
+    return { suelo_1: leer("suelo_1"), suelo_2: leer("suelo_2") };
   });
 }
 
@@ -1014,6 +1045,13 @@ export function comprobarComposicion(v: unknown): ComposicionEstacion {
         ...("scd40" in sensores
           ? { scd40: { instalado: booleano(objeto(sensores, "scd40", "sensores."), "instalado", "sensores.scd40.") } }
           : {}),
+        // Opcional: solo con la capacidad `suelo`; `null`, la caja no la lleva.
+        ...Object.fromEntries(
+          IDS_SONDAS_SUELO.filter((id) => id in sensores).map((id) => {
+            const s = objeto(sensores, id, "sensores.");
+            return [id, { pin: s.pin === null ? null : pin(s, "pin", `sensores.${id}.`) }];
+          }),
+        ),
       };
     }
     if ("i2c" in v) {
@@ -1093,8 +1131,8 @@ export function comprobarPlaca(v: unknown): FichaPlaca {
         },
       },
       sensores: Object.fromEntries(
-        // El sensor de luz solo viene si la placa lo ha encontrado.
-        [...IDS_SENSOR_PLACA, ...("bh1750" in sensores && sensores.bh1750 !== null ? [ORIGEN_BH1750] : [])].map((id) => [
+        // El sensor de luz y las sondas de suelo solo vienen si están.
+        [...IDS_SENSOR_PLACA, ...IDS_SENSOR_OPCIONAL.filter((id) => id in sensores && sensores[id] !== null)].map((id) => [
           id,
           leerSensorPlaca(objeto(sensores, id, "sensores."), `sensores.${id}.`),
         ]),
@@ -1420,6 +1458,24 @@ export class ClienteEstacion {
       throw new ErrorEstacion("api_incompatible", `No se le envían cambios: ${motivoIncompatible(this.versionApi!)}`);
     }
     return comprobarCalibracionCo2(await this.peticion("POST", "/api/calibracion/co2", { referencia_ppm }));
+  }
+
+  /** `GET /api/calibracion/suelo` (capacidad `suelo`): los dos puntos de cada sonda. */
+  async calibracionesSuelo(): Promise<CalibracionesSuelo> {
+    return comprobarCalibracionesSuelo(await this.peticion("GET", "/api/calibracion/suelo"));
+  }
+
+  /**
+   * `PUT /api/calibracion/suelo` (capacidad `suelo`): guarda los dos puntos de una sonda, o los
+   * borra con `null`. Pide siempre la contraseña de actualización (`clave`): `calibracion_protegida`
+   * (403) si la estación no tiene ninguna, `calibracion_invalida` (422) si los puntos no valen y
+   * `no_instalado` (409) si la caja no lleva esa sonda. No reinicia la estación.
+   */
+  async calibrarSuelo(cambio: Partial<Record<IdSondaSuelo, CalibracionSuelo | null>>, clave: string): Promise<CalibracionesSuelo> {
+    if (!apiCompatible(this.versionApi)) {
+      throw new ErrorEstacion("api_incompatible", `No se le envían cambios: ${motivoIncompatible(this.versionApi!)}`);
+    }
+    return comprobarCalibracionesSuelo(await this.peticion("PUT", "/api/calibracion/suelo", cambio, clave));
   }
 
   /**

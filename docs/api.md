@@ -195,6 +195,7 @@ para que la web no tenga que deducirlo de `version`:
 | `luz_regulable` | Luz regulada por PWM y cortada por temperatura (desde el 0.34.0): `luz.brillo_pct`, `luz.rampa_min` y `luz.corte_c` en `/api/funciones`; `salidas.<id>.pide_pwm` y `salidas.<id>.calienta` en `/api/composicion`; `potencia_pct` en la luz y la recirculación de `GET /api/estado`; y en la luz los motivos `sobretemperatura` y `fallo_sensor` y el fallo `sobretemperatura` (ver «Luz» en las salvaguardas). Sin ella son campos desconocidos (`422`), la luz y la recirculación son todo o nada y ninguna temperatura apaga la luz |
 | `potencia_propia` | Una potencia por cada ventilador añadido, de extracción o recirculación (desde el 0.34.0): el grupo `potencias` de `/api/funciones`. `ventilador_potencia_pct` de `/api/ajustes` queda para el ventilador de siempre. Sin ella los de extracción añadidos giran a `ventilador_potencia_pct` |
 | `bh1750` | Sensor de luz BH1750 opcional, solo informativo (desde el 0.35.0): el grupo `sensores.bh1750` de `GET /api/estado`, su ficha en `GET /api/placa` y el fallo `{"sensor": "bh1750", …}`. La capacidad dice que el firmware lo conoce, no que haya uno conectado: eso lo dice el grupo, que solo sale si la placa lo ha encontrado en el bus. No cambia la decisión de ninguna salida |
+| `suelo` | Hasta dos sondas capacitivas de humedad del suelo, solo informativas (desde el 0.36.0): `sensores.suelo_1.pin` y `sensores.suelo_2.pin` en `/api/composicion` (`null`, la caja no la lleva), los grupos `sensores.suelo_1` y `sensores.suelo_2` de `GET /api/estado`, su ficha en `GET /api/placa`, los fallos `{"sensor": "suelo_1", …}` y la calibración en `GET`/`PUT /api/calibracion/suelo`. No son la sonda `sustrato`, que mide temperatura. No cambian la decisión de ninguna salida |
 
 Reglas:
 
@@ -388,6 +389,7 @@ fallo:
 | `sensores.sustrato` | objeto | Sonda opcional de temperatura del sustrato (DS18B20 en el GPIO 4), al final de `sensores` (los ejemplos de arriba no lo muestran). **Solo sale con la capacidad `sustrato` y el ajuste `sonda_sustrato` activado**: con el ajuste apagado el estado es el de antes, sin este grupo. Es solo informativa: no entra en `control.*` y ningún actuador la mira. `ok` y `edad_s` son como los de los otros sensores (se pide una medida cada 5 s; 3 lecturas malas seguidas o 30 s sin una válida la dan por caída); `temperatura_c` es la última lectura válida en °C, `null` si `ok` es `false`. Se descartan las lecturas imposibles: −127 °C (la sonda no contesta), los 85 °C con los que arranca sin haber medido y lo que quede fuera de −55 a 125 °C. Ejemplos: `{"ok": true, "temperatura_c": 24.5625, "edad_s": 2}`, `{"ok": false, "temperatura_c": null, "edad_s": null}`. Con la capacidad `correccion_sustrato`, `temperatura_c` lleva ya sumada la corrección `correccion_sustrato_c` de `/api/ajustes` (redondeada a cuatro decimales; con la corrección a 0, la lectura tal cual) |
 | `sensores.sustrato.medido` | objeto | Lo que mide la sonda **sin corregir**: `{"temperatura_c": 20.0625}`, detrás de `edad_s`. Con la corrección a 0 coincide con lo publicado; vale `null` si `ok` es `false`. Solo con la capacidad `correccion_sustrato` (desde el 0.28.0). Ejemplo con `correccion_sustrato_c: 4.3`: `{"ok": true, "temperatura_c": 24.3625, "edad_s": 2, "medido": {"temperatura_c": 20.0625}}` |
 | `sensores.bh1750` | objeto | Sensor opcional de luz BH1750, detrás de `sustrato` y al final de `sensores` (los ejemplos de arriba no lo muestran). No hay ajuste que lo active: la placa lo busca en 0x23 y en 0x5C al arrancar y cada minuto. **Solo sale si lo ha encontrado desde que arrancó** (capacidad `bh1750`); sin él no hay grupo ni fallo. Es solo informativo: no entra en `control.*` y ninguna salida lo mira. `ok` y `edad_s` son como los de los otros sensores (se mide cada 5 s; 3 lecturas sin respuesta seguidas o 30 s sin una válida lo dan por caído); `luz_lux` es la última lectura en lux, con un decimal, de 0 a 54612,5 (el tope del sensor: con más luz se queda ahí), y `null` si `ok` es `false`. Ejemplos: `{"ok": true, "luz_lux": 8240.8, "edad_s": 2}`, `{"ok": false, "luz_lux": null, "edad_s": 95}` |
+| `sensores.suelo_1`, `sensores.suelo_2` | objeto | Sondas opcionales de humedad del suelo, detrás de `bh1750` y al final de `sensores` (los ejemplos de arriba no las muestran). **Cada una solo sale si la caja la lleva**, es decir, si la composición con la que arrancó le da un pin (capacidad `suelo`). Solo informan: no entran en `control.*` y ninguna salida las mira. `humedad_pct` va de 0 (su punto seco, al aire) a 100 (el mojado, en agua), con un decimal, y es `null` si `ok` es `false` **o si está sin calibrar** (`calibrada: false`): sin calibrar puede estar `ok`. `lectura_mv` es lo último medido en milivoltios, valga o no: sirve para calibrar y para saber qué le pasa a una que falla; `null` hasta la primera medida. `ok` y `edad_s`, como en los otros sensores: se mide cada 5 s con la mediana de 15 muestras, y 3 medidas malas seguidas (15 s) la dan por caída. Ejemplos: `{"ok": true, "humedad_pct": 43.5, "edad_s": 2, "calibrada": true, "lectura_mv": 2119}`, `{"ok": false, "humedad_pct": null, "edad_s": 95, "calibrada": true, "lectura_mv": 142}` |
 | `sensores.scd40.configurado` | booleano | `true` si el sensor aceptó `altitud_m` y `co2_autocalibracion` de `/api/ajustes` tal como están ahora. `false` al arrancar, durante los segundos que tarda en aplicarse un cambio y mientras el sensor no contesta: hasta entonces mide con lo que tuviera (de fábrica, altitud 0 y autocalibración activa). Solo con la capacidad `calibracion_co2`; va detrás de `edad_s` (los ejemplos de arriba no lo muestran) |
 | `control.*` | número \| null | Los valores que usa el lazo de control. HR y temperatura salen del SHT45 (ya corregidas, con la capacidad `correccion_sht45`), CO₂ del SCD40. `null` = esa variable no se controla ahora |
 | `actuadores` | objeto | Un actuador por salida, por su id: **las cuatro de siempre siempre y primero** (`atomizador_a`, `atomizador_b`, `ventilador`, `calentador`, con `instalado: false` si la caja no lo lleva) y, con la capacidad `salidas_extra`, detrás las añadidas en `PUT /api/composicion`, en su orden y con la misma forma. Quien lea el estado ha de aceptar ids que no conoce |
@@ -402,8 +404,8 @@ fallo:
 | `actuadores.<id>.salida.pin` | entero | GPIO del ESP32 (en los atomizadores, el de la alimentación de la placa) |
 | `actuadores.<id>.salida.activo_bajo` | booleano | `true` si la salida se activa con el pin a nivel bajo (módulos de relé sin puente H/L). Es la polaridad que usan los pines desde el último arranque: con la capacidad `polaridad`, el ajuste `salidas_activas_bajo` de `/api/ajustes` que había guardado entonces; sin ella, la del binario |
 | `actuadores.<id>.salida.nivel` | string | `alto` o `bajo`: el nivel que el firmware pone ahora en el pin según `encendido` y `activo_bajo`. No es una medida: es lo que hay que leer con un polímetro entre el pin y masa |
-| `fallos` | array | Fallos activos de los sensores: los que ponen `ok` a `false` (3 seguidos, `saturado` o 30 s sin lectura válida). Los sueltos no aparecen. Delante de ellos, si no contesta ninguno y las líneas del bus I²C están mal, el diagnóstico del bus (`sensor: "bus"`, ver «Diagnóstico del bus I²C» más abajo). Detrás, el depósito sin agua (`sensor: "deposito"`, solo con el sensor de nivel) y la sonda del sustrato que falla (`sensor: "sustrato"`, solo con el ajuste `sonda_sustrato`; es un aviso: no apaga ni bloquea nada) y el sensor de luz que contestaba y ha dejado de hacerlo (`sensor: "bh1750"`, también solo un aviso). Después, los actuadores sin efecto (código `sin_efecto`, ver las salvaguardas), los máximos que ventilar no baja (`sensor: "humedad_maxima"` o `"temperatura_maxima"`), la falta de hora con alguna luz montada (`sensor: "hora"`), la bomba de rellenado sin flotador o bloqueada (`sensor: "rellenado"`) y la composición guardada que no vale. Vacío si todo va bien. En los primeros 30 s tras el arranque un sensor puede ir con `ok: false` y sin fallo: aún no ha dado su primera lectura. Lo mismo el SCD40 justo después de una recalibración (`POST /api/calibracion/co2`) |
-| `fallos[].sensor` | string | `sht45` o `scd40`. Con el código `sin_efecto`, el id del actuador: `atomizador_a`, `atomizador_b`, `calentador` o el de una salida añadida de `humedad` o `calor` (`{"sensor": "atomizador_c", "codigo": "sin_efecto", "mensaje": "El atomizador atomizador_c no sube la humedad: revisa el agua del depósito", …}`), o `humedad_maxima` y `temperatura_maxima` si lo que no se consigue es bajar la medida de su máximo: es de la variable, no de una salida. Con la composición guardada que no vale (`/api/composicion`), `composicion` con el código `invalida` y `desde_s: 0`. Con los códigos `bus_…`, `bus`. Con `sin_agua`, `deposito`. Con la sonda del sustrato caída, `sustrato` (códigos `sin_respuesta` o `fuera_de_rango`; p. ej. `{"sensor": "sustrato", "codigo": "sin_respuesta", "mensaje": "La sonda del sustrato no responde: revisa el cable y la resistencia de 4,7 kΩ", "desde_s": 912}`). Con el sensor de luz caído, `bh1750` (código `sin_respuesta`; `{"sensor": "bh1750", "codigo": "sin_respuesta", "mensaje": "El BH1750 no responde en 0x23", "desde_s": 912}`). Sin hora y con una luz montada, `hora` con el código `sin_hora` y `desde_s: 0`. Con una luz apagada por temperatura dentro de su horario, el id de esa luz con el código `sobretemperatura`, una entrada por luz (`{"sensor": "luz_1", "codigo": "sobretemperatura", "mensaje": "La luz luz_1 está apagada por temperatura alta y vuelve sola al enfriarse la caja: revisa la ventilación, el brillo y dónde va el foco", "desde_s": 5210}`). La bomba de rellenado: `rellenado` con `sin_flotador` (montada sin el ajuste `deposito_sensor`; `desde_s: 0`) o con `sin_efecto` (bloqueada; `desde_s` es el momento del bloqueo, `0` si ya venía bloqueada del arranque anterior; el mensaje dice la causa) |
+| `fallos` | array | Fallos activos de los sensores: los que ponen `ok` a `false` (3 seguidos, `saturado` o 30 s sin lectura válida). Los sueltos no aparecen. Delante de ellos, si no contesta ninguno y las líneas del bus I²C están mal, el diagnóstico del bus (`sensor: "bus"`, ver «Diagnóstico del bus I²C» más abajo). Detrás, el depósito sin agua (`sensor: "deposito"`, solo con el sensor de nivel) y la sonda del sustrato que falla (`sensor: "sustrato"`, solo con el ajuste `sonda_sustrato`; es un aviso: no apaga ni bloquea nada) y el sensor de luz que contestaba y ha dejado de hacerlo (`sensor: "bh1750"`, también solo un aviso) y las sondas de humedad del suelo que fallan (`sensor: "suelo_1"` o `"suelo_2"`, igual). Después, los actuadores sin efecto (código `sin_efecto`, ver las salvaguardas), los máximos que ventilar no baja (`sensor: "humedad_maxima"` o `"temperatura_maxima"`), la falta de hora con alguna luz montada (`sensor: "hora"`), la bomba de rellenado sin flotador o bloqueada (`sensor: "rellenado"`) y la composición guardada que no vale. Vacío si todo va bien. En los primeros 30 s tras el arranque un sensor puede ir con `ok: false` y sin fallo: aún no ha dado su primera lectura. Lo mismo el SCD40 justo después de una recalibración (`POST /api/calibracion/co2`) |
+| `fallos[].sensor` | string | `sht45` o `scd40`. Con el código `sin_efecto`, el id del actuador: `atomizador_a`, `atomizador_b`, `calentador` o el de una salida añadida de `humedad` o `calor` (`{"sensor": "atomizador_c", "codigo": "sin_efecto", "mensaje": "El atomizador atomizador_c no sube la humedad: revisa el agua del depósito", …}`), o `humedad_maxima` y `temperatura_maxima` si lo que no se consigue es bajar la medida de su máximo: es de la variable, no de una salida. Con la composición guardada que no vale (`/api/composicion`), `composicion` con el código `invalida` y `desde_s: 0`. Con los códigos `bus_…`, `bus`. Con `sin_agua`, `deposito`. Con la sonda del sustrato caída, `sustrato` (códigos `sin_respuesta` o `fuera_de_rango`; p. ej. `{"sensor": "sustrato", "codigo": "sin_respuesta", "mensaje": "La sonda del sustrato no responde: revisa el cable y la resistencia de 4,7 kΩ", "desde_s": 912}`). Con el sensor de luz caído, `bh1750` (código `sin_respuesta`; `{"sensor": "bh1750", "codigo": "sin_respuesta", "mensaje": "El BH1750 no responde en 0x23", "desde_s": 912}`). Con una sonda de humedad del suelo caída, `suelo_1` o `suelo_2`: `sin_respuesta` si no hay señal (suelta, sin alimentación o con ruido) y `fuera_de_rango` si la lectura no es posible (en corto con 3V3, o a más de un 25 % de la separación entre sus dos puntos de calibración: `{"sensor": "suelo_1", "codigo": "fuera_de_rango", "mensaje": "La sonda de humedad del suelo 1 da una lectura imposible: revisa el cable o vuelve a calibrarla", "desde_s": 912}`). Sin hora y con una luz montada, `hora` con el código `sin_hora` y `desde_s: 0`. Con una luz apagada por temperatura dentro de su horario, el id de esa luz con el código `sobretemperatura`, una entrada por luz (`{"sensor": "luz_1", "codigo": "sobretemperatura", "mensaje": "La luz luz_1 está apagada por temperatura alta y vuelve sola al enfriarse la caja: revisa la ventilación, el brillo y dónde va el foco", "desde_s": 5210}`). La bomba de rellenado: `rellenado` con `sin_flotador` (montada sin el ajuste `deposito_sensor`; `desde_s: 0`) o con `sin_efecto` (bloqueada; `desde_s` es el momento del bloqueo, `0` si ya venía bloqueada del arranque anterior; el mensaje dice la causa) |
 | `fallos[].codigo` | string | `sin_respuesta`, `crc`, `fuera_de_rango`, `saturado` (SHT45 condensado: 60 s seguidos al 100 %, ver `docs/hardware.md`), `sin_efecto` (un actuador que no mueve su variable; p. ej. `{"sensor": "atomizador_a", "codigo": "sin_efecto", "mensaje": "El atomizador A no sube la humedad: revisa el agua del depósito", "desde_s": 5210}`), `sin_agua` (el flotador del depósito no detecta agua: `{"sensor": "deposito", "codigo": "sin_agua", "mensaje": "El flotador no detecta agua; los atomizadores quedan apagados hasta rellenarlo", "desde_s": 7340}`), `sin_hora`, `sin_flotador`, `sobretemperatura` (una luz), `invalida` o uno de los seis del bus I²C: `bus_sda_bajo`, `bus_scl_bajo`, `bus_bajo`, `bus_sda_sin_subida`, `bus_scl_sin_subida` o `bus_sin_subida` |
 | `fallos[].mensaje` | string | Texto legible, solo para mostrar |
 | `fallos[].desde_s` | entero | `uptime_s` en que empezó el fallo: el primero de la racha de fallos seguidos, o el momento en que la lectura pasó de 30 s si el sensor calló sin fallar. Con `sin_efecto`, el comienzo del primer bloqueo largo. Con los códigos `bus_…`, la primera medida mala de las líneas. Con `sin_agua`, la primera lectura sin agua de la racha (5 s antes de que se apaguen los atomizadores) |
@@ -814,7 +816,8 @@ Detalles:
 - **Tamaño**: cada muestra ocupa 20 bytes en la estación (28,1 KiB las 1 440, en memoria
   estática: una fracción por cada una de las 10 salidas posibles) y la respuesta más
   grande, con 240 filas y 6 salidas añadidas, no pasa de 21 KiB (14 KiB sin añadidas).
-- **Lo que no lleva**: la temperatura del sustrato ni la luz (`sensores.bh1750`). Añadir la luz
+- **Lo que no lleva**: la temperatura del sustrato, la luz (`sensores.bh1750`) ni la humedad del
+  suelo (`sensores.suelo_1` y `suelo_2`). Añadir la luz
   subiría cada muestra a 24 bytes, 5,6 KiB más de memoria estática para una medida que no
   regula nada. Los minutos que la web rellene con este historial se quedan sin ella.
 - **Resolución**: la estación guarda la temperatura y la humedad en décimas, el CO₂ en
@@ -989,7 +992,7 @@ pines son números de GPIO (de 0 a 39).
 | `i2c.escaneo.edad_s` | entero \| null | Segundos desde el último escaneo del bus. `null` si aún no se ha hecho ninguno |
 | `i2c.escaneo.completo` | booleano | `true` si el escaneo recorrió todas las direcciones. Con `false`, que una dirección no esté en la lista no quiere decir que no haya nadie |
 | `i2c.escaneo.direcciones` | array de string | Direcciones de 7 bits que contestaron, como `0x44` (dos cifras hexadecimales en mayúsculas), de menor a mayor. Puede traer otras que no son de los sensores de la estación |
-| `sensores.<id>` | objeto | Uno por sensor, siempre los cuatro: `sht45`, `scd40`, `deposito` (flotador de nivel) y `sustrato` (sonda DS18B20). Y, con la capacidad `bh1750` y solo si la placa lo ha encontrado desde que arrancó, detrás `bh1750` (sensor de luz): `{"instalado": true, "detectado": true, "conexion": "i2c", "direccion": "0x23", "serie": null, "fallos": 0, …}`, con la dirección en la que contestó |
+| `sensores.<id>` | objeto | Uno por sensor, siempre los cuatro: `sht45`, `scd40`, `deposito` (flotador de nivel) y `sustrato` (sonda DS18B20). Y, con la capacidad `bh1750` y solo si la placa lo ha encontrado desde que arrancó, detrás `bh1750` (sensor de luz): `{"instalado": true, "detectado": true, "conexion": "i2c", "direccion": "0x23", "serie": null, "fallos": 0, …}`, con la dirección en la que contestó. Y, con la capacidad `suelo`, las sondas de humedad del suelo que lleve la caja: `"suelo_1": {"instalado": true, "detectado": true, "conexion": "analogica", "pin": 34, "serie": null, "fallos": 0, …}` |
 | `sensores.<id>.instalado` | booleano | La caja lleva ese sensor. `sht45`, siempre `true`; `scd40`, `true` salvo que se declare sin él en `/api/composicion` (`piezas_ausentes`; `detectado` sigue diciendo si contesta en el bus); `deposito` y `sustrato`, lo que digan sus ajustes (`deposito_sensor` y `sonda_sustrato`) |
 | `sensores.<id>.detectado` | booleano \| null | La placa lo ve conectado. `null` si no se puede saber (ver más abajo) |
 | `sensores.<id>.conexion` | string | `i2c`, `digital` (un contacto en un GPIO) o `un_hilo` (bus de un hilo, 1-Wire). Quien lo lea ha de aceptar cadenas nuevas |
@@ -997,7 +1000,7 @@ pines son números de GPIO (de 0 a 39).
 | `sensores.<id>.pin` | entero | Solo si no va por I²C: su GPIO. Se da también con `instalado: false`: ese pin está apartado para él |
 | `sensores.<id>.serie` | string \| null | Número de serie que da el propio sensor, en hexadecimal y en mayúsculas: 8 cifras el SHT45, 12 el SCD40 y 16 la DS18B20 (su código ROM entero, que empieza por la familia `28`). `null` si el sensor no lo da (el flotador), si todavía no se ha leído o si el sensor ha dejado de contestar |
 | `sensores.<id>.fallos` | entero | Cuenta de fallos desde el arranque (ver más abajo). Un reinicio la pone a `0` |
-| `sensores.<id>.fallos_por_tipo` | objeto | `fallos` repartido por código, siempre con los cuatro: `sin_respuesta`, `crc`, `fuera_de_rango` y `saturado` (los de `fallos[].codigo` de `/api/estado`), enteros que suman `fallos`. Solo con la capacidad `diagnostico_red` y solo en `sht45`, `scd40` y `sustrato`; `deposito` no lo lleva |
+| `sensores.<id>.fallos_por_tipo` | objeto | `fallos` repartido por código, siempre con los cuatro: `sin_respuesta`, `crc`, `fuera_de_rango` y `saturado` (los de `fallos[].codigo` de `/api/estado`), enteros que suman `fallos`. Solo con la capacidad `diagnostico_red` y solo en `sht45`, `scd40`, `sustrato`, `bh1750`, `suelo_1` y `suelo_2`; `deposito` no lo lleva |
 | `salidas.<id>` | objeto | Una por actuador: siempre las cuatro de siempre y primero (`atomizador_a`, `atomizador_b`, `ventilador` y `calentador`) y, con la capacidad `salidas_extra`, detrás las añadidas, con la misma forma. Quien lo lea ha de aceptar ids que no conoce |
 | `salidas.<id>.funcion` | string | `humedad`, `extraccion` o `calor` (la de `/api/composicion`). Solo con la capacidad `salidas_extra` |
 | `salidas.<id>.pin` | entero | Su GPIO, el mismo de `actuadores.<id>.salida.pin` de `/api/estado`. Se da también con `instalado: false`: el firmware lo sigue manejando (apagado) |
@@ -1010,7 +1013,7 @@ pines son números de GPIO (de 0 a 39).
 | `pines_reservados[].uso` | string | `boton_boot` (botón BOOT, abre el portal; pin de arranque), `led` (LED de la placa; pin de arranque), `flash` (van a la memoria flash: nada conectado ahí), `serie_tx` y `serie_rx` (puerto serie del USB), y el contacto del botón de los atomizadores que lo llevan (`pin_pulso` de `/api/composicion`; hasta el 0.20.0, un firmware compilado con `ATOMIZADOR_POR_PULSO`): `boton_atomizador_a`, `boton_atomizador_b` o `boton_<id>` para uno añadido. Quien lo lea ha de aceptar cadenas nuevas |
 | `pines` | objeto | Solo con la capacidad `composicion_pines`. Lo que la web puede ofrecer al mover o añadir una salida |
 | `pines.libres_salida` | lista de enteros | GPIO que valen para una salida (o el pulso, el flotador, la sonda o el I²C) y no usa nada de la composición del arranque, de menor a mayor. Con la de fábrica, `[13, 14, 16, 17, 18, 19, 23]` |
-| `pines.solo_entrada` | lista de enteros | Los GPIO de solo entrada de la placa, `[34, 35, 36, 39]`: no valen para nada de la composición (sin resistencias internas) |
+| `pines.solo_entrada` | lista de enteros | Los GPIO de solo entrada de la placa, `[34, 35, 36, 39]`: no tienen resistencias internas y solo valen para una sonda de humedad del suelo |
 | `nvs` | objeto | La memoria NVS de la placa, donde guarda consignas, ajustes, composición, nombre, WiFi y el resto de lo que sobrevive a un reinicio. Solo con la capacidad `nvs` (desde el 0.22.0) |
 | `nvs.entradas_usadas`, `nvs.entradas_libres`, `nvs.entradas_total` | entero \| null | Entradas de 32 bytes de toda la partición, de todos los espacios (también los de la WiFi y la calibración de la radio), según `nvs_get_stats` del ESP-IDF. `null` si no se pudo leer. Con pocas libres (menos de unas 30) los cambios pueden empezar a fallar |
 | `nvs.ultimo_error` | objeto \| null | El último fallo al escribir en la NVS desde el arranque; `null` si no ha habido ninguno. Un reinicio lo olvida |
@@ -1032,7 +1035,8 @@ Detalles:
   medida); `false` si no y el escaneo fue completo; `null` si no hay escaneo completo.
   Para `sustrato`, con el ajuste activado, si hay una sonda localizada en su bus; con el
   ajuste apagado el pin no se toca y es `null`. Para `deposito` es siempre `null`: un
-  flotador es un contacto y no se puede distinguir de un cable suelto.
+  flotador es un contacto y no se puede distinguir de un cable suelto. Para `suelo_1` y
+  `suelo_2`, si la última medida es la de una sonda bien conectada.
 - **`fallos`**: para `sht45`, `scd40` y `sustrato` son las **lecturas fallidas** desde el
   arranque (sin respuesta, CRC, fuera de rango o saturación), lleguen o no a dar el sensor
   por caído; con un sensor desconectado crece sin parar, una por cada intento (el SHT45 se
@@ -1623,7 +1627,7 @@ GET /api/composicion HTTP/1.1
     "calentador": { "conmutador": "rele", "activo_bajo": false, "admite_pwm": false, "pwm": false, "pin": 33, "instalada": true, "funcion": "calor", "fija": true },
     "atomizador_c": { "conmutador": "rele", "activo_bajo": false, "admite_pwm": false, "pwm": false, "pin": 13, "instalada": true, "funcion": "humedad", "fija": false, "pin_pulso": null }
   },
-  "sensores": { "deposito": { "pin": 32 }, "sustrato": { "pin": 4 }, "scd40": { "instalado": true } },
+  "sensores": { "deposito": { "pin": 32 }, "sustrato": { "pin": 4 }, "scd40": { "instalado": true }, "suelo_1": { "pin": null }, "suelo_2": { "pin": null } },
   "i2c": { "sda": 21, "scl": 22 },
   "limites": { "salidas": 10, "pwm": 4 },
   "funciones": ["humedad", "extraccion", "calor", "luz", "recirculacion", "rellenado"]
@@ -1647,6 +1651,7 @@ GET /api/composicion HTTP/1.1
 | `sensores.scd40.instalado` | booleano | Con `piezas_ausentes`: la caja lleva el SCD40. No tiene pin propio (va en el bus I²C) |
 | `sensores.deposito.pin` | entero | GPIO del flotador del depósito (ajuste `deposito_sensor`) |
 | `sensores.sustrato.pin` | entero | GPIO de la sonda del sustrato (ajuste `sonda_sustrato`) |
+| `sensores.suelo_1.pin`, `sensores.suelo_2.pin` | entero o `null` | GPIO de cada sonda de humedad del suelo, siempre del ADC1: 32, 33, 34, 35, 36 o 39 (los demás no miden con la WiFi encendida). `null`, de fábrica: la caja no la lleva. Solo con la capacidad `suelo` |
 | `i2c.sda`, `i2c.scl` | entero | GPIO del bus I²C del SHT45 y el SCD40. Se reservan siempre: el SHT45 es obligatorio |
 | `limites.salidas` | entero | Salidas como mucho, contando las cuatro de siempre: `10` |
 | `limites.pwm` | entero | Salidas regulables por PWM como mucho (canales LEDC 0 a 3, todos a 25 kHz y 10 bits): `4` |
@@ -1660,7 +1665,7 @@ GET /api/composicion HTTP/1.1
 | 0, 2, 5, 12, 15 | Nada: pines de arranque (*strapping*) |
 | 1, 3 | Nada: puerto serie del USB |
 | 6 a 11 | Nada: memoria flash |
-| 34, 35, 36, 39 | Nada de esto: solo de entrada y sin resistencias internas (ni salidas, ni el flotador, que necesita la resistencia a positivo, ni la sonda, ni el I²C) |
+| 34, 35, 36, 39 | Nada de esto: solo de entrada y sin resistencias internas (ni salidas, ni el flotador, que necesita la resistencia a positivo, ni la sonda del sustrato, ni el I²C). Sí para una sonda de humedad del suelo |
 | 20, 24, 28–31, 37, 38 | No están en la placa |
 
 Ningún GPIO puede usarse dos veces: ni entre salidas, ni entre una salida y su pulso, el
@@ -1692,13 +1697,14 @@ opcionales, pero tiene que venir al menos una de `salidas`, `sensores` o `i2c`:
   cuatro de siempre; la del calentador de siempre se guarda en `calentador_instalado` de
   `/api/ajustes`, y cambiarla aquí o allí es lo mismo).
 - **Sensores**: `sensores.deposito.pin`, `sensores.sustrato.pin` y, con `piezas_ausentes`,
-  `sensores.scd40.instalado`. Otro sensor u otro campo, `422`. `activo_bajo` de una de las cuatro de siempre
+  `sensores.scd40.instalado`. Con `suelo`, `sensores.suelo_1.pin` y `sensores.suelo_2.pin`: un GPIO
+  del ADC1 la pone y `null` la quita. Otro sensor u otro campo, `422`. `activo_bajo` de una de las cuatro de siempre
   cambia `salidas_activas_bajo`. `funcion` se puede repetir pero no cambiar.
 - **Añadir una salida**: un id que no existe, con `funcion` (`humedad`, `extraccion`,
   `calor`, `luz`, `recirculacion` o `rellenado`) y `pin` obligatorios; lo demás, de fábrica (`sin_declarar`, activa a nivel alto,
   sin pulso, instalada). El id es `[a-z][a-z0-9_]{1,15}` (2 a 16 caracteres), no puede ser el
   de otra salida ni un nombre que ya usa la API (`sht45`, `scd40`, `bus`, `deposito`,
-  `sustrato`, `bh1750`, `composicion`, `hora`, `rellenado`, `uptime_s`, `temperatura_c`, `humedad_pct`,
+  `sustrato`, `bh1750`, `suelo_1`, `suelo_2`, `composicion`, `hora`, `rellenado`, `uptime_s`, `temperatura_c`, `humedad_pct`,
   `co2_ppm`) y **no cambia nunca**. Se coloca detrás de las demás. Como mucho **una** de
   `rellenado`, y solo con el flotador activado (`deposito_sensor` de `/api/ajustes`): si no,
   `422` en `salidas.<id>.funcion` (una bomba ya montada no se rechaza al cambiar otra cosa).
@@ -2057,6 +2063,46 @@ Content-Type: application/json; charset=utf-8
   }
 }
 ```
+
+### `GET /api/calibracion/suelo` y `PUT /api/calibracion/suelo`
+
+Los dos puntos de cada sonda de humedad del suelo, en milivoltios. Solo con la capacidad `suelo`
+(firmware 0.36.0). Una sonda capacitiva da más tensión cuanto más seco, y cada una la suya:
+`seco_mv` es lo que da al aire (0 %) y `mojado_mv`, lo que da en agua (100 %).
+
+`GET` no pide nada y responde `200` siempre con las dos; `null`, sin calibrar (de fábrica):
+
+```json
+{
+  "suelo_1": { "seco_mv": 2750, "mojado_mv": 1300 },
+  "suelo_2": null
+}
+```
+
+`PUT` cambia las que vengan y responde lo mismo que `GET`. Pide **siempre** la contraseña de
+actualización en `Authorization: Bearer <contraseña>`, haya o no token: una calibración falsa
+daría por mojada una tierra seca.
+
+```json
+{ "suelo_1": { "seco_mv": 2750, "mojado_mv": 1300 } }
+```
+
+- Los dos puntos van juntos, enteros de 300 a 3000, con `seco_mv` al menos 300 mV por encima de
+  `mojado_mv`. `null` borra la calibración de esa sonda. Todo o nada: si algo no vale, no cambia
+  ninguna.
+- Se guarda en la NVS y se usa desde la medida siguiente, sin reiniciar.
+- La calibración es de la **sonda**, no del pin: se conserva al cambiarla de pin y al quitarla de
+  la composición. Al poner otra sonda hay que volver a calibrar.
+- Para tomar los puntos, `sensores.suelo_1.lectura_mv` de `GET /api/estado`: la sonda al aire,
+  10 s, leer; la sonda en agua, 10 s, leer. Es lo que hace el asistente de la web.
+
+| HTTP | `codigo` | Cuándo |
+|---|---|---|
+| 401 | `no_autorizado` | Falta la contraseña o no es la de la estación |
+| 403 | `calibracion_protegida` | La estación no tiene contraseña de actualización |
+| 409 | `no_instalado` | Se calibra una sonda que la caja no lleva (borrar su calibración sí se puede) |
+| 422 | `calibracion_invalida` | Un punto que falta o no vale, un campo o una sonda desconocidos; en `detalles`, cada uno |
+| 500 | `error_interno` | No se pudo guardar; sigue la anterior |
 
 ### `POST /api/pausa` y `DELETE /api/pausa`
 
@@ -2590,7 +2636,7 @@ puede cambiar; `detalles` es una lista (puede ir vacía) de `{ "campo", "motivo"
 | 415 | `tipo_no_soportado` | `PUT` o `POST` sin `Content-Type: application/json` |
 | 422 | `consigna_invalida` | JSON válido pero con campos desconocidos, de tipo incorrecto o fuera de rango |
 | 422 | `ajuste_invalido` | Lo mismo en `PUT /api/ajustes` |
-| 422 | `composicion_invalida` | Lo mismo en `PUT /api/composicion`, y además: un pin reservado, de solo entrada, que no existe o repetido; un id de salida nueva que no vale; una función que el firmware no conoce; más de una salida de `rellenado`, o una nueva sin el flotador activado; quitar o cambiar la función de una de las cuatro de siempre; más de 10 salidas o de 4 con PWM |
+| 422 | `composicion_invalida` | Lo mismo en `PUT /api/composicion`, y además: un pin reservado, de solo entrada (salvo para una sonda de humedad del suelo), que no existe o repetido; una sonda de humedad del suelo fuera del ADC1; un id de salida nueva que no vale; una función que el firmware no conoce; más de una salida de `rellenado`, o una nueva sin el flotador activado; quitar o cambiar la función de una de las cuatro de siempre; más de 10 salidas o de 4 con PWM |
 | 422 | `hora_invalida` | Lo mismo en `PUT /api/hora`, y además un `epoch_s` anterior a 2026 o un `cambio` que no es posterior |
 | 422 | `funcion_invalida` | Lo mismo en `PUT /api/funciones`, y además un tramo de luz de 0 min o de más de 20 h, una recirculación que no cabe en su periodo o pasa del máximo del ventilador, un ciclo con el día y la noche a la misma hora o unas consignas de noche (`ciclo.noche`) que no valen |
 | 422 | `rearme_invalido` | `POST /api/rellenado/rearmar` con algún campo en el cuerpo |

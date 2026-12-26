@@ -1,6 +1,8 @@
 // Tipos de la API HTTP de la estación (contrato en docs/api.md, versión 1).
 // Si cambias algo aquí, actualiza docs/api.md y el firmware en el mismo PR.
 
+import { IDS_SONDAS_SUELO, esSondaSuelo, type IdSondaSuelo } from "./suelo";
+
 /** Versión más nueva del contrato que entiende esta web. */
 export const VERSION_API = 1;
 /**
@@ -198,6 +200,13 @@ export const CAPACIDADES = {
    * ha encontrado, `/api/estado` trae `sensores.bh1750` y `/api/placa`, su ficha. Solo informa.
    */
   bh1750: "bh1750",
+  /**
+   * Hasta dos sondas capacitivas de humedad del suelo (firmware 0.36.0), cada una en un pin del
+   * ADC1 (`sensores.suelo_1.pin` en `/api/composicion`; `null`, la caja no la lleva):
+   * `sensores.suelo_1` en `/api/estado` y en `/api/placa`, y su calibración en
+   * `GET` y `PUT /api/calibracion/suelo`. Solo informan.
+   */
+  suelo: "suelo",
 } as const;
 
 /** Rango de `referencia_ppm` en `POST /api/calibracion/co2`. */
@@ -470,6 +479,20 @@ export interface LecturaBh1750 {
 export const ORIGEN_BH1750 = "bh1750";
 
 /**
+ * `sensores.suelo_1` y `suelo_2` de `/api/estado` (capacidad `suelo`): una sonda capacitiva de
+ * humedad del suelo. Solo informa. Cada grupo solo viene si la caja la lleva. `humedad_pct` es
+ * `null` con la sonda en fallo o sin calibrar (sin calibrar puede estar `ok`).
+ */
+export interface LecturaSuelo {
+  ok: boolean;
+  humedad_pct: number | null;
+  edad_s: number | null;
+  calibrada: boolean;
+  /** Lo último medido, valga o no: es lo que mira el asistente de calibración. `null` sin medir aún. */
+  lectura_mv: number | null;
+}
+
+/**
  * `fallos[].sensor` de la falta de hora de pared con alguna luz montada (código `sin_hora`,
  * capacidad `luz`): la luz queda apagada hasta que la web se la ponga.
  */
@@ -502,6 +525,17 @@ export function temperaturaSustrato(estado: Pick<EstadoEstacion, "sensores"> | n
 export function luzMedida(estado: Pick<EstadoEstacion, "sensores"> | null | undefined): number | null {
   const s = estado?.sensores.bh1750;
   return s?.ok ? s.luz_lux : null;
+}
+
+/** La humedad del suelo de una sonda, en %: `null` si la caja no la lleva, falla o está sin calibrar. */
+export function humedadSueloMedida(estado: Pick<EstadoEstacion, "sensores"> | null | undefined, id: IdSondaSuelo): number | null {
+  const s = estado?.sensores[id];
+  return s?.ok ? s.humedad_pct : null;
+}
+
+/** «Sonda de humedad del suelo 1». */
+export function nombreSondaSuelo(id: IdSondaSuelo): string {
+  return `Sonda de humedad del suelo ${IDS_SONDAS_SUELO.indexOf(id) + 1}`;
 }
 
 /** `fallos[].sensor` del diagnóstico del bus I²C: no es un sensor, es el cableado de los dos. */
@@ -550,6 +584,7 @@ export function nombreOrigenFallo(id: string): string {
   if (id === ORIGEN_DEPOSITO) return "Depósito";
   if (id === ORIGEN_SUSTRATO) return "Sonda del sustrato";
   if (id === ORIGEN_BH1750) return "Sensor de luz";
+  if (esSondaSuelo(id)) return nombreSondaSuelo(id);
   if (id === ORIGEN_COMPOSICION) return "Composición";
   if (id === ORIGEN_HORA) return "Hora de la placa";
   if (id === ORIGEN_RELLENADO) return "Bomba de rellenado";
@@ -797,6 +832,9 @@ export interface EstadoEstacion {
     sustrato?: LecturaSustrato;
     /** Solo con la capacidad `bh1750` y el sensor de luz encontrado en el bus. */
     bh1750?: LecturaBh1750;
+    /** Solo con la capacidad `suelo`, las que lleve la caja. */
+    suelo_1?: LecturaSuelo;
+    suelo_2?: LecturaSuelo;
   };
   control: {
     temperatura_c: number | null;
@@ -991,7 +1029,7 @@ export const TIPOS_FALLO_SENSOR = ["sin_respuesta", "crc", "fuera_de_rango", "sa
 export type TipoFalloSensor = (typeof TIPOS_FALLO_SENSOR)[number];
 
 /** Cómo va conectado un sensor (`sensores.<id>.conexion`). La web acepta otras cadenas. */
-export const CONEXIONES_SENSOR = { i2c: "i2c", digital: "digital", un_hilo: "un_hilo" } as const;
+export const CONEXIONES_SENSOR = { i2c: "i2c", digital: "digital", un_hilo: "un_hilo", analogica: "analogica" } as const;
 
 /** Un sensor en `GET /api/placa`. */
 export interface SensorPlaca {
@@ -1005,7 +1043,7 @@ export interface SensorPlaca {
    * una sonda con el ajuste apagado o un sensor I²C sin escaneo completo ni lecturas.
    */
   detectado: boolean | null;
-  /** `i2c`, `digital` o `un_hilo` (`CONEXIONES_SENSOR`). */
+  /** `i2c`, `digital`, `un_hilo` o `analogica` (`CONEXIONES_SENSOR`). */
   conexion: string;
   /** Solo con `conexion: "i2c"`: su dirección, como `0x44`. */
   direccion?: string;
@@ -1026,8 +1064,10 @@ export interface SensorPlaca {
 /** Los sensores que describe siempre `GET /api/placa`. */
 export const IDS_SENSOR_PLACA = ["sht45", "scd40", "deposito", "sustrato"] as const;
 export type IdSensorFijo = (typeof IDS_SENSOR_PLACA)[number];
-/** Con el sensor de luz, que solo está si la placa lo ha encontrado. */
-export type IdSensorPlaca = IdSensorFijo | typeof ORIGEN_BH1750;
+/** Los que solo vienen si están: el de luz, si la placa lo ha encontrado, y las sondas de suelo que lleve la caja. */
+export const IDS_SENSOR_OPCIONAL = [ORIGEN_BH1750, ...IDS_SONDAS_SUELO] as const;
+export type IdSensorOpcional = (typeof IDS_SENSOR_OPCIONAL)[number];
+export type IdSensorPlaca = IdSensorFijo | IdSensorOpcional;
 
 /**
  * Qué conmuta una salida (capacidad `composicion`): `sin_declarar` (nadie lo ha dicho; va todo
@@ -1079,6 +1119,9 @@ export interface SensoresComposicion {
   sustrato: { pin: number };
   /** Si la caja lleva el SCD40. Solo con la capacidad `piezas_ausentes`. */
   scd40?: { instalado: boolean };
+  /** Sondas de humedad del suelo, solo con la capacidad `suelo`: `null`, la caja no la lleva. */
+  suelo_1?: { pin: number | null };
+  suelo_2?: { pin: number | null };
 }
 
 /**
@@ -1122,8 +1165,10 @@ export interface CambioSalidaComposicion {
  */
 export type CambioComposicion = {
   salidas?: Record<string, CambioSalidaComposicion | null>;
-  /** `scd40.instalado`, solo con la capacidad `piezas_ausentes`. */
-  sensores?: { deposito?: { pin: number }; sustrato?: { pin: number }; scd40?: { instalado: boolean } };
+  /** `scd40.instalado`, solo con la capacidad `piezas_ausentes`; `suelo_1` y `suelo_2`, con `suelo`. */
+  sensores?: { deposito?: { pin: number }; sustrato?: { pin: number }; scd40?: { instalado: boolean } } & {
+    [K in IdSondaSuelo]?: { pin: number | null };
+  };
   i2c?: { sda?: number; scl?: number };
 };
 
@@ -1147,7 +1192,7 @@ export interface SalidaPlaca {
 export interface PinesPlaca {
   /** Los GPIO que valen para una salida y no usa nada de la composición del arranque. */
   libres_salida: number[];
-  /** Los de solo entrada: no valen para nada de la composición. */
+  /** Los de solo entrada: no valen para una salida; para una sonda de humedad del suelo, sí. */
   solo_entrada: number[];
 }
 
@@ -1166,7 +1211,7 @@ export interface FichaPlaca {
   chip: ChipPlaca;
   red: RedPlaca;
   i2c: BusI2cPlaca;
-  sensores: Record<IdSensorFijo, SensorPlaca> & { bh1750?: SensorPlaca };
+  sensores: Record<IdSensorFijo, SensorPlaca> & Partial<Record<IdSensorOpcional, SensorPlaca>>;
   /** Los cuatro de `IDS_ACTUADOR` y, con la capacidad `salidas_extra`, las añadidas detrás. */
   salidas: Record<IdActuador, SalidaPlaca> & Record<string, SalidaPlaca>;
   /** Ordenados por número de pin. */

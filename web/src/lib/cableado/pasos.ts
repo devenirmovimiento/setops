@@ -17,6 +17,7 @@ import {
   montajeDe,
   pinSensor,
   salidasInstaladas,
+  sondasDeSuelo,
   type Configuracion,
   type Esquema,
   type SalidaDeCaja,
@@ -206,6 +207,21 @@ export function pasosDe(c: Configuracion, esquema: Esquema = esquemaDe(c)): Paso
     });
   }
 
+  const suelo = sondasDeSuelo(c);
+  if (suelo.length > 0) {
+    const p = PIEZAS_SENSOR.find((x) => x.elemento === "suelo")!;
+    pasos.push({
+      id: "suelo",
+      grupo: "sensores",
+      titulo: suelo.length > 1 ? "Sondas de humedad del suelo" : "Sonda de humedad del suelo",
+      texto: [
+        ...suelo.map((s) => `Sonda ${s.n}: VCC a 3V3 (nunca a 5 V), GND a un GND del ESP32 y AOUT al GPIO ${s.pin}, con 1 MΩ entre AOUT y GND.`),
+        ...p.notas.slice(1),
+      ],
+      cables: cablesDe(esquema, suelo.flatMap((s) => [s.id, `resistencia_${s.id}`])),
+    });
+  }
+
   // Cada salida, según su conmutador y su carga.
   for (const s of salidas) {
     const carga = cargaDe(s);
@@ -282,6 +298,11 @@ export function pasosDe(c: Configuracion, esquema: Esquema = esquemaDe(c)): Paso
       ...(noFabrica ? ["Las salidas añadidas y los pines que no son de fábrica piden el firmware 0.21.0 o posterior (capacidades «composicion_pines» y «salidas_extra»)."] : []),
       ...(c.flotador ? ["En «Configuración» → «Instalación», marca «El depósito lleva sensor de nivel»: de fábrica va apagado."] : []),
       ...(c.sonda ? ["En «Configuración» → «Instalación», marca la sonda de temperatura del sustrato."] : []),
+      ...(suelo.length > 0
+        ? [
+            `En «Placa y composición», «Pines de los sensores», pon ${listaY(suelo.map((s) => `la sonda de humedad del suelo ${s.n} en el GPIO ${s.pin}`))} (firmware 0.36.0 o posterior). Después calíbrala en «Mantenimiento» → «Humedad del suelo»: sin calibrar no da porcentaje.`,
+          ]
+        : []),
       ...(otrasAusentes.length > 0
         ? [
             `Esta caja no lleva ${listaNi(otrasAusentes.map((s) => nombreDeSalida(s)))}: en «Placa y composición», desmarca «La caja lleva esta salida» en ${otrasAusentes.length > 1 ? "cada una" : "ella"}. La placa no ${otrasAusentes.length > 1 ? "las" : "la"} conmuta nunca ni da fallo por ${otrasAusentes.length > 1 ? "ellas" : "ella"}, y ${otrasAusentes.length > 1 ? `sus pines (GPIO ${listaY(otrasAusentes.map((s) => String(s.pin)))}) quedan libres` : `su pin (GPIO ${otrasAusentes[0].pin}) queda libre`} para otra salida.`,

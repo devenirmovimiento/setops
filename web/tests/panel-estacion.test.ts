@@ -56,7 +56,7 @@ const DE_CADA_PAGINA: Record<PaginaEstacion, string[]> = {
   ahora: ["ahora", "pausa", "servicio", "anotar", "cultivo"],
   historico: ["historico"],
   diagnostico: ["diagnostico", "placa"],
-  mantenimiento: ["mantenimiento", "tareas", "firmware"],
+  mantenimiento: ["mantenimiento", "tareas", "suelo", "firmware"],
   configuracion: ["consignas", "funciones", "plazas", "instalacion", "alertas-caja", "nombre", "clave", "token", "entregar", "quitar"],
   composicion: ["salidas", "sensores", "piezas", "esquema", "cambios", "correccion", "consumo"],
   registro: ["eventos", "arranques", "alertas", "informe", "salud"],
@@ -192,7 +192,7 @@ describe("panel contra el simulador", () => {
   };
 
   beforeEach(async () => {
-    sim = await arrancarSimulador({ nombre: "caja1", host: "127.0.0.1", reloj: false, aleatorio: () => 0.5 });
+    sim = await arrancarSimulador({ nombre: "caja1", host: "127.0.0.1", reloj: false, aleatorio: () => 0.5, sondasSuelo: { suelo_1: 34 } });
     // En consigna: recién arrancada se pasa un poco y saldría el aviso de condensación.
     sim.estacion.humedad_pct = 90;
     // Sin historial en la placa: el relleno de huecos pide /api/historial en segundo plano
@@ -359,10 +359,11 @@ describe("panel contra el simulador", () => {
     expect(await generateMetadata({ params: Promise.resolve({ id: String(estacion.id) }) })).toEqual({ title: "Diagnóstico · caja1 · Estaciones" });
   });
 
-  it("Histórico: siempre con el selector de rango, cuatro gráficas con el VPD, la actividad y el CSV", async () => {
+  it("Histórico: siempre con el selector de rango, sus gráficas con el VPD y el suelo, la actividad y el CSV", async () => {
     const html = await panel({}, "historico");
     expect(secciones(html)).toEqual(["historico"]);
-    expect(graficas(html)).toHaveLength(4);
+    expect(graficas(html)).toHaveLength(5);
+    expect(html).toContain("Humedad del suelo");
     expect(html).toContain("Déficit de presión de vapor");
     expect(html).toMatch(/<div[^>]*id="actividad">/);
     expect(html).toContain(`href="/estaciones/${estacion.id}/exportar.csv"`);
@@ -562,7 +563,7 @@ describe("panel contra el simulador", () => {
     const resumen = Object.fromEntries(paneles.map((p) => [p.id, p.resumen]));
     // Lo que ya está en el contexto: la placa leída una vez, lo que guarda la web y el estado.
     expect(resumen.salidas).toMatch(/^4 salidas · (\d+ encendidas?|ninguna encendida)$/);
-    expect(resumen.sensores).toBe("SHT45 y SCD40 responden");
+    expect(resumen.sensores).toBe("SHT45, SCD40 y sonda de humedad del suelo 1 responden");
     expect(resumen.piezas).toMatch(/^(\d+ sin declarar|todo declarado)$/);
     expect(resumen.esquema).toMatch(/^\d+ cables$/);
     expect(resumen.cambios).toBe("ninguno apuntado");
@@ -653,8 +654,8 @@ describe("panel contra el simulador", () => {
     guardarToken(estacion.id, "un-token-cualquiera", db);
     const html = await entero();
     expect(secciones(html)).toEqual(Object.values(DE_CADA_PAGINA).flat());
-    // Las cuatro del histórico y la de la señal WiFi de «Salud», en «Registro».
-    expect(graficas(html)).toHaveLength(5);
+    // Las cinco del histórico (con la del suelo) y la de la señal WiFi de «Salud», en «Registro».
+    expect(graficas(html)).toHaveLength(6);
     expect(html).toMatch(/<nav[^>]*aria-label="Periodo"[^>]*>/);
     expect(html).toContain("exportar.csv");
     expect(html).toContain(`href="/informes#estacion-${estacion.id}"`);

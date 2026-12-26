@@ -42,6 +42,19 @@ void test_validar_usos_apunta_cada_error_en_su_campo() {
   TEST_ASSERT_EQUAL_STRING("e", errores[3].campo.c_str());
 }
 
+void test_una_entrada_analogica_va_en_el_adc1() {
+  for (int pin : {32, 33, 34, 35, 36, 39}) TEST_ASSERT_TRUE(es_pin_adc1(pin));
+  for (int pin : {-1, 4, 13, 25, 26, 27, 37, 38}) TEST_ASSERT_FALSE(es_pin_adc1(pin));
+  std::vector<DetalleError> errores;
+  TEST_ASSERT_TRUE(validar_usos_pin({{"a", 25}, {"b", 34, true}, {"c", 32, true}}, errores));
+  // Los del ADC2 no miden con la WiFi, y tampoco se comparte pin.
+  TEST_ASSERT_FALSE(validar_usos_pin({{"a", 33}, {"b", 25, true}, {"c", 33, true}}, errores));
+  TEST_ASSERT_EQUAL(2, errores.size());
+  TEST_ASSERT_EQUAL_STRING("b", errores[0].campo.c_str());
+  TEST_ASSERT_TRUE(errores[0].motivo.find("ADC1") != std::string::npos);
+  TEST_ASSERT_EQUAL_STRING("c", errores[1].campo.c_str());
+}
+
 void test_pines_libres_con_la_composicion_de_fabrica() {
   // De fábrica quedan libres 13, 14, 16, 17, 18, 19 y 23 (18 y 19 sin atomizador por pulso).
   std::vector<int> libres = pines_libres(usos_pin(composicion_de_fabrica()));
@@ -76,6 +89,7 @@ int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_tabla_de_la_devkit_de_38_pines);
   RUN_TEST(test_validar_usos_apunta_cada_error_en_su_campo);
+  RUN_TEST(test_una_entrada_analogica_va_en_el_adc1);
   RUN_TEST(test_pines_libres_con_la_composicion_de_fabrica);
   RUN_TEST(test_la_composicion_no_admite_pines_repetidos_ni_reservados);
   return UNITY_END();

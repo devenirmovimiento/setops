@@ -6,6 +6,7 @@
 // SQLite, así que una integración que pregunte cada pocos segundos no añade ni una
 // petición a las estaciones. El acceso (token y sesión) está en api-v1-acceso.ts.
 
+import { IDS_SONDAS_SUELO, type IdSondaSuelo } from "./api-estacion/suelo";
 import type { DatabaseSync } from "node:sqlite";
 import { alertasActivas, estaPospuesta, type Alerta } from "./alertas";
 import { type Consignas, type EstadoActuador, type EstadoEstacion } from "./api-estacion/tipos";
@@ -172,16 +173,21 @@ function cultivoDe(cultivos: ReturnType<typeof cultivosDe>) {
 
 /**
  * Sensores opcionales de la caja, con lo que miden: `null` si la caja no lo lleva (o el
- * firmware no lo conoce). La temperatura del sustrato y la luz son `null` si su sensor no está bien.
+ * firmware no lo conoce). La temperatura del sustrato, la luz y la humedad del suelo son `null` si su sensor no está bien.
  */
 function sensoresOpcionalesDe(estado: EstadoEstacion | null) {
   const s = estado?.sensores.sustrato;
   const d = estado?.sensores.deposito;
   const l = estado?.sensores.bh1750;
+  const suelo = (id: IdSondaSuelo) => {
+    const x = estado?.sensores[id];
+    return x ? { ok: x.ok, calibrada: x.calibrada, humedad_pct: valoresEnVivo(estado)[id] } : null;
+  };
   return {
     sustrato: s ? { ok: s.ok, temperatura_c: valoresEnVivo(estado).sustrato } : null,
     deposito: d && d.instalado ? { ok: d.ok, sin_agua: d.ok === false } : null,
     luz: l ? { ok: l.ok, luz_lux: valoresEnVivo(estado).luz } : null,
+    ...(Object.fromEntries(IDS_SONDAS_SUELO.map((id) => [id, suelo(id)])) as Record<IdSondaSuelo, ReturnType<typeof suelo>>),
   };
 }
 

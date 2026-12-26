@@ -139,6 +139,10 @@ constexpr const char* POTENCIA_PROPIA = "potencia_propia";
 // Sensor de luz BH1750, opcional y detectado solo: `sensores.bh1750` en GET /api/estado y en
 // GET /api/placa (solo si ha contestado desde el arranque) y el fallo `bh1750`
 constexpr const char* BH1750 = "bh1750";
+// Hasta dos sondas capacitivas de humedad del suelo: `sensores.suelo_1` y `suelo_2` en
+// /api/composicion, GET /api/estado y GET /api/placa, los fallos `suelo_1` y `suelo_2`, y
+// GET y PUT /api/calibracion/suelo
+constexpr const char* SUELO = "suelo";
 }  // namespace capacidad
 
 constexpr const char* const CAPACIDADES[] = {capacidad::CONSIGNAS, capacidad::OTA,
@@ -176,7 +180,8 @@ constexpr const char* const CAPACIDADES[] = {capacidad::CONSIGNAS, capacidad::OT
                                              capacidad::MAXIMOS_CLIMA,
                                              capacidad::LUZ_REGULABLE,
                                              capacidad::POTENCIA_PROPIA,
-                                             capacidad::BH1750};
+                                             capacidad::BH1750,
+                                             capacidad::SUELO};
 
 // Rango de `referencia_ppm` en POST /api/calibracion/co2. Por debajo de 400 ppm no hay
 // aire real; por encima de 2000 ppm ya no es una referencia fiable para calibrar.
@@ -264,6 +269,11 @@ struct Entorno {
   // Recalibra el SCD40 con esa concentración real de CO2 (ya validada). Bloquea cerca
   // de un segundo y deja el sensor sin datos hasta su siguiente medida.
   std::function<ResultadoCalibracionCo2(int referencia_ppm)> calibrar_co2;
+  // Calibración de las sondas de humedad del suelo (GET y PUT /api/calibracion/suelo). PUT pide
+  // siempre `clave_actualizacion` y la cambia solo si `guardar_calibraciones_suelo` (NVS, y la
+  // lleva a las sondas) devuelve true. Qué sondas hay lo dice la instantánea.
+  CalibracionesSuelo* calibraciones_suelo = nullptr;
+  std::function<bool(const CalibracionesSuelo&)> guardar_calibraciones_suelo;
   // Pausa de mantenimiento (POST y DELETE /api/pausa); el lazo la mira en cada ciclo.
   // `reloj_s` da los segundos desde el arranque, el mismo reloj que usa el lazo.
   PausaMantenimiento* pausa = nullptr;
@@ -326,8 +336,8 @@ struct Entorno {
 };
 
 // true si esa petición cambia algo en la estación y por tanto pide el token cuando lo hay.
-// `POST /api/ota`, `POST /api/prueba`, `PUT /api/manual` y `PUT /api/clave` no pasan por
-// aquí: siempre piden la contraseña de actualización (ota.h y `Entorno::clave_actualizacion`).
+// `POST /api/ota`, `POST /api/prueba`, `PUT /api/manual`, `PUT /api/clave` y
+// `PUT /api/calibracion/suelo` no pasan por aquí: siempre piden la contraseña de actualización (ota.h y `Entorno::clave_actualizacion`).
 bool es_escritura(const std::string& metodo, const std::string& ruta);
 
 // El token que protege las escrituras: la contraseña de actualización si la protección

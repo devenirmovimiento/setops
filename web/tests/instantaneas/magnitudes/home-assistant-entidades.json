@@ -88,6 +88,28 @@
       },
       {
         "dominio": "sensor",
+        "nombre": "humedad del suelo",
+        "valor": "value_json.suelo_1.humedad_pct",
+        "disponible": "value_json.conexion == 'conectada' and value_json.suelo_1 is not none and value_json.suelo_1.humedad_pct is not none",
+        "unidad": "%",
+        "clase": "moisture",
+        "estado": "measurement",
+        "nombreCompleto": "caja1 humedad del suelo",
+        "unique_id": "setops_021fec00a8ff_humedad_suelo"
+      },
+      {
+        "dominio": "sensor",
+        "nombre": "humedad del suelo 2",
+        "valor": "value_json.suelo_2.humedad_pct",
+        "disponible": "value_json.conexion == 'conectada' and value_json.suelo_2 is not none and value_json.suelo_2.humedad_pct is not none",
+        "unidad": "%",
+        "clase": "moisture",
+        "estado": "measurement",
+        "nombreCompleto": "caja1 humedad del suelo 2",
+        "unique_id": "setops_021fec00a8ff_humedad_suelo_2"
+      },
+      {
+        "dominio": "sensor",
         "nombre": "alertas activas",
         "valor": "value_json.alertas_activas | count",
         "estado": "measurement",

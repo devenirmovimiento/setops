@@ -15,6 +15,7 @@
 //
 // Sin dependencias de React ni de Next: lo usan la página, sus acciones y los tests.
 
+import { IDS_SONDAS_SUELO } from "./api-estacion/suelo";
 import type { DatabaseSync } from "node:sqlite";
 import { ETIQUETAS_AJUSTES, textoAjuste } from "./ajustes-formulario";
 import { NOMBRES_CONMUTADOR, funcionDe } from "./api-estacion/composicion";
@@ -22,6 +23,7 @@ import {
   IDS_ACTUADOR,
   NOMBRES_FUNCION,
   nombreOrigenFallo,
+  nombreSondaSuelo,
   nombreSalida,
   type Ajustes,
   type ComposicionEstacion,
@@ -199,6 +201,7 @@ export function sensoresVigilados(estado: Pick<EstadoEstacion, "sensores"> | nul
   if (estado?.sensores.deposito?.instalado) lista.push("flotador del depósito");
   if (estado?.sensores.sustrato) lista.push("sonda del sustrato");
   if (estado?.sensores.bh1750) lista.push("sensor de luz");
+  for (const id of IDS_SONDAS_SUELO) if (estado?.sensores[id]) lista.push(nombreSondaSuelo(id).toLowerCase());
   return lista;
 }
 

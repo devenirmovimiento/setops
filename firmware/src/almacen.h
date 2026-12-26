@@ -15,6 +15,7 @@
 #include "consignas.h"
 #include "funciones.h"
 #include "placa.h"
+#include "suelo.h"
 
 namespace almacen {
 
@@ -67,6 +68,12 @@ bool guardar_consignas(const setops::Consignas& consignas);
 setops::Funciones leer_funciones();
 // Guarda y relee para comprobar. false si no quedaron escritos.
 bool guardar_funciones(const setops::Funciones& funciones);
+
+// Calibración de las sondas de humedad del suelo (GET y PUT /api/calibracion/suelo), en su propia
+// clave (`suelo_cal`); sin calibrar si no hay o no vale.
+setops::CalibracionesSuelo leer_calibraciones_suelo();
+// Guarda y relee para comprobar. false si no quedó escrita.
+bool guardar_calibraciones_suelo(const setops::CalibracionesSuelo& calibraciones);
 
 // Lo que hay que recordar de la bomba de rellenado entre arranques (rellenado.h, clave
 // `rell_bloq`): 0, la causa de su bloqueo o que estaba llenando. 0 si no hay nada guardado.

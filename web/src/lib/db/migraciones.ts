@@ -1555,6 +1555,25 @@ export const MIGRACIONES: Migracion[] = [
       ALTER TABLE lecturas_hora ADD COLUMN luz_lux_n INTEGER NOT NULL DEFAULT 0;
     `,
   },
+  {
+    id: 62,
+    nombre: "humedad del suelo",
+    sql: `
+      -- Lo que miden las sondas de humedad del suelo (sensores.suelo_1 y suelo_2, capacidad suelo
+      -- del firmware 0.36.0), en %, y su resumen por hora. NULL: la caja no la lleva, fallaba o
+      -- está sin calibrar.
+      ALTER TABLE lecturas ADD COLUMN suelo_1_pct REAL;
+      ALTER TABLE lecturas_hora ADD COLUMN suelo_1_pct_media REAL;
+      ALTER TABLE lecturas_hora ADD COLUMN suelo_1_pct_min REAL;
+      ALTER TABLE lecturas_hora ADD COLUMN suelo_1_pct_max REAL;
+      ALTER TABLE lecturas_hora ADD COLUMN suelo_1_pct_n INTEGER NOT NULL DEFAULT 0;
+      ALTER TABLE lecturas ADD COLUMN suelo_2_pct REAL;
+      ALTER TABLE lecturas_hora ADD COLUMN suelo_2_pct_media REAL;
+      ALTER TABLE lecturas_hora ADD COLUMN suelo_2_pct_min REAL;
+      ALTER TABLE lecturas_hora ADD COLUMN suelo_2_pct_max REAL;
+      ALTER TABLE lecturas_hora ADD COLUMN suelo_2_pct_n INTEGER NOT NULL DEFAULT 0;
+    `,
+  },
 ];
 
 /**

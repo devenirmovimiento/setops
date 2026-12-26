@@ -127,7 +127,9 @@ export type PinesPieza =
   /** Un GPIO de entrada con la resistencia interna a positivo (no del 34 al 39). */
   | "entrada"
   /** Un GPIO de un hilo con 4,7 kΩ a 3,3 V (no del 34 al 39). */
-  | "un_hilo";
+  | "un_hilo"
+  /** Un GPIO del ADC1 (32 a 36 y 39) para una señal analógica. */
+  | "analogica";
 
 export const TEXTO_PINES: Record<PinesPieza, string> = {
   salida: "Un GPIO de salida, a través de su conmutador",
@@ -135,6 +137,7 @@ export const TEXTO_PINES: Record<PinesPieza, string> = {
   i2c: "El bus I²C (SDA y SCL, compartido)",
   entrada: "Un GPIO de entrada con resistencia interna (no del 34 al 39) y GND",
   un_hilo: "Un GPIO con 4,7 kΩ a 3,3 V (no del 34 al 39), 3V3 y GND",
+  analogica: "Un GPIO del ADC1 (32 a 36 o 39), 3V3 y GND",
 };
 
 export interface PiezaCarga {
@@ -306,7 +309,7 @@ export const PIEZAS_CARGA: readonly PiezaCarga[] = [
 // ---------------------------------------------------------------------------------------------
 
 /** El sensor de la estación al que corresponde (los de `GET /api/placa`). */
-export type ElementoSensor = "sht45" | "scd40" | "deposito" | "sustrato";
+export type ElementoSensor = "sht45" | "scd40" | "deposito" | "sustrato" | "suelo";
 
 export interface PiezaSensor {
   id: string;
@@ -316,7 +319,7 @@ export interface PiezaSensor {
   tension_v: 3.3;
   /** Corriente típica (los picos, en `notas`). */
   corriente_ma: readonly [number, number];
-  pines: Extract<PinesPieza, "i2c" | "entrada" | "un_hilo">;
+  pines: Extract<PinesPieza, "i2c" | "entrada" | "un_hilo" | "analogica">;
   /** Dirección I²C, si va por I²C. */
   direccion?: string;
   notas: string[];
@@ -377,6 +380,21 @@ export const PIEZAS_SENSOR: readonly PiezaSensor[] = [
       "Rojo a 3V3, negro a GND y datos al GPIO de la sonda, con 4,7 kΩ entre datos y 3,3 V (si su módulo no la trae).",
       "Con solo dos cables (modo parásito) no funciona.",
       "En el centro del bloque, con la vaina entera dentro; sella el agujero de la bolsa.",
+    ],
+  },
+  {
+    id: "sonda-suelo",
+    nombre: "Sonda capacitiva de humedad del suelo",
+    resumen: "Humedad de la tierra, en % de su calibración; solo informa",
+    elemento: "suelo",
+    tension_v: 3.3,
+    corriente_ma: [5, 10],
+    pines: "analogica",
+    notas: [
+      "VCC a 3V3 (nunca a 5 V), GND a GND y AOUT a un GPIO del ADC1, con 1 MΩ entre AOUT y GND.",
+      "Capacitiva, no resistiva: las de dos púas de metal desnudo se corroen en semanas y sueltan metal en la tierra.",
+      "Clávala solo hasta la línea; sella con barniz o termorretráctil los cantos y la electrónica, que no aguantan el agua.",
+      "Calíbrala al montarla y al cambiarla, en «Mantenimiento» → «Humedad del suelo».",
     ],
   },
 ];

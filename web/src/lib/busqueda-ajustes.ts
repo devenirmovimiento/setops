@@ -44,6 +44,11 @@ export const AJUSTES_ESTACION: readonly AjusteEstacion[] = [
     claves: "filtro hepa limpiar limpieza recambio repuesto vencido intervalo hecho",
   },
   {
+    seccion: "suelo",
+    detalle: "calibrar las sondas de humedad del suelo",
+    claves: "calibrar calibracion sonda humedad suelo tierra maceta riego regar seco capacitiva aire agua",
+  },
+  {
     seccion: "firmware",
     detalle: "actualizar el firmware de la placa",
     claves: "actualizar actualizacion ota version nueva subir binario release automatico",

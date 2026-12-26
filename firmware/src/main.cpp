@@ -28,6 +28,7 @@
 #include "salidas.h"
 #include "servidor.h"
 #include "sonda_sustrato.h"
+#include "sondas_suelo.h"
 
 #if __has_include("secrets.h")
 #include "secrets.h"
@@ -114,6 +115,8 @@ bool lazo_fuera_de_servicio = false;
 // estática (28,1 KiB): un reinicio lo vacía.
 setops::Historial historial;
 setops::MinutoHistorial minuto_historial;
+// Los dos puntos de cada sonda de humedad del suelo (GET y PUT /api/calibracion/suelo).
+setops::CalibracionesSuelo calibraciones_suelo;
 // Los últimos 16 arranques y el contador (GET /api/registro). Vive en la NVS; se carga y
 // se cierra el arranque anterior en setup().
 setops::RegistroArranques registro;
@@ -284,6 +287,7 @@ setops::Instantanea instantanea() {
   foto.bh1750_direccion = bus_sensores::sensor_bh1750().direccion();
   foto.bh1750 = bus_sensores::sensor_bh1750().seguimiento();
   foto.luz_lux = bus_sensores::sensor_bh1750().lux();
+  for (int i = 0; i < setops::MAX_SONDAS_SUELO; i++) foto.suelo[i] = sondas_suelo::sonda(i);
   setops::volcar_actuadores(lazo.salidas(), foto);
   // Los pines y la polaridad que usan las salidas (los del arranque), no los que haya
   // pendientes de reinicio.
@@ -385,6 +389,14 @@ setops::FichaPlaca ficha_placa() {
   ficha.bh1750.responde = luz.seguimiento().ok(ficha.ahora_s);
   ficha.bh1750_direccion = luz.direccion();
   setops::rellenar_fallos(luz.seguimiento(), ficha.bh1750);
+  for (int i = 0; i < setops::MAX_SONDAS_SUELO; i++) {
+    const setops::SondaSuelo& suelo = sondas_suelo::sonda(i);
+    ficha.suelo[i].instalado = suelo.instalada();
+    ficha.suelo[i].detectado =
+        suelo.seguimiento().ok(ficha.ahora_s) ? setops::Deteccion::Si : setops::Deteccion::No;
+    setops::rellenar_fallos(suelo.seguimiento(), ficha.suelo[i]);
+    ficha.suelo_pin[i] = montada.pin_suelo[i];
+  }
 
   // Los pines, la polaridad y el conmutador que usan las salidas (los del arranque), como en
   // /api/estado.
@@ -665,6 +677,15 @@ void setup() {
   entorno.calibrar_co2 = [](int referencia_ppm) {
     return bus_sensores::recalibrar_co2(referencia_ppm, uptime_s());
   };
+  calibraciones_suelo = almacen::leer_calibraciones_suelo();
+  sondas_suelo::iniciar(salidas::composicion().pin_suelo);
+  sondas_suelo::calibrar(calibraciones_suelo, uptime_s());
+  entorno.calibraciones_suelo = &calibraciones_suelo;
+  entorno.guardar_calibraciones_suelo = [](const setops::CalibracionesSuelo& nuevas) {
+    if (!almacen::guardar_calibraciones_suelo(nuevas)) return false;
+    sondas_suelo::calibrar(nuevas, uptime_s());
+    return true;
+  };
   entorno.pausa = &pausa;
   entorno.reloj_s = uptime_s;
   entorno.prueba = &prueba;
@@ -731,6 +752,8 @@ void loop() {
   bus_sensores::atender(ahora_ms, uptime_s());
   // La sonda del sustrato va aparte y después: solo informa, el lazo no la ve.
   sonda_sustrato::atender(ajustes.sonda_sustrato, ahora_ms, uptime_s());
+  // Y las de humedad del suelo, igual.
+  sondas_suelo::atender(ahora_ms, uptime_s());
   // Una pausa que empieza o termina (POST o DELETE /api/pausa en la vuelta anterior) se
   // aplica ya: las salidas y /api/estado no esperan al siguiente ciclo.
   bool cambia_la_pausa = pausa.activa(uptime_s()) != lazo_en_pausa;

@@ -10,6 +10,18 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
 
 ## Sin publicar
 
+- (firmware 0.36.0 y web) **Humedad del suelo con sondas capacitivas, opcionales e informativas.**
+  Hasta dos por caja, a 3,3 V y en pines del ADC1; por primera vez valen para algo los GPIO 34, 35,
+  36 y 39. Su pin se elige en «Placa y composición» y el asistente de «Mantenimiento» las calibra
+  con dos medidas, al aire y en agua (`PUT /api/calibracion/suelo`, con la contraseña de
+  actualización). Una sonda suelta o con una lectura imposible sale como fallo de esa sonda y deja de
+  dar porcentaje; ninguna salida la mira. La web enseña la humedad en «Ahora», la dibuja en
+  «Histórico» y en el explorador y la saca en los CSV, `/api/v1`, Prometheus, Home Assistant y las
+  reglas. Aviso nuevo, `suelo_seco`: menos del 30 % durante 30 min, para regar a mano; se ajusta con
+  `SETOPS_ALERTA_SUELO_PCT` y `SETOPS_ALERTA_SUELO_MIN` y se puede callar en una caja. El historial
+  de 24 h de la placa no la guarda. Una salida añadida ya no puede llamarse `suelo_1` ni `suelo_2`.
+  Tamaño: 1347104 bytes de 1966080 (68,5 %).
+
 ## Web 0.30.0 — 2026-12-26
 
 - (firmware 0.35.0 y web) **Sensor de luz BH1750, opcional e informativo.** Se conecta al mismo bus

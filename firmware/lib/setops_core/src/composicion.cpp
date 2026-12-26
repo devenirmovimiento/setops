@@ -31,13 +31,13 @@ constexpr const char* MOTIVO_CONMUTADOR = "debe ser sin_declarar, mosfet, rele o
 constexpr const char* MOTIVO_ID =
     "debe empezar por una letra minúscula y seguir con 1 a 15 minúsculas, cifras o _, sin "
     "repetir el de otra salida ni usar un nombre de la API (sht45, scd40, bus, deposito, "
-    "sustrato, bh1750, composicion, hora, rellenado ni las columnas del historial)";
+    "sustrato, bh1750, suelo_1, suelo_2, composicion, hora, rellenado ni las columnas del historial)";
 
 // Nombres que ya usa la API: sensores de `fallos` en /api/estado y columnas del historial.
 const char* const IDS_PROHIBIDOS[] = {"sht45",      "scd40",         "bus",        "deposito",
                                       "sustrato",   "composicion",   "hora",       "rellenado",
                                       "uptime_s",   "temperatura_c", "humedad_pct", "co2_ppm",
-                                      "bh1750"};
+                                      "bh1750",     "suelo_1",       "suelo_2"};
 
 // Un número entero de JSON (no un booleano ni un decimal).
 bool entero_json(JsonVariantConst valor, int& resultado) {
@@ -200,6 +200,9 @@ bool operator==(const Composicion& a, const Composicion& b) {
       a.scd40_instalado != b.scd40_instalado) {
     return false;
   }
+  for (int i = 0; i < MAX_SONDAS_SUELO; i++) {
+    if (a.pin_suelo[i] != b.pin_suelo[i]) return false;
+  }
   for (int i = 0; i < a.cuantas && i < MAX_SALIDAS; i++) {
     if (a.salidas[i] != b.salidas[i]) return false;
   }
@@ -253,6 +256,11 @@ std::vector<UsoPin> usos_pin(const Composicion& composicion) {
   usos.push_back({"sensores.sustrato.pin", composicion.pin_sustrato});
   usos.push_back({"i2c.sda", composicion.pin_sda});
   usos.push_back({"i2c.scl", composicion.pin_scl});
+  for (int i = 0; i < MAX_SONDAS_SUELO; i++) {
+    if (composicion.pin_suelo[i] < 0) continue;
+    usos.push_back({std::string(CAMPO_SENSORES) + "." + IDS_SONDAS_SUELO[i] + "." + CAMPO_PIN,
+                    composicion.pin_suelo[i], true});
+  }
   return usos;
 }
 
@@ -354,6 +362,9 @@ std::string serializar_composicion(const Composicion& composicion) {
   sensores["sustrato"] = composicion.pin_sustrato;
   sensores["sda"] = composicion.pin_sda;
   sensores["scl"] = composicion.pin_scl;
+  for (int i = 0; i < MAX_SONDAS_SUELO; i++) {
+    if (composicion.pin_suelo[i] >= 0) sensores[IDS_SONDAS_SUELO[i]] = composicion.pin_suelo[i];
+  }
   // Lo que la caja no lleva. Solo si hay algo: una composición con todo instalado se escribe
   // igual que antes del 0.31.0. El calentador no va aquí: lo dicen los ajustes.
   bool hay_ausentes = !composicion.scd40_instalado;
@@ -452,6 +463,10 @@ bool composicion_desde_texto(const std::string& texto, Composicion& resultado,
     for (const auto& campo : campos) {
       JsonVariantConst valor = sensores[campo.nombre];
       if (!valor.isNull() && !entero_json(valor, *campo.pin)) return false;
+    }
+    for (int i = 0; i < MAX_SONDAS_SUELO; i++) {
+      JsonVariantConst valor = sensores[IDS_SONDAS_SUELO[i]];
+      if (!valor.isNull() && !entero_json(valor, leida.pin_suelo[i])) return false;
     }
   }
   JsonVariantConst ausentes = documento[CAMPO_AUSENTES];
@@ -594,11 +609,14 @@ void combinar_sensores(Composicion& c, JsonVariantConst sensores, std::vector<De
       }
       continue;
     }
-    int* pin = nombre == "deposito" ? &c.pin_deposito
+    // Las de humedad del suelo no tienen ajuste: con pin, la caja la lleva; con null, no.
+    const int suelo = indice_sonda_suelo(nombre);
+    int* pin = suelo >= 0             ? &c.pin_suelo[suelo]
+               : nombre == "deposito" ? &c.pin_deposito
                : nombre == "sustrato" ? &c.pin_sustrato
                                       : nullptr;
     if (pin == nullptr) {
-      errores.push_back({campo, "sensor desconocido: deposito, sustrato o scd40"});
+      errores.push_back({campo, "sensor desconocido: deposito, sustrato, scd40, suelo_1 o suelo_2"});
       continue;
     }
     if (!par.value().is<JsonObjectConst>()) {
@@ -608,7 +626,7 @@ void combinar_sensores(Composicion& c, JsonVariantConst sensores, std::vector<De
     for (JsonPairConst dato : par.value().as<JsonObjectConst>()) {
       std::string ruta = campo + "." + dato.key().c_str();
       if (std::string(dato.key().c_str()) == CAMPO_PIN) {
-        leer_pin(dato.value(), ruta, false, *pin, errores);
+        leer_pin(dato.value(), ruta, suelo >= 0, *pin, errores);
       } else {
         errores.push_back({ruta, "campo desconocido"});
       }
@@ -744,6 +762,14 @@ void composicion_a_json(const Composicion& composicion, uint8_t activas_bajo,
   sensores["deposito"].to<JsonObject>()[CAMPO_PIN] = composicion.pin_deposito;
   sensores["sustrato"].to<JsonObject>()[CAMPO_PIN] = composicion.pin_sustrato;
   sensores[ID_SCD40].to<JsonObject>()[CAMPO_INSTALADO] = composicion.scd40_instalado;
+  for (int i = 0; i < MAX_SONDAS_SUELO; i++) {
+    JsonObject sonda = sensores[IDS_SONDAS_SUELO[i]].to<JsonObject>();
+    if (composicion.pin_suelo[i] >= 0) {
+      sonda[CAMPO_PIN] = composicion.pin_suelo[i];
+    } else {
+      sonda[CAMPO_PIN] = nullptr;
+    }
+  }
   JsonObject i2c = destino[CAMPO_I2C].to<JsonObject>();
   i2c["sda"] = composicion.pin_sda;
   i2c["scl"] = composicion.pin_scl;

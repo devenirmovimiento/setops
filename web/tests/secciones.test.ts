@@ -144,7 +144,7 @@ describe("pintado de las subsecciones", () => {
   };
 
   beforeEach(async () => {
-    sim = await arrancarSimulador({ nombre: "caja1", host: "127.0.0.1", reloj: false, aleatorio: () => 0.5 });
+    sim = await arrancarSimulador({ nombre: "caja1", host: "127.0.0.1", reloj: false, aleatorio: () => 0.5, sondasSuelo: { suelo_1: 34 } });
     sim.estacion.conHistorial = false;
     db = abrirBaseDeDatos(":memory:");
     compartida.db = db;

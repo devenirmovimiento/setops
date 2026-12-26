@@ -204,6 +204,11 @@ void placa_a_json(const FichaPlaca& ficha, JsonObject destino) {
     sensor_i2c_a_json(ficha, ficha.bh1750, ficha.bh1750_direccion,
                       sensores["bh1750"].to<JsonObject>());
   }
+  for (int i = 0; i < MAX_SONDAS_SUELO; i++) {
+    if (!ficha.suelo[i].instalado) continue;
+    sensor_en_pin_a_json(ficha.suelo[i], conexion_sensor::ANALOGICA, ficha.suelo_pin[i],
+                         sensores[IDS_SONDAS_SUELO[i]].to<JsonObject>());
+  }
 
   JsonObject salidas = destino["salidas"].to<JsonObject>();
   salida_a_json(ficha.atomizador_a, salidas[id_actuador(Actuador::AtomizadorA)].to<JsonObject>());
