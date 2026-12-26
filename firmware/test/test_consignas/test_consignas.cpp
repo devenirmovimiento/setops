@@ -44,9 +44,9 @@ void espera_error(const char* json, const char* campo, const char* motivo) {
 
 void test_fabrica_serializa_como_el_contrato() {
   TEST_ASSERT_EQUAL_STRING(
-      "{\"humedad\":{\"objetivo_pct\":90,\"banda_pct\":5,\"regular\":true},"
+      "{\"humedad\":{\"objetivo_pct\":90,\"banda_pct\":5,\"maxima_pct\":null,\"regular\":true},"
       "\"co2\":{\"maximo_ppm\":800,\"regular\":true},"
-      "\"temperatura\":{\"objetivo_c\":21,\"banda_c\":1.5,\"regular\":true},"
+      "\"temperatura\":{\"objetivo_c\":21,\"banda_c\":1.5,\"maxima_c\":null,\"regular\":true},"
       "\"renovacion\":{\"periodo_s\":900,\"duracion_s\":60,\"regular\":true},"
       "\"tiempos_maximos\":{\"atomizadores_s\":120,\"ventilador_s\":900,"
       "\"calentador_s\":600,\"pausa_s\":300}}",
@@ -211,9 +211,9 @@ void test_redondeo_al_paso() {
   TEST_ASSERT_EQUAL_DOUBLE(21.4, c.temperatura_objetivo_c);
   TEST_ASSERT_EQUAL_DOUBLE(1.3, c.temperatura_banda_c);
   TEST_ASSERT_EQUAL_STRING(
-      "{\"humedad\":{\"objetivo_pct\":91.5,\"banda_pct\":2.5,\"regular\":true},"
+      "{\"humedad\":{\"objetivo_pct\":91.5,\"banda_pct\":2.5,\"maxima_pct\":null,\"regular\":true},"
       "\"co2\":{\"maximo_ppm\":800,\"regular\":true},"
-      "\"temperatura\":{\"objetivo_c\":21.4,\"banda_c\":1.3,\"regular\":true},"
+      "\"temperatura\":{\"objetivo_c\":21.4,\"banda_c\":1.3,\"maxima_c\":null,\"regular\":true},"
       "\"renovacion\":{\"periodo_s\":900,\"duracion_s\":60,\"regular\":true},"
       "\"tiempos_maximos\":{\"atomizadores_s\":120,\"ventilador_s\":900,"
       "\"calentador_s\":600,\"pausa_s\":300}}",
@@ -492,6 +492,105 @@ void test_si_un_firmware_anterior_cambio_las_consignas_mandan_las_suyas() {
   TEST_ASSERT_EQUAL_DOUBLE(60, leidas.humedad_objetivo_pct);
 }
 
+// --- Máximos de humedad y de temperatura (0.33.0) ---
+
+namespace {
+
+const char* const CON_MAXIMOS =
+    "{\"humedad\":{\"objetivo_pct\":60,\"maxima_pct\":75},\"temperatura\":{\"maxima_c\":26.5}}";
+
+// Lo que hacía el 0.32.0 con la clave de las exactas: un campo que no conoce dentro de
+// `consignas` las tiraba enteras (y con ellas los lazos apagados); lo de fuera no lo miraba.
+bool las_exactas_las_entiende_el_0_32_0(const std::string& texto) {
+  JsonDocument d;
+  if (deserializeJson(d, texto) != DeserializationError::Ok) return false;
+  if (!d["huella"].is<uint32_t>() || !d["consignas"].is<JsonObject>()) return false;
+  quitar_nuevos(d["consignas"].as<JsonObject>());
+  JsonDocument original;
+  deserializeJson(original, texto);
+  for (JsonPairConst grupo : original["consignas"].as<JsonObjectConst>()) {
+    for (JsonPairConst campo : grupo.value().as<JsonObjectConst>()) {
+      if (campo.key() == "regular") continue;
+      if (d["consignas"][grupo.key()][campo.key()].isNull()) return false;
+    }
+  }
+  return true;
+}
+
+}  // namespace
+
+void test_los_maximos_son_opcionales_y_se_quitan_con_null() {
+  Consignas c = consignas_de_fabrica();
+  TEST_ASSERT_FALSE(c.hay_humedad_maxima() || c.hay_temperatura_maxima());
+  c = con(CON_MAXIMOS);
+  TEST_ASSERT_EQUAL_DOUBLE(75, c.humedad_maxima_pct);
+  TEST_ASSERT_EQUAL_DOUBLE(26.5, c.temperatura_maxima_c);
+  JsonDocument d;
+  deserializeJson(d, "{\"humedad\":{\"maxima_pct\":null}}");
+  std::vector<DetalleError> errores;
+  Consignas sin;
+  TEST_ASSERT_TRUE(combinar_consignas(c, d.as<JsonObjectConst>(), sin, errores));
+  TEST_ASSERT_FALSE(sin.hay_humedad_maxima());
+  TEST_ASSERT_TRUE(sin.hay_temperatura_maxima());
+  TEST_ASSERT_FALSE(mismas_consignas(c, sin));
+}
+
+void test_rangos_de_los_maximos() {
+  for (const char* valor : {"0", "34.5", "99.5"}) {
+    std::string json = std::string("{\"humedad\":{\"maxima_pct\":") + valor + "}}";
+    espera_error(json.c_str(), "humedad.maxima_pct", "debe estar entre 35 y 99");
+  }
+  espera_error("{\"temperatura\":{\"maxima_c\":0}}", "temperatura.maxima_c",
+               "debe estar entre 8 y 40");
+  espera_error("{\"temperatura\":{\"maxima_c\":40.1}}", "temperatura.maxima_c",
+               "debe estar entre 8 y 40");
+  espera_error("{\"temperatura\":{\"maxima_c\":\"26\"}}", "temperatura.maxima_c",
+               "debe ser un número");
+  // Solo los máximos admiten null.
+  espera_error("{\"humedad\":{\"banda_pct\":null}}", "humedad.banda_pct", "debe ser un número");
+}
+
+void test_el_maximo_deja_una_banda_muerta_sobre_el_objetivo() {
+  espera_error("{\"humedad\":{\"maxima_pct\":96.5}}", "humedad.maxima_pct",
+               "debe ser como mínimo objetivo_pct + banda_pct + 2 (97)");
+  TEST_ASSERT_EQUAL_DOUBLE(97, con("{\"humedad\":{\"maxima_pct\":97}}").humedad_maxima_pct);
+  espera_error("{\"temperatura\":{\"maxima_c\":23.4}}", "temperatura.maxima_c",
+               "debe ser como mínimo objetivo_c + banda_c + 1 (23.5)");
+  TEST_ASSERT_EQUAL_DOUBLE(23.5, con("{\"temperatura\":{\"maxima_c\":23.5}}").temperatura_maxima_c);
+  // Con el lazo que sube apagado no hay pelea posible.
+  Consignas c = con("{\"humedad\":{\"regular\":false,\"maxima_pct\":70}}");
+  TEST_ASSERT_EQUAL_DOUBLE(65, humedad_de_vuelta(c));
+  // Con él encendido nunca se baja por debajo del objetivo.
+  c = con("{\"humedad\":{\"objetivo_pct\":60,\"banda_pct\":10,\"maxima_pct\":72}}");
+  TEST_ASSERT_EQUAL_DOUBLE(62, humedad_de_vuelta(c));
+  c = con("{\"temperatura\":{\"objetivo_c\":20,\"banda_c\":0.5,\"maxima_c\":21.5}}");
+  TEST_ASSERT_EQUAL_DOUBLE(21, temperatura_de_vuelta(c));
+}
+
+void test_los_maximos_no_estropean_la_vuelta_a_un_firmware_anterior() {
+  const char* const casos[] = {
+      CON_MAXIMOS,
+      "{\"humedad\":{\"regular\":false,\"maxima_pct\":70},\"co2\":{\"regular\":false}}"};
+  for (const char* json : casos) {
+    Consignas c = con(json);
+    TEST_ASSERT_TRUE_MESSAGE(las_entiende_el_0_31_0(serializar_para_anterior(c)), json);
+    TEST_ASSERT_TRUE_MESSAGE(las_exactas_las_entiende_el_0_32_0(serializar_exactas(c)), json);
+    TEST_ASSERT_TRUE_MESSAGE(mismas_consignas(c, guardar_y_leer(c)), json);
+  }
+}
+
+void test_unos_maximos_guardados_que_no_valen_no_tiran_lo_demas() {
+  Consignas c = con("{\"humedad\":{\"objetivo_pct\":50,\"maxima_pct\":70}}");
+  std::string exactas = serializar_exactas(c);
+  size_t donde = exactas.find("\"maxima_pct\":70");
+  TEST_ASSERT_TRUE(donde != std::string::npos);
+  exactas.replace(donde, 15, "\"maxima_pct\":10");
+  Consignas leidas = consignas_para_anterior(c);
+  TEST_ASSERT_TRUE(aplicar_exactas(exactas, leidas));
+  TEST_ASSERT_EQUAL_DOUBLE(50, leidas.humedad_objetivo_pct);
+  TEST_ASSERT_FALSE(leidas.hay_humedad_maxima());
+}
+
 int main(int, char**) {
   UNITY_BEGIN();
   RUN_TEST(test_fabrica_serializa_como_el_contrato);
@@ -522,5 +621,10 @@ int main(int, char**) {
   RUN_TEST(test_el_firmware_anterior_se_queda_con_lo_mas_parecido);
   RUN_TEST(test_unas_consignas_de_antes_se_guardan_como_antes);
   RUN_TEST(test_si_un_firmware_anterior_cambio_las_consignas_mandan_las_suyas);
+  RUN_TEST(test_los_maximos_son_opcionales_y_se_quitan_con_null);
+  RUN_TEST(test_rangos_de_los_maximos);
+  RUN_TEST(test_el_maximo_deja_una_banda_muerta_sobre_el_objetivo);
+  RUN_TEST(test_los_maximos_no_estropean_la_vuelta_a_un_firmware_anterior);
+  RUN_TEST(test_unos_maximos_guardados_que_no_valen_no_tiran_lo_demas);
   return UNITY_END();
 }

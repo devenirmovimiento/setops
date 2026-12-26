@@ -82,6 +82,9 @@ constexpr uint32_t BLOQUEO_SIN_EFECTO_S = 1800;
 constexpr double SUBIDA_MINIMA_HUMEDAD_PCT = 2.0;
 // Grados que tiene que subir el calentador.
 constexpr double SUBIDA_MINIMA_TEMPERATURA_C = 0.5;
+// Lo que tiene que bajar la medida al ventilar por un máximo (VigilanteMaximo).
+constexpr double BAJADA_MINIMA_HUMEDAD_PCT = 2.0;
+constexpr double BAJADA_MINIMA_TEMPERATURA_C = 0.5;
 
 // Cuenta los ciclos al máximo sin efecto de un actuador y lleva su bloqueo largo.
 // No enciende nada: solo puede negar el permiso. El tiempo máximo y la pausa siguen
@@ -115,6 +118,41 @@ class VigilanteEfecto {
   uint32_t bloqueo_desde_s_ = 0;
   bool sin_efecto_ = false;
   uint32_t sin_efecto_desde_s_ = 0;
+};
+
+// El máximo de una variable (`humedad.maxima_pct`, `temperatura.maxima_c`): si hay que bajarla y
+// si lo que la baja lo consigue. Hoy la baja ventilar, que solo seca o enfría si el aire de fuera
+// es más seco o más fresco, y la caja no lo mide: tras CICLOS_SIN_EFECTO ciclos de ventilación sin
+// que baje al menos la bajada mínima deja de insistir BLOQUEO_SIN_EFECTO_S. Es de la variable, no
+// de una salida: un ciclo es `tiempos_maximos.ventilador_s` de extracción, la hagan los
+// ventiladores que la hagan. No enciende nada ni toca GuardaTiempo.
+class VigilanteMaximo {
+ public:
+  // Al empezar el ciclo del lazo. `hay`: las consignas tienen máximo; `mide`: su sensor va bien y
+  // la caja no está parada. Pide por encima de `maximo` y deja de pedir al bajar a `vuelta`.
+  void decidir(bool hay, bool mide, double valor, double maximo, double vuelta, uint32_t ahora_s);
+  // Al terminarlo. `bajando`: algo la está bajando por decisión del lazo.
+  void anotar(bool bajando, double valor, uint32_t ahora_s, uint32_t ciclo_s,
+              double bajada_minima);
+
+  // La medida pasa de su máximo y aún no ha vuelto: lo que la sube no debe encender.
+  bool alta() const { return alta_; }
+  // Hay que bajarla y no está desistido.
+  bool pide() const { return alta_ && !efecto_.bloqueado(); }
+  // Hay que bajarla, pero se dejó de insistir.
+  bool desistido() const { return alta_ && efecto_.bloqueado(); }
+  uint32_t bloqueo_restante_s(uint32_t ahora_s) const {
+    return efecto_.bloqueo_restante_s(ahora_s);
+  }
+  EstadoMaximo estado() const;
+
+ private:
+  bool alta_ = false;
+  bool bajando_ = false;
+  uint32_t tramo_desde_s_ = 0;
+  uint32_t acumulado_s_ = 0;
+  // El de los atomizadores, con la medida cambiada de signo: aquí el efecto es que baje.
+  VigilanteEfecto efecto_;
 };
 
 // Pausa de mantenimiento (`POST` y `DELETE /api/pausa`): la persona abre la caja para
@@ -270,6 +308,8 @@ struct SalidasControl {
   EstadoActuador calentador;
   int cuantas_extras = 0;
   ActuadorExtra extras[MAX_EXTRAS];
+  EstadoMaximo humedad_maxima;
+  EstadoMaximo temperatura_maxima;
 };
 
 // Una salida añadida, para el lazo (LazoControl::configurar_extras()).
@@ -332,7 +372,8 @@ class LazoControl {
   // las demás porque la recirculación mira si algún atomizador nebuliza.
   void decidir_luces(const EntradasControl& entradas, const char* motivo_parada);
   void decidir_recirculacion(const EntradasControl& entradas, const Consignas& consignas,
-                             const char* motivo_parada, bool atomizando);
+                             const char* motivo_parada, bool atomizando,
+                             const char* motivo_maximo);
   void decidir_rellenado(const EntradasControl& entradas, const char* motivo_parada);
 
   GuardaTiempo guarda_atomizador_a_;
@@ -353,6 +394,8 @@ class LazoControl {
   // Por encima del techo de las salidas de calor a mano o en prueba (con su histéresis).
   bool sobre_techo_ = false;
   bool co2_alto_ = false;
+  VigilanteMaximo maximo_humedad_;
+  VigilanteMaximo maximo_temperatura_;
   bool hubo_renovacion_ = false;
   uint32_t renovacion_desde_s_ = 0;
   bool hubo_recirculacion_ = false;

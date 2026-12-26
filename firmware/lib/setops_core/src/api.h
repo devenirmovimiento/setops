@@ -125,6 +125,10 @@ constexpr const char* PIEZAS_AUSENTES = "piezas_ausentes";
 // de `ciclo.noche`, el motivo `sin_regular` y los rangos para plantas (humedad desde el 30 %,
 // temperatura desde 5 °C y renovación hasta cada 24 h)
 constexpr const char* LAZOS_APAGABLES = "lazos_apagables";
+// `humedad.maxima_pct` y `temperatura.maxima_c` (número o null) en /api/consignas y en
+// `ciclo.noche`, los motivos `humedad_alta` y `temperatura_alta` y los fallos `humedad_maxima` y
+// `temperatura_maxima` de /api/estado
+constexpr const char* MAXIMOS_CLIMA = "maximos_clima";
 }  // namespace capacidad
 
 constexpr const char* const CAPACIDADES[] = {capacidad::CONSIGNAS, capacidad::OTA,
@@ -158,7 +162,8 @@ constexpr const char* const CAPACIDADES[] = {capacidad::CONSIGNAS, capacidad::OT
                                              capacidad::CORRECCION_SUSTRATO,
                                              capacidad::CAMBIAR_CLAVE,
                                              capacidad::PIEZAS_AUSENTES,
-                                             capacidad::LAZOS_APAGABLES};
+                                             capacidad::LAZOS_APAGABLES,
+                                             capacidad::MAXIMOS_CLIMA};
 
 // Rango de `referencia_ppm` en POST /api/calibracion/co2. Por debajo de 400 ppm no hay
 // aire real; por encima de 2000 ppm ya no es una referencia fiable para calibrar.

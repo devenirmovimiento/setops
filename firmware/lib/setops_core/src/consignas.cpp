@@ -1,5 +1,6 @@
 #include "consignas.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -17,14 +18,18 @@ struct Campo {
   double minimo;
   double maximo;
   double paso;
+  // Puede no estar: null en el JSON y 0 en la estructura.
+  bool opcional = false;
 };
 
 const Campo CAMPOS[] = {
     {"humedad", "objetivo_pct", &Consignas::humedad_objetivo_pct, nullptr, 30, 98, 0.5},
     {"humedad", "banda_pct", &Consignas::humedad_banda_pct, nullptr, 1, 10, 0.5},
+    {"humedad", "maxima_pct", &Consignas::humedad_maxima_pct, nullptr, 35, 99, 0.5, true},
     {"co2", "maximo_ppm", nullptr, &Consignas::co2_maximo_ppm, 400, 5000, 1},
     {"temperatura", "objetivo_c", &Consignas::temperatura_objetivo_c, nullptr, 5, 30, 0.1},
     {"temperatura", "banda_c", &Consignas::temperatura_banda_c, nullptr, 0.5, 5, 0.1},
+    {"temperatura", "maxima_c", &Consignas::temperatura_maxima_c, nullptr, 8, 40, 0.1, true},
     {"renovacion", "periodo_s", nullptr, &Consignas::renovacion_periodo_s, 60, 86400, 1},
     {"renovacion", "duracion_s", nullptr, &Consignas::renovacion_duracion_s, 10, 600, 1},
     {"tiempos_maximos", "atomizadores_s", nullptr, &Consignas::max_atomizadores_s, 10, 600, 1},
@@ -91,6 +96,7 @@ double redondear_al_paso(double valor, double paso) {
 }
 
 bool en_rango(const Campo& campo, double valor) {
+  if (campo.opcional && valor == 0) return true;
   return valor >= campo.minimo - EPSILON && valor <= campo.maximo + EPSILON;
 }
 
@@ -102,6 +108,10 @@ std::string motivo_rango(const Campo& campo) {
 // Valida y asigna un valor JSON a su campo. Devuelve false si añadió un error.
 bool asignar(const Campo& campo, JsonVariantConst valor, Consignas& destino,
              std::vector<DetalleError>& errores) {
+  if (campo.opcional && valor.isNull()) {
+    destino.*(campo.decimal) = 0;
+    return true;
+  }
   // Solo números: ni cadenas ("92"), ni booleanos, ni null.
   if (!valor.is<double>() || valor.is<bool>()) {
     errores.push_back({ruta_de(campo), campo.decimal ? "debe ser un número"
@@ -119,7 +129,7 @@ bool asignar(const Campo& campo, JsonVariantConst valor, Consignas& destino,
     errores.push_back({ruta_de(campo), "debe ser un número entero"});
     return false;
   }
-  if (!en_rango(campo, numero)) {
+  if (!en_rango(campo, numero) || (campo.opcional && numero == 0)) {
     errores.push_back({ruta_de(campo), motivo_rango(campo)});
     return false;
   }
@@ -158,6 +168,12 @@ void validar_reglas(const Consignas& c, std::vector<DetalleError>& errores, int 
       errores.push_back({"humedad", "objetivo_pct − banda_pct debe ser como mínimo 20 (es " +
                                         formatear_numero(bajo) + ")"});
     }
+    double minima = alto + HOLGURA_MAXIMO_HUMEDAD_PCT;
+    if (c.regula_humedad && c.hay_humedad_maxima() && c.humedad_maxima_pct < minima - EPSILON) {
+      errores.push_back({"humedad.maxima_pct",
+                         "debe ser como mínimo objetivo_pct + banda_pct + 2 (" +
+                             formatear_numero(minima) + ")"});
+    }
   }
   if (!tiempos_mal && reposo_caja_s >= 0) {
     pausa_admite_reposo(c, reposo_caja_s, "tiempos_maximos.pausa_s", errores);
@@ -167,6 +183,13 @@ void validar_reglas(const Consignas& c, std::vector<DetalleError>& errores, int 
     if (alto > 32 + EPSILON) {
       errores.push_back({"temperatura", "objetivo_c + banda_c debe ser como mucho 32 (es " +
                                             formatear_numero(alto) + ")"});
+    }
+    double minima = alto + HOLGURA_MAXIMO_TEMPERATURA_C;
+    if (c.regula_temperatura && c.hay_temperatura_maxima() &&
+        c.temperatura_maxima_c < minima - EPSILON) {
+      errores.push_back({"temperatura.maxima_c",
+                         "debe ser como mínimo objetivo_c + banda_c + 1 (" +
+                             formatear_numero(minima) + ")"});
     }
   }
   if (!renovacion_mal) {
@@ -183,6 +206,16 @@ void validar_reglas(const Consignas& c, std::vector<DetalleError>& errores, int 
 }
 
 }  // namespace
+
+double humedad_de_vuelta(const Consignas& c) {
+  double vuelta = c.humedad_maxima_pct - c.humedad_banda_pct;
+  return c.regula_humedad ? std::max(vuelta, c.humedad_objetivo_pct) : vuelta;
+}
+
+double temperatura_de_vuelta(const Consignas& c) {
+  double vuelta = c.temperatura_maxima_c - c.temperatura_banda_c;
+  return c.regula_temperatura ? std::max(vuelta, c.temperatura_objetivo_c) : vuelta;
+}
 
 std::string formatear_numero(double valor) {
   char texto[32];
@@ -277,7 +310,9 @@ void consignas_a_json(const Consignas& consignas, JsonObject destino) {
     JsonObject objeto = destino[grupo].to<JsonObject>();
     for (const Campo& campo : CAMPOS) {
       if (std::strcmp(campo.grupo, grupo) != 0) continue;
-      if (campo.decimal) {
+      if (campo.opcional && valor_de(consignas, campo) == 0) {
+        objeto[campo.nombre] = nullptr;
+      } else if (campo.decimal) {
         objeto[campo.nombre] = consignas.*(campo.decimal);
       } else {
         objeto[campo.nombre] = consignas.*(campo.entero);
@@ -329,6 +364,7 @@ Consignas consignas_para_anterior(const Consignas& consignas) {
   } else if (c.renovacion_periodo_s > 7200) {
     c.renovacion_periodo_s = 7200;
   }
+  c.humedad_maxima_pct = c.temperatura_maxima_c = 0;
   c.regula_humedad = c.regula_co2 = c.regula_temperatura = c.regula_renovacion = true;
   return c;
 }
@@ -337,13 +373,21 @@ std::string serializar_para_anterior(const Consignas& consignas) {
   JsonDocument documento;
   JsonObject raiz = documento.to<JsonObject>();
   consignas_a_json(consignas_para_anterior(consignas), raiz);
-  quitar_regular(raiz);
+  quitar_nuevos(raiz);
   std::string texto;
   serializeJson(documento, texto);
   return texto;
 }
 
-void quitar_regular(JsonObject consignas) {
+static void quitar_maximos(JsonObject consignas) {
+  for (const Campo& campo : CAMPOS) {
+    JsonObject grupo = consignas[campo.grupo];
+    if (campo.opcional && !grupo.isNull()) grupo.remove(campo.nombre);
+  }
+}
+
+void quitar_nuevos(JsonObject consignas) {
+  quitar_maximos(consignas);
   for (const Lazo& lazo : LAZOS) {
     JsonObject grupo = consignas[lazo.grupo];
     if (!grupo.isNull()) grupo.remove(REGULAR);
@@ -368,7 +412,17 @@ std::string serializar_exactas(const Consignas& consignas) {
   if (mismas_consignas(consignas, consignas_para_anterior(consignas))) return "";
   JsonDocument documento;
   documento["huella"] = huella(consignas);
-  consignas_a_json(consignas, documento["consignas"].to<JsonObject>());
+  JsonObject exactas = documento["consignas"].to<JsonObject>();
+  consignas_a_json(consignas, exactas);
+  quitar_maximos(exactas);
+  if (consignas.hay_humedad_maxima() || consignas.hay_temperatura_maxima()) {
+    JsonObject maximos = documento["maximos"].to<JsonObject>();
+    for (const Campo& campo : CAMPOS) {
+      if (campo.opcional && valor_de(consignas, campo) > 0) {
+        maximos[campo.grupo][campo.nombre] = valor_de(consignas, campo);
+      }
+    }
+  }
   std::string texto;
   serializeJson(documento, texto);
   return texto;
@@ -385,6 +439,12 @@ bool aplicar_exactas(const std::string& texto, Consignas& leidas) {
   Consignas exactas;
   if (!combinar_consignas(leidas, documento["consignas"].as<JsonObjectConst>(), exactas, errores)) {
     return false;
+  }
+  // Unos máximos que no valen (de otro firmware) no tiran lo demás.
+  JsonObjectConst maximos = documento["maximos"];
+  Consignas con_maximos;
+  if (!maximos.isNull() && combinar_consignas(exactas, maximos, con_maximos, errores)) {
+    exactas = con_maximos;
   }
   leidas = exactas;
   return true;
