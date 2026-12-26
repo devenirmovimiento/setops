@@ -7,7 +7,7 @@
 //                      [--sin-mdns]
 //                      [--datos DIR] [--fabrica] [--sin-persistencia] [--clave-ota CLAVE]
 //                      [--token] [--ambiente constante|ciclo] [--exterior HR,T] [--fisica juguete|realista]
-//                      [--micelio bajo|medio|alto] [--deposito-ml ML] [--escenario NOMBRE]
+//                      [--carga setas|plantas] [--dias-plantas N] [--cupula] [--micelio bajo|medio|alto] [--deposito-ml ML] [--escenario NOMBRE]
 //                      [--velocidad N] [--semilla N]
 //
 // Levanta una o varias estaciones simuladas con la API de docs/api.md y las anuncia
@@ -23,14 +23,19 @@ import { Bonjour } from "bonjour-service";
 import { MOTIVO_ID, PINES_LIBRES, idSalidaValido, tipoPin } from "../src/lib/api-estacion/composicion";
 import { CODIGOS_BUS, type CodigoBus, type SensorId } from "../src/lib/api-estacion/tipos";
 import { ESCENARIOS, ESCENARIOS_DE_CONJUNTO, NOMBRES_ESCENARIO, esEscenario } from "./escenarios";
+import { horaDeLaWeb } from "../src/lib/api-estacion/hora";
+import { partesLocales, zonaHoraria } from "../src/lib/zona-horaria";
+import { ESCENARIOS_DE_PLANTAS, NOMBRES_ESCENARIO_PLANTAS, cultivoDeEscenario, esEscenarioPlantas, opcionesDePlantas } from "./escenarios-plantas";
 import { ESCENARIO_MUCHAS_CAJAS, PUERTO_BASE_MUCHAS_CAJAS, arrancarMuchasCajas } from "./muchas-cajas";
 import { VELOCIDAD_MAXIMA, arrancarSimulador, type SimuladorEnMarcha } from "./estacion-simulada";
 import {
   NIVELES_MICELIO,
   TIPOS_AMBIENTE,
+  TIPOS_CARGA,
   TIPOS_FISICA,
   type NivelMicelio,
   type TipoAmbiente,
+  type TipoCarga,
   type TipoFisica,
 } from "./fisica";
 
@@ -225,12 +230,22 @@ Uso: npm run simulador -- [opciones]
                       humedad absoluta, así que calentar baja la humedad relativa y ventilar
                       acerca temperatura, humedad y CO₂ a los de fuera; y el depósito se
                       gasta (2000 ml si no se dice otro volumen).
+  --carga TIPO        Lo que crece en la caja: setas (por defecto) o plantas, que transpiran (más
+                      con luz y calor), gastan CO₂ con las luces de la caja encendidas y lo
+                      producen a oscuras. La luz se pone con --salida-extra.
+  --dias-plantas N    Días que llevan las plantas al arrancar (por defecto 25, la mitad de su
+                      tamaño; en un escenario de plantas, los suyos). Crecen con el reloj.
+  --cupula            La caja va tapada: pierde diez veces menos aire por las juntas.
   --micelio NIVEL     Cuánto CO₂ produce el micelio: bajo, medio (por defecto) o alto.
   --deposito-ml ML    Agua del depósito. Cada atomizador encendido gasta unos 250 ml por
                       hora; vacío, es como --sin-agua. Sin esta opción no se acaba, salvo
                       con --fisica realista y con el escenario deposito-que-se-vacia.
   --escenario NOMBRE  Guion de fallos, siempre igual en cada ejecución:
 ${NOMBRES_ESCENARIO.map((n) => `                        ${n}\n                          ${ESCENARIOS[n]}.`).join("\n")}
+                      Cajas de plantas ya montadas, con la física realista, el ambiente en ciclo, su
+                      luz y las consignas de su fase. No guardan nada en --datos y arrancan a la
+                      hora local, para que la luz siga su horario aunque no haya web:
+${NOMBRES_ESCENARIO_PLANTAS.map((n) => `                        ${n}\n                          ${ESCENARIOS_DE_PLANTAS[n]}.`).join("\n")}
                       Y uno de conjunto, que decide qué estaciones hay (sin --estaciones ni
                       las opciones por estación, y sin guardar nada en --datos):
                         muchas-cajas
@@ -324,9 +339,12 @@ const { values } = parseArgs({
     "sin-persistencia": { type: "boolean", default: false },
     "clave-ota": { type: "string", default: "simulador" },
     token: { type: "boolean", default: false },
-    ambiente: { type: "string", default: "constante" },
+    ambiente: { type: "string" },
     exterior: { type: "string" },
-    fisica: { type: "string", default: "juguete" },
+    fisica: { type: "string" },
+    carga: { type: "string" },
+    "dias-plantas": { type: "string" },
+    cupula: { type: "boolean", default: false },
     micelio: { type: "string", default: "medio" },
     "deposito-ml": { type: "string" },
     escenario: { type: "string" },
@@ -359,15 +377,29 @@ for (const f of fallos) if (f !== "sht45" && f !== "scd40") throw new Error(`--f
 const incluye = <T extends string>(lista: readonly T[], valor: string): valor is T => lista.includes(valor as T);
 const bus = values.bus;
 if (bus !== undefined && !incluye<CodigoBus>(CODIGOS_BUS, bus)) throw new Error(`--bus: ${CODIGOS_BUS.join(", ")}`);
-const { ambiente, fisica, micelio } = values;
+const { micelio } = values;
 // El escenario de conjunto decide qué estaciones hay; los demás le pasan algo a cada una.
 const conjunto = values.escenario === ESCENARIO_MUCHAS_CAJAS;
-const escenario = conjunto ? undefined : values.escenario;
+const plantas = values.escenario !== undefined && esEscenarioPlantas(values.escenario) ? values.escenario : null;
+const escenario = conjunto || plantas ? undefined : values.escenario;
+const diasPlantas = values["dias-plantas"] === undefined ? undefined : Number(values["dias-plantas"]);
+if (diasPlantas !== undefined && (values["dias-plantas"]!.trim() === "" || !(diasPlantas >= 0 && diasPlantas <= 730))) {
+  throw new Error("--dias-plantas: un número de días entre 0 y 730");
+}
+// Lo que se diga en la línea de órdenes manda sobre lo del escenario de plantas; los días, también en qué fase están.
+const montada = plantas
+  ? opcionesDePlantas(plantas, { ...cultivoDeEscenario(plantas), ...(diasPlantas === undefined ? {} : { dias: diasPlantas }) })
+  : null;
+const ambiente = values.ambiente ?? montada?.ambiente ?? "constante";
+const fisica = values.fisica ?? montada?.fisica ?? "juguete";
+const carga = values.carga ?? montada?.carga ?? "setas";
+if (!incluye<TipoCarga>(TIPOS_CARGA, carga)) throw new Error(`--carga: ${TIPOS_CARGA.join(" o ")}`);
+if (diasPlantas !== undefined && carga !== "plantas") throw new Error("--dias-plantas necesita --carga plantas o un escenario de plantas");
 if (!incluye<TipoAmbiente>(TIPOS_AMBIENTE, ambiente)) throw new Error(`--ambiente: ${TIPOS_AMBIENTE.join(" o ")}`);
 if (!incluye<TipoFisica>(TIPOS_FISICA, fisica)) throw new Error(`--fisica: ${TIPOS_FISICA.join(" o ")}`);
 if (!incluye<NivelMicelio>(NIVELES_MICELIO, micelio)) throw new Error(`--micelio: ${NIVELES_MICELIO.join(", ")}`);
 if (escenario !== undefined && !esEscenario(escenario)) {
-  throw new Error(`--escenario: no existe «${escenario}». Hay: ${NOMBRES_ESCENARIO.join(", ")}`);
+  throw new Error(`--escenario: no existe «${escenario}». Hay: ${[...NOMBRES_ESCENARIO, ...NOMBRES_ESCENARIO_PLANTAS, ESCENARIO_MUCHAS_CAJAS].join(", ")}`);
 }
 const depositoMl = values["deposito-ml"] === undefined ? undefined : Number(values["deposito-ml"]);
 if (depositoMl !== undefined && !(Number.isFinite(depositoMl) && depositoMl > 0 && depositoMl <= 100_000)) {
@@ -463,20 +495,22 @@ if (conjunto) {
   for (const [nombre, direccion] of caidas) console.log(`Estación «${nombre}» caída: no se levanta (su dirección es ${direccion})`);
   console.log(`Escenario «${ESCENARIO_MUCHAS_CAJAS}»: ${ESCENARIOS_DE_CONJUNTO[ESCENARIO_MUCHAS_CAJAS]}.`);
 }
+// Las cajas de plantas tampoco guardan nada: una composición guardada antes les quitaría la luz.
+const sinPersistencia = values["sin-persistencia"] || plantas !== null;
 for (const [i, nombre] of conjunto ? [] : nombres.entries()) {
-  const archivoConsignas = values["sin-persistencia"]
+  const archivoConsignas = sinPersistencia
     ? undefined
     : path.resolve(values.datos, `${nombre}.json`);
-  const archivoAjustes = values["sin-persistencia"]
+  const archivoAjustes = sinPersistencia
     ? undefined
     : path.resolve(values.datos, `${nombre}.ajustes.json`);
   if (archivoConsignas && values.fabrica) rmSync(archivoConsignas, { force: true });
-  const archivoServicio = values["sin-persistencia"]
+  const archivoServicio = sinPersistencia
     ? undefined
     : path.resolve(values.datos, `${nombre}.servicio.json`);
   if (archivoAjustes && values.fabrica) rmSync(archivoAjustes, { force: true });
   if (archivoServicio && values.fabrica) rmSync(archivoServicio, { force: true });
-  const archivoComposicion = values["sin-persistencia"]
+  const archivoComposicion = sinPersistencia
     ? undefined
     : path.resolve(values.datos, `${nombre}.composicion.json`);
   if (archivoComposicion && values.fabrica) rmSync(archivoComposicion, { force: true });
@@ -496,6 +530,7 @@ for (const [i, nombre] of conjunto ? [] : nombres.entries()) {
     return { id, funcion, pin: Number(pin) };
   });
   const sim = await arrancarSimulador({
+    ...montada,
     archivoConsignas,
     archivoAjustes,
     archivoServicio,
@@ -511,7 +546,7 @@ for (const [i, nombre] of conjunto ? [] : nombres.entries()) {
     sensorDeposito: values["sensor-deposito"],
     sinDeposito: values["sin-deposito"],
     sondaSustrato: values["sonda-sustrato"],
-    sensorLuz: values["sensor-luz"],
+    sensorLuz: values["sensor-luz"] || montada?.sensorLuz,
     sinVentiladorPwm: values["sin-ventilador-pwm"],
     salidasActivasBajo: values.reles ? ["ventilador", "calentador"] : [],
     sinPolaridad: values["sin-polaridad"],
@@ -542,10 +577,20 @@ for (const [i, nombre] of conjunto ? [] : nombres.entries()) {
     sueloSinCalibrar: values["suelo-sin-calibrar"],
     // Lo que no lleva la primera caja, como --sin-calentador y --salida-extra.
     ...(i === 0
-      ? { sinAtomizadores: values["sin-atomizadores"], sinVentilador: values["sin-ventilador"], sinScd40: values["sin-scd40"] }
+      ? {
+          sinAtomizadores: values["sin-atomizadores"] || montada?.sinAtomizadores,
+          sinVentilador: values["sin-ventilador"] || montada?.sinVentilador,
+          sinScd40: values["sin-scd40"] || montada?.sinScd40,
+        }
       : {}),
     flotadorRoto: values["flotador-roto"],
-    ...(i === 0 ? { salidasExtra, sondasSuelo, ...(pinBandeja === undefined ? {} : { bandeja: pinBandeja }) } : {}),
+    ...(i === 0
+      ? {
+          salidasExtra: [...(montada?.salidasExtra ?? []), ...salidasExtra],
+          sondasSuelo,
+          ...(pinBandeja === undefined ? {} : { bandeja: pinBandeja }),
+        }
+      : {}),
     ...(i === 0 && sesgoSht45 ? { sesgoSht45 } : {}),
     ...(i === 0 && sesgoSustrato_c !== undefined ? { sesgoSustrato_c } : {}),
     claveOta,
@@ -553,6 +598,9 @@ for (const [i, nombre] of conjunto ? [] : nombres.entries()) {
     ambiente,
     ...(exterior ? { exterior } : {}),
     fisica,
+    carga,
+    crecimiento: { ...montada?.crecimiento, ...(diasPlantas === undefined ? {} : { dias: diasPlantas }) },
+    cupula: values.cupula || montada?.cupula,
     micelio,
     depositoMl,
     escenario: escenario ?? null,
@@ -563,6 +611,12 @@ for (const [i, nombre] of conjunto ? [] : nombres.entries()) {
       console.log(`[${nombre}${reloj_s === undefined ? "" : ` ${horaSimulada(reloj_s)}`}] ${mensaje}`);
     },
   });
+  if (plantas) {
+    const ahora_ms = Date.now();
+    const p = partesLocales(Math.floor(ahora_ms / 1000), zonaHoraria());
+    sim.estacion.reloj_s = p.hora * 3600 + p.minuto * 60 + p.segundo;
+    sim.estacion.reloj.poner(horaDeLaWeb(ahora_ms, zonaHoraria()), sim.estacion.uptime_s);
+  }
   enMarcha.push(sim);
   console.log(
     `Estación «${nombre}» (${sim.estacion.mac}) en http://127.0.0.1:${sim.puerto}/api/estado` +
@@ -575,11 +629,13 @@ for (const [i, nombre] of conjunto ? [] : nombres.entries()) {
 const modo = [
   ambiente !== "constante" ? `ambiente ${ambiente}` : "",
   fisica !== "juguete" ? `física ${fisica}` : "",
+  carga !== "setas" ? `carga ${carga}` : "",
   micelio !== "medio" ? `micelio ${micelio}` : "",
   velocidad !== 1 ? `${velocidad} s simulados por segundo` : "",
   semilla !== undefined ? `semilla ${semilla}` : "",
 ].filter(Boolean);
 if (modo.length > 0) console.log(`Simulación: ${modo.join(" · ")}.`);
+if (plantas) console.log(`Escenario «${plantas}»: ${ESCENARIOS_DE_PLANTAS[plantas]}.`);
 if (escenario) console.log(`Escenario «${escenario}»: ${ESCENARIOS[escenario]}.`);
 
 let bonjour: Bonjour | null = null;

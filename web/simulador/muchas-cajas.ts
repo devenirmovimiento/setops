@@ -17,6 +17,7 @@ import { PAUSA_MAXIMA_S } from "../src/lib/api-estacion/pausa";
 import type { Consignas, SensorId } from "../src/lib/api-estacion/tipos";
 import { PERFILES_PREDEFINIDOS } from "../src/lib/perfiles";
 import { RECETAS_PREDEFINIDAS } from "../src/lib/recetas";
+import { opcionesDeCultivo, perfilPorDias } from "./escenarios-plantas";
 import { arrancarSimulador, type EstacionSimulada, type OpcionesSimulador, type SimuladorEnMarcha } from "./estacion-simulada";
 
 export const ESCENARIO_MUCHAS_CAJAS = "muchas-cajas";
@@ -171,7 +172,10 @@ export function sensorQueFalla(caja: CajaEscenario): SensorId | null {
  */
 export function opcionesSimuladorMuchasCajas(caja: CajaEscenario, desdeElArranque = true): OpcionesSimulador {
   const falla = sensorQueFalla(caja);
+  const manda = cultivoQueManda(caja);
   return {
+    // Con setas no cambia nada; un cultivo de plantas trae su caja.
+    ...(manda ? opcionesDeCultivo(manda) : {}),
     nombre: caja.nombre,
     conCalentador: caja.conCalentador,
     semilla: 101 + CAJAS_MUCHAS_CAJAS.indexOf(caja),
@@ -190,14 +194,7 @@ export function cultivoQueManda(caja: CajaEscenario): CultivoEscenario | null {
 
 /** El perfil de la fase en que está un cultivo: el de la fase de su receta que le toca por días. */
 export function perfilDeCultivo(cultivo: CultivoEscenario): string {
-  const receta = RECETAS_PREDEFINIDAS.find((r) => r.id === ESPECIES_ESCENARIO[cultivo.especie].receta);
-  if (!receta) throw new Error(`No existe la receta de «${cultivo.especie}»`);
-  let pasados = 0;
-  for (const fase of receta.fases) {
-    if (fase.dias === null || cultivo.dias < pasados + fase.dias) return fase.perfil;
-    pasados += fase.dias;
-  }
-  return receta.fases.at(-1)!.perfil;
+  return perfilPorDias(ESPECIES_ESCENARIO[cultivo.especie].receta, cultivo.dias);
 }
 
 /** Días que pasa un cultivo antes de su última fase (la fructificación), según su receta. */

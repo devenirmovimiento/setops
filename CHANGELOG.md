@@ -20,6 +20,10 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
   web lo enseña en la ficha de la placa, el catálogo de piezas y el configurador de cableado. Sin probar
   aún con sensores reales. Con un firmware anterior, una caja con SHT31 o BME280 se queda sin niebla ni
   calor (`docs/api.md`). Tamaño: 1377568 bytes de 1966080 (70,1 %).
+- (web) **El simulador sabe de plantas.** Con `--carga plantas` la caja simulada transpira (más con luz
+  y calor), gasta CO₂ con la luz encendida, lo produce a oscuras y crece con los días. Tres cajas ya
+  montadas, `--escenario armario-plantas`, `propagador` y `microgreens`, que también se siembran con
+  `npm run sembrar -- --escenario`. Las cajas de setas se comportan igual que antes.
 - (firmware 0.37.0 y web) **Riego por bomba, por la humedad del suelo o por horario.** Una salida
   nueva de función «Riego», una por caja, que viene apagada. Da una dosis fija al bajar la sonda de su
   umbral o a unas horas (hasta cuatro al día, también sin sonda). Topes fijos en el firmware: 120 s por
