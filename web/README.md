@@ -5209,7 +5209,10 @@ sembrados y:
 - el navegador con movimiento reducido, animaciones apagadas, sin cursor de texto, escala de
   píxel 1, `es-ES` y la zona horaria fija; la ventana se agranda hasta el alto de la página
   antes de capturar, para que lo fijo (la barra lateral, la de abajo del móvil, el botón «+»)
-  salga una vez y en su sitio, y se espera a que las imágenes estén decodificadas;
+  salga una vez y en su sitio, y se espera a que las imágenes estén decodificadas. Agrandarla
+  cambia lo que mide en `vh` (la letra de la pared, en «medida» y «fundamentos»), que a su vez
+  cambia el alto: se repite hasta que la página cabe, y en cada paso se espera a que se asiente
+  (sin transiciones en marcha y diez fotogramas con el mismo alto), no un tiempo fijo;
 - **la letra sin subpíxel** (`--disable-lcd-text`): en Fedora, `10-sub-pixel-rgb-for-kde.conf`
   lo enciende solo si `XDG_CURRENT_DESKTOP` dice KDE, así que sin esto la batería daba otras
   capturas lanzada desde una terminal del escritorio que desde un servicio;
