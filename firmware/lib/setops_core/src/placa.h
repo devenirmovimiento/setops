@@ -211,6 +211,10 @@ struct FichaPlaca {
   SensorPlaca suelo[MAX_SONDAS_SUELO] = {sensor_ausente(), sensor_ausente()};
   int suelo_pin[MAX_SONDAS_SUELO] = {-1, -1};
 
+  // El flotador de la bandeja. Sin `instalado` no sale.
+  SensorPlaca bandeja = sensor_ausente();
+  int bandeja_pin = -1;
+
   SalidaPlaca atomizador_a;
   SalidaPlaca atomizador_b;
   SalidaPlaca ventilador;

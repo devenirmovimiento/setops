@@ -16,6 +16,7 @@
 
 #include "composicion.h"
 #include "consignas.h"
+#include "riego.h"
 #include "ventilador.h"
 
 namespace setops {
@@ -53,7 +54,7 @@ struct ParamRecirculacion {
   bool con_niebla = true;
 };
 
-// Bomba de rellenado del depósito (rellenado.h).
+// Bomba de rellenado del depósito (rellenado.h). Los del riego están en riego.h (ParamRiego).
 struct ParamRellenado {
   int max_s = 30;               // un llenado no pasa de esto
   int pausa_s = 1800;           // espera mínima entre el final de un llenado y el siguiente
@@ -100,6 +101,7 @@ struct Funciones {
   HorarioLuz luz;
   ParamRecirculacion recirculacion;
   ParamRellenado rellenado;
+  ParamRiego riego;
   CicloDiaNoche ciclo;
   // Un elemento por ventilador añadido de la composición del arranque (ajustar_potencias()).
   int cuantas_potencias = 0;

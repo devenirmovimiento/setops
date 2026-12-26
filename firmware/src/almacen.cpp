@@ -50,6 +50,8 @@ const char* const CLAVE_NOCHE_EXACTAS = "noche_exac";
 const char* const CLAVE_RELLENADO = "rell_bloq";
 // Los dos puntos de cada sonda de humedad del suelo. Clave propia: un firmware anterior no la lee.
 const char* const CLAVE_CALIBRACION_SUELO = "suelo_cal";
+// El bloqueo del riego, lo gastado hoy y el último. Clave propia: un firmware anterior no la lee.
+const char* const CLAVE_RIEGO = "riego";
 
 // La polaridad con la que se compiló este binario (config.h y el entorno
 // esp32dev-reles): solo vale mientras la placa no tenga ninguna guardada.
@@ -269,6 +271,17 @@ bool guardar_rellenado(uint8_t valor) {
   if (valor == 0 && !preferencias.isKey(CLAVE_RELLENADO)) return true;
   if (!escribir_u8(CLAVE_RELLENADO, valor)) return false;
   return preferencias.getUChar(CLAVE_RELLENADO, 0xFF) == valor;
+}
+
+setops::RiegoGuardado leer_riego() {
+  if (!preferencias.isKey(CLAVE_RIEGO)) return setops::RiegoGuardado();
+  // Una clave que está y no se puede leer no es «nada guardado»: el riego queda bloqueado.
+  std::string texto = leer_texto(CLAVE_RIEGO);
+  return setops::riego_desde_texto(texto.empty() ? "ilegible" : texto);
+}
+
+bool guardar_riego(const setops::RiegoGuardado& guardado) {
+  return poner_texto(CLAVE_RIEGO, setops::serializar_riego(guardado));
 }
 
 setops::Consignas leer_consignas(setops::RafagaAntigua* antigua) {

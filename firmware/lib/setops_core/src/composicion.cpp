@@ -27,17 +27,19 @@ constexpr const char* CAMPO_CALIENTA = "calienta";
 constexpr const char* CAMPO_INSTALADO = "instalado";
 constexpr const char* CAMPO_AUSENTES = "ausentes";
 constexpr const char* ID_SCD40 = "scd40";
+constexpr const char* ID_BANDEJA = "bandeja";
 constexpr const char* MOTIVO_CONMUTADOR = "debe ser sin_declarar, mosfet, rele o ssr";
 constexpr const char* MOTIVO_ID =
     "debe empezar por una letra minúscula y seguir con 1 a 15 minúsculas, cifras o _, sin "
     "repetir el de otra salida ni usar un nombre de la API (sht45, scd40, bus, deposito, "
-    "sustrato, bh1750, suelo_1, suelo_2, composicion, hora, rellenado ni las columnas del historial)";
+    "sustrato, bh1750, suelo_1, suelo_2, bandeja, composicion, hora, rellenado, riego ni las columnas del historial)";
 
 // Nombres que ya usa la API: sensores de `fallos` en /api/estado y columnas del historial.
 const char* const IDS_PROHIBIDOS[] = {"sht45",      "scd40",         "bus",        "deposito",
                                       "sustrato",   "composicion",   "hora",       "rellenado",
                                       "uptime_s",   "temperatura_c", "humedad_pct", "co2_ppm",
-                                      "bh1750",     "suelo_1",       "suelo_2"};
+                                      "bh1750",     "suelo_1",       "suelo_2",    "bandeja",
+                                      "riego"};
 
 // Un número entero de JSON (no un booleano ni un decimal).
 bool entero_json(JsonVariantConst valor, int& resultado) {
@@ -197,7 +199,7 @@ Composicion::Composicion() {
 bool operator==(const Composicion& a, const Composicion& b) {
   if (a.cuantas != b.cuantas || a.pin_deposito != b.pin_deposito ||
       a.pin_sustrato != b.pin_sustrato || a.pin_sda != b.pin_sda || a.pin_scl != b.pin_scl ||
-      a.scd40_instalado != b.scd40_instalado) {
+      a.scd40_instalado != b.scd40_instalado || a.pin_bandeja != b.pin_bandeja) {
     return false;
   }
   for (int i = 0; i < MAX_SONDAS_SUELO; i++) {
@@ -256,6 +258,9 @@ std::vector<UsoPin> usos_pin(const Composicion& composicion) {
   usos.push_back({"sensores.sustrato.pin", composicion.pin_sustrato});
   usos.push_back({"i2c.sda", composicion.pin_sda});
   usos.push_back({"i2c.scl", composicion.pin_scl});
+  if (composicion.pin_bandeja >= 0) {
+    usos.push_back({"sensores.bandeja.pin", composicion.pin_bandeja});
+  }
   for (int i = 0; i < MAX_SONDAS_SUELO; i++) {
     if (composicion.pin_suelo[i] < 0) continue;
     usos.push_back({std::string(CAMPO_SENSORES) + "." + IDS_SONDAS_SUELO[i] + "." + CAMPO_PIN,
@@ -301,6 +306,15 @@ bool validar_composicion(const Composicion& composicion, std::vector<DetalleErro
         if (composicion.salidas[j].funcion == Funcion::Rellenado) {
           errores.push_back({campo + "." + CAMPO_FUNCION,
                              "como mucho una salida de rellenado: hay un solo flotador"});
+          break;
+        }
+      }
+    }
+    // Un solo riego: sus ajustes, su tope diario y su bloqueo son uno.
+    if (i >= SALIDAS_FIJAS && s.funcion == Funcion::Riego) {
+      for (int j = SALIDAS_FIJAS; j < i; j++) {
+        if (composicion.salidas[j].funcion == Funcion::Riego) {
+          errores.push_back({campo + "." + CAMPO_FUNCION, "como mucho una salida de riego"});
           break;
         }
       }
@@ -362,6 +376,7 @@ std::string serializar_composicion(const Composicion& composicion) {
   sensores["sustrato"] = composicion.pin_sustrato;
   sensores["sda"] = composicion.pin_sda;
   sensores["scl"] = composicion.pin_scl;
+  if (composicion.pin_bandeja >= 0) sensores[ID_BANDEJA] = composicion.pin_bandeja;
   for (int i = 0; i < MAX_SONDAS_SUELO; i++) {
     if (composicion.pin_suelo[i] >= 0) sensores[IDS_SONDAS_SUELO[i]] = composicion.pin_suelo[i];
   }
@@ -458,6 +473,7 @@ bool composicion_desde_texto(const std::string& texto, Composicion& resultado,
       int* pin;
     } const campos[] = {{"deposito", &leida.pin_deposito},
                         {"sustrato", &leida.pin_sustrato},
+                        {ID_BANDEJA, &leida.pin_bandeja},
                         {"sda", &leida.pin_sda},
                         {"scl", &leida.pin_scl}};
     for (const auto& campo : campos) {
@@ -555,7 +571,7 @@ void combinar_salida(SalidaConfigurada& s, int indice, bool nueva, JsonObjectCon
       Funcion funcion = Funcion::Humedad;
       if (!valor.is<const char*>() || !funcion_desde_id(valor.as<const char*>(), funcion)) {
         errores.push_back(
-            {ruta, "debe ser humedad, extraccion, calor, luz, recirculacion o rellenado"});
+            {ruta, "debe ser humedad, extraccion, calor, luz, recirculacion, rellenado o riego"});
       } else if (!nueva && funcion != s.funcion) {
         errores.push_back({ruta, "la función de una salida no cambia: quítala y crea otra"});
       } else if (!funcion_soportada(funcion)) {
@@ -609,14 +625,16 @@ void combinar_sensores(Composicion& c, JsonVariantConst sensores, std::vector<De
       }
       continue;
     }
-    // Las de humedad del suelo no tienen ajuste: con pin, la caja la lleva; con null, no.
+    // Las de humedad del suelo y el flotador de la bandeja no tienen ajuste: con pin, la caja lo
+    // lleva; con null, no.
     const int suelo = indice_sonda_suelo(nombre);
     int* pin = suelo >= 0             ? &c.pin_suelo[suelo]
+               : nombre == ID_BANDEJA ? &c.pin_bandeja
                : nombre == "deposito" ? &c.pin_deposito
                : nombre == "sustrato" ? &c.pin_sustrato
                                       : nullptr;
     if (pin == nullptr) {
-      errores.push_back({campo, "sensor desconocido: deposito, sustrato, scd40, suelo_1 o suelo_2"});
+      errores.push_back({campo, "sensor desconocido: deposito, sustrato, scd40, bandeja, suelo_1 o suelo_2"});
       continue;
     }
     if (!par.value().is<JsonObjectConst>()) {
@@ -626,7 +644,7 @@ void combinar_sensores(Composicion& c, JsonVariantConst sensores, std::vector<De
     for (JsonPairConst dato : par.value().as<JsonObjectConst>()) {
       std::string ruta = campo + "." + dato.key().c_str();
       if (std::string(dato.key().c_str()) == CAMPO_PIN) {
-        leer_pin(dato.value(), ruta, suelo >= 0, *pin, errores);
+        leer_pin(dato.value(), ruta, suelo >= 0 || nombre == ID_BANDEJA, *pin, errores);
       } else {
         errores.push_back({ruta, "campo desconocido"});
       }
@@ -770,6 +788,12 @@ void composicion_a_json(const Composicion& composicion, uint8_t activas_bajo,
       sonda[CAMPO_PIN] = nullptr;
     }
   }
+  JsonObject bandeja = sensores[ID_BANDEJA].to<JsonObject>();
+  if (composicion.pin_bandeja >= 0) {
+    bandeja[CAMPO_PIN] = composicion.pin_bandeja;
+  } else {
+    bandeja[CAMPO_PIN] = nullptr;
+  }
   JsonObject i2c = destino[CAMPO_I2C].to<JsonObject>();
   i2c["sda"] = composicion.pin_sda;
   i2c["scl"] = composicion.pin_scl;
@@ -778,7 +802,8 @@ void composicion_a_json(const Composicion& composicion, uint8_t activas_bajo,
   limites["pwm"] = MAX_PWM;
   JsonArray funciones = destino["funciones"].to<JsonArray>();
   const Funcion todas[] = {Funcion::Humedad, Funcion::Extraccion, Funcion::Calor,
-                           Funcion::Luz, Funcion::Recirculacion, Funcion::Rellenado};
+                           Funcion::Luz, Funcion::Recirculacion, Funcion::Rellenado,
+                           Funcion::Riego};
   for (Funcion funcion : todas) {
     if (funcion_soportada(funcion)) funciones.add(id_funcion(funcion));
   }

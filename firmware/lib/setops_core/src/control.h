@@ -14,6 +14,7 @@
 #include "manual.h"
 #include "prueba.h"
 #include "rellenado.h"
+#include "riego.h"
 #include "ventilador.h"
 
 namespace setops {
@@ -282,7 +283,10 @@ struct EntradasControl {
   int minuto_del_dia = -1;
   // Segundo dentro de ese minuto, para que la rampa de la luz no vaya a saltos.
   int segundo_del_minuto = 0;
-  // Parámetros de la luz, la recirculación, la bomba de rellenado y la potencia de cada
+  // La misma hora en UTC y su día local (RelojPared), para el tope diario y la pausa del riego.
+  int64_t utc_s = 0;
+  int32_t dia_local = 0;
+  // Parámetros de la luz, la recirculación, la bomba de rellenado, el riego y la potencia de cada
   // ventilador añadido (`/api/funciones`).
   Funciones funciones;
   // Si la caja tiene flotador (ajuste `deposito_sensor`) y si lleva 2 s seguidos con agua
@@ -290,6 +294,11 @@ struct EntradasControl {
   // `sin_agua`.
   bool deposito_sensor = false;
   bool agua_confirmada = false;
+  // Solo los mira el riego: agua en la bandeja (false si no lleva flotador) y, de cada sonda de
+  // suelo, si mide bien y está calibrada, y su humedad.
+  bool bandeja_con_agua = false;
+  bool suelo_ok[MAX_SONDAS_SUELO] = {false, false};
+  double suelo_pct[MAX_SONDAS_SUELO] = {0, 0};
   // Ráfaga y reposo de la niebla (ajustes `atomizadores_rafaga_s` y `atomizadores_reposo_s`):
   // son de la caja, los mismos con las consignas de día y con las de noche. src/main.cpp los
   // pone en cada ciclo desde los ajustes (de fábrica 30 y 90); aquí, niebla seguida (reposo 0),
@@ -364,6 +373,12 @@ class LazoControl {
   // Una persona la rearma (POST /api/rellenado/rearmar).
   void rearmar_rellenado() { bomba_.rearmar(); }
   const BombaRellenado& rellenado() const { return bomba_; }
+  // El riego, igual: lo guardado antes del primer ciclo, y riego().guardado() para la NVS.
+  void restaurar_riego(const RiegoGuardado& guardado, uint32_t ahora_s) {
+    riego_.restaurar(guardado, ahora_s);
+  }
+  void desbloquear_riego() { riego_.desbloquear(); }
+  const BombaRiego& riego() const { return riego_; }
   // Lo aprendido por el autoajuste de la ráfaga (el grupo `autoajuste` de /api/estado).
   const AutoajusteRafaga& autoajuste() const { return autoajuste_; }
 
@@ -388,6 +403,7 @@ class LazoControl {
                              const char* motivo_parada, bool atomizando,
                              const char* motivo_maximo);
   void decidir_rellenado(const EntradasControl& entradas, const char* motivo_parada);
+  void decidir_riego(const EntradasControl& entradas, const char* motivo_parada);
 
   GuardaTiempo guarda_atomizador_a_;
   GuardaTiempo guarda_atomizador_b_;
@@ -416,6 +432,7 @@ class LazoControl {
   bool hubo_recirculacion_ = false;
   uint32_t recirculacion_desde_s_ = 0;
   BombaRellenado bomba_;
+  BombaRiego riego_;
   SalidasControl salidas_;
 };
 

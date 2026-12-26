@@ -33,6 +33,8 @@ enum class Funcion : uint8_t {
   Recirculacion,
   // Bomba de rellenado del depósito, con el flotador (rellenado.h). Como mucho una.
   Rellenado,
+  // Riego del suelo, por humedad o por horario (riego.h). Como mucho una.
+  Riego,
 };
 
 constexpr const char* ID_HUMEDAD = "humedad";
@@ -41,17 +43,19 @@ constexpr const char* ID_CALOR = "calor";
 constexpr const char* ID_LUZ = "luz";
 constexpr const char* ID_RECIRCULACION = "recirculacion";
 constexpr const char* ID_RELLENADO = "rellenado";
+constexpr const char* ID_RIEGO = "riego";
 
 const char* id_funcion(Funcion funcion);
 // false si el texto no es el id de ninguna función, ni siquiera de las previstas.
 bool funcion_desde_id(const std::string& id, Funcion& funcion);
 
-// Si este firmware sabe controlar salidas de esa función. Desde el 0.21.0, todas: la lista
+// Si este firmware sabe controlar salidas de esa función. Hoy, todas: la lista
 // queda para una función que llegue más adelante.
 constexpr bool funcion_soportada(Funcion funcion) {
   return funcion == Funcion::Humedad || funcion == Funcion::Extraccion ||
          funcion == Funcion::Calor || funcion == Funcion::Luz ||
-         funcion == Funcion::Recirculacion || funcion == Funcion::Rellenado;
+         funcion == Funcion::Recirculacion || funcion == Funcion::Rellenado ||
+         funcion == Funcion::Riego;
 }
 
 // Segundos encendido que admite una prueba de salida (POST /api/prueba), sumando sus

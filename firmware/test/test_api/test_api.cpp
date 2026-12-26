@@ -290,7 +290,7 @@ void test_info() {
   TEST_ASSERT_EQUAL(200, r.codigo);
   TEST_ASSERT_EQUAL_STRING(
       "{\"nombre\":\"caja1\",\"mac\":\"24:6F:28:A1:B2:C3\",\"version\":\"0.1.0\",\"api\":1,"
-      "\"hardware\":\"esp32-devkit-38\",\"auth\":\"ninguna\",\"capacidades\":[\"consignas\",\"ota\",\"diagnostico\",\"ajustes\",\"calibracion_co2\",\"pausa\",\"prueba\",\"fuera_de_servicio\",\"rafagas_caja\",\"historial\",\"nombre\",\"registro\",\"deposito\",\"sustrato\",\"ventilador_pwm\",\"polaridad\",\"prueba_fuera_de_servicio\",\"placa\",\"correccion_sht45\",\"composicion\",\"composicion_pines\",\"salidas_extra\",\"hora\",\"luz\",\"recirculacion\",\"rellenado\",\"manual\",\"nvs\",\"autoajuste_rafaga\",\"diagnostico_red\",\"ciclo\",\"correccion_sustrato\",\"cambiar_clave\",\"piezas_ausentes\",\"lazos_apagables\",\"maximos_clima\",\"luz_regulable\",\"potencia_propia\",\"bh1750\",\"suelo\"],"
+      "\"hardware\":\"esp32-devkit-38\",\"auth\":\"ninguna\",\"capacidades\":[\"consignas\",\"ota\",\"diagnostico\",\"ajustes\",\"calibracion_co2\",\"pausa\",\"prueba\",\"fuera_de_servicio\",\"rafagas_caja\",\"historial\",\"nombre\",\"registro\",\"deposito\",\"sustrato\",\"ventilador_pwm\",\"polaridad\",\"prueba_fuera_de_servicio\",\"placa\",\"correccion_sht45\",\"composicion\",\"composicion_pines\",\"salidas_extra\",\"hora\",\"luz\",\"recirculacion\",\"rellenado\",\"manual\",\"nvs\",\"autoajuste_rafaga\",\"diagnostico_red\",\"ciclo\",\"correccion_sustrato\",\"cambiar_clave\",\"piezas_ausentes\",\"lazos_apagables\",\"maximos_clima\",\"luz_regulable\",\"potencia_propia\",\"bh1750\",\"suelo\",\"riego\"],"
       "\"ota\":{\"habilitado\":true,"
       "\"particion\":\"app1\",\"confirmado\":false}}",
       r.cuerpo.c_str());
@@ -300,7 +300,8 @@ void test_capacidades_en_info_y_en_el_txt_de_mdns() {
   JsonDocument d;
   TEST_ASSERT_TRUE(deserializeJson(d, pedir("GET", "/api/info").cuerpo) == DeserializationError::Ok);
   JsonArrayConst lista = d["capacidades"].as<JsonArrayConst>();
-  TEST_ASSERT_EQUAL(40, lista.size());
+  TEST_ASSERT_EQUAL(41, lista.size());
+  TEST_ASSERT_EQUAL_STRING(capacidad::RIEGO, lista[40].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::SUELO, lista[39].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::BH1750, lista[38].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::POTENCIA_PROPIA, lista[37].as<const char*>());
@@ -1914,6 +1915,108 @@ void test_calibrar_las_sondas_de_suelo() {
   espera_error(pedir("POST", "/api/calibracion/suelo"), 405, "metodo_no_permitido");
 }
 
+// Una caja con el riego montado y, si se pide, bloqueado.
+void montar_riego(bool bloqueado) {
+  foto.cuantas_extras = 1;
+  foto.extras[0].id = "bomba_riego";
+  foto.extras[0].funcion = Funcion::Riego;
+  foto.extras[0].estado = EstadoActuador();
+  foto.hay_riego = true;
+  RiegoGuardado guardado;
+  if (bloqueado) guardado.causa = CausaRiego::SinEfecto;
+  foto.riego = BombaRiego();
+  foto.riego.restaurar(guardado, 0);
+}
+
+Respuesta post_con_clave(const char* ruta, const char* cuerpo, const char* autorizacion) {
+  Peticion p;
+  p.metodo = "POST";
+  p.ruta = ruta;
+  p.cuerpo = cuerpo;
+  p.longitud_cuerpo = p.cuerpo.size();
+  p.tiene_tipo_contenido = true;
+  p.tipo_contenido = "application/json";
+  if (autorizacion != nullptr) {
+    p.tiene_autorizacion = true;
+    p.autorizacion = autorizacion;
+  }
+  entorno.clave_actualizacion = "clave-de-la-caja";
+  return atender(p, entorno);
+}
+
+void test_quitar_el_bloqueo_del_riego() {
+  const char* RUTA = "/api/riego/desbloquear";
+  const char* CLAVE = "Bearer clave-de-la-caja";
+  static bool se_guarda;
+  static int veces;
+  se_guarda = false;
+  veces = 0;
+  entorno.desbloquear_riego = [] {
+    veces++;
+    if (se_guarda) foto.riego.desbloquear();
+    return se_guarda;
+  };
+  espera_error(post_con_clave(RUTA, "", CLAVE), 409, "sin_riego");
+  montar_riego(true);
+  // Siempre con la contraseña de actualización, también sin el token de las escrituras.
+  espera_error(post_con_clave(RUTA, "", nullptr), 401, "no_autorizado");
+  espera_error(post_con_clave(RUTA, "", "Bearer otra"), 401, "no_autorizado");
+  espera_error(post_con_clave(RUTA, "{\"x\":1}", CLAVE), 422, "desbloqueo_invalido");
+  TEST_ASSERT_EQUAL(0, veces);
+  espera_error(post_con_clave(RUTA, "", CLAVE), 500, "error_interno");
+  TEST_ASSERT_TRUE(foto.riego.bloqueada());
+  se_guarda = true;
+  Respuesta r = post_con_clave(RUTA, "{}", CLAVE);
+  TEST_ASSERT_EQUAL(200, r.codigo);
+  TEST_ASSERT_NOT_NULL(strstr(r.cuerpo.c_str(), "\"estado\":\"reposo\""));
+  // Sin bloqueo no hace nada.
+  TEST_ASSERT_EQUAL(200, post_con_clave(RUTA, "", CLAVE).codigo);
+  TEST_ASSERT_EQUAL(2, veces);
+  espera_error(pedir("GET", RUTA), 405, "metodo_no_permitido");
+  entorno.clave_actualizacion.clear();
+  espera_error(pedir("POST", RUTA), 403, "riego_protegido");
+}
+
+void test_probar_el_riego_con_sus_salvaguardas() {
+  const char* CLAVE = "Bearer clave-de-la-caja";
+  const char* CINCO = "{\"actuador\":\"bomba_riego\",\"duracion_s\":5}";
+  montar_riego(true);
+  espera_error(post_con_clave("/api/prueba", CINCO, CLAVE), 409, "riego_bloqueado");
+  montar_riego(false);
+  espera_error(post_con_clave("/api/prueba", "{\"actuador\":\"bomba_riego\",\"duracion_s\":6}", CLAVE),
+               422, "prueba_invalida");
+  foto.deposito_instalado = true;
+  foto.deposito_sin_agua = true;
+  espera_error(post_con_clave("/api/prueba", CINCO, CLAVE), 409, "sin_agua");
+  foto.deposito_sin_agua = false;
+  foto.bandeja_instalada = true;
+  foto.bandeja_con_agua = true;
+  espera_error(post_con_clave("/api/prueba", CINCO, CLAVE), 409, "bandeja_con_agua");
+  foto.bandeja_con_agua = false;
+  RiegoGuardado gastado;
+  gastado.segundos = 596;
+  foto.riego.restaurar(gastado, 0);
+  espera_error(post_con_clave("/api/prueba", CINCO, CLAVE), 409, "tope_diario");
+  gastado.segundos = 595;
+  foto.riego.restaurar(gastado, 0);
+  TEST_ASSERT_EQUAL(200, post_con_clave("/api/prueba", CINCO, CLAVE).codigo);
+}
+
+void test_el_riego_no_entra_en_el_modo_manual() {
+  montar_riego(false);
+  Peticion p;
+  p.metodo = "PUT";
+  p.ruta = "/api/manual";
+  p.cuerpo = "{\"bomba_riego\":\"encendido\"}";
+  p.longitud_cuerpo = p.cuerpo.size();
+  p.tiene_tipo_contenido = true;
+  p.tipo_contenido = "application/json";
+  p.tiene_autorizacion = true;
+  p.autorizacion = "Bearer clave-de-la-caja";
+  entorno.clave_actualizacion = "clave-de-la-caja";
+  TEST_ASSERT_EQUAL(422, atender(p, entorno).codigo);
+}
+
 void test_put_ajustes_pone_la_correccion_de_la_sonda_del_sustrato() {
   Respuesta r = put_ajustes("{\"correccion_sustrato_c\": 4.3}");
   TEST_ASSERT_EQUAL(200, r.codigo);
@@ -2757,7 +2860,11 @@ void test_composicion_con_pines_que_no_valen_o_funciones_futuras_da_422() {
       "{\"salidas\":{\"ventilador\":{\"pin\":25}}}",
       "{\"salidas\":{\"ventilador\":{\"pin\":12}}}",
       "{\"salidas\":{\"ventilador\":{\"pin\":35}}}",
+      // Un nombre que ya usa la API, dos riegos y una función que este firmware no conoce.
       "{\"salidas\":{\"riego\":{\"funcion\":\"riego\",\"pin\":13}}}",
+      "{\"salidas\":{\"riego_a\":{\"funcion\":\"riego\",\"pin\":13},"
+      "\"riego_b\":{\"funcion\":\"riego\",\"pin\":14}}}",
+      "{\"salidas\":{\"frio\":{\"funcion\":\"frio\",\"pin\":13}}}",
       "{\"salidas\":{\"bomba\":{\"funcion\":\"rellenado\",\"pin\":13},"
       "\"bomba_2\":{\"funcion\":\"rellenado\",\"pin\":14}}}",
       "{\"salidas\":{\"calentador\":null}}",
@@ -3402,6 +3509,9 @@ int main(int, char**) {
   RUN_TEST(test_estado_con_el_sensor_de_luz);
   RUN_TEST(test_estado_con_las_sondas_de_suelo);
   RUN_TEST(test_calibrar_las_sondas_de_suelo);
+  RUN_TEST(test_quitar_el_bloqueo_del_riego);
+  RUN_TEST(test_probar_el_riego_con_sus_salvaguardas);
+  RUN_TEST(test_el_riego_no_entra_en_el_modo_manual);
   RUN_TEST(test_put_ajustes_pone_la_correccion_de_la_sonda_del_sustrato);
   RUN_TEST(test_estado_publica_la_sonda_del_sustrato_corregida_y_aparte_lo_medido);
   RUN_TEST(test_estado_con_la_sonda_del_sustrato_caida_avisa_y_no_toca_los_actuadores);

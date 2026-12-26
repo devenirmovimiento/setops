@@ -741,6 +741,7 @@ const SalidasControl& LazoControl::actualizar(const EntradasControl& entradas,
                         : por_temperatura ? motivo::TEMPERATURA_ALTA
                                           : nullptr);
   decidir_rellenado(entradas, motivo_parada);
+  decidir_riego(entradas, motivo_parada);
   return salidas_;
 }
 
@@ -913,6 +914,62 @@ void LazoControl::decidir_rellenado(const EntradasControl& entradas, const char*
     EstadoActuador estado = foto(guarda, ahora, motivo_bomba);
     estado.sin_efecto = bomba_.bloqueada();
     estado.sin_efecto_desde_s = bomba_.bloqueada_desde_s();
+    salidas_.extras[i].estado = estado;
+    salidas_.extras[i].potencia_pct = 0;
+  }
+}
+
+// Riego del suelo (riego.h): lo decide BombaRiego y un GuardaTiempo con el tope absoluto de la dosis
+// lo acota por si aquella fallara. Una prueba de salida suma al tope diario y no enciende con el
+// riego bloqueado, sin agua, con agua en la bandeja ni con el tope gastado. No tiene modo manual.
+void LazoControl::decidir_riego(const EntradasControl& entradas, const char* motivo_parada) {
+  const uint32_t ahora = entradas.ahora_s;
+  const bool en_pausa = motivo_parada != nullptr;
+  bool atendida = false;
+  for (int i = 0; i < cuantas_extras_; i++) {
+    if (config_extras_[i].funcion != Funcion::Riego) continue;
+    // Como mucho una (composicion.h); si hubiera otra, apagada.
+    if (!config_extras_[i].instalada || atendida) {
+      sin_instalar(i, ahora, RIEGO_DOSIS_MAXIMA_S, RIEGO_PAUSA_MINIMA_S);
+      continue;
+    }
+    atendida = true;
+    GuardaTiempo& guarda = guarda_extras_[i];
+    const Mando mando = mando_de(entradas, actuador_de_indice(SALIDAS_FIJAS + i));
+    const bool en_prueba = mando != Mando::Lazo;
+    EntradasRiego e;
+    e.ahora_s = ahora;
+    e.hora_valida = entradas.hora_valida;
+    e.utc_s = entradas.utc_s;
+    e.dia = entradas.dia_local;
+    e.minuto_del_dia = entradas.minuto_del_dia;
+    e.permiso = !en_pausa && !en_prueba && guarda.bloqueo_restante_s(ahora) == 0;
+    e.sin_agua = entradas.sin_agua;
+    e.bandeja_con_agua = entradas.bandeja_con_agua;
+    e.param = entradas.funciones.riego;
+    if (e.param.sonda >= 0 && e.param.sonda < MAX_SONDAS_SUELO) {
+      e.sonda_ok = entradas.suelo_ok[e.param.sonda];
+      e.humedad_pct = entradas.suelo_pct[e.param.sonda];
+    }
+    const bool riega = riego_.actualizar(e);
+    const bool pedido =
+        en_prueba ? mando == Mando::PruebaEncendida && riego_.admite_prueba(e) : riega;
+    const bool encendida =
+        guarda.actualizar(pedido, ahora, RIEGO_DOSIS_MAXIMA_S, RIEGO_PAUSA_MINIMA_S);
+    riego_.anotar_prueba(en_prueba && encendida, ahora);
+    if (riega && !encendida) riego_.cortada(e);
+    const char* apagada = riego_.motivo_apagada(e);
+    const bool impide = riego_.bloqueada() || e.sin_agua || e.bandeja_con_agua;
+    const char* motivo_riego =
+        encendida ? (en_prueba ? motivo::PRUEBA : motivo::REGANDO)
+        : en_pausa           ? motivo_parada
+        : impide             ? apagada
+        : guarda.bloqueado() ? motivo::TIEMPO_MAXIMO
+        : en_prueba ? (mando == Mando::PruebaEncendida ? motivo::TOPE_DIARIO : motivo::PRUEBA)
+                    : apagada;
+    EstadoActuador estado = foto(guarda, ahora, motivo_riego);
+    estado.sin_efecto = riego_.bloqueada();
+    estado.sin_efecto_desde_s = riego_.bloqueada_desde_s();
     salidas_.extras[i].estado = estado;
     salidas_.extras[i].potencia_pct = 0;
   }
