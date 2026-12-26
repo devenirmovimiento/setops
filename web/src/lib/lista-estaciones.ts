@@ -8,6 +8,7 @@ import { ANCLA_COMPARAR_CAJAS, MAXIMO_CAJAS, MINIMO_CAJAS, PARAMETRO_CAJAS } fro
 import { MAX_CAJAS_REJILLA } from "./explorador";
 import type { ParametrosPagina } from "./tabla";
 import { enlaceCon } from "./vista";
+import { UMBRAL_TABLA } from "./umbrales-cajas";
 
 export type FormaLista = "tarjetas" | "tabla";
 
@@ -15,9 +16,6 @@ export type FormaLista = "tarjetas" | "tabla";
 export const PARAMETRO_FORMA = "ver";
 /** Cookie de preferencia con la forma elegida en este dispositivo. */
 export const COOKIE_FORMA = "setops_estaciones_forma";
-/** Con más cajas que estas, la página parte en tabla si nadie ha elegido. */
-export const UMBRAL_TABLA = 8;
-
 function unaForma(valor: unknown): FormaLista | null {
   const v = Array.isArray(valor) ? valor[0] : valor;
   return v === "tarjetas" || v === "tabla" ? v : null;

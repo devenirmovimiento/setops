@@ -18,6 +18,7 @@ import { FORMA_NIVEL, type EstadoGeneralCaja } from "./estado-general";
 import type { ElementoQueToca } from "./que-toca";
 import { enlaceCon } from "./vista";
 import { agruparPorZona, type Zona } from "./zonas";
+import { UMBRAL_COMPACTA } from "./umbrales-cajas";
 
 export type EstadoResumen = "incidencia" | "aviso" | "sin-conexion" | "parada" | "bien";
 
@@ -86,10 +87,6 @@ export const COOKIE_DENSIDAD = "setops_inicio_densidad";
 /** Un año, como las demás preferencias de presentación. */
 export const DURACION_DENSIDAD_S = 365 * 24 * 60 * 60;
 
-/** Con más cajas que estas, el inicio parte en «compacta» si nadie ha elegido. */
-export const UMBRAL_COMPACTA = 8;
-/** Con más cajas que estas sale la franja de resumen: con menos, las tarjetas ya se ven todas. */
-export const UMBRAL_RESUMEN = 4;
 /** Cuántos elementos enseña «Qué toca ahora» en el inicio; el resto, tras «ver todo». */
 export const MAXIMO_QUE_TOCA = 6;
 

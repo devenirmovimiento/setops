@@ -21,9 +21,10 @@ import { puntoRocio_c, vpd_kPa } from "./psicrometria";
 import { partesLocales } from "./zona-horaria";
 import { formatoFecha } from "./fechas";
 import { esIdFijo, nombreSalida } from "./api-estacion/tipos";
+import { CAJAS_SUPERPUESTAS } from "./umbrales-cajas";
 
 /** Cajas que se pueden ver a la vez: una serie por caja, cada una con su trazo y su marcador. */
-export const MAX_ESTACIONES = 6;
+export const MAX_ESTACIONES = CAJAS_SUPERPUESTAS;
 
 /** Cajas que se comparan como mucho en «Comparar cajas»: ahí cada una va en su minigráfica, sin superponerse. */
 export const MAX_CAJAS_REJILLA = 40;

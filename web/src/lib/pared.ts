@@ -62,9 +62,6 @@ export function leerParametrosPared(p: Record<string, string | string[] | undefi
   return { tema, densidad, cajas: unicos.length > 0 ? unicos : null };
 }
 
-/** Con más cajas que estas, el generador de enlaces propone el mosaico: en columnas rotarían. */
-export const UMBRAL_MOSAICO = 4;
-
 /** El enlace de la pared con lo elegido; lo que está en su valor por defecto no se escribe. */
 export function enlacePared({ zona = "", densidad = "columnas", tema = "oscuro" }: { zona?: string; densidad?: DensidadPared; tema?: TemaPared }): string {
   const p = new URLSearchParams();
