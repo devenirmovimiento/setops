@@ -421,13 +421,13 @@ describe("CSV del tablero", () => {
     expect(csv).toHaveLength(7);
     const a = csv.find((l) => l.startsWith(`${id.A},`))!;
     expect(a).toBe(
-      `${id.A},A,Gírgola,Receta rápida,caja1,cerrado,2026-09-01T12:00:00+02:00,2026-10-11T12:00:00+02:00,1000,500,50,2,250,20,10,1,12,,seta`,
+      `${id.A},A,Gírgola,Receta rápida,caja1,cerrado,2026-09-01T12:00:00+02:00,2026-10-11T12:00:00+02:00,1000,500,50,2,250,20,10,1,12,,seta,,0,0,0`,
     );
     expect(csv.find((l) => l.startsWith(`${id.F},`))).toContain(",cerrado,");
-    // Las columnas nuevas, al final: coste de los insumos por kilo, motivo del cierre y tipo de cultivo.
-    expect(CABECERA_RENDIMIENTO_CSV.endsWith(",incidencias,coste_insumos_por_kg,cierre_motivo,tipo")).toBe(true);
-    expect(csv.find((l) => l.startsWith(`${id.F},`))).toMatch(/,,contaminado,seta$/);
-    expect(csv.find((l) => l.startsWith(`${id.B},`))).toMatch(/,8,,seta$/);
+    // Las columnas nuevas, al final: coste de los insumos por kilo, motivo del cierre, tipo de cultivo, ejemplares y lo contado por unidad.
+    expect(CABECERA_RENDIMIENTO_CSV.endsWith(",incidencias,coste_insumos_por_kg,cierre_motivo,tipo,ejemplares,cosechado_unidades,cosechado_manojos,cosechado_bandejas")).toBe(true);
+    expect(csv.find((l) => l.startsWith(`${id.F},`))).toMatch(/,,contaminado,seta,,0,0,0$/);
+    expect(csv.find((l) => l.startsWith(`${id.B},`))).toMatch(/,8,,seta,,0,0,0$/);
   });
 
   it("con los filtros de la página", async () => {

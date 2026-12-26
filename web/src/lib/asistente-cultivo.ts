@@ -10,7 +10,7 @@
 // crear.
 
 import type { DatabaseSync } from "node:sqlite";
-import { LONGITUD_MAXIMA, cultivosEnCurso, leerFecha, leerGramos, type CultivoConTotales } from "./cultivos";
+import { LONGITUD_MAXIMA, cultivosEnCurso, esRelacionOrigen, leerFecha, leerGramos, type CultivoConTotales } from "./cultivos";
 import { regula } from "./api-estacion/consignas";
 import { db as dbCompartida } from "./db";
 import { ESPECIES, buscarEspecie, recetaDePartida, type Especie } from "./especies";
@@ -23,7 +23,7 @@ import { listarProgramaciones } from "./programaciones";
 import { faseDelCultivo, resumenReceta, type PlantillaTarea, type Receta } from "./recetas";
 import { CONMUTADORES, type ConsignasPerfil } from "./consignas-formulario";
 import { sumarDias } from "./tareas";
-import { TIPO_POR_DEFECTO, conArticulo, deTermino, leerTipoCultivo, mayuscula, vocabulario, type TipoCultivo } from "./tipo-cultivo";
+import { TIPO_POR_DEFECTO, conArticulo, deTermino, leerTipoCultivo, mayuscula, relacionDeTipo, vocabulario, type TipoCultivo } from "./tipo-cultivo";
 
 export type PasoAsistente = "que" | "como" | "donde" | "con-que" | "resumen";
 
@@ -60,6 +60,8 @@ export interface EstadoAsistente {
   sustrato: string;
   /** Tal como se escribió (vacío: sin peso). */
   sustrato_g: string;
+  /** Cuántas plantas o bandejas son, tal como se escribió (vacío: sin anotar, o un tipo que no las cuenta). */
+  ejemplares: string;
   notas: string;
   origen: ValoresOrigen;
   /** Lo que gasta de cada insumo, por su id, tal como se escribió. `null` si aún no se ha visto el paso. */
@@ -97,8 +99,10 @@ export function leerAsistente(p: Parametros, inicioPorDefecto: string): EstadoAs
     const v = uno(p, clave).trim();
     if (v) gastos[Number(m[1])] = v;
   }
+  const tipoCultivo = leerTipoCultivo(uno(p, "tipo"));
+  const relacion = uno(p, "origen_relacion");
   return {
-    tipo: leerTipoCultivo(uno(p, "tipo")),
+    tipo: tipoCultivo,
     // En «Qué», las especies del catálogo son opciones (`especie`) y la de «Otra» va vacía:
     // entonces cuenta lo escrito en `especie_otra`.
     especie: uno(p, "especie") || uno(p, "especie_otra"),
@@ -109,11 +113,12 @@ export function leerAsistente(p: Parametros, inicioPorDefecto: string): EstadoAs
     estacion: /^\d{1,9}$/.test(estacion) ? Number(estacion) : null,
     sustrato: uno(p, "sustrato"),
     sustrato_g: uno(p, "sustrato_g"),
+    ejemplares: vocabulario(tipoCultivo).ejemplar ? uno(p, "ejemplares").trim() : "",
     notas: uno(p, "notas"),
     origen: {
       tipo: tipo === "cultivo" || tipo === "lote" ? tipo : "",
       cultivo: /^\d{1,9}$/.test(cultivo) ? Number(cultivo) : null,
-      relacion: uno(p, "origen_relacion") === "division" ? "division" : "inoculo",
+      relacion: relacionDeTipo(tipoCultivo, esRelacionOrigen(relacion) ? relacion : "inoculo"),
       proveedor: uno(p, "lote_proveedor"),
       referencia: uno(p, "lote_referencia"),
       fecha: uno(p, "lote_fecha"),
@@ -131,7 +136,7 @@ const CAMPOS_PASO: Record<PasoAsistente, (clave: string) => boolean> = {
   como: (c) => c === "receta",
   donde: (c) => c === "estacion",
   "con-que": (c) =>
-    ["sustrato", "sustrato_g", "notas", "forzar_gasto", "recordar_consumo", "marca_gastos"].includes(c) ||
+    ["sustrato", "sustrato_g", "ejemplares", "notas", "forzar_gasto", "recordar_consumo", "marca_gastos"].includes(c) ||
     c.startsWith("origen_") ||
     c.startsWith("lote_") ||
     c.startsWith("gasto-"),
@@ -151,6 +156,7 @@ export function camposAsistente(e: EstadoAsistente, excepto?: PasoAsistente): [s
     ["estacion", e.estacion === null ? "" : String(e.estacion)],
     ["sustrato", e.sustrato],
     ["sustrato_g", e.sustrato_g],
+    ["ejemplares", e.ejemplares],
     ["notas", e.notas],
     ["origen_tipo", e.origen.tipo],
   ];
@@ -422,6 +428,9 @@ export function erroresPaso(paso: PasoAsistente, e: EstadoAsistente, ctx: Contex
     }
     const g = leerGramos(e.sustrato_g);
     if (Number.isNaN(g) || (g !== null && g <= 0)) errores.push(`El peso ${deTermino(sustrato)} tiene que ser un número de gramos mayor que 0.`);
+    if (e.ejemplares && !/^[1-9]\d{0,5}$/.test(e.ejemplares)) {
+      errores.push("El número de plantas o bandejas tiene que ser un número entero desde 1.");
+    }
     if (e.notas.length > LONGITUD_MAXIMA.notas) errores.push(`Las notas no pueden pasar de ${LONGITUD_MAXIMA.notas} caracteres.`);
     if (e.origen.tipo === "cultivo" && (e.origen.cultivo === null || !ctx.origenes.includes(e.origen.cultivo))) {
       errores.push("Elige el cultivo de origen.");

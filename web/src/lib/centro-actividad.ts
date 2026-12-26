@@ -25,7 +25,9 @@
 
 import { tituloAlerta } from "./titulo-alerta";
 import type { DatabaseSync } from "node:sqlite";
-import { MOTIVOS_CIERRE_CORTOS, esMotivoCierre } from "./cierre-cultivo";
+import { esMotivoCierre, motivoCorto } from "./cierre-cultivo";
+import { sumarUnidades, textoMedida, textoTotales, type MedidaCosecha } from "./cosecha";
+import { leerTipoCultivo } from "./tipo-cultivo";
 import { db as dbCompartida } from "./db";
 import { instanteLocal, partesLocales } from "./zona-horaria";
 import { formatearFecha } from "./fechas";
@@ -256,7 +258,8 @@ const FUENTES: readonly Fuente[] = [
         CASE a.tipo WHEN 'nota' THEN 'anotacion' ELSE a.tipo END AS tipo, a.tipo AS subtipo,
         CASE a.tipo WHEN 'incidencia' THEN 'aviso' ELSE 'info' END AS gravedad, a.texto AS texto,
         ${cajaDelCultivo("a.cultivo_id", "a.ts", "c.estacion_id")} AS estacion_id, a.cultivo_id AS cultivo_id,
-        a.id AS ref, a.peso_g AS extra
+        a.id AS ref,
+        CASE a.tipo WHEN 'cosecha' THEN json_object('peso_g', a.peso_g, 'cantidad', a.cantidad, 'unidad', a.unidad) END AS extra
       FROM anotaciones a JOIN cultivos c ON c.id = a.cultivo_id`,
     donde: "a.borrada_en IS NULL",
   },
@@ -297,7 +300,7 @@ const FUENTES: readonly Fuente[] = [
     ts: "c.fin",
     select: `SELECT c.fin AS ts, printf('cc%012d', c.id) AS clave, 'cultivo_cierre' AS tipo, c.cierre_motivo AS subtipo,
         'info' AS gravedad, 'Se cierra el cultivo' AS texto, c.estacion_id AS estacion_id, c.id AS cultivo_id,
-        NULL AS ref, NULL AS extra
+        NULL AS ref, c.tipo AS extra
       FROM cultivos c`,
     donde: "c.fin IS NOT NULL",
   },
@@ -406,7 +409,8 @@ interface Fila {
   estacion_id: number | null;
   cultivo_id: number | null;
   ref: number | null;
-  extra: number | null;
+  /** En una cosecha, su medida en JSON (`MedidaCosecha`); en el cierre de un cultivo, su tipo. */
+  extra: string | null;
   estacion_nombre: string | null;
   cultivo_nombre: string | null;
   importante: number;
@@ -420,10 +424,11 @@ function deFila(f: Fila): EntradaActividad {
   let texto = f.texto;
   let enlace: EntradaActividad["enlace"] = null;
   if (f.tipo === "cosecha") {
-    const peso = f.extra !== null ? `Cosecha de ${gramosTexto(f.extra)}` : "Cosecha sin pesar";
-    texto = texto ? `${peso}: ${texto}` : peso;
+    const medida = f.extra === null ? null : textoMedida(JSON.parse(f.extra) as MedidaCosecha, gramosTexto);
+    const cosecha = medida ? `Cosecha de ${medida}` : "Cosecha sin pesar";
+    texto = texto ? `${cosecha}: ${texto}` : cosecha;
   } else if (f.tipo === "cultivo_cierre" && esMotivoCierre(f.subtipo)) {
-    texto = `${texto} (${MOTIVOS_CIERRE_CORTOS[f.subtipo]})`;
+    texto = `${texto} (${motivoCorto(f.subtipo, leerTipoCultivo(f.extra))})`;
   } else if (f.tipo === "alerta" || f.tipo === "alerta_resuelta") {
     // «Título: mensaje» o el título solo: el título, como en el resto de la web.
     texto = tituloAlerta(texto);
@@ -630,7 +635,7 @@ export interface ResumenActividad {
   alertas: number;
   desconexiones: number;
   fases: { cultivo: { id: number; nombre: string }; texto: string }[];
-  cosechas: { cultivo: { id: number; nombre: string }; peso_g: number | null }[];
+  cosechas: ({ cultivo: { id: number; nombre: string } } & MedidaCosecha)[];
 }
 
 /** Lo de las últimas 24 h (hasta `ahora_s`): alertas, desconexiones, fases y cosechas. */
@@ -639,15 +644,15 @@ export function resumenActividad(ahora_s: number, db: DatabaseSync = dbCompartid
   const fila = (tipo: "fase" | "cosecha") =>
     db
       .prepare(
-        `SELECT a.texto, a.peso_g, c.id, c.nombre FROM anotaciones a JOIN cultivos c ON c.id = a.cultivo_id
+        `SELECT a.texto, a.peso_g, a.cantidad, a.unidad, c.id, c.nombre FROM anotaciones a JOIN cultivos c ON c.id = a.cultivo_id
           WHERE a.tipo = ? AND a.borrada_en IS NULL AND a.ts > ? AND a.ts <= ? ORDER BY a.ts DESC, a.id DESC LIMIT 50`,
       )
-      .all(tipo, desde, ahora_s) as { texto: string; peso_g: number | null; id: number; nombre: string }[];
+      .all(tipo, desde, ahora_s) as unknown as (MedidaCosecha & { texto: string; id: number; nombre: string })[];
   return {
     alertas: contarActividad({ tipos: ["alerta"], desde: desde + 1, hasta: ahora_s }, db).n,
     desconexiones: contarActividad({ tipos: ["desconexion"], desde: desde + 1, hasta: ahora_s }, db).n,
     fases: fila("fase").map((f) => ({ cultivo: { id: f.id, nombre: f.nombre }, texto: f.texto })),
-    cosechas: fila("cosecha").map((f) => ({ cultivo: { id: f.id, nombre: f.nombre }, peso_g: f.peso_g })),
+    cosechas: fila("cosecha").map((f) => ({ cultivo: { id: f.id, nombre: f.nombre }, peso_g: f.peso_g, cantidad: f.cantidad, unidad: f.unidad })),
   };
 }
 
@@ -655,11 +660,12 @@ export function resumenActividad(ahora_s: number, db: DatabaseSync = dbCompartid
 export function textoResumenActividad(r: ResumenActividad): string {
   const n = (k: number, uno: string, varios: string) => `${k} ${k === 1 ? uno : varios}`;
   const pesado = r.cosechas.reduce((s, c) => s + (c.peso_g ?? 0), 0);
+  const contado = sumarUnidades(r.cosechas);
   const partes = [
     n(r.alertas, "alerta", "alertas"),
     n(r.desconexiones, "desconexión", "desconexiones"),
     n(r.fases.length, "cambio de fase", "cambios de fase"),
-    `${n(r.cosechas.length, "cosecha", "cosechas")}${pesado > 0 ? ` (${gramosTexto(pesado)})` : ""}`,
+    `${n(r.cosechas.length, "cosecha", "cosechas")}${pesado > 0 || contado.length > 0 ? ` (${textoTotales(pesado, contado, gramosTexto)})` : ""}`,
   ];
   return `${partes.slice(0, -1).join(", ")} y ${partes[partes.length - 1]}`;
 }

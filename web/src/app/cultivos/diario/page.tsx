@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "@/app/componentes/enlace";
 import { BotonEnlace } from "@/app/componentes/boton";
-import { TIPOS_ANOTACION, diasTranscurridos, gramos, listarCultivos } from "@/lib/cultivos";
+import { textoMedida } from "@/lib/cosecha";
+import { TIPOS_ANOTACION, diasTranscurridos, listarCultivos } from "@/lib/cultivos";
 import { buscarAnotaciones, etiquetasUsadas } from "@/lib/diario";
 import { describirFiltro, hayFiltro, leerFiltroDiario, parametrosFiltro, textoResultado } from "@/lib/diario-filtro";
 import { medidasMiniatura } from "@/lib/fotos-formato";
@@ -105,6 +106,7 @@ export default async function DiarioDeTodos({
           <ol className="eventos diario">
             {anotaciones.map((a) => {
               const cuando = fechaHora.format(new Date(a.ts * 1000));
+              const medida = textoMedida(a);
               return (
                 <li key={a.id} className="evento" data-tipo={a.tipo} data-anotacion={a.id}>
                   <time dateTime={new Date(a.ts * 1000).toISOString()}>{cuando}</time>
@@ -115,9 +117,9 @@ export default async function DiarioDeTodos({
                     </Link>
                     <span className="meta"> · día {diasTranscurridos(a.cultivo_inicio, a.ts, zona)}</span>
                     {" · "}
-                    {a.tipo === "cosecha" ? `${nombreOleada(a.oleada, vocabulario(a.cultivo_tipo).tanda)}${a.peso_g !== null || a.texto ? " · " : ""}` : null}
-                    {a.peso_g !== null ? <strong>{gramos(a.peso_g)}</strong> : null}
-                    {a.peso_g !== null && a.texto ? " · " : null}
+                    {a.tipo === "cosecha" ? `${nombreOleada(a.oleada, vocabulario(a.cultivo_tipo).tanda)}${medida || a.texto ? " · " : ""}` : null}
+                    {medida ? <strong>{medida}</strong> : null}
+                    {medida && a.texto ? " · " : null}
                     {a.texto}
                     <EtiquetasAnotacion etiquetas={a.etiquetas} enlace={enlaceEtiqueta} />
                   </span>

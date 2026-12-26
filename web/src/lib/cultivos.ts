@@ -8,7 +8,8 @@
 // durante su estancia. `cultivos.estacion_id` es la caja en la que está ahora (o estaba al
 // cerrarse).
 //
-// El diario son anotaciones: notas, cambios de fase, cosechas (con su peso) e incidencias.
+// El diario son anotaciones: notas, cambios de fase, cosechas (con su peso, lo contado o las dos
+// cosas: src/lib/cosecha.ts) e incidencias.
 // Las de fase y cosecha se dibujan como marcas en las gráficas del panel de la caja en la
 // que estaba el cultivo en ese momento. Un cultivo se borra con la caja en la que está; al
 // quitar una caja por la que solo pasó, pierde las lecturas de esa estancia.
@@ -20,9 +21,11 @@ import { avisarCambio, avisarCultivo } from "./en-vivo-servidor";
 import { EtiquetaInvalida, leerEtiquetas } from "./diario-filtro";
 import { instanteLocal, partesLocales, zonaHoraria } from "./zona-horaria";
 import { esMotivoCierre, type DatosCierre, type MotivoCierre } from "./cierre-cultivo";
-import { TIPO_POR_DEFECTO, aplicaModulo, esTipoCultivo, type TipoCultivo } from "./tipo-cultivo";
+import { esUnidadCosecha, sumarUnidades, textoMedida, type MedidaCosecha, type TotalUnidad, type UnidadCosecha } from "./cosecha";
+import { TIPO_POR_DEFECTO, VOCABULARIO, aplicaModulo, esTipoCultivo, type RelacionVocabulario, type TipoCultivo } from "./tipo-cultivo";
 
-export { MOTIVOS_CIERRE_CORTOS, esMotivoCierre, type DatosCierre, type MotivoCierre } from "./cierre-cultivo";
+export { gramos } from "./cosecha";
+export { esMotivoCierre, type DatosCierre, type MotivoCierre } from "./cierre-cultivo";
 
 export type TipoAnotacion = "nota" | "fase" | "cosecha" | "incidencia";
 
@@ -58,7 +61,7 @@ export interface Cultivo {
   manda: number;
   /** Cultivo del que procede (src/lib/genealogia.ts), o `null`. */
   origen_cultivo_id: number | null;
-  /** Cómo procede de él: inoculado con él o división suya; `null` sin cultivo de origen. */
+  /** Cómo procede de él: inoculado con él, división, semilla…; `null` sin cultivo de origen. */
   origen_relacion: RelacionOrigen | null;
   /** Lote externo del que procede: proveedor, referencia y fecha (segundos Unix). Vacíos sin lote. */
   lote_proveedor: string;
@@ -73,18 +76,15 @@ export interface Cultivo {
    * `portadaDeCultivo` (src/lib/fotos.ts), que no cuenta la que está en la papelera.
    */
   foto_portada: number | null;
+  /** Cuántas plantas o bandejas son (migración 56), o `null` si no se anotó. */
+  ejemplares: number | null;
 }
 
 /** Cómo procede un cultivo de otro de la web. */
-export type RelacionOrigen = "inoculo" | "division";
-
-export const RELACIONES_ORIGEN: Record<RelacionOrigen, string> = {
-  inoculo: "Inoculado con",
-  division: "División de",
-};
+export type RelacionOrigen = RelacionVocabulario;
 
 export function esRelacionOrigen(v: unknown): v is RelacionOrigen {
-  return typeof v === "string" && Object.hasOwn(RELACIONES_ORIGEN, v);
+  return typeof v === "string" && Object.hasOwn(VOCABULARIO[TIPO_POR_DEFECTO].relaciones, v);
 }
 
 /**
@@ -118,6 +118,8 @@ export interface CultivoConTotales extends Cultivo {
   estacion_nombre: string;
   /** Gramos cosechados (suma de las cosechas pesadas). */
   cosechado_g: number;
+  /** Lo contado en las cosechas, por unidad y sin mezclarlas (vacío si no se contó nada). */
+  cosechado_por_unidad: TotalUnidad[];
   /** Número de anotaciones de cosecha, pesadas o no. */
   cosechas: number;
   /** Eficiencia biológica en % (cosechado / sustrato × 100), o `null` sin peso de sustrato. */
@@ -133,7 +135,10 @@ export interface Anotacion {
   texto: string;
   /** Gramos cosechados (solo en cosechas), o `null`. */
   peso_g: number | null;
-  /** Número de oleada (solo en cosechas), o `null`: las cosechas antiguas son «sin oleada». */
+  /** Lo contado (solo en cosechas), con su unidad; los dos o ninguno. */
+  cantidad: number | null;
+  unidad: UnidadCosecha | null;
+  /** Número de cosecha: oleada, corte o tanda, según el tipo. `null` en las antiguas y en lo que no es cosecha. */
   oleada: number | null;
   /** Segundos Unix en que se borró (está en la papelera, src/lib/papelera.ts); `null` si no. */
   borrada_en: number | null;
@@ -146,6 +151,8 @@ export interface DatosCultivo {
   especie?: string;
   sustrato?: string;
   sustrato_g?: number | null;
+  /** Cuántas plantas o bandejas son. Sin él (`undefined`), la edición no lo toca; `null` lo quita. */
+  ejemplares?: number | null;
   /** Segundos Unix. */
   inicio: number;
   notas?: string;
@@ -157,6 +164,9 @@ export interface NuevaAnotacion {
   tipo: TipoAnotacion;
   texto?: string;
   peso_g?: number | null;
+  /** Solo en cosechas: lo contado, con su unidad. Una cosecha lleva peso, cantidad o las dos cosas. */
+  cantidad?: number | null;
+  unidad?: UnidadCosecha | null;
   /** Solo en cosechas: número de oleada. Sin él, la última apuntada (1 si es la primera). */
   oleada?: number | null;
   /** Segundos Unix; por defecto, ahora. */
@@ -204,6 +214,26 @@ function peso(v: number | null | undefined, etiqueta: string): number | null {
   return Math.round(v * 10) / 10;
 }
 
+/** Lo contado en una cosecha: cantidad y unidad van juntas. */
+function contado(cantidad: number | null | undefined, unidad: UnidadCosecha | null | undefined): Pick<MedidaCosecha, "cantidad" | "unidad"> {
+  if (cantidad === null || cantidad === undefined) return { cantidad: null, unidad: null };
+  const redondeada = Math.round(cantidad * 100) / 100;
+  if (!Number.isFinite(cantidad) || redondeada <= 0) throw new CultivoInvalido("La cantidad cosechada tiene que ser un número mayor que 0.");
+  if (cantidad > 1_000_000) throw new CultivoInvalido("La cantidad cosechada es demasiado grande.");
+  if (!esUnidadCosecha(unidad)) throw new CultivoInvalido("Di en qué se cuenta la cosecha: unidades, manojos o bandejas.");
+  return { cantidad: redondeada, unidad };
+}
+
+const SIN_MEDIR = "Pon cuánto se ha cosechado: el peso, la cantidad o las dos cosas.";
+
+function validarEjemplares(v: number | null | undefined): number | null | undefined {
+  if (v === null || v === undefined) return v;
+  if (!Number.isInteger(v) || v < 1 || v > 1_000_000) {
+    throw new CultivoInvalido("El número de plantas o bandejas tiene que ser un número entero desde 1.");
+  }
+  return v;
+}
+
 function instante(v: number, etiqueta: string): number {
   if (!Number.isFinite(v)) throw new CultivoInvalido(`Falta ${etiqueta} o no es una fecha válida.`);
   return Math.floor(v);
@@ -219,6 +249,8 @@ function validarCultivo(d: DatosCultivo) {
     especie: limpio(d.especie, "especie", "La especie"),
     sustrato: limpio(d.sustrato, "sustrato", "El sustrato"),
     sustrato_g: peso(d.sustrato_g, "El peso del sustrato"),
+    // Las setas no se cuentan por plantas ni bandejas: al pasar a un tipo así, el número se quita.
+    ejemplares: d.tipo !== undefined && !VOCABULARIO[d.tipo].ejemplar ? null : validarEjemplares(d.ejemplares),
     inicio: instante(d.inicio, "el inicio"),
     notas: limpio(d.notas, "notas", "Las notas"),
     origen: validarOrigen(d.origen),
@@ -248,7 +280,7 @@ function validarOrigen(o: OrigenCultivo | null | undefined): ColumnasOrigen | un
   if (o === null) return SIN_ORIGEN;
   if (o.tipo === "cultivo") {
     if (!Number.isInteger(o.cultivo_id) || o.cultivo_id <= 0) throw new CultivoInvalido("Elige el cultivo de origen.");
-    if (!esRelacionOrigen(o.relacion)) throw new CultivoInvalido("Di si se inoculó con ese cultivo o es una división suya.");
+    if (!esRelacionOrigen(o.relacion)) throw new CultivoInvalido("Di cómo viene de ese cultivo: inoculado con él, división, semilla, esqueje o trasplante.");
     return { ...SIN_ORIGEN, origen_cultivo_id: o.cultivo_id, origen_relacion: o.relacion };
   }
   if (o.tipo === "lote") {
@@ -409,8 +441,8 @@ export function crearCultivo(estacionId: number, datos: DatosCultivo, db: Databa
     const r = db
       .prepare(
         `INSERT INTO cultivos (estacion_id, nombre, tipo, especie, sustrato, sustrato_g, inicio, notas,
-                               origen_cultivo_id, origen_relacion, lote_proveedor, lote_referencia, lote_fecha)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                               origen_cultivo_id, origen_relacion, lote_proveedor, lote_referencia, lote_fecha, ejemplares)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         estacionId,
@@ -426,6 +458,7 @@ export function crearCultivo(estacionId: number, datos: DatosCultivo, db: Databa
         o.lote_proveedor,
         o.lote_referencia,
         o.lote_fecha,
+        d.ejemplares ?? null,
       );
     const id = Number(r.lastInsertRowid);
     db.prepare("INSERT INTO estancias (cultivo_id, estacion_id, desde) VALUES (?, ?, ?)").run(id, estacionId, d.inicio);
@@ -458,6 +491,7 @@ export function editarCultivo(id: number, datos: DatosCultivo, db: DatabaseSync 
     ).run(d.nombre, d.especie, d.sustrato, d.sustrato_g, d.inicio, d.notas, id);
     // El tipo se corrige desde la ficha; lo apuntado (cosechas, fases) no cambia con él.
     if (d.tipo !== undefined) db.prepare("UPDATE cultivos SET tipo = ? WHERE id = ?").run(d.tipo, id);
+    if (d.ejemplares !== undefined) db.prepare("UPDATE cultivos SET ejemplares = ? WHERE id = ?").run(d.ejemplares, id);
     if (d.origen !== undefined) {
       const o = d.origen;
       db.prepare(
@@ -561,7 +595,7 @@ export function eliminarCultivo(
 /**
  * Antes de borrar un cultivo: sus hijos heredan su origen (el cultivo o el lote del que
  * venía él; ninguno si no lo decía) y lo apuntan en su diario, para que el borrado no corte
- * el linaje ni pase sin dejar rastro. La relación de cada hijo (inóculo o división) se queda.
+ * el linaje ni pase sin dejar rastro. La relación de cada hijo (inóculo, división, semilla…) se queda.
  */
 export function soltarDescendencia(padre: Cultivo, db: DatabaseSync = dbCompartida(), ahora_s = Math.floor(Date.now() / 1000)): number {
   const hijos = db.prepare("SELECT id FROM cultivos WHERE origen_cultivo_id = ?").all(padre.id) as { id: number }[];
@@ -707,11 +741,21 @@ export function buscarCultivo(id: number, db: DatabaseSync = dbCompartida()): Cu
 const SELECT_CON_TOTALES = `
   SELECT c.*, e.nombre AS estacion_nombre,
          COALESCE((SELECT SUM(peso_g) FROM anotaciones a WHERE a.cultivo_id = c.id AND a.tipo = 'cosecha' AND a.borrada_en IS NULL), 0) AS cosechado_g,
-         (SELECT COUNT(*) FROM anotaciones a WHERE a.cultivo_id = c.id AND a.tipo = 'cosecha' AND a.borrada_en IS NULL) AS cosechas
+         (SELECT COUNT(*) FROM anotaciones a WHERE a.cultivo_id = c.id AND a.tipo = 'cosecha' AND a.borrada_en IS NULL) AS cosechas,
+         (SELECT json_group_array(json_object('cantidad', a.cantidad, 'unidad', a.unidad)) FROM anotaciones a
+           WHERE a.cultivo_id = c.id AND a.tipo = 'cosecha' AND a.borrada_en IS NULL AND a.cantidad IS NOT NULL) AS contado
     FROM cultivos c JOIN estaciones e ON e.id = c.estacion_id`;
 
-function conEficiencia(f: Omit<CultivoConTotales, "eficiencia_pct">): CultivoConTotales {
-  return { ...f, cosechas: Number(f.cosechas), eficiencia_pct: eficienciaDe(f.tipo, f.cosechado_g, f.sustrato_g) };
+/** Una fila de `SELECT_CON_TOTALES`: lo contado llega en JSON, cosecha a cosecha. */
+type FilaConTotales = Omit<CultivoConTotales, "eficiencia_pct" | "cosechado_por_unidad"> & { contado: string };
+
+function conEficiencia({ contado, ...f }: FilaConTotales): CultivoConTotales {
+  return {
+    ...f,
+    cosechas: Number(f.cosechas),
+    cosechado_por_unidad: sumarUnidades(JSON.parse(contado) as Pick<MedidaCosecha, "cantidad" | "unidad">[]),
+    eficiencia_pct: eficienciaDe(f.tipo, f.cosechado_g, f.sustrato_g),
+  };
 }
 
 /** La eficiencia biológica de un cultivo, o `null` si a su tipo no le aplica (no es de setas) o no tiene peso de sustrato. */
@@ -727,7 +771,7 @@ export function eficiencia(cosechado_g: number, sustrato_g: number | null): numb
 /** Cultivo con su total cosechado y su eficiencia. */
 export function cultivoConTotales(id: number, db: DatabaseSync = dbCompartida()): CultivoConTotales | null {
   const f = db.prepare(`${SELECT_CON_TOTALES} WHERE c.id = ?`).get(id);
-  return f ? conEficiencia(f as unknown as Omit<CultivoConTotales, "eficiencia_pct">) : null;
+  return f ? conEficiencia(f as unknown as FilaConTotales) : null;
 }
 
 /** Cultivos, los en curso primero y luego del más reciente al más antiguo. */
@@ -739,7 +783,7 @@ export function listarCultivos(
   const params = filtro.estacionId === undefined ? [] : [filtro.estacionId];
   const filas = db
     .prepare(`${SELECT_CON_TOTALES} ${donde} ORDER BY (c.fin IS NULL) DESC, c.inicio DESC, c.id DESC`)
-    .all(...params) as unknown as Omit<CultivoConTotales, "eficiencia_pct">[];
+    .all(...params) as unknown as FilaConTotales[];
   return filas.map(conEficiencia);
 }
 
@@ -766,7 +810,7 @@ export function hayVariosTipos(db: DatabaseSync = dbCompartida()): boolean {
 export function cultivosEnCurso(estacionId: number, db: DatabaseSync = dbCompartida()): CultivoConTotales[] {
   const filas = db
     .prepare(`${SELECT_CON_TOTALES} WHERE c.estacion_id = ? AND c.fin IS NULL ORDER BY c.manda DESC, c.inicio, c.id`)
-    .all(estacionId) as unknown as Omit<CultivoConTotales, "eficiencia_pct">[];
+    .all(estacionId) as unknown as FilaConTotales[];
   return filas.map(conEficiencia);
 }
 
@@ -777,7 +821,7 @@ export function cultivosEnCurso(estacionId: number, db: DatabaseSync = dbCompart
 export function cultivosEnCursoPorCaja(db: DatabaseSync = dbCompartida()): Map<number, CultivoConTotales[]> {
   const filas = db
     .prepare(`${SELECT_CON_TOTALES} WHERE c.fin IS NULL ORDER BY c.estacion_id, c.manda DESC, c.inicio, c.id`)
-    .all() as unknown as Omit<CultivoConTotales, "eficiencia_pct">[];
+    .all() as unknown as FilaConTotales[];
   const porCaja = new Map<number, CultivoConTotales[]>();
   for (const f of filas) {
     const lista = porCaja.get(f.estacion_id);
@@ -815,8 +859,8 @@ export function contarCultivosDePaso(estacionId: number, db: DatabaseSync = dbCo
 }
 
 /**
- * Apunta una anotación en el diario de un cultivo, con sus etiquetas. El peso solo vale en
- * las cosechas.
+ * Apunta una anotación en el diario de un cultivo, con sus etiquetas. El peso y la cantidad solo
+ * valen en las cosechas, y una cosecha lleva al menos una de las dos cosas.
  */
 export function anotar(cultivoId: number, a: NuevaAnotacion, db: DatabaseSync = dbCompartida()): Anotacion {
   if (!esTipoAnotacion(a.tipo)) throw new CultivoInvalido("Tipo de anotación desconocido.");
@@ -832,12 +876,15 @@ export function anotar(cultivoId: number, a: NuevaAnotacion, db: DatabaseSync = 
   if (peso_g !== null && a.tipo !== "cosecha") throw new CultivoInvalido("El peso solo se apunta en las cosechas.");
   if (!texto && a.tipo !== "cosecha") throw new CultivoInvalido("Escribe algo en la anotación.");
   if (a.tipo === "fase" && !texto) throw new CultivoInvalido("Escribe a qué fase pasa.");
+  const medida = contado(a.cantidad, a.unidad);
+  if (medida.cantidad !== null && a.tipo !== "cosecha") throw new CultivoInvalido("La cantidad solo se apunta en las cosechas.");
+  if (a.tipo === "cosecha" && peso_g === null && medida.cantidad === null) throw new CultivoInvalido(SIN_MEDIR);
   const ts = a.ts === undefined ? Math.floor(Date.now() / 1000) : instante(a.ts, "la fecha");
   if (!buscarCultivo(cultivoId, db)) throw new CultivoInvalido("Ese cultivo no existe.");
   const oleada = oleadaDeAnotacion(cultivoId, a, db);
   const r = db
-    .prepare("INSERT INTO anotaciones (cultivo_id, ts, tipo, texto, peso_g, oleada) VALUES (?, ?, ?, ?, ?, ?)")
-    .run(cultivoId, ts, a.tipo, texto, peso_g, oleada);
+    .prepare("INSERT INTO anotaciones (cultivo_id, ts, tipo, texto, peso_g, oleada, cantidad, unidad) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
+    .run(cultivoId, ts, a.tipo, texto, peso_g, oleada, medida.cantidad, medida.unidad);
   const id = Number(r.lastInsertRowid);
   const etiquetar = db.prepare("INSERT INTO anotacion_etiquetas (anotacion_id, etiqueta) VALUES (?, ?)");
   for (const e of etiquetas) etiquetar.run(id, e);
@@ -850,6 +897,9 @@ export interface EdicionAnotacion {
   texto?: string;
   /** Solo en cosechas. Sin él (o `null`), sin peso. */
   peso_g?: number | null;
+  /** Solo en cosechas: lo contado, con su unidad. Sin ella (o `null`), sin cantidad. */
+  cantidad?: number | null;
+  unidad?: UnidadCosecha | null;
   /** Solo en cosechas. Sin él, la que tenía. */
   oleada?: number | null;
   /** Segundos Unix. Sin él, la que tenía. En un cambio de fase no se cambia. */
@@ -859,9 +909,9 @@ export interface EdicionAnotacion {
 }
 
 /**
- * Corrige una anotación del diario sin borrarla: su texto, su fecha y hora, su peso y su
- * oleada (estos dos, solo en las cosechas) y sus etiquetas, con las validaciones de
- * `anotar`. El tipo, las fotos y el id (el ancla `#anotacion-<id>`) se quedan. En un cambio
+ * Corrige una anotación del diario sin borrarla: su texto, su fecha y hora, su peso, su
+ * cantidad y su oleada (estos, solo en las cosechas) y sus etiquetas, con las validaciones de
+ * `anotar` (una cosecha antigua sin medir se puede quedar así). El tipo, las fotos y el id (el ancla `#anotacion-<id>`) se quedan. En un cambio
  * de fase solo cambian el texto y las etiquetas: su fecha ordena las fases. Devuelve la
  * anotación con sus etiquetas, o `null` si no existe o está en la papelera.
  *
@@ -890,6 +940,10 @@ export function editarAnotacion(
   if (peso_g !== null && a.tipo !== "cosecha") throw new CultivoInvalido("El peso solo se apunta en las cosechas.");
   if (!texto && a.tipo !== "cosecha") throw new CultivoInvalido("Escribe algo en la anotación.");
   if (a.tipo === "fase" && !texto) throw new CultivoInvalido("Escribe a qué fase pasa.");
+  const medida = contado(d.cantidad, d.unidad);
+  if (medida.cantidad !== null && a.tipo !== "cosecha") throw new CultivoInvalido("La cantidad solo se apunta en las cosechas.");
+  const estabaMedida = a.peso_g !== null || a.cantidad !== null;
+  if (a.tipo === "cosecha" && estabaMedida && peso_g === null && medida.cantidad === null) throw new CultivoInvalido(SIN_MEDIR);
   const ts = d.ts === undefined ? a.ts : instante(d.ts, "la fecha");
   if (a.tipo === "fase" && ts !== a.ts) {
     throw new CultivoInvalido("En un cambio de fase solo se cambian el texto y las etiquetas: su fecha ordena las fases.");
@@ -913,7 +967,15 @@ export function editarAnotacion(
   }
   db.exec("BEGIN");
   try {
-    db.prepare("UPDATE anotaciones SET texto = ?, ts = ?, peso_g = ?, oleada = ? WHERE id = ?").run(texto, ts, peso_g, oleada, id);
+    db.prepare("UPDATE anotaciones SET texto = ?, ts = ?, peso_g = ?, oleada = ?, cantidad = ?, unidad = ? WHERE id = ?").run(
+      texto,
+      ts,
+      peso_g,
+      oleada,
+      medida.cantidad,
+      medida.unidad,
+      id,
+    );
     db.prepare("DELETE FROM anotacion_etiquetas WHERE anotacion_id = ?").run(id);
     const etiquetar = db.prepare("INSERT INTO anotacion_etiquetas (anotacion_id, etiqueta) VALUES (?, ?)");
     for (const e of etiquetas) etiquetar.run(id, e);
@@ -964,6 +1026,8 @@ export interface OleadaRendimiento {
   cosechas: number;
   /** Suma de las cosechas pesadas. */
   gramos: number;
+  /** Suma de lo contado, por unidad. */
+  por_unidad: TotalUnidad[];
   /** Eficiencia biológica de esta oleada en %, o `null` sin peso de sustrato. */
   eficiencia_pct: number | null;
   /** Segundos Unix de su primera y su última cosecha. */
@@ -980,6 +1044,8 @@ export interface Rendimiento {
   oleadas: OleadaRendimiento[];
   cosechas: number;
   total_g: number;
+  /** Lo contado en todas las cosechas, por unidad: nunca se suman unidades distintas ni con los gramos. */
+  por_unidad: TotalUnidad[];
   eficiencia_pct: number | null;
   /** La oleada más alta apuntada, o `null`. */
   ultima_oleada: number | null;
@@ -997,6 +1063,8 @@ export interface Rendimiento {
   dias_cultivo: number;
   /** Gramos cosechados por día de cultivo, o `null` sin cosechas pesadas. */
   gramos_por_dia: number | null;
+  /** Plantas o bandejas entre las que repartir lo cosechado; `null` sin anotar o en un tipo que no las cuenta (setas). */
+  ejemplares: number | null;
 }
 
 /**
@@ -1014,7 +1082,7 @@ export function rendimiento(
   if (!cultivo) return null;
   const filas = db
     .prepare(
-      `SELECT ts, tipo, texto, peso_g, oleada FROM anotaciones
+      `SELECT ts, tipo, texto, peso_g, oleada, cantidad, unidad FROM anotaciones
         WHERE cultivo_id = ? AND tipo IN ('fase', 'cosecha') AND borrada_en IS NULL ORDER BY ts, id`,
     )
     .all(cultivoId) as unknown as AnotacionRendimiento[];
@@ -1022,7 +1090,7 @@ export function rendimiento(
 }
 
 /** Lo que `rendimiento` mira de una anotación. */
-type AnotacionRendimiento = Pick<Anotacion, "ts" | "tipo" | "texto" | "peso_g" | "oleada">;
+type AnotacionRendimiento = Pick<Anotacion, "ts" | "tipo" | "texto" | "peso_g" | "oleada" | "cantidad" | "unidad">;
 
 /** `rendimiento` de varios cultivos ya leídos, con una sola consulta: por id de cultivo. */
 export function rendimientos(
@@ -1034,7 +1102,7 @@ export function rendimientos(
   const porCultivo = new Map<number, AnotacionRendimiento[]>(cultivos.map((c) => [c.id, []]));
   const filas = db
     .prepare(
-      `SELECT cultivo_id, ts, tipo, texto, peso_g, oleada FROM anotaciones
+      `SELECT cultivo_id, ts, tipo, texto, peso_g, oleada, cantidad, unidad FROM anotaciones
         WHERE tipo IN ('fase', 'cosecha') AND borrada_en IS NULL ORDER BY cultivo_id, ts, id`,
     )
     .all() as unknown as (AnotacionRendimiento & { cultivo_id: number })[];
@@ -1052,6 +1120,7 @@ function calcularRendimiento(cultivo: Cultivo, filas: readonly AnotacionRendimie
       oleada: clave,
       cosechas: 0,
       gramos: 0,
+      por_unidad: [],
       eficiencia_pct: null,
       primera: c.ts,
       ultima: c.ts,
@@ -1069,6 +1138,7 @@ function calcularRendimiento(cultivo: Cultivo, filas: readonly AnotacionRendimie
   let anterior: OleadaRendimiento | null = null;
   for (const o of oleadas) {
     o.gramos = Math.round(o.gramos * 10) / 10;
+    o.por_unidad = sumarUnidades(cosechas.filter((c) => (c.oleada === null ? null : Number(c.oleada)) === o.oleada));
     o.eficiencia_pct = eficienciaDe(cultivo.tipo, o.gramos, cultivo.sustrato_g);
     if (o.oleada === null) continue;
     if (anterior) {
@@ -1087,6 +1157,7 @@ function calcularRendimiento(cultivo: Cultivo, filas: readonly AnotacionRendimie
     oleadas,
     cosechas: cosechas.length,
     total_g,
+    por_unidad: sumarUnidades(cosechas),
     eficiencia_pct: eficienciaDe(cultivo.tipo, total_g, cultivo.sustrato_g),
     ultima_oleada: numeradas.length ? numeradas[numeradas.length - 1].oleada : null,
     primera_cosecha: primera,
@@ -1096,6 +1167,7 @@ function calcularRendimiento(cultivo: Cultivo, filas: readonly AnotacionRendimie
     dias_entre_oleadas: intervalos.length ? intervalos.reduce((s, d) => s + d, 0) / intervalos.length : null,
     dias_cultivo,
     gramos_por_dia: total_g > 0 ? total_g / dias_cultivo : null,
+    ejemplares: VOCABULARIO[cultivo.tipo].ejemplar ? cultivo.ejemplares : null,
   };
 }
 
@@ -1266,7 +1338,7 @@ export function marcasCultivo(
   if (tipos.length === 0) return [];
   const filas = db
     .prepare(
-      `SELECT a.ts, a.tipo, a.texto, a.peso_g, c.nombre AS cultivo
+      `SELECT a.ts, a.tipo, a.texto, a.peso_g, a.cantidad, a.unidad, c.nombre AS cultivo
          FROM anotaciones a JOIN cultivos c ON c.id = a.cultivo_id
         WHERE a.tipo IN (${tipos.map(() => "?").join(", ")}) AND a.borrada_en IS NULL AND a.ts BETWEEN ? AND ?
           AND EXISTS (SELECT 1 FROM estancias s
@@ -1274,12 +1346,15 @@ export function marcasCultivo(
                          AND a.ts >= s.desde AND (s.hasta IS NULL OR a.ts < s.hasta OR (a.ts = s.hasta AND c.fin = s.hasta)))
         ORDER BY a.ts, a.id`,
     )
-    .all(...tipos, desde_s, hasta_s, estacionId) as unknown as {
+    .all(...tipos, desde_s, hasta_s, estacionId) as unknown as (MedidaCosecha & {
     ts: number;
     tipo: TipoMarcaCultivo;
     texto: string;
-    peso_g: number | null;
-  }[];
+  })[];
+  const medida = (f: MedidaCosecha) => {
+    const t = textoMedida(f);
+    return t ? `: ${t}` : "";
+  };
   return filas.map((f) => ({
     t: f.ts,
     tipo: f.tipo,
@@ -1288,7 +1363,7 @@ export function marcasCultivo(
         ? `Fase: ${f.texto}`
         : f.tipo === "incidencia"
           ? recortarTexto(`Incidencia: ${f.texto}`, LETRAS_MARCA)
-          : `Cosecha${f.peso_g !== null ? `: ${gramos(f.peso_g)}` : ""}${f.texto ? ` (${f.texto})` : ""}`,
+          : `Cosecha${medida(f)}${f.texto ? ` (${f.texto})` : ""}`,
   }));
 }
 
@@ -1298,12 +1373,6 @@ export function recortarTexto(texto: string, maximo: number): string {
   return limpio.length > maximo ? `${limpio.slice(0, maximo - 1).trimEnd()}…` : limpio;
 }
 
-/** «350 g» o «1,25 kg». */
-export function gramos(g: number): string {
-  return g >= 1000
-    ? `${(g / 1000).toLocaleString("es-ES", { maximumFractionDigits: 2 })} kg`
-    : `${g.toLocaleString("es-ES", { maximumFractionDigits: 1 })} g`;
-}
 
 /** Días de calendario (en `zona`) desde el inicio hasta `hasta_s`: 0 el mismo día. */
 export function diasTranscurridos(inicio_s: number, hasta_s: number, zona: string): number {
@@ -1342,7 +1411,7 @@ export function fechaHoraFormulario(t_s: number, zona: string): string {
   return `${fechaFormulario(t_s, zona)}T${String(p.hora).padStart(2, "0")}:${String(p.minuto).padStart(2, "0")}`;
 }
 
-/** Gramos de un campo de formulario: vacío = `null`; acepta coma decimal. `NaN` si no es un número. */
+/** Gramos (o la cantidad de una cosecha) de un campo de formulario: vacío = `null`; acepta coma decimal. `NaN` si no es un número. */
 export function leerGramos(v: unknown): number | null {
   const s = typeof v === "string" ? v.trim().replace(",", ".") : "";
   if (!s) return null;

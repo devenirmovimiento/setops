@@ -4,7 +4,8 @@
 import { catalogoEspecies } from "@/lib/especies-propias";
 import Link from "@/app/componentes/enlace";
 import { Plegable } from "@/app/componentes/plegable";
-import { contarAnotaciones, cultivosEnCurso, fechaFormulario, fechaHoraFormulario, gramos } from "@/lib/cultivos";
+import { contarAnotaciones, cultivosEnCurso, fechaFormulario, fechaHoraFormulario } from "@/lib/cultivos";
+import { textoTotales } from "@/lib/cosecha";
 import { listarEstaciones } from "@/lib/estaciones";
 import { opcionesOrigen } from "@/lib/genealogia";
 import { valoresOrigen } from "@/lib/origen-formulario";
@@ -81,6 +82,7 @@ export function SeccionEditar({ ctx }: { ctx: ContextoCultivo }) {
             especie: cultivo.especie,
             sustrato: cultivo.sustrato,
             sustrato_g: cultivo.sustrato_g,
+            ejemplares: cultivo.ejemplares,
             inicio: fechaFormulario(cultivo.inicio, zona),
             notas: cultivo.notas,
             origen: valoresOrigen(cultivo, (t) => fechaFormulario(t, zona)),
@@ -115,7 +117,7 @@ export function SeccionBorrar({ ctx }: { ctx: ContextoCultivo }) {
         confirmar="Sí, borrar el cultivo"
         objeto={`el cultivo «${cultivo.nombre}»`}
         aviso={`Se borran sus ${anotaciones} ${anotaciones === 1 ? "anotación" : "anotaciones"}${
-          cultivo.cosechas > 0 ? ` (${gramos(cultivo.cosechado_g)} cosechados)` : ""
+          cultivo.cosechas > 0 ? ` (${textoTotales(cultivo.cosechado_g, cultivo.cosechado_por_unidad)} cosechados)` : ""
         } y sus ${programaciones.length} ${programaciones.length === 1 ? "cambio de fase" : "cambios de fase"}. No se puede deshacer.`}
       />
     </Seccion>

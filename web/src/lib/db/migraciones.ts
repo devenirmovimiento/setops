@@ -1394,6 +1394,89 @@ export const MIGRACIONES: Migracion[] = [
       END;
     `,
   },
+  {
+    id: 56,
+    nombre: "cosecha por unidades y origen, cierre e insumos de plantas",
+    // Rehace cultivos e insumos, a las que apuntan otras tablas.
+    sinClavesForaneas: true,
+    sql: `
+      -- Una cosecha se puede contar además de pesar (src/lib/cosecha.ts): cantidad y unidad van
+      -- juntas, y los gramos siguen en peso_g. Las cosechas de antes no la tienen.
+      ALTER TABLE anotaciones ADD COLUMN cantidad REAL CHECK (cantidad IS NULL OR cantidad > 0);
+      ALTER TABLE anotaciones ADD COLUMN unidad TEXT
+        CHECK (unidad IS NULL OR unidad IN ('unidades', 'manojos', 'bandejas'))
+        CHECK ((unidad IS NULL) = (cantidad IS NULL));
+
+      -- SQLite no cambia un CHECK: se rehace cultivos, con los mismos ids, para admitir los
+      -- orígenes 'semilla', 'esqueje' y 'trasplante' y los cierres 'plaga', 'espigado' y
+      -- 'trasplantado'. Y una columna nueva, ejemplares: cuántas plantas o bandejas son.
+      CREATE TABLE cultivos_nueva (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        estacion_id INTEGER NOT NULL REFERENCES estaciones(id) ON DELETE CASCADE,
+        nombre TEXT NOT NULL,
+        especie TEXT NOT NULL DEFAULT '',
+        sustrato TEXT NOT NULL DEFAULT '',
+        sustrato_g REAL CHECK (sustrato_g IS NULL OR sustrato_g > 0),
+        inicio INTEGER NOT NULL,
+        fin INTEGER,
+        notas TEXT NOT NULL DEFAULT '',
+        creado_en TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+        receta TEXT,
+        manda INTEGER NOT NULL DEFAULT 0 CHECK (manda IN (0, 1)),
+        origen_cultivo_id INTEGER REFERENCES cultivos(id) ON DELETE SET NULL,
+        origen_relacion TEXT
+          CHECK (origen_relacion IS NULL OR origen_relacion IN ('inoculo', 'division', 'semilla', 'esqueje', 'trasplante')),
+        lote_proveedor TEXT NOT NULL DEFAULT '',
+        lote_referencia TEXT NOT NULL DEFAULT '',
+        lote_fecha INTEGER,
+        cierre_motivo TEXT
+          CHECK (cierre_motivo IS NULL OR cierre_motivo IN ('terminado', 'agotado', 'contaminado', 'plaga', 'espigado', 'trasplantado', 'otro')),
+        cierre_valoracion TEXT NOT NULL DEFAULT '',
+        foto_portada INTEGER REFERENCES fotos(id) ON DELETE SET NULL,
+        tipo TEXT NOT NULL DEFAULT 'seta',
+        ejemplares INTEGER CHECK (ejemplares IS NULL OR ejemplares > 0),
+        CHECK (fin IS NULL OR fin >= inicio)
+      );
+      INSERT INTO cultivos_nueva (id, estacion_id, nombre, especie, sustrato, sustrato_g, inicio, fin, notas, creado_en, receta,
+                                  manda, origen_cultivo_id, origen_relacion, lote_proveedor, lote_referencia, lote_fecha,
+                                  cierre_motivo, cierre_valoracion, foto_portada, tipo)
+        SELECT id, estacion_id, nombre, especie, sustrato, sustrato_g, inicio, fin, notas, creado_en, receta,
+               manda, origen_cultivo_id, origen_relacion, lote_proveedor, lote_referencia, lote_fecha,
+               cierre_motivo, cierre_valoracion, foto_portada, tipo
+          FROM cultivos;
+      -- El contador de ids sigue donde iba: el de un cultivo borrado no se vuelve a dar.
+      DELETE FROM sqlite_sequence WHERE name = 'cultivos_nueva';
+      INSERT INTO sqlite_sequence (name, seq) SELECT 'cultivos_nueva', seq FROM sqlite_sequence WHERE name = 'cultivos';
+      DROP TABLE cultivos;
+      ALTER TABLE cultivos_nueva RENAME TO cultivos;
+      -- Los índices se van con la tabla: los mismos que tenía.
+      CREATE INDEX cultivos_estacion ON cultivos (estacion_id, inicio DESC);
+      CREATE UNIQUE INDEX cultivos_manda ON cultivos (estacion_id) WHERE fin IS NULL AND manda = 1;
+      CREATE INDEX cultivos_origen ON cultivos (origen_cultivo_id) WHERE origen_cultivo_id IS NOT NULL;
+      CREATE INDEX cultivos_abiertos ON cultivos (estacion_id) WHERE fin IS NULL;
+
+      -- Lo mismo con insumos, para las categorías 'semillas', 'nutrientes' y 'macetas'.
+      CREATE TABLE insumos_nueva (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        nombre TEXT NOT NULL UNIQUE COLLATE NOCASE,
+        categoria TEXT NOT NULL CHECK (categoria IN ('sustrato', 'grano', 'semillas', 'nutrientes', 'macetas', 'envases', 'filtros',
+                                                     'atomizadores', 'limpieza', 'equipo', 'otros')),
+        unidad TEXT NOT NULL CHECK (unidad IN ('g', 'kg', 'ml', 'l', 'unidades')),
+        minimo REAL NOT NULL DEFAULT 0 CHECK (minimo >= 0),
+        precio REAL CHECK (precio IS NULL OR precio >= 0),
+        notas TEXT NOT NULL DEFAULT '',
+        creado_en INTEGER NOT NULL,
+        retirado_en INTEGER,
+        equipo TEXT UNIQUE CHECK (equipo IS NULL OR categoria = 'equipo')
+      );
+      INSERT INTO insumos_nueva (id, nombre, categoria, unidad, minimo, precio, notas, creado_en, retirado_en, equipo)
+        SELECT id, nombre, categoria, unidad, minimo, precio, notas, creado_en, retirado_en, equipo FROM insumos;
+      DELETE FROM sqlite_sequence WHERE name = 'insumos_nueva';
+      INSERT INTO sqlite_sequence (name, seq) SELECT 'insumos_nueva', seq FROM sqlite_sequence WHERE name = 'insumos';
+      DROP TABLE insumos;
+      ALTER TABLE insumos_nueva RENAME TO insumos;
+    `,
+  },
 ];
 
 /**

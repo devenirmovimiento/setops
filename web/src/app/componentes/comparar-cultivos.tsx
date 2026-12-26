@@ -13,7 +13,7 @@ import { marcasDias, oleadasComunes, type CultivoComparado, type MediaDiaria, ty
 import { textoCostePorKilo, textoCosteTotal } from "@/lib/coste-cultivo";
 import { textoCoste } from "@/lib/inventario-formato";
 import { conCo2 } from "@/lib/co2-historico";
-import { gramos } from "@/lib/cultivos";
+import { textoReparto, textoTotales } from "@/lib/cosecha";
 import { rutaInformeCultivo } from "@/lib/secciones-cultivo";
 import type { VariableClima } from "@/lib/estadisticas";
 import {
@@ -34,7 +34,7 @@ import { dias, porcentaje } from "./lista-cultivos";
 import { MarcoGrafica } from "./marco-grafica";
 import { Barras, EjeY, EjeX, LineaBase, Leyenda, MuestraColor, MuestraTrazo, SerieLinea, SinDatos, TablaGrafica } from "./primitivas-grafica";
 import { nombreOleada } from "./rendimiento-cultivo";
-import { TIPO_POR_DEFECTO, aplicaModulo, aplicaModuloAAlguno, mayuscula, nombreTipo, vocabularioComun } from "@/lib/tipo-cultivo";
+import { TIPO_POR_DEFECTO, aplicaModulo, aplicaModuloAAlguno, mayuscula, nombreTipo, vocabulario, vocabularioComun } from "@/lib/tipo-cultivo";
 
 /** Trazo de la línea de cada cultivo, por su posición; el dibujo va en globals.css. */
 export const TRAZOS = ["continua", "discontinua", "punteada", "de raya y punto"] as const;
@@ -46,7 +46,7 @@ function oleadaDe(c: Pick<CultivoComparado, "oleadas">, oleada: number | null): 
 
 /** «450 g, día 12» o «—». */
 function textoOleada(o: OleadaComparada | undefined): string {
-  return o ? `${gramos(o.gramos)}, día ${o.dia}` : "—";
+  return o ? `${textoTotales(o.gramos, o.por_unidad)}, día ${o.dia}` : "—";
 }
 
 /** «12,5 días de media» o «—». */
@@ -109,7 +109,15 @@ export function TablaComparar({ cultivos }: { cultivos: CultivoComparado[] }) {
             {fila("Hasta la primera cosecha", (c) =>
               c.primera_cosecha_dias === null ? "sin cosechas" : dias(c.primera_cosecha_dias),
             )}
-            {fila("Cosechado", (c) => gramos(c.cultivo.cosechado_g))}
+            {fila("Cosechado", (c) => textoTotales(c.cultivo.cosechado_g, c.cultivo.cosechado_por_unidad))}
+            {fila("Por día de cultivo", (c) => textoReparto(c.cultivo.cosechado_g, c.cultivo.cosechado_por_unidad, Math.max(1, c.duracion_dias)) ?? SIN_DATO)}
+            {tipos.some((t) => vocabulario(t).ejemplar)
+              ? fila("Por planta o bandeja", (c) => {
+                  const { ejemplar } = vocabulario(c.cultivo.tipo ?? TIPO_POR_DEFECTO);
+                  const reparto = ejemplar ? textoReparto(c.cultivo.cosechado_g, c.cultivo.cosechado_por_unidad, c.cultivo.ejemplares) : null;
+                  return ejemplar && reparto ? `${reparto} por ${ejemplar.singular}` : SIN_DATO;
+                })
+              : null}
             {fila("Cosechas", (c) => String(c.cultivo.cosechas))}
             {/* Solo si alguno es de setas; al que no lo es, no le aplica. */}
             {aplicaModuloAAlguno(tipos, "eficiencia")
@@ -347,6 +355,8 @@ export function BarrasOleadasComparar({ cultivos }: { cultivos: Pick<CultivoComp
   const grupos = oleadasComunes(cultivos);
   if (grupos.length === 0) return null;
   const valores = cultivos.flatMap((c) => c.oleadas.map((o) => o.gramos));
+  // Todo contado y nada pesado: sin barras (unidades distintas no comparten eje); está en la tabla.
+  if (Math.max(...valores) === 0 && cultivos.some((c) => c.oleadas.some((o) => o.por_unidad.length > 0))) return null;
   const y = escalaY([0, ...valores], 10);
   const geo = geometria(GEOMETRIA_BARRAS);
   // La del móvil: más estrecha y más alta (MarcoGrafica enseña una u otra).

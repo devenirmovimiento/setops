@@ -20,6 +20,7 @@ import { marcarMantenimiento, type EstadoAccionMantenimiento } from "../estacion
 import { CampoFotos } from "./campo-fotos";
 import { EstadoVacio, MensajeResultado } from "./compartidos";
 import { AyudaTermino } from "./ayuda-termino";
+import { CamposCantidad } from "./formularios-cultivo";
 import { Boton } from "@/app/componentes/boton";
 import { Campo } from "@/app/componentes/campo";
 import { Tarjeta } from "./tarjeta";
@@ -83,6 +84,7 @@ export function AnotarRapido({
 }) {
   // Cómo se llama la tanda de una cosecha en este cultivo: «oleada» en setas, «corte» en plantas.
   const { tanda } = vocabulario(cultivo.tipo ?? TIPO_POR_DEFECTO);
+  const contable = (cultivo.tipo ?? TIPO_POR_DEFECTO) !== "seta";
   const [estado, enviar, enviando] = useAccionFormulario<EstadoCultivo>(anotarEnDiario);
   const [reduciendo, setReduciendo] = useState(false);
   const hecho = estado?.ok ? mensajeHecho(accion, cultivo.nombre, estado.mensaje) : null;
@@ -139,10 +141,12 @@ export function AnotarRapido({
                   pattern="[0-9]+([.,][0-9]+)?"
                   autoComplete="off"
                   enterKeyHint="next"
-                  required
+                  // Las setas se pesan; lo demás se puede contar, y el servidor pide una de las dos cosas.
+                  required={!contable}
                   placeholder="350"
                 />
               </Campo>
+              {contable ? <CamposCantidad id="rapido" tipo={cultivo.tipo} /> : null}
               <Campo
                 etiqueta={mayuscula(tanda.singular)}
                 ayuda={

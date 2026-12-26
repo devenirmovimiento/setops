@@ -9,6 +9,14 @@ publica: [docs/publicar.md](docs/publicar.md).
 
 ## Sin publicar
 
+- (web) **Cosecha, origen, cierre e inventario también para plantas.** Una cosecha se anota en
+  gramos, en unidades, manojos o bandejas, o las dos cosas, y el rendimiento suma cada unidad por
+  su lado. La eficiencia biológica queda solo en setas; en plantas y brotes sale lo cosechado por día
+  y, si se dice cuántas plantas o bandejas son, por cada una. El origen admite semilla, esqueje y
+  trasplante; el cierre, plaga, espigado y trasplantado; y el inventario, semillas, nutrientes y
+  macetas y bandejas. Una cosecha nueva ya no se puede anotar sin peso ni cantidad. `/api/v1` añade
+  `cosechado_por_unidad` y `ejemplares`, y los CSV, columnas al final, sin quitar nada de lo que
+  había. La migración 56 conserva todos los datos y se aplica sola.
 - (web) **Especies propias, de cualquier tipo de cultivo.** En «Especies y recetas» se crean,
   editan, duplican (también las de serie) y borran, con las fases que haga falta, sus días,
   temperatura y humedad orientativos y un perfil sugerido; lo borrado se recupera de la papelera.

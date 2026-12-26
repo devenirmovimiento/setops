@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { rutaInformeCultivo } from "@/lib/secciones-cultivo";
 import { textoCostePorKilo } from "@/lib/coste-cultivo";
-import { MOTIVOS_CIERRE_CORTOS } from "@/lib/cierre-cultivo";
+import { motivoCorto } from "@/lib/cierre-cultivo";
+import { textoTotales } from "@/lib/cosecha";
 import Link from "@/app/componentes/enlace";
 import { ahoraSegundos, gramos } from "@/lib/cultivos";
 import { VARIABLES_CLIMA } from "@/lib/estadisticas";
@@ -312,12 +313,12 @@ function Indicadores({ t, lex }: { t: Tablero; lex: LexicoTablero }) {
       <dl className="indicadores-rendimiento" data-indicadores>
         <div>
           <dt>Cosechado este mes</dt>
-          <dd>{gramos(i.mes_g)}</dd>
+          <dd>{textoTotales(i.mes_g, i.mes_por_unidad)}</dd>
           <dd className="meta">{i.mes}</dd>
         </div>
         <div>
           <dt>Cosechado este año</dt>
-          <dd>{gramos(i.anio_g)}</dd>
+          <dd>{textoTotales(i.anio_g, i.anio_por_unidad)}</dd>
           <dd className="meta">{i.anio}</dd>
         </div>
         {lex.conEficiencia ? (
@@ -485,7 +486,7 @@ function TablaCultivos({
     {
       id: "cosechado",
       titulo: "Cosechado",
-      celda: (f) => (f.rendimiento.cosechas === 0 ? "sin cosechas" : gramos(f.rendimiento.total_g)),
+      celda: (f) => (f.rendimiento.cosechas === 0 ? "sin cosechas" : textoTotales(f.rendimiento.total_g, f.rendimiento.por_unidad)),
       orden: (f) => f.rendimiento.total_g,
       primero: "desc",
       numerica: true,
@@ -537,7 +538,7 @@ function TablaCultivos({
     {
       id: "cierre",
       titulo: "Cierre",
-      celda: (f) => (f.cultivo.cierre_motivo ? MOTIVOS_CIERRE_CORTOS[f.cultivo.cierre_motivo] : f.en_curso ? "en curso" : SIN_DATO),
+      celda: (f) => (f.cultivo.cierre_motivo ? motivoCorto(f.cultivo.cierre_motivo, f.cultivo.tipo) : f.en_curso ? "en curso" : SIN_DATO),
       orden: (f) => f.cultivo.cierre_motivo,
     },
   ];

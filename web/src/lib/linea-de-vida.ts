@@ -17,7 +17,6 @@ import {
   diasTranscurridos,
   estanciasDe,
   fechaFormulario,
-  gramos,
   listarAnotaciones,
   type Anotacion,
   type Cultivo,
@@ -34,6 +33,7 @@ import { etiquetaFase, lineaDeTiempo } from "./recetas";
 import { enlaceAnotacion, rutaPaginaCultivo } from "./secciones-cultivo";
 import { enlaceTarea, inicioDelDia, sumarDias, tareasHechas, tareasPendientes, type Tarea } from "./tareas";
 import { enlaceCon } from "./vista";
+import { textoMedida, type UnidadCosecha } from "./cosecha";
 import { TIPO_POR_DEFECTO, nombreTanda, vocabulario, type Termino, type TipoCultivo } from "./tipo-cultivo";
 
 export { PASOS_EJE, nivelesZoom, pasoEje } from "./linea-de-vida-eje";
@@ -110,6 +110,8 @@ export interface HitoVida {
   tipo: TipoHito;
   texto: string;
   peso_g: number | null;
+  cantidad: number | null;
+  unidad: UnidadCosecha | null;
   oleada: number | null;
   /** Fotos que lleva. */
   fotos: number;
@@ -200,7 +202,7 @@ export interface EntradaLineaDeVida {
   cultivo: Pick<Cultivo, "id" | "nombre" | "inicio" | "fin" | "manda" | "estacion_id"> & { estacion_nombre?: string; tipo?: TipoCultivo };
   programaciones: Programacion[];
   /** Del diario, en cualquier orden y sin las de la papelera. */
-  anotaciones: Pick<Anotacion, "id" | "ts" | "tipo" | "texto" | "peso_g" | "oleada">[];
+  anotaciones: Pick<Anotacion, "id" | "ts" | "tipo" | "texto" | "peso_g" | "cantidad" | "unidad" | "oleada">[];
   estancias: (Pick<EstanciaConNombre, "estacion_id" | "estacion_nombre" | "desde" | "hasta"> & { id?: number })[];
   /**
    * Si mandaba en cada estancia y desde cuándo (`mandosDe`). Sin ellos, solo se sabe de la
@@ -406,12 +408,13 @@ export function cajasDeVida(
   });
 }
 
-function etiquetaHito(a: Pick<Anotacion, "tipo" | "texto" | "peso_g" | "oleada">, fotos: number, tanda: Termino): string {
+function etiquetaHito(a: Pick<Anotacion, "tipo" | "texto" | "peso_g" | "cantidad" | "unidad" | "oleada">, fotos: number, tanda: Termino): string {
   const conFotos = fotos > 0 ? ` con ${plural(fotos, "foto", "fotos")}` : "";
   const texto = corto(a.texto);
   if (a.tipo === "cosecha") {
+    const medida = textoMedida(a);
     const oleada = nombreTanda(tanda, a.oleada).toLowerCase();
-    return `Cosecha, ${oleada}${a.peso_g !== null ? `: ${gramos(a.peso_g)}` : ", sin pesar"}${conFotos}${texto ? ` (${texto})` : ""}`;
+    return `Cosecha, ${oleada}${medida ? `: ${medida}` : ", sin pesar"}${conFotos}${texto ? ` (${texto})` : ""}`;
   }
   return `${a.tipo === "incidencia" ? "Incidencia" : "Nota"}${conFotos}${texto ? `: ${texto}` : ""}`;
 }
@@ -504,6 +507,8 @@ export function construirLineaDeVida(entrada: EntradaLineaDeVida, ahora_s: numbe
         tipo: a.tipo as TipoHito,
         texto: a.texto,
         peso_g: a.peso_g,
+        cantidad: a.cantidad,
+        unidad: a.unidad,
         oleada: a.oleada,
         fotos,
         foto: primera ? { id: primera.id, mini: primera.mini ?? `/cultivos/fotos/${primera.id}?miniatura=1` } : null,

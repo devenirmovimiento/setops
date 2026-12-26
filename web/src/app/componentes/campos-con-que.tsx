@@ -6,6 +6,7 @@
 
 import { useState } from "react";
 import { Campo } from "./campo";
+import { CampoEjemplares } from "./formularios-cultivo";
 import { propuestaDeGasto } from "@/lib/inventario-formato";
 import { CamposGasto, type InsumoDelAlta } from "./formularios-inventario";
 import { TIPO_POR_DEFECTO, aplicaModulo, mayuscula, vocabulario, type TipoCultivo } from "@/lib/tipo-cultivo";
@@ -18,7 +19,10 @@ export function CamposSustratoYGasto({
   escritos,
   receta,
   tipo = TIPO_POR_DEFECTO,
+  ejemplares = "",
 }: {
+  /** Cuántas plantas o bandejas son, tal como se escribió. */
+  ejemplares?: string;
   /** El tipo del cultivo: de él sale cómo se llama en lo que crece (src/lib/tipo-cultivo.ts). */
   tipo?: TipoCultivo;
   sustrato: string;
@@ -62,6 +66,7 @@ export function CamposSustratoYGasto({
             autoComplete="off"
           />
         </Campo>
+        <CampoEjemplares id="ejemplares-asistente" tipo={tipo} valor={ejemplares} />
       </div>
       {insumos.length > 0 ? <CamposGasto insumos={insumos} propuesta={propuesta} receta={receta} sufijo="asistente" /> : null}
     </>

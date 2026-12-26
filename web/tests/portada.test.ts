@@ -246,6 +246,7 @@ describe("tarjeta de la portada", () => {
       especie: "Pleurotus ostreatus",
       sustrato: "paja",
       sustrato_g: 5000,
+      ejemplares: null,
       inicio: AHORA_S - 4 * 86_400,
       fin: null,
       notas: "",
@@ -261,6 +262,7 @@ describe("tarjeta de la portada", () => {
       foto_portada: null,
       estacion_nombre: "caja1",
       cosechado_g: 1200,
+      cosechado_por_unidad: [],
       cosechas: 2,
       eficiencia_pct: 24,
     };

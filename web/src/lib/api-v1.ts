@@ -117,6 +117,10 @@ function cultivoApi(c: CultivoConTotales, ahora: number, db: DatabaseSync, zona:
     inicio: iso(c.inicio * 1000),
     dia: diasTranscurridos(c.inicio, Math.floor(ahora / 1000), zona),
     cosechado_g: c.cosechado_g,
+    // Lo contado en vez de pesado, por unidad: `[{ "unidad": "manojos", "cantidad": 3 }]`.
+    cosechado_por_unidad: c.cosechado_por_unidad,
+    // Plantas o bandejas que son, o `null` si no se anotó.
+    ejemplares: c.ejemplares,
     manda: c.manda === 1,
     ...faseYSiguiente(c, ahora, db, zona),
   };
@@ -141,6 +145,8 @@ function cultivoDe(cultivos: ReturnType<typeof cultivosDe>) {
     inicio: c.inicio,
     dia: c.dia,
     cosechado_g: c.cosechado_g,
+    cosechado_por_unidad: c.cosechado_por_unidad,
+    ejemplares: c.ejemplares,
     fase: c.fase,
     siguiente_fase: c.siguiente_fase,
   };

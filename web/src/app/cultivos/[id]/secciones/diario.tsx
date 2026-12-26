@@ -16,7 +16,6 @@ import {
   contarAnotaciones,
   cursorDeAnotacion,
   fechaHoraFormulario,
-  gramos,
   leerCursorAnotacion,
   paginaAnotaciones,
   textoCursorAnotacion,
@@ -44,6 +43,7 @@ import { FormularioAnotacion } from "../../../componentes/formularios-cultivo";
 import { EnlacePanel, PanelDerecho, enlacePanel } from "../../../componentes/panel-derecho";
 import { ilustracionDeEspecie } from "../../../componentes/ilustracion";
 import { nombreOleada } from "../../../componentes/rendimiento-cultivo";
+import { textoMedida } from "@/lib/cosecha";
 import { vocabulario } from "@/lib/tipo-cultivo";
 import type { ContextoCultivo, ParametrosBusqueda, PintoresCultivo } from "./contexto";
 import { conRutaBase } from "@/lib/ruta-base";
@@ -144,6 +144,7 @@ export function SeccionDiario({ ctx }: { ctx: ContextoCultivo }) {
         <ol className="eventos diario" data-diario>
           {anotacionesVistas.map((a) => {
             const suyas = fotos.get(a.id) ?? [];
+            const medida = textoMedida(a);
             const cuando = fechaHora.format(new Date(a.ts * 1000));
             return (
               // El `id` es el ancla a la que lleva la búsqueda global (src/lib/busqueda.ts).
@@ -154,11 +155,11 @@ export function SeccionDiario({ ctx }: { ctx: ContextoCultivo }) {
                   {a.tipo === "cosecha" ? (
                     <span data-oleada={a.oleada ?? "sin"}>
                       {nombreOleada(a.oleada, vocabulario(cultivo.tipo).tanda)}
-                      {a.peso_g !== null || a.texto ? " · " : null}
+                      {medida || a.texto ? " · " : null}
                     </span>
                   ) : null}
-                  {a.peso_g !== null ? <strong>{gramos(a.peso_g)}</strong> : null}
-                  {a.peso_g !== null && a.texto ? " · " : null}
+                  {medida ? <strong>{medida}</strong> : null}
+                  {medida && a.texto ? " · " : null}
                   {a.texto}
                   <EtiquetasAnotacion etiquetas={etiquetasVistas.get(a.id) ?? []} enlace={enlaceEtiqueta} />
                 </span>
@@ -257,6 +258,8 @@ export function PanelEditarAnotacion({ ctx, panel }: { ctx: ContextoCultivo; pan
           tipo: a.tipo,
           texto: a.texto,
           peso_g: a.peso_g,
+          cantidad: a.cantidad,
+          unidad: a.unidad,
           oleada: a.oleada,
           ts: fechaHoraFormulario(a.ts, zona),
           etiquetas: etiquetasDe([a.id]).get(a.id) ?? [],

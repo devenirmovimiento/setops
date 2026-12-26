@@ -1481,7 +1481,7 @@ navegación inferior, que abre una hoja (`<dialog>`) con las acciones:
 |---|---|---|
 | Anotar | un cultivo | Nota o incidencia en el diario (`anotarEnDiario`) |
 | Foto | un cultivo | Abre la cámara directamente (`capture="environment"` en `CampoFotos`) y guarda la foto en una nota del diario (`anotarEnDiario`), reducida en el navegador como siempre |
-| Cosecha | un cultivo | Peso (teclado decimal) y oleada (teclado numérico; propone la última) (`anotarEnDiario`) |
+| Cosecha | un cultivo | Peso (teclado decimal), en lo que no son setas también cantidad y unidad, y oleada (teclado numérico; propone la última) (`anotarEnDiario`) |
 | Tarea hecha | — | Las vencidas y las de hoy, cada una con «Hecha» (`completar`, o `completarConMantenimiento` si sale de un aviso de mantenimiento) |
 | Lista de la compra | — | Lo que está bajo su mínimo, marcable «en el carro», con «Comprado» por insumo (`comprar`) y compartir o copiar la lista |
 | Pausar la caja | una caja | La pausa de mantenimiento de siempre (`SeccionPausa` y `pausarCaja`): 10, 20 o 30 min, alargar y reanudar |
@@ -1733,10 +1733,12 @@ campos que el alta rápida. La lógica, sin React, en `src/lib/asistente-cultivo
 pasos se pintan con `PasosAsistente` y `BotonesPaso` (`pasos-asistente.tsx`, en el
 catálogo).
 
-**Cerrar** un cultivo pide el motivo (terminado, agotado, contaminado u otro) y una
+**Cerrar** un cultivo pide el motivo (terminado, agotado, contaminado u otro; en los que no
+son setas, también plaga, trasplantado y, en plantas, espigado, y «contaminado» se lee
+«enfermo»: `motivosOfrecidos`, `src/lib/cierre-cultivo.ts`) y una
 valoración breve («qué haría distinto»), y lleva a su **informe de cierre**
 (`/cultivos/<id>/informe`, `informeCultivo` en `src/lib/informe-cultivo.ts`): la ficha
-(especie, receta, cajas, fechas y origen), las cosechas por oleada con el total y la
+(especie, receta, cajas, fechas y origen), las cosechas por oleada con el total y, en setas, la
 eficiencia, el clima por fase (medias y % del tiempo en consigna) con las gráficas de
 `src/lib/comparar.ts`, la línea de vida, la cronología (fases, traslados, cosechas e
 incidencias), las notas destacadas (las que tienen etiquetas o fotos), hasta 8 fotos
@@ -2288,14 +2290,16 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   línea, del que empezó antes al último: `cultivo_id`, `estacion`, `nombre`, `especie`,
   `sustrato`, `sustrato_g`, `receta`, `inicio`, `fin` (vacío si sigue en curso), `notas`,
   `cosechas` (cuántas anotaciones de cosecha), `cosechado_g`, `eficiencia_pct` (vacía
-  sin peso de sustrato y en lo que no es una seta), su coste y, en la última columna, `tipo`
-  (`seta`, `planta`, `brotes` o `propagacion`; ver «Tipo de cultivo»). El coste: `coste_insumos`, `coste_energia` (la
+  sin peso de sustrato y en lo que no es una seta), su coste, `tipo`
+  (`seta`, `planta`, `brotes` o `propagacion`; ver «Tipo de cultivo») y, al final, `ejemplares`
+  (plantas o bandejas) y lo cosechado contado, `cosechado_unidades`, `cosechado_manojos` y
+  `cosechado_bandejas`. El coste: `coste_insumos`, `coste_energia` (la
   estimada, solo con el precio del kWh puesto), `coste_total`, `coste_incompleto` (1 si
   algún gasto no tenía precio) y `coste_por_kg` (vacío sin coste o sin cosechas pesadas),
   con la misma cuenta que el resumen del cultivo (`src/lib/coste-cultivo.ts`). `GET /cultivos/anotaciones.csv` da el diario, cultivo a cultivo
   y por fecha: `cultivo_id`, `cultivo`, `estacion`, `fecha_hora`, `tipo` (`nota`, `fase`,
-  `cosecha` o `incidencia`), `texto`, `peso_g` y `oleada` (vacía salvo en las cosechas con
-  oleada); `cultivo_id` lo une al otro archivo.
+  `cosecha` o `incidencia`), `texto`, `peso_g`, `oleada` (vacía salvo en las cosechas con
+  oleada), `cantidad` y `unidad` (`unidades`, `manojos` o `bandejas`; vacías si no se contó); `cultivo_id` lo une al otro archivo.
   Los textos con comas, comillas o saltos de línea van entre comillas, como manda el
   CSV. Con `?estacion=<id>` salen solo los de esa estación (`setops-<nombre>-cultivos.csv`;
   si no, `setops-cultivos.csv`); un id que no es un número responde 400 y una estación
@@ -2306,7 +2310,8 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   `inicio`, `fin`, `sustrato_g`, `cosechado_g`, `eficiencia_pct`, `oleadas`,
   `gramos_por_oleada`, `dias_hasta_primera_cosecha`, `dias_entre_oleadas`, `incidencias`,
   `coste_insumos_por_kg` (solo insumos, como en el tablero), `cierre_motivo` (`terminado`,
-  `agotado`, `contaminado`, `otro` o vacío) y `tipo` (el tipo de cultivo).
+  `agotado`, `contaminado`, `plaga`, `espigado`, `trasplantado`, `otro` o vacío), `tipo` (el tipo
+  de cultivo) y las mismas cuatro últimas columnas que `cultivos.csv`.
 - **Exportar el inventario a CSV** (al pie de `/inventario`, `src/lib/exportar-inventario.ts`),
   con el mismo formato. `GET /inventario/insumos.csv`: `insumo_id`, `nombre`, `categoria`,
   `unidad`, `existencias`, `minimo`, `precio`, `notas` y `retirado` (0 o 1).
@@ -2926,11 +2931,12 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
     «Inventario de insumos», abajo).
 - **Inventario de insumos** (`src/lib/inventario.ts`, tablas `insumos`,
   `movimientos_insumo` y `receta_insumos`, migración 30; `/inventario`, en «Mantenimiento
-  y configuración»). Lo que se gasta y se compra: sustrato, grano, bolsas, filtros, discos
+  y configuración»). Lo que se gasta y se compra: sustrato, grano, semillas, nutrientes, macetas y
+  bandejas (estas tres categorías, desde la migración 56), bolsas, filtros, discos
   de los atomizadores, alcohol, agua destilada… Cada insumo tiene nombre, categoría, unidad
   (g, kg, ml, l o unidades), **mínimo**, un precio orientativo por unidad (opcional) y notas
   (dónde se compra). Se puede empezar con la **lista sugerida**, marcando lo que se usa con
-  lo que hay y su mínimo; luego cada uno se edita en su ficha (`/inventario/<id>`).
+  lo que hay y su mínimo (lo que solo sirve para plantas sale sin marcar); luego cada uno se edita en su ficha (`/inventario/<id>`).
   - **Existencias = suma de los movimientos**: una **entrada** (compra) suma, una
     **salida** (gasto) resta y un **ajuste** deja lo que se cuenta de verdad apuntando la
     diferencia. Las existencias no se editan: se corrigen con un ajuste, que queda en la
@@ -3162,14 +3168,15 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   al de la placa. La API de lectura da los dos (`nombre` y `nombre_red`).
 - **Cultivos** (`/cultivos`, enlace en la cabecera): cada cultivo es un lote en una
   estación (nombre, especie, sustrato y su peso, inicio, cierre y notas) con un
-  **diario** de notas, cambios de fase, cosechas (con su peso) e incidencias, en las
+  **diario** de notas, cambios de fase, cosechas (con su peso, lo contado o las dos cosas) e incidencias, en las
   tablas `cultivos` y `anotaciones` (`src/lib/cultivos.ts`).
   **Tipo de cultivo** (`src/lib/tipo-cultivo.ts`, migración 52): cada cultivo y cada receta es
   `seta`, `planta`, `brotes` (brotes y microverdes) o `propagacion` (esquejes y plantel);
   todo lo anterior a la migración queda como `seta`. Ese módulo es el único sitio que dice
   cómo se llama cada tipo (`NOMBRES_TIPO`), qué **vocabulario** lleva (`VOCABULARIO`: una seta
   da «oleadas» sobre un «sustrato» con su «inóculo»; una planta y unos brotes, «cortes» sobre
-  un «medio de cultivo» desde «semilla»; la propagación, «tandas» desde una «planta madre») y
+  un «medio de cultivo» desde «semilla»; la propagación, «tandas» desde una «planta madre»; y también
+  qué orígenes ofrece, qué se cuenta de él y en qué unidad se propone contar la cosecha) y
   qué **módulos** le aplican (`MODULOS_TIPO`, `aplicaModulo`): la actividad del micelio y la
   eficiencia biológica son solo de las setas. Las pantallas no escriben esas palabras a mano:
   se las piden al módulo (la página del cultivo y su resumen, el rendimiento, la comparación,
@@ -3212,8 +3219,14 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   los cultivos que están en ella; los que solo pasaron por ella se conservan, pero pierden
   el clima de ese tiempo (la página de quitar lo avisa). La página de
   cada cultivo suma lo cosechado y, si se anotó el peso del sustrato, da la
-  **eficiencia biológica** (gramos cosechados por cada 100 g de sustrato).
-  Cada cosecha lleva su **oleada** (`anotaciones.oleada`, migración 19; nula en las demás
+  **eficiencia biológica** (gramos cosechados por cada 100 g de sustrato), que solo existe en
+  setas. En los demás tipos da lo cosechado por día y, si se anotó el **número de plantas o de
+  bandejas** (`cultivos.ejemplares`, opcional; no se pregunta en setas), por planta o bandeja.
+  Una cosecha lleva su **peso**, una **cantidad** con su unidad (`unidades`, `manojos` o
+  `bandejas`) o las dos cosas, y al menos una (`src/lib/cosecha.ts`, migración 56). Los gramos
+  van siempre en `anotaciones.peso_g`; lo contado, en `cantidad` y `unidad`. Al sumar no se
+  mezclan: «1,2 kg y 12 unidades». Las cosechas de antes sin peso se conservan como estaban.
+  Cada cosecha lleva su número: su **oleada** en setas, su corte o su tanda en lo demás (`anotaciones.oleada`, migración 19; nula en las demás
   anotaciones). En el formulario, al elegir «Cosecha» sale el campo «Oleada» con la última
   apuntada (1 si es la primera) y la siguiente para empezar otra; no se puede saltar
   números. Sin JavaScript el campo no sale y la cosecha va a la última oleada. Las cosechas
@@ -3309,14 +3322,16 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   reciente a la más antigua). **`/cultivos/diario`** es lo mismo para
   todos los cultivos, en curso o cerrados, con el cultivo como filtro más («todas las
   incidencias de este año»); sin filtro enseña las 50 últimas. Lo de la papelera no sale.
-  `rendimiento(cultivoId)` (`src/lib/cultivos.ts`) da, por oleada, las cosechas, los gramos,
+  `rendimiento(cultivoId)` (`src/lib/cultivos.ts`) da, por oleada, las cosechas, los gramos, lo contado por unidad,
   la eficiencia, la fecha de la primera y los días desde la primera de la anterior; y del
   cultivo, los días de calendario del inicio a la primera cosecha y desde el último cambio
   de fase anterior a ella, la media de días entre oleadas (sin contar «sin oleada») y los
-  gramos por día de cultivo (del inicio al cierre o a hoy, como mínimo un día). La sección
+  gramos por día de cultivo (del inicio al cierre o a hoy, como mínimo un día), y las plantas o
+  bandejas entre las que repartirlo. La sección
   **Rendimiento** de la página del cultivo lo enseña como tabla y como un gráfico de barras
   SVG pequeño (`src/app/componentes/rendimiento-cultivo.tsx`), con su resumen en texto en
-  el pie de la figura. El panel de la
+  el pie de la figura; si todo se contó y nada se pesó no hay barras, solo la tabla: unidades
+  distintas no comparten eje. El panel de la
   estación muestra el cultivo en curso con sus días y un botón «Anotar», y las gráficas
   marcan con una línea vertical cada cambio de fase (▼) y cada cosecha (●), también
   listados en texto bajo cada gráfica. Al quitar una estación se borran sus cultivos.
@@ -3399,7 +3414,7 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   no vale se ignora con un aviso. La **caja** de un cultivo, en todo el tablero, es aquella
   en la que estaba en su primera cosecha (un cultivo trasladado cuenta donde fructificó);
   sin cosechas, aquella en la que está o se cerró. Tiene:
-  - **Indicadores**: gramos cosechados este mes y este año, eficiencia biológica media de
+  - **Indicadores**: lo cosechado este mes y este año (gramos y, aparte, cada unidad), eficiencia biológica media de
     los cerrados, cultivos cerrados (y en curso) y días medios hasta la primera cosecha.
   - **Por grupos** (`?agrupar=especie|receta|caja|linaje|lote`; el linaje es el cultivo
     raíz de cada árbol, y el lote, el lote externo del que sale): tabla (la tabla
@@ -3440,7 +3455,8 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
 - **Trazabilidad: origen, linaje y etiquetas con QR** (`src/lib/genealogia.ts`,
   `src/lib/etiquetas.ts`, `src/lib/qr.ts`; migración 32):
   - **Origen.** Al empezar un cultivo o en «Editar» se dice de dónde sale, si se quiere:
-    de **otro cultivo** (inoculado con él o una división suya) o de un **lote externo**
+    de **otro cultivo** (inoculado con él o una división suya en setas; semilla, esqueje,
+    trasplante o división en lo demás, según el tipo) o de un **lote externo**
     descrito a mano (proveedor, referencia y fecha). Se guarda en `cultivos`
     (`origen_cultivo_id`, `origen_relacion`, `lote_*`). No se admiten ciclos: un cultivo no
     puede salir de sí mismo ni de uno que sale de él. Si se borra un cultivo (o la caja con
@@ -5251,6 +5267,7 @@ vuelve a crear; las demás estaciones no se tocan. Mejor usarla con una base apa
 | `src/lib/especies.ts`, `src/app/recetas/ficha-especie.tsx`, `src/app/especies/` | Catálogo de especies de serie (fases con su perfil y sus días, receta de partida y notas de cada una), a qué especie va cada receta, la ficha que se pinta en «Especies y recetas» y la redirección de `/especies` |
 | `src/lib/especies-propias.ts`, `src/lib/especies-archivo.ts`, `src/app/especies/especies.json/`, `src/app/recetas/formulario-especie.tsx` | Especies propias: crearlas, editarlas, duplicarlas y borrarlas, y exportarlas e importarlas como archivo JSON |
 | `src/lib/tipo-cultivo.ts`, `src/app/componentes/chip-tipo.tsx` | Tipo de cultivo (seta, planta, brotes, propagación): sus nombres, el vocabulario de cada uno y los módulos que le aplican, y el chip que lo enseña junto al nombre |
+| `src/lib/cosecha.ts` | Cuánto fue una cosecha: gramos y lo contado (unidades, manojos o bandejas), sus sumas por unidad y sus textos |
 | `src/lib/cultivos.ts` | Cultivos (lotes), su diario, totales de cosecha, rendimiento por oleada, orden de los cerrados y marcas de las gráficas |
 | `src/lib/estadisticas.ts` | Estadísticas del clima de un intervalo y de las fases de un cultivo (tiempo en consigna, medias, horas de actuador) |
 | `src/lib/programaciones.ts` | Cambios de fase programados y el planificador que los aplica |

@@ -72,13 +72,13 @@ describe("oleada de cada cosecha", () => {
     expect(anotar(c.id, { tipo: "cosecha", peso_g: 50, ts: DIA1 + 2 * DIA }, db).oleada).toBe(1);
     expect(anotar(c.id, { tipo: "cosecha", peso_g: 80, oleada: 2, ts: DIA1 + 9 * DIA }, db).oleada).toBe(2);
     expect(ultimaOleada(c.id, db)).toBe(2);
-    expect(anotar(c.id, { tipo: "cosecha", ts: DIA1 + 10 * DIA }, db).oleada).toBe(2);
+    expect(anotar(c.id, { tipo: "cosecha", cantidad: 4, unidad: "unidades", ts: DIA1 + 10 * DIA }, db).oleada).toBe(2);
     // Una de una oleada anterior que se apunta tarde, sí.
     expect(anotar(c.id, { tipo: "cosecha", peso_g: 10, oleada: 1, ts: DIA1 + 3 * DIA }, db).oleada).toBe(1);
 
-    expect(() => anotar(c.id, { tipo: "cosecha", oleada: 4 }, db)).toThrow(/la siguiente es la 3/);
-    expect(() => anotar(c.id, { tipo: "cosecha", oleada: 0 }, db)).toThrow(/desde 1/);
-    expect(() => anotar(c.id, { tipo: "cosecha", oleada: 1.5 }, db)).toThrow(/entero/);
+    expect(() => anotar(c.id, { tipo: "cosecha", peso_g: 10, oleada: 4 }, db)).toThrow(/la siguiente es la 3/);
+    expect(() => anotar(c.id, { tipo: "cosecha", peso_g: 10, oleada: 0 }, db)).toThrow(/desde 1/);
+    expect(() => anotar(c.id, { tipo: "cosecha", peso_g: 10, oleada: 1.5 }, db)).toThrow(/entero/);
     expect(() => anotar(c.id, { tipo: "nota", texto: "x", oleada: 1 }, db)).toThrow(/solo .* cosechas/);
     // Las demás anotaciones no llevan oleada.
     expect(anotar(c.id, { tipo: "nota", texto: "riego", ts: DIA1 }, db).oleada).toBeNull();
@@ -130,6 +130,7 @@ describe("rendimiento de un cultivo", () => {
         oleada: 1,
         cosechas: 2,
         gramos: 400,
+        por_unidad: [],
         eficiencia_pct: 20,
         primera: DIA1 + 14 * DIA + 9 * 3600,
         ultima: DIA1 + 15 * DIA + 20 * 3600,
@@ -139,6 +140,7 @@ describe("rendimiento de un cultivo", () => {
         oleada: 2,
         cosechas: 1,
         gramos: 200,
+        por_unidad: [],
         eficiencia_pct: 10,
         primera: DIA1 + 24 * DIA + 8 * 3600,
         ultima: DIA1 + 24 * DIA + 8 * 3600,
@@ -174,7 +176,7 @@ describe("rendimiento de un cultivo", () => {
       dias_cultivo: 5,
       gramos_por_dia: null,
     });
-    anotar(c.id, { tipo: "cosecha", ts: DIA1 + 2 * DIA }, db);
+    anotar(c.id, { tipo: "cosecha", cantidad: 1, unidad: "bandejas", ts: DIA1 + 2 * DIA }, db);
     const r = rendimiento(c.id, ZONA, db, DIA1 + 3600)!;
     // El mismo día del inicio cuenta como un día de cultivo.
     expect(r).toMatchObject({ cosechas: 1, total_g: 0, eficiencia_pct: null, dias_cultivo: 1, gramos_por_dia: null });

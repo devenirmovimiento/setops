@@ -172,7 +172,7 @@ describe("cultivos", () => {
     anotar(c.id, { tipo: "fase", texto: "Fructificación", ts: DIA1 + 14 * 86_400 }, db);
     anotar(c.id, { tipo: "cosecha", peso_g: 450, ts: DIA1 + 20 * 86_400 }, db);
     anotar(c.id, { tipo: "cosecha", peso_g: 350.25, texto: "segunda oleada", ts: DIA1 + 30 * 86_400 }, db);
-    anotar(c.id, { tipo: "cosecha", texto: "sin pesar", ts: DIA1 + 31 * 86_400 }, db);
+    anotar(c.id, { tipo: "cosecha", texto: "sin pesar", cantidad: 2, unidad: "bandejas", ts: DIA1 + 31 * 86_400 }, db);
     anotar(c.id, { tipo: "incidencia", texto: "Moho verde en una bolsa", ts: DIA1 + 5 * 86_400 }, db);
 
     const diario = listarAnotaciones(c.id, db);
