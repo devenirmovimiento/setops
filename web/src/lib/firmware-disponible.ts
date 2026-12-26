@@ -150,6 +150,8 @@ export interface OpcionesActualizador {
   recolector?: () => Recolector;
   ahora?: () => number;
   disponible?: () => FirmwareDisponible | null;
+  /** Mientras devuelva `true` no actualiza ninguna: hay un despliegue escalonado en marcha (src/lib/lotes.ts). */
+  retenido?: () => boolean;
   actualizacion?: OpcionesActualizacion;
 }
 
@@ -168,7 +170,7 @@ export class ActualizadorAutomatico {
 
   /** Da una vuelta. Devuelve la estación que ha intentado actualizar y cómo ha ido, o `null` si no tocaba ninguna. */
   async vuelta(): Promise<{ estacion: Estacion; resultado: ResultadoActualizacion } | null> {
-    if (this.ocupado) return null;
+    if (this.ocupado || this.opciones.retenido?.()) return null;
     this.ocupado = true;
     try {
       const db = this.opciones.db ?? dbCompartida();

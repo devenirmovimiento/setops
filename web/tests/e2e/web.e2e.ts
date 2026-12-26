@@ -923,7 +923,7 @@ describe("web contra el simulador", () => {
     expect(pagina).toMatch(/<nav[^>]*aria-label="Grupos de ajustes"/);
     // Las pestañas: Ajustes, Vistas, Integraciones, Versión y Papelera.
     const pestanas = /<nav[^>]*data-pestanas[^>]*>([\s\S]*?)<\/nav>/.exec(pagina)?.[1] ?? "";
-    expect([...pestanas.matchAll(/<a[^>]*href="([^"]+)"/g)].map((m) => m[1])).toEqual(["/sistema", "/sistema/vistas", "/sistema/integraciones", "/sistema/version", "/sistema/papelera"]);
+    expect([...pestanas.matchAll(/<a[^>]*href="([^"]+)"/g)].map((m) => m[1])).toEqual(["/sistema", "/sistema/vistas", "/sistema/integraciones", "/sistema/firmware", "/sistema/version", "/sistema/papelera"]);
     // Sin SETOPS_API_TOKEN, el calendario en iCal no responde.
     expect(pagina).toContain('data-calendario-ics="sin-token"');
     expect((await e.pedir("/api/v1/calendario.ics")).status).toBe(401);

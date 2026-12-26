@@ -173,7 +173,8 @@ export default async function Sistema({
               {firmware ? (
                 <>
                   Firmware disponible para las estaciones: <strong>{firmware.version}</strong>. Cada una se actualiza desde su
-                  «Firmware», con un clic o sola.
+                  «Firmware», con un clic o sola; todas juntas, en{" "}
+                  <Link href="/sistema/firmware">Firmware de las cajas</Link>.
                 </>
               ) : carpetaFirmware() ? (
                 "Sin firmware que ofrecer a las estaciones: la carpeta del firmware no tiene ninguno."

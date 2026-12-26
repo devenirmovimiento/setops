@@ -27,7 +27,6 @@ import { recalcularEquipo } from "@/lib/equipo";
 import { ajustesDeFabricaComo, combinarYValidarAjustes, mismasSalidas } from "@/lib/api-estacion/ajustes";
 import { CONSIGNAS_DE_FABRICA, LAZOS, cambioParaCaja, combinarYValidar, sinLazos, sinRafagas, tieneLazos, tieneRafagas } from "@/lib/api-estacion/consignas";
 import { avisoNombreRepetido, validarNombre } from "@/lib/api-estacion/nombre";
-import { PAUSA_MAXIMA_S, PAUSA_MINIMA_S, validarPausa } from "@/lib/api-estacion/pausa";
 import { PRUEBAS_DEL_PANEL, duracionTotal_s, validarPrueba } from "@/lib/api-estacion/prueba";
 import { esModoManual, fraseModo } from "@/lib/api-estacion/manual";
 import { ErrorEstacion } from "@/lib/api-estacion/cliente";
@@ -66,11 +65,8 @@ import {
 } from "@/lib/ajustes-formulario";
 import {
   CAMPOS,
-  CONMUTADORES,
   diferencias,
-  etiquetaDe,
   rutaNoRegular,
-  formatearValor,
   leerPerfilDeFormulario,
   leerValores,
   mensajeDeDetalle,
@@ -96,6 +92,7 @@ import {
   renombrarEstacion,
   tieneCapacidad,
 } from "@/lib/estaciones";
+import { aplicarConsignas, cambiarPausa } from "@/lib/acciones-caja";
 import { revisarCiclos, volverAlCiclo } from "@/lib/ciclo";
 import { combinarFunciones } from "@/lib/api-estacion/funciones";
 import { textoCausaBloqueo } from "@/lib/api-estacion/rellenado";
@@ -111,11 +108,8 @@ import {
   anotarCalibracionCo2,
   anotarEvento,
   anotarCambioAjustes,
-  anotarCambioConsignas,
-  anotarFinPausa,
   anotarManual,
   anotarNombre,
-  anotarPausa,
   anotarPruebaSalida,
   anotarServicio,
 } from "@/lib/eventos";
@@ -207,54 +201,10 @@ export async function cambiarConsignas(
     return { ok: true, mensaje: "No has cambiado ningún valor.", errores: [], marca: Date.now() };
   }
 
-  // clienteDe vuelve a negarse a escribir si la estación es incompatible.
-  const cliente = clienteDe(estacion, { timeoutMs: TIMEOUT_PETICION_MS });
-  try {
-    const actuales = await cliente.consignas();
-    const previa = combinarYValidar(actuales, cambio);
-    if (!previa.ok) {
-      return fallo("Hay consignas fuera de rango; no se ha cambiado nada.", previa.detalles);
-    }
-    const nuevas = await cliente.cambiarConsignas(cambio);
-    recolector().anotarConsignas(estacion.id, nuevas);
-    try {
-      // `actuales` son las que tenía la estación justo antes: el evento guarda anterior y nuevo.
-      anotarCambioConsignas(estacion.id, actuales, nuevas);
-    } catch (e) {
-      // El cambio ya está aplicado en la estación: no se informa como fallo.
-      console.error(`[setops] No se ha podido anotar el cambio de consignas: ${(e as Error).message}`);
-    }
-    revalidarPaneles();
-    const resumen = Object.entries(cambio).flatMap(([grupo, campos]) =>
-      Object.keys(campos ?? {}).map((campo) => {
-        const ruta = `${grupo}.${campo}`;
-        const valor = (nuevas as unknown as Record<string, Record<string, number | boolean>>)[grupo][campo];
-        const unidad = CAMPOS.find((c) => c.ruta === ruta)?.unidad ?? "";
-        const lazo = LAZOS.find((l) => ruta === `${l}.regular`);
-        const etiqueta = etiquetaDe(lazo ?? ruta);
-        // «Banda de HR» → «banda de HR»; «HR objetivo» y «CO₂ máximo» se quedan como están.
-        const texto = /^.[a-záéíóúñ]/.test(etiqueta) ? etiqueta[0].toLowerCase() + etiqueta.slice(1) : etiqueta;
-        if (lazo) return `${texto}: ${CONMUTADORES[lazo][valor ? "encendido" : "apagado"]}`;
-        return `${texto} ${formatearValor(valor as number)} ${unidad}`;
-      }),
-    );
-    return {
-      ok: true,
-      mensaje: `Consignas guardadas en «${estacion.nombre}»: ${resumen.join(", ")}.`,
-      errores: [],
-      consignas: nuevas,
-      marca: Date.now(),
-    };
-  } catch (e) {
-    if (e instanceof ErrorEstacion) {
-      if (e.codigo === "consigna_invalida") {
-        return fallo(`La estación ha rechazado el cambio: ${e.message}`, e.detalles);
-      }
-      return fallo(`No se han podido cambiar las consignas: ${e.message}. La estación sigue con las que tenía.`);
-    }
-    console.error(e);
-    return fallo("No se han podido cambiar las consignas por un error de la web.");
-  }
+  const r = await aplicarConsignas(estacion, cambio);
+  if (!r.ok) return fallo(r.mensaje, r.detalles);
+  revalidarPaneles();
+  return { ok: true, mensaje: r.mensaje, errores: [], consignas: r.consignas, marca: Date.now() };
 }
 
 /** Guarda como perfil propio la humedad, el CO₂, la temperatura y la renovación del formulario. */
@@ -796,58 +746,9 @@ export async function pausarCaja(_previo: EstadoAccionPausa | null, datos: FormD
   const id = Number(datos.get("estacion_id"));
   const estacion = Number.isInteger(id) ? buscarEstacion(id) : null;
   if (!estacion) return respuesta(false, "Esa estación ya no está dada de alta.");
-  const reanudar = datos.get("reanudar") !== null;
-  const nada = reanudar ? "No se ha reanudado nada" : "No se ha pausado nada";
-  const incompatible = avisoIncompatible(estacion);
-  if (incompatible) return respuesta(false, `${nada}: ${incompatible}.`);
-  if (!tieneCapacidad(estacion, CAPACIDADES.pausa)) {
-    return respuesta(false, "El firmware de esta estación no admite la pausa de mantenimiento: actualízalo.");
-  }
-
-  let duracion_s = 0;
-  if (!reanudar) {
-    const minutos = Number(datos.get("minutos"));
-    const leido = validarPausa({ duracion_s: minutos * 60 });
-    if (!leido.ok) {
-      return respuesta(
-        false,
-        `${nada}: la pausa dura de ${PAUSA_MINIMA_S / 60} a ${PAUSA_MAXIMA_S / 60} minutos enteros.`,
-      );
-    }
-    duracion_s = leido.duracion_s;
-  }
-
-  const cliente = clienteDe(estacion, { timeoutMs: TIMEOUT_PETICION_MS });
-  try {
-    const pausa = reanudar ? await cliente.reanudar() : await cliente.pausar(duracion_s);
-    try {
-      if (reanudar) anotarFinPausa(estacion.id, "web");
-      else anotarPausa(estacion.id, { origen: "web", duracion_s, restante_s: pausa.restante_s });
-    } catch (e) {
-      console.error(`[setops] No se ha podido anotar la pausa: ${(e as Error).message}`);
-    }
-    await recolector().sondearDeNuevo(estacion).catch(() => {});
-    revalidarPaneles();
-    if (reanudar) return respuesta(true, `«${estacion.nombre}» vuelve a regular.`);
-    const queda = Math.ceil(pausa.restante_s / 60);
-    return respuesta(
-      true,
-      pausa.restante_s > duracion_s
-        ? `«${estacion.nombre}» ya estaba en una pausa más larga: le quedan unos ${queda} min. Para acortarla, pulsa «Reanudar».`
-        : `«${estacion.nombre}» en pausa ${queda} min: atomizadores, ventilador y calentador apagados. Vuelve sola a regular.`,
-    );
-  } catch (e) {
-    if (e instanceof ErrorEstacion) {
-      return respuesta(
-        false,
-        reanudar
-          ? `No se ha podido reanudar: ${e.message}. La pausa termina sola cuando se le acabe el tiempo.`
-          : `No se ha podido pausar: ${e.message}. La caja sigue regulando como estaba.`,
-      );
-    }
-    console.error(e);
-    return respuesta(false, `${nada} por un error de la web.`);
-  }
+  const r = await cambiarPausa(estacion, datos.get("reanudar") !== null ? "reanudar" : { minutos: Number(datos.get("minutos")) });
+  if (r.ok) revalidarPaneles();
+  return respuesta(r.ok, r.mensaje);
 }
 
 export interface EstadoAccionServicio {

@@ -1,8 +1,9 @@
 // «Estaciones» (src/app/estaciones/page.tsx) en tarjetas o en tabla, y lo que se hace con las
-// cajas elegidas en la tabla (compararlas, verlas en las gráficas). Sin React y sin base de
+// cajas elegidas en la tabla (compararlas, verlas en las gráficas, y las acciones en lote). Sin React y sin base de
 // datos: también lo usa el navegador (componentes/seleccion-cajas.tsx) y lo prueba
 // tests/lista-estaciones.test.ts.
 
+import { ACCIONES_LOTE, hrefLote } from "./acciones-lote";
 import { ANCLA_COMPARAR_CAJAS, MAXIMO_CAJAS, MINIMO_CAJAS, PARAMETRO_CAJAS } from "./comparar-cajas";
 import { MAX_ESTACIONES } from "./explorador";
 import type { ParametrosPagina } from "./tabla";
@@ -83,6 +84,15 @@ export const ACCIONES_SELECCION: readonly AccionSeleccion[] = [
     para: "verlas en las gráficas",
     href: (ids) => enlaceCon("/graficas", { e: ids.join(",") }),
   },
+  // Las que cambian algo llevan a su confirmación (src/lib/lotes.ts): aquí no se escribe nada.
+  ...ACCIONES_LOTE.map((a) => ({
+    id: a.id,
+    texto: a.texto,
+    minimo: 1,
+    maximo: Number.POSITIVE_INFINITY,
+    para: a.texto.toLowerCase(),
+    href: (ids: readonly number[]) => hrefLote(a.id, ids),
+  })),
 ];
 
 /** Si con `n` cajas elegidas se puede hacer eso; si no, por qué. */

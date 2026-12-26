@@ -1,4 +1,7 @@
 import { TablaEstaciones, type FilaEstacion } from "@/app/componentes/tabla-estaciones";
+import { MenuLote } from "@/app/componentes/menu-lote";
+import { ResultadoLote } from "@/app/componentes/resultado-lote";
+import type { Lote as LoteDeCajas } from "@/lib/lotes";
 import { AHORA_S, ZONA } from "../datos";
 import { CONSIGNAS, ESTADO } from "./estado-estacion";
 import { TablaDatos, type ColumnaTabla } from "@/app/componentes/tabla";
@@ -63,6 +66,21 @@ export const COLUMNAS_LOTES: ColumnaTabla<Lote>[] = [
     celda: (l) => (l.cosechado_g === null ? "—" : `${l.cosechado_g.toLocaleString("es-ES")} g`),
   },
 ];
+
+/** Una acción sobre varias cajas ya terminada, con una que falló y una omitida. */
+const LOTE_DE_CAJAS: LoteDeCajas = {
+  id: 1,
+  accion: "pausar",
+  detalle: "Pausa de 20 min",
+  creado_s: AHORA_S,
+  terminado: true,
+  parado: false,
+  pasos: [
+    { id: 1, nombre: "caja1", estado: "hecho", mensaje: "«caja1» en pausa 20 min: atomizadores, ventilador y calentador apagados. Vuelve sola a regular.", reintentar: false },
+    { id: 2, nombre: "caja2", estado: "fallo", mensaje: "No se ha podido pausar: la estación no responde. La caja sigue regulando como estaba.", reintentar: true },
+    { id: 3, nombre: "caja3", estado: "omitida", mensaje: "Su firmware no admite la pausa de mantenimiento.", reintentar: false },
+  ],
+};
 
 /** Tres cajas de ejemplo para la tabla de «Estaciones»: una grave, una sin conexión y una en orden. */
 const CAJAS: FilaEstacion[] = [
@@ -152,6 +170,16 @@ export function CatalogoTablaDatos({ ruta, parametros }: PropsPieza) {
             es una ficha.
           </p>
           <TablaEstaciones filas={CAJAS} todas={[1, 2, 3]} conZonas ruta={ruta} parametros={parametros} ahora_s={AHORA_S} zonaHoraria={ZONA} />
+        </Ejemplo>
+        <Ejemplo
+          nombre={
+            <>
+              <code>ResultadoLote</code> (una acción sobre varias cajas) y <code>MenuLote</code> (el de la cabecera de una zona)
+            </>
+          }
+        >
+          <MenuLote nombre="Sala de incubación" ids={[1, 2, 3]} />
+          <ResultadoLote lote={LOTE_DE_CAJAS} />
         </Ejemplo>
         <Ejemplo nombre="Sin filas">
           <TablaDatos
