@@ -1,5 +1,5 @@
 // Regresión visual (`npm run test:visual`, web/README.md, «Regresión visual»): capturas del
-// catálogo y de las pantallas principales comparadas con las de `tests/visual/referencias/`.
+// catálogo, de las pantallas principales y del escenario de 30 cajas, comparadas con las de `tests/visual/referencias/`.
 // Compila si hace falta y arranca la web en modo demo con el reloj parado. Fuera de `npm test`
 // y de `npm run test:e2e`.
 
@@ -12,7 +12,7 @@ export default defineConfig({
     include: ["tests/visual/**/*.visual.ts"],
     environment: "node",
     // Resumen de los archivos que saltaron el navegador por no tener Chromium (tests/e2e/navegador.ts).
-    globalSetup: ["./tests/e2e/navegador-registro.ts"],
+    globalSetup: ["./tests/e2e/navegador-registro.ts", "./tests/visual/limpiar-resultados.ts"],
     fileParallelism: false,
     // beforeAll puede incluir `next build` y la siembra de la demo.
     hookTimeout: 300_000,

@@ -5,6 +5,81 @@ La web está pensada para 2–5 cajas; aquí se la mira con **30**. Es la refere
 «Escala» (objetivo «Setops» en Incubar): cada una debería poder decir qué fila de estas tablas
 mejora y cuál de los problemas de abajo cierra.
 
+Las tareas «Escala» 1 a 11 están hechas: [«Estado final»](#estado-final) dice cómo queda cada
+pantalla, qué se decidió y qué falta. Lo que va de «El escenario» a «Problemas que se ven» es la
+foto de partida y no se actualiza.
+
+## Estado final
+
+Medido el 2026-12-26 con el mismo escenario y la misma máquina (`npm run medir:muchas-cajas
+-- --sin-capturas`), la web compilada.
+
+| Página | Mediana | HTML | Consultas SQL | Alto a 1440 px | Alto a 390 px |
+|---|---:|---:|---:|---:|---:|
+| `/` | 70 ms | 610 kB | 32 | 4311 px (4,8 pantallas) | 10.335 px (12,2) |
+| `/estaciones` | 47 ms | 525 kB | 18 | 2388 px (2,7) | 6978 px (8,3) |
+| `/cultivos` | 32 ms | 232 kB | 19 | 1897 px (2,1) | 7694 px (9,1) |
+| `/tareas` | 56 ms | 724 kB | 19 | 6682 px (7,4) | 10.707 px (12,7) |
+| `/graficas` | 445 ms | 1827 kB | 73 | 2690 px (3,0) | 2867 px (3,4) |
+| `/pared` (columnas) | 50 ms | 550 kB | 8 | 900 px (1,0) | 844 px (1,0) |
+
+La barra lateral mide 1018 px en una ventana de 900, con 26 enlaces. Ninguna página desborda en
+horizontal.
+
+| Pantalla | Con muchas cajas |
+|---|---|
+| Barra lateral y selector del móvil | por zona; solo las cajas con alertas, fijadas y la abierta, con filtro por nombre |
+| Inicio | franja de estados, «Qué toca ahora» arriba y con tope, cajas por zona y gravedad, vista compacta o tarjetas |
+| `/estaciones` | tabla que se ordena, busca, filtra y pagina, con acciones sobre varias cajas |
+| `/cultivos`, `/flujo`, `/tareas`, alertas | filtro por caja y zona; páginas o topes |
+| `/graficas` | desplegable de cajas por zona y «Comparar cajas» en rejilla |
+| `/pared` | mosaico sin rotación |
+| Avisos y servidor | alertas iguales agrupadas, sondeo con tope, consultas que no crecen con las cajas |
+
+La regresión visual guarda el escenario a 390, 1440 y 2560 px (`web/tests/visual/muchas-cajas.visual.ts`):
+el inicio compacto y en tarjetas, la barra, `/estaciones` en tabla, `/cultivos`, el tablero y la
+pared en mosaico.
+
+### Los umbrales
+
+Todos los que dependen del número de cajas están en `web/src/lib/umbrales-cajas.ts`, y
+`web/tests/umbrales-cajas.test.ts` falla si se declara uno fuera o se compara el número de cajas
+con un número suelto.
+
+| Con más de | Qué cambia | Nombre |
+|---|---|---|
+| 3 cajas con alertas | en el centro de alertas solo parten abiertos los grupos con algo grave | `GRUPOS_ALERTAS_ABIERTOS` |
+| 4 cajas | franja de resumen en el inicio; el enlace de pared propone el mosaico | `UMBRAL_RESUMEN`, `UMBRAL_MOSAICO` |
+| 6 cajas | las gráficas las eligen en un desplegable y las comparan en rejilla | `CAJAS_SUPERPUESTAS` |
+| 8 cajas | barra recortada y buscadores, inicio compacto, `/estaciones` en tabla, lecturas en vivo cada 30 s, «Sistema» recomienda retención | `UMBRAL_CAJAS_BARRA`, `UMBRAL_COMPACTA`, `UMBRAL_TABLA`, `CAJAS_LECTURAS_AGRUPADAS`, `CAJAS_SIN_RETENCION` |
+
+Además, la barra lleva «Todas» desde 5 estaciones, o sin ninguna (`ESTACIONES_SIN_TODAS`). Los topes de cuánto
+se enseña de una vez (filas por página, tarjetas por columna, cajas en una comparación) no son
+umbrales y siguen con lo suyo.
+
+### Decisiones
+
+- **Ocho es «muchas».** Todo lo que pinta las cajas una a una se compacta a la vez, para que
+  ninguna pantalla vaya por un lado.
+- **La forma elegida manda sobre el umbral** y se recuerda en cada dispositivo (inicio y
+  `/estaciones`). Filtrar por zona no cambia de forma: cuentan las cajas dadas de alta.
+- **Lo grave nunca se esconde**: las cajas con alertas salen en la barra, arriba en la cola del
+  inicio y primero en el mosaico, y las tareas vencidas y de hoy no se paginan.
+- **Con ocho cajas o menos casi nada cambia**: las instalaciones pequeñas conservan las tarjetas.
+
+### Pendiente
+
+- El inicio y `/estaciones` cuentan como «bien» u «en orden» la caja a la que le toca un
+  mantenimiento (con su «1 mant.»), y la pared la cuenta entre las de aviso: en el escenario, «22
+  bien» frente a «19 cajas sin nada pendiente».
+- `/graficas` sigue siendo la página más lenta y pesada, y a veces responde con 734 kB en vez de
+  1,8 MB (tarea abierta).
+- `/tareas` aún son 7 pantallas a 1440 px: las vencidas y las de hoy salen todas.
+- En `/cultivos` a 1440 px los nombres de caja largos parten de línea por el guion.
+- Las referencias visuales del escenario se generaron con Chromium 158
+  (`fedora-45-chromium-158`), porque en esa ejecución no estaba el 159 que fija `playwright-core`;
+  hay que regenerarlas con él y borrar esa carpeta.
+
 ## El escenario
 
 `simulador/muchas-cajas.ts` define 30 cajas en cuatro salas (`incubacion-01`…`08`,
@@ -134,7 +209,7 @@ captura junta tres pantallas.
 
 ## Problemas que se ven
 
-Sin arreglar todavía; entre paréntesis, la tarea «Escala» a la que apunta cada uno.
+Los de la web de partida; entre paréntesis, la tarea «Escala» a la que apuntaba cada uno.
 
 ### Barra lateral
 
@@ -180,6 +255,7 @@ Arreglados en «Escala 5»: ver [«Estaciones, antes y después»](#estaciones-a
 
 ### Cultivos, tareas, gráficas y pared
 
+El 11 y el 12, arreglados en «Escala 6»: ver [«Filtrar por caja y zona»](#filtrar-por-caja-y-zona).
 El 13 y el 14, arreglados en «Escala 10»: ver [«Gráficas y pared, antes y
 después»](#gráficas-y-pared-antes-y-después).
 
@@ -200,7 +276,8 @@ después»](#gráficas-y-pared-antes-y-después).
     (`web/README.md`, «Avisos agrupados y tope por hora»).
 16. **La misma avería sale dos veces en la tarjeta de la caja**: la alerta («Atomizador a sin
     efecto») y, debajo, el fallo que la causa con casi el mismo texto; en `fruct-a-03` son cuatro
-    recuadros antes de las medidas, que en el móvil ocupan media pantalla (Escala 4 y 8).
+    recuadros antes de las medidas, que en el móvil ocupan media pantalla (Escala 4 y 8). En el
+    inicio ya no: las tarjetas solo dicen cuántas alertas hay.
 
 ## La barra lateral, antes y después
 
@@ -414,3 +491,6 @@ las estaciones y la web compilada, y saca por la salida las cuatro tablas de est
 las capturas van a `docs/interfaz/capturas/muchas-cajas-*.jpg` (`--capturas DIR` para otra
 carpeta, `--sin-capturas` para no tocarlas). Necesita el Chromium de Playwright para las
 alturas y las capturas; sin él, da solo tiempos y consultas.
+
+Las capturas que se comparan píxel a píxel son otras, las de la regresión visual:
+`npm run test:visual -- muchas-cajas` (`web/README.md`, «Regresión visual»).
