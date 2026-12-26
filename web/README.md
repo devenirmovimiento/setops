@@ -987,6 +987,7 @@ sus clases en las hojas de `src/app/estilos/componentes/`. No se vuelve a escrib
 | `SelectorSegmentado` (`selector-segmentado.tsx`) | `.selector-segmentado` | La única forma de elegir una opción que cambia lo que se ve: el periodo del histórico, el tipo de tarea, Mes/Semana/Agenda, cómo agrupar el rendimiento, el color de un mapa de calor, el preajuste del cableado o el paso del zoom de las gráficas. Cada opción es un enlace (sin JavaScript también) y la elegida lleva `aria-current`; una opción con `href: null` sale inactiva. `desplazar={false}` cuando está a media página. Las pestañas de la cabecera son otra cosa: cambian de subsección. |
 | `SelectorZona` (`selector-zona.tsx`) | `.selector-zona-cajas` (sobre `.selector-segmentado`) | Filtrar una lista de cajas por su zona (ver «Zonas»): un `SelectorSegmentado` con «Todas», cada zona con cuántas cajas tiene y «Sin zona», que lleva a la misma página con `?zona=<id>`. Recibe la `ruta`, las `opciones` de `opcionesZona` y el `filtro` de `leerFiltroZona`; sin zonas creadas no pinta nada. |
 | `BarraFiltros` (`barra-filtros.tsx`) | `.barra-filtros` (con `.tabla-filtros`), `.barra-filtros-acciones` | La única barra con la que se filtra una lista (actividad, calendario, diario, rendimiento y toda `TablaDatos`): un formulario GET con sus campos (`Campo`, y los grupos de casillas en un `<fieldset>` con leyenda), y al final siempre «Filtrar» pequeño y secundario y, con `quitar`, «Quitar los filtros» (`data-quitar-filtro`). `ocultos` conserva lo demás de la URL. Con `plegarEnEstrecho`, en pantallas estrechas sale plegada tras «Filtros» (abierta si hay algo filtrado; `.filtros-plegables`, un `Plegable` con `.plegable-estrecho`). |
+| `BarraFiltroCajas`, `CampoZona` (`filtro-cajas.tsx`) | (la de `BarraFiltros`) | La `BarraFiltros` de las listas que juntan cosas de muchas cajas, con búsqueda, caja y zona (ver «Zonas»): recibe los `parametros` de la página, conserva los que no son suyos y quita los de `olvidar` (la página, el panel). Plegada en pantallas estrechas. `CampoZona` es solo su desplegable de zona, para la barra de otra página. |
 | `MenuAcciones`, `BotonBorrar` (`menu-acciones.tsx`) | `.menu-acciones`, `.menu-acciones-lista`, `.boton-borrar` | Las acciones de una tarjeta o fila (posponer, borrar, cancelar) tras «⋯», un `Plegable` que se abre sin JavaScript, en vez de varios enlaces sueltos. `BotonBorrar` es el único «Borrar» de lo que va a la papelera (un formulario con su `Boton` discreto, `data-borrar`); lo irreversible sigue con `BotonConfirmar`, cuyo «Borrar…» tiene el mismo aspecto (discreto y del color de peligro). |
 | `Medida`, `GrupoMedidas` (`medida.tsx`) | `.medidas`, `.medida`, `.franja`, `.forma-estado` | Toda lectura en vivo (la tarjeta de una caja, «Ahora» y «Diagnóstico» de la estación, el cultivo, la vista de pared): el valor grande con su unidad y el color de su magnitud (`data-medida`), su estado frente a la consigna en palabra y forma (● en consigna, ▼ por debajo, ▲ por encima, ○ sin datos), el **indicador de franja** (la banda de la consigna, la raya del objetivo, la marca del valor y los límites, una imagen con su texto alternativo) y el objetivo; con `minigrafica`, las últimas 24 h. Tamaños `compacta` (tarjeta de una caja), `normal` (estación) y `enorme` (pared). Sin consignas (o fuera de servicio), solo el valor y una `nota`. Va siempre dentro de un `GrupoMedidas` (un `<dl>`). La lógica, en `src/lib/medida.ts`. Fuera de consigna, la tesela lleva un anillo de aviso, y sin datos uno discontinuo; la marca de la franja se desliza a su sitio nuevo. En «Ahora», por debajo de 30rem, una medida por fila. Los grupos de una caja (las tres principales, el sustrato, las derivadas) van dentro de `MedidasCaja` (`.caja-medidas`, `tarjeta-estado.tsx`): en la misma fila cuando caben a 12rem por tesela, todas del mismo ancho, y si no, cada grupo en su fila. Dentro de una `Tarjeta` `caducada`, las cifras van en tinta secundaria, sin el color de su magnitud ni el anillo de fuera de consigna; el aviso de cuándo son, `AvisoMedidasViejas` (`tarjeta-estado.tsx`). `MedidaPeriodo`, en la misma hoja: el tiempo en consigna de un periodo con su barra, la media y los extremos («Histórico») y, con `anteriorPct` y `periodoAnterior`, la diferencia con el periodo anterior bajo la cifra (▲ ▼ = y texto, sin color de aviso; `diferenciaConsigna` en `src/lib/medida.ts`). No se escribe una tesela a mano (`tests/medida-y-actuador.test.ts`). |
 | `EstadoActuador` (`estado-actuador.tsx`) | `.estado-actuador`, `.estado-actuador-punto`, `.icono-salida` | Toda salida de la caja: el icono de su función, su nombre, su estado en palabra y forma (● encendido, ○ apagado, ‖ pausado, ◆ en prueba; `estadoSalida`) y el motivo breve (`motivoBreve`), con la frase de qué hace y por qué al desplegarlo. `forma="fila"` en la lista de salidas; `forma="punto"` en línea (la pared), y con `rotulo="estado"` en una tabla que ya nombra la salida (placa, prueba de salidas). Cada fila en una sola línea (icono, nombre, motivo y estado); si la lista mide menos de 26rem en una página ancha (una tarjeta de unos 370 px), en dos: icono, nombre y estado, y el motivo debajo del nombre; por debajo de 56rem de contenido, compacta: el motivo se recorta con «…» (con la zona táctil como mínimo), el estado se lee entero, un nombre largo se parte en dos renglones dentro de su fila y, al desplegar el motivo, baja a su propia fila a lo ancho con el detalle (las ocho salidas de una caja, unos 420 px a 390). La lista (`.actuadores`, `ListaSalidas`) va en columnas, tantas como quepan de 26rem, para que en un monitor ancho el estado no quede a 1900 px de su salida: una en el móvil y en la tarjeta estrecha de una caja, dos o más en «Ahora», «Diagnóstico» y las tarjetas anchas de `/estaciones`. Fuera de un contenedor `contenido`, dos líneas. Las listas de salidas van ordenadas por función con `ordenarSalidas` (`src/lib/explicacion.ts`): atomizadores, ventilador, recirculación, calentador, luz, bomba y otras. |
@@ -1248,7 +1249,7 @@ en Mac), y con la misma combinación se cierra. Encuentra:
 | Páginas | Las de la web por su nombre («Flujo de fases», «Informes»…, y algún sinónimo: «copia de seguridad» da «Sistema») y las subpáginas de cada estación («Histórico de caja1») | A la página |
 | Cultivos | En curso y cerrados: nombre, especie, sustrato, notas, receta y caja | `/cultivos/<id>` |
 | Estaciones | Nombre en la web, nombre de la placa, dirección y MAC | `/estaciones/<id>` |
-| Tareas | Pendientes y hechas: título y detalle | `/tareas#tarea-<id>` (las hechas, a `/tareas#hechas`) |
+| Tareas | Pendientes y hechas: título y detalle | `/tareas?tarea=<id>#tarea-<id>` (las hechas, a `/tareas#hechas`) |
 | Recetas | Propias y predefinidas: nombre, descripción y nombre de sus fases | `/recetas#receta-…` |
 | Especies | Nombre común y científico | `/recetas#<clave>` (la especie en «Especies y recetas») |
 | Diario | El texto de las anotaciones de cualquier cultivo | La anotación en su diario (`…/diario#anotacion-<id>`) |
@@ -1595,7 +1596,7 @@ a día, y lleva lo demás —más complejidad o más profundidad— a sus subsec
 |---|---|---|
 | Una estación (`/estaciones/<id>`) | **Ahora**: `#ahora` (medidas frente a su consigna con la minigráfica de la última hora, la caja dibujada con, a su lado, pausa, depósito, luz y cultivo en curso, y los actuadores; en un monitor ancho, dibujo, estado y salidas en fila, y las acciones y el cultivo en un lateral: `tests/e2e/ahora-ancho.e2e.ts`), `#pausa`, `#servicio`, `#anotar` (con cultivo en curso) y `#cultivo` | **Histórico** (`/historico`: periodo de 24 h a 1 año, VPD, actividad de las salidas, CSV), **Diagnóstico** (`/diagnostico`: dirección · MAC · firmware · origen, punto de rocío, VPD, tiempo en marcha, WiFi y último reinicio; y `#placa` —chip, red, diagnóstico y pines—), **Mantenimiento** (`#mantenimiento`, `#tareas`, `#firmware`), **Configuración** (`#consignas`, `#funciones` —luz, recirculación y bomba, con sus capacidades—, `#plazas`, `#instalacion`, `#alertas-caja` —las reglas de alerta calladas en esta caja—, `#nombre`, `#token`, `#quitar`), **Placa y composición** (`/composicion`, todo desplegado: `#salidas` y `#sensores`, cada una con su pieza, su pin, su conmutador y su estado; `#piezas` —el formulario para cambiar la composición— con `#esquema` justo debajo, `#cambios`, `#correccion` y `#consumo`) y **Registro** (`#eventos` —los 20 últimos—, `#arranques`, `#alertas`, `#informe` y `#salud`). Cada salida, en el dibujo y la lista de «Ahora» y en la tabla `#salidas`, despliega al tocarla su menú: modo manual y prueba («Menú de cada salida», abajo) |
 | Un cultivo (`/cultivos/<id>`) | **Resumen**: `#resumen`, `#estado` («Cómo va»), `#tareas`, `#ficha` (con `#coste` y `#linaje`) y `#caja` | **Diario** (`#galeria` y todas las anotaciones en `#diario`), **Fases** (`#programadas`: todos los cambios y el formulario para programar otro), **Rendimiento y clima** (`#vida`, `#micelio`, `#rendimiento` con su tabla y sus barras, `#clima`) y **Ajustes** (`#traslado`, `#cerrar`, `#editar`, `#borrar`) |
-| Cultivos (`/cultivos`) | **En curso**: los cultivos en curso con su fase y su día | **Todos** (`/cultivos/todos`: en curso y cerrados, tablas que se ordenan, filtran y paginan, casillas para comparar —con 2 a 4 marcados la comparación sale arriba, en `#comparacion`— y el CSV), **Diario**, **Flujo de fases** (`/flujo`: el tablero por fase y, en «Por receta», el flujo de cada receta), **Especies y recetas** (`/recetas`, cada especie plegada con su ficha y sus recetas, y el alta de una receta en el panel derecho; `/especies` redirige aquí) y **Etiquetas** |
+| Cultivos (`/cultivos`) | **En curso**: los cultivos en curso con su fase y su día, en una tabla que se filtra por caja, zona y texto y va de 25 en 25 | **Todos** (`/cultivos/todos`: en curso y cerrados, tablas que se ordenan, filtran y paginan, casillas para comparar —con 2 a 4 marcados la comparación sale arriba, en `#comparacion`— y el CSV), **Diario**, **Flujo de fases** (`/flujo`: el tablero por fase y, en «Por receta», el flujo de cada receta), **Especies y recetas** (`/recetas`, cada especie plegada con su ficha y sus recetas, y el alta de una receta en el panel derecho; `/especies` redirige aquí) y **Etiquetas** |
 | Sistema (`/sistema`) | **Ajustes**: cada grupo con su estado y sus controles, que se guarda por separado, con índice lateral en escritorio y acordeón en el móvil (`ConIndice`); lo que solo se cambia al desplegar, en la tabla plegada «Solo desde el despliegue» (`src/lib/variables-despliegue.ts`) | Vistas, Integraciones, **Firmware de las cajas** (`/sistema/firmware`: la versión de cada una, cuáles tienen una nueva y la actualización escalonada, «Acciones sobre varias cajas»), **Versión** (`/sistema/version`; antes, `/sistema#version`) y Papelera |
 | Referencia (`/referencia/ayuda`; `/referencia` lleva aquí) | **Ayuda** | Novedades, Cómo empezar, Construir, Cableado y Componentes. `/empezar` lleva a Cómo empezar y `/construir` a Construir. Fueron pestañas de Sistema: `/sistema/ayuda`, `/sistema/novedades`, `/cableado` y `/sistema/componentes/…` redirigen (308, con la consulta) a su sitio (`REDIRECCIONES_REFERENCIA`, next.config.ts), y en las vistas conservan su clave de entonces (`seccion:sistema/cableado/…`) |
 | Estaciones (`/estaciones`) | Comparar cajas (`#comparar`, con dos o más) y, por caja, lo del día a día (lo demás, en las subsecciones de cada estación, también su placa) | — |
@@ -1917,7 +1918,14 @@ selector ni cabeceras de grupo, y `?zona=` se ignora).
   demás selectores): «Todas», cada zona con cuántas cajas tiene y «Sin zona» si hay alguna; sin
   zonas no pinta nada. Hoy lo usa **`/estaciones`** (`/estaciones?zona=3`): filtra las tarjetas o la tabla,
   el resumen y las cajas que se pueden comparar, y una zona sin cajas lo dice y ofrece verlas
-  todas. La barra y el inicio agrupan por zona; las demás listas lo irán usando.
+  todas. La barra y el inicio agrupan por zona.
+- **Filtro por caja, zona y texto** (`src/lib/filtro-cajas.ts`, `BarraFiltroCajas` en
+  `filtro-cajas.tsx`): `?caja=<id>`, `?zona=<id>` y `?q=<texto>`, la misma barra en `/cultivos`
+  (en curso), `/flujo`, `/tareas` y las alertas activas. `leerFiltroCajas` lo lee (una caja o una
+  zona que ya no existe se ignora) y `pasaFiltroCajas` lo aplica; lo que no es de ninguna caja no
+  pasa un filtro por caja ni por zona. `/actividad`, `/calendario` y su iCal llevan la zona junto a
+  sus otros filtros (`CampoZona`). Con una sola caja no sale el campo de caja y, sin zonas, tampoco
+  el de zona.
 - **Fuera de la web**: `zona` (`id`, `nombre`, `orden`, o `null`) en `GET /api/v1/estaciones` y
   en `GET /api/v1/estaciones/<id>`, y con MQTT es el área sugerida del dispositivo en Home
   Assistant (`docs/api-web.md`). La copia de seguridad es la base entera: las lleva.
@@ -2807,7 +2815,7 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   caja de la que es. Se puede posponer un día o una semana, reabrir
   y borrar (sin preguntar: va a la papelera y el aviso que sale ofrece deshacerlo; ver
   «Papelera»). Se ven en `/tareas` (agrupadas en vencidas, hoy, próximas y sin fecha, con
-  filtro por tipo y las hechas plegadas, en una tabla de datos), en el panel de inicio (las vencidas y las
+  filtro por tipo y las hechas plegadas, en una tabla de datos; ver «Con muchas tareas», abajo), en el panel de inicio (las vencidas y las
   de hoy en «Qué toca ahora», donde se hacen o se pasan a mañana, y las de los tres días siguientes
   en «Lo próximo»), en el Resumen de su cultivo y en el Mantenimiento de su
   estación. En la barra lateral, junto a «Tareas», un contador dice cuántas hay vencidas o
@@ -2830,6 +2838,12 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   la actividad. Apagar el resumen olvida lo pendiente. Las integraciones las leen en `GET /api/v1/tareas`
   ([docs/api-web.md](../docs/api-web.md)). Las que tienen fecha salen también en el
   calendario («Calendario», abajo), donde se cambian de día.
+  **Con muchas tareas**, `/tareas` se filtra por caja, zona y texto (ver «Zonas», el filtro
+  común; la pendiente de un cultivo cuenta en la caja en la que está ahora) y se agrupa por fecha
+  o, con `?agrupar=caja`, por caja (primero la que tiene lo más urgente; al final, lo que no es de
+  ninguna). Las vencidas y las de hoy salen siempre; las próximas y las que no tienen fecha, de 20
+  en 20 (`?pagina=`, `repartirPendientes`). Un enlace a una tarea es `enlaceTarea(id)`
+  (`/tareas?tarea=<id>#tarea-<id>`): abre la página en la que está.
 - **Calendario** (`src/lib/calendario.ts`, `/calendario`, en «Cultivo»). Todo lo que tiene
   fecha, junto, cada tipo con su icono, su nombre y su color: los **cambios de fase**
   programados (con su hora, como hito: un rombo) y, como **barra continua** que cruza los
@@ -2850,8 +2864,8 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   al enfocar su enlace; en la agenda, las fases son tramos sobre una pista que es el periodo
   entero (sin anchos fijos: no hay desplazamiento horizontal en el móvil), y el detalle de
   cada cosa también sale al enfocarla. La vista (`ver=mes|semana|agenda`), la
-  fecha (`fecha=AAAA-MM-DD`) y los filtros por tipo (`tipo`, repetible), caja (`caja`) y
-  cultivo (`cultivo`) van en la URL. Los días son los de `SETOPS_TZ`, también en los cambios
+  fecha (`fecha=AAAA-MM-DD`) y los filtros por tipo (`tipo`, repetible), caja (`caja`),
+  zona (`zona`, si hay zonas creadas) y cultivo (`cultivo`) van en la URL. Los días son los de `SETOPS_TZ`, también en los cambios
   de hora. Desde el calendario: «+» en un día abre el panel derecho para **apuntar una
   tarea** ese día; una tarea pendiente se **cambia de día** arrastrándola a otro o, sin
   ratón, abriéndola (su panel) y usando **Mover a**, que funciona sin JavaScript. Cada cosa
@@ -3046,6 +3060,10 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   cultivo (clima de su caja, tareas, cosechas, oleadas) y el tablero solo dice en qué fase está
   cada uno y deja moverlo; mirar la fase es lo de menos cada día y moverla, lo de vez en cuando,
   y «En curso» ya enseña la fase y su avance en cada fila.
+  **Con muchos cultivos**, cada columna (y «Sin fase») enseña hasta 8 tarjetas (`TOPE_COLUMNA`) y
+  «Ver N más», que la despliega entera (`?completa=<columna>`, repetible); la cuenta de la cabecera
+  es siempre la de todas. Las dos vistas de `/flujo` se filtran por caja, zona y texto (ver
+  «Zonas», el filtro común).
 - **Cabecera del Resumen de un cultivo** (`FocoCultivo`, `src/app/componentes/foco-cultivo.tsx`):
   lo primero que se ve. La ilustración de su especie, la especie y dónde está, la fase en la
   que va con un anillo de avance («día 3 de 7»; con «~» si la duración es orientativa porque
@@ -3969,7 +3987,8 @@ nombre de su tipo, qué pasó, dónde (cultivo y caja, enlazados) y la hora.
   ordenadas por su clave, así que no hay saltos ni repeticiones y lo que llega mientras se
   lee no desplaza las páginas siguientes.
 - **Filtros en la URL**: tipo (`tipo=`, se puede repetir), «solo lo importante»
-  (`importante=1`: alertas, incidencias y desconexiones), caja (`caja=<id>`), cultivo
+  (`importante=1`: alertas, incidencias y desconexiones), caja (`caja=<id>`), zona
+  (`zona=<id>`, si hay zonas creadas), cultivo
   (`cultivo=<id>`), fechas (`desde=` y `hasta=`, días de `SETOPS_TZ`, incluidos) y texto
   (`q=`, todas las palabras, también en el nombre del cultivo o de la caja).
 - **Novedades.** La cookie `setops_actividad` (del dispositivo, como el tema) guarda hasta
@@ -4079,6 +4098,12 @@ dice lo mismo con palabras. Cada alerta tiene uno de cuatro estados:
 | **Pospuesta** | Se pospuso y aún no ha llegado su hora (`pospuesta_hasta`) | No, hasta esa hora |
 | **Resuelta** | La condición ha desaparecido. Lo decide el motor, nunca un botón | No |
 
+- **Por caja**: las activas van en un grupo plegable por caja, primero las que tienen algo grave,
+  con cuántas son («2 graves y 1 aviso, 3 sin ver») y **«Marcar vistas las de esta caja»**, que
+  marca las que se ven en su grupo (con una sola sin ver, basta el «Marcar vista» de su tarjeta). Con más de tres cajas con alertas, solo salen abiertas las que
+  tienen alguna grave. Se filtran por caja, zona y texto (ver «Zonas», el filtro común), también
+  las pospuestas; con un filtro puesto no sale «Marcar todas vistas», que alcanzaría a las que no
+  se ven.
 - **Posponer**: 1 hora, hasta mañana o hasta un día (las dos últimas vuelven a las 8:00 de
   `SETOPS_TZ`; como mucho 90 días). Mientras dura, la alerta no cuenta en la insignia de la
   barra ni en «Qué toca ahora», ni sale en la tarjeta de su caja, en su panel, en la pared ni
@@ -5097,7 +5122,7 @@ vuelve a crear; las demás estaciones no se tocan. Mejor usarla con una base apa
 | `src/lib/inventario.ts`, `src/lib/inventario-formato.ts`, `src/lib/lista-compra.ts`, `src/app/inventario/`, `src/app/componentes/formularios-inventario.tsx`, `lista-compra.tsx` | Inventario de insumos: existencias por movimientos, tarea de compra, lista de la compra marcable con «Comprado», gasto de los cultivos y del mantenimiento, coste por cultivo (`inventario-formato.ts` y `lista-compra.ts`, sin base de datos: los usa también el navegador) |
 | `src/lib/equipo.ts` | El equipo de las cajas en el inventario (migración 40): lo que monta cada estación (`equipo_montado`), sus filas de categoría `equipo` y su «en uso» |
 | `src/lib/vistas.ts`, `src/lib/vistas-claves.ts`, `src/lib/vistas-estado.ts`, `src/lib/vista-activa.ts`, `src/app/acciones-vistas.ts`, `src/app/vistas/usar/`, `src/app/sistema/vistas/`, `src/app/componentes/controles-vista.tsx`, `src/app/componentes/selector-vista.tsx` | Vistas (migración 41): las vistas y lo que oculta cada una, sus claves por patrón de página, la vista de la petición, sus acciones, el cambio de vista por GET, «Gestionar vistas», las casillas de «Editar vista» y el desplegable de la barra |
-| `src/lib/zonas.ts`, `src/app/acciones-zonas.ts`, `src/app/sistema/zonas.tsx`, `src/app/componentes/selector-zona.tsx`, `src/app/componentes/formulario-zona.tsx` | Zonas (ver «Zonas»): la sala o la estantería de cada caja, su gestión en «Sistema › Estaciones», la agrupación de las listas (`estacionesPorZona`) y el filtro común `?zona=<id>` con su selector |
+| `src/lib/zonas.ts`, `src/app/acciones-zonas.ts`, `src/app/sistema/zonas.tsx`, `src/app/componentes/selector-zona.tsx`, `src/app/componentes/formulario-zona.tsx`, `src/lib/filtro-cajas.ts`, `src/app/componentes/filtro-cajas.tsx` | Zonas (ver «Zonas»): la sala o la estantería de cada caja, su gestión en «Sistema › Estaciones», la agrupación de las listas (`estacionesPorZona`) y el filtro común `?zona=<id>` con su selector, y la barra que filtra por caja, zona y texto las listas de muchas cajas |
 | `src/lib/exportar-inventario.ts`, `src/app/inventario/insumos.csv/`, `src/app/inventario/movimientos.csv/` | Exportación del inventario a CSV |
 | `src/lib/recetas-archivo.ts`, `src/app/recetas/[id]/receta.json/`, `src/app/recetas/importar-receta.tsx` | Exportar una receta como archivo JSON e importarla (validada y como propia) |
 | `src/lib/copia.ts`, `src/app/api/copia/` | `GET /api/copia`: copia de seguridad de la base de datos; `GET /api/copia/<nombre>`: descarga de una copia automática |

@@ -9,7 +9,7 @@ import { tituloAlerta } from "@/lib/titulo-alerta";
 import Link from "./enlace";
 import { textoUso, textosVencido, vencidosSinPosponer, type EstadoMantenimiento, type TipoMantenimiento } from "@/lib/mantenimiento";
 import { REPUESTO_DE_MANTENIMIENTO, listarInsumos } from "@/lib/inventario";
-import { tareasDeMantenimiento } from "@/lib/tareas";
+import { enlaceTarea, tareasDeMantenimiento } from "@/lib/tareas";
 import { crearTareaMantenimiento } from "../estaciones/[id]/acciones-mantenimiento";
 import { FormularioDeposito, FormularioHechoHoy } from "./formularios-mantenimiento";
 import { Ayuda, Seccion } from "./compartidos";
@@ -28,7 +28,7 @@ import { apuntarMantenimiento } from "../actividad/alertas/acciones";
 export function TareaDelAviso({ estacionId, tipo, tareaId }: { estacionId: number; tipo: TipoMantenimiento; tareaId?: number }) {
   if (tareaId !== undefined) {
     return (
-      <Link href={`/tareas#tarea-${tareaId}`} data-tarea-del-aviso={tareaId}>
+      <Link href={enlaceTarea(tareaId)} data-tarea-del-aviso={tareaId}>
         Ver su tarea
       </Link>
     );

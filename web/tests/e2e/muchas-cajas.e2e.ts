@@ -21,7 +21,7 @@ const navegador: Browser | null = await abrirNavegador(import.meta.url);
 
 // Con las zonas del escenario (la primera, la sala de incubación, es la 1): el filtro de
 // /estaciones y su gestión en Sistema, que con 30 cajas es una lista larga.
-const PAGINAS = ["/", "/?densidad=tarjetas", "/?estado=incidencia", "/estaciones", "/estaciones?ver=tarjetas", "/estaciones?zona=1", "/estaciones?cajas=1,2,3,4", "/cultivos", "/tareas", "/graficas", "/pared", "/sistema"] as const;
+const PAGINAS = ["/", "/?densidad=tarjetas", "/?estado=incidencia", "/estaciones", "/estaciones?ver=tarjetas", "/estaciones?zona=1", "/estaciones?cajas=1,2,3,4", "/cultivos", "/cultivos?zona=1", "/flujo", "/tareas", "/tareas?agrupar=caja", "/actividad/alertas", "/graficas", "/pared", "/sistema"] as const;
 const VENTANAS = [
   { ancho: 390, alto: 844, movil: true },
   { ancho: 1440, alto: 900, movil: false },
@@ -214,6 +214,56 @@ describe("la web con 30 cajas", () => {
     } finally {
       await contexto.close();
     }
+  });
+
+  it.skipIf(!navegador)("Cultivos, el tablero, Tareas y las alertas activas se filtran por caja y zona desde su barra, con el filtro en la dirección", { timeout: 180_000 }, async () => {
+    const contexto = await navegador!.newContext({ viewport: { width: 1440, height: 900 }, locale: "es-ES" });
+    const p = await contexto.newPage();
+    const errores: string[] = [];
+    p.on("pageerror", (error) => errores.push(error.message));
+    const deLaZona = new Set(CAJAS_MUCHAS_CAJAS.filter((c) => c.zona === ZONAS_MUCHAS_CAJAS[1]).map((c) => c.nombre));
+    const filtrar = async (base: string) => {
+      await p.selectOption(`#${base}-zona`, { label: ZONAS_MUCHAS_CAJAS[1] });
+      await p.locator("[data-barra-cajas] [data-filtrar]").click();
+      await p.waitForURL(/[?&]zona=2(&|$)/);
+      await p.locator("[data-barra-cajas] [data-quitar-filtro]").waitFor();
+    };
+    try {
+      await p.goto(`${e.url}/cultivos`, { waitUntil: "load" });
+      expect(await p.locator("#en-curso tbody tr").count()).toBe(25);
+      await filtrar("cultivos");
+      const cajasDeCultivos = await p.locator("#en-curso tbody td[data-titulo='Estación']").allTextContents();
+      expect(cajasDeCultivos.length).toBeGreaterThan(0);
+      for (const c of cajasDeCultivos) expect(deLaZona).toContain(c);
+
+      await p.goto(`${e.url}/flujo`, { waitUntil: "load" });
+      const columna = p.locator("[data-columna]").filter({ has: p.locator("[data-ver-mas]") }).first();
+      const total = Number(await columna.locator("span[aria-label$=' cultivos']").textContent());
+      expect(await columna.locator("[data-cultivo]").count()).toBe(8);
+      const id = await columna.getAttribute("data-columna");
+      await columna.locator("[data-ver-mas]").click();
+      await expect.poll(() => p.locator(`[data-columna="${id}"] [data-cultivo]`).count()).toBe(total);
+      await filtrar("flujo");
+
+      await p.goto(`${e.url}/tareas`, { waitUntil: "load" });
+      await filtrar("tareas");
+      await p.locator("[data-agrupar-tareas] a", { hasText: "Por caja" }).click();
+      await p.locator("[data-tareas-de-caja]").first().waitFor();
+      expect(p.url()).toContain("zona=2");
+      for (const t of await p.locator("[data-tareas-de-caja] h2").allTextContents()) expect(deLaZona).toContain(t.replace(/ \(.*$/, ""));
+
+      await p.goto(`${e.url}/actividad/alertas`, { waitUntil: "load" });
+      await filtrar("alertas");
+      const grupo = p.locator("[data-grupo-alertas]").filter({ has: p.locator("[data-marcar-vistas-caja]") }).first();
+      if ((await grupo.getAttribute("open")) === null) await grupo.locator("summary").first().click();
+      const caja = await grupo.getAttribute("data-grupo-alertas");
+      await grupo.locator("[data-marcar-vistas-caja]").click();
+      await expect.poll(() => p.locator(`[data-marcar-vistas-caja="${caja}"]`).count()).toBe(0);
+      expect(await p.locator(`[data-grupo-alertas="${caja}"]`).count()).toBe(1);
+    } finally {
+      await contexto.close();
+    }
+    expect(errores, "errores de JavaScript").toEqual([]);
   });
 
   it("sin JavaScript las casillas son de un formulario que lleva a la comparación", async () => {

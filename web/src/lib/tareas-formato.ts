@@ -25,3 +25,11 @@ export const EJEMPLOS_TAREA: Record<TipoTarea, string> = {
 };
 
 export const LONGITUD_TAREA = { titulo: 120, detalle: 1000 } as const;
+
+/**
+ * El enlace a una tarea pendiente en `/tareas`: el ancla la enfoca y `?tarea=` dice al servidor
+ * en qué página de las que no corren prisa está (`repartirPendientes`, src/lib/tareas.ts).
+ */
+export function enlaceTarea(id: number): string {
+  return `/tareas?tarea=${id}#tarea-${id}`;
+}

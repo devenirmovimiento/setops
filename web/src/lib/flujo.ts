@@ -117,6 +117,18 @@ export interface Flujo {
   sinReceta: CultivoEnFlujo[];
 }
 
+/** El flujo solo con los cultivos que pasan `pasa`; las recetas siguen todas, con su cuenta al día. */
+export function filtrarFlujo(flujo: Flujo, pasa: (c: CultivoEnFlujo) => boolean): Flujo {
+  return {
+    carriles: flujo.carriles.map((carril) => {
+      const nodos = carril.nodos.map((n) => ({ ...n, cultivos: n.cultivos.filter(pasa) }));
+      const sinFase = carril.sinFase.filter(pasa);
+      return { ...carril, nodos, sinFase, cultivos: nodos.reduce((t, n) => t + n.cultivos.length, sinFase.length) };
+    }),
+    sinReceta: flujo.sinReceta.filter(pasa),
+  };
+}
+
 /** La receta de un cultivo, por el nombre que guardó al empezar; `null` si no tiene o ya no existe. */
 export function recetaDelCultivo(cultivo: { receta: string | null }, recetas: Receta[]): Receta | null {
   return cultivo.receta === null ? null : (recetas.find((r) => r.nombre === cultivo.receta) ?? null);

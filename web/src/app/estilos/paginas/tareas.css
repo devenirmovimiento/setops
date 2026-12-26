@@ -1,5 +1,26 @@
 /* 5. Páginas · Página /tareas: la rejilla y los filtros por tipo. */
 
+/* El tipo, el filtro y cómo agrupar, juntos: el tipo en su fila y los otros dos en la de debajo
+   mientras quepan. */
+.tareas-controles {
+  row-gap: var(--espacio-4);
+  align-items: end;
+  justify-content: space-between;
+}
+
+.tareas-controles > .tareas-tipos {
+  flex-basis: 100%;
+}
+
+/* La barra ocupa lo que sobra: si no, se encoge y parte sus campos en dos filas. */
+.tareas-controles > details {
+  flex-grow: 1;
+}
+
+.tareas-controles form {
+  margin-bottom: 0;
+}
+
 /* Tareas (/tareas): las pendientes a un lado y apuntar una al otro; filtros por tipo. */
 .tareas-rejilla {
   display: grid;

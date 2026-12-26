@@ -36,7 +36,7 @@ import { enlaceAnotacion, enlaceAnotar, enlaceNuevoCultivo } from "./secciones-c
 import { PAGINAS_ESTACION, SECCIONES_ESTACION, paginaDeSeccion, rutaPagina, rutaSeccion, seccionesDe } from "./secciones-estacion";
 import { seccionesPresentes } from "./secciones-presentes";
 import { GRUPOS_AJUSTES } from "./secciones-web";
-import { TIPOS_TAREA, type TipoTarea } from "./tareas-formato";
+import { TIPOS_TAREA, enlaceTarea, type TipoTarea } from "./tareas-formato";
 import { enlaceCon } from "./vista";
 import { zonaHoraria } from "./zona-horaria";
 import { rutaInicio } from "./demo";
@@ -360,7 +360,7 @@ export function buscar(consulta: unknown, opciones: OpcionesBusqueda = {}, db: D
           titulo: t.titulo,
           detalle: unir(detalle, porQue(t.titulo, [t.detalle], terminos)),
           // Una pendiente tiene su fila en /tareas; las hechas van juntas en su tabla.
-          href: t.hecha_en === null ? `/tareas#tarea-${t.id}` : "/tareas#hechas",
+          href: t.hecha_en === null ? enlaceTarea(t.id) : "/tareas#hechas",
         };
       }),
       tareas.total,

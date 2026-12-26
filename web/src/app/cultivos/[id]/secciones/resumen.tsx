@@ -14,7 +14,7 @@ import { ascendencia, avisoHermanos, descendencia, hermanos, resumenLinaje } fro
 import { costeDeCultivo, textoCantidad, textoCoste as textoCosteInsumos } from "@/lib/inventario";
 import { enlaceNuevoCultivo, rutaInformeCultivo, rutaPaginaCultivo } from "@/lib/secciones-cultivo";
 import { faseDelCultivo } from "@/lib/recetas";
-import { tareasPendientes } from "@/lib/tareas";
+import { enlaceTarea, tareasPendientes } from "@/lib/tareas";
 import { aplicaModulo } from "@/lib/tipo-cultivo";
 import { Seccion } from "../../../componentes/compartidos";
 import { ArbolGenealogia, AvisoContaminacionHermanos } from "../../../componentes/genealogia";
@@ -79,7 +79,7 @@ function loSiguiente(ctx: ContextoCultivo): ReactNode {
   if (tarea) {
     return (
       <>
-        <Link href={`/tareas#tarea-${tarea.id}`}>{tarea.titulo}</Link>
+        <Link href={enlaceTarea(tarea.id)}>{tarea.titulo}</Link>
         {tarea.vence !== null ? (
           <>
             , para el <time dateTime={new Date(tarea.vence * 1000).toISOString()}>{fecha.format(new Date(tarea.vence * 1000))}</time>

@@ -17,6 +17,7 @@ import { Campo, CampoCasilla } from "./campo";
 import { Plegable } from "./plegable";
 import { abreviaturaUnidad, textoCantidad, textoCoste } from "@/lib/inventario-formato";
 import { CLAVE_EN_CARRO, alternarEnCarro, costeEstimado, leerEnCarro, textoCompra, type ArticuloCompra } from "@/lib/lista-compra";
+import { enlaceTarea } from "@/lib/tareas-formato";
 import { comprar } from "../inventario/acciones";
 
 // --- Lo marcado «en el carro», en localStorage ------------------------------------------------
@@ -173,7 +174,7 @@ export function ListaCompra({ articulos, conTareas = true }: { articulos: Articu
                     {conTareas && a.tarea_id !== null ? (
                       <>
                         {" · "}
-                        <Link href={`/tareas#tarea-${a.tarea_id}`}>su tarea</Link>
+                        <Link href={enlaceTarea(a.tarea_id)}>su tarea</Link>
                       </>
                     ) : null}
                   </>

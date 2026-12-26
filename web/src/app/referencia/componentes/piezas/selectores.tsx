@@ -2,9 +2,11 @@ import { BarraFiltros } from "@/app/componentes/barra-filtros";
 import { Boton } from "@/app/componentes/boton";
 import { Campo, CampoCasilla } from "@/app/componentes/campo";
 import { Fecha } from "@/app/componentes/fecha";
+import { BarraFiltroCajas } from "@/app/componentes/filtro-cajas";
 import { BotonBorrar, MenuAcciones } from "@/app/componentes/menu-acciones";
 import { SelectorSegmentado } from "@/app/componentes/selector-segmentado";
 import { SelectorZona } from "@/app/componentes/selector-zona";
+import { leerFiltroCajas } from "@/lib/filtro-cajas";
 import { leerFiltroZona, opcionesZona, type Zona } from "@/lib/zonas";
 import { accionDeEjemplo } from "../acciones";
 import { AHORA_S, ZONA } from "../datos";
@@ -16,7 +18,7 @@ const ZONAS: Zona[] = [
   { id: 2, nombre: "Fructificación", orden: 2 },
   { id: 3, nombre: "Laboratorio", orden: 3 },
 ];
-const CAJAS = [{ zona_id: 1 }, { zona_id: 1 }, { zona_id: 1 }, { zona_id: 2 }, { zona_id: 2 }, { zona_id: null }];
+const CAJAS = [1, 1, 1, 2, 2, null].map((zona_id, i) => ({ id: i + 1, nombre: `Caja ${i + 1}`, zona_id }));
 
 export function CatalogoSelectores({ ruta }: PropsPieza) {
   const aqui = `${ruta}#selectores`;
@@ -34,7 +36,9 @@ export function CatalogoSelectores({ ruta }: PropsPieza) {
           zonas creadas no pinta nada. Las pestañas de
           la cabecera son otra cosa: cambian de subsección. <code>BarraFiltros</code> (<code>barra-filtros.tsx</code>):
           el formulario GET con el que se filtra una lista, siempre con «Filtrar» y, si hay algo filtrado, «Quitar los
-          filtros»; con <code>plegarEnEstrecho</code>, en el móvil sale plegada tras «Filtros». <code>MenuAcciones</code> (<code>menu-acciones.tsx</code>): las acciones de una tarjeta o fila tras
+          filtros»; con <code>plegarEnEstrecho</code>, en el móvil sale plegada tras «Filtros». <code>BarraFiltroCajas</code>{" "}
+          (<code>filtro-cajas.tsx</code>): esa barra con caja, zona y texto, la de las listas que juntan cosas de muchas cajas (Cultivos, el
+          tablero por fase, Tareas y las alertas activas). <code>MenuAcciones</code> (<code>menu-acciones.tsx</code>): las acciones de una tarjeta o fila tras
           «⋯»; <code>BotonBorrar</code>, el «Borrar» de lo que va a la papelera (lo irreversible usa{" "}
           <code>BotonConfirmar</code>, con el mismo aspecto). <code>Fecha</code> (<code>fecha.tsx</code>): una fecha en
           un <code>&lt;time&gt;</code>, en uno de los estilos de <code>lib/fechas.ts</code>. Todo funciona sin
@@ -105,6 +109,17 @@ export function CatalogoSelectores({ ruta }: PropsPieza) {
               </CampoCasilla>
             </fieldset>
           </BarraFiltros>
+        </Ejemplo>
+        <Ejemplo nombre={<code>BarraFiltroCajas filtro (una zona elegida)</code>}>
+          <BarraFiltroCajas
+            ruta={aqui}
+            parametros={{}}
+            etiqueta="Filtro por caja y zona de ejemplo"
+            idBase="catalogo-cajas"
+            estaciones={CAJAS}
+            zonas={ZONAS}
+            filtro={leerFiltroCajas({ zona: "1" }, CAJAS, ZONAS)}
+          />
         </Ejemplo>
         <Ejemplo nombre={<code>MenuAcciones con BotonBorrar</code>}>
           <div className="fila">

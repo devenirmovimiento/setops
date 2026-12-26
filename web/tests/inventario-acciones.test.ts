@@ -205,7 +205,7 @@ describe("«Comprado» desde la lista de la compra", () => {
     expect(pagina).toContain(`data-comprado="${paja.id}"`);
     expect(pagina).toMatch(/name="cantidad"[^>]*value="3"/);
     // En el móvil no se enlaza la tarea: se apunta ahí mismo.
-    expect(pagina).not.toContain("/tareas#tarea-");
+    expect(pagina).not.toContain("/tareas?tarea=");
     // Sin nada que comprar, lo dice.
     registrarMovimiento(paja.id, { tipo: "entrada", cantidad: 5 }, ZONA, undefined, db);
     const vacia = html(await Rapido({ searchParams: Promise.resolve({ accion: "compra" }) }));
@@ -260,7 +260,7 @@ describe("/inventario", () => {
     expect(pagina).toContain('data-lista-compra="1"');
     expect(pagina).toMatch(/<strong>Paja<\/strong>: 2,5 kg/);
     expect(pagina).toContain("unos 1,25");
-    expect(pagina).toContain(`/tareas#tarea-${tareaDeCompra(paja.id, db)}`);
+    expect(pagina).toContain(`/tareas?tarea=${tareaDeCompra(paja.id, db)}#tarea-${tareaDeCompra(paja.id, db)}`);
     expect(pagina).toMatch(/data-insumo="\d+" data-falta="si"/);
     expect(pagina).toContain("Copiar la lista");
     // Marcable: una casilla por insumo y «Comprado» con lo que falta de partida.

@@ -6,7 +6,7 @@
 // salidas a mano de su fase («Terminar ya») siguen como botones, como en el flujo por receta.
 
 import Link from "./enlace";
-import type { IdColumna, Tablero, TarjetaTablero } from "@/lib/tablero-fases";
+import { TOPE_COLUMNA, type IdColumna, type IdLista, type Tablero, type TarjetaTablero } from "@/lib/tablero-fases";
 import { Chip } from "./chip";
 import { Seccion } from "./compartidos";
 import { ProgresoFase, textoDiaFase } from "./foco-cultivo";
@@ -95,7 +95,61 @@ export function TarjetaCultivoTablero({
   );
 }
 
-export function TableroFases({ tablero, arrastrable = true, idBase = "tablero" }: { tablero: Tablero; arrastrable?: boolean; idBase?: string }) {
+/** Qué listas del tablero van enteras y el enlace que cambia una. Sin él, van todas enteras. */
+export interface TopeTablero {
+  completas: ReadonlySet<IdLista>;
+  /** La dirección con esa lista entera (`true`) o recortada. */
+  enlace: (lista: IdLista, completa: boolean) => string;
+}
+
+/** Las tarjetas de una lista del tablero: las primeras `TOPE_COLUMNA` y «Ver N más», o todas. */
+function TarjetasTablero({
+  tarjetas,
+  lista,
+  nombre,
+  arrastrable,
+  tope,
+}: {
+  tarjetas: readonly TarjetaTablero[];
+  lista: IdLista;
+  /** La lista, para el nombre de su enlace: «Incubación». */
+  nombre: string;
+  arrastrable: boolean;
+  tope?: TopeTablero;
+}) {
+  const completa = !tope || tope.completas.has(lista);
+  const visibles = completa ? tarjetas : tarjetas.slice(0, TOPE_COLUMNA);
+  const ocultas = tarjetas.length - visibles.length;
+  return (
+    <>
+      <ul className="tarjetas-tablero lista-limpia">
+        {visibles.map((t) => (
+          <TarjetaCultivoTablero key={t.cultivo.id} tarjeta={t} columna={lista === "sin-fase" ? null : lista} arrastrable={arrastrable} />
+        ))}
+      </ul>
+      {tope && tarjetas.length > TOPE_COLUMNA ? (
+        <Link href={tope.enlace(lista, !completa)} scroll={false} className="columna-tablero-mas" data-ver-mas={lista} data-ocultas={ocultas}>
+          <span>
+            {completa ? "Ver menos" : `Ver ${ocultas} más`}
+            <span className="solo-lector"> en {nombre}</span>
+          </span>
+        </Link>
+      ) : null}
+    </>
+  );
+}
+
+export function TableroFases({
+  tablero,
+  arrastrable = true,
+  idBase = "tablero",
+  tope,
+}: {
+  tablero: Tablero;
+  arrastrable?: boolean;
+  idBase?: string;
+  tope?: TopeTablero;
+}) {
   return (
     <div className="pila hueco-6" data-tablero-fases>
       {tablero.sinFase.length > 0 ? (
@@ -111,11 +165,7 @@ export function TableroFases({ tablero, arrastrable = true, idBase = "tablero" }
             No están en ninguna fase de una receta. Llévalos a la columna que toque o elige su fase con «Pasar a…»; uno
             sin receta empieza a seguir la de la fase que elijas.
           </p>
-          <ul className="tarjetas-tablero lista-limpia">
-            {tablero.sinFase.map((t) => (
-              <TarjetaCultivoTablero key={t.cultivo.id} tarjeta={t} columna={null} arrastrable={arrastrable} />
-            ))}
-          </ul>
+          <TarjetasTablero tarjetas={tablero.sinFase} lista="sin-fase" nombre="Sin fase" arrastrable={arrastrable} tope={tope} />
         </Seccion>
       ) : null}
       <div className="tablero-fases">
@@ -141,11 +191,7 @@ export function TableroFases({ tablero, arrastrable = true, idBase = "tablero" }
           >
             <p className="meta">{col.explicacion}</p>
             {col.tarjetas.length > 0 ? (
-              <ul className="tarjetas-tablero lista-limpia">
-                {col.tarjetas.map((t) => (
-                  <TarjetaCultivoTablero key={t.cultivo.id} tarjeta={t} columna={col.id} arrastrable={arrastrable} />
-                ))}
-              </ul>
+              <TarjetasTablero tarjetas={col.tarjetas} lista={col.id} nombre={col.titulo} arrastrable={arrastrable} tope={tope} />
             ) : (
               <p className="meta columna-tablero-vacia">Ningún cultivo en esta fase.</p>
             )}

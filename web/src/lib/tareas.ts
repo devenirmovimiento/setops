@@ -21,8 +21,9 @@ import { instanteLocal, partesLocales } from "./zona-horaria";
 
 import { LONGITUD_TAREA, esTipoTarea, type TipoTarea } from "./tareas-formato";
 import { formatoFecha } from "@/lib/fechas";
+import { paginar } from "./tabla";
 
-export { LONGITUD_TAREA, TIPOS_TAREA, esTipoTarea, type TipoTarea } from "./tareas-formato";
+export { LONGITUD_TAREA, TIPOS_TAREA, enlaceTarea, esTipoTarea, type TipoTarea } from "./tareas-formato";
 
 export interface Tarea {
   id: number;
@@ -103,6 +104,41 @@ export function urgencia(tarea: Pick<Tarea, "vence">, ahora_s: number, zona: str
   if (tarea.vence === null) return "sin_fecha";
   const hoy = inicioDelDia(ahora_s, zona);
   return tarea.vence < hoy ? "vencida" : tarea.vence === hoy ? "hoy" : "proxima";
+}
+
+/** Cuántas de las que no corren prisa (próximas y sin fecha) enseña `/tareas` por página. */
+export const LEJANAS_POR_PAGINA = 20;
+
+export interface PendientesRepartidas {
+  /** Vencidas y de hoy: salen siempre, en todas las páginas. */
+  tocan: TareaConNombres[];
+  /** Las de esta página, de las próximas y sin fecha. */
+  lejanas: TareaConNombres[];
+  /** Cuántas próximas y sin fecha hay en total. */
+  total: number;
+  pagina: number;
+  paginas: number;
+  /** El puesto (desde 0) de la primera de la página. */
+  desde: number;
+}
+
+/**
+ * Reparte las pendientes (en su orden, `tareasPendientes`) entre las que ya tocan y una página
+ * de las demás. Sin `pagina`, la que tiene la tarea `tarea` (la de `enlaceTarea`) o la primera.
+ */
+export function repartirPendientes(
+  pendientes: readonly TareaConNombres[],
+  ahora_s: number,
+  zona: string,
+  pedida: { pagina?: number; tarea?: number; porPagina?: number } = {},
+): PendientesRepartidas {
+  const porPagina = pedida.porPagina ?? LEJANAS_POR_PAGINA;
+  const tocan: TareaConNombres[] = [];
+  const lejanas: TareaConNombres[] = [];
+  for (const t of pendientes) (["vencida", "hoy"].includes(urgencia(t, ahora_s, zona)) ? tocan : lejanas).push(t);
+  const suya = Math.floor(Math.max(0, lejanas.findIndex((t) => t.id === pedida.tarea)) / porPagina) + 1;
+  const { pagina, paginas, desde } = paginar(lejanas.length, pedida.pagina ?? suya, porPagina);
+  return { tocan, lejanas: lejanas.slice(desde, desde + porPagina), total: lejanas.length, pagina, paginas, desde };
 }
 
 const SELECT = `

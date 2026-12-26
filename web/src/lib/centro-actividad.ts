@@ -29,6 +29,7 @@ import { MOTIVOS_CIERRE_CORTOS, esMotivoCierre } from "./cierre-cultivo";
 import { db as dbCompartida } from "./db";
 import { instanteLocal, partesLocales } from "./zona-horaria";
 import { formatearFecha } from "./fechas";
+import { leerFiltroZona, valorFiltroZona, type Zona } from "./zonas";
 
 export type TipoActividad =
   | "alerta"
@@ -158,6 +159,8 @@ export interface FiltroActividad {
   /** Solo lo importante (alertas, incidencias y desconexiones). */
   importante?: boolean;
   estacion?: number;
+  /** Solo lo de las cajas de esta zona; `0`, lo de las que no tienen zona (`?zona=`, src/lib/zonas.ts). */
+  zona?: number;
   cultivo?: number;
   /** Segundos Unix, incluidos. */
   desde?: number;
@@ -367,6 +370,11 @@ function consulta(f: FiltroActividad, cursor: Cursor | null): { sql: string; val
   if (f.estacion !== undefined) {
     fuera.push("u.estacion_id = ?");
     valores.push(f.estacion);
+  }
+  if (f.zona === 0) fuera.push("e.id IS NOT NULL AND e.zona_id IS NULL");
+  else if (f.zona !== undefined) {
+    fuera.push("e.zona_id = ?");
+    valores.push(f.zona);
   }
   if (f.cultivo !== undefined) {
     fuera.push("u.cultivo_id = ?");
@@ -662,6 +670,8 @@ export function textoResumenActividad(r: ResumenActividad): string {
 export function leerFiltroActividad(
   p: Record<string, string | string[] | undefined>,
   zona: string,
+  /** Las zonas que hay: sin ellas, `?zona=` se ignora. */
+  zonas: readonly Zona[] = [],
 ): FiltroActividad {
   const uno = (k: string) => {
     const v = p[k];
@@ -689,6 +699,8 @@ export function leerFiltroActividad(
   if (uno("importante") === "1") f.importante = true;
   const estacion = id("caja");
   if (estacion !== undefined) f.estacion = estacion;
+  const deZona = valorFiltroZona(leerFiltroZona(p.zona, zonas));
+  if (deZona !== null) f.zona = Number(deZona);
   const cultivo = id("cultivo");
   if (cultivo !== undefined) f.cultivo = cultivo;
   const desde = fecha("desde", false);

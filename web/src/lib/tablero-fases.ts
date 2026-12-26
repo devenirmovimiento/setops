@@ -155,6 +155,19 @@ export function tableroDeFlujo(flujo: Flujo): Tablero {
   return { columnas, sinFase, total };
 }
 
+/** Cuántas tarjetas enseña de entrada una columna (o «Sin fase»); las demás, con «Ver N más». */
+export const TOPE_COLUMNA = 8;
+
+/** Una lista del tablero que se puede desplegar entera: una columna o la de los que no tienen fase. */
+export type IdLista = IdColumna | "sin-fase";
+
+/** Las listas que `?completa=` pide enteras (repetible). Lo que no es una lista se ignora. */
+export function leerCompletas(valor: string | string[] | undefined): ReadonlySet<IdLista> {
+  const ids: readonly IdLista[] = [...COLUMNAS_TABLERO.map((c) => c.id), "sin-fase"];
+  const pedidas = [valor].flat();
+  return new Set(ids.filter((id) => pedidas.includes(id)));
+}
+
 /** El valor de una opción de «Pasar a…»: «<receta>#<fase>». */
 export function valorDestino(d: Pick<DestinoTablero, "recetaId" | "indice">): string {
   return `${d.recetaId}#${d.indice}`;

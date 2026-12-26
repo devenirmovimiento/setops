@@ -110,6 +110,18 @@ export function marcarTodasVistas(ahora_s: number, db: DatabaseSync = dbComparti
 }
 
 /**
+ * Marca como vistas esas alertas activas de una caja (las que enseñaba su grupo al pulsar: una
+ * que haya saltado después, o que ocultaba el filtro, sigue sin ver). Devuelve cuántas.
+ */
+export function marcarVistasDeCaja(estacionId: number, ids: readonly number[], ahora_s: number, db: DatabaseSync = dbCompartida()): number {
+  if (!Number.isInteger(estacionId)) return 0;
+  const marcar = db.prepare("UPDATE alertas SET vista_en = ? WHERE id = ? AND estacion_id = ? AND estado = 'activa' AND vista_en IS NULL");
+  const n = ids.filter(Number.isInteger).reduce((suma, id) => suma + Number(marcar.run(ahora_s, id, estacionId).changes), 0);
+  if (n > 0) avisarCambio({ tipo: "alerta", estacion: estacionId });
+  return n;
+}
+
+/**
  * Pospone una alerta activa hasta `hasta_s`. Al vencer vuelve como nueva (se le quita el
  * «vista»). En los canales calla sus recordatorios si es de gravedad «aviso»; si es grave,
  * solo con `silenciar`. Devuelve la alerta ya pospuesta, o `null` si no existe, está resuelta
@@ -169,6 +181,39 @@ export function centroAlertas(ahora_s: number, db: DatabaseSync = dbCompartida()
   const grave = (a: Alerta) => (a.gravedad === "grave" ? 0 : 1);
   const pendientes = filas.filter((a) => !estaPospuesta(a, ahora_s)).sort((a, b) => grave(a) - grave(b) || a.activada_en - b.activada_en || a.id - b.id);
   return { pendientes, pospuestas, nuevas: pendientes.filter((a) => a.vista_en === null).length };
+}
+
+/** Las alertas de una caja en el centro. */
+export interface GrupoAlertas {
+  estacion_id: number;
+  estacion_nombre: string;
+  alertas: AlertaDelCentro[];
+  graves: number;
+  /** Las que nadie ha marcado como vistas. */
+  nuevas: AlertaDelCentro[];
+}
+
+/** Las alertas agrupadas por caja, en su orden: con las del centro, primero las cajas con algo grave. */
+export function alertasPorCaja(alertas: readonly AlertaDelCentro[]): GrupoAlertas[] {
+  const grupos = new Map<number, GrupoAlertas>();
+  for (const a of alertas) {
+    const g = grupos.get(a.estacion_id) ?? { estacion_id: a.estacion_id, estacion_nombre: a.estacion_nombre, alertas: [], graves: 0, nuevas: [] };
+    g.alertas.push(a);
+    if (a.gravedad === "grave") g.graves++;
+    if (a.vista_en === null) g.nuevas.push(a);
+    grupos.set(a.estacion_id, g);
+  }
+  return [...grupos.values()];
+}
+
+/** «2 graves y 1 aviso, 3 sin ver»: lo que hay en el grupo de una caja. */
+export function textoGrupoAlertas(g: Pick<GrupoAlertas, "graves"> & { alertas: readonly unknown[]; nuevas: readonly unknown[] }): string {
+  const avisos = g.alertas.length - g.graves;
+  const partes = [
+    g.graves > 0 ? (g.graves === 1 ? "1 grave" : `${g.graves} graves`) : "",
+    avisos > 0 ? (avisos === 1 ? "1 aviso" : `${avisos} avisos`) : "",
+  ].filter(Boolean);
+  return `${partes.join(" y ")}${g.nuevas.length > 0 ? `, ${g.nuevas.length} sin ver` : ""}`;
 }
 
 /** Las últimas alertas resueltas de todas las cajas, de la más reciente a la más antigua. */
