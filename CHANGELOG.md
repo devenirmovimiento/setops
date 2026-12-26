@@ -17,6 +17,8 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
   densidad «mosaico» (`?densidad=mosaico`) que enseña unas 40 cajas a la vez en una pantalla de
   1920 × 1080, sin rotar y con las que piden algo primero. El enlace se prepara en el panel de
   inicio, en «Enlace para una pantalla». Con pocas cajas, todo sigue como estaba.
+- (web) **El simulador cierra la conexión tras cada respuesta, como el firmware.** Antes la dejaba
+  abierta y, al reiniciarlo en el mismo puerto, la primera petición de la web podía fallar.
 - (web) **El simulador suma el tiempo encendido como el firmware.** Un apagado más corto que la pausa
   de seguridad ya no borra lo acumulado para el tiempo máximo de una salida: solo lo borra una pausa
   completa. El simulador puede enseñar más `tiempo_maximo` que antes, sobre todo con `--fisica realista`.

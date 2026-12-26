@@ -3313,9 +3313,10 @@ function guardarJson(archivo: string, datos: unknown): void {
 // ---------------------------------------------------------------- HTTP
 
 /**
- * Toda respuesta cierra la conexión, como el `WebServer` de la placa. Si quedara abierta, el
- * `fetch` de la web la guardaría para la petición siguiente y, al parar el simulador y arrancar
- * otro en el mismo puerto, esa petición saldría por una conexión muerta y fallaría.
+ * Toda respuesta cierra la conexión, como el firmware (el `WebServer` de Arduino manda siempre
+ * `Connection: close`). Si quedara abierta, el `fetch` de la web la guardaría para la petición
+ * siguiente y, al parar el simulador y arrancar otro en el mismo puerto, esa petición saldría por
+ * una conexión muerta y fallaría con ECONNRESET.
  */
 function enviar(res: http.ServerResponse, codigo: number, cuerpo: unknown, cabeceras: Record<string, string> = {}) {
   const texto = JSON.stringify(cuerpo);
