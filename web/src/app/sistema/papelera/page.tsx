@@ -9,6 +9,7 @@ import { TIPOS_ANOTACION, ahoraSegundos, gramos } from "@/lib/cultivos";
 import { DIAS_PAPELERA, TITULOS_PAPELERA, diasQueQuedan, listarPapelera, type TipoPapelera } from "@/lib/papelera";
 import { TIPOS_TAREA } from "@/lib/tareas";
 import { SUBSECCIONES_SISTEMA, tituloSubseccion, TITULO_SISTEMA } from "@/lib/secciones-web";
+import { nombreTipo } from "@/lib/tipo-cultivo";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { borrarDefinitivamente, recuperar } from "./acciones";
 import { cargarVista } from "@/lib/vista-activa";
@@ -90,8 +91,8 @@ function Grupo({ tipo, cuantas, children }: { tipo: TipoPapelera; cuantas: numbe
 }
 
 /**
- * Papelera: lo borrado en los últimos 30 días (tareas, anotaciones del diario con sus fotos
- * y cambios de fase cancelados), para recuperarlo o borrarlo del todo. Funciona sin
+ * Papelera: lo borrado en los últimos 30 días (tareas, anotaciones del diario con sus fotos,
+ * cambios de fase cancelados y especies propias), para recuperarlo o borrarlo del todo. Funciona sin
  * JavaScript: cada botón es un formulario.
  */
 export default async function PaginaPapelera() {
@@ -114,8 +115,8 @@ export default async function PaginaPapelera() {
       />
 
       <Seccion id="intro" titulo="Sobre la papelera" tituloSoloLector ayuda={<p className="ayuda-seccion" data-ayuda-seccion>
-          Lo que se borra sin preguntar (tareas, anotaciones del diario con sus fotos y cambios de fase cancelados)
-          se queda aquí {DIAS_PAPELERA} días por si hace falta recuperarlo; después se borra solo. Lo que se borra con
+          Lo que se borra sin preguntar (tareas, anotaciones del diario con sus fotos, cambios de fase cancelados y
+          especies propias) se queda aquí {DIAS_PAPELERA} días por si hace falta recuperarlo; después se borra solo. Lo que se borra con
           su cultivo o con su estación no pasa por aquí.
         </p>}>
         {papelera.total === 0 ? <EstadoVacio>La papelera está vacía.</EstadoVacio> : null}
@@ -195,6 +196,25 @@ export default async function PaginaPapelera() {
             }
           />
         ))}
+      </Grupo>
+
+      <Grupo tipo="especie" cuantas={papelera.especies.length}>
+        {papelera.especies.map((e) => {
+          const recetas = e.recetas === 0 ? "" : e.recetas === 1 ? "1 receta" : `${e.recetas} recetas`;
+          return (
+            <Fila
+              key={e.id}
+              tipo="especie"
+              id={e.id}
+              titulo={e.nombre}
+              detalle={[nombreTipo(e.tipo), e.cientifico, recetas && `con ${recetas}`].filter(Boolean).join(" · ")}
+              objeto={`la especie «${e.nombre}»`}
+              pierde={`La especie se borra de verdad${recetas ? ` y ${e.recetas === 1 ? "su receta se queda" : "sus recetas se quedan"} sin especie` : ""}.`}
+              borrada_en={e.borrada_en}
+              ahora_s={ahora_s}
+            />
+          );
+        })}
       </Grupo>
     </>
   );

@@ -28,7 +28,7 @@ import {
 import { TIPOS_ANOTACION, type TipoAnotacion } from "./cultivos";
 import { db as dbCompartida } from "./db";
 import { AJUSTES_ESTACION, AJUSTES_SISTEMA } from "./busqueda-ajustes";
-import { ESPECIES } from "./especies";
+import { catalogoEspecies } from "./especies-propias";
 import { listarEstaciones } from "./estaciones";
 import { listarGraficasGuardadas } from "./graficas-guardadas";
 import { RECETAS_PREDEFINIDAS, anclaReceta } from "./recetas";
@@ -403,10 +403,10 @@ export function buscar(consulta: unknown, opciones: OpcionesBusqueda = {}, db: D
       predefinidas.total + propias.total,
     );
 
-    const especies = filtrar(ESPECIES, (e) => `${e.nombre} ${e.cientifico}`, terminos, limite);
+    const especies = filtrar(catalogoEspecies(db), (e) => `${e.nombre} ${e.cientifico}`, terminos, limite);
     poner(
       "especie",
-      especies.filas.map((e) => ({ id: `especie-${e.clave}`, titulo: e.nombre, detalle: e.cientifico, href: `/recetas#${e.clave}` })),
+      especies.filas.map((e) => ({ id: `especie-${e.clave}`, titulo: e.nombre, detalle: unir(e.propia ? "Propia" : "", e.cientifico), href: `/recetas#${e.clave}` })),
       especies.total,
     );
 

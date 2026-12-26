@@ -1,6 +1,7 @@
 // «Ajustes» de un cultivo: mandar en la caja o trasladarlo, cerrarlo, editar sus datos y
 // borrarlo.
 
+import { catalogoEspecies } from "@/lib/especies-propias";
 import Link from "@/app/componentes/enlace";
 import { Plegable } from "@/app/componentes/plegable";
 import { contarAnotaciones, cultivosEnCurso, fechaFormulario, fechaHoraFormulario, gramos } from "@/lib/cultivos";
@@ -85,6 +86,7 @@ export function SeccionEditar({ ctx }: { ctx: ContextoCultivo }) {
             origen: valoresOrigen(cultivo, (t) => fechaFormulario(t, zona)),
           }}
           origenes={opcionesOrigen(cultivo.id)}
+          especies={catalogoEspecies()}
         />
       </Plegable>
     </Seccion>

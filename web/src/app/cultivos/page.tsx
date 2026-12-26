@@ -19,6 +19,7 @@ import { ListaCultivos } from "../componentes/lista-cultivos";
 import { EnlacePanel, PanelDerecho, panelPedido } from "../componentes/panel-derecho";
 import { opcionesOrigen } from "@/lib/genealogia";
 import { SIN_ORIGEN_FORMULARIO } from "@/lib/origen-formulario";
+import { catalogoEspecies } from "@/lib/especies-propias";
 import { cargarVista } from "@/lib/vista-activa";
 
 export const dynamic = "force-dynamic";
@@ -184,7 +185,8 @@ export default async function Cultivos({
               </p>
               <FormularioCultivo
                 estaciones={estaciones}
-                recetas={listarRecetas().map((r) => ({ id: r.id, nombre: r.nombre, resumen: resumenReceta(r) }))}
+                recetas={listarRecetas().map((r) => ({ id: r.id, nombre: r.nombre, resumen: resumenReceta(r), especie: r.especie }))}
+                especies={catalogoEspecies()}
                 insumos={listarInsumos()
                   .filter((i) => CATEGORIAS_DEL_CULTIVO.includes(i.categoria))
                   .map((i) => ({

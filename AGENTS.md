@@ -38,10 +38,10 @@
   desplegada la habrá aplicado. Si al juntar `main` en tu rama los números chocan, la tuya
   pasa al siguiente libre, detrás de las de `main`; jamás muevas una de `main`. (El
   2026-12-04 se renumeró una ya aplicada y los despliegues fallaron hasta el #88.)
-- Borrado blando: las tareas, las anotaciones del diario y los cambios de fase cancelados
-  desde la web no se borran, se marcan con `borrada_en` y van a la papelera
-  (`web/src/lib/papelera.ts`). Toda consulta nueva sobre `tareas`, `anotaciones` o
-  `programaciones` lleva `borrada_en IS NULL`, salvo las de la propia papelera. Lo que se
+- Borrado blando: las tareas, las anotaciones del diario, los cambios de fase cancelados y
+  las especies propias no se borran desde la web, se marcan con `borrada_en` y van a la papelera
+  (`web/src/lib/papelera.ts`). Toda consulta nueva sobre `tareas`, `anotaciones`,
+  `programaciones` o `especies` lleva `borrada_en IS NULL`, salvo las de la propia papelera. Lo que se
   puede recuperar se borra sin preguntar y con el aviso de «Deshacer» (`ponerAviso`); lo
   irreversible, con el modal de confirmación.
 - Estilos de la web: `web/src/app/globals.css` es solo el índice; las reglas van en las hojas
