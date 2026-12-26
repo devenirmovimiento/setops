@@ -21,6 +21,23 @@ afterEach(async () => {
 });
 
 describe("cliente contra el simulador", () => {
+  it("cierra la conexión tras cada respuesta, como la placa, también en los errores", async () => {
+    for (const ruta of ["/api/info", "/api/no-existe"]) {
+      const r = await fetch(`http://127.0.0.1:${sim.puerto}${ruta}`);
+      await r.text();
+      expect(r.headers.get("connection")).toBe("close");
+    }
+  });
+
+  it("al volver a arrancar en el mismo puerto, la primera petición ya llega al simulador nuevo", async () => {
+    // Varias a la vez: con conexiones reutilizables quedarían varias muertas, no solo una.
+    await Promise.all([cliente.info(), cliente.estado(), cliente.consignas()]);
+    const { puerto } = sim;
+    await sim.parar();
+    sim = await arrancarSimulador({ nombre: "caja2", host: "127.0.0.1", reloj: false, puerto });
+    expect((await cliente.info()).nombre).toBe("caja2");
+  });
+
   it("lee la info con la MAC estable", async () => {
     const info = await cliente.info();
     expect(info).toMatchObject({ nombre: "caja1", mac: macDeNombre("caja1"), api: 1 });
