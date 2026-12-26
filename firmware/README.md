@@ -72,6 +72,40 @@ conecta, su IP:
 [red] Conectada: http://192.168.1.57/api/info (setops-b2c3.local)
 ```
 
+### Tamaño del firmware
+
+Toda compilación para la placa termina diciendo cuánto ocupa el binario y de cuánto es su
+partición de aplicación (`tools/tamano_firmware.py`):
+
+```
+firmware: 1318512 bytes de 1966080 (67,1 %)
+```
+
+La partición se lee de la tabla en uso (`board_build.partitions`); con OTA hay dos y cuenta
+la menor. Pasado el **80 %** la compilación avisa; pasado el **90 %** falla, también en el CI
+y antes de `-t upload`. El 10 % que queda es el margen para arreglar y actualizar por WiFi
+una caja ya instalada sin descubrir ese día que el firmware no cabe.
+
+El 0.33.0 ocupa **1 318 512 bytes (67,1 %)**: quedan 254 352 hasta el aviso y 450 960 hasta
+el fallo. El tamaño de cada versión se anota en [CHANGELOG.md](../CHANGELOG.md).
+
+Al acercarse al límite:
+
+1. Mirar qué ha crecido. Compara con el tamaño anotado en las versiones anteriores y lista
+   los símbolos mayores con el `nm` de la cadena de herramientas:
+   `~/.platformio/packages/toolchain-xtensa-esp-elf/bin/xtensa-esp32-elf-nm -CS --size-sort .pio/build/esp32dev/firmware.elf`.
+2. Recortar lo propio: textos repetidos o largos (páginas del portal en `src/servidor.cpp`,
+   mensajes de error y diagnóstico de `lib/setops_core`), código de serialización JSON
+   duplicado y ayudas que ya no use nadie.
+3. Recortar dependencias: una biblioteca nueva para un sensor puede pesar más que un lector
+   propio de las pocas tramas que hacen falta.
+4. Solo si no basta, cambiar la tabla de particiones. **No se puede hacer por WiFi**: cada
+   caja necesita un flasheo por USB. Con 4 MB de flash y dos aplicaciones para OTA queda
+   poco que ganar: quitando `spiffs` y `coredump`, unos 64 KiB por aplicación sobre
+   `min_spiffs.csv`.
+
+No se arregla subiendo el porcentaje de `tools/tamano_firmware.py`.
+
 ### Desde una versión publicada
 
 Cada versión del firmware (etiqueta `firmware-vX.Y.Z`) tiene una GitHub Release con estos
@@ -713,6 +747,7 @@ libres. Solo informa: nada del lazo de control la mira.
 | `src/actualizador.*` | Actualización por WiFi: escritura en la partición libre y confirmación del firmware nuevo |
 | `tools/ota.sh` | Sube un firmware a una estación por WiFi |
 | `tools/imagen-completa.sh` | Genera la imagen completa para flashear desde cero en `0x0` |
+| `tools/tamano_firmware.py` | Al compilar, imprime el tamaño del binario y falla si pasa del 90 % de su partición (ver «Tamaño del firmware») |
 | `tools/avisos-terceros.mjs`, `licencias/` | Genera los avisos de licencias de terceros y la fuente del núcleo que van en cada Release, a partir de los paquetes con los que compila PlatformIO |
 | `include/config.h` | Versión (`SETOPS_VERSION`, igual que en `lib/setops_core/library.json`) y pines |
 | `test/` | Tests nativos (Unity): `test_consignas`, `test_sensores`, `test_control`, `test_atomizador`, `test_api`, `test_ota`, `test_diagnostico`, `test_ajustes`, `test_polaridad`, `test_portal`, `test_bus`, `test_historial`, `test_arranques`, `test_deposito`, `test_sustrato`, `test_placa`, `test_composicion`, `test_pines`, `test_salidas_extra` |

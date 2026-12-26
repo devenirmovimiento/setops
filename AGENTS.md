@@ -7,8 +7,8 @@
   Si cambias uno de los dos lados, actualiza ese documento y el otro lado en el mismo PR.
 - Todo PR que toque `firmware/src`, `firmware/lib` o `firmware/include` sube
   `SETOPS_VERSION` (y `version` en `firmware/lib/setops_core/library.json`) y añade su
-  entrada a `CHANGELOG.md`: dos firmwares distintos nunca dicen la misma versión. Se
-  comprueba con `node scripts/comprobar-version.mjs --base origin/main`.
+  entrada a `CHANGELOG.md`, con el tamaño del binario que dice `pio run`: dos firmwares
+  distintos nunca dicen la misma versión. Se comprueba con `node scripts/comprobar-version.mjs --base origin/main`.
 - La estación debe funcionar **sin la web**: el control vive en el ESP32. La web solo
   lee, guarda histórico y cambia consignas.
 - Seguridad física: todo actuador que caliente o moje lleva un tiempo máximo encendido

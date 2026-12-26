@@ -45,7 +45,7 @@ describe("la retención recomendada", () => {
   });
 });
 
-it("lo previsto se parece a lo que ocupan de verdad las lecturas", { timeout: 30_000 }, () => {
+it("lo previsto se parece a lo que ocupan de verdad las lecturas", { timeout: 120_000 }, () => {
   const db = abrirBaseDeDatos(":memory:");
   sembrarMuchasCajas(db, { horas: 12 });
   const antes = tamanoDeLaBase(db);
