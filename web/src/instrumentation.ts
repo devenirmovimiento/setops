@@ -40,7 +40,10 @@ export async function register() {
     // Cambios de fase programados: una vuelta por minuto (y otra nada más arrancar, que
     // aplica lo vencido hace menos de 24 h y marca fallido lo más antiguo).
     const { iniciarPlanificador } = await import("./lib/programaciones");
-    iniciarPlanificador({ alAplicar: (id, consignas) => recolector().anotarConsignas(id, consignas) });
+    iniciarPlanificador({
+      alAplicar: (id, consignas) => recolector().anotarConsignas(id, consignas),
+      alPonerLuz: (id, funciones) => recolector().anotarFunciones(id, funciones),
+    });
 
     // Agregados horarios del histórico (relleno por lotes al arrancar) y, con
     // SETOPS_RETENCION_DIAS, borrado diario de las lecturas por minuto antiguas.

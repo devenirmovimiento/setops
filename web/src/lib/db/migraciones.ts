@@ -1530,6 +1530,18 @@ export const MIGRACIONES: Migracion[] = [
       ALTER TABLE lecturas_hora ADD COLUMN t_maxima_c_n INTEGER NOT NULL DEFAULT 0;
     `,
   },
+  {
+    id: 60,
+    nombre: "horario de luz de los perfiles",
+    sql: `
+      -- El fotoperiodo que un perfil pone en la caja con sus consignas (src/lib/horario-luz.ts):
+      -- minutos de la hora local en que enciende y apaga, o luz_apagada = 1, siempre apagada. Con
+      -- las dos horas a NULL y luz_apagada = 0 (todos los que había), el perfil no toca la luz.
+      ALTER TABLE perfiles ADD COLUMN luz_apagada INTEGER NOT NULL DEFAULT 0;
+      ALTER TABLE perfiles ADD COLUMN luz_encender_min INTEGER;
+      ALTER TABLE perfiles ADD COLUMN luz_apagar_min INTEGER;
+    `,
+  },
 ];
 
 /**

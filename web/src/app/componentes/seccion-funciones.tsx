@@ -150,7 +150,7 @@ export function SeccionFunciones({
       ayuda={
         <Ayuda>
           Ajustes de la caja que no dependen del cultivo: se guardan en la placa, se aplican sin reiniciar y los perfiles
-          no los tocan.
+          no los tocan, salvo el horario de la luz si el perfil lleva uno.
         </Ayuda>
       }
     >

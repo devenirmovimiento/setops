@@ -11,6 +11,9 @@
 //   hace menos de 24 h se aplica y lo más antiguo se marca fallido sin aplicarlo tarde.
 // - Se manda solo humedad, CO₂, temperatura y renovación (`PUT /api/consignas`): los
 //   tiempos máximos son salvaguardas de la caja y no se tocan.
+// - Si el perfil lleva horario de luz (src/lib/luz-caja.ts), se pone justo antes que las consignas
+//   y se reintenta con ellas. Una caja sin luz, o que no admite el horario, no falla: recibe las
+//   consignas y se dice en el detalle de la programación y en el registro.
 // - Cada aplicación deja una anotación de tipo `fase` en el diario del cultivo y un
 //   evento en la estación.
 // - Al llegar a un cambio de fase de receta (aplicado, solo anotado o fallido) se crean las
@@ -31,7 +34,7 @@
 import type { DatabaseSync } from "node:sqlite";
 import { ErrorEstacion } from "./api-estacion/cliente";
 import { cambioParaCaja, combinarYValidar } from "./api-estacion/consignas";
-import type { Consignas, ConsignasParciales } from "./api-estacion/tipos";
+import type { Consignas, ConsignasParciales, FuncionesEstacion } from "./api-estacion/tipos";
 import { mensajeDeDetalle } from "./consignas-formulario";
 import {
   cicloEnPlaca,
@@ -48,6 +51,7 @@ import { db as dbCompartida } from "./db";
 import { avisarCultivo } from "./en-vivo-servidor";
 import { buscarEstacion, clienteDe } from "./estaciones";
 import { anotarEvento, cambiosDeConsignas } from "./eventos";
+import { prepararLuz } from "./luz-caja";
 import { buscarPerfil as perfilPorId, type Perfil } from "./perfiles";
 import { etiquetaFase } from "./recetas";
 import { tareasAlEntrarEnFase } from "./tareas-receta";
@@ -234,6 +238,8 @@ export interface OpcionesPlanificador {
   timeoutMs?: number;
   /** Se llama con las consignas que quedan en uso tras aplicar un perfil (el recolector las recuerda). */
   alAplicar?: (estacionId: number, consignas: Consignas) => void;
+  /** Lo mismo con los parámetros de las funciones, tras poner el horario de luz de un perfil. */
+  alPonerLuz?: (estacionId: number, funciones: FuncionesEstacion) => void;
   /** Se llama tras cada cambio de estado, para refrescar las páginas. */
   alCambiar?: (p: Programacion) => void;
   /** Zona horaria de los días de las tareas de receta; por defecto, la de la web. */
@@ -409,6 +415,13 @@ export class Planificador {
         db,
       );
       const actuales = await cliente.consignas();
+      const planLuz = await prepararLuz(estacion.id, cliente, perfil);
+      const ponerLuz = async () => {
+        const luz = planLuz && (await planLuz.aplicar({ ahora_s: this.ahora(), db }));
+        if (luz?.estado === "puesta") this.opciones.alPonerLuz?.(estacion.id, luz.funciones);
+        return luz;
+      };
+      let luz: Awaited<ReturnType<typeof ponerLuz>>;
       let nuevas: Consignas;
       if (cicloEnPlaca(estacion)) {
         // El horario lo lleva la placa (capacidad `ciclo`): se le dejan las consignas de día
@@ -417,6 +430,7 @@ export class Planificador {
         if (!plan.ok) throw new FalloDefinitivo(`la estación no admite el perfil (${plan.detalles.map(mensajeDeDetalle).join("; ")})`);
         // Se ha podido cancelar mientras se esperaba a la estación.
         if (buscarProgramacion(p.id, db)?.estado !== "pendiente") return "canceladas";
+        luz = await ponerLuz();
         await plan.aplicar();
         nuevas = tramo?.tramo === "noche" && plan.noche ? plan.noche : plan.dia;
       } else {
@@ -425,10 +439,13 @@ export class Planificador {
         if (!previa.ok) throw new FalloDefinitivo(`la estación no admite el perfil (${previa.detalles.map(mensajeDeDetalle).join("; ")})`);
         // Se ha podido cancelar mientras se esperaba a la estación.
         if (buscarProgramacion(p.id, db)?.estado !== "pendiente") return "canceladas";
+        luz = await ponerLuz();
         nuevas = await cliente.cambiarConsignas(cambio);
       }
       const momento = this.ahora();
-      if (!cambiarEstado(p.id, "aplicada", "", momento, db)) return "canceladas";
+      // Lo que hay que saber de la luz: que no se ha tocado y por qué.
+      const avisoLuz = luz?.estado === "sin_luz" || luz?.estado === "rechazada" ? luz.texto : "";
+      if (!cambiarEstado(p.id, "aplicada", avisoLuz, momento, db)) return "canceladas";
       this.opciones.alAplicar?.(estacion.id, nuevas);
       fijarCiclo(estacion.id, cultivo.id, perfil, tramo, momento, db);
       const retraso = momento - p.cuando >= 120 ? ` (con ${Math.round((momento - p.cuando) / 60)} min de retraso)` : "";
@@ -442,14 +459,15 @@ export class Planificador {
         estacion.id,
         {
           tipo: "fase_programada",
-          gravedad: "info",
-          mensaje: `Perfil programado «${perfil.nombre}» aplicado al cultivo «${cultivo.nombre}»${conTramo}${retraso}`,
+          gravedad: luz?.estado === "rechazada" ? "aviso" : "info",
+          mensaje: `Perfil programado «${perfil.nombre}» aplicado al cultivo «${cultivo.nombre}»${conTramo}${retraso}${avisoLuz ? `. ${avisoLuz}` : ""}`,
           datos: {
             programacion: p.id,
             cultivo: cultivo.id,
             perfil: perfil.id,
             cuando: p.cuando,
             ...(tramo ? { tramo: tramo.tramo } : {}),
+            ...(luz ? { luz: luz.estado } : {}),
             ...cambiosDeConsignas(actuales, nuevas),
           },
         },

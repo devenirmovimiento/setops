@@ -64,6 +64,12 @@ export function ImportarReceta({ maximoBytes }: { maximoBytes: number }) {
                 la importas, pónsela después editando la receta.
               </p>
             ) : null}
+            {resultado.luzDistinta && resultado.luzDistinta.length > 0 ? (
+              <p data-luz-distinta>
+                Horarios de luz que no coinciden: {resultado.luzDistinta.join("; ")}. Cuentan los de tus perfiles; si quieres los del
+                archivo, cámbialos en Perfiles.
+              </p>
+            ) : null}
             {resultado.ancla ? (
               <p>
                 <a href={conRutaBase(`/recetas#${resultado.ancla}`)}>Ver la receta</a>

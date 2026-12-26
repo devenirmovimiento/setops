@@ -14,6 +14,7 @@ import type { CSSProperties } from "react";
 import Link from "./enlace";
 import type { CultivoEnFlujo, NodoFlujo } from "@/lib/flujo";
 import { aristasDeReceta, colocarGrafo, transicionesLineales } from "@/lib/grafo-receta";
+import { textoHorarioLuz } from "@/lib/horario-luz";
 import type { TransicionReceta } from "@/lib/recetas";
 import { FlechasFlujo } from "./flechas-flujo";
 import { FormularioSalidas } from "./formularios-cultivo";
@@ -136,6 +137,7 @@ export function FlujoReceta({
               </div>
               <span className="meta">
                 {duracion(n.dias, n.hasta)} · perfil «{n.perfil_nombre}»
+                {n.luz ? ` · ${textoHorarioLuz(n.luz)}` : ""}
               </span>
               {n.salidas.length > 0 ? (
                 // Receta con ramas: sus salidas en texto (con el dibujo, solo para lectores de pantalla).

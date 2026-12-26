@@ -12,6 +12,7 @@ import { EnlacePanel, PanelDerecho, panelPedido } from "@/app/componentes/panel-
 import { Plegable } from "@/app/componentes/plegable";
 import { Tarjeta } from "@/app/componentes/tarjeta";
 import { modoDemo } from "@/lib/demo";
+import { NOTA_LUZ_APAGADA, textoHorarioLuz } from "@/lib/horario-luz";
 import { buscarPerfil, idPropioDe, listarPerfiles, nombreDeCopiaPerfil, textoHora, type Perfil } from "@/lib/perfiles";
 import {
   NOMBRE_ARCHIVO_PERFILES,
@@ -147,6 +148,12 @@ function FichaPerfil({ perfil, usos }: { perfil: Perfil; usos: UsosPerfil }) {
         {perfil.descripcion ? ` · ${perfil.descripcion}` : ""}
       </p>
       <p data-valores>{textoConsignas(perfil.consignas)}</p>
+      {perfil.luz ? (
+        <p className="meta" data-con-luz>
+          <strong>Con {textoHorarioLuz(perfil.luz)}</strong>
+          {perfil.luz === "apagada" ? `: ${NOTA_LUZ_APAGADA}` : ""}.
+        </p>
+      ) : null}
       <Noche perfil={perfil} />
       <Usos usos={usos} />
       <div className="fila acciones-perfil">
@@ -260,7 +267,7 @@ export default async function Perfiles({ searchParams }: { searchParams?: Promis
           ayuda={
             <p className="ayuda-seccion" data-ayuda-seccion>
               Un perfil es un juego de consignas para una fase del cultivo: humedad, CO₂, temperatura, renovación y, si quieres,
-              otras para la noche. Lo usan las <Link href="/recetas">recetas</Link> en cada fase y se aplica a la caja en cada
+              otras para la noche y un horario de luz. Lo usan las <Link href="/recetas">recetas</Link> en cada fase y se aplica a la caja en cada
               cambio de fase; también se carga a mano desde las consignas de una caja. Los tiempos máximos y la ráfaga y el reposo
               de la niebla no van en un perfil: son de cada caja.
             </p>
@@ -347,8 +354,8 @@ export default async function Perfiles({ searchParams }: { searchParams?: Promis
             <form method="get" action={conRutaBase(RUTA_ARCHIVO_PERFILES)} className="pila" data-exportar-perfiles>
               <input type="hidden" name="marcados" value="1" />
               <p className="meta">
-                Descarga un {NOMBRE_ARCHIVO_PERFILES} con los perfiles marcados (nombre, descripción, consignas y variante de
-                noche). En la otra instalación se trae con «Importar» de esta misma página; llévalo antes de importar una receta
+                Descarga un {NOMBRE_ARCHIVO_PERFILES} con los perfiles marcados (nombre, descripción, consignas, variante de
+                noche y horario de luz). En la otra instalación se trae con «Importar» de esta misma página; llévalo antes de importar una receta
                 que use alguno. Los predefinidos no van: ya están en todas.
               </p>
               {uno("ninguno") ? (
@@ -398,7 +405,7 @@ export default async function Perfiles({ searchParams }: { searchParams?: Promis
                 <Aviso tono="info" como="p" data-aviso-uso-actual>
                   Lo tiene en su fase actual {usadoAhora.map((c) => `«${c.nombre}» (${c.estacion})`).join(", ")}. Al guardar, la
                   caja no cambia todavía: recibe los valores nuevos en su siguiente cambio de fase o, si el perfil tiene noche, en
-                  el siguiente cambio de día a noche. Para ponerlos ya, cárgalo y aplícalo desde las consignas de la caja.
+                  el siguiente cambio de día a noche (el horario de luz, solo en un cambio de fase). Para ponerlos ya, cárgalo y aplícalo desde las consignas de la caja.
                 </Aviso>
               ) : null}
               <FormularioPerfil id={idPropioDe(editado.id)!} inicial={valoresDePerfil(editado, editado.nombre)} />

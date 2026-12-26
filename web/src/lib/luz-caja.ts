@@ -1,0 +1,119 @@
+// La luz de una caja: ponerle el horario del perfil que se le aplica (`PUT /api/funciones`, grupo
+// `luz`) y decir cómo la tiene. Lo usan los tres caminos por los que llega un perfil: el
+// formulario de consignas y las acciones por lotes (src/lib/acciones-caja.ts) y los cambios de
+// fase, también los de una receta (src/lib/programaciones.ts).
+//
+// - Un perfil sin horario de luz no la toca: ni la lee.
+// - Si la caja no tiene salida de luz, no es un fallo: se dice y se sigue con las consignas.
+// - Se escribe antes que las consignas. Si la caja no responde, quien llama reintenta todo, y lo
+//   que ya se puso no se repite: se compara con lo que tiene la placa.
+// - Lo que se cambia después a mano se respeta hasta el siguiente perfil con horario.
+
+import type { DatabaseSync } from "node:sqlite";
+import { ErrorEstacion, type ClienteEstacion } from "./api-estacion/cliente";
+import { cambioDeFunciones, combinarFunciones } from "./api-estacion/funciones";
+import { salidasInstaladas } from "./api-estacion/salidas";
+import type { EstadoEstacion, FuncionesEstacion } from "./api-estacion/tipos";
+import { tramoEn } from "./ciclo";
+import { duracion } from "./duracion";
+import { anotarEvento } from "./eventos";
+import { mensajeDeDetalleFunciones } from "./funciones-formulario";
+import { NOTA_LUZ_APAGADA, horarioDeTramo, textoHorarioLuz, tramoDeHorario } from "./horario-luz";
+import type { Perfil } from "./perfiles";
+
+/** ¿Lleva la caja alguna salida de luz montada? */
+export function tieneLuz(estado: Pick<EstadoEstacion, "actuadores"> | null | undefined): boolean {
+  return estado ? salidasInstaladas(estado).some((s) => s.funcion === "luz") : false;
+}
+
+export type ResultadoLuz =
+  | { estado: "puesta" | "igual"; funciones: FuncionesEstacion; texto: string }
+  /** No se ha tocado, y por qué: la caja no lleva luz o no admite el horario. */
+  | { estado: "sin_luz" | "rechazada"; texto: string };
+
+export interface PlanLuz {
+  /** Escribe el horario si la placa no lo tiene ya y lo anota en el registro de la caja. */
+  aplicar: (opciones?: { ahora_s?: number; db?: DatabaseSync }) => Promise<ResultadoLuz>;
+}
+
+/**
+ * Lee cómo está la luz de la caja y prepara el horario del perfil, sin escribir nada; `null` si
+ * el perfil no lleva. Lanza `ErrorEstacion` si la caja no responde.
+ */
+export async function prepararLuz(
+  estacionId: number,
+  cliente: ClienteEstacion,
+  perfil: Pick<Perfil, "id" | "nombre" | "luz">,
+): Promise<PlanLuz | null> {
+  const { luz } = perfil;
+  if (luz === null) return null;
+  const pedido = textoHorarioLuz(luz);
+  const listo = (r: ResultadoLuz): PlanLuz => ({ aplicar: async () => r });
+  if (!tieneLuz(await cliente.estado())) {
+    return listo({ estado: "sin_luz", texto: `La caja no tiene salida de luz: el horario del perfil (${pedido}) no se aplica.` });
+  }
+  const rechazada = (motivo: string): ResultadoLuz => ({
+    estado: "rechazada",
+    texto: `La estación no admite el horario de luz del perfil (${pedido}): ${motivo}. Sigue con el que tenía.`,
+  });
+  const actuales = await cliente.funciones();
+  const cambio = cambioDeFunciones(actuales, { luz: tramoDeHorario(luz) });
+  if (!cambio) return listo({ estado: "igual", funciones: actuales, texto: `Ya tenía su horario de luz: ${pedido}.` });
+  const previa = combinarFunciones(actuales, cambio, Number.MAX_SAFE_INTEGER);
+  if (!previa.ok) return listo(rechazada(previa.detalles.map(mensajeDeDetalleFunciones).join("; ")));
+  return {
+    aplicar: async ({ ahora_s, db } = {}) => {
+      let nuevas: FuncionesEstacion;
+      try {
+        nuevas = await cliente.cambiarFunciones(cambio);
+      } catch (e) {
+        // No se arregla reintentando: se dice y las consignas siguen su camino.
+        if (e instanceof ErrorEstacion && e.codigo === "funcion_invalida") {
+          return rechazada(e.detalles.length > 0 ? e.detalles.map(mensajeDeDetalleFunciones).join("; ") : e.message);
+        }
+        throw e;
+      }
+      try {
+        anotarEvento(
+          estacionId,
+          {
+            tipo: "funciones",
+            gravedad: "info",
+            mensaje: `Horario de luz del perfil «${perfil.nombre}»: ${pedido} (antes, ${textoHorarioLuz(horarioDeTramo(actuales.luz))})`,
+            datos: { grupo: "luz", perfil: perfil.id, anterior: actuales.luz, nuevo: nuevas.luz },
+          },
+          ahora_s,
+          db,
+        );
+      } catch (e) {
+        // El cambio ya está en la placa: no se informa como fallo.
+        console.error(`[setops] No se ha podido anotar el cambio de la luz: ${(e as Error).message}`);
+      }
+      return { estado: "puesta", funciones: nuevas, texto: `Horario de luz: ${pedido}.` };
+    },
+  };
+}
+
+/**
+ * «luz 18 h (06:00–00:00), se apaga en 3 h 20 min»: el horario que tiene la caja y cuánto falta
+ * para el cambio. Sin cuenta atrás si ahora no la manda el horario (a mano, fuera de servicio, sin
+ * hora…). `null` si la caja no lleva luz o no se ha leído su horario.
+ */
+export function textoLuzDeCaja(
+  estado: Pick<EstadoEstacion, "actuadores"> | null | undefined,
+  funciones: Pick<FuncionesEstacion, "luz"> | null | undefined,
+  ahora_s: number,
+  zona: string,
+): string | null {
+  if (!estado || !funciones || !tieneLuz(estado)) return null;
+  const horario = horarioDeTramo(funciones.luz);
+  const texto = textoHorarioLuz(horario);
+  if (horario === "apagada") return `${texto} (${NOTA_LUZ_APAGADA})`;
+  const luces = salidasInstaladas(estado).filter((s) => s.funcion === "luz");
+  const porHorario = luces.every((s) => ["horario", "fuera_de_horario"].includes(estado.actuadores[s.id]?.motivo));
+  if (!porHorario) return texto;
+  // Con los límites reales del día, como el ciclo día y noche: vale también al cambiar la hora.
+  const t = tramoEn({ dia_desde_min: horario.encender_min, noche_desde_min: horario.apagar_min }, ahora_s, zona);
+  // En minutos enteros hacia arriba: «en 1 min», no «en 43 s».
+  return `${texto}, ${t.tramo === "dia" ? "se apaga" : "se enciende"} en ${duracion(Math.ceil((t.fin - ahora_s) / 60) * 60)}`;
+}
