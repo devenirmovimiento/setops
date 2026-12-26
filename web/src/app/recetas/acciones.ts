@@ -62,6 +62,8 @@ export interface ValoresReceta {
   descripcion: string;
   /** Tipo de cultivo de la receta (src/lib/tipo-cultivo.ts); sin él, no se toca. */
   tipo?: string;
+  /** Clave de su especie (src/lib/especies.ts); vacía, ninguna; sin ella, no se toca. */
+  especie?: string;
   fases: FaseEscrita[];
   /** Sin ninguna escrita, la receta es una lista: cada fase pasa por días a la siguiente. */
   transiciones?: TransicionEscrita[];
@@ -120,6 +122,7 @@ function leerValores(datos: FormData): ValoresReceta {
     nombre: texto(datos, "nombre"),
     descripcion: texto(datos, "descripcion"),
     tipo: datos.has("tipo") ? texto(datos, "tipo") : undefined,
+    especie: datos.has("especie") ? texto(datos, "especie") : undefined,
     fases,
     transiciones,
   };
@@ -173,6 +176,7 @@ function aDatos(v: ValoresReceta): DatosReceta {
     descripcion: v.descripcion,
     // Lo que no sea un tipo lo rechaza `validarReceta`.
     tipo: v.tipo === undefined ? undefined : (v.tipo as TipoCultivo),
+    especie: v.especie === undefined ? undefined : v.especie || null,
     fases,
     transiciones: escritas.length > 0 ? transiciones : undefined,
   };
@@ -240,6 +244,8 @@ export interface EstadoImportacion {
   ancla?: string;
   /** Insumos del archivo que no están en el inventario y quedan sin enlazar. */
   sinEnlazar?: string[];
+  /** La especie del archivo que aquí no está: la receta ha entrado sin especie. */
+  sinEspecie?: string | null;
   /** Falla porque aquí falta un perfil propio de la receta: se enlaza a importar perfiles. */
   faltaPerfil?: boolean;
 }
@@ -257,14 +263,14 @@ export async function importar(_previo: EstadoImportacion | null, datos: FormDat
     return mal(`El archivo es demasiado grande: una receta ocupa como mucho ${TAMANO_MAXIMO_ARCHIVO_RECETA / 1024} KB.`);
   }
   try {
-    const { receta, renombradaDe, sinEnlazar } = importarReceta(await archivo.text());
+    const { receta, renombradaDe, sinEnlazar, sinEspecie } = importarReceta(await archivo.text());
     revalidatePath("/recetas");
     revalidatePath("/cultivos");
     revalidatePath("/flujo");
     const nombre = renombradaDe
       ? `Receta importada como «${receta.nombre}»: ya había una que se llamaba «${renombradaDe}».`
       : `Receta «${receta.nombre}» importada.`;
-    return { ok: true, mensaje: nombre, marca: Date.now(), ancla: anclaReceta(receta.id), sinEnlazar };
+    return { ok: true, mensaje: nombre, marca: Date.now(), ancla: anclaReceta(receta.id), sinEnlazar, sinEspecie };
   } catch (e) {
     if (e instanceof RecetaInvalida) {
       return { ...mal(`No se ha importado nada. ${e.message}`), faltaPerfil: e instanceof FaltaPerfilDeReceta };

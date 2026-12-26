@@ -9,6 +9,8 @@ import type { CondicionTransicion, FaseReceta, Hito, TransicionReceta } from "./
 export interface Borrador {
   nombre: string;
   descripcion: string;
+  /** Clave de su especie (src/lib/especies.ts); `null`, ninguna. Sin ella, no se toca. */
+  especie?: string | null;
   fases: FaseReceta[];
   transiciones: TransicionReceta[];
 }
@@ -138,18 +140,14 @@ const numeroONulo = (v: unknown): number | null => (v === null || v === undefine
  * rechaza con su mensaje). Las transiciones van siempre explícitas: si son las de una lista,
  * la receta se sigue viendo como lineal.
  */
-export function datosDeBorrador(valor: unknown): {
-  nombre: string;
-  descripcion: string;
-  fases: FaseReceta[];
-  transiciones: TransicionReceta[];
-} {
+export function datosDeBorrador(valor: unknown): Borrador {
   const b = (valor && typeof valor === "object" ? valor : {}) as Record<string, unknown>;
   const fases = Array.isArray(b.fases) ? b.fases : [];
   const transiciones = Array.isArray(b.transiciones) ? b.transiciones : [];
   return {
     nombre: cadena(b.nombre),
     descripcion: cadena(b.descripcion),
+    ...(b.especie === undefined ? {} : { especie: cadena(b.especie) || null }),
     fases: fases.map((f: Record<string, unknown>) => ({
       nombre: cadena(f?.nombre),
       perfil: cadena(f?.perfil),

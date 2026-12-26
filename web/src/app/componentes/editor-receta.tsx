@@ -34,6 +34,7 @@ import { FlechasFlujo } from "./flechas-flujo";
 import { VistaPreviaReceta } from "./vista-previa-receta";
 import { Plegable } from "./plegable";
 import { Aviso } from "./aviso";
+import { OpcionesEspecie, type EspecieElegible } from "./formulario-receta";
 import { useAccionFormulario } from "./usar-accion-formulario";
 
 const sinSuscripcion = () => () => {};
@@ -57,6 +58,7 @@ export function EditorReceta({
   id,
   inicial,
   perfiles,
+  especies,
   maximoFases,
   maximoSalidas,
   diasMin,
@@ -68,6 +70,7 @@ export function EditorReceta({
   id?: number;
   inicial: Borrador;
   perfiles: { id: string; nombre: string }[];
+  especies: EspecieElegible[];
   maximoFases: number;
   maximoSalidas: number;
   diasMin: number;
@@ -174,6 +177,15 @@ export function EditorReceta({
             maxLength={300}
             autoComplete="off"
           />
+        </Campo>
+        <Campo etiqueta="Especie" ayuda="Opcional: la receta toma su tipo y se propone al empezar un cultivo de esa especie.">
+          <select
+            id={campo("especie")}
+            value={borrador.especie ?? ""}
+            onChange={(e) => cambiar({ ...borrador, especie: e.target.value || null })}
+          >
+            <OpcionesEspecie especies={especies} actual={inicial.especie ?? ""} />
+          </select>
         </Campo>
       </div>
 

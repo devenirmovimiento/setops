@@ -14,15 +14,47 @@ import { TIPOS_TAREA } from "@/lib/tareas-formato";
 import { guardar, type EstadoReceta, type TareaEscrita, type TransicionEscrita, type ValoresReceta } from "../recetas/acciones";
 import { MensajeResultado } from "./compartidos";
 import { Plegable } from "./plegable";
-import { NOMBRES_TIPO, TIPOS_CULTIVO, TIPO_POR_DEFECTO } from "@/lib/tipo-cultivo";
+import { NOMBRES_TIPO, TIPOS_CULTIVO, TIPO_POR_DEFECTO, type TipoCultivo } from "@/lib/tipo-cultivo";
 
 const TAREA_VACIA: TareaEscrita = { titulo: "", tipo: "cultivo", dia: "", repetir: "" };
 const TRANSICION_VACIA: TransicionEscrita = { desde: "", a: "", condicion: "dias", hito_tipo: "", hito_marca: "", vueltas: "", nombre: "" };
+
+/** Una especie del catálogo (de serie o propia), para elegir la de una receta. */
+export interface EspecieElegible {
+  clave: string;
+  nombre: string;
+  tipo: TipoCultivo;
+}
+
+/**
+ * Las opciones del desplegable «Especie» de una receta, por tipo. Si la que tiene (`actual`) no
+ * está en el catálogo, está en la papelera: sale también, para no quitársela al guardar otra cosa.
+ */
+export function OpcionesEspecie({ especies, actual }: { especies: EspecieElegible[]; actual: string }) {
+  return (
+    <>
+      <option value="">Ninguna</option>
+      {actual && !especies.some((e) => e.clave === actual) ? <option value={actual}>La de ahora (en la papelera)</option> : null}
+      {TIPOS_CULTIVO.filter((t) => especies.some((e) => e.tipo === t)).map((t) => (
+        <optgroup key={t} label={NOMBRES_TIPO[t].plural}>
+          {especies
+            .filter((e) => e.tipo === t)
+            .map((e) => (
+              <option key={e.clave} value={e.clave}>
+                {e.nombre}
+              </option>
+            ))}
+        </optgroup>
+      ))}
+    </>
+  );
+}
 
 export function FormularioReceta({
   id,
   valores,
   perfiles,
+  especies,
   filas,
   diasMin,
   diasMax,
@@ -33,6 +65,7 @@ export function FormularioReceta({
   id?: number;
   valores: ValoresReceta;
   perfiles: { id: string; nombre: string }[];
+  especies: EspecieElegible[];
   /** Filas de fase que se ofrecen. */
   filas: number;
   diasMin: number;
@@ -78,6 +111,11 @@ export function FormularioReceta({
                 {NOMBRES_TIPO[t].nombre}
               </option>
             ))}
+          </select>
+        </Campo>
+        <Campo etiqueta="Especie" ayuda="Opcional, del mismo tipo que la receta. Se propone al empezar un cultivo de esa especie.">
+          <select id={campo("especie")} name="especie" defaultValue={v.especie ?? ""}>
+            <OpcionesEspecie especies={especies} actual={v.especie ?? ""} />
           </select>
         </Campo>
       </div>

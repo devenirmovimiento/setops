@@ -13,7 +13,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { LONGITUD_MAXIMA, cultivosEnCurso, leerFecha, leerGramos, type CultivoConTotales } from "./cultivos";
 import { regula } from "./api-estacion/consignas";
 import { db as dbCompartida } from "./db";
-import { buscarEspecie, type Especie } from "./especies";
+import { ESPECIES, buscarEspecie, recetaDePartida, type Especie } from "./especies";
 import { listarEstaciones } from "./estaciones";
 import { etiquetaFase, previsualizar, type VistaPrevia } from "./grafo-receta";
 import { leerCantidad, textoCantidad, type UnidadInsumo } from "./inventario-formato";
@@ -49,6 +49,8 @@ export interface EstadoAsistente {
   /** Tipo de cultivo (src/lib/tipo-cultivo.ts): se elige lo primero, antes de la especie. */
   tipo: TipoCultivo;
   especie: string;
+  /** La especie escrita en «Otra» se guarda como propia al crear el cultivo, si no está ya en el catálogo. */
+  guardar_especie: boolean;
   nombre: string;
   /** `AAAA-MM-DD`. */
   inicio: string;
@@ -73,6 +75,14 @@ function uno(p: Parametros, clave: string): string {
   return typeof v === "string" ? v : Array.isArray(v) ? (v[0] ?? "") : "";
 }
 
+/**
+ * Si la especie escrita en «Otra» se guarda como propia: sí, salvo que se haya desmarcado.
+ * `marca_especie` dice que la casilla se ha visto: hasta entonces sale marcada.
+ */
+export function guardaLaEspecie(campo: (clave: string) => string): boolean {
+  return campo("guardar_especie") === "1" || campo("marca_especie") !== "1";
+}
+
 /** El estado del asistente que viene en la dirección (o en el formulario, que manda lo mismo). */
 export function leerAsistente(p: Parametros, inicioPorDefecto: string): EstadoAsistente {
   const estacion = uno(p, "estacion");
@@ -92,6 +102,7 @@ export function leerAsistente(p: Parametros, inicioPorDefecto: string): EstadoAs
     // En «Qué», las especies del catálogo son opciones (`especie`) y la de «Otra» va vacía:
     // entonces cuenta lo escrito en `especie_otra`.
     especie: uno(p, "especie") || uno(p, "especie_otra"),
+    guardar_especie: guardaLaEspecie((c) => uno(p, c)),
     nombre: uno(p, "nombre"),
     inicio: uno(p, "inicio") || inicioPorDefecto,
     receta: p.receta === undefined ? null : uno(p, "receta"),
@@ -116,7 +127,7 @@ export function leerAsistente(p: Parametros, inicioPorDefecto: string): EstadoAs
 
 /** Los campos de cada paso: los que su formulario enseña y los demás llevan ocultos. */
 const CAMPOS_PASO: Record<PasoAsistente, (clave: string) => boolean> = {
-  que: (c) => c === "tipo" || c === "especie" || c === "nombre" || c === "inicio",
+  que: (c) => c === "tipo" || c === "especie" || c === "marca_especie" || c === "guardar_especie" || c === "nombre" || c === "inicio",
   como: (c) => c === "receta",
   donde: (c) => c === "estacion",
   "con-que": (c) =>
@@ -145,6 +156,8 @@ export function camposAsistente(e: EstadoAsistente, excepto?: PasoAsistente): [s
   ];
   // El tipo solo se escribe si no es el de por defecto: sin él, se lee como seta.
   if (e.tipo !== TIPO_POR_DEFECTO) pares.unshift(["tipo", e.tipo]);
+  // La casilla de «Otra», solo si se ha desmarcado (sin nada, está marcada).
+  if (!e.guardar_especie) pares.push(["marca_especie", "1"]);
   // La receta se escribe también vacía: «sin receta» es una elección.
   if (e.receta !== null) pares.push(["receta", e.receta]);
   if (e.origen.tipo === "cultivo") {
@@ -181,8 +194,8 @@ function normal(s: string): string {
  * siguiente número de lote de los cultivos que ya empiezan así: «Gírgola, lote 3». Sin
  * especie, «Cultivo, lote N».
  */
-export function nombrePropuesto(especie: string, existentes: readonly string[]): string {
-  const delCatalogo = buscarEspecie(especie);
+export function nombrePropuesto(especie: string, existentes: readonly string[], catalogo: readonly Especie[] = ESPECIES): string {
+  const delCatalogo = buscarEspecie(especie, catalogo);
   const base = (delCatalogo?.nombre ?? especie.trim().replace(/\s+/g, " ")).slice(0, LONGITUD_MAXIMA.nombre - 10) || "Cultivo";
   const ocupados = new Set(existentes.map(normal));
   const previos = existentes.filter((n) => normal(n).startsWith(normal(base))).length;
@@ -191,31 +204,20 @@ export function nombrePropuesto(especie: string, existentes: readonly string[]):
   return `${base}, lote ${n}`;
 }
 
-/**
- * Las recetas que encajan con una especie: su receta de partida y las que usan su perfil de
- * fructificación (las propias hechas a partir de ella, normalmente). El de incubación no
- * cuenta: lo comparten casi todas.
- */
-export function recetasRecomendadas(especie: Pick<Especie, "receta" | "perfiles"> | null, recetas: readonly Receta[]): Set<string> {
-  if (!especie) return new Set();
-  const propio = especie.perfiles.fructificacion;
-  return new Set(recetas.filter((r) => r.id === especie.receta || r.fases.some((f) => f.perfil === propio)).map((r) => r.id));
-}
-
-/** Las recetas con las recomendadas para la especie delante (la de partida, la primera). */
-export function ordenarRecetas(especie: Pick<Especie, "receta" | "perfiles"> | null, recetas: readonly Receta[]): { receta: Receta; recomendada: boolean }[] {
-  const recomendadas = recetasRecomendadas(especie, recetas);
-  const peso = (r: Receta) => (r.id === especie?.receta ? 0 : recomendadas.has(r.id) ? 1 : 2);
+/** Las recetas con las de la especie (la que guarda cada una) delante, y la de partida la primera. */
+export function ordenarRecetas(especie: Pick<Especie, "clave" | "receta"> | null, recetas: readonly Receta[]): { receta: Receta; recomendada: boolean }[] {
+  const partida = recetaDePartida(especie, recetas);
+  const recomendada = (r: Receta) => especie !== null && r.especie === especie.clave;
+  const peso = (r: Receta) => (r === partida ? 0 : recomendada(r) ? 1 : 2);
   return recetas
     .map((r, i) => ({ r, i }))
     .sort((a, b) => peso(a.r) - peso(b.r) || a.i - b.i)
-    .map(({ r }) => ({ receta: r, recomendada: recomendadas.has(r.id) }));
+    .map(({ r }) => ({ receta: r, recomendada: recomendada(r) }));
 }
 
 /** La receta que se propone si aún no se ha elegido: la de partida de la especie, si existe. */
-export function recetaPropuesta(especie: string, recetas: readonly Pick<Receta, "id">[]): string {
-  const e = buscarEspecie(especie);
-  return e && recetas.some((r) => r.id === e.receta) ? e.receta : "";
+export function recetaPropuesta(especie: string, recetas: readonly Pick<Receta, "id" | "especie">[], catalogo: readonly Especie[] = ESPECIES): string {
+  return recetaDePartida(buscarEspecie(especie, catalogo), recetas)?.id ?? "";
 }
 
 // --- Cajas y consignas -----------------------------------------------------------------------

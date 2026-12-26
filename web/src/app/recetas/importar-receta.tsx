@@ -58,6 +58,12 @@ export function ImportarReceta({ maximoBytes }: { maximoBytes: number }) {
                 esta receta.
               </p>
             ) : null}
+            {resultado.sinEspecie ? (
+              <p data-sin-especie>
+                Su especie, «{resultado.sinEspecie}», no está en tu catálogo: la receta queda sin especie. Si la das de alta o
+                la importas, pónsela después editando la receta.
+              </p>
+            ) : null}
             {resultado.ancla ? (
               <p>
                 <a href={conRutaBase(`/recetas#${resultado.ancla}`)}>Ver la receta</a>
