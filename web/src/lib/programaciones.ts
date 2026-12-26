@@ -13,7 +13,8 @@
 //   tiempos máximos son salvaguardas de la caja y no se tocan.
 // - Si el perfil lleva horario de luz (src/lib/luz-caja.ts), se pone justo antes que las consignas
 //   y se reintenta con ellas. Una caja sin luz, o que no admite el horario, no falla: recibe las
-//   consignas y se dice en el detalle de la programación y en el registro.
+//   consignas y se dice en el detalle de la programación y en el registro. Su umbral de riego
+//   (src/lib/riego-caja.ts), igual.
 // - Cada aplicación deja una anotación de tipo `fase` en el diario del cultivo y un
 //   evento en la estación.
 // - Al llegar a un cambio de fase de receta (aplicado, solo anotado o fallido) se crean las
@@ -52,6 +53,7 @@ import { avisarCultivo } from "./en-vivo-servidor";
 import { buscarEstacion, clienteDe } from "./estaciones";
 import { anotarEvento, cambiosDeConsignas } from "./eventos";
 import { prepararLuz } from "./luz-caja";
+import { prepararRiego } from "./riego-caja";
 import { buscarPerfil as perfilPorId, type Perfil } from "./perfiles";
 import { etiquetaFase } from "./recetas";
 import { tareasAlEntrarEnFase } from "./tareas-receta";
@@ -238,7 +240,7 @@ export interface OpcionesPlanificador {
   timeoutMs?: number;
   /** Se llama con las consignas que quedan en uso tras aplicar un perfil (el recolector las recuerda). */
   alAplicar?: (estacionId: number, consignas: Consignas) => void;
-  /** Lo mismo con los parámetros de las funciones, tras poner el horario de luz de un perfil. */
+  /** Lo mismo con los parámetros de las funciones, tras poner el horario de luz o el umbral de riego de un perfil. */
   alPonerLuz?: (estacionId: number, funciones: FuncionesEstacion) => void;
   /** Se llama tras cada cambio de estado, para refrescar las páginas. */
   alCambiar?: (p: Programacion) => void;
@@ -416,12 +418,15 @@ export class Planificador {
       );
       const actuales = await cliente.consignas();
       const planLuz = await prepararLuz(estacion.id, cliente, perfil);
-      const ponerLuz = async () => {
+      const planRiego = await prepararRiego(estacion.id, cliente, perfil);
+      const ponerExtras = async () => {
         const luz = planLuz && (await planLuz.aplicar({ ahora_s: this.ahora(), db }));
         if (luz?.estado === "puesta") this.opciones.alPonerLuz?.(estacion.id, luz.funciones);
-        return luz;
+        const riego = planRiego && (await planRiego.aplicar({ ahora_s: this.ahora(), db }));
+        if (riego?.estado === "puesto") this.opciones.alPonerLuz?.(estacion.id, riego.funciones);
+        return { luz, riego };
       };
-      let luz: Awaited<ReturnType<typeof ponerLuz>>;
+      let extras: Awaited<ReturnType<typeof ponerExtras>>;
       let nuevas: Consignas;
       if (cicloEnPlaca(estacion)) {
         // El horario lo lleva la placa (capacidad `ciclo`): se le dejan las consignas de día
@@ -430,7 +435,7 @@ export class Planificador {
         if (!plan.ok) throw new FalloDefinitivo(`la estación no admite el perfil (${plan.detalles.map(mensajeDeDetalle).join("; ")})`);
         // Se ha podido cancelar mientras se esperaba a la estación.
         if (buscarProgramacion(p.id, db)?.estado !== "pendiente") return "canceladas";
-        luz = await ponerLuz();
+        extras = await ponerExtras();
         await plan.aplicar();
         nuevas = tramo?.tramo === "noche" && plan.noche ? plan.noche : plan.dia;
       } else {
@@ -439,13 +444,19 @@ export class Planificador {
         if (!previa.ok) throw new FalloDefinitivo(`la estación no admite el perfil (${previa.detalles.map(mensajeDeDetalle).join("; ")})`);
         // Se ha podido cancelar mientras se esperaba a la estación.
         if (buscarProgramacion(p.id, db)?.estado !== "pendiente") return "canceladas";
-        luz = await ponerLuz();
+        extras = await ponerExtras();
         nuevas = await cliente.cambiarConsignas(cambio);
       }
       const momento = this.ahora();
-      // Lo que hay que saber de la luz: que no se ha tocado y por qué.
-      const avisoLuz = luz?.estado === "sin_luz" || luz?.estado === "rechazada" ? luz.texto : "";
-      if (!cambiarEstado(p.id, "aplicada", avisoLuz, momento, db)) return "canceladas";
+      const { luz, riego } = extras;
+      // Lo que hay que saber de la luz y del riego: que no se han tocado y por qué.
+      const avisoExtras = [
+        luz?.estado === "sin_luz" || luz?.estado === "rechazada" ? luz.texto : "",
+        riego?.estado === "sin_riego" || riego?.estado === "rechazado" ? riego.texto : "",
+      ]
+        .filter(Boolean)
+        .join(" ");
+      if (!cambiarEstado(p.id, "aplicada", avisoExtras, momento, db)) return "canceladas";
       this.opciones.alAplicar?.(estacion.id, nuevas);
       fijarCiclo(estacion.id, cultivo.id, perfil, tramo, momento, db);
       const retraso = momento - p.cuando >= 120 ? ` (con ${Math.round((momento - p.cuando) / 60)} min de retraso)` : "";
@@ -459,8 +470,8 @@ export class Planificador {
         estacion.id,
         {
           tipo: "fase_programada",
-          gravedad: luz?.estado === "rechazada" ? "aviso" : "info",
-          mensaje: `Perfil programado «${perfil.nombre}» aplicado al cultivo «${cultivo.nombre}»${conTramo}${retraso}${avisoLuz ? `. ${avisoLuz}` : ""}`,
+          gravedad: luz?.estado === "rechazada" || riego?.estado === "rechazado" ? "aviso" : "info",
+          mensaje: `Perfil programado «${perfil.nombre}» aplicado al cultivo «${cultivo.nombre}»${conTramo}${retraso}${avisoExtras ? `. ${avisoExtras}` : ""}`,
           datos: {
             programacion: p.id,
             cultivo: cultivo.id,
@@ -468,6 +479,7 @@ export class Planificador {
             cuando: p.cuando,
             ...(tramo ? { tramo: tramo.tramo } : {}),
             ...(luz ? { luz: luz.estado } : {}),
+            ...(riego ? { riego: riego.estado } : {}),
             ...cambiosDeConsignas(actuales, nuevas),
           },
         },

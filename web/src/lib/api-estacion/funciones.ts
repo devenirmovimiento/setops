@@ -1,11 +1,12 @@
 // Parámetros de las funciones de la caja tal como los define docs/api.md («/api/funciones»):
 // la luz (horario, brillo, rampa y corte por temperatura), la recirculación del aire, la bomba
-// de rellenado y la potencia de cada ventilador añadido. La autoridad es el
+// de rellenado y la potencia de cada ventilador añadido (el riego, en riego.ts). La autoridad es el
 // firmware (lib/setops_core/src/funciones.cpp); esta copia la usan el simulador y la web para
 // no enviar lo que la estación va a rechazar. Si cambia un rango, cambia en los tres sitios.
 
 import { VENTILADOR_POTENCIA_MAXIMA_PCT, VENTILADOR_POTENCIA_MINIMA_PCT, VENTILADOR_POTENCIA_PASO_PCT } from "./ajustes";
 import { CONSIGNAS_DE_FABRICA, combinarYValidar } from "./consignas";
+import { aplicarRiego, validarRiego } from "./riego";
 import type { CicloPlaca, DetalleError, FuncionesEstacion, GrupoFunciones } from "./tipos";
 
 export const MINUTOS_DIA = 1440;
@@ -160,6 +161,7 @@ export function validarFunciones(f: FuncionesEstacion, maxVentilador_s?: number 
       motivo: `no puede pasar de tiempos_maximos.ventilador_s (${maxVentilador_s})`,
     });
   }
+  if (f.riego) errores.push(...validarRiego(f.riego));
   if (f.ciclo) errores.push(...validarCiclo(f.ciclo));
   return errores;
 }
@@ -247,6 +249,12 @@ export function combinarFunciones(actual: FuncionesEstacion, cuerpo: unknown, ma
           errores.push({ campo: ruta, motivo: "campo desconocido" });
         }
       }
+      continue;
+    }
+    // Solo los firmwares con la capacidad `riego` tienen el grupo.
+    if (grupo === "riego" && nuevas.riego) {
+      if (esObjeto(datos)) errores.push(...aplicarRiego(nuevas.riego, datos));
+      else errores.push({ campo: grupo, motivo: "debe ser un objeto" });
       continue;
     }
     // Solo con la capacidad `potencia_propia`: un campo por ventilador añadido.

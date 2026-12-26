@@ -143,6 +143,10 @@ constexpr const char* BH1750 = "bh1750";
 // /api/composicion, GET /api/estado y GET /api/placa, los fallos `suelo_1` y `suelo_2`, y
 // GET y PUT /api/calibracion/suelo
 constexpr const char* SUELO = "suelo";
+// Una salida de la función `riego`, el grupo `riego` de /api/funciones y de GET /api/estado,
+// `sensores.bandeja` en /api/composicion y GET /api/estado, POST /api/riego/desbloquear, los
+// motivos `regando`, `tope_diario` y `bandeja_con_agua` y los fallos `riego` y `bandeja`
+constexpr const char* RIEGO = "riego";
 }  // namespace capacidad
 
 constexpr const char* const CAPACIDADES[] = {capacidad::CONSIGNAS, capacidad::OTA,
@@ -181,7 +185,8 @@ constexpr const char* const CAPACIDADES[] = {capacidad::CONSIGNAS, capacidad::OT
                                              capacidad::LUZ_REGULABLE,
                                              capacidad::POTENCIA_PROPIA,
                                              capacidad::BH1750,
-                                             capacidad::SUELO};
+                                             capacidad::SUELO,
+                                             capacidad::RIEGO};
 
 // Rango de `referencia_ppm` en POST /api/calibracion/co2. Por debajo de 400 ppm no hay
 // aire real; por encima de 2000 ppm ya no es una referencia fiable para calibrar.
@@ -266,6 +271,9 @@ struct Entorno {
   // ya no está bloqueada y solo entonces la rearma; false si no se pudo guardar (sigue
   // bloqueada). Si la composición no tiene bomba no se llama (lo dice la instantánea).
   std::function<bool()> rearmar_rellenado;
+  // Quita el bloqueo del riego (POST /api/riego/desbloquear, que pide siempre
+  // `clave_actualizacion`): como la de rellenado, primero lo guarda.
+  std::function<bool()> desbloquear_riego;
   // Recalibra el SCD40 con esa concentración real de CO2 (ya validada). Bloquea cerca
   // de un segundo y deja el sensor sin datos hasta su siguiente medida.
   std::function<ResultadoCalibracionCo2(int referencia_ppm)> calibrar_co2;
@@ -336,8 +344,10 @@ struct Entorno {
 };
 
 // true si esa petición cambia algo en la estación y por tanto pide el token cuando lo hay.
-// `POST /api/ota`, `POST /api/prueba`, `PUT /api/manual`, `PUT /api/clave` y
-// `PUT /api/calibracion/suelo` no pasan por aquí: siempre piden la contraseña de actualización (ota.h y `Entorno::clave_actualizacion`).
+// `POST /api/ota`, `POST /api/prueba`, `PUT /api/manual`, `PUT /api/clave`,
+// `PUT /api/calibracion/suelo` y
+// `POST /api/riego/desbloquear` no pasan por aquí: siempre piden la contraseña de actualización
+// (ota.h y `Entorno::clave_actualizacion`).
 bool es_escritura(const std::string& metodo, const std::string& ruta);
 
 // El token que protege las escrituras: la contraseña de actualización si la protección

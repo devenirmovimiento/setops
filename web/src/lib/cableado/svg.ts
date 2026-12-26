@@ -303,17 +303,19 @@ function disponer(e: Esquema): { cajas: Caja[]; cables: Cable[]; alto: number; y
   // Filas de las salidas: GPIO → MOSFET → carga, de izquierda a derecha. El +5 V (o +12 V)
   // de cada carga sube a una pista sobre su fila y va a su tronco; la fuente (S) de cada
   // MOSFET baja a una pista bajo su fila y va al tronco de GND.
-  // La sonda del sustrato y las de humedad del suelo van en filas propias, las últimas: no llevan
+  // La sonda del sustrato, las de humedad del suelo y el flotador de la bandeja van en filas propias, las últimas: no llevan
   // MOSFET ni tocan los 5 V.
-  type Fila = { tipo: "salida"; salida: SalidaDeCaja } | { tipo: "sonda"; sonda: SondaDibujada };
+  type Fila = { tipo: "salida"; salida: SalidaDeCaja } | { tipo: "sonda"; sonda: SondaDibujada } | { tipo: "bandeja" };
   const filas: Fila[] = salidas.map((s) => ({ tipo: "salida", salida: s }));
   if (e.configuracion.sonda) filas.push({ tipo: "sonda", sonda: SONDA_SUSTRATO });
   for (const { id } of sondasDeSuelo(e.configuracion)) filas.push({ tipo: "sonda", sonda: sondaDeSuelo(id) });
+  if (typeof e.configuracion.bandeja === "number") filas.push({ tipo: "bandeja" });
   const H_SONDA = Y_BORNE + 2 * PASO_BORNE + 18;
   const Y_SONDA = 64; // la sonda, más abajo que la resistencia: sus cables pasan por debajo de ella
   const Y_MOSFET_PULSO = 102; // con el contacto del botón encima, el MOSFET del atomizador baja
   const altoFila = (f: Fila) => {
     if (f.tipo === "sonda") return Y_SONDA + H_SONDA;
+    if (f.tipo === "bandeja") return H_DOBLE;
     const s = f.salida;
     const conmutador = altoConmutador(s);
     if (plantillaDe(s) !== "atomizador") return conmutador;
@@ -463,6 +465,19 @@ function disponer(e: Esquema): { cajas: Caja[]; cables: Cable[]; alto: number; y
     const fin = top + altoFila(f);
     if (f.tipo === "sonda") {
       dibujarSonda(f.sonda, top);
+      return;
+    }
+    if (f.tipo === "bandeja") {
+      // El flotador de la bandeja: sus dos cables, rectos del ESP32 al contacto.
+      caja("flotador_bandeja", X_CARGA, top, W_CAJA, H_DOBLE, { c1: ["izq", Y_BORNE], c2: ["izq", Y_BORNE + PASO_BORNE] });
+      for (const [k, borneEsp] of ["bandeja", "gnd_bandeja"].entries()) {
+        const yHilo = top + Y_BORNE + PASO_BORNE * k;
+        bornesEsp[borneEsp] = ["der", yHilo - Y_SENSORES];
+        cable(`esp32.${borneEsp}`, `flotador_bandeja.c${k + 1}`, [
+          [X_SALIDA_ESP, yHilo],
+          [X_CARGA, yHilo],
+        ]);
+      }
       return;
     }
     const s = f.salida;

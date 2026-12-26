@@ -1574,6 +1574,35 @@ export const MIGRACIONES: Migracion[] = [
       ALTER TABLE lecturas_hora ADD COLUMN suelo_2_pct_n INTEGER NOT NULL DEFAULT 0;
     `,
   },
+  {
+    id: 63,
+    nombre: "umbral de riego de los perfiles",
+    sql: `
+      -- La humedad del suelo por debajo de la que riega la caja en la fase de ese perfil
+      -- (src/lib/umbral-riego.ts), en %. NULL (todos los que había): el perfil no toca el riego.
+      ALTER TABLE perfiles ADD COLUMN riego_umbral_pct INTEGER;
+    `,
+  },
+  {
+    id: 64,
+    nombre: "caudal de la bomba de riego",
+    sql: `
+      -- El caudal de consumo_salidas llegaba a 10000 ml/h, lo de un atomizador: una bomba de riego
+      -- da decenas de litros por hora. SQLite no cambia un CHECK: se rehace la tabla con las mismas
+      -- columnas y el límite nuevo; los datos se copian tal cual.
+      CREATE TABLE consumo_salidas_nueva (
+        estacion_id INTEGER NOT NULL REFERENCES estaciones(id) ON DELETE CASCADE,
+        salida TEXT NOT NULL CHECK (length(salida) BETWEEN 1 AND 32),
+        potencia_w REAL CHECK (potencia_w IS NULL OR (potencia_w > 0 AND potencia_w <= 5000)),
+        caudal_ml_h REAL CHECK (caudal_ml_h IS NULL OR (caudal_ml_h > 0 AND caudal_ml_h <= 600000)),
+        PRIMARY KEY (estacion_id, salida)
+      );
+      INSERT INTO consumo_salidas_nueva (estacion_id, salida, potencia_w, caudal_ml_h)
+        SELECT estacion_id, salida, potencia_w, caudal_ml_h FROM consumo_salidas;
+      DROP TABLE consumo_salidas;
+      ALTER TABLE consumo_salidas_nueva RENAME TO consumo_salidas;
+    `,
+  },
 ];
 
 /**

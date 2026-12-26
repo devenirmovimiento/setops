@@ -94,7 +94,10 @@ void deposito_a_json(const Instantanea& estado, JsonArray fallos) {
   fallo["sensor"] = "deposito";
   fallo["codigo"] = motivo::SIN_AGUA;
   fallo["mensaje"] =
-      "El flotador no detecta agua; los atomizadores quedan apagados hasta rellenarlo";
+      estado.hay_riego
+          ? "El flotador no detecta agua; los atomizadores y el riego quedan apagados hasta "
+            "rellenarlo"
+          : "El flotador no detecta agua; los atomizadores quedan apagados hasta rellenarlo";
   fallo["desde_s"] = estado.deposito_sin_agua_desde_s;
 }
 
@@ -157,7 +160,8 @@ void composicion_a_fallos(const Instantanea& estado, JsonArray fallos) {
   fallo["desde_s"] = 0;
 }
 
-// Sin hora, la luz queda apagada: va en `fallos` con `sensor: "hora"` si hay alguna luz montada.
+// Sin hora, la luz y el riego por horario quedan apagados: va en `fallos` con `sensor: "hora"` si
+// hay alguna luz montada o un riego en ese modo.
 void hora_a_fallos(const Instantanea& estado, JsonArray fallos) {
   if (estado.hora.valida()) return;
   bool hay_luz = false;
@@ -167,12 +171,16 @@ void hora_a_fallos(const Instantanea& estado, JsonArray fallos) {
       hay_luz = true;
     }
   }
-  if (!hay_luz) return;
+  const bool hay_riego = estado.hay_riego && estado.riego_param.modo == ModoRiego::Horario;
+  if (!hay_luz && !hay_riego) return;
   JsonObject fallo = fallos.add<JsonObject>();
   fallo["sensor"] = "hora";
   fallo["codigo"] = motivo::SIN_HORA;
   fallo["mensaje"] =
-      "La placa no tiene hora: la luz queda apagada hasta que la web se la ponga";
+      hay_luz && hay_riego
+          ? "La placa no tiene hora: la luz queda apagada y no se riega hasta que la web se la ponga"
+      : hay_luz ? "La placa no tiene hora: la luz queda apagada hasta que la web se la ponga"
+                : "La placa no tiene hora: no se riega hasta que la web se la ponga";
   fallo["desde_s"] = 0;
 }
 
@@ -229,6 +237,53 @@ void rellenado_a_fallos(const Instantanea& estado, JsonArray fallos) {
         break;
     }
     fallo["desde_s"] = estado.rellenado.bloqueada_desde_s();
+  }
+}
+
+// El riego que no puede regar: bloqueado, con el tope diario gastado o sin su sonda van con
+// `sensor: "riego"`; el agua en la bandeja, con `sensor: "bandeja"`.
+void riego_a_fallos(const Instantanea& estado, uint32_t ahora_s, JsonArray fallos) {
+  auto anadir = [&](const char* sensor, const char* codigo, const std::string& mensaje,
+                    uint32_t desde_s) {
+    JsonObject fallo = fallos.add<JsonObject>();
+    fallo["sensor"] = sensor;
+    fallo["codigo"] = codigo;
+    fallo["mensaje"] = mensaje;
+    fallo["desde_s"] = desde_s;
+  };
+  if (estado.bandeja_instalada && estado.bandeja_con_agua) {
+    anadir("bandeja", motivo::BANDEJA_CON_AGUA,
+           "Hay agua en la bandeja, o su flotador está suelto: no se riega hasta que se vacíe",
+           estado.bandeja_con_agua_desde_s);
+  }
+  if (!estado.hay_riego) return;
+  const ParamRiego& param = estado.riego_param;
+  if (estado.riego.bloqueada()) {
+    anadir("riego", motivo::SIN_EFECTO,
+           estado.riego.causa() == CausaRiego::Ilegible
+               ? "Lo guardado del riego no se entiende y, ante la duda, no se riega: comprueba la "
+                 "maceta y quita el bloqueo"
+               : "Se ha regado dos veces sin que suba la humedad del suelo: revisa el agua, el tubo "
+                 "y que la sonda esté en la maceta. No se riega hasta que quites el bloqueo",
+           estado.riego.bloqueada_desde_s());
+  }
+  if (param.modo == ModoRiego::Apagado) return;
+  if (estado.riego.tope_alcanzado(param, ahora_s)) {
+    uint32_t hace = 0;
+    const bool se_sabe = estado.riego.ultimo_hace_s(ahora_s, hace) && hace <= ahora_s;
+    anadir("riego", motivo::TOPE_DIARIO,
+           "El riego ha llegado a su tope de hoy (" + std::to_string(param.max_dia_s) +
+               " s de bomba): no vuelve a regar hasta mañana",
+           se_sabe ? ahora_s - hace : 0);
+  }
+  if (param.modo == ModoRiego::Humedad && param.sonda >= 0 && param.sonda < MAX_SONDAS_SUELO) {
+    const SondaSuelo& sonda = estado.suelo[param.sonda];
+    if (!sonda.instalada() || !sonda.calibracion().hecha()) {
+      anadir("riego", "sin_sonda",
+             std::string("El riego por humedad necesita la sonda ") + IDS_SONDAS_SUELO[param.sonda] +
+                 (sonda.instalada() ? " calibrada" : " montada") + ": hasta entonces no se riega",
+             0);
+    }
   }
 }
 
@@ -380,6 +435,13 @@ void estado_a_json(const Instantanea& estado, JsonObject destino) {
     deposito["ok"] = nullptr;
   }
 
+  // Flotador de la bandeja: solo si la caja lo lleva. `ok` es «sin agua».
+  if (estado.bandeja_instalada) {
+    JsonObject bandeja = sensores["bandeja"].to<JsonObject>();
+    bandeja["instalado"] = true;
+    bandeja["ok"] = !estado.bandeja_con_agua;
+  }
+
   // Sonda del sustrato: el grupo solo sale si la caja la lleva (ajuste `sonda_sustrato`).
   if (estado.sustrato_instalada) {
     JsonObject sustrato = sensores["sustrato"].to<JsonObject>();
@@ -513,6 +575,7 @@ void estado_a_json(const Instantanea& estado, JsonObject destino) {
   }
   hora_a_fallos(estado, fallos);
   rellenado_a_fallos(estado, fallos);
+  riego_a_fallos(estado, ahora, fallos);
   composicion_a_fallos(estado, fallos);
 
   ota_a_json(estado.ota, destino["ota"].to<JsonObject>());
@@ -525,6 +588,9 @@ void estado_a_json(const Instantanea& estado, JsonObject destino) {
   if (estado.hay_rellenado) {
     rellenado_a_json(estado.rellenado, ahora, estado.rellenado_pausa_s,
                      destino["rellenado"].to<JsonObject>());
+  }
+  if (estado.hay_riego) {
+    riego_a_json(estado.riego, estado.riego_param, ahora, destino["riego"].to<JsonObject>());
   }
   JsonObject ciclo = destino["ciclo"].to<JsonObject>();
   ciclo["activo"] = estado.ciclo_activo;

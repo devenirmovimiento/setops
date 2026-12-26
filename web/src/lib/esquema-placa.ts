@@ -50,6 +50,7 @@ const COMPONENTE_DE_SENSOR: Partial<Record<FilaSensor["id"], string>> = {
   sustrato: "sonda",
   suelo_1: "suelo_1",
   suelo_2: "suelo_2",
+  bandeja: "flotador_bandeja",
 };
 
 export interface ConfiguracionDePlaca {
@@ -126,8 +127,10 @@ export function configuracionDePlaca(datos: Pick<DatosPlaca, "placa" | "vivo" | 
   const sinScd40 = datos.sensores.find((s) => s.id === "scd40")?.instalado === false;
   // Las sondas de suelo, con el pin de la ficha: sin ella no se sabe y no se dibujan.
   const suelo = { suelo_1: ficha?.sensores.suelo_1?.pin ?? null, suelo_2: ficha?.sensores.suelo_2?.pin ?? null };
+  // Y el flotador de la bandeja del riego, igual.
+  const bandeja = ficha?.sensores.bandeja?.pin ?? null;
   return {
-    configuracion: { salidas, porPulso, flotador: instalado("deposito"), sonda: instalado("sustrato"), ...(sinScd40 ? { scd40: false } : {}), ...(suelo.suelo_1 !== null || suelo.suelo_2 !== null ? { suelo } : {}), pines },
+    configuracion: { salidas, porPulso, flotador: instalado("deposito"), sonda: instalado("sustrato"), ...(sinScd40 ? { scd40: false } : {}), ...(suelo.suelo_1 !== null || suelo.suelo_2 !== null ? { suelo } : {}), ...(bandeja !== null ? { bandeja } : {}), pines },
     supuestos,
   };
 }
@@ -255,6 +258,8 @@ export function discrepancias(datos: Pick<DatosPlaca, "estacion" | "placa" | "vi
           ? hardware("sonda-de-temperatura-del-sustrato-opcional", "«Sonda de temperatura del sustrato» en docs/hardware.md")
           : s.id === "bh1750"
           ? hardware("sensor-de-luz-bh1750-opcional", "«Sensor de luz BH1750» en docs/hardware.md")
+          : s.id === "bandeja"
+          ? hardware("riego-con-una-bomba-opcional", "«Riego con una bomba» en docs/hardware.md")
           : esSondaSuelo(s.id)
           ? hardware("sondas-de-humedad-del-suelo-opcionales", "«Sondas de humedad del suelo» en docs/hardware.md")
           : hardware("los-sensores-no-aparecen", "«Los sensores no aparecen» en docs/hardware.md"),

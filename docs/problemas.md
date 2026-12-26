@@ -23,6 +23,7 @@ curl http://setops-caja1.local/api/estado
 - [El SHT45 sale como saturado](#el-sht45-sale-como-saturado)
 - [Los atomizadores llegan a tiempo máximo una y otra vez](#los-atomizadores-llegan-a-tiempo-máximo-una-y-otra-vez)
 - [Un actuador sale como sin efecto](#un-actuador-sale-como-sin-efecto)
+- [El riego está bloqueado o no riega](#el-riego-está-bloqueado-o-no-riega)
 - [El sensor de dióxido de carbono marca valores raros](#el-sensor-de-dióxido-de-carbono-marca-valores-raros)
 - [La estación se reinicia sola](#la-estación-se-reinicia-sola)
 - [La actualización por WiFi falla](#la-actualización-por-wifi-falla)
@@ -234,6 +235,26 @@ el aire de la habitación.
 
 Origen: [api.md](api.md) («Comportamiento ante fallos»), [hardware.md](hardware.md) y
 [firmware/README.md](../firmware/README.md) («Qué hace con los actuadores»).
+
+## El riego está bloqueado o no riega
+
+**Síntoma.** La alerta «Riego bloqueado», o la tierra sigue seca y la bomba no enciende. «Ahora» dice el
+motivo en la fila «Riego».
+
+| Qué dice | Causa probable | Qué hacer |
+|---|---|---|
+| Bloqueado: ha regado dos veces sin que suba la humedad | No hay agua, el tubo está suelto, atascado o fuera de la maceta, o la sonda no está en ella | Arréglalo, prueba la bomba desde su menú tras quitar el bloqueo en **«Mantenimiento»** → «Riego», con la contraseña de actualización |
+| Bloqueado: lo guardado no se entiende | La memoria de la placa quedó a medias | Mira que la maceta no esté empapada y quita el bloqueo |
+| Tope de hoy | Ya no cabe otra dosis en el máximo de bomba del día | Vuelve solo mañana. Si pasa a menudo, la dosis es corta, la maceta drena de más o se riega fuera |
+| Agua en la bandeja | Ha rebosado, o el flotador está suelto o montado al revés (cierra **en seco**) | Vacíala; si está seca, mira el flotador con el polímetro |
+| Sin sensor | Riego por humedad con la sonda suelta, sin montar o sin calibrar | [Un sensor sale en fallo](#un-sensor-sale-en-fallo); calíbrala en «Mantenimiento» |
+| Sin hora | Riego por horario y la placa se ha reiniciado sin la web en marcha | Enciende la web: le pone la hora sola |
+
+**Sigue saliendo agua con la bomba parada.** Es un sifón, no la placa: el depósito está más alto que la
+salida del tubo. Bájalo o pon un corte de sifón.
+
+Origen: [api.md](api.md) («Riego», en «Comportamiento ante fallos») y [hardware.md](hardware.md)
+(«Riego con una bomba»).
 
 ## El sensor de dióxido de carbono marca valores raros
 

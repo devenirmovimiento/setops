@@ -80,7 +80,8 @@ export function SeccionConsumo({ ctx, datos }: { ctx: ContextoPanel; datos: Dato
         <Ayuda>
           Lo que gasta cada salida encendida, para estimar la energía y el agua en la actividad de la caja (histórico,
           explorador de gráficas e informe semanal). Mira la etiqueta o la hoja del fabricante; el caudal de un
-          atomizador se mide con lo que baja el depósito en una hora encendido. El ventilador, a plena potencia: con
+          atomizador se mide con lo que baja el depósito en una hora encendido, y el de la bomba de riego, en ml por minuto, con lo que echa en un vaso.
+          El ventilador, a plena potencia: con
           PWM se cuenta la parte que gira. Vacío: sin estimar. Lo guarda la web, no la placa.
         </Ayuda>
       }

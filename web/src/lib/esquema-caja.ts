@@ -52,12 +52,14 @@ const ZONAS: Record<Clase, { eje: "x" | "y"; desde: number; hasta: number; fijo:
   calentador: { eje: "x", desde: CAJA.x + 200, hasta: CAJA.x + CAJA.ancho - 12, fijo: CAJA.y + CAJA.alto - 32 },
   // Fuera, a la izquierda del depósito: lo rellena por un tubo.
   bomba: { eje: "y", desde: CAJA.y + 150, hasta: CAJA.y + 200, fijo: 30 },
+  // Fuera, a la izquierda, por encima de la de rellenado: riega el sustrato por un tubo.
+  riego: { eje: "y", desde: CAJA.y + 89, hasta: CAJA.y + 119, fijo: 30 },
   // Lo que la web no sabe qué es: fuera, a la derecha, abajo.
   otro: { eje: "y", desde: CAJA.y + 150, hasta: CAJA.y + 220, fijo: 370 },
 };
 
 /** Orden de las clases en el texto: como se leen en la caja, del agua al aire. */
-const ORDEN_CLASES: readonly Clase[] = ["atomizador", "ventilador", "calentador", "luz", "recirculacion", "bomba", "otro"];
+const ORDEN_CLASES: readonly Clase[] = ["atomizador", "ventilador", "calentador", "luz", "recirculacion", "bomba", "riego", "otro"];
 
 /** Una salida tal como la sabe quien pinta el esquema. */
 export interface SalidaEsquema {
@@ -111,7 +113,7 @@ export interface SensorEsquema {
 export interface EsquemaCaja {
   piezas: PiezaEsquema[];
   sensores: SensorEsquema[];
-  /** El depósito: se dibuja si hay atomizadores, bomba o flotador. */
+  /** El depósito: se dibuja si hay atomizadores, bomba (de rellenado o de riego) o flotador. */
   deposito: { conFlotador: boolean; agua: boolean | null; texto: string } | null;
   /** Va en vivo (con estados) o es el dibujo de lo montado. */
   enVivo: boolean;
@@ -128,6 +130,7 @@ const NOMBRE_CLASE: Record<Clase, [string, string]> = {
   luz: ["luz", "luces"],
   recirculacion: ["ventilador interior", "ventiladores interiores"],
   bomba: ["bomba de rellenado", "bombas de rellenado"],
+  riego: ["bomba de riego", "bombas de riego"],
   otro: ["otra salida", "otras salidas"],
 };
 
@@ -213,7 +216,7 @@ export function esquemaCaja(salidas: readonly SalidaEsquema[], sensores: Sensore
 
   const conFlotador = sensores.deposito !== undefined;
   const agua = sensores.deposito?.agua ?? null;
-  const conDeposito = conFlotador || porClase.has("atomizador") || porClase.has("bomba");
+  const conDeposito = conFlotador || porClase.has("atomizador") || porClase.has("bomba") || porClase.has("riego");
   const deposito = conDeposito
     ? {
         conFlotador,
@@ -237,7 +240,7 @@ export function esquemaCaja(salidas: readonly SalidaEsquema[], sensores: Sensore
           ORDEN_CLASES.flatMap((c) => {
             const n = porClase.get(c)?.length ?? 0;
             if (n === 0) return [];
-            return [n === 1 ? `${c === "luz" || c === "bomba" || c === "otro" ? "una" : "un"} ${NOMBRE_CLASE[c][0]}` : `${n} ${NOMBRE_CLASE[c][1]}`];
+            return [n === 1 ? `${c === "luz" || c === "bomba" || c === "riego" || c === "otro" ? "una" : "un"} ${NOMBRE_CLASE[c][0]}` : `${n} ${NOMBRE_CLASE[c][1]}`];
           }),
         )}`;
   const partesSensores = [...dibujados.map((s) => s.texto), ...(deposito ? [deposito.texto] : [])];

@@ -12,6 +12,7 @@ import { regula } from "./api-estacion/consignas";
 import { textoMinuto } from "./api-estacion/funciones";
 import type { Estacion } from "./estaciones";
 import { formatoFecha } from "./fechas";
+import { resumenRiego } from "./funciones-formulario";
 import { llevaCo2 } from "./piezas-caja";
 import type { FilaSalida, FilaSensor } from "./placas";
 import type { IdSeccionEstacion } from "./secciones-estacion";
@@ -73,8 +74,9 @@ function resumenFunciones({ estacion, funciones }: DatosResumen): string {
   const luz = tiene(estacion, CAPACIDADES.luz);
   const aire = tiene(estacion, CAPACIDADES.recirculacion);
   const bomba = tiene(estacion, CAPACIDADES.rellenado);
+  const riego = tiene(estacion, CAPACIDADES.riego);
   if (!funciones) {
-    return enumerar([luz ? "horario de la luz" : null, aire ? "recirculación" : null, bomba ? "bomba de rellenado" : null].filter((x): x is string => x !== null));
+    return enumerar([luz ? "horario de la luz" : null, aire ? "recirculación" : null, bomba ? "bomba de rellenado" : null, riego ? "riego" : null].filter((x): x is string => x !== null));
   }
   const partes: string[] = [];
   if (luz) partes.push(`luz de ${textoMinuto(funciones.luz.encender_min)} a ${textoMinuto(funciones.luz.apagar_min)}${funciones.luz.brillo_pct !== undefined && funciones.luz.brillo_pct < 100 ? ` al ${funciones.luz.brillo_pct} %` : ""}`);
@@ -83,6 +85,8 @@ function resumenFunciones({ estacion, funciones }: DatosResumen): string {
     const n = funciones.rellenado.rellenados_dia_max;
     partes.push(`bomba hasta ${n} ${n === 1 ? "llenado" : "llenados"} al día`);
   }
+  // El riego viene apagado en todas: solo se cuenta el que está puesto.
+  if (riego && funciones.riego && funciones.riego.modo !== "apagado") partes.push(`riego ${resumenRiego(funciones.riego)}`);
   return partes.join(" · ");
 }
 

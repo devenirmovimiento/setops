@@ -12,7 +12,6 @@ import { redirect } from "next/navigation";
 import { ponerAviso } from "@/lib/aviso-servidor";
 import { leerPerfilDeFormulario, mensajeDeDetalle } from "@/lib/consignas-formulario";
 import { textoConsignas } from "@/app/componentes/ciclo-dia-noche";
-import { textoHorarioLuz } from "@/lib/horario-luz";
 import { PerfilInvalido, actualizarPerfil, crearPerfil, textoHora, type Perfil } from "@/lib/perfiles";
 import {
   FORMATO_ARCHIVO_PERFILES,
@@ -27,6 +26,7 @@ import {
 } from "@/lib/perfiles-archivo";
 import { borrarPerfilSinUso, usosDePerfil } from "@/lib/perfiles-usos";
 import { exigirSesion } from "@/lib/sesion-servidor";
+import { extrasDePerfil } from "@/lib/umbral-riego";
 import { anclaPerfil } from "./ancla";
 
 /** Lo que se escribió en el formulario, tal cual: campo → texto. */
@@ -89,7 +89,7 @@ export async function guardarPerfilDePagina(_previo: EstadoPerfil | null, datos:
 
   let perfil: Perfil;
   try {
-    const entrada = { nombre: texto(datos, "nombre"), descripcion: texto(datos, "descripcion"), consignas: leido.consignas, noche: leido.noche, luz: leido.luz };
+    const entrada = { nombre: texto(datos, "nombre"), descripcion: texto(datos, "descripcion"), consignas: leido.consignas, noche: leido.noche, luz: leido.luz, riego_umbral_pct: leido.riego_umbral_pct };
     perfil = id === null ? crearPerfil(entrada) : actualizarPerfil(id, entrada);
   } catch (e) {
     if (e instanceof PerfilInvalido) return fallo(e.message, comoErrores(e.detalles));
@@ -130,8 +130,8 @@ export interface PerfilRevisado {
   valores: string;
   /** Su variante de noche en una línea, o `null` si no trae. */
   noche: string | null;
-  /** Su horario de luz, o `null` si no la toca. */
-  luz: string | null;
+  /** Su horario de luz y su umbral de riego; vacío si no los toca. */
+  extras: string;
   situacion: SituacionPerfil;
   /** `igual`: el de aquí que ya tiene esos valores. `choque`: el que se llama igual. */
   existente: string | null;
@@ -189,7 +189,7 @@ export async function importarPaquete(_previo: EstadoPaquete | null, datos: Form
           descripcion: p.perfil.descripcion,
           valores: textoConsignas(p.perfil.consignas),
           noche: textoNoche(p.perfil),
-          luz: p.perfil.luz ? textoHorarioLuz(p.perfil.luz) : null,
+          extras: extrasDePerfil(p.perfil),
           situacion: p.situacion,
           existente: p.existente?.nombre ?? null,
           nombreCopia: p.nombreCopia,

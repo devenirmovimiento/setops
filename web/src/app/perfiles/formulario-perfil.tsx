@@ -21,6 +21,7 @@ import {
 import { AYUDAS_FUNCIONES } from "@/lib/funciones-formulario";
 import { MODOS_LUZ, NOTA_LUZ_APAGADA } from "@/lib/horario-luz";
 import { LONGITUD_MAXIMA_DESCRIPCION, LONGITUD_MAXIMA_NOMBRE } from "@/lib/perfiles-limites";
+import { AYUDA_UMBRAL_RIEGO, CAMPO_UMBRAL_RIEGO } from "@/lib/umbral-riego";
 import { AyudaTermino } from "../componentes/ayuda-termino";
 import { Aviso } from "../componentes/aviso";
 import { Boton } from "../componentes/boton";
@@ -182,6 +183,21 @@ export function FormularioPerfil({
             </Campo>
             <Campo etiqueta="Apaga a las" ayuda={AYUDAS_FUNCIONES.luz} error={error("luz.apagar_min")}>
               <input id={`${sufijo}-luz-apagar`} name="luz.apagar_min" type="time" step={60} defaultValue={v["luz.apagar_min"] ?? ""} />
+            </Campo>
+          </div>
+        </fieldset>
+
+        <fieldset data-grupo="riego">
+          <legend>Riego</legend>
+          <div className="campos">
+            <Campo etiqueta="Riega por debajo de" unidad="%" ayuda={AYUDA_UMBRAL_RIEGO} error={error(CAMPO_UMBRAL_RIEGO)}>
+              <input
+                id={`${sufijo}-riego-umbral`}
+                name={CAMPO_UMBRAL_RIEGO}
+                inputMode="numeric"
+                autoComplete="off"
+                defaultValue={v[CAMPO_UMBRAL_RIEGO] ?? ""}
+              />
             </Campo>
           </div>
         </fieldset>

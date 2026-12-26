@@ -145,7 +145,7 @@ export function BloqueEsquema({ datos, vista, zona }: { datos: DatosPlaca; vista
           ) : null}
           {sinDibujar.length > 0 ? (
             <p className="meta" data-sin-dibujar>
-              No se dibuja {sinDibujar.join(", ")}: la placa no dice en qué pin va.
+              No se dibuja {sinDibujar.join(", ")}: aquí van solo las cuatro salidas de siempre. El de las añadidas, en «Armado».
             </p>
           ) : null}
           <EsquemaEnlazado

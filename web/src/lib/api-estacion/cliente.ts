@@ -6,7 +6,8 @@ import { leerSalidasActivasBajo } from "./ajustes";
 import { esConmutador, idSalidaValido } from "./composicion";
 import { combinarYValidar, parteDeLaCaja } from "./consignas";
 import { CAMPOS_HISTORIAL } from "./historial";
-import { IDS_SONDAS_SUELO, type CalibracionSuelo, type CalibracionesSuelo, type IdSondaSuelo } from "./suelo";
+import { MODOS_RIEGO } from "./riego";
+import { IDS_SONDAS_SUELO, esSondaSuelo, type CalibracionSuelo, type CalibracionesSuelo, type IdSondaSuelo } from "./suelo";
 import { leerRespuestaClave, type RespuestaClave } from "./clave";
 import { esModoManual } from "./manual";
 import { mensajeConNvs } from "./nvs";
@@ -41,6 +42,9 @@ import {
   type HistorialEstacion,
   type HoraPlaca,
   type EstadoRellenado,
+  type EstadoRiego,
+  type NivelBandeja,
+  type ParamRiego,
   type PeticionHora,
   type InfoEstacion,
   type InfoOta,
@@ -346,6 +350,23 @@ function leerRellenado(r: Record<string, unknown>, ruta: string): EstadoRellenad
   };
 }
 
+function leerRiego(r: Record<string, unknown>, ruta: string): EstadoRiego {
+  const causa = campo(r, "causa", ruta);
+  if (causa !== null && typeof causa !== "string") throw new CampoInvalido(`${ruta}causa no es un texto ni null`);
+  return {
+    estado: texto(r, "estado", ruta),
+    modo: texto(r, "modo", ruta),
+    causa,
+    regando_s: numero(r, "regando_s", ruta),
+    segundos_hoy: numero(r, "segundos_hoy", ruta),
+    max_dia_s: numero(r, "max_dia_s", ruta),
+    tope_diario: booleano(r, "tope_diario", ruta),
+    espera_s: numero(r, "espera_s", ruta),
+    ultimo_hace_s: numeroONulo(r, "ultimo_hace_s", ruta),
+    riegos_sin_subida: numero(r, "riegos_sin_subida", ruta),
+  };
+}
+
 /** Valida `/api/estado` y devuelve solo los campos que conoce la web, con sus tipos. */
 export function comprobarEstado(v: unknown): EstadoEstacion {
   return validar("/api/estado", () => {
@@ -463,6 +484,15 @@ export function comprobarEstado(v: unknown): EstadoEstacion {
       };
     }
 
+    // Opcional: solo con la capacidad `riego` y el flotador de la bandeja montado.
+    let bandeja: NivelBandeja | undefined;
+    if ("bandeja" in sensores && sensores.bandeja !== null) {
+      const b = objeto(sensores, "bandeja", "sensores.");
+      const ok = campo(b, "ok", "sensores.bandeja.");
+      if (ok !== null && typeof ok !== "boolean") throw new CampoInvalido("sensores.bandeja.ok no es true, false ni null");
+      bandeja = { instalado: booleano(b, "instalado", "sensores.bandeja."), ok };
+    }
+
     // Opcional: solo lo mandan los firmwares con la capacidad `prueba`.
     const prueba = "prueba" in v && v.prueba !== null ? leerPrueba(objeto(v, "prueba"), "prueba.") : undefined;
 
@@ -470,6 +500,8 @@ export function comprobarEstado(v: unknown): EstadoEstacion {
     // los que tienen una bomba montada. Se leen por estar, no por la capacidad.
     const hora = "hora" in v && v.hora !== null ? leerHora(objeto(v, "hora"), "hora.") : undefined;
     const rellenado = "rellenado" in v && v.rellenado !== null ? leerRellenado(objeto(v, "rellenado"), "rellenado.") : undefined;
+    // Opcional: solo con la capacidad `riego` y una salida de riego montada.
+    const riego = "riego" in v && v.riego !== null ? leerRiego(objeto(v, "riego"), "riego.") : undefined;
     // Opcional: solo lo mandan los firmwares con la capacidad `manual`.
     const manual = "manual" in v && v.manual !== null ? leerManual(objeto(v, "manual"), "manual.") : undefined;
     // Opcional: solo lo mandan los firmwares con la capacidad `autoajuste_rafaga`.
@@ -520,6 +552,7 @@ export function comprobarEstado(v: unknown): EstadoEstacion {
         ...(sustrato ? { sustrato } : {}),
         ...(bh1750 ? { bh1750 } : {}),
         ...suelo,
+        ...(bandeja ? { bandeja } : {}),
       },
       control: {
         temperatura_c: numeroONulo(control, "temperatura_c", "control."),
@@ -535,6 +568,7 @@ export function comprobarEstado(v: unknown): EstadoEstacion {
       ...("fuera_de_servicio" in v ? { fuera_de_servicio: booleano(v, "fuera_de_servicio") } : {}),
       ...(hora ? { hora } : {}),
       ...(rellenado ? { rellenado } : {}),
+      ...(riego ? { riego } : {}),
       ...(manual ? { manual } : {}),
       ...(autoajuste ? { autoajuste } : {}),
       ...(ciclo ? { ciclo } : {}),
@@ -564,6 +598,33 @@ export function comprobarRellenado(v: unknown): EstadoRellenado {
     if (!esObjeto(v)) throw new CampoInvalido("no es un objeto");
     return leerRellenado(v, "");
   });
+}
+
+/** Valida la respuesta de `POST /api/riego/desbloquear`. */
+export function comprobarRiego(v: unknown): EstadoRiego {
+  return validar("/api/riego/desbloquear", () => {
+    if (!esObjeto(v)) throw new CampoInvalido("no es un objeto");
+    return leerRiego(v, "");
+  });
+}
+
+/** El grupo `riego` de `/api/funciones`. */
+function leerParamRiego(r: Record<string, unknown>): ParamRiego {
+  const modo = MODOS_RIEGO.find((m) => m === r.modo);
+  if (!modo) throw new CampoInvalido("riego.modo no es apagado, humedad ni horario");
+  const sonda = texto(r, "sonda", "riego.");
+  if (!esSondaSuelo(sonda)) throw new CampoInvalido("riego.sonda no es suelo_1 ni suelo_2");
+  const horas = campo(r, "horas_min", "riego.");
+  if (!Array.isArray(horas) || horas.some((h) => typeof h !== "number")) throw new CampoInvalido("riego.horas_min no es una lista de números");
+  return {
+    modo,
+    sonda,
+    umbral_pct: numero(r, "umbral_pct", "riego."),
+    dosis_s: numero(r, "dosis_s", "riego."),
+    pausa_s: numero(r, "pausa_s", "riego."),
+    max_dia_s: numero(r, "max_dia_s", "riego."),
+    horas_min: horas as number[],
+  };
 }
 
 /** Valida `GET /api/funciones` (y la respuesta del `PUT`); ignora grupos y campos que no conoce. */
@@ -617,6 +678,8 @@ export function comprobarFunciones(v: unknown): FuncionesEstacion {
         pausa_s: numero(b, "pausa_s", "rellenado."),
         rellenados_dia_max: numero(b, "rellenados_dia_max", "rellenado."),
       },
+      // Opcional: solo con la capacidad `riego`.
+      ...("riego" in v && v.riego !== null ? { riego: leerParamRiego(objeto(v, "riego")) } : {}),
       ...(ciclo ? { ciclo } : {}),
       ...(potencias ? { potencias } : {}),
     };
@@ -1052,6 +1115,14 @@ export function comprobarComposicion(v: unknown): ComposicionEstacion {
             return [id, { pin: s.pin === null ? null : pin(s, "pin", `sensores.${id}.`) }];
           }),
         ),
+        // Opcional: solo con la capacidad `riego`; `null`, la caja no lo lleva.
+        ...("bandeja" in sensores
+          ? {
+              bandeja: ((b) => ({ pin: b.pin === null ? null : pin(b, "pin", "sensores.bandeja.") }))(
+                objeto(sensores, "bandeja", "sensores."),
+              ),
+            }
+          : {}),
       };
     }
     if ("i2c" in v) {
@@ -1565,6 +1636,18 @@ export class ClienteEstacion {
       throw new ErrorEstacion("api_incompatible", `No se le envían cambios: ${motivoIncompatible(this.versionApi!)}`);
     }
     return comprobarRellenado(await this.peticion("POST", "/api/rellenado/rearmar", {}));
+  }
+
+  /**
+   * `POST /api/riego/desbloquear` (capacidad `riego`): quita el bloqueo del riego. Pide siempre la
+   * contraseña de actualización (`clave`); falla con `riego_protegido` (403) si la estación no
+   * tiene ninguna y con `sin_riego` (409) si la caja no tiene riego montado.
+   */
+  async desbloquearRiego(clave: string): Promise<EstadoRiego> {
+    if (!apiCompatible(this.versionApi)) {
+      throw new ErrorEstacion("api_incompatible", `No se le envían cambios: ${motivoIncompatible(this.versionApi!)}`);
+    }
+    return comprobarRiego(await this.peticion("POST", "/api/riego/desbloquear", {}, clave));
   }
 
   /**

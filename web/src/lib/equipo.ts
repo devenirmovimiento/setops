@@ -99,6 +99,8 @@ export function montajeDe(estacionId: number, opcionales: Opcionales = {}, db: D
   }
   // Las sondas de humedad del suelo, por su pin en la composición.
   for (const id of IDS_SONDAS_SUELO) if (typeof foto[id]?.pin === "number") sumar(claveDePieza("sonda-suelo"));
+  // Y el flotador de la bandeja del riego.
+  if (typeof foto.bandeja?.pin === "number") sumar(claveDePieza("flotador-bandeja"));
   for (const p of piezas) {
     if (p.rol === "sensor" || p.pieza === null || !piezaCatalogo(p.pieza)) continue;
     if (foto[p.elemento]?.instalada === false) continue;

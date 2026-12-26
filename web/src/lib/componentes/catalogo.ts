@@ -299,7 +299,24 @@ export const PIEZAS_CARGA: readonly PiezaCarga[] = [
     notas: [
       "Exige el flotador del depósito: es lo que la para. Pon además un rebosadero y, mejor, un segundo flotador de seguridad.",
       "Diodo en antiparalelo: es un motor.",
-      "Es lo único que puede inundar: la placa la bloquea si agota su tiempo sin que suba el nivel, hasta que alguien la rearme.",
+      "Puede inundar: la placa la bloquea si agota su tiempo sin que suba el nivel, hasta que alguien la rearme.",
+    ],
+  },
+  {
+    id: "bomba-riego-5v",
+    nombre: "Bomba de riego de 5 V",
+    resumen: "Bomba pequeña que lleva agua del depósito a la maceta, por la humedad del suelo o por horario",
+    funcion: "riego",
+    tension_v: 5,
+    corriente_ma: [100, 300],
+    diodo: true,
+    pwm: false,
+    pines: "salida",
+    notas: [
+      "Válvula antirretorno en el tubo y un corte de sifón: la salida, por encima del nivel del depósito, o un agujero de aire en el punto más alto. Si no, el agua sigue saliendo con la bomba parada.",
+      "Bandeja bajo la maceta con sitio para la dosis entera; mejor, con su flotador: con agua en la bandeja no se riega.",
+      "Diodo en antiparalelo: es un motor.",
+      "Una sola por caja. La placa limita cada riego (120 s como mucho), la pausa entre riegos y el total del día, y la bloquea si dos riegos seguidos no mojan la tierra.",
     ],
   },
 ];
@@ -309,7 +326,7 @@ export const PIEZAS_CARGA: readonly PiezaCarga[] = [
 // ---------------------------------------------------------------------------------------------
 
 /** El sensor de la estación al que corresponde (los de `GET /api/placa`). */
-export type ElementoSensor = "sht45" | "scd40" | "deposito" | "sustrato" | "suelo";
+export type ElementoSensor = "sht45" | "scd40" | "deposito" | "sustrato" | "suelo" | "bandeja";
 
 export interface PiezaSensor {
   id: string;
@@ -385,7 +402,7 @@ export const PIEZAS_SENSOR: readonly PiezaSensor[] = [
   {
     id: "sonda-suelo",
     nombre: "Sonda capacitiva de humedad del suelo",
-    resumen: "Humedad de la tierra, en % de su calibración; solo informa",
+    resumen: "Humedad de la tierra, en % de su calibración; con ella riega la caja que lleva bomba de riego",
     elemento: "suelo",
     tension_v: 3.3,
     corriente_ma: [5, 10],
@@ -395,6 +412,20 @@ export const PIEZAS_SENSOR: readonly PiezaSensor[] = [
       "Capacitiva, no resistiva: las de dos púas de metal desnudo se corroen en semanas y sueltan metal en la tierra.",
       "Clávala solo hasta la línea; sella con barniz o termorretráctil los cantos y la electrónica, que no aguantan el agua.",
       "Calíbrala al montarla y al cambiarla, en «Mantenimiento» → «Humedad del suelo».",
+    ],
+  },
+  {
+    id: "flotador-bandeja",
+    nombre: "Flotador de la bandeja del riego",
+    resumen: "Contacto libre de tensión que dice si hay agua en la bandeja de la maceta: con agua no se riega",
+    elemento: "bandeja",
+    tension_v: 3.3,
+    corriente_ma: [0, 0],
+    pines: "entrada",
+    notas: [
+      "Un cable a su GPIO y el otro a GND. Nada a los 5 V de las cargas.",
+      "Al revés que el del depósito: cerrado con la bandeja seca y abierto con agua (dale la vuelta a la boya si no). Un cable roto se lee «con agua» y no se riega.",
+      "Declara su GPIO en «Placa y composición», «Pines de los sensores».",
     ],
   },
 ];

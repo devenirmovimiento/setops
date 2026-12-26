@@ -27,7 +27,8 @@ import {
 } from "@/lib/editor-receta";
 import { aristasDeReceta, colocarGrafo, condicionPorDefectoTexto, previsualizar, problemasReceta, type Problema } from "@/lib/grafo-receta";
 import type { CondicionTransicion, TipoHito } from "@/lib/recetas";
-import { nombreConLuz, textoHorarioLuz, type HorarioLuz } from "@/lib/horario-luz";
+import type { HorarioLuz } from "@/lib/horario-luz";
+import { extrasDePerfil, nombreConExtras } from "@/lib/umbral-riego";
 import { CLASES_FASE, OPCIONES_CLASE, type ClaseFase } from "@/lib/clase-fase";
 import { TIPO_POR_DEFECTO, otraTanda, vocabulario, type TipoCultivo } from "@/lib/tipo-cultivo";
 import { instanteLocal } from "@/lib/zona-horaria";
@@ -75,7 +76,7 @@ export function EditorReceta({
   inicial: Borrador;
   /** Tipo de cultivo de la receta: con él se propone la clase de una fase nueva. */
   tipo?: TipoCultivo;
-  perfiles: { id: string; nombre: string; luz?: HorarioLuz | null }[];
+  perfiles: { id: string; nombre: string; luz?: HorarioLuz | null; riego_umbral_pct?: number | null }[];
   especies: EspecieElegible[];
   maximoFases: number;
   maximoSalidas: number;
@@ -149,10 +150,10 @@ export function EditorReceta({
   const { fases, transiciones } = borrador;
   const nombreDe = (i: number) => fases[i]?.nombre.trim() || `Fase ${i + 1}`;
   const perfilDe = (perfil: string) => perfiles.find((p) => p.id === perfil);
-  /** Las horas de luz de una fase: las de su perfil. */
-  const luzDe = (perfil: string) => {
-    const luz = perfilDe(perfil)?.luz;
-    return luz ? ` · ${textoHorarioLuz(luz)}` : "";
+  /** Las horas de luz y el umbral de riego de una fase: los de su perfil. */
+  const extrasDe = (perfil: string) => {
+    const extras = extrasDePerfil(perfilDe(perfil));
+    return extras ? ` · ${extras}` : "";
   };
   const colocacion = colocarGrafo(fases.length, transiciones);
   const aristas = aristasDeReceta(fases, transiciones, colocacion);
@@ -280,7 +281,7 @@ export function EditorReceta({
                 </Boton>
                 <span className="meta">
                   {f.dias === null ? "sin duración" : f.dias === 1 ? "1 día" : `${f.dias} días`} · perfil «
-                  {perfilDe(f.perfil)?.nombre ?? "elige uno"}»{luzDe(f.perfil)}
+                  {perfilDe(f.perfil)?.nombre ?? "elige uno"}»{extrasDe(f.perfil)}
                 </span>
                 {i === 0 ? <span className="meta">Empieza aquí</span> : null}
                 {suyos.map((p, j) => (
@@ -333,7 +334,7 @@ export function EditorReceta({
                 <option value="">Elige uno</option>
                 {perfiles.map((p) => (
                   <option key={p.id} value={p.id}>
-                    {nombreConLuz(p)}
+                    {nombreConExtras(p)}
                   </option>
                 ))}
               </select>

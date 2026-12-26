@@ -214,6 +214,8 @@ export interface ValoresCompletos {
   scl: number;
   /** El GPIO de cada sonda de humedad del suelo; `null`, no la lleva. Sin la capacidad `suelo`, falta. */
   suelo?: PinesSuelo;
+  /** El GPIO del flotador de la bandeja del riego; `null`, no lo lleva. Sin la capacidad `riego`, falta. */
+  bandeja?: number | null;
   nueva: ValorSalidaNueva;
   /**
    * La estación deja declarar piezas que no lleva (capacidad `piezas_ausentes`): cada una de
@@ -276,6 +278,7 @@ export function valoresCompletosDesde(c: ComposicionEstacion, piezas: readonly P
     sda: m.sda,
     scl: m.scl,
     ...(m.suelo ? { suelo: { ...m.suelo } } : {}),
+    ...(m.bandeja !== undefined ? { bandeja: m.bandeja } : {}),
     nueva: { ...NUEVA_VACIA },
     ausentes: m.piezasAusentes === true,
     scd40: llevaScd40(m),
@@ -324,6 +327,7 @@ export function modeloDeValores(v: ValoresCompletos): ModeloComposicion {
     scl: v.scl,
     ...(v.ausentes ? { piezasAusentes: true, scd40Instalado: v.scd40 } : {}),
     ...(v.suelo ? { suelo: { ...v.suelo } } : {}),
+    ...(v.bandeja !== undefined ? { bandeja: v.bandeja } : {}),
   };
 }
 
@@ -334,6 +338,11 @@ export function modeloDeValores(v: ValoresCompletos): ModeloComposicion {
  */
 export function salidaAusente(v: Pick<ValoresCompletos, "ausentes">, s: Pick<ValorSalidaCompleta, "fija" | "instalada">): boolean {
   return v.ausentes && s.fija && !s.instalada;
+}
+
+/** La caja, tal como se está editando, lleva bomba de riego (montada, o la que se está añadiendo). */
+export function valoresConRiego(v: ValoresCompletos): boolean {
+  return v.salidas.some((s) => s.funcion === "riego" && s.instalada && !s.quitar) || (v.nueva.id.trim() !== "" && v.nueva.funcion === "riego");
 }
 
 /** Lo que la web guarda de cada salida que queda: su carga y la pieza de su conmutador. */
@@ -361,6 +370,8 @@ export function alcanceDe(
     ...(caps.includes(CAPACIDADES.luz_regulable) || c?.salidas?.ventilador?.pide_pwm !== undefined ? { regulables: true } : {}),
     // Los pines de las sondas de suelo los trae la propia composición, aunque no lleve ninguna.
     ...(c?.sensores?.suelo_1 !== undefined ? { suelo: true } : {}),
+    // Y el del flotador de la bandeja, igual.
+    ...(c?.sensores?.bandeja !== undefined ? { riego: true } : {}),
     // La bomba de rellenado exige el flotador: solo se comprueba si se sabe el ajuste.
     ...(depositoSensor !== undefined ? { depositoSensor } : {}),
   };
@@ -435,7 +446,7 @@ export interface FormularioCompletoLeido {
  * lo que no venga se queda como está. Por salida, `conmutador_<id>` y `bajo_<id>` (como el
  * formulario de antes) y, si vienen, `pieza_<id>`, `carga_<id>`, `modelo_<id>`, `pin_<id>`,
  * `pulso_<id>` (vacío = sin pulso), `instalada_<id>` y `quitar_<id>`; `pin_deposito`,
- * `pin_sustrato`, `pin_sda`, `pin_scl`, `pin_suelo_1` y `pin_suelo_2` (vacío = no la lleva); y la nueva en `nueva_id`, `nueva_funcion`,
+ * `pin_sustrato`, `pin_sda`, `pin_scl`, `pin_suelo_1`, `pin_suelo_2` y `pin_bandeja` (vacío = no la lleva); y la nueva en `nueva_id`, `nueva_funcion`,
  * `nueva_pin`, `nueva_carga`, `nueva_pieza` y `nueva_conmutador`. `null` si un conmutador no
  * es de los conocidos. `pide_pwm_<id>` y `calienta_<id>` (y `nueva_pide_pwm` y
  * `nueva_calienta`) se leen solo si viene su `hay_…`.
@@ -511,6 +522,9 @@ export function leerFormularioCompleto(datos: FormData, actual: ModeloComposicio
           }
         : {}),
       ...(actual.suelo ? { suelo: { suelo_1: sueloDe(datos, "suelo_1", actual.suelo), suelo_2: sueloDe(datos, "suelo_2", actual.suelo) } } : {}),
+      ...(actual.bandeja !== undefined
+        ? { bandeja: datos.get("pin_bandeja") === "" ? null : (pinDe(datos, "pin_bandeja") ?? actual.bandeja) }
+        : {}),
     },
     piezas,
   };
@@ -535,6 +549,7 @@ export function textoDetalle(d: DetalleError): string {
     "sensores.sustrato.pin": "Sonda del sustrato",
     "sensores.suelo_1.pin": "Sonda de humedad del suelo 1",
     "sensores.suelo_2.pin": "Sonda de humedad del suelo 2",
+    "sensores.bandeja.pin": "Flotador de la bandeja del riego",
     "sensores.scd40.instalado": "Sensor de CO₂ (SCD40)",
     "i2c.sda": "SDA del bus I²C",
     "i2c.scl": "SCL del bus I²C",

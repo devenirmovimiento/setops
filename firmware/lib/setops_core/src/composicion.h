@@ -140,6 +140,9 @@ struct Composicion {
   int pin_sustrato = 4;   // sonda DS18B20 (ajuste `sonda_sustrato`)
   // Sondas de humedad del suelo (suelo.h), en un pin del ADC1. -1 = la caja no la lleva.
   int pin_suelo[MAX_SONDAS_SUELO] = {-1, -1};
+  // Flotador de la bandeja (riego.h): cierra a masa en seco y abre con agua, así que un cable
+  // suelto se lee como agua y no se riega. -1 = la caja no lo lleva.
+  int pin_bandeja = -1;
   int pin_sda = 21;
   int pin_scl = 22;
   // Si la caja lleva el SCD40. Sin él no se le habla, no da fallo y el lazo no mira el CO2.
@@ -200,7 +203,9 @@ ComposicionArranque composicion_de_arranque(bool hay_guardada, const std::string
 // anterior no lo lee: da todo por instalado. `pide_pwm` (en `fijas.ventilador` y en `extras`) y
 // `calienta` (en `extras`), del 0.34.0, solo van si no son lo de fábrica; un firmware anterior
 // tampoco los lee: regula la extracción y la luz va todo o nada, solo por su horario.
-// `sensores.suelo_1` y `suelo_2` (0.36.0) solo van si la caja lleva esa sonda.
+// `sensores.suelo_1` y `suelo_2` (0.36.0) solo van si la caja lleva esa sonda, y `bandeja`
+// (0.37.0), si lleva ese flotador. Una salida de `riego` (0.37.0) invalida la composición en un
+// firmware anterior: las añadidas quedan sin configurar, en alta impedancia.
 std::string serializar_composicion(const Composicion& composicion);
 // Lee la de la NVS. Tolerante con lo que no conoce de nivel superior (claves de un firmware
 // posterior se ignoran) y con lo que falta (los pines que no estén, los de `fabrica`); false,

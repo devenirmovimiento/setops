@@ -5,7 +5,16 @@
 // (/sistema#consumo). Solo tocan la base de la web: la placa no los sabe.
 
 import { revalidatePath } from "next/cache";
-import { CAUDAL_MAXIMO_ML_H, POTENCIA_MAXIMA_W, PRECIO_MAXIMO_KWH, consumoVacio, esAtomizador, leerPositivo } from "@/lib/actividad";
+import {
+  CAUDAL_MAXIMO_ML_H,
+  CAUDAL_RIEGO_MAXIMO_ML_MIN,
+  POTENCIA_MAXIMA_W,
+  PRECIO_MAXIMO_KWH,
+  consumoVacio,
+  esRiego,
+  leerPositivo,
+  llevaAgua,
+} from "@/lib/actividad";
 import { guardarConsumo, guardarPrecioKwh } from "@/lib/actividad-datos";
 import { esFuncionConocida, idSalidaValido } from "@/lib/api-estacion/composicion";
 import { IDS_ACTUADOR, nombreSalida, type FuncionSalida } from "@/lib/api-estacion/tipos";
@@ -55,9 +64,11 @@ export async function guardarConsumoSalidas(_previo: EstadoAccionConsumo | null,
     const potencia = leerPositivo(String(datos.get(`potencia_${salida}`) ?? ""), POTENCIA_MAXIMA_W, `Potencia de ${nombre}`);
     if (potencia.ok) consumo[salida]!.potencia_w = potencia.valor;
     else errores.push({ campo: `potencia_${salida}`, mensaje: potencia.mensaje });
-    if (esAtomizador(salida, funciones[salida])) {
-      const caudal = leerPositivo(String(datos.get(`caudal_${salida}`) ?? ""), CAUDAL_MAXIMO_ML_H, `Caudal de ${nombre}`);
-      if (caudal.ok) consumo[salida]!.caudal_ml_h = caudal.valor;
+    if (llevaAgua(salida, funciones[salida])) {
+      // El del riego llega en ml/min; se guarda en ml/h, como el de los atomizadores.
+      const riego = esRiego(salida, funciones[salida]);
+      const caudal = leerPositivo(String(datos.get(`caudal_${salida}`) ?? ""), riego ? CAUDAL_RIEGO_MAXIMO_ML_MIN : CAUDAL_MAXIMO_ML_H, `Caudal de ${nombre}`);
+      if (caudal.ok) consumo[salida]!.caudal_ml_h = riego && caudal.valor !== null ? caudal.valor * 60 : caudal.valor;
       else errores.push({ campo: `caudal_${salida}`, mensaje: caudal.mensaje });
     }
   }

@@ -5,7 +5,7 @@
 
 import type { ReactNode } from "react";
 import { TEMPERATURA_HABITACION_FRESCA_C, fasesFrescas, textoRango, type Especie, type Rango } from "@/lib/especies";
-import { textoHorarioLuz } from "@/lib/horario-luz";
+import { extrasDePerfil } from "@/lib/umbral-riego";
 import type { Perfil } from "@/lib/perfiles";
 import { textoConsignas } from "@/app/componentes/ciclo-dia-noche";
 import { Aviso } from "@/app/componentes/aviso";
@@ -82,7 +82,7 @@ export function FichaEspecie({ especie, perfiles, children }: { especie: Especie
                       <br />
                       <span className="meta">
                         {textoConsignas(p.consignas)}
-                        {p.luz ? ` · ${textoHorarioLuz(p.luz)}` : ""}
+                        {extrasDePerfil(p) ? ` · ${extrasDePerfil(p)}` : ""}
                       </span>
                     </>
                   ) : (

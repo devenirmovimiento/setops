@@ -212,10 +212,10 @@ void test_json_de_la_api() {
       "\"ventilador\":{\"conmutador\":\"rele\",\"activo_bajo\":false,\"admite_pwm\":false,\"pwm\":false,\"pin\":27,\"instalada\":true,\"funcion\":\"extraccion\",\"fija\":true,\"pide_pwm\":true},"
       "\"calentador\":{\"conmutador\":\"sin_declarar\",\"activo_bajo\":true,\"admite_pwm\":false,\"pwm\":false,\"pin\":33,\"instalada\":false,\"funcion\":\"calor\",\"fija\":true}},"
       "\"sensores\":{\"deposito\":{\"pin\":32},\"sustrato\":{\"pin\":4},\"scd40\":{\"instalado\":true},"
-      "\"suelo_1\":{\"pin\":null},\"suelo_2\":{\"pin\":null}},"
+      "\"suelo_1\":{\"pin\":null},\"suelo_2\":{\"pin\":null},\"bandeja\":{\"pin\":null}},"
       "\"i2c\":{\"sda\":21,\"scl\":22},"
       "\"limites\":{\"salidas\":10,\"pwm\":4},"
-      "\"funciones\":[\"humedad\",\"extraccion\",\"calor\",\"luz\",\"recirculacion\",\"rellenado\"]}",
+      "\"funciones\":[\"humedad\",\"extraccion\",\"calor\",\"luz\",\"recirculacion\",\"rellenado\",\"riego\"]}",
       texto.c_str());
 }
 
@@ -298,6 +298,27 @@ void test_las_sondas_de_humedad_del_suelo() {
                             actual, 0, c, bajo, errores));
   TEST_ASSERT_EQUAL(33, c.pin_suelo[0]);
   TEST_ASSERT_TRUE(c.salidas[INDICE_CALENTADOR].pin != 33);
+}
+
+void test_el_riego_y_el_flotador_de_la_bandeja() {
+  Composicion actual;
+  TEST_ASSERT_TRUE(serializar_composicion(actual).find("bandeja") == std::string::npos);
+  Composicion c;
+  uint8_t bajo = 0;
+  std::vector<DetalleError> errores;
+  TEST_ASSERT_TRUE(combinar("{\"salidas\":{\"bomba_riego\":{\"funcion\":\"riego\",\"pin\":13}},"
+                            "\"sensores\":{\"bandeja\":{\"pin\":14}}}",
+                            actual, 0, c, bajo, errores));
+  TEST_ASSERT_TRUE(c.salidas[4].funcion == Funcion::Riego);
+  TEST_ASSERT_EQUAL(14, c.pin_bandeja);
+  Composicion leida;
+  TEST_ASSERT_TRUE(composicion_desde_texto(serializar_composicion(c), leida));
+  TEST_ASSERT_TRUE(leida == c);
+  TEST_ASSERT_TRUE(combinar("{\"sensores\":{\"bandeja\":{\"pin\":null}}}", c, 0, leida, bajo, errores));
+  TEST_ASSERT_EQUAL(-1, leida.pin_bandeja);
+  // Necesita la resistencia a positivo (el 34 no la tiene) y un pin para él solo.
+  TEST_ASSERT_FALSE(combinar("{\"sensores\":{\"bandeja\":{\"pin\":34}}}", c, 0, leida, bajo, errores));
+  TEST_ASSERT_FALSE(combinar("{\"sensores\":{\"bandeja\":{\"pin\":13}}}", c, 0, leida, bajo, errores));
 }
 
 void test_nvs_ida_y_vuelta_con_pines_y_anadidas() {
@@ -649,6 +670,7 @@ int main(int, char**) {
   RUN_TEST(test_la_de_fabrica_vale_y_usa_los_pines_de_config_h);
   RUN_TEST(test_migracion_desde_la_composicion_del_0_21_0);
   RUN_TEST(test_las_sondas_de_humedad_del_suelo);
+  RUN_TEST(test_el_riego_y_el_flotador_de_la_bandeja);
   RUN_TEST(test_nvs_ida_y_vuelta_con_pines_y_anadidas);
   RUN_TEST(test_quitar_una_anadida_y_las_de_siempre_no_se_quitan);
   RUN_TEST(test_combinar_rechaza_pines_ids_funciones_y_limites);

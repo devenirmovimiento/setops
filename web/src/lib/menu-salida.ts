@@ -8,8 +8,10 @@
 import { MANUAL_DE_ARRANQUE } from "./api-estacion/manual";
 import {
   apiCompatible,
+  bandejaConAgua,
   esIdFijo,
   motivoIncompatible,
+  riegoBloqueado,
   CAPACIDADES,
   type EstadoEstacion,
   type IdActuador,
@@ -41,7 +43,7 @@ export interface OpcionesSalida {
 }
 
 type EstacionMenu = Pick<Estacion, "id" | "capacidades" | "version_api">;
-type EstadoMenu = Pick<EstadoEstacion, "actuadores" | "pausa" | "prueba" | "fuera_de_servicio" | "rellenado" | "manual">;
+type EstadoMenu = Pick<EstadoEstacion, "actuadores" | "pausa" | "prueba" | "fuera_de_servicio" | "rellenado" | "riego" | "sensores" | "manual">;
 
 /**
  * Por qué no se puede probar ahora esa salida, o `null` si se puede. Solo lo que dura minutos:
@@ -53,6 +55,11 @@ export function impedimentoPrueba(estado: EstadoMenu, id: string, fueraPermitida
   if (!a) return "la estación no tiene esa salida";
   // La bomba bloqueada no se prueba: primero se revisa el depósito y se rearma.
   if (a.funcion === "rellenado" && estado.rellenado?.estado === "bloqueada") return "bomba bloqueada: rearmala en Configuración";
+  if (a.funcion === "riego") {
+    if (riegoBloqueado(estado)) return "riego bloqueado: revísalo en Mantenimiento";
+    if (bandejaConAgua(estado)) return "hay agua en la bandeja";
+    if (estado.riego?.tope_diario) return "tope de riego de hoy alcanzado";
+  }
   // Un firmware anterior al 0.17.0 no deja probar con la caja fuera de servicio.
   if (estado.fuera_de_servicio && !fueraPermitida) return "caja fuera de servicio (hace falta el firmware 0.17.0)";
   if (estado.pausa?.activa) return "caja en pausa";

@@ -10,6 +10,20 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
 
 ## Sin publicar
 
+- (firmware 0.37.0 y web) **Riego por bomba, por la humedad del suelo o por horario.** Una salida
+  nueva de función «Riego», una por caja, que viene apagada. Da una dosis fija al bajar la sonda de su
+  umbral o a unas horas (hasta cuatro al día, también sin sonda). Topes fijos en el firmware: 120 s por
+  dosis, 10 min de pausa como poco y 20 min de bomba al día como mucho, pruebas incluidas. Si dos riegos
+  seguidos no suben la humedad se bloquea, también tras un reinicio, hasta que alguien lo quite en
+  «Mantenimiento» con la contraseña de actualización. No riega con la sonda en fallo (por humedad), sin
+  agua en el depósito, con agua en la bandeja (flotador opcional), en pausa ni fuera de servicio, y no
+  tiene modo manual. La web lo añade en «Placa y composición» y en el configurador, lo ajusta en
+  «Configuración», dice en «Ahora» por qué no riega, cuenta el agua (caudal en ml por minuto) y avisa del
+  bloqueo (`riego_bloqueado`, grave) y del tope del día (`riego_tope`); `SETOPS_ALERTA_RIEGO_MIN`. Un perfil puede
+  llevar su umbral de riego, que se pone en cada cambio de fase (paquete de perfiles, versión 3).
+  Entidades nuevas en Home Assistant y `riego` y `bandeja` en `/api/v1`. Con un firmware anterior, una
+  caja con salida de riego deja todas las salidas añadidas sin conectar (`docs/api.md`). Una salida añadida
+  ya no puede llamarse `riego` ni `bandeja`. Tamaño: 1370608 bytes de 1966080 (69,7 %).
 - (firmware 0.36.0 y web) **Humedad del suelo con sondas capacitivas, opcionales e informativas.**
   Hasta dos por caja, a 3,3 V y en pines del ADC1; por primera vez valen para algo los GPIO 34, 35,
   36 y 39. Su pin se elige en «Placa y composición» y el asistente de «Mantenimiento» las calibra

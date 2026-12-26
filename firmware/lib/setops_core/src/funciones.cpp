@@ -27,6 +27,10 @@ int* duracion(Funciones& f) { return &f.recirculacion.duracion_s; }
 int* max_rellenado(Funciones& f) { return &f.rellenado.max_s; }
 int* pausa_rellenado(Funciones& f) { return &f.rellenado.pausa_s; }
 int* dia_max(Funciones& f) { return &f.rellenado.rellenados_dia_max; }
+int* umbral_riego(Funciones& f) { return &f.riego.umbral_pct; }
+int* dosis_riego(Funciones& f) { return &f.riego.dosis_s; }
+int* pausa_riego(Funciones& f) { return &f.riego.pausa_s; }
+int* max_dia_riego(Funciones& f) { return &f.riego.max_dia_s; }
 int* dia_desde(Funciones& f) { return &f.ciclo.dia_desde_min; }
 int* noche_desde(Funciones& f) { return &f.ciclo.noche_desde_min; }
 
@@ -41,11 +45,15 @@ const CampoEntero CAMPOS[] = {
     {"rellenado", "max_s", 5, 300, max_rellenado},
     {"rellenado", "pausa_s", 60, 86400, pausa_rellenado},
     {"rellenado", "rellenados_dia_max", 1, 48, dia_max},
+    {"riego", "umbral_pct", RIEGO_UMBRAL_MINIMO_PCT, RIEGO_UMBRAL_MAXIMO_PCT, umbral_riego},
+    {"riego", "dosis_s", RIEGO_DOSIS_MINIMA_S, RIEGO_DOSIS_MAXIMA_S, dosis_riego},
+    {"riego", "pausa_s", RIEGO_PAUSA_MINIMA_S, RIEGO_PAUSA_MAXIMA_S, pausa_riego},
+    {"riego", "max_dia_s", RIEGO_DIA_MINIMO_S, RIEGO_DIA_MAXIMO_S, max_dia_riego},
     {"ciclo", "dia_desde_min", 0, MINUTOS_DIA - 1, dia_desde},
     {"ciclo", "noche_desde_min", 0, MINUTOS_DIA - 1, noche_desde},
 };
 
-const char* const GRUPOS[] = {"luz", "recirculacion", "rellenado", "ciclo"};
+const char* const GRUPOS[] = {"luz", "recirculacion", "rellenado", "riego", "ciclo"};
 
 // Aparte de los de arriba: sus campos son los ids de los ventiladores añadidos.
 const char* const GRUPO_POTENCIAS = "potencias";
@@ -141,6 +149,51 @@ void aplicar_potencias(Funciones& f, JsonVariantConst grupo, bool estricto,
   }
 }
 
+// Los campos del riego que no son un número. false si `nombre` no es ninguno de ellos.
+bool aplicar_riego(ParamRiego& riego, const char* nombre, JsonVariantConst valor,
+                   std::vector<DetalleError>& errores) {
+  const std::string campo = ruta("riego", nombre);
+  const char* texto = valor.is<const char*>() ? valor.as<const char*>() : "";
+  if (std::strcmp(nombre, "modo") == 0) {
+    if (!modo_riego_desde_id(texto, riego.modo)) {
+      errores.push_back({campo, "debe ser apagado, humedad u horario"});
+    }
+    return true;
+  }
+  if (std::strcmp(nombre, "sonda") == 0) {
+    const int sonda = indice_sonda_suelo(texto);
+    if (sonda < 0) {
+      errores.push_back({campo, "debe ser suelo_1 o suelo_2"});
+    } else {
+      riego.sonda = sonda;
+    }
+    return true;
+  }
+  if (std::strcmp(nombre, "horas_min") != 0) return false;
+  JsonArrayConst horas = valor.as<JsonArrayConst>();
+  bool vale = valor.is<JsonArrayConst>() && horas.size() <= static_cast<size_t>(RIEGO_HORAS_MAXIMAS);
+  int leidas[RIEGO_HORAS_MAXIMAS] = {0, 0, 0, 0};
+  int cuantas = 0;
+  if (vale) {
+    for (JsonVariantConst hora : horas) {
+      if (!hora.is<int>() || hora.as<int>() < 0 || hora.as<int>() >= MINUTOS_DIA) {
+        vale = false;
+        break;
+      }
+      leidas[cuantas++] = hora.as<int>();
+    }
+  }
+  if (!vale) {
+    errores.push_back({campo, "debe ser una lista de hasta " + std::to_string(RIEGO_HORAS_MAXIMAS) +
+                                  " minutos del día (0 a 1439)"});
+    return true;
+  }
+  std::sort(leidas, leidas + cuantas);
+  std::copy(leidas, leidas + RIEGO_HORAS_MAXIMAS, riego.horas_min);
+  riego.cuantas_horas = cuantas;
+  return true;
+}
+
 // Aplica `cambios` sobre `f`. Con `estricto`, lo desconocido es un error; si no, se ignora.
 void aplicar(Funciones& f, JsonObjectConst cambios, bool estricto,
              std::vector<DetalleError>& errores) {
@@ -198,6 +251,10 @@ void aplicar(Funciones& f, JsonObjectConst cambios, bool estricto,
         }
         continue;
       }
+      if (std::strcmp(nombre_grupo, "riego") == 0 &&
+          aplicar_riego(f.riego, nombre, valor, errores)) {
+        continue;
+      }
       const CampoEntero* campo = buscar(nombre_grupo, nombre);
       if (campo == nullptr) {
         if (estricto) errores.push_back({ruta(nombre_grupo, nombre), "campo desconocido"});
@@ -235,7 +292,7 @@ bool operator==(const Funciones& a, const Funciones& b) {
          a.recirculacion.con_niebla == b.recirculacion.con_niebla &&
          a.rellenado.max_s == b.rellenado.max_s && a.rellenado.pausa_s == b.rellenado.pausa_s &&
          a.rellenado.rellenados_dia_max == b.rellenado.rellenados_dia_max &&
-         a.ciclo.activo == b.ciclo.activo && a.ciclo.dia_desde_min == b.ciclo.dia_desde_min &&
+         a.riego == b.riego && a.ciclo.activo == b.ciclo.activo && a.ciclo.dia_desde_min == b.ciclo.dia_desde_min &&
          a.ciclo.noche_desde_min == b.ciclo.noche_desde_min &&
          mismas_consignas(a.ciclo.noche, b.ciclo.noche);
 }
@@ -338,6 +395,16 @@ bool validar_funciones(const Funciones& funciones, const Consignas* consignas,
                        "no puede pasar de tiempos_maximos.ventilador_s (" +
                            std::to_string(consignas->max_ventilador_s) + ")"});
   }
+  const ParamRiego& riego = funciones.riego;
+  if (riego.max_dia_s < riego.dosis_s) {
+    errores.push_back({"riego.max_dia_s", "no puede ser menor que dosis_s"});
+  }
+  if (riego.modo == ModoRiego::Horario && riego.cuantas_horas == 0) {
+    errores.push_back({"riego.horas_min", "el riego por horario necesita al menos una hora"});
+  }
+  if (separacion_horas_min(riego) * 60 < riego.pausa_s && riego.cuantas_horas > 1) {
+    errores.push_back({"riego.horas_min", "entre dos horas tiene que pasar al menos pausa_s"});
+  }
   if (funciones.ciclo.dia_desde_min == funciones.ciclo.noche_desde_min) {
     errores.push_back({"ciclo.noche_desde_min", "debe ser distinto de dia_desde_min"});
   }
@@ -378,6 +445,17 @@ void funciones_a_json(const Funciones& funciones, JsonObject destino) {
   rellenado["max_s"] = funciones.rellenado.max_s;
   rellenado["pausa_s"] = funciones.rellenado.pausa_s;
   rellenado["rellenados_dia_max"] = funciones.rellenado.rellenados_dia_max;
+  JsonObject riego = destino["riego"].to<JsonObject>();
+  riego["modo"] = id_modo_riego(funciones.riego.modo);
+  riego["sonda"] = IDS_SONDAS_SUELO[funciones.riego.sonda == 1 ? 1 : 0];
+  riego["umbral_pct"] = funciones.riego.umbral_pct;
+  riego["dosis_s"] = funciones.riego.dosis_s;
+  riego["pausa_s"] = funciones.riego.pausa_s;
+  riego["max_dia_s"] = funciones.riego.max_dia_s;
+  JsonArray horas = riego["horas_min"].to<JsonArray>();
+  for (int i = 0; i < funciones.riego.cuantas_horas && i < RIEGO_HORAS_MAXIMAS; i++) {
+    horas.add(funciones.riego.horas_min[i]);
+  }
   JsonObject ciclo = destino["ciclo"].to<JsonObject>();
   ciclo["activo"] = funciones.ciclo.activo;
   ciclo["dia_desde_min"] = funciones.ciclo.dia_desde_min;

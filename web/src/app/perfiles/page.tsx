@@ -15,6 +15,7 @@ import { SeccionPlegable } from "@/app/componentes/seccion-plegable";
 import { Tarjeta } from "@/app/componentes/tarjeta";
 import { modoDemo } from "@/lib/demo";
 import { NOTA_LUZ_APAGADA, textoHorarioLuz } from "@/lib/horario-luz";
+import { textoUmbralRiego } from "@/lib/umbral-riego";
 import { PERFILES_VEGETALES, buscarPerfil, idPropioDe, listarPerfiles, nombreDeCopiaPerfil, textoHora, type Perfil } from "@/lib/perfiles";
 import {
   NOMBRE_ARCHIVO_PERFILES,
@@ -155,6 +156,11 @@ function FichaPerfil({ perfil, usos }: { perfil: Perfil; usos: UsosPerfil }) {
         <p className="meta" data-con-luz>
           <strong>Con {textoHorarioLuz(perfil.luz)}</strong>
           {perfil.luz === "apagada" ? `: ${NOTA_LUZ_APAGADA}` : ""}.
+        </p>
+      ) : null}
+      {perfil.riego_umbral_pct != null ? (
+        <p className="meta" data-con-riego>
+          <strong>Con {textoUmbralRiego(perfil.riego_umbral_pct)}</strong>, en una caja que riegue por la humedad del suelo.
         </p>
       ) : null}
       <Noche perfil={perfil} />

@@ -66,6 +66,7 @@ const NOMBRES_SENSOR: Record<IdSensorPlaca, string> = {
   bh1750: "Fallos del sensor de luz",
   suelo_1: "Fallos de la sonda de humedad del suelo 1",
   suelo_2: "Fallos de la sonda de humedad del suelo 2",
+  bandeja: "Fallos del flotador de la bandeja",
 };
 
 export interface FilaFallosSensor {
@@ -93,6 +94,7 @@ const NOMBRES_CORTOS: Record<IdSensorPlaca, string> = {
   bh1750: "sensor de luz",
   suelo_1: "sonda de humedad del suelo 1",
   suelo_2: "sonda de humedad del suelo 2",
+  bandeja: "flotador de la bandeja",
 };
 
 /**

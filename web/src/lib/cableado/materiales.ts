@@ -97,7 +97,7 @@ export function materialesDe(c: Configuracion, esquema: Esquema = esquemaDe(c)):
   // Sensores: el SHT45 siempre; el SCD40, salvo en una caja declarada sin él; el flotador y las sondas que lleve.
   const suelo = sondasDeSuelo(c).length;
   for (const p of PIEZAS_SENSOR) {
-    const lleva = p.elemento === "sht45" || (p.elemento === "scd40" && conScd40(c)) || (p.elemento === "deposito" && c.flotador) || (p.elemento === "sustrato" && c.sonda) || (p.elemento === "suelo" && suelo > 0);
+    const lleva = p.elemento === "sht45" || (p.elemento === "scd40" && conScd40(c)) || (p.elemento === "deposito" && c.flotador) || (p.elemento === "sustrato" && c.sonda) || (p.elemento === "suelo" && suelo > 0) || (p.elemento === "bandeja" && typeof c.bandeja === "number");
     if (!lleva) continue;
     anadir({
       clave: p.id,
@@ -151,6 +151,25 @@ export function materialesDe(c: Configuracion, esquema: Esquema = esquemaDe(c)):
       cantidad: 1,
       uso: "Bomba de rellenado: corta la bomba por hardware si el agua sube de más",
       nota: "Va en serie con el + de la bomba, más alto que el flotador del depósito. El rebosadero lleva el exceso fuera.",
+    });
+  }
+
+  if (salidas.some((s) => cargaDe(s).funcion === "riego")) {
+    anadir({
+      clave: "antirretorno-riego",
+      grupo: "protecciones",
+      nombre: "Válvula antirretorno y corte de sifón para el tubo del riego",
+      cantidad: 1,
+      uso: "Bomba de riego: que el agua no siga saliendo con la bomba parada",
+      nota: "El antirretorno, junto a la bomba; el corte de sifón (un agujero de aire o una T abierta), en el punto más alto del tubo y por encima del nivel del depósito.",
+    });
+    anadir({
+      clave: "bandeja-riego",
+      grupo: "protecciones",
+      nombre: "Bandeja bajo la maceta",
+      cantidad: 1,
+      uso: "Recoge lo que escurre: que quepa al menos la dosis entera de un riego",
+      ...(typeof c.bandeja === "number" ? {} : { nota: "Mejor con su flotador (recomendado): con agua en la bandeja, la placa no riega." }),
     });
   }
 

@@ -15,6 +15,7 @@
 #include "consignas.h"
 #include "funciones.h"
 #include "placa.h"
+#include "riego.h"
 #include "suelo.h"
 
 namespace almacen {
@@ -80,6 +81,11 @@ bool guardar_calibraciones_suelo(const setops::CalibracionesSuelo& calibraciones
 uint8_t leer_rellenado();
 // Guarda y relee para comprobar. No escribe si ya es lo guardado.
 bool guardar_rellenado(uint8_t valor);
+
+// Lo que hay que recordar del riego entre arranques (riego.h, clave `riego`).
+setops::RiegoGuardado leer_riego();
+// Guarda y relee para comprobar. No escribe si ya es lo guardado.
+bool guardar_riego(const setops::RiegoGuardado& guardado);
 
 // Nombre guardado, o `por_defecto` si no hay o no es válido.
 std::string leer_nombre(const std::string& por_defecto);

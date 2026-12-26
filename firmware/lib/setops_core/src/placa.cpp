@@ -210,6 +210,13 @@ void placa_a_json(const FichaPlaca& ficha, JsonObject destino) {
                          sensores[IDS_SONDAS_SUELO[i]].to<JsonObject>());
   }
 
+  if (ficha.bandeja.instalado) {
+    SensorPlaca bandeja = ficha.bandeja;
+    bandeja.detectado = Deteccion::NoSeSabe;
+    sensor_en_pin_a_json(bandeja, conexion_sensor::DIGITAL, ficha.bandeja_pin,
+                         sensores["bandeja"].to<JsonObject>());
+  }
+
   JsonObject salidas = destino["salidas"].to<JsonObject>();
   salida_a_json(ficha.atomizador_a, salidas[id_actuador(Actuador::AtomizadorA)].to<JsonObject>());
   salida_a_json(ficha.atomizador_b, salidas[id_actuador(Actuador::AtomizadorB)].to<JsonObject>());

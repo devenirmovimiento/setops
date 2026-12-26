@@ -36,7 +36,7 @@ const OPCIONES = { id: "esq", titulo: "Prueba", rotulo: "Prueba", descripcion: "
 
 function anadida(cambios: Partial<SalidaDeCaja> & Pick<SalidaDeCaja, "id" | "funcion" | "pin">): SalidaDeCaja {
   return {
-    carga: { humedad: "atomizador", extraccion: "ventilador-usb", calor: "almohadilla-calefactora", luz: "tira-led-5v", recirculacion: "ventilador-interior", rellenado: "bomba-5v" }[cambios.funcion],
+    carga: { humedad: "atomizador", extraccion: "ventilador-usb", calor: "almohadilla-calefactora", luz: "tira-led-5v", recirculacion: "ventilador-interior", rellenado: "bomba-5v", riego: "bomba-riego-5v" }[cambios.funcion],
     conmutador: "mosfet",
     modulo: "mosfet-modulo",
     activoBajo: false,
