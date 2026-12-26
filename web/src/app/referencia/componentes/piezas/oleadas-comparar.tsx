@@ -7,6 +7,7 @@ const oleada = (n: number | null, gramos: number, dia: number): OleadaComparada 
   oleada: n,
   cosechas: 1,
   gramos,
+  por_unidad: [],
   eficiencia_pct: null,
   primera: 0,
   ultima: 0,

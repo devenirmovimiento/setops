@@ -445,6 +445,8 @@ describe("cultivos, alertas y resumen", () => {
       inicio: new Date(AHORA - 3 * 86_400_000).toISOString(),
       dia: 3,
       cosechado_g: 350,
+      cosechado_por_unidad: [],
+      ejemplares: null,
       manda: true,
       fase: { nombre: "Inicio", dia: null, de: null },
       siguiente_fase: { nombre: "Fructificación", cuando: new Date(AHORA + 2 * 86_400_000).toISOString(), aplica: true },

@@ -10,6 +10,7 @@
 // del navegador y los tests.
 
 import { CLASES_FASE, type ClaseFase } from "./clase-fase";
+import type { UnidadCosecha } from "./cosecha";
 
 export type TipoCultivo = "seta" | "planta" | "brotes" | "propagacion";
 
@@ -57,7 +58,7 @@ export interface Termino {
 }
 
 /** De qué manera procede un cultivo de otro (`RelacionOrigen` de src/lib/cultivos.ts). */
-export type RelacionVocabulario = "inoculo" | "division";
+export type RelacionVocabulario = "inoculo" | "division" | "semilla" | "esqueje" | "trasplante";
 
 export interface Vocabulario {
   /** Cada tanda de cosecha del mismo cultivo: «oleada» en setas, «corte» en plantas y brotes. */
@@ -70,6 +71,12 @@ export interface Vocabulario {
   relaciones: Record<RelacionVocabulario, string>;
   /** Lo mismo en una palabra, delante de un cultivo en el árbol de su linaje («Inoculado: X»). */
   relacionesCortas: Record<RelacionVocabulario, string>;
+  /** Las que se ofrecen en los formularios de este tipo, la más corriente primero. */
+  relacionesOfrecidas: readonly RelacionVocabulario[];
+  /** Lo que se cuenta de un cultivo para repartir su rendimiento («planta», «bandeja»); `null`: no se pregunta. */
+  ejemplar: Termino | null;
+  /** La unidad que se propone al contar una cosecha. */
+  unidadCosecha: UnidadCosecha;
   /** Qué es una tanda, en una frase, para la ayuda del rendimiento. */
   explicacionTanda: string;
   /** Cómo se llama cada clase de fase. */
@@ -88,6 +95,12 @@ export interface NombreClase {
 const SUSTRATO: Termino = { singular: "sustrato", plural: "sustratos", femenino: false };
 const MEDIO: Termino = { singular: "medio de cultivo", plural: "medios de cultivo", femenino: false };
 const CORTE: Termino = { singular: "corte", plural: "cortes", femenino: false };
+const PLANTA: Termino = { singular: "planta", plural: "plantas", femenino: true };
+const BANDEJA: Termino = { singular: "bandeja", plural: "bandejas", femenino: true };
+
+/** Las relaciones que se dicen igual en todos los tipos; `inoculo` depende de cada uno. */
+const RELACIONES = { division: "División de", semilla: "Semilla de", esqueje: "Esqueje de", trasplante: "Trasplante de" } as const;
+const RELACIONES_CORTAS = { division: "División", semilla: "De semilla", esqueje: "Esqueje", trasplante: "Trasplante" } as const;
 
 /** El vocabulario de cada tipo: solo se escribe aquí. */
 export const VOCABULARIO: Record<TipoCultivo, Vocabulario> = {
@@ -95,8 +108,11 @@ export const VOCABULARIO: Record<TipoCultivo, Vocabulario> = {
     tanda: { singular: "oleada", plural: "oleadas", femenino: true },
     sustrato: SUSTRATO,
     inoculo: { singular: "inóculo", plural: "inóculos", femenino: false },
-    relaciones: { inoculo: "Inoculado con", division: "División de" },
-    relacionesCortas: { inoculo: "Inoculado", division: "División" },
+    relaciones: { ...RELACIONES, inoculo: "Inoculado con" },
+    relacionesCortas: { ...RELACIONES_CORTAS, inoculo: "Inoculado" },
+    relacionesOfrecidas: ["inoculo", "division"],
+    ejemplar: null,
+    unidadCosecha: "unidades",
     explicacionTanda: "Una oleada es una tanda de setas: tras cosecharla, el sustrato descansa y vuelve a fructificar.",
     fases: {
       arranque: { titulo: "Incubación", explicacion: "El micelio coloniza el sustrato." },
@@ -111,8 +127,11 @@ export const VOCABULARIO: Record<TipoCultivo, Vocabulario> = {
     tanda: CORTE,
     sustrato: MEDIO,
     inoculo: { singular: "semilla", plural: "semillas", femenino: true },
-    relaciones: { inoculo: "Semilla de", division: "División de" },
-    relacionesCortas: { inoculo: "De semilla", division: "División" },
+    relaciones: { ...RELACIONES, inoculo: "Semilla de" },
+    relacionesCortas: { ...RELACIONES_CORTAS, inoculo: "De semilla" },
+    relacionesOfrecidas: ["semilla", "esqueje", "trasplante", "division"],
+    ejemplar: PLANTA,
+    unidadCosecha: "unidades",
     explicacionTanda: "Un corte es una pasada de recolección: tras él, la planta rebrota o sigue madurando fruto.",
     fases: {
       arranque: { titulo: "Germinación", explicacion: "De la siembra a las primeras hojas." },
@@ -127,8 +146,11 @@ export const VOCABULARIO: Record<TipoCultivo, Vocabulario> = {
     tanda: CORTE,
     sustrato: MEDIO,
     inoculo: { singular: "semilla", plural: "semillas", femenino: true },
-    relaciones: { inoculo: "Semilla de", division: "División de" },
-    relacionesCortas: { inoculo: "De semilla", division: "División" },
+    relaciones: { ...RELACIONES, inoculo: "Semilla de" },
+    relacionesCortas: { ...RELACIONES_CORTAS, inoculo: "De semilla" },
+    relacionesOfrecidas: ["semilla", "trasplante", "division"],
+    ejemplar: BANDEJA,
+    unidadCosecha: "bandejas",
     explicacionTanda: "Un corte es cada siega de la bandeja; lo normal en brotes es que haya uno solo.",
     fases: {
       arranque: { titulo: "Germinación", explicacion: "La semilla germina, normalmente a oscuras." },
@@ -143,8 +165,11 @@ export const VOCABULARIO: Record<TipoCultivo, Vocabulario> = {
     tanda: { singular: "tanda", plural: "tandas", femenino: true },
     sustrato: MEDIO,
     inoculo: { singular: "planta madre", plural: "plantas madre", femenino: true },
-    relaciones: { inoculo: "Esqueje de", division: "División de" },
-    relacionesCortas: { inoculo: "Esqueje", division: "División" },
+    relaciones: { ...RELACIONES, inoculo: "Esqueje de" },
+    relacionesCortas: { ...RELACIONES_CORTAS, inoculo: "Esqueje" },
+    relacionesOfrecidas: ["esqueje", "semilla", "trasplante", "division"],
+    ejemplar: PLANTA,
+    unidadCosecha: "unidades",
     explicacionTanda: "Una tanda es cada grupo de esquejes o plantones que se saca ya enraizado.",
     fases: {
       arranque: { titulo: "Enraizado", explicacion: "El esqueje echa raíz o la semilla germina." },
@@ -204,8 +229,11 @@ export function vocabularioComun(tipos: Iterable<TipoCultivo>): Vocabulario {
     tanda: mismaTanda ? primero.tanda : { singular: "tanda", plural: "tandas", femenino: true },
     sustrato: mismoSustrato ? primero.sustrato : MEDIO,
     inoculo: mismoInoculo ? primero.inoculo : { singular: "origen", plural: "orígenes", femenino: false },
-    relaciones: mismoInoculo ? primero.relaciones : { inoculo: "Sale de", division: "División de" },
-    relacionesCortas: mismoInoculo ? primero.relacionesCortas : { inoculo: "Sale de", division: "División" },
+    relaciones: mismoInoculo ? primero.relaciones : { ...RELACIONES, inoculo: "Sale de" },
+    relacionesCortas: mismoInoculo ? primero.relacionesCortas : { ...RELACIONES_CORTAS, inoculo: "Sale de" },
+    relacionesOfrecidas: primero.relacionesOfrecidas,
+    ejemplar: distintos.every((t) => VOCABULARIO[t].ejemplar === primero.ejemplar) ? primero.ejemplar : null,
+    unidadCosecha: primero.unidadCosecha,
     explicacionTanda: mismaTanda ? primero.explicacionTanda : "Una tanda es cada vez que el mismo cultivo vuelve a dar cosecha.",
     fases: Object.fromEntries(
       CLASES_FASE.map((c) => {
@@ -216,6 +244,16 @@ export function vocabularioComun(tipos: Iterable<TipoCultivo>): Vocabulario {
     ) as Record<ClaseFase, NombreClase>,
     ejemplos: primero.ejemplos,
   };
+}
+
+/**
+ * Una relación con las que ofrece un tipo: la misma si la ofrece; si no, su equivalente. Antes de
+ * que hubiera `semilla` y `esqueje`, plantas y propagación los guardaban como `inoculo`, que ya
+ * se leía «Semilla de» o «Esqueje de»: su equivalente es la primera de la lista.
+ */
+export function relacionDeTipo(tipo: TipoCultivo, relacion: RelacionVocabulario): RelacionVocabulario {
+  const { relacionesOfrecidas } = VOCABULARIO[tipo];
+  return relacionesOfrecidas.includes(relacion) ? relacion : relacionesOfrecidas[0];
 }
 
 /** «Oleada» con la primera en mayúscula. */

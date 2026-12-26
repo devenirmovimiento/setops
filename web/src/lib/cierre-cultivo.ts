@@ -1,36 +1,62 @@
 // Motivos del cierre de un cultivo (src/lib/cultivos.ts, `cerrarCultivo`). Aparte, sin base
-// de datos, porque también los usa el formulario de cierre en el navegador.
+// de datos, porque también los usa el formulario de cierre en el navegador. Cada tipo de cultivo
+// (src/lib/tipo-cultivo.ts) ofrece los suyos y nombra los comunes con sus palabras.
 
 import { TIPO_POR_DEFECTO, vocabulario, type TipoCultivo } from "./tipo-cultivo";
 
 /** Por qué se cierra un cultivo. */
-export type MotivoCierre = "terminado" | "agotado" | "contaminado" | "otro";
+export type MotivoCierre = "terminado" | "agotado" | "contaminado" | "plaga" | "espigado" | "trasplantado" | "otro";
 
-export const MOTIVOS_CIERRE: Record<MotivoCierre, string> = {
-  terminado: "Terminado: dio lo que se esperaba",
-  agotado: "Agotado: ya no da más oleadas",
-  contaminado: "Contaminado",
-  otro: "Otro motivo",
-};
-
-/**
- * Los motivos con las palabras del tipo de cultivo (src/lib/tipo-cultivo.ts): «ya no da más
- * oleadas» en setas, «ya no da más cortes» en plantas. Sin tipo, los de setas.
- */
-export function motivosCierre(tipo: TipoCultivo = TIPO_POR_DEFECTO): Record<MotivoCierre, string> {
-  return { ...MOTIVOS_CIERRE, agotado: `Agotado: ya no da más ${vocabulario(tipo).tanda.plural}` };
-}
-
-/** El motivo en corto, para fichas y tablas. */
-export const MOTIVOS_CIERRE_CORTOS: Record<MotivoCierre, string> = {
+/** El motivo en corto, para fichas y tablas, con las palabras de las setas. */
+const CORTOS: Record<MotivoCierre, string> = {
   terminado: "terminado",
   agotado: "agotado",
   contaminado: "contaminado",
+  plaga: "plaga",
+  espigado: "espigado",
+  trasplantado: "trasplantado",
   otro: "otro motivo",
 };
 
+/** Los que se ofrecen al cerrar un cultivo de cada tipo, en orden. */
+const MOTIVOS_DE_TIPO: Record<TipoCultivo, readonly MotivoCierre[]> = {
+  seta: ["terminado", "agotado", "contaminado", "otro"],
+  planta: ["terminado", "agotado", "espigado", "plaga", "contaminado", "trasplantado", "otro"],
+  brotes: ["terminado", "agotado", "plaga", "contaminado", "trasplantado", "otro"],
+  propagacion: ["terminado", "trasplantado", "agotado", "plaga", "contaminado", "otro"],
+};
+
+/**
+ * Todos los motivos con las palabras del tipo de cultivo: «ya no da más oleadas» y «Contaminado»
+ * en setas, «ya no da más cortes» y «Enfermo» en plantas. Sin tipo, los de setas.
+ */
+export function motivosCierre(tipo: TipoCultivo = TIPO_POR_DEFECTO): Record<MotivoCierre, string> {
+  return {
+    terminado: "Terminado: dio lo que se esperaba",
+    agotado: `Agotado: ya no da más ${vocabulario(tipo).tanda.plural}`,
+    contaminado: tipo === "seta" ? "Contaminado" : "Enfermo: hongos, moho o podredumbre",
+    plaga: "Plaga",
+    espigado: "Espigado: subió a flor",
+    trasplantado: "Trasplantado: sigue fuera de la caja",
+    otro: "Otro motivo",
+  };
+}
+
+/** Los motivos que se ofrecen para un tipo y, si no está entre ellos, el que ya tenía (`actual`). */
+export function motivosOfrecidos(tipo: TipoCultivo = TIPO_POR_DEFECTO, actual?: string | null): { motivo: MotivoCierre; texto: string }[] {
+  const textos = motivosCierre(tipo);
+  const lista = MOTIVOS_DE_TIPO[tipo];
+  const conActual = esMotivoCierre(actual) && !lista.includes(actual) ? [...lista, actual] : lista;
+  return conActual.map((motivo) => ({ motivo, texto: textos[motivo] }));
+}
+
+/** El motivo en corto, para fichas y tablas: «contaminado» en setas, «enfermo» en los demás tipos. */
+export function motivoCorto(motivo: MotivoCierre, tipo: TipoCultivo = TIPO_POR_DEFECTO): string {
+  return motivo === "contaminado" && tipo !== "seta" ? "enfermo" : CORTOS[motivo];
+}
+
 export function esMotivoCierre(v: unknown): v is MotivoCierre {
-  return typeof v === "string" && Object.hasOwn(MOTIVOS_CIERRE, v);
+  return typeof v === "string" && Object.hasOwn(CORTOS, v);
 }
 
 /** Lo que se dice al cerrar un cultivo: el motivo y la valoración, los dos opcionales. */

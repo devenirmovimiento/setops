@@ -59,6 +59,7 @@ import { llevarConsignas } from "@/lib/traslado-consignas";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { rutaDeVuelta } from "@/lib/vistas-claves";
 import { esTipoCultivo } from "@/lib/tipo-cultivo";
+import { esUnidadCosecha, type MedidaCosecha } from "@/lib/cosecha";
 
 export interface EstadoCultivo {
   ok: boolean;
@@ -88,12 +89,16 @@ function datosCultivo(datos: FormData): DatosCultivo {
   // Sin el campo (un formulario que no lo enseña) no se toca; con él, tiene que ser uno de los tipos.
   const tipo = datos.has("tipo") ? texto(datos, "tipo").trim() : undefined;
   if (tipo !== undefined && !esTipoCultivo(tipo)) throw new CultivoInvalido("Ese tipo de cultivo no existe.");
+  // Las plantas o bandejas: sin el campo no se tocan; vacío, sin anotar.
+  const cuantas = texto(datos, "ejemplares").trim();
+  if (cuantas && !/^\d+$/.test(cuantas)) throw new CultivoInvalido("El número de plantas o bandejas tiene que ser un número entero desde 1.");
   return {
     nombre: texto(datos, "nombre"),
     tipo,
     especie: texto(datos, "especie"),
     sustrato: texto(datos, "sustrato"),
     sustrato_g,
+    ejemplares: datos.has("ejemplares") ? (cuantas ? Number(cuantas) : null) : undefined,
     inicio: leerFecha(datos.get("inicio"), zonaHoraria()),
     notas: texto(datos, "notas"),
     origen: origenDelFormulario(datos),
@@ -454,14 +459,23 @@ function siguienteDia(fecha: string): string {
   return new Date(Date.UTC(a, m - 1, d + 1)).toISOString().slice(0, 10);
 }
 
+/** Cuánto fue una cosecha: el peso y lo contado con su unidad (sin cantidad, la unidad no cuenta). */
+function medidaDelFormulario(datos: FormData): MedidaCosecha {
+  const peso_g = leerGramos(datos.get("peso_g"));
+  if (Number.isNaN(peso_g)) throw new CultivoInvalido("El peso tiene que ser un número de gramos.");
+  const cantidad = leerGramos(datos.get("cantidad"));
+  if (Number.isNaN(cantidad)) throw new CultivoInvalido("La cantidad tiene que ser un número.");
+  const unidad = texto(datos, "unidad");
+  return { peso_g, cantidad, unidad: cantidad !== null && esUnidadCosecha(unidad) ? unidad : null };
+}
+
 export async function anotarEnDiario(_previo: EstadoCultivo | null, datos: FormData): Promise<EstadoCultivo> {
   await exigirSesion();
   try {
     const cultivoId = entero(datos, "cultivo");
     const tipo = texto(datos, "tipo");
     if (!esTipoAnotacion(tipo)) return mal("Elige el tipo de anotación.");
-    const peso_g = leerGramos(datos.get("peso_g"));
-    if (Number.isNaN(peso_g)) return mal("El peso tiene que ser un número de gramos.");
+    const medida = medidaDelFormulario(datos);
     const cuando = texto(datos, "ts").trim();
     const ts = cuando ? leerFechaHora(cuando, zonaHoraria()) : undefined;
     if (Number.isNaN(ts)) return mal("La fecha y hora no es válida.");
@@ -481,7 +495,7 @@ export async function anotarEnDiario(_previo: EstadoCultivo | null, datos: FormD
     const miniaturas = await fotosDelFormulario(datos, "miniaturas");
     const anotacion = anotarConFotos(
       cultivoId,
-      { tipo, texto: texto(datos, "texto"), peso_g, oleada, ts, etiquetas },
+      { tipo, texto: texto(datos, "texto"), ...medida, oleada, ts, etiquetas },
       fotos,
       undefined,
       miniaturas,
@@ -527,8 +541,7 @@ export async function editarAnotacionDiario(_previo: EstadoCultivo | null, datos
   try {
     const id = entero(datos, "id");
     if (!Number.isInteger(id)) return mal("Esa anotación no existe.");
-    const peso_g = leerGramos(datos.get("peso_g"));
-    if (Number.isNaN(peso_g)) return mal("El peso tiene que ser un número de gramos.");
+    const medida = medidaDelFormulario(datos);
     // Vacío, sin el campo (un cambio de fase) o igual que estaba: la fecha no cambia. Así no
     // se pierden los segundos que el campo datetime-local no enseña.
     const cuando = texto(datos, "ts").trim();
@@ -552,7 +565,7 @@ export async function editarAnotacionDiario(_previo: EstadoCultivo | null, datos
       id,
       {
         texto: texto(datos, "texto"),
-        peso_g,
+        ...medida,
         oleada: pedida ? Number(pedida) : undefined,
         ts,
         etiquetas,

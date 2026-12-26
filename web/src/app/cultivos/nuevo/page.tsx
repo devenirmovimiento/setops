@@ -23,7 +23,7 @@ import {
   type EstadoAsistente,
   type PasoAsistente,
 } from "@/lib/asistente-cultivo";
-import { RELACIONES_ORIGEN, ahoraSegundos, fechaFormulario, gramos, leerFecha, leerGramos, listarCultivos } from "@/lib/cultivos";
+import { ahoraSegundos, fechaFormulario, gramos, leerFecha, leerGramos, listarCultivos } from "@/lib/cultivos";
 import { buscarEspecie, especiesDeTipo, recetaDePartida, textoDeEspecie, type Especie } from "@/lib/especies";
 import { catalogoEspecies } from "@/lib/especies-propias";
 import { opcionesOrigen } from "@/lib/genealogia";
@@ -432,6 +432,7 @@ function PasoConQue({
           <CamposSustratoYGasto
             sustrato={estado.sustrato}
             sustratoG={estado.sustrato_g}
+            ejemplares={estado.ejemplares}
             insumos={insumos}
             consumoReceta={receta ? consumosDeRecetas()[receta.id] : undefined}
             escritos={estado.gastos ? Object.fromEntries(gastosEscritos(estado).map((g) => [g.insumo_id, g.cantidad])) : null}
@@ -464,9 +465,9 @@ function PasoConQue({
           <div className="campos origen-de-cultivo">
             <Campo etiqueta="Cómo">
               <select id="origen-relacion-asistente" name="origen_relacion" defaultValue={o.relacion}>
-                {Object.keys(RELACIONES_ORIGEN).map((v) => (
-                  <option key={v} value={v}>
-                    {voc.relaciones[v as keyof typeof RELACIONES_ORIGEN]}
+                {voc.relacionesOfrecidas.map((r) => (
+                  <option key={r} value={r}>
+                    {voc.relaciones[r]}
                   </option>
                 ))}
               </select>
@@ -572,6 +573,9 @@ function Resumen({
           {estado.sustrato || "sin indicar"}
           {peso !== null && !Number.isNaN(peso) ? ` (${gramos(peso)})` : ""}
         </Dato>
+        {voc.ejemplar && estado.ejemplares ? (
+          <Dato termino={mayuscula(voc.ejemplar.plural)} data-resumen="ejemplares">{estado.ejemplares}</Dato>
+        ) : null}
         <Dato termino="Origen">{origen}</Dato>
       </ListaDatos>
       {estado.notas ? <p className="notas-cultivo">{estado.notas}</p> : null}

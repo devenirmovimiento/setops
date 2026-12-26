@@ -181,6 +181,8 @@ Estado en vivo de una estación. `404` (`{"error":"no_encontrada",…}`) si no e
     "inicio": "2026-12-01T12:00:00.000Z",
     "dia": 3,
     "cosechado_g": 0,
+    "cosechado_por_unidad": [],
+    "ejemplares": null,
     "fase": { "nombre": "Incubación", "dia": 3, "de": 14 },
     "siguiente_fase": { "nombre": "Fructificación", "cuando": "2026-12-12T08:00:00.000Z", "aplica": true }
   },
@@ -194,6 +196,8 @@ Estado en vivo de una estación. `404` (`{"error":"no_encontrada",…}`) si no e
       "inicio": "2026-12-01T12:00:00.000Z",
       "dia": 3,
       "cosechado_g": 0,
+      "cosechado_por_unidad": [],
+      "ejemplares": null,
       "manda": true,
       "fase": { "nombre": "Incubación", "dia": 3, "de": 14 },
       "siguiente_fase": { "nombre": "Fructificación", "cuando": "2026-12-12T08:00:00.000Z", "aplica": true }
@@ -367,6 +371,8 @@ lista de estaciones y, dentro de cada una, primero el que manda. Vacío sin cult
       "inicio": "2026-12-01T12:00:00.000Z",
       "dia": 3,
       "cosechado_g": 350,
+      "cosechado_por_unidad": [],
+      "ejemplares": null,
       "manda": true,
       "fase": { "nombre": "Incubación", "dia": 3, "de": 14 },
       "siguiente_fase": { "nombre": "Fructificación", "cuando": "2026-12-12T08:00:00.000Z", "aplica": true },
@@ -381,6 +387,8 @@ lista de estaciones y, dentro de cada una, primero el que manda. Vacío sin cult
 | `tipo` | Tipo de cultivo: `seta`, `planta`, `brotes` o `propagacion`. Los cultivos anteriores a que hubiera tipos son `seta`. |
 | `dia` | Día del cultivo, contando desde 0 el día que empezó, en la zona de la web (`zona`). |
 | `cosechado_g` | Suma de las cosechas pesadas, en gramos. |
+| `cosechado_por_unidad` | Lo cosechado que se contó en vez de (o además de) pesarse, una entrada por unidad: `[{ "unidad": "manojos", "cantidad": 3 }]`. `unidad` es `unidades`, `manojos` o `bandejas`; no se suman entre sí ni con los gramos. `[]` si no se contó nada. |
+| `ejemplares` | Cuántas plantas o bandejas son, o `null` si no se anotó (siempre en setas). |
 | `manda` | Es el que manda en las consignas de su caja: sus cambios de fase las cambian. |
 | `fase` | La fase en la que está, la misma que enseña su tarjeta: `nombre` (con la vuelta si no es la primera: «Fructificación, 2.ª vuelta»), `dia` (de la fase, desde 1; `null` en «Inicio», antes del primer cambio) y `de` (días que dura según la receta, o `null`). Sin receta, la del último cambio de fase anotado en el diario; sin ninguno, «Inicio». |
 | `siguiente_fase` | El próximo cambio de fase programado (pendiente, sin los de la papelera): `nombre` (la fase de la receta, o el perfil si se programó a mano), `cuando` y `aplica` (si cambiará las consignas: solo en el que manda; en los demás, solo se anota). `null` si no hay ninguno. |

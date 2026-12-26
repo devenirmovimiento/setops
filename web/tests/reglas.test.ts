@@ -319,9 +319,9 @@ describe("sucesos", () => {
     const a = cultivo("A");
     const b = cultivo("B", 2);
     regla({ tipo: "suceso", suceso: "cosecha", fase: "" }, undefined, { espera_min: 60 });
-    anotar(a, { tipo: "cosecha", ts: T0 }, db);
-    anotar(a, { tipo: "cosecha", ts: T0 }, db);
-    anotar(b, { tipo: "cosecha", ts: T0 }, db);
+    anotar(a, { tipo: "cosecha", peso_g: 100, ts: T0 }, db);
+    anotar(a, { tipo: "cosecha", peso_g: 100, ts: T0 }, db);
+    anotar(b, { tipo: "cosecha", peso_g: 100, ts: T0 }, db);
     expect((await motor(() => T0 + 60).vuelta()).disparos).toHaveLength(2);
   });
 });
@@ -369,12 +369,12 @@ describe("pausa, edición y duplicado", () => {
     const c = cultivo("A");
     const r = regla({ tipo: "suceso", suceso: "cosecha", fase: "" });
     activarRegla(r.id, false, T0, db);
-    anotar(c, { tipo: "cosecha", ts: T0 + 10 }, db);
+    anotar(c, { tipo: "cosecha", peso_g: 100, ts: T0 + 10 }, db);
     const m = motor(() => T0 + 60);
     expect((await m.vuelta()).disparos).toHaveLength(0);
     activarRegla(r.id, true, T0 + 100, db);
     expect((await m.vuelta((T0 + 200) * 1000, true)).disparos).toHaveLength(0);
-    anotar(c, { tipo: "cosecha", ts: T0 + 300 }, db);
+    anotar(c, { tipo: "cosecha", peso_g: 100, ts: T0 + 300 }, db);
     expect((await m.vuelta((T0 + 400) * 1000, true)).disparos).toHaveLength(1);
   });
 
@@ -485,8 +485,8 @@ describe("ensayo contra el histórico", () => {
       const rebote = h >= 51 && h <= 51.1;
       return { co2_ppm: alto ? 1600 : rebote ? 1450 : 900 };
     });
-    anotar(c, { tipo: "cosecha", ts: T0 - 2 * DIA }, db);
-    anotar(c, { tipo: "cosecha", ts: T0 - 8 * DIA }, db); // Fuera de la ventana.
+    anotar(c, { tipo: "cosecha", peso_g: 100, ts: T0 - 2 * DIA }, db);
+    anotar(c, { tipo: "cosecha", peso_g: 100, ts: T0 - 8 * DIA }, db); // Fuera de la ventana.
     const antes = ["tareas", "anotaciones", "regla_disparos", "regla_estados", "reglas"].map(cuenta);
     const ensayo = ensayarRegla({ estacion_id: 1, cultivo_id: null, condicion: CO2_ALTO, espera_min: 0 }, T0, db);
     expect(ensayo.disparos).toHaveLength(2);

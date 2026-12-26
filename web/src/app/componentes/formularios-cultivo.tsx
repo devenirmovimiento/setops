@@ -22,7 +22,8 @@ import {
   valorar,
   type EstadoCultivo,
 } from "../cultivos/acciones";
-import { motivosCierre } from "@/lib/cierre-cultivo";
+import { motivosOfrecidos } from "@/lib/cierre-cultivo";
+import { LISTA_UNIDADES_COSECHA, UNIDADES_COSECHA, type UnidadCosecha } from "@/lib/cosecha";
 import { CampoEtiquetas } from "./campo-etiquetas";
 import { CampoFotos } from "./campo-fotos";
 import { CamposGasto, propuestaDeGasto, type InsumoDelAlta } from "./formularios-inventario";
@@ -39,6 +40,7 @@ import {
   aplicaModulo,
   laTanda,
   mayuscula,
+  relacionDeTipo,
   vocabulario,
   type TipoCultivo,
 } from "@/lib/tipo-cultivo";
@@ -52,6 +54,8 @@ export interface ValoresCultivo {
   especie: string;
   sustrato: string;
   sustrato_g: number | null;
+  /** Cuántas plantas o bandejas son; solo se pregunta en los tipos que las cuentan. */
+  ejemplares?: number | null;
   /** `AAAA-MM-DD`. */
   inicio: string;
   notas: string;
@@ -230,6 +234,7 @@ export function FormularioCultivo({
             autoComplete="off"
           />
         </Campo>
+        {voc.ejemplar ? <CampoEjemplares id={id("ejemplares")} tipo={tipo} valor={valores.ejemplares ?? null} /> : null}
         <Campo etiqueta="Inicio">
           <input id={id("inicio")} name="inicio" type="date" defaultValue={valores.inicio} required />
         </Campo>
@@ -291,9 +296,20 @@ export function FormularioCultivo({
   );
 }
 
+/** «Número de plantas» o «Número de bandejas»: entre cuántas se reparte el rendimiento. */
+export function CampoEjemplares({ id, tipo, valor }: { id: string; tipo: TipoCultivo; valor: number | string | null }) {
+  const { ejemplar } = vocabulario(tipo);
+  if (!ejemplar) return null;
+  return (
+    <Campo etiqueta={`Número de ${ejemplar.plural}`} ayuda={`Opcional. Para ver el rendimiento por ${ejemplar.singular}.`}>
+      <input id={id} name="ejemplares" defaultValue={valor ?? ""} inputMode="numeric" pattern="[0-9]*" autoComplete="off" />
+    </Campo>
+  );
+}
+
 /**
- * De dónde viene el cultivo: sin indicar, otro cultivo de la web (inoculado con él o división
- * suya) o un lote externo (proveedor, referencia y fecha). Solo se ven los campos del elegido;
+ * De dónde viene el cultivo: sin indicar, otro cultivo de la web (inoculado con él, división,
+ * semilla, esqueje o trasplante, según el tipo) o un lote externo (proveedor, referencia y fecha). Solo se ven los campos del elegido;
  * los demás no se envían.
  */
 function CamposOrigen({
@@ -337,9 +353,18 @@ function CamposOrigen({
       {tipo === "cultivo" ? (
         <div className="campos">
           <Campo etiqueta="Cómo">
-            <select id={id("origen-relacion")} name="origen_relacion" defaultValue={valores.relacion}>
-              <option value="inoculo">{voc.relaciones.inoculo}</option>
-              <option value="division">{voc.relaciones.division}</option>
+            {/* key: cada tipo ofrece las suyas; al cambiarlo se elige la equivalente. */}
+            <select
+              key={tipoCultivo}
+              id={id("origen-relacion")}
+              name="origen_relacion"
+              defaultValue={relacionDeTipo(tipoCultivo, valores.relacion)}
+            >
+              {voc.relacionesOfrecidas.map((r) => (
+                <option key={r} value={r}>
+                  {voc.relaciones[r]}
+                </option>
+              ))}
             </select>
           </Campo>
           <Campo etiqueta="Cultivo">
@@ -583,9 +608,9 @@ function CamposCierre({ id, motivo, valoracion, tipo }: { id: string; motivo: st
           <option value="" disabled>
             Elige uno
           </option>
-          {Object.entries(motivosCierre(tipo)).map(([v, t]) => (
-            <option key={v} value={v}>
-              {t}
+          {motivosOfrecidos(tipo, motivo).map((m) => (
+            <option key={m.motivo} value={m.motivo}>
+              {m.texto}
             </option>
           ))}
         </select>
@@ -673,7 +698,7 @@ const CAMPOS_ANOTACION: Record<string, { etiqueta: string; ejemplo: string; ayud
     obligatorio: true,
     boton: "Anotar el cambio de fase",
   },
-  cosecha: { etiqueta: "Comentario (opcional)", ejemplo: "Racimos grandes, algo secos", ayuda: "El peso, si lo has pesado; sirve para la eficiencia.", obligatorio: false, boton: "Anotar la cosecha" },
+  cosecha: { etiqueta: "Comentario (opcional)", ejemplo: "Racimos grandes, algo secos", ayuda: "Pon el peso, la cantidad o las dos cosas.", obligatorio: false, boton: "Anotar la cosecha" },
   incidencia: { etiqueta: "Qué ha pasado", ejemplo: "Moho verde en una esquina; retirado", ayuda: "Un problema: contaminación, plaga, un fallo de la caja…", obligatorio: true, boton: "Anotar la incidencia" },
 };
 
@@ -683,6 +708,8 @@ export interface AnotacionEnFormulario {
   tipo: string;
   texto: string;
   peso_g: number | null;
+  cantidad: number | null;
+  unidad: UnidadCosecha | null;
   oleada: number | null;
   /** `AAAA-MM-DDTHH:MM` en la zona de la web. */
   ts: string;
@@ -693,7 +720,7 @@ export interface AnotacionEnFormulario {
 
 /**
  * Anotación rápida en el diario. Primero se elige el tipo y el formulario enseña solo sus
- * campos: en una cosecha, el peso y la oleada (la última apuntada, `ultimaOleada`, 1 si no
+ * campos: en una cosecha, el peso, la cantidad y la oleada (la última apuntada, `ultimaOleada`, 1 si no
  * hay ninguna, o empezar la siguiente) delante del comentario. La fecha, vacía, es ahora.
  * Tras anotar, el formulario vuelve entero a «Nota»: el tipo y sus campos, no solo el texto.
  *
@@ -804,6 +831,7 @@ export function FormularioAnotacion({
                 defaultValue={anotacion?.peso_g === null || anotacion === undefined ? undefined : String(anotacion.peso_g).replace(".", ",")}
               />
             </Campo>
+            <CamposCantidad id="anotacion" tipo={tipoCultivo} cantidad={anotacion?.cantidad} unidad={anotacion?.unidad} />
             {/* Al editar, la suya elegida; una cosecha antigua «sin oleada» se queda así. */}
             {anotacion?.oleada === null ? null : <CampoOleada ultima={ultimaOleada} elegida={anotacion?.oleada ?? undefined} tipo={tipoCultivo} />}
           </div>
@@ -832,6 +860,45 @@ export function FormularioAnotacion({
       </div>
       <MensajeResultado resultado={estado} />
     </form>
+  );
+}
+
+/** Lo contado en una cosecha y en qué: unidades, manojos o bandejas (la propuesta, la del tipo). */
+export function CamposCantidad({
+  id,
+  tipo = TIPO_POR_DEFECTO,
+  cantidad = null,
+  unidad = null,
+}: {
+  /** Para los `id` de los campos: uno por formulario. */
+  id: string;
+  tipo?: TipoCultivo;
+  cantidad?: number | null;
+  unidad?: UnidadCosecha | null;
+}) {
+  return (
+    <>
+      <Campo etiqueta="Cantidad">
+        <input
+          id={`cantidad-${id}`}
+          name="cantidad"
+          inputMode="decimal"
+          pattern="[0-9]+([.,][0-9]+)?"
+          autoComplete="off"
+          placeholder="12"
+          defaultValue={cantidad === null ? undefined : String(cantidad).replace(".", ",")}
+        />
+      </Campo>
+      <Campo etiqueta="Contada en">
+        <select id={`unidad-${id}`} name="unidad" defaultValue={unidad ?? vocabulario(tipo).unidadCosecha}>
+          {LISTA_UNIDADES_COSECHA.map((u) => (
+            <option key={u} value={u}>
+              {UNIDADES_COSECHA[u].plural}
+            </option>
+          ))}
+        </select>
+      </Campo>
+    </>
   );
 }
 

@@ -5,7 +5,8 @@
 // dan siempre lo mismo.
 
 import type { DatabaseSync } from "node:sqlite";
-import { buscarCultivo, gramos, type Cultivo } from "./cultivos";
+import { textoMedida, type MedidaCosecha } from "./cosecha";
+import { buscarCultivo, type Cultivo } from "./cultivos";
 import { db as dbCompartida } from "./db";
 import { listarEstaciones } from "./estaciones";
 import { tramosCultivo } from "./estadisticas";
@@ -116,11 +117,12 @@ function resolverRango(
 }
 
 /** Texto de una anotación del diario como marca. */
-function textoAnotacion(f: { tipo: string; texto: string; peso_g: number | null; cultivo: string }, conCultivo: boolean): string {
+function textoAnotacion(f: MedidaCosecha & { tipo: string; texto: string; cultivo: string }, conCultivo: boolean): string {
   const de = conCultivo ? ` de «${f.cultivo}»` : "";
   if (f.tipo === "fase") return `Fase${de}: ${partirTextoFase(f.texto).nombre}`;
   if (f.tipo === "cosecha") {
-    return `Cosecha${de}${f.peso_g !== null ? `: ${gramos(f.peso_g)}` : ""}${f.texto ? ` (${f.texto})` : ""}`;
+    const medida = textoMedida(f);
+    return `Cosecha${de}${medida ? `: ${medida}` : ""}${f.texto ? ` (${f.texto})` : ""}`;
   }
   return `${f.tipo === "incidencia" ? "Incidencia" : "Nota"}${de}: ${f.texto}`;
 }
@@ -160,7 +162,7 @@ export function marcasExplorador(
       ORDER BY s.cultivo_id, s.desde, s.id`,
   );
   const anotaciones = db.prepare(
-    `SELECT a.cultivo_id, a.ts, a.tipo, a.texto, a.peso_g, c.nombre AS cultivo
+    `SELECT a.cultivo_id, a.ts, a.tipo, a.texto, a.peso_g, a.cantidad, a.unidad, c.nombre AS cultivo
        FROM anotaciones a JOIN cultivos c ON c.id = a.cultivo_id
       WHERE a.borrada_en IS NULL AND a.ts BETWEEN ? AND ? AND (? IS NULL OR c.id = ?)
         AND EXISTS (SELECT 1 FROM estancias s
@@ -196,14 +198,13 @@ export function marcasExplorador(
       });
     });
     for (const v of s.tramos) {
-      const diario = anotaciones.all(v.desde_s, v.hasta_s, cultivoId, cultivoId, s.estacion.id) as {
+      const diario = anotaciones.all(v.desde_s, v.hasta_s, cultivoId, cultivoId, s.estacion.id) as unknown as (MedidaCosecha & {
         cultivo_id: number;
         ts: number;
         tipo: "nota" | "fase" | "cosecha" | "incidencia";
         texto: string;
-        peso_g: number | null;
         cultivo: string;
-      }[];
+      })[];
       for (const a of diario) {
         if (a.tipo === "nota" && traslados.has(`${a.cultivo_id}|${Number(a.ts)}`)) continue;
         marcas.push({

@@ -35,6 +35,7 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import { canalesDesdeEntorno, describirErrorCanal, type Canal, type Notificacion } from "./canales-alerta";
+import { textoMedida, type MedidaCosecha } from "./cosecha";
 import { anotar, LONGITUD_MAXIMA } from "./cultivos";
 import { db as dbCompartida } from "./db";
 import { avisarCambio } from "./en-vivo-servidor";
@@ -594,21 +595,20 @@ function sucesos(
   } else {
     const consulta = db.prepare(
       porCursor
-        ? "SELECT id, ts, texto, peso_g FROM anotaciones WHERE cultivo_id = ? AND tipo = ? AND borrada_en IS NULL AND id > ? ORDER BY id"
-        : "SELECT id, ts, texto, peso_g FROM anotaciones WHERE cultivo_id = ? AND tipo = ? AND borrada_en IS NULL AND ts >= ? AND ts <= ? ORDER BY ts, id",
+        ? "SELECT id, ts, texto, peso_g, cantidad, unidad FROM anotaciones WHERE cultivo_id = ? AND tipo = ? AND borrada_en IS NULL AND id > ? ORDER BY id"
+        : "SELECT id, ts, texto, peso_g, cantidad, unidad FROM anotaciones WHERE cultivo_id = ? AND tipo = ? AND borrada_en IS NULL AND ts >= ? AND ts <= ? ORDER BY ts, id",
     );
     for (const s of sujetos) {
       if (s.cultivo_id === null) continue;
-      const filas = (porCursor ? consulta.all(s.cultivo_id, c.suceso, filtro.cursor.anotaciones) : consulta.all(s.cultivo_id, c.suceso, filtro.desde, filtro.hasta)) as {
+      const filas = (porCursor ? consulta.all(s.cultivo_id, c.suceso, filtro.cursor.anotaciones) : consulta.all(s.cultivo_id, c.suceso, filtro.desde, filtro.hasta)) as unknown as (MedidaCosecha & {
         id: number;
         ts: number;
         texto: string;
-        peso_g: number | null;
-      }[];
+      })[];
       for (const f of filas) {
         if (c.suceso === "fase" && !coincideFase(f.texto, c.fase)) continue;
         const valor =
-          c.suceso === "cosecha" ? [f.peso_g !== null ? `${fmt(f.peso_g, 0)} g` : "", f.texto].filter(Boolean).join(", ") || "cosecha" : f.texto;
+          c.suceso === "cosecha" ? [textoMedida(f, (g) => `${fmt(g, 0)} g`), f.texto].filter(Boolean).join(", ") || "cosecha" : f.texto;
         // Con cursor, la hora es la del momento en que se ve (la anotación puede ir fechada atrás).
         salida.push({ ts: f.ts, sujeto: s, marca: `an:${f.id}`, valor });
       }

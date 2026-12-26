@@ -4,7 +4,10 @@
 
 export const CATEGORIAS_INSUMO = {
   sustrato: "Sustrato",
-  grano: "Grano y semilla",
+  grano: "Grano e inóculo",
+  semillas: "Semillas",
+  nutrientes: "Nutrientes",
+  macetas: "Macetas y bandejas",
   envases: "Bolsas y envases",
   filtros: "Filtros",
   atomizadores: "Atomizadores",
@@ -33,7 +36,16 @@ export function abreviaturaUnidad(unidad: string | null | undefined): string {
 }
 
 /** Categorías que se gastan al empezar un cultivo (los filtros y los discos van por el mantenimiento). */
-export const CATEGORIAS_DEL_CULTIVO: readonly CategoriaInsumo[] = ["sustrato", "grano", "envases", "limpieza", "otros"];
+export const CATEGORIAS_DEL_CULTIVO: readonly CategoriaInsumo[] = [
+  "sustrato",
+  "grano",
+  "semillas",
+  "nutrientes",
+  "macetas",
+  "envases",
+  "limpieza",
+  "otros",
+];
 
 export type TipoMovimiento = "entrada" | "salida" | "ajuste";
 

@@ -225,7 +225,7 @@ export function textoOrigen(
 
 /** Etiqueta de un cultivo: nombre, especie, inicio, origen y el QR a su página. */
 export function etiquetaCultivo(
-  c: Pick<Cultivo, "id" | "nombre" | "especie" | "inicio" | "origen_relacion" | "origen_cultivo_id">,
+  c: Pick<Cultivo, "id" | "nombre" | "especie" | "inicio" | "origen_relacion" | "origen_cultivo_id"> & Partial<Pick<Cultivo, "tipo">>,
   ascendencia: Ascendencia | null,
   base: string,
   zona: string,

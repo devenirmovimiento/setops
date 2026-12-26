@@ -16,6 +16,8 @@
 //   cultivos: la energía estimada exige recorrer la actividad de cada caja cultivo a cultivo
 //   (`consumoDeCultivo`), y eso es una consulta por cultivo. El resumen y el informe de un
 //   cultivo la suman si hay precio del kWh; sin él, las dos cifras coinciden.
+// - Las medias por oleada, las curvas y las cosechas en el tiempo son de lo pesado: lo que se
+//   cuenta en unidades, manojos o bandejas se suma aparte, cada unidad por su lado.
 // - La nube de clima y rendimiento es descriptiva: no hay ajuste ni significación.
 // - La próxima oleada se estima solo con intervalos entre oleadas reales (de ese cultivo y
 //   de los cerrados de su especie), como un rango del más corto al más largo.
@@ -25,6 +27,7 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import { diasTranscurridos, leerFecha, listarCultivos, rendimientos, type CultivoConTotales, type Rendimiento } from "./cultivos";
+import { sumarUnidades, type TotalUnidad, type UnidadCosecha } from "./cosecha";
 import { db as dbCompartida } from "./db";
 import { estadisticasCultivo, fasesCultivo, FASE_INICIAL, VARIABLES_CLIMA, type VariableClima } from "./estadisticas";
 import { costeCultivo, type CosteCultivo } from "./coste-cultivo";
@@ -140,6 +143,8 @@ export function parametrosRendimiento(p: Pick<PeticionRendimiento, "filtros" | "
 export interface CosechaTablero {
   ts: number;
   peso_g: number | null;
+  cantidad: number | null;
+  unidad: UnidadCosecha | null;
   oleada: number | null;
 }
 
@@ -192,12 +197,12 @@ export function fichasRendimiento(
   const cosechas = new Map<number, CosechaTablero[]>();
   for (const f of db
     .prepare(
-      `SELECT cultivo_id, ts, peso_g, oleada FROM anotaciones
+      `SELECT cultivo_id, ts, peso_g, cantidad, unidad, oleada FROM anotaciones
         WHERE tipo = 'cosecha' AND borrada_en IS NULL ORDER BY ts, id`,
     )
     .all() as unknown as (CosechaTablero & { cultivo_id: number })[]) {
     const lista = cosechas.get(Number(f.cultivo_id)) ?? [];
-    lista.push({ ts: Number(f.ts), peso_g: f.peso_g === null ? null : Number(f.peso_g), oleada: f.oleada === null ? null : Number(f.oleada) });
+    lista.push({ ts: Number(f.ts), peso_g: f.peso_g === null ? null : Number(f.peso_g), cantidad: f.cantidad, unidad: f.unidad, oleada: f.oleada === null ? null : Number(f.oleada) });
     cosechas.set(Number(f.cultivo_id), lista);
   }
   const incidencias = new Map(
@@ -396,6 +401,9 @@ export interface Indicadores {
   /** Gramos cosechados en el mes y el año en curso (de los cultivos filtrados). */
   mes_g: number;
   anio_g: number;
+  /** Lo contado en el mes y en el año, por unidad (src/lib/cosecha.ts). */
+  mes_por_unidad: TotalUnidad[];
+  anio_por_unidad: TotalUnidad[];
   /** «diciembre de 2026». */
   mes: string;
   anio: number;
@@ -414,19 +422,25 @@ export function indicadores(fichas: readonly FichaRendimiento[], zona: string, a
   const hoy = partesLocales(ahora_s, zona);
   let mes_g = 0;
   let anio_g = 0;
+  const delMes: CosechaTablero[] = [];
+  const delAnio: CosechaTablero[] = [];
   for (const f of fichas) {
     for (const c of f.cosechas) {
-      if (c.peso_g === null) continue;
       const p = partesLocales(c.ts, zona);
       if (p.anio !== hoy.anio) continue;
-      anio_g += c.peso_g;
-      if (p.mes === hoy.mes) mes_g += c.peso_g;
+      delAnio.push(c);
+      anio_g += c.peso_g ?? 0;
+      if (p.mes !== hoy.mes) continue;
+      delMes.push(c);
+      mes_g += c.peso_g ?? 0;
     }
   }
   const cerrados = fichas.filter((f) => !f.en_curso);
   return {
     mes_g: Math.round(mes_g * 10) / 10,
     anio_g: Math.round(anio_g * 10) / 10,
+    mes_por_unidad: sumarUnidades(delMes),
+    anio_por_unidad: sumarUnidades(delAnio),
     mes: `${MESES[hoy.mes - 1]} de ${hoy.anio}`,
     anio: hoy.anio,
     eficiencia: media(cerrados.flatMap((f) => (f.cultivo.eficiencia_pct === null ? [] : [f.cultivo.eficiencia_pct])), 1),

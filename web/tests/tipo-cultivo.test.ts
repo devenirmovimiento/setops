@@ -214,8 +214,8 @@ describe("el tipo en cultivos y recetas", () => {
       ["Rabanito", "brotes"],
     ]);
     const [cabecera, ...lineas] = csvCultivos("UTC", undefined, db).trim().split("\n");
-    expect(cabecera.split(",").at(-1)).toBe("tipo");
-    expect(lineas.map((l) => l.split(",").at(-1)).sort()).toEqual(["brotes", "seta"]);
+    const i = cabecera.split(",").indexOf("tipo");
+    expect(lineas.map((l) => l.split(",")[i]).sort()).toEqual(["brotes", "seta"]);
   });
 
   it("el resumen de la mañana nombra la tanda de cada cultivo con la palabra de su tipo", () => {

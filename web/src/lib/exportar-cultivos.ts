@@ -1,8 +1,8 @@
 // Exportación de los cultivos y de su diario a CSV, en dos archivos aparte de las
 // lecturas: `cultivos.csv` (un cultivo por línea, con lo cosechado y la eficiencia, vacía en los
-// que no son de setas, y su `tipo` en la última columna: src/lib/tipo-cultivo.ts) y
-// y, al final, su coste: insumos, energía estimada, total, si está incompleto y por kilo, con la
-// misma cuenta que el resumen del cultivo (src/lib/coste-cultivo.ts)) y
+// que no son de setas), su coste: insumos, energía estimada, total, si está incompleto y por kilo, con la
+// misma cuenta que el resumen del cultivo (src/lib/coste-cultivo.ts), y al final su `tipo`
+// (src/lib/tipo-cultivo.ts), sus `ejemplares` y lo cosechado contado, una columna por unidad) y
 // `anotaciones.csv` (una anotación del diario por línea, con el `cultivo_id` que la une
 // a la otra tabla y la oleada de cada cosecha). Y `rendimiento.csv`, la tabla de cultivos del
 // tablero de rendimiento (/rendimiento) con sus mismos filtros. Mismo formato que el CSV del histórico (src/lib/exportar.ts): coma,
@@ -10,6 +10,7 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import { costeDelCultivo } from "./coste-cultivo-datos";
+import { LISTA_UNIDADES_COSECHA, totalDe } from "./cosecha";
 import { listarCultivos } from "./cultivos";
 import { db as dbCompartida } from "./db";
 import { buscarEstacion } from "./estaciones";
@@ -38,6 +39,10 @@ export const CABECERA_CULTIVOS_CSV = [
   "coste_por_kg",
   // Al final, como el coste: quien lee las columnas por posición no se descoloca.
   "tipo",
+  "ejemplares",
+  "cosechado_unidades",
+  "cosechado_manojos",
+  "cosechado_bandejas",
 ].join(",");
 
 export const CABECERA_ANOTACIONES_CSV = [
@@ -49,6 +54,8 @@ export const CABECERA_ANOTACIONES_CSV = [
   "texto",
   "peso_g",
   "oleada",
+  "cantidad",
+  "unidad",
 ].join(",");
 
 export const CABECERA_RENDIMIENTO_CSV = [
@@ -71,6 +78,10 @@ export const CABECERA_RENDIMIENTO_CSV = [
   "coste_insumos_por_kg",
   "cierre_motivo",
   "tipo",
+  "ejemplares",
+  "cosechado_unidades",
+  "cosechado_manojos",
+  "cosechado_bandejas",
 ].join(",");
 
 export type ArchivoCultivos = "cultivos" | "anotaciones";
@@ -112,6 +123,8 @@ export function csvCultivos(
       coste.incompleto ? 1 : 0,
       coste.por_kg,
       c.tipo,
+      c.ejemplares,
+      ...LISTA_UNIDADES_COSECHA.map((u) => totalDe(c.cosechado_por_unidad, u)),
     ]);
   });
   return [CABECERA_CULTIVOS_CSV, ...lineas].join("\n") + "\n";
@@ -126,6 +139,8 @@ interface FilaAnotacion {
   texto: string;
   peso_g: number | null;
   oleada: number | null;
+  cantidad: number | null;
+  unidad: string | null;
 }
 
 /** Diario de todos los cultivos (de una estación o de todas), cultivo a cultivo y por fecha. */
@@ -134,7 +149,7 @@ export function csvAnotaciones(zona: string, estacionId?: number, db: DatabaseSy
   const donde = `WHERE a.borrada_en IS NULL${estacionId === undefined ? "" : " AND c.estacion_id = ?"}`;
   const filas = db
     .prepare(
-      `SELECT a.cultivo_id, c.nombre AS cultivo, e.nombre AS estacion, a.ts, a.tipo, a.texto, a.peso_g, a.oleada
+      `SELECT a.cultivo_id, c.nombre AS cultivo, e.nombre AS estacion, a.ts, a.tipo, a.texto, a.peso_g, a.oleada, a.cantidad, a.unidad
          FROM anotaciones a
          JOIN cultivos c ON c.id = a.cultivo_id
          JOIN estaciones e ON e.id = c.estacion_id
@@ -143,7 +158,7 @@ export function csvAnotaciones(zona: string, estacionId?: number, db: DatabaseSy
     )
     .all(...(estacionId === undefined ? [] : [estacionId])) as unknown as FilaAnotacion[];
   const lineas = filas.map((f) =>
-    linea([f.cultivo_id, f.cultivo, f.estacion, isoConZona(f.ts, zona), f.tipo, f.texto, f.peso_g, f.oleada]),
+    linea([f.cultivo_id, f.cultivo, f.estacion, isoConZona(f.ts, zona), f.tipo, f.texto, f.peso_g, f.oleada, f.cantidad, f.unidad]),
   );
   return [CABECERA_ANOTACIONES_CSV, ...lineas].join("\n") + "\n";
 }
@@ -175,6 +190,8 @@ export function csvRendimiento(fichas: readonly FichaRendimiento[], zona: string
       f.coste.por_kg,
       f.cultivo.cierre_motivo,
       f.cultivo.tipo,
+      f.cultivo.ejemplares,
+      ...LISTA_UNIDADES_COSECHA.map((u) => totalDe(f.rendimiento.por_unidad, u)),
     ]),
   );
   return [CABECERA_RENDIMIENTO_CSV, ...lineas].join("\n") + "\n";

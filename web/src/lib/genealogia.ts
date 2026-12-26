@@ -1,7 +1,7 @@
 // Genealogía de los cultivos (trazabilidad): de dónde viene cada uno y qué ha salido de él.
 //
 // Un cultivo puede decir su origen (columnas de `cultivos`, migración 32): otro cultivo de
-// la web, del que se inoculó o del que es una división, o un lote externo descrito a mano
+// la web, del que se inoculó o del que es una división, una semilla, un esqueje o un trasplante, o un lote externo descrito a mano
 // (proveedor, referencia del grano o de la cepa, fecha). Con eso:
 // - su ascendencia: de quién viene, hasta el primero de la cadena (y el lote de éste);
 // - su descendencia: el árbol de lo que ha salido de él;

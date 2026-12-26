@@ -15,7 +15,8 @@ import {
   textoResumenActividad,
   type DiaActividad,
 } from "@/lib/centro-actividad";
-import { ahoraSegundos, gramos, listarCultivos } from "@/lib/cultivos";
+import { textoMedida } from "@/lib/cosecha";
+import { ahoraSegundos, listarCultivos } from "@/lib/cultivos";
 import { listarEstaciones } from "@/lib/estaciones";
 import { COOKIE_ACTIVIDAD } from "@/lib/navegacion";
 import { SUBSECCIONES_ACTIVIDAD } from "@/lib/secciones-web";
@@ -120,7 +121,7 @@ export default async function Actividad({ searchParams }: { searchParams: Promis
                 {resumen.cosechas.map((c, i) => (
                   <li key={`c${i}`} data-resumen-cosecha>
                     <Link href={`/cultivos/${c.cultivo.id}`}>{c.cultivo.nombre}</Link>:{" "}
-                    {c.peso_g !== null ? `cosecha de ${gramos(c.peso_g)}` : "cosecha sin pesar"}
+                    {textoMedida(c) ? `cosecha de ${textoMedida(c)}` : "cosecha sin pesar"}
                   </li>
                 ))}
               </ul>
