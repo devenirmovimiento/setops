@@ -3312,11 +3312,17 @@ function guardarJson(archivo: string, datos: unknown): void {
 
 // ---------------------------------------------------------------- HTTP
 
+/**
+ * Contesta y cierra la conexión, como el firmware (el `WebServer` de Arduino manda siempre
+ * `Connection: close`). Con keep-alive, el `fetch` de la web guardaría conexiones que, al
+ * reiniciarse la estación en el mismo puerto, dan ECONNRESET en la primera petición.
+ */
 function enviar(res: http.ServerResponse, codigo: number, cuerpo: unknown, cabeceras: Record<string, string> = {}) {
   const texto = JSON.stringify(cuerpo);
   res.writeHead(codigo, {
     "Content-Type": "application/json; charset=utf-8",
     "Content-Length": Buffer.byteLength(texto),
+    Connection: "close",
     ...cabeceras,
   });
   res.end(texto);
@@ -3376,9 +3382,8 @@ function mismaClave(a: string, b: string): boolean {
  * ESP32. Si todo vale responde `200` y se «reinicia» con la versión de la imagen.
  */
 function manejarOta(estacion: EstacionSimulada, req: http.IncomingMessage, res: http.ServerResponse) {
-  const cerrar = { Connection: "close" };
   const rechazar = (http_: number, codigo: string, mensaje: string, detalles: { campo: string; motivo: string }[] = [], extra = {}) =>
-    error(res, http_, codigo, mensaje, detalles, { ...cerrar, ...extra });
+    error(res, http_, codigo, mensaje, detalles, extra);
 
   if (estacion.claveOta === null) {
     return rechazar(403, "ota_desactivado", "Esta estación no tiene contraseña de actualización");

@@ -200,7 +200,7 @@ describe.each([
     return fetch(entrada, opciones);
   };
   const nuevoPlanificador = () => {
-    const p = new Planificador({ db, ahora: () => ahora, timeoutMs: 1000, zona: ZONA, fetch: fetchApuntado });
+    const p = new Planificador({ db, ahora: () => ahora, zona: ZONA, fetch: fetchApuntado });
     const vuelta = p.vuelta.bind(p);
     p.vuelta = () => {
       ponerHora();
@@ -500,7 +500,7 @@ describe("ciclo día y noche con el horario en la placa", () => {
     ahora = madridInvierno(2026, 12, 1, 10);
     cultivoId = crearCultivo(estacion.id, { nombre: "Gírgola 1", inicio: ahora }, db).id;
     perfil = guardarPerfil("Gírgola con noche", DIA_C, db, { activa: true, dia_desde: "8:00", noche_desde: "20:00", consignas: NOCHE_C }).perfil;
-    planificador = new Planificador({ db, ahora: () => ahora, timeoutMs: 1000, zona: ZONA, fetch: fetchApuntado });
+    planificador = new Planificador({ db, ahora: () => ahora, zona: ZONA, fetch: fetchApuntado });
   });
 
   afterEach(async () => {
@@ -806,8 +806,6 @@ describe("ciclo día y noche con el horario en la placa", () => {
     sim.estacion.aplicarConsignas(guardadas);
     estacion = guardarEstacion(sim.estacion.info(), `127.0.0.1:${puerto}`, "manual", db).estacion;
     expect(buscarEstacion(estacion.id, db)!.capacidades).toContain(CAPACIDADES.ciclo);
-    // La primera petición tras el reinicio puede caer en una conexión que ya no existe.
-    await cliente().estado().catch(() => undefined);
     await vuelta(ahora + 60);
     expect(planificador.ultimosCiclos).toMatchObject({ manuales: [], aplicados: [estacion.id] });
     expect(eventos("ciclo_manual")).toHaveLength(0);
