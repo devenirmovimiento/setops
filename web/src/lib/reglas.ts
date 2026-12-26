@@ -383,6 +383,8 @@ interface FilaLectura {
   t_objetivo_c: number | null;
   t_banda_c: number | null;
   co2_maximo_ppm: number | null;
+  hr_maxima_pct: number | null;
+  t_maxima_c: number | null;
   valor_on: number | null;
 }
 
@@ -425,6 +427,13 @@ function clasificar(c: Extract<Condicion, { tipo: "medida" | "actuador" }>, f: F
   let texto = `${m.nombre} ${fmt(v, m.decimales)} ${m.unidad}`;
   if (c.comparacion === "mayor") return { ts: f.ts, conValor: true, cumple: v > c.valor!, despeja: v <= c.valor! - c.margen, texto };
   if (c.comparacion === "menor") return { ts: f.ts, conValor: true, cumple: v < c.valor!, despeja: v >= c.valor! + c.margen, texto };
+  // Por encima de su máximo: el que había en ese minuto; sin máximo, nada que decir.
+  if (c.comparacion === "sobre_maximo") {
+    const maximo = c.medida === "humedad" ? f.hr_maxima_pct : c.medida === "temperatura" ? f.t_maxima_c : f.co2_maximo_ppm;
+    if (maximo === null) return nada;
+    texto += ` (máximo ${fmt(maximo, 1)} ${m.unidad})`;
+    return { ts: f.ts, conValor: true, cumple: v > maximo, despeja: v <= maximo - c.margen, texto };
+  }
   // Fuera de consigna: con la consigna de ese minuto.
   if (c.medida === "co2") {
     if (f.co2_maximo_ppm === null) return nada;
@@ -463,7 +472,7 @@ function lecturas(c: Extract<Condicion, { tipo: "medida" | "actuador" }>, estaci
   return db
     .prepare(
       `SELECT ts, temperatura_c, humedad_pct, co2_ppm, sustrato_c, hr_objetivo_pct, hr_banda_pct, t_objetivo_c, t_banda_c,
-              co2_maximo_ppm, ${on} AS valor_on
+              co2_maximo_ppm, hr_maxima_pct, t_maxima_c, ${on} AS valor_on
          FROM lecturas WHERE estacion_id = ? AND ts > ? AND ts <= ? ORDER BY ts`,
     )
     .all(estacionId, desde, hasta) as unknown as FilaLectura[];

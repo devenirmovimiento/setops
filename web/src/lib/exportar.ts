@@ -40,6 +40,9 @@ export const COLUMNAS_CSV = [
   // Sonda del sustrato; vacío si la caja no la lleva o no estaba bien. Al final, para no
   // mover las columnas de quien ya lee el CSV por posición.
   "sustrato_c",
+  // Los máximos que ventilan; vacíos si la caja no tiene.
+  "hr_maxima_pct",
+  "t_maxima_c",
 ] as const;
 
 export const CABECERA_CSV = ["fecha_hora", ...COLUMNAS_CSV].join(",");

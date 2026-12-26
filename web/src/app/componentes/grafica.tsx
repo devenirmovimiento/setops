@@ -42,6 +42,7 @@ import {
   type PuntoLectura,
   type PuntoSerie,
 } from "@/lib/grafica";
+import { puntoMaximo } from "@/lib/explorador";
 import type { PuntoHistorico } from "@/lib/historico";
 import { MarcoGrafica } from "./marco-grafica";
 import {
@@ -63,7 +64,8 @@ import { Explicacion } from "./compartidos";
 type CampoValor = "humedad_pct" | "co2_ppm" | "temperatura_c";
 
 export type Consigna =
-  | { tipo: "banda"; objetivo: keyof PuntoHistorico; banda: keyof PuntoHistorico }
+  /** `maximo`: el que ventila, aparte de la banda (humedad y temperatura). */
+  | { tipo: "banda"; objetivo: keyof PuntoHistorico; banda: keyof PuntoHistorico; maximo?: "hr_maxima_pct" | "t_maxima_c" }
   | { tipo: "maximo"; maximo: keyof PuntoHistorico }
   /** Magnitud sin consigna propia (el VPD): solo la serie. */
   | { tipo: "ninguna" };
@@ -153,6 +155,11 @@ export function Grafica(props: Props) {
     return { t: p.t, v: m, arriba: m ?? 0, abajo: m ?? 0 };
   });
 
+  // El máximo que ventila (humedad y temperatura), aparte de la banda.
+  const campoMaximo = consigna.tipo === "banda" ? consigna.maximo : undefined;
+  const maximos: PuntoConsigna[] = campoMaximo ? puntos.map((p) => puntoMaximo(p, campoMaximo)) : [];
+  const conMaximo = maximos.some((m) => m.v !== null);
+
   const serieSegunda: PuntoSerie[] = props.segunda
     ? puntos.map((p) => ({ t: p.t, v: valor(p, props.segunda!.campo) }))
     : [];
@@ -163,6 +170,7 @@ export function Grafica(props: Props) {
   const tramosSegunda = segunda ? tramos(serieSegunda, huecoMax) : [];
   const tramosSerie = tramos(serie, huecoMax);
   const tramosConsigna = tramos(limites, huecoMax);
+  const tramosMaximo = tramos(maximos, huecoMax);
   // Los ratos fuera de consigna, en un segundo trazo encima de la serie (solo con `campo`: la
   // serie va punto a punto con sus límites).
   const tramosFuera =
@@ -173,6 +181,7 @@ export function Grafica(props: Props) {
     ...serie.flatMap((p) => (p.v === null ? [] : [p.v])),
     ...(segunda ? serieSegunda.flatMap((p) => (p.v === null ? [] : [p.v])) : []),
     ...limites.flatMap((l) => (l.v === null ? [] : [l.arriba, l.abajo])),
+    ...maximos.flatMap((m) => (m.v === null ? [] : [m.v])),
   ];
   const y = escalaY(valores, minimoRango);
 
@@ -218,7 +227,7 @@ export function Grafica(props: Props) {
     : frase(resumen);
   const conHora = hasta_s - desde_s <= 2 * 86_400;
   const descripcionConsigna =
-    consigna.tipo === "banda" ? " con banda de consigna" : consigna.tipo === "maximo" ? " con máximo de consigna" : "";
+    consigna.tipo === "banda" ? ` con banda de consigna${conMaximo ? " y el máximo que ventila" : ""}` : consigna.tipo === "maximo" ? " con máximo de consigna" : "";
 
   const etiquetaFranjas = franjas.length ? `. Actividad: ${franjas.map((f) => f.texto).join(". ")}` : "";
   const marcasEn = (g: Geometria) =>
@@ -263,6 +272,7 @@ export function Grafica(props: Props) {
           <EjeY geo={g} marcas={y.marcas} y={py} />
           <EjeX geo={g} marcas={(estrecha ? aclararMarcas(ticks, 4) : ticks).map((t) => ({ v: t, texto: etiquetaX(t, conHora, zona) }))} x={px} />
           <BandaConsigna tramos={tramosConsigna} tipo={consigna.tipo} cubo_s={cubo_s} hasta_s={hasta_s} x={px} y={py} />
+          <BandaConsigna tramos={tramosMaximo} tipo="maximo" cubo_s={cubo_s} hasta_s={hasta_s} x={px} y={py} />
           <SerieLinea tramos={tramosSerie} x={xc} y={py} className="serie" datos={{ "data-serie": "principal" }} />
           <SerieLinea tramos={tramosSegunda} x={xc} y={py} className="serie serie-segunda" datos={{ "data-serie": "segunda" }} />
           {tramosFuera.length > 0 ? <SerieLinea tramos={tramosFuera} x={xc} y={py} className="serie serie-fuera" datos={{ "data-serie": "fuera" }} /> : null}

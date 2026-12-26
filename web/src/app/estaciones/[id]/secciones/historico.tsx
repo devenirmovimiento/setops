@@ -172,7 +172,7 @@ export function SeccionHistorico({ ctx }: { ctx: ContextoPanel }) {
           decimales={1}
           minimoRango={10}
           campo="humedad_pct"
-          consigna={{ tipo: "banda", objetivo: "hr_objetivo_pct", banda: "hr_banda_pct" }}
+          consigna={{ tipo: "banda", objetivo: "hr_objetivo_pct", banda: "hr_banda_pct", maximo: "hr_maxima_pct" }}
           tono="hr"
           // Sin gráfica de CO₂, la franja del ventilador va aquí: renovar el aire baja la humedad.
           actuadores={conCo2 ? franjas("atomizador_a", "atomizador_b") : franjas("atomizador_a", "atomizador_b", "ventilador")}
@@ -195,7 +195,7 @@ export function SeccionHistorico({ ctx }: { ctx: ContextoPanel }) {
           decimales={1}
           minimoRango={4}
           campo="temperatura_c"
-          consigna={{ tipo: "banda", objetivo: "t_objetivo_c", banda: "t_banda_c" }}
+          consigna={{ tipo: "banda", objetivo: "t_objetivo_c", banda: "t_banda_c", maximo: "t_maxima_c" }}
           segunda={{ campo: "sustrato_c", nombre: "Sustrato", nombrePrincipal: "Aire" }}
           tono="temp"
           actuadores={franjas("calentador")}

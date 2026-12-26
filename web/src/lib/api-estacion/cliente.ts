@@ -579,10 +579,14 @@ function leerConsignas(v: Record<string, unknown>, ruta = ""): Consignas {
   // Opcional: solo lo mandan los firmwares con la capacidad `lazos_apagables`.
   const regular = (g: Record<string, unknown>, grupo: string) =>
     "regular" in g ? { regular: booleano(g, "regular", `${ruta}${grupo}.`) } : {};
+  // Opcional: solo lo mandan los firmwares con la capacidad `maximos_clima` (`null`: sin máximo).
+  const maximo = (g: Record<string, unknown>, campo: string, grupo: string) =>
+    g[campo] === null ? null : numero(g, campo, `${ruta}${grupo}.`);
   return {
     humedad: {
       objetivo_pct: numero(h, "objetivo_pct", `${ruta}humedad.`),
       banda_pct: numero(h, "banda_pct", `${ruta}humedad.`),
+      ...("maxima_pct" in h ? { maxima_pct: maximo(h, "maxima_pct", "humedad") } : {}),
       // Opcionales: solo los mandan los firmwares con la capacidad `rafagas`.
       ...("rafaga_s" in h ? { rafaga_s: numero(h, "rafaga_s", `${ruta}humedad.`) } : {}),
       ...("reposo_s" in h ? { reposo_s: numero(h, "reposo_s", `${ruta}humedad.`) } : {}),
@@ -592,6 +596,7 @@ function leerConsignas(v: Record<string, unknown>, ruta = ""): Consignas {
     temperatura: {
       objetivo_c: numero(t, "objetivo_c", `${ruta}temperatura.`),
       banda_c: numero(t, "banda_c", `${ruta}temperatura.`),
+      ...("maxima_c" in t ? { maxima_c: maximo(t, "maxima_c", "temperatura") } : {}),
       ...regular(t, "temperatura"),
     },
     renovacion: {

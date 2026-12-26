@@ -101,6 +101,7 @@ describe("exportar el histórico a CSV", () => {
       wifi_rssi_dbm: -61,
       uptime_s: 3600,
       sustrato_c: 24.5625,
+      hr_maxima_pct: 97,
     });
     insertar(db, 1, t("2026-12-01T10:00:00Z"), { humedad_pct: 90, fallos: 2 }); // antigua: casi todo NULL
     insertar(db, 2, t("2026-12-01T10:00:00Z"), { humedad_pct: 50 }); // otra estación
@@ -124,16 +125,17 @@ describe("exportar el histórico a CSV", () => {
     expect(lineas[0]).toBe(
       "fecha_hora,temperatura_c,humedad_pct,co2_ppm,hr_objetivo_pct,hr_banda_pct,co2_maximo_ppm," +
         "t_objetivo_c,t_banda_c,fallos,atomizador_a_on,atomizador_b_on,ventilador_on,calentador_on," +
-        "scd40_temperatura_c,scd40_humedad_pct,wifi_rssi_dbm,uptime_s,origen,sustrato_c",
+        "scd40_temperatura_c,scd40_humedad_pct,wifi_rssi_dbm,uptime_s,origen,sustrato_c," +
+        "hr_maxima_pct,t_maxima_c",
     );
     expect(lineas[0]).toBe(CABECERA_CSV);
     expect(lineas.slice(1)).toEqual([
-      "2026-12-01T00:00:00+01:00,21.5,88.25,812,90,3,900,22,1.5,0,0.5,,0,1,21.8,87,-61,3600,,24.5625",
-      // Sin sonda en el sustrato (o lectura anterior a ella), la última celda va vacía.
-      "2026-12-01T11:00:00+01:00,,90,,,,,,,2,,,,,,,,,,",
-      "2026-12-02T23:59:00+01:00,,,700,,,,,,0,,,,,,,,,placa,",
+      "2026-12-01T00:00:00+01:00,21.5,88.25,812,90,3,900,22,1.5,0,0.5,,0,1,21.8,87,-61,3600,,24.5625,97,",
+      // Sin sonda en el sustrato (o lectura anterior a ella), su celda va vacía, como las de los máximos.
+      "2026-12-01T11:00:00+01:00,,90,,,,,,,2,,,,,,,,,,,,",
+      "2026-12-02T23:59:00+01:00,,,700,,,,,,0,,,,,,,,,placa,,,",
     ]);
-    for (const l of lineas) expect(l.split(",")).toHaveLength(20);
+    for (const l of lineas) expect(l.split(",")).toHaveLength(22);
     db.close();
   });
 

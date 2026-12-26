@@ -100,6 +100,18 @@ export const TERMINOS = [
     usos: [{ texto: "Formulario de consignas, grupo Renovación", href: "/estaciones" }],
   },
   {
+    clave: "maximo-que-ventila",
+    termino: "Máximo de humedad y de temperatura",
+    breve:
+      "Un tope aparte del objetivo: si la medida lo pasa, la extracción enciende hasta que baja una banda. Sin él, la caja solo sube la humedad y la temperatura.",
+    explicacion:
+      "Mientras ventila por humedad no nebuliza, y mientras ventila por calor no calienta; por eso el máximo va siempre por encima de objetivo + banda (2 puntos de humedad o 1 °C, como poco). Solo sirve si el aire de fuera es más seco o más fresco que el de la caja: si tras varios ciclos la medida no baja, la caja deja de insistir media hora y avisa. Desde el firmware 0.33.0.",
+    usos: [
+      { texto: "Formulario de consignas, grupos Humedad y Temperatura", href: "/estaciones" },
+      { texto: "Perfiles de consignas, de día y de noche", href: "/perfiles" },
+    ],
+  },
+  {
     clave: "vpd",
     termino: "VPD",
     breve:

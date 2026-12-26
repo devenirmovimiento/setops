@@ -68,16 +68,19 @@ import {
   CODIGO_SIN_EFECTO,
   CODIGO_SIN_FLOTADOR,
   ORIGEN_HORA,
+  ORIGEN_HUMEDAD_MAXIMA,
   ORIGEN_RELLENADO,
   ORIGEN_SUSTRATO,
   esFalloDeBus,
+  esFalloDeMaximo,
   fueraDeServicio,
   nombreOrigenFallo,
   nombreSalida,
   temperaturaSustrato,
+  type Consignas,
   type FuncionSalida,
 } from "./api-estacion/tipos";
-import { regula } from "./api-estacion/consignas";
+import { maximoDe, regula, type MagnitudConMaximo } from "./api-estacion/consignas";
 import { funcionDe } from "./api-estacion/composicion";
 import { reglasCalladas } from "./alertas-calladas";
 import { sqlFraccionAnadidas, tieneSalidasAnadidas } from "./historico";
@@ -389,6 +392,22 @@ export function fueraDeBanda(valor: number, objetivo: number, banda: number, uni
   if (valor < objetivo - banda) return `${n(valor, 1)} ${unidad}, por debajo de ${n(objetivo - banda, 1)} ${unidad} (${consigna})`;
   if (valor > objetivo + banda) return `${n(valor, 1)} ${unidad}, por encima de ${n(objetivo + banda, 1)} ${unidad} (${consigna})`;
   return null;
+}
+
+/** Una medida sin regular (o dentro de su banda) que pasa de su máximo, si lo tiene. */
+function sobreMaximo(m: MagnitudConMaximo, valor: number, consignas: Consignas): Condicion[] {
+  const maximo = maximoDe(consignas, m);
+  if (maximo === null || valor <= maximo) return [];
+  const [nombre, unidad] = m === "humedad" ? ["Humedad", "%"] : ["Temperatura", "°C"];
+  return [
+    {
+      regla: m,
+      clave: "",
+      gravedad: "aviso",
+      titulo: `${m} por encima del máximo`,
+      mensaje: `${nombre} ${n(valor, 1)} ${unidad}, por encima del máximo de ${n(maximo, 1)} ${unidad}`,
+    },
+  ];
 }
 
 /** Sin entregar en este tiempo, un aviso se abandona (queda en el registro del servidor). */
@@ -904,15 +923,19 @@ export class MotorAlertas {
         // Un actuador «sin efecto» no es un sensor caído: fuera de servicio no avisa. Tampoco
         // el depósito sin agua de una caja que no se está usando, ni la bomba sin flotador.
         if (fuera && (f.codigo === CODIGO_SIN_EFECTO || f.codigo === CODIGO_SIN_AGUA || f.codigo === CODIGO_SIN_FLOTADOR)) continue;
-        // La sonda del sustrato solo informa: que falle no deja la caja sin control.
+        // La sonda del sustrato solo informa: que falle no deja la caja sin control. Un máximo que
+        // no baja ventilando tampoco es una avería: es que el aire de fuera no ayuda.
         const deSustrato = f.sensor === ORIGEN_SUSTRATO;
+        const deMaximo = esFalloDeMaximo(f);
         condiciones.push({
           regla: "fallo_sensor",
           clave: f.sensor,
-          gravedad: deSustrato ? "aviso" : "grave",
+          gravedad: deSustrato || deMaximo ? "aviso" : "grave",
           titulo:
             deSustrato
               ? "fallo de la sonda del sustrato"
+              : deMaximo
+              ? `ventilar no baja la ${f.sensor === ORIGEN_HUMEDAD_MAXIMA ? "humedad" : "temperatura"}`
               : f.codigo === CODIGO_SIN_EFECTO
               ? `${nombreOrigenFallo(f.sensor).toLowerCase()} sin efecto`
               : f.codigo === CODIGO_SIN_AGUA
@@ -982,10 +1005,12 @@ export class MotorAlertas {
       // Sin lectura (sensor caído) no hay veredicto: una alerta activa no se da por resuelta.
       if (humedad_pct !== null) {
         evaluadas.add("humedad");
-        // Con su lazo apagado la medida es informativa: veredicto sin condición.
+        // Con su lazo apagado la medida es informativa: veredicto sin condición, salvo su máximo.
         const fuera = regula(consignas, "humedad") && fueraDeBanda(humedad_pct, consignas.humedad.objetivo_pct, consignas.humedad.banda_pct, "%");
         if (fuera) {
           condiciones.push({ regla: "humedad", clave: "", gravedad: "aviso", titulo: "humedad fuera de consigna", mensaje: `Humedad ${fuera}` });
+        } else {
+          condiciones.push(...sobreMaximo("humedad", humedad_pct, consignas));
         }
       }
       if (temperatura_c !== null) {
@@ -993,6 +1018,8 @@ export class MotorAlertas {
         const fuera = regula(consignas, "temperatura") && fueraDeBanda(temperatura_c, consignas.temperatura.objetivo_c, consignas.temperatura.banda_c, "°C");
         if (fuera) {
           condiciones.push({ regla: "temperatura", clave: "", gravedad: "aviso", titulo: "temperatura fuera de consigna", mensaje: `Temperatura ${fuera}` });
+        } else {
+          condiciones.push(...sobreMaximo("temperatura", temperatura_c, consignas));
         }
       }
       if (co2_ppm !== null) {

@@ -14,6 +14,7 @@
 // Sin React ni base de datos: lo prueban tests/estado-general.test.ts.
 
 import { NOMBRES_ACTUADOR, depositoSinAgua, fueraDeServicio, type EstadoEstacion } from "./api-estacion/tipos";
+import { clase } from "./explicacion";
 import type { AlertaQueToca, AvisoQueToca, CajaQueToca, ElementoQueToca, EnlaceQueToca, GravedadQueToca } from "./que-toca";
 import { rutaPlaca, rutaSeccion } from "./secciones-estacion";
 
@@ -146,7 +147,7 @@ export function estadoGeneral({
   const graves = propios.filter((e) => e.gravedad === "grave").map(detalleDe);
   const avisos = propios.filter((e) => e.gravedad === "aviso").map(detalleDe);
   // Las salidas paradas por una salvaguarda, si su alerta no lo dice ya.
-  const conAlertaDeTiempo = propios.some((e) => e.tipo === "alerta" && /tiempo máximo|sin efecto/i.test(e.titulo));
+  const conAlertaDeTiempo = propios.some((e) => e.tipo === "alerta" && /tiempo máximo|sin efecto|ventilar no baja/i.test(e.titulo));
   if (!conAlertaDeTiempo && estado) {
     for (const [salida, a] of Object.entries(estado.actuadores)) {
       if (!a.instalado || !MOTIVOS_SALVAGUARDA.has(a.motivo)) continue;
@@ -156,7 +157,9 @@ export function estadoGeneral({
         clave: `salvaguarda:${salida}`,
         gravedad: "aviso",
         titulo: `${nombre}: ${sinEfecto ? "parado, sin efecto" : "parado por tiempo máximo"}`,
-        detalle: sinEfecto
+        detalle: sinEfecto && clase(salida, a.funcion) === "ventilador"
+          ? "Ventilar no baja la medida de su máximo; lo vuelve a intentar dentro de un rato."
+          : sinEfecto
           ? "Llegó a su tiempo máximo encendido sin mover la medida y descansa por seguridad."
           : "Llegó a su tiempo máximo encendido y descansa por seguridad.",
         ir: { href: `/estaciones/${id}`, texto: "Ir a la caja" },

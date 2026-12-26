@@ -9,6 +9,17 @@ publica: [docs/publicar.md](docs/publicar.md).
 
 ## Sin publicar
 
+- (firmware 0.33.0 y web) **Máximos de humedad y de temperatura que ventilan.** Dos consignas
+  nuevas y opcionales, también de noche y en los perfiles: por encima del máximo la extracción (y
+  la recirculación, si la hay) enciende hasta bajar una banda, con su tiempo máximo y su pausa de
+  siempre. Mientras ventila por humedad no nebuliza y mientras ventila por calor no calienta; el
+  máximo va siempre un poco por encima de objetivo + banda. Si tras tres ciclos la medida no baja
+  (el aire de fuera no es más seco o más fresco), deja de insistir media hora y lo avisa. La web
+  dice en «Ahora» por qué ventila, dibuja el máximo en la franja y en las gráficas, lo admite en
+  las reglas («por encima de su máximo») y lo añade al CSV en dos columnas al final. De fábrica no
+  hay máximos: nada cambia hasta que se ponen. Al volver al 0.32.0 se conservan las demás
+  consignas. La migración 58 se aplica sola. El simulador lo imita, con el aire de fuera a elegir
+  (`--exterior 98,30`).
 - (web) **Cosecha, origen, cierre e inventario también para plantas.** Una cosecha se anota en
   gramos, en unidades, manojos o bandejas, o las dos cosas, y el rendimiento suma cada unidad por
   su lado. La eficiencia biológica queda solo en setas; en plantas y brotes sale lo cosechado por día

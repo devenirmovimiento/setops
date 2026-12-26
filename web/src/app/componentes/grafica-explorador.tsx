@@ -16,6 +16,7 @@ import {
   ESTILOS_SERIE,
   magnitudDe,
   consignaDe,
+  maximoQueVentila,
   extremosDe,
   serieDe,
   tablaSeries,
@@ -156,6 +157,7 @@ export function GraficaExplorador(props: Props) {
       banda: conBanda.length > 0 ? banda : null,
       resumen,
       consigna: props.consigna === false ? null : consignaDe(s.puntos, magnitud),
+      maximo: props.consigna === false ? null : maximoQueVentila(s.puntos, magnitud),
     };
   });
   const huecoMax = cubo_s * 3;
@@ -170,7 +172,11 @@ export function GraficaExplorador(props: Props) {
   const idRecorte = `recorte-${id}`;
   const tipoConsigna = props.consigna === false ? "ninguna" : mag.consigna.tipo;
   const descripcionConsigna =
-    tipoConsigna === "banda" ? ", con la banda de consigna" : tipoConsigna === "maximo" ? ", con el máximo de consigna" : "";
+    tipoConsigna === "banda"
+      ? datos.some((d) => d.maximo !== null)
+        ? ", con la banda de consigna y el máximo que ventila"
+        : ", con la banda de consigna"
+      : tipoConsigna === "maximo" ? ", con el máximo de consigna" : "";
   const tabla = conDatos
     ? tablaSeries(
         datos.map((d) => d.serie),
@@ -255,6 +261,12 @@ export function GraficaExplorador(props: Props) {
                 y={py}
               />
             ))}
+            {/* El máximo que ventila, aparte de la banda. */}
+            {datos.map((d) =>
+              d.maximo ? (
+                <BandaConsigna key={`x${d.indice}`} tramos={tramos(d.maximo, huecoMax)} tipo="maximo" cubo_s={cubo_s} hasta_s={hasta_s} x={px} y={py} />
+              ) : null,
+            )}
 
             {/* La banda de cada caja, debajo de todas las líneas: ninguna media queda tapada. */}
             {datos.map((d) =>

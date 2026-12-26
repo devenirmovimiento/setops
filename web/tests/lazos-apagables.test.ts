@@ -158,7 +158,7 @@ describe("`regular` en las consignas", () => {
 
   it("cambioParaCaja: explícito donde se puede apagar; donde no, solo queda lo que hay que rechazar", () => {
     const perfil: ConsignasParciales = { humedad: { objetivo_pct: 70 }, co2: { regular: false } };
-    expect(cambioParaCaja(CONSIGNAS_DE_FABRICA, perfil)).toEqual({ humedad: { objetivo_pct: 70, regular: true }, co2: { regular: false } });
+    expect(cambioParaCaja(CONSIGNAS_DE_FABRICA, perfil)).toEqual({ humedad: { objetivo_pct: 70, regular: true, maxima_pct: null }, co2: { regular: false } });
     expect(cambioParaCaja(ANTERIOR, perfil)).toEqual({ humedad: { objetivo_pct: 70 }, co2: { regular: false } });
     expect(perfil).toEqual({ humedad: { objetivo_pct: 70 }, co2: { regular: false } });
   });
@@ -286,7 +286,7 @@ describe("perfiles", () => {
     const f = new FormData();
     for (const [ruta, v] of Object.entries(valoresDesde(CONSIGNAS_DE_FABRICA))) if (CAMPOS.some((c) => c.ruta === ruta)) f.set(ruta, v);
     f.set("humedad.no_regular", "si");
-    expect(leerPerfilDeFormulario(f).consignas.humedad).toEqual({ objetivo_pct: 90, banda_pct: 5, regular: false });
+    expect(leerPerfilDeFormulario(f).consignas.humedad).toEqual({ objetivo_pct: 90, banda_pct: 5, regular: false, maxima_pct: null });
     expect(leerPerfilDeFormulario(f).consignas.co2).toEqual({ maximo_ppm: 800 });
   });
 

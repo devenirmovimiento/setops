@@ -278,6 +278,31 @@ no sabe la hora hasta que la web vuelve a ponérsela, y mientras tanto la luz qu
 y se apaga con la caja fuera de servicio; como mucho 20 h seguidas. Una tira de 12 V va con
 su propia fuente y la masa común, en una salida con MOSFET o relé; no se regula su brillo.
 
+### Ventilar por humedad o por calor: qué extracción hace falta
+
+Con un máximo de humedad o de temperatura en las consignas ([api.md](api.md), «Máximos que
+ventilan»; firmware 0.33.0) la caja enciende la extracción para bajarlos. No hace falta montar
+nada nuevo, es el ventilador de siempre (GPIO 27) y los añadidos de función «extracción», pero lo
+que consigue depende del aire de fuera y del caudal **real**, con el filtro y la salida puestos:
+
+- **Ventilar no enfría por debajo de la temperatura de la habitación ni seca por debajo de su
+  humedad.** Para eso haría falta un equipo de frío o un deshumidificador. La caja no mide el aire
+  de fuera: si tras tres ciclos la medida no baja, deja de insistir media hora y avisa.
+- **Por calor**, el caudal sale de los vatios que hay dentro (luz, ventiladores, bombas) y de
+  cuántos grados se admiten sobre la habitación: `m³/h = W / (0,33 × °C de diferencia)`. Una luz
+  de 10 W con 3 °C de margen pide unos 10 m³/h; una de 30 W, unos 30. Lo que pierden las paredes
+  de la caja va a favor.
+- **Por humedad** basta mucho menos: unas pocas renovaciones por hora con la habitación al 50 %
+  ya la bajan.
+- El ventilador USB de 50 mm con el HEPA y el tubo de salida de 13 mm está pensado para renovar el
+  aire de una caja de 25 L: sirve para el máximo de humedad, y para el de temperatura solo si lo
+  que calienta dentro son unos pocos vatios. Si el caudal se queda corto, lo primero es la salida:
+  un segundo tubo igual o uno más ancho. Después, un ventilador mayor en otra salida de función
+  «extracción» (o en la misma, si su MOSFET y la fuente dan esa corriente), con su filtro si mete
+  aire. El caudal que anuncia un ventilador es sin filtro ni tubo; con ellos queda en una fracción.
+- Con la extracción a potencia reducida («Potencia del ventilador») el caudal baja también cuando
+  enciende por un máximo.
+
 ### Ventilador interior de recirculación (opcional)
 
 Un segundo ventilador **dentro** de la caja, que mueve el aire sin renovarlo: reparte la

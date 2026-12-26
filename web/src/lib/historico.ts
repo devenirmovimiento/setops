@@ -26,7 +26,7 @@ import {
   sqlGruposAnadidas,
   sqlGruposLecturas,
 } from "./actividad-sql";
-import { regula } from "./api-estacion/consignas";
+import { maximoDe, regula } from "./api-estacion/consignas";
 import { db as dbCompartida } from "./db";
 import { instanteLocal, partesLocales, zonaHoraria } from "./zona-horaria";
 
@@ -64,6 +64,12 @@ export interface PuntoHistorico {
   co2_maximo_ppm: number | null;
   t_objetivo_c: number | null;
   t_banda_c: number | null;
+  /**
+   * Los máximos que ventilan (capacidad `maximos_clima`); `null` o sin poner, sin máximo. Se
+   * guardan también con su lazo apagado: el máximo sigue actuando.
+   */
+  hr_maxima_pct?: number | null;
+  t_maxima_c?: number | null;
   /** Media de la fracción del minuto encendido de cada actuador (0–1), o `null` si no hay datos. */
   atomizador_a_on: number | null;
   atomizador_b_on: number | null;
@@ -241,8 +247,8 @@ export function guardarLectura(
                            hr_objetivo_pct, hr_banda_pct, co2_maximo_ppm, t_objetivo_c, t_banda_c, fallos,
                            atomizador_a_on, atomizador_b_on, ventilador_on, calentador_on,
                            scd40_temperatura_c, scd40_humedad_pct, wifi_rssi_dbm, uptime_s, sustrato_c,
-                           ventilador_carga)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                           ventilador_carga, hr_maxima_pct, t_maxima_c)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ).run(
     estacionId,
     Math.floor(ts_s),
@@ -267,6 +273,8 @@ export function guardarLectura(
     // Solo si la sonda está bien: nunca su último valor.
     temperaturaSustrato(estado),
     actividad?.ventilador_carga ?? null,
+    maximoDe(consignas, "humedad"),
+    maximoDe(consignas, "temperatura"),
   );
   guardarActividadExtras(estacionId, ts_s, actividad?.extras, db);
 }
@@ -376,6 +384,8 @@ const VARIABLES_MEDIA = [
   "co2_maximo_ppm",
   "t_objetivo_c",
   "t_banda_c",
+  "hr_maxima_pct",
+  "t_maxima_c",
   "atomizador_a_on",
   "atomizador_b_on",
   "ventilador_on",

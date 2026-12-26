@@ -48,8 +48,9 @@ import {
   type ModeloComposicion,
   type SalidaModelo,
 } from "../src/lib/api-estacion/composicion";
-import { CONSIGNAS_DE_FABRICA, combinarYValidar, regula, sinLazos, sinRafagas } from "../src/lib/api-estacion/consignas";
+import { CONSIGNAS_DE_FABRICA, combinarYValidar, maximoDe, regula, sinLazos, sinMaximos, sinRafagas } from "../src/lib/api-estacion/consignas";
 import { MOTIVO_SIN_REGULAR, consignasParaAnterior } from "./lazos-apagables";
+import { VigilanteMaximo } from "./maximos-clima";
 import {
   CAPACIDAD_RAFAGAS_CAJA,
   RAFAGA_CAJA_DE_FABRICA,
@@ -100,7 +101,9 @@ import {
   HISTERESIS_TECHO_MANUAL_C,
   MOTIVO_FUERA_DE_HORARIO,
   MOTIVO_HORARIO,
+  MOTIVO_HUMEDAD_ALTA,
   MOTIVO_NIEBLA,
+  MOTIVO_TEMPERATURA_ALTA,
   MOTIVO_RECIRCULACION,
   MOTIVO_RELLENANDO,
   MOTIVO_SIN_HORA,
@@ -330,6 +333,12 @@ export interface OpcionesSimulador {
    */
   sinLazosApagables?: boolean;
   /**
+   * Imita un firmware anterior al 0.33.0: sin la capacidad `maximos_clima`. Las consignas y
+   * `ciclo.noche` no traen `humedad.maxima_pct` ni `temperatura.maxima_c` (un `PUT` con ellos
+   * responde `422`) y la caja no ventila por ellos. También lo hacen `sinLazosApagables` y los anteriores.
+   */
+  sinMaximosClima?: boolean;
+  /**
    * La caja no lleva los dos atomizadores de siempre (`salidas.atomizador_a` y `atomizador_b`
    * con `instalada: false`), como si estuviera guardado en la composición: solo sin nada válido
    * en `archivoComposicion`, y no con `sinPiezasAusentes`. Sin ningún atomizador (tampoco
@@ -380,6 +389,11 @@ export interface OpcionesSimulador {
    * humedad que cambian a lo largo del día según el reloj de la simulación.
    */
   ambiente?: TipoAmbiente;
+  /**
+   * Temperatura y humedad del aire de fuera, en lugar de las de `ambiente`: con un aire tan
+   * húmedo o tan cálido como el máximo, ventilar no baja la medida (`sin_efecto`).
+   */
+  exterior?: { temperatura_c?: number; humedad_pct?: number };
   /**
    * `juguete` (por defecto, la de siempre) o `realista`: el aire guarda humedad absoluta,
    * así que calentar baja la humedad relativa y ventilar lo acerca todo al exterior.
@@ -731,6 +745,8 @@ export class EstacionSimulada {
   readonly conPiezasAusentes: boolean;
   /** Lazos que se apagan con `regular: false` (capacidad `lazos_apagables`, firmware 0.32.0; opción `sinLazosApagables`). */
   readonly conLazosApagables: boolean;
+  /** Máximos de humedad y temperatura que ventilan (capacidad `maximos_clima`, firmware 0.33.0; opción `sinMaximosClima`). */
+  readonly conMaximosClima: boolean;
   /** Para los tests: la «NVS» no deja guardar el cambio de contraseña. */
   falloAlGuardarClave = false;
   /** Intentos fallidos seguidos de `PUT /api/clave` y desde cuándo (uptime_s) está frenada. */
@@ -882,6 +898,8 @@ export class EstacionSimulada {
   deposito_ml: number | null;
   private readonly capacidadDeposito_ml: number | null;
   readonly ambiente: TipoAmbiente;
+  /** Lo que se cambia del aire de fuera (`exterior`); se puede mover en marcha. */
+  exterior: { temperatura_c?: number; humedad_pct?: number };
   readonly fisica: TipoFisica;
   readonly micelio: NivelMicelio;
   readonly escenario: NombreEscenario | null;
@@ -930,6 +948,12 @@ export class EstacionSimulada {
   private minutoHistorial = minutoVacio();
   private enRenovacion = false;
   private ventiladorPorCo2 = false;
+  private readonly maximoHumedad = new VigilanteMaximo("humedad", CICLOS_SIN_EFECTO, BLOQUEO_SIN_EFECTO_S);
+  private readonly maximoTemperatura = new VigilanteMaximo("temperatura", CICLOS_SIN_EFECTO, BLOQUEO_SIN_EFECTO_S);
+  /** El máximo por el que se está extrayendo, que la recirculación acompaña; `null` si no. */
+  private motivoMaximo: string | null = null;
+  /** Lo que falta para el reintento de una extracción que se ha dejado de insistir (`sin_efecto`). */
+  private desistido_s = 0;
   private readonly aleatorio: () => number;
   private readonly archivoConsignas: string | null;
   private readonly archivoAjustes: string | null;
@@ -980,8 +1004,13 @@ export class EstacionSimulada {
     this.conPiezasAusentes = this.conCambiarClave && !(opciones.sinPiezasAusentes ?? false);
     // Y los lazos que se apagan, después de las piezas que la caja no lleva.
     this.conLazosApagables = this.conPiezasAusentes && !(opciones.sinLazosApagables ?? false);
+    // Y los máximos que ventilan, después de los lazos que se apagan.
+    this.conMaximosClima = this.conLazosApagables && !(opciones.sinMaximosClima ?? false);
     if (!this.conLazosApagables && this.funciones.ciclo) {
       this.funciones.ciclo.noche = sinLazos(this.funciones.ciclo.noche);
+    }
+    if (!this.conMaximosClima && this.funciones.ciclo) {
+      this.funciones.ciclo.noche = sinMaximos(this.funciones.ciclo.noche);
     }
     if (this.conRafagasCaja && this.funciones.ciclo) {
       this.funciones.ciclo.noche = sinRafagas(this.funciones.ciclo.noche);
@@ -993,6 +1022,7 @@ export class EstacionSimulada {
       temperatura_c: opciones.sesgoSht45?.temperatura_c ?? 0,
     };
     this.ambiente = opciones.ambiente ?? "constante";
+    this.exterior = opciones.exterior ?? {};
     this.fisica = opciones.fisica ?? "juguete";
     this.micelio = opciones.micelio ?? "medio";
     this.escenario = opciones.escenario ?? null;
@@ -1059,7 +1089,9 @@ export class EstacionSimulada {
     // NVS una versión anterior a las ráfagas.
     const conLazos =
       this.conRafagas && !this.conRafagasCaja ? structuredClone(CONSIGNAS_DE_FABRICA) : sinRafagas(CONSIGNAS_DE_FABRICA);
-    const fabrica = this.conLazosApagables ? conLazos : sinLazos(conLazos);
+    // Un firmware anterior al 0.33.0 no lee los máximos guardados aparte por el nuevo.
+    const conSuyas = (c: Consignas) => (this.conMaximosClima ? c : sinMaximos(c));
+    const fabrica = this.conLazosApagables ? conSuyas(conLazos) : sinLazos(conLazos);
     if (!archivo || !existsSync(archivo)) return fabrica;
     try {
       const guardado = JSON.parse(readFileSync(archivo, "utf8"));
@@ -1073,7 +1105,7 @@ export class EstacionSimulada {
         delete guardado.humedad.reposo_s;
       }
       const r = combinarYValidar(conLazos, guardado);
-      if (r.ok) return this.conLazosApagables ? r.consignas : consignasParaAnterior(r.consignas);
+      if (r.ok) return this.conLazosApagables ? conSuyas(r.consignas) : consignasParaAnterior(r.consignas);
       console.warn(`[simulador] ${archivo} no tiene consignas válidas; se usan las de fábrica`);
     } catch (e) {
       console.warn(`[simulador] No se puede leer ${archivo} (${(e as Error).message}); se usan las de fábrica`);
@@ -1683,6 +1715,7 @@ export class EstacionSimulada {
         ...(this.conCambiarClave ? [CAPACIDADES.cambiar_clave] : []),
         ...(this.conPiezasAusentes ? [CAPACIDADES.piezas_ausentes] : []),
         ...(this.conLazosApagables ? [CAPACIDADES.lazos_apagables] : []),
+        ...(this.conMaximosClima ? [CAPACIDADES.maximos_clima] : []),
       ],
       ...(this.conOta
         ? { ota: { habilitado: this.claveOta !== null, particion: this.particion, confirmado: !this.otaAPrueba } }
@@ -1750,6 +1783,8 @@ export class EstacionSimulada {
     this.ultimoErrorNvs = null;
     // Lo aprendido y la ráfaga a medias, también en RAM.
     this.aprendido = new AutoajusteRafaga();
+    this.maximoHumedad.reiniciar();
+    this.maximoTemperatura.reiniciar();
     this.pideNiebla = this.enRafaga = this.enReposo = false;
     this.nivel = null;
     // Lo que cuenta la ficha de la placa también empieza de cero.
@@ -1858,7 +1893,12 @@ export class EstacionSimulada {
 
   /** El aire de fuera de la caja en este momento de la simulación. */
   ambienteAhora(): Ambiente {
-    return this.ambiente === "constante" ? AMBIENTE_CONSTANTE : ambienteEn(this.ambiente, this.reloj_s);
+    const base = this.ambiente === "constante" ? AMBIENTE_CONSTANTE : ambienteEn(this.ambiente, this.reloj_s);
+    return {
+      ...base,
+      temperatura_c: this.exterior.temperatura_c ?? base.temperatura_c,
+      humedad_pct: this.exterior.humedad_pct ?? base.humedad_pct,
+    };
   }
 
   /** Cuenta algo que ha pasado en el escenario, con la hora de la simulación. */
@@ -2611,7 +2651,9 @@ export class EstacionSimulada {
         this.mandar(e.a, p, MOTIVO_PRUEBA, enParada ? parada! : MOTIVO_PRUEBA, c.ventilador_s, dt);
         continue;
       }
-      this.mandar(e.a, periodica || niebla, periodica ? MOTIVO_RECIRCULACION : MOTIVO_NIEBLA, enParada ? parada! : "en_consigna", c.ventilador_s, dt);
+      const porMaximo = enParada ? null : this.motivoMaximo;
+      const motivo = periodica ? MOTIVO_RECIRCULACION : niebla || porMaximo === null ? MOTIVO_NIEBLA : porMaximo;
+      this.mandar(e.a, periodica || niebla || porMaximo !== null, motivo, enParada ? parada! : "en_consigna", c.ventilador_s, dt);
       if (e.a.encendido && periodica) recirculando = true;
       if (enParada && !e.a.encendido) e.a.motivo = parada!;
     }
@@ -2686,6 +2728,12 @@ export class EstacionSimulada {
     // no se pasa `efecto`: la caja abierta no demuestra que el actuador sirva). Fuera de
     // servicio es lo mismo sin final y con su motivo, que gana al de la pausa.
     const parada = this.conServicio && this.fueraDeServicio ? MOTIVO_FUERA_DE_SERVICIO : this.pausa().activa ? MOTIVO_PAUSA : null;
+    // Los máximos: hasta que la medida vuelve, lo que la sube no pide nada (sin pelea entre lazos).
+    const altos = [this.maximoHumedad, this.maximoTemperatura] as const;
+    const medidas = [lectura.humedad_pct, lectura.temperatura_c] as const;
+    altos.forEach((m, i) => m.decidir(c, sht && parada === null, medidas[i], this.uptime_s));
+    this.motivoMaximo = null;
+    this.desistido_s = 0;
     if (parada !== null) {
       const m = c.tiempos_maximos;
       this.mandar(atomizador_a, false, "", parada, m.atomizadores_s, dt);
@@ -2717,6 +2765,7 @@ export class EstacionSimulada {
         this.pruebaEnCurso = null;
       }
       this.ventiladorPorCo2 = false;
+      altos.forEach((m, i) => m.anotar(false, medidas[i], this.uptime_s, c.tiempos_maximos.ventilador_s));
       this.pideNiebla = this.enRafaga = this.enReposo = false;
       this.aprendido.cancelar();
       // La renovación a medias, o la que toque mientras tanto, se hace entera al terminar.
@@ -2745,11 +2794,11 @@ export class EstacionSimulada {
 
     // Ráfagas con reposo (`humedad.reposo_s` mayor que 0; un firmware anterior no lo
     // trae): una ráfaga de niebla, el reposo sin mirar la humedad y vuelta a decidir.
-    const hrBaja = lectura.humedad_pct < c.humedad.objetivo_pct - c.humedad.banda_pct;
+    const hrBaja = !this.maximoHumedad.alta && lectura.humedad_pct < c.humedad.objetivo_pct - c.humedad.banda_pct;
     // Con el autoajuste la niebla para en el objetivo (la que va de camino pone el resto) y hay
     // siempre reposo. Un firmware sin ráfagas no lo tiene.
     const autoajuste = this.conRafagas && this.ajustes.atomizadores_autoajuste === true;
-    const hrAlta = lectura.humedad_pct >= c.humedad.objetivo_pct + (autoajuste ? 0 : c.humedad.banda_pct);
+    const hrAlta = this.maximoHumedad.alta || lectura.humedad_pct >= c.humedad.objetivo_pct + (autoajuste ? 0 : c.humedad.banda_pct);
     // Desde la 0.29.0, de los ajustes de la caja (iguales de día y de noche) y nunca más que la
     // pausa de seguridad menos 1, como el lazo del firmware.
     const rafaga_s = this.conRafagasCaja ? this.rafagaCaja.atomizadores_rafaga_s : (c.humedad.rafaga_s ?? 0);
@@ -2850,8 +2899,8 @@ export class EstacionSimulada {
       } else if (!sht) {
         this.mandar(a, false, "", "fallo_sensor", c.tiempos_maximos.calentador_s, dt);
       } else {
-        const bajo = lectura.temperatura_c < c.temperatura.objetivo_c - c.temperatura.banda_c;
-        const alto = lectura.temperatura_c >= c.temperatura.objetivo_c + c.temperatura.banda_c;
+        const bajo = !this.maximoTemperatura.alta && lectura.temperatura_c < c.temperatura.objetivo_c - c.temperatura.banda_c;
+        const alto = this.maximoTemperatura.alta || lectura.temperatura_c >= c.temperatura.objetivo_c + c.temperatura.banda_c;
         const quiere = bajo || (a.encendido && !alto);
         this.mandar(a, quiere, "bajo_consigna", "en_consigna", c.tiempos_maximos.calentador_s, dt, {
           valor: lectura.temperatura_c,
@@ -2869,37 +2918,56 @@ export class EstacionSimulada {
     } else {
       this.ventiladorPorCo2 = false;
     }
+    // Por encima de un máximo se ventila, salvo contra un atomizador o un calentador encendido a
+    // mano o en prueba.
+    const encendida = (a: Actuador, f: FuncionSalida) => a.encendido || deFuncion(f).some((x) => x.encendido);
+    const atomizando = atomizador_a.encendido || encendida(atomizador_b, "humedad");
+    const calentando = encendida(calentador, "calor");
+    const porHumedad = this.maximoHumedad.pide && !atomizando;
+    const porTemperatura = this.maximoTemperatura.pide && !calentando;
+    const hayMaximo = maximoDe(c, "humedad") !== null || maximoDe(c, "temperatura") !== null;
     const renueva = regula(c, "renovacion");
-    const parado = regula(c, "co2") || renueva ? "en_consigna" : MOTIVO_SIN_REGULAR;
-    // Los ventiladores añadidos siguen al de siempre (CO₂ y renovación), cada uno con sus guardas.
-    const extraccion = () => {
-      for (const a of deFuncion("extraccion")) {
-        if (enPrueba(a, c.tiempos_maximos.ventilador_s)) continue;
-        const quiere = this.ventiladorPorCo2 || this.enRenovacion;
-        this.mandar(a, quiere, this.ventiladorPorCo2 ? "co2_alto" : "renovacion", parado, c.tiempos_maximos.ventilador_s, dt);
+    const parado =
+      !regula(c, "co2") && !renueva && !hayMaximo ? MOTIVO_SIN_REGULAR : hayMaximo && !sht ? "fallo_sensor" : "en_consigna";
+    /** Uno de extracción, con su motivo por orden de prioridad: CO₂, humedad, temperatura y renovación. */
+    const extraer = (a: Actuador) => {
+      const pedido = this.ventiladorPorCo2 || porHumedad || porTemperatura || this.enRenovacion;
+      const motivo = this.ventiladorPorCo2
+        ? "co2_alto"
+        : porHumedad
+          ? MOTIVO_HUMEDAD_ALTA
+          : porTemperatura
+            ? MOTIVO_TEMPERATURA_ALTA
+            : "renovacion";
+      this.mandar(a, pedido, motivo, parado, c.tiempos_maximos.ventilador_s, dt);
+      // Solo se ventilaría por un máximo y se ha dejado de insistir.
+      const desistidos = altos.filter((m) => m.desistido);
+      if (!pedido && desistidos.length > 0 && a.instalado) {
+        a.motivo = CODIGO_SIN_EFECTO;
+        this.desistido_s = Math.min(...desistidos.map((m) => m.bloqueoRestante_s(this.uptime_s)));
       }
+      return a.encendido;
+    };
+    // Los ventiladores añadidos siguen al de siempre, cada uno con sus guardas.
+    const extraccion = () =>
+      deFuncion("extraccion").filter((a) => !enPrueba(a, c.tiempos_maximos.ventilador_s) && extraer(a)).length > 0;
+    /** Lo que ha hecho la extracción: lo mira el vigilante de los máximos y lo acompaña la recirculación. */
+    const terminar = (extrayendo: boolean) => {
+      this.maximoHumedad.anotar(extrayendo && !atomizando, medidas[0], this.uptime_s, c.tiempos_maximos.ventilador_s);
+      this.maximoTemperatura.anotar(extrayendo && !calentando, medidas[1], this.uptime_s, c.tiempos_maximos.ventilador_s);
+      this.motivoMaximo = !extrayendo ? null : porHumedad ? MOTIVO_HUMEDAD_ALTA : porTemperatura ? MOTIVO_TEMPERATURA_ALTA : null;
+      return null;
     };
     // Con el ventilador en prueba, la renovación que tocaba empezar espera a que termine.
-    if (enPrueba(ventilador, c.tiempos_maximos.ventilador_s)) {
-      extraccion();
-      return null;
-    }
+    if (enPrueba(ventilador, c.tiempos_maximos.ventilador_s)) return terminar(extraccion());
     if (renueva) {
       const enCiclo = this.uptime_s - this.renovacionDesde_s;
       if (enCiclo >= c.renovacion.periodo_s || this.renovacionPendiente) this.renovacionDesde_s = this.uptime_s;
       this.renovacionPendiente = false;
     }
     this.enRenovacion = renueva && this.uptime_s - this.renovacionDesde_s < c.renovacion.duracion_s;
-    this.mandar(
-      ventilador,
-      this.ventiladorPorCo2 || this.enRenovacion,
-      this.ventiladorPorCo2 ? "co2_alto" : "renovacion",
-      parado,
-      c.tiempos_maximos.ventilador_s,
-      dt,
-    );
-    extraccion();
-    return null;
+    const elDeSiempre = extraer(ventilador);
+    return terminar(extraccion() || elDeSiempre);
   }
 
   /** El tiempo máximo de una función, de `tiempos_maximos` (y de `/api/funciones` la luz y la bomba). */
@@ -3011,7 +3079,8 @@ export class EstacionSimulada {
         ...(this.conSalidasExtra ? { funcion } : {}),
         motivo: a.motivo,
         encendido_s: a.encendido_s,
-        bloqueo_restante_s: a.bloqueo_restante_s,
+        bloqueo_restante_s:
+          funcion === "extraccion" && a.motivo === CODIGO_SIN_EFECTO ? Math.max(a.bloqueo_restante_s, this.desistido_s) : a.bloqueo_restante_s,
         // Con `piezas_ausentes`, una de las cuatro de siempre sin instalar no tiene pin: sin `salida`.
         ...(this.conPrueba && !(this.conPiezasAusentes && !a.instalado && (IDS_ACTUADOR as readonly string[]).includes(id))
           ? {
@@ -3023,6 +3092,11 @@ export class EstacionSimulada {
             }
           : {}),
       };
+    }
+
+    for (const m of [this.maximoHumedad, this.maximoTemperatura]) {
+      const fallo = m.fallo();
+      if (fallo) fallos.push(fallo);
     }
 
     // Como el firmware, detrás de los actuadores: la falta de hora con alguna luz montada y la

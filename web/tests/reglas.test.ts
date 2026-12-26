@@ -216,6 +216,16 @@ describe("medidas", () => {
     expect(enviadas.map((n) => n.mensaje).sort()).toEqual(["caja1: VPD 1,58 kPa", "caja2: Temperatura del sustrato 30 °C"]);
   });
 
+  it("por encima de su máximo usa el máximo de cada minuto; sin máximo no se dispara", async () => {
+    for (const e of ["e:1", "e:2"]) {
+      regla({ tipo: "medida", medida: "humedad", comparacion: "sobre_maximo", valor: null, minutos: 10, margen: 2 }, undefined, { ambito: e });
+    }
+    lecturas(1, T0 - 15 * MIN, T0, () => ({ humedad_pct: 98, hr_objetivo_pct: 90, hr_banda_pct: 5, hr_maxima_pct: 97 }));
+    lecturas(2, T0 - 15 * MIN, T0, () => ({ humedad_pct: 98, hr_objetivo_pct: 90, hr_banda_pct: 5 }));
+    expect((await motor(() => T0).vuelta()).disparos).toHaveLength(1);
+    expect(enviadas.map((n) => n.mensaje)).toEqual(["caja1: Humedad 98 % (máximo 97 %)"]);
+  });
+
   it("dentro de consigna no se dispara", async () => {
     regla({ tipo: "medida", medida: "humedad", comparacion: "fuera_consigna", valor: null, minutos: 10, margen: 2 });
     lecturas(1, T0 - 15 * MIN, T0, () => ({ humedad_pct: 88, hr_objetivo_pct: 90, hr_banda_pct: 5 }));
