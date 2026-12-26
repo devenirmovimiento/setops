@@ -6,7 +6,7 @@ consignas en NVS, se anuncia por mDNS y sirve la API HTTP de [docs/api.md](../do
 
 > **Estado (0.27.0)**: el lazo de control está en marcha y no necesita ni la web ni la
 > WiFi; tiene salvaguarda de actuador sin efecto, ajustes y calibración del CO₂ por API,
-> pausa de mantenimiento, modo fuera de servicio, nebulización por ráfagas con reposo, ciclo día y noche de las consignas en la placa, sensor opcional de nivel del depósito, sonda opcional de temperatura del sustrato (solo informativa), prueba de salidas para comprobar el cableado, historial de las últimas 24 h en memoria, registro de los últimos arranques en la NVS, ficha de la placa (`GET /api/placa`, con las caídas de la WiFi, los fallos de cada sensor por tipo y las recuperaciones del bus I²C), corrección de calibración del SHT45, token opcional para las escrituras y actualización por WiFi. Se ha flasheado en una placa real,
+> pausa de mantenimiento, modo fuera de servicio, nebulización por ráfagas con reposo, ciclo día y noche de las consignas en la placa, sensor opcional de nivel del depósito, sonda opcional de temperatura del sustrato y sensor opcional de luz BH1750 (solo informativos), prueba de salidas para comprobar el cableado, historial de las últimas 24 h en memoria, registro de los últimos arranques en la NVS, ficha de la placa (`GET /api/placa`, con las caídas de la WiFi, los fallos de cada sensor por tipo y las recuperaciones del bus I²C), corrección de calibración del SHT45, token opcional para las escrituras y actualización por WiFi. Se ha flasheado en una placa real,
 > todavía sin sensores ni actuadores cableados: la lectura de los sensores y el control
 > de las cargas no están probados con hardware.
 >
@@ -589,6 +589,13 @@ Salvaguardas, que no se pueden desactivar desde la API:
   (`corregir_sustrato()` en `sustrato.h`). Con el ajuste apagado el pin no se toca y
   `/api/estado` es el de antes. Cableado: `docs/hardware.md`, «Sonda de temperatura del
   sustrato».
+- El sensor opcional de luz BH1750 (0x23 o 0x5C, en el bus de los otros dos) también **solo
+  informa**: no está en `EntradasControl`. No tiene ajuste: `SensorBh1750`
+  (`lib/setops_core/src/bh1750.h`) lo busca al arrancar y cada minuto, y una vez encontrado
+  queda instalado hasta el reinicio. Se pide una medida suelta cada 5 s («One Time
+  H-Resolution») y se recoge 200 ms después, en otra vuelta de `loop()`. Sus fallos no cuentan
+  para liberar el bus I²C, y con el bus averiado no se toca. Tests nativos: `test_bh1750`.
+  Cableado y sitio: `docs/hardware.md`, «Sensor de luz BH1750».
 - Si el bucle principal se cuelga, el perro guardián reinicia la placa a los 30 s
   (`PERRO_GUARDIAN_MS`).
 
@@ -669,6 +676,9 @@ de su minuto, la media de las lecturas válidas de temperatura, humedad (SHT45) 
 (SCD40) —nulo lo que no se pudo medir en todo el minuto— y la fracción del minuto que
 estuvo encendido cada actuador.
 
+- **No lleva ni la temperatura del sustrato ni la luz.** Con la luz, cada muestra pasaría de 20 a
+  24 bytes (se alinea a 4): 5 760 bytes más de memoria estática, 33,8 KiB en total, para una medida
+  que no regula nada, o cuatro horas menos de historial en la misma memoria.
 - Vive **en RAM, no en la flash**: un búfer circular de 1 440 muestras de 20 bytes
   (28,1 KiB; una fracción por cada una de las diez salidas posibles) en memoria estática, sin reservas dinámicas. **Un reinicio lo vacía**; no
   gasta ciclos de escritura de la flash.
@@ -736,7 +746,7 @@ libres. Solo informa: nada del lazo de control la mira.
 
 | Ruta | Qué hay |
 |---|---|
-| `lib/setops_core/` | Lógica pura, sin Arduino: consignas y su validación, ajustes de la instalación (`ajustes.*`), tramas de los sensores, lazo de control (`control.*`), antirrebote del sensor de nivel del depósito (`deposito.*`), filtro y ritmo de la sonda del sustrato (`sustrato.*`), ciclo de trabajo del ventilador (`ventilador.*`), prueba de salidas (`prueba.*`), composición de la estación y tabla de pines (`composicion.*`, `funcion.*`, `pines.*`), historial de lecturas (`historial.*`), registro de arranques (`arranques.*`), ficha de la placa (`placa.*`) y escaneo del bus I²C (`bus.*`), secuencia del atomizador, estado, diagnóstico (motivo del reinicio y retraso del lazo, `diagnostico.*`), la API, las reglas de la actualización por WiFi (`ota.*`) y las del formulario del portal (`portal.*`). Es lo que cubren los tests nativos |
+| `lib/setops_core/` | Lógica pura, sin Arduino: consignas y su validación, ajustes de la instalación (`ajustes.*`), tramas de los sensores, lazo de control (`control.*`), antirrebote del sensor de nivel del depósito (`deposito.*`), filtro y ritmo de la sonda del sustrato (`sustrato.*`), conversión y ritmo del sensor de luz (`bh1750.*`), ciclo de trabajo del ventilador (`ventilador.*`), prueba de salidas (`prueba.*`), composición de la estación y tabla de pines (`composicion.*`, `funcion.*`, `pines.*`), historial de lecturas (`historial.*`), registro de arranques (`arranques.*`), ficha de la placa (`placa.*`) y escaneo del bus I²C (`bus.*`), secuencia del atomizador, estado, diagnóstico (motivo del reinicio y retraso del lazo, `diagnostico.*`), la API, las reglas de la actualización por WiFi (`ota.*`) y las del formulario del portal (`portal.*`). Es lo que cubren los tests nativos |
 | `src/main.cpp` | Arranque y bucle principal; mide el tiempo entre ciclos del lazo, alimenta el historial, apunta cada arranque y guarda el uptime una vez por hora |
 | `src/bus_sensores.*` | Lectura por I²C, configuración del SCD40 y su recalibración, números de serie de los sensores y escaneo del bus para la ficha de la placa |
 | `src/salidas.*` | Pines de los actuadores según la composición, con la polaridad de cada salida, el pulso de los atomizadores y el PWM de los ventiladores (LEDC) |
@@ -750,4 +760,4 @@ libres. Solo informa: nada del lazo de control la mira.
 | `tools/tamano_firmware.py` | Al compilar, imprime el tamaño del binario y falla si pasa del 90 % de su partición (ver «Tamaño del firmware») |
 | `tools/avisos-terceros.mjs`, `licencias/` | Genera los avisos de licencias de terceros y la fuente del núcleo que van en cada Release, a partir de los paquetes con los que compila PlatformIO |
 | `include/config.h` | Versión (`SETOPS_VERSION`, igual que en `lib/setops_core/library.json`) y pines |
-| `test/` | Tests nativos (Unity): `test_consignas`, `test_sensores`, `test_control`, `test_atomizador`, `test_api`, `test_ota`, `test_diagnostico`, `test_ajustes`, `test_polaridad`, `test_portal`, `test_bus`, `test_historial`, `test_arranques`, `test_deposito`, `test_sustrato`, `test_placa`, `test_composicion`, `test_pines`, `test_salidas_extra` |
+| `test/` | Tests nativos (Unity): `test_consignas`, `test_sensores`, `test_control`, `test_atomizador`, `test_api`, `test_ota`, `test_diagnostico`, `test_ajustes`, `test_polaridad`, `test_portal`, `test_bus`, `test_historial`, `test_arranques`, `test_deposito`, `test_sustrato`, `test_bh1750`, `test_placa`, `test_composicion`, `test_pines`, `test_salidas_extra` |

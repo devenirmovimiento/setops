@@ -44,6 +44,12 @@
 // horario de la luz. Vuelve sola al enfriarse; el cultivo se queda sin luz mientras. Las tres
 // salen de `fallos` y no se repiten como «fallo de sensor».
 //
+// Luz medida (avisos; solo en las cajas con sensor de luz, src/lib/luz-medida.ts): con una luz
+// encendida según la placa no se mide luz (`luz_no_medida`: foco fundido, cable, relé), o con
+// todas apagadas se mide (`luz_inesperada`: relé pegado, luz de fuera). Cada una solo da
+// veredicto en su mitad del horario, así que la de un foco fundido sigue activa por la noche
+// hasta que se vuelva a medir luz, en vez de resolverse y saltar otra vez cada día.
+//
 // Vista y pospuesta (src/lib/centro-alertas.ts): lo que la persona hace con una alerta activa
 // en el centro de alertas. No cambian `estado`, que solo dice si la condición se cumple: una
 // pospuesta cuya condición desaparece se resuelve como cualquier otra, y al vencer el plazo
@@ -69,6 +75,7 @@ import {
   CODIGO_SIN_AGUA,
   CODIGO_SIN_EFECTO,
   CODIGO_SIN_FLOTADOR,
+  ORIGEN_BH1750,
   ORIGEN_HORA,
   ORIGEN_HUMEDAD_MAXIMA,
   ORIGEN_RELLENADO,
@@ -105,6 +112,7 @@ import {
 import { db as dbCompartida } from "./db";
 import { avisarCambio } from "./en-vivo-servidor";
 import type { Estacion } from "./estaciones";
+import { LUX_CON_LUZ, luzFrenteASalidas } from "./luz-medida";
 import {
   estadoMantenimiento,
   esTipoMantenimiento,
@@ -138,6 +146,8 @@ export type ReglaAlerta =
   | "bomba_bloqueada"
   | "sin_hora"
   | "luz_cortada"
+  | "luz_no_medida"
+  | "luz_inesperada"
   | "mantenimiento";
 
 export type GravedadAlerta = "aviso" | "grave";
@@ -211,6 +221,10 @@ export interface ConfiguracionAlertas {
   sinHoraMs: number | null;
   /** Espera de la luz apagada por temperatura alta. `null` = regla apagada. */
   luzCortadaMs: number | null;
+  /** Espera de la luz encendida que no se mide y de la que se mide con todo apagado. `null` = las dos reglas apagadas. */
+  luzMedidaMs: number | null;
+  /** Lux a partir de los que se cuenta que hay luz (también en las horas de luz del día). */
+  luzLux: number;
 }
 
 export const ALERTAS_POR_DEFECTO: ConfiguracionAlertas = {
@@ -238,6 +252,8 @@ export const ALERTAS_POR_DEFECTO: ConfiguracionAlertas = {
   sinHoraMs: 15 * 60_000,
   // Un corte corto lo arregla la propia caja al ventilar: se avisa del que dura.
   luzCortadaMs: 10 * 60_000,
+  luzMedidaMs: 15 * 60_000,
+  luzLux: LUX_CON_LUZ,
 };
 
 /** Ventana de la regla `reinicios_repetidos`. */
@@ -344,6 +360,8 @@ export function configuracionAlertas(env: Entorno = process.env): { config: Conf
     bombaMs: min("SETOPS_ALERTA_BOMBA_MIN", d.bombaMs),
     sinHoraMs: min("SETOPS_ALERTA_SIN_HORA_MIN", d.sinHoraMs),
     luzCortadaMs: min("SETOPS_ALERTA_LUZ_CORTADA_MIN", d.luzCortadaMs),
+    luzMedidaMs: min("SETOPS_ALERTA_LUZ_MEDIDA_MIN", d.luzMedidaMs),
+    luzLux: numeroDe(env, "SETOPS_ALERTA_LUZ_LUX", d.luzLux, avisos, { minimo: 1 })!,
   };
   return { config, avisos };
 }
@@ -643,6 +661,9 @@ export class MotorAlertas {
         return c.sinHoraMs;
       case "luz_cortada":
         return c.luzCortadaMs;
+      case "luz_no_medida":
+      case "luz_inesperada":
+        return c.luzMedidaMs;
       // Sin espera: el umbral ya es de horas o días. Cada tipo sin umbral no da condición.
       case "mantenimiento":
         return 0;
@@ -914,17 +935,20 @@ export class MotorAlertas {
         // Un actuador «sin efecto» no es un sensor caído: fuera de servicio no avisa. Tampoco
         // el depósito sin agua de una caja que no se está usando, ni la bomba sin flotador.
         if (fuera && (f.codigo === CODIGO_SIN_EFECTO || f.codigo === CODIGO_SIN_AGUA || f.codigo === CODIGO_SIN_FLOTADOR)) continue;
-        // La sonda del sustrato solo informa: que falle no deja la caja sin control. Un máximo que
-        // no baja ventilando tampoco es una avería: es que el aire de fuera no ayuda.
+        // La sonda del sustrato y el sensor de luz solo informan: que fallen no deja la caja sin
+        // control. Un máximo que no baja ventilando tampoco es una avería: es que el aire de fuera no ayuda.
         const deSustrato = f.sensor === ORIGEN_SUSTRATO;
+        const deLuz = f.sensor === ORIGEN_BH1750;
         const deMaximo = esFalloDeMaximo(f);
         condiciones.push({
           regla: "fallo_sensor",
           clave: f.sensor,
-          gravedad: deSustrato || deMaximo ? "aviso" : "grave",
+          gravedad: deSustrato || deLuz || deMaximo ? "aviso" : "grave",
           titulo:
             deSustrato
               ? "fallo de la sonda del sustrato"
+              : deLuz
+              ? "fallo del sensor de luz"
               : deMaximo
               ? `ventilar no baja la ${f.sensor === ORIGEN_HUMEDAD_MAXIMA ? "humedad" : "temperatura"}`
               : f.codigo === CODIGO_SIN_EFECTO
@@ -1129,6 +1153,31 @@ export class MotorAlertas {
               ": el micelio se está calentando al colonizar; baja la temperatura de la caja o separa los bloques",
           });
         }
+      }
+    }
+
+    // Lo que se mide frente a lo que la placa dice que tiene encendido. Sin sensor de luz, sin
+    // ninguna luz montada o fuera de servicio, lo activo se resuelve; con el sensor caído (eso es
+    // un fallo de sensor) o en una pausa (la caja está abierta), sin veredicto.
+    for (const regla of ["luz_no_medida", "luz_inesperada"] as const) {
+      if (apagada(regla) || !hayDatos) continue;
+      const luz = luzFrenteASalidas(estado, this.config.luzLux);
+      if (fuera || luz === "no_aplica") {
+        evaluadas.add(regla);
+      } else if (luz?.regla === regla) {
+        evaluadas.add(regla);
+        if (!luz.discrepa) continue;
+        const luces = luz.salidas.map(nombreSalida).join(", ");
+        const noMedida = regla === "luz_no_medida";
+        condiciones.push({
+          regla,
+          clave: "",
+          gravedad: "aviso",
+          titulo: noMedida ? "la luz está encendida y no se mide luz" : "se mide luz con la luz apagada",
+          mensaje: noMedida
+            ? `La luz debería estar encendida (${luces}) y el sensor solo mide ${n(luz.lux, 0)} lx: revisa el foco, su cable, su relé y que nada tape el sensor`
+            : `La luz debería estar apagada (${luces}) y el sensor mide ${n(luz.lux, 0)} lx: revisa si el relé se ha quedado pegado o si entra luz de fuera`,
+        });
       }
     }
 

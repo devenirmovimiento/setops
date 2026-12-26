@@ -193,6 +193,11 @@ export const CAPACIDADES = {
    * los ajustes queda solo para el ventilador de siempre.
    */
   potencia_propia: "potencia_propia",
+  /**
+   * Sensor de luz BH1750 opcional (firmware 0.35.0): la placa lo busca sola en el bus I²C. Si lo
+   * ha encontrado, `/api/estado` trae `sensores.bh1750` y `/api/placa`, su ficha. Solo informa.
+   */
+  bh1750: "bh1750",
 } as const;
 
 /** Rango de `referencia_ppm` en `POST /api/calibracion/co2`. */
@@ -451,6 +456,20 @@ export interface LecturaSustrato {
 export const ORIGEN_SUSTRATO = "sustrato";
 
 /**
+ * `sensores.bh1750` de `/api/estado` (capacidad `bh1750`): el sensor de luz opcional. Solo
+ * informa: ninguna salida lo mira. El grupo solo viene si la placa lo ha encontrado en el bus I²C
+ * desde que arrancó. Con el sensor caído, `luz_lux` es `null`.
+ */
+export interface LecturaBh1750 {
+  ok: boolean;
+  luz_lux: number | null;
+  edad_s: number | null;
+}
+
+/** `fallos[].sensor` del sensor de luz, y su grupo en `sensores`. */
+export const ORIGEN_BH1750 = "bh1750";
+
+/**
  * `fallos[].sensor` de la falta de hora de pared con alguna luz montada (código `sin_hora`,
  * capacidad `luz`): la luz queda apagada hasta que la web se la ponga.
  */
@@ -477,6 +496,12 @@ export const ORIGEN_COMPOSICION = "composicion";
 export function temperaturaSustrato(estado: Pick<EstadoEstacion, "sensores"> | null | undefined): number | null {
   const s = estado?.sensores.sustrato;
   return s?.ok ? s.temperatura_c : null;
+}
+
+/** La luz que se mide ahora, en lux: `null` si la caja no lleva sensor de luz o si no está bien. */
+export function luzMedida(estado: Pick<EstadoEstacion, "sensores"> | null | undefined): number | null {
+  const s = estado?.sensores.bh1750;
+  return s?.ok ? s.luz_lux : null;
 }
 
 /** `fallos[].sensor` del diagnóstico del bus I²C: no es un sensor, es el cableado de los dos. */
@@ -524,6 +549,7 @@ export function nombreOrigenFallo(id: string): string {
   if (id === ORIGEN_BUS) return "Bus I²C";
   if (id === ORIGEN_DEPOSITO) return "Depósito";
   if (id === ORIGEN_SUSTRATO) return "Sonda del sustrato";
+  if (id === ORIGEN_BH1750) return "Sensor de luz";
   if (id === ORIGEN_COMPOSICION) return "Composición";
   if (id === ORIGEN_HORA) return "Hora de la placa";
   if (id === ORIGEN_RELLENADO) return "Bomba de rellenado";
@@ -769,6 +795,8 @@ export interface EstadoEstacion {
     deposito?: NivelDeposito;
     /** Solo con la capacidad `sustrato` y el ajuste `sonda_sustrato` activado. */
     sustrato?: LecturaSustrato;
+    /** Solo con la capacidad `bh1750` y el sensor de luz encontrado en el bus. */
+    bh1750?: LecturaBh1750;
   };
   control: {
     temperatura_c: number | null;
@@ -995,9 +1023,11 @@ export interface SensorPlaca {
   fallos_por_tipo?: Record<TipoFalloSensor, number>;
 }
 
-/** Los sensores que describe `GET /api/placa`. */
+/** Los sensores que describe siempre `GET /api/placa`. */
 export const IDS_SENSOR_PLACA = ["sht45", "scd40", "deposito", "sustrato"] as const;
-export type IdSensorPlaca = (typeof IDS_SENSOR_PLACA)[number];
+export type IdSensorFijo = (typeof IDS_SENSOR_PLACA)[number];
+/** Con el sensor de luz, que solo está si la placa lo ha encontrado. */
+export type IdSensorPlaca = IdSensorFijo | typeof ORIGEN_BH1750;
 
 /**
  * Qué conmuta una salida (capacidad `composicion`): `sin_declarar` (nadie lo ha dicho; va todo
@@ -1136,7 +1166,7 @@ export interface FichaPlaca {
   chip: ChipPlaca;
   red: RedPlaca;
   i2c: BusI2cPlaca;
-  sensores: Record<IdSensorPlaca, SensorPlaca>;
+  sensores: Record<IdSensorFijo, SensorPlaca> & { bh1750?: SensorPlaca };
   /** Los cuatro de `IDS_ACTUADOR` y, con la capacidad `salidas_extra`, las añadidas detrás. */
   salidas: Record<IdActuador, SalidaPlaca> & Record<string, SalidaPlaca>;
   /** Ordenados por número de pin. */

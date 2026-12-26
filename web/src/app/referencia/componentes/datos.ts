@@ -28,6 +28,7 @@ export const PUNTOS: PuntoHistorico[] = Array.from({ length: 96 }, (_, i) => {
     humedad_pct: hueco ? null : Math.round((90 + onda * 4) * 10) / 10,
     co2_ppm: hueco ? null : Math.round(720 + Math.cos((i / 96) * Math.PI * 6) * 90),
     sustrato_c: null,
+    luz_lux: null,
     hr_objetivo_pct: 90,
     hr_banda_pct: 3,
     co2_maximo_ppm: 800,

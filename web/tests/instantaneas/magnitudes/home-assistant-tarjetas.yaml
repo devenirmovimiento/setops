@@ -8,6 +8,7 @@ cards:
       - sensor.caja1_co2
       - sensor.caja1_vpd
       - sensor.caja1_temperatura_del_sustrato
+      - sensor.caja1_luz_medida
   - type: history-graph
     hours_to_show: 24
     entities:

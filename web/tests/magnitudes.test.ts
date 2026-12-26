@@ -122,7 +122,7 @@ const SIN_VALOR_EN_VIVO = ["micelio"];
 describe("todas las del registro salen fuera", () => {
   const db = abrirBaseDeDatos(":memory:");
   const columnasDe = (tabla: string) => (db.prepare(`SELECT name FROM pragma_table_info('${tabla}')`).all() as { name: string }[]).map((c) => c.name);
-  const estado = new EstacionSimulada({ nombre: "caja1", sondaSustrato: true }).estado() as EstadoEstacion;
+  const estado = new EstacionSimulada({ nombre: "caja1", sondaSustrato: true, sensorLuz: true }).estado() as EstadoEstacion;
 
   it("en la base: su columna en `lecturas` y su resumen en `lecturas_hora`", () => {
     const minuto = columnasDe("lecturas");
@@ -159,7 +159,7 @@ describe("todas las del registro salen fuera", () => {
     expect(CLAVES_MAGNITUD.filter((c) => definicion(c).api === null)).toEqual(SIN_VALOR_EN_VIVO);
     expect(CLAVES_MAGNITUD.filter((c) => definicion(c).homeAssistant === null)).toEqual(SIN_VALOR_EN_VIVO);
     const valores = valoresEnVivo(estado);
-    const entidades = entidadesDeEstacion({ id: 1, mac: "", nombre: "Caja", actuadores: [], sustrato: true, deposito: false, conocido: true });
+    const entidades = entidadesDeEstacion({ id: 1, mac: "", nombre: "Caja", actuadores: [], sustrato: true, sensorLuz: true, deposito: false, conocido: true });
     for (const c of CLAVES_MAGNITUD.filter((c) => !SIN_VALOR_EN_VIVO.includes(c))) {
       expect(valores[c as ClaveEnVivo], c).toEqual(expect.any(Number));
       const { homeAssistant, unidad } = definicion(c);
@@ -197,6 +197,12 @@ describe("una caja sin el sensor de una magnitud no la enseña", () => {
     const caida = estado({ sondaSustrato: true });
     caida.sensores.sustrato = { ...caida.sensores.sustrato!, ok: false, temperatura_c: null };
     expect(llevaMagnitud(caida, "sustrato")).toBe(true);
+  });
+
+  it("la luz, sin el sensor o con un firmware que no lo conoce", () => {
+    expect(llevaMagnitud(estado({ sensorLuz: true }), "luz")).toBe(true);
+    expect(llevaMagnitud(estado({}), "luz")).toBe(false);
+    expect(llevaMagnitud(estado({ sensorLuz: true, sinBh1750: true }), "luz")).toBe(false);
   });
 
   it("en un periodo pasado, solo si no hay datos de cuando lo llevaba", () => {

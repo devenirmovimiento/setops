@@ -6,7 +6,7 @@ import { actividadEnCache } from "@/lib/actividad-datos";
 import { esIdFijo, nombreSalida, type FuncionSalida, type IdActuador } from "@/lib/api-estacion/tipos";
 import { funcionDe } from "@/lib/api-estacion/composicion";
 import { MARCAS_MAXIMAS, enlaceAGraficas } from "@/lib/explorador";
-import { estacionConCo2 } from "@/lib/co2-historico";
+import { estacionConCo2, estacionConMagnitud } from "@/lib/co2-historico";
 import { consignaAnteriorEnCache, NOMBRE_PERIODO_ANTERIOR } from "@/lib/consigna-anterior";
 import { GrupoMedidas, MedidaPeriodo } from "../../../componentes/medida";
 import { RANGOS_HISTORICO, historicoEnCache, type RangoHistorico } from "@/lib/historico";
@@ -70,6 +70,8 @@ export function SeccionHistorico({ ctx }: { ctx: ContextoPanel }) {
   const comparar = { periodoAnterior: NOMBRE_PERIODO_ANTERIOR[rango] };
   // Una caja sin sensor de CO₂ no enseña el suyo, salvo que lo llevara en el periodo.
   const conCo2 = estacionConCo2(estacion.id, puntos.some((p) => p.co2_ppm !== null) || (periodo?.co2.minutos ?? 0) > 0);
+  // La luz medida, solo en las cajas con sensor de luz (o con datos de cuando lo llevaban).
+  const conLuz = estacionConMagnitud(estacion.id, "luz", puntos.some((p) => p.luz_lux !== null));
   // Las gráficas apiladas comparten cursor: leer una marca el mismo instante en las demás.
   const comun = {
     puntos,
@@ -187,6 +189,15 @@ export function SeccionHistorico({ ctx }: { ctx: ContextoPanel }) {
           actuadores={franjas("calentador")}
           {...comun}
         />
+        {conLuz ? (
+          <Grafica
+            {...propsGrafica("luz")}
+            id="luz"
+            serie={puntos.map((p) => ({ t: p.t, v: p.luz_lux }))}
+            actuadores={extrasFranja.filter((e) => e.funcion === "luz").map((e) => franjaExtra(e.id, e.funcion))}
+            {...comun}
+          />
+        ) : null}
         {profundo ? (
           <Grafica
             {...propsGrafica("vpd")}

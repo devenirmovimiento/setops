@@ -29,6 +29,8 @@ export interface EquipoEstacion {
   actuadores: string[];
   /** Lleva sonda de temperatura del sustrato. */
   sustrato: boolean;
+  /** Lleva sensor de luz (BH1750). Sin poner, no. */
+  sensorLuz?: boolean;
   /** Lleva sensor de nivel del depósito. */
   deposito: boolean;
   /** `false` si la caja declara que no lleva sensor de CO₂ (SCD40): sin su entidad. */
@@ -44,6 +46,7 @@ export interface EquipoEstacion {
 const LLEVA: Record<SensorMagnitud["id"], (e: EquipoEstacion) => boolean> = {
   scd40: (e) => e.co2 !== false,
   sustrato: (e) => e.sustrato,
+  bh1750: (e) => e.sensorLuz === true,
 };
 
 function equipoLleva(e: EquipoEstacion, clave: ClaveMagnitud): boolean {

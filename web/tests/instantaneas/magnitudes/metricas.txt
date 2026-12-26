@@ -13,6 +13,9 @@ setops_co2_ppm{estacion="caja1"} 650
 # TYPE setops_vpd_kpa gauge
 setops_vpd_kpa{estacion="caja1"} 0.351
 setops_vpd_kpa{estacion="caja2"} 0.629
+# HELP setops_luz_lux Luz medida por el BH1750, en lux.
+# TYPE setops_luz_lux gauge
+setops_luz_lux{estacion="caja1"} 8200
 # HELP setops_conectada La estación responde (1) o no (0).
 # TYPE setops_conectada gauge
 setops_conectada{estacion="caja1"} 1

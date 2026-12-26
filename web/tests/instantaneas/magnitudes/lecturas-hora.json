@@ -57,7 +57,11 @@
       "hr_maxima_pct_media": null,
       "hr_maxima_pct_n": 0,
       "t_maxima_c_media": null,
-      "t_maxima_c_n": 0
+      "t_maxima_c_n": 0,
+      "luz_lux_media": 8400,
+      "luz_lux_min": 8200,
+      "luz_lux_max": 8600,
+      "luz_lux_n": 5
     },
     {
       "estacion_id": 1,
@@ -116,7 +120,11 @@
       "hr_maxima_pct_media": null,
       "hr_maxima_pct_n": 0,
       "t_maxima_c_media": null,
-      "t_maxima_c_n": 0
+      "t_maxima_c_n": 0,
+      "luz_lux_media": 8400,
+      "luz_lux_min": 8200,
+      "luz_lux_max": 8600,
+      "luz_lux_n": 5
     }
   ],
   [
@@ -177,7 +185,11 @@
       "hr_maxima_pct_media": null,
       "hr_maxima_pct_n": 0,
       "t_maxima_c_media": null,
-      "t_maxima_c_n": 0
+      "t_maxima_c_n": 0,
+      "luz_lux_media": null,
+      "luz_lux_min": null,
+      "luz_lux_max": null,
+      "luz_lux_n": 0
     },
     {
       "estacion_id": 2,
@@ -236,7 +248,11 @@
       "hr_maxima_pct_media": null,
       "hr_maxima_pct_n": 0,
       "t_maxima_c_media": null,
-      "t_maxima_c_n": 0
+      "t_maxima_c_n": 0,
+      "luz_lux_media": null,
+      "luz_lux_min": null,
+      "luz_lux_max": null,
+      "luz_lux_n": 0
     }
   ]
 ]

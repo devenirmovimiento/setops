@@ -1542,6 +1542,19 @@ export const MIGRACIONES: Migracion[] = [
       ALTER TABLE perfiles ADD COLUMN luz_apagar_min INTEGER;
     `,
   },
+  {
+    id: 61,
+    nombre: "luz medida",
+    sql: `
+      -- Lo que mide el sensor de luz BH1750 (sensores.bh1750, capacidad bh1750 del firmware
+      -- 0.35.0), en lux, y su resumen por hora. NULL: la caja no lo lleva o no respondía.
+      ALTER TABLE lecturas ADD COLUMN luz_lux REAL;
+      ALTER TABLE lecturas_hora ADD COLUMN luz_lux_media REAL;
+      ALTER TABLE lecturas_hora ADD COLUMN luz_lux_min REAL;
+      ALTER TABLE lecturas_hora ADD COLUMN luz_lux_max REAL;
+      ALTER TABLE lecturas_hora ADD COLUMN luz_lux_n INTEGER NOT NULL DEFAULT 0;
+    `,
+  },
 ];
 
 /**
