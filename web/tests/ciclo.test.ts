@@ -806,8 +806,6 @@ describe("ciclo día y noche con el horario en la placa", () => {
     sim.estacion.aplicarConsignas(guardadas);
     estacion = guardarEstacion(sim.estacion.info(), `127.0.0.1:${puerto}`, "manual", db).estacion;
     expect(buscarEstacion(estacion.id, db)!.capacidades).toContain(CAPACIDADES.ciclo);
-    // La primera petición tras el reinicio puede caer en una conexión que ya no existe.
-    await cliente().estado().catch(() => undefined);
     await vuelta(ahora + 60);
     expect(planificador.ultimosCiclos).toMatchObject({ manuales: [], aplicados: [estacion.id] });
     expect(eventos("ciclo_manual")).toHaveLength(0);

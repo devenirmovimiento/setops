@@ -11,7 +11,8 @@ escribe en la flash (desde el 0.26.1): solo se escribe en la NVS lo que cambia.
 
 ## Convenciones
 
-- **Transporte**: HTTP/1.1 sin TLS, puerto **80**, solo en la LAN.
+- **Transporte**: HTTP/1.1 sin TLS, puerto **80**, solo en la LAN. La placa
+  cierra la conexión tras cada respuesta (`Connection: close`), y el simulador también.
 - **Formato**: JSON en UTF-8. Las peticiones con cuerpo llevan
   `Content-Type: application/json`; las respuestas, `application/json; charset=utf-8`.
 - **Nombres de campo**: en español, `snake_case`, sin tildes.
