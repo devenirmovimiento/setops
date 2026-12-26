@@ -111,6 +111,7 @@ import {
   GRUPOS_FUNCION,
   leerGrupoFunciones,
   mensajeDeDetalleFunciones,
+  resumenBrillo,
   resumenLuz,
   type GrupoFuncion,
   type ValoresFunciones,
@@ -1355,24 +1356,36 @@ const CAPACIDAD_DE_GRUPO: Record<GrupoFuncion, string> = {
   luz: CAPACIDADES.luz,
   recirculacion: CAPACIDADES.recirculacion,
   rellenado: CAPACIDADES.rellenado,
+  potencias: CAPACIDADES.potencia_propia,
 };
 
 const NOMBRE_GRUPO: Record<GrupoFuncion, string> = {
   luz: "el horario de la luz",
   recirculacion: "la recirculación",
   rellenado: "la bomba de rellenado",
+  potencias: "la potencia de cada ventilador",
 };
 
 /** Los valores del formulario de un grupo, en texto, como los escribe la persona. */
 function valoresGrupo(grupo: GrupoFuncion, datos: FormData): ValoresFunciones[GrupoFuncion] {
   const t = (k: string) => String(datos.get(k) ?? "");
-  if (grupo === "luz") return { encender: t("encender"), apagar: t("apagar") };
+  if (grupo === "luz") {
+    // Los de una luz regulable solo vienen si el formulario los enseñaba.
+    const regulable = Object.fromEntries((["brillo", "rampa", "corte"] as const).filter((k) => datos.has(k)).map((k) => [k, t(k)]));
+    return { encender: t("encender"), apagar: t("apagar"), ...regulable };
+  }
+  if (grupo === "potencias") {
+    const prefijo = "potencia_";
+    return Object.fromEntries(
+      [...datos.keys()].filter((k) => k.startsWith(prefijo)).map((k) => [k.slice(prefijo.length), t(k)]),
+    );
+  }
   if (grupo === "recirculacion") return { periodo_min: t("periodo_min"), duracion_s: t("duracion_s"), con_niebla: datos.get("con_niebla") !== null };
   return { max_s: t("max_s"), pausa_min: t("pausa_min"), dia_max: t("dia_max") };
 }
 
 /**
- * Cambia el horario de la luz, la recirculación o la bomba de rellenado (`PUT /api/funciones`,
+ * Cambia la luz, la recirculación, la bomba de rellenado o la potencia de los ventiladores añadidos (`PUT /api/funciones`,
  * grupo `grupo`). Como las consignas: solo manda lo que la persona ha tocado respecto a lo que
  * vio (`original`), lo valida antes contra lo que tiene ahora la estación (y, la
  * recirculación, contra el tiempo máximo del ventilador de sus consignas) y la estación vuelve
@@ -1423,10 +1436,12 @@ export async function cambiarFunciones(
     recolector().anotarFunciones(estacion.id, nuevas);
     const resumen =
       grupo === "luz"
-        ? `luz ${resumenLuz(nuevas.luz)}`
+        ? `luz ${[resumenLuz(nuevas.luz), resumenBrillo(nuevas.luz)].filter(Boolean).join(", ")}${nuevas.luz.corte_c !== undefined ? `, corte a ${nuevas.luz.corte_c} °C` : ""}`
         : grupo === "recirculacion"
           ? `recirculación ${nuevas.recirculacion.duracion_s} s cada ${nuevas.recirculacion.periodo_s / 60} min${nuevas.recirculacion.con_niebla ? " y mientras nebuliza" : ""}`
-          : `bomba de rellenado: ${nuevas.rellenado.max_s} s como mucho, ${nuevas.rellenado.pausa_s / 60} min entre llenados, ${nuevas.rellenado.rellenados_dia_max} al día`;
+          : grupo === "potencias"
+            ? `potencia de los ventiladores: ${Object.entries(nuevas.potencias ?? {}).map(([id, pct]) => `${nombreSalida(id)} al ${pct} %`).join(", ")}`
+            : `bomba de rellenado: ${nuevas.rellenado.max_s} s como mucho, ${nuevas.rellenado.pausa_s / 60} min entre llenados, ${nuevas.rellenado.rellenados_dia_max} al día`;
     try {
       anotarEvento(estacion.id, {
         tipo: "funciones",

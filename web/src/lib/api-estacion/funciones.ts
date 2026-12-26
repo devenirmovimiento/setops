@@ -1,8 +1,10 @@
 // Parámetros de las funciones de la caja tal como los define docs/api.md («/api/funciones»):
-// el horario de la luz, la recirculación del aire y la bomba de rellenado. La autoridad es el
+// la luz (horario, brillo, rampa y corte por temperatura), la recirculación del aire, la bomba
+// de rellenado y la potencia de cada ventilador añadido. La autoridad es el
 // firmware (lib/setops_core/src/funciones.cpp); esta copia la usan el simulador y la web para
 // no enviar lo que la estación va a rechazar. Si cambia un rango, cambia en los tres sitios.
 
+import { VENTILADOR_POTENCIA_MAXIMA_PCT, VENTILADOR_POTENCIA_MINIMA_PCT, VENTILADOR_POTENCIA_PASO_PCT } from "./ajustes";
 import { CONSIGNAS_DE_FABRICA, combinarYValidar } from "./consignas";
 import type { CicloPlaca, DetalleError, FuncionesEstacion, GrupoFunciones } from "./tipos";
 
@@ -11,7 +13,25 @@ export const MINUTOS_DIA = 1440;
 export const LUZ_TRAMO_MINIMO_MIN = 1;
 export const LUZ_TRAMO_MAXIMO_MIN = 20 * 60;
 
-/** Los de fábrica del firmware (`funciones_de_fabrica`). */
+/** Lo que se baja del corte por temperatura para que la luz vuelva (`HISTERESIS_CORTE_LUZ_C`). */
+export const HISTERESIS_CORTE_LUZ_C = 2;
+
+/** Brillo, rampa y corte de fábrica de un firmware con la capacidad `luz_regulable`. */
+export const LUZ_REGULABLE_DE_FABRICA = { brillo_pct: 100, rampa_min: 0, corte_c: 35 } as const;
+
+/** Rango de esos tres campos de `luz`; solo existen con la capacidad `luz_regulable`. */
+export const RANGOS_LUZ_REGULABLE = {
+  brillo_pct: [5, 100],
+  rampa_min: [0, 120],
+  corte_c: [20, 35],
+} as const satisfies Record<keyof typeof LUZ_REGULABLE_DE_FABRICA, readonly [number, number]>;
+
+/** `true` si esas funciones son de un firmware con la capacidad `luz_regulable`. */
+export function tieneLuzRegulable(f: Pick<FuncionesEstacion, "luz">): boolean {
+  return f.luz.brillo_pct !== undefined;
+}
+
+/** Los de fábrica de un firmware sin las capacidades `ciclo`, `luz_regulable` ni `potencia_propia`. */
 export const FUNCIONES_DE_FABRICA: FuncionesEstacion = {
   luz: { encender_min: 8 * 60, apagar_min: 20 * 60 },
   recirculacion: { periodo_s: 1800, duracion_s: 120, con_niebla: true },
@@ -52,6 +72,38 @@ export function luzDentro(luz: FuncionesEstacion["luz"], minutoDelDia: number): 
   return desde < duracionLuzMin(luz);
 }
 
+/**
+ * El brillo de una luz regulada en ese segundo del día (`brillo_luz_pct` del firmware): 0 fuera
+ * del tramo, `brillo_pct` dentro y, con `rampa_min`, subiendo desde el principio del tramo y
+ * bajando hasta el final. La rampa se acorta a la mitad del tramo si no cabe. Nunca 0 dentro.
+ */
+export function brilloLuzPct(luz: FuncionesEstacion["luz"], segundoDelDia: number): number {
+  if (segundoDelDia < 0 || !luzDentro(luz, Math.floor(segundoDelDia / 60))) return 0;
+  const brillo = luz.brillo_pct ?? LUZ_REGULABLE_DE_FABRICA.brillo_pct;
+  const DIA_S = MINUTOS_DIA * 60;
+  const tramo_s = duracionLuzMin(luz) * 60;
+  const pasado_s = (((segundoDelDia - luz.encender_min * 60) % DIA_S) + DIA_S) % DIA_S;
+  const rampa_s = Math.min((luz.rampa_min ?? 0) * 60, tramo_s / 2);
+  const alBorde_s = Math.min(pasado_s, tramo_s - pasado_s);
+  if (rampa_s <= 0 || alBorde_s >= rampa_s) return brillo;
+  return Math.max(1, Math.floor((brillo * alBorde_s + rampa_s / 2) / rampa_s));
+}
+
+/** Motivo del firmware para una potencia que no vale. */
+const MOTIVO_POTENCIA = `debe ser un entero entre ${VENTILADOR_POTENCIA_MINIMA_PCT} y ${VENTILADOR_POTENCIA_MAXIMA_PCT}, múltiplo de ${VENTILADOR_POTENCIA_PASO_PCT}`;
+const MOTIVO_SIN_POTENCIA =
+  "no es un ventilador añadido de esta caja (el de siempre va en ventilador_potencia_pct de /api/ajustes)";
+
+function potenciaValida(v: unknown): v is number {
+  return (
+    typeof v === "number" &&
+    Number.isInteger(v) &&
+    v >= VENTILADOR_POTENCIA_MINIMA_PCT &&
+    v <= VENTILADOR_POTENCIA_MAXIMA_PCT &&
+    v % VENTILADOR_POTENCIA_PASO_PCT === 0
+  );
+}
+
 /** «08:00» de un minuto del día. */
 export function textoMinuto(minuto: number): string {
   const m = ((Math.round(minuto) % MINUTOS_DIA) + MINUTOS_DIA) % MINUTOS_DIA;
@@ -82,6 +134,17 @@ export function validarFunciones(f: FuncionesEstacion, maxVentilador_s?: number 
         errores.push({ campo: `${grupo}.${campo}`, motivo: `debe estar entre ${minimo} y ${maximo}` });
       }
     }
+  }
+  if (tieneLuzRegulable(f)) {
+    for (const [campo, [minimo, maximo]] of Object.entries(RANGOS_LUZ_REGULABLE)) {
+      const valor = f.luz[campo as keyof typeof RANGOS_LUZ_REGULABLE];
+      if (!Number.isInteger(valor) || valor! < minimo || valor! > maximo) {
+        errores.push({ campo: `luz.${campo}`, motivo: `debe estar entre ${minimo} y ${maximo}` });
+      }
+    }
+  }
+  for (const [id, pct] of Object.entries(f.potencias ?? {})) {
+    if (!potenciaValida(pct)) errores.push({ campo: `potencias.${id}`, motivo: MOTIVO_POTENCIA });
   }
   if (errores.length > 0) return errores;
   const tramo = duracionLuzMin(f.luz);
@@ -186,6 +249,19 @@ export function combinarFunciones(actual: FuncionesEstacion, cuerpo: unknown, ma
       }
       continue;
     }
+    // Solo con la capacidad `potencia_propia`: un campo por ventilador añadido.
+    if (grupo === "potencias" && nuevas.potencias) {
+      if (!esObjeto(datos)) {
+        errores.push({ campo: grupo, motivo: "debe ser un objeto" });
+        continue;
+      }
+      for (const [id, valor] of Object.entries(datos)) {
+        if (!Object.hasOwn(nuevas.potencias, id)) errores.push({ campo: `potencias.${id}`, motivo: MOTIVO_SIN_POTENCIA });
+        else if (!potenciaValida(valor)) errores.push({ campo: `potencias.${id}`, motivo: MOTIVO_POTENCIA });
+        else nuevas.potencias[id] = valor;
+      }
+      continue;
+    }
     if (!(GRUPOS as readonly string[]).includes(grupo)) {
       errores.push({ campo: grupo, motivo: "grupo desconocido" });
       continue;
@@ -202,7 +278,9 @@ export function combinarFunciones(actual: FuncionesEstacion, cuerpo: unknown, ma
         else errores.push({ campo: ruta, motivo: "debe ser true o false" });
         continue;
       }
-      const rango = (RANGOS_FUNCIONES[g] as Record<string, readonly [number, number]>)[campo];
+      const rangos: Record<string, readonly [number, number]> =
+        g === "luz" && tieneLuzRegulable(actual) ? { ...RANGOS_FUNCIONES.luz, ...RANGOS_LUZ_REGULABLE } : RANGOS_FUNCIONES[g];
+      const rango = Object.hasOwn(rangos, campo) ? rangos[campo] : undefined;
       if (!rango) {
         errores.push({ campo: ruta, motivo: "campo desconocido" });
         continue;

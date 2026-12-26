@@ -36,6 +36,7 @@ export const REGLAS_CALLABLES = {
   sustrato_caliente: "Sustrato demasiado caliente",
   atomizadores_forzados: "Atomizadores forzados",
   sin_hora: "Estación sin hora",
+  luz_cortada: "Luz apagada por temperatura alta",
 } as const satisfies Partial<Record<ReglaAlerta, string>>;
 
 export type ReglaCallable = keyof typeof REGLAS_CALLABLES;

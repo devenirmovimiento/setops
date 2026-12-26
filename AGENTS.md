@@ -24,7 +24,8 @@
   calentador (también en la prueba) se apaga por encima de 35 °C (`sobretemperatura`), los
   atomizadores sin agua, nada en pausa de mantenimiento, con la contraseña de
   actualización y solo en RAM (un reinicio lo vuelve todo a `auto`). No amplíes esos
-  límites ni añadas otra forma de encender a mano.
+  límites ni añadas otra forma de encender a mano. La luz se apaga por encima de `luz.corte_c`, con
+  35 °C de tope fijo, y la declarada `calienta`, también con el SHT45 caído: ese corte solo apaga.
 - La web es local y sin cuenta: nada de servicios en la nube. Su única salida a internet es
   la comprobación diaria de versiones en la API pública de GitHub (apagable con
   `SETOPS_BUSCAR_VERSIONES=no`) y la descarga del firmware de una release cuando la persona

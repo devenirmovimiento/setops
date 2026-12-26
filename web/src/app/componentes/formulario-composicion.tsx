@@ -7,7 +7,8 @@
 // caja lleva cada una de las cuatro salidas de siempre (el calentador incluido: es el mismo
 // dato que `calentador_instalado` de los ajustes, y con esa capacidad se declara solo aquí) y
 // el sensor de CO₂; una de siempre que no está no enseña sus campos ni ocupa su GPIO. Sin esa
-// capacidad el formulario es el de antes. Valida como el firmware antes de enviar. Lo que
+// capacidad el formulario es el de antes. Con `luz_regulable`, además, si se regula por PWM cada
+// ventilador y cada luz con MOSFET y si la luz calienta la caja. Valida como el firmware antes de enviar. Lo que
 // cambia en la placa pide confirmar y la contraseña de actualización y reinicia la estación;
 // las piezas solas no.
 //
@@ -20,6 +21,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "./enlace";
 import { VENTILADOR_POTENCIA_MAXIMA_PCT } from "@/lib/api-estacion/ajustes";
 import {
+  MAX_PWM,
   MAX_SALIDAS,
   NOMBRES_CONMUTADOR,
   PIN_SENAL_ARRANQUE,
@@ -27,6 +29,7 @@ import {
   cambioDeModelo,
   idSalidaValido,
   modeloDeEstacion,
+  salidasConPwm,
   type AlcanceComposicion,
 } from "@/lib/api-estacion/composicion";
 import { NOMBRES_FUNCION, nombreSalida, type ComposicionEstacion, type DetalleError, type FuncionConocida } from "@/lib/api-estacion/tipos";
@@ -41,6 +44,7 @@ import {
   pinesElegibles,
   salidaAusente,
   salidasSinDeclarar,
+  regulacionDe,
   textoDetalle,
   valoresCompletosDesde,
   type ValorSalidaCompleta,
@@ -99,6 +103,86 @@ export function salidasConError(detalles: readonly DetalleError[] | undefined): 
 
 /** La primera letra en minúscula, para seguir una frase («tira LED de 5 V»). */
 const enFrase = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
+
+/** Qué recibe la salida con lo elegido: PWM, o todo o nada y por qué. Vacío si su función nunca se regula. */
+function textoPwm(funcion: string, pwm: boolean, pide: boolean, regulables: boolean): string {
+  const { regulable, deFabrica } = regulacionDe(funcion);
+  if (!regulable || (!regulables && !deFabrica)) return "";
+  const aTope = funcion === "luz" ? "va siempre al 100 %, sin brillo ni rampa" : "gira al 100 %";
+  if (!pwm) return ` No se regula por PWM: ${aTope}.`;
+  return pide ? " Se regula por PWM." : ` Se podría regular por PWM, pero no se le ha pedido: ${aTope}.`;
+}
+
+/**
+ * Lo que una salida regulable declara con la capacidad `luz_regulable`: si pide uno de los
+ * canales PWM (solo se ofrece con un MOSFET activo a nivel alto; con otro conmutador se manda lo
+ * que hubiera, sin tocarlo) y, en una luz, si calienta la caja.
+ */
+function CasillasRegulacion({
+  funcion,
+  pwm,
+  pidePwm,
+  calienta,
+  id,
+  nombre,
+  canales,
+  cambiar,
+}: {
+  funcion: string;
+  /** El conmutador elegido admite PWM. */
+  pwm: boolean;
+  pidePwm: boolean;
+  calienta: boolean;
+  /** Final de los `id` de sus campos. */
+  id: string;
+  /** El `name` de cada campo, desde el de la API. */
+  nombre: (campo: "pide_pwm" | "calienta") => string;
+  /** Cuántas salidas se regulan con lo editado. */
+  canales: number;
+  cambiar: (cambio: { pidePwm?: boolean; calienta?: boolean }) => void;
+}) {
+  if (!regulacionDe(funcion).regulable) return null;
+  return (
+    <>
+      <input type="hidden" name={`hay_${nombre("pide_pwm")}`} value="1" />
+      {pwm ? (
+        <CampoCasilla
+          etiqueta={funcion === "luz" ? "Regular el brillo por PWM" : "Regular la potencia por PWM"}
+          ayuda={`La placa regula ${MAX_PWM} salidas como mucho; con lo elegido, ${canales}. ${
+            funcion === "luz"
+              ? "Solo con una tira o un driver que admita PWM a 25 kHz en su alimentación o en su entrada de regulación."
+              : "Sin marcar, gira al 100 %."
+          }`}
+        >
+          <input
+            id={`composicion-pwm-${id}`}
+            type="checkbox"
+            name={nombre("pide_pwm")}
+            checked={pidePwm}
+            onChange={(e) => cambiar({ pidePwm: e.target.checked })}
+          />
+        </CampoCasilla>
+      ) : pidePwm ? (
+        <input type="hidden" name={nombre("pide_pwm")} value="1" />
+      ) : null}
+      {funcion === "luz" ? (
+        <CampoCasilla
+          etiqueta="Es un foco que calienta la caja"
+          ayuda="Marcado, se apaga también si el SHT45 deja de medir. Cualquier luz se apaga sola si la caja pasa de la temperatura de corte."
+          extra={<input type="hidden" name={`hay_${nombre("calienta")}`} value="1" />}
+        >
+          <input
+            id={`composicion-calienta-${id}`}
+            type="checkbox"
+            name={nombre("calienta")}
+            checked={calienta}
+            onChange={(e) => cambiar({ calienta: e.target.checked })}
+          />
+        </CampoCasilla>
+      ) : null}
+    </>
+  );
+}
 
 export function FormularioComposicion({
   estacionId,
@@ -175,7 +259,8 @@ export function FormularioComposicion({
   const cambiaPlaca = cambioDeModelo(actual, modeloDeValores(valores)) !== null;
   const sinDeclarar = salidasSinDeclarar(base.composicion);
   const ventilador = base.composicion.salidas.ventilador;
-  const ventiladorConPwm = ventilador.conmutador === "mosfet" && ventilador.admite_pwm;
+  const ventiladorConPwm = ventilador.conmutador === "mosfet" && ventilador.admite_pwm && ventilador.pide_pwm !== false;
+  const canales = salidasConPwm(modeloDeValores(valores)).length;
   const potenciaReducida = potenciaVentilador !== undefined && potenciaVentilador < VENTILADOR_POTENCIA_MAXIMA_PCT;
   const quedan = valores.salidas.filter((s) => !s.quitar).length;
   const caben = alcance.extras && quedan < MAX_SALIDAS;
@@ -331,7 +416,7 @@ export function FormularioComposicion({
                               : v.conmutador === "sin_declarar"
                                 ? "Sin declarar: va todo o nada y no se regula por PWM."
                                 : `${NOMBRES_CONMUTADOR[v.conmutador]}.`}
-                            {v.funcion === "extraccion" ? (pwm ? " Se regula por PWM." : " No se regula por PWM: gira al 100 %.") : ""}
+                            {textoPwm(v.funcion, pwm, v.pidePwm, alcance.regulables === true)}
                           </>
                         }
                         extra={
@@ -378,6 +463,18 @@ export function FormularioComposicion({
                           onChange={(e) => cambiar(v.id, { activoBajo: e.target.checked })}
                         />
                       </CampoCasilla>
+                      {alcance.regulables && !v.quitar ? (
+                        <CasillasRegulacion
+                          funcion={v.funcion}
+                          pwm={pwm}
+                          pidePwm={v.pidePwm}
+                          calienta={v.calienta}
+                          id={v.id}
+                          nombre={(campo) => `${campo}_${v.id}`}
+                          canales={canales}
+                          cambiar={(cambio) => cambiar(v.id, cambio)}
+                        />
+                      ) : null}
                       <div className="campos">
                         <Campo
                           etiqueta="Carga"
@@ -560,7 +657,7 @@ export function FormularioComposicion({
                 id="composicion-nueva-funcion"
                 name="nueva_funcion"
                 value={valores.nueva.funcion}
-                onChange={(e) => setValores((v) => ({ ...v, nueva: { ...v.nueva, funcion: e.target.value, carga: "" } }))}
+                onChange={(e) => setValores((v) => ({ ...v, nueva: { ...v.nueva, funcion: e.target.value, carga: "", pidePwm: null, calienta: false } }))}
               >
                 {alcance.funciones.map((f) => (
                   <option key={f} value={f}>
@@ -631,6 +728,18 @@ export function FormularioComposicion({
               onChange={(e) => setValores((v) => ({ ...v, nueva: { ...v.nueva, activoBajo: e.target.checked } }))}
             />
           </CampoCasilla>
+          {alcance.regulables ? (
+            <CasillasRegulacion
+              funcion={valores.nueva.funcion}
+              pwm={admitePwm(valores.nueva.conmutador, valores.nueva.activoBajo)}
+              pidePwm={valores.nueva.pidePwm ?? regulacionDe(valores.nueva.funcion).deFabrica}
+              calienta={valores.nueva.calienta}
+              id="nueva"
+              nombre={(campo) => `nueva_${campo}`}
+              canales={canales}
+              cambiar={(cambio) => setValores((v) => ({ ...v, nueva: { ...v.nueva, ...cambio } }))}
+            />
+          ) : null}
         </fieldset>
       ) : null}
 

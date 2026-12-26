@@ -181,6 +181,18 @@ export const CAPACIDADES = {
    * la medida. La web lo sabe por las propias consignas (`tieneMaximos`, consignas.ts).
    */
   maximos_clima: "maximos_clima",
+  /**
+   * Luz regulable (firmware 0.34.0): `luz.brillo_pct`, `luz.rampa_min` y `luz.corte_c` en
+   * `/api/funciones`, `pide_pwm` y `calienta` en `/api/composicion`, `potencia_pct` en las luces
+   * de `/api/estado` y el corte por temperatura (motivo y código de fallo `sobretemperatura`).
+   */
+  luz_regulable: "luz_regulable",
+  /**
+   * Potencia propia de cada ventilador añadido (firmware 0.34.0): el grupo `potencias` de
+   * `/api/funciones` y `potencia_pct` también en la recirculación. `ventilador_potencia_pct` de
+   * los ajustes queda solo para el ventilador de siempre.
+   */
+  potencia_propia: "potencia_propia",
 } as const;
 
 /** Rango de `referencia_ppm` en `POST /api/calibracion/co2`. */
@@ -283,7 +295,9 @@ export const MOTIVO_MANUAL = "manual";
 
 /**
  * Motivo de un calentador encendido a mano o por una prueba de salida y apagado porque el SHT45
- * pasa del techo de temperatura (firmware 0.24.0, «Techo de temperatura» en docs/api.md).
+ * pasa del techo de temperatura (firmware 0.24.0, «Techo de temperatura» en docs/api.md), y de
+ * una luz apagada dentro de su horario porque pasa de `luz.corte_c` (capacidad `luz_regulable`).
+ * Es también el `codigo` del fallo de esa luz, con su id en `sensor`.
  */
 export const MOTIVO_SOBRETEMPERATURA = "sobretemperatura";
 /** El techo de ese apagado y su histéresis, constantes del firmware (control.h). */
@@ -309,7 +323,10 @@ export interface EstadoActuador {
   motivo: MotivoActuador;
   encendido_s: number;
   bloqueo_restante_s: number;
-  /** Solo el ventilador: ciclo de PWM 0–100. */
+  /**
+   * Ciclo de PWM, 0–100: el ventilador, los de extracción añadidos y, desde el 0.34.0, los de
+   * recirculación y la luz (su brillo, que sigue la rampa). 100 encendida si no se regula.
+   */
   potencia_pct?: number;
   /** Falta en firmwares anteriores a la capacidad `prueba`. */
   salida?: SalidaActuador;
@@ -486,6 +503,11 @@ export type CodigoBus = (typeof CODIGOS_BUS)[number];
  */
 export const ORIGEN_HUMEDAD_MAXIMA = "humedad_maxima";
 export const ORIGEN_TEMPERATURA_MAXIMA = "temperatura_maxima";
+
+/** `true` si la entrada de `fallos` es de una luz apagada por temperatura (capacidad `luz_regulable`). */
+export function esFalloDeCorteDeLuz(fallo: { codigo: string }): boolean {
+  return fallo.codigo === MOTIVO_SOBRETEMPERATURA;
+}
 
 /** `true` si la entrada de `fallos` es de un máximo que no baja ventilando. */
 export function esFalloDeMaximo(fallo: { sensor: string }): boolean {
@@ -681,11 +703,25 @@ export function bombaBloqueada(estado: Pick<EstadoEstacion, "rellenado"> | null 
  */
 export interface FuncionesEstacion {
   /** Tramo de luz en minutos de la hora local; puede cruzar la medianoche. */
-  luz: { encender_min: number; apagar_min: number };
+  luz: {
+    encender_min: number;
+    apagar_min: number;
+    /** Brillo de día, 5 a 100. Los tres siguientes, solo con la capacidad `luz_regulable`. */
+    brillo_pct?: number;
+    /** Minutos de amanecer y de atardecer, dentro del tramo; 0, sin rampa. */
+    rampa_min?: number;
+    /** Por encima de esta temperatura (20 a 35 °C) la luz se apaga. */
+    corte_c?: number;
+  };
   recirculacion: { periodo_s: number; duracion_s: number; con_niebla: boolean };
   rellenado: { max_s: number; pausa_s: number; rellenados_dia_max: number };
   /** Ciclo día y noche de las consignas. Solo con la capacidad `ciclo`. */
   ciclo?: CicloPlaca;
+  /**
+   * Potencia de cada ventilador añadido (extracción y recirculación) por su id, de 30 a 100 en
+   * pasos de 5. Solo con la capacidad `potencia_propia`.
+   */
+  potencias?: Record<string, number>;
 }
 
 /** Los grupos de `/api/funciones` que tienen todos los firmwares con ese recurso. */
@@ -716,6 +752,7 @@ export interface EstadoCicloPlaca {
 /** Cuerpo de `PUT /api/funciones`: solo los grupos y campos que cambian. */
 export type FuncionesParciales = { [G in GrupoFunciones]?: Partial<FuncionesEstacion[G]> } & {
   ciclo?: Partial<Omit<CicloPlaca, "noche">> & { noche?: ConsignasParciales };
+  potencias?: Record<string, number>;
 };
 
 export interface EstadoEstacion {
@@ -997,6 +1034,13 @@ export interface SalidaComposicion {
   fija?: boolean;
   /** Solo las de `humedad`: GPIO del contacto del botón del atomizador; `null` sin pulso. */
   pin_pulso?: number | null;
+  /**
+   * Pide uno de los canales PWM (capacidad `luz_regulable`): solo en extracción, recirculación y
+   * luz. Sin un MOSFET activo a nivel alto no se regula aunque lo pida (`pwm` lo dice).
+   */
+  pide_pwm?: boolean;
+  /** Solo las de luz (capacidad `luz_regulable`): un foco que calienta; se apaga sin SHT45. */
+  calienta?: boolean;
 }
 
 /** Pines de los sensores en `GET /api/composicion` (capacidad `composicion_pines`). */
@@ -1036,6 +1080,10 @@ export interface CambioSalidaComposicion {
   instalada?: boolean;
   /** Obligatoria al crear una salida (capacidad `salidas_extra`); no cambia nunca. */
   funcion?: FuncionSalida;
+  /** Capacidad `luz_regulable`; `true` solo en extracción, recirculación y luz. */
+  pide_pwm?: boolean;
+  /** Capacidad `luz_regulable`; solo las de luz. */
+  calienta?: boolean;
 }
 
 /**
@@ -1191,7 +1239,8 @@ export interface Ajustes {
    */
   sonda_sustrato?: boolean;
   /**
-   * Potencia a la que gira el ventilador cuando el control lo enciende: entero de 30 a 100
+   * Potencia a la que gira el ventilador de siempre cuando el control lo enciende (con un
+   * firmware anterior al 0.34.0, también los de extracción añadidos): entero de 30 a 100
    * en pasos de 5. De fábrica 100 (todo o nada). No cambia cuándo se enciende. Falta en los
    * firmwares sin la capacidad `ventilador_pwm`: la web entonces ni lo muestra ni lo envía.
    */

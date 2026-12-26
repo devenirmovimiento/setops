@@ -96,7 +96,7 @@ export const VARIANTES = [
     descripcion:
       "La caja con calentador, pero con un módulo de relé KY-019 en cada salida en lugar de un MOSFET, como " +
       "las cajas del proyecto: S al GPIO (nivel alto = encendido), + al 5V de la placa, − a masa y la carga " +
-      "entre COM y NO. Un relé no se regula por PWM: el ventilador gira siempre al 100 %.",
+      "entre COM y NO. Un relé no se regula por PWM: el ventilador y la luz van siempre al 100 %.",
   },
 ] as const;
 
@@ -158,7 +158,7 @@ export interface SalidaDeCaja extends Activacion {
   pinPulso: number | null;
   /** La caja la lleva: una salida sin instalar no se dibuja ni se compra. */
   instalada: boolean;
-  /** Se regula por PWM (un ventilador con un MOSFET activo a nivel alto y la potencia por debajo del 100 %). */
+  /** Se regula por PWM (un ventilador o una luz con un MOSFET activo a nivel alto). */
   pwm: boolean;
   /** Canal LEDC del PWM, si se sabe. */
   canal?: number | null;
@@ -905,7 +905,8 @@ export function esquemaDe(entrada: Configuracion | ConfiguracionFija): Esquema {
     }
 
     // Carga resistiva (calentador, luz): solo su conmutador y su +.
-    conmutar(s, p);
+    if (s.pwm) conmutar(s, p, " · PWM", `${NOTA_PUERTA} Señal PWM de 25 kHz${typeof s.canal === "number" ? ` (canal LEDC ${s.canal})` : ""}: regula el brillo de la luz.`);
+    else conmutar(s, p);
     componentes.push({
       id: p.carga,
       tipo: tipoCarga,

@@ -552,8 +552,29 @@ export function comprobarFunciones(v: unknown): FuncionesEstacion {
         noche: leerConsignas(objeto(c, "noche"), "ciclo.noche."),
       };
     }
+    // Opcional: solo con la capacidad `potencia_propia`. Un campo por ventilador añadido.
+    let potencias: Record<string, number> | undefined;
+    if ("potencias" in v && v.potencias !== null) {
+      const p = objeto(v, "potencias");
+      potencias = Object.fromEntries(
+        Object.keys(p)
+          .filter(idSalidaValido)
+          .map((id) => [id, numero(p, id, "potencias.")]),
+      );
+    }
     return {
-      luz: { encender_min: numero(luz, "encender_min", "luz."), apagar_min: numero(luz, "apagar_min", "luz.") },
+      luz: {
+        encender_min: numero(luz, "encender_min", "luz."),
+        apagar_min: numero(luz, "apagar_min", "luz."),
+        // Opcionales: solo los mandan los firmwares con la capacidad `luz_regulable`.
+        ...("brillo_pct" in luz
+          ? {
+              brillo_pct: numero(luz, "brillo_pct", "luz."),
+              rampa_min: numero(luz, "rampa_min", "luz."),
+              corte_c: numero(luz, "corte_c", "luz."),
+            }
+          : {}),
+      },
       recirculacion: {
         periodo_s: numero(r, "periodo_s", "recirculacion."),
         duracion_s: numero(r, "duracion_s", "recirculacion."),
@@ -565,6 +586,7 @@ export function comprobarFunciones(v: unknown): FuncionesEstacion {
         rellenados_dia_max: numero(b, "rellenados_dia_max", "rellenado."),
       },
       ...(ciclo ? { ciclo } : {}),
+      ...(potencias ? { potencias } : {}),
     };
   });
 }
@@ -963,6 +985,9 @@ export function comprobarComposicion(v: unknown): ComposicionEstacion {
         if ("funcion" in s) salida.funcion = texto(s, "funcion", ruta);
         if ("fija" in s) salida.fija = booleano(s, "fija", ruta);
         if ("pin_pulso" in s) salida.pin_pulso = s.pin_pulso === null ? null : pin(s, "pin_pulso", ruta);
+        // Opcionales: solo con la capacidad `luz_regulable`.
+        if ("pide_pwm" in s) salida.pide_pwm = booleano(s, "pide_pwm", ruta);
+        if ("calienta" in s) salida.calienta = booleano(s, "calienta", ruta);
         return salida;
       }) as ComposicionEstacion["salidas"],
     };

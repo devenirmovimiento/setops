@@ -32,6 +32,7 @@ import {
   leerComposicionGuardada,
   mismaComposicion,
   combinarModelo,
+  funcionRegulable,
   leerModeloGuardado,
   modeloAJson,
   modeloDeFabrica,
@@ -50,6 +51,7 @@ import {
 } from "../src/lib/api-estacion/composicion";
 import { CONSIGNAS_DE_FABRICA, combinarYValidar, maximoDe, regula, sinLazos, sinMaximos, sinRafagas } from "../src/lib/api-estacion/consignas";
 import { MOTIVO_SIN_REGULAR, consignasParaAnterior } from "./lazos-apagables";
+import { CorteDeLuz, FOCO_C_POR_S, LUZ_C_POR_S, conLuzRegulable, repartirPotencias } from "./luz-regulable";
 import { VigilanteMaximo } from "./maximos-clima";
 import {
   CAPACIDAD_RAFAGAS_CAJA,
@@ -68,7 +70,7 @@ import {
   validarConsultaHistorial,
 } from "../src/lib/api-estacion/historial";
 import { AutoajusteRafaga, REPOSO_AUTO_S } from "./autoajuste";
-import { CICLO_DE_FABRICA, combinarFunciones, FUNCIONES_DE_FABRICA, luzDentro, tramoDeLaPlaca } from "../src/lib/api-estacion/funciones";
+import { brilloLuzPct, CICLO_DE_FABRICA, combinarFunciones, FUNCIONES_DE_FABRICA, luzDentro, tramoDeLaPlaca } from "../src/lib/api-estacion/funciones";
 import { RelojPared, validarHora } from "../src/lib/api-estacion/hora";
 import { AGUA_CONFIRMADA_S, BombaRellenado } from "../src/lib/api-estacion/rellenado";
 import { validarPausa } from "../src/lib/api-estacion/pausa";
@@ -338,6 +340,13 @@ export interface OpcionesSimulador {
    * responde `422`) y la caja no ventila por ellos. También lo hacen `sinLazosApagables` y los anteriores.
    */
   sinMaximosClima?: boolean;
+  /**
+   * Imita un firmware anterior al 0.34.0: sin las capacidades `luz_regulable` ni
+   * `potencia_propia`. La luz va todo o nada y no se corta por temperatura, los ventiladores
+   * añadidos giran a `ventilador_potencia_pct`, y `/api/funciones` y `/api/composicion` no traen
+   * los campos nuevos (un `PUT` con ellos responde `422`). También lo hacen `sinMaximosClima` y los anteriores.
+   */
+  sinLuzRegulable?: boolean;
   /**
    * La caja no lleva los dos atomizadores de siempre (`salidas.atomizador_a` y `atomizador_b`
    * con `instalada: false`), como si estuviera guardado en la composición: solo sin nada válido
@@ -747,6 +756,11 @@ export class EstacionSimulada {
   readonly conLazosApagables: boolean;
   /** Máximos de humedad y temperatura que ventilan (capacidad `maximos_clima`, firmware 0.33.0; opción `sinMaximosClima`). */
   readonly conMaximosClima: boolean;
+  /**
+   * Brillo, rampa y corte por temperatura de la luz, y potencia propia de cada ventilador
+   * añadido (capacidades `luz_regulable` y `potencia_propia`, firmware 0.34.0; opción `sinLuzRegulable`).
+   */
+  readonly conLuzRegulable: boolean;
   /** Para los tests: la «NVS» no deja guardar el cambio de contraseña. */
   falloAlGuardarClave = false;
   /** Intentos fallidos seguidos de `PUT /api/clave` y desde cuándo (uptime_s) está frenada. */
@@ -816,6 +830,12 @@ export class EstacionSimulada {
   readonly reloj = new RelojPared();
   /** `/api/funciones`, como la clave `funciones` de la NVS: sobrevive a los reinicios. */
   funciones: FuncionesEstacion = structuredClone(FUNCIONES_DE_FABRICA);
+  /** El corte de las luces por temperatura, en RAM: tras un reinicio se decide con la primera lectura. */
+  private corteDeLuz = new CorteDeLuz();
+  /** Desde cuándo (uptime_s) está cortada cada luz dentro de su horario, por id. */
+  private luzCortadaDesde_s: Record<string, number> = {};
+  /** El brillo al que está cada luz encendida, por id. */
+  private brilloLuces: Record<string, number> = {};
   /** La bomba de rellenado; su bloqueo sobrevive a los reinicios, como en la NVS (`rell_bloq`). */
   readonly bomba = new BombaRellenado();
   /** El flotador lee «sin agua» siempre (opción `flotadorRoto`). Se cambia en marcha. */
@@ -1006,6 +1026,9 @@ export class EstacionSimulada {
     this.conLazosApagables = this.conPiezasAusentes && !(opciones.sinLazosApagables ?? false);
     // Y los máximos que ventilan, después de los lazos que se apagan.
     this.conMaximosClima = this.conLazosApagables && !(opciones.sinMaximosClima ?? false);
+    // Y la luz regulable y la potencia de cada ventilador, después de los máximos.
+    this.conLuzRegulable = this.conMaximosClima && !(opciones.sinLuzRegulable ?? false);
+    if (this.conLuzRegulable) this.funciones = conLuzRegulable(this.funciones);
     if (!this.conLazosApagables && this.funciones.ciclo) {
       this.funciones.ciclo.noche = sinLazos(this.funciones.ciclo.noche);
     }
@@ -1188,6 +1211,7 @@ export class EstacionSimulada {
               activas,
               this.funcionesSoportadas(),
               this.conPiezasAusentes ? { calentadorInstalado: this.ajustes.calentador_instalado } : undefined,
+              this.conLuzRegulable,
             )
           : null;
         if (leida) return leida;
@@ -1268,6 +1292,39 @@ export class EstacionSimulada {
     this.extras = this.modeloEnPines.salidas
       .filter((s) => !(IDS_ACTUADOR as readonly string[]).includes(s.id))
       .map((s) => ({ id: s.id, funcion: s.funcion, a: actuador(s.instalada) }));
+    // Como el firmware al arrancar: cada ventilador añadido, con su potencia. Con una composición
+    // que no se entiende no se toca: se perdería la que tienen.
+    if (this.conLuzRegulable && !(this.composicionInvalida && this.funciones.potencias)) {
+      this.funciones.potencias = repartirPotencias(
+        this.modeloEnPines.salidas,
+        this.funciones.potencias,
+        this.ajustes.ventilador_potencia_pct ?? 100,
+      );
+    }
+  }
+
+  /** Una luz declarada como que calienta la caja (lo de la composición del arranque). */
+  private calienta(id: string): boolean {
+    return this.conLuzRegulable && this.modeloEnPines.salidas.find((s) => s.id === id)?.calienta === true;
+  }
+
+  /**
+   * A qué potencia va una salida encendida, de 0 a 100: el ventilador, la de los ajustes; los
+   * añadidos, la suya (antes del 0.34.0, la del ventilador); la luz, su brillo. Lo que no va por
+   * PWM, 100.
+   */
+  private potenciaDe(id: string): number {
+    if (id === "ventilador") return this.potenciaVentilador_pct();
+    if (!this.regulada(id)) return 100;
+    if (this.funcionDe(id) === "luz") return this.brilloLuces[id] ?? 100;
+    return this.conLuzRegulable ? (this.funciones.potencias?.[id] ?? 100) : this.potenciaVentilador_pct();
+  }
+
+  /** Lo que calientan la caja las luces encendidas, en °C por segundo. */
+  private calorDeLuces_c_s(): number {
+    return this.extras
+      .filter((e) => e.funcion === "luz" && e.a.encendido)
+      .reduce((suma, e) => suma + (this.calienta(e.id) ? FOCO_C_POR_S : LUZ_C_POR_S) * (this.potenciaDe(e.id) / 100), 0);
   }
 
   /** El actuador de una salida, de las de siempre o añadida; `undefined` si no existe. */
@@ -1281,10 +1338,10 @@ export class EstacionSimulada {
   }
 
   /** Las salidas que se pueden probar (`POST /api/prueba`): las de siempre y las añadidas en uso. */
-  salidasProbables(): { id: string; funcion: FuncionSalida }[] {
+  salidasProbables(): { id: string; funcion: FuncionSalida; calienta?: boolean }[] {
     return [
       ...IDS_ACTUADOR.map((id) => ({ id, funcion: FUNCIONES_FIJAS[id] as FuncionSalida })),
-      ...this.extras.map((e) => ({ id: e.id, funcion: e.funcion })),
+      ...this.extras.map((e) => ({ id: e.id, funcion: e.funcion, calienta: this.calienta(e.id) })),
     ];
   }
 
@@ -1300,8 +1357,8 @@ export class EstacionSimulada {
   }
 
   /**
-   * Las salidas que van por PWM ahora, con su canal LEDC, como el firmware: las de extracción
-   * con un conmutador que lo admite, en su orden, hasta `MAX_PWM`. Sin la capacidad, solo el
+   * Las salidas que van por PWM ahora, con su canal LEDC, como el firmware: las que lo piden
+   * (de fábrica, las de extracción) con un conmutador que lo admite, en su orden, hasta `MAX_PWM`. Sin la capacidad, solo el
    * ventilador con la regla de antes.
    */
   canalesPwm(): Map<string, number> {
@@ -1716,6 +1773,7 @@ export class EstacionSimulada {
         ...(this.conPiezasAusentes ? [CAPACIDADES.piezas_ausentes] : []),
         ...(this.conLazosApagables ? [CAPACIDADES.lazos_apagables] : []),
         ...(this.conMaximosClima ? [CAPACIDADES.maximos_clima] : []),
+        ...(this.conLuzRegulable ? [CAPACIDADES.luz_regulable, CAPACIDADES.potencia_propia] : []),
       ],
       ...(this.conOta
         ? { ota: { habilitado: this.claveOta !== null, particion: this.particion, confirmado: !this.otaAPrueba } }
@@ -1810,6 +1868,8 @@ export class EstacionSimulada {
       this.reloj.olvidar();
     }
     this.recirculacionDesde_s = null;
+    this.corteDeLuz = new CorteDeLuz();
+    this.luzCortadaDesde_s = {};
     this.contactoAguaDesde_s = null;
     this.bombeado_s = 0;
     if (motivo === "reinicio_pedido") this.bomba.parar(this.uptime_s);
@@ -1937,6 +1997,8 @@ export class EstacionSimulada {
   ventiladorRegulable(): boolean {
     if (!this.conVentiladorPwm) return false;
     const bajo = this.activoBajo.ventilador ?? false;
+    // Desde el 0.34.0 se puede dejar sin PWM para dar su canal a otra salida.
+    if (this.conLuzRegulable && this.modeloEnPines.salidas.find((s) => s.id === "ventilador")?.pidePwm === false) return false;
     return this.conComposicion ? admitePwm(this.conmutadoresEnPines.ventilador, bajo) : !bajo;
   }
 
@@ -1949,7 +2011,7 @@ export class EstacionSimulada {
   composicion(): ComposicionEstacion {
     if (this.conSalidasExtra) {
       const canales = this.canalesPwm();
-      return modeloAJson(this.modeloGuardado(), (id) => canales.has(id), this.actuadores.calentador.instalado, this.funcionesSoportadas());
+      return modeloAJson(this.modeloGuardado(), (id) => canales.has(id), this.actuadores.calentador.instalado, this.funcionesSoportadas(), this.conLuzRegulable);
     }
     const salidas = {} as ComposicionEstacion["salidas"];
     for (const [id, a] of Object.entries(this.actuadores) as [IdActuador, Actuador][]) {
@@ -2334,6 +2396,7 @@ export class EstacionSimulada {
           ventilador: ventilador.encendido,
           potenciaVentilador: this.potenciaVentilador_pct() / 100,
           calentador: calentador.encendido,
+          calorLuces_c_s: this.calorDeLuces_c_s(),
           puertaAbierta: this.puertaAbierta,
           produccionCo2_ppm_s: produccionCo2,
           ambiente: exterior,
@@ -2347,7 +2410,7 @@ export class EstacionSimulada {
       // Física de juguete.
       const aire = caudalVentilador(ventilador.encendido, this.potenciaVentilador_pct() / 100);
       this.humedad_pct += dt * (0.35 * nieblaQueLlega - 0.25 * aire - FUGA_JUGUETE_POR_S * (this.humedad_pct - exterior.humedad_pct));
-      this.temperatura_c += dt * ((calentador.encendido ? 0.02 : 0) - 0.002 * (this.temperatura_c - exterior.temperatura_c));
+      this.temperatura_c += dt * ((calentador.encendido ? 0.02 : 0) + this.calorDeLuces_c_s() - 0.002 * (this.temperatura_c - exterior.temperatura_c));
       this.co2_ppm += dt * (produccionCo2 - aire * 0.03 * (this.co2_ppm - exterior.co2_ppm));
       if (this.puertaAbierta) {
         this.humedad_pct -= dt * PUERTA_POR_S * (this.humedad_pct - exterior.humedad_pct);
@@ -2600,7 +2663,8 @@ export class EstacionSimulada {
   /**
    * Luz, recirculación y bomba de rellenado, como `decidir_luces`, `decidir_recirculacion` y
    * `decidir_rellenado` del firmware. `parada` es el motivo de la pausa o del fuera de
-   * servicio, o `null`. Ninguna depende de los sensores del clima.
+   * servicio, o `null`. Los sensores del clima no encienden ninguna; el SHT45 apaga la luz por
+   * temperatura (capacidad `luz_regulable`).
    */
   private controlarFunciones(dt: number, parada: string | null): void {
     const vigente = this.pruebaVigente();
@@ -2613,15 +2677,36 @@ export class EstacionSimulada {
     // Luz: con hora, dentro de su horario. La pausa no la apaga; fuera de servicio, sí.
     const minuto = this.reloj.minutoDelDia(this.uptime_s);
     const dentro = minuto !== null && luzDentro(this.funciones.luz, minuto);
+    const sht = this.sensorOk("sht45");
+    if (this.conLuzRegulable) this.corteDeLuz.decidir(sht ? this.sht45Corregido().temperatura_c : null, this.funciones.luz.corte_c);
+    const cortada = this.conLuzRegulable && this.corteDeLuz.activo;
+    const segundo = minuto === null ? -1 : minuto * 60 + (((this.reloj.epoch_s(this.uptime_s)! % 60) + 60) % 60);
     for (const e of this.extras.filter((x) => x.funcion === "luz")) {
       const p = tramoPrueba(e.id);
       if (p !== null) {
-        this.mandar(e.a, p, MOTIVO_PRUEBA, fuera ? parada! : MOTIVO_PRUEBA, LUZ_MAXIMA_S, dt, undefined, false, LUZ_PAUSA_S);
+        // En una prueba, al brillo de día y sin rampa. El corte manda también en ella.
+        this.brilloLuces[e.id] = this.funciones.luz.brillo_pct ?? 100;
+        delete this.luzCortadaDesde_s[e.id];
+        const apagada = fuera ? parada! : p ? MOTIVO_SOBRETEMPERATURA : MOTIVO_PRUEBA;
+        this.mandar(e.a, p && !cortada, MOTIVO_PRUEBA, apagada, LUZ_MAXIMA_S, dt, undefined, false, LUZ_PAUSA_S);
         continue;
       }
-      const apagada = fuera ? parada! : minuto === null ? MOTIVO_SIN_HORA : MOTIVO_FUERA_DE_HORARIO;
-      this.mandar(e.a, !fuera && dentro, MOTIVO_HORARIO, apagada, LUZ_MAXIMA_S, dt, undefined, false, LUZ_PAUSA_S);
+      // Un foco que calienta no se deja encendido sin medir la temperatura.
+      const aCiegas = this.calienta(e.id) && !sht;
+      const apagada = fuera
+        ? parada!
+        : minuto === null
+          ? MOTIVO_SIN_HORA
+          : !dentro
+            ? MOTIVO_FUERA_DE_HORARIO
+            : aCiegas
+              ? "fallo_sensor"
+              : MOTIVO_SOBRETEMPERATURA;
+      this.brilloLuces[e.id] = brilloLuzPct(this.funciones.luz, segundo);
+      this.mandar(e.a, !fuera && dentro && !aCiegas && !cortada, MOTIVO_HORARIO, apagada, LUZ_MAXIMA_S, dt, undefined, false, LUZ_PAUSA_S);
       if (fuera && e.a.instalado) e.a.motivo = parada!;
+      if (e.a.instalado && e.a.motivo === MOTIVO_SOBRETEMPERATURA) this.luzCortadaDesde_s[e.id] ??= this.uptime_s;
+      else delete this.luzCortadaDesde_s[e.id];
     }
 
     // Recirculación: `duracion_s` cada `periodo_s` (la primera al arrancar) y, con `con_niebla`,
@@ -3069,12 +3154,12 @@ export class EstacionSimulada {
           desde_s: a.sinEfectoDesde_s,
         });
       }
-      const potencia = this.regulada(id) ? this.potenciaVentilador_pct() : 100;
+      const conPotencia = this.conLuzRegulable ? funcionRegulable(funcion) : funcion === "extraccion";
       actuadores[id] = {
         instalado: a.instalado,
         encendido: a.encendido,
-        ...(funcion === "extraccion" && (id === "ventilador" || this.conSalidasExtra)
-          ? { potencia_pct: a.encendido ? (id === "ventilador" ? this.potenciaVentilador_pct() : potencia) : 0 }
+        ...(conPotencia && (id === "ventilador" || this.conSalidasExtra)
+          ? { potencia_pct: a.encendido ? this.potenciaDe(id) : 0 }
           : {}),
         ...(this.conSalidasExtra ? { funcion } : {}),
         motivo: a.motivo,
@@ -3097,6 +3182,17 @@ export class EstacionSimulada {
     for (const m of [this.maximoHumedad, this.maximoTemperatura]) {
       const fallo = m.fallo();
       if (fallo) fallos.push(fallo);
+    }
+
+    for (const e of this.extras) {
+      const desde_s = this.luzCortadaDesde_s[e.id];
+      if (desde_s === undefined) continue;
+      fallos.push({
+        sensor: e.id,
+        codigo: MOTIVO_SOBRETEMPERATURA,
+        mensaje: `La luz ${e.id} está apagada por temperatura alta y vuelve sola al enfriarse la caja: revisa la ventilación, el brillo y dónde va el foco`,
+        desde_s,
+      });
     }
 
     // Como el firmware, detrás de los actuadores: la falta de hora con alguna luz montada y la
@@ -3704,6 +3800,7 @@ export function manejador(estacion: EstacionSimulada): http.RequestListener {
           // Como el firmware: una bomba de rellenado nueva exige el flotador.
           depositoSensor: estacion.ajustes.deposito_sensor === true,
           ausentes: estacion.conPiezasAusentes,
+          regulables: estacion.conLuzRegulable,
         });
         if (!r.ok) {
           return error(res, 422, "composicion_invalida", "Hay datos de la composición que no valen; no se ha cambiado nada", r.detalles);

@@ -55,8 +55,8 @@ export const AJUSTES_ESTACION: readonly AjusteEstacion[] = [
   },
   {
     seccion: "funciones",
-    detalle: "horario de la luz, recirculación y bomba de rellenado",
-    claves: "luz horario encender apagar recirculacion ventilador interior aire bomba rellenado llenado deposito rearmar",
+    detalle: "horario y brillo de la luz, recirculación, bomba de rellenado y potencia de cada ventilador",
+    claves: "luz horario encender apagar brillo rampa amanecer atardecer corte temperatura potencia pwm recirculacion ventilador interior aire bomba rellenado llenado deposito rearmar",
   },
   {
     seccion: "plazas",

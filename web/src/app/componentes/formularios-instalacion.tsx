@@ -167,7 +167,8 @@ export function FormularioAjustes({
     medidoSustrato !== null && typeof correccionEscrita === "number" && erroresCorreccionSustrato.length === 0
       ? corregirSustrato(medidoSustrato, correccionEscrita)
       : null;
-  const sinPwm = ventilador !== undefined && !ventilador.admite_pwm;
+  const sinPedirPwm = ventilador?.pide_pwm === false;
+  const sinPwm = ventilador !== undefined && (!ventilador.admite_pwm || sinPedirPwm);
   // Lo aprendido es lo que hace la placa ahora: se enseña con el ajuste que tiene guardado, no
   // con lo que se esté marcando sin aplicar.
   const aprendido = autoajuste ? textoAutoajuste(autoajuste) : null;
@@ -408,8 +409,16 @@ export function FormularioAjustes({
               medio segundo al 100 % para arrancar, pero{" "}
               <strong>por debajo de cierta potencia el ventilador puede no girar</strong>: compruébalo con la prueba
               de salidas después de cambiarla. Con el ventilador en un relé no se regula: gira siempre al 100 %.
+              {ventilador?.pide_pwm !== undefined
+                ? " Es solo la del ventilador de siempre: la de los añadidos va en «Luz, aire y bomba»."
+                : ""}
             </p>
-            {sinPwm ? (
+            {sinPwm && ventilador.admite_pwm ? (
+              <Aviso tono="aviso" como="p" id="ajuste-potencia-ventilador-sin-pwm" data-potencia-sin-pwm>
+                La potencia no se puede cambiar: el ventilador no tiene marcado «Regular la potencia por PWM» en «Placa y
+                composición», así que gira siempre al 100 %.
+              </Aviso>
+            ) : sinPwm ? (
               <Aviso tono="aviso" como="p" id="ajuste-potencia-ventilador-sin-pwm" data-potencia-sin-pwm>
                 La potencia no se puede cambiar: el ventilador está declarado como{" "}
                 <strong>

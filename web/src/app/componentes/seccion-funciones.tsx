@@ -1,7 +1,8 @@
 // Sección «Luz, aire y bomba» de la subsección «Configuración» de una estación: el horario de la
 // luz, la recirculación del aire y la bomba de rellenado (`/api/funciones`), cada uno solo si el
 // firmware lo tiene (capacidades `luz`, `recirculacion` y `rellenado`) y la caja lleva alguna
-// salida de esa función; si no, una línea que lleva a «Placa y composición» para añadirla. La bomba
+// salida de esa función; si no, una línea que lleva a «Placa y composición» para añadirla. Con
+// `potencia_propia` y algún ventilador añadido, también la potencia de cada uno. La bomba
 // enseña además su estado y, bloqueada, el botón que la rearma.
 
 import type { ReactNode } from "react";
@@ -9,6 +10,7 @@ import { salidasDe } from "@/lib/api-estacion/salidas";
 import { textoCausaBloqueo } from "@/lib/api-estacion/rellenado";
 import {
   CAPACIDADES,
+  type ComposicionEstacion,
   type Consignas,
   type EstadoEstacion,
   type FuncionConocida,
@@ -16,11 +18,11 @@ import {
 } from "@/lib/api-estacion/tipos";
 import { duracion } from "@/lib/duracion";
 import { avisoIncompatible, tieneCapacidad, type Estacion } from "@/lib/estaciones";
-import { resumenLuz } from "@/lib/funciones-formulario";
+import { resumenBrillo, resumenLuz } from "@/lib/funciones-formulario";
 import { rutaPagina } from "@/lib/secciones-estacion";
 import Link from "./enlace";
 import { Ayuda, NoDisponible, Seccion } from "./compartidos";
-import { FormularioLuz, FormularioRecirculacion, FormularioRellenado, RearmarBomba } from "./formularios-funciones";
+import { FormularioLuz, FormularioPotencias, FormularioRecirculacion, FormularioRellenado, RearmarBomba } from "./formularios-funciones";
 import { Aviso } from "./aviso";
 
 const QUE_ES: Record<"luz" | "recirculacion" | "rellenado", { titulo: string; pieza: string }> = {
@@ -42,6 +44,7 @@ export function SeccionFunciones({
   estado,
   funciones,
   consignas,
+  composicion,
 }: {
   estacion: Pick<Estacion, "id" | "capacidades" | "version_api">;
   /** El último estado de la estación: qué salidas tiene, la bomba y el flotador. */
@@ -49,6 +52,8 @@ export function SeccionFunciones({
   /** `GET /api/funciones` (lo lee el recolector cada minuto). */
   funciones: FuncionesEstacion | null | undefined;
   consignas: Consignas | null;
+  /** `GET /api/composicion`, si se ha leído: qué salidas se regulan por PWM. */
+  composicion?: ComposicionEstacion | null;
 }) {
   const incompatible = avisoIncompatible(estacion);
   const grupos = (["luz", "recirculacion", "rellenado"] as const).filter((g) => tieneCapacidad(estacion, CAPACIDADES[g]));
@@ -85,10 +90,14 @@ export function SeccionFunciones({
         return (
           <div key={g} className="bloque-funcion pila" data-bloque-funcion="luz">
             <p className="meta">
-              {nombres}: encendida {resumenLuz(funciones.luz)}.
+              {nombres}: encendida {[resumenLuz(funciones.luz), resumenBrillo(funciones.luz)].filter(Boolean).join(", ")}.
               {sinHora ? " Ahora la placa no tiene hora: la luz está apagada hasta que la web se la ponga." : ""}
             </p>
-            <FormularioLuz estacionId={estacion.id} funciones={funciones} />
+            <FormularioLuz
+              estacionId={estacion.id}
+              funciones={funciones}
+              {...(composicion ? { regulada: suyas.some((s) => composicion.salidas[s.id]?.pwm) } : {})}
+            />
           </div>
         );
       }
@@ -132,6 +141,8 @@ export function SeccionFunciones({
     });
   }
 
+  const potencias = funciones && !incompatible && estado ? Object.keys(funciones.potencias ?? {}) : [];
+
   return (
     <Seccion
       id="funciones"
@@ -146,6 +157,15 @@ export function SeccionFunciones({
       {/* Cada función, en su columna cuando caben (utilidades.css). */}
       <div className="rejilla-secciones hueco-6" data-bloques-funciones>
         {contenido}
+        {funciones && potencias.length > 0 && tieneCapacidad(estacion, CAPACIDADES.potencia_propia) ? (
+          <div className="bloque-funcion pila" data-bloque-funcion="potencias">
+            <FormularioPotencias
+              estacionId={estacion.id}
+              funciones={funciones}
+              sinRegular={composicion ? potencias.filter((id) => !composicion.salidas[id]?.pwm) : []}
+            />
+          </div>
+        ) : null}
       </div>
     </Seccion>
   );

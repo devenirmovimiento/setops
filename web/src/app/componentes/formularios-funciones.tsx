@@ -6,6 +6,7 @@
 
 import { useActionState, useState, type ReactElement, type ReactNode } from "react";
 import { duracion } from "@/lib/duracion";
+import { nombreSalida } from "@/lib/api-estacion/tipos";
 import { revisarAntesDeRearmar, textoCausaBloqueo } from "@/lib/api-estacion/rellenado";
 import type { EstadoRellenado, FuncionesEstacion, NivelDeposito } from "@/lib/api-estacion/tipos";
 import {
@@ -34,7 +35,7 @@ function igualesGrupo<G extends GrupoFuncion>(a: ValoresFunciones[G], b: Valores
   return JSON.stringify(a) === JSON.stringify(b);
 }
 
-/** Lo común de los tres formularios: base editable, validación espejo, envío y mensajes. */
+/** Lo común de los formularios: base editable, validación espejo, envío y mensajes. */
 function useFormularioGrupo<G extends GrupoFuncion>(grupo: G, funciones: FuncionesEstacion, maxVentilador_s?: number | null) {
   const [resultado, accion, enviando] = useAccionFormulario<EstadoAccionFunciones>(cambiarFunciones, { casillasControladas: true });
   const editable = useBaseEditable<FuncionesEstacion, ValoresFunciones[G]>(
@@ -89,8 +90,20 @@ function cambiosDe<V extends object>(valores: V, base: V): number {
   return (Object.keys(valores) as (keyof V)[]).filter((k) => JSON.stringify(valores[k]) !== JSON.stringify(base[k])).length;
 }
 
-/** Horario de la luz: enciende y apaga a una hora (hh:mm) de la zona de la web. */
-export function FormularioLuz({ estacionId, funciones }: { estacionId: number; funciones: FuncionesEstacion }) {
+/**
+ * La luz: enciende y apaga a una hora (hh:mm) de la zona de la web y, si el firmware los tiene
+ * (capacidad `luz_regulable`), su brillo, su rampa y la temperatura que la apaga.
+ */
+export function FormularioLuz({
+  estacionId,
+  funciones,
+  regulada,
+}: {
+  estacionId: number;
+  funciones: FuncionesEstacion;
+  /** Si alguna luz de la caja se regula por PWM; sin saberlo, `undefined`. */
+  regulada?: boolean;
+}) {
   const f = useFormularioGrupo("luz", funciones);
   const v = f.valores;
   return (
@@ -99,7 +112,7 @@ export function FormularioLuz({ estacionId, funciones }: { estacionId: number; f
       <input type="hidden" name="grupo" value="luz" />
       <input type="hidden" name="original" value={JSON.stringify(f.base)} />
       <fieldset>
-        <legend>Horario de la luz</legend>
+        <legend>{v.brillo === undefined ? "Horario de la luz" : "Horario y brillo de la luz"}</legend>
         <div className="campos">
           <Campo id="luz-encender" etiqueta="Enciende a las" ayuda="Hora local de la web." errores={f.errorDe("luz.encender_min")} cambiado={v.encender !== f.valoresBase.encender}>
             <input
@@ -121,7 +134,47 @@ export function FormularioLuz({ estacionId, funciones }: { estacionId: number; f
               onChange={(e) => f.setValores((x) => ({ ...x, apagar: e.target.value }))}
             />
           </Campo>
+          {v.brillo !== undefined ? (
+            <>
+              <Campo id="luz-brillo" etiqueta="Brillo" unidad="%" ayuda={AYUDAS_FUNCIONES.brillo} errores={f.errorDe("luz.brillo_pct")} cambiado={v.brillo !== f.valoresBase.brillo}>
+                <input
+                  id="luz-brillo"
+                  name="brillo"
+                  inputMode="numeric"
+                  autoComplete="off"
+                  value={v.brillo}
+                  onChange={(e) => f.setValores((x) => ({ ...x, brillo: e.target.value }))}
+                />
+              </Campo>
+              <Campo id="luz-rampa" etiqueta="Amanecer y atardecer" unidad="min" ayuda={AYUDAS_FUNCIONES.rampa} errores={f.errorDe("luz.rampa_min")} cambiado={v.rampa !== f.valoresBase.rampa}>
+                <input
+                  id="luz-rampa"
+                  name="rampa"
+                  inputMode="numeric"
+                  autoComplete="off"
+                  value={v.rampa ?? ""}
+                  onChange={(e) => f.setValores((x) => ({ ...x, rampa: e.target.value }))}
+                />
+              </Campo>
+              <Campo id="luz-corte" etiqueta="Se apaga por encima de" unidad="°C" ayuda={AYUDAS_FUNCIONES.corte} errores={f.errorDe("luz.corte_c")} cambiado={v.corte !== f.valoresBase.corte}>
+                <input
+                  id="luz-corte"
+                  name="corte"
+                  inputMode="numeric"
+                  autoComplete="off"
+                  value={v.corte ?? ""}
+                  onChange={(e) => f.setValores((x) => ({ ...x, corte: e.target.value }))}
+                />
+              </Campo>
+            </>
+          ) : null}
         </div>
+        {v.brillo !== undefined && regulada === false ? (
+          <p className="ayuda" data-luz-sin-regular>
+            Ninguna luz de esta caja se regula por PWM: van al 100 % y sin rampa. Para regularlas hace falta un MOSFET activo a
+            nivel alto y marcar «Regular el brillo por PWM» en «Placa y composición». Un relé no se regula nunca.
+          </p>
+        ) : null}
         <p className="ayuda">La placa sigue el horario aunque la web esté parada.</p>
         <Explicacion>
           <p className="ayuda">
@@ -129,6 +182,13 @@ export function FormularioLuz({ estacionId, funciones }: { estacionId: number; f
             siguiente sondeo. En la pausa de mantenimiento <strong>sigue encendida</strong> (quien abre la caja necesita
             ver); fuera de servicio, no. Nunca pasa de 20 h seguidas.
           </p>
+          {v.corte !== undefined ? (
+            <p className="ayuda">
+              Si el SHT45 mide más que la temperatura de corte, <strong>todas las luces se apagan</strong>, reguladas o no,
+              y vuelven solas al enfriarse la caja. Si el SHT45 deja de medir, se apagan solo las declaradas como foco que
+              calienta.
+            </p>
+          ) : null}
         </Explicacion>
       </fieldset>
       <BarraAplicar
@@ -209,6 +269,66 @@ export function FormularioRecirculacion({
             onChange={(e) => f.setValores((x) => ({ ...x, con_niebla: e.target.checked }))}
           />
         </CampoCasilla>
+      </fieldset>
+      <BarraAplicar
+        enviando={f.enviando}
+        modificado={f.modificado}
+        cambios={cambiosDe(f.valores, f.valoresBase)}
+        errores={f.hayErrores}
+        deshacer={() => f.setValores(f.valoresBase)}
+      />
+      <MensajeResultado resultado={f.resultado} />
+    </form>
+  );
+}
+
+/** La potencia de cada ventilador añadido (extracción y recirculación), con la capacidad `potencia_propia`. */
+export function FormularioPotencias({
+  estacionId,
+  funciones,
+  sinRegular = [],
+}: {
+  estacionId: number;
+  funciones: FuncionesEstacion;
+  /** Los que no se regulan por PWM y giran al 100 % digan lo que digan. */
+  sinRegular?: readonly string[];
+}) {
+  const f = useFormularioGrupo("potencias", funciones);
+  const v = f.valores;
+  return (
+    <form {...f.accion} className="formulario-consignas" data-funcion="potencias" noValidate>
+      <input type="hidden" name="estacion_id" value={estacionId} />
+      <input type="hidden" name="grupo" value="potencias" />
+      <input type="hidden" name="original" value={JSON.stringify(f.base)} />
+      <fieldset>
+        <legend>Potencia de los ventiladores añadidos</legend>
+        <div className="campos">
+          {Object.keys(v).map((id) => (
+            <Campo
+              key={id}
+              id={`potencia-${id}`}
+              etiqueta={nombreSalida(id)}
+              unidad="%"
+              ayuda={
+                sinRegular.includes(id)
+                  ? "No se regula por PWM: gira al 100 %. Se cambia en «Placa y composición»."
+                  : AYUDAS_FUNCIONES.potencia
+              }
+              errores={f.errorDe(`potencias.${id}`)}
+              cambiado={v[id] !== f.valoresBase[id]}
+            >
+              <input
+                id={`potencia-${id}`}
+                name={`potencia_${id}`}
+                inputMode="numeric"
+                autoComplete="off"
+                value={v[id]}
+                onChange={(e) => f.setValores((x) => ({ ...x, [id]: e.target.value }))}
+              />
+            </Campo>
+          ))}
+        </div>
+        <p className="ayuda">A qué potencia gira cada uno cuando el control lo enciende; no cambia cuándo.</p>
       </fieldset>
       <BarraAplicar
         enviando={f.enviando}

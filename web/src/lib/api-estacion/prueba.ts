@@ -18,17 +18,20 @@ export const PRUEBA_ESPERA_S = 60;
 /**
  * Segundos que admite una prueba de esa salida, por su función (`prueba_maxima_funcion_s`):
  * 10 lo que ventila o alumbra, 5 lo que calienta o moja. La de las cuatro de siempre sale de
- * su id; la de una añadida hay que darla (`funcion`), y sin ella se toma la más corta.
+ * su id; la de una añadida hay que darla (`funcion`), y sin ella se toma la más corta. Una luz
+ * declarada como que `calienta`, 5.
  */
-export function pruebaMaxima_s(actuador: string, funcion?: FuncionSalida | null): number {
+export function pruebaMaxima_s(actuador: string, funcion?: FuncionSalida | null, calienta = false): number {
   const f = funcion ?? (esIdFijo(actuador) ? FUNCIONES_FIJAS[actuador] : null);
-  return f === null ? PRUEBA_MAXIMA_OTROS_S : pruebaMaximaFuncion_s(f);
+  return f === null ? PRUEBA_MAXIMA_OTROS_S : pruebaMaximaFuncion_s(f, calienta);
 }
 
 /** Una salida que se puede probar: su id y su función (las de `salidasDe`). */
 export interface SalidaProbable {
   id: string;
   funcion: FuncionSalida | null;
+  /** Una luz declarada en la composición como que calienta la caja. */
+  calienta?: boolean;
 }
 
 /** Las cuatro de siempre, lo único que se puede probar sin la capacidad `salidas_extra`. */
@@ -92,7 +95,7 @@ export function validarPrueba(cuerpo: unknown, salidas: readonly SalidaProbable[
   };
   const repeticionesOk = entero("repeticiones", repeticiones, 1, PRUEBA_REPETICIONES_MAXIMAS);
   // Sin saber el actuador, el rango más ancho.
-  const maximo_s = salida ? pruebaMaxima_s(salida.id, salida.funcion) : PRUEBA_MAXIMA_VENTILADOR_S;
+  const maximo_s = salida ? pruebaMaxima_s(salida.id, salida.funcion, salida.calienta) : PRUEBA_MAXIMA_VENTILADOR_S;
   let duracionOk = false;
   if (!("duracion_s" in cuerpo)) detalles.push({ campo: "duracion_s", motivo: "falta" });
   else duracionOk = entero("duracion_s", duracion_s, 1, maximo_s);

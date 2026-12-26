@@ -5,7 +5,7 @@
 
 import { duracion } from "./duracion";
 import { maximoDe as maximoQueVentila, regula, type MagnitudConMaximo } from "./api-estacion/consignas";
-import { textoMinuto } from "./api-estacion/funciones";
+import { HISTERESIS_CORTE_LUZ_C, LUZ_REGULABLE_DE_FABRICA, textoMinuto } from "./api-estacion/funciones";
 import { textoCausaBloqueo } from "./api-estacion/rellenado";
 import {
   esFalloDeBus,
@@ -253,6 +253,23 @@ function tramoLuz(ctx: ContextoExplicacion): string {
   return l ? ` de ${textoMinuto(l.encender_min)} a ${textoMinuto(l.apagar_min)}` : "";
 }
 
+/**
+ * «, al 60 %» y, en el amanecer o el atardecer, por qué es menos que el brillo de día. Nada con la
+ * luz al 100 % o con un firmware que no dice su potencia.
+ */
+function brilloLuz(a: EstadoActuador, ctx: ContextoExplicacion): string {
+  if (a.potencia_pct === undefined || a.potencia_pct >= 100) return "";
+  const l = ctx.funciones?.luz;
+  const enRampa = l?.brillo_pct !== undefined && (l.rampa_min ?? 0) > 0 && a.potencia_pct < l.brillo_pct;
+  return `, al ${a.potencia_pct} %${enRampa ? ` (amanece o atardece: de día va al ${l!.brillo_pct} %)` : ""}`;
+}
+
+/** Desde qué temperatura se corta la luz y a cuál vuelve, con lo leído de la placa o con el tope. */
+function corteLuz(ctx: ContextoExplicacion): { corte: number; vuelve: number } {
+  const corte = Math.min(ctx.funciones?.luz.corte_c ?? LUZ_REGULABLE_DE_FABRICA.corte_c, LUZ_REGULABLE_DE_FABRICA.corte_c);
+  return { corte, vuelve: corte - HISTERESIS_CORTE_LUZ_C };
+}
+
 /** «120 s cada 30 min», o nada sin los parámetros leídos. */
 function cicloRecirculacion(ctx: ContextoExplicacion): string {
   const r = ctx.funciones?.recirculacion;
@@ -266,7 +283,7 @@ function cicloRecirculacion(ctx: ContextoExplicacion): string {
 function explicarFuncion(c: "luz" | "recirculacion" | "bomba", a: EstadoActuador, ctx: ContextoExplicacion): Explicacion | null {
   switch (a.motivo) {
     case "horario":
-      return { frase: `Encendida${desde(a)}: está dentro de su horario${tramoLuz(ctx)}`, tono: "activo" };
+      return { frase: `Encendida${desde(a)}: está dentro de su horario${tramoLuz(ctx)}${brilloLuz(a, ctx)}`, tono: "activo" };
     case "fuera_de_horario":
       return { frase: `Apagada: fuera de su horario${tramoLuz(ctx) ? ` (enciende${tramoLuz(ctx)})` : ""}`, tono: "normal" };
     case "sin_hora":
@@ -274,6 +291,14 @@ function explicarFuncion(c: "luz" | "recirculacion" | "bomba", a: EstadoActuador
         frase: "Apagada: la placa no tiene hora (tras un reinicio, hasta que la web se la ponga en el siguiente sondeo)",
         tono: "alerta",
       };
+    case "sobretemperatura": {
+      if (c !== "luz") return null;
+      const { corte, vuelve } = corteLuz(ctx);
+      return {
+        frase: `Apagada por seguridad: ${conValor("la temperatura", ctx.control.temperatura_c, "°C")} ha pasado de ${n(corte)} °C; vuelve sola al bajar a ${n(vuelve)} °C`,
+        tono: "alerta",
+      };
+    }
     case "recirculacion":
       return { frase: `Recirculando el aire${desde(a)}: es su ciclo${cicloRecirculacion(ctx)}`, tono: "activo" };
     case "humedad_alta":
@@ -314,6 +339,12 @@ function explicarFuncion(c: "luz" | "recirculacion" | "bomba", a: EstadoActuador
         tono: "alerta",
       };
     case "fallo_sensor":
+      if (c === "luz") {
+        return {
+          frase: "Apagada por seguridad: es un foco que calienta y falla el SHT45, que mide la temperatura; vuelve sola cuando vuelva a medir",
+          tono: "alerta",
+        };
+      }
       if (c !== "bomba") return null;
       return {
         frase: "Apagada por seguridad: no se enciende sin el flotador del depósito (activa «El depósito lleva sensor de nivel» en Instalación)",
@@ -458,7 +489,8 @@ export function motivoBreve(
     case "manual":
       return "a mano";
     case "sobretemperatura":
-      return `más de ${TEMPERATURA_TECHO_MANUAL_C} °C`;
+      // El corte de la luz se elige: su cifra va en la frase entera.
+      return c === "luz" ? "temperatura alta" : `más de ${TEMPERATURA_TECHO_MANUAL_C} °C`;
     case "fallo_sensor":
       return "sensor caído";
     case "no_instalado":

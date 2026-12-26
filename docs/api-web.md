@@ -212,7 +212,7 @@ Estado en vivo de una estación. `404` (`{"error":"no_encontrada",…}`) si no e
 | `version_firmware` | La del último estado; si no hay, la que se guardó al darla de alta. |
 | `uptime_s`, `wifi_rssi_dbm` | Como en `/api/estado` de la estación; `null` sin dato. |
 | `control` | Valores de control, más `vpd_kpa` (tres decimales) y `punto_rocio_c` (dos), calculados por la web. |
-| `actuadores` | Uno por actuador, con su `motivo` (los códigos de [api.md](api.md): `en_consigna`, `bajo_consigna`, `renovacion`, `co2_alto`, `humedad_alta`, `temperatura_alta`, `tiempo_maximo`, `sin_efecto`, `pausa`, `prueba`, `fallo_sensor`, `no_instalado`…). `potencia_pct` solo en el ventilador. Vacío si la estación no ha respondido nunca. |
+| `actuadores` | Uno por actuador, con su `motivo` (los códigos de [api.md](api.md): `en_consigna`, `bajo_consigna`, `renovacion`, `co2_alto`, `humedad_alta`, `temperatura_alta`, `tiempo_maximo`, `sin_efecto`, `pausa`, `prueba`, `fallo_sensor`, `no_instalado`…). `potencia_pct` solo en los ventiladores y, desde el firmware 0.34.0, en la recirculación y la luz. Vacío si la estación no ha respondido nunca. |
 | `pausa` | Pausa de mantenimiento; `null` si el firmware no la tiene o no hay dato. |
 | `fallos` | Sensores que fallan, actuadores sin efecto y máximos que ventilar no baja (`sensor`, `codigo`, `mensaje`). |
 | `consignas` | Las de la estación, con la misma forma que `GET /api/consignas` de [api.md](api.md); se releen cada minuto. `regular`, solo con un firmware 0.32.0 o posterior: `false` si esa variable no se regula. `maxima_pct` y `maxima_c`, solo con un 0.33.0 o posterior: el máximo por encima del que ventila, o `null` si no tiene. `null` si aún no se han leído. |

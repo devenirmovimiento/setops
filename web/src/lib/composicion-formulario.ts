@@ -7,10 +7,13 @@ import {
   cambioDeModelo,
   combinarModelo,
   esConmutador,
+  funcionRegulable,
   funcionesDisponibles,
   llevaScd40,
   modeloDeEstacion,
   NOMBRES_CONMUTADOR,
+  pidePwm,
+  pidePwmDeFabrica,
   pinesLibres,
   tipoPin,
   usosPin,
@@ -178,6 +181,10 @@ export interface ValorSalidaCompleta extends ValorSalida {
   pin: number;
   pinPulso: number | null;
   instalada: boolean;
+  /** Pide regularse por PWM (solo cuenta en las funciones regulables). */
+  pidePwm: boolean;
+  /** Una luz que calienta la caja. */
+  calienta: boolean;
   /** Quitar esta salida añadida. */
   quitar: boolean;
   /** Pieza del catálogo de la carga (`""` sin decir). */
@@ -192,6 +199,9 @@ export interface ValorSalidaNueva extends ValorSalida {
   funcion: string;
   pin: number | null;
   carga: string;
+  /** `null`: lo de fábrica de su función. */
+  pidePwm: boolean | null;
+  calienta: boolean;
 }
 
 export interface ValoresCompletos {
@@ -210,6 +220,11 @@ export interface ValoresCompletos {
   scd40: boolean;
 }
 
+/** Si la función elegida para una salida se puede regular por PWM, y si lo pide de entrada. */
+export function regulacionDe(funcion: string): { regulable: boolean; deFabrica: boolean } {
+  return { regulable: funcionRegulable(funcion), deFabrica: pidePwmDeFabrica(funcion) };
+}
+
 export const NUEVA_VACIA: ValorSalidaNueva = {
   id: "",
   funcion: "humedad",
@@ -218,6 +233,8 @@ export const NUEVA_VACIA: ValorSalidaNueva = {
   opcion: SIN_DECLARAR,
   conmutador: "sin_declarar",
   activoBajo: false,
+  pidePwm: null,
+  calienta: false,
 };
 
 export function valoresCompletosDesde(c: ComposicionEstacion, piezas: readonly PiezaMontada[] = []): ValoresCompletos {
@@ -243,6 +260,8 @@ export function valoresCompletosDesde(c: ComposicionEstacion, piezas: readonly P
         pin: s.pin,
         pinPulso: s.pinPulso,
         instalada: s.instalada,
+        pidePwm: pidePwm(s),
+        calienta: s.calienta ?? false,
         quitar: false,
         carga: p?.carga?.pieza ?? "",
         modelo: p?.carga?.modelo ?? "",
@@ -258,6 +277,14 @@ export function valoresCompletosDesde(c: ComposicionEstacion, piezas: readonly P
   };
 }
 
+/** `pidePwm` y `calienta` de lo editado, solo donde significan algo. */
+function propiosDe(s: { funcion: string; pidePwm: boolean | null; calienta: boolean }): Pick<SalidaModelo, "pidePwm" | "calienta"> {
+  return {
+    ...(funcionRegulable(s.funcion) && s.pidePwm !== null ? { pidePwm: s.pidePwm } : {}),
+    ...(s.funcion === "luz" ? { calienta: s.calienta } : {}),
+  };
+}
+
 /** El modelo que piden los valores: sin las que se quitan y con la nueva, si tiene id. */
 export function modeloDeValores(v: ValoresCompletos): ModeloComposicion {
   const salidas: SalidaModelo[] = v.salidas
@@ -270,6 +297,7 @@ export function modeloDeValores(v: ValoresCompletos): ModeloComposicion {
       pin: s.pin,
       pinPulso: s.funcion === "humedad" ? s.pinPulso : null,
       instalada: s.instalada,
+      ...propiosDe(s),
     }));
   if (v.nueva.id.trim() !== "") {
     salidas.push({
@@ -280,6 +308,7 @@ export function modeloDeValores(v: ValoresCompletos): ModeloComposicion {
       pin: v.nueva.pin ?? -1,
       pinPulso: null,
       instalada: true,
+      ...propiosDe(v.nueva),
     });
   }
   return {
@@ -312,7 +341,7 @@ export interface PiezaDelFormulario {
 /** Qué partes ofrece el formulario, según las capacidades de la estación. */
 export function alcanceDe(
   capacidades: readonly string[] | null | undefined,
-  c?: Pick<ComposicionEstacion, "funciones" | "sensores"> | null,
+  c?: (Pick<ComposicionEstacion, "funciones" | "sensores"> & Partial<Pick<ComposicionEstacion, "salidas">>) | null,
   depositoSensor?: boolean,
 ): AlcanceComposicion {
   const caps = capacidades ?? [];
@@ -323,6 +352,7 @@ export function alcanceDe(
     // Lo anuncia la capacidad o la propia composición, que con ella trae `sensores.scd40` (las
     // capacidades guardadas pueden ser de antes de actualizar el firmware).
     ...(caps.includes(CAPACIDADES.piezas_ausentes) || c?.sensores?.scd40 !== undefined ? { ausentes: true } : {}),
+    ...(caps.includes(CAPACIDADES.luz_regulable) || c?.salidas?.ventilador?.pide_pwm !== undefined ? { regulables: true } : {}),
     // La bomba de rellenado exige el flotador: solo se comprueba si se sabe el ajuste.
     ...(depositoSensor !== undefined ? { depositoSensor } : {}),
   };
@@ -384,7 +414,8 @@ export interface FormularioCompletoLeido {
  * `pulso_<id>` (vacío = sin pulso), `instalada_<id>` y `quitar_<id>`; `pin_deposito`,
  * `pin_sustrato`, `pin_sda`, `pin_scl`; y la nueva en `nueva_id`, `nueva_funcion`,
  * `nueva_pin`, `nueva_carga`, `nueva_pieza` y `nueva_conmutador`. `null` si un conmutador no
- * es de los conocidos.
+ * es de los conocidos. `pide_pwm_<id>` y `calienta_<id>` (y `nueva_pide_pwm` y
+ * `nueva_calienta`) se leen solo si viene su `hay_…`.
  *
  * Una casilla sin marcar no se envía, así que `instalada_<id>` solo se lee si el formulario
  * dice que la lleva: con `pin_<id>` (las añadidas) o con `hay_instalada_<id>` (las cuatro de
@@ -412,6 +443,8 @@ export function leerFormularioCompleto(datos: FormData, actual: ModeloComposicio
       )
         ? datos.get(`instalada_${s.id}`) !== null
         : s.instalada,
+      ...(datos.has(`hay_pide_pwm_${s.id}`) ? { pidePwm: datos.has(`pide_pwm_${s.id}`) } : {}),
+      ...(datos.has(`hay_calienta_${s.id}`) ? { calienta: datos.has(`calienta_${s.id}`) } : {}),
     });
     const carga = datos.get(`carga_${s.id}`);
     if (typeof carga === "string") {
@@ -433,6 +466,8 @@ export function leerFormularioCompleto(datos: FormData, actual: ModeloComposicio
       pin: pinDe(datos, "nueva_pin") ?? -1,
       pinPulso: null,
       instalada: true,
+      ...(datos.has("hay_nueva_pide_pwm") ? { pidePwm: datos.has("nueva_pide_pwm") } : {}),
+      ...(datos.has("hay_nueva_calienta") ? { calienta: datos.has("nueva_calienta") } : {}),
     });
     const carga = String(datos.get("nueva_carga") ?? "");
     const pieza = String(datos.get("nueva_pieza") ?? "");
@@ -461,8 +496,14 @@ export function leerFormularioCompleto(datos: FormData, actual: ModeloComposicio
 export function textoDetalle(d: DetalleError): string {
   const m = /^salidas\.([^.]+)(?:\.(.+))?$/.exec(d.campo);
   if (m) {
-    const campo =
-      m[2] === "pin" ? "GPIO" : m[2] === "pin_pulso" ? "GPIO del pulso" : m[2] === "funcion" ? "función" : m[2] === "instalada" ? "instalada" : m[2];
+    const nombresCampo: Record<string, string> = {
+      pin: "GPIO",
+      pin_pulso: "GPIO del pulso",
+      funcion: "función",
+      pide_pwm: "regular por PWM",
+      calienta: "foco que calienta",
+    };
+    const campo = m[2] && (nombresCampo[m[2]] ?? m[2]);
     return `${nombreSalida(m[1])}${campo ? `, ${campo}` : ""}: ${d.motivo}`;
   }
   const nombres: Record<string, string> = {
@@ -473,5 +514,11 @@ export function textoDetalle(d: DetalleError): string {
     "i2c.scl": "SCL del bus I²C",
     salidas: "Salidas",
   };
+  // El reparto de los canales PWM, con los nombres de las salidas y no con el campo de la API.
+  const pwm = /^como mucho (\d+) salidas reguladas por PWM, y lo piden (\d+) \(([^)]+)\)/.exec(d.motivo);
+  if (d.campo === "salidas" && pwm) {
+    const ids = pwm[3].split(", ").map((id) => nombreSalida(id));
+    return `Salidas: la placa regula ${pwm[1]} por PWM como mucho y lo piden ${pwm[2]} (${ids.join(", ")}): quita «Regular por PWM» en las que no haga falta.`;
+  }
   return `${nombres[d.campo] ?? d.campo}: ${d.motivo}`;
 }

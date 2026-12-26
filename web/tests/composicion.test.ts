@@ -266,6 +266,7 @@ describe("simulador y cliente por HTTP: PUT /api/composicion", () => {
       instalada: true,
       funcion: "extraccion",
       fija: true,
+      pide_pwm: true,
     });
     expect(c.reinicio).toBeUndefined();
   });

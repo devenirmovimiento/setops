@@ -7,9 +7,10 @@ import Link from "@/app/componentes/enlace";
 import { Fecha } from "@/app/componentes/fecha";
 import { ajustesDelPanel } from "@/lib/ajustes-en-cache";
 import { nombreReglaCallada } from "@/lib/alertas-calladas";
+import { CAPACIDADES } from "@/lib/api-estacion/tipos";
 import { estadoClaveDelPanel } from "@/lib/clave-caja";
 import { PLAZAS } from "@/lib/cultivos";
-import { listarEstaciones } from "@/lib/estaciones";
+import { listarEstaciones, tieneCapacidad } from "@/lib/estaciones";
 import { llevaCo2 } from "@/lib/piezas-caja";
 import { listarZonas } from "@/lib/zonas";
 import { Ayuda, EstadoVacio, Seccion } from "../../../componentes/compartidos";
@@ -95,16 +96,29 @@ export function SeccionToken({ ctx }: { ctx: ContextoPanel }) {
 export const PINTORES_CONFIGURACION: Pintores<"consignas" | "funciones" | "plazas" | "instalacion" | "alertas-caja" | "nombre" | "clave" | "token"> = {
   consignas: (ctx) => <SeccionConsignas estacion={ctx.estacion} consignas={ctx.consignas} />,
 
-  // Lo lee el recolector (como las consignas): no pregunta a la placa.
-  funciones: (ctx) => (
-    <SeccionFunciones estacion={ctx.estacion} estado={ctx.vivo.estado ?? null} funciones={ctx.vivo.funciones} consignas={ctx.consignas} />
-  ),
+  // Lo lee el recolector (como las consignas). Qué salidas se regulan por PWM sale de la caché de
+  // un minuto de la instalación, y solo si el firmware las regula.
+  funciones: async (ctx) => {
+    const { composicion } = tieneCapacidad(ctx.estacion, CAPACIDADES.luz_regulable)
+      ? await ajustesDelPanel(ctx.estacion, ctx.conexion)
+      : {};
+    return (
+      <SeccionFunciones
+        estacion={ctx.estacion}
+        estado={ctx.vivo.estado ?? null}
+        funciones={ctx.vivo.funciones}
+        consignas={ctx.consignas}
+        composicion={composicion ?? null}
+      />
+    );
+  },
 
   plazas: (ctx) => <SeccionPlazas ctx={ctx} />,
 
   // Los ajustes de la instalación no los guarda el recolector: salen de una caché de un
   // minuto por estación, no de una petición a la placa en cada refresco de 5 s. Es lo
-  // único del panel que pregunta a la placa, y solo en «Configuración» o en el panel derecho.
+  // único del panel que pregunta a la placa (con las funciones, que comparten su caché), y solo
+  // en «Configuración» o en el panel derecho.
   instalacion: async (ctx) => {
     const { ajustes, error: errorAjustes, composicion } = await ajustesDelPanel(ctx.estacion, ctx.conexion);
     return (

@@ -221,7 +221,7 @@ Añadida el 2026-12-07. Cada estación se arma con las piezas que haya y crece c
 - [x] Instrucciones de armado por estación y configurador en `/cableado`, con el preajuste KY-019
 - [x] Histórico, actividad y alertas de las salidas añadidas
 - [x] Conservar la hora tras un reinicio por software (hoy la luz espera a que la web la ponga)
-- [ ] Potencia propia por ventilador y brillo de la luz por PWM
+- [x] Potencia propia por ventilador y brillo de la luz por PWM
 - [ ] Sensores de otros modelos (SHT31, SCD41, BME280)
 - [x] Llevar a la placa el cambio de consignas del ciclo día y noche
 - [ ] Varias bombas o varios depósitos

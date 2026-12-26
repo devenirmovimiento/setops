@@ -276,7 +276,31 @@ porque la red de las estaciones no puede salir a buscarla. Tras un corte de luz,
 no sabe la hora hasta que la web vuelve a ponérsela, y mientras tanto la luz queda
 **apagada**. Sigue encendida en la pausa de mantenimiento (quien abre la caja necesita ver)
 y se apaga con la caja fuera de servicio; como mucho 20 h seguidas. Una tira de 12 V va con
-su propia fuente y la masa común, en una salida con MOSFET o relé; no se regula su brillo.
+su propia fuente y la masa común, en una salida con MOSFET o relé.
+
+**Regular el brillo** (firmware 0.34.0). Con un MOSFET, y marcando «Regular el brillo por PWM» en
+«Placa y composición», la luz va al brillo que se elija y puede amanecer y atardecer poco a poco.
+**Con un relé va siempre todo o nada**: la placa no le manda PWM nunca. La etapa de potencia:
+
+- **Tira LED de tensión constante** (5, 12 o 24 V, de las que llevan sus resistencias): se regula
+  troceando su alimentación. El MOSFET de nivel lógico va en el lado de masa, como los demás: `+` de
+  la tira a su fuente, `−` al drenador, surtidor a la masa común con el ESP32. Que aguante la
+  tensión de la fuente con margen (30 V o más para una de 12 V; 55 V o más para una de 24 V) y la
+  corriente de toda la tira; una resistencia de puerta de 100–220 Ω y 10 kΩ de puerta a masa.
+- **El PWM es de 25 kHz**, el mismo de los ventiladores. Un módulo con **optoacoplador** (PC817 o
+  similar) no lo sigue: vale para encender y apagar, no para regular.
+- **Foco o panel con driver de corriente constante**: no trocees su alimentación. Solo se regula
+  por la entrada de regulación del propio driver, y muchas admiten de 100 Hz a 1 kHz, no 25 kHz, o
+  piden 0–10 V. Si la hoja de datos no dice que admite 25 kHz, déjalo sin regular, en una salida
+  todo o nada.
+- **Lámparas de 230 V**: ni PWM ni montaje casero; como mucho, un relé cerrado y homologado.
+- **Cuatro canales PWM** para toda la caja, entre ventiladores y luces. Si no llegan, la web dice
+  cuáles lo piden y se desmarca la que no haga falta regular.
+
+**Una luz calienta.** Por encima de la temperatura de corte (35 °C como mucho, y se puede bajar)
+se apagan todas las luces y vuelven 2 °C por debajo. Si es un foco que calienta la caja, marca «Es un
+foco que calienta la caja»: así se apaga también cuando falla el SHT45. Pon el driver y la fuente
+fuera de la caja, y el sensor donde no le dé la luz directa.
 
 ### Ventilar por humedad o por calor: qué extracción hace falta
 
@@ -517,7 +541,8 @@ alimentación»).
 bits (periférico LEDC; `VENTILADOR_PWM_HZ` y `VENTILADOR_PWM_BITS` en
 `firmware/include/config.h`), por encima de lo que se oye. A qué potencia gira lo dice el
 ajuste `ventilador_potencia_pct` de la instalación (de 30 a 100 % en pasos de 5; en el
-panel, «Potencia del ventilador»). De fábrica va al 100 %, que no conmuta: la salida
+panel, «Potencia del ventilador»). Los ventiladores añadidos tienen cada uno la suya, en «Luz,
+aire y bomba» de «Configuración» (firmware 0.34.0). De fábrica va al 100 %, que no conmuta: la salida
 queda fija a nivel alto, como una digital. Al encender va siempre medio segundo al 100 %
 para arrancar el motor y después baja a la potencia del ajuste. Qué mirar en el montaje:
 
