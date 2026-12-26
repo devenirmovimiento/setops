@@ -2,6 +2,7 @@ import { FlujoReceta } from "@/app/componentes/flujo-receta";
 import { FormularioSalidas } from "@/app/componentes/formularios-cultivo";
 import { TableroFases } from "@/app/componentes/tablero-fases";
 import { tableroDeFlujo } from "@/lib/tablero-fases";
+import type { ClaseFase } from "@/lib/clase-fase";
 import type { NodoFlujo } from "@/lib/flujo";
 import { previsualizar } from "@/lib/grafo-receta";
 import type { TransicionReceta } from "@/lib/recetas";
@@ -101,6 +102,8 @@ const TRANSICIONES_OLEADAS: TransicionReceta[] = [
   { desde: 2, a: 1, condicion: "dias", hito: null, max_vueltas: null, nombre: "Otra oleada" },
 ];
 
+const CLASES_OLEADAS: ClaseFase[] = ["arranque", "produccion", "reposo", "final"];
+
 /** El tablero de la receta de oleadas, con un cultivo más en incubación. */
 const TABLERO = tableroDeFlujo({
   carriles: [
@@ -111,8 +114,8 @@ const TABLERO = tableroDeFlujo({
         descripcion: "",
         propia: false,
         tipo: "seta",
-  especie: null,
-        fases: NODOS_OLEADAS.map((n) => ({ nombre: n.nombre, perfil: n.perfil, dias: n.dias })),
+        especie: null,
+        fases: NODOS_OLEADAS.map((n, i) => ({ nombre: n.nombre, clase: CLASES_OLEADAS[i], perfil: n.perfil, dias: n.dias })),
         transiciones: TRANSICIONES_OLEADAS,
       },
       nodos: NODOS_OLEADAS.map((n) =>
@@ -183,7 +186,7 @@ export function CatalogoFlujo() {
       </div>
       <p className="meta">
         <code>TableroFases</code> (<code>tablero-fases.tsx</code>), la vista por defecto de <code>/flujo</code>: una
-        columna por clase de fase (<code>columnaDeFase</code>, en <code>src/lib/tablero-fases.ts</code>) con una
+        columna por clase de fase (<code>src/lib/clase-fase.ts</code>), titulada según el tipo de los cultivos, con una
         tarjeta ilustrada por cultivo, con su caja, su fase y su avance. Se cambia de fase arrastrando la tarjeta a
         otra columna o con su «Pasar a…» (<code>pasar-a-fase.tsx</code>), que va también sin JavaScript.
       </p>
@@ -197,7 +200,7 @@ export function CatalogoFlujo() {
       </p>
       <VistaPreviaReceta
         previa={previsualizar(
-          { fases: NODOS_OLEADAS.map((n) => ({ nombre: n.nombre, perfil: n.perfil, dias: n.dias })), transiciones: TRANSICIONES_OLEADAS },
+          { fases: NODOS_OLEADAS.map((n, i) => ({ nombre: n.nombre, clase: CLASES_OLEADAS[i], perfil: n.perfil, dias: n.dias })), transiciones: TRANSICIONES_OLEADAS },
           AHORA_S,
           ZONA,
         )}

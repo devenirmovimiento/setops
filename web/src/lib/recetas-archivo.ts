@@ -22,6 +22,7 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import { db as dbCompartida } from "./db";
+import { CLASES_FASE, deducirClaseAntigua, esClaseFase, type ClaseFase } from "./clase-fase";
 import { LONGITUD_ESPECIE, buscarEspecie, especieDeReceta } from "./especies";
 import { catalogoEspecies } from "./especies-propias";
 import { guardarConsumoDeReceta } from "./inventario";
@@ -57,13 +58,14 @@ export class FaltaPerfilDeReceta extends RecetaInvalida {
 /** Marca del formato, para no confundirlo con otro JSON. */
 export const FORMATO_ARCHIVO_RECETA = "setops-receta";
 /**
- * Versión del formato con la que se exporta. La 2 añade `tipo` (src/lib/tipo-cultivo.ts); la 1,
- * de antes de que hubiera tipos, se sigue leyendo y entra como receta de setas. Un archivo de
- * otra versión no se importa.
+ * Versión del formato con la que se exporta. La 2 añadió `tipo` (src/lib/tipo-cultivo.ts) y la
+ * 3, la `clase` de cada fase (src/lib/clase-fase.ts). Las anteriores se siguen leyendo: la 1
+ * entra como receta de setas, y la clase de las fases de la 1 y la 2 se deduce por su nombre
+ * (`deducirClaseAntigua`). Un archivo de otra versión no se importa.
  */
-export const VERSION_ARCHIVO_RECETA = 2;
+export const VERSION_ARCHIVO_RECETA = 3;
 /** Versiones del formato que esta web sabe leer. */
-export const VERSIONES_LEIDAS_RECETA: readonly number[] = [1, 2];
+export const VERSIONES_LEIDAS_RECETA: readonly number[] = [1, 2, 3];
 /** Tamaño máximo del archivo: una receta con todo lleno no llega a 20 KB. */
 export const TAMANO_MAXIMO_ARCHIVO_RECETA = 64 * 1024;
 /** Insumos de consumo habitual que se leen de un archivo, como mucho. */
@@ -78,6 +80,8 @@ export interface InsumoArchivo {
 
 export interface FaseArchivo {
   nombre: string;
+  /** Clase de la fase (desde la versión 3). */
+  clase: ClaseFase;
   /** Id del perfil en la instalación de origen. */
   perfil: string;
   /** Su nombre: con él se busca un perfil propio en la de destino. */
@@ -124,6 +128,7 @@ export function archivoDeReceta(receta: Receta, db: DatabaseSync = dbCompartida(
     especie: especieDeReceta(receta, catalogoEspecies(db))?.nombre ?? null,
     fases: receta.fases.map((f) => ({
       nombre: f.nombre,
+      clase: f.clase,
       perfil: f.perfil,
       perfil_nombre: perfiles.get(f.perfil) ?? "",
       dias: f.dias,
@@ -245,11 +250,12 @@ export function leerArchivoReceta(texto: string, db: DatabaseSync = dbCompartida
       `El archivo es de otra versión del formato (${typeof crudo.version === "number" ? crudo.version : "sin versión"}) y esta web solo lee hasta la ${VERSION_ARCHIVO_RECETA}: actualiza la web o descárgala de nuevo.`,
     );
   }
+  const version = crudo.version;
   // La versión 1 no decía el tipo: todo lo de entonces eran setas, y lo que traiga en ese campo
   // no se lee. Desde la 2 lo lleva; si falta (un archivo escrito a mano), también es de setas,
   // pero si viene tiene que ser uno de los que hay.
   let tipo: TipoCultivo = TIPO_POR_DEFECTO;
-  if (crudo.version >= 2 && crudo.tipo !== undefined && crudo.tipo !== null) {
+  if (version >= 2 && crudo.tipo !== undefined && crudo.tipo !== null) {
     if (!esTipoCultivo(crudo.tipo)) {
       throw new RecetaInvalida(`En el archivo, «tipo» de la receta tiene que ser uno de: ${TIPOS_CULTIVO.join(", ")}.`);
     }
@@ -285,7 +291,15 @@ export function leerArchivoReceta(texto: string, db: DatabaseSync = dbCompartida
         repetir_dias: numeroOpcional(t, "repetir_dias", cual) ?? null,
       };
     });
-    return { nombre, perfil: perfilLocal, dias: numeroOpcional(f, "dias", donde) ?? null, tareas };
+    // Hasta la versión 2 no había clases: se deduce, y lo que traiga en ese campo no se lee.
+    let clase = deducirClaseAntigua({ nombre, perfil }, i, tipo);
+    if (version >= 3 && f.clase !== undefined && f.clase !== null) {
+      if (!esClaseFase(f.clase)) {
+        throw new RecetaInvalida(`En el archivo, «clase» de ${donde} tiene que ser una de: ${CLASES_FASE.join(", ")}.`);
+      }
+      clase = f.clase;
+    }
+    return { nombre, clase, perfil: perfilLocal, dias: numeroOpcional(f, "dias", donde) ?? null, tareas };
   });
 
   const transiciones = lista(crudo, "transiciones", "la receta", MAXIMO_FASES * MAXIMO_SALIDAS).map((t, k) => {

@@ -9,6 +9,15 @@ publica: [docs/publicar.md](docs/publicar.md).
 
 ## Sin publicar
 
+- (web) **Cada fase de una receta dice qué papel tiene, se llame como se llame.** Arranque,
+  crecimiento, producción, reposo o final: se elige en el editor de recetas (con una propuesta por
+  su sitio y el tipo de cultivo) y de ahí salen la columna del tablero por fase, la cuenta de la
+  próxima cosecha en el inicio y el clima de fructificación de «Rendimiento», que antes se
+  adivinaban por el nombre. Una receta «Germinación → Vegetativo → Cosecha» cae ya en sus
+  columnas, que se titulan con las palabras del tipo de cultivo (o con unas genéricas si hay
+  varios tipos). En «Rendimiento», un cultivo sin receta cuenta desde la fase de su primera
+  cosecha. La migración 56 rellena las recetas que ya había y se aplica sola. El archivo de receta
+  pasa a la versión 3; los anteriores se siguen importando, pero una web anterior no lee los nuevos.
 - (web) **Especies propias, de cualquier tipo de cultivo.** En «Especies y recetas» se crean,
   editan, duplican (también las de serie) y borran, con las fases que haga falta, sus días,
   temperatura y humedad orientativos y un perfil sugerido; lo borrado se recupera de la papelera.

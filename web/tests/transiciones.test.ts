@@ -116,7 +116,7 @@ describe("receta lineal", () => {
         nombre: "Tres pasos",
         fases: [
           { nombre: "A", perfil: INCUBACION, dias: 10 },
-          { nombre: "B", perfil: INCUBACION, dias: 3 },
+          { nombre: "B", clase: "produccion", perfil: INCUBACION, dias: 3 },
           { nombre: "C", perfil: P_GIRGOLA, dias: null },
         ],
       },
@@ -352,8 +352,8 @@ describe("hitos con marca y receta propia con ramas", () => {
   it("el camino por días se para al volver a una fase que ya está en él", () => {
     const bucle: Pick<Receta, "fases" | "transiciones"> = {
       fases: [
-        { nombre: "A", perfil: INCUBACION, dias: 2 },
-        { nombre: "B", perfil: INCUBACION, dias: 3 },
+        { nombre: "A", clase: "arranque", perfil: INCUBACION, dias: 2 },
+        { nombre: "B", clase: "produccion", perfil: INCUBACION, dias: 3 },
       ],
       transiciones: [
         { desde: 0, a: 1, condicion: "dias", hito: null, max_vueltas: null, nombre: "" },

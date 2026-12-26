@@ -71,6 +71,7 @@ import { ESTADO } from "@/app/referencia/componentes/piezas/estado-estacion";
 import type { EstadoEstacion } from "@/lib/api-estacion/tipos";
 import type { DatosCaja } from "@/app/panel-inicio";
 import { createElement } from "react";
+import { crearCultivoConReceta, guardarReceta } from "@/lib/recetas";
 import { inicioDelDia } from "@/lib/tareas";
 import { zonaHoraria } from "@/lib/zona-horaria";
 
@@ -234,6 +235,30 @@ describe("panel de inicio como cuadro de mandos", () => {
     // La caja sin depósito ni datos en vivo no dice nada del depósito.
     const otra = new RegExp(`<section[^>]*data-tesela="${caja2}"[\\s\\S]*?</section>`).exec(html)?.[0] ?? "";
     expect(otra).not.toContain("data-cuenta-deposito");
+  });
+
+  it("sin cosechas aún, la próxima oleada se anuncia en una fase de producción de la receta, se llame como se llame", async () => {
+    guardarReceta(
+      {
+        nombre: "Con otros nombres",
+        fases: [
+          { nombre: "Fructificación falsa", clase: "arranque", perfil: "predefinido:incubacion", dias: 10 },
+          { nombre: "Segunda etapa", clase: "produccion", perfil: "predefinido:girgola", dias: null },
+        ],
+      },
+      null,
+      db,
+    );
+    db.prepare("UPDATE estaciones SET plazas = 8 WHERE id = ?").run(caja1);
+    const [antes, ahi] = [2, 20].map(
+      (dias) =>
+        crearCultivoConReceta(caja1, { nombre: `Hace ${dias}`, inicio: ahora() - dias * 86_400 }, "propia:1", "Europe/Madrid", ahora(), db).cultivo.nombre,
+    );
+    const html = await pintar();
+    const cultivo = (nombre: string) => new RegExp(`<li[^>]*data-cultivo="${nombre}"[\\s\\S]*?</li>`).exec(html)?.[0] ?? "";
+    expect(cultivo(antes)).toContain("Fructificación falsa");
+    expect(cultivo(antes)).not.toContain("data-cuenta-oleada");
+    expect(cultivo(ahi)).toMatch(/data-cuenta-oleada="sin-cosechas"[\s\S]*?Próxima oleada/);
   });
 
   it("cada cultivo de la tesela anota en un toque; sin JavaScript, el enlace al formulario entero", async () => {

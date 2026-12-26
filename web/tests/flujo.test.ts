@@ -11,7 +11,7 @@ import { cerrarCultivo, crearCultivo } from "@/lib/cultivos";
 import { abrirBaseDeDatos } from "@/lib/db";
 import { cambiarFase, flujoDeCultivos, flujoDelCultivo } from "@/lib/flujo";
 import { listarProgramaciones } from "@/lib/programaciones";
-import { HORA_CAMBIO_DE_FASE, buscarReceta, crearCultivoConReceta, lineaDeTiempo } from "@/lib/recetas";
+import { HORA_CAMBIO_DE_FASE, buscarReceta, guardarReceta, crearCultivoConReceta, lineaDeTiempo } from "@/lib/recetas";
 
 const compartida = vi.hoisted(() => ({ db: null as DatabaseSync | null }));
 vi.mock("@/lib/db", async (original) => ({
@@ -215,19 +215,22 @@ describe("tablero de cultivos por fase", () => {
     return renderToStaticMarkup(createElement("div", null, (await Flujo({ searchParams: Promise.resolve({}) })) as ReactNode));
   };
 
-  it("cada fase cae en su columna: por su nombre y, si no dice nada, por su perfil y su sitio", async () => {
-    const { columnaDeFase } = await import("@/lib/tablero-fases");
-    const oleadas = buscarReceta(OLEADAS, db)!;
-    expect(oleadas.fases.map((f, i) => columnaDeFase(f, i))).toEqual(["incubacion", "fructificacion", "reposo", "cosechado"]);
-    expect(columnaDeFase({ nombre: "Colonización", perfil: "propio:1" }, 0)).toBe("incubacion");
-    expect(columnaDeFase({ nombre: "Inducción", perfil: "propio:1" }, 1)).toBe("fructificacion");
-    expect(columnaDeFase({ nombre: "Descanso", perfil: "propio:1" }, 2)).toBe("reposo");
-    expect(columnaDeFase({ nombre: "Cosecha terminada", perfil: "propio:1" }, 3)).toBe("cosechado");
-    // Sin pistas en el nombre: el perfil de incubación fuera de la primera fase es un reposo.
-    expect(columnaDeFase({ nombre: "Paso A", perfil: "predefinido:incubacion" }, 0)).toBe("incubacion");
-    expect(columnaDeFase({ nombre: "Paso C", perfil: "predefinido:incubacion" }, 2)).toBe("reposo");
-    expect(columnaDeFase({ nombre: "Paso B", perfil: "predefinido:shiitake" }, 1)).toBe("fructificacion");
-    expect(columnaDeFase({ nombre: "Paso A", perfil: "predefinido:shiitake" }, 0)).toBe("incubacion");
+  it("cada fase cae en la columna de su clase, se llame como se llame", async () => {
+    const { tableroDeFlujo } = await import("@/lib/tablero-fases");
+    guardarReceta(
+      {
+        nombre: "Al revés",
+        fases: [
+          { nombre: "Fructificación", clase: "arranque", perfil: "predefinido:incubacion", dias: 5 },
+          { nombre: "Incubación", clase: "produccion", perfil: "predefinido:girgola", dias: null },
+        ],
+      },
+      null,
+      db,
+    );
+    crearCultivoConReceta(caja1, { nombre: "Raro", inicio: ahora - DIA }, "propia:1", ZONA, ahora, db);
+    const tablero = tableroDeFlujo(flujoDeCultivos(ahora, ZONA, db));
+    expect(tablero.columnas.find((c) => c.tarjetas.length > 0)).toMatchObject({ id: "arranque", titulo: "Incubación" });
   });
 
   it("enseña todos los cultivos en curso por columna, y sabe a qué fase va cada uno al soltarlo en otra", async () => {
@@ -242,10 +245,10 @@ describe("tablero de cultivos por fase", () => {
     const tablero = tableroDeFlujo(flujoDeCultivos(ahora, ZONA, db));
     expect(tablero.total).toBe(3);
     expect(Object.fromEntries(tablero.columnas.map((c) => [c.id, c.tarjetas.map((t) => t.cultivo.nombre)]))).toEqual({
-      incubacion: ["A"],
-      fructificacion: ["B"],
+      arranque: ["A"],
+      produccion: ["B"],
       reposo: [],
-      cosechado: [],
+      final: [],
     });
     expect(tablero.sinFase.map((t) => t.cultivo.id)).toEqual([suelto.id]);
 
@@ -253,16 +256,16 @@ describe("tablero de cultivos por fase", () => {
     expect(ta.cultivo.id).toBe(a.id);
     expect(ta.fase).toEqual({ indice: 0, nombre: "Incubación" });
     // La gírgola solo tiene incubación y fructificación: en reposo y cosechado no se puede soltar.
-    expect(Object.keys(ta.destinos)).toEqual(["fructificacion"]);
-    expect(ta.destinos.fructificacion).toMatchObject({ recetaId: GIRGOLA, indice: 1, sigue: true });
+    expect(Object.keys(ta.destinos)).toEqual(["produccion"]);
+    expect(ta.destinos.produccion).toMatchObject({ recetaId: GIRGOLA, indice: 1, sigue: true });
 
     const tb = tablero.columnas[1].tarjetas[0];
     expect(tb.cultivo.id).toBe(b.id);
     expect(tb.siguientes).toEqual([2, 3]);
-    expect(tb.destinos.incubacion).toMatchObject({ indice: 0, sigue: false });
+    expect(tb.destinos.arranque).toMatchObject({ indice: 0, sigue: false });
     expect(tb.destinos.reposo).toMatchObject({ indice: 2, fase: "Reposo", sigue: true });
-    expect(tb.destinos.cosechado).toMatchObject({ indice: 3, fase: "Bloque agotado", sigue: true });
-    expect(tb.destinos.fructificacion).toBeUndefined();
+    expect(tb.destinos.final).toMatchObject({ indice: 3, fase: "Bloque agotado", sigue: true });
+    expect(tb.destinos.produccion).toBeUndefined();
     // «Pasar a…»: las fases de su receta menos la suya.
     expect(tb.opciones.map((o) => o.indice)).toEqual([0, 2, 3]);
     // Sin receta: puede pasar a cualquier fase de cualquier receta, y ninguna columna lo admite al soltar.
@@ -274,7 +277,7 @@ describe("tablero de cultivos por fase", () => {
 
   it("elegir destino: la fase que sigue el flujo, si no la primera por delante, si no la primera", async () => {
     const { elegirDestino } = await import("@/lib/tablero-fases");
-    const d = (indice: number, sigue = false) => ({ recetaId: "r", recetaNombre: "R", indice, fase: `F${indice}`, columna: "fructificacion" as const, sigue });
+    const d = (indice: number, sigue = false) => ({ recetaId: "r", recetaNombre: "R", indice, fase: `F${indice}`, columna: "produccion" as const, titulo: "Fructificación", sigue });
     expect(elegirDestino([d(1), d(3, true)], 2)?.indice).toBe(3);
     expect(elegirDestino([d(1), d(3)], 2)?.indice).toBe(3);
     expect(elegirDestino([d(0), d(1)], 2)?.indice).toBe(0);
@@ -288,20 +291,20 @@ describe("tablero de cultivos por fase", () => {
     const html = await pagina();
     expect(html).toMatch(/<nav [^>]*data-vista-flujo="tablero"/);
     expect([...html.matchAll(/<section [^>]*data-columna="([^"]+)" data-soltar-columna="([^"]+)"/g)].map((m) => [m[1], m[2]])).toEqual([
-      ["incubacion", "incubacion"],
-      ["fructificacion", "fructificacion"],
+      ["arranque", "arranque"],
+      ["produccion", "produccion"],
       ["reposo", "reposo"],
-      ["cosechado", "cosechado"],
+      ["final", "final"],
     ]);
-    const columna = /<section [^>]*data-columna="incubacion"[^>]*>([\s\S]*?)<\/section>/.exec(html)?.[1] ?? "";
+    const columna = /<section [^>]*data-columna="arranque"[^>]*>([\s\S]*?)<\/section>/.exec(html)?.[1] ?? "";
     const tarjeta = /<li [^>]*data-cultivo="Bloque A"[^>]*>/.exec(columna)?.[0] ?? "";
     expect(tarjeta).toContain('draggable="true"');
     expect(tarjeta).toContain(`data-cultivo-fase-id="${a.id}"`);
     expect(tarjeta).toContain(`data-receta-actual="${GIRGOLA}"`);
     expect(tarjeta).toContain('data-fase-actual="0"');
-    expect(tarjeta).toContain('data-columna-actual="incubacion"');
+    expect(tarjeta).toContain('data-columna-actual="arranque"');
     const porColumna = JSON.parse((/data-destinos-columna="([^"]*)"/.exec(tarjeta)?.[1] ?? "{}").replaceAll("&quot;", '"'));
-    expect(porColumna).toEqual({ fructificacion: { recetaId: GIRGOLA, recetaNombre: "Gírgola", indice: 1, fase: "Fructificación" } });
+    expect(porColumna).toEqual({ produccion: { recetaId: GIRGOLA, recetaNombre: "Gírgola", indice: 1, fase: "Fructificación" } });
     // Ilustrada con su especie, con su avance y su «Pasar a…» (un formulario que va sin JavaScript).
     expect(columna).toContain('data-ilustracion="shiitake"');
     expect(columna).toContain("data-progreso-fase=");

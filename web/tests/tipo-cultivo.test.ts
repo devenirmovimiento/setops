@@ -151,6 +151,7 @@ describe("la migración del tipo de cultivo", () => {
     // Las lecturas de la web, ya con todas las migraciones.
     aplicarMigraciones(db);
     expect(buscarCultivo(1, db)!.tipo).toBe("seta");
+    aplicarMigraciones(db);
     expect(listarRecetasPropias(db)[0].tipo).toBe("seta");
     db.close();
   });

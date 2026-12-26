@@ -57,22 +57,22 @@ async function abrir(javaScript = true): Promise<Page> {
 
 describe.skipIf(!navegador)("tablero de cultivos por fase", () => {
   it("los tres empiezan en incubación", async () => {
-    expect(await columnaDe("Arrastrado")).toBe("incubacion");
-    expect(await columnaDe("Con teclado")).toBe("incubacion");
-    expect(await columnaDe("Sin JavaScript")).toBe("incubacion");
+    expect(await columnaDe("Arrastrado")).toBe("arranque");
+    expect(await columnaDe("Con teclado")).toBe("arranque");
+    expect(await columnaDe("Sin JavaScript")).toBe("arranque");
   });
 
   it("arrastrando la tarjeta a otra columna, con la confirmación de siempre", { timeout: 60_000 }, async () => {
     const p = await abrir();
     const tarjeta = p.locator('li[data-cultivo="Arrastrado"]');
-    await tarjeta.dragTo(p.locator('section[data-soltar-columna="fructificacion"]'));
+    await tarjeta.dragTo(p.locator('section[data-soltar-columna="produccion"]'));
     const dialogo = p.locator("dialog[data-dialogo-confirmar]");
     await expect.poll(() => dialogo.isVisible()).toBe(true);
     expect(await dialogo.locator("h2").textContent()).toBe("¿Pasar «Arrastrado» a la fase «Fructificación»?");
     await dialogo.locator("[data-confirmar]").click();
     const resultado = p.locator("[data-resultado-arrastre]");
     await expect.poll(() => resultado.textContent(), { timeout: 15_000 }).toContain("Pasa a «Fructificación»");
-    expect(await columnaDe("Arrastrado")).toBe("fructificacion");
+    expect(await columnaDe("Arrastrado")).toBe("produccion");
     await p.context().close();
   });
 
@@ -94,7 +94,7 @@ describe.skipIf(!navegador)("tablero de cultivos por fase", () => {
     await p.keyboard.press("Enter");
     const resultado = p.locator("[data-resultado-arrastre]");
     await expect.poll(() => resultado.textContent(), { timeout: 15_000 }).toContain("Pasa a «Fructificación»");
-    expect(await columnaDe("Con teclado")).toBe("fructificacion");
+    expect(await columnaDe("Con teclado")).toBe("produccion");
     await p.context().close();
   });
 
@@ -104,7 +104,7 @@ describe.skipIf(!navegador)("tablero de cultivos por fase", () => {
     await tarjeta.locator("summary").click();
     await tarjeta.locator('select[name="destino"]').selectOption(`${GIRGOLA}#1`);
     await Promise.all([p.waitForLoadState("load"), tarjeta.locator('button[type="submit"]').click()]);
-    await expect.poll(() => columnaDe("Sin JavaScript"), { timeout: 15_000 }).toBe("fructificacion");
+    await expect.poll(() => columnaDe("Sin JavaScript"), { timeout: 15_000 }).toBe("produccion");
     await p.context().close();
   });
 });

@@ -570,7 +570,7 @@ function SeccionClima({ puntos }: { puntos: PuntoClima[] }) {
       ayuda={
         <Ayuda>
           Para los cultivos cerrados con peso de sustrato: la eficiencia biológica frente al porcentaje del tiempo en
-          consigna de cada magnitud durante la fructificación (la fase que se llame «fructificación»; si no hay, desde la
+          consigna de cada magnitud durante la fructificación (las fases de clase «producción» de su receta; si no hay, desde la
           fase de su primera cosecha hasta el cierre). Es una descripción, no una explicación: con tan pocos cultivos no
           se puede decir que el clima sea la causa de una diferencia, ni calcular si es significativa. Sirve para ver si
           los mejores tuvieron algo en común.

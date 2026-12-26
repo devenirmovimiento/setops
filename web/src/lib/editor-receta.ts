@@ -4,7 +4,9 @@
 // tests las comprueban sin navegador. Nada de esto valida del todo: lo que falta lo dice
 // `problemasReceta` (src/lib/grafo-receta.ts) mientras se edita, y al guardar, `validarReceta`.
 
-import type { CondicionTransicion, FaseReceta, Hito, TransicionReceta } from "./recetas";
+import { proponerClase, type ClaseFase } from "./clase-fase";
+import type { TipoCultivo } from "./tipo-cultivo";
+import type { CondicionTransicion, DatosReceta, FaseReceta, Hito, TransicionReceta } from "./recetas";
 
 export interface Borrador {
   nombre: string;
@@ -38,17 +40,18 @@ function nombreLibre(b: Borrador): string {
 
 /**
  * Añade una fase al final, con `perfil` y `DIAS_FASE_NUEVA` días. Con `despuesDe`, la une
- * desde esa fase (por días si se puede). Si ya hay `maximo` fases, no hace nada.
+ * desde esa fase (por días si se puede). Su clase es la que se propone para ese sitio en una
+ * receta de ese `tipo`. Si ya hay `maximo` fases, no hace nada.
  */
-export function anadirFase(b: Borrador, perfil: string, despuesDe: number | null, maximo: number): Borrador {
+export function anadirFase(b: Borrador, perfil: string, despuesDe: number | null, maximo: number, tipo: TipoCultivo): Borrador {
   if (b.fases.length >= maximo) return b;
-  const nueva: FaseReceta = { nombre: nombreLibre(b), perfil, dias: DIAS_FASE_NUEVA, tareas: [] };
+  const nueva: FaseReceta = { nombre: nombreLibre(b), clase: proponerClase(tipo, b.fases.length), perfil, dias: DIAS_FASE_NUEVA, tareas: [] };
   const conFase: Borrador = { ...b, fases: [...b.fases, nueva] };
   return despuesDe === null || despuesDe < 0 || despuesDe >= b.fases.length ? conFase : unirFases(conFase, despuesDe, b.fases.length);
 }
 
-/** Cambia el nombre, el perfil o la duración de una fase. */
-export function cambiarFaseBorrador(b: Borrador, i: number, cambios: Partial<Pick<FaseReceta, "nombre" | "perfil" | "dias">>): Borrador {
+/** Cambia el nombre, la clase, el perfil o la duración de una fase. */
+export function cambiarFaseBorrador(b: Borrador, i: number, cambios: Partial<Pick<FaseReceta, "nombre" | "clase" | "perfil" | "dias">>): Borrador {
   if (i < 0 || i >= b.fases.length) return b;
   return { ...b, fases: b.fases.map((f, j) => (j === i ? { ...f, ...cambios } : f)) };
 }
@@ -140,7 +143,13 @@ const numeroONulo = (v: unknown): number | null => (v === null || v === undefine
  * rechaza con su mensaje). Las transiciones van siempre explícitas: si son las de una lista,
  * la receta se sigue viendo como lineal.
  */
-export function datosDeBorrador(valor: unknown): Borrador {
+export function datosDeBorrador(valor: unknown): {
+  nombre: string;
+  descripcion: string;
+  especie?: string | null;
+  fases: DatosReceta["fases"];
+  transiciones: TransicionReceta[];
+} {
   const b = (valor && typeof valor === "object" ? valor : {}) as Record<string, unknown>;
   const fases = Array.isArray(b.fases) ? b.fases : [];
   const transiciones = Array.isArray(b.transiciones) ? b.transiciones : [];
@@ -150,6 +159,7 @@ export function datosDeBorrador(valor: unknown): Borrador {
     ...(b.especie === undefined ? {} : { especie: cadena(b.especie) || null }),
     fases: fases.map((f: Record<string, unknown>) => ({
       nombre: cadena(f?.nombre),
+      clase: (cadena(f?.clase) || undefined) as ClaseFase | undefined,
       perfil: cadena(f?.perfil),
       dias: numeroONulo(f?.dias),
       tareas: (Array.isArray(f?.tareas) ? f.tareas : []).map((t: Record<string, unknown>) => ({

@@ -1,6 +1,6 @@
 // Tipo de cultivo: qué se cultiva en términos de cómo se habla de ello y de qué módulos de la
 // web le aplican. Es el único sitio que lo decide: los nombres visibles de cada tipo, su
-// vocabulario (cómo se llama cada tanda de cosecha, en qué crece y de dónde sale) y los
+// vocabulario (cómo se llama cada tanda de cosecha y cada clase de fase, en qué crece y de dónde sale) y los
 // módulos que solo tienen sentido para algunos (la actividad del micelio y la eficiencia
 // biológica son de setas). La interfaz pregunta aquí en vez de llevar los textos fijos; lo que
 // no aplica a un tipo no se enseña (no «sin datos»: ausente).
@@ -8,6 +8,8 @@
 // El tipo se guarda en `cultivos.tipo` y en `recetas.tipo` (migración 52); todo lo anterior
 // es `seta`. Sin dependencias de la base ni de React: lo usan el servidor, los formularios
 // del navegador y los tests.
+
+import { CLASES_FASE, type ClaseFase } from "./clase-fase";
 
 export type TipoCultivo = "seta" | "planta" | "brotes" | "propagacion";
 
@@ -70,8 +72,17 @@ export interface Vocabulario {
   relacionesCortas: Record<RelacionVocabulario, string>;
   /** Qué es una tanda, en una frase, para la ayuda del rendimiento. */
   explicacionTanda: string;
+  /** Cómo se llama cada clase de fase. */
+  fases: Record<ClaseFase, NombreClase>;
   /** Ejemplos para los campos vacíos de los formularios. */
   ejemplos: { nombre: string; especie: string; sustrato: string; lote: string };
+}
+
+/** Cómo se llama en la interfaz una clase de fase (src/lib/clase-fase.ts) y qué fases son. */
+export interface NombreClase {
+  /** «Incubación», «Germinación»: el título de su columna en el tablero. */
+  titulo: string;
+  explicacion: string;
 }
 
 const SUSTRATO: Termino = { singular: "sustrato", plural: "sustratos", femenino: false };
@@ -87,6 +98,13 @@ export const VOCABULARIO: Record<TipoCultivo, Vocabulario> = {
     relaciones: { inoculo: "Inoculado con", division: "División de" },
     relacionesCortas: { inoculo: "Inoculado", division: "División" },
     explicacionTanda: "Una oleada es una tanda de setas: tras cosecharla, el sustrato descansa y vuelve a fructificar.",
+    fases: {
+      arranque: { titulo: "Incubación", explicacion: "El micelio coloniza el sustrato." },
+      crecimiento: { titulo: "Crecimiento", explicacion: "Colonizado, antes de producir." },
+      produccion: { titulo: "Fructificación", explicacion: "Inducción, primordios y oleadas." },
+      reposo: { titulo: "Reposo", explicacion: "Entre oleadas: el bloque descansa y se rehidrata." },
+      final: { titulo: "Cosechado", explicacion: "Bloque agotado o cosecha terminada, a la espera de cerrar el cultivo." },
+    },
     ejemplos: { nombre: "Gírgola, lote 3", especie: "Pleurotus ostreatus", sustrato: "Paja pasteurizada", lote: "Grano PO-2211, cepa HK35" },
   },
   planta: {
@@ -96,6 +114,13 @@ export const VOCABULARIO: Record<TipoCultivo, Vocabulario> = {
     relaciones: { inoculo: "Semilla de", division: "División de" },
     relacionesCortas: { inoculo: "De semilla", division: "División" },
     explicacionTanda: "Un corte es una pasada de recolección: tras él, la planta rebrota o sigue madurando fruto.",
+    fases: {
+      arranque: { titulo: "Germinación", explicacion: "De la siembra a las primeras hojas." },
+      crecimiento: { titulo: "Vegetativo", explicacion: "Crece en hoja y raíz." },
+      produccion: { titulo: "Producción", explicacion: "Floración, fruto y cortes." },
+      reposo: { titulo: "Reposo", explicacion: "Entre cortes: la planta rebrota." },
+      final: { titulo: "Terminado", explicacion: "Último corte hecho, a la espera de cerrar el cultivo." },
+    },
     ejemplos: { nombre: "Albahaca, lote 3", especie: "Ocimum basilicum", sustrato: "Fibra de coco y perlita", lote: "Sobre 2026-04, genovesa" },
   },
   brotes: {
@@ -105,6 +130,13 @@ export const VOCABULARIO: Record<TipoCultivo, Vocabulario> = {
     relaciones: { inoculo: "Semilla de", division: "División de" },
     relacionesCortas: { inoculo: "De semilla", division: "División" },
     explicacionTanda: "Un corte es cada siega de la bandeja; lo normal en brotes es que haya uno solo.",
+    fases: {
+      arranque: { titulo: "Germinación", explicacion: "La semilla germina, normalmente a oscuras." },
+      crecimiento: { titulo: "Crecimiento", explicacion: "Con luz, hasta la altura de siega." },
+      produccion: { titulo: "Cosecha", explicacion: "Lista para segar." },
+      reposo: { titulo: "Reposo", explicacion: "Entre cortes: la bandeja rebrota." },
+      final: { titulo: "Terminado", explicacion: "Bandeja segada, a la espera de cerrar el cultivo." },
+    },
     ejemplos: { nombre: "Rabanito, bandeja 3", especie: "Raphanus sativus", sustrato: "Manta de cáñamo", lote: "Saco 2026-04, rabanito rosa" },
   },
   propagacion: {
@@ -114,18 +146,51 @@ export const VOCABULARIO: Record<TipoCultivo, Vocabulario> = {
     relaciones: { inoculo: "Esqueje de", division: "División de" },
     relacionesCortas: { inoculo: "Esqueje", division: "División" },
     explicacionTanda: "Una tanda es cada grupo de esquejes o plantones que se saca ya enraizado.",
+    fases: {
+      arranque: { titulo: "Enraizado", explicacion: "El esqueje echa raíz o la semilla germina." },
+      crecimiento: { titulo: "Crecimiento", explicacion: "El plantón coge fuerza." },
+      produccion: { titulo: "Listos para sacar", explicacion: "Plantones que ya se pueden trasplantar." },
+      reposo: { titulo: "Reposo", explicacion: "Entre tandas." },
+      final: { titulo: "Terminado", explicacion: "Plantones fuera, a la espera de cerrar el cultivo." },
+    },
     ejemplos: { nombre: "Romero, esquejes 3", especie: "Salvia rosmarinus", sustrato: "Turba y perlita", lote: "Madre del invernadero, bancal 2" },
   },
+};
+
+/** Las clases de fase cuando se habla de tipos que no las llaman igual. */
+const CLASES_COMUNES: Record<ClaseFase, NombreClase> = {
+  arranque: { titulo: "Arranque", explicacion: "Incubación, germinación o enraizado." },
+  crecimiento: { titulo: "Crecimiento", explicacion: "Desarrollo antes de producir." },
+  produccion: { titulo: "Producción", explicacion: "Fructificación, floración o cosecha." },
+  reposo: { titulo: "Reposo", explicacion: "Entre una cosecha y la siguiente." },
+  final: { titulo: "Final", explicacion: "Agotado o terminado, a la espera de cerrar el cultivo." },
+};
+
+/**
+ * Las clases de fase por las que pasa normalmente un cultivo de cada tipo: sus columnas del
+ * tablero están siempre, aunque no haya ninguno en ellas. Las demás, solo si hacen falta.
+ */
+export const CLASES_HABITUALES: Record<TipoCultivo, readonly ClaseFase[]> = {
+  seta: ["arranque", "produccion", "reposo", "final"],
+  planta: ["arranque", "crecimiento", "produccion", "final"],
+  brotes: ["arranque", "crecimiento", "produccion", "final"],
+  propagacion: ["arranque", "crecimiento", "final"],
 };
 
 export function vocabulario(tipo: TipoCultivo): Vocabulario {
   return VOCABULARIO[tipo];
 }
 
+/** «Incubación» en setas, «Germinación» en plantas: una clase de fase en palabras de un tipo. */
+export function nombreClase(tipo: TipoCultivo, clase: ClaseFase): string {
+  return VOCABULARIO[tipo].fases[clase].titulo;
+}
+
 /**
  * El vocabulario para hablar de varios cultivos a la vez (una comparación, un tablero): el de
  * su tipo si todos son del mismo; con tipos mezclados, el de la mayoría de tandas que coinciden
- * o, si no coinciden, uno neutro («tanda», «medio de cultivo»). Sin cultivos, el de setas.
+ * o, si no coinciden, uno neutro («tanda», «medio de cultivo»; cada clase de fase, por su
+ * nombre si todos la llaman igual y, si no, por el genérico: «Arranque»). Sin cultivos, el de setas.
  */
 export function vocabularioComun(tipos: Iterable<TipoCultivo>): Vocabulario {
   const distintos = [...new Set(tipos)];
@@ -142,6 +207,13 @@ export function vocabularioComun(tipos: Iterable<TipoCultivo>): Vocabulario {
     relaciones: mismoInoculo ? primero.relaciones : { inoculo: "Sale de", division: "División de" },
     relacionesCortas: mismoInoculo ? primero.relacionesCortas : { inoculo: "Sale de", division: "División" },
     explicacionTanda: mismaTanda ? primero.explicacionTanda : "Una tanda es cada vez que el mismo cultivo vuelve a dar cosecha.",
+    fases: Object.fromEntries(
+      CLASES_FASE.map((c) => {
+        const { titulo } = primero.fases[c];
+        const igual = distintos.every((t) => VOCABULARIO[t].fases[c].titulo === titulo);
+        return [c, igual ? { ...CLASES_COMUNES[c], titulo } : CLASES_COMUNES[c]];
+      }),
+    ) as Record<ClaseFase, NombreClase>,
     ejemplos: primero.ejemplos,
   };
 }
