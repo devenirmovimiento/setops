@@ -45,11 +45,6 @@ export function textoHorarioLuz(luz: HorarioLuz): string {
   return `luz ${duracion(duracionLuzMin(luz) * 60)} (${textoMinuto(luz.encender_min)}–${textoMinuto(luz.apagar_min)})`;
 }
 
-/** El nombre de un perfil en un desplegable, con sus horas de luz si las lleva. */
-export function nombreConLuz(p: { nombre: string; luz?: HorarioLuz | null }): string {
-  return p.luz ? `${p.nombre} · ${textoHorarioLuz(p.luz)}` : p.nombre;
-}
-
 export type LecturaLuz = { ok: true; luz: HorarioLuz | null } | { ok: false; detalles: DetalleError[] };
 
 /** Comprueba un horario con los límites de la placa: un tramo, de 1 min a 20 h encendida. */

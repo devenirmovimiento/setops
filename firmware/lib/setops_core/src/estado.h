@@ -11,6 +11,7 @@
 #include "hora.h"
 #include "manual.h"
 #include "rellenado.h"
+#include "riego.h"
 #include "sensores.h"
 #include "suelo.h"
 #include "sustrato.h"
@@ -54,6 +55,10 @@ constexpr const char* RECIRCULACION = "recirculacion";
 constexpr const char* NIEBLA = "niebla";
 // Bomba de rellenado llenando el depósito (rellenado.h).
 constexpr const char* RELLENANDO = "rellenando";
+// Riego (riego.h): regando, sin sitio para otra dosis en el tope diario y con agua en la bandeja.
+constexpr const char* REGANDO = "regando";
+constexpr const char* TOPE_DIARIO = "tope_diario";
+constexpr const char* BANDEJA_CON_AGUA = "bandeja_con_agua";
 }  // namespace motivo
 
 struct EstadoActuador {
@@ -187,6 +192,15 @@ struct Instantanea {
   bool hay_rellenado = false;
   BombaRellenado rellenado;
   uint32_t rellenado_pausa_s = 0;
+  // El riego, si la composición tiene una salida de riego montada: el grupo `riego` y sus fallos,
+  // con sus parámetros de /api/funciones.
+  bool hay_riego = false;
+  BombaRiego riego;
+  ParamRiego riego_param;
+  // Flotador de la bandeja (`sensores.bandeja` de /api/composicion), ya filtrado.
+  bool bandeja_instalada = false;
+  bool bandeja_con_agua = false;
+  uint32_t bandeja_con_agua_desde_s = 0;
 
   // Ciclo día y noche de las consignas (funciones.h): el grupo `ciclo`. `ciclo_noche`, si el
   // lazo regula con las de noche; con el ciclo activo y sin hora de pared regula con las de día

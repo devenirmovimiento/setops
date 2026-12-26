@@ -362,6 +362,53 @@ Respuesta rearmar_rellenado(const Peticion& peticion, Entorno& entorno) {
   return respuesta_rellenado(foto);
 }
 
+// POST /api/riego/desbloquear: una persona ha mirado la maceta, el tubo y el agua. Pide siempre la
+// contraseña de actualización, antes de mirar el cuerpo (vacío o `{}`). Sin bloqueo no es un error.
+Respuesta desbloquear_riego(const Peticion& peticion, Entorno& entorno) {
+  if (entorno.clave_actualizacion.empty()) {
+    return respuesta_error(403, "riego_protegido",
+                           "Esta estación no tiene contraseña de actualización: ponle una en el "
+                           "portal para poder quitar el bloqueo del riego");
+  }
+  std::string clave;
+  bool hay_clave = peticion.tiene_autorizacion && token_bearer(peticion.autorizacion, clave);
+  // Se compara aunque no haya clave, para que los dos rechazos tarden lo mismo.
+  bool coincide = iguales_tiempo_constante(entorno.clave_actualizacion, clave);
+  if (!hay_clave || !coincide) {
+    Respuesta respuesta = respuesta_error(
+        401, "no_autorizado",
+        "Falta la contraseña de actualización o no es correcta; el riego sigue como estaba");
+    respuesta.autenticar = "Bearer";
+    return respuesta;
+  }
+  if (!peticion.cuerpo.empty()) {
+    JsonDocument documento;
+    Respuesta error;
+    if (!leer_objeto_json(peticion, documento, error)) return error;
+    std::vector<DetalleError> errores;
+    for (JsonPairConst par : documento.as<JsonObjectConst>()) {
+      errores.push_back({par.key().c_str(), "campo desconocido"});
+    }
+    if (!errores.empty()) {
+      return respuesta_error(422, "desbloqueo_invalido",
+                             "Quitar el bloqueo no lleva datos; no se ha cambiado nada", errores);
+    }
+  }
+  Instantanea foto = entorno.instantanea();
+  if (!foto.hay_riego) {
+    return respuesta_error(409, "sin_riego", "Esta caja no tiene riego montado");
+  }
+  if (foto.riego.bloqueada()) {
+    if (!entorno.desbloquear_riego || !entorno.desbloquear_riego()) {
+      return error_al_guardar(entorno, "No se pudo guardar; el riego sigue bloqueado");
+    }
+    foto = entorno.instantanea();
+  }
+  JsonDocument documento;
+  riego_a_json(foto.riego, foto.riego_param, foto.uptime_s, documento.to<JsonObject>());
+  return {200, serializar(documento), ""};
+}
+
 // Lee `referencia_ppm` del cuerpo: obligatorio, entero y dentro de rango. Cualquier otro
 // campo es un error, como en las consignas: una errata no pasa por buena.
 bool leer_referencia_co2(JsonObjectConst cuerpo, int& referencia_ppm,
@@ -901,7 +948,8 @@ Respuesta probar_salida(const Peticion& peticion, Entorno& entorno) {
   // El sensor de nivel manda también sobre la prueba: un atomizador no se enciende en seco
   // ni unos segundos. Sin sensor (o para probar el cableado sin agua), se desactiva el
   // ajuste `deposito_sensor`.
-  if (foto.deposito_instalado && foto.deposito_sin_agua && salida.funcion == Funcion::Humedad) {
+  if (foto.deposito_instalado && foto.deposito_sin_agua &&
+      (salida.funcion == Funcion::Humedad || salida.funcion == Funcion::Riego)) {
     return respuesta_error(409, "sin_agua",
                            "El flotador no detecta agua en el depósito; no se ha encendido nada");
   }
@@ -910,6 +958,24 @@ Respuesta probar_salida(const Peticion& peticion, Entorno& entorno) {
     return respuesta_error(409, "rellenado_bloqueado",
                            "La bomba de rellenado está bloqueada; revisa el depósito y rearmala "
                            "antes de probarla. No se ha encendido nada");
+  }
+  // El riego: ni bloqueado, ni con agua en la bandeja, ni pasando de su tope diario, al que suma.
+  if (salida.funcion == Funcion::Riego && foto.hay_riego) {
+    if (foto.riego.bloqueada()) {
+      return respuesta_error(409, "riego_bloqueado",
+                             "El riego está bloqueado; revisa el agua, el tubo y la sonda y quita "
+                             "el bloqueo antes de probarlo. No se ha encendido nada");
+    }
+    if (foto.bandeja_instalada && foto.bandeja_con_agua) {
+      return respuesta_error(409, "bandeja_con_agua",
+                             "Hay agua en la bandeja; vacíala antes de probar. No se ha encendido "
+                             "nada");
+    }
+    if (foto.riego.segundos_hoy(foto.uptime_s) + duracion_s * repeticiones >
+        static_cast<uint32_t>(foto.riego_param.max_dia_s)) {
+      return respuesta_error(409, "tope_diario",
+                             "La prueba no cabe en el tope de riego de hoy. No se ha encendido nada");
+    }
   }
   // Una salida en manual hace lo que pidió la persona: la prueba no la tocaría.
   if (entorno.manual != nullptr &&
@@ -1209,6 +1275,13 @@ Respuesta atender(const Peticion& peticion, Entorno& entorno) {
       return respuesta_error(503, "ocupado", "La estación está arrancando; reintenta en unos segundos");
     }
     return rearmar_rellenado(peticion, entorno);
+  }
+  if (ruta == "/api/riego/desbloquear") {
+    if (metodo != "POST") return metodo_no_permitido("POST", "Esta ruta solo admite POST");
+    if (!entorno.instantanea) {
+      return respuesta_error(503, "ocupado", "La estación está arrancando; reintenta en unos segundos");
+    }
+    return desbloquear_riego(peticion, entorno);
   }
   if (ruta == "/api/calibracion/co2") {
     if (metodo != "POST") return metodo_no_permitido("POST", "Esta ruta solo admite POST");

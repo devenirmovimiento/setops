@@ -6,7 +6,7 @@ consignas en NVS, se anuncia por mDNS y sirve la API HTTP de [docs/api.md](../do
 
 > **Estado (0.27.0)**: el lazo de control está en marcha y no necesita ni la web ni la
 > WiFi; tiene salvaguarda de actuador sin efecto, ajustes y calibración del CO₂ por API,
-> pausa de mantenimiento, modo fuera de servicio, nebulización por ráfagas con reposo, ciclo día y noche de las consignas en la placa, sensor opcional de nivel del depósito, sonda opcional de temperatura del sustrato sensor opcional de luz BH1750 y hasta dos sondas opcionales de humedad del suelo (solo informativos), prueba de salidas para comprobar el cableado, historial de las últimas 24 h en memoria, registro de los últimos arranques en la NVS, ficha de la placa (`GET /api/placa`, con las caídas de la WiFi, los fallos de cada sensor por tipo y las recuperaciones del bus I²C), corrección de calibración del SHT45, token opcional para las escrituras y actualización por WiFi. Se ha flasheado en una placa real,
+> pausa de mantenimiento, modo fuera de servicio, nebulización por ráfagas con reposo, ciclo día y noche de las consignas en la placa, sensor opcional de nivel del depósito, riego opcional por humedad del suelo o por horario, sonda opcional de temperatura del sustrato sensor opcional de luz BH1750 y hasta dos sondas opcionales de humedad del suelo (solo informativos), prueba de salidas para comprobar el cableado, historial de las últimas 24 h en memoria, registro de los últimos arranques en la NVS, ficha de la placa (`GET /api/placa`, con las caídas de la WiFi, los fallos de cada sensor por tipo y las recuperaciones del bus I²C), corrección de calibración del SHT45, token opcional para las escrituras y actualización por WiFi. Se ha flasheado en una placa real,
 > todavía sin sensores ni actuadores cableados: la lectura de los sensores y el control
 > de las cargas no están probados con hardware.
 >
@@ -627,7 +627,7 @@ qué pin va, y en qué pines van el flotador, la sonda del sustrato y el bus I²
   existen siempre, en las posiciones 0 a 3, con su función fija; su polaridad sigue en
   `sal_bajo` y si hay calentador, en los ajustes. **Se pueden añadir** hasta seis más
   (`MAX_SALIDAS = 10`) de las funciones `humedad`, `extraccion`, `calor`, `luz`,
-  `recirculacion` y `rellenado` (una sola bomba, y solo con el flotador activado), con un id
+  `recirculacion`, `rellenado` (una sola bomba, y solo con el flotador activado) y `riego` (una sola), con un id
   `[a-z][a-z0-9_]{1,15}` que no cambia.
 - **Pines**: `lib/setops_core/src/pines.*` tiene la tabla de la DevKit de 38 pines. Nada
   en los reservados (0, 1, 2, 3, 5, 6–11, 12, 15) ni en los de solo entrada (34–39, sin
@@ -663,6 +663,17 @@ qué pin va, y en qué pines van el flotador, la sonda del sustrato y el bus I²
   (guardado en la NVS, clave `rell_bloq`) si agota el máximo sin agua, si pasa del límite
   diario o si la placa se reinicia a medio llenado, hasta `POST /api/rellenado/rearmar`.
   Tests en `test_hora`, `test_funciones` y `test_rellenado`.
+- **Riego** (capacidad `riego`, 0.37.0; `lib/setops_core/src/riego.*`): `BombaRiego` da una dosis fija al
+  bajar la sonda elegida de su umbral o a sus horas. Los topes aprobados el 2026-12-23 son constantes
+  de `riego.h` (120 s por dosis, 10 min de pausa como poco, 20 min de bomba al día) y se recortan también
+  al regar, valga lo que valga lo guardado. La acota además su `GuardaTiempo` en `control.cpp`. Se
+  bloquea si dos riegos seguidos no suben 3 puntos la humedad, hasta `POST /api/riego/desbloquear`. El
+  bloqueo, los segundos del día y el último riego van en la clave `riego` de la NVS, escrita antes
+  de encender y con la dosis entera contada. El flotador de la bandeja usa el filtro de
+  `NivelDeposito` con el contacto al revés: abierto es agua. Una salida de `riego` invalida la composición
+  en un firmware anterior, que deja todas las añadidas en alta impedancia. Tests en `test_riego`
+  (cada salvaguarda), `test_funciones`, `test_composicion` y `test_api`. Cableado: `docs/hardware.md`,
+  «Riego con una bomba».
 - **Ciclo día y noche de las consignas** (capacidad `ciclo`, 0.27.0): el grupo `ciclo` de
   `/api/funciones` (`CicloDiaNoche` en `funciones.h`) guarda si está activo, a qué minuto
   empiezan el día y la noche y unas consignas de noche completas, validadas enteras con las
@@ -757,7 +768,7 @@ libres. Solo informa: nada del lazo de control la mira.
 
 | Ruta | Qué hay |
 |---|---|
-| `lib/setops_core/` | Lógica pura, sin Arduino: consignas y su validación, ajustes de la instalación (`ajustes.*`), tramas de los sensores, lazo de control (`control.*`), antirrebote del sensor de nivel del depósito (`deposito.*`), filtro y ritmo de la sonda del sustrato (`sustrato.*`), conversión y ritmo del sensor de luz (`bh1750.*`), filtro, calibración y fallos de las sondas de humedad del suelo (`suelo.*`), ciclo de trabajo del ventilador (`ventilador.*`), prueba de salidas (`prueba.*`), composición de la estación y tabla de pines (`composicion.*`, `funcion.*`, `pines.*`), historial de lecturas (`historial.*`), registro de arranques (`arranques.*`), ficha de la placa (`placa.*`) y escaneo del bus I²C (`bus.*`), secuencia del atomizador, estado, diagnóstico (motivo del reinicio y retraso del lazo, `diagnostico.*`), la API, las reglas de la actualización por WiFi (`ota.*`) y las del formulario del portal (`portal.*`). Es lo que cubren los tests nativos |
+| `lib/setops_core/` | Lógica pura, sin Arduino: consignas y su validación, ajustes de la instalación (`ajustes.*`), tramas de los sensores, lazo de control (`control.*`), antirrebote del sensor de nivel del depósito (`deposito.*`), filtro y ritmo de la sonda del sustrato (`sustrato.*`), conversión y ritmo del sensor de luz (`bh1750.*`), filtro, calibración y fallos de las sondas de humedad del suelo (`suelo.*`), ciclo de trabajo del ventilador (`ventilador.*`), prueba de salidas (`prueba.*`), composición de la estación y tabla de pines (`composicion.*`, `funcion.*`, `pines.*`), riego (`riego.*`), historial de lecturas (`historial.*`), registro de arranques (`arranques.*`), ficha de la placa (`placa.*`) y escaneo del bus I²C (`bus.*`), secuencia del atomizador, estado, diagnóstico (motivo del reinicio y retraso del lazo, `diagnostico.*`), la API, las reglas de la actualización por WiFi (`ota.*`) y las del formulario del portal (`portal.*`). Es lo que cubren los tests nativos |
 | `src/main.cpp` | Arranque y bucle principal; mide el tiempo entre ciclos del lazo, alimenta el historial, apunta cada arranque y guarda el uptime una vez por hora |
 | `src/bus_sensores.*` | Lectura por I²C, configuración del SCD40 y su recalibración, números de serie de los sensores y escaneo del bus para la ficha de la placa |
 | `src/salidas.*` | Pines de los actuadores según la composición, con la polaridad de cada salida, el pulso de los atomizadores y el PWM de los ventiladores (LEDC) |
@@ -771,4 +782,4 @@ libres. Solo informa: nada del lazo de control la mira.
 | `tools/tamano_firmware.py` | Al compilar, imprime el tamaño del binario y falla si pasa del 90 % de su partición (ver «Tamaño del firmware») |
 | `tools/avisos-terceros.mjs`, `licencias/` | Genera los avisos de licencias de terceros y la fuente del núcleo que van en cada Release, a partir de los paquetes con los que compila PlatformIO |
 | `include/config.h` | Versión (`SETOPS_VERSION`, igual que en `lib/setops_core/library.json`) y pines |
-| `test/` | Tests nativos (Unity): `test_consignas`, `test_sensores`, `test_control`, `test_atomizador`, `test_api`, `test_ota`, `test_diagnostico`, `test_ajustes`, `test_polaridad`, `test_portal`, `test_bus`, `test_historial`, `test_arranques`, `test_deposito`, `test_sustrato`, `test_bh1750`, `test_suelo`, `test_placa`, `test_composicion`, `test_pines`, `test_salidas_extra` |
+| `test/` | Tests nativos (Unity): `test_consignas`, `test_sensores`, `test_control`, `test_atomizador`, `test_api`, `test_ota`, `test_diagnostico`, `test_ajustes`, `test_polaridad`, `test_portal`, `test_bus`, `test_historial`, `test_arranques`, `test_deposito`, `test_sustrato`, `test_bh1750`, `test_suelo`, `test_riego`, `test_placa`, `test_composicion`, `test_pines`, `test_salidas_extra` |

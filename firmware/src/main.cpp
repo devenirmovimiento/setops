@@ -89,6 +89,12 @@ setops::Funciones funciones;
 uint8_t rellenado_guardado = 0;
 // La composición del arranque tiene una bomba de rellenado montada.
 bool hay_rellenado = false;
+// Lo mismo del riego (clave `riego`), y si la composición del arranque lo tiene montado.
+setops::RiegoGuardado riego_guardado;
+bool hay_riego = false;
+// Flotador de la bandeja, con el mismo antirrebote: cierra a masa en seco, así que su «sin agua»
+// (contacto abierto) es agua en la bandeja o un cable suelto.
+setops::NivelDeposito bandeja;
 // Sensor de nivel del depósito (ajuste `deposito_sensor`): antirrebote del flotador. En
 // RAM: tras un reinicio vale la primera lectura.
 setops::NivelDeposito deposito;
@@ -212,6 +218,16 @@ void controlar(uint32_t ahora_ms) {
   entradas.sin_agua = deposito.sin_agua();
   entradas.deposito_sensor = deposito.instalado();
   entradas.agua_confirmada = deposito.agua_confirmada();
+  const int pin_bandeja = salidas::composicion().pin_bandeja;
+  bandeja.actualizar(pin_bandeja >= 0, pin_bandeja >= 0 && digitalRead(pin_bandeja) == LOW,
+                     entradas.ahora_s);
+  entradas.bandeja_con_agua = bandeja.sin_agua();
+  for (int i = 0; i < setops::MAX_SONDAS_SUELO; i++) {
+    entradas.suelo_ok[i] =
+        sondas_suelo::sonda(i).humedad_pct(entradas.ahora_s, entradas.suelo_pct[i]);
+  }
+  entradas.utc_s = hora.epoch_s(entradas.ahora_s);
+  entradas.dia_local = hora.dia_local(entradas.ahora_s);
   entradas.hora_valida = hora.valida();
   entradas.minuto_del_dia = hora.minuto_del_dia(entradas.ahora_s);
   entradas.segundo_del_minuto = hora.segundo_del_minuto(entradas.ahora_s);
@@ -225,6 +241,16 @@ void controlar(uint32_t ahora_ms) {
       rellenado_guardado = rellenado_ahora;
     } else {
       Serial.println("[nvs] No se pudo guardar el estado de la bomba de rellenado");
+    }
+  }
+
+  // El riego, igual: antes de encender queda guardada la dosis entera, y el bloqueo en cuanto lo hay.
+  const setops::RiegoGuardado riego_ahora = lazo.riego().guardado();
+  if (hay_riego && riego_ahora != riego_guardado) {
+    if (almacen::guardar_riego(riego_ahora)) {
+      riego_guardado = riego_ahora;
+    } else {
+      Serial.println("[nvs] No se pudo guardar el estado del riego");
     }
   }
 
@@ -315,6 +341,12 @@ setops::Instantanea instantanea() {
   foto.hay_rellenado = hay_rellenado;
   foto.rellenado = lazo.rellenado();
   foto.rellenado_pausa_s = static_cast<uint32_t>(funciones.rellenado.pausa_s);
+  foto.hay_riego = hay_riego;
+  foto.riego = lazo.riego();
+  foto.riego_param = funciones.riego;
+  foto.bandeja_instalada = bandeja.instalado();
+  foto.bandeja_con_agua = bandeja.sin_agua();
+  foto.bandeja_con_agua_desde_s = bandeja.sin_agua_desde_s();
   foto.ota = actualizador::info();
   foto.diagnostico.motivo_reinicio = motivo_reinicio;
   foto.diagnostico.memoria_libre_bytes = ESP.getFreeHeap();
@@ -397,6 +429,10 @@ setops::FichaPlaca ficha_placa() {
     setops::rellenar_fallos(suelo.seguimiento(), ficha.suelo[i]);
     ficha.suelo_pin[i] = montada.pin_suelo[i];
   }
+
+  ficha.bandeja.instalado = bandeja.instalado();
+  ficha.bandeja.fallos = bandeja.veces_sin_agua();
+  ficha.bandeja_pin = montada.pin_bandeja;
 
   // Los pines, la polaridad y el conmutador que usan las salidas (los del arranque), como en
   // /api/estado.
@@ -519,6 +555,9 @@ void setup() {
   pinMode(PIN_BOTON_PORTAL, INPUT_PULLUP);
   // Se configura siempre, lleve o no flotador la caja: solo se lee con el ajuste activado.
   pinMode(salidas::composicion().pin_deposito, INPUT_PULLUP);
+  if (salidas::composicion().pin_bandeja >= 0) {
+    pinMode(salidas::composicion().pin_bandeja, INPUT_PULLUP);
+  }
   // El bus de la sonda del sustrato, como entrada (solo se usa con el ajuste activado).
   sonda_sustrato::iniciar(salidas::composicion().pin_sustrato);
 
@@ -560,6 +599,9 @@ void setup() {
       if (montada.salidas[i].funcion == setops::Funcion::Rellenado && montada.salidas[i].instalada) {
         hay_rellenado = true;
       }
+      if (montada.salidas[i].funcion == setops::Funcion::Riego && montada.salidas[i].instalada) {
+        hay_riego = true;
+      }
       entorno.columnas_extra.push_back(montada.salidas[i].id);
       cuantas++;
     }
@@ -595,6 +637,12 @@ void setup() {
   if (lazo.rellenado().bloqueada()) {
     Serial.printf("[rellenado] Bomba bloqueada (%s): hay que rearmarla\n",
                   setops::id_causa_bloqueo(lazo.rellenado().causa()));
+  }
+  riego_guardado = almacen::leer_riego();
+  lazo.restaurar_riego(riego_guardado, uptime_s());
+  if (lazo.riego().bloqueada()) {
+    Serial.printf("[riego] Bloqueado (%s): hay que quitar el bloqueo\n",
+                  setops::id_causa_riego(lazo.riego().causa()));
   }
   ajustes = ajustes_arranque;
   pasar_rafaga_a_ajustes(rafaga_antigua);
@@ -672,6 +720,16 @@ void setup() {
     rellenado_guardado = 0;
     lazo.rearmar_rellenado();
     Serial.println("[rellenado] Bomba rearmada");
+    return true;
+  };
+  entorno.desbloquear_riego = []() {
+    setops::RiegoGuardado sin_bloqueo = lazo.riego().guardado();
+    sin_bloqueo.causa = setops::CausaRiego::Ninguna;
+    sin_bloqueo.sin_subida = 0;
+    if (!almacen::guardar_riego(sin_bloqueo)) return false;
+    riego_guardado = sin_bloqueo;
+    lazo.desbloquear_riego();
+    Serial.println("[riego] Bloqueo quitado");
     return true;
   };
   entorno.calibrar_co2 = [](int referencia_ppm) {

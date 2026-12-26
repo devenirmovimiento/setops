@@ -68,7 +68,7 @@ export interface SalidaFlujo {
 }
 
 /** Lo que el flujo enseña de cada perfil, por su id. */
-export type PerfilesDeFlujo = Map<string, Pick<Perfil, "nombre" | "luz">>;
+export type PerfilesDeFlujo = Map<string, Pick<Perfil, "nombre" | "luz" | "riego_umbral_pct">>;
 
 export interface NodoFlujo {
   /** Posición de la fase en la receta, desde 0. */
@@ -82,6 +82,8 @@ export interface NodoFlujo {
   perfil_nombre: string;
   /** El horario de luz de su perfil, si lleva. */
   luz?: HorarioLuz | null;
+  /** Su umbral de riego, si lleva. */
+  riego_umbral_pct?: number | null;
   cultivos: CultivoEnFlujo[];
   /** Sus salidas, solo en una receta con ramas (en una lineal, cada paso va al siguiente). */
   salidas: SalidaFlujo[];
@@ -98,6 +100,7 @@ export function nodosDeReceta(receta: Receta, perfiles: PerfilesDeFlujo): NodoFl
     perfil: f.perfil,
     perfil_nombre: perfiles.get(f.perfil)?.nombre ?? "perfil que ya no existe",
     luz: perfiles.get(f.perfil)?.luz ?? null,
+    riego_umbral_pct: perfiles.get(f.perfil)?.riego_umbral_pct ?? null,
     cultivos: [],
     salidas: lineal
       ? []

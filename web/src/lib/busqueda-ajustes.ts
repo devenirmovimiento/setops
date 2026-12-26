@@ -44,6 +44,11 @@ export const AJUSTES_ESTACION: readonly AjusteEstacion[] = [
     claves: "filtro hepa limpiar limpieza recambio repuesto vencido intervalo hecho",
   },
   {
+    seccion: "riego",
+    detalle: "último riego y quitar el bloqueo de la bomba",
+    claves: "riego regar bomba bloqueo bloqueada desbloquear rearmar bandeja maceta agua tope diario",
+  },
+  {
     seccion: "suelo",
     detalle: "calibrar las sondas de humedad del suelo",
     claves: "calibrar calibracion sonda humedad suelo tierra maceta riego regar seco capacitiva aire agua",
@@ -60,8 +65,8 @@ export const AJUSTES_ESTACION: readonly AjusteEstacion[] = [
   },
   {
     seccion: "funciones",
-    detalle: "horario y brillo de la luz, recirculación, bomba de rellenado y potencia de cada ventilador",
-    claves: "luz horario encender apagar brillo rampa amanecer atardecer corte temperatura potencia pwm recirculacion ventilador interior aire bomba rellenado llenado deposito rearmar",
+    detalle: "horario y brillo de la luz, recirculación, bomba de rellenado, riego y potencia de cada ventilador",
+    claves: "luz horario encender apagar brillo rampa amanecer atardecer corte temperatura potencia pwm recirculacion ventilador interior aire bomba rellenado llenado deposito rearmar riego regar dosis umbral maceta",
   },
   {
     seccion: "plazas",

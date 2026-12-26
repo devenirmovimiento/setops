@@ -49,6 +49,7 @@ import {
   regulacionDe,
   textoDetalle,
   valoresCompletosDesde,
+  valoresConRiego,
   type ValorSalidaCompleta,
   type ValoresCompletos,
 } from "@/lib/composicion-formulario";
@@ -630,7 +631,33 @@ export function FormularioComposicion({
                   );
                 })
               : null}
+            {valores.bandeja !== undefined ? (
+              <Campo etiqueta="Flotador de la bandeja del riego" className={errorDe("sensores.bandeja.pin").length ? "invalido" : undefined}>
+                <select
+                  id="composicion-pin-bandeja"
+                  name="pin_bandeja"
+                  value={valores.bandeja === null ? "" : String(valores.bandeja)}
+                  onChange={(e) => setValores((v) => ({ ...v, bandeja: e.target.value === "" ? null : Number(e.target.value) }))}
+                  aria-invalid={errorDe("sensores.bandeja.pin").length > 0 || undefined}
+                  aria-describedby={errorDe("sensores.bandeja.pin").length ? "composicion-errores" : undefined}
+                >
+                  <OpcionesPin pines={elegibles(valores.bandeja)} vacia="No lo lleva" />
+                </select>
+              </Campo>
+            ) : null}
           </div>
+          {valores.bandeja !== undefined && valores.bandeja !== null ? (
+            <p className="ayuda" data-ayuda-bandeja>
+              El flotador de la bandeja cierra con la bandeja seca y abre con agua, al revés que el del depósito: con agua, o
+              con el cable suelto, la caja no riega.
+            </p>
+          ) : null}
+          {valores.bandeja === null && valoresConRiego(valores) ? (
+            <Aviso tono="aviso" como="p" role="note" data-sin-bandeja>
+              La bomba de riego no tiene flotador en la bandeja: es opcional, pero sin él la caja no se entera si el agua
+              rebosa la maceta. Los topes de tiempo siguen limitando lo que puede echar.
+            </Aviso>
+          ) : null}
           {valores.suelo ? (
             <p className="ayuda" data-ayuda-suelo>
               Las sondas de humedad del suelo son analógicas: solo valen los GPIO 32 a 36 y el 39. Al poner una, calíbrala en
@@ -747,6 +774,14 @@ export function FormularioComposicion({
               {alcance.depositoSensor === false ? ", y esta caja no lo tiene activado" : ""}. Actívalo antes en{" "}
               {rutaInstalacion ? <Link href={rutaInstalacion}>Instalación</Link> : "Instalación"} («El depósito lleva sensor de
               nivel (flotador)»). Como mucho una bomba por caja.
+            </p>
+          ) : null}
+          {valores.nueva.funcion === "riego" ? (
+            <p className="ayuda" data-bomba-riego>
+              Se añade apagada: el modo, la dosis y los límites se ponen después en «Configuración». Lleva válvula
+              antirretorno y corte de sifón en el tubo, y bandeja bajo la maceta. Como mucho una bomba de riego por caja. Antes de
+              volver a un firmware anterior al 0.37.0, quítala: uno anterior no entiende la composición y deja sin conectar todas
+              las salidas añadidas.
             </p>
           ) : null}
           <CampoCasilla etiqueta="Se activa a nivel bajo">

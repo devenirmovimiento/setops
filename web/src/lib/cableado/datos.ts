@@ -183,6 +183,8 @@ export interface Configuracion {
   scd40?: boolean;
   /** GPIO de cada sonda de humedad del suelo (`null`, no la lleva). Si falta, ninguna. */
   suelo?: PinesSuelo;
+  /** GPIO del flotador de la bandeja del riego (`null` o sin él, no lo lleva). */
+  bandeja?: number | null;
   /** GPIO del bus y de los sensores opcionales cuando no son los de fábrica (`GPIO`). */
   pines?: Partial<Record<PinSensor, number>>;
 }
@@ -241,6 +243,7 @@ export const CARGA_POR_DEFECTO: Record<FuncionConocida, string> = {
   luz: "tira-led-5v",
   recirculacion: "ventilador-interior",
   rellenado: "bomba-5v",
+  riego: "bomba-riego-5v",
 };
 
 /** La pieza de la carga de una salida (la de su función si no es del catálogo). */
@@ -472,6 +475,7 @@ const PREFIJO: Record<FuncionConocida, [prefijo: string, primera: number]> = {
   luz: ["L", 1],
   recirculacion: ["R", 1],
   rellenado: ["BO", 1],
+  riego: ["RI", 1],
 };
 
 const minusculaInicial = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
@@ -525,6 +529,7 @@ const DIBUJO_CARGA: Record<string, { nombre: string; detalle: string }> = {
   "tira-led-12v": { nombre: "Tira LED", detalle: "12 V" },
   "ventilador-interior": { nombre: "Ventilador interior", detalle: "recirculación, 5 V" },
   "bomba-5v": { nombre: "Bomba", detalle: "sumergible, 5 V" },
+  "bomba-riego-5v": { nombre: "Bomba de riego", detalle: "con antirretorno, 5 V" },
 };
 
 /** Lo que hay que saber del cable de + de cada carga. */
@@ -538,6 +543,8 @@ const NOTA_MAS: Record<string, string> = {
   "ventilador-interior": "Al + del ventilador interior.",
   "bomba-5v":
     "Al + de la bomba. Si pones el segundo flotador de seguridad, va en serie en este cable: corta la bomba por hardware si el agua sube de más.",
+  "bomba-riego-5v":
+    "Al + de la bomba. La salida del tubo, por encima del nivel del depósito y con antirretorno: si no, hace sifón y sigue regando parada.",
 };
 
 const hex = (n: number) => `0x${n.toString(16).toUpperCase().padStart(2, "0")}`;
@@ -1121,6 +1128,42 @@ export function esquemaDe(entrada: Configuracion | ConfiguracionFija): Esquema {
         cable: "negro",
         etiqueta: `R-GH${n}`,
         nota: "La otra pata, a GND. Sin ella, un cable de señal suelto flota y puede leerse como una humedad cualquiera.",
+      },
+    );
+  }
+
+  // Flotador opcional de la bandeja del riego: como el del depósito, pero cierra en seco.
+  if (typeof configuracion.bandeja === "number") {
+    const pin = configuracion.bandeja;
+    bornesEsp.push({ id: "bandeja", rotulo: `GPIO ${pin}`, gpio: pin }, { id: "gnd_bandeja", rotulo: "GND" });
+    componentes.push({
+      id: "flotador_bandeja",
+      tipo: "flotador",
+      nombre: "Flotador de bandeja",
+      detalle: "cierra en seco",
+      bornes: [
+        { id: "c1", rotulo: "1" },
+        { id: "c2", rotulo: "2" },
+      ],
+    });
+    conexiones.push(
+      {
+        de: "esp32.bandeja",
+        a: "flotador_bandeja.c1",
+        red: "nivel",
+        cable: "marron",
+        etiqueta: "BAN",
+        nota:
+          "Entrada con la resistencia interna a positivo: sin resistencias externas. Tiene que cerrar con la bandeja SECA " +
+          "y abrir con agua, al revés que el del depósito: un cable suelto se lee como «con agua» y no se riega.",
+      },
+      {
+        de: "esp32.gnd_bandeja",
+        a: "flotador_bandeja.c2",
+        red: "gnd",
+        cable: "negro",
+        etiqueta: "GND-B",
+        nota: "A un GND del ESP32. No tiene polaridad.",
       },
     );
   }

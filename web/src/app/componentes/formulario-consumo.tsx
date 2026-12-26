@@ -1,7 +1,7 @@
 "use client";
 
 // Solo tipos y funciones puras: src/lib/actividad.ts no abre la base.
-import { consumoDe, esAtomizador, type ConsumoSalidas } from "@/lib/actividad";
+import { consumoDe, esRiego, llevaAgua, type ConsumoSalidas } from "@/lib/actividad";
 import { IDS_ACTUADOR, esIdFijo, nombreSalida, type FuncionSalida } from "@/lib/api-estacion/tipos";
 import { guardarConsumoSalidas, guardarPrecio, type EstadoAccionConsumo } from "../acciones-consumo";
 import { MensajeResultado } from "./compartidos";
@@ -12,7 +12,7 @@ import { useAccionFormulario } from "./usar-accion-formulario";
 const texto = (v: number | null) => (v === null ? "" : String(v).replace(".", ","));
 
 /**
- * Potencia de cada salida (W) y caudal de los atomizadores (ml/h) de una caja: con ellos, la
+ * Potencia de cada salida (W) y caudal de los atomizadores (ml/h) y del riego (ml/min) de una caja: con ellos, la
  * actividad estima la energía y el agua (src/lib/actividad.ts). `instaladas` marca las que la
  * caja no tiene, que se pueden dejar vacías. `salidas`: las de la caja con su función (las
  * cuatro de siempre y las añadidas); sin ella, las cuatro de siempre.
@@ -50,9 +50,11 @@ export function FormularioConsumo({
           const c = consumoDe(consumo, id);
           const campos: { campo: string; etiqueta: string; unidad: string; valor: number | null }[] = [
             { campo: `potencia_${id}`, etiqueta: `${nombre}: potencia`, unidad: "W", valor: c.potencia_w },
-            ...(esAtomizador(id, funcion)
-              ? [{ campo: `caudal_${id}`, etiqueta: `${nombre}: caudal`, unidad: "ml/h", valor: c.caudal_ml_h }]
-              : []),
+            ...(esRiego(id, funcion)
+              ? [{ campo: `caudal_${id}`, etiqueta: `${nombre}: caudal`, unidad: "ml/min", valor: c.caudal_ml_h === null ? null : Math.round((c.caudal_ml_h / 60) * 100) / 100 }]
+              : llevaAgua(id, funcion)
+                ? [{ campo: `caudal_${id}`, etiqueta: `${nombre}: caudal`, unidad: "ml/h", valor: c.caudal_ml_h }]
+                : []),
           ];
           return campos.map(({ campo, etiqueta, unidad, valor }) => {
             const error = errorDe(campo);

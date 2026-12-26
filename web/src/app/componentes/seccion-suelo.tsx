@@ -1,5 +1,5 @@
 // Bloque «Humedad del suelo» de «Mantenimiento»: las sondas que lleva la caja, lo que miden y el
-// asistente para calibrarlas. Solo informan: no riegan ni mueven ninguna salida.
+// asistente para calibrarlas. Solo mueve algo la que se elija para una bomba de riego.
 
 import { IDS_SONDAS_SUELO } from "@/lib/api-estacion/suelo";
 import { nombreSondaSuelo, type EstadoEstacion, type LecturaSuelo } from "@/lib/api-estacion/tipos";

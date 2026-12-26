@@ -7,7 +7,8 @@ import Link from "@/app/componentes/enlace";
 import { configuracionAlertas } from "@/lib/alertas";
 import { nombreReglaCallada } from "@/lib/alertas-calladas";
 import { regula } from "@/lib/api-estacion/consignas";
-import { CAPACIDADES, ORIGEN_DEPOSITO, ORIGEN_RELLENADO, bombaBloqueada } from "@/lib/api-estacion/tipos";
+import { textoEstadoRiego } from "@/lib/api-estacion/riego";
+import { CAPACIDADES, ORIGEN_BANDEJA, ORIGEN_DEPOSITO, ORIGEN_RELLENADO, ORIGEN_RIEGO, bandejaConAgua, bombaBloqueada, riegoBloqueado } from "@/lib/api-estacion/tipos";
 import { diasTranscurridos } from "@/lib/cultivos";
 import { duracion } from "@/lib/duracion";
 import { formatearFecha } from "@/lib/fechas";
@@ -36,6 +37,7 @@ import { AvisoMedidasViejas, ListaSalidas, MedidaLuz, MedidaSuelo, MedidaSustrat
 import type { ContextoPanel, Pintores } from "./contexto";
 import { BloquePlaca } from "../../../placas/piezas";
 import { textoLuzDeCaja } from "@/lib/luz-caja";
+import { tieneRiego } from "@/lib/riego-caja";
 import { luzDeHoyYAyer } from "@/lib/luz-medida";
 import { opcionesSalida } from "@/lib/menu-salida";
 import type { MenuDeSalida } from "../../../componentes/estado-actuador";
@@ -68,7 +70,7 @@ function saleArriba(ctx: Pick<ContextoPanel, "avisos" | "alertasArriba">, origen
 }
 
 /**
- * Lo que se puede hacer con la caja, junto a su esquema: pausarla, el depósito, la luz y el
+ * Lo que se puede hacer con la caja, junto a su esquema: pausarla, el depósito, el riego, la luz y el
  * cultivo en curso. Cada una con su estado en una línea y un enlace a donde se hace. Ninguna
  * enciende nada: llevan a la pausa, al mantenimiento, a los horarios o al cultivo.
  */
@@ -99,8 +101,10 @@ export function AccionesCaja({ ctx, esquema }: { ctx: ContextoPanel; esquema: Da
         : { href: "#pausa", texto: pausa?.activa ? "Reanudar o alargar la pausa" : "Pausar para abrir la caja" },
     });
   }
-  // El depósito es de los atomizadores: sin ninguno, solo pide algo si su bomba se bloquea.
-  if (esquema.deposito && (piezasDeLaCaja(estado).atomizadores || bombaBloqueada(estado))) {
+  // El depósito es de los atomizadores y del riego: sin ninguno, solo pide algo si su bomba se bloquea.
+  const conAtomizadores = piezasDeLaCaja(estado).atomizadores;
+  const conRiego = tieneRiego(estado);
+  if (esquema.deposito && (conAtomizadores || conRiego || bombaBloqueada(estado))) {
     const bloqueada = bombaBloqueada(estado);
     // Con su alerta pospuesta, el vencido no pide atención hasta que vuelva: lo dice sin icono.
     const pospuesto = ctx.mantenimientoPospuesto.deposito;
@@ -121,7 +125,7 @@ export function AccionesCaja({ ctx, esquema }: { ctx: ContextoPanel; esquema: Da
       estado: bloqueada
         ? "La bomba de rellenado está bloqueada."
         : agua === false
-          ? "Sin agua: los atomizadores no nebulizan."
+          ? `Sin agua: ${[conAtomizadores ? "los atomizadores no nebulizan" : "", conRiego ? "no se riega" : ""].filter(Boolean).join(" y ") || "hay que rellenarlo"}.`
           : vencido
             ? "Toca rellenarlo."
             : vencidoSinPosponer
@@ -132,6 +136,33 @@ export function AccionesCaja({ ctx, esquema }: { ctx: ContextoPanel; esquema: Da
       enlace: bloqueada
         ? { href: enlaceCon(rutaSeccion(estacion.id, "funciones"), {}, "funciones"), texto: "Rearmar la bomba" }
         : { href: enlaceCon(rutaSeccion(estacion.id, "mantenimiento"), {}, "mantenimiento"), texto: "Apuntar que lo has rellenado" },
+    });
+  }
+  // El riego: qué hace, cuánto lleva hoy y por qué no riega, si no puede.
+  const riego = estado?.riego;
+  if (riego && conRiego) {
+    const bloqueado = riegoBloqueado(estado);
+    const conAgua = bandejaConAgua(estado);
+    const actuador = Object.values(estado.actuadores).find((a) => a.funcion === "riego");
+    const sinSonda = actuador?.motivo === "sin_regular";
+    filas.push({
+      clave: "riego",
+      titulo: "Riego",
+      tono: bloqueado ? "peligro" : conAgua || riego.tope_diario || sinSonda ? "aviso" : undefined,
+      arriba: bloqueado
+        ? saleArriba(ctx, ORIGEN_RIEGO, "riego_bloqueado")
+        : conAgua
+          ? saleArriba(ctx, ORIGEN_BANDEJA)
+          : saleArriba(ctx, ORIGEN_RIEGO, riego.tope_diario ? "riego_tope" : undefined),
+      estado:
+        !bloqueado && conAgua
+          ? "Hay agua en la bandeja: no riega hasta que se vacíe."
+          : !bloqueado && sinSonda
+            ? "No riega: la sonda del suelo no da una medida."
+            : textoEstadoRiego(riego),
+      enlace: bloqueado
+        ? { href: enlaceCon(rutaSeccion(estacion.id, "riego"), {}, "riego"), texto: "Quitar el bloqueo" }
+        : { href: enlaceCon(rutaSeccion(estacion.id, "funciones"), {}, "funciones"), texto: "Cambiar cuándo y cuánto riega" },
     });
   }
   // Lo que está a mano no vuelve solo a automático: que se vea junto al dibujo de la caja.

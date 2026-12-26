@@ -26,6 +26,12 @@
   actualización y solo en RAM (un reinicio lo vuelve todo a `auto`). No amplíes esos
   límites ni añadas otra forma de encender a mano. La luz se apaga por encima de `luz.corte_c`, con
   35 °C de tope fijo, y la declarada `calienta`, también con el SHT45 caído: ese corte solo apaga.
+  El riego (función `riego`, límites aprobados por el usuario el 2026-12-23) da dosis de 120 s como
+  mucho, con 10 min de pausa como poco y 20 min de bomba al día como mucho, pruebas incluidas; se
+  bloquea hasta que una persona lo quite, con la contraseña de actualización, si dos riegos seguidos
+  no suben la humedad del suelo (sin sonda no se sabe, y la web lo avisa); no riega con la sonda en
+  fallo (por humedad), sin agua, con agua en la bandeja, en pausa ni fuera de servicio, y no entra en
+  el modo manual. Esos topes son fijos en el código: no los amplíes ni los hagas configurables por encima.
 - La web es local y sin cuenta: nada de servicios en la nube. Su única salida a internet es
   la comprobación diaria de versiones en la API pública de GitHub (apagable con
   `SETOPS_BUSCAR_VERSIONES=no`) y la descarga del firmware de una release cuando la persona

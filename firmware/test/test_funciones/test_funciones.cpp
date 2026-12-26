@@ -166,7 +166,21 @@ void test_combinar_parcial_y_todo_o_nada() {
       {"{\"luz\":{\"encender_min\":-1}}", "luz.encender_min"},
       {"{\"luz\":{\"encender_min\":\"08:00\"}}", "luz.encender_min"},
       {"{\"luz\":{\"color\":1}}", "luz.color"},
-      {"{\"riego\":{}}", "riego"},
+      {"{\"frio\":{}}", "frio"},
+      {"{\"riego\":{\"dosis_s\":121}}", "riego.dosis_s"},
+      {"{\"riego\":{\"dosis_s\":0}}", "riego.dosis_s"},
+      {"{\"riego\":{\"pausa_s\":599}}", "riego.pausa_s"},
+      {"{\"riego\":{\"max_dia_s\":1201}}", "riego.max_dia_s"},
+      {"{\"riego\":{\"dosis_s\":60,\"max_dia_s\":50}}", "riego.max_dia_s"},
+      {"{\"riego\":{\"umbral_pct\":81}}", "riego.umbral_pct"},
+      {"{\"riego\":{\"modo\":\"manual\"}}", "riego.modo"},
+      {"{\"riego\":{\"sonda\":\"sustrato\"}}", "riego.sonda"},
+      {"{\"riego\":{\"modo\":\"horario\"}}", "riego.horas_min"},
+      {"{\"riego\":{\"horas_min\":[1440]}}", "riego.horas_min"},
+      {"{\"riego\":{\"horas_min\":[1,200,400,600,800]}}", "riego.horas_min"},
+      {"{\"riego\":{\"horas_min\":[480,500]}}", "riego.horas_min"},
+      {"{\"riego\":{\"horas_min\":[1430,5]}}", "riego.horas_min"},
+      {"{\"riego\":{\"litros\":1}}", "riego.litros"},
       {"{\"luz\":3}", "luz"},
       {"{\"recirculacion\":{\"duracion_s\":1800}}", "recirculacion.duracion_s"},
       {"{\"recirculacion\":{\"periodo_s\":600,\"duracion_s\":901}}", "recirculacion.duracion_s"},
@@ -207,11 +221,16 @@ void test_nvs_ida_y_vuelta_y_tolerante_con_lo_desconocido() {
   f.luz.apagar_min = 600;
   f.recirculacion.con_niebla = false;
   f.rellenado.max_s = 45;
+  f.riego.modo = ModoRiego::Horario;
+  f.riego.sonda = 1;
+  f.riego.cuantas_horas = 2;
+  f.riego.horas_min[0] = 480;
+  f.riego.horas_min[1] = 1200;
   Funciones leida;
   TEST_ASSERT_TRUE(leer_texto(serializar_funciones(f).c_str(), leida));
   TEST_ASSERT_TRUE(leida == f);
   // Lo de un firmware posterior se ignora; lo que falta, de fábrica.
-  TEST_ASSERT_TRUE(leer_texto("{\"luz\":{\"encender_min\":600,\"brillo\":3},\"riego\":{}}", leida));
+  TEST_ASSERT_TRUE(leer_texto("{\"luz\":{\"encender_min\":600,\"brillo\":3},\"frio\":{}}", leida));
   TEST_ASSERT_EQUAL(600, leida.luz.encender_min);
   TEST_ASSERT_EQUAL(1200, leida.luz.apagar_min);
   // Lo que no vale deja `resultado` como estaba.
@@ -235,6 +254,8 @@ void test_get_y_put_de_funciones() {
       "{\"luz\":{\"encender_min\":480,\"apagar_min\":1200,\"brillo_pct\":100,\"rampa_min\":0,\"corte_c\":35},"
       "\"recirculacion\":{\"periodo_s\":1800,\"duracion_s\":120,\"con_niebla\":true},"
       "\"rellenado\":{\"max_s\":30,\"pausa_s\":1800,\"rellenados_dia_max\":4},"
+      "\"riego\":{\"modo\":\"apagado\",\"sonda\":\"suelo_1\",\"umbral_pct\":30,\"dosis_s\":30,"
+      "\"pausa_s\":1800,\"max_dia_s\":600,\"horas_min\":[]},"
       "\"ciclo\":{\"activo\":false,\"dia_desde_min\":480,\"noche_desde_min\":1200,\"noche\":"
       "{\"humedad\":{\"objetivo_pct\":90,\"banda_pct\":5,\"maxima_pct\":null,\"regular\":true},"
       "\"co2\":{\"maximo_ppm\":800,\"regular\":true},\"temperatura\":{\"objetivo_c\":21,\"banda_c\":1.5,\"maxima_c\":null,\"regular\":true},"

@@ -47,15 +47,15 @@ const conExtra = (m: ModeloComposicion, id: string, funcion: string, pin: number
 });
 
 describe("catálogo completo", () => {
-  it("tiene conmutadores, cargas de cada función y los cinco sensores, sin ids repetidos", () => {
+  it("tiene conmutadores, cargas de cada función y los seis sensores, sin ids repetidos", () => {
     expect(catalogoCompletoCoherente()).toBe(true);
-    for (const f of ["humedad", "extraccion", "calor", "luz", "recirculacion", "rellenado"]) {
+    for (const f of ["humedad", "extraccion", "calor", "luz", "recirculacion", "rellenado", "riego"]) {
       expect(cargasDeFuncion(f).length, f).toBeGreaterThan(0);
     }
     expect(PIEZAS_CARGA.map((p) => p.id)).toEqual(
-      expect.arrayContaining(["atomizador", "atomizador-pulso", "ventilador-usb", "ventilador-pc-pwm", "almohadilla-calefactora", "tira-led-5v", "tira-led-12v", "ventilador-interior", "bomba-5v"]),
+      expect.arrayContaining(["atomizador", "atomizador-pulso", "ventilador-usb", "ventilador-pc-pwm", "almohadilla-calefactora", "tira-led-5v", "tira-led-12v", "ventilador-interior", "bomba-5v", "bomba-riego-5v"]),
     );
-    expect(PIEZAS_SENSOR.map((p) => p.elemento).sort()).toEqual(["deposito", "scd40", "sht45", "suelo", "sustrato"]);
+    expect(PIEZAS_SENSOR.map((p) => p.elemento).sort()).toEqual(["bandeja", "deposito", "scd40", "sht45", "suelo", "sustrato"]);
     // Lo que es un motor lleva diodo; lo resistivo, no.
     expect(PIEZAS_CARGA.find((p) => p.id === "ventilador-usb")?.diodo).toBe(true);
     expect(PIEZAS_CARGA.find((p) => p.id === "almohadilla-calefactora")?.diodo).toBe(false);

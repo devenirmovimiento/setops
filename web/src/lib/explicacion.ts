@@ -7,6 +7,7 @@ import { duracion } from "./duracion";
 import { maximoDe as maximoQueVentila, regula, type MagnitudConMaximo } from "./api-estacion/consignas";
 import { HISTERESIS_CORTE_LUZ_C, LUZ_REGULABLE_DE_FABRICA, textoMinuto } from "./api-estacion/funciones";
 import { textoCausaBloqueo } from "./api-estacion/rellenado";
+import { textoCausaRiego, textoSondaRiego } from "./api-estacion/riego";
 import {
   esFalloDeBus,
   HISTERESIS_TECHO_MANUAL_C,
@@ -18,6 +19,7 @@ import {
   type EstadoAutoajuste,
   type EstadoEstacion,
   type EstadoRellenado,
+  type EstadoRiego,
   type FalloSensor,
   type FuncionesEstacion,
   type HoraPlaca,
@@ -56,6 +58,8 @@ export interface ContextoExplicacion {
   funciones?: FuncionesEstacion | null;
   /** El grupo `rellenado` del estado (la bomba), si viene. */
   rellenado?: EstadoRellenado;
+  /** El grupo `riego` del estado, si viene. */
+  riego?: EstadoRiego;
   /** El grupo `hora` del estado, si viene. */
   hora?: HoraPlaca;
   /** El flotador del depósito (`sensores.deposito`), si viene. */
@@ -97,7 +101,7 @@ function rafagaNiebla(ctx: ContextoExplicacion): Partial<RafagaNiebla> {
 
 /** Lo que hace falta del estado para el contexto de las frases (todo menos las consignas). */
 export function contextoDe(
-  estado: Pick<EstadoEstacion, "control" | "pausa" | "prueba" | "fallos" | "rellenado" | "hora" | "sensores" | "autoajuste">,
+  estado: Pick<EstadoEstacion, "control" | "pausa" | "prueba" | "fallos" | "rellenado" | "riego" | "hora" | "sensores" | "autoajuste">,
   consignas?: Consignas | null,
   funciones?: FuncionesEstacion | null,
 ): ContextoExplicacion {
@@ -109,6 +113,7 @@ export function contextoDe(
     fallos: estado.fallos,
     funciones,
     ...(estado.rellenado ? { rellenado: estado.rellenado } : {}),
+    ...(estado.riego ? { riego: estado.riego } : {}),
     ...(estado.hora ? { hora: estado.hora } : {}),
     ...(estado.sensores.deposito ? { deposito: estado.sensores.deposito } : {}),
     ...(estado.autoajuste ? { autoajuste: estado.autoajuste } : {}),
@@ -116,7 +121,7 @@ export function contextoDe(
   };
 }
 
-export type Clase = "atomizador" | "calentador" | "ventilador" | "luz" | "recirculacion" | "bomba" | "otro";
+export type Clase = "atomizador" | "calentador" | "ventilador" | "luz" | "recirculacion" | "bomba" | "riego" | "otro";
 
 /**
  * Qué es la salida, por su función (`actuadores.<id>.funcion`, capacidad `salidas_extra`): un
@@ -129,6 +134,7 @@ export function clase(id: string, funcion?: string): Clase {
   if (funcion === "luz") return "luz";
   if (funcion === "recirculacion") return "recirculacion";
   if (funcion === "rellenado") return "bomba";
+  if (funcion === "riego") return "riego";
   if (funcion !== undefined) return "otro";
   if (id.startsWith("atomizador")) return "atomizador";
   if (id.startsWith("ventilador")) return "ventilador";
@@ -137,7 +143,7 @@ export function clase(id: string, funcion?: string): Clase {
 }
 
 /** El orden de las salidas en una lista: por función, como se leen en la caja. */
-const ORDEN_CLASE: Record<Clase, number> = { atomizador: 0, ventilador: 1, recirculacion: 2, calentador: 3, luz: 4, bomba: 5, otro: 6 };
+const ORDEN_CLASE: Record<Clase, number> = { atomizador: 0, ventilador: 1, recirculacion: 2, calentador: 3, luz: 4, bomba: 5, riego: 6, otro: 7 };
 
 /**
  * Las salidas de `actuadores` ordenadas por función (atomizadores, ventilador, recirculación,
@@ -354,6 +360,51 @@ function explicarFuncion(c: "luz" | "recirculacion" | "bomba", a: EstadoActuador
   return null;
 }
 
+/** Las frases propias del riego; `null` si el motivo es de los comunes. */
+function explicarRiego(a: EstadoActuador, ctx: ContextoExplicacion): Explicacion | null {
+  const p = ctx.funciones?.riego;
+  const r = ctx.riego;
+  switch (a.motivo) {
+    case "regando":
+      return { frase: `Regando${desde(a)}${p ? `: una dosis de ${duracion(p.dosis_s)}` : ""}`, tono: "activo" };
+    case "en_consigna":
+      return {
+        frase: `Parado: la tierra está húmeda${p?.modo === "humedad" ? ` (riega si ${textoSondaRiego(p.sonda)} baja del ${n(p.umbral_pct)} %)` : ""}`,
+        tono: "normal",
+      };
+    case "fuera_de_horario":
+      return { frase: `Parado: no es su hora${p?.horas_min.length ? ` (riega a las ${p.horas_min.map(textoMinuto).join(", ")})` : ""}`, tono: "normal" };
+    case "sin_regular":
+      return { frase: "Parado: el riego está apagado (cuándo riega se elige en «Configuración»)", tono: "normal" };
+    case "reposo": {
+      const espera = r?.espera_s ?? 0;
+      return {
+        frase: `En pausa entre dos riegos${espera > 0 ? ` (faltan ${duracion(espera)})` : ""}: el agua tarda en llegar a la sonda`,
+        tono: "normal",
+      };
+    }
+    case "sin_efecto":
+      return { frase: `Bloqueado hasta que alguien lo quite en «Mantenimiento»: ${textoCausaRiego(r?.causa)}`, tono: "alerta" };
+    case "tope_diario":
+      return { frase: `Parado hasta mañana: ha llegado al tope de bomba del día${r ? ` (${duracion(r.max_dia_s)})` : ""}`, tono: "alerta" };
+    case "bandeja_con_agua":
+      return {
+        frase: "Parado por seguridad: hay agua en la bandeja (o su flotador tiene un cable suelto). Vacíala y vuelve a regar solo",
+        tono: "alerta",
+      };
+    case "sin_agua":
+      return { frase: "Parado: el depósito no tiene agua. Rellénalo y vuelve a regar solo", tono: "alerta" };
+    case "fallo_sensor":
+      return {
+        frase: `Parado por seguridad: ${p ? textoSondaRiego(p.sonda) : "la sonda"} de humedad del suelo no da una medida (falla, no está o está sin calibrar)`,
+        tono: "alerta",
+      };
+    case "sin_hora":
+      return { frase: "Parado: riega por horario y la placa no tiene hora; la web se la pone en el siguiente sondeo", tono: "alerta" };
+  }
+  return null;
+}
+
 /** El que se pide del atomizador o el calentador que trabaja (`bajo_consigna`). */
 function trabajando(c: "atomizador" | "calentador", a: EstadoActuador, ctx: ContextoExplicacion): string {
   const v = variable(c, ctx);
@@ -453,6 +504,17 @@ export function motivoBreve(
 ): string {
   const c = clase(id, a.funcion);
   if (!a.instalado) return "no instalada";
+  if (c === "riego") {
+    const propio: Partial<Record<string, string>> = {
+      en_consigna: "tierra húmeda",
+      reposo: "pausa entre riegos",
+      sin_efecto: "bloqueado",
+      sin_regular: "apagado",
+      fallo_sensor: "sonda caída",
+    };
+    const breve = propio[a.motivo];
+    if (breve) return breve;
+  }
   switch (a.motivo) {
     case "en_consigna":
       if (c === "recirculacion") return "entre ciclos";
@@ -509,6 +571,12 @@ export function motivoBreve(
       return "con la niebla";
     case "rellenando":
       return "llenando el depósito";
+    case "regando":
+      return "regando";
+    case "tope_diario":
+      return "tope de hoy";
+    case "bandeja_con_agua":
+      return "agua en la bandeja";
   }
   return String(a.motivo).replaceAll("_", " ");
 }
@@ -518,6 +586,10 @@ export function explicarActuador(id: string, a: EstadoActuador, ctx: ContextoExp
   if (!a.instalado || a.motivo === "no_instalado") return { frase: "No está instalado en esta caja", tono: "detenido" };
   if (c === "luz" || c === "recirculacion" || c === "bomba") {
     const propia = explicarFuncion(c, a, ctx);
+    if (propia) return propia;
+  }
+  if (c === "riego") {
+    const propia = explicarRiego(a, ctx);
     if (propia) return propia;
   }
 

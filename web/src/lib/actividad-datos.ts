@@ -13,6 +13,7 @@ import {
   diasDelPeriodo,
   duracionDelDeposito,
   esAtomizador,
+  llevaAgua,
   variableQuePide,
   piezasDeCultivo,
   repartirConsumo,
@@ -52,7 +53,7 @@ export function leerConsumo(estacionId: number, db: DatabaseSync = dbCompartida(
 /**
  * Guarda lo que gasta cada salida de una caja (todas las que vengan a la vez: las cuatro de
  * siempre y las añadidas que traiga `consumo`; las añadidas que no traiga no se tocan). El
- * caudal solo se guarda en los atomizadores (las añadidas, si su función es `humedad` según
+ * caudal solo se guarda en los atomizadores y el riego (las añadidas, si su función es `humedad` o `riego` según
  * `funciones`). Devuelve `false` si la estación ya no existe.
  */
 export function guardarConsumo(
@@ -74,7 +75,7 @@ export function guardarConsumo(
       const c = consumo[id];
       if (!c) continue;
       const { potencia_w } = c;
-      const caudal_ml_h = esAtomizador(id, funciones[id]) ? c.caudal_ml_h : null;
+      const caudal_ml_h = llevaAgua(id, funciones[id]) ? c.caudal_ml_h : null;
       if (potencia_w === null && caudal_ml_h === null) quitar.run(estacionId, id);
       else poner.run(estacionId, id, potencia_w, caudal_ml_h);
     }

@@ -528,6 +528,8 @@ export interface FaseResumen {
   perfil: string;
   /** El horario de luz de su perfil, si lleva. */
   luz: HorarioLuz | null;
+  /** Su umbral de riego, si lleva. */
+  riego_umbral_pct: number | null;
   /** Lo que espera para salir, si no sale sola por días. */
   espera: string | null;
 }
@@ -549,7 +551,7 @@ export interface ResumenAsistente {
   /** Si el cultivo nuevo mandará en las consignas de su caja. */
   manda: boolean;
   /** Las fases que se aplican a la caja (solo si manda): perfil y cuándo. */
-  consignas: { perfil: string; luz: HorarioLuz | null; cuando: number; ahora: boolean }[];
+  consignas: { perfil: string; luz: HorarioLuz | null; riego_umbral_pct: number | null; cuando: number; ahora: boolean }[];
   /** Fases de la receta que ya habrían terminado (inicio en el pasado): no se programan. */
   saltadas: number;
 }
@@ -565,7 +567,7 @@ export function resumenAsistente(
   manda: boolean,
   ahora_s: number,
   zona: string,
-  perfiles: readonly (Pick<Perfil, "id" | "nombre"> & Partial<Pick<Perfil, "luz">>)[],
+  perfiles: readonly (Pick<Perfil, "id" | "nombre"> & Partial<Pick<Perfil, "luz" | "riego_umbral_pct">>)[],
 ): ResumenAsistente {
   if (!receta || receta.fases.length === 0) {
     return { fases: [], cortada: false, tareas: [], manda, consignas: [], saltadas: 0 };
@@ -579,6 +581,7 @@ export function resumenAsistente(
     dias: p.dias,
     perfil: nombrePerfil(receta.fases[p.nodo].perfil),
     luz: perfiles.find((x) => x.id === receta.fases[p.nodo].perfil)?.luz ?? null,
+    riego_umbral_pct: perfiles.find((x) => x.id === receta.fases[p.nodo].perfil)?.riego_umbral_pct ?? null,
     espera: p.espera && p.espera.tipo !== "cierre" ? p.espera.texto : null,
   }));
   // Como crearCultivoConReceta: la fase en curso es la última que ya ha empezado.
@@ -590,7 +593,7 @@ export function resumenAsistente(
   const plantillas: PlantillaTarea[] = receta.fases[paso.nodo].tareas ?? [];
   const tareas = plantillas.map((t) => ({ titulo: t.titulo, vence: sumarDias(paso.empieza, t.dia, zona), repetir_dias: t.repetir_dias }));
   const consignas = manda
-    ? fases.slice(actual).map((f, i) => ({ perfil: f.perfil, luz: f.luz, cuando: i === 0 ? ahora_s : f.empieza, ahora: i === 0 }))
+    ? fases.slice(actual).map((f, i) => ({ perfil: f.perfil, luz: f.luz, riego_umbral_pct: f.riego_umbral_pct, cuando: i === 0 ? ahora_s : f.empieza, ahora: i === 0 }))
     : [];
   return { fases, cortada: previa.cortada, tareas, manda, consignas, saltadas: actual };
 }

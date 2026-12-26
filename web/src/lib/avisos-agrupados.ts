@@ -33,12 +33,12 @@ const HORA_S = 3600;
 
 /**
  * Alertas que salen sin esperar a la ventana: un sensor o actuador que falla, el depósito sin
- * agua (`fallo_sensor` grave), la bomba de rellenado bloqueada y el sustrato pasado de
+ * agua (`fallo_sensor` grave), la bomba de rellenado o el riego bloqueados y el sustrato pasado de
  * temperatura. Solo al activarse: su recordatorio y su resolución se agrupan como los demás.
  */
 export function esUrgente(f: Pick<Alerta, "regla" | "gravedad" | "aviso_pendiente">): boolean {
   if (f.aviso_pendiente !== "activada") return false;
-  return f.regla === "bomba_bloqueada" || f.regla === "sustrato_caliente" || (f.regla === "fallo_sensor" && f.gravedad === "grave");
+  return f.regla === "bomba_bloqueada" || f.regla === "riego_bloqueado" || f.regla === "sustrato_caliente" || (f.regla === "fallo_sensor" && f.gravedad === "grave");
 }
 
 export interface GrupoAvisos {

@@ -18,7 +18,8 @@ Si algo no funciona, o para el mantenimiento periódico de la caja:
 | Interruptor de flotador (opcional; contacto libre de tensión, cuerpo de plástico) | 2 | Sensor de nivel del depósito: apaga los atomizadores sin agua | 1 |
 | Sonda DS18B20 sumergible con cable (opcional) + resistencia de 4,7 kΩ | 2 | Temperatura del sustrato: solo informa | 1 |
 | BH1750 (opcional; luz, I²C 0x23) | — | Luz que llega al cultivo: solo informa | 1 |
-| Sonda capacitiva de humedad del suelo v1.2 o v2.0 (opcional; analógica) + resistencia de 1 MΩ | — | Humedad de la tierra, para regar a mano: solo informa | hasta 2 |
+| Sonda capacitiva de humedad del suelo v1.2 o v2.0 (opcional; analógica) + resistencia de 1 MΩ | — | Humedad de la tierra, para regar a mano o con la bomba | hasta 2 |
+| Bomba de 5 V sumergible con tubo, válvula antirretorno y bandeja (opcional; flotador de bandeja recomendado) | — | Riego de una maceta por humedad del suelo o por horario | 1 |
 | Tubo de PVC de 10/13 mm, 5 m | 1 | Salida pasiva de aire | — |
 
 El ventilador **mete** aire en la caja a través del filtro HEPA (sobrepresión: el aire sin
@@ -356,6 +357,61 @@ así que va con más salvaguardas que el resto:
   si el agua sube de más.
 - La bomba es una carga inductiva: diodo en antiparalelo, como el ventilador.
 
+### Riego con una bomba (opcional)
+
+Una bomba de 5 V, o una electroválvula, que riega **una** maceta o bandeja cuando la tierra se seca
+(con una sonda de humedad del suelo, abajo) o a unas horas fijas (también sin sonda). Una por caja,
+con el firmware 0.37.0 o posterior. **Puede inundar**: móntala como si fuera a fallar.
+
+- **Qué bomba**: una pequeña sumergible o peristáltica de 5 V, de las de 100 a 1000 ml por minuto.
+  Va en una salida añadida de función «Riego», con un MOSFET o un relé, y es una carga
+  inductiva: **diodo en antiparalelo**, como el ventilador. Suma su corriente a la de la fuente
+  («Presupuesto de corriente»); al arrancar pide bastante más.
+- **Resistencia a masa en la puerta del MOSFET** (10 kΩ), la misma de las demás salidas: mientras la
+  placa arranca, o con un firmware que no conoce el riego, el pin queda al aire y la bomba tiene que
+  seguir parada. Con un relé, la carga al borne **NO**. Evita el GPIO 14, que se mueve al arrancar.
+- **El depósito, más bajo que la maceta.** Si el agua queda más alta que la salida del tubo, al
+  parar la bomba **sigue saliendo sola por sifón** hasta vaciarlo, y ninguna salvaguarda de la placa
+  puede evitarlo. Aunque quede más bajo, pon un **corte de sifón**: la salida del tubo al aire, unos
+  centímetros por encima de la tierra y nunca hundida en ella, o un agujerito de 1–2 mm en el tubo
+  en su punto más alto, dentro del depósito o encima de él para que gotee ahí.
+- **Válvula antirretorno** en el tubo, junto a la bomba y con la flecha hacia la maceta: el tubo no se
+  vacía entre dos riegos, así que la dosis es siempre la misma, y no vuelve agua sucia al depósito.
+  No corta el sifón: el agua va en su sentido.
+- **Bandeja** debajo de la maceta, sin desagüe a otra cosa eléctrica, en la que quepa **al menos la
+  dosis entera** de un riego, y mejor dos. La electrónica y la fuente, siempre más altas que ella.
+- **Flotador de la bandeja (opcional, muy recomendado)**: un interruptor de flotador como el del
+  depósito, entre un GPIO libre de los que valen para salida y un **GND** (usa la resistencia interna,
+  por eso no vale del 34 al 39). Va **al revés que el del depósito**: **cerrado con la bandeja seca** y
+  abierto con agua, para que un cable roto se lea como agua y no riegue. Casi todos se invierten
+  dando la vuelta a la boya; con el polímetro en continuidad, pita en seco. Ponlo lo más bajo que
+  puedas. Su GPIO se elige en «Placa y composición», «Pines de los sensores». Con agua no riega
+  hasta que se vacíe (5 s de agua para parar, 30 s en seco para volver). Sin él el riego funciona,
+  pero **nada se entera si la maceta rebosa**, y la web lo avisa.
+- **Flotador del depósito**: si la bomba bebe del depósito de los atomizadores, su sensor de nivel
+  también la para sin agua. Si bebe de otro, en seco solo la para el bloqueo de abajo.
+- **Mide el caudal antes de elegir la dosis**: con la salida del tubo en un vaso, pruébala 5 s desde
+  su menú y multiplica por 12 los mililitros para tenerlo en ml por minuto. Con 600 ml/min, la dosis
+  de fábrica (30 s) son 300 ml. Ponlo también en «Placa y composición», «Consumo», y la web cuenta el
+  agua regada.
+- **Ajustarlo**: viene **apagado**. En «Configuración», «Luz, aire y bomba»: cuándo riega, umbral,
+  dosis, pausa, tope del día y horas.
+
+| Límite | De fábrica | Tope fijo en el firmware |
+|---|---|---|
+| Dosis de cada riego | 30 s | 120 s como mucho |
+| Pausa entre dos riegos | 30 min | 10 min como poco |
+| Bomba al día, pruebas incluidas | 10 min | 20 min como mucho |
+
+Si tras **dos riegos seguidos** la humedad no sube 3 puntos (no hay agua, el tubo se ha soltado, la
+sonda no está en esa maceta), **se bloquea hasta que alguien lo quite** en «Mantenimiento», con la
+contraseña de actualización; un reinicio no lo quita. Sin sonda, el riego por horario no puede
+saberlo. No tiene modo manual. El detalle, en [api.md](api.md), «Riego»; si se bloquea,
+[problemas.md](problemas.md).
+
+> **Sin probar con agua todavía.** Antes de dejarla sola, haz un día entero con la maceta dentro de un
+> barreño y mira que para, que no gotea después y que la bandeja aguanta.
+
 ### Sonda de temperatura del sustrato (opcional)
 
 El micelio genera calor al colonizar: el centro de un bloque puede ir varios grados por
@@ -430,8 +486,8 @@ si falla no se apaga ni se bloquea nada. Con el firmware 0.35.0 o posterior.
 ### Sondas de humedad del suelo (opcionales)
 
 Para macetas y bandejas con tierra: dicen cuándo toca regar. Hasta **dos por caja**. Se enseñan en
-el panel, se guardan en el histórico y avisan con el suelo seco. **Solo informan**: ninguna salida
-las mira, y si fallan no se apaga ni se bloquea nada. Con el firmware 0.36.0 o posterior. No son la
+el panel, se guardan en el histórico y avisan con el suelo seco. **Solo informan**, salvo que la
+caja lleve [riego](#riego-con-una-bomba-opcional): entonces riega con una de ellas, y si falla no riega. Con el firmware 0.36.0 o posterior. No son la
 sonda del sustrato, que mide temperatura.
 
 - **Qué sonda**: **capacitiva**, de las que se venden como «Capacitive Soil Moisture Sensor» v1.2 o
@@ -561,6 +617,10 @@ Lo que añade esta sección, además de las piezas de la lista de materiales:
 | Módulo BH1750 (opcional, sensor de luz) | 1 |
 | Sonda capacitiva de humedad del suelo v1.2 o v2.0 (opcional) | hasta 2 |
 | Resistencia de 1 MΩ (una por sonda de humedad del suelo) | hasta 2 |
+| Bomba de riego de 5 V con su tubo, diodo 1N5819 y MOSFET o relé (opcional) | 1 |
+| Válvula antirretorno del diámetro del tubo (con la bomba de riego) | 1 |
+| Bandeja en la que quepa una dosis entera (con la bomba de riego) | 1 |
+| Interruptor de flotador para la bandeja (opcional, muy recomendado con la bomba de riego) | 1 |
 
 ## Asignación de pines (la de fábrica; se cambia en la placa sin recompilar)
 
@@ -600,6 +660,7 @@ ese lazo desde las consignas ([api.md](api.md), «Lazos que se pueden apagar»; 
 | Sensor de nivel del depósito (opcional, entrada; solo con el ajuste `deposito_sensor`) | 32 |
 | Sonda de temperatura del sustrato (opcional, bus de un hilo con 4,7 kΩ a 3,3 V; solo con el ajuste `sonda_sustrato`) | 4 |
 | Sondas de humedad del suelo (opcionales, entrada analógica; de fábrica, ninguna) | 34 y 35 recomendados; también 36, 39, 32 y 33 |
+| Bomba de riego y flotador de su bandeja (opcionales; de fábrica, ninguno) | cualquiera libre de los que valen para salida: 13, 16, 17, 18, 19 o 23 |
 | Botón BOOT de la placa (abre el portal de configuración) | 0 |
 | Sin usar, pero no libres: puerto serie del USB (1 y 3), LED de la placa (2) y memoria flash (6 a 11) | 1, 2, 3, 6–11 |
 

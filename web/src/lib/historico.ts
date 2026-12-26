@@ -273,7 +273,7 @@ export function guardarLectura(
 }
 
 /** Funciones por las que se suman o se comparan salidas en SQL (alertas, mantenimiento, reglas). */
-export type FuncionAgregable = "humedad" | "extraccion" | "calor" | "luz" | "recirculacion" | "rellenado";
+export type FuncionAgregable = "humedad" | "extraccion" | "calor" | "luz" | "recirculacion" | "rellenado" | "riego";
 
 /**
  * ¿Tiene la estación actividad guardada de alguna salida añadida de esa función? Sin ninguna,

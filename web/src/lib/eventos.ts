@@ -38,6 +38,7 @@ export type TipoEvento =
   | "historial_recuperado"
   | "funciones"
   | "rellenado_rearme"
+  | "riego_desbloqueo"
   | "manual"
   | (string & {});
 

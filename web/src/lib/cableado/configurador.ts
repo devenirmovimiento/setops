@@ -18,6 +18,7 @@
 //   co=0                        la caja no lleva el sensor de CO₂ (SCD40); el SHT45 va siempre
 //   fl=1, so=1                  flotador del depósito y sonda del sustrato
 //   s1=<GPIO>, s2=<GPIO>        las sondas de humedad del suelo; sin ellos, no las lleva
+//   ba=<GPIO>                   el flotador de la bandeja del riego; sin él, no lo lleva
 //   pd, ps, sda, scl            sus GPIO y los del bus I²C
 //   e=2                         lo manda el formulario: una casilla que falta es «no». Con e=1
 //                               (el formulario de antes del firmware 0.31.0, que solo tenía la
@@ -96,6 +97,7 @@ export function idNuevo(funcion: FuncionConocida, usados: readonly string[]): st
     luz: ["luz", "luz_2", "luz_3", "luz_4", "luz_5", "luz_6"],
     recirculacion: ["recirculacion", "recirculacion_2", "recirculacion_3", "recirculacion_4", "recirculacion_5", "recirculacion_6"],
     rellenado: ["bomba", "bomba_2", "bomba_3", "bomba_4", "bomba_5", "bomba_6"],
+    riego: ["bomba_riego", "bomba_riego_2", "bomba_riego_3", "bomba_riego_4", "bomba_riego_5", "bomba_riego_6"],
   };
   return bases[funcion].find((id) => !usados.includes(id))!;
 }
@@ -123,6 +125,7 @@ export function modeloDeConfiguracion(c: Configuracion): ModeloComposicion {
     sda: pinSensor(c, "PIN_I2C_SDA"),
     scl: pinSensor(c, "PIN_I2C_SCL"),
     ...(c.suelo ? { suelo: c.suelo } : {}),
+    ...(typeof c.bandeja === "number" ? { bandeja: c.bandeja } : {}),
   };
 }
 
@@ -157,7 +160,7 @@ function campoDeApi(c: Configuracion, campoApi: string): string {
     return `${m[2] === "pin" ? "p" : "u"}${k}`;
   }
   return (
-    { "sensores.deposito.pin": "pd", "sensores.sustrato.pin": "ps", "i2c.sda": "sda", "i2c.scl": "scl", "sensores.suelo_1.pin": "s1", "sensores.suelo_2.pin": "s2" } as Record<string, string>
+    { "sensores.deposito.pin": "pd", "sensores.sustrato.pin": "ps", "i2c.sda": "sda", "i2c.scl": "scl", "sensores.suelo_1.pin": "s1", "sensores.suelo_2.pin": "s2", "sensores.bandeja.pin": "ba" } as Record<string, string>
   )[campoApi] ?? campoApi;
 }
 
@@ -173,6 +176,7 @@ export function validarConfiguracion(c: Configuracion): ErrorCampo[] {
       .replace("sensores.sustrato.pin", "la sonda (aunque la caja no la lleve, la placa le guarda su pin)")
       .replace("sensores.suelo_1.pin", "la sonda de humedad del suelo 1")
       .replace("sensores.suelo_2.pin", "la sonda de humedad del suelo 2")
+      .replace("sensores.bandeja.pin", "el flotador de la bandeja")
       .replace("i2c.sda", "el SDA del bus")
       .replace("i2c.scl", "el SCL del bus");
   for (const e of validarUsosPin(usosPin(modeloDeConfiguracion(c)))) {
@@ -183,6 +187,9 @@ export function validarConfiguracion(c: Configuracion): ErrorCampo[] {
   }
   const pwm = c.salidas.filter((s) => s.pwm).length;
   if (pwm > MAX_PWM) errores.push({ campo: "n", mensaje: `Como mucho ${MAX_PWM} salidas regulables por PWM.` });
+  if (c.salidas.filter((s) => s.funcion === "riego").length > 1) {
+    errores.push({ campo: "n", mensaje: "Como mucho una salida de riego por caja: el tope diario y el bloqueo son de una sola bomba." });
+  }
   c.salidas.forEach((s, k) => {
     const carga = piezaCarga(s.carga);
     if (s.instalada && carga?.pines === "salida_y_pulso" && s.pinPulso === null) {
@@ -203,6 +210,20 @@ export function avisosDe(c: Configuracion): string[] {
     avisos.push("La luz, la recirculación y la bomba de rellenado piden el firmware 0.21.0 o posterior (sus capacidades «luz», «recirculacion» y «rellenado»).");
   } else if (nuevas.length > 0) {
     avisos.push("Las salidas añadidas piden el firmware 0.21.0 o posterior (capacidad «salidas_extra»).");
+  }
+  if (nuevas.some((s) => s.funcion === "riego")) {
+    avisos.push(
+      "El riego pide el firmware 0.37.0 o posterior (capacidad «riego»). Si después instalas uno anterior, la placa no entiende la composición y deja sin conectar todas las salidas añadidas.",
+    );
+    if (typeof c.bandeja !== "number") {
+      avisos.push("Falta el flotador de la bandeja del riego: es opcional, pero sin él nada para la bomba si el agua rebosa la maceta.");
+    }
+    if (sondasDeSuelo(c).length === 0) {
+      avisos.push("Sin sonda de humedad del suelo solo se puede regar por horario, y la placa no puede saber si el agua llega a la tierra.");
+    }
+    if (!c.flotador) avisos.push("Sin el flotador del depósito, la bomba de riego puede funcionar en seco.");
+  } else if (typeof c.bandeja === "number") {
+    avisos.push("El flotador de la bandeja solo sirve con una bomba de riego, y pide el firmware 0.37.0 o posterior.");
   }
   const ausentes = pideAusentes(c);
   if (ausentes.length > 0) {
@@ -299,12 +320,14 @@ export function leerConfigurador(parametros: Parametros): EstadoConfigurador {
   pinDe("sda", "PIN_I2C_SDA", PINES_FABRICA.sda);
   pinDe("scl", "PIN_I2C_SCL", PINES_FABRICA.scl);
   const suelo: PinesSuelo = { suelo_1: entero(p("s1")), suelo_2: entero(p("s2")) };
+  const bandeja = entero(p("ba"));
   const configuracion: Configuracion = {
     salidas,
     flotador: p("fl") === "1",
     sonda: p("so") === "1",
     ...(lleva(CAMPO_SCD40, todasLasCasillas) ? {} : { scd40: false }),
     ...(suelo.suelo_1 !== null || suelo.suelo_2 !== null ? { suelo } : {}),
+    ...(bandeja !== null ? { bandeja } : {}),
     ...(Object.keys(pines).length > 0 ? { pines } : {}),
   };
   const errores = validarConfiguracion(configuracion);
@@ -337,6 +360,7 @@ export function parametrosDe(c: Configuracion): URLSearchParams {
   if (c.flotador) q.set("fl", "1");
   if (c.sonda) q.set("so", "1");
   for (const { n, pin } of sondasDeSuelo(c)) q.set(`s${n}`, String(pin));
+  if (typeof c.bandeja === "number") q.set("ba", String(c.bandeja));
   const pin = (nombre: string, p: PinSensor) => {
     if (c.pines?.[p] !== undefined) q.set(nombre, String(c.pines[p]));
   };
@@ -458,6 +482,7 @@ export function configuracionDeEstacion(d: DatosEstacion): ConfiguracionDeEstaci
       sonda: d.ajustes?.sonda_sustrato ?? false,
       ...(d.composicion?.sensores?.scd40?.instalado === false ? { scd40: false } : {}),
       ...(sondasDeSuelo(modelo).length > 0 ? { suelo: modelo.suelo } : {}),
+      ...(typeof modelo.bandeja === "number" ? { bandeja: modelo.bandeja } : {}),
       ...(Object.keys(pines).length > 0 ? { pines } : {}),
     },
     supuestos,

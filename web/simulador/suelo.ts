@@ -1,6 +1,6 @@
 // Las sondas de humedad del suelo de la estación simulada (capacidad `suelo`): una maceta por
 // sonda que se seca con el tiempo, más deprisa con luz y con calor, y lo que da la sonda en
-// milivoltios. Solo informan: el lazo de control no mira nada de aquí.
+// milivoltios. Solo las mira el riego (simulador/riego.ts).
 
 import { SIN_SONDAS_SUELO, type PinesSuelo } from "../src/lib/api-estacion/composicion";
 import {
@@ -19,6 +19,8 @@ const SUELTA_MV = 0;
 const EN_CORTO_MV = 3150;
 /** Lo que se seca la tierra a 20 °C y a oscuras: unos 10 puntos al día. */
 const SECADO_PCT_POR_S = 10 / 86_400;
+/** Lo que sube con la bomba de riego en marcha: 15 puntos con la dosis de fábrica, 30 s. */
+const MOJADO_PCT_POR_S = 0.5;
 const PERIODO_S = 5;
 
 export type DondeSonda = "tierra" | "aire" | "agua";
@@ -53,6 +55,16 @@ export class SueloSimulado {
   secar(dt: number, temperatura_c: number, luz_pct: number): void {
     const ritmo = SECADO_PCT_POR_S * 2 ** ((temperatura_c - 20) / 10) * (1 + (2 * Math.min(100, luz_pct)) / 100);
     for (const s of Object.values(this.sondas)) s.agua_pct = Math.max(0, s.agua_pct - ritmo * dt);
+  }
+
+  /** Un tramo de riego. Devuelve `true` si la tierra ya no absorbe más. */
+  mojar(dt: number): boolean {
+    let rebosa = false;
+    for (const s of Object.values(this.sondas)) {
+      rebosa ||= s.agua_pct + MOJADO_PCT_POR_S * dt > 100;
+      s.agua_pct = Math.min(100, s.agua_pct + MOJADO_PCT_POR_S * dt);
+    }
+    return rebosa;
   }
 
   regar(): void {
