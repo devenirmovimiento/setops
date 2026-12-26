@@ -26,6 +26,7 @@ import { CLASES_FASE, deducirClaseAntigua, esClaseFase, type ClaseFase } from ".
 import { LONGITUD_ESPECIE, buscarEspecie, especieDeReceta } from "./especies";
 import { catalogoEspecies } from "./especies-propias";
 import { guardarConsumoDeReceta } from "./inventario";
+import { mismoHorario, textoHorarioLuz, validarHorarioLuz, type HorarioLuz } from "./horario-luz";
 import { LONGITUD_INSUMO } from "./inventario-formato";
 import { listarPerfiles, listarPerfilesPropios } from "./perfiles";
 import { TIPOS_CULTIVO, TIPO_POR_DEFECTO, esTipoCultivo, type TipoCultivo } from "./tipo-cultivo";
@@ -59,13 +60,14 @@ export class FaltaPerfilDeReceta extends RecetaInvalida {
 export const FORMATO_ARCHIVO_RECETA = "setops-receta";
 /**
  * Versión del formato con la que se exporta. La 2 añadió `tipo` (src/lib/tipo-cultivo.ts) y la
- * 3, la `clase` de cada fase (src/lib/clase-fase.ts). Las anteriores se siguen leyendo: la 1
- * entra como receta de setas, y la clase de las fases de la 1 y la 2 se deduce por su nombre
+ * 3, la `clase` de cada fase (src/lib/clase-fase.ts); la 4, el horario de luz de su perfil
+ * (`luz`), que sirve para avisar si el de aquí es otro, no para cambiarlo. Las anteriores se
+ * siguen leyendo: la 1 entra como receta de setas, y la clase de las fases de la 1 y la 2 se deduce por su nombre
  * (`deducirClaseAntigua`). Un archivo de otra versión no se importa.
  */
-export const VERSION_ARCHIVO_RECETA = 3;
+export const VERSION_ARCHIVO_RECETA = 4;
 /** Versiones del formato que esta web sabe leer. */
-export const VERSIONES_LEIDAS_RECETA: readonly number[] = [1, 2, 3];
+export const VERSIONES_LEIDAS_RECETA: readonly number[] = [1, 2, 3, 4];
 /** Tamaño máximo del archivo: una receta con todo lleno no llega a 20 KB. */
 export const TAMANO_MAXIMO_ARCHIVO_RECETA = 64 * 1024;
 /** Insumos de consumo habitual que se leen de un archivo, como mucho. */
@@ -86,6 +88,8 @@ export interface FaseArchivo {
   perfil: string;
   /** Su nombre: con él se busca un perfil propio en la de destino. */
   perfil_nombre: string;
+  /** El horario de luz de su perfil (desde la versión 4), o `null` si no toca la luz. */
+  luz: HorarioLuz | null;
   dias: number | null;
   tareas: PlantillaTarea[];
 }
@@ -118,7 +122,7 @@ function insumosDeReceta(recetaId: string, db: DatabaseSync): InsumoArchivo[] {
 
 /** Una receta (predefinida o propia) como archivo. */
 export function archivoDeReceta(receta: Receta, db: DatabaseSync = dbCompartida()): ArchivoReceta {
-  const perfiles = new Map(listarPerfiles(db).map((p) => [p.id, p.nombre]));
+  const perfiles = new Map(listarPerfiles(db).map((p) => [p.id, p]));
   return {
     formato: FORMATO_ARCHIVO_RECETA,
     version: VERSION_ARCHIVO_RECETA,
@@ -130,7 +134,8 @@ export function archivoDeReceta(receta: Receta, db: DatabaseSync = dbCompartida(
       nombre: f.nombre,
       clase: f.clase,
       perfil: f.perfil,
-      perfil_nombre: perfiles.get(f.perfil) ?? "",
+      perfil_nombre: perfiles.get(f.perfil)?.nombre ?? "",
+      luz: perfiles.get(f.perfil)?.luz ?? null,
       dias: f.dias,
       tareas: (f.tareas ?? []).map((t) => ({ titulo: t.titulo, tipo: t.tipo, dia: t.dia, repetir_dias: t.repetir_dias })),
     })),
@@ -223,6 +228,8 @@ export interface RecetaLeida {
   datos: DatosReceta;
   /** La especie del archivo, si aquí no hay ninguna que se llame así y sea del mismo tipo. */
   sinEspecie: string | null;
+  /** Fases cuyo perfil tiene aquí otro horario de luz que en el archivo, dichas para la persona. */
+  luzDistinta: string[];
   insumos: InsumoArchivo[];
 }
 
@@ -262,8 +269,9 @@ export function leerArchivoReceta(texto: string, db: DatabaseSync = dbCompartida
     tipo = crudo.tipo;
   }
 
-  const predefinidos = new Set(listarPerfiles(db).filter((p) => !p.propio).map((p) => p.id));
+  const predefinidos = new Map(listarPerfiles(db).filter((p) => !p.propio).map((p) => [p.id, p]));
   const propios = listarPerfilesPropios(db);
+  const luzDistinta: string[] = [];
   const fasesCrudas = lista(crudo, "fases", "la receta", MAXIMO_FASES);
   const fases = fasesCrudas.map((f, i) => {
     const donde = `la fase ${i + 1}`;
@@ -271,15 +279,24 @@ export function leerArchivoReceta(texto: string, db: DatabaseSync = dbCompartida
     const nombre = textoOpcional(f, "nombre", donde) ?? "";
     const perfil = textoOpcional(f, "perfil", donde) ?? "";
     const perfilNombre = (textoOpcional(f, "perfil_nombre", donde) ?? "").trim();
-    let perfilLocal = perfil;
-    if (!predefinidos.has(perfil)) {
+    let local = predefinidos.get(perfil);
+    if (!local) {
       const igual = propios.find((p) => p.nombre.toLowerCase() === perfilNombre.toLowerCase());
       if (!perfilNombre || !igual) {
         throw new FaltaPerfilDeReceta(
           `La fase ${i + 1} («${nombre.trim()}») usa el perfil ${perfilNombre ? `«${perfilNombre}»` : "propio de otra instalación"}, que aquí no existe: importa antes en Perfiles el paquete de perfiles de la instalación de origen (su «Exportar»), o crea uno con ese nombre, y vuelve a importarla.`,
         );
       }
-      perfilLocal = igual.id;
+      local = igual;
+    }
+    // Hasta la versión 3 no se decía la luz: lo que traiga en ese campo no se lee.
+    if (version >= 4) {
+      const luz = validarHorarioLuz(f.luz);
+      if (!luz.ok) throw new RecetaInvalida(`En el archivo, el horario de luz de ${donde} no vale: ${luz.detalles[0].motivo}.`);
+      if (!mismoHorario(luz.luz, local.luz)) {
+        const dicho = (l: HorarioLuz | null) => (l ? textoHorarioLuz(l) : "sin horario de luz");
+        luzDistinta.push(`«${nombre.trim()}»: ${dicho(luz.luz)} en el archivo y ${dicho(local.luz)} en tu perfil «${local.nombre}»`);
+      }
     }
     const tareas = lista(f, "tareas", donde, MAXIMO_TAREAS_FASE).map((t, j) => {
       const cual = `la tarea ${j + 1} de ${donde}`;
@@ -299,7 +316,7 @@ export function leerArchivoReceta(texto: string, db: DatabaseSync = dbCompartida
       }
       clase = f.clase;
     }
-    return { nombre, clase, perfil: perfilLocal, dias: numeroOpcional(f, "dias", donde) ?? null, tareas };
+    return { nombre, clase, perfil: local.id, dias: numeroOpcional(f, "dias", donde) ?? null, tareas };
   });
 
   const transiciones = lista(crudo, "transiciones", "la receta", MAXIMO_FASES * MAXIMO_SALIDAS).map((t, k) => {
@@ -356,6 +373,7 @@ export function leerArchivoReceta(texto: string, db: DatabaseSync = dbCompartida
       transiciones: crudo.transiciones === undefined || crudo.transiciones === null ? undefined : transiciones,
     },
     sinEspecie: nombreEspecie && !especie ? nombreEspecie.slice(0, LONGITUD_ESPECIE.nombre) : null,
+    luzDistinta,
     insumos,
   };
 }
@@ -368,6 +386,8 @@ export interface RecetaImportada {
   sinEnlazar: string[];
   /** La especie que traía y aquí no está: la receta entra sin especie. */
   sinEspecie: string | null;
+  /** Fases cuyo perfil tiene aquí otro horario de luz que en el archivo: manda el de aquí. */
+  luzDistinta: string[];
 }
 
 /**
@@ -376,7 +396,7 @@ export interface RecetaImportada {
  * coinciden.
  */
 export function importarReceta(texto: string, db: DatabaseSync = dbCompartida()): RecetaImportada {
-  const { datos, insumos, sinEspecie } = leerArchivoReceta(texto, db);
+  const { datos, insumos, sinEspecie, luzDistinta } = leerArchivoReceta(texto, db);
   const original = (datos.nombre ?? "").trim().replace(/\s+/g, " ");
   const ocupados = listarRecetas(db).map((r) => r.nombre);
   const cogido = original !== "" && ocupados.some((n) => n.toLowerCase() === original.toLowerCase());
@@ -402,5 +422,5 @@ export function importarReceta(texto: string, db: DatabaseSync = dbCompartida())
       db,
     );
   }
-  return { receta, renombradaDe: cogido ? original : null, sinEnlazar, sinEspecie };
+  return { receta, renombradaDe: cogido ? original : null, sinEnlazar, sinEspecie, luzDistinta };
 }

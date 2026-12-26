@@ -18,6 +18,10 @@ import { aplicaModulo, vocabulario } from "@/lib/tipo-cultivo";
 import { progresoFase } from "@/lib/panel-cultivos";
 import { piezasDeEstacion } from "@/lib/piezas-estacion";
 import { recolector } from "@/lib/recolector";
+import { perfilActual } from "@/lib/asistente-cultivo";
+import { textoHorarioLuz } from "@/lib/horario-luz";
+import { textoLuzDeCaja, tieneLuz } from "@/lib/luz-caja";
+import { buscarPerfil } from "@/lib/perfiles";
 import { rutaInformeCultivo, rutaPaginaCultivo } from "@/lib/secciones-cultivo";
 import { AlertasActivas } from "../../../componentes/alertas";
 import { AutoRefresco } from "../../../componentes/auto-refresco";
@@ -46,6 +50,14 @@ export function SeccionComoVa({ ctx, vivoCaja }: { ctx: ContextoCultivo; vivoCaj
     caja && aplicaModulo(cultivo.tipo, "micelio") ? resumenMicelio(cultivo.estacion_id, ahora_s, zona, cultivo.inicio) : null;
   // Sale del CO₂: en una caja sin ese sensor (ni datos de cuando lo llevara) no se enseña.
   const tendenciaMicelio = micelioCaja && estacionConCo2(cultivo.estacion_id, micelioCaja.dias.some((d) => d.v !== null)) ? micelioCaja : null;
+  // La luz: la que tiene su caja y cuánto falta para el cambio; si su fase pide un horario y la
+  // caja no lleva luz, se dice.
+  const estadoCaja = vivoCaja?.conexion === "conectada" ? vivoCaja.vivo.estado : null;
+  const idPerfil = estadoCaja && cultivo.manda === 1 && !tieneLuz(estadoCaja) ? perfilActual(cultivo.id, ahora_s) : null;
+  const luzPedida = idPerfil ? (buscarPerfil(idPerfil)?.luz ?? null) : null;
+  const luz = luzPedida
+    ? `Su fase pide ${textoHorarioLuz(luzPedida)}, pero la caja no tiene salida de luz`
+    : textoLuzDeCaja(estadoCaja, vivoCaja?.vivo.funciones, ahora_s, zona);
   return (
     <Seccion
       id="estado"
@@ -120,6 +132,11 @@ export function SeccionComoVa({ ctx, vivoCaja }: { ctx: ContextoCultivo; vivoCaj
                 Sin receta en marcha. <Link href={rutaPaginaCultivo(cultivo.id, "fases")}>Ver sus fases</Link>
               </p>
             )}
+            {luz ? (
+              <p className="meta" data-luz-cultivo>
+                {luz[0].toUpperCase() + luz.slice(1)}.
+              </p>
+            ) : null}
             <h3>Últimas 24 horas</h3>
             {ultimoDia && ultimoDia.minutos_con_dato > 0 ? (
               <ListaDatos data-ultimo-dia>

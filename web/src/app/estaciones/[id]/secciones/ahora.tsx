@@ -34,6 +34,7 @@ import { EsquemaCaja } from "../../../componentes/esquema-caja";
 import { AvisoMedidasViejas, ListaSalidas, MedidaSustrato, MedidasCaja, MedidasPrincipales, TarjetaEstado } from "../../../componentes/tarjeta-estado";
 import type { ContextoPanel, Pintores } from "./contexto";
 import { BloquePlaca } from "../../../placas/piezas";
+import { textoLuzDeCaja } from "@/lib/luz-caja";
 import { opcionesSalida } from "@/lib/menu-salida";
 import type { MenuDeSalida } from "../../../componentes/estado-actuador";
 
@@ -51,11 +52,6 @@ export function menusDe(ctx: Pick<ContextoPanel, "estacion" | "vivo" | "conexion
 
 /** Las medidas de «Ahora» llevan la minigráfica de la última hora, minuto a minuto. */
 const HORA_S = 3_600;
-
-/** «08:00» de un minuto del día. */
-function hora(minuto: number): string {
-  return `${String(Math.floor(minuto / 60) % 24).padStart(2, "0")}:${String(minuto % 60).padStart(2, "0")}`;
-}
 
 /**
  * Si un problema de una pieza ya sale en la zona de avisos de arriba de «Ahora»: el aviso de
@@ -151,11 +147,11 @@ export function AccionesCaja({ ctx, esquema }: { ctx: ContextoPanel; esquema: Da
   const luces = esquema.piezas.filter((p) => p.clase === "luz");
   if (luces.length > 0) {
     const encendidas = luces.filter((p) => p.estado === "encendido").length;
-    const tramo = vivo.funciones?.luz;
+    const horario = textoLuzDeCaja(estado, vivo.funciones, hasta_s, zona);
     filas.push({
       clave: "luz",
       titulo: luces.length > 1 ? "Luces" : "Luz",
-      estado: `${encendidas === 0 ? (luces.length > 1 ? "Apagadas" : "Apagada") : encendidas === luces.length ? (luces.length > 1 ? "Encendidas" : "Encendida") : `${encendidas} de ${luces.length} encendidas`}${tramo ? `; horario de ${hora(tramo.encender_min)} a ${hora(tramo.apagar_min)}` : ""}.`,
+      estado: `${encendidas === 0 ? (luces.length > 1 ? "Apagadas" : "Apagada") : encendidas === luces.length ? (luces.length > 1 ? "Encendidas" : "Encendida") : `${encendidas} de ${luces.length} encendidas`}${horario ? `; ${horario}` : ""}.`,
       enlace: { href: enlaceCon(rutaSeccion(estacion.id, "funciones"), {}, "funciones"), texto: "Cambiar su horario" },
     });
   }

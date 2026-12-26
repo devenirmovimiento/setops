@@ -278,8 +278,8 @@ describe("resumen", () => {
       ["Revisar si hay contaminación", 7],
     ]);
     expect(r.consignas).toEqual([
-      { perfil: "Incubación (colonización)", cuando: AHORA, ahora: true },
-      { perfil: r.fases[1].perfil, cuando: r.fases[1].empieza, ahora: false },
+      { perfil: "Incubación (colonización)", luz: null, cuando: AHORA, ahora: true },
+      { perfil: r.fases[1].perfil, luz: null, cuando: r.fases[1].empieza, ahora: false },
     ]);
     // Si no manda, ninguna consigna cambia.
     expect(resumenAsistente(girgola, AHORA, false, AHORA, ZONA, listarPerfiles(db)).consignas).toEqual([]);

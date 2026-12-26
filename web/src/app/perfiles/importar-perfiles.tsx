@@ -35,6 +35,7 @@ function Revisado({ perfil, posicion }: { perfil: PerfilRevisado; posicion: numb
       <p className="meta">
         {perfil.descripcion ? `${perfil.descripcion} · ` : ""}
         {perfil.valores}
+        {perfil.luz ? ` · ${perfil.luz}` : ""}
         {perfil.noche ? `. ${perfil.noche}` : ". Sin variante de noche"}.
       </p>
       {perfil.situacion === "nuevo" ? <p className="meta">Se crea con ese nombre.</p> : null}

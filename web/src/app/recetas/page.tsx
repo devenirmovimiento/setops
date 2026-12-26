@@ -7,7 +7,8 @@ import { catalogoEspecies, idDeEspecie } from "@/lib/especies-propias";
 import { proponerClase } from "@/lib/clase-fase";
 import { ahoraSegundos, fechaFormulario } from "@/lib/cultivos";
 import { DIAS_FASE_NUEVA, type Borrador } from "@/lib/editor-receta";
-import { nodosDeReceta } from "@/lib/flujo";
+import { nodosDeReceta, type PerfilesDeFlujo } from "@/lib/flujo";
+import { textoHorarioLuz, type HorarioLuz } from "@/lib/horario-luz";
 import { previsualizar } from "@/lib/grafo-receta";
 import { listarPerfiles } from "@/lib/perfiles";
 import {
@@ -72,7 +73,12 @@ function textoPlantilla(t: PlantillaTarea): string {
   return `${cuando}${repite} · ${TIPOS_TAREA[t.tipo].toLowerCase()}`;
 }
 
-function Fases({ receta, perfiles }: { receta: Receta; perfiles: Map<string, string> }) {
+/** « · luz 18 h (06:00–00:00)» si el perfil de la fase lleva horario de luz. */
+function luzDe(p: { luz: HorarioLuz | null } | undefined): string {
+  return p?.luz ? ` · ${textoHorarioLuz(p.luz)}` : "";
+}
+
+function Fases({ receta, perfiles }: { receta: Receta; perfiles: PerfilesDeFlujo }) {
   // Con ramas, cada fase dice además sus salidas en lista (y encima va el dibujo).
   const lineal = esLineal(receta);
   return (
@@ -81,7 +87,8 @@ function Fases({ receta, perfiles }: { receta: Receta; perfiles: Map<string, str
         <li key={i}>
           <strong>{f.nombre}</strong>
           {f.dias === null ? `, ${hastaCuando(receta, i)}` : `, ${f.dias} ${f.dias === 1 ? "día" : "días"}`} ·{" "}
-          {perfiles.get(f.perfil) ?? <span className="error">perfil borrado: corrige la fase</span>}
+          {perfiles.get(f.perfil)?.nombre ?? <span className="error">perfil borrado: corrige la fase</span>}
+          {luzDe(perfiles.get(f.perfil))}
           <span className="meta" data-clase={f.clase}>
             {" "}
             · clase «{nombreClase(receta.tipo, f.clase)}»
@@ -188,7 +195,7 @@ function Duplicar({ receta, texto }: { receta: Receta; texto: string }) {
 }
 
 /** El dibujo de una receta con ramas (las lineales se leen bien en la lista). */
-function Dibujo({ receta, perfiles }: { receta: Receta; perfiles: Map<string, string> }) {
+function Dibujo({ receta, perfiles }: { receta: Receta; perfiles: PerfilesDeFlujo }) {
   if (esLineal(receta)) return null;
   return (
     <FlujoReceta
@@ -256,8 +263,8 @@ export default async function Recetas({ searchParams }: { searchParams?: Promise
   const desdeDe = (r: Receta) => (previaPedida === r.id && desdePedido ? desdePedido : hoy);
 
   const perfilesEnteros = listarPerfiles();
-  const perfiles = perfilesEnteros.map((p) => ({ id: p.id, nombre: p.nombre }));
-  const nombres = new Map(perfiles.map((p) => [p.id, p.nombre]));
+  const perfiles = perfilesEnteros.map((p) => ({ id: p.id, nombre: p.nombre, luz: p.luz }));
+  const nombres: PerfilesDeFlujo = new Map(perfiles.map((p) => [p.id, p]));
   const propias = listarRecetasPropias();
   const catalogo = catalogoEspecies();
   const especies = catalogo.map((e) => ({ clave: e.clave, nombre: e.nombre, tipo: e.tipo }));

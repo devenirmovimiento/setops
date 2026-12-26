@@ -9,6 +9,15 @@ publica: [docs/publicar.md](docs/publicar.md).
 
 ## Sin publicar
 
+- (web) **El fotoperiodo cambia con la fase del cultivo.** Un perfil propio puede llevar un horario
+  de luz (encender y apagar, de 1 min a 20 h, o «siempre apagada») que se pone en la caja con sus
+  consignas: a mano, por lotes o en un cambio de fase, también los de una receta. Las recetas dicen
+  las horas de luz de cada fase, y «Ahora» y el resumen del cultivo, «luz 18 h (06:00–00:00)» y
+  cuánto falta para el cambio. En una caja sin salida de luz se avisa y se aplica lo demás; un
+  perfil sin horario, como todos los de serie, no toca la luz. La placa no admite cero minutos de
+  luz: «siempre apagada» la enciende uno al día, a las 12:00. La migración 60 se aplica sola. El
+  archivo de perfiles pasa a la versión 2 y el de receta a la 4; los anteriores se siguen
+  importando, pero una web anterior no lee los nuevos.
 - (firmware 0.33.0 y web) **Máximos de humedad y de temperatura que ventilan.** Dos consignas
   nuevas y opcionales, también de noche y en los perfiles: por encima del máximo la extracción (y
   la recirculación, si la hay) enciende hasta bajar una banda, con su tiempo máximo y su pausa de
