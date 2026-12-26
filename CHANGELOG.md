@@ -35,6 +35,10 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
   brillo medio por día en la actividad. Con un firmware anterior se conservan la composición y los
   horarios, pero la luz va al 100 % y ninguna temperatura la apaga. El simulador lo imita
   (`--sin-luz-regulable` para un firmware anterior) y su luz calienta la caja.
+- (web) **El aviso de falta de luz del asistente mira el horario del perfil.** Al empezar un cultivo
+  en una caja sin salida de luz, una fase cuyo perfil la enciende avisa siempre, y una «siempre
+  apagada» ya no avisa. Si el perfil no lleva horario, lo decide como antes el papel de la fase
+  según el tipo de cultivo.
 - (firmware 0.33.0) **La compilación vigila que el firmware quepa.** `pio run` dice siempre cuánto
   ocupa el binario en su partición de aplicación, avisa pasado el 80 % y falla pasado el 90 %. No
   cambia nada en la placa. Tamaño: 1 318 512 bytes de 1 966 080 (67,1 %).
