@@ -4940,6 +4940,8 @@ npm run simulador -- --token               # las escrituras piden esa contraseñ
 npm run simulador -- --fuera-de-servicio   # la última estación arranca fuera de servicio
 npm run simulador -- --fisica realista --ambiente ciclo --velocidad 60   # un día de clima en 24 minutos
 npm run simulador -- --escenario wifi-inestable --semilla 7             # un fallo con guion, siempre igual
+npm run simulador -- --escenario armario-plantas --velocidad 60        # una caja de plantas; también propagador y microgreens
+npm run simulador -- --carga plantas --salida-extra luz_1:luz:13       # plantas en la caja de siempre, con una luz
 npm run simulador -- --estaciones 50       # hasta 50 a la vez: caja1 (8081) … caja50 (8130)
 npm run simulador -- --escenario muchas-cajas  # las 30 cajas de «Probar la web con muchas cajas», en 8101–8130
 npm run simulador -- --ayuda
@@ -5033,6 +5035,9 @@ es la misma:
 | `--ambiente ciclo` | El aire de fuera sigue un ciclo diario: 15 °C y 65 % a las 3:00, 22 °C y 45 % a las 15:00. La hora es la del reloj de la simulación, que empieza a medianoche y no depende de la hora real |
 | `--fisica realista` | El aire guarda humedad absoluta (gramos de agua), no un porcentaje: calentar baja la humedad relativa, ventilar acerca temperatura, humedad y CO₂ a los de fuera y lo que no cabe condensa (99,5 % como mucho). El depósito tiene 2000 ml si no se dice otro volumen |
 | `--micelio bajo\|medio\|alto` | CO₂ que produce el micelio: 0,1, 0,22 (por defecto) o 0,5 ppm por segundo, es decir, unos 6, 13 o 30 ppm por minuto, lo que sube una caja de unos 60 l. Así la caja pasa varios minutos cerrada entre ventilaciones y salen tramos útiles para la actividad del micelio |
+| `--carga setas\|plantas` | Lo que crece en la caja. Con `plantas` no hay micelio: transpiran (según el VPD: más con calor y con luz, nada con el aire saturado), gastan CO₂ con las luces de la caja encendidas, que puede quedar por debajo del de fuera, y lo producen a oscuras. La luz se pone con `--salida-extra` y cuenta con su brillo; sin hora en la placa no enciende, y la hora la pone la web. Son órdenes de magnitud para una caja de unos 100 l, no medidas |
+| `--dias-plantas N` | Días que llevan las plantas al arrancar (25 si no se dice, la mitad de su tamaño). Crecen en S con el reloj de la simulación, y cuanto más grandes, más transpiran y más CO₂ mueven |
+| `--cupula` | La caja va tapada: pierde diez veces menos aire por las juntas |
 | `--deposito-ml ML` | Agua del depósito. Cada atomizador encendido gasta unos 250 ml por hora; al acabarse es como `--sin-agua`, y `r agua` en la terminal lo rellena. Sin esta opción el depósito no se acaba (salvo con `--fisica realista` y con el escenario `deposito-que-se-vacia`) |
 | `--velocidad N` | N segundos simulados por cada segundo real (de 1 a 3600): con `--velocidad 30`, una salvaguarda de 30 minutos se ve en uno. Corren igual de deprisa el `uptime_s` y los tiempos de los actuadores; la web sigue fechando sus lecturas con la hora real, y los segundos sin responder tras una OTA son reales |
 | `--semilla N` | Semilla del ruido de las medidas: con la misma, dos ejecuciones dan la misma serie (la estación número *k* usa N + *k* − 1). Sin ella, el ruido cambia cada vez |
@@ -5050,6 +5055,22 @@ simulada. Combinan con las demás opciones (con `--velocidad` se llega antes al 
 | `sensor-intermitente` | Fallan lecturas sueltas: dos seguidas del SHT45 cada minuto y dos del SCD40 cada dos. Nunca tres, que es lo que da un sensor por caído | Nada: `ok` sigue en `true` y `fallos` vacío; solo crece `edad_s` (hasta 2 s y 14 s) |
 | `puerta-abierta` | Cada 20 minutos (la primera vez a los 10) la puerta queda abierta 3 minutos y el clima se va al de fuera. A mano: `f puerta` y `r puerta` en la terminal | Humedad y CO₂ caen de golpe y, con la puerta cerrada, vuelven a consigna |
 | `cable-scl-suelto` | Cada 10 minutos (la primera vez al minuto 1) el cable SCL queda suelto 2 minutos: no contesta ningún sensor y la estación diagnostica el bus. A mano: `f bus` y `r bus` en la terminal, o `--bus CODIGO` para arrancar con cualquiera de los seis códigos | El aviso «Bus I²C: El SCL (GPIO22) no tiene nada conectado…» delante de los dos «no responde», y desaparece solo al volver el cable |
+
+Y tres cajas de plantas ya montadas (`simulador/escenarios-plantas.ts`), con la física realista, el
+ambiente en ciclo, un BH1750, sin atomizadores y con las consignas y el horario de luz de la fase en que
+va su cultivo según la receta de serie. Arrancan a la hora local, así que la luz sigue su horario también
+sin la web, y no guardan nada en `--datos`. Las demás opciones se suman o mandan sobre las suyas
+(`--dias-plantas`, `--ambiente`, `--sin-ventilador`…):
+
+| Escenario | Qué hay | Qué se ve en la web |
+| --- | --- | --- |
+| `armario-plantas` | Albahaca de 35 días bajo un foco que calienta, al 70 % | De día, unos grados más y la humedad cerca de su máximo, con el ventilador bajándola, y el CO₂ por debajo del de fuera; de noche, al revés |
+| `propagador` | Esquejes de 6 días bajo una cúpula y una luz suave, sin ventilador ni SCD40 | La humedad, por encima del 80 % sin nebulizar |
+| `microgreens` | Bandejas de 4 días, recién destapadas, bajo una tira LED | Crecen en pocos días y el ventilador trabaja cada vez más. Con `--dias-plantas 1`, tapadas y a oscuras |
+
+`npm run sembrar -- --escenario armario-plantas` (o cualquiera de los otros dos) deja en una base vacía
+esa misma caja con su cultivo y su histórico. En la demostración y en «muchas cajas», una caja con un
+cultivo de plantas toma sola el escenario de su tipo (`opcionesDeCultivo`); hoy todas son de setas.
 
 Con el simulador en marcha, arranca la web en otra terminal; en unos segundos aparecerán
 las estaciones. Mientras corre, escribe `f sht45` o `f scd40` (y Enter) para hacer fallar

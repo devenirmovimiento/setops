@@ -150,6 +150,9 @@ import {
 import { DEPOSITO_ESCENARIO_ML, aplicarEscenario, type NombreEscenario } from "./escenarios";
 import {
   AMBIENTE_CONSTANTE,
+  CRECIMIENTO_POR_DEFECTO,
+  FUGA_CON_CUPULA,
+  FUGA_POR_S,
   CONSUMO_ATOMIZADOR_ML_S,
   DEPOSITO_REALISTA_ML,
   FUGA_JUGUETE_POR_S,
@@ -161,9 +164,15 @@ import {
   ambienteEn,
   caudalVentilador,
   pasoRealista,
+  flujosPlantas,
+  saturacion_g_m3,
+  tamanoPlantas,
   type Ambiente,
+  type CrecimientoPlantas,
   type NivelMicelio,
+  type Plantas,
   type TipoAmbiente,
+  type TipoCarga,
   type TipoFisica,
 } from "./fisica";
 
@@ -419,8 +428,21 @@ export interface OpcionesSimulador {
    * así que calentar baja la humedad relativa y ventilar lo acerca todo al exterior.
    */
   fisica?: TipoFisica;
-  /** Cuánto CO₂ produce el micelio. Por defecto `medio`, lo de siempre. */
+  /**
+   * Lo que vive en la caja: `setas` (por defecto, lo de siempre) o `plantas`, que transpiran, gastan
+   * CO₂ con las luces de la caja encendidas, lo producen a oscuras y crecen con los días.
+   */
+  carga?: TipoCarga;
+  /** Con `carga: "plantas"`, cómo crecen; lo que falte, de `CRECIMIENTO_POR_DEFECTO`. */
+  crecimiento?: Partial<CrecimientoPlantas>;
+  /** La caja (o lo que lleva dentro) va tapada con una cúpula: pierde mucho menos aire por las juntas. */
+  cupula?: boolean;
+  /** Cuánto CO₂ produce el micelio. Por defecto `medio`, lo de siempre. Con plantas no cuenta. */
   micelio?: NivelMicelio;
+  /** Consignas con las que arranca en lugar de las de fábrica (si no hay otras en `archivoConsignas`). */
+  consignasDeArranque?: Partial<Consignas>;
+  /** Lo mismo con el grupo `luz` de `/api/funciones`: el horario y, si la regula, su brillo. */
+  luzDeArranque?: Partial<FuncionesEstacion["luz"]>;
   /**
    * Mililitros de agua del depósito, que se gastan al atomizar; al acabarse, como `sinAgua`.
    * Por defecto no se acaba nunca, salvo con la física realista (2000 ml) y con el
@@ -953,6 +975,11 @@ export class EstacionSimulada {
   exterior: { temperatura_c?: number; humedad_pct?: number };
   readonly fisica: TipoFisica;
   readonly micelio: NivelMicelio;
+  readonly carga: TipoCarga;
+  readonly crecimiento: CrecimientoPlantas;
+  readonly cupula: boolean;
+  /** Segundos que han crecido las plantas: aparte de `reloj_s`, que se puede mover de hora. */
+  private crecido_s = 0;
   readonly escenario: NombreEscenario | null;
   /** Sin red: el control sigue pero no responde a nadie. Lo mueven los escenarios. */
   sinRed = false;
@@ -1063,6 +1090,10 @@ export class EstacionSimulada {
     this.conBh1750 = this.conLuzRegulable && !(opciones.sinBh1750 ?? false);
     this.conSensorLuz = this.conBh1750 && (opciones.sensorLuz ?? false);
     if (this.conLuzRegulable) this.funciones = conLuzRegulable(this.funciones);
+    if (opciones.luzDeArranque) {
+      const { encender_min, apagar_min, ...regulable } = { ...this.funciones.luz, ...opciones.luzDeArranque };
+      this.funciones.luz = { encender_min, apagar_min, ...(this.conLuzRegulable ? regulable : {}) };
+    }
     if (!this.conLazosApagables && this.funciones.ciclo) {
       this.funciones.ciclo.noche = sinLazos(this.funciones.ciclo.noche);
     }
@@ -1082,6 +1113,9 @@ export class EstacionSimulada {
     this.exterior = opciones.exterior ?? {};
     this.fisica = opciones.fisica ?? "juguete";
     this.micelio = opciones.micelio ?? "medio";
+    this.carga = opciones.carga ?? "setas";
+    this.crecimiento = { ...CRECIMIENTO_POR_DEFECTO, ...opciones.crecimiento };
+    this.cupula = opciones.cupula ?? false;
     this.escenario = opciones.escenario ?? null;
     this.registro = opciones.registro ?? null;
     this.capacidadDeposito_ml =
@@ -1101,7 +1135,7 @@ export class EstacionSimulada {
     this.tokenEnEscrituras = opciones.tokenEnEscrituras ?? false;
     this.reinicioOtaMs = opciones.reinicioOtaMs ?? 2000;
     this.arranqueOtaMs = opciones.arranqueOtaMs ?? 3000;
-    this.consignas = this.leerConsignasGuardadas();
+    this.consignas = this.leerConsignasGuardadas(opciones.consignasDeArranque);
     const fabrica = {
       ...AJUSTES_DE_FABRICA,
       calentador_instalado: opciones.conCalentador ?? true,
@@ -1140,7 +1174,7 @@ export class EstacionSimulada {
   }
 
   /** Lo guardado en el archivo, o los valores de fábrica si no hay nada válido. */
-  private leerConsignasGuardadas(): Consignas {
+  private leerConsignasGuardadas(deArranque?: Partial<Consignas>): Consignas {
     const archivo = this.archivoConsignas;
     // Lo que falte en el archivo se toma de fábrica, como el firmware con lo que dejó en
     // NVS una versión anterior a las ráfagas.
@@ -1148,7 +1182,12 @@ export class EstacionSimulada {
       this.conRafagas && !this.conRafagasCaja ? structuredClone(CONSIGNAS_DE_FABRICA) : sinRafagas(CONSIGNAS_DE_FABRICA);
     // Un firmware anterior al 0.33.0 no lee los máximos guardados aparte por el nuevo.
     const conSuyas = (c: Consignas) => (this.conMaximosClima ? c : sinMaximos(c));
-    const fabrica = this.conLazosApagables ? conSuyas(conLazos) : sinLazos(conLazos);
+    let fabrica = this.conLazosApagables ? conSuyas(conLazos) : sinLazos(conLazos);
+    if (deArranque) {
+      const r = combinarYValidar(conLazos, deArranque);
+      if (!r.ok) throw new Error(`consignasDeArranque: ${r.detalles.map((d) => `${d.campo} ${d.motivo}`).join("; ")}`);
+      fabrica = this.conLazosApagables ? conSuyas(r.consignas) : consignasParaAnterior(r.consignas);
+    }
     if (!archivo || !existsSync(archivo)) return fabrica;
     try {
       const guardado = JSON.parse(readFileSync(archivo, "utf8"));
@@ -2120,11 +2159,29 @@ export class EstacionSimulada {
     }
   }
 
+  /** Lo que alumbran entre todas las luces encendidas, según su brillo: 100 es una al 100 %. */
+  private luces_pct(): number {
+    if (this.focoFundido) return 0;
+    return this.extras.filter((e) => e.funcion === "luz" && e.a.encendido).reduce((suma, e) => suma + this.potenciaDe(e.id), 0);
+  }
+
+  /** Días que tienen las plantas de la caja ahora. */
+  get diasPlantas(): number {
+    return this.crecimiento.dias + this.crecido_s / 86_400;
+  }
+
+  /** Las plantas de la caja en este paso; `undefined` en una de setas. Con más de una luz ya no crecen más. */
+  private plantas(): Plantas | undefined {
+    if (this.carga !== "plantas") return undefined;
+    return {
+      tamano: tamanoPlantas(this.crecimiento, this.diasPlantas),
+      luz: Math.min(1, this.luces_pct() / 100 + this.luzDeFuera_lux / LUX_POR_LUZ),
+    };
+  }
+
   /** Lo que llega al sensor de luz, en lux: cada luz encendida según su brillo y lo que entra de fuera. */
   private luz_lux(): number {
-    const pct = this.focoFundido
-      ? 0
-      : this.extras.filter((e) => e.funcion === "luz" && e.a.encendido).reduce((suma, e) => suma + this.potenciaDe(e.id), 0);
+    const pct = this.luces_pct();
     // Con un decimal, como el firmware, y sin tirar de this.aleatorio.
     return Math.round(Math.min(LUX_MAXIMOS, LUX_DE_FONDO + this.luzDeFuera_lux + (LUX_POR_LUZ * pct) / 100) * 10) / 10;
   }
@@ -2463,7 +2520,10 @@ export class EstacionSimulada {
     this.nieblaEnCamino_s -= llega_s;
     const nieblaQueLlega = dt > 0 ? llega_s / dt : 0;
     const exterior = this.ambienteAhora();
-    const produccionCo2 = PRODUCCION_CO2_PPM_S[this.micelio];
+    this.crecido_s += dt;
+    const plantas = this.plantas();
+    const produccionCo2 = plantas ? 0 : PRODUCCION_CO2_PPM_S[this.micelio];
+    const fuga = this.cupula ? FUGA_CON_CUPULA : 1;
     if (this.fisica === "realista") {
       const aire = pasoRealista(
         this,
@@ -2475,6 +2535,8 @@ export class EstacionSimulada {
           calorLuces_c_s: this.calorDeLuces_c_s(),
           puertaAbierta: this.puertaAbierta,
           produccionCo2_ppm_s: produccionCo2,
+          plantas,
+          fuga,
           ambiente: exterior,
         },
         dt,
@@ -2484,10 +2546,17 @@ export class EstacionSimulada {
       this.co2_ppm = aire.co2_ppm;
     } else {
       // Física de juguete.
+      const flujos = plantas ? flujosPlantas(this, plantas) : null;
+      const saturacion = saturacion_g_m3(this.temperatura_c);
       const aire = caudalVentilador(ventilador.encendido, this.potenciaVentilador_pct() / 100);
-      this.humedad_pct += dt * (0.35 * nieblaQueLlega - 0.25 * aire - FUGA_JUGUETE_POR_S * (this.humedad_pct - exterior.humedad_pct));
+      this.humedad_pct += dt * (0.35 * nieblaQueLlega - 0.25 * aire - FUGA_JUGUETE_POR_S * fuga * (this.humedad_pct - exterior.humedad_pct));
       this.temperatura_c += dt * ((calentador.encendido ? 0.02 : 0) + this.calorDeLuces_c_s() - 0.002 * (this.temperatura_c - exterior.temperatura_c));
       this.co2_ppm += dt * (produccionCo2 - aire * 0.03 * (this.co2_ppm - exterior.co2_ppm));
+      if (flujos) {
+        // Las plantas, y la fuga que devuelve el CO₂ que gastan: con setas esta física no la cuenta.
+        this.humedad_pct += (dt * 100 * flujos.vapor_g_m3_s) / saturacion;
+        this.co2_ppm += dt * (flujos.co2_ppm_s - FUGA_POR_S * fuga * (this.co2_ppm - exterior.co2_ppm));
+      }
       if (this.puertaAbierta) {
         this.humedad_pct -= dt * PUERTA_POR_S * (this.humedad_pct - exterior.humedad_pct);
         this.temperatura_c -= dt * PUERTA_CALOR_POR_S * (this.temperatura_c - exterior.temperatura_c);
@@ -2495,7 +2564,7 @@ export class EstacionSimulada {
       }
       // El ventilador mete aire de fuera: no puede secar la caja por debajo del ambiente.
       this.humedad_pct = Math.min(99.5, Math.max(exterior.humedad_pct, this.humedad_pct));
-      this.co2_ppm = Math.max(exterior.co2_ppm, this.co2_ppm);
+      this.co2_ppm = Math.max(plantas ? 0 : exterior.co2_ppm, this.co2_ppm);
     }
 
     // El depósito se gasta mientras nebulizan; vacío, los atomizadores ya no hacen nada.

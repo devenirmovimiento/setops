@@ -10,6 +10,11 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
 
 ## Sin publicar
 
+- (web) **El simulador sabe de plantas.** Con `--carga plantas` la caja simulada transpira (más con luz
+  y calor), gasta CO₂ con la luz encendida, lo produce a oscuras y crece con los días. Tres cajas ya
+  montadas, `--escenario armario-plantas`, `propagador` y `microgreens`, que también se siembran con
+  `npm run sembrar -- --escenario`. Las cajas de setas se comportan igual que antes.
+
 ## Web 0.30.0 — 2026-12-26
 
 - (firmware 0.35.0 y web) **Sensor de luz BH1750, opcional e informativo.** Se conecta al mismo bus

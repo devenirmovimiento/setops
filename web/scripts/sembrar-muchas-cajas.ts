@@ -110,10 +110,14 @@ export function leerHoras(texto: string | undefined): number {
 
 /** La base ya tiene estaciones: el escenario va siempre en una base propia. */
 export class BaseOcupada extends Error {
-  constructor(readonly estaciones: number) {
+  constructor(
+    readonly estaciones: number,
+    escenario = "muchas cajas",
+  ) {
     super(
-      `La base ya tiene ${estaciones} ${estaciones === 1 ? "estación" : "estaciones"}: el escenario «muchas cajas» solo se siembra ` +
-        "en una base vacía, para no mezclarlo con datos reales. Usa otra base (SETOPS_DB=ruta) o `npm run muchas-cajas`, que trae la suya.",
+      `La base ya tiene ${estaciones} ${estaciones === 1 ? "estación" : "estaciones"}: el escenario «${escenario}» solo se siembra ` +
+        "en una base vacía, para no mezclarlo con datos reales. Usa otra base (SETOPS_DB=ruta)" +
+        (escenario === "muchas cajas" ? " o `npm run muchas-cajas`, que trae la suya." : "."),
     );
     this.name = "BaseOcupada";
   }
@@ -125,7 +129,7 @@ export class BaseOcupada extends Error {
  * la fase y programar el camino por días que sigue. Las consignas no hay que mandarlas: la
  * caja ya las tiene (`consignasDeCaja`).
  */
-function aplicarFases(cultivoId: number, hasta: number, zona: string, db: DatabaseSync): void {
+export function aplicarFases(cultivoId: number, hasta: number, zona: string, db: DatabaseSync): void {
   for (;;) {
     const p = db
       .prepare("SELECT * FROM programaciones WHERE cultivo_id = ? AND estado = 'pendiente' AND cuando <= ? ORDER BY cuando, id LIMIT 1")
