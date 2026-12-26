@@ -20,6 +20,11 @@ publica: [docs/publicar.md](docs/publicar.md).
   hay máximos: nada cambia hasta que se ponen. Al volver al 0.32.0 se conservan las demás
   consignas. La migración 58 se aplica sola. El simulador lo imita, con el aire de fuera a elegir
   (`--exterior 98,30`).
+- (web) **Una caja sin sonda del sustrato ya no sale con su línea vacía en «Gráficas».** Como con
+  el CO₂: si la caja no lleva el sensor y no hay datos de cuando lo llevara, no aparece en esa
+  gráfica, y si no lo lleva ninguna, lo dice. Por dentro, todas las magnitudes salen ahora de un
+  registro único (`web/src/lib/magnitudes.ts`), para que añadir un sensor no obligue a tocar veinte
+  archivos; los CSV, las métricas, `/api/v1` y las entidades de Home Assistant son los mismos.
 - (web) **Cosecha, origen, cierre e inventario también para plantas.** Una cosecha se anota en
   gramos, en unidades, manojos o bandejas, o las dos cosas, y el rendimiento suma cada unidad por
   su lado. La eficiencia biológica queda solo en setas; en plantas y brotes sale lo cosechado por día

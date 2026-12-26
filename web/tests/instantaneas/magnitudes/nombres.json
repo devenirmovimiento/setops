@@ -1,0 +1,215 @@
+{
+  "explorador": [
+    {
+      "id": "humedad",
+      "corto": "Humedad",
+      "titulo": "Humedad relativa",
+      "unidad": "%",
+      "decimales": 1,
+      "minimoRango": 10,
+      "columna": "humedad_pct",
+      "consigna": {
+        "tipo": "banda",
+        "objetivo": "hr_objetivo_pct",
+        "banda": "hr_banda_pct",
+        "maximo": "hr_maxima_pct"
+      },
+      "extremos": "humedad_pct"
+    },
+    {
+      "id": "temperatura",
+      "corto": "Temperatura",
+      "titulo": "Temperatura",
+      "unidad": "°C",
+      "decimales": 1,
+      "minimoRango": 4,
+      "columna": "temperatura_c",
+      "consigna": {
+        "tipo": "banda",
+        "objetivo": "t_objetivo_c",
+        "banda": "t_banda_c",
+        "maximo": "t_maxima_c"
+      },
+      "extremos": "temperatura_c"
+    },
+    {
+      "id": "co2",
+      "corto": "CO₂",
+      "titulo": "CO₂",
+      "unidad": "ppm",
+      "decimales": 0,
+      "minimoRango": 200,
+      "columna": "co2_ppm",
+      "consigna": {
+        "tipo": "maximo",
+        "maximo": "co2_maximo_ppm"
+      },
+      "extremos": "co2_ppm"
+    },
+    {
+      "id": "vpd",
+      "corto": "VPD",
+      "titulo": "Déficit de presión de vapor",
+      "unidad": "kPa",
+      "decimales": 2,
+      "minimoRango": 0.2,
+      "columna": "vpd_kpa",
+      "consigna": {
+        "tipo": "ninguna"
+      }
+    },
+    {
+      "id": "rocio",
+      "corto": "Punto de rocío",
+      "titulo": "Punto de rocío",
+      "unidad": "°C",
+      "decimales": 1,
+      "minimoRango": 4,
+      "columna": "punto_rocio_c",
+      "consigna": {
+        "tipo": "ninguna"
+      }
+    },
+    {
+      "id": "sustrato",
+      "corto": "Sustrato",
+      "titulo": "Temperatura del sustrato",
+      "unidad": "°C",
+      "decimales": 1,
+      "minimoRango": 4,
+      "columna": "sustrato_c",
+      "consigna": {
+        "tipo": "ninguna"
+      },
+      "extremos": "sustrato_c"
+    },
+    {
+      "id": "micelio",
+      "corto": "Micelio",
+      "titulo": "Actividad del micelio (subida del CO₂)",
+      "unidad": "ppm/min",
+      "decimales": 1,
+      "minimoRango": 2,
+      "columna": "micelio_ppm_min",
+      "consigna": {
+        "tipo": "ninguna"
+      }
+    },
+    {
+      "id": "atomizador_a",
+      "corto": "Atomizador A",
+      "titulo": "Actividad del atomizador A",
+      "unidad": "%",
+      "decimales": 0,
+      "minimoRango": 100,
+      "dominio": [
+        0,
+        100
+      ],
+      "columna": "atomizador_a_pct",
+      "consigna": {
+        "tipo": "ninguna"
+      }
+    },
+    {
+      "id": "atomizador_b",
+      "corto": "Atomizador B",
+      "titulo": "Actividad del atomizador B",
+      "unidad": "%",
+      "decimales": 0,
+      "minimoRango": 100,
+      "dominio": [
+        0,
+        100
+      ],
+      "columna": "atomizador_b_pct",
+      "consigna": {
+        "tipo": "ninguna"
+      }
+    },
+    {
+      "id": "ventilador",
+      "corto": "Ventilador",
+      "titulo": "Actividad del ventilador",
+      "unidad": "%",
+      "decimales": 0,
+      "minimoRango": 100,
+      "dominio": [
+        0,
+        100
+      ],
+      "columna": "ventilador_pct",
+      "consigna": {
+        "tipo": "ninguna"
+      }
+    },
+    {
+      "id": "calentador",
+      "corto": "Calentador",
+      "titulo": "Actividad del calentador",
+      "unidad": "%",
+      "decimales": 0,
+      "minimoRango": 100,
+      "dominio": [
+        0,
+        100
+      ],
+      "columna": "calentador_pct",
+      "consigna": {
+        "tipo": "ninguna"
+      }
+    }
+  ],
+  "reglas": [
+    {
+      "id": "humedad",
+      "nombre": "Humedad",
+      "unidad": "%",
+      "decimales": 0,
+      "margen": 2,
+      "consigna": true,
+      "minimo": 0,
+      "maximo": 100
+    },
+    {
+      "id": "temperatura",
+      "nombre": "Temperatura",
+      "unidad": "°C",
+      "decimales": 1,
+      "margen": 0.5,
+      "consigna": true,
+      "minimo": -20,
+      "maximo": 60
+    },
+    {
+      "id": "co2",
+      "nombre": "CO₂",
+      "unidad": "ppm",
+      "decimales": 0,
+      "margen": 100,
+      "consigna": true,
+      "minimo": 0,
+      "maximo": 40000
+    },
+    {
+      "id": "vpd",
+      "nombre": "VPD",
+      "unidad": "kPa",
+      "decimales": 2,
+      "margen": 0.05,
+      "consigna": false,
+      "minimo": 0,
+      "maximo": 10
+    },
+    {
+      "id": "sustrato",
+      "nombre": "Temperatura del sustrato",
+      "unidad": "°C",
+      "decimales": 1,
+      "margen": 0.5,
+      "consigna": false,
+      "minimo": -20,
+      "maximo": 80
+    }
+  ]
+}

@@ -40,6 +40,7 @@ import { anotar, LONGITUD_MAXIMA } from "./cultivos";
 import { db as dbCompartida } from "./db";
 import { avisarCambio } from "./en-vivo-servidor";
 import { sqlFraccionAnadidas } from "./historico";
+import { COLUMNAS_CONSIGNA, COLUMNAS_MEDIDAS, REGISTRO_MAGNITUDES, type ColumnaConsigna, type ColumnaMaximo, type ColumnaMedida } from "./magnitudes";
 import { vpd_kPa } from "./psicrometria";
 import {
   ACTUADORES_POR_FUNCION,
@@ -372,21 +373,7 @@ const nombreSujeto = (s: Sujeto) => (s.cultivo ? `${s.cultivo}${s.caja ? ` (${s.
 
 // ------------------------------------------------------------ medidas y salidas
 
-interface FilaLectura {
-  ts: number;
-  temperatura_c: number | null;
-  humedad_pct: number | null;
-  co2_ppm: number | null;
-  sustrato_c: number | null;
-  hr_objetivo_pct: number | null;
-  hr_banda_pct: number | null;
-  t_objetivo_c: number | null;
-  t_banda_c: number | null;
-  co2_maximo_ppm: number | null;
-  hr_maxima_pct: number | null;
-  t_maxima_c: number | null;
-  valor_on: number | null;
-}
+type FilaLectura = { ts: number; valor_on: number | null } & Record<ColumnaMedida | ColumnaConsigna | ColumnaMaximo, number | null>;
 
 /** Lo que dice una lectura de la condición: si trae dato, si la cumple y si la despeja. */
 interface Clasificada {
@@ -413,34 +400,30 @@ function clasificar(c: Extract<Condicion, { tipo: "medida" | "actuador" }>, f: F
       : { ts: f.ts, conValor: true, cumple: v <= 0, despeja: v > 0, texto };
   }
   const m = MEDIDAS[c.medida];
-  const v =
-    c.medida === "humedad"
-      ? f.humedad_pct
-      : c.medida === "temperatura"
-        ? f.temperatura_c
-        : c.medida === "co2"
-          ? f.co2_ppm
-          : c.medida === "sustrato"
-            ? f.sustrato_c
-            : vpd_kPa(f.temperatura_c, f.humedad_pct);
+  const { columna, consigna } = REGISTRO_MAGNITUDES[c.medida];
+  // El VPD es la única que no tiene columna: se calcula de la temperatura y la humedad.
+  const v = columna === null ? vpd_kPa(f.temperatura_c, f.humedad_pct) : f[columna];
   if (v === null || v === undefined) return nada;
   let texto = `${m.nombre} ${fmt(v, m.decimales)} ${m.unidad}`;
   if (c.comparacion === "mayor") return { ts: f.ts, conValor: true, cumple: v > c.valor!, despeja: v <= c.valor! - c.margen, texto };
   if (c.comparacion === "menor") return { ts: f.ts, conValor: true, cumple: v < c.valor!, despeja: v >= c.valor! + c.margen, texto };
   // Por encima de su máximo: el que había en ese minuto; sin máximo, nada que decir.
   if (c.comparacion === "sobre_maximo") {
-    const maximo = c.medida === "humedad" ? f.hr_maxima_pct : c.medida === "temperatura" ? f.t_maxima_c : f.co2_maximo_ppm;
+    const maximo = consigna.tipo === "ninguna" ? null : f[consigna.maximo];
     if (maximo === null) return nada;
     texto += ` (máximo ${fmt(maximo, 1)} ${m.unidad})`;
     return { ts: f.ts, conValor: true, cumple: v > maximo, despeja: v <= maximo - c.margen, texto };
   }
   // Fuera de consigna: con la consigna de ese minuto.
-  if (c.medida === "co2") {
-    if (f.co2_maximo_ppm === null) return nada;
-    texto += ` (máximo ${fmt(f.co2_maximo_ppm, 0)} ppm)`;
-    return { ts: f.ts, conValor: true, cumple: v > f.co2_maximo_ppm, despeja: v <= f.co2_maximo_ppm - c.margen, texto };
+  if (consigna.tipo === "ninguna") return nada;
+  if (consigna.tipo === "maximo") {
+    const maximo = f[consigna.maximo];
+    if (maximo === null) return nada;
+    texto += ` (máximo ${fmt(maximo, m.decimales)} ${m.unidad})`;
+    return { ts: f.ts, conValor: true, cumple: v > maximo, despeja: v <= maximo - c.margen, texto };
   }
-  const [objetivo, banda] = c.medida === "humedad" ? [f.hr_objetivo_pct, f.hr_banda_pct] : [f.t_objetivo_c, f.t_banda_c];
+  const objetivo = f[consigna.objetivo];
+  const banda = f[consigna.banda];
   if (objetivo === null || banda === null) return nada;
   texto += ` (consigna ${fmt(objetivo, m.decimales)} ± ${fmt(banda, m.decimales)} ${m.unidad})`;
   const distancia = Math.abs(v - objetivo);
@@ -471,8 +454,7 @@ function lecturas(c: Extract<Condicion, { tipo: "medida" | "actuador" }>, estaci
         : `${c.actuador}_on`;
   return db
     .prepare(
-      `SELECT ts, temperatura_c, humedad_pct, co2_ppm, sustrato_c, hr_objetivo_pct, hr_banda_pct, t_objetivo_c, t_banda_c,
-              co2_maximo_ppm, hr_maxima_pct, t_maxima_c, ${on} AS valor_on
+      `SELECT ts, ${[...COLUMNAS_MEDIDAS, ...COLUMNAS_CONSIGNA].join(", ")}, ${on} AS valor_on
          FROM lecturas WHERE estacion_id = ? AND ts > ? AND ts <= ? ORDER BY ts`,
     )
     .all(estacionId, desde, hasta) as unknown as FilaLectura[];

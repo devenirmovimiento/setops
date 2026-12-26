@@ -5,6 +5,7 @@
 import { MAGNITUDES, enlaceExplorador } from "@/lib/explorador";
 import { duracion } from "@/lib/duracion";
 import { fechaHora } from "@/lib/grafica";
+import { definicion, type ClaveMagnitud } from "@/lib/magnitudes";
 import { formatoNumero, textoPorcentaje } from "@/lib/patrones";
 import type { DatosPatrones, PatronMagnitud } from "@/lib/patrones-datos";
 import { Seccion, EstadoVacio } from "../componentes/compartidos";
@@ -12,13 +13,14 @@ import { GraficaDistribucion } from "../componentes/grafica-distribucion";
 import { MapaCalor } from "../componentes/mapa-calor";
 import { SelectorSegmentado } from "@/app/componentes/selector-segmentado";
 
-/** En lugar de la gráfica de CO₂ (o de lo que sale de él) cuando ninguna de las cajas lo mide. */
-export function SinSensorCo2() {
-  return (
-    <p className="meta" data-sin-sensor-co2>
-      Lo que se ve no lleva sensor de CO₂: sin su gráfica.
+/** En lugar de la gráfica de unas magnitudes cuando ninguna de las cajas lleva su sensor: una frase por sensor. */
+export function SinSensor({ magnitudes }: { magnitudes: readonly ClaveMagnitud[] }) {
+  const sensores = new Map(magnitudes.flatMap((m) => definicion(m).sensor ?? []).map((s) => [s.id, s.nombre]));
+  return [...sensores].map(([id, nombre]) => (
+    <p key={id} className="meta" data-sin-sensor={id}>
+      Lo que se ve no lleva {nombre}: sin su gráfica.
     </p>
-  );
+  ));
 }
 
 export function SeccionPatrones({ datos, zona }: { datos: DatosPatrones; zona: string }) {
@@ -79,7 +81,7 @@ export function SeccionPatrones({ datos, zona }: { datos: DatosPatrones; zona: s
         Horas en la zona {zona}.
       </p>
 
-      {datos.magnitudes.length < estado.magnitudes.length ? <SinSensorCo2 /> : null}
+      {datos.magnitudes.length < estado.magnitudes.length ? <SinSensor magnitudes={["co2"]} /> : null}
       {datos.magnitudes.map((m) => (calor ? <Mapas key={m.magnitud} m={m} datos={datos} zona={zona} /> : <Distribuciones key={m.magnitud} m={m} zona={zona} />))}
     </Seccion>
   );

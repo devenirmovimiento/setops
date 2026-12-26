@@ -13,7 +13,6 @@ import type { DatabaseSync } from "node:sqlite";
 import {
   IDS_ACTUADOR,
   esIdFijo,
-  temperaturaSustrato,
   type Consignas,
   type EstadoEstacion,
   type FuncionSalida,
@@ -26,7 +25,23 @@ import {
   sqlGruposAnadidas,
   sqlGruposLecturas,
 } from "./actividad-sql";
-import { maximoDe, regula } from "./api-estacion/consignas";
+import {
+  CLAVES_MEDIDAS,
+  CLAVES_REGULADAS,
+  COLUMNAS_CONSIGNA,
+  COLUMNAS_MEDIDAS,
+  COLUMNAS_REGULADAS,
+  REGISTRO_MAGNITUDES,
+  columnaMaximo,
+  columnasConsigna,
+  limitesConsigna,
+  medidasDe,
+  type ColumnaConsigna,
+  type ColumnaMaximo,
+  type ColumnaMedida,
+  type ColumnaRegulada,
+} from "./magnitudes";
+import { regula } from "./api-estacion/consignas";
 import { db as dbCompartida } from "./db";
 import { instanteLocal, partesLocales, zonaHoraria } from "./zona-horaria";
 
@@ -51,25 +66,27 @@ export function esRangoHistorico(v: unknown): v is RangoHistorico {
   return typeof v === "string" && Object.hasOwn(RANGOS_HISTORICO, v);
 }
 
-/** Un punto agregado del histórico. `t` en segundos Unix (inicio del cubo). */
-export interface PuntoHistorico {
+/** Magnitudes medidas con mínimo y máximo por cubo (`PuntoHistorico.<campo>_min` y `_max`). */
+export type CampoExtremos = ColumnaMedida;
+
+/**
+ * Mínimo y máximo de las lecturas del cubo de las magnitudes medidas (`<campo>_min`,
+ * `<campo>_max`). Solo cuando se piden (`leerHistoricoEntre(…, extremos)`): la banda
+ * mín–máx del explorador de gráficas. Se calculan en la consulta, no en el navegador.
+ */
+type ExtremosPunto = Partial<Record<`${CampoExtremos}_${"min" | "max"}`, number | null>>;
+
+/**
+ * Un punto agregado del histórico. `t` en segundos Unix (inicio del cubo). Lleva cada magnitud
+ * medida (`null` si la caja no la mide o su sensor no estaba bien) y la consigna que había, con
+ * los nombres de columna del registro (src/lib/magnitudes.ts). Los máximos que ventilan
+ * (capacidad `maximos_clima`), `null` o sin poner si no hay.
+ */
+export interface PuntoHistorico
+  extends Record<ColumnaMedida | ColumnaConsigna, number | null>,
+    Partial<Record<ColumnaMaximo, number | null>>,
+    ExtremosPunto {
   t: number;
-  temperatura_c: number | null;
-  humedad_pct: number | null;
-  co2_ppm: number | null;
-  /** Sonda del sustrato; `null` si la caja no la lleva o no estaba bien. */
-  sustrato_c: number | null;
-  hr_objetivo_pct: number | null;
-  hr_banda_pct: number | null;
-  co2_maximo_ppm: number | null;
-  t_objetivo_c: number | null;
-  t_banda_c: number | null;
-  /**
-   * Los máximos que ventilan (capacidad `maximos_clima`); `null` o sin poner, sin máximo. Se
-   * guardan también con su lazo apagado: el máximo sigue actuando.
-   */
-  hr_maxima_pct?: number | null;
-  t_maxima_c?: number | null;
   /** Media de la fracción del minuto encendido de cada actuador (0–1), o `null` si no hay datos. */
   atomizador_a_on: number | null;
   atomizador_b_on: number | null;
@@ -86,23 +103,7 @@ export interface PuntoHistorico {
    * (`anadirMicelio`, src/lib/micelio-datos.ts). `null` o sin poner: sin dato.
    */
   micelio_ppm_min?: number | null;
-  /**
-   * Mínimo y máximo de las lecturas del cubo de las magnitudes medidas (`<campo>_min`,
-   * `<campo>_max`). Solo cuando se piden (`leerHistoricoEntre(…, extremos)`): la banda
-   * mín–máx del explorador de gráficas. Se calculan en la consulta, no en el navegador.
-   */
-  temperatura_c_min?: number | null;
-  temperatura_c_max?: number | null;
-  humedad_pct_min?: number | null;
-  humedad_pct_max?: number | null;
-  co2_ppm_min?: number | null;
-  co2_ppm_max?: number | null;
-  sustrato_c_min?: number | null;
-  sustrato_c_max?: number | null;
 }
-
-/** Magnitudes medidas con mínimo y máximo por cubo (`PuntoHistorico.<campo>_min` y `_max`). */
-export type CampoExtremos = "temperatura_c" | "humedad_pct" | "co2_ppm" | "sustrato_c";
 
 /**
  * Fracción (0–1) de los sondeos de un minuto en que cada actuador estaba encendido.
@@ -237,45 +238,37 @@ export function guardarLectura(
   db: DatabaseSync = dbCompartida(),
 ): void {
   const scd40 = estado.sensores.scd40;
-  // La consigna de un lazo apagado no se guarda: sin ella, las gráficas, el tiempo en consigna,
-  // los patrones y las reglas tratan ese minuto como solo informativo.
-  const humedad = regula(consignas, "humedad") ? consignas?.humedad : null;
-  const co2 = regula(consignas, "co2") ? consignas?.co2 : null;
-  const temperatura = regula(consignas, "temperatura") ? consignas?.temperatura : null;
-  db.prepare(
-    `INSERT INTO lecturas (estacion_id, ts, temperatura_c, humedad_pct, co2_ppm,
-                           hr_objetivo_pct, hr_banda_pct, co2_maximo_ppm, t_objetivo_c, t_banda_c, fallos,
-                           atomizador_a_on, atomizador_b_on, ventilador_on, calentador_on,
-                           scd40_temperatura_c, scd40_humedad_pct, wifi_rssi_dbm, uptime_s, sustrato_c,
-                           ventilador_carga, hr_maxima_pct, t_maxima_c)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-  ).run(
-    estacionId,
-    Math.floor(ts_s),
-    estado.control.temperatura_c,
-    estado.control.humedad_pct,
-    estado.control.co2_ppm,
-    humedad?.objetivo_pct ?? null,
-    humedad?.banda_pct ?? null,
-    co2?.maximo_ppm ?? null,
-    temperatura?.objetivo_c ?? null,
-    temperatura?.banda_c ?? null,
-    estado.fallos.length,
-    actividad?.atomizador_a ?? null,
-    actividad?.atomizador_b ?? null,
-    actividad?.ventilador ?? null,
-    actividad?.calentador ?? null,
+  const medidas = medidasDe(estado);
+  const fila: Record<string, number | null> = {
+    estacion_id: estacionId,
+    ts: Math.floor(ts_s),
+    fallos: estado.fallos.length,
+    atomizador_a_on: actividad?.atomizador_a ?? null,
+    atomizador_b_on: actividad?.atomizador_b ?? null,
+    ventilador_on: actividad?.ventilador ?? null,
+    calentador_on: actividad?.calentador ?? null,
+    ventilador_carga: actividad?.ventilador_carga ?? null,
     // Con el SCD40 caído sus valores pueden ser viejos o nulos: solo se guardan si está ok.
-    scd40.ok ? scd40.temperatura_c : null,
-    scd40.ok ? scd40.humedad_pct : null,
-    estado.wifi_rssi_dbm,
-    Math.floor(estado.uptime_s),
-    // Solo si la sonda está bien: nunca su último valor.
-    temperaturaSustrato(estado),
-    actividad?.ventilador_carga ?? null,
-    maximoDe(consignas, "humedad"),
-    maximoDe(consignas, "temperatura"),
-  );
+    scd40_temperatura_c: scd40.ok ? scd40.temperatura_c : null,
+    scd40_humedad_pct: scd40.ok ? scd40.humedad_pct : null,
+    wifi_rssi_dbm: estado.wifi_rssi_dbm,
+    uptime_s: Math.floor(estado.uptime_s),
+  };
+  for (const clave of CLAVES_MEDIDAS) fila[REGISTRO_MAGNITUDES[clave].columna] = medidas[clave];
+  for (const clave of CLAVES_REGULADAS) {
+    if (!consignas) continue;
+    const limites = limitesConsigna(clave, consignas);
+    // El máximo que ventila se guarda también con su lazo apagado: sigue actuando.
+    const maximo = columnaMaximo(clave);
+    if (maximo && limites.tipo === "banda") fila[maximo] = limites.maximo;
+    // La consigna de un lazo apagado no se guarda: sin ella, las gráficas, el tiempo en consigna,
+    // los patrones y las reglas tratan ese minuto como solo informativo.
+    if (!regula(consignas, clave)) continue;
+    const valores = limites.tipo === "banda" ? [limites.objetivo, limites.banda] : [limites.maximo];
+    columnasConsigna(clave).forEach((columna, i) => (fila[columna] = valores[i]));
+  }
+  const columnas = Object.keys(fila);
+  db.prepare(`INSERT INTO lecturas (${columnas.join(", ")}) VALUES (${columnas.map(() => "?").join(", ")})`).run(...Object.values(fila));
   guardarActividadExtras(estacionId, ts_s, actividad?.extras, db);
 }
 
@@ -345,8 +338,8 @@ export function ultimasLecturasGuardadas(estacionIds: readonly number[], db: Dat
   return new Map(filas.flatMap((f) => (f.ts === null ? [] : [[Number(f.id), Number(f.ts)] as const])));
 }
 
-/** Un minuto de las tres magnitudes que se regulan (`lecturasRecientes`). */
-export type PuntoReciente = Pick<PuntoHistorico, "t" | "temperatura_c" | "humedad_pct" | "co2_ppm">;
+/** Un minuto de las magnitudes que se regulan (`lecturasRecientes`). */
+export type PuntoReciente = Pick<PuntoHistorico, "t" | ColumnaRegulada>;
 
 /**
  * Las lecturas por minuto de varias cajas en `(desde_s, hasta_s]`, por id de caja y por orden de
@@ -362,7 +355,7 @@ export function lecturasRecientes(
   if (estacionIds.length === 0) return porCaja;
   const filas = db
     .prepare(
-      `SELECT estacion_id, (ts / 60) * 60 AS t, AVG(temperatura_c) AS temperatura_c, AVG(humedad_pct) AS humedad_pct, AVG(co2_ppm) AS co2_ppm
+      `SELECT estacion_id, (ts / 60) * 60 AS t, ${COLUMNAS_REGULADAS.map((c) => `AVG(${c}) AS ${c}`).join(", ")}
          FROM lecturas
         WHERE estacion_id IN (SELECT value FROM json_each(:ids)) AND ts > :desde AND ts <= :hasta
         GROUP BY estacion_id, ts / 60
@@ -376,16 +369,10 @@ export function lecturasRecientes(
 }
 
 /** Variables con media, mínimo y máximo en `lecturas_hora`. */
-const VARIABLES_EXTREMOS = ["temperatura_c", "humedad_pct", "co2_ppm", "sustrato_c"] as const satisfies readonly CampoExtremos[];
+const VARIABLES_EXTREMOS = COLUMNAS_MEDIDAS;
 /** Variables con solo la media: consignas en uso y fracciones de actividad. */
 const VARIABLES_MEDIA = [
-  "hr_objetivo_pct",
-  "hr_banda_pct",
-  "co2_maximo_ppm",
-  "t_objetivo_c",
-  "t_banda_c",
-  "hr_maxima_pct",
-  "t_maxima_c",
+  ...COLUMNAS_CONSIGNA,
   "atomizador_a_on",
   "atomizador_b_on",
   "ventilador_on",

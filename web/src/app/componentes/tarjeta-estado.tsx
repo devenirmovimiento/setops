@@ -15,6 +15,7 @@ import { resumenManual, salidasEnManual } from "@/lib/api-estacion/manual";
 import { contextoDe, type ContextoExplicacion, ordenarSalidas, type RafagaNiebla } from "@/lib/explicacion";
 import type { PuntoHistorico } from "@/lib/historico";
 import { tendencia, type EscalaFranja } from "@/lib/medida";
+import { MEDIDAS_TARJETA, type MedidaTarjeta } from "@/lib/magnitudes";
 import { medidasDeLaCaja } from "@/lib/piezas-caja";
 import type { Magnitud } from "@/lib/portada";
 import type { Vista } from "@/lib/vista";
@@ -35,22 +36,6 @@ export function textoReinicio(diagnostico: Diagnostico | undefined): string | nu
   return `Último reinicio: ${motivo}`;
 }
 
-/** Las tres medidas principales, con lo que necesita su minigráfica. */
-export const MEDIDAS = [
-  { magnitud: "humedad", titulo: "Humedad", campo: "humedad_pct", unidad: "%", decimales: 1, decimalesMini: 0, minimoRango: 4, tono: "hr" },
-  { magnitud: "co2", titulo: "CO₂", campo: "co2_ppm", unidad: "ppm", decimales: 0, decimalesMini: 0, minimoRango: 200, tono: "co2" },
-  { magnitud: "temperatura", titulo: "Temperatura", campo: "temperatura_c", unidad: "°C", decimales: 1, decimalesMini: 1, minimoRango: 2, tono: "temp" },
-] as const satisfies readonly {
-  magnitud: Magnitud;
-  titulo: string;
-  unidad: string;
-  decimales: number;
-  decimalesMini: number;
-  minimoRango: number;
-  campo: "humedad_pct" | "co2_ppm" | "temperatura_c";
-  tono: "hr" | "co2" | "temp";
-}[];
-
 /**
  * La serie de las minigráficas: por defecto las últimas 24 h; con `cubo_s` y `periodo`, otra
  * (en «Ahora» de la estación, la última hora, minuto a minuto).
@@ -58,7 +43,7 @@ export const MEDIDAS = [
 type Historico24h = { puntos: PuntoHistorico[]; desde_s: number; hasta_s: number; cubo_s?: number; periodo?: string };
 
 /** La tendencia de una medida con la serie que ya trae la minigráfica, sin consultas nuevas. */
-function tendenciaDe(historico: Historico24h, m: (typeof MEDIDAS)[number]) {
+function tendenciaDe(historico: Historico24h, m: MedidaTarjeta) {
   return tendencia(
     historico.puntos.map((p) => ({ t: p.t, v: p[m.campo] })),
     historico.hasta_s,
@@ -66,7 +51,7 @@ function tendenciaDe(historico: Historico24h, m: (typeof MEDIDAS)[number]) {
   );
 }
 
-function MinigraficaMedida({ historico, medida: m }: { historico: Historico24h; medida: (typeof MEDIDAS)[number] }) {
+function MinigraficaMedida({ historico, medida: m }: { historico: Historico24h; medida: MedidaTarjeta }) {
   const serie = historico.puntos.map((p) => ({ t: p.t, v: p[m.campo] }));
   const texto = historico.periodo ? textoMinigrafica(serie, m.unidad, m.decimalesMini, historico.periodo) : null;
   return (
@@ -131,7 +116,7 @@ export function MedidasPrincipales({
 }) {
   const { control } = estado;
   const fuera = fueraDeServicio(estado);
-  const medidas = medidasDeLaCaja(MEDIDAS, estado);
+  const medidas = medidasDeLaCaja(MEDIDAS_TARJETA, estado);
   return (
     <GrupoMedidas columnas={medidas.length === 2 ? 2 : 3} tamano={tamano} data-medidas>
       {medidas.map((m) => (

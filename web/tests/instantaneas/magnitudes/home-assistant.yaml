@@ -1,0 +1,242 @@
+# Paquete de Home Assistant para SetOps, generado en /sistema/integraciones.
+# Guárdalo como packages/setops.yaml junto a configuration.yaml (docs/api-web.md).
+# El token va en secrets.yaml: setops_api: "Bearer <el valor de SETOPS_API_TOKEN>"
+# Las entidades se identifican por la MAC de cada estación: renombrar una caja en la web
+# no crea entidades nuevas.
+
+rest:
+  # Estación «caja1» (02:1F:EC:00:A8:FF)
+  - resource: "http://setops.lan:3000/api/v1/estaciones/1"
+    scan_interval: 30
+    timeout: 10
+    headers:
+      Authorization: !secret setops_api
+    sensor:
+      - name: "caja1 temperatura"
+        unique_id: setops_021fec00a8ff_temperatura
+        value_template: "{{ value_json.control.temperatura_c }}"
+        availability: "{{ value_json.conexion == 'conectada' and value_json.control.temperatura_c is not none }}"
+        unit_of_measurement: "°C"
+        device_class: temperature
+        state_class: measurement
+      - name: "caja1 humedad"
+        unique_id: setops_021fec00a8ff_humedad
+        value_template: "{{ value_json.control.humedad_pct }}"
+        availability: "{{ value_json.conexion == 'conectada' and value_json.control.humedad_pct is not none }}"
+        unit_of_measurement: "%"
+        device_class: humidity
+        state_class: measurement
+      - name: "caja1 CO2"
+        unique_id: setops_021fec00a8ff_co2
+        value_template: "{{ value_json.control.co2_ppm }}"
+        availability: "{{ value_json.conexion == 'conectada' and value_json.control.co2_ppm is not none }}"
+        unit_of_measurement: "ppm"
+        device_class: carbon_dioxide
+        state_class: measurement
+      - name: "caja1 VPD"
+        unique_id: setops_021fec00a8ff_vpd
+        value_template: "{{ value_json.control.vpd_kpa }}"
+        availability: "{{ value_json.conexion == 'conectada' and value_json.control.vpd_kpa is not none }}"
+        unit_of_measurement: "kPa"
+        device_class: pressure
+        state_class: measurement
+      - name: "caja1 punto de rocío"
+        unique_id: setops_021fec00a8ff_punto_rocio
+        value_template: "{{ value_json.control.punto_rocio_c }}"
+        availability: "{{ value_json.conexion == 'conectada' and value_json.control.punto_rocio_c is not none }}"
+        unit_of_measurement: "°C"
+        device_class: temperature
+        state_class: measurement
+      - name: "caja1 temperatura del sustrato"
+        unique_id: setops_021fec00a8ff_sustrato
+        value_template: "{{ value_json.sustrato.temperatura_c }}"
+        availability: "{{ value_json.conexion == 'conectada' and value_json.sustrato is not none and value_json.sustrato.temperatura_c is not none }}"
+        unit_of_measurement: "°C"
+        device_class: temperature
+        state_class: measurement
+      - name: "caja1 alertas activas"
+        unique_id: setops_021fec00a8ff_alertas
+        value_template: "{{ value_json.alertas_activas | count }}"
+        state_class: measurement
+      - name: "caja1 cultivo"
+        unique_id: setops_021fec00a8ff_cultivo
+        value_template: "{{ value_json.cultivo.nombre if value_json.cultivo else 'Sin cultivo' }}"
+      - name: "caja1 fase"
+        unique_id: setops_021fec00a8ff_fase
+        value_template: "{{ value_json.cultivo.fase.nombre if value_json.cultivo else 'Sin cultivo' }}"
+      - name: "caja1 día del cultivo"
+        unique_id: setops_021fec00a8ff_dia_cultivo
+        value_template: "{{ value_json.cultivo.dia }}"
+        availability: "{{ value_json.cultivo is not none }}"
+        unit_of_measurement: "d"
+        device_class: duration
+      - name: "caja1 próximo cambio de fase"
+        unique_id: setops_021fec00a8ff_proximo_cambio_fase
+        value_template: "{{ value_json.cultivo.siguiente_fase.cuando }}"
+        availability: "{{ value_json.cultivo is not none and value_json.cultivo.siguiente_fase is not none }}"
+        device_class: timestamp
+    binary_sensor:
+      - name: "caja1 conectada"
+        unique_id: setops_021fec00a8ff_conectada
+        value_template: "{{ value_json.conexion == 'conectada' }}"
+        device_class: connectivity
+      - name: "caja1 atomizador A"
+        unique_id: setops_021fec00a8ff_atomizador_a
+        value_template: "{{ value_json.actuadores.atomizador_a.encendido }}"
+        availability: "{{ value_json.conexion == 'conectada' and value_json.actuadores.atomizador_a is defined }}"
+        device_class: running
+      - name: "caja1 atomizador B"
+        unique_id: setops_021fec00a8ff_atomizador_b
+        value_template: "{{ value_json.actuadores.atomizador_b.encendido }}"
+        availability: "{{ value_json.conexion == 'conectada' and value_json.actuadores.atomizador_b is defined }}"
+        device_class: running
+      - name: "caja1 ventilador"
+        unique_id: setops_021fec00a8ff_ventilador
+        value_template: "{{ value_json.actuadores.ventilador.encendido }}"
+        availability: "{{ value_json.conexion == 'conectada' and value_json.actuadores.ventilador is defined }}"
+        device_class: running
+      - name: "caja1 calentador"
+        unique_id: setops_021fec00a8ff_calentador
+        value_template: "{{ value_json.actuadores.calentador.encendido }}"
+        availability: "{{ value_json.conexion == 'conectada' and value_json.actuadores.calentador is defined }}"
+        device_class: running
+  # Estación «caja2» (02:52:06:1E:4E:CD)
+  - resource: "http://setops.lan:3000/api/v1/estaciones/2"
+    scan_interval: 30
+    timeout: 10
+    headers:
+      Authorization: !secret setops_api
+    sensor:
+      - name: "caja2 temperatura"
+        unique_id: setops_0252061e4ecd_temperatura
+        value_template: "{{ value_json.control.temperatura_c }}"
+        availability: "{{ value_json.conexion == 'conectada' and value_json.control.temperatura_c is not none }}"
+        unit_of_measurement: "°C"
+        device_class: temperature
+        state_class: measurement
+      - name: "caja2 humedad"
+        unique_id: setops_0252061e4ecd_humedad
+        value_template: "{{ value_json.control.humedad_pct }}"
+        availability: "{{ value_json.conexion == 'conectada' and value_json.control.humedad_pct is not none }}"
+        unit_of_measurement: "%"
+        device_class: humidity
+        state_class: measurement
+      - name: "caja2 VPD"
+        unique_id: setops_0252061e4ecd_vpd
+        value_template: "{{ value_json.control.vpd_kpa }}"
+        availability: "{{ value_json.conexion == 'conectada' and value_json.control.vpd_kpa is not none }}"
+        unit_of_measurement: "kPa"
+        device_class: pressure
+        state_class: measurement
+      - name: "caja2 punto de rocío"
+        unique_id: setops_0252061e4ecd_punto_rocio
+        value_template: "{{ value_json.control.punto_rocio_c }}"
+        availability: "{{ value_json.conexion == 'conectada' and value_json.control.punto_rocio_c is not none }}"
+        unit_of_measurement: "°C"
+        device_class: temperature
+        state_class: measurement
+      - name: "caja2 alertas activas"
+        unique_id: setops_0252061e4ecd_alertas
+        value_template: "{{ value_json.alertas_activas | count }}"
+        state_class: measurement
+      - name: "caja2 cultivo"
+        unique_id: setops_0252061e4ecd_cultivo
+        value_template: "{{ value_json.cultivo.nombre if value_json.cultivo else 'Sin cultivo' }}"
+      - name: "caja2 fase"
+        unique_id: setops_0252061e4ecd_fase
+        value_template: "{{ value_json.cultivo.fase.nombre if value_json.cultivo else 'Sin cultivo' }}"
+      - name: "caja2 día del cultivo"
+        unique_id: setops_0252061e4ecd_dia_cultivo
+        value_template: "{{ value_json.cultivo.dia }}"
+        availability: "{{ value_json.cultivo is not none }}"
+        unit_of_measurement: "d"
+        device_class: duration
+      - name: "caja2 próximo cambio de fase"
+        unique_id: setops_0252061e4ecd_proximo_cambio_fase
+        value_template: "{{ value_json.cultivo.siguiente_fase.cuando }}"
+        availability: "{{ value_json.cultivo is not none and value_json.cultivo.siguiente_fase is not none }}"
+        device_class: timestamp
+    binary_sensor:
+      - name: "caja2 conectada"
+        unique_id: setops_0252061e4ecd_conectada
+        value_template: "{{ value_json.conexion == 'conectada' }}"
+        device_class: connectivity
+      - name: "caja2 atomizador A"
+        unique_id: setops_0252061e4ecd_atomizador_a
+        value_template: "{{ value_json.actuadores.atomizador_a.encendido }}"
+        availability: "{{ value_json.conexion == 'conectada' and value_json.actuadores.atomizador_a is defined }}"
+        device_class: running
+      - name: "caja2 atomizador B"
+        unique_id: setops_0252061e4ecd_atomizador_b
+        value_template: "{{ value_json.actuadores.atomizador_b.encendido }}"
+        availability: "{{ value_json.conexion == 'conectada' and value_json.actuadores.atomizador_b is defined }}"
+        device_class: running
+      - name: "caja2 ventilador"
+        unique_id: setops_0252061e4ecd_ventilador
+        value_template: "{{ value_json.actuadores.ventilador.encendido }}"
+        availability: "{{ value_json.conexion == 'conectada' and value_json.actuadores.ventilador is defined }}"
+        device_class: running
+      - name: "caja2 calentador"
+        unique_id: setops_0252061e4ecd_calentador
+        value_template: "{{ value_json.actuadores.calentador.encendido }}"
+        availability: "{{ value_json.conexion == 'conectada' and value_json.actuadores.calentador is defined }}"
+        device_class: running
+  # General: /api/v1/resumen
+  - resource: "http://setops.lan:3000/api/v1/resumen"
+    scan_interval: 60
+    timeout: 10
+    headers:
+      Authorization: !secret setops_api
+    sensor:
+      - name: "SetOps cajas conectadas"
+        unique_id: setops_cajas_conectadas
+        value_template: "{{ value_json.estaciones.conectadas }}"
+        state_class: measurement
+      - name: "SetOps tareas vencidas"
+        unique_id: setops_tareas_vencidas
+        value_template: "{{ value_json.tareas.vencidas }}"
+        state_class: measurement
+      - name: "SetOps tareas para hoy"
+        unique_id: setops_tareas_hoy
+        value_template: "{{ value_json.tareas.hoy }}"
+        state_class: measurement
+      - name: "SetOps cultivos en curso"
+        unique_id: setops_cultivos_en_curso
+        value_template: "{{ value_json.cultivos_en_curso }}"
+        state_class: measurement
+      - name: "SetOps próximo cambio de fase"
+        unique_id: setops_proximo_cambio_fase
+        value_template: "{{ value_json.proximo_cambio_fase.cuando }}"
+        availability: "{{ value_json.proximo_cambio_fase is not none }}"
+        device_class: timestamp
+  # General: /api/v1/alertas
+  - resource: "http://setops.lan:3000/api/v1/alertas"
+    scan_interval: 60
+    timeout: 10
+    headers:
+      Authorization: !secret setops_api
+    sensor:
+      - name: "SetOps alertas activas"
+        unique_id: setops_alertas_activas
+        value_template: "{{ value_json.resumen.activas }}"
+        state_class: measurement
+        json_attributes:
+          - alertas
+    binary_sensor:
+      - name: "SetOps alerta grave"
+        unique_id: setops_alerta_grave
+        value_template: "{{ value_json.resumen.graves > 0 }}"
+        device_class: problem
+  # General: /api/v1/tareas
+  - resource: "http://setops.lan:3000/api/v1/tareas"
+    scan_interval: 60
+    timeout: 10
+    headers:
+      Authorization: !secret setops_api
+    sensor:
+      - name: "SetOps tareas pendientes"
+        unique_id: setops_tareas_pendientes
+        value_template: "{{ value_json.resumen.pendientes }}"
+        state_class: measurement
+        json_attributes:
+          - tareas

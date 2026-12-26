@@ -2,13 +2,15 @@
 // frente a su consigna y la serie reducida de las minigráficas. Separado de los
 // componentes para poder probarlo.
 
-import { maximoDe, regula } from "./api-estacion/consignas";
+import { regula } from "./api-estacion/consignas";
 import type { Consignas } from "./api-estacion/tipos";
 import type { PuntoSerie } from "./grafica";
+import { REGISTRO_MAGNITUDES, limitesConsigna, type ClaveRegulada } from "./magnitudes";
 
 export type FrenteConsigna = "en consigna" | "por debajo" | "por encima";
 
-export type Magnitud = "humedad" | "co2" | "temperatura";
+/** Las que tienen consigna (src/lib/magnitudes.ts). */
+export type Magnitud = ClaveRegulada;
 
 /**
  * Dónde está un valor respecto a su consigna: HR y temperatura frente a la franja
@@ -22,16 +24,14 @@ export function frenteConsigna(
   consignas: Consignas | null | undefined,
 ): FrenteConsigna | null {
   if (valor === null || !consignas) return null;
+  const limites = limitesConsigna(magnitud, consignas);
   if (!regula(consignas, magnitud)) {
     // Con el lazo apagado solo cuenta el máximo que ventila, si lo tiene, como en el CO₂.
-    const maximo = magnitud === "co2" ? null : maximoDe(consignas, magnitud);
+    const maximo = limites.tipo === "banda" ? limites.maximo : null;
     return maximo === null ? null : valor > maximo ? "por encima" : "en consigna";
   }
-  if (magnitud === "co2") return valor > consignas.co2.maximo_ppm ? "por encima" : "en consigna";
-  const { objetivo, banda } =
-    magnitud === "humedad"
-      ? { objetivo: consignas.humedad.objetivo_pct, banda: consignas.humedad.banda_pct }
-      : { objetivo: consignas.temperatura.objetivo_c, banda: consignas.temperatura.banda_c };
+  if (limites.tipo === "maximo") return valor > limites.maximo ? "por encima" : "en consigna";
+  const { objetivo, banda } = limites;
   if (valor < objetivo - banda) return "por debajo";
   if (valor > objetivo + banda) return "por encima";
   return "en consigna";
@@ -47,17 +47,14 @@ function num(v: number): string {
  */
 export function objetivoMedida(magnitud: Magnitud, consignas: Consignas | null | undefined): string | null {
   if (!consignas) return null;
-  if (magnitud === "co2") return regula(consignas, "co2") ? `máx. ${num(consignas.co2.maximo_ppm)} ppm` : "sin límite";
-  const unidad = magnitud === "humedad" ? "%" : "°C";
-  const maximo = maximoDe(consignas, magnitud);
-  const textoMaximo = maximo === null ? "" : `máx. ${num(maximo)} ${unidad}`;
+  const limites = limitesConsigna(magnitud, consignas);
+  const { unidad } = REGISTRO_MAGNITUDES[magnitud];
+  const regulada = regula(consignas, magnitud);
+  if (limites.tipo === "maximo") return regulada ? `máx. ${num(limites.maximo)} ${unidad}` : "sin límite";
+  const textoMaximo = limites.maximo === null ? "" : `máx. ${num(limites.maximo)} ${unidad}`;
   // Con su lazo apagado y sin máximo, la medida es solo informativa.
-  if (!regula(consignas, magnitud)) return textoMaximo || "sin regular";
-  const { objetivo, banda } =
-    magnitud === "humedad"
-      ? { objetivo: consignas.humedad.objetivo_pct, banda: consignas.humedad.banda_pct }
-      : { objetivo: consignas.temperatura.objetivo_c, banda: consignas.temperatura.banda_c };
-  return `objetivo ${num(objetivo)} ± ${num(banda)} ${unidad}${textoMaximo ? ` · ${textoMaximo}` : ""}`;
+  if (!regulada) return textoMaximo || "sin regular";
+  return `objetivo ${num(limites.objetivo)} ± ${num(limites.banda)} ${unidad}${textoMaximo ? ` · ${textoMaximo}` : ""}`;
 }
 
 function cuenta(n: number, singular: string, plural: string): string {

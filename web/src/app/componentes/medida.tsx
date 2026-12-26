@@ -19,6 +19,7 @@ import {
   type EstadoMedida,
   type Tendencia,
 } from "@/lib/medida";
+import { esClaveRegulada } from "@/lib/magnitudes";
 import { objetivoMedida, type Magnitud } from "@/lib/portada";
 import { ValorVivo } from "./valor-vivo";
 
@@ -27,8 +28,6 @@ export type TamanoMedida = "compacta" | "normal" | "enorme";
 
 /** Las magnitudes con color propio (`--serie-*`); las demás van en tinta. */
 export type MagnitudMedida = Magnitud | "vpd" | (string & {});
-
-const MAGNITUDES_CON_CONSIGNA: readonly string[] = ["humedad", "co2", "temperatura"];
 
 function cifra(valor: number | null, decimales: number, conSigno = false): string {
   if (valor === null || !Number.isFinite(valor)) return "—";
@@ -187,7 +186,7 @@ export function Medida({
   /** Hacia dónde va, comparada con media hora antes (`tendencia` de src/lib/medida.ts); sin ella, nada. */
   tendencia?: Tendencia | null;
 }) {
-  const conConsigna = MAGNITUDES_CON_CONSIGNA.includes(magnitud);
+  const conConsigna = esClaveRegulada(magnitud);
   const m = magnitud as Magnitud;
   const leido = valor !== null && Number.isFinite(valor) ? valor : null;
   const estado = conConsigna ? estadoMedida(m, leido, consignas) : leido === null ? "sin datos" : null;

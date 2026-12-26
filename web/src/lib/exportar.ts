@@ -8,6 +8,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { db as dbCompartida } from "./db";
 import { buscarEstacion } from "./estaciones";
 import { primeraLecturaGuardada, rangoRecortado } from "./historico";
+import { COLUMNAS_CSV_MAGNITUDES } from "./magnitudes";
 import { desfase, instanteLocal, partesLocales, zonaHoraria } from "./zona-horaria";
 
 /** Días que se exportan si no se piden fechas. */
@@ -16,16 +17,13 @@ export const DIAS_POR_DEFECTO = 30;
 /** Filas que se leen de la base en cada trozo de la respuesta. */
 const FILAS_POR_PAGINA = 1_000;
 
-/** Columnas de `lecturas` que se exportan, en orden (todas salvo `id` y `estacion_id`). */
-export const COLUMNAS_CSV = [
-  "temperatura_c",
-  "humedad_pct",
-  "co2_ppm",
-  "hr_objetivo_pct",
-  "hr_banda_pct",
-  "co2_maximo_ppm",
-  "t_objetivo_c",
-  "t_banda_c",
+/**
+ * Columnas de `lecturas` que se exportan, en orden (todas salvo `id`, `estacion_id` y
+ * `ventilador_carga`). Las de las magnitudes salen de su registro (src/lib/magnitudes.ts); las
+ * que se añadieron después, al final, para no mover las de quien ya lee el CSV por posición.
+ */
+export const COLUMNAS_CSV: readonly string[] = [
+  ...COLUMNAS_CSV_MAGNITUDES.primeras,
   "fallos",
   "atomizador_a_on",
   "atomizador_b_on",
@@ -37,13 +35,8 @@ export const COLUMNAS_CSV = [
   "uptime_s",
   // Vacío en las lecturas normales; `placa` en las recuperadas del historial de la estación.
   "origen",
-  // Sonda del sustrato; vacío si la caja no la lleva o no estaba bien. Al final, para no
-  // mover las columnas de quien ya lee el CSV por posición.
-  "sustrato_c",
-  // Los máximos que ventilan; vacíos si la caja no tiene.
-  "hr_maxima_pct",
-  "t_maxima_c",
-] as const;
+  ...COLUMNAS_CSV_MAGNITUDES.ultimas,
+];
 
 export const CABECERA_CSV = ["fecha_hora", ...COLUMNAS_CSV].join(",");
 
@@ -172,7 +165,7 @@ export function nombreParaArchivo(nombre: string, id: number): string {
   return limpio || `estacion-${id}`;
 }
 
-type FilaLectura = { id: number; ts: number } & Record<(typeof COLUMNAS_CSV)[number], unknown>;
+type FilaLectura = { id: number; ts: number } & Record<string, unknown>;
 
 /**
  * Cuerpo del CSV como flujo: la cabecera y luego las lecturas de `[desde_s, hasta_s)`

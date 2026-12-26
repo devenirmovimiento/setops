@@ -44,6 +44,7 @@ import {
 } from "@/lib/grafica";
 import { puntoMaximo } from "@/lib/explorador";
 import type { PuntoHistorico } from "@/lib/historico";
+import type { ColumnaConsigna, ColumnaMaximo, ColumnaMedida, ColumnaRegulada } from "@/lib/magnitudes";
 import { MarcoGrafica } from "./marco-grafica";
 import {
   BandaConsigna,
@@ -61,12 +62,10 @@ import {
 } from "./primitivas-grafica";
 import { Explicacion } from "./compartidos";
 
-type CampoValor = "humedad_pct" | "co2_ppm" | "temperatura_c";
-
 export type Consigna =
   /** `maximo`: el que ventila, aparte de la banda (humedad y temperatura). */
-  | { tipo: "banda"; objetivo: keyof PuntoHistorico; banda: keyof PuntoHistorico; maximo?: "hr_maxima_pct" | "t_maxima_c" }
-  | { tipo: "maximo"; maximo: keyof PuntoHistorico }
+  | { tipo: "banda"; objetivo: ColumnaConsigna; banda: ColumnaConsigna; maximo?: ColumnaMaximo }
+  | { tipo: "maximo"; maximo: ColumnaConsigna }
   /** Magnitud sin consigna propia (el VPD): solo la serie. */
   | { tipo: "ninguna" };
 
@@ -89,7 +88,7 @@ export interface ActuadorFranja {
  * Qué se dibuja: un campo del histórico, o una serie ya calculada con un `id` propio (para
  * el id del resumen en texto, que tiene que ser único en la página).
  */
-type Datos = { campo: CampoValor; serie?: never; id?: never } | { campo?: never; serie: PuntoSerie[]; id: string };
+type Datos = { campo: ColumnaRegulada; serie?: never; id?: never } | { campo?: never; serie: PuntoSerie[]; id: string };
 
 type Props = Datos & {
   titulo: string;
@@ -124,7 +123,7 @@ type Props = Datos & {
    * («Sustrato») y el de la serie principal («Aire»). Sin ningún dato en el periodo (la
    * caja no lleva esa sonda) no sale ni la línea ni la leyenda.
    */
-  segunda?: { campo: "sustrato_c"; nombre: string; nombrePrincipal: string };
+  segunda?: { campo: Exclude<ColumnaMedida, ColumnaRegulada>; nombre: string; nombrePrincipal: string };
   /** Va sola en su sección: en una pantalla ancha llena la fila con un dibujo panorámico. */
   sola?: boolean;
   /** Grupo del cursor compartido: las gráficas apiladas de la sección marcan el mismo instante. */

@@ -8,11 +8,24 @@
 // Solo para el servidor: mira el estado en memoria del recolector (src/lib/piezas-estacion.ts).
 
 import type { DatabaseSync } from "node:sqlite";
+import { definicion, llevaMagnitud, type ClaveMagnitud } from "./magnitudes";
 import { piezasDeEstacion } from "./piezas-estacion";
+import { recolector } from "./recolector";
 
 /** ¿Se enseña el CO₂ de la estación en un periodo? `hayDatos`: si el periodo tiene algún dato de CO₂. */
 export function estacionConCo2(estacionId: number, hayDatos: boolean, db?: DatabaseSync): boolean {
   return hayDatos || piezasDeEstacion(estacionId, db).co2;
+}
+
+/**
+ * Lo mismo de cualquier magnitud (src/lib/magnitudes.ts): no se enseña si la caja no lleva su
+ * sensor y no hay datos de cuando lo llevara.
+ */
+export function estacionConMagnitud(estacionId: number, clave: ClaveMagnitud, hayDatos: boolean, db?: DatabaseSync): boolean {
+  if (hayDatos) return true;
+  // El SCD40 se sabe también por la composición guardada, sin estado en memoria.
+  if (definicion(clave).sensor?.id === "scd40") return estacionConCo2(estacionId, false, db);
+  return llevaMagnitud(recolector().vivo(estacionId)?.estado, clave);
 }
 
 /** Lo mínimo de unas `EstadisticasIntervalo` que mira `conCo2`. */
