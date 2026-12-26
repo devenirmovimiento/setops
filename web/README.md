@@ -138,7 +138,7 @@ quitan de las fases el perfil propio que se borra.
 **Papelera** (`src/lib/papelera.ts`, `/sistema/papelera`, una pestaña de «Sistema»). Lo que
 se puede recuperar no se borra al momento ni pregunta antes: las **tareas**, las
 **anotaciones del diario** (con sus fotos), los **cambios de fase que se cancelan** y las
-**especies propias** desde la web se marcan con la columna `borrada_en` (segundos Unix; migraciones 25 y 54) y dejan de
+**especies propias** desde la web se marcan con la columna `borrada_en` (segundos Unix; migraciones 25 y 55) y dejan de
 contar en todas partes: listas, totales cosechados, rendimiento, marcas de las gráficas,
 fase del cultivo, informe semanal, búsqueda, exportaciones CSV y la API de lectura. Al
 borrar sale abajo un aviso («Tarea borrada. Deshacer») durante 8 segundos (ver «Aviso
@@ -1423,6 +1423,11 @@ Con las 30 cajas del escenario, a 1440 × 900 y a 390 × 844 la franja y lo prim
 ven sin desplazarse (`tests/e2e/muchas-cajas.e2e.ts`); medidas y capturas en
 [`docs/interfaz/muchas-cajas.md`](../docs/interfaz/muchas-cajas.md).
 
+Pintarlo cuesta las mismas consultas SQL con 2 cajas que con 30: cada dato se lee para todas a la
+vez (`cultivosEnCursoPorCaja`, `lineasDeTiempo`, `lecturasRecientes`, `estadosMantenimiento`…).
+Algo nuevo que haga falta por caja o por cultivo se lee igual, no dentro del bucle:
+`tests/consultas-inicio.test.ts` falla si el número crece con las cajas.
+
 **Primeros pasos** (`src/lib/primeros-pasos.ts`, `componentes/primeros-pasos.tsx`): con la web
 recién instalada, arriba del panel sale una lista de siete pasos, cada uno «Hecho» o
 «Pendiente» según los datos reales y con su botón a donde se hace: dar de alta una estación
@@ -2035,7 +2040,10 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   **En vivo.** Con JavaScript, el indicador abre además un flujo de eventos del servidor
   (`GET /api/eventos`, `text/event-stream`, solo con sesión) y deja de pedir la página por
   tiempo: la pide (`router.refresh()`) cuando el servidor avisa de algo que afecta a lo
-  que se ve, como mucho una vez cada 5 s, y no pide nada si no hay nada nuevo. Avisan el
+  que se ve, como mucho una vez cada 5 s, y no pide nada si no hay nada nuevo. Con más de ocho
+  cajas (`CAJAS_LECTURAS_AGRUPADAS`), el inicio y `/estaciones` juntan las lecturas nuevas y se
+  piden por ellas cada 30 s (también en el refresco periódico); lo demás, una alerta o una caja
+  que se cae, sigue a los 5 s. El indicador dice «En vivo (lecturas cada 30 s)». Avisan el
   recolector (cada lectura nueva de una caja, un cambio de conexión), el motor de alertas
   (salta o se resuelve una), el registro de una estación y lo que cambia otra pestaña (una
   tarea, una anotación, un cambio de fase, algo recuperado de la papelera). Los avisos son
@@ -2329,8 +2337,12 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   siguen dando datos. Las gráficas de 24 h, 7 y 30 días y el CSV leen las lecturas por
   minuto: con menos de 30 días de retención esas gráficas se cortan donde empieza lo
   que queda. Un valor que no sea un número entero de días (1 o más) se avisa en el
-  registro al arrancar y no borra nada. Cada lectura por minuto ocupa unos 100 bytes:
-  un año de una estación son unos 50 MB. Cada pasada diaria termina con un
+  registro al arrancar y no borra nada. Cada lectura por minuto ocupa unos 175 bytes
+  con su índice: un año de una estación son unos 90 MB. Con más de ocho cajas y sin esta variable,
+  «Sistema» (en «Copia») avisa de cuánto va a crecer la base y recomienda la retención más larga
+  de 365, 180 o 90 días con la que las lecturas por minuto no pasen de 1 GB
+  (`src/lib/tamano-base.ts`); solo lo dice, no borra nada. Borrar no encoge el archivo: SQLite
+  reutiliza el hueco. Cada pasada diaria termina con un
   `PRAGMA optimize`, que pone al día las estadísticas de los índices que lo necesitan.
 - **Accesibilidad**: enlace «Saltar al contenido», foco visible (sobre un botón relleno, el
   anillo sepia lleva además una línea interior del color del texto del botón,
@@ -3694,6 +3706,14 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   caída, sí se anota su reconexión cuando vuelve). Las actualizaciones de firmware desde
   el panel se anotan con su resultado (ver «Actualizar el firmware»). Al quitar una estación se borran sus
   eventos con ella; la baja queda solo en el registro del servidor.
+
+**Con muchas cajas** (`src/lib/turnos-sondeo.ts`): se sondean ocho a la vez como mucho
+(`SONDEOS_A_LA_VEZ`), también las que se piden al abrir una página. Con más de ocho, los sondeos se
+reparten por el primer 60 % de cada periodo, cada caja siempre a la misma altura; en la primera
+vuelta van seguidos. Las que fallaron en su último sondeo ocupan como mucho cuatro turnos
+(`SONDEOS_LENTOS_A_LA_VEZ`), para que las caídas no retrasen a las demás, y las alertas se evalúan
+al acabar el periodo aunque queden caídas en la cola. Una página espera 4 s como mucho a una caja
+de la que aún no se sabe nada, y la pinta «comprobando».
 
 Para desactivar el sondeo periódico: `SETOPS_RECOLECTOR=no` (las páginas siguen
 preguntando a las estaciones al abrirse, pero el histórico solo crece mientras alguien
@@ -5163,6 +5183,7 @@ vuelve a crear; las demás estaciones no se tocan. Mejor usarla con una base apa
 | `src/lib/estaciones.ts` | Alta, listado y baja de estaciones |
 | `src/lib/descubrimiento.ts` | Descubrimiento por mDNS |
 | `src/lib/recolector.ts` | Sondeo de las estaciones, estado en vivo, desconexión y avisos |
+| `src/lib/turnos-sondeo.ts` | Cuántas estaciones se sondean a la vez y su reparto por el periodo |
 | `src/lib/historico.ts` | Lecturas por minuto y resúmenes por hora: guardarlos y leerlos agregados por rango, y la caché del panel |
 | `src/lib/ajustes-en-cache.ts` | Ajustes de la instalación del panel, guardados un minuto por estación para no pedirlos a la placa en cada refresco |
 | `src/lib/clave-caja.ts`, `src/lib/api-estacion/clave.ts` | La contraseña de la caja: si la tiene (caché de un minuto de su `/api/info`), y cambiarla o quitarla con `PUT /api/clave` poniendo al día lo que la web guarda de ella |
@@ -5171,6 +5192,7 @@ vuelve a crear; las demás estaciones no se tocan. Mejor usarla con una base apa
 | `src/lib/relleno-historial.ts` | Relleno de los huecos del histórico con el historial que guarda la estación (`/api/historial`) |
 | `src/lib/arranques.ts` | Eventos de los arranques de la placa que la web no había anotado (`/api/registro`) |
 | `src/lib/mantenimiento-historico.ts` | Relleno de los resúmenes por hora al arrancar, retención (`SETOPS_RETENCION_DIAS`) y purga diaria de la papelera |
+| `src/lib/tamano-base.ts` | Cuánto va a crecer la base y qué retención recomendar |
 | `src/lib/glosario.ts`, `src/lib/primeros-pasos.ts`, `src/lib/novedades.ts`, `src/app/referencia/ayuda/`, `src/app/referencia/novedades/` | Ayuda: el glosario y «cómo se hace» (una sola fuente para el «?» y `/referencia/ayuda`), los primeros pasos de la portada y las novedades del CHANGELOG con su aviso tras actualizar |
 | `src/lib/version-disponible.ts`, `src/lib/firmware-release.ts`, `src/lib/actualizacion-web.ts`, `src/app/sistema/seccion-version.tsx`, `src/app/sistema/acciones-version.ts`, `src/app/componentes/aviso-version.tsx`, `src/app/componentes/version-web.tsx` | Versiones nuevas: la comprobación diaria en GitHub (`SETOPS_BUSCAR_VERSIONES`), su aviso, la pestaña «Versión» de Sistema (`src/app/sistema/version/`), la descarga verificada del firmware de la release y la petición al actualizador con la copia previa |
 | `../actualizador/`, `../instalacion/`, `../instalar.sh`, `../scripts/actualizar.sh`, `docker/restaurar.sh` | Actualizador (Node sin dependencias + Compose), instalación de referencia, instalador, actualización de un clon con Node, y la restauración de la copia dentro de la imagen (`setops-restaurar`) |

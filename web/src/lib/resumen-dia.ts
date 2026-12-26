@@ -16,14 +16,15 @@
 // basarse no tiene margen.
 //
 // Las funciones `componer…` y `cuenta…` son puras (los tests las prueban sin base); las de
-// `datos…` leen la base. Lo caro (las fichas de rendimiento y el ritmo del depósito) va con
-// una caché de un minuto: el panel se repinta cada 5 s.
+// `datos…` leen la base, siempre de todas las cajas a la vez. Lo caro va en caché, porque el panel
+// se repinta cada pocos segundos: las fichas de rendimiento, un minuto; lo fuera de consigna, cinco;
+// el ritmo del depósito, diez.
 
 import type { DatabaseSync } from "node:sqlite";
 import { db as dbCompartida } from "./db";
 import { formatoFecha } from "./fechas";
-import { sqlFraccionAnadidas, tieneSalidasAnadidas } from "./historico";
-import { estadoMantenimientoEnCache } from "./mantenimiento";
+import { estacionesConAnadidas, sqlFraccionAnadidas } from "./historico";
+import { estadosMantenimientoEnCache } from "./mantenimiento";
 import { fichasRendimiento, proximasOleadas, type EstimacionOleada } from "./tablero-rendimiento";
 import { inicioDelDia, sumarDias } from "./tareas";
 import { instanteLocal, partesLocales } from "./zona-horaria";
@@ -196,7 +197,8 @@ const CONDICION: Record<`${VariableFuera}-${SentidoFuera}`, string | null> = {
 /**
  * Los minutos de cada caja fuera de consigna en las últimas 24 h, con la consigna guardada
  * en cada lectura (como el tiempo en consigna de src/lib/estadisticas.ts). Solo las
- * combinaciones con algún minuto fuera.
+ * combinaciones con algún minuto fuera. Con una sola consulta para todas las cajas; recorre un día
+ * de lecturas por minuto de cada una, así que el panel usa `fueraDeConsignaEnCache`.
  */
 export function fueraDeConsigna(
   estaciones: readonly { id: number; nombre: string }[],
@@ -207,23 +209,27 @@ export function fueraDeConsigna(
   const noche = ventanaNoche(ahora_s, zona);
   const claves = (Object.keys(CONDICION) as (keyof typeof CONDICION)[]).filter((k) => CONDICION[k] !== null);
   const consulta = db.prepare(
-    `SELECT ${claves
+    `SELECT estacion_id, ${claves
       .map(
         (k, i) =>
           `COALESCE(SUM(CASE WHEN ${CONDICION[k]} THEN 1 ELSE 0 END), 0) AS t${i},
            COALESCE(SUM(CASE WHEN ts >= :noche_desde AND ts < :noche_hasta AND ${CONDICION[k]} THEN 1 ELSE 0 END), 0) AS n${i}`,
       )
       .join(",\n")}
-       FROM lecturas WHERE estacion_id = :estacion AND ts >= :desde AND ts < :hasta`,
+       FROM lecturas WHERE estacion_id IN (SELECT value FROM json_each(:ids)) AND ts >= :desde AND ts < :hasta
+      GROUP BY estacion_id`,
   );
+  const filas = consulta.all({
+    ids: JSON.stringify(estaciones.map((e) => e.id)),
+    desde: ahora_s - DIA_S,
+    hasta: ahora_s + 1,
+    noche_desde: noche.desde_s,
+    noche_hasta: noche.hasta_s,
+  }) as Record<string, number>[];
+  const porCaja = new Map(filas.map((f) => [Number(f.estacion_id), f]));
   return estaciones.flatMap((e) => {
-    const f = consulta.get({
-      estacion: e.id,
-      desde: ahora_s - DIA_S,
-      hasta: ahora_s + 1,
-      noche_desde: noche.desde_s,
-      noche_hasta: noche.hasta_s,
-    }) as Record<string, number>;
+    const f = porCaja.get(e.id);
+    if (!f) return [];
     return claves.flatMap((k, i): FueraDeConsigna[] => {
       const minutos = Number(f[`t${i}`]);
       if (minutos === 0) return [];
@@ -231,6 +237,23 @@ export function fueraDeConsigna(
       return [{ estacion_id: e.id, nombre: e.nombre, variable, sentido, minutos, minutos_noche: Number(f[`n${i}`]) }];
     });
   });
+}
+
+/**
+ * `fueraDeConsigna` con caché de cinco minutos: con 50 cajas son unas 72 000 filas, y el resumen
+ * redondea a la media hora. `lecturas_hora` no vale para esto: guarda la media de la hora, no
+ * cuántos de sus minutos estuvieron fuera de la banda.
+ */
+export function fueraDeConsignaEnCache(
+  estaciones: readonly { id: number; nombre: string }[],
+  ahora_s: number,
+  zona: string,
+  db: DatabaseSync = dbCompartida(),
+): FueraDeConsigna[] {
+  const clave = `${zona}|${estaciones.map((e) => e.id).join()}`;
+  const nombres = new Map(estaciones.map((e) => [e.id, e.nombre]));
+  return enCache((global_.__setopsCacheFuera ??= new WeakMap()), db, "fuera", clave, ahora_s * 1000, () => fueraDeConsigna(estaciones, ahora_s, zona, db), CACHE_FUERA_MS)
+    .map((f) => ({ ...f, nombre: nombres.get(f.estacion_id) ?? f.nombre }));
 }
 
 /** Lo que necesita el resumen del día, leído de la base. `alertas`, las activas que ya tiene el panel. */
@@ -254,7 +277,7 @@ export function datosResumenDia(
     tareas: { hoy: Number(t.hoy), vencidas: Number(t.vencidas) },
     fases: fases.filter((f) => f.cuando < hasta),
     alertas,
-    fuera: fueraDeConsigna(estaciones, ahora_s, zona, db),
+    fuera: fueraDeConsignaEnCache(estaciones, ahora_s, zona, db),
   };
 }
 
@@ -321,19 +344,34 @@ export function cuentaDeposito(
  * de cada minuto, también los añadidos con función `humedad`. `null` sin ningún día con dato.
  */
 export function ritmoDeposito(estacionId: number, ahora_s: number, db: DatabaseSync = dbCompartida()): RitmoDeposito | null {
-  const conAnadidas = tieneSalidasAnadidas(estacionId, "humedad", db);
+  return ritmosDeposito([estacionId], ahora_s, db).get(estacionId)!;
+}
+
+/** `ritmoDeposito` de varias cajas, por id, con una sola consulta. Todas están en el mapa. */
+export function ritmosDeposito(estacionIds: readonly number[], ahora_s: number, db: DatabaseSync = dbCompartida()): Map<number, RitmoDeposito | null> {
+  if (estacionIds.length === 0) return new Map();
+  const conAnadidas = estacionesConAnadidas(estacionIds, "humedad", db).size > 0;
   const anadida = conAnadidas ? `, COALESCE(${sqlFraccionAnadidas("humedad")}, 0)` : "";
   const filas = db
     .prepare(
-      `SELECT CAST((:hasta - ts) / ${DIA_S} AS INTEGER) AS dia,
+      `SELECT estacion_id, CAST((:hasta - ts) / ${DIA_S} AS INTEGER) AS dia,
               SUM(MAX(COALESCE(atomizador_a_on, 0), COALESCE(atomizador_b_on, 0)${anadida})) AS gasto,
               COUNT(*) AS minutos
          FROM lecturas
-        WHERE estacion_id = :estacion AND ts > :desde AND ts <= :hasta
+        WHERE estacion_id IN (SELECT value FROM json_each(:ids)) AND ts > :desde AND ts <= :hasta
           AND (atomizador_a_on IS NOT NULL OR atomizador_b_on IS NOT NULL)
-        GROUP BY dia`,
+        GROUP BY estacion_id, dia`,
     )
-    .all({ estacion: estacionId, desde: ahora_s - DIAS_RITMO * DIA_S, hasta: ahora_s }) as { gasto: number; minutos: number }[];
+    .all({ ids: JSON.stringify(estacionIds), desde: ahora_s - DIAS_RITMO * DIA_S, hasta: ahora_s }) as unknown as (DiaDeGasto & { estacion_id: number })[];
+  return new Map(estacionIds.map((id) => [id, ritmoDeDias(filas.filter((f) => Number(f.estacion_id) === id))]));
+}
+
+interface DiaDeGasto {
+  gasto: number;
+  minutos: number;
+}
+
+function ritmoDeDias(filas: readonly DiaDeGasto[]): RitmoDeposito | null {
   const dias = filas.filter((f) => Number(f.minutos) >= MINIMO_HORAS_DIA * 60);
   if (dias.length === 0) return null;
   const alDia = dias.map((f) => (Number(f.gasto) / Number(f.minutos)) * 24);
@@ -345,31 +383,56 @@ export function ritmoDeposito(estacionId: number, ahora_s: number, db: DatabaseS
 // Por base de datos: los tests abren varias y repiten ids.
 type Cache<T> = WeakMap<DatabaseSync, Map<string, { en: number; version: string; valor: T }>>;
 const global_ = globalThis as unknown as {
-  __setopsCacheRitmo?: Cache<RitmoDeposito | null>;
+  __setopsCacheRitmo?: Cache<Map<number, RitmoDeposito | null>>;
+  __setopsCacheFuera?: Cache<FueraDeConsigna[]>;
   __setopsCacheOleadas?: Cache<Map<number, EstimacionOleada>>;
 };
 const CACHE_MS = 60_000;
+const CACHE_FUERA_MS = 5 * 60_000;
+/** El ritmo es la media de una semana: diez minutos más o menos no lo mueven. */
+const CACHE_RITMO_MS = 10 * 60_000;
 
-/** Lo de `clave`, si se calculó hace menos de un minuto y con la misma `version` de los datos. */
-function enCache<T>(caches: Cache<T>, db: DatabaseSync, clave: string, version: string, ahora_ms: number, calcular: () => T): T {
+/** Lo de `clave`, si se calculó hace menos de `duracion_ms` (un minuto) y con la misma `version` de los datos. */
+function enCache<T>(caches: Cache<T>, db: DatabaseSync, clave: string, version: string, ahora_ms: number, calcular: () => T, duracion_ms = CACHE_MS): T {
   let cache = caches.get(db);
   if (!cache) caches.set(db, (cache = new Map()));
   const g = cache.get(clave);
-  if (g && g.version === version && ahora_ms >= g.en && ahora_ms - g.en < CACHE_MS) return g.valor;
+  if (g && g.version === version && ahora_ms >= g.en && ahora_ms - g.en < duracion_ms) return g.valor;
   const valor = calcular();
   cache.set(clave, { en: ahora_ms, version, valor });
   return valor;
 }
 
-/** La cuenta atrás del depósito de una caja, con su ritmo en caché de un minuto. */
+/** La cuenta atrás del depósito de una caja, con su ritmo en caché. */
 export function datosDeposito(estacionId: number, ahora_s: number, db: DatabaseSync = dbCompartida()): CuentaDeposito {
-  const m = estadoMantenimientoEnCache(estacionId, { db, ahora: ahora_s * 1000 }).find((e) => e.tipo === "deposito");
-  if (!m || m.umbral === null) return { tipo: "sin-capacidad" };
-  if (m.ultimo === null) return { tipo: "sin-relleno", capacidad_h: m.umbral };
-  const ritmo = enCache((global_.__setopsCacheRitmo ??= new WeakMap()), db, String(estacionId), "", ahora_s * 1000, () =>
-    ritmoDeposito(estacionId, ahora_s, db),
+  return datosDepositos([estacionId], ahora_s, db).get(estacionId)!;
+}
+
+/** `datosDeposito` de varias cajas, por id, con las mismas consultas sean dos o cincuenta. Todas están en el mapa. */
+export function datosDepositos(estacionIds: readonly number[], ahora_s: number, db: DatabaseSync = dbCompartida()): Map<number, CuentaDeposito> {
+  const estados = estadosMantenimientoEnCache(estacionIds, { db, ahora: ahora_s * 1000, tipos: ["deposito"] });
+  const conCuenta = estacionIds.filter((id) => {
+    const m = estados.get(id)![0];
+    return m && m.umbral !== null && m.ultimo !== null;
+  });
+  const ritmos = enCache(
+    (global_.__setopsCacheRitmo ??= new WeakMap()),
+    db,
+    // Una entrada por grupo de cajas: el panel pregunta por todas y la ficha de una, solo por ella.
+    conCuenta.length === 1 ? String(conCuenta[0]) : "varias",
+    conCuenta.join(),
+    ahora_s * 1000,
+    () => ritmosDeposito(conCuenta, ahora_s, db),
+    CACHE_RITMO_MS,
   );
-  return cuentaDeposito({ capacidad_h: m.umbral, ultimo_relleno: m.ultimo.fecha, gastado_h: m.uso }, ritmo);
+  return new Map(
+    estacionIds.map((id): [number, CuentaDeposito] => {
+      const m = estados.get(id)![0];
+      if (!m || m.umbral === null) return [id, { tipo: "sin-capacidad" }];
+      if (m.ultimo === null) return [id, { tipo: "sin-relleno", capacidad_h: m.umbral }];
+      return [id, cuentaDeposito({ capacidad_h: m.umbral, ultimo_relleno: m.ultimo.fecha, gastado_h: m.uso }, ritmos.get(id) ?? null)];
+    }),
+  );
 }
 
 // ------------------------------------------------------------ próxima oleada

@@ -55,9 +55,10 @@ export function textoRevision(revision: number): string {
   return `v${Math.floor(revision / 100)}.${revision % 100}`;
 }
 
-/** Bytes en la unidad que mejor se lee: «4 MB», «182 kB», «512 B». */
+/** Bytes en la unidad que mejor se lee: «2,8 GB», «4 MB», «182 kB», «512 B». */
 export function textoBytes(bytes: number): string {
   const n = (v: number) => v.toLocaleString("es-ES", { maximumFractionDigits: 1 });
+  if (bytes >= 1024 ** 3) return `${n(bytes / 1024 ** 3)} GB`;
   if (bytes >= 1024 * 1024) return `${n(bytes / (1024 * 1024))} MB`;
   if (bytes >= 1024) return `${n(bytes / 1024)} kB`;
   return `${bytes} B`;

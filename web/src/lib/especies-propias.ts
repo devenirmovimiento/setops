@@ -5,7 +5,7 @@
 //
 // Cada receta guarda la clave de su especie (`recetas.especie`): `girgola` o `propia-<id>`.
 // Mientras una especie está en la papelera sus recetas la conservan (se ven sin especie) y
-// vuelven con ella; al borrarla del todo se quedan sin ninguna (disparador de la migración 54).
+// vuelven con ella; al borrarla del todo se quedan sin ninguna (disparador de la migración 55).
 // Los cultivos guardan el nombre como texto: cambiarlo aquí no toca los que ya empezaron.
 
 import type { DatabaseSync } from "node:sqlite";

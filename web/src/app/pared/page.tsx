@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
-import { alertasPendientes } from "@/lib/alertas";
+import { alertasPendientes, alertasPorCaja } from "@/lib/alertas";
 import { depositoSinAgua, fueraDeServicio, type Consignas, type EstadoEstacion } from "@/lib/api-estacion/tipos";
-import { cultivosEnCurso, diasTranscurridos, type CultivoConTotales } from "@/lib/cultivos";
+import { cultivosEnCursoPorCaja, diasTranscurridos, type CultivoConTotales } from "@/lib/cultivos";
 import { listarEstaciones, type Estacion } from "@/lib/estaciones";
 import { progresoFase, proximosPasos } from "@/lib/panel-cultivos";
 import { medidasDeLaCaja } from "@/lib/piezas-caja";
@@ -13,8 +13,7 @@ import {
 } from "@/lib/pared";
 import { contextoDe, ordenarSalidas } from "@/lib/explicacion";
 import type { Magnitud } from "@/lib/portada";
-import { listarProgramaciones } from "@/lib/programaciones";
-import { lineaDeTiempo, recetaPorNombre } from "@/lib/recetas";
+import { lineasDeTiempo, type LineaDeTiempo } from "@/lib/recetas";
 import { recolector, type Conexion } from "@/lib/recolector";
 import { inicioDelDia, tareasPendientes } from "@/lib/tareas";
 import { zonaHoraria } from "@/lib/zona-horaria";
@@ -59,6 +58,8 @@ interface DatosCaja {
   estado: EstadoEstacion | null;
   consignas: Consignas | null;
   cultivos: CultivoConTotales[];
+  /** La línea de tiempo del cultivo que manda. */
+  linea: LineaDeTiempo | null;
 }
 
 /**
@@ -107,7 +108,7 @@ function Salidas({ estado, consignas }: { estado: EstadoEstacion; consignas: Con
 }
 
 /** El cultivo que manda en la caja (fase, día y avance) y los nombres de los demás. */
-function Cultivo({ cultivos, ahora_s, zona }: { cultivos: CultivoConTotales[]; ahora_s: number; zona: string }) {
+function Cultivo({ cultivos, linea, ahora_s, zona }: { cultivos: CultivoConTotales[]; linea: LineaDeTiempo | null; ahora_s: number; zona: string }) {
   const [manda, ...otros] = cultivos;
   if (!manda) {
     return (
@@ -116,7 +117,6 @@ function Cultivo({ cultivos, ahora_s, zona }: { cultivos: CultivoConTotales[]; a
       </div>
     );
   }
-  const linea = lineaDeTiempo(listarProgramaciones(manda.id), ahora_s, zona, recetaPorNombre(manda.receta));
   const fase = linea?.actual ?? null;
   const avance = fase ? progresoFase(fase.dia, fase.de) : null;
   return (
@@ -174,7 +174,7 @@ function ColumnaCaja({ caja, ahora_s, zona }: { caja: DatosCaja; ahora_s: number
           {conexion === "comprobando" ? "Esperando la primera lectura…" : "La estación no responde: no hay datos de ahora."}
         </p>
       )}
-      <Cultivo cultivos={caja.cultivos} ahora_s={ahora_s} zona={zona} />
+      <Cultivo cultivos={caja.cultivos} linea={caja.linea} ahora_s={ahora_s} zona={zona} />
     </Tarjeta>
   );
 }
@@ -228,12 +228,17 @@ export default async function Pared({
   const ahora = horaDeLosDatos(instantaneas);
   const ahora_s = Math.floor(ahora / 1000);
 
+  const enCurso = cultivosEnCursoPorCaja();
+  const mandan = estaciones.flatMap((e) => enCurso.get(e.id)?.slice(0, 1) ?? []);
+  const lineas = lineasDeTiempo(mandan, ahora_s, zona);
+  const porCaja = alertasPorCaja(alertas);
   const cajas: DatosCaja[] = instantaneas.map((i) => ({
     estacion: i.estacion,
     conexion: i.conexion,
     estado: i.vivo.estado,
     consignas: i.vivo.consignas,
-    cultivos: cultivosEnCurso(i.estacion.id),
+    cultivos: enCurso.get(i.estacion.id) ?? [],
+    linea: lineas.get(enCurso.get(i.estacion.id)?.[0]?.id ?? 0) ?? null,
   }));
   const urgencias = urgenciasPared(
     instantaneas.map((i) => {
@@ -244,7 +249,7 @@ export default async function Pared({
         conexion: i.conexion,
         // «No responde desde hace 3 min», sin el detalle técnico del error, que no se lee de lejos.
         desconexion: i.avisos.find((a) => a.tipo === "desconectada")?.mensaje.replace(/ \(.*\)$/, "") ?? null,
-        alertas: alertas.filter((a) => a.estacion_id === i.estacion.id),
+        alertas: porCaja.get(i.estacion.id) ?? [],
         sinAgua: depositoSinAgua(estado),
         fueraDeServicio: estado ? fueraDeServicio(estado) : false,
         pausa_s: estado?.pausa?.activa ? estado.pausa.restante_s : null,

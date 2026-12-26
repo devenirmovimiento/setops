@@ -32,8 +32,8 @@ import type { DatabaseSync } from "node:sqlite";
 import { db as dbCompartida } from "./db";
 import { anotarEvento } from "./eventos";
 import type { PiezasCaja } from "./piezas-caja";
-import { piezasDeEstacion } from "./piezas-estacion";
-import { HORA_S, inicioHora, sqlFraccionAnadidas, sqlMinutosAnadidasHora, tieneSalidasAnadidas } from "./historico";
+import { piezasDeEstaciones } from "./piezas-estacion";
+import { HORA_S, estacionesConAnadidas, inicioHora, sqlFraccionAnadidas, sqlMinutosAnadidasHora } from "./historico";
 
 export type TipoMantenimiento = "deposito" | "filtro" | "discos" | "calibracion_co2" | "limpieza";
 
@@ -126,6 +126,12 @@ export function duracionDeposito(estacionId: number, db: DatabaseSync = dbCompar
   return f?.deposito_horas ?? null;
 }
 
+/** Las estaciones con lo que aguanta su depósito puesto (`duracionDeposito`), con una sola consulta. */
+export function estacionesConDeposito(db: DatabaseSync = dbCompartida()): Set<number> {
+  const filas = db.prepare("SELECT id FROM estaciones WHERE deposito_horas IS NOT NULL").all() as { id: number }[];
+  return new Set(filas.map((f) => Number(f.id)));
+}
+
 /** Valor máximo que se acepta para lo que aguanta el depósito. */
 export const DEPOSITO_HORAS_MAXIMO = 10_000;
 
@@ -179,79 +185,138 @@ export function horasDeActuador(
   hasta_s: number,
   db: DatabaseSync = dbCompartida(),
 ): number {
-  if (hasta_s <= desde_s) return 0;
-  // Por función: cualquier atomizador (humedad) o cualquier ventilador de renovación, también
-  // los añadidos, el más usado de cada minuto o de cada hora. Sin añadidos de esa función, solo
-  // las columnas de los de siempre.
-  const funcion = actuador === "atomizador" ? "humedad" : "extraccion";
-  const conAnadidas = tieneSalidasAnadidas(estacionId, funcion, db);
-  const anadidaMinuto = conAnadidas ? `, COALESCE(${sqlFraccionAnadidas(funcion)}, 0)` : "";
-  const anadidaHora = conAnadidas ? `, COALESCE(${sqlMinutosAnadidasHora(funcion)}, 0)` : "";
-  const minuto =
-    actuador === "atomizador"
-      ? `MAX(COALESCE(atomizador_a_on, 0), COALESCE(atomizador_b_on, 0)${anadidaMinuto})`
-      : conAnadidas
-        ? `MAX(COALESCE(ventilador_on, 0)${anadidaMinuto})`
-        : "COALESCE(ventilador_on, 0)";
-  const hora =
-    actuador === "atomizador"
-      ? `MAX(COALESCE(atomizador_a_on_media * atomizador_a_on_n, 0), COALESCE(atomizador_b_on_media * atomizador_b_on_n, 0)${anadidaHora})`
-      : conAnadidas
-        ? `MAX(COALESCE(ventilador_on_media * ventilador_on_n, 0)${anadidaHora})`
-        : "COALESCE(ventilador_on_media * ventilador_on_n, 0)";
-  const sumaEntre = db.prepare(`SELECT COALESCE(SUM(${minuto}), 0) AS m FROM lecturas WHERE estacion_id = ? AND ts >= ? AND ts < ?`);
-  // Lo mismo de una hora entera ya resumida con su actividad (migración 42): sus minutos con
-  // algún atomizador, o los del ventilador. No con ventiladores de renovación añadidos: el
-  // mayor de cada minuto no se guarda por hora.
-  const deHoraResumida =
-    actuador === "atomizador" ? "atomizador_alguno_min" : conAnadidas ? null : "COALESCE(ventilador_on_media * ventilador_on_n, 0)";
-  const sumaMinutos = (desde: number) => {
-    const fin = Math.floor(hasta_s) + 1;
-    if (deHoraResumida === null) return (sumaEntre.get(estacionId, desde, fin) as { m: number }).m;
-    // Las horas enteras resumidas, de su resumen; lo demás (los bordes y lo que aún no se ha
-    // resumido), de sus minutos.
-    const horas = db
-      .prepare(
-        `SELECT hora, ${deHoraResumida} AS m FROM lecturas_hora
-          WHERE estacion_id = ? AND hora >= ? AND hora + ${HORA_S} <= ? AND atomizador_a_encendidos IS NOT NULL ORDER BY hora`,
-      )
-      .all(estacionId, desde, fin) as { hora: number; m: number | null }[];
-    let total = 0;
-    let cursor = desde;
-    for (const h of horas) {
-      const hora = Number(h.hora);
-      if (hora > cursor) total += (sumaEntre.get(estacionId, cursor, hora) as { m: number }).m;
-      total += Number(h.m ?? 0);
-      cursor = hora + HORA_S;
+  return horasDeActuadores([{ estacion_id: estacionId, actuador, desde_s }], hasta_s, db)[0];
+}
+
+/** Un tramo de uso que sumar: de qué caja, de qué actuador y desde cuándo. */
+export interface TramoDeUso {
+  estacion_id: number;
+  actuador: "atomizador" | "ventilador";
+  desde_s: number;
+}
+
+/**
+ * `horasDeActuador` de varios tramos, todos hasta `hasta_s`, en el mismo orden. Las consultas
+ * son las mismas sean de dos cajas o de cincuenta: cada una lleva todos los tramos (en JSON).
+ */
+export function horasDeActuadores(tramos: readonly TramoDeUso[], hasta_s: number, db: DatabaseSync = dbCompartida()): number[] {
+  const minutos = tramos.map(() => 0);
+  const vivos = tramos.map((t, i) => ({ ...t, i })).filter((t) => hasta_s > t.desde_s);
+  if (vivos.length === 0) return minutos;
+  const fin = Math.floor(hasta_s) + 1;
+  const ids = JSON.stringify([...new Set(vivos.map((t) => t.estacion_id))]);
+  // La retención borra desde lo más antiguo: desde la primera fila por minuto que queda, las
+  // lecturas están enteras. Y si la hora de esa primera fila ya está resumida.
+  const primeras = new Map(
+    (
+      db
+        .prepare(
+          `SELECT id, primera, EXISTS (SELECT 1 FROM lecturas_hora WHERE estacion_id = id AND hora = (primera / ${HORA_S}) * ${HORA_S}) AS resumida
+             FROM (SELECT value AS id, (SELECT MIN(ts) FROM lecturas WHERE estacion_id = value) AS primera FROM json_each(?))`,
+        )
+        .all(ids) as { id: number; primera: number | null; resumida: number }[]
+    ).map((f) => [Number(f.id), { primera: f.primera === null ? null : Number(f.primera), resumida: Number(f.resumida) === 1 }]),
+  );
+  const sumar = (filas: unknown[]) => {
+    for (const f of filas as { i: number; m: number | null }[]) minutos[Number(f.i)] += Number(f.m ?? 0);
+  };
+
+  for (const actuador of ["atomizador", "ventilador"] as const) {
+    const suyos = vivos.filter((t) => t.actuador === actuador);
+    if (suyos.length === 0) continue;
+    // Por función: cualquier atomizador (humedad) o cualquier ventilador de renovación, también
+    // los añadidos, el más usado de cada minuto o de cada hora. Sin añadidos de esa función en
+    // ninguna de las cajas, solo las columnas de los de siempre.
+    const funcion = actuador === "atomizador" ? "humedad" : "extraccion";
+    const conAnadidas = estacionesConAnadidas(suyos.map((t) => t.estacion_id), funcion, db);
+    const anadidaMinuto = conAnadidas.size > 0 ? `, COALESCE(${sqlFraccionAnadidas(funcion, "MAX", "l")}, 0)` : "";
+    const anadidaHora = conAnadidas.size > 0 ? `, COALESCE(${sqlMinutosAnadidasHora(funcion, "MAX", "h")}, 0)` : "";
+    const minuto =
+      actuador === "atomizador"
+        ? `MAX(COALESCE(l.atomizador_a_on, 0), COALESCE(l.atomizador_b_on, 0)${anadidaMinuto})`
+        : `MAX(COALESCE(l.ventilador_on, 0), 0${anadidaMinuto})`;
+    const hora =
+      actuador === "atomizador"
+        ? `MAX(COALESCE(h.atomizador_a_on_media * h.atomizador_a_on_n, 0), COALESCE(h.atomizador_b_on_media * h.atomizador_b_on_n, 0)${anadidaHora})`
+        : `MAX(COALESCE(h.ventilador_on_media * h.ventilador_on_n, 0), 0${anadidaHora})`;
+    // Lo mismo de una hora entera ya resumida con su actividad (migración 42): sus minutos con
+    // algún atomizador, o los del ventilador.
+    const horaResumida = actuador === "atomizador" ? "h.atomizador_alguno_min" : "h.ventilador_on_media * h.ventilador_on_n";
+
+    // Antes de `corte`, de las horas resumidas; desde `corte`, de las filas por minuto. Si la
+    // hora de la primera fila ya está resumida, cuenta entera por su resumen.
+    const antiguos: [i: number, estacion: number, desde: number, corte: number][] = [];
+    const recientes: { i: number; estacion: number; desde: number }[] = [];
+    for (const t of suyos) {
+      const { primera, resumida } = primeras.get(t.estacion_id)!;
+      if (primera !== null && t.desde_s >= primera) {
+        recientes.push({ i: t.i, estacion: t.estacion_id, desde: t.desde_s });
+        continue;
+      }
+      const corte = primera === null ? Number.MAX_SAFE_INTEGER : inicioHora(primera) + (resumida ? HORA_S : 0);
+      antiguos.push([t.i, t.estacion_id, t.desde_s, corte]);
+      if (primera !== null) recientes.push({ i: t.i, estacion: t.estacion_id, desde: Math.max(t.desde_s, corte) });
     }
-    if (fin > cursor) total += (sumaEntre.get(estacionId, cursor, fin) as { m: number }).m;
-    return total;
-  };
+    if (antiguos.length > 0) {
+      sumar(
+        db
+          .prepare(
+            `SELECT t.value ->> 0 AS i, SUM(${hora}) AS m
+               FROM json_each(:tramos) t CROSS JOIN lecturas_hora h
+              WHERE h.estacion_id = t.value ->> 1 AND h.hora >= t.value ->> 2 AND h.hora < t.value ->> 3 AND h.hora + ${HORA_S} <= :hasta
+              GROUP BY t.key`,
+          )
+          .all({ tramos: JSON.stringify(antiguos), hasta: hasta_s + 1 }),
+      );
+    }
 
-  // La retención borra desde lo más antiguo: desde la primera fila por minuto que queda,
-  // las lecturas están enteras.
-  const { primera } = db.prepare("SELECT MIN(ts) AS primera FROM lecturas WHERE estacion_id = ?").get(estacionId) as {
-    primera: number | null;
-  };
-  if (primera !== null && desde_s >= primera) return sumaMinutos(desde_s) / 60;
-
-  // Antes de `corte`, de las horas resumidas; desde `corte`, de las filas por minuto. Si la
-  // hora de la primera fila ya está resumida, cuenta entera por su resumen.
-  let corte = primera === null ? Infinity : inicioHora(primera);
-  if (
-    primera !== null &&
-    db.prepare("SELECT 1 FROM lecturas_hora WHERE estacion_id = ? AND hora = ?").get(estacionId, corte) !== undefined
-  ) {
-    corte += HORA_S;
+    // Las horas enteras resumidas, de su resumen; lo demás (los bordes y lo que aún no se ha
+    // resumido), de sus minutos. No con ventiladores de renovación añadidos: el mayor de cada
+    // minuto no se guarda por hora.
+    const huecos: [i: number, estacion: number, desde: number, hasta: number][] = [];
+    const porHoras = recientes.filter((t) => actuador === "atomizador" || !conAnadidas.has(t.estacion));
+    const cursor = new Map(recientes.map((t) => [t.i, t.desde]));
+    const estacionDe = new Map(recientes.map((t) => [t.i, t.estacion]));
+    if (porHoras.length > 0) {
+      const resumidas = db
+        .prepare(
+          `SELECT i, SUM(m) AS m, MAX(hora) + ${HORA_S} AS hasta,
+                  json_group_array(json_array(previa, hora)) FILTER (WHERE hora > previa) AS huecos
+             FROM (SELECT t.value ->> 0 AS i, h.hora, ${horaResumida} AS m,
+                          LAG(h.hora + ${HORA_S}, 1, t.value ->> 2) OVER (PARTITION BY t.key ORDER BY h.hora) AS previa
+                     FROM json_each(:tramos) t CROSS JOIN lecturas_hora h
+                    WHERE h.estacion_id = t.value ->> 1 AND h.hora >= t.value ->> 2 AND h.hora + ${HORA_S} <= :fin
+                      AND h.atomizador_a_encendidos IS NOT NULL)
+            GROUP BY i`,
+        )
+        .all({ tramos: JSON.stringify(porHoras.map((t) => [t.i, t.estacion, t.desde])), fin }) as {
+        i: number;
+        m: number | null;
+        hasta: number;
+        huecos: string;
+      }[];
+      sumar(resumidas);
+      for (const r of resumidas) {
+        const i = Number(r.i);
+        for (const [desde, hasta] of JSON.parse(r.huecos) as [number, number][]) huecos.push([i, estacionDe.get(i)!, desde, hasta]);
+        cursor.set(i, Number(r.hasta));
+      }
+    }
+    for (const [i, desde] of cursor) if (fin > desde) huecos.push([i, estacionDe.get(i)!, desde, fin]);
+    if (huecos.length > 0) {
+      sumar(
+        db
+          .prepare(
+            `SELECT t.value ->> 0 AS i, SUM(${minuto}) AS m
+               FROM json_each(:tramos) t CROSS JOIN lecturas l
+              WHERE l.estacion_id = t.value ->> 1 AND l.ts >= t.value ->> 2 AND l.ts < t.value ->> 3
+              GROUP BY t.key`,
+          )
+          .all({ tramos: JSON.stringify(huecos) }),
+      );
+    }
   }
-  const { m: deHoras } = db
-    .prepare(
-      `SELECT COALESCE(SUM(${hora}), 0) AS m FROM lecturas_hora
-        WHERE estacion_id = ? AND hora >= ? AND hora < ? AND hora + ${HORA_S} <= ?`,
-    )
-    .get(estacionId, desde_s, Number.isFinite(corte) ? corte : Number.MAX_SAFE_INTEGER, hasta_s + 1) as { m: number };
-  const deMinutos = Number.isFinite(corte) ? sumaMinutos(Math.max(desde_s, corte)) : 0;
-  return (deHoras + deMinutos) / 60;
+  return minutos.map((m) => m / 60);
 }
 
 export interface Mantenimiento {
@@ -295,73 +360,97 @@ const PIEZA_DE: Record<TipoMantenimiento, keyof PiezasCaja | null> = {
   limpieza: null,
 };
 
-function altaDe(estacionId: number, db: DatabaseSync): number | null {
-  const f = db.prepare("SELECT creada_en FROM estaciones WHERE id = ?").get(estacionId) as
-    | { creada_en: string }
-    | undefined;
-  if (!f) return null;
-  const ms = Date.parse(f.creada_en);
-  return Number.isFinite(ms) ? Math.floor(ms / 1000) : 0;
-}
-
-/** Último mantenimiento de cada tipo de una estación. */
-function ultimosDe(estacionId: number, db: DatabaseSync): Map<TipoMantenimiento, Mantenimiento> {
-  const filas = db
-    .prepare(
-      `SELECT m.* FROM mantenimientos m
-        WHERE m.estacion_id = ? AND m.id = (
-          SELECT id FROM mantenimientos WHERE estacion_id = m.estacion_id AND tipo = m.tipo ORDER BY fecha DESC, id DESC LIMIT 1
-        )`,
-    )
-    .all(estacionId) as unknown as Mantenimiento[];
-  return new Map(filas.map((f) => [f.tipo, f]));
-}
-
 /**
  * Estado de cada tipo de mantenimiento de una estación, en el orden de
  * `TIPOS_MANTENIMIENTO` y sin los de piezas que la caja no lleva. Vacío si la estación no existe.
  */
 export function estadoMantenimiento(estacionId: number, opciones: OpcionesMantenimiento = {}): EstadoMantenimiento[] {
+  return estadosMantenimiento([estacionId], paraVarias(estacionId, opciones)).get(estacionId)!;
+}
+
+/** Lo de `OpcionesMantenimiento` para varias cajas a la vez. */
+export interface OpcionesMantenimientos extends Omit<OpcionesMantenimiento, "piezas"> {
+  /** Lo que lleva cada caja, por id; por defecto, lo que la web sabe de ellas (`piezasDeEstaciones`). */
+  piezas?: ReadonlyMap<number, PiezasCaja>;
+  /** Solo estos tipos (por defecto, todos): sumar las horas de los que no se miran no es gratis. */
+  tipos?: readonly TipoMantenimiento[];
+}
+
+function paraVarias(estacionId: number, { piezas, ...resto }: OpcionesMantenimiento): OpcionesMantenimientos {
+  return { ...resto, ...(piezas ? { piezas: new Map([[estacionId, piezas]]) } : {}) };
+}
+
+/**
+ * `estadoMantenimiento` de varias estaciones, por id, con las mismas consultas sean dos o
+ * cincuenta. Todas están en el mapa.
+ */
+export function estadosMantenimiento(estacionIds: readonly number[], opciones: OpcionesMantenimientos = {}): Map<number, EstadoMantenimiento[]> {
+  const estados = new Map<number, EstadoMantenimiento[]>(estacionIds.map((id) => [id, []]));
+  if (estacionIds.length === 0) return estados;
   const db = opciones.db ?? dbCompartida();
   const ahora_s = Math.floor((opciones.ahora ?? Date.now()) / 1000);
   const umbrales = opciones.umbrales ?? umbralesMantenimiento().umbrales;
-  const alta = altaDe(estacionId, db);
-  if (alta === null) return [];
-  const deposito = duracionDeposito(estacionId, db);
-  const ultimos = ultimosDe(estacionId, db);
-  // Recalibraciones hechas desde el panel: cuentan como calibración.
-  const calibrada = db
-    .prepare("SELECT MAX(ts) AS ts FROM eventos WHERE estacion_id = ? AND tipo = 'calibracion_co2' AND gravedad = 'info'")
-    .get(estacionId) as { ts: number | null };
+  const ids = JSON.stringify(estacionIds);
+  // El alta, el depósito y la última recalibración hecha desde el panel (cuenta como calibración).
+  const cajas = db
+    .prepare(
+      `SELECT id, creada_en, deposito_horas,
+              (SELECT MAX(ts) FROM eventos WHERE estacion_id = e.id AND tipo = 'calibracion_co2' AND gravedad = 'info') AS calibrada
+         FROM estaciones e WHERE id IN (SELECT value FROM json_each(?))`,
+    )
+    .all(ids) as { id: number; creada_en: string; deposito_horas: number | null; calibrada: number | null }[];
+  // El último mantenimiento de cada tipo de cada caja.
+  const ultimos = new Map(
+    (
+      db
+        .prepare(
+          `SELECT m.* FROM mantenimientos m
+            WHERE m.estacion_id IN (SELECT value FROM json_each(?)) AND m.id = (
+              SELECT id FROM mantenimientos WHERE estacion_id = m.estacion_id AND tipo = m.tipo ORDER BY fecha DESC, id DESC LIMIT 1
+            )`,
+        )
+        .all(ids) as unknown as Mantenimiento[]
+    ).map((m) => [`${m.estacion_id}:${m.tipo}`, m]),
+  );
+  const piezas = opciones.piezas ?? piezasDeEstaciones(estacionIds, db);
 
-  const piezas = opciones.piezas ?? piezasDeEstacion(estacionId, db);
-  const suyos = TIPOS_MANTENIMIENTO.filter(({ tipo }) => {
-    const pieza = PIEZA_DE[tipo];
-    return pieza === null || piezas[pieza];
+  const pendientes = cajas.flatMap((caja) => {
+    const id = Number(caja.id);
+    const ms = Date.parse(caja.creada_en);
+    const alta = Number.isFinite(ms) ? Math.floor(ms / 1000) : 0;
+    return TIPOS_MANTENIMIENTO.filter(({ tipo }) => {
+      const pieza = PIEZA_DE[tipo];
+      return (!opciones.tipos || opciones.tipos.includes(tipo)) && (pieza === null || piezas.get(id)![pieza]);
+    }).map((def) => {
+      const m = ultimos.get(`${id}:${def.tipo}`);
+      let ultimo: EstadoMantenimiento["ultimo"] = m ? { fecha: m.fecha, nota: m.nota, origen: "mantenimiento" } : null;
+      if (def.tipo === "calibracion_co2" && caja.calibrada !== null && (!ultimo || caja.calibrada > ultimo.fecha)) {
+        ultimo = { fecha: caja.calibrada, nota: "", origen: "calibracion" };
+      }
+      return { id, def, ultimo, desde: ultimo?.fecha ?? alta, umbral: umbralDe(def.tipo, umbrales, caja.deposito_horas) };
+    });
   });
-
-  return suyos.map((def) => {
-    const m = ultimos.get(def.tipo);
-    let ultimo: EstadoMantenimiento["ultimo"] = m ? { fecha: m.fecha, nota: m.nota, origen: "mantenimiento" } : null;
-    if (def.tipo === "calibracion_co2" && calibrada.ts !== null && (!ultimo || calibrada.ts > ultimo.fecha)) {
-      ultimo = { fecha: calibrada.ts, nota: "", origen: "calibracion" };
-    }
-    const desde = ultimo?.fecha ?? alta;
-    const uso =
-      def.unidad === "dias"
-        ? Math.max(0, ahora_s - desde) / 86_400
-        : horasDeActuador(estacionId, def.unidad === "h_atomizador" ? "atomizador" : "ventilador", desde, ahora_s, db);
-    const umbral = umbralDe(def.tipo, umbrales, deposito);
+  const conHoras = pendientes.filter((p) => p.def.unidad !== "dias");
+  const horas = horasDeActuadores(
+    conHoras.map((p) => ({ estacion_id: p.id, actuador: p.def.unidad === "h_atomizador" ? "atomizador" : "ventilador", desde_s: p.desde })),
+    ahora_s,
+    db,
+  );
+  const horasDe = new Map(conHoras.map((p, i) => [p, horas[i]]));
+  for (const p of pendientes) {
+    const { id, def, ultimo, desde, umbral } = p;
+    const uso = horasDe.get(p) ?? Math.max(0, ahora_s - desde) / 86_400;
     const falta = umbral === null ? null : umbral - uso;
-    return { ...def, ultimo, desde, uso, umbral, falta, vencido: falta !== null && falta <= 0 };
-  });
+    estados.get(id)!.push({ ...def, ultimo, desde, uso, umbral, falta, vencido: falta !== null && falta <= 0 });
+  }
+  return estados;
 }
 
 /** Cuánto vale el estado calculado para el panel, que se refresca cada 5 s. */
 export const CACHE_MANTENIMIENTO_MS = 60_000;
 
-// Por base de datos: los tests abren varias y repiten ids de estación.
-type CacheMantenimiento = WeakMap<DatabaseSync, Map<number, { en: number; clave: string; estado: EstadoMantenimiento[] }>>;
+// Por base de datos: los tests abren varias y repiten ids de estación. Dentro, por estación y tipos.
+type CacheMantenimiento = WeakMap<DatabaseSync, Map<string, { en: number; clave: string; estado: EstadoMantenimiento[] }>>;
 const global_ = globalThis as unknown as { __setopsCacheMantenimiento?: CacheMantenimiento };
 
 /**
@@ -370,27 +459,49 @@ const global_ = globalThis as unknown as { __setopsCacheMantenimiento?: CacheMan
  * depósito cambiado, una recalibración o un cambio en lo que lleva la caja la invalidan al momento.
  */
 export function estadoMantenimientoEnCache(estacionId: number, opciones: OpcionesMantenimiento = {}): EstadoMantenimiento[] {
+  return estadosMantenimientoEnCache([estacionId], paraVarias(estacionId, opciones)).get(estacionId)!;
+}
+
+/** `estadoMantenimientoEnCache` de varias estaciones, por id: las que hayan caducado se calculan juntas. */
+export function estadosMantenimientoEnCache(
+  estacionIds: readonly number[],
+  opciones: OpcionesMantenimientos = {},
+): Map<number, EstadoMantenimiento[]> {
+  if (estacionIds.length === 0) return new Map();
   const db = opciones.db ?? dbCompartida();
   const ahora = opciones.ahora ?? Date.now();
-  const piezas = opciones.piezas ?? piezasDeEstacion(estacionId, db);
-  const f = db
-    .prepare(
-      `SELECT (SELECT COALESCE(MAX(id), 0) FROM mantenimientos WHERE estacion_id = ?) AS m,
-              (SELECT COALESCE(MAX(id), 0) FROM eventos WHERE estacion_id = ? AND tipo = 'calibracion_co2') AS c,
-              (SELECT deposito_horas FROM estaciones WHERE id = ?) AS d`,
-    )
-    .get(estacionId, estacionId, estacionId) as { m: number; c: number; d: number | null };
-  const clave = `${f.m}|${f.c}|${f.d}|${JSON.stringify(opciones.umbrales ?? null)}|${JSON.stringify(piezas)}`;
+  const piezas = opciones.piezas ?? piezasDeEstaciones(estacionIds, db);
+  const tipos = opciones.tipos?.join() ?? "";
+  const versiones = new Map(
+    (
+      db
+        .prepare(
+          `SELECT value AS id,
+                  (SELECT COALESCE(MAX(id), 0) FROM mantenimientos WHERE estacion_id = value) AS m,
+                  (SELECT COALESCE(MAX(id), 0) FROM eventos WHERE estacion_id = value AND tipo = 'calibracion_co2') AS c,
+                  (SELECT deposito_horas FROM estaciones WHERE id = value) AS d
+             FROM json_each(?)`,
+        )
+        .all(JSON.stringify(estacionIds)) as { id: number; m: number; c: number; d: number | null }[]
+    ).map((f) => [Number(f.id), `${f.m}|${f.c}|${f.d}`]),
+  );
+  const claveDe = (id: number) => `${versiones.get(id)}|${JSON.stringify(opciones.umbrales ?? null)}|${JSON.stringify(piezas.get(id))}`;
   const caches = (global_.__setopsCacheMantenimiento ??= new WeakMap());
   let cache = caches.get(db);
   if (!cache) caches.set(db, (cache = new Map()));
-  const guardado = cache.get(estacionId);
-  if (guardado && guardado.clave === clave && ahora >= guardado.en && ahora - guardado.en < CACHE_MANTENIMIENTO_MS) {
-    return guardado.estado;
+  const estados = new Map<number, EstadoMantenimiento[]>();
+  const caducadas: number[] = [];
+  for (const id of estacionIds) {
+    const guardado = cache.get(`${id}:${tipos}`);
+    if (guardado && guardado.clave === claveDe(id) && ahora >= guardado.en && ahora - guardado.en < CACHE_MANTENIMIENTO_MS) {
+      estados.set(id, guardado.estado);
+    } else caducadas.push(id);
   }
-  const estado = estadoMantenimiento(estacionId, { ...opciones, db, ahora, piezas });
-  cache.set(estacionId, { en: ahora, clave, estado });
-  return estado;
+  for (const [id, estado] of estadosMantenimiento(caducadas, { ...opciones, db, ahora, piezas })) {
+    cache.set(`${id}:${tipos}`, { en: ahora, clave: claveDe(id), estado });
+    estados.set(id, estado);
+  }
+  return estados;
 }
 
 /** Unidad de un uso para los textos. */

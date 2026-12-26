@@ -5,7 +5,7 @@ import { ahoraSegundos, fechaFormulario, listarCultivos } from "@/lib/cultivos";
 import { listarEstaciones } from "@/lib/estaciones";
 import { PARAMETROS_FILTRO_CAJAS, hayFiltroCajas, leerFiltroCajas, pasaFiltroCajas, sinParametros } from "@/lib/filtro-cajas";
 import { CATEGORIAS_DEL_CULTIVO, consumosDeRecetas, listarInsumos } from "@/lib/inventario";
-import { faseDelCultivo, listarRecetas, resumenReceta } from "@/lib/recetas";
+import { fasesDeCultivos, listarRecetas, resumenReceta } from "@/lib/recetas";
 import { enlaceAsistente } from "@/lib/secciones-cultivo";
 import { SUBSECCIONES_CULTIVOS, tituloSubseccion, TITULO_CULTIVOS } from "@/lib/secciones-web";
 import { enlaceCon } from "@/lib/vista";
@@ -51,7 +51,7 @@ export default async function Cultivos({
   const zonas = listarZonas();
   const filtro = leerFiltroCajas(parametros, cajas, zonas);
   const visibles = enCurso.filter((c) => pasaFiltroCajas(filtro, c.estacion_id, [c.nombre, c.especie, c.sustrato, c.estacion_nombre]));
-  const fases = new Map(visibles.map((c) => [c.id, faseDelCultivo(c, ahora_s, zona)]));
+  const fases = fasesDeCultivos(visibles, ahora_s, zona);
   const estaciones = cajas.map((e) => ({
     id: e.id,
     nombre: e.nombre,

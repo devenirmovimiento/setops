@@ -169,7 +169,7 @@ export function CatalogoTarjetas() {
           </p>
           <div className="teselas-cajas">
             {TESELAS.map((caja) => (
-              <TeselaCaja key={caja.estacion.id} caja={caja} ahora_s={AHORA_S} zona={ZONA} parametros={{}} arrastrable={false} oleadas={new Map()} />
+              <TeselaCaja key={caja.estacion.id} caja={caja} ahora_s={AHORA_S} zona={ZONA} parametros={{}} arrastrable={false} oleadas={new Map()} lineas={new Map()} portadas={new Map()} />
             ))}
           </div>
         </Ejemplo>

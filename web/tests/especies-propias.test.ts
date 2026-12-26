@@ -169,7 +169,7 @@ describe("la especie de cada receta", () => {
   it("la migración rellena la que se deducía del perfil de fructificación", () => {
     const vieja = new DatabaseSync(":memory:");
     vieja.exec("PRAGMA foreign_keys = ON");
-    aplicarMigraciones(vieja, MIGRACIONES.filter((m) => m.id < 54));
+    aplicarMigraciones(vieja, MIGRACIONES.filter((m) => m.id < 55));
     const poner = (nombre: string, tipo: string, ...perfiles: string[]) => {
       const id = vieja.prepare("INSERT INTO recetas (nombre, descripcion, tipo) VALUES (?, '', ?)").run(nombre, tipo).lastInsertRowid;
       perfiles.forEach((p, i) => vieja.prepare("INSERT INTO receta_fases (receta_id, orden, nombre, perfil, dias) VALUES (?, ?, 'F', ?, NULL)").run(id, i, p));
@@ -180,7 +180,7 @@ describe("la especie de cada receta", () => {
     poner("Solo incubación", "seta", "predefinido:incubacion");
     poner("Perfil propio", "seta", "propio:1");
     poner("De plantas", "planta", "predefinido:girgola");
-    expect(aplicarMigraciones(vieja)).toContain(54);
+    expect(aplicarMigraciones(vieja)).toContain(55);
     const filas = vieja.prepare("SELECT nombre, especie FROM recetas").all() as { nombre: string; especie: string | null }[];
     expect(Object.fromEntries(filas.map((f) => [f.nombre, f.especie]))).toEqual({
       ...Object.fromEntries(ESPECIES.map((e) => [`De ${e.clave}`, e.clave])),

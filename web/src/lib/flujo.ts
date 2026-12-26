@@ -16,7 +16,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { buscarCultivo, diasTranscurridos, listarCultivos, type CultivoConTotales } from "./cultivos";
 import { db as dbCompartida } from "./db";
 import { listarPerfiles } from "./perfiles";
-import { listarProgramaciones, type Programacion } from "./programaciones";
+import { listarProgramaciones, programacionesDeCultivos, type Programacion } from "./programaciones";
 import {
   RecetaInvalida,
   buscarReceta,
@@ -150,9 +150,11 @@ export function flujoDeCultivos(ahora_s: number, zona: string, db: DatabaseSync 
     ]),
   );
   const sinReceta: CultivoEnFlujo[] = [];
-  for (const c of listarCultivos({}, db).filter((x) => x.fin === null)) {
+  const enCurso = listarCultivos({}, db).filter((x) => x.fin === null);
+  const programaciones = programacionesDeCultivos(enCurso.map((c) => c.id), db);
+  for (const c of enCurso) {
     const receta = recetaDelCultivo(c, recetas);
-    const linea = lineaDeTiempo(listarProgramaciones(c.id, db), ahora_s, zona, receta);
+    const linea = lineaDeTiempo(programaciones.get(c.id)!, ahora_s, zona, receta);
     const enFlujo = (conFase: boolean): CultivoEnFlujo => ({
       id: c.id,
       nombre: c.nombre,

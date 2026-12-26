@@ -13,8 +13,15 @@ publica: [docs/publicar.md](docs/publicar.md).
   editan, duplican (también las de serie) y borran, con las fases que haga falta, sus días,
   temperatura y humedad orientativos y un perfil sugerido; lo borrado se recupera de la papelera.
   Se exportan e importan en JSON y van en la copia de seguridad. Cada receta guarda ya su especie
-  en vez de deducirla del perfil: las que había la conservan (migración 54, se aplica sola). Al
+  en vez de deducirla del perfil: las que había la conservan (migración 55, se aplica sola). Al
   empezar un cultivo se ven solo las especies del tipo elegido, y «Otra» se guarda como tuya.
+- (web) **Más ligera con muchas cajas.** Con 30, el inicio hace 32 consultas a la base en vez de 324
+  y responde en 70 ms en vez de 107; el número ya no crece con las cajas, tampoco en `/estaciones`,
+  `/cultivos` y la vista de pared. Se sondean ocho cajas a la vez como mucho, repartidas por el
+  periodo, y las caídas no retrasan a las demás. Con más de ocho, el inicio y «Estaciones» recogen
+  las lecturas nuevas cada 30 s (las alertas y las desconexiones, a los 5 s de siempre). Y sin
+  `SETOPS_RETENCION_DIAS`, «Sistema» avisa de cuánto va a crecer la base y recomienda una retención,
+  sin borrar nada. La migración 54 añade tres índices y se aplica sola.
 - (web) **Avisos agrupados: una caída general es un mensaje, no treinta.** Las alertas iguales de
   varias cajas se juntan durante 75 s (`SETOPS_ALERTA_AGRUPAR_S`) y salen en un solo mensaje por
   canal, «12 cajas sin conexión: A, B, C y 9 más», con enlace al centro de alertas; lo mismo al

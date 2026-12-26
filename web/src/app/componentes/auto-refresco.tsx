@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { afecta, esperaParaRefrescar, FlujoEnVivo, type AmbitoVista, type ModoActualizacion } from "@/lib/en-vivo";
+import { afecta, esperaParaRefrescar, FlujoEnVivo, minimoEntreRefrescos, type AmbitoVista, type ModoActualizacion } from "@/lib/en-vivo";
 import { estadoRefresco, horaDe, intervaloMs, sinRespuesta } from "@/lib/refresco";
 import { Boton } from "./boton";
 import { Aviso } from "./aviso";
@@ -81,11 +81,13 @@ const RUTA_EVENTOS = "/api/eventos";
  * y, cuando llega uno que afecta a lo que se ve (`ambito`: de qué estaciones y cultivos
  * depende la página; sin él, de todo), vuelve a pedir la página (`router.refresh()`), como
  * mucho una vez cada `segundos`: una ráfaga de avisos da un refresco ahora y otro al
- * cumplirse el mínimo. Si no llega nada, no pide nada.
+ * cumplirse el mínimo. Si no llega nada, no pide nada. Con `segundosLecturas` (una página con
+ * muchas cajas, `segundosDeLecturas`), los avisos que solo dicen que hay lecturas nuevas se
+ * juntan hasta ese tiempo; cualquier otro adelanta el refresco pendiente.
  *
  * **Cada `segundos`.** Mientras el flujo no se ha abierto, si no se puede abrir o si se
  * corta (un proxy que lo almacena, una red que lo cierra), pide la página cada `segundos`,
- * como antes, y reintenta el flujo con espera creciente. docs/api.md pide no consultar
+ * (o `segundosLecturas`), y reintenta el flujo con espera creciente. docs/api.md pide no consultar
  * /api/estado más de una vez cada 5 s por estación.
  *
  * La hora que enseña es la de los datos (`datos`, el instante de la instantánea del
@@ -108,12 +110,14 @@ const RUTA_EVENTOS = "/api/eventos";
  */
 export function AutoRefresco({
   segundos,
+  segundosLecturas = segundos,
   datos,
   zona,
   ambito,
   pared = false,
 }: {
   segundos: number;
+  segundosLecturas?: number;
   datos: number;
   zona: string;
   ambito?: AmbitoVista;
@@ -153,19 +157,23 @@ export function AutoRefresco({
   // El flujo de avisos: abierto mientras la pestaña se ve y no está en pausa.
   useEffect(() => {
     if (pausado || !enVista || typeof EventSource === "undefined") return;
-    let programado: ReturnType<typeof setTimeout> | null = null;
-    const pedirLimitado = () => {
-      const espera = esperaParaRefrescar({
-        ultimo_ms: ultimaPeticion.current,
-        ahora_ms: Date.now(),
-        minimo_ms: intervaloMs(segundos),
-      });
-      if (espera === 0) void pedir();
-      else
-        programado ??= setTimeout(() => {
-          programado = null;
-          void pedir();
-        }, espera);
+    let programado: { t: ReturnType<typeof setTimeout>; a_ms: number } | null = null;
+    const pedirLimitado = (minimo_ms: number) => {
+      const ahora = Date.now();
+      const espera = esperaParaRefrescar({ ultimo_ms: ultimaPeticion.current, ahora_ms: ahora, minimo_ms });
+      // El que ya está pendiente vale, salvo que este corra más prisa.
+      if (programado && programado.a_ms <= ahora + espera) return;
+      if (programado) clearTimeout(programado.t);
+      programado = null;
+      if (espera === 0) {
+        void pedir();
+        return;
+      }
+      const t = setTimeout(() => {
+        programado = null;
+        void pedir();
+      }, espera);
+      programado = { t, a_ms: ahora + espera };
     };
     const flujo = new FlujoEnVivo({
       abrir: () => new EventSource(conRutaBase(RUTA_EVENTOS)),
@@ -174,17 +182,17 @@ export function AutoRefresco({
         return () => clearTimeout(t);
       },
       alCambio: (m) => {
-        if (afecta(m, ambitoActual.current)) pedirLimitado();
+        if (afecta(m, ambitoActual.current)) pedirLimitado(minimoEntreRefrescos(m.tipo, segundos, segundosLecturas));
       },
       alModo: setModo,
     });
     flujo.abrir();
     return () => {
       flujo.cerrar();
-      if (programado) clearTimeout(programado);
+      if (programado) clearTimeout(programado.t);
       setModo("periodico");
     };
-  }, [pedir, segundos, pausado, enVista]);
+  }, [pedir, segundos, segundosLecturas, pausado, enVista]);
 
   // El refresco periódico (sin flujo) y la vigilancia de que la web responde.
   useEffect(() => {
@@ -199,12 +207,12 @@ export function AutoRefresco({
         setSinRespuestaCon(null);
         return;
       }
-      if (ahora - ultimaPeticion.current >= intervaloMs(segundos)) void pedir();
-      const vencido = sinRespuesta({ segundos, esperandoDesde_ms: esperandoDesde.current, ahora_ms: ahora });
+      if (ahora - ultimaPeticion.current >= intervaloMs(segundosLecturas)) void pedir();
+      const vencido = sinRespuesta({ segundos: segundosLecturas, esperandoDesde_ms: esperandoDesde.current, ahora_ms: ahora });
       setSinRespuestaCon(vencido ? ultimosDatos.current : null);
     }, TIC_MS);
     return () => clearInterval(t);
-  }, [pedir, segundos, pausado, modo]);
+  }, [pedir, segundosLecturas, pausado, modo]);
 
   // Al volver a la pestaña se pide la página una vez (el flujo se reabre aparte).
   useEffect(() => {
@@ -233,6 +241,7 @@ export function AutoRefresco({
 
   const { estado, texto } = estadoRefresco({
     segundos,
+    segundosLecturas,
     pausado,
     sinRespuesta: sinRespuestaCon === datos,
     datos_ms: datos,

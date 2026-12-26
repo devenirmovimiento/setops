@@ -770,6 +770,23 @@ export function cultivosEnCurso(estacionId: number, db: DatabaseSync = dbCompart
   return filas.map(conEficiencia);
 }
 
+/**
+ * `cultivosEnCurso` de todas las cajas con una sola consulta, para las páginas que las enseñan
+ * todas: por id de caja, en el mismo orden. Una caja sin cultivos no está en el mapa.
+ */
+export function cultivosEnCursoPorCaja(db: DatabaseSync = dbCompartida()): Map<number, CultivoConTotales[]> {
+  const filas = db
+    .prepare(`${SELECT_CON_TOTALES} WHERE c.fin IS NULL ORDER BY c.estacion_id, c.manda DESC, c.inicio, c.id`)
+    .all() as unknown as Omit<CultivoConTotales, "eficiencia_pct">[];
+  const porCaja = new Map<number, CultivoConTotales[]>();
+  for (const f of filas) {
+    const lista = porCaja.get(f.estacion_id);
+    if (lista) lista.push(conEficiencia(f));
+    else porCaja.set(f.estacion_id, [conEficiencia(f)]);
+  }
+  return porCaja;
+}
+
 /** El cultivo en curso que manda en una estación (el único, si solo hay uno), con sus totales, o `null`. */
 export function cultivoEnCurso(estacionId: number, db: DatabaseSync = dbCompartida()): CultivoConTotales | null {
   return cultivosEnCurso(estacionId, db)[0] ?? null;
@@ -1000,7 +1017,33 @@ export function rendimiento(
       `SELECT ts, tipo, texto, peso_g, oleada FROM anotaciones
         WHERE cultivo_id = ? AND tipo IN ('fase', 'cosecha') AND borrada_en IS NULL ORDER BY ts, id`,
     )
-    .all(cultivoId) as unknown as Pick<Anotacion, "ts" | "tipo" | "texto" | "peso_g" | "oleada">[];
+    .all(cultivoId) as unknown as AnotacionRendimiento[];
+  return calcularRendimiento(cultivo, filas, zona, ahora_s);
+}
+
+/** Lo que `rendimiento` mira de una anotación. */
+type AnotacionRendimiento = Pick<Anotacion, "ts" | "tipo" | "texto" | "peso_g" | "oleada">;
+
+/** `rendimiento` de varios cultivos ya leídos, con una sola consulta: por id de cultivo. */
+export function rendimientos(
+  cultivos: readonly Cultivo[],
+  zona: string = zonaHoraria(),
+  db: DatabaseSync = dbCompartida(),
+  ahora_s: number = Math.floor(Date.now() / 1000),
+): Map<number, Rendimiento> {
+  const porCultivo = new Map<number, AnotacionRendimiento[]>(cultivos.map((c) => [c.id, []]));
+  const filas = db
+    .prepare(
+      `SELECT cultivo_id, ts, tipo, texto, peso_g, oleada FROM anotaciones
+        WHERE tipo IN ('fase', 'cosecha') AND borrada_en IS NULL ORDER BY cultivo_id, ts, id`,
+    )
+    .all() as unknown as (AnotacionRendimiento & { cultivo_id: number })[];
+  for (const f of filas) porCultivo.get(f.cultivo_id)?.push(f);
+  return new Map(cultivos.map((c) => [c.id, calcularRendimiento(c, porCultivo.get(c.id)!, zona, ahora_s)]));
+}
+
+/** El rendimiento de un cultivo con sus cosechas y cambios de fase, por orden de fecha. */
+function calcularRendimiento(cultivo: Cultivo, filas: readonly AnotacionRendimiento[], zona: string, ahora_s: number): Rendimiento {
   const cosechas = filas.filter((f) => f.tipo === "cosecha");
   const grupos = new Map<number | null, OleadaRendimiento>();
   for (const c of cosechas) {
