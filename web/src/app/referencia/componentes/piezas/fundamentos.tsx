@@ -220,6 +220,7 @@ export const LETRAS = [
   "letra-cifra",
   "letra-pared-texto",
   "letra-pared-titulo",
+  "letra-pared-mosaico",
   "letra-pared-cifra",
 ] as const;
 

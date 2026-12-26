@@ -5,6 +5,7 @@
 // dan siempre lo mismo.
 
 import type { DatabaseSync } from "node:sqlite";
+import { alertasPendientes } from "./alertas";
 import { textoMedida, type MedidaCosecha } from "./cosecha";
 import { buscarCultivo, type Cultivo } from "./cultivos";
 import { db as dbCompartida } from "./db";
@@ -12,11 +13,13 @@ import { listarEstaciones } from "./estaciones";
 import { tramosCultivo } from "./estadisticas";
 import {
   DIAS_MAXIMOS,
-  MAX_ESTACIONES,
+  PUNTOS_REJILLA,
   acotarMarcas,
   ajustarZoom,
+  cajasDePartida,
   leerEstado,
   magnitudDe,
+  maximoCajas,
   resolucionBanda,
   resolucionPara,
   salidaDeSerie,
@@ -24,6 +27,7 @@ import {
   type EstadoExplorador,
   type IdSerie,
   type MarcaExplorador,
+  type OrigenCajas,
   type Parametros,
   type RangoExplorador,
   type Resolucion,
@@ -52,7 +56,9 @@ export interface DatosExplorador {
   /** El estado ya resuelto: con las cajas que de verdad se ven y el rango que toca. */
   estado: EstadoExplorador & { rango: RangoExplorador };
   /** Cajas dadas de alta, para el formulario. */
-  estaciones: { id: number; nombre: string }[];
+  estaciones: { id: number; nombre: string; zona_id: number | null }[];
+  /** Si las cajas que se ven se pidieron o, si no, con qué criterio se han puesto. */
+  origen: OrigenCajas;
   /** Salidas añadidas con dato de las cajas que se ven: las que se pueden elegir como serie. */
   salidas: string[];
   cultivo: Cultivo | null;
@@ -79,6 +85,8 @@ export interface OpcionesExplorador {
   db?: DatabaseSync;
   zona?: string;
   ahora_s?: number;
+  /** Las últimas cajas elegidas en este navegador: con muchas, de donde se parte sin pedir ninguna. */
+  ultimas?: readonly number[];
 }
 
 const DIA_S = 86_400;
@@ -93,7 +101,7 @@ function resolverRango(
 ): { rango: RangoExplorador; ventana: Ventana } {
   // Un día solo es una fila de un mapa de calor y poco para una distribución: esas dos
   // vistas (src/lib/patrones.ts) empiezan en 30 días.
-  const pedido: RangoExplorador = estado.rango ?? (cultivo ? "cultivo" : estado.tipo === "lineas" ? "24h" : "30d");
+  const pedido: RangoExplorador = estado.rango ?? (cultivo ? "cultivo" : estado.tipo === "lineas" || estado.tipo === "cajas" ? "24h" : "30d");
   if (pedido === "cultivo" && cultivo) {
     // De su inicio a su cierre (o a ahora). Como poco, una hora, para que haya algo que dibujar.
     const hasta_s = Math.max(cultivo.fin ?? ahora_s, cultivo.inicio + 3_600);
@@ -240,7 +248,9 @@ export interface ExploradorResuelto {
   pedido: EstadoExplorador;
   /** El estado ya resuelto, sin las cajas (las pone quien lee los puntos). */
   estado: EstadoExplorador & { rango: RangoExplorador };
-  estaciones: { id: number; nombre: string }[];
+  estaciones: { id: number; nombre: string; zona_id: number | null }[];
+  /** Si las cajas que se ven se pidieron o, si no, con qué criterio se han puesto. */
+  origen: OrigenCajas;
   cultivo: Cultivo | null;
   rango: Ventana;
   visible: Ventana;
@@ -284,7 +294,8 @@ export function resolverExplorador(parametros: Parametros | EstadoExplorador, op
     ? (parametros as EstadoExplorador)
     : leerEstado(parametros as Parametros);
   const avisos: string[] = [];
-  const estaciones = listarEstaciones(db).map((e) => ({ id: e.id, nombre: e.nombre }));
+  const estaciones = listarEstaciones(db).map((e) => ({ id: e.id, nombre: e.nombre, zona_id: e.zona_id }));
+  const maximo = maximoCajas(pedido.tipo);
 
   let cultivo: Cultivo | null = null;
   if (pedido.cultivo !== null) {
@@ -297,6 +308,7 @@ export function resolverExplorador(parametros: Parametros | EstadoExplorador, op
 
   // Qué cajas y en qué ratos: las estancias del cultivo, o las elegidas enteras.
   let cajas: { id: number; tramos: Ventana[] }[];
+  let origen: OrigenCajas = cultivo ? "cultivo" : "elegidas";
   if (cultivo) {
     const porCaja = new Map<number, Ventana[]>();
     // Las estancias del rango entero deciden las cajas (y su trazo), para que no cambien al acercar.
@@ -306,11 +318,17 @@ export function resolverExplorador(parametros: Parametros | EstadoExplorador, op
       const hasta_s = Math.min(t.hasta_s, visible.hasta_s);
       if (hasta_s > desde_s) porCaja.get(t.estacion_id)!.push({ desde_s, hasta_s });
     }
-    cajas = [...porCaja].map(([id, tramos]) => ({ id, tramos })).slice(0, MAX_ESTACIONES);
+    cajas = [...porCaja].map(([id, tramos]) => ({ id, tramos })).slice(0, maximo);
   } else {
     const existentes = pedido.estaciones.filter((id) => estaciones.some((e) => e.id === id));
     if (existentes.length < pedido.estaciones.length) avisos.push("Alguna de las estaciones pedidas ya no existe.");
-    const ids = existentes.length > 0 ? existentes : estaciones.slice(0, MAX_ESTACIONES).map((e) => e.id);
+    let ids = existentes;
+    if (ids.length === 0) {
+      // Las graves primero. Con pocas cajas se ven todas y no hace falta mirar las alertas.
+      const alertas = estaciones.length > maximo ? alertasPendientes(undefined, ahora_s * 1000, db) : [];
+      const conAlerta = [...alertas.filter((a) => a.gravedad === "grave"), ...alertas.filter((a) => a.gravedad !== "grave")].map((a) => a.estacion_id);
+      ({ ids, origen } = cajasDePartida(estaciones.map((e) => e.id), conAlerta, opciones.ultimas ?? [], maximo));
+    }
     cajas = ids.map((id) => ({ id, tramos: [visible] }));
   }
   // Una serie `salida:<id>` vale si alguna de esas cajas tiene dato de la salida: la de una
@@ -333,6 +351,7 @@ export function resolverExplorador(parametros: Parametros | EstadoExplorador, op
       zoom,
     },
     estaciones,
+    origen,
     cultivo,
     rango,
     visible,
@@ -373,14 +392,17 @@ export function cargarExplorador(parametros: Parametros | EstadoExplorador, opci
   const duracion = visible.hasta_s - visible.desde_s;
   // Por defecto, la vista de banda: cubos más gruesos con su mínimo y su máximo. Con
   // `detalle`, la resolución más fina que cabe y solo las medias.
-  const { detalle } = resuelto.estado;
-  const elegir = (recorte: boolean) => (detalle ? resolucionPara(duracion, cajas.length, recorte) : resolucionBanda(duracion, recorte));
+  // En «Comparar cajas» las minigráficas son solo la media, con menos puntos y sin marcas.
+  const enRejilla = resuelto.estado.tipo === "cajas";
+  const detalle = resuelto.estado.detalle && !enRejilla;
+  const elegir = (recorte: boolean) =>
+    detalle ? resolucionPara(duracion, cajas.length, recorte) : resolucionBanda(duracion, recorte, enRejilla ? PUNTOS_REJILLA : undefined);
   const fina = elegir(false);
   const recortado =
     fina.fuente === "lecturas" && cajas.some((c) => c.tramos.some((t) => rangoRecortado(c.id, t.desde_s, t.hasta_s, db)));
   const resolucion = recortado ? elegir(true) : fina;
   // En cubos de un minuto el mínimo y el máximo son la lectura: no hay banda que dibujar.
-  const extremos = !detalle && resolucion.cubo_s > 60;
+  const extremos = !detalle && !enRejilla && resolucion.cubo_s > 60;
 
   const conMicelio = resuelto.estado.magnitudes.includes("micelio");
   const series: SerieEstacion[] = cajas.map((c, indice) => {
@@ -400,12 +422,13 @@ export function cargarExplorador(parametros: Parametros | EstadoExplorador, opci
     };
   });
 
-  const todas = pedido.marcas ? marcasExplorador(series, cultivo?.id ?? null, db) : [];
+  const todas = pedido.marcas && !enRejilla ? marcasExplorador(series, cultivo?.id ?? null, db) : [];
   const acotadas = acotarMarcas(todas);
 
   return {
     estado: resuelto.estado,
     estaciones,
+    origen: resuelto.origen,
     salidas: resuelto.salidas,
     cultivo,
     rango,

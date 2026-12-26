@@ -95,9 +95,11 @@
 
 /* El panel «Configurar» enseña solo lo que cuenta en el tipo marcado, y cambia en cuanto se
    marca otro, sin JavaScript: las líneas tienen el modo, las marcas, la consigna, el detalle y
-   todas las magnitudes; el mapa de calor, su color; el mapa y la distribución, cuatro
+   todas las magnitudes; «Comparar cajas», la consigna y todas las magnitudes; el mapa de calor, su color; el mapa y la distribución, cuatro
    magnitudes; la actividad, ninguna. Lo escondido se sigue enviando, y el explorador lo ignora. */
 .formulario-explorador:not(:has(input[name="tipo"][value="lineas"]:checked)) [data-solo-lineas],
+.formulario-explorador:not(:has(input[name="tipo"][value="lineas"]:checked, input[name="tipo"][value="cajas"]:checked))
+  [data-lineas-y-cajas],
 .formulario-explorador:not(:has(input[name="tipo"][value="calor"]:checked)) [data-solo-calor],
 .formulario-explorador:not(:has(input[name="tipo"][value="calor"]:checked, input[name="tipo"][value="distribucion"]:checked))
   [data-solo-patrones],

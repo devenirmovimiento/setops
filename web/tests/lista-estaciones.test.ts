@@ -33,10 +33,10 @@ describe("leerForma", () => {
 });
 
 describe("la barra de selección", () => {
-  it("compara de dos a cuatro y lleva a las gráficas de una a seis", () => {
-    const puede = (id: string) => [0, 1, 2, 4, 5, 6, 7].filter((n) => motivoAccion(accion(id), n) === null);
+  it("compara de dos a cuatro y lleva a las gráficas de una a cuarenta", () => {
+    const puede = (id: string) => [0, 1, 2, 4, 5, 6, 7, 40, 41].filter((n) => motivoAccion(accion(id), n) === null);
     expect(puede("comparar")).toEqual([2, 4]);
-    expect(puede("graficas")).toEqual([1, 2, 4, 5, 6]);
+    expect(puede("graficas")).toEqual([1, 2, 4, 5, 6, 7, 40]);
     expect(motivoAccion(accion("comparar"), 5)).toBe("Para comparar, como mucho 4.");
     expect(motivoAccion(accion("comparar"), 1)).toBe("Para comparar hacen falta al menos 2.");
   });

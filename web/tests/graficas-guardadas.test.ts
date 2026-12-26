@@ -15,6 +15,7 @@ class Redireccion extends Error {
     super(`redirect ${destino}`);
   }
 }
+vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }), headers: async () => new Headers() }));
 vi.mock("next/navigation", async (original) => ({
   ...(await original<typeof import("next/navigation")>()),
   usePathname: () => "/graficas",

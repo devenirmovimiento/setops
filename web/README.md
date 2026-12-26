@@ -809,7 +809,7 @@ estas escalas de `:root`:
 
 | Escala | Variables |
 |---|---|
-| Letra | `--letra-minima` 0.75rem (versalitas, `dt` de las medidas) · `--letra-pequena` 0.875rem (ayudas, metadatos, tablas, etiquetas) · `--letra-base` 1rem (`h3`) · `--letra-titulo` 1.5rem (`h2`, marca) · `--letra-cifra` 1.625rem (la cifra de una tesela de medida) · `--letra-grande` 1.75rem (`h1`). Son los pasos de Home Assistant (12, 14, 16, 24 y 28 px). En el móvil (hasta 40rem) los tres más grandes bajan a 1.375, 1.4375 y 1.5rem. El texto corrido va a 16 px, el del navegador. Aparte, la de la vista de pared (`--letra-pared-texto`, `--letra-pared-titulo` y `--letra-pared-cifra`, con `clamp()` que crece con la ventana): solo para `/pared` |
+| Letra | `--letra-minima` 0.75rem (versalitas, `dt` de las medidas) · `--letra-pequena` 0.875rem (ayudas, metadatos, tablas, etiquetas) · `--letra-base` 1rem (`h3`) · `--letra-titulo` 1.5rem (`h2`, marca) · `--letra-cifra` 1.625rem (la cifra de una tesela de medida) · `--letra-grande` 1.75rem (`h1`). Son los pasos de Home Assistant (12, 14, 16, 24 y 28 px). En el móvil (hasta 40rem) los tres más grandes bajan a 1.375, 1.4375 y 1.5rem. El texto corrido va a 16 px, el del navegador. Aparte, la de la vista de pared (`--letra-pared-texto`, `--letra-pared-titulo`, `--letra-pared-cifra` y `--letra-pared-mosaico`, con `clamp()` que crece con la ventana): solo para `/pared` |
 | Espaciado | `--espacio-1` 0.125rem · `--espacio-2` 0.3rem · `--espacio-3` 0.4rem · `--espacio-4` 0.6rem · `--espacio-5` 0.8rem · `--espacio-6` 1.2rem · `--espacio-7` 1.75rem · `--espacio-8` 2.5rem · `--espacio-9` 3.5rem (bloques grandes de una página). Son los apretados de la que era la densidad «compacta», la única desde que no se elige |
 | Radio | `--radio-pequeno` 3px (campos, botones, avisos) · `--radio` 6px (tarjetas, gráficas, grupos de campos) · `--radio-pildora` 999px (insignias, rangos) |
 
@@ -999,6 +999,8 @@ sus clases en las hojas de `src/app/estilos/componentes/`. No se vuelve a escrib
 | `ConIndice` (`indice-lateral.tsx`) | `.con-indice`, `.indice-lateral`, `.plegable-estrecho` | Una página de ajustes larga con su índice: fijo a la izquierda en escritorio, con un enlace al ancla de cada grupo (`entradas`) y el que se ve marcado con `aria-current` (`MarcarIndice`, con JavaScript); en el móvil no se pinta y cada grupo es una `SeccionPlegable` con `soloEstrecho`, que hace de acordeón. Sistema › Ajustes y la Configuración de una estación. |
 | `SelectorSegmentado` (`selector-segmentado.tsx`) | `.selector-segmentado` | La única forma de elegir una opción que cambia lo que se ve: el periodo del histórico, el tipo de tarea, Mes/Semana/Agenda, cómo agrupar el rendimiento, el color de un mapa de calor, el preajuste del cableado o el paso del zoom de las gráficas. Cada opción es un enlace (sin JavaScript también) y la elegida lleva `aria-current`; una opción con `href: null` sale inactiva. `desplazar={false}` cuando está a media página. Las pestañas de la cabecera son otra cosa: cambian de subsección. |
 | `SelectorZona` (`selector-zona.tsx`) | `.selector-zona-cajas` (sobre `.selector-segmentado`) | Filtrar una lista de cajas por su zona (ver «Zonas»): un `SelectorSegmentado` con «Todas», cada zona con cuántas cajas tiene y «Sin zona», que lleva a la misma página con `?zona=<id>`. Recibe la `ruta`, las `opciones` de `opcionesZona` y el `filtro` de `leerFiltroZona`; sin zonas creadas no pinta nada. |
+| `DesplegableCajas` (`desplegable-cajas.tsx`), `ListaCajasElegibles` (`lista-cajas-elegibles.tsx`) | `.desplegable-cajas-panel`, `.cajas-elegibles` | Elegir varias cajas cuando son muchas para un botón por caja (`/graficas`): las casillas por zona, con «Elegir toda la zona» y buscador, en un formulario GET. `ListaCajasElegibles` es solo la lista, para ir dentro de un formulario mayor (el panel «Configurar»). Un `popover` nativo, en `componentes/elegir-cajas.css`. |
+| `RejillaCajas` (`rejilla-cajas.tsx`) | `.rejilla-graficas`, `.mini-caja` | Comparar muchas cajas en una magnitud: una minigráfica por caja, todas a la misma escala, con su último valor, su mínimo y su máximo (`/graficas?tipo=cajas`; en el catálogo, «Gráfica de varias cajas»). |
 | `BarraFiltros` (`barra-filtros.tsx`) | `.barra-filtros` (con `.tabla-filtros`), `.barra-filtros-acciones` | La única barra con la que se filtra una lista (actividad, calendario, diario, rendimiento y toda `TablaDatos`): un formulario GET con sus campos (`Campo`, y los grupos de casillas en un `<fieldset>` con leyenda), y al final siempre «Filtrar» pequeño y secundario y, con `quitar`, «Quitar los filtros» (`data-quitar-filtro`). `ocultos` conserva lo demás de la URL. Con `plegarEnEstrecho`, en pantallas estrechas sale plegada tras «Filtros» (abierta si hay algo filtrado; `.filtros-plegables`, un `Plegable` con `.plegable-estrecho`). |
 | `BarraFiltroCajas`, `CampoZona` (`filtro-cajas.tsx`) | (la de `BarraFiltros`) | La `BarraFiltros` de las listas que juntan cosas de muchas cajas, con búsqueda, caja y zona (ver «Zonas»): recibe los `parametros` de la página, conserva los que no son suyos y quita los de `olvidar` (la página, el panel). Plegada en pantallas estrechas. `CampoZona` es solo su desplegable de zona, para la barra de otra página. |
 | `MenuAcciones`, `BotonBorrar` (`menu-acciones.tsx`) | `.menu-acciones`, `.menu-acciones-lista`, `.boton-borrar` | Las acciones de una tarjeta o fila (posponer, borrar, cancelar) tras «⋯», un `Plegable` que se abre sin JavaScript, en vez de varios enlaces sueltos. `BotonBorrar` es el único «Borrar» de lo que va a la papelera (un formulario con su `Boton` discreto, `data-borrar`); lo irreversible sigue con `BotonConfirmar`, cuyo «Borrar…» tiene el mismo aspecto (discreto y del color de peligro). |
@@ -1458,6 +1460,7 @@ con el contenido que quiera. Hoy lo usan:
 | Dónde | Parámetro | Qué abre |
 |---|---|---|
 | Panel de inicio, en cada caja («Consignas») | `?panel=consignas-<id de la estación>` | Las consignas de esa caja |
+| Panel de inicio, junto a «Vista de pared» («Enlace para una pantalla») | `?panel=pared` | El generador del enlace de la pared: zona, densidad y tema (`GeneradorPared`) |
 | Una estación, en Ahora e Histórico (botones «Consignas», «Instalación» y «Mantenimiento») | `?panel=consignas`, `instalacion`, `mantenimiento` (y, sin botón, `prueba`, `firmware`, `nombre` y `token`) | Esa sección de la otra mitad de la estación, tal cual |
 | Un cultivo en curso, sección «Caja» («Consignas de la caja») | `?panel=consignas` | Las consignas de la caja en la que está |
 
@@ -1687,8 +1690,8 @@ las tarjetas. En el móvil cada caja es una ficha compacta.
 
 Cada fila tiene su **casilla**, y la barra de debajo (`BarraSeleccion`, `seleccion-cajas.tsx`;
 pegada al borde de abajo con alguna elegida) dice cuántas hay y ofrece «Comparar» (de dos a
-cuatro, en la misma página) y «Ver en gráficas» (hasta seis, `/graficas?e=1,3`); si no se puede,
-dice por qué. Con cualquier número de cajas ofrece además las acciones de «Acciones sobre varias
+cuatro, en la misma página) y «Ver en gráficas» (hasta 40, `/graficas?e=1,3`; con más de seis se
+abren en «Comparar cajas»); si no se puede, dice por qué. Con cualquier número de cajas ofrece además las acciones de «Acciones sobre varias
 cajas» (abajo). Lo elegido se conserva al ordenar, filtrar o pasar de página. Una acción más que
 solo lleve a una página se añade a `ACCIONES_SELECCION`; una que haga algo, como `children` de la
 barra. Sin JavaScript las casillas son de un formulario que lleva a la comparación.
@@ -1954,6 +1957,9 @@ selector ni cabeceras de grupo, y `?zona=` se ignora).
   pasa un filtro por caja ni por zona. `/actividad`, `/calendario` y su iCal llevan la zona junto a
   sus otros filtros (`CampoZona`). Con una sola caja no sale el campo de caja y, sin zonas, tampoco
   el de zona.
+- **Gráficas y pared**: el desplegable de cajas de `/graficas` las agrupa por zona, con «Elegir toda
+  la zona» (ver «Explorador de gráficas»), y `/pared?zona=<id>` enseña solo las de una (ver «Vista
+  de pared»).
 - **Fuera de la web**: `zona` (`id`, `nombre`, `orden`, o `null`) en `GET /api/v1/estaciones` y
   en `GET /api/v1/estaciones/<id>`, y con MQTT es el área sugerida del dispositivo en Home
   Assistant (`docs/api-web.md`). La copia de seguridad es la base entera: las lleva.
@@ -3852,14 +3858,26 @@ periodo en el explorador de gráficas», con su caja y su rango puestos) y desde
   el tipo, el periodo, las cajas y las magnitudes (`SelectorSegmentado`; las cajas y las
   magnitudes con `elegidas`, que pone o quita cada una). Son enlaces, así que valen sin
   JavaScript, y quitan el acercamiento. La última caja o magnitud puesta no se puede quitar, ni
-  pasar de 6 cajas; en el mapa de calor y la distribución salen solo sus cuatro magnitudes, y en
+  pasar de 6 cajas (40 en «Comparar cajas»); en el mapa de calor y la distribución salen solo sus cuatro magnitudes, y en
   la actividad, ninguna. En líneas, detrás de las magnitudes van las salidas añadidas de las
   cajas que se ven. En el móvil van plegados tras «Cambiar lo que se ve». El resto (un
   cultivo, el rango libre, juntas o separadas, marcas, consigna, minuto a minuto, el color del
   mapa) está en el panel «Configurar» (`?panel=configurar`), que enseña solo lo que cuenta en
   el tipo marcado, en cuanto se marca y sin JavaScript (`:has()` en `paginas/graficas.css`), y
   deja «Ver» pegado abajo.
-- **Qué se ve.** Una o varias estaciones (hasta 6; sin marcar ninguna, todas) o **un
+- **Elegir entre muchas cajas.** Con más de seis dadas de alta, en vez de un botón por caja hay uno
+  solo, «6 de 30 cajas ▾» (`DesplegableCajas`, `desplegable-cajas.tsx`): abre las casillas
+  agrupadas por zona, cada zona con «Elegir toda la zona» (hasta el máximo; si ya está entera, la
+  quita), y con más de ocho un buscador por nombre. Son las mismas casillas del panel «Configurar»
+  (`ListaCajasElegibles`), de un formulario GET: sin JavaScript queda la lista entera, sin buscador
+  ni «Elegir toda la zona». Al marcar más de seis, líneas pasa a «Comparar cajas». Con seis cajas o
+  menos nada cambia.
+- **De qué cajas parte.** Sin elegir ninguna, y si no caben todas, de las que tienen una alerta
+  activa (las graves primero); sin alertas, de las últimas elegidas en ese dispositivo (cookie
+  `setops_graficas_cajas`); y si tampoco hay, de las primeras. La página dice cuál de las tres es
+  (`cajasDePartida`). «Comparar cajas» parte de todas.
+- **Qué se ve.** Una o varias estaciones (hasta 6, o 40 en «Comparar cajas»; sin marcar ninguna,
+  las de partida) o **un
   cultivo**, que manda sobre las casillas: trae las cajas por las que ha pasado, cada una
   solo durante su estancia (`tramosCultivo`), así que un traslado se ve como el relevo de
   una línea por otra. Magnitudes: humedad, temperatura, CO₂, VPD, punto de rocío,
@@ -3915,7 +3933,7 @@ periodo en el explorador de gráficas», con su caja y su rango puestos) y desde
 - **Compartir y sacar.** Todo el estado va en la dirección, así que copiarla comparte lo
   que se ve: `e` (cajas, `e=1,2`), `c` (cultivo), `m` (magnitudes), `r` (`24h`, `7d`,
   `30d`, `90d`, `1a`, `cultivo` o `libre` con `desde` y `hasta` en `AAAA-MM-DD`), `tipo`
-  (`calor`, `distribucion` o `actividad`; sin él, líneas) y `color` (`consigna`, en el mapa de calor), `z`
+  (`cajas`, `calor`, `distribucion` o `actividad`; sin él, líneas, o `cajas` si lleva más de seis) y `color` (`consigna`, en el mapa de calor), `z`
   (tramo acercado, `desde-hasta` en segundos Unix), `modo=separadas`, `marcas=no`,
   `consigna=no` y `detalle=si` (minuto a minuto). Con un rango rápido la dirección dice «las últimas 24 h», no un día
   concreto; para fijar unas fechas, el rango libre. Lo que no vale se ignora (o se avisa)
@@ -3932,7 +3950,7 @@ periodo en el explorador de gráficas», con su caja y su rango puestos) y desde
   se ve (tabla `graficas_guardadas`, migración 47; `src/lib/graficas-guardadas.ts` y las
   acciones de `src/app/graficas/acciones.ts`, con sesión). Se guarda la consulta de
   `consultaExplorador` sin el acercamiento: un rango rápido queda relativo («7 días» son siempre
-  los últimos siete), uno libre con sus fechas, y sin cajas marcadas siguen siendo todas. Al
+  los últimos siete), uno libre con sus fechas, y sin cajas marcadas siguen siendo las de partida. Al
   leerla pasa por `leerEstado`, así que una guardada con una versión anterior nunca rompe la
   página: lo que ya no se reconoce se ignora. Bajo la cabecera, la fila «Guardadas» lleva un
   enlace a cada una (por nombre, marcada la que se está viendo); sin ninguna no sale y la página
@@ -3942,10 +3960,16 @@ periodo en el explorador de gráficas», con su caja y su rango puestos) y desde
   gráfica «…»» de cada una. La demo trae dos de ejemplo y no deja guardar, renombrar ni borrar.
 
 - **Tipo de gráfica.** Además de las líneas en el tiempo, lo mismo que se ha elegido (cajas
-  o cultivo, y periodo) se puede ver de dos maneras que enseñan lo que una línea esconde
-  (`tipo=calor` y `tipo=distribucion`; para humedad, temperatura, CO₂ y VPD, que son las
+  o cultivo, y periodo) se puede ver comparando muchas cajas a la vez (`tipo=cajas`) y de dos
+  maneras que enseñan lo que una línea esconde (`tipo=calor` y `tipo=distribucion`; para humedad, temperatura, CO₂ y VPD, que son las
   magnitudes con las que se decide). Se llega también desde el histórico de una estación y
   desde «Rendimiento y clima» de un cultivo, con un enlace a cada una.
+  - **Comparar cajas** (`tipo=cajas`, `RejillaCajas` en `rejilla-cajas.tsx`). Más de seis líneas en
+    una gráfica no se distinguen: aquí hay una rejilla por magnitud con una minigráfica por caja,
+    hasta 40 (`MAX_CAJAS_REJILLA`), con el último valor, el mínimo y el máximo y la franja de
+    consigna de fondo. **Todas las de una magnitud van a la misma escala**, que se dice encima, así
+    que la caja que se sale se ve de un vistazo. El nombre abre esa caja sola, en líneas. Cada una
+    lleva como mucho 170 puntos (`PUNTOS_REJILLA`) y no pinta marcas ni la banda mín–máx.
   - **Mapa de calor por día y hora.** Una fila por día y una columna por hora del reloj (en
     `SETOPS_TZ`); la celda es la media de esa hora, de los agregados horarios del histórico
     (`agregarHoras`). El día en que se adelanta el reloj tiene una hora que no existió (la
@@ -4226,7 +4250,10 @@ nombre de su tipo, qué pasó, dónde (cultivo y caja, enlazados) y la hora.
 
 `/pared` (`src/app/pared/`, lógica en `src/lib/pared.ts`) es para dejarla abierta en una
 tablet o un monitor junto a las cajas y leerla de lejos sin tocar nada. Se entra con
-«Vista de pared», junto a la hora de los datos en el panel de inicio.
+«Vista de pared», junto a la hora de los datos en el panel de inicio. Al lado, **«Enlace para una
+pantalla»** (`?panel=pared`, `GeneradorPared`) prepara la dirección que se guarda en el dispositivo:
+qué cajas (todas o una zona), la densidad y el tema, con «Abrir» y «Copiar el enlace». Con más de
+cuatro cajas propone el mosaico (`UMBRAL_MOSAICO`).
 
 - **Sin barra ni controles.** El layout la pinta sin la barra lateral ni la cabecera: el
   proxy (`src/proxy.ts`) le pasa la ruta en la cabecera interna `x-setops-ruta`, y como el
@@ -4247,12 +4274,20 @@ tablet o un monitor junto a las cajas y leerla de lejos sin tocar nada. Se entra
 - **Pie**: las tareas vencidas y las de hoy (como mucho cuatro, y cuántas más) y el próximo
   cambio de fase de las cajas que se ven.
 - **Legible a tres metros**: letra de la escala `--letra-pared-texto`, `--letra-pared-titulo`
-  y `--letra-pared-cifra` de `:root`, que crece con la ventana (más con el alto) y nunca baja
+  y `--letra-pared-cifra` (y `--letra-pared-mosaico`, menor, en el mosaico) de `:root`, que crece con la ventana (más con el alto) y nunca baja
   del título de la escala normal; en su hoja (`paginas/pared.css`) no se usa otra
   (`tests/escalas.test.ts`). Colores de los tokens, en los dos temas.
 - **Si no caben todas las cajas** (columnas de al menos 26 rem), enseña un grupo cada vez y
   pasa al siguiente cada 20 s, con el indicador «● ○ Cajas 1–2 de 4 · página 1 de 2». Con
   «reducir movimiento», el cambio es de golpe. Sin JavaScript van todas, una tras otra.
+- **Mosaico, para muchas cajas** (`?densidad=mosaico`). Una tesela por caja con su estado, su
+  nombre, las tres medidas (▲ ▼ si están fuera de consigna) y, en una línea, lo que le pasa. El
+  número de columnas sale del hueco (`columnasMosaico`): a 1920 × 1080 y a 2560 × 1440 caben 40
+  cajas de una vez, sin rotar (`tests/e2e/muchas-cajas.e2e.ts`). Las que piden algo van primero y
+  destacadas: las graves en rojo, luego los avisos y las pausas en ámbar. Arriba, en vez de la lista
+  de urgencias, una línea dice cuántas hay de cada. Si aun así no caben, rotan solo las que están
+  bien y las otras se quedan fijas en todas las páginas (`grupoConFijas`). En el móvil no rota: se
+  desplaza. Sin el parámetro, columnas como siempre.
 - **Siempre al día y encendida.** Se actualiza sola como el panel (en vivo o cada 5 s), sin
   botón de pausa (la guardada en el dispositivo no cuenta aquí). Si la web deja de
   responder lo dice en una franja roja de lado a lado y se recupera sola al volver. Pide al
@@ -4264,7 +4299,9 @@ tablet o un monitor junto a las cajas y leerla de lejos sin tocar nada. Se entra
   mueve todo unos píxeles (como mucho 3 en cada sentido) para no marcar la pantalla.
 - **En la URL**, para guardar el enlace en el dispositivo: `?tema=claro` u `?tema=auto` (el
   del dispositivo; por defecto, oscuro) y `?cajas=1,3` (ids de las estaciones, en ese orden;
-  los que no existen se ignoran). Por ejemplo `/pared?cajas=2,1&tema=claro`.
+  los que no existen se ignoran), `?zona=<id>` (solo las de esa zona; `0`, las que no tienen; una
+  que ya no existe se ignora; con `cajas`, las que cumplen las dos) y `?densidad=mosaico`. Por
+  ejemplo `/pared?cajas=2,1&tema=claro` o `/pared?zona=3&densidad=mosaico`.
 - **Sesión.** Es la de siempre: con `SETOPS_CLAVE` (ver «Contraseña de acceso», muy
   recomendable si la pantalla está donde pasa gente) se entra una vez en el dispositivo y la
   sesión dura 30 días; pasado ese plazo, o si cambia `SETOPS_CLAVE`, la vista acaba en
@@ -5300,7 +5337,8 @@ daría el motor) y `npm run simulador -- --escenario muchas-cajas`.
 
 `tests/e2e/muchas-cajas.e2e.ts` arranca ese escenario y recorre el inicio (`/`), `/estaciones`,
 `/cultivos`, `/tareas`, `/graficas` y `/pared` a 390 y 1440 px: cargan sin error ni desborde
-horizontal. `npm run medir:muchas-cajas` mide el tiempo de respuesta del servidor y las consultas
+horizontal; prueba además el desplegable de cajas y la rejilla de `/graficas`, y que el mosaico de la
+pared enseña 30 y 40 cajas a la vez a 1920 y 2560 px. `npm run medir:muchas-cajas` mide el tiempo de respuesta del servidor y las consultas
 SQL de cada una (`tests/e2e/contar-sql.mjs`, que solo se carga para esa medición) y saca las
 capturas; el resultado y los problemas que se ven están en
 [`docs/interfaz/muchas-cajas.md`](../docs/interfaz/muchas-cajas.md), la línea base de las mejoras
@@ -5403,7 +5441,7 @@ vuelve a crear; las demás estaciones no se tocan. Mejor usarla con una base apa
 | `src/lib/canales-alerta.ts` | Canales de notificación: ntfy, webhook y Telegram |
 | `src/lib/centro-actividad.ts`, `src/lib/sucesos-web.ts`, `src/app/actividad/`, `src/app/componentes/lista-actividad.tsx`, `src/app/componentes/marcar-actividad.tsx` | Centro de actividad: la unión ordenada de las fuentes con sus filtros y su cursor, las novedades desde la última visita, el resumen de 24 h, los sucesos de la web sin estación (copias), la página, las entradas (también «Lo último» del panel) y la cookie de lo visto |
 | `src/lib/lo-ultimo-visto.ts`, `src/app/acciones-actividad.ts` | Lo visto de «Lo último» del panel: el corte y las entradas sueltas en `ajustes_web`, su compactación y las acciones de marcar |
-| `src/lib/pared.ts`, `src/app/pared/`, `src/app/estilos/paginas/pared.css` | Vista de pared para una pantalla fija: parámetros de la URL, lo urgente, la rotación entre grupos de cajas, el desplazamiento contra las marcas, la página sin barra y la parte de cliente (pantalla completa, Wake Lock) |
+| `src/lib/pared.ts`, `src/app/pared/`, `src/app/estilos/paginas/pared.css` | Vista de pared para una pantalla fija: parámetros de la URL, lo urgente, las dos densidades (columnas y mosaico), el enlace para una pantalla, la rotación entre grupos de cajas, el desplazamiento contra las marcas, la página sin barra y la parte de cliente (pantalla completa, Wake Lock) |
 | `src/lib/acciones-rapidas.ts`, `src/app/rapido/`, `src/app/componentes/acciones-rapidas.tsx`, `boton-accion-rapida.tsx`, `navegacion-inferior.tsx` | Acciones rápidas del móvil: qué acciones hay y sobre qué, el cultivo o la caja que ya viene elegido (página de origen o último usado, cookie `setops_rapido`), la página de cada acción, el botón fijo con su hoja y la navegación de abajo con «Más» |
 | `src/lib/reglas.ts`, `src/lib/reglas-formato.ts`, `src/lib/reglas-formulario.ts`, `src/app/reglas/` | Reglas de la persona: condiciones, ámbito y acciones (tarea, aviso, anotar; ninguna de control), el motor que las evalúa tras el recolector, el registro de disparos y el ensayo contra el histórico (`reglas-formato.ts`, sin base de datos: lo usa también el editor), el formulario y las páginas |
 | `src/lib/tareas-receta.ts` | Tareas de las recetas: las plantillas de una fase se crean al entrar el cultivo en ella (al empezarlo, a mano o por el planificador), sin duplicarse, y las de la fase anterior que aún no tocan van a la papelera |

@@ -5,7 +5,7 @@
 
 import { ACCIONES_LOTE, hrefLote } from "./acciones-lote";
 import { ANCLA_COMPARAR_CAJAS, MAXIMO_CAJAS, MINIMO_CAJAS, PARAMETRO_CAJAS } from "./comparar-cajas";
-import { MAX_ESTACIONES } from "./explorador";
+import { MAX_CAJAS_REJILLA } from "./explorador";
 import type { ParametrosPagina } from "./tabla";
 import { enlaceCon } from "./vista";
 
@@ -80,7 +80,8 @@ export const ACCIONES_SELECCION: readonly AccionSeleccion[] = [
     id: "graficas",
     texto: "Ver en gráficas",
     minimo: 1,
-    maximo: MAX_ESTACIONES,
+    // Hasta seis, superpuestas; con más, el explorador las abre en «Comparar cajas».
+    maximo: MAX_CAJAS_REJILLA,
     para: "verlas en las gráficas",
     href: (ids) => enlaceCon("/graficas", { e: ids.join(",") }),
   },

@@ -1,6 +1,7 @@
 import { BarraFiltros } from "@/app/componentes/barra-filtros";
 import { Boton } from "@/app/componentes/boton";
 import { Campo, CampoCasilla } from "@/app/componentes/campo";
+import { DesplegableCajas } from "@/app/componentes/desplegable-cajas";
 import { Fecha } from "@/app/componentes/fecha";
 import { BarraFiltroCajas } from "@/app/componentes/filtro-cajas";
 import { BotonBorrar, MenuAcciones } from "@/app/componentes/menu-acciones";
@@ -33,7 +34,9 @@ export function CatalogoSelectores({ ruta }: PropsPieza) {
           <code>elegidas</code> es de varias (las cajas y magnitudes del explorador): cada opción pone o quita la suya. <code>SelectorZona</code> (<code>selector-zona.tsx</code>) es
           el mismo selector para filtrar una lista de cajas por su zona (<code>?zona=&lt;id&gt;</code>, que lee{" "}
           <code>leerFiltroZona</code> de <code>lib/zonas.ts</code>): «Todas», cada zona con sus cajas y «Sin zona»; sin
-          zonas creadas no pinta nada. Las pestañas de
+          zonas creadas no pinta nada. <code>DesplegableCajas</code> (<code>desplegable-cajas.tsx</code>): elegir varias
+          cajas cuando no caben en botones, con buscador y por zona (sus casillas son{" "}
+          <code>ListaCajasElegibles</code>, que van también en un formulario mayor). Las pestañas de
           la cabecera son otra cosa: cambian de subsección. <code>BarraFiltros</code> (<code>barra-filtros.tsx</code>):
           el formulario GET con el que se filtra una lista, siempre con «Filtrar» y, si hay algo filtrado, «Quitar los
           filtros»; con <code>plegarEnEstrecho</code>, en el móvil sale plegada tras «Filtros». <code>BarraFiltroCajas</code>{" "}
@@ -87,6 +90,18 @@ export function CatalogoSelectores({ ruta }: PropsPieza) {
         </Ejemplo>
         <Ejemplo nombre={<code>SelectorZona sin filtro («Todas»)</code>}>
           <SelectorZona ruta={aqui} opciones={opcionesZona(CAJAS, ZONAS)} filtro={leerFiltroZona(undefined, ZONAS)} etiqueta="Zona de ejemplo, sin filtro" data-ejemplo-zona="todas" />
+        </Ejemplo>
+        <Ejemplo nombre={<code>DesplegableCajas zonas (con más de seis cajas)</code>}>
+          <DesplegableCajas
+            ruta={aqui}
+            ocultos={[]}
+            cajas={Array.from({ length: 12 }, (_, i) => ({ id: i + 1, nombre: `Caja ${i + 1}`, zona: i < 5 ? 1 : i < 11 ? 2 : null }))}
+            zonas={ZONAS}
+            elegidas={[1, 2, 7]}
+            maximo={40}
+            juntas={6}
+            id="catalogo-desplegable-cajas"
+          />
         </Ejemplo>
         <Ejemplo nombre={<code>BarraFiltros quitar</code>}>
           <BarraFiltros accion={aqui} etiqueta="Filtro de ejemplo" quitar={aqui} desplazar={false}>

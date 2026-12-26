@@ -55,6 +55,7 @@ const FUERA_DEL_CATALOGO: Record<string, string> = {
   AutoRefresco:
     "pide la página cada pocos segundos y abre el flujo de eventos del servidor: en el catálogo la recargaría sin parar y su hora no sería fija",
   AbrirPlegada: "no pinta nada: abre la sección plegada a la que apunta el ancla de la dirección",
+  RecordarDensidad: "no pinta nada: guarda en una cookie lo que se acaba de elegir",
   RedirigirAncla: "no pinta nada: lleva a otra página a quien llega con el ancla de una sección que se mudó",
   PanelEditarTarea:
     "lee de la base la tarea que pide el ?panel= de la página; lo que pinta es el FormularioTarea en modo edición, que sí está en el catálogo",
