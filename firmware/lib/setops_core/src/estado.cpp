@@ -115,6 +115,14 @@ void sustrato_a_json(const Instantanea& estado, uint32_t ahora_s, JsonArray fall
   fallo["desde_s"] = desde;
 }
 
+// El sensor de luz que contestó y ha dejado de hacerlo va en `fallos` con `sensor: "bh1750"`.
+// Como la sonda del sustrato, es solo un aviso.
+void bh1750_a_fallos(const Instantanea& estado, uint32_t ahora_s, JsonArray fallos) {
+  if (!estado.bh1750_instalado) return;
+  const std::string direccion = texto_direccion_i2c(estado.bh1750_direccion);
+  fallo_a_json({"bh1750", "BH1750", direccion.c_str()}, estado.bh1750, ahora_s, fallos);
+}
+
 // Una composición guardada que no se entiende va en `fallos` con `sensor: "composicion"`:
 // la placa funciona con las cuatro salidas de siempre en sus pines de fábrica.
 void composicion_a_fallos(const Instantanea& estado, JsonArray fallos) {
@@ -373,6 +381,19 @@ void estado_a_json(const Instantanea& estado, JsonObject destino) {
     }
   }
 
+  // Sensor de luz: el grupo solo sale si ha contestado alguna vez desde el arranque.
+  if (estado.bh1750_instalado) {
+    JsonObject luz = sensores["bh1750"].to<JsonObject>();
+    const bool luz_ok = estado.bh1750.ok(ahora);
+    luz["ok"] = luz_ok;
+    if (luz_ok) {
+      luz["luz_lux"] = estado.luz_lux;
+    } else {
+      luz["luz_lux"] = nullptr;
+    }
+    edad_a_json(estado.bh1750, ahora, luz);
+  }
+
   // Lo que usa el lazo: T y HR del SHT45 ya corregidas, CO2 del SCD40. Sin respaldo entre sensores.
   JsonObject control = destino["control"].to<JsonObject>();
   if (sht45_ok) {
@@ -412,6 +433,7 @@ void estado_a_json(const Instantanea& estado, JsonObject destino) {
   if (estado.scd40_instalado) fallo_a_json(SCD40, estado.scd40, ahora, fallos);
   deposito_a_json(estado, fallos);
   sustrato_a_json(estado, ahora, fallos);
+  bh1750_a_fallos(estado, ahora, fallos);
   sin_efecto_a_json("atomizador_a", "El atomizador A no sube la humedad: revisa el agua del depósito",
                     estado.atomizador_a, fallos);
   sin_efecto_a_json("atomizador_b", "El atomizador B no sube la humedad: revisa el agua del depósito",

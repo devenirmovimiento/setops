@@ -194,6 +194,20 @@ void test_sensores_opcionales_activados() {
   TEST_ASSERT_TRUE(d["sensores"]["sustrato"]["serie"].isNull());
 }
 
+void test_el_sensor_de_luz_sale_solo_si_se_ha_encontrado() {
+  FichaPlaca f = ficha_base();
+  TEST_ASSERT_TRUE(json_de(f)["sensores"]["bh1750"].isUnbound());
+  f.bh1750.instalado = true;
+  f.bh1750.responde = true;
+  f.bh1750.fallos = 2;
+  f.bh1750_direccion = 0x23;
+  JsonDocument d = json_de(f);
+  TEST_ASSERT_EQUAL_STRING(
+      "{\"instalado\":true,\"detectado\":true,\"conexion\":\"i2c\",\"direccion\":\"0x23\","
+      "\"serie\":null,\"fallos\":2}",
+      d["sensores"]["bh1750"].as<std::string>().c_str());
+}
+
 void test_una_sonda_desactivada_no_cuenta_lo_que_quedara_de_antes() {
   FichaPlaca f = ficha_base();
   f.sustrato.instalado = false;
@@ -494,6 +508,7 @@ int main() {
   RUN_TEST(test_un_sensor_que_da_lecturas_esta_detectado_aunque_no_saliera_en_el_escaneo);
   RUN_TEST(test_con_el_escaneo_incompleto_lo_que_falta_es_null_y_no_false);
   RUN_TEST(test_sensores_opcionales_activados);
+  RUN_TEST(test_el_sensor_de_luz_sale_solo_si_se_ha_encontrado);
   RUN_TEST(test_una_sonda_desactivada_no_cuenta_lo_que_quedara_de_antes);
   RUN_TEST(test_salidas_con_rele_y_sin_calentador);
   RUN_TEST(test_conmutador_de_cada_salida_solo_si_se_sabe);

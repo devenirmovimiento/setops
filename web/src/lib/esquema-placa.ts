@@ -41,7 +41,8 @@ const COMPONENTE_DE_SALIDA: Record<IdSalida, string> = {
   ventilador: "ventilador",
   calentador: "calentador",
 };
-const COMPONENTE_DE_SENSOR: Record<FilaSensor["id"], string> = {
+/** El de luz no va en el esquema: cuelga del mismo bus que el SHT45 (docs/hardware.md). */
+const COMPONENTE_DE_SENSOR: Partial<Record<FilaSensor["id"], string>> = {
   sht45: "sht45",
   scd40: "scd40",
   deposito: "flotador",
@@ -162,7 +163,7 @@ export function estadosDelEsquema(datos: Pick<DatosPlaca, "sensores" | "salidas"
   const dibujado = (id: string) => e.componentes.some((c) => c.id === id);
   for (const s of datos.sensores) {
     const id = COMPONENTE_DE_SENSOR[s.id];
-    if (dibujado(id)) estados[id] = estadoSensor(s);
+    if (id && dibujado(id)) estados[id] = estadoSensor(s);
   }
   for (const s of datos.salidas) {
     const id = (COMPONENTE_DE_SALIDA as Record<string, string | undefined>)[s.id];
@@ -247,6 +248,8 @@ export function discrepancias(datos: Pick<DatosPlaca, "estacion" | "placa" | "vi
         problemas("un-sensor-sale-en-fallo", "«Un sensor sale en fallo» en docs/problemas.md"),
         s.id === "sustrato"
           ? hardware("sonda-de-temperatura-del-sustrato-opcional", "«Sonda de temperatura del sustrato» en docs/hardware.md")
+          : s.id === "bh1750"
+          ? hardware("sensor-de-luz-bh1750-opcional", "«Sensor de luz BH1750» en docs/hardware.md")
           : hardware("los-sensores-no-aparecen", "«Los sensores no aparecen» en docs/hardware.md"),
       ],
     });
@@ -266,7 +269,7 @@ export function discrepancias(datos: Pick<DatosPlaca, "estacion" | "placa" | "vi
   if (ficha) {
     ocupados.push({ pin: ficha.i2c.sda, uso: "el bus I²C (SDA)" }, { pin: ficha.i2c.scl, uso: "el bus I²C (SCL)" });
     for (const s of datos.sensores) {
-      const pin = ficha.sensores[s.id].pin;
+      const pin = ficha.sensores[s.id]?.pin;
       if (pin !== undefined && s.instalado) ocupados.push({ pin, uso: `el sensor «${s.nombre}»` });
     }
     for (const p of ficha.pines_reservados) ocupados.push({ pin: p.pin, uso: `un pin reservado de la placa (${p.uso})` });

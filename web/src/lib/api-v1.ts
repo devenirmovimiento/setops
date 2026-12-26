@@ -172,14 +172,16 @@ function cultivoDe(cultivos: ReturnType<typeof cultivosDe>) {
 
 /**
  * Sensores opcionales de la caja, con lo que miden: `null` si la caja no lo lleva (o el
- * firmware no lo conoce). La temperatura del sustrato es `null` si la sonda no está bien.
+ * firmware no lo conoce). La temperatura del sustrato y la luz son `null` si su sensor no está bien.
  */
 function sensoresOpcionalesDe(estado: EstadoEstacion | null) {
   const s = estado?.sensores.sustrato;
   const d = estado?.sensores.deposito;
+  const l = estado?.sensores.bh1750;
   return {
     sustrato: s ? { ok: s.ok, temperatura_c: valoresEnVivo(estado).sustrato } : null,
     deposito: d && d.instalado ? { ok: d.ok, sin_agua: d.ok === false } : null,
+    luz: l ? { ok: l.ok, luz_lux: valoresEnVivo(estado).luz } : null,
   };
 }
 

@@ -1,8 +1,8 @@
 // npm run simulador -- [--estaciones 2] [--nombre caja1] [--puerto 8081]
 //                      [--sin-calentador] [--fallo sht45|scd40] [--bus CODIGO] [--sin-agua] [--sin-rafagas] [--sin-nombre] [--sin-placa] [--sin-correccion]
-//                      [--sin-composicion] [--sin-salidas-extra] [--sin-hora] [--sin-manual] [--sin-autoajuste] [--sin-diagnostico-red] [--sin-ciclo] [--sin-correccion-sustrato] [--sin-rafagas-caja] [--sin-cambiar-clave] [--sin-piezas-ausentes] [--sin-lazos-apagables] [--sin-maximos-clima] [--sin-luz-regulable] [--sin-atomizadores] [--sin-ventilador] [--sin-scd40] [--salida-extra ID:FUNCION:PIN]
+//                      [--sin-composicion] [--sin-salidas-extra] [--sin-hora] [--sin-manual] [--sin-autoajuste] [--sin-diagnostico-red] [--sin-ciclo] [--sin-correccion-sustrato] [--sin-rafagas-caja] [--sin-cambiar-clave] [--sin-piezas-ausentes] [--sin-lazos-apagables] [--sin-maximos-clima] [--sin-luz-regulable] [--sin-bh1750] [--sin-atomizadores] [--sin-ventilador] [--sin-scd40] [--salida-extra ID:FUNCION:PIN]
 //                      [--flotador-roto]
-//                      [--sensor-deposito] [--sin-deposito] [--sonda-sustrato] [--sin-ventilador-pwm]
+//                      [--sensor-deposito] [--sin-deposito] [--sonda-sustrato] [--sensor-luz] [--sin-ventilador-pwm]
 //                      [--reles] [--sin-polaridad]
 //                      [--sin-mdns]
 //                      [--datos DIR] [--fabrica] [--sin-persistencia] [--clave-ota CLAVE]
@@ -59,6 +59,10 @@ Uso: npm run simulador -- [opciones]
                       temperatura unos 2,5 °C por encima de la del aire, que es el calor del
                       micelio. Solo informa. Sin esta opción el ajuste arranca apagado y se
                       activa desde el panel. «f sustrato» la suelta y «f calor» la sube 12 °C.
+  --sensor-luz        Hay un sensor de luz BH1750 en el bus I²C de todas las estaciones: mide lo
+                      que dan las luces encendidas según su brillo (unos 12.000 lx cada una al
+                      100 %) y solo informa. La luz se pone con --salida-extra. «f luz» suelta el
+                      sensor, «f foco» funde los focos y «f claridad» mete luz de fuera.
   --sin-ventilador-pwm  Imita un firmware sin potencia regulable del ventilador: sin la
                       capacidad «ventilador_pwm» ni «ventilador_potencia_pct» en los ajustes.
                       Sin esta opción la potencia se cambia desde el panel y el aire que
@@ -142,6 +146,8 @@ Uso: npm run simulador -- [opciones]
                       ni «potencia_propia». La luz va todo o nada, sin brillo, rampa ni corte por
                       temperatura, y los ventiladores añadidos giran a la potencia del de siempre.
                       También lo hace --sin-maximos-clima.
+  --sin-bh1750        Imita un firmware anterior al 0.35.0: sin la capacidad «bh1750» (el sensor
+                      de luz no sale aunque esté conectado). También lo hace --sin-luz-regulable.
   --sin-atomizadores  La primera estación arranca sin los dos atomizadores de siempre (si no
                       tiene otra composición guardada): «instalada: false», motivo
                       «no_instalado», sus GPIO 25 y 26 libres, y sin ráfagas ni autoajuste
@@ -222,6 +228,9 @@ Mientras corre, escribe en la terminal:
   f puerta / r puerta abre o cierra la puerta de la caja: el clima se va al de fuera
   f sustrato / r sustrato  suelta o conecta la sonda del sustrato (con --sonda-sustrato)
   f calor / r calor   el sustrato se calienta 12 °C por encima del aire, o vuelve a 2,5 °C
+  f luz / r luz       suelta o conecta el sensor de luz (con --sensor-luz)
+  f foco / r foco     funde los focos (su salida sigue encendida) o los cambia
+  f claridad / r claridad  entra luz de fuera en la caja (400 lx) o deja de entrar
 `;
 
 /** Con más, cada una con su servidor y su reloj, una máquina normal ya no las mueve a tiempo. */
@@ -239,6 +248,7 @@ const { values } = parseArgs({
     "sensor-deposito": { type: "boolean", default: false },
     "sin-deposito": { type: "boolean", default: false },
     "sonda-sustrato": { type: "boolean", default: false },
+    "sensor-luz": { type: "boolean", default: false },
     "sin-ventilador-pwm": { type: "boolean", default: false },
     reles: { type: "boolean", default: false },
     "sin-polaridad": { type: "boolean", default: false },
@@ -261,6 +271,7 @@ const { values } = parseArgs({
     "sin-lazos-apagables": { type: "boolean", default: false },
     "sin-maximos-clima": { type: "boolean", default: false },
     "sin-luz-regulable": { type: "boolean", default: false },
+    "sin-bh1750": { type: "boolean", default: false },
     "sin-atomizadores": { type: "boolean", default: false },
     "sin-ventilador": { type: "boolean", default: false },
     "sin-scd40": { type: "boolean", default: false },
@@ -434,6 +445,7 @@ for (const [i, nombre] of conjunto ? [] : nombres.entries()) {
     sensorDeposito: values["sensor-deposito"],
     sinDeposito: values["sin-deposito"],
     sondaSustrato: values["sonda-sustrato"],
+    sensorLuz: values["sensor-luz"],
     sinVentiladorPwm: values["sin-ventilador-pwm"],
     salidasActivasBajo: values.reles ? ["ventilador", "calentador"] : [],
     sinPolaridad: values["sin-polaridad"],
@@ -456,6 +468,7 @@ for (const [i, nombre] of conjunto ? [] : nombres.entries()) {
     sinLazosApagables: values["sin-lazos-apagables"],
     sinMaximosClima: values["sin-maximos-clima"],
     sinLuzRegulable: values["sin-luz-regulable"],
+    sinBh1750: values["sin-bh1750"],
     // Lo que no lleva la primera caja, como --sin-calentador y --salida-extra.
     ...(i === 0
       ? { sinAtomizadores: values["sin-atomizadores"], sinVentilador: values["sin-ventilador"], sinScd40: values["sin-scd40"] }
@@ -541,10 +554,10 @@ process.stdin.on("data", (linea: string) => {
     for (const sim of enMarcha) sim.estacion.reiniciar(motivo);
     return console.log(`reiniciadas por ${motivo}`);
   }
-  const m = /^\s*([fr])\s+(sht45|scd40|agua|puerta|bus|sustrato|calor)\s*$/.exec(linea);
+  const m = /^\s*([fr])\s+(sht45|scd40|agua|puerta|bus|sustrato|calor|luz|foco|claridad)\s*$/.exec(linea);
   if (!m) {
     return console.log(
-      "Órdenes: f sht45 | f scd40 | f agua | f puerta | f bus | f sustrato | f calor | r sht45 | r scd40 | r agua | r puerta | r bus | r sustrato | r calor | reinicio [motivo]",
+      "Órdenes: f sht45 | f scd40 | f agua | f puerta | f bus | f sustrato | f calor | f luz | f foco | f claridad | r sht45 | r scd40 | r agua | r puerta | r bus | r sustrato | r calor | r luz | r foco | r claridad | reinicio [motivo]",
     );
   }
   if (m[2] === "agua") {
@@ -561,6 +574,18 @@ process.stdin.on("data", (linea: string) => {
   if (m[2] === "sustrato") {
     for (const sim of enMarcha) sim.estacion.fallarSustrato(m[1] === "f");
     return console.log(m[1] === "f" ? "sonda del sustrato suelta" : "sonda del sustrato conectada");
+  }
+  if (m[2] === "luz") {
+    for (const sim of enMarcha) sim.estacion.fallarLuz(m[1] === "f");
+    return console.log(m[1] === "f" ? "sensor de luz suelto" : "sensor de luz conectado");
+  }
+  if (m[2] === "foco") {
+    for (const sim of enMarcha) sim.estacion.focoFundido = m[1] === "f";
+    return console.log(m[1] === "f" ? "focos fundidos" : "focos cambiados");
+  }
+  if (m[2] === "claridad") {
+    for (const sim of enMarcha) sim.estacion.luzDeFuera_lux = m[1] === "f" ? 400 : 0;
+    return console.log(m[1] === "f" ? "entra luz de fuera: 400 lx más" : "ya no entra luz de fuera");
   }
   if (m[2] === "calor") {
     for (const sim of enMarcha) sim.estacion.sustratoExceso_c = m[1] === "f" ? 12 : 2.5;

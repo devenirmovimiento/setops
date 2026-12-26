@@ -1,5 +1,5 @@
 // El registro de magnitudes: todo lo que la web mide o calcula de una caja (humedad,
-// temperatura, CO₂, VPD, punto de rocío, sustrato, micelio), una entrada cada una. De aquí
+// temperatura, CO₂, VPD, punto de rocío, sustrato, micelio, luz), una entrada cada una. De aquí
 // salen las listas del histórico, las gráficas, las tarjetas, las reglas, las alertas de
 // consigna, los CSV, las métricas de Prometheus, /api/v1 y las entidades de Home Assistant: no
 // se vuelven a escribir a mano en esos módulos (tests/magnitudes.test.ts). Cómo se añade una:
@@ -11,14 +11,14 @@
 //
 // Sin React, sin Node y sin base de datos: vale en el servidor y en el navegador.
 
-import { temperaturaSustrato, type CAPACIDADES, type Consignas, type EstadoEstacion } from "./api-estacion/tipos";
+import { luzMedida, temperaturaSustrato, type CAPACIDADES, type Consignas, type EstadoEstacion } from "./api-estacion/tipos";
 import { maximoDe } from "./api-estacion/consignas";
 import type { NombreColor } from "./paleta";
 
 /** La pieza que mide una magnitud y que una caja puede no llevar. */
 export interface SensorMagnitud {
   /** Su grupo en `sensores` de `GET /api/estado`. */
-  id: "scd40" | "sustrato";
+  id: "scd40" | "sustrato" | "bh1750";
   /** Cómo se dice que falta: «no lleva sensor de CO₂». */
   nombre: string;
   /**
@@ -30,6 +30,7 @@ export interface SensorMagnitud {
 
 const SCD40: SensorMagnitud = { id: "scd40", nombre: "sensor de CO₂", capacidad: null };
 const SONDA_SUSTRATO: SensorMagnitud = { id: "sustrato", nombre: "sonda del sustrato", capacidad: "sustrato" };
+const SENSOR_LUZ: SensorMagnitud = { id: "bh1750", nombre: "sensor de luz", capacidad: "bh1750" };
 
 /** La consigna de una magnitud, por sus columnas de `lecturas`. */
 export type ConsignaMagnitud =
@@ -66,7 +67,7 @@ export interface DefinicionMagnitud {
    */
   csv: { columna: string; alFinal: boolean };
   /** Su sitio en /api/v1 (`<grupo>.<campo>` del detalle), con los decimales a que se redondea y si va en el resumen de la lista. */
-  api: { grupo: "control" | "sustrato"; campo: string; decimales?: number; enResumen: boolean } | null;
+  api: { grupo: "control" | "sustrato" | "luz"; campo: string; decimales?: number; enResumen: boolean } | null;
   prometheus: { nombre: `setops_${string}`; ayuda: string } | null;
   /** Su entidad de Home Assistant (paquete REST y MQTT); su valor sale de `api`. `enTarjeta`: va en la tarjeta de ejemplo. */
   homeAssistant: { clave: string; nombre: string; clase: string; enTarjeta: boolean } | null;
@@ -204,6 +205,26 @@ export const REGISTRO_MAGNITUDES = {
     prometheus: null,
     homeAssistant: null,
     regla: null,
+    tarjeta: null,
+  },
+  // La que llega al sensor BH1750, en lux. Solo informa: ninguna salida la mira.
+  luz: {
+    titulo: "Luz medida",
+    corto: "Luz",
+    unidad: "lx",
+    decimales: 0,
+    minimoRango: 500,
+    color: null,
+    columna: "luz_lux",
+    consigna: { tipo: "ninguna" },
+    // El tope del BH1750 a su sensibilidad de fábrica: 65535 / 1,2.
+    plausible: { minimo: 0, maximo: 54613 },
+    sensor: SENSOR_LUZ,
+    csv: { columna: "luz_lux", alFinal: true },
+    api: { grupo: "luz", campo: "luz_lux", decimales: 0, enResumen: false },
+    prometheus: { nombre: "setops_luz_lux", ayuda: "Luz medida por el BH1750, en lux." },
+    homeAssistant: { clave: "iluminancia", nombre: "luz medida", clase: "illuminance", enTarjeta: true },
+    regla: { nombre: "Luz medida", decimales: 0, margen: 50 },
     tarjeta: null,
   },
 } as const satisfies Record<string, DefinicionMagnitud>;
@@ -349,6 +370,7 @@ export function medidasDe(estado: Pick<EstadoEstacion, "control" | "sensores">):
     co2: estado.control.co2_ppm,
     // Solo si la sonda está bien: nunca su último valor.
     sustrato: temperaturaSustrato(estado),
+    luz: luzMedida(estado),
   };
 }
 

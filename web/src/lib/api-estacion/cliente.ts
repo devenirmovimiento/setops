@@ -13,6 +13,7 @@ import {
   CAPACIDAD_REGISTRO,
   IDS_ACTUADOR,
   IDS_SENSOR_PLACA,
+  ORIGEN_BH1750,
   TIPOS_FALLO_SENSOR,
   PIN_MAXIMO,
   apiCompatible,
@@ -44,6 +45,7 @@ import {
   type InfoOta,
   type IdActuador,
   type MuestraHistorial,
+  type LecturaBh1750,
   type LecturaSustrato,
   type CambioManual,
   type EstadoAutoajuste,
@@ -433,6 +435,17 @@ export function comprobarEstado(v: unknown): EstadoEstacion {
       }
     }
 
+    // Opcional: solo viene con la capacidad `bh1750` y el sensor de luz encontrado en el bus.
+    let bh1750: LecturaBh1750 | undefined;
+    if ("bh1750" in sensores && sensores.bh1750 !== null) {
+      const s = objeto(sensores, "bh1750", "sensores.");
+      bh1750 = {
+        ok: booleano(s, "ok", "sensores.bh1750."),
+        luz_lux: numeroONulo(s, "luz_lux", "sensores.bh1750."),
+        edad_s: numeroONulo(s, "edad_s", "sensores.bh1750."),
+      };
+    }
+
     // Opcional: solo lo mandan los firmwares con la capacidad `prueba`.
     const prueba = "prueba" in v && v.prueba !== null ? leerPrueba(objeto(v, "prueba"), "prueba.") : undefined;
 
@@ -488,6 +501,7 @@ export function comprobarEstado(v: unknown): EstadoEstacion {
         },
         ...(deposito ? { deposito } : {}),
         ...(sustrato ? { sustrato } : {}),
+        ...(bh1750 ? { bh1750 } : {}),
       },
       control: {
         temperatura_c: numeroONulo(control, "temperatura_c", "control."),
@@ -1079,7 +1093,11 @@ export function comprobarPlaca(v: unknown): FichaPlaca {
         },
       },
       sensores: Object.fromEntries(
-        IDS_SENSOR_PLACA.map((id) => [id, leerSensorPlaca(objeto(sensores, id, "sensores."), `sensores.${id}.`)]),
+        // El sensor de luz solo viene si la placa lo ha encontrado.
+        [...IDS_SENSOR_PLACA, ...("bh1750" in sensores && sensores.bh1750 !== null ? [ORIGEN_BH1750] : [])].map((id) => [
+          id,
+          leerSensorPlaca(objeto(sensores, id, "sensores."), `sensores.${id}.`),
+        ]),
       ) as FichaPlaca["sensores"],
       salidas: leerSalidas(salidas, leerSalidaPlaca) as FichaPlaca["salidas"],
       pines_reservados: reservados.map((r: unknown, i) => {

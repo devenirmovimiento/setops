@@ -10,6 +10,17 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
 
 ## Sin publicar
 
+- (firmware 0.35.0 y web) **Sensor de luz BH1750, opcional e informativo.** Se conecta al mismo bus
+  I²C que el SHT45 (0x23 o 0x5C) y la placa lo encuentra sola, sin ajustes: `sensores.bh1750.luz_lux`
+  en `/api/estado`, su ficha en `/api/placa` y la capacidad `bh1750`. Ninguna salida lo mira; sin él
+  no hay fallo, y si se suelta es solo un aviso. En las cajas que lo llevan la web enseña en «Ahora»
+  la luz medida y las horas de luz reales de hoy y de ayer, la dibuja en «Histórico» y en el
+  explorador y la saca en los CSV, `/api/v1`, Prometheus, Home Assistant y las reglas. Dos avisos
+  nuevos, a los 15 min: la luz está encendida y no se mide (`luz_no_medida`) y se mide con todas
+  apagadas (`luz_inesperada`); se ajustan con `SETOPS_ALERTA_LUZ_MEDIDA_MIN` y
+  `SETOPS_ALERTA_LUZ_LUX` (100 lx) y se pueden callar en una caja. El historial de 24 h de la placa no
+  guarda la luz: los minutos con la web parada se quedan sin ella. Una salida añadida ya no puede
+  llamarse `bh1750`. Tamaño: 1326512 bytes de 1966080 (67,5 %).
 - (web) **El simulador cierra la conexión tras cada respuesta, como el firmware.** Antes la dejaba
   abierta y, al reiniciarlo en el mismo puerto, la primera petición de la web podía fallar.
 - (web) **El simulador suma el tiempo encendido como el firmware.** Un apagado más corto que la pausa

@@ -83,6 +83,9 @@ uint8_t scd40_fallos_de_bus = 0;
 // Cómo estaban SDA y SCL la última vez que no contestó ninguno (bus.h).
 setops::DiagnosticoBus bus;
 
+// Sensor de luz opcional (bh1750.h): solo informa.
+setops::SensorBh1750 bh1750;
+
 // --- Lo que solo cuenta GET /api/placa: nada de esto decide sobre los actuadores -----
 // Direcciones que contestaron en el último escaneo del bus (escanear()).
 setops::EscaneoI2c escaneo_i2c;
@@ -440,6 +443,40 @@ void atender_scd40(uint32_t ahora_ms, uint32_t ahora_s) {
   scd40.lectura_valida(ahora_s);
 }
 
+// Busca el sensor de luz, le pide una medida o la recoge, según toque. Sus fallos van solo a
+// su seguimiento: no pasan por fallo_de_bus(), así que un BH1750 suelto no hace liberar el
+// bus ni retrasa a los sensores del lazo.
+void atender_bh1750(uint32_t ahora_ms, uint32_t ahora_s) {
+  namespace luz = setops::bh1750;
+  switch (bh1750.atender(!bus.hay_fallo(), ahora_ms)) {
+    case setops::AccionBh1750::Buscar:
+      for (uint8_t direccion : {luz::DIRECCION_BAJA, luz::DIRECCION_ALTA}) {
+        if (!escribir_byte(direccion, luz::ENCENDER)) continue;
+        bh1750.encontrado(direccion, ahora_s);
+        Serial.printf("[sensores] BH1750 (luz) encontrado en 0x%02X\n", direccion);
+        break;
+      }
+      break;
+    case setops::AccionBh1750::Pedir:
+      if (!escribir_byte(bh1750.direccion(), luz::ENCENDER) ||
+          !escribir_byte(bh1750.direccion(), luz::MEDIR)) {
+        bh1750.sin_respuesta(ahora_s);
+      }
+      break;
+    case setops::AccionBh1750::Leer: {
+      uint8_t trama[2];
+      if (leer(bh1750.direccion(), trama, sizeof(trama))) {
+        bh1750.lectura(trama, ahora_s);
+      } else {
+        bh1750.sin_respuesta(ahora_s);
+      }
+      break;
+    }
+    case setops::AccionBh1750::Nada:
+      break;
+  }
+}
+
 }  // namespace
 
 void iniciar(uint32_t ahora_s, int sda, int scl, bool con_scd40) {
@@ -457,6 +494,7 @@ void iniciar(uint32_t ahora_s, int sda, int scl, bool con_scd40) {
 void atender(uint32_t ahora_ms, uint32_t ahora_s) {
   atender_sht45(ahora_ms, ahora_s);
   if (hay_scd40) atender_scd40(ahora_ms, ahora_s);
+  atender_bh1750(ahora_ms, ahora_s);
 }
 
 void configurar_scd40(const setops::ConfigScd40& config) { scd40_config.desear(config); }
@@ -546,6 +584,8 @@ const std::string& serie_sht45() { return sht45_serie; }
 const std::string& serie_scd40() { return scd40_serie; }
 
 const setops::DiagnosticoBus& diagnostico_bus() { return bus; }
+const setops::SensorBh1750& sensor_bh1750() { return bh1750; }
+
 const setops::SeguimientoSensor& seguimiento_sht45() { return sht45; }
 const setops::LecturaSht45& lectura_sht45() { return ultima_sht45; }
 const setops::SeguimientoSensor& seguimiento_scd40() { return scd40; }

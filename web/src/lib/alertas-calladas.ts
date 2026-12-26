@@ -20,7 +20,7 @@ import { avisarCambio } from "./en-vivo-servidor";
  * Las reglas que se pueden callar en una caja, con su nombre. Son las que `evaluarEstacion`
  * da siempre con gravedad «aviso». Fuera quedan, a propósito:
  * - `desconectada`, `bomba_bloqueada` y `reinicio` (perro guardián o caída de tensión): graves.
- * - `fallo_sensor`: grave salvo en la sonda del sustrato, y la regla se calla entera.
+ * - `fallo_sensor`: grave salvo en la sonda del sustrato y el sensor de luz, y la regla se calla entera.
  * - `mantenimiento`: es un «aviso», pero se quita apuntándolo o con su recordatorio.
  */
 export const REGLAS_CALLABLES = {
@@ -37,6 +37,8 @@ export const REGLAS_CALLABLES = {
   atomizadores_forzados: "Atomizadores forzados",
   sin_hora: "Estación sin hora",
   luz_cortada: "Luz apagada por temperatura alta",
+  luz_no_medida: "Luz encendida que no se mide",
+  luz_inesperada: "Luz medida con la luz apagada",
 } as const satisfies Partial<Record<ReglaAlerta, string>>;
 
 export type ReglaCallable = keyof typeof REGLAS_CALLABLES;

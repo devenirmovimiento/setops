@@ -96,6 +96,19 @@
       }
     },
     {
+      "id": "luz",
+      "corto": "Luz",
+      "titulo": "Luz medida",
+      "unidad": "lx",
+      "decimales": 0,
+      "minimoRango": 500,
+      "columna": "luz_lux",
+      "consigna": {
+        "tipo": "ninguna"
+      },
+      "extremos": "luz_lux"
+    },
+    {
       "id": "atomizador_a",
       "corto": "Atomizador A",
       "titulo": "Actividad del atomizador A",
@@ -210,6 +223,16 @@
       "consigna": false,
       "minimo": -20,
       "maximo": 80
+    },
+    {
+      "id": "luz",
+      "nombre": "Luz medida",
+      "unidad": "lx",
+      "decimales": 0,
+      "margen": 50,
+      "consigna": false,
+      "minimo": 0,
+      "maximo": 54613
     }
   ]
 }

@@ -70,6 +70,7 @@ const punto = (t: number, extra: Partial<PuntoHistorico> = {}): PuntoHistorico =
   humedad_pct: null,
   co2_ppm: null,
   sustrato_c: null,
+  luz_lux: null,
   hr_objetivo_pct: null,
   hr_banda_pct: null,
   co2_maximo_ppm: null,
@@ -130,7 +131,7 @@ describe("estado en la dirección", () => {
   });
 
   it("un id de salida mal escrito, o el de una de las cuatro de siempre, se ignora", () => {
-    for (const m of ["salida:", "salida:Luz", "salida:1luz", "salida:a", "salida:luz;drop", "salida:luz%20", `salida:${"a".repeat(17)}`, "salida:ventilador", "luz", "salida:salida:luz"]) {
+    for (const m of ["salida:", "salida:Luz", "salida:1luz", "salida:a", "salida:luz;drop", "salida:luz%20", `salida:${"a".repeat(17)}`, "salida:ventilador", "foco", "salida:salida:luz"]) {
       expect(leerEstado({ m }).magnitudes, m).toEqual(["humedad", "temperatura", "co2"]);
     }
     expect(leerEstado({ m: "salida:__proto__,salida:constructor,vpd" }).magnitudes).toEqual(["vpd", "salida:constructor"]);
@@ -409,8 +410,8 @@ describe("series de cada magnitud", () => {
     for (const m of ["vpd", "rocio", "sustrato", "ventilador"] as const) expect(consignaDe(puntos, m)).toBeNull();
   });
 
-  it("hay seis medidas y cuatro salidas, cada una con su columna de CSV distinta", () => {
-    expect(IDS_MAGNITUD).toEqual(["humedad", "temperatura", "co2", "vpd", "rocio", "sustrato", "micelio", "atomizador_a", "atomizador_b", "ventilador", "calentador"]);
+  it("están todas las magnitudes y las cuatro salidas, cada una con su columna de CSV distinta", () => {
+    expect(IDS_MAGNITUD).toEqual(["humedad", "temperatura", "co2", "vpd", "rocio", "sustrato", "micelio", "luz", "atomizador_a", "atomizador_b", "ventilador", "calentador"]);
     expect(new Set(IDS_MAGNITUD.map((m) => MAGNITUDES[m].columna)).size).toBe(IDS_MAGNITUD.length);
     // Tantos trazos y marcadores distintos como cajas se pueden ver a la vez.
     expect(ESTILOS_SERIE).toHaveLength(MAX_ESTACIONES);

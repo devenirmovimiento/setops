@@ -4,6 +4,7 @@
 
 import { IconoTono } from "../../../componentes/aviso";
 import Link from "@/app/componentes/enlace";
+import { configuracionAlertas } from "@/lib/alertas";
 import { nombreReglaCallada } from "@/lib/alertas-calladas";
 import { regula } from "@/lib/api-estacion/consignas";
 import { CAPACIDADES, ORIGEN_DEPOSITO, ORIGEN_RELLENADO, bombaBloqueada } from "@/lib/api-estacion/tipos";
@@ -31,10 +32,11 @@ import { SeccionServicio } from "../../../componentes/seccion-servicio";
 import { resumenManual, salidasEnManual } from "@/lib/api-estacion/manual";
 import { Tarjeta } from "../../../componentes/tarjeta";
 import { EsquemaCaja } from "../../../componentes/esquema-caja";
-import { AvisoMedidasViejas, ListaSalidas, MedidaSustrato, MedidasCaja, MedidasPrincipales, TarjetaEstado } from "../../../componentes/tarjeta-estado";
+import { AvisoMedidasViejas, ListaSalidas, MedidaLuz, MedidaSustrato, MedidasCaja, MedidasPrincipales, TarjetaEstado } from "../../../componentes/tarjeta-estado";
 import type { ContextoPanel, Pintores } from "./contexto";
 import { BloquePlaca } from "../../../placas/piezas";
 import { textoLuzDeCaja } from "@/lib/luz-caja";
+import { luzDeHoyYAyer } from "@/lib/luz-medida";
 import { opcionesSalida } from "@/lib/menu-salida";
 import type { MenuDeSalida } from "../../../componentes/estado-actuador";
 
@@ -202,6 +204,8 @@ export function SeccionAhora({ ctx, rafagaCaja = null }: { ctx: ContextoPanel; r
   const piezas = estado ? piezasDeLaCaja(estado) : piezasDeEstacion(estacion.id);
   const contexto = estado ? { ...contextoDe(estado, c, vivo.funciones), rafagaCaja } : null;
   const esquema = estado && contexto ? esquemaDeEstado(estado, contexto) : null;
+  // Las horas de luz reales, solo en las cajas que la miden.
+  const luz = estado?.sensores.bh1750 ? luzDeHoyYAyer(estacion.id, hasta_s, zona, configuracionAlertas().config.luzLux) : null;
   const ultimaHora = estado
     ? {
         puntos: historicoEnCache(estacion.id, "24h", hasta_s, zona).filter((p) => p.t >= hasta_s - HORA_S),
@@ -229,6 +233,7 @@ export function SeccionAhora({ ctx, rafagaCaja = null }: { ctx: ContextoPanel; r
           <MedidasCaja>
             <MedidasPrincipales estado={estado} consignas={c} historico={ultimaHora} />
             <MedidaSustrato estado={estado} />
+            <MedidaLuz estado={estado} dias={luz} />
           </MedidasCaja>
           {/* La caja dibujada, lo que se puede hacer con ella y sus salidas: en fila cuando
               caben los tres, y si no, las salidas debajo, a lo ancho. Lo que dice el dibujo

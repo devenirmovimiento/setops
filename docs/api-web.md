@@ -159,6 +159,7 @@ Estado en vivo de una estación. `404` (`{"error":"no_encontrada",…}`) si no e
   "avisos": [],
   "sustrato": null,
   "deposito": { "ok": true, "sin_agua": false },
+  "luz": null,
   "alertas_activas": [
     {
       "id": 7,
@@ -219,6 +220,7 @@ Estado en vivo de una estación. `404` (`{"error":"no_encontrada",…}`) si no e
 | `avisos` | Lo que el panel muestra como aviso (desconexión, sensor sin lectura, riesgo de condensación…): `tipo`, `mensaje` y `grave`. No son alertas: no se notifican. |
 | `sustrato` | Sonda de temperatura del sustrato: `ok` y `temperatura_c` (`null` si la sonda no está bien: nunca su último valor). `null` si la caja no la lleva o el firmware no la conoce. |
 | `deposito` | Sensor de nivel del depósito: `ok` (`null` sin lectura) y `sin_agua` (`true` si el flotador no detecta agua). `null` si la caja no lo lleva instalado. |
+| `luz` | Sensor de luz BH1750: `ok` y `luz_lux` (lux, sin decimales; `null` si el sensor no está bien). `null` si la caja no lo lleva o el firmware no lo conoce. |
 | `alertas_activas` | Alertas activas de la estación (las que se notifican por los canales configurados). |
 | `cultivo` | Cultivo en curso o `null`. `dia` cuenta desde 0. Si la caja tiene varios, el que manda en sus consignas. `fase` y `siguiente_fase`, como en `GET /api/v1/cultivos`. |
 | `cultivos` | Todos los cultivos en curso de la caja, primero el que manda (`manda: true`): sus cambios de fase programados son los que cambian las consignas. Vacío sin cultivos. |
@@ -252,6 +254,7 @@ una estación que no existe, `404`.
       "humedad_pct": 88.1,
       "co2_ppm": 650,
       "sustrato_c": null,
+      "luz_lux": null,
       "hr_objetivo_pct": 90,
       "hr_banda_pct": 5,
       "co2_maximo_ppm": 800,
@@ -268,8 +271,8 @@ una estación que no existe, `404`.
 
 - `t`: inicio del cubo en segundos Unix. Los cubos sin ninguna lectura no salen: un hueco
   entre dos `t` es tiempo sin datos.
-- Las medidas son la media del cubo (`sustrato_c`, la sonda del sustrato: `null` si la caja
-  no la lleva o no estaba bien); las consignas (`hr_objetivo_pct`…), las que estaban en
+- Las medidas son la media del cubo (`sustrato_c`, la sonda del sustrato, y `luz_lux`, el sensor
+  de luz: `null` si la caja no lo lleva o no estaba bien); las consignas (`hr_objetivo_pct`…), las que estaban en
   uso; `*_on`, la fracción del tiempo (0–1) que estuvo encendido cada actuador, o `null`
   si no estaba instalado.
 - Es lo mismo que exporta el panel, sin agregar, en `exportar.csv`; para las lecturas por
@@ -564,6 +567,7 @@ estaciones se llaman igual, las dos llevan además `id`, para no repetir series.
 |---|---|
 | `setops_humedad_pct`, `setops_temperatura_c`, `setops_co2_ppm` | Valores de control. |
 | `setops_vpd_kpa` | Déficit de presión de vapor, calculado por la web. |
+| `setops_luz_lux` | Luz medida por el BH1750, en lux; solo en las cajas que lo llevan. |
 | `setops_conectada` | `1` si respondió hace menos de 25 s, `0` si no. |
 | `setops_actuador_encendido{actuador="…"}` | `1` encendido, `0` apagado; uno por actuador instalado. |
 | `setops_alertas_activas` | Número de alertas activas, también las pospuestas. |
@@ -648,8 +652,8 @@ sola web con MQTT por broker: dos publicarían las mismas entidades.
 
 La página **Integraciones** de la web (`/sistema/integraciones`) genera el paquete entero
 para las estaciones dadas de alta, listo para copiar o descargar como `packages/setops.yaml`:
-por cada estación, sus medidas (con `device_class` y unidad, y la temperatura del sustrato si
-lleva sonda), cada salida instalada como sensor binario, la conexión, el depósito sin agua si
+por cada estación, sus medidas (con `device_class` y unidad, y la temperatura del sustrato y la luz
+si lleva su sensor), cada salida instalada como sensor binario, la conexión, el depósito sin agua si
 lleva sensor de nivel, el cultivo, su fase, su día y el próximo cambio; y en general, cajas
 conectadas, tareas vencidas, para hoy y pendientes (con la lista como atributo), alertas
 activas (también con la lista) y si hay alguna grave. Los `unique_id` salen de la MAC de la

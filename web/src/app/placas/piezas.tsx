@@ -347,7 +347,7 @@ function pinesOcupados({ placa, sensores, salidas }: DatosPlaca): { pin: number;
     { pin: ficha.i2c.scl, uso: "bus I²C (SCL)" },
   ];
   for (const s of sensores) {
-    const pin = ficha.sensores[s.id].pin;
+    const pin = ficha.sensores[s.id]?.pin;
     if (pin !== undefined) pines.push({ pin, uso: `${s.nombre}${s.instalado ? "" : " (apartado, sin instalar)"}` });
   }
   for (const s of salidas) {

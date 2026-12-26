@@ -56,6 +56,7 @@ function historico(t: number): PuntoHistorico[] {
       humedad_pct: 88 + (i % 5),
       co2_ppm: 700 + i,
       sustrato_c: null,
+      luz_lux: null,
       temperatura_c: t,
       hr_objetivo_pct: null,
       hr_banda_pct: null,

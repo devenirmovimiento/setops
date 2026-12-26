@@ -67,6 +67,7 @@ export async function contextoPanel(estacion: Estacion, pagina: PaginaEstacion, 
   const saludPlaca = (datos: DatosPlaca) =>
     (salud ??= saludDeLaPlaca(estacion.id, {
       sustratoInstalado: datos.sensores.find((x) => x.id === "sustrato")?.instalado ?? null,
+      luzInstalado: datos.sensores.find((x) => x.id === "bh1750")?.instalado ?? null,
       scd40Instalado: datos.sensores.find((x) => x.id === "scd40")?.instalado ?? null,
     }));
   let composicionPromesa: Promise<{ piezas: ReturnType<typeof leerPiezas> }> | null = null;
