@@ -200,19 +200,57 @@ async function normalizarTextos(p: Page): Promise<void> {
   }, VERSION_WEB);
 }
 
+/** Pasos que se dan como mucho para que la ventana alcance el alto de la página. */
+const PASOS_VENTANA = 12;
+
+/**
+ * Espera a que la página se asiente tras cambiar de tamaño: la ventana ya mide `alto`, no queda
+ * ninguna transición en marcha y el alto del documento lleva diez fotogramas sin moverse. No vale
+ * una espera fija: con movimiento reducido todo lleva una transición de 0,01 ms (base.css), así
+ * que un tamaño de letra que depende de `vh` baja por la herencia un fotograma por nivel y la
+ * página tarda unos 150 ms en llegar a su alto, más con la máquina cargada.
+ */
+async function asentar(p: Page, alto: number): Promise<void> {
+  await p.evaluate(
+    (pedido) =>
+      new Promise<void>((ok, ko) => {
+        const limite = performance.now() + 10_000;
+        let anterior = -1;
+        let quietos = 0;
+        const mirar = () => {
+          const ahora = document.body.scrollHeight;
+          const enMarcha = document.getAnimations().some((a) => a.playState === "running");
+          quietos = document.documentElement.clientHeight === pedido && !enMarcha && ahora === anterior ? quietos + 1 : 0;
+          anterior = ahora;
+          if (quietos >= 10) ok();
+          else if (performance.now() > limite) ko(new Error(`La página no se asienta con la ventana a ${pedido} px de alto`));
+          else requestAnimationFrame(mirar);
+        };
+        mirar();
+      }),
+    alto,
+  );
+}
+
 /**
  * Agranda la ventana hasta el alto del documento. Una captura de página entera con la ventana
  * normal pinta lo fijo (la barra lateral, la barra de abajo del móvil, el botón «+») donde
  * estaba en la ventana y corta o tapa el resto; con la ventana tan alta como la página, cada
- * cosa sale una vez y en su sitio. Se repite porque lo que mide `100vh` crece con la ventana.
+ * cosa sale una vez y en su sitio. Se repite porque lo que mide en `vh` (la barra lateral, la
+ * letra de la pared) crece con la ventana, hasta que la página cabe: parar antes dejaba «medida»
+ * con un tamaño de letra distinto según en qué paso se quedara.
+ *
+ * El alto es el de `body` y no el de la raíz: en el móvil, si algo se sale por el lado,
+ * Chromium aleja la página y el `scrollHeight` de la raíz crece con cada ventana, sin fin.
  */
 async function ventanaDeAltoCompleto(p: Page): Promise<void> {
   const ancho = p.viewportSize()!.width;
-  for (let i = 0; i < 4; i++) {
-    const alto = await p.evaluate(() => Math.ceil(Math.max(document.documentElement.scrollHeight, document.body.scrollHeight)));
+  for (let paso = 0; ; paso++) {
+    const alto = await p.evaluate(() => document.body.scrollHeight);
     if (alto <= p.viewportSize()!.height) break;
+    if (paso === PASOS_VENTANA) throw new Error(`La página sigue creciendo con la ventana tras ${PASOS_VENTANA} pasos (${alto} px)`);
     await p.setViewportSize({ width: ancho, height: alto });
-    await p.waitForTimeout(100);
+    await asentar(p, alto);
   }
   // Tras cambiar de tamaño, Chromium pinta primero las imágenes escaladas con menos calidad y
   // las repinta al rato: sin esta espera, el borde de una foto cambia unos píxeles entre
