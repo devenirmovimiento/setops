@@ -13,6 +13,8 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
 - (web) **El simulador suma el tiempo encendido como el firmware.** Un apagado más corto que la pausa
   de seguridad ya no borra lo acumulado para el tiempo máximo de una salida: solo lo borra una pausa
   completa. El simulador puede enseñar más `tiempo_maximo` que antes, sobre todo con `--fisica realista`.
+  Y en un móvil de 320 px el estado de un ventilador regulado («encendido al 100 %») ya no se sale de
+  su fila en «Ahora».
 - (web) **Brotes, plantas y propagación de serie.** Diez especies nuevas, cada una con su ficha, su
   dibujo y su receta por fases con horas de luz y tareas: microgreens (en general, de rábano, de
   guisante y de girasol), lechuga, albahaca, cilantro, guindilla, esquejes con cúpula y plantel de
