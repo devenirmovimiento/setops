@@ -1,4 +1,5 @@
 import { GraficaExplorador } from "@/app/componentes/grafica-explorador";
+import { RejillaCajas } from "@/app/componentes/rejilla-cajas";
 import { AHORA_S, CUBO_S, DIA_S, PUNTOS, ZONA } from "../datos";
 import { Pieza } from "../pieza";
 import type { PuntoHistorico } from "@/lib/historico";
@@ -27,7 +28,9 @@ export function CatalogoGraficaExplorador() {
           <code>dominio</code> comparte la escala con otras gráficas de la magnitud, con <code>cursor</code> marca el
           instante que se lee en las demás de su grupo y con <code>hrefZoom</code> se acerca arrastrando; con <code>sola</code> (una gráfica sola en
           su sección) lleva además un dibujo panorámico que en una pantalla ancha llena la fila; debajo, la
-          descarga en PNG o SVG, el resumen por caja y la tabla.
+          descarga en PNG o SVG, el resumen por caja y la tabla. Para más de seis cajas,{" "}
+          <code>RejillaCajas</code> (<code>rejilla-cajas.tsx</code>): una minigráfica por caja, todas con la misma
+          escala, con la consigna de fondo, la última cifra y su mínimo y su máximo; el nombre abre esa caja sola.
         </>
       }
     >
@@ -50,6 +53,18 @@ export function CatalogoGraficaExplorador() {
           ]}
         />
       </div>
+      <RejillaCajas
+        magnitud="humedad"
+        visible={{ desde_s: AHORA_S - DIA_S, hasta_s: AHORA_S }}
+        cubo_s={CUBO_S}
+        cajas={[0, -4, 2, -9, 1, -2, 3, 0].map((desfase, i) => ({
+          id: i + 1,
+          nombre: `caja${i + 1}`,
+          // La última, sin datos en el periodo.
+          puntos: i === 7 ? [] : conExtremos(PUNTOS, desfase, 0),
+          href: "#grafica-explorador",
+        }))}
+      />
     </Pieza>
   );
 }

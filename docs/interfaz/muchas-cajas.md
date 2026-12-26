@@ -180,6 +180,9 @@ Arreglados en «Escala 5»: ver [«Estaciones, antes y después»](#estaciones-a
 
 ### Cultivos, tareas, gráficas y pared
 
+El 13 y el 14, arreglados en «Escala 10»: ver [«Gráficas y pared, antes y
+después»](#gráficas-y-pared-antes-y-después).
+
 11. **`/cultivos`: 59 cultivos en una lista de 20 pantallas en el móvil**, sin filtro por caja ni
     por sala, y 133 consultas por carga (Escala 6; las consultas, arregladas en «Escala 9»).
 12. **`/tareas`: 12 pantallas a 1440 px y 1,1 MB de HTML** para unas 110 tareas, sin filtro por
@@ -369,6 +372,40 @@ crezcan con las cajas:
 | `/actividad/alertas` | un grupo plegable por caja; con más de tres cajas solo parten abiertos los que tienen algo grave |
 
 Detalle en [`web/README.md`](../../web/README.md).
+
+## Gráficas y pared, antes y después
+
+«Escala 10» (2026-12-26), con el mismo escenario y la web compilada, a 1920 × 1080 y a 2560 × 1440.
+El «antes» de la pared es la densidad «columnas», que sigue siendo la de partida.
+
+| `/graficas` | Antes | Después |
+|---|---|---|
+| Elegir cajas | 30 botones seguidos, por nombre | un desplegable con buscador y las casillas por zona, con «Elegir toda la zona» |
+| Sin elegir | las seis primeras por nombre | las que tienen alertas; si no hay, las últimas elegidas |
+| Más de seis cajas | no se podía | «Comparar cajas»: una minigráfica por caja, hasta 40, a la misma escala |
+
+| `/pared` con 30 cajas | Columnas | Mosaico |
+|---|---:|---:|
+| Cajas a la vez a 1920 px | 4, bajo 14 urgencias que llenan la pantalla | 30 (7 columnas) |
+| Cajas a la vez a 2560 px | 6 | 30 (7 columnas) |
+| Tiempo en verlas todas a 1920 px | 8 páginas, 160 s | sin rotar |
+| Con 40 cajas | | 40 a la vez, a 1920 y a 2560 px (8 columnas) |
+| HTML | 564 kB | 90 kB |
+| Mediana de respuesta | 56 ms | 17 ms |
+
+En el mosaico las cajas con algo grave van primero y en rojo; las de aviso o en pausa, después y en
+ámbar. `/pared?zona=` deja solo una sala. El enlace se prepara en el panel de inicio, en «Enlace para
+una pantalla». Detalle en [`web/README.md`](../../web/README.md), «Explorador de gráficas» y «Vista de
+pared».
+
+| | Antes | Después |
+|---|---|---|
+| Pared, 1920 px | ![Columnas](capturas/muchas-cajas-pared-columnas-1920.jpg) | ![Mosaico](capturas/muchas-cajas-pared-mosaico-1920.jpg) |
+| Pared, 2560 px | | ![Mosaico a 2560 px](capturas/muchas-cajas-pared-mosaico-2560.jpg) |
+| Gráficas, elegir cajas | | ![El desplegable](capturas/muchas-cajas-graficas-elegir-1920.jpg) ![El desplegable a 390 px](capturas/muchas-cajas-graficas-elegir-390.jpg) |
+| Gráficas, «Comparar cajas» | | ![La rejilla](capturas/muchas-cajas-graficas-rejilla-1920.jpg) |
+
+Estas capturas no las rehace `npm run medir:muchas-cajas`.
 
 ## Cómo repetirla
 

@@ -11,7 +11,7 @@ import { estacionConCo2 } from "./co2-historico";
 import { listarAnotaciones, type Cultivo } from "./cultivos";
 import { db as dbCompartida } from "./db";
 import { fasesCultivo, sqlVpd, tramosCultivo } from "./estadisticas";
-import { MAGNITUDES, type EstadoExplorador, type IdMagnitud, type Parametros, type RangoExplorador, type Ventana } from "./explorador";
+import { MAGNITUDES, type EstadoExplorador, type IdMagnitud, type OrigenCajas, type Parametros, type RangoExplorador, type Ventana } from "./explorador";
 import { leerTramo, resolverExplorador, type OpcionesExplorador } from "./explorador-datos";
 import { HORA_S, inicioHora, leerAgregadosHora, primeraLecturaGuardada, type PuntoHistorico } from "./historico";
 import {
@@ -216,7 +216,8 @@ export interface PatronMagnitud {
 
 export interface DatosPatrones {
   estado: EstadoExplorador & { rango: RangoExplorador };
-  estaciones: { id: number; nombre: string }[];
+  estaciones: { id: number; nombre: string; zona_id: number | null }[];
+  origen: OrigenCajas;
   /** Salidas añadidas con dato de las cajas que se ven (para el formulario, al volver a líneas). */
   salidas: string[];
   cultivo: Cultivo | null;
@@ -249,7 +250,7 @@ export function cargarPatrones(parametros: Parametros | EstadoExplorador, opcion
   // El CO₂ de una caja sin sensor (y sin datos de cuando lo llevara) no tiene vista.
   const conVista = (magnitud: IdMagnitud, cajas: number[], hayDatos: boolean) =>
     magnitud !== "co2" || hayDatos || cajas.length === 0 || cajas.some((id) => estacionConCo2(id, false, db));
-  const base = { estado, estaciones: r.estaciones, salidas: r.salidas, cultivo, rango: r.rango, visible, hayCajas: r.cajas.length > 0, avisos: r.avisos };
+  const base = { estado, estaciones: r.estaciones, origen: r.origen, salidas: r.salidas, cultivo, rango: r.rango, visible, hayCajas: r.cajas.length > 0, avisos: r.avisos };
 
   if (estado.tipo === "distribucion") {
     // De quién es cada histograma: de cada caja, o de cada fase del cultivo.

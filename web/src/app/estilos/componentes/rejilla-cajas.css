@@ -1,0 +1,95 @@
+/* 4. Componentes · Rejilla de cajas (`RejillaCajas`): una minigráfica por caja, todas con la
+   misma escala («Comparar cajas» de /graficas). */
+
+.rejilla-graficas {
+  margin-top: var(--espacio-5);
+}
+
+.rejilla-graficas[data-rejilla-graficas="humedad"] {
+  --serie: var(--serie-hr);
+}
+
+.rejilla-graficas[data-rejilla-graficas="co2"] {
+  --serie: var(--serie-co2);
+}
+
+.rejilla-graficas[data-rejilla-graficas="temperatura"] {
+  --serie: var(--serie-temp);
+}
+
+.rejilla-graficas[data-rejilla-graficas="vpd"] {
+  --serie: var(--serie-vpd);
+}
+
+.rejilla-graficas-lista {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr));
+  gap: var(--espacio-4);
+  margin: var(--espacio-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mini-caja {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--espacio-2);
+}
+
+.mini-caja-cabecera {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--espacio-2);
+}
+
+.mini-caja-nombre {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.mini-caja-ultimo {
+  flex: none;
+  font-weight: var(--peso-medio);
+  font-variant-numeric: tabular-nums;
+}
+
+.mini-caja svg {
+  display: block;
+  width: 100%;
+  height: 3.5rem;
+  border-block: var(--grosor-fino) solid var(--borde-sutil);
+}
+
+.mini-caja-rango {
+  color: var(--texto-secundario);
+  font-size: var(--letra-pequena);
+  font-variant-numeric: tabular-nums;
+}
+
+/* El SVG se estira a lo ancho: el grosor de los trazos, no. */
+.mini-caja-linea,
+.mini-caja-maximo {
+  fill: none;
+  vector-effect: non-scaling-stroke;
+}
+
+.mini-caja-linea {
+  stroke: var(--serie, var(--texto));
+  stroke-width: 1.6;
+  stroke-linejoin: round;
+}
+
+.mini-caja-maximo {
+  stroke: var(--peligro);
+  stroke-width: 1.2;
+  stroke-dasharray: 6 4;
+}
+
+.mini-caja-banda {
+  fill: var(--consigna-fondo);
+  opacity: 0.8;
+}

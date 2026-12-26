@@ -21,7 +21,7 @@ const navegador: Browser | null = await abrirNavegador(import.meta.url);
 
 // Con las zonas del escenario (la primera, la sala de incubación, es la 1): el filtro de
 // /estaciones y su gestión en Sistema, que con 30 cajas es una lista larga.
-const PAGINAS = ["/", "/?densidad=tarjetas", "/?estado=incidencia", "/estaciones", "/estaciones?ver=tarjetas", "/estaciones?zona=1", "/estaciones?cajas=1,2,3,4", "/cultivos", "/cultivos?zona=1", "/flujo", "/tareas", "/tareas?agrupar=caja", "/actividad/alertas", "/graficas", "/pared", "/sistema"] as const;
+const PAGINAS = ["/", "/?densidad=tarjetas", "/?estado=incidencia", "/estaciones", "/estaciones?ver=tarjetas", "/estaciones?zona=1", "/estaciones?cajas=1,2,3,4", "/cultivos", "/cultivos?zona=1", "/flujo", "/tareas", "/tareas?agrupar=caja", "/actividad/alertas", "/graficas", "/graficas?tipo=cajas", "/pared", "/pared?densidad=mosaico", "/pared?zona=1&densidad=mosaico", "/?panel=pared", "/sistema"] as const;
 const VENTANAS = [
   { ancho: 390, alto: 844, movil: true },
   { ancho: 1440, alto: 900, movil: false },
@@ -459,6 +459,85 @@ describe("la web con 30 cajas", () => {
     expect(errores, "errores de JavaScript").toEqual([]);
   });
 
+  // Las gráficas y la pared con muchas cajas («Escala 10»).
+  it.skipIf(!navegador)("/graficas parte de las cajas con alerta; el desplegable busca y elige por zona, y con más de seis cada caja tiene su minigráfica", { timeout: 180_000 }, async () => {
+    const contexto = await navegador!.newContext({ viewport: { width: 1920, height: 1080 }, locale: "es-ES" });
+    const p = await contexto.newPage();
+    const errores: string[] = [];
+    p.on("pageerror", (error) => errores.push(error.message));
+    const id = (nombre: string) => sembrado.estaciones.find((x) => x.nombre === nombre)!.id;
+    const deLaZona = CAJAS_MUCHAS_CAJAS.filter((c) => c.zona === ZONAS_MUCHAS_CAJAS[1]).map((c) => c.nombre);
+    const marcadas = () => p.locator("[data-caja-elegible]").evaluateAll((ls) => ls.filter((l) => l.querySelector("input")!.checked).map((l) => Number(l.getAttribute("data-caja-elegible"))));
+    try {
+      await p.goto(`${e.url}/graficas`, { waitUntil: "load" });
+      expect(await p.locator("[data-origen-cajas]").getAttribute("data-origen-cajas")).toBe("alertas");
+      await p.locator("[data-desplegable-cajas]").click();
+      const partida = await marcadas();
+      expect(partida).toHaveLength(6);
+      expect(partida, "la caída es de las graves").toContain(id("fruct-a-06"));
+
+      // Quitar las de partida, buscar por nombre y elegir la zona entera.
+      for (const i of partida) await p.locator(`[data-caja-elegible="${i}"] input`).click();
+      await p.fill("[data-buscador-cajas]", "LAB");
+      await expect.poll(() => p.locator("[data-caja-elegible]:visible").count()).toBe(4);
+      await p.fill("[data-buscador-cajas]", "");
+      await p.getByRole("button", { name: `Elegir toda la zona ${ZONAS_MUCHAS_CAJAS[1]}` }).click();
+      expect((await marcadas()).sort((a, b) => a - b)).toEqual(deLaZona.map(id).sort((a, b) => a - b));
+      await p.locator("[data-ver-cajas]").click();
+      await p.waitForURL(/[?&]tipo=cajas(&|$)/);
+
+      // Una minigráfica por caja y magnitud, con la escala de la magnitud a la vista.
+      const rejillas = p.locator("[data-rejilla-graficas]");
+      expect(await rejillas.count()).toBe(3);
+      for (let i = 0; i < 3; i++) expect(await rejillas.nth(i).locator("[data-mini-caja]").count()).toBe(deLaZona.length);
+      expect(await p.locator("[data-escala-comun]").count()).toBe(3);
+
+      // Sin elegir otra vez «Comparar cajas» salen todas, sin que la página se desborde a 2560 px.
+      await p.setViewportSize({ width: 2560, height: 1440 });
+      await p.goto(`${e.url}/graficas?tipo=cajas&m=humedad`, { waitUntil: "load" });
+      expect(await p.locator("[data-mini-caja]").count()).toBe(30);
+      expect((await desborde(p)).ancho).toBeLessThanOrEqual(2560);
+    } finally {
+      await contexto.close();
+    }
+    expect(errores, "errores de JavaScript").toEqual([]);
+  });
+
+  it.skipIf(!navegador)("a 390 px las casillas del desplegable de cajas miden 44 px y el panel no se sale", { timeout: 120_000 }, async () => {
+    const contexto = await navegador!.newContext({ viewport: { width: 390, height: 844 }, locale: "es-ES", isMobile: true, hasTouch: true });
+    const p = await contexto.newPage();
+    try {
+      await p.goto(`${e.url}/graficas`, { waitUntil: "load" });
+      await p.getByText("Cambiar lo que se ve").click();
+      await p.locator("[data-desplegable-cajas]").click();
+      expect((await p.locator("[data-caja-elegible]").first().boundingBox())!.height).toBeGreaterThanOrEqual(44);
+      await p.fill("[data-buscador-cajas]", "lab-0");
+      await expect.poll(() => p.locator("[data-caja-elegible]:visible").count()).toBe(4);
+      expect((await desborde(p)).ancho).toBeLessThanOrEqual(390);
+    } finally {
+      await contexto.close();
+    }
+  });
+
+  it.skipIf(!navegador)("el enlace para una pantalla lleva zona y densidad, y la pared enseña solo esa zona", { timeout: 120_000 }, async () => {
+    const contexto = await navegador!.newContext({ viewport: { width: 1440, height: 900 }, locale: "es-ES" });
+    const p = await contexto.newPage();
+    try {
+      await p.goto(`${e.url}/?panel=pared`, { waitUntil: "load" });
+      // El origen solo sale con la página ya hidratada: antes, lo elegido se perdería.
+      await expect.poll(() => p.locator("[data-enlace-generado]").textContent()).toBe(`${e.url}/pared?densidad=mosaico`);
+      await p.selectOption("#pared-zona", { label: `${ZONAS_MUCHAS_CAJAS[1]} (10)` });
+      await expect.poll(() => p.locator("[data-enlace-generado]").textContent()).toBe(`${e.url}/pared?zona=2&densidad=mosaico`);
+      await p.locator("[data-generador-pared] button[type=submit]").click();
+      await p.waitForURL(/\/pared\?/);
+      expect(await p.locator("[data-zona-pared]").count()).toBe(1);
+      const html = await p.content();
+      for (const c of CAJAS_MUCHAS_CAJAS) expect(html.includes(c.nombre), c.nombre).toBe(c.zona === ZONAS_MUCHAS_CAJAS[1]);
+    } finally {
+      await contexto.close();
+    }
+  });
+
   // El inicio con muchas cajas («Escala 4»): lo urgente y el resumen de estados arriba, las cajas
   // por zona y por gravedad, y la vista compacta de partida, que se puede cambiar y se recuerda.
   for (const v of VENTANAS) {
@@ -590,4 +669,39 @@ describe("la web con 30 cajas", () => {
       expect(informe.join("\n"), "páginas que desbordan en horizontal").toBe("");
     });
   }
+
+  // La última: añade diez cajas a la base (y las quita).
+  it.skipIf(!navegador)("la pared en mosaico enseña 30 y 40 cajas a la vez, sin rotar ni cortar nada, con las que piden algo primero", { timeout: 180_000 }, async () => {
+    const db = new DatabaseSync(e.base);
+    db.exec("PRAGMA busy_timeout = 5000");
+    const contexto = await navegador!.newContext({ viewport: { width: 1920, height: 1080 }, locale: "es-ES" });
+    const p = await contexto.newPage();
+    const comprobar = async (total: number) => {
+      for (const [width, height] of [[1920, 1080], [2560, 1440]]) {
+        await p.setViewportSize({ width, height });
+        await p.goto(`${e.url}/pared?densidad=mosaico`, { waitUntil: "load" });
+        const teselas = p.locator("[data-vista-pared='mosaico'] [data-nivel]");
+        await expect.poll(() => teselas.count()).toBe(total);
+        const { fuera, cortadas, niveles } = await teselas.evaluateAll((ts) => ({
+          fuera: ts.filter((t) => t.getBoundingClientRect().bottom > innerHeight || t.getBoundingClientRect().right > innerWidth).length,
+          cortadas: ts.filter((t) => t.scrollHeight > t.clientHeight + 1).length,
+          niveles: ts.map((t) => t.getAttribute("data-nivel")!),
+        }));
+        expect({ fuera, cortadas }, `${total} cajas a ${width} px`).toEqual({ fuera: 0, cortadas: 0 });
+        // Agrupadas por gravedad: un nivel no vuelve a salir después de otro.
+        expect(niveles.filter((n, i) => n !== niveles[i - 1])).toHaveLength(new Set(niveles).size);
+        expect(await p.locator("[data-paginas]").count()).toBe(0);
+      }
+    };
+    try {
+      await comprobar(30);
+      const alta = db.prepare("INSERT INTO estaciones (mac, nombre, direccion, origen) VALUES (?, ?, '127.0.0.1:9', 'manual')");
+      for (let i = 0; i < 10; i++) alta.run(`dd:dd:dd:dd:dd:0${i}`, `extra-${i}`);
+      await comprobar(40);
+    } finally {
+      db.exec("DELETE FROM estaciones WHERE mac LIKE 'dd:dd:dd:dd:dd:%'");
+      db.close();
+      await contexto.close();
+    }
+  });
 });

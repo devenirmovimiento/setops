@@ -26,7 +26,7 @@ import {
 import { idSalidaValido } from "./api-estacion/composicion";
 import { IDS_ACTUADOR, esIdFijo, type FuncionSalida, type IdActuador } from "./api-estacion/tipos";
 import { db as dbCompartida } from "./db";
-import type { EstadoExplorador, Parametros, RangoExplorador, Ventana } from "./explorador";
+import type { EstadoExplorador, OrigenCajas, Parametros, RangoExplorador, Ventana } from "./explorador";
 import { resolverExplorador, type OpcionesExplorador } from "./explorador-datos";
 import type { Cultivo } from "./cultivos";
 import { COLUMNA_ON, contextoDe, sqlGruposAnadidas, sqlGruposLecturas } from "./actividad-sql";
@@ -677,7 +677,8 @@ export function consumoPorCultivo(
 
 export interface DatosActividadExplorador {
   estado: EstadoExplorador & { rango: RangoExplorador };
-  estaciones: { id: number; nombre: string }[];
+  estaciones: { id: number; nombre: string; zona_id: number | null }[];
+  origen: OrigenCajas;
   /** Salidas añadidas con dato de las cajas que se ven (para el formulario, al volver a líneas). */
   salidas: string[];
   cultivo: Cultivo | null;
@@ -701,6 +702,7 @@ export function cargarActividadExplorador(
   return {
     estado: r.estado,
     estaciones: r.estaciones,
+    origen: r.origen,
     salidas: r.salidas,
     cultivo,
     rango: r.rango,

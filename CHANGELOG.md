@@ -10,6 +10,13 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
 
 ## Sin publicar
 
+- (web) **Gráficas y vista de pared con muchas cajas.** En «Gráficas», con más de seis cajas se eligen
+  en un desplegable con buscador y grupos por zona («Elegir toda la zona»); sin elegir, se parte de
+  las que tienen alertas o de las últimas elegidas. El tipo nuevo «Comparar cajas» pone una
+  minigráfica por caja, hasta 40 y todas a la misma escala. La vista de pared admite `?zona=` y una
+  densidad «mosaico» (`?densidad=mosaico`) que enseña unas 40 cajas a la vez en una pantalla de
+  1920 × 1080, sin rotar y con las que piden algo primero. El enlace se prepara en el panel de
+  inicio, en «Enlace para una pantalla». Con pocas cajas, todo sigue como estaba.
 - (web) **El simulador suma el tiempo encendido como el firmware.** Un apagado más corto que la pausa
   de seguridad ya no borra lo acumulado para el tiempo máximo de una salida: solo lo borra una pausa
   completa. El simulador puede enseñar más `tiempo_maximo` que antes, sobre todo con `--fisica realista`.

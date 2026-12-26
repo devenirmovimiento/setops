@@ -7,6 +7,11 @@ import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+const galletas = vi.hoisted(() => new Map<string, string>());
+vi.mock("next/headers", () => ({
+  cookies: async () => ({ get: (n: string) => (galletas.has(n) ? { value: galletas.get(n) } : undefined) }),
+  headers: async () => new Headers(),
+}));
 vi.mock("next/navigation", async (original) => ({
   ...(await original<typeof import("next/navigation")>()),
   usePathname: () => "/graficas",
@@ -21,7 +26,12 @@ import {
   IDS_MAGNITUD,
   MAGNITUDES,
   MARCAS_MAXIMAS,
+  COOKIE_CAJAS_GRAFICAS,
+  MAX_CAJAS_REJILLA,
   MAX_ESTACIONES,
+  cajasDePartida,
+  cajasParaCookie,
+  leerCajasDeCookie,
   PUNTOS_BANDA,
   PUNTOS_MAXIMOS,
   RESOLUCIONES,
@@ -114,7 +124,12 @@ describe("estado en la dirección", () => {
     expect(e.estaciones).toEqual([3]);
     expect(e.magnitudes).toEqual(["humedad", "temperatura", "co2"]);
     expect(e).toMatchObject({ rango: null, zoom: null, cultivo: null, modo: "juntas" });
-    expect(leerEstado({ e: "1,2,3,4,5,6,7,8" }).estaciones).toHaveLength(MAX_ESTACIONES);
+    // Más de seis no se superponen: pasan a una minigráfica por caja. Los demás tipos se quedan en seis.
+    expect(leerEstado({ e: "1,2,3,4,5,6" }).tipo).toBe("lineas");
+    expect(leerEstado({ e: "1,2,3,4,5,6,7,8" })).toMatchObject({ tipo: "cajas", estaciones: [1, 2, 3, 4, 5, 6, 7, 8] });
+    expect(leerEstado({ tipo: "calor", e: "1,2,3,4,5,6,7,8" }).estaciones).toHaveLength(MAX_ESTACIONES);
+    expect(leerEstado({ e: Array.from({ length: 50 }, (_, i) => i + 1).join(",") }).estaciones).toHaveLength(MAX_CAJAS_REJILLA);
+    expect(leerEstado({ c: "3", e: "1,2,3,4,5,6,7,8" }).tipo).toBe("lineas");
   });
 
   it("la actividad de una salida añadida se pide como salida:<id>, detrás de las magnitudes y por su id", () => {
@@ -869,6 +884,22 @@ describe("lo que se lee de la base", () => {
   });
 });
 
+describe("las cajas de partida", () => {
+  it("todas si caben; si no, alertas, últimas elegidas y primeras, sin las que ya no existen", () => {
+    const todas = [1, 2, 3, 4, 5, 6, 7, 8];
+    expect(cajasDePartida([1, 2], [2], [1], 6)).toEqual({ ids: [1, 2], origen: "todas" });
+    expect(cajasDePartida(todas, [8, 8, 99, 3], [1], 6)).toEqual({ ids: [8, 3], origen: "alertas" });
+    expect(cajasDePartida(todas, [], [7, 99, 2], 6)).toEqual({ ids: [7, 2], origen: "ultimas" });
+    expect(cajasDePartida(todas, [], [99], 6)).toEqual({ ids: [1, 2, 3, 4, 5, 6], origen: "primeras" });
+  });
+
+  it("la cookie guarda los ids y lo que no lo sea se ignora", () => {
+    expect(leerCajasDeCookie(cajasParaCookie([3, 1, 8]))).toEqual([3, 1, 8]);
+    expect(leerCajasDeCookie("3-x-<b>-0-5")).toEqual([3, 5]);
+    expect(leerCajasDeCookie(undefined)).toEqual([]);
+  });
+});
+
 // --- La página -----------------------------------------------------------------------------
 
 describe("página /graficas", () => {
@@ -1107,6 +1138,88 @@ describe("página /graficas", () => {
     // La exportación lleva el mismo tramo.
     expect(cerca).toContain(`href="/graficas/exportar.csv?e=${caja1}&amp;m=humedad,temperatura,co2&amp;r=24h&amp;z=${z}"`);
     expect(cerca).toContain("Tramo acercado dentro del periodo elegido");
+  });
+
+  describe("con más de seis cajas", () => {
+    let ids: number[];
+    let zona: number;
+    beforeEach(async () => {
+      const { db } = await import("@/lib/db");
+      const base = db();
+      zona = Number(base.prepare("INSERT INTO zonas (nombre, orden) VALUES ('Sala A', 1)").run().lastInsertRowid);
+      ids = [caja1, caja2];
+      for (let i = 3; i <= 9; i++) {
+        ids.push(
+          Number(
+            base
+              .prepare("INSERT INTO estaciones (mac, nombre, direccion, origen, zona_id) VALUES (?, ?, 'x', 'manual', ?)")
+              .run(`cc:cc:cc:cc:cc:0${i}`, `caja${i}`, i <= 5 ? zona : null).lastInsertRowid,
+          ),
+        );
+      }
+    });
+    afterEach(async () => {
+      galletas.clear();
+      const { db } = await import("@/lib/db");
+      db().prepare("DELETE FROM alertas").run();
+      for (const id of ids.slice(2)) db().prepare("DELETE FROM estaciones WHERE id = ?").run(id);
+      db().prepare("DELETE FROM zonas WHERE id = ?").run(zona);
+    });
+    const origen = (html: string) => /data-origen-cajas="(\w+)"/.exec(html)?.[1];
+    const marcadas = (html: string) => {
+      const dialogo = html.slice(html.indexOf('aria-label="Elegir las cajas que se ven"'), html.indexOf("data-ver-cajas"));
+      return [...dialogo.matchAll(/<input(?=[^>]*name="e")(?=[^>]*checked="")[^>]*value="(\d+)"/g)].map((m) => Number(m[1])).sort((a, b) => a - b);
+    };
+
+    it("las cajas se eligen en un desplegable por zona, que conserva lo demás de la dirección", async () => {
+      const html = await pagina({ e: `${ids[2]},${ids[3]}`, r: "7d", m: "co2" });
+      expect(html).toContain('data-desplegable-cajas="2"');
+      expect(html).toContain("2 de 9 cajas");
+      expect(html).not.toContain('aria-label="Cajas que se ven"');
+      expect(marcadas(html)).toEqual([ids[2], ids[3]]);
+      const dialogo = html.slice(html.indexOf('aria-label="Elegir las cajas que se ven"'), html.indexOf("data-ver-cajas"));
+      expect(dialogo).toContain('<input type="hidden" name="r" value="7d"/>');
+      expect(dialogo).toContain('<input type="hidden" name="m" value="co2"/>');
+      expect([...dialogo.matchAll(/data-grupo-cajas-elegibles="(\d+)"/g)].map((m) => Number(m[1]))).toEqual([zona, 0]);
+      expect(dialogo).toContain("Sala A");
+    });
+
+    it("sin elegir parte de las que tienen alertas, si no de las últimas elegidas y solo si no, de las primeras; y lo dice", async () => {
+      expect(origen(await pagina())).toBe("primeras");
+      galletas.set(COOKIE_CAJAS_GRAFICAS, `${ids[6]}-${ids[4]}-9999`);
+      const recordadas = await pagina();
+      expect(origen(recordadas)).toBe("ultimas");
+      expect(marcadas(recordadas)).toEqual([ids[4], ids[6]]);
+      const { db } = await import("@/lib/db");
+      db()
+        .prepare(
+          `INSERT INTO alertas (estacion_id, regla, clave, estado, gravedad, titulo, mensaje, desde, activada_en)
+           VALUES (?, 'humedad', '', 'activa', 'aviso', 'humedad baja', '', ?, ?)`,
+        )
+        .run(ids[7], AHORA - 900, AHORA - 600);
+      const conAlerta = await pagina();
+      expect(origen(conAlerta)).toBe("alertas");
+      expect(marcadas(conAlerta)).toEqual([ids[7]]);
+      // Con cajas en la dirección, mandan esas y no hay nada que explicar.
+      expect(origen(await pagina({ e: String(caja1) }))).toBeUndefined();
+    });
+
+    it("más de seis se comparan en una rejilla de minigráficas, con la misma escala", async () => {
+      const html = await pagina({ e: ids.join(","), m: "humedad" });
+      expect(html).not.toContain("<figure");
+      expect([...html.matchAll(/data-mini-caja="([^"]+)"/g)]).toHaveLength(9);
+      expect(html.match(/data-escala-comun/g)).toHaveLength(1);
+      expect(html).toContain('aria-label="Humedad relativa de caja1: mínimo 88,0 %, máximo 88,0 %, media 88,0 %"');
+      expect(html).toContain('aria-label="Humedad relativa de caja9: sin datos en este periodo"');
+      expect(html).toContain('data-consigna="banda"');
+      expect(html).toContain("9 de 9 cajas");
+      // El nombre abre esa caja sola, en líneas; volver a «Líneas» no arrastra las seis primeras.
+      expect(html).toContain(`href="/graficas?e=${caja1}&amp;m=humedad&amp;r=24h"`);
+      expect(html).toMatch(/<a (?=[^>]*data-opcion="lineas")[^>]*href="\/graficas\?m=humedad&amp;r=24h"/);
+      expect(html).toContain(`href="/graficas/exportar.csv?tipo=cajas&amp;e=${ids.join(",")}&amp;m=humedad&amp;r=24h"`);
+      // «Comparar cajas» sin elegir ninguna, todas.
+      expect([...(await pagina({ tipo: "cajas", m: "humedad" })).matchAll(/data-mini-caja=/g)]).toHaveLength(9);
+    });
   });
 
   it("con un cultivo: sus cajas, toda su vida y el cultivo elegido en el formulario", async () => {

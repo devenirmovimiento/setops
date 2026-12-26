@@ -25,6 +25,9 @@ import { esIdFijo, nombreSalida } from "./api-estacion/tipos";
 /** Cajas que se pueden ver a la vez: una serie por caja, cada una con su trazo y su marcador. */
 export const MAX_ESTACIONES = 6;
 
+/** Cajas que se comparan como mucho en «Comparar cajas»: ahí cada una va en su minigráfica, sin superponerse. */
+export const MAX_CAJAS_REJILLA = 40;
+
 /**
  * Cómo se distingue cada caja, por su posición entre las elegidas: el trazo de su línea y
  * el marcador que lleva cada pocos puntos, además del color (el dibujo va en
@@ -47,6 +50,9 @@ export const PUNTOS_MAXIMOS = 6_000;
  * el área de 656 unidades del viewBox no los separa y dos cajas se pisan en una masa.
  */
 export const PUNTOS_BANDA = 300;
+
+/** Puntos que como mucho lleva cada minigráfica de «Comparar cajas»: 10 minutos en 24 h, una hora en 7 días. */
+export const PUNTOS_REJILLA = 170;
 
 /** Días que como mucho abarca un rango libre. */
 export const DIAS_MAXIMOS = 5 * 366;
@@ -342,12 +348,13 @@ export interface Ventana {
 }
 
 /**
- * Qué se dibuja: las líneas en el tiempo, el mapa de calor por día y hora o la distribución
+ * Qué se dibuja: las líneas en el tiempo, una minigráfica por caja (para comparar muchas), el mapa de calor por día y hora o la distribución
  * (histograma) de cada magnitud (las dos en src/lib/patrones.ts), o la actividad de las
  * salidas por día, con el agua y la energía estimadas (src/lib/actividad.ts).
  */
 export const TIPOS_GRAFICA = {
   lineas: "Líneas en el tiempo",
+  cajas: "Comparar cajas (una minigráfica por caja)",
   calor: "Mapa de calor por día y hora",
   distribucion: "Distribución (histograma)",
   actividad: "Actividad de las salidas (agua y energía)",
@@ -355,11 +362,16 @@ export const TIPOS_GRAFICA = {
 
 export type TipoGrafica = keyof typeof TIPOS_GRAFICA;
 
+/** Cuántas cajas caben en cada tipo: solo «Comparar cajas» pasa de `MAX_ESTACIONES`. */
+export function maximoCajas(tipo: TipoGrafica): number {
+  return tipo === "cajas" ? MAX_CAJAS_REJILLA : MAX_ESTACIONES;
+}
+
 export interface EstadoExplorador {
   tipo: TipoGrafica;
   /** Qué colorea el mapa de calor: el valor de cada hora o dónde cae respecto a su consigna. */
   color: "valor" | "consigna";
-  /** Cajas elegidas, en el orden pedido. Vacío: todas (hasta `MAX_ESTACIONES`). */
+  /** Cajas elegidas, en el orden pedido. Vacío: las de partida (`cajasDePartida`). */
   estaciones: number[];
   /** Cultivo elegido: manda sobre las cajas (se ven las suyas, cada una durante su estancia). */
   cultivo: number | null;
@@ -418,7 +430,7 @@ export function leerZoom(texto: string | null): Ventana | null {
  * y queda el valor por defecto, para que un enlace viejo o mal copiado siga abriendo algo.
  */
 export function leerEstado(p: Parametros): EstadoExplorador {
-  const estaciones = [...new Set(lista(p.e).filter(esId).map(Number))].slice(0, MAX_ESTACIONES);
+  const pedidas = [...new Set(lista(p.e).filter(esId).map(Number))];
   const cultivo = uno(p.c);
   // En el orden fijo de las magnitudes, no en el de la dirección: la misma selección da la misma página.
   const magnitudes = ordenarSeries(lista(p.m).filter(esSerie));
@@ -439,11 +451,14 @@ export function leerEstado(p: Parametros): EstadoExplorador {
   }
   const conCultivo = cultivo !== null && esId(cultivo);
   if (rango === "cultivo" && !conCultivo) rango = null;
-  const tipo = uno(p.tipo);
+  const pedido = uno(p.tipo);
+  let tipo: TipoGrafica = pedido !== null && Object.hasOwn(TIPOS_GRAFICA, pedido) ? (pedido as TipoGrafica) : "lineas";
+  // Más cajas de las que se distinguen superpuestas: una minigráfica por caja, en vez de dejar fuera las que sobran.
+  if (tipo === "lineas" && !conCultivo && pedidas.length > MAX_ESTACIONES) tipo = "cajas";
   return {
-    tipo: tipo !== null && Object.hasOwn(TIPOS_GRAFICA, tipo) ? (tipo as TipoGrafica) : "lineas",
+    tipo,
     color: uno(p.color) === "consigna" ? "consigna" : "valor",
-    estaciones,
+    estaciones: pedidas.slice(0, maximoCajas(tipo)),
     cultivo: conCultivo ? Number(cultivo) : null,
     magnitudes: magnitudes.length > 0 ? magnitudes : [...MAGNITUDES_POR_DEFECTO],
     rango,
@@ -457,6 +472,40 @@ export function leerEstado(p: Parametros): EstadoExplorador {
   };
 }
 
+/** De dónde salen las cajas que se ven cuando la dirección no pide ninguna. */
+export type OrigenCajas = "elegidas" | "cultivo" | "todas" | "alertas" | "ultimas" | "primeras";
+
+/**
+ * Las cajas con las que se parte sin elegir ninguna. Si caben todas, todas. Si no, las que
+ * tienen alertas (`conAlerta`, por gravedad); sin alertas, las últimas que se eligieron en este
+ * navegador; y solo si tampoco hay, las primeras de la lista.
+ */
+export function cajasDePartida(
+  todas: readonly number[],
+  conAlerta: readonly number[],
+  ultimas: readonly number[],
+  maximo: number,
+): { ids: number[]; origen: OrigenCajas } {
+  if (todas.length <= maximo) return { ids: [...todas], origen: "todas" };
+  const existentes = (ids: readonly number[]) => [...new Set(ids)].filter((id) => todas.includes(id)).slice(0, maximo);
+  const alertadas = existentes(conAlerta);
+  if (alertadas.length > 0) return { ids: alertadas, origen: "alertas" };
+  const recordadas = existentes(ultimas);
+  if (recordadas.length > 0) return { ids: recordadas, origen: "ultimas" };
+  return { ids: todas.slice(0, maximo), origen: "primeras" };
+}
+
+/** Cookie de preferencia con las últimas cajas elegidas en este navegador (`3-1-8`). */
+export const COOKIE_CAJAS_GRAFICAS = "setops_graficas_cajas";
+
+export function cajasParaCookie(ids: readonly number[]): string {
+  return ids.slice(0, MAX_CAJAS_REJILLA).join("-");
+}
+
+export function leerCajasDeCookie(valor: string | undefined): number[] {
+  return (valor ?? "").split("-").filter(esId).map(Number).slice(0, MAX_CAJAS_REJILLA);
+}
+
 /**
  * La consulta (`e=1,2&m=humedad,co2&r=7d…`, sin `?`) que reproduce un estado: es lo que se
  * comparte. Siempre en el mismo orden, y sin lo que está en su valor por defecto.
@@ -467,7 +516,7 @@ export function consultaExplorador(estado: EstadoExplorador, cambios: Partial<Es
   if (e.tipo !== "lineas") partes.push(["tipo", e.tipo]);
   if (e.tipo === "calor" && e.color === "consigna") partes.push(["color", "consigna"]);
   if (e.cultivo !== null) partes.push(["c", String(e.cultivo)]);
-  else if (e.estaciones.length > 0) partes.push(["e", e.estaciones.join(",")]);
+  else if (e.estaciones.length > 0) partes.push(["e", e.estaciones.slice(0, maximoCajas(e.tipo)).join(",")]);
   partes.push(["m", e.magnitudes.join(",")]);
   if (e.rango !== null) partes.push(["r", e.rango]);
   if (e.rango === "libre") {
@@ -555,10 +604,11 @@ export function resolucionPara(duracion_s: number, series = 1, recortado = false
  * pasa de `PUNTOS_BANDA` puntos. Media de 10 minutos en 24 h, horaria en 7 días, de 3 h en
  * 30 días y diaria en 90 días y un año; al acercar baja hasta el minuto (unas 5 h o menos).
  * Con `recortado`, como en `resolucionPara`, nada más fino que los resúmenes por hora.
+ * «Comparar cajas» pide menos `puntos` (`PUNTOS_REJILLA`).
  */
-export function resolucionBanda(duracion_s: number, recortado = false): Resolucion {
+export function resolucionBanda(duracion_s: number, recortado = false, puntos = PUNTOS_BANDA): Resolucion {
   const i = RESOLUCIONES.findIndex(
-    (r) => (!recortado || r.fuente === "horas") && duracion_s / r.cubo_s <= PUNTOS_BANDA,
+    (r) => (!recortado || r.fuente === "horas") && duracion_s / r.cubo_s <= puntos,
   );
   return RESOLUCIONES[i === -1 ? RESOLUCIONES.length - 1 : i];
 }
