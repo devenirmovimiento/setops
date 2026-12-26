@@ -8,7 +8,7 @@ import { proponerClase } from "@/lib/clase-fase";
 import { ahoraSegundos, fechaFormulario } from "@/lib/cultivos";
 import { DIAS_FASE_NUEVA, type Borrador } from "@/lib/editor-receta";
 import { nodosDeReceta, type PerfilesDeFlujo } from "@/lib/flujo";
-import { textoHorarioLuz, type HorarioLuz } from "@/lib/horario-luz";
+import { extrasDePerfil } from "@/lib/umbral-riego";
 import { previsualizar } from "@/lib/grafo-receta";
 import { listarPerfiles } from "@/lib/perfiles";
 import {
@@ -73,9 +73,10 @@ function textoPlantilla(t: PlantillaTarea): string {
   return `${cuando}${repite} · ${TIPOS_TAREA[t.tipo].toLowerCase()}`;
 }
 
-/** « · luz 18 h (06:00–00:00)» si el perfil de la fase lleva horario de luz. */
-function luzDe(p: { luz: HorarioLuz | null } | undefined): string {
-  return p?.luz ? ` · ${textoHorarioLuz(p.luz)}` : "";
+/** « · luz 18 h (06:00–00:00)» si el perfil de la fase lleva horario de luz, y su umbral de riego. */
+function extrasDe(p: Parameters<typeof extrasDePerfil>[0]): string {
+  const extras = extrasDePerfil(p);
+  return extras ? ` · ${extras}` : "";
 }
 
 function Fases({ receta, perfiles }: { receta: Receta; perfiles: PerfilesDeFlujo }) {
@@ -88,7 +89,7 @@ function Fases({ receta, perfiles }: { receta: Receta; perfiles: PerfilesDeFlujo
           <strong>{f.nombre}</strong>
           {f.dias === null ? `, ${hastaCuando(receta, i)}` : `, ${f.dias} ${f.dias === 1 ? "día" : "días"}`} ·{" "}
           {perfiles.get(f.perfil)?.nombre ?? <span className="error">perfil borrado: corrige la fase</span>}
-          {luzDe(perfiles.get(f.perfil))}
+          {extrasDe(perfiles.get(f.perfil))}
           <span className="meta" data-clase={f.clase}>
             {" "}
             · clase «{nombreClase(receta.tipo, f.clase)}»
@@ -263,7 +264,7 @@ export default async function Recetas({ searchParams }: { searchParams?: Promise
   const desdeDe = (r: Receta) => (previaPedida === r.id && desdePedido ? desdePedido : hoy);
 
   const perfilesEnteros = listarPerfiles();
-  const perfiles = perfilesEnteros.map((p) => ({ id: p.id, nombre: p.nombre, luz: p.luz }));
+  const perfiles = perfilesEnteros.map((p) => ({ id: p.id, nombre: p.nombre, luz: p.luz, riego_umbral_pct: p.riego_umbral_pct }));
   const nombres: PerfilesDeFlujo = new Map(perfiles.map((p) => [p.id, p]));
   const propias = listarRecetasPropias();
   const catalogo = catalogoEspecies();

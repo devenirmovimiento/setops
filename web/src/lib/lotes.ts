@@ -27,6 +27,7 @@ import { avisoIncompatible, buscarEstacion, clienteDe, guardarClaveOta, tieneCap
 import { actualizacionPara, actualizarAlDisponible, firmwareDisponible, type FirmwareDisponible } from "./firmware-disponible";
 import { horarioDeTramo, mismoHorario, textoHorarioLuz } from "./horario-luz";
 import { tieneLuz } from "./luz-caja";
+import { tieneRiego } from "./riego-caja";
 import type { OpcionesActualizacion } from "./ota";
 import type { Perfil } from "./perfiles";
 import { TIMEOUT_PETICION_MS, recolector, type EstadoVivo } from "./recolector";
@@ -155,6 +156,15 @@ export async function preverLote(orden: OrdenLote, estaciones: readonly Estacion
           if (!mismoHorario(ahora, luz)) cambios.push(`Horario de luz: ${textoHorarioLuz(ahora)} → ${textoHorarioLuz(luz)}`);
         } else if (luz) {
           notas.push(`Se pone también su horario de luz (${textoHorarioLuz(luz)}), si tiene salida de luz.`);
+        }
+        const umbral = orden.perfil.riego_umbral_pct ?? null;
+        const puesto = vivo.funciones?.riego?.umbral_pct;
+        if (umbral !== null && estado && !tieneRiego(estado)) {
+          notas.push(`No lleva bomba de riego: el umbral del perfil (${umbral} %) no se aplica.`);
+        } else if (umbral !== null && puesto !== undefined) {
+          if (puesto !== umbral) cambios.push(`Umbral de riego: ${puesto} % → ${umbral} %`);
+        } else if (umbral !== null) {
+          notas.push(`Se pone también su umbral de riego (${umbral} %), si lleva bomba de riego.`);
         }
         if (estadoCiclo(estacion.id)) {
           notas.push("Tiene un ciclo día y noche en marcha: en el siguiente cambio de tramo volverá a sus consignas.");

@@ -13,6 +13,7 @@ import {
   datoDePartida,
   datosDePartida,
   esAtomizador,
+  llevaAgua,
   hayConsumo,
   potenciaMedia,
   textoAgua,
@@ -35,7 +36,7 @@ import { EstadoVacio } from "./compartidos";
 import { TablaDatos, type ColumnaTabla } from "./tabla";
 
 /** Tono de las barras de cada salida: el de la magnitud que mueve (por su función). */
-const TONO: Partial<Record<FuncionSalida, string>> = { humedad: "hr", extraccion: "co2", recirculacion: "co2", calor: "temp", rellenado: "hr" };
+const TONO: Partial<Record<FuncionSalida, string>> = { humedad: "hr", extraccion: "co2", recirculacion: "co2", calor: "temp", rellenado: "hr", riego: "hr" };
 
 function tonoDe(id: string, r: ResumenActividad): string | undefined {
   const funcion = funcionDe(id, r.funciones[id]);
@@ -283,7 +284,7 @@ function columnasSalidas(r: ResumenActividad): ColumnaTabla<string>[] {
       celda: (id) => {
         const c = cifras(id);
         const funcion = r.funciones[id] ?? null;
-        return esAtomizador(id, funcion) ? (
+        return llevaAgua(id, funcion) ? (
           <Estimada valor={c.agua_l === null ? null : textoAgua(c.agua_l)} partida={datoDePartida(id, consumoDe(r.consumo, id), "agua", funcion)} />
         ) : (
           "—"
@@ -389,7 +390,7 @@ export function BloqueActividad({
         </Explicacion>
       ) : (
         <p className="meta" data-sin-consumo>
-          Solo los tiempos: para estimar la energía y el agua, pon la potencia de cada salida y el caudal de los
+          Solo los tiempos: para estimar la energía y el agua, pon la potencia de cada salida y el caudal del riego y de los
           atomizadores{enlaceConsumo ? (
             <>
               {" "}
@@ -495,7 +496,7 @@ export function BloqueActividad({
               tono="hr"
               formato={(v) => (enMl ? `${numero(v * 1000, 0)} ml` : `${numero(v, 1)} L`)}
               barras={r.dias.map((d) => ({ dia: d.dia, valor: d.agua_l }))}
-              nota="Estimación con el caudal puesto de cada atomizador."
+              nota="Estimación con el caudal puesto de cada atomizador y de la bomba de riego."
             />
           ) : null}
         </div>

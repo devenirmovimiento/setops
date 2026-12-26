@@ -4,6 +4,7 @@ import { useState } from "react";
 import { LAZOS, regula, tieneLazos, type Lazo } from "@/lib/api-estacion/consignas";
 import type { Consignas } from "@/lib/api-estacion/tipos";
 import { camposDeLuz, textoHorarioLuz, type HorarioLuz } from "@/lib/horario-luz";
+import { CAMPO_UMBRAL_RIEGO, extrasDePerfil, textoUmbralRiego } from "@/lib/umbral-riego";
 import type { VarianteNoche } from "@/lib/perfiles";
 import {
   AVISO_LIMITE_CICLO,
@@ -54,6 +55,8 @@ export interface PerfilFormulario {
   noche?: VarianteNoche | null;
   /** Horario de luz del perfil: se pone en la caja al aplicarlo. Sin él, no la toca. */
   luz?: HorarioLuz | null;
+  /** Su umbral de riego, igual: se pone al aplicarlo; sin él, no toca el riego. */
+  riego_umbral_pct?: number | null;
 }
 
 /** Variante de noche tal como está en el formulario del perfil (textos sin validar). */
@@ -113,7 +116,7 @@ export function FormularioConsignas({
   const [perfilElegido, setPerfilElegido] = useState("");
   const [nota, setNota] = useState<string | null>(null);
   const [noche, setNoche] = useState<NocheFormulario>(() => nocheDe(consignas, null));
-  // El perfil cargado, si lleva horario de luz: va con las consignas hasta que se aplica o se deshace.
+  // El perfil cargado, si lleva horario de luz o umbral de riego: va con las consignas hasta que se aplica o se deshace.
   const [perfilLuz, setPerfilLuz] = useState<string | null>(null);
 
   const [cambio, accionCambiar, cambiando] = useAccionFormulario<EstadoAccionConsignas>(cambiarConsignas, { casillasControladas: true });
@@ -189,7 +192,7 @@ export function FormularioConsignas({
     if (!perfil) return;
     setValores((v) => ({ ...v, ...valoresConLazos(perfil.consignas) }));
     setNoche(nocheDe(perfil.consignas, perfil.noche ?? null));
-    setPerfilLuz(perfil.luz ? perfil.id : null);
+    setPerfilLuz(extrasDePerfil(perfil) ? perfil.id : null);
     setNota(`Perfil «${perfil.nombre}» cargado en el formulario. Revísalo y pulsa «Aplicar a la estación».`);
   }
 
@@ -227,8 +230,10 @@ export function FormularioConsignas({
   const predefinidos = perfiles.filter((p) => !p.propio);
   const propios = perfiles.filter((p) => p.propio);
   const perfilActual = perfiles.find((p) => p.id === perfilElegido);
-  const luzPendiente = perfiles.find((p) => p.id === perfilLuz)?.luz ?? null;
-  const cuantos = pendientes.length + (luzPendiente ? 1 : 0);
+  const conExtras = perfiles.find((p) => p.id === perfilLuz);
+  const luzPendiente = conExtras?.luz ?? null;
+  const riegoPendiente = conExtras?.riego_umbral_pct ?? null;
+  const cuantos = pendientes.length + (luzPendiente ? 1 : 0) + (riegoPendiente !== null ? 1 : 0);
 
   function grupo(g: (typeof GRUPOS)[number]) {
     const erroresGrupo = erroresPorCampo.get(g.grupo) ?? [];
@@ -306,7 +311,7 @@ export function FormularioConsignas({
       <form {...accionCambiar} className="formulario-consignas" data-formulario="aplicar" noValidate>
         <input type="hidden" name="estacion_id" value={estacionId} />
         <input type="hidden" name="original" value={JSON.stringify(base)} />
-        {perfilLuz && luzPendiente ? <input type="hidden" name="perfil_luz" value={perfilLuz} /> : null}
+        {perfilLuz && conExtras ? <input type="hidden" name="perfil_luz" value={perfilLuz} /> : null}
 
         <div className="fila">
           <label htmlFor="perfil">Perfil de cultivo</label>
@@ -372,6 +377,7 @@ export function FormularioConsignas({
                   <li key={p.ruta}>{p.texto}</li>
                 ))}
                 {luzPendiente ? <li data-luz-pendiente>Horario del perfil: {textoHorarioLuz(luzPendiente)}, si la caja tiene luz</li> : null}
+                {riegoPendiente !== null ? <li data-riego-pendiente>Umbral del perfil: {textoUmbralRiego(riegoPendiente)}, si la caja tiene riego</li> : null}
               </ul>
             </>
           ) : (
@@ -422,6 +428,7 @@ export function FormularioConsignas({
           {perfilActual?.luz
             ? Object.entries(camposDeLuz(perfilActual.luz)).map(([campo, valor]) => <input key={campo} type="hidden" name={campo} value={valor} />)
             : null}
+          {perfilActual?.riego_umbral_pct != null ? <input type="hidden" name={CAMPO_UMBRAL_RIEGO} value={perfilActual.riego_umbral_pct} /> : null}
           <Plegable
             className="variante-noche"
             data-variante-noche={noche.activa ? "activa" : "desactivada"}
@@ -569,7 +576,7 @@ export function FormularioConsignas({
                         {hora(p.noche.noche_desde_min)} hasta las {hora(p.noche.dia_desde_min)}
                       </span>
                     ) : null}
-                    {p.luz ? ` · ${textoHorarioLuz(p.luz)}` : null}
+                    {extrasDePerfil(p) ? ` · ${extrasDePerfil(p)}` : null}
                   </span>
                   <BotonConfirmar
                     accion={borrarPerfilPropio}

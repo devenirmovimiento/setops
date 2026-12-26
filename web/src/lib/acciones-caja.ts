@@ -12,6 +12,7 @@ import { CAMPOS, CONMUTADORES, etiquetaDe, valorConUnidad } from "./consignas-fo
 import { avisoIncompatible, clienteDe, tieneCapacidad, type Estacion } from "./estaciones";
 import { anotarCambioConsignas, anotarFinPausa, anotarPausa } from "./eventos";
 import { prepararLuz, type ResultadoLuz } from "./luz-caja";
+import { prepararRiego, type ResultadoRiego } from "./riego-caja";
 import type { Perfil } from "./perfiles";
 import { TIMEOUT_PETICION_MS, recolector } from "./recolector";
 
@@ -46,13 +47,13 @@ function resumenCambio(cambio: ConsignasParciales, nuevas: Consignas): string {
  * Cambia consignas de una caja (`PUT /api/consignas`). `cambio` son los campos que tocar o una
  * función que los saca de las que la caja tiene en ese momento. Valida el resultado con las
  * reglas de docs/api.md antes de mandarlo, y la estación vuelve a validar: todo o nada. Con
- * `perfil` pone también su horario de luz, si lleva (src/lib/luz-caja.ts), justo antes: si la caja
- * no tiene luz o no admite el horario, lo dice el mensaje y las consignas se cambian igual.
+ * `perfil` pone también su horario de luz, si lleva (src/lib/luz-caja.ts), y su
+ * umbral de riego (src/lib/riego-caja.ts), justo antes: si la caja no los tiene o no los admite, lo dice el mensaje y las consignas se cambian igual.
  */
 export async function aplicarConsignas(
   estacion: Estacion,
   cambio: ConsignasParciales | ((actuales: Consignas) => ConsignasParciales),
-  perfil: Pick<Perfil, "id" | "nombre" | "luz"> | null = null,
+  perfil: Pick<Perfil, "id" | "nombre" | "luz" | "riego_umbral_pct"> | null = null,
 ): Promise<ResultadoConsignas> {
   const no = (mensaje: string, detalles: DetalleError[] = []): ResultadoConsignas => ({ ok: false, mensaje, detalles });
   const incompatible = avisoIncompatible(estacion);
@@ -60,6 +61,7 @@ export async function aplicarConsignas(
   // clienteDe vuelve a negarse a escribir si la estación es incompatible.
   const cliente = clienteDe(estacion, { timeoutMs: TIMEOUT_PETICION_MS });
   let luz: ResultadoLuz | null = null;
+  let riego: ResultadoRiego | null = null;
   try {
     const actuales = await cliente.consignas();
     const pedido = typeof cambio === "function" ? cambio(actuales) : cambio;
@@ -67,11 +69,14 @@ export async function aplicarConsignas(
     const previa = combinarYValidar(actuales, pedido);
     if (!sinCambios && !previa.ok) return no("Hay consignas fuera de rango; no se ha cambiado nada.", previa.detalles);
     const plan = perfil && (await prepararLuz(estacion.id, cliente, perfil));
+    const planRiego = perfil && (await prepararRiego(estacion.id, cliente, perfil));
     luz = plan && (await plan.aplicar());
     if (luz?.estado === "puesta") recolector().anotarFunciones(estacion.id, luz.funciones);
-    const deLaLuz = luz ? ` ${luz.texto}` : "";
+    riego = planRiego && (await planRiego.aplicar());
+    if (riego?.estado === "puesto") recolector().anotarFunciones(estacion.id, riego.funciones);
+    const extras = [luz, riego].map((r) => (r ? ` ${r.texto}` : "")).join("");
     if (sinCambios) {
-      return { ok: true, mensaje: `«${estacion.nombre}» ya tenía esas consignas.${deLaLuz}`, detalles: [], consignas: actuales };
+      return { ok: true, mensaje: `«${estacion.nombre}» ya tenía esas consignas.${extras}`, detalles: [], consignas: actuales };
     }
     const nuevas = await cliente.cambiarConsignas(pedido);
     recolector().anotarConsignas(estacion.id, nuevas);
@@ -84,15 +89,17 @@ export async function aplicarConsignas(
     }
     return {
       ok: true,
-      mensaje: `Consignas guardadas en «${estacion.nombre}»: ${resumenCambio(pedido, nuevas)}.${deLaLuz}`,
+      mensaje: `Consignas guardadas en «${estacion.nombre}»: ${resumenCambio(pedido, nuevas)}.${extras}`,
       detalles: [],
       consignas: nuevas,
     };
   } catch (e) {
     if (e instanceof ErrorEstacion) {
-      const conLuz = luz?.estado === "puesta" ? " El horario de luz del perfil sí se ha puesto." : "";
-      if (e.codigo === "consigna_invalida") return no(`La estación ha rechazado el cambio: ${e.message}${conLuz ? `.${conLuz}` : ""}`, e.detalles);
-      return no(`No se han podido cambiar las consignas: ${e.message}. La estación sigue con las que tenía.${conLuz}`);
+      const conExtras =
+        (luz?.estado === "puesta" ? " El horario de luz del perfil sí se ha puesto." : "") +
+        (riego?.estado === "puesto" ? " Su umbral de riego sí se ha puesto." : "");
+      if (e.codigo === "consigna_invalida") return no(`La estación ha rechazado el cambio: ${e.message}${conExtras ? `.${conExtras}` : ""}`, e.detalles);
+      return no(`No se han podido cambiar las consignas: ${e.message}. La estación sigue con las que tenía.${conExtras}`);
     }
     console.error(e);
     return no("No se han podido cambiar las consignas por un error de la web.");

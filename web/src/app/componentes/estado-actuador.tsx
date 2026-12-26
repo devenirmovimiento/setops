@@ -83,6 +83,13 @@ export const TRAZOS_SALIDA: Record<Clase, ReactNode> = {
       <path d="M10 9V2.500M7.500 5L10 2.500 12.500 5" />
     </>
   ),
+  // Bomba de riego: una gota que cae sobre una planta.
+  riego: (
+    <>
+      <path d="M10 2.500c1.600 2 2.500 3.300 2.500 4.600a2.500 2.500 0 0 1-5 0c0-1.300.9-2.600 2.500-4.600z" />
+      <path d="M10 17v-4.500M10 15c-3.500 0-5-1.300-5-3.500 3 0 5 1 5 3.500zM10 15c3.500 0 5-1.300 5-3.500-3 0-5 1-5 3.500zM4 17h12" />
+    </>
+  ),
   // Otra salida: un enchufe.
   otro: (
     <>

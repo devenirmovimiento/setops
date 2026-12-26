@@ -162,6 +162,8 @@ Estado en vivo de una estación. `404` (`{"error":"no_encontrada",…}`) si no e
   "luz": null,
   "suelo_1": null,
   "suelo_2": null,
+  "riego": null,
+  "bandeja": null,
   "alertas_activas": [
     {
       "id": 7,
@@ -224,6 +226,8 @@ Estado en vivo de una estación. `404` (`{"error":"no_encontrada",…}`) si no e
 | `deposito` | Sensor de nivel del depósito: `ok` (`null` sin lectura) y `sin_agua` (`true` si el flotador no detecta agua). `null` si la caja no lo lleva instalado. |
 | `luz` | Sensor de luz BH1750: `ok` y `luz_lux` (lux, sin decimales; `null` si el sensor no está bien). `null` si la caja no lo lleva o el firmware no lo conoce. |
 | `suelo_1`, `suelo_2` | Cada sonda de humedad del suelo: `ok`, `calibrada` y `humedad_pct` (de 0 a 100, con un decimal; `null` si la sonda falla o está sin calibrar). `null` si la caja no la lleva o el firmware no la conoce. |
+| `riego` | El riego por bomba: `estado` (`reposo`, `regando` o `bloqueado`), `modo` (`apagado`, `humedad` u `horario`), `bloqueado`, `causa` del bloqueo (`sin_efecto` o `ilegible`; `null` sin él), `segundos_hoy` de bomba, `max_dia_s`, `tope_diario` (hoy no riega más) y `ultimo_hace_s` (`null` si no se sabe). `null` si la caja no lleva bomba de riego o el firmware no la conoce. |
+| `bandeja` | Flotador de la bandeja del riego: `ok` (seca) y `con_agua`. `null` si la caja no lo lleva. |
 | `alertas_activas` | Alertas activas de la estación (las que se notifican por los canales configurados). |
 | `cultivo` | Cultivo en curso o `null`. `dia` cuenta desde 0. Si la caja tiene varios, el que manda en sus consignas. `fase` y `siguiente_fase`, como en `GET /api/v1/cultivos`. |
 | `cultivos` | Todos los cultivos en curso de la caja, primero el que manda (`manda: true`): sus cambios de fase programados son los que cambian las consignas. Vacío sin cultivos. |
@@ -660,7 +664,8 @@ La página **Integraciones** de la web (`/sistema/integraciones`) genera el paqu
 para las estaciones dadas de alta, listo para copiar o descargar como `packages/setops.yaml`:
 por cada estación, sus medidas (con `device_class` y unidad, y la temperatura del sustrato, la luz y
 la humedad del suelo si lleva su sensor), cada salida instalada como sensor binario, la conexión, el depósito sin agua si
-lleva sensor de nivel, el cultivo, su fase, su día y el próximo cambio; y en general, cajas
+lleva sensor de nivel, el riego si lleva su bomba (estado, segundos de hoy, bloqueado y tope diario) y la bandeja con agua si
+lleva su flotador, el cultivo, su fase, su día y el próximo cambio; y en general, cajas
 conectadas, tareas vencidas, para hoy y pendientes (con la lista como atributo), alertas
 activas (también con la lista) y si hay alguna grave. Los `unique_id` salen de la MAC de la
 estación (`setops_<mac>_<medida>`), no de su nombre, y el token va como `!secret setops_api`.

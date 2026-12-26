@@ -17,7 +17,7 @@
 //   web apagadas) no cuentan ni a favor ni en contra.
 // - Energía = potencia × tiempo encendida (el ventilador, × la potencia del PWM a la que
 //   giraba, proporcional: una estimación por arriba). Agua = caudal × tiempo encendido de
-//   cada atomizador. Todo es una estimación y se presenta con su dato de partida.
+//   cada atomizador y de la bomba de riego. Todo es una estimación y se presenta con su dato de partida.
 // - Las salidas añadidas (capacidad `salidas_extra`) cuentan igual, con su id: su actividad
 //   sale de `actividad_salidas` y lo que hacen, de su función (`humedad` lleva agua como los
 //   atomizadores; los ventiladores y la luz con PWM gastan según su carga, como el ventilador). Las
@@ -30,7 +30,7 @@ import { instanteLocal, partesLocales } from "./zona-horaria";
 import { formatearDia } from "./fechas";
 import { ordenarSalidas } from "./explicacion";
 
-/** Las salidas que llevan agua: las únicas con caudal. */
+/** Los atomizadores de siempre. */
 export const ATOMIZADORES = ["atomizador_a", "atomizador_b"] as const satisfies readonly IdActuador[];
 
 /**
@@ -42,12 +42,22 @@ export function esAtomizador(id: string, funcion?: FuncionSalida | null): boolea
   return funcionDe(id, funcion) === "humedad";
 }
 
+/** ¿Es la bomba de riego? Su caudal se pone y se dice en ml/min: en ml/h serían decenas de miles. */
+export function esRiego(id: string, funcion?: FuncionSalida | null): boolean {
+  return funcionDe(id, funcion) === "riego";
+}
+
+/** ¿Mueve agua? Los atomizadores y la bomba de riego: las salidas con caudal. */
+export function llevaAgua(id: string, funcion?: FuncionSalida | null): boolean {
+  return esAtomizador(id, funcion) || esRiego(id, funcion);
+}
+
 // --- Consumo de cada salida (lo que se pone a mano) ----------------------------------------
 
 export interface ConsumoSalida {
   /** Vatios con la salida encendida (el ventilador, a plena potencia). `null` = sin poner. */
   potencia_w: number | null;
-  /** Solo atomizadores: mililitros de agua por hora encendido. `null` = sin poner. */
+  /** Solo atomizadores y bomba de riego: mililitros de agua por hora encendido. `null` = sin poner. */
   caudal_ml_h: number | null;
 }
 
@@ -65,9 +75,11 @@ export function consumoDe(consumo: ConsumoSalidas, id: string): ConsumoSalida {
   return consumo[id] ?? SIN_CONSUMO;
 }
 
-/** Límites de lo que se acepta (los mismos que los CHECK de la migración 27). */
+/** Límites de lo que se acepta (los mismos que los CHECK de la migración 64). */
 export const POTENCIA_MAXIMA_W = 5_000;
 export const CAUDAL_MAXIMO_ML_H = 10_000;
+/** El de la bomba de riego, en ml/min (lo que admite la base, en ml/h). */
+export const CAUDAL_RIEGO_MAXIMO_ML_MIN = 10_000;
 /** Precio del kWh: de 0 a este valor, en la moneda que se use. */
 export const PRECIO_MAXIMO_KWH = 100;
 
@@ -175,7 +187,7 @@ export interface Acumulado {
   salidas: Record<IdActuador, CifrasSalida> & Partial<Record<string, CifrasSalida>>;
   /** Suma de las salidas con potencia; `null` si ninguna la tiene. */
   energia_kwh: number | null;
-  /** Suma de los atomizadores con caudal; `null` si ninguno lo tiene. */
+  /** Suma de los atomizadores y del riego con caudal; `null` si ninguno lo tiene. */
   agua_l: number | null;
   /** Energía por el precio del kWh; `null` sin precio o sin energía. */
   coste: number | null;
@@ -267,7 +279,7 @@ const cuboVacio = (ids: readonly string[]): Cubo => ({
 function estimar(id: string, funcion: FuncionSalida | null, c: { encendido_s: number; carga_s: number }, consumo: ConsumoSalida) {
   const energia_kwh = consumo.potencia_w === null ? null : (consumo.potencia_w * c.carga_s) / 3_600_000;
   const agua_l =
-    consumo.caudal_ml_h === null || !esAtomizador(id, funcion) ? null : (consumo.caudal_ml_h * c.encendido_s) / 3_600_000;
+    consumo.caudal_ml_h === null || !llevaAgua(id, funcion) ? null : (consumo.caudal_ml_h * c.encendido_s) / 3_600_000;
   return { energia_kwh, agua_l };
 }
 
@@ -668,7 +680,8 @@ export function datoDePartida(
     const pwm = id === "ventilador" || (!esIdFijo(id) && funcionRegulable(funcion ?? null));
     return `a ${numero(consumo.potencia_w, consumo.potencia_w % 1 === 0 ? 0 : 1)} W${pwm ? " a plena potencia, proporcional a la del PWM" : ""}`;
   }
-  if (consumo.caudal_ml_h === null || !esAtomizador(id, funcion)) return null;
+  if (consumo.caudal_ml_h === null || !llevaAgua(id, funcion)) return null;
+  if (esRiego(id, funcion)) return `a ${numero(consumo.caudal_ml_h / 60, 0)} ml/min`;
   return `a ${numero(consumo.caudal_ml_h, consumo.caudal_ml_h % 1 === 0 ? 0 : 1)} ml/h`;
 }
 

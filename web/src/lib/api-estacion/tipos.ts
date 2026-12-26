@@ -207,6 +207,12 @@ export const CAPACIDADES = {
    * `GET` y `PUT /api/calibracion/suelo`. Solo informan.
    */
   suelo: "suelo",
+  /**
+   * Riego del suelo (firmware 0.37.0): una salida de función `riego`, el grupo `riego` de
+   * `/api/funciones` y de `/api/estado`, el flotador de la bandeja (`sensores.bandeja`) y
+   * `POST /api/riego/desbloquear`. Los topes, en `api-estacion/riego.ts`.
+   */
+  riego: "riego",
 } as const;
 
 /** Rango de `referencia_ppm` en `POST /api/calibracion/co2`. */
@@ -270,6 +276,9 @@ export type MotivoActuador =
   | "rellenando"
   | "manual"
   | "sin_regular"
+  | "regando"
+  | "tope_diario"
+  | "bandeja_con_agua"
   | (string & {});
 
 /** Motivos de la luz (capacidad `luz`): dentro y fuera de su horario, y sin hora de pared. */
@@ -281,6 +290,10 @@ export const MOTIVO_RECIRCULACION = "recirculacion";
 export const MOTIVO_NIEBLA = "niebla";
 /** Motivo de la bomba de rellenado llenando el depósito (capacidad `rellenado`). */
 export const MOTIVO_RELLENANDO = "rellenando";
+/** Motivos del riego (capacidad `riego`): regando, sin sitio para otra dosis hoy y con agua en la bandeja. */
+export const MOTIVO_REGANDO = "regando";
+export const MOTIVO_TOPE_DIARIO = "tope_diario";
+export const MOTIVO_BANDEJA_CON_AGUA = "bandeja_con_agua";
 
 /**
  * Motivos de un ventilador que saca aire porque la medida pasa de su máximo (capacidad
@@ -354,10 +367,10 @@ export interface EstadoActuador {
 /**
  * Qué hace una salida (`/api/composicion`, `actuadores.<id>.funcion`): `humedad`
  * (atomizadores), `extraccion` (ventiladores que renuevan el aire), `calor` (calentadores) y, en
- * firmwares posteriores, `luz`, `recirculacion` (ventilador interior) y `rellenado` (bomba del
- * depósito). La web acepta otras cadenas: las trata como una función que no conoce.
+ * firmwares posteriores, `luz`, `recirculacion` (ventilador interior), `rellenado` (bomba del
+ * depósito) y `riego` (bomba o electroválvula de las macetas). La web acepta otras cadenas: las trata como una función que no conoce.
  */
-export const FUNCIONES_SALIDA = ["humedad", "extraccion", "calor", "luz", "recirculacion", "rellenado"] as const;
+export const FUNCIONES_SALIDA = ["humedad", "extraccion", "calor", "luz", "recirculacion", "rellenado", "riego"] as const;
 export type FuncionConocida = (typeof FUNCIONES_SALIDA)[number];
 export type FuncionSalida = FuncionConocida | (string & {});
 
@@ -365,7 +378,7 @@ export type FuncionSalida = FuncionConocida | (string & {});
 export const FUNCIONES_BASICAS = ["humedad", "extraccion", "calor"] as const satisfies readonly FuncionConocida[];
 
 /** Las que llegan con su propia capacidad, del mismo nombre que la función. */
-export const FUNCIONES_CON_CAPACIDAD = ["luz", "recirculacion", "rellenado"] as const satisfies readonly FuncionConocida[];
+export const FUNCIONES_CON_CAPACIDAD = ["luz", "recirculacion", "rellenado", "riego"] as const satisfies readonly FuncionConocida[];
 
 /** Nombre para la persona de cada función, en singular. */
 export const NOMBRES_FUNCION: Record<FuncionConocida, string> = {
@@ -375,6 +388,7 @@ export const NOMBRES_FUNCION: Record<FuncionConocida, string> = {
   luz: "Luz",
   recirculacion: "Recirculación (ventilador interior)",
   rellenado: "Rellenado (bomba del depósito)",
+  riego: "Riego (bomba o electroválvula)",
 };
 
 /**
@@ -461,6 +475,21 @@ export interface LecturaSustrato {
   medido?: { temperatura_c: number | null };
 }
 
+/**
+ * `sensores.bandeja` de `/api/estado` (capacidad `riego`): el flotador opcional de la bandeja, ya
+ * filtrado. El grupo solo viene si la caja lo lleva. `ok` es «sin agua»; su cable suelto se lee
+ * como agua, para que no se riegue.
+ */
+export interface NivelBandeja {
+  instalado: boolean;
+  ok: boolean | null;
+}
+
+/** `true` si la caja lleva el flotador de la bandeja y marca agua. */
+export function bandejaConAgua(estado: Pick<EstadoEstacion, "sensores"> | null | undefined): boolean {
+  return estado?.sensores.bandeja?.ok === false;
+}
+
 /** `fallos[].sensor` de la sonda del sustrato. */
 export const ORIGEN_SUSTRATO = "sustrato";
 
@@ -505,6 +534,15 @@ export const ORIGEN_HORA = "hora";
 export const ORIGEN_RELLENADO = "rellenado";
 /** Código de `fallos[]` de la bomba de rellenado montada sin el ajuste `deposito_sensor`. */
 export const CODIGO_SIN_FLOTADOR = "sin_flotador";
+
+/**
+ * `fallos[].sensor` del riego (capacidad `riego`): `sin_efecto`, bloqueado hasta que alguien quite
+ * el bloqueo; `tope_diario`, sin sitio para otra dosis hoy; `sin_sonda`, por humedad y sin su
+ * sonda montada y calibrada. El agua en la bandeja va con `bandeja` y `bandeja_con_agua`.
+ */
+export const ORIGEN_RIEGO = "riego";
+export const ORIGEN_BANDEJA = "bandeja";
+export const CODIGO_SIN_SONDA = "sin_sonda";
 
 /**
  * `fallos[].sensor` de una composición guardada que no vale (código `invalida`, capacidad
@@ -588,6 +626,8 @@ export function nombreOrigenFallo(id: string): string {
   if (id === ORIGEN_COMPOSICION) return "Composición";
   if (id === ORIGEN_HORA) return "Hora de la placa";
   if (id === ORIGEN_RELLENADO) return "Bomba de rellenado";
+  if (id === ORIGEN_RIEGO) return "Riego";
+  if (id === ORIGEN_BANDEJA) return "Bandeja";
   if (id === ORIGEN_HUMEDAD_MAXIMA) return "Humedad máxima";
   if (id === ORIGEN_TEMPERATURA_MAXIMA) return "Temperatura máxima";
   if (NOMBRES_ACTUADOR[id]) return NOMBRES_ACTUADOR[id];
@@ -758,6 +798,54 @@ export function bombaBloqueada(estado: Pick<EstadoEstacion, "rellenado"> | null 
   return estado?.rellenado?.estado === "bloqueada";
 }
 
+/** Por qué está bloqueado el riego: dos riegos sin subir la humedad, o lo guardado no se entiende. */
+export type CausaRiego = "sin_efecto" | "ilegible";
+
+/**
+ * El riego (capacidad `riego`): el grupo `riego` de `/api/estado` (solo con una salida de riego
+ * montada) y la respuesta de `POST /api/riego/desbloquear`.
+ */
+export interface EstadoRiego {
+  estado: "reposo" | "regando" | "bloqueado" | (string & {});
+  modo: ParamRiego["modo"] | (string & {});
+  /** `null` si no está bloqueado. */
+  causa: CausaRiego | (string & {}) | null;
+  /** Segundos que lleva el riego en curso; 0 si no riega. */
+  regando_s: number;
+  /** Segundos de bomba de hoy (día de la hora local), pruebas incluidas. */
+  segundos_hoy: number;
+  max_dia_s: number;
+  /** Hoy ya no cabe otra dosis. */
+  tope_diario: boolean;
+  /** Lo que falta de la pausa entre riegos; 0 si ya puede. */
+  espera_s: number;
+  /** Segundos desde el último riego; `null` si no ha regado o la placa no sabe cuándo. */
+  ultimo_hace_s: number | null;
+  /** Riegos seguidos sin que suba la humedad; con 2, se bloquea. */
+  riegos_sin_subida: number;
+}
+
+/** `true` si el riego está bloqueado hasta que alguien quite el bloqueo. */
+export function riegoBloqueado(estado: Pick<EstadoEstacion, "riego"> | null | undefined): boolean {
+  return estado?.riego?.estado === "bloqueado";
+}
+
+/** El grupo `riego` de `/api/funciones`: sus límites, en `RANGOS_RIEGO` (api-estacion/riego.ts). */
+export interface ParamRiego {
+  /** Por humedad (al bajar de `umbral_pct` la `sonda`) o por horario (`horas_min`). */
+  modo: "apagado" | "humedad" | "horario";
+  sonda: IdSondaSuelo;
+  umbral_pct: number;
+  /** Lo que dura cada riego. */
+  dosis_s: number;
+  /** Lo mínimo entre dos riegos. */
+  pausa_s: number;
+  /** Segundos de bomba al día como mucho. */
+  max_dia_s: number;
+  /** Hasta cuatro minutos del día (hora local), en orden. */
+  horas_min: number[];
+}
+
 /**
  * `GET /api/funciones` (capacidades `luz`, `recirculacion` y `rellenado`): los parámetros de
  * las funciones que no dependen del cultivo. Son ajustes de la caja guardados en la placa.
@@ -776,6 +864,8 @@ export interface FuncionesEstacion {
   };
   recirculacion: { periodo_s: number; duracion_s: number; con_niebla: boolean };
   rellenado: { max_s: number; pausa_s: number; rellenados_dia_max: number };
+  /** El riego del suelo. Solo con la capacidad `riego`. */
+  riego?: ParamRiego;
   /** Ciclo día y noche de las consignas. Solo con la capacidad `ciclo`. */
   ciclo?: CicloPlaca;
   /**
@@ -813,6 +903,7 @@ export interface EstadoCicloPlaca {
 /** Cuerpo de `PUT /api/funciones`: solo los grupos y campos que cambian. */
 export type FuncionesParciales = { [G in GrupoFunciones]?: Partial<FuncionesEstacion[G]> } & {
   ciclo?: Partial<Omit<CicloPlaca, "noche">> & { noche?: ConsignasParciales };
+  riego?: Partial<ParamRiego>;
   potencias?: Record<string, number>;
 };
 
@@ -835,6 +926,8 @@ export interface EstadoEstacion {
     /** Solo con la capacidad `suelo`, las que lleve la caja. */
     suelo_1?: LecturaSuelo;
     suelo_2?: LecturaSuelo;
+    /** Solo con la capacidad `riego` y el flotador de la bandeja montado. */
+    bandeja?: NivelBandeja;
   };
   control: {
     temperatura_c: number | null;
@@ -856,6 +949,8 @@ export interface EstadoEstacion {
   hora?: HoraPlaca;
   /** La bomba de rellenado. Solo con la capacidad `rellenado` y una bomba montada. */
   rellenado?: EstadoRellenado;
+  /** El riego. Solo con la capacidad `riego` y una salida de riego montada. */
+  riego?: EstadoRiego;
   /** Lo pedido a mano para cada una de las cuatro de siempre. Solo con la capacidad `manual`. */
   manual?: ModosManual;
   /** El autoajuste de la ráfaga de niebla y lo aprendido. Solo con la capacidad `autoajuste_rafaga`. */
@@ -1064,8 +1159,8 @@ export interface SensorPlaca {
 /** Los sensores que describe siempre `GET /api/placa`. */
 export const IDS_SENSOR_PLACA = ["sht45", "scd40", "deposito", "sustrato"] as const;
 export type IdSensorFijo = (typeof IDS_SENSOR_PLACA)[number];
-/** Los que solo vienen si están: el de luz, si la placa lo ha encontrado, y las sondas de suelo que lleve la caja. */
-export const IDS_SENSOR_OPCIONAL = [ORIGEN_BH1750, ...IDS_SONDAS_SUELO] as const;
+/** Los que solo vienen si están: el de luz, si la placa lo ha encontrado, y las sondas de suelo y el flotador de la bandeja que lleve la caja. */
+export const IDS_SENSOR_OPCIONAL = [ORIGEN_BH1750, ...IDS_SONDAS_SUELO, ORIGEN_BANDEJA] as const;
 export type IdSensorOpcional = (typeof IDS_SENSOR_OPCIONAL)[number];
 export type IdSensorPlaca = IdSensorFijo | IdSensorOpcional;
 
@@ -1122,6 +1217,8 @@ export interface SensoresComposicion {
   /** Sondas de humedad del suelo, solo con la capacidad `suelo`: `null`, la caja no la lleva. */
   suelo_1?: { pin: number | null };
   suelo_2?: { pin: number | null };
+  /** Flotador de la bandeja, solo con la capacidad `riego`: `null`, la caja no lo lleva. */
+  bandeja?: { pin: number | null };
 }
 
 /**
@@ -1166,7 +1263,7 @@ export interface CambioSalidaComposicion {
 export type CambioComposicion = {
   salidas?: Record<string, CambioSalidaComposicion | null>;
   /** `scd40.instalado`, solo con la capacidad `piezas_ausentes`; `suelo_1` y `suelo_2`, con `suelo`. */
-  sensores?: { deposito?: { pin: number }; sustrato?: { pin: number }; scd40?: { instalado: boolean } } & {
+  sensores?: { deposito?: { pin: number }; sustrato?: { pin: number }; scd40?: { instalado: boolean }; bandeja?: { pin: number | null } } & {
     [K in IdSondaSuelo]?: { pin: number | null };
   };
   i2c?: { sda?: number; scl?: number };

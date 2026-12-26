@@ -36,6 +36,10 @@ export interface EquipoEstacion {
   sondasSuelo?: readonly IdSondaSuelo[];
   /** Lleva sensor de nivel del depósito. */
   deposito: boolean;
+  /** Lleva bomba de riego. Sin poner, no. */
+  riego?: boolean;
+  /** Lleva flotador en la bandeja del riego. Sin poner, no. */
+  bandeja?: boolean;
   /** `false` si la caja declara que no lleva sensor de CO₂ (SCD40): sin su entidad. */
   co2?: boolean;
   /**
@@ -140,7 +144,7 @@ export interface DefinicionEntidad {
   disponible?: string;
   unidad?: string;
   clase?: string;
-  estado?: "measurement";
+  estado?: "measurement" | "total_increasing";
   /** Claves de `value_json` que van como atributos de la entidad. */
   atributos?: string[];
 }
@@ -251,6 +255,34 @@ export function entidadesDeEstacion(e: EquipoEstacion): DefinicionEntidad[] {
       nombre: "depósito sin agua",
       valor: "value_json.deposito.sin_agua",
       disponible: `${CONECTADA} and value_json.deposito is not none and value_json.deposito.ok is not none`,
+      clase: "problem",
+    });
+  }
+  if (e.riego) {
+    const disponible = `${CONECTADA} and value_json.riego is not none`;
+    entradas.push(
+      { dominio: "sensor", clave: "riego_estado", nombre: "estado del riego", valor: "value_json.riego.estado", disponible },
+      {
+        dominio: "sensor",
+        clave: "riego_hoy",
+        nombre: "bomba de riego hoy",
+        valor: "value_json.riego.segundos_hoy",
+        disponible,
+        unidad: "s",
+        clase: "duration",
+        estado: "total_increasing",
+      },
+      { dominio: "binary_sensor", clave: "riego_bloqueado", nombre: "riego bloqueado", valor: "value_json.riego.bloqueado", disponible, clase: "problem" },
+      { dominio: "binary_sensor", clave: "riego_tope_diario", nombre: "riego en su tope diario", valor: "value_json.riego.tope_diario", disponible, clase: "problem" },
+    );
+  }
+  if (e.bandeja) {
+    entradas.push({
+      dominio: "binary_sensor",
+      clave: "bandeja_con_agua",
+      nombre: "bandeja con agua",
+      valor: "value_json.bandeja.con_agua",
+      disponible: `${CONECTADA} and value_json.bandeja is not none and value_json.bandeja.ok is not none`,
       clase: "problem",
     });
   }
@@ -395,6 +427,8 @@ export function tarjetaLovelace(e: EquipoEstacion): string {
     "proximo_cambio_fase",
     ...e.actuadores,
     ...(e.deposito ? ["deposito_sin_agua"] : []),
+    ...(e.riego ? ["riego_estado", "riego_bloqueado"] : []),
+    ...(e.bandeja ? ["bandeja_con_agua"] : []),
     "alertas",
   ].map(de);
   const l = [

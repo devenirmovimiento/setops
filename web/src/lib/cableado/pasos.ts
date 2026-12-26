@@ -42,7 +42,7 @@ export interface Paso {
 
 /** Cargas que calientan o mojan: se prueban primero desconectadas (CLAUDE.md, «Seguridad física»). */
 export function calientaOMoja(s: Pick<SalidaDeCaja, "funcion">): boolean {
-  return s.funcion === "humedad" || s.funcion === "calor" || s.funcion === "rellenado";
+  return s.funcion === "humedad" || s.funcion === "calor" || s.funcion === "rellenado" || s.funcion === "riego";
 }
 
 /** Los cables de un esquema que tocan alguno de esos componentes. */
@@ -222,6 +222,21 @@ export function pasosDe(c: Configuracion, esquema: Esquema = esquemaDe(c)): Paso
     });
   }
 
+  if (typeof c.bandeja === "number") {
+    const p = PIEZAS_SENSOR.find((x) => x.elemento === "bandeja")!;
+    pasos.push({
+      id: "bandeja",
+      grupo: "sensores",
+      titulo: "Flotador de la bandeja del riego",
+      texto: [
+        `Un cable al GPIO ${c.bandeja} y el otro a un GND del ESP32. Sin resistencias: la entrada usa la interna.`,
+        p.notas[1],
+        "Con un polímetro en continuidad entre sus dos cables: pita con la bandeja seca y deja de pitar al subir la boya.",
+      ],
+      cables: cablesDe(esquema, ["flotador_bandeja"]),
+    });
+  }
+
   // Cada salida, según su conmutador y su carga.
   for (const s of salidas) {
     const carga = cargaDe(s);
@@ -303,6 +318,10 @@ export function pasosDe(c: Configuracion, esquema: Esquema = esquemaDe(c)): Paso
             `En «Placa y composición», «Pines de los sensores», pon ${listaY(suelo.map((s) => `la sonda de humedad del suelo ${s.n} en el GPIO ${s.pin}`))} (firmware 0.36.0 o posterior). Después calíbrala en «Mantenimiento» → «Humedad del suelo»: sin calibrar no da porcentaje.`,
           ]
         : []),
+      ...(typeof c.bandeja === "number" ? [`En «Placa y composición», «Pines de los sensores», pon el flotador de la bandeja en el GPIO ${c.bandeja} (firmware 0.37.0 o posterior).`] : []),
+      ...(salidas.some((s) => s.funcion === "riego")
+        ? ["El riego viene apagado: elige el modo (por humedad del suelo o por horario) y la dosis en «Configuración» → «Luz, aire y bomba». Pide el firmware 0.37.0 o posterior."]
+        : []),
       ...(otrasAusentes.length > 0
         ? [
             `Esta caja no lleva ${listaNi(otrasAusentes.map((s) => nombreDeSalida(s)))}: en «Placa y composición», desmarca «La caja lleva esta salida» en ${otrasAusentes.length > 1 ? "cada una" : "ella"}. La placa no ${otrasAusentes.length > 1 ? "las" : "la"} conmuta nunca ni da fallo por ${otrasAusentes.length > 1 ? "ellas" : "ella"}, y ${otrasAusentes.length > 1 ? `sus pines (GPIO ${listaY(otrasAusentes.map((s) => String(s.pin)))}) quedan libres` : `su pin (GPIO ${otrasAusentes[0].pin}) queda libre`} para otra salida.`,
@@ -337,7 +356,7 @@ export function pasosDe(c: Configuracion, esquema: Esquema = esquemaDe(c)): Paso
     const max = pruebaMaximaFuncion_s(s.funcion);
     prueba.push(
       calientaOMoja(s)
-        ? `«${nombre}»: primero con el «−» de la carga sin conectar, «Parpadear 3 veces» y mira el LED del módulo (o mide el nivel del GPIO ${s.pin}). Si cambia al ritmo, desenchufa la fuente, conecta la carga${s.funcion === "humedad" ? " con agua en el depósito (el disco, nunca en seco)" : s.funcion === "calor" ? " sin nada encima" : " con el depósito grande lleno y el rebosadero puesto"} y prueba otra vez (como mucho ${max} s).`
+        ? `«${nombre}»: primero con el «−» de la carga sin conectar, «Parpadear 3 veces» y mira el LED del módulo (o mide el nivel del GPIO ${s.pin}). Si cambia al ritmo, desenchufa la fuente, conecta la carga${s.funcion === "humedad" ? " con agua en el depósito (el disco, nunca en seco)" : s.funcion === "calor" ? " sin nada encima" : s.funcion === "riego" ? " con agua en el depósito y la salida del tubo en un vaso: mide lo que echa, es tu caudal" : " con el depósito grande lleno y el rebosadero puesto"} y prueba otra vez (como mucho ${max} s).`
         : `«${nombre}»: «Parpadear 3 veces» y mira el LED del módulo y la carga (como mucho ${max} s).`,
     );
   }

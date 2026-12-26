@@ -200,6 +200,7 @@ export function sensoresVigilados(estado: Pick<EstadoEstacion, "sensores"> | nul
   if (estado?.sensores.scd40?.instalado !== false) lista.push("SCD40");
   if (estado?.sensores.deposito?.instalado) lista.push("flotador del depósito");
   if (estado?.sensores.sustrato) lista.push("sonda del sustrato");
+  if (estado?.sensores.bandeja) lista.push("flotador de la bandeja del riego");
   if (estado?.sensores.bh1750) lista.push("sensor de luz");
   for (const id of IDS_SONDAS_SUELO) if (estado?.sensores[id]) lista.push(nombreSondaSuelo(id).toLowerCase());
   return lista;
@@ -297,6 +298,7 @@ export function lineasComposicion(c: ComposicionEstacion, ajustes?: Pick<Ajustes
   if (c.sensores) {
     if (ajustes?.deposito_sensor !== false) lineas.push({ termino: "Flotador del depósito", valor: `GPIO ${c.sensores.deposito.pin}` });
     if (ajustes?.sonda_sustrato !== false) lineas.push({ termino: "Sonda del sustrato", valor: `GPIO ${c.sensores.sustrato.pin}` });
+    if (typeof c.sensores.bandeja?.pin === "number") lineas.push({ termino: "Flotador de la bandeja del riego", valor: `GPIO ${c.sensores.bandeja.pin}` });
   }
   if (c.i2c) lineas.push({ termino: "Bus I²C", valor: `SDA en GPIO ${c.i2c.sda} · SCL en GPIO ${c.i2c.scl}` });
   return lineas;

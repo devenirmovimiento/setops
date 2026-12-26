@@ -20,11 +20,12 @@ import {
   validarFunciones,
 } from "./api-estacion/funciones";
 import { nombreSalida, type DetalleError, type FuncionesEstacion, type FuncionesParciales, type GrupoFunciones } from "./api-estacion/tipos";
+import { MOTIVO_MAX_DIA, MOTIVO_SEPARACION, MOTIVO_SIN_HORAS, RANGOS_RIEGO, RIEGO_HORAS_MAXIMAS, RIEGO_VENTANA_HORA_MIN, textoSondaRiego } from "./api-estacion/riego";
 import { duracion } from "./duracion";
 
 /** Un formulario por grupo; `potencias`, solo con la capacidad `potencia_propia`. */
-export type GrupoFuncion = GrupoFunciones | "potencias";
-export const GRUPOS_FUNCION: readonly GrupoFuncion[] = ["luz", "recirculacion", "rellenado", "potencias"];
+export type GrupoFuncion = GrupoFunciones | "riego" | "potencias";
+export const GRUPOS_FUNCION: readonly GrupoFuncion[] = ["luz", "recirculacion", "rellenado", "riego", "potencias"];
 
 export interface ValoresLuz {
   encender: string;
@@ -44,10 +45,26 @@ export interface ValoresRellenado {
   pausa_min: string;
   dia_max: string;
 }
+export interface ValoresRiego {
+  modo: string;
+  sonda: string;
+  umbral: string;
+  dosis_s: string;
+  pausa_min: string;
+  dia_min: string;
+  /** `hh:mm`; vacía, sin esa hora. */
+  hora_1: string;
+  hora_2: string;
+  hora_3: string;
+  hora_4: string;
+}
+export const CAMPOS_HORA_RIEGO = ["hora_1", "hora_2", "hora_3", "hora_4"] as const satisfies readonly (keyof ValoresRiego)[];
 export interface ValoresFunciones {
   luz: ValoresLuz;
   recirculacion: ValoresRecirculacion;
   rellenado: ValoresRellenado;
+  /** Vacío sin la capacidad `riego`. */
+  riego: ValoresRiego;
   /** Por el id de cada ventilador añadido. */
   potencias: Record<string, string>;
 }
@@ -55,6 +72,22 @@ export interface ValoresFunciones {
 function minutos(s: number): string {
   const m = s / 60;
   return Number.isInteger(m) ? String(m) : m.toLocaleString("es-ES", { maximumFractionDigits: 2 });
+}
+
+function valoresRiegoDe(r: FuncionesEstacion["riego"]): ValoresRiego {
+  const hora = (i: number) => (r?.horas_min[i] === undefined ? "" : textoMinuto(r.horas_min[i]));
+  return {
+    modo: r?.modo ?? "",
+    sonda: r?.sonda ?? "",
+    umbral: r ? String(r.umbral_pct) : "",
+    dosis_s: r ? String(r.dosis_s) : "",
+    pausa_min: r ? minutos(r.pausa_s) : "",
+    dia_min: r ? minutos(r.max_dia_s) : "",
+    hora_1: hora(0),
+    hora_2: hora(1),
+    hora_3: hora(2),
+    hora_4: hora(3),
+  };
 }
 
 /** Los valores del formulario de cada grupo, en texto, desde lo que tiene la estación. */
@@ -77,6 +110,7 @@ export function valoresFuncionesDe(f: FuncionesEstacion): ValoresFunciones {
       pausa_min: minutos(f.rellenado.pausa_s),
       dia_max: String(f.rellenado.rellenados_dia_max),
     },
+    riego: valoresRiegoDe(f.riego),
     potencias: Object.fromEntries(Object.entries(f.potencias ?? {}).map(([id, pct]) => [id, String(pct)])),
   };
 }
@@ -94,6 +128,13 @@ export const ETIQUETAS_FUNCIONES: Record<string, string> = {
   "rellenado.max_s": "Tiempo máximo de un llenado",
   "rellenado.pausa_s": "Pausa entre llenados",
   "rellenado.rellenados_dia_max": "Llenados al día",
+  "riego.modo": "Cuándo riega",
+  "riego.sonda": "Sonda",
+  "riego.umbral_pct": "Riega por debajo de",
+  "riego.dosis_s": "Dosis de cada riego",
+  "riego.pausa_s": "Pausa entre riegos",
+  "riego.max_dia_s": "Tope de bomba al día",
+  "riego.horas_min": "Horas",
 };
 
 /** El motivo de la estación (o de la validación espejo) dicho para la persona. */
@@ -106,6 +147,16 @@ export function mensajeDeDetalleFunciones(d: DetalleError): string {
     motivo = `no puede pasar del tiempo máximo encendido del ventilador (${duracion(Number(maxVentilador[1]))}), que se cambia en Consignas`;
   } else if (motivo === "debe ser menor que periodo_s") {
     motivo = "tiene que ser más corto que el periodo";
+  } else if (motivo === MOTIVO_MAX_DIA) {
+    motivo = "tiene que caber al menos una dosis";
+  } else if (motivo === MOTIVO_SIN_HORAS) {
+    motivo = "pon al menos una hora";
+  } else if (motivo === MOTIVO_SEPARACION) {
+    motivo = "entre dos horas tiene que pasar al menos la pausa entre riegos";
+  } else if (d.campo === "riego.pausa_s" || d.campo === "riego.max_dia_s") {
+    // Los campos van en minutos y los límites de la placa, en segundos.
+    const rango = /^debe estar entre (\d+) y (\d+)$/.exec(motivo);
+    if (rango) motivo = `debe estar entre ${minutos(Number(rango[1]))} y ${minutos(Number(rango[2]))} min`;
   }
   return etiqueta ? `${etiqueta}: ${motivo}` : `${d.campo}: ${motivo}`;
 }
@@ -145,7 +196,7 @@ export function leerGrupoFunciones(
   const base = valoresFuncionesDe(vistos)[grupo] as unknown as Record<string, string | boolean>;
   const v = valores as unknown as Record<string, string | boolean>;
   const tocado = (k: string) => (typeof v[k] === "string" ? (v[k] as string).trim() !== (base[k] as string).trim() : v[k] !== base[k]);
-  const cambio: Record<string, number | boolean> = {};
+  const cambio: Record<string, number | boolean | string | number[]> = {};
 
   if (grupo === "luz") {
     for (const [k, campo] of [
@@ -184,6 +235,28 @@ export function leerGrupoFunciones(
       if (s !== null) cambio.duracion_s = s;
     }
     if (tocado("con_niebla")) cambio.con_niebla = v.con_niebla === true;
+  } else if (grupo === "riego") {
+    if (tocado("modo")) cambio.modo = v.modo;
+    if (tocado("sonda")) cambio.sonda = v.sonda;
+    for (const [k, campo, escala] of [
+      ["umbral", "umbral_pct", 1],
+      ["dosis_s", "dosis_s", 1],
+      ["pausa_min", "pausa_s", 60],
+      ["dia_min", "max_dia_s", 60],
+    ] as const) {
+      if (!tocado(k)) continue;
+      const n = entero(String(v[k]), `riego.${campo}`, errores, escala);
+      if (n !== null) cambio[campo] = n;
+    }
+    if (CAMPOS_HORA_RIEGO.some(tocado)) {
+      const horas = CAMPOS_HORA_RIEGO.map((k) => String(v[k]).trim())
+        .filter((t) => t !== "")
+        .map(leerHoraMinuto)
+        .filter((m) => m !== null);
+      if (horas.length < CAMPOS_HORA_RIEGO.filter((k) => String(v[k]).trim() !== "").length) {
+        errores.push({ campo: "riego.horas_min", motivo: "escribe cada hora como 08:00" });
+      } else cambio.horas_min = horas.sort((a, b) => a - b);
+    }
   } else {
     if (tocado("max_s")) {
       const s = entero(String(v.max_s), "rellenado.max_s", errores);
@@ -202,7 +275,7 @@ export function leerGrupoFunciones(
 
   const funciones: FuncionesEstacion = structuredClone(vistos);
   if (grupo === "potencias") funciones.potencias = { ...funciones.potencias, ...(cambio as Record<string, number>) };
-  else Object.assign(funciones[grupo], cambio);
+  else Object.assign(funciones[grupo] ?? {}, cambio);
   const invalidos = validarFunciones(funciones, maxVentilador_s).filter((d) => d.campo.startsWith(`${grupo}.`));
   if (invalidos.length > 0) return { ok: false, detalles: invalidos };
   return { ok: true, cambio: Object.keys(cambio).length > 0 ? ({ [grupo]: cambio } as FuncionesParciales) : {}, funciones };
@@ -224,6 +297,16 @@ export function resumenLuz(luz: FuncionesEstacion["luz"]): string {
   return `de ${textoMinuto(luz.encender_min)} a ${textoMinuto(luz.apagar_min)} (${duracion(tramo * 60)}${cruza})`;
 }
 
+/** «30 s si la sonda 1 baja del 30 %», «30 s a las 08:00 y 20:00» o «apagado». */
+export function resumenRiego(r: NonNullable<FuncionesEstacion["riego"]>): string {
+  if (r.modo === "humedad") return `${r.dosis_s} s si ${textoSondaRiego(r.sonda)} baja del ${r.umbral_pct} %`;
+  if (r.modo === "horario") {
+    const horas = r.horas_min.map(textoMinuto);
+    return `${r.dosis_s} s a las ${horas.length > 1 ? `${horas.slice(0, -1).join(", ")} y ${horas.at(-1)}` : horas[0]}`;
+  }
+  return "apagado";
+}
+
 /** Lo que se le dice a la persona de los límites de cada campo. */
 export const AYUDAS_FUNCIONES = {
   luz: `Puede cruzar la medianoche (de 20:00 a 08:00). Encendida como mucho ${LUZ_TRAMO_MAXIMO_MIN / 60} h al día.`,
@@ -236,4 +319,9 @@ export const AYUDAS_FUNCIONES = {
   corte: `De ${RANGOS_LUZ_REGULABLE.corte_c[0]} a ${RANGOS_LUZ_REGULABLE.corte_c[1]} °C, que es el tope. Vuelve sola ${HISTERESIS_CORTE_LUZ_C} °C por debajo.`,
   potencia: `De ${VENTILADOR_POTENCIA_MINIMA_PCT} a ${VENTILADOR_POTENCIA_MAXIMA_PCT} %, de ${VENTILADOR_POTENCIA_PASO_PCT} en ${VENTILADOR_POTENCIA_PASO_PCT}.`,
   dia: `De ${RANGOS_FUNCIONES.rellenado.rellenados_dia_max[0]} a ${RANGOS_FUNCIONES.rellenado.rellenados_dia_max[1]}.`,
+  riego_umbral: `De ${RANGOS_RIEGO.umbral_pct[0]} a ${RANGOS_RIEGO.umbral_pct[1]} % de la calibración de la sonda.`,
+  riego_dosis: `De ${RANGOS_RIEGO.dosis_s[0]} a ${RANGOS_RIEGO.dosis_s[1]} s: ${RANGOS_RIEGO.dosis_s[1]} s es el tope fijo de la placa.`,
+  riego_pausa: `De ${RANGOS_RIEGO.pausa_s[0] / 60} min, que es el mínimo fijo de la placa, a ${RANGOS_RIEGO.pausa_s[1] / 60} (un día).`,
+  riego_dia: `Hasta ${RANGOS_RIEGO.max_dia_s[1] / 60} min, el tope fijo de la placa. Al llegar, no riega hasta el día siguiente.`,
+  riego_horas: `Hasta ${RIEGO_HORAS_MAXIMAS}, en hora local de la web. Si a su hora no puede, lo intenta ${RIEGO_VENTANA_HORA_MIN} min y se la salta.`,
 } as const;

@@ -2553,7 +2553,7 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   en que no se sabe si se aplicó. Si el firmware no anuncia esas capacidades, la sección
   dice que hay que actualizarlo.
 - **Luz, aire y bomba** (sección `#funciones` de «Configuración», solo con alguna de las
-  capacidades `luz`, `recirculacion` o `rellenado`, firmware 0.21.0): los parámetros de
+  capacidades `luz`, `recirculacion`, `rellenado` (firmware 0.21.0) o `riego` (0.37.0)): los parámetros de
   `GET`/`PUT /api/funciones`, que son de la caja y no del cultivo (se guardan en la placa y se
   aplican sin reiniciar). Los lee el recolector una vez por minuto, como las consignas, así que
   la sección no pregunta a la placa. Un formulario por función, y solo si la caja tiene alguna
@@ -2577,6 +2577,13 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   manda solo lo que has tocado; cada cambio y cada rearme quedan en los eventos (`funciones`,
   `rellenado_rearme`). En «Placa y composición», una bomba nueva exige el flotador del depósito
   (`deposito_sensor`) y como mucho una por caja, como la placa.
+  **Riego** (`componentes/formulario-riego.tsx`, reglas en `src/lib/api-estacion/riego.ts`): cuándo riega
+  (nunca, por humedad o a unas horas), sonda, umbral, dosis, pausa, tope del día y hasta cuatro horas,
+  con los topes fijos de la placa en la ayuda de cada campo y sin poder pasarlos. Avisa si por horario no
+  hay sonda (no se bloqueará aunque el agua no llegue), si por humedad falta la suya y si la caja no
+  lleva el flotador de la bandeja. El bloqueo se quita en **«Mantenimiento»** (`#riego`,
+  `componentes/seccion-riego.tsx`): dice la causa, qué mirar, el último riego y la bomba de hoy, y pide la
+  contraseña de actualización (evento `riego_desbloqueo`).
 - **Hora de la placa** (capacidad `hora`): la placa no tiene hora propia y su red no inicia
   conexiones, así que el recolector se la pone (`PUT /api/hora`, con el token de las
   escrituras) tras un sondeo en que no la tenga, tenga más de 6 h, difiera de la de la web más
@@ -2673,6 +2680,11 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   predefinidos de fructificación y los de crecimiento de plantas traen una noche prudente (dos o tres grados menos) desactivada:
   se activa marcando la casilla y guardando el perfil como propio. Cómo se aplica: «Ciclo día
   y noche de consignas», más abajo.
+- **Umbral de riego de un perfil** (`src/lib/umbral-riego.ts` y `src/lib/riego-caja.ts`; columna
+  `riego_umbral_pct` de `perfiles`, migración 63): un perfil puede decir por debajo de qué humedad del suelo
+  se riega en esa fase (de 5 a 80 %; vacío, no lo toca). Al aplicarlo, a mano o en un cambio de fase, la
+  web cambia solo `riego.umbral_pct` en `/api/funciones`: nunca enciende el riego ni toca la dosis, la
+  pausa o el tope. En una caja sin bomba aplica lo demás y lo dice.
 - **Horario de luz de un perfil** (`src/lib/horario-luz.ts` y `src/lib/luz-caja.ts`; columnas
   `luz_*` de `perfiles`, migración 60): un perfil puede decir a qué hora enciende y apaga
   la luz, un tramo de 1 min a 20 h (los límites de la placa, que se comprueban al guardarlo y antes
@@ -2718,7 +2730,7 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   ```json
   {
     "formato": "setops-perfiles",
-    "version": 2,
+    "version": 3,
     "exportado_en": "2026-12-22T10:00:00.000Z",
     "perfiles": [
       {
@@ -2736,7 +2748,8 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
           "noche_desde_min": 1230,
           "consignas": { "humedad": {}, "co2": {}, "temperatura": {}, "renovacion": {} }
         },
-        "luz": { "encender_min": 480, "apagar_min": 1200 }
+        "luz": { "encender_min": 480, "apagar_min": 1200 },
+        "riego_umbral_pct": 35
       }
     ]
   }
@@ -2745,7 +2758,8 @@ cambiado desde el portal de la placa tarda hasta un minuto en verse** en la web.
   Sin ids de la base. `noche` es `null` si el perfil no tiene variante; sus horas van en minutos
   desde la medianoche y sus `consignas` tienen los mismos campos que las de día (en el ejemplo,
   abreviadas). `luz` (desde la versión 2; un archivo de la 1 se sigue leyendo, sin horario) es el
-  tramo en minutos, `"apagada"` o `null` si el perfil no toca la luz. Un grupo que el perfil no regula lleva además `"regular": false`, y uno con máximo que
+  tramo en minutos, `"apagada"` o `null` si el perfil no toca la luz. `riego_umbral_pct` (desde la versión 3) es el
+  umbral del riego, o `null` si no lo toca. Un grupo que el perfil no regula lleva además `"regular": false`, y uno con máximo que
   ventila, `"maxima_pct"` (humedad) o `"maxima_c"` (temperatura). `exportado_en` es informativa. «Importar» (`?panel=importar-perfiles`, acción
   `importarPaquete`, con sesión y rechazada en la demo, donde el panel lo avisa) va en dos pasos
   con la misma acción, así que funciona sin JavaScript: primero sube el archivo y no guarda
@@ -4043,7 +4057,8 @@ periodo en el explorador de gráficas», con su caja y su rango puestos) y desde
     su día.
   - **Estimaciones.** Energía = potencia × tiempo encendida; el ventilador, × la potencia del
     PWM a la que giraba, proporcional (una cota por arriba: un ventilador gasta menos que eso
-    a medio gas). Agua = caudal × tiempo encendido de cada atomizador. Todo lo estimado va con
+    a medio gas). Agua = caudal × tiempo encendido de cada atomizador y de la bomba de riego (la de rellenado no cuenta:
+    solo la mueve de un depósito a otro). Todo lo estimado va con
     «≈» y con su dato de partida a la vista («a 24 W»); sin potencia ni caudal puestos solo se
     enseñan los tiempos, con un enlace para ponerlos. Cambiar los datos recalcula también
     hacia atrás.
@@ -4384,8 +4399,8 @@ dice lo mismo con palabras. Cada alerta tiene uno de cuatro estados:
   Solo se callan las reglas que **nunca son graves**: `humedad`, `temperatura`, `co2`,
   `tiempo_maximo`, `reinicios_repetidos`, `sensor_congelado`, `sensores_discrepan`,
   `co2_no_baja`, `wifi_debil`, `sustrato_caliente`, `atomizadores_forzados`, `sin_hora`,
-  `luz_cortada`, `luz_no_medida`, `luz_inesperada` y `suelo_seco`.
-  **No se pueden callar** `desconectada`, `bomba_bloqueada` ni `reinicio` (graves),
+  `luz_cortada`, `luz_no_medida`, `luz_inesperada`, `suelo_seco` y `riego_tope`.
+  **No se pueden callar** `desconectada`, `bomba_bloqueada`, `riego_bloqueado` ni `reinicio` (graves),
   `fallo_sensor` (grave salvo en la sonda del sustrato, el sensor de luz y las sondas de humedad del suelo, y se calla la regla entera) ni
   `mantenimiento` (se quita apuntándolo o con su recordatorio); el botón no sale en ellas y
   `callarRegla` las rechaza aunque el formulario venga manipulado. Y aunque alguien escriba
@@ -4419,12 +4434,14 @@ dice lo mismo con palabras. Cada alerta tiene uno de cuatro estados:
 | Los sensores discrepan (`sensores_discrepan`) | la temperatura del SHT45 y la del SCD40 se llevan más de 3 °C durante 30 min seguidos. La humedad no se compara: el SCD40 mide mal por encima del 90 % | vuelven a estar a 3 °C o menos | `SETOPS_ALERTA_DISCREPANCIA_MIN` (30) |
 | El CO₂ no baja (`co2_no_baja`) | el ventilador (el más encendido de cada minuto entre el de siempre y los de renovación añadidos) ha estado encendido más del 80 % de los últimos 30 min y el CO₂ no ha bajado 50 ppm entre la primera lectura de ese tiempo y la última (filtro saturado o ventilador parado). Por debajo de 600 ppm no salta: cerca del aire de fuera no puede bajar más | el CO₂ baja 50 ppm o el ventilador descansa | `SETOPS_ALERTA_CO2_NO_BAJA_MIN` (30; mínimo 5) |
 | Bomba de rellenado bloqueada (`bomba_bloqueada`) | el fallo `{"sensor": "rellenado", "codigo": "sin_efecto"}` de `/api/estado`: la bomba agotó su tiempo sin que el flotador dijera agua, pasó de sus llenados al día o se reinició llenando. Gravedad «grave», sin espera; el mensaje dice la causa y qué revisar. No sale además como fallo de sensor. Con la caja fuera de servicio no salta | se rearma (en «Configuración», «Luz, aire y bomba») | `SETOPS_ALERTA_BOMBA_MIN` (0) |
+| Riego bloqueado (`riego_bloqueado`) | el fallo `{"sensor": "riego", "codigo": "sin_efecto"}`: dos riegos seguidos sin que suba la humedad del suelo, o la placa no entiende lo que tenía guardado. Gravedad «grave», sin espera; el mensaje dice la causa y qué mirar. Con la caja fuera de servicio no salta | se quita el bloqueo (en «Mantenimiento», «Riego») | `SETOPS_ALERTA_RIEGO_MIN` (0; `no` apaga esta y la siguiente) |
+| Riego en su tope diario (`riego_tope`) | el fallo `{"sensor": "riego", "codigo": "tope_diario"}`: hoy no cabe otra dosis. Gravedad «aviso», sin espera. Con la caja fuera de servicio no salta | empieza el día siguiente, o se sube el tope | la misma |
 | Sin hora (`sin_hora`) | el fallo `{"sensor": "hora"}`: la placa lleva sin hora de pared desde que arrancó y tiene alguna luz montada, así que la luz está apagada. La web se la pone tras cada sondeo: si dura, falla el `PUT /api/hora` (token, zona). Gravedad «aviso». Con la caja fuera de servicio no salta | la placa tiene hora | `SETOPS_ALERTA_SIN_HORA_MIN` (15) |
 | Luz apagada por temperatura (`luz_cortada`) | el fallo `{"sensor": "<id de la luz>", "codigo": "sobretemperatura"}`: la caja ha pasado de `luz.corte_c` dentro del horario de la luz y lleva 10 min así. Una por luz, gravedad «aviso»; no sale además como fallo de sensor. Con la caja fuera de servicio no salta | la luz vuelve (2 °C por debajo del corte) o acaba su horario | `SETOPS_ALERTA_LUZ_CORTADA_MIN` (10) |
 | Sustrato caliente (`sustrato_caliente`) | la sonda del sustrato (`sensores.sustrato`, solo en las cajas que la llevan) pasa de 30 °C durante 30 min seguidos: el micelio se calienta al colonizar aunque el aire esté en consigna. Gravedad «aviso». Sin sonda o con la sonda caída no hay veredicto (ni salta ni se resuelve); con la caja fuera de servicio no salta y se resuelve lo activo | baja a 30 °C o menos | `SETOPS_ALERTA_SUSTRATO_C` (30) y `SETOPS_ALERTA_SUSTRATO_MIN` (30) |
 | Luz encendida que no se mide (`luz_no_medida`) | en una caja con sensor de luz (`sensores.bh1750`), alguna luz lleva 15 min seguidos encendida y se miden menos de 100 lx: foco fundido, cable, relé o el sensor tapado. Gravedad «aviso». Con todas las encendidas por debajo del 20 % de brillo (amanece o atardece), con el sensor caído o en pausa no hay veredicto. De noche tampoco: sigue activa hasta que se vuelva a medir luz, en vez de saltar otra vez cada día. Si la luz está apagada por falta de hora o por temperatura, avisan `sin_hora` y `luz_cortada` | se mide luz con ella encendida; también si la caja deja de llevar el sensor o la luz, o queda fuera de servicio | `SETOPS_ALERTA_LUZ_MEDIDA_MIN` (15; `no` apaga esta y la siguiente) y `SETOPS_ALERTA_LUZ_LUX` (100; también es el umbral de las horas de luz del día) |
 | Luz medida con la luz apagada (`luz_inesperada`) | la contraria: todas las luces de la caja llevan 15 min apagadas y se miden 100 lx o más: relé pegado o luz de fuera. Gravedad «aviso». En pausa de mantenimiento no cuenta (la caja está abierta). Si en la tuya entra luz de la habitación, sube el umbral o cállala en esa caja | se deja de medir luz con ellas apagadas, o por lo mismo que la anterior | las mismas |
-| Suelo seco (`suelo_seco`, clave la sonda) | la humedad del suelo de una sonda calibrada (`sensores.suelo_1` o `suelo_2`) lleva 30 min por debajo del 30 %: toca regar a mano. Gravedad «aviso». Con la sonda en fallo no hay veredicto (ni salta ni se resuelve): eso es un `fallo_sensor` | sube 3 puntos por encima del umbral; también si la caja deja de llevar la sonda, se borra su calibración o queda fuera de servicio | `SETOPS_ALERTA_SUELO_PCT` (30) y `SETOPS_ALERTA_SUELO_MIN` (30) |
+| Suelo seco (`suelo_seco`, clave la sonda) | la humedad del suelo de una sonda calibrada (`sensores.suelo_1` o `suelo_2`) lleva 30 min por debajo del 30 %: toca regar a mano o, si la caja tiene el riego encendido, mirar por qué no ha regado. Gravedad «aviso». Con la sonda en fallo no hay veredicto (ni salta ni se resuelve): eso es un `fallo_sensor` | sube 3 puntos por encima del umbral; también si la caja deja de llevar la sonda, se borra su calibración o queda fuera de servicio | `SETOPS_ALERTA_SUELO_PCT` (30) y `SETOPS_ALERTA_SUELO_MIN` (30) |
 | WiFi débil (`wifi_debil`) | `wifi_rssi_dbm` lleva 30 min seguidos por debajo de −80 dBm | vuelve a −80 dBm o más | `SETOPS_ALERTA_WIFI_MIN` (30) |
 | Atomizadores forzados (`atomizadores_forzados`) | en las últimas 3 h los atomizadores (todos, también los añadidos: se suman sus minutos) han estado encendidos más del doble que la mediana de esas mismas 3 h en los 7 días anteriores con la misma consigna de humedad (`hr_objetivo_pct`): aviso temprano de depósito bajo o de fuga de humedad. Hacen falta al menos 3 días comparables y 10 min de atomizador en las 3 h | dejan de pasar del doble, o cambia la consigna | `SETOPS_ALERTA_ATOMIZADORES_VECES` (2; es el factor, no minutos, y tiene que ser mayor que 1) |
 | Mantenimiento (`mantenimiento`, clave el tipo: `deposito`, `filtro`, `discos`, `calibracion_co2` o `limpieza`) | el uso desde el último mantenimiento de ese tipo pasa su recordatorio (ver «Mantenimiento» en «Panel e histórico»); gravedad «aviso», sin espera. Sale de lo guardado y de la fecha, no del estado en vivo: se evalúa aunque la estación no responda o esté fuera de servicio, como mucho una vez por minuto y estación | se pulsa «Hecho hoy» en esa tarea (se resuelve al momento), o el recordatorio sube o se quita | `SETOPS_MANTENIMIENTO_FILTRO_H` (500), `SETOPS_MANTENIMIENTO_DISCOS_H` (3000), `SETOPS_MANTENIMIENTO_CALIBRACION_DIAS` (180), `SETOPS_MANTENIMIENTO_LIMPIEZA_DIAS` (30); el depósito, por caja |
@@ -4719,8 +4736,8 @@ estación»); no tiene pestaña ni entrada propia en la barra.
   si está instalada, qué hace ahora y por qué, su polaridad y su PWM; su nombre despliega
   su menú (modo manual y prueba). **Consumo de las salidas** (`#consumo`): la potencia de cada salida
   en vatios (el ventilador, a plena potencia) y el caudal de los atomizadores en ml/h (también
-  de las salidas añadidas; caudal solo las de función `humedad`), que la
-  web guarda (tabla `consumo_salidas`, migraciones 27 y 39; la placa no los sabe) para estimar la
+  de las salidas añadidas; caudal solo las de función `humedad`, y la de `riego`, en ml por minuto), que la
+  web guarda (tabla `consumo_salidas`, migraciones 27, 39 y 64; la placa no los sabe) para estimar la
   energía y el agua en la actividad de la caja (ver «Actividad de las salidas» en el
   explorador); vacío, sin estimar. **Esquema de conexión**: el cableado de esa estación, dibujado de
   su configuración (abajo). **Salud**: cómo ha ido en los últimos 30 días (más abajo).
@@ -4930,6 +4947,8 @@ npm run simulador -- --sensor-luz --salida-extra luz_1:luz:13  # con sensor de l
 npm run simulador -- --sin-bh1750          # firmware anterior al 0.35.0: no conoce el sensor de luz
 npm run simulador -- --sonda-suelo 34 --sonda-suelo 35  # con dos sondas de humedad del suelo (GPIO del ADC1); la tierra se seca unos 10 puntos al día, más deprisa con luz y con calor
 npm run simulador -- --sonda-suelo 34 --suelo-sin-calibrar --clave-ota una-clave  # sin calibrar, para probar el asistente
+npm run simulador -- --salida-extra bomba_riego:riego:16 --sonda-suelo 34 --bandeja 17 --clave-ota una-clave  # con bomba de riego y flotador de bandeja; se pone en marcha en «Configuración», y regar moja la tierra
+npm run simulador -- --sin-riego           # firmware anterior al 0.37.0: no conoce el riego
 npm run simulador -- --sin-suelo           # firmware anterior al 0.36.0: no conoce las sondas de humedad del suelo
 npm run simulador -- --sin-luz-regulable   # firmware anterior al 0.34.0: la luz, todo o nada y sin corte por temperatura; una potencia para todos los ventiladores
 npm run simulador -- --exterior 98,30      # aire de fuera al 98 % y 30 °C: ventilar no baja esos máximos («sin efecto»)
@@ -5060,6 +5079,8 @@ simulada. Combinan con las demás opciones (con `--velocidad` se llega antes al 
 | `sensor-intermitente` | Fallan lecturas sueltas: dos seguidas del SHT45 cada minuto y dos del SCD40 cada dos. Nunca tres, que es lo que da un sensor por caído | Nada: `ok` sigue en `true` y `fallos` vacío; solo crece `edad_s` (hasta 2 s y 14 s) |
 | `puerta-abierta` | Cada 20 minutos (la primera vez a los 10) la puerta queda abierta 3 minutos y el clima se va al de fuera. A mano: `f puerta` y `r puerta` en la terminal | Humedad y CO₂ caen de golpe y, con la puerta cerrada, vuelven a consigna |
 | `cable-scl-suelto` | Cada 10 minutos (la primera vez al minuto 1) el cable SCL queda suelto 2 minutos: no contesta ningún sensor y la estación diagnostica el bus. A mano: `f bus` y `r bus` en la terminal, o `--bus CODIGO` para arrancar con cualquiera de los seis códigos | El aviso «Bus I²C: El SCL (GPIO22) no tiene nada conectado…» delante de los dos «no responde», y desaparece solo al volver el cable |
+| `riego-sin-agua` | La caja lleva bomba de riego y sonda, la tierra arranca seca y la bomba no saca agua | Riega dos veces, con media hora de pausa, y a la hora se bloquea: alerta grave «Riego bloqueado», que se quita en «Mantenimiento» |
+| `sonda-fuera-de-la-maceta` | Lo mismo, con agua pero con la sonda al aire: la tierra se moja y la sonda no se entera | Igual: dos riegos y bloqueo |
 
 Con el simulador en marcha, arranca la web en otra terminal; en unos segundos aparecerán
 las estaciones. Mientras corre, escribe `f sht45` o `f scd40` (y Enter) para hacer fallar
@@ -5072,7 +5093,9 @@ devuelven a 2,5 °C. Con `--sensor-luz`, `f luz` / `r luz` sueltan y conectan el
 `f foco` / `r foco` funden y cambian los focos (alerta `luz_no_medida`) y `f claridad` /
 `r claridad` meten y quitan luz de fuera (de noche, alerta `luz_inesperada`). Con
 `--sonda-suelo`, `f suelo` / `r suelo` sueltan y conectan las sondas, `regar` moja la tierra y
-`suelo aire`, `suelo agua` y `suelo tierra` dicen dónde están, para calibrarlas.
+`suelo aire`, `suelo agua` y `suelo tierra` dicen dónde están, para calibrarlas. Con una bomba de
+riego, `f riego` / `r riego` la dejan sin agua o se la devuelven y, con `--bandeja`, `f bandeja` /
+`r bandeja` ponen agua en la bandeja o la vacían.
 
 ## Comprobaciones
 

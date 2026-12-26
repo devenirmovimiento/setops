@@ -144,6 +144,8 @@ export function fotoDe(modelo: ModeloComposicion | null, piezas: readonly PiezaM
       const pin = modelo.suelo?.[id] ?? null;
       if (pin !== null) foto[id] = { pin };
     }
+    // Y el flotador de la bandeja del riego.
+    if (typeof modelo.bandeja === "number") foto.bandeja = { pin: modelo.bandeja };
     if (!llevaScd40(modelo)) foto[ELEMENTO_SCD40] = { instalado: false };
   }
   for (const p of piezas) {
@@ -189,6 +191,8 @@ export function nombreElemento(elemento: string): string {
     case "suelo_1":
     case "suelo_2":
       return nombreSondaSuelo(elemento);
+    case "bandeja":
+      return "Flotador de la bandeja del riego";
     case ELEMENTO_I2C:
       return "Bus I²C";
     default:

@@ -79,6 +79,7 @@ const SENSORES: Record<IdSensorPlaca, { nombre: string; mide: string }> = {
   bh1750: { nombre: "BH1750", mide: "luz" },
   suelo_1: { nombre: nombreSondaSuelo("suelo_1"), mide: "capacitiva: humedad de la tierra" },
   suelo_2: { nombre: nombreSondaSuelo("suelo_2"), mide: "capacitiva: humedad de la tierra" },
+  bandeja: { nombre: "Bandeja del riego", mide: "flotador: seca o con agua" },
 };
 
 export interface FilaSensor {
@@ -147,6 +148,11 @@ function lecturaDe(
     const l = estado.sensores.bh1750;
     if (!l) return { texto: null, edad_s: null, ok: null };
     return { texto: l.luz_lux === null ? null : `${numero(l.luz_lux, 0)} lx`, edad_s: l.edad_s, ok: l.ok };
+  }
+  if (id === "bandeja") {
+    const b = estado.sensores.bandeja;
+    if (!b || b.ok === null) return { texto: null, edad_s: null, ok: null };
+    return { texto: b.ok ? "seca" : "con agua", edad_s: 0, ok: b.ok };
   }
   if (id !== "sustrato") {
     const h = estado.sensores[id];

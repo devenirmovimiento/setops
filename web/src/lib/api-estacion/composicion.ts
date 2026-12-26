@@ -236,6 +236,8 @@ export const IDS_PROHIBIDOS = [
   "composicion",
   "hora",
   "rellenado",
+  "riego",
+  "bandeja",
   "uptime_s",
   "temperatura_c",
   "humedad_pct",
@@ -244,7 +246,7 @@ export const IDS_PROHIBIDOS = [
 
 export const MOTIVO_ID =
   "debe empezar por una letra minúscula y seguir con 1 a 15 minúsculas, cifras o _, sin repetir el de otra " +
-  "salida ni usar un nombre de la API (sht45, scd40, bus, deposito, sustrato, bh1750, suelo_1, suelo_2, composicion, hora, rellenado ni " +
+  "salida ni usar un nombre de la API (sht45, scd40, bus, deposito, sustrato, bh1750, suelo_1, suelo_2, bandeja, composicion, hora, rellenado, riego ni " +
   "las columnas del historial)";
 
 const FORMA_ID = /^[a-z][a-z0-9_]{1,15}$/;
@@ -342,6 +344,8 @@ export interface ModeloComposicion {
    * estación con la capacidad `suelo`; sin ella falta.
    */
   suelo?: PinesSuelo;
+  /** El GPIO del flotador de la bandeja (`null`, no lo lleva). Solo con la capacidad `riego`. */
+  bandeja?: number | null;
 }
 
 /** El pin de cada sonda de humedad del suelo, en el orden de `IDS_SONDAS_SUELO`. */
@@ -401,6 +405,7 @@ export function modeloDeEstacion(c: ComposicionEstacion): ModeloComposicion {
   return {
     ...(scd40 ? { piezasAusentes: true, scd40Instalado: scd40.instalado } : {}),
     ...(c.sensores?.suelo_1 ? { suelo: { suelo_1: c.sensores.suelo_1.pin, suelo_2: c.sensores.suelo_2?.pin ?? null } } : {}),
+    ...(c.sensores?.bandeja ? { bandeja: c.sensores.bandeja.pin } : {}),
     salidas: Object.entries(c.salidas).map(([id, s]) => ({
       id,
       funcion: funcionDe(id, s.funcion) ?? "humedad",
@@ -446,6 +451,7 @@ export function usosPin(m: ModeloComposicion): UsoPin[] {
     const pin = m.suelo?.[id] ?? null;
     if (pin !== null) usos.push({ campo: `sensores.${id}.pin`, pin, analogico: true });
   }
+  if (typeof m.bandeja === "number") usos.push({ campo: "sensores.bandeja.pin", pin: m.bandeja });
   return usos;
 }
 
@@ -549,6 +555,10 @@ export function validarModelo(m: ModeloComposicion, funciones: readonly string[]
     if (i >= IDS_ACTUADOR.length && s.funcion === "rellenado" && m.salidas.slice(IDS_ACTUADOR.length, i).some((o) => o.funcion === "rellenado")) {
       errores.push({ campo: `${campo}.funcion`, motivo: "como mucho una salida de rellenado: hay un solo flotador" });
     }
+    // Un solo riego: sus ajustes, su tope diario y su bloqueo son uno.
+    if (i >= IDS_ACTUADOR.length && s.funcion === "riego" && m.salidas.slice(IDS_ACTUADOR.length, i).some((o) => o.funcion === "riego")) {
+      errores.push({ campo: `${campo}.funcion`, motivo: "como mucho una salida de riego" });
+    }
   });
   errores.push(...validarUsosPin(usosPin(m)));
   return errores;
@@ -577,6 +587,8 @@ export interface AlcanceComposicion {
   regulables?: boolean;
   /** Capacidad `suelo`: `sensores.suelo_1.pin` y `sensores.suelo_2.pin`. */
   suelo?: boolean;
+  /** Capacidad `riego`: `sensores.bandeja.pin`. */
+  riego?: boolean;
 }
 
 /** Motivo del firmware para una bomba de rellenado sin el flotador del depósito. */
@@ -626,6 +638,7 @@ export function combinarModelo(actual: ModeloComposicion, cuerpo: unknown, alcan
   const ausentes = alcance.ausentes === true;
   if (ausentes) nueva.piezasAusentes = true;
   if (alcance.suelo) nueva.suelo = { ...(actual.suelo ?? SIN_SONDAS_SUELO) };
+  if (alcance.riego) nueva.bandeja = actual.bandeja ?? null;
   const grupos = alcance.pines ? ["salidas", "sensores", "i2c"] : ["salidas"];
   let hayAlgo = false;
   for (const clave of Object.keys(cuerpo)) {
@@ -689,7 +702,7 @@ export function combinarModelo(actual: ModeloComposicion, cuerpo: unknown, alcan
           if (p !== undefined) s.pinPulso = p;
         } else if (nombre === "funcion" && alcance.extras) {
           hayFuncion = true;
-          if (!esFuncionConocida(valor)) errores.push({ campo: ruta, motivo: "debe ser humedad, extraccion, calor, luz, recirculacion o rellenado" });
+          if (!esFuncionConocida(valor)) errores.push({ campo: ruta, motivo: "debe ser humedad, extraccion, calor, luz, recirculacion, rellenado o riego" });
           else if (!esNueva && valor !== s.funcion) {
             errores.push({ campo: ruta, motivo: "la función de una salida no cambia: quítala y crea otra" });
           } else if (!alcance.funciones.includes(valor)) errores.push({ campo: ruta, motivo: motivoFuncionPosterior(valor) });
@@ -740,10 +753,13 @@ export function combinarModelo(actual: ModeloComposicion, cuerpo: unknown, alcan
           continue;
         }
         const sonda = alcance.suelo && esSondaSuelo(nombre) ? nombre : null;
-        if (nombre !== "deposito" && nombre !== "sustrato" && !sonda) {
+        const bandeja = nombre === "bandeja" && alcance.riego === true;
+        if (nombre !== "deposito" && nombre !== "sustrato" && !sonda && !bandeja) {
           errores.push({
             campo,
-            motivo: alcance.suelo
+            motivo: alcance.riego
+              ? "sensor desconocido: deposito, sustrato, scd40, bandeja, suelo_1 o suelo_2"
+              : alcance.suelo
               ? "sensor desconocido: deposito, sustrato, scd40, suelo_1 o suelo_2"
               : ausentes
                 ? "sensor desconocido: deposito, sustrato o scd40"
@@ -761,9 +777,10 @@ export function combinarModelo(actual: ModeloComposicion, cuerpo: unknown, alcan
             errores.push({ campo: ruta, motivo: "campo desconocido" });
             continue;
           }
-          const p = leerPinApi(valor, ruta, sonda !== null, errores);
+          const p = leerPinApi(valor, ruta, sonda !== null || bandeja, errores);
           if (p === undefined) continue;
           if (sonda) nueva.suelo![sonda] = p;
+          else if (bandeja) nueva.bandeja = p;
           else if (p !== null) nueva[nombre as "deposito" | "sustrato"] = p;
         }
       }
@@ -825,6 +842,7 @@ export function mismoModelo(a: ModeloComposicion, b: ModeloComposicion): boolean
     a.sda === b.sda &&
     a.scl === b.scl &&
     llevaScd40(a) === llevaScd40(b) &&
+    (a.bandeja ?? null) === (b.bandeja ?? null) &&
     IDS_SONDAS_SUELO.every((id) => (a.suelo?.[id] ?? null) === (b.suelo?.[id] ?? null))
   );
 }
@@ -873,6 +891,7 @@ export function cambioDeModelo(actual: ModeloComposicion, deseado: ModeloComposi
     const pin = deseado.suelo?.[id] ?? null;
     if (deseado.suelo && (actual.suelo?.[id] ?? null) !== pin) sensores[id] = { pin };
   }
+  if (deseado.bandeja !== undefined && (actual.bandeja ?? null) !== deseado.bandeja) sensores.bandeja = { pin: deseado.bandeja };
   if (Object.keys(sensores).length > 0) cuerpo.sensores = sensores;
   const i2c: NonNullable<CambioComposicion["i2c"]> = {};
   if (actual.sda !== deseado.sda) i2c.sda = deseado.sda;
@@ -919,6 +938,7 @@ export function modeloAJson(
       sustrato: { pin: m.sustrato },
       ...(m.piezasAusentes ? { scd40: { instalado: llevaScd40(m) } } : {}),
       ...(m.suelo ? { suelo_1: { pin: m.suelo.suelo_1 }, suelo_2: { pin: m.suelo.suelo_2 } } : {}),
+      ...(m.bandeja !== undefined ? { bandeja: { pin: m.bandeja } } : {}),
     },
     i2c: { sda: m.sda, scl: m.scl },
     limites: { salidas: MAX_SALIDAS, pwm: MAX_PWM },
@@ -960,6 +980,7 @@ export function modeloParaGuardar(m: ModeloComposicion) {
       sda: m.sda,
       scl: m.scl,
       ...Object.fromEntries(IDS_SONDAS_SUELO.flatMap((id) => (typeof m.suelo?.[id] === "number" ? [[id, m.suelo[id]]] : []))),
+      ...(typeof m.bandeja === "number" ? { bandeja: m.bandeja } : {}),
     },
     ...(ausentes.length > 0 ? { ausentes } : {}),
   };
@@ -974,7 +995,8 @@ export function modeloParaGuardar(m: ModeloComposicion) {
  * del ajuste `calentador_instalado` si hay calentador, que la composición guardada no dice: si
  * con él instalado su pin choca con otro (lo activó un firmware anterior), no vale. Sin ese
  * argumento `ausentes` se ignora, como hace un firmware anterior: todo instalado. Lo mismo con
- * `regulables` a `false` y `pide_pwm` y `calienta`. Con `conSuelo`, los pines de las sondas de suelo.
+ * `regulables` a `false` y `pide_pwm` y `calienta`. Con `conSuelo`, los pines de las sondas de suelo, y
+ * con `conBandeja`, el del flotador de la bandeja.
  */
 export function leerModeloGuardado(
   v: unknown,
@@ -983,6 +1005,7 @@ export function leerModeloGuardado(
   piezasAusentes?: { calentadorInstalado: boolean },
   regulables = true,
   conSuelo = false,
+  conBandeja = false,
 ): ModeloComposicion | null {
   const conmutadores = leerComposicionGuardada(v);
   if (!conmutadores) return null;
@@ -1054,6 +1077,14 @@ export function leerModeloGuardado(
         if (!entero(p)) return null;
         m.suelo[id] = p;
       }
+    }
+  }
+  if (conBandeja) {
+    m.bandeja = null;
+    const p = esObjetoPlano(o.sensores) ? o.sensores.bandeja : null;
+    if (p !== undefined && p !== null) {
+      if (!entero(p)) return null;
+      m.bandeja = p;
     }
   }
   if (piezasAusentes && o.ausentes !== undefined && o.ausentes !== null) {

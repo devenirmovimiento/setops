@@ -56,7 +56,7 @@ const DE_CADA_PAGINA: Record<PaginaEstacion, string[]> = {
   ahora: ["ahora", "pausa", "servicio", "anotar", "cultivo"],
   historico: ["historico"],
   diagnostico: ["diagnostico", "placa"],
-  mantenimiento: ["mantenimiento", "tareas", "suelo", "firmware"],
+  mantenimiento: ["mantenimiento", "tareas", "riego", "suelo", "firmware"],
   configuracion: ["consignas", "funciones", "plazas", "instalacion", "alertas-caja", "nombre", "clave", "token", "entregar", "quitar"],
   composicion: ["salidas", "sensores", "piezas", "esquema", "cambios", "correccion", "consumo"],
   registro: ["eventos", "arranques", "alertas", "informe", "salud"],
@@ -290,7 +290,8 @@ describe("panel contra el simulador", () => {
   it("cada subsección pinta las suyas, en el orden de la lista", async () => {
     sembrar();
     guardarToken(estacion.id, "un-token-cualquiera", db);
-    for (const p of PAGINAS_ESTACION) expect(secciones(await panel({}, p.id)), p.id).toEqual(DE_CADA_PAGINA[p.id]);
+    // «Riego», solo en la caja que lleva la bomba.
+    for (const p of PAGINAS_ESTACION) expect(secciones(await panel({}, p.id)), p.id).toEqual(DE_CADA_PAGINA[p.id].filter((s) => s !== "riego"));
   });
 
   it("la cabecera dice el estado general de la caja en las siete subsecciones", async () => {
@@ -653,7 +654,7 @@ describe("panel contra el simulador", () => {
     sembrar();
     guardarToken(estacion.id, "un-token-cualquiera", db);
     const html = await entero();
-    expect(secciones(html)).toEqual(Object.values(DE_CADA_PAGINA).flat());
+    expect(secciones(html)).toEqual(Object.values(DE_CADA_PAGINA).flat().filter((id) => id !== "riego")); // Sin bomba de riego, sin su sección.
     // Las cinco del histórico (con la del suelo) y la de la señal WiFi de «Salud», en «Registro».
     expect(graficas(html)).toHaveLength(6);
     expect(html).toMatch(/<nav[^>]*aria-label="Periodo"[^>]*>/);
@@ -688,7 +689,7 @@ describe("panel contra el simulador", () => {
 
   it("sin token que pedir ni guardado, ni la sección ni un enlace a ella", async () => {
     const html = await entero();
-    expect([...secciones(html)].sort()).toEqual(ids(seccionesDe({ token: false, anotar: false })).sort());
+    expect([...secciones(html)].sort()).toEqual(ids(seccionesDe({ token: false, anotar: false, riego: false })).sort());
     expect(secciones(await panel({}, "configuracion"))).toEqual(DE_CADA_PAGINA.configuracion.filter((id) => id !== "token"));
     expect(html).not.toContain('href="#token"');
     expect(html).not.toContain('href="#anotar"');

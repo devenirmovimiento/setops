@@ -65,6 +65,7 @@ import {
   esIdFijo,
   nombreSalida,
   nombreSondaSuelo,
+  riegoBloqueado,
   type Ajustes,
   type ComposicionEstacion,
   type Consignas,
@@ -115,12 +116,16 @@ import { aplicarConsignas, cambiarPausa } from "@/lib/acciones-caja";
 import { revisarCiclos, volverAlCiclo } from "@/lib/ciclo";
 import { combinarFunciones } from "@/lib/api-estacion/funciones";
 import { textoCausaBloqueo } from "@/lib/api-estacion/rellenado";
+import { textoCausaRiego } from "@/lib/api-estacion/riego";
+import { duracion } from "@/lib/duracion";
 import {
+  CAMPOS_HORA_RIEGO,
   GRUPOS_FUNCION,
   leerGrupoFunciones,
   mensajeDeDetalleFunciones,
   resumenBrillo,
   resumenLuz,
+  resumenRiego,
   type GrupoFuncion,
   type ValoresFunciones,
 } from "@/lib/funciones-formulario";
@@ -190,7 +195,7 @@ function revalidarPaneles() {
  * respecto a lo que vio al cargar el formulario (`original`), así no pisa un cambio
  * hecho entretanto en otro campo. Valida antes con las reglas de docs/api.md y la
  * estación vuelve a validar: si algo no vale, no cambia nada. `perfil_luz` es el perfil cargado
- * en el formulario, si lleva horario de luz: se pone con las consignas.
+ * en el formulario, si lleva horario de luz o umbral de riego: se ponen con las consignas.
  */
 export async function cambiarConsignas(
   _previo: EstadoAccionConsignas | null,
@@ -223,7 +228,7 @@ export async function cambiarConsignas(
   const conLuz = String(datos.get("perfil_luz") ?? "");
   const perfil = conLuz ? buscarPerfil(conLuz) : null;
   if (conLuz && !perfil) return fallo("El perfil cargado ya no existe: recarga la página.");
-  if (Object.keys(cambio).length === 0 && !perfil?.luz) {
+  if (Object.keys(cambio).length === 0 && !perfil?.luz && perfil?.riego_umbral_pct == null) {
     return { ok: true, mensaje: "No has cambiado ningún valor.", errores: [], marca: Date.now() };
   }
 
@@ -244,7 +249,7 @@ export async function guardarPerfilPropio(
   const leido = leerPerfilDeFormulario(datos);
   if (leido.errores.length > 0) return fallo("Revisa los campos marcados; el perfil no se ha guardado.", leido.errores);
   try {
-    const { perfil, nuevo } = guardarPerfil(nombre, leido.consignas, undefined, leido.noche, leido.luz);
+    const { perfil, nuevo } = guardarPerfil(nombre, leido.consignas, undefined, leido.noche, leido.luz, leido.riego_umbral_pct);
     revalidarPaneles();
     const conNoche = perfil.noche?.activa
       ? ` Con ciclo día y noche: de día desde las ${textoHora(perfil.noche.dia_desde_min)} y de noche desde las ${textoHora(perfil.noche.noche_desde_min)}.`
@@ -1120,6 +1125,9 @@ export async function probarSalida(_previo: EstadoAccionPrueba | null, datos: Fo
           `${nada}: la bomba de rellenado está bloqueada. Revisa el depósito y el flotador y rearmala en Configuración («Luz, aire y bomba») antes de probarla.`,
         );
       }
+      if (e.codigo === "riego_bloqueado") {
+        return respuesta(false, `${nada}: el riego está bloqueado. Revísalo y quita el bloqueo en Mantenimiento («Riego») antes de probar la bomba.`);
+      }
       // El mensaje viene de la estación o del cliente: nunca lleva la contraseña.
       return respuesta(false, `${nada}: ${e.message.replace(/\.$/, "")}.`);
     }
@@ -1465,6 +1473,7 @@ const CAPACIDAD_DE_GRUPO: Record<GrupoFuncion, string> = {
   luz: CAPACIDADES.luz,
   recirculacion: CAPACIDADES.recirculacion,
   rellenado: CAPACIDADES.rellenado,
+  riego: CAPACIDADES.riego,
   potencias: CAPACIDADES.potencia_propia,
 };
 
@@ -1472,6 +1481,7 @@ const NOMBRE_GRUPO: Record<GrupoFuncion, string> = {
   luz: "el horario de la luz",
   recirculacion: "la recirculación",
   rellenado: "la bomba de rellenado",
+  riego: "el riego",
   potencias: "la potencia de cada ventilador",
 };
 
@@ -1490,6 +1500,10 @@ function valoresGrupo(grupo: GrupoFuncion, datos: FormData): ValoresFunciones[Gr
     );
   }
   if (grupo === "recirculacion") return { periodo_min: t("periodo_min"), duracion_s: t("duracion_s"), con_niebla: datos.get("con_niebla") !== null };
+  if (grupo === "riego") {
+    const { hora_1, hora_2, hora_3, hora_4 } = Object.fromEntries(CAMPOS_HORA_RIEGO.map((k) => [k, t(k)]));
+    return { modo: t("modo"), sonda: t("sonda"), umbral: t("umbral"), dosis_s: t("dosis_s"), pausa_min: t("pausa_min"), dia_min: t("dia_min"), hora_1, hora_2, hora_3, hora_4 };
+  }
   return { max_s: t("max_s"), pausa_min: t("pausa_min"), dia_max: t("dia_max") };
 }
 
@@ -1550,7 +1564,9 @@ export async function cambiarFunciones(
           ? `recirculación ${nuevas.recirculacion.duracion_s} s cada ${nuevas.recirculacion.periodo_s / 60} min${nuevas.recirculacion.con_niebla ? " y mientras nebuliza" : ""}`
           : grupo === "potencias"
             ? `potencia de los ventiladores: ${Object.entries(nuevas.potencias ?? {}).map(([id, pct]) => `${nombreSalida(id)} al ${pct} %`).join(", ")}`
-            : `bomba de rellenado: ${nuevas.rellenado.max_s} s como mucho, ${nuevas.rellenado.pausa_s / 60} min entre llenados, ${nuevas.rellenado.rellenados_dia_max} al día`;
+            : grupo === "riego" && nuevas.riego
+              ? `riego: ${resumenRiego(nuevas.riego)}, ${duracion(nuevas.riego.pausa_s)} entre riegos, ${duracion(nuevas.riego.max_dia_s)} de bomba al día como mucho`
+              : `bomba de rellenado: ${nuevas.rellenado.max_s} s como mucho, ${nuevas.rellenado.pausa_s / 60} min entre llenados, ${nuevas.rellenado.rellenados_dia_max} al día`;
     try {
       anotarEvento(estacion.id, {
         tipo: "funciones",
@@ -1642,6 +1658,59 @@ export async function rearmarBomba(_previo: EstadoAccionRearme | null, datos: Fo
     if (e instanceof ErrorEstacion) return respuesta(false, `No se ha podido rearmar: ${e.message}. La bomba sigue bloqueada.`);
     console.error(e);
     return respuesta(false, "No se ha rearmado por un error de la web.");
+  }
+}
+
+export interface EstadoAccionDesbloqueo {
+  ok: boolean;
+  mensaje: string;
+  marca: number;
+}
+
+/**
+ * Quita el bloqueo del riego (`POST /api/riego/desbloquear`). La estación pide siempre la
+ * contraseña de actualización: la escrita o, si no, la que la web tenga guardada. Deja un evento
+ * con la causa del bloqueo.
+ */
+export async function desbloquearRiego(_previo: EstadoAccionDesbloqueo | null, datos: FormData): Promise<EstadoAccionDesbloqueo> {
+  await exigirSesion();
+  const respuesta = (ok: boolean, mensaje: string): EstadoAccionDesbloqueo => ({ ok, mensaje, marca: Date.now() });
+  const nada = "No se ha quitado el bloqueo";
+  const id = Number(datos.get("estacion_id"));
+  const estacion = Number.isInteger(id) ? buscarEstacion(id) : null;
+  if (!estacion) return respuesta(false, "Esa estación ya no está dada de alta.");
+  const incompatible = avisoIncompatible(estacion);
+  if (incompatible) return respuesta(false, `${nada}: ${incompatible}.`);
+  if (!tieneCapacidad(estacion, CAPACIDADES.riego)) return respuesta(false, "El firmware de esta estación no tiene riego: actualízalo.");
+  const clave = String(datos.get("clave") ?? "") || claveOtaDe(estacion.id);
+  if (!clave) return respuesta(false, `${nada}: escribe la contraseña de actualización de la estación.`);
+  const cliente = clienteDe(estacion, { timeoutMs: TIMEOUT_PETICION_MS });
+  try {
+    const { riego } = await cliente.estado();
+    if (!riego) return respuesta(false, `${nada}: la caja no tiene una bomba de riego montada.`);
+    if (!riegoBloqueado({ riego })) return respuesta(true, `El riego de «${estacion.nombre}» no está bloqueado: no hay nada que quitar.`);
+    const nuevo = await cliente.desbloquearRiego(clave);
+    try {
+      anotarEvento(estacion.id, {
+        tipo: "riego_desbloqueo",
+        gravedad: "aviso",
+        mensaje: `Bloqueo del riego quitado desde la web (estaba bloqueado: ${textoCausaRiego(riego.causa)})`,
+        datos: { causa: riego.causa },
+      });
+    } catch (e) {
+      console.error(`[setops] No se ha podido anotar el desbloqueo del riego: ${(e as Error).message}`);
+    }
+    await recolector().sondearDeNuevo(estacion).catch(() => {});
+    revalidarPaneles();
+    const espera = nuevo.espera_s > 0 ? ` Quedan ${duracion(nuevo.espera_s)} de pausa antes de poder regar.` : "";
+    return respuesta(true, `Bloqueo quitado en «${estacion.nombre}»: vuelve a regar cuando toque. Vigila el próximo riego.${espera}`);
+  } catch (e) {
+    // El mensaje viene de la estación o del cliente: nunca lleva la contraseña.
+    if (e instanceof ErrorEstacion) {
+      return respuesta(false, `No se ha podido quitar el bloqueo: ${e.message.replace(/\.$/, "")}. El riego sigue bloqueado.`);
+    }
+    console.error(e);
+    return respuesta(false, `${nada} por un error de la web.`);
   }
 }
 

@@ -32,6 +32,7 @@ import { previsualizar } from "@/lib/grafo-receta";
 import { CATEGORIAS_DEL_CULTIVO, consumosDeRecetas, listarInsumos } from "@/lib/inventario";
 import { textoCantidad } from "@/lib/inventario-formato";
 import { textoHorarioLuz, type HorarioLuz } from "@/lib/horario-luz";
+import { extrasDePerfil, textoUmbralRiego } from "@/lib/umbral-riego";
 import { listarPerfiles } from "@/lib/perfiles";
 import { luzDeEstacion, piezasDeEstacion } from "@/lib/piezas-estacion";
 import { buscarReceta, listarRecetas, resumenReceta, type Receta } from "@/lib/recetas";
@@ -578,7 +579,7 @@ function Resumen({
   cajas: CajaAsistente[];
   zona: string;
   ahora_s: number;
-  perfiles: { id: string; nombre: string; luz: HorarioLuz | null }[];
+  perfiles: { id: string; nombre: string; luz: HorarioLuz | null; riego_umbral_pct?: number | null }[];
   origenes: { id: number; nombre: string }[];
   insumos: { id: number; nombre: string; unidad: "g" | "kg" | "ml" | "l" | "unidades" }[];
   children: ReactNode;
@@ -644,7 +645,7 @@ function Resumen({
                 <strong>{f.nombre}</strong>: {f.estimada ? "hacia el " : ""}
                 {dia(f.empieza)}
                 {f.dias !== null ? `, ${f.dias === 1 ? "1 día" : `${f.dias} días`}` : ""} · perfil «{f.perfil}»
-                {f.luz ? ` · ${textoHorarioLuz(f.luz)}` : ""}
+                {extrasDePerfil(f) ? ` · ${extrasDePerfil(f)}` : ""}
                 {f.espera ? <span className="meta"> · sale {f.espera}</span> : null}
                 {n < r.saltadas ? <span className="meta"> · ya habría terminado: no se programa</span> : null}
               </li>
@@ -686,7 +687,7 @@ function Resumen({
         <ul data-resumen="consignas">
           {r.consignas.map((c, n) => (
             <li key={n}>
-              Perfil «{c.perfil}»{c.luz ? `, con ${textoHorarioLuz(c.luz)} si la caja tiene luz,` : ""} {c.ahora ? "al empezar, en menos de un minuto" : `el ${dia(c.cuando)} a las 09:00`}
+              Perfil «{c.perfil}»{c.luz ? `, con ${textoHorarioLuz(c.luz)} si la caja tiene luz,` : ""}{c.riego_umbral_pct !== null ? `${c.luz ? " y" : ","} con ${textoUmbralRiego(c.riego_umbral_pct)} si la caja tiene riego,` : ""} {c.ahora ? "al empezar, en menos de un minuto" : `el ${dia(c.cuando)} a las 09:00`}
             </li>
           ))}
         </ul>

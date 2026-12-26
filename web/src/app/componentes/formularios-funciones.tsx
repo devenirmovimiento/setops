@@ -36,7 +36,7 @@ function igualesGrupo<G extends GrupoFuncion>(a: ValoresFunciones[G], b: Valores
 }
 
 /** Lo común de los formularios: base editable, validación espejo, envío y mensajes. */
-function useFormularioGrupo<G extends GrupoFuncion>(grupo: G, funciones: FuncionesEstacion, maxVentilador_s?: number | null) {
+export function useFormularioGrupo<G extends GrupoFuncion>(grupo: G, funciones: FuncionesEstacion, maxVentilador_s?: number | null) {
   const [resultado, accion, enviando] = useAccionFormulario<EstadoAccionFunciones>(cambiarFunciones, { casillasControladas: true });
   const editable = useBaseEditable<FuncionesEstacion, ValoresFunciones[G]>(
     funciones,
@@ -54,7 +54,7 @@ function useFormularioGrupo<G extends GrupoFuncion>(grupo: G, funciones: Funcion
 }
 
 /** Un campo del grupo: el error (de la estación o de la validación espejo) sustituye a la ayuda. */
-function Campo({
+export function Campo({
   id,
   etiqueta,
   unidad,
@@ -86,7 +86,7 @@ function Campo({
 }
 
 /** Cuántos campos del grupo difieren de lo que tiene la estación. */
-function cambiosDe<V extends object>(valores: V, base: V): number {
+export function cambiosDe<V extends object>(valores: V, base: V): number {
   return (Object.keys(valores) as (keyof V)[]).filter((k) => JSON.stringify(valores[k]) !== JSON.stringify(base[k])).length;
 }
 

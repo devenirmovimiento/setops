@@ -11,6 +11,8 @@ export const ESCENARIOS = {
   "sensor-intermitente": "lecturas fallidas sueltas, nunca tres seguidas: no hay sensor caído",
   "puerta-abierta": "cada 20 min, puerta abierta 3 min: el clima se va al de fuera",
   "cable-scl-suelto": "cada 10 min, el cable SCL se suelta 2 min: no contesta ningún sensor y sale «bus_scl_sin_subida»",
+  "riego-sin-agua": "riega por humedad con la bomba en seco: la tierra no se moja y a los dos riegos queda bloqueado",
+  "sonda-fuera-de-la-maceta": "riega por humedad con la sonda al aire: se moja la tierra, pero la sonda no lo ve y a los dos riegos queda bloqueado",
 } as const;
 
 export type NombreEscenario = keyof typeof ESCENARIOS;
@@ -19,6 +21,11 @@ export const NOMBRES_ESCENARIO = Object.keys(ESCENARIOS) as NombreEscenario[];
 
 export function esEscenario(nombre: string): nombre is NombreEscenario {
   return Object.hasOwn(ESCENARIOS, nombre);
+}
+
+/** Los que necesitan una caja con riego: sin otra composición, llevan bomba y sonda de suelo. */
+export function esEscenarioDeRiego(nombre: NombreEscenario | null): boolean {
+  return nombre === "riego-sin-agua" || nombre === "sonda-fuera-de-la-maceta";
 }
 
 /**
@@ -100,6 +107,12 @@ export function aplicarEscenario(e: EstacionSimulada, dt: number): void {
       e.fallarBus(suelto ? "bus_scl_sin_subida" : null);
       break;
     }
+    case "riego-sin-agua":
+      e.riegoSinAgua = true;
+      break;
+    case "sonda-fuera-de-la-maceta":
+      e.suelo.poner("aire");
+      break;
     // `deposito-que-se-vacia` no necesita guion: es un depósito pequeño desde el arranque.
     default:
       break;

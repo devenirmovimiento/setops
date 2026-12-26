@@ -23,7 +23,10 @@ import {
   ORIGEN_HORA,
   esFalloDeCorteDeLuz,
   esFalloDeMaximo,
+  MOTIVO_TOPE_DIARIO,
+  ORIGEN_BANDEJA,
   ORIGEN_RELLENADO,
+  ORIGEN_RIEGO,
   MOTIVO_FUERA_DE_SERVICIO,
   MOTIVO_PAUSA,
   nombreSalida,
@@ -117,7 +120,7 @@ export interface EstadoVivo {
   consignasLeidas: number | null;
   /**
    * `GET /api/funciones` (horario de la luz, recirculación, bomba), con las capacidades `luz`,
-   * `recirculacion` o `rellenado`; se lee como las consignas, una vez por minuto.
+   * `recirculacion`, `rellenado` o `riego`; se lee como las consignas, una vez por minuto.
    */
   funciones?: FuncionesEstacion | null;
   /** ms Unix de las últimas funciones leídas. */
@@ -625,7 +628,7 @@ export class Recolector {
         // Sin consignas nuevas se guardan las últimas conocidas; no es motivo de aviso.
       }
     }
-    const conFunciones = [CAPACIDADES.luz, CAPACIDADES.recirculacion, CAPACIDADES.rellenado].some((c) => capacidades.includes(c));
+    const conFunciones = [CAPACIDADES.luz, CAPACIDADES.recirculacion, CAPACIDADES.rellenado, CAPACIDADES.riego].some((c) => capacidades.includes(c));
     if (conFunciones && (vivo.funcionesLeidas == null || this.ahora() - vivo.funcionesLeidas >= PERIODO_CONSIGNAS_MS)) {
       try {
         vivo.funciones = await cliente.funciones();
@@ -942,7 +945,7 @@ export class Recolector {
       this.anotar(estacionId, {
         tipo: "fallo_sensor_fin",
         gravedad: "info",
-        mensaje: `${nombreOrigenFallo(sensor)}: ${sensor === ORIGEN_RELLENADO && f.codigo === CODIGO_SIN_EFECTO ? "rearmada, vuelve a llenar cuando haga falta" : sensor === ORIGEN_HORA ? "ya tiene hora" : esFalloDeMaximo({ sensor }) ? "ya no hace falta ventilar o vuelve a bajarla" : esFalloDeCorteDeLuz(f) ? "ya no está cortada por temperatura" : f.codigo === CODIGO_SIN_EFECTO ? "vuelve a tener efecto" : f.codigo === CODIGO_SIN_AGUA ? "vuelve a tener agua" : sensor === ORIGEN_BUS ? "vuelve a funcionar" : "vuelve a leer bien"}${duracion_s === null ? "" : ` tras ${hace(duracion_s * 1000)}`}`,
+        mensaje: `${nombreOrigenFallo(sensor)}: ${sensor === ORIGEN_RELLENADO && f.codigo === CODIGO_SIN_EFECTO ? "rearmada, vuelve a llenar cuando haga falta" : sensor === ORIGEN_RIEGO ? (f.codigo === CODIGO_SIN_EFECTO ? "bloqueo quitado, vuelve a regar cuando toque" : f.codigo === MOTIVO_TOPE_DIARIO ? "ya puede volver a regar" : "su sonda vuelve a medir") : sensor === ORIGEN_BANDEJA ? "sin agua, ya puede regar" : sensor === ORIGEN_HORA ? "ya tiene hora" : esFalloDeMaximo({ sensor }) ? "ya no hace falta ventilar o vuelve a bajarla" : esFalloDeCorteDeLuz(f) ? "ya no está cortada por temperatura" : f.codigo === CODIGO_SIN_EFECTO ? "vuelve a tener efecto" : f.codigo === CODIGO_SIN_AGUA ? "vuelve a tener agua" : sensor === ORIGEN_BUS ? "vuelve a funcionar" : "vuelve a leer bien"}${duracion_s === null ? "" : ` tras ${hace(duracion_s * 1000)}`}`,
         datos: { sensor, codigo: f.codigo, duracion_s },
       });
     }

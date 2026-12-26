@@ -44,6 +44,11 @@
 // horario de la luz. Vuelve sola al enfriarse; el cultivo se queda sin luz mientras. Las tres
 // salen de `fallos` y no se repiten como «fallo de sensor».
 //
+// Riego bloqueado (`riego_bloqueado`, grave, sin espera): dos riegos seguidos sin que suba la
+// humedad del suelo, o la placa no entiende lo que tenía guardado; no riega hasta que alguien quite
+// el bloqueo. Tope diario del riego (`riego_tope`, aviso, sin espera): hoy no cabe otra dosis; se
+// resuelve sola al cambiar de día. Las dos salen de `fallos`, con el sensor `riego`.
+//
 // Luz medida (avisos; solo en las cajas con sensor de luz, src/lib/luz-medida.ts): con una luz
 // encendida según la placa no se mide luz (`luz_no_medida`: foco fundido, cable, relé), o con
 // todas apagadas se mide (`luz_inesperada`: relé pegado, luz de fuera). Cada una solo da
@@ -84,7 +89,11 @@ import {
   humedadSueloMedida,
   ORIGEN_HORA,
   ORIGEN_HUMEDAD_MAXIMA,
+  CODIGO_SIN_SONDA,
+  MOTIVO_TOPE_DIARIO,
+  ORIGEN_BANDEJA,
   ORIGEN_RELLENADO,
+  ORIGEN_RIEGO,
   ORIGEN_SUSTRATO,
   esFalloDeBus,
   esFalloDeCorteDeLuz,
@@ -95,6 +104,7 @@ import {
   temperaturaSustrato,
   type FuncionSalida,
 } from "./api-estacion/tipos";
+import { salidasInstaladas } from "./api-estacion/salidas";
 import { regula } from "./api-estacion/consignas";
 import { funcionDe } from "./api-estacion/composicion";
 import { reglasCalladas } from "./alertas-calladas";
@@ -134,6 +144,7 @@ import { piezasDeEstacion } from "./piezas-estacion";
 import type { Conexion, EstadoVivo } from "./recolector";
 import { anotarSucesoWeb } from "./sucesos-web";
 import { revisarAntesDeRearmar, textoCausaBloqueo } from "./api-estacion/rellenado";
+import { revisarAntesDeDesbloquear, textoCausaRiego } from "./api-estacion/riego";
 
 export type ReglaAlerta =
   | "desconectada"
@@ -150,6 +161,8 @@ export type ReglaAlerta =
   | "sustrato_caliente"
   | "atomizadores_forzados"
   | "bomba_bloqueada"
+  | "riego_bloqueado"
+  | "riego_tope"
   | "sin_hora"
   | "luz_cortada"
   | "luz_no_medida"
@@ -224,6 +237,8 @@ export interface ConfiguracionAlertas {
   sustratoC: number;
   /** Espera de la bomba de rellenado bloqueada. `null` = regla apagada. */
   bombaMs: number | null;
+  /** Espera del riego bloqueado y de su tope diario. `null` = las dos reglas apagadas. */
+  riegoMs: number | null;
   /** Espera de la estación sin hora con luces montadas. `null` = regla apagada. */
   sinHoraMs: number | null;
   /** Espera de la luz apagada por temperatura alta. `null` = regla apagada. */
@@ -259,6 +274,8 @@ export const ALERTAS_POR_DEFECTO: ConfiguracionAlertas = {
   sustratoC: 30,
   // La bomba bloqueada no se arregla sola: se avisa en cuanto se ve.
   bombaMs: 0,
+  // Ni el riego bloqueado; y del tope conviene enterarse el mismo día.
+  riegoMs: 0,
   // La web pone la hora en el sondeo siguiente al reinicio: si en 15 min no lo ha conseguido, algo falla.
   sinHoraMs: 15 * 60_000,
   // Un corte corto lo arregla la propia caja al ventilar: se avisa del que dura.
@@ -374,6 +391,7 @@ export function configuracionAlertas(env: Entorno = process.env): { config: Conf
     // Sin mínimo en cero: en una sala fría el umbral puede ser cualquier temperatura razonable.
     sustratoC: numeroDe(env, "SETOPS_ALERTA_SUSTRATO_C", d.sustratoC, avisos, { minimo: 1 })!,
     bombaMs: min("SETOPS_ALERTA_BOMBA_MIN", d.bombaMs),
+    riegoMs: min("SETOPS_ALERTA_RIEGO_MIN", d.riegoMs),
     sinHoraMs: min("SETOPS_ALERTA_SIN_HORA_MIN", d.sinHoraMs),
     luzCortadaMs: min("SETOPS_ALERTA_LUZ_CORTADA_MIN", d.luzCortadaMs),
     luzMedidaMs: min("SETOPS_ALERTA_LUZ_MEDIDA_MIN", d.luzMedidaMs),
@@ -521,6 +539,8 @@ export function porQueTiempoMaximo(funcion: FuncionSalida | null): string {
       return "la recirculación no para; revisa su ciclo";
     case "rellenado":
       return "la bomba no llena el depósito; revisa el flotador y el agua de reserva";
+    case "riego":
+      return "el riego no para a su tiempo; revisa la bomba y lo que la conmuta";
     default:
       return "no consigue llegar a la consigna";
   }
@@ -675,6 +695,9 @@ export class MotorAlertas {
         return c.sustratoMs;
       case "bomba_bloqueada":
         return c.bombaMs;
+      case "riego_bloqueado":
+      case "riego_tope":
+        return c.riegoMs;
       case "sin_hora":
         return c.sinHoraMs;
       case "luz_cortada":
@@ -954,6 +977,9 @@ export class MotorAlertas {
       for (const f of estado.fallos) {
         // La bomba bloqueada, la falta de hora y la luz cortada tienen su propia regla (abajo).
         if ((f.sensor === ORIGEN_RELLENADO && f.codigo === CODIGO_SIN_EFECTO) || f.sensor === ORIGEN_HORA || esFalloDeCorteDeLuz(f)) continue;
+        // Del riego, aquí solo la falta de su sonda; el bloqueo y el tope, abajo.
+        if (f.sensor === ORIGEN_RIEGO && f.codigo !== CODIGO_SIN_SONDA) continue;
+        if (fuera && (f.sensor === ORIGEN_RIEGO || f.sensor === ORIGEN_BANDEJA)) continue;
         // Un actuador «sin efecto» no es un sensor caído: fuera de servicio no avisa. Tampoco
         // el depósito sin agua de una caja que no se está usando, ni la bomba sin flotador.
         if (fuera && (f.codigo === CODIGO_SIN_EFECTO || f.codigo === CODIGO_SIN_AGUA || f.codigo === CODIGO_SIN_FLOTADOR)) continue;
@@ -963,10 +989,12 @@ export class MotorAlertas {
         const deLuz = f.sensor === ORIGEN_BH1750;
         const deSuelo = esSondaSuelo(f.sensor);
         const deMaximo = esFalloDeMaximo(f);
+        // Sin sonda o con agua en la bandeja no se riega, que es lo seguro; lo demás sigue.
+        const deRiego = f.sensor === ORIGEN_RIEGO || f.sensor === ORIGEN_BANDEJA;
         condiciones.push({
           regla: "fallo_sensor",
           clave: f.sensor,
-          gravedad: deSustrato || deLuz || deSuelo || deMaximo ? "aviso" : "grave",
+          gravedad: deSustrato || deLuz || deSuelo || deMaximo || deRiego ? "aviso" : "grave",
           titulo:
             deSustrato
               ? "fallo de la sonda del sustrato"
@@ -974,6 +1002,10 @@ export class MotorAlertas {
               ? "fallo del sensor de luz"
               : deSuelo
               ? `fallo de la ${nombreOrigenFallo(f.sensor).toLowerCase()}`
+              : f.sensor === ORIGEN_RIEGO
+              ? "riego por humedad sin su sonda"
+              : f.sensor === ORIGEN_BANDEJA
+              ? "agua en la bandeja del riego"
               : deMaximo
               ? `ventilar no baja la ${f.sensor === ORIGEN_HUMEDAD_MAXIMA ? "humedad" : "temperatura"}`
               : f.codigo === CODIGO_SIN_EFECTO
@@ -992,10 +1024,10 @@ export class MotorAlertas {
       }
     }
 
-    // La bomba de rellenado bloqueada, la caja sin hora con luces montadas y la luz cortada por
-    // temperatura: salen de `fallos`.
+    // La bomba de rellenado bloqueada, el riego bloqueado o en su tope, la caja sin hora con algo
+    // por horario y la luz cortada por temperatura: salen de `fallos`.
     // Fuera de servicio no avisan (ni bombea ni alumbra) y lo activo se resuelve.
-    for (const regla of ["bomba_bloqueada", "sin_hora", "luz_cortada"] as const) {
+    for (const regla of ["bomba_bloqueada", "riego_bloqueado", "riego_tope", "sin_hora", "luz_cortada"] as const) {
       if (apagada(regla) || !hayDatos) continue;
       evaluadas.add(regla);
       if (fuera) continue;
@@ -1010,6 +1042,32 @@ export class MotorAlertas {
             mensaje:
               `La bomba de rellenado está bloqueada y no volverá a llenar hasta que la rearmes: ${causa ? textoCausaBloqueo(causa) : f.mensaje}. ` +
               revisarAntesDeRearmar(causa),
+            desde: ahora - Math.max(0, estado.uptime_s - f.desde_s) * 1000,
+          });
+        }
+        if (regla === "riego_bloqueado" && f.sensor === ORIGEN_RIEGO && f.codigo === CODIGO_SIN_EFECTO) {
+          const causa = estado.riego?.causa ?? null;
+          condiciones.push({
+            regla,
+            clave: "",
+            gravedad: "grave",
+            titulo: "riego bloqueado",
+            mensaje:
+              `El riego está bloqueado y no volverá a regar hasta que quites el bloqueo en «Mantenimiento»: ${causa ? textoCausaRiego(causa) : f.mensaje}. ` +
+              revisarAntesDeDesbloquear(causa),
+            desde: ahora - Math.max(0, estado.uptime_s - f.desde_s) * 1000,
+          });
+        }
+        if (regla === "riego_tope" && f.sensor === ORIGEN_RIEGO && f.codigo === MOTIVO_TOPE_DIARIO) {
+          const r = estado.riego;
+          condiciones.push({
+            regla,
+            clave: "",
+            gravedad: "aviso",
+            titulo: "riego en su tope diario",
+            mensaje:
+              `La bomba de riego ha llegado a su tope de hoy${r ? ` (${duracion(r.segundos_hoy * 1000)} de ${duracion(r.max_dia_s * 1000)})` : ""} y no riega hasta mañana. ` +
+              "Mira si el agua llega a la tierra, si la maceta drena de más o si la dosis se queda corta",
             desde: ahora - Math.max(0, estado.uptime_s - f.desde_s) * 1000,
           });
         }
@@ -1028,13 +1086,17 @@ export class MotorAlertas {
           });
         }
         if (regla === "sin_hora" && f.sensor === ORIGEN_HORA) {
+          // Lo que va por hora en esta caja: sus luces y, si riega por horario, el riego.
+          const conLuz = salidasInstaladas(estado).some((s) => s.funcion === "luz");
+          const conRiego = estado.riego?.modo === "horario";
+          const parado = conRiego ? (conLuz ? "luz apagada y sin riego" : "sin riego") : "luz apagada";
           condiciones.push({
             regla,
             clave: "",
             gravedad: "aviso",
-            titulo: "la estación no tiene hora: luz apagada",
+            titulo: `la estación no tiene hora: ${parado}`,
             mensaje:
-              "La placa no tiene hora de pared y sus luces están apagadas. La web se la pone tras cada sondeo: mira el registro de la web (token de la estación, zona SETOPS_TZ)",
+              `La placa no tiene hora de pared: ${parado}. La web se la pone tras cada sondeo: mira el registro de la web (token de la estación, zona SETOPS_TZ)`,
             // La hora se pierde al reiniciar: falta desde el arranque.
             desde: ahora - estado.uptime_s * 1000,
           });
@@ -1220,7 +1282,7 @@ export class MotorAlertas {
             clave: id,
             gravedad: "aviso",
             titulo: `suelo seco${cual}: toca regar`,
-            mensaje: `La humedad del suelo${cual} es del ${n(pct, 0)} %, por debajo del ${n(this.config.sueloPct, 0)} %: riega a mano`,
+            mensaje: `La humedad del suelo${cual} es del ${n(pct, 0)} %, por debajo del ${n(this.config.sueloPct, 0)} %: ${estado.riego && estado.riego.modo !== "apagado" ? "mira por qué no la ha regado la bomba" : "riega a mano"}`,
           });
         } else if (pct === null || pct < this.config.sueloPct + REARME_SUELO_PCT) {
           sinVeredicto.add(`suelo_seco|${id}`);

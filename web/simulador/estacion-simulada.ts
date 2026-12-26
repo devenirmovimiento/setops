@@ -77,6 +77,7 @@ import { AutoajusteRafaga, REPOSO_AUTO_S } from "./autoajuste";
 import { brilloLuzPct, CICLO_DE_FABRICA, combinarFunciones, FUNCIONES_DE_FABRICA, luzDentro, tramoDeLaPlaca } from "../src/lib/api-estacion/funciones";
 import { RelojPared, validarHora } from "../src/lib/api-estacion/hora";
 import { AGUA_CONFIRMADA_S, BombaRellenado } from "../src/lib/api-estacion/rellenado";
+import { BombaRiego, RANGOS_RIEGO, RIEGO_DE_FABRICA, type EntradasRiego } from "../src/lib/api-estacion/riego";
 import { validarPausa } from "../src/lib/api-estacion/pausa";
 import { validarCuerpoNombre } from "../src/lib/api-estacion/nombre";
 import { validarServicio } from "../src/lib/api-estacion/servicio";
@@ -111,8 +112,10 @@ import {
   MOTIVO_NIEBLA,
   MOTIVO_TEMPERATURA_ALTA,
   MOTIVO_RECIRCULACION,
+  MOTIVO_REGANDO,
   MOTIVO_RELLENANDO,
   MOTIVO_SIN_HORA,
+  MOTIVO_TOPE_DIARIO,
   CODIGO_SIN_FLOTADOR,
   ORIGEN_HORA,
   ORIGEN_RELLENADO,
@@ -151,7 +154,8 @@ import {
   type SensorId,
   type DetalleError,
 } from "../src/lib/api-estacion/tipos";
-import { DEPOSITO_ESCENARIO_ML, aplicarEscenario, type NombreEscenario } from "./escenarios";
+import { CAUDAL_RIEGO_ML_S, COMPOSICION_DE_RIEGO, fallosDeRiego } from "./riego";
+import { DEPOSITO_ESCENARIO_ML, aplicarEscenario, esEscenarioDeRiego, type NombreEscenario } from "./escenarios";
 import {
   AMBIENTE_CONSTANTE,
   CONSUMO_ATOMIZADOR_ML_S,
@@ -372,6 +376,14 @@ export interface OpcionesSimulador {
    * ella, la caja no lleva ninguna. Arrancan calibradas, salvo con `sueloSinCalibrar`.
    */
   sondasSuelo?: Partial<PinesSuelo>;
+  /**
+   * Imita un firmware anterior al 0.37.0: sin la capacidad `riego` ni `/api/riego/desbloquear`, la
+   * composición sin `sensores.bandeja` y las funciones sin el grupo `riego`. También lo hacen
+   * `sinSuelo` y los anteriores.
+   */
+  sinRiego?: boolean;
+  /** El GPIO del flotador de la bandeja (solo sin nada válido en `archivoComposicion`). */
+  bandeja?: number;
   /** Las sondas arrancan como una placa nueva, sin calibrar (si no hay nada en `archivoSuelo`). */
   sueloSinCalibrar?: boolean;
   /**
@@ -652,6 +664,8 @@ const MENSAJES_BLOQUEO: Record<string, string> = {
 export const DEPOSITO_SIN_AGUA_S = 5;
 export const DEPOSITO_CON_AGUA_S = 30;
 const MENSAJE_SIN_AGUA = "El flotador no detecta agua; los atomizadores quedan apagados hasta rellenarlo";
+const MENSAJE_SIN_AGUA_RIEGO =
+  "El flotador no detecta agua; los atomizadores y el riego quedan apagados hasta rellenarlo";
 
 /** GPIO de cada salida, los de `firmware/include/config.h`. */
 const PINES: Record<IdActuador, number> = { atomizador_a: 25, atomizador_b: 26, ventilador: 27, calentador: 33 };
@@ -916,6 +930,18 @@ export class EstacionSimulada {
   readonly conSuelo: boolean;
   /** Las macetas, sus sondas y su calibración. */
   readonly suelo: SueloSimulado;
+  /** Conoce el riego (capacidad `riego`, firmware 0.37.0; opción `sinRiego`). */
+  readonly conRiego: boolean;
+  /** El riego; su bloqueo y lo gastado hoy sobreviven a los reinicios, como en la NVS. */
+  readonly riego = new BombaRiego();
+  /** La bomba de riego gira sin agua: gasta su dosis y no moja. Se cambia con «f riego». */
+  riegoSinAgua = false;
+  /** Hay agua en la bandeja. Se cambia en los tests y con «f bandeja»; se llena si se riega de más. */
+  aguaEnBandeja = false;
+  /** El flotador de la bandeja ya filtrado: 5 s para el agua, 30 s para darla por seca. */
+  private bandeja: { conAgua: boolean; cambioDesde_s: number | null; desde_s: number } | null = null;
+  /** Para los tests: la «NVS» no deja guardar el estado del riego. */
+  falloAlGuardarRiego = false;
   /** Para los tests: la «NVS» no deja guardar la calibración del suelo. */
   falloAlGuardarSuelo = false;
   /** Los focos no dan luz aunque su salida esté encendida. Se cambia en los tests y con «f foco». */
@@ -1089,6 +1115,9 @@ export class EstacionSimulada {
     this.conSensorLuz = this.conBh1750 && (opciones.sensorLuz ?? false);
     // Y las sondas de humedad del suelo, después del sensor de luz.
     this.conSuelo = this.conBh1750 && !(opciones.sinSuelo ?? false);
+    // Y el riego, después de las sondas de suelo.
+    this.conRiego = this.conSuelo && !(opciones.sinRiego ?? false);
+    if (this.conRiego) this.funciones.riego = structuredClone(RIEGO_DE_FABRICA);
     if (this.conLuzRegulable) this.funciones = conLuzRegulable(this.funciones);
     if (!this.conLazosApagables && this.funciones.ciclo) {
       this.funciones.ciclo.noche = sinLazos(this.funciones.ciclo.noche);
@@ -1154,7 +1183,20 @@ export class EstacionSimulada {
     // Y, como el firmware 0.21.0, la composición: después de los ajustes, que la migración
     // necesita la polaridad y la potencia del ventilador.
     if (this.conComposicion) {
-      this.modelo = this.leerComposicionGuardada(opciones.conmutadores, opciones.salidasExtra, opciones);
+      // Los escenarios de riego llevan su bomba y su sonda si no se dice otra cosa, y arrancan con
+      // la tierra seca para que la caja riegue enseguida.
+      const deRiego = this.conRiego && esEscenarioDeRiego(this.escenario);
+      if (deRiego) {
+        this.funciones.riego!.modo = "humedad";
+        this.suelo.sondas.suelo_1.agua_pct = this.suelo.sondas.suelo_2.agua_pct = 28;
+      }
+      this.modelo = this.leerComposicionGuardada(
+        opciones.conmutadores,
+        deRiego && !opciones.salidasExtra?.length ? COMPOSICION_DE_RIEGO.salidasExtra : opciones.salidasExtra,
+        deRiego && Object.keys(opciones.sondasSuelo ?? {}).length === 0
+          ? { ...opciones, sondasSuelo: COMPOSICION_DE_RIEGO.sondasSuelo }
+          : opciones,
+      );
       this.modeloEnPines = this.conPiezasAusentes ? this.modeloGuardado() : structuredClone(this.modelo);
       this.suelo.reiniciar(this.modeloEnPines.suelo ?? SIN_SONDAS_SUELO);
     }
@@ -1252,7 +1294,7 @@ export class EstacionSimulada {
   private leerComposicionGuardada(
     declarados?: Partial<Record<IdActuador, Conmutador>>,
     extras?: OpcionesSimulador["salidasExtra"],
-    ausentes: Pick<OpcionesSimulador, "sinAtomizadores" | "sinVentilador" | "sinScd40" | "sondasSuelo"> = {},
+    ausentes: Pick<OpcionesSimulador, "sinAtomizadores" | "sinVentilador" | "sinScd40" | "sondasSuelo" | "bandeja"> = {},
   ): ModeloComposicion {
     const archivo = this.archivoComposicion;
     const activas = this.ajustes.salidas_activas_bajo ?? [];
@@ -1261,6 +1303,7 @@ export class EstacionSimulada {
     const conAusentes = (m: ModeloComposicion): ModeloComposicion => {
       if (!this.conPiezasAusentes) return m;
       if (this.conSuelo) m.suelo ??= { ...SIN_SONDAS_SUELO };
+      if (this.conRiego) m.bandeja ??= null;
       m.piezasAusentes = true;
       m.scd40Instalado ??= true;
       m.salidas[IDS_ACTUADOR.indexOf("calentador")].instalada = this.ajustes.calentador_instalado;
@@ -1278,6 +1321,7 @@ export class EstacionSimulada {
               this.conPiezasAusentes ? { calentadorInstalado: this.ajustes.calentador_instalado } : undefined,
               this.conLuzRegulable,
               this.conSuelo,
+              this.conRiego,
             )
           : null;
         if (leida) return leida;
@@ -1311,6 +1355,7 @@ export class EstacionSimulada {
       }
       if (ausentes.sinScd40) modelo.scd40Instalado = false;
       if (modelo.suelo) Object.assign(modelo.suelo, ausentes.sondasSuelo);
+      if (this.conRiego) modelo.bandeja = ausentes.bandeja ?? null;
       // Como al aceptar un `PUT`: si una añadida usa el pin de una que no está, el guardado se aparta.
       aparcarAusentes(modelo);
     }
@@ -1320,12 +1365,47 @@ export class EstacionSimulada {
 
   /** Las funciones con las que deja crear salidas (`funciones` de `/api/composicion`). */
   funcionesSoportadas(): FuncionSalida[] {
-    return this.conHora ? [...FUNCIONES_BASICAS, ...FUNCIONES_CON_CAPACIDAD] : [...FUNCIONES_BASICAS];
+    if (!this.conHora) return [...FUNCIONES_BASICAS];
+    return [...FUNCIONES_BASICAS, ...FUNCIONES_CON_CAPACIDAD.filter((f) => f !== "riego" || this.conRiego)];
   }
 
   /** La salida de la bomba de rellenado montada, si la hay (como mucho una). */
   bombaMontada(): { id: string; funcion: FuncionSalida; a: Actuador } | undefined {
     return this.conHora ? this.extras.find((e) => e.funcion === "rellenado" && e.a.instalado) : undefined;
+  }
+
+  /** La salida de riego montada, si la hay (como mucho una). */
+  riegoMontado(): { id: string; funcion: FuncionSalida; a: Actuador } | undefined {
+    return this.conRiego ? this.extras.find((e) => e.funcion === "riego" && e.a.instalado) : undefined;
+  }
+
+  /** `POST /api/riego/desbloquear` ya autorizado. Lanza si la «NVS» no deja. */
+  desbloquearRiego() {
+    if (this.falloAlGuardarRiego) throw new Error("la NVS no responde");
+    this.riego.desbloquear();
+    return this.riego.json(this.uptime_s, this.funciones.riego!);
+  }
+
+  /** El flotador de la bandeja marca agua, ya filtrado. */
+  bandejaConAgua(): boolean {
+    return this.bandeja?.conAgua ?? false;
+  }
+
+  /** Su antirrebote, como el del depósito. */
+  private leerBandeja(): void {
+    if (typeof this.modeloEnPines.bandeja !== "number") {
+      this.bandeja = null;
+      return;
+    }
+    this.bandeja ??= { conAgua: this.aguaEnBandeja, cambioDesde_s: null, desde_s: this.uptime_s };
+    const b = this.bandeja;
+    if (this.aguaEnBandeja === b.conAgua) {
+      b.cambioDesde_s = null;
+      return;
+    }
+    b.cambioDesde_s ??= this.uptime_s;
+    if (this.uptime_s - b.cambioDesde_s < (b.conAgua ? DEPOSITO_CON_AGUA_S : DEPOSITO_SIN_AGUA_S)) return;
+    this.bandeja = { conAgua: this.aguaEnBandeja, cambioDesde_s: null, desde_s: b.cambioDesde_s };
   }
 
   /** `GET /api/hora` y la respuesta del `PUT`. */
@@ -1729,7 +1809,8 @@ export class EstacionSimulada {
     }
     // El orden de los 409 es el de `probar_salida` en api.cpp: el depósito y la bomba
     // bloqueada se miran antes que la prueba en curso, la instalación y la pausa.
-    if (this.depositoSinAgua() && this.funcionDe(actuador) === "humedad") {
+    const riego = this.funcionDe(actuador) === "riego";
+    if (this.depositoSinAgua() && (riego || this.funcionDe(actuador) === "humedad")) {
       return no("sin_agua", "El flotador no detecta agua en el depósito; no se ha encendido nada");
     }
     // La bomba bloqueada no se prueba: primero hay que mirar el depósito y rearmarla.
@@ -1738,6 +1819,16 @@ export class EstacionSimulada {
         "rellenado_bloqueado",
         "La bomba de rellenado está bloqueada; revisa el depósito y rearmala antes de probarla. No se ha encendido nada",
       );
+    }
+    // El riego: ni bloqueado, ni con agua en la bandeja, ni pasando de su tope diario, al que suma.
+    if (riego && this.funciones.riego) {
+      if (this.riego.causa) {
+        return no("riego_bloqueado", "El riego está bloqueado; revisa el agua, el tubo y la sonda y quita el bloqueo antes de probarlo. No se ha encendido nada");
+      }
+      if (this.bandejaConAgua()) return no("bandeja_con_agua", "Hay agua en la bandeja; vacíala antes de probar. No se ha encendido nada");
+      if (this.riego.segundosHoy(this.uptime_s) + duracion_s * repeticiones > this.funciones.riego.max_dia_s) {
+        return no("tope_diario", "La prueba no cabe en el tope de riego de hoy. No se ha encendido nada");
+      }
     }
     // Una salida a mano no se prueba: primero hay que devolverla a `auto`. Como en api.cpp,
     // detrás del depósito y la bomba bloqueada y delante de la prueba en curso.
@@ -1866,6 +1957,7 @@ export class EstacionSimulada {
         ...(this.conLuzRegulable ? [CAPACIDADES.luz_regulable, CAPACIDADES.potencia_propia] : []),
         ...(this.conBh1750 ? [CAPACIDADES.bh1750] : []),
         ...(this.conSuelo ? [CAPACIDADES.suelo] : []),
+        ...(this.conRiego ? [CAPACIDADES.riego] : []),
       ],
       ...(this.conOta
         ? { ota: { habilitado: this.claveOta !== null, particion: this.particion, confirmado: !this.otaAPrueba } }
@@ -1967,6 +2059,8 @@ export class EstacionSimulada {
     this.bombeado_s = 0;
     if (motivo === "reinicio_pedido") this.bomba.parar(this.uptime_s);
     this.bomba.restaurar({ estado: this.bomba.estado, causa: this.bomba.causa });
+    this.riego.restaurar(this.riego.guardado(), this.uptime_s);
+    this.bandeja = null;
   }
 
   /**
@@ -2403,6 +2497,18 @@ export class EstacionSimulada {
             ];
           }),
         ),
+        ...(this.bandeja
+          ? {
+              bandeja: {
+                instalado: true,
+                detectado: null,
+                conexion: CONEXIONES_SENSOR.digital,
+                pin: this.modeloEnPines.bandeja!,
+                serie: null,
+                fallos: this.bandeja.conAgua ? 1 : 0,
+              },
+            }
+          : {}),
       },
       salidas,
       pines_reservados: [
@@ -2589,8 +2695,16 @@ export class EstacionSimulada {
       }
     }
 
-    // La tierra se seca, y sus sondas lo cuentan: nada del lazo las mira.
+    // La tierra se seca, y sus sondas lo cuentan: solo las mira el riego.
     this.suelo.secar(dt, this.temperatura_c, this.luzEncendida_pct());
+    // La bomba de riego la moja, si tiene agua; lo que ya no absorbe va a la bandeja.
+    if (this.riegoMontado()?.a.encendido && !this.sinAgua && !this.riegoSinAgua) {
+      if (this.suelo.mojar(dt)) this.aguaEnBandeja = true;
+      if (this.deposito_ml !== null) {
+        this.deposito_ml = Math.max(0, this.deposito_ml - CAUDAL_RIEGO_ML_S * dt);
+        if (this.deposito_ml === 0) this.sinAgua = true;
+      }
+    }
     this.suelo.revisar(this.uptime_s);
 
     // La bomba de rellenado llena el depósito: en unos segundos vuelve a haber agua.
@@ -2950,6 +3064,53 @@ export class EstacionSimulada {
                     : "en_consigna";
       }
     }
+    this.controlarRiego(dt, parada, tramoPrueba);
+  }
+
+  /** El riego, como `decidir_riego` del firmware: lo decide `BombaRiego` y la guarda de tiempo lo acota. */
+  private controlarRiego(dt: number, parada: string | null, tramoPrueba: (id: string) => boolean | null): void {
+    this.leerBandeja();
+    const param = this.funciones.riego;
+    const e = this.extras.find((x) => x.funcion === "riego" && x.a.instalado);
+    if (!param || !e) return;
+    const p = tramoPrueba(e.id);
+    const epoch = this.reloj.epoch_s(this.uptime_s);
+    const entradas: EntradasRiego = {
+      ahora_s: this.uptime_s,
+      hora:
+        epoch === null
+          ? null
+          : {
+              utc_s: epoch,
+              dia: Math.floor((epoch + this.reloj.desfase_min(this.uptime_s)! * 60) / 86_400),
+              minuto: this.reloj.minutoDelDia(this.uptime_s)!,
+            },
+      permiso: parada === null && p === null && e.a.bloqueo_restante_s === 0,
+      sinAgua: this.depositoSinAgua(),
+      bandejaConAgua: this.bandejaConAgua(),
+      humedad_pct: this.suelo.estado(this.uptime_s)[param.sonda]?.humedad_pct ?? null,
+      param,
+    };
+    const antes = this.riego.causa;
+    const riega = this.riego.actualizar(entradas);
+    if (this.riego.causa && !antes) this.anotar("riego bloqueado: dos riegos sin que suba la humedad del suelo");
+    const pide = p === null ? riega : p && this.riego.admitePrueba(entradas);
+    this.mandar(e.a, pide, p === null ? MOTIVO_REGANDO : MOTIVO_PRUEBA, "en_consigna", RANGOS_RIEGO.dosis_s[1], dt, undefined, RANGOS_RIEGO.pausa_s[0]);
+    this.riego.anotarPrueba(p !== null && e.a.encendido, this.uptime_s);
+    if (riega && !e.a.encendido) this.riego.cortada(entradas);
+    if (e.a.encendido) return;
+    const apagada = this.riego.motivoApagada(entradas);
+    e.a.motivo =
+      parada ??
+      (this.riego.causa || entradas.sinAgua || entradas.bandejaConAgua
+        ? apagada
+        : e.a.bloqueo_restante_s > 0
+          ? "tiempo_maximo"
+          : p === null
+            ? apagada
+            : p
+              ? MOTIVO_TOPE_DIARIO
+              : MOTIVO_PRUEBA);
   }
 
   /** El lazo del clima: humedad, calor y extracción. Devuelve el motivo de la parada, si la hay. */
@@ -2998,7 +3159,7 @@ export class EstacionSimulada {
       // motivo de la parada.
       const enPrueba = parada === MOTIVO_FUERA_DE_SERVICIO ? this.pruebaVigente() : null;
       if (enPrueba && this.esDeFuncion(enPrueba.actuador)) {
-        // La luz, la recirculación y la bomba las prueba controlarFunciones.
+        // La luz, la recirculación, la bomba y el riego las prueba controlarFunciones.
       } else if (enPrueba) {
         const a = this.actuadorDe(enPrueba.actuador)!;
         const funcion = this.funcionDe(enPrueba.actuador);
@@ -3222,6 +3383,7 @@ export class EstacionSimulada {
     const m = this.consignasEnVigor().tiempos_maximos;
     if (funcion === "luz") return LUZ_MAXIMA_S;
     if (funcion === "rellenado") return this.funciones.rellenado.max_s;
+    if (funcion === "riego") return RANGOS_RIEGO.dosis_s[1];
     return funcion === "extraccion" || funcion === "recirculacion" ? m.ventilador_s : funcion === "calor" ? m.calentador_s : m.atomizadores_s;
   }
 
@@ -3308,7 +3470,8 @@ export class EstacionSimulada {
       });
     }
     if (this.nivel?.sinAgua) {
-      fallos.push({ sensor: ORIGEN_DEPOSITO, codigo: CODIGO_SIN_AGUA, mensaje: MENSAJE_SIN_AGUA, desde_s: this.nivel.desde_s });
+      const mensaje = this.riegoMontado() ? MENSAJE_SIN_AGUA_RIEGO : MENSAJE_SIN_AGUA;
+      fallos.push({ sensor: ORIGEN_DEPOSITO, codigo: CODIGO_SIN_AGUA, mensaje, desde_s: this.nivel.desde_s });
     }
 
     const actuadores = {} as EstadoEstacion["actuadores"];
@@ -3374,8 +3537,16 @@ export class EstacionSimulada {
     // Como el firmware, detrás de los actuadores: la falta de hora con alguna luz montada y la
     // bomba de rellenado sin flotador o bloqueada.
     const bomba = this.bombaMontada();
-    if (this.conHora && !this.reloj.valida() && this.extras.some((e) => e.funcion === "luz" && e.a.instalado)) {
-      fallos.push({ sensor: ORIGEN_HORA, codigo: MOTIVO_SIN_HORA, mensaje: MENSAJE_SIN_HORA, desde_s: 0 });
+    const conLuz = this.extras.some((e) => e.funcion === "luz" && e.a.instalado);
+    const riego = this.riegoMontado() ? this.funciones.riego! : null;
+    const porHorario = riego?.modo === "horario";
+    if (this.conHora && !this.reloj.valida() && (conLuz || porHorario)) {
+      const mensaje = !porHorario
+        ? MENSAJE_SIN_HORA
+        : conLuz
+          ? "La placa no tiene hora: la luz queda apagada y no se riega hasta que la web se la ponga"
+          : "La placa no tiene hora: no se riega hasta que la web se la ponga";
+      fallos.push({ sensor: ORIGEN_HORA, codigo: MOTIVO_SIN_HORA, mensaje, desde_s: 0 });
     }
     if (bomba && !this.ajustes.deposito_sensor) {
       fallos.push({ sensor: ORIGEN_RELLENADO, codigo: CODIGO_SIN_FLOTADOR, mensaje: MENSAJE_SIN_FLOTADOR, desde_s: 0 });
@@ -3388,6 +3559,15 @@ export class EstacionSimulada {
         desde_s: this.bomba.bloqueadaDesde_s,
       });
     }
+    fallos.push(
+      ...fallosDeRiego({
+        uptime_s: this.uptime_s,
+        bandejaDesde_s: this.bandeja?.conAgua ? this.bandeja.desde_s : null,
+        riego: this.riego,
+        param: riego,
+        sonda: riego && this.suelo.pines[riego.sonda] !== null ? (this.suelo.calibraciones[riego.sonda] ? "bien" : "sin_calibrar") : "falta",
+      }),
+    );
 
     return {
       nombre: this.nombre,
@@ -3455,6 +3635,7 @@ export class EstacionSimulada {
             }
           : {}),
         ...this.suelo.estado(this.uptime_s),
+        ...(this.bandeja ? { bandeja: { instalado: true, ok: !this.bandeja.conAgua } } : {}),
       },
       control: {
         temperatura_c: sht ? tSht : null,
@@ -3477,6 +3658,7 @@ export class EstacionSimulada {
       ...(this.conServicio ? { fuera_de_servicio: this.fueraDeServicio } : {}),
       ...(this.conHora ? { hora: this.hora() } : {}),
       ...(bomba ? { rellenado: this.bomba.json(this.uptime_s, this.funciones.rellenado.pausa_s) } : {}),
+      ...(riego ? { riego: this.riego.json(this.uptime_s, riego) } : {}),
       // Delante del modo manual, como en el firmware.
       ...(this.conCiclo ? { ciclo: this.cicloDelEstado() } : {}),
       ...(this.conManual ? { manual: this.modosManual() } : {}),
@@ -3655,6 +3837,7 @@ export function manejador(estacion: EstacionSimulada): http.RequestListener {
       ...(estacion.conHora
         ? { "/api/hora": ["GET", "PUT"], "/api/funciones": ["GET", "PUT"], "/api/rellenado/rearmar": ["POST"] }
         : {}),
+      ...(estacion.conRiego ? { "/api/riego/desbloquear": ["POST"] } : {}),
       ...(estacion.conOta ? { "/api/ota": ["POST"] } : {}),
       ...(estacion.conManual ? { "/api/manual": ["GET", "PUT"] } : {}),
       ...(estacion.conCambiarClave ? { "/api/clave": ["PUT"] } : {}),
@@ -3755,6 +3938,27 @@ export function manejador(estacion: EstacionSimulada): http.RequestListener {
           { "WWW-Authenticate": "Bearer" },
         );
       }
+    } else if (ruta === "/api/riego/desbloquear") {
+      // Siempre la contraseña de actualización, haya o no token, y antes de mirar el cuerpo.
+      if (estacion.claveOta === null) {
+        return error(
+          res,
+          403,
+          "riego_protegido",
+          "Esta estación no tiene contraseña de actualización: ponle una en el portal para poder quitar el bloqueo del riego",
+        );
+      }
+      const m = /^Bearer +(\S+) *$/i.exec(req.headers.authorization ?? "");
+      if (!m || !mismaClave(m[1], estacion.claveOta)) {
+        return error(
+          res,
+          401,
+          "no_autorizado",
+          "Falta la contraseña de actualización o no es correcta; el riego sigue como estaba",
+          [],
+          { "WWW-Authenticate": "Bearer" },
+        );
+      }
     } else if (ruta === "/api/manual") {
       // Como la prueba: siempre la contraseña de actualización, también para volver a `auto`
       // o apagar, haya o no token, y antes de mirar el cuerpo.
@@ -3841,6 +4045,19 @@ export function manejador(estacion: EstacionSimulada): http.RequestListener {
       if (!estacion.bombaMontada()) return error(res, 409, "sin_rellenado", "Esta caja no tiene bomba de rellenado montada");
       return enviar(res, 200, estacion.rearmarBomba());
     }
+    // Quitar el bloqueo del riego, igual.
+    const desbloquear = () => {
+      if (!estacion.riegoMontado()) return error(res, 409, "sin_riego", "Esta caja no tiene riego montado");
+      try {
+        return enviar(res, 200, estacion.desbloquearRiego());
+      } catch {
+        return error(res, 500, "error_interno", "No se pudo guardar; el riego sigue bloqueado", estacion.falloNvs("riego"));
+      }
+    };
+    if (ruta === "/api/riego/desbloquear" && !req.headers["content-type"]) {
+      req.resume();
+      return desbloquear();
+    }
     // Como `leer_objeto_json` en api.cpp: primero el tamaño (413) y luego el tipo (415).
     const esJson = (req.headers["content-type"] ?? "").toLowerCase().startsWith("application/json");
     const longitudDeclarada = Number(req.headers["content-length"] ?? 0);
@@ -3913,6 +4130,19 @@ export function manejador(estacion: EstacionSimulada): http.RequestListener {
         }
         if (!estacion.bombaMontada()) return error(res, 409, "sin_rellenado", "Esta caja no tiene bomba de rellenado montada");
         return enviar(res, 200, estacion.rearmarBomba());
+      }
+      if (ruta === "/api/riego/desbloquear") {
+        const campos = Object.keys(cuerpo);
+        if (campos.length > 0) {
+          return error(
+            res,
+            422,
+            "desbloqueo_invalido",
+            "Quitar el bloqueo no lleva datos; no se ha cambiado nada",
+            campos.map((campo) => ({ campo, motivo: "campo desconocido" })),
+          );
+        }
+        return desbloquear();
       }
       if (ruta === "/api/nombre") {
         const r = validarCuerpoNombre(cuerpo);
@@ -4037,6 +4267,7 @@ export function manejador(estacion: EstacionSimulada): http.RequestListener {
           ausentes: estacion.conPiezasAusentes,
           regulables: estacion.conLuzRegulable,
           suelo: estacion.conSuelo,
+          riego: estacion.conRiego,
         });
         if (!r.ok) {
           return error(res, 422, "composicion_invalida", "Hay datos de la composición que no valen; no se ha cambiado nada", r.detalles);

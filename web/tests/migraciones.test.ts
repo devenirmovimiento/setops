@@ -101,9 +101,10 @@ describe("migraciones", () => {
     expect(db.prepare("SELECT * FROM consumo_salidas ORDER BY estacion_id, salida").all()).toEqual(antes);
     poner.run(1, "atomizador_c", 2, 250);
     poner.run(1, "luz", 12, null);
-    // Los límites siguen.
+    // Los límites siguen (el del caudal, el de la bomba de riego: migración 64).
+    poner.run(1, "bomba_riego", 5, 60_000);
     expect(() => poner.run(1, "bomba", 0, null)).toThrow(/CHECK/);
-    expect(() => poner.run(1, "bomba", null, 20_000)).toThrow(/CHECK/);
+    expect(() => poner.run(1, "bomba", null, 600_001)).toThrow(/CHECK/);
     expect(() => poner.run(9, "bomba", 5, null)).toThrow(/FOREIGN KEY/);
     // Y se borra con la estación, como la actividad de las salidas añadidas.
     db.prepare("INSERT INTO actividad_salidas (estacion_id, ts, salida, funcion, fraccion) VALUES (1, 60, 'luz', 'luz', 1)").run();

@@ -139,7 +139,7 @@ export function FormularioConfigurador({
               Función de la salida nueva
             </label>
             <select id="cfg-nueva" name="nueva" defaultValue="luz">
-              {FUNCIONES_SALIDA.map((f) => (
+              {FUNCIONES_SALIDA.filter((f) => f !== "riego" || !c.salidas.some((s) => s.funcion === "riego")).map((f) => (
                 <option key={f} value={f}>
                   {NOMBRES_FUNCION[f]}
                 </option>
@@ -187,10 +187,12 @@ export function FormularioConfigurador({
               pines={PINES_ADC1}
             />
           ))}
+          <Pin nombre="ba" etiqueta="Flotador de la bandeja del riego" valor={c.bandeja ?? null} errores={errores} vacio="No lo lleva" />
         </div>
         <p className="ayuda">
           Las sondas de humedad del suelo son analógicas: solo valen los GPIO 32 a 36 y el 39. El 34 y el 35 no sirven para
-          otra cosa, así que son los primeros que conviene usar.
+          otra cosa, así que son los primeros que conviene usar. El
+          flotador de la bandeja es de la bomba de riego: cierra en seco y abre con agua, al revés que el del depósito.
         </p>
       </fieldset>
 

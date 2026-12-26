@@ -110,6 +110,8 @@ export const SECCIONES_ESTACION = [
   { id: "mantenimiento", titulo: "Mantenimiento", grupo: "mantenimiento" },
   // Las tareas apuntadas para esta caja (src/lib/tareas.ts).
   { id: "tareas", titulo: "Tareas", grupo: "mantenimiento" },
+  // La bomba de riego y su bloqueo (POST /api/riego/desbloquear), en las cajas que la llevan montada.
+  { id: "riego", titulo: "Riego", grupo: "mantenimiento" },
   // Las sondas de humedad del suelo y su calibración (PUT /api/calibracion/suelo), en las cajas que llevan alguna.
   { id: "suelo", titulo: "Humedad del suelo", grupo: "mantenimiento" },
   { id: "firmware", titulo: "Firmware", grupo: "mantenimiento" },
@@ -119,7 +121,7 @@ export const SECCIONES_ESTACION = [
   // ajustes los esconde: el 2026-12-20 no se encontraba la casilla de la sonda del sustrato. Ahora
   // va abierta como las demás y, en el móvil, es un panel más del acordeón, con su resumen.
   { id: "consignas", titulo: "Consignas", grupo: "configuracion" },
-  // Horario de la luz, recirculación y bomba de rellenado (GET y PUT /api/funciones).
+  // Horario de la luz, recirculación, bomba de rellenado y riego (GET y PUT /api/funciones).
   { id: "funciones", titulo: "Luz, aire y bomba", grupo: "configuracion" },
   // Cuántos cultivos caben a la vez en la caja.
   { id: "plazas", titulo: "Plazas", grupo: "configuracion" },
