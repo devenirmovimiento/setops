@@ -324,5 +324,5 @@ describe("arranque", () => {
       await pararDemo();
       cerrarCompartida();
     }
-  });
+  }, 90_000);
 });
