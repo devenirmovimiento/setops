@@ -10,6 +10,9 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
 
 ## Sin publicar
 
+- (web) **Deslizar el dedo entre pestañas ya no va también «atrás» en el navegador.** En un Chrome con
+  pantalla táctil, el gesto hacia la derecha cambiaba de pestaña y a la vez volvía a la página anterior;
+  en la primera pestaña, se salía de la página.
 - (web) **El catálogo de componentes carga sin error.** Con la web compilada, la sección «Estado de una
   estación» daba el error #418 de React y el navegador tenía que volver a pintar la página.
 - (firmware 0.40.0 y web) **Aparato de frío, con protección de compresor.** Una salida nueva de función

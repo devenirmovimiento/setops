@@ -1581,7 +1581,9 @@ a día, y lleva lo demás —más complejidad o más profundidad— a sus subsec
   (`src/lib/deslizar.ts`); y no si empieza en algo que ya usa el dedo de lado (una tabla o la
   fila de pestañas que se desplazan, una gráfica con `touch-action` propio, un deslizador, algo
   que se arrastra, o lo marcado con `data-sin-deslizar`), con un modal o el panel derecho
-  abiertos, con dos dedos o con la página ampliada. A la derecha lleva siempre «Editar vista» («Vistas»).
+  abiertos, con dos dedos o con la página ampliada. En estas páginas, con pantalla táctil, el
+  «atrás» que Chrome hace con ese mismo gesto va apagado (`overscroll-behavior-x` en
+  `estructura/cabecera-seccion.css`): haría las dos cosas a la vez. A la derecha lleva siempre «Editar vista» («Vistas»).
   **En el móvil** (hasta 40rem) ocupa como mucho dos filas: la del título, que no se parte (el
   título se corta con «…», el refresco es solo su botón de pausa y el resto de lo de junto
   no encoge), con un «⋯» al final que abre los botones y «Editar vista» en un `popover`
@@ -5192,6 +5194,9 @@ navegador falla con el motivo y cómo instalarlo. Para probar con el motor de Sa
 webkit`) y, si no arranca (en Fedora faltan bibliotecas que pide, como `libicu74`), lo avisa y
 sigue con Chromium y el mismo perfil de dispositivo. En una máquina sin salida a internet que ya
 tiene un Chromium, `SETOPS_E2E_CHROMIUM=/ruta/al/ejecutable` arranca ese en vez del de Playwright.
+Por defecto Playwright arranca el *headless shell* (`chromium_headless_shell-*`), no el Chrome
+completo (`chromium-*`), que hace además cosas de navegador, como ir atrás al deslizar el dedo:
+para repetir lo mismo que por defecto, la ruta es la del *headless shell*.
 
 **Los tests no miran el aspecto.** Prueban lo que la página enseña y hace, y buscan cada
 pieza por su rol, su texto accesible (`aria-label`, el texto visible), su `id` o un atributo

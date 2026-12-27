@@ -68,8 +68,10 @@ describe("como aplicación", () => {
     const manifiesto = (await cdp.send("Page.getAppManifest")) as { url: string; errors: unknown[] };
     expect(manifiesto.url).toBe(`${e.url}/manifest.webmanifest`);
     expect(manifiesto.errors).toEqual([]);
-    const { installabilityErrors } = (await cdp.send("Page.getInstallabilityErrors")) as { installabilityErrors: unknown[] };
-    expect(installabilityErrors).toEqual([]);
+    const { installabilityErrors } = (await cdp.send("Page.getInstallabilityErrors")) as { installabilityErrors: { errorId: string }[] };
+    // `in-incognito` es del contexto aislado de Playwright, no de la web: lo da el Chrome completo
+    // (`SETOPS_E2E_CHROMIUM`), no el headless shell que arranca Playwright por defecto.
+    expect(installabilityErrors.filter((x) => x.errorId !== "in-incognito")).toEqual([]);
     await contexto.close();
   });
 
