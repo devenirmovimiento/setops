@@ -7,7 +7,7 @@
   docs/hardware.md, repasa esta guía en el mismo PR.
 */}
 
-Esta guía lleva de un recinto vacío a una estación que mantiene sola su clima, para setas o para plantas. El paso 1 tiene cuatro cajas con su lista de piezas y su esquema: la de setas, un propagador con cúpula, unas bandejas de microgreens y un armario de plantas. Los pasos siguientes montan la más completa, la **caja de setas** del proyecto: un ESP32 con un SHT45 y un SCD40, dos atomizadores, un ventilador que mete aire a través de un filtro HEPA y un calentador de dos almohadillas, con un relé KY-019 en cada salida. Si tienes otras piezas (MOSFET en vez de relés, sin calentador, más atomizadores, luz, bomba…), el [configurador de cableado](/referencia/cableado) saca su lista, su esquema y sus pasos; el resto de la guía vale igual.
+Esta guía lleva de un recinto vacío a una estación que mantiene sola su clima, para setas o para plantas. El paso 1 tiene cuatro cajas con su lista de piezas y su esquema: la de setas, un propagador con cúpula, unas bandejas de microgreens y un armario de plantas; y una quinta, hidropónica, que sale del armario. Los pasos siguientes montan la más completa, la **caja de setas** del proyecto: un ESP32 con un SHT45 y un SCD40, dos atomizadores, un ventilador que mete aire a través de un filtro HEPA y un calentador de dos almohadillas, con un relé KY-019 en cada salida. Si tienes otras piezas (MOSFET en vez de relés, sin calentador, más atomizadores, luz, bomba…), el [configurador de cableado](/referencia/cableado) saca su lista, su esquema y sus pasos; el resto de la guía vale igual.
 
 Es la primera parte del recorrido de [Cómo empezar](/referencia/empezar): con la caja montada, allí se elige dónde ver y manejar las cajas, en tu servidor con Docker o en Home Assistant.
 
@@ -39,6 +39,7 @@ Lo primero, **qué caja**. Todas llevan el mismo ESP32 con el mismo firmware y u
 | [Propagador](#propagador-con-cupula) | Esquejes y plantel | La guarda la cúpula | A mano, abriendo la cúpula | Tira LED de 5 V | Calentador bajo la bandeja |
 | [Microgreens](#bandejas-de-microgreens) | Brotes y germinados en bandeja | Riego a mano | Ventilador | Tira LED de 5 V | El de la habitación |
 | [Armario](#armario-de-plantas) | Aromáticas, hoja y fruto en maceta | Riego a mano o con bomba | Extracción por calor, humedad y CO₂ | LED de 12 V regulable | El de la luz |
+| [Hidropónica](#caja-hidroponica) | Hoja y aromáticas con las raíces en agua | La de la habitación | Extracción, como el armario | LED de 12 V regulable | El de la luz |
 
 Para cualquier otra mezcla, parte de la que más se parezca en el [configurador](/referencia/cableado).
 
@@ -125,6 +126,27 @@ Un armario de cultivo o un mueble forrado de blanco, con macetas. La luz calient
 
 <VarianteCaja variante="armario-plantas" />
 
+### Caja hidropónica
+
+El armario de plantas con un depósito de agua con nutrientes en vez de macetas. Lo que manda es el agua: el pH, las sales que lleva y su temperatura. La estación las mide y avisa; **corregir el agua lo haces tú**, no hay ninguna bomba que dosifique.
+
+| Pieza | Cantidad | Para qué |
+|---|---|---|
+| Lo del armario de plantas, menos las macetas, la bomba de riego y la sonda del suelo | 1 | El recinto, la luz y la extracción |
+| Depósito opaco con tapa y cestillas | 1 | El agua con nutrientes; a oscuras no cría algas |
+| Bomba de aire con su difusor y antirretorno, en su propio enchufe | 1 | Que las raíces respiren: siempre en marcha, no la lleva la estación |
+| Sonda de pH y sonda de conductividad K 1,0, cada una con su circuito EZO | 1 de cada | Medir el agua: solo informan |
+| Placa portadora con aislamiento para circuito EZO | 2 | Que las bombas y la otra sonda no falseen la lectura |
+| Sonda DS18B20 sumergible + resistencia de 4,7 kΩ | 1 | Temperatura del agua, para compensar las otras dos |
+| Soluciones de pH 7 y 4, patrón de 1413 µS/cm y solución de almacenamiento | 1 de cada | Calibrar y guardar las sondas |
+
+- Las **tres sondas**, por la tapa, con la punta siempre cubierta y lejos de las burbujas.
+- Los **circuitos y sus conectores**, en la caja de la electrónica, secos y más altos que el agua. Los cables, con una curva hacia abajo antes de entrar.
+- El **esquema** es el del armario, con la DS18B20 y sin la sonda del suelo. Las sondas del agua no salen en él: van a los mismos cuatro cables que el SHT45 (paso 6).
+- La **franja de pH y de conductividad** va en el perfil de cada fase. Los de lechuga, albahaca y pimiento ya la traen.
+
+[Abrir el armario en el configurador](/referencia/cableado?preajuste=armario-plantas) para quitarle la sonda del suelo y añadirle la del agua.
+
 ## 2. Herramientas
 
 - Taladro con **broca escalonada** (de 4 a 20 mm o más) y **corona de 44–46 mm**, y una broca de 3 mm. En plástico, a pocas vueltas y sin percutor.
@@ -179,6 +201,7 @@ Si añades una **luz**, pon su fuente y su driver fuera de la caja. Con un relé
 - **Sonda del sustrato (opcional)**: la DS18B20 se clava en el centro del bloque al empezar un cultivo; por ahora basta con que su cable llegue hasta allí.
 - **Sensor de luz (opcional, para cajas con luz)**: el BH1750 va a la altura de las hojas, mirando al foco y lejos de la niebla. Se conecta en paralelo con el SHT45, a los mismos cuatro cables (3V3, GND, SDA y SCL), con ADDR al aire. No sale en el esquema del paso 7 ni hay que activarlo: la placa lo encuentra sola (firmware 0.35.0 o posterior) y lo enseña en «Ahora» como «Luz medida».
 - **Sondas de humedad del suelo (opcionales, para macetas)**: hasta dos, **capacitivas** (la lengüeta negra sin metal a la vista), nunca las de dos púas, que se corroen en semanas. VCC a **3V3** (nunca a 5 V), GND a GND y AOUT al GPIO 34 o al 35, con una resistencia de 1 MΩ entre la señal y GND junto al ESP32: sin ella, un cable suelto parece una humedad cualquiera. La electrónica de arriba queda fuera de la tierra y sellada con barniz. En el [configurador](/referencia/cableado) salen con su esquema al elegir su GPIO. Piden el firmware 0.36.0 o posterior.
+- **Sondas de pH y de conductividad (opcionales, para cultivo en agua)**: cada circuito EZO, en su placa aislada, se conecta en paralelo con el SHT45 (3V3, GND, SDA y SCL). Antes hay que **pasarlo de modo serie a I²C**: sin corriente, une TX con PGND; dale corriente, espera a que el LED pase de verde a azul y quita la corriente y el puente. No hay que activarlas: la placa las encuentra sola (firmware 0.42.0 o posterior). Por qué hace falta el aislamiento y cómo se guardan, en `docs/hardware.md`, «Sondas de pH y de conductividad».
 - **Riego (opcional, para una maceta)**: una bomba de 5 V en una salida añadida, con su diodo en antiparalelo, que riega al secarse la tierra o a unas horas (firmware 0.37.0 o posterior). Puede inundar, así que monta también la parte que no es electrónica:
   - El **depósito, más bajo que la maceta**, y la salida del tubo **al aire**, unos centímetros por encima de la tierra. Si no, al parar la bomba el agua sigue saliendo sola por sifón y la placa no puede cortarlo.
   - Una **válvula antirretorno** junto a la bomba, con la flecha hacia la maceta.
@@ -262,7 +285,7 @@ La imagen completa borra lo que hubiera en la placa, también la WiFi. Desde un 
 
 1. **Placa y composición** → «Cambiar la composición»: declara las cuatro salidas como **relé KY-019**, cada una en su GPIO. Pide la contraseña y reinicia la placa. Hasta entonces las salidas quedan «sin declarar» y funcionan todo o nada. Si la caja no lleva alguna, o no lleva el SCD40, desmárcala ahí mismo (firmware 0.31.0 o posterior): no se conmuta nunca, no da fallo y su GPIO queda libre. Si en vez del SHT45 montaste un SHT31 o un BME280, elígelo en «Modelo de los sensores» (firmware 0.38.0 o posterior): con el modelo equivocado el sensor sale como «no responde» y no hay niebla ni calor.
 2. **Placa y composición** → toca cada salida en la tabla «Salidas» y pruébala desde su menú, con la fuente de las cargas ya enchufada y **una salida cada vez**: primero sin la carga conectada a su relé, «Parpadear 3 veces» y mira el LED del relé; si cambia al ritmo, desenchufa la fuente, conecta la carga (los atomizadores, con agua; el calentador, sin nada encima) y prueba otra vez. Si una va al revés, encendida en reposo, desconéctala y corrige su conmutador o su polaridad en la composición; nunca pases la carga a NC.
-3. **Configuración** → «Ajustes de la instalación»: la **altitud** del sitio (el SCD40 la necesita; con un BME280 en la caja manda la presión que mide él), «El depósito lleva sensor de nivel» si pusiste flotador y la sonda del sustrato si la hay. Para calibrar la sonda, déjala junto al SHT45 unos minutos y pon la diferencia (lo que marca el SHT45 menos lo que marca ella) en «Corrección de la sonda del sustrato». Si pusiste sondas de humedad del suelo, elige su GPIO en «Placa y composición» → «Pines de los sensores» y calíbralas en **Mantenimiento** → «Humedad del suelo»: primero al aire y después en un vaso de agua, hasta la línea. Sin calibrar no dan porcentaje. Si pusiste la bomba de riego, prueba su salida 5 segundos con el tubo en un vaso: los mililitros por 12 son su caudal por minuto. Con eso elige la dosis en «Luz, aire y bomba»; viene apagada. Déjala un día con la maceta en un barreño antes de fiarte.
+3. **Configuración** → «Ajustes de la instalación»: la **altitud** del sitio (el SCD40 la necesita; con un BME280 en la caja manda la presión que mide él), «El depósito lleva sensor de nivel» si pusiste flotador y la sonda del sustrato si la hay. Para calibrar la sonda, déjala junto al SHT45 unos minutos y pon la diferencia (lo que marca el SHT45 menos lo que marca ella) en «Corrección de la sonda del sustrato». Si pusiste sondas de humedad del suelo, elige su GPIO en «Placa y composición» → «Pines de los sensores» y calíbralas en **Mantenimiento** → «Humedad del suelo»: primero al aire y después en un vaso de agua, hasta la línea. Sin calibrar no dan porcentaje. Si pusiste las sondas de pH y de conductividad, marca aquí que la sonda de temperatura está en el agua del depósito y calíbralas en **Mantenimiento** → «pH y conductividad del agua», con sus soluciones. Si pusiste la bomba de riego, prueba su salida 5 segundos con el tubo en un vaso: los mililitros por 12 son su caudal por minuto. Con eso elige la dosis en «Luz, aire y bomba»; viene apagada. Déjala un día con la maceta en un barreño antes de fiarte.
 4. **Calibra el CO₂** (si la caja lleva el SCD40) al aire libre, desde los mismos ajustes: con la estación encendida al menos 5 minutos junto a una ventana abierta de par en par, lejos de personas, y con la referencia de 425 ppm si no tienes un medidor. Nunca dentro de la cámara en marcha.
 5. **Placa y composición** → «Sensores» y «Esquema de conexión»: comprueba que el SHT45 (0x44; un BME280, 0x76 o 0x77) y, si lo lleva, el SCD40 (0x62) responden y que el esquema de la estación coincide con lo montado. Si salen los dos como «no responde», es el cableado del bus: [solución de problemas](https://github.com/devenirmovimiento/setops/blob/main/docs/problemas.md).
 6. **Consignas**: elige un perfil o una receta para lo que vas a cultivar, o ponlas a mano.

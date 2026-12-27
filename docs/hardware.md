@@ -22,6 +22,7 @@ justo debajo, en «Variantes de caja».
 | Sonda DS18B20 sumergible con cable (opcional) + resistencia de 4,7 kΩ | 2 | Temperatura del sustrato: solo informa | 1 |
 | BH1750 (opcional; luz, I²C 0x23) | — | Luz que llega al cultivo: solo informa | 1 |
 | Sonda capacitiva de humedad del suelo v1.2 o v2.0 (opcional; analógica) + resistencia de 1 MΩ | — | Humedad de la tierra, para regar a mano o con la bomba | hasta 2 |
+| Sonda de pH y sonda de conductividad K 1,0, cada una con su circuito EZO (Atlas Scientific) y su aislador, y soluciones de calibración (opcional; cultivo en agua) | — | pH y sales del agua: solo informan | 1 de cada |
 | Bomba de 5 V sumergible con tubo, válvula antirretorno y bandeja (opcional; flotador de bandeja recomendado) | — | Riego de una maceta por humedad del suelo o por horario | 1 |
 | Deshumidificador pequeño con interruptor mecánico, y un enchufe con relé (opcional) | — | Bajar la humedad cuando ventilar no basta | 1 |
 | Aparato de frío que arranque solo al darle corriente, y un enchufe con contactor o relé para motores (opcional) | — | Bajar la temperatura cuando ventilar no basta | 1 |
@@ -60,6 +61,12 @@ La lista de la electrónica de cada una, con su fuente y su fusible, la da el co
 añade o se le quita lo que haga falta: calentador, segunda sonda, bomba de riego… En el armario,
 el ventilador USB de la lista vale para unos pocos vatios de luz: con más, calcula el caudal en
 «Ventilar por humedad o por calor».
+
+La **caja hidropónica** es el armario con un depósito de agua con nutrientes en vez de macetas: sin
+sonda de humedad del suelo y con las [sondas de pH y de
+conductividad](#sondas-de-ph-y-de-conductividad-opcionales) y la DS18B20 dentro del agua. Pide el
+firmware 0.42.0. Parte del esquema del armario; las sondas del agua no salen en él, porque van al bus
+I²C de los demás sensores.
 
 ## Altitud y calibración del CO₂
 
@@ -683,6 +690,10 @@ con la temperatura del aire, y si la sonda falla no se apaga ni se bloquea nada.
   la sonda del sustrato», en los mismos ajustes (`correccion_sustrato_c`, de −10 a 10 °C,
   firmware 0.28.0 o posterior). Se suma a cada lectura; el panel enseña también lo medido
   sin corregir. No cambia nada del control.
+- **En el agua, para hidroponía**: la misma sonda, dentro del depósito, compensa por temperatura las
+  [sondas de pH y de conductividad](#sondas-de-ph-y-de-conductividad-opcionales). Se dice en los
+  mismos ajustes, «Dónde está la sonda» → en el agua del depósito (`sonda_sustrato_en`, firmware
+  0.42.0 o posterior).
 - **La alerta**: la web avisa («sustrato demasiado caliente») si pasa de 30 °C durante
   30 min (`SETOPS_ALERTA_SUSTRATO_C` y `SETOPS_ALERTA_SUSTRATO_MIN`, en `web/README.md`).
 
@@ -756,6 +767,59 @@ sonda del sustrato, que mide temperatura.
   electrónica). La sonda se da por caída a los 15 s, deja de dar porcentaje y la web avisa.
 - **La alerta**: la web avisa («suelo seco: toca regar») si baja del 30 % durante 30 min
   (`SETOPS_ALERTA_SUELO_PCT` y `SETOPS_ALERTA_SUELO_MIN`, en `web/README.md`).
+
+### Sondas de pH y de conductividad (opcionales)
+
+Para cultivo en agua (hidroponía): el **pH** dice si la planta puede tomar los nutrientes y la
+**conductividad** (EC), cuántas sales lleva el agua. Se enseñan en el panel, se guardan en el
+histórico y avisan si salen de la franja del perfil. **Solo informan**: la caja no corrige el agua, no
+hay ninguna bomba de ácido, base o abono, y si fallan no se apaga ni se bloquea nada. Una de cada por
+caja; se puede poner solo una. Con el firmware 0.42.0 o posterior.
+
+- **Qué comprar**: los circuitos **EZO-pH** y **EZO-EC** de Atlas Scientific, cada uno con su sonda; la
+  de conductividad, de **K 1,0**, que cubre las soluciones de cultivo. El circuito da el valor ya
+  calculado y guarda su calibración. Los módulos analógicos baratos de pH (salida Po, 5 V) **no
+  valen**: el firmware no los lee.
+- **Un aislador en cada una, no es opcional en la práctica.** El circuito de pH mide milésimas de
+  voltio a través del agua, y el agua conduce: la corriente que se fuga de una bomba, de una
+  electroválvula o de la otra sonda entra por la sonda y la lectura salta o se va varias décimas. El
+  aislador separa la alimentación y los datos de cada circuito, y corta ese camino. Lo más cómodo es la
+  placa portadora aislada del mismo fabricante. Para saber si te falta: mete la sonda sola en un vaso
+  con la misma agua; si ahí está quieta y en el depósito no, es eso.
+- **Pásalos a I²C antes de montarlos**: vienen de fábrica en modo serie (LED verde) y así la placa no los
+  encuentra. Sin corriente, une el pin **TX** con el **PGND** (el de la derecha de los dos de la sonda);
+  da corriente y espera a que el LED pase de verde a **azul**; quita la corriente y el puente. No cambies
+  la dirección: **0x63** el de pH y **0x64** el de conductividad.
+- **Cableado**: al bus I²C de los demás sensores, en paralelo: VCC a **3V3**, GND a **GND**, SDA al
+  **GPIO 21** y SCL al **GPIO 22** (o los del bus de esa caja). Con aislador, esos cuatro cables van a
+  su lado del ESP32; comprueba en su hoja que admite 3,3 V. El circuito, el conector BNC y el
+  aislador, **secos y por encima del agua**, en la caja de la electrónica: una gota en el BNC basta
+  para falsear el pH. Los cables, con una curva hacia abajo antes de entrar, para que el agua no los siga.
+- **No hay que activarlas**: la placa las busca al arrancar y cada minuto, y salen en «Ahora». Si quitas
+  una para siempre, reinicia la placa; hasta entonces la da por caída y avisa.
+- **La temperatura cambia la lectura**, sobre todo la de conductividad (cerca de un 2 % por grado). Con
+  la [DS18B20](#sonda-de-temperatura-del-sustrato-opcional) dentro del depósito y «Dónde está la sonda»
+  en el agua, la placa le pasa la temperatura al circuito antes de cada medida. Sin ella se cuenta con
+  25 °C, y el panel lo dice.
+- **Dónde ponerlas**: con la punta siempre cubierta, en agua que se mueva un poco, lejos del chorro de
+  burbujas y separadas entre sí. La de pH, con la punta hacia abajo.
+- **Calibrarlas** es obligatorio al estrenarlas y después cada par de meses. En «Mantenimiento» → «pH y
+  conductividad del agua», el asistente lleva paso a paso y pide la contraseña de actualización:
+  - **pH**: primero la solución de **7**, que borra lo anterior, y luego la de **4**. La de **10**, solo si
+    tu agua pasa de 7.
+  - **Conductividad**: primero **seca y al aire**, y luego en el patrón de **1413 µS/cm**.
+  - Aclara la sonda con agua destilada entre una y otra, espera a que la lectura no cambie, y tira la
+    solución usada: no la devuelvas a la botella. Con las soluciones cerca de 25 °C.
+  - El fabricante habla de recalibrar más o menos una vez al año; los **60 días** del recordatorio de la
+    web son un criterio nuestro, más prudente, y se cambian con `SETOPS_MANTENIMIENTO_SONDAS_AGUA_DIAS`.
+- **Cuidado y almacenamiento**: la ampolla de la sonda de **pH** no puede secarse. Fuera del agua se guarda
+  con su capuchón lleno de **solución de almacenamiento (KCl 3 M)**, nunca en agua destilada, que la
+  estropea. No frotes la ampolla: aclárala y sécala a toques. Es una pieza de desgaste, así que cuenta con cambiarla. La de
+  **conductividad** se aclara y se guarda **seca**. Si se cubren de algas o de costra, límpialas y vuelve
+  a calibrar.
+- **Las alertas**: la web avisa si el pH o la conductividad llevan 30 min fuera de la franja del perfil
+  en uso (`SETOPS_ALERTA_AGUA_MIN`) y si una sonda está sin calibrar. Un perfil sin franja no avisa.
+
 
 ### Los sensores no aparecen
 
@@ -849,6 +913,11 @@ Lo que añade esta sección, además de las piezas de la lista de materiales:
 | Módulo BH1750 (opcional, sensor de luz) | 1 |
 | Sonda capacitiva de humedad del suelo v1.2 o v2.0 (opcional) | hasta 2 |
 | Resistencia de 1 MΩ (una por sonda de humedad del suelo) | hasta 2 |
+| Circuito EZO-pH con su sonda de pH de conector BNC (opcional, cultivo en agua) | 1 |
+| Circuito EZO-EC con su sonda de conductividad K 1,0 (opcional, cultivo en agua) | 1 |
+| Placa portadora con aislamiento para circuitos EZO (una por circuito) | hasta 2 |
+| Soluciones de pH 7 y pH 4 (y 10, opcional), y patrón de 1413 µS/cm | 1 de cada |
+| Solución de almacenamiento para la sonda de pH (KCl 3 M) | 1 |
 | Bomba de riego de 5 V con su tubo, diodo 1N5819 y MOSFET o relé (opcional) | 1 |
 | Válvula antirretorno del diámetro del tubo (con la bomba de riego) | 1 |
 | Bandeja en la que quepa una dosis entera (con la bomba de riego) | 1 |

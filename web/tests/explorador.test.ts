@@ -83,6 +83,8 @@ const punto = (t: number, extra: Partial<PuntoHistorico> = {}): PuntoHistorico =
   luz_lux: null,
   suelo_1_pct: null,
   suelo_2_pct: null,
+  ph: null,
+  ec_us_cm: null,
   hr_objetivo_pct: null,
   hr_banda_pct: null,
   co2_maximo_ppm: null,
@@ -428,7 +430,7 @@ describe("series de cada magnitud", () => {
   });
 
   it("están todas las magnitudes y las cuatro salidas, cada una con su columna de CSV distinta", () => {
-    expect(IDS_MAGNITUD).toEqual(["humedad", "temperatura", "co2", "vpd", "rocio", "sustrato", "micelio", "luz", "suelo_1", "suelo_2", "atomizador_a", "atomizador_b", "ventilador", "calentador"]);
+    expect(IDS_MAGNITUD).toEqual(["humedad", "temperatura", "co2", "vpd", "rocio", "sustrato", "micelio", "luz", "suelo_1", "suelo_2", "ph", "ec", "atomizador_a", "atomizador_b", "ventilador", "calentador"]);
     expect(new Set(IDS_MAGNITUD.map((m) => MAGNITUDES[m].columna)).size).toBe(IDS_MAGNITUD.length);
     // Tantos trazos y marcadores distintos como cajas se pueden ver a la vez.
     expect(ESTILOS_SERIE).toHaveLength(MAX_ESTACIONES);

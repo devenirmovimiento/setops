@@ -13,6 +13,7 @@
 
 #include "bus.h"
 #include "clima.h"
+#include "agua.h"
 #include "suelo.h"
 
 namespace setops {
@@ -217,6 +218,11 @@ struct FichaPlaca {
   // Las sondas de humedad del suelo (suelo.h). Sin `instalado` no salen.
   SensorPlaca suelo[MAX_SONDAS_SUELO] = {sensor_ausente(), sensor_ausente()};
   int suelo_pin[MAX_SONDAS_SUELO] = {-1, -1};
+
+  // Las sondas de pH y de conductividad del agua (agua.h). Sin `instalado` no salen.
+  SensorPlaca agua[SONDAS_AGUA] = {sensor_ausente(), sensor_ausente()};
+  uint8_t agua_direccion[SONDAS_AGUA] = {0, 0};
+  const char* agua_modelo[SONDAS_AGUA] = {nullptr, nullptr};
 
   // El flotador de la bandeja. Sin `instalado` no sale.
   SensorPlaca bandeja = sensor_ausente();

@@ -12,6 +12,7 @@
 // hacia atrás, y a un paso de otra receta: entonces el cultivo pasa a seguir esa receta.
 // Entrar en el paso crea al momento las tareas plantilla de esa fase (src/lib/tareas-receta.ts).
 
+import type { FranjaAgua } from "./franja-agua";
 import type { DatabaseSync } from "node:sqlite";
 import { buscarCultivo, diasTranscurridos, listarCultivos, type CultivoConTotales } from "./cultivos";
 import { db as dbCompartida } from "./db";
@@ -68,7 +69,7 @@ export interface SalidaFlujo {
 }
 
 /** Lo que el flujo enseña de cada perfil, por su id. */
-export type PerfilesDeFlujo = Map<string, Pick<Perfil, "nombre" | "luz" | "riego_umbral_pct">>;
+export type PerfilesDeFlujo = Map<string, Pick<Perfil, "nombre" | "luz" | "riego_umbral_pct" | "agua">>;
 
 export interface NodoFlujo {
   /** Posición de la fase en la receta, desde 0. */
@@ -84,6 +85,8 @@ export interface NodoFlujo {
   luz?: HorarioLuz | null;
   /** Su umbral de riego, si lleva. */
   riego_umbral_pct?: number | null;
+  /** Su franja de pH y EC del agua, si lleva. */
+  agua?: FranjaAgua | null;
   cultivos: CultivoEnFlujo[];
   /** Sus salidas, solo en una receta con ramas (en una lineal, cada paso va al siguiente). */
   salidas: SalidaFlujo[];
@@ -101,6 +104,7 @@ export function nodosDeReceta(receta: Receta, perfiles: PerfilesDeFlujo): NodoFl
     perfil_nombre: perfiles.get(f.perfil)?.nombre ?? "perfil que ya no existe",
     luz: perfiles.get(f.perfil)?.luz ?? null,
     riego_umbral_pct: perfiles.get(f.perfil)?.riego_umbral_pct ?? null,
+    agua: perfiles.get(f.perfil)?.agua ?? null,
     cultivos: [],
     salidas: lineal
       ? []

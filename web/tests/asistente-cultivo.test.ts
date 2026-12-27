@@ -482,7 +482,7 @@ describe("páginas y alta", () => {
 });
 
 describe("lo que la receta pide y la caja no lleva", () => {
-  const nada = { atomizadores: false, ventilador: false, calentador: false, co2: false };
+  const nada = { atomizadores: false, ventilador: false, calentador: false, co2: false, ph: false, ec: false };
 
   it("mira los lazos de cada fase; la luz, sin horario en el perfil, por la clase y el tipo", () => {
     const perfiles = listarPerfiles(db);
@@ -530,7 +530,7 @@ describe("lo que la receta pide y la caja no lleva", () => {
 
   it("las de plantas de serie valen en una caja sin atomizadores ni CO₂; solo los esquejes piden humedad", () => {
     const perfiles = listarPerfiles(db);
-    const sinNada = { piezas: { atomizadores: false, ventilador: true, calentador: true, co2: false }, luz: true };
+    const sinNada = { piezas: { atomizadores: false, ventilador: true, calentador: true, co2: false, ph: false, ec: false }, luz: true };
     for (const r of RECETAS_PREDEFINIDAS.filter((x) => x.tipo !== "seta")) {
       expect(faltasDeCaja(r, perfiles, sinNada).map((f) => f.pieza), r.nombre).toEqual(r.id === "predefinida:esquejes" ? ["atomizadores"] : []);
     }

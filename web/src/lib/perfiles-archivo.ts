@@ -47,18 +47,19 @@ import {
   type Perfil,
   type VarianteNoche,
 } from "./perfiles";
+import { mismaFranja, validarFranjaAgua, type FranjaAgua } from "./franja-agua";
 import { validarUmbralRiego } from "./umbral-riego";
 
 /** Marca del formato, para no confundirlo con otro JSON (p. ej. el de una receta). */
 export const FORMATO_ARCHIVO_PERFILES = "setops-perfiles";
 /**
- * Versión del formato con la que se exporta. La 2 añadió `luz` (src/lib/horario-luz.ts) y la 3,
- * `riego_umbral_pct` (src/lib/umbral-riego.ts); las anteriores se siguen leyendo, y sus perfiles
+ * Versión del formato con la que se exporta. La 2 añadió `luz` (src/lib/horario-luz.ts) la 3,
+ * `riego_umbral_pct` (src/lib/umbral-riego.ts) y la 4, `agua` (src/lib/franja-agua.ts); las anteriores se siguen leyendo, y sus perfiles
  * entran sin lo que no traían. Uno de otra versión no se importa.
  */
-export const VERSION_ARCHIVO_PERFILES = 3;
+export const VERSION_ARCHIVO_PERFILES = 4;
 /** Versiones del formato que esta web sabe leer. */
-export const VERSIONES_LEIDAS_PERFILES: readonly number[] = [1, 2, 3];
+export const VERSIONES_LEIDAS_PERFILES: readonly number[] = [1, 2, 3, 4];
 /** Perfiles que caben en un paquete. */
 export const MAXIMO_PERFILES_ARCHIVO = 200;
 /** Tamaño máximo del archivo: un perfil con su noche ocupa menos de 1 KB. */
@@ -78,6 +79,8 @@ export interface PerfilArchivo {
   luz: HorarioLuz | null;
   /** `null`: no toca el riego. */
   riego_umbral_pct: number | null;
+  /** `null`: sin franja de pH ni de EC. La EC, en µS/cm. */
+  agua: FranjaAgua | null;
 }
 
 export interface ArchivoPerfiles {
@@ -107,7 +110,7 @@ function copiaConsignas(c: ConsignasPerfil): ConsignasPerfil {
   };
 }
 
-function perfilDeArchivo(p: Pick<Perfil, "nombre" | "descripcion" | "consignas" | "noche" | "luz" | "riego_umbral_pct">): PerfilArchivo {
+function perfilDeArchivo(p: Pick<Perfil, "nombre" | "descripcion" | "consignas" | "noche" | "luz" | "riego_umbral_pct" | "agua">): PerfilArchivo {
   return {
     nombre: p.nombre,
     descripcion: p.descripcion,
@@ -122,6 +125,7 @@ function perfilDeArchivo(p: Pick<Perfil, "nombre" | "descripcion" | "consignas" 
       : null,
     luz: p.luz,
     riego_umbral_pct: p.riego_umbral_pct ?? null,
+    agua: p.agua ?? null,
   };
 }
 
@@ -260,7 +264,9 @@ function leerPerfil(crudo: unknown, i: number, version: number): PerfilArchivo {
   if (!luz.ok) throw new PerfilInvalido(`En el archivo, ${donde} tiene valores que no valen: ${motivos(luz.detalles)}.`, luz.detalles);
   const riego = validarUmbralRiego(version >= 3 ? crudo.riego_umbral_pct : null);
   if (!riego.ok) throw new PerfilInvalido(`En el archivo, ${donde} tiene valores que no valen: ${motivos(riego.detalles)}.`, riego.detalles);
-  return { nombre, descripcion, consignas: dia.consignas, noche, luz: luz.luz, riego_umbral_pct: riego.umbral };
+  const agua = validarFranjaAgua(version >= 4 ? crudo.agua : null);
+  if (!agua.ok) throw new PerfilInvalido(`En el archivo, ${donde} tiene valores que no valen: ${motivos(agua.detalles)}.`, agua.detalles);
+  return { nombre, descripcion, consignas: dia.consignas, noche, luz: luz.luz, riego_umbral_pct: riego.umbral, agua: agua.franja };
 }
 
 /**
@@ -327,10 +333,10 @@ function mismasConsignas(a: ConsignasPerfil, b: ConsignasPerfil): boolean {
   return JSON.stringify(copiaConsignas(a)) === JSON.stringify(copiaConsignas(b));
 }
 
-/** ¿Tienen los mismos valores, la misma noche, la misma luz, el mismo riego y la misma descripción? El nombre no cuenta. */
-function mismoContenido(a: PerfilArchivo, b: Pick<Perfil, "descripcion" | "consignas" | "noche" | "luz" | "riego_umbral_pct">): boolean {
+/** ¿Tienen los mismos valores, la misma noche, la misma luz, el mismo riego, la misma franja del agua y la misma descripción? El nombre no cuenta. */
+function mismoContenido(a: PerfilArchivo, b: Pick<Perfil, "descripcion" | "consignas" | "noche" | "luz" | "riego_umbral_pct" | "agua">): boolean {
   if (a.descripcion !== b.descripcion.trim() || !mismasConsignas(a.consignas, b.consignas) || !mismoHorario(a.luz, b.luz)) return false;
-  if (a.riego_umbral_pct !== (b.riego_umbral_pct ?? null)) return false;
+  if (a.riego_umbral_pct !== (b.riego_umbral_pct ?? null) || !mismaFranja(a.agua, b.agua)) return false;
   if (a.noche === null || b.noche === null) return a.noche === b.noche;
   return (
     a.noche.activa === b.noche.activa &&
@@ -404,7 +410,7 @@ export function importarPerfiles(
   const decision = new Map(Object.entries(decisiones).map(([nombre, d]) => [minusculas(nombre), d]));
   return enTransaccion(db, () =>
     planDeImportacion(leidos, db).map((p, i): PerfilImportado => {
-      const { nombre, descripcion, consignas, noche, luz, riego_umbral_pct } = p.perfil;
+      const { nombre, descripcion, consignas, noche, luz, riego_umbral_pct, agua } = p.perfil;
       const datos = (conNombre: string) => ({
         nombre: conNombre,
         descripcion,
@@ -412,6 +418,7 @@ export function importarPerfiles(
         noche: noche ? { activa: noche.activa, dia_desde: noche.dia_desde_min, noche_desde: noche.noche_desde_min, consignas: noche.consignas } : null,
         luz,
         riego_umbral_pct,
+        agua,
       });
       try {
         if (p.situacion === "igual") return { nombre, hecho: "omitido", perfil: p.existente! };

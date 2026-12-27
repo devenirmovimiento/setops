@@ -19,6 +19,7 @@ import {
 import { CO2_MARGEN_PPM, CO2_PULSOS_SIN_SUBIDA, CO2_TECHO_PPM } from "./api-estacion/co2";
 import type { Consignas, ConsignasParciales, DetalleError } from "./api-estacion/tipos";
 import { leerCamposLuz, type HorarioLuz } from "./horario-luz";
+import { CAMPOS_FRANJA, leerCamposFranja, type FranjaAgua } from "./franja-agua";
 import { CAMPO_UMBRAL_RIEGO, leerCampoUmbral } from "./umbral-riego";
 
 export type GrupoConsignas = keyof Consignas;
@@ -316,6 +317,8 @@ export interface PerfilDelFormulario {
   luz: HorarioLuz | null | undefined;
   /** El umbral de riego (`null`, no toca el riego), o `undefined` si el formulario no lo trae. */
   riego_umbral_pct: number | null | undefined;
+  /** La franja del agua (`null`, sin ella), o `undefined` si el formulario no la trae. */
+  agua: FranjaAgua | null | undefined;
   /** Lo que no se ha podido leer; los de la noche, con el prefijo `noche.` (solo si está activada). */
   errores: DetalleError[];
 }
@@ -325,7 +328,7 @@ export interface PerfilDelFormulario {
  * casilla `noche_activa` (valor `si`), las horas `noche.dia_desde` y `noche.noche_desde` y los
  * campos de noche con el prefijo `noche.`; y el horario de luz, en `luz_modo`, `luz.encender_min` y
  * `luz.apagar_min` (src/lib/horario-luz.ts); y el umbral de riego, en `riego_umbral_pct`
- * (src/lib/umbral-riego.ts). Lo usan «Guardar como perfil propio» de una estación y
+ * (src/lib/umbral-riego.ts); y la franja del agua, en `CAMPOS_FRANJA` (src/lib/franja-agua.ts). Lo usan «Guardar como perfil propio» de una estación y
  * la página «Perfiles», que tienen los mismos campos.
  */
 export function leerPerfilDeFormulario(datos: FormData): PerfilDelFormulario {
@@ -356,12 +359,14 @@ export function leerPerfilDeFormulario(datos: FormData): PerfilDelFormulario {
       : null;
   const luz = datos.has("luz_modo") ? leerCamposLuz(texto("luz_modo"), texto("luz.encender_min"), texto("luz.apagar_min")) : null;
   const riego = datos.has(CAMPO_UMBRAL_RIEGO) ? leerCampoUmbral(texto(CAMPO_UMBRAL_RIEGO)) : null;
+  const agua = datos.has(CAMPOS_FRANJA.ph.minimo) ? leerCamposFranja(texto) : null;
   return {
     consignas: leido.cambio,
     noche,
     luz: luz?.ok ? luz.luz : undefined,
     riego_umbral_pct: riego?.ok ? riego.umbral : undefined,
-    errores: [...leido.errores, ...(luz && !luz.ok ? luz.detalles : []), ...(riego && !riego.ok ? riego.detalles : []), ...erroresNoche],
+    agua: agua?.ok ? agua.franja : undefined,
+    errores: [...leido.errores, ...(luz && !luz.ok ? luz.detalles : []), ...(riego && !riego.ok ? riego.detalles : []), ...(agua && !agua.ok ? agua.detalles : []), ...erroresNoche],
   };
 }
 
@@ -502,6 +507,10 @@ export function mensajeDeDetalle(d: DetalleError): string {
   if (d.campo === "luz.encender_min") return `Enciende la luz: ${d.motivo}`;
   if (d.campo === "luz.apagar_min") return `Apaga la luz: ${d.motivo}`;
   if (d.campo === CAMPO_UMBRAL_RIEGO) return `Umbral de riego: ${d.motivo}`;
+  if (d.campo === CAMPOS_FRANJA.ph.minimo) return `pH mínimo: ${d.motivo}`;
+  if (d.campo === CAMPOS_FRANJA.ph.maximo) return `pH máximo: ${d.motivo}`;
+  if (d.campo === CAMPOS_FRANJA.ec.minimo) return `Conductividad mínima: ${d.motivo}`;
+  if (d.campo === CAMPOS_FRANJA.ec.maximo) return `Conductividad máxima: ${d.motivo}`;
   if (d.campo.startsWith("noche.")) return `De noche, ${mensajeDeDetalle({ ...d, campo: d.campo.slice("noche.".length) })}`;
   // Un lazo apagado (el de un perfil) en una caja cuyo firmware lo regula siempre.
   if (d.motivo === "campo desconocido" && d.campo.endsWith(".regular")) {

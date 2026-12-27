@@ -52,7 +52,7 @@ export interface Tarea {
 }
 
 /** Los tipos de mantenimiento de src/lib/mantenimiento.ts (aquí solo el nombre, sin importar el módulo). */
-export type TipoMantenimientoTarea = "deposito" | "filtro" | "discos" | "calibracion_co2" | "limpieza";
+export type TipoMantenimientoTarea = "deposito" | "filtro" | "discos" | "calibracion_co2" | "calibracion_ph" | "calibracion_ec" | "limpieza";
 
 export interface TareaConNombres extends Tarea {
   cultivo_nombre: string | null;

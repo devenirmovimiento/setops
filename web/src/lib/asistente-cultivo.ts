@@ -9,6 +9,7 @@
 // la receta casan con las del cultivo que ya manda en la caja, y el resumen de lo que se va a
 // crear.
 
+import type { FranjaAgua } from "./franja-agua";
 import type { DatabaseSync } from "node:sqlite";
 import { LONGITUD_MAXIMA, cultivosEnCurso, esRelacionOrigen, leerFecha, leerGramos, type CultivoConTotales } from "./cultivos";
 import { regula } from "./api-estacion/consignas";
@@ -530,6 +531,8 @@ export interface FaseResumen {
   luz: HorarioLuz | null;
   /** Su umbral de riego, si lleva. */
   riego_umbral_pct: number | null;
+  /** Su franja de pH y EC del agua, si lleva. */
+  agua: FranjaAgua | null;
   /** Lo que espera para salir, si no sale sola por días. */
   espera: string | null;
 }
@@ -567,7 +570,7 @@ export function resumenAsistente(
   manda: boolean,
   ahora_s: number,
   zona: string,
-  perfiles: readonly (Pick<Perfil, "id" | "nombre"> & Partial<Pick<Perfil, "luz" | "riego_umbral_pct">>)[],
+  perfiles: readonly (Pick<Perfil, "id" | "nombre"> & Partial<Pick<Perfil, "luz" | "riego_umbral_pct" | "agua">>)[],
 ): ResumenAsistente {
   if (!receta || receta.fases.length === 0) {
     return { fases: [], cortada: false, tareas: [], manda, consignas: [], saltadas: 0 };
@@ -582,6 +585,7 @@ export function resumenAsistente(
     perfil: nombrePerfil(receta.fases[p.nodo].perfil),
     luz: perfiles.find((x) => x.id === receta.fases[p.nodo].perfil)?.luz ?? null,
     riego_umbral_pct: perfiles.find((x) => x.id === receta.fases[p.nodo].perfil)?.riego_umbral_pct ?? null,
+    agua: perfiles.find((x) => x.id === receta.fases[p.nodo].perfil)?.agua ?? null,
     espera: p.espera && p.espera.tipo !== "cierre" ? p.espera.texto : null,
   }));
   // Como crearCultivoConReceta: la fase en curso es la última que ya ha empezado.

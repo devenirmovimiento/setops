@@ -110,6 +110,28 @@
       },
       {
         "dominio": "sensor",
+        "nombre": "pH del agua",
+        "valor": "value_json.ph.ph",
+        "disponible": "value_json.conexion == 'conectada' and value_json.ph is not none and value_json.ph.ph is not none",
+        "unidad": "",
+        "clase": "ph",
+        "estado": "measurement",
+        "nombreCompleto": "caja1 pH del agua",
+        "unique_id": "setops_021fec00a8ff_ph"
+      },
+      {
+        "dominio": "sensor",
+        "nombre": "conductividad del agua",
+        "valor": "value_json.ec.ec_us_cm",
+        "disponible": "value_json.conexion == 'conectada' and value_json.ec is not none and value_json.ec.ec_us_cm is not none",
+        "unidad": "µS/cm",
+        "clase": "conductivity",
+        "estado": "measurement",
+        "nombreCompleto": "caja1 conductividad del agua",
+        "unique_id": "setops_021fec00a8ff_conductividad"
+      },
+      {
+        "dominio": "sensor",
         "nombre": "alertas activas",
         "valor": "value_json.alertas_activas | count",
         "estado": "measurement",

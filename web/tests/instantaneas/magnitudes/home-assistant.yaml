@@ -75,6 +75,19 @@ rest:
         unit_of_measurement: "%"
         device_class: moisture
         state_class: measurement
+      - name: "caja1 pH del agua"
+        unique_id: setops_021fec00a8ff_ph
+        value_template: "{{ value_json.ph.ph }}"
+        availability: "{{ value_json.conexion == 'conectada' and value_json.ph is not none and value_json.ph.ph is not none }}"
+        device_class: ph
+        state_class: measurement
+      - name: "caja1 conductividad del agua"
+        unique_id: setops_021fec00a8ff_conductividad
+        value_template: "{{ value_json.ec.ec_us_cm }}"
+        availability: "{{ value_json.conexion == 'conectada' and value_json.ec is not none and value_json.ec.ec_us_cm is not none }}"
+        unit_of_measurement: "µS/cm"
+        device_class: conductivity
+        state_class: measurement
       - name: "caja1 alertas activas"
         unique_id: setops_021fec00a8ff_alertas
         value_template: "{{ value_json.alertas_activas | count }}"

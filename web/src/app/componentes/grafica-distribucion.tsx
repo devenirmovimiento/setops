@@ -7,7 +7,7 @@
 // con el porcentaje de cada intervalo.
 
 import { MAGNITUDES, type IdMagnitud } from "@/lib/explorador";
-import { esClaveMagnitud, tonoDe } from "@/lib/magnitudes";
+import { esClaveMagnitud, tonoDe, sufijoUnidad } from "@/lib/magnitudes";
 import {
   bordeIntervalo,
   formatoNumero,
@@ -90,7 +90,7 @@ export function GraficaDistribucion(props: Props) {
     const lectura: PuntoLectura[] = conDatos
       ? barras.map((pct, i) => ({
           x: redondear(px(bordeIntervalo(intervalos, i)) + anchoBarra / 2),
-          titulo: `${intervalo(i)} ${mag.unidad}`,
+          titulo: `${intervalo(i)}${sufijoUnidad(mag.unidad)}`,
           valores: [{ texto: `${textoPorcentaje(pct)} del tiempo`, y: redondear(py(pct)) }],
         }))
       : [];
@@ -135,7 +135,7 @@ export function GraficaDistribucion(props: Props) {
                         y: py(pct),
                         ancho: Math.max(1, anchoBarra - 1),
                         alto: Math.max(1, geo.y1 - py(pct)),
-                        titulo: `De ${num(bordeIntervalo(intervalos, i))} a ${num(bordeIntervalo(intervalos, i + 1))} ${mag.unidad}: ${textoPorcentaje(pct)} del tiempo`,
+                        titulo: `De ${num(bordeIntervalo(intervalos, i))} a ${num(bordeIntervalo(intervalos, i + 1))}${sufijoUnidad(mag.unidad)}: ${textoPorcentaje(pct)} del tiempo`,
                         datos: { "data-barra-distribucion": true },
                       },
                     ]
@@ -201,7 +201,7 @@ export function GraficaDistribucion(props: Props) {
             resumen="Ver los datos en una tabla (tiempo en cada intervalo)"
             etiqueta={`Tabla de ${titulo}`}
             caption={<>{titulo}: parte del tiempo con dato en cada intervalo de valores.</>}
-            columnas={[`Intervalo (${mag.unidad})`, "Tiempo"]}
+            columnas={[`Intervalo${mag.unidad ? ` (${mag.unidad})` : ""}`, "Tiempo"]}
             filas={barras.map((pct, i) => ({ clave: i, cabecera: intervalo(i), celdas: [textoPorcentaje(pct)] }))}
           />
         ) : null

@@ -563,6 +563,66 @@ Respuesta calibrar_suelo(const Peticion& peticion, Entorno& entorno) {
   return respuesta_calibracion_suelo(nuevas);
 }
 
+Respuesta respuesta_calibracion_agua(int codigo, const FotoAgua fotos[SONDAS_AGUA]) {
+  JsonDocument documento;
+  calibracion_agua_a_json(fotos, documento.to<JsonObject>());
+  return {codigo, serializar(documento), ""};
+}
+
+// POST /api/calibracion/agua. Pide siempre la contraseña de actualización, como la del suelo. La
+// calibración tarda unos segundos y la hace loop(): se contesta 202 y el resultado sale en el GET.
+Respuesta calibrar_agua(const Peticion& peticion, Entorno& entorno) {
+  if (entorno.clave_actualizacion.empty()) {
+    return respuesta_error(403, "calibracion_protegida",
+                           "Esta estación no tiene contraseña de actualización: ponle una en el "
+                           "portal para poder calibrar sus sondas de pH y de conductividad");
+  }
+  std::string clave;
+  bool hay_clave = peticion.tiene_autorizacion && token_bearer(peticion.autorizacion, clave);
+  // Se compara aunque no haya clave, para que los dos rechazos tarden lo mismo.
+  bool coincide = iguales_tiempo_constante(entorno.clave_actualizacion, clave);
+  if (!hay_clave || !coincide) {
+    Respuesta respuesta = respuesta_error(
+        401, "no_autorizado",
+        "Falta la contraseña de actualización o no es correcta; no se ha calibrado nada");
+    respuesta.autenticar = "Bearer";
+    return respuesta;
+  }
+  JsonDocument documento;
+  Respuesta error;
+  if (!leer_objeto_json(peticion, documento, error)) return error;
+
+  PeticionCalibracionAgua pedida;
+  std::vector<DetalleError> errores;
+  if (!leer_calibracion_agua(documento.as<JsonObjectConst>(), pedida, errores)) {
+    return respuesta_error(422, "calibracion_invalida",
+                           "La calibración no vale; no se ha calibrado nada", errores);
+  }
+  const Instantanea foto = entorno.instantanea();
+  const int indice = static_cast<int>(pedida.sonda);
+  const FotoAgua& sonda = foto.agua[indice];
+  if (!sonda.instalada) {
+    return respuesta_error(409, "no_instalado",
+                           std::string("Esta caja no lleva la sonda ") + IDS_SONDAS_AGUA[indice] +
+                               "; no se ha calibrado nada");
+  }
+  if (sonda.calibrando) {
+    return respuesta_error(409, "no_preparado",
+                           "Esa sonda ya se está calibrando; espera unos segundos");
+  }
+  // El punto medio va primero: ponerlo borra los otros dos.
+  if ((pedida.punto == PuntoAgua::Bajo || pedida.punto == PuntoAgua::Alto) && sonda.hay_puntos &&
+      sonda.puntos == 0) {
+    return respuesta_error(409, "falta_punto_medio",
+                           "Calibra primero el punto medio (pH 7); no se ha calibrado nada");
+  }
+  if (!entorno.calibrar_agua(pedida)) {
+    return respuesta_error(409, "no_preparado",
+                           "La sonda no está midiendo bien; no se ha calibrado nada");
+  }
+  return respuesta_calibracion_agua(202, entorno.instantanea().agua);
+}
+
 // Lee `duracion_s` del cuerpo: obligatorio, entero y dentro de rango. Cualquier otro campo
 // es un error.
 bool leer_duracion_pausa(JsonObjectConst cuerpo, uint32_t& duracion_s,
@@ -1410,6 +1470,16 @@ Respuesta atender(const Peticion& peticion, Entorno& entorno) {
     }
     if (metodo == "GET") return respuesta_calibracion_suelo(*entorno.calibraciones_suelo);
     return calibrar_suelo(peticion, entorno);
+  }
+  if (ruta == "/api/calibracion/agua") {
+    if (metodo != "GET" && metodo != "POST") {
+      return metodo_no_permitido("GET, POST", "Esta ruta solo admite GET y POST");
+    }
+    if (!entorno.calibrar_agua || !entorno.instantanea) {
+      return respuesta_error(503, "ocupado", "La estación está arrancando; reintenta en unos segundos");
+    }
+    if (metodo == "GET") return respuesta_calibracion_agua(200, entorno.instantanea().agua);
+    return calibrar_agua(peticion, entorno);
   }
   if (ruta == "/api/pausa") {
     if (metodo != "POST" && metodo != "DELETE") {

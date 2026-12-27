@@ -59,6 +59,8 @@ function historico(t: number): PuntoHistorico[] {
       luz_lux: null,
       suelo_1_pct: null,
       suelo_2_pct: null,
+      ph: null,
+      ec_us_cm: null,
       temperatura_c: t,
       hr_objetivo_pct: null,
       hr_banda_pct: null,

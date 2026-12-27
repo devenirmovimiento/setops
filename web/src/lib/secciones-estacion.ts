@@ -116,6 +116,8 @@ export const SECCIONES_ESTACION = [
   { id: "co2", titulo: "CO₂", grupo: "mantenimiento" },
   // Las sondas de humedad del suelo y su calibración (PUT /api/calibracion/suelo), en las cajas que llevan alguna.
   { id: "suelo", titulo: "Humedad del suelo", grupo: "mantenimiento" },
+  // Las sondas de pH y de conductividad y su calibración (POST /api/calibracion/agua), igual.
+  { id: "agua", titulo: "pH y conductividad del agua", grupo: "mantenimiento" },
   { id: "firmware", titulo: "Firmware", grupo: "mantenimiento" },
   // «Configuración», de lo que más se toca a lo que se pone una vez: las consignas; la luz,
   // el aire y la bomba; las plazas; la instalación; las alertas calladas; el nombre y el token.

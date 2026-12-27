@@ -162,6 +162,8 @@ Estado en vivo de una estación. `404` (`{"error":"no_encontrada",…}`) si no e
   "luz": null,
   "suelo_1": null,
   "suelo_2": null,
+  "ph": null,
+  "ec": null,
   "riego": null,
   "bandeja": null,
   "secado": null,
@@ -229,6 +231,7 @@ Estado en vivo de una estación. `404` (`{"error":"no_encontrada",…}`) si no e
 | `deposito` | Sensor de nivel del depósito: `ok` (`null` sin lectura) y `sin_agua` (`true` si el flotador no detecta agua). `null` si la caja no lo lleva instalado. |
 | `luz` | Sensor de luz BH1750: `ok` y `luz_lux` (lux, sin decimales; `null` si el sensor no está bien). `null` si la caja no lo lleva o el firmware no lo conoce. |
 | `suelo_1`, `suelo_2` | Cada sonda de humedad del suelo: `ok`, `calibrada` y `humedad_pct` (de 0 a 100, con un decimal; `null` si la sonda falla o está sin calibrar). `null` si la caja no la lleva o el firmware no la conoce. |
+| `ph`, `ec` | Sondas de pH y de conductividad del agua: `ok`, `puntos_calibracion` (`0`, sin calibrar; `null`, no se sabe), `compensacion_c` (temperatura del agua usada para compensar; `null`, 25 °C) y la lectura, `ph` o `ec_us_cm` (`null` si la sonda no está bien). `null` si la caja no la lleva o el firmware no la conoce. |
 | `riego` | El riego por bomba: `estado` (`reposo`, `regando` o `bloqueado`), `modo` (`apagado`, `humedad` u `horario`), `bloqueado`, `causa` del bloqueo (`sin_efecto` o `ilegible`; `null` sin él), `segundos_hoy` de bomba, `max_dia_s`, `tope_diario` (hoy no riega más) y `ultimo_hace_s` (`null` si no se sabe). `null` si la caja no lleva bomba de riego o el firmware no la conoce. |
 | `bandeja` | Flotador de la bandeja del riego: `ok` (seca) y `con_agua`. `null` si la caja no lo lleva. |
 | `secado` | El deshumidificador: `encendido`, `motivo` (el de la placa, `docs/api.md`) y `sin_efecto` (seca y no consigue bajar la humedad: depósito lleno, apagado o caja abierta). `null` si la caja no lo lleva o el firmware no lo conoce. |
@@ -270,6 +273,8 @@ una estación que no existe, `404`.
       "luz_lux": null,
       "suelo_1_pct": null,
       "suelo_2_pct": null,
+      "ph": null,
+      "ec_us_cm": null,
       "hr_objetivo_pct": 90,
       "hr_banda_pct": 5,
       "co2_maximo_ppm": 800,
@@ -287,7 +292,7 @@ una estación que no existe, `404`.
 - `t`: inicio del cubo en segundos Unix. Los cubos sin ninguna lectura no salen: un hueco
   entre dos `t` es tiempo sin datos.
 - Las medidas son la media del cubo (`sustrato_c`, la sonda del sustrato, `luz_lux`, el sensor
-  de luz, y `suelo_1_pct` y `suelo_2_pct`, las sondas de humedad del suelo: `null` si la caja no lo lleva o no estaba bien); las consignas (`hr_objetivo_pct`…), las que estaban en
+  de luz, `suelo_1_pct` y `suelo_2_pct`, las sondas de humedad del suelo, y `ph` y `ec_us_cm`, las del agua: `null` si la caja no lo lleva o no estaba bien); las consignas (`hr_objetivo_pct`…), las que estaban en
   uso; `*_on`, la fracción del tiempo (0–1) que estuvo encendido cada actuador, o `null`
   si no estaba instalado.
 - Es lo mismo que exporta el panel, sin agregar, en `exportar.csv`; para las lecturas por
@@ -584,6 +589,7 @@ estaciones se llaman igual, las dos llevan además `id`, para no repetir series.
 | `setops_vpd_kpa` | Déficit de presión de vapor, calculado por la web. |
 | `setops_luz_lux` | Luz medida por el BH1750, en lux; solo en las cajas que lo llevan. |
 | `setops_suelo_1_humedad_pct`, `setops_suelo_2_humedad_pct` | Humedad del suelo de cada sonda, en % de su calibración; solo en las cajas que la llevan calibrada y sin fallo. |
+| `setops_ph`, `setops_ec_us_cm` | pH y conductividad del agua (µS/cm); solo en las cajas que llevan la sonda y sin fallo. |
 | `setops_conectada` | `1` si respondió hace menos de 25 s, `0` si no. |
 | `setops_actuador_encendido{actuador="…"}` | `1` encendido, `0` apagado; uno por actuador instalado. |
 | `setops_alertas_activas` | Número de alertas activas, también las pospuestas. |
@@ -668,8 +674,8 @@ sola web con MQTT por broker: dos publicarían las mismas entidades.
 
 La página **Integraciones** de la web (`/sistema/integraciones`) genera el paquete entero
 para las estaciones dadas de alta, listo para copiar o descargar como `packages/setops.yaml`:
-por cada estación, sus medidas (con `device_class` y unidad, y la temperatura del sustrato, la luz y
-la humedad del suelo si lleva su sensor), cada salida instalada como sensor binario, la conexión, el depósito sin agua si
+por cada estación, sus medidas (con `device_class` y unidad, y la temperatura del sustrato, la luz,
+la humedad del suelo y el pH y la conductividad del agua si lleva su sensor), cada salida instalada como sensor binario, la conexión, el depósito sin agua si
 lleva sensor de nivel, el riego si lleva su bomba (estado, segundos de hoy, bloqueado y tope diario) y la bandeja con agua si
 lleva su flotador, el deshumidificador y el aparato de frío sin efecto si los lleva, la válvula de CO₂ si la lleva (estado, segundos abierta y gas de hoy, bloqueada, tope diario y demasiado CO₂), el cultivo, su fase, su día y el próximo cambio; y en general, cajas
 conectadas, tareas vencidas, para hoy y pendientes (con la lista como atributo), alertas

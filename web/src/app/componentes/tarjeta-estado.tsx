@@ -1,6 +1,7 @@
 import { puntoRocio_c, vpd_kPa } from "@/lib/psicrometria";
 import {
   fueraDeServicio,
+  aguaMedida,
   humedadSueloMedida,
   luzMedida,
   temperaturaSustrato,
@@ -13,6 +14,8 @@ import { textoMotivo } from "@/lib/arranques";
 import { duracion } from "@/lib/duracion";
 import { formatearMs } from "@/lib/fechas";
 import type { ReactNode } from "react";
+import { IDS_SONDAS_AGUA } from "@/lib/api-estacion/agua";
+import { textoFranja, type FranjaAgua } from "@/lib/franja-agua";
 import { IDS_SONDAS_SUELO } from "@/lib/api-estacion/suelo";
 import { resumenManual, salidasEnManual } from "@/lib/api-estacion/manual";
 import { contextoDe, type ContextoExplicacion, ordenarSalidas, type RafagaNiebla } from "@/lib/explicacion";
@@ -269,6 +272,36 @@ export function MedidaSuelo({ estado }: { estado: EstadoEstacion }) {
 }
 
 /**
+ * El pH y la conductividad del agua, si la caja lleva esas sondas (`sensores.ph` y `ec`), con la
+ * franja de la fase si se pasa. Solo informan. Una sin calibrar enseña lo que mide y lo dice.
+ */
+export function MedidaAgua({ estado, franja }: { estado: EstadoEstacion; franja?: FranjaAgua | null }) {
+  const sondas = IDS_SONDAS_AGUA.filter((id) => estado.sensores[id]);
+  if (sondas.length === 0) return null;
+  return (
+    <GrupoMedidas columnas={sondas.length === 1 ? 1 : 2} tamano="compacta" className="secundarias" data-medida-agua>
+      {sondas.map((id) => {
+        const { titulo, unidad, decimales } = REGISTRO_MAGNITUDES[id];
+        const deFase = franja?.[id];
+        return (
+          <Medida
+            key={id}
+            magnitud={id}
+            titulo={titulo}
+            valor={aguaMedida(estado, id)}
+            unidad={unidad}
+            decimales={decimales}
+            tamano="compacta"
+            nota={estado.sensores[id]!.puntos_calibracion === 0 ? "sin calibrar" : deFase ? `franja, ${textoFranja(id, deFase)}` : undefined}
+            textoSinDatos="sonda sin lectura"
+          />
+        );
+      })}
+    </GrupoMedidas>
+  );
+}
+
+/**
  * Las salidas instaladas, cada una con la frase de qué hace y por qué
  * (`explicarActuador`), y delante el aviso de fuera de servicio o de pausa si lo hay.
  * Sin `consignas`, las frases no citan umbrales.
@@ -373,6 +406,7 @@ export function TarjetaEstado({
         <MedidaSustrato estado={estado} />
         <MedidaLuz estado={estado} />
         <MedidaSuelo estado={estado} />
+        <MedidaAgua estado={estado} />
         {profundo ? <MedidasDerivadas control={estado.control} /> : null}
       </MedidasCaja>
       <ListaSalidas estado={estado} consignas={consignas} funciones={funciones} rafagaCaja={rafagaCaja} detalleAbierto={profundo} />

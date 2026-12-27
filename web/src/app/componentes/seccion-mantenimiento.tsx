@@ -247,7 +247,7 @@ export function SeccionMantenimiento({
         un recordatorio salta una alerta, que se resuelve al pulsar «Hecho hoy». Lo vencido se puede pasar a una tarea
         («Crear tarea», una por aviso); «Hecho hoy» la da por hecha. Al cambiar el filtro o los discos se ofrece
         descontar el repuesto del <Link href="/inventario">inventario</Link>. Los recordatorios del filtro, los discos,
-        la calibración y la limpieza son comunes a todas las cajas y se cambian en la configuración del servidor (ver{" "}
+        las calibraciones y la limpieza son comunes a todas las cajas y se cambian en la configuración del servidor (ver{" "}
         <Link href="/sistema#alertas">Sistema</Link>); el del depósito, aquí abajo.
         </Ayuda>
       }
@@ -262,7 +262,7 @@ export function SeccionMantenimiento({
             <p className="meta">
               <span data-uso>{textoUso(e.uso, e.unidad)}</span> desde {e.ultimo === null ? "el alta, el" : "el"}{" "}
               <time dateTime={new Date(e.desde * 1000).toISOString()}>{fecha(e.desde, zona)}</time>
-              {e.ultimo === null ? " · nunca apuntado" : e.ultimo.origen === "calibracion" ? " (recalibración desde el panel)" : ""}
+              {e.ultimo === null ? " · nunca apuntado" : e.ultimo.origen === "calibracion" ? " (calibración desde el panel)" : ""}
               {e.ultimo?.nota ? ` · ${e.ultimo.nota}` : ""}
               {e.umbral !== null ? ` · aviso ${umbralCorto(e.umbral, e.unidad)}` : ""}
               {e.vencido && pospuestos[e.tipo] !== undefined ? (

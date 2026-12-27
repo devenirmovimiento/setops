@@ -1603,6 +1603,56 @@ export const MIGRACIONES: Migracion[] = [
       ALTER TABLE consumo_salidas_nueva RENAME TO consumo_salidas;
     `,
   },
+  {
+    id: 65,
+    nombre: "ph y conductividad del agua",
+    sql: `
+      -- Lo que miden las sondas del agua (sensores.ph y sensores.ec, capacidad ph_ec del firmware
+      -- 0.42.0) y su resumen por hora: pH, y conductividad a 25 °C en µS/cm. NULL: la caja no la
+      -- lleva o fallaba.
+      ALTER TABLE lecturas ADD COLUMN ph REAL;
+      ALTER TABLE lecturas_hora ADD COLUMN ph_media REAL;
+      ALTER TABLE lecturas_hora ADD COLUMN ph_min REAL;
+      ALTER TABLE lecturas_hora ADD COLUMN ph_max REAL;
+      ALTER TABLE lecturas_hora ADD COLUMN ph_n INTEGER NOT NULL DEFAULT 0;
+      ALTER TABLE lecturas ADD COLUMN ec_us_cm REAL;
+      ALTER TABLE lecturas_hora ADD COLUMN ec_us_cm_media REAL;
+      ALTER TABLE lecturas_hora ADD COLUMN ec_us_cm_min REAL;
+      ALTER TABLE lecturas_hora ADD COLUMN ec_us_cm_max REAL;
+      ALTER TABLE lecturas_hora ADD COLUMN ec_us_cm_n INTEGER NOT NULL DEFAULT 0;
+      -- La franja deseada de cada una en la fase de ese perfil (src/lib/franja-agua.ts): solo avisa.
+      -- NULL (todos los que había): sin franja.
+      ALTER TABLE perfiles ADD COLUMN ph_minimo REAL;
+      ALTER TABLE perfiles ADD COLUMN ph_maximo REAL;
+      ALTER TABLE perfiles ADD COLUMN ec_minima_us_cm REAL;
+      ALTER TABLE perfiles ADD COLUMN ec_maxima_us_cm REAL;
+      -- Calibrar cada sonda es un mantenimiento más, con su recordatorio. La última calibración
+      -- hecha desde el panel sale de sus eventos.
+      CREATE INDEX eventos_calibracion_agua ON eventos (estacion_id, ts) WHERE tipo = 'calibracion_agua';
+      -- SQLite no cambia un CHECK: mantenimientos se rehace con las mismas columnas y los dos tipos
+      -- nuevos (nada la referencia), y en tareas se cambia solo la columna.
+      CREATE TABLE mantenimientos_nueva (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        estacion_id INTEGER NOT NULL REFERENCES estaciones(id) ON DELETE CASCADE,
+        tipo TEXT NOT NULL CHECK (tipo IN ('deposito', 'filtro', 'discos', 'calibracion_co2', 'calibracion_ph', 'calibracion_ec', 'limpieza')),
+        -- Segundos Unix en que se hizo.
+        fecha INTEGER NOT NULL,
+        nota TEXT NOT NULL DEFAULT ''
+      );
+      INSERT INTO mantenimientos_nueva (id, estacion_id, tipo, fecha, nota)
+        SELECT id, estacion_id, tipo, fecha, nota FROM mantenimientos;
+      DROP TABLE mantenimientos;
+      ALTER TABLE mantenimientos_nueva RENAME TO mantenimientos;
+      CREATE INDEX mantenimientos_estacion ON mantenimientos (estacion_id, tipo, fecha DESC);
+      DROP INDEX tareas_mantenimiento;
+      ALTER TABLE tareas RENAME COLUMN mantenimiento TO mantenimiento_antes;
+      ALTER TABLE tareas ADD COLUMN mantenimiento TEXT
+        CHECK (mantenimiento IS NULL OR mantenimiento IN ('deposito', 'filtro', 'discos', 'calibracion_co2', 'calibracion_ph', 'calibracion_ec', 'limpieza'));
+      UPDATE tareas SET mantenimiento = mantenimiento_antes WHERE mantenimiento_antes IS NOT NULL;
+      ALTER TABLE tareas DROP COLUMN mantenimiento_antes;
+      CREATE INDEX tareas_mantenimiento ON tareas (estacion_id, mantenimiento) WHERE mantenimiento IS NOT NULL;
+    `,
+  },
 ];
 
 /**

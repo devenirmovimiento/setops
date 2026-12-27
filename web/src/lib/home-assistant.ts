@@ -14,6 +14,7 @@
 // - Los `unique_id` salen de la MAC de la estación, no de su nombre visible: renombrarla en
 //   la web no crea entidades nuevas en Home Assistant.
 
+import { esSondaAgua, type IdSondaAgua } from "./api-estacion/agua";
 import { esSondaSuelo, type IdSondaSuelo } from "./api-estacion/suelo";
 import { nombreSalida } from "./api-estacion/tipos";
 import { CLAVES_INTEGRACION, definicion, type ClaveMagnitud, type SensorMagnitud } from "./magnitudes";
@@ -34,6 +35,8 @@ export interface EquipoEstacion {
   sensorLuz?: boolean;
   /** Las sondas de humedad del suelo que lleva. Sin poner, ninguna. */
   sondasSuelo?: readonly IdSondaSuelo[];
+  /** Las sondas del agua (pH y conductividad) que lleva. Sin poner, ninguna. */
+  sondasAgua?: readonly IdSondaAgua[];
   /** Lleva sensor de nivel del depósito. */
   deposito: boolean;
   /** Lleva bomba de riego. Sin poner, no. */
@@ -56,7 +59,7 @@ export interface EquipoEstacion {
 }
 
 /** Si la caja lleva cada sensor que puede faltar (`sensor` del registro de magnitudes). */
-const LLEVA: Record<Exclude<SensorMagnitud["id"], IdSondaSuelo>, (e: EquipoEstacion) => boolean> = {
+const LLEVA: Record<Exclude<SensorMagnitud["id"], IdSondaSuelo | IdSondaAgua>, (e: EquipoEstacion) => boolean> = {
   scd40: (e) => e.co2 !== false,
   sustrato: (e) => e.sustrato,
   bh1750: (e) => e.sensorLuz === true,
@@ -65,6 +68,7 @@ const LLEVA: Record<Exclude<SensorMagnitud["id"], IdSondaSuelo>, (e: EquipoEstac
 function equipoLleva(e: EquipoEstacion, clave: ClaveMagnitud): boolean {
   const { sensor } = definicion(clave);
   if (sensor === null) return true;
+  if (esSondaAgua(sensor.id)) return e.sondasAgua?.includes(sensor.id) ?? false;
   return esSondaSuelo(sensor.id) ? (e.sondasSuelo?.includes(sensor.id) ?? false) : LLEVA[sensor.id](e);
 }
 

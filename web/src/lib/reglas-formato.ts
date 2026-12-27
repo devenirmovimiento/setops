@@ -7,7 +7,7 @@
 // actuadores ni cambia consignas: el control vive en la placa y sus salvaguardas no se
 // rodean desde la web (AGENTS.md). No añadas acciones de control aquí.
 
-import { CLAVES_MAGNITUD, definicion, type ClaveConRegla } from "./magnitudes";
+import { CLAVES_MAGNITUD, definicion, type ClaveConRegla, sufijoUnidad } from "./magnitudes";
 import { TIPOS_TAREA, esTipoTarea, type TipoTarea } from "./tareas-formato";
 
 // ------------------------------------------------------------ condiciones
@@ -311,7 +311,7 @@ export function describirCondicion(c: Condicion): string {
   switch (c.tipo) {
     case "medida": {
       const m = MEDIDAS[c.medida];
-      const que = comparaConConsigna(c.comparacion) ? COMPARACIONES[c.comparacion] : `${COMPARACIONES[c.comparacion]} ${n(c.valor!, m.decimales)} ${m.unidad}`;
+      const que = comparaConConsigna(c.comparacion) ? COMPARACIONES[c.comparacion] : `${COMPARACIONES[c.comparacion]} ${n(c.valor!, m.decimales)}${sufijoUnidad(m.unidad)}`;
       return `${m.nombre} ${que} durante ${textoMinutos(c.minutos)}`;
     }
     case "actuador":

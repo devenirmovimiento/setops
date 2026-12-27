@@ -8,12 +8,14 @@
 // la capacidad `placa`, o estación que no responde) se enseña lo que dan los otros dos.
 
 import { WIFI_DEBIL_DBM } from "@/lib/alertas";
+import { esSondaAgua, nombreSondaAgua } from "@/lib/api-estacion/agua";
 import { salidasDe } from "@/lib/api-estacion/salidas";
 import { nombreModelo } from "@/lib/api-estacion/modelos-sensor";
 import {
   CONEXIONES_SENSOR,
   IDS_SENSOR_PLACA,
   IDS_SENSOR_OPCIONAL,
+  aguaMedida,
   nombreSondaSuelo,
   esFalloDeBus,
   nombreSalida,
@@ -28,6 +30,7 @@ import { composicionVista, ELEMENTO_I2C, type ComposicionVista } from "@/lib/com
 import type { Estacion } from "@/lib/estaciones";
 import { contextoDe, explicarActuador, type TonoExplicacion } from "@/lib/explicacion";
 import { actualizacionPara, type FirmwareDisponible } from "@/lib/firmware-disponible";
+import { REGISTRO_MAGNITUDES } from "@/lib/magnitudes";
 import { placaDeLaEstacion, type MotivoSinFicha, type PlacaLeida } from "@/lib/placa-en-cache";
 import { recolector, type Conexion, type EstadoVivo } from "@/lib/recolector";
 
@@ -81,6 +84,8 @@ const SENSORES: Record<IdSensorPlaca, { nombre: string; mide: string }> = {
   suelo_1: { nombre: nombreSondaSuelo("suelo_1"), mide: "capacitiva: humedad de la tierra" },
   suelo_2: { nombre: nombreSondaSuelo("suelo_2"), mide: "capacitiva: humedad de la tierra" },
   bandeja: { nombre: "Bandeja del riego", mide: "flotador: seca o con agua" },
+  ph: { nombre: nombreSondaAgua("ph"), mide: "pH del agua" },
+  ec: { nombre: nombreSondaAgua("ec"), mide: "sales disueltas en el agua" },
 };
 
 export interface FilaSensor {
@@ -156,6 +161,14 @@ function lecturaDe(
     if (!b || b.ok === null) return { texto: null, edad_s: null, ok: null };
     return { texto: b.ok ? "seca" : "con agua", edad_s: 0, ok: b.ok };
   }
+  if (esSondaAgua(id)) {
+    const a = estado.sensores[id];
+    if (!a) return { texto: null, edad_s: null, ok: null };
+    const v = aguaMedida(estado, id);
+    const { unidad, decimales } = REGISTRO_MAGNITUDES[id];
+    const sin = a.puntos_calibracion === 0 ? ", sin calibrar" : "";
+    return { texto: v === null ? null : `${id === "ph" ? "pH " : ""}${numero(v, decimales)}${unidad ? ` ${unidad}` : ""}${sin}`, edad_s: a.edad_s, ok: a.ok };
+  }
   if (id !== "sustrato") {
     const h = estado.sensores[id];
     if (!h) return { texto: null, edad_s: null, ok: null };
@@ -170,7 +183,7 @@ function lecturaDe(
 }
 
 /**
- * Una fila por sensor: siempre los cuatro de `IDS_SENSOR_PLACA` y, solo si están, el de luz (el
+ * Una fila por sensor: siempre los cuatro de `IDS_SENSOR_PLACA` y, solo si están, el de luz y las sondas del agua (los
  * que la placa ha encontrado) y las sondas de suelo (las que lleva la composición). `enVivo` dice si `estado` es de ahora
  * (estación conectada): si no lo es, la lectura se enseña como la última conocida y no se dice si el
  * sensor responde. `fichaActual`, si la ficha es de ahora y vale lo que dice de `detectado`.
@@ -388,7 +401,7 @@ export function conComposicionVista(
   const pinBus =
     bus && typeof bus.sda === "number" && typeof bus.scl === "number" ? `I²C (GPIO ${bus.sda} y ${bus.scl})` : null;
   const conexionVista = (id: IdSensorPlaca): string | null => {
-    if (id === "sht45" || id === "scd40" || id === "bh1750") return pinBus;
+    if (id === "sht45" || id === "scd40" || id === "bh1750" || esSondaAgua(id)) return pinBus;
     const pin = numero(foto[id]?.pin);
     if (pin === null) return null;
     return `GPIO ${pin} (${id === "deposito" ? "contacto" : id === "sustrato" ? "un hilo" : "analógica"})`;

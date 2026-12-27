@@ -122,7 +122,7 @@ const SIN_VALOR_EN_VIVO = ["micelio"];
 describe("todas las del registro salen fuera", () => {
   const db = abrirBaseDeDatos(":memory:");
   const columnasDe = (tabla: string) => (db.prepare(`SELECT name FROM pragma_table_info('${tabla}')`).all() as { name: string }[]).map((c) => c.name);
-  const estado = new EstacionSimulada({ nombre: "caja1", sondaSustrato: true, sensorLuz: true, sondasSuelo: { suelo_1: 34, suelo_2: 35 } }).estado() as EstadoEstacion;
+  const estado = new EstacionSimulada({ nombre: "caja1", sondaSustrato: true, sensorLuz: true, sondasSuelo: { suelo_1: 34, suelo_2: 35 }, sondasAgua: true }).estado() as EstadoEstacion;
 
   it("en la base: su columna en `lecturas` y su resumen en `lecturas_hora`", () => {
     const minuto = columnasDe("lecturas");
@@ -159,7 +159,7 @@ describe("todas las del registro salen fuera", () => {
     expect(CLAVES_MAGNITUD.filter((c) => definicion(c).api === null)).toEqual(SIN_VALOR_EN_VIVO);
     expect(CLAVES_MAGNITUD.filter((c) => definicion(c).homeAssistant === null)).toEqual(SIN_VALOR_EN_VIVO);
     const valores = valoresEnVivo(estado);
-    const entidades = entidadesDeEstacion({ id: 1, mac: "", nombre: "Caja", actuadores: [], sustrato: true, sensorLuz: true, sondasSuelo: ["suelo_1", "suelo_2"], deposito: false, conocido: true });
+    const entidades = entidadesDeEstacion({ id: 1, mac: "", nombre: "Caja", actuadores: [], sustrato: true, sensorLuz: true, sondasSuelo: ["suelo_1", "suelo_2"], sondasAgua: ["ph", "ec"], deposito: false, conocido: true });
     for (const c of CLAVES_MAGNITUD.filter((c) => !SIN_VALOR_EN_VIVO.includes(c))) {
       expect(valores[c as ClaveEnVivo], c).toEqual(expect.any(Number));
       const { homeAssistant, unidad } = definicion(c);

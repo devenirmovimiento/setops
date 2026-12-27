@@ -68,6 +68,9 @@ struct Ajustes {
   // que se suma a cada lectura válida antes de publicarla. Con un decimal, dentro de
   // ±sustrato::CORRECCION_MAXIMA_C. De fábrica 0. Como la sonda, solo informa.
   double correccion_sustrato_c;
+  // Dónde está esa sonda (`sonda_sustrato_en`): en el sustrato, o en el depósito de un cultivo en
+  // agua, y entonces compensa las sondas de pH y de EC (agua.h). De fábrica, en el sustrato.
+  bool sonda_en_deposito;
   // Salidas que se activan con el pin a nivel bajo (polaridad.h): máscara de SALIDA_*.
   // Aquí, ninguna; la de fábrica de cada binario la pone src/almacen.cpp. Es lo guardado:
   // lo que los pines usan es lo que había al arrancar, y cambiarla reinicia la placa.

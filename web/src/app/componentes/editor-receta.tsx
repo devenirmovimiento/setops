@@ -27,8 +27,7 @@ import {
 } from "@/lib/editor-receta";
 import { aristasDeReceta, colocarGrafo, condicionPorDefectoTexto, previsualizar, problemasReceta, type Problema } from "@/lib/grafo-receta";
 import type { CondicionTransicion, TipoHito } from "@/lib/recetas";
-import type { HorarioLuz } from "@/lib/horario-luz";
-import { extrasDePerfil, nombreConExtras } from "@/lib/umbral-riego";
+import { extrasDePerfil, nombreConExtras, type ExtrasPerfil } from "@/lib/umbral-riego";
 import { CLASES_FASE, OPCIONES_CLASE, type ClaseFase } from "@/lib/clase-fase";
 import { TIPO_POR_DEFECTO, otraTanda, vocabulario, type TipoCultivo } from "@/lib/tipo-cultivo";
 import { instanteLocal } from "@/lib/zona-horaria";
@@ -76,7 +75,7 @@ export function EditorReceta({
   inicial: Borrador;
   /** Tipo de cultivo de la receta: con él se propone la clase de una fase nueva. */
   tipo?: TipoCultivo;
-  perfiles: { id: string; nombre: string; luz?: HorarioLuz | null; riego_umbral_pct?: number | null }[];
+  perfiles: ({ id: string; nombre: string } & ExtrasPerfil)[];
   especies: EspecieElegible[];
   maximoFases: number;
   maximoSalidas: number;

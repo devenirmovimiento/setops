@@ -5,6 +5,7 @@
 // configurado y lo detectado. Sin React y sin pedir nada a la placa.
 
 import { esModeloClima } from "@/lib/api-estacion/modelos-sensor";
+import { esSondaAgua } from "@/lib/api-estacion/agua";
 import { esSondaSuelo } from "@/lib/api-estacion/suelo";
 import { esFalloDeBus, NOMBRES_ACTUADOR } from "@/lib/api-estacion/tipos";
 import {
@@ -43,7 +44,7 @@ const COMPONENTE_DE_SALIDA: Record<IdSalida, string> = {
   ventilador: "ventilador",
   calentador: "calentador",
 };
-/** El de luz no va en el esquema: cuelga del mismo bus que el SHT45 (docs/hardware.md). */
+/** El de luz y las sondas del agua no van en el esquema: cuelgan del mismo bus que el SHT45 (docs/hardware.md). */
 const COMPONENTE_DE_SENSOR: Partial<Record<FilaSensor["id"], string>> = {
   sht45: "sht45",
   scd40: "scd40",
@@ -270,6 +271,8 @@ export function discrepancias(datos: Pick<DatosPlaca, "estacion" | "placa" | "vi
           ? hardware("riego-con-una-bomba-opcional", "«Riego con una bomba» en docs/hardware.md")
           : esSondaSuelo(s.id)
           ? hardware("sondas-de-humedad-del-suelo-opcionales", "«Sondas de humedad del suelo» en docs/hardware.md")
+          : esSondaAgua(s.id)
+          ? hardware("sondas-de-ph-y-de-conductividad-opcionales", "«Sondas de pH y de conductividad» en docs/hardware.md")
           : hardware("los-sensores-no-aparecen", "«Los sensores no aparecen» en docs/hardware.md"),
       ],
     });

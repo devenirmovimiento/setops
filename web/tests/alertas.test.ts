@@ -632,6 +632,8 @@ describe("configuración", () => {
       luzLux: 100,
       sueloMs: 30 * MIN,
       sueloPct: 30,
+      aguaMs: 30 * MIN,
+      aguaSinCalibrarMs: 60 * MIN,
       riegoMs: 0,
       co2ValvulaMs: 0,
     });

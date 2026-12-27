@@ -65,6 +65,12 @@
 // baja de `sueloPct`; toca regar a mano. Se resuelve al pasarlo en `REARME_SUELO_PCT` puntos. Con
 // la sonda en fallo no hay veredicto: eso es un fallo de sensor, y lo que hubiera activo sigue.
 //
+// El agua (`agua_fuera` y `agua_sin_calibrar`, avisos, clave la sonda: `ph` o `ec`): el pH o la
+// conductividad fuera de la franja del perfil de la fase (src/lib/franja-caja.ts), y una sonda que
+// la placa dice que no tiene ningún punto calibrado. Se corrige a mano: no hay dosificación. Sin
+// franja, fuera de servicio o sin esa sonda no avisa. Una sin calibrar no dice si está fuera: lo que
+// mide no vale. `agua_fuera` se resuelve al volver a entrar con el margen de su magnitud.
+//
 // Vista y pospuesta (src/lib/centro-alertas.ts): lo que la persona hace con una alerta activa
 // en el centro de alertas. No cambian `estado`, que solo dice si la condición se cumple: una
 // pospuesta cuya condición desaparece se resuelve como cualquier otra, y al vencer el plazo
@@ -85,6 +91,7 @@
 // la placa sigue encendida y midiendo, y un sensor caído o una placa que se reinicia sola
 // conviene saberlo antes de volver a usar la caja.
 
+import { IDS_SONDAS_AGUA, esSondaAgua, nombreSondaAgua } from "./api-estacion/agua";
 import { IDS_SONDAS_SUELO, esSondaSuelo } from "./api-estacion/suelo";
 import type { DatabaseSync } from "node:sqlite";
 import {
@@ -93,6 +100,7 @@ import {
   CODIGO_SIN_EFECTO,
   CODIGO_SIN_FLOTADOR,
   ORIGEN_BH1750,
+  aguaMedida,
   humedadSueloMedida,
   ORIGEN_HORA,
   ORIGEN_HUMEDAD_MAXIMA,
@@ -137,6 +145,8 @@ import {
 import { db as dbCompartida } from "./db";
 import { avisarCambio } from "./en-vivo-servidor";
 import type { Estacion } from "./estaciones";
+import { textoFranja } from "./franja-agua";
+import { franjaDeCaja } from "./franja-caja";
 import { LUX_CON_LUZ, luzFrenteASalidas } from "./luz-medida";
 import {
   estadoMantenimiento,
@@ -181,6 +191,8 @@ export type ReglaAlerta =
   | "luz_no_medida"
   | "luz_inesperada"
   | "suelo_seco"
+  | "agua_fuera"
+  | "agua_sin_calibrar"
   | "mantenimiento";
 
 export type GravedadAlerta = "aviso" | "grave";
@@ -266,6 +278,10 @@ export interface ConfiguracionAlertas {
   sueloMs: number | null;
   /** Humedad del suelo (%) por debajo de la que se avisa de que toca regar. */
   sueloPct: number;
+  /** Espera del pH o la EC fuera de la franja del perfil. `null` = regla apagada. */
+  aguaMs: number | null;
+  /** Espera de la sonda de pH o de EC sin calibrar. `null` = regla apagada. */
+  aguaSinCalibrarMs: number | null;
 }
 
 export const ALERTAS_POR_DEFECTO: ConfiguracionAlertas = {
@@ -300,6 +316,9 @@ export const ALERTAS_POR_DEFECTO: ConfiguracionAlertas = {
   luzLux: LUX_CON_LUZ,
   sueloMs: 30 * 60_000,
   sueloPct: 30,
+  aguaMs: 30 * 60_000,
+  // Da tiempo a montarla y calibrarla sin que avise.
+  aguaSinCalibrarMs: 60 * 60_000,
 };
 
 /** Puntos que tiene que pasar la humedad del suelo de su umbral para dar la alerta por resuelta. */
@@ -415,6 +434,8 @@ export function configuracionAlertas(env: Entorno = process.env): { config: Conf
     luzLux: numeroDe(env, "SETOPS_ALERTA_LUZ_LUX", d.luzLux, avisos, { minimo: 1 })!,
     sueloMs: min("SETOPS_ALERTA_SUELO_MIN", d.sueloMs),
     sueloPct: numeroDe(env, "SETOPS_ALERTA_SUELO_PCT", d.sueloPct, avisos, { minimo: 1 })!,
+    aguaMs: min("SETOPS_ALERTA_AGUA_MIN", d.aguaMs),
+    aguaSinCalibrarMs: min("SETOPS_ALERTA_AGUA_SIN_CALIBRAR_MIN", d.aguaSinCalibrarMs),
   };
   return { config, avisos };
 }
@@ -736,6 +757,10 @@ export class MotorAlertas {
         return c.luzMedidaMs;
       case "suelo_seco":
         return c.sueloMs;
+      case "agua_fuera":
+        return c.aguaMs;
+      case "agua_sin_calibrar":
+        return c.aguaSinCalibrarMs;
       // Sin espera: el umbral ya es de horas o días. Cada tipo sin umbral no da condición.
       case "mantenimiento":
         return 0;
@@ -1012,14 +1037,14 @@ export class MotorAlertas {
         // Un actuador «sin efecto» no es un sensor caído: fuera de servicio no avisa. Tampoco
         // el depósito sin agua de una caja que no se está usando, ni la bomba sin flotador.
         if (fuera && (f.codigo === CODIGO_SIN_EFECTO || f.codigo === CODIGO_SIN_AGUA || f.codigo === CODIGO_SIN_FLOTADOR)) continue;
-        // La sonda del sustrato, el sensor de luz y las sondas de suelo solo informan: que fallen no deja la caja sin
+        // La sonda del sustrato, el sensor de luz y las sondas de suelo y del agua solo informan: que fallen no deja la caja sin
         // control. Un máximo que no baja ventilando tampoco es una avería: es que el aire de fuera no ayuda.
         // De la válvula de CO₂, aquí solo la medida que le falta; el bloqueo, el tope y el peligro, abajo.
         const deCo2 = estado.actuadores[f.sensor]?.funcion === "co2";
         if (deCo2 && (fuera || (f.codigo !== CODIGO_SIN_SENSOR && f.codigo !== MOTIVO_LECTURA_DUDOSA))) continue;
         const deSustrato = f.sensor === ORIGEN_SUSTRATO;
         const deLuz = f.sensor === ORIGEN_BH1750;
-        const deSuelo = esSondaSuelo(f.sensor);
+        const deSuelo = esSondaSuelo(f.sensor) || esSondaAgua(f.sensor);
         const deMaximo = esFalloDeMaximo(f);
         // Sin sonda o con agua en la bandeja no se riega, que es lo seguro; lo demás sigue.
         const deRiego = f.sensor === ORIGEN_RIEGO || f.sensor === ORIGEN_BANDEJA;
@@ -1377,6 +1402,46 @@ export class MotorAlertas {
           });
         } else if (pct === null || pct < this.config.sueloPct + REARME_SUELO_PCT) {
           sinVeredicto.add(`suelo_seco|${id}`);
+        }
+      }
+    }
+
+    if (hayDatos) {
+      for (const regla of ["agua_fuera", "agua_sin_calibrar"] as const) if (!apagada(regla)) evaluadas.add(regla);
+      const sondas = fuera ? [] : IDS_SONDAS_AGUA.filter((id) => estado.sensores[id]);
+      const deFase = sondas.length > 0 && this.config.aguaMs !== null ? franjaDeCaja(estacion.id, Math.floor(ahora / 1000), db) : null;
+      for (const id of sondas) {
+        const { ok, puntos_calibracion } = estado.sensores[id]!;
+        const nombre = nombreSondaAgua(id).replace("Sonda", "sonda");
+        if (this.config.aguaSinCalibrarMs !== null) {
+          if (puntos_calibracion === null || !ok) sinVeredicto.add(`agua_sin_calibrar|${id}`);
+          else if (puntos_calibracion === 0) {
+            condiciones.push({
+              regla: "agua_sin_calibrar",
+              clave: id,
+              gravedad: "aviso",
+              titulo: `${nombre} sin calibrar`,
+              mensaje: `La ${nombre} no tiene ningún punto calibrado y lo que mide no vale: calíbrala en «Mantenimiento»`,
+            });
+          }
+        }
+        const franja = deFase?.franja[id];
+        if (!deFase || !franja || puntos_calibracion === 0) continue;
+        const valor = aguaMedida(estado, id);
+        const { titulo, decimales, unidad, regla } = REGISTRO_MAGNITUDES[id];
+        if (valor === null) sinVeredicto.add(`agua_fuera|${id}`);
+        else if (valor < franja.minimo || valor > franja.maximo) {
+          const lado = valor < franja.minimo ? "por debajo" : "por encima";
+          const cifra = `${n(valor, decimales)}${unidad ? ` ${unidad}` : ""}`;
+          condiciones.push({
+            regla: "agua_fuera",
+            clave: id,
+            gravedad: "aviso",
+            titulo: `${id === "ph" ? "pH" : "conductividad"} del agua fuera de su franja`,
+            mensaje: `${titulo}: ${cifra}, ${lado} de la franja de «${deFase.perfil}» (${textoFranja(id, franja)})`,
+          });
+        } else if (valor < franja.minimo + regla.margen || valor > franja.maximo - regla.margen) {
+          sinVeredicto.add(`agua_fuera|${id}`);
         }
       }
     }

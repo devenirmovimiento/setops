@@ -6,10 +6,11 @@
 
 #include <stdint.h>
 
-#define SETOPS_VERSION "0.41.0"
+#define SETOPS_VERSION "0.42.0"
 #define SETOPS_HARDWARE "esp32-devkit-38"
 
-// Bus I2C compartido por el SHT45 (0x44; o un SHT31 o un BME280), el SCD40 (0x62) y, si está, el BH1750 (0x23 o 0x5C).
+// Bus I2C compartido por el SHT45 (0x44; o un SHT31 o un BME280), el SCD40 (0x62) y, si está, el BH1750 (0x23 o 0x5C)
+// y las placas EZO de pH (0x63) y de EC (0x64).
 constexpr uint8_t PIN_I2C_SDA = 21;
 constexpr uint8_t PIN_I2C_SCL = 22;
 constexpr uint32_t I2C_FRECUENCIA_HZ = 100000;

@@ -6,6 +6,7 @@
 
 import { RANGOS_RIEGO } from "./api-estacion/riego";
 import type { DetalleError } from "./api-estacion/tipos";
+import { textoFranjaAgua, type FranjaAgua } from "./franja-agua";
 import { textoHorarioLuz, type HorarioLuz } from "./horario-luz";
 
 /** El campo del umbral en los formularios de perfil y en los errores. */
@@ -35,15 +36,29 @@ export function textoUmbralRiego(umbral: number): string {
   return `riego por debajo del ${umbral} % de humedad del suelo`;
 }
 
-/**
- * Lo que un perfil pone en la caja además de las consignas, en una línea: «luz 16 h (06:00–22:00) ·
- * riego por debajo del 30 % de humedad del suelo». Vacío si no pone nada.
- */
-export function extrasDePerfil(p: { luz?: HorarioLuz | null; riego_umbral_pct?: number | null } | null | undefined): string {
-  return [p?.luz ? textoHorarioLuz(p.luz) : "", p?.riego_umbral_pct != null ? textoUmbralRiego(p.riego_umbral_pct) : ""].filter(Boolean).join(" · ");
+/** Lo que puede llevar un perfil además de las consignas. */
+export interface ExtrasPerfil {
+  luz?: HorarioLuz | null;
+  riego_umbral_pct?: number | null;
+  agua?: FranjaAgua | null;
 }
 
-/** El nombre de un perfil en un desplegable, con sus horas de luz y su umbral de riego si los lleva. */
-export function nombreConExtras(p: { nombre: string; luz?: HorarioLuz | null; riego_umbral_pct?: number | null }): string {
+/**
+ * Lo que un perfil pone en la caja además de las consignas, en una línea: «luz 16 h (06:00–22:00) ·
+ * riego por debajo del 30 % de humedad del suelo». Detrás, la franja del agua, que solo avisa.
+ * Vacío si no lleva nada.
+ */
+export function extrasDePerfil(p: ExtrasPerfil | null | undefined): string {
+  return [
+    p?.luz ? textoHorarioLuz(p.luz) : "",
+    p?.riego_umbral_pct != null ? textoUmbralRiego(p.riego_umbral_pct) : "",
+    p?.agua ? textoFranjaAgua(p.agua) : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+/** El nombre de un perfil en un desplegable, con sus horas de luz, su umbral de riego y su franja del agua si los lleva. */
+export function nombreConExtras(p: { nombre: string } & ExtrasPerfil): string {
   return [p.nombre, extrasDePerfil(p)].filter(Boolean).join(" · ");
 }

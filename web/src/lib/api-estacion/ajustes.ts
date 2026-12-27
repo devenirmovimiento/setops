@@ -3,7 +3,7 @@
 // copia la usan el simulador y la web para avisar antes de enviar. Si cambian los
 // rangos, cambian en los tres sitios a la vez.
 
-import { IDS_ACTUADOR, type Ajustes, type DetalleError, type IdActuador } from "./tipos";
+import { IDS_ACTUADOR, LUGARES_SONDA, type Ajustes, type DetalleError, type IdActuador } from "./tipos";
 
 export const ALTITUD_MINIMA_M = 0;
 export const ALTITUD_MAXIMA_M = 3000;
@@ -126,6 +126,7 @@ export const AJUSTES_DE_FABRICA: Ajustes = {
   correccion_humedad_pct: 0,
   correccion_temperatura_c: 0,
   correccion_sustrato_c: 0,
+  sonda_sustrato_en: "sustrato",
   salidas_activas_bajo: [],
 };
 
@@ -148,8 +149,9 @@ export function conSondaSustrato(a: Ajustes): a is Ajustes & { sonda_sustrato: b
 
 /** Los mismos ajustes sin `sonda_sustrato`, como los da un firmware sin la capacidad `sustrato`. */
 export function sinSondaSustrato(a: Ajustes): Ajustes {
-  const { sonda_sustrato: _sin, ...resto } = a;
+  const { sonda_sustrato: _sin, sonda_sustrato_en: _lugar, ...resto } = a;
   void _sin;
+  void _lugar;
   return resto;
 }
 
@@ -225,6 +227,13 @@ export function sinCorreccionSustrato(a: Ajustes): Ajustes {
   return resto;
 }
 
+/** Los mismos ajustes sin `sonda_sustrato_en`, como los da un firmware sin la capacidad `ph_ec`. */
+export function sinLugarSonda(a: Ajustes): Ajustes {
+  const { sonda_sustrato_en: _sin, ...resto } = a;
+  void _sin;
+  return resto;
+}
+
 /** `true` si esos ajustes traen `salidas_activas_bajo` (firmware con la capacidad `polaridad`). */
 export function conPolaridad(a: Ajustes): a is Ajustes & { salidas_activas_bajo: IdActuador[] } {
   return a.salidas_activas_bajo !== undefined;
@@ -241,7 +250,7 @@ export function sinPolaridad(a: Ajustes): Ajustes {
  * Los valores de fábrica con los mismos campos opcionales que trae `visto` (lo que un
  * firmware dio en su `GET /api/ajustes`): sin `deposito_sensor`, sin `sonda_sustrato`, sin
  * `ventilador_potencia_pct`, sin `atomizadores_autoajuste`, sin la corrección del SHT45, sin
- * la de la sonda del sustrato o sin `salidas_activas_bajo` si ese firmware no los conoce, y con
+ * la de la sonda del sustrato, sin `sonda_sustrato_en` o sin `salidas_activas_bajo` si ese firmware no los conoce, y con
  * la ráfaga y el reposo de la caja si los trae (capacidad `rafagas_caja`).
  */
 export function ajustesDeFabricaComo(visto: unknown): Ajustes {
@@ -257,6 +266,7 @@ export function ajustesDeFabricaComo(visto: unknown): Ajustes {
     base = sinCorreccionSht45(base);
   }
   if (!esObjeto(visto) || !("correccion_sustrato_c" in visto)) base = sinCorreccionSustrato(base);
+  if (!esObjeto(visto) || !("sonda_sustrato_en" in visto)) base = sinLugarSonda(base);
   if (!esObjeto(visto) || !("salidas_activas_bajo" in visto)) base = sinPolaridad(base);
   return base;
 }
@@ -356,6 +366,14 @@ export function combinarYValidarAjustes(actuales: Ajustes, cambio: unknown): Res
         const r = validarCorreccion(valor, CORRECCION_SUSTRATO_MAXIMA_C);
         if ("motivo" in r) detalles.push({ campo, motivo: r.motivo });
         else resultado.correccion_sustrato_c = r.valor;
+        break;
+      }
+      case "sonda_sustrato_en": {
+        // Y con la capacidad `ph_ec`.
+        const lugar = LUGARES_SONDA.find((l) => l === valor);
+        if (actuales.sonda_sustrato_en === undefined) detalles.push({ campo, motivo: "campo desconocido" });
+        else if (!lugar) detalles.push({ campo, motivo: "debe ser sustrato o deposito" });
+        else resultado.sonda_sustrato_en = lugar;
         break;
       }
       case "salidas_activas_bajo": {

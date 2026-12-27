@@ -40,7 +40,7 @@ import { anotar, LONGITUD_MAXIMA } from "./cultivos";
 import { db as dbCompartida } from "./db";
 import { avisarCambio } from "./en-vivo-servidor";
 import { sqlFraccionAnadidas } from "./historico";
-import { COLUMNAS_CONSIGNA, COLUMNAS_MEDIDAS, REGISTRO_MAGNITUDES, type ColumnaConsigna, type ColumnaMaximo, type ColumnaMedida } from "./magnitudes";
+import { COLUMNAS_CONSIGNA, COLUMNAS_MEDIDAS, REGISTRO_MAGNITUDES, type ColumnaConsigna, type ColumnaMaximo, type ColumnaMedida, sufijoUnidad } from "./magnitudes";
 import { vpd_kPa } from "./psicrometria";
 import {
   ACTUADORES_POR_FUNCION,
@@ -404,14 +404,14 @@ function clasificar(c: Extract<Condicion, { tipo: "medida" | "actuador" }>, f: F
   // El VPD es la única que no tiene columna: se calcula de la temperatura y la humedad.
   const v = columna === null ? vpd_kPa(f.temperatura_c, f.humedad_pct) : f[columna];
   if (v === null || v === undefined) return nada;
-  let texto = `${m.nombre} ${fmt(v, m.decimales)} ${m.unidad}`;
+  let texto = `${m.nombre} ${fmt(v, m.decimales)}${sufijoUnidad(m.unidad)}`;
   if (c.comparacion === "mayor") return { ts: f.ts, conValor: true, cumple: v > c.valor!, despeja: v <= c.valor! - c.margen, texto };
   if (c.comparacion === "menor") return { ts: f.ts, conValor: true, cumple: v < c.valor!, despeja: v >= c.valor! + c.margen, texto };
   // Por encima de su máximo: el que había en ese minuto; sin máximo, nada que decir.
   if (c.comparacion === "sobre_maximo") {
     const maximo = consigna.tipo === "ninguna" ? null : f[consigna.maximo];
     if (maximo === null) return nada;
-    texto += ` (máximo ${fmt(maximo, 1)} ${m.unidad})`;
+    texto += ` (máximo ${fmt(maximo, 1)}${sufijoUnidad(m.unidad)})`;
     return { ts: f.ts, conValor: true, cumple: v > maximo, despeja: v <= maximo - c.margen, texto };
   }
   // Fuera de consigna: con la consigna de ese minuto.
@@ -419,13 +419,13 @@ function clasificar(c: Extract<Condicion, { tipo: "medida" | "actuador" }>, f: F
   if (consigna.tipo === "maximo") {
     const maximo = f[consigna.maximo];
     if (maximo === null) return nada;
-    texto += ` (máximo ${fmt(maximo, m.decimales)} ${m.unidad})`;
+    texto += ` (máximo ${fmt(maximo, m.decimales)}${sufijoUnidad(m.unidad)})`;
     return { ts: f.ts, conValor: true, cumple: v > maximo, despeja: v <= maximo - c.margen, texto };
   }
   const objetivo = f[consigna.objetivo];
   const banda = f[consigna.banda];
   if (objetivo === null || banda === null) return nada;
-  texto += ` (consigna ${fmt(objetivo, m.decimales)} ± ${fmt(banda, m.decimales)} ${m.unidad})`;
+  texto += ` (consigna ${fmt(objetivo, m.decimales)} ± ${fmt(banda, m.decimales)}${sufijoUnidad(m.unidad)})`;
   const distancia = Math.abs(v - objetivo);
   return { ts: f.ts, conValor: true, cumple: distancia > banda, despeja: distancia <= Math.max(0, banda - c.margen), texto };
 }

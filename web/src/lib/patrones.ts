@@ -6,6 +6,7 @@
 // dependencias de Node ni de React, la usan el servidor, la capa cliente y los tests. Lo que
 // se lee de la base está en src/lib/patrones-datos.ts.
 
+import { sufijoUnidad } from "./magnitudes";
 import { MAGNITUDES, type IdMagnitud, type IdSerie, type Magnitud, type Ventana } from "./explorador";
 import type { PuntoHistorico } from "./historico";
 import { instanteLocal, partesLocales } from "./zona-horaria";
@@ -80,8 +81,8 @@ export function posicionConsigna(v: number, franja: FranjaConsigna): { posicion:
 export function textoFranja(franja: FranjaConsigna, magnitud: IdMagnitud): string {
   const { decimales, unidad } = MAGNITUDES[magnitud];
   return franja.tipo === "banda"
-    ? `${formatoNumero(franja.abajo, decimales)}–${formatoNumero(franja.arriba, decimales)} ${unidad}`
-    : `máximo ${formatoNumero(franja.maximo, decimales)} ${unidad}`;
+    ? `${formatoNumero(franja.abajo, decimales)}–${formatoNumero(franja.arriba, decimales)}${sufijoUnidad(unidad)}`
+    : `máximo ${formatoNumero(franja.maximo, decimales)}${sufijoUnidad(unidad)}`;
 }
 
 // --- Mapa de calor ------------------------------------------------------------------------
@@ -283,12 +284,12 @@ export function textoCelda(fila: Pick<FilaCalor, "dia">, celda: CeldaCalor, magn
   const cuando = `${etiquetaDia(fila)}, ${etiquetaHora(celda.hora)}`;
   if (celda.estado === "no-existe") return `${cuando}: esa hora no existió (cambio de hora)`;
   if (celda.estado === "sin-dato" || celda.v === null) return `${cuando}: sin dato`;
-  let texto = `${cuando}: ${formatoNumero(celda.v, decimales)} ${unidad}`;
+  let texto = `${cuando}: ${formatoNumero(celda.v, decimales)}${sufijoUnidad(unidad)}`;
   if (celda.franja && celda.posicion) {
     texto +=
       celda.posicion === "dentro"
         ? `, dentro de la consigna (${textoFranja(celda.franja, magnitud)})`
-        : `, ${formatoNumero(celda.distancia, decimales)} ${unidad} ${NOMBRE_POSICION[celda.posicion]} (${textoFranja(celda.franja, magnitud)})`;
+        : `, ${formatoNumero(celda.distancia, decimales)}${sufijoUnidad(unidad)} ${NOMBRE_POSICION[celda.posicion]} (${textoFranja(celda.franja, magnitud)})`;
   } else if (MAGNITUDES[magnitud].consigna.tipo !== "ninguna") {
     texto += ", sin consigna guardada";
   }
@@ -452,7 +453,7 @@ export function textoPorcentaje(pct: number | null): string {
 export function textoDistribucion(d: Distribucion, magnitud: IdMagnitud): string {
   if (d.minutos === 0 || d.mediana === null || d.p5 === null || d.p95 === null) return "Sin datos en este periodo.";
   const { decimales, unidad, consigna } = MAGNITUDES[magnitud] as Magnitud;
-  const valor = (v: number) => `${formatoNumero(v, decimales)} ${unidad}`;
+  const valor = (v: number) => `${formatoNumero(v, decimales)}${sufijoUnidad(unidad)}`;
   let enConsigna = "";
   if (d.evaluados > 0) {
     enConsigna =

@@ -52,6 +52,8 @@ int claves_guardadas;
 CalibracionesSuelo calibraciones_suelo;
 bool suelo_guardado_ok;
 int suelos_guardados;
+bool agua_preparada;
+std::vector<PeticionCalibracionAgua> calibraciones_agua;
 std::string ultima_clave_guardada;
 
 Instantanea foto_base() {
@@ -225,6 +227,12 @@ void setUp() {
     if (clave_guardada_ok) ultima_clave_guardada = nueva;
     return clave_guardada_ok;
   };
+  calibraciones_agua.clear();
+  agua_preparada = true;
+  entorno.calibrar_agua = [](const PeticionCalibracionAgua& peticion) {
+    if (agua_preparada) calibraciones_agua.push_back(peticion);
+    return agua_preparada;
+  };
   calibraciones_suelo = CalibracionesSuelo();
   suelo_guardado_ok = true;
   suelos_guardados = 0;
@@ -290,7 +298,7 @@ void test_info() {
   TEST_ASSERT_EQUAL(200, r.codigo);
   TEST_ASSERT_EQUAL_STRING(
       "{\"nombre\":\"caja1\",\"mac\":\"24:6F:28:A1:B2:C3\",\"version\":\"0.1.0\",\"api\":1,"
-      "\"hardware\":\"esp32-devkit-38\",\"auth\":\"ninguna\",\"capacidades\":[\"consignas\",\"ota\",\"diagnostico\",\"ajustes\",\"calibracion_co2\",\"pausa\",\"prueba\",\"fuera_de_servicio\",\"rafagas_caja\",\"historial\",\"nombre\",\"registro\",\"deposito\",\"sustrato\",\"ventilador_pwm\",\"polaridad\",\"prueba_fuera_de_servicio\",\"placa\",\"correccion_sht45\",\"composicion\",\"composicion_pines\",\"salidas_extra\",\"hora\",\"luz\",\"recirculacion\",\"rellenado\",\"manual\",\"nvs\",\"autoajuste_rafaga\",\"diagnostico_red\",\"ciclo\",\"correccion_sustrato\",\"cambiar_clave\",\"piezas_ausentes\",\"lazos_apagables\",\"maximos_clima\",\"luz_regulable\",\"potencia_propia\",\"bh1750\",\"suelo\",\"riego\",\"modelos_sensor\",\"secado\",\"frio\",\"co2\"],"
+      "\"hardware\":\"esp32-devkit-38\",\"auth\":\"ninguna\",\"capacidades\":[\"consignas\",\"ota\",\"diagnostico\",\"ajustes\",\"calibracion_co2\",\"pausa\",\"prueba\",\"fuera_de_servicio\",\"rafagas_caja\",\"historial\",\"nombre\",\"registro\",\"deposito\",\"sustrato\",\"ventilador_pwm\",\"polaridad\",\"prueba_fuera_de_servicio\",\"placa\",\"correccion_sht45\",\"composicion\",\"composicion_pines\",\"salidas_extra\",\"hora\",\"luz\",\"recirculacion\",\"rellenado\",\"manual\",\"nvs\",\"autoajuste_rafaga\",\"diagnostico_red\",\"ciclo\",\"correccion_sustrato\",\"cambiar_clave\",\"piezas_ausentes\",\"lazos_apagables\",\"maximos_clima\",\"luz_regulable\",\"potencia_propia\",\"bh1750\",\"suelo\",\"riego\",\"modelos_sensor\",\"secado\",\"frio\",\"co2\",\"ph_ec\"],"
       "\"sensores\":{\"sht45\":{\"modelo\":\"sht45\"},\"scd40\":{\"modelo\":null}},"
       "\"ota\":{\"habilitado\":true,"
       "\"particion\":\"app1\",\"confirmado\":false}}",
@@ -330,9 +338,10 @@ void test_capacidades_en_info_y_en_el_txt_de_mdns() {
   JsonDocument d;
   TEST_ASSERT_TRUE(deserializeJson(d, pedir("GET", "/api/info").cuerpo) == DeserializationError::Ok);
   JsonArrayConst lista = d["capacidades"].as<JsonArrayConst>();
-  TEST_ASSERT_EQUAL(45, lista.size());
+  TEST_ASSERT_EQUAL(46, lista.size());
   TEST_ASSERT_EQUAL_STRING(capacidad::FRIO, lista[43].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::CO2, lista[44].as<const char*>());
+  TEST_ASSERT_EQUAL_STRING(capacidad::PH_EC, lista[45].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::SECADO, lista[42].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::MODELOS_SENSOR, lista[41].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::RIEGO, lista[40].as<const char*>());
@@ -701,7 +710,7 @@ void test_metodo_no_permitido_lleva_allow() {
 const char* const AJUSTES_FABRICA =
     "{\"calentador_instalado\":true,\"altitud_m\":0,\"co2_autocalibracion\":false,"
     "\"deposito_sensor\":false,\"sonda_sustrato\":false,"
-    "\"ventilador_potencia_pct\":100,\"atomizadores_autoajuste\":true,\"atomizadores_rafaga_s\":30,\"atomizadores_reposo_s\":90,\"correccion_humedad_pct\":0,\"correccion_temperatura_c\":0,\"correccion_sustrato_c\":0,\"salidas_activas_bajo\":[]}";
+    "\"ventilador_potencia_pct\":100,\"atomizadores_autoajuste\":true,\"atomizadores_rafaga_s\":30,\"atomizadores_reposo_s\":90,\"correccion_humedad_pct\":0,\"correccion_temperatura_c\":0,\"correccion_sustrato_c\":0,\"sonda_sustrato_en\":\"sustrato\",\"salidas_activas_bajo\":[]}";
 
 Respuesta put_ajustes(const std::string& cuerpo, const char* tipo = "application/json") {
   return put(cuerpo, tipo, "/api/ajustes");
@@ -720,7 +729,7 @@ void test_put_ajustes_parcial() {
   const char* esperado =
       "{\"calentador_instalado\":false,\"altitud_m\":620,\"co2_autocalibracion\":false,"
       "\"deposito_sensor\":false,\"sonda_sustrato\":false,"
-    "\"ventilador_potencia_pct\":100,\"atomizadores_autoajuste\":true,\"atomizadores_rafaga_s\":30,\"atomizadores_reposo_s\":90,\"correccion_humedad_pct\":0,\"correccion_temperatura_c\":0,\"correccion_sustrato_c\":0,\"salidas_activas_bajo\":[]}";
+    "\"ventilador_potencia_pct\":100,\"atomizadores_autoajuste\":true,\"atomizadores_rafaga_s\":30,\"atomizadores_reposo_s\":90,\"correccion_humedad_pct\":0,\"correccion_temperatura_c\":0,\"correccion_sustrato_c\":0,\"sonda_sustrato_en\":\"sustrato\",\"salidas_activas_bajo\":[]}";
   TEST_ASSERT_EQUAL_STRING(esperado, r.cuerpo.c_str());
   TEST_ASSERT_EQUAL(1, ajustes_guardados);
   TEST_ASSERT_FALSE(ultimos_ajustes_guardados.calentador_instalado);
@@ -1616,7 +1625,7 @@ void test_put_ajustes_pone_la_correccion_del_sht45() {
   TEST_ASSERT_EQUAL_STRING(
       "{\"calentador_instalado\":true,\"altitud_m\":0,\"co2_autocalibracion\":false,"
       "\"deposito_sensor\":false,\"sonda_sustrato\":false,\"ventilador_potencia_pct\":100,\"atomizadores_autoajuste\":true,\"atomizadores_rafaga_s\":30,\"atomizadores_reposo_s\":90,"
-      "\"correccion_humedad_pct\":-2.5,\"correccion_temperatura_c\":0.4,\"correccion_sustrato_c\":0,"
+      "\"correccion_humedad_pct\":-2.5,\"correccion_temperatura_c\":0.4,\"correccion_sustrato_c\":0,\"sonda_sustrato_en\":\"sustrato\","
       "\"salidas_activas_bajo\":[]}",
       r.cuerpo.c_str());
   TEST_ASSERT_EQUAL_DOUBLE(-2.5, ajustes.correccion_humedad_pct);
@@ -1676,7 +1685,7 @@ void test_put_ajustes_activa_el_sensor_de_nivel() {
   TEST_ASSERT_EQUAL_STRING(
       "{\"calentador_instalado\":true,\"altitud_m\":0,\"co2_autocalibracion\":false,"
       "\"deposito_sensor\":true,\"sonda_sustrato\":false,"
-    "\"ventilador_potencia_pct\":100,\"atomizadores_autoajuste\":true,\"atomizadores_rafaga_s\":30,\"atomizadores_reposo_s\":90,\"correccion_humedad_pct\":0,\"correccion_temperatura_c\":0,\"correccion_sustrato_c\":0,\"salidas_activas_bajo\":[]}",
+    "\"ventilador_potencia_pct\":100,\"atomizadores_autoajuste\":true,\"atomizadores_rafaga_s\":30,\"atomizadores_reposo_s\":90,\"correccion_humedad_pct\":0,\"correccion_temperatura_c\":0,\"correccion_sustrato_c\":0,\"sonda_sustrato_en\":\"sustrato\",\"salidas_activas_bajo\":[]}",
       r.cuerpo.c_str());
   TEST_ASSERT_TRUE(ajustes.deposito_sensor);
   TEST_ASSERT_TRUE(ultimos_ajustes_guardados.deposito_sensor);
@@ -1689,7 +1698,7 @@ void test_put_ajustes_cambia_la_potencia_del_ventilador() {
   TEST_ASSERT_EQUAL(200, r.codigo);
   TEST_ASSERT_EQUAL_STRING(
       "{\"calentador_instalado\":true,\"altitud_m\":0,\"co2_autocalibracion\":false,"
-      "\"deposito_sensor\":false,\"sonda_sustrato\":false,\"ventilador_potencia_pct\":60,\"atomizadores_autoajuste\":true,\"atomizadores_rafaga_s\":30,\"atomizadores_reposo_s\":90,\"correccion_humedad_pct\":0,\"correccion_temperatura_c\":0,\"correccion_sustrato_c\":0,\"salidas_activas_bajo\":[]}",
+      "\"deposito_sensor\":false,\"sonda_sustrato\":false,\"ventilador_potencia_pct\":60,\"atomizadores_autoajuste\":true,\"atomizadores_rafaga_s\":30,\"atomizadores_reposo_s\":90,\"correccion_humedad_pct\":0,\"correccion_temperatura_c\":0,\"correccion_sustrato_c\":0,\"sonda_sustrato_en\":\"sustrato\",\"salidas_activas_bajo\":[]}",
       r.cuerpo.c_str());
   TEST_ASSERT_EQUAL(60, ajustes.ventilador_potencia_pct);
   TEST_ASSERT_EQUAL(60, ultimos_ajustes_guardados.ventilador_potencia_pct);
@@ -1768,7 +1777,7 @@ void test_put_ajustes_activa_la_sonda_del_sustrato() {
   TEST_ASSERT_EQUAL_STRING(
       "{\"calentador_instalado\":true,\"altitud_m\":0,\"co2_autocalibracion\":false,"
       "\"deposito_sensor\":false,\"sonda_sustrato\":true,"
-    "\"ventilador_potencia_pct\":100,\"atomizadores_autoajuste\":true,\"atomizadores_rafaga_s\":30,\"atomizadores_reposo_s\":90,\"correccion_humedad_pct\":0,\"correccion_temperatura_c\":0,\"correccion_sustrato_c\":0,\"salidas_activas_bajo\":[]}",
+    "\"ventilador_potencia_pct\":100,\"atomizadores_autoajuste\":true,\"atomizadores_rafaga_s\":30,\"atomizadores_reposo_s\":90,\"correccion_humedad_pct\":0,\"correccion_temperatura_c\":0,\"correccion_sustrato_c\":0,\"sonda_sustrato_en\":\"sustrato\",\"salidas_activas_bajo\":[]}",
       r.cuerpo.c_str());
   TEST_ASSERT_TRUE(ajustes.sonda_sustrato);
   TEST_ASSERT_TRUE(ultimos_ajustes_guardados.sonda_sustrato);
@@ -2183,6 +2192,101 @@ void test_el_riego_no_entra_en_el_modo_manual() {
   p.autorizacion = "Bearer clave-de-la-caja";
   entorno.clave_actualizacion = "clave-de-la-caja";
   TEST_ASSERT_EQUAL(422, atender(p, entorno).codigo);
+}
+
+FotoAgua sonda_agua(uint8_t direccion, double valor, int puntos) {
+  FotoAgua f;
+  f.instalada = true;
+  f.direccion = direccion;
+  f.seguimiento = SeguimientoSensor(0, agua::EDAD_MAXIMA_AGUA_S);
+  f.seguimiento.lectura_valida(86400);
+  f.valor = valor;
+  f.hay_puntos = true;
+  f.puntos = puntos;
+  return f;
+}
+
+void test_estado_con_las_sondas_del_agua() {
+  JsonDocument d;
+  deserializeJson(d, pedir("GET", "/api/estado").cuerpo);
+  TEST_ASSERT_TRUE(d["sensores"]["ph"].isUnbound());
+  TEST_ASSERT_TRUE(d["sensores"]["ec"].isUnbound());
+  const std::string antes = d["actuadores"].as<std::string>();
+
+  foto.agua[0] = sonda_agua(0x63, 6.02, 3);
+  foto.agua[0].compensada = true;
+  foto.agua[0].compensacion_c = 18.44;
+  foto.agua[1] = sonda_agua(0x64, 1413.3, 0);
+  foto.agua[1].hay_puntos = false;
+  Respuesta r = pedir("GET", "/api/estado");
+  TEST_ASSERT_NOT_NULL(std::strstr(
+      r.cuerpo.c_str(),
+      "\"ph\":{\"ok\":true,\"ph\":6.02,\"edad_s\":12,\"puntos_calibracion\":3,\"compensacion_c\":18.44},"
+      "\"ec\":{\"ok\":true,\"ec_us_cm\":1413.3,\"edad_s\":12,\"puntos_calibracion\":null,"
+      "\"compensacion_c\":null}},\"control\":{"));
+
+  for (int i = 0; i < 3; i++) foto.agua[0].seguimiento.fallo(86405, CodigoFallo::SinRespuesta);
+  deserializeJson(d, pedir("GET", "/api/estado").cuerpo);
+  TEST_ASSERT_TRUE(d["sensores"]["ph"]["ph"].isNull());
+  TEST_ASSERT_TRUE(d["sensores"]["ph"]["compensacion_c"].isNull());
+  TEST_ASSERT_EQUAL(1, d["fallos"].size());
+  TEST_ASSERT_EQUAL_STRING("ph", d["fallos"][0]["sensor"].as<const char*>());
+  TEST_ASSERT_EQUAL_STRING("El sensor de pH no responde en 0x63",
+                           d["fallos"][0]["mensaje"].as<const char*>());
+  // Ningún actuador las mira.
+  TEST_ASSERT_EQUAL_STRING(antes.c_str(), d["actuadores"].as<std::string>().c_str());
+}
+
+Respuesta post_agua(const char* cuerpo, const char* autorizacion = "Bearer clave-de-la-caja") {
+  Peticion p;
+  p.metodo = "POST";
+  p.ruta = "/api/calibracion/agua";
+  p.tiene_tipo_contenido = true;
+  p.tipo_contenido = "application/json";
+  p.cuerpo = cuerpo;
+  p.longitud_cuerpo = p.cuerpo.size();
+  if (autorizacion != nullptr) {
+    p.tiene_autorizacion = true;
+    p.autorizacion = autorizacion;
+  }
+  return atender(p, entorno);
+}
+
+void test_calibrar_las_sondas_del_agua() {
+  const char* MEDIO = "{\"sonda\":\"ph\",\"punto\":\"medio\"}";
+  const char* BAJO = "{\"sonda\":\"ph\",\"punto\":\"bajo\",\"valor\":4.01}";
+  TEST_ASSERT_EQUAL_STRING("{\"ph\":null,\"ec\":null}",
+                           pedir("GET", "/api/calibracion/agua").cuerpo.c_str());
+  // Siempre con la contraseña, y antes de mirar el cuerpo.
+  espera_error(post_agua("nada", nullptr), 401, "no_autorizado");
+  espera_error(post_agua(MEDIO, "Bearer otra"), 401, "no_autorizado");
+  espera_error(post_agua("{\"sonda\":\"ph\"}"), 422, "calibracion_invalida");
+  espera_error(post_agua(MEDIO), 409, "no_instalado");
+
+  foto.agua[0] = sonda_agua(0x63, 6.5, 0);
+  espera_error(post_agua(BAJO), 409, "falta_punto_medio");
+  agua_preparada = false;
+  espera_error(post_agua(MEDIO), 409, "no_preparado");
+  agua_preparada = true;
+  TEST_ASSERT_EQUAL(0, calibraciones_agua.size());
+
+  Respuesta r = post_agua(MEDIO);
+  TEST_ASSERT_EQUAL(202, r.codigo);
+  TEST_ASSERT_EQUAL(1, calibraciones_agua.size());
+  foto.agua[0].calibrando = true;
+  espera_error(post_agua(MEDIO), 409, "no_preparado");
+  foto.agua[0].calibrando = false;
+  foto.agua[0].puntos = 1;
+  foto.agua[0].resultado = ResultadoCalibracionAgua::Hecha;
+  TEST_ASSERT_EQUAL_STRING("{\"ph\":{\"puntos\":1,\"en_curso\":false,\"ultima\":{\"punto\":\"medio\","
+                           "\"resultado\":\"hecha\"}},\"ec\":null}",
+                           pedir("GET", "/api/calibracion/agua").cuerpo.c_str());
+  TEST_ASSERT_EQUAL(202, post_agua(BAJO).codigo);
+  TEST_ASSERT_DOUBLE_WITHIN(1e-5, 4.01, calibraciones_agua[1].valor);
+
+  entorno.clave_actualizacion.clear();
+  espera_error(post_agua(MEDIO), 403, "calibracion_protegida");
+  espera_error(pedir("DELETE", "/api/calibracion/agua"), 405, "metodo_no_permitido");
 }
 
 void test_put_ajustes_pone_la_correccion_de_la_sonda_del_sustrato() {
@@ -3679,6 +3783,8 @@ int main(int, char**) {
   RUN_TEST(test_estado_con_el_sensor_de_luz);
   RUN_TEST(test_estado_con_las_sondas_de_suelo);
   RUN_TEST(test_calibrar_las_sondas_de_suelo);
+  RUN_TEST(test_estado_con_las_sondas_del_agua);
+  RUN_TEST(test_calibrar_las_sondas_del_agua);
   RUN_TEST(test_quitar_el_bloqueo_del_riego);
   RUN_TEST(test_probar_el_riego_con_sus_salvaguardas);
   RUN_TEST(test_probar_el_deshumidificador);

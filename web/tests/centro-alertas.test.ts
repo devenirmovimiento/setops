@@ -122,7 +122,7 @@ function estadoBueno(cambios: Partial<EstadoEstacion["control"]> = {}): EstadoEs
 
 // Sin espera para agrupar los avisos: eso tiene sus tests (avisos-agrupados.test.ts).
 function motorCon(opciones: ConstructorParameters<typeof MotorAlertas>[0] = {}) {
-  return new MotorAlertas({ db, ahora: () => reloj, env: {}, mantenimiento: { filtro_h: null, discos_h: null, calibracion_dias: null, limpieza_dias: null }, ...opciones, config: { agruparMs: 0, ...opciones.config } });
+  return new MotorAlertas({ db, ahora: () => reloj, env: {}, mantenimiento: { filtro_h: null, discos_h: null, calibracion_dias: null, sondas_agua_dias: null, limpieza_dias: null }, ...opciones, config: { agruparMs: 0, ...opciones.config } });
 }
 
 /** Una vuelta del recolector: pasan `ms`, la estación responde `estado` (o no responde si es `null`). */
@@ -466,7 +466,7 @@ describe("acciones del centro", () => {
 
   it("un aviso de mantenimiento entra en el centro, con «Crear tarea» y «Apuntarlo», que lo resuelve", async () => {
     // La limpieza vence a los 30 días del alta.
-    const motor = motorCon({ mantenimiento: { filtro_h: null, discos_h: null, calibracion_dias: null, limpieza_dias: 30 } });
+    const motor = motorCon({ mantenimiento: { filtro_h: null, discos_h: null, calibracion_dias: null, sondas_agua_dias: null, limpieza_dias: 30 } });
     // El alta se guarda con la hora real: se fija en INICIO para que la cuenta no dependa del día.
     db.prepare("UPDATE estaciones SET creada_en = ? WHERE id = ?").run(new Date(INICIO).toISOString(), estacion.id);
     reloj += 40 * 24 * HORA;
@@ -490,7 +490,7 @@ describe("acciones del centro", () => {
 
   it("el aviso de «Ahora» lo apunta con «Hecho hoy» y, con su alerta pospuesta, no avisa hasta que vence el plazo", async () => {
     const { AvisosMantenimiento } = await import("../src/app/componentes/seccion-mantenimiento");
-    const motor = motorCon({ mantenimiento: { filtro_h: null, discos_h: null, calibracion_dias: null, limpieza_dias: 30 } });
+    const motor = motorCon({ mantenimiento: { filtro_h: null, discos_h: null, calibracion_dias: null, sondas_agua_dias: null, limpieza_dias: 30 } });
     reloj += 40 * 24 * HORA;
     await vuelta(motor, estadoBueno());
     const [alerta] = centroAlertas(s(), db).pendientes;
