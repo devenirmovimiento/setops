@@ -23,6 +23,9 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
   condensación, a 2 °C del punto de rocío; `frio` en `/api/v1`, entidad nueva en Home Assistant y escenario
   `exterior-caluroso` en el simulador. Con un firmware anterior solo se pierde esa salida. Sin probar aún
   con un aparato real. Tamaño: 1355399 bytes de 1966080 (68,9 %).
+- (web) **Una caja recién dada de alta ya no sale como si le faltaran lecturas.** Con lecturas más
+  nuevas que el periodo elegido, «Gráficas» las dibujaba por horas y avisaba de que la retención había
+  borrado parte, y el CSV del histórico se llamaba «-incompleto». No faltaba nada.
 - (firmware 0.39.0 y web) **Deshumidificador, para cuando ventilar no basta.** Una salida nueva de función
   «Secado», una por caja y siempre todo o nada, que seca al pasar de la humedad máxima de las consignas y
   para una banda por debajo. Se elige entre ventilar primero y secar si no baja (de fábrica), solo secar o
