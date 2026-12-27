@@ -773,8 +773,8 @@ lleva en `diagnostico.arranques`.
   (`1;<contador>;<n>,<motivo>,<duración o ->;…`, menos de 1 KiB). Si no se puede leer
   —corrupto o de otro formato— el registro empieza vacío y el contador desde cero.
 - Clave `uptime_s`: el último `uptime_s` guardado del arranque en curso. **Se escribe al
-  arrancar (0), una vez por hora en marcha normal y antes de un reinicio pedido**
-  (actualización por WiFi, cambio de configuración en el portal); nada más, para no gastar
+  arrancar (0, si no lo era ya), una vez por hora en marcha normal y antes de un reinicio
+  pedido** (actualización por WiFi, cambio de configuración en el portal); nada más, para no gastar
   la flash: unas 8 800 escrituras de 4 bytes al año, repartidas por la NVS.
 - Al arrancar, la placa cierra el arranque anterior con ese último `uptime_s` y escribe el
   registro una vez. Por eso la duración es **un mínimo**: un corte de luz o un perro

@@ -100,6 +100,7 @@ bool guardar_nombre(const std::string& nombre);
 
 // Credenciales guardadas en el portal. false si no hay.
 bool leer_wifi(String& ssid, String& clave);
+// No escribe lo que ya está guardado igual.
 bool guardar_wifi(const String& ssid, const String& clave);
 
 // Ajustes guardados; los de fábrica si no hay o no valen. La primera vez que se leen
@@ -147,8 +148,8 @@ setops::RegistroArranques leer_registro();
 bool guardar_registro(const setops::RegistroArranques& registro);
 
 // Último uptime_s guardado del arranque en curso: con él se cierra en el siguiente. Se
-// escribe al arrancar (0), una vez por hora y antes de un reinicio pedido; nada más, para
-// no gastar la flash. false si no hay ninguno.
+// escribe al arrancar (0, si no lo era ya), una vez por hora y antes de un reinicio pedido;
+// nada más, para no gastar la flash. false si no hay ninguno.
 bool leer_uptime(uint32_t& uptime_s);
 bool guardar_uptime(uint32_t uptime_s);
 
