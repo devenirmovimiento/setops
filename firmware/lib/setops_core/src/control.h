@@ -8,6 +8,7 @@
 #include <string>
 
 #include "autoajuste.h"
+#include "co2.h"
 #include "consignas.h"
 #include "estado.h"
 #include "frio.h"
@@ -237,6 +238,8 @@ struct EntradasControl {
   double humedad_pct = 0;
   bool scd40_ok = false;
   int co2_ppm = 0;
+  // Ajuste `co2_autocalibracion`: solo lo mira la válvula de CO2.
+  bool co2_autocalibracion = false;
   bool calentador_instalado = true;
   // Los atomizadores y el ventilador de siempre, y el SCD40, que la caja puede no llevar
   // (composicion.h). Una salida no instalada no enciende nunca, ni por una prueba ni a mano
@@ -390,6 +393,16 @@ class LazoControl {
   }
   void desbloquear_riego() { riego_.desbloquear(); }
   const BombaRiego& riego() const { return riego_; }
+  // La válvula de CO2, igual.
+  void restaurar_co2(const Co2Guardado& guardado, uint32_t ahora_s) {
+    co2_.restaurar(guardado, ahora_s);
+  }
+  void desbloquear_co2() { co2_.desbloquear(); }
+  // No se ha podido guardar co2().guardado(): la cierra en la decisión en curso y la bloquea.
+  void co2_no_guardado(uint32_t ahora_s);
+  const DosificadorCo2& co2() const { return co2_; }
+  // Se está extrayendo, renovando o a punto: la válvula de CO2 no abre.
+  bool ventilando() const { return ventilando_; }
   // Lo aprendido por el autoajuste de la ráfaga (el grupo `autoajuste` de /api/estado).
   const AutoajusteRafaga& autoajuste() const { return autoajuste_; }
 
@@ -429,6 +442,9 @@ class LazoControl {
   // El compresor del frío, arrancado por el lazo, no ha cumplido su mínimo encendido.
   bool frio_en_minimo(uint32_t ahora_s) const;
   void decidir_riego(const EntradasControl& entradas, const char* motivo_parada);
+  // Después del ventilador y de la luz: mira si se extrae y si está encendida.
+  void decidir_co2(const EntradasControl& entradas, const Consignas& consignas,
+                   const char* motivo_parada);
 
   GuardaTiempo guarda_atomizador_a_;
   GuardaTiempo guarda_atomizador_b_;
@@ -471,6 +487,8 @@ class LazoControl {
   uint32_t recirculacion_desde_s_ = 0;
   BombaRellenado bomba_;
   BombaRiego riego_;
+  DosificadorCo2 co2_;
+  bool ventilando_ = false;
   SalidasControl salidas_;
 };
 

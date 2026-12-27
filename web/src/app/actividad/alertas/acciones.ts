@@ -63,7 +63,7 @@ export async function posponer(datos: FormData): Promise<void> {
   }
   const alerta = posponerAlerta(id(datos), plazo.hasta, { silenciar: datos.get("silenciar") === "1", ahora_s });
   if (!alerta) {
-    await ponerAviso({ texto: "No se ha pospuesto: esa alerta ya está resuelta.", error: true });
+    await ponerAviso({ texto: "No se ha pospuesto: esa alerta ya está resuelta o no se puede posponer.", error: true });
   } else {
     const canal =
       alerta.gravedad === "grave" && alerta.silenciada !== 1 && motorAlertas().canales().length > 0

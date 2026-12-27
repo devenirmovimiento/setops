@@ -49,6 +49,12 @@
 // el bloqueo. Tope diario del riego (`riego_tope`, aviso, sin espera): hoy no cabe otra dosis; se
 // resuelve sola al cambiar de día. Las dos salen de `fallos`, con el sensor `riego`.
 //
+// CO₂ para plantas (en una caja con válvula de CO₂; salen de `fallos`, con el id de la válvula):
+// bloqueada (`co2_bloqueado`, grave) y en su tope diario (`co2_tope`, aviso), como las del riego. Y
+// `co2_peligroso` (grave, sin espera): la caja ha pasado de 2000 ppm y el gas puede estar llenando la
+// habitación. Es la única que no se puede apagar con una variable, ni callar, ni posponer, y salta
+// también en pausa de mantenimiento y fuera de servicio.
+//
 // Luz medida (avisos; solo en las cajas con sensor de luz, src/lib/luz-medida.ts): con una luz
 // encendida según la placa no se mide luz (`luz_no_medida`: foco fundido, cable, relé), o con
 // todas apagadas se mide (`luz_inesperada`: relé pegado, luz de fuera). Cada una solo da
@@ -82,6 +88,7 @@
 import { IDS_SONDAS_SUELO, esSondaSuelo } from "./api-estacion/suelo";
 import type { DatabaseSync } from "node:sqlite";
 import {
+  CODIGO_CO2_PELIGROSO,
   CODIGO_SIN_AGUA,
   CODIGO_SIN_EFECTO,
   CODIGO_SIN_FLOTADOR,
@@ -89,7 +96,9 @@ import {
   humedadSueloMedida,
   ORIGEN_HORA,
   ORIGEN_HUMEDAD_MAXIMA,
+  CODIGO_SIN_SENSOR,
   CODIGO_SIN_SONDA,
+  MOTIVO_LECTURA_DUDOSA,
   MOTIVO_TOPE_DIARIO,
   ORIGEN_BANDEJA,
   ORIGEN_RELLENADO,
@@ -105,7 +114,7 @@ import {
   type FuncionSalida,
 } from "./api-estacion/tipos";
 import { salidasInstaladas } from "./api-estacion/salidas";
-import { regula } from "./api-estacion/consignas";
+import { minimoCo2, regula } from "./api-estacion/consignas";
 import { funcionDe } from "./api-estacion/composicion";
 import { reglasCalladas } from "./alertas-calladas";
 import { sqlFraccionAnadidas, tieneSalidasAnadidas } from "./historico";
@@ -145,6 +154,7 @@ import type { Conexion, EstadoVivo } from "./recolector";
 import { anotarSucesoWeb } from "./sucesos-web";
 import { revisarAntesDeRearmar, textoCausaBloqueo } from "./api-estacion/rellenado";
 import { revisarAntesDeDesbloquear, textoCausaRiego } from "./api-estacion/riego";
+import { CO2_PELIGRO_PPM, revisarAntesDeDesbloquearCo2, textoCausaCo2 } from "./api-estacion/co2";
 
 export type ReglaAlerta =
   | "desconectada"
@@ -163,6 +173,9 @@ export type ReglaAlerta =
   | "bomba_bloqueada"
   | "riego_bloqueado"
   | "riego_tope"
+  | "co2_bloqueado"
+  | "co2_tope"
+  | "co2_peligroso"
   | "sin_hora"
   | "luz_cortada"
   | "luz_no_medida"
@@ -239,6 +252,8 @@ export interface ConfiguracionAlertas {
   bombaMs: number | null;
   /** Espera del riego bloqueado y de su tope diario. `null` = las dos reglas apagadas. */
   riegoMs: number | null;
+  /** Espera de la válvula de CO₂ bloqueada y de su tope diario. `null` = las dos reglas apagadas (`co2_peligroso` no se apaga). */
+  co2ValvulaMs: number | null;
   /** Espera de la estación sin hora con luces montadas. `null` = regla apagada. */
   sinHoraMs: number | null;
   /** Espera de la luz apagada por temperatura alta. `null` = regla apagada. */
@@ -276,6 +291,7 @@ export const ALERTAS_POR_DEFECTO: ConfiguracionAlertas = {
   bombaMs: 0,
   // Ni el riego bloqueado; y del tope conviene enterarse el mismo día.
   riegoMs: 0,
+  co2ValvulaMs: 0,
   // La web pone la hora en el sondeo siguiente al reinicio: si en 15 min no lo ha conseguido, algo falla.
   sinHoraMs: 15 * 60_000,
   // Un corte corto lo arregla la propia caja al ventilar: se avisa del que dura.
@@ -392,6 +408,7 @@ export function configuracionAlertas(env: Entorno = process.env): { config: Conf
     sustratoC: numeroDe(env, "SETOPS_ALERTA_SUSTRATO_C", d.sustratoC, avisos, { minimo: 1 })!,
     bombaMs: min("SETOPS_ALERTA_BOMBA_MIN", d.bombaMs),
     riegoMs: min("SETOPS_ALERTA_RIEGO_MIN", d.riegoMs),
+    co2ValvulaMs: min("SETOPS_ALERTA_CO2_VALVULA_MIN", d.co2ValvulaMs),
     sinHoraMs: min("SETOPS_ALERTA_SIN_HORA_MIN", d.sinHoraMs),
     luzCortadaMs: min("SETOPS_ALERTA_LUZ_CORTADA_MIN", d.luzCortadaMs),
     luzMedidaMs: min("SETOPS_ALERTA_LUZ_MEDIDA_MIN", d.luzMedidaMs),
@@ -545,6 +562,8 @@ export function porQueTiempoMaximo(funcion: FuncionSalida | null): string {
       return "enfría sin parar y la temperatura no baja de su máximo; mira que eche fuera su calor y que la caja cierre bien";
     case "riego":
       return "el riego no para a su tiempo; revisa la bomba y lo que la conmuta";
+    case "co2":
+      return "la válvula no cierra a su tiempo; cierra la botella y revisa la válvula y lo que la conmuta";
     default:
       return "no consigue llegar a la consigna";
   }
@@ -702,6 +721,12 @@ export class MotorAlertas {
       case "riego_bloqueado":
       case "riego_tope":
         return c.riegoMs;
+      case "co2_bloqueado":
+      case "co2_tope":
+        return c.co2ValvulaMs;
+      // El gas puede estar saliendo a la habitación: siempre activa y sin espera.
+      case "co2_peligroso":
+        return 0;
       case "sin_hora":
         return c.sinHoraMs;
       case "luz_cortada":
@@ -989,6 +1014,9 @@ export class MotorAlertas {
         if (fuera && (f.codigo === CODIGO_SIN_EFECTO || f.codigo === CODIGO_SIN_AGUA || f.codigo === CODIGO_SIN_FLOTADOR)) continue;
         // La sonda del sustrato, el sensor de luz y las sondas de suelo solo informan: que fallen no deja la caja sin
         // control. Un máximo que no baja ventilando tampoco es una avería: es que el aire de fuera no ayuda.
+        // De la válvula de CO₂, aquí solo la medida que le falta; el bloqueo, el tope y el peligro, abajo.
+        const deCo2 = estado.actuadores[f.sensor]?.funcion === "co2";
+        if (deCo2 && (fuera || (f.codigo !== CODIGO_SIN_SENSOR && f.codigo !== MOTIVO_LECTURA_DUDOSA))) continue;
         const deSustrato = f.sensor === ORIGEN_SUSTRATO;
         const deLuz = f.sensor === ORIGEN_BH1750;
         const deSuelo = esSondaSuelo(f.sensor);
@@ -1002,7 +1030,7 @@ export class MotorAlertas {
         condiciones.push({
           regla: "fallo_sensor",
           clave: f.sensor,
-          gravedad: deSustrato || deLuz || deSuelo || deMaximo || deRiego || deSecado || deFrio ? "aviso" : "grave",
+          gravedad: deSustrato || deLuz || deSuelo || deMaximo || deRiego || deSecado || deFrio || deCo2 ? "aviso" : "grave",
           titulo:
             deSustrato
               ? "fallo de la sonda del sustrato"
@@ -1014,6 +1042,8 @@ export class MotorAlertas {
               ? "riego por humedad sin su sonda"
               : f.sensor === ORIGEN_BANDEJA
               ? "agua en la bandeja del riego"
+              : deCo2
+              ? "no se dosifica CO₂: su medida no vale"
               : deSecado
               ? `${nombreOrigenFallo(f.sensor).toLowerCase()} no consigue bajar la humedad`
               : deFrio
@@ -1036,10 +1066,10 @@ export class MotorAlertas {
       }
     }
 
-    // La bomba de rellenado bloqueada, el riego bloqueado o en su tope, la caja sin hora con algo
+    // La bomba de rellenado bloqueada, el riego y la válvula de CO₂ bloqueados o en su tope, la caja sin hora con algo
     // por horario y la luz cortada por temperatura: salen de `fallos`.
     // Fuera de servicio no avisan (ni bombea ni alumbra) y lo activo se resuelve.
-    for (const regla of ["bomba_bloqueada", "riego_bloqueado", "riego_tope", "sin_hora", "luz_cortada"] as const) {
+    for (const regla of ["bomba_bloqueada", "riego_bloqueado", "riego_tope", "co2_bloqueado", "co2_tope", "sin_hora", "luz_cortada"] as const) {
       if (apagada(regla) || !hayDatos) continue;
       evaluadas.add(regla);
       if (fuera) continue;
@@ -1083,6 +1113,33 @@ export class MotorAlertas {
             desde: ahora - Math.max(0, estado.uptime_s - f.desde_s) * 1000,
           });
         }
+        const deValvulaCo2 = estado.actuadores[f.sensor]?.funcion === "co2";
+        if (regla === "co2_bloqueado" && deValvulaCo2 && f.codigo === CODIGO_SIN_EFECTO) {
+          const causa = estado.co2?.causa ?? null;
+          condiciones.push({
+            regla,
+            clave: "",
+            gravedad: "grave",
+            titulo: "válvula de CO₂ bloqueada",
+            mensaje:
+              `La válvula de CO₂ está bloqueada y no se abrirá hasta que quites el bloqueo en «Mantenimiento»: ${causa ? textoCausaCo2(causa) : f.mensaje}. ` +
+              revisarAntesDeDesbloquearCo2(causa).replace(/\.$/, ""),
+            desde: ahora - Math.max(0, estado.uptime_s - f.desde_s) * 1000,
+          });
+        }
+        if (regla === "co2_tope" && deValvulaCo2 && f.codigo === MOTIVO_TOPE_DIARIO) {
+          const c = estado.co2;
+          condiciones.push({
+            regla,
+            clave: "",
+            gravedad: "aviso",
+            titulo: "CO₂ en su tope diario",
+            mensaje:
+              `La válvula de CO₂ ha llegado a su tope de hoy${c ? ` (${duracion(c.segundos_hoy * 1000)} de ${duracion(c.max_dia_s * 1000)})` : ""} y no se abre hasta mañana. ` +
+              "Si pasa a menudo, mira que la caja cierre bien y busca fugas de gas",
+            desde: ahora - Math.max(0, estado.uptime_s - f.desde_s) * 1000,
+          });
+        }
         if (regla === "luz_cortada" && esFalloDeCorteDeLuz(f)) {
           const corte = vivo?.funciones?.luz.corte_c;
           const t = estado.control.temperatura_c;
@@ -1098,10 +1155,12 @@ export class MotorAlertas {
           });
         }
         if (regla === "sin_hora" && f.sensor === ORIGEN_HORA) {
-          // Lo que va por hora en esta caja: sus luces y, si riega por horario, el riego.
+          // Lo que va por hora en esta caja: sus luces, el riego por horario y el CO₂, que va con la luz.
           const conLuz = salidasInstaladas(estado).some((s) => s.funcion === "luz");
           const conRiego = estado.riego?.modo === "horario";
-          const parado = conRiego ? (conLuz ? "luz apagada y sin riego" : "sin riego") : "luz apagada";
+          const conCo2 = estado.co2 !== undefined && minimoCo2(vivo?.consignas) !== null;
+          const partes = [conLuz || (!conRiego && !conCo2) ? "luz apagada" : "", conRiego ? "sin riego" : "", conCo2 ? "sin dosificar CO₂" : ""].filter(Boolean);
+          const parado = partes.length > 1 ? `${partes.slice(0, -1).join(", ")} y ${partes.at(-1)}` : partes[0];
           condiciones.push({
             regla,
             clave: "",
@@ -1113,6 +1172,26 @@ export class MotorAlertas {
             desde: ahora - estado.uptime_s * 1000,
           });
         }
+      }
+    }
+
+    // Demasiado CO₂ en una caja con válvula: puede estar llenando la habitación. No la apaga ninguna
+    // variable, no se calla ni se pospone, y vale también en pausa y fuera de servicio.
+    if (hayDatos) {
+      evaluadas.add("co2_peligroso");
+      for (const f of estado.fallos) {
+        if (f.codigo !== CODIGO_CO2_PELIGROSO) continue;
+        const ppm = estado.control.co2_ppm;
+        condiciones.push({
+          regla: "co2_peligroso",
+          clave: "",
+          gravedad: "grave",
+          titulo: "demasiado CO₂: ventila la habitación",
+          mensaje:
+            `El CO₂ de la caja ha pasado de ${n(CO2_PELIGRO_PPM, 0)} ppm${ppm !== null ? ` (ahora ${n(ppm, 0)} ppm)` : ""}: ventila la habitación, cierra la botella y sal si te mareas. ` +
+            "El CO₂ es un gas asfixiante y no huele, y el sensor de la caja no mide el aire que respiras",
+          desde: ahora - Math.max(0, estado.uptime_s - f.desde_s) * 1000,
+        });
       }
     }
 
@@ -1403,22 +1482,27 @@ export class MotorAlertas {
     const db = this.db();
     const ahora_s = Math.floor(ahora / 1000);
 
-    if (this.config.repetirMs !== null) {
-      const viejas = db
-        .prepare(
-          `SELECT id FROM alertas
-            WHERE estado = 'activa' AND aviso_pendiente IS NULL AND notificada_en IS NOT NULL AND notificada_en <= ?
-              -- Pospuesta y silenciada: el recordatorio espera a que venza el plazo.
-              AND NOT (silenciada = 1 AND pospuesta_hasta IS NOT NULL AND pospuesta_hasta > ?)`,
-        )
-        .all(Math.floor((ahora - this.config.repetirMs) / 1000), ahora_s) as { id: number }[];
-      for (const { id } of viejas) {
-        db.prepare(
-          `UPDATE alertas SET aviso_pendiente = 'recordatorio', aviso_desde = ?, canales_hechos = NULL,
-                              mensaje = COALESCE(?, mensaje)
-            WHERE id = ?`,
-        ).run(ahora_s, this.mensajes.get(id) ?? null, id);
-      }
+    // `co2_peligroso` se recuerda aunque los recordatorios estén apagados, y cada 6 h como mucho.
+    const cadaPeligro = Math.min(this.config.repetirMs ?? Infinity, ALERTAS_POR_DEFECTO.repetirMs!);
+    const viejas = db
+      .prepare(
+        `SELECT id FROM alertas
+          WHERE estado = 'activa' AND aviso_pendiente IS NULL AND notificada_en IS NOT NULL
+            AND notificada_en <= CASE regla WHEN 'co2_peligroso' THEN ? ELSE ? END
+            -- Pospuesta y silenciada: el recordatorio espera a que venza el plazo.
+            AND NOT (silenciada = 1 AND pospuesta_hasta IS NOT NULL AND pospuesta_hasta > ?)`,
+      )
+      .all(
+        Math.floor((ahora - cadaPeligro) / 1000),
+        this.config.repetirMs === null ? -1 : Math.floor((ahora - this.config.repetirMs) / 1000),
+        ahora_s,
+      ) as { id: number }[];
+    for (const { id } of viejas) {
+      db.prepare(
+        `UPDATE alertas SET aviso_pendiente = 'recordatorio', aviso_desde = ?, canales_hechos = NULL,
+                            mensaje = COALESCE(?, mensaje)
+          WHERE id = ?`,
+      ).run(ahora_s, this.mensajes.get(id) ?? null, id);
     }
     // Pospuesta mientras su recordatorio esperaba a salir: se retira, y vuelve al vencer el plazo.
     db.prepare(

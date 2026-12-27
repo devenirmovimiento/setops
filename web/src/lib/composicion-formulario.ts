@@ -358,6 +358,15 @@ export function valoresConRiego(v: ValoresCompletos): boolean {
   return v.salidas.some((s) => s.funcion === "riego" && s.instalada && !s.quitar) || (v.nueva.id.trim() !== "" && v.nueva.funcion === "riego");
 }
 
+/**
+ * El cambio monta una válvula de CO₂ que no estaba montada (nueva, o una que estaba sin instalar):
+ * hay que aceptar su aviso de seguridad.
+ */
+export function montaCo2(antes: Pick<ModeloComposicion, "salidas">, despues: Pick<ModeloComposicion, "salidas">): boolean {
+  const lleva = (m: Pick<ModeloComposicion, "salidas">) => m.salidas.some((s) => s.funcion === "co2" && s.instalada);
+  return lleva(despues) && !lleva(antes);
+}
+
 /** Lo que la web guarda de cada salida que queda: su carga y la pieza de su conmutador. */
 export interface PiezaDelFormulario {
   elemento: string;

@@ -10,6 +10,20 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
 
 ## Sin publicar
 
+- (firmware 0.41.0 y web) **CO₂ para plantas, con techo fijo y cortes de seguridad.** Una salida nueva de
+  función «CO₂», una por caja, para la electroválvula normalmente cerrada de una botella con regulador. Por
+  debajo del «CO₂ mínimo» de las consignas (nuevo y opcional, de 600 a 1200 ppm, a 200 del máximo como poco)
+  da pulsos cortos y espera a que el sensor lo note. El CO₂ es un gas asfixiante, así que los límites son
+  fijos: 10 s por pulso, 2 min entre dos, 30 min de válvula abierta al día y nada por encima de 1500 ppm,
+  donde además ventila. Solo dosifica con la luz encendida según su horario y sin ventilar; se queda cerrada
+  sin sensor, con una lectura dudosa, sin hora, en pausa, fuera de servicio y al arrancar, y se bloquea hasta
+  que una persona lo quite, con la contraseña de actualización, si 5 pulsos no suben el CO₂. Pide extracción
+  instalada, no tiene modo manual y su prueba dura 2 s como mucho. La web hace aceptar un aviso de seguridad
+  al activarlo, enseña los límites en «Luz, aire y bomba», explica en «Ahora» por qué está cerrada, estima el
+  gas gastado, la añade en el configurador y avisa del bloqueo, del tope del día y, sin poder callarlo, de más
+  de 2000 ppm en la caja («ventila la habitación»); `valvula_co2` en `/api/v1`, entidades nuevas en Home
+  Assistant y escenarios `enriquecer-co2`, `botella-vacia` y `fuga-co2` en el simulador. Con un firmware
+  anterior solo se pierde esa salida. Sin probar aún con gas. Tamaño: 1370395 bytes de 1966080 (69,7 %).
 - (web) **El catálogo de componentes carga sin error.** Con la web compilada, la sección «Estado de una
   estación» daba el error #418 de React y el navegador tenía que volver a pintar la página.
 - (firmware 0.40.0 y web) **Aparato de frío, con protección de compresor.** Una salida nueva de función

@@ -43,6 +43,17 @@
   por una salvaguarda; nunca va a la vez que un calentador; no enfría a 8 °C o menos, diga lo que diga la
   consigna; se apaga con el SHT45 caído, en pausa y fuera de servicio; deja de insistir si no baja la
   temperatura, y no entra en el modo manual.
+  El CO₂ para plantas (función `co2`, aprobada por el usuario el 2026-12-23) es un actuador con riesgo
+  propio: el gas asfixia, no huele y el sensor de la caja no mide la habitación. La electroválvula,
+  normalmente cerrada, da pulsos de 10 s como mucho, con 2 min de pausa como poco y 30 min de válvula
+  abierta al día como mucho, pruebas incluidas. El CO₂ mínimo va de 600 a 1200 ppm y al menos 200 ppm por
+  debajo del máximo; por encima de 1500 ppm no abre nunca y la extracción ventila; sin extracción
+  instalada no se admite. Se queda cerrada sin SCD4x, con su lectura caída o dudosa, con la luz apagada,
+  sin hora válida, mientras se extrae o se renueva, en pausa, fuera de servicio y al arrancar; se bloquea,
+  también tras un reinicio, si 5 pulsos seguidos no suben el CO₂, y solo lo quita una persona con la
+  contraseña de actualización; su prueba dura 2 s como mucho y no entra en el modo manual. La web exige
+  aceptar el aviso de seguridad al activarlo, y su alerta de más de 2000 ppm ni se apaga ni se calla.
+  Esos límites son fijos en el código: no los amplíes ni los hagas configurables por encima.
 - La web es local y sin cuenta: nada de servicios en la nube. Su única salida a internet es
   la comprobación diaria de versiones en la API pública de GitHub (apagable con
   `SETOPS_BUSCAR_VERSIONES=no`) y la descarga del firmware de una release cuando la persona

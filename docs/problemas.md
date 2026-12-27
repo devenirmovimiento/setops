@@ -25,6 +25,7 @@ curl http://setops-caja1.local/api/estado
 - [Un actuador sale como sin efecto](#un-actuador-sale-como-sin-efecto)
 - [El deshumidificador no baja la humedad](#el-deshumidificador-no-baja-la-humedad)
 - [El aparato de frío no baja la temperatura](#el-aparato-de-frío-no-baja-la-temperatura)
+- [La válvula de dióxido de carbono está bloqueada o no dosifica](#la-válvula-de-dióxido-de-carbono-está-bloqueada-o-no-dosifica)
 - [El riego está bloqueado o no riega](#el-riego-está-bloqueado-o-no-riega)
 - [El sensor de dióxido de carbono marca valores raros](#el-sensor-de-dióxido-de-carbono-marca-valores-raros)
 - [La estación se reinicia sola](#la-estación-se-reinicia-sola)
@@ -286,6 +287,30 @@ caja está a menos de 2 °C de su punto de rocío.
 
 Origen: [api.md](api.md) («Aparato de frío», en «Comportamiento ante fallos») y
 [hardware.md](hardware.md) («Aparato de frío»).
+
+## La válvula de dióxido de carbono está bloqueada o no dosifica
+
+**Síntoma.** La alerta «válvula de CO₂ bloqueada», «demasiado CO₂: ventila la habitación», o el CO₂ pasa por
+debajo de su mínimo y la válvula no abre. «Ahora» dice el motivo en su fila.
+
+**Con la alerta de demasiado CO₂, primero la habitación**: ábrela, sal si te mareas y, ya ventilada, cierra la
+botella. La caja ha pasado de 2000 ppm: o el regulador da demasiado caudal, o la electroválvula no cierra. La
+alerta se va sola al bajar de 1900 ppm.
+
+| Qué dice | Causa probable | Qué hacer |
+|---|---|---|
+| Bloqueada: cinco pulsos sin que suba el CO₂ | La botella vacía o cerrada, la aguja muy cerrada, el tubo suelto o una fuga hacia la habitación | Ventila, cierra la botella y busca la fuga con agua jabonosa. Después, «Quitar el bloqueo» en «Mantenimiento», con la contraseña de actualización |
+| Bloqueada: la placa no puede leer o guardar lo dosificado | Su memoria está dañada o se quedó a medias | Quita el bloqueo; si vuelve, no uses la válvula con esa placa |
+| Tope del día alcanzado | La caja pierde el gas o el caudal es corto | Mira que cierre bien. Vuelve sola al día siguiente |
+| Las consignas no ponen CO₂ mínimo | Sin él no abre nunca | Ponlo en «Consignas», aceptando el aviso |
+| La luz está apagada | Sin luz las plantas no gastan CO₂ | Es lo normal; si no, revisa el horario |
+| La placa no tiene hora | No sabe si toca luz ni qué día es | La pone la web en unos segundos |
+| Mientras se ventila | El gas se iría fuera | Espera; si ventila siempre, baja la renovación o sube el CO₂ máximo |
+| Falta la extracción | El ventilador está en modo manual | Devuélvelo a automático |
+| La lectura no es de fiar | La autocalibración está activada, o el sensor da menos de 200 ppm | Apágala en «Ajustes de la instalación» y calibra el sensor |
+
+Origen: [api.md](api.md) («CO₂ para plantas», en «Comportamiento ante fallos») y
+[hardware.md](hardware.md) («CO₂ para plantas»).
 
 ## El riego está bloqueado o no riega
 

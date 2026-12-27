@@ -52,6 +52,8 @@ const char* const CLAVE_RELLENADO = "rell_bloq";
 const char* const CLAVE_CALIBRACION_SUELO = "suelo_cal";
 // El bloqueo del riego, lo gastado hoy y el último. Clave propia: un firmware anterior no la lee.
 const char* const CLAVE_RIEGO = "riego";
+// El bloqueo de la válvula de CO2 y lo que lleva abierta hoy. Clave propia, igual.
+const char* const CLAVE_CO2 = "co2";
 
 // La polaridad con la que se compiló este binario (config.h y el entorno
 // esp32dev-reles): solo vale mientras la placa no tenga ninguna guardada.
@@ -282,6 +284,17 @@ setops::RiegoGuardado leer_riego() {
 
 bool guardar_riego(const setops::RiegoGuardado& guardado) {
   return poner_texto(CLAVE_RIEGO, setops::serializar_riego(guardado));
+}
+
+setops::Co2Guardado leer_co2() {
+  if (!preferencias.isKey(CLAVE_CO2)) return setops::Co2Guardado();
+  // Una clave que está y no se puede leer no es «nada guardado»: la válvula queda bloqueada.
+  std::string texto = leer_texto(CLAVE_CO2);
+  return setops::co2_desde_texto(texto.empty() ? "ilegible" : texto);
+}
+
+bool guardar_co2(const setops::Co2Guardado& guardado) {
+  return poner_texto(CLAVE_CO2, setops::serializar_co2(guardado));
 }
 
 setops::Consignas leer_consignas(setops::RafagaAntigua* antigua) {

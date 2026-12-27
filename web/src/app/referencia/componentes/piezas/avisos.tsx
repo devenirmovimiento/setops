@@ -4,6 +4,7 @@ import type { Alerta } from "@/lib/alertas";
 import type { Aviso as AvisoEstacion } from "@/lib/recolector";
 import { AHORA_S } from "../datos";
 import { Ejemplo, Pieza } from "../pieza";
+import { EjemploAvisoCo2 } from "./aviso-co2";
 import { Aviso, ListaAvisos } from "@/app/componentes/aviso";
 import { Boton } from "@/app/componentes/boton";
 
@@ -50,7 +51,9 @@ export function CatalogoAvisos() {
           se leen por el icono, el fondo y el borde completo; en bloque (con <code>titulo</code> y <code>acciones</code> si
           las hay) o <code>enLinea</code>. <code>ListaAvisos</code> los pone en lista (<code>como=&quot;li&quot;</code>): así
           salen los avisos de una estación (<code>Avisos</code>, <code>avisos.tsx</code>) y sus alertas activas (
-          <code>AlertasActivas</code>, <code>alertas.tsx</code>). <code>.error</code> es el texto de un campo que no vale.
+          <code>AlertasActivas</code>, <code>alertas.tsx</code>). <code>AvisoSeguridadCo2</code> (
+          <code>aviso-co2.tsx</code>) es el que hay que aceptar para activar el CO₂ para plantas. <code>.error</code> es el texto de
+          un campo que no vale.
         </>
       }
     >
@@ -104,6 +107,9 @@ export function CatalogoAvisos() {
         </Ejemplo>
         <Ejemplo nombre={<code>AlertasActivas</code>}>
           <AlertasActivas alertas={ALERTAS} ahora={AHORA_S * 1000} marcar />
+        </Ejemplo>
+        <Ejemplo nombre={<code>AvisoSeguridadCo2</code>}>
+          <EjemploAvisoCo2 />
         </Ejemplo>
         <Ejemplo nombre={<code>p.error</code>}>
           <p className="error">La última copia automática falló: no hay sitio en el disco.</p>

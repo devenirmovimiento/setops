@@ -1,6 +1,6 @@
 // npm run simulador -- [--estaciones 2] [--nombre caja1] [--puerto 8081]
 //                      [--sin-calentador] [--fallo sht45|scd40] [--bus CODIGO] [--sin-agua] [--sin-rafagas] [--sin-nombre] [--sin-placa] [--sin-correccion]
-//                      [--sin-composicion] [--sin-salidas-extra] [--sin-hora] [--sin-manual] [--sin-autoajuste] [--sin-diagnostico-red] [--sin-ciclo] [--sin-correccion-sustrato] [--sin-rafagas-caja] [--sin-cambiar-clave] [--sin-piezas-ausentes] [--sin-lazos-apagables] [--sin-maximos-clima] [--sin-luz-regulable] [--sin-bh1750] [--sin-suelo] [--sin-riego] [--sin-modelos-sensor] [--sin-secado] [--sin-frio] [--sensor-clima MODELO] [--sensor-co2 MODELO] [--bandeja PIN] [--sin-atomizadores] [--sin-ventilador] [--sin-scd40] [--salida-extra ID:FUNCION:PIN]
+//                      [--sin-composicion] [--sin-salidas-extra] [--sin-hora] [--sin-manual] [--sin-autoajuste] [--sin-diagnostico-red] [--sin-ciclo] [--sin-correccion-sustrato] [--sin-rafagas-caja] [--sin-cambiar-clave] [--sin-piezas-ausentes] [--sin-lazos-apagables] [--sin-maximos-clima] [--sin-luz-regulable] [--sin-bh1750] [--sin-suelo] [--sin-riego] [--sin-modelos-sensor] [--sin-secado] [--sin-frio] [--sin-co2] [--sensor-clima MODELO] [--sensor-co2 MODELO] [--bandeja PIN] [--sin-atomizadores] [--sin-ventilador] [--sin-scd40] [--salida-extra ID:FUNCION:PIN]
 //                      [--flotador-roto]
 //                      [--sensor-deposito] [--sin-deposito] [--sonda-sustrato] [--sensor-luz] [--sonda-suelo PIN] [--suelo-sin-calibrar] [--sin-ventilador-pwm]
 //                      [--reles] [--sin-polaridad]
@@ -177,6 +177,9 @@ Uso: npm run simulador -- [opciones]
   --sin-frio          Imita un firmware anterior al 0.40.0: sin la capacidad «frio». También lo hace
                       --sin-secado. El aparato de frío se añade con --salida-extra frio:frio:PIN y
                       enfría por encima de la temperatura máxima.
+  --sin-co2           Imita un firmware anterior al 0.41.0: sin la capacidad «co2». También lo hace
+                      --sin-frio. La válvula de CO₂ se añade con --salida-extra valvula_co2:co2:PIN
+                      y dosifica, con luz, por debajo del CO₂ mínimo.
   --sensor-clima MODELO
                       El sensor de temperatura y humedad de la primera estación: sht45 (de
                       fábrica), sht31 o bme280, si no tiene otra composición guardada.
@@ -280,6 +283,8 @@ Mientras corre, escribe en la terminal:
   f riego / r riego   deja la bomba de riego sin agua, o se la devuelve
   f secado / r secado llena el depósito del deshumidificador (deja de secar), o lo vacía
   f frio / r frio     avería el aparato de frío (encendido, no enfría), o lo arregla
+  f botella / r botella  vacía la botella de CO₂ (la válvula abre y no sube), o la llena
+  f fuga / r fuga     la válvula de CO₂ no cierra: sigue entrando gas, o vuelve a cerrar
   f bandeja / r bandeja  hay agua en la bandeja, o se vacía
   regar               moja la tierra (90 %)
   suelo aire / suelo agua / suelo tierra  dónde están las sondas, para calibrarlas
@@ -331,6 +336,7 @@ const { values } = parseArgs({
     "sin-riego": { type: "boolean", default: false },
     "sin-secado": { type: "boolean", default: false },
     "sin-frio": { type: "boolean", default: false },
+    "sin-co2": { type: "boolean", default: false },
     "sin-modelos-sensor": { type: "boolean", default: false },
     "sensor-clima": { type: "string" },
     "sensor-co2": { type: "string" },
@@ -585,6 +591,7 @@ for (const [i, nombre] of conjunto ? [] : nombres.entries()) {
     sinModelosSensor: values["sin-modelos-sensor"],
     sinSecado: values["sin-secado"],
     sinFrio: values["sin-frio"],
+    sinCo2: values["sin-co2"],
     ...(i === 0 ? { ...(sensorClima ? { sensorClima } : {}), ...(sensorCo2 ? { sensorCo2 } : {}) } : {}),
     sueloSinCalibrar: values["suelo-sin-calibrar"],
     // Lo que no lleva la primera caja, como --sin-calentador y --salida-extra.
@@ -702,10 +709,10 @@ process.stdin.on("data", (linea: string) => {
     for (const sim of enMarcha) sim.estacion.suelo.poner(donde[1] as DondeSonda);
     return console.log(`sondas de suelo: ${donde[1]}`);
   }
-  const m = /^\s*([fr])\s+(sht45|scd40|agua|puerta|bus|sustrato|calor|luz|foco|claridad|suelo|riego|bandeja|secado|frio)\s*$/.exec(linea);
+  const m = /^\s*([fr])\s+(sht45|scd40|agua|puerta|bus|sustrato|calor|luz|foco|claridad|suelo|riego|bandeja|secado|frio|botella|fuga)\s*$/.exec(linea);
   if (!m) {
     return console.log(
-      "Órdenes: f sht45 | f scd40 | f agua | f puerta | f bus | f sustrato | f calor | f luz | f foco | f claridad | r sht45 | r scd40 | r agua | r puerta | r bus | r sustrato | r calor | r luz | r foco | r claridad | f suelo | r suelo | f riego | r riego | f secado | r secado | f frio | r frio | f bandeja | r bandeja | regar | suelo aire|agua|tierra | reinicio [motivo]",
+      "Órdenes: f sht45 | f scd40 | f agua | f puerta | f bus | f sustrato | f calor | f luz | f foco | f claridad | r sht45 | r scd40 | r agua | r puerta | r bus | r sustrato | r calor | r luz | r foco | r claridad | f suelo | r suelo | f riego | r riego | f secado | r secado | f frio | r frio | f botella | r botella | f fuga | r fuga | f bandeja | r bandeja | regar | suelo aire|agua|tierra | reinicio [motivo]",
     );
   }
   if (m[2] === "agua") {
@@ -742,6 +749,14 @@ process.stdin.on("data", (linea: string) => {
   if (m[2] === "frio") {
     for (const sim of enMarcha) sim.estacion.frioAveriado = m[1] === "f";
     return console.log(m[1] === "f" ? "aparato de frío averiado" : "aparato de frío arreglado");
+  }
+  if (m[2] === "botella") {
+    for (const sim of enMarcha) sim.estacion.botellaVacia = m[1] === "f";
+    return console.log(m[1] === "f" ? "botella de CO₂ vacía" : "botella de CO₂ llena");
+  }
+  if (m[2] === "fuga") {
+    for (const sim of enMarcha) sim.estacion.fugaCo2 = m[1] === "f";
+    return console.log(m[1] === "f" ? "la válvula de CO₂ no cierra" : "la válvula de CO₂ cierra");
   }
   if (m[2] === "bandeja") {
     for (const sim of enMarcha) sim.estacion.aguaEnBandeja = m[1] === "f";

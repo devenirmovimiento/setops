@@ -6,6 +6,7 @@ import { CAPACIDADES, type Consignas } from "@/lib/api-estacion/tipos";
 import { avisoIncompatible, tieneCapacidad, type Estacion } from "@/lib/estaciones";
 import { listarPerfiles, type Perfil } from "@/lib/perfiles";
 import { piezasDeEstacion } from "@/lib/piezas-estacion";
+import { recolector } from "@/lib/recolector";
 import { NoDisponible, Seccion } from "./compartidos";
 import { FormularioConsignas } from "./formulario-consignas";
 import { AyudaTermino } from "./ayuda-termino";
@@ -28,6 +29,7 @@ export function SeccionConsignas({
   const incompatible = avisoIncompatible(estacion);
   const sinConsignas = estacion.capacidades !== null && !tieneCapacidad(estacion, CAPACIDADES.consignas);
   const piezas = piezasDeEstacion(estacion.id);
+  const conValvulaCo2 = recolector().vivo(estacion.id)?.estado?.co2 !== undefined;
   // Se siguen pudiendo cambiar (van en los perfiles y valen al montar la pieza), pero se dice.
   const sinEfecto = [
     ...(piezas.atomizadores ? [] : ["la de humedad (no lleva atomizadores)"]),
@@ -65,7 +67,7 @@ export function SeccionConsignas({
               <Link href={rutaPlaca(estacion.id)}>Placa y composición</Link>.
             </p>
           ) : null}
-          <FormularioConsignas estacionId={estacion.id} consignas={consignas} perfiles={perfiles ?? listarPerfiles()} />
+          <FormularioConsignas estacionId={estacion.id} consignas={consignas} perfiles={perfiles ?? listarPerfiles()} conValvulaCo2={conValvulaCo2} />
         </>
       ) : (
         <NoDisponible>

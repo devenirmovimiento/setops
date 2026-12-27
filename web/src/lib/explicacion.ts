@@ -4,8 +4,9 @@
 // Función pura: no lee nada ni pide nada a la placa. Sin consignas leídas no cita umbrales.
 
 import { duracion } from "./duracion";
-import { maximoDe as maximoQueVentila, regula, type MagnitudConMaximo } from "./api-estacion/consignas";
+import { maximoDe as maximoQueVentila, minimoCo2, regula, type MagnitudConMaximo } from "./api-estacion/consignas";
 import { HISTERESIS_CORTE_LUZ_C, LUZ_REGULABLE_DE_FABRICA, textoMinuto } from "./api-estacion/funciones";
+import { CO2_DUDOSO_PPM, CO2_TECHO_PPM, textoCausaCo2 } from "./api-estacion/co2";
 import { textoCausaBloqueo } from "./api-estacion/rellenado";
 import { FRIO_MINIMO_ENCENDIDO_S, FRIO_SUELO_C } from "./api-estacion/frio";
 import { textoCausaRiego, textoSondaRiego } from "./api-estacion/riego";
@@ -13,7 +14,11 @@ import {
   esFalloDeBus,
   HISTERESIS_TECHO_MANUAL_C,
   MOTIVO_CALENTANDO,
+  MOTIVO_CO2_BAJO,
+  MOTIVO_LECTURA_DUDOSA,
   MOTIVO_MINIMO_COMPRESOR,
+  MOTIVO_SIN_EXTRACCION,
+  MOTIVO_SIN_LUZ,
   MOTIVO_TEMPERATURA_MINIMA,
   MOTIVO_VENTILANDO,
   ORIGEN_HUMEDAD_MAXIMA,
@@ -24,6 +29,7 @@ import {
   type EstadoAutoajuste,
   type EstadoEstacion,
   type EstadoRellenado,
+  type EstadoCo2,
   type EstadoRiego,
   type FalloSensor,
   type FuncionesEstacion,
@@ -65,6 +71,8 @@ export interface ContextoExplicacion {
   rellenado?: EstadoRellenado;
   /** El grupo `riego` del estado, si viene. */
   riego?: EstadoRiego;
+  /** El grupo `co2` del estado (la válvula de CO₂), si viene. */
+  co2?: EstadoCo2;
   /** El grupo `hora` del estado, si viene. */
   hora?: HoraPlaca;
   /** El flotador del depósito (`sensores.deposito`), si viene. */
@@ -113,7 +121,7 @@ function rafagaNiebla(ctx: ContextoExplicacion): Partial<RafagaNiebla> {
 
 /** Lo que hace falta del estado para el contexto de las frases (todo menos las consignas). */
 export function contextoDe(
-  estado: Pick<EstadoEstacion, "control" | "pausa" | "prueba" | "fallos" | "rellenado" | "riego" | "hora" | "sensores" | "autoajuste"> & Partial<Pick<EstadoEstacion, "actuadores">>,
+  estado: Pick<EstadoEstacion, "control" | "pausa" | "prueba" | "fallos" | "rellenado" | "riego" | "co2" | "hora" | "sensores" | "autoajuste"> & Partial<Pick<EstadoEstacion, "actuadores">>,
   consignas?: Consignas | null,
   funciones?: FuncionesEstacion | null,
 ): ContextoExplicacion {
@@ -126,6 +134,7 @@ export function contextoDe(
     funciones,
     ...(estado.rellenado ? { rellenado: estado.rellenado } : {}),
     ...(estado.riego ? { riego: estado.riego } : {}),
+    ...(estado.co2 ? { co2: estado.co2 } : {}),
     ...(estado.hora ? { hora: estado.hora } : {}),
     ...(estado.sensores.deposito ? { deposito: estado.sensores.deposito } : {}),
     ...(estado.autoajuste ? { autoajuste: estado.autoajuste } : {}),
@@ -139,7 +148,7 @@ export function contextoDe(
   };
 }
 
-export type Clase = "atomizador" | "calentador" | "ventilador" | "luz" | "recirculacion" | "bomba" | "riego" | "secado" | "frio" | "otro";
+export type Clase = "atomizador" | "calentador" | "ventilador" | "luz" | "recirculacion" | "bomba" | "riego" | "secado" | "frio" | "co2" | "otro";
 
 /**
  * Qué es la salida, por su función (`actuadores.<id>.funcion`, capacidad `salidas_extra`): un
@@ -155,6 +164,7 @@ export function clase(id: string, funcion?: string): Clase {
   if (funcion === "riego") return "riego";
   if (funcion === "secado") return "secado";
   if (funcion === "frio") return "frio";
+  if (funcion === "co2") return "co2";
   if (funcion !== undefined) return "otro";
   if (id.startsWith("atomizador")) return "atomizador";
   if (id.startsWith("ventilador")) return "ventilador";
@@ -163,11 +173,11 @@ export function clase(id: string, funcion?: string): Clase {
 }
 
 /** El orden de las salidas en una lista: por función, como se leen en la caja. */
-const ORDEN_CLASE: Record<Clase, number> = { atomizador: 0, ventilador: 1, recirculacion: 2, calentador: 3, luz: 4, bomba: 5, riego: 6, secado: 7, frio: 8, otro: 9 };
+const ORDEN_CLASE: Record<Clase, number> = { atomizador: 0, ventilador: 1, recirculacion: 2, calentador: 3, luz: 4, bomba: 5, riego: 6, secado: 7, frio: 8, co2: 9, otro: 10 };
 
 /**
  * Las salidas de `actuadores` ordenadas por función (atomizadores, ventilador, recirculación,
- * calentador, luz, bombas, deshumidificador, frío y otras) y, dentro de cada una, en el orden en que llegan: con
+ * calentador, luz, bombas, deshumidificador, frío, CO₂ y otras) y, dentro de cada una, en el orden en que llegan: con
  * salidas añadidas, el atomizador C va junto a A y B y no detrás del calentador.
  */
 export function ordenarSalidas<A extends { funcion?: string }>(actuadores: Record<string, A>): [string, A][] {
@@ -210,9 +220,16 @@ function variable(c: "atomizador" | "calentador", ctx: ContextoExplicacion) {
   };
 }
 
-/** El ventilador no mira el CO₂: la caja no lleva su sensor o las consignas no le ponen límite. */
-function sinLazoCo2(ctx: Pick<ContextoExplicacion, "sinCo2" | "consignas">): boolean {
-  return ctx.sinCo2 === true || !regula(ctx.consignas, "co2");
+/** El ventilador no mira el CO₂: la caja no lleva su sensor o las consignas no le ponen límite (con válvula de CO₂ siempre hay uno). */
+function sinLazoCo2(ctx: Pick<ContextoExplicacion, "sinCo2" | "consignas" | "co2">): boolean {
+  return ctx.sinCo2 === true || (!regula(ctx.consignas, "co2") && !ctx.co2);
+}
+
+/** Por encima de qué CO₂ ventila: su máximo o, con una válvula de CO₂ y si es menos, el techo fijo. */
+function limiteCo2(ctx: ContextoExplicacion): { ppm: number; nombre: string } | null {
+  const maximo = ctx.consignas && regula(ctx.consignas, "co2") ? ctx.consignas.co2.maximo_ppm : null;
+  if (ctx.co2 && ctx.consignas && (maximo === null || maximo > CO2_TECHO_PPM)) return { ppm: CO2_TECHO_PPM, nombre: "techo" };
+  return maximo === null ? null : { ppm: maximo, nombre: "máximo" };
 }
 
 /** «; renueva el aire 60 s cada 15 min», o nada sin consignas o sin renovación periódica. */
@@ -534,6 +551,53 @@ function explicarFrio(a: EstadoActuador, ctx: ContextoExplicacion): Explicacion 
   return null;
 }
 
+/**
+ * Las frases propias de la válvula de CO₂ (docs/api.md, «CO₂ para plantas»). `null` si el motivo es
+ * de los comunes (pausa, prueba, tiempo máximo…).
+ */
+function explicarCo2(a: EstadoActuador, ctx: ContextoExplicacion): Explicacion | null {
+  const p = ctx.funciones?.co2;
+  const minimo = minimoCo2(ctx.consignas);
+  const suMinimo = `su mínimo${minimo === null ? "" : ` (${n(minimo)} ppm)`}`;
+  switch (a.motivo) {
+    case MOTIVO_CO2_BAJO:
+      return { frase: `Dosificando${desde(a)}: ${co2(ctx)} está por debajo de ${suMinimo}${p ? `; cada pulso dura ${duracion(p.pulso_s)}` : ""}`, tono: "activo" };
+    case "en_consigna":
+      return { frase: `Cerrada: ${co2(ctx)} no baja de ${suMinimo}`, tono: "normal" };
+    case "reposo": {
+      const espera = Math.max(ctx.co2?.espera_s ?? 0, a.bloqueo_restante_s);
+      return { frase: `Cerrada entre dos pulsos${espera > 0 ? ` (faltan ${duracion(espera)})` : ""}: el gas se reparte y el sensor tarda en notarlo`, tono: "normal" };
+    }
+    case MOTIVO_SIN_LUZ:
+      return { frase: "Cerrada: la luz está apagada, y a oscuras las plantas no aprovechan el CO₂", tono: "normal" };
+    case MOTIVO_VENTILANDO:
+      return { frase: "Cerrada mientras se ventila: el gas se iría a la habitación", tono: "normal" };
+    case "co2_alto":
+      return { frase: `Cerrada por seguridad: ${co2(ctx)} pasa del techo de ${n(CO2_TECHO_PPM)} ppm, y se ventila`, tono: "alerta" };
+    case "sin_regular":
+      return { frase: "Cerrada: las consignas no ponen CO₂ mínimo, que es lo que la abre", tono: "detenido" };
+    case "tope_diario":
+      return { frase: `Cerrada hasta mañana: ha llegado al tope de válvula abierta del día${ctx.co2 ? ` (${duracion(ctx.co2.max_dia_s)})` : ""}`, tono: "alerta" };
+    case "sin_efecto":
+      return { frase: `Bloqueada hasta que alguien lo quite en «Mantenimiento»: ${textoCausaCo2(ctx.co2?.causa)}`, tono: "alerta" };
+    case "sin_hora":
+      return { frase: "Cerrada: la placa no tiene hora y no sabe si toca luz; la web se la pone en el siguiente sondeo", tono: "alerta" };
+    case MOTIVO_SIN_EXTRACCION:
+      return { frase: "Cerrada por seguridad: no hay una extracción que pueda ventilar sola (falta, o está apagada a mano)", tono: "alerta" };
+    case MOTIVO_LECTURA_DUDOSA:
+      return {
+        frase: `Cerrada por seguridad: la medida de CO₂ no es de fiar (autocalibración activada, o menos de ${CO2_DUDOSO_PPM} ppm)`,
+        tono: "alerta",
+      };
+    case "fallo_sensor":
+      return {
+        frase: ctx.sinCo2 ? "Cerrada por seguridad: la caja no lleva sensor de CO₂" : "Cerrada por seguridad: falla el sensor de CO₂ (SCD40)",
+        tono: "alerta",
+      };
+  }
+  return null;
+}
+
 function co2(ctx: ContextoExplicacion): string {
   return conValor("el CO₂", ctx.control.co2_ppm, "ppm");
 }
@@ -593,7 +657,7 @@ export function motivoBreve(
   id: string,
   a: Pick<EstadoActuador, "motivo" | "funcion" | "instalado">,
   /** El contexto de la caja, si se tiene: sin sensor o sin límite de CO₂, el ventilador parado no dice «CO₂ en consigna». */
-  ctx?: Pick<ContextoExplicacion, "sinCo2" | "consignas" | "soloSeca" | "soloEnfria">,
+  ctx?: Pick<ContextoExplicacion, "sinCo2" | "consignas" | "soloSeca" | "soloEnfria" | "co2">,
 ): string {
   const c = clase(id, a.funcion);
   if (!a.instalado) return "no instalada";
@@ -629,6 +693,22 @@ export function motivoBreve(
       [MOTIVO_TEMPERATURA_MINIMA]: `a ${FRIO_SUELO_C} °C o menos`,
       [MOTIVO_CALENTANDO]: "espera al calentador",
       sin_regular: "sin temperatura máxima",
+    };
+    const breve = propio[a.motivo];
+    if (breve) return breve;
+  }
+  if (c === "co2") {
+    const propio: Partial<Record<string, string>> = {
+      [MOTIVO_CO2_BAJO]: "dosificando",
+      en_consigna: "por encima del mínimo",
+      [MOTIVO_VENTILANDO]: "se ventila",
+      reposo: "pausa entre pulsos",
+      [MOTIVO_SIN_LUZ]: "luz apagada",
+      [MOTIVO_LECTURA_DUDOSA]: "lectura dudosa",
+      [MOTIVO_SIN_EXTRACCION]: "sin extracción",
+      co2_alto: `más de ${CO2_TECHO_PPM} ppm`,
+      sin_efecto: "bloqueada",
+      sin_regular: "sin CO₂ mínimo",
     };
     const breve = propio[a.motivo];
     if (breve) return breve;
@@ -718,6 +798,10 @@ export function explicarActuador(id: string, a: EstadoActuador, ctx: ContextoExp
     const propia = explicarFrio(a, ctx);
     if (propia) return propia;
   }
+  if (c === "co2") {
+    const propia = explicarCo2(a, ctx);
+    if (propia) return propia;
+  }
 
   switch (a.motivo) {
     case "bajo_consigna":
@@ -736,9 +820,9 @@ export function explicarActuador(id: string, a: EstadoActuador, ctx: ContextoExp
         return { frase: `Parado entre renovaciones: ${porque} y ${ciclo}${maximos}`, tono: "normal" };
       }
       if (c === "ventilador") {
-        const maximo = ctx.consignas?.co2.maximo_ppm;
-        const frase = maximo
-          ? `Parado: el CO₂ está por debajo de su máximo (${n(maximo)} ppm)${renovacion(ctx)}${tambienPorMaximos(ctx)}`
+        const limite = limiteCo2(ctx);
+        const frase = limite
+          ? `Parado: el CO₂ está por debajo de su ${limite.nombre} (${n(limite.ppm)} ppm)${renovacion(ctx)}${tambienPorMaximos(ctx)}`
           : "Parado: el CO₂ está en consigna";
         return { frase, tono: "normal" };
       }
@@ -764,16 +848,16 @@ export function explicarActuador(id: string, a: EstadoActuador, ctx: ContextoExp
     }
 
     case "co2_alto": {
-      const maximo = ctx.consignas?.co2.maximo_ppm;
-      if (!maximo) return { frase: `Ventilando${desde(a)}: ${co2(ctx)} está por encima de su máximo`, tono: "activo" };
+      const limite = limiteCo2(ctx);
+      if (!limite) return { frase: `Ventilando${desde(a)}: ${co2(ctx)} está por encima de su máximo`, tono: "activo" };
       // Histéresis fija del firmware: apaga cuando baja de máximo − 100.
-      const apaga = maximo - 100;
+      const apaga = limite.ppm - 100;
       const v = ctx.control.co2_ppm;
-      if (v !== null && v <= maximo) {
+      if (v !== null && v <= limite.ppm) {
         return { frase: `Ventilando${desde(a)} hasta que ${co2(ctx)} baje de ${n(apaga)} ppm`, tono: "activo" };
       }
       return {
-        frase: `Ventilando${desde(a)}: ${co2(ctx)} pasa del máximo de ${n(maximo)} ppm; para por debajo de ${n(apaga)} ppm`,
+        frase: `Ventilando${desde(a)}: ${co2(ctx)} pasa del ${limite.nombre} de ${n(limite.ppm)} ppm; para por debajo de ${n(apaga)} ppm`,
         tono: "activo",
       };
     }

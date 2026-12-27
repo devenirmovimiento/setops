@@ -25,6 +25,7 @@ justo debajo, en «Variantes de caja».
 | Bomba de 5 V sumergible con tubo, válvula antirretorno y bandeja (opcional; flotador de bandeja recomendado) | — | Riego de una maceta por humedad del suelo o por horario | 1 |
 | Deshumidificador pequeño con interruptor mecánico, y un enchufe con relé (opcional) | — | Bajar la humedad cuando ventilar no basta | 1 |
 | Aparato de frío que arranque solo al darle corriente, y un enchufe con contactor o relé para motores (opcional) | — | Bajar la temperatura cuando ventilar no basta | 1 |
+| Botella de CO₂ con regulador y válvula de aguja, electroválvula de 12 V **normalmente cerrada**, antirretorno y detector de CO₂ de ambiente (opcional; solo plantas) | — | Enriquecer con CO₂ | 1 |
 | Tubo de PVC de 10/13 mm, 5 m | 1 | Salida pasiva de aire | — |
 
 El ventilador **mete** aire en la caja a través del filtro HEPA (sobrepresión: el aire sin
@@ -79,7 +80,8 @@ toma como 400 la lectura más baja que ve. Dentro de una cámara de fructificaci
 pasa nunca (el micelio mantiene el CO₂ alto), así que el sensor iría bajando sus
 lecturas semana a semana y el ventilador ventilaría cada vez menos. Por eso setops la
 **apaga** de fábrica. Actívala solo si la caja se abre y ventila a fondo, varios minutos,
-al menos una vez por semana.
+al menos una vez por semana. Con una válvula de CO₂ («CO₂ para plantas», más abajo), nunca: el sensor
+mediría de menos y la caja dosificaría de más, así que con ella activada la válvula no se abre.
 
 **Calibrar (recalibración forzada).** Con la autocalibración apagada el sensor deriva
 despacio y hay que corregirlo a mano con `POST /api/calibracion/co2`. Cuándo:
@@ -494,6 +496,72 @@ a la placa también lo para en seco. El detalle, en [api.md](api.md), «Aparato 
 > **Sin probar con un aparato todavía.** La primera vez, quédate delante un par de ciclos: que arranca
 > solo, que el relé lo corta de verdad, que respeta los 3 minutos y por dónde cae el agua.
 
+### CO₂ para plantas (opcional)
+
+> **El CO₂ es un gas asfixiante, no huele y pesa más que el aire. El sensor de la caja no mide la
+> habitación.** Un kilo de CO₂ son más de 500 litros de gas: una botella de 2 kg que se vacíe en un cuarto
+> cerrado de 25 m³ lo deja al 4 %, una concentración peligrosa en minutos. Solo en una **habitación
+> ventilada**, con la botella **fuera del dormitorio**, y **nunca en un sótano** u otro sitio sin
+> ventilación. Pon un **detector de CO₂ de ambiente** con alarma, a baja altura (uno de monóxido, CO, no
+> vale). Si salta, o si te mareas o te duele la cabeza: sal, ventila y no vuelvas a entrar a cerrar la botella
+> hasta que esté ventilado.
+
+Con mucha luz, unas plantas en una caja cerrada gastan el CO₂ del aire y dejan de crecer. Antes de comprar una
+botella, **ventila más**: el aire de fuera ya trae unas 420 ppm. Esto es para cuando eso no basta. Uno por
+caja, en una salida añadida de función «CO₂», con el firmware 0.41.0 o posterior y con un ventilador de
+extracción instalado. No es para setas: a ellas les sobra.
+
+En este orden, de la botella a la caja:
+
+1. **Botella** de pie y sujeta, para que no caiga. Tumbada saca líquido, que hiela y rompe lo que pilla.
+2. **Regulador** con manómetros y **válvula de aguja** o caudalímetro: es lo que deja el caudal pequeño. Sin
+   él, un pulso de un segundo mete litros. Los de soldadura o acuario valen si bajan a unos pocos litros por
+   hora.
+3. **Electroválvula normalmente cerrada** (NC) de 12 V, para gas y para la presión de salida del regulador.
+   Sin corriente **no pasa gas**: es lo que la cierra si la placa se apaga o se reinicia. Una normalmente
+   abierta vaciaría la botella; compruébalo soplando antes de montarla.
+4. **Válvula antirretorno**, con la flecha hacia la caja: que no vuelva humedad a la electroválvula ni al
+   regulador.
+5. **Tubo** hasta la caja, con la boca arriba y cerca del ventilador interior si lo hay (el CO₂ baja), y lejos
+   del SCD4x: si le sopla encima, verá miles de ppm que no hay.
+
+**Cuánto caudal.** Un litro de CO₂ sube un metro cúbico unas 1000 ppm; en una caja de 100 litros bastan
+**0,1 litros**. A 20 L/h salen unos 5,6 ml por segundo: un pulso de 2 s sube esa caja unas 110 ppm. Empieza con
+la aguja casi cerrada. Un pulso tiene que subir al menos 50 ppm, o la placa creerá que no llega gas, y no
+debería pasar de unas 200, que es el margen hasta el CO₂ máximo.
+
+**Conexión.** La bobina, a sus 12 V y nunca a un pin ni a los 5 V de la placa:
+
+- con un **módulo de relé**, por el borne **NO**: sin corriente en la placa, abierto y la válvula cerrada;
+- o con un **MOSFET** de canal N de nivel lógico (o su módulo), **activo a nivel alto**, con la resistencia de
+  10 kΩ de la puerta a masa de siempre, que lo deja apagado mientras la placa arranca, y un **diodo** en
+  paralelo con la bobina (la raya, al +).
+
+Siempre todo o nada, sin PWM. Pon una llave a mano en la botella y **ciérrala** al terminar el cultivo, al irte
+unos días o al cambiar el firmware por uno anterior al 0.41.0, que no conoce la válvula.
+
+**Fugas.** Agua jabonosa en cada unión, con la botella abierta: si hace burbujas, se escapa. Repítelo al
+cambiar la botella. Una fuga antes de la electroválvula no la ve nadie más que el detector de ambiente.
+
+| Límite | De fábrica | Tope fijo en el firmware |
+|---|---|---|
+| CO₂ mínimo (consigna) | sin poner: no dosifica | de 600 a 1200 ppm, y 200 por debajo del máximo |
+| CO₂ a partir del que no abre nunca y ventila | — | 1500 ppm, no se cambia |
+| Pulso | 2 s | 10 s como mucho |
+| Pausa entre pulsos | 3 min | 2 min como poco |
+| Válvula abierta al día | 10 min | 30 min como mucho |
+| Pulsos seguidos sin subir el CO₂ antes de bloquearse | — | 5, no se cambia |
+| Prueba de la salida | — | 2 s, de una sola vez |
+
+Solo dosifica con la luz encendida según su horario y sin ventilar, y se queda cerrada si falla el SCD4x, si
+su lectura es dudosa, sin hora, en pausa, fuera de servicio y al arrancar. No tiene modo manual. Con más de
+2000 ppm en la caja sale una alerta que no se puede callar. Ninguna de estas salvaguardas cierra una
+electroválvula atascada ni una fuga: para eso están la llave de la botella, la ventilación y el detector. El
+detalle, en [api.md](api.md), «CO₂ para plantas»; si se bloquea, [problemas.md](problemas.md).
+
+> **Sin probar con gas todavía.** La primera vez, con la ventana abierta y delante: que cada pulso sube el CO₂,
+> que nada abre por encima del techo y que, con la botella cerrada, se bloquea a los cinco pulsos.
+
 ### Ventilador interior de recirculación (opcional)
 
 Un segundo ventilador **dentro** de la caja, que mueve el aire sin renovarlo: reparte la
@@ -789,6 +857,10 @@ Lo que añade esta sección, además de las piezas de la lista de materiales:
 | Enchufe con relé, de entrada aislada a 3,3 V (con el deshumidificador de red) | 1 |
 | Aparato de frío que arranque solo, con su propia alimentación (opcional) | 1 |
 | Contactor o enchufe con relé **para motores**, de entrada aislada a 3,3 V (con un compresor) | 1 |
+| Electroválvula para CO₂ de 12 V, normalmente cerrada, con su fuente (opcional; solo plantas) | 1 |
+| Botella de CO₂ con regulador, manómetros y válvula de aguja (con la electroválvula) | 1 |
+| Válvula antirretorno y tubo para CO₂ (con la electroválvula) | 1 |
+| Detector de CO₂ de ambiente con alarma (con la electroválvula, muy recomendado) | 1 |
 
 ## Asignación de pines (la de fábrica; se cambia en la placa sin recompilar)
 
@@ -830,6 +902,7 @@ ese lazo desde las consignas ([api.md](api.md), «Lazos que se pueden apagar»; 
 | Sondas de humedad del suelo (opcionales, entrada analógica; de fábrica, ninguna) | 34 y 35 recomendados; también 36, 39, 32 y 33 |
 | Relé del deshumidificador (opcional; de fábrica, ninguno) | cualquiera libre de los que valen para salida: 13, 16, 17, 18, 19 o 23 |
 | Relé o contactor del aparato de frío (opcional; de fábrica, ninguno) | cualquiera libre de los que valen para salida: 13, 16, 17, 18, 19 o 23 |
+| Relé o MOSFET de la electroválvula de CO₂ (opcional; de fábrica, ninguno) | cualquiera libre de los que valen para salida: 13, 16, 17, 18, 19 o 23 |
 | Bomba de riego y flotador de su bandeja (opcionales; de fábrica, ninguno) | cualquiera libre de los que valen para salida: 13, 16, 17, 18, 19 o 23 |
 | Botón BOOT de la placa (abre el portal de configuración) | 0 |
 | Sin usar, pero no libres: puerto serie del USB (1 y 3), LED de la placa (2) y memoria flash (6 a 11) | 1, 2, 3, 6–11 |

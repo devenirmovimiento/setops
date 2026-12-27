@@ -5,6 +5,8 @@
 #include <cstdio>
 #include <cstring>
 
+#include "co2.h"
+
 namespace setops {
 
 namespace {
@@ -27,6 +29,8 @@ const Campo CAMPOS[] = {
     {"humedad", "banda_pct", &Consignas::humedad_banda_pct, nullptr, 1, 10, 0.5},
     {"humedad", "maxima_pct", &Consignas::humedad_maxima_pct, nullptr, 35, 99, 0.5, true},
     {"co2", "maximo_ppm", nullptr, &Consignas::co2_maximo_ppm, 400, 5000, 1},
+    {"co2", "minimo_ppm", nullptr, &Consignas::co2_minimo_ppm, CO2_MINIMO_MENOR_PPM,
+     CO2_MINIMO_MAYOR_PPM, 1, true},
     {"temperatura", "objetivo_c", &Consignas::temperatura_objetivo_c, nullptr, 5, 30, 0.1},
     {"temperatura", "banda_c", &Consignas::temperatura_banda_c, nullptr, 0.5, 5, 0.1},
     {"temperatura", "maxima_c", &Consignas::temperatura_maxima_c, nullptr, 8, 40, 0.1, true},
@@ -109,7 +113,11 @@ std::string motivo_rango(const Campo& campo) {
 bool asignar(const Campo& campo, JsonVariantConst valor, Consignas& destino,
              std::vector<DetalleError>& errores) {
   if (campo.opcional && valor.isNull()) {
-    destino.*(campo.decimal) = 0;
+    if (campo.decimal) {
+      destino.*(campo.decimal) = 0;
+    } else {
+      destino.*(campo.entero) = 0;
+    }
     return true;
   }
   // Solo números: ni cadenas ("92"), ni booleanos, ni null.
@@ -191,6 +199,12 @@ void validar_reglas(const Consignas& c, std::vector<DetalleError>& errores, int 
                          "debe ser como mínimo objetivo_c + banda_c + 1 (" +
                              formatear_numero(minima) + ")"});
     }
+  }
+  if (!grupo_con_error(errores, "co2") && c.co2_minimo_ppm > 0 &&
+      c.co2_minimo_ppm + CO2_MARGEN_PPM > c.co2_maximo_ppm) {
+    errores.push_back({"co2.minimo_ppm", "debe quedar al menos " + std::to_string(CO2_MARGEN_PPM) +
+                                             " ppm por debajo de maximo_ppm (" +
+                                             std::to_string(c.co2_maximo_ppm) + ")"});
   }
   if (!renovacion_mal) {
     if (c.renovacion_duracion_s >= c.renovacion_periodo_s) {
@@ -365,6 +379,7 @@ Consignas consignas_para_anterior(const Consignas& consignas) {
     c.renovacion_periodo_s = 7200;
   }
   c.humedad_maxima_pct = c.temperatura_maxima_c = 0;
+  c.co2_minimo_ppm = 0;
   c.regula_humedad = c.regula_co2 = c.regula_temperatura = c.regula_renovacion = true;
   return c;
 }
@@ -379,7 +394,7 @@ std::string serializar_para_anterior(const Consignas& consignas) {
   return texto;
 }
 
-static void quitar_maximos(JsonObject consignas) {
+static void quitar_opcionales(JsonObject consignas) {
   for (const Campo& campo : CAMPOS) {
     JsonObject grupo = consignas[campo.grupo];
     if (campo.opcional && !grupo.isNull()) grupo.remove(campo.nombre);
@@ -387,7 +402,7 @@ static void quitar_maximos(JsonObject consignas) {
 }
 
 void quitar_nuevos(JsonObject consignas) {
-  quitar_maximos(consignas);
+  quitar_opcionales(consignas);
   for (const Lazo& lazo : LAZOS) {
     JsonObject grupo = consignas[lazo.grupo];
     if (!grupo.isNull()) grupo.remove(REGULAR);
@@ -414,14 +429,17 @@ std::string serializar_exactas(const Consignas& consignas) {
   documento["huella"] = huella(consignas);
   JsonObject exactas = documento["consignas"].to<JsonObject>();
   consignas_a_json(consignas, exactas);
-  quitar_maximos(exactas);
+  quitar_opcionales(exactas);
   if (consignas.hay_humedad_maxima() || consignas.hay_temperatura_maxima()) {
     JsonObject maximos = documento["maximos"].to<JsonObject>();
     for (const Campo& campo : CAMPOS) {
-      if (campo.opcional && valor_de(consignas, campo) > 0) {
+      if (campo.opcional && campo.decimal && valor_de(consignas, campo) > 0) {
         maximos[campo.grupo][campo.nombre] = valor_de(consignas, campo);
       }
     }
+  }
+  if (consignas.co2_minimo_ppm > 0) {
+    documento["minimos"]["co2"]["minimo_ppm"] = consignas.co2_minimo_ppm;
   }
   std::string texto;
   serializeJson(documento, texto);
@@ -445,6 +463,11 @@ bool aplicar_exactas(const std::string& texto, Consignas& leidas) {
   Consignas con_maximos;
   if (!maximos.isNull() && combinar_consignas(exactas, maximos, con_maximos, errores)) {
     exactas = con_maximos;
+  }
+  JsonObjectConst minimos = documento["minimos"];
+  Consignas con_minimos;
+  if (!minimos.isNull() && combinar_consignas(exactas, minimos, con_minimos, errores)) {
+    exactas = con_minimos;
   }
   leidas = exactas;
   return true;

@@ -57,6 +57,8 @@ bool prueba_valida(Actuador actuador, uint32_t duracion_s, uint32_t repeticiones
 bool prueba_valida(Funcion funcion, uint32_t duracion_s, uint32_t repeticiones, bool calienta) {
   // Un compresor no se enciende y apaga seguido (secado.h, frio.h).
   if ((funcion == Funcion::Secado || funcion == Funcion::Frio) && repeticiones != 1) return false;
+  // Entre dos aperturas de la válvula del CO2 pasan minutos (co2.h).
+  if (funcion == Funcion::Co2 && repeticiones != 1) return false;
   return prueba_valida_hasta(prueba_maxima_funcion_s(funcion, calienta), duracion_s, repeticiones);
 }
 

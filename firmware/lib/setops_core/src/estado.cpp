@@ -169,15 +169,15 @@ void hora_a_fallos(const Instantanea& estado, JsonArray fallos) {
     }
   }
   const bool hay_riego = estado.hay_riego && estado.riego_param.modo == ModoRiego::Horario;
-  if (!hay_luz && !hay_riego) return;
+  const bool hay_co2 = estado.hay_co2 && estado.co2_activo;
+  if (!hay_luz && !hay_riego && !hay_co2) return;
   JsonObject fallo = fallos.add<JsonObject>();
   fallo["sensor"] = "hora";
   fallo["codigo"] = motivo::SIN_HORA;
-  fallo["mensaje"] =
-      hay_luz && hay_riego
-          ? "La placa no tiene hora: la luz queda apagada y no se riega hasta que la web se la ponga"
-      : hay_luz ? "La placa no tiene hora: la luz queda apagada hasta que la web se la ponga"
-                : "La placa no tiene hora: no se riega hasta que la web se la ponga";
+  std::string que = hay_luz ? "la luz queda apagada" : "";
+  if (hay_riego) que += que.empty() ? "no se riega" : hay_co2 ? ", no se riega" : " y no se riega";
+  if (hay_co2) que += que.empty() ? "no se dosifica CO₂" : " y no se dosifica CO₂";
+  fallo["mensaje"] = "La placa no tiene hora: " + que + " hasta que la web se la ponga";
   fallo["desde_s"] = 0;
 }
 
@@ -281,6 +281,56 @@ void riego_a_fallos(const Instantanea& estado, uint32_t ahora_s, JsonArray fallo
                  (sonda.instalada() ? " calibrada" : " montada") + ": hasta entonces no se riega",
              0);
     }
+  }
+}
+
+// La válvula de CO2, con su id. El peligro va aunque esté bloqueada, en pausa o fuera de servicio.
+void co2_a_fallos(const Instantanea& estado, uint32_t ahora_s, JsonArray fallos) {
+  if (!estado.hay_co2) return;
+  const char* id = nullptr;
+  for (int i = 0; i < estado.cuantas_extras && i < MAX_EXTRAS; i++) {
+    const ActuadorExtra& extra = estado.extras[i];
+    if (extra.funcion == Funcion::Co2 && extra.estado.instalado) id = extra.id;
+  }
+  if (id == nullptr) return;
+  auto anadir = [&](const char* codigo, const std::string& mensaje, uint32_t desde_s) {
+    JsonObject fallo = fallos.add<JsonObject>();
+    fallo["sensor"] = id;
+    fallo["codigo"] = codigo;
+    fallo["mensaje"] = mensaje;
+    fallo["desde_s"] = desde_s;
+  };
+  if (estado.co2.peligro()) {
+    anadir("co2_peligroso",
+           "El CO₂ de la caja ha pasado de " + std::to_string(CO2_PELIGRO_PPM) +
+               " ppm: ventila la habitación y cierra la botella. El CO₂ es un gas asfixiante y no huele",
+           estado.co2.peligro_desde_s());
+  }
+  if (estado.co2.bloqueada()) {
+    anadir(motivo::SIN_EFECTO,
+           estado.co2.causa() == CausaCo2::Ilegible
+               ? "La placa no puede leer o guardar lo que lleva dosificado de CO₂ y, ante la duda, no "
+                 "abre la válvula: revisa la botella y quita el bloqueo"
+               : "Se ha abierto la válvula " + std::to_string(CO2_PULSOS_SIN_SUBIDA) +
+                     " veces sin que suba el CO₂: la botella está vacía o cerrada, o el gas se escapa a "
+                     "la habitación. Ventílala, cierra la botella y revisa el tubo. No se abre hasta "
+                     "que quites el bloqueo",
+           estado.co2.bloqueada_desde_s());
+  }
+  if (!estado.co2_activo) return;
+  if (estado.co2.tope_alcanzado(estado.co2_param, ahora_s)) {
+    anadir(motivo::TOPE_DIARIO,
+           "El CO₂ ha llegado a su tope de hoy (" + std::to_string(estado.co2_param.max_dia_s) +
+               " s de válvula abierta): no vuelve a abrirse hasta mañana",
+           estado.co2.tope_desde_s());
+  }
+  if (!estado.scd40_instalado) {
+    anadir("sin_sensor", "Para dosificar CO₂ hace falta el SCD4x: hasta entonces no se abre la válvula", 0);
+  } else if (estado.co2_autocalibracion) {
+    anadir(motivo::LECTURA_DUDOSA,
+           "La autocalibración del SCD4x está activada y con CO₂ añadido mide de menos: apágala en los "
+           "ajustes. Hasta entonces no se abre la válvula",
+           0);
   }
 }
 
@@ -588,6 +638,7 @@ void estado_a_json(const Instantanea& estado, JsonObject destino) {
   hora_a_fallos(estado, fallos);
   rellenado_a_fallos(estado, fallos);
   riego_a_fallos(estado, ahora, fallos);
+  co2_a_fallos(estado, ahora, fallos);
   composicion_a_fallos(estado, fallos);
 
   ota_a_json(estado.ota, destino["ota"].to<JsonObject>());
@@ -603,6 +654,9 @@ void estado_a_json(const Instantanea& estado, JsonObject destino) {
   }
   if (estado.hay_riego) {
     riego_a_json(estado.riego, estado.riego_param, ahora, destino["riego"].to<JsonObject>());
+  }
+  if (estado.hay_co2) {
+    co2_a_json(estado.co2, estado.co2_param, ahora, destino["co2"].to<JsonObject>());
   }
   JsonObject ciclo = destino["ciclo"].to<JsonObject>();
   ciclo["activo"] = estado.ciclo_activo;

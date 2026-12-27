@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { LAZOS, regula, tieneLazos, type Lazo } from "@/lib/api-estacion/consignas";
+import { LAZOS, minimoCo2, regula, tieneLazos, type Lazo } from "@/lib/api-estacion/consignas";
 import type { Consignas } from "@/lib/api-estacion/tipos";
 import { camposDeLuz, textoHorarioLuz, type HorarioLuz } from "@/lib/horario-luz";
 import { CAMPO_UMBRAL_RIEGO, extrasDePerfil, textoUmbralRiego } from "@/lib/umbral-riego";
@@ -12,6 +12,7 @@ import {
   CONMUTADORES,
   GRUPOS,
   GRUPOS_PERFIL,
+  RUTA_CO2_MINIMO,
   camposDe,
   cambiosPendientes,
   esDePerfil,
@@ -41,6 +42,7 @@ import { BarraAplicar } from "./barra-aplicar";
 import { Campo, CampoCasilla } from "./campo";
 import { Plegable } from "./plegable";
 import { Aviso } from "./aviso";
+import { AvisoSeguridadCo2 } from "./aviso-co2";
 import Link from "./enlace";
 import { useAccionFormulario } from "./usar-accion-formulario";
 
@@ -108,16 +110,20 @@ export function FormularioConsignas({
   estacionId,
   consignas,
   perfiles,
+  conValvulaCo2 = false,
 }: {
   estacionId: number;
   consignas: Consignas;
   perfiles: PerfilFormulario[];
+  /** La caja lleva una válvula de CO₂ montada: se enseña el «CO₂ mínimo». */
+  conValvulaCo2?: boolean;
 }) {
   const [perfilElegido, setPerfilElegido] = useState("");
   const [nota, setNota] = useState<string | null>(null);
   const [noche, setNoche] = useState<NocheFormulario>(() => nocheDe(consignas, null));
   // El perfil cargado, si lleva horario de luz o umbral de riego: va con las consignas hasta que se aplica o se deshace.
   const [perfilLuz, setPerfilLuz] = useState<string | null>(null);
+  const [aceptaCo2, setAceptaCo2] = useState(false);
 
   const [cambio, accionCambiar, cambiando] = useAccionFormulario<EstadoAccionConsignas>(cambiarConsignas, { casillasControladas: true });
   const [guardado, accionGuardar, guardando] = useAccionFormulario<EstadoAccionConsignas>(guardarPerfilPropio, { casillasControladas: true });
@@ -133,12 +139,15 @@ export function FormularioConsignas({
       alConfirmar: () => {
         setNota(null);
         setPerfilLuz(null);
+        setAceptaCo2(false);
       },
     },
   );
   // Los campos de la caja que el firmware de esta estación no trae (ráfaga y reposo en
   // uno anterior) no se muestran, y así tampoco se envían.
-  const campos = camposDe(base, valores);
+  const campos = camposDe(base, valores, conValvulaCo2);
+  // Empezar a enriquecer con CO₂: hay que aceptar el aviso de seguridad.
+  const conAvisoCo2 = minimoCo2(base) === null && (valores[RUTA_CO2_MINIMO] ?? "").trim() !== "";
   // Con un firmware que no apaga lazos (capacidad `lazos_apagables`), los rangos de antes y sin
   // casillas «no regular», salvo la de un perfil cargado que apaga uno: con su error, para quitarla.
   const lazos = tieneLazos(base);
@@ -256,7 +265,7 @@ export function FormularioConsignas({
           <Explicacion resumen="Cómo regula">
             <p className="ayuda">
               {g.ayuda}
-              {g.ayudaRafagas && campos.some((c) => c.grupo === g.grupo && c.deLaCaja) ? ` ${g.ayudaRafagas}` : null}
+              {g.ayudaDeLaCaja && campos.some((c) => c.grupo === g.grupo && c.deLaCaja) ? ` ${g.ayudaDeLaCaja}` : null}
             </p>
           </Explicacion>
         )}
@@ -385,9 +394,12 @@ export function FormularioConsignas({
           )}
         </div>
 
+        {conAvisoCo2 ? <AvisoSeguridadCo2 id="consigna-acepta-co2" aceptado={aceptaCo2} cambiar={setAceptaCo2} /> : null}
+
         <BarraAplicar
           enviando={cambiando}
-          bloqueado={guardando}
+          bloqueado={guardando || (conAvisoCo2 && !aceptaCo2)}
+          motivo={conAvisoCo2 && !aceptaCo2 ? "Acepta el aviso de seguridad del CO₂ para poder aplicarlo." : undefined}
           modificado={modificado || luzPendiente !== null}
           cambios={cuantos}
           errores={!validacion.ok}

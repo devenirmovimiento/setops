@@ -27,6 +27,7 @@ import {
   ORIGEN_BANDEJA,
   ORIGEN_RELLENADO,
   ORIGEN_RIEGO,
+  CODIGO_CO2_PELIGROSO,
   MOTIVO_FUERA_DE_SERVICIO,
   MOTIVO_PAUSA,
   nombreSalida,
@@ -120,7 +121,7 @@ export interface EstadoVivo {
   consignasLeidas: number | null;
   /**
    * `GET /api/funciones` (horario de la luz, recirculación, bomba), con las capacidades `luz`,
-   * `recirculacion`, `rellenado`, `riego`, `secado` o `frio`; se lee como las consignas, una vez por minuto.
+   * `recirculacion`, `rellenado`, `riego`, `secado`, `frio` o `co2`; se lee como las consignas, una vez por minuto.
    */
   funciones?: FuncionesEstacion | null;
   /** ms Unix de las últimas funciones leídas. */
@@ -260,7 +261,8 @@ interface Seguimiento {
   /** MAC de la otra estación que responde en su dirección, o `null`. */
   otraMac: string | null;
   /** Fallos de sensor activos y desde cuándo (ms; `null` si ya estaban al empezar). */
-  fallos: Map<string, { codigo: string; desde: number | null }> | null;
+  /** Por sensor; el CO₂ peligroso va aparte, para que otro fallo de la misma válvula no lo tape. */
+  fallos: Map<string, { sensor: string; codigo: string; desde: number | null }> | null;
   /** Último motivo de cada actuador, sin contar la pausa de mantenimiento ni el fuera de servicio. */
   motivos: Map<string, string> | null;
   /** Si estaba en pausa de mantenimiento en el último sondeo; `null` = aún sin referencia. */
@@ -334,6 +336,14 @@ export interface OpcionesRecolector {
   instancia?: string;
   /** Zona con la que se pone la hora a las estaciones. Por defecto, `SETOPS_TZ` (`zonaHoraria`). */
   zona?: () => string;
+}
+
+/** Cómo se cuenta que un fallo de la válvula de CO₂ ha terminado. */
+function finDeFalloCo2(codigo: string): string {
+  if (codigo === CODIGO_CO2_PELIGROSO) return "el CO₂ de la caja vuelve a un nivel normal";
+  if (codigo === CODIGO_SIN_EFECTO) return "bloqueo quitado, vuelve a dosificar cuando toque";
+  if (codigo === MOTIVO_TOPE_DIARIO) return "ya puede volver a dosificar";
+  return "su medida vuelve a valer";
 }
 
 /** Nombre del recurso del recolector en la tabla `lider`. */
@@ -632,7 +642,7 @@ export class Recolector {
         // Sin consignas nuevas se guardan las últimas conocidas; no es motivo de aviso.
       }
     }
-    const conFunciones = [CAPACIDADES.luz, CAPACIDADES.recirculacion, CAPACIDADES.rellenado, CAPACIDADES.riego, CAPACIDADES.secado, CAPACIDADES.frio].some((c) => capacidades.includes(c));
+    const conFunciones = [CAPACIDADES.luz, CAPACIDADES.recirculacion, CAPACIDADES.rellenado, CAPACIDADES.riego, CAPACIDADES.secado, CAPACIDADES.frio, CAPACIDADES.co2].some((c) => capacidades.includes(c));
     if (conFunciones && (vivo.funcionesLeidas == null || this.ahora() - vivo.funcionesLeidas >= PERIODO_CONSIGNAS_MS)) {
       try {
         vivo.funciones = await cliente.funciones();
@@ -930,9 +940,10 @@ export class Recolector {
       }
     }
 
-    const fallos = new Map<string, { codigo: string; desde: number | null }>();
+    const fallos = new Map<string, { sensor: string; codigo: string; desde: number | null }>();
     for (const f of estado.fallos) {
-      const previo = seg.fallos?.get(f.sensor);
+      const clave = f.codigo === CODIGO_CO2_PELIGROSO ? `${f.sensor}|${f.codigo}` : f.sensor;
+      const previo = seg.fallos?.get(clave);
       if (seg.fallos && !previo) {
         this.anotar(estacionId, {
           tipo: "fallo_sensor_inicio",
@@ -941,15 +952,17 @@ export class Recolector {
           datos: { sensor: f.sensor, codigo: f.codigo, mensaje: f.mensaje },
         });
       }
-      fallos.set(f.sensor, previo ?? { codigo: f.codigo, desde: seg.fallos ? ahora : null });
+      fallos.set(clave, previo ?? { sensor: f.sensor, codigo: f.codigo, desde: seg.fallos ? ahora : null });
     }
-    for (const [sensor, f] of seg.fallos ?? []) {
-      if (fallos.has(sensor)) continue;
+    for (const [clave, f] of seg.fallos ?? []) {
+      if (fallos.has(clave)) continue;
+      const { sensor } = f;
+      const deCo2 = estado.actuadores[sensor]?.funcion === "co2";
       const duracion_s = f.desde === null ? null : Math.round((ahora - f.desde) / 1000);
       this.anotar(estacionId, {
         tipo: "fallo_sensor_fin",
         gravedad: "info",
-        mensaje: `${nombreOrigenFallo(sensor)}: ${sensor === ORIGEN_RELLENADO && f.codigo === CODIGO_SIN_EFECTO ? "rearmada, vuelve a llenar cuando haga falta" : sensor === ORIGEN_RIEGO ? (f.codigo === CODIGO_SIN_EFECTO ? "bloqueo quitado, vuelve a regar cuando toque" : f.codigo === MOTIVO_TOPE_DIARIO ? "ya puede volver a regar" : "su sonda vuelve a medir") : sensor === ORIGEN_BANDEJA ? "sin agua, ya puede regar" : sensor === ORIGEN_HORA ? "ya tiene hora" : esFalloDeMaximo({ sensor }) ? "ya no hace falta ventilar o vuelve a bajarla" : esFalloDeCorteDeLuz(f) ? "ya no está cortada por temperatura" : f.codigo === CODIGO_SIN_EFECTO ? "vuelve a tener efecto" : f.codigo === CODIGO_SIN_AGUA ? "vuelve a tener agua" : sensor === ORIGEN_BUS ? "vuelve a funcionar" : "vuelve a leer bien"}${duracion_s === null ? "" : ` tras ${hace(duracion_s * 1000)}`}`,
+        mensaje: `${nombreOrigenFallo(sensor)}: ${deCo2 ? finDeFalloCo2(f.codigo) : sensor === ORIGEN_RELLENADO && f.codigo === CODIGO_SIN_EFECTO ? "rearmada, vuelve a llenar cuando haga falta" : sensor === ORIGEN_RIEGO ? (f.codigo === CODIGO_SIN_EFECTO ? "bloqueo quitado, vuelve a regar cuando toque" : f.codigo === MOTIVO_TOPE_DIARIO ? "ya puede volver a regar" : "su sonda vuelve a medir") : sensor === ORIGEN_BANDEJA ? "sin agua, ya puede regar" : sensor === ORIGEN_HORA ? "ya tiene hora" : esFalloDeMaximo({ sensor }) ? "ya no hace falta ventilar o vuelve a bajarla" : esFalloDeCorteDeLuz(f) ? "ya no está cortada por temperatura" : f.codigo === CODIGO_SIN_EFECTO ? "vuelve a tener efecto" : f.codigo === CODIGO_SIN_AGUA ? "vuelve a tener agua" : sensor === ORIGEN_BUS ? "vuelve a funcionar" : "vuelve a leer bien"}${duracion_s === null ? "" : ` tras ${hace(duracion_s * 1000)}`}`,
         datos: { sensor, codigo: f.codigo, duracion_s },
       });
     }

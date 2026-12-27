@@ -157,6 +157,11 @@ constexpr const char* SECADO = "secado";
 // /api/funciones, los motivos `minimo_compresor`, `calentando` y `temperatura_minima` y
 // `temperatura_alta` y `ventilando` en esa salida
 constexpr const char* FRIO = "frio";
+// Una salida de la función `co2` (válvula para enriquecer con CO2), `co2.minimo_ppm` en
+// /api/consignas y en `ciclo.noche`, el grupo `co2` de /api/funciones y de GET /api/estado, POST
+// /api/co2/desbloquear, los motivos `co2_bajo`, `sin_luz`, `lectura_dudosa` y `sin_extraccion` y los
+// fallos de esa salida
+constexpr const char* CO2 = "co2";
 }  // namespace capacidad
 
 constexpr const char* const CAPACIDADES[] = {capacidad::CONSIGNAS, capacidad::OTA,
@@ -199,7 +204,8 @@ constexpr const char* const CAPACIDADES[] = {capacidad::CONSIGNAS, capacidad::OT
                                              capacidad::RIEGO,
                                              capacidad::MODELOS_SENSOR,
                                              capacidad::SECADO,
-                                             capacidad::FRIO};
+                                             capacidad::FRIO,
+                                             capacidad::CO2};
 
 // Rango de `referencia_ppm` en POST /api/calibracion/co2. Por debajo de 400 ppm no hay
 // aire real; por encima de 2000 ppm ya no es una referencia fiable para calibrar.
@@ -287,6 +293,8 @@ struct Entorno {
   // Quita el bloqueo del riego (POST /api/riego/desbloquear, que pide siempre
   // `clave_actualizacion`): como la de rellenado, primero lo guarda.
   std::function<bool()> desbloquear_riego;
+  // Lo mismo de la válvula de CO2 (POST /api/co2/desbloquear).
+  std::function<bool()> desbloquear_co2;
   // Recalibra el SCD40 con esa concentración real de CO2 (ya validada). Bloquea cerca
   // de un segundo y deja el sensor sin datos hasta su siguiente medida.
   std::function<ResultadoCalibracionCo2(int referencia_ppm)> calibrar_co2;
@@ -358,8 +366,8 @@ struct Entorno {
 
 // true si esa petición cambia algo en la estación y por tanto pide el token cuando lo hay.
 // `POST /api/ota`, `POST /api/prueba`, `PUT /api/manual`, `PUT /api/clave`,
-// `PUT /api/calibracion/suelo` y
-// `POST /api/riego/desbloquear` no pasan por aquí: siempre piden la contraseña de actualización
+// `PUT /api/calibracion/suelo`,
+// `POST /api/riego/desbloquear` y `POST /api/co2/desbloquear` no pasan por aquí: siempre piden la contraseña de actualización
 // (ota.h y `Entorno::clave_actualizacion`).
 bool es_escritura(const std::string& metodo, const std::string& ruta);
 

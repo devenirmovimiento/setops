@@ -14,6 +14,7 @@ import { FormularioActualizar, FormularioPreferenciasOta } from "../../../compon
 import { FormularioFirmware } from "../../../componentes/formulario-firmware";
 import { Plegable } from "../../../componentes/plegable";
 import { SeccionMantenimiento } from "../../../componentes/seccion-mantenimiento";
+import { SeccionCo2 } from "../../../componentes/seccion-co2";
 import { SeccionRiego } from "../../../componentes/seccion-riego";
 import { SeccionSuelo } from "../../../componentes/seccion-suelo";
 import { BloqueTareas } from "../../../componentes/tareas";
@@ -122,7 +123,7 @@ export function SeccionFirmware({ ctx }: { ctx: ContextoPanel }) {
   );
 }
 
-export const PINTORES_MANTENIMIENTO: Pintores<"mantenimiento" | "tareas" | "riego" | "suelo" | "firmware"> = {
+export const PINTORES_MANTENIMIENTO: Pintores<"mantenimiento" | "tareas" | "riego" | "co2" | "suelo" | "firmware"> = {
   mantenimiento: (ctx) => (
     <SeccionMantenimiento
       estacionId={ctx.estacion.id}
@@ -134,6 +135,7 @@ export const PINTORES_MANTENIMIENTO: Pintores<"mantenimiento" | "tareas" | "rieg
   ),
   tareas: (ctx) => <SeccionTareas ctx={ctx} />,
   riego: (ctx) => <SeccionRiego estacionId={ctx.estacion.id} estado={ctx.vivo.estado} guardada={ctx.estacion.tiene_clave_ota} />,
+  co2: (ctx) => <SeccionCo2 estacionId={ctx.estacion.id} estado={ctx.vivo.estado} guardada={ctx.estacion.tiene_clave_ota} />,
   suelo: (ctx) => <SeccionSuelo estacionId={ctx.estacion.id} estado={ctx.vivo.estado} guardada={ctx.estacion.tiene_clave_ota} />,
   firmware: (ctx) => <SeccionFirmware ctx={ctx} />,
 };

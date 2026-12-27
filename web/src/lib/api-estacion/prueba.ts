@@ -3,6 +3,7 @@
 // web para no enviar lo que la estación va a rechazar. Si cambia un límite, cambia en los
 // tres sitios a la vez.
 
+import { RANGOS_CO2 } from "./co2";
 import { pruebaMaximaFuncion_s } from "./composicion";
 import { FRIO_REPOSO_COMPRESOR_S } from "./frio";
 import { SECADO_REPOSO_COMPRESOR_S } from "./secado";
@@ -19,7 +20,7 @@ export const PRUEBA_ESPERA_S = 60;
 
 /**
  * Segundos que admite una prueba de esa salida, por su función (`prueba_maxima_funcion_s`):
- * 10 lo que ventila o alumbra, 5 lo que calienta o moja. La de las cuatro de siempre sale de
+ * 10 lo que ventila o alumbra, 5 lo que calienta o moja, 2 la válvula de CO₂. La de las cuatro de siempre sale de
  * su id; la de una añadida hay que darla (`funcion`), y sin ella se toma la más corta. Una luz
  * declarada como que `calienta`, 5.
  */
@@ -50,6 +51,11 @@ export const PRUEBAS_DEL_PANEL = {
   parpadear: { duracion_s: 1, repeticiones: 3, texto: "Parpadear 3 veces" },
 } as const;
 export type PruebaDelPanel = keyof typeof PRUEBAS_DEL_PANEL;
+
+/** Los segundos de «Encender» en el panel: 5 o, si la salida admite menos, los que admita. */
+export function segundosDeEncender(actuador: string, funcion?: FuncionSalida | null): number {
+  return Math.min(PRUEBAS_DEL_PANEL.encender.duracion_s, pruebaMaxima_s(actuador, funcion));
+}
 
 export interface PeticionPrueba {
   /** Una de las cuatro de siempre o, con la capacidad `salidas_extra`, una añadida. */
@@ -111,6 +117,11 @@ export function validarPrueba(cuerpo: unknown, salidas: readonly SalidaProbable[
     detalles.push({
       campo: "repeticiones",
       motivo: `un aparato de frío se prueba de una sola vez: un compresor necesita ${FRIO_REPOSO_COMPRESOR_S} s apagado antes de volver a arrancar`,
+    });
+  } else if (salida?.funcion === "co2" && repeticionesOk && repeticiones !== 1) {
+    detalles.push({
+      campo: "repeticiones",
+      motivo: `la válvula de CO₂ se prueba de una sola vez: entre dos aperturas pasan al menos ${RANGOS_CO2.pausa_s[0]} s`,
     });
   } else if (actuadorOk && duracionOk && repeticionesOk && (duracion_s as number) * (repeticiones as number) > maximo_s) {
     detalles.push({ campo: "repeticiones", motivo: `duracion_s por repeticiones no puede pasar de ${maximo_s}` });

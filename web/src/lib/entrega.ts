@@ -34,7 +34,7 @@ import {
   type InfoEstacion,
 } from "./api-estacion/tipos";
 import { esLazo, regula } from "./api-estacion/consignas";
-import { CAMPOS, CONMUTADORES, SIN_MAXIMO, camposDe, etiquetaDe, formatearValor } from "./consignas-formulario";
+import { CAMPOS, CONMUTADORES, camposDe, etiquetaDe, formatearValor, textoSinValor } from "./consignas-formulario";
 import { db as dbCompartida } from "./db";
 import { anotarEvento } from "./eventos";
 import { compararVersiones } from "./firmware-disponible";
@@ -322,7 +322,7 @@ export function lineasConsignas(c: Partial<Consignas>): LineaFicha[] {
       return primero ? [{ termino: etiquetaDe(campo.grupo), valor: CONMUTADORES[campo.grupo].apagado }] : [];
     }
     const v = (c[campo.grupo] as Record<string, unknown> | undefined)?.[campo.campo];
-    if (v === null && campo.opcional) return [{ termino: campo.etiqueta, valor: SIN_MAXIMO }];
+    if (v === null && campo.opcional) return [{ termino: campo.etiqueta, valor: textoSinValor(campo.ruta) }];
     return typeof v === "number" ? [{ termino: campo.etiqueta, valor: `${formatearValor(v)} ${campo.unidad}`.trim() }] : [];
   });
 }

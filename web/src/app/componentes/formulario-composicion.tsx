@@ -43,6 +43,7 @@ import {
   elegirOpcion,
   erroresDeValores,
   modeloDeValores,
+  montaCo2,
   opcionesDe,
   pinesElegibles,
   pinesElegiblesSuelo,
@@ -64,6 +65,7 @@ import { useBaseEditable } from "./usar-base-editable";
 import { BarraAplicar } from "./barra-aplicar";
 import { Campo, CampoCasilla } from "./campo";
 import { Aviso } from "./aviso";
+import { AvisoSeguridadCo2 } from "./aviso-co2";
 import { Chip } from "./chip";
 import { Plegable } from "./plegable";
 import { useAccionFormulario } from "./usar-accion-formulario";
@@ -234,6 +236,7 @@ export function FormularioComposicion({
 }) {
   const [resultado, accion, enviando] = useAccionFormulario<EstadoAccionComposicion>(cambiarComposicion, { casillasControladas: true });
   const [confirmado, setConfirmado] = useState(false);
+  const [aceptaCo2, setAceptaCo2] = useState(false);
   const { base, valores, setValores, valoresBase, modificado } = useBaseEditable<Base, ValoresCompletos>(
     { composicion, piezas },
     resultado
@@ -244,7 +247,14 @@ export function FormularioComposicion({
         }
       : null,
     // Otra composición pide confirmar otra vez.
-    { valoresDe, iguales, alConfirmar: () => setConfirmado(false) },
+    {
+      valoresDe,
+      iguales,
+      alConfirmar: () => {
+        setConfirmado(false);
+        setAceptaCo2(false);
+      },
+    },
   );
 
   // Un <select> controlado vuelve a la opción con la que se cargó al terminar una acción: tras
@@ -283,6 +293,7 @@ export function FormularioComposicion({
   const actual = modeloDeEstacion(base.composicion);
   const errores = erroresDeValores(actual, valores, alcance);
   const cambiaPlaca = cambioDeModelo(actual, modeloDeValores(valores)) !== null;
+  const conAvisoCo2 = montaCo2(actual, modeloDeValores(valores));
   const sinDeclarar = salidasSinDeclarar(base.composicion);
   const ventilador = base.composicion.salidas.ventilador;
   const ventiladorConPwm = ventilador.conmutador === "mosfet" && ventilador.admite_pwm && ventilador.pide_pwm !== false;
@@ -872,6 +883,13 @@ export function FormularioComposicion({
               </p>
             </>
           ) : null}
+          {valores.nueva.funcion === "co2" ? (
+            <p className="ayuda" data-ayuda-co2>
+              Una electroválvula <strong>normalmente cerrada</strong> tras el regulador de la botella, con antirretorno. Dosifica
+              por debajo del «CO₂ mínimo» de las consignas: sin él no se abre. La caja tiene que llevar extracción. Como mucho una
+              válvula de CO₂ por caja.
+            </p>
+          ) : null}
           <CampoCasilla etiqueta="Se activa a nivel bajo">
             <input
               id="composicion-nueva-bajo"
@@ -905,6 +923,8 @@ export function FormularioComposicion({
         </ul>
         </Aviso>
       ) : null}
+
+      {modificado && conAvisoCo2 ? <AvisoSeguridadCo2 id="composicion-acepta-co2" aceptado={aceptaCo2} cambiar={setAceptaCo2} /> : null}
 
       {modificado && cambiaPlaca ? (
         <>
@@ -941,12 +961,14 @@ export function FormularioComposicion({
         enviando={enviando}
         modificado={modificado}
         errores={errores.length > 0}
-        bloqueado={cambiaPlaca && !confirmado}
+        bloqueado={cambiaPlaca && (!confirmado || (conAvisoCo2 && !aceptaCo2))}
         texto={cambiaPlaca || !modificado ? "Guardar y reiniciar la estación" : "Guardar"}
         textoOcupado="Guardando…"
         motivo={
           cambiaPlaca
-            ? confirmado
+            ? conAvisoCo2 && !aceptaCo2
+              ? "Acepta el aviso de seguridad del CO₂ para poder guardar."
+              : confirmado
               ? "Al guardar, la estación se reinicia y deja de responder unos segundos."
               : "Marca la casilla de confirmación para poder guardar."
             : "Solo cambian las piezas: la estación no se reinicia."
