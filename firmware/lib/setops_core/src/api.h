@@ -166,6 +166,8 @@ constexpr const char* CO2 = "co2";
 // informativas: `sensores.ph` y `sensores.ec` en GET /api/estado y en GET /api/placa, los fallos `ph`
 // y `ec`, `sonda_sustrato_en` en /api/ajustes y GET y POST /api/calibracion/agua
 constexpr const char* PH_EC = "ph_ec";
+// Luz siempre apagada: `luz.apagada` (true o false) en /api/funciones
+constexpr const char* LUZ_APAGADA = "luz_apagada";
 }  // namespace capacidad
 
 constexpr const char* const CAPACIDADES[] = {capacidad::CONSIGNAS, capacidad::OTA,
@@ -210,7 +212,8 @@ constexpr const char* const CAPACIDADES[] = {capacidad::CONSIGNAS, capacidad::OT
                                              capacidad::SECADO,
                                              capacidad::FRIO,
                                              capacidad::CO2,
-                                             capacidad::PH_EC};
+                                             capacidad::PH_EC,
+                                             capacidad::LUZ_APAGADA};
 
 // Rango de `referencia_ppm` en POST /api/calibracion/co2. Por debajo de 400 ppm no hay
 // aire real; por encima de 2000 ppm ya no es una referencia fiable para calibrar.

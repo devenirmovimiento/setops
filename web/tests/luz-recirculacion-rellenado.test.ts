@@ -275,7 +275,7 @@ describe("por HTTP", () => {
     expect((await cliente.info()).capacidades).toEqual(expect.arrayContaining(["hora", "luz", "recirculacion", "rellenado"]));
     expect(await cliente.funciones()).toEqual({
       ...FUNCIONES_DE_FABRICA,
-      luz: { ...FUNCIONES_DE_FABRICA.luz, ...LUZ_REGULABLE_DE_FABRICA },
+      luz: { ...FUNCIONES_DE_FABRICA.luz, ...LUZ_REGULABLE_DE_FABRICA, apagada: false },
       ciclo: { ...CICLO_DE_FABRICA, noche: sinRafagas(CICLO_DE_FABRICA.noche) },
       potencias: {},
       riego: RIEGO_DE_FABRICA,

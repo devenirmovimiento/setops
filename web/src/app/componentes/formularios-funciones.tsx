@@ -92,7 +92,8 @@ export function cambiosDe<V extends object>(valores: V, base: V): number {
 
 /**
  * La luz: enciende y apaga a una hora (hh:mm) de la zona de la web y, si el firmware los tiene
- * (capacidad `luz_regulable`), su brillo, su rampa y la temperatura que la apaga.
+ * (capacidad `luz_regulable`), su brillo, su rampa y la temperatura que la apaga. Con la capacidad
+ * `luz_apagada`, también se puede dejar siempre apagada.
  */
 export function FormularioLuz({
   estacionId,
@@ -169,6 +170,22 @@ export function FormularioLuz({
             </>
           ) : null}
         </div>
+        {v.apagada !== undefined ? (
+          <CampoCasilla
+            etiqueta="Siempre apagada"
+            ayuda="No enciende ningún minuto. Las horas se guardan para cuando la quites."
+            error={f.errorDe("luz.apagada").join(" · ") || undefined}
+            estado={v.apagada !== f.valoresBase.apagada ? "cambiado" : undefined}
+          >
+            <input
+              id="luz-apagada"
+              type="checkbox"
+              name="apagada"
+              checked={v.apagada}
+              onChange={(e) => f.setValores((x) => ({ ...x, apagada: e.target.checked }))}
+            />
+          </CampoCasilla>
+        ) : null}
         {v.brillo !== undefined && regulada === false ? (
           <p className="ayuda" data-luz-sin-regular>
             Ninguna luz de esta caja se regula por PWM: van al 100 % y sin rampa. Para regularlas hace falta un MOSFET activo a

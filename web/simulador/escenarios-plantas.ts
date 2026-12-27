@@ -8,7 +8,7 @@
 // la demostración y de «muchas cajas» cuyo cultivo sea de plantas (`opcionesDeCultivo`).
 
 import { ESPECIES } from "../src/lib/especies";
-import { tramoDeHorario } from "../src/lib/horario-luz";
+import { luzParaPlaca } from "../src/lib/horario-luz";
 import { PERFILES_PREDEFINIDOS } from "../src/lib/perfiles";
 import { RECETAS_PREDEFINIDAS } from "../src/lib/recetas";
 import type { TipoCultivo } from "../src/lib/tipo-cultivo";
@@ -116,7 +116,7 @@ export function opcionesDePlantas(
     ...caja.opciones,
     crecimiento: { ...caja.crecimiento, dias: cultivo.dias },
     consignasDeArranque: perfil.consignas,
-    luzDeArranque: { ...(perfil.luz ? tramoDeHorario(perfil.luz) : {}), brillo_pct: caja.brillo_pct },
+    luzDeArranque: { ...(perfil.luz ? luzParaPlaca(perfil.luz, true) : {}), brillo_pct: caja.brillo_pct },
   };
 }
 

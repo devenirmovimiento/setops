@@ -123,8 +123,8 @@ export function SeccionFunciones({
         return (
           <div key={g} className="bloque-funcion pila" data-bloque-funcion="luz">
             <p className="meta">
-              {nombres}: encendida {[resumenLuz(funciones.luz), resumenBrillo(funciones.luz)].filter(Boolean).join(", ")}.
-              {sinHora ? " Ahora la placa no tiene hora: la luz está apagada hasta que la web se la ponga." : ""}
+              {nombres}: {funciones.luz.apagada ? "" : "encendida "}{[resumenLuz(funciones.luz), resumenBrillo(funciones.luz)].filter(Boolean).join(", ")}.
+              {sinHora && !funciones.luz.apagada ? " Ahora la placa no tiene hora: la luz está apagada hasta que la web se la ponga." : ""}
             </p>
             <FormularioLuz
               estacionId={estacion.id}

@@ -209,6 +209,7 @@ para que la web no tenga que deducirlo de `version`:
 | `frio` | Aparato de frío (desde el 0.40.0): una salida de la función `frio` con su `aparato` en `/api/composicion`, el grupo `frio` de `/api/funciones`, los motivos `minimo_compresor`, `temperatura_minima` y `calentando`, y el fallo `sin_efecto` con el id de esa salida (ver «Aparato de frío» en las salvaguardas). Enciende por `temperatura.maxima_c`, así que pide además `maximos_clima`. Sin ella la función, el campo `aparato` y el grupo `frio` responden `422` |
 | `co2` | CO₂ para plantas (desde el 0.41.0): una salida de la función `co2`, `co2.minimo_ppm` en las consignas (también en `ciclo.noche`), el grupo `co2` de `/api/funciones` y de `GET /api/estado`, `POST /api/co2/desbloquear`, los motivos `co2_bajo`, `sin_luz`, `lectura_dudosa` y `sin_extraccion`, y los fallos con el id de esa salida (ver «CO₂ para plantas» en las salvaguardas). Sin ella la función, el grupo y `co2.minimo_ppm` responden `422` |
 | `ph_ec` | Sondas de pH y de conductividad del agua, solo informativas (desde el 0.42.0): los grupos `sensores.ph` y `sensores.ec` de `GET /api/estado` y `GET /api/placa` si la placa las encuentra, sus fallos, el ajuste `sonda_sustrato_en` de `/api/ajustes` y `/api/calibracion/agua`. No van en la composición ni hay que activarlas, y no hay ninguna salida que dosifique. Sin ella no salen, el ajuste responde `422` y la ruta, `404` |
+| `luz_apagada` | Luz siempre apagada (desde el 0.43.0): `luz.apagada` en `GET` y `PUT /api/funciones`. Sin ella el campo no sale y responde `422`: lo más parecido es el tramo mínimo, de 1 min al día |
 
 Reglas:
 
@@ -516,7 +517,7 @@ la bomba de rellenado tienen además los suyos (abajo).
 | `fallo_sensor` | apagado | Falta el sensor del que depende. En el ventilador, apagado entre renovaciones con el SCD40 caído (con el SCD40 declarado sin instalar, `en_consigna`) o, con algún máximo de humedad o temperatura, con el SHT45 caído. En la bomba de rellenado, la caja no tiene el flotador activado (`deposito_sensor`). En una luz declarada `calienta`, dentro de su horario con el SHT45 caído |
 | `sin_regular` | apagado | Las consignas apagan su lazo (`regular: false`): atomizadores con `humedad`, calentador con `temperatura` y ventilador con `co2` y `renovacion` apagados a la vez y sin ningún máximo de humedad ni de temperatura (con uno de los dos encendido, `en_consigna`). Manda sobre `fallo_sensor`, `reposo` y `en_consigna`; los demás motivos de apagado mandan sobre él. No es un fallo. Solo con la capacidad `lazos_apagables` |
 | `horario` | encendido | Luz dentro de su horario (`luz` de `/api/funciones`). Solo con la capacidad `luz` |
-| `fuera_de_horario` | apagado | Luz fuera de su horario. Solo con la capacidad `luz` |
+| `fuera_de_horario` | apagado | Luz fuera de su horario, o siempre apagada (`luz.apagada`). Solo con la capacidad `luz` |
 | `sin_hora` | apagado | Luz sin hora de pared en la placa (`PUT /api/hora`): queda apagada hasta que la web se la ponga. Solo con la capacidad `luz` |
 | `recirculacion` | encendido | Recirculación en su ciclo periódico (`recirculacion` de `/api/funciones`). Solo con la capacidad `recirculacion` |
 | `niebla` | encendido | Recirculación mientras nebuliza algún atomizador (`con_niebla`). Si coincide con el ciclo periódico, el motivo es `recirculacion` |
@@ -2000,6 +2001,10 @@ y sin rampa, la recirculación al 100 %, los ventiladores de extracción añadid
 desconéctalo antes. Al volver al 0.34.0 se recuperan, salvo que mientras tanto se guardaran la
 composición o las funciones con el anterior, que escribe solo los campos que conoce.
 
+**Volver a un firmware anterior al 0.43.0 con la luz siempre apagada.** Ese firmware ignora `luz.apagada`
+y sigue el tramo guardado: 1 min al día si la apagó un perfil de la web, o las horas de antes si se
+marcó en «Luz, aire y bomba». Pon antes el tramo que quieras.
+
 **Volver a un firmware anterior al 0.37.0 con riego.** Ese firmware no conoce la función `riego` y da
 por inválida la composición que tenga una salida de ella (abajo): arranca con las cuatro de siempre
 en sus **pines de fábrica** y deja **todas** las añadidas, la bomba de riego incluida, sin configurar,
@@ -2094,7 +2099,7 @@ esas salidas y se aplican **sin reinicio**, en el siguiente ciclo del lazo.
 
 ```json
 {
-  "luz": { "encender_min": 480, "apagar_min": 1200, "brillo_pct": 100, "rampa_min": 0, "corte_c": 35 },
+  "luz": { "encender_min": 480, "apagar_min": 1200, "brillo_pct": 100, "rampa_min": 0, "corte_c": 35, "apagada": false },
   "recirculacion": { "periodo_s": 1800, "duracion_s": 120, "con_niebla": true },
   "rellenado": { "max_s": 30, "pausa_s": 1800, "rellenados_dia_max": 4 },
   "ciclo": {
@@ -2127,6 +2132,7 @@ esas salidas y se aplican **sin reinicio**, en el siguiente ciclo del lazo.
 | `luz.brillo_pct` | 5–100 | 100 | Brillo de día, el mismo para todas las luces que se regulan por PWM (`pwm: true` en `/api/composicion`); las demás van al 100 %. Solo con `luz_regulable`, como los dos siguientes |
 | `luz.rampa_min` | 0–120 | 0 | Minutos de amanecer y de atardecer, **dentro** del tramo: sube desde el 1 % al encender y baja hasta apagar. Si no caben las dos, cada una se queda en medio tramo. `0`, sin rampa. No hace nada en una luz que no se regula |
 | `luz.corte_c` | 20–35 | 35 | Temperatura del SHT45, en grados enteros, por encima de la que se apagan todas las luces, reguladas o no; vuelven 2 °C por debajo. 35 es el tope fijo (ver «Luz» en las salvaguardas) |
+| `luz.apagada` | booleano | `false` | Con `true` la luz está **siempre apagada**: no enciende ningún minuto, con el motivo `fuera_de_horario`. El tramo se conserva, se sigue validando y vuelve a contar con `false`; cambiar solo las horas no la enciende. La prueba de salida sí la enciende. Solo con `luz_apagada` |
 | `recirculacion.periodo_s` | 60–86400 | 1800 | Cada cuánto empieza un ciclo |
 | `recirculacion.duracion_s` | 5–3600 | 120 | Lo que dura. Menor que `periodo_s` y no mayor que `tiempos_maximos.ventilador_s` de las consignas en el momento del `PUT` (si luego se baja esa consigna, el tiempo máximo la corta igual) |
 | `recirculacion.con_niebla` | booleano | `true` | También mientras nebuliza algún atomizador (motivo `niebla`) |
@@ -2163,8 +2169,11 @@ quedó guardado (siguen los anteriores). Pide el **token de las escrituras**. Re
 no escribe en la NVS.
 
 La web escribe `luz` desde «Luz, aire y bomba» y al aplicar un perfil que lleve horario de luz,
-también en los cambios de fase. No hay un valor para «siempre apagada»: un perfil así manda el
-tramo mínimo (`720`–`721`).
+también en los cambios de fase. Un perfil «siempre apagada» manda `apagada: true` con el tramo mínimo
+(`720`–`721`), que es lo que seguiría un firmware anterior; sin la capacidad `luz_apagada`, solo el
+tramo mínimo, y la luz enciende ese minuto. Uno con horario manda `apagada: false` con sus horas. Tras
+actualizar el firmware, una placa con el tramo mínimo lo sigue teniendo hasta que se le vuelva a
+aplicar el perfil.
 
 #### Ciclo día y noche de las consignas (grupo `ciclo`)
 

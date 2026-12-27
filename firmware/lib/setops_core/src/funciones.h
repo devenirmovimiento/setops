@@ -47,6 +47,8 @@ struct HorarioLuz {
   int brillo_pct = LUZ_BRILLO_MAXIMO_PCT;
   int rampa_min = 0;  // dentro del tramo: sube al empezar y baja antes de acabar
   int corte_c = LUZ_CORTE_MAXIMO_C;
+  // Siempre apagada: no enciende ningún minuto, diga lo que diga el tramo, que se conserva.
+  bool apagada = false;
 };
 
 // Recirculación del aire de dentro (ventilador interior): `duracion_s` cada `periodo_s` y, con
@@ -124,9 +126,9 @@ inline bool operator!=(const Funciones& a, const Funciones& b) { return !(a == b
 
 Funciones funciones_de_fabrica();
 
-// Minutos que dura el tramo de luz (0 si encender y apagar coinciden).
+// Minutos que dura el tramo de luz (0 si encender y apagar coinciden), también con `apagada`.
 int duracion_luz_min(const HorarioLuz& horario);
-// Si ese minuto del día (0 a 1439) cae dentro del tramo: [encender, apagar).
+// Si a ese minuto del día (0 a 1439) toca luz: dentro del tramo, [encender, apagar), y sin `apagada`.
 bool luz_dentro(const HorarioLuz& horario, int minuto_del_dia);
 
 // Brillo que toca en ese segundo del día (0 a 86399): 0 fuera del tramo; dentro, `brillo_pct`,

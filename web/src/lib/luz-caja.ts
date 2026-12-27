@@ -11,19 +11,28 @@
 
 import type { DatabaseSync } from "node:sqlite";
 import { ErrorEstacion, type ClienteEstacion } from "./api-estacion/cliente";
-import { cambioDeFunciones, combinarFunciones } from "./api-estacion/funciones";
+import { admiteLuzApagada, cambioDeFunciones, combinarFunciones } from "./api-estacion/funciones";
 import { salidasInstaladas } from "./api-estacion/salidas";
-import type { EstadoEstacion, FuncionesEstacion } from "./api-estacion/tipos";
+import { CAPACIDADES, type EstadoEstacion, type FuncionesEstacion } from "./api-estacion/tipos";
 import { tramoEn } from "./ciclo";
 import { duracion } from "./duracion";
+import { tieneCapacidad, type Estacion } from "./estaciones";
 import { anotarEvento } from "./eventos";
 import { mensajeDeDetalleFunciones } from "./funciones-formulario";
-import { NOTA_LUZ_APAGADA, horarioDeTramo, textoHorarioLuz, tramoDeHorario } from "./horario-luz";
+import { NOTA_LUZ_APAGADA, horarioDePlaca, luzParaPlaca, textoHorarioLuz } from "./horario-luz";
 import type { Perfil } from "./perfiles";
 
 /** ¿Lleva la caja alguna salida de luz montada? */
 export function tieneLuz(estado: Pick<EstadoEstacion, "actuadores"> | null | undefined): boolean {
   return estado ? salidasInstaladas(estado).some((s) => s.funcion === "luz") : false;
+}
+
+/**
+ * ¿Hay alguna caja que conoce la luz pero no la deja siempre apagada (sin la capacidad
+ * `luz_apagada`)? Con ella, los perfiles avisan de que esa caja la enciende 1 min al día.
+ */
+export function hayCajaSinLuzApagada(estaciones: readonly Pick<Estacion, "capacidades">[]): boolean {
+  return estaciones.some((e) => tieneCapacidad(e, CAPACIDADES.luz) && !tieneCapacidad(e, CAPACIDADES.luz_apagada));
 }
 
 export type ResultadoLuz =
@@ -57,7 +66,7 @@ export async function prepararLuz(
     texto: `La estación no admite el horario de luz del perfil (${pedido}): ${motivo}. Sigue con el que tenía.`,
   });
   const actuales = await cliente.funciones();
-  const cambio = cambioDeFunciones(actuales, { luz: tramoDeHorario(luz) });
+  const cambio = cambioDeFunciones(actuales, { luz: luzParaPlaca(luz, admiteLuzApagada(actuales)) });
   if (!cambio) return listo({ estado: "igual", funciones: actuales, texto: `Ya tenía su horario de luz: ${pedido}.` });
   const previa = combinarFunciones(actuales, cambio, Number.MAX_SAFE_INTEGER);
   if (!previa.ok) return listo(rechazada(previa.detalles.map(mensajeDeDetalleFunciones).join("; ")));
@@ -79,7 +88,7 @@ export async function prepararLuz(
           {
             tipo: "funciones",
             gravedad: "info",
-            mensaje: `Horario de luz del perfil «${perfil.nombre}»: ${pedido} (antes, ${textoHorarioLuz(horarioDeTramo(actuales.luz))})`,
+            mensaje: `Horario de luz del perfil «${perfil.nombre}»: ${pedido} (antes, ${textoHorarioLuz(horarioDePlaca(actuales.luz))})`,
             datos: { grupo: "luz", perfil: perfil.id, anterior: actuales.luz, nuevo: nuevas.luz },
           },
           ahora_s,
@@ -106,9 +115,9 @@ export function textoLuzDeCaja(
   zona: string,
 ): string | null {
   if (!estado || !funciones || !tieneLuz(estado)) return null;
-  const horario = horarioDeTramo(funciones.luz);
+  const horario = horarioDePlaca(funciones.luz);
   const texto = textoHorarioLuz(horario);
-  if (horario === "apagada") return `${texto} (${NOTA_LUZ_APAGADA})`;
+  if (horario === "apagada") return admiteLuzApagada(funciones) ? texto : `${texto} (${NOTA_LUZ_APAGADA})`;
   const luces = salidasInstaladas(estado).filter((s) => s.funcion === "luz");
   const porHorario = luces.every((s) => ["horario", "fuera_de_horario"].includes(estado.actuadores[s.id]?.motivo));
   if (!porHorario) return texto;
