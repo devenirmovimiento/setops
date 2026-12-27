@@ -39,6 +39,8 @@ enum class Funcion : uint8_t {
   Secado,
   // Aparato de frío: baja la temperatura por encima de su máximo (frio.h). Como mucho uno.
   Frio,
+  // Electroválvula de CO2 para plantas (co2.h). Como mucho una.
+  Co2,
 };
 
 constexpr const char* ID_HUMEDAD = "humedad";
@@ -50,6 +52,7 @@ constexpr const char* ID_RELLENADO = "rellenado";
 constexpr const char* ID_RIEGO = "riego";
 constexpr const char* ID_SECADO = "secado";
 constexpr const char* ID_FRIO = "frio";
+constexpr const char* ID_CO2 = "co2";
 
 const char* id_funcion(Funcion funcion);
 // false si el texto no es el id de ninguna función, ni siquiera de las previstas.
@@ -62,16 +65,18 @@ constexpr bool funcion_soportada(Funcion funcion) {
          funcion == Funcion::Calor || funcion == Funcion::Luz ||
          funcion == Funcion::Recirculacion || funcion == Funcion::Rellenado ||
          funcion == Funcion::Riego || funcion == Funcion::Secado ||
-         funcion == Funcion::Frio;
+         funcion == Funcion::Frio || funcion == Funcion::Co2;
 }
 
 // Segundos encendido que admite una prueba de salida (POST /api/prueba), sumando sus
 // repeticiones: lo que calienta o moja, el deshumidificador y el frío, 5; lo demás, 10. Una luz declarada como que calienta
-// (`calienta` en la composición) también 5.
+// (`calienta` en la composición) también 5. La válvula del CO2, 2: es un gas asfixiante.
 constexpr uint32_t PRUEBA_MAXIMA_VENTILADOR_S = 10;
 constexpr uint32_t PRUEBA_MAXIMA_OTROS_S = 5;
+constexpr uint32_t PRUEBA_MAXIMA_CO2_S = 2;
 constexpr uint32_t prueba_maxima_funcion_s(Funcion funcion, bool calienta = false) {
-  return funcion == Funcion::Extraccion || funcion == Funcion::Recirculacion ||
+  return funcion == Funcion::Co2 ? PRUEBA_MAXIMA_CO2_S
+         : funcion == Funcion::Extraccion || funcion == Funcion::Recirculacion ||
                  (funcion == Funcion::Luz && !calienta)
              ? PRUEBA_MAXIMA_VENTILADOR_S
              : PRUEBA_MAXIMA_OTROS_S;

@@ -7,6 +7,7 @@
 
 #include "bus.h"
 #include "clima.h"
+#include "co2.h"
 #include "diagnostico.h"
 #include "funcion.h"
 #include "hora.h"
@@ -69,6 +70,13 @@ constexpr const char* RELLENANDO = "rellenando";
 constexpr const char* REGANDO = "regando";
 constexpr const char* TOPE_DIARIO = "tope_diario";
 constexpr const char* BANDEJA_CON_AGUA = "bandeja_con_agua";
+// Válvula de CO2 (co2.h): dosificando; y cerrada porque la luz está apagada, porque la medida no es
+// de fiar o porque no hay una extracción que el lazo pueda usar. También usa `co2_alto` (por encima
+// de su techo), `ventilando`, `reposo`, `tope_diario` y `sin_hora`.
+constexpr const char* CO2_BAJO = "co2_bajo";
+constexpr const char* SIN_LUZ = "sin_luz";
+constexpr const char* LECTURA_DUDOSA = "lectura_dudosa";
+constexpr const char* SIN_EXTRACCION = "sin_extraccion";
 }  // namespace motivo
 
 struct EstadoActuador {
@@ -211,6 +219,14 @@ struct Instantanea {
   bool hay_riego = false;
   BombaRiego riego;
   ParamRiego riego_param;
+  // La válvula de CO2, si la composición tiene una montada: el grupo `co2` y sus fallos. `co2_ventila`,
+  // si se está extrayendo o toca renovar; `co2_activo`, si alguna consigna (de día o de noche) tiene CO2 mínimo.
+  bool hay_co2 = false;
+  DosificadorCo2 co2;
+  ParamCo2 co2_param;
+  bool co2_ventila = false;
+  bool co2_activo = false;
+  bool co2_autocalibracion = false;
   // Flotador de la bandeja (`sensores.bandeja` de /api/composicion), ya filtrado.
   bool bandeja_instalada = false;
   bool bandeja_con_agua = false;

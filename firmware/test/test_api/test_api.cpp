@@ -143,7 +143,7 @@ void llenar_historial(uint32_t cuantas) {
 
 const char* const FABRICA =
     "{\"humedad\":{\"objetivo_pct\":90,\"banda_pct\":5,\"maxima_pct\":null,\"regular\":true},"
-    "\"co2\":{\"maximo_ppm\":800,\"regular\":true},"
+    "\"co2\":{\"maximo_ppm\":800,\"minimo_ppm\":null,\"regular\":true},"
     "\"temperatura\":{\"objetivo_c\":21,\"banda_c\":1.5,\"maxima_c\":null,\"regular\":true},"
     "\"renovacion\":{\"periodo_s\":900,\"duracion_s\":60,\"regular\":true},"
     "\"tiempos_maximos\":{\"atomizadores_s\":120,\"ventilador_s\":900,"
@@ -290,7 +290,7 @@ void test_info() {
   TEST_ASSERT_EQUAL(200, r.codigo);
   TEST_ASSERT_EQUAL_STRING(
       "{\"nombre\":\"caja1\",\"mac\":\"24:6F:28:A1:B2:C3\",\"version\":\"0.1.0\",\"api\":1,"
-      "\"hardware\":\"esp32-devkit-38\",\"auth\":\"ninguna\",\"capacidades\":[\"consignas\",\"ota\",\"diagnostico\",\"ajustes\",\"calibracion_co2\",\"pausa\",\"prueba\",\"fuera_de_servicio\",\"rafagas_caja\",\"historial\",\"nombre\",\"registro\",\"deposito\",\"sustrato\",\"ventilador_pwm\",\"polaridad\",\"prueba_fuera_de_servicio\",\"placa\",\"correccion_sht45\",\"composicion\",\"composicion_pines\",\"salidas_extra\",\"hora\",\"luz\",\"recirculacion\",\"rellenado\",\"manual\",\"nvs\",\"autoajuste_rafaga\",\"diagnostico_red\",\"ciclo\",\"correccion_sustrato\",\"cambiar_clave\",\"piezas_ausentes\",\"lazos_apagables\",\"maximos_clima\",\"luz_regulable\",\"potencia_propia\",\"bh1750\",\"suelo\",\"riego\",\"modelos_sensor\",\"secado\",\"frio\"],"
+      "\"hardware\":\"esp32-devkit-38\",\"auth\":\"ninguna\",\"capacidades\":[\"consignas\",\"ota\",\"diagnostico\",\"ajustes\",\"calibracion_co2\",\"pausa\",\"prueba\",\"fuera_de_servicio\",\"rafagas_caja\",\"historial\",\"nombre\",\"registro\",\"deposito\",\"sustrato\",\"ventilador_pwm\",\"polaridad\",\"prueba_fuera_de_servicio\",\"placa\",\"correccion_sht45\",\"composicion\",\"composicion_pines\",\"salidas_extra\",\"hora\",\"luz\",\"recirculacion\",\"rellenado\",\"manual\",\"nvs\",\"autoajuste_rafaga\",\"diagnostico_red\",\"ciclo\",\"correccion_sustrato\",\"cambiar_clave\",\"piezas_ausentes\",\"lazos_apagables\",\"maximos_clima\",\"luz_regulable\",\"potencia_propia\",\"bh1750\",\"suelo\",\"riego\",\"modelos_sensor\",\"secado\",\"frio\",\"co2\"],"
       "\"sensores\":{\"sht45\":{\"modelo\":\"sht45\"},\"scd40\":{\"modelo\":null}},"
       "\"ota\":{\"habilitado\":true,"
       "\"particion\":\"app1\",\"confirmado\":false}}",
@@ -330,8 +330,9 @@ void test_capacidades_en_info_y_en_el_txt_de_mdns() {
   JsonDocument d;
   TEST_ASSERT_TRUE(deserializeJson(d, pedir("GET", "/api/info").cuerpo) == DeserializationError::Ok);
   JsonArrayConst lista = d["capacidades"].as<JsonArrayConst>();
-  TEST_ASSERT_EQUAL(44, lista.size());
+  TEST_ASSERT_EQUAL(45, lista.size());
   TEST_ASSERT_EQUAL_STRING(capacidad::FRIO, lista[43].as<const char*>());
+  TEST_ASSERT_EQUAL_STRING(capacidad::CO2, lista[44].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::SECADO, lista[42].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::MODELOS_SENSOR, lista[41].as<const char*>());
   TEST_ASSERT_EQUAL_STRING(capacidad::RIEGO, lista[40].as<const char*>());
@@ -593,7 +594,7 @@ void test_put_parcial_del_contrato() {
   TEST_ASSERT_EQUAL(200, r.codigo);
   const char* esperado =
       "{\"humedad\":{\"objetivo_pct\":92,\"banda_pct\":5,\"maxima_pct\":null,\"regular\":true},"
-      "\"co2\":{\"maximo_ppm\":800,\"regular\":true},"
+      "\"co2\":{\"maximo_ppm\":800,\"minimo_ppm\":null,\"regular\":true},"
       "\"temperatura\":{\"objetivo_c\":21,\"banda_c\":1.5,\"maxima_c\":null,\"regular\":true},"
       "\"renovacion\":{\"periodo_s\":600,\"duracion_s\":60,\"regular\":true},"
       "\"tiempos_maximos\":{\"atomizadores_s\":120,\"ventilador_s\":900,"
@@ -2065,6 +2066,70 @@ void test_probar_el_deshumidificador() {
   p.tiene_autorizacion = true;
   p.autorizacion = CLAVE;
   TEST_ASSERT_EQUAL(422, atender(p, entorno).codigo);
+}
+
+void test_probar_la_valvula_de_co2() {
+  const char* CLAVE = "Bearer clave-de-la-caja";
+  foto.cuantas_extras = 1;
+  foto.extras[0].id = "valvula";
+  foto.extras[0].funcion = Funcion::Co2;
+  foto.extras[0].estado = EstadoActuador();
+  foto.hay_co2 = true;
+  const char* DOS = "{\"actuador\":\"valvula\",\"duracion_s\":2}";
+  espera_error(post_con_clave("/api/prueba", "{\"actuador\":\"valvula\",\"duracion_s\":3}", CLAVE), 422,
+               "prueba_invalida");
+  espera_error(post_con_clave("/api/prueba",
+                              "{\"actuador\":\"valvula\",\"duracion_s\":1,\"repeticiones\":2}", CLAVE),
+               422, "prueba_invalida");
+  foto.co2_ventila = true;
+  espera_error(post_con_clave("/api/prueba", DOS, CLAVE), 409, "ventilando");
+  foto.co2_ventila = false;
+  foto.co2_param.max_dia_s = 1;
+  espera_error(post_con_clave("/api/prueba", DOS, CLAVE), 409, "tope_diario");
+  foto.co2_param.max_dia_s = 600;
+  foto.extras[0].estado.bloqueo_restante_s = 100;
+  espera_error(post_con_clave("/api/prueba", DOS, CLAVE), 409, "bloqueado");
+  foto.extras[0].estado.bloqueo_restante_s = 0;
+  Co2Guardado bloqueo;
+  bloqueo.causa = CausaCo2::SinEfecto;
+  foto.co2.restaurar(bloqueo, 0);
+  espera_error(post_con_clave("/api/prueba", DOS, CLAVE), 409, "co2_bloqueado");
+  foto.co2.restaurar(Co2Guardado(), 0);
+  TEST_ASSERT_EQUAL(200, post_con_clave("/api/prueba", DOS, CLAVE).codigo);
+  // No tiene modo manual.
+  Peticion p;
+  p.metodo = "PUT";
+  p.ruta = "/api/manual";
+  p.cuerpo = "{\"valvula\":\"encendido\"}";
+  p.longitud_cuerpo = p.cuerpo.size();
+  p.tiene_tipo_contenido = true;
+  p.tipo_contenido = "application/json";
+  p.tiene_autorizacion = true;
+  p.autorizacion = CLAVE;
+  TEST_ASSERT_EQUAL(422, atender(p, entorno).codigo);
+}
+
+void test_desbloquear_el_co2() {
+  const char* CLAVE = "Bearer clave-de-la-caja";
+  const char* RUTA = "/api/co2/desbloquear";
+  espera_error(post_con_clave(RUTA, "{}", CLAVE), 409, "sin_co2");
+  foto.hay_co2 = true;
+  Co2Guardado bloqueo;
+  bloqueo.causa = CausaCo2::SinEfecto;
+  foto.co2.restaurar(bloqueo, 0);
+  espera_error(post_con_clave(RUTA, "{}", "Bearer otra"), 401, "no_autorizado");
+  espera_error(post_con_clave(RUTA, "{\"a\":1}", CLAVE), 422, "desbloqueo_invalido");
+  entorno.desbloquear_co2 = []() { return false; };
+  TEST_ASSERT_EQUAL(500, post_con_clave(RUTA, "{}", CLAVE).codigo);
+  TEST_ASSERT_TRUE(foto.co2.bloqueada());
+  entorno.desbloquear_co2 = []() {
+    foto.co2.desbloquear();
+    return true;
+  };
+  TEST_ASSERT_EQUAL(200, post_con_clave(RUTA, "{}", CLAVE).codigo);
+  TEST_ASSERT_FALSE(foto.co2.bloqueada());
+  entorno.clave_actualizacion.clear();
+  espera_error(pedir("POST", RUTA), 403, "co2_protegido");
 }
 
 void test_probar_el_aparato_de_frio() {
@@ -3618,6 +3683,8 @@ int main(int, char**) {
   RUN_TEST(test_probar_el_riego_con_sus_salvaguardas);
   RUN_TEST(test_probar_el_deshumidificador);
   RUN_TEST(test_probar_el_aparato_de_frio);
+  RUN_TEST(test_probar_la_valvula_de_co2);
+  RUN_TEST(test_desbloquear_el_co2);
   RUN_TEST(test_el_riego_no_entra_en_el_modo_manual);
   RUN_TEST(test_put_ajustes_pone_la_correccion_de_la_sonda_del_sustrato);
   RUN_TEST(test_estado_publica_la_sonda_del_sustrato_corregida_y_aparte_lo_medido);

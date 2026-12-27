@@ -35,6 +35,10 @@ int* max_secado(Funciones& f) { return &f.secado.max_s; }
 int* pausa_secado(Funciones& f) { return &f.secado.pausa_s; }
 int* max_frio(Funciones& f) { return &f.frio.max_s; }
 int* pausa_frio(Funciones& f) { return &f.frio.pausa_s; }
+int* pulso_co2(Funciones& f) { return &f.co2.pulso_s; }
+int* pausa_co2(Funciones& f) { return &f.co2.pausa_s; }
+int* max_dia_co2(Funciones& f) { return &f.co2.max_dia_s; }
+int* caudal_co2(Funciones& f) { return &f.co2.caudal_l_h; }
 int* dia_desde(Funciones& f) { return &f.ciclo.dia_desde_min; }
 int* noche_desde(Funciones& f) { return &f.ciclo.noche_desde_min; }
 
@@ -57,11 +61,15 @@ const CampoEntero CAMPOS[] = {
     {"secado", "pausa_s", SECADO_PAUSA_MINIMA_S, SECADO_PAUSA_MAXIMA_S, pausa_secado},
     {"frio", "max_s", FRIO_MAX_MINIMO_S, FRIO_MAX_MAXIMO_S, max_frio},
     {"frio", "pausa_s", FRIO_PAUSA_MINIMA_S, FRIO_PAUSA_MAXIMA_S, pausa_frio},
+    {"co2", "pulso_s", CO2_PULSO_MINIMO_S, CO2_PULSO_MAXIMO_S, pulso_co2},
+    {"co2", "pausa_s", CO2_PAUSA_MINIMA_S, CO2_PAUSA_MAXIMA_S, pausa_co2},
+    {"co2", "max_dia_s", CO2_DIA_MINIMO_S, CO2_DIA_MAXIMO_S, max_dia_co2},
+    {"co2", "caudal_l_h", 0, CO2_CAUDAL_MAXIMO_L_H, caudal_co2},
     {"ciclo", "dia_desde_min", 0, MINUTOS_DIA - 1, dia_desde},
     {"ciclo", "noche_desde_min", 0, MINUTOS_DIA - 1, noche_desde},
 };
 
-const char* const GRUPOS[] = {"luz", "recirculacion", "rellenado", "riego", "secado", "frio", "ciclo"};
+const char* const GRUPOS[] = {"luz", "recirculacion", "rellenado", "riego", "secado", "frio", "co2", "ciclo"};
 
 // Aparte de los de arriba: sus campos son los ids de los ventiladores añadidos.
 const char* const GRUPO_POTENCIAS = "potencias";
@@ -317,6 +325,7 @@ bool operator==(const Funciones& a, const Funciones& b) {
          a.rellenado.max_s == b.rellenado.max_s && a.rellenado.pausa_s == b.rellenado.pausa_s &&
          a.rellenado.rellenados_dia_max == b.rellenado.rellenados_dia_max &&
          a.riego == b.riego && a.secado == b.secado && a.frio == b.frio &&
+         a.co2 == b.co2 &&
          a.ciclo.activo == b.ciclo.activo && a.ciclo.dia_desde_min == b.ciclo.dia_desde_min &&
          a.ciclo.noche_desde_min == b.ciclo.noche_desde_min &&
          mismas_consignas(a.ciclo.noche, b.ciclo.noche);
@@ -430,6 +439,9 @@ bool validar_funciones(const Funciones& funciones, const Consignas* consignas,
   if (separacion_horas_min(riego) * 60 < riego.pausa_s && riego.cuantas_horas > 1) {
     errores.push_back({"riego.horas_min", "entre dos horas tiene que pasar al menos pausa_s"});
   }
+  if (funciones.co2.max_dia_s < funciones.co2.pulso_s) {
+    errores.push_back({"co2.max_dia_s", "no puede ser menor que pulso_s"});
+  }
   if (funciones.ciclo.dia_desde_min == funciones.ciclo.noche_desde_min) {
     errores.push_back({"ciclo.noche_desde_min", "debe ser distinto de dia_desde_min"});
   }
@@ -489,6 +501,11 @@ void funciones_a_json(const Funciones& funciones, JsonObject destino) {
   frio["orden"] = id_orden_frio(funciones.frio.orden);
   frio["max_s"] = funciones.frio.max_s;
   frio["pausa_s"] = funciones.frio.pausa_s;
+  JsonObject co2 = destino["co2"].to<JsonObject>();
+  co2["pulso_s"] = funciones.co2.pulso_s;
+  co2["pausa_s"] = funciones.co2.pausa_s;
+  co2["max_dia_s"] = funciones.co2.max_dia_s;
+  co2["caudal_l_h"] = funciones.co2.caudal_l_h;
   JsonObject ciclo = destino["ciclo"].to<JsonObject>();
   ciclo["activo"] = funciones.ciclo.activo;
   ciclo["dia_desde_min"] = funciones.ciclo.dia_desde_min;

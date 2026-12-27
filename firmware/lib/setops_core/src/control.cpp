@@ -659,11 +659,17 @@ const SalidasControl& LazoControl::actualizar(const EntradasControl& entradas,
                                       entradas.funciones.frio.orden != OrdenFrio::SoloEnfriar;
   const bool hay_maximo = (consignas.hay_humedad_maxima() && humedad_se_ventila) ||
                           (consignas.hay_temperatura_maxima() && temperatura_se_ventila);
-  if (!scd40_ok || en_pausa || !consignas.regula_co2) {
+  // Con válvula de CO2, por encima de su techo se ventila siempre, diga lo que diga la consigna.
+  const bool con_techo = unica_instalada(Funcion::Co2) >= 0;
+  const int co2_maximo = !con_techo              ? consignas.co2_maximo_ppm
+                         : !consignas.regula_co2 ? CO2_TECHO_PPM
+                                                 : std::min(consignas.co2_maximo_ppm, CO2_TECHO_PPM);
+  const bool vigila_co2 = consignas.regula_co2 || con_techo;
+  if (!scd40_ok || en_pausa || !vigila_co2) {
     co2_alto_ = false;
-  } else if (entradas.co2_ppm > consignas.co2_maximo_ppm) {
+  } else if (entradas.co2_ppm > co2_maximo) {
     co2_alto_ = true;
-  } else if (entradas.co2_ppm < consignas.co2_maximo_ppm - HISTERESIS_CO2_PPM) {
+  } else if (entradas.co2_ppm < co2_maximo - HISTERESIS_CO2_PPM) {
     co2_alto_ = false;
   }
 
@@ -721,10 +727,10 @@ const SalidasControl& LazoControl::actualizar(const EntradasControl& entradas,
         : desistido && !en_prueba ? motivo::SIN_EFECTO
         : guarda.bloqueado()      ? motivo::TIEMPO_MAXIMO
         : en_prueba               ? motivo::PRUEBA
-        : !consignas.regula_co2 && !consignas.regula_renovacion && !hay_maximo
+        : !vigila_co2 && !consignas.regula_renovacion && !hay_maximo
             ? motivo::SIN_REGULAR
         // Sin SCD40 declarado, o sin límite de CO2, no falla ningún sensor: solo hay renovación.
-        : consignas.regula_co2 && entradas.scd40_instalado && !scd40_ok ? motivo::FALLO_SENSOR
+        : vigila_co2 && entradas.scd40_instalado && !scd40_ok ? motivo::FALLO_SENSOR
         : hay_maximo && !entradas.sht45_ok                              ? motivo::FALLO_SENSOR
                                                                         : motivo::EN_CONSIGNA;
     EstadoActuador estado = foto(guarda, ahora, motivo_ventilador);
@@ -753,6 +759,13 @@ const SalidasControl& LazoControl::actualizar(const EntradasControl& entradas,
     renovacion_desde_s_ = ahora;
   }
 
+  // Para la válvula de CO2, extraer es también a mano o en prueba, y una renovación pendiente.
+  ventilando_ = pedido_lazo || en_renovacion || salidas_.ventilador.encendido;
+  for (int i = 0; i < cuantas_extras_; i++) {
+    ventilando_ = ventilando_ || (config_extras_[i].funcion == Funcion::Extraccion &&
+                                  salidas_.extras[i].estado.encendido);
+  }
+
   // Cualquier ventilación del lazo cuenta para el vigilante, también la del CO2 o la renovación:
   // el aire que entra es el mismo. Mientras seca el deshumidificador, la humedad no dice nada de ella;
   // ni la temperatura mientras enfría el aparato de frío.
@@ -775,6 +788,7 @@ const SalidasControl& LazoControl::actualizar(const EntradasControl& entradas,
                                           : nullptr);
   decidir_rellenado(entradas, motivo_parada);
   decidir_riego(entradas, motivo_parada);
+  decidir_co2(entradas, consignas, motivo_parada);
   return salidas_;
 }
 
@@ -1239,6 +1253,85 @@ void LazoControl::decidir_riego(const EntradasControl& entradas, const char* mot
     estado.sin_efecto_desde_s = riego_.bloqueada_desde_s();
     salidas_.extras[i].estado = estado;
     salidas_.extras[i].potencia_pct = 0;
+  }
+}
+
+// Válvula de CO2 (co2.h): la decide DosificadorCo2 y un GuardaTiempo con el pulso y la pausa fijos la
+// acota por si aquel fallara. «Con la luz encendida» es dentro de su horario y, si la caja lleva
+// alguna luz, con alguna encendida: cortada por temperatura no hay nada que enriquecer. No tiene
+// modo manual, y una prueba tampoco abre bloqueada, por encima del techo ni mientras se extrae.
+void LazoControl::decidir_co2(const EntradasControl& entradas, const Consignas& consignas,
+                              const char* motivo_parada) {
+  const uint32_t ahora = entradas.ahora_s;
+  const bool en_pausa = motivo_parada != nullptr;
+  bool hay_luces = false;
+  bool alguna_luz = false;
+  for (int i = 0; i < cuantas_extras_; i++) {
+    if (config_extras_[i].funcion != Funcion::Luz || !config_extras_[i].instalada) continue;
+    hay_luces = true;
+    alguna_luz = alguna_luz || salidas_.extras[i].estado.encendido;
+  }
+  bool atendida = false;
+  for (int i = 0; i < cuantas_extras_; i++) {
+    if (config_extras_[i].funcion != Funcion::Co2) continue;
+    // Como mucho una (composicion.h); si hubiera otra, cerrada.
+    if (!config_extras_[i].instalada || atendida) {
+      sin_instalar(i, ahora, CO2_PULSO_MAXIMO_S, CO2_PAUSA_MINIMA_S);
+      continue;
+    }
+    atendida = true;
+    GuardaTiempo& guarda = guarda_extras_[i];
+    const Mando mando = mando_de(entradas, actuador_de_indice(SALIDAS_FIJAS + i));
+    const bool en_prueba = mando != Mando::Lazo;
+    EntradasCo2 e;
+    e.ahora_s = ahora;
+    e.hora_valida = entradas.hora_valida;
+    e.dia = entradas.dia_local;
+    e.permiso = !en_pausa && !en_prueba && guarda.bloqueo_restante_s(ahora) == 0;
+    e.sensor_ok = entradas.scd40_instalado && entradas.scd40_ok;
+    e.co2_ppm = entradas.co2_ppm;
+    e.autocalibracion = entradas.co2_autocalibracion;
+    e.luz = entradas.hora_valida && luz_dentro(entradas.funciones.luz, entradas.minuto_del_dia) &&
+            (!hay_luces || alguna_luz);
+    e.hay_extraccion = hay_extraccion(entradas);
+    e.ventilando = ventilando_;
+    e.minimo_ppm = consignas.co2_minimo_ppm;
+    e.param = entradas.funciones.co2;
+    const bool dosifica = co2_.actualizar(e);
+    const bool admite = co2_.admite_prueba(e);
+    const bool pedido = en_prueba ? mando == Mando::PruebaEncendida && admite : dosifica;
+    const bool abierta = guarda.actualizar(pedido, ahora, CO2_PULSO_MAXIMO_S, CO2_PAUSA_MINIMA_S);
+    co2_.anotar_prueba(en_prueba && abierta, ahora);
+    if (dosifica && !abierta) co2_.cortada(ahora);
+    const char* cerrada = co2_.motivo_cerrada(e);
+    const char* motivo_co2 =
+        abierta ? (en_prueba ? motivo::PRUEBA : motivo::CO2_BAJO)
+        : en_pausa           ? motivo_parada
+        : co2_.bloqueada()   ? cerrada
+        : guarda.bloqueado() ? motivo::TIEMPO_MAXIMO
+        : en_prueba && e.sensor_ok && e.co2_ppm >= CO2_TECHO_PPM ? motivo::CO2_ALTO
+        : en_prueba && ventilando_                               ? motivo::VENTILANDO
+        : en_prueba                                              ? motivo::PRUEBA
+                                                                 : cerrada;
+    EstadoActuador estado = foto(guarda, ahora, motivo_co2);
+    // Lo que falta para poder abrir, también para una prueba.
+    estado.bloqueo_restante_s = std::max(estado.bloqueo_restante_s, co2_.espera_s(ahora, e.param));
+    estado.sin_efecto = co2_.bloqueada();
+    estado.sin_efecto_desde_s = co2_.bloqueada_desde_s();
+    salidas_.extras[i].estado = estado;
+    salidas_.extras[i].potencia_pct = 0;
+  }
+}
+
+void LazoControl::co2_no_guardado(uint32_t ahora_s) {
+  co2_.no_guardado(ahora_s);
+  for (int i = 0; i < cuantas_extras_; i++) {
+    if (config_extras_[i].funcion != Funcion::Co2) continue;
+    guarda_extras_[i].actualizar(false, ahora_s, CO2_PULSO_MAXIMO_S, CO2_PAUSA_MINIMA_S);
+    if (!config_extras_[i].instalada) continue;
+    salidas_.extras[i].estado = apagado(true, motivo::SIN_EFECTO);
+    salidas_.extras[i].estado.sin_efecto = true;
+    salidas_.extras[i].estado.sin_efecto_desde_s = co2_.bloqueada_desde_s();
   }
 }
 

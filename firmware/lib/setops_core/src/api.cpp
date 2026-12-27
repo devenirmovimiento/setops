@@ -371,38 +371,45 @@ Respuesta rearmar_rellenado(const Peticion& peticion, Entorno& entorno) {
   return respuesta_rellenado(foto);
 }
 
-// POST /api/riego/desbloquear: una persona ha mirado la maceta, el tubo y el agua. Pide siempre la
-// contraseña de actualización, antes de mirar el cuerpo (vacío o `{}`). Sin bloqueo no es un error.
-Respuesta desbloquear_riego(const Peticion& peticion, Entorno& entorno) {
+// Lo común de quitar un bloqueo (riego y CO2): pide siempre la contraseña de actualización, antes de
+// mirar el cuerpo (vacío o `{}`). false con la respuesta en `error`.
+bool admite_desbloqueo(const Peticion& peticion, Entorno& entorno, const char* codigo_sin_clave,
+                       const std::string& que, Respuesta& error) {
   if (entorno.clave_actualizacion.empty()) {
-    return respuesta_error(403, "riego_protegido",
-                           "Esta estación no tiene contraseña de actualización: ponle una en el "
-                           "portal para poder quitar el bloqueo del riego");
+    error = respuesta_error(403, codigo_sin_clave,
+                            "Esta estación no tiene contraseña de actualización: ponle una en el "
+                            "portal para poder quitar el bloqueo del " + que);
+    return false;
   }
   std::string clave;
   bool hay_clave = peticion.tiene_autorizacion && token_bearer(peticion.autorizacion, clave);
   // Se compara aunque no haya clave, para que los dos rechazos tarden lo mismo.
   bool coincide = iguales_tiempo_constante(entorno.clave_actualizacion, clave);
   if (!hay_clave || !coincide) {
-    Respuesta respuesta = respuesta_error(
-        401, "no_autorizado",
-        "Falta la contraseña de actualización o no es correcta; el riego sigue como estaba");
-    respuesta.autenticar = "Bearer";
-    return respuesta;
+    error = respuesta_error(401, "no_autorizado",
+                            "Falta la contraseña de actualización o no es correcta; el " + que +
+                                " sigue como estaba");
+    error.autenticar = "Bearer";
+    return false;
   }
-  if (!peticion.cuerpo.empty()) {
-    JsonDocument documento;
-    Respuesta error;
-    if (!leer_objeto_json(peticion, documento, error)) return error;
-    std::vector<DetalleError> errores;
-    for (JsonPairConst par : documento.as<JsonObjectConst>()) {
-      errores.push_back({par.key().c_str(), "campo desconocido"});
-    }
-    if (!errores.empty()) {
-      return respuesta_error(422, "desbloqueo_invalido",
-                             "Quitar el bloqueo no lleva datos; no se ha cambiado nada", errores);
-    }
+  if (peticion.cuerpo.empty()) return true;
+  JsonDocument documento;
+  if (!leer_objeto_json(peticion, documento, error)) return false;
+  std::vector<DetalleError> errores;
+  for (JsonPairConst par : documento.as<JsonObjectConst>()) {
+    errores.push_back({par.key().c_str(), "campo desconocido"});
   }
+  if (errores.empty()) return true;
+  error = respuesta_error(422, "desbloqueo_invalido",
+                          "Quitar el bloqueo no lleva datos; no se ha cambiado nada", errores);
+  return false;
+}
+
+// POST /api/riego/desbloquear: una persona ha mirado la maceta, el tubo y el agua. Sin bloqueo no es
+// un error.
+Respuesta desbloquear_riego(const Peticion& peticion, Entorno& entorno) {
+  Respuesta error;
+  if (!admite_desbloqueo(peticion, entorno, "riego_protegido", "riego", error)) return error;
   Instantanea foto = entorno.instantanea();
   if (!foto.hay_riego) {
     return respuesta_error(409, "sin_riego", "Esta caja no tiene riego montado");
@@ -415,6 +422,25 @@ Respuesta desbloquear_riego(const Peticion& peticion, Entorno& entorno) {
   }
   JsonDocument documento;
   riego_a_json(foto.riego, foto.riego_param, foto.uptime_s, documento.to<JsonObject>());
+  return {200, serializar(documento), ""};
+}
+
+// POST /api/co2/desbloquear: una persona ha mirado la botella, el regulador y el tubo.
+Respuesta desbloquear_co2(const Peticion& peticion, Entorno& entorno) {
+  Respuesta error;
+  if (!admite_desbloqueo(peticion, entorno, "co2_protegido", "CO₂", error)) return error;
+  Instantanea foto = entorno.instantanea();
+  if (!foto.hay_co2) {
+    return respuesta_error(409, "sin_co2", "Esta caja no tiene válvula de CO₂ montada");
+  }
+  if (foto.co2.bloqueada()) {
+    if (!entorno.desbloquear_co2 || !entorno.desbloquear_co2()) {
+      return error_al_guardar(entorno, "No se pudo guardar; la válvula de CO₂ sigue bloqueada");
+    }
+    foto = entorno.instantanea();
+  }
+  JsonDocument documento;
+  co2_a_json(foto.co2, foto.co2_param, foto.uptime_s, documento.to<JsonObject>());
   return {200, serializar(documento), ""};
 }
 
@@ -919,6 +945,11 @@ bool leer_prueba(JsonObjectConst cuerpo, const Instantanea& foto, SalidaProbada&
                                        "necesita " +
                                            std::to_string(FRIO_REPOSO_COMPRESOR_S) +
                                            " s apagado antes de volver a arrancar"});
+  } else if (hay_salida && repeticiones_leidas && salida.funcion == Funcion::Co2 &&
+             repeticiones != 1) {
+    errores.push_back({"repeticiones", "la válvula de CO₂ se prueba de una sola vez: entre dos "
+                                       "aperturas pasan al menos " +
+                                           std::to_string(CO2_PAUSA_MINIMA_S) + " s"});
   } else if (hay_salida && duracion_leida && repeticiones_leidas &&
       !prueba_valida(salida.funcion, duracion_s, repeticiones, salida.calienta)) {
     errores.push_back(
@@ -1021,6 +1052,36 @@ Respuesta probar_salida(const Peticion& peticion, Entorno& entorno) {
       return respuesta_error(409, "con_calor",
                              "Hay un calentador encendido; espera a que termine para probar el "
                              "aparato de frío. No se ha encendido nada");
+    }
+  }
+  // La válvula de CO2: ni bloqueada, ni por encima de su techo, ni mientras se extrae, ni pasando de
+  // su tope diario, al que suma. La pausa entre aperturas la dice `bloqueado`.
+  if (salida.funcion == Funcion::Co2 && foto.hay_co2) {
+    if (foto.co2.bloqueada()) {
+      return respuesta_error(409, "co2_bloqueado",
+                             "La válvula de CO₂ está bloqueada; ventila la habitación, revisa la "
+                             "botella y el tubo y quita el bloqueo antes de probarla. No se ha abierto "
+                             "nada");
+    }
+    if (foto.scd40_instalado && foto.scd40.ok(foto.uptime_s) &&
+        foto.lectura_scd40.co2_ppm >= CO2_TECHO_PPM) {
+      return respuesta_error(409, "co2_alto",
+                             "Hay demasiado CO₂ en la caja; ventila antes de probar la válvula. No se ha "
+                             "abierto nada");
+    }
+    if (foto.co2_ventila) {
+      return respuesta_error(409, "ventilando",
+                             "Se está extrayendo aire; espera a que termine para probar la válvula de "
+                             "CO₂. No se ha abierto nada");
+    }
+    if (foto.co2.dosificando()) {
+      return respuesta_error(409, "bloqueado",
+                             "La válvula de CO₂ está dosificando; espera a que pase su pausa");
+    }
+    if (foto.co2.segundos_hoy(foto.uptime_s) + PRUEBA_MAXIMA_CO2_S >
+        static_cast<uint32_t>(foto.co2_param.max_dia_s)) {
+      return respuesta_error(409, "tope_diario",
+                             "La prueba no cabe en el tope de CO₂ de hoy. No se ha abierto nada");
     }
   }
   // Una salida en manual hace lo que pidió la persona: la prueba no la tocaría.
@@ -1328,6 +1389,13 @@ Respuesta atender(const Peticion& peticion, Entorno& entorno) {
       return respuesta_error(503, "ocupado", "La estación está arrancando; reintenta en unos segundos");
     }
     return desbloquear_riego(peticion, entorno);
+  }
+  if (ruta == "/api/co2/desbloquear") {
+    if (metodo != "POST") return metodo_no_permitido("POST", "Esta ruta solo admite POST");
+    if (!entorno.instantanea) {
+      return respuesta_error(503, "ocupado", "La estación está arrancando; reintenta en unos segundos");
+    }
+    return desbloquear_co2(peticion, entorno);
   }
   if (ruta == "/api/calibracion/co2") {
     if (metodo != "POST") return metodo_no_permitido("POST", "Esta ruta solo admite POST");

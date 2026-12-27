@@ -215,7 +215,7 @@ void test_json_de_la_api() {
       "\"suelo_1\":{\"pin\":null},\"suelo_2\":{\"pin\":null},\"bandeja\":{\"pin\":null}},"
       "\"i2c\":{\"sda\":21,\"scl\":22},"
       "\"limites\":{\"salidas\":10,\"pwm\":4},"
-      "\"funciones\":[\"humedad\",\"extraccion\",\"calor\",\"luz\",\"recirculacion\",\"rellenado\",\"riego\",\"secado\",\"frio\"]}",
+      "\"funciones\":[\"humedad\",\"extraccion\",\"calor\",\"luz\",\"recirculacion\",\"rellenado\",\"riego\",\"secado\",\"frio\",\"co2\"]}",
       texto.c_str());
 }
 
@@ -362,6 +362,39 @@ void test_el_deshumidificador_y_la_vuelta_a_un_firmware_anterior() {
   TEST_ASSERT_FALSE(combinar("{\"salidas\":{\"secador_2\":{\"funcion\":\"secado\",\"pin\":17}}}", c, 0,
                              otra, bajo, errores));
   TEST_ASSERT_FALSE(combinar("{\"salidas\":{\"secador\":{\"pide_pwm\":true}}}", c, 0, otra, bajo, errores));
+}
+
+void test_la_valvula_de_co2_necesita_extraccion() {
+  Composicion actual;
+  Composicion c;
+  uint8_t bajo = 0;
+  std::vector<DetalleError> errores;
+  TEST_ASSERT_TRUE(combinar("{\"salidas\":{\"valvula\":{\"funcion\":\"co2\",\"pin\":13,\"conmutador\":\"mosfet\"}}}",
+                            actual, 0, c, bajo, errores));
+  Composicion leida;
+  TEST_ASSERT_TRUE(composicion_desde_texto(serializar_composicion(c), leida));
+  TEST_ASSERT_TRUE(leida == c);
+  // Un firmware anterior no la ve en `extras`, y no invalida lo demás.
+  JsonDocument documento;
+  deserializeJson(documento, serializar_composicion(c));
+  TEST_ASSERT_EQUAL(0, documento["extras"].size());
+  TEST_ASSERT_TRUE(documento["extras_nuevas"][0]["funcion"] == "co2");
+  // Una sola, sin PWM, y nunca sin extracción: ni al ponerla ni al quitar después el ventilador.
+  for (const char* malo : {"{\"salidas\":{\"valvula_2\":{\"funcion\":\"co2\",\"pin\":17}}}",
+                           "{\"salidas\":{\"valvula\":{\"pide_pwm\":true}}}",
+                           "{\"salidas\":{\"ventilador\":{\"instalada\":false}}}"}) {
+    errores.clear();
+    TEST_ASSERT_FALSE_MESSAGE(combinar(malo, c, 0, leida, bajo, errores), malo);
+    TEST_ASSERT_EQUAL_MESSAGE(1, errores.size(), malo);
+  }
+  // Con otro ventilador de extracción, o sin montar la válvula, sí.
+  for (const char* bueno : {"{\"salidas\":{\"ventilador\":{\"instalada\":false},"
+                            "\"extractor\":{\"funcion\":\"extraccion\",\"pin\":17}}}",
+                            "{\"salidas\":{\"ventilador\":{\"instalada\":false},"
+                            "\"valvula\":{\"instalada\":false}}}"}) {
+    errores.clear();
+    TEST_ASSERT_TRUE_MESSAGE(combinar(bueno, c, 0, leida, bajo, errores), bueno);
+  }
 }
 
 void test_el_aparato_de_frio_y_la_vuelta_a_un_firmware_anterior() {
@@ -790,6 +823,7 @@ int main(int, char**) {
   RUN_TEST(test_el_riego_y_el_flotador_de_la_bandeja);
   RUN_TEST(test_el_deshumidificador_y_la_vuelta_a_un_firmware_anterior);
   RUN_TEST(test_el_aparato_de_frio_y_la_vuelta_a_un_firmware_anterior);
+  RUN_TEST(test_la_valvula_de_co2_necesita_extraccion);
   RUN_TEST(test_nvs_ida_y_vuelta_con_pines_y_anadidas);
   RUN_TEST(test_quitar_una_anadida_y_las_de_siempre_no_se_quitan);
   RUN_TEST(test_combinar_rechaza_pines_ids_funciones_y_limites);

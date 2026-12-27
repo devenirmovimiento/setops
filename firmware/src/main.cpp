@@ -92,6 +92,9 @@ bool hay_rellenado = false;
 // Lo mismo del riego (clave `riego`), y si la composición del arranque lo tiene montado.
 setops::RiegoGuardado riego_guardado;
 bool hay_riego = false;
+// Y de la válvula de CO2 (clave `co2`).
+setops::Co2Guardado co2_guardado;
+bool hay_co2 = false;
 // Flotador de la bandeja, con el mismo antirrebote: cierra a masa en seco, así que su «sin agua»
 // (contacto abierto) es agua en la bandeja o un cable suelto.
 setops::NivelDeposito bandeja;
@@ -186,6 +189,7 @@ void controlar(uint32_t ahora_ms) {
   entradas.scd40_ok = entradas.scd40_instalado &&
                       bus_sensores::seguimiento_scd40().ok(entradas.ahora_s);
   entradas.co2_ppm = bus_sensores::lectura_scd40().co2_ppm;
+  entradas.co2_autocalibracion = ajustes.co2_autocalibracion;
   entradas.atomizador_a_instalado = montada_lazo.salidas[0].instalada;
   entradas.atomizador_b_instalado = montada_lazo.salidas[1].instalada;
   entradas.ventilador_instalado = montada_lazo.salidas[setops::INDICE_VENTILADOR].instalada;
@@ -251,6 +255,18 @@ void controlar(uint32_t ahora_ms) {
       riego_guardado = riego_ahora;
     } else {
       Serial.println("[nvs] No se pudo guardar el estado del riego");
+    }
+  }
+
+  // La válvula de CO2, igual, pero si no se puede guardar no se abre: sin ello, un reinicio olvidaría
+  // el bloqueo y lo gastado hoy.
+  const setops::Co2Guardado co2_ahora = lazo.co2().guardado();
+  if (hay_co2 && co2_ahora != co2_guardado) {
+    if (almacen::guardar_co2(co2_ahora)) {
+      co2_guardado = co2_ahora;
+    } else {
+      Serial.println("[nvs] No se pudo guardar el estado del CO2: válvula cerrada y bloqueada");
+      lazo.co2_no_guardado(entradas.ahora_s);
     }
   }
 
@@ -346,6 +362,13 @@ setops::Instantanea instantanea() {
   foto.hay_riego = hay_riego;
   foto.riego = lazo.riego();
   foto.riego_param = funciones.riego;
+  foto.hay_co2 = hay_co2;
+  foto.co2 = lazo.co2();
+  foto.co2_param = funciones.co2;
+  foto.co2_ventila = lazo.ventilando();
+  foto.co2_activo = consignas.co2_minimo_ppm > 0 ||
+                    (funciones.ciclo.activo && funciones.ciclo.noche.co2_minimo_ppm > 0);
+  foto.co2_autocalibracion = ajustes.co2_autocalibracion;
   foto.bandeja_instalada = bandeja.instalado();
   foto.bandeja_con_agua = bandeja.sin_agua();
   foto.bandeja_con_agua_desde_s = bandeja.sin_agua_desde_s();
@@ -610,6 +633,9 @@ void setup() {
       if (montada.salidas[i].funcion == setops::Funcion::Riego && montada.salidas[i].instalada) {
         hay_riego = true;
       }
+      if (montada.salidas[i].funcion == setops::Funcion::Co2 && montada.salidas[i].instalada) {
+        hay_co2 = true;
+      }
       entorno.columnas_extra.push_back(montada.salidas[i].id);
       cuantas++;
     }
@@ -651,6 +677,12 @@ void setup() {
   if (lazo.riego().bloqueada()) {
     Serial.printf("[riego] Bloqueado (%s): hay que quitar el bloqueo\n",
                   setops::id_causa_riego(lazo.riego().causa()));
+  }
+  co2_guardado = almacen::leer_co2();
+  lazo.restaurar_co2(co2_guardado, uptime_s());
+  if (lazo.co2().bloqueada()) {
+    Serial.printf("[co2] Válvula bloqueada (%s): hay que quitar el bloqueo\n",
+                  setops::id_causa_co2(lazo.co2().causa()));
   }
   ajustes = ajustes_arranque;
   pasar_rafaga_a_ajustes(rafaga_antigua);
@@ -738,6 +770,16 @@ void setup() {
     riego_guardado = sin_bloqueo;
     lazo.desbloquear_riego();
     Serial.println("[riego] Bloqueo quitado");
+    return true;
+  };
+  entorno.desbloquear_co2 = []() {
+    setops::Co2Guardado sin_bloqueo = lazo.co2().guardado();
+    sin_bloqueo.causa = setops::CausaCo2::Ninguna;
+    sin_bloqueo.sin_subida = 0;
+    if (!almacen::guardar_co2(sin_bloqueo)) return false;
+    co2_guardado = sin_bloqueo;
+    lazo.desbloquear_co2();
+    Serial.println("[co2] Bloqueo quitado");
     return true;
   };
   entorno.calibrar_co2 = [](int referencia_ppm) {

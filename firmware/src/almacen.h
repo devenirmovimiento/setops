@@ -15,6 +15,7 @@
 #include "consignas.h"
 #include "funciones.h"
 #include "placa.h"
+#include "co2.h"
 #include "riego.h"
 #include "suelo.h"
 
@@ -86,6 +87,11 @@ bool guardar_rellenado(uint8_t valor);
 setops::RiegoGuardado leer_riego();
 // Guarda y relee para comprobar. No escribe si ya es lo guardado.
 bool guardar_riego(const setops::RiegoGuardado& guardado);
+
+// Lo que hay que recordar de la válvula de CO2 entre arranques (co2.h, clave `co2`).
+setops::Co2Guardado leer_co2();
+// Guarda y relee para comprobar. No escribe si ya es lo guardado.
+bool guardar_co2(const setops::Co2Guardado& guardado);
 
 // Nombre guardado, o `por_defecto` si no hay o no es válido.
 std::string leer_nombre(const std::string& por_defecto);
