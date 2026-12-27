@@ -651,6 +651,16 @@ describe("lo que se lee de la base", () => {
     expect(cargarExplorador({ e: "1", r: "24h", z: "5-10" }, opciones()).estado.zoom).toBeNull();
   });
 
+  it("una caja con lecturas más nuevas que el tramo no está recortada: ni resúmenes por hora ni aviso", () => {
+    // Empieza a medir a las 9:20 de hoy, y sus horas cerradas ya están resumidas.
+    const alta = AHORA - 3 * HORA + 20 * 60;
+    sembrar(1, alta, AHORA, clima(88));
+    agregarHoras(1, alta, AHORA, AHORA, db);
+    const d = cargarExplorador({ e: "1" }, opciones());
+    expect(d.recortado).toBe(false);
+    expect(d.resolucion).toMatchObject({ fuente: "lecturas", cubo_s: 600 });
+  });
+
   it("si la retención borró las lecturas por minuto, se leen los resúmenes por hora", () => {
     const desde = AHORA - 5 * DIA;
     sembrar(1, desde, AHORA, clima(90));

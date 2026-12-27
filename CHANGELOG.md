@@ -10,6 +10,9 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
 
 ## Sin publicar
 
+- (web) **Una caja recién dada de alta ya no sale como si le faltaran lecturas.** Con lecturas más
+  nuevas que el periodo elegido, «Gráficas» las dibujaba por horas y avisaba de que la retención había
+  borrado parte, y el CSV del histórico se llamaba «-incompleto». No faltaba nada.
 - (web) **setops se presenta para setas y para plantas.** Lo dicen el README, la portada, «Cómo
   empezar», el manifiesto y la app de Home Assistant. Los formularios, los avisos y los errores de un
   cultivo hablan con las palabras de su tipo: en una planta, los ejemplos son de plantas y no sale

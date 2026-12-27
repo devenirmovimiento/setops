@@ -331,6 +331,12 @@ describe("retención", () => {
     // Una estación que simplemente no tenía datos antes no sale recortada.
     sembrar(2, AHORA - DIA, AHORA);
     expect(rangoRecortado(2, AHORA - 30 * DIA, AHORA, db)).toBe(false);
+    // Tampoco si empezó a media hora y esa hora ya está resumida.
+    db.prepare("DELETE FROM lecturas WHERE estacion_id = 2").run();
+    sembrar(2, AHORA - DIA + 20 * 60, AHORA);
+    agregarHoras(2, AHORA - DIA, AHORA, AHORA, db);
+    expect(rangoRecortado(2, AHORA - 30 * DIA, AHORA, db)).toBe(false);
+    expect(rangoRecortado(2, AHORA - DIA, AHORA, db)).toBe(false);
 
     const opciones = { db, zona: "Europe/Madrid", ahora_s: AHORA };
     const recortada = respuestaExportacion("1", new URLSearchParams({ desde: "2026-11-10", hasta: "2026-11-30" }), opciones);
