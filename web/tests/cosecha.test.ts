@@ -6,6 +6,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { sembrar } from "../scripts/sembrar";
+import { EstacionSimulada } from "../simulador/estacion-simulada";
 import { TablaRendimiento } from "@/app/componentes/rendimiento-cultivo";
 import { listaCultivos } from "@/lib/api-v1";
 import { leerAsistente } from "@/lib/asistente-cultivo";
@@ -222,7 +223,14 @@ describe("migración 57 sobre una base sembrada", () => {
   it("no pierde ninguna fila, id, índice, disparador ni contador", () => {
     // La siembra habla el esquema de hoy: se siembra en él y se pasan sus filas a una base de la 56.
     db.exec("DELETE FROM estaciones");
-    sembrar(db, { dias: 3, zona: "Europe/Madrid", ahora_s: Date.UTC(2026, 11, 1, 12) / 1000 });
+    // Un día y sin física: casi todo lo que tardaba era simular segundo a segundo el clima de cuatro
+    // cajas, y la migración no mira las lecturas. Cultivos, diario, insumos, fotos y tareas son los mismos.
+    const paso = vi.spyOn(EstacionSimulada.prototype, "paso").mockImplementation(() => {});
+    try {
+      sembrar(db, { dias: 1, zona: "Europe/Madrid", ahora_s: Date.UTC(2026, 11, 1, 12) / 1000 });
+    } finally {
+      paso.mockRestore();
+    }
     // Lo que solo existe desde la 57 o después (la siembra lo usa en las cajas de plantas) no cabe en la vieja.
     db.exec("UPDATE cultivos SET ejemplares = NULL, semilla_g = NULL; UPDATE anotaciones SET cantidad = NULL, unidad = NULL");
     const vieja = new DatabaseSync(":memory:");

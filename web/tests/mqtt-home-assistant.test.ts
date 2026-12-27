@@ -6,8 +6,8 @@
 import { createServer, type Server } from "node:net";
 import type { AddressInfo } from "node:net";
 import type { DatabaseSync } from "node:sqlite";
+import { Readable } from "node:stream";
 import { Aedes } from "aedes";
-import { connect } from "mqtt";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { parse } from "yaml";
 import { abrirBaseDeDatos } from "@/lib/db";
@@ -195,6 +195,11 @@ describe("configuración por variables", () => {
   });
 });
 
+interface Almacen {
+  createRetainedStreamCombi(temas: string[]): AsyncIterable<{ topic: string; payload: Buffer }>;
+  storeRetained(paquete: { cmd: "publish"; topic: string; payload: Buffer; qos: 0 | 1 | 2; retain: boolean; dup: boolean }): Promise<void>;
+}
+
 describe("publicación de verdad (broker en memoria)", () => {
   let broker: Aedes;
   let servidor: Server;
@@ -226,15 +231,26 @@ describe("publicación de verdad (broker en memoria)", () => {
     return e;
   }
 
-  /** Lo retenido en el broker: lo que vería Home Assistant al suscribirse. */
+  /** Donde el broker guarda lo retenido (sus tipos no lo enseñan). */
+  const almacen = () => (broker as unknown as { persistence: Almacen }).persistence;
+
+  /**
+   * Lo retenido en el broker: lo que recibiría Home Assistant al suscribirse. Se lee del propio
+   * broker, no con un cliente: MQTT no avisa de cuándo ha llegado todo lo retenido, y un cliente que
+   * espera un rato fijo ve la lista a medias si la máquina va cargada.
+   */
   async function retenido(): Promise<Map<string, string>> {
-    const c = connect(url, { clientId: `lector-${Math.random()}` });
     const vistos = new Map<string, string>();
-    c.on("message", (t, p) => vistos.set(t, p.toString()));
-    await new Promise<void>((r) => c.on("connect", () => c.subscribe(["homeassistant/#", "setops/#"], () => r())));
-    await new Promise((r) => setTimeout(r, 150));
-    await c.endAsync();
+    const paquetes = almacen().createRetainedStreamCombi(["homeassistant/#", "setops/#"]);
+    for await (const { topic, payload } of paquetes) vistos.set(topic, payload.toString());
     return vistos;
+  }
+
+  /** Si ya está retenido todo lo que `p` ha publicado: cada configuración y el último estado. */
+  async function todoRetenido(p: PublicadorMqtt): Promise<boolean> {
+    const temas = [...(await retenido()).keys()];
+    const { entidades } = p.estado();
+    return entidades > 0 && temas.filter((t) => t.startsWith("homeassistant/")).length === entidades && temas.includes("setops/general/tareas");
   }
 
   async function hasta(condicion: () => boolean | Promise<boolean>, ms = 4000) {
@@ -251,7 +267,7 @@ describe("publicación de verdad (broker en memoria)", () => {
     const p = new PublicadorMqtt({ config: { url, prefijo: "homeassistant" }, fuente, db: () => db, zona: () => "Europe/Madrid", esperaRetenidosMs: 50, intervaloMinimoMs: 0 });
     publicadores.push(p);
     p.trasVuelta(true);
-    await hasta(() => p.estado().ultimaPublicacion !== null);
+    await hasta(() => todoRetenido(p));
 
     let r = await retenido();
     expect(r.get(TEMA_DISPONIBLE)).toBe("online");
@@ -271,8 +287,12 @@ describe("publicación de verdad (broker en memoria)", () => {
     // Se quita la caja 2: fuera su configuración y su estado.
     eliminarEstacion(b.id, db);
     vivos.delete(b.id);
-    p.trasVuelta(true);
-    await hasta(async () => ![...(await retenido()).keys()].some((t) => t.includes("setops_246f28aabb02")));
+    // Una vuelta tras otra, como el recolector: el publicador sabe lo que hay retenido por lo que el
+    // broker le devuelve, y eso puede llegar después de la primera.
+    await hasta(async () => {
+      p.trasVuelta(true);
+      return ![...(await retenido()).keys()].some((t) => t.includes("setops_246f28aabb02"));
+    });
     r = await retenido();
     expect(r.has("homeassistant/sensor/setops/setops_246f28aabb01_temperatura/config")).toBe(true);
     expect(r.has(temaEstado(gruposDeEntidades([{ ...CAJA2 }])[0]))).toBe(false);
@@ -284,18 +304,52 @@ describe("publicación de verdad (broker en memoria)", () => {
     const opciones = { config: { url, prefijo: "homeassistant" }, fuente, db: () => db, zona: () => "Europe/Madrid", esperaRetenidosMs: 100, intervaloMinimoMs: 0 };
     const primera = new PublicadorMqtt(opciones);
     primera.trasVuelta(true);
-    await hasta(() => primera.estado().ultimaPublicacion !== null);
+    await hasta(() => todoRetenido(primera));
     await primera.parar();
-    expect((await retenido()).get(TEMA_DISPONIBLE)).toBe("offline");
+    const parada = await retenido();
+    expect(parada.get(TEMA_DISPONIBLE)).toBe("offline");
+    expect([...parada.keys()].some((t) => t.includes("setops_246f28aabb02"))).toBe(true);
 
     eliminarEstacion(b.id, db);
     vivos.delete(b.id);
     const segunda = new PublicadorMqtt(opciones);
     publicadores.push(segunda);
-    segunda.trasVuelta(true);
+    // Una vuelta tras otra, como el recolector. El broker confirma la suscripción antes de mandar lo
+    // retenido: si tarda más que `esperaRetenidosMs`, la primera publicación aún no sabe de la caja
+    // quitada y la borra la vuelta siguiente. Con una sola vuelta no se borraba nunca.
     await hasta(async () => {
+      segunda.trasVuelta(true);
       const r = await retenido();
       return r.get(TEMA_DISPONIBLE) === "online" && ![...r.keys()].some((t) => t.includes("setops_246f28aabb02"));
+    });
+  });
+
+  it("lo retenido que llega después de la primera publicación se borra en la vuelta siguiente", async () => {
+    alta("Estación 1", "24:6F:28:AA:BB:01");
+    // Una caja que ya no está, retenida de antes, y un broker que tarda en mandar lo retenido.
+    const viejo = mensajesDiscovery(gruposDeEntidades([CAJA2]), O).find((m) => m.tema.includes("setops_246f28aabb02"))!;
+    await almacen().storeRetained({ cmd: "publish", topic: viejo.tema, payload: Buffer.from(viejo.carga), qos: 1, retain: true, dup: false });
+    let soltar = () => {};
+    const suelto = new Promise<void>((r) => (soltar = r));
+    const original = almacen().createRetainedStreamCombi.bind(almacen());
+    almacen().createRetainedStreamCombi = (temas) =>
+      Readable.from(
+        (async function* () {
+          await suelto;
+          yield* original(temas);
+        })(),
+      );
+    const p = new PublicadorMqtt({ config: { url, prefijo: "homeassistant" }, fuente, db: () => db, zona: () => "Europe/Madrid", esperaRetenidosMs: 0, intervaloMinimoMs: 0 });
+    publicadores.push(p);
+    p.trasVuelta(true);
+    await hasta(() => p.estado().ultimaPublicacion !== null);
+    almacen().createRetainedStreamCombi = original;
+    expect((await retenido()).has(viejo.tema)).toBe(true);
+
+    soltar();
+    await hasta(async () => {
+      p.trasVuelta(true);
+      return !(await retenido()).has(viejo.tema);
     });
   });
 
