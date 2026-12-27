@@ -69,7 +69,7 @@ const EXCEPCIONES: { selector: string; propiedad: string; valor: string; porque:
     porque: "texto dentro del SVG del dibujo de la caja en estrecho, en unidades del viewBox: se compensa la escala del SVG para que en pantalla mida --letra-minima (12 px), y nunca menos de 12 unidades",
   },
   {
-    selector: ".casilla input",
+    selector: '.casilla input:not(:where([data-slot="input-group-control"]))',
     propiedad: "margin-top",
     valor: "calc((var(--toque-min) - 1.35rem) / 2)",
     porque: "en el móvil centra la casilla en la zona táctil de 44 px de su etiqueta",

@@ -203,9 +203,16 @@
   margin-top: var(--espacio-2);
 }
 
+/* Con sus viñetas: el preflight de @bardioc/ui se las quita a toda lista, y sin ellas varias
+   frases seguidas se leen como una sola. */
 .aviso-cuerpo > ul,
 .aviso-cuerpo > ol {
   padding-left: var(--espacio-6);
+  list-style: disc;
+}
+
+.aviso-cuerpo > ol {
+  list-style: decimal;
 }
 
 .aviso-titulo {
