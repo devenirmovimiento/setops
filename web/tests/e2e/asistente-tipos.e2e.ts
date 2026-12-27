@@ -1,12 +1,14 @@
 // El asistente para empezar un cultivo (/cultivos/nuevo) en un navegador de verdad, a 390 px: un
 // cultivo de cada tipo de principio a fin, con su «Con qué», y unos microgreens con su receta de
-// serie, sin que ningún paso desborde, y el aviso de lo que la receta pide y la caja no lleva.
+// serie, sin que ningún paso desborde, y el aviso de lo que la receta pide y la caja no lleva
+// (la luz, por el horario del perfil de cada fase o, sin él, por su clase).
 // Si no hay Chromium instalado, se salta.
 
 import { DatabaseSync } from "node:sqlite";
 import type { Browser, Page } from "playwright-core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { guardarEspecie } from "../../src/lib/especies-propias";
+import { buscarPerfil, guardarPerfil } from "../../src/lib/perfiles";
 import { guardarReceta } from "../../src/lib/recetas";
 import type { TipoCultivo } from "../../src/lib/tipo-cultivo";
 import { arrancarEntorno, type EntornoE2E } from "./entorno";
@@ -35,6 +37,13 @@ beforeAll(async () => {
       null,
       db,
     );
+    // Dos recetas cuyos perfiles llevan horario de luz: manda sobre la clase de la fase.
+    const { consignas } = buscarPerfil("predefinido:girgola", db)!;
+    const conLuz = guardarPerfil("Con 12 h de luz", consignas, db, null, { encender_min: 8 * 60, apagar_min: 20 * 60 }).perfil.id;
+    const aOscuras = guardarPerfil("A oscuras", consignas, db, null, "apagada").perfil.id;
+    const fases = (perfiles: [string, string][]) => perfiles.map(([nombre, perfil], i) => ({ nombre, perfil, dias: i < perfiles.length - 1 ? 10 : null }));
+    guardarReceta({ nombre: "Setas con luz", tipo: "seta", fases: fases([["Incubación", aOscuras], ["Fructificación", conLuz]]) }, null, db);
+    guardarReceta({ nombre: "Endivia a oscuras", tipo: "planta", fases: fases([["Vegetativo", aOscuras], ["Producción", aOscuras]]) }, null, db);
   });
   p = await (await navegador.newContext({ locale: "es-ES", viewport: { width: 390, height: 844 } })).newPage();
 });
@@ -107,6 +116,26 @@ describe.skipIf(!navegador)("un cultivo de cada tipo con el asistente", () => {
     await p.locator("#origen-relacion-asistente").selectOption("esqueje");
     await p.locator("#lote-proveedor-asistente").fill("Vivero del Valle");
     expect(await empezar()).toMatchObject({ tipo: "planta", receta: "Hierbabuena en caja", ejemplares: 6, origen_relacion: "esqueje", lote_proveedor: "Vivero del Valle" });
+  });
+
+  it("la luz se avisa por el horario del perfil: en setas, solo en la fase con horas de luz; a oscuras, nada", { timeout: 60_000 }, async () => {
+    const donde = async (tipo: TipoCultivo, receta: string) => {
+      const db = new DatabaseSync(e.base, { readOnly: true });
+      const { id } = db.prepare("SELECT id FROM recetas WHERE nombre = ?").get(receta) as { id: number };
+      db.close();
+      const q = new URLSearchParams({ tipo, especie: "Otra cosa", nombre: "A", receta: `propia:${id}`, paso: "donde" });
+      await p.goto(`${e.url}/cultivos/nuevo?${q}`);
+      // La web tarda un sondeo en saber qué lleva la caja: el calentador, que tampoco está, dice que ya lo sabe.
+      await expect
+        .poll(async () => (await p.reload(), p.locator('[data-falta="calentador"]').count()), { timeout: 20_000 })
+        .toBeGreaterThan(0);
+      expect(await paso()).toBe("donde");
+      return p.locator('[data-falta="luz"]').allInnerTexts();
+    };
+    const [aviso, ...mas] = await donde("seta", "Setas con luz");
+    expect(mas).toEqual([]);
+    expect(aviso).toContain("luz en «Fructificación» y esta caja");
+    expect(await donde("planta", "Endivia a oscuras")).toEqual([]);
   });
 
   it("brotes: la semilla por bandeja y las bandejas", { timeout: 60_000 }, async () => {
