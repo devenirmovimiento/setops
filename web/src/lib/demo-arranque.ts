@@ -1,6 +1,6 @@
 // Arranque del modo demo (`SETOPS_DEMO=si`, src/lib/demo.ts), llamado desde
 // src/instrumentation.ts antes de abrir la base: borra la base de la demo, arranca dentro de
-// este mismo proceso las dos estaciones simuladas de los datos de demostración (en
+// este mismo proceso las estaciones simuladas de los datos de demostración (en
 // 127.0.0.1), siembra la base con `sembrar` (web/scripts/sembrar.ts) apuntando a ellas y
 // programa el reinicio diario. Nada de esto se carga sin `SETOPS_DEMO`: instrumentation.ts lo
 // importa con `import()` solo en demo.
@@ -119,7 +119,7 @@ export async function prepararDemo(
   const lecturas = r.estaciones.reduce((n, e) => n + e.lecturas, 0);
   console.log(
     `[setops] Modo demo: sembrados ${dias} días (${lecturas} lecturas) y estaciones simuladas en ` +
-      `${Object.values(direcciones).join(" y ")}, en ${((Date.now() - t0) / 1000).toFixed(1)} s.`,
+      `${Object.values(direcciones).join(", ")}, en ${((Date.now() - t0) / 1000).toFixed(1)} s.`,
   );
 
   let reinicio_ms: number | null = null;

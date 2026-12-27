@@ -88,7 +88,20 @@ export interface Vocabulario {
   /** Cómo se llama cada clase de fase. */
   fases: Record<ClaseFase, NombreClase>;
   /** Ejemplos para los campos vacíos de los formularios. */
-  ejemplos: { nombre: string; especie: string; sustrato: string; proveedor: string; lote: string; valoracion: string };
+  ejemplos: {
+    nombre: string;
+    especie: string;
+    sustrato: string;
+    proveedor: string;
+    lote: string;
+    valoracion: string;
+    /** Nombre de una receta propia. */
+    receta: string;
+    /** Etiquetas del diario, separadas por comas. */
+    etiquetas: string;
+    /** Qué se escribe en cada tipo de anotación del diario. */
+    diario: { nota: string; fase: string; cosecha: string; incidencia: string };
+  };
 }
 
 /** Los textos del campo «Origen» en un tipo de cultivo. */
@@ -143,7 +156,12 @@ export const VOCABULARIO: Record<TipoCultivo, Vocabulario> = {
       reposo: { titulo: "Reposo", explicacion: "Entre oleadas: el bloque descansa y se rehidrata." },
       final: { titulo: "Cosechado", explicacion: "Bloque agotado o cosecha terminada, a la espera de cerrar el cultivo." },
     },
-    ejemplos: { nombre: "Gírgola, lote 3", especie: "Pleurotus ostreatus", sustrato: "Paja pasteurizada", proveedor: "Micelios del Norte", lote: "Grano PO-2211, cepa HK35", valoracion: "Más renovación en la fructificación; el sustrato, algo más húmedo" },
+    ejemplos: {
+      nombre: "Gírgola, lote 3", especie: "Pleurotus ostreatus", sustrato: "Paja pasteurizada", proveedor: "Micelios del Norte", lote: "Grano PO-2211, cepa HK35", valoracion: "Más renovación en la fructificación; el sustrato, algo más húmedo",
+      receta: "Gírgola de invierno",
+      etiquetas: "primordios, riego",
+      diario: { nota: "Primordios en la cara norte del bloque", fase: "Fructificación", cosecha: "Racimos grandes, algo secos", incidencia: "Moho verde en una esquina; retirado" },
+    },
   },
   planta: {
     tanda: CORTE,
@@ -165,7 +183,12 @@ export const VOCABULARIO: Record<TipoCultivo, Vocabulario> = {
       reposo: { titulo: "Reposo", explicacion: "Entre cortes: la planta rebrota." },
       final: { titulo: "Terminado", explicacion: "Último corte hecho, a la espera de cerrar el cultivo." },
     },
-    ejemplos: { nombre: "Albahaca, lote 3", especie: "Ocimum basilicum", sustrato: "Fibra de coco y perlita", proveedor: "Semillas del Valle", lote: "Sobre 2026-04, genovesa", valoracion: "Trasplantar antes; más luz en el vegetativo" },
+    ejemplos: {
+      nombre: "Albahaca, lote 3", especie: "Ocimum basilicum", sustrato: "Fibra de coco y perlita", proveedor: "Semillas del Valle", lote: "Sobre 2026-04, genovesa", valoracion: "Trasplantar antes; más luz en el vegetativo",
+      receta: "Albahaca de invierno",
+      etiquetas: "riego, poda",
+      diario: { nota: "Tercer par de hojas; despuntadas", fase: "Vegetativo", cosecha: "Hojas grandes, dos plantas sin tocar", incidencia: "Pulgón en el envés de dos hojas; retiradas" },
+    },
   },
   brotes: {
     tanda: CORTE,
@@ -187,7 +210,12 @@ export const VOCABULARIO: Record<TipoCultivo, Vocabulario> = {
       reposo: { titulo: "Reposo", explicacion: "Entre cortes: la bandeja rebrota." },
       final: { titulo: "Terminado", explicacion: "Bandeja segada, a la espera de cerrar el cultivo." },
     },
-    ejemplos: { nombre: "Rabanito, bandeja 3", especie: "Raphanus sativus", sustrato: "Manta de cáñamo", proveedor: "Semillas del Valle", lote: "Saco 2026-04, rabanito rosa", valoracion: "Menos semilla por bandeja; un día más a oscuras" },
+    ejemplos: {
+      nombre: "Rabanito, bandeja 3", especie: "Raphanus sativus", sustrato: "Manta de cáñamo", proveedor: "Semillas del Valle", lote: "Saco 2026-04, rabanito rosa", valoracion: "Menos semilla por bandeja; un día más a oscuras",
+      receta: "Rabanito, un día más a oscuras",
+      etiquetas: "riego, destapado",
+      diario: { nota: "Destapada: cotiledones amarillos, aún sin verdear", fase: "Luz", cosecha: "Tallo tieso, siega pareja", incidencia: "Moho en una esquina de la bandeja; retirada" },
+    },
   },
   propagacion: {
     tanda: { singular: "tanda", plural: "tandas", femenino: true },
@@ -209,7 +237,12 @@ export const VOCABULARIO: Record<TipoCultivo, Vocabulario> = {
       reposo: { titulo: "Reposo", explicacion: "Entre tandas." },
       final: { titulo: "Terminado", explicacion: "Plantones fuera, a la espera de cerrar el cultivo." },
     },
-    ejemplos: { nombre: "Romero, esquejes 3", especie: "Salvia rosmarinus", sustrato: "Turba y perlita", proveedor: "Vivero del Valle", lote: "Madre del invernadero, bancal 2", valoracion: "Esquejes más cortos; más humedad en el enraizado" },
+    ejemplos: {
+      nombre: "Romero, esquejes 3", especie: "Salvia rosmarinus", sustrato: "Turba y perlita", proveedor: "Vivero del Valle", lote: "Madre del invernadero, bancal 2", valoracion: "Esquejes más cortos; más humedad en el enraizado",
+      receta: "Esquejes de otoño",
+      etiquetas: "enraizado, riego",
+      diario: { nota: "Los primeros con raíz por debajo del alvéolo", fase: "Cúpula entreabierta", cosecha: "Enraizados, los más grandes", incidencia: "Tres esquejes mustios; retirados" },
+    },
   },
 };
 
@@ -323,6 +356,16 @@ export function otraTanda(t: Termino): string {
 /** «la oleada» / «el corte» / «la semilla». */
 export function conArticulo(t: Termino): string {
   return `${t.femenino ? "la" : "el"} ${t.singular}`;
+}
+
+/** Los errores al apuntar la tanda de una cosecha, con el nombre que tiene en cada tipo. */
+export function erroresTanda(t: Termino): { soloCosechas: string; noEntera: string; saltada: (siguiente: number) => string } {
+  const tanda = mayuscula(conArticulo(t));
+  return {
+    soloCosechas: `${tanda} solo se apunta en las cosechas.`,
+    noEntera: `${tanda} tiene que ser un número entero desde 1.`,
+    saltada: (siguiente) => `${tanda} no puede saltarse números: ${t.femenino ? "la" : "el"} siguiente es ${laTanda(t, siguiente)}.`,
+  };
 }
 
 /** «del sustrato» / «de la semilla». */

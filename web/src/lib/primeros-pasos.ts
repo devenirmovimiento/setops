@@ -122,7 +122,7 @@ export function primerosPasos(d: DatosPrimerosPasos): PasoPrimerUso[] {
       detalle:
         d.cultivos > 0
           ? "Ya hay cultivos: se siguen en el panel de inicio."
-          : "El asistente pide la especie, la receta, la caja y el sustrato.",
+          : "El asistente pide qué cultivas, la especie, la receta y la caja.",
       hecho: d.cultivos > 0,
       enlace: { href: "/cultivos/nuevo", texto: "Empezar un cultivo" },
     },

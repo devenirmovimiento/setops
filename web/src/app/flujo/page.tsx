@@ -76,7 +76,7 @@ export default async function Flujo({ searchParams }: { searchParams?: Promise<P
       estaciones={estaciones}
       zonas={zonas}
       filtro={filtro}
-      ejemplo="gírgola, caja 1…"
+      ejemplo="gírgola, albahaca, caja 1…"
     />
   ) : null;
   const nadaConElFiltro = (

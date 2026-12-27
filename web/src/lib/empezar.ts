@@ -38,7 +38,7 @@ export const PASOS_EMPEZAR: readonly { id: IdPasoEmpezar; titulo: string; resume
     id: "caja",
     titulo: "La caja",
     resumen:
-      "Móntala con la guía de construcción, graba el firmware desde el navegador y ponle la WiFi desde el móvil. Desde ahí se regula sola.",
+      "Para setas, brotes, esquejes o plantas: elige su variante en la guía de construcción y móntala, graba el firmware desde el navegador y ponle la WiFi desde el móvil. Desde ahí se regula sola.",
   },
   {
     id: "donde",

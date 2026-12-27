@@ -556,9 +556,10 @@ exponer la web fuera de una red privada:
   demo por error en una instalación real no abre ni borra sus datos. En cada arranque la
   borra y la siembra de nuevo con los datos de demostración (`sembrar`, ver «Probar la web
   con datos de ejemplo»).
-- **Estaciones simuladas dentro del proceso.** Arranca las dos cajas del simulador (`caja1`,
-  la ampliada, y `caja2`) en `127.0.0.1`, desde `SETOPS_DEMO_PUERTO` (por defecto 8081 y
-  8082; `0`, dos puertos libres): salen conectadas y sus datos se mueven. El recolector, el
+- **Estaciones simuladas dentro del proceso.** Arranca cuatro cajas simuladas (`caja1`, la
+  ampliada, y `caja2`, de setas; `caja3`, un armario de albahaca, y `caja4`, unas bandejas de
+  brotes) en `127.0.0.1`, desde `SETOPS_DEMO_PUERTO` (por defecto, de 8081 a 8084; `0`, cuatro
+  puertos libres): salen conectadas y sus datos se mueven. El recolector, el
   planificador, el ciclo día y noche y la puesta en hora siguen encendidos (solo hablan con
   ellas).
 - **Sin contraseña y de solo lectura.** Se navega todo, pero **ninguna petición que no sea
@@ -594,7 +595,7 @@ exponer la web fuera de una red privada:
   (`scripts/capturas-portada.ts`): compila si hace falta, arranca la demo como la regresión
   visual (reloj parado y cajas congeladas, así que sin cambios de aspecto salen iguales),
   esconde la leyenda de la demo, captura lo que se ve sin desplazar y lo guarda en WebP con el
-  propio Chromium, sin dependencias de imagen. Las ocho pesan unos 370 KB;
+  propio Chromium (o el de `SETOPS_E2E_CHROMIUM`), sin dependencias de imagen. Las ocho pesan unos 465 KB;
   `tests/capturas-portada.test.ts` falla si falta o sobra alguna, si no mide lo que dice la
   lista o si pasan de 120 KB cada una o 600 KB entre todas.
 - **Leyenda fija** arriba en todas las páginas: «Instancia de demostración: datos de ejemplo
@@ -609,7 +610,7 @@ exponer la web fuera de una red privada:
 |---|---|---|
 | `SETOPS_DEMO` | (apagada) | `si`, `1` o `true` enciende el modo demo |
 | `SETOPS_DEMO_DIAS` | `60` | Días de histórico sembrado (1 a 400) |
-| `SETOPS_DEMO_PUERTO` | `8081` | Puerto de la primera caja simulada (la segunda, el siguiente); `0`, libres |
+| `SETOPS_DEMO_PUERTO` | `8081` | Puerto de la primera caja simulada (las otras tres, los siguientes); `0`, libres |
 | `SETOPS_DEMO_REINICIO` | `04:30` | Hora del reinicio diario, o `no` |
 | `SETOPS_DEMO_DB` | `<temporal>/setops-demo.db` | Dónde va la base desechable |
 | `SETOPS_DEMO_CONGELADA` | (apagada) | `si` congela las cajas simuladas (sin tic ni ruido); para las capturas de `npm run test:visual` y el e2e del móvil |
@@ -621,9 +622,9 @@ SETOPS_DEMO=si npm start   # o con Node, tras npm run build
 ```
 
 Sin volumen: no hay nada que guardar. Arrancar lleva lo que tarde la siembra (con 60 días,
-unos 15 a 40 s según la máquina; la web no responde hasta que acaba), así que la comprobación
+unos 20 a 45 s según la máquina; la web no responde hasta que acaba), así que la comprobación
 de salud necesita margen (90 s). Con 60 días la base ocupa unos 60 MB en la carpeta temporal
-y el proceso, con las dos cajas dentro, unos 150 a 200 MB de memoria. Delante, un proxy con
+y el proceso, con las cuatro cajas dentro, unos 150 a 200 MB de memoria. Delante, un proxy con
 HTTPS y un límite de peticiones por IP: las lecturas caras (CSV largos, gráficas de meses)
 son lo único que se puede abusar.
 
@@ -4876,6 +4877,11 @@ código (`src/app/referencia/construir/guia.mdx`), y se compila al construir la 
 títulos (con su ancla), los enlaces y las tablas de cualquier MDX está en `src/mdx-components.tsx`;
 vitest compila los `.mdx` igual (`vitest.config.ts`).
 
+El paso 1 elige la caja: la de setas, un propagador con cúpula, unas bandejas de microgreens o un
+armario de plantas. Las tres de plantas son preajustes de `src/lib/cableado/datos.ts`
+(`VARIANTES_PLANTAS`), y `VarianteCaja` pinta de cada una su lista de piezas, su esquema y su tabla de
+cables; el resto de los pasos son los de la caja de setas, la más completa.
+
 Lo que sale de datos no se escribe en el MDX: la lista de la electrónica, la tabla de pines, el
 esquema de conexión, la tabla de cables y los pasos de cableado los pintan las piezas de
 `src/app/referencia/construir/piezas.tsx` con el generador de Cableado (abajo), para la caja del
@@ -4890,7 +4896,7 @@ mismo PR.
 
 La página **Cableado** (`/referencia/cableado`) muestra el esquema de conexión de una caja —ESP32,
 sensores, un MOSFET por salida, cargas y la fuente de 5 V con su fusible y su
-condensador— y la tabla de cables, en cinco variantes que se eligen con `?variante=`:
+condensador— y la tabla de cables, en variantes que se eligen con `?variante=`:
 `base` (sin calentador), `con-calentador`, `atomizador-por-pulso`, `sensor-deposito`
 (la base más el flotador opcional del depósito en el GPIO 32) y `sonda-sustrato` (la base
 más la sonda DS18B20 opcional del sustrato en el GPIO 4, con su resistencia de 4,7 kΩ). Es una propuesta a
@@ -4905,7 +4911,7 @@ variante es una configuración concreta (`configuracionDe`), así que el dibujo 
 duplicado entre `/referencia/cableado` y las fichas.
 `svg.ts` dibuja el esquema (SVG sin dependencias, con los colores de `estilos/variables.css`),
 `tabla.ts` saca la tabla y `npm run esquemas` escribe los mismos esquemas en
-`docs/esquemas/` (tres SVG y `conexiones.md`), que se versionan. Tras cambiar los datos,
+`docs/esquemas/` (un SVG por variante, los de plantas incluidos, y `conexiones.md`), que se versionan. Tras cambiar los datos,
 ejecuta `npm run esquemas` y sube el resultado: `tests/cableado.test.ts` falla si esos
 archivos no están al día o si un GPIO no coincide con `firmware/include/config.h`.
 
@@ -5101,7 +5107,7 @@ sin la web, y no guardan nada en `--datos`. Las demás opciones se suman o manda
 
 `npm run sembrar -- --escenario armario-plantas` (o cualquiera de los otros dos) deja en una base vacía
 esa misma caja con su cultivo y su histórico. En la demostración y en «muchas cajas», una caja con un
-cultivo de plantas toma sola el escenario de su tipo (`opcionesDeCultivo`); hoy todas son de setas.
+cultivo de plantas toma sola el escenario de su tipo (`opcionesDeCultivo`): en la demostración, `caja3` y `caja4`.
 
 Con el simulador en marcha, arranca la web en otra terminal; en unos segundos aparecerán
 las estaciones. Mientras corre, escribe `f sht45` o `f scd40` (y Enter) para hacer fallar
@@ -5389,7 +5395,7 @@ npm run muchas-cajas -- --ayuda      # --puerto, --puerto-cajas, --horas, --base
 ```
 
 Usa su propia base (`datos/muchas-cajas.db`, que borra y vuelve a sembrar en cada arranque salvo
-con `--conservar`): la de siempre no se toca, y la demo pública sigue con sus dos cajas. Levanta
+con `--conservar`): la de siempre no se toca, y la demo pública sigue con sus cuatro cajas. Levanta
 29 estaciones simuladas en `127.0.0.1:8101`–`8130` (la caída no se levanta), sin mDNS y sin
 guardar nada en `datos/simulador`, y la web con `next dev` (`--compilada` para `next start`).
 Ctrl+C lo para todo. Las dos mitades también van por separado: `SETOPS_DB=ruta npm run sembrar --
@@ -5429,8 +5435,10 @@ SETOPS_DB=datos/demo.db npm run sembrar -- --dias 60   # unos 12 s
 SETOPS_DB=datos/demo.db npm run dev
 ```
 
-Deja dos estaciones, `caja1` y `caja2` (sin calentador), con la MAC del simulador y sus
-direcciones (`127.0.0.1:8081` y `:8082`); sus lecturas por minuto de los últimos `--dias`
+Deja cuatro estaciones, con la MAC del simulador y sus direcciones (de `127.0.0.1:8081` a
+`:8084`): `caja1` y `caja2` (sin calentador), de setas; `caja3`, un armario de albahaca, y `caja4`,
+unas bandejas de microgreens de rabanito, las dos con su cultivo en curso, sus fases, su diario y sus
+fotos, y con el histórico justo (14 días la de albahaca, los de su cultivo la de brotes); las lecturas por minuto de los últimos `--dias`
 días (por defecto 60, como mucho 400), generadas avanzando la estación simulada segundo a
 segundo dentro del propio script, sin HTTP; los resúmenes por hora de `lecturas_hora`; un
 cultivo cerrado en caja1 con tres cosechas y otro en curso en caja2, con anotaciones de los
@@ -5463,7 +5471,7 @@ tocar lo demás.
 
 Si la base ya tiene alguna estación, se niega y no escribe nada (sale con código 1), para no
 mezclar datos de demostración con los reales. Con `--forzar` siembra igualmente: quita solo
-`caja1` y `caja2` de demostración (las de la MAC del simulador, con todo su histórico) y las
+las cuatro de demostración (las de la MAC del simulador, con todo su histórico) y las
 vuelve a crear; las demás estaciones no se tocan. Mejor usarla con una base aparte en
 `SETOPS_DB`, como arriba.
 

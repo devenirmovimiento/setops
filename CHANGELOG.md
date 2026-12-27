@@ -10,6 +10,15 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
 
 ## Sin publicar
 
+- (web) **setops se presenta para setas y para plantas.** Lo dicen el README, la portada, «Cómo
+  empezar», el manifiesto y la app de Home Assistant. Los formularios, los avisos y los errores de un
+  cultivo hablan con las palabras de su tipo: en una planta, los ejemplos son de plantas y no sale
+  «oleada» ni «sustrato». El glosario gana fotoperiodo, VPD para plantas y endurecimiento, y las reglas,
+  una plantilla para revisar la germinación. La guía de construcción trae cuatro cajas, cada una con su
+  lista de piezas y su esquema: la de setas, un propagador con cúpula, unas bandejas de microgreens y un
+  armario de plantas; las tres nuevas son también preajustes del configurador de cableado. La demo y
+  `npm run sembrar` tienen cuatro cajas: a las dos de setas se suman un armario de albahaca y unas
+  bandejas de rabanito, con su diario y sus fotos (la siembra tarda algo más).
 - (web) **El simulador sabe de plantas.** Con `--carga plantas` la caja simulada transpira (más con luz
   y calor), gasta CO₂ con la luz encendida, lo produce a oscuras y crece con los días. Tres cajas ya
   montadas, `--escenario armario-plantas`, `propagador` y `microgreens`, que también se siembran con

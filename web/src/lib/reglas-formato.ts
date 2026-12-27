@@ -385,8 +385,16 @@ export const PLANTILLAS_REGLA: readonly PlantillaRegla[] = [
     espera_min: ESPERA_POR_DEFECTO_MIN,
   },
   {
+    id: "revisar-germinacion",
+    titulo: "Tercer día de germinación → tarea de revisar",
+    nombre: "Revisar al tercer día de germinación",
+    condicion: { tipo: "fecha", desde: "fase", fase: "Germinación", dias: 3 },
+    acciones: [{ tipo: "tarea", titulo: "Revisar {cultivo}: si ha germinado y si hay moho", tipo_tarea: "cultivo", plazo_dias: 0 }],
+    espera_min: ESPERA_POR_DEFECTO_MIN,
+  },
+  {
     id: "rehidratar",
-    titulo: "Cosecha anotada → tarea de rehidratar a los 2 días",
+    titulo: "Cosecha de setas anotada → tarea de rehidratar a los 2 días",
     nombre: "Rehidratar tras la cosecha",
     condicion: { tipo: "suceso", suceso: "cosecha", fase: "" },
     acciones: [{ tipo: "tarea", titulo: "Rehidratar {cultivo}", tipo_tarea: "cultivo", plazo_dias: 2 }],

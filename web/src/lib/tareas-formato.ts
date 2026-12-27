@@ -17,10 +17,10 @@ export function esTipoTarea(v: unknown): v is TipoTarea {
 
 /** Ideas de para qué sirve cada tipo, para el formulario. */
 export const EJEMPLOS_TAREA: Record<TipoTarea, string> = {
-  cultivo: "Revisar si hay contaminación, cosechar, rehidratar el bloque",
+  cultivo: "Revisar si hay contaminación, cosechar, regar, rehidratar el bloque",
   mantenimiento: "Limpiar la caja, cambiar el filtro, revisar los atomizadores",
-  compra: "Sustrato, grano inoculado, filtros, discos, bolsas",
-  preparacion: "Pasteurizar la paja, inocular, preparar bolsas",
+  compra: "Sustrato, grano inoculado, semillas, filtros, discos, bolsas",
+  preparacion: "Pasteurizar la paja, inocular, llenar bandejas o alvéolos",
   general: "Cualquier otra cosa",
 };
 

@@ -737,18 +737,17 @@ const TIPOS: { valor: string; texto: string }[] = [
   { valor: "incidencia", texto: "Incidencia" },
 ];
 
-/** Lo que cambia en el formulario con cada tipo de anotación. */
-const CAMPOS_ANOTACION: Record<string, { etiqueta: string; ejemplo: string; ayuda: string; obligatorio: boolean; boton: string }> = {
-  nota: { etiqueta: "Texto", ejemplo: "Primordios en la cara norte del bloque", ayuda: "Una observación suelta.", obligatorio: true, boton: "Anotar la nota" },
+/** Lo que cambia en el formulario con cada tipo de anotación. Los ejemplos, de cada tipo de cultivo (`ejemplos.diario`). */
+const CAMPOS_ANOTACION: Record<string, { etiqueta: string; ayuda: string; obligatorio: boolean; boton: string }> = {
+  nota: { etiqueta: "Texto", ayuda: "Una observación suelta.", obligatorio: true, boton: "Anotar la nota" },
   fase: {
     etiqueta: "Fase a la que pasa",
-    ejemplo: "Fructificación",
     ayuda: "Solo lo apunta en el diario (y lo marca en las gráficas). Para cambiar además las consignas, usa la pestaña Fases.",
     obligatorio: true,
     boton: "Anotar el cambio de fase",
   },
-  cosecha: { etiqueta: "Comentario (opcional)", ejemplo: "Racimos grandes, algo secos", ayuda: "Pon el peso, la cantidad o las dos cosas.", obligatorio: false, boton: "Anotar la cosecha" },
-  incidencia: { etiqueta: "Qué ha pasado", ejemplo: "Moho verde en una esquina; retirado", ayuda: "Un problema: contaminación, plaga, un fallo de la caja…", obligatorio: true, boton: "Anotar la incidencia" },
+  cosecha: { etiqueta: "Comentario (opcional)", ayuda: "Pon el peso, la cantidad o las dos cosas.", obligatorio: false, boton: "Anotar la cosecha" },
+  incidencia: { etiqueta: "Qué ha pasado", ayuda: "Un problema: contaminación, plaga, un fallo de la caja…", obligatorio: true, boton: "Anotar la incidencia" },
 };
 
 /** Una anotación, como la quiere el formulario para editarla. */
@@ -815,6 +814,7 @@ export function FormularioAnotacion({
     if (estado.ok && !editando) setTipo("nota");
   }
   const campos = CAMPOS_ANOTACION[tipo] ?? CAMPOS_ANOTACION.nota;
+  const { ejemplos } = vocabulario(tipoCultivo);
   const texto = (
     <Campo key="texto" etiqueta={campos.etiqueta} ayuda={editando && tipo === "fase" ? undefined : campos.ayuda}>
       <textarea
@@ -823,7 +823,7 @@ export function FormularioAnotacion({
         rows={2}
         maxLength={2000}
         required={campos.obligatorio}
-        placeholder={campos.ejemplo}
+        placeholder={ejemplos.diario[tipo as keyof typeof ejemplos.diario] ?? ejemplos.diario.nota}
         defaultValue={anotacion?.texto}
       />
     </Campo>
@@ -898,6 +898,7 @@ export function FormularioAnotacion({
       <CampoEtiquetas
         key={`etiquetas-${estado?.ok ? estado.marca : 0}`}
         id="etiquetas-anotacion"
+        ejemplo={ejemplos.etiquetas}
         usadas={etiquetasUsadas}
         valorInicial={anotacion?.etiquetas.join(", ")}
       />

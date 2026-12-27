@@ -100,7 +100,7 @@ export function FormularioReceta({
             defaultValue={v.nombre}
             required
             maxLength={60}
-            placeholder="Gírgola de invierno"
+            placeholder={voc.ejemplos.receta}
             autoComplete="off"
           />
         </Campo>

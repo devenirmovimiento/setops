@@ -223,6 +223,8 @@ describe("migración 57 sobre una base sembrada", () => {
     // La siembra habla el esquema de hoy: se siembra en él y se pasan sus filas a una base de la 56.
     db.exec("DELETE FROM estaciones");
     sembrar(db, { dias: 3, zona: "Europe/Madrid", ahora_s: Date.UTC(2026, 11, 1, 12) / 1000 });
+    // Lo que solo existe desde la 57 o después (la siembra lo usa en las cajas de plantas) no cabe en la vieja.
+    db.exec("UPDATE cultivos SET ejemplares = NULL, semilla_g = NULL; UPDATE anotaciones SET cantidad = NULL, unidad = NULL");
     const vieja = new DatabaseSync(":memory:");
     aplicarMigraciones(vieja, MIGRACIONES.filter((m) => m.id < 57));
     vieja.exec("PRAGMA foreign_keys = OFF");
@@ -266,5 +268,5 @@ describe("migración 57 sobre una base sembrada", () => {
       expect(cultivoConTotales(id, vieja)).toEqual(cultivoConTotales(id, db));
     }
     vieja.close();
-  });
+  }, 60_000);
 });

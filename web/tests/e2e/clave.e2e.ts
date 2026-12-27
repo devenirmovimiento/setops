@@ -16,7 +16,7 @@ beforeAll(async () => {
   e = await arrancarEntorno(
     [],
     (db) => {
-      estacionId = sembrar(db, { dias: 1, direcciones: { caja1: "127.0.0.1:1", caja2: "127.0.0.1:2" } }).estaciones[0].id;
+      estacionId = sembrar(db, { dias: 1, direcciones: { caja1: "127.0.0.1:1", caja2: "127.0.0.1:2", caja3: "127.0.0.1:3", caja4: "127.0.0.1:4" } }).estaciones[0].id;
     },
     { SETOPS_CLAVE: CLAVE },
   );

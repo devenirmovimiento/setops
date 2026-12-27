@@ -19,7 +19,7 @@ let contexto: BrowserContext | null = null;
 
 beforeAll(async () => {
   e = await arrancarEntorno([], (db) => {
-    siembra = sembrar(db, { dias: 20, direcciones: { caja1: "127.0.0.1:1", caja2: "127.0.0.1:2" } });
+    siembra = sembrar(db, { dias: 20, direcciones: { caja1: "127.0.0.1:1", caja2: "127.0.0.1:2", caja3: "127.0.0.1:3", caja4: "127.0.0.1:4" } });
   });
   contexto = (await navegador?.newContext({ viewport: { width: 1280, height: 900 }, locale: "es-ES", javaScriptEnabled: false })) ?? null;
 });

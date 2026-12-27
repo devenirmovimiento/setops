@@ -3,16 +3,16 @@ import { CabeceraSeccion } from "@/app/componentes/cabecera-seccion";
 import { SUBSECCIONES_REFERENCIA, tituloSubseccion, TITULO_REFERENCIA } from "@/lib/secciones-web";
 import { cargarVista } from "@/lib/vista-activa";
 import Guia from "./guia.mdx";
-import { ConexionesCableado, EsquemaCableado, MaterialesElectronica, PasosCableado, PlanoCaja, TablaPines } from "./piezas";
+import { ConexionesCableado, EsquemaCableado, MaterialesElectronica, PasosCableado, PlanoCaja, TablaPines, VarianteCaja } from "./piezas";
 
 export const metadata: Metadata = { title: tituloSubseccion(TITULO_REFERENCIA, SUBSECCIONES_REFERENCIA, "construir") };
 
 /** Lo que la guía usa además del Markdown: las piezas generadas y el plano. */
-const PIEZAS = { ConexionesCableado, EsquemaCableado, MaterialesElectronica, PasosCableado, PlanoCaja, TablaPines };
+const PIEZAS = { ConexionesCableado, EsquemaCableado, MaterialesElectronica, PasosCableado, PlanoCaja, TablaPines, VarianteCaja };
 
 /**
  * Guía de construcción de una estación (`/referencia/construir`; `/construir` redirige aquí):
- * de la caja vacía a la caja en marcha, en nueve pasos. El texto está en MDX (./guia.mdx), junto
+ * de la caja vacía a la caja en marcha, en nueve pasos, con las cuatro cajas que se pueden montar en el primero. El texto está en MDX (./guia.mdx), junto
  * al código, y lo que sale de datos (materiales de la electrónica, pines, esquema, cables y pasos
  * de cableado) lo pintan las piezas de ./piezas.tsx con el generador de src/lib/cableado/. La página
  * es de datos y el texto se limita solo al ancho de lectura: en una pantalla ancha, el plano, los

@@ -58,7 +58,7 @@ import { TIMEOUT_PETICION_MS, recolector } from "@/lib/recolector";
 import { llevarConsignas } from "@/lib/traslado-consignas";
 import { zonaHoraria } from "@/lib/zona-horaria";
 import { rutaDeVuelta } from "@/lib/vistas-claves";
-import { esTipoCultivo, leerTipoCultivo } from "@/lib/tipo-cultivo";
+import { TIPO_POR_DEFECTO, deTermino, esTipoCultivo, leerTipoCultivo, vocabulario } from "@/lib/tipo-cultivo";
 import { esUnidadCosecha, type MedidaCosecha } from "@/lib/cosecha";
 
 export interface EstadoCultivo {
@@ -84,11 +84,13 @@ function entero(datos: FormData, campo: string): number {
 }
 
 function datosCultivo(datos: FormData): DatosCultivo {
-  const sustrato_g = leerGramos(datos.get("sustrato_g"));
-  if (Number.isNaN(sustrato_g)) throw new CultivoInvalido("El peso del sustrato tiene que ser un número de gramos.");
   // Sin el campo (un formulario que no lo enseña) no se toca; con él, tiene que ser uno de los tipos.
   const tipo = datos.has("tipo") ? texto(datos, "tipo").trim() : undefined;
   if (tipo !== undefined && !esTipoCultivo(tipo)) throw new CultivoInvalido("Ese tipo de cultivo no existe.");
+  const sustrato_g = leerGramos(datos.get("sustrato_g"));
+  if (Number.isNaN(sustrato_g)) {
+    throw new CultivoInvalido(`El peso ${deTermino(vocabulario(tipo ?? TIPO_POR_DEFECTO).sustrato)} tiene que ser un número de gramos.`);
+  }
   // Las plantas o bandejas: sin el campo no se tocan; vacío, sin anotar.
   const cuantas = texto(datos, "ejemplares").trim();
   if (cuantas && !/^\d+$/.test(cuantas)) throw new CultivoInvalido("El número de plantas o bandejas tiene que ser un número entero desde 1.");
@@ -492,7 +494,7 @@ export async function anotarEnDiario(_previo: EstadoCultivo | null, datos: FormD
     if (Number.isNaN(ts)) return mal("La fecha y hora no es válida.");
     // La oleada solo cuenta en las cosechas; vacía o sin el campo (p. ej. sin JavaScript), la última.
     const pedida = tipo === "cosecha" ? texto(datos, "oleada").trim() : "";
-    if (pedida && !/^\d+$/.test(pedida)) return mal("La oleada tiene que ser un número entero.");
+    // Lo que no es un número entero lo rechaza `anotar`, con la palabra del tipo de cultivo.
     const oleada = pedida ? Number(pedida) : undefined;
     let etiquetas: string[];
     try {
@@ -561,7 +563,6 @@ export async function editarAnotacionDiario(_previo: EstadoCultivo | null, datos
     const ts = cuando && cuando !== antes ? leerFechaHora(cuando, zona) : undefined;
     if (Number.isNaN(ts)) return mal("La fecha y hora no es válida.");
     const pedida = texto(datos, "oleada").trim();
-    if (pedida && !/^\d+$/.test(pedida)) return mal("La oleada tiene que ser un número entero.");
     let etiquetas: string[];
     try {
       etiquetas = leerEtiquetas(texto(datos, "etiquetas"));

@@ -106,7 +106,7 @@ export default async function Tareas({
         debajo={
           <p className="resumen-portada" data-resumen-tareas>
             {textoResumenTareas(resumenTareas(ahora_s, zona))}. Lo que hay que hacer en los cultivos, el mantenimiento de
-            las cajas, las compras y la preparación de sustrato.
+            las cajas, las compras y la preparación del siguiente.
           </p>
         }
       />

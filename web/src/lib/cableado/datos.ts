@@ -100,9 +100,47 @@ export const VARIANTES = [
       "las cajas del proyecto: S al GPIO (nivel alto = encendido), + al 5V de la placa, − a masa y la carga " +
       "entre COM y NO. Un relé no se regula por PWM: el ventilador y la luz van siempre al 100 %.",
   },
+  {
+    id: "propagador",
+    nombre: "Propagador",
+    titulo: "propagador con cúpula, para esquejes y plantel",
+    descripcion:
+      "Una bandeja con cúpula: la humedad la guarda la tapa, así que no lleva atomizadores, ventilador ni sensor de " +
+      "CO₂. Un SHT45 dentro de la cúpula, el calentador bajo la bandeja (GPIO 33) y una tira LED de 5 V con horario " +
+      "(GPIO 13). Necesita el firmware 0.31.0 para declarar lo que no lleva.",
+  },
+  {
+    id: "microgreens",
+    nombre: "Bandejas de microgreens",
+    titulo: "bandejas de microgreens",
+    descripcion:
+      "Bandejas de brotes bajo luz: el ventilador (GPIO 27) renueva el aire para que no salga moho y una tira LED de " +
+      "5 V con horario (GPIO 13) hace el día. Sin atomizadores, calentador ni sensor de CO₂. Necesita el firmware " +
+      "0.31.0 para declarar lo que no lleva.",
+  },
+  {
+    id: "armario-plantas",
+    nombre: "Armario de plantas",
+    titulo: "armario de plantas con luz y extracción",
+    descripcion:
+      "Un armario con macetas: luz de 12 V con horario y brillo regulable (GPIO 13), extracción (GPIO 27) que también " +
+      "baja el calor y la humedad, SHT45, SCD40 y una sonda de humedad del suelo (GPIO 34). Sin atomizadores ni " +
+      "calentador. Necesita el firmware 0.36.0; la bomba de riego se añade en el configurador (0.37.0).",
+  },
 ] as const;
 
 export type Variante = (typeof VARIANTES)[number]["id"];
+
+/** Las cajas para plantas y brotes: no son la caja de setas con algo más, sino otras piezas. */
+export const VARIANTES_PLANTAS = ["propagador", "microgreens", "armario-plantas"] as const satisfies readonly Variante[];
+export type VariantePlantas = (typeof VARIANTES_PLANTAS)[number];
+
+const esDePlantas = (v: Variante): v is VariantePlantas => (VARIANTES_PLANTAS as readonly Variante[]).includes(v);
+
+/** GPIO de la luz de esas cajas: libre en la placa de fábrica (el mismo del simulador). */
+const PIN_LUZ = 13;
+/** GPIO de la primera sonda de humedad del suelo: solo de entrada. */
+const PIN_SUELO = 34;
 
 export function esVariante(valor: unknown): valor is Variante {
   return VARIANTES.some((v) => v.id === valor);
@@ -283,8 +321,37 @@ function salidaDeFabrica(id: IdSalida, cambios: Partial<SalidaDeCaja> = {}): Sal
   };
 }
 
-/** La configuración de cada preajuste: la caja base más lo que añade. */
+/** Una caja de plantas: de las salidas de siempre, las que lleva, y su luz. */
+function configuracionDePlantas(variante: VariantePlantas): Configuracion {
+  const lleva: Record<VariantePlantas, readonly IdSalida[]> = {
+    propagador: ["calentador"],
+    microgreens: ["ventilador"],
+    "armario-plantas": ["ventilador"],
+  };
+  const armario = variante === "armario-plantas";
+  const luz: SalidaDeCaja = {
+    id: "luz",
+    funcion: "luz",
+    carga: armario ? "tira-led-12v" : "tira-led-5v",
+    conmutador: "mosfet",
+    modulo: "mosfet-modulo",
+    activoBajo: false,
+    pin: PIN_LUZ,
+    pinPulso: null,
+    instalada: true,
+    pwm: false,
+  };
+  return {
+    salidas: [...IDS_SALIDA.map((id) => salidaDeFabrica(id, { instalada: lleva[variante].includes(id) })), luz],
+    flotador: false,
+    sonda: false,
+    ...(armario ? { suelo: { suelo_1: PIN_SUELO, suelo_2: null } } : { scd40: false }),
+  };
+}
+
+/** La configuración de cada preajuste: la caja base más lo que añade o, en las de plantas, sus piezas. */
 export function configuracionDe(variante: Variante): Configuracion {
+  if (esDePlantas(variante)) return configuracionDePlantas(variante);
   const pulso = variante === "atomizador-por-pulso";
   const ky019 = variante === "con-reles-ky019";
   const rele: Partial<SalidaDeCaja> = ky019 ? { conmutador: "rele", modulo: "ky-019", activoBajo: false } : {};

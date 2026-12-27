@@ -113,7 +113,7 @@ export function ListaCultivos({
               <ChipTipo tipo={c.tipo} />
             </>
           ) : null}
-          <span className="meta especie-cultivo">{[c.especie, c.sustrato].filter(Boolean).join(" · ") || "Sin especie ni sustrato"}</span>
+          <span className="meta especie-cultivo">{[c.especie, c.sustrato].filter(Boolean).join(" · ") || "Sin especie apuntada"}</span>
         </>
       ),
     },

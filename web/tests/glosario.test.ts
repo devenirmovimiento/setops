@@ -62,6 +62,9 @@ describe("glosario", () => {
     const claves: string[] = TERMINOS.map((t) => t.clave);
     for (const c of [
       "vpd",
+      "vpd-plantas",
+      "fotoperiodo",
+      "endurecimiento",
       "punto-de-rocio",
       "banda",
       "rafagas",

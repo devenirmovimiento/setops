@@ -144,8 +144,8 @@ export async function DetalleCultivo({ params, searchParams, pagina }: Parametro
       {pagina === "resumen" ? <AbrirPlegada /> : null}
 
       {desdeQr ? (
-        <nav className="acciones-qr fila" aria-label="Con el bloque delante" data-desde-qr>
-          <p className="meta">Con el bloque delante:</p>
+        <nav className="acciones-qr fila" aria-label="Con el cultivo delante" data-desde-qr>
+          <p className="meta">Con el cultivo delante:</p>
           <BotonEnlace href={conQr({})} nativo data-accion-qr="anotar">
             Anotar
           </BotonEnlace>

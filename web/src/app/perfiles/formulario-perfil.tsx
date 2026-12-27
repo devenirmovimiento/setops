@@ -125,7 +125,7 @@ export function FormularioPerfil({
             name="nombre"
             defaultValue={v.nombre ?? ""}
             maxLength={LONGITUD_MAXIMA_NOMBRE}
-            placeholder="Gírgola rosa de invierno"
+            placeholder="Gírgola de invierno, albahaca de verano…"
             autoComplete="off"
           />
         </Campo>
@@ -166,7 +166,7 @@ export function FormularioPerfil({
         <fieldset data-grupo="luz">
           <legend>Luz</legend>
           <p className="ayuda">
-            Se pone en la caja con las consignas, si tiene salida de luz. «Siempre apagada» no llega a serlo del todo: {NOTA_LUZ_APAGADA}.
+            <AyudaTermino clave="fotoperiodo" /> Se pone en la caja con las consignas, si tiene salida de luz. «Siempre apagada» no llega a serlo del todo: {NOTA_LUZ_APAGADA}.
           </p>
           <div className="campos">
             <Campo etiqueta="Qué hace con la luz" error={error("luz")}>
@@ -218,9 +218,8 @@ export function FormularioPerfil({
           }
         >
           <p className="ayuda">
-            <AyudaTermino clave="ciclo-dia-noche" /> Otras consignas para la noche, p. ej. unos grados menos para que fructifique
-            mejor. La web pone cada juego a su hora (zona horaria de la web) en la caja cuyo cultivo manda, al aplicar el perfil
-            en un cambio de fase. Desactivada, los valores se guardan pero no se usan.
+            <AyudaTermino clave="ciclo-dia-noche" /> Otras consignas para la noche, p. ej. unos grados menos. La web pone cada
+            juego a su hora (zona horaria de la web) en la caja cuyo cultivo manda, al aplicar el perfil en un cambio de fase. Desactivada, los valores se guardan pero no se usan.
           </p>
           <Aviso tono="aviso" como="p">
             {AVISO_LIMITE_CICLO}

@@ -77,7 +77,7 @@ beforeAll(async () => {
   e = await arrancarEntorno(
     [],
     // La base «real»: datos de demostración apuntando a puertos cerrados, como una instalación cualquiera.
-    (db) => void sembrar(db, { dias: 1, direcciones: { caja1: "127.0.0.1:1", caja2: "127.0.0.1:2" } }),
+    (db) => void sembrar(db, { dias: 1, direcciones: { caja1: "127.0.0.1:1", caja2: "127.0.0.1:2", caja3: "127.0.0.1:3", caja4: "127.0.0.1:4" } }),
     {
       SETOPS_DEMO: "si",
       SETOPS_DEMO_DB: BASE_DEMO,
@@ -156,7 +156,7 @@ describe("modo demo", () => {
     expect(pagina).not.toMatch(/<img[^>]*src="https?:/);
   });
 
-  it("las dos cajas simuladas salen conectadas, con datos de ahora", async () => {
+  it("las cuatro cajas simuladas salen conectadas, con datos de ahora", async () => {
     await expect
       .poll(
         async () => {
@@ -165,7 +165,7 @@ describe("modo demo", () => {
         },
         { timeout: 45_000, interval: 1_000 },
       )
-      .toBe(2);
+      .toBe(4);
     const portada = await html("/");
     expect(portada).toContain('data-promocion-vivo="caja1"');
   });
@@ -265,7 +265,7 @@ describe("modo demo", () => {
   it("las gráficas guardadas de ejemplo salen en /graficas; guardar otra da 403", async () => {
     const pagina = await html("/graficas");
     expect(pagina).toContain("data-graficas-guardadas");
-    expect(pagina).toContain('data-guardada="Humedad y CO₂ de las dos cajas (demostración)"');
+    expect(pagina).toContain('data-guardada="Humedad y CO₂ de caja1 y caja2 (demostración)"');
     expect(pagina).toContain('data-guardada="Mapa de calor de caja1 (demostración)"');
     const panel = await html("/graficas?panel=configurar");
     const formulario = /<form[^>]*data-guardar-grafica[\s\S]*?<\/form>/.exec(panel)?.[0] ?? "";
@@ -338,7 +338,7 @@ describe("modo demo", () => {
     expect(huella(e.base)).toBe(huellaReal);
     // Y lo que enseña la web es lo de la demo: sus cajas, conectadas en 127.0.0.1.
     const salud = (await (await e.pedir("/api/salud")).json()) as { ok: boolean; estaciones: number };
-    expect(salud).toMatchObject({ ok: true, estaciones: 2 });
+    expect(salud).toMatchObject({ ok: true, estaciones: 4 });
   });
 
   it.skipIf(!navegador)("en pantallas estrechas el contenido de /inicio empieza en la primera pantalla", { timeout: 60_000 }, async () => {
@@ -359,7 +359,7 @@ describe("modo demo", () => {
     }
   });
 
-  it.skipIf(!navegador)("a 1440 y a 390 px, /inicio empieza por lo urgente: «Qué toca ahora» en la primera pantalla y, debajo, las dos cajas en tarjetas", { timeout: 60_000 }, async () => {
+  it.skipIf(!navegador)("a 1440 y a 390 px, /inicio empieza por lo urgente: «Qué toca ahora» en la primera pantalla y, debajo, las cajas en tarjetas", { timeout: 60_000 }, async () => {
     for (const viewport of [
       { width: 1440, height: 900 },
       { width: 390, height: 844 },
@@ -386,8 +386,8 @@ describe("modo demo", () => {
           medidas: t.querySelector("[data-medidas]") !== null,
         })),
       );
-      // Con dos cajas, las tarjetas de siempre (ni franja de resumen ni vista compacta), debajo de la cola.
-      expect(cajas.length, `${viewport.width} px`).toBe(2);
+      // Con cuatro cajas, las tarjetas de siempre (ni franja de resumen ni vista compacta), debajo de la cola.
+      expect(cajas.length, `${viewport.width} px`).toBe(4);
       for (const c of cajas) {
         expect(c.medidas, `${viewport.width} px, ${c.caja}: sus medidas`).toBe(true);
         expect(c.arriba, `${viewport.width} px, ${c.caja}`).toBeGreaterThanOrEqual(cola!.y + cola!.height);

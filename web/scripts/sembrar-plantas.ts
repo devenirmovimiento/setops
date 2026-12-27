@@ -17,8 +17,8 @@ import { guardarEstacion } from "../src/lib/estaciones";
 import { agregarHoras } from "../src/lib/historico";
 import { crearCultivoConReceta } from "../src/lib/recetas";
 import { partesLocales, zonaHoraria } from "../src/lib/zona-horaria";
-import { anidable, fecharEvento, generarHistorico, type Suceso } from "./sembrar";
-import { BaseOcupada, HORAS_MAXIMAS, HORAS_POR_DEFECTO, aplicarFases } from "./sembrar-muchas-cajas";
+import { anidable, aplicarFases, fecharEvento, generarHistorico, sucesosDePlantas } from "./sembrar";
+import { BaseOcupada, HORAS_MAXIMAS, HORAS_POR_DEFECTO } from "./sembrar-muchas-cajas";
 
 const MINUTO_S = 60;
 const HORA_S = 3_600;
@@ -62,22 +62,8 @@ export function sembrarPlantas(db: DatabaseSync, escenario: NombreEscenarioPlant
   const sim = new EstacionSimulada({ ...opcionesA(inicio), nombre: CAJA_PLANTAS.nombre, semilla: 1 });
   const ponerHora = (ts: number) => sim.reloj.poner(horaDeLaWeb(ts * 1000, zona), sim.uptime_s);
 
-  // El cambio de fase, a la hora en que toca, y la hora de la placa una vez al día.
-  const sucesos: Suceso[] = [];
   const perfilA = (ts: number) => perfilPorDias(especie.receta!, (ts - empezado) / DIA_S);
-  for (let ts = inicio + HORA_S; ts <= fin; ts += HORA_S) {
-    if (perfilA(ts) !== perfilA(ts - HORA_S)) {
-      sucesos.push({
-        ts,
-        hacer: () => {
-          const { consignasDeArranque, luzDeArranque } = opcionesA(ts);
-          sim.aplicarConsignas({ ...sim.consignas, ...structuredClone(consignasDeArranque) });
-          Object.assign(sim.funciones.luz, luzDeArranque);
-        },
-      });
-    }
-    if ((ts - inicio) % DIA_S === 0) sucesos.push({ ts, hacer: () => ponerHora(ts) });
-  }
+  const sucesos = sucesosDePlantas(sim, { inicio, fin, zona, perfilA, opcionesA });
 
   db.exec("BEGIN");
   try {

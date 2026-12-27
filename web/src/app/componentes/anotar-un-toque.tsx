@@ -14,6 +14,7 @@ import { useState, type MouseEvent } from "react";
 import { createPortal, flushSync } from "react-dom";
 import { anotacionUnToque } from "@/lib/anotar-un-toque";
 import { enlaceAnotar } from "@/lib/secciones-cultivo";
+import { vocabulario, type TipoCultivo } from "@/lib/tipo-cultivo";
 import { anotarEnDiario, borrarAnotacion, type EstadoCultivo } from "../cultivos/acciones";
 import { Boton } from "./boton";
 import { Campo } from "./campo";
@@ -26,6 +27,7 @@ import { useModal } from "./usar-modal";
 interface Cultivo {
   id: number;
   nombre: string;
+  tipo: TipoCultivo;
 }
 
 /** El campo de fotos del modal (CampoFotos le da siempre este id). */
@@ -155,7 +157,7 @@ function DialogoUnToque({
             maxLength={2000}
             autoComplete="off"
             enterKeyHint="send"
-            placeholder="Primordios en la cara norte"
+            placeholder={vocabulario(cultivo.tipo).ejemplos.diario.nota}
             // Con el ratón no se abre la cámara: el foco, en lo que se escribe.
             data-autofoco={tactil ? undefined : true}
           />

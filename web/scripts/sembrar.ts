@@ -1,10 +1,12 @@
 // `npm run sembrar -- [--dias 60] [--forzar]`: llena la base de `SETOPS_DB` (o la de
 // siempre, src/lib/db) con un histórico de demostración para probar la web sin estaciones:
 //
-// - Dos estaciones, «caja1» y «caja2» (sin calentador), con la MAC que les da el simulador
-//   (`macDeNombre`) y su dirección por defecto (127.0.0.1:8081 y :8082). Si luego se arranca
-//   `npm run simulador -- --estaciones 2` (con las `--salida-extra` de `SALIDAS_AMPLIADAS`
-//   para caja1), la web las reconoce y pasan a conectadas.
+// - Cuatro estaciones: «caja1» y «caja2» (sin calentador), de setas; «caja3», un armario de
+//   plantas, y «caja4», unas bandejas de brotes (las de simulador/escenarios-plantas.ts). Llevan
+//   la MAC que les da el simulador (`macDeNombre`) y su dirección por defecto (127.0.0.1:8081 a
+//   :8084). Si luego se arranca `npm run simulador -- --estaciones 2` (con las `--salida-extra` de
+//   `SALIDAS_AMPLIADAS` para caja1), la web reconoce las dos primeras; las cuatro, vivas, en el
+//   modo demo.
 // - caja1 es una caja ampliada (capacidad `salidas_extra`): además de las cuatro de siempre
 //   lleva un tercer atomizador, un ventilador interior (recirculación), una tira LED con
 //   horario y una bomba de rellenado con su flotador, con la pieza del catálogo de cada una,
@@ -13,8 +15,9 @@
 //   `actividad_salidas`, como la de una caja real.
 // - Sus lecturas por minuto de los últimos `--dias` días, generadas avanzando
 //   `EstacionSimulada` segundo a segundo en este mismo proceso (sin HTTP), y los resúmenes
-//   por hora de `lecturas_hora`.
-// - Cinco cultivos (todo con nombre fijo «… de demostración»):
+//   por hora de `lecturas_hora`. Las cajas de plantas, menos: caja4, desde que empezó su cultivo,
+//   y caja3, dos semanas (`diasDeHistorico`).
+// - Siete cultivos (todo con nombre fijo «… de demostración»):
 //   - «Gírgola de demostración», cerrado en caja1 (agotado), con tres oleadas y el lote del
 //     proveedor del que viene;
 //   - «Shiitake de demostración», en curso en caja2 (el que manda en sus consignas), con
@@ -29,7 +32,10 @@
 //     unos 21 días: con menos `--dias`, empieza antes del histórico;
 //   - «Gírgola del segundo lote (demostración)», cerrado en caja2, del mismo lote de
 //     proveedor que la primera, y «División de la gírgola (demostración)», cerrado
-//     (contaminado), división de la primera: genealogía y medias del tablero de rendimiento.
+//     (contaminado), división de la primera: genealogía y medias del tablero de rendimiento;
+//   - «Albahaca de demostración», en caja3, ya en cortes, y «Rabanito de demostración, dos
+//     bandejas», en caja4, recién destapado: con la receta de su especie, sus cambios de fase,
+//     las tareas hechas hasta hoy, su diario y fotos de hojas.
 // - Fotos del diario: PNG generados aquí mismo; pequeños y con su miniatura, salvo uno grande
 //   y sin ella cuyos tamaños genera el servidor con sharp.
 // - Tareas de todos los tipos: manuales (vencida, para hoy, futura, hecha, una que se repite
@@ -56,7 +62,7 @@
 // scripts/sembrar-muchas-cajas.ts (para ver y medir la web con muchas estaciones).
 //
 // Se niega a escribir si la base ya tiene estaciones, salvo con `--forzar`: entonces quita
-// solo las dos de demostración (con todo lo que cuelga de ellas: histórico, cultivos, tareas,
+// solo las cuatro de demostración (con todo lo que cuelga de ellas: histórico, cultivos, tareas,
 // reglas de su ámbito) y lo que no cuelga de ellas pero tiene nombre de demostración (la
 // receta con su perfil propio, los insumos con sus tareas de compra y las reglas), y lo vuelve a crear; lo demás
 // no se toca.
@@ -66,7 +72,7 @@ import type { DatabaseSync } from "node:sqlite";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { deflateSync } from "node:zlib";
-import { NOMBRES_ESCENARIO_PLANTAS, esEscenarioPlantas, opcionesDeCultivo } from "../simulador/escenarios-plantas";
+import { NOMBRES_ESCENARIO_PLANTAS, esEscenarioPlantas, opcionesDeCultivo, perfilPorDias } from "../simulador/escenarios-plantas";
 import { EstacionSimulada, type OpcionesSimulador } from "../simulador/estacion-simulada";
 import { abrirBaseDeDatos, rutaBaseDeDatos } from "../src/lib/db";
 import { anotar, buscarCultivo, cerrarCultivo, crearCultivo, eliminarAnotacion, type NuevaAnotacion } from "../src/lib/cultivos";
@@ -75,6 +81,7 @@ import { anotarCambioConsignas, anotarEvento } from "../src/lib/eventos";
 import { modeloDeEstacion } from "../src/lib/api-estacion/composicion";
 import { piezaConmutador } from "../src/lib/componentes/catalogo";
 import { horaDeLaWeb } from "../src/lib/api-estacion/hora";
+import { ESPECIES } from "../src/lib/especies";
 import { nombreOrigenFallo, type FuncionSalida } from "../src/lib/api-estacion/tipos";
 import { recalcularEquipo } from "../src/lib/equipo";
 import { fotoDe, guardarFotoVista, guardarPieza, leerPiezas, marcarProbado, registrarCambios, type Foto } from "../src/lib/composicion";
@@ -122,16 +129,23 @@ export interface EstacionDemostracion {
   conCalentador: boolean;
   semilla: number;
   /**
-   * Lo que crece en ella, si es de plantas: la clave de su especie y los días que lleva al empezar
-   * el histórico. La caja pasa a ser la de su escenario (simulador/escenarios-plantas.ts).
+   * Lo que crece en ella, si es de plantas: la clave de su especie y los días que lleva ahora, al
+   * final del histórico. La caja pasa a ser la de su escenario (simulador/escenarios-plantas.ts).
    */
   cultivo?: { especie: string; dias: number };
+  /** Días de lecturas como mucho, si son menos que los de la siembra: cada día simulado cuesta tiempo al arrancar la demo. */
+  diasDeHistorico?: number;
 }
 
-/** Las dos estaciones de demostración, con la dirección en que las sirve `npm run simulador`. */
+/**
+ * Las estaciones de demostración: dos de setas, un armario de albahaca y unas bandejas de brotes.
+ * Las direcciones son las que da `npm run simulador` a sus cuatro primeras cajas.
+ */
 export const ESTACIONES_DEMOSTRACION = [
   { nombre: "caja1", direccion: "127.0.0.1:8081", conCalentador: true, semilla: 1 },
   { nombre: "caja2", direccion: "127.0.0.1:8082", conCalentador: false, semilla: 2 },
+  { nombre: "caja3", direccion: "127.0.0.1:8083", conCalentador: true, semilla: 3, cultivo: { especie: "albahaca", dias: 56 }, diasDeHistorico: 14 },
+  { nombre: "caja4", direccion: "127.0.0.1:8084", conCalentador: true, semilla: 4, cultivo: { especie: "rabano", dias: 5 } },
 ] as const satisfies readonly EstacionDemostracion[];
 
 /**
@@ -161,6 +175,8 @@ export const CULTIVOS_DEMOSTRACION = {
   segundaVuelta: "Gírgola por oleadas de demostración",
   deLote: "Gírgola del segundo lote (demostración)",
   hijo: "División de la gírgola (demostración)",
+  albahaca: "Albahaca de demostración",
+  brotes: "Rabanito de demostración, dos bandejas",
 } as const;
 
 /**
@@ -218,13 +234,14 @@ export interface ResultadoSembrado {
   /**
    * Cultivo cerrado (caja1) y en curso (caja2, el que manda); el de la receta con oleadas en
    * su 2.ª vuelta de fructificación (caja2, inoculado con el cerrado); la división del
-   * cerrado (cerrada, en caja2) y el del mismo lote de proveedor que el cerrado (cerrado, caja2).
+   * cerrado (cerrada, en caja2), el del mismo lote de proveedor que el cerrado (cerrado, caja2) y
+   * los de plantas, en curso: la albahaca (caja3) y los brotes (caja4).
    */
-  cultivos: { cerrado: number; enCurso: number; segundaVuelta: number; hijo: number; deLote: number };
-  /** Anotaciones del diario de los cinco cultivos, sin la que está en la papelera. */
+  cultivos: { cerrado: number; enCurso: number; segundaVuelta: number; hijo: number; deLote: number; albahaca: number; brotes: number };
+  /** Anotaciones del diario de los siete cultivos, sin la que está en la papelera. */
   anotaciones: number;
   fotos: number;
-  /** Eventos de las dos estaciones. */
+  /** Eventos de las cuatro estaciones. */
   eventos: number;
   /** La receta propia con el bucle de oleadas. */
   receta: { id: string; nombre: string };
@@ -263,7 +280,7 @@ export class BaseConDatos extends Error {
     super(
       `La base ya tiene ${estaciones} ${estaciones === 1 ? "estación" : "estaciones"}: no se siembra nada para no mezclar ` +
         "datos de demostración con los reales. Usa otra base (SETOPS_DB=ruta) o, si de verdad quieres, --forzar: " +
-        "quita solo lo de demostración (caja1 y caja2 con su histórico, y la receta, los insumos y las reglas de " +
+        "quita solo lo de demostración (de caja1 a caja4 con su histórico, y la receta, los insumos y las reglas de " +
         "demostración) y lo vuelve a crear.",
     );
     this.name = "BaseConDatos";
@@ -380,12 +397,15 @@ function trozoPng(tipo: string, datos: Uint8Array): Buffer {
   return Buffer.concat([largo, cuerpo, crc]);
 }
 
+/** Lo que sale en una foto de demostración: sombreros de seta, hojas grandes o unos brotes apretados. */
+export type TemaFoto = "setas" | "hojas" | "brotes";
+
 /**
  * Una «foto» de demostración: un PNG RGB de `ancho` × `alto` con unos sombreros de seta
- * sobre el sustrato, sin nada descargado. El dibujo va en coordenadas relativas, así que la
+ * sobre el sustrato (o unas hojas sobre la tierra), sin nada descargado. El dibujo va en coordenadas relativas, así que la
  * miniatura (el mismo `motivo`, más pequeña) es la misma imagen. Pesa unos pocos kB.
  */
-export function pngDeDemostracion(ancho: number, alto: number, motivo: number): Uint8Array {
+export function pngDeDemostracion(ancho: number, alto: number, motivo: number, tema: TemaFoto = "setas"): Uint8Array {
   // Sombreros: centro (x, y) y radio relativos, y tono; repartidos por `motivo`.
   let semilla = 0x9e3779b9 ^ (motivo * 2654435761);
   const azar = () => {
@@ -398,6 +418,7 @@ export function pngDeDemostracion(ancho: number, alto: number, motivo: number): 
     r: 0.07 + azar() * 0.1,
     tono: azar(),
   }));
+  const pintar = tema === "setas" ? null : pintorDeHojas(tema, azar, ancho / alto);
   const filas = Buffer.alloc((ancho * 3 + 1) * alto);
   for (let y = 0; y < alto; y++) {
     const fila = y * (ancho * 3 + 1);
@@ -407,7 +428,8 @@ export function pngDeDemostracion(ancho: number, alto: number, motivo: number): 
       const v = y / alto;
       // Sustrato: pardo claro, más oscuro abajo.
       let [r, g, b] = [196 - 50 * v, 170 - 50 * v, 128 - 40 * v];
-      for (const s of sombreros) {
+      if (pintar) [r, g, b] = pintar(u, v);
+      for (const s of pintar ? [] : sombreros) {
         const d = Math.hypot((u - s.x) * (ancho / alto), v - s.y) / s.r;
         if (d < 1) {
           const luz = 1 - 0.35 * d * d;
@@ -434,6 +456,32 @@ export function pngDeDemostracion(ancho: number, alto: number, motivo: number): 
   ]);
 }
 
+/**
+ * El color de cada punto de una foto de plantas: hojas de albahaca, pocas y grandes, con su nervio,
+ * o cotiledones de brote, muchos y pequeños, sobre la tierra oscura. Las de delante tapan a las otras.
+ */
+function pintorDeHojas(tema: "hojas" | "brotes", azar: () => number, proporcion: number): (u: number, v: number) => [number, number, number] {
+  const brotes = tema === "brotes";
+  const hojas = Array.from({ length: brotes ? 200 : 16 }, () => {
+    const angulo = azar() * 2 * Math.PI;
+    const largo = brotes ? 0.035 + azar() * 0.02 : 0.13 + azar() * 0.09;
+    return { x: azar() * proporcion, y: 0.08 + azar() * 0.84, cos: Math.cos(angulo), sen: Math.sin(angulo), largo, ancho: largo * (brotes ? 0.7 : 0.55), tono: azar() };
+  });
+  return (u, v) => {
+    const x = u * proporcion;
+    for (const h of hojas) {
+      const a = ((x - h.x) * h.cos + (v - h.y) * h.sen) / h.largo;
+      const b = ((v - h.y) * h.cos - (x - h.x) * h.sen) / h.ancho;
+      // Más estrecha hacia la punta (a = 1).
+      const d = Math.hypot(a, b / (1 - 0.35 * a));
+      if (d >= 1) continue;
+      const luz = (d > 0.93 ? 0.7 : 1) * (0.78 + 0.22 * h.tono) * (Math.abs(b) < 0.05 && !brotes ? 1.18 : 1 - 0.2 * Math.abs(b));
+      return [(brotes ? 128 : 78) * luz, (brotes ? 190 : 156) * luz, (brotes ? 92 : 62) * luz];
+    }
+    return [70 - 22 * v, 52 - 18 * v, 40 - 14 * v];
+  };
+}
+
 /** Lado de las fotos de demostración y de sus miniaturas (por debajo del máximo de la galería). */
 const FOTO_PX = { ancho: 400, alto: 300 } as const;
 const MINIATURA_PX = { ancho: 200, alto: 150 } as const;
@@ -454,11 +502,11 @@ function anotarConFotosDeDemostracion(
   a: NuevaAnotacion & { ts: number },
   motivos: number[],
   db: DatabaseSync,
-  { grande = false }: { grande?: boolean } = {},
+  { grande = false, tema = "setas" }: { grande?: boolean; tema?: TemaFoto } = {},
 ) {
   const archivo = (lado: { ancho: number; alto: number }, m: number): ArchivoFoto => ({
     nombre: `demostracion-${m}.png`,
-    bytes: pngDeDemostracion(lado.ancho, lado.alto, m),
+    bytes: pngDeDemostracion(lado.ancho, lado.alto, m, tema),
   });
   const anotacion = anotarConFotos(
     cultivoId,
@@ -520,6 +568,172 @@ function planificarHasta(cultivoId: number, hasta: number, desde: number, zona: 
     tareasAlEntrarEnFase(p, zona, t, db);
     continuarRecorrido(p, zona, t, db);
   }
+}
+
+/**
+ * Lo que haría el planificador (src/lib/programaciones.ts) con los cambios de fase de un
+ * cultivo que ya tocan: marcarlos aplicados, anotar la fase en el diario, crear las tareas de
+ * la fase y programar el camino por días que sigue. Las consignas no hay que mandarlas: la caja
+ * simulada ya las tiene, puestas por la propia siembra.
+ */
+export function aplicarFases(cultivoId: number, hasta: number, zona: string, db: DatabaseSync): void {
+  for (;;) {
+    const p = db
+      .prepare("SELECT * FROM programaciones WHERE cultivo_id = ? AND estado = 'pendiente' AND cuando <= ? ORDER BY cuando, id LIMIT 1")
+      .get(cultivoId, hasta) as Programacion | undefined;
+    if (!p) return;
+    const cultivo = buscarCultivo(cultivoId, db)!;
+    const perfil = buscarPerfil(p.perfil, db)!;
+    const fase = p.fase ? `${etiquetaFase(p.fase, p.vuelta)}: ` : "";
+    let detalle = "";
+    let texto = `${fase}${perfil.nombre} (programado)`;
+    if (cultivo.manda !== 1) {
+      const manda = db.prepare("SELECT nombre FROM cultivos WHERE estacion_id = ? AND fin IS NULL AND manda = 1").get(cultivo.estacion_id) as
+        | { nombre: string }
+        | undefined;
+      const motivo = manda ? `en la caja manda «${manda.nombre}»` : "este cultivo no manda en las consignas de la caja";
+      detalle = `Solo anotada: ${motivo}; las consignas no se han tocado.`;
+      texto = `${fase}${perfil.nombre} (programado, sin cambiar las consignas: ${motivo})`;
+    }
+    db.prepare("UPDATE programaciones SET estado = 'aplicada', detalle = ?, actualizada_en = ? WHERE id = ?").run(detalle, hasta, p.id);
+    anotar(cultivo.id, { tipo: "fase", texto, ts: Math.max(p.cuando, cultivo.inicio) }, db);
+    tareasAlEntrarEnFase(p, zona, hasta, db);
+    continuarRecorrido(p, zona, hasta, db);
+  }
+}
+
+/**
+ * Los sucesos de una caja de plantas entre `inicio` y `fin`: la hora de la placa, una vez al día, y
+ * las consignas y la luz de cada fase, a la hora en que toca. `perfilA` y `opcionesA` dan el perfil
+ * y las opciones del simulador (simulador/escenarios-plantas.ts) en cada instante.
+ */
+export function sucesosDePlantas(
+  sim: EstacionSimulada,
+  { inicio, fin, zona, perfilA, opcionesA }: {
+    inicio: number;
+    fin: number;
+    zona: string;
+    perfilA: (ts: number) => string;
+    opcionesA: (ts: number) => Partial<OpcionesSimulador>;
+  },
+): Suceso[] {
+  const sucesos: Suceso[] = [];
+  for (let ts = inicio + 3_600; ts <= fin; ts += 3_600) {
+    if (perfilA(ts) !== perfilA(ts - 3_600)) {
+      sucesos.push({
+        ts,
+        hacer: () => {
+          const { consignasDeArranque, luzDeArranque } = opcionesA(ts);
+          sim.aplicarConsignas({ ...sim.consignas, ...structuredClone(consignasDeArranque) });
+          Object.assign(sim.funciones.luz, luzDeArranque);
+        },
+      });
+    }
+    if ((ts - inicio) % DIA_S === 0) sucesos.push({ ts, hacer: () => sim.reloj.poner(horaDeLaWeb(ts * 1000, zona), sim.uptime_s) });
+  }
+  return sucesos;
+}
+
+/** Lo que `sembrarCultivoDePlantas` pone en una caja de plantas, además de la especie y los días de `ESTACIONES_DEMOSTRACION`. */
+interface CultivoDePlantas {
+  datos: Omit<Parameters<typeof crearCultivoConReceta>[1], "especie" | "tipo" | "inicio">;
+  tema: TemaFoto;
+  /** Su diario: el día del cultivo (0 es el de la siembra), la hora y, si la lleva, su foto. */
+  diario: (Omit<NuevaAnotacion, "ts"> & { dia: number; hora: number; foto?: number })[];
+}
+
+/**
+ * El cultivo de una caja de plantas, con la receta de serie de su especie desde el día en que
+ * empezó: sus cambios de fase, a su hora; las tareas de cada fase, hechas la tarde del día en que
+ * vencían (quedan las de hoy en adelante), y su diario.
+ */
+function sembrarCultivoDePlantas(
+  estacionId: number,
+  especie: EspecieDeSerie,
+  empezado: number,
+  hoy: number,
+  { datos, tema, diario }: CultivoDePlantas,
+  fin: number,
+  zona: string,
+  db: DatabaseSync,
+): number {
+  const { cultivo } = crearCultivoConReceta(
+    estacionId,
+    { ...datos, especie: especie.cientifico, tipo: especie.tipo, inicio: empezado },
+    especie.receta!,
+    zona,
+    empezado,
+    db,
+  );
+  const siguienteFase = db.prepare("SELECT MIN(cuando) AS ts FROM programaciones WHERE cultivo_id = ? AND estado = 'pendiente' AND cuando <= ?");
+  const vencida = db.prepare("SELECT id, vence FROM tareas WHERE cultivo_id = ? AND hecha_en IS NULL AND borrada_en IS NULL AND vence < ? ORDER BY vence, id LIMIT 1");
+  for (;;) {
+    const { ts: fase } = siguienteFase.get(cultivo.id, fin) as { ts: number | null };
+    for (;;) {
+      const t = vencida.get(cultivo.id, Math.min(hoy, fase ?? hoy)) as { id: number; vence: number } | undefined;
+      if (!t) break;
+      completarTarea(t.id, zona, Math.max(empezado, t.vence + 18 * 3_600), db);
+    }
+    if (fase === null) break;
+    aplicarFases(cultivo.id, fase, zona, db);
+  }
+  // Lo que cada cambio de fase retiró de la anterior: aquí solo llenaría la papelera.
+  db.prepare("DELETE FROM tareas WHERE cultivo_id = ? AND borrada_en IS NOT NULL").run(cultivo.id);
+  const p = partesLocales(empezado, zona);
+  for (const { dia, hora, foto, ...a } of diario) {
+    const anotacion = { ...a, ts: instanteLocal(p.anio, p.mes, p.dia + dia, hora, zona) };
+    if (foto === undefined) anotar(cultivo.id, anotacion, db);
+    else anotarConFotosDeDemostracion(cultivo.id, anotacion, [foto], db, { tema });
+  }
+  return cultivo.id;
+}
+
+/** Los cultivos de las cajas de plantas, por caja. */
+const PLANTAS_DEMOSTRACION: Record<"caja3" | "caja4", CultivoDePlantas> = {
+  caja3: {
+    datos: {
+      nombre: CULTIVOS_DEMOSTRACION.albahaca,
+      sustrato: "Fibra de coco y perlita",
+      sustrato_g: 2400,
+      ejemplares: 4,
+      notas: "Cultivo de ejemplo en el armario de plantas.",
+      origen: { tipo: "lote", proveedor: "Semillas del Valle", referencia: "Albahaca genovesa, sobre 2026-04", fecha: null },
+    },
+    tema: "hojas",
+    diario: [
+      { dia: 0, hora: 10, tipo: "nota", texto: "Sembradas seis semillas en cuatro macetas, tapadas con film.", etiquetas: ["siembra"] },
+      { dia: 6, hora: 19, tipo: "nota", texto: "Han nacido todas: fuera el film." },
+      { dia: 20, hora: 19, tipo: "nota", texto: "Segundo par de hojas. Se deja una planta por maceta.", etiquetas: ["aclareo"], foto: 1 },
+      { dia: 33, hora: 20, tipo: "incidencia", texto: "Mosquitas negras en la tierra de dos macetas: trampa amarilla y menos riego." },
+      { dia: 41, hora: 19, tipo: "nota", texto: "Despuntadas por encima del tercer nudo.", etiquetas: ["poda"], foto: 2 },
+      { dia: 50, hora: 19, tipo: "cosecha", texto: "Primer corte: las puntas de las cuatro.", peso_g: 85, cantidad: 3, unidad: "manojos", foto: 4 },
+    ],
+  },
+  caja4: {
+    datos: {
+      nombre: CULTIVOS_DEMOSTRACION.brotes,
+      sustrato: "Manta de cáñamo",
+      ejemplares: 2,
+      semilla_g: 20,
+      notas: "Cultivo de ejemplo de brotes, de una sola siega.",
+      origen: { tipo: "lote", proveedor: "Semillas del Valle", referencia: "Rabanito rosa, saco 2026-09", fecha: null },
+    },
+    tema: "brotes",
+    diario: [
+      { dia: 0, hora: 10, tipo: "nota", texto: "Dos bandejas sembradas, a oscuras y con peso encima.", etiquetas: ["siembra"] },
+      { dia: 2, hora: 19, tipo: "nota", texto: "Destapadas: tallos blancos y cotiledones aún amarillos.", etiquetas: ["destapado"] },
+      { dia: 4, hora: 19, tipo: "nota", texto: "Ya verdes y de unos 4 cm. Riego por debajo.", foto: 3 },
+    ],
+  },
+};
+
+type EspecieDeSerie = (typeof ESPECIES)[number];
+
+/** La especie de serie de una clave de `EstacionDemostracion.cultivo`. */
+function especieDe(clave: string): EspecieDeSerie {
+  const e = ESPECIES.find((x) => x.clave === clave);
+  if (!e?.receta) throw new Error(`La especie «${clave}» no tiene receta de serie`);
+  return e;
 }
 
 /**
@@ -741,7 +955,23 @@ export function sembrar(db: DatabaseSync, opciones: OpcionesSembrado = {}): Resu
   const fin = Math.floor((opciones.ahora_s ?? Date.now() / 1000) / MINUTO_S) * MINUTO_S;
   const inicio = fin - dias * DIA_S;
 
-  const sims = ESTACIONES_DEMOSTRACION.map((d) => new EstacionSimulada(opcionesSimuladorDemostracion(d)));
+  // Días de calendario contados desde el de `fin`, en la zona: `elDia(-2, 9)` son las 09:00 de anteayer.
+  const pf = partesLocales(fin, zona);
+  const elDia = (n: number, hora: number, minuto = 0) => instanteLocal(pf.anio, pf.mes, pf.dia + n, hora, zona, minuto);
+
+  const demos: readonly EstacionDemostracion[] = ESTACIONES_DEMOSTRACION;
+  /** Cuándo empezó el cultivo de una caja de plantas: a las 9:00 del día que toca. */
+  const empezadoEn = (d: EstacionDemostracion) => elDia(-d.cultivo!.dias, 9);
+  /** Desde cuándo hay histórico de una caja: la de plantas, nunca antes de empezar su cultivo. */
+  const inicioDe = (d: EstacionDemostracion) =>
+    Math.max(inicio, d.cultivo ? empezadoEn(d) : inicio, d.diasDeHistorico === undefined ? inicio : fin - d.diasDeHistorico * DIA_S);
+  /** Una caja de plantas como estaba en `ts`: con menos crecido y las consignas y la luz de su fase. */
+  const plantasA = (d: EstacionDemostracion, ts: number) =>
+    opcionesDeCultivo({ especie: d.cultivo!.especie, dias: Math.max(0, ts - empezadoEn(d)) / DIA_S });
+
+  const sims = demos.map(
+    (d) => new EstacionSimulada({ ...opcionesSimuladorDemostracion(d), ...(d.cultivo ? plantasA(d, inicioDe(d)) : {}) }),
+  );
   const macs = sims.map((s) => s.mac);
 
   const { n: existentes } = db.prepare("SELECT COUNT(*) AS n FROM estaciones").get() as { n: number };
@@ -757,15 +987,15 @@ export function sembrar(db: DatabaseSync, opciones: OpcionesSembrado = {}): Resu
     }
     quitarDemostracion(db);
 
-    // El reloj de la simulación empieza a medianoche: se adelanta a la hora local del
-    // inicio para que el aire de fuera siga el día y la noche de verdad.
-    const p = partesLocales(inicio, zona);
-    const segundoDelDia = p.hora * 3600 + p.minuto * 60 + p.segundo;
-
     const estaciones: ResultadoSembrado["estaciones"] = [];
 
-    for (const [i, demo] of ESTACIONES_DEMOSTRACION.entries()) {
+    for (const [i, demo] of demos.entries()) {
       const sim = sims[i];
+      const inicio = inicioDe(demo);
+      // El reloj de la simulación empieza a medianoche: se adelanta a la hora local del
+      // inicio para que el aire de fuera siga el día y la noche de verdad.
+      const p = partesLocales(inicio, zona);
+      const segundoDelDia = p.hora * 3600 + p.minuto * 60 + p.segundo;
       // La hora de pared que le pone la web (la luz de caja1 va con horario).
       const ponerHora = (ts: number) => sim.reloj.poner(horaDeLaWeb(ts * 1000, zona), sim.uptime_s);
       ponerHora(inicio - CALENTAMIENTO_S);
@@ -793,7 +1023,13 @@ export function sembrar(db: DatabaseSync, opciones: OpcionesSembrado = {}): Resu
 
       const sucesos: Suceso[] = [];
       // Como el recolector: la hora se vuelve a poner cada día (y así sigue los cambios de hora).
-      for (let d = 1; d < dias; d++) sucesos.push({ ts: inicio + d * DIA_S, hacer: () => ponerHora(inicio + d * DIA_S) });
+      if (demo.cultivo) {
+        const receta = especieDe(demo.cultivo.especie).receta!;
+        const perfilA = (ts: number) => perfilPorDias(receta, Math.max(0, ts - empezadoEn(demo)) / DIA_S);
+        sucesos.push(...sucesosDePlantas(sim, { inicio, fin, zona, perfilA, opcionesA: (ts) => plantasA(demo, ts) }));
+      } else {
+        for (let d = 1; d < dias; d++) sucesos.push({ ts: inicio + d * DIA_S, hacer: () => ponerHora(inicio + d * DIA_S) });
+      }
       if (demo.nombre === "caja1") sembrarComposicion(estacion.id, sim, inicio, dias, db);
       let desconexion: { desde: number; hasta: number } | null = null;
       if (demo.nombre === "caja1") {
@@ -809,7 +1045,7 @@ export function sembrar(db: DatabaseSync, opciones: OpcionesSembrado = {}): Resu
             anotarCambioConsignas(estacion.id, anteriores, nuevas, cuando, db);
           },
         });
-      } else {
+      } else if (demo.nombre === "caja2") {
         // Un corte de WiFi de tres horas (hueco en el histórico) y un fallo pasajero del SCD40.
         const desde = inicio + Math.floor(dias / 3) * DIA_S + 2 * 3600;
         desconexion = { desde, hasta: desde + 3 * 3600 };
@@ -877,17 +1113,14 @@ export function sembrar(db: DatabaseSync, opciones: OpcionesSembrado = {}): Resu
       );
       const horas = agregarHoras(estacion.id, inicio, fin, fin, db);
       // La actividad del micelio de todo el histórico (src/lib/micelio-datos.ts).
-      ponerAlDiaMicelio(estacion.id, fin, db);
+      if (!demo.cultivo) ponerAlDiaMicelio(estacion.id, fin, db);
       estaciones.push({ id: estacion.id, nombre: estacion.nombre, lecturas, horas });
     }
 
     const [caja1, caja2] = estaciones;
     // Lo que en la web abre su propia transacción va por aquí (ver `anidable`).
     const dbt = anidable(db);
-    // Días de calendario contados desde el de `fin`, en la zona: `elDia(-2, 9)` son las 09:00
-    // de anteayer y `dia(3)`, la medianoche de dentro de tres días (la fecha de una tarea).
-    const pf = partesLocales(fin, zona);
-    const elDia = (n: number, hora: number, minuto = 0) => instanteLocal(pf.anio, pf.mes, pf.dia + n, hora, zona, minuto);
+    // `dia(3)` es la medianoche de dentro de tres días (la fecha de una tarea).
     const dia = (n: number) => sumarDias(fin, n, zona);
     // Lo que tiene que estar en un día ya pasado aunque el histórico sea de un día: como muy tarde, ayer a mediodía.
     const antesDeHoy = (ts: number) => Math.min(ts, elDia(-1, 12));
@@ -1228,6 +1461,13 @@ export function sembrar(db: DatabaseSync, opciones: OpcionesSembrado = {}): Resu
     const borrada = tarea({ tipo: "preparacion", titulo: TAREAS_DEMOSTRACION.borrada, estacion_id: caja1.id, vence: dia(3) }, elDia(-3, 21));
     eliminarTarea(borrada, db, elDia(-1, 21));
 
+    // Los cultivos de las cajas de plantas, cada uno con la receta de su especie.
+    const [albahaca, brotes] = demos.flatMap((d, i) =>
+      d.cultivo
+        ? [sembrarCultivoDePlantas(estaciones[i].id, especieDe(d.cultivo.especie), empezadoEn(d), dia(0), PLANTAS_DEMOSTRACION[d.nombre as "caja3" | "caja4"], fin, zona, dbt)]
+        : [],
+    );
+
     // Reglas: dos con disparos en el histórico (cada uno con su tarea, ya hecha) y una en pausa.
     const desconexion = crearRegla(
       {
@@ -1271,15 +1511,15 @@ export function sembrar(db: DatabaseSync, opciones: OpcionesSembrado = {}): Resu
       ...reglas,
     );
 
-    const cultivos = [cerrado.id, enCurso.id, segunda.id, deLote.id, hijo.id];
+    const cultivos = [cerrado.id, enCurso.id, segunda.id, deLote.id, hijo.id, albahaca, brotes];
     const cuantos = (sql: string, ...p: number[]) => Number((db.prepare(sql).get(...p) as { n: number }).n);
     const enCultivos = `(${cultivos.map(() => "?").join(", ")})`;
     resultado = {
       estaciones,
-      cultivos: { cerrado: cerrado.id, enCurso: enCurso.id, segundaVuelta: segunda.id, hijo: hijo.id, deLote: deLote.id },
+      cultivos: { cerrado: cerrado.id, enCurso: enCurso.id, segundaVuelta: segunda.id, hijo: hijo.id, deLote: deLote.id, albahaca, brotes },
       anotaciones: cuantos(`SELECT COUNT(*) AS n FROM anotaciones WHERE borrada_en IS NULL AND cultivo_id IN ${enCultivos}`, ...cultivos),
       fotos: cuantos(`SELECT COUNT(*) AS n FROM fotos f JOIN anotaciones a ON a.id = f.anotacion_id WHERE a.cultivo_id IN ${enCultivos}`, ...cultivos),
-      eventos: cuantos("SELECT COUNT(*) AS n FROM eventos WHERE estacion_id IN (?, ?)", caja1.id, caja2.id),
+      eventos: cuantos(`SELECT COUNT(*) AS n FROM eventos WHERE estacion_id IN (${estaciones.map(() => "?").join(", ")})`, ...estaciones.map((e) => e.id)),
       receta: { id: receta.id, nombre: receta.nombre },
       insumos: { ids: [paja, serrin, grano, bolsas, filtro], bajoMinimo: grano },
       tareas: {
@@ -1347,7 +1587,7 @@ function sembrarVista(db: DatabaseSync): void {
  * puede guardar ninguna, pero sí ver la fila «Guardadas» y abrirlas. Con --forzar se rehacen.
  */
 export const GRAFICAS_DEMOSTRACION = [
-  { nombre: "Humedad y CO₂ de las dos cajas (demostración)", consulta: (ids: number[]) => `e=${ids.join(",")}&m=humedad,co2&r=7d` },
+  { nombre: "Humedad y CO₂ de caja1 y caja2 (demostración)", consulta: (ids: number[]) => `e=${ids.slice(0, 2).join(",")}&m=humedad,co2&r=7d` },
   { nombre: "Mapa de calor de caja1 (demostración)", consulta: (ids: number[]) => `tipo=calor&e=${ids[0]}&m=humedad&r=30d` },
 ];
 
@@ -1362,18 +1602,19 @@ function sembrarGraficas(db: DatabaseSync, estaciones: ResultadoSembrado["estaci
 const AYUDA = `npm run sembrar -- [--dias N] [--forzar]
 npm run sembrar -- --escenario muchas-cajas|armario-plantas|propagador|microgreens [--horas N]
 
-Llena la base de SETOPS_DB (o web/datos/setops.db) con datos de demostración: dos
+Llena la base de SETOPS_DB (o web/datos/setops.db) con datos de demostración: cuatro
 estaciones (caja1, ampliada con un tercer atomizador, un ventilador interior, una tira LED y
-una bomba de rellenado, y caja2) con sus lecturas por minuto y por hora de los últimos N días y
-algunos eventos; cinco cultivos (uno con una receta de oleadas en su segunda vuelta, otros
-con su linaje o el lote de su proveedor) con su diario y fotos; tareas de todas las
+una bomba de rellenado, y caja2, de setas; caja3, un armario de albahaca, y caja4, unas bandejas
+de brotes) con sus lecturas por minuto y por hora de los últimos N días y algunos eventos; siete
+cultivos (uno con una receta de oleadas en su segunda vuelta, otros con su linaje o el lote de su
+proveedor, uno de plantas y uno de brotes) con su diario y fotos; tareas de todas las
 urgencias; inventario con un insumo bajo mínimos; reglas con disparos; mantenimiento, y
 algo en la papelera.
 
   --dias N   Días de histórico, de 1 a ${DIAS_MAXIMOS} (por defecto ${DIAS_POR_DEFECTO}).
              El cultivo con receta necesita unos 21: con menos, empieza antes del histórico.
   --forzar   Siembra aunque la base ya tenga estaciones: quita y vuelve a crear solo lo de
-             demostración (caja1 y caja2 con lo suyo, y la receta, los insumos y las reglas
+             demostración (caja1 a caja4 con lo suyo, y la receta, los insumos y las reglas
              «(demostración)»); lo demás no se toca.
 
   --escenario muchas-cajas
@@ -1431,8 +1672,8 @@ async function principal(): Promise<number> {
     }
     const c = r.cultivos;
     console.log(
-      `  5 cultivos: cerrado /cultivos/${c.cerrado}, en curso /cultivos/${c.enCurso}, en su 2.ª vuelta /cultivos/${c.segundaVuelta}, ` +
-        `división /cultivos/${c.hijo} y del mismo lote /cultivos/${c.deLote}; ${r.anotaciones} anotaciones, ${r.fotos} fotos y ${r.eventos} eventos`,
+      `  7 cultivos: cerrado /cultivos/${c.cerrado}, en curso /cultivos/${c.enCurso}, en su 2.ª vuelta /cultivos/${c.segundaVuelta}, ` +
+        `división /cultivos/${c.hijo}, del mismo lote /cultivos/${c.deLote}, albahaca /cultivos/${c.albahaca} y brotes /cultivos/${c.brotes}; ${r.anotaciones} anotaciones, ${r.fotos} fotos y ${r.eventos} eventos`,
     );
     console.log(`  Receta «${r.receta.nombre}» (/recetas), ${r.insumos.ids.length} insumos (/inventario, uno bajo mínimos)`);
     console.log(
@@ -1441,7 +1682,7 @@ async function principal(): Promise<number> {
     );
     const extras = SALIDAS_AMPLIADAS.map((x) => `--salida-extra ${x.id}:${x.funcion}:${x.pin}`).join(" ");
     console.log(
-      `Hecho en ${((Date.now() - t0) / 1000).toFixed(1)} s. Para verlas conectadas: npm run simulador -- --estaciones 2 ${extras} --sensor-deposito`,
+      `Hecho en ${((Date.now() - t0) / 1000).toFixed(1)} s. Para ver conectadas las dos de setas: npm run simulador -- --estaciones 2 ${extras} --sensor-deposito`,
     );
     return 0;
   } finally {

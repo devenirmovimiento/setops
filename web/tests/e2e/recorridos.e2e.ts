@@ -26,7 +26,7 @@ let s: ResultadoSembrado;
 
 beforeAll(async () => {
   e = await arrancarEntorno([], (db) => {
-    s = sembrar(db, { dias: 20, direcciones: { caja1: "127.0.0.1:1", caja2: "127.0.0.1:2" } });
+    s = sembrar(db, { dias: 20, direcciones: { caja1: "127.0.0.1:1", caja2: "127.0.0.1:2", caja3: "127.0.0.1:3", caja4: "127.0.0.1:4" } });
   });
 });
 
@@ -193,9 +193,10 @@ describe("recorridos de las olas 12 a 17 con los datos de demostración", () => 
   });
 
   it("el calendario lleva las tareas, las fases y las cosechas sembradas", async () => {
-    const agenda = await html("/calendario?ver=agenda");
-    expect(agenda).toContain(TAREAS_DEMOSTRACION.futura);
-    expect(agenda).toContain(CULTIVOS_DEMOSTRACION.enCurso);
+    // La agenda es de un mes: a final de mes, la tarea de dentro de cinco días ya está en el siguiente.
+    const futura = new Date(Date.now() + 5 * 86_400_000).toLocaleDateString("sv-SE", { timeZone: "Europe/Madrid" });
+    expect(await html(`/calendario?ver=agenda&fecha=${futura}`)).toContain(TAREAS_DEMOSTRACION.futura);
+    expect(await html("/calendario?ver=agenda")).toContain(CULTIVOS_DEMOSTRACION.enCurso);
   });
 
   it.skipIf(!navegador)("«Editar» de una tarea la cambia en el panel derecho y vuelve a la lista; la de un aviso sigue ligada", { timeout: 60_000 }, async () => {

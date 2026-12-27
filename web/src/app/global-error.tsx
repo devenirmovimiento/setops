@@ -25,7 +25,7 @@ export default function ErrorGlobal({ reset }: { error: Error & { digest?: strin
             <img src={conRutaBase("/icon.svg")} alt="" width={28} height={28} className="marca-icono" />
             setops
           </a>
-          <span className="lema">estaciones de fructificación</span>
+          <span className="lema">estaciones de cultivo</span>
         </header>
         <main id="contenido">
           <section className="panel pagina-error" data-ancho-pagina="lectura" data-pagina-error="500">

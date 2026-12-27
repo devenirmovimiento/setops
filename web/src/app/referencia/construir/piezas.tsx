@@ -9,8 +9,9 @@
 
 import Link from "@/app/componentes/enlace";
 import { Aviso } from "@/app/componentes/aviso";
-import { configuracionDe, datosVariante, esquemaDe, GPIO, I2C } from "@/lib/cableado/datos";
-import { GRUPOS_MATERIAL, materialesDe } from "@/lib/cableado/materiales";
+import { Plegable } from "@/app/componentes/plegable";
+import { configuracionDe, datosVariante, esquemaDe, GPIO, I2C, type VariantePlantas } from "@/lib/cableado/datos";
+import { GRUPOS_MATERIAL, materialesDe, type Materiales } from "@/lib/cableado/materiales";
 import { pasosDe } from "@/lib/cableado/pasos";
 import { amperios, textoFuente } from "@/lib/cableado/corriente";
 import { COLORES_CABLE, NOTA_CRUCES, NOTA_SERIGRAFIA, esquemaSvgDe } from "@/lib/cableado/svg";
@@ -27,55 +28,100 @@ const esquema = esquemaDe(configuracion);
 /** Los pasos del cableado en sí; flashear, probar y cerrar van en sus propios pasos de la guía. */
 const GRUPOS_CABLEADO = new Set(["preparar", "alimentacion", "sensores", "salidas", "protecciones"]);
 
-/** La lista de la electrónica de una caja, por grupos, con la fuente recomendada. */
+/** Una lista de materiales por grupos. `caja`: de qué caja es, como sigue a «Electrónica de». */
+function TablaMateriales({ lineas, caja, variante }: { lineas: Materiales["lineas"]; caja: string; variante: string }) {
+  return (
+    <div className="conexiones" tabIndex={0} role="region" aria-label={`Electrónica de ${caja}`}>
+      <table data-materiales-guia={variante}>
+        <caption>Electrónica de {caja}. «Si no la trae»: solo si el módulo no la lleva ya.</caption>
+        <thead>
+          <tr>
+            <th scope="col">Cantidad</th>
+            <th scope="col">Pieza</th>
+            <th scope="col">Para qué</th>
+          </tr>
+        </thead>
+        {GRUPOS_MATERIAL.map((g) => {
+          const suyas = lineas.filter((l) => l.grupo === g.id);
+          if (suyas.length === 0) return null;
+          return (
+            <tbody key={g.id}>
+              <tr className="grupo-material">
+                <th scope="colgroup" colSpan={3}>
+                  {g.titulo}
+                </th>
+              </tr>
+              {suyas.map((l) => (
+                <tr key={l.clave}>
+                  <td className="cantidad">{l.cantidad}</td>
+                  <th scope="row">
+                    {l.nombre}
+                    {l.siNoLaTrae ? <span className="meta"> · si no la trae</span> : null}
+                  </th>
+                  <td>
+                    {l.uso}
+                    {l.nota ? <small className="nota-material">{l.nota}</small> : null}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          );
+        })}
+      </table>
+    </div>
+  );
+}
+
+/** La lista de la electrónica de la caja de setas, por grupos, con la fuente recomendada. */
 export function MaterialesElectronica() {
   const { lineas, presupuesto } = materialesDe(configuracion, esquema);
   return (
     <>
-      <div className="conexiones" tabIndex={0} role="region" aria-label="Electrónica de una caja">
-        <table data-materiales-guia>
-          <caption>Electrónica de una caja con calentador y relés KY-019. «Si no la trae»: solo si el módulo no la lleva ya.</caption>
-          <thead>
-            <tr>
-              <th scope="col">Cantidad</th>
-              <th scope="col">Pieza</th>
-              <th scope="col">Para qué</th>
-            </tr>
-          </thead>
-          {GRUPOS_MATERIAL.map((g) => {
-            const suyas = lineas.filter((l) => l.grupo === g.id);
-            if (suyas.length === 0) return null;
-            return (
-              <tbody key={g.id}>
-                <tr className="grupo-material">
-                  <th scope="colgroup" colSpan={3}>
-                    {g.titulo}
-                  </th>
-                </tr>
-                {suyas.map((l) => (
-                  <tr key={l.clave}>
-                    <td className="cantidad">{l.cantidad}</td>
-                    <th scope="row">
-                      {l.nombre}
-                      {l.siNoLaTrae ? <span className="meta"> · si no la trae</span> : null}
-                    </th>
-                    <td>
-                      {l.uso}
-                      {l.nota ? <small className="nota-material">{l.nota}</small> : null}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            );
-          })}
-        </table>
-      </div>
+      <TablaMateriales lineas={lineas} caja="una caja con calentador y relés KY-019" variante={VARIANTE_GUIA} />
       <p>
         Fuente de las cargas: <strong>{textoFuente(presupuesto.fuente5)}</strong>, con un fusible de{" "}
         {amperios(presupuesto.fuente5.recomendada_a)} A. Los consumos son típicos y hay que medirlos con las piezas
         compradas (el presupuesto completo, en el <Link href={HREF_CONFIGURADOR}>configurador</Link>).
       </p>
     </>
+  );
+}
+
+/**
+ * La electrónica de una de las cajas de plantas: su lista, su esquema (plegados, para que la guía
+ * no se haga interminable) y el enlace al configurador, que da además sus cables y sus pasos.
+ */
+export function VarianteCaja({ variante }: { variante: VariantePlantas }) {
+  const datos = datosVariante(variante);
+  const conf = configuracionDe(variante);
+  const e = esquemaDe(conf);
+  const { lineas, presupuesto } = materialesDe(conf, e);
+  const titulo = `Esquema de conexión: ${datos.titulo}`;
+  const svg = esquemaSvgDe(e, {
+    id: `guia-${variante}`,
+    titulo,
+    rotulo: titulo,
+    descripcion: datos.descripcion,
+    notas: [AVISO_PROPUESTA, NOTA_SERIGRAFIA, NOTA_CRUCES],
+  });
+  const fuentes = [
+    `de 5 V, ${textoFuente(presupuesto.fuente5)}`,
+    ...(presupuesto.fuente12 ? [`de 12 V, ${textoFuente(presupuesto.fuente12)}`] : []),
+  ];
+  return (
+    <div className="pila hueco-3" data-variante-guia={variante}>
+      <Plegable resumen={`Electrónica: ${datos.titulo}`}>
+        <TablaMateriales lineas={lineas} caja={datos.titulo} variante={variante} />
+      </Plegable>
+      <Plegable resumen={titulo}>
+        {/* SVG generado por nuestro propio código, como el de `EsquemaCableado`. */}
+        <figure className="esquema" data-esquema-variante={variante} tabIndex={0} role="region" aria-label={titulo} dangerouslySetInnerHTML={{ __html: svg }} />
+      </Plegable>
+      <p>
+        Fuentes de las cargas: <strong>{fuentes.join("; ")}</strong>. Los cables uno a uno, los pasos de montaje y otras piezas, en el{" "}
+        <Link href={`/referencia/cableado?preajuste=${variante}`}>configurador con esta caja</Link>.
+      </p>
+    </div>
   );
 }
 

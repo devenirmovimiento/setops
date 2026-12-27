@@ -7,7 +7,7 @@
   docs/hardware.md, repasa esta guía en el mismo PR.
 */}
 
-Esta guía lleva de una caja de almacenaje vacía a una estación que mantiene sola la humedad, el CO₂ y la temperatura. Es la caja del proyecto: un ESP32 con un SHT45 y un SCD40, dos atomizadores, un ventilador que mete aire a través de un filtro HEPA y un calentador de dos almohadillas, con un relé KY-019 en cada salida. Si tienes otras piezas (MOSFET en vez de relés, sin calentador, más atomizadores, luz, bomba…), el [configurador de cableado](/referencia/cableado) saca su lista, su esquema y sus pasos; el resto de la guía vale igual.
+Esta guía lleva de un recinto vacío a una estación que mantiene sola su clima, para setas o para plantas. El paso 1 tiene cuatro cajas con su lista de piezas y su esquema: la de setas, un propagador con cúpula, unas bandejas de microgreens y un armario de plantas. Los pasos siguientes montan la más completa, la **caja de setas** del proyecto: un ESP32 con un SHT45 y un SCD40, dos atomizadores, un ventilador que mete aire a través de un filtro HEPA y un calentador de dos almohadillas, con un relé KY-019 en cada salida. Si tienes otras piezas (MOSFET en vez de relés, sin calentador, más atomizadores, luz, bomba…), el [configurador de cableado](/referencia/cableado) saca su lista, su esquema y sus pasos; el resto de la guía vale igual.
 
 Es la primera parte del recorrido de [Cómo empezar](/referencia/empezar): con la caja montada, allí se elige dónde ver y manejar las cajas, en tu servidor con Docker o en Home Assistant.
 
@@ -31,11 +31,24 @@ En resumen, nueve pasos:
 
 ## 1. Reunir el material
 
+Lo primero, **qué caja**. Todas llevan el mismo ESP32 con el mismo firmware y un SHT45; cambian el recinto y lo que se conecta:
+
+| Caja | Para qué | Humedad | Aire | Luz | Calor |
+|---|---|---|---|---|---|
+| [De setas](#caja-de-setas) | Fructificar bloques y bolsas | Dos atomizadores | Ventilador con HEPA, por CO₂ | La de la habitación | Calentador |
+| [Propagador](#propagador-con-cupula) | Esquejes y plantel | La guarda la cúpula | A mano, abriendo la cúpula | Tira LED de 5 V | Calentador bajo la bandeja |
+| [Microgreens](#bandejas-de-microgreens) | Brotes y germinados en bandeja | Riego a mano | Ventilador | Tira LED de 5 V | El de la habitación |
+| [Armario](#armario-de-plantas) | Aromáticas, hoja y fruto en maceta | Riego a mano o con bomba | Extracción por calor, humedad y CO₂ | LED de 12 V regulable | El de la luz |
+
+Para cualquier otra mezcla, parte de la que más se parezca en el [configurador](/referencia/cableado).
+
+### Caja de setas
+
 Para **una caja**. La lista para dos y lo que falta por comprar o medir, en «Lista de materiales» de docs/hardware.md.
 
 | Pieza | Cantidad | Para qué |
 |---|---|---|
-| Caja de almacenaje de 25 L (25,5 × 41,5 × 35 cm), con tapa | 1 | La cámara de fructificación |
+| Caja de almacenaje de 25 L (25,5 × 41,5 × 35 cm), con tapa | 1 | El recinto: la cámara de fructificación |
 | Filtro HEPA | 1 (+1 de repuesto) | En la entrada: filtrar el aire que mete el ventilador |
 | Tubo de PVC de 10/13 mm (10 mm por dentro, 13 por fuera) | unos 10 cm | La salida pasiva de aire |
 | Recipiente para el depósito, de plástico, que quepa en el fondo de la caja | 1 | El agua de los atomizadores |
@@ -51,6 +64,61 @@ Para **una caja**. La lista para dos y lo que falta por comprar o medir, en «Li
 La electrónica, sacada de los mismos datos que el esquema del paso 7:
 
 <MaterialesElectronica />
+
+### Propagador con cúpula
+
+Una bandeja de alvéolos con su tapa transparente. La cúpula guarda la humedad, así que no hay niebla ni ventilador; la caja lleva la temperatura y las horas de luz, y avisa si el aire se seca.
+
+| Pieza | Cantidad | Para qué |
+|---|---|---|
+| Propagador: bandeja sin agujeros, bandeja de alvéolos y cúpula con trampillas | 1 | El recinto |
+| Rejilla o lámina de aluminio bajo la bandeja | 1 | Repartir el calor de las almohadillas |
+| Caja de plástico para la electrónica | 1 | Fuera de la bandeja y más alta que ella |
+
+- El **SHT45**, colgado dentro de la cúpula a la altura de las hojas y protegido de las gotas: de él dependen el calentador y los avisos.
+- Las **almohadillas**, debajo de la bandeja sin agujeros, nunca dentro ni en contacto con el agua.
+- La **tira LED**, por encima de la cúpula. Con luz suave basta hasta que haya raíz.
+- De los pasos 3 a 5 no necesitas nada: el aire se cambia abriendo las trampillas, un poco más cada día al endurecer.
+
+<VarianteCaja variante="propagador" />
+
+### Bandejas de microgreens
+
+Un estante o una caja baja con las bandejas bajo la luz. Lo que echa a perder unos brotes es el moho, así que lo que importa es mover el aire.
+
+| Pieza | Cantidad | Para qué |
+|---|---|---|
+| Estante o caja con tapa, donde quepan las bandejas y unos 20 cm por encima | 1 | El recinto |
+| Bandeja con agujeros dentro de otra sin ellos | 1 por siembra | Regar por debajo, sin mojar los tallos |
+| Tapa opaca o una bandeja boca abajo | 1 por siembra | Los primeros días, a oscuras |
+| Caja de plástico para la electrónica | 1 | Más alta que las bandejas |
+
+- El **ventilador** mete aire por un lado y sale por el contrario, como en el paso 4. El HEPA es opcional: aquí no hay esporas que retener.
+- La **tira LED**, repartida por todo el largo, a unos 15 o 20 cm de los brotes.
+- El **SHT45**, a la altura de los brotes y fuera del chorro del ventilador.
+- Riega por debajo. Los días a oscuras los pone la tapa: el horario de la luz viene con el perfil de cada fase.
+
+<VarianteCaja variante="microgreens" />
+
+### Armario de plantas
+
+Un armario de cultivo o un mueble forrado de blanco, con macetas. La luz calienta y las plantas transpiran: la extracción es la que manda.
+
+| Pieza | Cantidad | Para qué |
+|---|---|---|
+| Armario de cultivo, o mueble con puerta y paredes blancas | 1 | El recinto |
+| Macetas con plato o bandeja | las que quepan | Que el agua no llegue al suelo |
+| Tubo o rejilla de entrada, abajo, y salida, arriba | 1 y 1 | Que el aire cruce el armario entero |
+| Caja de plástico para la electrónica | 1 | Fuera del armario |
+| Módulo BH1750 (opcional) | 1 | Luz que llega a las hojas: solo informa |
+| Bomba de riego de 5 V con tubo y antirretorno, y flotador de bandeja (opcionales) | 1 de cada | Regar sola una maceta: paso 6 |
+
+- La **extracción**, arriba y sacando aire: el caliente se acumula ahí. Pon un **máximo** de temperatura y de humedad en las consignas para que encienda al pasarlos. El ventilador USB de la lista mueve poco aire: vale para unos pocos vatios de luz. Con más, calcula el caudal en `docs/hardware.md`, «Ventilar por humedad o por calor», y elige el ventilador por ese número.
+- La **luz**, de tensión constante (12 V) si quieres regular su brillo. Su fuente, fuera del armario. Por encima de 35 °C la placa la apaga.
+- La **sonda del suelo**, clavada en la maceta que antes se seca; se calibra en la puesta en marcha.
+- El **SHT45** y el **SCD40**, a la altura de las hojas y a la sombra: con el foco encima miden de más. Con luz, las plantas gastan CO₂ y es normal que baje del de la calle.
+
+<VarianteCaja variante="armario-plantas" />
 
 ## 2. Herramientas
 

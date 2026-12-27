@@ -8,13 +8,14 @@ import path from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import Guia from "@/app/referencia/construir/guia.mdx";
-import { ConexionesCableado, EsquemaCableado, MaterialesElectronica, PasosCableado, PlanoCaja, TablaPines } from "@/app/referencia/construir/piezas";
+import { ConexionesCableado, EsquemaCableado, MaterialesElectronica, PasosCableado, PlanoCaja, TablaPines, VarianteCaja } from "@/app/referencia/construir/piezas";
+import { VARIANTES_PLANTAS } from "@/lib/cableado/datos";
 import { REDIRECCIONES_REFERENCIA, SUBSECCIONES_REFERENCIA } from "@/lib/secciones-web";
 import { entradaActiva } from "@/lib/navegacion";
 import { anclaDeTitulo } from "@/mdx-components";
 
 const RAIZ = path.resolve(__dirname, "..", "..");
-const PIEZAS = { ConexionesCableado, EsquemaCableado, MaterialesElectronica, PasosCableado, PlanoCaja, TablaPines };
+const PIEZAS = { ConexionesCableado, EsquemaCableado, MaterialesElectronica, PasosCableado, PlanoCaja, TablaPines, VarianteCaja };
 const html = renderToStaticMarkup(createElement(Guia, { components: PIEZAS }));
 
 /** «| Atomizador A | 25 |» de la tabla «Asignación de pines» de docs/hardware.md, por señal. */
@@ -47,6 +48,21 @@ describe("guía de construcción", () => {
     // El índice de arriba enlaza a cada paso por su ancla.
     for (const [id] of pasos) expect(html).toContain(`href="#${id}"`);
     expect(anclaDeTitulo("5. Depósito y atomizadores")).toBe("deposito-y-atomizadores");
+  });
+
+  it("tiene las cuatro cajas, cada una con su lista de piezas y su esquema", () => {
+    for (const ancla of ["caja-de-setas", "propagador-con-cupula", "bandejas-de-microgreens", "armario-de-plantas"]) {
+      expect(html).toContain(`<h3 id="${ancla}">`);
+      expect(html).toContain(`href="#${ancla}"`);
+    }
+    for (const v of VARIANTES_PLANTAS) {
+      expect(html).toContain(`data-materiales-guia="${v}"`);
+      expect(html).toMatch(new RegExp(`<figure[^>]*data-esquema-variante="${v}"[^>]*>\\s*<svg`));
+      expect(html).toContain(`href="/referencia/cableado?preajuste=${v}"`);
+    }
+    // Ningún `id` repetido entre los cuatro esquemas.
+    const ids = [...html.matchAll(/ id="([^"]+)"/g)].map((m) => m[1]);
+    expect(ids.filter((x, i) => ids.indexOf(x) !== i)).toEqual([]);
   });
 
   it("dice que el ventilador mete aire por el HEPA y que la salida es pasiva", () => {

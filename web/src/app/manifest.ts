@@ -23,9 +23,9 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     // Identidad fija de la aplicación instalada, aunque cambie `start_url`.
     id: conRutaBase("/"),
-    name: "setops: estaciones de fructificación",
+    name: "setops: estaciones de cultivo",
     short_name: "setops",
-    description: "Estaciones automatizadas de cultivo de setas",
+    description: "Cajas de cultivo de setas y plantas con el clima controlado",
     lang: "es",
     dir: "ltr",
     start_url: conRutaBase(RUTA_ABRIR),

@@ -5,9 +5,12 @@ Si algo no funciona, o para el mantenimiento periódico de la caja:
 
 ## Lista de materiales (para dos cajas)
 
+La de la caja de setas del proyecto, la más completa. Las de plantas llevan otras piezas: están
+justo debajo, en «Variantes de caja».
+
 | Pieza | Cantidad | Uso | Por caja |
 |---|---|---|---|
-| Caja de almacenaje 25,5 × 41,5 × 35 cm, 25 L | 2 | Cámara de fructificación | 1 |
+| Caja de almacenaje 25,5 × 41,5 × 35 cm, 25 L | 2 | Recinto (cámara de fructificación) | 1 |
 | ESP32 DevKit de 38 pines (CP2102) + placa de expansión | 2 | Controlador | 1 |
 | SHT45 (temperatura y humedad, I²C 0x44) | 2 | Humedad de referencia | 1 |
 | SCD40 (CO₂ + T/HR, I²C 0x62) | 2 | CO₂ (una caja puede no llevarlo: «Asignación de pines») | 1 |
@@ -29,6 +32,30 @@ opuesta. Cómo se monta: la guía de construcción de la web, pasos 3 y 4.
 El SHT45 y el SCD40 comparten el bus I²C (direcciones distintas). El SCD40 mide mal la
 humedad por encima del ~90 %: la HR de control sale del SHT45, y la del SCD40 solo sirve
 de contraste.
+
+## Variantes de caja
+
+Todas llevan el mismo ESP32 con el mismo firmware y un SHT45, que es obligatorio. Lo que la caja
+no lleva se declara ausente en la placa («Asignación de pines»; firmware 0.31.0). El recinto y
+el montaje de cada una están en el paso 1 de la guía de construcción de la web (`/construir`).
+
+| Pieza | Caja de setas | Propagador | Microgreens | Armario de plantas |
+|---|---|---|---|---|
+| SCD40 (CO₂) | Sí | No | No | Sí |
+| Atomizadores | 2 | No: la humedad la guarda la cúpula | No | No |
+| Ventilador (GPIO 27) | Mete aire por el HEPA | No: se abre la cúpula | Mete aire | Extracción, arriba |
+| Calentador (GPIO 33) | 2 almohadillas | 2 almohadillas, bajo la bandeja | No | No |
+| Luz (GPIO 13) | No | Tira LED de 5 V | Tira LED de 5 V | LED de 12 V |
+| Sonda de humedad del suelo | No | No | No | 1 (GPIO 34) |
+| Fuente de las cargas | 5 V | 5 V | 5 V | 5 V y 12 V |
+| Firmware | Cualquiera | 0.31.0 | 0.31.0 | 0.36.0 |
+| Esquema | [con relés KY-019](esquemas/con-reles-ky019.svg) | [propagador](esquemas/propagador.svg) | [microgreens](esquemas/microgreens.svg) | [armario](esquemas/armario-plantas.svg) |
+
+La lista de la electrónica de cada una, con su fuente y su fusible, la da el configurador
+(`/referencia/cableado?preajuste=propagador`, `microgreens` o `armario-plantas`), y desde ahí se le
+añade o se le quita lo que haga falta: calentador, segunda sonda, bomba de riego… En el armario,
+el ventilador USB de la lista vale para unos pocos vatios de luz: con más, calcula el caudal en
+«Ventilar por humedad o por calor».
 
 ## Altitud y calibración del CO₂
 
@@ -807,6 +834,9 @@ hay un punto, y cada uno lleva un código que lo identifica en la tabla de conex
   [esquemas/sensor-deposito.svg](esquemas/sensor-deposito.svg).
 - Sonda de temperatura del sustrato (DS18B20 en el GPIO 4, con su resistencia de 4,7 kΩ):
   [esquemas/sonda-sustrato.svg](esquemas/sonda-sustrato.svg).
+- Cajas de plantas («Variantes de caja», arriba): [propagador](esquemas/propagador.svg),
+  [bandejas de microgreens](esquemas/microgreens.svg) y
+  [armario de plantas](esquemas/armario-plantas.svg).
 - Tabla de conexiones de todas las variantes (de, a, cable y nota):
   [esquemas/conexiones.md](esquemas/conexiones.md).
 

@@ -442,7 +442,7 @@ export function FormularioConsignas({
             }
           >
             <p className="ayuda">
-              <AyudaTermino clave="ciclo-dia-noche" /> Otras consignas para la noche, p. ej. unos grados menos para que fructifique mejor. La web pone cada
+              <AyudaTermino clave="ciclo-dia-noche" /> Otras consignas para la noche, p. ej. unos grados menos. La web pone cada
               juego a su hora (zona horaria de la web) en la caja cuyo cultivo manda, al aplicar el perfil en un cambio
               de fase. Los perfiles predefinidos traen una noche prudente desactivada: márcala y guarda el perfil como
               propio para usarla.
@@ -541,7 +541,7 @@ export function FormularioConsignas({
             <input
               id="nombre_perfil"
               name="nombre_perfil"
-              placeholder="Nombre, p. ej. Gírgola rosa invierno"
+              placeholder="Nombre, p. ej. Verano, más aire"
               maxLength={60}
             />
             <Boton type="submit" variante="secundario" disabled={cambiando || guardando}>

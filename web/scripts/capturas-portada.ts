@@ -6,7 +6,8 @@
 // archivos se versionan; tests/capturas-portada.test.ts vigila que estén todos y lo que pesan.
 //
 // La leyenda de la demo se esconde en las capturas: enseñan la web como se ve instalada. Lo
-// demás sale tal cual. Necesita Chromium de Playwright (`npx playwright-core install chromium`).
+// demás sale tal cual. Necesita Chromium de Playwright (`npx playwright-core install chromium`)
+// o el que diga `SETOPS_E2E_CHROMIUM=/ruta/al/ejecutable`.
 
 import { mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
 import os from "node:os";
@@ -16,6 +17,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { chromium, type Browser, type Page } from "playwright-core";
 import { CALIDAD_CAPTURA, CAPTURAS_PORTADA, CARPETA_PORTADA, TEMAS_CAPTURA, archivoCaptura, type TemaCaptura } from "../src/lib/capturas-portada";
 import { arrancarEntorno } from "../tests/e2e/entorno";
+import { chromiumPropio } from "../tests/e2e/navegador";
 
 const WEB = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const DESTINO = path.join(WEB, "public", CARPETA_PORTADA);
@@ -70,7 +72,7 @@ async function aWebp(navegador: Browser, png: Buffer): Promise<Buffer> {
 }
 
 async function main(): Promise<void> {
-  const navegador = await chromium.launch();
+  const navegador = await chromium.launch(chromiumPropio());
   const carpeta = mkdtempSync(path.join(os.tmpdir(), "setops-portada-"));
   const base = path.join(carpeta, "demo.db");
   const reloj = pathToFileURL(path.join(WEB, "tests", "visual", "reloj-fijo.mjs")).href;

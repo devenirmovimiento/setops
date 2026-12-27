@@ -115,12 +115,25 @@ export const TERMINOS = [
     clave: "vpd",
     termino: "VPD",
     breve:
-      "Déficit de presión de vapor, en kPa: cuánto le falta al aire para saturarse. Cuanto más bajo, menos seca el aire a las setas.",
+      "Déficit de presión de vapor, en kPa: cuánto le falta al aire para saturarse. Cuanto más bajo, menos seca el aire lo que hay en la caja.",
     explicacion:
       "Junta temperatura y humedad en un solo número, que es lo que nota el cultivo: con la misma humedad, el aire más caliente seca más. La web lo calcula a partir de lo que mide el SHT45; la estación no regula por él.",
     usos: [
       { texto: "Diagnóstico de cada estación", href: "/estaciones" },
       { texto: "Explorador de gráficas", href: "/graficas" },
+    ],
+  },
+  {
+    clave: "vpd-plantas",
+    termino: "VPD para plantas",
+    breve:
+      "Qué VPD pedirle al aire según la etapa de la planta: bajo al enraizar y germinar, y más alto cuando ya hay hojas y raíz que muevan el agua.",
+    explicacion:
+      "La planta bebe porque el aire tira del agua de sus hojas. Con el VPD muy bajo apenas transpira, crece blanda y las hojas mojadas enferman; con el VPD muy alto cierra los estomas y se marchita aunque la tierra esté húmeda. Como orientación: por debajo de 0,8 kPa en esquejes, germinación y plantel; de 0,8 a 1,2 en vegetativo; de 1,2 a 1,6 en floración y fruto. Se ajusta con la humedad y la temperatura de las consignas: la estación no regula por VPD. En setas la referencia es otra: casi saturado.",
+    usos: [
+      { texto: "Diagnóstico de cada estación", href: "/estaciones" },
+      { texto: "Explorador de gráficas", href: "/graficas" },
+      { texto: "Perfiles de consignas de plantas", href: "/perfiles" },
     ],
   },
   {
@@ -199,7 +212,7 @@ export const TERMINOS = [
   {
     clave: "fase",
     termino: "Fase",
-    breve: "Cada etapa de un cultivo (incubación, inducción, fructificación…), con sus propias consignas y su duración.",
+    breve: "Cada etapa de un cultivo (incubación y fructificación en setas; germinación, vegetativo y cortes en plantas), con sus propias consignas y su duración.",
     explicacion:
       "Las fases salen de la receta del cultivo. Cada una tiene además una clase (arranque, crecimiento, producción, reposo o final), que decide su columna en el tablero. Un cambio de fase se programa para una fecha o espera una condición; al aplicarse, cambia las consignas de la caja si el cultivo manda en ella. Sin receta, las fases se anotan a mano.",
     usos: [
@@ -273,6 +286,28 @@ export const TERMINOS = [
       "Desde el firmware 0.27.0 el horario lo lleva la placa y cambia de tramo aunque la web esté parada. Con un firmware anterior vive en la web: si la web está parada, la estación se queda con las consignas del último tramo hasta que vuelva.",
     usos: [{ texto: "Formulario de consignas", href: "/estaciones" }],
   },
+  {
+    clave: "fotoperiodo",
+    termino: "Fotoperiodo",
+    breve: "Las horas de luz al día. En plantas decide cuánto crecen y, en muchas especies, cuándo florecen.",
+    explicacion:
+      "Se pone en el horario de luz de la caja (hora de encendido y horas al día) o en un perfil, y lo lleva la placa aunque la web esté apagada. Como orientación, de 14 a 18 horas en vegetativo y en brotes ya destapados; las especies de día corto necesitan unas 12 para florecer. Más horas no arreglan una luz floja o lejana. En setas basta la luz difusa de la habitación. El horario de luz es aparte del ciclo día y noche, que cambia las consignas.",
+    usos: [
+      { texto: "Perfiles de consignas, «Luz»", href: "/perfiles" },
+      { texto: "Configuración de una estación con luz", href: "/estaciones" },
+    ],
+  },
+  {
+    clave: "endurecimiento",
+    termino: "Endurecimiento",
+    breve: "Acostumbrar poco a poco los esquejes o el plantel al aire de fuera antes de trasplantarlos: menos humedad, más aire y más fresco.",
+    explicacion:
+      "Una planta recién enraizada en aire húmedo tiene hojas tiernas que pierden agua deprisa: si sale de golpe, se marchita. Se hace en una o dos semanas, abriendo la cúpula un poco más cada día o con una fase propia en la receta que baja la humedad y sube la renovación. Las recetas de esquejes y de plantel ya la traen.",
+    usos: [
+      { texto: "Especies y recetas", href: "/recetas" },
+      { texto: "Perfiles de plantel y esquejes", href: "/perfiles" },
+    ],
+  },
 ] as const satisfies readonly Termino[];
 
 export type ClaveGlosario = (typeof TERMINOS)[number]["clave"];
@@ -303,7 +338,7 @@ export const COMO_SE_HACE: readonly ComoSeHace[] = [
     pasos: [
       "Pulsa «Empezar un cultivo» en Cultivos (o en el panel de inicio).",
       "Elige la especie, la receta y la caja con plazas libres; el asistente avisa si las consignas de la receta no casan con las de la caja.",
-      "Apunta el sustrato y su peso (sin él no sale la eficiencia biológica) y revisa el resumen antes de crearlo.",
+      "Apunta en qué crece (el sustrato o el medio de cultivo) y su peso, que en setas hace falta para la eficiencia biológica, y revisa el resumen antes de crearlo.",
     ],
     enlace: { texto: "Empezar un cultivo", href: "/cultivos/nuevo" },
   },

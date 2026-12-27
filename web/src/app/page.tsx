@@ -14,9 +14,9 @@ export const dynamic = "force-dynamic";
 export function generateMetadata(): Metadata {
   if (!modoDemo()) return {};
   return {
-    title: { absolute: "setops: estaciones de cultivo de setas, en tu red y sin cuenta" },
+    title: { absolute: "setops: cajas de cultivo de setas y plantas, en tu red y sin cuenta" },
     description:
-      "Web y firmware libres (MIT) para automatizar cajas de fructificación de setas: clima en vivo, histórico, cultivos y recetas, alertas, inventario y firmware por WiFi. Todo local.",
+      "Web y firmware libres (MIT) para cajas de cultivo con el clima controlado, de setas, brotes y plantas: clima en vivo, histórico, cultivos y recetas, alertas, inventario y firmware por WiFi. Todo local.",
     robots: { index: true, follow: true },
   };
 }
