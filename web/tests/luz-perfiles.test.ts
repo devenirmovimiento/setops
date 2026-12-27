@@ -67,7 +67,7 @@ beforeEach(() => {
   (globalThis as { __setopsRecolector?: unknown }).__setopsRecolector = undefined;
   ahora = INICIO;
   alPonerLuz = vi.fn();
-  planificador = new Planificador({ db, ahora: () => ahora, timeoutMs: 1000, alPonerLuz });
+  planificador = new Planificador({ db, ahora: () => ahora, alPonerLuz });
 });
 
 afterEach(async () => {

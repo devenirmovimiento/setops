@@ -123,7 +123,7 @@ describe("la web ante un actuador sin efecto", () => {
     db = abrirBaseDeDatos(":memory:");
     estacion = guardarEstacion(sim.estacion.info(), `127.0.0.1:${sim.puerto}`, "manual", db).estacion;
     reloj = INICIO;
-    recolector = new Recolector({ db, ahora: () => reloj, cliente: { timeoutMs: 1000 } });
+    recolector = new Recolector({ db, ahora: () => reloj });
   });
   afterEach(async () => {
     await sim.parar();

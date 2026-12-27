@@ -319,7 +319,7 @@ describe("la web ante el depósito sin agua (contra el simulador)", () => {
     sim = await arrancarSimulador({ nombre: "caja1", host: "127.0.0.1", reloj: false, aleatorio: () => 0.5, sensorDeposito: true, ...opciones });
     sim.estacion.humedad_pct = 60;
     estacion = guardarEstacion(sim.estacion.info(), `127.0.0.1:${sim.puerto}`, "manual", db).estacion;
-    recolector = new Recolector({ db, ahora: () => reloj, cliente: { timeoutMs: 1000 } });
+    recolector = new Recolector({ db, ahora: () => reloj });
   }
 
   beforeEach(() => {

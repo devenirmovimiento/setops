@@ -35,7 +35,7 @@ beforeEach(async () => {
   compartida.db = db;
   estacion = guardarEstacion(sim.estacion.info(), `127.0.0.1:${sim.puerto}`, "manual", db).estacion;
   reloj = INICIO;
-  recolector = new Recolector({ db, ahora: () => reloj, cliente: { timeoutMs: 1000 } });
+  recolector = new Recolector({ db, ahora: () => reloj });
 });
 afterEach(async () => {
   await sim.parar();
@@ -148,7 +148,7 @@ describe("transiciones que anota el recolector", () => {
     await sondeos(3);
     expect(tipos()).toEqual([]);
     // La web se reinicia: un recolector nuevo con la misma base y la estación en marcha.
-    const otro = new Recolector({ db, ahora: () => reloj, cliente: { timeoutMs: 1000 } });
+    const otro = new Recolector({ db, ahora: () => reloj });
     await sondeos(6, otro);
     expect(tipos()).toEqual([]);
   });

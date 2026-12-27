@@ -133,7 +133,7 @@ describe("recolector: pone la hora", () => {
       if (req.method === "PUT" && req.url === "/api/hora") puestas.push({ autorizacion: req.headers.authorization });
     });
     estacion = guardarEstacion(sim.estacion.info(), `127.0.0.1:${sim.puerto}`, "manual", db).estacion;
-    recolector = new Recolector({ db, ahora: () => reloj, cliente: { timeoutMs: 1000 }, zona: () => MADRID });
+    recolector = new Recolector({ db, ahora: () => reloj, zona: () => MADRID });
   }
 
   /** Una vuelta del recolector y lo que haya dejado en marcha, con `s` segundos simulados antes. */

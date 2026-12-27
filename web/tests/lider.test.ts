@@ -60,7 +60,7 @@ function proceso(nombre: string, env: Record<string, string> = {}): Proceso {
   const recolector = new Recolector({
     db,
     ahora: () => reloj,
-    cliente: { timeoutMs: 1000, fetch: fetchEstacion },
+    cliente: { fetch: fetchEstacion },
     alertas,
     liderazgo: true,
     instancia: nombre,

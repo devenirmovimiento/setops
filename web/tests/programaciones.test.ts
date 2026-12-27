@@ -48,7 +48,7 @@ beforeEach(async () => {
   estacion = guardarEstacion(s.estacion.info(), `127.0.0.1:${s.puerto}`, "manual", db).estacion;
   cultivoId = crearCultivo(estacion.id, { nombre: "Gírgola 1", inicio: INICIO }, db).id;
   ahora = INICIO;
-  planificador = new Planificador({ db, ahora: () => ahora, timeoutMs: 1000 });
+  planificador = new Planificador({ db, ahora: () => ahora });
 });
 
 afterEach(async () => {
@@ -216,7 +216,7 @@ describe("planificador", () => {
     const antigua = programar(cultivoId, { perfil: "predefinido:melena", cuando: INICIO + DIA }, ahora, db);
     // La web estuvo apagada: el primer planificador que arranca es este, ya pasada la hora.
     ahora = INICIO + 2 * DIA + 20 * 3600;
-    const r = await new Planificador({ db, ahora: () => ahora, timeoutMs: 1000 }).vuelta();
+    const r = await new Planificador({ db, ahora: () => ahora }).vuelta();
     expect(r.fallidas).toEqual([antigua.id]);
     expect(r.aplicadas).toEqual([reciente.id]);
     expect(buscarProgramacion(antigua.id, db)!.detalle).toMatch(/no se aplica tarde/);
