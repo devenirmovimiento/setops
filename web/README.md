@@ -378,7 +378,8 @@ Cómo es la imagen (`Dockerfile`):
   Los avisos se generan al compilar con `scripts/avisos-terceros.mjs`, de los paquetes
   de producción de `package-lock.json`; `LICENSE` es una copia de la de la raíz, porque
   el contexto de la imagen es `web/`.
-- `HEALTHCHECK` contra `GET /api/salud`, que responde 200 con las migraciones aplicadas,
+- `HEALTHCHECK` contra `GET /api/salud` (con 300 s de margen al arrancar, por la siembra del
+  [modo demo](#modo-demo)), que responde 200 con las migraciones aplicadas,
   el número de estaciones, la hora de la última lectura guardada (`ultimaLectura`, Unix
   en segundos), si ese proceso es el que sondea (`recolector`) y el estado de las copias
   automáticas (`copia`: `configuradas`, `ultima` en segundos Unix, `ok` y, solo con sesión,
@@ -621,10 +622,14 @@ docker run -d --name setops-demo --restart unless-stopped -p 127.0.0.1:3000:3000
 SETOPS_DEMO=si npm start   # o con Node, tras npm run build
 ```
 
-Sin volumen: no hay nada que guardar. Arrancar lleva lo que tarde la siembra (con 60 días,
-entre 50 y 110 s medidos en un PC de escritorio, según lo ocupado que esté; la web no responde hasta que acaba),
-así que la comprobación de salud necesita margen (180 s o más; con menos días en `SETOPS_DEMO_DIAS`
-tarda en proporción). Con 60 días la base ocupa unos 60 MB en la carpeta temporal
+Sin volumen: no hay nada que guardar. Arrancar lleva lo que tarde la siembra, y la web no
+responde hasta que acaba: con 60 días, de 55 a 75 s medidos en un PC de escritorio con carga
+baja o media, y casi 180 s con la CPU saturada (usa un solo núcleo). Con menos días en
+`SETOPS_DEMO_DIAS` tarda menos, aunque no en proporción: las dos cajas de plantas llevan los
+mismos. El `HEALTHCHECK` de la imagen da 300 s de margen (`--start-period`) antes de contar
+fallos; en un servidor más lento, o con más de 60 días, súbelo con `--health-start-period` o
+con `start_period` en compose. `npm run sembrar` tarda bastante más que la demo compilada, por
+lo que añade `tsx`. Con 60 días la base ocupa unos 60 MB en la carpeta temporal
 y el proceso, con las cuatro cajas dentro, unos 150 a 200 MB de memoria. Delante, un proxy con
 HTTPS y un límite de peticiones por IP: las lecturas caras (CSV largos, gráficas de meses)
 son lo único que se puede abusar.

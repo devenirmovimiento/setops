@@ -10,6 +10,9 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
 
 ## Sin publicar
 
+- (web) **La demo ya no se da por caída mientras siembra.** Con 60 días de histórico tarda más de un minuto
+  en responder, y la comprobación de salud de la imagen Docker solo esperaba unos 20 s antes de contar
+  fallos. Ahora espera 300 s; a una web normal no la retrasa. La siembra tarda además un 13 % menos.
 - (firmware 0.43.0 y web) **«Siempre apagada» ya apaga la luz del todo.** La placa exigía al menos un
   minuto de luz al día, así que un perfil de germinación o de incubación la encendía a las 12:00. Con el
   firmware nuevo no enciende ningún minuto, y se puede marcar también en «Luz, aire y bomba» sin perder
