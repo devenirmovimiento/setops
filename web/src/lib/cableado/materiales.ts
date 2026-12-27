@@ -6,7 +6,7 @@
 // presupuesto de corriente con la fuente recomendada. Sin React: la pintan /referencia/cableado y el
 // «Armado» de cada estación, y la comprueba tests/armado.test.ts.
 
-import { PIEZAS_CARGA, PIEZAS_SENSOR, piezaConmutador } from "@/lib/componentes/catalogo";
+import { PIEZAS_CARGA, PIEZAS_SENSOR, piezaConmutador, piezaDelHueco } from "@/lib/componentes/catalogo";
 import { NOMBRES_CONMUTADOR } from "@/lib/api-estacion/composicion";
 import { nombreSalida } from "@/lib/api-estacion/tipos";
 import { CABLES, cargaDe, conPulso, conScd40, esquemaDe, montajeDe, salidasInstaladas, sondasDeSuelo, type ColorCable, type Configuracion, type Esquema, type SalidaDeCaja } from "./datos";
@@ -94,10 +94,13 @@ export function materialesDe(c: Configuracion, esquema: Esquema = esquemaDe(c)):
     uso: "Alimenta el ESP32, los sensores y las bobinas de los relés, aparte de las cargas",
   });
 
-  // Sensores: el SHT45 siempre; el SCD40, salvo en una caja declarada sin él; el flotador y las sondas que lleve.
+  // Sensores: el de temperatura y humedad siempre; el de CO₂, salvo en una caja declarada sin él (los dos, del
+  // modelo que sean); el flotador y las sondas que lleve.
   const suelo = sondasDeSuelo(c).length;
+  const clima = piezaDelHueco("sht45", c.modeloClima);
+  const co2 = piezaDelHueco("scd40", c.modeloCo2);
   for (const p of PIEZAS_SENSOR) {
-    const lleva = p.elemento === "sht45" || (p.elemento === "scd40" && conScd40(c)) || (p.elemento === "deposito" && c.flotador) || (p.elemento === "sustrato" && c.sonda) || (p.elemento === "suelo" && suelo > 0) || (p.elemento === "bandeja" && typeof c.bandeja === "number");
+    const lleva = p === clima || (p === co2 && conScd40(c)) || (p.elemento === "deposito" && c.flotador) || (p.elemento === "sustrato" && c.sonda) || (p.elemento === "suelo" && suelo > 0) || (p.elemento === "bandeja" && typeof c.bandeja === "number");
     if (!lleva) continue;
     anadir({
       clave: p.id,

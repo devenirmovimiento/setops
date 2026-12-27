@@ -40,6 +40,14 @@ export interface InfoEstacion {
   capacidades: string[];
   /** Estado de la actualización por WiFi. Falta en los firmwares anteriores al 0.3.0. */
   ota?: InfoOta;
+  /** Qué modelo hay en cada hueco del bus I²C. Solo con la capacidad `modelos_sensor`. */
+  sensores?: ModelosDeInfo;
+}
+
+/** `sensores` de `/api/info`: el de CO₂, `null` si no se ha identificado o la caja no lo lleva. */
+export interface ModelosDeInfo {
+  sht45: { modelo: string };
+  scd40: { modelo: string | null };
 }
 
 /** `ota` de `/api/info` (docs/api.md). */
@@ -213,6 +221,12 @@ export const CAPACIDADES = {
    * `POST /api/riego/desbloquear`. Los topes, en `api-estacion/riego.ts`.
    */
   riego: "riego",
+  /**
+   * Otros modelos de sensor (firmware 0.38.0): `sensores.sht45.modelo` en `/api/composicion`
+   * (SHT45, SHT31 o BME280, declarado) y el modelo de los dos sensores del bus en `/api/info` y en
+   * `/api/placa` (el SCD40 y el SCD41 se distinguen solos). Ver `api-estacion/modelos-sensor.ts`.
+   */
+  modelos_sensor: "modelos_sensor",
 } as const;
 
 /** Rango de `referencia_ppm` en `POST /api/calibracion/co2`. */
@@ -1154,6 +1168,14 @@ export interface SensorPlaca {
    * quedó sin agua.
    */
   fallos_por_tipo?: Record<TipoFalloSensor, number>;
+  /**
+   * El modelo que hay en su hueco: `sht45`, `sht31` o `bme280` en el de temperatura y humedad
+   * (el declarado) y `scd40`, `scd41` o `scd43` en el de CO₂ (`null`, sin identificar). Solo con
+   * la capacidad `modelos_sensor`.
+   */
+  modelo?: string | null;
+  /** Presión del aire, solo con un BME280; `null` sin medida buena. */
+  presion_hpa?: number | null;
 }
 
 /** Los sensores que describe siempre `GET /api/placa`. */
@@ -1212,6 +1234,8 @@ export interface SalidaComposicion {
 export interface SensoresComposicion {
   deposito: { pin: number };
   sustrato: { pin: number };
+  /** El modelo del sensor de temperatura y humedad. Solo con la capacidad `modelos_sensor`. */
+  sht45?: { modelo: string };
   /** Si la caja lleva el SCD40. Solo con la capacidad `piezas_ausentes`. */
   scd40?: { instalado: boolean };
   /** Sondas de humedad del suelo, solo con la capacidad `suelo`: `null`, la caja no la lleva. */
@@ -1262,8 +1286,14 @@ export interface CambioSalidaComposicion {
  */
 export type CambioComposicion = {
   salidas?: Record<string, CambioSalidaComposicion | null>;
-  /** `scd40.instalado`, solo con la capacidad `piezas_ausentes`; `suelo_1` y `suelo_2`, con `suelo`. */
-  sensores?: { deposito?: { pin: number }; sustrato?: { pin: number }; scd40?: { instalado: boolean }; bandeja?: { pin: number | null } } & {
+  /** `scd40.instalado`, solo con la capacidad `piezas_ausentes`; `suelo_1` y `suelo_2`, con `suelo`; `sht45.modelo`, con `modelos_sensor`. */
+  sensores?: {
+    deposito?: { pin: number };
+    sustrato?: { pin: number };
+    sht45?: { modelo: string };
+    scd40?: { instalado: boolean };
+    bandeja?: { pin: number | null };
+  } & {
     [K in IdSondaSuelo]?: { pin: number | null };
   };
   i2c?: { sda?: number; scl?: number };

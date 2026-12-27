@@ -122,7 +122,11 @@ llega, pero dañada); `fuera_de_rango`, un sensor dañado.
 
 **Qué mirar.**
 
-- El campo `mensaje` y qué sensor es: SHT45 (0x44) o SCD40 (0x62).
+- El campo `mensaje` y qué sensor es: SHT45 (0x44) o SCD40 (0x62). Con otro modelo, el mensaje lo
+  nombra con sus direcciones: SHT31 (0x44 o 0x45), BME280 (0x76 o 0x77), SCD41 (0x62).
+- Que el sensor de temperatura y humedad montado sea el declarado en «Placa y composición»,
+  «Modelo de los sensores»: con otro sale `sin_respuesta` aunque el cableado esté bien y su
+  dirección conteste en el bus. Un BMP280 no vale como BME280: no mide la humedad.
 - Alimentación a **3,3 V** desde el pin `3V3` (nunca 5 V ni un GPIO).
 - SDA en el GPIO 21 y SCL en el 22.
 - Resistencias de polarización a 3,3 V en SDA y SCL (si ninguna placa de sensor las trae,
@@ -155,7 +159,7 @@ Origen: [api.md](api.md) («`GET /api/estado`» y «Diagnóstico del bus I²C»)
 
 ## El SHT45 sale como saturado
 
-**Síntoma.** Fallo `saturado` en el SHT45; sin niebla ni calor.
+**Síntoma.** Fallo `saturado` en el SHT45 (o en el SHT31 o el BME280 que lleve la caja); sin niebla ni calor.
 
 **Causa probable.** El sensor se ha condensado: 60 s seguidos al 100 % de humedad.
 
@@ -163,7 +167,8 @@ Origen: [api.md](api.md) («`GET /api/estado`» y «Diagnóstico del bus I²C»)
 condensación» de la web.
 
 **Qué hacer.** El firmware enciende solo el calentador interno del sensor 1 s por minuto
-hasta que se recupera. Si se repite, coloca el SHT45 lejos de la niebla y protegido.
+hasta que se recupera. Solo con el SHT45: un SHT31 o un BME280 se secan solos y tardan más; sácalo
+al aire si no baja. Si se repite, coloca el SHT45 lejos de la niebla y protegido.
 
 Origen: [firmware/README.md](../firmware/README.md) («Qué hace con los sensores»),
 [hardware.md](hardware.md) («Lo que falta o hay que comprobar») y

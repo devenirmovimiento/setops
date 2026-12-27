@@ -304,7 +304,7 @@ describe("buscar", () => {
 
     it("«calibrar» da la instalación y la corrección del SHT45", () => {
       conCapacidades();
-      expect(titulos("calibrar", "ajuste", 50)).toEqual(["Instalación de Caja del sótano", "Corrección del SHT45 de Caja del sótano"]);
+      expect(titulos("calibrar", "ajuste", 50)).toEqual(["Instalación de Caja del sótano", "Corrección de temperatura y humedad de Caja del sótano"]);
       expect(grupo("calibrar sht45", "ajuste")!.resultados[0].href).toBe("/estaciones/1/composicion#correccion");
     });
 

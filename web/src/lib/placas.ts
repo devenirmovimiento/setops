@@ -9,6 +9,7 @@
 
 import { WIFI_DEBIL_DBM } from "@/lib/alertas";
 import { salidasDe } from "@/lib/api-estacion/salidas";
+import { nombreModelo } from "@/lib/api-estacion/modelos-sensor";
 import {
   CONEXIONES_SENSOR,
   IDS_SENSOR_PLACA,
@@ -84,6 +85,7 @@ const SENSORES: Record<IdSensorPlaca, { nombre: string; mide: string }> = {
 
 export interface FilaSensor {
   id: IdSensorPlaca;
+  /** En los dos del bus, su modelo si la placa lo dice (`modelos_sensor`): «SHT31», «SCD41». */
   nombre: string;
   /** Qué mide, en pocas palabras. */
   mide: string;
@@ -231,11 +233,17 @@ export function filasSensores(
     return {
       id,
       ...SENSORES[id],
+      ...(id === "sht45" || id === "scd40" ? { nombre: nombreModelo(deFicha?.modelo, id) } : {}),
+      ...(id === "sht45" && deFicha?.modelo === "bme280" ? { mide: "temperatura, humedad y presión" } : {}),
       instalado,
       detectado,
       conexion: deFicha ? textoConexion(deFicha) : null,
       serie: deFicha?.serie ?? null,
-      lectura: lectura.texto,
+      // La presión solo está en la ficha: se enseña con la lectura en vivo, no con una vieja.
+      lectura:
+        lectura.texto !== null && enVivo && fichaActual && typeof deFicha?.presion_hpa === "number"
+          ? `${lectura.texto} · ${numero(deFicha.presion_hpa, 0)} hPa`
+          : lectura.texto,
       lecturaMs,
       fallos: deFicha?.fallos ?? null,
       responde,
@@ -390,7 +398,12 @@ export function conComposicionVista(
     sensores: sensores.map((s): FilaSensor =>
       s.id === "scd40" && foto.scd40?.instalado === false
         ? { ...s, instalado: false, responde: null, estado: { texto: "no instalado", tono: "neutro" } }
-        : { ...s, conexion: s.conexion ?? conexionVista(s.id) },
+        : {
+            ...s,
+            // El modelo declarado, el último que se vio en la composición.
+            ...(s.id === "sht45" && typeof foto.sht45?.modelo === "string" ? { nombre: nombreModelo(foto.sht45.modelo, "sht45") } : {}),
+            conexion: s.conexion ?? conexionVista(s.id),
+          },
     ),
   };
 }

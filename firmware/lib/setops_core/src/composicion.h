@@ -15,7 +15,8 @@
 //
 // Desde el 0.31.0 las cuatro de siempre y el SCD40 se pueden declarar no instalados: una
 // salida no instalada no se configura ni se conmuta nunca, no cuenta como fallo y deja libre
-// su pin; sin SCD40 no hay fallo de CO2 ni lazo de CO2. El SHT45 es obligatorio. Lo que falta
+// su pin; sin SCD40 no hay fallo de CO2 ni lazo de CO2. El sensor de temperatura y humedad es
+// obligatorio, sea del modelo que sea (`modelo_clima`, desde el 0.38.0). Lo que falta
 // se guarda en `ausentes` (los atomizadores, el ventilador y `scd40`); el calentador sigue en
 // los ajustes, que un firmware anterior también obedece, y `salidas[3].instalada` es su copia.
 #pragma once
@@ -27,6 +28,7 @@
 #include <string>
 #include <vector>
 
+#include "clima.h"      // ModeloClima
 #include "consignas.h"  // DetalleError
 #include "funcion.h"
 #include "pines.h"
@@ -147,6 +149,8 @@ struct Composicion {
   int pin_scl = 22;
   // Si la caja lleva el SCD40. Sin él no se le habla, no da fallo y el lazo no mira el CO2.
   bool scd40_instalado = true;
+  // Qué sensor de temperatura y humedad lleva (clima.h). No se puede declarar ausente.
+  ModeloClima modelo_clima = ModeloClima::Sht45;
 };
 
 bool operator==(const Composicion& a, const Composicion& b);
@@ -205,7 +209,9 @@ ComposicionArranque composicion_de_arranque(bool hay_guardada, const std::string
 // tampoco los lee: regula la extracción y la luz va todo o nada, solo por su horario.
 // `sensores.suelo_1` y `suelo_2` (0.36.0) solo van si la caja lleva esa sonda, y `bandeja`
 // (0.37.0), si lleva ese flotador. Una salida de `riego` (0.37.0) invalida la composición en un
-// firmware anterior: las añadidas quedan sin configurar, en alta impedancia.
+// firmware anterior: las añadidas quedan sin configurar, en alta impedancia. `sensores.clima`
+// (0.38.0) es el modelo del sensor de temperatura y humedad y solo va si no es el SHT45; un
+// firmware anterior no lo lee, le habla como a un SHT45 y lo da por caído: nada moja ni calienta.
 std::string serializar_composicion(const Composicion& composicion);
 // Lee la de la NVS. Tolerante con lo que no conoce de nivel superior (claves de un firmware
 // posterior se ignoran) y con lo que falta (los pines que no estén, los de `fabrica`); false,
@@ -220,7 +226,8 @@ bool composicion_desde_texto(const std::string& texto, Composicion& resultado,
 // Combina un PUT /api/composicion con lo actual (docs/api.md): parcial por id de salida; una
 // salida con un id nuevo se crea (con `funcion` y `pin`), una añadida con `null` se quita; y
 // `sensores` e `i2c` cambian sus pines; `instalada` vale para cualquier salida y
-// `sensores.scd40.instalado` para el SCD40. Todo o nada: true y rellena `composicion` y
+// `sensores.scd40.instalado` para el SCD40 y `sensores.sht45.modelo` para el de temperatura y
+// humedad. Todo o nada: true y rellena `composicion` y
 // `activas_bajo` solo si no hay ningún error. Rechaza campos desconocidos, funciones que este
 // firmware aún no controla, más de MAX_SALIDAS salidas o de MAX_PWM con PWM, y lo que no pase
 // validar_composicion().

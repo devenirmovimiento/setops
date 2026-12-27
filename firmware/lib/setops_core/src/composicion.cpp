@@ -27,7 +27,11 @@ constexpr const char* CAMPO_CALIENTA = "calienta";
 constexpr const char* CAMPO_INSTALADO = "instalado";
 constexpr const char* CAMPO_AUSENTES = "ausentes";
 constexpr const char* ID_SCD40 = "scd40";
+constexpr const char* ID_SHT45 = "sht45";
 constexpr const char* ID_BANDEJA = "bandeja";
+constexpr const char* CAMPO_MODELO = "modelo";
+// En la NVS, dentro de `sensores`.
+constexpr const char* CAMPO_CLIMA = "clima";
 constexpr const char* MOTIVO_CONMUTADOR = "debe ser sin_declarar, mosfet, rele o ssr";
 constexpr const char* MOTIVO_ID =
     "debe empezar por una letra minúscula y seguir con 1 a 15 minúsculas, cifras o _, sin "
@@ -199,7 +203,8 @@ Composicion::Composicion() {
 bool operator==(const Composicion& a, const Composicion& b) {
   if (a.cuantas != b.cuantas || a.pin_deposito != b.pin_deposito ||
       a.pin_sustrato != b.pin_sustrato || a.pin_sda != b.pin_sda || a.pin_scl != b.pin_scl ||
-      a.scd40_instalado != b.scd40_instalado || a.pin_bandeja != b.pin_bandeja) {
+      a.scd40_instalado != b.scd40_instalado || a.pin_bandeja != b.pin_bandeja ||
+      a.modelo_clima != b.modelo_clima) {
     return false;
   }
   for (int i = 0; i < MAX_SONDAS_SUELO; i++) {
@@ -377,6 +382,9 @@ std::string serializar_composicion(const Composicion& composicion) {
   sensores["sda"] = composicion.pin_sda;
   sensores["scl"] = composicion.pin_scl;
   if (composicion.pin_bandeja >= 0) sensores[ID_BANDEJA] = composicion.pin_bandeja;
+  if (composicion.modelo_clima != ModeloClima::Sht45) {
+    sensores[CAMPO_CLIMA] = id_modelo_clima(composicion.modelo_clima);
+  }
   for (int i = 0; i < MAX_SONDAS_SUELO; i++) {
     if (composicion.pin_suelo[i] >= 0) sensores[IDS_SONDAS_SUELO[i]] = composicion.pin_suelo[i];
   }
@@ -483,6 +491,12 @@ bool composicion_desde_texto(const std::string& texto, Composicion& resultado,
     for (int i = 0; i < MAX_SONDAS_SUELO; i++) {
       JsonVariantConst valor = sensores[IDS_SONDAS_SUELO[i]];
       if (!valor.isNull() && !entero_json(valor, leida.pin_suelo[i])) return false;
+    }
+    JsonVariantConst clima = sensores[CAMPO_CLIMA];
+    if (!clima.isNull() &&
+        (!clima.is<const char*>() ||
+         !modelo_clima_desde_id(clima.as<const char*>(), leida.modelo_clima))) {
+      return false;
     }
   }
   JsonVariantConst ausentes = documento[CAMPO_AUSENTES];
@@ -625,6 +639,23 @@ void combinar_sensores(Composicion& c, JsonVariantConst sensores, std::vector<De
       }
       continue;
     }
+    if (nombre == ID_SHT45) {
+      // El de temperatura y humedad es obligatorio: solo se dice de qué modelo es.
+      if (!par.value().is<JsonObjectConst>()) {
+        errores.push_back({campo, "debe ser un objeto"});
+        continue;
+      }
+      for (JsonPairConst dato : par.value().as<JsonObjectConst>()) {
+        std::string ruta = campo + "." + dato.key().c_str();
+        if (std::string(dato.key().c_str()) != CAMPO_MODELO) {
+          errores.push_back({ruta, "campo desconocido"});
+        } else if (!dato.value().is<const char*>() ||
+                   !modelo_clima_desde_id(dato.value().as<const char*>(), c.modelo_clima)) {
+          errores.push_back({ruta, "debe ser sht45, sht31 o bme280"});
+        }
+      }
+      continue;
+    }
     // Las de humedad del suelo y el flotador de la bandeja no tienen ajuste: con pin, la caja lo
     // lleva; con null, no.
     const int suelo = indice_sonda_suelo(nombre);
@@ -634,7 +665,7 @@ void combinar_sensores(Composicion& c, JsonVariantConst sensores, std::vector<De
                : nombre == "sustrato" ? &c.pin_sustrato
                                       : nullptr;
     if (pin == nullptr) {
-      errores.push_back({campo, "sensor desconocido: deposito, sustrato, scd40, bandeja, suelo_1 o suelo_2"});
+      errores.push_back({campo, "sensor desconocido: deposito, sustrato, sht45, scd40, bandeja, suelo_1 o suelo_2"});
       continue;
     }
     if (!par.value().is<JsonObjectConst>()) {
@@ -779,6 +810,7 @@ void composicion_a_json(const Composicion& composicion, uint8_t activas_bajo,
   JsonObject sensores = destino[CAMPO_SENSORES].to<JsonObject>();
   sensores["deposito"].to<JsonObject>()[CAMPO_PIN] = composicion.pin_deposito;
   sensores["sustrato"].to<JsonObject>()[CAMPO_PIN] = composicion.pin_sustrato;
+  sensores[ID_SHT45].to<JsonObject>()[CAMPO_MODELO] = id_modelo_clima(composicion.modelo_clima);
   sensores[ID_SCD40].to<JsonObject>()[CAMPO_INSTALADO] = composicion.scd40_instalado;
   for (int i = 0; i < MAX_SONDAS_SUELO; i++) {
     JsonObject sonda = sensores[IDS_SONDAS_SUELO[i]].to<JsonObject>();

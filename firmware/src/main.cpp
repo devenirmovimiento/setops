@@ -293,9 +293,11 @@ setops::Instantanea instantanea() {
   foto.wifi_rssi_dbm = foto.wifi_conectada ? red::rssi_dbm() : 0;
   foto.sht45 = bus_sensores::seguimiento_sht45();
   foto.lectura_sht45 = bus_sensores::lectura_sht45();
+  foto.modelo_clima = bus_sensores::lector_clima().modelo();
   foto.correccion_sht45 = setops::correccion_sht45(ajustes);
   foto.scd40 = bus_sensores::seguimiento_scd40();
   foto.lectura_scd40 = bus_sensores::lectura_scd40();
+  foto.variante_scd4x = bus_sensores::variante_scd4x();
   foto.scd40_configurado = bus_sensores::scd40_configurado();
   foto.bus = bus_sensores::diagnostico_bus();
   const setops::Composicion& montada = salidas::composicion();
@@ -401,11 +403,16 @@ setops::FichaPlaca ficha_placa() {
 
   ficha.sht45.responde = bus_sensores::seguimiento_sht45().ok(ficha.ahora_s);
   ficha.sht45.serie = bus_sensores::serie_sht45();
+  const setops::LectorClima& clima = bus_sensores::lector_clima();
+  ficha.modelo_clima = clima.modelo();
+  ficha.sht45_direccion = clima.direccion();
+  ficha.hay_presion = ficha.sht45.responde && clima.presion_hpa(ficha.presion_hpa);
   setops::rellenar_fallos(bus_sensores::seguimiento_sht45(), ficha.sht45);
   ficha.scd40.instalado = montada.scd40_instalado;
   ficha.scd40.responde =
       ficha.scd40.instalado && bus_sensores::seguimiento_scd40().ok(ficha.ahora_s);
   ficha.scd40.serie = bus_sensores::serie_scd40();
+  ficha.variante_scd4x = bus_sensores::variante_scd4x();
   setops::rellenar_fallos(bus_sensores::seguimiento_scd40(), ficha.scd40);
   ficha.deposito.instalado = deposito.instalado();
   ficha.deposito.fallos = deposito.veces_sin_agua();
@@ -791,7 +798,8 @@ void setup() {
   entorno.ota = actualizador::info();
 
   bus_sensores::iniciar(uptime_s(), salidas::composicion().pin_sda,
-                        salidas::composicion().pin_scl, salidas::composicion().scd40_instalado);
+                        salidas::composicion().pin_scl, salidas::composicion().scd40_instalado,
+                        salidas::composicion().modelo_clima);
   if (!salidas::composicion().scd40_instalado) Serial.println("[sensores] Caja sin SCD40");
   bus_sensores::configurar_scd40(config_scd40());
   // Primer ciclo, todavía sin lecturas: empieza la renovación de aire y nada más (fuera
