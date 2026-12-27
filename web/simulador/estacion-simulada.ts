@@ -2517,8 +2517,11 @@ export class EstacionSimulada {
     if (!this.conVentiladorPwm) return false;
     const bajo = this.activoBajo.ventilador ?? false;
     // Desde el 0.34.0 se puede dejar sin PWM para dar su canal a otra salida.
-    if (this.conLuzRegulable && this.modeloEnPines.salidas.find((s) => s.id === "ventilador")?.pidePwm === false) return false;
-    return this.conComposicion ? admitePwm(this.conmutadoresEnPines.ventilador, bajo) : !bajo;
+    // Se busca solo la suya: se pregunta varias veces por segundo simulado, y montar
+    // `conmutadoresEnPines` entero era lo más caro de sembrar la demo.
+    const suya = this.modeloEnPines.salidas.find((s) => s.id === "ventilador");
+    if (this.conLuzRegulable && suya?.pidePwm === false) return false;
+    return this.conComposicion ? admitePwm(suya?.conmutador ?? "sin_declarar", bajo) : !bajo;
   }
 
   /** `true` si la salida `id` gira a la potencia regulada (va por PWM). */

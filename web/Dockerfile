@@ -115,7 +115,9 @@ USER setops
 VOLUME ["/data"]
 EXPOSE 3000
 
-HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+# El margen de arranque es para el modo demo, que no responde hasta que acaba de sembrar (README.md,
+# «Modo demo»). A una web normal no la retrasa: en cuanto una comprobación sale bien, está sana.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=300s --retries=3 \
   CMD node -e "fetch('http://127.0.0.1:'+(process.env.PORT||3000)+'/api/salud').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
 
 ENTRYPOINT ["setops-entrypoint"]
