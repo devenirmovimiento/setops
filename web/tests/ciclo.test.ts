@@ -876,7 +876,7 @@ describe("grupo ciclo de /api/funciones en el simulador y en el cliente", () => 
       sim.estacion.funciones.ciclo = { ...structuredClone(CICLO_DE_FABRICA), activo: true };
       sim.estacion.funciones.ciclo.noche.temperatura.objetivo_c = 16;
       let reloj = Date.UTC(2026, 11, 1, 10);
-      const recolector = new Recolector({ db, ahora: () => reloj, cliente: { timeoutMs: 1000 } });
+      const recolector = new Recolector({ db, ahora: () => reloj });
       const vistos: Record<string, number> = {};
       // La placa ya tiene la hora de la web. Sin mover el reloj más que unos segundos (las
       // consignas se releen por tiempo cada minuto), se le cambian las horas del ciclo para que
