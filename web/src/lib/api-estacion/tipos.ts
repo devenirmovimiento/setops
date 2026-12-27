@@ -253,6 +253,8 @@ export const CAPACIDADES = {
    * la sonda de temperatura está en el agua. Solo informan: no hay dosificación. Ver `api-estacion/agua.ts`.
    */
   ph_ec: "ph_ec",
+  /** Luz siempre apagada (firmware 0.43.0): `luz.apagada` en `/api/funciones`. */
+  luz_apagada: "luz_apagada",
 } as const;
 
 /** Rango de `referencia_ppm` en `POST /api/calibracion/co2`. */
@@ -1026,6 +1028,8 @@ export interface FuncionesEstacion {
     rampa_min?: number;
     /** Por encima de esta temperatura (20 a 35 °C) la luz se apaga. */
     corte_c?: number;
+    /** Siempre apagada: no enciende ningún minuto y el tramo se conserva. Solo con la capacidad `luz_apagada`. */
+    apagada?: boolean;
   };
   recirculacion: { periodo_s: number; duracion_s: number; con_niebla: boolean };
   rellenado: { max_s: number; pausa_s: number; rellenados_dia_max: number };

@@ -16,22 +16,38 @@ export interface TramoLuz {
 export type HorarioLuz = TramoLuz | "apagada";
 
 /**
- * Lo que se manda a la placa para «siempre apagada». Su API no tiene ese valor: el tramo más
- * corto que admite es de 1 min (docs/api.md, `luz.apagar_min`), así que la enciende ese minuto,
- * a mediodía, y la interfaz lo dice (`NOTA_LUZ_APAGADA`).
+ * El tramo que se manda a la placa para «siempre apagada». Con la capacidad `luz_apagada` va con
+ * `apagada: true` y no enciende ningún minuto. Un firmware anterior no tiene ese valor: el tramo
+ * más corto que admite es de 1 min (docs/api.md, `luz.apagar_min`), así que la enciende ese
+ * minuto, a mediodía, y la interfaz lo dice (`NOTA_LUZ_APAGADA`).
  */
 export const TRAMO_LUZ_APAGADA: TramoLuz = { encender_min: 12 * 60, apagar_min: 12 * 60 + LUZ_TRAMO_MINIMO_MIN };
 
 export const NOTA_LUZ_APAGADA = `la placa la enciende 1 min al día, a las ${textoMinuto(TRAMO_LUZ_APAGADA.encender_min)}: es lo mínimo que admite`;
 
-/** El tramo que se escribe en la placa para ese horario. */
-export function tramoDeHorario(luz: HorarioLuz): TramoLuz {
-  return luz === "apagada" ? TRAMO_LUZ_APAGADA : { encender_min: luz.encender_min, apagar_min: luz.apagar_min };
+/** A qué cajas se refiere esa nota donde no se habla de una sola. */
+export const CAJAS_SIN_LUZ_APAGADA = "las cajas con un firmware anterior al 0.43.0";
+
+/** El grupo `luz` de la placa: su tramo y, con la capacidad `luz_apagada`, si está siempre apagada. */
+export type LuzPlaca = TramoLuz & { apagada?: boolean };
+
+/**
+ * Lo que se escribe en la placa para ese horario; `conApagada`, si su firmware tiene la capacidad
+ * `luz_apagada`. El tramo mínimo va también entonces: es lo que seguiría un firmware anterior al
+ * que se volviera.
+ */
+export function luzParaPlaca(luz: HorarioLuz, conApagada: boolean): LuzPlaca {
+  const tramo = luz === "apagada" ? TRAMO_LUZ_APAGADA : { encender_min: luz.encender_min, apagar_min: luz.apagar_min };
+  return { ...tramo, ...(conApagada ? { apagada: luz === "apagada" } : {}) };
 }
 
-/** El horario que hay detrás de un tramo de la placa: el mínimo es «siempre apagada». */
-export function horarioDeTramo(t: TramoLuz): HorarioLuz {
-  return mismoHorario(t, TRAMO_LUZ_APAGADA) ? "apagada" : { encender_min: t.encender_min, apagar_min: t.apagar_min };
+/**
+ * El horario que sigue la placa. En un firmware sin `luz_apagada`, el tramo mínimo es «siempre
+ * apagada»; en uno que la tiene, es un minuto de luz como otro cualquiera.
+ */
+export function horarioDePlaca(t: LuzPlaca): HorarioLuz {
+  if (t.apagada) return "apagada";
+  return t.apagada === undefined && mismoHorario(t, TRAMO_LUZ_APAGADA) ? "apagada" : { encender_min: t.encender_min, apagar_min: t.apagar_min };
 }
 
 export function mismoHorario(a: HorarioLuz | null, b: HorarioLuz | null): boolean {

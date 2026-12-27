@@ -242,6 +242,14 @@ void aplicar(Funciones& f, JsonObjectConst cambios, bool estricto,
         }
         continue;
       }
+      if (std::strcmp(nombre_grupo, "luz") == 0 && std::strcmp(nombre, "apagada") == 0) {
+        if (valor.is<bool>()) {
+          f.luz.apagada = valor.as<bool>();
+        } else {
+          errores.push_back({ruta(nombre_grupo, nombre), "debe ser true o false"});
+        }
+        continue;
+      }
       if (std::strcmp(nombre_grupo, "ciclo") == 0 && std::strcmp(nombre, "activo") == 0) {
         if (valor.is<bool>()) {
           f.ciclo.activo = valor.as<bool>();
@@ -319,6 +327,7 @@ bool operator==(const Funciones& a, const Funciones& b) {
   }
   return a.luz.brillo_pct == b.luz.brillo_pct && a.luz.rampa_min == b.luz.rampa_min &&
          a.luz.corte_c == b.luz.corte_c && a.luz.encender_min == b.luz.encender_min && a.luz.apagar_min == b.luz.apagar_min &&
+         a.luz.apagada == b.luz.apagada &&
          a.recirculacion.periodo_s == b.recirculacion.periodo_s &&
          a.recirculacion.duracion_s == b.recirculacion.duracion_s &&
          a.recirculacion.con_niebla == b.recirculacion.con_niebla &&
@@ -357,7 +366,7 @@ int duracion_luz_min(const HorarioLuz& horario) {
 }
 
 bool luz_dentro(const HorarioLuz& horario, int minuto_del_dia) {
-  if (minuto_del_dia < 0 || minuto_del_dia >= MINUTOS_DIA) return false;
+  if (horario.apagada || minuto_del_dia < 0 || minuto_del_dia >= MINUTOS_DIA) return false;
   int desde_encender =
       ((minuto_del_dia - horario.encender_min) % MINUTOS_DIA + MINUTOS_DIA) % MINUTOS_DIA;
   return desde_encender < duracion_luz_min(horario);
@@ -474,6 +483,7 @@ void funciones_a_json(const Funciones& funciones, JsonObject destino) {
   luz["brillo_pct"] = funciones.luz.brillo_pct;
   luz["rampa_min"] = funciones.luz.rampa_min;
   luz["corte_c"] = funciones.luz.corte_c;
+  luz["apagada"] = funciones.luz.apagada;
   JsonObject recirculacion = destino["recirculacion"].to<JsonObject>();
   recirculacion["periodo_s"] = funciones.recirculacion.periodo_s;
   recirculacion["duracion_s"] = funciones.recirculacion.duracion_s;

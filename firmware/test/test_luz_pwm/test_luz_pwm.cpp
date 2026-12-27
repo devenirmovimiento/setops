@@ -145,6 +145,17 @@ void test_la_rampa_cruza_la_medianoche_y_se_acorta_si_no_cabe() {
   }
 }
 
+void test_el_lazo_no_enciende_una_luz_siempre_apagada() {
+  a_las(12 * 60);
+  espera_luz(ciclo(1), true, motivo::HORARIO, 100);
+  entradas.funciones.luz.apagada = true;
+  espera_luz(ciclo(2), false, motivo::FUERA_DE_HORARIO, 0);
+  for (int m = 0; m < MINUTOS_DIA; m++) {
+    a_las(m);
+    espera_luz(ciclo(3 + m * 60), false, motivo::FUERA_DE_HORARIO, 0);
+  }
+}
+
 void test_el_lazo_lleva_la_luz_regulada_a_su_brillo() {
   entradas.funciones.luz.brillo_pct = 60;
   entradas.funciones.luz.rampa_min = 30;
@@ -465,6 +476,7 @@ int main() {
   UNITY_BEGIN();
   RUN_TEST(test_brillo_y_rampa_dentro_del_tramo);
   RUN_TEST(test_la_rampa_cruza_la_medianoche_y_se_acorta_si_no_cabe);
+  RUN_TEST(test_el_lazo_no_enciende_una_luz_siempre_apagada);
   RUN_TEST(test_el_lazo_lleva_la_luz_regulada_a_su_brillo);
   RUN_TEST(test_una_luz_sin_pwm_va_todo_o_nada);
   RUN_TEST(test_el_corte_apaga_la_luz_con_histeresis);

@@ -85,13 +85,32 @@ describe.skipIf(!navegador)("horario de luz de un perfil", () => {
 
   it("al aplicarlo, la caja con luz recibe el horario, y «Ahora» y el cultivo lo dicen", async () => {
     expect(await aplicarEn("con-luz")).toContain("Horario de luz: luz 18 h (06:00–00:00).");
-    expect(e.estaciones["con-luz"].sim.estacion.funciones.luz).toEqual({ ...LUZ_REGULABLE_DE_FABRICA, encender_min: 360, apagar_min: 0 });
+    expect(e.estaciones["con-luz"].sim.estacion.funciones.luz).toEqual({ ...LUZ_REGULABLE_DE_FABRICA, encender_min: 360, apagar_min: 0, apagada: false });
     for (const [ruta, nombre] of [[`/estaciones/${e.estaciones["con-luz"].id}`, "ahora"], [`/cultivos/${cultivo}`, "cultivo"]]) {
       const p = await abrir(ruta, 390);
       expect(await p.locator("main").innerText()).toMatch(/luz 18 h \(06:00–00:00\)/i);
       await foto(p, nombre);
       await p.close();
     }
+  });
+
+  it("«Siempre apagada» se marca en «Luz, aire y bomba», y sin cajas de firmware anterior no hay nota de 1 min al día", async () => {
+    const { sim, id } = e.estaciones["con-luz"];
+    const p = await abrir(`/estaciones/${id}/configuracion#funciones`, 390);
+    await p.locator("#luz-apagada").check();
+    const formulario = p.locator('form[data-funcion="luz"]');
+    await foto(p, "luz-apagada-marcada");
+    await formulario.getByRole("button", { name: /Aplicar a la estación/ }).click();
+    await formulario.getByText(/luz siempre apagada/).first().waitFor();
+    expect(sim.estacion.funciones.luz).toMatchObject({ encender_min: 360, apagar_min: 0, apagada: true });
+    await foto(p, "luz-apagada");
+    // En ancho: en el móvil los predefinidos de plantas van plegados.
+    await p.setViewportSize({ width: 1280, height: 900 });
+    await p.goto(`${e.url}/perfiles?panel=nuevo-perfil`, { waitUntil: "networkidle" });
+    expect(await p.locator("main").innerText()).toContain("luz siempre apagada");
+    expect(await p.locator("body").innerText()).not.toMatch(/1 min al día/);
+    await foto(p, "perfiles-sin-nota");
+    await p.close();
   });
 
   it("una caja sin luz recibe las consignas y lo avisa", async () => {

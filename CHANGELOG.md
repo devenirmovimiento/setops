@@ -10,6 +10,11 @@ termina con lo que ocupa, tal como lo dice `pio run`: «Tamaño: N bytes de M (P
 
 ## Sin publicar
 
+- (firmware 0.43.0 y web) **«Siempre apagada» ya apaga la luz del todo.** La placa exigía al menos un
+  minuto de luz al día, así que un perfil de germinación o de incubación la encendía a las 12:00. Con el
+  firmware nuevo no enciende ningún minuto, y se puede marcar también en «Luz, aire y bomba» sin perder
+  las horas. Tras actualizar, vuelve a aplicar el perfil en las cajas que ya lo tuvieran. Con un firmware
+  anterior sigue ese minuto al día, y la web lo dice. Tamaño: 1421984 bytes de 1966080 (72,3 %).
 - (firmware 0.42.0 y web) **pH y conductividad del agua, para hidroponía.** Dos sondas opcionales, con los
   circuitos EZO de Atlas Scientific en el bus I²C: la placa las encuentra sola y, sin ellas, nada cambia ni
   da fallo. Solo informan: no hay ninguna salida que dosifique. La lectura se compensa con la sonda de

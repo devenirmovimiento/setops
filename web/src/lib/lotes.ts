@@ -25,7 +25,7 @@ import { estadoCiclo } from "./ciclo";
 import { cambiosPendientes, camposDe, diferencias, mensajeDeDetalle, valoresDesde } from "./consignas-formulario";
 import { avisoIncompatible, buscarEstacion, clienteDe, guardarClaveOta, tieneCapacidad, type Estacion } from "./estaciones";
 import { actualizacionPara, actualizarAlDisponible, firmwareDisponible, type FirmwareDisponible } from "./firmware-disponible";
-import { horarioDeTramo, mismoHorario, textoHorarioLuz } from "./horario-luz";
+import { horarioDePlaca, mismoHorario, textoHorarioLuz } from "./horario-luz";
 import { tieneLuz } from "./luz-caja";
 import { tieneRiego } from "./riego-caja";
 import type { OpcionesActualizacion } from "./ota";
@@ -152,7 +152,7 @@ export async function preverLote(orden: OrdenLote, estaciones: readonly Estacion
         if (luz && estado && !tieneLuz(estado)) {
           notas.push(`No tiene salida de luz: el horario del perfil (${textoHorarioLuz(luz)}) no se aplica.`);
         } else if (luz && vivo.funciones) {
-          const ahora = horarioDeTramo(vivo.funciones.luz);
+          const ahora = horarioDePlaca(vivo.funciones.luz);
           if (!mismoHorario(ahora, luz)) cambios.push(`Horario de luz: ${textoHorarioLuz(ahora)} → ${textoHorarioLuz(luz)}`);
         } else if (luz) {
           notas.push(`Se pone también su horario de luz (${textoHorarioLuz(luz)}), si tiene salida de luz.`);
