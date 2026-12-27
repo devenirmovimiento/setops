@@ -280,6 +280,8 @@ una estación que no existe, `404`.
       "co2_maximo_ppm": 800,
       "t_objetivo_c": 21,
       "t_banda_c": 1.5,
+      "hr_maxima_pct": null,
+      "t_maxima_c": null,
       "atomizador_a_on": 0.5,
       "atomizador_b_on": 0,
       "ventilador_on": 0,
@@ -295,6 +297,9 @@ una estación que no existe, `404`.
   de luz, `suelo_1_pct` y `suelo_2_pct`, las sondas de humedad del suelo, y `ph` y `ec_us_cm`, las del agua: `null` si la caja no lo lleva o no estaba bien); las consignas (`hr_objetivo_pct`…), las que estaban en
   uso; `*_on`, la fracción del tiempo (0–1) que estuvo encendido cada actuador, o `null`
   si no estaba instalado.
+- `hr_maxima_pct` y `t_maxima_c` son los máximos de humedad y de temperatura que ventilan:
+  `null` si la caja no tiene máximo. Se guardan también con el lazo apagado, porque siguen
+  actuando; las demás consignas de un lazo apagado van a `null`.
 - Es lo mismo que exporta el panel, sin agregar, en `exportar.csv`; para las lecturas por
   minuto de un periodo concreto, usa esa exportación desde la web.
 
