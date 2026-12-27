@@ -506,7 +506,7 @@ describe("por HTTP", () => {
 
   it("wifi-inestable: mientras no hay red la estación no contesta, y la API es la de siempre", async () => {
     sim = await arrancarSimulador({ nombre: "x", escenario: "wifi-inestable", reloj: false, semilla: 1 });
-    const cliente = new ClienteEstacion(`127.0.0.1:${sim.puerto}`, { timeoutMs: 1000 });
+    const cliente = new ClienteEstacion(`127.0.0.1:${sim.puerto}`);
     // Arranca con 120 s de historia: justo al empezar el primer rato sin red.
     expect(sim.estacion.sinRed).toBe(true);
     await expect(cliente.estado()).rejects.toThrow();

@@ -53,7 +53,7 @@ beforeEach(async () => {
   db = abrirBaseDeDatos(":memory:");
   estacionId = guardarEstacion(sim.estacion.info(), `127.0.0.1:${sim.puerto}`, "manual", db).estacion.id;
   ahora = INICIO;
-  planificador = new Planificador({ db, ahora: () => ahora, timeoutMs: 1000, zona: ZONA });
+  planificador = new Planificador({ db, ahora: () => ahora, zona: ZONA });
 });
 
 afterEach(async () => {
@@ -410,7 +410,7 @@ describe("migración 31", () => {
       siguiente: { nombre: "Choque", cuando: dia(10) },
       enEspera: [],
     });
-    const plan = new Planificador({ db: vieja, ahora: () => ahora, timeoutMs: 1000, zona: ZONA });
+    const plan = new Planificador({ db: vieja, ahora: () => ahora, zona: ZONA });
     for (const t of [dia(5) + 60, dia(10) + 60, dia(12) + 60]) {
       ahora = t;
       await plan.vuelta();

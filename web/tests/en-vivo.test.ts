@@ -345,7 +345,7 @@ describe("quién avisa", () => {
     try {
       sim.estacion.conHistorial = false;
       const estacion = guardarEstacion(sim.estacion.info(), `127.0.0.1:${sim.puerto}`, "manual", db).estacion;
-      const recolector = new Recolector({ db, cliente: { timeoutMs: 1000 } });
+      const recolector = new Recolector({ db });
       await recolector.vuelta();
       expect(recibidos).toContainEqual({ tipo: "lectura", estacion: estacion.id });
     } finally {

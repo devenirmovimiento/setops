@@ -380,7 +380,7 @@ describe("panel de una estación que pide token", () => {
     sim.estacion.claveOta = TOKEN;
 
     // El recolector sondea y refresca la identidad con el token guardado.
-    const recolector = new Recolector({ db, cliente: { timeoutMs: 1000 } });
+    const recolector = new Recolector({ db });
     await recolector.sondearEstacion(buscarEstacion(estacion.id, db)!);
 
     expect(tokenDe(estacion.id, db)).toBe(TOKEN);

@@ -1347,7 +1347,7 @@ describe("con el recolector y el simulador", () => {
         fetch: cuelga,
         timeoutMs: 300,
       });
-      const recolector = new Recolector({ db, ahora: () => reloj, cliente: { timeoutMs: 1000 }, alertas: motor });
+      const recolector = new Recolector({ db, ahora: () => reloj, alertas: motor });
       const sondeos = async (cuantos: number) => {
         for (let i = 0; i < cuantos; i++) {
           enMarcha.estacion.paso(10);

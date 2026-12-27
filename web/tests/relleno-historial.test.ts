@@ -48,7 +48,7 @@ const horas = () =>
 const eventos = (tipo: string) => listarEventos(estacion.id, {}, db).eventos.filter((e) => e.tipo === tipo);
 
 function nuevoRecolector(): Recolector {
-  return new Recolector({ db, ahora: () => reloj, cliente: { timeoutMs: 1000 } });
+  return new Recolector({ db, ahora: () => reloj });
 }
 
 /** La web en marcha: un sondeo cada 10 s durante `segundos`, con la caja avanzando a la vez. */
@@ -156,7 +156,7 @@ describe("relleno del histórico con el historial de la estación", () => {
 
     const tras = JSON.stringify(filas());
     const horasTras = JSON.stringify(horas());
-    const cliente = new ClienteEstacion(estacion.direccion, { timeoutMs: 1000 });
+    const cliente = new ClienteEstacion(estacion.direccion);
     const pedir = vi.spyOn(cliente, "historial");
     const estado = sim.estacion.estado();
     // Otra vez, y otra con el reloj un segundo corrido (el arranque se estima al segundo).
@@ -319,7 +319,7 @@ describe("relleno del histórico con el historial de la estación", () => {
     const ahora_s = () => reloj / 1000;
     expect(historicoEnCache(estacion.id, "24h", ahora_s(), "UTC")).toHaveLength(2);
 
-    const cliente = new ClienteEstacion(estacion.direccion, { timeoutMs: 1000 });
+    const cliente = new ClienteEstacion(estacion.direccion);
     const r = await rellenarConHistorial(estacion.id, cliente, {
       uptime_s: sim.estacion.estado().uptime_s,
       visto_s: ahora_s(),
@@ -334,7 +334,7 @@ describe("relleno del histórico con el historial de la estación", () => {
   it("las 24 h enteras llegan en páginas de 240", async () => {
     await webEnMarcha(nuevoRecolector(), 60);
     webApagada(20 * 3600);
-    const cliente = new ClienteEstacion(estacion.direccion, { timeoutMs: 1000 });
+    const cliente = new ClienteEstacion(estacion.direccion);
     const pedir = vi.spyOn(cliente, "historial");
     const r = await rellenarConHistorial(estacion.id, cliente, {
       uptime_s: sim.estacion.estado().uptime_s,
