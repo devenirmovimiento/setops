@@ -32,6 +32,7 @@ import {
   salidasConPwm,
   type AlcanceComposicion,
 } from "@/lib/api-estacion/composicion";
+import { AVISO_BME280, MODELOS_CLIMA, nombreModelo, textoDireccionesClima, type ModeloClima } from "@/lib/api-estacion/modelos-sensor";
 import { IDS_SONDAS_SUELO } from "@/lib/api-estacion/suelo";
 import { NOMBRES_FUNCION, nombreSalida, nombreSondaSuelo, type ComposicionEstacion, type DetalleError, type FuncionConocida } from "@/lib/api-estacion/tipos";
 import { cargasDeFuncion, piezaCarga, piezaConmutador, textoConsumo, TEXTO_PINES } from "@/lib/componentes/catalogo";
@@ -583,6 +584,42 @@ export function FormularioComposicion({
         </div>
       </fieldset>
 
+      {valores.modeloClima ? (
+        <fieldset data-modelos-sensor>
+          <legend>Modelo de los sensores</legend>
+          <div className="campos">
+            <Campo
+              etiqueta="Sensor de temperatura y humedad"
+              className={errorDe("sensores.sht45.modelo").length ? "invalido" : undefined}
+            >
+              <select
+                id="composicion-modelo-clima"
+                name="modelo_clima"
+                value={valores.modeloClima}
+                onChange={(e) => setValores((v) => ({ ...v, modeloClima: e.target.value as ModeloClima }))}
+                aria-invalid={errorDe("sensores.sht45.modelo").length > 0 || undefined}
+                aria-describedby={errorDe("sensores.sht45.modelo").length ? "composicion-errores" : "composicion-ayuda-clima"}
+              >
+                {MODELOS_CLIMA.map((m) => (
+                  <option key={m} value={m}>
+                    {nombreModelo(m, "sht45")} (I²C {textoDireccionesClima(m)})
+                  </option>
+                ))}
+              </select>
+            </Campo>
+          </div>
+          <p className="ayuda" id="composicion-ayuda-clima" data-ayuda-clima>
+            Declara el modelo que has montado: la placa no lo adivina, porque el SHT31 y el SHT45 usan la misma dirección.
+            Con otro modelo del declarado no hay lecturas, y la niebla y el calor quedan apagados.
+          </p>
+          {valores.modeloClima === "bme280" ? (
+            <Aviso tono="aviso" como="p" role="note" data-aviso-bme280>
+              {AVISO_BME280}
+            </Aviso>
+          ) : null}
+        </fieldset>
+      ) : null}
+
       {alcance.pines ? (
         <fieldset data-pines-sensores>
           <legend>Pines de los sensores</legend>
@@ -668,7 +705,7 @@ export function FormularioComposicion({
             <CampoCasilla
               etiqueta="La caja lleva sensor de CO₂ (SCD40)"
               estado={valores.scd40 !== valoresBase.scd40 ? "cambiado" : undefined}
-              ayuda="Sin marcar, la caja no mide el CO₂: no da fallo por no tenerlo, no se puede calibrar y el ventilador solo hace la renovación periódica. El sensor de temperatura y humedad (SHT45) es obligatorio."
+              ayuda="Sin marcar, la caja no mide el CO₂: no da fallo por no tenerlo, no se puede calibrar y el ventilador solo hace la renovación periódica. El sensor de temperatura y humedad es obligatorio. El SCD41 cuenta como SCD40: la placa lo identifica sola."
               extra={<input type="hidden" name="hay_scd40" value="1" />}
             >
               <input

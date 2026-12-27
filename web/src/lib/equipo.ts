@@ -1,5 +1,5 @@
 // Equipo de las cajas en el inventario (categoría «equipo», migración 40): lo que monta
-// cada estación —la placa ESP32, el SHT45 y el SCD40, el flotador y la sonda del sustrato si
+// cada estación —la placa ESP32, los dos sensores del bus (del modelo que sean), el flotador y la sonda del sustrato si
 // los lleva, y cada pieza del catálogo (src/lib/componentes/catalogo.ts) declarada en su
 // composición: conmutadores y cargas—. Sus filas en `insumos` las crea y mantiene la web, una
 // por clave de equipo (`insumos.equipo`: 'placa:esp32', 'pieza:<id del catálogo>').
@@ -19,6 +19,7 @@
 // uso.
 
 import type { DatabaseSync } from "node:sqlite";
+import { nombreModelo } from "./api-estacion/modelos-sensor";
 import { IDS_SONDAS_SUELO } from "./api-estacion/suelo";
 import type { EstadoEstacion } from "./api-estacion/tipos";
 import { piezaCatalogo, PIEZAS_SENSOR } from "./componentes/catalogo";
@@ -49,6 +50,8 @@ export function nombreEquipo(clave: string): string | null {
 export interface Opcionales {
   deposito?: boolean | null;
   sustrato?: boolean | null;
+  /** El modelo del sensor de CO₂ que ha identificado la placa (`scd40`, `scd41`…). */
+  modeloCo2?: string | null;
 }
 
 /** Los opcionales según un `/api/estado`: sin el grupo, la caja no los lleva. */
@@ -67,6 +70,18 @@ export function montadoEn(estacionId: number, db: DatabaseSync = dbCompartida())
 }
 
 /**
+ * El nombre del modelo de los dos sensores del bus según lo último que la web vio: el de
+ * temperatura y humedad, de su composición; el de CO₂, del equipo montado. Para las pantallas que
+ * no preguntan a la placa.
+ */
+export function nombresSensoresDelBus(estacionId: number, db: DatabaseSync = dbCompartida()): { sht45: string; scd40: string } {
+  const clima = fotoVista(estacionId, db)?.sht45?.modelo;
+  const montado = montadoEn(estacionId, db);
+  const co2 = PIEZAS_SENSOR.find((p) => p.elemento === "scd40" && montado.has(claveDePieza(p.id)));
+  return { sht45: nombreModelo(typeof clima === "string" ? clima : null, "sht45"), scd40: nombreModelo(co2?.id, "scd40") };
+}
+
+/**
  * Lo que monta una estación según la base: la placa, los dos sensores del bus, el flotador y
  * la sonda (con `opcionales`, o si su pieza está declarada; sin saberlo, lo apuntado antes) y
  * las piezas del catálogo de su composición (las de una salida que la placa da por no
@@ -82,7 +97,15 @@ export function montajeDe(estacionId: number, opcionales: Opcionales = {}, db: D
   for (const elemento of ["sht45", "scd40", "deposito", "sustrato"] as const) {
     const declarada = piezas.find((p) => p.elemento === elemento && p.rol === "sensor" && p.pieza !== null)?.pieza ?? null;
     const delCatalogo = PIEZAS_SENSOR.filter((p) => p.elemento === elemento).map((p) => p.id);
-    const pieza = declarada ?? delCatalogo[0];
+    // El de temperatura y humedad, el modelo de la composición; el de CO₂, el que ha identificado
+    // la placa o, sin saberlo, el último apuntado.
+    const modelo =
+      elemento === "sht45"
+        ? foto.sht45?.modelo
+        : elemento === "scd40"
+          ? (opcionales.modeloCo2 ?? delCatalogo.find((id) => antes.has(claveDePieza(id))))
+          : undefined;
+    const pieza = declarada ?? delCatalogo.find((id) => id === modelo) ?? delCatalogo[0];
     if (!pieza) continue;
     let lleva: boolean;
     if (elemento === "sht45") lleva = true;

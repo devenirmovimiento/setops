@@ -14,6 +14,7 @@
 // la tabla de pines de docs/hardware.md. Refleja su sección «Etapa de potencia y
 // alimentación»: si cambia una, cambia la otra.
 
+import { DIRECCIONES_CLIMA, nombreModelo, type ModeloClima } from "@/lib/api-estacion/modelos-sensor";
 import type { PinesSuelo } from "@/lib/api-estacion/composicion";
 import { IDS_SONDAS_SUELO, type IdSondaSuelo } from "@/lib/api-estacion/suelo";
 import { IDS_ACTUADOR, nombreSalida, type Conmutador, type FuncionConocida } from "@/lib/api-estacion/tipos";
@@ -48,7 +49,7 @@ export type NombrePin = keyof typeof GPIO;
 /** Los pines del bus y de los sensores opcionales: los que no son de una salida. */
 export type PinSensor = "PIN_I2C_SDA" | "PIN_I2C_SCL" | "PIN_NIVEL_DEPOSITO" | "PIN_SONDA_SUSTRATO";
 
-/** Direcciones I²C de los sensores (fijas de fábrica). */
+/** Direcciones I²C de los sensores de fábrica (las de los otros modelos, `DIRECCIONES_CLIMA`). */
 export const I2C = { sht45: 0x44, scd40: 0x62 } as const;
 
 export const VARIANTES = [
@@ -181,6 +182,12 @@ export interface Configuracion {
    * `piezas_ausentes`, firmware 0.31.0); si falta, la caja lo lleva. El SHT45 va siempre.
    */
   scd40?: boolean;
+  /** Modelo del sensor de temperatura y humedad (firmware 0.38.0); si falta, un SHT45. */
+  modeloClima?: ModeloClima;
+  /** Su dirección I²C, si la placa la ha dicho; si falta, la primera de su modelo. */
+  direccionClima?: number;
+  /** Modelo del sensor de CO₂ (`scd41`); si falta, un SCD40. */
+  modeloCo2?: string;
   /** GPIO de cada sonda de humedad del suelo (`null`, no la lleva). Si falta, ninguna. */
   suelo?: PinesSuelo;
   /** GPIO del flotador de la bandeja del riego (`null` o sin él, no lo lleva). */
@@ -211,6 +218,12 @@ export interface ConfiguracionFija {
   sonda: boolean;
   /** `false` en una caja declarada sin SCD40; si falta, lo lleva. */
   scd40?: boolean;
+  /** Modelo del sensor de temperatura y humedad (firmware 0.38.0); si falta, un SHT45. */
+  modeloClima?: ModeloClima;
+  /** Su dirección I²C, si la placa la ha dicho; si falta, la primera de su modelo. */
+  direccionClima?: number;
+  /** Modelo del sensor de CO₂ (`scd41`); si falta, un SCD40. */
+  modeloCo2?: string;
   /** GPIO de cada sonda de humedad del suelo; si falta, ninguna. */
   suelo?: PinesSuelo;
   /** GPIO de cada pin cuando no es el de fábrica (`GPIO`). */
@@ -328,6 +341,9 @@ export function configuracionDeFija(c: ConfiguracionFija): Configuracion {
     flotador: c.flotador,
     sonda: c.sonda,
     ...(c.scd40 === false ? { scd40: false } : {}),
+    ...(c.modeloClima ? { modeloClima: c.modeloClima } : {}),
+    ...(c.direccionClima !== undefined ? { direccionClima: c.direccionClima } : {}),
+    ...(c.modeloCo2 ? { modeloCo2: c.modeloCo2 } : {}),
     ...(c.suelo ? { suelo: c.suelo } : {}),
     ...(Object.keys(pines).length > 0 ? { pines } : {}),
   };
@@ -549,13 +565,13 @@ const NOTA_MAS: Record<string, string> = {
 
 const hex = (n: number) => `0x${n.toString(16).toUpperCase().padStart(2, "0")}`;
 
-function sensor(id: keyof typeof I2C, nombre: string): Componente {
+function sensor(id: keyof typeof I2C, nombre: string, direccion: number = I2C[id]): Componente {
   return {
     id,
     tipo: "sensor",
     nombre,
-    detalle: `I²C ${hex(I2C[id])}`,
-    i2c: I2C[id],
+    detalle: `I²C ${hex(direccion)}`,
+    i2c: direccion,
     bornes: [
       { id: "vin", rotulo: "VIN (3,3 V)" },
       { id: "gnd", rotulo: "GND" },
@@ -740,9 +756,12 @@ export function esquemaDe(entrada: Configuracion | ConfiguracionFija): Esquema {
 
   // Sensores: los dos en el mismo bus, a 3,3 V. El SCD40, solo si la caja lo lleva.
   const sensoresBus: (readonly [number, keyof typeof I2C])[] = [[1, "sht45"]];
-  componentes.push(sensor("sht45", "SHT45"));
+  const clima = configuracion.modeloClima;
+  componentes.push(
+    sensor("sht45", nombreModelo(clima, "sht45"), configuracion.direccionClima ?? Number(DIRECCIONES_CLIMA[clima ?? "sht45"][0])),
+  );
   if (conScd40(configuracion)) {
-    componentes.push(sensor("scd40", "SCD40"));
+    componentes.push(sensor("scd40", nombreModelo(configuracion.modeloCo2, "scd40")));
     sensoresBus.push([2, "scd40"]);
   }
   for (const [n, id] of sensoresBus) {

@@ -23,6 +23,7 @@ import {
   type PinesSuelo,
   type SalidaModelo,
 } from "@/lib/api-estacion/composicion";
+import { esModeloClima, type ModeloClima } from "@/lib/api-estacion/modelos-sensor";
 import { PINES_ADC1, type IdSondaSuelo } from "@/lib/api-estacion/suelo";
 import {
   CAPACIDADES,
@@ -216,6 +217,8 @@ export interface ValoresCompletos {
   suelo?: PinesSuelo;
   /** El GPIO del flotador de la bandeja del riego; `null`, no lo lleva. Sin la capacidad `riego`, falta. */
   bandeja?: number | null;
+  /** El modelo del sensor de temperatura y humedad. Sin la capacidad `modelos_sensor`, falta. */
+  modeloClima?: ModeloClima;
   nueva: ValorSalidaNueva;
   /**
    * La estación deja declarar piezas que no lleva (capacidad `piezas_ausentes`): cada una de
@@ -279,6 +282,7 @@ export function valoresCompletosDesde(c: ComposicionEstacion, piezas: readonly P
     scl: m.scl,
     ...(m.suelo ? { suelo: { ...m.suelo } } : {}),
     ...(m.bandeja !== undefined ? { bandeja: m.bandeja } : {}),
+    ...(m.modeloClima ? { modeloClima: m.modeloClima } : {}),
     nueva: { ...NUEVA_VACIA },
     ausentes: m.piezasAusentes === true,
     scd40: llevaScd40(m),
@@ -328,6 +332,7 @@ export function modeloDeValores(v: ValoresCompletos): ModeloComposicion {
     ...(v.ausentes ? { piezasAusentes: true, scd40Instalado: v.scd40 } : {}),
     ...(v.suelo ? { suelo: { ...v.suelo } } : {}),
     ...(v.bandeja !== undefined ? { bandeja: v.bandeja } : {}),
+    ...(v.modeloClima ? { modeloClima: v.modeloClima } : {}),
   };
 }
 
@@ -372,6 +377,8 @@ export function alcanceDe(
     ...(c?.sensores?.suelo_1 !== undefined ? { suelo: true } : {}),
     // Y el del flotador de la bandeja, igual.
     ...(c?.sensores?.bandeja !== undefined ? { riego: true } : {}),
+    // Y el modelo del sensor de temperatura y humedad, si es de los que esta web conoce.
+    ...(esModeloClima(c?.sensores?.sht45?.modelo) ? { modelos: true } : {}),
     // La bomba de rellenado exige el flotador: solo se comprueba si se sabe el ajuste.
     ...(depositoSensor !== undefined ? { depositoSensor } : {}),
   };
@@ -446,9 +453,10 @@ export interface FormularioCompletoLeido {
  * lo que no venga se queda como está. Por salida, `conmutador_<id>` y `bajo_<id>` (como el
  * formulario de antes) y, si vienen, `pieza_<id>`, `carga_<id>`, `modelo_<id>`, `pin_<id>`,
  * `pulso_<id>` (vacío = sin pulso), `instalada_<id>` y `quitar_<id>`; `pin_deposito`,
- * `pin_sustrato`, `pin_sda`, `pin_scl`, `pin_suelo_1`, `pin_suelo_2` y `pin_bandeja` (vacío = no la lleva); y la nueva en `nueva_id`, `nueva_funcion`,
+ * `pin_sustrato`, `pin_sda`, `pin_scl`, `pin_suelo_1`, `pin_suelo_2` y `pin_bandeja` (vacío = no la lleva);
+ * `modelo_clima`, el del sensor de temperatura y humedad; y la nueva en `nueva_id`, `nueva_funcion`,
  * `nueva_pin`, `nueva_carga`, `nueva_pieza` y `nueva_conmutador`. `null` si un conmutador no
- * es de los conocidos. `pide_pwm_<id>` y `calienta_<id>` (y `nueva_pide_pwm` y
+ * o el modelo del sensor no es de los conocidos. `pide_pwm_<id>` y `calienta_<id>` (y `nueva_pide_pwm` y
  * `nueva_calienta`) se leen solo si viene su `hay_…`.
  *
  * Una casilla sin marcar no se envía, así que `instalada_<id>` solo se lee si el formulario
@@ -460,6 +468,8 @@ export interface FormularioCompletoLeido {
 export function leerFormularioCompleto(datos: FormData, actual: ModeloComposicion): FormularioCompletoLeido | null {
   const piezas: PiezaDelFormulario[] = [];
   const salidas: SalidaModelo[] = [];
+  const modeloClima = datos.get("modelo_clima");
+  if (modeloClima !== null && !esModeloClima(modeloClima)) return null;
   for (const s of actual.salidas) {
     if (datos.get(`quitar_${s.id}`) !== null && !esIdFijo(s.id)) continue;
     const enviado = datos.has(`conmutador_${s.id}`);
@@ -525,6 +535,7 @@ export function leerFormularioCompleto(datos: FormData, actual: ModeloComposicio
       ...(actual.bandeja !== undefined
         ? { bandeja: datos.get("pin_bandeja") === "" ? null : (pinDe(datos, "pin_bandeja") ?? actual.bandeja) }
         : {}),
+      ...(actual.modeloClima ? { modeloClima: modeloClima ?? actual.modeloClima } : {}),
     },
     piezas,
   };
@@ -550,6 +561,7 @@ export function textoDetalle(d: DetalleError): string {
     "sensores.suelo_1.pin": "Sonda de humedad del suelo 1",
     "sensores.suelo_2.pin": "Sonda de humedad del suelo 2",
     "sensores.bandeja.pin": "Flotador de la bandeja del riego",
+    "sensores.sht45.modelo": "Modelo del sensor de temperatura y humedad",
     "sensores.scd40.instalado": "Sensor de CO₂ (SCD40)",
     "i2c.sda": "SDA del bus I²C",
     "i2c.scl": "SCL del bus I²C",

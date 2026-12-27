@@ -1,4 +1,4 @@
-// Lectura del SHT45, del SCD40 y del sensor de luz (BH1750) por I2C. La interpretación de las tramas y el
+// Lectura del sensor de temperatura y humedad (SHT45, SHT31 o BME280), del SCD40 (o SCD41) y del sensor de luz (BH1750) por I2C. La interpretación de las tramas y el
 // seguimiento de fallos están en lib/setops_core (sensores.h), con tests nativos.
 #pragma once
 
@@ -8,16 +8,18 @@
 
 #include "bh1750.h"
 #include "bus.h"
+#include "clima.h"
 #include "sensores.h"
 
 namespace bus_sensores {
 
 // `sda` y `scl`: los pines del bus de la composición del arranque. Con `con_scd40` a false (la
 // caja no lo lleva) no se le habla nunca: no cuenta fallos, y el bus se libera cuando falla el
-// SHT45 solo.
-void iniciar(uint32_t ahora_s, int sda, int scl, bool con_scd40 = true);
+// SHT45 solo. `modelo`: el de temperatura y humedad declarado en ella.
+void iniciar(uint32_t ahora_s, int sda, int scl, bool con_scd40 = true,
+             setops::ModeloClima modelo = setops::ModeloClima::Sht45);
 
-// Se llama en cada vuelta de loop(); lee cuando toca, sin bloquear más de ~10 ms.
+// Se llama en cada vuelta de loop(); lee cuando toca, sin bloquear más de ~20 ms.
 void atender(uint32_t ahora_ms, uint32_t ahora_s);
 
 // Altitud y autocalibración que debe tener el SCD40 (de /api/ajustes). Se puede llamar
@@ -38,9 +40,14 @@ const setops::DiagnosticoBus& diagnostico_bus();
 // Para GET /api/placa. Escanea el bus si el último escaneo tiene ya un minuto (unos 25 ms,
 // 250 como mucho) y devuelve el último. Hay que llamarlo fuera del lazo de control.
 const setops::EscaneoI2c& escanear(uint32_t ahora_s);
-// Números de serie que dan los sensores; vacíos si aún no se han podido leer.
+// Números de serie que dan los sensores; vacíos si aún no se han podido leer. De los modelos de
+// temperatura y humedad solo lo da el SHT45.
 const std::string& serie_sht45();
 const std::string& serie_scd40();
+// Qué SCD4x dice que es, y el lector del de temperatura y humedad: su modelo, la dirección en la
+// que contesta y la presión, si la mide.
+setops::VarianteScd4x variante_scd4x();
+const setops::LectorClima& lector_clima();
 
 // El sensor de luz opcional: se busca solo. Sus fallos no cuentan para liberar el bus ni
 // para el diagnóstico de las líneas, que son cosa de los sensores del lazo.

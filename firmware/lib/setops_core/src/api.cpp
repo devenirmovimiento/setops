@@ -55,6 +55,15 @@ Respuesta info(const Entorno& entorno) {
   documento["auth"] = texto_auth(entorno.token);
   JsonArray capacidades = documento["capacidades"].to<JsonArray>();
   for (const char* nombre : CAPACIDADES) capacidades.add(nombre);
+  if (entorno.instantanea) {
+    // Los de la composición con la que arrancó. El del SCD4x lo dice él: null hasta que se lee,
+    // o si la caja no lo lleva.
+    const Instantanea foto = entorno.instantanea();
+    JsonObject sensores = documento["sensores"].to<JsonObject>();
+    sensores["sht45"]["modelo"] = id_modelo_clima(foto.modelo_clima);
+    sensores["scd40"]["modelo"] =
+        foto.scd40_instalado ? id_variante_scd4x(foto.variante_scd4x) : nullptr;
+  }
   ota_a_json(entorno.ota, documento["ota"].to<JsonObject>());
   return {200, serializar(documento), ""};
 }

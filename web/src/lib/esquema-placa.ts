@@ -4,6 +4,7 @@
 // src/lib/cableado/, el estado en vivo de cada componente y las discrepancias entre lo
 // configurado y lo detectado. Sin React y sin pedir nada a la placa.
 
+import { esModeloClima } from "@/lib/api-estacion/modelos-sensor";
 import { esSondaSuelo } from "@/lib/api-estacion/suelo";
 import { esFalloDeBus, NOMBRES_ACTUADOR } from "@/lib/api-estacion/tipos";
 import {
@@ -129,8 +130,15 @@ export function configuracionDePlaca(datos: Pick<DatosPlaca, "placa" | "vivo" | 
   const suelo = { suelo_1: ficha?.sensores.suelo_1?.pin ?? null, suelo_2: ficha?.sensores.suelo_2?.pin ?? null };
   // Y el flotador de la bandeja del riego, igual.
   const bandeja = ficha?.sensores.bandeja?.pin ?? null;
+  // Y los modelos de los dos del bus, con la dirección en la que está el de temperatura y humedad.
+  const clima = ficha?.sensores.sht45;
+  const modelos = {
+    ...(esModeloClima(clima?.modelo) ? { modeloClima: clima.modelo } : {}),
+    ...(clima?.modelo && clima.direccion ? { direccionClima: Number(clima.direccion) } : {}),
+    ...(ficha?.sensores.scd40.modelo ? { modeloCo2: ficha.sensores.scd40.modelo } : {}),
+  };
   return {
-    configuracion: { salidas, porPulso, flotador: instalado("deposito"), sonda: instalado("sustrato"), ...(sinScd40 ? { scd40: false } : {}), ...(suelo.suelo_1 !== null || suelo.suelo_2 !== null ? { suelo } : {}), ...(bandeja !== null ? { bandeja } : {}), pines },
+    configuracion: { salidas, porPulso, flotador: instalado("deposito"), sonda: instalado("sustrato"), ...(sinScd40 ? { scd40: false } : {}), ...(suelo.suelo_1 !== null || suelo.suelo_2 !== null ? { suelo } : {}), ...(bandeja !== null ? { bandeja } : {}), ...modelos, pines },
     supuestos,
   };
 }

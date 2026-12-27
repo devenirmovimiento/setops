@@ -11,6 +11,7 @@
 // otro firmware).
 
 import type { DatabaseSync } from "node:sqlite";
+import { MODELO_CLIMA_DE_FABRICA, nombreModelo } from "./api-estacion/modelos-sensor";
 import { NOMBRES_CONMUTADOR, llevaScd40, type ModeloComposicion } from "./api-estacion/composicion";
 import { IDS_SONDAS_SUELO } from "./api-estacion/suelo";
 import { NOMBRES_FUNCION, nombreSalida, nombreSondaSuelo, type FuncionConocida } from "./api-estacion/tipos";
@@ -24,6 +25,8 @@ export type RolPieza = (typeof ROLES_PIEZA)[number];
 export const ELEMENTO_I2C = "i2c";
 /** El SCD40 en una foto: solo está cuando la caja se ha declarado sin él (`fotoDe`). */
 export const ELEMENTO_SCD40 = "scd40";
+/** El sensor de temperatura y humedad en una foto: solo dice su modelo si no es el de fábrica. */
+export const ELEMENTO_CLIMA = "sht45";
 
 /** Lo que la web guarda de una pieza montada. */
 export interface PiezaMontada {
@@ -146,6 +149,8 @@ export function fotoDe(modelo: ModeloComposicion | null, piezas: readonly PiezaM
     }
     // Y el flotador de la bandeja del riego.
     if (typeof modelo.bandeja === "number") foto.bandeja = { pin: modelo.bandeja };
+    // El modelo del sensor de temperatura y humedad, igual: solo si no es un SHT45.
+    if (modelo.modeloClima && modelo.modeloClima !== MODELO_CLIMA_DE_FABRICA) foto[ELEMENTO_CLIMA] = { modelo: modelo.modeloClima };
     if (!llevaScd40(modelo)) foto[ELEMENTO_SCD40] = { instalado: false };
   }
   for (const p of piezas) {
@@ -215,6 +220,7 @@ const ETIQUETAS: Record<string, string> = {
   modelo_carga: "modelo de la carga",
   modelo_conmutador: "modelo del conmutador",
   modelo_sensor: "modelo del sensor",
+  modelo: "modelo",
 };
 
 /** Un valor de una foto, para la persona. */
@@ -245,6 +251,11 @@ export function describirDiferencia(d: Diferencia): string {
   // El SCD40 solo está en la foto mientras falta: aparecer es quitarlo y desaparecer, ponerlo.
   if (d.elemento === ELEMENTO_SCD40 && d.despues?.instalado === false && !d.antes) return `${nombre}: la caja ya no lo lleva`;
   if (d.elemento === ELEMENTO_SCD40 && d.antes?.instalado === false && !d.despues) return `${nombre}: la caja vuelve a llevarlo`;
+  // El modelo del sensor de temperatura y humedad: sin él en la foto, es el de fábrica.
+  if (d.elemento === ELEMENTO_CLIMA && (d.antes?.modelo ?? null) !== (d.despues?.modelo ?? null)) {
+    const modelo = (f: FotoElemento | null) => nombreModelo(typeof f?.modelo === "string" ? f.modelo : null, "sht45");
+    return `Sensor de temperatura y humedad: ${modelo(d.antes)} → ${modelo(d.despues)}`;
+  }
   if (!d.antes && d.despues) return `${nombre}: añadida (${resumenElemento(d.despues)})`;
   if (d.antes && !d.despues) return `${nombre}: quitada`;
   const a = d.antes ?? {};

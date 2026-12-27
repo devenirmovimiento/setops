@@ -381,6 +381,14 @@ Con un sensor desenchufado, `/api/estado` sigue respondiendo `200`: ese sensor s
   ese valor y `/api/estado` lo publica, con lo medido aparte en `sensores.sht45.medido`.
   La corrección va después de decidir si la lectura vale y si el sensor está saturado
   (`corregir_sht45()` en `lib/setops_core/src/sensores.h`), así que no tapa un fallo.
+- **SHT31 o BME280 en lugar del SHT45** (capacidad `modelos_sensor`, 0.38.0; `lib/setops_core/src/clima.*`):
+  el modelo se declara en la composición y `LectorClima` le habla a cada uno por un bus abstracto
+  (`BusI2c`), con los mismos códigos de fallo. Todo lo demás (fallos seguidos, saturación,
+  corrección, lazo) no sabe qué modelo hay. Antes de medir comprueba que es el declarado: el
+  registro de estado con su CRC en el SHT31 y el identificador 0x60 en el BME280. El BME280 mide en
+  modo forzado y, como no lleva CRC, se lee dos veces. El calentador contra la condensación solo se
+  usa con el SHT45. Tests en `test_clima`, con los tres chips simulados y las salvaguardas de cada
+  uno.
 - **SCD40** (0x62): medida periódica, un dato cada 5 s. Si deja de dar datos (p. ej.
   porque perdió la alimentación un momento) se vuelve a arrancar solo. Antes de cada
   arranque de la medida, con el sensor en reposo, se le envían la altitud y el estado de
@@ -388,7 +396,9 @@ Con un sensor desenchufado, `/api/estado` sigue respondiendo `200`: ese sensor s
   si un ajuste cambia, se para, se configura y se vuelve a arrancar.
   `POST /api/calibracion/co2` hace la recalibración forzada: exige 3 minutos midiendo
   sin fallos, bloquea el bucle cerca de un segundo y deja el SCD40 sin lectura hasta su
-  siguiente medida. Comandos y tiempos, con la sección de la hoja de datos de Sensirion,
+  siguiente medida. Al arrancar, en reposo, se lee su variante (SCD40, SCD41 o SCD43), que solo se
+  enseña. Con un BME280 en la caja se le manda además la presión (`set_ambient_pressure`) cuando
+  cambia 1 hPa o más, y manda sobre la altitud. Comandos y tiempos, con la sección de la hoja de datos de Sensirion,
   en `lib/setops_core/src/sensores.h` (`setops::scd40`).
 - Todas las tramas llevan CRC y se comprueba. Una lectura con más de 30 s no vale.
 - Un fallo suelto (un CRC, un sensor que no contesta una vez) no tumba el sensor: hacen
@@ -768,8 +778,9 @@ libres. Solo informa: nada del lazo de control la mira.
 
 | Ruta | Qué hay |
 |---|---|
-| `lib/setops_core/` | Lógica pura, sin Arduino: consignas y su validación, ajustes de la instalación (`ajustes.*`), tramas de los sensores, lazo de control (`control.*`), antirrebote del sensor de nivel del depósito (`deposito.*`), filtro y ritmo de la sonda del sustrato (`sustrato.*`), conversión y ritmo del sensor de luz (`bh1750.*`), filtro, calibración y fallos de las sondas de humedad del suelo (`suelo.*`), ciclo de trabajo del ventilador (`ventilador.*`), prueba de salidas (`prueba.*`), composición de la estación y tabla de pines (`composicion.*`, `funcion.*`, `pines.*`), riego (`riego.*`), historial de lecturas (`historial.*`), registro de arranques (`arranques.*`), ficha de la placa (`placa.*`) y escaneo del bus I²C (`bus.*`), secuencia del atomizador, estado, diagnóstico (motivo del reinicio y retraso del lazo, `diagnostico.*`), la API, las reglas de la actualización por WiFi (`ota.*`) y las del formulario del portal (`portal.*`). Es lo que cubren los tests nativos |
+| `lib/setops_core/` | Lógica pura, sin Arduino: consignas y su validación, ajustes de la instalación (`ajustes.*`), tramas de los sensores, lector del sensor de temperatura y humedad en sus tres modelos (`clima.*`), lazo de control (`control.*`), antirrebote del sensor de nivel del depósito (`deposito.*`), filtro y ritmo de la sonda del sustrato (`sustrato.*`), conversión y ritmo del sensor de luz (`bh1750.*`), filtro, calibración y fallos de las sondas de humedad del suelo (`suelo.*`), ciclo de trabajo del ventilador (`ventilador.*`), prueba de salidas (`prueba.*`), composición de la estación y tabla de pines (`composicion.*`, `funcion.*`, `pines.*`), riego (`riego.*`), historial de lecturas (`historial.*`), registro de arranques (`arranques.*`), ficha de la placa (`placa.*`) y escaneo del bus I²C (`bus.*`), secuencia del atomizador, estado, diagnóstico (motivo del reinicio y retraso del lazo, `diagnostico.*`), la API, las reglas de la actualización por WiFi (`ota.*`) y las del formulario del portal (`portal.*`). Es lo que cubren los tests nativos |
 | `src/main.cpp` | Arranque y bucle principal; mide el tiempo entre ciclos del lazo, alimenta el historial, apunta cada arranque y guarda el uptime una vez por hora |
+| `lib/setops_core/src/clima.*` | El sensor de temperatura y humedad en sus tres modelos (SHT45, SHT31, BME280): comandos, identidad, conversión y presión, sobre un bus abstracto |
 | `src/bus_sensores.*` | Lectura por I²C, configuración del SCD40 y su recalibración, números de serie de los sensores y escaneo del bus para la ficha de la placa |
 | `src/salidas.*` | Pines de los actuadores según la composición, con la polaridad de cada salida, el pulso de los atomizadores y el PWM de los ventiladores (LEDC) |
 | `src/sonda_sustrato.*` | Bus de un hilo de la sonda del sustrato (OneWire y DallasTemperature): pide la conversión y la recoge sin bloquear |
@@ -782,4 +793,4 @@ libres. Solo informa: nada del lazo de control la mira.
 | `tools/tamano_firmware.py` | Al compilar, imprime el tamaño del binario y falla si pasa del 90 % de su partición (ver «Tamaño del firmware») |
 | `tools/avisos-terceros.mjs`, `licencias/` | Genera los avisos de licencias de terceros y la fuente del núcleo que van en cada Release, a partir de los paquetes con los que compila PlatformIO |
 | `include/config.h` | Versión (`SETOPS_VERSION`, igual que en `lib/setops_core/library.json`) y pines |
-| `test/` | Tests nativos (Unity): `test_consignas`, `test_sensores`, `test_control`, `test_atomizador`, `test_api`, `test_ota`, `test_diagnostico`, `test_ajustes`, `test_polaridad`, `test_portal`, `test_bus`, `test_historial`, `test_arranques`, `test_deposito`, `test_sustrato`, `test_bh1750`, `test_suelo`, `test_riego`, `test_placa`, `test_composicion`, `test_pines`, `test_salidas_extra` |
+| `test/` | Tests nativos (Unity): `test_consignas`, `test_sensores`, `test_clima`, `test_control`, `test_atomizador`, `test_api`, `test_ota`, `test_diagnostico`, `test_ajustes`, `test_polaridad`, `test_portal`, `test_bus`, `test_historial`, `test_arranques`, `test_deposito`, `test_sustrato`, `test_bh1750`, `test_suelo`, `test_riego`, `test_placa`, `test_composicion`, `test_pines`, `test_salidas_extra` |

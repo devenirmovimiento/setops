@@ -116,6 +116,31 @@ bool interpretar_serie_scd40(const uint8_t trama[9], std::string& serie) {
   return palabras_a_hex(trama, 3, serie);
 }
 
+const char* id_variante_scd4x(VarianteScd4x variante) {
+  switch (variante) {
+    case VarianteScd4x::Scd40: return "scd40";
+    case VarianteScd4x::Scd41: return "scd41";
+    case VarianteScd4x::Scd43: return "scd43";
+    case VarianteScd4x::Desconocida: break;
+  }
+  return nullptr;
+}
+
+const char* nombre_variante_scd4x(VarianteScd4x variante) {
+  if (variante == VarianteScd4x::Scd41) return "SCD41";
+  return variante == VarianteScd4x::Scd43 ? "SCD43" : "SCD40";
+}
+
+VarianteScd4x interpretar_variante_scd4x(const uint8_t trama[3]) {
+  if (!palabra_valida(trama)) return VarianteScd4x::Desconocida;
+  switch (palabra(trama) >> 12) {
+    case 0x0: return VarianteScd4x::Scd40;
+    case 0x1: return VarianteScd4x::Scd41;
+    case 0x5: return VarianteScd4x::Scd43;
+    default: return VarianteScd4x::Desconocida;
+  }
+}
+
 void codificar_escritura_scd40(uint16_t comando, uint16_t argumento,
                                uint8_t trama[TRAMA_ESCRITURA_SCD40]) {
   trama[0] = static_cast<uint8_t>(comando >> 8);
@@ -140,6 +165,21 @@ void trama_recalibracion_scd40(int referencia_ppm, uint8_t trama[TRAMA_ESCRITURA
   if (referencia_ppm < 0) referencia_ppm = 0;
   if (referencia_ppm > 0xFFFF) referencia_ppm = 0xFFFF;
   codificar_escritura_scd40(scd40::RECALIBRAR, static_cast<uint16_t>(referencia_ppm), trama);
+}
+
+void trama_presion_scd40(double presion_hpa, uint8_t trama[TRAMA_ESCRITURA_SCD40]) {
+  if (!(presion_hpa >= 700.0)) presion_hpa = 700.0;
+  if (presion_hpa > 1200.0) presion_hpa = 1200.0;
+  codificar_escritura_scd40(scd40::PRESION, static_cast<uint16_t>(std::lround(presion_hpa)), trama);
+}
+
+bool PresionScd40::pendiente(double presion_hpa) const {
+  return !hay_enviada_ || std::fabs(presion_hpa - enviada_hpa_) >= CAMBIO_HPA;
+}
+
+void PresionScd40::enviada(double presion_hpa) {
+  hay_enviada_ = true;
+  enviada_hpa_ = presion_hpa;
 }
 
 RespuestaRecalibracion interpretar_recalibracion_scd40(const uint8_t trama[3],

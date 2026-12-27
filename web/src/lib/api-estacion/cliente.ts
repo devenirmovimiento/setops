@@ -48,6 +48,7 @@ import {
   type PeticionHora,
   type InfoEstacion,
   type InfoOta,
+  type ModelosDeInfo,
   type IdActuador,
   type MuestraHistorial,
   type LecturaBh1750,
@@ -141,6 +142,12 @@ function comprobarInfo(v: unknown): InfoEstacion {
       confirmado: typeof v.ota.confirmado === "boolean" ? v.ota.confirmado : true,
     };
   }
+  // Desde el firmware 0.38.0. Solo informa: si no se entiende, como si no viniera.
+  let sensores: ModelosDeInfo | undefined;
+  if (esObjeto(v.sensores) && esObjeto(v.sensores.sht45) && typeof v.sensores.sht45.modelo === "string") {
+    const co2 = esObjeto(v.sensores.scd40) ? v.sensores.scd40.modelo : null;
+    sensores = { sht45: { modelo: v.sensores.sht45.modelo }, scd40: { modelo: typeof co2 === "string" ? co2 : null } };
+  }
   return {
     nombre: v.nombre,
     mac,
@@ -153,6 +160,7 @@ function comprobarInfo(v: unknown): InfoEstacion {
       ? v.capacidades.filter((c): c is string => typeof c === "string")
       : [],
     ...(ota ? { ota } : {}),
+    ...(sensores ? { sensores } : {}),
   };
 }
 
@@ -1016,6 +1024,9 @@ function leerSensorPlaca(s: Record<string, unknown>, ruta: string): SensorPlaca 
       TIPOS_FALLO_SENSOR.map((tipo) => [tipo, enteroNoNegativo(campo(tipos, tipo, r), `${r}${tipo}`)]),
     ) as Record<TipoFalloSensor, number>;
   }
+  // Opcionales: solo con la capacidad `modelos_sensor`, y la presión solo con un BME280.
+  if ("modelo" in s) sensor.modelo = textoONulo(s, "modelo", ruta);
+  if ("presion_hpa" in s) sensor.presion_hpa = numeroONulo(s, "presion_hpa", ruta);
   // Un sensor I²C se localiza por su dirección; cualquier otro, por su pin.
   if (sensor.conexion === "i2c") {
     sensor.direccion = direccionI2c(campo(s, "direccion", ruta), `${ruta}direccion`);
@@ -1104,6 +1115,10 @@ export function comprobarComposicion(v: unknown): ComposicionEstacion {
       composicion.sensores = {
         deposito: { pin: pin(objeto(sensores, "deposito", "sensores."), "pin", "sensores.deposito.") },
         sustrato: { pin: pin(objeto(sensores, "sustrato", "sensores."), "pin", "sensores.sustrato.") },
+        // Opcional: solo con la capacidad `modelos_sensor`.
+        ...("sht45" in sensores
+          ? { sht45: { modelo: texto(objeto(sensores, "sht45", "sensores."), "modelo", "sensores.sht45.") } }
+          : {}),
         // Opcional: solo lo mandan los firmwares con la capacidad `piezas_ausentes`.
         ...("scd40" in sensores
           ? { scd40: { instalado: booleano(objeto(sensores, "scd40", "sensores."), "instalado", "sensores.scd40.") } }

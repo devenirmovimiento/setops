@@ -5,6 +5,7 @@
 
 import { ajustesDelPanel } from "@/lib/ajustes-en-cache";
 import { leerPiezas } from "@/lib/composicion";
+import { nombresSensoresDelBus } from "@/lib/equipo";
 import type { Estacion } from "@/lib/estaciones";
 import { recolector } from "@/lib/recolector";
 import { configuracionDeEstacion, type ConfiguracionDeEstacion } from "./configurador";
@@ -19,7 +20,12 @@ export async function armadoDeEstacion(estacion: Estacion): Promise<ArmadoDeEsta
   const { conexion } = await recolector().instantanea(estacion);
   const { ajustes, error, composicion } = await ajustesDelPanel(estacion, conexion);
   return {
-    resultado: configuracionDeEstacion({ ajustes, composicion: composicion ?? null, piezas: leerPiezas(estacion.id) }),
+    resultado: configuracionDeEstacion({
+      ajustes,
+      composicion: composicion ?? null,
+      piezas: leerPiezas(estacion.id),
+      modeloCo2: nombresSensoresDelBus(estacion.id).scd40.toLowerCase(),
+    }),
     error,
   };
 }

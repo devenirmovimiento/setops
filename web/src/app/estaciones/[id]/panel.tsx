@@ -298,7 +298,7 @@ export async function PanelEstacion({ params, searchParams, pagina }: Parametros
                 <a href="#piezas">Cambiar la composición</a>
                 <a href="#esquema">Esquema</a>
                 <a href="#cambios">Cambios</a>
-                <a href="#correccion">Corregir el SHT45</a>
+                <a href="#correccion">Corregir temperatura y humedad</a>
                 <a href="#consumo">Consumo</a>
               </p>
             </>
