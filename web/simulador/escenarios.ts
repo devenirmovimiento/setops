@@ -15,6 +15,9 @@ export const ESCENARIOS = {
   "sonda-fuera-de-la-maceta": "riega por humedad con la sonda al aire: se moja la tierra, pero la sonda no lo ve y a los dos riegos queda bloqueado",
   "deshumidificador-lleno": "fuera hay más humedad que la máxima: ventilar no basta, pasa a secar con el depósito lleno y acaba avisando de que no la baja",
   "exterior-caluroso": "fuera hay 32 °C, más que la máxima: ventilar no basta y pasa a enfriar con su aparato de frío, respetando los tiempos del compresor",
+  "enriquecer-co2": "plantas con luz de 4:00 a 0:00 y un CO₂ mínimo de 900 ppm: la válvula de la botella da pulsos cuando baja",
+  "botella-vacia": "lo mismo con la botella vacía: el CO₂ no sube y a los cinco pulsos la válvula queda bloqueada",
+  "fuga-co2": "lo mismo, y a los 10 min la válvula deja de cerrar durante 5 min cada media hora: la caja pasa de 2000 ppm aunque ventile",
 } as const;
 
 export type NombreEscenario = keyof typeof ESCENARIOS;
@@ -28,6 +31,11 @@ export function esEscenario(nombre: string): nombre is NombreEscenario {
 /** Los que necesitan una caja con riego: sin otra composición, llevan bomba y sonda de suelo. */
 export function esEscenarioDeRiego(nombre: NombreEscenario | null): boolean {
   return nombre === "riego-sin-agua" || nombre === "sonda-fuera-de-la-maceta";
+}
+
+/** Los que necesitan una caja que enriquece con CO₂: sin otra composición, llevan luz y válvula. */
+export function esEscenarioDeCo2(nombre: NombreEscenario | null): boolean {
+  return nombre === "enriquecer-co2" || nombre === "botella-vacia" || nombre === "fuga-co2";
 }
 
 /**
@@ -64,6 +72,9 @@ export const PUERTA_ABIERTA: Guion = { periodo_s: 1200, tramos: [[600, 780]] };
 
 /** `cable-scl-suelto`: cuándo está suelto el cable. */
 export const CABLE_SCL_SUELTO: Guion = { periodo_s: 600, tramos: [[60, 180]] };
+
+/** `fuga-co2`: cuándo no cierra la válvula. */
+export const FUGA_CO2: Guion = { periodo_s: 1800, tramos: [[600, 900]] };
 
 function enTramo(guion: Guion, reloj_s: number): boolean {
   const fase = reloj_s % guion.periodo_s;
@@ -118,7 +129,16 @@ export function aplicarEscenario(e: EstacionSimulada, dt: number): void {
     case "deshumidificador-lleno":
       e.secadorLleno = true;
       break;
-    // `deposito-que-se-vacia` y `exterior-caluroso` no necesitan guion: van montados desde el arranque.
+    case "botella-vacia":
+      e.botellaVacia = true;
+      break;
+    case "fuga-co2": {
+      const fuga = enTramo(FUGA_CO2, reloj_s);
+      if (fuga !== e.fugaCo2) e.anotar(fuga ? "la válvula de CO₂ no cierra" : "la válvula de CO₂ vuelve a cerrar");
+      e.fugaCo2 = fuga;
+      break;
+    }
+    // `deposito-que-se-vacia`, `exterior-caluroso` y `enriquecer-co2` no necesitan guion: van montados desde el arranque.
     default:
       break;
   }

@@ -215,7 +215,7 @@ describe("EsquemaCaja con menús: cada pieza despliega su modo manual y sus prue
   const opciones = (id: string) => ({
     id,
     manual: { disponible: true as const, modo: "auto" as const, instalada: true },
-    prueba: { disponible: true as const, pega: null, enCurso: false },
+    prueba: { disponible: true as const, pega: null, enCurso: false, segundos: 5 },
   });
   const conMenus = (menus: Parameters<typeof EsquemaCaja>[0]["menus"]) =>
     renderToStaticMarkup(createElement(EsquemaCaja, { esquema: esquema(CUATRO), menus }));

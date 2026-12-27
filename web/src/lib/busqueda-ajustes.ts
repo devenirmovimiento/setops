@@ -65,8 +65,8 @@ export const AJUSTES_ESTACION: readonly AjusteEstacion[] = [
   },
   {
     seccion: "funciones",
-    detalle: "horario y brillo de la luz, recirculación, bomba de rellenado, riego, deshumidificador, frío y potencia de cada ventilador",
-    claves: "luz horario encender apagar brillo rampa amanecer atardecer corte temperatura potencia pwm recirculacion ventilador interior aire bomba rellenado llenado deposito rearmar riego regar dosis umbral maceta deshumidificador secado secar humedad alta compresor frio enfriar enfriador nevera peltier calor temperatura alta",
+    detalle: "horario y brillo de la luz, recirculación, bomba de rellenado, riego, deshumidificador, frío, CO₂ y potencia de cada ventilador",
+    claves: "luz horario encender apagar brillo rampa amanecer atardecer corte temperatura potencia pwm recirculacion ventilador interior aire bomba rellenado llenado deposito rearmar riego regar dosis umbral maceta deshumidificador secado secar humedad alta compresor frio enfriar enfriador nevera peltier calor temperatura alta co2 enriquecer plantas valvula electrovalvula botella pulso gas regulador",
   },
   {
     seccion: "plazas",

@@ -4,7 +4,8 @@
 // lanzan: devuelven el resultado con un mensaje para la persona. Quien llama ha comprobado la
 // sesión y revalida sus páginas.
 
-import { LAZOS, combinarYValidar } from "./api-estacion/consignas";
+import { MENSAJE_FALTA_ACEPTAR_CO2 } from "./api-estacion/co2";
+import { LAZOS, combinarYValidar, minimoCo2 } from "./api-estacion/consignas";
 import { ErrorEstacion } from "./api-estacion/cliente";
 import { PAUSA_MAXIMA_S, PAUSA_MINIMA_S, validarPausa } from "./api-estacion/pausa";
 import { CAPACIDADES, type Consignas, type ConsignasParciales, type DetalleError } from "./api-estacion/tipos";
@@ -37,7 +38,7 @@ function resumenCambio(cambio: ConsignasParciales, nuevas: Consignas): string {
         // «Banda de HR» → «banda de HR»; «HR objetivo» y «CO₂ máximo» se quedan como están.
         const texto = /^.[a-záéíóúñ]/.test(etiqueta) ? etiqueta[0].toLowerCase() + etiqueta.slice(1) : etiqueta;
         if (lazo) return `${texto}: ${CONMUTADORES[lazo][valor ? "encendido" : "apagado"]}`;
-        return `${texto} ${valorConUnidad(valor as number | null, unidad)}`;
+        return `${texto} ${valorConUnidad(valor as number | null, unidad, ruta)}`;
       }),
     )
     .join(", ");
@@ -49,11 +50,14 @@ function resumenCambio(cambio: ConsignasParciales, nuevas: Consignas): string {
  * reglas de docs/api.md antes de mandarlo, y la estación vuelve a validar: todo o nada. Con
  * `perfil` pone también su horario de luz, si lleva (src/lib/luz-caja.ts), y su
  * umbral de riego (src/lib/riego-caja.ts), justo antes: si la caja no los tiene o no los admite, lo dice el mensaje y las consignas se cambian igual.
+ * Empezar a enriquecer con CO₂ (un mínimo donde no lo había) exige `aceptaCo2`: que la persona haya
+ * aceptado su aviso de seguridad.
  */
 export async function aplicarConsignas(
   estacion: Estacion,
   cambio: ConsignasParciales | ((actuales: Consignas) => ConsignasParciales),
   perfil: Pick<Perfil, "id" | "nombre" | "luz" | "riego_umbral_pct"> | null = null,
+  { aceptaCo2 = false }: { aceptaCo2?: boolean } = {},
 ): Promise<ResultadoConsignas> {
   const no = (mensaje: string, detalles: DetalleError[] = []): ResultadoConsignas => ({ ok: false, mensaje, detalles });
   const incompatible = avisoIncompatible(estacion);
@@ -66,6 +70,7 @@ export async function aplicarConsignas(
     const actuales = await cliente.consignas();
     const pedido = typeof cambio === "function" ? cambio(actuales) : cambio;
     const sinCambios = Object.keys(pedido).length === 0;
+    if (!aceptaCo2 && minimoCo2(actuales) === null && minimoCo2(pedido) !== null) return no(MENSAJE_FALTA_ACEPTAR_CO2);
     const previa = combinarYValidar(actuales, pedido);
     if (!sinCambios && !previa.ok) return no("Hay consignas fuera de rango; no se ha cambiado nada.", previa.detalles);
     const plan = perfil && (await prepararLuz(estacion.id, cliente, perfil));

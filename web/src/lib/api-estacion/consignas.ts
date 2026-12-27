@@ -2,6 +2,7 @@
 // La autoridad es el firmware; esta copia la usan el simulador y la web para avisar
 // antes de enviar. Si cambian los rangos, cambian en los tres sitios a la vez.
 
+import { CO2_MARGEN_PPM, CO2_MINIMO_PPM } from "./co2";
 import type { Consignas, ConsignasParciales, DetalleError } from "./tipos";
 
 export interface Rango {
@@ -9,7 +10,7 @@ export interface Rango {
   max: number;
   paso: number;
   entero: boolean;
-  /** Admite `null`: sin ese valor (los máximos de humedad y temperatura). */
+  /** Admite `null`: sin ese valor (los máximos de humedad y temperatura, el CO₂ mínimo). */
   opcional?: boolean;
 }
 
@@ -23,6 +24,7 @@ export const RANGOS: { [G in keyof Consignas]: { [C in Exclude<keyof Consignas[G
   },
   co2: {
     maximo_ppm: { min: 400, max: 5000, paso: 1, entero: true },
+    minimo_ppm: { min: CO2_MINIMO_PPM[0], max: CO2_MINIMO_PPM[1], paso: 1, entero: true, opcional: true },
   },
   temperatura: {
     objetivo_c: { min: 5, max: 30, paso: 0.1, entero: false },
@@ -102,9 +104,21 @@ export function maximoDe(
   return (magnitud === "humedad" ? consignas?.humedad?.maxima_pct : consignas?.temperatura?.maxima_c) ?? null;
 }
 
-/** Copia de `consignas` sin los máximos, como las da un firmware anterior al 0.33.0. */
-export function sinMaximos<C extends Pick<Consignas, "humedad" | "temperatura">>(consignas: C): C {
+/** El CO₂ mínimo de unas consignas, o `null` si no se enriquece (o el firmware no lo conoce). */
+export function minimoCo2(consignas: { co2?: { minimo_ppm?: number | null } } | null | undefined): number | null {
+  return consignas?.co2?.minimo_ppm ?? null;
+}
+
+/** Copia de `consignas` sin el CO₂ mínimo: las de un firmware anterior al 0.41.0, y las de un perfil. */
+export function sinMinimoCo2<C extends Pick<Consignas, "co2">>(consignas: C): C {
   const copia = structuredClone(consignas);
+  delete copia.co2.minimo_ppm;
+  return copia;
+}
+
+/** Copia de `consignas` sin los máximos (ni el CO₂ mínimo, posterior), como las da un firmware anterior al 0.33.0. */
+export function sinMaximos<C extends Pick<Consignas, "humedad" | "temperatura" | "co2">>(consignas: C): C {
+  const copia = sinMinimoCo2(consignas);
   delete copia.humedad.maxima_pct;
   delete copia.temperatura.maxima_c;
   return copia;
@@ -132,6 +146,9 @@ export function sinLazos<C extends Pick<Consignas, Lazo>>(consignas: C): C {
  *
  * Con los máximos, igual: un grupo que no dice el suyo lo quita (`null`), y a una caja que no
  * los conoce se le deja solo el número, que rechazará.
+ *
+ * El CO₂ mínimo no lo dice ningún perfil y se queda el de la caja, salvo si el máximo que llega no le
+ * deja su margen: entonces se quita, que es dejar de enriquecer.
  */
 export function cambioParaCaja(actuales: unknown, cambio: ConsignasParciales): ConsignasParciales {
   const copia = structuredClone(cambio);
@@ -151,17 +168,21 @@ export function cambioParaCaja(actuales: unknown, cambio: ConsignasParciales): C
     if (maximos) copia.temperatura.maxima_c ??= null;
     else if (copia.temperatura.maxima_c == null) delete copia.temperatura.maxima_c;
   }
+  const minimo = minimoCo2(actuales as Partial<Consignas> | null);
+  if (minimo !== null && copia.co2?.maximo_ppm !== undefined && copia.co2.minimo_ppm === undefined && minimo + CO2_MARGEN_PPM > copia.co2.maximo_ppm) {
+    copia.co2.minimo_ppm = null;
+  }
   return copia;
 }
 
 /**
  * Valores de fábrica (gírgola, *Pleurotus*) de un firmware con la capacidad `rafagas`.
  * Ráfaga igual al tiempo máximo y reposo 0: niebla seguida, como antes de las ráfagas. Sin
- * máximos de humedad ni de temperatura.
+ * máximos de humedad ni de temperatura, y sin CO₂ mínimo.
  */
 export const CONSIGNAS_DE_FABRICA: Consignas = {
   humedad: { objetivo_pct: 90, banda_pct: 5, maxima_pct: null, rafaga_s: 120, reposo_s: 0, regular: true },
-  co2: { maximo_ppm: 800, regular: true },
+  co2: { maximo_ppm: 800, minimo_ppm: null, regular: true },
   temperatura: { objetivo_c: 21, banda_c: 1.5, maxima_c: null, regular: true },
   renovacion: { periodo_s: 900, duracion_s: 60, regular: true },
   tiempos_maximos: { atomizadores_s: 120, ventilador_s: 900, calentador_s: 600, pausa_s: 300 },
@@ -275,6 +296,10 @@ export function combinarYValidar(actuales: Consignas, cambio: unknown): Resultad
       motivo: `debe ser como mínimo objetivo_pct + banda_pct + ${HOLGURA_MAXIMO_HUMEDAD_PCT} (${minimaHr})`,
     });
   }
+  const minimo = minimoCo2(c);
+  if (minimo !== null && minimo + CO2_MARGEN_PPM > c.co2.maximo_ppm) {
+    detalles.push({ campo: "co2.minimo_ppm", motivo: `debe quedar al menos ${CO2_MARGEN_PPM} ppm por debajo de maximo_ppm (${c.co2.maximo_ppm})` });
+  }
   const reposo = c.humedad.reposo_s;
   if (reposo !== undefined && reposo >= c.tiempos_maximos.pausa_s) {
     detalles.push({
@@ -310,7 +335,7 @@ export function combinarYValidar(actuales: Consignas, cambio: unknown): Resultad
 
 /**
  * Lo que de un cambio de consignas es de la caja y no de un tramo del ciclo día y noche: los
- * tiempos máximos y las ráfagas, que no forman parte de ningún perfil. Con el ciclo en la placa
+ * tiempos máximos, las ráfagas y el CO₂ mínimo, que no forman parte de ningún perfil. Con el ciclo en la placa
  * (capacidad `ciclo`) se escriben en las consignas de día y en las de noche a la vez.
  */
 export function parteDeLaCaja(cambio: ConsignasParciales): ConsignasParciales {
@@ -322,6 +347,7 @@ export function parteDeLaCaja(cambio: ConsignasParciales): ConsignasParciales {
   if (cambio.humedad?.rafaga_s !== undefined) rafagas.rafaga_s = cambio.humedad.rafaga_s;
   if (cambio.humedad?.reposo_s !== undefined) rafagas.reposo_s = cambio.humedad.reposo_s;
   if (Object.keys(rafagas).length > 0) parte.humedad = rafagas;
+  if (cambio.co2?.minimo_ppm !== undefined) parte.co2 = { minimo_ppm: cambio.co2.minimo_ppm };
   return parte;
 }
 

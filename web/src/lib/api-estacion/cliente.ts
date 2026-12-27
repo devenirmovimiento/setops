@@ -44,8 +44,10 @@ import {
   type HistorialEstacion,
   type HoraPlaca,
   type EstadoRellenado,
+  type EstadoCo2,
   type EstadoRiego,
   type NivelBandeja,
+  type ParamCo2,
   type ParamFrio,
   type ParamRiego,
   type ParamSecado,
@@ -379,6 +381,23 @@ function leerRiego(r: Record<string, unknown>, ruta: string): EstadoRiego {
   };
 }
 
+function leerCo2(c: Record<string, unknown>, ruta: string): EstadoCo2 {
+  const causa = campo(c, "causa", ruta);
+  if (causa !== null && typeof causa !== "string") throw new CampoInvalido(`${ruta}causa no es un texto ni null`);
+  return {
+    estado: texto(c, "estado", ruta),
+    causa,
+    abierta_s: numero(c, "abierta_s", ruta),
+    segundos_hoy: numero(c, "segundos_hoy", ruta),
+    max_dia_s: numero(c, "max_dia_s", ruta),
+    tope_diario: booleano(c, "tope_diario", ruta),
+    litros_hoy: numeroONulo(c, "litros_hoy", ruta),
+    espera_s: numero(c, "espera_s", ruta),
+    pulsos_sin_subida: numero(c, "pulsos_sin_subida", ruta),
+    peligro: booleano(c, "peligro", ruta),
+  };
+}
+
 /** Valida `/api/estado` y devuelve solo los campos que conoce la web, con sus tipos. */
 export function comprobarEstado(v: unknown): EstadoEstacion {
   return validar("/api/estado", () => {
@@ -514,6 +533,8 @@ export function comprobarEstado(v: unknown): EstadoEstacion {
     const rellenado = "rellenado" in v && v.rellenado !== null ? leerRellenado(objeto(v, "rellenado"), "rellenado.") : undefined;
     // Opcional: solo con la capacidad `riego` y una salida de riego montada.
     const riego = "riego" in v && v.riego !== null ? leerRiego(objeto(v, "riego"), "riego.") : undefined;
+    // Opcional: solo con la capacidad `co2` y su válvula montada.
+    const co2 = "co2" in v && v.co2 !== null ? leerCo2(objeto(v, "co2"), "co2.") : undefined;
     // Opcional: solo lo mandan los firmwares con la capacidad `manual`.
     const manual = "manual" in v && v.manual !== null ? leerManual(objeto(v, "manual"), "manual.") : undefined;
     // Opcional: solo lo mandan los firmwares con la capacidad `autoajuste_rafaga`.
@@ -581,6 +602,7 @@ export function comprobarEstado(v: unknown): EstadoEstacion {
       ...(hora ? { hora } : {}),
       ...(rellenado ? { rellenado } : {}),
       ...(riego ? { riego } : {}),
+      ...(co2 ? { co2 } : {}),
       ...(manual ? { manual } : {}),
       ...(autoajuste ? { autoajuste } : {}),
       ...(ciclo ? { ciclo } : {}),
@@ -620,6 +642,14 @@ export function comprobarRiego(v: unknown): EstadoRiego {
   });
 }
 
+/** Valida la respuesta de `POST /api/co2/desbloquear`. */
+export function comprobarCo2(v: unknown): EstadoCo2 {
+  return validar("/api/co2/desbloquear", () => {
+    if (!esObjeto(v)) throw new CampoInvalido("no es un objeto");
+    return leerCo2(v, "");
+  });
+}
+
 /** El grupo `riego` de `/api/funciones`. */
 function leerParamRiego(r: Record<string, unknown>): ParamRiego {
   const modo = MODOS_RIEGO.find((m) => m === r.modo);
@@ -649,6 +679,15 @@ function leerParamFrio(f: Record<string, unknown>): ParamFrio {
   const orden = texto(f, "orden", "frio.");
   if (!esOrdenFrio(orden)) throw new CampoInvalido("frio.orden no es ventilar_primero, solo_enfriar ni a_la_vez");
   return { orden, max_s: numero(f, "max_s", "frio."), pausa_s: numero(f, "pausa_s", "frio.") };
+}
+
+function leerParamCo2(c: Record<string, unknown>): ParamCo2 {
+  return {
+    pulso_s: numero(c, "pulso_s", "co2."),
+    pausa_s: numero(c, "pausa_s", "co2."),
+    max_dia_s: numero(c, "max_dia_s", "co2."),
+    caudal_l_h: numero(c, "caudal_l_h", "co2."),
+  };
 }
 
 /** Valida `GET /api/funciones` (y la respuesta del `PUT`); ignora grupos y campos que no conoce. */
@@ -707,6 +746,7 @@ export function comprobarFunciones(v: unknown): FuncionesEstacion {
       // Y `secado`, con la suya.
       ...("secado" in v && v.secado !== null ? { secado: leerParamSecado(objeto(v, "secado")) } : {}),
       ...("frio" in v && v.frio !== null ? { frio: leerParamFrio(objeto(v, "frio")) } : {}),
+      ...("co2" in v && v.co2 !== null ? { co2: leerParamCo2(objeto(v, "co2")) } : {}),
       ...(ciclo ? { ciclo } : {}),
       ...(potencias ? { potencias } : {}),
     };
@@ -736,7 +776,12 @@ function leerConsignas(v: Record<string, unknown>, ruta = ""): Consignas {
       ...("reposo_s" in h ? { reposo_s: numero(h, "reposo_s", `${ruta}humedad.`) } : {}),
       ...regular(h, "humedad"),
     },
-    co2: { maximo_ppm: numero(c, "maximo_ppm", `${ruta}co2.`), ...regular(c, "co2") },
+    co2: {
+      maximo_ppm: numero(c, "maximo_ppm", `${ruta}co2.`),
+      // Opcional: solo con la capacidad `co2` (`null`: sin enriquecer).
+      ...("minimo_ppm" in c ? { minimo_ppm: maximo(c, "minimo_ppm", "co2") } : {}),
+      ...regular(c, "co2"),
+    },
     temperatura: {
       objetivo_c: numero(t, "objetivo_c", `${ruta}temperatura.`),
       banda_c: numero(t, "banda_c", `${ruta}temperatura.`),
@@ -1684,6 +1729,18 @@ export class ClienteEstacion {
       throw new ErrorEstacion("api_incompatible", `No se le envían cambios: ${motivoIncompatible(this.versionApi!)}`);
     }
     return comprobarRiego(await this.peticion("POST", "/api/riego/desbloquear", {}, clave));
+  }
+
+  /**
+   * `POST /api/co2/desbloquear` (capacidad `co2`): quita el bloqueo de la válvula de CO₂. Pide siempre
+   * la contraseña de actualización (`clave`); falla con `co2_protegido` (403) si la estación no tiene
+   * ninguna y con `sin_co2` (409) si la caja no tiene la válvula montada.
+   */
+  async desbloquearCo2(clave: string): Promise<EstadoCo2> {
+    if (!apiCompatible(this.versionApi)) {
+      throw new ErrorEstacion("api_incompatible", `No se le envían cambios: ${motivoIncompatible(this.versionApi!)}`);
+    }
+    return comprobarCo2(await this.peticion("POST", "/api/co2/desbloquear", {}, clave));
   }
 
   /**

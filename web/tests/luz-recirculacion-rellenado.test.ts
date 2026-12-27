@@ -21,6 +21,7 @@ import {
   textoMinuto,
   validarFunciones,
 } from "@/lib/api-estacion/funciones";
+import { CO2_DE_FABRICA } from "@/lib/api-estacion/co2";
 import { FRIO_DE_FABRICA } from "@/lib/api-estacion/frio";
 import { horaDeLaWeb } from "@/lib/api-estacion/hora";
 import { RIEGO_DE_FABRICA } from "@/lib/api-estacion/riego";
@@ -280,6 +281,7 @@ describe("por HTTP", () => {
       riego: RIEGO_DE_FABRICA,
       secado: SECADO_DE_FABRICA,
       frio: FRIO_DE_FABRICA,
+      co2: CO2_DE_FABRICA,
     });
     const nuevas = await cliente.cambiarFunciones({ luz: { encender_min: 420 }, rellenado: { max_s: 20 } });
     expect(nuevas.luz.encender_min).toBe(420);

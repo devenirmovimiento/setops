@@ -7,15 +7,16 @@ import Link from "@/app/componentes/enlace";
 import { configuracionAlertas } from "@/lib/alertas";
 import { nombreReglaCallada } from "@/lib/alertas-calladas";
 import { regula } from "@/lib/api-estacion/consignas";
+import { textoEstadoCo2 } from "@/lib/api-estacion/co2";
 import { textoEstadoRiego } from "@/lib/api-estacion/riego";
-import { CAPACIDADES, ORIGEN_BANDEJA, ORIGEN_DEPOSITO, ORIGEN_RELLENADO, ORIGEN_RIEGO, bandejaConAgua, bombaBloqueada, riegoBloqueado } from "@/lib/api-estacion/tipos";
+import { CAPACIDADES, MOTIVO_LECTURA_DUDOSA, ORIGEN_BANDEJA, ORIGEN_DEPOSITO, ORIGEN_RELLENADO, ORIGEN_RIEGO, bandejaConAgua, bombaBloqueada, co2Bloqueado, riegoBloqueado } from "@/lib/api-estacion/tipos";
 import { diasTranscurridos } from "@/lib/cultivos";
 import { duracion } from "@/lib/duracion";
 import { formatearFecha } from "@/lib/fechas";
 import { nombresSensoresDelBus } from "@/lib/equipo";
 import { esquemaDeEstado, type EsquemaCaja as DatosEsquemaCaja } from "@/lib/esquema-caja";
 import { tieneCapacidad } from "@/lib/estaciones";
-import { contextoDe, rafagaDeAjustes, ventiladorCitaRenovacion, type RafagaNiebla } from "@/lib/explicacion";
+import { contextoDe, explicarActuador, rafagaDeAjustes, ventiladorCitaRenovacion, type RafagaNiebla } from "@/lib/explicacion";
 import { ajustesDelPanel } from "@/lib/ajustes-en-cache";
 import { historicoEnCache } from "@/lib/historico";
 import { enlaceNuevoCultivo } from "@/lib/secciones-cultivo";
@@ -164,6 +165,27 @@ export function AccionesCaja({ ctx, esquema }: { ctx: ContextoPanel; esquema: Da
       enlace: bloqueado
         ? { href: enlaceCon(rutaSeccion(estacion.id, "riego"), {}, "riego"), texto: "Quitar el bloqueo" }
         : { href: enlaceCon(rutaSeccion(estacion.id, "funciones"), {}, "funciones"), texto: "Cambiar cuándo y cuánto riega" },
+    });
+  }
+  // La válvula de CO₂: qué hace, el gas de hoy y por qué no dosifica, si no puede.
+  const valvula = estado?.co2;
+  if (valvula && estado) {
+    const bloqueada = co2Bloqueado(estado);
+    const [idValvula, actuador] = Object.entries(estado.actuadores).find(([, a]) => a.funcion === "co2" && a.instalado) ?? [];
+    const sinMedida = actuador?.motivo === "fallo_sensor" || actuador?.motivo === MOTIVO_LECTURA_DUDOSA;
+    // Cerrada por algo que `textoEstadoCo2` no dice (la luz, la ventilación, el sensor…): su frase entera.
+    const conMotivo = !bloqueada && actuador !== undefined && !actuador.encendido && !["en_consigna", "reposo", "tope_diario"].includes(actuador.motivo);
+    filas.push({
+      clave: "co2",
+      titulo: "CO₂",
+      tono: valvula.peligro || bloqueada ? "peligro" : sinMedida || valvula.tope_diario ? "aviso" : undefined,
+      arriba: saleArriba(ctx, idValvula ?? "", valvula.peligro ? "co2_peligroso" : bloqueada ? "co2_bloqueado" : valvula.tope_diario ? "co2_tope" : undefined),
+      estado: valvula.peligro
+        ? "Demasiado CO₂ en la caja: ventila la habitación y cierra la botella."
+        : conMotivo
+          ? `${explicarActuador(idValvula!, actuador, contextoDe(estado, vivo.consignas, vivo.funciones)).frase}.`
+          : textoEstadoCo2(valvula),
+      enlace: { href: enlaceCon(rutaSeccion(estacion.id, "co2"), {}, "co2"), texto: bloqueada ? "Quitar el bloqueo" : "Ver el gas gastado y los pulsos" },
     });
   }
   // Lo que está a mano no vuelve solo a automático: que se vea junto al dibujo de la caja.

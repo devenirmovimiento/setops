@@ -234,7 +234,7 @@ describe("formulario de consignas", () => {
     const r = await cambiarConsignas(null, datos(estacion, antes, { "co2.no_regular": "si", "humedad.objetivo_pct": "50" }));
     expect(r).toMatchObject({ ok: true, mensaje: "Consignas guardadas en «caja1»: HR objetivo 50 %, CO₂: sin límite." });
     const apagadas = await cliente.consignas();
-    expect(apagadas.co2).toEqual({ maximo_ppm: 800, regular: false });
+    expect(apagadas.co2).toEqual({ maximo_ppm: 800, minimo_ppm: null, regular: false });
     expect(apagadas.humedad).toMatchObject({ objetivo_pct: 50, regular: true });
     expect(await cambiarConsignas(null, datos(estacion, apagadas, { "co2.no_regular": "" }))).toMatchObject({ ok: true });
     expect((await cliente.consignas()).co2.regular).toBe(true);

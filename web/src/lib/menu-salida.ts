@@ -6,10 +6,13 @@
 // páginas y los tests.
 
 import { FRIO_SUELO_C } from "./api-estacion/frio";
+import { CO2_TECHO_PPM } from "./api-estacion/co2";
+import { segundosDeEncender } from "./api-estacion/prueba";
 import { MANUAL_DE_ARRANQUE } from "./api-estacion/manual";
 import {
   apiCompatible,
   bandejaConAgua,
+  co2Bloqueado,
   esIdFijo,
   motivoIncompatible,
   riegoBloqueado,
@@ -45,13 +48,15 @@ export interface OpcionesSalida {
   prueba: Disponible<{
     pega: string | null;
     enCurso: boolean;
-    /** Solo «Encender 5 s»: un deshumidificador o un aparato de frío no se parpadea, un compresor descansa 3 min entre dos encendidos. */
+    /** Solo «Encender 5 s»: un deshumidificador o un aparato de frío no se parpadea, un compresor descansa 3 min entre dos encendidos; ni la válvula de CO₂, por su pausa entre pulsos. */
     sinParpadeo?: boolean;
+    /** Lo que dura «Encender» en esta salida: 5 s, o 2 en la válvula de CO₂. */
+    segundos: number;
   }> | null;
 }
 
 type EstacionMenu = Pick<Estacion, "id" | "capacidades" | "version_api">;
-type EstadoMenu = Pick<EstadoEstacion, "actuadores" | "pausa" | "prueba" | "fuera_de_servicio" | "rellenado" | "riego" | "sensores" | "manual">;
+type EstadoMenu = Pick<EstadoEstacion, "actuadores" | "pausa" | "prueba" | "fuera_de_servicio" | "rellenado" | "riego" | "co2" | "control" | "sensores" | "manual">;
 
 /**
  * Por qué no se puede probar ahora esa salida, o `null` si se puede. Solo lo que dura minutos:
@@ -81,6 +86,12 @@ export function impedimentoPrueba(estado: EstadoMenu, id: string, fueraPermitida
   if (a.funcion === "frio") {
     if (Object.entries(estado.actuadores).some(([otro, x]) => clase(otro, x.funcion) === "calentador" && x.encendido)) return "hay un calentador encendido";
     if (a.motivo === MOTIVO_TEMPERATURA_MINIMA) return `la caja está a ${FRIO_SUELO_C} °C o menos`;
+  }
+  if (a.funcion === "co2") {
+    if (co2Bloqueado(estado)) return "válvula bloqueada: revísala en Mantenimiento";
+    if ((estado.control.co2_ppm ?? 0) >= CO2_TECHO_PPM) return `la caja pasa de ${CO2_TECHO_PPM} ppm de CO₂: ventila antes`;
+    if (Object.entries(estado.actuadores).some(([otro, x]) => clase(otro, x.funcion) === "ventilador" && x.encendido)) return "se está extrayendo aire";
+    if (estado.co2?.tope_diario) return "tope de CO₂ de hoy alcanzado";
   }
   if (a.bloqueo_restante_s > 0) return `en pausa de seguridad ${duracion(a.bloqueo_restante_s)}`;
   return null;
@@ -128,7 +139,8 @@ export function opcionesSalida(
           disponible: true,
           pega: impedimentoPrueba(estado!, id, tieneCapacidad(estacion, CAPACIDADES.prueba_fuera_de_servicio)),
           enCurso: estado!.prueba?.activa === true && estado!.prueba.actuador === id,
-          ...(a?.funcion === "secado" || a?.funcion === "frio" ? { sinParpadeo: true } : {}),
+          segundos: segundosDeEncender(id, a?.funcion),
+          ...(a?.funcion === "secado" || a?.funcion === "frio" || a?.funcion === "co2" ? { sinParpadeo: true } : {}),
         };
   }
 

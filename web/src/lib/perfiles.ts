@@ -8,7 +8,7 @@
 // Y el umbral de humedad del suelo con el que riega (src/lib/umbral-riego.ts); sin él, no toca el riego.
 
 import type { DatabaseSync } from "node:sqlite";
-import { CONSIGNAS_DE_FABRICA, LAZOS, RANGOS, combinarYValidar, regula, sinLazos, sinRafagas } from "./api-estacion/consignas";
+import { CONSIGNAS_DE_FABRICA, LAZOS, RANGOS, combinarYValidar, regula, sinLazos, sinMinimoCo2, sinRafagas } from "./api-estacion/consignas";
 import type { DetalleError } from "./api-estacion/tipos";
 import { GRUPOS_PERFIL, type ConsignasPerfil } from "./consignas-formulario";
 import { db as dbCompartida } from "./db";
@@ -459,7 +459,8 @@ export function validarPerfil(
   consignas: unknown,
 ): { ok: true; consignas: ConsignasPerfil } | { ok: false; detalles: DetalleError[] } {
   // Un perfil no guarda la ráfaga ni el reposo de la niebla: si vienen (el formulario de
-  // una estación que los tiene), se dejan fuera sin más.
+  // una estación que los tiene), se dejan fuera sin más. Tampoco el CO₂ mínimo: un perfil (o una
+  // receta que llega de fuera) no puede hacer que una caja abra una botella.
   if (typeof consignas === "object" && consignas !== null && "humedad" in consignas) {
     const humedad = (consignas as { humedad: unknown }).humedad;
     if (typeof humedad === "object" && humedad !== null && !Array.isArray(humedad)) {
@@ -469,7 +470,15 @@ export function validarPerfil(
       consignas = { ...consignas, humedad: resto };
     }
   }
-  const base = sinRafagas(CONSIGNAS_DE_FABRICA);
+  if (typeof consignas === "object" && consignas !== null && "co2" in consignas) {
+    const co2 = (consignas as { co2: unknown }).co2;
+    if (typeof co2 === "object" && co2 !== null && !Array.isArray(co2)) {
+      const resto: Record<string, unknown> = { ...co2 };
+      delete resto.minimo_ppm;
+      consignas = { ...consignas, co2: resto };
+    }
+  }
+  const base = sinMinimoCo2(sinRafagas(CONSIGNAS_DE_FABRICA));
   base.tiempos_maximos.ventilador_s = RANGOS.tiempos_maximos.ventilador_s.max;
   const detalles: DetalleError[] = [];
   if (typeof consignas === "object" && consignas !== null) {

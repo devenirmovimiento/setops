@@ -5,6 +5,7 @@
 // preguntarle, si una salida admite PWM. Si cambia una regla, cambia en los tres sitios.
 
 import { VENTILADOR_POTENCIA_MAXIMA_PCT } from "./ajustes";
+import { PRUEBA_MAXIMA_CO2_S } from "./co2";
 import { esAparatoFrio, type AparatoFrio } from "./frio";
 import { MODELO_CLIMA_DE_FABRICA, MOTIVO_MODELO_CLIMA, esModeloClima, type ModeloClima } from "./modelos-sensor";
 import { IDS_SONDAS_SUELO, PINES_ADC1, esSondaSuelo, type IdSondaSuelo } from "./suelo";
@@ -285,9 +286,10 @@ export function funcionesDisponibles(
 
 /**
  * Segundos que admite una prueba de una salida de esa función (`prueba_maxima_funcion_s`): una
- * luz declarada como que `calienta`, los de lo que calienta.
+ * luz declarada como que `calienta`, los de lo que calienta; la válvula de CO₂, 2.
  */
 export function pruebaMaximaFuncion_s(funcion: FuncionSalida | null, calienta = false): number {
+  if (funcion === "co2") return PRUEBA_MAXIMA_CO2_S;
   return funcion === "extraccion" || funcion === "recirculacion" || (funcion === "luz" && !calienta) ? 10 : 5;
 }
 
@@ -587,6 +589,15 @@ export function validarModelo(m: ModeloComposicion, funciones: readonly string[]
     if (i >= IDS_ACTUADOR.length && s.funcion === "frio" && m.salidas.slice(IDS_ACTUADOR.length, i).some((o) => o.funcion === "frio")) {
       errores.push({ campo: `${campo}.funcion`, motivo: "como mucho una salida de frio" });
     }
+    // Una sola válvula de CO₂, y nunca sin extracción: es lo que baja el CO₂ si se pasa.
+    if (i >= IDS_ACTUADOR.length && s.funcion === "co2") {
+      if (m.salidas.slice(IDS_ACTUADOR.length, i).some((o) => o.funcion === "co2")) {
+        errores.push({ campo: `${campo}.funcion`, motivo: "como mucho una salida de co2" });
+      }
+      if (s.instalada && !m.salidas.some((o) => o.funcion === "extraccion" && o.instalada)) {
+        errores.push({ campo: `${campo}.funcion`, motivo: MOTIVO_CO2_SIN_EXTRACCION });
+      }
+    }
   });
   errores.push(...validarUsosPin(usosPin(m)));
   return errores;
@@ -620,6 +631,9 @@ export interface AlcanceComposicion {
   /** Capacidad `modelos_sensor`: `sensores.sht45.modelo`. */
   modelos?: boolean;
 }
+
+/** Motivo del firmware para una válvula de CO₂ en una caja sin ventilador de extracción. */
+export const MOTIVO_CO2_SIN_EXTRACCION = "una salida de co2 necesita un ventilador de extracción instalado";
 
 /** Motivo del firmware para una bomba de rellenado sin el flotador del depósito. */
 export const MOTIVO_RELLENADO_SIN_FLOTADOR =
@@ -733,7 +747,7 @@ export function combinarModelo(actual: ModeloComposicion, cuerpo: unknown, alcan
           if (p !== undefined) s.pinPulso = p;
         } else if (nombre === "funcion" && alcance.extras) {
           hayFuncion = true;
-          if (!esFuncionConocida(valor)) errores.push({ campo: ruta, motivo: "debe ser humedad, extraccion, calor, luz, recirculacion, rellenado, riego, secado o frio" });
+          if (!esFuncionConocida(valor)) errores.push({ campo: ruta, motivo: "debe ser humedad, extraccion, calor, luz, recirculacion, rellenado, riego, secado, frio o co2" });
           else if (!esNueva && valor !== s.funcion) {
             errores.push({ campo: ruta, motivo: "la función de una salida no cambia: quítala y crea otra" });
           } else if (!alcance.funciones.includes(valor)) errores.push({ campo: ruta, motivo: motivoFuncionPosterior(valor) });
@@ -1010,7 +1024,7 @@ export function modeloAJson(
  * el ventilador y `scd40`; el calentador no: lo dicen los ajustes) y solo si falta algo: una
  * composición con todo instalado se escribe igual que antes del 0.31.0. `pide_pwm` y `calienta`
  * (0.34.0), solo si no son lo de fábrica; un firmware anterior no los lee. El deshumidificador
- * (0.39.0) y el aparato de frío (0.40.0) van aparte, en `extras_nuevas` y con su `sitio` entre las
+ * (0.39.0), el aparato de frío (0.40.0) y la válvula de CO₂ (0.41.0) van aparte, en `extras_nuevas` y con su `sitio` entre las
  * añadidas: dentro de `extras`, un firmware anterior daría por inválida la composición entera.
  */
 export function modeloParaGuardar(m: ModeloComposicion) {
@@ -1032,7 +1046,7 @@ export function modeloParaGuardar(m: ModeloComposicion) {
     ...(s.calienta ? { calienta: true } : {}),
     ...(s.funcion === "frio" ? { aparato: aparatoDe(s.aparato) } : {}),
   });
-  const enNuevas = (s: SalidaModelo) => s.funcion === "secado" || s.funcion === "frio";
+  const enNuevas = (s: SalidaModelo) => s.funcion === "secado" || s.funcion === "frio" || s.funcion === "co2";
   const nuevas = anadidas.flatMap((s, sitio) => (enNuevas(s) ? [{ sitio, ...extra(s) }] : []));
   return {
     v: 2 as const,

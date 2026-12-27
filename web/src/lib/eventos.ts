@@ -7,7 +7,7 @@ import type { CalibracionSuelo, IdSondaSuelo } from "./api-estacion/suelo";
 import { nombreSalida, nombreSondaSuelo, type Ajustes, type CalibracionCo2, type Consignas, type IdActuador, type ModoManual } from "./api-estacion/tipos";
 import { cambiosDeAjustes, describirCambiosAjustes } from "./ajustes-formulario";
 import { LAZOS, regula } from "./api-estacion/consignas";
-import { CAMPOS, CONMUTADORES, SIN_MAXIMO, etiquetaDe, formatearValor, valorConUnidad } from "./consignas-formulario";
+import { CAMPOS, CONMUTADORES, etiquetaDe, formatearValor, textoSinValor, valorConUnidad } from "./consignas-formulario";
 import { db as dbCompartida } from "./db";
 import { avisarCambio } from "./en-vivo-servidor";
 
@@ -39,6 +39,7 @@ export type TipoEvento =
   | "funciones"
   | "rellenado_rearme"
   | "riego_desbloqueo"
+  | "co2_desbloqueo"
   | "manual"
   | (string & {});
 
@@ -217,8 +218,8 @@ export function anotarCambioConsignas(
     const lazo = LAZOS.find((l) => ruta === `${l}.regular`);
     if (lazo) return `${etiquetaDe(lazo)}: ${CONMUTADORES[lazo][nuevo[ruta] ? "encendido" : "apagado"]}`;
     const c = CAMPOS.find((x) => x.ruta === ruta)!;
-    const antes = anterior[ruta] === null ? SIN_MAXIMO : formatearValor(anterior[ruta] as number);
-    return `${c.etiqueta} ${antes} → ${valorConUnidad(nuevo[ruta] as number | null, c.unidad)}`;
+    const antes = anterior[ruta] === null ? textoSinValor(ruta) : formatearValor(anterior[ruta] as number);
+    return `${c.etiqueta} ${antes} → ${valorConUnidad(nuevo[ruta] as number | null, c.unidad, ruta)}`;
   });
   return anotarEvento(
     estacionId,

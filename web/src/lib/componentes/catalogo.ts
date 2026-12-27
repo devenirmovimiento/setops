@@ -386,6 +386,24 @@ export const PIEZAS_CARGA: readonly PiezaCarga[] = [
       "El lado caliente, fuera de la caja: dentro, calienta más de lo que enfría. En el frío condensa agua: que caiga a un desagüe y no sobre la electrónica.",
     ],
   },
+  {
+    id: "electrovalvula-co2-12v",
+    nombre: "Electroválvula de CO₂ de 12 V, normalmente cerrada",
+    resumen: "Válvula de gas entre el regulador de una botella de CO₂ y la caja, para enriquecer el aire de las plantas, con fuente de 12 V",
+    funcion: "co2",
+    tension_v: 12,
+    corriente_ma: [200, 700],
+    diodo: true,
+    pwm: false,
+    pines: "salida",
+    notas: [
+      "Normalmente cerrada, sin excepción: sin corriente, con la placa apagada o reiniciándose, no pasa gas. Para gas y para la presión de salida del regulador.",
+      "Detrás de un regulador con válvula de aguja y con un antirretorno hacia la caja. Botella de pie, sujeta y fuera del dormitorio.",
+      "Diodo en antiparalelo: es una bobina. Con MOSFET, activo a nivel alto y con su resistencia de la puerta a masa; con relé, por el contacto NO, para que un reinicio no la abra.",
+      "Una por caja, y con extracción montada. La placa da pulsos de 10 s como mucho, nunca abre por encima de 1500 ppm y la bloquea si el CO₂ no sube.",
+      "El CO₂ asfixia y el sensor de la caja no mide la habitación: pon un detector de CO₂ de ambiente.",
+    ],
+  },
 ];
 
 // ---------------------------------------------------------------------------------------------

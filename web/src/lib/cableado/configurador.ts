@@ -103,6 +103,7 @@ export function idNuevo(funcion: FuncionConocida, usados: readonly string[]): st
     riego: ["bomba_riego", "bomba_riego_2", "bomba_riego_3", "bomba_riego_4", "bomba_riego_5", "bomba_riego_6"],
     secado: ["deshumidificador", "secado_2", "secado_3", "secado_4", "secado_5", "secado_6"],
     frio: ["frio", "frio_2", "frio_3", "frio_4", "frio_5", "frio_6"],
+    co2: ["valvula_co2", "co2_2", "co2_3", "co2_4", "co2_5", "co2_6"],
   };
   return bases[funcion].find((id) => !usados.includes(id))!;
 }
@@ -206,6 +207,9 @@ export function validarConfiguracion(c: Configuracion): ErrorCampo[] {
   if (c.salidas.filter((s) => s.funcion === "frio").length > 1) {
     errores.push({ campo: "n", mensaje: "Como mucho un aparato de frío por caja." });
   }
+  if (c.salidas.filter((s) => s.funcion === "co2").length > 1) {
+    errores.push({ campo: "n", mensaje: "Como mucho una válvula de CO₂ por caja: el tope diario y el bloqueo son de una sola." });
+  }
   c.salidas.forEach((s, k) => {
     const carga = piezaCarga(s.carga);
     if (s.instalada && carga?.pines === "salida_y_pulso" && s.pinPulso === null) {
@@ -213,6 +217,9 @@ export function validarConfiguracion(c: Configuracion): ErrorCampo[] {
     }
     if (s.funcion === "rellenado" && s.instalada && !c.flotador) {
       errores.push({ campo: "fl", mensaje: "La bomba de rellenado exige el flotador del depósito: es lo que la para." });
+    }
+    if (s.funcion === "co2" && s.instalada && !c.salidas.some((x) => x.funcion === "extraccion" && x.instalada)) {
+      errores.push({ campo: `u${k}`, mensaje: "La válvula de CO₂ exige un ventilador de extracción montado: es lo que saca el gas si hay de más." });
     }
   });
   return errores;
@@ -250,6 +257,15 @@ export function avisosDe(c: Configuracion): string[] {
     avisos.push(
       "El aparato de frío pide el firmware 0.40.0 o posterior (capacidad «frio») y una temperatura máxima en las consignas: sin ella no enciende. Si no lleva compresor (una Peltier), dilo en «Placa y composición». Con un firmware anterior su salida se queda sin conectar y lo demás sigue igual.",
     );
+  }
+  if (nuevas.some((s) => s.funcion === "co2")) {
+    avisos.push(
+      "El CO₂ es un gas asfixiante, y el sensor de la caja no mide la habitación: ponla en un sitio ventilado, con la botella fuera del dormitorio y un detector de CO₂ de ambiente. Nunca en un sótano sin ventilación.",
+    );
+    avisos.push(
+      "La válvula de CO₂ pide el firmware 0.41.0 o posterior (capacidad «co2»), un CO₂ mínimo en las consignas y un horario de luz: sin ellos no se abre. Con un firmware anterior su salida se queda sin conectar, y lo que la mantiene cerrada es que sea normalmente cerrada.",
+    );
+    if (!conScd40(c)) avisos.push("Sin SCD40 la válvula de CO₂ no se abre nunca: es lo que mide si hace falta y si hay de más.");
   }
   if (c.modeloClima && c.modeloClima !== "sht45") {
     avisos.push(

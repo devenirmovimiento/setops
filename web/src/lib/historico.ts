@@ -17,6 +17,7 @@ import {
   type EstadoEstacion,
   type FuncionSalida,
   type IdActuador,
+  type FuncionConocida,
 } from "./api-estacion/tipos";
 import {
   COLUMNAS_ACTIVIDAD_ANADIDAS_HORA,
@@ -273,7 +274,7 @@ export function guardarLectura(
 }
 
 /** Funciones por las que se suman o se comparan salidas en SQL (alertas, mantenimiento, reglas). */
-export type FuncionAgregable = "humedad" | "extraccion" | "calor" | "luz" | "recirculacion" | "rellenado" | "riego" | "secado" | "frio";
+export type FuncionAgregable = FuncionConocida;
 
 /**
  * ¿Tiene la estación actividad guardada de alguna salida añadida de esa función? Sin ninguna,

@@ -116,6 +116,7 @@ Un armario de cultivo o un mueble forrado de blanco, con macetas. La luz calient
 | Bomba de riego de 5 V con tubo y antirretorno, y flotador de bandeja (opcionales) | 1 de cada | Regar sola una maceta: paso 6 |
 | Deshumidificador con su enchufe con relé (opcional) | 1 | Si la habitación es muy húmeda: paso 6 |
 | Aparato de frío con su enchufe con contactor (opcional) | 1 | Si en la habitación hace mucho calor: paso 6 |
+| Botella de CO₂ con regulador, electroválvula normalmente cerrada, antirretorno y detector de ambiente (opcional) | 1 de cada | Enriquecer con CO₂, solo en una habitación ventilada: paso 6 |
 
 - La **extracción**, arriba y sacando aire: el caliente se acumula ahí. Pon un **máximo** de temperatura y de humedad en las consignas para que encienda al pasarlos. El ventilador USB de la lista mueve poco aire: vale para unos pocos vatios de luz. Con más, calcula el caudal en `docs/hardware.md`, «Ventilar por humedad o por calor», y elige el ventilador por ese número.
 - La **luz**, de tensión constante (12 V) si quieres regular su brillo. Su fuente, fuera del armario. Por encima de 35 °C la placa la apaga.
@@ -201,6 +202,15 @@ Si añades una **luz**, pon su fuente y su driver fuera de la caja. Con un relé
   - Al ponerla en marcha, di en «Placa y composición» si lleva compresor. Con él, la placa lo deja 3 min apagado entre dos arranques y no lo para antes de 2 min. A 8 °C o menos no enfría nunca.
 
   En el [configurador](/referencia/cableado) sale al añadir una salida de «Frío». El detalle, en `docs/hardware.md`, «Aparato de frío».
+
+- **CO₂ para plantas (opcional)**: da pulsos de gas cuando el CO₂ baja del mínimo de las consignas, solo con la luz encendida y sin ventilar (firmware 0.41.0 o posterior). Necesita el ventilador instalado.
+  - **Es un gas asfixiante, no huele y el sensor de la caja no mide la habitación.** Solo en una habitación ventilada, con la botella fuera del dormitorio y nunca en un sótano sin ventilación. Pon un **detector de CO₂ de ambiente** con alarma.
+  - En este orden: **botella** de pie y sujeta, **regulador** con válvula de aguja, **electroválvula normalmente cerrada** de 12 V, **antirretorno** y tubo hasta la caja, lejos del sensor de CO₂.
+  - La electroválvula, con un relé por su borne **NO** o con un MOSFET activo a nivel alto, su resistencia a masa y un diodo: sin corriente tiene que quedar **cerrada**.
+  - Con la aguja casi cerrada: 0,1 litros suben unas 1000 ppm una caja de 100. Busca fugas con agua jabonosa en cada unión.
+  - A partir de 1500 ppm no abre nunca, y tras cinco pulsos sin que suba el CO₂ se bloquea hasta que la revises. Cierra la llave de la botella si te vas unos días.
+
+  En el [configurador](/referencia/cableado) sale al añadir una salida de «CO₂». El detalle, en `docs/hardware.md`, «CO₂ para plantas».
 
 **Si la tuya no lleva todo.** Un propagador de esquejes o una bandeja de brotes puede no tener atomizadores, ventilador, calentador o sensor de CO₂: sáltate lo que no montes. El sensor de temperatura y humedad es obligatorio: un SHT45 o, en su lugar, un SHT31. También vale un BME280, pero no para setas: pierde precisión por encima del 80 % de humedad. Un SCD41 vale igual que el SCD40. En el [configurador](/referencia/cableado) desmarca «La caja lleva…» de cada pieza y el esquema, la lista y los pasos salen sin ella; al ponerla en marcha se declara también en la placa (paso 9). Con los atomizadores declarados «no instalados» la caja no nebuliza nunca, aunque la consigna de humedad de fábrica sea del 90 %: esa consigna es para setas. Para plantas con niebla, baja la humedad objetivo (desde el 30 %) o marca «No regular la humedad» en «Cambiar consignas» **antes** de enchufar los atomizadores (firmware 0.32.0 o posterior).
 

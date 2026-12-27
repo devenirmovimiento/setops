@@ -207,7 +207,7 @@ export function MenuSalida({
                         disabled={enviando || prueba.pega !== null}
                         data-opcion-prueba={p}
                       >
-                        {PRUEBAS_DEL_PANEL[p].texto}
+                        {p === "encender" ? `Encender ${prueba.segundos} s` : PRUEBAS_DEL_PANEL[p].texto}
                       </Boton>
                     ))}
                   </span>

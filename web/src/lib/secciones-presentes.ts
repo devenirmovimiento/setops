@@ -12,21 +12,22 @@ export type SeccionesPresentes = Partial<Record<IdSeccionEstacion, boolean>>;
 /**
  * Las secciones que esta estación no tiene, a `false` (lo que no se nombra, está; lo lee
  * `seccionesDe`). `capacidades` null = aún sin leer (alta anterior). `conCultivo`: tiene un
- * cultivo en curso (la sección «Anotar»). `estado`: el último leído, que dice si lleva sondas de suelo y bomba de riego.
+ * cultivo en curso (la sección «Anotar»). `estado`: el último leído, que dice si lleva sondas de suelo, bomba de riego y válvula de CO₂.
  */
 export function seccionesPresentes(
   estacion: Pick<Estacion, "capacidades" | "auth" | "tiene_token">,
   conCultivo: boolean,
-  estado: Pick<EstadoEstacion, "sensores" | "riego"> | null = null,
+  estado: Pick<EstadoEstacion, "sensores" | "riego" | "co2"> | null = null,
 ): SeccionesPresentes {
   return {
     pausa: tieneCapacidad(estacion, CAPACIDADES.pausa),
     servicio: estacion.capacidades !== null,
     anotar: conCultivo,
     riego: estado?.riego !== undefined,
+    co2: estado?.co2 !== undefined,
     suelo: IDS_SONDAS_SUELO.some((id) => estado?.sensores[id] !== undefined),
     token: pideToken(estacion) || estacion.tiene_token,
     arranques: tieneCapacidad(estacion, CAPACIDADES.registro),
-    funciones: [CAPACIDADES.luz, CAPACIDADES.recirculacion, CAPACIDADES.rellenado, CAPACIDADES.riego, CAPACIDADES.secado, CAPACIDADES.frio].some((x) => tieneCapacidad(estacion, x)),
+    funciones: [CAPACIDADES.luz, CAPACIDADES.recirculacion, CAPACIDADES.rellenado, CAPACIDADES.riego, CAPACIDADES.secado, CAPACIDADES.frio, CAPACIDADES.co2].some((x) => tieneCapacidad(estacion, x)),
   };
 }
