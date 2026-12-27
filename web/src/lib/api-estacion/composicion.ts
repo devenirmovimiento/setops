@@ -5,6 +5,7 @@
 // preguntarle, si una salida admite PWM. Si cambia una regla, cambia en los tres sitios.
 
 import { VENTILADOR_POTENCIA_MAXIMA_PCT } from "./ajustes";
+import { esAparatoFrio, type AparatoFrio } from "./frio";
 import { MODELO_CLIMA_DE_FABRICA, MOTIVO_MODELO_CLIMA, esModeloClima, type ModeloClima } from "./modelos-sensor";
 import { IDS_SONDAS_SUELO, PINES_ADC1, esSondaSuelo, type IdSondaSuelo } from "./suelo";
 import {
@@ -305,6 +306,11 @@ export function pidePwm(s: Pick<SalidaModelo, "funcion" | "pidePwm">): boolean {
   return funcionRegulable(s.funcion) && (s.pidePwm ?? pidePwmDeFabrica(s.funcion));
 }
 
+/** Qué aparato de frío es: lo que no se sepa se trata como un compresor. */
+export function aparatoDe(v: unknown): AparatoFrio {
+  return v === "otro" ? "otro" : "compresor";
+}
+
 /** Una salida del modelo completo. */
 export interface SalidaModelo {
   id: string;
@@ -322,6 +328,8 @@ export interface SalidaModelo {
   pidePwm?: boolean;
   /** Solo las de luz, con esa capacidad: un foco que calienta la caja. */
   calienta?: boolean;
+  /** Solo las de frío: `otro` si no lleva compresor. Sin decir, `compresor`. */
+  aparato?: AparatoFrio;
 }
 
 /** La composición entera, como la guarda el firmware: las cuatro de siempre primero. */
@@ -424,6 +432,7 @@ export function modeloDeEstacion(c: ComposicionEstacion): ModeloComposicion {
       instalada: s.instalada,
       ...(s.pide_pwm !== undefined ? { pidePwm: s.pide_pwm } : {}),
       ...(s.calienta !== undefined ? { calienta: s.calienta } : {}),
+      ...(s.aparato !== undefined ? { aparato: aparatoDe(s.aparato) } : {}),
     })),
     deposito: c.sensores?.deposito.pin ?? PINES_FABRICA.deposito,
     sustrato: c.sensores?.sustrato.pin ?? PINES_FABRICA.sustrato,
@@ -559,6 +568,9 @@ export function validarModelo(m: ModeloComposicion, funciones: readonly string[]
     if (s.calienta && s.funcion !== "luz") {
       errores.push({ campo: `${campo}.calienta`, motivo: "solo lo llevan las salidas de luz" });
     }
+    if (s.aparato !== undefined && s.funcion !== "frio") {
+      errores.push({ campo: `${campo}.aparato`, motivo: "solo lo llevan las salidas de frio" });
+    }
     // Una sola bomba de rellenado: hay un solo flotador y un solo depósito.
     if (i >= IDS_ACTUADOR.length && s.funcion === "rellenado" && m.salidas.slice(IDS_ACTUADOR.length, i).some((o) => o.funcion === "rellenado")) {
       errores.push({ campo: `${campo}.funcion`, motivo: "como mucho una salida de rellenado: hay un solo flotador" });
@@ -570,6 +582,10 @@ export function validarModelo(m: ModeloComposicion, funciones: readonly string[]
     // Un solo deshumidificador: la humedad es una y sus ajustes también.
     if (i >= IDS_ACTUADOR.length && s.funcion === "secado" && m.salidas.slice(IDS_ACTUADOR.length, i).some((o) => o.funcion === "secado")) {
       errores.push({ campo: `${campo}.funcion`, motivo: "como mucho una salida de secado" });
+    }
+    // Un solo aparato de frío, por lo mismo.
+    if (i >= IDS_ACTUADOR.length && s.funcion === "frio" && m.salidas.slice(IDS_ACTUADOR.length, i).some((o) => o.funcion === "frio")) {
+      errores.push({ campo: `${campo}.funcion`, motivo: "como mucho una salida de frio" });
     }
   });
   errores.push(...validarUsosPin(usosPin(m)));
@@ -717,7 +733,7 @@ export function combinarModelo(actual: ModeloComposicion, cuerpo: unknown, alcan
           if (p !== undefined) s.pinPulso = p;
         } else if (nombre === "funcion" && alcance.extras) {
           hayFuncion = true;
-          if (!esFuncionConocida(valor)) errores.push({ campo: ruta, motivo: "debe ser humedad, extraccion, calor, luz, recirculacion, rellenado, riego o secado" });
+          if (!esFuncionConocida(valor)) errores.push({ campo: ruta, motivo: "debe ser humedad, extraccion, calor, luz, recirculacion, rellenado, riego, secado o frio" });
           else if (!esNueva && valor !== s.funcion) {
             errores.push({ campo: ruta, motivo: "la función de una salida no cambia: quítala y crea otra" });
           } else if (!alcance.funciones.includes(valor)) errores.push({ campo: ruta, motivo: motivoFuncionPosterior(valor) });
@@ -736,6 +752,9 @@ export function combinarModelo(actual: ModeloComposicion, cuerpo: unknown, alcan
         } else if (nombre === "calienta" && alcance.regulables) {
           if (typeof valor !== "boolean") errores.push({ campo: ruta, motivo: "debe ser true o false" });
           else s.calienta = valor;
+        } else if (nombre === "aparato" && alcance.funciones.includes("frio")) {
+          if (!esAparatoFrio(valor)) errores.push({ campo: ruta, motivo: "debe ser compresor u otro" });
+          else s.aparato = valor;
         } else {
           errores.push({ campo: ruta, motivo: "campo desconocido" });
         }
@@ -860,7 +879,8 @@ function mismaSalida(a: SalidaModelo, b: SalidaModelo): boolean {
     a.pinPulso === b.pinPulso &&
     a.instalada === b.instalada &&
     pidePwm(a) === pidePwm(b) &&
-    (a.calienta ?? false) === (b.calienta ?? false)
+    (a.calienta ?? false) === (b.calienta ?? false) &&
+    aparatoDe(a.aparato) === aparatoDe(b.aparato)
   );
 }
 
@@ -911,6 +931,7 @@ export function cambioDeModelo(actual: ModeloComposicion, deseado: ModeloComposi
     }
     if (pidePwm(d) !== (a ? pidePwm(a) : pidePwmDeFabrica(d.funcion))) cambio.pide_pwm = pidePwm(d);
     if ((d.calienta ?? false) !== (a?.calienta ?? false)) cambio.calienta = d.calienta ?? false;
+    if (aparatoDe(d.aparato) !== aparatoDe(a?.aparato)) cambio.aparato = aparatoDe(d.aparato);
     if (Object.keys(cambio).length > 0) salidas[d.id] = cambio;
   }
   const cuerpo: CambioComposicion = {};
@@ -964,6 +985,7 @@ export function modeloAJson(
       ...(s.funcion === "humedad" ? { pin_pulso: s.pinPulso } : {}),
       ...(regulables && funcionRegulable(s.funcion) ? { pide_pwm: pidePwm(s) } : {}),
       ...(regulables && s.funcion === "luz" ? { calienta: s.calienta ?? false } : {}),
+      ...(s.funcion === "frio" ? { aparato: aparatoDe(s.aparato) } : {}),
     };
   });
   return {
@@ -988,8 +1010,8 @@ export function modeloAJson(
  * el ventilador y `scd40`; el calentador no: lo dicen los ajustes) y solo si falta algo: una
  * composición con todo instalado se escribe igual que antes del 0.31.0. `pide_pwm` y `calienta`
  * (0.34.0), solo si no son lo de fábrica; un firmware anterior no los lee. El deshumidificador
- * (0.39.0) va aparte, en `extras_nuevas` y con su `sitio` entre las añadidas: dentro de `extras`, un
- * firmware anterior daría por inválida la composición entera.
+ * (0.39.0) y el aparato de frío (0.40.0) van aparte, en `extras_nuevas` y con su `sitio` entre las
+ * añadidas: dentro de `extras`, un firmware anterior daría por inválida la composición entera.
  */
 export function modeloParaGuardar(m: ModeloComposicion) {
   const fijas = m.salidas.slice(0, IDS_ACTUADOR.length);
@@ -1008,13 +1030,15 @@ export function modeloParaGuardar(m: ModeloComposicion) {
     instalada: s.instalada,
     ...pide(s),
     ...(s.calienta ? { calienta: true } : {}),
+    ...(s.funcion === "frio" ? { aparato: aparatoDe(s.aparato) } : {}),
   });
-  const nuevas = anadidas.flatMap((s, sitio) => (s.funcion === "secado" ? [{ sitio, ...extra(s) }] : []));
+  const enNuevas = (s: SalidaModelo) => s.funcion === "secado" || s.funcion === "frio";
+  const nuevas = anadidas.flatMap((s, sitio) => (enNuevas(s) ? [{ sitio, ...extra(s) }] : []));
   return {
     v: 2 as const,
     conmutadores: Object.fromEntries(fijas.map((s) => [s.id, s.conmutador])),
     fijas: Object.fromEntries(fijas.map((s) => [s.id, { pin: s.pin, pulso: s.pinPulso ?? -1, ...pide(s) }])),
-    extras: anadidas.filter((s) => s.funcion !== "secado").map(extra),
+    extras: anadidas.filter((s) => !enNuevas(s)).map(extra),
     ...(nuevas.length > 0 ? { extras_nuevas: nuevas } : {}),
     sensores: {
       deposito: m.deposito,
@@ -1113,6 +1137,8 @@ export function leerModeloGuardado(
         pinPulso: pulso < 0 ? null : pulso,
         instalada: e.instalada,
         ...propios,
+        // Lo que no se entienda se trata como un compresor, que solo añade apagado y espera.
+        ...(e.funcion === "frio" ? { aparato: aparatoDe(e.aparato) } : {}),
       });
     }
   }

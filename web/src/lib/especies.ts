@@ -16,7 +16,7 @@
 
 import type { TipoCultivo } from "./tipo-cultivo";
 
-/** Por debajo de esta temperatura la caja no llega sola: calienta, pero no enfría. */
+/** Por debajo de esta temperatura la caja no llega sola: calienta, pero sin un aparato de frío no enfría. */
 export const TEMPERATURA_HABITACION_FRESCA_C = 15;
 
 export type Dificultad = "fácil" | "media" | "difícil";
@@ -349,7 +349,7 @@ export const ESPECIES: Especie[] = [
     notas: {
       luz: "Unas 16 h al día. La semilla también pide algo de luz: apenas se cubre.",
       dificultad: "fácil",
-      otras: "Con más de 24 °C se espiga y amarga: la caja no enfría, así que en verano cuesta. Los bordes quemados son falta de aire en movimiento, no de riego.",
+      otras: "Con más de 24 °C se espiga y amarga: la caja, sin un aparato de frío, no enfría, así que en verano cuesta. Los bordes quemados son falta de aire en movimiento, no de riego.",
     },
   },
   {

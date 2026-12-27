@@ -57,8 +57,15 @@ export function serieVpd(
 /** Margen (°C) entre la temperatura y el punto de rocío por debajo del cual se avisa. */
 export const MARGEN_CONDENSACION_C = 1;
 
-/** El aire está casi saturado: el punto de rocío queda a menos de 1 °C de la temperatura. */
-export function riesgoCondensacion(t: number | null | undefined, hr: number | null | undefined): boolean {
+/** El mismo margen en una caja con aparato de frío: su lado frío está por debajo de la temperatura del aire. */
+export const MARGEN_CONDENSACION_FRIO_C = 2;
+
+/** El aire está casi saturado: el punto de rocío queda a menos de `margen_c` de la temperatura. */
+export function riesgoCondensacion(
+  t: number | null | undefined,
+  hr: number | null | undefined,
+  margen_c: number = MARGEN_CONDENSACION_C,
+): boolean {
   const rocio = puntoRocio_c(t, hr);
-  return rocio !== null && dato(t) && t - rocio < MARGEN_CONDENSACION_C;
+  return rocio !== null && dato(t) && t - rocio < margen_c;
 }

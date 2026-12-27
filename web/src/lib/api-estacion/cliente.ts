@@ -6,6 +6,7 @@ import { leerSalidasActivasBajo } from "./ajustes";
 import { esConmutador, idSalidaValido } from "./composicion";
 import { combinarYValidar, parteDeLaCaja } from "./consignas";
 import { CAMPOS_HISTORIAL } from "./historial";
+import { esOrdenFrio } from "./frio";
 import { MODOS_RIEGO } from "./riego";
 import { esOrdenSecado } from "./secado";
 import { IDS_SONDAS_SUELO, esSondaSuelo, type CalibracionSuelo, type CalibracionesSuelo, type IdSondaSuelo } from "./suelo";
@@ -45,6 +46,7 @@ import {
   type EstadoRellenado,
   type EstadoRiego,
   type NivelBandeja,
+  type ParamFrio,
   type ParamRiego,
   type ParamSecado,
   type PeticionHora,
@@ -643,6 +645,12 @@ function leerParamSecado(s: Record<string, unknown>): ParamSecado {
   return { orden, max_s: numero(s, "max_s", "secado."), pausa_s: numero(s, "pausa_s", "secado.") };
 }
 
+function leerParamFrio(f: Record<string, unknown>): ParamFrio {
+  const orden = texto(f, "orden", "frio.");
+  if (!esOrdenFrio(orden)) throw new CampoInvalido("frio.orden no es ventilar_primero, solo_enfriar ni a_la_vez");
+  return { orden, max_s: numero(f, "max_s", "frio."), pausa_s: numero(f, "pausa_s", "frio.") };
+}
+
 /** Valida `GET /api/funciones` (y la respuesta del `PUT`); ignora grupos y campos que no conoce. */
 export function comprobarFunciones(v: unknown): FuncionesEstacion {
   return validar("/api/funciones", () => {
@@ -698,6 +706,7 @@ export function comprobarFunciones(v: unknown): FuncionesEstacion {
       ...("riego" in v && v.riego !== null ? { riego: leerParamRiego(objeto(v, "riego")) } : {}),
       // Y `secado`, con la suya.
       ...("secado" in v && v.secado !== null ? { secado: leerParamSecado(objeto(v, "secado")) } : {}),
+      ...("frio" in v && v.frio !== null ? { frio: leerParamFrio(objeto(v, "frio")) } : {}),
       ...(ciclo ? { ciclo } : {}),
       ...(potencias ? { potencias } : {}),
     };
@@ -1117,6 +1126,8 @@ export function comprobarComposicion(v: unknown): ComposicionEstacion {
         // Opcionales: solo con la capacidad `luz_regulable`.
         if ("pide_pwm" in s) salida.pide_pwm = booleano(s, "pide_pwm", ruta);
         if ("calienta" in s) salida.calienta = booleano(s, "calienta", ruta);
+        // Y con la capacidad `frio`.
+        if ("aparato" in s) salida.aparato = texto(s, "aparato", ruta);
         return salida;
       }) as ComposicionEstacion["salidas"],
     };

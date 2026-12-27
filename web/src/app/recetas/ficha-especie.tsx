@@ -39,8 +39,8 @@ export function FichaEspecie({ especie, perfiles, children }: { especie: Especie
       </Aviso>
       {frias.length > 0 ? (
         <Aviso tono="aviso" como="p" className="aviso-valores">
-          <strong>Solo en una habitación fresca.</strong> Pide menos de {TEMPERATURA_HABITACION_FRESCA_C} °C en{" "}
-          {listaDeFases(frias)}, y la caja calienta pero no enfría.
+          <strong>Solo en una habitación fresca o con un aparato de frío.</strong> Pide menos de {TEMPERATURA_HABITACION_FRESCA_C} °C en{" "}
+          {listaDeFases(frias)}, y la caja, por sí sola, calienta pero no enfría.
         </Aviso>
       ) : null}
       {especie.fases.length > 0 ? (

@@ -40,9 +40,9 @@ export interface Paso {
   aviso?: string;
 }
 
-/** Cargas que calientan o mojan: se prueban primero desconectadas (CLAUDE.md, «Seguridad física»). */
+/** Cargas que calientan o mojan, o que arrancan un aparato aparte: se prueban primero desconectadas (CLAUDE.md, «Seguridad física»). */
 export function calientaOMoja(s: Pick<SalidaDeCaja, "funcion">): boolean {
-  return s.funcion === "humedad" || s.funcion === "calor" || s.funcion === "rellenado" || s.funcion === "riego" || s.funcion === "secado";
+  return s.funcion === "humedad" || s.funcion === "calor" || s.funcion === "rellenado" || s.funcion === "riego" || s.funcion === "secado" || s.funcion === "frio";
 }
 
 /** Los cables de un esquema que tocan alguno de esos componentes. */
@@ -267,7 +267,7 @@ export function pasosDe(c: Configuracion, esquema: Esquema = esquemaDe(c)): Paso
       texto,
       cables: cablesDe(esquema, componentes),
       ...(espera
-        ? { aviso: `Deja el «−» de la carga sin conectar al conmutador hasta la prueba: ${carga.funcion === "calor" ? "calienta" : carga.funcion === "secado" ? "arranca un aparato que calienta la caja" : "moja"}.` }
+        ? { aviso: `Deja el «−» de la carga sin conectar al conmutador hasta la prueba: ${carga.funcion === "calor" ? "calienta" : carga.funcion === "secado" ? "arranca un aparato que calienta la caja" : carga.funcion === "frio" ? "arranca un aparato que condensa agua" : "moja"}.` }
         : {}),
     });
   }
@@ -323,6 +323,9 @@ export function pasosDe(c: Configuracion, esquema: Esquema = esquemaDe(c)): Paso
       ...(salidas.some((s) => s.funcion === "secado")
         ? ["El deshumidificador enciende por encima de la «humedad máxima» de «Consignas»: ponla, o no secará nunca. Si primero se ventila o no, su tiempo máximo y su pausa van en «Configuración» → «Luz, aire y bomba». Pide el firmware 0.39.0 o posterior."]
         : []),
+      ...(salidas.some((s) => s.funcion === "frio")
+        ? ["El aparato de frío enciende por encima de la «temperatura máxima» de «Consignas»: ponla, o no enfriará nunca. En «Placa y composición» di si lleva compresor: con él, la placa le deja sus mínimos apagado y encendido. Si primero se ventila o no, su tiempo máximo y su pausa van en «Configuración» → «Luz, aire y bomba». Pide el firmware 0.40.0 o posterior."]
+        : []),
       ...(otrasAusentes.length > 0
         ? [
             `Esta caja no lleva ${listaNi(otrasAusentes.map((s) => nombreDeSalida(s)))}: en «Placa y composición», desmarca «La caja lleva esta salida» en ${otrasAusentes.length > 1 ? "cada una" : "ella"}. La placa no ${otrasAusentes.length > 1 ? "las" : "la"} conmuta nunca ni da fallo por ${otrasAusentes.length > 1 ? "ellas" : "ella"}, y ${otrasAusentes.length > 1 ? `sus pines (GPIO ${listaY(otrasAusentes.map((s) => String(s.pin)))}) quedan libres` : `su pin (GPIO ${otrasAusentes[0].pin}) queda libre`} para otra salida.`,
@@ -363,6 +366,12 @@ export function pasosDe(c: Configuracion, esquema: Esquema = esquemaDe(c)): Paso
     if (s.funcion === "secado") {
       prueba.push(
         `«${nombre}»: primero con el «−» de la carga sin conectar, «Encender 5 s» y mira el LED del módulo (o mide el nivel del GPIO ${s.pin}). Desenchufa la fuente, conecta la carga, espera los 3 min que descansa su compresor y prueba otra vez: tiene que arrancar solo, sin tocar su botón.`,
+      );
+      continue;
+    }
+    if (s.funcion === "frio") {
+      prueba.push(
+        `«${nombre}»: primero con el «−» de la carga sin conectar, «Encender 5 s» y mira el LED del módulo (o mide el nivel del GPIO ${s.pin}). Desenchufa la fuente, conecta la carga, espera 3 min (lo que descansa un compresor) y prueba otra vez: tiene que arrancar solo. No lo pruebes más veces de las que haga falta: un compresor sufre con arranques tan cortos.`,
       );
       continue;
     }

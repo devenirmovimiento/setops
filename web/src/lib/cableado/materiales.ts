@@ -187,6 +187,17 @@ export function materialesDe(c: Configuracion, esquema: Esquema = esquemaDe(c)):
     });
   }
 
+  if (salidas.some((s) => cargaDe(s).id === "enchufe-frio")) {
+    anadir({
+      clave: "aparato-frio",
+      grupo: "cargas",
+      nombre: "Aparato de frío que arranque solo al darle corriente",
+      cantidad: 1,
+      uso: "Se enchufa al enchufe con contactor: enfría la caja cuando ventilar no basta",
+      nota: "Su termostato propio, al mínimo, para que mande la caja. El calor lo tiene que echar fuera, y el agua que condensa, a un desagüe.",
+    });
+  }
+
   // Conmutación: un módulo por salida, y lo que pide cada uno.
   const porModulo = new Map<string, SalidaDeCaja[]>();
   for (const s of salidas) {

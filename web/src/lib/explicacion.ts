@@ -7,10 +7,14 @@ import { duracion } from "./duracion";
 import { maximoDe as maximoQueVentila, regula, type MagnitudConMaximo } from "./api-estacion/consignas";
 import { HISTERESIS_CORTE_LUZ_C, LUZ_REGULABLE_DE_FABRICA, textoMinuto } from "./api-estacion/funciones";
 import { textoCausaBloqueo } from "./api-estacion/rellenado";
+import { FRIO_MINIMO_ENCENDIDO_S, FRIO_SUELO_C } from "./api-estacion/frio";
 import { textoCausaRiego, textoSondaRiego } from "./api-estacion/riego";
 import {
   esFalloDeBus,
   HISTERESIS_TECHO_MANUAL_C,
+  MOTIVO_CALENTANDO,
+  MOTIVO_MINIMO_COMPRESOR,
+  MOTIVO_TEMPERATURA_MINIMA,
   MOTIVO_VENTILANDO,
   ORIGEN_HUMEDAD_MAXIMA,
   ORIGEN_TEMPERATURA_MAXIMA,
@@ -77,6 +81,8 @@ export interface ContextoExplicacion {
    * no mira la humedad máxima y sus frases no la citan.
    */
   soloSeca?: boolean;
+  /** Lo mismo con el aparato de frío (`frio.orden: "solo_enfriar"`) y la temperatura máxima. */
+  soloEnfria?: boolean;
   /**
    * La ráfaga y el reposo de la niebla de los ajustes de la caja (capacidad `rafagas_caja`), si se
    * han leído. En un firmware anterior van en las consignas (`humedad.rafaga_s` y `reposo_s`).
@@ -127,10 +133,13 @@ export function contextoDe(
     ...(funciones?.secado?.orden === "solo_secar" && Object.values(estado.actuadores ?? {}).some((a) => a.funcion === "secado" && a.instalado)
       ? { soloSeca: true }
       : {}),
+    ...(funciones?.frio?.orden === "solo_enfriar" && Object.values(estado.actuadores ?? {}).some((a) => a.funcion === "frio" && a.instalado)
+      ? { soloEnfria: true }
+      : {}),
   };
 }
 
-export type Clase = "atomizador" | "calentador" | "ventilador" | "luz" | "recirculacion" | "bomba" | "riego" | "secado" | "otro";
+export type Clase = "atomizador" | "calentador" | "ventilador" | "luz" | "recirculacion" | "bomba" | "riego" | "secado" | "frio" | "otro";
 
 /**
  * Qué es la salida, por su función (`actuadores.<id>.funcion`, capacidad `salidas_extra`): un
@@ -145,6 +154,7 @@ export function clase(id: string, funcion?: string): Clase {
   if (funcion === "rellenado") return "bomba";
   if (funcion === "riego") return "riego";
   if (funcion === "secado") return "secado";
+  if (funcion === "frio") return "frio";
   if (funcion !== undefined) return "otro";
   if (id.startsWith("atomizador")) return "atomizador";
   if (id.startsWith("ventilador")) return "ventilador";
@@ -153,11 +163,11 @@ export function clase(id: string, funcion?: string): Clase {
 }
 
 /** El orden de las salidas en una lista: por función, como se leen en la caja. */
-const ORDEN_CLASE: Record<Clase, number> = { atomizador: 0, ventilador: 1, recirculacion: 2, calentador: 3, luz: 4, bomba: 5, riego: 6, secado: 7, otro: 8 };
+const ORDEN_CLASE: Record<Clase, number> = { atomizador: 0, ventilador: 1, recirculacion: 2, calentador: 3, luz: 4, bomba: 5, riego: 6, secado: 7, frio: 8, otro: 9 };
 
 /**
  * Las salidas de `actuadores` ordenadas por función (atomizadores, ventilador, recirculación,
- * calentador, luz, bombas, deshumidificador y otras) y, dentro de cada una, en el orden en que llegan: con
+ * calentador, luz, bombas, deshumidificador, frío y otras) y, dentro de cada una, en el orden en que llegan: con
  * salidas añadidas, el atomizador C va junto a A y B y no detrás del calentador.
  */
 export function ordenarSalidas<A extends { funcion?: string }>(actuadores: Record<string, A>): [string, A][] {
@@ -226,7 +236,7 @@ function conMaximo(m: MagnitudConMaximo, ctx: ContextoExplicacion) {
   return { nombre: conValor(`la ${m}`, valor, unidad), valor, unidad, maximo, para };
 }
 
-/** Ventilando (o secando) porque la medida pasa de su máximo (`humedad_alta`, `temperatura_alta`). */
+/** Ventilando (o secando, o enfriando) porque la medida pasa de su máximo (`humedad_alta`, `temperatura_alta`). */
 function ventilandoPorMaximo(m: MagnitudConMaximo, a: EstadoActuador, ctx: ContextoExplicacion, verbo = "Ventilando"): string {
   const v = conMaximo(m, ctx);
   if (v.maximo === null || v.para === null) return `${verbo}${desde(a)}: ${v.nombre} pasa del máximo`;
@@ -235,9 +245,9 @@ function ventilandoPorMaximo(m: MagnitudConMaximo, a: EstadoActuador, ctx: Conte
 }
 
 /** «; también ventila si pasa del 97 % o de 26 °C», o nada sin máximos. */
-function tambienPorMaximos(ctx: Pick<ContextoExplicacion, "consignas" | "soloSeca">): string {
+function tambienPorMaximos(ctx: Pick<ContextoExplicacion, "consignas" | "soloSeca" | "soloEnfria">): string {
   const h = ctx.soloSeca ? null : maximoQueVentila(ctx.consignas, "humedad");
-  const t = maximoQueVentila(ctx.consignas, "temperatura");
+  const t = ctx.soloEnfria ? null : maximoQueVentila(ctx.consignas, "temperatura");
   const partes = [...(h === null ? [] : [`del ${n(h)} % de humedad`]), ...(t === null ? [] : [`de ${n(t)} °C`])];
   return partes.length === 0 ? "" : `; ventila si pasa ${partes.join(" o ")}`;
 }
@@ -488,6 +498,42 @@ function explicarSecado(a: EstadoActuador, ctx: ContextoExplicacion): Explicacio
   return null;
 }
 
+/**
+ * Las frases propias del aparato de frío (docs/api.md, «Frío»). `null` si el motivo es de los
+ * comunes (pausa, prueba, tiempo máximo…).
+ */
+function explicarFrio(a: EstadoActuador, ctx: ContextoExplicacion): Explicacion | null {
+  const v = conMaximo("temperatura", ctx);
+  const maximo = v.maximo === null ? "" : ` de ${n(v.maximo)} °C`;
+  const espera = a.bloqueo_restante_s > 0 ? duracion(a.bloqueo_restante_s) : null;
+  switch (a.motivo) {
+    case "temperatura_alta":
+      return { frase: ventilandoPorMaximo("temperatura", a, ctx, "Enfriando"), tono: "activo" };
+    case MOTIVO_MINIMO_COMPRESOR:
+      return { frase: `Enfriando${desde(a)}: ya no hace falta, pero su compresor gira al menos ${duracion(FRIO_MINIMO_ENCENDIDO_S)} antes de parar`, tono: "activo" };
+    case "en_consigna":
+      return { frase: `Parado: enfría cuando ${v.nombre} pasa de su máximo${maximo}`, tono: "normal" };
+    case MOTIVO_VENTILANDO:
+      return { frase: `Parado: ${v.nombre} pasa de su máximo${maximo} y primero se ventila; enfría si así no baja`, tono: "normal" };
+    case "reposo":
+      return { frase: `Parado${espera ? ` ${espera} más` : ""}: su compresor descansa antes de volver a arrancar`, tono: "normal" };
+    case MOTIVO_CALENTANDO:
+      return { frase: "Parado mientras calienta un calentador: nunca van a la vez", tono: "normal" };
+    case MOTIVO_TEMPERATURA_MINIMA:
+      return { frase: `Apagado: ${v.nombre} está en su suelo, y a ${FRIO_SUELO_C} °C o menos no enfría nunca`, tono: "alerta" };
+    case "sin_regular":
+      return { frase: "Apagado: las consignas no ponen temperatura máxima, que es lo que lo enciende", tono: "detenido" };
+    case "sin_efecto":
+      return {
+        frase: `Parado: no consigue bajar la temperatura (¿apagado, sin sacar su calor fuera o caja abierta?)${espera ? `; lo vuelve a intentar en ${espera}` : ""}`,
+        tono: "alerta",
+      };
+    case "fallo_sensor":
+      return { frase: "Apagado por seguridad: falla el SHT45, que mide la temperatura", tono: "alerta" };
+  }
+  return null;
+}
+
 function co2(ctx: ContextoExplicacion): string {
   return conValor("el CO₂", ctx.control.co2_ppm, "ppm");
 }
@@ -547,7 +593,7 @@ export function motivoBreve(
   id: string,
   a: Pick<EstadoActuador, "motivo" | "funcion" | "instalado">,
   /** El contexto de la caja, si se tiene: sin sensor o sin límite de CO₂, el ventilador parado no dice «CO₂ en consigna». */
-  ctx?: Pick<ContextoExplicacion, "sinCo2" | "consignas" | "soloSeca">,
+  ctx?: Pick<ContextoExplicacion, "sinCo2" | "consignas" | "soloSeca" | "soloEnfria">,
 ): string {
   const c = clase(id, a.funcion);
   if (!a.instalado) return "no instalada";
@@ -570,6 +616,19 @@ export function motivoBreve(
       sobretemperatura: "temperatura alta",
       niebla: "espera a la niebla",
       sin_regular: "sin humedad máxima",
+    };
+    const breve = propio[a.motivo];
+    if (breve) return breve;
+  }
+  if (c === "frio") {
+    const propio: Partial<Record<string, string>> = {
+      en_consigna: "por debajo del máximo",
+      [MOTIVO_VENTILANDO]: "primero se ventila",
+      reposo: "descansa el compresor",
+      [MOTIVO_MINIMO_COMPRESOR]: "mínimo del compresor",
+      [MOTIVO_TEMPERATURA_MINIMA]: `a ${FRIO_SUELO_C} °C o menos`,
+      [MOTIVO_CALENTANDO]: "espera al calentador",
+      sin_regular: "sin temperatura máxima",
     };
     const breve = propio[a.motivo];
     if (breve) return breve;
@@ -655,6 +714,10 @@ export function explicarActuador(id: string, a: EstadoActuador, ctx: ContextoExp
     const propia = explicarSecado(a, ctx);
     if (propia) return propia;
   }
+  if (c === "frio") {
+    const propia = explicarFrio(a, ctx);
+    if (propia) return propia;
+  }
 
   switch (a.motivo) {
     case "bajo_consigna":
@@ -721,7 +784,7 @@ export function explicarActuador(id: string, a: EstadoActuador, ctx: ContextoExp
       return { frase: ventilandoPorMaximo("temperatura", a, ctx), tono: "activo" };
 
     case "tiempo_maximo": {
-      const maximo = c === "secado" ? (ctx.funciones?.secado?.max_s ?? null) : maximoDe(c, ctx.consignas);
+      const maximo = c === "secado" || c === "frio" ? (ctx.funciones?.[c]?.max_s ?? null) : maximoDe(c, ctx.consignas);
       const cuanto = maximo !== null ? ` (${duracion(maximo)})` : "";
       const frase =
         a.bloqueo_restante_s > 0
