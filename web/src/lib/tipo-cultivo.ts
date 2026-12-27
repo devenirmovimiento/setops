@@ -81,7 +81,10 @@ export interface Vocabulario {
   pideSemilla: boolean;
   /** Cómo se pregunta de dónde sale: el título, las dos procedencias y para qué sirve decirlo. */
   origen: TextosOrigen;
-  /** Clases de fase en las que hay que darle luz. En setas ninguna: les basta la luz difusa de la habitación. */
+  /**
+   * Clases de fase en las que hay que darle luz si el perfil de la fase no lleva horario, que es el
+   * que manda (src/lib/necesidades-receta.ts). En setas ninguna: les basta la luz difusa de la habitación.
+   */
   clasesConLuz: readonly ClaseFase[];
   /** Qué es una tanda, en una frase, para la ayuda del rendimiento. */
   explicacionTanda: string;
